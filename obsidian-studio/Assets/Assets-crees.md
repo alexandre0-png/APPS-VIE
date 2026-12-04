@@ -165,3 +165,7 @@ Clés : Bestiary « Tigre », « Kraken », « Calmar stellaire », « Wyrm astr
 Déjà créés avant : CalendarCatchup produit 3736695392 (29 R$), EggSecret 3736452048, EggExclusive 3736452061, EggDivine 3736452072.
 | produit | SeasonUpgradePlus (complément) | 3736704000 | 400 R$ |
 | produit | BundleRoyalNoPass | 3736704205 | 1100 R$ (confirmé par l utilisateur) |
+
+## Rodéo R1 : 8 animaux provisoires (tous APPROUVÉS ; agent Sonnet) : jeu-2-rodeo/blender/make_animals.py
+animal_buffle 125227936987017; animal_zebre 134492917064121; animal_elephant 78528467314974; animal_girafe 89659467641432; animal_gorille 88803706146227; animal_crocodile 83937925629139; animal_tigre 84937855671378; animal_rhinoceros 127529494743406
+Hauteur normalisée à 1, devant -Y, origine au sol, couleurs plates d'AnimalConfig (+ accents). Pièces : buffle 26, zèbre 39, éléphant 28, girafe 39, gorille 31, crocodile 39, tigre 57, rhinocéros 28 ; 2,4 à 3,7 k faces. Crocodile très long (~4,5 pour 1 de haut). Pas d'animation. FBX locaux dans jeu-2-rodeo/assets/animals/ (non commités). Rendus de contrôle : une seule correction (rayures zèbre, crinière girafe).
