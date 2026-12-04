@@ -132,7 +132,7 @@ function Flight.step(state, dt: number, ctx, cfg)
 	end
 
 	if state.Phase == "air" then
-		local window = state.T >= f.LassoDelay and state.T <= state.Duration - f.LandingGuard
+		local window = state.T >= f.LassoDelay and state.T <= state.Duration + f.Grace - f.LandingGuard
 		local candidate = nil
 		if window then
 			candidate = Flight.pickTarget(state.X, state.Z, ctx.Specs, state.Radius)
@@ -152,9 +152,13 @@ function Flight.step(state, dt: number, ctx, cfg)
 				table.insert(events, { type = "Rope", Spec = candidate })
 			end
 		else
-			state.HoldTarget, state.HoldT = nil, 0
+			-- relache ou cible perdue : la jauge redescend (au lieu de tout perdre) ; changer de cible la remet a zero
+			state.HoldT = math.max(0, state.HoldT - dt * f.HoldDecay)
+			if candidate ~= state.HoldTarget then
+				state.HoldTarget, state.HoldT = nil, 0
+			end
 		end
-		if state.Phase == "air" and state.T >= state.Duration then
+		if state.Phase == "air" and state.T >= state.Duration + f.Grace then
 			state.Phase, state.Result = "done", "missed"
 			state.Height, state.Y = 0, state.BaseY
 			table.insert(events, { type = "Missed" })

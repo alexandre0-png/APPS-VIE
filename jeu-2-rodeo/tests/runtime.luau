@@ -497,6 +497,13 @@ local function makePlayer(userId, name)
 		local h = Inst.new("Humanoid")
 		h.Name = "Humanoid"
 		h.Parent = c
+		local arm = Inst.new("Part")
+		arm.Name = "RightUpperArm"
+		arm.Parent = c
+		local shoulder = Inst.new("Motor6D")
+		shoulder.Name = "RightShoulder"
+		shoulder.C0 = roblox.CFrame.new(1, 0.5, 0)
+		shoulder.Parent = arm
 		c.Parent = workspace
 		p.Character = c
 		rawset(p, "_charAdded", rawget(p, "_charAdded") or newSignal())
@@ -1164,6 +1171,26 @@ do
 			advance(0.1)
 			check("client : effets retires apres un manque", #fxFolder:GetChildren() <= 14)
 		end
+		-- bandeau des couloirs du boss : cases rouges sur les couloirs vises, vertes ailleurs
+		UpdateRemote.OnClientEvent:Fire("Boss", { Phase = "Telegraph", Lanes = { 1, 2, 5 }, Wave = 1, Waves = 8, Time = 1.4 })
+		for _ = 1, 5 do
+			renderSteps.WildRushCamera(1 / 60)
+			advance(1 / 60)
+		end
+		local strip = gui:FindFirstChild("LaneStrip")
+		local function cellRed(i)
+			local c = strip:FindFirstChild("Lane" .. i).BackgroundColor3
+			return c.R > 0.4 and c.G < 0.3
+		end
+		check("client : bandeau boss visible, couloirs 1-2-5 rouges, autres verts", strip.Visible and cellRed(1) and cellRed(2) and cellRed(5) and not cellRed(3) and not cellRed(4) and not cellRed(6))
+		UpdateRemote.OnClientEvent:Fire("Boss", { Phase = "Charge", Lanes = { 1, 2, 5 }, Wave = 1 })
+		renderSteps.WildRushCamera(1 / 60)
+		check("client : charge = cases blanches", strip:FindFirstChild("Lane1").BackgroundColor3.G > 0.9)
+		UpdateRemote.OnClientEvent:Fire("RunEnded", { Reason = "Boss", Distance = 10, Coins = 0, CoinsRun = 0, Best = 0 })
+		advance(0.1)
+		check("client : bandeau masque en fin de course", strip.Visible == false)
+		UpdateRemote.OnClientEvent:Fire("RunStarted", { DisplayName = "CANON", Coins = 0, Best = 0, Zone = "Savane" })
+		advance(0.1)
 		-- ouvre le zoo puis les missions via les boutons
 		gui:FindFirstChild("ZooButton").Activated:Fire()
 		advance(0.1)
@@ -1265,6 +1292,8 @@ do
 	local rootG = gus.Character.HumanoidRootPart
 	local y0 = rootG.CFrame.Position.Y
 	advance(0.5)
+	local shoulderG = gus.Character.RightUpperArm.RightShoulder
+	check("pose : bras leve pendant le vol", shoulderG.C0 ~= roblox.CFrame.new(1, 0.5, 0))
 	check("canon : le cavalier est en l'air et avance", rootG.CFrame.Position.Y > y0 and rootG.CFrame.Position.Z < -10)
 	-- l'animal de depart est place devant le canon, dans la portee du tir
 	local starter
@@ -1280,8 +1309,43 @@ do
 	advance(2)
 	check("canon : premiere capture automatique sans pilotage", #events(gus, "Captured") == 1)
 	check("canon : la course continue apres la capture", #events(gus, "RunEnded") == 0)
+	check("pose : bras remis a la normale apres l'atterrissage", shoulderG.C0 == roblox.CFrame.new(1, 0.5, 0))
 	local c = events(gus, "Captured")[1]
 	check("canon : variante capturee annoncee", c ~= nil and c[3].VariantName ~= nil and c[3].Animal == "Buffalo")
+end
+
+-- SCENARIO 6d : chute visible apres un lasso rate ---------------------------------------------------------------------
+
+do
+	local hal = join(8008, "Hal")
+	advance(1.5)
+	fire(RunRemote, hal)
+	advance(2.5) -- tir de canon + capture automatique
+	local missedAt, endedAt
+	local tries = 0
+	while tries < 40 and not endedAt do
+		tries += 1
+		if not missedAt and #events(hal, "RunEnded") == 0 then
+			fire(Tame, hal, true) -- saut sans viser : on ne maintient pas
+			fire(Tame, hal, false)
+		end
+		for _ = 1, 30 do
+			advance(1 / 60)
+			if not missedAt and #events(hal, "Missed") > 0 then
+				missedAt = now
+			end
+			if #events(hal, "RunEnded") > 0 then
+				endedAt = now
+				break
+			end
+		end
+	end
+	if missedAt and endedAt then
+		check("chute : l'ecran de fin arrive apres la chute (" .. string.format("%.2f", endedAt - missedAt) .. " s)", endedAt - missedAt >= GameConfigModule.Flight.FallTime - 0.1)
+		check("chute : raison de fin = Missed", events(hal, "RunEnded")[1][3].Reason == "Missed")
+	else
+		print("  chute : pas de lasso rate observe (course terminee autrement) : controle ignore")
+	end
 end
 
 -- SCENARIO 7 : arguments hostiles -----------------------------------------------------------------------------------

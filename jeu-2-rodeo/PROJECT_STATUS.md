@@ -1,5 +1,8 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
 
+## Réglages de sensation (v11) — code fait, non testé dans Studio
+Délai de grace et jauge de maintien dégressive (`Flight.Grace`, `HoldDecay`), chute visible après un lasso raté (`FallTime`), bandeau des couloirs du boss, bras levé pendant le vol. Détails dans `CHANGELOG.md`.
+
 ## Départ au canon — code fait, non testé dans Studio
 - Chaque course commence au canon : modèle de canon derrière la ligne de départ, cavalier tiré à 46 studs/s (`Flight.CannonSpeed`), sans monture. Un animal est **garanti** à 70 % de la portée du tir (`Track:PlaceStarter`), dans l'axe (±12 studs).
 - Premier vol assisté : le lasso part tout seul (`CannonAutoHold = true`) pour qu'un nouveau joueur ne perde pas sa partie en une seconde ; passer à `false` pour exiger le maintien dès le tir. Le joueur atterrit sur la variante tirée de cet animal, puis enchaîne avec saut en selle + maintien.

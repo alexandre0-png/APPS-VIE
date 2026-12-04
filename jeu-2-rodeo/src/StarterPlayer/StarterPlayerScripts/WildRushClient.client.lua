@@ -157,6 +157,27 @@ local tameButton = createButton(
 local targetLabel =
 	createLabel("Target", "AUCUNE CIBLE", UDim2.new(0.35, 0, 0.3, 0), UDim2.new(0.3, 0, 0.06, 0))
 targetLabel.Visible = false
+-- Bandeau des couloirs du boss : une case par couloir (gauche a droite), rouge qui clignote = charge a venir.
+local laneStrip = Instance.new("Frame")
+laneStrip.Name = "LaneStrip"
+laneStrip.Position = UDim2.new(0.3, 0, 0.1, 0)
+laneStrip.Size = UDim2.new(0.4, 0, 0.07, 0)
+laneStrip.BackgroundTransparency = 1
+laneStrip.Visible = false
+laneStrip.Parent = gui
+local laneCells = {}
+for i = 1, GameConfig.LaneCount do
+	local cell = Instance.new("Frame")
+	cell.Name = "Lane" .. i
+	cell.Size = UDim2.new(1 / GameConfig.LaneCount - 0.01, 0, 1, 0)
+	cell.Position = UDim2.new((i - 1) / GameConfig.LaneCount, 0, 0, 0)
+	cell.BackgroundColor3 = Color3.fromRGB(60, 170, 70)
+	cell.BorderSizePixel = 0
+	cell.Parent = laneStrip
+	round(cell, 6)
+	laneCells[i] = cell
+end
+local laneInfo = nil -- { Lanes = ensemble, T0, Time, Charging }
 local gemsLabel = createLabel("Gems", "GEMMES : 0", UDim2.new(0.02, 0, 0.11, 0), UDim2.new(0.2, 0, 0.05, 0))
 local zooButton =
 	createButton("ZooButton", "ZOO", UDim2.new(0.02, 0, 0.18, 0), UDim2.new(0.09, 0, 0.07, 0), Color3.fromRGB(60, 120, 80))
@@ -522,6 +543,18 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 		camera.CFrame = camera.CFrame * CFrame.new((math.random() - 0.5) * 1.2, (math.random() - 0.5) * 1.2, 0)
 	end
 	camera.FieldOfView = camera.FieldOfView + (fovTarget - camera.FieldOfView) * math.clamp(dt * 6, 0, 1)
+	if laneInfo then
+		local remaining = laneInfo.Charging and 0 or math.max(laneInfo.Time - (os.clock() - laneInfo.T0), 0)
+		local blink = laneInfo.Charging or remaining < 0.45 or math.floor(os.clock() * 6) % 2 == 0
+		for i, cell in ipairs(laneCells) do
+			if laneInfo.Lanes[i] then
+				cell.BackgroundColor3 = laneInfo.Charging and Color3.fromRGB(255, 255, 255)
+					or (blink and Color3.fromRGB(230, 40, 35) or Color3.fromRGB(130, 30, 30))
+			else
+				cell.BackgroundColor3 = Color3.fromRGB(60, 170, 70)
+			end
+		end
+	end
 	local valid, changed = fx:Update(root)
 	if changed then
 		targetLabel.Text = valid and "CIBLE VERROUILLÉE : MAINTIENS !" or "AUCUNE CIBLE"
@@ -543,6 +576,8 @@ end
 
 local function onRunEnded(data)
 	active = false
+	laneInfo = nil
+	laneStrip.Visible = false
 	holding = false
 	fx:End()
 	fovTarget = 70
@@ -676,12 +711,23 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		if data.Phase == "Start" then
 			messageLabel.Text = "⚠ " .. string.upper(tostring(data.Name)) .. " ARRIVE !"
 		elseif data.Phase == "Telegraph" then
+			local set = {}
+			for _, lane in ipairs(data.Lanes or {}) do
+				set[lane] = true
+			end
+			laneInfo = { Lanes = set, T0 = os.clock(), Time = data.Time or 1.4, Charging = false }
+			laneStrip.Visible = true
 			messageLabel.Text =
 				string.format("CHARGE %d/%d : QUITTE LES COULOIRS ROUGES !", data.Wave or 0, data.Waves or 0)
 		elseif data.Phase == "Charge" then
+			if laneInfo then
+				laneInfo.Charging = true
+			end
 			playSound("BossCharge")
 			messageLabel.Text = "ÉCRASEMENT !"
 		elseif data.Phase == "Defeated" then
+			laneInfo = nil
+			laneStrip.Visible = false
 			playSound("BossDefeated")
 			setCoins(data.Coins)
 			messageLabel.Text = string.format("BUFFLE ALPHA VAINCU ! +%d PIÈCES", data.Reward or 0)

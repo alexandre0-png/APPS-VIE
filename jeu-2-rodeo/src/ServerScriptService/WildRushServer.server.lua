@@ -208,6 +208,23 @@ local function getRoot(player)
 	return root, humanoid
 end
 
+-- Pose procedurale (R15) : bras droit leve pendant le vol (lasso), remis a la normale ensuite. Sans effet sur R6.
+local function setLassoPose(run, raised)
+	local character = run.Player.Character
+	local arm = character and character:FindFirstChild("RightUpperArm")
+	local motor = arm and arm:FindFirstChild("RightShoulder")
+	if not motor then
+		return
+	end
+	if raised then
+		run.PoseBase = run.PoseBase or motor.C0
+		motor.C0 = run.PoseBase * CFrame.Angles(0, 0, math.rad(165))
+	elseif run.PoseBase then
+		motor.C0 = run.PoseBase
+		run.PoseBase = nil
+	end
+end
+
 local function placeAtStart(run, anchored)
 	local root, humanoid = getRoot(run.Player)
 	if not root or not humanoid then
@@ -307,7 +324,13 @@ local function bossEvents(run, events)
 		if e.type == "Start" then
 			UpdateRemote:FireClient(player, "Boss", { Phase = "Start", Name = e.Name })
 		elseif e.type == "Telegraph" then
-			UpdateRemote:FireClient(player, "Boss", { Phase = "Telegraph", Lanes = e.Lanes, Wave = e.Wave, Waves = e.Waves })
+			UpdateRemote:FireClient(player, "Boss", {
+				Phase = "Telegraph",
+				Lanes = e.Lanes,
+				Wave = e.Wave,
+				Waves = e.Waves,
+				Time = GameConfig.Boss.TelegraphTime,
+			})
 		elseif e.type == "Charge" then
 			UpdateRemote:FireClient(player, "Boss", { Phase = "Charge", Lanes = e.Lanes, Wave = e.Wave })
 		elseif e.type == "Defeated" then
@@ -335,6 +358,8 @@ local function endRun(run, reason)
 	end
 	run.Active = false
 	cancelFlight(run)
+	setLassoPose(run, false)
+	run.Fall = nil
 	hideBoss(run)
 	run.Dir = 0
 
@@ -423,6 +448,7 @@ local function finishCapture(run, spec)
 	run.Distance = math.max(run.Distance, -run.Z)
 	run.JumpPeak = Rules.jumpPeak(animal, GameConfig)
 	run.Flight = nil
+	setLassoPose(run, false)
 	run.LastLand = os.clock()
 	setMount(run, name, true, spec.X, spec.Z, variant) -- rebond d'atterrissage (SwitchTime) sur le nouvel animal
 	UpdateRemote:FireClient(player, "Captured", {
@@ -454,6 +480,7 @@ local function startLeap(run)
 	ghost.Parent = run.Track.Folder
 	run.Runaway = { Model = ghost, X = run.X, Z = run.Z, Speed = run.Speed, T = 0 }
 	run.Mount.Parent = nil
+	setLassoPose(run, true)
 	UpdateRemote:FireClient(run.Player, "Leap", {
 		Speed = math.floor(run.Speed),
 		Duration = run.Flight.Duration,
@@ -473,6 +500,7 @@ local function fireCannon(run, seed)
 	run.Speed = speed
 	run.Flight = Flight.new({ X = 0, Z = 0, Y = seat, Speed = speed, Distance = 0 }, GameConfig)
 	run.Flight.Assist = GameConfig.Flight.CannonAutoHold
+	setLassoPose(run, true)
 	local x = (Variants.roll(seed, 0, 99) - 0.5) * 24
 	local z = -Flight.distance(speed, GameConfig) * GameConfig.Flight.StarterFactor
 	run.Track:PlaceStarter(AnimalConfig.StartingAnimal, x, z)
@@ -596,8 +624,30 @@ end)
 
 -- BOUCLE DE COURSE
 
+-- CHUTE apres un lasso rate : le cavalier retombe en roulant (FallTime) avant l'ecran de fin, au lieu d'une fin sechee.
+local function stepFall(run, dt)
+	local fall = run.Fall
+	fall.T += dt
+	local u = math.clamp(fall.T / GameConfig.Flight.FallTime, 0, 1)
+	run.Z -= fall.Speed * (1 - u) * dt
+	run.Distance = math.max(run.Distance, -run.Z)
+	local y = 1 + (fall.StartY - 1) * (1 - u * u)
+	local character = run.Player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root then
+		root.CFrame = CFrame.new(run.Track:WorldPosition(run.X, y, run.Z)) * CFrame.Angles(u * math.pi * 3, 0, 0)
+	end
+	if fall.T >= GameConfig.Flight.FallTime then
+		endRun(run, "Missed")
+	end
+end
+
 local function stepRun(run, dt)
 	local player = run.Player
+	if run.Fall then
+		stepFall(run, dt)
+		return
+	end
 	local data = DataService.data(player)
 	local animal = Animals[run.Animal]
 	local flying = run.Flight ~= nil
@@ -689,8 +739,13 @@ local function stepRun(run, dt)
 	end
 
 	local reason = Rules.endReason(crashed, ejected)
-	if flightEnd and not reason then
-		reason = flightEnd
+	if flightEnd == "Missed" and not reason and not run.Fall then
+		run.Fall = { T = 0, Speed = run.Speed, StartY = run.Flight and run.Flight.Y or 4 }
+		run.Flight = nil
+		clearRunaway(run)
+		setLassoPose(run, false)
+		stepFall(run, 0)
+		return
 	end
 	if bossHit then
 		reason = "Boss"
@@ -756,6 +811,7 @@ local function startRun(player, mode)
 	run.Distance, run.CoinsRun, run.Captures, run.DistReported = 0, 0, 0, 0
 	run.JumpT = nil
 	cancelFlight(run)
+	run.Fall = nil
 	run.Held = false
 	run.LastLand = -math.huge
 	run.Zone = Segments.zoneAt(0, GameConfig)
@@ -817,6 +873,8 @@ local function newRun(player, slot)
 		JumpT = nil,
 		JumpPeak = GameConfig.JumpHeight,
 		Flight = nil,
+		Fall = nil,
+		PoseBase = nil,
 		Runaway = nil,
 		Held = false,
 		HoldWindow = 0,

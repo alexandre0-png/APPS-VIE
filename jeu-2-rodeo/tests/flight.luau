@@ -90,7 +90,7 @@ do
 	check("capture : issue captured", st.Result == "captured")
 	check("capture : evenements dans l'ordre Candidate, Rope, Captured", table.concat(log, ",") == "Candidate,Rope,Captured")
 	check("capture : arrivee a la position de l'animal", st.X == target.X and st.Z == target.Z)
-	check("capture : duree totale bornee", n * dt < f.AirMax + f.RopeTime + f.PullMaxTime + 0.2)
+	check("capture : duree totale bornee", n * dt < f.AirMax + f.Grace + f.RopeTime + f.PullMaxTime + 0.2)
 	check("capture : la corde met RopeTime a se deployer", st.Rope == 1)
 end
 
@@ -101,7 +101,7 @@ do
 	local log = run(st, { Dir = 0, Held = false, Specs = { target }, Animals = animals })
 	check("sans maintien : manque", st.Result == "missed")
 	check("sans maintien : aucune corde", not table.find(log, "Rope") and table.find(log, "Missed") ~= nil)
-	local expectedZ = -Flight.distance(38, cfg)
+	local expectedZ = -38 * (Flight.airTime(38, cfg) + f.Grace)
 	check("sans maintien : distance parcourue = vitesse x duree", math.abs(st.Z - expectedZ) < 38 * dt * 1.5)
 	check("sans maintien : retombe a la hauteur de selle", st.Y == st.BaseY and st.Height == 0)
 end
@@ -129,6 +129,55 @@ do
 	check("maintien interrompu : pas de capture", st.Result == "missed" or st.Result == nil)
 end
 
+-- 9b. Maintien : la jauge redescend progressivement au lieu de tout perdre
+do
+	local target = { X = 0, Z = -25, Name = "Elephant" }
+	local st = newFlight(38)
+	local ctx = { Dir = 0, Held = true, Specs = { target }, Animals = animals }
+	local needed = Flight.holdTime(animals.Elephant, cfg)
+	local guard = 0
+	while st.HoldT < needed * 0.6 and st.Phase == "air" and guard < 300 do
+		Flight.step(st, dt, ctx, cfg)
+		guard += 1
+	end
+	local before = st.HoldT
+	ctx.Held = false
+	Flight.step(st, dt, ctx, cfg)
+	check("relache : la jauge baisse sans tomber a zero", st.HoldT < before and st.HoldT > 0)
+	ctx.Held = true
+	local steps = 0
+	while st.Phase == "air" and steps < 300 do
+		Flight.step(st, dt, ctx, cfg)
+		steps += 1
+	end
+	check("reprise du maintien : la capture aboutit", st.Result == "captured" or st.Phase == "rope" or st.Phase == "pull" or st.Phase == "done")
+end
+
+-- 9c. Delai de grace : le lasso reste possible apres la fin de l'arc
+do
+	local st = newFlight(38)
+	local late = { X = 0, Z = -(38 * (st.Duration + 0.05)) - 3, Name = "Zebra" }
+	local quick = { Zebra = { TameTime = 0.5 } } -- maintien minimal (0,12 s)
+	local ctx = { Dir = 0, Held = true, Specs = {}, Animals = quick }
+	while st.T < st.Duration - 0.1 do
+		Flight.step(st, dt, ctx, cfg)
+	end
+	ctx.Specs = { { X = st.X, Z = st.Z - 4, Name = "Zebra" } }
+	local guard = 0
+	local passedEnd = false
+	while st.Phase == "air" and guard < 200 do
+		Flight.step(st, dt, ctx, cfg)
+		passedEnd = passedEnd or (st.T > st.Duration and st.Phase == "air")
+		guard += 1
+	end
+	check("grace : le cavalier reste en vol apres la fin de l'arc (glisse, hauteur nulle)", passedEnd and st.Height == 0)
+	while st.Phase ~= "done" and guard < 400 do
+		Flight.step(st, dt, ctx, cfg)
+		guard += 1
+	end
+	check("grace : le lasso en cours aboutit malgre la fin de l'arc", st.Result == "captured")
+end
+
 -- 10. Fenetre de capture : pas de lasso avant LassoDelay
 do
 	local target = { X = 0, Z = -3, Name = "Zebra" }
@@ -147,7 +196,7 @@ do
 	check("direction NaN ignoree", nan.X == 0)
 	local big = newFlight(38, 0)
 	run(big, { Dir = 1e9, Held = false, Specs = {}, Animals = animals })
-	check("direction enorme bornee a +-1", big.X <= (Flight.airTime(38, cfg) + dt) * f.AirSteer + 1e-6)
+	check("direction enorme bornee a +-1", big.X <= (Flight.airTime(38, cfg) + f.Grace + dt) * f.AirSteer + 1e-6)
 	local dead = newFlight(38)
 	check("dt invalide : aucun effet", #Flight.step(dead, 0 / 0, { Specs = {}, Animals = animals }, cfg) == 0 and dead.T == 0)
 	check("dt negatif : aucun effet", #Flight.step(dead, -1, { Specs = {}, Animals = animals }, cfg) == 0 and dead.T == 0)

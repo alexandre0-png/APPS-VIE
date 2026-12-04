@@ -115,6 +115,9 @@ local GameConfig = {
 		PeakPerSpeed = 0.1,
 		PeakMax = 11,
 		AirSteer = 18, -- vitesse laterale en l'air (studs/s)
+		Grace = 0.2, -- delai de grace apres la fin de l'arc : le lasso reste possible (le cavalier glisse) avant la chute
+		HoldDecay = 2, -- le maintien redescend 2x plus vite qu'il ne monte quand on relache ou que la cible sort du cercle
+		FallTime = 0.9, -- duree de la chute montree avant l'ecran de fin
 		LassoDelay = 0.12, -- pas de lasso avant ce delai apres le saut
 		LandingGuard = 0.05, -- ... ni dans les derniers instants
 		HoldScale = 0.1, -- maintien requis = TameTime * HoldScale
