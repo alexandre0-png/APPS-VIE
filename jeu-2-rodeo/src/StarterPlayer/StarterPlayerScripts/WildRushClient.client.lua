@@ -4,17 +4,40 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local Remotes = WildRush:WaitForChild("Remotes")
+local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
+local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 
 local MoveRemote = Remotes:WaitForChild("Move")
 local JumpRemote = Remotes:WaitForChild("Jump")
 local TameRemote = Remotes:WaitForChild("Tame")
 local UpdateRemote = Remotes:WaitForChild("Update")
 local RunRemote = Remotes:WaitForChild("Run")
+local ZooUpgradeRemote = Remotes:WaitForChild("ZooUpgrade")
+local ZooCollectRemote = Remotes:WaitForChild("ZooCollect")
+local MissionClaimRemote = Remotes:WaitForChild("MissionClaim")
+local ProgressRequestRemote = Remotes:WaitForChild("ProgressRequest")
+
+-- SONS : identifiants dans GameConfig.Sounds (vides tant que les sons ne sont pas televerses) ; rien ne joue sans id.
+local function playSound(name)
+	local id = GameConfig.Sounds and GameConfig.Sounds[name]
+	if not id or id == "" then
+		return
+	end
+	local sound = Instance.new("Sound")
+	sound.SoundId = "rbxassetid://" .. tostring(id)
+	sound.Volume = 0.6
+	sound.Parent = SoundService
+	sound.Ended:Connect(function()
+		sound:Destroy()
+	end)
+	sound:Play()
+end
 
 -- INTERFACE
 
@@ -118,6 +141,188 @@ local tameButton = createButton(
 	UDim2.new(0.19, 0, 0.11, 0),
 	Color3.fromRGB(180, 125, 35)
 )
+
+local gemsLabel = createLabel("Gems", "GEMMES : 0", UDim2.new(0.02, 0, 0.11, 0), UDim2.new(0.2, 0, 0.05, 0))
+local zooButton =
+	createButton("ZooButton", "ZOO", UDim2.new(0.02, 0, 0.18, 0), UDim2.new(0.09, 0, 0.07, 0), Color3.fromRGB(60, 120, 80))
+local missionsButton = createButton(
+	"MissionsButton",
+	"MISSIONS",
+	UDim2.new(0.12, 0, 0.18, 0),
+	UDim2.new(0.12, 0, 0.07, 0),
+	Color3.fromRGB(120, 90, 160)
+)
+
+-- PANNEAU ZOO / MISSIONS (donnees fournies par le serveur : le client n'envoie que des identifiants)
+local panel = Instance.new("Frame")
+panel.Name = "Panel"
+panel.Position = UDim2.new(0.2, 0, 0.12, 0)
+panel.Size = UDim2.new(0.6, 0, 0.76, 0)
+panel.BackgroundColor3 = Color3.fromRGB(28, 32, 28)
+panel.BackgroundTransparency = 0.05
+panel.Visible = false
+panel.Parent = gui
+round(panel, 16)
+local panelTitle = Instance.new("TextLabel")
+panelTitle.Name = "Title"
+panelTitle.Size = UDim2.new(0.7, 0, 0.1, 0)
+panelTitle.Position = UDim2.new(0.03, 0, 0.01, 0)
+panelTitle.BackgroundTransparency = 1
+panelTitle.TextColor3 = Color3.new(1, 1, 1)
+panelTitle.TextScaled = true
+panelTitle.Font = Enum.Font.GothamBold
+panelTitle.TextXAlignment = Enum.TextXAlignment.Left
+panelTitle.Parent = panel
+local closeButton = Instance.new("TextButton")
+closeButton.Name = "Close"
+closeButton.Text = "X"
+closeButton.Size = UDim2.new(0.08, 0, 0.09, 0)
+closeButton.Position = UDim2.new(0.9, 0, 0.01, 0)
+closeButton.BackgroundColor3 = Color3.fromRGB(170, 60, 50)
+closeButton.TextColor3 = Color3.new(1, 1, 1)
+closeButton.TextScaled = true
+closeButton.Font = Enum.Font.GothamBold
+closeButton.Parent = panel
+round(closeButton, 10)
+local list = Instance.new("ScrollingFrame")
+list.Name = "List"
+list.Position = UDim2.new(0.02, 0, 0.12, 0)
+list.Size = UDim2.new(0.96, 0, 0.86, 0)
+list.BackgroundTransparency = 1
+list.BorderSizePixel = 0
+list.ScrollBarThickness = 8
+list.CanvasSize = UDim2.new(0, 0, 0, 0)
+list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+list.Parent = panel
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 8)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = list
+
+local lastProgress = nil
+local panelMode = nil -- "zoo" | "missions" | nil
+
+local function clearList()
+	for _, child in ipairs(list:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+end
+
+local function addRow(order, text, buttonText, onClick, enabled)
+	local row = Instance.new("Frame")
+	row.Name = "Row" .. order
+	row.LayoutOrder = order
+	row.Size = UDim2.new(1, -12, 0, 56)
+	row.BackgroundColor3 = Color3.fromRGB(45, 52, 45)
+	row.Parent = list
+	round(row, 10)
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(0.68, 0, 1, 0)
+	label.Position = UDim2.new(0.02, 0, 0, 0)
+	label.BackgroundTransparency = 1
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextScaled = true
+	label.TextWrapped = true
+	label.Font = Enum.Font.Gotham
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Text = text
+	label.Parent = row
+	if buttonText then
+		local button = Instance.new("TextButton")
+		button.Size = UDim2.new(0.28, 0, 0.8, 0)
+		button.Position = UDim2.new(0.71, 0, 0.1, 0)
+		button.Text = buttonText
+		button.TextScaled = true
+		button.Font = Enum.Font.GothamBold
+		button.TextColor3 = Color3.new(1, 1, 1)
+		button.BackgroundColor3 = enabled and Color3.fromRGB(45, 125, 190) or Color3.fromRGB(80, 80, 80)
+		button.AutoButtonColor = enabled
+		button.Parent = row
+		round(button, 8)
+		if enabled then
+			button.Activated:Connect(onClick)
+		end
+	end
+end
+
+local function renderPanel()
+	clearList()
+	if not panelMode then
+		return
+	end
+	if not lastProgress then
+		panelTitle.Text = "CHARGEMENT…"
+		return
+	end
+	if panelMode == "zoo" then
+		panelTitle.Text = "MON ZOO"
+		local total, names = 0, {}
+		for species, habitat in pairs(lastProgress.Zoo) do
+			total += habitat.Pending
+			table.insert(names, species)
+		end
+		table.sort(names)
+		addRow(0, string.format("Revenu en attente : %d pièces", total), "ENCAISSER", function()
+			ZooCollectRemote:FireServer()
+		end, total > 0)
+		for i, species in ipairs(names) do
+			local habitat = lastProgress.Zoo[species]
+			local info = AnimalConfig.Animals[species]
+			local text = string.format(
+				"%s   niv. %d   +%d/min",
+				info and info.DisplayName or species,
+				habitat.Level,
+				habitat.Income
+			)
+			if habitat.NextCost then
+				addRow(i, text, "NIV+ " .. habitat.NextCost, function()
+					ZooUpgradeRemote:FireServer(species)
+				end, lastProgress.Coins >= habitat.NextCost)
+			else
+				addRow(i, text .. "   (MAX)")
+			end
+		end
+	else
+		panelTitle.Text = "MISSIONS"
+		for i, mission in ipairs(lastProgress.Missions) do
+			local reward = tostring(mission.reward.coins or 0) .. " pièces"
+			if (mission.reward.gems or 0) > 0 then
+				reward ..= " + " .. mission.reward.gems .. " gemmes"
+			end
+			local text = string.format("%s  (%d/%d)  [%s]", mission.label, mission.progress, mission.target, reward)
+			if mission.status == "claimable" then
+				addRow(i, text, "RÉCLAMER", function()
+					MissionClaimRemote:FireServer(mission.id)
+				end, true)
+			elseif mission.status == "claimed" then
+				addRow(i, text .. "  ✔")
+			else
+				addRow(i, text)
+			end
+		end
+	end
+end
+
+local function openPanel(mode)
+	panelMode = mode
+	panel.Visible = true
+	renderPanel()
+	ProgressRequestRemote:FireServer()
+end
+
+local function closePanel()
+	panelMode = nil
+	panel.Visible = false
+end
+zooButton.Activated:Connect(function()
+	openPanel("zoo")
+end)
+missionsButton.Activated:Connect(function()
+	openPanel("missions")
+end)
+closeButton.Activated:Connect(closePanel)
 
 local active = false
 local direction = 0
@@ -260,6 +465,9 @@ local function onRunEnded(data)
 	direction = 0
 	tameBar.Visible = false
 	playButton.Visible = true
+	zooButton.Visible = true
+	missionsButton.Visible = true
+	playSound("Crash")
 	playButton.Text = "REJOUER"
 	local why = "FIN DE COURSE"
 	if data.Reason == "AnimalAngry" then
@@ -285,9 +493,23 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		setCoins(data.Coins)
 		messageLabel.Text = data.SaveFailed and "SAUVEGARDE INDISPONIBLE : PARTIE NON ENREGISTRÉE"
 			or ("BIENVENUE ! RECORD : " .. tostring(data.Best or 0))
+	elseif action == "Progress" then
+		lastProgress = data
+		setCoins(data.Coins)
+		gemsLabel.Text = "GEMMES : " .. tostring(data.Gems or 0)
+		if panelMode then
+			renderPanel()
+		end
+	elseif action == "MissionsDone" then
+		playSound("Mission")
+		messageLabel.Text = "MISSION TERMINÉE ! OUVRE MISSIONS POUR RÉCLAMER"
 	elseif action == "RunStarted" then
 		active = true
+		closePanel()
+		zooButton.Visible = false
+		missionsButton.Visible = false
 		playButton.Visible = false
+		playSound("Start")
 		animalLabel.Text = "MONTURE : " .. string.upper(data.DisplayName)
 		setCoins(data.Coins)
 		setAnger(0)
@@ -311,6 +533,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		tameBar.Visible = false
 		messageLabel.Text = tostring(data)
 	elseif action == "Captured" then
+		playSound("Capture")
 		tameBar.Visible = false
 		animalLabel.Text = "MONTURE : " .. string.upper(data.DisplayName)
 		setCoins(data.Coins)
@@ -328,8 +551,10 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			messageLabel.Text =
 				string.format("CHARGE %d/%d : QUITTE LES COULOIRS ROUGES !", data.Wave or 0, data.Waves or 0)
 		elseif data.Phase == "Charge" then
+			playSound("BossCharge")
 			messageLabel.Text = "ÉCRASEMENT !"
 		elseif data.Phase == "Defeated" then
+			playSound("BossDefeated")
 			setCoins(data.Coins)
 			messageLabel.Text = string.format("BUFFLE ALPHA VAINCU ! +%d PIÈCES", data.Reward or 0)
 		end

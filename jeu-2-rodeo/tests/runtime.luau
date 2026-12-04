@@ -163,9 +163,22 @@ methods.GetPivot = function(self)
 end
 methods.IsA = function(self, class)
 	local c = rawget(self, "ClassName")
-	return c == class or (class == "BasePart" and (c == "Part" or c == "WedgePart")) or class == "Instance"
+	local gui = { Frame = true, TextLabel = true, TextButton = true, ScrollingFrame = true, ImageLabel = true }
+	return c == class
+		or (class == "BasePart" and (c == "Part" or c == "WedgePart"))
+		or (class == "GuiObject" and gui[c] == true)
+		or class == "Instance"
 end
 
+local LAZY_SIGNALS = {
+	MouseButton1Click = true,
+	InputBegan = true,
+	InputEnded = true,
+	InputChanged = true,
+	Activated = true,
+	Ended = true,
+	Changed = true,
+}
 local instMeta = {}
 instMeta.__index = function(self, k)
 	local m = methods[k]
@@ -185,6 +198,15 @@ instMeta.__index = function(self, k)
 	local ext = rawget(self, "_ext")
 	if ext and ext[k] ~= nil then
 		return ext[k]
+	end
+	if LAZY_SIGNALS[k] then
+		local signals = rawget(self, "_signals")
+		if not signals then
+			signals = {}
+			rawset(self, "_signals", signals)
+		end
+		signals[k] = signals[k] or newSignal()
+		return signals[k]
 	end
 	return methods.FindFirstChild(self, k)
 end
@@ -218,9 +240,12 @@ function Inst.new(class)
 				local log = rawget(self, "_fired")
 				table.insert(log, { player, ... })
 			end,
-			FireServer = function() end,
+			FireServer = function(_, ...)
+				table.insert(rawget(self, "_firedServer"), { ... })
+			end,
 		})
 		rawset(self, "_fired", {})
+		rawset(self, "_firedServer", {})
 	end
 	return self
 end
@@ -295,6 +320,8 @@ services = {
 	ServerScriptService = ServerScriptService,
 	DataStoreService = DataStoreService,
 	Workspace = workspace,
+	UserInputService = Inst.new("UserInputService"),
+	SoundService = Inst.new("SoundService"),
 }
 rawset(game, "_ext", {
 	GetService = function(_, name)
@@ -431,6 +458,11 @@ local function makePlayer(userId, name)
 	local function spawnCharacter()
 		local c = Inst.new("Model")
 		c.Name = name
+		if not p:FindFirstChild("PlayerGui") then
+			local g = Inst.new("PlayerGui")
+			g.Name = "PlayerGui"
+			g.Parent = p
+		end
 		local root = Inst.new("Part")
 		root.Name = "HumanoidRootPart"
 		root.Anchored = false
@@ -900,6 +932,87 @@ advance(60)
 local fayEnd = events(fay, "RunEnded")
 check("boss : un joueur immobile termine sa course", #fayEnd >= 1)
 GameConfigModule.Boss.FirstDistance = 1e9
+
+-- SCENARIO 8 : le client (interface) rejoue les messages serveur et ouvre les panneaux -------------------------------
+
+do
+	local clientInst = Inst.new("LocalScript")
+	clientInst.Name = "WildRushClient"
+	sources[clientInst] = ROOT .. "StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua"
+	contents[sources[clientInst]] = fs.readFile(sources[clientInst])
+	rawget(Players, "_ext").LocalPlayer = alice
+	local before = #warnings
+	local fn = luau.load(contents[sources[clientInst]], { debugName = "WildRushClient", environment = withScript(clientInst) })
+	task.spawn(fn)
+	advance(0.3)
+	local gui = alice.PlayerGui:FindFirstChild("WildRushUI")
+	check("client : interface creee", gui ~= nil)
+	check("client : demarre sans erreur", #warnings == before)
+	if gui then
+		-- rejoue tous les messages serveur recus par ce joueur
+		local replayed = 0
+		for _, e in ipairs(rawget(UpdateRemote, "_fired")) do
+			if e[1] == alice then
+				UpdateRemote.OnClientEvent:Fire(e[2], e[3])
+				replayed += 1
+			end
+		end
+		advance(0.3)
+		check("client : " .. replayed .. " messages serveur rejoues sans erreur", #warnings == before)
+		advance(0.2)
+		local panel = gui:FindFirstChild("Panel")
+		-- ouvre le zoo puis les missions via les boutons
+		gui:FindFirstChild("ZooButton").Activated:Fire()
+		advance(0.1)
+		check("client : bouton ZOO ouvre le panneau", panel.Visible == true)
+		local requested = #rawget(Remotes.ProgressRequest, "_firedServer")
+		check("client : le panneau demande les donnees au serveur", requested >= 1)
+		-- fournit une vue et verifie les lignes
+		local view = {
+			Coins = 1000,
+			Gems = 3,
+			Zoo = {
+				Buffalo = { Level = 1, Pending = 12, Income = 6, NextCost = 200 },
+				Tiger = { Level = 3, Pending = 0, Income = 60 },
+			},
+			Missions = {
+				{ id = "d_distance", label = "Parcourir 500 m", target = 500, progress = 500, reward = { coins = 100 }, status = "claimable" },
+				{ id = "p_boss", label = "Vaincre", target = 1, progress = 0, reward = { coins = 300, gems = 2 }, status = "active" },
+				{ id = "p_habitat", label = "Habitat", target = 1, progress = 1, reward = { coins = 250, gems = 1 }, status = "claimed" },
+			},
+		}
+		UpdateRemote.OnClientEvent:Fire("Progress", view)
+		advance(0.1)
+		local list = panel:FindFirstChild("List")
+		check("client : zoo = 1 ligne d'encaissement + 2 habitats", #list:GetChildren() >= 3)
+		local function clickButton(text)
+			for _, d in ipairs(list:GetDescendants()) do
+				if d.ClassName == "TextButton" and d.Text:find(text, 1, true) then
+					d.Activated:Fire()
+					return true
+				end
+			end
+			return false
+		end
+		check("client : bouton ENCAISSER", clickButton("ENCAISSER"))
+		check("client : bouton NIV+ 200", clickButton("NIV+ 200"))
+		advance(0.1)
+		check("client : ZooCollect et ZooUpgrade(Buffalo) envoyes", #rawget(Remotes.ZooCollect, "_firedServer") >= 1 and (function()
+			local f = rawget(Remotes.ZooUpgrade, "_firedServer")
+			return #f >= 1 and f[#f][1] == "Buffalo"
+		end)())
+		gui:FindFirstChild("MissionsButton").Activated:Fire()
+		advance(0.1)
+		check("client : bouton RECLAMER pour la mission terminee", clickButton("RÉCLAMER"))
+		advance(0.1)
+		local claims = rawget(Remotes.MissionClaim, "_firedServer")
+		check("client : MissionClaim(d_distance) envoye", #claims >= 1 and claims[#claims][1] == "d_distance")
+		gui:FindFirstChild("Panel"):FindFirstChild("Close").Activated:Fire()
+		advance(0.1)
+		check("client : fermeture du panneau", panel.Visible == false)
+		check("client : aucune erreur d'interface", #warnings == before)
+	end
+end
 
 -- SCENARIO 7 : arguments hostiles -----------------------------------------------------------------------------------
 

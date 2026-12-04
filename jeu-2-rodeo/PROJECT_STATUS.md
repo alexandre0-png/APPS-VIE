@@ -1,5 +1,10 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
 
+## Étape 4 (interface) — faite côté code, sons en attente
+- Client : boutons ZOO et MISSIONS (hors course), panneau défilant (encaisser, améliorer un habitat, réclamer une mission), affichage des gemmes, messages du boss. Mobile et PC (boutons tactiles + clavier A/D/Espace/E déjà là). Le client rejoue sans erreur tous les messages serveur dans le banc de test.
+- Sons : `GameConfig.Sounds` (Start, Capture, Crash, Mission, BossCharge, BossDefeated) vides ; le client ne joue rien tant qu'un id n'est pas renseigné. Les sons restent à synthétiser, téléverser et faire modérer (aucun téléversement fait ici).
+- Non vérifié : mise en page réelle (tailles, lisibilité mobile), à voir dans Studio.
+
 ## Étape 3 (boss Buffle Alpha) — faite
 - `Boss.lua` (pur) : machine à états idle → intro → 8 × (annonce 1,4 s → charge 0,45 s → pause 0,8 s) → vaincu ; boss à 1000 m puis tous les 2000 m. Charges sur 2 à 4 couloirs (jamais 3 consécutifs, ≥ 2 libres) ; un saut n'esquive pas ; esquive prouvée par simulation (22 080 cas avec la vraie physique latérale et 0,35 s de réaction).
 - Serveur : couloirs rouges au sol, modèle du boss agrandi, récompense 400 pièces + mission `p_boss` (300 pièces, 2 gemmes), course terminée avec la raison `Boss` si écrasé. Colère suspendue pendant le combat (sinon la monture de départ, 12 s, ne tient pas les ~23 s du combat).
@@ -10,7 +15,7 @@
 - Remotes (arguments validés, cadence limitée, rien d'autre que l'identifiant ne vient du client) : `ZooUpgrade(espèce)`, `ZooCollect`, `MissionClaim(id)`, `ProgressRequest` ; le serveur répond par `Update("Progress", vue)`.
 - `Profile` : champs `Gems`, `Zoo`, `Missions` (blobs bornés) ; `SaveMerge` conserve les habitats déjà stockés ; `DataService.setBeforeSave` sérialise les états avant chaque écriture.
 - `tests/runtime.luau` : banc « faux runtime Roblox » qui exécute le vrai serveur (bot qui esquive et lasse, rejouer, DataStore en panne, déconnexion en course, arguments hostiles, zoo/missions). Ne remplace pas Studio (pas de physique, rendu ni réplication).
-- Pas encore d'interface client pour le zoo et les missions (étape 4).
+
 
 ## Terminé (V1 gameplay, code écrit et vérifié par tests purs)
 - Projet Rojo (`default.project.json`), tests Lune (`tools/run_tests.sh`), `rojo build` OK.

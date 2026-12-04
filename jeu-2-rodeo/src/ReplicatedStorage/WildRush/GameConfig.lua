@@ -119,6 +119,16 @@ local GameConfig = {
 		Reward = 400,
 	},
 
+	-- Sons : identifiants d'assets Roblox (nombre ou texte). Vides = silence ; a remplir apres televersement et moderation.
+	Sounds = {
+		Start = "",
+		Capture = "",
+		Crash = "",
+		Mission = "",
+		BossCharge = "",
+		BossDefeated = "",
+	},
+
 	-- Serveur : une piste privee par joueur, decalee en X.
 	TrackSpacingX = 400,
 	MaxStep = 0.1,
