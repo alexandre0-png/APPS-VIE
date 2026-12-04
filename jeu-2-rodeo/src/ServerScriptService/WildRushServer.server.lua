@@ -21,6 +21,8 @@ local DataService = require(Services:WaitForChild("DataService"))
 local ModelFactory = require(Services:WaitForChild("ModelFactory"))
 local Track = require(Services:WaitForChild("Track"))
 local Progress = require(Services:WaitForChild("Progress"))
+local Hub = require(WildRush:WaitForChild("Hub"))
+local BoatFactory = require(Services:WaitForChild("BoatFactory"))
 
 local Animals = AnimalConfig.Animals
 
@@ -52,6 +54,8 @@ local ZooUpgradeRemote = createRemote("ZooUpgrade")
 local ZooCollectRemote = createRemote("ZooCollect")
 local MissionClaimRemote = createRemote("MissionClaim")
 local ProgressRequestRemote = createRemote("ProgressRequest")
+local HubEnterRemote = createRemote("HubEnter")
+local ZoneUnlockRemote = createRemote("ZoneUnlock")
 
 Progress.init(function(player, action, payload)
 	UpdateRemote:FireClient(player, action, payload)
@@ -350,6 +354,88 @@ local function bossEvents(run, events)
 	end
 end
 
+-- BATEAU DU ZOO (hub) : un bateau volant par joueur, marche libre dessus ; le zoo et les zones s'ouvrent ici.
+-- Depart de course : le joueur quitte le bateau et est tire du canon (startRun). Retour : bouton ZOO.
+local HUB_HEIGHT = 160
+local HubsFolder = Instance.new("Folder")
+HubsFolder.Name = "Hubs"
+HubsFolder.Parent = World
+local hubs = {} -- [player] = { Origin, Model, Dirty }
+
+local function refreshHub(player, run)
+	local hub = hubs[player]
+	if not hub then
+		hub = { Origin = Vector3.new(run.Track.Origin.X, HUB_HEIGHT, 0), Dirty = true }
+		hubs[player] = hub
+	end
+	if hub.Dirty then
+		if hub.Model then
+			hub.Model:Destroy()
+		end
+		local layout = Progress.hubLayout(player)
+		hub.Model = BoatFactory.build(hub.Origin, layout and layout.Tier or 1, layout and layout.Entries or {})
+		hub.Model.Name = "Boat" .. tostring(player.UserId)
+		hub.Model.Parent = HubsFolder
+		hub.Dirty = false
+	end
+	return hub
+end
+
+local function markHubDirty(player)
+	if hubs[player] then
+		hubs[player].Dirty = true
+	end
+end
+
+local function destroyHub(player)
+	local hub = hubs[player]
+	if hub then
+		if hub.Model then
+			hub.Model:Destroy()
+		end
+		hubs[player] = nil
+	end
+end
+
+local function enterHub(player)
+	local run = runs[player]
+	if not run or run.Active then
+		return
+	end
+	local hub = refreshHub(player, run)
+	run.InHub = true
+	cancelFlight(run)
+	local root, humanoid = getRoot(player)
+	if root and humanoid then
+		root.Anchored = false
+		root.AssemblyLinearVelocity = Vector3.zero
+		humanoid.PlatformStand = false
+		humanoid.WalkSpeed = 16
+		humanoid.JumpPower = 50
+		humanoid.AutoRotate = true
+		root.CFrame = CFrame.new(hub.Origin + Vector3.new(0, 7, 0))
+	end
+	UpdateRemote:FireClient(player, "Hub", { Enabled = true, Center = hub.Origin + Vector3.new(0, 4, 0) })
+	Progress.push(player)
+end
+
+HubEnterRemote.OnServerEvent:Connect(function(player)
+	enterHub(player)
+end)
+
+ZoneUnlockRemote.OnServerEvent:Connect(function(player, id)
+	local run = runs[player]
+	if type(id) ~= "string" or not run then
+		return
+	end
+	if Progress.unlockZone(player, id) then
+		markHubDirty(player)
+		if run.InHub then
+			refreshHub(player, run)
+		end
+	end
+end)
+
 -- FIN DE COURSE
 
 local function endRun(run, reason)
@@ -440,6 +526,7 @@ local function finishCapture(run, spec)
 		end
 		DataService.markDirty(player)
 		Progress.onCapture(player, name, animal, variant, knownVariant)
+		markHubDirty(player)
 		task.spawn(DataService.save, player)
 	end
 
@@ -824,6 +911,8 @@ local function startRun(player, mode)
 	placeAtStart(run, true)
 	run.Active = true
 
+	run.InHub = false
+	UpdateRemote:FireClient(player, "Hub", { Enabled = false })
 	UpdateRemote:FireClient(player, "RunStarted", {
 		Animal = run.Animal,
 		DisplayName = "CANON",
@@ -910,8 +999,8 @@ local function onCharacter(player, character)
 	setMount(run, AnimalConfig.StartingAnimal, false, nil, nil, Variants.get(Variants.baseId(AnimalConfig.StartingAnimal)))
 	run.X, run.Z, run.Distance = 0, 0, 0
 	run.JumpT = nil
-	placeAtStart(run, true)
-	applyVisuals(run)
+	run.Active = false
+	enterHub(player)
 	local profile = DataService.get(player)
 	if profile and profile.Loaded then
 		UpdateRemote:FireClient(
@@ -935,6 +1024,10 @@ local function onPlayerAdded(player)
 		local profile = DataService.get(player)
 		if profile and runs[player] and player.Parent == Players then
 			Progress.attach(player)
+				markHubDirty(player)
+				if runs[player] and runs[player].InHub then
+					enterHub(player)
+				end
 			UpdateRemote:FireClient(
 				player,
 				"Loaded",
@@ -967,6 +1060,7 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 	DataService.flush(player)
 	Progress.release(player)
+		destroyHub(player)
 	DataService.release(player)
 end)
 

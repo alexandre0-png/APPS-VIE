@@ -1348,6 +1348,96 @@ do
 	end
 end
 
+-- SCENARIO 6e : zoo-bateau (hub) -------------------------------------------------------------------------------------
+
+do
+	local function seedHub(userId, coins, level)
+		dsData["WildRush_PlayerData_V2"] = dsData["WildRush_PlayerData_V2"] or {}
+		dsData["WildRush_PlayerData_V2"]["Player_" .. userId] = {
+			Version = 2,
+			Coins = coins,
+			Discovered = { "Buffalo" },
+			BestDistance = 0,
+			ZoneUnlocked = { "Savanna" },
+			Variants = { "Buffalo_Base" },
+			HubZones = { "Savanna" },
+			Zoo = { version = 1, habitats = { Buffalo = { level = level, stored = 0, lastTick = 0 } } },
+		}
+	end
+	local function lastHub(player)
+		local all = events(player, "Hub")
+		return all[#all] and all[#all][3]
+	end
+	seedHub(9009, 500, 3)
+	local hal2 = join(9009, "Ivo")
+	advance(1.5)
+	local h = lastHub(hal2)
+	check("bateau : arrivee sur le bateau (Hub Enabled)", h ~= nil and h.Enabled == true and h.Center ~= nil)
+	local rootI = hal2.Character.HumanoidRootPart
+	check("bateau : joueur pose sur le pont, en hauteur", rootI.CFrame.Position.Y > 100 and rootI.Anchored == false)
+	local hubs = workspace.WildRushWorld:FindFirstChild("Hubs")
+	local boat = hubs and hubs:FindFirstChild("Boat9009")
+	check("bateau : modele construit (coque, pont, enveloppe, enclos)", boat ~= nil and boat:FindFirstChild("Hull") ~= nil and boat:FindFirstChild("Envelope") ~= nil and boat:FindFirstChild("Pen") ~= nil)
+	local envelope1 = boat and boat:FindFirstChild("Envelope")
+	local size1 = envelope1 and envelope1.Size.X
+	-- zone sautee : refusee
+	local ZoneUnlockRemote, HubEnterRemote = Remotes.ZoneUnlock, Remotes.HubEnter
+	fire(ZoneUnlockRemote, hal2, "Desert")
+	advance(0.3)
+	check("zone : saut de zone refuse (message)", events(hal2, "Message")[#events(hal2, "Message")][3]:find("impossible") ~= nil)
+	-- zone suivante : 400 pieces, 2 ameliorations (ok avec le profil seede)
+	fire(ZoneUnlockRemote, hal2, "Jungle")
+	advance(0.5)
+	local view = lastHub(hal2)
+	local progress = events(hal2, "Progress")
+	local pv = progress[#progress] and progress[#progress][3]
+	check("zone : Jungle ouverte, 100 pieces restantes", pv ~= nil and pv.Coins == 100)
+	local hubsAfter = workspace.WildRushWorld:FindFirstChild("Hubs")
+	local boat2 = hubsAfter and hubsAfter:FindFirstChild("Boat9009")
+	local size2 = boat2 and boat2:FindFirstChild("Envelope") and boat2:FindFirstChild("Envelope").Size.X
+	check("bateau : enveloppe plus grande apres ouverture", size1 ~= nil and size2 ~= nil and size2 > size1)
+	check("bateau : enclos de la zone ouverte (8 especes)", (function()
+		local n = 0
+		for _, c in ipairs(boat2:GetChildren()) do
+			if c.Name == "Pen" then
+				n += 1
+			end
+		end
+		return n == 8
+	end)())
+	-- retour en course depuis le bateau : canon
+	fire(RunRemote, hal2)
+	advance(0.2)
+	local hubNow = lastHub(hal2)
+	check("depart : sortie du bateau (Hub Enabled = false)", hubNow ~= nil and hubNow.Enabled == false)
+	check("depart : la course commence depuis le bateau", #events(hal2, "RunStarted") >= 1 and #events(hal2, "Cannon") >= 1)
+	-- fin de course puis retour au bateau sans repasser par la partie precedente
+	advance(0.3)
+	local tries = 0
+	while #events(hal2, "RunEnded") == 0 and tries < 60 do
+		tries += 1
+		advance(1)
+	end
+	check("fin de course : ecran de fin", #events(hal2, "RunEnded") >= 1)
+	fire(HubEnterRemote, hal2)
+	advance(0.3)
+	local back = lastHub(hal2)
+	check("retour : ZOO renvoie sur le bateau", back ~= nil and back.Enabled == true)
+	-- zone inexistante et arguments hostiles
+	for _, bad in ipairs({ 42, "Mars", {} }) do
+		fire(ZoneUnlockRemote, hal2, bad)
+	end
+	advance(0.3)
+	check("zones : arguments hostiles sans erreur", #warnings == 0 or (function()
+		for _, w in ipairs(warnings) do
+			if w:find("ERREUR THREAD") then
+				return false
+			end
+		end
+		return true
+	end)())
+end
+
 -- SCENARIO 7 : arguments hostiles -----------------------------------------------------------------------------------
 
 local eve = join(4004, "Eve")

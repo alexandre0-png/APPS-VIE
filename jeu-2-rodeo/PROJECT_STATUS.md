@@ -1,5 +1,8 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
 
+## Zoo-bateau (hub) — code fait, testé en runtime factice, non testé dans Studio
+Bateau volant par joueur (`Services/BoatFactory.lua`), zones ouvertes par pièces + améliorations (`Hub.lua`, tests `hub.luau`), enclos par espèce, vue 3D ou du haut, départ de course depuis le bateau, retour au zoo depuis les fins de course. Détails dans `CHANGELOG.md`.
+
 ## Réglages de sensation (v11) — code fait, non testé dans Studio
 Délai de grace et jauge de maintien dégressive (`Flight.Grace`, `HoldDecay`), chute visible après un lasso raté (`FallTime`), bandeau des couloirs du boss, bras levé pendant le vol. Détails dans `CHANGELOG.md`.
 

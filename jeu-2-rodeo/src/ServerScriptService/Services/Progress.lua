@@ -11,6 +11,7 @@ local Profile = require(WildRush:WaitForChild("Profile"))
 local Zoo = require(WildRush:WaitForChild("Zoo"))
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Variants = require(WildRush:WaitForChild("Variants"))
+local Hub = require(WildRush:WaitForChild("Hub"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 
@@ -50,6 +51,9 @@ function Progress.attach(player)
 	local zoo = Zoo.deserialize(data.Zoo, t)
 	for _, name in ipairs(data.Discovered) do
 		Zoo.unlock(zoo, name, t) -- une espece decouverte a toujours son habitat
+	end
+	for _, name in ipairs(Hub.StarterSpecies) do
+		Zoo.unlock(zoo, name, t) -- les 4 animaux de base sont presents des le depart
 	end
 	states[player] = { Zoo = zoo, Missions = Missions.fromSaved(data.Missions, t), LastRequest = -math.huge }
 	DataService.markDirty(player)
@@ -95,7 +99,11 @@ function Progress.view(player)
 		}
 	end
 	local owned, total = Variants.ownedCount(data.Variants, "Buffalo")
+	local upgrades = Hub.upgradeCount(st.Zoo)
 	return {
+		Zones = Hub.statusList(data.HubZones, data.Coins, upgrades),
+		Tier = Hub.tier(data.HubZones),
+		Upgrades = upgrades,
 		Coins = data.Coins,
 		Gems = data.Gems or 0,
 		Zoo = habitats,
@@ -238,6 +246,48 @@ function Progress.request(player)
 	if st and not throttled(st) then
 		Progress.push(player)
 	end
+end
+
+-- Ouverture d'une zone du zoo-bateau. Retourne true si ouverte (le serveur reconstruit alors le bateau).
+function Progress.unlockZone(player, id)
+	local st, data = states[player], DataService.data(player)
+	if not st or not data or throttled(st) then
+		return false
+	end
+	local ok, reason, coins, list = Hub.unlock(data.HubZones, id, data.Coins, Hub.upgradeCount(st.Zoo))
+	if not ok then
+		notify(player, "Message", "Zone impossible : " .. tostring(Hub.Reasons[reason] or reason))
+		Progress.push(player)
+		return false
+	end
+	data.Coins = coins
+	data.HubZones = list
+	DataService.markDirty(player)
+	task.spawn(DataService.save, player)
+	notify(player, "Message", "NOUVELLE ZONE : " .. string.upper(id) .. " — LE BATEAU ÉVOLUE !")
+	Progress.push(player)
+	return true
+end
+
+-- Disposition du bateau : rang et enclos (une espece par enclos, capturee ou non).
+function Progress.hubLayout(player)
+	local st, data = states[player], DataService.data(player)
+	if not st or not data then
+		return nil
+	end
+	local entries = {}
+	for _, zone in ipairs(Hub.Zones) do
+		if Hub.isUnlocked(data.HubZones, zone.Id) then
+			if #zone.Species == 0 then
+				table.insert(entries, { Zone = zone.Id, Empty = true })
+			end
+			for _, species in ipairs(zone.Species) do
+				local h = st.Zoo.habitats[species]
+				table.insert(entries, { Zone = zone.Id, Species = species, Captured = h ~= nil, Level = h and h.level or 0 })
+			end
+		end
+	end
+	return { Tier = Hub.tier(data.HubZones), Entries = entries }
 end
 
 return Progress

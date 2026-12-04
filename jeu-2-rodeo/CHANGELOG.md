@@ -13,3 +13,9 @@ Décisions de développement prises sans demander (modifiables dans `GameConfig`
 - 2026-12-04 Boss lisible : bandeau de 6 cases en haut de l'écran (rouge clignotant = couloir visé, blanc pendant la charge, vert = sûr).
 - 2026-12-04 Pose procédurale : bras droit levé pendant le vol (R15, épaule `RightShoulder.C0`), remis à la normale à l'atterrissage, à la chute et en fin de course. Sens de rotation non vérifié (à voir dans Studio).
 - Version 11 (c569bac : grace, chute visible, bandeau boss, pose) publiée en privé.
+- 2026-12-04 Zoo-bateau (hub) : le lobby est un bateau volant à 160 studs, marche libre sur le pont (3D) ou vue du haut (bouton VUE HAUT). Le bouton ZOO ouvre le panneau et ramène sur le bateau depuis n'importe quelle fin de course.
+- 2026-12-04 Zones : 5 zones dans l'ordre (Savane, Jungle, Canyon désertique, Toundra arctique, Zone aquatique). Coût en pièces (0, 400, 1200, 3000, 7000) et nombre d'améliorations d'habitats (0, 2, 5, 9, 14). Le bateau gagne une enveloppe plus grande et un drapeau par zone ouverte.
+- 2026-12-04 Animaux de base : 4 (Buffle, Zèbre, Éléphant, Girafe) ont leur enclos dès le premier lancement. Décision prise sans demander : le texte « 4 animaux de base » est interprété comme la zone de départ.
+- 2026-12-04 Enclos : une espèce par enclos. Animal affiché si capturé (variante de base), sinon « ??? ». Les zones sans espèces prévues affichent « BIENTÔT ».
+- 2026-12-04 Départ : JOUER (bateau ou fin de course) lance une course au canon ; pas de retour obligatoire au zoo après une partie perdue.
+- Les zones de course (Savane / Jungle) ne changent pas : les zones du zoo-bateau sont indépendantes de celles du parcours (à relier plus tard).

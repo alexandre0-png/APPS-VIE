@@ -23,6 +23,9 @@ local ZooUpgradeRemote = Remotes:WaitForChild("ZooUpgrade")
 local ZooCollectRemote = Remotes:WaitForChild("ZooCollect")
 local MissionClaimRemote = Remotes:WaitForChild("MissionClaim")
 local ProgressRequestRemote = Remotes:WaitForChild("ProgressRequest")
+local HubEnterRemote = Remotes:WaitForChild("HubEnter")
+local ZoneUnlockRemote = Remotes:WaitForChild("ZoneUnlock")
+local hubMode, hubCenter, hubTop = false, nil, false
 local FlightFX = require(script.Parent:WaitForChild("FlightFX"))
 local fx = FlightFX.new(Players.LocalPlayer)
 local fovTarget = 70
@@ -196,6 +199,19 @@ local missionsButton = createButton(
 	Color3.fromRGB(120, 90, 160)
 )
 
+local hubViewButton = createButton(
+	"HubView",
+	"VUE HAUT",
+	UDim2.new(0.02, 0, 0.27, 0),
+	UDim2.new(0.12, 0, 0.06, 0),
+	Color3.fromRGB(60, 90, 120)
+)
+hubViewButton.Visible = false
+hubViewButton.Activated:Connect(function()
+	hubTop = not hubTop
+	hubViewButton.Text = hubTop and "VUE 3D" or "VUE HAUT"
+end)
+
 -- PANNEAU ZOO / MISSIONS (donnees fournies par le serveur : le client n'envoie que des identifiants)
 local panel = Instance.new("Frame")
 panel.Name = "Panel"
@@ -301,6 +317,24 @@ local function renderPanel()
 	end
 	if panelMode == "zoo" then
 		panelTitle.Text = "MON ZOO"
+		if lastProgress.Zones then
+			addRow(
+				199,
+				string.format("BATEAU : rang %d, %d améliorations d'habitats", lastProgress.Tier or 1, lastProgress.Upgrades or 0)
+			)
+			for i, zone in ipairs(lastProgress.Zones) do
+				local text = string.format("%s  (%d pièces, %d améliorations)", zone.Name, zone.Cost, zone.Need)
+				if zone.Unlocked then
+					addRow(200 + i, text .. "  ✔")
+				elseif zone.CanUnlock then
+					addRow(200 + i, text, "OUVRIR", function()
+						ZoneUnlockRemote:FireServer(zone.Id)
+					end, true)
+				else
+					addRow(200 + i, text .. "  " .. tostring(zone.Label))
+				end
+			end
+		end
 		local total, names = 0, {}
 		for species, habitat in pairs(lastProgress.Zoo) do
 			total += habitat.Pending
@@ -388,6 +422,7 @@ local function closePanel()
 	panel.Visible = false
 end
 zooButton.Activated:Connect(function()
+	HubEnterRemote:FireServer()
 	openPanel("zoo")
 end)
 missionsButton.Activated:Connect(function()
@@ -536,6 +571,17 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 		return
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
+	if hubMode and hubCenter then
+		local desired
+		if hubTop then
+			desired = CFrame.lookAt(hubCenter + Vector3.new(0, 95, 6), hubCenter)
+		else
+			desired = CFrame.lookAt(root.Position + Vector3.new(0, 10, 18), hubCenter + Vector3.new(0, 2, 0))
+		end
+		camera.CFrame = camera.CFrame:Lerp(desired, math.clamp(dt * 8, 0, 1))
+		camera.FieldOfView = 70
+		return
+	end
 	local focus = root.Position
 	local desired = CFrame.lookAt(focus + Vector3.new(0, 13, 24), focus + Vector3.new(0, 3, -28))
 	camera.CFrame = camera.CFrame:Lerp(desired, math.clamp(dt * 10, 0, 1))
@@ -635,7 +681,22 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 	elseif action == "MissionsDone" then
 		playSound("Mission")
 		messageLabel.Text = "MISSION TERMINÉE ! OUVRE MISSIONS POUR RÉCLAMER"
+	elseif action == "Hub" then
+		hubMode = data.Enabled == true
+		hubCenter = data.Center
+		hubViewButton.Visible = hubMode
+		playButton.Visible = hubMode
+		playButton.Text = "JOUER"
+		zooButton.Visible = not active
+		missionsButton.Visible = not active
+		collectionButton.Visible = not active
+		bossButton.Visible = not active
+		if hubMode then
+			messageLabel.Text = "LE BATEAU : MARCHE, OUVRE LE ZOO OU JOUE"
+		end
 	elseif action == "RunStarted" then
+		hubMode = false
+		hubViewButton.Visible = false
 		active = true
 		closePanel()
 		zooButton.Visible = false
