@@ -19,3 +19,4 @@ Décisions de développement prises sans demander (modifiables dans `GameConfig`
 - 2026-12-04 Enclos : une espèce par enclos. Animal affiché si capturé (variante de base), sinon « ??? ». Les zones sans espèces prévues affichent « BIENTÔT ».
 - 2026-12-04 Départ : JOUER (bateau ou fin de course) lance une course au canon ; pas de retour obligatoire au zoo après une partie perdue.
 - Les zones de course (Savane / Jungle) ne changent pas : les zones du zoo-bateau sont indépendantes de celles du parcours (à relier plus tard).
+- Version 12 (zoo-bateau) publiée en privé.
