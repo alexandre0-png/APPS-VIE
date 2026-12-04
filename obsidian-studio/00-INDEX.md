@@ -1,4 +1,6 @@
 ---
+
+> **Mise à jour 2026-12-04 (décision de l'utilisateur)** : Jeu 1 = Chipe-Œufs (univers 10776613087, ex-Jeu 2). Jeu 2 = Rodéo / WILD RUSH (`Jeux/Jeu-2-Rodeo-WildRush.md`, code `jeu-2-rodeo/`, univers cible à confirmer : 10776615016 « Rodeo Stampede » PRIVÉ). Hôpital (ex-Jeu 1) : oublié pour l'instant, ne pas toucher à 10773838736.
 type: index
 maj: 2026-11-20
 ---
