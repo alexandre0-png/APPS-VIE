@@ -103,6 +103,34 @@ local GameConfig = {
 		},
 	},
 
+	-- Saut-lasso en pleine course (Flight) : relacher la monture projette le cavalier vers l'avant (duree et hauteur
+	-- selon la vitesse), un cercle de ciblage (LassoRange, retrecit avec la distance) surligne les animaux ; maintenir
+	-- la commande avec une cible dans le cercle lance la corde (HoldScale x TameTime de l'espece), puis le cavalier est
+	-- tire vers l'animal et atterrit dessus. Sans cible a l'atterrissage : chute, fin de partie.
+	Flight = {
+		AirBase = 0.6,
+		AirPerSpeed = 0.012,
+		AirMax = 1.6,
+		PeakBase = 4,
+		PeakPerSpeed = 0.1,
+		PeakMax = 11,
+		AirSteer = 18, -- vitesse laterale en l'air (studs/s)
+		LassoDelay = 0.12, -- pas de lasso avant ce delai apres le saut
+		LandingGuard = 0.05, -- ... ni dans les derniers instants
+		HoldScale = 0.1, -- maintien requis = TameTime * HoldScale
+		HoldMin = 0.12,
+		HoldMax = 0.5,
+		RopeTime = 0.18, -- deploiement de la corde
+		PullSpeed = 90,
+		PullMinTime = 0.22,
+		PullMaxTime = 0.55,
+		PullArc = 3,
+		Cooldown = 0.5, -- entre un atterrissage et le saut suivant
+		RangeMin = 14, -- le cercle ne descend jamais sous cette valeur
+		RangeShrinkPerStud = 0.002,
+		RunawayTime = 1.6, -- l'ancienne monture continue sa course puis disparait
+	},
+
 	-- Boss Buffle Alpha : apres FirstDistance, puis tous les Interval ; Waves charges annoncees (TelegraphTime) sur
 	-- des couloirs (MinLanes a MaxLanes, au moins LaneCount - MaxLanes libres). Un saut n'evite pas la charge.
 	Boss = {
@@ -122,6 +150,9 @@ local GameConfig = {
 	-- Sons : identifiants d'assets Roblox (nombre ou texte). Vides = silence ; a remplir apres televersement et moderation.
 	Sounds = {
 		Start = "",
+		Leap = "",
+		Lasso = "",
+		Target = "",
 		Capture = "",
 		Crash = "",
 		Mission = "",

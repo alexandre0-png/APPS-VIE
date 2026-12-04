@@ -1,0 +1,221 @@
+-- FlightFX : effets visuels LOCAUX du saut-lasso (cercle de ciblage jaune, surlignage des animaux, boucle et corde animees,
+-- eclats a l'atterrissage). Purement cosmetique : le serveur decide seul de la cible et de la capture.
+
+local TweenService = game:GetService("TweenService")
+
+local FlightFX = {}
+FlightFX.__index = FlightFX
+
+local DASHES = 28
+local ROPE_SEGMENTS = 14
+local LOOP_PARTS = 10
+local YELLOW = Color3.fromRGB(255, 214, 40)
+local GREEN = Color3.fromRGB(150, 255, 90)
+
+local function neonPart(name, size, color)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Color = color
+	part.Size = size
+	return part
+end
+
+function FlightFX.new(player)
+	local self = setmetatable({}, FlightFX)
+	self.Player = player
+	self.Folder = Instance.new("Folder")
+	self.Folder.Name = "WildRushFX"
+	self.Folder.Parent = workspace
+	self.Active = false
+	self.Radius = 22
+	self.Dashes, self.RopeParts, self.LoopParts = {}, {}, {}
+	for i = 1, DASHES do
+		self.Dashes[i] = neonPart("Dash" .. i, Vector3.new(0.6, 0.25, 1), YELLOW)
+	end
+	for i = 1, ROPE_SEGMENTS do
+		self.RopeParts[i] = neonPart("Rope" .. i, Vector3.new(0.22, 0.22, 1), Color3.fromRGB(215, 170, 90))
+		self.RopeParts[i].Material = Enum.Material.Fabric
+	end
+	for i = 1, LOOP_PARTS do
+		self.LoopParts[i] = neonPart("Loop" .. i, Vector3.new(0.3, 0.3, 0.9), YELLOW)
+	end
+	self.Rope = nil -- { T0, Duration, Target }
+	self.Highlights = {} -- [model] = Highlight
+	self.Refresh = 0
+	self.Valid = nil
+	return self
+end
+
+local function setVisible(parts, folder, visible)
+	for _, part in ipairs(parts) do
+		part.Parent = visible and folder or nil
+	end
+end
+
+-- Debut du saut : le cercle apparait (rayon fourni par le serveur).
+function FlightFX:Begin(radius)
+	self.Active = true
+	self.Radius = radius or 22
+	self.Rope = nil
+	setVisible(self.Dashes, self.Folder, true)
+	setVisible(self.LoopParts, self.Folder, true)
+	setVisible(self.RopeParts, self.Folder, false)
+end
+
+-- Corde lancee : elle se deploie vers la cible pendant `duration` secondes.
+function FlightFX:ThrowRope(targetPos, duration)
+	self.Rope = { T0 = os.clock(), Duration = math.max(duration or 0.18, 0.05), Target = targetPos }
+	setVisible(self.RopeParts, self.Folder, true)
+	setVisible(self.LoopParts, self.Folder, false)
+end
+
+local function clearHighlights(self)
+	for model, highlight in pairs(self.Highlights) do
+		highlight:Destroy()
+		self.Highlights[model] = nil
+	end
+end
+
+-- Fin du saut (capture, chute ou fin de course) ; burst = position d'un eclat de capture (optionnel).
+function FlightFX:End(burstPos)
+	self.Active = false
+	self.Rope = nil
+	setVisible(self.Dashes, self.Folder, false)
+	setVisible(self.LoopParts, self.Folder, false)
+	setVisible(self.RopeParts, self.Folder, false)
+	clearHighlights(self)
+	if burstPos then
+		self:Burst(burstPos)
+	end
+end
+
+function FlightFX:Burst(pos)
+	for i = 1, 14 do
+		local angle = (i / 14) * math.pi * 2
+		local cube = neonPart("Burst", Vector3.new(0.7, 0.7, 0.7), i % 2 == 0 and YELLOW or Color3.new(1, 1, 1))
+		cube.Material = Enum.Material.SmoothPlastic
+		cube.Position = pos
+		cube.Parent = self.Folder
+		local target = pos + Vector3.new(math.cos(angle) * 7, 3 + (i % 3) * 2, math.sin(angle) * 7)
+		local tween = TweenService:Create(cube, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = target,
+			Transparency = 1,
+		})
+		tween:Play()
+		task.delay(0.6, function()
+			cube:Destroy()
+		end)
+	end
+end
+
+-- Cherche les animaux sauvages vivants de la piste du joueur dans le cercle ; surligne, le plus proche en vert.
+function FlightFX:RefreshTargets(center)
+	local tracks = workspace:FindFirstChild("WildRushWorld")
+	tracks = tracks and tracks:FindFirstChild("Tracks")
+	local mine = tracks and tracks:FindFirstChild(tostring(self.Player.UserId))
+	local inside, best, bestDist = {}, nil, math.huge
+	if mine then
+		for _, model in ipairs(mine:GetDescendants()) do
+			if model.ClassName == "Model" and model:GetAttribute("AnimalName") and model.Name ~= "Runaway" then
+				local p = model:GetPivot().Position
+				local d = math.sqrt((p.X - center.X) ^ 2 + (p.Z - center.Z) ^ 2)
+				if d <= self.Radius and d > 4 then
+					inside[model] = true
+					if d < bestDist then
+						best, bestDist = model, d
+					end
+				end
+			end
+		end
+	end
+	for model, highlight in pairs(self.Highlights) do
+		if not inside[model] then
+			highlight:Destroy()
+			self.Highlights[model] = nil
+		end
+	end
+	for model in pairs(inside) do
+		local highlight = self.Highlights[model]
+		if not highlight then
+			highlight = Instance.new("Highlight")
+			highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+			highlight.Adornee = model
+			highlight.Parent = model
+			self.Highlights[model] = highlight
+		end
+		local primary = model == best
+		highlight.FillColor = primary and GREEN or YELLOW
+		highlight.FillTransparency = primary and 0.25 or 0.65
+		highlight.OutlineColor = Color3.new(1, 1, 1)
+	end
+	local valid = best ~= nil
+	local changed = valid ~= self.Valid
+	self.Valid = valid
+	return valid, changed
+end
+
+-- A appeler a chaque image (RenderStepped). Retourne (cibleValide, aChange).
+function FlightFX:Update(root)
+	if not self.Active or not root then
+		return self.Valid, false
+	end
+	local now = os.clock()
+	local pos = root.Position
+	local center = Vector3.new(pos.X, 0.2, pos.Z)
+
+	-- cercle jaune en pointilles qui tourne ; plus vif quand une cible est verrouillee
+	local radius = self.Radius
+	local spin = now * 0.9
+	for i, dash in ipairs(self.Dashes) do
+		local a = spin + (i / DASHES) * math.pi * 2
+		local p = center + Vector3.new(math.cos(a) * radius, 0, math.sin(a) * radius)
+		dash.Size = Vector3.new(0.6, 0.25, (math.pi * 2 * radius / DASHES) * 0.55)
+		dash.CFrame = CFrame.lookAt(p, p + Vector3.new(-math.sin(a), 0, math.cos(a)))
+		dash.Color = self.Valid and GREEN or YELLOW
+	end
+
+	local hand = pos + Vector3.new(0, 1.2, 0)
+	if self.Rope then
+		-- corde : se deploie, ondule, se tend ; segments relies de la main a la cible
+		local rope = self.Rope
+		local ext = math.clamp((now - rope.T0) / rope.Duration, 0, 1)
+		local previous = hand
+		for i, part in ipairs(self.RopeParts) do
+			local s = i / ROPE_SEGMENTS
+			local along = hand:Lerp(rope.Target, s * ext)
+			local sag = (1 - ext * 0.75) * 2.5 * math.sin(math.pi * s)
+			local wobble = math.sin(now * 28 + s * 11) * 0.7 * (1 - ext * 0.8) * math.sin(math.pi * s)
+			local p = along + Vector3.new(wobble, sag, 0)
+			local length = math.max((p - previous).Magnitude, 0.05)
+			part.Size = Vector3.new(0.22, 0.22, length)
+			part.CFrame = CFrame.lookAt(previous:Lerp(p, 0.5), p)
+			previous = p
+		end
+	else
+		-- boucle de corde qui tourne au-dessus du cavalier
+		for i, part in ipairs(self.LoopParts) do
+			local a = now * 7 + (i / LOOP_PARTS) * math.pi * 2
+			local p = pos + Vector3.new(math.cos(a) * 2.4, 3.4 + math.sin(now * 3) * 0.2, math.sin(a) * 2.4)
+			part.CFrame = CFrame.lookAt(p, p + Vector3.new(-math.sin(a), 0, math.cos(a)))
+		end
+	end
+
+	self.Refresh -= 1
+	if self.Refresh <= 0 then
+		self.Refresh = 5
+		return self:RefreshTargets(center)
+	end
+	return self.Valid, false
+end
+
+function FlightFX:Destroy()
+	self.Folder:Destroy()
+end
+
+return FlightFX

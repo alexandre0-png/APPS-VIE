@@ -13,6 +13,7 @@ local Rules = require(WildRush:WaitForChild("Rules"))
 local Segments = require(WildRush:WaitForChild("Segments"))
 local Profile = require(WildRush:WaitForChild("Profile"))
 local Boss = require(WildRush:WaitForChild("Boss"))
+local Flight = require(WildRush:WaitForChild("Flight"))
 
 local Services = script.Parent:WaitForChild("Services")
 local DataService = require(Services:WaitForChild("DataService"))
@@ -105,8 +106,9 @@ end
 local function sendHud(run, data)
 	local ratio = Rules.angerRatio(run.Anger, Animals[run.Animal])
 	local tame = nil
-	if run.Taming then
-		tame = math.clamp(run.Taming.Elapsed / run.Taming.Duration, 0, 1)
+	local flight = run.Flight
+	if flight and flight.HoldTarget and flight.HoldNeeded > 0 then
+		tame = math.clamp(flight.HoldT / flight.HoldNeeded, 0, 1)
 	end
 	UpdateRemote:FireClient(run.Player, "Hud", {
 		Distance = math.floor(run.Distance),
@@ -145,8 +147,18 @@ local function jumpY(run)
 	return 0
 end
 
--- Affichage : monture (galop, secousses de colere, transition) et cavalier.
+-- Affichage : monture (galop, secousses de colere, transition) et cavalier ; en vol, seul le cavalier est visible.
 local function applyVisuals(run)
+	local character = run.Player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local flight = run.Flight
+	if flight then
+		if root and run.Active then
+			root.CFrame = CFrame.new(run.Track:WorldPosition(flight.X, flight.Y, flight.Z))
+				* CFrame.Angles(-0.25 * math.sin(math.pi * math.min(flight.T / flight.Duration, 1)), 0, 0)
+		end
+		return
+	end
 	local animal = Animals[run.Animal]
 	local y = jumpY(run)
 	local x, z, lift = run.X, run.Z, 0
@@ -166,22 +178,24 @@ local function applyVisuals(run)
 	local base = run.Track:WorldPosition(x, y + bob + lift, z)
 	run.Mount:PivotTo(CFrame.new(base) * CFrame.Angles(pitch, 0, roll))
 
-	local character = run.Player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if root and run.Active then
 		root.CFrame =
 			CFrame.new(run.Track:WorldPosition(run.X, y + bob + animal.RideHeight + GameConfig.SeatHeight, run.Z))
 	end
 end
 
-local function cancelTaming(run)
-	local taming = run.Taming
-	if taming then
-		if taming.Model then
-			taming.Model:Destroy()
-		end
-		run.Taming = nil
+-- Fin ou abandon d'un saut : l'ancienne monture qui court encore disparait.
+local function clearRunaway(run)
+	local runaway = run.Runaway
+	if runaway then
+		runaway.Model:Destroy()
+		run.Runaway = nil
 	end
+end
+
+local function cancelFlight(run)
+	run.Flight = nil
+	clearRunaway(run)
 end
 
 local function getRoot(player)
@@ -316,7 +330,7 @@ local function endRun(run, reason)
 		return
 	end
 	run.Active = false
-	cancelTaming(run)
+	cancelFlight(run)
 	hideBoss(run)
 	run.Dir = 0
 
@@ -335,7 +349,7 @@ local function endRun(run, reason)
 	end
 
 	-- Ejection : le cavalier est projete (sauf deconnexion/respawn).
-	if reason == "AnimalAngry" or reason == "Obstacle" then
+	if reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed" then
 		local root, humanoid = getRoot(player)
 		if root and humanoid then
 			humanoid.PlatformStand = true
@@ -356,16 +370,27 @@ local function endRun(run, reason)
 	task.spawn(DataService.save, player)
 end
 
--- CAPTURE (lasso)
+-- SAUT-LASSO : relacher la monture projette le cavalier (Flight) ; maintenir avec une cible dans le cercle lance la
+-- corde, le cavalier est tire vers l'animal et atterrit dessus ; sans cible, il tombe. Le serveur decide de tout :
+-- le client ne fait qu'envoyer "maintien oui/non" et dessiner le cercle, la corde et les effets.
 
-local function finishTaming(run)
-	local taming = run.Taming
-	local animalSpec = taming.Animal
-	local name = animalSpec.Name
+local function liveSpecs(run)
+	local specs = {}
+	for _, seg in ipairs(run.Track:LiveSegments()) do
+		for _, spec in ipairs(seg.Animals) do
+			if not spec.Taken then
+				table.insert(specs, spec)
+			end
+		end
+	end
+	return specs
+end
+
+local function finishCapture(run, spec)
+	local name = spec.Name
 	local animal = Animals[name]
 	local player = run.Player
-	local fromX, fromZ = animalSpec.X, run.Z + taming.OffsetZ
-	cancelTaming(run)
+	run.Track:TakeAnimal(spec)
 
 	local data = DataService.data(player)
 	local reward = 0
@@ -382,94 +407,121 @@ local function finishTaming(run)
 	end
 
 	run.Captures += 1
+	run.X, run.Z = spec.X, spec.Z
+	run.Distance = math.max(run.Distance, -run.Z)
 	run.JumpPeak = Rules.jumpPeak(animal, GameConfig)
-	setMount(run, name, true, fromX, fromZ)
+	run.Flight = nil
+	run.LastLand = os.clock()
+	setMount(run, name, true, spec.X, spec.Z) -- rebond d'atterrissage (SwitchTime) sur le nouvel animal
 	UpdateRemote:FireClient(player, "Captured", {
 		Animal = name,
 		DisplayName = animal.DisplayName,
 		Reward = reward,
 		Coins = data and data.Coins or 0,
+		Pos = run.Track:WorldPosition(spec.X, 2, spec.Z),
 	})
 end
 
-local function startTaming(run, spec)
-	local animal = Animals[spec.Name]
-	local offsetZ = spec.Z - run.Z
-	local model = run.Track:DetachAnimal(spec)
-	run.Taming = {
-		Animal = spec,
-		Elapsed = 0,
-		Duration = Rules.tameDuration(animal, GameConfig),
-		OffsetZ = offsetZ,
-		Model = model,
-	}
-	UpdateRemote:FireClient(run.Player, "TameStarted", {
-		Animal = spec.Name,
-		DisplayName = animal.DisplayName,
-		Duration = run.Taming.Duration,
+-- Saut : l'ancienne monture continue sa course (copie), le cavalier part avec la vitesse conservee.
+local function startLeap(run)
+	local animal = Animals[run.Animal]
+	local seat = animal.RideHeight + GameConfig.SeatHeight
+	run.Flight = Flight.new(
+		{ X = run.X, Z = run.Z, Y = seat, Speed = run.Speed, Distance = run.Distance },
+		GameConfig
+	)
+	run.JumpT = nil
+	run.Switch = nil
+	clearRunaway(run)
+	local ghost = run.Mount:Clone()
+	ghost.Name = "Runaway"
+	ghost.Parent = run.Track.Folder
+	run.Runaway = { Model = ghost, X = run.X, Z = run.Z, Speed = run.Speed, T = 0 }
+	run.Mount.Parent = nil
+	UpdateRemote:FireClient(run.Player, "Leap", {
+		Speed = math.floor(run.Speed),
+		Duration = run.Flight.Duration,
+		Radius = run.Flight.Radius,
+		Peak = run.Flight.Peak,
 	})
 end
 
-local function stepTaming(run, dt)
-	local taming = run.Taming
-	if not taming then
+local function stepRunaway(run, dt)
+	local runaway = run.Runaway
+	if not runaway then
 		return
 	end
-	taming.Elapsed += dt
-	local spec = taming.Animal
-	local z = run.Z + taming.OffsetZ
-	local dist = Rules.planarDistance(run.X, run.Z, spec.X, z)
-	if taming.Model then
-		taming.Model:PivotTo(CFrame.new(run.Track:WorldPosition(spec.X, jumpY(run) * 0.3, z)))
-	end
-	local state = Rules.tameStep(taming.Elapsed, taming.Duration, dist, GameConfig)
-	if state == "broken" then
-		cancelTaming(run)
-		UpdateRemote:FireClient(run.Player, "TameFailed", "Le lasso a cédé : l'animal s'est enfui !")
-	elseif state == "done" then
-		finishTaming(run)
+	runaway.T += dt
+	runaway.Z -= runaway.Speed * dt
+	runaway.Model:PivotTo(
+		CFrame.new(run.Track:WorldPosition(runaway.X, math.abs(math.sin(runaway.T * 9)) * 0.4, runaway.Z))
+	)
+	if runaway.T >= GameConfig.Flight.RunawayTime then
+		clearRunaway(run)
 	end
 end
 
-TameRemote.OnServerEvent:Connect(function(player)
+-- Avance le vol d'un pas ; retourne la raison de fin de course ou nil.
+local function stepFlight(run, dt)
+	local flight = run.Flight
+	local target = flight.Target
+	local ctx = {
+		Dir = run.Dir,
+		Held = run.Held,
+		Specs = liveSpecs(run),
+		Animals = Animals,
+		TargetY = target and (Animals[target.Name].RideHeight + GameConfig.SeatHeight) or nil,
+	}
+	local events = Flight.step(flight, dt, ctx, GameConfig)
+	run.X, run.Z = flight.X, flight.Z
+	run.Distance = math.max(run.Distance, -run.Z)
+	local reason = nil
+	for _, e in ipairs(events) do
+		if e.type == "Candidate" then
+			local animal = e.Spec and Animals[e.Spec.Name]
+			UpdateRemote:FireClient(
+				run.Player,
+				"Target",
+				{ Valid = e.Spec ~= nil, Name = animal and animal.DisplayName or nil }
+			)
+		elseif e.type == "Rope" then
+			local spec = e.Spec
+			UpdateRemote:FireClient(run.Player, "Rope", {
+				Animal = spec.Name,
+				TargetPos = run.Track:WorldPosition(spec.X, Animals[spec.Name].RideHeight, spec.Z),
+				RopeTime = GameConfig.Flight.RopeTime,
+			})
+		elseif e.type == "Captured" then
+			finishCapture(run, e.Spec)
+		elseif e.type == "Missed" then
+			UpdateRemote:FireClient(run.Player, "Missed", {})
+			reason = "Missed"
+		end
+	end
+	return reason
+end
+
+-- Commande unique "maintien" : pressee en selle = saut ; maintenue en l'air = lasso. Le client envoie true/false.
+TameRemote.OnServerEvent:Connect(function(player, held)
+	if type(held) ~= "boolean" then
+		return
+	end
 	local run = runs[player]
 	if not run or not run.Active then
 		return
 	end
 	local now = os.clock()
-	if now - run.LastTameAttempt < 0.15 then
+	if now - run.HoldWindow >= 1 then
+		run.HoldWindow, run.HoldCount = now, 0
+	end
+	run.HoldCount += 1
+	if run.HoldCount > MOVE_MAX_PER_SECOND then
 		return
 	end
-	run.LastTameAttempt = now
-
-	local state = { Active = run.Active, Taming = run.Taming ~= nil, LastTame = run.LastTame }
-	local best, bestDist = nil, math.huge
-	local reason = "out_of_range"
-	for _, seg in ipairs(run.Track:LiveSegments()) do
-		for _, spec in ipairs(seg.Animals) do
-			if not spec.Taken then
-				local ok, why, dist = Rules.lassoCheck(state, run.X, run.Z, spec.X, spec.Z, now, GameConfig)
-				if ok and dist < bestDist then
-					best, bestDist = spec, dist
-				elseif not ok and why ~= "out_of_range" then
-					reason = why
-				end
-			end
-		end
-	end
-
-	if reason == "cooldown" then
-		return
-	end
-	if reason == "busy" then
-		UpdateRemote:FireClient(player, "Message", "Lasso déjà lancé !")
-		return
-	end
-	run.LastTame = now
-	if best then
-		startTaming(run, best)
-	else
-		UpdateRemote:FireClient(player, "Message", "Aucun animal à portée du lasso !")
+	local pressed = held and not run.Held
+	run.Held = held
+	if pressed and not run.Flight and now - run.LastLand >= GameConfig.Flight.Cooldown then
+		startLeap(run)
 	end
 end)
 
@@ -496,7 +548,7 @@ end)
 
 JumpRemote.OnServerEvent:Connect(function(player)
 	local run = runs[player]
-	if not run or not run.Active or run.JumpT then
+	if not run or not run.Active or run.JumpT or run.Flight then
 		return
 	end
 	run.JumpT = 0
@@ -508,14 +560,24 @@ local function stepRun(run, dt)
 	local player = run.Player
 	local data = DataService.data(player)
 	local animal = Animals[run.Animal]
+	local flying = run.Flight ~= nil
+	local flightEnd = nil
 
-	-- vitesse lissee (transition de monture sans a-coup)
-	local target = Rules.speed(animal.Speed, run.Distance, GameConfig)
-	run.Speed = Rules.approach(run.Speed, target, GameConfig.SpeedAccel * dt)
+	if flying then
+		-- vol : position, hauteur et capture decides par Flight ; la colere est suspendue (pas de monture)
+		flightEnd = stepFlight(run, dt)
+		flying = run.Flight ~= nil -- false si la capture vient de s'achever
+		animal = Animals[run.Animal]
+	else
+		-- vitesse lissee (transition de monture sans a-coup)
+		local target = Rules.speed(animal.Speed, run.Distance, GameConfig)
+		run.Speed = Rules.approach(run.Speed, target, GameConfig.SpeedAccel * dt)
 
-	run.X, run.Vel = Rules.stepLateral(run.X, run.Vel, run.Dir, dt, GameConfig)
-	run.Z -= run.Speed * dt
-	run.Distance += run.Speed * dt
+		run.X, run.Vel = Rules.stepLateral(run.X, run.Vel, run.Dir, dt, GameConfig)
+		run.Z -= run.Speed * dt
+		run.Distance += run.Speed * dt
+	end
+	stepRunaway(run, dt)
 
 	if run.JumpT then
 		run.JumpT += dt
@@ -530,10 +592,8 @@ local function stepRun(run, dt)
 		end
 	end
 
-	local ejected
-	if Boss.active(run.Boss) then
-		ejected = false -- la colere est suspendue pendant le combat : la monture de depart ne doit pas l'empecher
-	else
+	local ejected = false
+	if not flying and not Boss.active(run.Boss) then
 		run.Anger, ejected = Rules.stepAnger(run.Anger, dt, animal)
 	end
 
@@ -542,15 +602,15 @@ local function stepRun(run, dt)
 	local bossHit = Boss.hit(run.Boss, run.X, GameConfig)
 	bossEvents(run, bossEventsNow)
 	updateBossVisuals(run)
-	local y = jumpY(run)
+	local y = run.Flight and run.Flight.Height or jumpY(run)
 	local crashed = false
 
 	for _, seg in ipairs(run.Track:LiveSegments()) do
 		for _, o in ipairs(seg.Obstacles) do
 			if not o.Destroyed and math.abs(o.Z - run.Z) < 12 and Rules.obstacleHit(run.X, run.Z, y, o, GameConfig) then
-				if Rules.resolveObstacle(o, animal) == "break" then
+				if not flying and Rules.resolveObstacle(o, animal) == "break" then
 					run.Track:HideObstacle(o)
-				Progress.event(player, { type = "obstacle" })
+					Progress.event(player, { type = "obstacle" })
 					UpdateRemote:FireClient(player, "Message", "Obstacle détruit !")
 				else
 					crashed = true
@@ -588,9 +648,10 @@ local function stepRun(run, dt)
 		UpdateRemote:FireClient(player, "Zone", GameConfig.ZoneNames[zone] or zone)
 	end
 
-	stepTaming(run, dt)
-
 	local reason = Rules.endReason(crashed, ejected)
+	if flightEnd and not reason then
+		reason = flightEnd
+	end
 	if bossHit then
 		reason = "Boss"
 	end
@@ -648,7 +709,10 @@ local function startRun(player)
 	run.Track:Reset(os.time() + player.UserId + run.Runs * 977)
 	run.X, run.Z, run.Vel, run.Dir = 0, 0, 0, 0
 	run.Distance, run.CoinsRun, run.Captures, run.DistReported = 0, 0, 0, 0
-	run.JumpT, run.Taming = nil, nil
+	run.JumpT = nil
+	cancelFlight(run)
+	run.Held = false
+	run.LastLand = -math.huge
 	run.Zone = Segments.zoneAt(0, GameConfig)
 	run.HudT = 0
 	run.Boss = Boss.newState(GameConfig, os.time() + player.UserId + run.Runs * 31)
@@ -702,14 +766,17 @@ local function newRun(player, slot)
 		Mount = nil,
 		JumpT = nil,
 		JumpPeak = GameConfig.JumpHeight,
-		Taming = nil,
+		Flight = nil,
+		Runaway = nil,
+		Held = false,
+		HoldWindow = 0,
+		HoldCount = 0,
+		LastLand = -math.huge,
 		Switch = nil,
 		Zone = "Savanna",
 		CoinsRun = 0,
 		Captures = 0,
 		Runs = 0,
-		LastTame = -math.huge,
-		LastTameAttempt = -math.huge,
 		LastRun = -math.huge,
 		MoveWindow = 0,
 		MoveCount = 0,
@@ -731,6 +798,7 @@ local function onCharacter(player, character)
 	if runs[player] ~= run or character.Parent == nil then
 		return
 	end
+	cancelFlight(run)
 	setMount(run, AnimalConfig.StartingAnimal, false)
 	run.X, run.Z, run.Distance = 0, 0, 0
 	run.JumpT = nil
@@ -781,7 +849,7 @@ Players.PlayerRemoving:Connect(function(player)
 	local run = runs[player]
 	if run then
 		endRun(run, "Left")
-		cancelTaming(run)
+		cancelFlight(run)
 		runs[player] = nil
 		usedSlots[run.Slot] = nil
 		run.Track:Destroy()

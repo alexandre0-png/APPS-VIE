@@ -1,5 +1,16 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
 
+## Priorité absolue : saut-lasso en pleine course — code fait, non testé dans Studio
+Remplace l'ancien lasso « depuis la selle avec laisse » (Rules.lassoCheck / tameStep restent dans Rules mais ne sont plus utilisés).
+- Commande unique « maintien » (E / ButtonX / R2 / bouton SAUT-LASSO, souris et tactile). **En selle : appuyer** projette le cavalier vers l'avant ; la vitesse de la monture fixe durée, hauteur et distance du saut (`Flight.airTime/peak`, 38 studs/s ⇒ ~1,05 s, ~40 studs). L'ancienne monture continue sa course (copie) puis disparaît. **En l'air : maintenir** avec une cible dans le cercle lance la corde ; le maintien requis dépend de l'espèce (`TameTime` × 0,1, 0,12 à 0,5 s).
+- Cercle jaune de ciblage (rayon `LassoRange` 22, rétrécit avec la distance jusqu'à 14), animaux du cercle surlignés (le plus proche en vert), indicateur « CIBLE VERROUILLÉE ». Pilotage latéral en l'air (18 studs/s).
+- Corde animée (14 segments qui se déploient, ondulent puis se tendent), boucle de corde qui tourne avant le lancer, cavalier tiré le long d'un arc jusqu'à l'animal (0,22 à 0,55 s), rebond d'atterrissage sur la nouvelle monture, éclat de cubes, FOV de caméra qui s'élargit pendant le saut. Course sans interruption (aucun écran de chargement).
+- Raté : le cavalier retombe sans monture, course terminée (`Missed`, éjecté). Sans cible, le saut est donc une prise de risque.
+- Tout est décidé par le serveur (`Flight.lua` pur, `stepFlight`) ; le client n'envoie que true/false et dessine cercle, corde et effets (`FlightFX.lua`).
+- Tests : `tests/flight.luau` (39 : trajectoire, ciblage, maintien, fenêtre, bornes, fuzz de 400 vols), banc `runtime.luau` (bot qui saute et capture, continuité de trajectoire, effets client).
+- Reste : animations de pose du cavalier (bras levés, lancer), animation de capture de l'animal, sons réels (`GameConfig.Sounds` : Leap, Lasso, Target, Capture, Crash vides), équilibrage (distance de saut / rayon du cercle) à régler en jeu, saut sur manette sans bouton dédié testé seulement en logique.
+
+
 ## Étape 4 (interface) — faite côté code, sons en attente
 - Client : boutons ZOO et MISSIONS (hors course), panneau défilant (encaisser, améliorer un habitat, réclamer une mission), affichage des gemmes, messages du boss. Mobile et PC (boutons tactiles + clavier A/D/Espace/E déjà là). Le client rejoue sans erreur tous les messages serveur dans le banc de test.
 - Sons : `GameConfig.Sounds` (Start, Capture, Crash, Mission, BossCharge, BossDefeated) vides ; le client ne joue rien tant qu'un id n'est pas renseigné. Les sons restent à synthétiser, téléverser et faire modérer (aucun téléversement fait ici).

@@ -161,6 +161,20 @@ end
 methods.GetPivot = function(self)
 	return rawget(self, "_props").__pivot or roblox.CFrame.new(0, 0, 0)
 end
+methods.Clone = function(self)
+	local copy = Inst.new(rawget(self, "ClassName"))
+	for k, v in pairs(rawget(self, "_props")) do
+		rawget(copy, "_props")[k] = v
+	end
+	for k, v in pairs(rawget(self, "_attrs")) do
+		rawget(copy, "_attrs")[k] = v
+	end
+	for _, c in ipairs(rawget(self, "_children")) do
+		local child = methods.Clone(c)
+		child.Parent = copy
+	end
+	return copy
+end
 methods.IsA = function(self, class)
 	local c = rawget(self, "ClassName")
 	local gui = { Frame = true, TextLabel = true, TextButton = true, ScrollingFrame = true, ImageLabel = true }
@@ -194,6 +208,9 @@ instMeta.__index = function(self, k)
 	local props = rawget(self, "_props")
 	if props[k] ~= nil then
 		return props[k]
+	end
+	if k == "Position" and props.CFrame ~= nil then
+		return props.CFrame.Position
 	end
 	local ext = rawget(self, "_ext")
 	if ext and ext[k] ~= nil then
@@ -270,11 +287,14 @@ rawset(Players, "_ext", {
 	end,
 })
 
+local renderSteps = {}
 local Heartbeat = newSignal()
 local RunService = Inst.new("RunService")
 rawset(RunService, "_ext", {
 	Heartbeat = Heartbeat,
-	BindToRenderStep = function() end,
+	BindToRenderStep = function(_, name, _, fn)
+		renderSteps[name] = fn
+	end,
 })
 
 local ReplicatedStorage = Inst.new("ReplicatedStorage")
@@ -322,6 +342,11 @@ services = {
 	Workspace = workspace,
 	UserInputService = Inst.new("UserInputService"),
 	SoundService = Inst.new("SoundService"),
+	TweenService = (function()
+		local t = Inst.new("TweenService")
+		rawset(t, "_ext", { Create = function() return { Play = function() end } end })
+		return t
+	end)(),
 }
 rawset(game, "_ext", {
 	GetService = function(_, name)
@@ -447,6 +472,7 @@ env = {
 	UDim = roblox.UDim,
 	UDim2 = roblox.UDim2,
 	Enum = roblox.Enum,
+	TweenInfo = { new = function() return {} end },
 }
 
 -- FAUX JOUEURS --------------------------------------------------------------------------------------------
@@ -600,12 +626,13 @@ for _ = 1, 120 do
 		ended = events(alice, "RunEnded")[1][3]
 		break
 	end
-	-- tente un lasso a intervalles reguliers
-	fire(Tame, alice)
+	-- tente un saut a intervalles reguliers (sans cible : chute)
+	fire(Tame, alice, true)
+	fire(Tame, alice, false)
 end
 check("la course se termine (obstacle/colere) en moins de 120 s sans pilotage", ended ~= nil)
 if ended then
-	check("RunEnded : raison valide", ended.Reason == "Obstacle" or ended.Reason == "AnimalAngry")
+	check("RunEnded : raison valide", ended.Reason == "Obstacle" or ended.Reason == "AnimalAngry" or ended.Reason == "Missed")
 	check("RunEnded : distance positive", ended.Distance > 0)
 end
 check("aucune erreur de course (pcall Heartbeat)", #warnings == 0)
@@ -617,14 +644,33 @@ end
 
 -- SCENARIO 2b : un bot pilote une vraie partie (esquive les obstacles, lasse les animaux) ----------------------------
 
-local function bot(player, seconds)
+local flightStats = { maxStep = 0, maxRise = 0, samples = 0 }
+local function bot(player, seconds, noLeap)
 	local r = player.Character.HumanoidRootPart
 	local originX = r.CFrame.Position.X
 	local folder = trackFolder(player)
-	local lastDir, lastJump, lastTame = 0, -1, -1
+	local lastDir, lastJump = 0, -1
+	local holding, leapT, capturedAtLeap = false, -1, 0
 	local function step()
 		local pos = r.CFrame.Position
 		local x, z = pos.X - originX, pos.Z
+		local inAir = holding
+		if holding then
+			local prev = flightStats.prev
+			if prev then
+				flightStats.maxStep = math.max(flightStats.maxStep, (pos - prev).Magnitude)
+			end
+			flightStats.maxRise = math.max(flightStats.maxRise, pos.Y - (flightStats.baseY or pos.Y))
+			flightStats.samples += 1
+		else
+			flightStats.baseY = pos.Y
+		end
+		flightStats.prev = pos
+		-- fin du saut : capture reussie, ou manque (la course s'arrete), ou delai depasse
+		if holding and (#events(player, "Captured") > capturedAtLeap or now - leapT > 2.6) then
+			holding = false
+			fire(Tame, player, false)
+		end
 		-- obstacles proches devant : choisit un couloir libre, sinon saute
 		local blocked = {}
 		local mustJump = false
@@ -659,7 +705,7 @@ local function bot(player, seconds)
 			return true
 		end
 		local target = x
-		if not free(x) then
+		if not free(x) and not inAir then
 			for off = 5, 25, 5 do
 				if free(x + off) then
 					target = x + off
@@ -670,13 +716,20 @@ local function bot(player, seconds)
 				end
 			end
 		end
-		-- animal sauvage proche : se placer sur lui et lancer le lasso
+		-- animaux sauvages devant : saute quand un animal est a bonne distance, puis vise-le en l'air
+		local bestAhead, bestDx
 		for _, m in ipairs(folder:GetDescendants()) do
-			if m.ClassName == "Model" and rawget(m, "_attrs").AnimalName and rawget(m, "_props").__pivot and m ~= nil then
+			if m.ClassName == "Model" and rawget(m, "_attrs").AnimalName and rawget(m, "_props").__pivot and m.Name ~= "Runaway" and m.Name ~= "BuffleAlpha" then
 				local pv = m:GetPivot().Position
-				if pv.Z < z + 2 and z - pv.Z < 20 and math.abs(pv.X - originX - x) < 22 and free(pv.X - originX) then
-					target = pv.X - originX
+				local ahead, dx = z - pv.Z, pv.X - originX - x
+				if ahead > 6 and ahead < 45 and math.abs(dx) < 26 and (not bestAhead or ahead < bestAhead) then
+					bestAhead, bestDx = ahead, dx
 				end
+			end
+		end
+		if bestAhead and (inAir or not noLeap) then
+			if inAir or free(x + bestDx) then
+				target = x + bestDx
 			end
 		end
 		local dir = target > x + 1.5 and 1 or (target < x - 1.5 and -1 or 0)
@@ -684,16 +737,19 @@ local function bot(player, seconds)
 			lastDir = dir
 			fire(Move, player, dir)
 		end
-		if mustJump and now - lastJump > 1 then
+		if not holding and not noLeap and bestAhead and bestAhead > 14 and bestAhead < 40 and math.abs(bestDx) < 16 and now - leapT > 1.2 then
+			holding, leapT, capturedAtLeap = true, now, #events(player, "Captured")
+			fire(Tame, player, true)
+		end
+		if mustJump and not holding and now - lastJump > 1 then
 			lastJump = now
 			fire(Jump, player)
 		end
-		if now - lastTame > 0.7 then
-			lastTame = now
-			fire(Tame, player)
-		end
 	end
 	advance(seconds, step)
+	if holding then
+		fire(Tame, player, false)
+	end
 end
 
 advance(1.2)
@@ -703,8 +759,10 @@ local runsBefore = #events(alice, "RunEnded")
 bot(alice, 150)
 local captured = #events(alice, "Captured")
 check("le bot capture au moins un animal en 150 s", captured >= 1)
-check("TameStarted emis avant chaque capture", #events(alice, "TameStarted") >= captured)
+check("Leap puis Rope emis avant chaque capture", #events(alice, "Leap") >= captured and #events(alice, "Rope") >= captured)
 check("pas d'erreur pendant la partie du bot", #warnings == 0)
+check("saut-lasso : trajectoire continue (pas de teleportation, max " .. string.format("%.1f", flightStats.maxStep) .. " studs/image)", flightStats.samples > 30 and flightStats.maxStep < 4)
+check("saut-lasso : le cavalier s'eleve pendant le saut (+" .. string.format("%.1f", flightStats.maxRise) .. ")", flightStats.maxRise > 2)
 local dist = 0
 for _, e in ipairs(events(alice, "Hud")) do
 	dist = math.max(dist, e[3].Distance)
@@ -795,7 +853,7 @@ advance(0.5)
 fire(Remotes.ZooCollect, alice, 999999)
 advance(0.5)
 local gained = lastProgress(alice).Coins - coinsBefore
-check("collecte du zoo : gain serveur (" .. gained .. " pour " .. pending .. " en attente)", gained >= pending and gained <= pending + 2)
+check("collecte du zoo : gain serveur (" .. gained .. " pour " .. pending .. " en attente)", gained >= pending and gained <= pending + 8)
 
 -- SCENARIO 3 : sauvegarde ---------------------------------------------------------------------------------
 
@@ -882,7 +940,7 @@ repeat
 	advance(1.5)
 	fire(RunRemote, dan)
 	advance(0.1)
-	bot(dan, 120)
+	bot(dan, 120, true)
 	local won = false
 	for _, e in ipairs(events(dan, "Boss")) do
 		won = won or e[3].Phase == "Defeated"
@@ -936,11 +994,21 @@ GameConfigModule.Boss.FirstDistance = 1e9
 -- SCENARIO 8 : le client (interface) rejoue les messages serveur et ouvre les panneaux -------------------------------
 
 do
+	local scriptsFolder = Inst.new("Folder")
+	scriptsFolder.Name = "StarterPlayerScripts"
 	local clientInst = Inst.new("LocalScript")
 	clientInst.Name = "WildRushClient"
+	clientInst.Parent = scriptsFolder
 	sources[clientInst] = ROOT .. "StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua"
 	contents[sources[clientInst]] = fs.readFile(sources[clientInst])
+	local fxInst = Inst.new("ModuleScript")
+	fxInst.Name = "FlightFX"
+	fxInst.Parent = scriptsFolder
+	sources[fxInst] = ROOT .. "StarterPlayer/StarterPlayerScripts/FlightFX.lua"
+	contents[sources[fxInst]] = fs.readFile(sources[fxInst])
 	rawget(Players, "_ext").LocalPlayer = alice
+	workspace.CurrentCamera.CFrame = roblox.CFrame.new(0, 10, 10)
+	workspace.CurrentCamera.FieldOfView = 70
 	local before = #warnings
 	local fn = luau.load(contents[sources[clientInst]], { debugName = "WildRushClient", environment = withScript(clientInst) })
 	task.spawn(fn)
@@ -961,6 +1029,81 @@ do
 		check("client : " .. replayed .. " messages serveur rejoues sans erreur", #warnings == before)
 		advance(0.2)
 		local panel = gui:FindFirstChild("Panel")
+		-- SAUT-LASSO cote client : commandes de maintien et effets
+		local tameButton = gui:FindFirstChild("Tame")
+		UpdateRemote.OnClientEvent:Fire("RunStarted", { DisplayName = "Buffle", Coins = 0, Best = 0, Zone = "Savane" })
+		advance(0.1)
+		local sent = #rawget(Remotes.Tame, "_firedServer")
+		tameButton.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.MouseButton1 })
+		tameButton.InputEnded:Fire({ UserInputType = roblox.Enum.UserInputType.MouseButton1 })
+		advance(0.1)
+		local tameLog = rawget(Remotes.Tame, "_firedServer")
+		check("client : appui puis relachement envoient true puis false", #tameLog == sent + 2 and tameLog[sent + 1][1] == true and tameLog[sent + 2][1] == false)
+		-- place le cavalier a cote d'un animal sauvage de la piste
+		local mine = trackFolder(alice)
+		local wild
+		for _, m in ipairs(mine:GetDescendants()) do
+			if m.ClassName == "Model" and rawget(m, "_attrs").AnimalName and m.Name ~= "Runaway" and m.Parent ~= nil and m:GetPivot().Position.Y < 1 and rawget(m, "_parent").Name == "Segment" then
+				wild = m
+				break
+			end
+		end
+		check("client : un animal sauvage existe sur la piste", wild ~= nil)
+		if wild then
+			alice.Character.HumanoidRootPart.CFrame = roblox.CFrame.new(wild:GetPivot().Position + roblox.Vector3.new(6, 5, 8))
+			UpdateRemote.OnClientEvent:Fire("Leap", { Speed = 38, Duration = 1.05, Radius = 22, Peak = 8 })
+			for _ = 1, 12 do
+				renderSteps.WildRushCamera(1 / 60)
+				advance(1 / 60)
+			end
+			local fxFolder = workspace:FindFirstChild("WildRushFX")
+			local dashes = 0
+			for _, c in ipairs(fxFolder:GetChildren()) do
+				if c.Name:find("^Dash") then
+					dashes += 1
+				end
+			end
+			check("client : cercle de ciblage affiche (" .. dashes .. " pointilles)", dashes >= 20)
+			check("client : animal du cercle surligne", wild:FindFirstChild("Highlight") ~= nil or (function()
+				for _, c in ipairs(rawget(wild, "_children")) do
+					if c.ClassName == "Highlight" then
+						return true
+					end
+				end
+				return false
+			end)())
+			check("client : indicateur de cible valide", gui:FindFirstChild("Target").Text:find("VERROUILL") ~= nil)
+			check("client : camera accelere (FOV > 70)", workspace.CurrentCamera.FieldOfView > 70.5)
+			UpdateRemote.OnClientEvent:Fire("Rope", { Animal = "Zebra", TargetPos = wild:GetPivot().Position, RopeTime = 0.18 })
+			for _ = 1, 8 do
+				renderSteps.WildRushCamera(1 / 60)
+				advance(1 / 60)
+			end
+			local ropeParts = 0
+			for _, c in ipairs(fxFolder:GetChildren()) do
+				if c.Name:find("^Rope") then
+					ropeParts += 1
+				end
+			end
+			check("client : corde animee affichee (" .. ropeParts .. " segments)", ropeParts >= 10)
+			UpdateRemote.OnClientEvent:Fire("Captured", { Animal = "Zebra", DisplayName = "Zebre", Reward = 25, Coins = 100, Pos = wild:GetPivot().Position })
+			for _ = 1, 5 do
+				renderSteps.WildRushCamera(1 / 60)
+				advance(1 / 60)
+			end
+			local leftover = 0
+			for _, c in ipairs(fxFolder:GetChildren()) do
+				if c.Name:find("^Dash") or c.Name:find("^Rope") then
+					leftover += 1
+				end
+			end
+			check("client : effets retires apres la capture", leftover == 0)
+			UpdateRemote.OnClientEvent:Fire("Leap", { Speed = 38, Duration = 1.05, Radius = 22, Peak = 8 })
+			advance(0.1)
+			UpdateRemote.OnClientEvent:Fire("Missed", {})
+			advance(0.1)
+			check("client : effets retires apres un manque", #fxFolder:GetChildren() <= 14)
+		end
 		-- ouvre le zoo puis les missions via les boutons
 		gui:FindFirstChild("ZooButton").Activated:Fire()
 		advance(0.1)

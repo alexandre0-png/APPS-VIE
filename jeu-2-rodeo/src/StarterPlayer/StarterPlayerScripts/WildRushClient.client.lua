@@ -22,6 +22,9 @@ local ZooUpgradeRemote = Remotes:WaitForChild("ZooUpgrade")
 local ZooCollectRemote = Remotes:WaitForChild("ZooCollect")
 local MissionClaimRemote = Remotes:WaitForChild("MissionClaim")
 local ProgressRequestRemote = Remotes:WaitForChild("ProgressRequest")
+local FlightFX = require(script.Parent:WaitForChild("FlightFX"))
+local fx = FlightFX.new(Players.LocalPlayer)
+local fovTarget = 70
 
 -- SONS : identifiants dans GameConfig.Sounds (vides tant que les sons ne sont pas televerses) ; rien ne joue sans id.
 local function playSound(name)
@@ -136,12 +139,15 @@ local jumpButton =
 	createButton("Jump", "SAUT", UDim2.new(0.78, 0, 0.72, 0), UDim2.new(0.19, 0, 0.12, 0), Color3.fromRGB(45, 125, 190))
 local tameButton = createButton(
 	"Tame",
-	"LASSO",
+	"SAUT / LASSO",
 	UDim2.new(0.78, 0, 0.86, 0),
 	UDim2.new(0.19, 0, 0.11, 0),
 	Color3.fromRGB(180, 125, 35)
 )
 
+local targetLabel =
+	createLabel("Target", "AUCUNE CIBLE", UDim2.new(0.35, 0, 0.3, 0), UDim2.new(0.3, 0, 0.06, 0))
+targetLabel.Visible = false
 local gemsLabel = createLabel("Gems", "GEMMES : 0", UDim2.new(0.02, 0, 0.11, 0), UDim2.new(0.2, 0, 0.05, 0))
 local zooButton =
 	createButton("ZooButton", "ZOO", UDim2.new(0.02, 0, 0.18, 0), UDim2.new(0.09, 0, 0.07, 0), Color3.fromRGB(60, 120, 80))
@@ -351,9 +357,15 @@ local function jump()
 	end
 end
 
-local function tame()
-	if active then
-		TameRemote:FireServer()
+-- Commande unique : en selle, appuyer = sauter de la monture ; en l'air, maintenir = lancer le lasso sur la cible.
+local holding = false
+local function setHold(value)
+	if value == holding then
+		return
+	end
+	holding = value
+	if active or not value then
+		TameRemote:FireServer(value)
 	end
 end
 
@@ -388,7 +400,7 @@ holdButton(rightButton, function(v)
 	btnRight = v
 end)
 jumpButton.Activated:Connect(jump)
-tameButton.Activated:Connect(tame)
+holdButton(tameButton, setHold)
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
@@ -403,8 +415,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		sendDirection()
 	elseif key == Enum.KeyCode.Space then
 		jump()
-	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX then
-		tame()
+	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX or key == Enum.KeyCode.ButtonR2 then
+		setHold(true)
 	elseif key == Enum.KeyCode.ButtonA then
 		jump()
 	end
@@ -418,6 +430,8 @@ UserInputService.InputEnded:Connect(function(input)
 	elseif key == Enum.KeyCode.D or key == Enum.KeyCode.Right then
 		keyRight = false
 		sendDirection()
+	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX or key == Enum.KeyCode.ButtonR2 then
+		setHold(false)
 	end
 end)
 
@@ -445,6 +459,12 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 	local focus = root.Position
 	local desired = CFrame.lookAt(focus + Vector3.new(0, 13, 24), focus + Vector3.new(0, 3, -28))
 	camera.CFrame = camera.CFrame:Lerp(desired, math.clamp(dt * 10, 0, 1))
+	camera.FieldOfView = camera.FieldOfView + (fovTarget - camera.FieldOfView) * math.clamp(dt * 6, 0, 1)
+	local valid, changed = fx:Update(root)
+	if changed then
+		targetLabel.Text = valid and "CIBLE VERROUILLÉE : MAINTIENS !" or "AUCUNE CIBLE"
+		targetLabel.BackgroundColor3 = valid and Color3.fromRGB(60, 110, 30) or Color3.fromRGB(30, 35, 30)
+	end
 end)
 
 -- INFORMATIONS SERVEUR
@@ -461,6 +481,10 @@ end
 
 local function onRunEnded(data)
 	active = false
+	holding = false
+	fx:End()
+	fovTarget = 70
+	targetLabel.Visible = false
 	keyLeft, keyRight, btnLeft, btnRight = false, false, false, false
 	direction = 0
 	tameBar.Visible = false
@@ -474,6 +498,8 @@ local function onRunEnded(data)
 		why = "TA MONTURE T'A ÉJECTÉ !"
 	elseif data.Reason == "Boss" then
 		why = "LE BUFFLE ALPHA T'A ÉCRASÉ !"
+	elseif data.Reason == "Missed" then
+		why = "LASSO RATÉ : TU TOMBES !"
 	elseif data.Reason == "Obstacle" then
 		why = "CHOC CONTRE UN OBSTACLE !"
 	end
@@ -513,7 +539,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		animalLabel.Text = "MONTURE : " .. string.upper(data.DisplayName)
 		setCoins(data.Coins)
 		setAnger(0)
-		messageLabel.Text = "BONNE COURSE ! E = LASSO, ESPACE = SAUT"
+		messageLabel.Text = "BONNE COURSE ! E = SAUTER DE LA MONTURE PUIS MAINTENIR = LASSO, ESPACE = PETIT SAUT"
 	elseif action == "Hud" then
 		distanceLabel.Text = "DISTANCE : " .. tostring(data.Distance)
 		setCoins(data.Coins)
@@ -524,16 +550,33 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		else
 			tameBar.Visible = false
 		end
-	elseif action == "TameStarted" then
-		tameBar.Visible = true
-		tameFill.Size = UDim2.new(0, 0, 1, 0)
-		tameText.Text = "APPRIVOISEMENT : " .. string.upper(data.DisplayName)
-		messageLabel.Text = "LASSO LANCÉ ! RESTE À PORTÉE"
-	elseif action == "TameFailed" then
-		tameBar.Visible = false
-		messageLabel.Text = tostring(data)
+	elseif action == "Leap" then
+		playSound("Leap")
+		fx:Begin(data.Radius)
+		fovTarget = 70 + math.clamp((data.Speed or 38) * 0.3, 8, 22)
+		targetLabel.Visible = true
+		targetLabel.Text = "AUCUNE CIBLE"
+		targetLabel.BackgroundColor3 = Color3.fromRGB(30, 35, 30)
+		messageLabel.Text = "EN L'AIR ! MAINTIENS POUR LANCER LE LASSO"
+	elseif action == "Target" then
+		if data.Valid then
+			playSound("Target")
+		end
+	elseif action == "Rope" then
+		playSound("Lasso")
+		fx:ThrowRope(data.TargetPos, data.RopeTime)
+		messageLabel.Text = "LASSO LANCÉ !"
+	elseif action == "Missed" then
+		playSound("Crash")
+		fx:End()
+		fovTarget = 70
+		targetLabel.Visible = false
+		messageLabel.Text = "RATÉ ! TU TOMBES…"
 	elseif action == "Captured" then
 		playSound("Capture")
+		fx:End(data.Pos)
+		fovTarget = 70
+		targetLabel.Visible = false
 		tameBar.Visible = false
 		animalLabel.Text = "MONTURE : " .. string.upper(data.DisplayName)
 		setCoins(data.Coins)
