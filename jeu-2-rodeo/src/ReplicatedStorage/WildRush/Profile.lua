@@ -26,6 +26,7 @@ Profile.SERVER_ONLY = {
 	ZoneUnlocked = true,
 	Gems = true,
 	Variants = true,
+	HubZones = true,
 	Zoo = true,
 	Missions = true,
 }
@@ -151,6 +152,7 @@ function Profile.default()
 		ZoneUnlocked = { Profile.STARTER_ZONE },
 		Gems = 0,
 		Variants = { Profile.STARTER_ANIMAL .. "_Base" },
+		HubZones = { Profile.STARTER_ZONE },
 	}
 end
 
@@ -179,6 +181,7 @@ function Profile.sanitize(data)
 		ZoneUnlocked = cleanNames(src.ZoneUnlocked, Profile.STARTER_ZONE),
 		Gems = boundedInt(src.Gems, Profile.MAX_GEMS, 0),
 		Variants = variants,
+		HubZones = cleanNames(src.HubZones, Profile.STARTER_ZONE, 16),
 		Zoo = Profile.cleanBlob(src.Zoo),
 		Missions = Profile.cleanBlob(src.Missions),
 	}
@@ -284,7 +287,7 @@ function Profile.validateTransition(old, new)
 	if finite(new.BestDistance) == nil or new.BestDistance < (old.BestDistance or 0) then
 		table.insert(reasons, "BestDistance en baisse ou invalide")
 	end
-	for _, field in ipairs({ "Discovered", "ZoneUnlocked", "Variants" }) do
+	for _, field in ipairs({ "Discovered", "ZoneUnlocked", "Variants", "HubZones" }) do
 		local have = {}
 		for _, v in ipairs(type(new[field]) == "table" and new[field] or {}) do
 			have[v] = true

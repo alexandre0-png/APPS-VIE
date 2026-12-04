@@ -1,0 +1,85 @@
+-- Tests Lune du zoo-bateau : zones sequentielles, couts, ameliorations, rang du bateau, especes affichees.
+local process = require("@lune/process")
+local Hub = require("../src/ReplicatedStorage/WildRush/Hub")
+
+local passed, failed = 0, 0
+local function check(name: string, cond: boolean)
+	if cond then
+		passed += 1
+	else
+		failed += 1
+		print("ECHEC : " .. name)
+	end
+end
+
+-- donnees
+check("5 zones, Savane en premier, cout 0", #Hub.Zones == 5 and Hub.Zones[1].Id == "Savanna" and Hub.Zones[1].Cost == 0)
+local monotone = true
+for i = 2, #Hub.Zones do
+	if Hub.Zones[i].Cost <= Hub.Zones[i - 1].Cost or Hub.Zones[i].Upgrades <= Hub.Zones[i - 1].Upgrades then
+		monotone = false
+	end
+end
+check("couts et ameliorations croissants", monotone)
+check("4 animaux de base ouverts au depart", #Hub.StarterSpecies == 4)
+check("animaux de base dans la zone Savane", (function()
+	for _, s in ipairs(Hub.StarterSpecies) do
+		if not table.find(Hub.Zones[1].Species, s) then
+			return false
+		end
+	end
+	return true
+end)())
+
+-- statut
+local s = Hub.status("Savanna", { "Savanna" }, 0, 0)
+check("Savane deja ouverte", s.Unlocked and s.Reason == "unlocked")
+check("zone inconnue", Hub.status("Mars", { "Savanna" }, 9999, 9999).Reason == "unknown_zone")
+check("zone suivante : zone precedente fermee", Hub.status("Desert", { "Savanna" }, 99999, 99999).Reason == "previous_locked")
+check("Jungle : pieces insuffisantes", Hub.status("Jungle", { "Savanna" }, 399, 9).Reason == "not_enough_coins")
+check("Jungle : ameliorations manquantes", Hub.status("Jungle", { "Savanna" }, 400, 1).Reason == "upgrades_missing")
+check("Jungle : pieces et ameliorations ok", Hub.status("Jungle", { "Savanna" }, 400, 2).CanUnlock)
+check("libelle francais", Hub.status("Jungle", { "Savanna" }, 0, 0).Label == Hub.Reasons.not_enough_coins)
+
+-- ouverture
+local ok, reason, coins, list = Hub.unlock({ "Savanna" }, "Jungle", 1000, 2)
+check("ouverture : ok", ok and reason == "ok")
+check("ouverture : cout debite exactement", coins == 600)
+check("ouverture : zone ajoutee", table.find(list, "Jungle") ~= nil and #list == 2)
+local original = { "Savanna" }
+Hub.unlock(original, "Jungle", 1000, 2)
+check("ouverture : liste d'entree non modifiee", #original == 1)
+check("ouverture refusee : solde inchange", select(3, Hub.unlock({ "Savanna" }, "Jungle", 100, 2)) == 100)
+check("ouverture refusee : liste inchangee", #select(4, Hub.unlock({ "Savanna" }, "Jungle", 100, 2)) == 1)
+check("pas de saut de zone", not Hub.unlock({ "Savanna" }, "Desert", 99999, 99))
+check("zone deja ouverte : pas de double", not Hub.unlock({ "Savanna", "Jungle" }, "Jungle", 99999, 99))
+
+-- enchainement complet, cout total
+local owned, bank, up = { "Savanna" }, 20000, 20
+for _, zone in ipairs(Hub.Zones) do
+	if zone.Id ~= "Savanna" then
+		local okz, _, nb, nl = Hub.unlock(owned, zone.Id, bank, up)
+		check("enchainement " .. zone.Id, okz)
+		bank, owned = nb, nl
+	end
+end
+check("cinq zones ouvertes", #owned == 5)
+check("cout total exact (400+1200+3000+7000)", bank == 20000 - 11600)
+
+-- rang et echelle du bateau
+check("rang = zones ouvertes", Hub.tier({ "Savanna" }) == 1 and Hub.tier(owned) == 5)
+check("rang minimum 1 (liste vide)", Hub.tier(nil) == 1 and Hub.tier({}) == 1)
+check("echelle croissante et bornee", Hub.boatScale(1) == 1 and Hub.boatScale(5) > Hub.boatScale(3) and Hub.boatScale(99) == Hub.boatScale(5))
+
+-- especes affichees
+check("especes : Savane seule = 4", #Hub.speciesOf({ "Savanna" }) == 4)
+check("especes : Savane + Jungle = 8", #Hub.speciesOf({ "Savanna", "Jungle" }) == 8)
+
+-- ameliorations : niveaux au-dela du 1
+check("ameliorations : habitats niveau 3 + niveau 1 = 2", Hub.upgradeCount({ habitats = { A = { level = 3 }, B = { level = 1 } } }) == 2)
+check("ameliorations : donnees invalides tolerees", Hub.upgradeCount(nil) == 0 and Hub.upgradeCount({ habitats = { X = "x" } }) == 0)
+
+print(string.format("hub : %d OK, %d echec(s)", passed, failed))
+if failed > 0 then
+	process.exit(1)
+end

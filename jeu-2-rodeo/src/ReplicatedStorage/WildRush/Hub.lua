@@ -1,0 +1,132 @@
+-- Hub : zones du zoo-bateau (logique PURE, aucun service Roblox).
+-- Zones ouvertes dans l'ordre, avec un cout en pieces et un nombre d'ameliorations d'habitats a atteindre.
+-- Le bateau gagne une enveloppe plus grande et un drapeau par zone ouverte (Hub.tier).
+
+local Hub = {}
+
+Hub.Zones = {
+	{ Id = "Savanna", Name = "Savane", Cost = 0, Upgrades = 0, Species = { "Buffalo", "Zebra", "Elephant", "Giraffe" } },
+	{ Id = "Jungle", Name = "Jungle", Cost = 400, Upgrades = 2, Species = { "Gorilla", "Crocodile", "Tiger", "Rhino" } },
+	{ Id = "Desert", Name = "Canyon désertique", Cost = 1200, Upgrades = 5, Species = {} },
+	{ Id = "Arctic", Name = "Toundra arctique", Cost = 3000, Upgrades = 9, Species = {} },
+	{ Id = "Aquatic", Name = "Zone aquatique", Cost = 7000, Upgrades = 14, Species = {} },
+}
+
+-- 4 animaux de base : habitats ouverts dès le premier lancement (zone Savane).
+Hub.StarterSpecies = { "Buffalo", "Zebra", "Elephant", "Giraffe" }
+
+Hub.MaxPens = 12
+
+Hub.Reasons = {
+	ok = "disponible",
+	unlocked = "ouverte",
+	previous_locked = "zone précédente fermée",
+	not_enough_coins = "pièces insuffisantes",
+	upgrades_missing = "améliorations insuffisantes",
+	unknown_zone = "zone inconnue",
+}
+
+function Hub.zoneById(id: any)
+	for i, zone in ipairs(Hub.Zones) do
+		if zone.Id == id then
+			return zone, i
+		end
+	end
+	return nil, nil
+end
+
+function Hub.isUnlocked(list: any, id: string): boolean
+	return type(list) == "table" and table.find(list, id) ~= nil
+end
+
+-- Nombre d'ameliorations faites : chaque niveau au-dela du 1 compte pour une amelioration.
+function Hub.upgradeCount(zoo: any): number
+	local n = 0
+	if type(zoo) == "table" and type(zoo.habitats) == "table" then
+		for _, h in pairs(zoo.habitats) do
+			if type(h) == "table" and type(h.level) == "number" and h.level > 1 then
+				n += math.floor(h.level) - 1
+			end
+		end
+	end
+	return n
+end
+
+-- Etat d'une zone pour l'interface : CanUnlock et Label (texte francais de la raison).
+function Hub.status(id: any, list: any, coins: number, upgrades: number)
+	local zone, index = Hub.zoneById(id)
+	if not zone then
+		return { Id = id, Unlocked = false, CanUnlock = false, Reason = "unknown_zone", Label = Hub.Reasons.unknown_zone }
+	end
+	local out = {
+		Id = zone.Id,
+		Name = zone.Name,
+		Cost = zone.Cost,
+		Need = zone.Upgrades,
+		Unlocked = Hub.isUnlocked(list, zone.Id),
+		CanUnlock = false,
+	}
+	if out.Unlocked then
+		out.Reason = "unlocked"
+	elseif index > 1 and not Hub.isUnlocked(list, Hub.Zones[index - 1].Id) then
+		out.Reason = "previous_locked"
+	elseif coins < zone.Cost then
+		out.Reason = "not_enough_coins"
+	elseif upgrades < zone.Upgrades then
+		out.Reason = "upgrades_missing"
+	else
+		out.CanUnlock = true
+		out.Reason = "ok"
+	end
+	out.Label = Hub.Reasons[out.Reason]
+	return out
+end
+
+function Hub.statusList(list: any, coins: number, upgrades: number)
+	local out = {}
+	for _, zone in ipairs(Hub.Zones) do
+		table.insert(out, Hub.status(zone.Id, list, coins, upgrades))
+	end
+	return out
+end
+
+-- Ouverture : retourne ok, raison, nouveau solde, nouvelle liste (l'entree n'est jamais modifiee).
+function Hub.unlock(list: any, id: any, coins: number, upgrades: number)
+	local s = Hub.status(id, list, coins, upgrades)
+	if not s.CanUnlock then
+		return false, s.Reason, coins, list
+	end
+	local out = table.clone(list or {})
+	table.insert(out, id)
+	return true, "ok", coins - s.Cost, out
+end
+
+-- Rang du bateau = nombre de zones ouvertes (au moins 1).
+function Hub.tier(list: any): number
+	local n = 0
+	for _, zone in ipairs(Hub.Zones) do
+		if Hub.isUnlocked(list, zone.Id) then
+			n += 1
+		end
+	end
+	return math.max(n, 1)
+end
+
+function Hub.boatScale(tier: number): number
+	return 1 + 0.12 * (math.clamp(tier, 1, #Hub.Zones) - 1)
+end
+
+-- Especes des zones ouvertes, dans l'ordre des zones.
+function Hub.speciesOf(list: any): { string }
+	local out = {}
+	for _, zone in ipairs(Hub.Zones) do
+		if Hub.isUnlocked(list, zone.Id) then
+			for _, species in ipairs(zone.Species) do
+				table.insert(out, species)
+			end
+		end
+	end
+	return out
+end
+
+return Hub
