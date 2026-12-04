@@ -337,6 +337,126 @@ return function(env)
 	local sceneSrc = fs.readFile("roblox/src/StarterPlayerScripts/BattleScene.lua")
 	check("BattleScene : aucun InsertService / LoadAsset côté client (les modèles viennent du dossier publié)", string.find(sceneSrc, "InsertService", 1, true) == nil and string.find(sceneSrc, "LoadAsset", 1, true) == nil and string.find(sceneSrc, "PetModels", 1, true) ~= nil)
 	check("Serveur : aucune erreur pendant la publication" .. (#SRT.errors == 0 and "" or (" : " .. tostring(SRT.errors[1]))), #SRT.errors == 0)
+	check("Main : la publication des pets est protégée par pcall (une erreur ne bloque jamais le chargement)", string.find(mainSrc, "pcall(function() -- mobs étape 1", 1, true) ~= nil)
+
+	---------------------------------------------------------------- outils de silhouette (étapes 2 à 4)
+	local SEnum = SRT.env.Enum
+	-- Analyse d'un modèle procédural : Parts visibles (Transparency < 1, hors anneau de vision), boîtes englobantes (élargies de `tol` pour les petites
+	-- rotations), pièces flottantes (non reliées à `root` par une chaîne de contacts), sphères, plus bas point, dimensions.
+	local function analyze(model, root, tol)
+		tol = tol or 0.3
+		local list, byName, balls = {}, {}, 0
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") and d.Name ~= "VisionRing" and (type(d.Transparency) ~= "number" or d.Transparency < 1) then
+				local c, z = d.CFrame, d.Size
+				local e = { name = d.Name, x = c.X, y = c.Y, z = c.Z, sx = z.X, sy = z.Y, sz = z.Z, part = d }
+				list[#list + 1] = e
+				byName[d.Name] = e
+				if d.Shape == SEnum.PartType.Ball then
+					balls = balls + 1
+				end
+			end
+		end
+		local function touch(a, b)
+			return math.abs(a.x - b.x) <= (a.sx + b.sx) / 2 + tol and math.abs(a.y - b.y) <= (a.sy + b.sy) / 2 + tol and math.abs(a.z - b.z) <= (a.sz + b.sz) / 2 + tol
+		end
+		local seen, queue = {}, {}
+		if byName[root] then
+			seen[root] = true
+			queue[1] = byName[root]
+		end
+		local qi = 1
+		while queue[qi] do
+			local cur = queue[qi]
+			qi = qi + 1
+			for _, o in ipairs(list) do
+				if not seen[o.name] and touch(cur, o) then
+					seen[o.name] = true
+					queue[#queue + 1] = o
+				end
+			end
+		end
+		local floating, minY, maxY, minZ, maxZ, names = {}, 1e9, -1e9, 1e9, -1e9, {}
+		for _, e in ipairs(list) do
+			if not seen[e.name] then
+				floating[#floating + 1] = e.name
+			end
+			minY, maxY = math.min(minY, e.y - e.sy / 2), math.max(maxY, e.y + e.sy / 2)
+			minZ, maxZ = math.min(minZ, e.z - e.sz / 2), math.max(maxZ, e.z + e.sz / 2)
+			names[#names + 1] = e.name
+		end
+		table.sort(names)
+		return { list = list, byName = byName, balls = balls, floating = floating, minY = minY, height = maxY - minY, length = maxZ - minZ, names = table.concat(names, ","), count = #list }
+	end
+	T.analyze = analyze
+
+	---------------------------------------------------------------- 4. Étape 2 : gardiens, un repli par animal
+	suite("Mobs 2 : gardiens Gus / Mara / Zed (chien, loup, ours) : trois replis différents, budget, aucune pièce flottante, aucune sphère")
+	do
+		local cfg, B = T.S.cfg, T.S.Builder
+		local G = {}
+		for i = 1, 3 do
+			local m = B.guard(i)
+			G[i] = { model = m, a = analyze(m, "Torso"), kind = cfg.Assets.guardKinds[i] }
+		end
+		check("Chaque gardien a son animal (Kind = dog / wolf / bear d'après Config.Assets.guardKinds)", G[1].model:GetAttribute("Kind") == "dog" and G[2].model:GetAttribute("Kind") == "wolf" and G[3].model:GetAttribute("Kind") == "bear")
+		check("Silhouettes différentes : listes de pièces distinctes (" .. G[1].a.count .. " / " .. G[2].a.count .. " / " .. G[3].a.count .. " pièces)", G[1].a.names ~= G[2].a.names and G[2].a.names ~= G[3].a.names and G[1].a.names ~= G[3].a.names)
+		local t1, t2, t3 = G[1].a.byName.Torso, G[2].a.byName.Torso, G[3].a.byName.Torso
+		check("Dimensions distinctes : le loup est le plus long et le plus fin, l'ours le plus haut et le plus large, le chien le plus petit",
+			G[2].a.length > G[1].a.length and G[2].a.length > G[3].a.length and t2.sx < t1.sx and t3.sx > t1.sx and G[3].a.height > G[2].a.height and G[2].a.height > G[1].a.height)
+		check("Repères propres : chien = collier + oreilles tombantes ; loup = ventre clair + bout de queue ; ours = armure + épaules",
+			G[1].a.byName.Collar ~= nil and G[2].a.byName.Belly ~= nil and G[2].a.byName.TailTip ~= nil and G[3].a.byName.Armor ~= nil and G[3].a.byName.Shoulders ~= nil and G[1].a.byName.Armor == nil and G[2].a.byName.Collar == nil)
+		local okB, why = true, ""
+		for i = 1, 3 do
+			local a = G[i].a
+			local cap = cfg.Assets.modelsMaxParts["guards." .. G[i].kind]
+			local all = 0
+			for _, d in ipairs(G[i].model:GetDescendants()) do
+				if d:IsA("BasePart") then
+					all = all + 1
+				end
+			end
+			if not cap or all > cap then
+				okB, why = false, why .. " " .. G[i].kind .. "=" .. all
+			end
+			if #a.floating > 0 then
+				okB, why = false, why .. " flottant(" .. G[i].kind .. ") " .. table.concat(a.floating, "/")
+			end
+			if a.balls > 0 then
+				okB, why = false, why .. " sphère(" .. G[i].kind .. ")"
+			end
+			if math.abs(a.minY + 2.4) > 0.05 then
+				okB, why = false, why .. " pieds(" .. G[i].kind .. ")=" .. a.minY
+			end
+		end
+		check("Budget <= plafonds Config (80 / 80 / 90), aucune pièce flottante, aucune sphère, pieds au sol (y = -2,4)" .. why, okB)
+		local bodyOk = true
+		for i = 1, 3 do
+			local b = G[i].model.PrimaryPart
+			if not b or b.Name ~= "Body" or b.Size.X ~= 3 or b.Size.Y ~= 2.4 or b.Size.Z ~= 4.4 or b.Transparency ~= 1 or b.CanCollide ~= false then
+				bodyOk = false
+			end
+		end
+		check("Repère Body inchangé (3 x 2,4 x 4,4, PrimaryPart, sans collision), invisible : déplacements, étiquette et habillage Blender identiques", bodyOk)
+		local hgt = { dog = 2.5, wolf = 3, bear = 5 }
+		local hOk = true
+		for i = 1, 3 do
+			if math.abs(G[i].a.height - hgt[G[i].kind]) > 0.35 * hgt[G[i].kind] then
+				hOk = false
+			end
+		end
+		check("Hauteurs proches de Config.Assets.guardHeights (2,5 / 3 / 5, ±35 % : " .. string.format("%.1f / %.1f / %.1f", G[1].a.height, G[2].a.height, G[3].a.height) .. ")", hOk)
+		local flags = true
+		for _, e in ipairs(G[3].a.list) do
+			local p = e.part
+			if p.CanCollide ~= false or p.CanQuery ~= false or p.CanTouch ~= false then
+				flags = false
+			end
+		end
+		check("Pièces de silhouette sans collision, requête ni contact (comportement des gardiens inchangé)", flags)
+		check("Gus garde son anneau de vision (gentle)", G[1].model:FindFirstChild("VisionRing") ~= nil and G[2].model:FindFirstChild("VisionRing") == nil)
+	end
+
 	T.SRT = SRT
 	env.mobsState = T
 end

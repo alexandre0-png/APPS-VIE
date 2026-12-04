@@ -21186,8 +21186,10 @@ task.spawn(function()
 	if onAssetsLoaded then
 		pcall(onAssetsLoaded) -- base et pads déjà affichés : reconstruits avec les modèles arrivés
 	end
-	local petPub, petRefused = Builder.exportPets(assets) -- mobs étape 1 : modèles des pets publiés pour le combat (ReplicatedStorage.PetModels)
-	print(("[Assets] pets publiés pour le combat : %d (refusés, plus de %d Parts : %d)"):format(petPub, Config.Assets.combatMaxParts or 40, petRefused))
+	pcall(function() -- mobs étape 1 : modèles des pets publiés pour le combat (ReplicatedStorage.PetModels) ; une erreur ici ne bloque jamais le chargement
+		local petPub, petRefused = Builder.exportPets(assets)
+		print(("[Assets] pets publiés pour le combat : %d (refusés, plus de %d Parts : %d)"):format(petPub or 0, Config.Assets.combatMaxParts or 40, petRefused or 0))
+	end)
 	local propParts, propCount = Builder.dressWorld(assets)
 	print("[Assets] accessoires Blender : " .. propCount .. " posés (" .. propParts .. " Parts)")
 	assets.loadGroup("guards")
@@ -30619,27 +30621,105 @@ function Builder.dressGuards(assets)
 	return n
 end
 
+-- Mobs, étape 2 : repli procédural PROPRE À CHAQUE ANIMAL (le modèle Blender, quand il est chargé, remplace tout sauf Body : Builder.dressGuards).
+-- Body (3 x 2,4 x 4,4, centre à 2,4 studs du sol) reste le repère inchangé (étiquette, pivot, déplacements) et devient invisible : la silhouette est faite de
+-- blocs lisses à couleur plate (une pièce par membre, aucune sphère), pieds au sol (y = -2,4 dans le repère du gardien), devant vers -Z, sans collision,
+-- requête ni contact (le comportement des gardiens ne dépend que de Body et de la position). Pièces : { nom, taille, position, couleur, rotation x, rotation z,
+-- matière }. Couleurs de Config.RIVALS[i].color assombrie (corps) et des demandes de BLENDER_REQUESTS (collier, ventre, armure, yeux).
+Builder.GUARD_SHAPES = {
+	dog = { -- Gus : chien trapu, oreilles tombantes, collier rouge, queue courte relevée (2,5 de haut, ~4,4 de long)
+		emoji = "🐕", height = 2.5,
+		parts = {
+			{ "Torso", { 2.6, 1.8, 3.4 }, { 0, -0.6, 0 }, "body" },
+			{ "LegFL", { 0.7, 0.9, 0.7 }, { -0.8, -1.95, -1.1 }, "body" },
+			{ "LegFR", { 0.7, 0.9, 0.7 }, { 0.8, -1.95, -1.1 }, "body" },
+			{ "LegBL", { 0.7, 0.9, 0.7 }, { -0.8, -1.95, 1.1 }, "body" },
+			{ "LegBR", { 0.7, 0.9, 0.7 }, { 0.8, -1.95, 1.1 }, "body" },
+			{ "Head", { 1.8, 1.5, 1.5 }, { 0, -0.15, -2.1 }, "body" },
+			{ "Snout", { 1.0, 0.7, 0.8 }, { 0, -0.45, -3.2 }, "light" },
+			{ "Nose", { 0.45, 0.3, 0.2 }, { 0, -0.2, -3.7 }, "dark" },
+			{ "EarL", { 0.35, 1.0, 0.7 }, { -1.05, -0.35, -2.0 }, "ear", 0, 0.25 },
+			{ "EarR", { 0.35, 1.0, 0.7 }, { 1.05, -0.35, -2.0 }, "ear", 0, -0.25 },
+			{ "Tail", { 0.35, 0.35, 1.0 }, { 0, 0.15, 1.95 }, "body", -0.7, 0 },
+			{ "Collar", { 1.9, 0.3, 1.55 }, { 0, -0.95, -1.95 }, "collar" },
+			{ "EyeL", { 0.3, 0.3, 0.1 }, { -0.45, 0.15, -2.87 }, "eye" },
+			{ "EyeR", { 0.3, 0.3, 0.1 }, { 0.45, 0.15, -2.87 }, "eye" },
+		},
+		colors = { collar = { 200, 50, 60 }, eye = { 255, 60, 60 } },
+	},
+	wolf = { -- Mara : loup long et fin, museau long, oreilles pointues dressées, queue touffue à bout clair, ventre clair (3 de haut, ~6 de long)
+		emoji = "🐺", height = 3,
+		parts = {
+			{ "Torso", { 2.0, 1.4, 4.6 }, { 0, -0.75, 0 }, "body" },
+			{ "Belly", { 1.6, 0.3, 3.6 }, { 0, -1.5, 0 }, "belly" },
+			{ "LegFL", { 0.55, 0.95, 0.55 }, { -0.65, -1.925, -1.6 }, "body" },
+			{ "LegFR", { 0.55, 0.95, 0.55 }, { 0.65, -1.925, -1.6 }, "body" },
+			{ "LegBL", { 0.55, 0.95, 0.55 }, { -0.65, -1.925, 1.6 }, "body" },
+			{ "LegBR", { 0.55, 0.95, 0.55 }, { 0.65, -1.925, 1.6 }, "body" },
+			{ "Head", { 1.3, 1.2, 1.4 }, { 0, 0.05, -2.75 }, "body" },
+			{ "Snout", { 0.7, 0.5, 1.3 }, { 0, -0.15, -4.0 }, "body" },
+			{ "Nose", { 0.4, 0.3, 0.2 }, { 0, -0.05, -4.72 }, "dark" },
+			{ "EarL", { 0.4, 0.6, 0.3 }, { -0.4, 0.9, -2.6 }, "body", 0, 0.15 },
+			{ "EarR", { 0.4, 0.6, 0.3 }, { 0.4, 0.9, -2.6 }, "body", 0, -0.15 },
+			{ "Tail", { 0.7, 0.7, 2.0 }, { 0, -0.6, 3.1 }, "body", 0.45, 0 },
+			{ "TailTip", { 0.6, 0.6, 0.5 }, { 0, -1.1, 4.05 }, "belly", 0.45, 0 },
+			{ "EyeL", { 0.28, 0.22, 0.1 }, { -0.36, 0.3, -3.48 }, "eye" },
+			{ "EyeR", { 0.28, 0.22, 0.1 }, { 0.36, 0.3, -3.48 }, "eye" },
+		},
+		colors = { belly = { 214, 214, 222 }, eye = { 255, 205, 70 } },
+	},
+	bear = { -- Zed : ours massif en armure, épaules larges, petites oreilles, queue courte (5 de haut, ~5 de large)
+		emoji = "🐻", height = 5,
+		parts = {
+			{ "Torso", { 3.6, 2.8, 3.8 }, { 0, 0.2, 0 }, "body" },
+			{ "Shoulders", { 4.2, 1.0, 1.6 }, { 0, 1.8, -0.9 }, "body" },
+			{ "Armor", { 3.8, 1.3, 2.2 }, { 0, 0.85, 0.5 }, "armor", 0, 0, "metal" },
+			{ "LegFL", { 1.1, 1.4, 1.1 }, { -1.15, -1.7, -1.2 }, "body" },
+			{ "LegFR", { 1.1, 1.4, 1.1 }, { 1.15, -1.7, -1.2 }, "body" },
+			{ "LegBL", { 1.1, 1.4, 1.1 }, { -1.15, -1.7, 1.2 }, "body" },
+			{ "LegBR", { 1.1, 1.4, 1.1 }, { 1.15, -1.7, 1.2 }, "body" },
+			{ "Head", { 2.0, 1.8, 1.8 }, { 0, 1.7, -2.45 }, "body" },
+			{ "Snout", { 1.1, 0.8, 0.7 }, { 0, 1.25, -3.65 }, "light" },
+			{ "Nose", { 0.5, 0.35, 0.2 }, { 0, 1.55, -4.05 }, "dark" },
+			{ "EarL", { 0.6, 0.6, 0.35 }, { -0.8, 2.85, -2.3 }, "body" },
+			{ "EarR", { 0.6, 0.6, 0.35 }, { 0.8, 2.85, -2.3 }, "body" },
+			{ "Tail", { 0.6, 0.5, 0.4 }, { 0, 0.7, 2.1 }, "body" },
+			{ "EyeL", { 0.32, 0.28, 0.1 }, { -0.5, 2.05, -3.4 }, "eye" },
+			{ "EyeR", { 0.32, 0.28, 0.1 }, { 0.5, 2.05, -3.4 }, "eye" },
+		},
+		colors = { armor = { 110, 114, 128 }, eye = { 200, 50, 60 } },
+	},
+}
+
 function Builder.guard(rivalIdx)
 	local r = Config.RIVALS[rivalIdx]
 	local col = r.color:Lerp(Color3.fromRGB(60, 40, 30), 0.6)
 	local model = Instance.new("Model")
 	model.Name = "Guard" .. rivalIdx
-	local body = part({ Name = "Body", CanCollide = false, Size = Vector3.new(3, 2.4, 4.4), CFrame = CFrame.new(0, 0, 0), Color = col }, model)
+	local body = part({ Name = "Body", CanCollide = false, Size = Vector3.new(3, 2.4, 4.4), CFrame = CFrame.new(0, 0, 0), Color = col, Transparency = 1 }, model)
 	model.PrimaryPart = body
-	ball({ Name = "Head", Size = Vector3.new(2.4, 2.4, 2.4), CFrame = CFrame.new(0, 0.7, -2.7), Color = col }, model)
-	part({ Name = "Snout", CanCollide = false, Size = Vector3.new(1.2, 0.9, 1.2), CFrame = CFrame.new(0, 0.3, -3.7), Color = Color3.fromRGB(35, 30, 30) }, model)
-	ball({ Name = "EyeL", Size = Vector3.new(0.45, 0.45, 0.45), CFrame = CFrame.new(-0.7, 1.2, -3.5), Color = Color3.fromRGB(255, 40, 40), Material = Enum.Material.Neon }, model)
-	ball({ Name = "EyeR", Size = Vector3.new(0.45, 0.45, 0.45), CFrame = CFrame.new(0.7, 1.2, -3.5), Color = Color3.fromRGB(255, 40, 40), Material = Enum.Material.Neon }, model)
-	part({ Name = "EarL", CanCollide = false, Size = Vector3.new(0.5, 1.1, 0.6), CFrame = CFrame.new(-1.0, 1.9, -2.5) * CFrame.Angles(0, 0, 0.3), Color = col }, model)
-	part({ Name = "EarR", CanCollide = false, Size = Vector3.new(0.5, 1.1, 0.6), CFrame = CFrame.new(1.0, 1.9, -2.5) * CFrame.Angles(0, 0, -0.3), Color = col }, model)
-	part({ Name = "Tail", CanCollide = false, Size = Vector3.new(0.6, 0.6, 2), CFrame = CFrame.new(0, 0.8, 3.0) * CFrame.Angles(0.5, 0, 0), Color = col }, model)
-	for i, o in ipairs({ { -1, -1.4 }, { 1, -1.4 }, { -1, 1.4 }, { 1, 1.4 } }) do
-		part({ Name = "Leg" .. i, CanCollide = false, Size = Vector3.new(0.7, 1.6, 0.7), CFrame = CFrame.new(o[1], -1.8, o[2]), Color = col }, model)
+	local kind = Config.Assets.guardKinds[rivalIdx] or "dog"
+	local shape = Builder.GUARD_SHAPES[kind] or Builder.GUARD_SHAPES.dog
+	local palette = {
+		body = col, light = col:Lerp(Color3.new(1, 1, 1), 0.3), dark = Color3.fromRGB(30, 26, 26), ear = col:Lerp(Color3.new(0, 0, 0), 0.3),
+	}
+	for k, c in pairs(shape.colors) do
+		palette[k] = Color3.fromRGB(c[1], c[2], c[3])
+	end
+	for _, d in ipairs(shape.parts) do
+		local role = d[4]
+		local glow = role == "eye"
+		part({
+			Name = d[1], CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = not glow,
+			Size = Vector3.new(d[2][1], d[2][2], d[2][3]), CFrame = CFrame.new(d[3][1], d[3][2], d[3][3]) * CFrame.Angles(d[5] or 0, 0, d[6] or 0),
+			Color = palette[role] or col, Material = glow and Enum.Material.Neon or (d[7] == "metal" and Enum.Material.Metal or Enum.Material.SmoothPlastic),
+		}, model)
 	end
 	if r.gentle then -- anneau de vision au sol (disque jaune translucide de la portée de vue) : on voit jusqu'où Gus repère
 		part({ Name = "VisionRing", Size = Vector3.new(0.1, r.viewDist * 2, r.viewDist * 2), CFrame = CFrame.new(0, -2.25, 0) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(255, 220, 90), Material = Enum.Material.SmoothPlastic, Transparency = 0.8, CanCollide = false, CanQuery = false }, model)
 	end
-	local s = sign(body, "🐕 Gardien de " .. r.name, Color3.fromRGB(255, 120, 120), 4, 220)
+	model:SetAttribute("Kind", kind)
+	local s = sign(body, shape.emoji .. " Gardien de " .. r.name, Color3.fromRGB(255, 120, 120), 4, 220)
 	s.TextSize = 14
 	return model
 end

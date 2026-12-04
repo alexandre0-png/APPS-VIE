@@ -11,6 +11,7 @@ Les cases sont à cocher au fur et à mesure.
 ## 0bis. Mobs (« Fais les mobs », 2026-11-28) : rien n'a été vu dans Studio
 
 - [ ] **Combat avec les modèles du monde** : lance un combat de la tour avec un pet qui a un modèle Blender (ex. Chat, Chien). (1) La sortie serveur affiche `[Assets] pets publiés pour le combat : N (refusés, plus de 40 Parts : M)` ; note N et M (un modèle historique de plus de 40 Parts garde la créature procédurale en combat : dis-moi lesquels). (2) Dans le combat, la créature est le MÊME modèle que le pet de ta base (pas une boule), posée sur le socle, tournée vers l'adversaire, ni trop grande ni enfoncée dans le socle ; elle sautille, se jette en avant, recule et clignote en blanc quand elle est touchée. (3) Changer de pet : l'ancien descend, le nouveau tombe sur le socle, jamais deux créatures sur le même socle. (4) Après 5 ou 6 combats d'affilée, aucune créature ne reste à l'écran, pas de ralentissement. (5) Avant la publication (premières secondes après l'arrivée), le combat montre la créature procédurale : normal.
+- [ ] **Gardiens sans modèle Blender** (pour les voir, mets temporairement `Config.Assets.Enabled = false` dans une copie de test) : Gus ressemble à un chien trapu à collier rouge, Mara à un loup long à ventre clair, Zed à un ours en armure ; pattes posées au sol (ni enfoncées ni en l'air), aucune pièce qui flotte, étiquettes 🐕 / 🐺 / 🐻 lisibles ; ils patrouillent et attrapent exactement comme avant.
 
 ## 1. Autoriser les outils de vérification (optionnel, 2 minutes)
 
