@@ -90,10 +90,10 @@ local CONFIG = {
 			id = "p_rare",
 			kind = "permanent",
 			event = "capture",
-			filter = { rarity = "Rare" },
+			filter = { rare = true },
 			target = 1,
 			reward = { coins = 300, gems = 2 },
-			label = "Capturer une espèce rare",
+			label = "Capturer une variante rare ou mieux",
 		},
 	},
 }

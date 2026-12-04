@@ -1,5 +1,14 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
 
+## Variantes (skins) et mission boss — code fait, non testé dans Studio
+- 8 espèces de base, **9 variantes chacune** (72 skins nommés : Buffle Doré, Buffle Braise, Buffle Soleil…), raretés Commun / Peu commun / Rare / Épique / Légendaire (répartition 1/2/3/2/1). Données dans `Variants.lua` (pur), réglages dans `GameConfig.Variants`.
+- Apparition : poids = base de rareté × (1 + gain × progression) ; progression = (distance de la course + 25 % du record) / 6000, bornée à 1 : plus on avance et on joue, plus les rares arrivent. **Une variante déjà débloquée est proposée 2 fois plus souvent.** Tirage déterministe par piste.
+- Les animaux sauvages ont la couleur de leur variante et une étiquette nom + rareté ; la monture adopte la variante capturée. Récompense = récompense de l'espèce × multiplicateur de rareté (réduite de 75 % si la variante est déjà possédée).
+- Profil : champ `Variants` (liste d'ids, fusion sans perte, migration : base débloquée pour chaque espèce déjà découverte). Mission « variante rare ou mieux » (`p_rare`).
+- **Mission boss** : le Buffle Alpha n'apparaît plus tout seul. Il faut 6 variantes de buffle sur 9 ; alors le bouton « MISSION BOSS » du lobby lance une course où le boss arrive à 500 m (boss unique par course). Sinon le bouton affiche la progression (ex. 2/6).
+- Interface : panneau COLLECTION (variantes possédées, ??? pour les autres, rareté), bouton boss, nom de variante dans les messages de capture.
+- À valider/décider : le calcul « plus tu avances, plus les rares arrivent » et le bonus ×2 des variantes possédées sont des interprétations de la demande ; nombre de variantes par espèce (9) et seuil du boss (6/9) réglables dans `GameConfig.Variants`. Le lancement dans un canon n'est pas fait.
+
 ## Publication privée
 Version 8 publiée le 2026-12-04 sur le lieu 92973490999349 (univers 10776615016, PRIVÉ), build du commit beb7b84 conservé dans `jeu-2-rodeo/build/WildRush.rbxl` (retour arrière : republier un build précédent). Ancien contenu du lieu écrasé sur confirmation de l'utilisateur. Rien de public.
 

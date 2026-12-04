@@ -6,14 +6,15 @@
 
 local SaveMerge = {}
 
-local function union(Profile, primary, secondary)
+local function union(Profile, primary, secondary, max)
+	max = max or Profile.MAX_LIST
 	local out, seen = {}, {}
 	for _, name in ipairs(primary) do
 		seen[name] = true
 		table.insert(out, name)
 	end
 	for _, name in ipairs(secondary) do
-		if not seen[name] and #out < Profile.MAX_LIST then
+		if not seen[name] and #out < max then
 			seen[name] = true
 			table.insert(out, name)
 		end
@@ -35,6 +36,7 @@ function SaveMerge.merge(Profile, mine, stored)
 	snapshot.BestDistance = math.max(snapshot.BestDistance, current.BestDistance)
 	snapshot.Discovered = union(Profile, snapshot.Discovered, current.Discovered)
 	snapshot.ZoneUnlocked = union(Profile, snapshot.ZoneUnlocked, current.ZoneUnlocked)
+	snapshot.Variants = union(Profile, snapshot.Variants, current.Variants or {}, Profile.MAX_VARIANTS)
 	-- Zoo : un habitat deja debloque n'est jamais perdu ; en cas de doublon, la session courante l'emporte.
 	local storedHabitats = type(current.Zoo) == "table" and type(current.Zoo.habitats) == "table" and current.Zoo.habitats
 	if storedHabitats then

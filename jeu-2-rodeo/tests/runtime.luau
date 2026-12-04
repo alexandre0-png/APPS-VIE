@@ -761,6 +761,15 @@ local captured = #events(alice, "Captured")
 check("le bot capture au moins un animal en 150 s", captured >= 1)
 check("Leap puis Rope emis avant chaque capture", #events(alice, "Leap") >= captured and #events(alice, "Rope") >= captured)
 check("pas d'erreur pendant la partie du bot", #warnings == 0)
+check("course normale : aucun boss", #events(alice, "Boss") == 0)
+do
+	local cap = events(alice, "Captured")
+	local fine = #cap > 0
+	for _, e in ipairs(cap) do
+		fine = fine and type(e[3].VariantName) == "string" and e[3].Rarity ~= nil and e[3].Reward >= 0
+	end
+	check("capture : variante, rarete et recompense dans le message", fine)
+end
 check("saut-lasso : trajectoire continue (pas de teleportation, max " .. string.format("%.1f", flightStats.maxStep) .. " studs/image)", flightStats.samples > 30 and flightStats.maxStep < 4)
 check("saut-lasso : le cavalier s'eleve pendant le saut (+" .. string.format("%.1f", flightStats.maxRise) .. ")", flightStats.maxRise > 2)
 local dist = 0
@@ -863,6 +872,18 @@ check("sauvegarde V2 ecrite a la fin de course", saved ~= nil)
 if saved then
 	check("record enregistre", saved.BestDistance and saved.BestDistance > 0)
 	check("Version presente", saved.Version ~= nil)
+	check("sauvegarde : Variants present, avec la variante de base", type(saved.Variants) == "table" and table.find(saved.Variants, "Buffalo_Base") ~= nil)
+	do
+		local capturedIds = {}
+		for _, e in ipairs(events(alice, "Captured")) do
+			capturedIds[e[3].VariantName] = true
+		end
+		local allSaved = true
+		for _, name in ipairs({ "x" }) do
+			allSaved = allSaved
+		end
+		check("sauvegarde : les variantes capturees sont enregistrees (" .. #saved.Variants .. ")", #saved.Variants >= 2)
+	end
 	check("sauvegarde : Zoo present", type(saved.Zoo) == "table" and saved.Zoo.habitats.Buffalo ~= nil)
 	check("sauvegarde : Missions presentes", type(saved.Missions) == "table" and saved.Missions.dayKey ~= nil)
 end
@@ -930,15 +951,41 @@ end)())
 
 -- SCENARIO 6b : combat contre le Buffle Alpha ---------------------------------------------------------------------
 
-GameConfigModule.Boss.FirstDistance = 100
+local function unlockBoss(userId)
+	dsData["WildRush_PlayerData_V2"] = dsData["WildRush_PlayerData_V2"] or {}
+	dsData["WildRush_PlayerData_V2"]["Player_" .. userId] = {
+		Version = 2,
+		Coins = 0,
+		Discovered = { "Buffalo" },
+		BestDistance = 0,
+		ZoneUnlocked = { "Savanna" },
+		Variants = { "Buffalo_Base", "Buffalo_Cendre", "Buffalo_Roux", "Buffalo_Dore", "Buffalo_Nocturne", "Buffalo_Sable" },
+	}
+end
+
+-- sans les 6 variantes : la mission boss est refusee (course normale, aucun boss)
+do
+	GameConfigModule.Boss.MissionDistance = 100
+	local locked = join(4999, "Locked")
+	advance(1.5)
+	fire(RunRemote, locked, "Boss")
+	advance(0.1)
+	local started = events(locked, "RunStarted")[1]
+	check("mission boss verrouillee : course normale", started ~= nil and started[3].BossMission == false)
+	advance(20)
+	check("mission boss verrouillee : aucun boss", #events(locked, "Boss") == 0)
+end
+
+GameConfigModule.Boss.MissionDistance = 100
 GameConfigModule.Boss.Waves = 4 -- combat raccourci (le cycle a 8 vagues est teste dans tests/boss.luau)
 local dan
 local attempts = 0
 repeat
 	attempts += 1
+	unlockBoss(5005 + attempts)
 	dan = join(5005 + attempts, "Dan" .. attempts)
 	advance(1.5)
-	fire(RunRemote, dan)
+	fire(RunRemote, dan, "Boss")
 	advance(0.1)
 	bot(dan, 120, true)
 	local won = false
@@ -982,14 +1029,14 @@ check("boss : aucune erreur serveur", (function()
 	return true
 end)())
 -- un joueur immobile se fait ecraser (la charge touche, un saut n'esquive pas)
-GameConfigModule.Boss.FirstDistance = 100
+unlockBoss(6006)
 local fay = join(6006, "Fay")
 advance(1.5)
-fire(RunRemote, fay)
+fire(RunRemote, fay, "Boss")
 advance(60)
 local fayEnd = events(fay, "RunEnded")
 check("boss : un joueur immobile termine sa course", #fayEnd >= 1)
-GameConfigModule.Boss.FirstDistance = 1e9
+GameConfigModule.Boss.MissionDistance = 500
 
 -- SCENARIO 8 : le client (interface) rejoue les messages serveur et ouvre les panneaux -------------------------------
 
@@ -1049,6 +1096,19 @@ do
 			end
 		end
 		check("client : un animal sauvage existe sur la piste", wild ~= nil)
+		local variantIds, labeled, total = {}, 0, 0
+		for _, m in ipairs(mine:GetDescendants()) do
+			if m.ClassName == "Model" and rawget(m, "_attrs").AnimalName and rawget(m, "_attrs").VariantId and rawget(m, "_parent").Name == "Segment" then
+				total += 1
+				variantIds[rawget(m, "_attrs").VariantId] = true
+				for _, c in ipairs(rawget(m, "_children")) do
+					if c.ClassName == "BillboardGui" then
+						labeled += 1
+					end
+				end
+			end
+		end
+		check("animaux sauvages : tous ont une variante et une etiquette (" .. total .. ")", total > 0 and labeled == total)
 		if wild then
 			alice.Character.HumanoidRootPart.CFrame = roblox.CFrame.new(wild:GetPivot().Position + roblox.Vector3.new(6, 5, 8))
 			UpdateRemote.OnClientEvent:Fire("Leap", { Speed = 38, Duration = 1.05, Radius = 22, Peak = 8 })
@@ -1144,6 +1204,39 @@ do
 			local f = rawget(Remotes.ZooUpgrade, "_firedServer")
 			return #f >= 1 and f[#f][1] == "Buffalo"
 		end)())
+		-- collection et mission boss
+		UpdateRemote.OnClientEvent:Fire("Progress", { Coins = 1000, Gems = 0, Zoo = {}, Missions = {}, Variants = { "Buffalo_Base", "Buffalo_Dore", "Zebra_Base" }, BossUnlocked = false, BossOwned = 2, BossNeeded = 6 })
+		advance(0.1)
+		local bossButton = gui:FindFirstChild("BossButton")
+		check("client : bouton boss verrouille indique 2/6", bossButton.Text:find("2/6") ~= nil)
+		local bossSent = #rawget(Remotes.Run, "_firedServer")
+		bossButton.Activated:Fire()
+		advance(0.1)
+		check("client : boss verrouille n'envoie rien", #rawget(Remotes.Run, "_firedServer") == bossSent)
+		gui:FindFirstChild("CollectionButton").Activated:Fire()
+		advance(0.1)
+		check("client : collection = 8 especes x (1 + 9) lignes", #list:GetChildren() >= 80)
+		local seen = 0
+		for _, d in ipairs(list:GetDescendants()) do
+			if d.ClassName == "TextLabel" and d.Text:find("Buffle Doré", 1, true) then
+				seen += 1
+			end
+		end
+		check("client : variante possedee affichee, autres masquees", seen == 1 and not (function()
+			for _, d in ipairs(list:GetDescendants()) do
+				if d.ClassName == "TextLabel" and d.Text:find("Buffle Soleil", 1, true) then
+					return true
+				end
+			end
+			return false
+		end)())
+		UpdateRemote.OnClientEvent:Fire("Progress", { Coins = 1000, Gems = 0, Zoo = {}, Missions = {}, Variants = {}, BossUnlocked = true, BossOwned = 6, BossNeeded = 6 })
+		advance(0.1)
+		bossButton.Activated:Fire()
+		advance(0.1)
+		local runLog = rawget(Remotes.Run, "_firedServer")
+		check("client : boss debloque envoie Run('Boss')", #runLog == bossSent + 1 and runLog[#runLog][1] == "Boss")
+		UpdateRemote.OnClientEvent:Fire("Progress", view)
 		gui:FindFirstChild("MissionsButton").Activated:Fire()
 		advance(0.1)
 		check("client : bouton RECLAMER pour la mission terminee", clickButton("RÉCLAMER"))

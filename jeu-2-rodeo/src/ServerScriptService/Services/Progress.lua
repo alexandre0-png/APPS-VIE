@@ -9,6 +9,8 @@ local Economy = require(WildRush:WaitForChild("Economy"))
 local Missions = require(WildRush:WaitForChild("Missions"))
 local Profile = require(WildRush:WaitForChild("Profile"))
 local Zoo = require(WildRush:WaitForChild("Zoo"))
+local GameConfig = require(WildRush:WaitForChild("GameConfig"))
+local Variants = require(WildRush:WaitForChild("Variants"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 
@@ -92,7 +94,17 @@ function Progress.view(player)
 			NextCost = Zoo.nextUpgradeCost(species, h.level),
 		}
 	end
-	return { Coins = data.Coins, Gems = data.Gems or 0, Zoo = habitats, Missions = Missions.view(st.Missions, t) }
+	local owned, total = Variants.ownedCount(data.Variants, "Buffalo")
+	return {
+		Coins = data.Coins,
+		Gems = data.Gems or 0,
+		Zoo = habitats,
+		Missions = Missions.view(st.Missions, t),
+		Variants = data.Variants,
+		BossUnlocked = Variants.bossUnlocked(data.Variants, "Buffalo", GameConfig),
+		BossOwned = owned,
+		BossNeeded = Variants.bossNeeded("Buffalo", GameConfig),
+	}
 end
 
 function Progress.push(player)
@@ -115,15 +127,16 @@ function Progress.event(player, event)
 	end
 end
 
--- Capture : habitat du zoo + evenements de mission.
-function Progress.onCapture(player, name, animal, wasKnown)
+-- Capture : habitat du zoo + evenements de mission. variant = Variants.* capturee ; knownVariant : deja possedee.
+function Progress.onCapture(player, name, animal, variant, knownVariant)
 	local st = states[player]
 	if not st then
 		return
 	end
 	Zoo.unlock(st.Zoo, name, clock())
-	Progress.event(player, { type = "capture", animal = name, rarity = animal.Rarity })
-	if not wasKnown then
+	local rare = Variants.rarityIndex(variant.Rarity, GameConfig) >= 3
+	Progress.event(player, { type = "capture", animal = name, rarity = variant.Rarity, rare = rare })
+	if not knownVariant then
 		Progress.event(player, { type = "discover" })
 	end
 	Progress.push(player)

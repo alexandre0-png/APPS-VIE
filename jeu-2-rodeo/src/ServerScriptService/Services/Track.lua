@@ -9,6 +9,7 @@ local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Segments = require(WildRush:WaitForChild("Segments"))
+local Variants = require(WildRush:WaitForChild("Variants"))
 local ModelFactory = require(script.Parent:WaitForChild("ModelFactory"))
 
 local L = GameConfig.SegmentLength
@@ -73,6 +74,9 @@ function Track.new(player, slotIndex, parentFolder)
 	self.Folder.Parent = parentFolder
 	self.Slots = {}
 	self.Generator = nil
+	self.Owned = {} -- ensemble { [idVariante] = true } des variantes possedees
+	self.Best = 0 -- meilleur record (fait monter la rarete des apparitions)
+	self.Seed = player.UserId
 	self:Reset(os.time() + player.UserId)
 	return self
 end
@@ -137,13 +141,23 @@ local function populate(self, slot, seg)
 		c.Part = part
 	end
 
-	for _, a in ipairs(seg.Animals) do
+	for i, a in ipairs(seg.Animals) do
 		a.Taken = false
 		a.Slot = slot
-		local model = slot.AnimalCache[a.Name]
+		-- variante tiree selon la progression (distance + record) ; les variantes possedees sont proposees plus souvent
+		local progress = Variants.progress(-seg.StartZ, self.Best, GameConfig)
+		local variant = Variants.pick(a.Name, Variants.roll(self.Seed, seg.Index, i), progress, self.Owned, GameConfig)
+		a.Variant = variant
+		local model = slot.AnimalCache[variant.Id]
 		if not model then
-			model = ModelFactory.buildAnimal(a.Name, AnimalConfig.Animals[a.Name])
-			slot.AnimalCache[a.Name] = model
+			local color = GameConfig.Variants.RarityColors[variant.Rarity]
+			model = ModelFactory.buildAnimal(
+				a.Name,
+				AnimalConfig.Animals[a.Name],
+				variant,
+				Color3.fromRGB(color[1], color[2], color[3])
+			)
+			slot.AnimalCache[variant.Id] = model
 		end
 		model:PivotTo(CFrame.new(self.Origin + Vector3.new(a.X, 0, a.Z)))
 		model.Parent = slot.Folder
@@ -166,7 +180,17 @@ local function newSlot(self)
 end
 
 -- Nouvelle partie : regenere depuis l'index 0 en reutilisant les instances existantes.
+function Track:SetContext(ownedList, best)
+	local owned = {}
+	for _, id in ipairs(ownedList or {}) do
+		owned[id] = true
+	end
+	self.Owned = owned
+	self.Best = best or 0
+end
+
 function Track:Reset(seed)
+	self.Seed = seed
 	self.Generator = Segments.newGenerator(seed, AnimalConfig.Animals, GameConfig)
 	for _, slot in ipairs(self.Slots) do
 		hideSlot(slot)
@@ -239,8 +263,8 @@ end
 -- n'appartient plus au segment, qui peut etre recycle sans l'emporter. Retourne le modele.
 function Track:DetachAnimal(a)
 	local model = a.Model
-	if a.Slot and a.Slot.AnimalCache[a.Name] == model then
-		a.Slot.AnimalCache[a.Name] = nil
+	if a.Slot and a.Variant and a.Slot.AnimalCache[a.Variant.Id] == model then
+		a.Slot.AnimalCache[a.Variant.Id] = nil
 	end
 	a.Model = nil
 	a.Taken = true

@@ -131,11 +131,35 @@ local GameConfig = {
 		RunawayTime = 1.6, -- l'ancienne monture continue sa course puis disparait
 	},
 
+	-- Variantes (skins) : chaque espece a plusieurs variantes de rarete differente. Le poids d'apparition d'une variante
+	-- = RarityBase x (1 + RarityGain x progression) ; progression = distance de la course (+ ProgressCarry x meilleur
+	-- record) / RampDistance, bornee a 1 : plus on avance et on joue, plus les variantes rares apparaissent.
+	-- Une variante deja debloquee est proposee plus souvent (OwnedBoost). Recompense = Reward x RewardMult.
+	Variants = {
+		Rarities = { "Common", "Uncommon", "Rare", "Epic", "Legendary" },
+		RarityNames = { Common = "Commun", Uncommon = "Peu commun", Rare = "Rare", Epic = "Épique", Legendary = "Légendaire" },
+		RarityColors = {
+			Common = { 200, 200, 200 },
+			Uncommon = { 90, 200, 90 },
+			Rare = { 70, 140, 235 },
+			Epic = { 170, 90, 230 },
+			Legendary = { 255, 190, 40 },
+		},
+		RarityBase = { Common = 100, Uncommon = 40, Rare = 15, Epic = 5, Legendary = 1 },
+		RarityGain = { Common = 0, Uncommon = 1, Rare = 3, Epic = 8, Legendary = 20 },
+		RewardMult = { Common = 1, Uncommon = 1.5, Rare = 3, Epic = 6, Legendary = 15 },
+		RampDistance = 6000,
+		ProgressCarry = 0.25,
+		OwnedBoost = 2,
+		BossUnlockRatio = 2 / 3, -- 6 variantes sur 9 debloquees : la mission boss de l'espece devient disponible
+	},
+
 	-- Boss Buffle Alpha : apres FirstDistance, puis tous les Interval ; Waves charges annoncees (TelegraphTime) sur
 	-- des couloirs (MinLanes a MaxLanes, au moins LaneCount - MaxLanes libres). Un saut n'evite pas la charge.
 	Boss = {
 		Name = "Buffle Alpha",
 		FirstDistance = 1000,
+		MissionDistance = 500, -- boss lance depuis la mission boss (variantes debloquees)
 		Interval = 2000,
 		Waves = 8,
 		IntroTime = 2.5,

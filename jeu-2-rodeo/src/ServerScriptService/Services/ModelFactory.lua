@@ -157,13 +157,38 @@ local function buildPart(def, colors)
 	return part
 end
 
--- Construit un modele d'espece (non parente). `data` = entree d'AnimalConfig.
-function ModelFactory.buildAnimal(name, data)
+-- Etiquette flottante (nom de la variante, couleur de rarete) au-dessus d'un animal sauvage.
+local function addLabel(model, root, text, color)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "VariantLabel"
+	gui.Size = UDim2.new(0, 190, 0, 34)
+	gui.StudsOffset = Vector3.new(0, 9, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = 140
+	gui.Adornee = root
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(1, 0, 1, 0)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.Text = text
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0.3
+	label.Parent = gui
+	gui.Parent = model
+end
+
+-- Construit un modele d'espece (non parente). `data` = entree d'AnimalConfig. `variant` (optionnel) = Variants.*
+-- recolore le modele ; `labelColor` (optionnel) ajoute l'etiquette de nom/rarete (animaux sauvages).
+function ModelFactory.buildAnimal(name, data, variant, labelColor)
 	local defs = Species[name]
 	if not defs then
 		return nil
 	end
 	local colors = { Main = rgb(data.Color), Dark = rgb(DARK), Light = rgb(LIGHT) }
+	if variant then
+		colors = { Main = rgb(variant.Colors.Main), Dark = rgb(variant.Colors.Dark), Light = rgb(variant.Colors.Light) }
+	end
 	local model = Instance.new("Model")
 	model.Name = name
 	local root = Instance.new("Part")
@@ -181,6 +206,13 @@ function ModelFactory.buildAnimal(name, data)
 	end
 	model.PrimaryPart = root
 	model:SetAttribute("AnimalName", name)
+	if variant then
+		model:SetAttribute("VariantId", variant.Id)
+		model:SetAttribute("Rarity", variant.Rarity)
+		if labelColor then
+			addLabel(model, root, variant.Name, labelColor)
+		end
+	end
 	return model
 end
 

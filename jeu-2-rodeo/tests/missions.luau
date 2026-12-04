@@ -20,7 +20,7 @@ end
 local s = Missions.newState(t0)
 local done = Missions.applyEvent(s, { type = "capture", animal = "Zebra", rarity = "Common" }, t0)
 check("capture commune ne valide pas rare", s.progress.p_rare == nil)
-Missions.applyEvent(s, { type = "capture", animal = "Tiger", rarity = "Rare" }, t0)
+Missions.applyEvent(s, { type = "capture", animal = "Tiger", rarity = "Rare", rare = true }, t0)
 check("capture rare progresse", s.progress.p_rare == 1)
 done = Missions.applyEvent(s, { type = "discover" }, t0)
 check("decouverte terminee", has(done, "p_discover"))

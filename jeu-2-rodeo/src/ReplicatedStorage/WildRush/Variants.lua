@@ -1,0 +1,221 @@
+-- Variants : variantes (skins) de chaque espece, avec nom propre et rarete, et leurs regles d'apparition (logique PURE).
+-- Une variante = { Id = "Buffalo_Dore", Species, Key, Name, Rarity, Colors = { Main, Dark, Light } }.
+-- Le serveur tire la variante de chaque animal sauvage (Variants.pick) ; le client n'affiche que ce que le serveur decide.
+
+local Variants = {}
+
+local LIGHT = { 235, 225, 200 }
+local DATA = {
+	Buffalo = {
+		{ "Base", "Buffle africain", "Common", { 105, 78, 55 }, { 40, 30, 25 } },
+		{ "Cendre", "Buffle des Cendres", "Uncommon", { 120, 120, 125 }, { 55, 55, 60 } },
+		{ "Roux", "Buffle Roux", "Uncommon", { 160, 85, 45 }, { 70, 35, 20 } },
+		{ "Dore", "Buffle Doré", "Rare", { 235, 135, 40 }, { 245, 205, 70 } },
+		{ "Nocturne", "Buffle Nocturne", "Rare", { 45, 55, 95 }, { 20, 25, 50 } },
+		{ "Sable", "Buffle de Sable", "Rare", { 215, 190, 140 }, { 150, 120, 80 } },
+		{ "Braise", "Buffle Braise", "Epic", { 215, 70, 35 }, { 255, 160, 40 } },
+		{ "Givre", "Buffle Givré", "Epic", { 190, 225, 245 }, { 110, 160, 210 } },
+		{ "Soleil", "Buffle Soleil", "Legendary", { 255, 205, 60 }, { 255, 250, 200 } },
+	},
+	Zebra = {
+		{ "Base", "Zèbre des plaines", "Common", { 235, 235, 225 }, { 35, 32, 30 } },
+		{ "Brun", "Zèbre Brun", "Uncommon", { 190, 165, 130 }, { 70, 50, 35 } },
+		{ "Gris", "Zèbre Gris", "Uncommon", { 185, 190, 195 }, { 60, 65, 75 } },
+		{ "Royal", "Zèbre Royal", "Rare", { 235, 225, 245 }, { 100, 50, 150 } },
+		{ "Menthe", "Zèbre Menthe", "Rare", { 220, 245, 230 }, { 40, 140, 100 } },
+		{ "Corail", "Zèbre Corail", "Rare", { 250, 225, 215 }, { 220, 90, 80 } },
+		{ "Electrique", "Zèbre Électrique", "Epic", { 40, 45, 60 }, { 70, 230, 240 } },
+		{ "Aurore", "Zèbre Aurore", "Epic", { 255, 215, 190 }, { 240, 90, 140 } },
+		{ "Prisme", "Zèbre Prisme", "Legendary", { 250, 250, 255 }, { 200, 70, 230 } },
+	},
+	Elephant = {
+		{ "Base", "Éléphant de savane", "Common", { 115, 115, 115 }, { 70, 70, 70 } },
+		{ "Sable", "Éléphant des Dunes", "Uncommon", { 185, 165, 125 }, { 120, 100, 70 } },
+		{ "Ardoise", "Éléphant Ardoise", "Uncommon", { 85, 95, 110 }, { 45, 50, 60 } },
+		{ "Rose", "Éléphant Rosé", "Rare", { 235, 170, 185 }, { 190, 100, 125 } },
+		{ "Foret", "Éléphant des Mousses", "Rare", { 95, 140, 95 }, { 50, 85, 55 } },
+		{ "Cuivre", "Éléphant Cuivré", "Rare", { 190, 110, 60 }, { 120, 65, 35 } },
+		{ "Glace", "Éléphant Glacial", "Epic", { 200, 235, 250 }, { 120, 175, 215 } },
+		{ "Obsidienne", "Éléphant Obsidienne", "Epic", { 40, 38, 48 }, { 130, 70, 200 } },
+		{ "Ancien", "Éléphant Ancien", "Legendary", { 235, 225, 200 }, { 235, 185, 60 } },
+	},
+	Giraffe = {
+		{ "Base", "Girafe masaï", "Common", { 210, 155, 65 }, { 110, 65, 30 } },
+		{ "Caramel", "Girafe Caramel", "Uncommon", { 200, 130, 60 }, { 120, 70, 30 } },
+		{ "Creme", "Girafe Crème", "Uncommon", { 240, 220, 175 }, { 190, 150, 100 } },
+		{ "Safran", "Girafe Safran", "Rare", { 245, 185, 40 }, { 190, 90, 25 } },
+		{ "Cacao", "Girafe Cacao", "Rare", { 120, 80, 55 }, { 60, 35, 22 } },
+		{ "Rose", "Girafe Thé Rose", "Rare", { 240, 190, 200 }, { 180, 100, 120 } },
+		{ "Lune", "Girafe Lune", "Epic", { 215, 220, 245 }, { 100, 110, 190 } },
+		{ "Feu", "Girafe Feu", "Epic", { 240, 120, 40 }, { 190, 40, 25 } },
+		{ "Celeste", "Girafe Céleste", "Legendary", { 170, 220, 255 }, { 255, 240, 160 } },
+	},
+	Gorilla = {
+		{ "Base", "Gorille des montagnes", "Common", { 60, 60, 65 }, { 30, 30, 34 } },
+		{ "Argent", "Gorille Dos-argent", "Uncommon", { 110, 110, 118 }, { 190, 190, 200 } },
+		{ "Brun", "Gorille Brun", "Uncommon", { 95, 65, 45 }, { 55, 35, 22 } },
+		{ "Roux", "Gorille Roux", "Rare", { 175, 95, 45 }, { 100, 50, 22 } },
+		{ "Mousse", "Gorille des Mousses", "Rare", { 70, 105, 70 }, { 40, 65, 40 } },
+		{ "Cendre", "Gorille Cendré", "Rare", { 150, 150, 150 }, { 80, 80, 85 } },
+		{ "Neon", "Gorille Néon", "Epic", { 40, 40, 50 }, { 80, 240, 120 } },
+		{ "Magma", "Gorille Magma", "Epic", { 55, 40, 40 }, { 250, 110, 30 } },
+		{ "Spectral", "Gorille Spectral", "Legendary", { 190, 215, 235 }, { 255, 255, 255 } },
+	},
+	Crocodile = {
+		{ "Base", "Crocodile du Nil", "Common", { 70, 110, 60 }, { 40, 70, 38 } },
+		{ "Olive", "Crocodile Olive", "Uncommon", { 110, 120, 55 }, { 70, 80, 35 } },
+		{ "Brun", "Crocodile Brun", "Uncommon", { 110, 85, 55 }, { 70, 50, 30 } },
+		{ "Albinos", "Crocodile Albinos", "Rare", { 245, 235, 215 }, { 225, 190, 175 } },
+		{ "Marais", "Crocodile des Marais", "Rare", { 50, 85, 75 }, { 25, 50, 45 } },
+		{ "Rubis", "Crocodile Rubis", "Rare", { 170, 45, 55 }, { 110, 25, 35 } },
+		{ "Saphir", "Crocodile Saphir", "Epic", { 40, 85, 190 }, { 110, 170, 255 } },
+		{ "Toxique", "Crocodile Toxique", "Epic", { 120, 200, 50 }, { 60, 120, 30 } },
+		{ "Couronne", "Crocodile Couronné", "Legendary", { 210, 170, 60 }, { 245, 225, 130 } },
+	},
+	Tiger = {
+		{ "Base", "Tigre du Bengale", "Common", { 230, 130, 45 }, { 35, 28, 25 } },
+		{ "Dore", "Tigre Doré", "Uncommon", { 235, 185, 80 }, { 120, 75, 30 } },
+		{ "Sable", "Tigre des Sables", "Uncommon", { 215, 190, 140 }, { 110, 85, 55 } },
+		{ "Blanc", "Tigre Blanc", "Rare", { 245, 245, 240 }, { 80, 95, 130 } },
+		{ "Noir", "Tigre d'Ébène", "Rare", { 45, 42, 48 }, { 120, 110, 130 } },
+		{ "Cuivre", "Tigre Cuivré", "Rare", { 190, 100, 50 }, { 70, 35, 20 } },
+		{ "Azur", "Tigre Azur", "Epic", { 80, 160, 235 }, { 25, 50, 110 } },
+		{ "Braise", "Tigre Braise", "Epic", { 235, 70, 40 }, { 255, 200, 60 } },
+		{ "Eclipse", "Tigre Éclipse", "Legendary", { 35, 30, 60 }, { 255, 215, 90 } },
+	},
+	Rhino = {
+		{ "Base", "Rhinocéros gris", "Common", { 125, 128, 135 }, { 75, 78, 85 } },
+		{ "Terre", "Rhinocéros de Terre", "Uncommon", { 150, 120, 90 }, { 95, 70, 50 } },
+		{ "Ardoise", "Rhinocéros Ardoise", "Uncommon", { 80, 90, 105 }, { 45, 52, 62 } },
+		{ "Rose", "Rhinocéros Rosé", "Rare", { 235, 175, 185 }, { 185, 105, 125 } },
+		{ "Mousse", "Rhinocéros des Mousses", "Rare", { 105, 140, 95 }, { 60, 85, 55 } },
+		{ "Rouille", "Rhinocéros Rouille", "Rare", { 175, 95, 55 }, { 110, 55, 30 } },
+		{ "Cristal", "Rhinocéros de Cristal", "Epic", { 185, 230, 245 }, { 110, 185, 230 } },
+		{ "Lave", "Rhinocéros de Lave", "Epic", { 70, 50, 50 }, { 250, 100, 35 } },
+		{ "Titan", "Rhinocéros Titan", "Legendary", { 210, 210, 225 }, { 240, 190, 70 } },
+	},
+}
+
+Variants.Species = { "Buffalo", "Zebra", "Elephant", "Giraffe", "Gorilla", "Crocodile", "Tiger", "Rhino" }
+Variants.List = {} -- [espece] = liste ordonnee de variantes
+Variants.ById = {} -- [id] = variante
+
+for _, species in ipairs(Variants.Species) do
+	Variants.List[species] = {}
+	for _, row in ipairs(DATA[species]) do
+		local variant = {
+			Id = species .. "_" .. row[1],
+			Species = species,
+			Key = row[1],
+			Name = row[2],
+			Rarity = row[3],
+			Colors = { Main = row[4], Dark = row[5], Light = LIGHT },
+		}
+		table.insert(Variants.List[species], variant)
+		Variants.ById[variant.Id] = variant
+	end
+end
+
+function Variants.baseId(species: string): string
+	return species .. "_Base"
+end
+
+function Variants.get(id: any)
+	if type(id) ~= "string" then
+		return nil
+	end
+	return Variants.ById[id]
+end
+
+function Variants.rarityIndex(rarity: string, cfg): number
+	return table.find(cfg.Variants.Rarities, rarity) or 1
+end
+
+-- Progression 0..1 : distance de la course + une part du meilleur record (plus on joue, plus les rares arrivent).
+function Variants.progress(runDistance: number, bestDistance: number, cfg): number
+	local v = cfg.Variants
+	local d = math.max(runDistance or 0, 0) + math.max(bestDistance or 0, 0) * v.ProgressCarry
+	return math.clamp(d / v.RampDistance, 0, 1)
+end
+
+-- Poids d'apparition d'une variante. owned : ensemble { [id] = true } des variantes deja debloquees.
+function Variants.weight(variant, progress: number, owned, cfg): number
+	local v = cfg.Variants
+	local w = v.RarityBase[variant.Rarity] * (1 + v.RarityGain[variant.Rarity] * progress)
+	if owned and owned[variant.Id] then
+		w *= v.OwnedBoost
+	end
+	return w
+end
+
+-- Tirage deterministe : roll dans [0, 1). Retourne la variante de `species`.
+function Variants.pick(species: string, roll: number, progress: number, owned, cfg)
+	local list = Variants.List[species]
+	if not list then
+		return nil
+	end
+	local total = 0
+	local weights = {}
+	for i, variant in ipairs(list) do
+		weights[i] = Variants.weight(variant, progress, owned, cfg)
+		total += weights[i]
+	end
+	local target = math.clamp(roll, 0, 0.999999) * total
+	for i, variant in ipairs(list) do
+		target -= weights[i]
+		if target < 0 then
+			return variant
+		end
+	end
+	return list[#list]
+end
+
+-- Probabilites (pour l'interface et les tests).
+function Variants.odds(species: string, progress: number, owned, cfg)
+	local list = Variants.List[species] or {}
+	local total, out = 0, {}
+	for _, variant in ipairs(list) do
+		local w = Variants.weight(variant, progress, owned, cfg)
+		total += w
+		out[variant.Id] = w
+	end
+	for id, w in pairs(out) do
+		out[id] = w / total
+	end
+	return out
+end
+
+-- Roll deterministe a partir de (graine, segment, rang de l'animal) : meme piste = memes variantes.
+function Variants.roll(seed: number, segIndex: number, i: number): number
+	local x = math.sin(seed * 12.9898 + segIndex * 78.233 + i * 37.719) * 43758.5453
+	return x - math.floor(x)
+end
+
+-- Nombre de variantes possedees d'une espece. ownedList : liste d'ids (profil).
+function Variants.ownedCount(ownedList, species: string): number
+	local n = 0
+	local list = Variants.List[species] or {}
+	local have = {}
+	for _, id in ipairs(ownedList or {}) do
+		have[id] = true
+	end
+	for _, variant in ipairs(list) do
+		if have[variant.Id] then
+			n += 1
+		end
+	end
+	return n, #list
+end
+
+-- La mission boss d'une espece est debloquee quand assez de ses variantes sont possedees (ex. 6 sur 9).
+function Variants.bossUnlocked(ownedList, species: string, cfg): boolean
+	local owned, total = Variants.ownedCount(ownedList, species)
+	return total > 0 and owned >= math.ceil(total * cfg.Variants.BossUnlockRatio)
+end
+
+function Variants.bossNeeded(species: string, cfg): number
+	local list = Variants.List[species] or {}
+	return math.ceil(#list * cfg.Variants.BossUnlockRatio)
+end
+
+return Variants

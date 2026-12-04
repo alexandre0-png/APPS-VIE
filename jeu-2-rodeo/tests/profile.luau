@@ -148,6 +148,20 @@ check("blob : idempotent", eq(Profile.sanitize(withBlobs), withBlobs))
 check("diff voit Gems/Zoo/Missions", #Profile.diff({ Gems = 0 }, { Gems = 1 }) == 1 and Profile.SERVER_ONLY.Zoo and Profile.SERVER_ONLY.Missions)
 check("Gems hors bornes refusés", not (Profile.validateTransition({ Version = 2, Coins = 0, BestDistance = 0, Discovered = {}, ZoneUnlocked = {} }, { Version = 2, Coins = 0, BestDistance = 0, Gems = -1, Discovered = {}, ZoneUnlocked = {} })))
 
+-- Variantes : liste bornee, base obligatoire, migration depuis les profils sans Variants
+local nv = Profile.sanitize({ Discovered = { "Buffalo", "Zebra" } })
+check("migration : une variante de base par espece decouverte", table.find(nv.Variants, "Buffalo_Base") ~= nil and table.find(nv.Variants, "Zebra_Base") ~= nil)
+check("default : Variants = Buffalo_Base", Profile.default().Variants[1] == "Buffalo_Base")
+local keep = Profile.sanitize({ Variants = { "Tiger_Dore", "Tiger_Dore", 5, "", "Buffalo_Base" } })
+check("Variants : doublons et invalides retires", table.find(keep.Variants, "Buffalo_Base") ~= nil and table.find(keep.Variants, "Tiger_Dore") ~= nil and #keep.Variants == 2)
+local many = {}
+for i = 1, 300 do
+	many[i] = "V" .. i
+end
+check("Variants : liste bornee a MAX_VARIANTS", #Profile.sanitize({ Variants = many }).Variants <= Profile.MAX_VARIANTS)
+check("Variants : idempotent", eq(Profile.sanitize(keep), keep))
+check("transition : une variante perdue est refusee", not (Profile.validateTransition({ Version = 2, Coins = 0, BestDistance = 0, Discovered = {}, ZoneUnlocked = {}, Variants = { "Buffalo_Base", "Tiger_Dore" } }, { Version = 2, Coins = 0, BestDistance = 0, Discovered = {}, ZoneUnlocked = {}, Variants = { "Buffalo_Base" } })))
+
 print(("profile : %d OK, %d échec(s)"):format(passed, failed))
 if failed > 0 then
 	error("tests profile en échec")

@@ -111,11 +111,13 @@ function Rules.tameStep(elapsed: number, duration: number, dist: number, cfg): s
 end
 
 -- Recompense : pleine a la premiere decouverte, reduite ensuite (anti-farm). Entier >= 0.
-function Rules.captureReward(animal, alreadyDiscovered: boolean, cfg): number
+-- mult (optionnel) : multiplicateur de rarete de la variante.
+function Rules.captureReward(animal, alreadyDiscovered: boolean, cfg, mult: number?): number
+	local base = animal.Reward * (mult or 1)
 	if alreadyDiscovered then
-		return math.floor(animal.Reward * cfg.RepeatRewardFactor)
+		return math.floor(base * cfg.RepeatRewardFactor)
 	end
-	return animal.Reward
+	return math.floor(base)
 end
 
 -- Collision joueur / obstacle (boite). py = hauteur du saut : franchi si au-dessus de H.

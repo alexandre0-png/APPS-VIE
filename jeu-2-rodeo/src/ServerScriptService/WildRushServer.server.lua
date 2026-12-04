@@ -14,6 +14,7 @@ local Segments = require(WildRush:WaitForChild("Segments"))
 local Profile = require(WildRush:WaitForChild("Profile"))
 local Boss = require(WildRush:WaitForChild("Boss"))
 local Flight = require(WildRush:WaitForChild("Flight"))
+local Variants = require(WildRush:WaitForChild("Variants"))
 
 local Services = script.Parent:WaitForChild("Services")
 local DataService = require(Services:WaitForChild("DataService"))
@@ -119,23 +120,25 @@ local function sendHud(run, data)
 	})
 end
 
-local function getMount(run, name)
-	local model = run.Mounts[name]
+local function getMount(run, name, variant)
+	local key = variant and variant.Id or name
+	local model = run.Mounts[key]
 	if not model then
-		model = ModelFactory.buildAnimal(name, Animals[name])
-		run.Mounts[name] = model
+		model = ModelFactory.buildAnimal(name, Animals[name], variant)
+		run.Mounts[key] = model
 	end
 	return model
 end
 
 -- Change de monture : la nouvelle arrive depuis (fromX, fromZ) (position de l'animal lasse) en SwitchTime secondes.
-local function setMount(run, name, animate, fromX, fromZ)
+local function setMount(run, name, animate, fromX, fromZ, variant)
 	if run.Mount then
 		run.Mount.Parent = nil
 	end
 	run.Animal = name
+	run.Variant = variant
 	run.Anger = 0
-	run.Mount = getMount(run, name)
+	run.Mount = getMount(run, name, variant)
 	run.Mount.Parent = run.Track.Folder
 	run.Switch = animate and { T = 0, FromX = fromX, FromZ = fromZ } or nil
 end
@@ -316,6 +319,7 @@ local function bossEvents(run, events)
 				task.spawn(DataService.save, player)
 			end
 			Progress.event(player, { type = "boss" })
+			run.Boss.NextAt = math.huge -- la mission boss se termine : pas d'autre boss pendant cette course
 			run.BossWins += 1
 			UpdateRemote:FireClient(player, "Boss", { Phase = "Defeated", Reward = e.Reward, Coins = data and data.Coins or 0 })
 			Progress.push(player)
@@ -389,20 +393,28 @@ end
 local function finishCapture(run, spec)
 	local name = spec.Name
 	local animal = Animals[name]
+	local variant = spec.Variant or Variants.List[name][1]
 	local player = run.Player
 	run.Track:TakeAnimal(spec)
 
 	local data = DataService.data(player)
 	local reward = 0
+	local isNew = false
 	if data then
-		local known = table.find(data.Discovered, name) ~= nil
-		reward = Rules.captureReward(animal, known, GameConfig)
+		local knownSpecies = table.find(data.Discovered, name) ~= nil
+		local knownVariant = table.find(data.Variants, variant.Id) ~= nil
+		isNew = not knownVariant
+		local mult = GameConfig.Variants.RewardMult[variant.Rarity] or 1
+		reward = Rules.captureReward(animal, knownVariant, GameConfig, mult)
 		data.Coins = math.min(data.Coins + reward, Profile.MAX_COINS)
-		if not known and #data.Discovered < Profile.MAX_LIST then
+		if not knownSpecies and #data.Discovered < Profile.MAX_LIST then
 			table.insert(data.Discovered, name)
 		end
+		if not knownVariant and #data.Variants < Profile.MAX_VARIANTS then
+			table.insert(data.Variants, variant.Id)
+		end
 		DataService.markDirty(player)
-		Progress.onCapture(player, name, animal, known)
+		Progress.onCapture(player, name, animal, variant, knownVariant)
 		task.spawn(DataService.save, player)
 	end
 
@@ -412,10 +424,14 @@ local function finishCapture(run, spec)
 	run.JumpPeak = Rules.jumpPeak(animal, GameConfig)
 	run.Flight = nil
 	run.LastLand = os.clock()
-	setMount(run, name, true, spec.X, spec.Z) -- rebond d'atterrissage (SwitchTime) sur le nouvel animal
+	setMount(run, name, true, spec.X, spec.Z, variant) -- rebond d'atterrissage (SwitchTime) sur le nouvel animal
 	UpdateRemote:FireClient(player, "Captured", {
 		Animal = name,
 		DisplayName = animal.DisplayName,
+		VariantName = variant.Name,
+		Rarity = variant.Rarity,
+		RarityName = GameConfig.Variants.RarityNames[variant.Rarity],
+		New = isNew,
 		Reward = reward,
 		Coins = data and data.Coins or 0,
 		Pos = run.Track:WorldPosition(spec.X, 2, spec.Z),
@@ -685,7 +701,7 @@ end)
 
 -- DEMARRAGE D'UNE COURSE
 
-local function startRun(player)
+local function startRun(player, mode)
 	local run = runs[player]
 	if not run or run.Active then
 		return
@@ -706,6 +722,11 @@ local function startRun(player)
 	run.LastRun = now
 	run.Runs += 1
 
+	-- La mission boss n'est proposee qu'une fois assez de variantes du buffle debloquees ; sinon course normale.
+	local data = profile.Data
+	local bossMission = mode == "Boss" and Variants.bossUnlocked(data.Variants, "Buffalo", GameConfig)
+	run.BossMission = bossMission
+	run.Track:SetContext(data.Variants, data.BestDistance)
 	run.Track:Reset(os.time() + player.UserId + run.Runs * 977)
 	run.X, run.Z, run.Vel, run.Dir = 0, 0, 0, 0
 	run.Distance, run.CoinsRun, run.Captures, run.DistReported = 0, 0, 0, 0
@@ -716,18 +737,19 @@ local function startRun(player)
 	run.Zone = Segments.zoneAt(0, GameConfig)
 	run.HudT = 0
 	run.Boss = Boss.newState(GameConfig, os.time() + player.UserId + run.Runs * 31)
+	run.Boss.NextAt = bossMission and GameConfig.Boss.MissionDistance or math.huge
 	hideBoss(run)
-	setMount(run, AnimalConfig.StartingAnimal, false)
+	setMount(run, AnimalConfig.StartingAnimal, false, nil, nil, Variants.get(Variants.baseId(AnimalConfig.StartingAnimal)))
 	run.JumpPeak = Rules.jumpPeak(Animals[run.Animal], GameConfig)
 	run.Speed = Rules.speed(Animals[run.Animal].Speed, 0, GameConfig)
 	placeAtStart(run, true)
 	run.Active = true
 	applyVisuals(run)
 
-	local data = profile.Data
 	UpdateRemote:FireClient(player, "RunStarted", {
 		Animal = run.Animal,
-		DisplayName = Animals[run.Animal].DisplayName,
+		DisplayName = run.Variant and run.Variant.Name or Animals[run.Animal].DisplayName,
+		BossMission = bossMission,
 		Coins = data.Coins,
 		Best = data.BestDistance,
 		Zone = GameConfig.ZoneNames[run.Zone],
@@ -738,7 +760,9 @@ local function startRun(player)
 	end
 end
 
-RunRemote.OnServerEvent:Connect(startRun)
+RunRemote.OnServerEvent:Connect(function(player, mode)
+	startRun(player, mode == "Boss" and "Boss" or nil)
+end)
 
 -- JOUEURS
 
@@ -756,6 +780,8 @@ local function newRun(player, slot)
 		Distance = 0,
 		DistReported = 0,
 		Boss = Boss.newState(GameConfig, player.UserId),
+		BossMission = false,
+		Variant = nil,
 		BossWins = 0,
 		BossFolder = nil,
 		BossLanes = nil,
@@ -799,7 +825,7 @@ local function onCharacter(player, character)
 		return
 	end
 	cancelFlight(run)
-	setMount(run, AnimalConfig.StartingAnimal, false)
+	setMount(run, AnimalConfig.StartingAnimal, false, nil, nil, Variants.get(Variants.baseId(AnimalConfig.StartingAnimal)))
 	run.X, run.Z, run.Distance = 0, 0, 0
 	run.JumpT = nil
 	placeAtStart(run, true)

@@ -8,6 +8,7 @@ Profile.VERSION = 2
 Profile.MAX_COINS = 1e12
 Profile.MAX_DISTANCE = 1e7
 Profile.MAX_LIST = 64
+Profile.MAX_VARIANTS = 128
 Profile.MAX_NAME_LENGTH = 32
 Profile.MAX_GEMS = 1e5
 Profile.BLOB_MAX_DEPTH = 4
@@ -24,6 +25,7 @@ Profile.SERVER_ONLY = {
 	BestDistance = true,
 	ZoneUnlocked = true,
 	Gems = true,
+	Variants = true,
 	Zoo = true,
 	Missions = true,
 }
@@ -67,12 +69,13 @@ local function boundedInt(value, max, fallback)
 end
 
 -- Liste de noms uniques, non vides, bornée ; ordre conservé ; force la présence de `required`.
-local function cleanNames(value, required)
+local function cleanNames(value, required, max)
+	max = max or Profile.MAX_LIST
 	local out = {}
 	local seen = {}
 	local function add(name)
 		if type(name) == "string" and #name > 0 and #name <= Profile.MAX_NAME_LENGTH and not seen[name] then
-			if #out < Profile.MAX_LIST then
+			if #out < max then
 				seen[name] = true
 				table.insert(out, name)
 			end
@@ -94,7 +97,7 @@ local function cleanNames(value, required)
 		end
 	end
 	if not seen[required] then
-		if #out >= Profile.MAX_LIST then
+		if #out >= max then
 			table.remove(out)
 		end
 		table.insert(out, 1, required)
@@ -147,19 +150,35 @@ function Profile.default()
 		BestDistance = 0,
 		ZoneUnlocked = { Profile.STARTER_ZONE },
 		Gems = 0,
+		Variants = { Profile.STARTER_ANIMAL .. "_Base" },
 	}
 end
 
 -- Assainit un profil (copie, ne modifie pas l'entrée). Idempotent. Ne touche pas à Version.
 function Profile.sanitize(data)
 	local src = type(data) == "table" and data or {}
+	local discovered = cleanNames(src.Discovered, Profile.STARTER_ANIMAL)
+	local variants = cleanNames(src.Variants, Profile.STARTER_ANIMAL .. "_Base", Profile.MAX_VARIANTS)
+	-- profils anterieurs aux variantes : chaque espece deja decouverte donne sa variante de base
+	local haveVariant = {}
+	for _, id in ipairs(variants) do
+		haveVariant[id] = true
+	end
+	for _, species in ipairs(discovered) do
+		local id = species .. "_Base"
+		if not haveVariant[id] and #variants < Profile.MAX_VARIANTS and #id <= Profile.MAX_NAME_LENGTH then
+			haveVariant[id] = true
+			table.insert(variants, id)
+		end
+	end
 	return {
 		Version = Profile.VERSION,
 		Coins = boundedInt(src.Coins, Profile.MAX_COINS, 0),
-		Discovered = cleanNames(src.Discovered, Profile.STARTER_ANIMAL),
+		Discovered = discovered,
 		BestDistance = boundedInt(src.BestDistance, Profile.MAX_DISTANCE, 0),
 		ZoneUnlocked = cleanNames(src.ZoneUnlocked, Profile.STARTER_ZONE),
 		Gems = boundedInt(src.Gems, Profile.MAX_GEMS, 0),
+		Variants = variants,
 		Zoo = Profile.cleanBlob(src.Zoo),
 		Missions = Profile.cleanBlob(src.Missions),
 	}
@@ -265,7 +284,7 @@ function Profile.validateTransition(old, new)
 	if finite(new.BestDistance) == nil or new.BestDistance < (old.BestDistance or 0) then
 		table.insert(reasons, "BestDistance en baisse ou invalide")
 	end
-	for _, field in ipairs({ "Discovered", "ZoneUnlocked" }) do
+	for _, field in ipairs({ "Discovered", "ZoneUnlocked", "Variants" }) do
 		local have = {}
 		for _, v in ipairs(type(new[field]) == "table" and new[field] or {}) do
 			have[v] = true

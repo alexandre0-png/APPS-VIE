@@ -12,6 +12,7 @@ local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local Remotes = WildRush:WaitForChild("Remotes")
 local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
+local Variants = require(WildRush:WaitForChild("Variants"))
 
 local MoveRemote = Remotes:WaitForChild("Move")
 local JumpRemote = Remotes:WaitForChild("Jump")
@@ -131,6 +132,13 @@ local tameBar, tameFill, tameText =
 tameBar.Visible = false
 
 local playButton = createButton("Play", "JOUER", UDim2.new(0.35, 0, 0.42, 0), UDim2.new(0.3, 0, 0.13, 0))
+local bossButton = createButton(
+	"BossButton",
+	"BOSS : VERROUILLÉ",
+	UDim2.new(0.35, 0, 0.57, 0),
+	UDim2.new(0.3, 0, 0.08, 0),
+	Color3.fromRGB(90, 90, 90)
+)
 local leftButton =
 	createButton("Left", "◀", UDim2.new(0.03, 0, 0.74, 0), UDim2.new(0.15, 0, 0.18, 0), Color3.fromRGB(65, 85, 110))
 local rightButton =
@@ -151,6 +159,13 @@ targetLabel.Visible = false
 local gemsLabel = createLabel("Gems", "GEMMES : 0", UDim2.new(0.02, 0, 0.11, 0), UDim2.new(0.2, 0, 0.05, 0))
 local zooButton =
 	createButton("ZooButton", "ZOO", UDim2.new(0.02, 0, 0.18, 0), UDim2.new(0.09, 0, 0.07, 0), Color3.fromRGB(60, 120, 80))
+local collectionButton = createButton(
+	"CollectionButton",
+	"COLLECTION",
+	UDim2.new(0.25, 0, 0.18, 0),
+	UDim2.new(0.13, 0, 0.07, 0),
+	Color3.fromRGB(190, 120, 50)
+)
 local missionsButton = createButton(
 	"MissionsButton",
 	"MISSIONS",
@@ -290,6 +305,34 @@ local function renderPanel()
 				addRow(i, text .. "   (MAX)")
 			end
 		end
+	elseif panelMode == "collection" then
+		local owned = {}
+		for _, id in ipairs(lastProgress.Variants or {}) do
+			owned[id] = true
+		end
+		local have, total = 0, 0
+		for _, species in ipairs(Variants.Species) do
+			local ownedCount, count = Variants.ownedCount(lastProgress.Variants, species)
+			have += ownedCount
+			total += count
+		end
+		panelTitle.Text = string.format("COLLECTION  %d/%d", have, total)
+		local row = 0
+		for _, species in ipairs(Variants.Species) do
+			local ownedCount, count = Variants.ownedCount(lastProgress.Variants, species)
+			local info = AnimalConfig.Animals[species]
+			row += 1
+			addRow(row, string.format("— %s : %d/%d —", string.upper(info.DisplayName), ownedCount, count))
+			for _, variant in ipairs(Variants.List[species]) do
+				row += 1
+				local rarityName = GameConfig.Variants.RarityNames[variant.Rarity]
+				if owned[variant.Id] then
+					addRow(row, string.format("%s  [%s]  ✔", variant.Name, rarityName))
+				else
+					addRow(row, string.format("???  [%s]", rarityName))
+				end
+			end
+		end
 	else
 		panelTitle.Text = "MISSIONS"
 		for i, mission in ipairs(lastProgress.Missions) do
@@ -327,6 +370,21 @@ zooButton.Activated:Connect(function()
 end)
 missionsButton.Activated:Connect(function()
 	openPanel("missions")
+end)
+collectionButton.Activated:Connect(function()
+	openPanel("collection")
+end)
+bossButton.Activated:Connect(function()
+	if lastProgress and lastProgress.BossUnlocked then
+		RunRemote:FireServer("Boss")
+	else
+		messageLabel.Text = string.format(
+			"MISSION BOSS : DÉBLOQUE %d VARIANTES DE BUFFLE (%d/%d)",
+			lastProgress and lastProgress.BossNeeded or 6,
+			lastProgress and lastProgress.BossOwned or 0,
+			lastProgress and lastProgress.BossNeeded or 6
+		)
+	end
 end)
 closeButton.Activated:Connect(closePanel)
 
@@ -491,6 +549,8 @@ local function onRunEnded(data)
 	playButton.Visible = true
 	zooButton.Visible = true
 	missionsButton.Visible = true
+	collectionButton.Visible = true
+	bossButton.Visible = true
 	playSound("Crash")
 	playButton.Text = "REJOUER"
 	local why = "FIN DE COURSE"
@@ -523,6 +583,13 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		lastProgress = data
 		setCoins(data.Coins)
 		gemsLabel.Text = "GEMMES : " .. tostring(data.Gems or 0)
+		if data.BossUnlocked then
+			bossButton.Text = "MISSION BOSS : BUFFLE ALPHA"
+			bossButton.BackgroundColor3 = Color3.fromRGB(190, 60, 45)
+		else
+			bossButton.Text = string.format("BOSS : %d/%d VARIANTES", data.BossOwned or 0, data.BossNeeded or 6)
+			bossButton.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
+		end
 		if panelMode then
 			renderPanel()
 		end
@@ -534,6 +601,8 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		closePanel()
 		zooButton.Visible = false
 		missionsButton.Visible = false
+		collectionButton.Visible = false
+		bossButton.Visible = false
 		playButton.Visible = false
 		playSound("Start")
 		animalLabel.Text = "MONTURE : " .. string.upper(data.DisplayName)
@@ -578,11 +647,16 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		fovTarget = 70
 		targetLabel.Visible = false
 		tameBar.Visible = false
-		animalLabel.Text = "MONTURE : " .. string.upper(data.DisplayName)
+		animalLabel.Text = "MONTURE : " .. string.upper(data.VariantName or data.DisplayName)
 		setCoins(data.Coins)
 		setAnger(0)
-		messageLabel.Text =
-			string.format("NOUVELLE MONTURE : %s (+%d)", string.upper(data.DisplayName), data.Reward or 0)
+		messageLabel.Text = string.format(
+			"%s%s [%s] (+%d)",
+			data.New and "NOUVELLE VARIANTE : " or "MONTURE : ",
+			string.upper(data.VariantName or data.DisplayName),
+			string.upper(data.RarityName or ""),
+			data.Reward or 0
+		)
 	elseif action == "Message" then
 		messageLabel.Text = tostring(data)
 	elseif action == "Zone" then

@@ -119,6 +119,12 @@ do
 	check("merge zoo : session sans zoo reprend le stocke", SaveMerge.merge(Profile, { Coins = 1 }, stored).Zoo.habitats.Tiger ~= nil)
 end
 
+-- Variantes : jamais perdues par une ecriture tardive
+do
+	local merged = SaveMerge.merge(Profile, { Coins = 1, Variants = { "Buffalo_Base", "Tiger_Dore" } }, { Version = 2, Variants = { "Buffalo_Base", "Zebra_Royal" } })
+	check("merge variantes : union", table.find(merged.Variants, "Tiger_Dore") ~= nil and table.find(merged.Variants, "Zebra_Royal") ~= nil)
+end
+
 print(string.format("savemerge : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)
