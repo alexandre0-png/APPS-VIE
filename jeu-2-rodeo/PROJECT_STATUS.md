@@ -10,7 +10,7 @@
 - À valider/décider : le calcul « plus tu avances, plus les rares arrivent » et le bonus ×2 des variantes possédées sont des interprétations de la demande ; nombre de variantes par espèce (9) et seuil du boss (6/9) réglables dans `GameConfig.Variants`. Le lancement dans un canon n'est pas fait.
 
 ## Publication privée
-Version 8 publiée le 2026-12-04 sur le lieu 92973490999349 (univers 10776615016, PRIVÉ), build du commit beb7b84 conservé dans `jeu-2-rodeo/build/WildRush.rbxl` (retour arrière : republier un build précédent). Ancien contenu du lieu écrasé sur confirmation de l'utilisateur. Rien de public.
+Version 9 (avec variantes, commit 53e5554) publiée le 2026-12-04 ; la version 8 (build du commit beb7b84, sans variantes) la précède. Lieu 92973490999349 (univers 10776615016, PRIVÉ), build conservé conservé dans `jeu-2-rodeo/build/WildRush.rbxl` (retour arrière : republier un build précédent). Ancien contenu du lieu écrasé sur confirmation de l'utilisateur. Rien de public.
 
 ## Priorité absolue : saut-lasso en pleine course — code fait, non testé dans Studio
 Remplace l'ancien lasso « depuis la selle avec laisse » (Rules.lassoCheck / tameStep restent dans Rules mais ne sont plus utilisés).
