@@ -65,9 +65,20 @@ end
 Rules.planarDistance = planarDistance
 
 -- Lasso : peut-on lancer ? state = { Active, Taming, LastTame } ; now en secondes.
--- Retourne (ok, raison, distance). Raisons : "not_active", "busy", "cooldown", "out_of_range".
-function Rules.lassoCheck(state, px: number, pz: number, ax: number, az: number, now: number, cfg): (boolean, string?, number)
+-- Retourne (ok, raison, distance). Raisons : "invalid", "not_active", "busy", "cooldown", "out_of_range".
+function Rules.lassoCheck(
+	state,
+	px: number,
+	pz: number,
+	ax: number,
+	az: number,
+	now: number,
+	cfg
+): (boolean, string?, number)
 	local dist = planarDistance(px, pz, ax, az)
+	if dist ~= dist then
+		return false, "invalid", 0
+	end
 	if not state.Active then
 		return false, "not_active", dist
 	end

@@ -9,7 +9,7 @@ local GameConfig = {
 
 	-- Mouvement
 	LateralSpeed = 30,
-	LateralAccel = 220,
+	LateralAccel = 300,
 	JumpDuration = 0.7,
 	JumpHeight = 7,
 	PlayerRadius = 2,
@@ -62,12 +62,44 @@ local GameConfig = {
 	ZoneNames = { Savanna = "Savane", Jungle = "Jungle" },
 	Obstacles = {
 		Savanna = {
-			Fence = { W = 8, D = 2, H = 2.5, Jumpable = true, Breakable = false, Mesh = "Brick", Color = { 120, 85, 50 } },
-			Rock = { W = 7, D = 5, H = 8, Jumpable = false, Breakable = true, Mesh = "Sphere", Color = { 130, 120, 110 } },
+			Fence = {
+				W = 8,
+				D = 2,
+				H = 2.5,
+				Jumpable = true,
+				Breakable = false,
+				Mesh = "Brick",
+				Color = { 120, 85, 50 },
+			},
+			Rock = {
+				W = 7,
+				D = 5,
+				H = 12,
+				Jumpable = false,
+				Breakable = true,
+				Mesh = "Sphere",
+				Color = { 130, 120, 110 },
+			},
 		},
 		Jungle = {
-			Log = { W = 8, D = 3, H = 2.5, Jumpable = true, Breakable = false, Mesh = "CylinderX", Color = { 95, 65, 40 } },
-			Thicket = { W = 8, D = 4, H = 7, Jumpable = false, Breakable = true, Mesh = "Brick", Color = { 40, 85, 40 } },
+			Log = {
+				W = 8,
+				D = 3,
+				H = 2.5,
+				Jumpable = true,
+				Breakable = false,
+				Mesh = "CylinderX",
+				Color = { 95, 65, 40 },
+			},
+			Thicket = {
+				W = 8,
+				D = 4,
+				H = 11,
+				Jumpable = false,
+				Breakable = true,
+				Mesh = "Brick",
+				Color = { 40, 85, 40 },
+			},
 		},
 	},
 
