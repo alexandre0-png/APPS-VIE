@@ -35,6 +35,9 @@ for name, a in pairs(animals) do
 	check(name .. " vitesse <= MaxSpeed apres croissance", Rules.speed(a.Speed, 1e6, cfg) <= cfg.MaxSpeed)
 end
 check("8 especes", count == 8)
+for name, a in pairs(animals) do
+	check(name .. " hauteur de selle", type(a.RideHeight) == "number" and a.RideHeight > 2 and a.RideHeight < 12)
+end
 check("monture de depart existe", animals[AnimalConfig.StartingAnimal] ~= nil)
 check(
 	"destruction: elephant, rhino, gorille",
@@ -160,6 +163,38 @@ do
 		Rules.captureReward(animals.Zebra, true, cfg) == math.floor(animals.Zebra.Reward * cfg.RepeatRewardFactor)
 	)
 	check("recompense entiere", Rules.captureReward(animals.Zebra, true, cfg) % 1 == 0)
+end
+
+-- Scenario complet de lasso : lancer, tenir la duree, rupture si le joueur s'ecarte
+do
+	local animal = animals.Tiger
+	local duration = Rules.tameDuration(animal, cfg)
+	local ax, offsetZ = 8, -10
+	local x, z, elapsed, result = 0, 0, 0, "progress"
+	local steps = 0
+	while result == "progress" and steps < 10000 do
+		steps += 1
+		elapsed += 1 / 60
+		z -= 70 / 60 -- le joueur avance ; l'animal suit (laisse) : decalage constant
+		result = Rules.tameStep(elapsed, duration, Rules.planarDistance(x, z, ax, z + offsetZ), cfg)
+	end
+	check("lasso tenu : capture apres TameTime", result == "done" and math.abs(elapsed - duration) < 0.05)
+	elapsed, x, result = 0, 0, "progress"
+	steps = 0
+	while result == "progress" and steps < 10000 do
+		steps += 1
+		elapsed += 1 / 60
+		x = x - 30 / 60 -- le joueur s'ecarte sur le cote
+		result = Rules.tameStep(elapsed, duration, Rules.planarDistance(x, z, ax, z + offsetZ), cfg)
+	end
+	check("lasso rompu si le joueur s'ecarte", result == "broken" and elapsed < duration)
+	check(
+		"la jauge de colere laisse le temps de capturer",
+		animals.Tiger.AngerTime > Rules.tameDuration(animals.Tiger, cfg)
+	)
+	for name, a in pairs(animals) do
+		check(name .. " : colere > duree d'apprivoisement", a.AngerTime > Rules.tameDuration(a, cfg) + 2)
+	end
 end
 
 -- Obstacles
