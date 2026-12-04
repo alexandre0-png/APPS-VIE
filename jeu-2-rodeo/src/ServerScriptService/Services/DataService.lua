@@ -17,6 +17,8 @@ local SaveCfg = GameConfig.Save
 
 local DataService = {}
 
+local beforeSave = nil -- hook : ecrit les etats de session (Zoo, Missions) dans le profil avant l'instantane
+
 local profiles = {} -- [player] = { Data, Status, Loaded, Failed, Dirty, Saving, Reason }
 
 local store = nil
@@ -121,6 +123,10 @@ function DataService.load(player)
 	return profile
 end
 
+function DataService.setBeforeSave(fn)
+	beforeSave = fn
+end
+
 function DataService.get(player)
 	return profiles[player]
 end
@@ -150,6 +156,12 @@ function DataService.save(player)
 	if p.Saving then
 		p.Dirty = true
 		return false
+	end
+	if beforeSave then
+		local ok, err = pcall(beforeSave, player)
+		if not ok then
+			warn("[WildRush] preparation de sauvegarde echouee :", err)
+		end
 	end
 	p.Saving = true
 	p.Dirty = false

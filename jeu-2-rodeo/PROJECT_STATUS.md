@@ -1,5 +1,12 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
 
+## Étape 2 (branchement serveur) — faite
+- `Services/Progress.lua` branche `Zoo`, `Missions`, `Economy` sur le profil : habitat à chaque capture/découverte, événements de mission (distance, pièces, capture, obstacle, découverte, fin de course, habitat), bonus de distance de fin de course (`Economy.runReward`), gemmes uniquement par mission.
+- Remotes (arguments validés, cadence limitée, rien d'autre que l'identifiant ne vient du client) : `ZooUpgrade(espèce)`, `ZooCollect`, `MissionClaim(id)`, `ProgressRequest` ; le serveur répond par `Update("Progress", vue)`.
+- `Profile` : champs `Gems`, `Zoo`, `Missions` (blobs bornés) ; `SaveMerge` conserve les habitats déjà stockés ; `DataService.setBeforeSave` sérialise les états avant chaque écriture.
+- `tests/runtime.luau` : banc « faux runtime Roblox » qui exécute le vrai serveur (bot qui esquive et lasse, rejouer, DataStore en panne, déconnexion en course, arguments hostiles, zoo/missions). Ne remplace pas Studio (pas de physique, rendu ni réplication).
+- Pas encore d'interface client pour le zoo et les missions (étape 4).
+
 ## Terminé (V1 gameplay, code écrit et vérifié par tests purs)
 - Projet Rojo (`default.project.json`), tests Lune (`tools/run_tests.sh`), `rojo build` OK.
 - Prototype corrigé et réécrit : plus de `continue` dans Heartbeat (boucle protégée par `pcall`, nettoyage via `endRun`), `TameTime` utilisé, `Power`/`Zone` exploités (Breaks, AngerRateMult, JumpMult), montures animées (galop, secousses de colère, transition), vérification d'état sur chaque Remote, `Coins` jamais modifiable par le client.
@@ -17,7 +24,7 @@
 - Le personnage et les montures sont déplacés côté serveur (pièces ancrées) : un léger saccadé est possible sous latence. Prédiction client à envisager.
 - Pouvoir « Water » du crocodile et « Sprint » (zèbre, tigre) : seulement via la vitesse de base, pas de mécanique dédiée.
 - `selene` local sans std Roblox (réseau restreint) : lint impossible, remplacé par `tests/syntax.luau` (compilation) + relecture.
-- Les modules Economy, Missions, Zoo (autres agents) ne sont pas encore branchés sur le serveur ; `Profile` contient seulement Coins/Discovered/BestDistance/ZoneUnlocked.
+- `Economy.CONFIG.Prices` (habitat_*, animal_*, skins, boosts) n'est pas utilisé : les coûts d'habitat viennent de `Zoo.CONFIG.UpgradeCost`. Pas de boutique pour l'instant.
 
 ## Reste à faire
-Lobby minimal, zoo (branchement `Zoo`), missions (`Missions`), économie (`Economy`), boss Buffle Alpha, modèles Blender importés, sons/effets, animations de pattes, boutiques optionnelles, tests Studio mobile.
+Lobby minimal, interface zoo/missions, boss Buffle Alpha, modèles Blender importés, sons/effets, animations de pattes, boutiques optionnelles, tests Studio mobile.

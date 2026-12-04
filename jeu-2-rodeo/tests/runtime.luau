@@ -672,6 +672,88 @@ for _, w in ipairs(warnings) do
 	print("  warn: " .. w)
 end
 
+-- SCENARIO 2c : zoo, missions, economie branches au serveur ---------------------------------------------------------
+
+local function lastProgress(player)
+	local all = events(player, "Progress")
+	return all[#all] and all[#all][3]
+end
+advance(1)
+fire(Remotes.ProgressRequest, alice)
+advance(0.5)
+local view = lastProgress(alice)
+check("Progress : vue envoyee", view ~= nil and view.Zoo ~= nil and view.Missions ~= nil)
+if view then
+	check("zoo : le buffle de depart a son habitat", view.Zoo.Buffalo ~= nil and view.Zoo.Buffalo.Level == 1)
+	check("zoo : chaque espece capturee a un habitat", captured == 0 or (function()
+		local n = 0
+		for _ in pairs(view.Zoo) do
+			n += 1
+		end
+		return n >= 1 + math.min(captured, 1)
+	end)())
+	check("missions : 3 quotidiennes + 3 permanentes visibles", #view.Missions == 6)
+end
+check("fin de course : bonus de distance verse", (function()
+	local e = events(alice, "RunEnded")[1]
+	return e ~= nil and e[3].Bonus ~= nil and e[3].Bonus >= 0
+end)())
+
+-- une amelioration sans assez de pieces est refusee ; le solde ne change pas
+local coinsBefore = lastProgress(alice).Coins
+fire(Remotes.ZooUpgrade, alice, "Buffalo")
+advance(0.5)
+local afterFail = lastProgress(alice)
+if coinsBefore < 200 then
+	check("amelioration refusee faute de pieces", afterFail.Coins == coinsBefore and afterFail.Zoo.Buffalo.Level == 1)
+else
+	check("amelioration payee : -200 pieces, niveau 2", afterFail.Coins == coinsBefore - 200 and afterFail.Zoo.Buffalo.Level == 2)
+	local habitatMission
+	for _, m in ipairs(afterFail.Missions) do
+		if m.id == "p_habitat" then
+			habitatMission = m
+		end
+	end
+	check("amelioration : mission p_habitat terminee", habitatMission ~= nil and habitatMission.status ~= "active")
+	fire(Remotes.MissionClaim, alice, "p_habitat")
+	advance(0.5)
+	local claimed = lastProgress(alice)
+	check("mission reclamee : +250 pieces, +1 gemme", claimed.Coins == afterFail.Coins + 250 and claimed.Gems == 1)
+	fire(Remotes.MissionClaim, alice, "p_habitat")
+	advance(0.5)
+	check("mission reclamee deux fois : une seule recompense", lastProgress(alice).Coins == claimed.Coins and lastProgress(alice).Gems == 1)
+	afterFail = lastProgress(alice)
+end
+coinsBefore = afterFail.Coins
+
+-- arguments hostiles sur les nouveaux remotes
+for _, bad in ipairs({ "x", 0 / 0, math.huge, {}, true, "Dragon", "../Coins" }) do
+	advance(0.3)
+	fire(Remotes.ZooUpgrade, alice, bad)
+	fire(Remotes.MissionClaim, alice, bad)
+end
+advance(1)
+check("remotes zoo/missions : arguments hostiles sans erreur", (function()
+	for _, w in ipairs(warnings) do
+		if w:find("ERREUR THREAD") or w:find("erreur de course") then
+			return false
+		end
+	end
+	return true
+end)())
+check("remotes hostiles : pieces inchangees", lastProgress(alice).Coins == coinsBefore)
+
+-- collecte du zoo : le gain est celui calcule par le serveur (revenu en attente), pas une valeur du client
+local pending = 0
+for _, h in pairs(lastProgress(alice).Zoo) do
+	pending += h.Pending
+end
+advance(0.5)
+fire(Remotes.ZooCollect, alice, 999999)
+advance(0.5)
+local gained = lastProgress(alice).Coins - coinsBefore
+check("collecte du zoo : gain serveur (" .. gained .. " pour " .. pending .. " en attente)", gained >= pending and gained <= pending + 2)
+
 -- SCENARIO 3 : sauvegarde ---------------------------------------------------------------------------------
 
 advance(2)
@@ -680,6 +762,8 @@ check("sauvegarde V2 ecrite a la fin de course", saved ~= nil)
 if saved then
 	check("record enregistre", saved.BestDistance and saved.BestDistance > 0)
 	check("Version presente", saved.Version ~= nil)
+	check("sauvegarde : Zoo present", type(saved.Zoo) == "table" and saved.Zoo.habitats.Buffalo ~= nil)
+	check("sauvegarde : Missions presentes", type(saved.Missions) == "table" and saved.Missions.dayKey ~= nil)
 end
 
 -- SCENARIO 4 : rejouer 3 fois (reset de piste, recyclage, pas de fuite d'instances) ---------------------------------

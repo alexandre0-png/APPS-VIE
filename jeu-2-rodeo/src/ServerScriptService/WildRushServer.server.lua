@@ -17,6 +17,7 @@ local Services = script.Parent:WaitForChild("Services")
 local DataService = require(Services:WaitForChild("DataService"))
 local ModelFactory = require(Services:WaitForChild("ModelFactory"))
 local Track = require(Services:WaitForChild("Track"))
+local Progress = require(Services:WaitForChild("Progress"))
 
 local Animals = AnimalConfig.Animals
 
@@ -44,6 +45,31 @@ local JumpRemote = createRemote("Jump")
 local TameRemote = createRemote("Tame")
 local RunRemote = createRemote("Run")
 local UpdateRemote = createRemote("Update")
+local ZooUpgradeRemote = createRemote("ZooUpgrade")
+local ZooCollectRemote = createRemote("ZooCollect")
+local MissionClaimRemote = createRemote("MissionClaim")
+local ProgressRequestRemote = createRemote("ProgressRequest")
+
+Progress.init(function(player, action, payload)
+	UpdateRemote:FireClient(player, action, payload)
+end)
+
+ZooUpgradeRemote.OnServerEvent:Connect(function(player, species)
+	if type(species) == "string" then
+		Progress.upgrade(player, species)
+	end
+end)
+ZooCollectRemote.OnServerEvent:Connect(function(player)
+	Progress.collect(player)
+end)
+MissionClaimRemote.OnServerEvent:Connect(function(player, id)
+	if type(id) == "string" then
+		Progress.claim(player, id)
+	end
+end)
+ProgressRequestRemote.OnServerEvent:Connect(function(player)
+	Progress.request(player)
+end)
 
 -- MONDE
 
@@ -195,6 +221,12 @@ local function endRun(run, reason)
 	local player = run.Player
 	local data = DataService.data(player)
 	local distance = math.floor(run.Distance)
+	local bonus = Progress.onRunEnd(player, {
+		Distance = distance,
+		DistanceReported = run.DistReported,
+		CoinsRun = run.CoinsRun,
+		Animal = run.Animal,
+	})
 	if data then
 		data.BestDistance = math.max(data.BestDistance, math.min(distance, Profile.MAX_DISTANCE))
 		DataService.markDirty(player)
@@ -214,6 +246,7 @@ local function endRun(run, reason)
 		Distance = distance,
 		Coins = data and data.Coins or 0,
 		CoinsRun = run.CoinsRun,
+		Bonus = bonus,
 		Captures = run.Captures,
 		Best = data and data.BestDistance or distance,
 		Reason = reason,
@@ -242,6 +275,7 @@ local function finishTaming(run)
 			table.insert(data.Discovered, name)
 		end
 		DataService.markDirty(player)
+		Progress.onCapture(player, name, animal, known)
 		task.spawn(DataService.save, player)
 	end
 
@@ -406,6 +440,7 @@ local function stepRun(run, dt)
 			if not o.Destroyed and math.abs(o.Z - run.Z) < 12 and Rules.obstacleHit(run.X, run.Z, y, o, GameConfig) then
 				if Rules.resolveObstacle(o, animal) == "break" then
 					run.Track:HideObstacle(o)
+				Progress.event(player, { type = "obstacle" })
 					UpdateRemote:FireClient(player, "Message", "Obstacle détruit !")
 				else
 					crashed = true
@@ -426,6 +461,11 @@ local function stepRun(run, dt)
 				end
 			end
 		end
+	end
+
+	if run.Distance - run.DistReported >= 100 then
+		run.DistReported += 100
+		Progress.event(player, { type = "distance", amount = 100 })
 	end
 
 	local zone = Segments.zoneAt(run.Z, GameConfig)
@@ -494,7 +534,7 @@ local function startRun(player)
 
 	run.Track:Reset(os.time() + player.UserId + run.Runs * 977)
 	run.X, run.Z, run.Vel, run.Dir = 0, 0, 0, 0
-	run.Distance, run.CoinsRun, run.Captures = 0, 0, 0
+	run.Distance, run.CoinsRun, run.Captures, run.DistReported = 0, 0, 0, 0
 	run.JumpT, run.Taming = nil, nil
 	run.Zone = Segments.zoneAt(0, GameConfig)
 	run.HudT = 0
@@ -535,6 +575,7 @@ local function newRun(player, slot)
 		Dir = 0,
 		Speed = 0,
 		Distance = 0,
+		DistReported = 0,
 		Anger = 0,
 		Animal = AnimalConfig.StartingAnimal,
 		Mounts = {},
@@ -597,11 +638,13 @@ local function onPlayerAdded(player)
 		DataService.load(player)
 		local profile = DataService.get(player)
 		if profile and runs[player] and player.Parent == Players then
+			Progress.attach(player)
 			UpdateRemote:FireClient(
 				player,
 				"Loaded",
 				{ Coins = profile.Data.Coins, Best = profile.Data.BestDistance, SaveFailed = profile.Failed }
 			)
+			Progress.push(player)
 		end
 	end)
 	if player.Character then
@@ -627,6 +670,7 @@ Players.PlayerRemoving:Connect(function(player)
 		end
 	end
 	DataService.flush(player)
+	Progress.release(player)
 	DataService.release(player)
 end)
 

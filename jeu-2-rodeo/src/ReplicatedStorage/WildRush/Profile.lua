@@ -9,6 +9,10 @@ Profile.MAX_COINS = 1e12
 Profile.MAX_DISTANCE = 1e7
 Profile.MAX_LIST = 64
 Profile.MAX_NAME_LENGTH = 32
+Profile.MAX_GEMS = 1e5
+Profile.BLOB_MAX_DEPTH = 4
+Profile.BLOB_MAX_KEYS = 64
+Profile.BLOB_MAX_STRING = 64
 Profile.STARTER_ANIMAL = "Buffalo"
 Profile.STARTER_ZONE = "Savanna"
 
@@ -19,6 +23,9 @@ Profile.SERVER_ONLY = {
 	Discovered = true,
 	BestDistance = true,
 	ZoneUnlocked = true,
+	Gems = true,
+	Zoo = true,
+	Missions = true,
 }
 
 local function deepCopy(value)
@@ -95,6 +102,43 @@ local function cleanNames(value, required)
 	return out
 end
 
+-- Donnee imbriquee (Zoo, Missions) : copie bornee (profondeur, nombre de cles, longueur des textes), sans valeur
+-- non serialisable (NaN, inf, fonctions, tables cycliques). La validation semantique est faite par Zoo/Missions au chargement.
+local function cleanBlob(value, depth)
+	local t = type(value)
+	if t == "number" then
+		return finite(value)
+	elseif t == "boolean" then
+		return value
+	elseif t == "string" then
+		return #value <= Profile.BLOB_MAX_STRING and value or nil
+	elseif t == "table" and depth < Profile.BLOB_MAX_DEPTH then
+		local out, count = {}, 0
+		for k, v in pairs(value) do
+			local kt = type(k)
+			if (kt == "string" and #k <= Profile.MAX_NAME_LENGTH) or (kt == "number" and finite(k) ~= nil) then
+				if count >= Profile.BLOB_MAX_KEYS then
+					break
+				end
+				local cleaned = cleanBlob(v, depth + 1)
+				if cleaned ~= nil then
+					out[k] = cleaned
+					count += 1
+				end
+			end
+		end
+		return out
+	end
+	return nil
+end
+
+function Profile.cleanBlob(value)
+	if type(value) ~= "table" then
+		return nil
+	end
+	return cleanBlob(value, 1)
+end
+
 function Profile.default()
 	return {
 		Version = Profile.VERSION,
@@ -102,6 +146,7 @@ function Profile.default()
 		Discovered = { Profile.STARTER_ANIMAL },
 		BestDistance = 0,
 		ZoneUnlocked = { Profile.STARTER_ZONE },
+		Gems = 0,
 	}
 end
 
@@ -114,6 +159,9 @@ function Profile.sanitize(data)
 		Discovered = cleanNames(src.Discovered, Profile.STARTER_ANIMAL),
 		BestDistance = boundedInt(src.BestDistance, Profile.MAX_DISTANCE, 0),
 		ZoneUnlocked = cleanNames(src.ZoneUnlocked, Profile.STARTER_ZONE),
+		Gems = boundedInt(src.Gems, Profile.MAX_GEMS, 0),
+		Zoo = Profile.cleanBlob(src.Zoo),
+		Missions = Profile.cleanBlob(src.Missions),
 	}
 end
 
@@ -210,6 +258,9 @@ function Profile.validateTransition(old, new)
 	end
 	if finite(new.Coins) == nil or new.Coins < 0 or new.Coins > Profile.MAX_COINS then
 		table.insert(reasons, "Coins hors bornes")
+	end
+	if new.Gems ~= nil and (finite(new.Gems) == nil or new.Gems < 0 or new.Gems > Profile.MAX_GEMS) then
+		table.insert(reasons, "Gems hors bornes")
 	end
 	if finite(new.BestDistance) == nil or new.BestDistance < (old.BestDistance or 0) then
 		table.insert(reasons, "BestDistance en baisse ou invalide")

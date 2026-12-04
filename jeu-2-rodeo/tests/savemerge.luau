@@ -108,6 +108,17 @@ end
 local lr = SaveRetry.load(broken, "k", { attempts = 2 })
 check("chargement echoue signale", lr.status == "failed" and lr.data == nil)
 
+-- Zoo : un habitat deja stocke n'est jamais perdu
+do
+	local mine = { Coins = 5, Zoo = { version = 1, habitats = { Buffalo = { level = 2, stored = 0, lastTick = 10 } } } }
+	local stored = { Version = 2, Coins = 1, Zoo = { version = 1, habitats = { Buffalo = { level = 1, stored = 0, lastTick = 1 }, Tiger = { level = 1, stored = 0, lastTick = 1 } } } }
+	local merged = SaveMerge.merge(Profile, mine, stored)
+	check("merge zoo : habitat stocke conserve", merged.Zoo.habitats.Tiger ~= nil)
+	check("merge zoo : la session courante l'emporte sur un doublon", merged.Zoo.habitats.Buffalo.level == 2)
+	check("merge zoo : sans zoo stocke, rien d'ajoute", SaveMerge.merge(Profile, mine, { Version = 2 }).Zoo.habitats.Buffalo.level == 2)
+	check("merge zoo : session sans zoo reprend le stocke", SaveMerge.merge(Profile, { Coins = 1 }, stored).Zoo.habitats.Tiger ~= nil)
+end
+
 print(string.format("savemerge : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)
