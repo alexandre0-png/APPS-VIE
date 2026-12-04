@@ -4,7 +4,7 @@ Renumérotation décidée par l'utilisateur :
 - **Jeu 1 = Chipe-Œufs** (univers 10776613087, lieu partie 87012762353093, hub 115261336085924). C'était le « Jeu 2 » ; il devient le Jeu 1.
 - **Hôpital (ex-Jeu 1) : oublié pour l'instant.** Ne pas toucher à l'univers 10773838736.
 - **Jeu 2 = Rodéo / WILD RUSH** : endless runner animalier original, inspiré des mécaniques de Rodeo Stampede (ne reproduire aucune ressource protégée).
-- Univers existant « Rodeo Stampede » : 10776615016 (PRIVÉ, vu via l'API). **Cible de publication à confirmer par l'utilisateur** : ne rien publier dessus avant (il pourrait contenir du travail existant).
+- Univers existant « Rodeo Stampede » : 10776615016 (PRIVÉ, vu via l'API). **Cible de publication CONFIRMÉE par l'utilisateur (2026-12-04) : 10776615016 « Rodeo Stampede ».** Lieu racine : 92973490999349. Avant toute publication sur ce lieu, lire son contenu actuel et demander confirmation si de l'existant serait écrasé. Publication uniquement en privé, puis « publie en live » de l'utilisateur.
 
 ## Prototype de départ (collé par l'utilisateur)
 Dans `jeu-2-rodeo/src/` : `ReplicatedStorage/WildRush/AnimalConfig.lua`, `ServerScriptService/WildRushServer.server.lua`, `StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua`. Le prototype fonctionne en partie (course, saut, capture basique) mais contient des défauts à corriger :
