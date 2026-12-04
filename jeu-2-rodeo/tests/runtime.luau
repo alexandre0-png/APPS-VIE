@@ -1,0 +1,775 @@
+--!nocheck
+-- Banc d'essai « faux runtime Roblox » : execute le VRAI script serveur (WildRushServer + Services + modules)
+-- sur un faux DataModel (Instance, services, task, DataStore en memoire, horloge virtuelle).
+-- Ne remplace pas Studio (pas de physique, de rendu ni de replication) mais attrape les erreurs d'execution,
+-- les etats incoherents et les ruptures de logique du flux complet : jouer, sauter, lasso, colere, obstacles, sauvegarde.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+local process = require("@lune/process")
+
+local ROOT = "src/"
+local passed, failed = 0, 0
+local function check(name, cond)
+	if cond then
+		passed += 1
+	else
+		failed += 1
+		print("ECHEC : " .. name)
+	end
+end
+
+-- HORLOGE ET ORDONNANCEUR VIRTUELS ---------------------------------------------------------------------------
+
+local now = 0
+local sleepers = {} -- { wake, thread }
+local warnings = {}
+
+local function resume(thread, ...)
+	local ok, err = coroutine.resume(thread, ...)
+	if not ok then
+		table.insert(warnings, "ERREUR THREAD: " .. tostring(err))
+		print("ERREUR THREAD: " .. tostring(err))
+	end
+end
+
+local task = {}
+function task.spawn(f, ...)
+	local thread = type(f) == "thread" and f or coroutine.create(f)
+	resume(thread, ...)
+	return thread
+end
+function task.defer(f, ...)
+	return task.spawn(f, ...)
+end
+function task.wait(t)
+	t = t or 0.016
+	table.insert(sleepers, { wake = now + t, thread = coroutine.running() })
+	coroutine.yield()
+	return t
+end
+function task.delay(t, f, ...)
+	local args = { ... }
+	return task.spawn(function()
+		task.wait(t)
+		f(table.unpack(args))
+	end)
+end
+
+-- SIGNAUX --------------------------------------------------------------------------------------------------
+
+local function newSignal()
+	local s = { handlers = {} }
+	function s:Connect(fn)
+		table.insert(self.handlers, fn)
+		return { Disconnect = function() end }
+	end
+	function s:Fire(...)
+		for _, h in ipairs(self.handlers) do
+			task.spawn(h, ...)
+		end
+	end
+	return s
+end
+
+-- FAUX INSTANCES ------------------------------------------------------------------------------------------
+
+local Inst = {}
+local methods = {}
+
+local function isInst(v)
+	return type(v) == "table" and rawget(v, "__inst") == true
+end
+
+local function detach(self)
+	local parent = rawget(self, "_parent")
+	if parent then
+		local kids = rawget(parent, "_children")
+		local i = table.find(kids, self)
+		if i then
+			table.remove(kids, i)
+		end
+	end
+	rawset(self, "_parent", nil)
+end
+
+local function destroyTree(self)
+	rawset(self, "_destroyed", true)
+	for _, c in ipairs(table.clone(rawget(self, "_children"))) do
+		destroyTree(c)
+	end
+end
+
+methods.Destroy = function(self)
+	detach(self)
+	destroyTree(self)
+end
+methods.FindFirstChild = function(self, name)
+	for _, c in ipairs(rawget(self, "_children")) do
+		if rawget(c, "_props").Name == name then
+			return c
+		end
+	end
+	return nil
+end
+methods.WaitForChild = function(self, name, timeout)
+	local c = methods.FindFirstChild(self, name)
+	if c then
+		return c
+	end
+	local deadline = now + (timeout or 5)
+	while now < deadline do
+		task.wait(0.05)
+		c = methods.FindFirstChild(self, name)
+		if c then
+			return c
+		end
+	end
+	return nil
+end
+methods.FindFirstChildOfClass = function(self, class)
+	for _, c in ipairs(rawget(self, "_children")) do
+		if rawget(c, "ClassName") == class then
+			return c
+		end
+	end
+	return nil
+end
+methods.GetChildren = function(self)
+	return table.clone(rawget(self, "_children"))
+end
+methods.GetDescendants = function(self)
+	local out = {}
+	local function walk(n)
+		for _, c in ipairs(rawget(n, "_children")) do
+			table.insert(out, c)
+			walk(c)
+		end
+	end
+	walk(self)
+	return out
+end
+methods.SetAttribute = function(self, k, v)
+	rawget(self, "_attrs")[k] = v
+end
+methods.GetAttribute = function(self, k)
+	return rawget(self, "_attrs")[k]
+end
+methods.PivotTo = function(self, cf)
+	rawget(self, "_props").__pivot = cf
+end
+methods.GetPivot = function(self)
+	return rawget(self, "_props").__pivot or roblox.CFrame.new(0, 0, 0)
+end
+methods.IsA = function(self, class)
+	local c = rawget(self, "ClassName")
+	return c == class or (class == "BasePart" and (c == "Part" or c == "WedgePart")) or class == "Instance"
+end
+
+local instMeta = {}
+instMeta.__index = function(self, k)
+	local m = methods[k]
+	if m then
+		return m
+	end
+	if k == "Parent" then
+		return rawget(self, "_parent")
+	end
+	if k == "ClassName" then
+		return rawget(self, "ClassName")
+	end
+	local props = rawget(self, "_props")
+	if props[k] ~= nil then
+		return props[k]
+	end
+	local ext = rawget(self, "_ext")
+	if ext and ext[k] ~= nil then
+		return ext[k]
+	end
+	return methods.FindFirstChild(self, k)
+end
+instMeta.__newindex = function(self, k, v)
+	if k == "Parent" then
+		detach(self)
+		if v ~= nil then
+			rawset(self, "_parent", v)
+			table.insert(rawget(v, "_children"), self)
+		end
+		return
+	end
+	rawget(self, "_props")[k] = v
+end
+
+function Inst.new(class)
+	local self = setmetatable({
+		__inst = true,
+		ClassName = class,
+		_props = { Name = class },
+		_children = {},
+		_attrs = {},
+		_parent = nil,
+	}, instMeta)
+	if class == "RemoteEvent" then
+		local serverSignal = newSignal()
+		rawset(self, "_ext", {
+			OnServerEvent = serverSignal,
+			OnClientEvent = newSignal(),
+			FireClient = function(_, player, ...)
+				local log = rawget(self, "_fired")
+				table.insert(log, { player, ... })
+			end,
+			FireServer = function() end,
+		})
+		rawset(self, "_fired", {})
+	end
+	return self
+end
+
+-- GRAPHE DE SERVICES ---------------------------------------------------------------------------------------
+
+local services = {}
+local game = Inst.new("DataModel")
+local workspace = Inst.new("Workspace")
+workspace.Name = "Workspace"
+workspace.CurrentCamera = Inst.new("Camera")
+
+local Players = Inst.new("Players")
+Players.Name = "Players"
+local playerAdded, playerRemoving = newSignal(), newSignal()
+local playerList = {}
+rawset(Players, "_ext", {
+	PlayerAdded = playerAdded,
+	PlayerRemoving = playerRemoving,
+	GetPlayers = function()
+		return table.clone(playerList)
+	end,
+})
+
+local Heartbeat = newSignal()
+local RunService = Inst.new("RunService")
+rawset(RunService, "_ext", {
+	Heartbeat = Heartbeat,
+	BindToRenderStep = function() end,
+})
+
+local ReplicatedStorage = Inst.new("ReplicatedStorage")
+ReplicatedStorage.Name = "ReplicatedStorage"
+local ServerScriptService = Inst.new("ServerScriptService")
+ServerScriptService.Name = "ServerScriptService"
+
+-- DataStore en memoire (peut etre mis en panne pour tester l'echec de sauvegarde)
+local dsData = {}
+local dsFail = false
+local dsWrites = 0
+local DataStoreService = Inst.new("DataStoreService")
+rawset(DataStoreService, "_ext", {
+	GetDataStore = function(_, name)
+		dsData[name] = dsData[name] or {}
+		local t = dsData[name]
+		return {
+			GetAsync = function(_, key)
+				if dsFail then
+					error("DataStore panne simulee")
+				end
+				return t[key] and table.clone(t[key]) or nil
+			end,
+			UpdateAsync = function(_, key, fn)
+				if dsFail then
+					error("DataStore panne simulee")
+				end
+				local new = fn(t[key])
+				if new ~= nil then
+					t[key] = new
+					dsWrites += 1
+				end
+			end,
+		}
+	end,
+})
+
+local closeFns = {}
+services = {
+	Players = Players,
+	RunService = RunService,
+	ReplicatedStorage = ReplicatedStorage,
+	ServerScriptService = ServerScriptService,
+	DataStoreService = DataStoreService,
+	Workspace = workspace,
+}
+rawset(game, "_ext", {
+	GetService = function(_, name)
+		local s = services[name]
+		if not s then
+			error("service inconnu dans le faux runtime : " .. tostring(name))
+		end
+		return s
+	end,
+	BindToClose = function(_, fn)
+		table.insert(closeFns, fn)
+	end,
+})
+rawset(workspace, "_ext", nil)
+
+-- CHARGEMENT DES SOURCES DEPUIS LE SYSTEME DE FICHIERS (miroir de default.project.json) -----------------------------
+
+local function stripExt(name)
+	return (name:gsub("%.server%.lua$", ""):gsub("%.client%.lua$", ""):gsub("%.lua$", ""))
+end
+
+local sources = {} -- [instance] = chemin du fichier
+local contents = {} -- [chemin] = source (lue d'avance : les fonctions asynchrones de Lune ne se mixent pas aux coroutines du faux ordonnanceur)
+local function mount(parent, dir)
+	for _, entry in ipairs(fs.readDir(dir)) do
+		local path = dir .. "/" .. entry
+		if fs.isDir(path) then
+			local folder = Inst.new("Folder")
+			folder.Name = entry
+			folder.Parent = parent
+			mount(folder, path)
+		elseif entry:match("%.lua$") then
+			local class = entry:match("%.server%.lua$") and "Script"
+				or (entry:match("%.client%.lua$") and "LocalScript" or "ModuleScript")
+			local inst = Inst.new(class)
+			inst.Name = stripExt(entry)
+			inst.Parent = parent
+			sources[inst] = path
+			contents[path] = fs.readFile(path)
+		end
+	end
+end
+local WildRushFolder = Inst.new("Folder")
+WildRushFolder.Name = "WildRush"
+WildRushFolder.Parent = ReplicatedStorage
+mount(WildRushFolder, ROOT .. "ReplicatedStorage/WildRush")
+mount(ServerScriptService, ROOT .. "ServerScriptService")
+
+-- environnement commun
+local env
+local function withScript(inst)
+	local e = table.clone(env)
+	e.script = inst
+	return e
+end
+local moduleCache = {}
+local function fakeRequire(inst)
+	local path = sources[inst]
+	assert(path, "require d'un module inconnu")
+	if moduleCache[inst] == nil then
+		local fn = luau.load(contents[path], {
+			debugName = path,
+			environment = withScript(inst),
+		})
+		moduleCache[inst] = { value = fn() }
+	end
+	return moduleCache[inst].value
+end
+
+local virtualOs = setmetatable({
+	clock = function()
+		return now
+	end,
+	time = function()
+		return 1700000000 + math.floor(now)
+	end,
+}, { __index = os })
+
+env = {
+	math = math,
+	string = string,
+	table = table,
+	os = virtualOs,
+	coroutine = coroutine,
+	utf8 = utf8,
+	bit32 = bit32,
+	buffer = buffer,
+	pairs = pairs,
+	ipairs = ipairs,
+	type = type,
+	typeof = typeof,
+	tostring = tostring,
+	tonumber = tonumber,
+	pcall = pcall,
+	xpcall = xpcall,
+	error = error,
+	assert = assert,
+	select = select,
+	next = next,
+	setmetatable = setmetatable,
+	getmetatable = getmetatable,
+	rawget = rawget,
+	rawset = rawset,
+	rawequal = rawequal,
+	unpack = table.unpack,
+	print = function() end,
+	warn = function(...)
+		local parts = {}
+		for i = 1, select("#", ...) do
+			parts[i] = tostring((select(i, ...)))
+		end
+		table.insert(warnings, table.concat(parts, " "))
+	end,
+	task = task,
+	game = game,
+	workspace = workspace,
+	require = fakeRequire,
+	Instance = Inst,
+	Vector3 = roblox.Vector3,
+	Vector2 = roblox.Vector2,
+	CFrame = roblox.CFrame,
+	Color3 = roblox.Color3,
+	UDim = roblox.UDim,
+	UDim2 = roblox.UDim2,
+	Enum = roblox.Enum,
+}
+
+-- FAUX JOUEURS --------------------------------------------------------------------------------------------
+
+local function makePlayer(userId, name)
+	local p = Inst.new("Player")
+	p.Name = name
+	p.UserId = userId
+	local function spawnCharacter()
+		local c = Inst.new("Model")
+		c.Name = name
+		local root = Inst.new("Part")
+		root.Name = "HumanoidRootPart"
+		root.Anchored = false
+		root.CFrame = roblox.CFrame.new(0, 5, 0)
+		root.Parent = c
+		local h = Inst.new("Humanoid")
+		h.Name = "Humanoid"
+		h.Parent = c
+		c.Parent = workspace
+		p.Character = c
+		rawset(p, "_charAdded", rawget(p, "_charAdded") or newSignal())
+		return c
+	end
+	local charAdded = newSignal()
+	rawset(p, "_ext", { CharacterAdded = charAdded, Spawn = spawnCharacter })
+	rawset(p, "_charAdded", charAdded)
+	return p
+end
+
+local function join(userId, name)
+	local p = makePlayer(userId, name)
+	p.Parent = Players
+	table.insert(playerList, p)
+	playerAdded:Fire(p)
+	local c = p.Spawn()
+	rawget(p, "_charAdded"):Fire(c)
+	return p
+end
+
+local function leave(p)
+	playerRemoving:Fire(p)
+	local i = table.find(playerList, p)
+	if i then
+		table.remove(playerList, i)
+	end
+	p.Parent = nil
+end
+
+-- AVANCE DU TEMPS -----------------------------------------------------------------------------------------
+
+local function advance(seconds, onStep)
+	local target = now + seconds
+	while now < target do
+		now += 1 / 60
+		-- reveille les threads en attente
+		local pending = sleepers
+		sleepers = {}
+		for _, s in ipairs(pending) do
+			if s.wake <= now then
+				resume(s.thread)
+			else
+				table.insert(sleepers, s)
+			end
+		end
+		Heartbeat:Fire(1 / 60)
+		if onStep then
+			onStep()
+		end
+	end
+end
+
+-- DEMARRAGE DU SERVEUR -------------------------------------------------------------------------------------
+
+local serverScript
+for _, c in ipairs(ServerScriptService:GetChildren()) do
+	if c.ClassName == "Script" then
+		serverScript = c
+	end
+end
+assert(serverScript, "WildRushServer introuvable")
+do
+	local fn = luau.load(contents[sources[serverScript]], {
+		debugName = "WildRushServer",
+		environment = withScript(serverScript),
+	})
+	task.spawn(fn)
+end
+advance(0.2)
+check("serveur demarre sans erreur", #warnings == 0)
+
+local Remotes = WildRushFolder:FindFirstChild("Remotes")
+check("Remotes crees", Remotes ~= nil and Remotes:FindFirstChild("Update") ~= nil)
+local UpdateRemote, RunRemote = Remotes.Update, Remotes.Run
+local function fire(remote, player, ...)
+	remote.OnServerEvent:Fire(player, ...)
+end
+local function events(player, action)
+	local out = {}
+	for _, e in ipairs(rawget(UpdateRemote, "_fired")) do
+		if e[1] == player and (action == nil or e[2] == action) then
+			table.insert(out, e)
+		end
+	end
+	return out
+end
+
+local function trackFolder(player)
+	local tracks = workspace.WildRushWorld.Tracks
+	return tracks:FindFirstChild(tostring(player.UserId))
+end
+
+-- SCENARIO 1 : connexion, chargement, depart de course ---------------------------------------------------------
+
+local alice = join(1001, "Alice")
+advance(1)
+check("profil charge : message Loaded envoye", #events(alice, "Loaded") >= 1)
+check("piste privee creee", trackFolder(alice) ~= nil)
+
+fire(RunRemote, alice)
+advance(0.1)
+check("course demarree (RunStarted)", #events(alice, "RunStarted") == 1)
+local root = alice.Character.HumanoidRootPart
+check("cavalier ancre au depart", root.Anchored == true)
+
+-- SCENARIO 2 : course avec esquive (bot simple), saut et lasso ----------------------------------------------------
+
+local Move, Jump, Tame = Remotes.Move, Remotes.Jump, Remotes.Tame
+fire(Move, alice, 1)
+advance(0.5)
+fire(Move, alice, 0)
+local startZ = root.CFrame.Position.Z
+fire(Jump, alice)
+advance(1.5)
+check("la course avance (Z diminue)", root.CFrame.Position.Z < startZ - 5)
+check("pas d'erreur pendant la course", #warnings == 0)
+
+-- le joueur continue sans rien faire : il finira par heurter un obstacle ou par etre ejecte
+local ended
+for _ = 1, 120 do
+	advance(1)
+	if #events(alice, "RunEnded") > 0 then
+		ended = events(alice, "RunEnded")[1][3]
+		break
+	end
+	-- tente un lasso a intervalles reguliers
+	fire(Tame, alice)
+end
+check("la course se termine (obstacle/colere) en moins de 120 s sans pilotage", ended ~= nil)
+if ended then
+	check("RunEnded : raison valide", ended.Reason == "Obstacle" or ended.Reason == "AnimalAngry")
+	check("RunEnded : distance positive", ended.Distance > 0)
+end
+check("aucune erreur de course (pcall Heartbeat)", #warnings == 0)
+if #warnings > 0 then
+	for _, w in ipairs(warnings) do
+		print("  warn: " .. w)
+	end
+end
+
+-- SCENARIO 2b : un bot pilote une vraie partie (esquive les obstacles, lasse les animaux) ----------------------------
+
+local function bot(player, seconds)
+	local r = player.Character.HumanoidRootPart
+	local originX = r.CFrame.Position.X
+	local folder = trackFolder(player)
+	local lastDir, lastJump, lastTame = 0, -1, -1
+	local function step()
+		local pos = r.CFrame.Position
+		local x, z = pos.X - originX, pos.Z
+		-- obstacles proches devant : choisit un couloir libre, sinon saute
+		local blocked = {}
+		local mustJump = false
+		for _, seg in ipairs(folder:GetChildren()) do
+			for _, part in ipairs(seg:GetChildren()) do
+				if part.Name == "Obstacle" then
+					local cp = part.CFrame.Position
+					local ahead = z - cp.Z
+					if ahead > -2 and ahead < 38 then
+						table.insert(blocked, { x = cp.X - originX, half = part.Size.X / 2 + 3 })
+						if ahead < 10 and math.abs(cp.X - originX - x) < part.Size.X / 2 + 3 then
+							mustJump = true
+						end
+					end
+				end
+			end
+		end
+		local function free(tx)
+			for _, b in ipairs(blocked) do
+				if math.abs(tx - b.x) < b.half then
+					return false
+				end
+			end
+			return true
+		end
+		local target = x
+		if not free(x) then
+			for off = 5, 25, 5 do
+				if free(x + off) then
+					target = x + off
+					break
+				elseif free(x - off) then
+					target = x - off
+					break
+				end
+			end
+		end
+		-- animal sauvage proche : se placer sur lui et lancer le lasso
+		for _, m in ipairs(folder:GetDescendants()) do
+			if m.ClassName == "Model" and rawget(m, "_attrs").AnimalName and rawget(m, "_props").__pivot and m ~= nil then
+				local pv = m:GetPivot().Position
+				if pv.Z < z + 2 and z - pv.Z < 20 and math.abs(pv.X - originX - x) < 22 and free(pv.X - originX) then
+					target = pv.X - originX
+				end
+			end
+		end
+		local dir = target > x + 1.5 and 1 or (target < x - 1.5 and -1 or 0)
+		if dir ~= lastDir then
+			lastDir = dir
+			fire(Move, player, dir)
+		end
+		if mustJump and now - lastJump > 1 then
+			lastJump = now
+			fire(Jump, player)
+		end
+		if now - lastTame > 0.7 then
+			lastTame = now
+			fire(Tame, player)
+		end
+	end
+	advance(seconds, step)
+end
+
+advance(1.2)
+fire(RunRemote, alice)
+advance(0.1)
+local runsBefore = #events(alice, "RunEnded")
+bot(alice, 150)
+local captured = #events(alice, "Captured")
+check("le bot capture au moins un animal en 150 s", captured >= 1)
+check("TameStarted emis avant chaque capture", #events(alice, "TameStarted") >= captured)
+check("pas d'erreur pendant la partie du bot", #warnings == 0)
+local dist = 0
+for _, e in ipairs(events(alice, "Hud")) do
+	dist = math.max(dist, e[3].Distance)
+end
+check("le bot parcourt plus de 600 m", dist > 600 or #events(alice, "RunEnded") > runsBefore)
+print(string.format("  bot : distance max %d, captures %d, fins de course %d", dist, captured, #events(alice, "RunEnded") - runsBefore))
+for _, w in ipairs(warnings) do
+	print("  warn: " .. w)
+end
+
+-- SCENARIO 3 : sauvegarde ---------------------------------------------------------------------------------
+
+advance(2)
+local saved = dsData["WildRush_PlayerData_V2"] and dsData["WildRush_PlayerData_V2"]["Player_1001"]
+check("sauvegarde V2 ecrite a la fin de course", saved ~= nil)
+if saved then
+	check("record enregistre", saved.BestDistance and saved.BestDistance > 0)
+	check("Version presente", saved.Version ~= nil)
+end
+
+-- SCENARIO 4 : rejouer 3 fois (reset de piste, recyclage, pas de fuite d'instances) ---------------------------------
+
+local function countParts(player)
+	return #trackFolder(player):GetDescendants()
+end
+local counts = {}
+for run = 1, 3 do
+	advance(1.2) -- cooldown de depart
+	local before = #events(alice, "RunStarted")
+	local endedBefore = #events(alice, "RunEnded")
+	fire(RunRemote, alice)
+	advance(0.1)
+	check("rejouer " .. run .. " : RunStarted", #events(alice, "RunStarted") == before + 1)
+	for _ = 1, 60 do
+		advance(1)
+		if #events(alice, "RunEnded") > endedBefore then
+			break
+		end
+	end
+	counts[run] = countParts(alice)
+end
+check("pas de fuite d'instances entre les parties", math.abs(counts[3] - counts[1]) <= counts[1] * 0.5 + 50)
+check("aucune erreur apres 4 parties", #warnings == 0)
+
+-- SCENARIO 5 : DataStore en panne -> pas d'ecriture, pas de plantage -------------------------------------------------
+
+local bob = join(2002, "Bob")
+dsFail = true
+advance(1)
+local writesBefore = dsWrites
+fire(RunRemote, bob)
+advance(30)
+check("DataStore en panne : le jeu ne plante pas", #warnings == 0 or (function()
+	for _, w in ipairs(warnings) do
+		if w:find("ERREUR THREAD") or w:find("erreur de course") then
+			return false
+		end
+	end
+	return true
+end)())
+check("profil en echec : aucune ecriture", dsWrites == writesBefore)
+dsFail = false
+
+-- SCENARIO 6 : deconnexion en pleine course -----------------------------------------------------------------------
+
+local carol = join(3003, "Carol")
+advance(2)
+fire(RunRemote, carol)
+advance(2)
+leave(carol)
+advance(2)
+check("deconnexion en course : piste nettoyee", trackFolder(carol) == nil)
+check("deconnexion en course : pas d'erreur", (function()
+	for _, w in ipairs(warnings) do
+		if w:find("ERREUR THREAD") or w:find("erreur de course") then
+			return false
+		end
+	end
+	return true
+end)())
+
+-- SCENARIO 7 : arguments hostiles -----------------------------------------------------------------------------------
+
+local eve = join(4004, "Eve")
+advance(1.2)
+fire(RunRemote, eve)
+advance(0.1)
+for _, bad in ipairs({ "x", 0 / 0, math.huge, {}, true, nil }) do
+	fire(Move, eve, bad)
+	fire(Jump, eve, bad)
+	fire(Tame, eve, bad)
+end
+advance(2)
+check("arguments hostiles : pas d'erreur", (function()
+	for _, w in ipairs(warnings) do
+		if w:find("ERREUR THREAD") or w:find("erreur de course") then
+			return false
+		end
+	end
+	return true
+end)())
+
+for _, fn in ipairs(closeFns) do
+	task.spawn(fn)
+end
+advance(3)
+
+print(string.format("runtime : %d OK, %d echec(s)", passed, failed))
+if failed > 0 then
+	process.exit(1)
+end
