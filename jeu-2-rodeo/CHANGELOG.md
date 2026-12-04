@@ -12,3 +12,4 @@ Décisions de développement prises sans demander (modifiables dans `GameConfig`
 - 2026-12-04 Lasso raté : chute visible de 0,9 s (roulade, décélération) avant l'écran de fin, raison `Missed`.
 - 2026-12-04 Boss lisible : bandeau de 6 cases en haut de l'écran (rouge clignotant = couloir visé, blanc pendant la charge, vert = sûr).
 - 2026-12-04 Pose procédurale : bras droit levé pendant le vol (R15, épaule `RightShoulder.C0`), remis à la normale à l'atterrissage, à la chute et en fin de course. Sens de rotation non vérifié (à voir dans Studio).
+- Version 11 (c569bac : grace, chute visible, bandeau boss, pose) publiée en privé.
