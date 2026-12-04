@@ -1,0 +1,231 @@
+-- Profile : schéma versionné des données joueur WILD RUSH (logique pure, sans Roblox).
+-- Version 2 = schéma actuel. Version 1 = prototype (Coins, Discovered, BestDistance, ZoneUnlocked, sans champ Version).
+-- Toutes les valeurs sont décidées par le serveur : aucun champ n'est modifiable par le client.
+
+local Profile = {}
+
+Profile.VERSION = 2
+Profile.MAX_COINS = 1e12
+Profile.MAX_DISTANCE = 1e7
+Profile.MAX_LIST = 64
+Profile.MAX_NAME_LENGTH = 32
+Profile.STARTER_ANIMAL = "Buffalo"
+Profile.STARTER_ZONE = "Savanna"
+
+-- Tous les champs du profil sont écrits uniquement par le serveur.
+Profile.SERVER_ONLY = {
+	Version = true,
+	Coins = true,
+	Discovered = true,
+	BestDistance = true,
+	ZoneUnlocked = true,
+}
+
+local function deepCopy(value)
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for k, v in pairs(value) do
+		copy[k] = deepCopy(v)
+	end
+	return copy
+end
+
+-- Nombre fini (pas NaN, pas inf) ; sinon nil.
+local function finite(value)
+	if type(value) ~= "number" then
+		return nil
+	end
+	if value ~= value or value == math.huge or value == -math.huge then
+		return nil
+	end
+	return value
+end
+
+-- Entier borné dans [0, max]. Invalide (NaN, texte, négatif) => fallback. +inf => max.
+local function boundedInt(value, max, fallback)
+	if type(value) == "number" and value == math.huge then
+		return max
+	end
+	local n = finite(value)
+	if n == nil or n < 0 then
+		return fallback
+	end
+	n = math.floor(n)
+	if n > max then
+		return max
+	end
+	return n
+end
+
+-- Liste de noms uniques, non vides, bornée ; ordre conservé ; force la présence de `required`.
+local function cleanNames(value, required)
+	local out = {}
+	local seen = {}
+	local function add(name)
+		if type(name) == "string" and #name > 0 and #name <= Profile.MAX_NAME_LENGTH and not seen[name] then
+			if #out < Profile.MAX_LIST then
+				seen[name] = true
+				table.insert(out, name)
+			end
+		end
+	end
+	if type(value) == "table" then
+		-- lecture par index 1..n puis tri stable : ignore les clés non numériques
+		local n = 0
+		for k in pairs(value) do
+			if type(k) == "number" and k >= 1 and k == math.floor(k) and k > n then
+				n = k
+			end
+		end
+		if n > 1000 then
+			n = 1000
+		end
+		for i = 1, n do
+			add(value[i])
+		end
+	end
+	if not seen[required] then
+		if #out >= Profile.MAX_LIST then
+			table.remove(out)
+		end
+		table.insert(out, 1, required)
+	end
+	return out
+end
+
+function Profile.default()
+	return {
+		Version = Profile.VERSION,
+		Coins = 0,
+		Discovered = { Profile.STARTER_ANIMAL },
+		BestDistance = 0,
+		ZoneUnlocked = { Profile.STARTER_ZONE },
+	}
+end
+
+-- Assainit un profil (copie, ne modifie pas l'entrée). Idempotent. Ne touche pas à Version.
+function Profile.sanitize(data)
+	local src = type(data) == "table" and data or {}
+	return {
+		Version = Profile.VERSION,
+		Coins = boundedInt(src.Coins, Profile.MAX_COINS, 0),
+		Discovered = cleanNames(src.Discovered, Profile.STARTER_ANIMAL),
+		BestDistance = boundedInt(src.BestDistance, Profile.MAX_DISTANCE, 0),
+		ZoneUnlocked = cleanNames(src.ZoneUnlocked, Profile.STARTER_ZONE),
+	}
+end
+
+-- Migration. Retourne (profil, statut) :
+--   "new"      : data nil/non table -> profil par défaut
+--   "migrated" : v1 (ou sans version) -> v2, champs valides conservés
+--   "current"  : déjà v2 (assaini, même résultat si rappelé)
+--   "future"   : version plus récente : copie INTACTE, à ne pas sauvegarder (voir Profile.canSave)
+function Profile.migrate(data)
+	if type(data) ~= "table" then
+		return Profile.default(), "new"
+	end
+	local version = data.Version
+	if version == nil then
+		return Profile.sanitize(data), "migrated"
+	end
+	local v = finite(version)
+	if v == nil or v < 1 then
+		-- version illisible : traitée comme un prototype, les champs valides sont conservés
+		return Profile.sanitize(data), "migrated"
+	end
+	if v > Profile.VERSION then
+		return deepCopy(data), "future"
+	end
+	if v < Profile.VERSION then
+		return Profile.sanitize(data), "migrated"
+	end
+	return Profile.sanitize(data), "current"
+end
+
+-- Un profil de version future ne doit jamais être réécrit par ce code.
+function Profile.canSave(status)
+	return status == "new" or status == "migrated" or status == "current"
+end
+
+function Profile.diff(old, new)
+	local changed = {}
+	local function same(a, b)
+		if type(a) ~= type(b) then
+			return false
+		end
+		if type(a) ~= "table" then
+			return a == b
+		end
+		for k, v in pairs(a) do
+			if not same(v, b[k]) then
+				return false
+			end
+		end
+		for k in pairs(b) do
+			if a[k] == nil then
+				return false
+			end
+		end
+		return true
+	end
+	local names = {}
+	for k in pairs(Profile.SERVER_ONLY) do
+		table.insert(names, k)
+	end
+	table.sort(names)
+	for _, k in ipairs(names) do
+		if not same(old and old[k], new and new[k]) then
+			table.insert(changed, k)
+		end
+	end
+	return changed
+end
+
+-- Champs d'une charge utile client qui visent le profil : tous sont refusés (le client ne décide de rien).
+function Profile.clientForbiddenFields(payload)
+	local bad = {}
+	if type(payload) == "table" then
+		for k in pairs(payload) do
+			if type(k) == "string" and Profile.SERVER_ONLY[k] then
+				table.insert(bad, k)
+			end
+		end
+		table.sort(bad)
+	end
+	return bad
+end
+
+-- Contrôle d'une transition serveur : Discovered/ZoneUnlocked ne rétrécissent pas,
+-- BestDistance ne baisse pas, Version inchangée, Coins dans les bornes.
+-- Retourne (ok, raisons).
+function Profile.validateTransition(old, new)
+	local reasons = {}
+	if type(old) ~= "table" or type(new) ~= "table" then
+		return false, { "profil absent" }
+	end
+	if new.Version ~= old.Version then
+		table.insert(reasons, "Version modifiée")
+	end
+	if finite(new.Coins) == nil or new.Coins < 0 or new.Coins > Profile.MAX_COINS then
+		table.insert(reasons, "Coins hors bornes")
+	end
+	if finite(new.BestDistance) == nil or new.BestDistance < (old.BestDistance or 0) then
+		table.insert(reasons, "BestDistance en baisse ou invalide")
+	end
+	for _, field in ipairs({ "Discovered", "ZoneUnlocked" }) do
+		local have = {}
+		for _, v in ipairs(type(new[field]) == "table" and new[field] or {}) do
+			have[v] = true
+		end
+		for _, v in ipairs(type(old[field]) == "table" and old[field] or {}) do
+			if not have[v] then
+				table.insert(reasons, field .. " a perdu " .. tostring(v))
+			end
+		end
+	end
+	return #reasons == 0, reasons
+end
+
+return Profile
