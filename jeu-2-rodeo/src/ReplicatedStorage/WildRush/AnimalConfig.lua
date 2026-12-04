@@ -1,3 +1,5 @@
+-- Valeurs par espece (seul endroit ou elles vivent). Color = { r, g, b } (0-255, pas de Color3 : testable sous Lune).
+-- Champs optionnels : JumpMult (defaut 1), AngerRateMult (defaut 1), Breaks (detruit les obstacles Breakable).
 local AnimalConfig = {}
 
 AnimalConfig.StartingAnimal = "Buffalo"
@@ -10,9 +12,11 @@ AnimalConfig.Animals = {
 		Speed = 38,
 		AngerTime = 12,
 		TameTime = 3,
-		Color = Color3.fromRGB(105, 78, 55),
+		Color = { 105, 78, 55 },
 		Reward = 25,
 		Power = "Resistance",
+		AngerRateMult = 0.75,
+		Breaks = false,
 	},
 
 	Zebra = {
@@ -22,7 +26,7 @@ AnimalConfig.Animals = {
 		Speed = 48,
 		AngerTime = 9,
 		TameTime = 3,
-		Color = Color3.fromRGB(235, 235, 225),
+		Color = { 235, 235, 225 },
 		Reward = 30,
 		Power = "Sprint",
 	},
@@ -34,9 +38,10 @@ AnimalConfig.Animals = {
 		Speed = 30,
 		AngerTime = 16,
 		TameTime = 5,
-		Color = Color3.fromRGB(115, 115, 115),
+		Color = { 115, 115, 115 },
 		Reward = 75,
 		Power = "Destruction",
+		Breaks = true,
 	},
 
 	Giraffe = {
@@ -46,9 +51,10 @@ AnimalConfig.Animals = {
 		Speed = 40,
 		AngerTime = 13,
 		TameTime = 4,
-		Color = Color3.fromRGB(210, 155, 65),
+		Color = { 210, 155, 65 },
 		Reward = 65,
 		Power = "Jump",
+		JumpMult = 1.5,
 	},
 
 	Gorilla = {
@@ -58,9 +64,10 @@ AnimalConfig.Animals = {
 		Speed = 38,
 		AngerTime = 14,
 		TameTime = 4,
-		Color = Color3.fromRGB(55, 55, 55),
+		Color = { 55, 55, 55 },
 		Reward = 40,
 		Power = "Strength",
+		Breaks = true,
 	},
 
 	Crocodile = {
@@ -70,7 +77,7 @@ AnimalConfig.Animals = {
 		Speed = 36,
 		AngerTime = 13,
 		TameTime = 4,
-		Color = Color3.fromRGB(65, 110, 65),
+		Color = { 65, 110, 65 },
 		Reward = 45,
 		Power = "Water",
 	},
@@ -82,9 +89,10 @@ AnimalConfig.Animals = {
 		Speed = 55,
 		AngerTime = 10,
 		TameTime = 5,
-		Color = Color3.fromRGB(220, 125, 35),
+		Color = { 220, 125, 35 },
 		Reward = 90,
 		Power = "Sprint",
+		JumpMult = 1.25,
 	},
 
 	Rhino = {
@@ -94,9 +102,10 @@ AnimalConfig.Animals = {
 		Speed = 42,
 		AngerTime = 15,
 		TameTime = 5,
-		Color = Color3.fromRGB(105, 105, 100),
+		Color = { 105, 105, 100 },
 		Reward = 85,
 		Power = "Charge",
+		Breaks = true,
 	},
 }
 
