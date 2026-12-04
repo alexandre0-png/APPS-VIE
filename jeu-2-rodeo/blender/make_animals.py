@@ -249,7 +249,7 @@ def tigre():
 reg(tigre)
 
 # ---------- 8. Rhinoceros : blindé, deux cornes, plis, oreilles ----------
-def rhino():
+def rhinoceros():
     c, fd, hn = "6C6C67", "5A5A55", "B8B09A"
     B = (0.58, 0.38, 0.66, 0.36)
     sph("Corps", c, (0, 0, B[0]), 1, (B[1], B[2], B[3]), seg=16, rings=10)
@@ -271,7 +271,7 @@ def rhino():
         leg("PatteAr" + G(k), c, k * 0.22, 0.44, 0.38, 0.12, 0.16, fd, 0.08)
     bar("Queue", fd, (0, 0.68, 0.7), (0, 0.2, -1), 0.4, 0.035, 0.02)
     sph("QueueTouffe", "2E2E2A", (0, 0.76, 0.28), 0.05, (1, 1.2, 1.8))
-reg(rhino)
+reg(rhinoceros)
 
 json.dump(M, open(os.path.join(OUT, "manifest.json"), "w"), indent=1)
 print(json.dumps({k: (v["parts"], v["tris"], v["height"]) for k, v in M.items()}))
