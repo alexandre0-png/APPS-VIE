@@ -1,5 +1,8 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
 
+## Publication privée
+Version 8 publiée le 2026-12-04 sur le lieu 92973490999349 (univers 10776615016, PRIVÉ), build du commit beb7b84 conservé dans `jeu-2-rodeo/build/WildRush.rbxl` (retour arrière : republier un build précédent). Ancien contenu du lieu écrasé sur confirmation de l'utilisateur. Rien de public.
+
 ## Priorité absolue : saut-lasso en pleine course — code fait, non testé dans Studio
 Remplace l'ancien lasso « depuis la selle avec laisse » (Rules.lassoCheck / tameStep restent dans Rules mais ne sont plus utilisés).
 - Commande unique « maintien » (E / ButtonX / R2 / bouton SAUT-LASSO, souris et tactile). **En selle : appuyer** projette le cavalier vers l'avant ; la vitesse de la monture fixe durée, hauteur et distance du saut (`Flight.airTime/peak`, 38 studs/s ⇒ ~1,05 s, ~40 studs). L'ancienne monture continue sa course (copie) puis disparaît. **En l'air : maintenir** avec une cible dans le cercle lance la corde ; le maintien requis dépend de l'espèce (`TameTime` × 0,1, 0,12 à 0,5 s).
