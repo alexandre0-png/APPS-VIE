@@ -17,6 +17,7 @@ local CONFIG = {
 		discover = 1,
 		finish_run = 1,
 		habitat_upgrade = 1,
+		boss = 1,
 	},
 	-- event : type d'événement serveur ; filter : champs de l'événement à égaliser (optionnel)
 	Defs = {
@@ -76,6 +77,14 @@ local CONFIG = {
 			target = 1,
 			reward = { coins = 250, gems = 1 },
 			label = "Améliorer un habitat",
+		},
+		{
+			id = "p_boss",
+			kind = "permanent",
+			event = "boss",
+			target = 1,
+			reward = { coins = 300, gems = 2 },
+			label = "Vaincre le Buffle Alpha",
 		},
 		{
 			id = "p_rare",

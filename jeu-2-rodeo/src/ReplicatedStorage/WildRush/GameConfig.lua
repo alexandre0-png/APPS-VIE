@@ -103,6 +103,22 @@ local GameConfig = {
 		},
 	},
 
+	-- Boss Buffle Alpha : apres FirstDistance, puis tous les Interval ; Waves charges annoncees (TelegraphTime) sur
+	-- des couloirs (MinLanes a MaxLanes, au moins LaneCount - MaxLanes libres). Un saut n'evite pas la charge.
+	Boss = {
+		Name = "Buffle Alpha",
+		FirstDistance = 1000,
+		Interval = 2000,
+		Waves = 8,
+		IntroTime = 2.5,
+		TelegraphTime = 1.4,
+		ChargeTime = 0.45,
+		GapTime = 0.8,
+		MinLanes = 2,
+		MaxLanes = 4,
+		Reward = 400,
+	},
+
 	-- Serveur : une piste privee par joueur, decalee en X.
 	TrackSpacingX = 400,
 	MaxStep = 0.1,

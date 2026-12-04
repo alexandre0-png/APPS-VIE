@@ -12,6 +12,7 @@ local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Rules = require(WildRush:WaitForChild("Rules"))
 local Segments = require(WildRush:WaitForChild("Segments"))
 local Profile = require(WildRush:WaitForChild("Profile"))
+local Boss = require(WildRush:WaitForChild("Boss"))
 
 local Services = script.Parent:WaitForChild("Services")
 local DataService = require(Services:WaitForChild("DataService"))
@@ -208,6 +209,106 @@ local function placeAtStart(run, anchored)
 	return true
 end
 
+
+-- BOSS : BUFFLE ALPHA (machine a etats pure : Boss ; ici affichage et effets serveur)
+
+local BOSS_ZONE_LENGTH = 90
+
+local function bossParts(run)
+	if run.BossFolder then
+		return run.BossFolder
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Boss"
+	folder.Parent = run.Track.Folder
+	run.BossFolder = folder
+	run.BossLanes = {}
+	for i = 1, GameConfig.LaneCount do
+		local part = Instance.new("Part")
+		part.Name = "Lane" .. i
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Material = Enum.Material.Neon
+		part.Color = Color3.fromRGB(235, 45, 35)
+		part.Size = Vector3.new(GameConfig.LaneWidth - 0.4, 0.3, BOSS_ZONE_LENGTH)
+		run.BossLanes[i] = part
+	end
+	local model = ModelFactory.buildAnimal("Buffalo", Animals.Buffalo)
+	if model.ScaleTo then
+		model:ScaleTo(2.2)
+	end
+	model.Name = "BuffleAlpha"
+	run.BossModel = model
+	return folder
+end
+
+local function hideBoss(run)
+	if run.BossLanes then
+		for _, part in ipairs(run.BossLanes) do
+			part.Parent = nil
+		end
+	end
+	if run.BossModel then
+		run.BossModel.Parent = nil
+	end
+end
+
+local function updateBossVisuals(run)
+	local state = run.Boss
+	if state.Phase ~= "telegraph" and state.Phase ~= "charge" then
+		return
+	end
+	local folder = bossParts(run)
+	local charging = state.Phase == "charge"
+	local centerZ = run.Z - BOSS_ZONE_LENGTH * 0.35
+	for i, part in ipairs(run.BossLanes) do
+		if table.find(state.Lanes, i) then
+			part.Transparency = charging and 0.15 or (0.65 + 0.2 * math.sin(os.clock() * 14))
+			part.CFrame = CFrame.new(run.Track:WorldPosition(Boss.laneCenter(i, GameConfig), 0.2, centerZ))
+			part.Parent = folder
+		else
+			part.Parent = nil
+		end
+	end
+	local first = state.Lanes[1]
+	if first then
+		local progress = charging and (1 - math.max(state.Timer, 0) / GameConfig.Boss.ChargeTime) or 0
+		local bz = run.Z - 70 + 70 * progress
+		run.BossModel:PivotTo(
+			CFrame.new(run.Track:WorldPosition(Boss.laneCenter(first, GameConfig), 0, bz))
+		)
+		run.BossModel.Parent = folder
+	end
+end
+
+local function bossEvents(run, events)
+	local player = run.Player
+	for _, e in ipairs(events) do
+		if e.type == "Start" then
+			UpdateRemote:FireClient(player, "Boss", { Phase = "Start", Name = e.Name })
+		elseif e.type == "Telegraph" then
+			UpdateRemote:FireClient(player, "Boss", { Phase = "Telegraph", Lanes = e.Lanes, Wave = e.Wave, Waves = e.Waves })
+		elseif e.type == "Charge" then
+			UpdateRemote:FireClient(player, "Boss", { Phase = "Charge", Lanes = e.Lanes, Wave = e.Wave })
+		elseif e.type == "Defeated" then
+			hideBoss(run)
+			local data = DataService.data(player)
+			if data then
+				data.Coins = math.min(data.Coins + e.Reward, Profile.MAX_COINS)
+				DataService.markDirty(player)
+				task.spawn(DataService.save, player)
+			end
+			Progress.event(player, { type = "boss" })
+			run.BossWins += 1
+			UpdateRemote:FireClient(player, "Boss", { Phase = "Defeated", Reward = e.Reward, Coins = data and data.Coins or 0 })
+			Progress.push(player)
+		end
+	end
+end
+
 -- FIN DE COURSE
 
 local function endRun(run, reason)
@@ -216,6 +317,7 @@ local function endRun(run, reason)
 	end
 	run.Active = false
 	cancelTaming(run)
+	hideBoss(run)
 	run.Dir = 0
 
 	local player = run.Player
@@ -429,9 +531,17 @@ local function stepRun(run, dt)
 	end
 
 	local ejected
-	run.Anger, ejected = Rules.stepAnger(run.Anger, dt, animal)
+	if Boss.active(run.Boss) then
+		ejected = false -- la colere est suspendue pendant le combat : la monture de depart ne doit pas l'empecher
+	else
+		run.Anger, ejected = Rules.stepAnger(run.Anger, dt, animal)
+	end
 
 	run.Track:Update(run.Z)
+	local bossEventsNow = Boss.step(run.Boss, run.Distance, dt, GameConfig)
+	local bossHit = Boss.hit(run.Boss, run.X, GameConfig)
+	bossEvents(run, bossEventsNow)
+	updateBossVisuals(run)
 	local y = jumpY(run)
 	local crashed = false
 
@@ -481,6 +591,9 @@ local function stepRun(run, dt)
 	stepTaming(run, dt)
 
 	local reason = Rules.endReason(crashed, ejected)
+	if bossHit then
+		reason = "Boss"
+	end
 	if reason then
 		applyVisuals(run)
 		endRun(run, reason)
@@ -538,6 +651,8 @@ local function startRun(player)
 	run.JumpT, run.Taming = nil, nil
 	run.Zone = Segments.zoneAt(0, GameConfig)
 	run.HudT = 0
+	run.Boss = Boss.newState(GameConfig, os.time() + player.UserId + run.Runs * 31)
+	hideBoss(run)
 	setMount(run, AnimalConfig.StartingAnimal, false)
 	run.JumpPeak = Rules.jumpPeak(Animals[run.Animal], GameConfig)
 	run.Speed = Rules.speed(Animals[run.Animal].Speed, 0, GameConfig)
@@ -576,6 +691,11 @@ local function newRun(player, slot)
 		Speed = 0,
 		Distance = 0,
 		DistReported = 0,
+		Boss = Boss.newState(GameConfig, player.UserId),
+		BossWins = 0,
+		BossFolder = nil,
+		BossLanes = nil,
+		BossModel = nil,
 		Anger = 0,
 		Animal = AnimalConfig.StartingAnimal,
 		Mounts = {},

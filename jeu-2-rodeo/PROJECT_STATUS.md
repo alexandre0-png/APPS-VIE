@@ -1,5 +1,10 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
 
+## Étape 3 (boss Buffle Alpha) — faite
+- `Boss.lua` (pur) : machine à états idle → intro → 8 × (annonce 1,4 s → charge 0,45 s → pause 0,8 s) → vaincu ; boss à 1000 m puis tous les 2000 m. Charges sur 2 à 4 couloirs (jamais 3 consécutifs, ≥ 2 libres) ; un saut n'esquive pas ; esquive prouvée par simulation (22 080 cas avec la vraie physique latérale et 0,35 s de réaction).
+- Serveur : couloirs rouges au sol, modèle du boss agrandi, récompense 400 pièces + mission `p_boss` (300 pièces, 2 gemmes), course terminée avec la raison `Boss` si écrasé. Colère suspendue pendant le combat (sinon la monture de départ, 12 s, ne tient pas les ~23 s du combat).
+- Limites : visuels provisoires (réutilise le modèle du buffle) ; pas d'animation ni de son ; équilibrage non testé en vrai.
+
 ## Étape 2 (branchement serveur) — faite
 - `Services/Progress.lua` branche `Zoo`, `Missions`, `Economy` sur le profil : habitat à chaque capture/découverte, événements de mission (distance, pièces, capture, obstacle, découverte, fin de course, habitat), bonus de distance de fin de course (`Economy.runReward`), gemmes uniquement par mission.
 - Remotes (arguments validés, cadence limitée, rien d'autre que l'identifiant ne vient du client) : `ZooUpgrade(espèce)`, `ZooCollect`, `MissionClaim(id)`, `ProgressRequest` ; le serveur répond par `Update("Progress", vue)`.

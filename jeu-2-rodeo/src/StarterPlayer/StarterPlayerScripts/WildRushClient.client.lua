@@ -264,6 +264,8 @@ local function onRunEnded(data)
 	local why = "FIN DE COURSE"
 	if data.Reason == "AnimalAngry" then
 		why = "TA MONTURE T'A ÉJECTÉ !"
+	elseif data.Reason == "Boss" then
+		why = "LE BUFFLE ALPHA T'A ÉCRASÉ !"
 	elseif data.Reason == "Obstacle" then
 		why = "CHOC CONTRE UN OBSTACLE !"
 	end
@@ -319,6 +321,18 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		messageLabel.Text = tostring(data)
 	elseif action == "Zone" then
 		messageLabel.Text = "NOUVELLE ZONE : " .. string.upper(tostring(data))
+	elseif action == "Boss" then
+		if data.Phase == "Start" then
+			messageLabel.Text = "⚠ " .. string.upper(tostring(data.Name)) .. " ARRIVE !"
+		elseif data.Phase == "Telegraph" then
+			messageLabel.Text =
+				string.format("CHARGE %d/%d : QUITTE LES COULOIRS ROUGES !", data.Wave or 0, data.Waves or 0)
+		elseif data.Phase == "Charge" then
+			messageLabel.Text = "ÉCRASEMENT !"
+		elseif data.Phase == "Defeated" then
+			setCoins(data.Coins)
+			messageLabel.Text = string.format("BUFFLE ALPHA VAINCU ! +%d PIÈCES", data.Reward or 0)
+		end
 	elseif action == "RunEnded" then
 		onRunEnded(data)
 	end

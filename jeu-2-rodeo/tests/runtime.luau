@@ -492,6 +492,9 @@ local function advance(seconds, onStep)
 	end
 end
 
+local GameConfigModule = fakeRequire(WildRushFolder:FindFirstChild("GameConfig"))
+GameConfigModule.Boss.FirstDistance = 1e9 -- boss desactive par defaut ; un scenario dedie l'active
+
 -- DEMARRAGE DU SERVEUR -------------------------------------------------------------------------------------
 
 local serverScript
@@ -607,6 +610,14 @@ local function bot(player, seconds)
 				end
 			end
 		end
+		local bossFolder = folder:FindFirstChild("Boss")
+		if bossFolder then
+			for _, part in ipairs(bossFolder:GetChildren()) do
+				if part.Name:find("^Lane") then
+					table.insert(blocked, { x = part.CFrame.Position.X - originX, half = part.Size.X / 2 + 3.5 })
+				end
+			end
+		end
 		local function free(tx)
 			for _, b in ipairs(blocked) do
 				if math.abs(tx - b.x) < b.half then
@@ -692,7 +703,7 @@ if view then
 		end
 		return n >= 1 + math.min(captured, 1)
 	end)())
-	check("missions : 3 quotidiennes + 3 permanentes visibles", #view.Missions == 6)
+	check("missions : 3 quotidiennes + 4 permanentes visibles", #view.Missions == 7)
 end
 check("fin de course : bonus de distance verse", (function()
 	local e = events(alice, "RunEnded")[1]
@@ -826,6 +837,69 @@ check("deconnexion en course : pas d'erreur", (function()
 	end
 	return true
 end)())
+
+-- SCENARIO 6b : combat contre le Buffle Alpha ---------------------------------------------------------------------
+
+GameConfigModule.Boss.FirstDistance = 100
+GameConfigModule.Boss.Waves = 4 -- combat raccourci (le cycle a 8 vagues est teste dans tests/boss.luau)
+local dan
+local attempts = 0
+repeat
+	attempts += 1
+	dan = join(5005 + attempts, "Dan" .. attempts)
+	advance(1.5)
+	fire(RunRemote, dan)
+	advance(0.1)
+	bot(dan, 120)
+	local won = false
+	for _, e in ipairs(events(dan, "Boss")) do
+		won = won or e[3].Phase == "Defeated"
+	end
+	if won then
+		break
+	end
+until attempts >= 6
+print("  boss : victoire apres " .. attempts .. " joueur(s)-bot")
+local bossMsgs = events(dan, "Boss")
+local phases = {}
+for _, e in ipairs(bossMsgs) do
+	phases[e[3].Phase] = (phases[e[3].Phase] or 0) + 1
+end
+check("boss : annonce Start", (phases.Start or 0) >= 1)
+check("boss : charges annoncees puis executees", (phases.Telegraph or 0) >= 1 and (phases.Charge or 0) >= 1)
+check("boss : le bot a survecu et vaincu le Buffle Alpha", (phases.Defeated or 0) >= 1)
+local ended = events(dan, "RunEnded")
+if (phases.Defeated or 0) == 0 and #ended > 0 then
+	print("  boss : course terminee par " .. tostring(ended[1][3].Reason) .. " apres " .. tostring(ended[1][3].Distance) .. " m")
+end
+check("boss : phases dans l'ordre (Telegraph >= Charge)", (phases.Telegraph or 0) >= (phases.Charge or 0))
+if (phases.Defeated or 0) >= 1 then
+	local v = lastProgress(dan)
+	local mission
+	for _, m in ipairs(v and v.Missions or {}) do
+		if m.id == "p_boss" then
+			mission = m
+		end
+	end
+	check("boss : mission p_boss terminee", mission ~= nil and mission.status ~= "active")
+end
+check("boss : aucune erreur serveur", (function()
+	for _, w in ipairs(warnings) do
+		if w:find("ERREUR THREAD") or w:find("erreur de course") then
+			return false
+		end
+	end
+	return true
+end)())
+-- un joueur immobile se fait ecraser (la charge touche, un saut n'esquive pas)
+GameConfigModule.Boss.FirstDistance = 100
+local fay = join(6006, "Fay")
+advance(1.5)
+fire(RunRemote, fay)
+advance(60)
+local fayEnd = events(fay, "RunEnded")
+check("boss : un joueur immobile termine sa course", #fayEnd >= 1)
+GameConfigModule.Boss.FirstDistance = 1e9
 
 -- SCENARIO 7 : arguments hostiles -----------------------------------------------------------------------------------
 
