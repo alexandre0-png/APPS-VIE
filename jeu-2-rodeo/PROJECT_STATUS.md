@@ -1,0 +1,23 @@
+# Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
+
+## Terminé (V1 gameplay, code écrit et vérifié par tests purs)
+- Projet Rojo (`default.project.json`), tests Lune (`tools/run_tests.sh`), `rojo build` OK.
+- Prototype corrigé et réécrit : plus de `continue` dans Heartbeat (boucle protégée par `pcall`, nettoyage via `endRun`), `TameTime` utilisé, `Power`/`Zone` exploités (Breaks, AngerRateMult, JumpMult), montures animées (galop, secousses de colère, transition), vérification d'état sur chaque Remote, `Coins` jamais modifiable par le client.
+- Logique pure : `Rules.lua` (vitesse, colère, saut, lasso, collisions, fin de course), `Segments.lua` (segments de 150 studs, difficulté croissante, chemin libre garanti, recyclage), `SaveMerge.lua`.
+- Gameplay : déplacement latéral (6 couloirs), saut (animal à animal possible, la capture est autorisée en l'air), changement de monture fluide (0,35 s), colère qui éjecte, lasso (portée 22, laisse 30, durée = `TameTime`, rupture si le joueur s'écarte), destruction d'obstacles (éléphant, rhinocéros, gorille), pièces, zones Savane puis Jungle (alternance tous les 1500 studs).
+- Génération infinie : anneau de 5 segments recyclés (instances réutilisées, jamais recréées), une piste privée par joueur (décalage X de 400).
+- Sauvegarde : `WildRush_PlayerData_V2`, champ `Version`, reprise de la V1 en lecture seule, réessais (`SaveRetry`), `UpdateAsync` avec fusion monotone, verrou d'écriture, sauvegarde fin de course / capture / départ / `BindToClose` / toutes les 60 s, aucune écriture si le chargement a échoué ou si la version est supérieure.
+- Modèles provisoires non cubiques pour les 8 espèces (`Services/ModelFactory.lua`), en attendant les modèles Blender.
+
+## Tests (Lune, purs)
+`tools/run_tests.sh` : run 159, savemerge 19, syntax 23 fichiers compilés, plus les tests des autres agents (economy 26, missions 20, profile 39, saveretry 14, zoo 44). Inclut : aucune configuration impossible (150 graines x 60 segments + bot de simulation à vitesse maximale), capture refusée hors portée / en cooldown / NaN, durée d'apprivoisement selon `TameTime`, recyclage borné.
+
+## Bugs / limites connus
+- Non testé dans Studio (aucun Studio ici). Voir « À tester dans Studio » dans le rapport de mission.
+- Le personnage et les montures sont déplacés côté serveur (pièces ancrées) : un léger saccadé est possible sous latence. Prédiction client à envisager.
+- Pouvoir « Water » du crocodile et « Sprint » (zèbre, tigre) : seulement via la vitesse de base, pas de mécanique dédiée.
+- `selene` local sans std Roblox (réseau restreint) : lint impossible, remplacé par `tests/syntax.luau` (compilation) + relecture.
+- Les modules Economy, Missions, Zoo (autres agents) ne sont pas encore branchés sur le serveur ; `Profile` contient seulement Coins/Discovered/BestDistance/ZoneUnlocked.
+
+## Reste à faire
+Lobby minimal, zoo (branchement `Zoo`), missions (`Missions`), économie (`Economy`), boss Buffle Alpha, modèles Blender importés, sons/effets, animations de pattes, boutiques optionnelles, tests Studio mobile.
