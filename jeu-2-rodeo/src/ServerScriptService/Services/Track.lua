@@ -27,6 +27,57 @@ local MESHES = {
 	CylinderX = Enum.MeshType.Cylinder,
 }
 
+local function cannonPart(name, shape, size, cframe, color)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Material = Enum.Material.Metal
+	part.Color = color
+	part.Size = size
+	part.CFrame = cframe
+	if shape == "Cylinder" then
+		part.Shape = Enum.PartType.Cylinder
+	end
+	return part
+end
+
+-- Canon de depart : base, roues et tube incline vers l'avant (-Z). Reste en place derriere la ligne de depart.
+local function buildCannon(origin)
+	local model = Instance.new("Model")
+	model.Name = "Cannon"
+	local dark, steel, wood = Color3.fromRGB(45, 45, 52), Color3.fromRGB(85, 88, 98), Color3.fromRGB(120, 80, 45)
+	local base = origin + Vector3.new(0, 0, 6)
+	cannonPart("Base", "Block", Vector3.new(7, 1.6, 9), CFrame.new(base + Vector3.new(0, 2.2, 0)), wood).Parent = model
+	for _, side in ipairs({ -1, 1 }) do
+		cannonPart(
+			"Wheel",
+			"Cylinder",
+			Vector3.new(0.9, 5, 5),
+			CFrame.new(base + Vector3.new(side * 3.9, 2.5, 0)),
+			dark
+		).Parent = model
+	end
+	local barrel = cannonPart(
+		"Barrel",
+		"Cylinder",
+		Vector3.new(9, 3.4, 3.4),
+		CFrame.new(base + Vector3.new(0, 4.6, -2)) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(0, 0, -0.6),
+		steel
+	)
+	barrel.Parent = model
+	cannonPart(
+		"Muzzle",
+		"Cylinder",
+		Vector3.new(1.2, 4.2, 4.2),
+		barrel.CFrame * CFrame.new(4.6, 0, 0),
+		dark
+	).Parent = model
+	return model
+end
+
 local function newObstaclePart()
 	local part = Instance.new("Part")
 	part.Name = "Obstacle"
@@ -74,6 +125,8 @@ function Track.new(player, slotIndex, parentFolder)
 	self.Folder.Parent = parentFolder
 	self.Slots = {}
 	self.Generator = nil
+	self.Cannon = buildCannon(self.Origin)
+	self.Cannon.Parent = self.Folder
 	self.Owned = {} -- ensemble { [idVariante] = true } des variantes possedees
 	self.Best = 0 -- meilleur record (fait monter la rarete des apparitions)
 	self.Seed = player.UserId
@@ -106,6 +159,33 @@ local function styleObstacle(part, o, origin)
 		part.Size = Vector3.new(o.W, o.H, o.D)
 		part.CFrame = base
 	end
+end
+
+-- Place un animal sauvage dans un segment : variante tiree selon la progression (distance + record), les variantes
+-- possedees etant proposees plus souvent. Un modele par (variante, rang) : deux animaux jamais sur le meme modele.
+local function addAnimal(self, slot, seg, a, i)
+	a.Taken = false
+	a.Slot = slot
+	local progress = Variants.progress(-seg.StartZ, self.Best, GameConfig)
+	local variant = a.Variant
+		or Variants.pick(a.Name, Variants.roll(self.Seed, seg.Index, i), progress, self.Owned, GameConfig)
+	a.Variant = variant
+	local key = variant.Id .. ":" .. i
+	a.CacheKey = key
+	local model = slot.AnimalCache[key]
+	if not model then
+		local color = GameConfig.Variants.RarityColors[variant.Rarity]
+		model = ModelFactory.buildAnimal(
+			a.Name,
+			AnimalConfig.Animals[a.Name],
+			variant,
+			Color3.fromRGB(color[1], color[2], color[3])
+		)
+		slot.AnimalCache[key] = model
+	end
+	model:PivotTo(CFrame.new(self.Origin + Vector3.new(a.X, 0, a.Z)))
+	model.Parent = slot.Folder
+	a.Model = model
 end
 
 local function populate(self, slot, seg)
@@ -142,26 +222,7 @@ local function populate(self, slot, seg)
 	end
 
 	for i, a in ipairs(seg.Animals) do
-		a.Taken = false
-		a.Slot = slot
-		-- variante tiree selon la progression (distance + record) ; les variantes possedees sont proposees plus souvent
-		local progress = Variants.progress(-seg.StartZ, self.Best, GameConfig)
-		local variant = Variants.pick(a.Name, Variants.roll(self.Seed, seg.Index, i), progress, self.Owned, GameConfig)
-		a.Variant = variant
-		local model = slot.AnimalCache[variant.Id]
-		if not model then
-			local color = GameConfig.Variants.RarityColors[variant.Rarity]
-			model = ModelFactory.buildAnimal(
-				a.Name,
-				AnimalConfig.Animals[a.Name],
-				variant,
-				Color3.fromRGB(color[1], color[2], color[3])
-			)
-			slot.AnimalCache[variant.Id] = model
-		end
-		model:PivotTo(CFrame.new(self.Origin + Vector3.new(a.X, 0, a.Z)))
-		model.Parent = slot.Folder
-		a.Model = model
+		addAnimal(self, slot, seg, a, i)
 	end
 end
 
@@ -180,6 +241,20 @@ local function newSlot(self)
 end
 
 -- Nouvelle partie : regenere depuis l'index 0 en reutilisant les instances existantes.
+-- Animal garanti devant le canon : sans lui, le premier saut n'aurait aucune cible.
+function Track:PlaceStarter(name, x, z)
+	for _, slot in ipairs(self.Slots) do
+		local seg = slot.Seg
+		if seg and seg.Index == 0 then
+			local spec = { Name = name, X = x, Z = z, Starter = true }
+			table.insert(seg.Animals, spec)
+			addAnimal(self, slot, seg, spec, #seg.Animals)
+			return spec
+		end
+	end
+	return nil
+end
+
 function Track:SetContext(ownedList, best)
 	local owned = {}
 	for _, id in ipairs(ownedList or {}) do
@@ -263,8 +338,8 @@ end
 -- n'appartient plus au segment, qui peut etre recycle sans l'emporter. Retourne le modele.
 function Track:DetachAnimal(a)
 	local model = a.Model
-	if a.Slot and a.Variant and a.Slot.AnimalCache[a.Variant.Id] == model then
-		a.Slot.AnimalCache[a.Variant.Id] = nil
+	if a.Slot and a.CacheKey and a.Slot.AnimalCache[a.CacheKey] == model then
+		a.Slot.AnimalCache[a.CacheKey] = nil
 	end
 	a.Model = nil
 	a.Taken = true

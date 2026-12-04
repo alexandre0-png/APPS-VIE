@@ -1,5 +1,12 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
 
+## Départ au canon — code fait, non testé dans Studio
+- Chaque course commence au canon : modèle de canon derrière la ligne de départ, cavalier tiré à 46 studs/s (`Flight.CannonSpeed`), sans monture. Un animal est **garanti** à 70 % de la portée du tir (`Track:PlaceStarter`), dans l'axe (±12 studs).
+- Premier vol assisté : le lasso part tout seul (`CannonAutoHold = true`) pour qu'un nouveau joueur ne perde pas sa partie en une seconde ; passer à `false` pour exiger le maintien dès le tir. Le joueur atterrit sur la variante tirée de cet animal, puis enchaîne avec saut en selle + maintien.
+- Client : secousse de caméra, éclat de cubes au canon, message d'accueil. Son `Cannon` (vide) à ajouter dans `GameConfig.Sounds`.
+- Correction liée : deux animaux de même variante dans un segment n'utilisent plus le même modèle.
+- À régler en jeu : puissance du tir, position/orientation du canon (modèle provisoire), difficulté du premier lasso.
+
 ## Variantes (skins) et mission boss — code fait, non testé dans Studio
 - 8 espèces de base, **9 variantes chacune** (72 skins nommés : Buffle Doré, Buffle Braise, Buffle Soleil…), raretés Commun / Peu commun / Rare / Épique / Légendaire (répartition 1/2/3/2/1). Données dans `Variants.lua` (pur), réglages dans `GameConfig.Variants`.
 - Apparition : poids = base de rareté × (1 + gain × progression) ; progression = (distance de la course + 25 % du record) / 6000, bornée à 1 : plus on avance et on joue, plus les rares arrivent. **Une variante déjà débloquée est proposée 2 fois plus souvent.** Tirage déterministe par piste.

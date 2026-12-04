@@ -462,6 +462,30 @@ local function startLeap(run)
 	})
 end
 
+-- Depart de course : le cavalier est tire d'un canon (pas de monture) et doit lasser l'animal place devant.
+local function fireCannon(run, seed)
+	local speed = GameConfig.Flight.CannonSpeed
+	local seat = Animals[AnimalConfig.StartingAnimal].RideHeight + GameConfig.SeatHeight
+	if run.Mount then
+		run.Mount.Parent = nil
+	end
+	run.Variant = nil
+	run.Speed = speed
+	run.Flight = Flight.new({ X = 0, Z = 0, Y = seat, Speed = speed, Distance = 0 }, GameConfig)
+	run.Flight.Assist = GameConfig.Flight.CannonAutoHold
+	local x = (Variants.roll(seed, 0, 99) - 0.5) * 24
+	local z = -Flight.distance(speed, GameConfig) * GameConfig.Flight.StarterFactor
+	run.Track:PlaceStarter(AnimalConfig.StartingAnimal, x, z)
+	UpdateRemote:FireClient(run.Player, "Cannon", { Pos = run.Track:WorldPosition(0, seat, -4) })
+	UpdateRemote:FireClient(run.Player, "Leap", {
+		Cannon = true,
+		Speed = math.floor(speed),
+		Duration = run.Flight.Duration,
+		Radius = run.Flight.Radius,
+		Peak = run.Flight.Peak,
+	})
+end
+
 local function stepRunaway(run, dt)
 	local runaway = run.Runaway
 	if not runaway then
@@ -483,7 +507,7 @@ local function stepFlight(run, dt)
 	local target = flight.Target
 	local ctx = {
 		Dir = run.Dir,
-		Held = run.Held,
+		Held = run.Held or flight.Assist == true,
 		Specs = liveSpecs(run),
 		Animals = Animals,
 		TargetY = target and (Animals[target.Name].RideHeight + GameConfig.SeatHeight) or nil,
@@ -739,16 +763,14 @@ local function startRun(player, mode)
 	run.Boss = Boss.newState(GameConfig, os.time() + player.UserId + run.Runs * 31)
 	run.Boss.NextAt = bossMission and GameConfig.Boss.MissionDistance or math.huge
 	hideBoss(run)
-	setMount(run, AnimalConfig.StartingAnimal, false, nil, nil, Variants.get(Variants.baseId(AnimalConfig.StartingAnimal)))
+	run.Animal = AnimalConfig.StartingAnimal
 	run.JumpPeak = Rules.jumpPeak(Animals[run.Animal], GameConfig)
-	run.Speed = Rules.speed(Animals[run.Animal].Speed, 0, GameConfig)
 	placeAtStart(run, true)
 	run.Active = true
-	applyVisuals(run)
 
 	UpdateRemote:FireClient(player, "RunStarted", {
 		Animal = run.Animal,
-		DisplayName = run.Variant and run.Variant.Name or Animals[run.Animal].DisplayName,
+		DisplayName = "CANON",
 		BossMission = bossMission,
 		Coins = data.Coins,
 		Best = data.BestDistance,
@@ -758,6 +780,8 @@ local function startRun(player, mode)
 	if profile.Failed then
 		UpdateRemote:FireClient(player, "Message", "Sauvegarde indisponible : cette partie ne sera pas enregistrée.")
 	end
+	fireCannon(run, os.time() + player.UserId + run.Runs * 53)
+	applyVisuals(run)
 end
 
 RunRemote.OnServerEvent:Connect(function(player, mode)

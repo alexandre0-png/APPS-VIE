@@ -1250,6 +1250,40 @@ do
 	end
 end
 
+-- SCENARIO 6c : depart au canon -------------------------------------------------------------------------------------
+
+do
+	local gus = join(7007, "Gus")
+	advance(1.5)
+	check("canon : modele present sur la piste", trackFolder(gus):FindFirstChild("Cannon") ~= nil)
+	fire(RunRemote, gus)
+	advance(0.2)
+	local cannon = events(gus, "Cannon")
+	local leap = events(gus, "Leap")
+	check("canon : tir annonce au client", #cannon == 1 and cannon[1][3].Pos ~= nil)
+	check("canon : saut automatique au depart (Leap, Cannon = true)", #leap == 1 and leap[1][3].Cannon == true and leap[1][3].Speed == GameConfigModule.Flight.CannonSpeed)
+	local rootG = gus.Character.HumanoidRootPart
+	local y0 = rootG.CFrame.Position.Y
+	advance(0.5)
+	check("canon : le cavalier est en l'air et avance", rootG.CFrame.Position.Y > y0 and rootG.CFrame.Position.Z < -10)
+	-- l'animal de depart est place devant le canon, dans la portee du tir
+	local starter
+	for _, m in ipairs(trackFolder(gus):GetDescendants()) do
+		if m.ClassName == "Model" and rawget(m, "_attrs").AnimalName and rawget(m, "_parent") and rawget(m, "_parent").Name == "Segment" then
+			local pz = m:GetPivot().Position.Z
+			if pz < -20 and pz > -60 then
+				starter = m
+			end
+		end
+	end
+	check("canon : un animal sauvage attend devant le canon", starter ~= nil or #events(gus, "Rope") >= 1)
+	advance(2)
+	check("canon : premiere capture automatique sans pilotage", #events(gus, "Captured") == 1)
+	check("canon : la course continue apres la capture", #events(gus, "RunEnded") == 0)
+	local c = events(gus, "Captured")[1]
+	check("canon : variante capturee annoncee", c ~= nil and c[3].VariantName ~= nil and c[3].Animal == "Buffalo")
+end
+
 -- SCENARIO 7 : arguments hostiles -----------------------------------------------------------------------------------
 
 local eve = join(4004, "Eve")

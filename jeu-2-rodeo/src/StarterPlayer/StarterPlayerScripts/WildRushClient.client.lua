@@ -26,6 +26,7 @@ local ProgressRequestRemote = Remotes:WaitForChild("ProgressRequest")
 local FlightFX = require(script.Parent:WaitForChild("FlightFX"))
 local fx = FlightFX.new(Players.LocalPlayer)
 local fovTarget = 70
+local shakeUntil = 0
 
 -- SONS : identifiants dans GameConfig.Sounds (vides tant que les sons ne sont pas televerses) ; rien ne joue sans id.
 local function playSound(name)
@@ -517,6 +518,9 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 	local focus = root.Position
 	local desired = CFrame.lookAt(focus + Vector3.new(0, 13, 24), focus + Vector3.new(0, 3, -28))
 	camera.CFrame = camera.CFrame:Lerp(desired, math.clamp(dt * 10, 0, 1))
+	if os.clock() < shakeUntil then
+		camera.CFrame = camera.CFrame * CFrame.new((math.random() - 0.5) * 1.2, (math.random() - 0.5) * 1.2, 0)
+	end
 	camera.FieldOfView = camera.FieldOfView + (fovTarget - camera.FieldOfView) * math.clamp(dt * 6, 0, 1)
 	local valid, changed = fx:Update(root)
 	if changed then
@@ -608,7 +612,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		animalLabel.Text = "MONTURE : " .. string.upper(data.DisplayName)
 		setCoins(data.Coins)
 		setAnger(0)
-		messageLabel.Text = "BONNE COURSE ! E = SAUTER DE LA MONTURE PUIS MAINTENIR = LASSO, ESPACE = PETIT SAUT"
+		messageLabel.Text = "ENSUITE : E = SAUTER DE LA MONTURE, PUIS MAINTENIR = LASSO"
 	elseif action == "Hud" then
 		distanceLabel.Text = "DISTANCE : " .. tostring(data.Distance)
 		setCoins(data.Coins)
@@ -619,6 +623,11 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		else
 			tameBar.Visible = false
 		end
+	elseif action == "Cannon" then
+		playSound("Cannon")
+		shakeUntil = os.clock() + 0.45
+		fx:Burst(data.Pos)
+		messageLabel.Text = "BOUM ! TU ES TIRÉ DU CANON : LE LASSO PART TOUT SEUL SUR LE PREMIER ANIMAL"
 	elseif action == "Leap" then
 		playSound("Leap")
 		fx:Begin(data.Radius)
@@ -626,7 +635,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		targetLabel.Visible = true
 		targetLabel.Text = "AUCUNE CIBLE"
 		targetLabel.BackgroundColor3 = Color3.fromRGB(30, 35, 30)
-		messageLabel.Text = "EN L'AIR ! MAINTIENS POUR LANCER LE LASSO"
+		if not data.Cannon then
+			messageLabel.Text = "EN L'AIR ! MAINTIENS POUR LANCER LE LASSO"
+		end
 	elseif action == "Target" then
 		if data.Valid then
 			playSound("Target")
