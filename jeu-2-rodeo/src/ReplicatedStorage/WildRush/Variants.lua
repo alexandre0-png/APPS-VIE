@@ -72,6 +72,17 @@ local DATA = {
 		{ "Toxique", "Crocodile Toxique", "Epic", { 120, 200, 50 }, { 60, 120, 30 } },
 		{ "Couronne", "Crocodile Couronné", "Legendary", { 210, 170, 60 }, { 245, 225, 130 } },
 	},
+	Lion = {
+		{ "Base", "Lion de savane", "Common", { 215, 165, 65 }, { 120, 90, 40 } },
+		{ "Crin", "Lion à crinière", "Uncommon", { 190, 140, 60 }, { 80, 50, 25 } },
+		{ "Ocre", "Lion Ocre", "Uncommon", { 200, 120, 70 }, { 100, 60, 35 } },
+		{ "Blanc", "Lion Blanc", "Rare", { 245, 240, 225 }, { 170, 160, 150 } },
+		{ "Noir", "Lion Noir", "Rare", { 60, 55, 50 }, { 110, 100, 95 } },
+		{ "Cuivre", "Lion Cuivré", "Rare", { 180, 95, 50 }, { 70, 35, 20 } },
+		{ "Azur", "Lion Azur", "Epic", { 80, 160, 235 }, { 25, 50, 110 } },
+		{ "Braise", "Lion Braise", "Epic", { 235, 70, 40 }, { 255, 200, 60 } },
+		{ "Soleil", "Lion Solaire", "Legendary", { 255, 235, 120 }, { 255, 150, 30 } },
+	},
 	Tiger = {
 		{ "Base", "Tigre du Bengale", "Common", { 230, 130, 45 }, { 35, 28, 25 } },
 		{ "Dore", "Tigre Doré", "Uncommon", { 235, 185, 80 }, { 120, 75, 30 } },
@@ -96,7 +107,7 @@ local DATA = {
 	},
 }
 
-Variants.Species = { "Buffalo", "Zebra", "Elephant", "Giraffe", "Gorilla", "Crocodile", "Tiger", "Rhino" }
+Variants.Species = { "Buffalo", "Zebra", "Elephant", "Giraffe", "Gorilla", "Crocodile", "Tiger", "Rhino", "Lion" }
 Variants.List = {} -- [espece] = liste ordonnee de variantes
 Variants.ById = {} -- [id] = variante
 

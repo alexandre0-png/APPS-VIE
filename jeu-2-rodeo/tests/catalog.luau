@@ -52,7 +52,7 @@ for id, a in pairs(AnimalConfig.Animals) do
 		check(id .. " : present dans le catalogue", false)
 	end
 end
-check("les 8 especes de AnimalConfig sont comparees", compared == 8)
+check("les 9 especes de AnimalConfig sont comparees", compared == 9)
 
 -- Iles.
 check("ile 1 : au moins 4 especes", #Catalog.byIsland("Savanna") >= 4)

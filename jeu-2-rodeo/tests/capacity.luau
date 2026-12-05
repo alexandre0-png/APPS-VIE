@@ -21,12 +21,12 @@ local near = function(a: number, b: number): boolean
 end
 
 -- catalogue : 8 especes, valeurs de la proposition de gestion (vitesse, colere, capture, zoo)
-check("8 especes au catalogue", (function()
+check("9 especes au catalogue", (function()
 	local n = 0
 	for _ in pairs(A) do
 		n += 1
 	end
-	return n == 8
+	return n == 9
 end)())
 local expected = {
 	Buffalo = { Speed = 38, AngerTime = 12, TameTime = 2, ZooPerMin = 2 },
@@ -57,7 +57,7 @@ for name, kind in pairs(kindOf) do
 end
 check("capacite valide et du bon type pour les 8 especes", allValid)
 check("valeurs : buffle +3 %, zebre +10 %, girafe x1,3, tigre +30 % (3 s), casse 1 sur 2", near(A.Buffalo.Capacity.Value, 0.03) and near(A.Zebra.Capacity.Value, 0.10) and near(A.Giraffe.Capacity.Value, 1.3) and near(A.Tiger.Capacity.Value, 0.30) and A.Tiger.Capacity.Duration == 3 and near(A.Elephant.Capacity.Value, 0.5))
-check("lion absent (modele pas approuve) : pas d'entree locale", A.Lion == nil)
+check("lion present (modele approuve) : entree locale", A.Lion ~= nil)
 
 -- comportements (schemas) et etiquettes
 local schemas = { Buffalo = "wander", Zebra = "flee", Elephant = "stay", Giraffe = "wander", Gorilla = "stay", Crocodile = "wander", Tiger = "charge", Rhino = "charge" }

@@ -44,6 +44,16 @@ end
 
 Assets.Maps = {
 	island1_savanna = 92770163847056, -- tuile 150x150 studs (pas encore branchee : le zoo est un bateau)
+	island1_diamond = 81419587477730, -- carte de l'ile 1 : losange 60x60, 5 socles (approuvee, commit ecaf75c)
+}
+
+-- Animaux approuves (aspect seulement) : identifiant par espece. Une espece absente garde sa forme procedurale.
+Assets.Animals = {
+	Lion = 105771904895118, -- approuve (commit ecaf75c)
+}
+-- Hauteur visee (studs) des modeles approuves a l'echelle de jeu (modeles normalises a 1 au depart).
+Assets.AnimalHeight = {
+	Lion = 6.4,
 }
 
 return Assets

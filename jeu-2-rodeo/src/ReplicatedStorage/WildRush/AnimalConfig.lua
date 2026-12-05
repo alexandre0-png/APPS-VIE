@@ -1,6 +1,6 @@
 -- AnimalConfig : LECTEUR du catalogue (Catalog.lua) + champs locaux de rendu et de gameplay absents du catalogue.
 -- Aucune statistique n'est dupliquee : vitesse, colere, nom, ile, rarete, capacite, revenu zoo et difficulte de capture
--- viennent du catalogue. Une espece sans entree locale (modele pas encore approuve, ex. Lion) n'entre pas ici.
+-- viennent du catalogue. Une espece sans entree locale n'entre pas ici.
 -- Local : Color, RideHeight, Reward, Power, Breaks, AngerRateMult, Behaviour (schema : wander | flee | charge | stay).
 -- Roblox : module frere ; Lune (tests) : chemin relatif.
 local Catalog
@@ -23,6 +23,7 @@ local LOCAL = {
 	Crocodile = { Color = { 70, 110, 60 }, RideHeight = 3.6, Reward = 45, Power = "Water", Behaviour = "wander" },
 	Tiger = { Color = { 230, 130, 45 }, RideHeight = 5.2, Reward = 90, Power = "Sprint", Behaviour = "charge" },
 	Rhino = { Color = { 125, 128, 135 }, RideHeight = 6.2, Reward = 85, Power = "Charge", Breaks = true, Behaviour = "charge" },
+	Lion = { Color = { 215, 165, 65 }, RideHeight = 5.6, Reward = 110, Power = "Boost", Behaviour = "charge" },
 }
 
 AnimalConfig.Animals = {}

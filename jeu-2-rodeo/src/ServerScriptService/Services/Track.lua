@@ -185,12 +185,26 @@ local function addAnimal(self, slot, seg, a, i)
 	local model = slot.AnimalCache[key]
 	if not model then
 		local color = GameConfig.Variants.RarityColors[variant.Rarity]
-		model = ModelFactory.buildAnimal(
-			a.Name,
-			AnimalConfig.Animals[a.Name],
-			variant,
-			Color3.fromRGB(color[1], color[2], color[3])
-		)
+		local approvedId = Assets.Animals[a.Name]
+		local approved = approvedId and AssetLoader.clone(approvedId)
+		if approved then
+			-- modele approuve : echelle de jeu puis attributs attendus par le jeu (nom, variante, rarete)
+			local height = Assets.AnimalHeight[a.Name] or 6
+			local ext = approved:GetExtentsSize()
+			if ext.Y > 0 then
+				approved:ScaleTo(height / ext.Y)
+			end
+			approved.Name = a.Name
+			approved:SetAttribute("AnimalName", a.Name)
+			approved:SetAttribute("VariantId", variant.Id)
+			approved:SetAttribute("Rarity", variant.Rarity)
+			model = approved
+		else
+			-- repli : forme procedurale (une espece sans modele se rabat sur la forme du Tigre, nom conserve)
+			local shape = ModelFactory.hasSpecies(a.Name) and a.Name or "Tiger"
+			model = ModelFactory.buildAnimal(shape, AnimalConfig.Animals[a.Name], variant, Color3.fromRGB(color[1], color[2], color[3]))
+			model:SetAttribute("AnimalName", a.Name)
+		end
 		slot.AnimalCache[key] = model
 	end
 	model:PivotTo(CFrame.new(self.Origin + Vector3.new(a.X, 0, a.Z)))

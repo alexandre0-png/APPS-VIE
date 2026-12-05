@@ -43,8 +43,8 @@ for species in pairs(AnimalConfig.Animals) do
 	end
 	check(species .. " : repartition 1/2/3/2/1", counts.Common == 1 and counts.Uncommon == 2 and counts.Rare == 3 and counts.Epic == 2 and counts.Legendary == 1)
 end
-check("8 especes x 9 variantes, noms et ids uniques, couleurs valides", ok)
-check("Variants.Species couvre AnimalConfig", #Variants.Species == 8)
+check("9 especes x 9 variantes, noms et ids uniques, couleurs valides", ok)
+check("Variants.Species couvre AnimalConfig", #Variants.Species == 9)
 check("get : id inconnu / non texte", Variants.get("Dragon_Base") == nil and Variants.get(42) == nil and Variants.get("Buffalo_Dore").Name == "Buffle Doré")
 
 -- poids : au depart les communes dominent ; la progression favorise les rares ; plafonnee
