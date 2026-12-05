@@ -8,7 +8,7 @@ Règles appliquées : 7 à 10 espèces de base par île ; une espèce = un anima
 
 Les animaux listés au-delà de 10 par île sont en « réserve » (hors catalogue, réutilisables plus tard).
 
-### Île 1 : Savane africaine (10)
+### Île 1 : Savane africaine (10) — Guépard gardé (décision de l'utilisateur)
 1. Buffle
 2. Zèbre
 3. Éléphant
@@ -18,7 +18,7 @@ Les animaux listés au-delà de 10 par île sont en « réserve » (hors catalog
 7. Vautour
 8. Léopard
 9. Hyène
-10. Guépard (espèce de base validée en Q3 ; Guépard fantôme = sa variante)
+10. Guépard (espèce de base, gardée par décision de l'utilisateur ; Guépard fantôme = sa variante)
 
 Note : Buffle, Zèbre, Éléphant, Girafe, Lion sont les espèces de base déjà prévues. Le reste est à créer.
 
