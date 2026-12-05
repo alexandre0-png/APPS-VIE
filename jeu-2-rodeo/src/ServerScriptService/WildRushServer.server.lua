@@ -347,6 +347,7 @@ local function bossEvents(run, events)
 				task.spawn(DataService.save, player)
 			end
 			Progress.event(player, { type = "boss" })
+			Progress.addBoss(player)
 			run.Boss.NextAt = math.huge -- la mission boss se termine : pas d'autre boss pendant cette course
 			run.BossWins += 1
 			UpdateRemote:FireClient(player, "Boss", { Phase = "Defeated", Reward = e.Reward, Coins = data and data.Coins or 0 })
@@ -421,6 +422,8 @@ local function enterHub(player)
 end
 
 HubEnterRemote.OnServerEvent:Connect(function(player)
+	Progress.addVisit(player)
+	markHubDirty(player)
 	enterHub(player)
 end)
 

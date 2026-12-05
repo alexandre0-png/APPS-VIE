@@ -12,6 +12,7 @@ local Zoo = require(WildRush:WaitForChild("Zoo"))
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Hub = require(WildRush:WaitForChild("Hub"))
+local Levels = require(WildRush:WaitForChild("Levels"))
 local Capacity = require(WildRush:WaitForChild("Capacity"))
 local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
 
@@ -251,6 +252,24 @@ function Progress.request(player)
 end
 
 -- Ouverture d'une zone du zoo-bateau. Retourne true si ouverte (le serveur reconstruit alors le bateau).
+-- Une visite du zoo (ouverture du bateau par le bouton ZOO) compte pour l'objectif Visits.
+function Progress.addVisit(player)
+	local data = DataService.data(player)
+	if not data then
+		return
+	end
+	data.Visits = math.min((data.Visits or 0) + 1, 1000000)
+	DataService.markDirty(player)
+end
+
+function Progress.addBoss(player)
+	local data = DataService.data(player)
+	if data then
+		data.Bosses = math.min((data.Bosses or 0) + 1, 1000000)
+		DataService.markDirty(player)
+	end
+end
+
 function Progress.unlockZone(player, id)
 	local st, data = states[player], DataService.data(player)
 	if not st or not data or throttled(st) then
@@ -278,6 +297,8 @@ function Progress.hubLayout(player)
 		return nil
 	end
 	local entries = {}
+	local level = Levels.current(Levels.Islands[1], Levels.stats({ Visits = data.Visits, Species = data.Discovered, Bosses = data.Bosses }))
+	local slots = Levels.penSlots(level.Id)
 	for _, zone in ipairs(Hub.Zones) do
 		if Hub.isUnlocked(data.HubZones, zone.Id) then
 			if #zone.Species == 0 then
@@ -289,7 +310,11 @@ function Progress.hubLayout(player)
 			end
 		end
 	end
-	return { Tier = Hub.tier(data.HubZones), Entries = entries }
+	local shown = {}
+	for i = 1, math.min(#entries, slots) do
+		shown[i] = entries[i]
+	end
+	return { Tier = Hub.tier(data.HubZones), Level = level.Id, Entries = shown }
 end
 
 return Progress

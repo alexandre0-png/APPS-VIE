@@ -26,3 +26,7 @@ Décisions de développement prises sans demander (modifiables dans `GameConfig`
 - Non fait : îles 2 et 3 (jungle, montagne) et niveaux (priorité 4) ; modèles Blender (priorité 5) : Blender n'est pas installé dans cet environnement.
 - Version 13 (capacités, errance) publiée en privé.
 - Version 14 (rythme des niveaux, dossier de production) publiée en privé.
+- 2026-12-05 CORRECTION (remplace le rythme par durée) : un niveau est une étape validée par des objectifs (quotas). Île 1 : niveau 1 = 3 visites du zoo + 3 espèces découvertes. Niveaux 2 à 5 : quotas PROVISOIRES, à confirmer sur la carte numérotée. Module pur `Levels.lua`, tests `levels.luau`. `Pacing.lua` supprimé.
+- 2026-12-05 Bateau : 3 enclos au niveau 1, +2 par niveau (plafond 12). Compteurs persistés : Visits (ouvertures du zoo), Bosses (boss vaincus).
+- 2026-12-05 Familles : chaque espèce appartient à une famille ; le revenu du zoo par minute compte chaque famille présente une fois (`Levels.FamilyIncome`). Pas encore branché au revenu du zoo (à faire).
+- Personnalisation (peinture, sols, styles d'enclos) : volontairement reportée, comme demandé.

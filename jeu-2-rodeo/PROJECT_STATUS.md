@@ -1,5 +1,8 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
 
+## Niveaux d'île (objectifs) — code fait, non testé dans Studio
+Niveau 1 de l'île Savane : 3 visites du zoo + 3 espèces. Enclos du bateau selon le niveau (3, 5, 7…). Familles et revenu : module prêt, branchement au revenu du zoo à faire. Quotas des niveaux 2 à 5 provisoires.
+
 ## Capacités, stats, errance (2026-12-05) — code fait, non testé dans Studio
 Capacité par espèce (`Capacity.lua`), errance sinusoïdale des animaux sauvages, stats propres à chaque espèce. Fuite et charge réactives et îles/niveaux : pas encore faits. Modèles Blender : non produits (Blender absent).
 

@@ -1,0 +1,120 @@
+-- Levels : etapes de l'ile validees par des objectifs (logique PURE). Un niveau n'est PAS une course ni une duree.
+-- Une partie (course ou visite) fait avancer les compteurs ; un niveau est fini quand tous ses objectifs sont atteints.
+-- Objectifs (Kind) : Visits = visites du zoo ; Species = especes decouvertes ; Families = familles dans le zoo ; Boss = boss vaincus.
+-- Les quotas des niveaux 2 a 5 sont PROVISOIRES (a confirmer sur la carte numerotee de l'utilisateur).
+local Levels = {}
+
+Levels.Islands = {
+	{
+		Id = "Savanna",
+		Name = "Savane",
+		Levels = {
+			{ Id = 1, Name = "Premiers pas", Objectives = { { Kind = "Visits", Target = 3 }, { Kind = "Species", Target = 3 } } },
+			{ Id = 2, Name = "Le troupeau", Objectives = { { Kind = "Visits", Target = 6 }, { Kind = "Species", Target = 4 } } },
+			{ Id = 3, Name = "Point d'eau", Objectives = { { Kind = "Families", Target = 2 }, { Kind = "Visits", Target = 9 } } },
+			{ Id = 4, Name = "Grande migration", Objectives = { { Kind = "Families", Target = 3 }, { Kind = "Boss", Target = 1 } } },
+			{ Id = 5, Name = "Le buffle alpha", Objectives = { { Kind = "Boss", Target = 1 }, { Kind = "Families", Target = 4 } } },
+		},
+	},
+}
+
+-- Enclos disponibles : 3 au niveau 1, puis +2 par niveau (plafond 12).
+Levels.PenBase = 3
+Levels.PenPerLevel = 2
+Levels.PenMax = 12
+
+-- Familles d'animaux (Species -> Family) et leur revenu par minute dans le zoo.
+Levels.Family = {
+	Buffalo = "Bovidés",
+	Giraffe = "Giraffidés",
+	Zebra = "Équidés",
+	Elephant = "Proboscidiens",
+	Gorilla = "Primates",
+	Crocodile = "Crocodiliens",
+	Tiger = "Félidés",
+	Rhino = "Rhinocérotidés",
+}
+Levels.FamilyIncome = {
+	["Bovidés"] = 5,
+	["Giraffidés"] = 7,
+	["Équidés"] = 5,
+	Proboscidiens = 8,
+	Primates = 8,
+	Crocodiliens = 7,
+	["Félidés"] = 9,
+	["Rhinocérotidés"] = 9,
+}
+
+local function count(v: any): number
+	if type(v) == "number" and v == v and v > 0 and v < math.huge then
+		return math.floor(v)
+	end
+	return 0
+end
+
+-- Familles distinctes representees parmi des especes.
+function Levels.families(species: any): { [string]: boolean }
+	local out = {}
+	for _, name in ipairs(type(species) == "table" and species or {}) do
+		local family = Levels.Family[name]
+		if family then
+			out[family] = true
+		end
+	end
+	return out
+end
+
+-- Compteurs de progression : stats = { Visits, Species (liste d'especes decouvertes), Bosses }.
+function Levels.stats(stats: any)
+	local s = type(stats) == "table" and stats or {}
+	local fam = Levels.families(s.Species)
+	local n = 0
+	for _ in pairs(fam) do
+		n += 1
+	end
+	return { Visits = count(s.Visits), Species = #(type(s.Species) == "table" and s.Species or {}), Families = n, Boss = count(s.Bosses) }
+end
+
+-- Un objectif est atteint si son compteur >= Target.
+function Levels.objectiveDone(objective: any, st: any): boolean
+	local have = st[objective.Kind] or 0
+	return have >= objective.Target
+end
+
+-- Niveau complete : tous ses objectifs atteints.
+function Levels.levelDone(level: any, st: any): boolean
+	for _, objective in ipairs(level.Objectives) do
+		if not Levels.objectiveDone(objective, st) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Niveau courant de l'ile : premier niveau non termine (ou le dernier si tout est termine).
+function Levels.current(island: any, st: any)
+	local levels = island.Levels
+	for _, level in ipairs(levels) do
+		if not Levels.levelDone(level, st) then
+			return level
+		end
+	end
+	return levels[#levels]
+end
+
+-- Enclos du bateau pour un niveau donne.
+function Levels.penSlots(levelId: number): number
+	local l = math.clamp(count(levelId), 1, 5)
+	return math.min(Levels.PenBase + Levels.PenPerLevel * (l - 1), Levels.PenMax)
+end
+
+-- Revenu par minute du zoo : somme du revenu des familles presentes (une seule fois par famille).
+function Levels.familyIncome(species: any): number
+	local total = 0
+	for family in pairs(Levels.families(species)) do
+		total += Levels.FamilyIncome[family] or 0
+	end
+	return total
+end
+
+return Levels

@@ -1398,14 +1398,14 @@ do
 	local boat2 = hubsAfter and hubsAfter:FindFirstChild("Boat9009")
 	local size2 = boat2 and boat2:FindFirstChild("Envelope") and boat2:FindFirstChild("Envelope").Size.X
 	check("bateau : enveloppe plus grande apres ouverture", size1 ~= nil and size2 ~= nil and size2 > size1)
-	check("bateau : enclos de la zone ouverte (8 especes)", (function()
+	check("bateau : niveau 1 = 3 enclos seulement (pas encore 8)", (function()
 		local n = 0
 		for _, c in ipairs(boat2:GetChildren()) do
 			if c.Name == "Pen" then
 				n += 1
 			end
 		end
-		return n == 8
+		return n == 3
 	end)())
 	-- retour en course depuis le bateau : canon
 	fire(RunRemote, hal2)

@@ -27,6 +27,8 @@ Profile.SERVER_ONLY = {
 	Gems = true,
 	Variants = true,
 	HubZones = true,
+	Visits = true,
+	Bosses = true,
 	Zoo = true,
 	Missions = true,
 }
@@ -153,6 +155,8 @@ function Profile.default()
 		Gems = 0,
 		Variants = { Profile.STARTER_ANIMAL .. "_Base" },
 		HubZones = { Profile.STARTER_ZONE },
+		Visits = 0,
+		Bosses = 0,
 	}
 end
 
@@ -182,6 +186,8 @@ function Profile.sanitize(data)
 		Gems = boundedInt(src.Gems, Profile.MAX_GEMS, 0),
 		Variants = variants,
 		HubZones = cleanNames(src.HubZones, Profile.STARTER_ZONE, 16),
+		Visits = boundedInt(src.Visits, 1000000, 0),
+		Bosses = boundedInt(src.Bosses, 1000000, 0),
 		Zoo = Profile.cleanBlob(src.Zoo),
 		Missions = Profile.cleanBlob(src.Missions),
 	}
