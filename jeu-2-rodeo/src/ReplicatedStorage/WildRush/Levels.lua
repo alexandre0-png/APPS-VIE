@@ -47,6 +47,42 @@ function Levels.unlockedSpecies(islandId: string, levelsDone: number): { string 
 	return out
 end
 
+-- Seuils de variétés (données) : variétés à découvrir pour passer du niveau n au niveau n+1.
+-- Seul 1 -> 2 est renseigné ; les autres seuils sont absents (nil) tant que l'utilisateur ne les a pas donnés.
+Levels.VarietyThresholds = { [1] = 4 }
+-- Boss : variétés d'UN même animal à découvrir (condition séparée du passage de niveau).
+Levels.BossVarieties = 7
+
+function Levels.varietyThreshold(level: number): number?
+	return Levels.VarietyThresholds[level]
+end
+
+-- Variétés distinctes découvertes (identifiants "Espece_Nom", base incluse). `species` optionnel : ne compte que ces espèces.
+-- Portée (espèce ou île) encore à confirmer : l'appelant choisit la liste.
+function Levels.varietiesFound(owned: { string }, species: { string }?): number
+	local allowed = nil
+	if species then
+		allowed = {}
+		for _, name in ipairs(species) do
+			allowed[name] = true
+		end
+	end
+	local seen, n = {}, 0
+	for _, id in ipairs(owned) do
+		local sp = string.match(id, "^(.-)_")
+		if sp and not seen[id] and (allowed == nil or allowed[sp]) then
+			seen[id] = true
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Boss débloqué : BossVarieties variétés d'un même animal.
+function Levels.bossUnlocked(owned: { string }, species: string): boolean
+	return Levels.varietiesFound(owned, { species }) >= Levels.BossVarieties
+end
+
 -- Ile terminee : toutes ses especes debloquees ET tous ses niveaux termines (boss compris).
 function Levels.islandDone(island: any, st: any): boolean
 	local order = Levels.UnlockOrder[island.Id] or {}

@@ -69,6 +69,23 @@ do
 	check("V4 : ile finie avec boss et tous les niveaux", Levels.islandDone(island, Levels.stats({ Explorations = 99, Captures = 99, Species = { "A","B","C","D","E","F","G","H","I","J","K","L" }, BestRides = 9, Bosses = 1 })))
 end
 
+-- Varietes (donnees) : seuils, comptage distinct, boss a 7 variétés d'une même espèce
+do
+	check("seuil 1->2 = 4", Levels.varietyThreshold(1) == 4)
+	check("seuil 2->3 non renseigne (nil)", Levels.varietyThreshold(2) == nil)
+	local owned = { "Buffalo_Base", "Buffalo_Desert", "Buffalo_Amoureux", "Buffalo_Demon", "Buffalo_Desert", "Zebra_Base" }
+	check("varietes distinctes (doublon compte une fois)", Levels.varietiesFound(owned) == 5)
+	check("portee espece : Buffle seul", Levels.varietiesFound(owned, { "Buffalo" }) == 4)
+	check("portee espece : Zebre seul", Levels.varietiesFound(owned, { "Zebra" }) == 1)
+	check("seuil 4 atteint en Buffle (base incluse)", Levels.varietiesFound(owned, { "Buffalo" }) >= Levels.varietyThreshold(1))
+	local six = {}
+	for i = 1, 6 do table.insert(six, "Buffalo_V" .. i) end
+	check("boss : 6 varietes = pas debloque", not Levels.bossUnlocked(six, "Buffalo"))
+	table.insert(six, "Buffalo_V7")
+	check("boss : 7 varietes d'un meme animal = debloque", Levels.bossUnlocked(six, "Buffalo"))
+	check("boss : 7 varietes d'un autre animal ne compte pas", not Levels.bossUnlocked(six, "Zebra"))
+end
+
 -- Carte : chemin de niveaux
 do
 	local p0 = Levels.path(island, Levels.stats({}))
