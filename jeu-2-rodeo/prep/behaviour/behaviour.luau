@@ -109,7 +109,10 @@ local probe = B.newRng(11)
 B.newState("Buffalo", 4, probe)
 for _, bad in { 0, -1, 0 / 0, math.huge, "x", nil } do
 	local s1 = B.step(s0, bad, rng)
-	check("dt invalide : aucun mouvement", s1 ~= nil and s1.x == 4 and s1.vx == 3 and s1.timer == s0.timer and s1.cycle == s0.cycle)
+	check(
+		"dt invalide : aucun mouvement",
+		s1 ~= nil and s1.x == 4 and s1.vx == 3 and s1.timer == s0.timer and s1.cycle == s0.cycle
+	)
 end
 check("dt invalide : rng non consommé", rng() == probe())
 local before = s0.x
