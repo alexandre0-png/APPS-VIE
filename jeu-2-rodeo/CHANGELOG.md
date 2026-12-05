@@ -38,3 +38,4 @@ Décisions de développement prises sans demander (modifiables dans `GameConfig`
 - Non fait : aligner les enclos provisoires sur les emplacements `Emplacement_xx` du modèle d'étape (dépend de la définition des étapes).
 - Version 17 (bateau, enclos, canon approuvés) publiée en privé.
 - 2026-12-05 Cahier de progression (obsidian-studio/Jeux/Jeu-2-Rodeo-PROGRESSION.md) : zoo-bateau, zones payantes et visites mis en pause par `GameConfig.Pause.Zoo`. Étape 1 (course et lasso) : fermée côté code, en attente du test de sensation dans Studio.
+- Version 18 (zoo en pause, bilan étape 1) publiée en privé.
