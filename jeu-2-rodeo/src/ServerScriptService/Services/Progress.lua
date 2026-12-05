@@ -13,8 +13,6 @@ local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Hub = require(WildRush:WaitForChild("Hub"))
 local Levels = require(WildRush:WaitForChild("Levels"))
-local Capacity = require(WildRush:WaitForChild("Capacity"))
-local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 
@@ -212,7 +210,7 @@ function Progress.collect(player)
 	if not st or not data or throttled(st) then
 		return
 	end
-	local gained = math.floor(Zoo.collect(st.Zoo, clock()) * Capacity.tradeMultiplier(AnimalConfig.Animals, data.Discovered))
+	local gained = Zoo.collect(st.Zoo, clock()) -- revenu zoo : ZooPerMin du catalogue (branchement a venir, zoo en pause)
 	if gained > 0 then
 		local wallet = walletOf(data)
 		Economy.addCoins(wallet, gained)

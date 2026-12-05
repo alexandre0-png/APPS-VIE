@@ -1,5 +1,8 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
 
+## Catalogue intégré (2026-12-05) — code fait, non testé dans Studio
+`Catalog.lua` est la source unique ; `AnimalConfig` le lit. Lion en attente de son modèle. Zoo (ZooPerMin) et capture selon la difficulté : à brancher au moment de la réintégration du zoo et de la capture.
+
 ## Étapes 2 à 4 du cahier (2026-12-05) — code fait, non testé dans Studio
 Étape 2 : saut entre animaux existant, inchangé. Étape 3 : comportements Flee (zèbre), Charge (rhinocéros), capacités appliquées. Étape 4 : catalogue dans AnimalConfig (8 espèces), valeurs de la proposition. Lion et revenu zoo par espèce en attente.
 

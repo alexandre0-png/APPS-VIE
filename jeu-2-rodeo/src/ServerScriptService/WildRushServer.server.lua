@@ -141,7 +141,7 @@ local function setMount(run, name, animate, fromX, fromZ, variant)
 		run.Mount.Parent = nil
 	end
 	run.Animal = name
-	run.BurstT = GameConfig.Capacity.SprintSeconds
+	run.BurstT = Animals[name].Capacity and Animals[name].Capacity.Duration or 0
 	run.Variant = variant
 	run.Anger = 0
 	run.Mount = getMount(run, name, variant)
@@ -460,14 +460,6 @@ local function endRun(run, reason)
 	local player = run.Player
 	local data = DataService.data(player)
 	local distance = math.floor(run.Distance)
-	local chest = 0
-	local chestData = DataService.data(player)
-	if chestData then
-		local roll = Variants.roll(player.UserId + run.Runs * 7919, math.floor(distance), 3)
-		chest = Capacity.chestCount(Animals[run.Animal], roll) * GameConfig.Capacity.ChestCoins
-		chestData.Coins = math.min(chestData.Coins + chest, Profile.MAX_COINS)
-		DataService.markDirty(player)
-	end
 	local bonus = Progress.onRunEnd(player, {
 		Distance = distance,
 		DistanceReported = run.DistReported,
@@ -495,7 +487,6 @@ local function endRun(run, reason)
 		Coins = data and data.Coins or 0,
 		CoinsRun = run.CoinsRun,
 		Bonus = bonus,
-		Chest = chest,
 		Captures = run.Captures,
 		Best = data and data.BestDistance or distance,
 		Reason = reason,
@@ -773,9 +764,9 @@ local function stepRun(run, dt)
 	else
 		-- vitesse lissee (transition de monture sans a-coup)
 		local target = Rules.speed(animal.Speed, run.Distance, GameConfig)
-		-- capacite SprintBurst (tigre) : +x % pendant SprintSeconds apres chaque monte
+		-- capacite LeapSprint (tigre) : +x % pendant CapacityDuration apres chaque monte
 		run.BurstT = math.max(0, (run.BurstT or 0) - dt)
-		local burst = Rules.capacityValue(animal, "SprintBurst")
+		local burst = Rules.capacityValue(animal, "LeapSprint")
 		if run.BurstT > 0 and burst > 0 then
 			target *= 1 + burst
 		end

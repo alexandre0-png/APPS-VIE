@@ -28,7 +28,7 @@ for name, a in pairs(animals) do
 	check(name .. " champs numeriques", a.Speed > 0 and a.AngerTime > 0 and a.TameTime > 0 and a.Reward > 0)
 	check(
 		name .. " zone/rarete",
-		(a.Zone == "Savanna" or a.Zone == "Jungle") and (a.Rarity == "Common" or a.Rarity == "Rare")
+		(a.Zone == "Savanna" or a.Zone == "Jungle") and (a.Rarity == "Common" or a.Rarity == "Uncommon" or a.Rarity == "Rare" or a.Rarity == "Epic" or a.Rarity == "Legendary")
 	)
 	check(name .. " couleur RGB", type(a.Color) == "table" and #a.Color == 3)
 	check(name .. " pouvoir", type(a.Power) == "string" and #a.Power > 0)

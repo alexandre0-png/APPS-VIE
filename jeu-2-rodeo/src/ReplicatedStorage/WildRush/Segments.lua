@@ -65,10 +65,16 @@ function Segments.ringSize(cfg): number
 	return cfg.SegmentsAhead + cfg.SegmentsBehind + 1
 end
 
-local function sortedNames(animals, zone: string, rarity: string)
+-- Pools d'apparition : Commun et Peu commun ensemble ; Rare, Epique et Legendaire ensemble.
+local POOLS = {
+	Common = { Common = true, Uncommon = true },
+	Rare = { Rare = true, Epic = true, Legendary = true },
+}
+
+local function sortedNames(animals, zone: string, pool: string)
 	local out = {}
 	for name, a in pairs(animals) do
-		if a.Zone == zone and a.Rarity == rarity then
+		if a.Zone == zone and POOLS[pool][a.Rarity] then
 			table.insert(out, name)
 		end
 	end

@@ -1,8 +1,8 @@
 -- Tests Lune du catalogue (iles 1 et 2). Lancer depuis la racine du depot :
---   lune run jeu-2-rodeo/prep/catalog/catalog
+--   tools/run_tests.sh (tests/catalog.luau)
 local process = require("@lune/process")
-local Catalog = require("./Catalog")
-local AnimalConfig = require("../../src/ReplicatedStorage/WildRush/AnimalConfig")
+local Catalog = require("../src/ReplicatedStorage/WildRush/Catalog")
+local AnimalConfig = require("../src/ReplicatedStorage/WildRush/AnimalConfig")
 
 local passed, failed = 0, 0
 local function check(name: string, cond: boolean)

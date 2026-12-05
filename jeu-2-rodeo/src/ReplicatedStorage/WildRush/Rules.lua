@@ -63,8 +63,19 @@ function Rules.capacityValue(animal, kind: string): number
 	return 0
 end
 
+-- Saut : HighJump multiplie la hauteur (girafe x1,3).
 function Rules.jumpPeak(animal, cfg): number
-	return cfg.JumpHeight * (1 + Rules.capacityValue(animal, "JumpBonus"))
+	local m = Rules.capacityValue(animal, "HighJump")
+	return cfg.JumpHeight * (m > 0 and m or 1)
+end
+
+-- Chance de casser un obstacle (0 si l'espece ne casse pas).
+function Rules.breakChance(animal): number
+	return math.max(
+		Rules.capacityValue(animal, "BreakWood"),
+		Rules.capacityValue(animal, "BreakObstacle"),
+		Rules.capacityValue(animal, "ChargeBreak")
+	)
 end
 
 local function planarDistance(ax: number, az: number, bx: number, bz: number): number
@@ -140,7 +151,7 @@ end
 -- roll dans [0, 1) : chance de casse (BreakChance). Sans capacite de casse, l'espece casse toujours (Breaks).
 function Rules.resolveObstacle(o, animal, roll: number?): string
 	if o.Breakable and animal.Breaks then
-		local chance = Rules.capacityValue(animal, "BreakChance")
+		local chance = Rules.breakChance(animal)
 		if chance <= 0 or (roll or 0) < chance then
 			return "break"
 		end

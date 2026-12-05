@@ -141,7 +141,7 @@ local GameConfig = {
 	-- Le code reste en place pour la reintegration. Passer a false pour le reactiver.
 	Pause = { Zoo = true },
 
-	Capacity = { ChestCoins = 50, SprintSeconds = 3, FleeSpeed = 9, ChargeSpeed = 7, FleeRange = 22, ChargeRange = 35 }, -- coffre trouve grace a une capacite ChestChance
+	Capacity = { FleeSpeed = 9, ChargeSpeed = 7, FleeRange = 22, ChargeRange = 35 }, -- coffre trouve grace a une capacite ChestChance
 
 	-- Variantes (skins) : chaque espece a plusieurs variantes de rarete differente. Le poids d'apparition d'une variante
 	-- = RarityBase x (1 + RarityGain x progression) ; progression = distance de la course (+ ProgressCarry x meilleur
