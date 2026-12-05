@@ -54,19 +54,18 @@ Réserve : Singe, Panthère (noire, à réintégrer si l'utilisateur les veut).
 6. Chameau
 7. Dingo (proposé, voir question Q4)
 
-### Île 5 : Terrains polaires (10)
+### Île 5 : Terrains polaires (9)
 1. Ours polaire
 2. Pingouin empereur
 3. Manchot royal
 4. Phoque
 5. Morse
 6. Renard arctique
-7. Loup arctique
-8. Renne
-9. Bœuf musqué
-10. Harfang des neiges
+7. Renne
+8. Bœuf musqué
+9. Harfang des neiges
 
-Réserve : Lièvre arctique.
+Retiré : Loup arctique (même espèce que le Loup de l'île 3, donc doublon interdit). Réserve : Lièvre arctique.
 
 ### Île 6 : Monde jurassique (10)
 1. Tyrannosaure Rex
@@ -110,11 +109,19 @@ Réserve : Tortue volante, Papillon géant, Lapin lunaire, Cheval céleste, Kiri
 
 Réserve : Requin-baleine, Béluga, Espadon, Hippocampe, Poisson-clown, Méduse, Crocodile marin, Narval.
 
-**Total : 9 + 9 + 9 + 7 + 10 + 10 + 10 + 10 = 74 espèces** (dans la fourchette 56 à 80).
+**Total : 9 + 9 + 9 + 7 + 9 + 10 + 10 + 10 = 73 espèces** (dans la fourchette 56 à 80).
+
+## 1bis. Règle de répartition (correction de l'utilisateur)
+
+- Chaque animal appartient à une seule île. Aucune espèce partagée. Variantes liées à leur espèce et à leur île.
+- Un animal similaire sur une autre île n'est une espèce distincte que si son identité, son modèle et son concept sont réellement différents. Sinon c'est un doublon, interdit.
+- Pokédex organisé par île : espèces, variantes, raretés, secrets et spéciaux propres à chaque île. Jamais de déplacement automatique d'une espèce vers une autre île.
+
+Application : Loup, Ours, Renard : île 3 uniquement. Orque : île 8 uniquement. Dragon : île 7 uniquement.
 
 ## 2. Questions à trancher (bloquantes pour la validation)
 
-- **Q1. Espèces présentes sur plusieurs îles.** Ours (île 3 et 5), Loup (3, 5, 7), Renard (3, 5, 7), Dragon (7 et les spéciaux 6 et 8), Orque (8 et spécial). Règle « catalogue propre à chaque île » : ce sont des espèces distinctes (Loup arctique ≠ Loup gris), donc 74 espèces comptées. Ma recommandation : les traiter comme des espèces distinctes, parce que chaque île a son catalogue. Alternative : même espèce, variante par île, ce qui réduit le total.
+- **Q1. Résolue par la correction de l'utilisateur** (une espèce = une île). Doublons restants à confirmer : Loup céleste (île 7) et Renard enchanté (île 7) portent le nom d'espèces de l'île 3 ; Renard arctique (île 5) porte aussi le nom du renard de l'île 3 ; Ours polaire (île 5) porte le nom de l'ours de l'île 3. Ma lecture : Ours polaire et Renard arctique sont de vraies espèces distinctes, donc gardées ; Loup céleste et Renard enchanté sont des concepts fantastiques distincts, donc gardés. Confirme-le ou dis-moi lesquels retirer.
 - **Q2. Crocodile ou Alligator.** Le code actuel a « Crocodile » (et « Crocodile marin » en réserve). Ta liste met le crocodile du Nil comme variante de l'alligator. Ma recommandation : Alligator comme espèce, Crocodile renommé en variante.
 - **Q3. Spéciaux qui nomment un animal absent des listes de base** : Guépard fantôme, Anaconda géant, Dingo fantôme, Yéti. Ils ne sont pas des espèces automatiquement (règle « spéciaux »). Ma recommandation : Dingo = espèce île 4 (voir Q4) ; Guépard, Anaconda, Yéti = non retenus tant que tu ne les ajoutes pas.
 - **Q4. Île 4 à 6 espèces.** Il en faut au minimum 7. Je propose Dingo (7e espèce). Pour 8 (objectif recommandé), il faut une 8e espèce de ton choix.
