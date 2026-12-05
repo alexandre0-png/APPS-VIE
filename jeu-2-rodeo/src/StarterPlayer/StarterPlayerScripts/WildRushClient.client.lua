@@ -27,6 +27,8 @@ local MissionClaimRemote = Remotes:WaitForChild("MissionClaim")
 local ProgressRequestRemote = Remotes:WaitForChild("ProgressRequest")
 local HubEnterRemote = Remotes:WaitForChild("HubEnter")
 local ZoneUnlockRemote = Remotes:WaitForChild("ZoneUnlock")
+local ZooActionRemote = Remotes:WaitForChild("ZooAction")
+local ZooUI = require(script.Parent:WaitForChild("ZooUI"))
 local AlbumRemote = Remotes:WaitForChild("Album")
 local hubMode, hubCenter, hubTop = false, nil, false
 local zooEnabled = true -- faux pendant la pause du zoo (cahier de progression)
@@ -401,6 +403,10 @@ mapInfo.Parent = panel
 local mapModel = nil
 
 local lastProgress = nil
+-- Zoo evolutif : l'interface n'affiche que la vue du serveur (ZooView) et n'envoie que des intentions (ZooAction).
+local zooUI = ZooUI.new(gui, ZooActionRemote, function()
+	return lastProgress and lastProgress.Coins or 0
+end)
 local panelMode = nil -- "zoo" | "missions" | "collection" | "map" | nil
 
 -- Carte de l'ile : nœuds reliés par un chemin vertical (etat : done / current / locked).
@@ -675,6 +681,11 @@ local function renderPanel()
 				end
 			end
 		end
+		addRow(-1, "ZOO ÉVOLUTIF : visiteurs, habitats, construction, boutique, calendrier", "OUVRIR", function()
+			panelMode = nil
+			panel.Visible = false
+			zooUI:Open()
+		end, true)
 		local total, names = 0, {}
 		for species, habitat in pairs(lastProgress.Zoo) do
 			total += habitat.Pending
@@ -1158,7 +1169,14 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		if panelMode then
 			renderPanel()
 		end
+		if zooUI:IsOpen() then
+			zooUI:Render()
+		end
 		renderQuests()
+	elseif action == "ZooView" then
+		zooUI:OnView(data)
+	elseif action == "ZooResult" then
+		zooUI:OnResult(data)
 	elseif action == "MissionsDone" then
 		playSound("Mission")
 		messageLabel.Text = "MISSION TERMINÉE ! OUVRE MISSIONS POUR RÉCLAMER"
@@ -1178,6 +1196,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			messageLabel.Text = "LE BATEAU : MARCHE, OUVRE LE ZOO OU JOUE"
 		end
 	elseif action == "RunStarted" then
+		if zooUI:IsOpen() then
+			zooUI:Close() -- pas de zoo ouvert pendant une course
+		end
 		hubMode = false
 		hubViewButton.Visible = false
 		active = true

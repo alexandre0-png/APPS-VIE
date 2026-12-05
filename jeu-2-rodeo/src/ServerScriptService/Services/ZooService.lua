@@ -1,0 +1,413 @@
+-- ZooService : zoo evolutif d'un joueur cote serveur (DataStore "WildRush_Zoo_V1", cle "Zoo_<UserId>").
+-- Logique : ZooState/Habitats/ZooLayout/Visitors/ZooActions/ZooSave (ReplicatedStorage/WildRush, pures et testees sous Lune).
+-- Ici : chargement avec reessais, migration de l'ancien zoo, avance des visiteurs, actions client validees, sauvegarde.
+-- Regles : un zoo dont le chargement a echoue n'est JAMAIS ecrit ; une version future n'est jamais ecrasee ;
+-- le client n'envoie que { action, identifiants, cases } ; les pieces viennent du profil serveur.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local WildRush = ReplicatedStorage:WaitForChild("WildRush")
+local GameConfig = require(WildRush:WaitForChild("GameConfig"))
+local Profile = require(WildRush:WaitForChild("Profile"))
+local SaveRetry = require(WildRush:WaitForChild("SaveRetry"))
+local ZooState = require(WildRush:WaitForChild("ZooState"))
+local ZooData = require(WildRush:WaitForChild("ZooData"))
+local Habitats = require(WildRush:WaitForChild("Habitats"))
+local Layout = require(WildRush:WaitForChild("ZooLayout"))
+local Visitors = require(WildRush:WaitForChild("Visitors"))
+local ZooActions = require(WildRush:WaitForChild("ZooActions"))
+local ZooSave = require(WildRush:WaitForChild("ZooSave"))
+local ZooShop = require(WildRush:WaitForChild("ZooShop"))
+local Hub = require(WildRush:WaitForChild("Hub"))
+
+local DataService = require(script.Parent:WaitForChild("DataService"))
+
+local SaveCfg = GameConfig.Save
+
+local ZooService = {}
+
+local records = {} -- [player] = { State, Status, Failed, Dirty, Saving, LastRequest, Active, Counter }
+local notify = function() end
+
+local store = nil
+local storeError = nil
+do
+	local ok, err = pcall(function()
+		store = DataStoreService:GetDataStore(SaveCfg.ZooStoreName)
+	end)
+	if not ok then
+		storeError = tostring(err)
+		warn("[WildRush] DataStore du zoo indisponible :", storeError)
+	end
+end
+
+local REQUEST_INTERVAL = 0.15
+
+function ZooService.init(sender)
+	notify = sender
+end
+
+local function keyFor(userId)
+	return "Zoo_" .. userId
+end
+
+local function retryOptions()
+	return {
+		attempts = SaveCfg.Attempts,
+		delay = SaveRetry.backoff(SaveCfg.BaseDelay, SaveCfg.MaxDelay),
+		wait = task.wait,
+	}
+end
+
+local writer = {
+	save = function(_, key, snapshot)
+		local rejected = false
+		store:UpdateAsync(key, function(old)
+			local now = os.time()
+			local mine = ZooSave.deserialize(snapshot, now)
+			local merged = ZooSave.merge(mine, old, now)
+			if merged == nil then
+				rejected = true
+			end
+			return merged -- nil annule l'ecriture (version future)
+		end)
+		if rejected then
+			error("ecriture refusee : zoo de version superieure")
+		end
+	end,
+}
+
+local function seedFor(player, rec)
+	rec.Counter += 1
+	return os.time() * 1000 + player.UserId + rec.Counter
+end
+
+-- Charge le zoo (bloquant : a appeler dans un thread, APRES DataService.load). Retourne true si utilisable.
+function ZooService.attach(player)
+	local data = DataService.data(player)
+	if not data then
+		return false
+	end
+	local now = os.time()
+	local rec = {
+		State = ZooState.new(now),
+		Status = "new",
+		Failed = false,
+		Loading = true, -- tant que le chargement n'est pas termine : aucune action, aucune ecriture
+		Dirty = true,
+		Saving = false,
+		LastRequest = -math.huge,
+		Active = 0,
+		Counter = 0,
+	}
+	records[player] = rec
+	if not store then
+		rec.Failed = true
+		warn("[WildRush] zoo non charge pour " .. player.Name .. " : " .. tostring(storeError))
+		return false
+	end
+	local result = SaveRetry.load({
+		load = function(_, key)
+			return store:GetAsync(key)
+		end,
+	}, keyFor(player.UserId), retryOptions())
+	if records[player] ~= rec then
+		return false -- le joueur est parti pendant le chargement
+	end
+	if result.status == "failed" then
+		rec.Failed = true
+		warn("[WildRush] chargement du zoo echoue pour " .. player.Name .. " : zoo non sauvegarde")
+		return false
+	elseif result.status == "ok" then
+		local parsed, state, status = pcall(ZooSave.deserialize, result.data, now)
+		if not parsed then
+			rec.Failed = true
+			warn("[WildRush] zoo illisible pour " .. player.Name .. " : " .. tostring(state))
+			return false
+		end
+		rec.State, rec.Status = state, status
+		if not ZooSave.canSave(rec.Status) then
+			rec.Failed = true
+			warn("[WildRush] zoo de version superieure pour " .. player.Name .. " : jamais reecrit")
+			return false
+		end
+	else
+		rec.State = ZooState.new(now)
+		ZooSave.migrateLegacy(rec.State, data.Zoo) -- ancien zoo du profil : lecture seule, conserve tel quel
+	end
+	local built, err = pcall(function()
+		local state = rec.State
+		for _, name in ipairs(data.Discovered) do
+			Habitats.unlock(state, name) -- une espece decouverte a toujours son habitat (inconnues ignorees)
+		end
+		for _, name in ipairs(Hub.StarterSpecies) do
+			Habitats.unlock(state, name)
+		end
+		Layout.ensureDefault(state)
+		Layout.autoPlaceAll(state)
+		Visitors.advance(state, now, ZooState.rng(seedFor(player, rec))) -- rattrapage hors ligne (plafonne)
+	end)
+	if not built then
+		rec.Failed = true
+		warn("[WildRush] zoo illisible pour " .. player.Name .. " : " .. tostring(err))
+		return false
+	end
+	rec.Loading = false
+	rec.Dirty = true
+	return true
+end
+
+function ZooService.get(player)
+	local rec = records[player]
+	return rec and rec.State or nil
+end
+
+-- Appele si l'attache a leve une erreur imprevue : le zoo est inutilisable et JAMAIS ecrit.
+function ZooService.markFailed(player)
+	local rec = records[player]
+	if rec then
+		rec.Failed = true
+		rec.Loading = false
+	end
+end
+
+function ZooService.isLoading(player)
+	local rec = records[player]
+	return rec ~= nil and rec.Loading == true and not rec.Failed
+end
+
+function ZooService.isReady(player)
+	local rec = records[player]
+	return rec ~= nil and not (rec.Failed or rec.Loading)
+end
+
+-- Vue complete pour l'interface.
+function ZooService.view(player)
+	local rec = records[player]
+	if not rec then
+		return nil
+	end
+	local view = ZooActions.view(rec.State, { now = os.time(), active = rec.Active })
+	view.Failed = rec.Failed
+	return view
+end
+
+function ZooService.push(player)
+	local view = ZooService.view(player)
+	if view then
+		notify(player, "ZooView", view)
+	end
+end
+
+-- Capture d'une espece : habitat + enclos automatique.
+function ZooService.onCapture(player, species)
+	local rec = records[player]
+	if not rec or (rec.Failed or rec.Loading) then
+		return
+	end
+	if Habitats.unlock(rec.State, species) then
+		Layout.autoPlacePen(rec.State, species)
+		rec.Dirty = true
+	end
+end
+
+-- Multiplicateurs d'apparition par espece (bonus de rarete des habitats, plafonne). nil si aucun bonus.
+function ZooService.spawnWeights(player)
+	local rec = records[player]
+	if not rec or (rec.Failed or rec.Loading) then
+		return nil
+	end
+	local out, any = {}, false
+	for _, sp in ipairs(ZooData.Species) do
+		local m = Habitats.spawnWeightMultiplier(rec.State, sp.Id)
+		if m > 1 then
+			out[sp.Id] = m
+			any = true
+		end
+	end
+	return any and out or nil
+end
+
+-- Demande du client : { action = "...", ... }. Seuls les identifiants et cases sont lus.
+function ZooService.handle(player, request)
+	local rec = records[player]
+	local data = DataService.data(player)
+	if not rec or not data then
+		return
+	end
+	local t = os.clock()
+	if t - rec.LastRequest < REQUEST_INTERVAL then
+		return
+	end
+	rec.LastRequest = t
+	if type(request) ~= "table" or type(request.action) ~= "string" then
+		return
+	end
+	if request.action == "view" then
+		ZooService.push(player)
+		return nil
+	end
+	if rec.Failed or rec.Loading then
+		notify(player, "ZooResult", { Action = request.action, Ok = false, Reason = "save_unavailable" })
+		return { ok = false, reason = "save_unavailable" }
+	end
+	local now = os.time()
+	local rng = ZooState.rng(seedFor(player, rec))
+	Visitors.advance(rec.State, now, rng) -- les revenus sont a jour avant toute action
+	local called, result = pcall(ZooActions.handle, rec.State, request, { coins = data.Coins, now = now, rng = rng })
+	if not called then
+		warn("[WildRush] erreur d'action du zoo : " .. tostring(result))
+		result = { ok = false, reason = "server_error", coins = data.Coins }
+	end
+	if result.ok and request.action == "collect" and (result.gained or 0) > 0 then
+		rec.Collecting = true -- flush attend la fin de l'encaissement (ecriture du zoo puis credit des pieces)
+		-- encaissement : la caisse a zero doit etre ecrite AVANT de crediter les pieces (sinon un rejoin rapide ou un
+		-- plantage rejouerait la meme caisse). Echec d'ecriture : on annule l'encaissement.
+		local waitUntil = os.clock() + 10
+		while rec.Saving and os.clock() < waitUntil do
+			task.wait(0.1) -- une sauvegarde automatique en cours ne doit pas annuler un encaissement legitime
+		end
+		local saved = ZooService.save(player)
+		if saved and records[player] ~= rec then
+			rec.Collecting = false
+			return { ok = false, reason = "left" } -- le joueur est parti pendant l'ecriture : plus de profil a crediter
+		end
+		if not saved then
+			rec.State.cash = math.min(rec.State.cash + result.gained, ZooState.MAX_CASH)
+			result = { ok = false, reason = "save_failed", coins = data.Coins }
+		end
+	end
+	if result.ok and request.action == "collect" then
+		-- le solde a pu changer pendant l'ecriture (autre action, fin de course) : on ajoute le gain au solde ACTUEL
+		result.coins = data.Coins + (result.gained or 0)
+	end
+	if result.ok then
+		local coins = math.min(math.max(result.coins, 0), Profile.MAX_COINS)
+		if coins ~= data.Coins then
+			data.Coins = coins
+			DataService.markDirty(player)
+			-- pieces et zoo vivent dans deux stores : on ecrit les deux de suite (profil d'abord) pour limiter l'ecart
+			task.spawn(function()
+				DataService.save(player)
+				ZooService.save(player)
+			end)
+		end
+		rec.Dirty = true
+	end
+	rec.Collecting = false
+	notify(player, "ZooResult", {
+		Action = request.action,
+		Ok = result.ok,
+		Reason = result.reason,
+		Gained = result.gained,
+		Cost = result.cost,
+		Uid = result.uid,
+	})
+	ZooService.push(player)
+	return result
+end
+
+-- Achat Robux CONFIRME par le gestionnaire de recu (a brancher cote Studio : aucun identifiant ici). Retourne ok, raison.
+function ZooService.grantPurchase(player, productKey, receiptId)
+	local rec = records[player]
+	if not rec or (rec.Failed or rec.Loading) then
+		return false, "zoo_unavailable"
+	end
+	local ok, reason = ZooShop.grantPurchase(rec.State, productKey, receiptId)
+	if ok then
+		rec.Dirty = true
+		if not ZooService.save(player) then
+			return false, "save_failed" -- ne pas confirmer le recu : il sera represente (idempotent par identifiant de recu)
+		end
+		ZooService.push(player)
+	end
+	return ok, reason
+end
+
+-- Avance de tous les zoos (visiteurs, revenus, depenses).
+local function tickAll()
+	for player, rec in pairs(records) do
+		if not (rec.Failed or rec.Loading) and rec.State and player.Parent == Players then
+			local summary = Visitors.advance(rec.State, os.time(), ZooState.rng(seedFor(player, rec)))
+			rec.Active = summary.active
+			if summary.minutes > 0 then
+				rec.Dirty = true
+			end
+		end
+	end
+end
+ZooService.tick = tickAll
+
+function ZooService.save(player)
+	local rec = records[player]
+	if not rec or (rec.Failed or rec.Loading) or not store then
+		return false
+	end
+	if rec.Saving then
+		rec.Dirty = true
+		return false
+	end
+	rec.Saving = true
+	rec.Dirty = false
+	local result = SaveRetry.save(writer, keyFor(player.UserId), ZooSave.serialize(rec.State), retryOptions())
+	rec.Saving = false
+	if not result.ok then
+		rec.Dirty = true
+		warn(("[WildRush] sauvegarde du zoo echouee pour %s apres %d essais"):format(player.Name, result.attempts))
+	end
+	return result.ok
+end
+
+function ZooService.flush(player)
+	local rec = records[player]
+	if not rec then
+		return
+	end
+	local deadline = os.clock() + SaveCfg.CloseTimeout
+	while (rec.Saving or rec.Collecting) and os.clock() < deadline do
+		task.wait(0.1)
+	end
+	ZooService.save(player)
+end
+
+function ZooService.release(player)
+	records[player] = nil
+end
+
+function ZooService.flushAll()
+	local pending = 0
+	for player in pairs(records) do
+		pending += 1
+		task.spawn(function()
+			ZooService.flush(player)
+			pending -= 1
+		end)
+	end
+	local deadline = os.clock() + SaveCfg.CloseTimeout
+	while pending > 0 and os.clock() < deadline do
+		task.wait(0.1)
+	end
+end
+
+task.spawn(function()
+	while true do
+		task.wait(SaveCfg.ZooTickInterval)
+		tickAll()
+	end
+end)
+
+-- Sauvegarde automatique periodique des zoos modifies (y compris les modes construction et decoration).
+task.spawn(function()
+	while true do
+		task.wait(SaveCfg.AutosaveInterval)
+		for player, rec in pairs(records) do
+			if rec.Dirty and player.Parent == Players then
+				task.spawn(ZooService.save, player)
+			end
+		end
+	end
+end)
+
+return ZooService

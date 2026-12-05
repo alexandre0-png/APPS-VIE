@@ -289,9 +289,9 @@ function Track:SetContext(ownedList, best)
 	self.Best = best or 0
 end
 
-function Track:Reset(seed)
+function Track:Reset(seed, weights)
 	self.Seed = seed
-	self.Generator = Segments.newGenerator(seed, AnimalConfig.Animals, GameConfig)
+	self.Generator = Segments.newGenerator(seed, AnimalConfig.Animals, GameConfig, weights)
 	for _, slot in ipairs(self.Slots) do
 		hideSlot(slot)
 		slot.Seg = nil

@@ -89,8 +89,9 @@ local Generator = {}
 Generator.__index = Generator
 
 -- animals : AnimalConfig.Animals. Etat : prochain index, couloir du chemin, derniere position du chemin.
-function Segments.newGenerator(seed: number, animals, cfg)
+function Segments.newGenerator(seed: number, animals, cfg, weights)
 	local self = setmetatable({}, Generator)
+	self.weights = weights -- optionnel : { [espece] = multiplicateur } (bonus des habitats du zoo)
 	self.cfg = cfg
 	self.animals = animals
 	self.seed = seed
@@ -201,6 +202,7 @@ function Generator:Next()
 		SegmentLength = L,
 		LaneCount = cfg.LaneCount,
 		MinCount = index == 0 and 1 or 0, -- depart : un animal a apprivoiser devant le joueur
+		WeightMultipliers = self.weights,
 	})) do
 		table.insert(seg.Animals, {
 			Name = ap.Species,

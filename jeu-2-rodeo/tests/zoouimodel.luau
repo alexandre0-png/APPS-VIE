@@ -1,0 +1,336 @@
+-- Tests Lune : ZooUIModel (modele d'affichage du zoo) : libelles, etats des boutons, carte, calendrier, boutique.
+local process = require("@lune/process")
+local ZooData = require("../src/ReplicatedStorage/WildRush/ZooData")
+local ZooState = require("../src/ReplicatedStorage/WildRush/ZooState")
+local Habitats = require("../src/ReplicatedStorage/WildRush/Habitats")
+local Layout = require("../src/ReplicatedStorage/WildRush/ZooLayout")
+local Visitors = require("../src/ReplicatedStorage/WildRush/Visitors")
+local Actions = require("../src/ReplicatedStorage/WildRush/ZooActions")
+local Model = require("../src/ReplicatedStorage/WildRush/ZooUIModel")
+
+local passed, failed = 0, 0
+local function check(name: string, cond: boolean)
+	if cond then
+		passed += 1
+	else
+		failed += 1
+		print("ECHEC : " .. name)
+	end
+end
+
+local T0 = 86400 * 500
+local state = ZooState.new(T0)
+for _, id in ipairs({ "Buffalo", "Zebra", "Giraffe", "Elephant", "Lion" }) do
+	Habitats.unlock(state, id)
+end
+Layout.autoPlaceAll(state)
+state.inventory.lamp, state.inventory.tree_acacia, state.inventory.shop_snacks, state.inventory.gate_gold = 2, 1, 1, 1
+Visitors.advance(state, T0 + 7200, ZooState.rng(4))
+local view = Actions.view(state, { now = T0 + 7200, active = 5 })
+
+-- formats
+check(
+	"nombre : separateur de milliers",
+	Model.number(12500) == "12 500"
+		and Model.number(999) == "999"
+		and Model.number(1234567) == "1 234 567"
+		and Model.number(0) == "0"
+)
+check(
+	"nombre : valeurs invalides",
+	Model.number(0 / 0) == "0" and Model.number("x") == "0" and Model.number(math.huge) == "0"
+)
+check("pourcentage", Model.percent(0.05) == "5 %" and Model.percent(1) == "100 %" and Model.percent(0 / 0) == "0 %")
+check(
+	"noms : espece et objet",
+	Model.speciesName("Lion") == "Lion"
+		and Model.speciesName("Ostrich") == "Autruche"
+		and Model.itemName("lamp") == "Lampadaire"
+		and Model.itemName("pen") == "Enclos"
+)
+
+-- messages : tous les motifs du serveur ont un texte francais
+local reasons = {
+	"locked",
+	"unknown_species",
+	"max_level",
+	"not_enough_coins",
+	"not_owned",
+	"bad_item",
+	"bad_args",
+	"bad_qty",
+	"inventory_full",
+	"robux_only",
+	"habitat_full",
+	"out_of_bounds",
+	"occupied",
+	"gate_fixed",
+	"gate_required",
+	"no_space",
+	"bad_price",
+	"already_clean",
+	"not_yet",
+	"already_claimed",
+	"already_bought",
+	"save_unavailable",
+	"save_failed",
+}
+local allText = true
+for _, r in ipairs(reasons) do
+	if Model.REASONS[r] == nil then
+		allText = false
+		print("motif sans texte : " .. r)
+	end
+end
+check("tous les motifs ont un texte", allText)
+check(
+	"resultat : refus connu",
+	Model.resultText({ Ok = false, Reason = "not_enough_coins" }) == "Pièces insuffisantes."
+)
+check("resultat : refus inconnu affiche le motif", Model.resultText({ Ok = false, Reason = "zzz" }):find("zzz") ~= nil)
+check(
+	"resultat : encaissement",
+	Model.resultText({ Ok = true, Action = "collect", Gained = 1234 }) == "Caisse encaissée : +1 234 pièces"
+)
+check("resultat : nil sans erreur", Model.resultText(nil) == "")
+
+-- menu
+local menu = Model.menu(view)
+check(
+	"menu : 11 lignes dont visiteurs, revenus, depenses, benefices, satisfaction, populaire",
+	#menu.Lines == 11 and menu.Lines[1][1] == "Visiteurs actuels" and menu.Lines[1][2] == "5"
+)
+local labels = {}
+for _, l in ipairs(menu.Lines) do
+	labels[l[1]] = l[2]
+end
+check(
+	"menu : libelles demandes",
+	labels["Revenus du jour"] ~= nil
+		and labels["Dépenses du jour"] ~= nil
+		and labels["Bénéfice du jour"] ~= nil
+		and labels["Satisfaction"] ~= nil
+		and labels["Habitat le plus populaire"] ~= nil
+)
+check(
+	"menu : habitat populaire en francais",
+	labels["Habitat le plus populaire"] ~= "—" and labels["Habitat le plus populaire"] ~= nil
+)
+check("menu : 7 barres normalisees 0..1", #menu.Bars == 7 and (function()
+	for _, b in ipairs(menu.Bars) do
+		if b < 0 or b > 1 then
+			return false
+		end
+	end
+	return true
+end)())
+check("menu : caisse et encaissement", menu.Cash > 0 and menu.CanCollect == true)
+local emptyView = Actions.view(ZooState.new(T0), { now = T0 })
+check("menu : zoo vide sans erreur", #Model.menu(emptyView).Lines == 11 and Model.menu(emptyView).CanCollect == false)
+
+-- habitats
+local rows = Model.habitats(view, 100000)
+check("habitats : 5 lignes dans l'ordre du catalogue", #rows == 5 and rows[1].Id == "Buffalo" and rows[5].Id == "Lion")
+check(
+	"habitats : amelioration possible avec assez de pieces, pas sans",
+	rows[1].CanUpgrade == true and Model.habitats(view, 0)[1].CanUpgrade == false
+)
+check("habitats : apercu avant/apres", rows[1].Upgrade ~= nil and rows[1].Upgrade:find("→") ~= nil)
+check(
+	"habitats : resume niveau, revenu, bonus, capacite",
+	rows[1].Summary:find("niv. 1") ~= nil
+		and rows[1].Summary:find("bonus rareté") ~= nil
+		and rows[1].Summary:find("capacité") ~= nil
+)
+state.habitats.Buffalo.level = 5
+local maxed = Model.habitats(Actions.view(state, { now = T0 + 7200 }), 1e9)[1]
+check(
+	"habitats : niveau max sans cout ni apercu",
+	maxed.NextCost == nil and maxed.CanUpgrade == false and maxed.Upgrade == nil
+)
+state.habitats.Buffalo.level = 1
+-- enclos inaccessible
+local cut = ZooState.new(T0)
+Habitats.unlock(cut, "Buffalo")
+local viewCut = Actions.view(cut, { now = T0 })
+check(
+	"habitats : enclos non pose signale",
+	Model.habitats(viewCut, 0)[1].Warning ~= nil and Model.habitats(viewCut, 0)[1].Warning:find("non posé") ~= nil
+)
+Layout.autoPlaceAll(cut)
+for _, it in ipairs(cut.layout.items) do
+	if it.id == "path_basic" and it.x == 2 and it.z == 4 then
+		Layout.remove(cut, it.uid)
+		break
+	end
+end
+check(
+	"habitats : enclos inaccessible signale",
+	Model.habitats(Actions.view(cut, { now = T0 }), 0)[1].Warning:find("inaccessible") ~= nil
+)
+
+-- decoration d'enclos
+local dec = Model.habitatDecor(view, "Lion")
+check(
+	"decor : aucune decoration d'enclos possedee a part l'acacia",
+	dec ~= nil
+		and #dec.Current == 0
+		and #dec.Available == 1
+		and dec.Available[1].Id == "tree_acacia"
+		and dec.Full == false
+)
+check("decor : habitat inconnu = nil", Model.habitatDecor(view, "Dragonne") == nil)
+
+-- construction
+local rects = Model.mapRects(view)
+local pens, gates = 0, 0
+for _, r in ipairs(rects) do
+	if r.kind == "pen" then
+		pens += 1
+		check("carte : enclos 3x3 " .. r.species, r.w == 3 and r.h == 3)
+	elseif r.kind == "gate" then
+		gates += 1
+		check("carte : l'entree est fixe", r.fixed == true and r.w == 2 and r.h == 1)
+	end
+end
+check("carte : 5 enclos et une entree", pens == 5 and gates == 1 and #rects == #view.Layout.Items)
+check(
+	"carte : rotation echange largeur et hauteur",
+	(function()
+		local v = {
+			Layout = {
+				Items = {
+					{ uid = 1, id = "fountain", x = 2, z = 2, r = 1 },
+					{ uid = 2, id = "gate_basic", x = 0, z = 4, r = 0 },
+				},
+			},
+		}
+		local r = Model.mapRects(v)
+		return r[1].w == 2 and r[1].h == 2 and r[2].w == 2 and r[2].h == 1
+	end)()
+)
+check(
+	"curseur : borne a la grille",
+	(function()
+		local c = Model.moveCursor({ x = 0, z = 0 }, -1, -1, 20)
+		local d = Model.moveCursor({ x = 19, z = 19 }, 5, 5, 20)
+		local e = Model.moveCursor({ x = 5, z = 5 }, 1, 0, 20)
+		return c.x == 0 and c.z == 0 and d.x == 19 and d.z == 19 and e.x == 6 and e.z == 5
+	end)()
+)
+local placeable = Model.placeable(view)
+local ids = {}
+for _, p in ipairs(placeable) do
+	ids[p.Id] = p
+end
+check(
+	"posable : lampes possedees, allee illimitee, rien de non possede, pas d'entree ni de decor d'enclos",
+	ids.lamp ~= nil
+		and ids.lamp.Owned == 2
+		and ids.path_basic ~= nil
+		and ids.path_basic.Unlimited
+		and ids.fountain == nil
+		and ids.gate_gold == nil
+		and ids.tree_acacia == nil
+		and ids.shop_snacks ~= nil
+)
+local gatesList = Model.gates(view, "gate_basic")
+check("entrees : la dodoree possedee est proposee", #gatesList == 1 and gatesList[1].Id == "gate_gold")
+check(
+	"entrees : l'entree posee n'est pas reproposee",
+	#Model.gates(view, "gate_gold") == 1 and Model.gates(view, "gate_gold")[1].Id == "gate_basic"
+)
+check(
+	"enclos non poses listes",
+	#Model.unplaced(viewCut) == 1
+		and #Model.unplaced(view) == 0
+		and #Model.unplaced(Actions.view(
+				(function()
+					local z = ZooState.new(T0)
+					Habitats.unlock(z, "Zebra")
+					return z
+				end)(),
+				{ now = T0 }
+			))
+			== 1
+)
+
+-- boutique
+local shop = Model.shop(view, 100)
+local byId = {}
+for _, r in ipairs(shop) do
+	byId[r.Id] = r
+end
+check("boutique : pas d'objet illimite", byId.path_basic == nil and byId.gate_basic == nil)
+check(
+	"boutique : achat possible avec assez de pieces seulement",
+	byId.lamp.CanBuy == true and byId.fountain.CanBuy == false
+)
+check(
+	"boutique : objets Robux signales et jamais achetables",
+	byId.floor_gold.Robux == true
+		and byId.floor_gold.CanBuy == false
+		and byId.floor_gold.Label:find("R%$") ~= nil
+		and byId.gate_gold.CanBuy == false
+)
+check("boutique : possession affichee", byId.lamp.Owned == 2)
+check(
+	"boutique : pieces invalides = rien d'achetable",
+	(function()
+		for _, r in ipairs(Model.shop(view, 0 / 0)) do
+			if r.CanBuy then
+				return false
+			end
+		end
+		return true
+	end)()
+)
+
+-- calendrier
+local cal = Model.calendar(view, 1000)
+check("calendrier : 30 jours", #cal.Rows == 30 and cal.Cycle == 1 and cal.Today == 1)
+check(
+	"calendrier : jour 1 gratuit et reclamable",
+	cal.Rows[1].Action == "calendarClaim" and cal.Rows[1].Enabled == true and cal.Rows[1].Today == true
+)
+check(
+	"calendrier : jours futurs verrouilles",
+	cal.Rows[2].Action == "none" and cal.Rows[2].Enabled == false and cal.Rows[2].Button == "JOUR 2"
+)
+local later = Actions.view(state, { now = T0 + 7 * 86400 })
+local calLater = Model.calendar(later, 1000)
+check(
+	"calendrier : jour 2 payant en pieces",
+	calLater.Rows[2].Action == "calendarBuy"
+		and calLater.Rows[2].Enabled == true
+		and calLater.Rows[2].Button == "88 pièces"
+)
+check("calendrier : sans pieces, achat grise", Model.calendar(later, 5).Rows[2].Enabled == false)
+check(
+	"calendrier : offre Robux signalee, jamais active",
+	calLater.Rows[6].Action == "none"
+		and calLater.Rows[6].Enabled == false
+		and calLater.Rows[6].Button == "PAYANT R$"
+		and calLater.Rows[6].Note ~= nil
+)
+Actions.handle(state, { action = "calendarClaim", day = 1 }, { coins = 0, now = T0 + 7200, rng = ZooState.rng(1) })
+check(
+	"calendrier : jour reclame = OBTENU",
+	Model.calendar(Actions.view(state, { now = T0 + 7200 }), 0).Rows[1].Button == "OBTENU"
+)
+
+-- coherence : toute action produite par le modele existe cote serveur
+local known = {}
+for _, a in ipairs(Actions.Known) do
+	known[a] = true
+end
+check(
+	"actions du modele connues du serveur",
+	known.calendarClaim and known.calendarBuy and known.collect and known.upgrade and known.buy
+)
+check("onglets : 5", #Model.TABS == 5)
+
+print(("zoouimodel : %d OK, %d echec(s)"):format(passed, failed))
+if failed > 0 then
+	process.exit(1)
+end

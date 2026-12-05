@@ -1,0 +1,287 @@
+-- Visitors : visiteurs du zoo (logique PURE, hasard et horloge injectes par l'appelant, jamais d'horloge client).
+-- Cycle d'un visiteur : arrivee -> billet -> parcours des allees -> arrets devant les habitats atteignables (duree
+-- variable selon l'attractivite, budget, preferences) -> boutiques -> depart avec une satisfaction.
+-- Les revenus sont calcules automatiquement : billets + arrets (habitats visites) + boutiques.
+local ZooData, ZooState, Habitats, Layout, Satisfaction, ZooStats
+if script and script.Parent then
+	ZooData = require(script.Parent:WaitForChild("ZooData"))
+	ZooState = require(script.Parent:WaitForChild("ZooState"))
+	Habitats = require(script.Parent:WaitForChild("Habitats"))
+	Layout = require(script.Parent:WaitForChild("ZooLayout"))
+	Satisfaction = require(script.Parent:WaitForChild("Satisfaction"))
+	ZooStats = require(script.Parent:WaitForChild("ZooStats"))
+else
+	ZooData = require("./ZooData")
+	ZooState = require("./ZooState")
+	Habitats = require("./Habitats")
+	Layout = require("./ZooLayout")
+	Satisfaction = require("./Satisfaction")
+	ZooStats = require("./ZooStats")
+end
+
+local Visitors = {}
+
+Visitors.MAX_RATE = 8 -- visiteurs par minute au maximum
+Visitors.MAX_OFFLINE_MINUTES = 240 -- rattrapage maximal a la reconnexion
+Visitors.STOP_MINUTES = 1.5 -- duree moyenne d'un arret
+Visitors.STOP_FEE_SHARE = 0.5 -- part du revenu/min de l'habitat payee a chaque arret
+Visitors.STAFF_COST_PER_VISITOR = 0.3
+Visitors.DECOR_UPKEEP_PER_ITEM = 0.02 -- par minute
+Visitors.DIRT_PER_VISITOR = 0.002
+Visitors.CLEAN_REGEN_PER_POINT = 0.0005 -- par minute et par point de proprete (poubelles, toilettes)
+Visitors.SAMPLE_VISITS = 12 -- parcours renvoyes au client pour l'animation
+
+-- Attractivite du zoo : habitats ATTEIGNABLES + objets de zoo (entree, fontaines, ...).
+function Visitors.attractiveness(state, reachable)
+	reachable = reachable or Layout.reachablePens(state)
+	local total = 0
+	for id in pairs(reachable) do
+		local h = state.habitats[id]
+		if h then
+			total += Habitats.attractiveness(id, h)
+		end
+	end
+	return total + Layout.summary(state).decorAttract
+end
+
+-- Visiteurs par minute : attractivite, prix du billet (elasticite), reputation.
+function Visitors.arrivalRate(state, attract)
+	local ticketFactor = ZooState.clamp(1.3 - state.ticket / (10 + attract / 10), 0.1, 1.2)
+	local repFactor = 0.6 + 0.8 * ZooState.clamp(state.reputation, 0, 100) / 100
+	return ZooState.clamp((0.25 + attract / 80) * ticketFactor * repFactor, 0, Visitors.MAX_RATE)
+end
+
+-- Duree de visite en minutes : plus le zoo est attractif, plus on reste (bornee).
+function Visitors.baseDuration(attract)
+	return ZooState.clamp(4 + 0.9 * math.sqrt(math.max(attract, 0)), 4, 45)
+end
+
+local function pickType(rng)
+	local total = 0
+	for _, t in ipairs(ZooData.VisitorTypes) do
+		total += t.Weight
+	end
+	local roll = rng() * total
+	for _, t in ipairs(ZooData.VisitorTypes) do
+		roll -= t.Weight
+		if roll <= 0 then
+			return t
+		end
+	end
+	return ZooData.VisitorTypes[#ZooData.VisitorTypes]
+end
+
+-- Cree un visiteur : { type, budget, duration (min) }.
+function Visitors.spawn(state, attract, rng)
+	local t = pickType(rng)
+	local budget = math.floor(t.Budget[1] + rng() * (t.Budget[2] - t.Budget[1]))
+	return { type = t.Id, budget = budget, duration = Visitors.baseDuration(attract) * (0.8 + 0.4 * rng()) }
+end
+
+local function typeOf(id)
+	for _, t in ipairs(ZooData.VisitorTypes) do
+		if t.Id == id then
+			return t
+		end
+	end
+	return ZooData.VisitorTypes[1]
+end
+
+-- Visite complete d'un visiteur.
+-- ctx : { reachable, load = { [species] = arrets ce pas }, satisfaction (0..100), shops = summary.shops, shopCount }
+-- Retourne { paid, ticket, stops = { {species, fee, at} }, shop, satisfaction, minutes, ranOut, blocked, path, enteredZoo }.
+function Visitors.visit(state, visitor, ctx, rng)
+	local rec = { ticket = 0, stopRevenue = 0, shopRevenue = 0, stops = {}, path = {}, blocked = 0, ranOut = false }
+	rec.type = visitor.type
+	local budget = visitor.budget
+	if budget < state.ticket then
+		rec.enteredZoo = false -- billet trop cher pour ce visiteur : il repart sans payer
+		rec.satisfaction = 0
+		rec.minutes = 0
+		return rec
+	end
+	rec.enteredZoo = true
+	budget -= state.ticket
+	rec.ticket = state.ticket
+
+	local vt = typeOf(visitor.type)
+	local candidates = {}
+	for id in pairs(ctx.reachable) do
+		local h = state.habitats[id]
+		local sp = ZooData.SpeciesById[id]
+		if h and sp then
+			local w = Habitats.attractiveness(id, h) * (vt.Likes[sp.Group] or 1)
+			table.insert(candidates, { id = id, w = math.max(w, 0.01) })
+		end
+	end
+	table.sort(candidates, function(a, b)
+		return a.id < b.id -- ordre stable : le tirage ne depend pas de l'ordre de pairs()
+	end)
+	local planned = math.min(#candidates, math.floor(visitor.duration / Visitors.STOP_MINUTES))
+	local clock = 0
+	for _ = 1, planned do
+		local total = 0
+		for _, c in ipairs(candidates) do
+			total += c.w
+		end
+		local roll, idx = rng() * total, #candidates
+		for i, c in ipairs(candidates) do
+			roll -= c.w
+			if roll <= 0 then
+				idx = i
+				break
+			end
+		end
+		local c = table.remove(candidates, idx)
+		local h = state.habitats[c.id]
+		local fee = math.floor(Habitats.income(c.id, h.level) * Visitors.STOP_FEE_SHARE + 0.5)
+		local cap = Habitats.capacity(h.level)
+		table.insert(rec.path, c.id)
+		if (ctx.load[c.id] or 0) >= cap then
+			rec.blocked += 1 -- enclos plein : le visiteur passe son tour
+		elseif budget < fee then
+			rec.ranOut = true
+			break
+		else
+			budget -= fee
+			ctx.load[c.id] = (ctx.load[c.id] or 0) + 1
+			rec.stopRevenue += fee
+			clock += Visitors.STOP_MINUTES
+			table.insert(rec.stops, { species = c.id, fee = fee, at = clock })
+		end
+	end
+	-- boutiques
+	for shopId, count in pairs(ctx.shops) do
+		local shop = ZooData.Shops[shopId]
+		if shop and count > 0 and budget >= shop.Spend then
+			local p = ZooState.clamp(shop.Rate * vt.ShopAffinity * (1 + 0.1 * (count - 1)), 0, 0.95)
+			if rng() < p then
+				budget -= shop.Spend
+				rec.shopRevenue += shop.Spend
+			end
+		end
+	end
+	rec.minutes = math.max(clock, 1)
+	-- satisfaction du visiteur : note du zoo +- bruit, malus (budget epuise, enclos pleins)
+	local sat = ctx.satisfaction + (rng() - 0.5) * 20
+	if rec.ranOut then
+		sat -= 8
+	end
+	sat -= 3 * rec.blocked
+	if #rec.stops == 0 then
+		sat -= 15
+	end
+	rec.satisfaction = ZooState.clamp(sat, 0, 100)
+	rec.paid = rec.ticket + rec.stopRevenue + rec.shopRevenue
+	return rec
+end
+
+-- Depenses par minute : entretien des habitats + decorations. (Personnel : par visiteur, compte a part.)
+function Visitors.upkeepPerMinute(state)
+	return Habitats.upkeepPerMinute(state) + Visitors.DECOR_UPKEEP_PER_ITEM * #state.layout.items
+end
+
+-- Fait avancer le zoo jusqu'a `now` (horloge serveur). Traite des minutes entieres, au plus MAX_OFFLINE_MINUTES.
+-- Retourne un resume { minutes, visitors, revenue, expenses, samples = { visites pour l'animation client }, active }.
+function Visitors.advance(state, now, rng)
+	local summary = { minutes = 0, visitors = 0, revenue = 0, expenses = 0, samples = {}, active = 0 }
+	if not ZooState.isNumber(now) then
+		return summary
+	end
+	if now < state.lastTick then
+		state.lastTick = now -- horloge qui recule : on recale sans rien creer
+		return summary
+	end
+	local minutes = math.min(math.floor((now - state.lastTick) / 60), Visitors.MAX_OFFLINE_MINUTES)
+	if (now - state.lastTick) / 60 > Visitors.MAX_OFFLINE_MINUTES then
+		state.lastTick = now - Visitors.MAX_OFFLINE_MINUTES * 60 -- le surplus d'absence ne rapporte rien
+	end
+	if minutes < 1 then
+		return summary
+	end
+	local reachable = Layout.reachablePens(state)
+	local layoutSummary = Layout.summary(state)
+	local activeAt = {}
+	local sat = Satisfaction.compute(state)
+	for step = 1, minutes do
+		local t = state.lastTick + step * 60
+		local attract = Visitors.attractiveness(state, reachable)
+		local rate = Visitors.arrivalRate(state, attract)
+		local arrivals = math.floor(rate)
+		if rng() < rate - arrivals then
+			arrivals += 1
+		end
+		local load = {}
+		local delta =
+			{ visitors = 0, revenue = 0, tickets = 0, stops = 0, shops = 0, satSum = 0, satN = 0, visits = {} }
+		for _ = 1, arrivals do
+			local v = Visitors.spawn(state, attract, rng)
+			local rec = Visitors.visit(
+				state,
+				v,
+				{ reachable = reachable, load = load, satisfaction = sat.score, shops = layoutSummary.shops },
+				rng
+			)
+			if rec.enteredZoo then
+				delta.visitors += 1
+				delta.tickets += rec.ticket
+				delta.stops += rec.stopRevenue
+				delta.shops += rec.shopRevenue
+				delta.revenue += rec.paid
+				delta.satSum += rec.satisfaction
+				delta.satN += 1
+				for _, stop in ipairs(rec.stops) do
+					delta.visits[stop.species] = (delta.visits[stop.species] or 0) + 1
+				end
+				table.insert(activeAt, t + rec.minutes * 60)
+				if #summary.samples < Visitors.SAMPLE_VISITS then
+					table.insert(summary.samples, {
+						type = rec.type,
+						arrive = t,
+						path = rec.path,
+						stops = rec.stops,
+						satisfaction = rec.satisfaction,
+					})
+				end
+				-- proprete : salissure par visiteur
+				state.clean = ZooState.clamp(state.clean - Visitors.DIRT_PER_VISITOR, 0, 1)
+			end
+		end
+		-- depenses du pas : entretien + personnel
+		local expenses = Visitors.upkeepPerMinute(state) + Visitors.STAFF_COST_PER_VISITOR * delta.visitors
+		delta.expenses = expenses
+		state.clean = ZooState.clamp(state.clean + Visitors.CLEAN_REGEN_PER_POINT * layoutSummary.clean, 0, 1)
+		state.cash = ZooState.clamp(state.cash + delta.revenue - expenses, 0, ZooState.MAX_CASH)
+		if delta.satN > 0 then
+			state.reputation =
+				ZooState.clamp(state.reputation + (delta.satSum / delta.satN - state.reputation) * 0.05, 0, 100)
+		end
+		ZooStats.record(state, ZooState.dayKey(t), delta)
+		summary.visitors += delta.visitors
+		summary.revenue += delta.revenue
+		summary.expenses += expenses
+	end
+	summary.minutes = minutes
+	state.lastTick += minutes * 60
+	-- visiteurs presents : ceux dont le depart est apres `now`
+	local present = 0
+	for _, leave in ipairs(activeAt) do
+		if leave > now then
+			present += 1
+		end
+	end
+	summary.active = present
+	return summary
+end
+
+-- Encaisse la caisse du zoo : retourne le nombre de pieces entieres gagnees (reste fractionnaire conserve).
+function Visitors.collect(state, room)
+	local whole = math.floor(state.cash)
+	if room ~= nil then
+		whole = math.min(whole, math.max(0, math.floor(room))) -- jamais plus que la place restante dans le portefeuille
+	end
+	state.cash -= whole
+	return whole
+end
+
+return Visitors

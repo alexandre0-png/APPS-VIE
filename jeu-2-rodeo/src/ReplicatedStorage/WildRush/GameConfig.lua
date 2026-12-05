@@ -139,9 +139,9 @@ local GameConfig = {
 		RunawayTime = 1.6, -- l'ancienne monture continue sa course puis disparait
 	},
 
-	-- Mises en pause (cahier de progression, section 7) : le zoo-bateau et ses zones payantes ne sont pas joues.
-	-- Le code reste en place pour la reintegration. Passer a false pour le reactiver.
-	Pause = { Zoo = false }, -- zoo reactive (decision de l'utilisateur, 2026-12-05)
+	-- Mises en pause (cahier de progression, section 7). Le zoo a ete REACTIVE par l'utilisateur le 2026-12-05 : zoo evolutif
+	-- (habitats, visiteurs, satisfaction, construction, calendrier) et zoo-bateau. Passer a true remet le zoo en pause.
+	Pause = { Zoo = false },
 
 	Capacity = {}, -- coffre trouve grace a une capacite ChestChance
 
@@ -219,6 +219,8 @@ local GameConfig = {
 	Save = {
 		StoreName = "WildRush_PlayerData_V2",
 		LegacyStoreName = "WildRush_PlayerData_V1",
+		ZooStoreName = "WildRush_Zoo_V1", -- zoo evolutif : cle separee (volume, versionnage et fusion propres)
+		ZooTickInterval = 20, -- secondes entre deux avances des visiteurs
 		Attempts = 5,
 		BaseDelay = 1,
 		MaxDelay = 16,

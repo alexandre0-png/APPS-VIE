@@ -567,6 +567,8 @@ end
 
 local GameConfigModule = fakeRequire(WildRushFolder:FindFirstChild("GameConfig"))
 GameConfigModule.Boss.FirstDistance = 1e9 -- boss desactive par defaut ; un scenario dedie l'active
+local SHIPPED_ZOO_PAUSE = GameConfigModule.Pause.Zoo
+GameConfigModule.Pause.Zoo = true -- scenarios de course herites : sans bateau (le zoo-bateau est teste aux scenarios 6e et 6h)
 
 -- DEMARRAGE DU SERVEUR -------------------------------------------------------------------------------------
 
@@ -829,10 +831,11 @@ local coinsBefore = lastProgress(alice).Coins
 fire(Remotes.ZooUpgrade, alice, "Buffalo")
 advance(0.5)
 local afterFail = lastProgress(alice)
-if coinsBefore < 200 then
+local BUFFALO_L2 = 150 -- Habitats.upgradeCost("Buffalo", 2) : classe Common x ile 1 x niveau 2
+if coinsBefore < BUFFALO_L2 then
 	check("amelioration refusee faute de pieces", afterFail.Coins == coinsBefore and afterFail.Zoo.Buffalo.Level == 1)
 else
-	check("amelioration payee : -200 pieces, niveau 2", afterFail.Coins == coinsBefore - 200 and afterFail.Zoo.Buffalo.Level == 2)
+	check("amelioration payee : -150 pieces, niveau 2", afterFail.Coins == coinsBefore - BUFFALO_L2 and afterFail.Zoo.Buffalo.Level == 2)
 	local habitatMission
 	for _, m in ipairs(afterFail.Missions) do
 		if m.id == "p_habitat" then
@@ -1068,6 +1071,11 @@ do
 	fxInst.Parent = scriptsFolder
 	sources[fxInst] = ROOT .. "StarterPlayer/StarterPlayerScripts/FlightFX.lua"
 	contents[sources[fxInst]] = fs.readFile(sources[fxInst])
+	local zooUiInst = Inst.new("ModuleScript")
+	zooUiInst.Name = "ZooUI"
+	zooUiInst.Parent = scriptsFolder
+	sources[zooUiInst] = ROOT .. "StarterPlayer/StarterPlayerScripts/ZooUI.lua"
+	contents[sources[zooUiInst]] = fs.readFile(sources[zooUiInst])
 	rawget(Players, "_ext").LocalPlayer = alice
 	workspace.CurrentCamera.CFrame = roblox.CFrame.new(0, 10, 10)
 	workspace.CurrentCamera.FieldOfView = 70
@@ -1288,6 +1296,122 @@ do
 		gui:FindFirstChild("Panel"):FindFirstChild("Close").Activated:Fire()
 		advance(0.1)
 		check("client : fermeture du panneau", panel.Visible == false)
+		-- INTERFACE DU ZOO EVOLUTIF : la vraie interface du client rejoue une vraie vue construite par les modules purs
+		do
+			local ZState = require("../src/ReplicatedStorage/WildRush/ZooState")
+			local ZHab = require("../src/ReplicatedStorage/WildRush/Habitats")
+			local ZLay = require("../src/ReplicatedStorage/WildRush/ZooLayout")
+			local ZVis = require("../src/ReplicatedStorage/WildRush/Visitors")
+			local ZAct = require("../src/ReplicatedStorage/WildRush/ZooActions")
+			local t0 = 1700000000
+			local zs = ZState.new(t0)
+			for _, id in ipairs({ "Buffalo", "Zebra", "Lion" }) do
+				ZHab.unlock(zs, id)
+			end
+			ZLay.autoPlaceAll(zs)
+			zs.inventory.lamp, zs.inventory.tree_acacia = 2, 1
+			ZVis.advance(zs, t0 + 3600, ZState.rng(9))
+			local zview = ZAct.view(zs, { now = t0 + 8 * 86400, active = 3 })
+			local zRemote = Remotes.ZooAction
+			local zlog = rawget(zRemote, "_firedServer")
+			local function lastZoo()
+				return zlog[#zlog] and zlog[#zlog][1]
+			end
+			UpdateRemote.OnClientEvent:Fire("Progress", { Coins = 100000, Gems = 0, Zoo = {}, Missions = {}, Variants = {}, BossUnlocked = false, BossOwned = 0, BossNeeded = 7 })
+			advance(0.1)
+			gui:FindFirstChild("ZooButton").Activated:Fire()
+			advance(0.1)
+			local openedZoo = false
+			for _, d in ipairs(panel:GetDescendants()) do
+				if d.ClassName == "TextButton" and d.Text == "OUVRIR" then
+					d.Activated:Fire()
+					openedZoo = true
+					break
+				end
+			end
+			advance(0.1)
+			local zroot = gui:FindFirstChild("ZooRoot")
+			check("zoo ui : le bouton OUVRIR ouvre l'interface du zoo", openedZoo and zroot ~= nil and zroot.Visible == true and panel.Visible == false)
+			check("zoo ui : ouverture = demande de vue au serveur", lastZoo() ~= nil and lastZoo().action == "view")
+			local function find(text, root)
+				for _, d in ipairs((root or zroot):GetDescendants()) do
+					if d.ClassName == "TextButton" and d.Text:find(text, 1, true) then
+						return d
+					end
+				end
+				return nil
+			end
+			local function click(text)
+				local b = find(text)
+				if b then
+					b.Activated:Fire()
+					advance(0.25) -- cadence minimale du client entre deux actions
+					return true
+				end
+				return false
+			end
+			UpdateRemote.OnClientEvent:Fire("ZooView", zview)
+			advance(0.1)
+			check("zoo ui : onglet ZOO, 5 onglets", find("ENCAISSER") ~= nil and zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_calendar") ~= nil and zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_menu") ~= nil)
+			check("zoo ui : solde affiche", zroot:FindFirstChild("Coins").Text:find("100 000") ~= nil)
+			check("zoo ui : ENCAISSER envoie { action = collect } sans montant", click("ENCAISSER") and lastZoo().action == "collect" and next(lastZoo(), nil) ~= nil and lastZoo().gained == nil and lastZoo().amount == nil)
+			check("zoo ui : billet +1 envoie un prix entier valide", click("+1") and lastZoo().action == "setTicket" and lastZoo().price == zview.Ticket + 1)
+			-- habitats
+			zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_habitats").Activated:Fire()
+			advance(0.1)
+			check("zoo ui : habitats listes avec bouton AMELIORER", find("AMÉLIORER") ~= nil)
+			check("zoo ui : AMELIORER envoie l'espece seulement", click("AMÉLIORER") and lastZoo().action == "upgrade" and lastZoo().species == "Buffalo" and lastZoo().cost == nil and lastZoo().level == nil)
+			check("zoo ui : DECORER ouvre le detail", click("DÉCORER") and find("RETOUR") ~= nil and find("POSER") ~= nil)
+			check("zoo ui : POSER decoration envoie espece et objet", click("POSER") and lastZoo().action == "decorate" and lastZoo().species == "Buffalo" and lastZoo().item == "tree_acacia")
+			click("RETOUR")
+			-- construire
+			zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_build").Activated:Fire()
+			advance(0.1)
+			local map = zroot:FindFirstChild("Content"):FindFirstChild("MapHolder"):FindFirstChild("Map")
+			check("zoo ui : carte du zoo avec les objets et le curseur", map ~= nil and map:FindFirstChild("Cursor") ~= nil and #map:GetChildren() >= #zview.Layout.Items + 1)
+			check("zoo ui : CHOISIR puis POSER ICI envoie une pose a la case du curseur", click("CHOISIR") and click("POSER ICI") and lastZoo().action == "place" and type(lastZoo().x) == "number" and type(lastZoo().z) == "number" and lastZoo().item ~= nil)
+			local penButton
+			for _, c in ipairs(map:GetChildren()) do
+				if c.ClassName == "TextButton" and c.Text ~= "" then
+					penButton = c
+					break
+				end
+			end
+			check("zoo ui : un enclos de la carte est selectionnable", penButton ~= nil)
+			if penButton then
+				penButton.Activated:Fire()
+				advance(0.1)
+				check("zoo ui : objet selectionne = DEPLACER, TOURNER, RETIRER", find("DÉPLACER ICI") ~= nil and click("TOURNER") and lastZoo().action == "rotate" and type(lastZoo().uid) == "number")
+				check("zoo ui : RETIRER envoie l'identifiant", click("RETIRER") and lastZoo().action == "remove")
+			end
+			-- boutique
+			zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_shop").Activated:Fire()
+			advance(0.1)
+			check("zoo ui : boutique, ACHETER envoie objet et quantite 1", click("ACHETER") and lastZoo().action == "buy" and lastZoo().qty == 1 and type(lastZoo().item) == "string" and lastZoo().price == nil)
+			check("zoo ui : objets Robux signales et non cliquables", find("R$ BIENTÔT") ~= nil and find("R$ BIENTÔT").AutoButtonColor == false)
+			-- calendrier
+			zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_calendar").Activated:Fire()
+			advance(0.1)
+			check("zoo ui : calendrier, GRATUIT reclame le jour 1", click("GRATUIT") and lastZoo().action == "calendarClaim" and lastZoo().day == 1)
+			check("zoo ui : 30 jours listes", find("JOUR 10") ~= nil and find("PAYANT R$") ~= nil)
+			-- retour serveur
+			UpdateRemote.OnClientEvent:Fire("ZooResult", { Action = "upgrade", Ok = false, Reason = "not_enough_coins" })
+			advance(0.05)
+			check("zoo ui : message d'erreur en francais", zroot:FindFirstChild("Message").Text == "Pièces insuffisantes.")
+			UpdateRemote.OnClientEvent:Fire("ZooView", { Failed = true })
+			advance(0.05)
+			check("zoo ui : sauvegarde indisponible = actions desactivees", find("ENCAISSER") == nil and find("ACHETER") == nil)
+			UpdateRemote.OnClientEvent:Fire("ZooView", zview)
+			-- rafraichissement periodique
+			local before = #zlog
+			advance(9)
+			check("zoo ui : rafraichissement periodique de la vue", #zlog > before and lastZoo().action == "view")
+			zroot:FindFirstChild("Close").Activated:Fire()
+			advance(0.1)
+			local afterClose = #zlog
+			advance(10)
+			check("zoo ui : fermee, plus aucune requete", zroot.Visible == false and #zlog == afterClose)
+		end
 		check("client : aucune erreur d'interface", #warnings == before)
 	end
 end
@@ -1386,7 +1510,7 @@ do
 		local all = events(player, "Hub")
 		return all[#all] and all[#all][3]
 	end
-	GameConfigModule.Pause.Zoo = false -- zoo en pause par defaut : ce scenario teste le zoo-bateau mis en pause levee
+	GameConfigModule.Pause.Zoo = false -- les scenarios herites tournent sans bateau ; celui-ci teste le zoo-bateau actif
 	seedHub(9009, 500, 3)
 	local hal2 = join(9009, "Ivo")
 	advance(1.5)
@@ -1491,7 +1615,8 @@ end
 -- SCENARIO 6g : zoo en pause (par defaut) : pas de bateau, pas de zone, retour sur le depart ----------------------
 
 do
-	check("pause : scenario zoo en pause (forcee par le test)", GameConfigModule.Pause.Zoo == true)
+	check("zoo reactive par defaut (Pause.Zoo = false dans GameConfig)", SHIPPED_ZOO_PAUSE == false)
+	check("pause : le drapeau reste un interrupteur (force a true ici)", GameConfigModule.Pause.Zoo == true)
 	local pz = join(9950, "Pausa")
 	advance(1.5)
 	check("pause : pas de bateau au lancement", #events(pz, "Hub") == 0)
@@ -1511,6 +1636,208 @@ do
 	advance(0.3)
 	local lp = lastProgress(pz)
 	check("progression V2 : niveau 1 et objectifs envoyes au client", lp ~= nil and lp.Level ~= nil and lp.Level.Id == 1 and lp.Level.Objectives[1].Kind == "Explorations" and lp.Level.Objectives[1].Target == 3)
+end
+
+-- SCENARIO 6h : zoo evolutif (chargement, actions, requetes hostiles, sauvegarde, panne DataStore) -----------------------
+
+do
+	local ZOO_STORE = "WildRush_Zoo_V1"
+	local PROFILE_STORE = "WildRush_PlayerData_V2"
+	dsData[ZOO_STORE] = dsData[ZOO_STORE] or {}
+	dsData[PROFILE_STORE] = dsData[PROFILE_STORE] or {}
+	local function zview(player)
+		local all = events(player, "ZooView")
+		return all[#all] and all[#all][3]
+	end
+	local function zresult(player)
+		local all = events(player, "ZooResult")
+		return all[#all] and all[#all][3]
+	end
+	local function coinsOf(player)
+		fire(Remotes.ProgressRequest, player)
+		advance(0.4)
+		return lastProgress(player).Coins
+	end
+
+	check("Remote ZooAction cree", Remotes:FindFirstChild("ZooAction") ~= nil)
+	-- profil et zoo existants : un habitat Zebra niveau 2, deux lampes, 100 pieces en caisse, derniere avance a l'epoque 0
+	dsData[PROFILE_STORE]["Player_9960"] = {
+		Version = 2,
+		Coins = 5000,
+		Discovered = { "Buffalo", "Lion" },
+		BestDistance = 0,
+		ZoneUnlocked = { "Savanna" },
+		Variants = { "Buffalo_Base" },
+		HubZones = { "Savanna" },
+	}
+	dsData[ZOO_STORE]["Zoo_9960"] = {
+		version = 1,
+		habitats = { Zebra = { level = 2, decor = {}, style = "safari" } },
+		inventory = { lamp = 2 },
+		cash = 100,
+		lastTick = 1700000000 - 3600,
+		ticket = 7,
+	}
+	local zed = join(9960, "Zed")
+	advance(2)
+	fire(Remotes.ZooAction, zed, { action = "view" })
+	advance(0.3)
+	local v = zview(zed)
+	check("zoo : vue envoyee au client", v ~= nil and v.Menu ~= nil and v.Habitats ~= nil and v.Layout ~= nil and v.Calendar ~= nil)
+	if v then
+		check("zoo : habitat sauvegarde retrouve (Zebra niveau 2)", v.Habitats.Zebra ~= nil and v.Habitats.Zebra.Niveau == 2)
+		check("zoo : especes decouvertes = habitats (Buffalo, Lion) + animaux de depart", v.Habitats.Buffalo ~= nil and v.Habitats.Lion ~= nil and v.Habitats.Giraffe ~= nil)
+		check("zoo : un enclos place par habitat, tous accessibles", v.Accessibility == 1 and v.Habitats.Lion.Placed == true and v.Habitats.Lion.Reachable == true)
+		check("zoo : rattrapage hors ligne (visiteurs deja passes, historique)", v.Menu.Totals.Visitors > 0 and v.Menu.Cash >= 100)
+		check("zoo : billet et inventaire repris", v.Ticket == 7 and v.Inventory.lamp == 2)
+		check("zoo : menu complet", v.Menu.Series7 ~= nil and #v.Menu.Series30 == 30 and v.Menu.Satisfaction ~= nil)
+	end
+
+	-- amelioration : prix serveur ; champs client ignores
+	local coins0 = coinsOf(zed)
+	advance(0.3)
+	fire(Remotes.ZooAction, zed, { action = "upgrade", species = "Lion", cost = 1, coins = 1e9, level = 5 })
+	advance(0.3)
+	local r = zresult(zed)
+	check("zoo : amelioration acceptee (prix serveur 900)", r ~= nil and r.Ok == true and r.Cost == 900 and coinsOf(zed) == coins0 - 900)
+	check("zoo : habitat Lion niveau 2 dans la vue", zview(zed).Habitats.Lion.Niveau == 2)
+	-- ancien remote ZooUpgrade redirige vers le zoo evolutif
+	advance(0.3)
+	local coins1 = coinsOf(zed)
+	fire(Remotes.ZooUpgrade, zed, "Buffalo")
+	advance(0.4)
+	check("zoo : ZooUpgrade (ancienne interface) passe par le zoo evolutif", zview(zed).Habitats.Buffalo.Niveau == 2 and coinsOf(zed) == coins1 - 150)
+
+	-- construction : poser, deplacer, tourner, supprimer
+	advance(0.3)
+	fire(Remotes.ZooAction, zed, { action = "place", item = "lamp", x = 10, z = 12, r = 0 })
+	advance(0.3)
+	local placed = zresult(zed)
+	check("zoo : pose d'une lampe", placed ~= nil and placed.Ok == true and placed.Uid ~= nil)
+	local function hasLamp()
+		for _, it in ipairs(zview(zed).Layout.Items) do
+			if it.id == "lamp" then
+				return it
+			end
+		end
+	end
+	check("zoo : la lampe est dans le plan", hasLamp() ~= nil and zview(zed).Inventory.lamp == 1)
+	advance(0.3)
+	fire(Remotes.ZooAction, zed, { action = "move", uid = placed.Uid, x = 11, z = 12 })
+	advance(0.3)
+	check("zoo : deplacement", hasLamp() ~= nil and hasLamp().x == 11)
+	advance(0.3)
+	fire(Remotes.ZooAction, zed, { action = "remove", uid = placed.Uid })
+	advance(0.3)
+	check("zoo : suppression rend l'objet a l'inventaire", hasLamp() == nil and zview(zed).Inventory.lamp == 2)
+	advance(0.3)
+	fire(Remotes.ZooAction, zed, { action = "place", item = "lamp", x = 12, z = 12, r = 0 })
+	advance(0.3)
+
+	-- requetes hostiles : aucune erreur, aucune piece perdue ni gagnee
+	local coins2 = coinsOf(zed)
+	for _, bad in ipairs({ "x", 0 / 0, math.huge, true, {}, { action = 5 }, { action = "giveCoins", amount = 1e9 }, { action = "place", item = "lamp", x = 0 / 0, z = 1e308 }, { action = "setTicket", price = -5 }, { action = "buy", item = "fountain", qty = 1e9 }, { action = "calendarBuy", day = 6 }, { action = "upgrade", species = "../Coins" } }) do
+		advance(0.2)
+		fire(Remotes.ZooAction, zed, bad)
+	end
+	advance(0.5)
+	check("zoo : requetes hostiles sans erreur", (function()
+		for _, w in ipairs(warnings) do
+			if w:find("ERREUR THREAD") or w:find("erreur de course") then
+				return false
+			end
+		end
+		return true
+	end)())
+	check("zoo : requetes hostiles, pieces inchangees", coinsOf(zed) == coins2)
+	-- spam : cadence limitee
+	local before = #events(zed, "ZooResult")
+	for _ = 1, 30 do
+		fire(Remotes.ZooAction, zed, { action = "setTicket", price = 9 })
+	end
+	advance(0.3)
+	check("zoo : spam limite (cadence)", #events(zed, "ZooResult") - before <= 3)
+
+	-- visiteurs : le temps passe, la caisse monte, la collecte verse au profil
+	advance(0.3)
+	fire(Remotes.ZooAction, zed, { action = "collect" })
+	advance(0.3)
+	local coins3 = coinsOf(zed)
+	advance(130)
+	fire(Remotes.ZooAction, zed, { action = "collect", gained = 1e9 })
+	advance(0.4)
+	local rc = zresult(zed)
+	check("zoo : collecte, gain calcule par le serveur", rc ~= nil and rc.Ok == true and rc.Gained ~= nil and rc.Gained > 0 and rc.Gained < 1e6 and coinsOf(zed) == coins3 + rc.Gained)
+
+	-- sauvegarde a la deconnexion
+	leave(zed)
+	advance(3)
+	local savedZoo = dsData[ZOO_STORE]["Zoo_9960"]
+	check("zoo : sauvegarde ecrite a la deconnexion", savedZoo ~= nil and savedZoo.version == 1)
+	if savedZoo then
+		check("zoo : niveaux et inventaire sauvegardes", savedZoo.habitats.Lion ~= nil and savedZoo.habitats.Lion.level == 2 and savedZoo.habitats.Zebra.level == 2 and savedZoo.habitats.Buffalo.level == 2)
+		check("zoo : plan sauvegarde (lampe posee, enclos)", (function()
+			local lamp, pens = false, 0
+			for _, it in ipairs(savedZoo.layout.items) do
+				if it.id == "lamp" then
+					lamp = true
+				elseif it.id == "pen" then
+					pens += 1
+				end
+			end
+			return lamp and pens >= 4
+		end)())
+		check("zoo : historique des visiteurs sauvegarde", savedZoo.stats.totals.visitors > 0 and next(savedZoo.stats.days) ~= nil)
+		check("zoo : aucun identifiant de produit ni de pass dans la sauvegarde", (function()
+			local s = tostring(next(savedZoo.robuxGrants))
+			return next(savedZoo.robuxGrants) == nil and s == "nil"
+		end)())
+	end
+	-- reconnexion : tout est retrouve
+	local zed2 = join(9960, "Zed")
+	advance(2)
+	fire(Remotes.ZooAction, zed2, { action = "view" })
+	advance(0.3)
+	local v2 = zview(zed2)
+	check("zoo : reconnexion, habitats et plan retrouves", v2 ~= nil and v2.Habitats.Lion.Niveau == 2 and v2.Accessibility == 1 and (function()
+		for _, it in ipairs(v2.Layout.Items) do
+			if it.id == "lamp" then
+				return true
+			end
+		end
+		return false
+	end)())
+	leave(zed2)
+	advance(2)
+
+	-- DataStore en panne au chargement : zoo en echec, JAMAIS ecrit, joueur informe
+	dsData[PROFILE_STORE]["Player_9961"] = { Version = 2, Coins = 777, Discovered = { "Buffalo" }, BestDistance = 0, ZoneUnlocked = { "Savanna" }, Variants = { "Buffalo_Base" }, HubZones = { "Savanna" } }
+	local writes0 = dsWrites
+	dsFail = true
+	local yan = join(9961, "Yan")
+	advance(60)
+	dsFail = false
+	advance(0.5)
+	local yanCoins = coinsOf(yan)
+	fire(Remotes.ZooAction, yan, { action = "buy", item = "lamp", qty = 1 })
+	advance(0.4)
+	local failed = zresult(yan)
+	check("zoo en echec de chargement : action refusee (save_unavailable)", failed ~= nil and failed.Ok == false and failed.Reason == "save_unavailable")
+	check("zoo en echec : pieces intactes", coinsOf(yan) == yanCoins)
+	leave(yan)
+	advance(3)
+	check("zoo en echec : aucune ecriture du zoo", dsData[ZOO_STORE]["Zoo_9961"] == nil)
+	local _ = writes0
+	-- zoo de version future : jamais reecrit
+	dsData[PROFILE_STORE]["Player_9962"] = { Version = 2, Coins = 10, Discovered = { "Buffalo" }, BestDistance = 0, ZoneUnlocked = { "Savanna" }, Variants = { "Buffalo_Base" }, HubZones = { "Savanna" } }
+	dsData[ZOO_STORE]["Zoo_9962"] = { version = 99, habitats = { Lion = { level = 5 } }, secret = "futur" }
+	local fut = join(9962, "Fut")
+	advance(2)
+	fire(Remotes.ZooAction, fut, { action = "buy", item = "lamp", qty = 1 })
+	advance(0.4)
+	leave(fut)
+	advance(3)
+	check("zoo de version future : refuse et jamais reecrit", zresult(fut) ~= nil and zresult(fut).Ok == false and dsData[ZOO_STORE]["Zoo_9962"].version == 99 and dsData[ZOO_STORE]["Zoo_9962"].secret == "futur")
 end
 
 -- SCENARIO 7 : arguments hostiles -----------------------------------------------------------------------------------

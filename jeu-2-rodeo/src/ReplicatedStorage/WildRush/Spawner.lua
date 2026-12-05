@@ -126,6 +126,39 @@ local function blocked(obstacles, animals, segment, lane, dist): boolean
 	return false
 end
 
+-- Choix d'une espece dans la liste d'une rarete. Sans multiplicateurs (cas normal), tirage uniforme IDENTIQUE a l'ancien
+-- (meme consommation du rng : les plans existants ne changent pas). Avec multiplicateurs { [espece] = poids >= 1 }, tirage pondere ;
+-- les poids sont bornes a [1, 2] : un bonus de zoo augmente une chance, il ne garantit jamais une apparition.
+function Spawner.pickSpecies(rng, list, multipliers)
+	local weighted = false
+	if type(multipliers) == "table" then
+		for _, name in ipairs(list) do
+			local m = multipliers[name]
+			if type(m) == "number" and m > 1 then
+				weighted = true
+			end
+		end
+	end
+	if not weighted then
+		return list[rng:NextInteger(1, #list)]
+	end
+	local total, weights = 0, {}
+	for i, name in ipairs(list) do
+		local m = multipliers[name]
+		local w = (type(m) == "number" and m == m) and math.min(math.max(m, 1), 2) or 1
+		weights[i] = w
+		total += w
+	end
+	local x = rng:NextNumber() * total
+	for i, name in ipairs(list) do
+		x -= weights[i]
+		if x < 0 then
+			return name
+		end
+	end
+	return list[#list]
+end
+
 -- Graine propre a chaque segment : le generateur de piste est infini et peut produire les segments dans n'importe quel ordre.
 local function segmentSeed(runSeed: number, seg: number): number
 	return (math.floor(runSeed) % MOD) * 1000003 + seg * 7919 + 1
@@ -155,7 +188,7 @@ function Spawner.planSegment(islandId: string, runSeed: number, seg: number, cat
 		local rarity = pickRarity(rng, by, not hasHigh)
 		if rarity then
 			local list = by[rarity]
-			local species = list[rng:NextInteger(1, #list)]
+			local species = Spawner.pickSpecies(rng, list, geom.WeightMultipliers)
 			for _ = 1, CONFIG.PlacementTries do
 				local lane = rng:NextInteger(1, laneCount)
 				local dist = margin + rng:NextNumber() * (L - 2 * margin)

@@ -34,6 +34,7 @@ do
 	end
 end
 local Progress = require(Services:WaitForChild("Progress"))
+local ZooService = require(Services:WaitForChild("ZooService"))
 local Hub = require(WildRush:WaitForChild("Hub"))
 local Capacity = require(WildRush:WaitForChild("Capacity"))
 local BoatFactory = require(Services:WaitForChild("BoatFactory"))
@@ -74,6 +75,17 @@ local AlbumRemote = createRemote("Album")
 
 Progress.init(function(player, action, payload)
 	UpdateRemote:FireClient(player, action, payload)
+end)
+ZooService.init(function(player, action, payload)
+	UpdateRemote:FireClient(player, action, payload)
+end)
+
+-- Zoo evolutif : un seul point d'entree ; le client envoie { action, identifiants, cases }, jamais un montant ni un temps.
+local ZooActionRemote = createRemote("ZooAction")
+ZooActionRemote.OnServerEvent:Connect(function(player, request)
+	if type(request) == "table" then
+		ZooService.handle(player, request)
+	end
 end)
 
 ZooUpgradeRemote.OnServerEvent:Connect(function(player, species)
@@ -1031,7 +1043,7 @@ local function startRun(player, mode)
 	local bossMission = mode == "Boss" and Variants.bossUnlocked(data.Variants, "Buffalo", GameConfig)
 	run.BossMission = bossMission
 	run.Track:SetContext(data.Variants, data.BestDistance)
-	run.Track:Reset(os.time() + player.UserId + run.Runs * 977)
+	run.Track:Reset(os.time() + player.UserId + run.Runs * 977, ZooService.spawnWeights(player))
 	run.X, run.Z, run.Vel, run.Dir = 0, 0, 0, 0
 	run.Distance, run.CoinsRun, run.Captures, run.DistReported = 0, 0, 0, 0
 	run.MountSet, run.Swaps = {}, 0
@@ -1173,6 +1185,11 @@ local function onPlayerAdded(player)
 		local profile = DataService.get(player)
 		if profile and runs[player] and player.Parent == Players then
 			Progress.attach(player)
+			local attached, attachErr = pcall(ZooService.attach, player)
+			if not attached then
+				warn("[WildRush] attache du zoo en erreur : " .. tostring(attachErr))
+				ZooService.markFailed(player)
+			end
 				markHubDirty(player)
 				if runs[player] and runs[player].InHub and not GameConfig.Pause.Zoo then
 					enterHub(player)
@@ -1207,14 +1224,29 @@ Players.PlayerRemoving:Connect(function(player)
 			model:Destroy()
 		end
 	end
+	ZooService.flush(player) -- zoo d'abord : un encaissement en cours credite le profil avant son ecriture
 	DataService.flush(player)
 	Progress.release(player)
+	ZooService.release(player)
 		destroyHub(player)
 	DataService.release(player)
 end)
 
 game:BindToClose(function()
-	DataService.flushAll()
+	-- profil et zoo en parallele : la limite de fermeture de Roblox (30 s) est partagee
+	local pending = 2
+	task.spawn(function()
+		DataService.flushAll()
+		pending -= 1
+	end)
+	task.spawn(function()
+		ZooService.flushAll()
+		pending -= 1
+	end)
+	local deadline = os.clock() + 27
+	while pending > 0 and os.clock() < deadline do
+		task.wait(0.1)
+	end
 end)
 
 print("WILD RUSH SERVER READY")

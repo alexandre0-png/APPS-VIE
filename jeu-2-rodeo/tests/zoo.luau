@@ -26,7 +26,10 @@ local s = Zoo.newState()
 local r = Zoo.upgrade(s, "Tiger", 1e9, 0)
 check("verrouillé : refus", r.ok == false and r.reason == "locked" and r.coins == 1e9)
 check("verrouillé : aucun habitat créé", next(s.habitats) == nil)
-check("espèce inconnue refusée", Zoo.unlock(s, "Dragon", 0) == false and Zoo.upgrade(s, "Dragon", 1e9, 0).reason == "unknown_species")
+check(
+	"espèce inconnue refusée",
+	Zoo.unlock(s, "Dragon", 0) == false and Zoo.upgrade(s, "Dragon", 1e9, 0).reason == "unknown_species"
+)
 check("espèce non-string refusée", Zoo.upgrade(s, {}, 1e9, 0).reason == "unknown_species")
 check("unlock temps NaN refusé", Zoo.unlock(s, "Zebra", 0 / 0) == false)
 
@@ -34,20 +37,29 @@ check("unlock temps NaN refusé", Zoo.unlock(s, "Zebra", 0 / 0) == false)
 check("unlock ok", Zoo.unlock(s, "Zebra", 100) == true)
 s.habitats.Zebra.stored = 5
 Zoo.unlock(s, "Zebra", 999)
-check("unlock idempotent (ne réinitialise pas)", s.habitats.Zebra.level == 1 and s.habitats.Zebra.stored == 5 and s.habitats.Zebra.lastTick == 100)
+check(
+	"unlock idempotent (ne réinitialise pas)",
+	s.habitats.Zebra.level == 1 and s.habitats.Zebra.stored == 5 and s.habitats.Zebra.lastTick == 100
+)
 s.habitats.Zebra.stored = 0
 
 -- Amélioration sans pièces
 r = Zoo.upgrade(s, "Zebra", C.UpgradeCost.Common[2] - 1, 100)
 check("sans pièces : refus", r.ok == false and r.reason == "not_enough_coins" and s.habitats.Zebra.level == 1)
-check("pièces invalides refusées", Zoo.upgrade(s, "Zebra", "999999", 100).ok == false and Zoo.upgrade(s, "Zebra", 0 / 0, 100).ok == false)
+check(
+	"pièces invalides refusées",
+	Zoo.upgrade(s, "Zebra", "999999", 100).ok == false and Zoo.upgrade(s, "Zebra", 0 / 0, 100).ok == false
+)
 
 -- Montée de niveau, coût croissant, pas de niveau 4
 r = Zoo.upgrade(s, "Zebra", 10000, 100)
 check("niveau 2 : coût débité", r.ok and r.level == 2 and r.coins == 10000 - C.UpgradeCost.Common[2])
 r = Zoo.upgrade(s, "Zebra", 10000, 100)
 check("niveau 3 : coût débité", r.ok and r.level == 3 and r.coins == 10000 - C.UpgradeCost.Common[3])
-check("coûts croissants", C.UpgradeCost.Common[3] > C.UpgradeCost.Common[2] and C.UpgradeCost.Rare[3] > C.UpgradeCost.Rare[2])
+check(
+	"coûts croissants",
+	C.UpgradeCost.Common[3] > C.UpgradeCost.Common[2] and C.UpgradeCost.Rare[3] > C.UpgradeCost.Rare[2]
+)
 r = Zoo.upgrade(s, "Zebra", 1e9, 100)
 check("pas de niveau 4", r.ok == false and r.reason == "max_level" and s.habitats.Zebra.level == 3 and r.coins == 1e9)
 
@@ -57,7 +69,12 @@ for species in pairs(C.Species) do
 	check("revenu croissant " .. species, a > 0 and b > a and c > b and c <= C.MaxIncomePerMinute)
 end
 check("rare > commun", Zoo.incomePerMinute("Tiger", 1) > Zoo.incomePerMinute("Zebra", 1))
-check("niveau hors bornes", Zoo.incomePerMinute("Zebra", 0) == 0 and Zoo.incomePerMinute("Zebra", 99) == Zoo.incomePerMinute("Zebra", 3) and Zoo.incomePerMinute("Nope", 1) == 0)
+check(
+	"niveau hors bornes",
+	Zoo.incomePerMinute("Zebra", 0) == 0
+		and Zoo.incomePerMinute("Zebra", 99) == Zoo.incomePerMinute("Zebra", 3)
+		and Zoo.incomePerMinute("Nope", 1) == 0
+)
 
 -- Revenu sur 0 s
 local z = Zoo.newState()
@@ -94,9 +111,16 @@ local req = { species = "Zebra", clientTime = 9e9, timestamp = 9e9, now = 9e9, c
 local res = Zoo.handleUpgrade(z4, req, 50, 1000)
 check("client : pièces/temps/coût ignorés", res.ok == false and res.reason == "not_enough_coins" and res.coins == 50)
 res = Zoo.handleUpgrade(z4, req, 5000, 1000)
-check("client : niveau demandé ignoré (+1 seulement)", res.ok and res.level == 2 and z4.habitats.Zebra.lastTick == 1000)
+check(
+	"client : niveau demandé ignoré (+1 seulement)",
+	res.ok and res.level == 2 and z4.habitats.Zebra.lastTick == 1000
+)
 check("client : aucun revenu gagné par faux temps", Zoo.pending(z4, "Zebra", 1000) == before)
-check("handleUpgrade requête invalide", Zoo.handleUpgrade(z4, nil, 5000, 1000).reason == "unknown_species" and Zoo.handleUpgrade(z4, "x", 5000, 1000).ok == false)
+check(
+	"handleUpgrade requête invalide",
+	Zoo.handleUpgrade(z4, nil, 5000, 1000).reason == "unknown_species"
+		and Zoo.handleUpgrade(z4, "x", 5000, 1000).ok == false
+)
 
 -- Revenu crédité à l'ancien taux avant l'amélioration
 local z5 = Zoo.newState()
@@ -112,14 +136,31 @@ local c1 = Zoo.canUpgrade(z6, "Rhino", 1e6)
 local c2 = Zoo.canUpgrade(z6, "Rhino", 1e6)
 check("canUpgrade idempotent", c1.ok and c2.ok and c1.cost == c2.cost)
 local snap2 = Zoo.serialize(z6)
-check("canUpgrade sans effet", snap.habitats.Rhino.level == snap2.habitats.Rhino.level and snap2.habitats.Rhino.stored == 0)
+check(
+	"canUpgrade sans effet",
+	snap.habitats.Rhino.level == snap2.habitats.Rhino.level and snap2.habitats.Rhino.stored == 0
+)
 local u1 = Zoo.upgrade(z6, "Rhino", C.UpgradeCost.Rare[2], 0)
 local u2 = Zoo.upgrade(z6, "Rhino", u1.coins, 0)
-check("rejouer l'achat : un seul niveau payé", u1.ok and u2.ok == false and u2.reason == "not_enough_coins" and z6.habitats.Rhino.level == 2 and u1.coins == 0)
+check(
+	"rejouer l'achat : un seul niveau payé",
+	u1.ok and u2.ok == false and u2.reason == "not_enough_coins" and z6.habitats.Rhino.level == 2 and u1.coins == 0
+)
 
 -- Sérialisation robuste
-local d = Zoo.deserialize({ habitats = { Tiger = { level = 99, stored = 1e12, lastTick = 9e12 }, Dragon = { level = 1 }, Zebra = { level = "x" } } }, 5000)
-check("deserialize borné", d.habitats.Tiger.level == 3 and d.habitats.Tiger.stored <= Zoo.incomePerMinute("Tiger", 3) * C.MaxStoredMinutes and d.habitats.Tiger.lastTick == 5000)
+local d = Zoo.deserialize({
+	habitats = {
+		Tiger = { level = 99, stored = 1e12, lastTick = 9e12 },
+		Dragon = { level = 1 },
+		Zebra = { level = "x" },
+	},
+}, 5000)
+check(
+	"deserialize borné",
+	d.habitats.Tiger.level == 3
+		and d.habitats.Tiger.stored <= Zoo.incomePerMinute("Tiger", 3) * C.MaxStoredMinutes
+		and d.habitats.Tiger.lastTick == 5000
+)
 check("deserialize filtre", d.habitats.Dragon == nil and d.habitats.Zebra.level == 1)
 check("deserialize nil", next(Zoo.deserialize(nil, 0).habitats) == nil)
 local rt = Zoo.deserialize(Zoo.serialize(z5), 600)

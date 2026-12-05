@@ -1,0 +1,241 @@
+-- Tests Lune : ZooData (75 especes) et Habitats (niveaux 1 a 5, bonus plafonne, amelioration, decorations).
+local process = require("@lune/process")
+local ZooData = require("../src/ReplicatedStorage/WildRush/ZooData")
+local ZooState = require("../src/ReplicatedStorage/WildRush/ZooState")
+local Habitats = require("../src/ReplicatedStorage/WildRush/Habitats")
+local Catalog = require("../src/ReplicatedStorage/WildRush/Catalog")
+
+local passed, failed = 0, 0
+local function check(name: string, cond: boolean)
+	if cond then
+		passed += 1
+	else
+		failed += 1
+		print("ECHEC : " .. name)
+	end
+end
+
+-- DONNEES -----------------------------------------------------------------------------------------------------
+check("75 especes", #ZooData.Species == 75)
+local expected =
+	{ Savanna = 10, Jungle = 10, Mountain = 9, Outback = 7, Polar = 9, Jurassic = 10, Fantasy = 10, Ocean = 10 }
+for island, n in pairs(expected) do
+	check(island .. " : " .. n .. " especes", #ZooData.SpeciesByIsland[island] == n)
+end
+local seen, allValid = {}, true
+for _, sp in ipairs(ZooData.Species) do
+	if
+		seen[sp.Id]
+		or ZooData.ClassIndex[sp.Class] == nil
+		or ZooData.Groups[sp.Group] == nil
+		or ZooData.islandIndex(sp.Island) == nil
+	then
+		allValid = false
+		print("espece invalide : " .. sp.Id)
+	end
+	seen[sp.Id] = true
+end
+check("ids uniques, classes/groupes/iles valides", allValid)
+-- Coherence avec le catalogue (non modifie) : meme ile, meme rarete
+local coherent = true
+for _, c in ipairs(Catalog.Species) do
+	local sp = ZooData.SpeciesById[c.Id]
+	if not sp or sp.Island ~= c.Island or sp.Class ~= c.Rarity then
+		coherent = false
+		print("incoherent avec Catalog : " .. c.Id)
+	end
+end
+check("especes du Catalog : ile et rarete identiques", coherent)
+check("calendrier : 30 jours", #ZooData.Calendar == 30)
+local calOk = true
+for _, e in ipairs(ZooData.Calendar) do
+	local d = ZooData.DecorationById[e.Item]
+	if not d or (e.Free and e.Robux) or (d.Robux and not e.Robux) then
+		calOk = false
+		print("calendrier incoherent jour " .. e.Day)
+	end
+end
+check("calendrier : objets existants, jamais un objet Robux gratuit", calOk)
+local noIds = true
+for _, d in ipairs(ZooData.Decorations) do
+	for k, v in pairs(d) do
+		if (k == "ProductId" or k == "GamePassId" or k == "AssetId") or (type(v) == "number" and k == "Robux") then
+			noIds = false
+		end
+	end
+end
+check("aucun identifiant Roblox (Game Pass / produit) dans les donnees", noIds)
+
+-- NIVEAUX ET PARAMETRES -------------------------------------------------------------------------------------
+check(
+	"revenu croit avec le niveau",
+	(function()
+		for _, sp in ipairs(ZooData.Species) do
+			local prev = 0
+			for l = 1, 5 do
+				local v = Habitats.income(sp.Id, l)
+				if v <= prev or v > Habitats.MAX_INCOME then
+					return false
+				end
+				prev = v
+			end
+		end
+		return true
+	end)()
+)
+check(
+	"cout croit avec le niveau, nil hors 2..5",
+	(function()
+		for _, sp in ipairs(ZooData.Species) do
+			local prev = 0
+			for l = 2, 5 do
+				local c = Habitats.upgradeCost(sp.Id, l)
+				if c == nil or c <= prev then
+					return false
+				end
+				prev = c
+			end
+			if Habitats.upgradeCost(sp.Id, 1) ~= nil or Habitats.upgradeCost(sp.Id, 6) ~= nil then
+				return false
+			end
+		end
+		return true
+	end)()
+)
+check("revenu : ile plus loin = plus cher (meme classe)", Habitats.income("Buffalo", 1) < Habitats.income("Gorilla", 1))
+check(
+	"cout : ile plus loin = plus cher (meme classe)",
+	Habitats.upgradeCost("Buffalo", 2) < Habitats.upgradeCost("Gorilla", 2)
+)
+check(
+	"espece inconnue : revenu 0, cout nil",
+	Habitats.income("Dragonne", 1) == 0 and Habitats.upgradeCost("Dragonne", 2) == nil
+)
+check("niveau invalide : revenu 0", Habitats.income("Lion", 0 / 0) == 0 and Habitats.income("Lion", -3) == 0)
+check("niveau > 5 plafonne", Habitats.income("Lion", 99) == Habitats.income("Lion", 5))
+check(
+	"capacite croissante 1..5",
+	Habitats.capacity(1) == 4 and Habitats.capacity(5) == 32 and Habitats.capacity(99) == 32
+)
+check("bonus rarete 1 % a 5 %", Habitats.rarityBonus(1) == 0.01 and Habitats.rarityBonus(5) == 0.05)
+
+-- STRUCTURE COMMUNE ---------------------------------------------------------------------------------------
+local s = ZooState.new(0)
+check("unlock espece inconnue refuse", Habitats.unlock(s, "Dragonne") == false)
+check("unlock ok", Habitats.unlock(s, "Buffalo") == true)
+s.habitats.Buffalo.level = 3
+Habitats.unlock(s, "Buffalo")
+check("unlock idempotent", s.habitats.Buffalo.level == 3)
+local d = Habitats.describe("Buffalo", s.habitats.Buffalo)
+check(
+	"describe : champs de la structure commune",
+	d.HabitatId == "Buffalo"
+		and d.AnimalCompatible == "Buffalo"
+		and d.Niveau == 3
+		and d.PrixAmelioration == Habitats.upgradeCost("Buffalo", 4)
+		and d.Revenus == Habitats.income("Buffalo", 3)
+		and d.BonusRarete == 0.03
+		and d.Capacite == 14
+		and type(d.Decorations) == "table"
+		and d.Attractivite > 0
+)
+local pv = Habitats.preview("Buffalo", 1)
+check(
+	"preview avant/apres",
+	pv.Before.Revenus < pv.After.Revenus
+		and pv.After.BonusRarete == 0.02
+		and pv.Cost == Habitats.upgradeCost("Buffalo", 2)
+)
+local pmax = Habitats.preview("Buffalo", 5)
+check("preview niveau max : avant = apres, pas de cout", pmax.Cost == nil and pmax.Before.Revenus == pmax.After.Revenus)
+
+-- AMELIORATION ----------------------------------------------------------------------------------------------
+local u = ZooState.new(0)
+check("verrouille : refus", Habitats.upgrade(u, "Zebra", 1e9).reason == "locked")
+check("inconnue : refus", Habitats.upgrade(u, "Zzz", 1e9).reason == "unknown_species")
+check("non-string : refus", Habitats.upgrade(u, {}, 1e9).reason == "unknown_species")
+Habitats.unlock(u, "Zebra")
+local cost2 = Habitats.upgradeCost("Zebra", 2)
+local r = Habitats.upgrade(u, "Zebra", cost2 - 1)
+check(
+	"pieces insuffisantes : rien ne change",
+	r.ok == false and r.reason == "not_enough_coins" and u.habitats.Zebra.level == 1 and r.coins == cost2 - 1
+)
+check("pieces NaN refusees", Habitats.upgrade(u, "Zebra", 0 / 0).ok == false)
+r = Habitats.upgrade(u, "Zebra", cost2 + 7)
+check("amelioration niveau 2, solde debite", r.ok and r.level == 2 and r.coins == 7 and u.habitats.Zebra.level == 2)
+local coins = 1e9
+for _ = 1, 10 do
+	local rr = Habitats.upgrade(u, "Zebra", coins)
+	if rr.ok then
+		coins = rr.coins
+	end
+end
+check(
+	"niveau max 5 jamais depasse",
+	u.habitats.Zebra.level == 5 and Habitats.upgrade(u, "Zebra", 1e9).reason == "max_level"
+)
+
+-- BONUS DE RARETE PLAFONNE, PAR GROUPE ---------------------------------------------------------------
+local b = ZooState.new(0)
+check("aucun habitat : bonus 0", Habitats.bonusForSpecies(b, "Giraffe") == 0)
+Habitats.unlock(b, "Elephant")
+b.habitats.Elephant.level = 5
+check("elephant niv 5 : +5 % pour les grands herbivores", Habitats.groupBonus(b, "Herbivore") == 0.05)
+check(
+	"jamais applique a un groupe sans rapport",
+	Habitats.groupBonus(b, "BigCat") == 0 and Habitats.bonusForSpecies(b, "Lion") == 0
+)
+check(
+	"rare herbivore boostee, commune jamais",
+	Habitats.spawnWeightMultiplier(b, "Rhino") > 1 and Habitats.spawnWeightMultiplier(b, "Zebra") == 1
+)
+for _, id in ipairs({ "Buffalo", "Zebra", "Giraffe", "Rhino", "Hippo", "Boar", "Goat", "Llama" }) do
+	Habitats.unlock(b, id)
+	b.habitats[id].level = 5
+end
+check("bonus de groupe plafonne a 15 %", Habitats.groupBonus(b, "Herbivore") == Habitats.RarityBonusCap)
+check("multiplicateur borne (jamais une garantie)", Habitats.spawnWeightMultiplier(b, "Rhino") <= 1.15 + 1e-9)
+
+-- DECORATIONS D'HABITAT ----------------------------------------------------------------------------------
+local dd = ZooState.new(0)
+Habitats.unlock(dd, "Lion")
+check("decor sans inventaire : refus", Habitats.addDecor(dd, "Lion", "tree_acacia") == false)
+dd.inventory.tree_acacia = 2
+dd.inventory.lamp = 1
+check("decor de zoo refuse dans un habitat", select(2, Habitats.addDecor(dd, "Lion", "lamp")) == "bad_item")
+check("decor inconnu refuse", select(2, Habitats.addDecor(dd, "Lion", "xx")) == "bad_item")
+check("decor sur habitat verrouille refuse", select(2, Habitats.addDecor(dd, "Zebra", "tree_acacia")) == "locked")
+check(
+	"decor ok consomme l'inventaire",
+	Habitats.addDecor(dd, "Lion", "tree_acacia") == true
+		and dd.inventory.tree_acacia == 1
+		and #dd.habitats.Lion.decor == 1
+)
+local before = Habitats.attractiveness("Lion", dd.habitats.Lion)
+check("decor augmente l'attractivite", before > Habitats.BaseAttract.Epic)
+check(
+	"retirer rend a l'inventaire",
+	Habitats.removeDecor(dd, "Lion", 1) == true and dd.inventory.tree_acacia == 2 and #dd.habitats.Lion.decor == 0
+)
+check(
+	"retirer index invalide refuse",
+	Habitats.removeDecor(dd, "Lion", 5) == false and Habitats.removeDecor(dd, "Lion", 0 / 0) == false
+)
+dd.inventory.tree_acacia = 100
+local filled = 0
+for _ = 1, 30 do
+	if Habitats.addDecor(dd, "Lion", "tree_acacia") then
+		filled += 1
+	end
+end
+check("capacite de decor plafonnee", filled == ZooData.MaxDecorPerHabitat)
+
+-- VARIANTES REGROUPEES DANS L'ENCLOS ------------------------------------------------------------------
+local g = Habitats.groupVariants({ "Buffalo_Base", "Buffalo_Dore", "Lion_Noir", "Inconnu_X", 5 })
+check("variantes regroupees par espece (un enclos par espece)", #g.Buffalo == 2 and #g.Lion == 1 and g.Inconnu == nil)
+
+print(("habitats : %d OK, %d echec(s)"):format(passed, failed))
+if failed > 0 then
+	process.exit(1)
+end

@@ -1,0 +1,755 @@
+-- ZooUI : interface client du zoo evolutif (PC + mobile). Dessine uniquement ce que le serveur envoie (ZooView) et
+-- n'envoie que des intentions { action, identifiants, cases } sur le remote ZooAction. Aucun montant, prix ni temps
+-- ne part du client : un bouton grise est un confort, le serveur revalide tout.
+-- Onglets : ZOO (menu : visiteurs, revenus, depenses, benefices, satisfaction, populaire, historique), HABITATS
+-- (amelioration, bonus avant/apres, decorations), CONSTRUIRE (placer, deplacer, tourner, supprimer), BOUTIQUE, CALENDRIER.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local WildRush = ReplicatedStorage:WaitForChild("WildRush")
+local ZooData = require(WildRush:WaitForChild("ZooData"))
+local Model = require(WildRush:WaitForChild("ZooUIModel"))
+
+local ZooUI = {}
+ZooUI.__index = ZooUI
+
+ZooUI.REFRESH_SECONDS = 8
+ZooUI.MAP_PIXELS = 300
+ZooUI.MIN_INTERVAL = 0.2 -- secondes entre deux actions (le serveur ignore en dessous de 0,15 s)
+
+local BG = Color3.fromRGB(28, 32, 28)
+local ROW = Color3.fromRGB(45, 52, 45)
+local BLUE = Color3.fromRGB(45, 125, 190)
+local GREEN = Color3.fromRGB(60, 150, 90)
+local RED = Color3.fromRGB(190, 70, 60)
+local GREY = Color3.fromRGB(80, 80, 80)
+local GOLD = Color3.fromRGB(255, 214, 40)
+
+local function round(instance, radius)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, radius)
+	corner.Parent = instance
+end
+
+local function label(parent, text, position, size, opts)
+	opts = opts or {}
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Position = position
+	l.Size = size
+	l.Text = text
+	l.TextColor3 = opts.color or Color3.new(1, 1, 1)
+	l.TextScaled = true
+	l.TextWrapped = true
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MinTextSize = 11
+	limit.MaxTextSize = 24
+	limit.Parent = l
+	l.Font = opts.font or Enum.Font.Gotham
+	l.TextXAlignment = opts.align or Enum.TextXAlignment.Left
+	l.Parent = parent
+	return l
+end
+
+local function button(parent, text, position, size, color, enabled, onClick)
+	local b = Instance.new("TextButton")
+	b.Position = position
+	b.Size = size
+	b.Text = text
+	b.TextScaled = true
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MinTextSize = 11
+	limit.MaxTextSize = 24
+	limit.Parent = b
+	b.Font = Enum.Font.GothamBold
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.BackgroundColor3 = enabled and color or GREY
+	b.AutoButtonColor = enabled
+	b.Parent = parent
+	round(b, 8)
+	if enabled and onClick then
+		b.Activated:Connect(onClick)
+	end
+	return b
+end
+
+-- gui : ScreenGui ; remote : RemoteEvent ZooAction ; getCoins : () -> nombre (solde affiche, fourni par Progress).
+function ZooUI.new(gui, remote, getCoins)
+	local self = setmetatable({}, ZooUI)
+	self.remote = remote
+	self.getCoins = getCoins or function()
+		return 0
+	end
+	self.tab = "menu"
+	self.view = nil
+	self.open = false
+	self.detail = nil -- espece dont on gere la decoration
+	self.selectedUid = nil
+	self.selectedItem = nil -- objet de zoo choisi pour la pose
+	self.cursor = { x = 4, z = 6 }
+	self.token = 0
+
+	local root = Instance.new("Frame")
+	root.Name = "ZooRoot"
+	root.Position = UDim2.new(0.04, 0, 0.05, 0)
+	root.Size = UDim2.new(0.92, 0, 0.9, 0)
+	root.BackgroundColor3 = BG
+	root.BackgroundTransparency = 0.03
+	root.Visible = false
+	root.ZIndex = 20
+	root.Parent = gui
+	round(root, 16)
+	self.root = root
+
+	self.title = label(
+		root,
+		"MON ZOO",
+		UDim2.new(0.03, 0, 0.012, 0),
+		UDim2.new(0.4, 0, 0.065, 0),
+		{ font = Enum.Font.GothamBold }
+	)
+	self.title.Name = "Title"
+	self.coinsLabel = label(
+		root,
+		"",
+		UDim2.new(0.45, 0, 0.012, 0),
+		UDim2.new(0.38, 0, 0.065, 0),
+		{ color = GOLD, font = Enum.Font.GothamBold, align = Enum.TextXAlignment.Right }
+	)
+	self.coinsLabel.Name = "Coins"
+	local close = button(root, "X", UDim2.new(0.9, 0, 0.012, 0), UDim2.new(0.08, 0, 0.065, 0), RED, true, function()
+		self:Close()
+	end)
+	close.Name = "Close"
+
+	self.tabBar = Instance.new("Frame")
+	self.tabBar.Name = "Tabs"
+	self.tabBar.Position = UDim2.new(0.02, 0, 0.085, 0)
+	self.tabBar.Size = UDim2.new(0.96, 0, 0.065, 0)
+	self.tabBar.BackgroundTransparency = 1
+	self.tabBar.Parent = root
+	self.tabButtons = {}
+	for i, tab in ipairs(Model.TABS) do
+		local b = button(
+			self.tabBar,
+			tab.Name,
+			UDim2.new((i - 1) / #Model.TABS, 2, 0, 0),
+			UDim2.new(1 / #Model.TABS, -4, 1, 0),
+			BLUE,
+			true,
+			function()
+				self:SetTab(tab.Id)
+			end
+		)
+		b.Name = "Tab_" .. tab.Id
+		self.tabButtons[tab.Id] = b
+	end
+
+	self.content = Instance.new("ScrollingFrame")
+	self.content.Name = "Content"
+	self.content.Position = UDim2.new(0.02, 0, 0.16, 0)
+	self.content.Size = UDim2.new(0.96, 0, 0.72, 0)
+	self.content.BackgroundTransparency = 1
+	self.content.BorderSizePixel = 0
+	self.content.ScrollBarThickness = 8
+	self.content.CanvasSize = UDim2.new(0, 0, 0, 0)
+	self.content.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	self.content.Parent = root
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 6)
+	layout.Parent = self.content
+
+	self.message = label(
+		root,
+		"",
+		UDim2.new(0.03, 0, 0.9, 0),
+		UDim2.new(0.94, 0, 0.08, 0),
+		{ color = Color3.fromRGB(255, 235, 150), font = Enum.Font.GothamBold }
+	)
+	self.message.Name = "Message"
+	return self
+end
+
+function ZooUI:IsOpen()
+	return self.open
+end
+
+-- Envoi d'une intention (le serveur valide tout).
+function ZooUI:Send(request)
+	local t = os.clock()
+	if request.action ~= "view" and t - (self.lastSend or -1) < ZooUI.MIN_INTERVAL then
+		self:SetMessage("Un instant…") -- le serveur ignore les demandes trop rapprochees : on previent au lieu de les perdre
+		return false
+	end
+	self.lastSend = t
+	self.remote:FireServer(request)
+	return true
+end
+
+function ZooUI:Open()
+	self.open = true
+	self:SetMessage("")
+	self.root.Visible = true
+	self:Send({ action = "view" })
+	self:Render()
+	self.token += 1
+	local token = self.token
+	task.spawn(function()
+		while self.open and self.token == token do
+			task.wait(ZooUI.REFRESH_SECONDS)
+			if self.open and self.token == token then
+				self:Send({ action = "view" })
+			end
+		end
+	end)
+end
+
+function ZooUI:Close()
+	self.open = false
+	self.token += 1
+	self.root.Visible = false
+end
+
+function ZooUI:SetTab(id)
+	self.tab = id
+	self.detail = nil
+	self.selectedItem = nil
+	self:SetMessage("")
+	self:Render()
+end
+
+function ZooUI:SetMessage(text)
+	self.message.Text = text or ""
+end
+
+-- Reponse du serveur a une action.
+function ZooUI:OnResult(res)
+	self:SetMessage(Model.resultText(res))
+end
+
+-- Nouvelle vue du serveur.
+function ZooUI:OnView(view)
+	self.view = view
+	if self.selectedUid and not self:FindItem(self.selectedUid) then
+		self.selectedUid = nil
+	end
+	if self.selectedItem then
+		local still = false
+		for _, p in ipairs(Model.placeable(view)) do
+			if p.Id == self.selectedItem then
+				still = true
+			end
+		end
+		if not still then
+			self.selectedItem = nil
+		end
+	end
+	if self.open then
+		self:Render()
+	end
+end
+
+function ZooUI:FindItem(uid)
+	for _, item in ipairs(self.view and self.view.Layout and self.view.Layout.Items or {}) do
+		if item.uid == uid then
+			return item
+		end
+	end
+	return nil
+end
+
+-- LIGNES ---------------------------------------------------------------------------------------------------
+
+function ZooUI:Clear()
+	for _, child in ipairs(self.content:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+end
+
+-- Ligne de texte avec jusqu'a trois boutons : buttons = { { text, enabled, onClick, color? } }.
+function ZooUI:Row(order, text, buttons, height)
+	local row = Instance.new("Frame")
+	row.Name = "Row" .. order
+	row.LayoutOrder = order
+	row.Size = UDim2.new(1, -12, 0, height or 56)
+	row.BackgroundColor3 = ROW
+	row.Parent = self.content
+	round(row, 10)
+	local count = buttons and #buttons or 0
+	local textWidth = count == 0 and 0.96 or (0.96 - 0.22 * count)
+	label(row, text, UDim2.new(0.02, 0, 0, 0), UDim2.new(textWidth, 0, 1, 0))
+	for i, b in ipairs(buttons or {}) do
+		button(
+			row,
+			b.text,
+			UDim2.new(0.98 - 0.22 * (count - i + 1), 0, 0.12, 0),
+			UDim2.new(0.2, 0, 0.76, 0),
+			b.color or BLUE,
+			b.enabled,
+			b.onClick
+		)
+	end
+	return row
+end
+
+function ZooUI:Render()
+	local scroll = self.content.CanvasPosition -- le defilement et l'appui en cours survivent au rafraichissement
+	self:RenderNow()
+	if scroll then
+		self.content.CanvasPosition = scroll
+	end
+end
+
+function ZooUI:RenderNow()
+	self.coinsLabel.Text = string.format("PIÈCES : %s", Model.number(self.getCoins()))
+	for id, b in pairs(self.tabButtons) do
+		b.BackgroundColor3 = id == self.tab and GREEN or BLUE
+	end
+	self:Clear()
+	if not self.view then
+		self.title.Text = "MON ZOO"
+		self:Row(0, "Chargement du zoo…")
+		return
+	end
+	if self.view.Failed then
+		self.title.Text = "MON ZOO"
+		self:Row(0, "Sauvegarde du zoo indisponible : actions désactivées pour protéger ta progression.")
+		return
+	end
+	if self.tab == "menu" then
+		self:RenderMenu()
+	elseif self.tab == "habitats" then
+		if self.detail then
+			self:RenderDecor()
+		else
+			self:RenderHabitats()
+		end
+	elseif self.tab == "build" then
+		self:RenderBuild()
+	elseif self.tab == "shop" then
+		self:RenderShop()
+	elseif self.tab == "calendar" then
+		self:RenderCalendar()
+	end
+end
+
+-- ONGLET ZOO ---------------------------------------------------------------------------------------------
+
+function ZooUI:RenderMenu()
+	self.title.Text = "MON ZOO"
+	local m = Model.menu(self.view)
+	local order = 0
+	for _, line in ipairs(m.Lines) do
+		order += 1
+		self:Row(order, string.format("%s : %s", line[1], line[2]), nil, 40)
+	end
+	-- mini-graphique : revenus des 7 derniers jours
+	order += 1
+	local chart = Instance.new("Frame")
+	chart.Name = "Chart7"
+	chart.LayoutOrder = order
+	chart.Size = UDim2.new(1, -12, 0, 90)
+	chart.BackgroundColor3 = ROW
+	chart.Parent = self.content
+	round(chart, 10)
+	label(chart, "Revenus : 7 derniers jours", UDim2.new(0.02, 0, 0, 0), UDim2.new(0.96, 0, 0.25, 0))
+	for i, ratio in ipairs(m.Bars) do
+		local bar = Instance.new("Frame")
+		bar.Name = "Bar" .. i
+		local h = math.max(0.03, ratio) * 0.62
+		bar.Size = UDim2.new(0.1, 0, h, 0)
+		bar.Position = UDim2.new(0.04 + (i - 1) * 0.13, 0, 0.95 - h, 0)
+		bar.BackgroundColor3 = GREEN
+		bar.Parent = chart
+	end
+	order += 1
+	self:Row(order, string.format("Caisse du zoo : %s pièces", Model.number(m.Cash)), {
+		{
+			text = "ENCAISSER",
+			enabled = m.CanCollect,
+			onClick = function()
+				self:Send({ action = "collect" })
+			end,
+			color = GREEN,
+		},
+	})
+	order += 1
+	self:Row(order, string.format("Prix du billet : %d pièces", m.Ticket), {
+		{
+			text = "-1",
+			enabled = m.Ticket > 0,
+			onClick = function()
+				self:Send({ action = "setTicket", price = (self.view and self.view.Ticket or m.Ticket) - 1 })
+			end,
+		},
+		{
+			text = "+1",
+			enabled = m.Ticket < 50,
+			onClick = function()
+				self:Send({ action = "setTicket", price = (self.view and self.view.Ticket or m.Ticket) + 1 })
+			end,
+		},
+	})
+	order += 1
+	self:Row(order, string.format("Nettoyer le zoo (%s pièces)", Model.number(m.CleanCost)), {
+		{
+			text = "NETTOYER",
+			enabled = m.CanClean and self.getCoins() >= m.CleanCost,
+			onClick = function()
+				self:Send({ action = "clean" })
+			end,
+		},
+	})
+end
+
+-- ONGLET HABITATS ----------------------------------------------------------------------------------------
+
+function ZooUI:RenderHabitats()
+	self.title.Text = "HABITATS"
+	local rows = Model.habitats(self.view, self.getCoins())
+	if #rows == 0 then
+		self:Row(0, "Aucun habitat : capture une espèce pour ouvrir son enclos.")
+		return
+	end
+	for i, h in ipairs(rows) do
+		local text = string.format("%s  —  %s", h.Name, h.Summary)
+		if h.Upgrade then
+			text ..= "\n" .. h.Upgrade
+		end
+		if h.Warning then
+			text ..= "\n⚠ " .. h.Warning
+		end
+		local buttons = {
+			{
+				text = "DÉCORER",
+				enabled = true,
+				onClick = function()
+					self.detail = h.Id
+					self:Render()
+				end,
+			},
+		}
+		if h.NextCost then
+			table.insert(buttons, 1, {
+				text = "AMÉLIORER " .. Model.number(h.NextCost),
+				enabled = h.CanUpgrade,
+				onClick = function()
+					self:Send({ action = "upgrade", species = h.Id })
+				end,
+				color = GREEN,
+			})
+		else
+			text ..= "\n(niveau maximum)"
+		end
+		self:Row(i, text, buttons, 92)
+	end
+end
+
+function ZooUI:RenderDecor()
+	local d = Model.habitatDecor(self.view, self.detail)
+	if not d then
+		self.detail = nil
+		self:RenderHabitats()
+		return
+	end
+	self.title.Text = "DÉCORER : " .. string.upper(d.Name)
+	local order = 0
+	self:Row(order, "Retour à la liste des habitats", {
+		{
+			text = "RETOUR",
+			enabled = true,
+			onClick = function()
+				self.detail = nil
+				self:Render()
+			end,
+		},
+	}, 44)
+	for _, c in ipairs(d.Current) do
+		order += 1
+		self:Row(order, "Posé : " .. c.Name, {
+			{
+				text = "RETIRER",
+				enabled = true,
+				color = RED,
+				onClick = function()
+					self:Send({ action = "undecorate", species = self.detail, index = c.Index })
+				end,
+			},
+		})
+	end
+	for _, a in ipairs(d.Available) do
+		order += 1
+		self:Row(order, string.format("%s  (x%d, style %s)", a.Name, a.Owned, a.Style or "—"), {
+			{
+				text = "POSER",
+				enabled = not d.Full,
+				onClick = function()
+					self:Send({ action = "decorate", species = self.detail, item = a.Id })
+				end,
+			},
+		})
+	end
+	if #d.Available == 0 then
+		order += 1
+		self:Row(order, "Aucune décoration d'enclos possédée : va à la BOUTIQUE ou au CALENDRIER.")
+	end
+end
+
+-- ONGLET CONSTRUIRE --------------------------------------------------------------------------------------
+
+function ZooUI:RenderBuild()
+	self.title.Text = "CONSTRUIRE"
+	if not (self.view.Layout and self.view.Layout.Items and self.view.Layout.Size) then
+		self:Row(0, "Plan du zoo indisponible pour le moment.")
+		return
+	end
+	local size = self.view.Layout.Size
+	local px = ZooUI.MAP_PIXELS
+	local cell = px / size
+	local order = 0
+
+	order += 1
+	local mapHolder = Instance.new("Frame")
+	mapHolder.Name = "MapHolder"
+	mapHolder.LayoutOrder = order
+	mapHolder.Size = UDim2.new(1, -12, 0, px + 12)
+	mapHolder.BackgroundColor3 = ROW
+	mapHolder.Parent = self.content
+	round(mapHolder, 10)
+	local map = Instance.new("Frame")
+	map.Name = "Map"
+	map.Position = UDim2.new(0, 6, 0, 6)
+	map.Size = UDim2.new(0, px, 0, px)
+	map.BackgroundColor3 = Color3.fromRGB(70, 100, 60)
+	map.Parent = mapHolder
+	for _, r in ipairs(Model.mapRects(self.view)) do
+		local b = Instance.new("TextButton")
+		b.Name = "Item" .. r.uid
+		b.Position = UDim2.new(0, r.x * cell, 0, r.z * cell)
+		b.Size = UDim2.new(0, r.w * cell, 0, r.h * cell)
+		b.BackgroundColor3 = Color3.fromRGB(r.color[1], r.color[2], r.color[3])
+		b.BorderSizePixel = r.uid == self.selectedUid and 3 or 1
+		b.BorderColor3 = r.uid == self.selectedUid and GOLD or Color3.fromRGB(30, 30, 30)
+		b.Text = r.kind == "pen" and string.sub(r.label, 1, (utf8.offset(r.label, 4) or (#r.label + 1)) - 1) or ""
+		b.TextScaled = true
+		b.Font = Enum.Font.GothamBold
+		b.TextColor3 = Color3.new(1, 1, 1)
+		b.Parent = map
+		b.Activated:Connect(function()
+			self.selectedUid = r.uid
+			self.cursor = { x = r.x, z = r.z }
+			self:Render()
+		end)
+	end
+	local cursor = Instance.new("Frame")
+	cursor.Name = "Cursor"
+	cursor.Position = UDim2.new(0, self.cursor.x * cell, 0, self.cursor.z * cell)
+	cursor.Size = UDim2.new(0, math.max(cell, 4), 0, math.max(cell, 4))
+	cursor.BackgroundColor3 = GOLD
+	cursor.BackgroundTransparency = 0.4
+	cursor.Parent = map
+
+	-- curseur
+	order += 1
+	local function move(dx, dz)
+		self.cursor = Model.moveCursor(self.cursor, dx, dz, size)
+		self:Render()
+	end
+	self:Row(order, string.format("Case choisie : %d, %d (grille %dx%d)", self.cursor.x, self.cursor.z, size, size), {
+		{
+			text = "◀",
+			enabled = true,
+			onClick = function()
+				move(-1, 0)
+			end,
+		},
+		{
+			text = "▶",
+			enabled = true,
+			onClick = function()
+				move(1, 0)
+			end,
+		},
+	}, 48)
+	order += 1
+	self:Row(order, "Haut / bas de la case", {
+		{
+			text = "▲",
+			enabled = true,
+			onClick = function()
+				move(0, -1)
+			end,
+		},
+		{
+			text = "▼",
+			enabled = true,
+			onClick = function()
+				move(0, 1)
+			end,
+		},
+	}, 44)
+
+	-- objet selectionne : deplacer, tourner, supprimer
+	local sel = self.selectedUid and self:FindItem(self.selectedUid)
+	order += 1
+	if sel then
+		local fixed = ZooData.DecorationById[sel.id] and ZooData.DecorationById[sel.id].Kind == "gate"
+		self:Row(
+			order,
+			"Sélection : "
+				.. Model.itemName(sel.id)
+				.. (sel.species and (" (" .. Model.speciesName(sel.species) .. ")") or ""),
+			{
+				{
+					text = "DÉPLACER ICI",
+					enabled = not fixed,
+					onClick = function()
+						self:Send({ action = "move", uid = sel.uid, x = self.cursor.x, z = self.cursor.z })
+					end,
+				},
+				{
+					text = "TOURNER",
+					enabled = not fixed,
+					onClick = function()
+						self:Send({ action = "rotate", uid = sel.uid })
+					end,
+				},
+				{
+					text = "RETIRER",
+					enabled = not fixed,
+					color = RED,
+					onClick = function()
+						self:Send({ action = "remove", uid = sel.uid })
+					end,
+				},
+			},
+			56
+		)
+	else
+		self:Row(order, "Touche un objet de la carte pour le déplacer, le tourner ou le retirer.", nil, 44)
+	end
+
+	-- pose d'un objet possede
+	order += 1
+	local placeable = Model.placeable(self.view)
+	self:Row(order, "Objets à poser (choisis puis pose sur la case choisie) :", nil, 36)
+	for _, p in ipairs(placeable) do
+		order += 1
+		local stock = p.Unlimited and "illimité" or ("x" .. p.Owned)
+		local chosen = self.selectedItem == p.Id
+		self:Row(order, string.format("%s  (%s, %dx%d)%s", p.Name, stock, p.W, p.H, chosen and "  ◀ choisi" or ""), {
+			{
+				text = chosen and "POSER ICI" or "CHOISIR",
+				enabled = true,
+				color = chosen and GREEN or BLUE,
+				onClick = function()
+					if chosen then
+						self:Send({ action = "place", item = p.Id, x = self.cursor.x, z = self.cursor.z, r = 0 })
+					else
+						self.selectedItem = p.Id
+						self:Render()
+					end
+				end,
+			},
+		}, 48)
+	end
+
+	-- enclos non poses, entrees possedees
+	local unplaced = Model.unplaced(self.view)
+	if #unplaced > 0 then
+		order += 1
+		self:Row(order, string.format("%d enclos non posé(s) : les visiteurs ne les voient pas.", #unplaced), {
+			{
+				text = "POSER AUTO",
+				enabled = true,
+				color = GREEN,
+				onClick = function()
+					self:Send({ action = "autoPlace" })
+				end,
+			},
+		})
+	end
+	local gate
+	for _, item in ipairs(self.view.Layout.Items) do
+		local d = ZooData.DecorationById[item.id]
+		if d and d.Kind == "gate" then
+			gate = item
+		end
+	end
+	for _, g in ipairs(Model.gates(self.view, gate and gate.id)) do
+		order += 1
+		self:Row(order, "Changer l'entrée : " .. g.Name, {
+			{
+				text = "CHANGER",
+				enabled = true,
+				onClick = function()
+					self:Send({ action = "swapGate", item = g.Id })
+				end,
+			},
+		})
+	end
+end
+
+-- ONGLET BOUTIQUE ----------------------------------------------------------------------------------------
+
+function ZooUI:RenderShop()
+	self.title.Text = "BOUTIQUE"
+	local coins = self.getCoins()
+	for i, r in ipairs(Model.shop(self.view, coins)) do
+		local text = string.format("%s  [%s]  possédé : %d\n%s", r.Name, r.Style or "—", r.Owned, r.Label)
+		local buttons = nil
+		if r.Robux then
+			buttons = { { text = "R$ BIENTÔT", enabled = false } }
+		elseif r.Price > 0 then
+			buttons = {
+				{
+					text = "ACHETER",
+					enabled = r.CanBuy,
+					color = GREEN,
+					onClick = function()
+						self:Send({ action = "buy", item = r.Id, qty = 1 })
+					end,
+				},
+			}
+		end
+		self:Row(i, text, buttons, 64)
+	end
+end
+
+-- ONGLET CALENDRIER --------------------------------------------------------------------------------------
+
+function ZooUI:RenderCalendar()
+	local cal = Model.calendar(self.view, self.getCoins())
+	self.title.Text = string.format("CALENDRIER : CYCLE %d", cal.Cycle or 1)
+	self:Row(
+		0,
+		string.format(
+			"Jour %d sur 30 — renouvellement dans %d jour(s). Les objets obtenus sont conservés.",
+			cal.Today or 1,
+			cal.DaysLeft or 0
+		),
+		nil,
+		44
+	)
+	for _, r in ipairs(cal.Rows) do
+		local text = string.format("Jour %d : %s (%s)%s", r.Day, r.Name, r.Theme, r.Today and "  ◀ aujourd'hui" or "")
+		if r.Note then
+			text ..= "\n" .. r.Note
+		end
+		self:Row(r.Day, text, {
+			{
+				text = r.Button,
+				enabled = r.Enabled,
+				color = r.Action == "calendarClaim" and GREEN or BLUE,
+				onClick = function()
+					self:Send({ action = r.Action, day = r.Day })
+				end,
+			},
+		}, 60)
+	end
+end
+
+return ZooUI
