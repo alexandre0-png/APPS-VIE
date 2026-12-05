@@ -103,6 +103,7 @@ function Progress.view(player)
 	local upgrades = Hub.upgradeCount(st.Zoo)
 	return {
 		Level = Progress.levelInfo(player),
+		Map = Progress.levelPath(player),
 		Zones = Hub.statusList(data.HubZones, data.Coins, upgrades),
 		Tier = Hub.tier(data.HubZones),
 		Upgrades = upgrades,
@@ -271,12 +272,25 @@ function Progress.addCapture(player, rideCount)
 end
 
 -- Progression V2 : compteurs et niveau courant de l'ile 1.
+local function levelStats(data)
+	return Levels.stats({ Explorations = data.Explorations, Captures = data.Captures, Species = data.Discovered, BestRides = data.BestRides, Bosses = data.Bosses })
+end
+
+-- Chemin de niveaux de l'ile 1 pour la carte.
+function Progress.levelPath(player)
+	local data = DataService.data(player)
+	if not data then
+		return nil
+	end
+	return Levels.path(Levels.Islands[1], levelStats(data))
+end
+
 function Progress.levelInfo(player)
 	local data = DataService.data(player)
 	if not data then
 		return nil
 	end
-	local st = Levels.stats({ Explorations = data.Explorations, Captures = data.Captures, Species = data.Discovered, BestRides = data.BestRides, Bosses = data.Bosses })
+	local st = levelStats(data)
 	local level = Levels.current(Levels.Islands[1], st)
 	local objectives = {}
 	for _, o in ipairs(level.Objectives) do

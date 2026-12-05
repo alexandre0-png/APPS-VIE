@@ -200,6 +200,14 @@ local missionsButton = createButton(
 	Color3.fromRGB(120, 90, 160)
 )
 
+local mapButton = createButton(
+	"MapButton",
+	"CARTE",
+	UDim2.new(0.38, 0, 0.18, 0),
+	UDim2.new(0.1, 0, 0.07, 0),
+	Color3.fromRGB(45, 110, 150)
+)
+
 local hubViewButton = createButton(
 	"HubView",
 	"VUE HAUT",
@@ -260,7 +268,16 @@ layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = list
 
 local lastProgress = nil
-local panelMode = nil -- "zoo" | "missions" | nil
+local panelMode = nil -- "zoo" | "missions" | "collection" | "map" | nil
+
+-- Carte de l'ile : nœuds reliés par un chemin vertical (etat : done / current / locked).
+local STATE_COLOR = {
+	done = Color3.fromRGB(60, 140, 80),
+	current = Color3.fromRGB(225, 185, 45),
+	locked = Color3.fromRGB(85, 85, 85),
+}
+local STATE_TEXT = { done = "FINI", current = "EN COURS", locked = "VERROUILLÉ" }
+local KIND_NAME = { Explorations = "Explorations", Captures = "Captures", Species = "Espèces", Rides = "Chevauchées", Boss = "Boss" }
 
 local function clearList()
 	for _, child in ipairs(list:GetChildren()) do
@@ -305,6 +322,65 @@ local function addRow(order, text, buttonText, onClick, enabled)
 			button.Activated:Connect(onClick)
 		end
 	end
+end
+
+local function addNode(order, node)
+	local row = Instance.new("Frame")
+	row.Name = "Node" .. node.Id
+	row.LayoutOrder = order
+	row.Size = UDim2.new(1, -12, 0, 72)
+	row.BackgroundColor3 = Color3.fromRGB(45, 52, 45)
+	row.Parent = list
+	round(row, 10)
+	local badge = Instance.new("TextLabel")
+	badge.Size = UDim2.new(0.12, 0, 0.7, 0)
+	badge.Position = UDim2.new(0.02, 0, 0.15, 0)
+	badge.BackgroundColor3 = STATE_COLOR[node.State] or STATE_COLOR.locked
+	badge.TextColor3 = Color3.new(1, 1, 1)
+	badge.Text = tostring(node.Id)
+	badge.TextScaled = true
+	badge.Font = Enum.Font.GothamBold
+	badge.Parent = row
+	round(badge, 30)
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(0.84, 0, 0.45, 0)
+	title.Position = UDim2.new(0.16, 0, 0.05, 0)
+	title.BackgroundTransparency = 1
+	title.TextColor3 = Color3.new(1, 1, 1)
+	title.TextScaled = true
+	title.Font = Enum.Font.GothamBold
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Text = string.format("%s  [%s]", node.Name, STATE_TEXT[node.State] or "")
+	title.Parent = row
+	local parts = {}
+	for _, o in ipairs(node.Objectives or {}) do
+		table.insert(parts, string.format("%s %d/%d%s", KIND_NAME[o.Kind] or o.Kind, o.Have, o.Target, o.Done and " ✔" or ""))
+	end
+	local goals = Instance.new("TextLabel")
+	goals.Size = UDim2.new(0.84, 0, 0.4, 0)
+	goals.Position = UDim2.new(0.16, 0, 0.52, 0)
+	goals.BackgroundTransparency = 1
+	goals.TextColor3 = Color3.fromRGB(210, 215, 210)
+	goals.TextScaled = true
+	goals.Font = Enum.Font.Gotham
+	goals.TextXAlignment = Enum.TextXAlignment.Left
+	goals.Text = table.concat(parts, "   ")
+	goals.Parent = row
+end
+
+local function addLink(order)
+	local holder = Instance.new("Frame")
+	holder.Name = "Link" .. order
+	holder.LayoutOrder = order
+	holder.Size = UDim2.new(1, -12, 0, 14)
+	holder.BackgroundTransparency = 1
+	holder.Parent = list
+	local line = Instance.new("Frame")
+	line.Size = UDim2.new(0, 6, 1, 0)
+	line.Position = UDim2.new(0.09, -3, 0, 0)
+	line.BackgroundColor3 = Color3.fromRGB(120, 120, 120)
+	line.BorderSizePixel = 0
+	line.Parent = holder
 end
 
 local function renderPanel()
@@ -390,6 +466,14 @@ local function renderPanel()
 				end
 			end
 		end
+	elseif panelMode == "map" then
+		panelTitle.Text = "CARTE : SAVANE"
+		for i, node in ipairs(lastProgress.Map or {}) do
+			if i > 1 then
+				addLink(i * 2 - 1)
+			end
+			addNode(i * 2, node)
+		end
 	else
 		panelTitle.Text = "MISSIONS"
 		for i, mission in ipairs(lastProgress.Missions) do
@@ -428,6 +512,9 @@ zooButton.Activated:Connect(function()
 end)
 missionsButton.Activated:Connect(function()
 	openPanel("missions")
+end)
+mapButton.Activated:Connect(function()
+	openPanel("map")
 end)
 collectionButton.Activated:Connect(function()
 	openPanel("collection")
@@ -635,6 +722,7 @@ local function onRunEnded(data)
 	playButton.Visible = true
 	zooButton.Visible = zooEnabled
 	missionsButton.Visible = true
+	mapButton.Visible = true
 	collectionButton.Visible = true
 	bossButton.Visible = true
 	playSound("Crash")
@@ -692,6 +780,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		playButton.Text = "JOUER"
 		zooButton.Visible = zooEnabled and not active
 		missionsButton.Visible = not active
+		mapButton.Visible = not active
 		collectionButton.Visible = not active
 		bossButton.Visible = not active
 		if hubMode then
@@ -704,6 +793,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		closePanel()
 		zooButton.Visible = false
 		missionsButton.Visible = false
+		mapButton.Visible = false
 		collectionButton.Visible = false
 		bossButton.Visible = false
 		playButton.Visible = false

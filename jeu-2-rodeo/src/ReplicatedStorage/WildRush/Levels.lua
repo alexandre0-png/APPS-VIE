@@ -95,6 +95,28 @@ function Levels.levelDone(level: any, st: any): boolean
 	return true
 end
 
+-- Chemin de niveaux pour la carte : etat "done" / "current" / "locked" (un seul "current" : le premier non termine).
+function Levels.path(island: any, st: any)
+	local out = {}
+	local currentSet = false
+	for _, level in ipairs(island.Levels) do
+		local state = "locked"
+		if Levels.levelDone(level, st) then
+			state = "done"
+		elseif not currentSet then
+			state = "current"
+			currentSet = true
+		end
+		local objectives = {}
+		for _, o in ipairs(level.Objectives) do
+			local have = st[o.Kind] or 0
+			table.insert(objectives, { Kind = o.Kind, Target = o.Target, Have = math.min(have, o.Target), Done = have >= o.Target })
+		end
+		table.insert(out, { Id = level.Id, Name = level.Name, State = state, Objectives = objectives })
+	end
+	return out
+end
+
 -- Niveau courant de l'ile : premier niveau non termine (ou le dernier si tout est termine).
 function Levels.current(island: any, st: any)
 	local levels = island.Levels

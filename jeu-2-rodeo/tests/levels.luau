@@ -44,6 +44,22 @@ check("niveau 5 : boss requis", not Levels.levelDone(island.Levels[5], Levels.st
 check("tout termine : dernier niveau", Levels.current(island, Levels.stats({ Explorations = 99, Captures = 99, Species = { "A","B","C","D","E","F","G","H","I","J","K","L" }, BestRides = 9, Bosses = 1 })).Id == 5)
 
 -- entrees hostiles
+-- Carte : chemin de niveaux
+do
+	local p0 = Levels.path(island, Levels.stats({}))
+	check("carte : 5 noeuds", #p0 == 5)
+	check("carte : depart = niveau 1 en cours, reste verrouille", p0[1].State == "current" and p0[2].State == "locked" and p0[5].State == "locked")
+	local p1 = Levels.path(island, Levels.stats({ Explorations = 4, Captures = 3 }))
+	check("carte : niveau 1 fini, niveau 2 en cours", p1[1].State == "done" and p1[2].State == "current" and p1[3].State == "locked")
+	local pAll = Levels.path(island, Levels.stats({ Explorations = 99, Captures = 99, Species = { "A","B","C","D","E","F","G","H","I","J","K","L" }, BestRides = 9, Bosses = 1 }))
+	local allDone = true
+	for _, n in ipairs(pAll) do
+		if n.State ~= "done" then allDone = false end
+	end
+	check("carte : tout fini = tous 'done'", allDone)
+	check("carte : objectifs bornes a la cible", p1[2].Objectives[1].Have == 0 and p1[2].Objectives[1].Target == 6 and not p1[2].Objectives[1].Done)
+end
+
 check("stats nil : zero", Levels.stats(nil).Explorations == 0 and Levels.stats(nil).Species == 0)
 check("valeurs negatives/NaN : zero", Levels.stats({ Explorations = -4 }).Explorations == 0 and Levels.stats({ Captures = 0 / 0 }).Captures == 0)
 
