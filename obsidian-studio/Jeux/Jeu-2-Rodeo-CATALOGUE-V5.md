@@ -21,16 +21,18 @@ Les animaux listés au-delà de 10 par île sont en « réserve » (hors catalog
 
 Note : Buffle, Zèbre, Éléphant, Girafe, Lion sont les espèces de base déjà prévues. Le reste est à créer.
 
-### Île 2 : Jungle tropicale (9)
+### Île 2 : Jungle tropicale (9) — catalogue définitif (correction de l'utilisateur)
 1. Gorille
 2. Sanglier
-3. Alligator
+3. Crocodile (espèce de base, avec ses propres variantes, animations, stats et capacités)
 4. Hippopotame
 5. Rhinocéros
 6. Tigre
 7. Toucan
 8. Perroquet
 9. Jaguar
+
+Supprimé : Alligator. Crocodile et Alligator ne sont pas deux variantes d'un même animal ; Alligator n'existe plus dans le jeu.
 
 Réserve : Singe, Panthère (noire, à réintégrer si l'utilisateur les veut).
 
@@ -122,6 +124,10 @@ Application : Loup, Ours, Renard : île 3 uniquement. Orque : île 8 uniquement.
 ## 2. Questions à trancher (bloquantes pour la validation)
 
 - **Q1. Résolue par la correction de l'utilisateur** (une espèce = une île). Doublons restants à confirmer : Loup céleste (île 7) et Renard enchanté (île 7) portent le nom d'espèces de l'île 3 ; Renard arctique (île 5) porte aussi le nom du renard de l'île 3 ; Ours polaire (île 5) porte le nom de l'ours de l'île 3. Ma lecture : Ours polaire et Renard arctique sont de vraies espèces distinctes, donc gardées ; Loup céleste et Renard enchanté sont des concepts fantastiques distincts, donc gardés. Confirme-le ou dis-moi lesquels retirer.
+- **Q2. Résolue** : Crocodile est l'espèce de base, Alligator est supprimé.
+- **Q3. Ouverte** : spéciaux Guépard fantôme, Anaconda géant, Yéti (animaux absents des listes de base). Ma recommandation : non retenus comme espèces.
+- **Q4. Ouverte** : île 4 à 6 espèces sans Dingo, minimum 7. Proposition : Dingo. Pour 8, une espèce de ton choix.
+- **Q5. Résolue** : catalogue définitif de la jungle (9 espèces) donné par l'utilisateur.
 - **Q2. Crocodile ou Alligator.** Le code actuel a « Crocodile » (et « Crocodile marin » en réserve). Ta liste met le crocodile du Nil comme variante de l'alligator. Ma recommandation : Alligator comme espèce, Crocodile renommé en variante.
 - **Q3. Spéciaux qui nomment un animal absent des listes de base** : Guépard fantôme, Anaconda géant, Dingo fantôme, Yéti. Ils ne sont pas des espèces automatiquement (règle « spéciaux »). Ma recommandation : Dingo = espèce île 4 (voir Q4) ; Guépard, Anaconda, Yéti = non retenus tant que tu ne les ajoutes pas.
 - **Q4. Île 4 à 6 espèces.** Il en faut au minimum 7. Je propose Dingo (7e espèce). Pour 8 (objectif recommandé), il faut une 8e espèce de ton choix.
