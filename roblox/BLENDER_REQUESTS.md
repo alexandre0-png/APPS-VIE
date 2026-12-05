@@ -92,6 +92,7 @@ Base : lecture de `Builder.lua`, `Scenery.lua`, `Castle.lua`, `BattleScene.lua`,
 - **Gardiens** : le repli n'est plus le même animal trois fois : chien trapu (Gus), loup long (Mara), ours en armure (Zed), blocs lisses à couleur plate, aucune sphère (`Builder.GUARD_SHAPES`). Les demandes Blender des gardiens ci-dessous restent valables (vérifier le style des modèles livrés).
 - **Chevalier** : il a maintenant une silhouette de repli (tronc, casque à plume, bouclier, lance ; `Builder.knightModel`) : plus de bloc métallique nu. La retouche Blender demandée (blocs arrondis, plastique lisse) reste à faire.
 - **Style des replis** : tous les replis de créatures (pets du monde, créatures de combat, gardiens, chevalier) sont en blocs lisses à couleur plate, sans aucune sphère (yeux compris). Les biseaux arrondis ne sont possibles qu'avec des modèles (Blender).
+- **Tigre, Kraken, Calmar stellaire, Wyrm astral** : livrés (lot 31) et branchés dans `Config.Assets.pets` (ids approuvés) ; plus rien à demander pour les pets historiques (18 sur 18). Les lignes ci-dessous qui les disent « sans Blender » datent de l'inventaire du commit e0e97d6.
 
 ### Inventaire factuel (comment chaque mob est construit aujourd'hui, au commit e0e97d6 ; voir l'état ci-dessus pour ce qui a changé)
 

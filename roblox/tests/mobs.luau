@@ -596,6 +596,68 @@ return function(env)
 		check("Aucune erreur serveur (étape 4)" .. (#SRT.errors == 0 and "" or (" : " .. tostring(SRT.errors[1]))), #SRT.errors == 0)
 	end
 
+	---------------------------------------------------------------- 7. Étape 5 : modèles du lot 31 (Tigre, Kraken, Calmar stellaire, Wyrm astral)
+	suite("Mobs 5 : ids approuvés du lot 31 dans Config.Assets.pets (présence, format, espèces exactes), même voie que les autres pets")
+	do
+		local want = { { 11, "Tigre", 89148298323560 }, { 15, "Kraken", 120506386102959 }, { 17, "Calmar stellaire", 125759020682965 }, { 18, "Wyrm astral", 122667218219421 } }
+		local okI, why = true, ""
+		for _, w in ipairs(want) do
+			local id = Config.Assets.pets[w[1]]
+			if Config.PETS[w[1]].name ~= w[2] then
+				okI, why = false, why .. " nom#" .. w[1]
+			end
+			if type(id) ~= "number" or id ~= w[3] or id <= 0 or id % 1 ~= 0 or #tostring(math.floor(id)) < 10 then
+				okI, why = false, why .. " id " .. w[2] .. "=" .. tostring(id)
+			end
+		end
+		check("Tigre / Kraken / Calmar stellaire / Wyrm astral : espèces 11 / 15 / 17 / 18, ids exacts, entiers positifs" .. why, okI)
+		local old = { 72370255271127, 123754319737365, 85626350359383, 127368682215579 }
+		local cfgSrc = fs.readFile("roblox/src/ReplicatedStorage/Config.lua")
+		local stale = false
+		for _, id in ipairs(old) do
+			if string.find(cfgSrc, tostring(id), 1, true) then
+				stale = true
+			end
+		end
+		check("Les anciens ids (commit ebb5271) de ces 4 espèces ont disparu de Config.lua", not stale)
+		local n, allOk = 0, true
+		for idx, id in pairs(Config.Assets.pets) do
+			n = n + 1
+			if type(idx) ~= "number" or Config.PETS[idx] == nil or type(id) ~= "number" or id <= 0 or id % 1 ~= 0 then
+				allOk = false
+			end
+		end
+		check("Config.Assets.pets : " .. n .. " espèces historiques sur 18 liées, toutes valides", n == 18 and allOk)
+		-- même voie : Assets.loadPets les demande, exportPets publie si <= 40 Parts, repli sinon (modèle factice de 41 Parts pour le Wyrm)
+		local asked = {}
+		local A = T.S.Assets.new(T.S.cfg, {
+			loadAsset = function(id)
+				asked[id] = true
+				local box = SRT.instance("Model", "Box")
+				local m = SRT.instance("Model", "M")
+				local count = id == 122667218219421 and 41 or 9
+				for i = 1, count do
+					SRT.instance("MeshPart", "P" .. i).Parent = m
+				end
+				m.Parent = box
+				return box
+			end,
+			spawn = function(fn) fn() end, wait = function() end, clock = function() return 0 end, warn = function() end,
+		})
+		local enabledWas = T.S.cfg.Assets.Enabled
+		T.S.cfg.Assets.Enabled = true
+		A.loadPets()
+		local f0 = SRT.services.ReplicatedStorage:FindFirstChild("PetModels")
+		if f0 then
+			f0:Destroy()
+		end
+		local pub, refused = T.S.Builder.exportPets(A)
+		T.S.cfg.Assets.Enabled = enabledWas
+		local f = SRT.services.ReplicatedStorage:FindFirstChild("PetModels")
+		check("Assets.loadPets demande les 4 nouveaux ids", asked[89148298323560] and asked[120506386102959] and asked[125759020682965] and asked[122667218219421])
+		check("Combat : Tigre, Kraken, Calmar publiés (9 Parts) ; un modèle de 41 Parts (Wyrm factice) n'est PAS publié -> repli procédural en combat", f ~= nil and f:FindFirstChild("11") ~= nil and f:FindFirstChild("15") ~= nil and f:FindFirstChild("17") ~= nil and f:FindFirstChild("18") == nil and refused >= 1 and pub >= 3)
+	end
+
 	T.SRT = SRT
 	env.mobsState = T
 end
