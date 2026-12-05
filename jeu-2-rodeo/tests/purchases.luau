@@ -79,6 +79,29 @@ for i, p in ipairs(ShopCatalog.Products) do
 	end
 end
 
+-- Revive : credit accorde seulement sur recu confirme, consomme une fois, limite par exploration
+local Revive = require("../src/ReplicatedStorage/WildRush/Revive")
+do
+	local reviveProduct = { Key = "TestRevive", Kind = "DeveloperProduct", Name = "r", Id = 990002, Grant = { Revive = true } }
+	table.insert(ShopCatalog.Products, reviveProduct)
+	local d = { Coins = 0, Receipts = {}, Revives = 0 }
+	local r = Purchases.process({ PurchaseId = "rv-1", ProductId = 990002, PlayerId = 7 }, deps(d, true))
+	check("revive : recu confirme = 1 credit", r == "PurchaseGranted" and d.Revives == 1)
+	local again = Purchases.process({ PurchaseId = "rv-1", ProductId = 990002, PlayerId = 7 }, deps(d, true))
+	check("revive : recu rejoue = pas de second credit", again == "PurchaseGranted" and d.Revives == 1)
+	local d2 = { Coins = 0, Receipts = {}, Revives = 0 }
+	Purchases.process({ PurchaseId = "rv-2", ProductId = 990002, PlayerId = 7 }, deps(d2, false))
+	check("revive : sauvegarde en echec = aucun credit", d2.Revives == 0)
+	check("revive : utilisable une fois par exploration", Revive.canUse(d, 0) and not Revive.canUse(d, 1))
+	check("revive : consomme", Revive.consume(d, 0) and d.Revives == 0 and not Revive.consume(d, 0))
+	for i, p in ipairs(ShopCatalog.Products) do
+		if p == reviveProduct then
+			table.remove(ShopCatalog.Products, i)
+			break
+		end
+	end
+end
+
 print(("purchases : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then
 	process.exit(1)

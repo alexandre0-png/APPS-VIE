@@ -67,6 +67,8 @@ function SaveMerge.merge(Profile, mine, stored)
 	end
 	snapshot.Album = album
 	snapshot.Receipts = union(Profile, snapshot.Receipts or {}, current.Receipts or {}, 1000)
+	-- Credits de resurrection : le serveur courant fait foi (une consommation ne doit pas etre annulee par la fusion).
+	snapshot.Revives = current.Revives or 0
 	snapshot.RunMissions = snapshot.RunMissions or {}
 	for id, n in pairs(current.RunMissions or {}) do
 		snapshot.RunMissions[id] = math.max(snapshot.RunMissions[id] or 0, n)
