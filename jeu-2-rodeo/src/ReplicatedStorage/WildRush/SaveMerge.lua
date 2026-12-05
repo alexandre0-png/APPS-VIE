@@ -47,6 +47,25 @@ function SaveMerge.merge(Profile, mine, stored)
 	snapshot.CoinsEarned = math.max(snapshot.CoinsEarned or 0, current.CoinsEarned or 0)
 	snapshot.XP = math.max(snapshot.XP or 0, current.XP or 0)
 	snapshot.ZonesReached = union(Profile, snapshot.ZonesReached or {}, current.ZonesReached or {}, 64)
+	-- Album : union des photos (cle date|espece|distance), les plus recentes gardees. Une suppression n'est pas
+	-- propagee par la fusion : une photo supprimee peut reapparaitre si une ecriture concurrente la contient encore.
+	local albumSeen, album = {}, {}
+	for _, source in ipairs({ snapshot.Album or {}, current.Album or {} }) do
+		for _, e in ipairs(source) do
+			local key = tostring(e.At) .. "|" .. tostring(e.Species) .. "|" .. tostring(e.Distance)
+			if not albumSeen[key] then
+				albumSeen[key] = true
+				table.insert(album, e)
+			end
+		end
+	end
+	table.sort(album, function(a, b)
+		return a.At < b.At
+	end)
+	while #album > Profile.MAX_ALBUM do
+		table.remove(album, 1)
+	end
+	snapshot.Album = album
 	snapshot.RunMissions = snapshot.RunMissions or {}
 	for id, n in pairs(current.RunMissions or {}) do
 		snapshot.RunMissions[id] = math.max(snapshot.RunMissions[id] or 0, n)

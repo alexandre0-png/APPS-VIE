@@ -27,6 +27,7 @@ local MissionClaimRemote = Remotes:WaitForChild("MissionClaim")
 local ProgressRequestRemote = Remotes:WaitForChild("ProgressRequest")
 local HubEnterRemote = Remotes:WaitForChild("HubEnter")
 local ZoneUnlockRemote = Remotes:WaitForChild("ZoneUnlock")
+local AlbumRemote = Remotes:WaitForChild("Album")
 local hubMode, hubCenter, hubTop = false, nil, false
 local zooEnabled = true -- faux pendant la pause du zoo (cahier de progression)
 local FlightFX = require(script.Parent:WaitForChild("FlightFX"))
@@ -36,7 +37,6 @@ local shakeUntil = 0
 local discovery = nil -- { Pos, Until } : ralenti de decouverte en cours (cosmetique ; la course continue cote serveur)
 local discoveriesThisSession = 0 -- decouvertes d'especes vues par ce client : la premiere a le ralenti long
 local photoMode = false -- prise de photo : vue figee, HUD cache
-local photoLog = {} -- album de SESSION (non persiste) : animaux photographies
 local mountName = nil -- nom affiche de la monture courante (pour l'album)
 
 -- SONS : identifiants dans GameConfig.Sounds (vides tant que les sons ne sont pas televerses) ; rien ne joue sans id.
@@ -714,11 +714,19 @@ local function renderPanel()
 		end
 		panelTitle.Text = string.format("COLLECTION  %d/%d", have, total)
 		local row = 1
-		-- album : photos de CETTE session seulement (non sauvegardees)
-		addRow(row, string.format("ALBUM PHOTOS (SESSION, NON SAUVEGARDÉ) : %d", #photoLog))
-		for i = math.max(1, #photoLog - 4), #photoLog do
+		-- album : photos sauvegardees (serveur), les plus recentes d'abord ; remplacer = la plus recente par la monture actuelle
+		local album = lastProgress.Album or {}
+		addRow(row, string.format("ALBUM PHOTOS : %d/50", #album))
+		row += 1
+		addRow(row, "REMPLACER LA PLUS RÉCENTE PAR LA MONTURE ACTUELLE", "REMPL.", function()
+			AlbumRemote:FireServer("Replace", #album)
+		end, #album > 0) -- le serveur refuse si aucune course n'est en cours
+		for i = #album, math.max(1, #album - 4), -1 do
 			row += 1
-			addRow(row, "PHOTO : " .. string.upper(photoLog[i]))
+			local e = album[i]
+			addRow(row, string.format("PHOTO : %s  (%d m)", string.upper(e.Species), e.Distance or 0), "SUPPR.", function()
+				AlbumRemote:FireServer("Delete", i)
+			end, true)
 		end
 		for _, species in ipairs(Variants.Species) do
 			local ownedCount, count = Variants.ownedCount(lastProgress.Variants, species)
@@ -839,7 +847,7 @@ local function jump()
 end
 
 -- Commande unique : en selle, appuyer = sauter de la monture ; en l'air, maintenir = lancer le lasso sur la cible.
--- PHOTO : fige la vue, cache le HUD, flash blanc, rend le HUD. Album = panneau COLLECTION (session seulement).
+-- PHOTO : fige la vue, cache le HUD, flash blanc, rend le HUD. La photo est demandee au serveur (album sauvegarde).
 local function takePhoto()
 	if photoMode or not active then
 		return
@@ -851,11 +859,11 @@ local function takePhoto()
 	TweenService:Create(flash, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		BackgroundTransparency = 1,
 	}):Play()
-	table.insert(photoLog, mountName or "ANIMAL")
+	AlbumRemote:FireServer("Add")
 	task.delay(0.45, function()
 		photoMode = false
 		gui.Enabled = true
-		messageLabel.Text = "PHOTO PRISE (SESSION, NON SAUVEGARDÉE)"
+		messageLabel.Text = "PHOTO PRISE"
 		if panelMode then
 			renderPanel()
 		end

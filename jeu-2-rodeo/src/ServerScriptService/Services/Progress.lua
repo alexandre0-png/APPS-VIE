@@ -113,6 +113,7 @@ function Progress.view(player)
 		Upgrades = upgrades,
 		Coins = data.Coins,
 		Gems = data.Gems or 0,
+		Album = data.Album or {},
 		Zoo = habitats,
 		Missions = Missions.view(st.Missions, t),
 		Variants = data.Variants,

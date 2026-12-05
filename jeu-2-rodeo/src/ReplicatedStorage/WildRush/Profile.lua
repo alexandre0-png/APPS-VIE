@@ -40,6 +40,7 @@ Profile.SERVER_ONLY = {
 	XP = true,
 	RunMissions = true,
 	ZonesReached = true,
+	Album = true,
 }
 
 local function deepCopy(value)
@@ -175,6 +176,7 @@ function Profile.default()
 		XP = 0,
 		RunMissions = {},
 		ZonesReached = {},
+		Album = {},
 	}
 end
 
@@ -189,6 +191,24 @@ local function cleanCounts(value)
 				n += 1
 			end
 		end
+	end
+	return out
+end
+
+-- Album de photos : entrees { Species, Distance, At }, 50 au plus (les plus recentes gardees).
+Profile.MAX_ALBUM = 50
+function Profile.cleanAlbum(value)
+	local out = {}
+	if type(value) == "table" then
+		for i = 1, math.min(#value, 500) do
+			local e = value[i]
+			if type(e) == "table" and type(e.Species) == "string" and #e.Species > 0 and #e.Species <= Profile.MAX_NAME_LENGTH then
+				table.insert(out, { Species = e.Species, Distance = boundedInt(e.Distance, Profile.MAX_DISTANCE, 0), At = boundedInt(e.At, 4e9, 0) })
+			end
+		end
+	end
+	while #out > Profile.MAX_ALBUM do
+		table.remove(out, 1)
 	end
 	return out
 end
@@ -228,6 +248,7 @@ function Profile.sanitize(data)
 		XP = boundedInt(src.XP, 1e12, 0),
 		RunMissions = cleanCounts(src.RunMissions),
 		ZonesReached = cleanNames(src.ZonesReached, nil, 64),
+		Album = Profile.cleanAlbum(src.Album),
 		RunMax = {
 			DistinctAnimals = boundedInt(type(src.RunMax) == "table" and src.RunMax.DistinctAnimals or nil, 1000, 0),
 			Distance = boundedInt(type(src.RunMax) == "table" and src.RunMax.Distance or nil, Profile.MAX_DISTANCE, 0),

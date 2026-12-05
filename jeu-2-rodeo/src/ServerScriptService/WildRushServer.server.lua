@@ -16,6 +16,7 @@ local Boss = require(WildRush:WaitForChild("Boss"))
 local Flight = require(WildRush:WaitForChild("Flight"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Zones = require(WildRush:WaitForChild("Zones"))
+local Album = require(WildRush:WaitForChild("Album"))
 
 local Services = script.Parent:WaitForChild("Services")
 local DataService = require(Services:WaitForChild("DataService"))
@@ -68,6 +69,7 @@ local MissionClaimRemote = createRemote("MissionClaim")
 local ProgressRequestRemote = createRemote("ProgressRequest")
 local HubEnterRemote = createRemote("HubEnter")
 local ZoneUnlockRemote = createRemote("ZoneUnlock")
+local AlbumRemote = createRemote("Album")
 
 Progress.init(function(player, action, payload)
 	UpdateRemote:FireClient(player, action, payload)
@@ -455,6 +457,35 @@ HubEnterRemote.OnServerEvent:Connect(function(player)
 	Progress.addVisit(player)
 	markHubDirty(player)
 	enterHub(player)
+end)
+
+-- Album : le serveur prend l'espece et la distance de la course EN COURS (jamais du client).
+AlbumRemote.OnServerEvent:Connect(function(player, action, index)
+	local data = DataService.data(player)
+	local run = runs[player]
+	if not data or type(action) ~= "string" then
+		return
+	end
+	local ok, reason = false, nil
+	if action == "Add" or action == "Replace" then
+		if not run or not run.Active then
+			reason = "pas de course en cours"
+		elseif action == "Add" then
+			ok, reason = Album.add(data, run.Animal, run.Distance, os.time())
+		else
+			ok, reason = Album.replace(data, index, run.Animal, run.Distance, os.time())
+		end
+	elseif action == "Delete" then
+		ok, reason = Album.remove(data, index)
+	else
+		reason = "action inconnue"
+	end
+	if ok then
+		DataService.markDirty(player)
+		Progress.push(player)
+	elseif reason then
+		UpdateRemote:FireClient(player, "Message", "ALBUM : " .. tostring(reason))
+	end
 end)
 
 ZoneUnlockRemote.OnServerEvent:Connect(function(player, id)
