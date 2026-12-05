@@ -164,6 +164,15 @@ function ZooService.get(player)
 	return rec and rec.State or nil
 end
 
+-- Appele si l'attache a leve une erreur imprevue : le zoo est inutilisable et JAMAIS ecrit.
+function ZooService.markFailed(player)
+	local rec = records[player]
+	if rec then
+		rec.Failed = true
+		rec.Loading = false
+	end
+end
+
 function ZooService.isLoading(player)
 	local rec = records[player]
 	return rec ~= nil and rec.Loading == true and not rec.Failed
@@ -253,6 +262,7 @@ function ZooService.handle(player, request)
 		result = { ok = false, reason = "server_error", coins = data.Coins }
 	end
 	if result.ok and request.action == "collect" and (result.gained or 0) > 0 then
+		rec.Collecting = true -- flush attend la fin de l'encaissement (ecriture du zoo puis credit des pieces)
 		-- encaissement : la caisse a zero doit etre ecrite AVANT de crediter les pieces (sinon un rejoin rapide ou un
 		-- plantage rejouerait la meme caisse). Echec d'ecriture : on annule l'encaissement.
 		local waitUntil = os.clock() + 10
@@ -261,6 +271,7 @@ function ZooService.handle(player, request)
 		end
 		local saved = ZooService.save(player)
 		if saved and records[player] ~= rec then
+			rec.Collecting = false
 			return { ok = false, reason = "left" } -- le joueur est parti pendant l'ecriture : plus de profil a crediter
 		end
 		if not saved then
@@ -285,6 +296,7 @@ function ZooService.handle(player, request)
 		end
 		rec.Dirty = true
 	end
+	rec.Collecting = false
 	notify(player, "ZooResult", {
 		Action = request.action,
 		Ok = result.ok,
@@ -354,7 +366,7 @@ function ZooService.flush(player)
 		return
 	end
 	local deadline = os.clock() + SaveCfg.CloseTimeout
-	while rec.Saving and os.clock() < deadline do
+	while (rec.Saving or rec.Collecting) and os.clock() < deadline do
 		task.wait(0.1)
 	end
 	ZooService.save(player)

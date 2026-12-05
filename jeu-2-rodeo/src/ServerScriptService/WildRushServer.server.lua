@@ -1089,6 +1089,7 @@ local function onPlayerAdded(player)
 			local attached, attachErr = pcall(ZooService.attach, player)
 			if not attached then
 				warn("[WildRush] attache du zoo en erreur : " .. tostring(attachErr))
+				ZooService.markFailed(player)
 			end
 				markHubDirty(player)
 				if runs[player] and runs[player].InHub and not GameConfig.Pause.Zoo then
