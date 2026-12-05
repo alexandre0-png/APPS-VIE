@@ -19,7 +19,7 @@ local CONFIG = {
 	DensityEnd = 2.5, -- animaux attendus par segment apres DensityRampSegments
 	DensityRampSegments = 40,
 	EdgeMargin = 12, -- studs libres en debut et fin de segment
-	ObstacleClearance = 10, -- distance mini a un obstacle du meme couloir
+	ObstacleClearance = 14, -- distance mini a un obstacle (ou rangee) du meme couloir : egale a GameConfig.AnimalClearance
 	AnimalSpacing = 14, -- distance mini entre deux animaux du meme couloir
 	PlacementTries = 24,
 }
@@ -126,6 +126,60 @@ local function blocked(obstacles, animals, segment, lane, dist): boolean
 	return false
 end
 
+-- Graine propre a chaque segment : le generateur de piste est infini et peut produire les segments dans n'importe quel ordre.
+local function segmentSeed(runSeed: number, seg: number): number
+	return (math.floor(runSeed) % MOD) * 1000003 + seg * 7919 + 1
+end
+
+-- Apparitions d'un segment. obstacles : { Segment, Lane, Dist } (seuls ceux de ce segment comptent).
+-- geom (optionnel) : { SegmentLength, LaneCount, MinCount } ; MinCount force un minimum (segment de depart). Liste vide si l'ile n'a aucune espece.
+function Spawner.planSegment(islandId: string, runSeed: number, seg: number, catalog, obstacles, geom)
+	local by, count = speciesByRarity(islandId, catalog)
+	if count == 0 then
+		return {}
+	end
+	geom = geom or {}
+	local L = geom.SegmentLength or CONFIG.SegmentLength
+	local laneCount = geom.LaneCount or CONFIG.LaneCount
+	local margin = CONFIG.EdgeMargin
+	local rng = Spawner.newRng(segmentSeed(runSeed, seg))
+	local expected = Spawner.density(seg)
+	local n = math.floor(expected)
+	if rng:NextNumber() < expected - n then
+		n += 1
+	end
+	n = math.max(n, geom.MinCount or 0)
+	n = math.min(n, CONFIG.MaxPerSegment)
+	local placed, hasHigh = {}, false
+	for _ = 1, n do
+		local rarity = pickRarity(rng, by, not hasHigh)
+		if rarity then
+			local list = by[rarity]
+			local species = list[rng:NextInteger(1, #list)]
+			for _ = 1, CONFIG.PlacementTries do
+				local lane = rng:NextInteger(1, laneCount)
+				local dist = margin + rng:NextNumber() * (L - 2 * margin)
+				dist = math.floor(dist * 10 + 0.5) / 10
+				if not blocked(obstacles or {}, placed, seg, lane, dist) then
+					table.insert(placed, {
+						Species = species,
+						Rarity = rarity,
+						Segment = seg,
+						Lane = lane,
+						Dist = dist,
+						TotalDist = seg * L + dist,
+					})
+					if CONFIG.HighRarities[rarity] then
+						hasHigh = true
+					end
+					break
+				end
+			end
+		end
+	end
+	return placed
+end
+
 -- Renvoie (plan, nil) ou (nil, message d'erreur) si l'ile n'a aucune espece ou si les entrees sont invalides.
 function Spawner.plan(islandId: string, runSeed: number, segmentCount: number, catalog, obstacles)
 	if
@@ -139,49 +193,14 @@ function Spawner.plan(islandId: string, runSeed: number, segmentCount: number, c
 	if segmentCount < 0 or segmentCount ~= math.floor(segmentCount) then
 		return nil, "segmentCount invalide"
 	end
-	local by, count = speciesByRarity(islandId, catalog)
+	local _, count = speciesByRarity(islandId, catalog)
 	if count == 0 then
 		return nil, "aucune espece pour l'ile " .. islandId
 	end
-	obstacles = obstacles or {}
-	local rng = Spawner.newRng(runSeed)
-	local L, margin = CONFIG.SegmentLength, CONFIG.EdgeMargin
 	local plan = {}
 	for seg = 0, segmentCount - 1 do
-		local expected = Spawner.density(seg)
-		local n = math.floor(expected)
-		if rng:NextNumber() < expected - n then
-			n += 1
-		end
-		n = math.min(n, CONFIG.MaxPerSegment)
-		local placed, hasHigh = {}, false
-		for _ = 1, n do
-			local rarity = pickRarity(rng, by, not hasHigh)
-			if rarity then
-				local list = by[rarity]
-				local species = list[rng:NextInteger(1, #list)]
-				for _ = 1, CONFIG.PlacementTries do
-					local lane = rng:NextInteger(1, CONFIG.LaneCount)
-					local dist = margin + rng:NextNumber() * (L - 2 * margin)
-					dist = math.floor(dist * 10 + 0.5) / 10
-					if not blocked(obstacles, placed, seg, lane, dist) then
-						local spawn = {
-							Species = species,
-							Rarity = rarity,
-							Segment = seg,
-							Lane = lane,
-							Dist = dist,
-							TotalDist = seg * L + dist,
-						}
-						table.insert(placed, spawn)
-						table.insert(plan, spawn)
-						if CONFIG.HighRarities[rarity] then
-							hasHigh = true
-						end
-						break
-					end
-				end
-			end
+		for _, a in ipairs(Spawner.planSegment(islandId, runSeed, seg, catalog, obstacles)) do
+			table.insert(plan, a)
 		end
 	end
 	return plan, nil

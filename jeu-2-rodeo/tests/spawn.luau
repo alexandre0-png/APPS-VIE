@@ -1,6 +1,10 @@
--- Tests Lune autonomes du placement aleatoire des animaux : lune run jeu-2-rodeo/prep/spawn/spawn
+-- Tests Lune du placement aleatoire des animaux (Spawner + integration au generateur de piste).
+-- Lancer via tools/run_tests.sh (tests/spawn.luau)
 local process = require("@lune/process")
-local Spawner = require("./Spawner")
+local Spawner = require("../src/ReplicatedStorage/WildRush/Spawner")
+local Segments = require("../src/ReplicatedStorage/WildRush/Segments")
+local GameConfig = require("../src/ReplicatedStorage/WildRush/GameConfig")
+local AnimalConfig = require("../src/ReplicatedStorage/WildRush/AnimalConfig")
 
 local passed, failed = 0, 0
 local function check(name: string, cond: boolean)
@@ -137,6 +141,70 @@ for _, s in ipairs(p or {}) do
 	end
 end
 check("ile partielle (Jungle)", jungleOk)
+
+-- Integration : piste reelle (AnimalConfig + GameConfig)
+local function chainOf(seed: number, n: number)
+	local gen = Segments.newGenerator(seed, AnimalConfig.Animals, GameConfig)
+	local chain = {}
+	for _ = 1, n do
+		table.insert(chain, gen:Next())
+	end
+	return chain
+end
+
+local function animalSig(chain)
+	local parts = {}
+	for _, seg in ipairs(chain) do
+		for _, a in ipairs(seg.Animals) do
+			table.insert(parts, ("%s@%.1f/%.1f"):format(a.Name, a.Z, a.X))
+		end
+	end
+	return table.concat(parts, "|")
+end
+
+local totalAnimals, validOk, zoneOk, nameOk, laneOk = 0, true, true, true, true
+local validMsg = ""
+for seed = 1, 150 do
+	local chain = chainOf(seed * 104729 + 5, 60)
+	local ok, msg = Segments.validateChain(chain, GameConfig)
+	if not ok then
+		validOk = false
+		validMsg = msg or ""
+	end
+	for _, seg in ipairs(chain) do
+		for _, a in ipairs(seg.Animals) do
+			totalAnimals += 1
+			local def = AnimalConfig.Animals[a.Name]
+			if not def then
+				nameOk = false
+			elseif def.Zone ~= seg.Zone then
+				zoneOk = false
+			end
+			if a.Lane < 1 or a.Lane > GameConfig.LaneCount then
+				laneOk = false
+			end
+		end
+	end
+end
+check("piste valide (validateChain) sur 150 graines", validOk)
+if not validOk then
+	print("  validateChain : " .. validMsg)
+end
+check("noms d'animaux connus de AnimalConfig", nameOk)
+check("animaux de la zone du segment", zoneOk)
+check("couloirs d'animaux valides", laneOk)
+check(("animaux poses sur la piste (%d)"):format(totalAnimals), totalAnimals > 500)
+
+local chainA, chainA2, chainB = chainOf(31337, 40), chainOf(31337, 40), chainOf(31338, 40)
+check("meme graine de piste => memes animaux", animalSig(chainA) == animalSig(chainA2))
+check("course suivante (graine voisine) => animaux ailleurs", animalSig(chainA) ~= animalSig(chainB))
+
+-- planSegment est independant de l'ordre de generation
+local obs = {}
+local p1 = Spawner.planSegment("Savanna", 99, 7, AnimalConfig.Animals, obs)
+local p2 = Spawner.planSegment("Savanna", 99, 7, AnimalConfig.Animals, obs)
+check("planSegment deterministe", #p1 == #p2 and (#p1 == 0 or p1[1].Dist == p2[1].Dist))
+check("planSegment ile sans espece = vide", #Spawner.planSegment("Neige", 1, 0, AnimalConfig.Animals, {}) == 0)
 
 print(("Spawner : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then

@@ -6,6 +6,13 @@
 
 local Segments = {}
 
+local Spawner
+if script and script.Parent then
+	Spawner = require(script.Parent:WaitForChild("Spawner"))
+else
+	Spawner = require("./Spawner")
+end
+
 -- PRNG deterministe (LCG, arithmetique exacte sous 2^53) : meme graine => meme piste, Roblox comme Lune.
 function Segments.newRng(seed: number)
 	local state = math.floor(math.abs(seed)) % 4294967296
@@ -65,23 +72,6 @@ function Segments.ringSize(cfg): number
 	return cfg.SegmentsAhead + cfg.SegmentsBehind + 1
 end
 
--- Pools d'apparition : Commun et Peu commun ensemble ; Rare, Epique et Legendaire ensemble.
-local POOLS = {
-	Common = { Common = true, Uncommon = true },
-	Rare = { Rare = true, Epic = true, Legendary = true },
-}
-
-local function sortedNames(animals, zone: string, pool: string)
-	local out = {}
-	for name, a in pairs(animals) do
-		if a.Zone == zone and POOLS[pool][a.Rarity] then
-			table.insert(out, name)
-		end
-	end
-	table.sort(out)
-	return out
-end
-
 local function lerp(a: number, b: number, t: number): number
 	return a + (b - a) * t
 end
@@ -94,6 +84,7 @@ function Segments.newGenerator(seed: number, animals, cfg)
 	local self = setmetatable({}, Generator)
 	self.cfg = cfg
 	self.animals = animals
+	self.seed = seed
 	self.rng = Segments.newRng(seed)
 	self.Index = 0
 	self.lane = math.floor(cfg.LaneCount / 2) -- couloir central ; le depart (x = 0) est entre ce couloir et le suivant
@@ -189,31 +180,24 @@ function Generator:Next()
 		end
 	end
 
-	-- Animal sauvage : au milieu d'un grand intervalle entre deux points, loin de toute rangee
-	if index == 0 or rng:Chance(cfg.AnimalChance) then
-		local gaps = {}
-		for i = 1, #points - 1 do
-			local mid = (points[i].d + points[i + 1].d) / 2
-			if points[i + 1].d - points[i].d >= 2 * cfg.AnimalClearance and mid >= 10 and mid <= L - 10 then
-				table.insert(gaps, mid)
-			end
+	-- Animaux : apparitions planifiees par Spawner ; les rangees d'obstacles comptent dans toutes leurs voies
+	local obstacles = {}
+	for _, row in ipairs(seg.Rows) do
+		for lane = 1, cfg.LaneCount do
+			table.insert(obstacles, { Segment = index, Lane = lane, Dist = row.Dist })
 		end
-		if #gaps > 0 then
-			local mid = gaps[rng:NextInteger(1, #gaps)]
-			local rare = rng:Chance(
-				lerp(cfg.RareWeightEasy, cfg.RareWeightHard, diff)
-					/ (3 + lerp(cfg.RareWeightEasy, cfg.RareWeightHard, diff))
-			)
-			local list = sortedNames(self.animals, zone, rare and "Rare" or "Common")
-			if #list > 0 then
-				local name = list[rng:NextInteger(1, #list)]
-				local lane = rng:NextInteger(1, cfg.LaneCount)
-				table.insert(
-					seg.Animals,
-					{ Name = name, X = Segments.laneX(lane, cfg), Z = -(startDist + mid), Lane = lane }
-				)
-			end
-		end
+	end
+	for _, ap in ipairs(Spawner.planSegment(zone, self.seed, index, self.animals, obstacles, {
+		SegmentLength = L,
+		LaneCount = cfg.LaneCount,
+		MinCount = index == 0 and 1 or 0, -- depart : un animal a apprivoiser devant le joueur
+	})) do
+		table.insert(seg.Animals, {
+			Name = ap.Species,
+			X = Segments.laneX(ap.Lane, cfg),
+			Z = -(startDist + ap.Dist),
+			Lane = ap.Lane,
+		})
 	end
 
 	-- Etat pour le segment suivant
