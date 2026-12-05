@@ -9,3 +9,35 @@ Le zoo est réactivé par l'utilisateur. Cette note liste les choix pris sans bl
 - Réponse à H1 (buffle) : le buffle est dans le catalogue savane validé, l'exemple de la spec s'applique tel quel.
 - Revenu et coût = classe × multiplicateur d'île (1,0 à 6,0 pour le revenu, 1,0 à 12,0 pour le coût) × table par niveau 1 à 5.
 - `Zoo.lua` (ancien zoo, 9 espèces, 3 niveaux, revenu passif) reste en place et testé. Le nouveau système le remplace pour la logique ; l'ancien état est migré à la lecture (voir lot sauvegarde).
+
+## Lot 2 : plan du zoo et construction
+- Grille carrée de 20 cases (palier 1) à 48 (palier 8) : +4 cases par île dont un habitat est débloqué. L'expansion est automatique, sans achat.
+- Un enclos = 3×3 cases, un par espèce ; les variantes se regroupent dans l'enclos (`Habitats.groupVariants`). Plan automatique : entrée en (0,4), allée principale, bandes de 8 cases avec 15 enclos par rangée de chaque côté. Les 75 enclos tiennent.
+- L'entrée ne se supprime pas (elle se remplace : `swapGate`). Un objet retiré retourne à l'inventaire, jamais perdu. Les allées simples et l'entrée simple sont illimitées et gratuites.
+- Accessibilité = part des habitats débloqués dont l'enclos touche une allée reliée à l'entrée (parcours en largeur).
+
+## Lot 3 : visiteurs et revenus
+- Simulation par pas d'une minute, hasard injecté (reproductible). Le passif de l'ancien zoo disparaît : revenus = billets + arrêts devant les habitats (50 % du revenu/min de l'habitat par arrêt) + boutiques. Dépenses = entretien des habitats et des objets + personnel par visiteur.
+- Rattrapage hors ligne plafonné à 240 minutes (une absence plus longue ne rapporte rien de plus).
+- Satisfaction : 7 facteurs pondérés (qualité 20 %, diversité, décoration, propreté, accessibilité 15 % chacun, rareté et boutiques 10 %). La réputation lisse la note et module l'arrivée des visiteurs (×0,6 à ×1,4).
+- Billet réglable de 0 à 50 : un billet cher réduit les arrivées et exclut les petits budgets.
+
+## Lot 4 : calendrier et boutique
+- Cycle de 30 jours à partir du premier lancement. Les jours ouverts restent réclamables jusqu'à la fin du cycle (choix : pas de perte si le joueur manque un jour). Renouvellement : réclamations et achats remis à zéro, inventaire intact.
+- Les 30 entrées sont des données (`ZooData.Calendar`) : un jour sur trois gratuit, le reste en pièces (−20 %) ou en Robux (offres clairement signalées, jamais gratuites ni payables en pièces).
+- Robux : seules des clés logiques existent (`deco_floor_gold`, `deco_gate_gold`). Aucun Game Pass ni Developer Product créé. `ZooShop.grantPurchase` attend un reçu validé côté serveur, idempotent par identifiant de reçu. À brancher par l'utilisateur : le gestionnaire de reçu et les identifiants de produit.
+
+## Lot 5 : sauvegarde et actions
+- Clé DataStore séparée `Zoo_<UserId>` dans `WildRush_Zoo_V1` (le blob du profil est limité à 64 clés, trop petit pour 75 habitats et un plan). L'ancien blob `Zoo` du profil reste intact (retour arrière possible) ; son revenu passif accumulé est versé dans la caisse à la première migration.
+- Fusion monotone à l'écriture : niveaux et habitats en maximum, total possédé par objet jamais en baisse (inventaire + décor + objets posés), historique en maximum, cycle de calendrier le plus avancé.
+- Version future : le zoo est refusé et jamais réécrit. Chargement échoué : aucune écriture, actions refusées (`save_unavailable`).
+
+## Lot 6 : serveur
+- Remote unique `ZooAction` (liste fermée de 16 actions, cadence 0,15 s). `ZooUpgrade` et `ZooCollect` (ancienne interface) passent par le zoo évolutif ; l'ancienne vue répartit la caisse entre les habitats au prorata de leur revenu (affichage seulement).
+- Bonus de rencontre branché sur `Spawner.planSegment` via `WeightMultipliers` : plafonné à ×2 par espèce, absent = tirage identique à l'ancien (plans existants inchangés).
+- `Pause.Zoo = false` par défaut. Les scénarios de course hérités du banc d'essai forcent `true` pour rester sans bateau ; les scénarios 6e (bateau) et 6h (zoo évolutif) couvrent le zoo actif.
+
+## Reste à faire (hors périmètre testable sous Lune)
+- Interface client du zoo évolutif (menu, construction, calendrier, boutique) : le serveur envoie `ZooView` et `ZooResult`, l'écran reste à écrire et à valider en Studio.
+- Rendu des visiteurs (modèles, marche le long des allées) : `Visitors.advance` renvoie des parcours d'exemple (`samples`) prêts pour l'animation.
+- Brancher `MarketplaceService.ProcessReceipt` sur `ZooService.grantPurchase` après création des produits par l'utilisateur.
