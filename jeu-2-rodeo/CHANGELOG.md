@@ -30,3 +30,4 @@ Décisions de développement prises sans demander (modifiables dans `GameConfig`
 - 2026-12-05 Bateau : 3 enclos au niveau 1, +2 par niveau (plafond 12). Compteurs persistés : Visits (ouvertures du zoo), Bosses (boss vaincus).
 - 2026-12-05 Familles : chaque espèce appartient à une famille ; le revenu du zoo par minute compte chaque famille présente une fois (`Levels.FamilyIncome`). Pas encore branché au revenu du zoo (à faire).
 - Personnalisation (peinture, sols, styles d'enclos) : volontairement reportée, comme demandé.
+- Version 15 (niveaux d'objectifs, enclos par niveau) publiée en privé.
