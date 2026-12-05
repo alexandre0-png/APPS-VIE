@@ -58,6 +58,8 @@ local GameConfig = {
 
 	-- Obstacles par zone : Mesh = forme provisoire ; Jumpable = franchissable par un saut ; Breakable = detruit par Breaks.
 	Zones = { "Savanna", "Jungle" },
+	-- Reglages propres a une ile (espacement des rangees, blocages). Vide = valeurs de base. Un seul generateur.
+	IslandOverrides = { Savanna = {}, Jungle = {} },
 	ZoneColors = { Savanna = { 190, 160, 85 }, Jungle = { 55, 110, 55 } },
 	ZoneNames = { Savanna = "Savane", Jungle = "Jungle" },
 	Obstacles = {
@@ -163,7 +165,7 @@ local GameConfig = {
 		RampDistance = 6000,
 		ProgressCarry = 0.25,
 		OwnedBoost = 2,
-		BossUnlockRatio = 2 / 3, -- 6 variantes sur 9 debloquees : la mission boss de l'espece devient disponible
+		BossUnlockRatio = 0.7, -- 7 variantes sur 9 (regle : 7 variétés d'une même espèce) : la mission boss devient disponible
 	},
 
 	-- Boss Buffle Alpha : apres FirstDistance, puis tous les Interval ; Waves charges annoncees (TelegraphTime) sur

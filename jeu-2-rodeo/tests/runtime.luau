@@ -974,7 +974,7 @@ local function unlockBoss(userId)
 		Discovered = { "Buffalo" },
 		BestDistance = 0,
 		ZoneUnlocked = { "Savanna" },
-		Variants = { "Buffalo_Base", "Buffalo_Cendre", "Buffalo_Roux", "Buffalo_Dore", "Buffalo_Nocturne", "Buffalo_Sable" },
+		Variants = { "Buffalo_Base", "Buffalo_Cendre", "Buffalo_Roux", "Buffalo_Dore", "Buffalo_Nocturne", "Buffalo_Sable", "Buffalo_Braise" },
 	}
 end
 
@@ -1502,7 +1502,7 @@ do
 	fire(Remotes.ProgressRequest, pz)
 	advance(0.3)
 	local lp = lastProgress(pz)
-	check("progression V2 : niveau 1 et objectifs envoyes au client", lp ~= nil and lp.Level ~= nil and lp.Level.Id == 1 and lp.Level.Objectives[1].Kind == "Explorations" and lp.Level.Objectives[1].Target == 4)
+	check("progression V2 : niveau 1 et objectifs envoyes au client", lp ~= nil and lp.Level ~= nil and lp.Level.Id == 1 and lp.Level.Objectives[1].Kind == "IslandSpecies" and lp.Level.Objectives[1].Target == 4)
 end
 
 -- SCENARIO 7 : arguments hostiles -----------------------------------------------------------------------------------

@@ -206,6 +206,26 @@ local p2 = Spawner.planSegment("Savanna", 99, 7, AnimalConfig.Animals, obs)
 check("planSegment deterministe", #p1 == #p2 and (#p1 == 0 or p1[1].Dist == p2[1].Dist))
 check("planSegment ile sans espece = vide", #Spawner.planSegment("Neige", 1, 0, AnimalConfig.Animals, {}) == 0)
 
+-- Generateur unique parametre par ile : surcharge de Jungle prise en compte, Savane inchangee
+do
+	local cfgJ = {}
+	for k, v in pairs(GameConfig) do
+		cfgJ[k] = v
+	end
+	cfgJ.IslandOverrides = { Savanna = {}, Jungle = { RowSpacingEasy = 40, RowSpacingHard = 40 } }
+	local gen = Segments.newGenerator(4242, AnimalConfig.Animals, cfgJ)
+	local chain = {}
+	for _ = 1, 14 do
+		table.insert(chain, gen:Next())
+	end
+	local jungle, savanna = chain[11], chain[2]
+	check("ile Jungle : espacement de rangees surcharge (40)", jungle.Zone == "Jungle" and #jungle.Rows >= 2 and jungle.Rows[2].Dist - jungle.Rows[1].Dist == 40)
+	check("ile Savane : espacement de base inchange (>= 36)", savanna.Zone == "Savanna" and #savanna.Rows >= 2 and savanna.Rows[2].Dist - savanna.Rows[1].Dist >= GameConfig.MinRowSpacing)
+	local pj = Segments.islandParams(cfgJ, "Jungle")
+	check("islandParams : valeur surchargee et valeur de base", pj.RowSpacingEasy == 40 and pj.LaneCount == GameConfig.LaneCount)
+	check("islandParams : sans surcharge = base", Segments.islandParams(GameConfig, "Savanna").RowSpacingEasy == GameConfig.RowSpacingEasy)
+end
+
 print(("Spawner : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then
 	process.exit(1)
