@@ -50,3 +50,4 @@ Décisions de développement prises sans demander (modifiables dans `GameConfig`
 - Décision de l'intégration : TameTime n'est plus une valeur locale, il vaut la difficulté de capture du catalogue (1 à 5). Breaks reste local.
 - Version 21 (catalogue intégré) publiée en privé.
 - 2026-12-05 Comportement des animaux intégré (module Behaviour, prep/behaviour) : schémas par espèce dans AnimalConfig.Behaviour (Buffle, Girafe, Crocodile = errance ; Zèbre = fuite ; Éléphant, Gorille = stable ; Tigre, Rhinocéros = charge ; Lion = charge quand il sera en jeu). Paramètres des schémas dans Behaviour.lua. Chaque animal reçoit sa graine par partie (identifiant de partie = graine de la piste). Fuite : threatX = position du cavalier ; charge : targetX ; détection à 40 studs (Behaviour.CONFIG.Sense). Anciennes fonctions Wander/Flee/Charge de Track retirées. Tests : tests/behaviour.luau.
+- Version 22 (comportement des animaux) publiée en privé.
