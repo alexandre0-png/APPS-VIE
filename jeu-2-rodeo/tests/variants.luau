@@ -106,11 +106,13 @@ end
 check("legendaire possible en fin de progression (" .. legendarySeen .. "/20000)", legendarySeen > 100)
 
 -- boss : 6 variantes sur 9
-check("boss : besoin de 6 sur 9", Variants.bossNeeded("Buffalo", cfg) == 6)
+check("boss : besoin de 7 sur 9", Variants.bossNeeded("Buffalo", cfg) == 7)
 local ownedList = { "Buffalo_Base", "Buffalo_Cendre", "Buffalo_Roux", "Buffalo_Dore", "Buffalo_Nocturne" }
 check("boss : 5 variantes = verrouille", not Variants.bossUnlocked(ownedList, "Buffalo", cfg))
 table.insert(ownedList, "Buffalo_Sable")
-check("boss : 6 variantes = debloque", Variants.bossUnlocked(ownedList, "Buffalo", cfg))
+check("boss : 6 variantes = verrouille (7 requises)", not Variants.bossUnlocked(ownedList, "Buffalo", cfg))
+table.insert(ownedList, "Buffalo_Braise")
+check("boss : 7 variantes = debloque", Variants.bossUnlocked(ownedList, "Buffalo", cfg))
 check("boss : variantes d'une autre espece ne comptent pas", not Variants.bossUnlocked({ "Zebra_Base", "Zebra_Brun", "Zebra_Gris", "Zebra_Royal", "Zebra_Menthe", "Zebra_Corail" }, "Buffalo", cfg))
 check("boss : doublons et ids inconnus ignores", not Variants.bossUnlocked({ "Buffalo_Base", "Buffalo_Base", "Buffalo_Base", "X", 5, "Buffalo_Dore", "Buffalo_Sable", "Buffalo_Roux" }, "Buffalo", cfg))
 check("boss : liste nil/vide tolere", not Variants.bossUnlocked(nil, "Buffalo", cfg) and not Variants.bossUnlocked({}, "Buffalo", cfg))

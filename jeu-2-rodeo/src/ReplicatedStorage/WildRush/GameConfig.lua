@@ -165,7 +165,7 @@ local GameConfig = {
 		RampDistance = 6000,
 		ProgressCarry = 0.25,
 		OwnedBoost = 2,
-		BossUnlockRatio = 2 / 3, -- 6 variantes sur 9 debloquees : la mission boss de l'espece devient disponible
+		BossUnlockRatio = 0.7, -- 7 variantes sur 9 (regle : 7 variétés d'une même espèce) : la mission boss devient disponible
 	},
 
 	-- Boss Buffle Alpha : apres FirstDistance, puis tous les Interval ; Waves charges annoncees (TelegraphTime) sur

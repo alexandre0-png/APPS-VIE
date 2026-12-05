@@ -1,4 +1,4 @@
--- Tests Lune des niveaux (V2, objectifs valides) : quotas de l'ile 1, progression, enclos, familles, revenu.
+-- Tests Lune des niveaux (declencheur : especes de l'ile, seuils par niveau) : quotas de l'ile 1, progression, enclos, familles, revenu.
 local process = require("@lune/process")
 local Levels = require("../src/ReplicatedStorage/WildRush/Levels")
 
@@ -14,46 +14,43 @@ end
 
 local island = Levels.Islands[1]
 check("ile 1 : 5 niveaux numerotes", #island.Levels == 5 and island.Levels[5].Id == 5)
-check("quotas V2 : N1 = 4 explorations + 3 captures", island.Levels[1].Objectives[1].Kind == "Explorations" and island.Levels[1].Objectives[1].Target == 4 and island.Levels[1].Objectives[2].Target == 3)
-check("quotas V2 : N5 = 12 especes + boss", island.Levels[5].Objectives[1].Target == 12 and island.Levels[5].Objectives[2].Kind == "Boss")
-check("quotas V2 : N4 = 9 especes + 5 chevauchees", island.Levels[4].Objectives[1].Target == 9 and island.Levels[4].Objectives[2].Kind == "Rides" and island.Levels[4].Objectives[2].Target == 5)
-local kinds = { Explorations = true, Captures = true, Species = true, Rides = true, Boss = true }
-local allKnown, positive = true, true
-for _, l in ipairs(island.Levels) do
-	for _, o in ipairs(l.Objectives) do
-		if not kinds[o.Kind] then
-			allKnown = false
-		end
-		if o.Target <= 0 then
-			positive = false
+check("niveaux : objectif unique = especes de l'ile", (function()
+	for _, l in ipairs(island.Levels) do
+		if #l.Objectives ~= 1 or l.Objectives[1].Kind ~= "IslandSpecies" then
+			return false
 		end
 	end
-end
-check("types d'objectifs connus, cibles positives", allKnown and positive)
+	return true
+end)())
 
--- progression
-local empty = Levels.stats({})
-check("depart : niveau 1 courant et non termine", Levels.current(island, empty).Id == 1 and not Levels.levelDone(island.Levels[1], empty))
-check("3 explorations mais 4 non : pas fini", not Levels.levelDone(island.Levels[1], Levels.stats({ Explorations = 3, Captures = 3 })))
-check("4 explorations + 3 captures : niveau 1 fini", Levels.levelDone(island.Levels[1], Levels.stats({ Explorations = 4, Captures = 3 })))
-check("captures seules ne suffisent pas", not Levels.levelDone(island.Levels[1], Levels.stats({ Captures = 99 })))
-check("niveau 2 devient le courant", Levels.current(island, Levels.stats({ Explorations = 4, Captures = 3 })).Id == 2)
-check("niveau 4 : 9 especes seules ne suffisent pas", not Levels.levelDone(island.Levels[4], Levels.stats({ Species = { "A", "B", "C", "D", "E", "F", "G", "H", "I" }, BestRides = 4 })))
-check("niveau 4 : 9 especes + 5 chevauchees", Levels.levelDone(island.Levels[4], Levels.stats({ Species = { "A", "B", "C", "D", "E", "F", "G", "H", "I" }, BestRides = 5 })))
-check("niveau 5 : boss requis", not Levels.levelDone(island.Levels[5], Levels.stats({ Species = { "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L" } })))
-check("tout termine : dernier niveau", Levels.current(island, Levels.stats({ Explorations = 99, Captures = 99, Species = { "A","B","C","D","E","F","G","H","I","J","K","L" }, BestRides = 9, Bosses = 1 })).Id == 5)
-
--- entrees hostiles
--- Etoiles (affichage) : 0 / 1 / 2 / 3 selon le tiers atteint
-do
-	check("etoiles : 0 au depart", Levels.stars(0, 6) == 0)
-	check("etoiles : 1 au tiers", Levels.stars(2, 6) == 1)
-	check("etoiles : 2 aux deux tiers", Levels.stars(4, 6) == 2)
-	check("etoiles : 3 a la cible, bornees", Levels.stars(6, 6) == 3 and Levels.stars(99, 6) == 3)
-	check("etoiles : cible nulle = 3", Levels.stars(0, 0) == 3)
-	local pS = Levels.path(island, Levels.stats({ Explorations = 4, Captures = 1 }))
-	check("carte : etoiles dans les objectifs", pS[1].Objectives[1].Stars == 3 and pS[1].Objectives[2].Stars == 1)
+-- Seuil 1 -> 2 : 4 especes de l'ile ; niveaux 2 a 5 sans seuil : ne se terminent pas
+local ISLAND = { "Buffalo", "Zebra", "Giraffe", "Elephant", "Lion" }
+local function withSpecies(n: number, extra: { string }?)
+	local list = {}
+	for i = 1, n do
+		table.insert(list, ISLAND[i])
+	end
+	for _, e in ipairs(extra or {}) do
+		table.insert(list, e)
+	end
+	return Levels.stats({ Species = list })
 end
+check("stats : especes de l'ile comptees", withSpecies(3).IslandSpecies == 3)
+check("stats : especes hors ile non comptees", Levels.stats({ Species = { "Buffalo", "Gorilla", "Tiger" } }).IslandSpecies == 1)
+check("depart : niveau 1 courant, 0 espece", Levels.current(island, withSpecies(0)).Id == 1 and not Levels.levelDone(island.Levels[1], withSpecies(0)))
+check("3 especes : niveau 1 pas fini", not Levels.levelDone(island.Levels[1], withSpecies(3)))
+check("4 especes : niveau 1 fini (seuil 4)", Levels.levelDone(island.Levels[1], withSpecies(4)))
+check("niveau 2 devient le courant", Levels.current(island, withSpecies(4)).Id == 2)
+check("niveau 2 sans seuil : ne se termine jamais", not Levels.levelDone(island.Levels[2], withSpecies(99, { "Gorilla", "Tiger" })))
+check("objectif niveau 1 : cible 4, avance 2, 1 etoile", (function()
+	local o = Levels.objectives(island.Levels[1], withSpecies(2))[1]
+	return o.Target == 4 and o.Have == 2 and not o.Done and o.Stars == 1
+end)())
+check("objectif niveau 2 sans seuil : cible nil", (function()
+	local o = Levels.objectives(island.Levels[2], withSpecies(2))[1]
+	return o.Target == nil and o.Have == 2 and not o.Done and o.Stars == 0
+end)())
+check("stars : cible nil = 0", Levels.stars(3, nil) == 0)
 
 -- Deblocage V4 : Buffle au depart, une espece par niveau passe, transition d'ile
 do
@@ -63,10 +60,16 @@ do
 	check("V4 : 4 niveaux passes = 5 especes (Lion)", #Levels.unlockedSpecies(S, 4) == 5 and Levels.unlockedSpecies(S, 4)[5] == "Lion")
 	check("V4 : plafond a l'ordre de l'ile", #Levels.unlockedSpecies(S, 9) == 5)
 	check("V4 : ile inconnue = aucune espece", #Levels.unlockedSpecies("Neige", 3) == 0)
-	local done4 = Levels.stats({ Explorations = 4, Captures = 3, Species = { "A","B","C","D","E","F" }, BestRides = 5 })
-	check("V4 : niveaux termines compte", Levels.levelsDone(island, Levels.stats({})) == 0 and Levels.levelsDone(island, done4) >= 1)
-	check("V4 : ile pas finie sans le boss", not Levels.islandDone(island, Levels.stats({ Explorations = 99, Captures = 99, Species = { "A","B","C","D","E","F","G","H","I","J","K","L" }, BestRides = 9 })))
-	check("V4 : ile finie avec boss et tous les niveaux", Levels.islandDone(island, Levels.stats({ Explorations = 99, Captures = 99, Species = { "A","B","C","D","E","F","G","H","I","J","K","L" }, BestRides = 9, Bosses = 1 })))
+	check("V4 : sans seuil 2 a 5, ile pas finie", not Levels.islandDone(island, withSpecies(5)))
+	-- fixture de test : seuils fictifs 2 a 5, restaure ensuite (les vrais seuils restent non donnes)
+	local saved = {}
+	for k, v in pairs(Levels.VarietyThresholds) do
+		saved[k] = v
+	end
+	Levels.VarietyThresholds = { [1] = 4, [2] = 5, [3] = 5, [4] = 5, [5] = 5 }
+	check("V4 : fixture, niveaux passes un a un, ile finie", Levels.islandDone(island, withSpecies(5)))
+	Levels.VarietyThresholds = saved
+	check("V4 : seuils reels restaures", Levels.varietyThreshold(2) == nil)
 end
 
 -- Varietes (donnees) : seuils, comptage distinct, boss a 7 variétés d'une même espèce
@@ -88,21 +91,15 @@ end
 
 -- Carte : chemin de niveaux
 do
-	local p0 = Levels.path(island, Levels.stats({}))
+	local p0 = Levels.path(island, withSpecies(0))
 	check("carte : 5 noeuds", #p0 == 5)
 	check("carte : depart = niveau 1 en cours, reste verrouille", p0[1].State == "current" and p0[2].State == "locked" and p0[5].State == "locked")
-	local p1 = Levels.path(island, Levels.stats({ Explorations = 4, Captures = 3 }))
+	local p1 = Levels.path(island, withSpecies(4))
 	check("carte : niveau 1 fini, niveau 2 en cours", p1[1].State == "done" and p1[2].State == "current" and p1[3].State == "locked")
-	local pAll = Levels.path(island, Levels.stats({ Explorations = 99, Captures = 99, Species = { "A","B","C","D","E","F","G","H","I","J","K","L" }, BestRides = 9, Bosses = 1 }))
-	local allDone = true
-	for _, n in ipairs(pAll) do
-		if n.State ~= "done" then allDone = false end
-	end
-	check("carte : tout fini = tous 'done'", allDone)
-	check("carte : objectifs bornes a la cible", p1[2].Objectives[1].Have == 0 and p1[2].Objectives[1].Target == 6 and not p1[2].Objectives[1].Done)
+	check("carte : objectif niveau 2 sans seuil", p1[2].Objectives[1].Target == nil)
 end
 
-check("stats nil : zero", Levels.stats(nil).Explorations == 0 and Levels.stats(nil).Species == 0)
+check("stats nil : zero", Levels.stats(nil).Explorations == 0 and Levels.stats(nil).Species == 0 and Levels.stats(nil).IslandSpecies == 0)
 check("valeurs negatives/NaN : zero", Levels.stats({ Explorations = -4 }).Explorations == 0 and Levels.stats({ Captures = 0 / 0 }).Captures == 0)
 
 -- enclos : 3 au niveau 1, +2 par niveau, plafond 12

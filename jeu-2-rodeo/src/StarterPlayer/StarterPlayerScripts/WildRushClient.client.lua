@@ -362,7 +362,14 @@ local STATE_COLOR = {
 	current = Color3.fromRGB(225, 185, 45),
 	locked = Color3.fromRGB(85, 85, 85),
 }
-local KIND_NAME = { Explorations = "Explorations", Captures = "Captures", Species = "Espèces", Rides = "Chevauchées", Boss = "Boss" }
+local KIND_NAME = { IslandSpecies = "Espèces de l'île", Explorations = "Explorations", Captures = "Captures", Species = "Espèces", Rides = "Chevauchées", Boss = "Boss" }
+-- Progression : « n/cible », ou « n (seuil à venir) » tant que le seuil du niveau n'est pas donné.
+local function progText(o)
+	if o.Target then
+		return string.format("%d/%d", o.Have, o.Target)
+	end
+	return string.format("%d (seuil à venir)", o.Have)
+end
 local function starText(n)
 	return string.rep("★", n) .. string.rep("☆", 3 - n)
 end
@@ -398,7 +405,7 @@ local function renderQuests()
 		line.TextScaled = true
 		line.Font = Enum.Font.Gotham
 		line.TextXAlignment = Enum.TextXAlignment.Left
-		line.Text = string.format("%s   %s   %d/%d", KIND_NAME[o.Kind] or o.Kind, starText(o.Stars or 0), o.Have, o.Target)
+		line.Text = string.format("%s   %s   %s", KIND_NAME[o.Kind] or o.Kind, starText(o.Stars or 0), progText(o))
 		line.Parent = questBoard
 	end
 end
@@ -480,7 +487,7 @@ local function addNode(order, node)
 	title.Parent = row
 	local parts = {}
 	for _, o in ipairs(node.Objectives or {}) do
-		table.insert(parts, string.format("%s %s %d/%d", KIND_NAME[o.Kind] or o.Kind, starText(o.Stars or 0), o.Have, o.Target))
+		table.insert(parts, string.format("%s %s %s", KIND_NAME[o.Kind] or o.Kind, starText(o.Stars or 0), progText(o)))
 	end
 	local goals = Instance.new("TextLabel")
 	goals.Size = UDim2.new(0.84, 0, 0.4, 0)
@@ -564,7 +571,7 @@ local function renderMap()
 	if current then
 		local parts = {}
 		for _, o in ipairs(current.Objectives or {}) do
-			table.insert(parts, string.format("%s %s %d/%d", KIND_NAME[o.Kind] or o.Kind, starText(o.Stars or 0), o.Have, o.Target))
+			table.insert(parts, string.format("%s %s %s", KIND_NAME[o.Kind] or o.Kind, starText(o.Stars or 0), progText(o)))
 		end
 		mapInfo.Text = current.Name .. " : " .. table.concat(parts, "   ")
 	else
@@ -725,9 +732,9 @@ bossButton.Activated:Connect(function()
 	else
 		messageLabel.Text = string.format(
 			"MISSION BOSS : DÉBLOQUE %d VARIANTES DE BUFFLE (%d/%d)",
-			lastProgress and lastProgress.BossNeeded or 6,
+			lastProgress and lastProgress.BossNeeded or 7,
 			lastProgress and lastProgress.BossOwned or 0,
-			lastProgress and lastProgress.BossNeeded or 6
+			lastProgress and lastProgress.BossNeeded or 7
 		)
 	end
 end)
@@ -1010,7 +1017,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			bossButton.Text = "MISSION BOSS : BUFFLE ALPHA"
 			bossButton.BackgroundColor3 = Color3.fromRGB(190, 60, 45)
 		else
-			bossButton.Text = string.format("BOSS : %d/%d VARIANTES", data.BossOwned or 0, data.BossNeeded or 6)
+			bossButton.Text = string.format("BOSS : %d/%d VARIANTES", data.BossOwned or 0, data.BossNeeded or 7)
 			bossButton.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
 		end
 		if panelMode then

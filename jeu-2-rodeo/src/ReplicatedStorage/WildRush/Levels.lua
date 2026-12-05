@@ -8,13 +8,14 @@ Levels.Islands = {
 	{
 		Id = "Savanna",
 		Name = "Savane",
-		-- V2 (2026-12-05) : ~1 heure (une exploration ~3 min, ~20 explorations). A recalibrer apres mesure en Studio.
+		-- Declencheur (regle V4 + decision utilisateur, lecture A) : nombre d'ESPECES decouvertes dans l'ile.
+		-- Le seuil de chaque niveau est dans Levels.VarietyThresholds ; sans seuil, le niveau ne se termine pas.
 		Levels = {
-			{ Id = 1, Name = "Premiers pas", Objectives = { { Kind = "Explorations", Target = 4 }, { Kind = "Captures", Target = 3 } } },
-			{ Id = 2, Name = "Le troupeau", Objectives = { { Kind = "Species", Target = 6 } } },
-			{ Id = 3, Name = "Point d'eau", Objectives = { { Kind = "Explorations", Target = 6 }, { Kind = "Captures", Target = 6 } } },
-			{ Id = 4, Name = "Grande migration", Objectives = { { Kind = "Species", Target = 9 }, { Kind = "Rides", Target = 5 } } },
-			{ Id = 5, Name = "Le buffle alpha", Objectives = { { Kind = "Species", Target = 12 }, { Kind = "Boss", Target = 1 } } },
+			{ Id = 1, Name = "Premiers pas", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 2, Name = "Le troupeau", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 3, Name = "Point d'eau", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 4, Name = "Grande migration", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 5, Name = "Le buffle alpha", Objectives = { { Kind = "IslandSpecies" } } },
 		},
 	},
 }
@@ -141,33 +142,57 @@ end
 --   Rides = meilleur nombre d'especes differentes montees pendant une seule exploration ; Boss = boss vaincus.
 function Levels.stats(stats: any)
 	local s = type(stats) == "table" and stats or {}
+	local list = type(s.Species) == "table" and s.Species or {}
+	-- Especes decouvertes qui sont dans l'ile 1 (ordre de deblocage) : c'est le compteur des niveaux.
+	local inIsland = {}
+	for _, name in ipairs(Levels.UnlockOrder[Levels.Islands[1].Id] or {}) do
+		inIsland[name] = true
+	end
+	local islandSpecies = 0
+	for _, name in ipairs(list) do
+		if inIsland[name] then
+			islandSpecies += 1
+		end
+	end
 	return {
 		Explorations = count(s.Explorations),
 		Captures = count(s.Captures),
-		Species = #(type(s.Species) == "table" and s.Species or {}),
+		Species = #list,
+		IslandSpecies = islandSpecies,
 		Rides = count(s.BestRides),
 		Boss = count(s.Bosses),
 	}
 end
 
--- Un objectif est atteint si son compteur >= Target.
-function Levels.objectiveDone(objective: any, st: any): boolean
-	local have = st[objective.Kind] or 0
-	return have >= objective.Target
+-- Objectif unique d'un niveau : especes de l'ile decouvertes ; cible = seuil du niveau (nil tant qu'il n'est pas donne).
+function Levels.objectives(level: any, st: any)
+	local target = Levels.varietyThreshold(level.Id)
+	local have = st.IslandSpecies or 0
+	return {
+		{
+			Kind = "IslandSpecies",
+			Target = target,
+			Have = target and math.min(have, target) or have,
+			Done = target ~= nil and have >= target,
+			Stars = Levels.stars(have, target),
+		},
+	}
 end
 
--- Niveau complete : tous ses objectifs atteints.
+-- Niveau complete : son seuil est donne ET atteint. Sans seuil, le niveau ne se termine pas.
 function Levels.levelDone(level: any, st: any): boolean
-	for _, objective in ipairs(level.Objectives) do
-		if not Levels.objectiveDone(objective, st) then
-			return false
-		end
+	local target = Levels.varietyThreshold(level.Id)
+	if target == nil then
+		return false
 	end
-	return true
+	return (st.IslandSpecies or 0) >= target
 end
 
 -- Etoiles d'un objectif (0 a 3), affichage seulement : 1 au tiers de la cible, 2 aux deux tiers, 3 quand elle est atteinte.
-function Levels.stars(have: number, target: number): number
+function Levels.stars(have: number, target: number?): number
+	if target == nil then
+		return 0
+	end
 	if target <= 0 then
 		return 3
 	end
@@ -194,12 +219,7 @@ function Levels.path(island: any, st: any)
 			state = "current"
 			currentSet = true
 		end
-		local objectives = {}
-		for _, o in ipairs(level.Objectives) do
-			local have = st[o.Kind] or 0
-			table.insert(objectives, { Kind = o.Kind, Target = o.Target, Have = math.min(have, o.Target), Done = have >= o.Target, Stars = Levels.stars(have, o.Target) })
-		end
-		table.insert(out, { Id = level.Id, Name = level.Name, State = state, Objectives = objectives })
+		table.insert(out, { Id = level.Id, Name = level.Name, State = state, Objectives = Levels.objectives(level, st) })
 	end
 	return out
 end
