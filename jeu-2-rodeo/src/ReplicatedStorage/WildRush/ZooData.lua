@@ -148,7 +148,7 @@ end
 ZooData.Styles = { "safari", "tropical", "modern", "natural", "luxury", "fantasy", "winter" }
 
 -- Zones du zoo : taille de la grille (cases) selon le palier d'expansion (nombre d'iles dont un habitat est debloque).
-ZooData.Grid = { Base = 16, PerTier = 4, Max = 48 }
+ZooData.Grid = { Base = 20, PerTier = 4, Max = 48 }
 ZooData.MaxItems = 700
 ZooData.MaxDecorPerHabitat = 12
 
