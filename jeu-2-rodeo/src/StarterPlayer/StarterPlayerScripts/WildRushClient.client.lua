@@ -1060,6 +1060,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			messageLabel.Text = "LE BATEAU : MARCHE, OUVRE LE ZOO OU JOUE"
 		end
 	elseif action == "RunStarted" then
+		if zooUI:IsOpen() then
+			zooUI:Close() -- pas de zoo ouvert pendant une course
+		end
 		hubMode = false
 		hubViewButton.Visible = false
 		active = true

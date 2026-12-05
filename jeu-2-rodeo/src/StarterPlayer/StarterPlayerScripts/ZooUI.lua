@@ -15,6 +15,7 @@ ZooUI.__index = ZooUI
 
 ZooUI.REFRESH_SECONDS = 8
 ZooUI.MAP_PIXELS = 300
+ZooUI.MIN_INTERVAL = 0.2 -- secondes entre deux actions (le serveur ignore en dessous de 0,15 s)
 
 local BG = Color3.fromRGB(28, 32, 28)
 local ROW = Color3.fromRGB(45, 52, 45)
@@ -40,6 +41,10 @@ local function label(parent, text, position, size, opts)
 	l.TextColor3 = opts.color or Color3.new(1, 1, 1)
 	l.TextScaled = true
 	l.TextWrapped = true
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MinTextSize = 11
+	limit.MaxTextSize = 24
+	limit.Parent = l
 	l.Font = opts.font or Enum.Font.Gotham
 	l.TextXAlignment = opts.align or Enum.TextXAlignment.Left
 	l.Parent = parent
@@ -52,6 +57,10 @@ local function button(parent, text, position, size, color, enabled, onClick)
 	b.Size = size
 	b.Text = text
 	b.TextScaled = true
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MinTextSize = 11
+	limit.MaxTextSize = 24
+	limit.Parent = b
 	b.Font = Enum.Font.GothamBold
 	b.TextColor3 = Color3.new(1, 1, 1)
 	b.BackgroundColor3 = enabled and color or GREY
@@ -168,11 +177,19 @@ end
 
 -- Envoi d'une intention (le serveur valide tout).
 function ZooUI:Send(request)
+	local t = os.clock()
+	if request.action ~= "view" and t - (self.lastSend or -1) < ZooUI.MIN_INTERVAL then
+		self:SetMessage("Un instant…") -- le serveur ignore les demandes trop rapprochees : on previent au lieu de les perdre
+		return false
+	end
+	self.lastSend = t
 	self.remote:FireServer(request)
+	return true
 end
 
 function ZooUI:Open()
 	self.open = true
+	self:SetMessage("")
 	self.root.Visible = true
 	self:Send({ action = "view" })
 	self:Render()
@@ -197,6 +214,8 @@ end
 function ZooUI:SetTab(id)
 	self.tab = id
 	self.detail = nil
+	self.selectedItem = nil
+	self:SetMessage("")
 	self:Render()
 end
 
@@ -214,6 +233,17 @@ function ZooUI:OnView(view)
 	self.view = view
 	if self.selectedUid and not self:FindItem(self.selectedUid) then
 		self.selectedUid = nil
+	end
+	if self.selectedItem then
+		local still = false
+		for _, p in ipairs(Model.placeable(view)) do
+			if p.Id == self.selectedItem then
+				still = true
+			end
+		end
+		if not still then
+			self.selectedItem = nil
+		end
 	end
 	if self.open then
 		self:Render()
@@ -266,6 +296,14 @@ function ZooUI:Row(order, text, buttons, height)
 end
 
 function ZooUI:Render()
+	local scroll = self.content.CanvasPosition -- le defilement et l'appui en cours survivent au rafraichissement
+	self:RenderNow()
+	if scroll then
+		self.content.CanvasPosition = scroll
+	end
+end
+
+function ZooUI:RenderNow()
 	self.coinsLabel.Text = string.format("PIÈCES : %s", Model.number(self.getCoins()))
 	for id, b in pairs(self.tabButtons) do
 		b.BackgroundColor3 = id == self.tab and GREEN or BLUE
@@ -344,14 +382,14 @@ function ZooUI:RenderMenu()
 			text = "-1",
 			enabled = m.Ticket > 0,
 			onClick = function()
-				self:Send({ action = "setTicket", price = m.Ticket - 1 })
+				self:Send({ action = "setTicket", price = (self.view and self.view.Ticket or m.Ticket) - 1 })
 			end,
 		},
 		{
 			text = "+1",
 			enabled = m.Ticket < 50,
 			onClick = function()
-				self:Send({ action = "setTicket", price = m.Ticket + 1 })
+				self:Send({ action = "setTicket", price = (self.view and self.view.Ticket or m.Ticket) + 1 })
 			end,
 		},
 	})
@@ -464,6 +502,10 @@ end
 
 function ZooUI:RenderBuild()
 	self.title.Text = "CONSTRUIRE"
+	if not (self.view.Layout and self.view.Layout.Items and self.view.Layout.Size) then
+		self:Row(0, "Plan du zoo indisponible pour le moment.")
+		return
+	end
 	local size = self.view.Layout.Size
 	local px = ZooUI.MAP_PIXELS
 	local cell = px / size
@@ -491,7 +533,7 @@ function ZooUI:RenderBuild()
 		b.BackgroundColor3 = Color3.fromRGB(r.color[1], r.color[2], r.color[3])
 		b.BorderSizePixel = r.uid == self.selectedUid and 3 or 1
 		b.BorderColor3 = r.uid == self.selectedUid and GOLD or Color3.fromRGB(30, 30, 30)
-		b.Text = r.kind == "pen" and string.sub(r.label, 1, 3) or ""
+		b.Text = r.kind == "pen" and string.sub(r.label, 1, (utf8.offset(r.label, 4) or (#r.label + 1)) - 1) or ""
 		b.TextScaled = true
 		b.Font = Enum.Font.GothamBold
 		b.TextColor3 = Color3.new(1, 1, 1)

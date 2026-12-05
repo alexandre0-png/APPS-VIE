@@ -1338,7 +1338,7 @@ do
 				local b = find(text)
 				if b then
 					b.Activated:Fire()
-					advance(0.05)
+					advance(0.25) -- cadence minimale du client entre deux actions
 					return true
 				end
 				return false
