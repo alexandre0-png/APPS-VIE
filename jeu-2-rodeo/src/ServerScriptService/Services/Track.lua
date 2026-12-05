@@ -170,6 +170,13 @@ local function addAnimal(self, slot, seg, a, i)
 	local variant = a.Variant
 		or Variants.pick(a.Name, Variants.roll(self.Seed, seg.Index, i), progress, self.Owned, GameConfig)
 	a.Variant = variant
+	local animal = AnimalConfig.Animals[a.Name]
+	if animal and animal.Wander then
+		a.BaseX = a.BaseX or a.X
+		a.Amp = animal.Wander.Amp
+		a.Freq = animal.Wander.Freq
+		a.Phase = (self.Seed * 0.37 + seg.Index * 1.7 + i * 2.3) % (2 * math.pi)
+	end
 	local key = variant.Id .. ":" .. i
 	a.CacheKey = key
 	local model = slot.AnimalCache[key]
@@ -307,6 +314,22 @@ function Track:LiveSegments()
 		end
 	end
 	return out
+end
+
+-- Errance : chaque animal sauvage oscille autour de sa position de depart (Amp, Freq de son espece).
+function Track:Animate(t)
+	for _, slot in ipairs(self.Slots) do
+		local seg = slot.Seg
+		if seg then
+			for _, a in ipairs(seg.Animals) do
+				if not a.Taken and a.Amp and a.Model then
+					local x = math.clamp(a.BaseX + a.Amp * math.sin(t * a.Freq + a.Phase), -GameConfig.FieldHalf, GameConfig.FieldHalf)
+					a.X = x
+					a.Model:PivotTo(CFrame.new(self.Origin + Vector3.new(x, 0, a.Z)))
+				end
+			end
+		end
+	end
 end
 
 function Track:WorldPosition(x, y, z)

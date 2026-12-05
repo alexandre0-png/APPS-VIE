@@ -20,3 +20,7 @@ Décisions de développement prises sans demander (modifiables dans `GameConfig`
 - 2026-12-04 Départ : JOUER (bateau ou fin de course) lance une course au canon ; pas de retour obligatoire au zoo après une partie perdue.
 - Les zones de course (Savane / Jungle) ne changent pas : les zones du zoo-bateau sont indépendantes de celles du parcours (à relier plus tard).
 - Version 12 (zoo-bateau) publiée en privé.
+- 2026-12-05 Capacités par animal (priorité 1) : Buffle +3 % de pièces ramassées ; Zèbre 5 % de coffre en fin de course ; Éléphant +5 % revenus du zoo (passif par espèce découverte) ; Girafe +2 % pièces ; Gorille 3 % coffre ; Crocodile +3 % zoo ; Tigre +5 % pièces ; Rhinocéros 2 % coffre. Coffre = 50 pièces. Module pur `Capacity.lua`, tests `capacity.luau`.
+- 2026-12-05 Stats : chaque espèce a sa vitesse, sa colère et son apprivoisement ; le spawn dépend de la rareté et de la zone (déjà dans Segments).
+- 2026-12-05 Errance (priorité 3) : chaque animal sauvage oscille autour de sa position de départ selon son espèce (Amp, Freq dans AnimalConfig). Les positions de départ changent à chaque partie. Fuite et charge réactives : pas encore faites.
+- Non fait : îles 2 et 3 (jungle, montagne) et niveaux (priorité 4) ; modèles Blender (priorité 5) : Blender n'est pas installé dans cet environnement.

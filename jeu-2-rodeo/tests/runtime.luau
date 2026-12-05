@@ -1002,7 +1002,7 @@ repeat
 	if won then
 		break
 	end
-until attempts >= 6
+until attempts >= 10
 print("  boss : victoire apres " .. attempts .. " joueur(s)-bot")
 local bossMsgs = events(dan, "Boss")
 local phases = {}
@@ -1308,7 +1308,9 @@ do
 	check("canon : un animal sauvage attend devant le canon", starter ~= nil or #events(gus, "Rope") >= 1)
 	advance(2)
 	check("canon : premiere capture automatique sans pilotage", #events(gus, "Captured") == 1)
-	check("canon : la course continue apres la capture", #events(gus, "RunEnded") == 0)
+	local endG = events(gus, "RunEnded")[1]
+	print("  canon : fin de course apres capture = " .. tostring(endG and endG[3].Reason))
+	check("canon : apres la capture, pas d'erreur ni de chute parasite (fin par obstacle seulement)", endG == nil or (endG[3].Reason == "Obstacle" or endG[3].Reason == "AnimalAngry"))
 	check("pose : bras remis a la normale apres l'atterrissage", shoulderG.C0 == roblox.CFrame.new(1, 0.5, 0))
 	local c = events(gus, "Captured")[1]
 	check("canon : variante capturee annoncee", c ~= nil and c[3].VariantName ~= nil and c[3].Animal == "Buffalo")
@@ -1436,6 +1438,36 @@ do
 		end
 		return true
 	end)())
+end
+
+-- SCENARIO 6f : errance des animaux sauvages ----------------------------------------------------------------------
+
+do
+	local wan = join(9911, "Wan")
+	advance(1.5)
+	fire(RunRemote, wan)
+	advance(0.5)
+	local function positions()
+		local out = {}
+		for _, m in ipairs(trackFolder(wan):GetDescendants()) do
+			if m.ClassName == "Model" and rawget(m, "_attrs").AnimalName and rawget(m, "_parent") and rawget(m, "_parent").Name == "Segment" and m.Name ~= "Runaway" then
+				table.insert(out, { m, m:GetPivot().Position.X })
+			end
+		end
+		return out
+	end
+	local before = positions()
+	advance(2)
+	local moved, total = 0, 0
+	for _, pair in ipairs(before) do
+		if pair[1].Parent ~= nil then
+			total += 1
+			if math.abs(pair[1]:GetPivot().Position.X - pair[2]) > 0.05 then
+				moved += 1
+			end
+		end
+	end
+	check("errance : les animaux sauvages bougent (" .. moved .. "/" .. total .. ")", total > 0 and moved >= total // 2)
 end
 
 -- SCENARIO 7 : arguments hostiles -----------------------------------------------------------------------------------

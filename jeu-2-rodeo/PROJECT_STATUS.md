@@ -1,5 +1,8 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
 
+## Capacités, stats, errance (2026-12-05) — code fait, non testé dans Studio
+Capacité par espèce (`Capacity.lua`), errance sinusoïdale des animaux sauvages, stats propres à chaque espèce. Fuite et charge réactives et îles/niveaux : pas encore faits. Modèles Blender : non produits (Blender absent).
+
 ## Zoo-bateau (hub) — code fait, testé en runtime factice, non testé dans Studio
 Bateau volant par joueur (`Services/BoatFactory.lua`), zones ouvertes par pièces + améliorations (`Hub.lua`, tests `hub.luau`), enclos par espèce, vue 3D ou du haut, départ de course depuis le bateau, retour au zoo depuis les fins de course. Détails dans `CHANGELOG.md`.
 

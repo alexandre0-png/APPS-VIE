@@ -22,6 +22,7 @@ local ModelFactory = require(Services:WaitForChild("ModelFactory"))
 local Track = require(Services:WaitForChild("Track"))
 local Progress = require(Services:WaitForChild("Progress"))
 local Hub = require(WildRush:WaitForChild("Hub"))
+local Capacity = require(WildRush:WaitForChild("Capacity"))
 local BoatFactory = require(Services:WaitForChild("BoatFactory"))
 
 local Animals = AnimalConfig.Animals
@@ -452,6 +453,14 @@ local function endRun(run, reason)
 	local player = run.Player
 	local data = DataService.data(player)
 	local distance = math.floor(run.Distance)
+	local chest = 0
+	local chestData = DataService.data(player)
+	if chestData then
+		local roll = Variants.roll(player.UserId + run.Runs * 7919, math.floor(distance), 3)
+		chest = Capacity.chestCount(Animals[run.Animal], roll) * GameConfig.Capacity.ChestCoins
+		chestData.Coins = math.min(chestData.Coins + chest, Profile.MAX_COINS)
+		DataService.markDirty(player)
+	end
 	local bonus = Progress.onRunEnd(player, {
 		Distance = distance,
 		DistanceReported = run.DistReported,
@@ -478,6 +487,7 @@ local function endRun(run, reason)
 		Coins = data and data.Coins or 0,
 		CoinsRun = run.CoinsRun,
 		Bonus = bonus,
+		Chest = chest,
 		Captures = run.Captures,
 		Best = data and data.BestDistance or distance,
 		Reason = reason,
@@ -774,6 +784,7 @@ local function stepRun(run, dt)
 		run.Anger, ejected = Rules.stepAnger(run.Anger, dt, animal)
 	end
 
+	run.Track:Animate(os.clock())
 	run.Track:Update(run.Z)
 	local bossEventsNow = Boss.step(run.Boss, run.Distance, dt, GameConfig)
 	local bossHit = Boss.hit(run.Boss, run.X, GameConfig)
@@ -803,7 +814,10 @@ local function stepRun(run, dt)
 				run.Track:TakeCoin(c)
 				run.CoinsRun += 1
 				if data then
-					data.Coins = math.min(data.Coins + 1, Profile.MAX_COINS)
+					run.CoinFrac = (run.CoinFrac or 0) + Capacity.coinMultiplier(Animals[run.Animal])
+					local gain = math.floor(run.CoinFrac)
+					run.CoinFrac -= gain
+					data.Coins = math.min(data.Coins + gain, Profile.MAX_COINS)
 					DataService.markDirty(player)
 				end
 			end
@@ -896,6 +910,7 @@ local function startRun(player, mode)
 	run.Track:Reset(os.time() + player.UserId + run.Runs * 977)
 	run.X, run.Z, run.Vel, run.Dir = 0, 0, 0, 0
 	run.Distance, run.CoinsRun, run.Captures, run.DistReported = 0, 0, 0, 0
+	run.CoinFrac = 0
 	run.JumpT = nil
 	cancelFlight(run)
 	run.Fall = nil

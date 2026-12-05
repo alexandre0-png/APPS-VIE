@@ -137,6 +137,8 @@ local GameConfig = {
 		RunawayTime = 1.6, -- l'ancienne monture continue sa course puis disparait
 	},
 
+	Capacity = { ChestCoins = 50 }, -- coffre trouve grace a une capacite ChestChance
+
 	-- Variantes (skins) : chaque espece a plusieurs variantes de rarete differente. Le poids d'apparition d'une variante
 	-- = RarityBase x (1 + RarityGain x progression) ; progression = distance de la course (+ ProgressCarry x meilleur
 	-- record) / RampDistance, bornee a 1 : plus on avance et on joue, plus les variantes rares apparaissent.
