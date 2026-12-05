@@ -17,6 +17,7 @@ local Flight = require(WildRush:WaitForChild("Flight"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Zones = require(WildRush:WaitForChild("Zones"))
 local Album = require(WildRush:WaitForChild("Album"))
+local Revive = require(WildRush:WaitForChild("Revive"))
 
 local Services = script.Parent:WaitForChild("Services")
 local DataService = require(Services:WaitForChild("DataService"))
@@ -503,8 +504,37 @@ end)
 
 -- FIN DE COURSE
 
+-- Reapparition en course : recul de REVIVE_BACK studs sur la piste, obstacles detruits et animaux sauvages remis
+-- a leur position de segment. Rien n'est retire au joueur (ni pieces, ni captures). Une seule par credit.
+local REVIVE_BACK = 25
+local function reviveRun(run, data)
+	Revive.consume(data, run.ReviveUsed or 0)
+	run.ReviveUsed = (run.ReviveUsed or 0) + 1
+	cancelFlight(run)
+	setLassoPose(run, false)
+	run.Fall = nil
+	run.Anger = 0
+	run.Z += REVIVE_BACK -- le joueur court vers -Z : reculer = Z plus grand
+	for _, seg in ipairs(run.Track:LiveSegments()) do
+		for _, o in ipairs(seg.Obstacles) do
+			run.Track:RestoreObstacle(o)
+		end
+		for _, a in ipairs(seg.Animals) do
+			run.Track:ResetWildAnimal(a)
+		end
+	end
+	DataService.markDirty(run.Player)
+	UpdateRemote:FireClient(run.Player, "Revived", { Remaining = data.Revives or 0 })
+end
+
 local function endRun(run, reason)
 	if not run.Active then
+		return
+	end
+	local deadReason = reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed"
+	local reviveData = DataService.data(run.Player)
+	if deadReason and reviveData and Revive.canUse(reviveData, run.ReviveUsed or 0) then
+		reviveRun(run, reviveData)
 		return
 	end
 	run.Active = false
@@ -1110,6 +1140,7 @@ local function onCharacter(player, character)
 	cancelFlight(run)
 	setMount(run, AnimalConfig.StartingAnimal, false, nil, nil, Variants.get(Variants.baseId(AnimalConfig.StartingAnimal)))
 	run.X, run.Z, run.Distance = 0, 0, 0
+	run.ReviveUsed = 0
 	run.ZoneMark = 0
 	run.JumpT = nil
 	run.Active = false

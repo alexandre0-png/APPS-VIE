@@ -1262,6 +1262,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		end
 	elseif action == "Message" then
 		messageLabel.Text = tostring(data)
+	elseif action == "Revived" then
+		playSound("Capture")
+		messageLabel.Text = "RÉAPPARITION ! (" .. tostring(data.Remaining or 0) .. " restante(s))"
 	elseif action == "TrackZone" then
 		messageLabel.Text = "ZONE : " .. string.upper(tostring(data.Name or ""))
 	elseif action == "Zone" then
