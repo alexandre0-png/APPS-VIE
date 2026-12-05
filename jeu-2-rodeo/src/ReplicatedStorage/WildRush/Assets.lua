@@ -20,6 +20,28 @@ Assets.Decor = {
 	water_hole = 113898378366338,
 }
 
+-- Bateau : 3 etapes (2, 4, 6 emplacements). L'etape a utiliser pour chaque niveau sera definie par l'utilisateur ;
+-- par defaut : la plus petite etape qui tient tous les enclos affiches.
+Assets.Boat = {
+	{ Id = 104970672846797, Slots = 2 },
+	{ Id = 85040529417175, Slots = 4 },
+	{ Id = 73584111225317, Slots = 6 },
+}
+
+-- Enclos par niveau d'amelioration d'habitat (1 a 3).
+Assets.Pen = { 137854786186684, 127621461697596, 88115787612262 }
+
+Assets.Cannon = 75794775628158
+
+function Assets.boatStageFor(penCount: number): number
+	for i, stage in ipairs(Assets.Boat) do
+		if penCount <= stage.Slots then
+			return i
+		end
+	end
+	return #Assets.Boat
+end
+
 Assets.Maps = {
 	island1_savanna = 92770163847056, -- tuile 150x150 studs (pas encore branchee : le zoo est un bateau)
 }

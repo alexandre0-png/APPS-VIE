@@ -58,13 +58,8 @@ local function label(parent, adornee, text, color)
 	gui.Parent = parent
 end
 
--- origin : point de la coque (y = hauteur de vol). layout = { Tier, Entries = { {Zone, Species, Captured, Level, Empty} } }.
-function BoatFactory.build(origin: Vector3, tier: number, entries)
-	local model = Instance.new("Model")
-	model.Name = "Boat"
-	local s = Hub.boatScale(tier)
-	local white = Color3.fromRGB(255, 255, 255)
-
+-- Coque provisoire (repli quand le modele d'etape ne charge pas).
+function BoatFactory.buildHull(model, origin, s, tier)
 	part(model, "Hull", Vector3.new(62, 6, 40), CFrame.new(origin), Color3.fromRGB(110, 75, 45), Enum.Material.Wood, nil, true)
 	part(
 		model,
@@ -99,6 +94,23 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 		)
 	end
 
+end
+
+-- origin : point de la coque (y = hauteur de vol). layout = { Tier, Entries = { {Zone, Species, Captured, Level, Empty} } }.
+function BoatFactory.build(origin: Vector3, tier: number, entries)
+	local model = Instance.new("Model")
+	model.Name = "Boat"
+	local s = Hub.boatScale(tier)
+	local white = Color3.fromRGB(255, 255, 255)
+	local penCount = math.min(#(entries or {}), Hub.MaxPens)
+	local stage = AssetLoader.clone(Assets.Boat[Assets.boatStageFor(penCount)].Id)
+	if stage then
+		stage:PivotTo(CFrame.new(origin))
+		stage.Parent = model
+	else
+		BoatFactory.buildHull(model, origin, s, tier)
+	end
+
 	-- visiteurs (modeles approuves) sur le pont, devant les enclos ; repli : rien
 	local visitorIds = { Assets.Visitors.family1, Assets.Visitors.guide, Assets.Visitors.kid, Assets.Visitors.scout }
 	for i, id in ipairs(visitorIds) do
@@ -114,21 +126,31 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 			break
 		end
 		local center = origin + Vector3.new(XS[(i - 1) % 4 + 1], 3.5, ZS[math.floor((i - 1) / 4) + 1])
-		local floor = part(
-			model,
-			"Pen",
-			Vector3.new(11, 0.4, 11),
-			CFrame.new(center + Vector3.new(0, 0.2, 0)),
-			Color3.fromRGB(120, 170, 90),
-			Enum.Material.Grass,
-			nil,
-			true
-		)
-		local fence = Color3.fromRGB(150, 110, 70)
-		part(model, "FenceN", Vector3.new(11, 2, 0.4), CFrame.new(center + Vector3.new(0, 1.2, -5.5)), fence, Enum.Material.Wood, nil, false)
-		part(model, "FenceS", Vector3.new(11, 2, 0.4), CFrame.new(center + Vector3.new(0, 1.2, 5.5)), fence, Enum.Material.Wood, nil, false)
-		part(model, "FenceW", Vector3.new(0.4, 2, 11), CFrame.new(center + Vector3.new(-5.5, 1.2, 0)), fence, Enum.Material.Wood, nil, false)
-		part(model, "FenceE", Vector3.new(0.4, 2, 11), CFrame.new(center + Vector3.new(5.5, 1.2, 0)), fence, Enum.Material.Wood, nil, false)
+		local anchor
+		local penModel = e.Species and AssetLoader.clone(Assets.Pen[math.clamp(e.Level or 1, 1, 3)]) or nil
+		if penModel then
+			-- enclos approuve : remplace le sol et les clotures provisoires
+			penModel:PivotTo(CFrame.new(center))
+			penModel.Parent = model
+			anchor = penModel:FindFirstChildWhichIsA("BasePart")
+		else
+			anchor = part(
+				model,
+				"Pen",
+				Vector3.new(11, 0.4, 11),
+				CFrame.new(center + Vector3.new(0, 0.2, 0)),
+				Color3.fromRGB(120, 170, 90),
+				Enum.Material.Grass,
+				nil,
+				true
+			)
+			local fence = Color3.fromRGB(150, 110, 70)
+			part(model, "FenceN", Vector3.new(11, 2, 0.4), CFrame.new(center + Vector3.new(0, 1.2, -5.5)), fence, Enum.Material.Wood, nil, false)
+			part(model, "FenceS", Vector3.new(11, 2, 0.4), CFrame.new(center + Vector3.new(0, 1.2, 5.5)), fence, Enum.Material.Wood, nil, false)
+			part(model, "FenceW", Vector3.new(0.4, 2, 11), CFrame.new(center + Vector3.new(-5.5, 1.2, 0)), fence, Enum.Material.Wood, nil, false)
+			part(model, "FenceE", Vector3.new(0.4, 2, 11), CFrame.new(center + Vector3.new(5.5, 1.2, 0)), fence, Enum.Material.Wood, nil, false)
+		end
+		local floor = anchor
 
 		if e.Empty then
 			label(model, floor, "BIENTÔT", white)

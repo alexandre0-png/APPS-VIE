@@ -10,6 +10,8 @@ local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Segments = require(WildRush:WaitForChild("Segments"))
 local Variants = require(WildRush:WaitForChild("Variants"))
+local Assets = require(WildRush:WaitForChild("Assets"))
+local AssetLoader = require(script.Parent:WaitForChild("AssetLoader"))
 local ModelFactory = require(script.Parent:WaitForChild("ModelFactory"))
 
 local L = GameConfig.SegmentLength
@@ -125,7 +127,13 @@ function Track.new(player, slotIndex, parentFolder)
 	self.Folder.Parent = parentFolder
 	self.Slots = {}
 	self.Generator = nil
-	self.Cannon = buildCannon(self.Origin)
+	local approved = AssetLoader.clone(Assets.Cannon)
+	if approved then
+		approved:PivotTo(CFrame.new(self.Origin + Vector3.new(0, 0, 6)))
+		self.Cannon = approved
+	else
+		self.Cannon = buildCannon(self.Origin)
+	end
 	self.Cannon.Parent = self.Folder
 	self.Owned = {} -- ensemble { [idVariante] = true } des variantes possedees
 	self.Best = 0 -- meilleur record (fait monter la rarete des apparitions)

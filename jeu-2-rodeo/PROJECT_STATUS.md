@@ -1,6 +1,7 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
 
-## Modèles approuvés (v1) — branchés partiellement, à vérifier dans Studio
+## Modèles approuvés (v1) — branchés, à vérifier dans Studio
+Bateau (3 étapes), enclos (3 niveaux), canon, visiteurs : branchés avec repli. Étape du bateau par niveau : à définir par l'utilisateur. Enclos provisoires non alignés sur les emplacements du modèle.
 Visiteurs sur le pont (`Assets.lua`, `AssetLoader.lua`, repli si l'asset ne charge pas). Décors et tuile non posés. Animaux normalisés : mise à l'échelle à faire. Cohérence côte à côte à vérifier dans Studio.
 
 ## Niveaux d'île (objectifs) — code fait, non testé dans Studio
