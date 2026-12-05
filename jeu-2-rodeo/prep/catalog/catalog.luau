@@ -1,0 +1,95 @@
+-- Tests Lune du catalogue (iles 1 et 2). Lancer depuis la racine du depot :
+--   lune run jeu-2-rodeo/prep/catalog/catalog
+local process = require("@lune/process")
+local Catalog = require("./Catalog")
+local AnimalConfig = require("../../src/ReplicatedStorage/WildRush/AnimalConfig")
+
+local passed, failed = 0, 0
+local function check(name: string, cond: boolean)
+	if cond then
+		passed += 1
+	else
+		failed += 1
+		print("ECHEC : " .. name)
+	end
+end
+
+local errors = Catalog.validate()
+for _, e in ipairs(errors) do
+	print("  validate : " .. e)
+end
+check("validate() renvoie 0 erreur", #errors == 0)
+
+-- validate detecte bien les defauts (donnees corrompues temporairement).
+local first = Catalog.Species[1]
+local saved = first.Capture
+first.Capture = 6
+check("validate detecte capture hors 1-5", #Catalog.validate() > 0)
+first.Capture = saved
+local savedRarity = first.Rarity
+first.Rarity = "Mythic"
+check("validate detecte rarete inconnue", #Catalog.validate() > 0)
+first.Rarity = savedRarity
+local savedSpeed = first.Speed
+first.Speed = -1
+check("validate detecte valeur negative", #Catalog.validate() > 0)
+first.Speed = savedSpeed
+table.insert(Catalog.Species, { Id = first.Id } :: any)
+check("validate detecte id en double", #Catalog.validate() > 0)
+table.remove(Catalog.Species)
+check("donnees restaurees", #Catalog.validate() == 0)
+
+-- Concordance vitesse / colere avec AnimalConfig.
+local compared = 0
+for id, a in pairs(AnimalConfig.Animals) do
+	local s = Catalog.get(id)
+	if s then
+		compared += 1
+		check(id .. " : vitesse identique a AnimalConfig", s.Speed == a.Speed)
+		check(id .. " : colere identique a AnimalConfig", s.AngerTime == a.AngerTime)
+		check(id .. " : ile identique a AnimalConfig", s.Island == a.Zone)
+	else
+		check(id .. " : present dans le catalogue", false)
+	end
+end
+check("les 8 especes de AnimalConfig sont comparees", compared == 8)
+
+-- Iles.
+check("ile 1 : au moins 4 especes", #Catalog.byIsland("Savanna") >= 4)
+check("ile 2 : au moins 4 especes", #Catalog.byIsland("Jungle") >= 4)
+check("ile 1 : 5 especes (Buffle, Zebre, Girafe, Elephant, Lion)", #Catalog.byIsland("Savanna") == 5)
+check("ile 2 : 4 especes", #Catalog.byIsland("Jungle") == 4)
+check("ile inconnue : liste vide", #Catalog.byIsland("Nope") == 0)
+check("get inconnu : nil", Catalog.get("Dragon") == nil)
+check("get Lion", Catalog.get("Lion") ~= nil and (Catalog.get("Lion") :: any).DisplayName == "Lion")
+
+-- Progression des raretes.
+local epics = {}
+for _, s in ipairs(Catalog.byIsland("Savanna")) do
+	if s.Rarity == "Epic" then
+		table.insert(epics, s.Id)
+	end
+end
+check("ile 1 : Epique = Lion uniquement", #epics == 1 and epics[1] == "Lion")
+check("ile 1 : pas de Legendaire", (function()
+	for _, s in ipairs(Catalog.byIsland("Savanna")) do
+		if s.Rarity == "Legendary" then
+			return false
+		end
+	end
+	return true
+end)())
+-- Coherence : rare/epique => capture >= 4 ; Lion le plus dur de l'ile 1.
+local coherent = true
+for _, s in ipairs(Catalog.Species) do
+	if Catalog.Rarities[s.Rarity].Order >= 3 and s.Capture < 4 then
+		coherent = false
+	end
+end
+check("rare ou epique => capture 4 ou 5", coherent)
+check("Lion : capture 5", (Catalog.get("Lion") :: any).Capture == 5)
+
+print(string.format("catalog : %d OK, %d echec(s)", passed, failed))
+if failed > 0 then
+	process.exit(1)
+end
