@@ -66,6 +66,7 @@ function SaveMerge.merge(Profile, mine, stored)
 		table.remove(album, 1)
 	end
 	snapshot.Album = album
+	snapshot.Receipts = union(Profile, snapshot.Receipts or {}, current.Receipts or {}, 1000)
 	snapshot.RunMissions = snapshot.RunMissions or {}
 	for id, n in pairs(current.RunMissions or {}) do
 		snapshot.RunMissions[id] = math.max(snapshot.RunMissions[id] or 0, n)

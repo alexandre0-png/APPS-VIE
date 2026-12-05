@@ -1187,3 +1187,30 @@ game:BindToClose(function()
 end)
 
 print("WILD RUSH SERVER READY")
+
+-- Achats developpeur : ProcessReceipt passe par le registre des recus (Purchases). Tant qu'aucun produit n'a
+-- d'identifiant Roblox (ShopCatalog), aucun achat n'est accepte : rien n'est vendu.
+do
+	local Purchases = require(WildRush:WaitForChild("Purchases"))
+	local okMarket, MarketplaceService = pcall(function()
+		return game:GetService("MarketplaceService")
+	end)
+	if okMarket and MarketplaceService then
+		MarketplaceService.ProcessReceipt = function(receipt)
+			local decision = Purchases.process(receipt, {
+				dataOf = function(userId)
+					local p = Players:GetPlayerByUserId(userId)
+					return p and DataService.data(p) or nil
+				end,
+				save = function(userId)
+					local p = Players:GetPlayerByUserId(userId)
+					return p ~= nil and DataService.save(p)
+				end,
+			})
+			if decision == "PurchaseGranted" then
+				return Enum.ProductPurchaseDecision.PurchaseGranted
+			end
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+	end
+end

@@ -41,6 +41,7 @@ Profile.SERVER_ONLY = {
 	RunMissions = true,
 	ZonesReached = true,
 	Album = true,
+	Receipts = true,
 }
 
 local function deepCopy(value)
@@ -177,6 +178,7 @@ function Profile.default()
 		RunMissions = {},
 		ZonesReached = {},
 		Album = {},
+		Receipts = {},
 	}
 end
 
@@ -208,6 +210,24 @@ function Profile.cleanAlbum(value)
 		end
 	end
 	while #out > Profile.MAX_ALBUM do
+		table.remove(out, 1)
+	end
+	return out
+end
+
+-- Recus d'achat deja accordes : identifiants texte uniques, 1000 au plus (les plus recents gardes).
+function Profile.cleanReceipts(value)
+	local out, seen = {}, {}
+	if type(value) == "table" then
+		for i = 1, math.min(#value, 5000) do
+			local id = value[i]
+			if type(id) == "string" and #id > 0 and #id <= 64 and not seen[id] then
+				seen[id] = true
+				table.insert(out, id)
+			end
+		end
+	end
+	while #out > 1000 do
 		table.remove(out, 1)
 	end
 	return out
@@ -249,6 +269,7 @@ function Profile.sanitize(data)
 		RunMissions = cleanCounts(src.RunMissions),
 		ZonesReached = cleanNames(src.ZonesReached, nil, 64),
 		Album = Profile.cleanAlbum(src.Album),
+		Receipts = Profile.cleanReceipts(src.Receipts),
 		RunMax = {
 			DistinctAnimals = boundedInt(type(src.RunMax) == "table" and src.RunMax.DistinctAnimals or nil, 1000, 0),
 			Distance = boundedInt(type(src.RunMax) == "table" and src.RunMax.Distance or nil, Profile.MAX_DISTANCE, 0),
