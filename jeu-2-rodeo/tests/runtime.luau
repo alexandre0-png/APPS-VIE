@@ -1376,6 +1376,7 @@ do
 		local all = events(player, "Hub")
 		return all[#all] and all[#all][3]
 	end
+	GameConfigModule.Pause.Zoo = false -- zoo en pause par defaut : ce scenario teste le zoo-bateau mis en pause levee
 	seedHub(9009, 500, 3)
 	local hal2 = join(9009, "Ivo")
 	advance(1.5)
@@ -1436,6 +1437,7 @@ do
 		fire(ZoneUnlockRemote, hal2, bad)
 	end
 	advance(0.3)
+	GameConfigModule.Pause.Zoo = true
 	check("zones : arguments hostiles sans erreur", #warnings == 0 or (function()
 		for _, w in ipairs(warnings) do
 			if w:find("ERREUR THREAD") then
@@ -1474,6 +1476,27 @@ do
 		end
 	end
 	check("errance : les animaux sauvages bougent (" .. moved .. "/" .. total .. ")", total > 0 and moved >= total // 2)
+end
+
+-- SCENARIO 6g : zoo en pause (par defaut) : pas de bateau, pas de zone, retour sur le depart ----------------------
+
+do
+	check("pause : zoo en pause par defaut", GameConfigModule.Pause.Zoo == true)
+	local pz = join(9950, "Pausa")
+	advance(1.5)
+	check("pause : pas de bateau au lancement", #events(pz, "Hub") == 0)
+	fire(Remotes.ZoneUnlock, pz, "Jungle")
+	advance(0.2)
+	local opened = false
+	for _, e in ipairs(events(pz, "Message")) do
+		if tostring(e[3]):find("NOUVELLE ZONE") then
+			opened = true
+		end
+	end
+	check("pause : zone payante non ouverte", not opened)
+	fire(RunRemote, pz)
+	advance(0.2)
+	check("pause : la course demarre directement", #events(pz, "RunStarted") == 1)
 end
 
 -- SCENARIO 7 : arguments hostiles -----------------------------------------------------------------------------------

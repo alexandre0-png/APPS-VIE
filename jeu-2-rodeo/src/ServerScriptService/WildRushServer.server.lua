@@ -422,6 +422,9 @@ local function enterHub(player)
 end
 
 HubEnterRemote.OnServerEvent:Connect(function(player)
+	if GameConfig.Pause.Zoo then
+		return
+	end
 	Progress.addVisit(player)
 	markHubDirty(player)
 	enterHub(player)
@@ -429,7 +432,7 @@ end)
 
 ZoneUnlockRemote.OnServerEvent:Connect(function(player, id)
 	local run = runs[player]
-	if type(id) ~= "string" or not run then
+	if GameConfig.Pause.Zoo or type(id) ~= "string" or not run then
 		return
 	end
 	if Progress.unlockZone(player, id) then
@@ -1018,13 +1021,18 @@ local function onCharacter(player, character)
 	run.X, run.Z, run.Distance = 0, 0, 0
 	run.JumpT = nil
 	run.Active = false
-	enterHub(player)
+	if GameConfig.Pause.Zoo then
+		placeAtStart(run, true)
+		applyVisuals(run)
+	else
+		enterHub(player)
+	end
 	local profile = DataService.get(player)
 	if profile and profile.Loaded then
 		UpdateRemote:FireClient(
 			player,
 			"Loaded",
-			{ Coins = profile.Data.Coins, Best = profile.Data.BestDistance, SaveFailed = profile.Failed }
+			{ Coins = profile.Data.Coins, Best = profile.Data.BestDistance, SaveFailed = profile.Failed, ZooPaused = GameConfig.Pause.Zoo }
 		)
 	end
 end
@@ -1043,13 +1051,13 @@ local function onPlayerAdded(player)
 		if profile and runs[player] and player.Parent == Players then
 			Progress.attach(player)
 				markHubDirty(player)
-				if runs[player] and runs[player].InHub then
+				if runs[player] and runs[player].InHub and not GameConfig.Pause.Zoo then
 					enterHub(player)
 				end
 			UpdateRemote:FireClient(
 				player,
 				"Loaded",
-				{ Coins = profile.Data.Coins, Best = profile.Data.BestDistance, SaveFailed = profile.Failed }
+				{ Coins = profile.Data.Coins, Best = profile.Data.BestDistance, SaveFailed = profile.Failed, ZooPaused = GameConfig.Pause.Zoo }
 			)
 			Progress.push(player)
 		end

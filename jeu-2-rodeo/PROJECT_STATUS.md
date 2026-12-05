@@ -1,5 +1,10 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
 
+## Étape 1 du cahier de progression : course et lasso — fermeture
+Vérifié par les tests (Lune et banc d'essai) : saut-lasso (trajectoire, ciblage, maintien, grâce, chute), canon de départ, collisions, obstacles, boss, coffres et capacités, sauvegarde et fusion, reprise après déconnexion.
+À valider dans Studio avant de fermer : sensation du saut et du tir, lisibilité du cercle et de la corde, distance de saut, durée du maintien, chute après un lasso raté.
+Zoo-bateau mis en pause (`GameConfig.Pause.Zoo = true`) : le joueur reste sur la piste, pas de bouton ZOO, pas de zones payantes, code conservé.
+
 ## Modèles approuvés (v1) — branchés, à vérifier dans Studio
 Bateau (3 étapes), enclos (3 niveaux), canon, visiteurs : branchés avec repli. Étape du bateau par niveau : à définir par l'utilisateur. Enclos provisoires non alignés sur les emplacements du modèle.
 Visiteurs sur le pont (`Assets.lua`, `AssetLoader.lua`, repli si l'asset ne charge pas). Décors et tuile non posés. Animaux normalisés : mise à l'échelle à faire. Cohérence côte à côte à vérifier dans Studio.

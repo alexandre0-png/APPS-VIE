@@ -137,6 +137,10 @@ local GameConfig = {
 		RunawayTime = 1.6, -- l'ancienne monture continue sa course puis disparait
 	},
 
+	-- Mises en pause (cahier de progression, section 7) : le zoo-bateau et ses zones payantes ne sont pas joues.
+	-- Le code reste en place pour la reintegration. Passer a false pour le reactiver.
+	Pause = { Zoo = true },
+
 	Capacity = { ChestCoins = 50 }, -- coffre trouve grace a une capacite ChestChance
 
 	-- Variantes (skins) : chaque espece a plusieurs variantes de rarete differente. Le poids d'apparition d'une variante

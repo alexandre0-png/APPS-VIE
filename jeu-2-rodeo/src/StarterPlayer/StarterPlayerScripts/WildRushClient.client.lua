@@ -26,6 +26,7 @@ local ProgressRequestRemote = Remotes:WaitForChild("ProgressRequest")
 local HubEnterRemote = Remotes:WaitForChild("HubEnter")
 local ZoneUnlockRemote = Remotes:WaitForChild("ZoneUnlock")
 local hubMode, hubCenter, hubTop = false, nil, false
+local zooEnabled = true -- faux pendant la pause du zoo (cahier de progression)
 local FlightFX = require(script.Parent:WaitForChild("FlightFX"))
 local fx = FlightFX.new(Players.LocalPlayer)
 local fovTarget = 70
@@ -632,7 +633,7 @@ local function onRunEnded(data)
 	direction = 0
 	tameBar.Visible = false
 	playButton.Visible = true
-	zooButton.Visible = true
+	zooButton.Visible = zooEnabled
 	missionsButton.Visible = true
 	collectionButton.Visible = true
 	bossButton.Visible = true
@@ -661,6 +662,8 @@ end
 
 UpdateRemote.OnClientEvent:Connect(function(action, data)
 	if action == "Loaded" then
+		zooEnabled = not data.ZooPaused
+		zooButton.Visible = zooEnabled and not active
 		setCoins(data.Coins)
 		messageLabel.Text = data.SaveFailed and "SAUVEGARDE INDISPONIBLE : PARTIE NON ENREGISTRÉE"
 			or ("BIENVENUE ! RECORD : " .. tostring(data.Best or 0))
@@ -687,7 +690,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		hubViewButton.Visible = hubMode
 		playButton.Visible = hubMode
 		playButton.Text = "JOUER"
-		zooButton.Visible = not active
+		zooButton.Visible = zooEnabled and not active
 		missionsButton.Visible = not active
 		collectionButton.Visible = not active
 		bossButton.Visible = not active
