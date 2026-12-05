@@ -1833,6 +1833,9 @@ function Builder.dressKnights(assets)
 				end
 			end
 		end
+		pcall(function() -- mobs étape 3 : silhouette de repli pour chaque chevalier resté sans modèle Blender (absent, refusé, coupé)
+			Builder.knightFallbacks(builtCastle)
+		end)
 	end)
 	return n
 end
@@ -1872,13 +1875,14 @@ function Builder.knightModel()
 	return model
 end
 
--- Pose la silhouette de repli sur chaque chevalier du château (au démarrage, avant tout modèle Blender) ; le pilote devient invisible. Retourne le nombre posé.
+-- Pose la silhouette de repli sur chaque chevalier du château encore SANS habillage (appelé par dressKnights après la tentative Blender : les Parts du repli
+-- n'existent que si le modèle manque, jamais dans le budget de la carte au démarrage) ; le pilote devient invisible. Retourne le nombre posé.
 function Builder.knightFallbacks(castle)
 	local n = 0
 	pcall(function()
 		for _, rec in ipairs(castle and castle.rooms or {}) do
 			for _, v in ipairs(rec.knights or {}) do
-				local ok = pcall(function()
+				local ok = v.vis == nil and pcall(function()
 					local m = Builder.knightModel()
 					local x = v.part.Position.X
 					m:PivotTo(CFrame.new(x, 0, v.wz))
@@ -2655,7 +2659,7 @@ function Builder.build()
 		local cw, cn = Scenery.castle(sceneryHelpers, world, Castle, doorPos)
 		result.castle = cw
 		builtCastle = cw
-		return cn + Builder.knightFallbacks(cw) * #Builder.KNIGHT_SHAPE -- mobs étape 3 : silhouettes de repli (protégé par pcall)
+		return cn
 	end)
 	deco("arena", function()
 		return Scenery.arena(sceneryHelpers, world, Config)
