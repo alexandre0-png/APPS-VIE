@@ -36,3 +36,4 @@ Décisions de développement prises sans demander (modifiables dans `GameConfig`
 - Version 16 (visiteurs approuvés) publiée en privé.
 - 2026-12-05 Bateau, enclos, canon approuvés branchés (commit 5c6331b) : le bateau prend l'étape 1 (2 emplacements), 2 (4) ou 3 (6) selon le nombre d'enclos affichés ; chaque enclos prend l'aspect de son niveau d'amélioration (1 à 3) ; le canon de départ est le modèle approuvé. Repli silencieux sur les formes provisoires. Le choix d'étape par niveau est à définir par l'utilisateur ; par défaut, la plus petite étape qui tient les enclos.
 - Non fait : aligner les enclos provisoires sur les emplacements `Emplacement_xx` du modèle d'étape (dépend de la définition des étapes).
+- Version 17 (bateau, enclos, canon approuvés) publiée en privé.
