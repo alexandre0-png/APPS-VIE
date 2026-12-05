@@ -19,6 +19,41 @@ Levels.Islands = {
 	},
 }
 
+-- Deblocage des especes (regle V4) : l'espece de depart puis UNE espece par niveau passe.
+-- Ordre fixe par ile. Le declencheur de fin de niveau reste celui des objectifs (non remplace ici).
+Levels.UnlockOrder = {
+	Savanna = { "Buffalo", "Zebra", "Giraffe", "Elephant", "Lion" },
+}
+
+-- Nombre de niveaux termines dans l'ile (un niveau fini = fini en tous ses objectifs).
+function Levels.levelsDone(island: any, st: any): number
+	local n = 0
+	for _, level in ipairs(island.Levels) do
+		if Levels.levelDone(level, st) then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Especes debloquees apres `levelsDone` niveaux termines (depart inclus, plafonne a l'ordre de l'ile).
+function Levels.unlockedSpecies(islandId: string, levelsDone: number): { string }
+	local order = Levels.UnlockOrder[islandId] or {}
+	local count = math.clamp(levelsDone + 1, 0, #order)
+	local out = {}
+	for i = 1, count do
+		table.insert(out, order[i])
+	end
+	return out
+end
+
+-- Ile terminee : toutes ses especes debloquees ET tous ses niveaux termines (boss compris).
+function Levels.islandDone(island: any, st: any): boolean
+	local order = Levels.UnlockOrder[island.Id] or {}
+	local done = Levels.levelsDone(island, st)
+	return done >= #island.Levels and done >= #order - 1
+end
+
 -- Enclos disponibles : 3 au niveau 1, puis +2 par niveau (plafond 12).
 Levels.PenBase = 3
 Levels.PenPerLevel = 2

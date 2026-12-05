@@ -55,6 +55,20 @@ do
 	check("carte : etoiles dans les objectifs", pS[1].Objectives[1].Stars == 3 and pS[1].Objectives[2].Stars == 1)
 end
 
+-- Deblocage V4 : Buffle au depart, une espece par niveau passe, transition d'ile
+do
+	local S = "Savanna"
+	check("V4 : depart = Buffle seul", #Levels.unlockedSpecies(S, 0) == 1 and Levels.unlockedSpecies(S, 0)[1] == "Buffalo")
+	check("V4 : 1 niveau passe = Zebre debloque", Levels.unlockedSpecies(S, 1)[2] == "Zebra" and #Levels.unlockedSpecies(S, 1) == 2)
+	check("V4 : 4 niveaux passes = 5 especes (Lion)", #Levels.unlockedSpecies(S, 4) == 5 and Levels.unlockedSpecies(S, 4)[5] == "Lion")
+	check("V4 : plafond a l'ordre de l'ile", #Levels.unlockedSpecies(S, 9) == 5)
+	check("V4 : ile inconnue = aucune espece", #Levels.unlockedSpecies("Neige", 3) == 0)
+	local done4 = Levels.stats({ Explorations = 4, Captures = 3, Species = { "A","B","C","D","E","F" }, BestRides = 5 })
+	check("V4 : niveaux termines compte", Levels.levelsDone(island, Levels.stats({})) == 0 and Levels.levelsDone(island, done4) >= 1)
+	check("V4 : ile pas finie sans le boss", not Levels.islandDone(island, Levels.stats({ Explorations = 99, Captures = 99, Species = { "A","B","C","D","E","F","G","H","I","J","K","L" }, BestRides = 9 })))
+	check("V4 : ile finie avec boss et tous les niveaux", Levels.islandDone(island, Levels.stats({ Explorations = 99, Captures = 99, Species = { "A","B","C","D","E","F","G","H","I","J","K","L" }, BestRides = 9, Bosses = 1 })))
+end
+
 -- Carte : chemin de niveaux
 do
 	local p0 = Levels.path(island, Levels.stats({}))
