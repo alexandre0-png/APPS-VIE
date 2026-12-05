@@ -11,6 +11,9 @@ Récompenses : pièces, bonus, récompenses quotidiennes, objets cosmétiques, p
 
 Chaque mission : objectif précis, jauge de progression, récompense, statut (non commencée, en cours, terminée). Indépendante des étapes de progression.
 
+## 2bis. Mise à jour (2026-12-05)
+L'Anaconda est la 10e espèce de la jungle (réponse de l'utilisateur, option a). Toutes les mentions « les 9 espèces de l'île » de la table Jungle deviennent « les 10 espèces de l'île ». Le Guépard (île 1) reste en attente de décision.
+
 ## 2. Étapes de progression (déblocage des niveaux)
 Objectifs permanents, obligatoires, qui fonctionnent comme ceux de Rodeo Stampede. Chaque île a 5 niveaux. Le passage au niveau suivant exige que TOUS les objectifs obligatoires du niveau actuel soient validés.
 
@@ -23,13 +26,13 @@ Niveau 2 → 3 :
 - 10 explorations ; 6 espèces découvertes ; 5 espèces capturées ; chevaucher 5 animaux différents dans une même exploration ; 2 000 pièces ; 2 explorations de 1 000 m minimum.
 
 Niveau 3 → 4 :
-- 15 explorations ; les 9 espèces de l'île découvertes ; 7 espèces capturées ; chevaucher 6 animaux différents dans une même exploration ; 4 000 pièces ; 3 explorations de 1 500 m minimum ; survivre 45 s consécutives sans perdre sa monture.
+- 15 explorations ; les 10 espèces de l'île découvertes ; 7 espèces capturées ; chevaucher 6 animaux différents dans une même exploration ; 4 000 pièces ; 3 explorations de 1 500 m minimum ; survivre 45 s consécutives sans perdre sa monture.
 
 Niveau 4 → 5 :
-- 25 explorations ; les 9 espèces capturées ; 5 explorations avec au moins 7 changements de monture ; chevaucher 7 animaux différents dans une même exploration ; 7 500 pièces ; 5 explorations de 2 000 m minimum ; 3 explorations terminées sans seconde chance ; au moins 3 variantes découvertes.
+- 25 explorations ; les 10 espèces capturées ; 5 explorations avec au moins 7 changements de monture ; chevaucher 7 animaux différents dans une même exploration ; 7 500 pièces ; 5 explorations de 2 000 m minimum ; 3 explorations terminées sans seconde chance ; au moins 3 variantes découvertes.
 
 Niveau 5 → île suivante :
-- 40 explorations ; les 9 espèces découvertes ; les 9 espèces capturées ; une exploration avec les 9 espèces différentes dans une même partie ; 12 000 pièces ; 5 explorations de 3 000 m minimum ; 3 explorations avec au moins 10 changements de monture ; 5 variantes découvertes ; boss final de l'île battu.
+- 40 explorations ; les 10 espèces découvertes ; les 10 espèces capturées ; une exploration avec les 10 espèces différentes dans une même partie ; 12 000 pièces ; 5 explorations de 3 000 m minimum ; 3 explorations avec au moins 10 changements de monture ; 5 variantes découvertes ; boss final de l'île battu.
 
 ### Île 1 : Savane
 Non donnée. Le gabarit de l'île 2 sert de modèle, mais les valeurs ne sont pas connues. Seul « 4 espèces pour 1 → 2 » est confirmé par l'utilisateur (cohérent avec la table de l'île 2).
