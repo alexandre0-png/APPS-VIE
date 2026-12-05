@@ -802,6 +802,44 @@ local function onRunEnded(data)
 	)
 end
 
+-- Annonce de capture rare : texte court au-dessus de l'animal, couleur de la rarete (Rare et plus seulement).
+local RARITY_COLOR = {
+	Common = Color3.fromRGB(190, 190, 190),
+	Uncommon = Color3.fromRGB(110, 210, 120),
+	Rare = Color3.fromRGB(90, 160, 255),
+	Epic = Color3.fromRGB(180, 110, 240),
+	Legendary = Color3.fromRGB(255, 200, 60),
+}
+local ANNOUNCE_MIN = { Rare = true, Epic = true, Legendary = true }
+
+local function announceCapture(data)
+	local anchor = Instance.new("Part")
+	anchor.Name = "CaptureAnnounce"
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.new(1, 1, 1)
+	anchor.Position = data.Pos + Vector3.new(0, 7, 0)
+	anchor.Parent = workspace
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.new(0, 340, 0, 56)
+	billboard.AlwaysOnTop = true
+	billboard.Adornee = anchor
+	billboard.Parent = anchor
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.new(1, 0, 1, 0)
+	text.BackgroundTransparency = 1
+	text.TextScaled = true
+	text.Font = Enum.Font.GothamBlack
+	text.TextStrokeTransparency = 0
+	text.TextColor3 = RARITY_COLOR[data.Rarity] or RARITY_COLOR.Common
+	text.Text = string.format("CAPTURE %s ! %s", string.upper(data.RarityName or data.Rarity or ""), string.upper(data.DisplayName or ""))
+	text.Parent = billboard
+	task.delay(2.5, function()
+		anchor:Destroy()
+	end)
+end
+
 UpdateRemote.OnClientEvent:Connect(function(action, data)
 	if action == "Loaded" then
 		zooEnabled = not data.ZooPaused
@@ -900,6 +938,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		messageLabel.Text = "RATÉ ! TU TOMBES…"
 	elseif action == "Captured" then
 		playSound("Capture")
+		if ANNOUNCE_MIN[data.Rarity] and data.Pos then
+			announceCapture(data)
+		end
 		fx:End(data.Pos)
 		fovTarget = 70
 		targetLabel.Visible = false
