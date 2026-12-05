@@ -25,3 +25,4 @@ Décisions de développement prises sans demander (modifiables dans `GameConfig`
 - 2026-12-05 Errance (priorité 3) : chaque animal sauvage oscille autour de sa position de départ selon son espèce (Amp, Freq dans AnimalConfig). Les positions de départ changent à chaque partie. Fuite et charge réactives : pas encore faites.
 - Non fait : îles 2 et 3 (jungle, montagne) et niveaux (priorité 4) ; modèles Blender (priorité 5) : Blender n'est pas installé dans cet environnement.
 - Version 13 (capacités, errance) publiée en privé.
+- Version 14 (rythme des niveaux, dossier de production) publiée en privé.
