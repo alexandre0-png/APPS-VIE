@@ -1,0 +1,102 @@
+-- ZooShop : boutique du zoo (logique PURE). Achats en pieces ; les objets Robux ne s'obtiennent que par un achat
+-- confirme cote serveur (grantPurchase, appele par le gestionnaire de recu). AUCUN identifiant de Game Pass ou de
+-- produit ici : seules des cles logiques (ProductKey) sont connues, les identifiants restent a brancher cote Studio.
+local ZooData, ZooState
+if script and script.Parent then
+	ZooData = require(script.Parent:WaitForChild("ZooData"))
+	ZooState = require(script.Parent:WaitForChild("ZooState"))
+else
+	ZooData = require("./ZooData")
+	ZooState = require("./ZooState")
+end
+
+local Shop = {}
+
+Shop.MAX_QTY = 20
+Shop.MAX_RECEIPTS = 200
+Shop.MAX_RECEIPT_ID = 48
+
+-- Catalogue pour l'interface : prix en pieces, ou mention Robux (clairement indiquee).
+function Shop.catalog(state)
+	local out = {}
+	for _, d in ipairs(ZooData.Decorations) do
+		if not d.Unlimited then
+			table.insert(out, {
+				Id = d.Id,
+				Name = d.Name,
+				Kind = d.Kind,
+				Style = d.Style,
+				Price = d.Price,
+				Robux = d.Robux == true,
+				Owned = state.inventory[d.Id] or 0,
+			})
+		end
+	end
+	return out
+end
+
+-- Achat en pieces. Retourne { ok, reason, coins, cost }.
+function Shop.buy(state, itemId, qty, coins)
+	local d = type(itemId) == "string" and ZooData.DecorationById[itemId] or nil
+	if d == nil or d.Unlimited then
+		return { ok = false, reason = "bad_item", coins = coins }
+	end
+	if d.Robux then
+		return { ok = false, reason = "robux_only", coins = coins }
+	end
+	if d.Price <= 0 then
+		return { ok = false, reason = "not_for_sale", coins = coins }
+	end
+	if not ZooState.isNumber(qty) or qty ~= math.floor(qty) or qty < 1 or qty > Shop.MAX_QTY then
+		return { ok = false, reason = "bad_qty", coins = coins }
+	end
+	if (state.inventory[itemId] or 0) + qty > ZooState.MAX_COUNT then
+		return { ok = false, reason = "inventory_full", coins = coins }
+	end
+	local cost = d.Price * qty
+	if not ZooState.isNumber(coins) or coins < cost then
+		return { ok = false, reason = "not_enough_coins", coins = coins, cost = cost }
+	end
+	state.inventory[itemId] = (state.inventory[itemId] or 0) + qty
+	return { ok = true, coins = coins - cost, cost = cost }
+end
+
+-- Objet Robux d'une cle de produit logique (nil si inconnue).
+function Shop.itemForProductKey(key)
+	if type(key) ~= "string" then
+		return nil
+	end
+	for _, d in ipairs(ZooData.Decorations) do
+		if d.Robux and d.ProductKey == key then
+			return d.Id
+		end
+	end
+	return nil
+end
+
+-- Attribue un achat Robux CONFIRME (recu valide cote serveur). Idempotent par identifiant de recu.
+-- Retourne ok, raison. Ne retire jamais de Robux : l'attribution est le seul effet.
+function Shop.grantPurchase(state, productKey, receiptId)
+	if type(receiptId) ~= "string" or #receiptId == 0 or #receiptId > Shop.MAX_RECEIPT_ID then
+		return false, "bad_receipt"
+	end
+	local item = Shop.itemForProductKey(productKey)
+	if item == nil then
+		return false, "unknown_product"
+	end
+	if state.robuxGrants[receiptId] then
+		return true, "duplicate" -- deja attribue : le recu peut etre confirme sans re-donner l'objet
+	end
+	local count = 0
+	for _ in pairs(state.robuxGrants) do
+		count += 1
+	end
+	if count >= Shop.MAX_RECEIPTS then
+		return false, "receipts_full"
+	end
+	state.robuxGrants[receiptId] = productKey
+	state.inventory[item] = math.min((state.inventory[item] or 0) + 1, ZooState.MAX_COUNT)
+	return true, nil
+end
+
+return Shop

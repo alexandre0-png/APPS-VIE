@@ -67,7 +67,7 @@ function ZooState.new(now)
 		lastTick = now or 0,
 		stats = { days = {}, totals = { visitors = 0, revenue = 0, expenses = 0 } },
 		calendar = { start = now or 0, cycle = 1, claimed = {}, bought = {} },
-		robuxGrants = {}, -- [productKey] = true : achats permanents confirmes cote serveur (aucun identifiant ici)
+		robuxGrants = {}, -- [idRecu] = cleProduit : achats Robux confirmes cote serveur (aucun identifiant Roblox ici)
 	}
 end
 
