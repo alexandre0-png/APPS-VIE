@@ -1,0 +1,214 @@
+-- GameConfig : constantes de jeu WILD RUSH (aucun nombre magique ailleurs). Valeurs par espece : voir AnimalConfig.
+-- Module pur (nombres, chaines, tables) : utilisable par le serveur, le client et les tests Lune.
+local GameConfig = {
+	-- Terrain : 6 couloirs de 10 studs, joueur limite a +-FieldHalf.
+	LaneCount = 6,
+	LaneWidth = 10,
+	FieldHalf = 27.5,
+	GroundWidth = 70,
+
+	-- Mouvement
+	LateralSpeed = 30,
+	LateralAccel = 300,
+	JumpDuration = 0.7,
+	JumpHeight = 7,
+	PlayerRadius = 2,
+	CoinRadius = 4,
+	SeatHeight = 1.5,
+
+	-- Vitesse : base de l'animal * (1 + croissance), plafonnee. SpeedAccel = lissage lors d'un changement de monture.
+	SpeedGrowthPerStud = 0.0001,
+	SpeedGrowthMax = 0.5,
+	MaxSpeed = 80,
+	SpeedAccel = 40,
+	SwitchTime = 0.35,
+
+	-- Lasso
+	LassoRange = 22,
+	LassoLeash = 30,
+	LassoCooldown = 0.6,
+	TameTimeScale = 1,
+	MinTameTime = 1,
+	RepeatRewardFactor = 0.25,
+
+	-- Generation par segments
+	SegmentLength = 150,
+	SegmentsAhead = 3,
+	SegmentsBehind = 1,
+	ZoneSegments = 10,
+	DifficultyRampSegments = 25,
+	FirstRowStart = 90,
+	RowStart = 45,
+	RowEndMargin = 10,
+	RowSpacingEasy = 56,
+	RowSpacingHard = 36,
+	MinRowSpacing = 36,
+	MaxLaneShift = 1,
+	MinFreeLanes = 2,
+	BlockChanceEasy = 0.25,
+	BlockChanceHard = 0.7,
+	AnimalChance = 0.55,
+	AnimalClearance = 14,
+	RareWeightEasy = 1,
+	RareWeightHard = 3,
+	CoinChance = 0.85,
+	CoinSpacing = 6,
+	CoinY = 2.5,
+	CoinEdgeMargin = 8,
+
+	-- Obstacles par zone : Mesh = forme provisoire ; Jumpable = franchissable par un saut ; Breakable = detruit par Breaks.
+	Zones = { "Savanna", "Jungle" },
+	ZoneColors = { Savanna = { 190, 160, 85 }, Jungle = { 55, 110, 55 } },
+	ZoneNames = { Savanna = "Savane", Jungle = "Jungle" },
+	Obstacles = {
+		Savanna = {
+			Fence = {
+				W = 8,
+				D = 2,
+				H = 2.5,
+				Jumpable = true,
+				Breakable = false,
+				Mesh = "Brick",
+				Color = { 120, 85, 50 },
+			},
+			Rock = {
+				W = 7,
+				D = 5,
+				H = 12,
+				Jumpable = false,
+				Breakable = true,
+				Mesh = "Sphere",
+				Color = { 130, 120, 110 },
+			},
+		},
+		Jungle = {
+			Log = {
+				W = 8,
+				D = 3,
+				H = 2.5,
+				Jumpable = true,
+				Breakable = false,
+				Mesh = "CylinderX",
+				Color = { 95, 65, 40 },
+			},
+			Thicket = {
+				W = 8,
+				D = 4,
+				H = 11,
+				Jumpable = false,
+				Breakable = true,
+				Mesh = "Brick",
+				Color = { 40, 85, 40 },
+			},
+		},
+	},
+
+	-- Saut-lasso en pleine course (Flight) : relacher la monture projette le cavalier vers l'avant (duree et hauteur
+	-- selon la vitesse), un cercle de ciblage (LassoRange, retrecit avec la distance) surligne les animaux ; maintenir
+	-- la commande avec une cible dans le cercle lance la corde (HoldScale x TameTime de l'espece), puis le cavalier est
+	-- tire vers l'animal et atterrit dessus. Sans cible a l'atterrissage : chute, fin de partie.
+	Flight = {
+		AirBase = 0.6,
+		AirPerSpeed = 0.012,
+		AirMax = 1.6,
+		PeakBase = 4,
+		PeakPerSpeed = 0.1,
+		PeakMax = 11,
+		AirSteer = 18, -- vitesse laterale en l'air (studs/s)
+		Grace = 0.2, -- delai de grace apres la fin de l'arc : le lasso reste possible (le cavalier glisse) avant la chute
+		HoldDecay = 2, -- le maintien redescend 2x plus vite qu'il ne monte quand on relache ou que la cible sort du cercle
+		FallTime = 0.9, -- duree de la chute montree avant l'ecran de fin
+		LassoDelay = 0.12, -- pas de lasso avant ce delai apres le saut
+		LandingGuard = 0.05, -- ... ni dans les derniers instants
+		HoldScale = 0.1, -- maintien requis = TameTime * HoldScale
+		HoldMin = 0.12,
+		HoldMax = 0.5,
+		RopeTime = 0.18, -- deploiement de la corde
+		PullSpeed = 90,
+		PullMinTime = 0.22,
+		PullMaxTime = 0.55,
+		PullArc = 3,
+		CannonSpeed = 46, -- vitesse de tir du canon de depart
+		CannonAutoHold = true, -- le premier vol (canon) lance le lasso tout seul : pas de partie perdue en 1 seconde
+		StarterFactor = 0.7, -- l'animal garanti est place a cette fraction de la portee du tir
+		Cooldown = 0.5, -- entre un atterrissage et le saut suivant
+		RangeMin = 14, -- le cercle ne descend jamais sous cette valeur
+		RangeShrinkPerStud = 0.002,
+		RunawayTime = 1.6, -- l'ancienne monture continue sa course puis disparait
+	},
+
+	Capacity = { ChestCoins = 50 }, -- coffre trouve grace a une capacite ChestChance
+
+	-- Variantes (skins) : chaque espece a plusieurs variantes de rarete differente. Le poids d'apparition d'une variante
+	-- = RarityBase x (1 + RarityGain x progression) ; progression = distance de la course (+ ProgressCarry x meilleur
+	-- record) / RampDistance, bornee a 1 : plus on avance et on joue, plus les variantes rares apparaissent.
+	-- Une variante deja debloquee est proposee plus souvent (OwnedBoost). Recompense = Reward x RewardMult.
+	Variants = {
+		Rarities = { "Common", "Uncommon", "Rare", "Epic", "Legendary" },
+		RarityNames = { Common = "Commun", Uncommon = "Peu commun", Rare = "Rare", Epic = "Épique", Legendary = "Légendaire" },
+		RarityColors = {
+			Common = { 200, 200, 200 },
+			Uncommon = { 90, 200, 90 },
+			Rare = { 70, 140, 235 },
+			Epic = { 170, 90, 230 },
+			Legendary = { 255, 190, 40 },
+		},
+		RarityBase = { Common = 100, Uncommon = 40, Rare = 15, Epic = 5, Legendary = 1 },
+		RarityGain = { Common = 0, Uncommon = 1, Rare = 3, Epic = 8, Legendary = 20 },
+		RewardMult = { Common = 1, Uncommon = 1.5, Rare = 3, Epic = 6, Legendary = 15 },
+		RampDistance = 6000,
+		ProgressCarry = 0.25,
+		OwnedBoost = 2,
+		BossUnlockRatio = 2 / 3, -- 6 variantes sur 9 debloquees : la mission boss de l'espece devient disponible
+	},
+
+	-- Boss Buffle Alpha : apres FirstDistance, puis tous les Interval ; Waves charges annoncees (TelegraphTime) sur
+	-- des couloirs (MinLanes a MaxLanes, au moins LaneCount - MaxLanes libres). Un saut n'evite pas la charge.
+	Boss = {
+		Name = "Buffle Alpha",
+		FirstDistance = 1000,
+		MissionDistance = 500, -- boss lance depuis la mission boss (variantes debloquees)
+		Interval = 2000,
+		Waves = 8,
+		IntroTime = 2.5,
+		TelegraphTime = 1.4,
+		ChargeTime = 0.45,
+		GapTime = 0.8,
+		MinLanes = 2,
+		MaxLanes = 4,
+		Reward = 400,
+	},
+
+	-- Sons : identifiants d'assets Roblox (nombre ou texte). Vides = silence ; a remplir apres televersement et moderation.
+	Sounds = {
+		Start = "",
+		Leap = "",
+		Cannon = "",
+		Lasso = "",
+		Target = "",
+		Capture = "",
+		Crash = "",
+		Mission = "",
+		BossCharge = "",
+		BossDefeated = "",
+	},
+
+	-- Serveur : une piste privee par joueur, decalee en X.
+	TrackSpacingX = 400,
+	MaxStep = 0.1,
+	MoveMinInterval = 0.03,
+	RunStartCooldown = 1,
+	HudInterval = 0.1,
+
+	Save = {
+		StoreName = "WildRush_PlayerData_V2",
+		LegacyStoreName = "WildRush_PlayerData_V1",
+		Attempts = 5,
+		BaseDelay = 1,
+		MaxDelay = 16,
+		AutosaveInterval = 60,
+		CloseTimeout = 25,
+	},
+}
+
+return GameConfig

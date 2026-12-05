@@ -1,0 +1,1086 @@
+-- WILD RUSH - serveur. Autorite unique sur la course : mouvement, colere, lasso, obstacles, pieces, recompenses.
+-- Le client n'envoie que des intentions (direction, saut, lasso, jouer) ; aucun montant, position ni duree n'est accepte.
+-- Regles pures : ReplicatedStorage/WildRush/{Rules,Segments,Profile}. Piste : Services/Track. Sauvegarde : Services/DataService.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local WildRush = ReplicatedStorage:WaitForChild("WildRush")
+local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
+local GameConfig = require(WildRush:WaitForChild("GameConfig"))
+local Rules = require(WildRush:WaitForChild("Rules"))
+local Segments = require(WildRush:WaitForChild("Segments"))
+local Profile = require(WildRush:WaitForChild("Profile"))
+local Boss = require(WildRush:WaitForChild("Boss"))
+local Flight = require(WildRush:WaitForChild("Flight"))
+local Variants = require(WildRush:WaitForChild("Variants"))
+
+local Services = script.Parent:WaitForChild("Services")
+local DataService = require(Services:WaitForChild("DataService"))
+local ModelFactory = require(Services:WaitForChild("ModelFactory"))
+local Track = require(Services:WaitForChild("Track"))
+local Progress = require(Services:WaitForChild("Progress"))
+local Hub = require(WildRush:WaitForChild("Hub"))
+local Capacity = require(WildRush:WaitForChild("Capacity"))
+local BoatFactory = require(Services:WaitForChild("BoatFactory"))
+
+local Animals = AnimalConfig.Animals
+
+-- REMOTES (le client ne peut que demander ; les arguments sont valides ci-dessous)
+
+local Remotes = WildRush:FindFirstChild("Remotes")
+if not Remotes then
+	Remotes = Instance.new("Folder")
+	Remotes.Name = "Remotes"
+	Remotes.Parent = WildRush
+end
+
+local function createRemote(name)
+	local remote = Remotes:FindFirstChild(name)
+	if not remote then
+		remote = Instance.new("RemoteEvent")
+		remote.Name = name
+		remote.Parent = Remotes
+	end
+	return remote
+end
+
+local MoveRemote = createRemote("Move")
+local JumpRemote = createRemote("Jump")
+local TameRemote = createRemote("Tame")
+local RunRemote = createRemote("Run")
+local UpdateRemote = createRemote("Update")
+local ZooUpgradeRemote = createRemote("ZooUpgrade")
+local ZooCollectRemote = createRemote("ZooCollect")
+local MissionClaimRemote = createRemote("MissionClaim")
+local ProgressRequestRemote = createRemote("ProgressRequest")
+local HubEnterRemote = createRemote("HubEnter")
+local ZoneUnlockRemote = createRemote("ZoneUnlock")
+
+Progress.init(function(player, action, payload)
+	UpdateRemote:FireClient(player, action, payload)
+end)
+
+ZooUpgradeRemote.OnServerEvent:Connect(function(player, species)
+	if type(species) == "string" then
+		Progress.upgrade(player, species)
+	end
+end)
+ZooCollectRemote.OnServerEvent:Connect(function(player)
+	Progress.collect(player)
+end)
+MissionClaimRemote.OnServerEvent:Connect(function(player, id)
+	if type(id) == "string" then
+		Progress.claim(player, id)
+	end
+end)
+ProgressRequestRemote.OnServerEvent:Connect(function(player)
+	Progress.request(player)
+end)
+
+-- MONDE
+
+local World = workspace:FindFirstChild("WildRushWorld")
+if World then
+	World:Destroy()
+end
+World = Instance.new("Folder")
+World.Name = "WildRushWorld"
+World.Parent = workspace
+
+local TracksFolder = Instance.new("Folder")
+TracksFolder.Name = "Tracks"
+TracksFolder.Parent = World
+
+local runs = {} -- [player] = run
+local usedSlots = {} -- [index] = true
+
+local MOVE_MAX_PER_SECOND = 60
+
+local function firstFreeSlot()
+	local i = 0
+	while usedSlots[i] do
+		i += 1
+	end
+	usedSlots[i] = true
+	return i
+end
+
+-- OUTILS
+
+local function sendHud(run, data)
+	local ratio = Rules.angerRatio(run.Anger, Animals[run.Animal])
+	local tame = nil
+	local flight = run.Flight
+	if flight and flight.HoldTarget and flight.HoldNeeded > 0 then
+		tame = math.clamp(flight.HoldT / flight.HoldNeeded, 0, 1)
+	end
+	UpdateRemote:FireClient(run.Player, "Hud", {
+		Distance = math.floor(run.Distance),
+		Coins = data and data.Coins or 0,
+		Anger = ratio,
+		Tame = tame,
+		Speed = math.floor(run.Speed),
+	})
+end
+
+local function getMount(run, name, variant)
+	local key = variant and variant.Id or name
+	local model = run.Mounts[key]
+	if not model then
+		model = ModelFactory.buildAnimal(name, Animals[name], variant)
+		run.Mounts[key] = model
+	end
+	return model
+end
+
+-- Change de monture : la nouvelle arrive depuis (fromX, fromZ) (position de l'animal lasse) en SwitchTime secondes.
+local function setMount(run, name, animate, fromX, fromZ, variant)
+	if run.Mount then
+		run.Mount.Parent = nil
+	end
+	run.Animal = name
+	run.Variant = variant
+	run.Anger = 0
+	run.Mount = getMount(run, name, variant)
+	run.Mount.Parent = run.Track.Folder
+	run.Switch = animate and { T = 0, FromX = fromX, FromZ = fromZ } or nil
+end
+
+local function jumpY(run)
+	if run.JumpT then
+		return Rules.jumpHeight(run.JumpT, GameConfig.JumpDuration, run.JumpPeak)
+	end
+	return 0
+end
+
+-- Affichage : monture (galop, secousses de colere, transition) et cavalier ; en vol, seul le cavalier est visible.
+local function applyVisuals(run)
+	local character = run.Player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local flight = run.Flight
+	if flight then
+		if root and run.Active then
+			root.CFrame = CFrame.new(run.Track:WorldPosition(flight.X, flight.Y, flight.Z))
+				* CFrame.Angles(-0.25 * math.sin(math.pi * math.min(flight.T / flight.Duration, 1)), 0, 0)
+		end
+		return
+	end
+	local animal = Animals[run.Animal]
+	local y = jumpY(run)
+	local x, z, lift = run.X, run.Z, 0
+	if run.Switch then
+		local s = Rules.smoothstep(run.Switch.T / GameConfig.SwitchTime)
+		x = run.Switch.FromX + (run.X - run.Switch.FromX) * s
+		z = run.Switch.FromZ + (run.Z - run.Switch.FromZ) * s
+		lift = math.sin(math.pi * s) * 2
+	end
+	local bob = y == 0 and math.abs(math.sin(run.Distance * 0.22)) * 0.35 or 0
+	local pitch = y > 0 and -0.12 or 0
+	local ratio = Rules.angerRatio(run.Anger, animal)
+	local roll = 0
+	if ratio > 0.7 then
+		roll = math.sin(os.clock() * 45) * 0.12 * ((ratio - 0.7) / 0.3)
+	end
+	local base = run.Track:WorldPosition(x, y + bob + lift, z)
+	run.Mount:PivotTo(CFrame.new(base) * CFrame.Angles(pitch, 0, roll))
+
+	if root and run.Active then
+		root.CFrame =
+			CFrame.new(run.Track:WorldPosition(run.X, y + bob + animal.RideHeight + GameConfig.SeatHeight, run.Z))
+	end
+end
+
+-- Fin ou abandon d'un saut : l'ancienne monture qui court encore disparait.
+local function clearRunaway(run)
+	local runaway = run.Runaway
+	if runaway then
+		runaway.Model:Destroy()
+		run.Runaway = nil
+	end
+end
+
+local function cancelFlight(run)
+	run.Flight = nil
+	clearRunaway(run)
+end
+
+local function getRoot(player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return root, humanoid
+end
+
+-- Pose procedurale (R15) : bras droit leve pendant le vol (lasso), remis a la normale ensuite. Sans effet sur R6.
+local function setLassoPose(run, raised)
+	local character = run.Player.Character
+	local arm = character and character:FindFirstChild("RightUpperArm")
+	local motor = arm and arm:FindFirstChild("RightShoulder")
+	if not motor then
+		return
+	end
+	if raised then
+		run.PoseBase = run.PoseBase or motor.C0
+		motor.C0 = run.PoseBase * CFrame.Angles(0, 0, math.rad(165))
+	elseif run.PoseBase then
+		motor.C0 = run.PoseBase
+		run.PoseBase = nil
+	end
+end
+
+local function placeAtStart(run, anchored)
+	local root, humanoid = getRoot(run.Player)
+	if not root or not humanoid then
+		return false
+	end
+	root.Anchored = true
+	root.AssemblyLinearVelocity = Vector3.zero
+	humanoid.PlatformStand = false
+	humanoid.WalkSpeed = 0
+	humanoid.JumpPower = 0
+	humanoid.JumpHeight = 0
+	humanoid.AutoRotate = false
+	local seat = Animals[run.Animal].RideHeight + GameConfig.SeatHeight
+	root.CFrame = CFrame.new(run.Track:WorldPosition(0, seat, 0))
+	root.Anchored = anchored
+	return true
+end
+
+
+-- BOSS : BUFFLE ALPHA (machine a etats pure : Boss ; ici affichage et effets serveur)
+
+local BOSS_ZONE_LENGTH = 90
+
+local function bossParts(run)
+	if run.BossFolder then
+		return run.BossFolder
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Boss"
+	folder.Parent = run.Track.Folder
+	run.BossFolder = folder
+	run.BossLanes = {}
+	for i = 1, GameConfig.LaneCount do
+		local part = Instance.new("Part")
+		part.Name = "Lane" .. i
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Material = Enum.Material.Neon
+		part.Color = Color3.fromRGB(235, 45, 35)
+		part.Size = Vector3.new(GameConfig.LaneWidth - 0.4, 0.3, BOSS_ZONE_LENGTH)
+		run.BossLanes[i] = part
+	end
+	local model = ModelFactory.buildAnimal("Buffalo", Animals.Buffalo)
+	if model.ScaleTo then
+		model:ScaleTo(2.2)
+	end
+	model.Name = "BuffleAlpha"
+	run.BossModel = model
+	return folder
+end
+
+local function hideBoss(run)
+	if run.BossLanes then
+		for _, part in ipairs(run.BossLanes) do
+			part.Parent = nil
+		end
+	end
+	if run.BossModel then
+		run.BossModel.Parent = nil
+	end
+end
+
+local function updateBossVisuals(run)
+	local state = run.Boss
+	if state.Phase ~= "telegraph" and state.Phase ~= "charge" then
+		return
+	end
+	local folder = bossParts(run)
+	local charging = state.Phase == "charge"
+	local centerZ = run.Z - BOSS_ZONE_LENGTH * 0.35
+	for i, part in ipairs(run.BossLanes) do
+		if table.find(state.Lanes, i) then
+			part.Transparency = charging and 0.15 or (0.65 + 0.2 * math.sin(os.clock() * 14))
+			part.CFrame = CFrame.new(run.Track:WorldPosition(Boss.laneCenter(i, GameConfig), 0.2, centerZ))
+			part.Parent = folder
+		else
+			part.Parent = nil
+		end
+	end
+	local first = state.Lanes[1]
+	if first then
+		local progress = charging and (1 - math.max(state.Timer, 0) / GameConfig.Boss.ChargeTime) or 0
+		local bz = run.Z - 70 + 70 * progress
+		run.BossModel:PivotTo(
+			CFrame.new(run.Track:WorldPosition(Boss.laneCenter(first, GameConfig), 0, bz))
+		)
+		run.BossModel.Parent = folder
+	end
+end
+
+local function bossEvents(run, events)
+	local player = run.Player
+	for _, e in ipairs(events) do
+		if e.type == "Start" then
+			UpdateRemote:FireClient(player, "Boss", { Phase = "Start", Name = e.Name })
+		elseif e.type == "Telegraph" then
+			UpdateRemote:FireClient(player, "Boss", {
+				Phase = "Telegraph",
+				Lanes = e.Lanes,
+				Wave = e.Wave,
+				Waves = e.Waves,
+				Time = GameConfig.Boss.TelegraphTime,
+			})
+		elseif e.type == "Charge" then
+			UpdateRemote:FireClient(player, "Boss", { Phase = "Charge", Lanes = e.Lanes, Wave = e.Wave })
+		elseif e.type == "Defeated" then
+			hideBoss(run)
+			local data = DataService.data(player)
+			if data then
+				data.Coins = math.min(data.Coins + e.Reward, Profile.MAX_COINS)
+				DataService.markDirty(player)
+				task.spawn(DataService.save, player)
+			end
+			Progress.event(player, { type = "boss" })
+			run.Boss.NextAt = math.huge -- la mission boss se termine : pas d'autre boss pendant cette course
+			run.BossWins += 1
+			UpdateRemote:FireClient(player, "Boss", { Phase = "Defeated", Reward = e.Reward, Coins = data and data.Coins or 0 })
+			Progress.push(player)
+		end
+	end
+end
+
+-- BATEAU DU ZOO (hub) : un bateau volant par joueur, marche libre dessus ; le zoo et les zones s'ouvrent ici.
+-- Depart de course : le joueur quitte le bateau et est tire du canon (startRun). Retour : bouton ZOO.
+local HUB_HEIGHT = 160
+local HubsFolder = Instance.new("Folder")
+HubsFolder.Name = "Hubs"
+HubsFolder.Parent = World
+local hubs = {} -- [player] = { Origin, Model, Dirty }
+
+local function refreshHub(player, run)
+	local hub = hubs[player]
+	if not hub then
+		hub = { Origin = Vector3.new(run.Track.Origin.X, HUB_HEIGHT, 0), Dirty = true }
+		hubs[player] = hub
+	end
+	if hub.Dirty then
+		if hub.Model then
+			hub.Model:Destroy()
+		end
+		local layout = Progress.hubLayout(player)
+		hub.Model = BoatFactory.build(hub.Origin, layout and layout.Tier or 1, layout and layout.Entries or {})
+		hub.Model.Name = "Boat" .. tostring(player.UserId)
+		hub.Model.Parent = HubsFolder
+		hub.Dirty = false
+	end
+	return hub
+end
+
+local function markHubDirty(player)
+	if hubs[player] then
+		hubs[player].Dirty = true
+	end
+end
+
+local function destroyHub(player)
+	local hub = hubs[player]
+	if hub then
+		if hub.Model then
+			hub.Model:Destroy()
+		end
+		hubs[player] = nil
+	end
+end
+
+local function enterHub(player)
+	local run = runs[player]
+	if not run or run.Active then
+		return
+	end
+	local hub = refreshHub(player, run)
+	run.InHub = true
+	cancelFlight(run)
+	local root, humanoid = getRoot(player)
+	if root and humanoid then
+		root.Anchored = false
+		root.AssemblyLinearVelocity = Vector3.zero
+		humanoid.PlatformStand = false
+		humanoid.WalkSpeed = 16
+		humanoid.JumpPower = 50
+		humanoid.AutoRotate = true
+		root.CFrame = CFrame.new(hub.Origin + Vector3.new(0, 7, 0))
+	end
+	UpdateRemote:FireClient(player, "Hub", { Enabled = true, Center = hub.Origin + Vector3.new(0, 4, 0) })
+	Progress.push(player)
+end
+
+HubEnterRemote.OnServerEvent:Connect(function(player)
+	enterHub(player)
+end)
+
+ZoneUnlockRemote.OnServerEvent:Connect(function(player, id)
+	local run = runs[player]
+	if type(id) ~= "string" or not run then
+		return
+	end
+	if Progress.unlockZone(player, id) then
+		markHubDirty(player)
+		if run.InHub then
+			refreshHub(player, run)
+		end
+	end
+end)
+
+-- FIN DE COURSE
+
+local function endRun(run, reason)
+	if not run.Active then
+		return
+	end
+	run.Active = false
+	cancelFlight(run)
+	setLassoPose(run, false)
+	run.Fall = nil
+	hideBoss(run)
+	run.Dir = 0
+
+	local player = run.Player
+	local data = DataService.data(player)
+	local distance = math.floor(run.Distance)
+	local chest = 0
+	local chestData = DataService.data(player)
+	if chestData then
+		local roll = Variants.roll(player.UserId + run.Runs * 7919, math.floor(distance), 3)
+		chest = Capacity.chestCount(Animals[run.Animal], roll) * GameConfig.Capacity.ChestCoins
+		chestData.Coins = math.min(chestData.Coins + chest, Profile.MAX_COINS)
+		DataService.markDirty(player)
+	end
+	local bonus = Progress.onRunEnd(player, {
+		Distance = distance,
+		DistanceReported = run.DistReported,
+		CoinsRun = run.CoinsRun,
+		Animal = run.Animal,
+	})
+	if data then
+		data.BestDistance = math.max(data.BestDistance, math.min(distance, Profile.MAX_DISTANCE))
+		DataService.markDirty(player)
+	end
+
+	-- Ejection : le cavalier est projete (sauf deconnexion/respawn).
+	if reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed" then
+		local root, humanoid = getRoot(player)
+		if root and humanoid then
+			humanoid.PlatformStand = true
+			root.Anchored = false
+			root.AssemblyLinearVelocity = Vector3.new(0, 45, -25)
+		end
+	end
+
+	UpdateRemote:FireClient(player, "RunEnded", {
+		Distance = distance,
+		Coins = data and data.Coins or 0,
+		CoinsRun = run.CoinsRun,
+		Bonus = bonus,
+		Chest = chest,
+		Captures = run.Captures,
+		Best = data and data.BestDistance or distance,
+		Reason = reason,
+	})
+	task.spawn(DataService.save, player)
+end
+
+-- SAUT-LASSO : relacher la monture projette le cavalier (Flight) ; maintenir avec une cible dans le cercle lance la
+-- corde, le cavalier est tire vers l'animal et atterrit dessus ; sans cible, il tombe. Le serveur decide de tout :
+-- le client ne fait qu'envoyer "maintien oui/non" et dessiner le cercle, la corde et les effets.
+
+local function liveSpecs(run)
+	local specs = {}
+	for _, seg in ipairs(run.Track:LiveSegments()) do
+		for _, spec in ipairs(seg.Animals) do
+			if not spec.Taken then
+				table.insert(specs, spec)
+			end
+		end
+	end
+	return specs
+end
+
+local function finishCapture(run, spec)
+	local name = spec.Name
+	local animal = Animals[name]
+	local variant = spec.Variant or Variants.List[name][1]
+	local player = run.Player
+	run.Track:TakeAnimal(spec)
+
+	local data = DataService.data(player)
+	local reward = 0
+	local isNew = false
+	if data then
+		local knownSpecies = table.find(data.Discovered, name) ~= nil
+		local knownVariant = table.find(data.Variants, variant.Id) ~= nil
+		isNew = not knownVariant
+		local mult = GameConfig.Variants.RewardMult[variant.Rarity] or 1
+		reward = Rules.captureReward(animal, knownVariant, GameConfig, mult)
+		data.Coins = math.min(data.Coins + reward, Profile.MAX_COINS)
+		if not knownSpecies and #data.Discovered < Profile.MAX_LIST then
+			table.insert(data.Discovered, name)
+		end
+		if not knownVariant and #data.Variants < Profile.MAX_VARIANTS then
+			table.insert(data.Variants, variant.Id)
+		end
+		DataService.markDirty(player)
+		Progress.onCapture(player, name, animal, variant, knownVariant)
+		markHubDirty(player)
+		task.spawn(DataService.save, player)
+	end
+
+	run.Captures += 1
+	run.X, run.Z = spec.X, spec.Z
+	run.Distance = math.max(run.Distance, -run.Z)
+	run.JumpPeak = Rules.jumpPeak(animal, GameConfig)
+	run.Flight = nil
+	setLassoPose(run, false)
+	run.LastLand = os.clock()
+	setMount(run, name, true, spec.X, spec.Z, variant) -- rebond d'atterrissage (SwitchTime) sur le nouvel animal
+	UpdateRemote:FireClient(player, "Captured", {
+		Animal = name,
+		DisplayName = animal.DisplayName,
+		VariantName = variant.Name,
+		Rarity = variant.Rarity,
+		RarityName = GameConfig.Variants.RarityNames[variant.Rarity],
+		New = isNew,
+		Reward = reward,
+		Coins = data and data.Coins or 0,
+		Pos = run.Track:WorldPosition(spec.X, 2, spec.Z),
+	})
+end
+
+-- Saut : l'ancienne monture continue sa course (copie), le cavalier part avec la vitesse conservee.
+local function startLeap(run)
+	local animal = Animals[run.Animal]
+	local seat = animal.RideHeight + GameConfig.SeatHeight
+	run.Flight = Flight.new(
+		{ X = run.X, Z = run.Z, Y = seat, Speed = run.Speed, Distance = run.Distance },
+		GameConfig
+	)
+	run.JumpT = nil
+	run.Switch = nil
+	clearRunaway(run)
+	local ghost = run.Mount:Clone()
+	ghost.Name = "Runaway"
+	ghost.Parent = run.Track.Folder
+	run.Runaway = { Model = ghost, X = run.X, Z = run.Z, Speed = run.Speed, T = 0 }
+	run.Mount.Parent = nil
+	setLassoPose(run, true)
+	UpdateRemote:FireClient(run.Player, "Leap", {
+		Speed = math.floor(run.Speed),
+		Duration = run.Flight.Duration,
+		Radius = run.Flight.Radius,
+		Peak = run.Flight.Peak,
+	})
+end
+
+-- Depart de course : le cavalier est tire d'un canon (pas de monture) et doit lasser l'animal place devant.
+local function fireCannon(run, seed)
+	local speed = GameConfig.Flight.CannonSpeed
+	local seat = Animals[AnimalConfig.StartingAnimal].RideHeight + GameConfig.SeatHeight
+	if run.Mount then
+		run.Mount.Parent = nil
+	end
+	run.Variant = nil
+	run.Speed = speed
+	run.Flight = Flight.new({ X = 0, Z = 0, Y = seat, Speed = speed, Distance = 0 }, GameConfig)
+	run.Flight.Assist = GameConfig.Flight.CannonAutoHold
+	setLassoPose(run, true)
+	local x = (Variants.roll(seed, 0, 99) - 0.5) * 24
+	local z = -Flight.distance(speed, GameConfig) * GameConfig.Flight.StarterFactor
+	run.Track:PlaceStarter(AnimalConfig.StartingAnimal, x, z)
+	UpdateRemote:FireClient(run.Player, "Cannon", { Pos = run.Track:WorldPosition(0, seat, -4) })
+	UpdateRemote:FireClient(run.Player, "Leap", {
+		Cannon = true,
+		Speed = math.floor(speed),
+		Duration = run.Flight.Duration,
+		Radius = run.Flight.Radius,
+		Peak = run.Flight.Peak,
+	})
+end
+
+local function stepRunaway(run, dt)
+	local runaway = run.Runaway
+	if not runaway then
+		return
+	end
+	runaway.T += dt
+	runaway.Z -= runaway.Speed * dt
+	runaway.Model:PivotTo(
+		CFrame.new(run.Track:WorldPosition(runaway.X, math.abs(math.sin(runaway.T * 9)) * 0.4, runaway.Z))
+	)
+	if runaway.T >= GameConfig.Flight.RunawayTime then
+		clearRunaway(run)
+	end
+end
+
+-- Avance le vol d'un pas ; retourne la raison de fin de course ou nil.
+local function stepFlight(run, dt)
+	local flight = run.Flight
+	local target = flight.Target
+	local ctx = {
+		Dir = run.Dir,
+		Held = run.Held or flight.Assist == true,
+		Specs = liveSpecs(run),
+		Animals = Animals,
+		TargetY = target and (Animals[target.Name].RideHeight + GameConfig.SeatHeight) or nil,
+	}
+	local events = Flight.step(flight, dt, ctx, GameConfig)
+	run.X, run.Z = flight.X, flight.Z
+	run.Distance = math.max(run.Distance, -run.Z)
+	local reason = nil
+	for _, e in ipairs(events) do
+		if e.type == "Candidate" then
+			local animal = e.Spec and Animals[e.Spec.Name]
+			UpdateRemote:FireClient(
+				run.Player,
+				"Target",
+				{ Valid = e.Spec ~= nil, Name = animal and animal.DisplayName or nil }
+			)
+		elseif e.type == "Rope" then
+			local spec = e.Spec
+			UpdateRemote:FireClient(run.Player, "Rope", {
+				Animal = spec.Name,
+				TargetPos = run.Track:WorldPosition(spec.X, Animals[spec.Name].RideHeight, spec.Z),
+				RopeTime = GameConfig.Flight.RopeTime,
+			})
+		elseif e.type == "Captured" then
+			finishCapture(run, e.Spec)
+		elseif e.type == "Missed" then
+			UpdateRemote:FireClient(run.Player, "Missed", {})
+			reason = "Missed"
+		end
+	end
+	return reason
+end
+
+-- Commande unique "maintien" : pressee en selle = saut ; maintenue en l'air = lasso. Le client envoie true/false.
+TameRemote.OnServerEvent:Connect(function(player, held)
+	if type(held) ~= "boolean" then
+		return
+	end
+	local run = runs[player]
+	if not run or not run.Active then
+		return
+	end
+	local now = os.clock()
+	if now - run.HoldWindow >= 1 then
+		run.HoldWindow, run.HoldCount = now, 0
+	end
+	run.HoldCount += 1
+	if run.HoldCount > MOVE_MAX_PER_SECOND then
+		return
+	end
+	local pressed = held and not run.Held
+	run.Held = held
+	if pressed and not run.Flight and now - run.LastLand >= GameConfig.Flight.Cooldown then
+		startLeap(run)
+	end
+end)
+
+-- COMMANDES
+
+MoveRemote.OnServerEvent:Connect(function(player, direction)
+	local run = runs[player]
+	if not run or not run.Active then
+		return
+	end
+	if type(direction) ~= "number" or direction ~= direction then
+		return
+	end
+	local now = os.clock()
+	if now - run.MoveWindow >= 1 then
+		run.MoveWindow, run.MoveCount = now, 0
+	end
+	run.MoveCount += 1
+	if run.MoveCount > MOVE_MAX_PER_SECOND then
+		return
+	end
+	run.Dir = direction > 0.1 and 1 or (direction < -0.1 and -1 or 0)
+end)
+
+JumpRemote.OnServerEvent:Connect(function(player)
+	local run = runs[player]
+	if not run or not run.Active or run.JumpT or run.Flight then
+		return
+	end
+	run.JumpT = 0
+end)
+
+-- BOUCLE DE COURSE
+
+-- CHUTE apres un lasso rate : le cavalier retombe en roulant (FallTime) avant l'ecran de fin, au lieu d'une fin sechee.
+local function stepFall(run, dt)
+	local fall = run.Fall
+	fall.T += dt
+	local u = math.clamp(fall.T / GameConfig.Flight.FallTime, 0, 1)
+	run.Z -= fall.Speed * (1 - u) * dt
+	run.Distance = math.max(run.Distance, -run.Z)
+	local y = 1 + (fall.StartY - 1) * (1 - u * u)
+	local character = run.Player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root then
+		root.CFrame = CFrame.new(run.Track:WorldPosition(run.X, y, run.Z)) * CFrame.Angles(u * math.pi * 3, 0, 0)
+	end
+	if fall.T >= GameConfig.Flight.FallTime then
+		endRun(run, "Missed")
+	end
+end
+
+local function stepRun(run, dt)
+	local player = run.Player
+	if run.Fall then
+		stepFall(run, dt)
+		return
+	end
+	local data = DataService.data(player)
+	local animal = Animals[run.Animal]
+	local flying = run.Flight ~= nil
+	local flightEnd = nil
+
+	if flying then
+		-- vol : position, hauteur et capture decides par Flight ; la colere est suspendue (pas de monture)
+		flightEnd = stepFlight(run, dt)
+		flying = run.Flight ~= nil -- false si la capture vient de s'achever
+		animal = Animals[run.Animal]
+	else
+		-- vitesse lissee (transition de monture sans a-coup)
+		local target = Rules.speed(animal.Speed, run.Distance, GameConfig)
+		run.Speed = Rules.approach(run.Speed, target, GameConfig.SpeedAccel * dt)
+
+		run.X, run.Vel = Rules.stepLateral(run.X, run.Vel, run.Dir, dt, GameConfig)
+		run.Z -= run.Speed * dt
+		run.Distance += run.Speed * dt
+	end
+	stepRunaway(run, dt)
+
+	if run.JumpT then
+		run.JumpT += dt
+		if run.JumpT >= GameConfig.JumpDuration then
+			run.JumpT = nil
+		end
+	end
+	if run.Switch then
+		run.Switch.T += dt
+		if run.Switch.T >= GameConfig.SwitchTime then
+			run.Switch = nil
+		end
+	end
+
+	local ejected = false
+	if not flying and not Boss.active(run.Boss) then
+		run.Anger, ejected = Rules.stepAnger(run.Anger, dt, animal)
+	end
+
+	run.Track:Animate(os.clock())
+	run.Track:Update(run.Z)
+	local bossEventsNow = Boss.step(run.Boss, run.Distance, dt, GameConfig)
+	local bossHit = Boss.hit(run.Boss, run.X, GameConfig)
+	bossEvents(run, bossEventsNow)
+	updateBossVisuals(run)
+	local y = run.Flight and run.Flight.Height or jumpY(run)
+	local crashed = false
+
+	for _, seg in ipairs(run.Track:LiveSegments()) do
+		for _, o in ipairs(seg.Obstacles) do
+			if not o.Destroyed and math.abs(o.Z - run.Z) < 12 and Rules.obstacleHit(run.X, run.Z, y, o, GameConfig) then
+				if not flying and Rules.resolveObstacle(o, animal) == "break" then
+					run.Track:HideObstacle(o)
+					Progress.event(player, { type = "obstacle" })
+					UpdateRemote:FireClient(player, "Message", "Obstacle détruit !")
+				else
+					crashed = true
+				end
+			end
+		end
+		for _, c in ipairs(seg.Coins) do
+			if
+				not c.Taken
+				and math.abs(c.Z - run.Z) < GameConfig.CoinRadius + 1
+				and Rules.coinCollected(run.X, run.Z, c, GameConfig)
+			then
+				run.Track:TakeCoin(c)
+				run.CoinsRun += 1
+				if data then
+					run.CoinFrac = (run.CoinFrac or 0) + Capacity.coinMultiplier(Animals[run.Animal])
+					local gain = math.floor(run.CoinFrac)
+					run.CoinFrac -= gain
+					data.Coins = math.min(data.Coins + gain, Profile.MAX_COINS)
+					DataService.markDirty(player)
+				end
+			end
+		end
+	end
+
+	if run.Distance - run.DistReported >= 100 then
+		run.DistReported += 100
+		Progress.event(player, { type = "distance", amount = 100 })
+	end
+
+	local zone = Segments.zoneAt(run.Z, GameConfig)
+	if zone ~= run.Zone then
+		run.Zone = zone
+		if data and not table.find(data.ZoneUnlocked, zone) and #data.ZoneUnlocked < Profile.MAX_LIST then
+			table.insert(data.ZoneUnlocked, zone)
+			DataService.markDirty(player)
+		end
+		UpdateRemote:FireClient(player, "Zone", GameConfig.ZoneNames[zone] or zone)
+	end
+
+	local reason = Rules.endReason(crashed, ejected)
+	if flightEnd == "Missed" and not reason and not run.Fall then
+		run.Fall = { T = 0, Speed = run.Speed, StartY = run.Flight and run.Flight.Y or 4 }
+		run.Flight = nil
+		clearRunaway(run)
+		setLassoPose(run, false)
+		stepFall(run, 0)
+		return
+	end
+	if bossHit then
+		reason = "Boss"
+	end
+	if reason then
+		applyVisuals(run)
+		endRun(run, reason)
+		return
+	end
+
+	applyVisuals(run)
+
+	run.HudT += dt
+	if run.HudT >= GameConfig.HudInterval then
+		run.HudT = 0
+		sendHud(run, data)
+	end
+end
+
+RunService.Heartbeat:Connect(function(deltaTime)
+	local dt = math.min(deltaTime, GameConfig.MaxStep)
+	for _, run in pairs(runs) do
+		if run.Active then
+			local ok, err = pcall(stepRun, run, dt)
+			if not ok then
+				warn("[WildRush] erreur de course :", err)
+				endRun(run, "Error")
+			end
+		end
+	end
+end)
+
+-- DEMARRAGE D'UNE COURSE
+
+local function startRun(player, mode)
+	local run = runs[player]
+	if not run or run.Active then
+		return
+	end
+	local now = os.clock()
+	if now - run.LastRun < GameConfig.RunStartCooldown then
+		return
+	end
+	local root = getRoot(player)
+	if not root then
+		return
+	end
+	local profile = DataService.get(player)
+	if not profile or not profile.Loaded then
+		UpdateRemote:FireClient(player, "Message", "Chargement de tes données…")
+		return
+	end
+	run.LastRun = now
+	run.Runs += 1
+
+	-- La mission boss n'est proposee qu'une fois assez de variantes du buffle debloquees ; sinon course normale.
+	local data = profile.Data
+	local bossMission = mode == "Boss" and Variants.bossUnlocked(data.Variants, "Buffalo", GameConfig)
+	run.BossMission = bossMission
+	run.Track:SetContext(data.Variants, data.BestDistance)
+	run.Track:Reset(os.time() + player.UserId + run.Runs * 977)
+	run.X, run.Z, run.Vel, run.Dir = 0, 0, 0, 0
+	run.Distance, run.CoinsRun, run.Captures, run.DistReported = 0, 0, 0, 0
+	run.CoinFrac = 0
+	run.JumpT = nil
+	cancelFlight(run)
+	run.Fall = nil
+	run.Held = false
+	run.LastLand = -math.huge
+	run.Zone = Segments.zoneAt(0, GameConfig)
+	run.HudT = 0
+	run.Boss = Boss.newState(GameConfig, os.time() + player.UserId + run.Runs * 31)
+	run.Boss.NextAt = bossMission and GameConfig.Boss.MissionDistance or math.huge
+	hideBoss(run)
+	run.Animal = AnimalConfig.StartingAnimal
+	run.JumpPeak = Rules.jumpPeak(Animals[run.Animal], GameConfig)
+	placeAtStart(run, true)
+	run.Active = true
+
+	run.InHub = false
+	UpdateRemote:FireClient(player, "Hub", { Enabled = false })
+	UpdateRemote:FireClient(player, "RunStarted", {
+		Animal = run.Animal,
+		DisplayName = "CANON",
+		BossMission = bossMission,
+		Coins = data.Coins,
+		Best = data.BestDistance,
+		Zone = GameConfig.ZoneNames[run.Zone],
+		SaveFailed = profile.Failed,
+	})
+	if profile.Failed then
+		UpdateRemote:FireClient(player, "Message", "Sauvegarde indisponible : cette partie ne sera pas enregistrée.")
+	end
+	fireCannon(run, os.time() + player.UserId + run.Runs * 53)
+	applyVisuals(run)
+end
+
+RunRemote.OnServerEvent:Connect(function(player, mode)
+	startRun(player, mode == "Boss" and "Boss" or nil)
+end)
+
+-- JOUEURS
+
+local function newRun(player, slot)
+	local run = {
+		Player = player,
+		Slot = slot,
+		Track = Track.new(player, slot, TracksFolder),
+		Active = false,
+		X = 0,
+		Z = 0,
+		Vel = 0,
+		Dir = 0,
+		Speed = 0,
+		Distance = 0,
+		DistReported = 0,
+		Boss = Boss.newState(GameConfig, player.UserId),
+		BossMission = false,
+		Variant = nil,
+		BossWins = 0,
+		BossFolder = nil,
+		BossLanes = nil,
+		BossModel = nil,
+		Anger = 0,
+		Animal = AnimalConfig.StartingAnimal,
+		Mounts = {},
+		Mount = nil,
+		JumpT = nil,
+		JumpPeak = GameConfig.JumpHeight,
+		Flight = nil,
+		Fall = nil,
+		PoseBase = nil,
+		Runaway = nil,
+		Held = false,
+		HoldWindow = 0,
+		HoldCount = 0,
+		LastLand = -math.huge,
+		Switch = nil,
+		Zone = "Savanna",
+		CoinsRun = 0,
+		Captures = 0,
+		Runs = 0,
+		LastRun = -math.huge,
+		MoveWindow = 0,
+		MoveCount = 0,
+		HudT = 0,
+	}
+	return run
+end
+
+local function onCharacter(player, character)
+	local run = runs[player]
+	if not run then
+		return
+	end
+	if run.Active then
+		endRun(run, "Respawn")
+	end
+	character:WaitForChild("HumanoidRootPart", 10)
+	character:WaitForChild("Humanoid", 10)
+	if runs[player] ~= run or character.Parent == nil then
+		return
+	end
+	cancelFlight(run)
+	setMount(run, AnimalConfig.StartingAnimal, false, nil, nil, Variants.get(Variants.baseId(AnimalConfig.StartingAnimal)))
+	run.X, run.Z, run.Distance = 0, 0, 0
+	run.JumpT = nil
+	run.Active = false
+	enterHub(player)
+	local profile = DataService.get(player)
+	if profile and profile.Loaded then
+		UpdateRemote:FireClient(
+			player,
+			"Loaded",
+			{ Coins = profile.Data.Coins, Best = profile.Data.BestDistance, SaveFailed = profile.Failed }
+		)
+	end
+end
+
+local function onPlayerAdded(player)
+	if runs[player] then
+		return
+	end
+	runs[player] = newRun(player, firstFreeSlot())
+	player.CharacterAdded:Connect(function(character)
+		onCharacter(player, character)
+	end)
+	task.spawn(function()
+		DataService.load(player)
+		local profile = DataService.get(player)
+		if profile and runs[player] and player.Parent == Players then
+			Progress.attach(player)
+				markHubDirty(player)
+				if runs[player] and runs[player].InHub then
+					enterHub(player)
+				end
+			UpdateRemote:FireClient(
+				player,
+				"Loaded",
+				{ Coins = profile.Data.Coins, Best = profile.Data.BestDistance, SaveFailed = profile.Failed }
+			)
+			Progress.push(player)
+		end
+	end)
+	if player.Character then
+		task.spawn(onCharacter, player, player.Character)
+	end
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in ipairs(Players:GetPlayers()) do
+	onPlayerAdded(player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	local run = runs[player]
+	if run then
+		endRun(run, "Left")
+		cancelFlight(run)
+		runs[player] = nil
+		usedSlots[run.Slot] = nil
+		run.Track:Destroy()
+		for _, model in pairs(run.Mounts) do
+			model:Destroy()
+		end
+	end
+	DataService.flush(player)
+	Progress.release(player)
+		destroyHub(player)
+	DataService.release(player)
+end)
+
+game:BindToClose(function()
+	DataService.flushAll()
+end)
+
+print("WILD RUSH SERVER READY")

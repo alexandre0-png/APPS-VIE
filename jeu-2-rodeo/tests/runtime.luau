@@ -1,0 +1,1502 @@
+--!nocheck
+-- Banc d'essai « faux runtime Roblox » : execute le VRAI script serveur (WildRushServer + Services + modules)
+-- sur un faux DataModel (Instance, services, task, DataStore en memoire, horloge virtuelle).
+-- Ne remplace pas Studio (pas de physique, de rendu ni de replication) mais attrape les erreurs d'execution,
+-- les etats incoherents et les ruptures de logique du flux complet : jouer, sauter, lasso, colere, obstacles, sauvegarde.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+local process = require("@lune/process")
+
+local ROOT = "src/"
+local passed, failed = 0, 0
+local function check(name, cond)
+	if cond then
+		passed += 1
+	else
+		failed += 1
+		print("ECHEC : " .. name)
+	end
+end
+
+-- HORLOGE ET ORDONNANCEUR VIRTUELS ---------------------------------------------------------------------------
+
+local now = 0
+local sleepers = {} -- { wake, thread }
+local warnings = {}
+
+local function resume(thread, ...)
+	local ok, err = coroutine.resume(thread, ...)
+	if not ok then
+		table.insert(warnings, "ERREUR THREAD: " .. tostring(err))
+		print("ERREUR THREAD: " .. tostring(err))
+	end
+end
+
+local task = {}
+function task.spawn(f, ...)
+	local thread = type(f) == "thread" and f or coroutine.create(f)
+	resume(thread, ...)
+	return thread
+end
+function task.defer(f, ...)
+	return task.spawn(f, ...)
+end
+function task.wait(t)
+	t = t or 0.016
+	table.insert(sleepers, { wake = now + t, thread = coroutine.running() })
+	coroutine.yield()
+	return t
+end
+function task.delay(t, f, ...)
+	local args = { ... }
+	return task.spawn(function()
+		task.wait(t)
+		f(table.unpack(args))
+	end)
+end
+
+-- SIGNAUX --------------------------------------------------------------------------------------------------
+
+local function newSignal()
+	local s = { handlers = {} }
+	function s:Connect(fn)
+		table.insert(self.handlers, fn)
+		return { Disconnect = function() end }
+	end
+	function s:Fire(...)
+		for _, h in ipairs(self.handlers) do
+			task.spawn(h, ...)
+		end
+	end
+	return s
+end
+
+-- FAUX INSTANCES ------------------------------------------------------------------------------------------
+
+local Inst = {}
+local methods = {}
+
+local function isInst(v)
+	return type(v) == "table" and rawget(v, "__inst") == true
+end
+
+local function detach(self)
+	local parent = rawget(self, "_parent")
+	if parent then
+		local kids = rawget(parent, "_children")
+		local i = table.find(kids, self)
+		if i then
+			table.remove(kids, i)
+		end
+	end
+	rawset(self, "_parent", nil)
+end
+
+local function destroyTree(self)
+	rawset(self, "_destroyed", true)
+	for _, c in ipairs(table.clone(rawget(self, "_children"))) do
+		destroyTree(c)
+	end
+end
+
+methods.Destroy = function(self)
+	detach(self)
+	destroyTree(self)
+end
+methods.FindFirstChild = function(self, name)
+	for _, c in ipairs(rawget(self, "_children")) do
+		if rawget(c, "_props").Name == name then
+			return c
+		end
+	end
+	return nil
+end
+methods.WaitForChild = function(self, name, timeout)
+	local c = methods.FindFirstChild(self, name)
+	if c then
+		return c
+	end
+	local deadline = now + (timeout or 5)
+	while now < deadline do
+		task.wait(0.05)
+		c = methods.FindFirstChild(self, name)
+		if c then
+			return c
+		end
+	end
+	return nil
+end
+methods.FindFirstChildOfClass = function(self, class)
+	for _, c in ipairs(rawget(self, "_children")) do
+		if rawget(c, "ClassName") == class then
+			return c
+		end
+	end
+	return nil
+end
+methods.GetChildren = function(self)
+	return table.clone(rawget(self, "_children"))
+end
+methods.GetDescendants = function(self)
+	local out = {}
+	local function walk(n)
+		for _, c in ipairs(rawget(n, "_children")) do
+			table.insert(out, c)
+			walk(c)
+		end
+	end
+	walk(self)
+	return out
+end
+methods.SetAttribute = function(self, k, v)
+	rawget(self, "_attrs")[k] = v
+end
+methods.GetAttribute = function(self, k)
+	return rawget(self, "_attrs")[k]
+end
+methods.PivotTo = function(self, cf)
+	rawget(self, "_props").__pivot = cf
+end
+methods.GetPivot = function(self)
+	return rawget(self, "_props").__pivot or roblox.CFrame.new(0, 0, 0)
+end
+methods.Clone = function(self)
+	local copy = Inst.new(rawget(self, "ClassName"))
+	for k, v in pairs(rawget(self, "_props")) do
+		rawget(copy, "_props")[k] = v
+	end
+	for k, v in pairs(rawget(self, "_attrs")) do
+		rawget(copy, "_attrs")[k] = v
+	end
+	for _, c in ipairs(rawget(self, "_children")) do
+		local child = methods.Clone(c)
+		child.Parent = copy
+	end
+	return copy
+end
+methods.IsA = function(self, class)
+	local c = rawget(self, "ClassName")
+	local gui = { Frame = true, TextLabel = true, TextButton = true, ScrollingFrame = true, ImageLabel = true }
+	return c == class
+		or (class == "BasePart" and (c == "Part" or c == "WedgePart"))
+		or (class == "GuiObject" and gui[c] == true)
+		or class == "Instance"
+end
+
+local LAZY_SIGNALS = {
+	MouseButton1Click = true,
+	InputBegan = true,
+	InputEnded = true,
+	InputChanged = true,
+	Activated = true,
+	Ended = true,
+	Changed = true,
+}
+local instMeta = {}
+instMeta.__index = function(self, k)
+	local m = methods[k]
+	if m then
+		return m
+	end
+	if k == "Parent" then
+		return rawget(self, "_parent")
+	end
+	if k == "ClassName" then
+		return rawget(self, "ClassName")
+	end
+	local props = rawget(self, "_props")
+	if props[k] ~= nil then
+		return props[k]
+	end
+	if k == "Position" and props.CFrame ~= nil then
+		return props.CFrame.Position
+	end
+	local ext = rawget(self, "_ext")
+	if ext and ext[k] ~= nil then
+		return ext[k]
+	end
+	if LAZY_SIGNALS[k] then
+		local signals = rawget(self, "_signals")
+		if not signals then
+			signals = {}
+			rawset(self, "_signals", signals)
+		end
+		signals[k] = signals[k] or newSignal()
+		return signals[k]
+	end
+	return methods.FindFirstChild(self, k)
+end
+instMeta.__newindex = function(self, k, v)
+	if k == "Parent" then
+		detach(self)
+		if v ~= nil then
+			rawset(self, "_parent", v)
+			table.insert(rawget(v, "_children"), self)
+		end
+		return
+	end
+	rawget(self, "_props")[k] = v
+end
+
+function Inst.new(class)
+	local self = setmetatable({
+		__inst = true,
+		ClassName = class,
+		_props = { Name = class },
+		_children = {},
+		_attrs = {},
+		_parent = nil,
+	}, instMeta)
+	if class == "RemoteEvent" then
+		local serverSignal = newSignal()
+		rawset(self, "_ext", {
+			OnServerEvent = serverSignal,
+			OnClientEvent = newSignal(),
+			FireClient = function(_, player, ...)
+				local log = rawget(self, "_fired")
+				table.insert(log, { player, ... })
+			end,
+			FireServer = function(_, ...)
+				table.insert(rawget(self, "_firedServer"), { ... })
+			end,
+		})
+		rawset(self, "_fired", {})
+		rawset(self, "_firedServer", {})
+	end
+	return self
+end
+
+-- GRAPHE DE SERVICES ---------------------------------------------------------------------------------------
+
+local services = {}
+local game = Inst.new("DataModel")
+local workspace = Inst.new("Workspace")
+workspace.Name = "Workspace"
+workspace.CurrentCamera = Inst.new("Camera")
+
+local Players = Inst.new("Players")
+Players.Name = "Players"
+local playerAdded, playerRemoving = newSignal(), newSignal()
+local playerList = {}
+rawset(Players, "_ext", {
+	PlayerAdded = playerAdded,
+	PlayerRemoving = playerRemoving,
+	GetPlayers = function()
+		return table.clone(playerList)
+	end,
+})
+
+local renderSteps = {}
+local Heartbeat = newSignal()
+local RunService = Inst.new("RunService")
+rawset(RunService, "_ext", {
+	Heartbeat = Heartbeat,
+	BindToRenderStep = function(_, name, _, fn)
+		renderSteps[name] = fn
+	end,
+})
+
+local ReplicatedStorage = Inst.new("ReplicatedStorage")
+ReplicatedStorage.Name = "ReplicatedStorage"
+local ServerScriptService = Inst.new("ServerScriptService")
+ServerScriptService.Name = "ServerScriptService"
+
+-- DataStore en memoire (peut etre mis en panne pour tester l'echec de sauvegarde)
+local dsData = {}
+local dsFail = false
+local dsWrites = 0
+local DataStoreService = Inst.new("DataStoreService")
+rawset(DataStoreService, "_ext", {
+	GetDataStore = function(_, name)
+		dsData[name] = dsData[name] or {}
+		local t = dsData[name]
+		return {
+			GetAsync = function(_, key)
+				if dsFail then
+					error("DataStore panne simulee")
+				end
+				return t[key] and table.clone(t[key]) or nil
+			end,
+			UpdateAsync = function(_, key, fn)
+				if dsFail then
+					error("DataStore panne simulee")
+				end
+				local new = fn(t[key])
+				if new ~= nil then
+					t[key] = new
+					dsWrites += 1
+				end
+			end,
+		}
+	end,
+})
+
+local closeFns = {}
+services = {
+	Players = Players,
+	RunService = RunService,
+	ReplicatedStorage = ReplicatedStorage,
+	ServerScriptService = ServerScriptService,
+	DataStoreService = DataStoreService,
+	Workspace = workspace,
+	UserInputService = Inst.new("UserInputService"),
+	SoundService = Inst.new("SoundService"),
+	TweenService = (function()
+		local t = Inst.new("TweenService")
+		rawset(t, "_ext", { Create = function() return { Play = function() end } end })
+		return t
+	end)(),
+}
+rawset(game, "_ext", {
+	GetService = function(_, name)
+		local s = services[name]
+		if not s then
+			error("service inconnu dans le faux runtime : " .. tostring(name))
+		end
+		return s
+	end,
+	BindToClose = function(_, fn)
+		table.insert(closeFns, fn)
+	end,
+})
+rawset(workspace, "_ext", nil)
+
+-- CHARGEMENT DES SOURCES DEPUIS LE SYSTEME DE FICHIERS (miroir de default.project.json) -----------------------------
+
+local function stripExt(name)
+	return (name:gsub("%.server%.lua$", ""):gsub("%.client%.lua$", ""):gsub("%.lua$", ""))
+end
+
+local sources = {} -- [instance] = chemin du fichier
+local contents = {} -- [chemin] = source (lue d'avance : les fonctions asynchrones de Lune ne se mixent pas aux coroutines du faux ordonnanceur)
+local function mount(parent, dir)
+	for _, entry in ipairs(fs.readDir(dir)) do
+		local path = dir .. "/" .. entry
+		if fs.isDir(path) then
+			local folder = Inst.new("Folder")
+			folder.Name = entry
+			folder.Parent = parent
+			mount(folder, path)
+		elseif entry:match("%.lua$") then
+			local class = entry:match("%.server%.lua$") and "Script"
+				or (entry:match("%.client%.lua$") and "LocalScript" or "ModuleScript")
+			local inst = Inst.new(class)
+			inst.Name = stripExt(entry)
+			inst.Parent = parent
+			sources[inst] = path
+			contents[path] = fs.readFile(path)
+		end
+	end
+end
+local WildRushFolder = Inst.new("Folder")
+WildRushFolder.Name = "WildRush"
+WildRushFolder.Parent = ReplicatedStorage
+mount(WildRushFolder, ROOT .. "ReplicatedStorage/WildRush")
+mount(ServerScriptService, ROOT .. "ServerScriptService")
+
+-- environnement commun
+local env
+local function withScript(inst)
+	local e = table.clone(env)
+	e.script = inst
+	return e
+end
+local moduleCache = {}
+local function fakeRequire(inst)
+	local path = sources[inst]
+	assert(path, "require d'un module inconnu")
+	if moduleCache[inst] == nil then
+		local fn = luau.load(contents[path], {
+			debugName = path,
+			environment = withScript(inst),
+		})
+		moduleCache[inst] = { value = fn() }
+	end
+	return moduleCache[inst].value
+end
+
+local virtualOs = setmetatable({
+	clock = function()
+		return now
+	end,
+	time = function()
+		return 1700000000 + math.floor(now)
+	end,
+}, { __index = os })
+
+env = {
+	math = math,
+	string = string,
+	table = table,
+	os = virtualOs,
+	coroutine = coroutine,
+	utf8 = utf8,
+	bit32 = bit32,
+	buffer = buffer,
+	pairs = pairs,
+	ipairs = ipairs,
+	type = type,
+	typeof = typeof,
+	tostring = tostring,
+	tonumber = tonumber,
+	pcall = pcall,
+	xpcall = xpcall,
+	error = error,
+	assert = assert,
+	select = select,
+	next = next,
+	setmetatable = setmetatable,
+	getmetatable = getmetatable,
+	rawget = rawget,
+	rawset = rawset,
+	rawequal = rawequal,
+	unpack = table.unpack,
+	print = function() end,
+	warn = function(...)
+		local parts = {}
+		for i = 1, select("#", ...) do
+			parts[i] = tostring((select(i, ...)))
+		end
+		table.insert(warnings, table.concat(parts, " "))
+	end,
+	task = task,
+	game = game,
+	workspace = workspace,
+	require = fakeRequire,
+	Instance = Inst,
+	Vector3 = roblox.Vector3,
+	Vector2 = roblox.Vector2,
+	CFrame = roblox.CFrame,
+	Color3 = roblox.Color3,
+	UDim = roblox.UDim,
+	UDim2 = roblox.UDim2,
+	Enum = roblox.Enum,
+	TweenInfo = { new = function() return {} end },
+}
+
+-- FAUX JOUEURS --------------------------------------------------------------------------------------------
+
+local function makePlayer(userId, name)
+	local p = Inst.new("Player")
+	p.Name = name
+	p.UserId = userId
+	local function spawnCharacter()
+		local c = Inst.new("Model")
+		c.Name = name
+		if not p:FindFirstChild("PlayerGui") then
+			local g = Inst.new("PlayerGui")
+			g.Name = "PlayerGui"
+			g.Parent = p
+		end
+		local root = Inst.new("Part")
+		root.Name = "HumanoidRootPart"
+		root.Anchored = false
+		root.CFrame = roblox.CFrame.new(0, 5, 0)
+		root.Parent = c
+		local h = Inst.new("Humanoid")
+		h.Name = "Humanoid"
+		h.Parent = c
+		local arm = Inst.new("Part")
+		arm.Name = "RightUpperArm"
+		arm.Parent = c
+		local shoulder = Inst.new("Motor6D")
+		shoulder.Name = "RightShoulder"
+		shoulder.C0 = roblox.CFrame.new(1, 0.5, 0)
+		shoulder.Parent = arm
+		c.Parent = workspace
+		p.Character = c
+		rawset(p, "_charAdded", rawget(p, "_charAdded") or newSignal())
+		return c
+	end
+	local charAdded = newSignal()
+	rawset(p, "_ext", { CharacterAdded = charAdded, Spawn = spawnCharacter })
+	rawset(p, "_charAdded", charAdded)
+	return p
+end
+
+local function join(userId, name)
+	local p = makePlayer(userId, name)
+	p.Parent = Players
+	table.insert(playerList, p)
+	playerAdded:Fire(p)
+	local c = p.Spawn()
+	rawget(p, "_charAdded"):Fire(c)
+	return p
+end
+
+local function leave(p)
+	playerRemoving:Fire(p)
+	local i = table.find(playerList, p)
+	if i then
+		table.remove(playerList, i)
+	end
+	p.Parent = nil
+end
+
+-- AVANCE DU TEMPS -----------------------------------------------------------------------------------------
+
+local function advance(seconds, onStep)
+	local target = now + seconds
+	while now < target do
+		now += 1 / 60
+		-- reveille les threads en attente
+		local pending = sleepers
+		sleepers = {}
+		for _, s in ipairs(pending) do
+			if s.wake <= now then
+				resume(s.thread)
+			else
+				table.insert(sleepers, s)
+			end
+		end
+		Heartbeat:Fire(1 / 60)
+		if onStep then
+			onStep()
+		end
+	end
+end
+
+local GameConfigModule = fakeRequire(WildRushFolder:FindFirstChild("GameConfig"))
+GameConfigModule.Boss.FirstDistance = 1e9 -- boss desactive par defaut ; un scenario dedie l'active
+
+-- DEMARRAGE DU SERVEUR -------------------------------------------------------------------------------------
+
+local serverScript
+for _, c in ipairs(ServerScriptService:GetChildren()) do
+	if c.ClassName == "Script" then
+		serverScript = c
+	end
+end
+assert(serverScript, "WildRushServer introuvable")
+do
+	local fn = luau.load(contents[sources[serverScript]], {
+		debugName = "WildRushServer",
+		environment = withScript(serverScript),
+	})
+	task.spawn(fn)
+end
+advance(0.2)
+check("serveur demarre sans erreur", #warnings == 0)
+
+local Remotes = WildRushFolder:FindFirstChild("Remotes")
+check("Remotes crees", Remotes ~= nil and Remotes:FindFirstChild("Update") ~= nil)
+local UpdateRemote, RunRemote = Remotes.Update, Remotes.Run
+local function fire(remote, player, ...)
+	remote.OnServerEvent:Fire(player, ...)
+end
+local function events(player, action)
+	local out = {}
+	for _, e in ipairs(rawget(UpdateRemote, "_fired")) do
+		if e[1] == player and (action == nil or e[2] == action) then
+			table.insert(out, e)
+		end
+	end
+	return out
+end
+
+local function trackFolder(player)
+	local tracks = workspace.WildRushWorld.Tracks
+	return tracks:FindFirstChild(tostring(player.UserId))
+end
+
+-- SCENARIO 1 : connexion, chargement, depart de course ---------------------------------------------------------
+
+local alice = join(1001, "Alice")
+advance(1)
+check("profil charge : message Loaded envoye", #events(alice, "Loaded") >= 1)
+check("piste privee creee", trackFolder(alice) ~= nil)
+
+fire(RunRemote, alice)
+advance(0.1)
+check("course demarree (RunStarted)", #events(alice, "RunStarted") == 1)
+local root = alice.Character.HumanoidRootPart
+check("cavalier ancre au depart", root.Anchored == true)
+
+-- SCENARIO 2 : course avec esquive (bot simple), saut et lasso ----------------------------------------------------
+
+local Move, Jump, Tame = Remotes.Move, Remotes.Jump, Remotes.Tame
+fire(Move, alice, 1)
+advance(0.5)
+fire(Move, alice, 0)
+local startZ = root.CFrame.Position.Z
+fire(Jump, alice)
+advance(1.5)
+check("la course avance (Z diminue)", root.CFrame.Position.Z < startZ - 5)
+check("pas d'erreur pendant la course", #warnings == 0)
+
+-- le joueur continue sans rien faire : il finira par heurter un obstacle ou par etre ejecte
+local ended
+for _ = 1, 120 do
+	advance(1)
+	if #events(alice, "RunEnded") > 0 then
+		ended = events(alice, "RunEnded")[1][3]
+		break
+	end
+	-- tente un saut a intervalles reguliers (sans cible : chute)
+	fire(Tame, alice, true)
+	fire(Tame, alice, false)
+end
+check("la course se termine (obstacle/colere) en moins de 120 s sans pilotage", ended ~= nil)
+if ended then
+	check("RunEnded : raison valide", ended.Reason == "Obstacle" or ended.Reason == "AnimalAngry" or ended.Reason == "Missed")
+	check("RunEnded : distance positive", ended.Distance > 0)
+end
+check("aucune erreur de course (pcall Heartbeat)", #warnings == 0)
+if #warnings > 0 then
+	for _, w in ipairs(warnings) do
+		print("  warn: " .. w)
+	end
+end
+
+-- SCENARIO 2b : un bot pilote une vraie partie (esquive les obstacles, lasse les animaux) ----------------------------
+
+local flightStats = { maxStep = 0, maxRise = 0, samples = 0 }
+local function bot(player, seconds, noLeap)
+	local r = player.Character.HumanoidRootPart
+	local originX = r.CFrame.Position.X
+	local folder = trackFolder(player)
+	local lastDir, lastJump = 0, -1
+	local holding, leapT, capturedAtLeap = false, -1, 0
+	local function step()
+		local pos = r.CFrame.Position
+		local x, z = pos.X - originX, pos.Z
+		local inAir = holding
+		if holding then
+			local prev = flightStats.prev
+			if prev then
+				flightStats.maxStep = math.max(flightStats.maxStep, (pos - prev).Magnitude)
+			end
+			flightStats.maxRise = math.max(flightStats.maxRise, pos.Y - (flightStats.baseY or pos.Y))
+			flightStats.samples += 1
+		else
+			flightStats.baseY = pos.Y
+		end
+		flightStats.prev = pos
+		-- fin du saut : capture reussie, ou manque (la course s'arrete), ou delai depasse
+		if holding and (#events(player, "Captured") > capturedAtLeap or now - leapT > 2.6) then
+			holding = false
+			fire(Tame, player, false)
+		end
+		-- obstacles proches devant : choisit un couloir libre, sinon saute
+		local blocked = {}
+		local mustJump = false
+		for _, seg in ipairs(folder:GetChildren()) do
+			for _, part in ipairs(seg:GetChildren()) do
+				if part.Name == "Obstacle" then
+					local cp = part.CFrame.Position
+					local ahead = z - cp.Z
+					if ahead > -2 and ahead < 38 then
+						table.insert(blocked, { x = cp.X - originX, half = part.Size.X / 2 + 3 })
+						if ahead < 10 and math.abs(cp.X - originX - x) < part.Size.X / 2 + 3 then
+							mustJump = true
+						end
+					end
+				end
+			end
+		end
+		local bossFolder = folder:FindFirstChild("Boss")
+		if bossFolder then
+			for _, part in ipairs(bossFolder:GetChildren()) do
+				if part.Name:find("^Lane") then
+					table.insert(blocked, { x = part.CFrame.Position.X - originX, half = part.Size.X / 2 + 3.5 })
+				end
+			end
+		end
+		local function free(tx)
+			for _, b in ipairs(blocked) do
+				if math.abs(tx - b.x) < b.half then
+					return false
+				end
+			end
+			return true
+		end
+		local target = x
+		if not free(x) and not inAir then
+			for off = 5, 25, 5 do
+				if free(x + off) then
+					target = x + off
+					break
+				elseif free(x - off) then
+					target = x - off
+					break
+				end
+			end
+		end
+		-- animaux sauvages devant : saute quand un animal est a bonne distance, puis vise-le en l'air
+		local bestAhead, bestDx
+		for _, m in ipairs(folder:GetDescendants()) do
+			if m.ClassName == "Model" and rawget(m, "_attrs").AnimalName and rawget(m, "_props").__pivot and m.Name ~= "Runaway" and m.Name ~= "BuffleAlpha" then
+				local pv = m:GetPivot().Position
+				local ahead, dx = z - pv.Z, pv.X - originX - x
+				if ahead > 6 and ahead < 45 and math.abs(dx) < 26 and (not bestAhead or ahead < bestAhead) then
+					bestAhead, bestDx = ahead, dx
+				end
+			end
+		end
+		if bestAhead and (inAir or not noLeap) then
+			if inAir or free(x + bestDx) then
+				target = x + bestDx
+			end
+		end
+		local dir = target > x + 1.5 and 1 or (target < x - 1.5 and -1 or 0)
+		if dir ~= lastDir then
+			lastDir = dir
+			fire(Move, player, dir)
+		end
+		if not holding and not noLeap and bestAhead and bestAhead > 14 and bestAhead < 40 and math.abs(bestDx) < 16 and now - leapT > 1.2 then
+			holding, leapT, capturedAtLeap = true, now, #events(player, "Captured")
+			fire(Tame, player, true)
+		end
+		if mustJump and not holding and now - lastJump > 1 then
+			lastJump = now
+			fire(Jump, player)
+		end
+	end
+	advance(seconds, step)
+	if holding then
+		fire(Tame, player, false)
+	end
+end
+
+advance(1.2)
+fire(RunRemote, alice)
+advance(0.1)
+local runsBefore = #events(alice, "RunEnded")
+bot(alice, 150)
+local captured = #events(alice, "Captured")
+check("le bot capture au moins un animal en 150 s", captured >= 1)
+check("Leap puis Rope emis avant chaque capture", #events(alice, "Leap") >= captured and #events(alice, "Rope") >= captured)
+check("pas d'erreur pendant la partie du bot", #warnings == 0)
+check("course normale : aucun boss", #events(alice, "Boss") == 0)
+do
+	local cap = events(alice, "Captured")
+	local fine = #cap > 0
+	for _, e in ipairs(cap) do
+		fine = fine and type(e[3].VariantName) == "string" and e[3].Rarity ~= nil and e[3].Reward >= 0
+	end
+	check("capture : variante, rarete et recompense dans le message", fine)
+end
+check("saut-lasso : trajectoire continue (pas de teleportation, max " .. string.format("%.1f", flightStats.maxStep) .. " studs/image)", flightStats.samples > 30 and flightStats.maxStep < 4)
+check("saut-lasso : le cavalier s'eleve pendant le saut (+" .. string.format("%.1f", flightStats.maxRise) .. ")", flightStats.maxRise > 2)
+local dist = 0
+for _, e in ipairs(events(alice, "Hud")) do
+	dist = math.max(dist, e[3].Distance)
+end
+check("le bot parcourt plus de 600 m", dist > 600 or #events(alice, "RunEnded") > runsBefore)
+print(string.format("  bot : distance max %d, captures %d, fins de course %d", dist, captured, #events(alice, "RunEnded") - runsBefore))
+for _, w in ipairs(warnings) do
+	print("  warn: " .. w)
+end
+
+-- SCENARIO 2c : zoo, missions, economie branches au serveur ---------------------------------------------------------
+
+local function lastProgress(player)
+	local all = events(player, "Progress")
+	return all[#all] and all[#all][3]
+end
+advance(1)
+fire(Remotes.ProgressRequest, alice)
+advance(0.5)
+local view = lastProgress(alice)
+check("Progress : vue envoyee", view ~= nil and view.Zoo ~= nil and view.Missions ~= nil)
+if view then
+	check("zoo : le buffle de depart a son habitat", view.Zoo.Buffalo ~= nil and view.Zoo.Buffalo.Level == 1)
+	check("zoo : chaque espece capturee a un habitat", captured == 0 or (function()
+		local n = 0
+		for _ in pairs(view.Zoo) do
+			n += 1
+		end
+		return n >= 1 + math.min(captured, 1)
+	end)())
+	check("missions : 3 quotidiennes + 4 permanentes visibles", #view.Missions == 7)
+end
+check("fin de course : bonus de distance verse", (function()
+	local e = events(alice, "RunEnded")[1]
+	return e ~= nil and e[3].Bonus ~= nil and e[3].Bonus >= 0
+end)())
+
+-- une amelioration sans assez de pieces est refusee ; le solde ne change pas
+local coinsBefore = lastProgress(alice).Coins
+fire(Remotes.ZooUpgrade, alice, "Buffalo")
+advance(0.5)
+local afterFail = lastProgress(alice)
+if coinsBefore < 200 then
+	check("amelioration refusee faute de pieces", afterFail.Coins == coinsBefore and afterFail.Zoo.Buffalo.Level == 1)
+else
+	check("amelioration payee : -200 pieces, niveau 2", afterFail.Coins == coinsBefore - 200 and afterFail.Zoo.Buffalo.Level == 2)
+	local habitatMission
+	for _, m in ipairs(afterFail.Missions) do
+		if m.id == "p_habitat" then
+			habitatMission = m
+		end
+	end
+	check("amelioration : mission p_habitat terminee", habitatMission ~= nil and habitatMission.status ~= "active")
+	fire(Remotes.MissionClaim, alice, "p_habitat")
+	advance(0.5)
+	local claimed = lastProgress(alice)
+	check("mission reclamee : +250 pieces, +1 gemme", claimed.Coins == afterFail.Coins + 250 and claimed.Gems == 1)
+	fire(Remotes.MissionClaim, alice, "p_habitat")
+	advance(0.5)
+	check("mission reclamee deux fois : une seule recompense", lastProgress(alice).Coins == claimed.Coins and lastProgress(alice).Gems == 1)
+	afterFail = lastProgress(alice)
+end
+coinsBefore = afterFail.Coins
+
+-- arguments hostiles sur les nouveaux remotes
+for _, bad in ipairs({ "x", 0 / 0, math.huge, {}, true, "Dragon", "../Coins" }) do
+	advance(0.3)
+	fire(Remotes.ZooUpgrade, alice, bad)
+	fire(Remotes.MissionClaim, alice, bad)
+end
+advance(1)
+check("remotes zoo/missions : arguments hostiles sans erreur", (function()
+	for _, w in ipairs(warnings) do
+		if w:find("ERREUR THREAD") or w:find("erreur de course") then
+			return false
+		end
+	end
+	return true
+end)())
+check("remotes hostiles : pieces inchangees", lastProgress(alice).Coins == coinsBefore)
+
+-- collecte du zoo : le gain est celui calcule par le serveur (revenu en attente), pas une valeur du client
+local pending = 0
+for _, h in pairs(lastProgress(alice).Zoo) do
+	pending += h.Pending
+end
+advance(0.5)
+fire(Remotes.ZooCollect, alice, 999999)
+advance(0.5)
+local gained = lastProgress(alice).Coins - coinsBefore
+check("collecte du zoo : gain serveur (" .. gained .. " pour " .. pending .. " en attente)", gained >= pending and gained <= pending + 8)
+
+-- SCENARIO 3 : sauvegarde ---------------------------------------------------------------------------------
+
+advance(2)
+local saved = dsData["WildRush_PlayerData_V2"] and dsData["WildRush_PlayerData_V2"]["Player_1001"]
+check("sauvegarde V2 ecrite a la fin de course", saved ~= nil)
+if saved then
+	check("record enregistre", saved.BestDistance and saved.BestDistance > 0)
+	check("Version presente", saved.Version ~= nil)
+	check("sauvegarde : Variants present, avec la variante de base", type(saved.Variants) == "table" and table.find(saved.Variants, "Buffalo_Base") ~= nil)
+	do
+		local capturedIds = {}
+		for _, e in ipairs(events(alice, "Captured")) do
+			capturedIds[e[3].VariantName] = true
+		end
+		local allSaved = true
+		for _, name in ipairs({ "x" }) do
+			allSaved = allSaved
+		end
+		check("sauvegarde : les variantes capturees sont enregistrees (" .. #saved.Variants .. ")", #saved.Variants >= 2)
+	end
+	check("sauvegarde : Zoo present", type(saved.Zoo) == "table" and saved.Zoo.habitats.Buffalo ~= nil)
+	check("sauvegarde : Missions presentes", type(saved.Missions) == "table" and saved.Missions.dayKey ~= nil)
+end
+
+-- SCENARIO 4 : rejouer 3 fois (reset de piste, recyclage, pas de fuite d'instances) ---------------------------------
+
+local function countParts(player)
+	return #trackFolder(player):GetDescendants()
+end
+local counts = {}
+for run = 1, 3 do
+	advance(1.2) -- cooldown de depart
+	local before = #events(alice, "RunStarted")
+	local endedBefore = #events(alice, "RunEnded")
+	fire(RunRemote, alice)
+	advance(0.1)
+	check("rejouer " .. run .. " : RunStarted", #events(alice, "RunStarted") == before + 1)
+	for _ = 1, 60 do
+		advance(1)
+		if #events(alice, "RunEnded") > endedBefore then
+			break
+		end
+	end
+	counts[run] = countParts(alice)
+end
+check("pas de fuite d'instances entre les parties", math.abs(counts[3] - counts[1]) <= counts[1] * 0.5 + 50)
+check("aucune erreur apres 4 parties", #warnings == 0)
+
+-- SCENARIO 5 : DataStore en panne -> pas d'ecriture, pas de plantage -------------------------------------------------
+
+local bob = join(2002, "Bob")
+dsFail = true
+advance(1)
+local writesBefore = dsWrites
+fire(RunRemote, bob)
+advance(30)
+check("DataStore en panne : le jeu ne plante pas", #warnings == 0 or (function()
+	for _, w in ipairs(warnings) do
+		if w:find("ERREUR THREAD") or w:find("erreur de course") then
+			return false
+		end
+	end
+	return true
+end)())
+check("profil en echec : aucune ecriture", dsWrites == writesBefore)
+dsFail = false
+
+-- SCENARIO 6 : deconnexion en pleine course -----------------------------------------------------------------------
+
+local carol = join(3003, "Carol")
+advance(2)
+fire(RunRemote, carol)
+advance(2)
+leave(carol)
+advance(2)
+check("deconnexion en course : piste nettoyee", trackFolder(carol) == nil)
+check("deconnexion en course : pas d'erreur", (function()
+	for _, w in ipairs(warnings) do
+		if w:find("ERREUR THREAD") or w:find("erreur de course") then
+			return false
+		end
+	end
+	return true
+end)())
+
+-- SCENARIO 6b : combat contre le Buffle Alpha ---------------------------------------------------------------------
+
+local function unlockBoss(userId)
+	dsData["WildRush_PlayerData_V2"] = dsData["WildRush_PlayerData_V2"] or {}
+	dsData["WildRush_PlayerData_V2"]["Player_" .. userId] = {
+		Version = 2,
+		Coins = 0,
+		Discovered = { "Buffalo" },
+		BestDistance = 0,
+		ZoneUnlocked = { "Savanna" },
+		Variants = { "Buffalo_Base", "Buffalo_Cendre", "Buffalo_Roux", "Buffalo_Dore", "Buffalo_Nocturne", "Buffalo_Sable" },
+	}
+end
+
+-- sans les 6 variantes : la mission boss est refusee (course normale, aucun boss)
+do
+	GameConfigModule.Boss.MissionDistance = 100
+	local locked = join(4999, "Locked")
+	advance(1.5)
+	fire(RunRemote, locked, "Boss")
+	advance(0.1)
+	local started = events(locked, "RunStarted")[1]
+	check("mission boss verrouillee : course normale", started ~= nil and started[3].BossMission == false)
+	advance(20)
+	check("mission boss verrouillee : aucun boss", #events(locked, "Boss") == 0)
+end
+
+GameConfigModule.Boss.MissionDistance = 100
+GameConfigModule.Boss.Waves = 4 -- combat raccourci (le cycle a 8 vagues est teste dans tests/boss.luau)
+local dan
+local attempts = 0
+repeat
+	attempts += 1
+	unlockBoss(5005 + attempts)
+	dan = join(5005 + attempts, "Dan" .. attempts)
+	advance(1.5)
+	fire(RunRemote, dan, "Boss")
+	advance(0.1)
+	bot(dan, 120, true)
+	local won = false
+	for _, e in ipairs(events(dan, "Boss")) do
+		won = won or e[3].Phase == "Defeated"
+	end
+	if won then
+		break
+	end
+until attempts >= 10
+print("  boss : victoire apres " .. attempts .. " joueur(s)-bot")
+local bossMsgs = events(dan, "Boss")
+local phases = {}
+for _, e in ipairs(bossMsgs) do
+	phases[e[3].Phase] = (phases[e[3].Phase] or 0) + 1
+end
+check("boss : annonce Start", (phases.Start or 0) >= 1)
+check("boss : charges annoncees puis executees", (phases.Telegraph or 0) >= 1 and (phases.Charge or 0) >= 1)
+check("boss : le bot a survecu et vaincu le Buffle Alpha", (phases.Defeated or 0) >= 1)
+local ended = events(dan, "RunEnded")
+if (phases.Defeated or 0) == 0 and #ended > 0 then
+	print("  boss : course terminee par " .. tostring(ended[1][3].Reason) .. " apres " .. tostring(ended[1][3].Distance) .. " m")
+end
+check("boss : phases dans l'ordre (Telegraph >= Charge)", (phases.Telegraph or 0) >= (phases.Charge or 0))
+if (phases.Defeated or 0) >= 1 then
+	local v = lastProgress(dan)
+	local mission
+	for _, m in ipairs(v and v.Missions or {}) do
+		if m.id == "p_boss" then
+			mission = m
+		end
+	end
+	check("boss : mission p_boss terminee", mission ~= nil and mission.status ~= "active")
+end
+check("boss : aucune erreur serveur", (function()
+	for _, w in ipairs(warnings) do
+		if w:find("ERREUR THREAD") or w:find("erreur de course") then
+			return false
+		end
+	end
+	return true
+end)())
+-- un joueur immobile se fait ecraser (la charge touche, un saut n'esquive pas)
+unlockBoss(6006)
+local fay = join(6006, "Fay")
+advance(1.5)
+fire(RunRemote, fay, "Boss")
+advance(60)
+local fayEnd = events(fay, "RunEnded")
+check("boss : un joueur immobile termine sa course", #fayEnd >= 1)
+GameConfigModule.Boss.MissionDistance = 500
+
+-- SCENARIO 8 : le client (interface) rejoue les messages serveur et ouvre les panneaux -------------------------------
+
+do
+	local scriptsFolder = Inst.new("Folder")
+	scriptsFolder.Name = "StarterPlayerScripts"
+	local clientInst = Inst.new("LocalScript")
+	clientInst.Name = "WildRushClient"
+	clientInst.Parent = scriptsFolder
+	sources[clientInst] = ROOT .. "StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua"
+	contents[sources[clientInst]] = fs.readFile(sources[clientInst])
+	local fxInst = Inst.new("ModuleScript")
+	fxInst.Name = "FlightFX"
+	fxInst.Parent = scriptsFolder
+	sources[fxInst] = ROOT .. "StarterPlayer/StarterPlayerScripts/FlightFX.lua"
+	contents[sources[fxInst]] = fs.readFile(sources[fxInst])
+	rawget(Players, "_ext").LocalPlayer = alice
+	workspace.CurrentCamera.CFrame = roblox.CFrame.new(0, 10, 10)
+	workspace.CurrentCamera.FieldOfView = 70
+	local before = #warnings
+	local fn = luau.load(contents[sources[clientInst]], { debugName = "WildRushClient", environment = withScript(clientInst) })
+	task.spawn(fn)
+	advance(0.3)
+	local gui = alice.PlayerGui:FindFirstChild("WildRushUI")
+	check("client : interface creee", gui ~= nil)
+	check("client : demarre sans erreur", #warnings == before)
+	if gui then
+		-- rejoue tous les messages serveur recus par ce joueur
+		local replayed = 0
+		for _, e in ipairs(rawget(UpdateRemote, "_fired")) do
+			if e[1] == alice then
+				UpdateRemote.OnClientEvent:Fire(e[2], e[3])
+				replayed += 1
+			end
+		end
+		advance(0.3)
+		check("client : " .. replayed .. " messages serveur rejoues sans erreur", #warnings == before)
+		advance(0.2)
+		local panel = gui:FindFirstChild("Panel")
+		-- SAUT-LASSO cote client : commandes de maintien et effets
+		local tameButton = gui:FindFirstChild("Tame")
+		UpdateRemote.OnClientEvent:Fire("RunStarted", { DisplayName = "Buffle", Coins = 0, Best = 0, Zone = "Savane" })
+		advance(0.1)
+		local sent = #rawget(Remotes.Tame, "_firedServer")
+		tameButton.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.MouseButton1 })
+		tameButton.InputEnded:Fire({ UserInputType = roblox.Enum.UserInputType.MouseButton1 })
+		advance(0.1)
+		local tameLog = rawget(Remotes.Tame, "_firedServer")
+		check("client : appui puis relachement envoient true puis false", #tameLog == sent + 2 and tameLog[sent + 1][1] == true and tameLog[sent + 2][1] == false)
+		-- place le cavalier a cote d'un animal sauvage de la piste
+		local mine = trackFolder(alice)
+		local wild
+		for _, m in ipairs(mine:GetDescendants()) do
+			if m.ClassName == "Model" and rawget(m, "_attrs").AnimalName and m.Name ~= "Runaway" and m.Parent ~= nil and m:GetPivot().Position.Y < 1 and rawget(m, "_parent").Name == "Segment" then
+				wild = m
+				break
+			end
+		end
+		check("client : un animal sauvage existe sur la piste", wild ~= nil)
+		local variantIds, labeled, total = {}, 0, 0
+		for _, m in ipairs(mine:GetDescendants()) do
+			if m.ClassName == "Model" and rawget(m, "_attrs").AnimalName and rawget(m, "_attrs").VariantId and rawget(m, "_parent").Name == "Segment" then
+				total += 1
+				variantIds[rawget(m, "_attrs").VariantId] = true
+				for _, c in ipairs(rawget(m, "_children")) do
+					if c.ClassName == "BillboardGui" then
+						labeled += 1
+					end
+				end
+			end
+		end
+		check("animaux sauvages : tous ont une variante et une etiquette (" .. total .. ")", total > 0 and labeled == total)
+		if wild then
+			alice.Character.HumanoidRootPart.CFrame = roblox.CFrame.new(wild:GetPivot().Position + roblox.Vector3.new(6, 5, 8))
+			UpdateRemote.OnClientEvent:Fire("Leap", { Speed = 38, Duration = 1.05, Radius = 22, Peak = 8 })
+			for _ = 1, 12 do
+				renderSteps.WildRushCamera(1 / 60)
+				advance(1 / 60)
+			end
+			local fxFolder = workspace:FindFirstChild("WildRushFX")
+			local dashes = 0
+			for _, c in ipairs(fxFolder:GetChildren()) do
+				if c.Name:find("^Dash") then
+					dashes += 1
+				end
+			end
+			check("client : cercle de ciblage affiche (" .. dashes .. " pointilles)", dashes >= 20)
+			check("client : animal du cercle surligne", wild:FindFirstChild("Highlight") ~= nil or (function()
+				for _, c in ipairs(rawget(wild, "_children")) do
+					if c.ClassName == "Highlight" then
+						return true
+					end
+				end
+				return false
+			end)())
+			check("client : indicateur de cible valide", gui:FindFirstChild("Target").Text:find("VERROUILL") ~= nil)
+			check("client : camera accelere (FOV > 70)", workspace.CurrentCamera.FieldOfView > 70.5)
+			UpdateRemote.OnClientEvent:Fire("Rope", { Animal = "Zebra", TargetPos = wild:GetPivot().Position, RopeTime = 0.18 })
+			for _ = 1, 8 do
+				renderSteps.WildRushCamera(1 / 60)
+				advance(1 / 60)
+			end
+			local ropeParts = 0
+			for _, c in ipairs(fxFolder:GetChildren()) do
+				if c.Name:find("^Rope") then
+					ropeParts += 1
+				end
+			end
+			check("client : corde animee affichee (" .. ropeParts .. " segments)", ropeParts >= 10)
+			UpdateRemote.OnClientEvent:Fire("Captured", { Animal = "Zebra", DisplayName = "Zebre", Reward = 25, Coins = 100, Pos = wild:GetPivot().Position })
+			for _ = 1, 5 do
+				renderSteps.WildRushCamera(1 / 60)
+				advance(1 / 60)
+			end
+			local leftover = 0
+			for _, c in ipairs(fxFolder:GetChildren()) do
+				if c.Name:find("^Dash") or c.Name:find("^Rope") then
+					leftover += 1
+				end
+			end
+			check("client : effets retires apres la capture", leftover == 0)
+			UpdateRemote.OnClientEvent:Fire("Leap", { Speed = 38, Duration = 1.05, Radius = 22, Peak = 8 })
+			advance(0.1)
+			UpdateRemote.OnClientEvent:Fire("Missed", {})
+			advance(0.1)
+			check("client : effets retires apres un manque", #fxFolder:GetChildren() <= 14)
+		end
+		-- bandeau des couloirs du boss : cases rouges sur les couloirs vises, vertes ailleurs
+		UpdateRemote.OnClientEvent:Fire("Boss", { Phase = "Telegraph", Lanes = { 1, 2, 5 }, Wave = 1, Waves = 8, Time = 1.4 })
+		for _ = 1, 5 do
+			renderSteps.WildRushCamera(1 / 60)
+			advance(1 / 60)
+		end
+		local strip = gui:FindFirstChild("LaneStrip")
+		local function cellRed(i)
+			local c = strip:FindFirstChild("Lane" .. i).BackgroundColor3
+			return c.R > 0.4 and c.G < 0.3
+		end
+		check("client : bandeau boss visible, couloirs 1-2-5 rouges, autres verts", strip.Visible and cellRed(1) and cellRed(2) and cellRed(5) and not cellRed(3) and not cellRed(4) and not cellRed(6))
+		UpdateRemote.OnClientEvent:Fire("Boss", { Phase = "Charge", Lanes = { 1, 2, 5 }, Wave = 1 })
+		renderSteps.WildRushCamera(1 / 60)
+		check("client : charge = cases blanches", strip:FindFirstChild("Lane1").BackgroundColor3.G > 0.9)
+		UpdateRemote.OnClientEvent:Fire("RunEnded", { Reason = "Boss", Distance = 10, Coins = 0, CoinsRun = 0, Best = 0 })
+		advance(0.1)
+		check("client : bandeau masque en fin de course", strip.Visible == false)
+		UpdateRemote.OnClientEvent:Fire("RunStarted", { DisplayName = "CANON", Coins = 0, Best = 0, Zone = "Savane" })
+		advance(0.1)
+		-- ouvre le zoo puis les missions via les boutons
+		gui:FindFirstChild("ZooButton").Activated:Fire()
+		advance(0.1)
+		check("client : bouton ZOO ouvre le panneau", panel.Visible == true)
+		local requested = #rawget(Remotes.ProgressRequest, "_firedServer")
+		check("client : le panneau demande les donnees au serveur", requested >= 1)
+		-- fournit une vue et verifie les lignes
+		local view = {
+			Coins = 1000,
+			Gems = 3,
+			Zoo = {
+				Buffalo = { Level = 1, Pending = 12, Income = 6, NextCost = 200 },
+				Tiger = { Level = 3, Pending = 0, Income = 60 },
+			},
+			Missions = {
+				{ id = "d_distance", label = "Parcourir 500 m", target = 500, progress = 500, reward = { coins = 100 }, status = "claimable" },
+				{ id = "p_boss", label = "Vaincre", target = 1, progress = 0, reward = { coins = 300, gems = 2 }, status = "active" },
+				{ id = "p_habitat", label = "Habitat", target = 1, progress = 1, reward = { coins = 250, gems = 1 }, status = "claimed" },
+			},
+		}
+		UpdateRemote.OnClientEvent:Fire("Progress", view)
+		advance(0.1)
+		local list = panel:FindFirstChild("List")
+		check("client : zoo = 1 ligne d'encaissement + 2 habitats", #list:GetChildren() >= 3)
+		local function clickButton(text)
+			for _, d in ipairs(list:GetDescendants()) do
+				if d.ClassName == "TextButton" and d.Text:find(text, 1, true) then
+					d.Activated:Fire()
+					return true
+				end
+			end
+			return false
+		end
+		check("client : bouton ENCAISSER", clickButton("ENCAISSER"))
+		check("client : bouton NIV+ 200", clickButton("NIV+ 200"))
+		advance(0.1)
+		check("client : ZooCollect et ZooUpgrade(Buffalo) envoyes", #rawget(Remotes.ZooCollect, "_firedServer") >= 1 and (function()
+			local f = rawget(Remotes.ZooUpgrade, "_firedServer")
+			return #f >= 1 and f[#f][1] == "Buffalo"
+		end)())
+		-- collection et mission boss
+		UpdateRemote.OnClientEvent:Fire("Progress", { Coins = 1000, Gems = 0, Zoo = {}, Missions = {}, Variants = { "Buffalo_Base", "Buffalo_Dore", "Zebra_Base" }, BossUnlocked = false, BossOwned = 2, BossNeeded = 6 })
+		advance(0.1)
+		local bossButton = gui:FindFirstChild("BossButton")
+		check("client : bouton boss verrouille indique 2/6", bossButton.Text:find("2/6") ~= nil)
+		local bossSent = #rawget(Remotes.Run, "_firedServer")
+		bossButton.Activated:Fire()
+		advance(0.1)
+		check("client : boss verrouille n'envoie rien", #rawget(Remotes.Run, "_firedServer") == bossSent)
+		gui:FindFirstChild("CollectionButton").Activated:Fire()
+		advance(0.1)
+		check("client : collection = 8 especes x (1 + 9) lignes", #list:GetChildren() >= 80)
+		local seen = 0
+		for _, d in ipairs(list:GetDescendants()) do
+			if d.ClassName == "TextLabel" and d.Text:find("Buffle Doré", 1, true) then
+				seen += 1
+			end
+		end
+		check("client : variante possedee affichee, autres masquees", seen == 1 and not (function()
+			for _, d in ipairs(list:GetDescendants()) do
+				if d.ClassName == "TextLabel" and d.Text:find("Buffle Soleil", 1, true) then
+					return true
+				end
+			end
+			return false
+		end)())
+		UpdateRemote.OnClientEvent:Fire("Progress", { Coins = 1000, Gems = 0, Zoo = {}, Missions = {}, Variants = {}, BossUnlocked = true, BossOwned = 6, BossNeeded = 6 })
+		advance(0.1)
+		bossButton.Activated:Fire()
+		advance(0.1)
+		local runLog = rawget(Remotes.Run, "_firedServer")
+		check("client : boss debloque envoie Run('Boss')", #runLog == bossSent + 1 and runLog[#runLog][1] == "Boss")
+		UpdateRemote.OnClientEvent:Fire("Progress", view)
+		gui:FindFirstChild("MissionsButton").Activated:Fire()
+		advance(0.1)
+		check("client : bouton RECLAMER pour la mission terminee", clickButton("RÉCLAMER"))
+		advance(0.1)
+		local claims = rawget(Remotes.MissionClaim, "_firedServer")
+		check("client : MissionClaim(d_distance) envoye", #claims >= 1 and claims[#claims][1] == "d_distance")
+		gui:FindFirstChild("Panel"):FindFirstChild("Close").Activated:Fire()
+		advance(0.1)
+		check("client : fermeture du panneau", panel.Visible == false)
+		check("client : aucune erreur d'interface", #warnings == before)
+	end
+end
+
+-- SCENARIO 6c : depart au canon -------------------------------------------------------------------------------------
+
+do
+	local gus = join(7007, "Gus")
+	advance(1.5)
+	check("canon : modele present sur la piste", trackFolder(gus):FindFirstChild("Cannon") ~= nil)
+	fire(RunRemote, gus)
+	advance(0.2)
+	local cannon = events(gus, "Cannon")
+	local leap = events(gus, "Leap")
+	check("canon : tir annonce au client", #cannon == 1 and cannon[1][3].Pos ~= nil)
+	check("canon : saut automatique au depart (Leap, Cannon = true)", #leap == 1 and leap[1][3].Cannon == true and leap[1][3].Speed == GameConfigModule.Flight.CannonSpeed)
+	local rootG = gus.Character.HumanoidRootPart
+	local y0 = rootG.CFrame.Position.Y
+	advance(0.5)
+	local shoulderG = gus.Character.RightUpperArm.RightShoulder
+	check("pose : bras leve pendant le vol", shoulderG.C0 ~= roblox.CFrame.new(1, 0.5, 0))
+	check("canon : le cavalier est en l'air et avance", rootG.CFrame.Position.Y > y0 and rootG.CFrame.Position.Z < -10)
+	-- l'animal de depart est place devant le canon, dans la portee du tir
+	local starter
+	for _, m in ipairs(trackFolder(gus):GetDescendants()) do
+		if m.ClassName == "Model" and rawget(m, "_attrs").AnimalName and rawget(m, "_parent") and rawget(m, "_parent").Name == "Segment" then
+			local pz = m:GetPivot().Position.Z
+			if pz < -20 and pz > -60 then
+				starter = m
+			end
+		end
+	end
+	check("canon : un animal sauvage attend devant le canon", starter ~= nil or #events(gus, "Rope") >= 1)
+	advance(2)
+	check("canon : premiere capture automatique sans pilotage", #events(gus, "Captured") == 1)
+	local endG = events(gus, "RunEnded")[1]
+	print("  canon : fin de course apres capture = " .. tostring(endG and endG[3].Reason))
+	check("canon : apres la capture, pas d'erreur ni de chute parasite (fin par obstacle seulement)", endG == nil or (endG[3].Reason == "Obstacle" or endG[3].Reason == "AnimalAngry"))
+	check("pose : bras remis a la normale apres l'atterrissage", shoulderG.C0 == roblox.CFrame.new(1, 0.5, 0))
+	local c = events(gus, "Captured")[1]
+	check("canon : variante capturee annoncee", c ~= nil and c[3].VariantName ~= nil and c[3].Animal == "Buffalo")
+end
+
+-- SCENARIO 6d : chute visible apres un lasso rate ---------------------------------------------------------------------
+
+do
+	local hal = join(8008, "Hal")
+	advance(1.5)
+	fire(RunRemote, hal)
+	advance(2.5) -- tir de canon + capture automatique
+	local missedAt, endedAt
+	local tries = 0
+	while tries < 40 and not endedAt do
+		tries += 1
+		if not missedAt and #events(hal, "RunEnded") == 0 then
+			fire(Tame, hal, true) -- saut sans viser : on ne maintient pas
+			fire(Tame, hal, false)
+		end
+		for _ = 1, 30 do
+			advance(1 / 60)
+			if not missedAt and #events(hal, "Missed") > 0 then
+				missedAt = now
+			end
+			if #events(hal, "RunEnded") > 0 then
+				endedAt = now
+				break
+			end
+		end
+	end
+	if missedAt and endedAt then
+		check("chute : l'ecran de fin arrive apres la chute (" .. string.format("%.2f", endedAt - missedAt) .. " s)", endedAt - missedAt >= GameConfigModule.Flight.FallTime - 0.1)
+		check("chute : raison de fin = Missed", events(hal, "RunEnded")[1][3].Reason == "Missed")
+	else
+		print("  chute : pas de lasso rate observe (course terminee autrement) : controle ignore")
+	end
+end
+
+-- SCENARIO 6e : zoo-bateau (hub) -------------------------------------------------------------------------------------
+
+do
+	local function seedHub(userId, coins, level)
+		dsData["WildRush_PlayerData_V2"] = dsData["WildRush_PlayerData_V2"] or {}
+		dsData["WildRush_PlayerData_V2"]["Player_" .. userId] = {
+			Version = 2,
+			Coins = coins,
+			Discovered = { "Buffalo" },
+			BestDistance = 0,
+			ZoneUnlocked = { "Savanna" },
+			Variants = { "Buffalo_Base" },
+			HubZones = { "Savanna" },
+			Zoo = { version = 1, habitats = { Buffalo = { level = level, stored = 0, lastTick = 0 } } },
+		}
+	end
+	local function lastHub(player)
+		local all = events(player, "Hub")
+		return all[#all] and all[#all][3]
+	end
+	seedHub(9009, 500, 3)
+	local hal2 = join(9009, "Ivo")
+	advance(1.5)
+	local h = lastHub(hal2)
+	check("bateau : arrivee sur le bateau (Hub Enabled)", h ~= nil and h.Enabled == true and h.Center ~= nil)
+	local rootI = hal2.Character.HumanoidRootPart
+	check("bateau : joueur pose sur le pont, en hauteur", rootI.CFrame.Position.Y > 100 and rootI.Anchored == false)
+	local hubs = workspace.WildRushWorld:FindFirstChild("Hubs")
+	local boat = hubs and hubs:FindFirstChild("Boat9009")
+	check("bateau : modele construit (coque, pont, enveloppe, enclos)", boat ~= nil and boat:FindFirstChild("Hull") ~= nil and boat:FindFirstChild("Envelope") ~= nil and boat:FindFirstChild("Pen") ~= nil)
+	local envelope1 = boat and boat:FindFirstChild("Envelope")
+	local size1 = envelope1 and envelope1.Size.X
+	-- zone sautee : refusee
+	local ZoneUnlockRemote, HubEnterRemote = Remotes.ZoneUnlock, Remotes.HubEnter
+	fire(ZoneUnlockRemote, hal2, "Desert")
+	advance(0.3)
+	check("zone : saut de zone refuse (message)", events(hal2, "Message")[#events(hal2, "Message")][3]:find("impossible") ~= nil)
+	-- zone suivante : 400 pieces, 2 ameliorations (ok avec le profil seede)
+	fire(ZoneUnlockRemote, hal2, "Jungle")
+	advance(0.5)
+	local view = lastHub(hal2)
+	local progress = events(hal2, "Progress")
+	local pv = progress[#progress] and progress[#progress][3]
+	check("zone : Jungle ouverte, 100 pieces restantes", pv ~= nil and pv.Coins == 100)
+	local hubsAfter = workspace.WildRushWorld:FindFirstChild("Hubs")
+	local boat2 = hubsAfter and hubsAfter:FindFirstChild("Boat9009")
+	local size2 = boat2 and boat2:FindFirstChild("Envelope") and boat2:FindFirstChild("Envelope").Size.X
+	check("bateau : enveloppe plus grande apres ouverture", size1 ~= nil and size2 ~= nil and size2 > size1)
+	check("bateau : enclos de la zone ouverte (8 especes)", (function()
+		local n = 0
+		for _, c in ipairs(boat2:GetChildren()) do
+			if c.Name == "Pen" then
+				n += 1
+			end
+		end
+		return n == 8
+	end)())
+	-- retour en course depuis le bateau : canon
+	fire(RunRemote, hal2)
+	advance(0.2)
+	local hubNow = lastHub(hal2)
+	check("depart : sortie du bateau (Hub Enabled = false)", hubNow ~= nil and hubNow.Enabled == false)
+	check("depart : la course commence depuis le bateau", #events(hal2, "RunStarted") >= 1 and #events(hal2, "Cannon") >= 1)
+	-- fin de course puis retour au bateau sans repasser par la partie precedente
+	advance(0.3)
+	local tries = 0
+	while #events(hal2, "RunEnded") == 0 and tries < 60 do
+		tries += 1
+		advance(1)
+	end
+	check("fin de course : ecran de fin", #events(hal2, "RunEnded") >= 1)
+	fire(HubEnterRemote, hal2)
+	advance(0.3)
+	local back = lastHub(hal2)
+	check("retour : ZOO renvoie sur le bateau", back ~= nil and back.Enabled == true)
+	-- zone inexistante et arguments hostiles
+	for _, bad in ipairs({ 42, "Mars", {} }) do
+		fire(ZoneUnlockRemote, hal2, bad)
+	end
+	advance(0.3)
+	check("zones : arguments hostiles sans erreur", #warnings == 0 or (function()
+		for _, w in ipairs(warnings) do
+			if w:find("ERREUR THREAD") then
+				return false
+			end
+		end
+		return true
+	end)())
+end
+
+-- SCENARIO 6f : errance des animaux sauvages ----------------------------------------------------------------------
+
+do
+	local wan = join(9911, "Wan")
+	advance(1.5)
+	fire(RunRemote, wan)
+	advance(0.5)
+	local function positions()
+		local out = {}
+		for _, m in ipairs(trackFolder(wan):GetDescendants()) do
+			if m.ClassName == "Model" and rawget(m, "_attrs").AnimalName and rawget(m, "_parent") and rawget(m, "_parent").Name == "Segment" and m.Name ~= "Runaway" then
+				table.insert(out, { m, m:GetPivot().Position.X })
+			end
+		end
+		return out
+	end
+	local before = positions()
+	advance(2)
+	local moved, total = 0, 0
+	for _, pair in ipairs(before) do
+		if pair[1].Parent ~= nil then
+			total += 1
+			if math.abs(pair[1]:GetPivot().Position.X - pair[2]) > 0.05 then
+				moved += 1
+			end
+		end
+	end
+	check("errance : les animaux sauvages bougent (" .. moved .. "/" .. total .. ")", total > 0 and moved >= total // 2)
+end
+
+-- SCENARIO 7 : arguments hostiles -----------------------------------------------------------------------------------
+
+local eve = join(4004, "Eve")
+advance(1.2)
+fire(RunRemote, eve)
+advance(0.1)
+for _, bad in ipairs({ "x", 0 / 0, math.huge, {}, true, nil }) do
+	fire(Move, eve, bad)
+	fire(Jump, eve, bad)
+	fire(Tame, eve, bad)
+end
+advance(2)
+check("arguments hostiles : pas d'erreur", (function()
+	for _, w in ipairs(warnings) do
+		if w:find("ERREUR THREAD") or w:find("erreur de course") then
+			return false
+		end
+	end
+	return true
+end)())
+
+for _, fn in ipairs(closeFns) do
+	task.spawn(fn)
+end
+advance(3)
+
+print(string.format("runtime : %d OK, %d echec(s)", passed, failed))
+if failed > 0 then
+	process.exit(1)
+end

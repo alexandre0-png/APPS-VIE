@@ -1,0 +1,801 @@
+-- WILD RUSH - client : interface (PC + mobile), commandes et camera. Il n'envoie que des intentions au serveur ;
+-- toutes les valeurs affichees (pieces, distance, colere, progression du lasso) viennent du serveur.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local WildRush = ReplicatedStorage:WaitForChild("WildRush")
+local Remotes = WildRush:WaitForChild("Remotes")
+local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
+local GameConfig = require(WildRush:WaitForChild("GameConfig"))
+local Variants = require(WildRush:WaitForChild("Variants"))
+
+local MoveRemote = Remotes:WaitForChild("Move")
+local JumpRemote = Remotes:WaitForChild("Jump")
+local TameRemote = Remotes:WaitForChild("Tame")
+local UpdateRemote = Remotes:WaitForChild("Update")
+local RunRemote = Remotes:WaitForChild("Run")
+local ZooUpgradeRemote = Remotes:WaitForChild("ZooUpgrade")
+local ZooCollectRemote = Remotes:WaitForChild("ZooCollect")
+local MissionClaimRemote = Remotes:WaitForChild("MissionClaim")
+local ProgressRequestRemote = Remotes:WaitForChild("ProgressRequest")
+local HubEnterRemote = Remotes:WaitForChild("HubEnter")
+local ZoneUnlockRemote = Remotes:WaitForChild("ZoneUnlock")
+local hubMode, hubCenter, hubTop = false, nil, false
+local FlightFX = require(script.Parent:WaitForChild("FlightFX"))
+local fx = FlightFX.new(Players.LocalPlayer)
+local fovTarget = 70
+local shakeUntil = 0
+
+-- SONS : identifiants dans GameConfig.Sounds (vides tant que les sons ne sont pas televerses) ; rien ne joue sans id.
+local function playSound(name)
+	local id = GameConfig.Sounds and GameConfig.Sounds[name]
+	if not id or id == "" then
+		return
+	end
+	local sound = Instance.new("Sound")
+	sound.SoundId = "rbxassetid://" .. tostring(id)
+	sound.Volume = 0.6
+	sound.Parent = SoundService
+	sound.Ended:Connect(function()
+		sound:Destroy()
+	end)
+	sound:Play()
+end
+
+-- INTERFACE
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "WildRushUI"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local function round(instance, radius)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, radius)
+	corner.Parent = instance
+end
+
+local function createLabel(name, text, position, size)
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.Text = text
+	label.Position = position
+	label.Size = size
+	label.BackgroundColor3 = Color3.fromRGB(30, 35, 30)
+	label.BackgroundTransparency = 0.15
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBold
+	label.Parent = gui
+	round(label, 12)
+	return label
+end
+
+local function createButton(name, text, position, size, color)
+	local button = Instance.new("TextButton")
+	button.Name = name
+	button.Text = text
+	button.Position = position
+	button.Size = size
+	button.BackgroundColor3 = color or Color3.fromRGB(45, 115, 65)
+	button.TextColor3 = Color3.new(1, 1, 1)
+	button.TextScaled = true
+	button.Font = Enum.Font.GothamBold
+	button.AutoButtonColor = true
+	button.Parent = gui
+	round(button, 14)
+	return button
+end
+
+local function createBar(name, position, size, color)
+	local back = Instance.new("Frame")
+	back.Name = name
+	back.Position = position
+	back.Size = size
+	back.BackgroundColor3 = Color3.fromRGB(30, 35, 30)
+	back.BackgroundTransparency = 0.2
+	back.Parent = gui
+	round(back, 8)
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.new(0, 0, 1, 0)
+	fill.BackgroundColor3 = color
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	round(fill, 8)
+	local text = Instance.new("TextLabel")
+	text.Name = "Text"
+	text.Size = UDim2.new(1, 0, 1, 0)
+	text.BackgroundTransparency = 1
+	text.TextColor3 = Color3.new(1, 1, 1)
+	text.TextScaled = true
+	text.Font = Enum.Font.GothamBold
+	text.Text = ""
+	text.Parent = back
+	return back, fill, text
+end
+
+local coinsLabel = createLabel("Coins", "PIÈCES : 0", UDim2.new(0.02, 0, 0.03, 0), UDim2.new(0.2, 0, 0.07, 0))
+local distanceLabel = createLabel("Distance", "DISTANCE : 0", UDim2.new(0.39, 0, 0.03, 0), UDim2.new(0.22, 0, 0.07, 0))
+local animalLabel =
+	createLabel("Animal", "MONTURE : BUFFLE AFRICAIN", UDim2.new(0.7, 0, 0.03, 0), UDim2.new(0.28, 0, 0.07, 0))
+local messageLabel =
+	createLabel("Message", "BIENVENUE DANS WILD RUSH", UDim2.new(0.25, 0, 0.12, 0), UDim2.new(0.5, 0, 0.08, 0))
+
+local angerBar, angerFill, angerText =
+	createBar("Anger", UDim2.new(0.7, 0, 0.11, 0), UDim2.new(0.28, 0, 0.035, 0), Color3.fromRGB(80, 190, 80))
+angerText.Text = "COLÈRE"
+local tameBar, tameFill, tameText =
+	createBar("TameBar", UDim2.new(0.3, 0, 0.22, 0), UDim2.new(0.4, 0, 0.04, 0), Color3.fromRGB(215, 160, 45))
+tameBar.Visible = false
+
+local playButton = createButton("Play", "JOUER", UDim2.new(0.35, 0, 0.42, 0), UDim2.new(0.3, 0, 0.13, 0))
+local bossButton = createButton(
+	"BossButton",
+	"BOSS : VERROUILLÉ",
+	UDim2.new(0.35, 0, 0.57, 0),
+	UDim2.new(0.3, 0, 0.08, 0),
+	Color3.fromRGB(90, 90, 90)
+)
+local leftButton =
+	createButton("Left", "◀", UDim2.new(0.03, 0, 0.74, 0), UDim2.new(0.15, 0, 0.18, 0), Color3.fromRGB(65, 85, 110))
+local rightButton =
+	createButton("Right", "▶", UDim2.new(0.2, 0, 0.74, 0), UDim2.new(0.15, 0, 0.18, 0), Color3.fromRGB(65, 85, 110))
+local jumpButton =
+	createButton("Jump", "SAUT", UDim2.new(0.78, 0, 0.72, 0), UDim2.new(0.19, 0, 0.12, 0), Color3.fromRGB(45, 125, 190))
+local tameButton = createButton(
+	"Tame",
+	"SAUT / LASSO",
+	UDim2.new(0.78, 0, 0.86, 0),
+	UDim2.new(0.19, 0, 0.11, 0),
+	Color3.fromRGB(180, 125, 35)
+)
+
+local targetLabel =
+	createLabel("Target", "AUCUNE CIBLE", UDim2.new(0.35, 0, 0.3, 0), UDim2.new(0.3, 0, 0.06, 0))
+targetLabel.Visible = false
+-- Bandeau des couloirs du boss : une case par couloir (gauche a droite), rouge qui clignote = charge a venir.
+local laneStrip = Instance.new("Frame")
+laneStrip.Name = "LaneStrip"
+laneStrip.Position = UDim2.new(0.3, 0, 0.1, 0)
+laneStrip.Size = UDim2.new(0.4, 0, 0.07, 0)
+laneStrip.BackgroundTransparency = 1
+laneStrip.Visible = false
+laneStrip.Parent = gui
+local laneCells = {}
+for i = 1, GameConfig.LaneCount do
+	local cell = Instance.new("Frame")
+	cell.Name = "Lane" .. i
+	cell.Size = UDim2.new(1 / GameConfig.LaneCount - 0.01, 0, 1, 0)
+	cell.Position = UDim2.new((i - 1) / GameConfig.LaneCount, 0, 0, 0)
+	cell.BackgroundColor3 = Color3.fromRGB(60, 170, 70)
+	cell.BorderSizePixel = 0
+	cell.Parent = laneStrip
+	round(cell, 6)
+	laneCells[i] = cell
+end
+local laneInfo = nil -- { Lanes = ensemble, T0, Time, Charging }
+local gemsLabel = createLabel("Gems", "GEMMES : 0", UDim2.new(0.02, 0, 0.11, 0), UDim2.new(0.2, 0, 0.05, 0))
+local zooButton =
+	createButton("ZooButton", "ZOO", UDim2.new(0.02, 0, 0.18, 0), UDim2.new(0.09, 0, 0.07, 0), Color3.fromRGB(60, 120, 80))
+local collectionButton = createButton(
+	"CollectionButton",
+	"COLLECTION",
+	UDim2.new(0.25, 0, 0.18, 0),
+	UDim2.new(0.13, 0, 0.07, 0),
+	Color3.fromRGB(190, 120, 50)
+)
+local missionsButton = createButton(
+	"MissionsButton",
+	"MISSIONS",
+	UDim2.new(0.12, 0, 0.18, 0),
+	UDim2.new(0.12, 0, 0.07, 0),
+	Color3.fromRGB(120, 90, 160)
+)
+
+local hubViewButton = createButton(
+	"HubView",
+	"VUE HAUT",
+	UDim2.new(0.02, 0, 0.27, 0),
+	UDim2.new(0.12, 0, 0.06, 0),
+	Color3.fromRGB(60, 90, 120)
+)
+hubViewButton.Visible = false
+hubViewButton.Activated:Connect(function()
+	hubTop = not hubTop
+	hubViewButton.Text = hubTop and "VUE 3D" or "VUE HAUT"
+end)
+
+-- PANNEAU ZOO / MISSIONS (donnees fournies par le serveur : le client n'envoie que des identifiants)
+local panel = Instance.new("Frame")
+panel.Name = "Panel"
+panel.Position = UDim2.new(0.2, 0, 0.12, 0)
+panel.Size = UDim2.new(0.6, 0, 0.76, 0)
+panel.BackgroundColor3 = Color3.fromRGB(28, 32, 28)
+panel.BackgroundTransparency = 0.05
+panel.Visible = false
+panel.Parent = gui
+round(panel, 16)
+local panelTitle = Instance.new("TextLabel")
+panelTitle.Name = "Title"
+panelTitle.Size = UDim2.new(0.7, 0, 0.1, 0)
+panelTitle.Position = UDim2.new(0.03, 0, 0.01, 0)
+panelTitle.BackgroundTransparency = 1
+panelTitle.TextColor3 = Color3.new(1, 1, 1)
+panelTitle.TextScaled = true
+panelTitle.Font = Enum.Font.GothamBold
+panelTitle.TextXAlignment = Enum.TextXAlignment.Left
+panelTitle.Parent = panel
+local closeButton = Instance.new("TextButton")
+closeButton.Name = "Close"
+closeButton.Text = "X"
+closeButton.Size = UDim2.new(0.08, 0, 0.09, 0)
+closeButton.Position = UDim2.new(0.9, 0, 0.01, 0)
+closeButton.BackgroundColor3 = Color3.fromRGB(170, 60, 50)
+closeButton.TextColor3 = Color3.new(1, 1, 1)
+closeButton.TextScaled = true
+closeButton.Font = Enum.Font.GothamBold
+closeButton.Parent = panel
+round(closeButton, 10)
+local list = Instance.new("ScrollingFrame")
+list.Name = "List"
+list.Position = UDim2.new(0.02, 0, 0.12, 0)
+list.Size = UDim2.new(0.96, 0, 0.86, 0)
+list.BackgroundTransparency = 1
+list.BorderSizePixel = 0
+list.ScrollBarThickness = 8
+list.CanvasSize = UDim2.new(0, 0, 0, 0)
+list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+list.Parent = panel
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 8)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = list
+
+local lastProgress = nil
+local panelMode = nil -- "zoo" | "missions" | nil
+
+local function clearList()
+	for _, child in ipairs(list:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+end
+
+local function addRow(order, text, buttonText, onClick, enabled)
+	local row = Instance.new("Frame")
+	row.Name = "Row" .. order
+	row.LayoutOrder = order
+	row.Size = UDim2.new(1, -12, 0, 56)
+	row.BackgroundColor3 = Color3.fromRGB(45, 52, 45)
+	row.Parent = list
+	round(row, 10)
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(0.68, 0, 1, 0)
+	label.Position = UDim2.new(0.02, 0, 0, 0)
+	label.BackgroundTransparency = 1
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextScaled = true
+	label.TextWrapped = true
+	label.Font = Enum.Font.Gotham
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Text = text
+	label.Parent = row
+	if buttonText then
+		local button = Instance.new("TextButton")
+		button.Size = UDim2.new(0.28, 0, 0.8, 0)
+		button.Position = UDim2.new(0.71, 0, 0.1, 0)
+		button.Text = buttonText
+		button.TextScaled = true
+		button.Font = Enum.Font.GothamBold
+		button.TextColor3 = Color3.new(1, 1, 1)
+		button.BackgroundColor3 = enabled and Color3.fromRGB(45, 125, 190) or Color3.fromRGB(80, 80, 80)
+		button.AutoButtonColor = enabled
+		button.Parent = row
+		round(button, 8)
+		if enabled then
+			button.Activated:Connect(onClick)
+		end
+	end
+end
+
+local function renderPanel()
+	clearList()
+	if not panelMode then
+		return
+	end
+	if not lastProgress then
+		panelTitle.Text = "CHARGEMENT…"
+		return
+	end
+	if panelMode == "zoo" then
+		panelTitle.Text = "MON ZOO"
+		if lastProgress.Zones then
+			addRow(
+				199,
+				string.format("BATEAU : rang %d, %d améliorations d'habitats", lastProgress.Tier or 1, lastProgress.Upgrades or 0)
+			)
+			for i, zone in ipairs(lastProgress.Zones) do
+				local text = string.format("%s  (%d pièces, %d améliorations)", zone.Name, zone.Cost, zone.Need)
+				if zone.Unlocked then
+					addRow(200 + i, text .. "  ✔")
+				elseif zone.CanUnlock then
+					addRow(200 + i, text, "OUVRIR", function()
+						ZoneUnlockRemote:FireServer(zone.Id)
+					end, true)
+				else
+					addRow(200 + i, text .. "  " .. tostring(zone.Label))
+				end
+			end
+		end
+		local total, names = 0, {}
+		for species, habitat in pairs(lastProgress.Zoo) do
+			total += habitat.Pending
+			table.insert(names, species)
+		end
+		table.sort(names)
+		addRow(0, string.format("Revenu en attente : %d pièces", total), "ENCAISSER", function()
+			ZooCollectRemote:FireServer()
+		end, total > 0)
+		for i, species in ipairs(names) do
+			local habitat = lastProgress.Zoo[species]
+			local info = AnimalConfig.Animals[species]
+			local text = string.format(
+				"%s   niv. %d   +%d/min",
+				info and info.DisplayName or species,
+				habitat.Level,
+				habitat.Income
+			)
+			if habitat.NextCost then
+				addRow(i, text, "NIV+ " .. habitat.NextCost, function()
+					ZooUpgradeRemote:FireServer(species)
+				end, lastProgress.Coins >= habitat.NextCost)
+			else
+				addRow(i, text .. "   (MAX)")
+			end
+		end
+	elseif panelMode == "collection" then
+		local owned = {}
+		for _, id in ipairs(lastProgress.Variants or {}) do
+			owned[id] = true
+		end
+		local have, total = 0, 0
+		for _, species in ipairs(Variants.Species) do
+			local ownedCount, count = Variants.ownedCount(lastProgress.Variants, species)
+			have += ownedCount
+			total += count
+		end
+		panelTitle.Text = string.format("COLLECTION  %d/%d", have, total)
+		local row = 0
+		for _, species in ipairs(Variants.Species) do
+			local ownedCount, count = Variants.ownedCount(lastProgress.Variants, species)
+			local info = AnimalConfig.Animals[species]
+			row += 1
+			addRow(row, string.format("— %s : %d/%d —", string.upper(info.DisplayName), ownedCount, count))
+			for _, variant in ipairs(Variants.List[species]) do
+				row += 1
+				local rarityName = GameConfig.Variants.RarityNames[variant.Rarity]
+				if owned[variant.Id] then
+					addRow(row, string.format("%s  [%s]  ✔", variant.Name, rarityName))
+				else
+					addRow(row, string.format("???  [%s]", rarityName))
+				end
+			end
+		end
+	else
+		panelTitle.Text = "MISSIONS"
+		for i, mission in ipairs(lastProgress.Missions) do
+			local reward = tostring(mission.reward.coins or 0) .. " pièces"
+			if (mission.reward.gems or 0) > 0 then
+				reward ..= " + " .. mission.reward.gems .. " gemmes"
+			end
+			local text = string.format("%s  (%d/%d)  [%s]", mission.label, mission.progress, mission.target, reward)
+			if mission.status == "claimable" then
+				addRow(i, text, "RÉCLAMER", function()
+					MissionClaimRemote:FireServer(mission.id)
+				end, true)
+			elseif mission.status == "claimed" then
+				addRow(i, text .. "  ✔")
+			else
+				addRow(i, text)
+			end
+		end
+	end
+end
+
+local function openPanel(mode)
+	panelMode = mode
+	panel.Visible = true
+	renderPanel()
+	ProgressRequestRemote:FireServer()
+end
+
+local function closePanel()
+	panelMode = nil
+	panel.Visible = false
+end
+zooButton.Activated:Connect(function()
+	HubEnterRemote:FireServer()
+	openPanel("zoo")
+end)
+missionsButton.Activated:Connect(function()
+	openPanel("missions")
+end)
+collectionButton.Activated:Connect(function()
+	openPanel("collection")
+end)
+bossButton.Activated:Connect(function()
+	if lastProgress and lastProgress.BossUnlocked then
+		RunRemote:FireServer("Boss")
+	else
+		messageLabel.Text = string.format(
+			"MISSION BOSS : DÉBLOQUE %d VARIANTES DE BUFFLE (%d/%d)",
+			lastProgress and lastProgress.BossNeeded or 6,
+			lastProgress and lastProgress.BossOwned or 0,
+			lastProgress and lastProgress.BossNeeded or 6
+		)
+	end
+end)
+closeButton.Activated:Connect(closePanel)
+
+local active = false
+local direction = 0
+local keyLeft, keyRight, btnLeft, btnRight = false, false, false, false
+
+-- COMMANDES
+
+local function sendDirection()
+	local left = keyLeft or btnLeft
+	local right = keyRight or btnRight
+	local dir = 0
+	if left and not right then
+		dir = -1
+	elseif right and not left then
+		dir = 1
+	end
+	if dir ~= direction then
+		direction = dir
+		MoveRemote:FireServer(dir)
+	end
+end
+
+local function jump()
+	if active then
+		JumpRemote:FireServer()
+	end
+end
+
+-- Commande unique : en selle, appuyer = sauter de la monture ; en l'air, maintenir = lancer le lasso sur la cible.
+local holding = false
+local function setHold(value)
+	if value == holding then
+		return
+	end
+	holding = value
+	if active or not value then
+		TameRemote:FireServer(value)
+	end
+end
+
+playButton.MouseButton1Click:Connect(function()
+	RunRemote:FireServer()
+end)
+
+local function holdButton(button, setter)
+	button.InputBegan:Connect(function(input)
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			setter(true)
+			sendDirection()
+		end
+	end)
+	button.InputEnded:Connect(function(input)
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			setter(false)
+			sendDirection()
+		end
+	end)
+end
+holdButton(leftButton, function(v)
+	btnLeft = v
+end)
+holdButton(rightButton, function(v)
+	btnRight = v
+end)
+jumpButton.Activated:Connect(jump)
+holdButton(tameButton, setHold)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then
+		return
+	end
+	local key = input.KeyCode
+	if key == Enum.KeyCode.A or key == Enum.KeyCode.Left then
+		keyLeft = true
+		sendDirection()
+	elseif key == Enum.KeyCode.D or key == Enum.KeyCode.Right then
+		keyRight = true
+		sendDirection()
+	elseif key == Enum.KeyCode.Space then
+		jump()
+	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX or key == Enum.KeyCode.ButtonR2 then
+		setHold(true)
+	elseif key == Enum.KeyCode.ButtonA then
+		jump()
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	local key = input.KeyCode
+	if key == Enum.KeyCode.A or key == Enum.KeyCode.Left then
+		keyLeft = false
+		sendDirection()
+	elseif key == Enum.KeyCode.D or key == Enum.KeyCode.Right then
+		keyRight = false
+		sendDirection()
+	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX or key == Enum.KeyCode.ButtonR2 then
+		setHold(false)
+	end
+end)
+
+-- Manette : stick gauche
+UserInputService.InputChanged:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.Thumbstick1 then
+		local x = input.Position.X
+		keyLeft = x < -0.35
+		keyRight = x > 0.35
+		sendDirection()
+	end
+end)
+
+-- CAMERA : poursuite derriere et au-dessus du cavalier
+
+local camera = workspace.CurrentCamera
+RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
+	camera = workspace.CurrentCamera
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not camera then
+		return
+	end
+	camera.CameraType = Enum.CameraType.Scriptable
+	if hubMode and hubCenter then
+		local desired
+		if hubTop then
+			desired = CFrame.lookAt(hubCenter + Vector3.new(0, 95, 6), hubCenter)
+		else
+			desired = CFrame.lookAt(root.Position + Vector3.new(0, 10, 18), hubCenter + Vector3.new(0, 2, 0))
+		end
+		camera.CFrame = camera.CFrame:Lerp(desired, math.clamp(dt * 8, 0, 1))
+		camera.FieldOfView = 70
+		return
+	end
+	local focus = root.Position
+	local desired = CFrame.lookAt(focus + Vector3.new(0, 13, 24), focus + Vector3.new(0, 3, -28))
+	camera.CFrame = camera.CFrame:Lerp(desired, math.clamp(dt * 10, 0, 1))
+	if os.clock() < shakeUntil then
+		camera.CFrame = camera.CFrame * CFrame.new((math.random() - 0.5) * 1.2, (math.random() - 0.5) * 1.2, 0)
+	end
+	camera.FieldOfView = camera.FieldOfView + (fovTarget - camera.FieldOfView) * math.clamp(dt * 6, 0, 1)
+	if laneInfo then
+		local remaining = laneInfo.Charging and 0 or math.max(laneInfo.Time - (os.clock() - laneInfo.T0), 0)
+		local blink = laneInfo.Charging or remaining < 0.45 or math.floor(os.clock() * 6) % 2 == 0
+		for i, cell in ipairs(laneCells) do
+			if laneInfo.Lanes[i] then
+				cell.BackgroundColor3 = laneInfo.Charging and Color3.fromRGB(255, 255, 255)
+					or (blink and Color3.fromRGB(230, 40, 35) or Color3.fromRGB(130, 30, 30))
+			else
+				cell.BackgroundColor3 = Color3.fromRGB(60, 170, 70)
+			end
+		end
+	end
+	local valid, changed = fx:Update(root)
+	if changed then
+		targetLabel.Text = valid and "CIBLE VERROUILLÉE : MAINTIENS !" or "AUCUNE CIBLE"
+		targetLabel.BackgroundColor3 = valid and Color3.fromRGB(60, 110, 30) or Color3.fromRGB(30, 35, 30)
+	end
+end)
+
+-- INFORMATIONS SERVEUR
+
+local function setCoins(value)
+	coinsLabel.Text = "PIÈCES : " .. tostring(value or 0)
+end
+
+local function setAnger(ratio)
+	ratio = math.clamp(tonumber(ratio) or 0, 0, 1)
+	angerFill.Size = UDim2.new(ratio, 0, 1, 0)
+	angerFill.BackgroundColor3 = Color3.fromRGB(80, 190, 80):Lerp(Color3.fromRGB(220, 50, 40), ratio)
+end
+
+local function onRunEnded(data)
+	active = false
+	laneInfo = nil
+	laneStrip.Visible = false
+	holding = false
+	fx:End()
+	fovTarget = 70
+	targetLabel.Visible = false
+	keyLeft, keyRight, btnLeft, btnRight = false, false, false, false
+	direction = 0
+	tameBar.Visible = false
+	playButton.Visible = true
+	zooButton.Visible = true
+	missionsButton.Visible = true
+	collectionButton.Visible = true
+	bossButton.Visible = true
+	playSound("Crash")
+	playButton.Text = "REJOUER"
+	local why = "FIN DE COURSE"
+	if data.Reason == "AnimalAngry" then
+		why = "TA MONTURE T'A ÉJECTÉ !"
+	elseif data.Reason == "Boss" then
+		why = "LE BUFFLE ALPHA T'A ÉCRASÉ !"
+	elseif data.Reason == "Missed" then
+		why = "LASSO RATÉ : TU TOMBES !"
+	elseif data.Reason == "Obstacle" then
+		why = "CHOC CONTRE UN OBSTACLE !"
+	end
+	distanceLabel.Text = "DISTANCE : " .. tostring(data.Distance or 0)
+	setCoins(data.Coins)
+	messageLabel.Text = string.format(
+		"%s  %dm  (+%d pièces)  RECORD : %d",
+		why,
+		data.Distance or 0,
+		data.CoinsRun or 0,
+		data.Best or 0
+	)
+end
+
+UpdateRemote.OnClientEvent:Connect(function(action, data)
+	if action == "Loaded" then
+		setCoins(data.Coins)
+		messageLabel.Text = data.SaveFailed and "SAUVEGARDE INDISPONIBLE : PARTIE NON ENREGISTRÉE"
+			or ("BIENVENUE ! RECORD : " .. tostring(data.Best or 0))
+	elseif action == "Progress" then
+		lastProgress = data
+		setCoins(data.Coins)
+		gemsLabel.Text = "GEMMES : " .. tostring(data.Gems or 0)
+		if data.BossUnlocked then
+			bossButton.Text = "MISSION BOSS : BUFFLE ALPHA"
+			bossButton.BackgroundColor3 = Color3.fromRGB(190, 60, 45)
+		else
+			bossButton.Text = string.format("BOSS : %d/%d VARIANTES", data.BossOwned or 0, data.BossNeeded or 6)
+			bossButton.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
+		end
+		if panelMode then
+			renderPanel()
+		end
+	elseif action == "MissionsDone" then
+		playSound("Mission")
+		messageLabel.Text = "MISSION TERMINÉE ! OUVRE MISSIONS POUR RÉCLAMER"
+	elseif action == "Hub" then
+		hubMode = data.Enabled == true
+		hubCenter = data.Center
+		hubViewButton.Visible = hubMode
+		playButton.Visible = hubMode
+		playButton.Text = "JOUER"
+		zooButton.Visible = not active
+		missionsButton.Visible = not active
+		collectionButton.Visible = not active
+		bossButton.Visible = not active
+		if hubMode then
+			messageLabel.Text = "LE BATEAU : MARCHE, OUVRE LE ZOO OU JOUE"
+		end
+	elseif action == "RunStarted" then
+		hubMode = false
+		hubViewButton.Visible = false
+		active = true
+		closePanel()
+		zooButton.Visible = false
+		missionsButton.Visible = false
+		collectionButton.Visible = false
+		bossButton.Visible = false
+		playButton.Visible = false
+		playSound("Start")
+		animalLabel.Text = "MONTURE : " .. string.upper(data.DisplayName)
+		setCoins(data.Coins)
+		setAnger(0)
+		messageLabel.Text = "ENSUITE : E = SAUTER DE LA MONTURE, PUIS MAINTENIR = LASSO"
+	elseif action == "Hud" then
+		distanceLabel.Text = "DISTANCE : " .. tostring(data.Distance)
+		setCoins(data.Coins)
+		setAnger(data.Anger)
+		if data.Tame then
+			tameBar.Visible = true
+			tameFill.Size = UDim2.new(math.clamp(data.Tame, 0, 1), 0, 1, 0)
+		else
+			tameBar.Visible = false
+		end
+	elseif action == "Cannon" then
+		playSound("Cannon")
+		shakeUntil = os.clock() + 0.45
+		fx:Burst(data.Pos)
+		messageLabel.Text = "BOUM ! TU ES TIRÉ DU CANON : LE LASSO PART TOUT SEUL SUR LE PREMIER ANIMAL"
+	elseif action == "Leap" then
+		playSound("Leap")
+		fx:Begin(data.Radius)
+		fovTarget = 70 + math.clamp((data.Speed or 38) * 0.3, 8, 22)
+		targetLabel.Visible = true
+		targetLabel.Text = "AUCUNE CIBLE"
+		targetLabel.BackgroundColor3 = Color3.fromRGB(30, 35, 30)
+		if not data.Cannon then
+			messageLabel.Text = "EN L'AIR ! MAINTIENS POUR LANCER LE LASSO"
+		end
+	elseif action == "Target" then
+		if data.Valid then
+			playSound("Target")
+		end
+	elseif action == "Rope" then
+		playSound("Lasso")
+		fx:ThrowRope(data.TargetPos, data.RopeTime)
+		messageLabel.Text = "LASSO LANCÉ !"
+	elseif action == "Missed" then
+		playSound("Crash")
+		fx:End()
+		fovTarget = 70
+		targetLabel.Visible = false
+		messageLabel.Text = "RATÉ ! TU TOMBES…"
+	elseif action == "Captured" then
+		playSound("Capture")
+		fx:End(data.Pos)
+		fovTarget = 70
+		targetLabel.Visible = false
+		tameBar.Visible = false
+		animalLabel.Text = "MONTURE : " .. string.upper(data.VariantName or data.DisplayName)
+		setCoins(data.Coins)
+		setAnger(0)
+		messageLabel.Text = string.format(
+			"%s%s [%s] (+%d)",
+			data.New and "NOUVELLE VARIANTE : " or "MONTURE : ",
+			string.upper(data.VariantName or data.DisplayName),
+			string.upper(data.RarityName or ""),
+			data.Reward or 0
+		)
+	elseif action == "Message" then
+		messageLabel.Text = tostring(data)
+	elseif action == "Zone" then
+		messageLabel.Text = "NOUVELLE ZONE : " .. string.upper(tostring(data))
+	elseif action == "Boss" then
+		if data.Phase == "Start" then
+			messageLabel.Text = "⚠ " .. string.upper(tostring(data.Name)) .. " ARRIVE !"
+		elseif data.Phase == "Telegraph" then
+			local set = {}
+			for _, lane in ipairs(data.Lanes or {}) do
+				set[lane] = true
+			end
+			laneInfo = { Lanes = set, T0 = os.clock(), Time = data.Time or 1.4, Charging = false }
+			laneStrip.Visible = true
+			messageLabel.Text =
+				string.format("CHARGE %d/%d : QUITTE LES COULOIRS ROUGES !", data.Wave or 0, data.Waves or 0)
+		elseif data.Phase == "Charge" then
+			if laneInfo then
+				laneInfo.Charging = true
+			end
+			playSound("BossCharge")
+			messageLabel.Text = "ÉCRASEMENT !"
+		elseif data.Phase == "Defeated" then
+			laneInfo = nil
+			laneStrip.Visible = false
+			playSound("BossDefeated")
+			setCoins(data.Coins)
+			messageLabel.Text = string.format("BUFFLE ALPHA VAINCU ! +%d PIÈCES", data.Reward or 0)
+		end
+	elseif action == "RunEnded" then
+		onRunEnded(data)
+	end
+end)
+
+print("WILD RUSH CLIENT READY")
