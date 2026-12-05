@@ -35,3 +35,12 @@ Commun 60 % ; Peu commun 25 % ; Rare 10 % ; Épique 4 % ; Légendaire 1 %.
 - LES MÊMES ESPÈCES SONT DANS LE MÊME ENCLOS : un enclos = une espèce, qui regroupe tous ses skins.
 - Hypothèse de la gestion à valider : 7 espèces par île et 6 skins + le commun par espèce. Le rôle exact de la capacité et des stats par skin reste à définir dans la liste de l'utilisateur.
 - Les 2 espèces à ajouter à l'île 1 (proposition à valider) : Hippopotame (capacité : résistance dans l'eau) et Autruche (capacité : vitesse de course +15 %).
+
+## RÈGLE V4 (décision de l'utilisateur, 2026-12-05) : nombre d'espèces, déblocage, changement d'île
+- Chaque espèce a 7 à 11 skins différents (9 aujourd'hui, inchangé).
+- Chaque île compte 5 à 7 espèces. Île 1 : 5 espèces (Buffle au départ, puis Zèbre, Girafe, Éléphant, Lion).
+- À chaque passage de niveau, UNE nouvelle espèce de l'île est débloquée.
+- Quand toutes les espèces de l'île sont débloquées ET que les conditions de l'île sont remplies, on passe à l'île suivante, avec ses nouvelles espèces. Les anciennes îles restent accessibles.
+- Île 1 : Buffle (départ), niveau 1 → Zèbre, niveau 2 → Girafe, niveau 3 → Éléphant, niveau 4 → Lion, niveau 5 → boss de la Savane.
+- Île 2 : 4 espèces aujourd'hui (Gorille, Crocodile, Tigre, Rhinocéros). Il en faut 5 à 7 : 1 à 3 espèces à ajouter (à proposer et valider).
+- Conséquence : les quotas « découvrir N espèces » de la V2 dépassent le nombre d'espèces de l'île 1 (5). Ils sont remplacés par le déblocage d'une espèce par niveau. À valider par l'utilisateur si les quotas doivent être cumulés sur plusieurs îles.
