@@ -1,0 +1,37 @@
+-- AssetLoader : charge les modeles approuves par identifiant (InsertService), avec cache et repli silencieux.
+-- Retourne nil si le chargement echoue : l'appelant garde alors sa forme provisoire.
+local InsertService = game:GetService("InsertService")
+
+local AssetLoader = {}
+local cache = {} -- [id] = modele (gabarit, jamais parente) ou false si echec
+
+function AssetLoader.template(id: number)
+	if cache[id] ~= nil then
+		return cache[id] or nil
+	end
+	local ok, result = pcall(function()
+		local container = InsertService:LoadAsset(id)
+		local model = container:FindFirstChildWhichIsA("Model") or container:FindFirstChildWhichIsA("BasePart")
+		return model
+	end)
+	if ok and result then
+		cache[id] = result
+		return result
+	end
+	cache[id] = false
+	return nil
+end
+
+-- Copie prete a poser (ou nil).
+function AssetLoader.clone(id: number)
+	local template = AssetLoader.template(id)
+	if not template then
+		return nil
+	end
+	local ok, copy = pcall(function()
+		return template:Clone()
+	end)
+	return ok and copy or nil
+end
+
+return AssetLoader

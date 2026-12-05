@@ -342,6 +342,12 @@ services = {
 	Workspace = workspace,
 	UserInputService = Inst.new("UserInputService"),
 	SoundService = Inst.new("SoundService"),
+	InsertService = (function()
+		local t = Inst.new("InsertService")
+		-- hors Studio, les assets ne se chargent pas : le jeu doit garder ses formes provisoires
+		rawset(t, "_ext", { LoadAsset = function() error("assets indisponibles dans le faux runtime") end })
+		return t
+	end)(),
 	TweenService = (function()
 		local t = Inst.new("TweenService")
 		rawset(t, "_ext", { Create = function() return { Play = function() end } end })

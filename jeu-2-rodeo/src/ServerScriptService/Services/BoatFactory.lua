@@ -7,6 +7,8 @@ local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
 local Hub = require(WildRush:WaitForChild("Hub"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local ModelFactory = require(script.Parent:WaitForChild("ModelFactory"))
+local AssetLoader = require(script.Parent:WaitForChild("AssetLoader"))
+local Assets = require(WildRush:WaitForChild("Assets"))
 
 local BoatFactory = {}
 
@@ -95,6 +97,16 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 			nil,
 			false
 		)
+	end
+
+	-- visiteurs (modeles approuves) sur le pont, devant les enclos ; repli : rien
+	local visitorIds = { Assets.Visitors.family1, Assets.Visitors.guide, Assets.Visitors.kid, Assets.Visitors.scout }
+	for i, id in ipairs(visitorIds) do
+		local visitor = AssetLoader.clone(id)
+		if visitor then
+			visitor:PivotTo(CFrame.new(origin + Vector3.new(-30 + (i - 1) * 6, 3.6, -17)))
+			visitor.Parent = model
+		end
 	end
 
 	for i, e in ipairs(entries or {}) do

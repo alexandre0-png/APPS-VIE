@@ -31,3 +31,5 @@ Décisions de développement prises sans demander (modifiables dans `GameConfig`
 - 2026-12-05 Familles : chaque espèce appartient à une famille ; le revenu du zoo par minute compte chaque famille présente une fois (`Levels.FamilyIncome`). Pas encore branché au revenu du zoo (à faire).
 - Personnalisation (peinture, sols, styles d'enclos) : volontairement reportée, comme demandé.
 - Version 15 (niveaux d'objectifs, enclos par niveau) publiée en privé.
+- 2026-12-05 Modèles approuvés branchés (commit 840025a) : 4 visiteurs et leur placement sur le pont du bateau ; décors (acacias, rochers, termitière, touffes, point d'eau) prévus dans `Assets.Decor` mais non posés (le décor de piste reste à faire). Tuile de carte non branchée (le zoo est un bateau). Chargement par InsertService avec repli silencieux sur les formes provisoires.
+- Échelle : décors et visiteurs sont à l'échelle réelle ; les animaux sont normalisés à hauteur 1 et doivent être mis à l'échelle (non fait : les enclos utilisent encore les formes provisoires).

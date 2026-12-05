@@ -1,5 +1,8 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
 
+## Modèles approuvés (v1) — branchés partiellement, à vérifier dans Studio
+Visiteurs sur le pont (`Assets.lua`, `AssetLoader.lua`, repli si l'asset ne charge pas). Décors et tuile non posés. Animaux normalisés : mise à l'échelle à faire. Cohérence côte à côte à vérifier dans Studio.
+
 ## Niveaux d'île (objectifs) — code fait, non testé dans Studio
 Niveau 1 de l'île Savane : 3 visites du zoo + 3 espèces. Enclos du bateau selon le niveau (3, 5, 7…). Familles et revenu : module prêt, branchement au revenu du zoo à faire. Quotas des niveaux 2 à 5 provisoires.
 
