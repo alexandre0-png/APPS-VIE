@@ -141,6 +141,7 @@ local function setMount(run, name, animate, fromX, fromZ, variant)
 		run.Mount.Parent = nil
 	end
 	run.Animal = name
+	run.BurstT = GameConfig.Capacity.SprintSeconds
 	run.Variant = variant
 	run.Anger = 0
 	run.Mount = getMount(run, name, variant)
@@ -772,9 +773,21 @@ local function stepRun(run, dt)
 	else
 		-- vitesse lissee (transition de monture sans a-coup)
 		local target = Rules.speed(animal.Speed, run.Distance, GameConfig)
+		-- capacite SprintBurst (tigre) : +x % pendant SprintSeconds apres chaque monte
+		run.BurstT = math.max(0, (run.BurstT or 0) - dt)
+		local burst = Rules.capacityValue(animal, "SprintBurst")
+		if run.BurstT > 0 and burst > 0 then
+			target *= 1 + burst
+		end
 		run.Speed = Rules.approach(run.Speed, target, GameConfig.SpeedAccel * dt)
 
-		run.X, run.Vel = Rules.stepLateral(run.X, run.Vel, run.Dir, dt, GameConfig)
+		-- capacite LateralSpeed (zebre) : vitesse laterale augmentee
+		local lateral = Rules.capacityValue(animal, "LateralSpeed")
+		local latCfg = GameConfig
+		if lateral > 0 then
+			latCfg = setmetatable({ LateralSpeed = GameConfig.LateralSpeed * (1 + lateral) }, { __index = GameConfig })
+		end
+		run.X, run.Vel = Rules.stepLateral(run.X, run.Vel, run.Dir, dt, latCfg)
 		run.Z -= run.Speed * dt
 		run.Distance += run.Speed * dt
 	end
@@ -798,7 +811,7 @@ local function stepRun(run, dt)
 		run.Anger, ejected = Rules.stepAnger(run.Anger, dt, animal)
 	end
 
-	run.Track:Animate(os.clock())
+	run.Track:Animate(os.clock(), run.X, run.Z, dt)
 	run.Track:Update(run.Z)
 	local bossEventsNow = Boss.step(run.Boss, run.Distance, dt, GameConfig)
 	local bossHit = Boss.hit(run.Boss, run.X, GameConfig)
@@ -810,7 +823,8 @@ local function stepRun(run, dt)
 	for _, seg in ipairs(run.Track:LiveSegments()) do
 		for _, o in ipairs(seg.Obstacles) do
 			if not o.Destroyed and math.abs(o.Z - run.Z) < 12 and Rules.obstacleHit(run.X, run.Z, y, o, GameConfig) then
-				if not flying and Rules.resolveObstacle(o, animal) == "break" then
+				local roll = Variants.roll(run.Runs * 1000 + math.floor(o.X), math.floor(o.Z), 5)
+				if not flying and Rules.resolveObstacle(o, animal, roll) == "break" then
 					run.Track:HideObstacle(o)
 					Progress.event(player, { type = "obstacle" })
 					UpdateRemote:FireClient(player, "Message", "Obstacle détruit !")

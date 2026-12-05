@@ -184,6 +184,7 @@ local function addAnimal(self, slot, seg, a, i)
 		a.Amp = animal.Wander.Amp
 		a.Freq = animal.Wander.Freq
 		a.Phase = (self.Seed * 0.37 + seg.Index * 1.7 + i * 2.3) % (2 * math.pi)
+		a.Behavior = animal.Behavior or "Graze"
 	end
 	local key = variant.Id .. ":" .. i
 	a.CacheKey = key
@@ -324,14 +325,36 @@ function Track:LiveSegments()
 	return out
 end
 
--- Errance : chaque animal sauvage oscille autour de sa position de depart (Amp, Freq de son espece).
-function Track:Animate(t)
+-- Comportement des animaux sauvages (AnimalConfig.Behavior) :
+--   Graze  : oscillation paisible autour de sa position de depart (Amp, Freq).
+--   Flee   : s'ecarte lateralement quand le cavalier approche (Zebra).
+--   Charge : se deplace vers le cavalier quand il approche (Rhinoceros). Pas de collision : annonce visuelle.
+-- px, pz : position du cavalier ; dt : temps ecoule depuis le pas precedent.
+function Track:Animate(t, px, pz, dt)
+	local C = GameConfig.Capacity
+	local step = self.LastT and math.min(t - self.LastT, 0.1) or 0
+	self.LastT = t
 	for _, slot in ipairs(self.Slots) do
 		local seg = slot.Seg
 		if seg then
 			for _, a in ipairs(seg.Animals) do
 				if not a.Taken and a.Amp and a.Model then
-					local x = math.clamp(a.BaseX + a.Amp * math.sin(t * a.Freq + a.Phase), -GameConfig.FieldHalf, GameConfig.FieldHalf)
+					local shift = a.Shift or 0
+					if px and pz then
+						local ahead = pz - a.Z -- > 0 : l'animal est devant le cavalier
+						local lateral = a.X - px
+						if a.Behavior == "Flee" and ahead > 0 and ahead < C.FleeRange and math.abs(lateral) < 7 then
+							local dir = lateral >= 0 and 1 or -1
+							shift += dir * C.FleeSpeed * step
+						elseif a.Behavior == "Charge" and ahead > 10 and ahead < C.ChargeRange and math.abs(lateral) < 14 then
+							local dir = px >= a.X and 1 or -1
+							shift += dir * C.ChargeSpeed * step
+						end
+					end
+					-- retour lent vers la position de depart quand le danger est passe
+					shift *= 1 - math.min(step * 0.5, 1)
+					a.Shift = shift
+					local x = math.clamp(a.BaseX + a.Amp * math.sin(t * a.Freq + a.Phase) + shift, -GameConfig.FieldHalf, GameConfig.FieldHalf)
 					a.X = x
 					a.Model:PivotTo(CFrame.new(self.Origin + Vector3.new(x, 0, a.Z)))
 				end

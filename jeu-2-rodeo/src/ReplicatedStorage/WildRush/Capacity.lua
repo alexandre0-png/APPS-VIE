@@ -4,7 +4,16 @@
 --   TradeBonus   : +x % des revenus du zoo, pour chaque espece deja decouverte (passif).
 local Capacity = {}
 
-Capacity.KINDS = { CoinBonus = true, ChestChance = true, TradeBonus = true }
+Capacity.KINDS = {
+	CoinBonus = true,
+	ChestChance = true,
+	TradeBonus = true,
+	LateralSpeed = true,
+	JumpBonus = true,
+	BreakChance = true,
+	WaterSafe = true,
+	SprintBurst = true,
+}
 
 function Capacity.of(animal: any)
 	if type(animal) ~= "table" or type(animal.Capacity) ~= "table" then
@@ -13,10 +22,10 @@ function Capacity.of(animal: any)
 	return animal.Capacity
 end
 
--- Capacite valide : type connu, valeur entre 0 (exclu) et 0.1 (inclus).
+-- Capacite valide : type connu, valeur entre 0 (exclu) et 1 (inclus).
 function Capacity.valid(animal: any): boolean
 	local c = Capacity.of(animal)
-	return c ~= nil and Capacity.KINDS[c.Kind] == true and type(c.Value) == "number" and c.Value > 0 and c.Value <= 0.1
+	return c ~= nil and Capacity.KINDS[c.Kind] == true and type(c.Value) == "number" and c.Value > 0 and c.Value <= 1
 end
 
 -- Multiplicateur des pieces ramassees (1 si l'espece n'a pas ce type).

@@ -54,8 +54,17 @@ function Rules.jumpHeight(t: number, duration: number, peak: number): number
 	return peak * 4 * u * (1 - u)
 end
 
+-- Valeur d'une capacite de l'espece (0 si l'espece n'a pas ce type). Source unique : AnimalConfig.Capacity.
+function Rules.capacityValue(animal, kind: string): number
+	local c = animal and animal.Capacity
+	if type(c) == "table" and c.Kind == kind and type(c.Value) == "number" then
+		return c.Value
+	end
+	return 0
+end
+
 function Rules.jumpPeak(animal, cfg): number
-	return cfg.JumpHeight * (animal.JumpMult or 1)
+	return cfg.JumpHeight * (1 + Rules.capacityValue(animal, "JumpBonus"))
 end
 
 local function planarDistance(ax: number, az: number, bx: number, bz: number): number
@@ -128,9 +137,13 @@ function Rules.obstacleHit(px: number, pz: number, py: number, o, cfg): boolean
 end
 
 -- Issue d'un contact : "break" (pouvoir destruction), sinon "crash".
-function Rules.resolveObstacle(o, animal): string
+-- roll dans [0, 1) : chance de casse (BreakChance). Sans capacite de casse, l'espece casse toujours (Breaks).
+function Rules.resolveObstacle(o, animal, roll: number?): string
 	if o.Breakable and animal.Breaks then
-		return "break"
+		local chance = Rules.capacityValue(animal, "BreakChance")
+		if chance <= 0 or (roll or 0) < chance then
+			return "break"
+		end
 	end
 	return "crash"
 end

@@ -1,5 +1,8 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
 
+## Étapes 2 à 4 du cahier (2026-12-05) — code fait, non testé dans Studio
+Étape 2 : saut entre animaux existant, inchangé. Étape 3 : comportements Flee (zèbre), Charge (rhinocéros), capacités appliquées. Étape 4 : catalogue dans AnimalConfig (8 espèces), valeurs de la proposition. Lion et revenu zoo par espèce en attente.
+
 ## Étape 1 du cahier de progression : course et lasso — fermeture
 Vérifié par les tests (Lune et banc d'essai) : saut-lasso (trajectoire, ciblage, maintien, grâce, chute), canon de départ, collisions, obstacles, boss, coffres et capacités, sauvegarde et fusion, reprise après déconnexion.
 À valider dans Studio avant de fermer : sensation du saut et du tir, lisibilité du cercle et de la corde, distance de saut, durée du maintien, chute après un lasso raté.

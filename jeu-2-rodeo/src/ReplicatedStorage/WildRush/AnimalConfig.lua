@@ -1,5 +1,8 @@
--- Valeurs par espece (seul endroit ou elles vivent). Color = { r, g, b } (0-255, pas de Color3 : testable sous Lune).
--- RideHeight : hauteur du dos (place du cavalier). Champs optionnels : JumpMult (defaut 1), AngerRateMult (defaut 1), Breaks (detruit les obstacles Breakable).
+-- Valeurs par espece : UNE seule configuration (catalogue de la gestion, 2026-12-05, valeurs a valider par l'utilisateur).
+-- Color = { r, g, b } (0-255). Capture = difficulte de capture 1 a 5 (TameTime). ZooIncome = pieces/min au zoo (zoo en pause).
+-- Capacity = { Kind, Value, Label } : types CoinBonus, ChestChance, TradeBonus, LateralSpeed, JumpBonus, BreakChance, WaterSafe, SprintBurst.
+-- Behavior : Graze (paisible), Flee (fuit le cavalier), Charge (charge vers le cavalier). Wander : oscillation (Amp, Freq).
+-- RideHeight : hauteur du dos. AngerRateMult (defaut 1), Breaks (detruit les obstacles Breakable, selon BreakChance).
 local AnimalConfig = {}
 
 AnimalConfig.StartingAnimal = "Buffalo"
@@ -11,13 +14,15 @@ AnimalConfig.Animals = {
 		Rarity = "Common",
 		Speed = 38,
 		AngerTime = 12,
-		TameTime = 3,
+		TameTime = 2,
+		ZooIncome = 2,
 		Color = { 105, 78, 55 },
 		Reward = 25,
 		Power = "Resistance",
-		Capacity = { Kind = "CoinBonus", Value = 0.03, Label = "+3 % de pièces ramassées" },
-		Wander = { Amp = 3, Freq = 0.8 },
 		RideHeight = 5.4,
+		Capacity = { Kind = "CoinBonus", Value = 0.03, Label = "+3 % de pièces ramassées pendant l'exploration" },
+		Behavior = "Graze",
+		Wander = { Amp = 3, Freq = 0.8 },
 		AngerRateMult = 0.75,
 		Breaks = false,
 	},
@@ -28,13 +33,15 @@ AnimalConfig.Animals = {
 		Rarity = "Common",
 		Speed = 48,
 		AngerTime = 9,
-		TameTime = 3,
+		TameTime = 2,
+		ZooIncome = 2,
 		Color = { 235, 235, 225 },
 		Reward = 30,
 		Power = "Sprint",
-		Capacity = { Kind = "ChestChance", Value = 0.05, Label = "5 % de chance de coffre en fin de course" },
-		Wander = { Amp = 5, Freq = 1.4 },
 		RideHeight = 5.2,
+		Capacity = { Kind = "LateralSpeed", Value = 0.10, Label = "+10 % de vitesse latérale" },
+		Behavior = "Flee",
+		Wander = { Amp = 5, Freq = 1.4 },
 	},
 
 	Elephant = {
@@ -43,13 +50,15 @@ AnimalConfig.Animals = {
 		Rarity = "Rare",
 		Speed = 30,
 		AngerTime = 16,
-		TameTime = 5,
+		TameTime = 4,
+		ZooIncome = 8,
 		Color = { 115, 115, 115 },
 		Reward = 75,
 		Power = "Destruction",
-		Capacity = { Kind = "TradeBonus", Value = 0.05, Label = "+5 % de revenus du zoo" },
-		Wander = { Amp = 2, Freq = 0.4 },
 		RideHeight = 7.6,
+		Capacity = { Kind = "BreakChance", Value = 0.50, Label = "casse 1 obstacle sur 2" },
+		Behavior = "Graze",
+		Wander = { Amp = 2, Freq = 0.4 },
 		Breaks = true,
 	},
 
@@ -59,14 +68,15 @@ AnimalConfig.Animals = {
 		Rarity = "Rare",
 		Speed = 40,
 		AngerTime = 13,
-		TameTime = 4,
+		TameTime = 3,
+		ZooIncome = 4,
 		Color = { 210, 155, 65 },
 		Reward = 65,
 		Power = "Jump",
-		Capacity = { Kind = "CoinBonus", Value = 0.02, Label = "+2 % de pièces ramassées" },
-		Wander = { Amp = 4, Freq = 0.6 },
 		RideHeight = 8,
-		JumpMult = 1.5,
+		Capacity = { Kind = "JumpBonus", Value = 0.30, Label = "saut ×1,3" },
+		Behavior = "Graze",
+		Wander = { Amp = 4, Freq = 0.6 },
 	},
 
 	Gorilla = {
@@ -75,13 +85,15 @@ AnimalConfig.Animals = {
 		Rarity = "Common",
 		Speed = 38,
 		AngerTime = 14,
-		TameTime = 4,
+		TameTime = 2,
+		ZooIncome = 3,
 		Color = { 55, 55, 55 },
 		Reward = 40,
 		Power = "Strength",
-		Capacity = { Kind = "ChestChance", Value = 0.03, Label = "3 % de chance de coffre en fin de course" },
-		Wander = { Amp = 2.5, Freq = 0.7 },
 		RideHeight = 7,
+		Capacity = { Kind = "BreakChance", Value = 0.50, Label = "casse 1 obstacle sur 2 (force)" },
+		Behavior = "Graze",
+		Wander = { Amp = 2.5, Freq = 0.7 },
 		Breaks = true,
 	},
 
@@ -91,13 +103,15 @@ AnimalConfig.Animals = {
 		Rarity = "Common",
 		Speed = 36,
 		AngerTime = 13,
-		TameTime = 4,
+		TameTime = 2,
+		ZooIncome = 3,
 		Color = { 65, 110, 65 },
 		Reward = 45,
 		Power = "Water",
-		Capacity = { Kind = "TradeBonus", Value = 0.03, Label = "+3 % de revenus du zoo" },
-		Wander = { Amp = 1.5, Freq = 0.3 },
 		RideHeight = 3.6,
+		Capacity = { Kind = "WaterSafe", Value = 1, Label = "traverse l'eau sans chute" },
+		Behavior = "Graze",
+		Wander = { Amp = 1.5, Freq = 0.3 },
 	},
 
 	Tiger = {
@@ -106,14 +120,15 @@ AnimalConfig.Animals = {
 		Rarity = "Rare",
 		Speed = 55,
 		AngerTime = 10,
-		TameTime = 5,
+		TameTime = 4,
+		ZooIncome = 9,
 		Color = { 220, 125, 35 },
 		Reward = 90,
 		Power = "Sprint",
-		Capacity = { Kind = "CoinBonus", Value = 0.05, Label = "+5 % de pièces ramassées" },
-		Wander = { Amp = 6, Freq = 1.6 },
 		RideHeight = 5.2,
-		JumpMult = 1.25,
+		Capacity = { Kind = "SprintBurst", Value = 0.30, Label = "+30 % de vitesse pendant 3 s" },
+		Behavior = "Graze",
+		Wander = { Amp = 6, Freq = 1.6 },
 	},
 
 	Rhino = {
@@ -122,15 +137,18 @@ AnimalConfig.Animals = {
 		Rarity = "Rare",
 		Speed = 42,
 		AngerTime = 15,
-		TameTime = 5,
+		TameTime = 4,
+		ZooIncome = 9,
 		Color = { 105, 105, 100 },
 		Reward = 85,
 		Power = "Charge",
-		Capacity = { Kind = "ChestChance", Value = 0.02, Label = "2 % de chance de coffre en fin de course" },
-		Wander = { Amp = 2, Freq = 0.5 },
 		RideHeight = 6.2,
+		Capacity = { Kind = "BreakChance", Value = 0.50, Label = "charge : casse 1 obstacle sur 2" },
+		Behavior = "Charge",
+		Wander = { Amp = 2, Freq = 0.5 },
 		Breaks = true,
 	},
+
 }
 
 return AnimalConfig

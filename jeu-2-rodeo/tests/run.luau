@@ -111,7 +111,7 @@ do
 	check("saut: sommet", near(Rules.jumpHeight(0.35, 0.7, 7), 7))
 	check("saut: fin", Rules.jumpHeight(0.7, 0.7, 7) == 0 and Rules.jumpHeight(2, 0.7, 7) == 0)
 	check("saut: symetrique", near(Rules.jumpHeight(0.2, 0.7, 7), Rules.jumpHeight(0.5, 0.7, 7)))
-	check("saut: pic = JumpHeight x JumpMult", near(Rules.jumpPeak(animals.Tiger, cfg), cfg.JumpHeight * 1.25))
+	check("saut: pic = JumpHeight x (1 + JumpBonus) (girafe x1,3)", near(Rules.jumpPeak(animals.Giraffe, cfg), cfg.JumpHeight * 1.3))
 	-- le saut franchit tous les obstacles franchissables, jamais les hauts
 	for _, kinds in pairs(cfg.Obstacles) do
 		for kname, k in pairs(kinds) do
