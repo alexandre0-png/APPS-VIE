@@ -295,7 +295,7 @@ function Progress.levelInfo(player)
 	local objectives = {}
 	for _, o in ipairs(level.Objectives) do
 		local have = st[o.Kind] or 0
-		table.insert(objectives, { Kind = o.Kind, Target = o.Target, Have = math.min(have, o.Target), Done = have >= o.Target })
+		table.insert(objectives, { Kind = o.Kind, Target = o.Target, Have = math.min(have, o.Target), Done = have >= o.Target, Stars = Levels.stars(have, o.Target) })
 	end
 	return { Id = level.Id, Name = level.Name, Done = Levels.levelDone(level, st), Objectives = objectives }
 end

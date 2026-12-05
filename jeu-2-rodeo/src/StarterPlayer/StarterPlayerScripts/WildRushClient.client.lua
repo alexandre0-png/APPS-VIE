@@ -208,6 +208,17 @@ local mapButton = createButton(
 	Color3.fromRGB(45, 110, 150)
 )
 
+local questShown = false
+local questBoard = Instance.new("Frame")
+questBoard.Name = "QuestBoard"
+questBoard.Position = UDim2.new(0.2, 0, 0.3, 0)
+questBoard.Size = UDim2.new(0.6, 0, 0.24, 0)
+questBoard.BackgroundColor3 = Color3.fromRGB(28, 32, 28)
+questBoard.BackgroundTransparency = 0.05
+questBoard.Visible = false
+questBoard.Parent = gui
+round(questBoard, 14)
+
 local hubViewButton = createButton(
 	"HubView",
 	"VUE HAUT",
@@ -276,8 +287,48 @@ local STATE_COLOR = {
 	current = Color3.fromRGB(225, 185, 45),
 	locked = Color3.fromRGB(85, 85, 85),
 }
-local STATE_TEXT = { done = "FINI", current = "EN COURS", locked = "VERROUILLÉ" }
 local KIND_NAME = { Explorations = "Explorations", Captures = "Captures", Species = "Espèces", Rides = "Chevauchées", Boss = "Boss" }
+local function starText(n)
+	return string.rep("★", n) .. string.rep("☆", 3 - n)
+end
+
+-- Panneau de quetes : objectifs du niveau courant avec leurs etoiles (fin de course).
+local function renderQuests()
+	for _, child in ipairs(questBoard:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	questBoard.Visible = questShown and lastProgress ~= nil and lastProgress.Level ~= nil
+	local level = lastProgress and lastProgress.Level
+	if not level then
+		return
+	end
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(0.9, 0, 0.22, 0)
+	title.Position = UDim2.new(0.05, 0, 0.04, 0)
+	title.BackgroundTransparency = 1
+	title.TextColor3 = Color3.new(1, 1, 1)
+	title.TextScaled = true
+	title.Font = Enum.Font.GothamBold
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Text = string.format("QUÊTES : NIVEAU %d %s", level.Id, level.Done and "(FINI)" or "")
+	title.Parent = questBoard
+	for i, o in ipairs(level.Objectives) do
+		local line = Instance.new("TextLabel")
+		line.Size = UDim2.new(0.9, 0, 0.2, 0)
+		line.Position = UDim2.new(0.05, 0, 0.3 + (i - 1) * 0.28, 0)
+		line.BackgroundTransparency = 1
+		line.TextColor3 = o.Done and Color3.fromRGB(120, 220, 130) or Color3.fromRGB(230, 230, 230)
+		line.TextScaled = true
+		line.Font = Enum.Font.Gotham
+		line.TextXAlignment = Enum.TextXAlignment.Left
+		line.Text = string.format("%s   %s   %d/%d", KIND_NAME[o.Kind] or o.Kind, starText(o.Stars or 0), o.Have, o.Target)
+		line.Parent = questBoard
+	end
+end
+
+local STATE_TEXT = { done = "FINI", current = "EN COURS", locked = "VERROUILLÉ" }
 
 local function clearList()
 	for _, child in ipairs(list:GetChildren()) do
@@ -354,7 +405,7 @@ local function addNode(order, node)
 	title.Parent = row
 	local parts = {}
 	for _, o in ipairs(node.Objectives or {}) do
-		table.insert(parts, string.format("%s %d/%d%s", KIND_NAME[o.Kind] or o.Kind, o.Have, o.Target, o.Done and " ✔" or ""))
+		table.insert(parts, string.format("%s %s %d/%d", KIND_NAME[o.Kind] or o.Kind, starText(o.Stars or 0), o.Have, o.Target))
 	end
 	local goals = Instance.new("TextLabel")
 	goals.Size = UDim2.new(0.84, 0, 0.4, 0)
@@ -726,6 +777,9 @@ local function onRunEnded(data)
 	collectionButton.Visible = true
 	bossButton.Visible = true
 	playSound("Crash")
+	questShown = true
+	ProgressRequestRemote:FireServer()
+	renderQuests()
 	playButton.Text = "REJOUER"
 	local why = "FIN DE COURSE"
 	if data.Reason == "AnimalAngry" then
@@ -769,6 +823,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		if panelMode then
 			renderPanel()
 		end
+		renderQuests()
 	elseif action == "MissionsDone" then
 		playSound("Mission")
 		messageLabel.Text = "MISSION TERMINÉE ! OUVRE MISSIONS POUR RÉCLAMER"
@@ -790,6 +845,8 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		hubMode = false
 		hubViewButton.Visible = false
 		active = true
+		questShown = false
+		questBoard.Visible = false
 		closePanel()
 		zooButton.Visible = false
 		missionsButton.Visible = false

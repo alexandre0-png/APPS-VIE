@@ -44,6 +44,17 @@ check("niveau 5 : boss requis", not Levels.levelDone(island.Levels[5], Levels.st
 check("tout termine : dernier niveau", Levels.current(island, Levels.stats({ Explorations = 99, Captures = 99, Species = { "A","B","C","D","E","F","G","H","I","J","K","L" }, BestRides = 9, Bosses = 1 })).Id == 5)
 
 -- entrees hostiles
+-- Etoiles (affichage) : 0 / 1 / 2 / 3 selon le tiers atteint
+do
+	check("etoiles : 0 au depart", Levels.stars(0, 6) == 0)
+	check("etoiles : 1 au tiers", Levels.stars(2, 6) == 1)
+	check("etoiles : 2 aux deux tiers", Levels.stars(4, 6) == 2)
+	check("etoiles : 3 a la cible, bornees", Levels.stars(6, 6) == 3 and Levels.stars(99, 6) == 3)
+	check("etoiles : cible nulle = 3", Levels.stars(0, 0) == 3)
+	local pS = Levels.path(island, Levels.stats({ Explorations = 4, Captures = 1 }))
+	check("carte : etoiles dans les objectifs", pS[1].Objectives[1].Stars == 3 and pS[1].Objectives[2].Stars == 1)
+end
+
 -- Carte : chemin de niveaux
 do
 	local p0 = Levels.path(island, Levels.stats({}))

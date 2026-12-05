@@ -95,6 +95,22 @@ function Levels.levelDone(level: any, st: any): boolean
 	return true
 end
 
+-- Etoiles d'un objectif (0 a 3), affichage seulement : 1 au tiers de la cible, 2 aux deux tiers, 3 quand elle est atteinte.
+function Levels.stars(have: number, target: number): number
+	if target <= 0 then
+		return 3
+	end
+	local f = math.min(have, target) / target
+	if f >= 1 then
+		return 3
+	elseif f >= 2 / 3 then
+		return 2
+	elseif f >= 1 / 3 then
+		return 1
+	end
+	return 0
+end
+
 -- Chemin de niveaux pour la carte : etat "done" / "current" / "locked" (un seul "current" : le premier non termine).
 function Levels.path(island: any, st: any)
 	local out = {}
@@ -110,7 +126,7 @@ function Levels.path(island: any, st: any)
 		local objectives = {}
 		for _, o in ipairs(level.Objectives) do
 			local have = st[o.Kind] or 0
-			table.insert(objectives, { Kind = o.Kind, Target = o.Target, Have = math.min(have, o.Target), Done = have >= o.Target })
+			table.insert(objectives, { Kind = o.Kind, Target = o.Target, Have = math.min(have, o.Target), Done = have >= o.Target, Stars = Levels.stars(have, o.Target) })
 		end
 		table.insert(out, { Id = level.Id, Name = level.Name, State = state, Objectives = objectives })
 	end
