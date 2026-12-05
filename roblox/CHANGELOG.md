@@ -10,6 +10,14 @@ Citation : « Plus les pets sont rares, plus ils rapportent de pièces, plus ils
 2. **Force en combat** : `Battle.STATS[r]`, puissance pv + 3 x attaque + 2 x vitesse strictement croissante, x1,25 au moins ; profils tank / attaquant / rapide / équilibré, écart de 8 à 15 % dans une rareté, le plus fort d'une rareté sous le plus faible de la suivante. Tests « Règle (2) ». Rien d'achetable ne touche ces stats.
 3. **Pièces contre Robux** : tout article payable aux deux est plus cher et plus long en pièces : pour le débutant, temps de gain en pièces entre 4 et 12 fois le « temps Robux » (prix en R$ x `Config.PRICING_REF.secondsPerRobux`, taux du Sac de pièces : 20 min de revenu pour 99 R$ = 12,1 s par R$) ; jamais inatteignable. Les œufs Secret (1 499 R$), Exclusif (3 499 R$) et Divin (6 999 R$) sont vendus en Robux à prix fixe et rareté FIXE, contenu affiché, `random = true`, masqués et refusés si PolicyService restreint ; aucun avantage de combat acheté. Tests « Règle (3) ».
 
+## MOBS 4 : style des replis de créatures, blocs lisses (2026-12-05)
+**Rien n'a été vu dans Studio.**
+- **Décision « bloc arrondi »** : Roblox n'a pas de bloc à arêtes arrondies sans maillage ; au plus simple, les replis utilisent des `Part` bloc SmoothPlastic à surfaces lisses (Smooth), couleur plate, une pièce par membre. Les vrais biseaux restent l'affaire des modèles Blender (bevel 0,1 à 0,2). **Yeux en blocs** aussi (petits blocs plats sombres) : AUCUNE sphère dans les replis de créatures (pets du monde, créatures de combat, gardiens, chevalier).
+- `BattleScene.buildPuppet` (repli procédural) : corps, tête, 2 yeux, 2 oreilles (rondes / pointues / longues / tombantes), queue ou bec, 2 pieds = 10 instances au plus (coût déclaré `COST.puppet = 13` inchangé, donc plan et plafond 220 inchangés) ; pieds posés sur le socle.
+- `Builder.pet` (repli procédural du monde) : mêmes pièces aux mêmes places, mêmes noms (visage animé par `Animations.client` : yeux, paupières, bouche, reflets), en blocs ; carapace, crinière, têtes, segments, bout d'antenne en blocs ; nombre de Parts inchangé (<= 60). L'auréole reste volontairement détachée (aura).
+- Hors périmètre (pas des créatures de combat) et inchangés : Mère Poule, PNJ humanoïdes, vendeurs, décor.
+- Tests (`tests/mobs.luau`, « Mobs 4 ») : 18 espèces en combat et 78 x 3 tailles au monde : aucune sphère, aucune pièce flottante, membres présents, visage conservé, budgets.
+
 ## MOBS 3 : chevalier, silhouette de repli (2026-12-04)
 **Rien n'a été vu dans Studio.**
 - `Builder.KNIGHT_SHAPE` + `Builder.knightModel()` : jambes, ceinture, tronc, bras, casque à visière et plume rouge, bouclier jaune, lance (hampe en bois + pointe), 12 blocs lisses à couleur plate (palette de BLENDER_REQUESTS), aucune sphère, ~4,8 studs lance comprise, pivot aux pieds, dans l'emprise du pilote.

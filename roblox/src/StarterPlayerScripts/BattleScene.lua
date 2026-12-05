@@ -370,7 +370,7 @@ function BattleScene.create(o)
 			end
 		end
 
-		---------------------------------------------------------------- créatures procédurales (corps, yeux, oreilles, queue ou bec : 7 instances)
+		---------------------------------------------------------------- créatures procédurales (blocs lisses : corps, pieds, tête, yeux, oreilles, queue ou bec : 10 instances au plus)
 		function S.faceCF(side, y) -- position du pivot (centre du corps, hauteur y) et regard vers l'autre socle
 			local sc = S.sc
 			local me, foe = sc.me, sc.foe
@@ -464,37 +464,42 @@ function BattleScene.create(o)
 			local before = S.used
 			local model = make("Model", { Name = "Puppet" .. side }, vp)
 			local col = def.color
-			local function ball(nm, ox, oy, oz, d, c)
-				return make("Part", { Name = nm, Shape = Enum.PartType.Ball, Size = Vector3.new(d, d, d), Anchored = true, CanCollide = false, Color = c, Material = Enum.Material.SmoothPlastic, CFrame = CFrame.new(ox, oy, oz) }, model)
-			end
+			-- mobs étape 4 : blocs lisses à couleur plate, une pièce par membre (corps, tête, 2 yeux, 2 oreilles, queue ou bec, 2 pieds), aucune sphère
 			local function block(nm, ox, oy, oz, sx, sy, sz2, c, rotZ)
-				return make("Part", { Name = nm, Size = Vector3.new(sx, sy, sz2), Anchored = true, CanCollide = false, Color = c, Material = Enum.Material.SmoothPlastic, CFrame = CFrame.new(ox, oy, oz) * CFrame.Angles(0, 0, rotZ or 0) }, model)
+				return make("Part", { Name = nm, Size = Vector3.new(sx, sy, sz2), Anchored = true, CanCollide = false, Color = c, Material = Enum.Material.SmoothPlastic, TopSurface = Enum.SurfaceType.Smooth, BottomSurface = Enum.SurfaceType.Smooth, CFrame = CFrame.new(ox, oy, oz) * CFrame.Angles(0, 0, rotZ or 0) }, model)
 			end
 			local lift = 0.9 + R
-			local body = ball("Body", 0, 0, 0, 2 * R, col)
+			local body = block("Body", 0, 0, 0, 1.8 * R, 1.4 * R, 1.8 * R, col)
 			model.PrimaryPart = body
 			local dark = Color3.fromRGB(25, 25, 30)
-			ball("EyeL", -0.42 * R, 0.25 * R, -0.86 * R, 0.36 * R, dark)
-			ball("EyeR", 0.42 * R, 0.25 * R, -0.86 * R, 0.36 * R, dark)
+			local foot = col
+			pcall(function() -- pieds un peu plus sombres (couleur de l'espèce si Lerp indisponible)
+				foot = col:Lerp(dark, 0.25)
+			end)
+			block("FootL", -0.5 * R, -0.85 * R, -0.2 * R, 0.5 * R, 0.3 * R, 0.6 * R, foot)
+			block("FootR", 0.5 * R, -0.85 * R, -0.2 * R, 0.5 * R, 0.3 * R, 0.6 * R, foot)
+			block("Head", 0, 1.15 * R, -0.35 * R, 1.4 * R, 1.1 * R, 1.2 * R, col)
+			block("EyeL", -0.32 * R, 1.25 * R, -0.98 * R, 0.26 * R, 0.3 * R, 0.08 * R, dark)
+			block("EyeR", 0.32 * R, 1.25 * R, -0.98 * R, 0.26 * R, 0.3 * R, 0.08 * R, dark)
 			local ears = def.ears or "round"
 			if ears == "point" then
-				block("EarL", -0.55 * R, 1.0 * R, 0, 0.5 * R, 0.9 * R, 0.2 * R, col, math.rad(15))
-				block("EarR", 0.55 * R, 1.0 * R, 0, 0.5 * R, 0.9 * R, 0.2 * R, col, math.rad(-15))
+				block("EarL", -0.45 * R, 1.95 * R, -0.35 * R, 0.35 * R, 0.7 * R, 0.2 * R, col, math.rad(15))
+				block("EarR", 0.45 * R, 1.95 * R, -0.35 * R, 0.35 * R, 0.7 * R, 0.2 * R, col, math.rad(-15))
 			elseif ears == "long" then
-				block("EarL", -0.4 * R, 1.35 * R, 0, 0.35 * R, 1.4 * R, 0.2 * R, col, math.rad(8))
-				block("EarR", 0.4 * R, 1.35 * R, 0, 0.35 * R, 1.4 * R, 0.2 * R, col, math.rad(-8))
+				block("EarL", -0.38 * R, 2.2 * R, -0.35 * R, 0.3 * R, 1.2 * R, 0.2 * R, col, math.rad(8))
+				block("EarR", 0.38 * R, 2.2 * R, -0.35 * R, 0.3 * R, 1.2 * R, 0.2 * R, col, math.rad(-8))
 			elseif ears == "floppy" then
-				block("EarL", -0.95 * R, 0.55 * R, 0, 0.5 * R, 0.9 * R, 0.2 * R, col, math.rad(40))
-				block("EarR", 0.95 * R, 0.55 * R, 0, 0.5 * R, 0.9 * R, 0.2 * R, col, math.rad(-40))
+				block("EarL", -0.82 * R, 1.2 * R, -0.35 * R, 0.3 * R, 0.8 * R, 0.4 * R, col, math.rad(25))
+				block("EarR", 0.82 * R, 1.2 * R, -0.35 * R, 0.3 * R, 0.8 * R, 0.4 * R, col, math.rad(-25))
 			elseif ears ~= "none" then
-				ball("EarL", -0.7 * R, 0.85 * R, 0, 0.5 * R, col)
-				ball("EarR", 0.7 * R, 0.85 * R, 0, 0.5 * R, col)
+				block("EarL", -0.45 * R, 1.85 * R, -0.35 * R, 0.45 * R, 0.45 * R, 0.25 * R, col)
+				block("EarR", 0.45 * R, 1.85 * R, -0.35 * R, 0.45 * R, 0.45 * R, 0.25 * R, col)
 			end
 			local extra = def.extra or "none"
 			if extra == "beak" then
-				block("Beak", 0, -0.05 * R, -1.05 * R, 0.4 * R, 0.25 * R, 0.5 * R, Color3.fromRGB(255, 160, 40), 0)
+				block("Beak", 0, 1.05 * R, -1.15 * R, 0.4 * R, 0.25 * R, 0.4 * R, Color3.fromRGB(255, 160, 40), 0)
 			elseif extra == "tail" then
-				ball("Tail", 0, -0.1 * R, 1.0 * R, 0.5 * R, col)
+				block("Tail", 0, 0.1 * R, 1.15 * R, 0.35 * R, 0.35 * R, 0.6 * R, col)
 			end
 			local base = S.faceCF(side, lift)
 			model:PivotTo(base)

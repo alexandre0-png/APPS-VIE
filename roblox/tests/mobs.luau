@@ -343,8 +343,9 @@ return function(env)
 	local SEnum = SRT.env.Enum
 	-- Analyse d'un modèle procédural : Parts visibles (Transparency < 1, hors anneau de vision), boîtes englobantes (élargies de `tol` pour les petites
 	-- rotations), pièces flottantes (non reliées à `root` par une chaîne de contacts), sphères, plus bas point, dimensions.
-	local function analyze(model, root, tol)
+	local function analyze(model, root, tol, skip)
 		tol = tol or 0.3
+		skip = skip or {}
 		local list, byName, balls = {}, {}, 0
 		for _, d in ipairs(model:GetDescendants()) do
 			if d:IsA("BasePart") and d.Name ~= "VisionRing" and (type(d.Transparency) ~= "number" or d.Transparency < 1) then
@@ -352,7 +353,7 @@ return function(env)
 				local e = { name = d.Name, x = c.X, y = c.Y, z = c.Z, sx = z.X, sy = z.Y, sz = z.Z, part = d }
 				list[#list + 1] = e
 				byName[d.Name] = e
-				if d.Shape == SEnum.PartType.Ball then
+				if d.Shape == SEnum.PartType.Ball or d.Shape == RT.env.Enum.PartType.Ball then
 					balls = balls + 1
 				end
 			end
@@ -378,7 +379,7 @@ return function(env)
 		end
 		local floating, minY, maxY, minZ, maxZ, names = {}, 1e9, -1e9, 1e9, -1e9, {}
 		for _, e in ipairs(list) do
-			if not seen[e.name] then
+			if not seen[e.name] and not skip[e.name] then
 				floating[#floating + 1] = e.name
 			end
 			minY, maxY = math.min(minY, e.y - e.sy / 2), math.max(maxY, e.y + e.sy / 2)
@@ -511,6 +512,88 @@ return function(env)
 		local sc = fs.readFile("roblox/src/ServerScriptService/Scenery.lua")
 		check("Pilote CastleKnight inchangé dans Scenery (3 x 6 x 3, sans collision)", string.find(sc, 'Name = "CastleKnight", Size = Vector3.new(3, 6, 3)', 1, true) ~= nil)
 		check("Aucune erreur serveur (étape 3)" .. (#SRT.errors == 0 and "" or (" : " .. tostring(SRT.errors[1]))), #SRT.errors == 0)
+	end
+
+	---------------------------------------------------------------- 6. Étape 4 : style des replis de créatures (blocs lisses, aucune sphère)
+	suite("Mobs 4 : replis des créatures en blocs lisses à couleur plate (combat et monde), aucune sphère, une pièce par membre, budgets tenus")
+	do
+		-- combat : créature procédurale de chaque espèce (aucun modèle publié)
+		local okC, whyC, maxInst = true, "", 0
+		local earsSeen = {}
+		for i = 1, #Config.PETS do
+			local gui = newGui()
+			local sc = create(gui, Battle.new(500 + i, team({ i }), team({ i })), RT.instance("Folder", "PetModels"))
+			local pz = sc and findAll(gui, "Puppet1")[1]
+			if not pz then
+				okC, whyC = false, whyC .. " #" .. i .. " absent"
+			else
+				local a = analyze(pz, "Body", 0.05)
+				maxInst = math.max(maxInst, #pz:GetDescendants() + 1)
+				earsSeen[Config.PETS[i].ears or "round"] = true
+				if a.balls > 0 then
+					okC, whyC = false, whyC .. " #" .. i .. " sphère"
+				end
+				if #a.floating > 0 then
+					okC, whyC = false, whyC .. " #" .. i .. " flottant " .. table.concat(a.floating, "/")
+				end
+				if not (a.byName.Head and a.byName.FootL and a.byName.FootR and a.byName.EyeL and a.byName.EyeR) then
+					okC, whyC = false, whyC .. " #" .. i .. " membre manquant"
+				end
+				if math.abs(pz:GetPivot().Y - (0.9 + (a.byName.Body.sy / 1.4))) > 1e-6 or math.abs(a.minY + a.byName.Body.sy / 1.4) > 1e-6 then
+					okC, whyC = false, whyC .. " #" .. i .. " pieds"
+				end
+				sc.destroy()
+			end
+		end
+		check("Combat (" .. #Config.PETS .. " espèces) : aucune sphère, aucune pièce flottante, tête / 2 yeux / 2 pieds en blocs, pieds posés sur le socle" .. whyC, okC)
+		check("Combat : une créature procédurale = " .. maxInst .. " instances <= coût déclaré BattleLayout.COST.puppet (" .. L.COST.puppet .. ", inchangé)", maxInst <= L.COST.puppet and L.COST.puppet == 13)
+		check("Combat : les formes d'oreilles des espèces sont couvertes (rondes, pointues, longues, tombantes)", earsSeen.round and earsSeen.point and earsSeen.long and earsSeen.floppy)
+		local srcBS = fs.readFile("roblox/src/StarterPlayerScripts/BattleScene.lua")
+		check("BattleScene : plus aucune sphère dans le code de la créature (Enum.PartType.Ball absent)", string.find(srcBS, "PartType.Ball", 1, true) == nil)
+		-- monde : Builder.pet en repli procédural (78 espèces, 3 tailles, mutations)
+		local cfg, B = T.S.cfg, T.S.Builder
+		local was = cfg.Assets.Enabled
+		cfg.Assets.Enabled = false
+		local okW, whyW, maxP = true, "", 0
+		for i = 1, #cfg.PETS do
+			for _, sz in ipairs({ 1, 3, 5 }) do
+				local okP, m = pcall(B.pet, i, sz, sz == 3 and 4 or 1)
+				if not okP or not m then
+					okW, whyW = false, whyW .. " #" .. i .. " erreur"
+				else
+					local a = analyze(m, "Body", 0.05, { PetHalo = true })
+					local n = 0
+					for _, d in ipairs(m:GetDescendants()) do
+						if d:IsA("BasePart") then
+							n = n + 1
+						end
+					end
+					maxP = math.max(maxP, n)
+					if a.balls > 0 then
+						okW, whyW = false, whyW .. " #" .. i .. " sphère"
+					end
+					if #a.floating > 0 then
+						okW, whyW = false, whyW .. " #" .. i .. " flottant " .. table.concat(a.floating, "/")
+					end
+					for _, nm in ipairs({ "EyeL", "EyeR", "LidL", "LidR", "Mouth", "ShineL", "ShineR" }) do
+						if not m:FindFirstChild(nm) then
+							okW, whyW = false, whyW .. " #" .. i .. " " .. nm
+						end
+					end
+				end
+			end
+		end
+		cfg.Assets.Enabled = was
+		check("Monde (Builder.pet, " .. #cfg.PETS .. " espèces x 3 tailles) : aucune sphère, aucune pièce flottante (l'auréole est une aura volontairement détachée), visage animé conservé (yeux, paupières, bouche, reflets)" .. whyW, okW)
+		check("Monde : au plus " .. maxP .. " Parts par pet procédural (<= 60, plafond inchangé ; même nombre de pièces qu'avant, formes seulement)", maxP <= 60)
+		check("Builder.pet : plus de « ball(» dans la fonction du pet", (function()
+			local src = fs.readFile("roblox/src/ServerScriptService/Builder.lua")
+			local a0 = string.find(src, "function Builder.pet(", 1, true)
+			local a1 = string.find(src, "---------------------------------------------------------------- Gardien", a0, true)
+			local body = string.sub(src, a0, a1)
+			return string.find(body, "ball(", 1, true) == nil and string.find(body, "PartType.Ball", 1, true) == nil
+		end)())
+		check("Aucune erreur serveur (étape 4)" .. (#SRT.errors == 0 and "" or (" : " .. tostring(SRT.errors[1]))), #SRT.errors == 0)
 	end
 
 	T.SRT = SRT

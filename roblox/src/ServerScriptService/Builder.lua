@@ -476,46 +476,47 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 		bodyMat = Enum.Material.Neon
 	end
 
-	local body = ball({ Name = "Body", Size = Vector3.new(2 * R, 2 * R, 2 * R), CFrame = CFrame.new(0, 0, 0), Color = bodyColor, Material = bodyMat }, model)
+	-- mobs étape 4 : blocs lisses à couleur plate, une pièce par membre, AUCUNE sphère (yeux, paupières, reflets, joues compris : petits blocs plats)
+	local body = part({ Name = "Body", CanCollide = false, Size = Vector3.new(2 * R, 1.8 * R, 1.9 * R), CFrame = CFrame.new(0, 0, 0), Color = bodyColor, Material = bodyMat }, model)
 	model.PrimaryPart = body
 	local dark = Color3.fromRGB(25, 25, 30)
 
-	local function addBall(name, off, sz, col, mat)
-		return ball({ Name = name, Size = Vector3.new(sz, sz, sz), CFrame = CFrame.new(off), Color = col, Material = mat or Enum.Material.SmoothPlastic }, model)
-	end
 	local function addBlock(name, off, sz, col, rotZ, mat)
 		return part({ Name = name, CanCollide = false, Size = sz, CFrame = CFrame.new(off) * CFrame.Angles(0, 0, rotZ or 0), Color = col, Material = mat or Enum.Material.SmoothPlastic }, model)
 	end
+	local function addCube(name, off, sz, col, mat) -- ancien « addBall » : même place, même taille, en bloc
+		return addBlock(name, off, Vector3.new(sz, sz, sz), col, 0, mat)
+	end
 
-	-- yeux
-	addBall("EyeL", Vector3.new(-0.42 * R, 0.25 * R, -0.86 * R), 0.36 * R, dark)
-	addBall("EyeR", Vector3.new(0.42 * R, 0.25 * R, -0.86 * R), 0.36 * R, dark)
+	-- yeux (face avant du corps en z = -0,95 R)
+	addBlock("EyeL", Vector3.new(-0.42 * R, 0.25 * R, -0.99 * R), Vector3.new(0.3 * R, 0.36 * R, 0.08 * R), dark)
+	addBlock("EyeR", Vector3.new(0.42 * R, 0.25 * R, -0.99 * R), Vector3.new(0.3 * R, 0.36 * R, 0.08 * R), dark)
 
 	-- paupières (invisibles, le client les affiche à chaque clignement) et bouche (animée côté client)
 	for _, side in ipairs({ { "LidL", -0.42 }, { "LidR", 0.42 } }) do
-		local lid = addBall(side[1], Vector3.new(side[2] * R, 0.25 * R, -0.88 * R), 0.42 * R, bodyColor)
+		local lid = addBlock(side[1], Vector3.new(side[2] * R, 0.25 * R, -1.0 * R), Vector3.new(0.36 * R, 0.42 * R, 0.08 * R), bodyColor)
 		lid.Transparency = 1
 	end
-	addBlock("Mouth", Vector3.new(0, -0.18 * R, -0.93 * R), Vector3.new(0.34 * R, 0.06 * R, 0.1 * R), dark)
+	addBlock("Mouth", Vector3.new(0, -0.18 * R, -0.97 * R), Vector3.new(0.34 * R, 0.06 * R, 0.06 * R), dark)
 
 	-- reflets dans les yeux, joues et pieds
-	addBall("ShineL", Vector3.new(-0.46 * R, 0.34 * R, -1.0 * R), 0.13 * R, Color3.new(1, 1, 1))
-	addBall("ShineR", Vector3.new(0.38 * R, 0.34 * R, -1.0 * R), 0.13 * R, Color3.new(1, 1, 1))
+	addBlock("ShineL", Vector3.new(-0.46 * R, 0.34 * R, -1.04 * R), Vector3.new(0.1 * R, 0.1 * R, 0.03 * R), Color3.new(1, 1, 1))
+	addBlock("ShineR", Vector3.new(0.38 * R, 0.34 * R, -1.04 * R), Vector3.new(0.1 * R, 0.1 * R, 0.03 * R), Color3.new(1, 1, 1))
 	if not Config.tierAtLeast(def.tier, "announce") then -- joues roses jusqu'à Épique
-		addBall("CheekL", Vector3.new(-0.72 * R, -0.05 * R, -0.68 * R), 0.26 * R, Color3.fromRGB(255, 150, 170))
-		addBall("CheekR", Vector3.new(0.72 * R, -0.05 * R, -0.68 * R), 0.26 * R, Color3.fromRGB(255, 150, 170))
+		addBlock("CheekL", Vector3.new(-0.72 * R, -0.05 * R, -0.97 * R), Vector3.new(0.24 * R, 0.14 * R, 0.06 * R), Color3.fromRGB(255, 150, 170))
+		addBlock("CheekR", Vector3.new(0.72 * R, -0.05 * R, -0.97 * R), Vector3.new(0.24 * R, 0.14 * R, 0.06 * R), Color3.fromRGB(255, 150, 170))
 	end
 	if def.extra ~= "tentacles" then
 		local footCol = bodyColor:Lerp(Color3.new(0, 0, 0), 0.25)
-		addBall("FootL", Vector3.new(-0.45 * R, -0.92 * R, -0.15 * R), 0.55 * R, footCol)
-		addBall("FootR", Vector3.new(0.45 * R, -0.92 * R, -0.15 * R), 0.55 * R, footCol)
+		addBlock("FootL", Vector3.new(-0.45 * R, -1.0 * R, -0.15 * R), Vector3.new(0.55 * R, 0.3 * R, 0.6 * R), footCol)
+		addBlock("FootR", Vector3.new(0.45 * R, -1.0 * R, -0.15 * R), Vector3.new(0.55 * R, 0.3 * R, 0.6 * R), footCol)
 	end
 
 	-- oreilles
 	local ears = def.ears
 	if ears == "round" then
-		addBall("EarL", Vector3.new(-0.62 * R, 0.95 * R, -0.05 * R), 0.62 * R, bodyColor)
-		addBall("EarR", Vector3.new(0.62 * R, 0.95 * R, -0.05 * R), 0.62 * R, bodyColor)
+		addBlock("EarL", Vector3.new(-0.62 * R, 1.1 * R, -0.05 * R), Vector3.new(0.55 * R, 0.55 * R, 0.3 * R), bodyColor)
+		addBlock("EarR", Vector3.new(0.62 * R, 1.1 * R, -0.05 * R), Vector3.new(0.55 * R, 0.55 * R, 0.3 * R), bodyColor)
 	elseif ears == "long" then
 		addBlock("EarL", Vector3.new(-0.4 * R, 1.5 * R, 0), Vector3.new(0.36 * R, 1.3 * R, 0.3 * R), bodyColor, 0.15)
 		addBlock("EarR", Vector3.new(0.4 * R, 1.5 * R, 0), Vector3.new(0.36 * R, 1.3 * R, 0.3 * R), bodyColor, -0.15)
@@ -533,12 +534,12 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	local accentMat = def.glow and Enum.Material.Neon or Enum.Material.SmoothPlastic
 	local function applyExtra(extra)
 		if extra == "beak" then
-			addBlock("Beak", Vector3.new(0, -0.05 * R, -1.0 * R), Vector3.new(0.5 * R, 0.3 * R, 0.5 * R), Color3.fromRGB(255, 150, 30))
+			addBlock("Beak", Vector3.new(0, -0.05 * R, -1.1 * R), Vector3.new(0.5 * R, 0.3 * R, 0.5 * R), Color3.fromRGB(255, 150, 30))
 		elseif extra == "tail" then
-			addBall("Tail", Vector3.new(0, -0.1 * R, 1.05 * R), 0.55 * R, bodyColor)
-		elseif extra == "mane" then
-			addBall("Mane", Vector3.new(0, 0, 0.3 * R), 2.5 * R, def.accent or Color3.fromRGB(150, 90, 30))
-			body.Size = Vector3.new(1.9 * R, 1.9 * R, 1.9 * R)
+			addBlock("Tail", Vector3.new(0, -0.1 * R, 1.15 * R), Vector3.new(0.45 * R, 0.45 * R, 0.55 * R), bodyColor)
+		elseif extra == "mane" then -- crinière : plaque derrière la tête, plus large que le corps
+			addBlock("Mane", Vector3.new(0, 0.1 * R, 0.55 * R), Vector3.new(2.5 * R, 2.3 * R, 0.6 * R), def.accent or Color3.fromRGB(150, 90, 30))
+			body.Size = Vector3.new(1.9 * R, 1.7 * R, 1.9 * R) -- profondeur inchangée : le visage reste collé au corps
 		elseif extra == "horn" then
 			addBlock("Horn", Vector3.new(0, 1.2 * R, -0.45 * R), Vector3.new(0.25 * R, 0.9 * R, 0.25 * R), def.accent or Color3.fromRGB(255, 215, 90), 0, def.accent and accentMat or Enum.Material.Neon)
 		elseif extra == "wings" then
@@ -555,9 +556,9 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 			lift = 1.8 * R
 		elseif extra == "antenna" then
 			addBlock("Ant", Vector3.new(0, 1.3 * R, 0), Vector3.new(0.12 * R, 0.8 * R, 0.12 * R), bodyColor)
-			addBall("AntTip", Vector3.new(0, 1.8 * R, 0), 0.35 * R, Color3.fromRGB(255, 80, 200), Enum.Material.Neon)
-		elseif extra == "shell" then -- carapace (tortue, escargot, coccinelle)
-			addBall("Shell", Vector3.new(0, 0.3 * R, 0.5 * R), 1.5 * R, accent)
+			addCube("AntTip", Vector3.new(0, 1.8 * R, 0), 0.3 * R, Color3.fromRGB(255, 80, 200), Enum.Material.Neon)
+		elseif extra == "shell" then -- carapace (tortue, escargot, coccinelle) : bloc sur le dos
+			addBlock("Shell", Vector3.new(0, 0.55 * R, 0.45 * R), Vector3.new(1.6 * R, 0.9 * R, 1.4 * R), accent)
 		elseif extra == "wings2" then -- deux paires d'ailes (phénix, oiseau-tonnerre, séraphin)
 			local wingCol = def.accent or bodyColor:Lerp(Color3.new(0, 0, 0), 0.25)
 			addBlock("WingL", Vector3.new(-1.1 * R, 0.5 * R, 0.3 * R), Vector3.new(0.15 * R, 1.1 * R, 1.3 * R), wingCol, 0.6, accentMat)
@@ -566,12 +567,12 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 			addBlock("WingR2", Vector3.new(1.0 * R, -0.2 * R, 0.5 * R), Vector3.new(0.12 * R, 0.8 * R, 1.0 * R), wingCol, -0.9, accentMat)
 		elseif extra == "heads3" then -- trois têtes (hydre, chimère) : deux têtes latérales avec leurs yeux
 			for i, sx in ipairs({ -1, 1 }) do
-				addBall("Head" .. (i + 1), Vector3.new(sx * 0.95 * R, 0.55 * R, -0.2 * R), 0.8 * R, bodyColor)
-				addBall("HeadEye" .. (i + 1), Vector3.new(sx * 0.95 * R, 0.7 * R, -0.58 * R), 0.2 * R, dark)
+				addCube("Head" .. (i + 1), Vector3.new(sx * 0.95 * R, 0.55 * R, -0.2 * R), 0.8 * R, bodyColor)
+				addBlock("HeadEye" .. (i + 1), Vector3.new(sx * 0.95 * R, 0.7 * R, -0.63 * R), Vector3.new(0.2 * R, 0.2 * R, 0.06 * R), dark)
 			end
 		elseif extra == "segments" then -- corps en segments (anguille, serpent, léviathan, dragon céleste, queues multiples)
 			for i, sz in ipairs({ 0.8, 0.6, 0.45 }) do
-				addBall("Seg" .. i, Vector3.new(0, (-0.15 - 0.05 * i) * R, (0.55 + 0.6 * i) * R), sz * R, i == 2 and accent or bodyColor, i == 2 and accentMat or nil)
+				addCube("Seg" .. i, Vector3.new(0, (-0.15 - 0.05 * i) * R, (0.55 + 0.55 * i) * R), sz * R, i == 2 and accent or bodyColor, i == 2 and accentMat or nil)
 			end
 		elseif extra == "crystals" then -- cristaux, piquants ou éclairs sur le dos
 			for i, o in ipairs({ { -0.4, 1.0, 0.35, 0.25 }, { 0.4, 1.0, 0.35, -0.25 }, { 0, 1.1, 0.75, 0 } }) do
@@ -580,7 +581,7 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 		elseif extra == "chains" then -- chaînes pendantes (démon enchaîné)
 			addBlock("ChainL", Vector3.new(-1.05 * R, -0.3 * R, 0), Vector3.new(0.14 * R, 1.0 * R, 0.14 * R), accent, 0.2, Enum.Material.Metal)
 			addBlock("ChainR", Vector3.new(1.05 * R, -0.3 * R, 0), Vector3.new(0.14 * R, 1.0 * R, 0.14 * R), accent, -0.2, Enum.Material.Metal)
-		elseif extra == "halo" then -- auréole / cercle lumineux au-dessus de la tête
+		elseif extra == "halo" then -- auréole / cercle lumineux au-dessus de la tête (volontairement détachée : aura)
 			addBlock("PetHalo", Vector3.new(0, (ears == "long" and 2.0 or 1.55) * R, 0), Vector3.new(1.3 * R, 0.1 * R, 1.3 * R), accent, 0, Enum.Material.Neon)
 		end
 	end

@@ -91,6 +91,7 @@ Base : lecture de `Builder.lua`, `Scenery.lua`, `Castle.lua`, `BattleScene.lua`,
 - **Créatures de combat** : le combat clone désormais le MÊME modèle Blender que le monde (copie légère publiée par le serveur dans `ReplicatedStorage.PetModels`, au plus 40 Parts, `Builder.exportPets`) ; repli procédural si absent, trop lourd ou hors budget. Le gabarit `combat.puppet` demandé plus bas n'est donc plus nécessaire tant que les modèles de pets tiennent sous 40 Parts.
 - **Gardiens** : le repli n'est plus le même animal trois fois : chien trapu (Gus), loup long (Mara), ours en armure (Zed), blocs lisses à couleur plate, aucune sphère (`Builder.GUARD_SHAPES`). Les demandes Blender des gardiens ci-dessous restent valables (vérifier le style des modèles livrés).
 - **Chevalier** : il a maintenant une silhouette de repli (tronc, casque à plume, bouclier, lance ; `Builder.knightModel`) : plus de bloc métallique nu. La retouche Blender demandée (blocs arrondis, plastique lisse) reste à faire.
+- **Style des replis** : tous les replis de créatures (pets du monde, créatures de combat, gardiens, chevalier) sont en blocs lisses à couleur plate, sans aucune sphère (yeux compris). Les biseaux arrondis ne sont possibles qu'avec des modèles (Blender).
 
 ### Inventaire factuel (comment chaque mob est construit aujourd'hui, au commit e0e97d6 ; voir l'état ci-dessus pour ce qui a changé)
 

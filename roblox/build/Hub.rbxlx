@@ -18550,7 +18550,7 @@ BattleLayout.COST = {
 	ground = 2, -- sol, anneau
 	pedestal = 2, -- socle de pierre, disque néon
 	beam = 1, -- colonne de lumière translucide (néon)
-	puppet = 13, -- créature procédurale : corps, tête, yeux, oreilles, queue, ombre, modèle
+	puppet = 13, -- créature procédurale (blocs, mobs étape 4) : modèle + corps, tête, 2 yeux, 2 oreilles, queue ou bec, 2 pieds = 10 (marge 3)
 	pillar = 1,
 	popup = 1, -- nombre flottant ou message de type (une étiquette), au plus MAX_POPUPS simultanés
 	queue = 11, -- ordre du tour : étiquette + 3 pastilles (cadre, coin, emoji)
