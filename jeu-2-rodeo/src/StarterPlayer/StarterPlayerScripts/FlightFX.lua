@@ -45,6 +45,11 @@ function FlightFX.new(player)
 	for i = 1, LOOP_PARTS do
 		self.LoopParts[i] = neonPart("Loop" .. i, Vector3.new(0.3, 0.3, 0.9), YELLOW)
 	end
+	-- anneau au sol sous la cible du lasso (disque plat, axe Y)
+	self.Ring = neonPart("TargetRing", Vector3.new(0.2, 7, 7), YELLOW)
+	self.Ring.Shape = Enum.PartType.Cylinder
+	self.Ring.Transparency = 0.45
+	self.BestGround = nil
 	self.Rope = nil -- { T0, Duration, Target }
 	self.Highlights = {} -- [model] = Highlight
 	self.Refresh = 0
@@ -86,6 +91,7 @@ end
 function FlightFX:End(burstPos)
 	self.Active = false
 	self.Rope = nil
+	self.Ring.Parent = nil
 	setVisible(self.Dashes, self.Folder, false)
 	setVisible(self.LoopParts, self.Folder, false)
 	setVisible(self.RopeParts, self.Folder, false)
@@ -154,6 +160,16 @@ function FlightFX:RefreshTargets(center)
 		highlight.FillTransparency = primary and 0.25 or 0.65
 		highlight.OutlineColor = Color3.new(1, 1, 1)
 	end
+	self.BestGround = nil
+	if best then
+		-- sol sous la cible : rayon vers le bas, sans les animaux ni les effets
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { best, self.Folder }
+		local pivot = best:GetPivot().Position
+		local hit = workspace:Raycast(pivot + Vector3.new(0, 6, 0), Vector3.new(0, -40, 0), params)
+		self.BestGround = hit and (hit.Position + Vector3.new(0, 0.2, 0)) or (pivot - Vector3.new(0, 2, 0))
+	end
 	local valid = best ~= nil
 	local changed = valid ~= self.Valid
 	self.Valid = valid
@@ -204,6 +220,18 @@ function FlightFX:Update(root)
 			local p = pos + Vector3.new(math.cos(a) * 2.4, 3.4 + math.sin(now * 3) * 0.2, math.sin(a) * 2.4)
 			part.CFrame = CFrame.lookAt(p, p + Vector3.new(-math.sin(a), 0, math.cos(a)))
 		end
+	end
+
+	-- anneau au sol sous la cible, seulement pendant la visee (pas pendant la corde)
+	local ring = self.Ring
+	if self.Active and self.Valid and self.BestGround and not self.Rope then
+		ring.CFrame = CFrame.new(self.BestGround) * CFrame.Angles(0, 0, math.pi / 2)
+		ring.Color = GREEN
+		if ring.Parent ~= self.Folder then
+			ring.Parent = self.Folder
+		end
+	elseif ring.Parent then
+		ring.Parent = nil
 	end
 
 	self.Refresh -= 1

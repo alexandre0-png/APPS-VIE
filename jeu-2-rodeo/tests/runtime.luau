@@ -273,6 +273,7 @@ local services = {}
 local game = Inst.new("DataModel")
 local workspace = Inst.new("Workspace")
 workspace.Name = "Workspace"
+workspace.Raycast = function() return nil end -- sans collision dans le banc d'essai : pas de sol trouve
 workspace.CurrentCamera = Inst.new("Camera")
 
 local Players = Inst.new("Players")
@@ -479,6 +480,7 @@ env = {
 	UDim2 = roblox.UDim2,
 	Enum = roblox.Enum,
 	TweenInfo = { new = function() return {} end },
+	RaycastParams = { new = function() return {} end },
 }
 
 -- FAUX JOUEURS --------------------------------------------------------------------------------------------
