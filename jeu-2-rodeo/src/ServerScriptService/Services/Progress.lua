@@ -104,6 +104,7 @@ function Progress.view(player)
 	local owned, total = Variants.ownedCount(data.Variants, "Buffalo")
 	local upgrades = Hub.upgradeCount(st.Zoo)
 	return {
+		Level = Progress.levelInfo(player),
 		Zones = Hub.statusList(data.HubZones, data.Coins, upgrades),
 		Tier = Hub.tier(data.HubZones),
 		Upgrades = upgrades,
@@ -253,6 +254,40 @@ end
 
 -- Ouverture d'une zone du zoo-bateau. Retourne true si ouverte (le serveur reconstruit alors le bateau).
 -- Une visite du zoo (ouverture du bateau par le bouton ZOO) compte pour l'objectif Visits.
+-- Compteurs V2 : une exploration terminee, une capture, et le meilleur nombre d'especes montees dans une exploration.
+function Progress.addExploration(player)
+	local data = DataService.data(player)
+	if data then
+		data.Explorations = math.min((data.Explorations or 0) + 1, 1000000)
+		DataService.markDirty(player)
+	end
+end
+
+function Progress.addCapture(player, rideCount)
+	local data = DataService.data(player)
+	if data then
+		data.Captures = math.min((data.Captures or 0) + 1, 1000000)
+		data.BestRides = math.max(data.BestRides or 0, math.min(rideCount or 0, 1000))
+		DataService.markDirty(player)
+	end
+end
+
+-- Progression V2 : compteurs et niveau courant de l'ile 1.
+function Progress.levelInfo(player)
+	local data = DataService.data(player)
+	if not data then
+		return nil
+	end
+	local st = Levels.stats({ Explorations = data.Explorations, Captures = data.Captures, Species = data.Discovered, BestRides = data.BestRides, Bosses = data.Bosses })
+	local level = Levels.current(Levels.Islands[1], st)
+	local objectives = {}
+	for _, o in ipairs(level.Objectives) do
+		local have = st[o.Kind] or 0
+		table.insert(objectives, { Kind = o.Kind, Target = o.Target, Have = math.min(have, o.Target), Done = have >= o.Target })
+	end
+	return { Id = level.Id, Name = level.Name, Done = Levels.levelDone(level, st), Objectives = objectives }
+end
+
 function Progress.addVisit(player)
 	local data = DataService.data(player)
 	if not data then
@@ -297,7 +332,7 @@ function Progress.hubLayout(player)
 		return nil
 	end
 	local entries = {}
-	local level = Levels.current(Levels.Islands[1], Levels.stats({ Visits = data.Visits, Species = data.Discovered, Bosses = data.Bosses }))
+	local level = Levels.current(Levels.Islands[1], Levels.stats({ Explorations = data.Explorations, Captures = data.Captures, Species = data.Discovered, BestRides = data.BestRides, Bosses = data.Bosses }))
 	local slots = Levels.penSlots(level.Id)
 	for _, zone in ipairs(Hub.Zones) do
 		if Hub.isUnlocked(data.HubZones, zone.Id) then

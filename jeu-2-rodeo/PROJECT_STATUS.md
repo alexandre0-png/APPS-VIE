@@ -9,6 +9,9 @@ Zoo-bateau mis en pause (`GameConfig.Pause.Zoo = true`) : le joueur reste sur la
 Bateau (3 étapes), enclos (3 niveaux), canon, visiteurs : branchés avec repli. Étape du bateau par niveau : à définir par l'utilisateur. Enclos provisoires non alignés sur les emplacements du modèle.
 Visiteurs sur le pont (`Assets.lua`, `AssetLoader.lua`, repli si l'asset ne charge pas). Décors et tuile non posés. Animaux normalisés : mise à l'échelle à faire. Cohérence côte à côte à vérifier dans Studio.
 
+## Progression V2 île 1 — code fait
+Quotas V2 (`Levels.lua`), compteurs persistés (explorations, captures, meilleur nombre de chevauchées par exploration, boss), niveau courant envoyé au client. Durée réelle d'une exploration à mesurer dans Studio.
+
 ## Niveaux d'île (objectifs) — code fait, non testé dans Studio
 Niveau 1 de l'île Savane : 3 visites du zoo + 3 espèces. Enclos du bateau selon le niveau (3, 5, 7…). Familles et revenu : module prêt, branchement au revenu du zoo à faire. Quotas des niveaux 2 à 5 provisoires.
 

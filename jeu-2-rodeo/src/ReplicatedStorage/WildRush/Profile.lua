@@ -29,6 +29,9 @@ Profile.SERVER_ONLY = {
 	HubZones = true,
 	Visits = true,
 	Bosses = true,
+	Explorations = true,
+	Captures = true,
+	BestRides = true,
 	Zoo = true,
 	Missions = true,
 }
@@ -157,6 +160,9 @@ function Profile.default()
 		HubZones = { Profile.STARTER_ZONE },
 		Visits = 0,
 		Bosses = 0,
+		Explorations = 0,
+		Captures = 0,
+		BestRides = 0,
 	}
 end
 
@@ -188,6 +194,9 @@ function Profile.sanitize(data)
 		HubZones = cleanNames(src.HubZones, Profile.STARTER_ZONE, 16),
 		Visits = boundedInt(src.Visits, 1000000, 0),
 		Bosses = boundedInt(src.Bosses, 1000000, 0),
+		Explorations = boundedInt(src.Explorations, 1000000, 0),
+		Captures = boundedInt(src.Captures, 1000000, 0),
+		BestRides = boundedInt(src.BestRides, 1000, 0),
 		Zoo = Profile.cleanBlob(src.Zoo),
 		Missions = Profile.cleanBlob(src.Missions),
 	}

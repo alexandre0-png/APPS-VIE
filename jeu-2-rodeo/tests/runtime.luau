@@ -1497,6 +1497,10 @@ do
 	fire(RunRemote, pz)
 	advance(0.2)
 	check("pause : la course demarre directement", #events(pz, "RunStarted") == 1)
+	fire(Remotes.ProgressRequest, pz)
+	advance(0.3)
+	local lp = lastProgress(pz)
+	check("progression V2 : niveau 1 et objectifs envoyes au client", lp ~= nil and lp.Level ~= nil and lp.Level.Id == 1 and lp.Level.Objectives[1].Kind == "Explorations" and lp.Level.Objectives[1].Target == 4)
 end
 
 -- SCENARIO 7 : arguments hostiles -----------------------------------------------------------------------------------

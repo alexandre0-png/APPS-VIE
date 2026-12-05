@@ -40,6 +40,9 @@ function SaveMerge.merge(Profile, mine, stored)
 	snapshot.HubZones = union(Profile, snapshot.HubZones, current.HubZones or {}, 16)
 	snapshot.Visits = math.max(snapshot.Visits or 0, current.Visits or 0)
 	snapshot.Bosses = math.max(snapshot.Bosses or 0, current.Bosses or 0)
+	snapshot.Explorations = math.max(snapshot.Explorations or 0, current.Explorations or 0)
+	snapshot.Captures = math.max(snapshot.Captures or 0, current.Captures or 0)
+	snapshot.BestRides = math.max(snapshot.BestRides or 0, current.BestRides or 0)
 	-- Zoo : un habitat deja debloque n'est jamais perdu ; en cas de doublon, la session courante l'emporte.
 	local storedHabitats = type(current.Zoo) == "table" and type(current.Zoo.habitats) == "table" and current.Zoo.habitats
 	if storedHabitats then

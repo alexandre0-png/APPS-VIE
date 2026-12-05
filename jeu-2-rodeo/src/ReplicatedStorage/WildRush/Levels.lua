@@ -8,12 +8,13 @@ Levels.Islands = {
 	{
 		Id = "Savanna",
 		Name = "Savane",
+		-- V2 (2026-12-05) : ~1 heure (une exploration ~3 min, ~20 explorations). A recalibrer apres mesure en Studio.
 		Levels = {
-			{ Id = 1, Name = "Premiers pas", Objectives = { { Kind = "Visits", Target = 3 }, { Kind = "Species", Target = 3 } } },
-			{ Id = 2, Name = "Le troupeau", Objectives = { { Kind = "Visits", Target = 6 }, { Kind = "Species", Target = 4 } } },
-			{ Id = 3, Name = "Point d'eau", Objectives = { { Kind = "Families", Target = 2 }, { Kind = "Visits", Target = 9 } } },
-			{ Id = 4, Name = "Grande migration", Objectives = { { Kind = "Families", Target = 3 }, { Kind = "Boss", Target = 1 } } },
-			{ Id = 5, Name = "Le buffle alpha", Objectives = { { Kind = "Boss", Target = 1 }, { Kind = "Families", Target = 4 } } },
+			{ Id = 1, Name = "Premiers pas", Objectives = { { Kind = "Explorations", Target = 4 }, { Kind = "Captures", Target = 3 } } },
+			{ Id = 2, Name = "Le troupeau", Objectives = { { Kind = "Species", Target = 6 } } },
+			{ Id = 3, Name = "Point d'eau", Objectives = { { Kind = "Explorations", Target = 6 }, { Kind = "Captures", Target = 6 } } },
+			{ Id = 4, Name = "Grande migration", Objectives = { { Kind = "Species", Target = 9 }, { Kind = "Rides", Target = 5 } } },
+			{ Id = 5, Name = "Le buffle alpha", Objectives = { { Kind = "Species", Target = 12 }, { Kind = "Boss", Target = 1 } } },
 		},
 	},
 }
@@ -64,15 +65,18 @@ function Levels.families(species: any): { [string]: boolean }
 	return out
 end
 
--- Compteurs de progression : stats = { Visits, Species (liste d'especes decouvertes), Bosses }.
+-- Compteurs de progression (seules les explorations comptent) :
+--   Explorations = courses terminees ; Captures = animaux captures ; Species = especes decouvertes ;
+--   Rides = meilleur nombre d'especes differentes montees pendant une seule exploration ; Boss = boss vaincus.
 function Levels.stats(stats: any)
 	local s = type(stats) == "table" and stats or {}
-	local fam = Levels.families(s.Species)
-	local n = 0
-	for _ in pairs(fam) do
-		n += 1
-	end
-	return { Visits = count(s.Visits), Species = #(type(s.Species) == "table" and s.Species or {}), Families = n, Boss = count(s.Bosses) }
+	return {
+		Explorations = count(s.Explorations),
+		Captures = count(s.Captures),
+		Species = #(type(s.Species) == "table" and s.Species or {}),
+		Rides = count(s.BestRides),
+		Boss = count(s.Bosses),
+	}
 end
 
 -- Un objectif est atteint si son compteur >= Target.

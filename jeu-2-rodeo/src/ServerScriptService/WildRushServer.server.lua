@@ -475,6 +475,7 @@ local function endRun(run, reason)
 	})
 	if data then
 		data.BestDistance = math.max(data.BestDistance, math.min(distance, Profile.MAX_DISTANCE))
+		Progress.addExploration(player)
 		DataService.markDirty(player)
 	end
 
@@ -542,6 +543,13 @@ local function finishCapture(run, spec)
 		end
 		DataService.markDirty(player)
 		Progress.onCapture(player, name, animal, variant, knownVariant)
+		run.RideSet = run.RideSet or {}
+		run.RideSet[name] = true
+		local rides = 0
+		for _ in pairs(run.RideSet) do
+			rides += 1
+		end
+		Progress.addCapture(player, rides)
 		markHubDirty(player)
 		task.spawn(DataService.save, player)
 	end
@@ -917,6 +925,7 @@ local function startRun(player, mode)
 	run.X, run.Z, run.Vel, run.Dir = 0, 0, 0, 0
 	run.Distance, run.CoinsRun, run.Captures, run.DistReported = 0, 0, 0, 0
 	run.CoinFrac = 0
+	run.RideSet = {}
 	run.JumpT = nil
 	cancelFlight(run)
 	run.Fall = nil

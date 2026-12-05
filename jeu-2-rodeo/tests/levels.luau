@@ -1,4 +1,4 @@
--- Tests Lune des niveaux (objectifs validés) : progression par quotas, enclos, familles, revenu.
+-- Tests Lune des niveaux (V2, objectifs valides) : quotas de l'ile 1, progression, enclos, familles, revenu.
 local process = require("@lune/process")
 local Levels = require("../src/ReplicatedStorage/WildRush/Levels")
 
@@ -14,48 +14,38 @@ end
 
 local island = Levels.Islands[1]
 check("ile 1 : 5 niveaux numerotes", #island.Levels == 5 and island.Levels[5].Id == 5)
-check("chaque niveau a au moins un objectif", (function()
-	for _, l in ipairs(island.Levels) do
-		if #l.Objectives == 0 then
-			return false
+check("quotas V2 : N1 = 4 explorations + 3 captures", island.Levels[1].Objectives[1].Kind == "Explorations" and island.Levels[1].Objectives[1].Target == 4 and island.Levels[1].Objectives[2].Target == 3)
+check("quotas V2 : N5 = 12 especes + boss", island.Levels[5].Objectives[1].Target == 12 and island.Levels[5].Objectives[2].Kind == "Boss")
+check("quotas V2 : N4 = 9 especes + 5 chevauchees", island.Levels[4].Objectives[1].Target == 9 and island.Levels[4].Objectives[2].Kind == "Rides" and island.Levels[4].Objectives[2].Target == 5)
+local kinds = { Explorations = true, Captures = true, Species = true, Rides = true, Boss = true }
+local allKnown, positive = true, true
+for _, l in ipairs(island.Levels) do
+	for _, o in ipairs(l.Objectives) do
+		if not kinds[o.Kind] then
+			allKnown = false
+		end
+		if o.Target <= 0 then
+			positive = false
 		end
 	end
-	return true
-end)())
-check("cibles strictement positives", (function()
-	for _, l in ipairs(island.Levels) do
-		for _, o in ipairs(l.Objectives) do
-			if o.Target <= 0 then
-				return false
-			end
-		end
-	end
-	return true
-end)())
+end
+check("types d'objectifs connus, cibles positives", allKnown and positive)
 
--- niveau 1 : 3 visites et 3 especes
+-- progression
 local empty = Levels.stats({})
-check("depart : niveau 1 courant", Levels.current(island, empty).Id == 1)
-check("depart : niveau 1 non termine", not Levels.levelDone(island.Levels[1], empty))
-local two = Levels.stats({ Visits = 3, Species = { "Buffalo", "Zebra" } })
-check("3 visites mais 2 especes : pas fini", not Levels.levelDone(island.Levels[1], two))
-local done1 = Levels.stats({ Visits = 3, Species = { "Buffalo", "Zebra", "Elephant" } })
-check("niveau 1 : 3 visites + 3 especes = fini", Levels.levelDone(island.Levels[1], done1))
-check("niveau 2 devient le courant", Levels.current(island, done1).Id == 2)
-
--- progression : tout termine -> dernier niveau reste courant
-local all = Levels.stats({ Visits = 99, Species = { "Buffalo", "Zebra", "Elephant", "Giraffe", "Gorilla", "Crocodile", "Tiger", "Rhino" }, Bosses = 5 })
-check("tout termine : dernier niveau", Levels.current(island, all).Id == 5)
+check("depart : niveau 1 courant et non termine", Levels.current(island, empty).Id == 1 and not Levels.levelDone(island.Levels[1], empty))
+check("3 explorations mais 4 non : pas fini", not Levels.levelDone(island.Levels[1], Levels.stats({ Explorations = 3, Captures = 3 })))
+check("4 explorations + 3 captures : niveau 1 fini", Levels.levelDone(island.Levels[1], Levels.stats({ Explorations = 4, Captures = 3 })))
+check("captures seules ne suffisent pas", not Levels.levelDone(island.Levels[1], Levels.stats({ Captures = 99 })))
+check("niveau 2 devient le courant", Levels.current(island, Levels.stats({ Explorations = 4, Captures = 3 })).Id == 2)
+check("niveau 4 : 9 especes seules ne suffisent pas", not Levels.levelDone(island.Levels[4], Levels.stats({ Species = { "A", "B", "C", "D", "E", "F", "G", "H", "I" }, BestRides = 4 })))
+check("niveau 4 : 9 especes + 5 chevauchees", Levels.levelDone(island.Levels[4], Levels.stats({ Species = { "A", "B", "C", "D", "E", "F", "G", "H", "I" }, BestRides = 5 })))
+check("niveau 5 : boss requis", not Levels.levelDone(island.Levels[5], Levels.stats({ Species = { "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L" } })))
+check("tout termine : dernier niveau", Levels.current(island, Levels.stats({ Explorations = 99, Captures = 99, Species = { "A","B","C","D","E","F","G","H","I","J","K","L" }, BestRides = 9, Bosses = 1 })).Id == 5)
 
 -- entrees hostiles
-check("stats nil : zero", Levels.stats(nil).Visits == 0 and Levels.stats(nil).Species == 0)
-check("visites negatives/NaN : zero", Levels.stats({ Visits = -4 }).Visits == 0 and Levels.stats({ Visits = 0 / 0 }).Visits == 0)
-check("espece hors liste ignoree pour les familles", Levels.stats({ Species = { "Dragon" } }).Families == 0)
-
--- familles : une espece par famille, doublons comptes une fois
-check("familles : buffle + zebre = 2", Levels.stats({ Species = { "Buffalo", "Zebra" } }).Families == 2)
-check("familles : doublon de buffle = 1", Levels.stats({ Species = { "Buffalo", "Buffalo" } }).Families == 1)
-check("familles : 8 especes = 8 familles", Levels.stats({ Species = { "Buffalo", "Zebra", "Elephant", "Giraffe", "Gorilla", "Crocodile", "Tiger", "Rhino" } }).Families == 8)
+check("stats nil : zero", Levels.stats(nil).Explorations == 0 and Levels.stats(nil).Species == 0)
+check("valeurs negatives/NaN : zero", Levels.stats({ Explorations = -4 }).Explorations == 0 and Levels.stats({ Captures = 0 / 0 }).Captures == 0)
 
 -- enclos : 3 au niveau 1, +2 par niveau, plafond 12
 check("enclos niveau 1 = 3", Levels.penSlots(1) == 3)
@@ -63,8 +53,14 @@ check("enclos croissants", Levels.penSlots(2) == 5 and Levels.penSlots(3) == 7)
 check("enclos plafonnes a 12", Levels.penSlots(5) == 11 and Levels.penSlots(99) == 11)
 check("niveau invalide ramene dans 1..5", Levels.penSlots(0) == 3 and Levels.penSlots(nil :: any) == 3)
 
--- revenu : familles presentes seulement, une fois chacune
-check("revenu : aucun animal = 0", Levels.familyIncome({}) == 0)
+-- familles et revenu (module prêt, branchement au revenu du zoo a faire)
+check("familles : buffle + zebre = 2", Levels.families({ "Buffalo", "Zebra" }) ~= nil and (function()
+	local n = 0
+	for _ in pairs(Levels.families({ "Buffalo", "Zebra" })) do
+		n += 1
+	end
+	return n == 2
+end)())
 check("revenu : buffle = 5 (bovides)", Levels.familyIncome({ "Buffalo" }) == 5)
 check("revenu : doublon compte une fois", Levels.familyIncome({ "Buffalo", "Buffalo" }) == 5)
 check("revenu : croissant avec les familles", Levels.familyIncome({ "Buffalo", "Tiger" }) == 5 + 9)
