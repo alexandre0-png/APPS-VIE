@@ -1,0 +1,110 @@
+-- Objectives : moteur pur des etapes de progression V6 (logique seule, sans Roblox).
+-- Un niveau = une LISTE d'objectifs obligatoires : il est termine seulement quand TOUS sont valides.
+-- Les donnees (tables d'ile) sont lues depuis ProgressionTables ; ce module n'a pas de valeurs codees en dur.
+-- Etat (par ile) : compteurs cumules + Runs (un resume par exploration). Les missions en partie ne passent pas ici.
+local Objectives = {}
+
+-- Cumulatifs : Target = quantite requise.
+Objectives.CUMULATIVE = {
+	Explorations = true, -- explorations terminees
+	SpeciesDiscovered = true,
+	SpeciesCaptured = true,
+	VariantsDiscovered = true,
+	CoinsEarned = true, -- pieces gagnees depuis le debut (jamais diminuees par les depenses)
+	BossDefeated = true, -- 0 ou 1
+}
+-- Par exploration : Min = seuil dans UNE exploration, Target = nombre d'explorations requises.
+Objectives.PER_RUN = {
+	RunDistinctAnimals = "DistinctAnimals", -- animaux differents montes dans une meme exploration
+	RunDistinctSpecies = "DistinctSpecies", -- especes differentes dans une meme exploration
+	RunDistance = "Distance", -- exploration terminee d'au moins Min metres
+	RunSwaps = "Swaps", -- exploration terminee avec au moins Min changements de monture
+	RunSurvival = "Survival", -- exploration avec au moins Min secondes sans perdre sa monture
+	CleanRuns = "CleanRun", -- exploration terminee sans seconde chance (Min ignore)
+}
+
+-- Nombre d'explorations qui satisfont un objectif par exploration.
+local function matchingRuns(objective, state)
+	local field = Objectives.PER_RUN[objective.Kind]
+	local n = 0
+	for _, run in ipairs(state.Runs or {}) do
+		local ok = false
+		if objective.Kind == "CleanRuns" then
+			ok = run.Completed == true and run.SecondChance ~= true
+		elseif objective.Kind == "RunDistance" or objective.Kind == "RunSwaps" then
+			ok = run.Completed == true and (run[field] or 0) >= (objective.Min or 0)
+		else
+			ok = (run[field] or 0) >= (objective.Min or 0)
+		end
+		if ok then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Avancement d'un objectif : have (plafonne a la cible), target, done.
+function Objectives.progress(objective, state)
+	local target = objective.Target or 0
+	local have = 0
+	if Objectives.CUMULATIVE[objective.Kind] then
+		if objective.Kind == "BossDefeated" then
+			have = state.BossDefeated and 1 or 0
+		else
+			have = state[objective.Kind] or 0
+		end
+	elseif Objectives.PER_RUN[objective.Kind] then
+		have = matchingRuns(objective, state)
+	end
+	have = math.max(0, math.min(have, target))
+	return have, target, have >= target and target > 0
+end
+
+-- Un niveau est termine si TOUS ses objectifs sont valides. Renvoie { Done, Items = { { Kind, Have, Target, Done } } }.
+function Objectives.levelStatus(level, state)
+	local items, allDone = {}, true
+	for _, objective in ipairs(level.Objectives) do
+		local have, target, done = Objectives.progress(objective, state)
+		table.insert(items, { Kind = objective.Kind, Have = have, Target = target, Done = done })
+		if not done then
+			allDone = false
+		end
+	end
+	return { Done = allDone, Items = items }
+end
+
+-- Niveau courant d'une ile (premier non termine) et ile terminee (tous les niveaux termines).
+function Objectives.islandStatus(island, state)
+	for index, level in ipairs(island.Levels) do
+		local status = Objectives.levelStatus(level, state)
+		if not status.Done then
+			return { Current = index, Complete = false, Status = status }
+		end
+	end
+	return { Current = #island.Levels, Complete = true, Status = nil }
+end
+
+-- Verification de la table : liste d'erreurs (vide = valide).
+function Objectives.validateIsland(island): { string }
+	local errors = {}
+	for i, level in ipairs(island.Levels or {}) do
+		if #level.Objectives == 0 then
+			table.insert(errors, string.format("niveau %d sans objectif", i))
+		end
+		for _, o in ipairs(level.Objectives) do
+			local known = Objectives.CUMULATIVE[o.Kind] or Objectives.PER_RUN[o.Kind]
+			if not known then
+				table.insert(errors, string.format("niveau %d : type inconnu %s", i, tostring(o.Kind)))
+			end
+			if type(o.Target) ~= "number" or o.Target <= 0 then
+				table.insert(errors, string.format("niveau %d : cible invalide pour %s", i, tostring(o.Kind)))
+			end
+			if Objectives.PER_RUN[o.Kind] and o.Kind ~= "CleanRuns" and (type(o.Min) ~= "number" or o.Min < 0) then
+				table.insert(errors, string.format("niveau %d : seuil Min manquant pour %s", i, tostring(o.Kind)))
+			end
+		end
+	end
+	return errors
+end
+
+return Objectives
