@@ -1,24 +1,25 @@
 -- ShopCatalog : catalogue Robux (donnees seulement). Source : Jeu-2-Rodeo-PROGRESSION-SAVANE-ET-ROBUX.md.
--- AUCUN prix ni identifiant ici : Id (Roblox) est a brancher, Price (Robux) n'est applique qu'apres accord explicite par produit.
+-- Id (Roblox) = produits CREES le 2026-12-05 et NON EN VENTE : aucun achat possible tant que la mise en vente n'est pas faite.
+-- Aucun prix code ici : les prix sont sur Roblox (Jeu-2-Rodeo-PRODUITS-ROBUX.md).
 -- Regle : les animaux, iles et progression restent gratuits. Un Game Pass ou un produit ne donne jamais de niveau.
 local ShopCatalog = {}
 
 -- Kind : "GamePass" (avantage permanent) ou "DeveloperProduct" (achat repetable).
 -- Grant : ce que le serveur accorde (pieces, revive). Id = nil tant que non branche. PriceHint = indication de la spec.
 ShopCatalog.Products = {
-	{ Key = "VIP", Kind = "GamePass", Name = "VIP permanent", PriceHint = 399, Perks = { "badge VIP", "zone VIP au zoo", "tenues", "effets", "bonus modéré de pièces", "animations exclusives" } },
-	{ Key = "DoubleXP", Kind = "GamePass", Name = "Double XP", PriceHint = 199, Perks = { "double XP en exploration" } },
-	{ Key = "DoubleZoo", Kind = "GamePass", Name = "Double pièces du zoo", PriceHint = 249, Perks = { "double revenus éligibles du zoo" } },
-	{ Key = "MountSlot", Kind = "GamePass", Name = "Emplacement de monture supplémentaire", PriceHint = 149, Perks = { "1 emplacement de monture de plus" } },
-	{ Key = "CustomPack", Kind = "GamePass", Name = "Pack de personnalisation", PriceHint = 149, Perks = { "accessoires et cosmétiques" } },
-	{ Key = "DailyBonus", Kind = "GamePass", Name = "Bonus de récompenses quotidiennes", PriceHint = 99, Perks = { "bonus cosmétique et récompenses" } },
-	{ Key = "CoinsStarter", Kind = "DeveloperProduct", Name = "Pack débutant", PriceHint = 99, Grant = { Coins = 2500 } },
-	{ Key = "CoinsExplorer", Kind = "DeveloperProduct", Name = "Pack explorateur", PriceHint = 299, Grant = { Coins = 10000 } },
-	{ Key = "Coins500", Kind = "DeveloperProduct", Name = "500 pièces", PriceHint = 29, Grant = { Coins = 500 } },
-	{ Key = "Coins2500", Kind = "DeveloperProduct", Name = "2 500 pièces", PriceHint = 99, Grant = { Coins = 2500 } },
-	{ Key = "Coins10000", Kind = "DeveloperProduct", Name = "10 000 pièces", PriceHint = 299, Grant = { Coins = 10000 } },
-	{ Key = "Coins30000", Kind = "DeveloperProduct", Name = "30 000 pièces", PriceHint = 699, Grant = { Coins = 30000 } },
-	{ Key = "Revive", Kind = "DeveloperProduct", Name = "Revive", PriceHint = nil, Grant = { Revive = true } },
+	{ Key = "VIP", Kind = "GamePass", Name = "VIP permanent", PriceHint = 399, Perks = { "badge VIP", "zone VIP au zoo", "tenues", "effets", "bonus modéré de pièces", "animations exclusives" }, Id = 2108156743 },
+	{ Key = "DoubleXP", Kind = "GamePass", Name = "Double XP", PriceHint = 199, Perks = { "double XP en exploration" }, Id = 2111070690 },
+	{ Key = "DoubleZoo", Kind = "GamePass", Name = "Double pièces du zoo", PriceHint = 249, Perks = { "double revenus éligibles du zoo" }, Id = 2108198771 },
+	{ Key = "MountSlot", Kind = "GamePass", Name = "Emplacement de monture supplémentaire", PriceHint = 149, Perks = { "1 emplacement de monture de plus" }, Id = 2111012680 },
+	{ Key = "CustomPack", Kind = "GamePass", Name = "Pack de personnalisation", PriceHint = 149, Perks = { "accessoires et cosmétiques" }, Id = 2109445720 },
+	{ Key = "DailyBonus", Kind = "GamePass", Name = "Bonus de récompenses quotidiennes", PriceHint = 99, Perks = { "bonus cosmétique et récompenses" }, Id = 2109943625 },
+	{ Key = "CoinsStarter", Kind = "DeveloperProduct", Name = "Pack débutant", PriceHint = 99, Grant = { Coins = 2500 }, Id = 3740428272 },
+	{ Key = "CoinsExplorer", Kind = "DeveloperProduct", Name = "Pack explorateur", PriceHint = 299, Grant = { Coins = 10000 }, Id = 3740428274 },
+	{ Key = "Coins500", Kind = "DeveloperProduct", Name = "500 pièces", PriceHint = 29, Grant = { Coins = 500 }, Id = 3740428281 },
+	{ Key = "Coins2500", Kind = "DeveloperProduct", Name = "2 500 pièces", PriceHint = 99, Grant = { Coins = 2500 }, Id = 3740428286 },
+	{ Key = "Coins10000", Kind = "DeveloperProduct", Name = "10 000 pièces", PriceHint = 299, Grant = { Coins = 10000 }, Id = 3740428289 },
+	{ Key = "Coins30000", Kind = "DeveloperProduct", Name = "30 000 pièces", PriceHint = 699, Grant = { Coins = 30000 }, Id = 3740428295 },
+	{ Key = "Revive", Kind = "DeveloperProduct", Name = "Revive", PriceHint = nil, Grant = { Revive = true }, Id = 3740428299 },
 }
 
 ShopCatalog.Kinds = { GamePass = true, DeveloperProduct = true }
