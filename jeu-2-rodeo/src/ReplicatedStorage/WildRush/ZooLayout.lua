@@ -174,6 +174,47 @@ function Layout.canPlace(state, id, x, z, r, species, ignoreUid)
 	return fits(state, item, occupancy(state, ignoreUid))
 end
 
+-- Restauration depuis une sauvegarde : valide l'objet SANS toucher a l'inventaire (les objets deja poses sont a lui).
+-- Refuse tout objet invalide, hors grille ou en collision. Conserve l'uid s'il est libre. Retourne ok.
+function Layout.restore(state, raw)
+	if type(raw) ~= "table" or type(raw.id) ~= "string" then
+		return false
+	end
+	local x, z, r = raw.x, raw.z, raw.r or 0
+	if not isInt(x) or not isInt(z) or not isInt(r) then
+		return false
+	end
+	local item = { id = raw.id, x = x, z = z, r = r % 4 }
+	if raw.id == "pen" then
+		if type(raw.species) ~= "string" or state.habitats[raw.species] == nil or Layout.penOf(state, raw.species) then
+			return false
+		end
+		item.species = raw.species
+	else
+		local d = ZooData.DecorationById[raw.id]
+		if d == nil or d.Kind == "habitat" then
+			return false
+		end
+		if d.Kind == "gate" and Layout.findGate(state) then
+			return false
+		end
+	end
+	if #state.layout.items >= ZooData.MaxItems then
+		return false
+	end
+	if not fits(state, item, occupancy(state)) then
+		return false
+	end
+	local uid = raw.uid
+	if not isInt(uid) or uid < 1 or Layout.findByUid(state, uid) then
+		uid = state.layout.nextUid
+	end
+	item.uid = uid
+	state.layout.nextUid = math.max(state.layout.nextUid, uid + 1)
+	table.insert(state.layout.items, item)
+	return true
+end
+
 -- Pose. Retourne ok, raison, uid.
 function Layout.place(state, id, x, z, r, species)
 	local ok, reason = Layout.canPlace(state, id, x, z, r, species, nil)

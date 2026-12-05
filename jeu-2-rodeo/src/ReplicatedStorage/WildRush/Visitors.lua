@@ -232,16 +232,13 @@ function Visitors.advance(state, now, rng)
 				end
 				table.insert(activeAt, t + rec.minutes * 60)
 				if #summary.samples < Visitors.SAMPLE_VISITS then
-					table.insert(
-						summary.samples,
-						{
-							type = rec.type,
-							arrive = t,
-							path = rec.path,
-							stops = rec.stops,
-							satisfaction = rec.satisfaction,
-						}
-					)
+					table.insert(summary.samples, {
+						type = rec.type,
+						arrive = t,
+						path = rec.path,
+						stops = rec.stops,
+						satisfaction = rec.satisfaction,
+					})
 				end
 				-- proprete : salissure par visiteur
 				state.clean = ZooState.clamp(state.clean - Visitors.DIRT_PER_VISITOR, 0, 1)
