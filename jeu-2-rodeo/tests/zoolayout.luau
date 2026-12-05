@@ -77,10 +77,10 @@ check(
 )
 local gate = Layout.findGate(s)
 check(
-	"rotation de l'entree en bordure refusee si hors grille",
+	"entree : position et rotation fixes",
 	(function()
 		local g = Layout.findGate(s)
-		return Layout.rotate(s, g.uid) == true -- (0,4) 1x2 tient dans la grille
+		return Layout.rotate(s, g.uid) == false and Layout.move(s, g.uid, 12, 12) == false -- l'entree reste a sa case
 	end)()
 )
 check(

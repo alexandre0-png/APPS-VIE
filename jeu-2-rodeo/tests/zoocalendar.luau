@@ -193,7 +193,12 @@ check(
 		for i = 1, Shop.MAX_RECEIPTS do
 			Shop.grantPurchase(x, "deco_gate_gold", "id" .. i)
 		end
-		return select(2, Shop.grantPurchase(x, "deco_gate_gold", "extra")) == "receipts_full"
+		local ok = Shop.grantPurchase(x, "deco_gate_gold", "extra")
+		local n = 0
+		for _ in pairs(x.robuxGrants) do
+			n += 1
+		end
+		return ok == true and n == Shop.MAX_RECEIPTS and x.robuxGrants.extra ~= nil
 	end)()
 )
 check(

@@ -1130,8 +1130,20 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 game:BindToClose(function()
-	DataService.flushAll()
-	ZooService.flushAll()
+	-- profil et zoo en parallele : la limite de fermeture de Roblox (30 s) est partagee
+	local pending = 2
+	task.spawn(function()
+		DataService.flushAll()
+		pending -= 1
+	end)
+	task.spawn(function()
+		ZooService.flushAll()
+		pending -= 1
+	end)
+	local deadline = os.clock() + 27
+	while pending > 0 and os.clock() < deadline do
+		task.wait(0.1)
+	end
 end)
 
 print("WILD RUSH SERVER READY")

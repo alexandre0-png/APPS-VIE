@@ -74,6 +74,21 @@ function Shop.itemForProductKey(key)
 	return nil
 end
 
+-- Ramene la table de recus a `max` entrees (ordre alphabetique des identifiants : deterministe).
+function Shop.pruneReceipts(grants, max)
+	local ids = {}
+	for id in pairs(grants) do
+		table.insert(ids, id)
+	end
+	if #ids <= max then
+		return
+	end
+	table.sort(ids)
+	for i = 1, #ids - max do
+		grants[ids[i]] = nil
+	end
+end
+
 -- Attribue un achat Robux CONFIRME (recu valide cote serveur). Idempotent par identifiant de recu.
 -- Retourne ok, raison. Ne retire jamais de Robux : l'attribution est le seul effet.
 function Shop.grantPurchase(state, productKey, receiptId)
@@ -87,13 +102,7 @@ function Shop.grantPurchase(state, productKey, receiptId)
 	if state.robuxGrants[receiptId] then
 		return true, "duplicate" -- deja attribue : le recu peut etre confirme sans re-donner l'objet
 	end
-	local count = 0
-	for _ in pairs(state.robuxGrants) do
-		count += 1
-	end
-	if count >= Shop.MAX_RECEIPTS then
-		return false, "receipts_full"
-	end
+	Shop.pruneReceipts(state.robuxGrants, Shop.MAX_RECEIPTS - 1) -- un achat confirme n'est jamais refuse : on oublie les plus anciens
 	state.robuxGrants[receiptId] = productKey
 	state.inventory[item] = math.min((state.inventory[item] or 0) + 1, ZooState.MAX_COUNT)
 	return true, nil

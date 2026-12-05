@@ -91,7 +91,7 @@ function Actions.handle(state, req, ctx)
 		Calendar.renew(state, ctx.now)
 		return ok(coins, { summary = summary })
 	elseif a == "collect" then
-		local gained = Visitors.collect(state)
+		local gained = Visitors.collect(state, ZooState.MAX_COINS - coins)
 		return ok(coins + gained, { gained = gained })
 	elseif a == "upgrade" then
 		local r = Habitats.upgrade(state, req.species, coins)

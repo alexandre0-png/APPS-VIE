@@ -158,10 +158,17 @@ function Layout.canPlace(state, id, x, z, r, species, ignoreUid)
 		if d == nil or d.Kind == "habitat" then
 			return false, "bad_item"
 		end
+		if species ~= nil then
+			return false, "bad_args" -- seul un enclos porte une espece
+		end
 		if d.Kind == "gate" then
 			local g = Layout.findGate(state)
 			if g and g.uid ~= ignoreUid then
 				return false, "gate_exists"
+			end
+			-- l'entree reste a sa case : le plan automatique et les allees en dependent
+			if x ~= Layout.GATE_CELL[1] or z ~= Layout.GATE_CELL[2] or r ~= 0 then
+				return false, "gate_fixed"
 			end
 		end
 		if ignoreUid == nil and not ownsItem(state, d) then
@@ -195,7 +202,10 @@ function Layout.restore(state, raw)
 		if d == nil or d.Kind == "habitat" then
 			return false
 		end
-		if d.Kind == "gate" and Layout.findGate(state) then
+		if
+			d.Kind == "gate"
+			and (Layout.findGate(state) or x ~= Layout.GATE_CELL[1] or z ~= Layout.GATE_CELL[2] or item.r ~= 0)
+		then
 			return false
 		end
 	end
@@ -206,7 +216,7 @@ function Layout.restore(state, raw)
 		return false
 	end
 	local uid = raw.uid
-	if not isInt(uid) or uid < 1 or Layout.findByUid(state, uid) then
+	if not isInt(uid) or uid < 1 or uid > 1e9 or Layout.findByUid(state, uid) then
 		uid = state.layout.nextUid
 	end
 	item.uid = uid
@@ -235,6 +245,9 @@ function Layout.move(state, uid, x, z, r)
 	local item = Layout.findByUid(state, uid)
 	if not item then
 		return false, "not_found"
+	end
+	if r ~= nil and not isInt(r) then
+		return false, "bad_args"
 	end
 	local nr = r == nil and item.r or r
 	local ok, reason = Layout.canPlace(state, item.id, x, z, nr, item.species, uid)

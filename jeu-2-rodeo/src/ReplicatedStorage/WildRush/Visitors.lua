@@ -196,13 +196,16 @@ function Visitors.advance(state, now, rng)
 	if (now - state.lastTick) / 60 > Visitors.MAX_OFFLINE_MINUTES then
 		state.lastTick = now - Visitors.MAX_OFFLINE_MINUTES * 60 -- le surplus d'absence ne rapporte rien
 	end
+	if minutes < 1 then
+		return summary
+	end
 	local reachable = Layout.reachablePens(state)
 	local layoutSummary = Layout.summary(state)
 	local activeAt = {}
+	local sat = Satisfaction.compute(state)
 	for step = 1, minutes do
 		local t = state.lastTick + step * 60
 		local attract = Visitors.attractiveness(state, reachable)
-		local sat = Satisfaction.compute(state)
 		local rate = Visitors.arrivalRate(state, attract)
 		local arrivals = math.floor(rate)
 		if rng() < rate - arrivals then
@@ -272,8 +275,11 @@ function Visitors.advance(state, now, rng)
 end
 
 -- Encaisse la caisse du zoo : retourne le nombre de pieces entieres gagnees (reste fractionnaire conserve).
-function Visitors.collect(state)
+function Visitors.collect(state, room)
 	local whole = math.floor(state.cash)
+	if room ~= nil then
+		whole = math.min(whole, math.max(0, math.floor(room))) -- jamais plus que la place restante dans le portefeuille
+	end
 	state.cash -= whole
 	return whole
 end

@@ -79,11 +79,20 @@ local function loadStats(raw, state)
 		return
 	end
 	if type(raw.days) == "table" then
-		local keys = {}
+		local keys, byNum = {}, {}
 		for k, d in pairs(raw.days) do
 			local n = tonumber(k)
-			if n and n == math.floor(n) and n >= 0 and n < 1e7 and type(d) == "table" then
+			-- cle canonique uniquement ("5", pas "5.0" ni "1e3") : evite les doublons et les lectures vides
+			if
+				n
+				and n == math.floor(n)
+				and n >= 0
+				and n < 1e7
+				and type(d) == "table"
+				and tostring(n) == tostring(k)
+			then
 				table.insert(keys, n)
+				byNum[n] = d
 			end
 		end
 		table.sort(keys)
@@ -91,7 +100,7 @@ local function loadStats(raw, state)
 			table.remove(keys, 1)
 		end
 		for _, n in ipairs(keys) do
-			local d = raw.days[tostring(n)] or raw.days[n]
+			local d = byNum[n]
 			local delta = { visits = {} }
 			for _, field in ipairs({ "visitors", "revenue", "expenses", "tickets", "stops", "shops", "satSum", "satN" }) do
 				delta[field] = num(d[field], 0, 1e12, 0)
@@ -310,6 +319,7 @@ function ZooSave.merge(mine, storedData, now)
 			merged.robuxGrants[receipt] = key
 		end
 	end
+	Shop.pruneReceipts(merged.robuxGrants, Shop.MAX_RECEIPTS)
 	-- historique : maximum par jour et par champ
 	for day, d in pairs(stored.stats.days) do
 		local cur = merged.stats.days[day]

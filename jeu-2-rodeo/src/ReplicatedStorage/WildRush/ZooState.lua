@@ -5,6 +5,7 @@ local ZooState = {}
 
 ZooState.VERSION = 1
 ZooState.MAX_CASH = 1e9
+ZooState.MAX_COINS = 1e12 -- meme plafond que Profile.MAX_COINS
 ZooState.MAX_COUNT = 9999
 ZooState.TICKET_MIN = 0
 ZooState.TICKET_MAX = 50
