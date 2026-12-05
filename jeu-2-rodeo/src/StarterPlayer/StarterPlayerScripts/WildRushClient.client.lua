@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
@@ -13,6 +14,7 @@ local Remotes = WildRush:WaitForChild("Remotes")
 local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Variants = require(WildRush:WaitForChild("Variants"))
+local Rules = require(WildRush:WaitForChild("Rules"))
 
 local MoveRemote = Remotes:WaitForChild("Move")
 local JumpRemote = Remotes:WaitForChild("Jump")
@@ -31,6 +33,11 @@ local FlightFX = require(script.Parent:WaitForChild("FlightFX"))
 local fx = FlightFX.new(Players.LocalPlayer)
 local fovTarget = 70
 local shakeUntil = 0
+local discovery = nil -- { Pos, Until } : ralenti de decouverte en cours (cosmetique ; la course continue cote serveur)
+local discoveriesThisSession = 0 -- decouvertes d'especes vues par ce client : la premiere a le ralenti long
+local photoMode = false -- prise de photo : vue figee, HUD cache
+local photoLog = {} -- album de SESSION (non persiste) : animaux photographies
+local mountName = nil -- nom affiche de la monture courante (pour l'album)
 
 -- SONS : identifiants dans GameConfig.Sounds (vides tant que les sons ne sont pas televerses) ; rien ne joue sans id.
 local function playSound(name)
@@ -161,6 +168,23 @@ local tameButton = createButton(
 local targetLabel =
 	createLabel("Target", "AUCUNE CIBLE", UDim2.new(0.35, 0, 0.3, 0), UDim2.new(0.3, 0, 0.06, 0))
 targetLabel.Visible = false
+-- Bandes noires du ralenti de decouverte (haut et bas de l'ecran), cachees hors decouverte.
+local letterTop = Instance.new("Frame")
+letterTop.Name = "LetterTop"
+letterTop.Position = UDim2.new(0, 0, 0, 0)
+letterTop.Size = UDim2.new(1, 0, 0.12, 0)
+letterTop.BackgroundColor3 = Color3.new(0, 0, 0)
+letterTop.BorderSizePixel = 0
+letterTop.Visible = false
+letterTop.Parent = gui
+local letterBottom = Instance.new("Frame")
+letterBottom.Name = "LetterBottom"
+letterBottom.Position = UDim2.new(0, 0, 0.88, 0)
+letterBottom.Size = UDim2.new(1, 0, 0.12, 0)
+letterBottom.BackgroundColor3 = Color3.new(0, 0, 0)
+letterBottom.BorderSizePixel = 0
+letterBottom.Visible = false
+letterBottom.Parent = gui
 -- Bandeau des couloirs du boss : une case par couloir (gauche a droite), rouge qui clignote = charge a venir.
 local laneStrip = Instance.new("Frame")
 laneStrip.Name = "LaneStrip"
@@ -207,6 +231,29 @@ local mapButton = createButton(
 	UDim2.new(0.1, 0, 0.07, 0),
 	Color3.fromRGB(45, 110, 150)
 )
+
+-- Bouton PHOTO (visible seulement pendant la course) : fige la vue, cache le HUD, flash, rend le HUD.
+local photoButton = createButton(
+	"PhotoButton",
+	"PHOTO",
+	UDim2.new(0.02, 0, 0.36, 0),
+	UDim2.new(0.09, 0, 0.07, 0),
+	Color3.fromRGB(150, 80, 150)
+)
+photoButton.Visible = false
+-- Flash blanc : ScreenGui separe, pour rester visible pendant que le HUD est cache.
+local flashGui = Instance.new("ScreenGui")
+flashGui.Name = "WildRushFlash"
+flashGui.IgnoreGuiInset = true
+flashGui.ResetOnSpawn = false
+flashGui.Parent = player:WaitForChild("PlayerGui")
+local flash = Instance.new("Frame")
+flash.Name = "Flash"
+flash.Size = UDim2.new(1, 0, 1, 0)
+flash.BackgroundColor3 = Color3.new(1, 1, 1)
+flash.BackgroundTransparency = 1
+flash.BorderSizePixel = 0
+flash.Parent = flashGui
 
 -- Ecran de fin de course : distance, record, gains (+N), quetes, boutons ZOO et RETRY.
 local endScreen = Instance.new("Frame")
@@ -666,7 +713,13 @@ local function renderPanel()
 			total += count
 		end
 		panelTitle.Text = string.format("COLLECTION  %d/%d", have, total)
-		local row = 0
+		local row = 1
+		-- album : photos de CETTE session seulement (non sauvegardees)
+		addRow(row, string.format("ALBUM PHOTOS (SESSION, NON SAUVEGARDÉ) : %d", #photoLog))
+		for i = math.max(1, #photoLog - 4), #photoLog do
+			row += 1
+			addRow(row, "PHOTO : " .. string.upper(photoLog[i]))
+		end
 		for _, species in ipairs(Variants.Species) do
 			local ownedCount, count = Variants.ownedCount(lastProgress.Variants, species)
 			local info = AnimalConfig.Animals[species]
@@ -786,6 +839,30 @@ local function jump()
 end
 
 -- Commande unique : en selle, appuyer = sauter de la monture ; en l'air, maintenir = lancer le lasso sur la cible.
+-- PHOTO : fige la vue, cache le HUD, flash blanc, rend le HUD. Album = panneau COLLECTION (session seulement).
+local function takePhoto()
+	if photoMode or not active then
+		return
+	end
+	photoMode = true
+	gui.Enabled = false
+	playSound("Photo")
+	flash.BackgroundTransparency = 0
+	TweenService:Create(flash, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		BackgroundTransparency = 1,
+	}):Play()
+	table.insert(photoLog, mountName or "ANIMAL")
+	task.delay(0.45, function()
+		photoMode = false
+		gui.Enabled = true
+		messageLabel.Text = "PHOTO PRISE (SESSION, NON SAUVEGARDÉE)"
+		if panelMode then
+			renderPanel()
+		end
+	end)
+end
+photoButton.Activated:Connect(takePhoto)
+
 local holding = false
 local function setHold(value)
 	if value == holding then
@@ -884,6 +961,9 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 		return
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
+	if photoMode then
+		return -- vue figee pendant la prise de photo
+	end
 	if hubMode and hubCenter then
 		local desired
 		if hubTop then
@@ -897,11 +977,24 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 	end
 	local focus = root.Position
 	local desired = CFrame.lookAt(focus + Vector3.new(0, 13, 24), focus + Vector3.new(0, 3, -28))
+	local targetFov = fovTarget
+	if discovery then
+		if os.clock() >= discovery.Until then
+			discovery = nil
+			letterTop.Visible = false
+			letterBottom.Visible = false
+		else
+			-- zoom sur l'animal capture pendant le ralenti (la course continue derriere)
+			local animalPos = discovery.Pos
+			desired = CFrame.lookAt(animalPos + Vector3.new(0, 4, 12), animalPos + Vector3.new(0, 1.5, 0))
+			targetFov = GameConfig.Discovery.ZoomFov
+		end
+	end
 	camera.CFrame = camera.CFrame:Lerp(desired, math.clamp(dt * 10, 0, 1))
 	if os.clock() < shakeUntil then
 		camera.CFrame = camera.CFrame * CFrame.new((math.random() - 0.5) * 1.2, (math.random() - 0.5) * 1.2, 0)
 	end
-	camera.FieldOfView = camera.FieldOfView + (fovTarget - camera.FieldOfView) * math.clamp(dt * 6, 0, 1)
+	camera.FieldOfView = camera.FieldOfView + (targetFov - camera.FieldOfView) * math.clamp(dt * 6, 0, 1)
 	if laneInfo then
 		local remaining = laneInfo.Charging and 0 or math.max(laneInfo.Time - (os.clock() - laneInfo.T0), 0)
 		local blink = laneInfo.Charging or remaining < 0.45 or math.floor(os.clock() * 6) % 2 == 0
@@ -940,6 +1033,10 @@ local function onRunEnded(data)
 	holding = false
 	fx:End()
 	fovTarget = 70
+	discovery = nil
+	letterTop.Visible = false
+	letterBottom.Visible = false
+	photoButton.Visible = false
 	targetLabel.Visible = false
 	keyLeft, keyRight, btnLeft, btnRight = false, false, false, false
 	direction = 0
@@ -1020,6 +1117,18 @@ local function announceCapture(data)
 	end)
 end
 
+-- Decouverte d'espece : ralenti visuel court (zoom sur l'animal, bandes noires). Purement cosmetique cote client.
+local function startDiscovery(data)
+	local duration = Rules.discoveryDuration(true, discoveriesThisSession == 0, GameConfig)
+	discoveriesThisSession += 1
+	messageLabel.Text = "NOUVELLE ESPECE : " .. string.upper(data.DisplayName or data.Animal or "?")
+	if duration and data.Pos then
+		discovery = { Pos = data.Pos, Until = os.clock() + duration }
+		letterTop.Visible = true
+		letterBottom.Visible = true
+	end
+end
+
 UpdateRemote.OnClientEvent:Connect(function(action, data)
 	if action == "Loaded" then
 		zooEnabled = not data.ZooPaused
@@ -1056,6 +1165,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		mapButton.Visible = not active
 		collectionButton.Visible = not active
 		bossButton.Visible = not active
+		photoButton.Visible = false
 		if hubMode then
 			messageLabel.Text = "LE BATEAU : MARCHE, OUVRE LE ZOO OU JOUE"
 		end
@@ -1074,6 +1184,8 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		bossButton.Visible = false
 		playButton.Visible = false
 		playSound("Start")
+		photoButton.Visible = true
+		mountName = data.DisplayName
 		animalLabel.Text = "MONTURE : " .. string.upper(data.DisplayName)
 		setCoins(data.Coins)
 		setAnger(0)
@@ -1136,6 +1248,10 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			string.upper(data.RarityName or ""),
 			data.Reward or 0
 		)
+		mountName = data.DisplayName or mountName
+		if data.NewSpecies == true then
+			startDiscovery(data) -- apres le message de variante : le message d'espece l'emporte
+		end
 	elseif action == "Message" then
 		messageLabel.Text = tostring(data)
 	elseif action == "TrackZone" then

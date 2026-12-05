@@ -556,8 +556,10 @@ local function finishCapture(run, spec)
 	local data = DataService.data(player)
 	local reward = 0
 	local isNew = false
+	local newSpecies = false
 	if data then
 		local knownSpecies = table.find(data.Discovered, name) ~= nil
+		newSpecies = not knownSpecies
 		local knownVariant = table.find(data.Variants, variant.Id) ~= nil
 		isNew = not knownVariant
 		local mult = GameConfig.Variants.RewardMult[variant.Rarity] or 1
@@ -600,6 +602,7 @@ local function finishCapture(run, spec)
 		Rarity = variant.Rarity,
 		RarityName = GameConfig.Variants.RarityNames[variant.Rarity],
 		New = isNew,
+		NewSpecies = newSpecies,
 		Reward = reward,
 		Coins = data and data.Coins or 0,
 		Pos = run.Track:WorldPosition(spec.X, 2, spec.Z),
