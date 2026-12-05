@@ -40,3 +40,4 @@ Décisions de développement prises sans demander (modifiables dans `GameConfig`
 - 2026-12-05 Cahier de progression (obsidian-studio/Jeux/Jeu-2-Rodeo-PROGRESSION.md) : zoo-bateau, zones payantes et visites mis en pause par `GameConfig.Pause.Zoo`. Étape 1 (course et lasso) : fermée côté code, en attente du test de sensation dans Studio.
 - Version 18 (zoo en pause, bilan étape 1) publiée en privé.
 - 2026-12-05 V2 île 1 (cahier de progression, section V2) : N1 = 4 explorations + 3 captures ; N2 = 6 espèces ; N3 = 6 explorations + 6 captures ; N4 = 9 espèces + 5 chevauchées dans une même exploration ; N5 = 12 espèces + boss. Compteurs persistés : Explorations, Captures, BestRides (meilleur nombre d'espèces montées dans une exploration), Bosses. Les visites du zoo ne comptent plus. Durée d'une exploration à mesurer dans Studio pour recalibrer.
+- Version 19 (progression V2 île 1) publiée en privé.
