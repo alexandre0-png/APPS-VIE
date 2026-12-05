@@ -1483,7 +1483,7 @@ end
 -- SCENARIO 6g : zoo en pause (par defaut) : pas de bateau, pas de zone, retour sur le depart ----------------------
 
 do
-	check("pause : zoo en pause par defaut", GameConfigModule.Pause.Zoo == true)
+	check("pause : scenario zoo en pause (forcee par le test)", GameConfigModule.Pause.Zoo == true)
 	local pz = join(9950, "Pausa")
 	advance(1.5)
 	check("pause : pas de bateau au lancement", #events(pz, "Hub") == 0)

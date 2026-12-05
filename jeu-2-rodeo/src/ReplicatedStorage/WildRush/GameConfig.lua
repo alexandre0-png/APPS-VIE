@@ -141,7 +141,7 @@ local GameConfig = {
 
 	-- Mises en pause (cahier de progression, section 7) : le zoo-bateau et ses zones payantes ne sont pas joues.
 	-- Le code reste en place pour la reintegration. Passer a false pour le reactiver.
-	Pause = { Zoo = true },
+	Pause = { Zoo = false }, -- zoo reactive (decision de l'utilisateur, 2026-12-05)
 
 	Capacity = {}, -- coffre trouve grace a une capacite ChestChance
 
