@@ -15,6 +15,8 @@ local Hub = require(WildRush:WaitForChild("Hub"))
 local Levels = require(WildRush:WaitForChild("Levels"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local ZooService = require(script.Parent:WaitForChild("ZooService"))
+local Habitats = require(WildRush:WaitForChild("Habitats"))
 
 local Progress = {}
 
@@ -31,6 +33,14 @@ end
 
 local function clock()
 	return os.time()
+end
+
+-- Zoo a utiliser : le zoo evolutif quand il est charge, sinon l'ancien (avant le chargement, ou si la sauvegarde du zoo a echoue).
+local function zooOf(player, st)
+	if ZooService.isReady(player) then
+		return ZooService.get(player)
+	end
+	return st.Zoo
 end
 
 local function walletOf(data)
@@ -91,16 +101,35 @@ function Progress.view(player)
 	end
 	local t = clock()
 	local habitats = {}
-	for species, h in pairs(st.Zoo.habitats) do
-		habitats[species] = {
-			Level = h.level,
-			Pending = Zoo.pending(st.Zoo, species, t),
-			Income = Zoo.incomePerMinute(species, h.level),
-			NextCost = Zoo.nextUpgradeCost(species, h.level),
-		}
+	local zoo = zooOf(player, st)
+	if zoo ~= st.Zoo then
+		-- zoo evolutif : la caisse commune est repartie entre les habitats au prorata de leur revenu (affichage de l'ancienne interface)
+		local totalIncome = 0
+		for species, h in pairs(zoo.habitats) do
+			totalIncome += Habitats.income(species, h.level)
+		end
+		local cash = math.floor(zoo.cash)
+		for species, h in pairs(zoo.habitats) do
+			local income = Habitats.income(species, h.level)
+			habitats[species] = {
+				Level = h.level,
+				Pending = totalIncome > 0 and math.floor(cash * income / totalIncome) or 0,
+				Income = income,
+				NextCost = Habitats.nextCost(species, h.level),
+			}
+		end
+	else
+		for species, h in pairs(st.Zoo.habitats) do
+			habitats[species] = {
+				Level = h.level,
+				Pending = Zoo.pending(st.Zoo, species, t),
+				Income = Zoo.incomePerMinute(species, h.level),
+				NextCost = Zoo.nextUpgradeCost(species, h.level),
+			}
+		end
 	end
 	local owned, total = Variants.ownedCount(data.Variants, "Buffalo")
-	local upgrades = Hub.upgradeCount(st.Zoo)
+	local upgrades = Hub.upgradeCount(zoo)
 	return {
 		Level = Progress.levelInfo(player),
 		Map = Progress.levelPath(player),
@@ -145,6 +174,7 @@ function Progress.onCapture(player, name, animal, variant, knownVariant)
 		return
 	end
 	Zoo.unlock(st.Zoo, name, clock())
+	ZooService.onCapture(player, name)
 	local rare = Variants.rarityIndex(variant.Rarity, GameConfig) >= 3
 	Progress.event(player, { type = "capture", animal = name, rarity = variant.Rarity, rare = rare })
 	if not knownVariant then
@@ -193,6 +223,18 @@ function Progress.upgrade(player, species)
 	if not st or not data or throttled(st) then
 		return
 	end
+	if ZooService.isReady(player) then
+		local r = ZooService.handle(player, { action = "upgrade", species = species })
+		if r and r.ok then
+			Progress.event(player, { type = "habitat_upgrade" })
+			task.spawn(DataService.save, player)
+			notify(player, "Message", "Habitat amélioré !")
+		elseif r then
+			notify(player, "Message", "Amélioration impossible : " .. tostring(r.reason))
+		end
+		Progress.push(player)
+		return
+	end
 	local result = Zoo.handleUpgrade(st.Zoo, { species = species }, data.Coins, clock())
 	if result.ok then
 		data.Coins = result.coins
@@ -211,7 +253,18 @@ function Progress.collect(player)
 	if not st or not data or throttled(st) then
 		return
 	end
-	local gained = Zoo.collect(st.Zoo, clock()) -- revenu zoo : ZooPerMin du catalogue (branchement a venir, zoo en pause)
+	if ZooService.isReady(player) then
+		local r = ZooService.handle(player, { action = "collect" })
+		if r and r.ok and (r.gained or 0) > 0 then
+			task.spawn(DataService.save, player)
+			notify(player, "Message", "Zoo : +" .. r.gained .. " pièces")
+		elseif r then
+			notify(player, "Message", "Le zoo n'a encore rien rapporté.")
+		end
+		Progress.push(player)
+		return
+	end
+	local gained = Zoo.collect(st.Zoo, clock())
 	if gained > 0 then
 		local wallet = walletOf(data)
 		Economy.addCoins(wallet, gained)
@@ -317,7 +370,7 @@ function Progress.unlockZone(player, id)
 	if not st or not data or throttled(st) then
 		return false
 	end
-	local ok, reason, coins, list = Hub.unlock(data.HubZones, id, data.Coins, Hub.upgradeCount(st.Zoo))
+	local ok, reason, coins, list = Hub.unlock(data.HubZones, id, data.Coins, Hub.upgradeCount(zooOf(player, st)))
 	if not ok then
 		notify(player, "Message", "Zone impossible : " .. tostring(Hub.Reasons[reason] or reason))
 		Progress.push(player)
@@ -347,7 +400,7 @@ function Progress.hubLayout(player)
 				table.insert(entries, { Zone = zone.Id, Empty = true })
 			end
 			for _, species in ipairs(zone.Species) do
-				local h = st.Zoo.habitats[species]
+				local h = zooOf(player, st).habitats[species]
 				table.insert(entries, { Zone = zone.Id, Species = species, Captured = h ~= nil, Level = h and h.level or 0 })
 			end
 		end

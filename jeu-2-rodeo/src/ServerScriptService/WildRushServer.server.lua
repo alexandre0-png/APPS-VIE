@@ -31,6 +31,7 @@ do
 	end
 end
 local Progress = require(Services:WaitForChild("Progress"))
+local ZooService = require(Services:WaitForChild("ZooService"))
 local Hub = require(WildRush:WaitForChild("Hub"))
 local Capacity = require(WildRush:WaitForChild("Capacity"))
 local BoatFactory = require(Services:WaitForChild("BoatFactory"))
@@ -70,6 +71,17 @@ local ZoneUnlockRemote = createRemote("ZoneUnlock")
 
 Progress.init(function(player, action, payload)
 	UpdateRemote:FireClient(player, action, payload)
+end)
+ZooService.init(function(player, action, payload)
+	UpdateRemote:FireClient(player, action, payload)
+end)
+
+-- Zoo evolutif : un seul point d'entree ; le client envoie { action, identifiants, cases }, jamais un montant ni un temps.
+local ZooActionRemote = createRemote("ZooAction")
+ZooActionRemote.OnServerEvent:Connect(function(player, request)
+	if type(request) == "table" then
+		ZooService.handle(player, request)
+	end
 end)
 
 ZooUpgradeRemote.OnServerEvent:Connect(function(player, species)
@@ -936,7 +948,7 @@ local function startRun(player, mode)
 	local bossMission = mode == "Boss" and Variants.bossUnlocked(data.Variants, "Buffalo", GameConfig)
 	run.BossMission = bossMission
 	run.Track:SetContext(data.Variants, data.BestDistance)
-	run.Track:Reset(os.time() + player.UserId + run.Runs * 977)
+	run.Track:Reset(os.time() + player.UserId + run.Runs * 977, ZooService.spawnWeights(player))
 	run.X, run.Z, run.Vel, run.Dir = 0, 0, 0, 0
 	run.Distance, run.CoinsRun, run.Captures, run.DistReported = 0, 0, 0, 0
 	run.CoinFrac = 0
@@ -1074,6 +1086,7 @@ local function onPlayerAdded(player)
 		local profile = DataService.get(player)
 		if profile and runs[player] and player.Parent == Players then
 			Progress.attach(player)
+			ZooService.attach(player)
 				markHubDirty(player)
 				if runs[player] and runs[player].InHub and not GameConfig.Pause.Zoo then
 					enterHub(player)
@@ -1109,13 +1122,16 @@ Players.PlayerRemoving:Connect(function(player)
 		end
 	end
 	DataService.flush(player)
+	ZooService.flush(player)
 	Progress.release(player)
+	ZooService.release(player)
 		destroyHub(player)
 	DataService.release(player)
 end)
 
 game:BindToClose(function()
 	DataService.flushAll()
+	ZooService.flushAll()
 end)
 
 print("WILD RUSH SERVER READY")
