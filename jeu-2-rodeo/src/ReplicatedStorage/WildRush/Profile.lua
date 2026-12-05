@@ -34,6 +34,10 @@ Profile.SERVER_ONLY = {
 	BestRides = true,
 	Zoo = true,
 	Missions = true,
+	CoinsEarned = true,
+	CapturedSpecies = true,
+	RunMax = true,
+	XP = true,
 }
 
 local function deepCopy(value)
@@ -102,7 +106,7 @@ local function cleanNames(value, required, max)
 			add(value[i])
 		end
 	end
-	if not seen[required] then
+	if required ~= nil and not seen[required] then
 		if #out >= max then
 			table.remove(out)
 		end
@@ -163,6 +167,10 @@ function Profile.default()
 		Explorations = 0,
 		Captures = 0,
 		BestRides = 0,
+		CoinsEarned = 0,
+		CapturedSpecies = {},
+		RunMax = { DistinctAnimals = 0, Distance = 0, Swaps = 0 },
+		XP = 0,
 	}
 end
 
@@ -197,6 +205,14 @@ function Profile.sanitize(data)
 		Explorations = boundedInt(src.Explorations, 1000000, 0),
 		Captures = boundedInt(src.Captures, 1000000, 0),
 		BestRides = boundedInt(src.BestRides, 1000, 0),
+		CoinsEarned = boundedInt(src.CoinsEarned, Profile.MAX_COINS, 0),
+		CapturedSpecies = cleanNames(src.CapturedSpecies, nil, Profile.MAX_LIST),
+		XP = boundedInt(src.XP, 1e12, 0),
+		RunMax = {
+			DistinctAnimals = boundedInt(type(src.RunMax) == "table" and src.RunMax.DistinctAnimals or nil, 1000, 0),
+			Distance = boundedInt(type(src.RunMax) == "table" and src.RunMax.Distance or nil, Profile.MAX_DISTANCE, 0),
+			Swaps = boundedInt(type(src.RunMax) == "table" and src.RunMax.Swaps or nil, 1000, 0),
+		},
 		Zoo = Profile.cleanBlob(src.Zoo),
 		Missions = Profile.cleanBlob(src.Missions),
 	}

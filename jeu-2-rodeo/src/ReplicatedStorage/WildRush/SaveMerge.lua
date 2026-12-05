@@ -43,6 +43,16 @@ function SaveMerge.merge(Profile, mine, stored)
 	snapshot.Explorations = math.max(snapshot.Explorations or 0, current.Explorations or 0)
 	snapshot.Captures = math.max(snapshot.Captures or 0, current.Captures or 0)
 	snapshot.BestRides = math.max(snapshot.BestRides or 0, current.BestRides or 0)
+	-- Progression savane : pieces cumulees et especes capturees ne reculent jamais ; meilleurs resultats par exploration.
+	snapshot.CoinsEarned = math.max(snapshot.CoinsEarned or 0, current.CoinsEarned or 0)
+	snapshot.XP = math.max(snapshot.XP or 0, current.XP or 0)
+	snapshot.CapturedSpecies = union(Profile, snapshot.CapturedSpecies or {}, current.CapturedSpecies or {})
+	snapshot.RunMax = snapshot.RunMax or {}
+	for _, field in ipairs({ "DistinctAnimals", "Distance", "Swaps" }) do
+		local a = (snapshot.RunMax and snapshot.RunMax[field]) or 0
+		local b = (current.RunMax and current.RunMax[field]) or 0
+		snapshot.RunMax[field] = math.max(a, b)
+	end
 	-- Zoo : un habitat deja debloque n'est jamais perdu ; en cas de doublon, la session courante l'emporte.
 	local storedHabitats = type(current.Zoo) == "table" and type(current.Zoo.habitats) == "table" and current.Zoo.habitats
 	if storedHabitats then

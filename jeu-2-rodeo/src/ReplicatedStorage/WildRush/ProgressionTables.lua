@@ -4,6 +4,37 @@
 -- Les autres seuils chiffres n'ont pas change.
 local Tables = {}
 
+-- Savane (ile 1), spec « progression savane et Robux ». Decisions de la session de gestion (D1, D2) :
+-- 10 especes de la savane (les « 8 especes » deviennent « les 10 especes »), seuils tels qu'ecrits.
+-- Boss : apres validation du niveau 5 (D3), sans la regle des 7 varietes. Le boss reste l'existant (Lion ancestral non modelise).
+Tables.Savanna = {
+	Id = "Savanna",
+	Levels = {
+		{ Id = 1, Name = "Découverte", Objectives = {
+			{ Kind = "Explorations", Target = 3 },
+			{ Kind = "SpeciesDiscovered", Target = 2 },
+		} },
+		{ Id = 2, Name = "Exploration", Objectives = {
+			{ Kind = "Explorations", Target = 5 },
+			{ Kind = "SpeciesDiscovered", Target = 4 },
+		} },
+		{ Id = 3, Name = "Aventurier", Objectives = {
+			{ Kind = "SpeciesDiscovered", Target = 5 },
+			{ Kind = "SpeciesCaptured", Target = 3 },
+		} },
+		{ Id = 4, Name = "Expert", Objectives = {
+			{ Kind = "SpeciesDiscovered", Target = 10 },
+			{ Kind = "SpeciesCaptured", Target = 6 },
+			{ Kind = "RunDistinctAnimals", Min = 4, Target = 1 },
+		} },
+		{ Id = 5, Name = "Maître de la savane", Objectives = {
+			{ Kind = "Explorations", Target = 10 },
+			{ Kind = "SpeciesCaptured", Target = 10 },
+			{ Kind = "BossDefeated", Target = 1 },
+		} },
+	},
+}
+
 Tables.Jungle = {
 	Id = "Jungle",
 	Levels = {

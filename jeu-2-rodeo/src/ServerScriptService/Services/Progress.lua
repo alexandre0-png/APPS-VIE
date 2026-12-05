@@ -13,6 +13,9 @@ local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Hub = require(WildRush:WaitForChild("Hub"))
 local Levels = require(WildRush:WaitForChild("Levels"))
+local Objectives = require(WildRush:WaitForChild("Objectives"))
+local ProgressionTables = require(WildRush:WaitForChild("ProgressionTables"))
+local Dex = require(WildRush:WaitForChild("Dex"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 
@@ -112,9 +115,9 @@ function Progress.view(player)
 		Zoo = habitats,
 		Missions = Missions.view(st.Missions, t),
 		Variants = data.Variants,
-		BossUnlocked = Variants.bossUnlocked(data.Variants, "Buffalo", GameConfig),
-		BossOwned = owned,
-		BossNeeded = Variants.bossNeeded("Buffalo", GameConfig),
+		BossUnlocked = Progress.bossUnlocked(data),
+		BossOwned = Progress.bossUnlocked(data) and 1 or 0,
+		BossNeeded = 1,
 	}
 end
 
@@ -174,6 +177,15 @@ function Progress.onRunEnd(player, info)
 	if info.Distance >= 1 then
 		Progress.event(player, { type = "finish_run", animal = info.Animal })
 	end
+	-- Progression savane : pieces gagnees (ramassees + bonus de fin) et meilleurs resultats par exploration.
+	data.CoinsEarned = math.min((data.CoinsEarned or 0) + math.max(0, info.CoinsRun or 0) + reward.coins, 1e12)
+	-- XP (defaut D4) : 10 points par 100 m parcourus dans l'exploration.
+	data.XP = math.min((data.XP or 0) + 10 * math.floor(math.max(0, info.Distance or 0) / 100), 1e12)
+	local rm = data.RunMax or { DistinctAnimals = 0, Distance = 0, Swaps = 0 }
+	rm.DistinctAnimals = math.max(rm.DistinctAnimals or 0, math.min(info.DistinctAnimals or 0, 1000))
+	rm.Distance = math.max(rm.Distance or 0, math.min(info.Distance or 0, 1e7))
+	rm.Swaps = math.max(rm.Swaps or 0, math.min(info.Swaps or 0, 1000))
+	data.RunMax = rm
 	DataService.markDirty(player)
 	return reward.coins
 end
@@ -262,37 +274,98 @@ function Progress.addExploration(player)
 	end
 end
 
-function Progress.addCapture(player, rideCount)
+function Progress.addCapture(player, rideCount, name, reward)
 	local data = DataService.data(player)
 	if data then
 		data.Captures = math.min((data.Captures or 0) + 1, 1000000)
 		data.BestRides = math.max(data.BestRides or 0, math.min(rideCount or 0, 1000))
+		if type(name) == "string" and not table.find(data.CapturedSpecies or {}, name) and #(data.CapturedSpecies or {}) < 64 then
+			table.insert(data.CapturedSpecies, name)
+		end
+		data.CoinsEarned = math.min((data.CoinsEarned or 0) + math.max(0, reward or 0), 1e12)
+		data.XP = math.min((data.XP or 0) + 5, 1e12) -- XP (defaut D4) : 5 points par capture
 		DataService.markDirty(player)
 	end
 end
 
--- Progression V2 : compteurs et niveau courant de l'ile 1.
-local function levelStats(data)
-	return Levels.stats({ Explorations = data.Explorations, Captures = data.Captures, Species = data.Discovered, BestRides = data.BestRides, Bosses = data.Bosses })
+-- Progression savane (V6) : moteur Objectives, table ProgressionTables.Savanna, etat lu dans le profil.
+-- Compteurs : Explorations, especes decouvertes et capturees de l'ile, pieces gagnees, meilleurs resultats par exploration.
+local function islandOf(name)
+	local sp = Dex.speciesById(name)
+	return sp and sp.Island or nil
 end
 
--- Chemin de niveaux de l'ile 1 pour la carte.
+local function levelStats(data)
+	local discovered, captured, variants = 0, 0, 0
+	for _, name in ipairs(data.Discovered or {}) do
+		if islandOf(name) == "Savanna" then
+			discovered += 1
+		end
+	end
+	for _, name in ipairs(data.CapturedSpecies or {}) do
+		if islandOf(name) == "Savanna" then
+			captured += 1
+		end
+	end
+	for _, id in ipairs(data.Variants or {}) do
+		local sp = string.match(id, "^(.-)_")
+		if sp and islandOf(sp) == "Savanna" and not string.find(id, "_Base$") then
+			variants += 1
+		end
+	end
+	return {
+		Explorations = data.Explorations or 0,
+		SpeciesDiscovered = discovered,
+		SpeciesCaptured = captured,
+		VariantsDiscovered = variants,
+		CoinsEarned = data.CoinsEarned or 0,
+		BossDefeated = (data.Bosses or 0) >= 1,
+		RunMax = data.RunMax or { DistinctAnimals = 0, Distance = 0, Swaps = 0 },
+	}
+end
+
+-- Boss : apres validation du niveau 5 (decision D3), sans la regle des 7 varietes.
+function Progress.bossUnlocked(data)
+	return Objectives.levelStatus(ProgressionTables.Savanna.Levels[5], levelStats(data)).Done
+end
+
+-- Niveau courant de la savane (table) et ile terminee.
+function Progress.currentLevel(data)
+	local status = Objectives.islandStatus(ProgressionTables.Savanna, levelStats(data))
+	return ProgressionTables.Savanna.Levels[status.Current], status.Complete
+end
+
+-- Chemin de niveaux pour la carte : etat done / current / locked et objectifs avec etoiles.
 function Progress.levelPath(player)
 	local data = DataService.data(player)
 	if not data then
 		return nil
 	end
-	return Levels.path(Levels.Islands[1], levelStats(data))
+	local st = levelStats(data)
+	local out, currentSet = {}, false
+	for _, level in ipairs(ProgressionTables.Savanna.Levels) do
+		local status = Objectives.levelStatus(level, st)
+		local state = "locked"
+		if status.Done then
+			state = "done"
+		elseif not currentSet then
+			state = "current"
+			currentSet = true
+		end
+		table.insert(out, { Id = level.Id, Name = level.Name, State = state, Objectives = status.Items })
+	end
+	return out
 end
 
+-- Niveau courant pour le panneau de quetes.
 function Progress.levelInfo(player)
 	local data = DataService.data(player)
 	if not data then
 		return nil
 	end
-	local st = levelStats(data)
-	local level = Levels.current(Levels.Islands[1], st)
-	return { Id = level.Id, Name = level.Name, Done = Levels.levelDone(level, st), Objectives = Levels.objectives(level, st) }
+	local level, complete = Progress.currentLevel(data)
+	local status = Objectives.levelStatus(level, levelStats(data))
+	return { Id = level.Id, Name = level.Name, Done = complete, Objectives = status.Items }
 end
 
 function Progress.addVisit(player)
@@ -339,7 +412,7 @@ function Progress.hubLayout(player)
 		return nil
 	end
 	local entries = {}
-	local level = Levels.current(Levels.Islands[1], Levels.stats({ Explorations = data.Explorations, Captures = data.Captures, Species = data.Discovered, BestRides = data.BestRides, Bosses = data.Bosses }))
+	local level = Progress.currentLevel(data)
 	local slots = Levels.penSlots(level.Id)
 	for _, zone in ipairs(Hub.Zones) do
 		if Hub.isUnlocked(data.HubZones, zone.Id) then

@@ -136,6 +136,23 @@ end)())
 check("validation : type inconnu detecte", #Objectives.validateIsland({ Levels = { { Objectives = { { Kind = "Inconnu", Target = 1 } } } } }) > 0)
 check("validation : seuil Min manquant detecte", #Objectives.validateIsland({ Levels = { { Objectives = { { Kind = "RunDistance", Target = 1 } } } } }) > 0)
 
+-- Savane (table D1/D2/D3) et etat latent RunMax (meilleur resultat par exploration)
+do
+	local S = Tables.Savanna
+	check("savane : table valide", #Objectives.validateIsland(S) == 0)
+	check("savane : 5 niveaux", #S.Levels == 5)
+	check("savane niveau 1 : 3 explorations et 2 especes", S.Levels[1].Objectives[1].Target == 3 and S.Levels[1].Objectives[2].Target == 2)
+	check("savane niveau 4 : 10 especes decouvertes (les 10 de la savane)", S.Levels[4].Objectives[1].Target == 10 and S.Levels[4].Objectives[1].Kind == "SpeciesDiscovered")
+	check("savane niveau 5 : boss requis, pas de regle des 7 varietes", S.Levels[5].Objectives[3].Kind == "BossDefeated")
+	local latch = { Kind = "RunDistinctAnimals", Min = 4, Target = 1 }
+	check("RunMax : 3 animaux montes ne suffisent pas", not Objectives.levelStatus({ Objectives = { latch } }, state({ RunMax = { DistinctAnimals = 3, Distance = 0, Swaps = 0 } })).Done)
+	check("RunMax : 4 animaux montes = fait (latent, sans historique)", Objectives.levelStatus({ Objectives = { latch } }, state({ RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 } })).Done)
+	check("etoiles : 1 au tiers", Objectives.stars(2, 6) == 1 and Objectives.stars(4, 6) == 2 and Objectives.stars(6, 6) == 3 and Objectives.stars(1, nil) == 0)
+	local items = Objectives.levelStatus(S.Levels[1], state({ Explorations = 1 })).Items
+	check("items : etoiles presentes", items[1].Stars == 1 and items[1].Have == 1)
+end
+
+
 print(("objectives : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then
 	process.exit(1)

@@ -154,6 +154,11 @@ local function setMount(run, name, animate, fromX, fromZ, variant)
 	run.BurstT = Animals[name].Capacity and Animals[name].Capacity.Duration or 0
 	run.Variant = variant
 	run.Anger = 0
+	run.MountSet = run.MountSet or {}
+	run.MountSet[name] = true
+	if animate then
+		run.Swaps = (run.Swaps or 0) + 1
+	end
 	run.Mount = getMount(run, name, variant)
 	run.Mount.Parent = run.Track.Folder
 	run.Switch = animate and { T = 0, FromX = fromX, FromZ = fromZ } or nil
@@ -470,11 +475,17 @@ local function endRun(run, reason)
 	local player = run.Player
 	local data = DataService.data(player)
 	local distance = math.floor(run.Distance)
+	local distinctMounts = 0
+	for _ in pairs(run.MountSet or {}) do
+		distinctMounts += 1
+	end
 	local bonus = Progress.onRunEnd(player, {
 		Distance = distance,
 		DistanceReported = run.DistReported,
 		CoinsRun = run.CoinsRun,
 		Animal = run.Animal,
+		DistinctAnimals = distinctMounts,
+		Swaps = run.Swaps or 0,
 	})
 	if data then
 		data.BestDistance = math.max(data.BestDistance, math.min(distance, Profile.MAX_DISTANCE))
@@ -539,6 +550,7 @@ local function finishCapture(run, spec)
 		data.Coins = math.min(data.Coins + reward, Profile.MAX_COINS)
 		if not knownSpecies and #data.Discovered < Profile.MAX_LIST then
 			table.insert(data.Discovered, name)
+			data.XP = math.min((data.XP or 0) + 10, 1e12) -- XP (defaut D4) : 10 points par decouverte d'espece
 		end
 		if not knownVariant and #data.Variants < Profile.MAX_VARIANTS then
 			table.insert(data.Variants, variant.Id)
@@ -551,7 +563,7 @@ local function finishCapture(run, spec)
 		for _ in pairs(run.RideSet) do
 			rides += 1
 		end
-		Progress.addCapture(player, rides)
+		Progress.addCapture(player, rides, name, reward)
 		markHubDirty(player)
 		task.spawn(DataService.save, player)
 	end
@@ -939,6 +951,7 @@ local function startRun(player, mode)
 	run.Track:Reset(os.time() + player.UserId + run.Runs * 977)
 	run.X, run.Z, run.Vel, run.Dir = 0, 0, 0, 0
 	run.Distance, run.CoinsRun, run.Captures, run.DistReported = 0, 0, 0, 0
+	run.MountSet, run.Swaps = {}, 0
 	run.CoinFrac = 0
 	run.RideSet = {}
 	run.JumpT = nil

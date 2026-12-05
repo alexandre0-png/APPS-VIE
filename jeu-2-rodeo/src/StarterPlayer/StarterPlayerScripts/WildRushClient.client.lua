@@ -362,7 +362,25 @@ local STATE_COLOR = {
 	current = Color3.fromRGB(225, 185, 45),
 	locked = Color3.fromRGB(85, 85, 85),
 }
-local KIND_NAME = { IslandSpecies = "Espèces de l'île", Explorations = "Explorations", Captures = "Captures", Species = "Espèces", Rides = "Chevauchées", Boss = "Boss" }
+local KIND_NAME = {
+	Explorations = "Explorations",
+	SpeciesDiscovered = "Espèces découvertes",
+	SpeciesCaptured = "Espèces capturées",
+	VariantsDiscovered = "Variétés",
+	CoinsEarned = "Pièces gagnées",
+	BossDefeated = "Boss",
+	RunDistinctAnimals = "Animaux montés (1 partie)",
+	RunDistinctSpecies = "Espèces (1 partie)",
+	RunDistance = "Distance",
+	RunSwaps = "Changements de monture",
+	RunSurvival = "Survie",
+	CleanRuns = "Sans seconde chance",
+	IslandSpecies = "Espèces de l'île",
+	Captures = "Captures",
+	Species = "Espèces",
+	Rides = "Chevauchées",
+	Boss = "Boss",
+}
 -- Progression : « n/cible », ou « n (seuil à venir) » tant que le seuil du niveau n'est pas donné.
 local function progText(o)
 	if o.Target then
@@ -731,7 +749,7 @@ bossButton.Activated:Connect(function()
 		RunRemote:FireServer("Boss")
 	else
 		messageLabel.Text = string.format(
-			"MISSION BOSS : DÉBLOQUE %d VARIANTES DE BUFFLE (%d/%d)",
+			"MISSION BOSS : TERMINE LE NIVEAU 5 (%d/%d)",
 			lastProgress and lastProgress.BossNeeded or 7,
 			lastProgress and lastProgress.BossOwned or 0,
 			lastProgress and lastProgress.BossNeeded or 7
@@ -1017,7 +1035,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			bossButton.Text = "MISSION BOSS : BUFFLE ALPHA"
 			bossButton.BackgroundColor3 = Color3.fromRGB(190, 60, 45)
 		else
-			bossButton.Text = string.format("BOSS : %d/%d VARIANTES", data.BossOwned or 0, data.BossNeeded or 7)
+			bossButton.Text = string.format("BOSS : %d/%d (NIVEAU 5)", data.BossOwned or 0, data.BossNeeded or 1)
 			bossButton.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
 		end
 		if panelMode then
