@@ -46,3 +46,14 @@ Note gestion : les MODÈLES du bateau, des enclos, du canon, des visiteurs et du
 
 ## 9. Consignes techniques
 Style Roblox ; s'inspirer des mécaniques sans reproduire de ressources protégées ; scripts propres et réutilisables, sans doublon ; statistiques et objectifs centralisés ; sauvegarde automatique ; vérifier chaque script après chaque modification ; vérifier que les anciennes fonctionnalités marchent toujours ; architecture évolutive (îles, espèces, missions).
+
+
+## V2 (2026-12-05) : difficulté relevée, île 1 ≈ 1 heure
+Demande de l'utilisateur : plus de difficulté par niveau, et l'île 1 doit durer environ 1 heure au total.
+Hypothèse de temps : une exploration ≈ 3 minutes. Environ 20 explorations pour l'île 1, réparties sur les 5 niveaux.
+- Niveau 1 : 4 explorations ; capturer 3 espèces différentes.
+- Niveau 2 : découvrir 6 espèces différentes.
+- Niveau 3 : 6 explorations ; capturer 6 espèces différentes.
+- Niveau 4 : découvrir 9 espèces ; chevaucher 5 animaux différents pendant une même exploration.
+- Niveau 5 : découvrir 12 espèces ; réussir le défi du boss de la Savane.
+Ces valeurs remplacent la V1 pour l'île 1. À réajuster après les premières mesures réelles de durée d'exploration (si une exploration dure 2 min ou 5 min, les quotas se recalculent).
