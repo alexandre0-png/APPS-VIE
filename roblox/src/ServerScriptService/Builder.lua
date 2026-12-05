@@ -1820,10 +1820,74 @@ function Builder.dressKnights(assets)
 				if clone then
 					clone.Name = "CastleKnightModel"
 					if setModel(clone, v.part.Position.X, 0, v.wz, nil, Config.Assets.guardHeights.knight, parent, 0) then
+						local old = v.vis
 						v.vis = { model = clone, off = CFrame.new(v.part.Position.X, 0, v.wz):ToObjectSpace(clone:GetPivot()) }
+						if old and old.fallback and old.model then -- le modèle Blender remplace la silhouette de repli
+							pcall(function()
+								old.model:Destroy()
+							end)
+						end
 						v.part.Transparency = 1
 						n = n + 1
 					end
+				end
+			end
+		end
+	end)
+	return n
+end
+
+-- Mobs, étape 3 : silhouette de repli du chevalier (sans modèle Blender) : jambes, ceinture, tronc, bras, casque à visière et plume, bouclier, lance
+-- (hampe + pointe). Blocs lisses SmoothPlastic à couleur plate (palette de BLENDER_REQUESTS : armure 6E7280, corps 8E93A0, plume C8323C, bouclier
+-- FFCD46), aucune sphère, ~4,5 studs de haut (lance un peu plus haute), devant vers -Z, pivot aux pieds (y = 0), dans l'emprise 3 x 3 du pilote.
+-- Pièces ancrées, sans collision, requête ni contact : le pilote CastleKnight (3 x 6 x 3, logique, territoire, vitesse) n'est PAS modifié, il devient
+-- seulement invisible ; le repli suit le pilote comme le modèle Blender (v.vis, Builder.animKnight).
+Builder.KNIGHT_SHAPE = {
+	{ "LegL", { 0.7, 1.6, 0.8 }, { -0.45, 0.8, 0 }, "armor" },
+	{ "LegR", { 0.7, 1.6, 0.8 }, { 0.45, 0.8, 0 }, "armor" },
+	{ "Belt", { 2.0, 0.3, 1.2 }, { 0, 1.65, 0 }, "dark" },
+	{ "Torso", { 1.9, 1.8, 1.1 }, { 0, 2.5, 0 }, "body" },
+	{ "ArmL", { 0.55, 1.6, 0.6 }, { -1.25, 2.45, 0 }, "armor" },
+	{ "ArmR", { 0.55, 1.6, 0.6 }, { 1.25, 2.45, 0 }, "armor" },
+	{ "Helmet", { 1.2, 1.1, 1.2 }, { 0, 3.9, 0 }, "armor" },
+	{ "Visor", { 1.0, 0.2, 0.1 }, { 0, 3.95, -0.62 }, "dark" },
+	{ "Plume", { 0.25, 0.45, 0.9 }, { 0, 4.6, 0.1 }, "plume" },
+	{ "Shield", { 0.25, 1.6, 1.2 }, { -1.65, 2.4, -0.2 }, "shield" },
+	{ "LanceShaft", { 0.2, 4.2, 0.2 }, { 1.6, 2.3, -0.3 }, "wood" },
+	{ "LanceTip", { 0.3, 0.6, 0.3 }, { 1.6, 4.7, -0.3 }, "armor" },
+}
+Builder.KNIGHT_COLORS = { armor = { 110, 114, 128 }, body = { 142, 147, 160 }, dark = { 40, 40, 48 }, plume = { 200, 50, 60 }, shield = { 255, 205, 70 }, wood = { 139, 90, 43 } }
+
+function Builder.knightModel()
+	local model = Instance.new("Model")
+	model.Name = "CastleKnightFallback"
+	for _, d in ipairs(Builder.KNIGHT_SHAPE) do
+		local c = Builder.KNIGHT_COLORS[d[4]]
+		part({
+			Name = d[1], CanCollide = false, CanQuery = false, CanTouch = false,
+			Size = Vector3.new(d[2][1], d[2][2], d[2][3]), CFrame = CFrame.new(d[3][1], d[3][2], d[3][3]), Color = Color3.fromRGB(c[1], c[2], c[3]),
+		}, model)
+	end
+	model.WorldPivot = CFrame.new(0, 0, 0) -- pivot aux pieds, au centre
+	return model
+end
+
+-- Pose la silhouette de repli sur chaque chevalier du château (au démarrage, avant tout modèle Blender) ; le pilote devient invisible. Retourne le nombre posé.
+function Builder.knightFallbacks(castle)
+	local n = 0
+	pcall(function()
+		for _, rec in ipairs(castle and castle.rooms or {}) do
+			for _, v in ipairs(rec.knights or {}) do
+				local ok = pcall(function()
+					local m = Builder.knightModel()
+					local x = v.part.Position.X
+					m:PivotTo(CFrame.new(x, 0, v.wz))
+					m.Parent = v.part.Parent
+					v.vis = { model = m, off = CFrame.new(), fallback = true }
+					v.part.Transparency = 1
+				end)
+				if ok then
+					n = n + 1
 				end
 			end
 		end
@@ -2591,7 +2655,7 @@ function Builder.build()
 		local cw, cn = Scenery.castle(sceneryHelpers, world, Castle, doorPos)
 		result.castle = cw
 		builtCastle = cw
-		return cn
+		return cn + Builder.knightFallbacks(cw) * #Builder.KNIGHT_SHAPE -- mobs étape 3 : silhouettes de repli (protégé par pcall)
 	end)
 	deco("arena", function()
 		return Scenery.arena(sceneryHelpers, world, Config)

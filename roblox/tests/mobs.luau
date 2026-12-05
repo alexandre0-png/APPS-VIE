@@ -457,6 +457,62 @@ return function(env)
 		check("Gus garde son anneau de vision (gentle)", G[1].model:FindFirstChild("VisionRing") ~= nil and G[2].model:FindFirstChild("VisionRing") == nil)
 	end
 
+	---------------------------------------------------------------- 5. Étape 3 : chevalier, silhouette de repli
+	suite("Mobs 3 : chevalier du château : silhouette de repli (tronc, casque, bouclier, lance), pilote et comportement inchangés")
+	do
+		local cfg, B = T.S.cfg, T.S.Builder
+		local km = B.knightModel()
+		local a = analyze(km, "Torso")
+		local need = { "Torso", "Helmet", "Shield", "LanceShaft", "LanceTip", "LegL", "LegR", "ArmL", "ArmR", "Plume" }
+		local missing = {}
+		for _, n in ipairs(need) do
+			if not a.byName[n] then
+				missing[#missing + 1] = n
+			end
+		end
+		check("Silhouette : tronc, casque (visière, plume), bouclier, lance, bras et jambes" .. (#missing > 0 and (" (manque " .. table.concat(missing, ", ") .. ")") or ""), #missing == 0)
+		local all = 0
+		for _, d in ipairs(km:GetDescendants()) do
+			if d:IsA("BasePart") then
+				all = all + 1
+			end
+		end
+		check("Budget : " .. all .. " Parts <= plafond Config guards.knight (" .. tostring(cfg.Assets.modelsMaxParts["guards.knight"]) .. ") et <= 16", all <= cfg.Assets.modelsMaxParts["guards.knight"] and all <= 16)
+		check("Aucune pièce flottante" .. (#a.floating > 0 and (" : " .. table.concat(a.floating, ", ")) or "") .. ", aucune sphère, pieds au sol (y = 0)", #a.floating == 0 and a.balls == 0 and math.abs(a.minY) < 1e-6)
+		local maxX = 0
+		for _, e in ipairs(a.list) do
+			maxX = math.max(maxX, math.abs(e.x) + e.sx / 2, math.abs(e.z) + e.sz / 2)
+			if e.part.CanCollide ~= false or e.part.CanQuery ~= false or e.part.CanTouch ~= false then
+				maxX = 99
+			end
+		end
+		check("Hauteur ~" .. cfg.Assets.guardHeights.knight .. " (mesurée " .. string.format("%.2f", a.height) .. ", lance comprise), dans l'emprise 3 x 3 du pilote élargie à 4 x 4, pièces sans collision / requête / contact", math.abs(a.height - cfg.Assets.guardHeights.knight) <= 0.6 and maxX <= 2)
+		-- pose sur un château factice : le pilote reste la logique (taille, collision), seule sa transparence change
+		local pilot = SRT.instance("Part", "CastleKnight")
+		pilot.Size, pilot.Position, pilot.CanCollide = SRT.vec(3, 6, 3), SRT.vec(12, 3, 40), false
+		local folder = SRT.instance("Folder", "Room")
+		pilot.Parent = folder
+		local v = { part = pilot, wz = 40 }
+		local n = B.knightFallbacks({ rooms = { { knights = { v } } } })
+		check("knightFallbacks : silhouette posée (v.vis, repli), pilote invisible mais même taille 3 x 6 x 3 et toujours sans collision", n == 1 and v.vis ~= nil and v.vis.fallback == true and v.vis.model.Parent == folder and pilot.Transparency == 1 and pilot.Size.X == 3 and pilot.Size.Y == 6 and pilot.CanCollide == false)
+		B.animKnight(v, 20, 40, 1, 8)
+		check("Builder.animKnight déplace la silhouette de repli comme le modèle Blender (pivot en x = 20)", math.abs(v.vis.model:GetPivot().X - 20) < 1e-6)
+		check("knightFallbacks sans château (nil) ou avec un chevalier cassé : aucune erreur, 0 posé", B.knightFallbacks(nil) == 0 and B.knightFallbacks({ rooms = { { knights = { { wz = 1 } } } } }) == 0)
+		-- démarrage réel : un repli par chevalier, puis remplacé par le modèle Blender (chargeur factice) sans laisser de doublon
+		local fb, md = 0, 0
+		for _, d in ipairs(SRT.services.Workspace:GetDescendants()) do
+			if d.Name == "CastleKnightFallback" then
+				fb = fb + 1
+			elseif d.Name == "CastleKnightModel" then
+				md = md + 1
+			end
+		end
+		check("Démarrage réel (chargeur factice) : 4 chevaliers habillés, jamais repli ET modèle à la fois (" .. fb .. " repli(s), " .. md .. " modèle(s))", fb + md == 4 and (fb == 0 or md == 0))
+		local sc = fs.readFile("roblox/src/ServerScriptService/Scenery.lua")
+		check("Pilote CastleKnight inchangé dans Scenery (3 x 6 x 3, sans collision)", string.find(sc, 'Name = "CastleKnight", Size = Vector3.new(3, 6, 3)', 1, true) ~= nil)
+		check("Aucune erreur serveur (étape 3)" .. (#SRT.errors == 0 and "" or (" : " .. tostring(SRT.errors[1]))), #SRT.errors == 0)
+	end
+
 	T.SRT = SRT
 	env.mobsState = T
 end
