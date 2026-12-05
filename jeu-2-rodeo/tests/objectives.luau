@@ -35,6 +35,17 @@ end
 check("Jungle : nombre d'objectifs par niveau (5,6,7,8,9)", sizesOk)
 check("Jungle niveau 1 : 4 especes decouvertes et 750 pieces", J.Levels[1].Objectives[2].Kind == "SpeciesDiscovered" and J.Levels[1].Objectives[2].Target == 4 and J.Levels[1].Objectives[5].Target == 750)
 check("Jungle niveau 5 : boss final requis", J.Levels[5].Objectives[9].Kind == "BossDefeated")
+check("Jungle : 10 especes de l'ile (Anaconda inclus) dans les cibles", J.Levels[3].Objectives[2].Target == 10 and J.Levels[4].Objectives[2].Target == 10 and J.Levels[5].Objectives[2].Target == 10 and J.Levels[5].Objectives[3].Target == 10 and J.Levels[5].Objectives[2].Kind == "SpeciesDiscovered" and J.Levels[5].Objectives[4].Min == 10)
+check("Jungle : aucune cible a 9 liee a l'ile", (function()
+	for _, l in ipairs(J.Levels) do
+		for _, o in ipairs(l.Objectives) do
+			if (o.Kind == "SpeciesDiscovered" or o.Kind == "SpeciesCaptured" or o.Kind == "RunDistinctSpecies") and o.Target == 9 or o.Min == 9 then
+				return false
+			end
+		end
+	end
+	return true
+end)())
 
 -- Liste obligatoire : tous les objectifs, pas un seul
 local L1 = J.Levels[1]
@@ -103,10 +114,10 @@ end)())
 -- Boss : condition distincte, battu obligatoire au niveau 5
 check("boss : battu requis au niveau 5", (function()
 	local L5 = J.Levels[5]
-	local all = state({ Explorations = 40, SpeciesDiscovered = 9, SpeciesCaptured = 9, VariantsDiscovered = 5, CoinsEarned = 12000, Runs = {} })
+	local all = state({ Explorations = 40, SpeciesDiscovered = 10, SpeciesCaptured = 10, VariantsDiscovered = 5, CoinsEarned = 12000, Runs = {} })
 	for _ = 1, 5 do table.insert(all.Runs, { Completed = true, Distance = 3000 }) end
 	for _ = 1, 3 do table.insert(all.Runs, { Completed = true, Swaps = 10 }) end
-	table.insert(all.Runs, { Distance = 0, DistinctSpecies = 9 })
+	table.insert(all.Runs, { Distance = 0, DistinctSpecies = 10 })
 	local s1 = Objectives.levelStatus(L5, all)
 	all.BossDefeated = true
 	local s2 = Objectives.levelStatus(L5, all)
@@ -117,7 +128,7 @@ end)())
 check("ile : depart = niveau 1", Objectives.islandStatus(J, state({})).Current == 1 and not Objectives.islandStatus(J, state({})).Complete)
 check("ile : tous les niveaux valides = ile terminee", (function()
 	local big = state({ Explorations = 99, SpeciesDiscovered = 99, SpeciesCaptured = 99, VariantsDiscovered = 99, CoinsEarned = 999999, BossDefeated = true, Runs = {} })
-	for _ = 1, 30 do table.insert(big.Runs, { Completed = true, Distance = 9999, DistinctAnimals = 9, DistinctSpecies = 9, Swaps = 20, Survival = 999 }) end
+	for _ = 1, 30 do table.insert(big.Runs, { Completed = true, Distance = 9999, DistinctAnimals = 9, DistinctSpecies = 10, Swaps = 20, Survival = 999 }) end
 	return Objectives.islandStatus(J, big).Complete == true
 end)())
 
