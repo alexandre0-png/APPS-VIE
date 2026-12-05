@@ -15,6 +15,7 @@ local Profile = require(WildRush:WaitForChild("Profile"))
 local Boss = require(WildRush:WaitForChild("Boss"))
 local Flight = require(WildRush:WaitForChild("Flight"))
 local Variants = require(WildRush:WaitForChild("Variants"))
+local Zones = require(WildRush:WaitForChild("Zones"))
 
 local Services = script.Parent:WaitForChild("Services")
 local DataService = require(Services:WaitForChild("DataService"))
@@ -146,6 +147,16 @@ local function getMount(run, name, variant)
 end
 
 -- Change de monture : la nouvelle arrive depuis (fromX, fromZ) (position de l'animal lasse) en SwitchTime secondes.
+-- Zones de l'ile 1 : annonce une seule fois par partie, quand la distance franchit le seuil de la zone.
+local function checkZones(run)
+	local found = Zones.reached(Zones.Savanna, run.ZoneMark or 0, run.Distance)
+	run.ZoneMark = run.Distance
+	for _, zone in ipairs(found) do
+		Progress.zoneReached(run.Player, zone.Id)
+		UpdateRemote:FireClient(run.Player, "TrackZone", { Id = zone.Id, Name = zone.Name })
+	end
+end
+
 local function setMount(run, name, animate, fromX, fromZ, variant)
 	if run.Mount then
 		run.Mount.Parent = nil
@@ -576,6 +587,7 @@ local function finishCapture(run, spec)
 	run.Captures += 1
 	run.X, run.Z = spec.X, spec.Z
 	run.Distance = math.max(run.Distance, -run.Z)
+	checkZones(run)
 	run.JumpPeak = Rules.jumpPeak(animal, GameConfig)
 	run.Flight = nil
 	setLassoPose(run, false)
@@ -673,6 +685,7 @@ local function stepFlight(run, dt)
 	local events = Flight.step(flight, dt, ctx, GameConfig)
 	run.X, run.Z = flight.X, flight.Z
 	run.Distance = math.max(run.Distance, -run.Z)
+	checkZones(run)
 	local reason = nil
 	for _, e in ipairs(events) do
 		if e.type == "Candidate" then
@@ -761,6 +774,7 @@ local function stepFall(run, dt)
 	local u = math.clamp(fall.T / GameConfig.Flight.FallTime, 0, 1)
 	run.Z -= fall.Speed * (1 - u) * dt
 	run.Distance = math.max(run.Distance, -run.Z)
+	checkZones(run)
 	local y = 1 + (fall.StartY - 1) * (1 - u * u)
 	local character = run.Player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -1062,6 +1076,7 @@ local function onCharacter(player, character)
 	cancelFlight(run)
 	setMount(run, AnimalConfig.StartingAnimal, false, nil, nil, Variants.get(Variants.baseId(AnimalConfig.StartingAnimal)))
 	run.X, run.Z, run.Distance = 0, 0, 0
+	run.ZoneMark = 0
 	run.JumpT = nil
 	run.Active = false
 	if GameConfig.Pause.Zoo then

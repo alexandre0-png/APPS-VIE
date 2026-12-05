@@ -46,6 +46,7 @@ function SaveMerge.merge(Profile, mine, stored)
 	-- Progression savane : pieces cumulees et especes capturees ne reculent jamais ; meilleurs resultats par exploration.
 	snapshot.CoinsEarned = math.max(snapshot.CoinsEarned or 0, current.CoinsEarned or 0)
 	snapshot.XP = math.max(snapshot.XP or 0, current.XP or 0)
+	snapshot.ZonesReached = union(Profile, snapshot.ZonesReached or {}, current.ZonesReached or {}, 64)
 	snapshot.RunMissions = snapshot.RunMissions or {}
 	for id, n in pairs(current.RunMissions or {}) do
 		snapshot.RunMissions[id] = math.max(snapshot.RunMissions[id] or 0, n)

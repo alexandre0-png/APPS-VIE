@@ -380,6 +380,16 @@ function Progress.levelInfo(player)
 	return { Id = level.Id, Name = level.Name, Done = complete, Objectives = status.Items }
 end
 
+-- Zone de l'ile atteinte pendant une exploration : enregistree une fois dans le profil (jamais retiree).
+function Progress.zoneReached(player, id)
+	local data = DataService.data(player)
+	if data and type(id) == "string" and not table.find(data.ZonesReached or {}, id) and #(data.ZonesReached or {}) < 64 then
+		data.ZonesReached = data.ZonesReached or {}
+		table.insert(data.ZonesReached, id)
+		DataService.markDirty(player)
+	end
+end
+
 function Progress.addVisit(player)
 	local data = DataService.data(player)
 	if not data then

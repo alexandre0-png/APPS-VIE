@@ -39,6 +39,7 @@ Profile.SERVER_ONLY = {
 	RunMax = true,
 	XP = true,
 	RunMissions = true,
+	ZonesReached = true,
 }
 
 local function deepCopy(value)
@@ -173,6 +174,7 @@ function Profile.default()
 		RunMax = { DistinctAnimals = 0, Distance = 0, Swaps = 0 },
 		XP = 0,
 		RunMissions = {},
+		ZonesReached = {},
 	}
 end
 
@@ -225,6 +227,7 @@ function Profile.sanitize(data)
 		CapturedSpecies = cleanNames(src.CapturedSpecies, nil, Profile.MAX_LIST),
 		XP = boundedInt(src.XP, 1e12, 0),
 		RunMissions = cleanCounts(src.RunMissions),
+		ZonesReached = cleanNames(src.ZonesReached, nil, 64),
 		RunMax = {
 			DistinctAnimals = boundedInt(type(src.RunMax) == "table" and src.RunMax.DistinctAnimals or nil, 1000, 0),
 			Distance = boundedInt(type(src.RunMax) == "table" and src.RunMax.Distance or nil, Profile.MAX_DISTANCE, 0),

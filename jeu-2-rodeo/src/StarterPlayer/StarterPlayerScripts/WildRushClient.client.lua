@@ -1138,6 +1138,8 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		)
 	elseif action == "Message" then
 		messageLabel.Text = tostring(data)
+	elseif action == "TrackZone" then
+		messageLabel.Text = "ZONE : " .. string.upper(tostring(data.Name or ""))
 	elseif action == "Zone" then
 		messageLabel.Text = "NOUVELLE ZONE : " .. string.upper(tostring(data))
 	elseif action == "Boss" then
