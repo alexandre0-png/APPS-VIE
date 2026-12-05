@@ -220,7 +220,7 @@ end
 
 function Progress.upgrade(player, species)
 	local st, data = states[player], DataService.data(player)
-	if not st or not data or throttled(st) then
+	if not st or not data or ZooService.isLoading(player) or throttled(st) then
 		return
 	end
 	if ZooService.isReady(player) then
@@ -250,7 +250,7 @@ end
 
 function Progress.collect(player)
 	local st, data = states[player], DataService.data(player)
-	if not st or not data or throttled(st) then
+	if not st or not data or ZooService.isLoading(player) or throttled(st) then
 		return
 	end
 	if ZooService.isReady(player) then
@@ -258,6 +258,8 @@ function Progress.collect(player)
 		if r and r.ok and (r.gained or 0) > 0 then
 			task.spawn(DataService.save, player)
 			notify(player, "Message", "Zoo : +" .. r.gained .. " pièces")
+		elseif r and r.reason == "save_failed" then
+			notify(player, "Message", "Sauvegarde du zoo impossible, réessaie dans un instant.")
 		elseif r then
 			notify(player, "Message", "Le zoo n'a encore rien rapporté.")
 		end

@@ -222,19 +222,17 @@ function ZooSave.deserialize(data, now)
 		end
 	end
 	if type(data.robuxGrants) == "table" then
-		local count = 0
 		for receipt, key in pairs(data.robuxGrants) do
 			if
 				type(receipt) == "string"
 				and #receipt > 0
 				and #receipt <= Shop.MAX_RECEIPT_ID
 				and Shop.itemForProductKey(key) ~= nil
-				and count < Shop.MAX_RECEIPTS
 			then
 				state.robuxGrants[receipt] = key
-				count += 1
 			end
 		end
+		Shop.pruneReceipts(state.robuxGrants, Shop.MAX_RECEIPTS) -- plafond deterministe (pas l'ordre aleatoire de pairs)
 	end
 	return state, status
 end

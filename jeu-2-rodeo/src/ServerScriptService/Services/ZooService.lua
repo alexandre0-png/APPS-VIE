@@ -121,7 +121,13 @@ function ZooService.attach(player)
 		warn("[WildRush] chargement du zoo echoue pour " .. player.Name .. " : zoo non sauvegarde")
 		return false
 	elseif result.status == "ok" then
-		rec.State, rec.Status = ZooSave.deserialize(result.data, now)
+		local parsed, state, status = pcall(ZooSave.deserialize, result.data, now)
+		if not parsed then
+			rec.Failed = true
+			warn("[WildRush] zoo illisible pour " .. player.Name .. " : " .. tostring(state))
+			return false
+		end
+		rec.State, rec.Status = state, status
 		if not ZooSave.canSave(rec.Status) then
 			rec.Failed = true
 			warn("[WildRush] zoo de version superieure pour " .. player.Name .. " : jamais reecrit")
@@ -156,6 +162,11 @@ end
 function ZooService.get(player)
 	local rec = records[player]
 	return rec and rec.State or nil
+end
+
+function ZooService.isLoading(player)
+	local rec = records[player]
+	return rec ~= nil and rec.Loading == true and not rec.Failed
 end
 
 function ZooService.isReady(player)
@@ -244,10 +255,22 @@ function ZooService.handle(player, request)
 	if result.ok and request.action == "collect" and (result.gained or 0) > 0 then
 		-- encaissement : la caisse a zero doit etre ecrite AVANT de crediter les pieces (sinon un rejoin rapide ou un
 		-- plantage rejouerait la meme caisse). Echec d'ecriture : on annule l'encaissement.
-		if not ZooService.save(player) then
+		local waitUntil = os.clock() + 10
+		while rec.Saving and os.clock() < waitUntil do
+			task.wait(0.1) -- une sauvegarde automatique en cours ne doit pas annuler un encaissement legitime
+		end
+		local saved = ZooService.save(player)
+		if saved and records[player] ~= rec then
+			return { ok = false, reason = "left" } -- le joueur est parti pendant l'ecriture : plus de profil a crediter
+		end
+		if not saved then
 			rec.State.cash = math.min(rec.State.cash + result.gained, ZooState.MAX_CASH)
 			result = { ok = false, reason = "save_failed", coins = data.Coins }
 		end
+	end
+	if result.ok and request.action == "collect" then
+		-- le solde a pu changer pendant l'ecriture (autre action, fin de course) : on ajoute le gain au solde ACTUEL
+		result.coins = data.Coins + (result.gained or 0)
 	end
 	if result.ok then
 		local coins = math.min(math.max(result.coins, 0), Profile.MAX_COINS)

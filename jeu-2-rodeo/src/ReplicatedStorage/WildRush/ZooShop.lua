@@ -13,7 +13,7 @@ end
 local Shop = {}
 
 Shop.MAX_QTY = 20
-Shop.MAX_RECEIPTS = 200
+Shop.MAX_RECEIPTS = 1000
 Shop.MAX_RECEIPT_ID = 48
 
 -- Catalogue pour l'interface : prix en pieces, ou mention Robux (clairement indiquee).

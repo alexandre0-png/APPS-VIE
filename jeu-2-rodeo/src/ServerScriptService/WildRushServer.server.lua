@@ -1086,7 +1086,10 @@ local function onPlayerAdded(player)
 		local profile = DataService.get(player)
 		if profile and runs[player] and player.Parent == Players then
 			Progress.attach(player)
-			ZooService.attach(player)
+			local attached, attachErr = pcall(ZooService.attach, player)
+			if not attached then
+				warn("[WildRush] attache du zoo en erreur : " .. tostring(attachErr))
+			end
 				markHubDirty(player)
 				if runs[player] and runs[player].InHub and not GameConfig.Pause.Zoo then
 					enterHub(player)
@@ -1121,8 +1124,8 @@ Players.PlayerRemoving:Connect(function(player)
 			model:Destroy()
 		end
 	end
+	ZooService.flush(player) -- zoo d'abord : un encaissement en cours credite le profil avant son ecriture
 	DataService.flush(player)
-	ZooService.flush(player)
 	Progress.release(player)
 	ZooService.release(player)
 		destroyHub(player)
