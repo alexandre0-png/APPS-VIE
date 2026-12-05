@@ -1071,6 +1071,11 @@ do
 	fxInst.Parent = scriptsFolder
 	sources[fxInst] = ROOT .. "StarterPlayer/StarterPlayerScripts/FlightFX.lua"
 	contents[sources[fxInst]] = fs.readFile(sources[fxInst])
+	local zooUiInst = Inst.new("ModuleScript")
+	zooUiInst.Name = "ZooUI"
+	zooUiInst.Parent = scriptsFolder
+	sources[zooUiInst] = ROOT .. "StarterPlayer/StarterPlayerScripts/ZooUI.lua"
+	contents[sources[zooUiInst]] = fs.readFile(sources[zooUiInst])
 	rawget(Players, "_ext").LocalPlayer = alice
 	workspace.CurrentCamera.CFrame = roblox.CFrame.new(0, 10, 10)
 	workspace.CurrentCamera.FieldOfView = 70
@@ -1284,6 +1289,122 @@ do
 		gui:FindFirstChild("Panel"):FindFirstChild("Close").Activated:Fire()
 		advance(0.1)
 		check("client : fermeture du panneau", panel.Visible == false)
+		-- INTERFACE DU ZOO EVOLUTIF : la vraie interface du client rejoue une vraie vue construite par les modules purs
+		do
+			local ZState = require("../src/ReplicatedStorage/WildRush/ZooState")
+			local ZHab = require("../src/ReplicatedStorage/WildRush/Habitats")
+			local ZLay = require("../src/ReplicatedStorage/WildRush/ZooLayout")
+			local ZVis = require("../src/ReplicatedStorage/WildRush/Visitors")
+			local ZAct = require("../src/ReplicatedStorage/WildRush/ZooActions")
+			local t0 = 1700000000
+			local zs = ZState.new(t0)
+			for _, id in ipairs({ "Buffalo", "Zebra", "Lion" }) do
+				ZHab.unlock(zs, id)
+			end
+			ZLay.autoPlaceAll(zs)
+			zs.inventory.lamp, zs.inventory.tree_acacia = 2, 1
+			ZVis.advance(zs, t0 + 3600, ZState.rng(9))
+			local zview = ZAct.view(zs, { now = t0 + 8 * 86400, active = 3 })
+			local zRemote = Remotes.ZooAction
+			local zlog = rawget(zRemote, "_firedServer")
+			local function lastZoo()
+				return zlog[#zlog] and zlog[#zlog][1]
+			end
+			UpdateRemote.OnClientEvent:Fire("Progress", { Coins = 100000, Gems = 0, Zoo = {}, Missions = {}, Variants = {}, BossUnlocked = false, BossOwned = 0, BossNeeded = 7 })
+			advance(0.1)
+			gui:FindFirstChild("ZooButton").Activated:Fire()
+			advance(0.1)
+			local openedZoo = false
+			for _, d in ipairs(panel:GetDescendants()) do
+				if d.ClassName == "TextButton" and d.Text == "OUVRIR" then
+					d.Activated:Fire()
+					openedZoo = true
+					break
+				end
+			end
+			advance(0.1)
+			local zroot = gui:FindFirstChild("ZooRoot")
+			check("zoo ui : le bouton OUVRIR ouvre l'interface du zoo", openedZoo and zroot ~= nil and zroot.Visible == true and panel.Visible == false)
+			check("zoo ui : ouverture = demande de vue au serveur", lastZoo() ~= nil and lastZoo().action == "view")
+			local function find(text, root)
+				for _, d in ipairs((root or zroot):GetDescendants()) do
+					if d.ClassName == "TextButton" and d.Text:find(text, 1, true) then
+						return d
+					end
+				end
+				return nil
+			end
+			local function click(text)
+				local b = find(text)
+				if b then
+					b.Activated:Fire()
+					advance(0.05)
+					return true
+				end
+				return false
+			end
+			UpdateRemote.OnClientEvent:Fire("ZooView", zview)
+			advance(0.1)
+			check("zoo ui : onglet ZOO, 5 onglets", find("ENCAISSER") ~= nil and zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_calendar") ~= nil and zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_menu") ~= nil)
+			check("zoo ui : solde affiche", zroot:FindFirstChild("Coins").Text:find("100 000") ~= nil)
+			check("zoo ui : ENCAISSER envoie { action = collect } sans montant", click("ENCAISSER") and lastZoo().action == "collect" and next(lastZoo(), nil) ~= nil and lastZoo().gained == nil and lastZoo().amount == nil)
+			check("zoo ui : billet +1 envoie un prix entier valide", click("+1") and lastZoo().action == "setTicket" and lastZoo().price == zview.Ticket + 1)
+			-- habitats
+			zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_habitats").Activated:Fire()
+			advance(0.1)
+			check("zoo ui : habitats listes avec bouton AMELIORER", find("AMÉLIORER") ~= nil)
+			check("zoo ui : AMELIORER envoie l'espece seulement", click("AMÉLIORER") and lastZoo().action == "upgrade" and lastZoo().species == "Buffalo" and lastZoo().cost == nil and lastZoo().level == nil)
+			check("zoo ui : DECORER ouvre le detail", click("DÉCORER") and find("RETOUR") ~= nil and find("POSER") ~= nil)
+			check("zoo ui : POSER decoration envoie espece et objet", click("POSER") and lastZoo().action == "decorate" and lastZoo().species == "Buffalo" and lastZoo().item == "tree_acacia")
+			click("RETOUR")
+			-- construire
+			zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_build").Activated:Fire()
+			advance(0.1)
+			local map = zroot:FindFirstChild("Content"):FindFirstChild("MapHolder"):FindFirstChild("Map")
+			check("zoo ui : carte du zoo avec les objets et le curseur", map ~= nil and map:FindFirstChild("Cursor") ~= nil and #map:GetChildren() >= #zview.Layout.Items + 1)
+			check("zoo ui : CHOISIR puis POSER ICI envoie une pose a la case du curseur", click("CHOISIR") and click("POSER ICI") and lastZoo().action == "place" and type(lastZoo().x) == "number" and type(lastZoo().z) == "number" and lastZoo().item ~= nil)
+			local penButton
+			for _, c in ipairs(map:GetChildren()) do
+				if c.ClassName == "TextButton" and c.Text ~= "" then
+					penButton = c
+					break
+				end
+			end
+			check("zoo ui : un enclos de la carte est selectionnable", penButton ~= nil)
+			if penButton then
+				penButton.Activated:Fire()
+				advance(0.1)
+				check("zoo ui : objet selectionne = DEPLACER, TOURNER, RETIRER", find("DÉPLACER ICI") ~= nil and click("TOURNER") and lastZoo().action == "rotate" and type(lastZoo().uid) == "number")
+				check("zoo ui : RETIRER envoie l'identifiant", click("RETIRER") and lastZoo().action == "remove")
+			end
+			-- boutique
+			zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_shop").Activated:Fire()
+			advance(0.1)
+			check("zoo ui : boutique, ACHETER envoie objet et quantite 1", click("ACHETER") and lastZoo().action == "buy" and lastZoo().qty == 1 and type(lastZoo().item) == "string" and lastZoo().price == nil)
+			check("zoo ui : objets Robux signales et non cliquables", find("R$ BIENTÔT") ~= nil and find("R$ BIENTÔT").AutoButtonColor == false)
+			-- calendrier
+			zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_calendar").Activated:Fire()
+			advance(0.1)
+			check("zoo ui : calendrier, GRATUIT reclame le jour 1", click("GRATUIT") and lastZoo().action == "calendarClaim" and lastZoo().day == 1)
+			check("zoo ui : 30 jours listes", find("JOUR 10") ~= nil and find("PAYANT R$") ~= nil)
+			-- retour serveur
+			UpdateRemote.OnClientEvent:Fire("ZooResult", { Action = "upgrade", Ok = false, Reason = "not_enough_coins" })
+			advance(0.05)
+			check("zoo ui : message d'erreur en francais", zroot:FindFirstChild("Message").Text == "Pièces insuffisantes.")
+			UpdateRemote.OnClientEvent:Fire("ZooView", { Failed = true })
+			advance(0.05)
+			check("zoo ui : sauvegarde indisponible = actions desactivees", find("ENCAISSER") == nil and find("ACHETER") == nil)
+			UpdateRemote.OnClientEvent:Fire("ZooView", zview)
+			-- rafraichissement periodique
+			local before = #zlog
+			advance(9)
+			check("zoo ui : rafraichissement periodique de la vue", #zlog > before and lastZoo().action == "view")
+			zroot:FindFirstChild("Close").Activated:Fire()
+			advance(0.1)
+			local afterClose = #zlog
+			advance(10)
+			check("zoo ui : fermee, plus aucune requete", zroot.Visible == false and #zlog == afterClose)
+		end
 		check("client : aucune erreur d'interface", #warnings == before)
 	end
 end

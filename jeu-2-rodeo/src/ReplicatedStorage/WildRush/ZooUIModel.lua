@@ -1,0 +1,408 @@
+-- ZooUIModel : modele d'affichage du zoo (logique PURE, aucun Instance). Transforme la vue envoyee par le serveur
+-- (ZooView) en lignes, libelles francais et etats de boutons ; l'interface (StarterPlayerScripts/ZooUI) ne fait que dessiner.
+-- Le client ne decide de rien : un bouton "actif" est un confort, le serveur revalide toujours (montants, prix, collisions).
+local ZooData
+if script and script.Parent then
+	ZooData = require(script.Parent:WaitForChild("ZooData"))
+else
+	ZooData = require("./ZooData")
+end
+
+local Model = {}
+
+Model.TABS = {
+	{ Id = "menu", Name = "ZOO" },
+	{ Id = "habitats", Name = "HABITATS" },
+	{ Id = "build", Name = "CONSTRUIRE" },
+	{ Id = "shop", Name = "BOUTIQUE" },
+	{ Id = "calendar", Name = "CALENDRIER" },
+}
+
+Model.REASONS = {
+	unknown_action = "Action inconnue.",
+	bad_time = "Horloge du serveur invalide.",
+	locked = "Habitat verrouillé : capture d'abord cette espèce.",
+	unknown_species = "Espèce inconnue.",
+	max_level = "Niveau maximum atteint.",
+	not_enough_coins = "Pièces insuffisantes.",
+	not_owned = "Tu ne possèdes pas cet objet : achète-le à la boutique.",
+	bad_item = "Objet invalide ici.",
+	bad_args = "Position invalide.",
+	bad_qty = "Quantité invalide.",
+	inventory_full = "Inventaire plein pour cet objet.",
+	robux_only = "Objet payant (Robux) : pas encore en vente.",
+	not_for_sale = "Cet objet n'est pas en vente.",
+	habitat_full = "Cet enclos ne peut plus recevoir de décoration.",
+	bad_index = "Décoration introuvable.",
+	out_of_bounds = "Hors de la grille du zoo.",
+	occupied = "Cet emplacement est occupé.",
+	too_many_items = "Trop d'objets dans le zoo.",
+	gate_exists = "Le zoo a déjà une entrée.",
+	gate_fixed = "L'entrée reste à sa place.",
+	gate_required = "L'entrée ne peut pas être supprimée.",
+	pen_exists = "Cet enclos est déjà posé.",
+	not_found = "Objet introuvable.",
+	no_space = "Plus de place : ouvre une nouvelle île pour agrandir le zoo.",
+	no_gate = "Le zoo n'a pas d'entrée.",
+	bad_price = "Prix du billet invalide (0 à 50).",
+	already_clean = "Le zoo est déjà propre.",
+	bad_day = "Jour invalide.",
+	not_yet = "Ce jour n'est pas encore ouvert.",
+	not_free = "Cet objet n'est pas gratuit.",
+	free_item = "Cet objet est gratuit : réclame-le.",
+	already_claimed = "Déjà réclamé.",
+	already_bought = "Déjà acheté.",
+	save_unavailable = "Sauvegarde du zoo indisponible : actions désactivées.",
+	save_failed = "Sauvegarde impossible, réessaie dans un instant.",
+	server_error = "Erreur du serveur, réessaie.",
+	left = "Joueur parti.",
+}
+
+-- Nombre entier lisible : 12500 -> "12 500".
+function Model.number(n)
+	if type(n) ~= "number" or n ~= n or n == math.huge or n == -math.huge then
+		return "0"
+	end
+	local negative = n < 0
+	local s = tostring(math.floor(math.abs(n)))
+	local out = s:reverse():gsub("(%d%d%d)", "%1 "):reverse()
+	out = out:gsub("^ ", "")
+	return (negative and "-" or "") .. out
+end
+
+function Model.percent(x)
+	if type(x) ~= "number" or x ~= x then
+		return "0 %"
+	end
+	return string.format("%d %%", math.floor(x * 100 + 0.5))
+end
+
+function Model.speciesName(id)
+	local sp = ZooData.SpeciesById[id]
+	return sp and sp.Name or tostring(id)
+end
+
+function Model.itemName(id)
+	if id == "pen" then
+		return "Enclos"
+	end
+	local d = ZooData.DecorationById[id]
+	return d and d.Name or tostring(id)
+end
+
+-- Message francais pour une reponse ZooResult { Action, Ok, Reason, Gained, Cost }.
+function Model.resultText(res)
+	if type(res) ~= "table" then
+		return ""
+	end
+	if res.Ok then
+		if res.Action == "collect" then
+			return string.format("Caisse encaissée : +%s pièces", Model.number(res.Gained or 0))
+		elseif res.Action == "upgrade" then
+			return string.format("Habitat amélioré (-%s pièces)", Model.number(res.Cost or 0))
+		elseif res.Action == "buy" or res.Action == "calendarBuy" then
+			return string.format("Achat effectué (-%s pièces)", Model.number(res.Cost or 0))
+		elseif res.Action == "clean" then
+			return "Zoo nettoyé !"
+		elseif res.Action == "calendarClaim" then
+			return "Décoration du jour obtenue !"
+		elseif res.Action == "place" then
+			return "Objet posé"
+		end
+		return "OK"
+	end
+	return Model.REASONS[res.Reason] or ("Refusé : " .. tostring(res.Reason))
+end
+
+-- ONGLET ZOO (menu) --------------------------------------------------------------------------------------
+
+-- Lignes { label, value } + 7 derniers jours normalises pour un mini-graphique (0..1).
+function Model.menu(view)
+	local m = view.Menu or {}
+	local lines = {
+		{ "Visiteurs actuels", Model.number(m.VisitorsNow or 0) },
+		{ "Visiteurs aujourd'hui", Model.number(m.VisitorsToday or 0) },
+		{ "Revenus du jour", Model.number(m.RevenueToday or 0) .. " pièces" },
+		{ "Dépenses du jour", Model.number(m.ExpensesToday or 0) .. " pièces" },
+		{ "Bénéfice du jour", Model.number(m.ProfitToday or 0) .. " pièces" },
+		{ "Satisfaction", string.format("%d / 100", math.floor((m.Satisfaction or 0) + 0.5)) },
+		{ "Habitat le plus populaire", m.MostPopular and Model.speciesName(m.MostPopular) or "—" },
+		{ "7 jours : bénéfice", Model.number(m.Week and m.Week.Profit or 0) .. " pièces" },
+		{ "30 jours : bénéfice", Model.number(m.Month and m.Month.Profit or 0) .. " pièces" },
+		{ "Accessibilité des allées", Model.percent(view.Accessibility or 0) },
+		{ "Propreté", Model.percent(view.Clean or 0) },
+	}
+	local bars, top = {}, 0
+	for _, d in ipairs(m.Series7 or {}) do
+		top = math.max(top, d.Revenue or 0)
+	end
+	for _, d in ipairs(m.Series7 or {}) do
+		table.insert(bars, top > 0 and (d.Revenue or 0) / top or 0)
+	end
+	return {
+		Lines = lines,
+		Bars = bars,
+		Cash = math.floor(m.Cash or 0),
+		CanCollect = (m.Cash or 0) >= 1,
+		Ticket = view.Ticket or 0,
+		CleanCost = view.CleanCost or 0,
+		CanClean = (view.Clean or 1) < 0.95,
+	}
+end
+
+-- ONGLET HABITATS ----------------------------------------------------------------------------------------
+
+local speciesOrder = {}
+for i, sp in ipairs(ZooData.Species) do
+	speciesOrder[sp.Id] = i
+end
+
+-- Une ligne par habitat debloque, dans l'ordre du catalogue.
+function Model.habitats(view, coins)
+	local rows = {}
+	for id, h in pairs(view.Habitats or {}) do
+		local sp = ZooData.SpeciesById[id]
+		if sp then
+			local preview = h.Preview
+			local nextCost = h.PrixAmelioration
+			local row = {
+				Id = id,
+				Name = sp.Name,
+				Group = ZooData.Groups[sp.Group] or sp.Group,
+				Level = h.Niveau,
+				LevelName = h.NiveauNom,
+				Income = h.Revenus,
+				RarityBonus = h.BonusRarete,
+				Capacity = h.Capacite,
+				Attract = h.Attractivite,
+				Reachable = h.Reachable == true,
+				Placed = h.Placed == true,
+				NextCost = nextCost,
+				CanUpgrade = nextCost ~= nil and type(coins) == "number" and coins >= nextCost,
+				Decor = #(h.Decorations or {}),
+				Order = speciesOrder[id],
+			}
+			row.Summary = string.format(
+				"niv. %d (%s)  +%s/min  bonus rareté %s  capacité %d",
+				row.Level,
+				row.LevelName or "?",
+				Model.number(row.Income),
+				Model.percent(row.RarityBonus),
+				row.Capacity
+			)
+			if preview and nextCost then
+				row.Upgrade = string.format(
+					"Niv. %d : revenu %s → %s, bonus %s → %s, capacité %d → %d",
+					row.Level + 1,
+					Model.number(preview.Before.Revenus),
+					Model.number(preview.After.Revenus),
+					Model.percent(preview.Before.BonusRarete),
+					Model.percent(preview.After.BonusRarete),
+					preview.Before.Capacite,
+					preview.After.Capacite
+				)
+			end
+			if not row.Placed then
+				row.Warning = "Enclos non posé : les visiteurs ne le voient pas."
+			elseif not row.Reachable then
+				row.Warning = "Enclos inaccessible : relie-le à l'entrée par une allée."
+			end
+			table.insert(rows, row)
+		end
+	end
+	table.sort(rows, function(a, b)
+		return (a.Order or 0) < (b.Order or 0)
+	end)
+	return rows
+end
+
+-- Decorations d'un habitat : liste actuelle (avec index pour retirer) et decorations possedees posables.
+function Model.habitatDecor(view, speciesId)
+	local h = view.Habitats and view.Habitats[speciesId]
+	if not h then
+		return nil
+	end
+	local current, available = {}, {}
+	for i, id in ipairs(h.Decorations or {}) do
+		table.insert(current, { Index = i, Id = id, Name = Model.itemName(id) })
+	end
+	for _, d in ipairs(ZooData.Decorations) do
+		if d.Kind == "habitat" and (view.Inventory and view.Inventory[d.Id] or 0) > 0 then
+			table.insert(available, { Id = d.Id, Name = d.Name, Owned = view.Inventory[d.Id], Style = d.Style })
+		end
+	end
+	return {
+		Name = Model.speciesName(speciesId),
+		Current = current,
+		Available = available,
+		Full = #current >= ZooData.MaxDecorPerHabitat,
+	}
+end
+
+-- ONGLET CONSTRUIRE --------------------------------------------------------------------------------------
+
+local function footprintOf(item)
+	if item.id == "pen" then
+		return 3, 3
+	end
+	local d = ZooData.DecorationById[item.id]
+	local w, h = 1, 1
+	if d and d.Size then
+		w, h = d.Size[1], d.Size[2]
+	end
+	if (item.r or 0) % 2 == 1 then
+		return h, w
+	end
+	return w, h
+end
+
+local KIND_COLOR = {
+	pen = { 90, 150, 80 },
+	path = { 200, 185, 150 },
+	gate = { 220, 180, 60 },
+	shop = { 200, 110, 70 },
+	service = { 90, 140, 200 },
+	zoo = { 170, 120, 190 },
+}
+
+-- Rectangles de la carte : { uid, id, x, z, w, h, color, label, fixed }.
+function Model.mapRects(view)
+	local rects = {}
+	for _, item in ipairs(view.Layout and view.Layout.Items or {}) do
+		local w, h = footprintOf(item)
+		local d = ZooData.DecorationById[item.id]
+		local kind = item.id == "pen" and "pen" or (d and d.Kind or "zoo")
+		table.insert(rects, {
+			uid = item.uid,
+			id = item.id,
+			x = item.x,
+			z = item.z,
+			w = w,
+			h = h,
+			r = item.r or 0,
+			species = item.species,
+			color = KIND_COLOR[kind] or KIND_COLOR.zoo,
+			label = item.id == "pen" and Model.speciesName(item.species) or (d and d.Name) or item.id,
+			fixed = kind == "gate",
+			kind = kind,
+		})
+	end
+	return rects
+end
+
+-- Curseur de pose : deplacement d'une case, borne a la grille.
+function Model.moveCursor(cursor, dx, dz, size)
+	local x = math.max(0, math.min((size or 20) - 1, (cursor.x or 0) + dx))
+	local z = math.max(0, math.min((size or 20) - 1, (cursor.z or 0) + dz))
+	return { x = x, z = z }
+end
+
+-- Objets de zoo possedes et posables (hors decorations d'habitat).
+function Model.placeable(view)
+	local out = {}
+	for _, d in ipairs(ZooData.Decorations) do
+		local owned = view.Inventory and view.Inventory[d.Id] or 0
+		if d.Kind ~= "habitat" and (owned > 0 or d.Unlimited) and d.Kind ~= "gate" then
+			table.insert(out, {
+				Id = d.Id,
+				Name = d.Name,
+				Owned = d.Unlimited and math.huge or owned,
+				Unlimited = d.Unlimited == true,
+				W = d.Size and d.Size[1] or 1,
+				H = d.Size and d.Size[2] or 1,
+			})
+		end
+	end
+	return out
+end
+
+-- Entrees possedees pouvant remplacer l'entree actuelle (hors entree deja posee).
+function Model.gates(view, currentGateId)
+	local out = {}
+	for _, d in ipairs(ZooData.Decorations) do
+		if
+			d.Kind == "gate"
+			and d.Id ~= currentGateId
+			and (d.Unlimited or (view.Inventory and view.Inventory[d.Id] or 0) > 0)
+		then
+			table.insert(out, { Id = d.Id, Name = d.Name })
+		end
+	end
+	return out
+end
+
+-- Enclos debloques non poses (a poser automatiquement).
+function Model.unplaced(view)
+	local out = {}
+	for id, h in pairs(view.Habitats or {}) do
+		if not h.Placed then
+			table.insert(out, id)
+		end
+	end
+	table.sort(out, function(a, b)
+		return (speciesOrder[a] or 0) < (speciesOrder[b] or 0)
+	end)
+	return out
+end
+
+-- ONGLET BOUTIQUE ----------------------------------------------------------------------------------------
+
+-- Lignes de la boutique : objets en pieces ; les objets Robux sont signales et non achetables (aucun produit n'existe encore).
+function Model.shop(view, coins)
+	local rows = {}
+	for _, d in ipairs(ZooData.Decorations) do
+		if not d.Unlimited then
+			local owned = view.Inventory and view.Inventory[d.Id] or 0
+			local row = {
+				Id = d.Id,
+				Name = d.Name,
+				Kind = d.Kind,
+				Style = d.Style,
+				Owned = owned,
+				Robux = d.Robux == true,
+				Price = d.Price,
+			}
+			if d.Robux then
+				row.Label = "PAYANT (R$) — bientôt"
+				row.CanBuy = false
+			elseif d.Price > 0 then
+				row.Label = Model.number(d.Price) .. " pièces"
+				row.CanBuy = type(coins) == "number" and coins >= d.Price
+			else
+				row.Label = "non vendu"
+				row.CanBuy = false
+			end
+			table.insert(rows, row)
+		end
+	end
+	return rows
+end
+
+-- ONGLET CALENDRIER ------------------------------------------------------------------------------------
+
+-- Une ligne par jour : action possible (claim / buy / none), libelle de bouton, activation.
+function Model.calendar(view, coins)
+	local cal = view.Calendar or { Entries = {} }
+	local rows = {}
+	for _, e in ipairs(cal.Entries) do
+		local row =
+			{ Day = e.Day, Theme = e.Theme, Name = e.Name, Item = e.Item, Owned = e.Owned, Today = e.Day == cal.Today }
+		if e.Done then
+			row.Action, row.Button, row.Enabled = "none", "OBTENU", false
+		elseif not e.Unlocked then
+			row.Action, row.Button, row.Enabled = "none", "JOUR " .. e.Day, false
+		elseif e.Free then
+			row.Action, row.Button, row.Enabled = "calendarClaim", "GRATUIT", true
+		elseif e.Robux then
+			row.Action, row.Button, row.Enabled = "none", "PAYANT R$", false
+			row.Note = "Offre en Robux : pas encore disponible"
+		else
+			row.Action, row.Button = "calendarBuy", Model.number(e.Price) .. " pièces"
+			row.Enabled = type(coins) == "number" and coins >= e.Price
+		end
+		table.insert(rows, row)
+	end
+	return { Cycle = cal.Cycle, Today = cal.Today, DaysLeft = cal.DaysLeft, Rows = rows }
+end
+
+return Model
