@@ -16,6 +16,7 @@ local Levels = require(WildRush:WaitForChild("Levels"))
 local Objectives = require(WildRush:WaitForChild("Objectives"))
 local ProgressionTables = require(WildRush:WaitForChild("ProgressionTables"))
 local Dex = require(WildRush:WaitForChild("Dex"))
+local RunMissions = require(WildRush:WaitForChild("RunMissions"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 
@@ -166,6 +167,17 @@ function Progress.onRunEnd(player, info)
 	local reward = Economy.runReward(info.Distance, {}) -- les captures sont deja payees a la capture
 	local wallet = walletOf(data)
 	Economy.addCoins(wallet, reward.coins)
+	-- Missions en partie : pieces + XP par mission, une fois par partie. Ne debloquent aucun niveau.
+	for _, id in ipairs(RunMissions.evaluate(info)) do
+		local mission = RunMissions.find(id)
+		Economy.addCoins(wallet, RunMissions.DEFAULT_REWARD.Coins)
+		data.XP = math.min((data.XP or 0) + RunMissions.DEFAULT_REWARD.XP, 1e12)
+		data.RunMissions = data.RunMissions or {}
+		data.RunMissions[id] = math.min((data.RunMissions[id] or 0) + 1, 1000000)
+		if mission then
+			notify(player, "Message", "MISSION : " .. mission.Label .. " (+" .. RunMissions.DEFAULT_REWARD.Coins .. " pièces)")
+		end
+	end
 	storeWallet(data, wallet)
 	local rest = math.floor(info.Distance - info.DistanceReported)
 	if rest > 0 then

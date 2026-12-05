@@ -38,6 +38,7 @@ Profile.SERVER_ONLY = {
 	CapturedSpecies = true,
 	RunMax = true,
 	XP = true,
+	RunMissions = true,
 }
 
 local function deepCopy(value)
@@ -171,10 +172,25 @@ function Profile.default()
 		CapturedSpecies = {},
 		RunMax = { DistinctAnimals = 0, Distance = 0, Swaps = 0 },
 		XP = 0,
+		RunMissions = {},
 	}
 end
 
 -- Assainit un profil (copie, ne modifie pas l'entrée). Idempotent. Ne touche pas à Version.
+-- Compteurs par cle texte (missions en partie) : entiers bornes, 64 cles au plus.
+local function cleanCounts(value)
+	local out, n = {}, 0
+	if type(value) == "table" then
+		for k, v in pairs(value) do
+			if type(k) == "string" and #k > 0 and #k <= Profile.MAX_NAME_LENGTH and n < 64 then
+				out[k] = boundedInt(v, 1000000, 0)
+				n += 1
+			end
+		end
+	end
+	return out
+end
+
 function Profile.sanitize(data)
 	local src = type(data) == "table" and data or {}
 	local discovered = cleanNames(src.Discovered, Profile.STARTER_ANIMAL)
@@ -208,6 +224,7 @@ function Profile.sanitize(data)
 		CoinsEarned = boundedInt(src.CoinsEarned, Profile.MAX_COINS, 0),
 		CapturedSpecies = cleanNames(src.CapturedSpecies, nil, Profile.MAX_LIST),
 		XP = boundedInt(src.XP, 1e12, 0),
+		RunMissions = cleanCounts(src.RunMissions),
 		RunMax = {
 			DistinctAnimals = boundedInt(type(src.RunMax) == "table" and src.RunMax.DistinctAnimals or nil, 1000, 0),
 			Distance = boundedInt(type(src.RunMax) == "table" and src.RunMax.Distance or nil, Profile.MAX_DISTANCE, 0),

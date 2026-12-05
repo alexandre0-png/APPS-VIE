@@ -486,6 +486,10 @@ local function endRun(run, reason)
 		Animal = run.Animal,
 		DistinctAnimals = distinctMounts,
 		Swaps = run.Swaps or 0,
+		Captures = run.Captures or 0,
+		NewSpecies = run.NewSpecies or 0,
+		Duration = os.clock() - (run.StartedAt or os.clock()),
+		Died = reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed",
 	})
 	if data then
 		data.BestDistance = math.max(data.BestDistance, math.min(distance, Profile.MAX_DISTANCE))
@@ -551,6 +555,7 @@ local function finishCapture(run, spec)
 		if not knownSpecies and #data.Discovered < Profile.MAX_LIST then
 			table.insert(data.Discovered, name)
 			data.XP = math.min((data.XP or 0) + 10, 1e12) -- XP (defaut D4) : 10 points par decouverte d'espece
+			run.NewSpecies = (run.NewSpecies or 0) + 1
 		end
 		if not knownVariant and #data.Variants < Profile.MAX_VARIANTS then
 			table.insert(data.Variants, variant.Id)
@@ -952,6 +957,7 @@ local function startRun(player, mode)
 	run.X, run.Z, run.Vel, run.Dir = 0, 0, 0, 0
 	run.Distance, run.CoinsRun, run.Captures, run.DistReported = 0, 0, 0, 0
 	run.MountSet, run.Swaps = {}, 0
+	run.NewSpecies, run.StartedAt = 0, os.clock()
 	run.CoinFrac = 0
 	run.RideSet = {}
 	run.JumpT = nil
