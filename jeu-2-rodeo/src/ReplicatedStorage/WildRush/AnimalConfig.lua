@@ -1,7 +1,7 @@
 -- AnimalConfig : LECTEUR du catalogue (Catalog.lua) + champs locaux de rendu et de gameplay absents du catalogue.
 -- Aucune statistique n'est dupliquee : vitesse, colere, nom, ile, rarete, capacite, revenu zoo et difficulte de capture
 -- viennent du catalogue. Une espece sans entree locale (modele pas encore approuve, ex. Lion) n'entre pas ici.
--- Local : Color, RideHeight, Wander, Reward, Power, Breaks, AngerRateMult, Behavior (Graze | Flee | Charge).
+-- Local : Color, RideHeight, Reward, Power, Breaks, AngerRateMult, Behaviour (schema : wander | flee | charge | stay).
 -- Roblox : module frere ; Lune (tests) : chemin relatif.
 local Catalog
 if script and script.Parent then
@@ -15,14 +15,14 @@ local AnimalConfig = {}
 AnimalConfig.StartingAnimal = "Buffalo"
 
 local LOCAL = {
-	Buffalo = { Color = { 105, 78, 55 }, RideHeight = 5.4, Wander = { Amp = 3, Freq = 0.8 }, Reward = 25, Power = "Resistance", Breaks = false, AngerRateMult = 0.75, Behavior = "Graze" },
-	Zebra = { Color = { 235, 235, 225 }, RideHeight = 5.2, Wander = { Amp = 5, Freq = 1.4 }, Reward = 30, Power = "Sprint", Behavior = "Flee" },
-	Elephant = { Color = { 115, 115, 115 }, RideHeight = 7.6, Wander = { Amp = 2, Freq = 0.4 }, Reward = 75, Power = "Destruction", Breaks = true, Behavior = "Graze" },
-	Giraffe = { Color = { 210, 155, 65 }, RideHeight = 8, Wander = { Amp = 4, Freq = 0.6 }, Reward = 65, Power = "Jump", Behavior = "Graze" },
-	Gorilla = { Color = { 60, 60, 65 }, RideHeight = 7, Wander = { Amp = 2.5, Freq = 0.7 }, Reward = 40, Power = "Strength", Breaks = true, Behavior = "Graze" },
-	Crocodile = { Color = { 70, 110, 60 }, RideHeight = 3.6, Wander = { Amp = 1.5, Freq = 0.3 }, Reward = 45, Power = "Water", Behavior = "Graze" },
-	Tiger = { Color = { 230, 130, 45 }, RideHeight = 5.2, Wander = { Amp = 6, Freq = 1.6 }, Reward = 90, Power = "Sprint", Behavior = "Graze" },
-	Rhino = { Color = { 125, 128, 135 }, RideHeight = 6.2, Wander = { Amp = 2, Freq = 0.5 }, Reward = 85, Power = "Charge", Breaks = true, Behavior = "Charge" },
+	Buffalo = { Color = { 105, 78, 55 }, RideHeight = 5.4, Reward = 25, Power = "Resistance", Breaks = false, AngerRateMult = 0.75, Behaviour = "wander" },
+	Zebra = { Color = { 235, 235, 225 }, RideHeight = 5.2, Reward = 30, Power = "Sprint", Behaviour = "flee" },
+	Elephant = { Color = { 115, 115, 115 }, RideHeight = 7.6, Reward = 75, Power = "Destruction", Breaks = true, Behaviour = "stay" },
+	Giraffe = { Color = { 210, 155, 65 }, RideHeight = 8, Reward = 65, Power = "Jump", Behaviour = "wander" },
+	Gorilla = { Color = { 60, 60, 65 }, RideHeight = 7, Reward = 40, Power = "Strength", Breaks = true, Behaviour = "stay" },
+	Crocodile = { Color = { 70, 110, 60 }, RideHeight = 3.6, Reward = 45, Power = "Water", Behaviour = "wander" },
+	Tiger = { Color = { 230, 130, 45 }, RideHeight = 5.2, Reward = 90, Power = "Sprint", Behaviour = "charge" },
+	Rhino = { Color = { 125, 128, 135 }, RideHeight = 6.2, Reward = 85, Power = "Charge", Breaks = true, Behaviour = "charge" },
 }
 
 AnimalConfig.Animals = {}
@@ -45,12 +45,11 @@ for _, species in ipairs(Catalog.Species) do
 			},
 			Color = l.Color,
 			RideHeight = l.RideHeight,
-			Wander = l.Wander,
 			Reward = l.Reward,
 			Power = l.Power,
 			Breaks = l.Breaks,
 			AngerRateMult = l.AngerRateMult,
-			Behavior = l.Behavior,
+			Behaviour = l.Behaviour,
 		}
 	end
 end

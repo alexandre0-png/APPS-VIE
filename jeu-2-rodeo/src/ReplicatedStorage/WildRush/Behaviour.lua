@@ -1,11 +1,12 @@
 -- Comportement des animaux sauvages : logique PURE (aucun service Roblox, testable sous Lune).
 -- Quatre schémas : wander (errance), flee (fuite), charge (charge), stay (stable). Un état = une table simple ;
 -- step() ne modifie jamais l'état reçu et renvoie un nouvel état. Tout hasard passe par le rng injecté.
--- Intégration : voir le rapport de la mission (AnimalConfig.Behaviour peut remplacer CONFIG.Species plus tard).
+-- Le schéma de chaque espèce est dans AnimalConfig (champ Behaviour) ; ce module ne contient que les paramètres des schémas.
 local Behaviour = {}
 
 local CONFIG = {
 	Lanes = { Count = 6, Width = 10, Margin = 2 }, -- piste = Count*Width, centrée sur 0 (comme GameConfig)
+	Sense = 40, -- distance (studs) a laquelle l'animal percoit le cavalier (fuite et charge)
 	MaxDt = 0.25, -- un dt plus grand est écrêté (pause, lag) pour éviter les téléportations
 	-- Schémas : paramètres communs et par schéma (vitesses latérales en studs/s, durées en secondes).
 	Patterns = {
@@ -23,18 +24,6 @@ local CONFIG = {
 			Arrive = 1.5,
 		},
 		stay = { Speed = 0, Accel = 30, MinTime = 2, MaxTime = 4 },
-	},
-	-- Espèce -> schéma. Île 1 (Savane) : Buffalo, Zebra, Elephant, Giraffe, Lion ; île 2 : le reste.
-	Species = {
-		Buffalo = "wander",
-		Zebra = "flee",
-		Elephant = "stay",
-		Giraffe = "wander",
-		Lion = "charge",
-		Gorilla = "stay",
-		Crocodile = "wander",
-		Tiger = "charge",
-		Rhino = "charge",
 	},
 }
 Behaviour.CONFIG = CONFIG
@@ -81,12 +70,11 @@ function Behaviour.bounds(): (number, number)
 end
 
 -- Schéma d'une espèce : "wander" | "flee" | "charge" | "stay", ou nil, "unknown_species".
-function Behaviour.pattern(speciesId)
-	if type(speciesId) ~= "string" then
-		return nil, "unknown_species"
-	end
-	local p = CONFIG.Species[speciesId]
-	if p == nil then
+-- Schéma d'une espèce, lu dans la table des animaux (AnimalConfig.Animals).
+function Behaviour.pattern(speciesId, animals)
+	local a = type(speciesId) == "string" and type(animals) == "table" and animals[speciesId] or nil
+	local p = a and a.Behaviour
+	if type(p) ~= "string" or CONFIG.Patterns[p] == nil then
 		return nil, "unknown_species"
 	end
 	return p
@@ -106,8 +94,8 @@ local function clampX(x: number): number
 end
 
 -- État initial. x est écrêté aux bornes (nil = centre). Renvoie nil, "unknown_species" pour une espèce inconnue.
-function Behaviour.newState(speciesId, x, rng)
-	local pattern, err = Behaviour.pattern(speciesId)
+function Behaviour.newState(speciesId, x, rng, animals)
+	local pattern, err = Behaviour.pattern(speciesId, animals)
 	if not pattern then
 		return nil, err
 	end
@@ -207,8 +195,8 @@ function Behaviour.step(state, dt, rng)
 	if type(state) ~= "table" or type(rng) ~= "function" then
 		return nil, "bad_args"
 	end
-	local pattern = Behaviour.pattern(state.species)
-	if not pattern or CONFIG.Patterns[pattern] == nil or not isNum(state.x) then
+	local pattern = state.pattern
+	if type(pattern) ~= "string" or CONFIG.Patterns[pattern] == nil or not isNum(state.x) then
 		return nil, "unknown_species"
 	end
 	if not isNum(dt) or dt <= 0 then

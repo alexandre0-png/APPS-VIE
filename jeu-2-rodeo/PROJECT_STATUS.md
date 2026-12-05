@@ -1,5 +1,8 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
 
+## Comportement intégré (2026-12-05) — code fait, non testé dans Studio
+Module Behaviour (errance, fuite, charge, stable) branché sur les animaux sauvages ; schémas dans AnimalConfig. Spawn (Spawner) : à intégrer.
+
 ## Catalogue intégré (2026-12-05) — code fait, non testé dans Studio
 `Catalog.lua` est la source unique ; `AnimalConfig` le lit. Lion en attente de son modèle. Zoo (ZooPerMin) et capture selon la difficulté : à brancher au moment de la réintégration du zoo et de la capture.
 

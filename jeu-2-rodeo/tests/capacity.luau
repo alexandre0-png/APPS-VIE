@@ -59,25 +59,22 @@ check("capacite valide et du bon type pour les 8 especes", allValid)
 check("valeurs : buffle +3 %, zebre +10 %, girafe x1,3, tigre +30 % (3 s), casse 1 sur 2", near(A.Buffalo.Capacity.Value, 0.03) and near(A.Zebra.Capacity.Value, 0.10) and near(A.Giraffe.Capacity.Value, 1.3) and near(A.Tiger.Capacity.Value, 0.30) and A.Tiger.Capacity.Duration == 3 and near(A.Elephant.Capacity.Value, 0.5))
 check("lion absent (modele pas approuve) : pas d'entree locale", A.Lion == nil)
 
--- comportements et etiquettes
-local behaviours = { Buffalo = "Graze", Zebra = "Flee", Rhino = "Charge", Elephant = "Graze", Tiger = "Graze" }
+-- comportements (schemas) et etiquettes
+local schemas = { Buffalo = "wander", Zebra = "flee", Elephant = "stay", Giraffe = "wander", Gorilla = "stay", Crocodile = "wander", Tiger = "charge", Rhino = "charge" }
 local okB = true
-for name, b in pairs(behaviours) do
-	if A[name].Behavior ~= b then
+for name, b in pairs(schemas) do
+	if A[name].Behaviour ~= b then
 		okB = false
 	end
 end
-check("comportements : zebre fuit, rhinoceros charge, les autres paisibles", okB)
+check("schemas : buffle/girafe/crocodile errance, zebre fuite, elephant/gorille stable, tigre/rhinoceros charge", okB)
 local labels = true
 for _, a in pairs(A) do
 	if type(a.Capacity.Label) ~= "string" or #a.Capacity.Label == 0 then
 		labels = false
 	end
-	if type(a.Wander) ~= "table" or a.Wander.Amp <= 0 or a.Wander.Amp > 8 then
-		labels = false
-	end
 end
-check("libelles et errance presents et bornes", labels)
+check("libelles de capacite presents", labels)
 
 -- capacites invalides
 check("capacite absente : invalide", not Capacity.valid({}) and not Capacity.valid(nil))
