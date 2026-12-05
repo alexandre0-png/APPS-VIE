@@ -58,6 +58,8 @@ local GameConfig = {
 
 	-- Obstacles par zone : Mesh = forme provisoire ; Jumpable = franchissable par un saut ; Breakable = detruit par Breaks.
 	Zones = { "Savanna", "Jungle" },
+	-- Reglages propres a une ile (espacement des rangees, blocages). Vide = valeurs de base. Un seul generateur.
+	IslandOverrides = { Savanna = {}, Jungle = {} },
 	ZoneColors = { Savanna = { 190, 160, 85 }, Jungle = { 55, 110, 55 } },
 	ZoneNames = { Savanna = "Savane", Jungle = "Jungle" },
 	Obstacles = {

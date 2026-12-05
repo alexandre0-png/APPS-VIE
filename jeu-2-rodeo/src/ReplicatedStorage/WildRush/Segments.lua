@@ -36,6 +36,15 @@ function Segments.newRng(seed: number)
 	return rng
 end
 
+-- Parametres d'une ile : valeurs de cfg, remplacees par cfg.IslandOverrides[zone] (meme generateur pour toutes les iles).
+function Segments.islandParams(cfg, zone: string)
+	local out = setmetatable({}, { __index = cfg })
+	for k, v in pairs((cfg.IslandOverrides or {})[zone] or {}) do
+		rawset(out, k, v)
+	end
+	return out
+end
+
 function Segments.difficulty(index: number, cfg): number
 	return math.min(1, math.max(0, index) / cfg.DifficultyRampSegments)
 end
@@ -110,8 +119,9 @@ function Generator:Next()
 	local diff = Segments.difficulty(index, cfg)
 	local zone = Segments.zoneAtIndex(index, cfg)
 	local startDist = index * L
-	local spacing = math.max(cfg.MinRowSpacing, math.floor(lerp(cfg.RowSpacingEasy, cfg.RowSpacingHard, diff) + 0.5))
-	local blockChance = lerp(cfg.BlockChanceEasy, cfg.BlockChanceHard, diff)
+	local P = Segments.islandParams(cfg, zone)
+	local spacing = math.max(P.MinRowSpacing, math.floor(lerp(P.RowSpacingEasy, P.RowSpacingHard, diff) + 0.5))
+	local blockChance = lerp(P.BlockChanceEasy, P.BlockChanceHard, diff)
 	local maxBlocked = cfg.LaneCount - cfg.MinFreeLanes
 
 	local seg = {
