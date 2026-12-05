@@ -20,6 +20,16 @@ local Services = script.Parent:WaitForChild("Services")
 local DataService = require(Services:WaitForChild("DataService"))
 local ModelFactory = require(Services:WaitForChild("ModelFactory"))
 local Track = require(Services:WaitForChild("Track"))
+-- Carte de l'ile 1 (modele approuve) : copie dans ReplicatedStorage.WildRush.IslandMap pour la vue CARTE du client.
+-- Absente si le chargement echoue : le client garde la liste des noeuds.
+do
+	local Assets = require(WildRush:WaitForChild("Assets"))
+	local mapTemplate = require(Services:WaitForChild("AssetLoader")).clone(Assets.Maps.island1_diamond)
+	if mapTemplate then
+		mapTemplate.Name = "IslandMap"
+		mapTemplate.Parent = WildRush
+	end
+end
 local Progress = require(Services:WaitForChild("Progress"))
 local Hub = require(WildRush:WaitForChild("Hub"))
 local Capacity = require(WildRush:WaitForChild("Capacity"))

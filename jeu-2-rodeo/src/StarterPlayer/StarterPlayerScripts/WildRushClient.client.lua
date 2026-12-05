@@ -325,6 +325,34 @@ layout.Padding = UDim.new(0, 8)
 layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = list
 
+-- Carte de l'ile : modele approuve dans une vue 3D, un marqueur par noeud (repli : liste si le modele manque).
+local MAP_NODES = { { 0, -20 }, { 11, -9 }, { -8, 1 }, { 7, 11 }, { -1, 21 } } -- centres (x, y) du modele, en studs
+local mapView = Instance.new("ViewportFrame")
+mapView.Name = "MapView"
+mapView.Position = UDim2.new(0.02, 0, 0.12, 0)
+mapView.Size = UDim2.new(0.96, 0, 0.7, 0)
+mapView.BackgroundTransparency = 1
+mapView.Ambient = Color3.fromRGB(190, 190, 190)
+mapView.LightColor = Color3.fromRGB(255, 255, 255)
+mapView.Visible = false
+mapView.Parent = panel
+local mapCamera = Instance.new("Camera")
+mapCamera.FieldOfView = 40
+mapCamera.CFrame = CFrame.lookAt(Vector3.new(0, 110, 0.5), Vector3.new(0, 0, 0))
+mapCamera.Parent = mapView
+mapView.CurrentCamera = mapCamera
+local mapInfo = Instance.new("TextLabel")
+mapInfo.Name = "MapInfo"
+mapInfo.Position = UDim2.new(0.02, 0, 0.84, 0)
+mapInfo.Size = UDim2.new(0.96, 0, 0.13, 0)
+mapInfo.BackgroundTransparency = 1
+mapInfo.TextColor3 = Color3.new(1, 1, 1)
+mapInfo.TextScaled = true
+mapInfo.Font = Enum.Font.GothamBold
+mapInfo.Visible = false
+mapInfo.Parent = panel
+local mapModel = nil
+
 local lastProgress = nil
 local panelMode = nil -- "zoo" | "missions" | "collection" | "map" | nil
 
@@ -481,8 +509,73 @@ local function addLink(order)
 	line.Parent = holder
 end
 
+-- Vue de la carte : affiche le modele et ses marqueurs ; renvoie false si la liste doit servir.
+local function renderMap()
+	local template = game:GetService("ReplicatedStorage").WildRush:FindFirstChild("IslandMap")
+	local showMap = panelMode == "map" and template ~= nil
+	list.Visible = not showMap
+	mapView.Visible = showMap
+	mapInfo.Visible = showMap
+	if not showMap then
+		return false
+	end
+	if not mapModel then
+		mapModel = template:Clone()
+		mapModel.Parent = mapView
+	end
+	for _, child in ipairs(mapModel:GetChildren()) do
+		if child.Name == "NodeMarker" then
+			child:Destroy()
+		end
+	end
+	local current = nil
+	for i, node in ipairs(lastProgress and lastProgress.Map or {}) do
+		local pos = MAP_NODES[i]
+		if pos then
+			local anchor = Instance.new("Part")
+			anchor.Name = "NodeMarker"
+			anchor.Anchored = true
+			anchor.CanCollide = false
+			anchor.CanQuery = false
+			anchor.CanTouch = false
+			anchor.Transparency = 1
+			anchor.Size = Vector3.new(1, 1, 1)
+			anchor.CFrame = CFrame.new(pos[1], 2, -pos[2])
+			anchor.Parent = mapModel
+			local billboard = Instance.new("BillboardGui")
+			billboard.Size = UDim2.new(0, 56, 0, 56)
+			billboard.AlwaysOnTop = true
+			billboard.Adornee = anchor
+			billboard.Parent = anchor
+			local badge = Instance.new("TextLabel")
+			badge.Size = UDim2.new(1, 0, 1, 0)
+			badge.BackgroundColor3 = STATE_COLOR[node.State] or STATE_COLOR.locked
+			badge.TextColor3 = Color3.new(1, 1, 1)
+			badge.Text = tostring(node.Id)
+			badge.TextScaled = true
+			badge.Font = Enum.Font.GothamBold
+			badge.Parent = billboard
+			round(badge, 28)
+		end
+		if node.State == "current" then
+			current = node
+		end
+	end
+	if current then
+		local parts = {}
+		for _, o in ipairs(current.Objectives or {}) do
+			table.insert(parts, string.format("%s %s %d/%d", KIND_NAME[o.Kind] or o.Kind, starText(o.Stars or 0), o.Have, o.Target))
+		end
+		mapInfo.Text = current.Name .. " : " .. table.concat(parts, "   ")
+	else
+		mapInfo.Text = "ÎLE TERMINÉE"
+	end
+	return true
+end
+
 local function renderPanel()
 	clearList()
+	local mapShown = renderMap()
 	if not panelMode then
 		return
 	end
@@ -566,11 +659,13 @@ local function renderPanel()
 		end
 	elseif panelMode == "map" then
 		panelTitle.Text = "CARTE : SAVANE"
-		for i, node in ipairs(lastProgress.Map or {}) do
-			if i > 1 then
-				addLink(i * 2 - 1)
+		if not mapShown then
+			for i, node in ipairs(lastProgress.Map or {}) do
+				if i > 1 then
+					addLink(i * 2 - 1)
+				end
+				addNode(i * 2, node)
 			end
-			addNode(i * 2, node)
 		end
 	else
 		panelTitle.Text = "MISSIONS"
