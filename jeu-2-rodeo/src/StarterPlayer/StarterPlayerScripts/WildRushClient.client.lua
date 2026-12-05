@@ -208,15 +208,62 @@ local mapButton = createButton(
 	Color3.fromRGB(45, 110, 150)
 )
 
+-- Ecran de fin de course : distance, record, gains (+N), quetes, boutons ZOO et RETRY.
+local endScreen = Instance.new("Frame")
+endScreen.Name = "EndScreen"
+endScreen.Position = UDim2.new(0.2, 0, 0.06, 0)
+endScreen.Size = UDim2.new(0.6, 0, 0.7, 0)
+endScreen.BackgroundColor3 = Color3.fromRGB(28, 32, 28)
+endScreen.BackgroundTransparency = 0.05
+endScreen.Visible = false
+endScreen.Parent = gui
+round(endScreen, 16)
+
+local function endLabel(name, position, size, color, font)
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.Position = position
+	label.Size = size
+	label.BackgroundTransparency = 1
+	label.TextColor3 = color or Color3.new(1, 1, 1)
+	label.TextScaled = true
+	label.Font = font or Enum.Font.GothamBold
+	label.Parent = endScreen
+	return label
+end
+local endTitle = endLabel("Title", UDim2.new(0.03, 0, 0.02, 0), UDim2.new(0.94, 0, 0.1, 0))
+local endDistance = endLabel("Distance", UDim2.new(0.03, 0, 0.13, 0), UDim2.new(0.94, 0, 0.09, 0), nil, Enum.Font.Gotham)
+local endCoins = endLabel("Coins", UDim2.new(0.03, 0, 0.23, 0), UDim2.new(0.94, 0, 0.1, 0), Color3.fromRGB(255, 215, 90))
+
+local function endButton(name, x, color)
+	local button = Instance.new("TextButton")
+	button.Name = name
+	button.Position = UDim2.new(x, 0, 0.8, 0)
+	button.Size = UDim2.new(0.4, 0, 0.12, 0)
+	button.BackgroundColor3 = color
+	button.TextColor3 = Color3.new(1, 1, 1)
+	button.TextScaled = true
+	button.Font = Enum.Font.GothamBold
+	button.Parent = endScreen
+	round(button, 12)
+	return button
+end
+local endZoo = endButton("EndZoo", 0.05, Color3.fromRGB(60, 120, 80))
+local endRetry = endButton("EndRetry", 0.55, Color3.fromRGB(45, 125, 190))
+endRetry.Text = "RETRY"
+endRetry.Activated:Connect(function()
+	RunRemote:FireServer()
+end)
+
 local questShown = false
 local questBoard = Instance.new("Frame")
 questBoard.Name = "QuestBoard"
-questBoard.Position = UDim2.new(0.2, 0, 0.3, 0)
-questBoard.Size = UDim2.new(0.6, 0, 0.24, 0)
-questBoard.BackgroundColor3 = Color3.fromRGB(28, 32, 28)
-questBoard.BackgroundTransparency = 0.05
+questBoard.Position = UDim2.new(0.05, 0, 0.36, 0)
+questBoard.Size = UDim2.new(0.9, 0, 0.36, 0)
+questBoard.BackgroundColor3 = Color3.fromRGB(40, 46, 40)
+questBoard.BackgroundTransparency = 0
 questBoard.Visible = false
-questBoard.Parent = gui
+questBoard.Parent = endScreen
 round(questBoard, 14)
 
 local hubViewButton = createButton(
@@ -561,6 +608,13 @@ zooButton.Activated:Connect(function()
 	HubEnterRemote:FireServer()
 	openPanel("zoo")
 end)
+endZoo.Activated:Connect(function()
+	if zooEnabled then
+		endScreen.Visible = false
+		HubEnterRemote:FireServer()
+		openPanel("zoo")
+	end
+end)
 missionsButton.Activated:Connect(function()
 	openPanel("missions")
 end)
@@ -791,6 +845,12 @@ local function onRunEnded(data)
 	elseif data.Reason == "Obstacle" then
 		why = "CHOC CONTRE UN OBSTACLE !"
 	end
+	endTitle.Text = why
+	endDistance.Text = string.format("DISTANCE : %dm   RECORD : %d", data.Distance or 0, data.Best or 0)
+	endCoins.Text = string.format("+%d PIÈCES   (TOTAL %d)", data.CoinsRun or 0, data.Coins or 0)
+	endZoo.Text = zooEnabled and "ZOO" or "ZOO (PAUSE)"
+	endZoo.BackgroundColor3 = zooEnabled and Color3.fromRGB(60, 120, 80) or Color3.fromRGB(80, 80, 80)
+	endScreen.Visible = true
 	distanceLabel.Text = "DISTANCE : " .. tostring(data.Distance or 0)
 	setCoins(data.Coins)
 	messageLabel.Text = string.format(
@@ -885,6 +945,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		active = true
 		questShown = false
 		questBoard.Visible = false
+		endScreen.Visible = false
 		closePanel()
 		zooButton.Visible = false
 		missionsButton.Visible = false
