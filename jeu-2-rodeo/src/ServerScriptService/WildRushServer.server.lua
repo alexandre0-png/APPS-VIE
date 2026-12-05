@@ -15,6 +15,8 @@ local Profile = require(WildRush:WaitForChild("Profile"))
 local Boss = require(WildRush:WaitForChild("Boss"))
 local Flight = require(WildRush:WaitForChild("Flight"))
 local Variants = require(WildRush:WaitForChild("Variants"))
+local Zones = require(WildRush:WaitForChild("Zones"))
+local Album = require(WildRush:WaitForChild("Album"))
 
 local Services = script.Parent:WaitForChild("Services")
 local DataService = require(Services:WaitForChild("DataService"))
@@ -68,6 +70,7 @@ local MissionClaimRemote = createRemote("MissionClaim")
 local ProgressRequestRemote = createRemote("ProgressRequest")
 local HubEnterRemote = createRemote("HubEnter")
 local ZoneUnlockRemote = createRemote("ZoneUnlock")
+local AlbumRemote = createRemote("Album")
 
 Progress.init(function(player, action, payload)
 	UpdateRemote:FireClient(player, action, payload)
@@ -158,6 +161,16 @@ local function getMount(run, name, variant)
 end
 
 -- Change de monture : la nouvelle arrive depuis (fromX, fromZ) (position de l'animal lasse) en SwitchTime secondes.
+-- Zones de l'ile 1 : annonce une seule fois par partie, quand la distance franchit le seuil de la zone.
+local function checkZones(run)
+	local found = Zones.reached(Zones.Savanna, run.ZoneMark or 0, run.Distance)
+	run.ZoneMark = run.Distance
+	for _, zone in ipairs(found) do
+		Progress.zoneReached(run.Player, zone.Id)
+		UpdateRemote:FireClient(run.Player, "TrackZone", { Id = zone.Id, Name = zone.Name })
+	end
+end
+
 local function setMount(run, name, animate, fromX, fromZ, variant)
 	if run.Mount then
 		run.Mount.Parent = nil
@@ -166,6 +179,11 @@ local function setMount(run, name, animate, fromX, fromZ, variant)
 	run.BurstT = Animals[name].Capacity and Animals[name].Capacity.Duration or 0
 	run.Variant = variant
 	run.Anger = 0
+	run.MountSet = run.MountSet or {}
+	run.MountSet[name] = true
+	if animate then
+		run.Swaps = (run.Swaps or 0) + 1
+	end
 	run.Mount = getMount(run, name, variant)
 	run.Mount.Parent = run.Track.Folder
 	run.Switch = animate and { T = 0, FromX = fromX, FromZ = fromZ } or nil
@@ -453,6 +471,35 @@ HubEnterRemote.OnServerEvent:Connect(function(player)
 	enterHub(player)
 end)
 
+-- Album : le serveur prend l'espece et la distance de la course EN COURS (jamais du client).
+AlbumRemote.OnServerEvent:Connect(function(player, action, index)
+	local data = DataService.data(player)
+	local run = runs[player]
+	if not data or type(action) ~= "string" then
+		return
+	end
+	local ok, reason = false, nil
+	if action == "Add" or action == "Replace" then
+		if not run or not run.Active then
+			reason = "pas de course en cours"
+		elseif action == "Add" then
+			ok, reason = Album.add(data, run.Animal, run.Distance, os.time())
+		else
+			ok, reason = Album.replace(data, index, run.Animal, run.Distance, os.time())
+		end
+	elseif action == "Delete" then
+		ok, reason = Album.remove(data, index)
+	else
+		reason = "action inconnue"
+	end
+	if ok then
+		DataService.markDirty(player)
+		Progress.push(player)
+	elseif reason then
+		UpdateRemote:FireClient(player, "Message", "ALBUM : " .. tostring(reason))
+	end
+end)
+
 ZoneUnlockRemote.OnServerEvent:Connect(function(player, id)
 	local run = runs[player]
 	if GameConfig.Pause.Zoo or type(id) ~= "string" or not run then
@@ -482,11 +529,21 @@ local function endRun(run, reason)
 	local player = run.Player
 	local data = DataService.data(player)
 	local distance = math.floor(run.Distance)
+	local distinctMounts = 0
+	for _ in pairs(run.MountSet or {}) do
+		distinctMounts += 1
+	end
 	local bonus = Progress.onRunEnd(player, {
 		Distance = distance,
 		DistanceReported = run.DistReported,
 		CoinsRun = run.CoinsRun,
 		Animal = run.Animal,
+		DistinctAnimals = distinctMounts,
+		Swaps = run.Swaps or 0,
+		Captures = run.Captures or 0,
+		NewSpecies = run.NewSpecies or 0,
+		Duration = os.clock() - (run.StartedAt or os.clock()),
+		Died = reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed",
 	})
 	if data then
 		data.BestDistance = math.max(data.BestDistance, math.min(distance, Profile.MAX_DISTANCE))
@@ -542,8 +599,10 @@ local function finishCapture(run, spec)
 	local data = DataService.data(player)
 	local reward = 0
 	local isNew = false
+	local newSpecies = false
 	if data then
 		local knownSpecies = table.find(data.Discovered, name) ~= nil
+		newSpecies = not knownSpecies
 		local knownVariant = table.find(data.Variants, variant.Id) ~= nil
 		isNew = not knownVariant
 		local mult = GameConfig.Variants.RewardMult[variant.Rarity] or 1
@@ -551,6 +610,8 @@ local function finishCapture(run, spec)
 		data.Coins = math.min(data.Coins + reward, Profile.MAX_COINS)
 		if not knownSpecies and #data.Discovered < Profile.MAX_LIST then
 			table.insert(data.Discovered, name)
+			data.XP = math.min((data.XP or 0) + 10, 1e12) -- XP (defaut D4) : 10 points par decouverte d'espece
+			run.NewSpecies = (run.NewSpecies or 0) + 1
 		end
 		if not knownVariant and #data.Variants < Profile.MAX_VARIANTS then
 			table.insert(data.Variants, variant.Id)
@@ -563,7 +624,7 @@ local function finishCapture(run, spec)
 		for _ in pairs(run.RideSet) do
 			rides += 1
 		end
-		Progress.addCapture(player, rides)
+		Progress.addCapture(player, rides, name, reward)
 		markHubDirty(player)
 		task.spawn(DataService.save, player)
 	end
@@ -571,6 +632,7 @@ local function finishCapture(run, spec)
 	run.Captures += 1
 	run.X, run.Z = spec.X, spec.Z
 	run.Distance = math.max(run.Distance, -run.Z)
+	checkZones(run)
 	run.JumpPeak = Rules.jumpPeak(animal, GameConfig)
 	run.Flight = nil
 	setLassoPose(run, false)
@@ -583,6 +645,7 @@ local function finishCapture(run, spec)
 		Rarity = variant.Rarity,
 		RarityName = GameConfig.Variants.RarityNames[variant.Rarity],
 		New = isNew,
+		NewSpecies = newSpecies,
 		Reward = reward,
 		Coins = data and data.Coins or 0,
 		Pos = run.Track:WorldPosition(spec.X, 2, spec.Z),
@@ -668,6 +731,7 @@ local function stepFlight(run, dt)
 	local events = Flight.step(flight, dt, ctx, GameConfig)
 	run.X, run.Z = flight.X, flight.Z
 	run.Distance = math.max(run.Distance, -run.Z)
+	checkZones(run)
 	local reason = nil
 	for _, e in ipairs(events) do
 		if e.type == "Candidate" then
@@ -756,6 +820,7 @@ local function stepFall(run, dt)
 	local u = math.clamp(fall.T / GameConfig.Flight.FallTime, 0, 1)
 	run.Z -= fall.Speed * (1 - u) * dt
 	run.Distance = math.max(run.Distance, -run.Z)
+	checkZones(run)
 	local y = 1 + (fall.StartY - 1) * (1 - u * u)
 	local character = run.Player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -951,6 +1016,8 @@ local function startRun(player, mode)
 	run.Track:Reset(os.time() + player.UserId + run.Runs * 977, ZooService.spawnWeights(player))
 	run.X, run.Z, run.Vel, run.Dir = 0, 0, 0, 0
 	run.Distance, run.CoinsRun, run.Captures, run.DistReported = 0, 0, 0, 0
+	run.MountSet, run.Swaps = {}, 0
+	run.NewSpecies, run.StartedAt = 0, os.clock()
 	run.CoinFrac = 0
 	run.RideSet = {}
 	run.JumpT = nil
@@ -1055,6 +1122,7 @@ local function onCharacter(player, character)
 	cancelFlight(run)
 	setMount(run, AnimalConfig.StartingAnimal, false, nil, nil, Variants.get(Variants.baseId(AnimalConfig.StartingAnimal)))
 	run.X, run.Z, run.Distance = 0, 0, 0
+	run.ZoneMark = 0
 	run.JumpT = nil
 	run.Active = false
 	if GameConfig.Pause.Zoo then
@@ -1151,3 +1219,30 @@ game:BindToClose(function()
 end)
 
 print("WILD RUSH SERVER READY")
+
+-- Achats developpeur : ProcessReceipt passe par le registre des recus (Purchases). Tant qu'aucun produit n'a
+-- d'identifiant Roblox (ShopCatalog), aucun achat n'est accepte : rien n'est vendu.
+do
+	local Purchases = require(WildRush:WaitForChild("Purchases"))
+	local okMarket, MarketplaceService = pcall(function()
+		return game:GetService("MarketplaceService")
+	end)
+	if okMarket and MarketplaceService then
+		MarketplaceService.ProcessReceipt = function(receipt)
+			local decision = Purchases.process(receipt, {
+				dataOf = function(userId)
+					local p = Players:GetPlayerByUserId(userId)
+					return p and DataService.data(p) or nil
+				end,
+				save = function(userId)
+					local p = Players:GetPlayerByUserId(userId)
+					return p ~= nil and DataService.save(p)
+				end,
+			})
+			if decision == "PurchaseGranted" then
+				return Enum.ProductPurchaseDecision.PurchaseGranted
+			end
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+	end
+end

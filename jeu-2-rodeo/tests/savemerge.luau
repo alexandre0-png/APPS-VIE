@@ -125,6 +125,17 @@ do
 	check("merge variantes : union", table.find(merged.Variants, "Tiger_Dore") ~= nil and table.find(merged.Variants, "Zebra_Royal") ~= nil)
 end
 
+-- Champs savane : pieces et especes capturees ne reculent pas, RunMax garde le meilleur
+do
+	local a = { Version = 2, Coins = 1, CoinsEarned = 500, CapturedSpecies = { "Lion" }, RunMax = { DistinctAnimals = 3, Distance = 900, Swaps = 1 } }
+	local b = { Version = 2, Coins = 1, CoinsEarned = 300, CapturedSpecies = { "Zebra" }, RunMax = { DistinctAnimals = 5, Distance = 100, Swaps = 0 } }
+	local m = SaveMerge.merge(Profile, a, b)
+	check("fusion : CoinsEarned = max", m.CoinsEarned == 500)
+	check("fusion : especes capturees en union", table.find(m.CapturedSpecies, "Lion") ~= nil and table.find(m.CapturedSpecies, "Zebra") ~= nil)
+	check("fusion : RunMax = max champ par champ", m.RunMax.DistinctAnimals == 5 and m.RunMax.Distance == 900 and m.RunMax.Swaps == 1)
+end
+
+
 print(string.format("savemerge : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)

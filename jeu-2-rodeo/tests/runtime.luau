@@ -1205,6 +1205,13 @@ do
 		UpdateRemote.OnClientEvent:Fire("RunEnded", { Reason = "Boss", Distance = 10, Coins = 0, CoinsRun = 0, Best = 0 })
 		advance(0.1)
 		check("client : bandeau masque en fin de course", strip.Visible == false)
+		-- decouverte d'espece cote client : message NOUVELLE ESPECE et bandes noires pendant le ralenti
+		UpdateRemote.OnClientEvent:Fire("Captured", { Animal = "Zebra", DisplayName = "Zebre", VariantName = "Zebre", Rarity = "Common", RarityName = "Commun", New = true, NewSpecies = true, Reward = 5, Coins = 0, Pos = nil })
+		renderSteps.WildRushCamera(1 / 60)
+		check("client : decouverte d'espece annoncee", gui:FindFirstChild("Message").Text:find("NOUVELLE ESPECE : ZEBRE") ~= nil)
+		UpdateRemote.OnClientEvent:Fire("Captured", { Animal = "Zebra", DisplayName = "Zebre", VariantName = "Zebre", Rarity = "Common", RarityName = "Commun", New = false, NewSpecies = false, Reward = 5, Coins = 0, Pos = nil })
+		renderSteps.WildRushCamera(1 / 60)
+		check("client : sans nouvelle espece, pas de message NOUVELLE ESPECE", gui:FindFirstChild("Message").Text:find("NOUVELLE ESPECE") == nil)
 		UpdateRemote.OnClientEvent:Fire("RunStarted", { DisplayName = "CANON", Coins = 0, Best = 0, Zone = "Savane" })
 		advance(0.1)
 		-- ouvre le zoo puis les missions via les boutons
@@ -1446,6 +1453,7 @@ do
 	check("pose : bras remis a la normale apres l'atterrissage", shoulderG.C0 == roblox.CFrame.new(1, 0.5, 0))
 	local c = events(gus, "Captured")[1]
 	check("canon : variante capturee annoncee", c ~= nil and c[3].VariantName ~= nil and c[3].Animal == "Buffalo")
+	check("canon : Buffalo deja connu => NewSpecies faux", c ~= nil and c[3].NewSpecies == false)
 end
 
 -- SCENARIO 6d : chute visible apres un lasso rate ---------------------------------------------------------------------
@@ -1627,7 +1635,7 @@ do
 	fire(Remotes.ProgressRequest, pz)
 	advance(0.3)
 	local lp = lastProgress(pz)
-	check("progression V2 : niveau 1 et objectifs envoyes au client", lp ~= nil and lp.Level ~= nil and lp.Level.Id == 1 and lp.Level.Objectives[1].Kind == "IslandSpecies" and lp.Level.Objectives[1].Target == 4)
+	check("progression V2 : niveau 1 et objectifs envoyes au client", lp ~= nil and lp.Level ~= nil and lp.Level.Id == 1 and lp.Level.Objectives[1].Kind == "Explorations" and lp.Level.Objectives[1].Target == 3)
 end
 
 -- SCENARIO 6h : zoo evolutif (chargement, actions, requetes hostiles, sauvegarde, panne DataStore) -----------------------

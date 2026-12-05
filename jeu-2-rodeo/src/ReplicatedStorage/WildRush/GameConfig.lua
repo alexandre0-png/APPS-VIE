@@ -185,8 +185,18 @@ local GameConfig = {
 		Reward = 400,
 	},
 
+	-- Decouverte d'espece (premiere capture d'une espece, pas une nouvelle variante) : ralenti visuel court cote client
+	-- (zoom sur l'animal, bandes noires) ; la course n'est PAS arretee cote serveur. Valeurs DEFAUT, a regler au playtest.
+	-- Le client compte les decouvertes de sa session : la premiere a le ralenti long (FirstSeconds), les suivantes le court.
+	Discovery = {
+		FirstSeconds = 1.6, -- DEFAUT : duree du ralenti de la premiere decouverte de la session
+		NextSeconds = 0.6, -- DEFAUT : duree du ralenti des decouvertes suivantes
+		ZoomFov = 42, -- DEFAUT : champ de vision pendant le zoom sur l'animal (70 en course normale)
+	},
+
 	-- Sons : identifiants d'assets Roblox (nombre ou texte). Vides = silence ; a remplir apres televersement et moderation.
 	Sounds = {
+		Photo = "",
 		Start = "",
 		Leap = "",
 		Cannon = "",

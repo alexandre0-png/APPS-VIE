@@ -1,0 +1,87 @@
+-- Purchases : traitement des recus d'achat developpeur (ProcessReceipt). Logique pure : les acces au profil
+-- et a la sauvegarde sont injectes (deps), ce qui permet de tester sans Roblox.
+-- Regles : produit non branche ou inconnu -> "NotProcessedYet" (Roblox reessaie) ; recu deja accorde -> "PurchaseGranted"
+-- sans nouvelle recompense ; sinon la recompense est ecrite, le recu enregistre, puis le profil sauvegarde.
+-- Si la sauvegarde echoue, l'accord en memoire est annule et l'achat reste en attente (jamais de double recompense).
+local ShopCatalog, Profile
+if script and script.Parent then
+	ShopCatalog = require(script.Parent:WaitForChild("ShopCatalog"))
+	Profile = require(script.Parent:WaitForChild("Profile"))
+else
+	ShopCatalog = require("./ShopCatalog")
+	Profile = require("./Profile")
+end
+
+local Purchases = {}
+
+Purchases.MAX_RECEIPTS = 1000
+
+-- receipt = { PurchaseId = string, ProductId = number, PlayerId = number }. processed = ensemble des PurchaseId deja accordes.
+-- Renvoie { Decision = "Granted" | "NotProcessedYet", Grant = table|nil, Duplicate = bool, Key = string|nil }.
+function Purchases.decide(receipt, processed)
+	if type(receipt) ~= "table" or type(receipt.PurchaseId) ~= "string" or receipt.PurchaseId == "" then
+		return { Decision = "NotProcessedYet", Grant = nil, Duplicate = false }
+	end
+	local product = ShopCatalog.byId(receipt.ProductId)
+	if product == nil or product.Kind ~= "DeveloperProduct" then
+		return { Decision = "NotProcessedYet", Grant = nil, Duplicate = false }
+	end
+	if processed and processed[receipt.PurchaseId] then
+		return { Decision = "Granted", Grant = nil, Duplicate = true }
+	end
+	return { Decision = "Granted", Grant = product.Grant, Duplicate = false, Key = product.Key }
+end
+
+local function copyList(list)
+	local out = {}
+	for i, v in ipairs(list) do
+		out[i] = v
+	end
+	return out
+end
+
+-- Ecrit la recompense et le recu dans le profil. Renvoie une fonction qui annule exactement cette ecriture.
+function Purchases.apply(data, receipt, decision)
+	local before = { Coins = data.Coins or 0, Receipts = copyList(data.Receipts or {}) }
+	local grant = decision.Grant or {}
+	if grant.Coins then
+		data.Coins = math.min((data.Coins or 0) + grant.Coins, Profile.MAX_COINS)
+	end
+	data.Receipts = data.Receipts or {}
+	table.insert(data.Receipts, receipt.PurchaseId)
+	while #data.Receipts > Purchases.MAX_RECEIPTS do
+		table.remove(data.Receipts, 1)
+	end
+	return function()
+		data.Coins = before.Coins
+		data.Receipts = before.Receipts
+	end
+end
+
+-- Traitement complet d'un recu. deps = { dataOf(userId) -> data|nil, save(userId) -> boolean }.
+-- Renvoie "PurchaseGranted" ou "NotProcessedYet" (valeurs a mapper sur Enum.ProductPurchaseDecision cote serveur).
+function Purchases.process(receipt, deps)
+	local data = deps.dataOf(receipt.PlayerId)
+	if data == nil then
+		return "NotProcessedYet"
+	end
+	local processed = {}
+	for _, id in ipairs(data.Receipts or {}) do
+		processed[id] = true
+	end
+	local decision = Purchases.decide(receipt, processed)
+	if decision.Decision ~= "Granted" then
+		return "NotProcessedYet"
+	end
+	if decision.Duplicate then
+		return "PurchaseGranted"
+	end
+	local undo = Purchases.apply(data, receipt, decision)
+	if not deps.save(receipt.PlayerId) then
+		undo()
+		return "NotProcessedYet"
+	end
+	return "PurchaseGranted"
+end
+
+return Purchases
