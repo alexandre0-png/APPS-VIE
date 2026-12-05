@@ -27,3 +27,11 @@ Commun 60 % ; Peu commun 25 % ; Rare 10 % ; Épique 4 % ; Légendaire 1 %.
 - Une espèce rare ou épique est plus difficile à capturer (capture 4 ou 5) et rapporte plus au zoo.
 - Les espèces de la même île ont des capacités différentes.
 - Les valeurs doivent être lues depuis AnimalConfig uniquement.
+
+## RÈGLE V3 (décision de l'utilisateur, 2026-12-05) : espèces, skins et enclos
+- Chaque espèce a une RARETÉ DE BASE « Commun ».
+- Chaque espèce peut apparaître sous plusieurs SKINS (variantes visuelles et de rareté) : Différent, Rare, Très rare, Épique, Légendaire, Boss. Un skin Boss n'existe que pour le boss de l'île.
+- Une île compte 7 à 11 espèces. Île 1 : 7 espèces (les 5 actuelles + 2 à ajouter).
+- LES MÊMES ESPÈCES SONT DANS LE MÊME ENCLOS : un enclos = une espèce, qui regroupe tous ses skins.
+- Hypothèse de la gestion à valider : 7 espèces par île et 6 skins + le commun par espèce. Le rôle exact de la capacité et des stats par skin reste à définir dans la liste de l'utilisateur.
+- Les 2 espèces à ajouter à l'île 1 (proposition à valider) : Hippopotame (capacité : résistance dans l'eau) et Autruche (capacité : vitesse de course +15 %).
