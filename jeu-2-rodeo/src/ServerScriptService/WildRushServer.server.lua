@@ -18,6 +18,8 @@ local Variants = require(WildRush:WaitForChild("Variants"))
 local Zones = require(WildRush:WaitForChild("Zones"))
 local Album = require(WildRush:WaitForChild("Album"))
 local Revive = require(WildRush:WaitForChild("Revive"))
+local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
+local Entitlements = require(WildRush:WaitForChild("Entitlements"))
 
 local Services = script.Parent:WaitForChild("Services")
 local AssetLoader = require(Services:WaitForChild("AssetLoader"))
@@ -122,6 +124,27 @@ TracksFolder.Name = "Tracks"
 TracksFolder.Parent = World
 
 local runs = {} -- [player] = run
+-- Game Passes possedes (verifies a la connexion) -> multiplicateurs ; restaures a chaque connexion.
+local passesOf = {}
+local function refreshPasses(player)
+	local owned = {}
+	local okMarket, MS = pcall(function()
+		return game:GetService("MarketplaceService")
+	end)
+	if okMarket and MS then
+		for _, product in ipairs(ShopCatalog.Products) do
+			if product.Kind == "GamePass" and product.Id then
+				local ok, has = pcall(function()
+					return MS:UserOwnsGamePassAsync(player.UserId, product.Id)
+				end)
+				if ok and has then
+					owned[product.Key] = true
+				end
+			end
+		end
+	end
+	passesOf[player] = Entitlements.fromOwned(owned)
+end
 local usedSlots = {} -- [index] = true
 
 local MOVE_MAX_PER_SECOND = 60
@@ -602,6 +625,7 @@ local function endRun(run, reason)
 		NewSpecies = run.NewSpecies or 0,
 		Duration = os.clock() - (run.StartedAt or os.clock()),
 		Died = reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed",
+		Entitlements = passesOf[player],
 	})
 	if data then
 		data.BestDistance = math.max(data.BestDistance, math.min(distance, Profile.MAX_DISTANCE))
@@ -1209,6 +1233,7 @@ local function onPlayerAdded(player)
 		onCharacter(player, character)
 	end)
 	task.spawn(function()
+		refreshPasses(player)
 		DataService.load(player)
 		local profile = DataService.get(player)
 		if profile and runs[player] and player.Parent == Players then
@@ -1241,6 +1266,7 @@ for _, player in ipairs(Players:GetPlayers()) do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	passesOf[player] = nil
 	local run = runs[player]
 	if run then
 		endRun(run, "Left")

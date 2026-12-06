@@ -197,7 +197,8 @@ function Progress.onRunEnd(player, info)
 	end
 	local reward = Economy.runReward(info.Distance, {}) -- les captures sont deja payees a la capture
 	local wallet = walletOf(data)
-	Economy.addCoins(wallet, reward.coins)
+	local ent = info.Entitlements or {}
+	Economy.addCoins(wallet, math.floor(reward.coins * (ent.CoinsMult or 1)))
 	-- Missions en partie : pieces + XP par mission, une fois par partie. Ne debloquent aucun niveau.
 	for _, id in ipairs(RunMissions.evaluate(info)) do
 		local mission = RunMissions.find(id)
@@ -223,7 +224,7 @@ function Progress.onRunEnd(player, info)
 	-- Progression savane : pieces gagnees (ramassees + bonus de fin) et meilleurs resultats par exploration.
 	data.CoinsEarned = math.min((data.CoinsEarned or 0) + math.max(0, info.CoinsRun or 0) + reward.coins, 1e12)
 	-- XP (defaut D4) : 10 points par 100 m parcourus dans l'exploration.
-	data.XP = math.min((data.XP or 0) + 10 * math.floor(math.max(0, info.Distance or 0) / 100), 1e12)
+	data.XP = math.min((data.XP or 0) + math.floor(10 * math.floor(math.max(0, info.Distance or 0) / 100) * (ent.XPMult or 1)), 1e12)
 	local rm = data.RunMax or { DistinctAnimals = 0, Distance = 0, Swaps = 0 }
 	rm.DistinctAnimals = math.max(rm.DistinctAnimals or 0, math.min(info.DistinctAnimals or 0, 1000))
 	rm.Distance = math.max(rm.Distance or 0, math.min(info.Distance or 0, 1e7))

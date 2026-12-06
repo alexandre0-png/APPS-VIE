@@ -31,7 +31,7 @@ local roll = SeasonPass.rollover({ Season = 1, SeasonXP = 600, Claimed = { ["1:F
 check("nouvelle saison : XP et reclamations remis a zero", roll.Season == 2 and roll.SeasonXP == 0 and next(roll.Claimed) == nil)
 check("meme saison : rien ne change", SeasonPass.rollover({ Season = 2, SeasonXP = 5, Claimed = { ["1:Free"] = true } }, 2).SeasonXP == 5)
 
-check("skins de boss : 4 skins, prix de la spec", #BossSkins.List == 4 and BossSkins.find("classique").Price == 99 and BossSkins.find("legendaire").Price == 499)
+check("skins de boss : 5 skins, prix de la spec", #BossSkins.List == 5 and BossSkins.find("classique").Price == 99 and BossSkins.find("legendaire").Price == 499)
 check("deblocage : 0 victoire = aucun skin", #BossSkins.unlocked(0) == 0)
 check("deblocage : 3 victoires = classique + rare", #BossSkins.unlocked(3) == 2)
 check("skin inconnu absent", BossSkins.find("dore") == nil)

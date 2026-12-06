@@ -1,5 +1,5 @@
 -- BossSkins : skins du Lion ancestral (logique pure). Prix en R$ = spec ; deblocage gratuit = DEFAUT.
--- ATTENTION : la spec parle de 5 skins de boss, seuls 4 prix sont donnes (classique, rare, epique, legendaire).
+-- 5 skins : 4 prix de la spec + le mythique (399 R$, DEFAUT de la gestion). Le mythique n'est pas encore cree sur Roblox.
 local BossSkins = {}
 
 BossSkins.List = {
@@ -7,6 +7,7 @@ BossSkins.List = {
 	{ Id = "rare", Name = "Lion ancestral rare", Price = 199, WinsToUnlock = 3 }, -- DEFAUT
 	{ Id = "epique", Name = "Lion ancestral épique", Price = 299, WinsToUnlock = 5 }, -- DEFAUT
 	{ Id = "legendaire", Name = "Lion ancestral légendaire", Price = 499, WinsToUnlock = 10 }, -- DEFAUT
+	{ Id = "mythique", Name = "Lion ancestral mythique", Price = 399, WinsToUnlock = 15 }, -- 5e skin : prix DEFAUT (aligne sur l'animal mythique), a creer sur Roblox avec accord
 }
 
 -- Skins debloques gratuitement par les victoires contre le boss.

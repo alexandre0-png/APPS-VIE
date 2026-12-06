@@ -417,6 +417,7 @@ local zooUI = ZooUI.new(gui, ZooActionRemote, function()
 end)
 local panelMode = nil -- "zoo" | "missions" | "collection" | "map" | "shop" | nil
 local shopCategory = 1
+local armedShop = nil -- produit en attente de confirmation (au-dessus de 100 R$)
 
 -- Carte de l'ile : nœuds reliés par un chemin vertical (etat : done / current / locked).
 local STATE_COLOR = {
@@ -735,6 +736,13 @@ local function renderPanel()
 				row += 1
 				local price = p.PriceHint and (tostring(p.PriceHint) .. " R$") or "—"
 				addRow(row, p.Name .. "  " .. price .. (p.Perks and ("  · " .. table.concat(p.Perks, ", ")) or ""), ShopCatalog.ForSale and "ACHETER" or "BIENTÔT", function()
+					-- Confirmation obligatoire au-dessus de 100 R$ : second clic.
+					if ShopCatalog.needsConfirm(p) and armedShop ~= p.Key then
+						armedShop = p.Key
+						messageLabel.Text = "CONFIRMER L'ACHAT (" .. tostring(p.PriceHint) .. " R$) : CLIQUER À NOUVEAU"
+						return
+					end
+					armedShop = nil
 					-- Achat : uniquement si la boutique est ouverte (ForSale) et le produit branche.
 					local okMarket, MarketplaceService = pcall(function()
 						return game:GetService("MarketplaceService")

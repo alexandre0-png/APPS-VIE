@@ -13,6 +13,7 @@ ShopCatalog.Products = {
 	{ Key = "MountSlot", Kind = "GamePass", Name = "Emplacement de monture supplémentaire", PriceHint = 149, Perks = { "1 emplacement de monture de plus" }, Id = 2111012680 },
 	{ Key = "CustomPack", Kind = "GamePass", Name = "Pack de personnalisation", PriceHint = 149, Perks = { "accessoires et cosmétiques" }, Id = 2109445720 },
 	{ Key = "DailyBonus", Kind = "GamePass", Name = "Bonus de récompenses quotidiennes", PriceHint = 99, Perks = { "bonus cosmétique et récompenses" }, Id = 2109943625 },
+	{ Key = "SeasonPremium", Kind = "GamePass", Name = "Pass saisonnier premium", PriceHint = 499, Id = 2110436759, Perks = { "skins rares", "animations", "effets de lasso", "decorations de zoo", "titres" } },
 	{ Key = "CoinsStarter", Kind = "DeveloperProduct", Name = "Pack débutant", PriceHint = 99, Grant = { Coins = 2500 }, Id = 3740428272 },
 	{ Key = "CoinsExplorer", Kind = "DeveloperProduct", Name = "Pack explorateur", PriceHint = 299, Grant = { Coins = 10000 }, Id = 3740428274 },
 	{ Key = "Coins500", Kind = "DeveloperProduct", Name = "500 pièces", PriceHint = 29, Grant = { Coins = 500 }, Id = 3740428281 },
@@ -33,10 +34,17 @@ ShopCatalog.ForSale = false
 local CATEGORY = {
 	VIP = "VIP", DoubleXP = "Game Pass", DoubleZoo = "Game Pass", MountSlot = "Game Pass",
 	CustomPack = "Game Pass", DailyBonus = "Game Pass",
+	SeasonPremium = "Pass saisonnier",
 	CoinsStarter = "Packs", CoinsExplorer = "Packs",
 	Coins500 = "Pièces", Coins2500 = "Pièces", Coins10000 = "Pièces", Coins30000 = "Pièces",
 	Revive = "Objets cosmétiques",
 }
+-- Confirmation avant achat : obligatoire au-dessus de 100 R$ (decision de la gestion).
+ShopCatalog.CONFIRM_ABOVE = 100
+function ShopCatalog.needsConfirm(product): boolean
+	return (product.PriceHint or 0) > ShopCatalog.CONFIRM_ABOVE
+end
+
 function ShopCatalog.categoryOf(product): string
 	return CATEGORY[product.Key] or "Objets cosmétiques"
 end
