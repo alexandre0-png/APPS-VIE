@@ -209,6 +209,57 @@ do
 	check("fusion : un revive consomme ne revient pas", SaveMerge.merge(Profile, mine, stored).Revives == 0)
 end
 
+-- CAS LIMITES (QA) : UTF-8 hostile, types, evasions, faux positifs ---------------------------------------------------
+do
+	check("espace insecable refuse", reason("Zoo\u{00A0}Bleu") == "name_chars")
+	check("octet nul refuse", reason("Zoo\0") == "name_chars")
+	check("pleine chasse refuse", reason("Ｚｏｏ") == "name_chars")
+	check("emoji refuse", reason("Zoo 🐘") == "name_chars")
+	check("espace de largeur nulle refuse", reason("Zoo\u{200B}x") == "name_chars")
+	check("combinant refuse", reason("a\u{0301}") == "name_chars")
+	check("UTF-8 surrogate refuse", reason("\xED\xA0\x80") == "name_invalid")
+	check("UTF-8 surdimensionne refuse", reason("\xC0\xAF") == "name_invalid")
+	check("UTF-8 hors plage refuse", reason("\xF4\x90\x80\x80") == "name_invalid")
+	check("types non texte", reason(true) == "name_invalid" and reason(1 / 0) == "name_invalid" and reason(0 / 0) == "name_invalid")
+	check("tabulation et saut de ligne : un seul espace", select(2, ZooName.validate("Zoo\n\t2")) == "Zoo 2")
+	check("majuscules accentuees acceptees", valid("ÉCOLE Çà Œuf Ñu"))
+	check("l33t interdit", reason("N4z1") == "name_banned" and reason("5h1t") == "name_banned" and reason("5ex") == "name_banned")
+	check("chiffres ordinaires acceptes", valid("Zoo 2024") and valid("Z00 d3 M4X"))
+	check("tirets entre lettres", reason("f-u-c-k") == "name_banned")
+	check("accent sur mot interdit", reason("mérde") == "name_banned" and reason("PUTÂIN") == "name_banned")
+	check(
+		"faux positifs mots entiers evites",
+		valid("Bass") and valid("Lassie") and valid("Assassin") and valid("Essex") and valid("Cockpit") and valid("Dickens")
+	)
+	check("faux positif : Raccoon", valid("Raccoon"))
+	-- le renommage ne consomme rien quand le nom est invalide
+	local st = ZooState.new(T0)
+	local res = Actions.handle(st, { action = "rename", name = 42 }, ctx(100, 5))
+	check("rename non texte : name_invalid, nom intact", res.ok == false and res.reason == "name_invalid" and st.name == "Mon zoo" and res.nameCreditUsed == nil)
+	res = Actions.handle(st, { action = "rename" }, ctx(100, 5))
+	check("rename sans nom : name_invalid", res.ok == false and res.reason == "name_invalid")
+	res = Actions.handle(st, { action = "rename", name = "Zoo Bleu" }, ctx(100, 0 / 0))
+	check("credits NaN : refuse", res.ok == false and res.reason == "name_not_paid" and st.name == "Mon zoo")
+	res = Actions.handle(st, { action = "rename", name = "Zoo Bleu" }, ctx(100, -1))
+	check("credits negatifs : refuse", res.ok == false and res.reason == "name_not_paid")
+	res = Actions.handle(st, { action = "rename", name = "Zoo Bleu" }, ctx(100, "3"))
+	check("credits texte : refuse", res.ok == false and res.reason == "name_not_paid")
+	res = Actions.handle(st, { action = "rename", name = "Zoo Bleu" }, ctx(100, 1 / 0))
+	check("credits infinis : refuse", res.ok == false and res.reason == "name_not_paid")
+	-- sauvegarde : champs de mauvais type
+	local data = ZooSave.serialize(ZooState.new(T0))
+	for _, bad in { 42, true, {}, "a\255", "" } do
+		data.name = bad
+		check("sauvegarde : nom de type/valeur invalide -> defaut", ZooSave.deserialize(data, T0).name == ZooState.DEFAULT_NAME)
+	end
+	data.name = "  Zoo   Bleu "
+	check("sauvegarde : nom reduit a la forme canonique", ZooSave.deserialize(data, T0).name == "Zoo Bleu")
+	for _, bad in { 42, true, {}, "Safari", "__index", "" } do
+		data.theme = bad
+		check("sauvegarde : theme de type/valeur invalide -> safari", ZooSave.deserialize(data, T0).theme == "safari")
+	end
+end
+
 print(("zooname : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then
 	process.exit(1)

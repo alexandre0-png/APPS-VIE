@@ -132,12 +132,17 @@ end
 
 -- Retour a safari si le theme n'est plus disponible (objet retire ou echange).
 local function fixTheme(state)
+	-- (exposee : Layout.fixTheme)
 	for _, s in ipairs(Layout.themes(state)) do
 		if s == state.theme then
 			return
 		end
 	end
 	state.theme = "safari"
+end
+
+Layout.fixTheme = function(state)
+	fixTheme(state)
 end
 
 -- Choisit le theme general du zoo parmi les themes disponibles. Retourne ok, raison.

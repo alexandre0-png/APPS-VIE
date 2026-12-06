@@ -20,7 +20,7 @@ ZooName.BANNED = {
 	"fuck",
 	"bitch",
 	"cunt",
-	"nigger",
+	"nigg",
 	"nigga",
 }
 
@@ -179,20 +179,24 @@ function ZooName.validate(name): (boolean, string?)
 		end
 	end
 	local squeezedText = table.concat(squeezed)
-	local function squeeze(text)
-		local out = {}
-		for i = 1, #text do
-			local ch = string.sub(text, i, i)
-			if ch ~= out[#out] then
-				out[#out + 1] = ch
-			end
+	-- series de 3 lettres ou plus ramenees a 2 : bat "connnard" sans rendre "Niger" suspect
+	local capped, run = {}, 0
+	for i = 1, #compact do
+		local ch = string.sub(compact, i, i)
+		run = (ch == string.sub(compact, i - 1, i - 1)) and run + 1 or 1
+		if run <= 2 then
+			capped[#capped + 1] = ch
 		end
-		return table.concat(out)
 	end
+	local cappedText = table.concat(capped)
 	for _, banned in ipairs(ZooName.BANNED) do
 		if
 			#banned >= 4
-			and (string.find(compact, banned, 1, true) or string.find(squeezedText, squeeze(banned), 1, true))
+			and (
+				string.find(compact, banned, 1, true)
+				or string.find(cappedText, banned, 1, true)
+				or string.find(squeezedText, banned, 1, true)
+			)
 		then
 			return false, "name_banned"
 		end

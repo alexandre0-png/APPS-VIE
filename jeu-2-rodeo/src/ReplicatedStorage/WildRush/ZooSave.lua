@@ -214,6 +214,13 @@ function ZooSave.deserialize(data, now)
 			state.theme = style
 		end
 	end
+	-- coherence : un style actif doit etre disponible (objet rejete au chargement, sauvegarde modifiee)
+	Layout.fixTheme(state)
+	for id, h in pairs(state.habitats) do
+		if not Habitats.styleAvailable(state, id, h.style) then
+			h.style = "safari"
+		end
+	end
 	state.cash = num(data.cash, 0, ZooState.MAX_CASH, 0)
 	state.clean = num(data.clean, 0, 1, 1)
 	state.reputation = num(data.reputation, 0, 100, 50)

@@ -99,7 +99,8 @@ end
 
 -- Identite du zoo : nom, credits de renommage, theme et theme suivant.
 function Model.identity(view)
-	local credits = math.floor(tonumber(view.NameCredits) or 0)
+	local raw = tonumber(view.NameCredits)
+	local credits = (raw and raw == raw and raw > -math.huge and raw < math.huge) and math.floor(math.min(math.max(raw, 0), 1000)) or 0
 	return {
 		Name = view.Name or "Mon zoo",
 		Credits = credits,

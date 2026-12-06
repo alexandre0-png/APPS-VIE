@@ -438,7 +438,7 @@ function ZooService.onReceiptGranted(userId, decision)
 	local pending = rec.PendingName
 	rec.PendingName = nil
 	if pending and os.clock() - pending.At <= PENDING_SECONDS then
-		applyName(player, rec, data, pending.Name)
+		task.spawn(applyName, player, rec, data, pending.Name) -- ne retarde pas la reponse au recu
 	else
 		ZooService.push(player) -- le credit s'affiche : le joueur choisit son nom quand il veut
 	end

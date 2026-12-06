@@ -232,6 +232,40 @@ do
 	end
 end
 
+-- CAS LIMITES (QA) : setStyle / removeDecor / setTheme / interface ----------------------------------------------------
+do
+	local s = zoo()
+	check("style cle heritee refusee", select(2, Habitats.setStyle(s, "Buffalo", "__index")) == "bad_style")
+	check("style vide ou casse refuse", select(2, Habitats.setStyle(s, "Buffalo", "")) == "bad_style" and select(2, Habitats.setStyle(s, "Buffalo", "Safari")) == "bad_style")
+	check("espece non texte refusee", select(2, Habitats.setStyle(s, nil, "safari")) == "unknown_species" and select(2, Habitats.setStyle(s, {}, "safari")) == "unknown_species")
+	check("theme non texte / casse / vide refuse", select(2, Layout.setTheme(s, nil)) == "bad_style" and select(2, Layout.setTheme(s, "Safari")) == "bad_style" and select(2, Layout.setTheme(s, "")) == "bad_style")
+	check("theme safari toujours disponible", Layout.setTheme(s, "safari") and s.theme == "safari")
+	check("index de retrait invalides", select(2, Habitats.removeDecor(s, "Buffalo", 0)) == "bad_index" and select(2, Habitats.removeDecor(s, "Buffalo", 1.5)) == "bad_index" and select(2, Habitats.removeDecor(s, "Buffalo", 0 / 0)) == "bad_index" and select(2, Habitats.removeDecor(s, "Buffalo", "1")) == "bad_index")
+	stock(s, "fence_bamboo")
+	stock(s, "floor_grass")
+	Habitats.addDecor(s, "Buffalo", "fence_bamboo")
+	Habitats.addDecor(s, "Buffalo", "floor_grass")
+	Habitats.setStyle(s, "Buffalo", "tropical")
+	check("retrait d'un style inactif : style actif conserve", Habitats.removeDecor(s, "Buffalo", 2) and s.habitats.Buffalo.style == "tropical")
+	stock(s, "fence_bamboo")
+	Habitats.addDecor(s, "Buffalo", "fence_bamboo")
+	check("deux decorations du meme style : retrait d'une garde le style", Habitats.removeDecor(s, "Buffalo", 1) and s.habitats.Buffalo.style == "tropical")
+	stock(s, "lamp_gold", 2)
+	local _, _, u1 = Layout.place(s, "lamp_gold", 9, 9, 0)
+	local _, _, u2 = Layout.place(s, "lamp_gold", 11, 9, 0)
+	check("theme luxe disponible avec deux lampes", Layout.setTheme(s, "luxury") and s.theme == "luxury")
+	Layout.remove(s, u1)
+	check("une lampe restante : theme conserve", s.theme == "luxury")
+	Layout.remove(s, u2)
+	check("plus aucune lampe : retour safari", s.theme == "safari")
+	check("nextStyle : listes degenerees", Model.nextStyle({ "a" }, "a") == nil and Model.nextStyle(nil, "a") == nil and Model.nextStyle("x", "a") == nil and Model.nextStyle({}, nil) == nil)
+	check("nextStyle : cyclique et style inconnu", Model.nextStyle({ "a", "b" }, "b") == "a" and Model.nextStyle({ "a", "b" }, "zzz") == "a")
+	check("identity d'une vue vide", Model.identity({}).Name == "Mon zoo" and Model.identity({}).Credits == 0 and Model.identity({}).Theme == "safari")
+	check("identity : credits texte numerique", Model.identity({ NameCredits = "7" }).Credits == 7)
+	check("styleName : valeurs hostiles", Model.styleName(nil) == "—" and Model.styleName(5) == "5" and Model.styleName("gothic") == "gothic")
+	check("resultText rename sans nom ne plante pas", type(Model.resultText({ Ok = true, Action = "rename" })) == "string")
+end
+
 print(("zoostyle : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then
 	process.exit(1)
