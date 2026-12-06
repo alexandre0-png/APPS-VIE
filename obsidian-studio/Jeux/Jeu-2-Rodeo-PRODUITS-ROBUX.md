@@ -1,6 +1,6 @@
 # Rodéo Stampede : produits Robux (suivi)
 
-Statut : 27 produits CRÉÉS sur l'univers 10776615016 (lieu 92973490999349) le 2026-12-05, avec l'accord explicite de l'utilisateur. TOUS EN « NON EN VENTE » (isForSale = false, vérifié sur l'API). Aucun produit n'est mis en vente : la mise en vente attend la phrase « publie en live » de l'utilisateur.
+Statut : 28 produits CRÉÉS sur l'univers 10776615016 (lieu 92973490999349) le 2026-12-05 (27) puis le 2026-12-06 (5ᵉ skin de boss mythique, id 3740741896), avec l'accord explicite de l'utilisateur. TOUS EN « NON EN VENTE » (isForSale = false, vérifié sur l'API). Aucun produit n'est mis en vente : la mise en vente attend la phrase « publie en live » de l'utilisateur.
 Les prix > 300 R$ demandent une confirmation avant mise en vente.
 
 | Nom | Type | Prix (R$) | id | En vente | Remarque |
@@ -32,5 +32,6 @@ Les prix > 300 R$ demandent une confirmation avant mise en vente.
 | Skin de boss rare | Developer Product | 199 | 3740428345 | non |  |
 | Skin de boss épique | Developer Product | 299 | 3740428351 | non |  |
 | Skin de boss légendaire | Developer Product | 499 | 3740428357 | non | > 300 R$ : prix CONFIRMÉ (accepté) |
+| Skin de boss mythique | Developer Product | 399 | 3740741896 | non | Créé 2026-12-06 sur accord ; GET produit développeur non lisible côté API, création confirmée (isForSale false) |
 
 Vérification : 7 Game Passes et 20 produits développeur sur l'univers, 0 en vente. Création via Open Cloud : POST /game-passes/v1/universes/{id}/game-passes et POST /developer-products/v2/universes/{id}/developer-products (multipart).
