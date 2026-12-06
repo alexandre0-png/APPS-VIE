@@ -168,10 +168,10 @@ local GameConfig = {
 		BossUnlockRatio = 0.7, -- 7 variantes sur 9 (regle : 7 variétés d'une même espèce) : la mission boss devient disponible
 	},
 
-	-- Boss Buffle Alpha : apres FirstDistance, puis tous les Interval ; Waves charges annoncees (TelegraphTime) sur
+	-- Boss Lion ancestral : apres FirstDistance, puis tous les Interval ; Waves charges annoncees (TelegraphTime) sur
 	-- des couloirs (MinLanes a MaxLanes, au moins LaneCount - MaxLanes libres). Un saut n'evite pas la charge.
 	Boss = {
-		Name = "Buffle Alpha",
+		Name = "Lion ancestral",
 		FirstDistance = 1000,
 		MissionDistance = 500, -- boss lance depuis la mission boss (variantes debloquees)
 		Interval = 2000,

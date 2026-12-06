@@ -736,7 +736,7 @@ local function bot(player, seconds, noLeap)
 		-- animaux sauvages devant : saute quand un animal est a bonne distance, puis vise-le en l'air
 		local bestAhead, bestDx
 		for _, m in ipairs(folder:GetDescendants()) do
-			if m.ClassName == "Model" and rawget(m, "_attrs").AnimalName and rawget(m, "_props").__pivot and m.Name ~= "Runaway" and m.Name ~= "BuffleAlpha" then
+			if m.ClassName == "Model" and rawget(m, "_attrs").AnimalName and rawget(m, "_props").__pivot and m.Name ~= "Runaway" and m.Name ~= "LionAncestral" then
 				local pv = m:GetPivot().Position
 				local ahead, dx = z - pv.Z, pv.X - originX - x
 				if ahead > 6 and ahead < 45 and math.abs(dx) < 26 and (not bestAhead or ahead < bestAhead) then
@@ -967,7 +967,7 @@ check("deconnexion en course : pas d'erreur", (function()
 	return true
 end)())
 
--- SCENARIO 6b : combat contre le Buffle Alpha ---------------------------------------------------------------------
+-- SCENARIO 6b : combat contre le Lion ancestral ---------------------------------------------------------------------
 
 local function unlockBoss(userId)
 	dsData["WildRush_PlayerData_V2"] = dsData["WildRush_PlayerData_V2"] or {}
@@ -1022,7 +1022,7 @@ for _, e in ipairs(bossMsgs) do
 end
 check("boss : annonce Start", (phases.Start or 0) >= 1)
 check("boss : charges annoncees puis executees", (phases.Telegraph or 0) >= 1 and (phases.Charge or 0) >= 1)
-check("boss : le bot a survecu et vaincu le Buffle Alpha", (phases.Defeated or 0) >= 1)
+check("boss : le bot a survecu et vaincu le Lion ancestral", (phases.Defeated or 0) >= 1)
 local ended = events(dan, "RunEnded")
 if (phases.Defeated or 0) == 0 and #ended > 0 then
 	print("  boss : course terminee par " .. tostring(ended[1][3].Reason) .. " apres " .. tostring(ended[1][3].Distance) .. " m")

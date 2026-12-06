@@ -1075,7 +1075,7 @@ local function onRunEnded(data)
 	if data.Reason == "AnimalAngry" then
 		why = "TA MONTURE T'A ÉJECTÉ !"
 	elseif data.Reason == "Boss" then
-		why = "LE BUFFLE ALPHA T'A ÉCRASÉ !"
+		why = "LE LION ANCESTRAL T'A ÉCRASÉ !"
 	elseif data.Reason == "Missed" then
 		why = "LASSO RATÉ : TU TOMBES !"
 	elseif data.Reason == "Obstacle" then
@@ -1160,7 +1160,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		setCoins(data.Coins)
 		gemsLabel.Text = "GEMMES : " .. tostring(data.Gems or 0)
 		if data.BossUnlocked then
-			bossButton.Text = "MISSION BOSS : BUFFLE ALPHA"
+			bossButton.Text = "MISSION BOSS : LION ANCESTRAL"
 			bossButton.BackgroundColor3 = Color3.fromRGB(190, 60, 45)
 		else
 			bossButton.Text = string.format("BOSS : %d/%d (NIVEAU 5)", data.BossOwned or 0, data.BossNeeded or 1)
@@ -1283,6 +1283,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		end
 	elseif action == "Message" then
 		messageLabel.Text = tostring(data)
+	elseif action == "Revived" then
+		playSound("Capture")
+		messageLabel.Text = "RÉAPPARITION ! (" .. tostring(data.Remaining or 0) .. " restante(s))"
 	elseif action == "TrackZone" then
 		messageLabel.Text = "ZONE : " .. string.upper(tostring(data.Name or ""))
 	elseif action == "Zone" then
@@ -1310,7 +1313,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			laneStrip.Visible = false
 			playSound("BossDefeated")
 			setCoins(data.Coins)
-			messageLabel.Text = string.format("BUFFLE ALPHA VAINCU ! +%d PIÈCES", data.Reward or 0)
+			messageLabel.Text = string.format("LION ANCESTRAL VAINCU ! +%d PIÈCES", data.Reward or 0)
 		end
 	elseif action == "RunEnded" then
 		onRunEnded(data)

@@ -42,10 +42,13 @@ end
 
 -- Ecrit la recompense et le recu dans le profil. Renvoie une fonction qui annule exactement cette ecriture.
 function Purchases.apply(data, receipt, decision)
-	local before = { Coins = data.Coins or 0, Receipts = copyList(data.Receipts or {}) }
+	local before = { Coins = data.Coins or 0, Receipts = copyList(data.Receipts or {}), Revives = data.Revives or 0 }
 	local grant = decision.Grant or {}
 	if grant.Coins then
 		data.Coins = math.min((data.Coins or 0) + grant.Coins, Profile.MAX_COINS)
+	end
+	if grant.Revive then
+		data.Revives = math.min((data.Revives or 0) + 1, 1000)
 	end
 	data.Receipts = data.Receipts or {}
 	table.insert(data.Receipts, receipt.PurchaseId)
@@ -55,6 +58,7 @@ function Purchases.apply(data, receipt, decision)
 	return function()
 		data.Coins = before.Coins
 		data.Receipts = before.Receipts
+		data.Revives = before.Revives
 	end
 end
 

@@ -42,6 +42,7 @@ Profile.SERVER_ONLY = {
 	ZonesReached = true,
 	Album = true,
 	Receipts = true,
+	Revives = true,
 }
 
 local function deepCopy(value)
@@ -179,6 +180,7 @@ function Profile.default()
 		ZonesReached = {},
 		Album = {},
 		Receipts = {},
+		Revives = 0,
 	}
 end
 
@@ -270,6 +272,7 @@ function Profile.sanitize(data)
 		ZonesReached = cleanNames(src.ZonesReached, nil, 64),
 		Album = Profile.cleanAlbum(src.Album),
 		Receipts = Profile.cleanReceipts(src.Receipts),
+		Revives = boundedInt(src.Revives, 1000, 0),
 		RunMax = {
 			DistinctAnimals = boundedInt(type(src.RunMax) == "table" and src.RunMax.DistinctAnimals or nil, 1000, 0),
 			Distance = boundedInt(type(src.RunMax) == "table" and src.RunMax.Distance or nil, Profile.MAX_DISTANCE, 0),

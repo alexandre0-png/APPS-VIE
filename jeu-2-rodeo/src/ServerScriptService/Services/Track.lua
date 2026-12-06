@@ -174,6 +174,7 @@ end
 -- possedees etant proposees plus souvent. Un modele par (variante, rang) : deux animaux jamais sur le meme modele.
 local function addAnimal(self, slot, seg, a, i)
 	a.Taken = false
+	a.X0 = a.X0 or a.X -- position de segment (reapparition : retour a cette position)
 	a.Slot = slot
 	local progress = Variants.progress(-seg.StartZ, self.Best, GameConfig)
 	local variant = a.Variant
@@ -372,7 +373,26 @@ end
 function Track:HideObstacle(o)
 	o.Destroyed = true
 	if o.Part then
+		o.HomeParent = o.Part.Parent -- pour la reapparition
 		o.Part.Parent = nil
+	end
+end
+
+-- Reapparition : remet un obstacle detruit a sa place de segment.
+function Track:RestoreObstacle(o)
+	if o.Destroyed then
+		o.Destroyed = false
+		if o.Part and o.HomeParent then
+			o.Part.Parent = o.HomeParent
+		end
+	end
+end
+
+-- Reapparition : ramene un animal sauvage (non capture) a sa position de segment, sans relancer son comportement.
+function Track:ResetWildAnimal(a)
+	if not a.Taken and a.X0 then
+		a.X = a.X0
+		a.BState = nil
 	end
 end
 

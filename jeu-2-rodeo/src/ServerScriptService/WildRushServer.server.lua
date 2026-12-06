@@ -17,8 +17,11 @@ local Flight = require(WildRush:WaitForChild("Flight"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Zones = require(WildRush:WaitForChild("Zones"))
 local Album = require(WildRush:WaitForChild("Album"))
+local Revive = require(WildRush:WaitForChild("Revive"))
 
 local Services = script.Parent:WaitForChild("Services")
+local AssetLoader = require(Services:WaitForChild("AssetLoader"))
+local Assets = require(WildRush:WaitForChild("Assets"))
 local DataService = require(Services:WaitForChild("DataService"))
 local ModelFactory = require(Services:WaitForChild("ModelFactory"))
 local Track = require(Services:WaitForChild("Track"))
@@ -290,8 +293,9 @@ local function placeAtStart(run, anchored)
 end
 
 
--- BOSS : BUFFLE ALPHA (machine a etats pure : Boss ; ici affichage et effets serveur)
+-- BOSS : LION ANCESTRAL (machine a etats pure : Boss ; ici affichage et effets serveur)
 
+local BOSS_HEIGHT = 9 -- hauteur du boss (studs, DEFAUT a valider)
 local BOSS_ZONE_LENGTH = 90
 
 local function bossParts(run)
@@ -316,11 +320,36 @@ local function bossParts(run)
 		part.Size = Vector3.new(GameConfig.LaneWidth - 0.4, 0.3, BOSS_ZONE_LENGTH)
 		run.BossLanes[i] = part
 	end
-	local model = ModelFactory.buildAnimal("Buffalo", Animals.Buffalo)
-	if model.ScaleTo then
-		model:ScaleTo(2.2)
+	-- Boss de la savane (decision : Lion ancestral = modele approuve du lion + skin boss : contour rouge-or).
+	-- Sans modele (repli) : le buffle agrandi comme avant.
+	local lionTemplate = Assets.Animals.Lion and AssetLoader.clone(Assets.Animals.Lion)
+	local model = nil
+	if lionTemplate then
+		-- Echelle et skin : si une etape echoue (modele non conforme), on garde le repli ci-dessous.
+		local ok = pcall(function()
+			local ext = lionTemplate:GetExtentsSize()
+			if ext.Y > 0 then
+				lionTemplate:ScaleTo(BOSS_HEIGHT / ext.Y)
+			end
+			lionTemplate:SetAttribute("AnimalName", "Lion")
+			local skin = Instance.new("Highlight")
+			skin.Name = "BossSkin"
+			skin.FillColor = Color3.fromRGB(190, 40, 30)
+			skin.OutlineColor = Color3.fromRGB(255, 200, 60)
+			skin.FillTransparency = 0.6
+			skin.Parent = lionTemplate
+		end)
+		if ok then
+			model = lionTemplate
+		end
 	end
-	model.Name = "BuffleAlpha"
+	if model == nil then
+		model = ModelFactory.buildAnimal("Buffalo", Animals.Buffalo)
+		if model.ScaleTo then
+			model:ScaleTo(2.2)
+		end
+	end
+	model.Name = "LionAncestral"
 	run.BossModel = model
 	return folder
 end
@@ -515,8 +544,37 @@ end)
 
 -- FIN DE COURSE
 
+-- Reapparition en course : recul de REVIVE_BACK studs sur la piste, obstacles detruits et animaux sauvages remis
+-- a leur position de segment. Rien n'est retire au joueur (ni pieces, ni captures). Une seule par credit.
+local REVIVE_BACK = 25
+local function reviveRun(run, data)
+	Revive.consume(data, run.ReviveUsed or 0)
+	run.ReviveUsed = (run.ReviveUsed or 0) + 1
+	cancelFlight(run)
+	setLassoPose(run, false)
+	run.Fall = nil
+	run.Anger = 0
+	run.Z += REVIVE_BACK -- le joueur court vers -Z : reculer = Z plus grand
+	for _, seg in ipairs(run.Track:LiveSegments()) do
+		for _, o in ipairs(seg.Obstacles) do
+			run.Track:RestoreObstacle(o)
+		end
+		for _, a in ipairs(seg.Animals) do
+			run.Track:ResetWildAnimal(a)
+		end
+	end
+	DataService.markDirty(run.Player)
+	UpdateRemote:FireClient(run.Player, "Revived", { Remaining = data.Revives or 0 })
+end
+
 local function endRun(run, reason)
 	if not run.Active then
+		return
+	end
+	local deadReason = reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed"
+	local reviveData = DataService.data(run.Player)
+	if deadReason and reviveData and Revive.canUse(reviveData, run.ReviveUsed or 0) then
+		reviveRun(run, reviveData)
 		return
 	end
 	run.Active = false
@@ -1122,6 +1180,7 @@ local function onCharacter(player, character)
 	cancelFlight(run)
 	setMount(run, AnimalConfig.StartingAnimal, false, nil, nil, Variants.get(Variants.baseId(AnimalConfig.StartingAnimal)))
 	run.X, run.Z, run.Distance = 0, 0, 0
+	run.ReviveUsed = 0
 	run.ZoneMark = 0
 	run.JumpT = nil
 	run.Active = false
