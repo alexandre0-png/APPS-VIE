@@ -66,6 +66,9 @@ check("mot court seulement entier", reason("Zoo con") == "name_banned" and reaso
 check("faux positifs evites", valid("Concert") and valid("Contes de la savane") and valid("Computer zoo") and valid("Violette") and valid("Drapeau"))
 check("anglais", reason("shit zoo") == "name_banned" and reason("bitch") == "name_banned")
 
+check("lettres triplees dans un mot a lettre double", reason("connnard") == "name_banned" and reason("niggger") == "name_banned")
+check("entree demesuree refusee sans traitement", reason(string.rep("a", 5000)) == "name_length")
+
 -- nom par defaut valide
 check("nom par defaut valide", valid(ZooName.DEFAULT) and ZooName.DEFAULT == ZooState.DEFAULT_NAME)
 
@@ -153,6 +156,29 @@ do
 		error("boom")
 	end
 	check("erreur dans le rappel : achat tout de meme accorde", Purchases.process({ PurchaseId = "zn-3", ProductId = 3740428310, PlayerId = 5 }, boom) == "PurchaseGranted" and d3.ZooNameCredits == 1)
+	-- recu en cours de traitement : un second appel simultane n'est pas accorde et n'annule rien
+	do
+		local dd, gg = Profile.default(), {}
+		local second
+		local dp = deps(dd, true, gg)
+		dp.save = function()
+			second = Purchases.process({ PurchaseId = "zn-5", ProductId = 3740428310, PlayerId = 5 }, deps(dd, true, {}))
+			return true
+		end
+		Purchases.process({ PurchaseId = "zn-5", ProductId = 3740428310, PlayerId = 5 }, dp)
+		check("recu concurrent : second appel en attente, un seul credit", second == "NotProcessedYet" and dd.ZooNameCredits == 1)
+	end
+	-- annulation par delta : un credit consomme pendant l'ecriture n'est pas ressuscite
+	do
+		local dd = Profile.default()
+		local dp = deps(dd, false, {})
+		dp.save = function()
+			dd.ZooNameCredits = dd.ZooNameCredits - 1 -- le joueur renomme pendant la sauvegarde
+			return false
+		end
+		Purchases.process({ PurchaseId = "zn-6", ProductId = 3740428310, PlayerId = 5 }, dp)
+		check("annulation par delta : pas de credit fantome, recu retire", dd.ZooNameCredits == 0 and #dd.Receipts == 0)
+	end
 	-- plafond
 	local d4 = Profile.default()
 	d4.ZooNameCredits = 1000

@@ -141,6 +141,9 @@ end
 
 -- Renvoie true + nom canonique, ou false + raison.
 function ZooName.validate(name): (boolean, string?)
+	if type(name) == "string" and #name > 120 then
+		return false, "name_length" -- borne d'entree avant tout traitement
+	end
 	local s = ZooName.normalize(name)
 	if s == nil then
 		return false, "name_invalid"
@@ -176,8 +179,21 @@ function ZooName.validate(name): (boolean, string?)
 		end
 	end
 	local squeezedText = table.concat(squeezed)
+	local function squeeze(text)
+		local out = {}
+		for i = 1, #text do
+			local ch = string.sub(text, i, i)
+			if ch ~= out[#out] then
+				out[#out + 1] = ch
+			end
+		end
+		return table.concat(out)
+	end
 	for _, banned in ipairs(ZooName.BANNED) do
-		if #banned >= 4 and (string.find(compact, banned, 1, true) or string.find(squeezedText, banned, 1, true)) then
+		if
+			#banned >= 4
+			and (string.find(compact, banned, 1, true) or string.find(squeezedText, squeeze(banned), 1, true))
+		then
 			return false, "name_banned"
 		end
 	end

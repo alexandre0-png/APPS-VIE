@@ -352,6 +352,7 @@ local function applyName(player, rec, data, name)
 	if rec.Renaming then
 		return renameReply(player, { ok = false, reason = "busy" })
 	end
+	rec.PendingName = nil
 	rec.Renaming = true
 	local passed, why = passesTextFilter(player, name)
 	if not passed then
@@ -399,6 +400,7 @@ function ZooService.rename(player, rawName)
 	if not rec or not data or rec.Failed or rec.Loading then
 		return { ok = false, reason = "save_unavailable" }
 	end
+	rec.PendingName = nil -- toute nouvelle demande remplace l'ancien nom en attente
 	local valid, name = ZooName.validate(rawName)
 	if not valid then
 		return renameReply(player, { ok = false, reason = name })
