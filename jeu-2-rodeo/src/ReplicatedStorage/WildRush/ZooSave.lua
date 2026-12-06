@@ -2,7 +2,7 @@
 -- caisse, proprete, reputation, revenus et historique des visiteurs, calendrier de 30 jours, achats Robux confirmes.
 -- Rien n'est cru : chaque champ est revalide au chargement (especes, objets, collisions, bornes, nombres finis).
 -- Version superieure a la notre : copie intacte, a ne jamais reecrire (canSave).
-local ZooData, ZooState, Habitats, Layout, ZooStats, Shop
+local ZooData, ZooState, Habitats, Layout, ZooStats, Shop, ZooName
 if script and script.Parent then
 	ZooData = require(script.Parent:WaitForChild("ZooData"))
 	ZooState = require(script.Parent:WaitForChild("ZooState"))
@@ -10,6 +10,7 @@ if script and script.Parent then
 	Layout = require(script.Parent:WaitForChild("ZooLayout"))
 	ZooStats = require(script.Parent:WaitForChild("ZooStats"))
 	Shop = require(script.Parent:WaitForChild("ZooShop"))
+	ZooName = require(script.Parent:WaitForChild("ZooName"))
 else
 	ZooData = require("./ZooData")
 	ZooState = require("./ZooState")
@@ -17,6 +18,7 @@ else
 	Layout = require("./ZooLayout")
 	ZooStats = require("./ZooStats")
 	Shop = require("./ZooShop")
+	ZooName = require("./ZooName")
 end
 
 local ZooSave = {}
@@ -43,6 +45,8 @@ end
 function ZooSave.serialize(state)
 	local out = {
 		version = ZooSave.VERSION,
+		name = state.name,
+		theme = state.theme,
 		habitats = {},
 		layout = { nextUid = state.layout.nextUid, items = {} },
 		inventory = {},
@@ -201,6 +205,22 @@ function ZooSave.deserialize(data, now)
 		math.max(state.layout.nextUid, int(type(data.layout) == "table" and data.layout.nextUid or 1, 1, 1e9, 1))
 	Layout.ensureDefault(state)
 
+	-- nom : revalide au chargement (un nom invalide ou absent redevient le nom par defaut) ; theme : style connu seulement
+	local nameOk, canonical = ZooName.validate(data.name)
+	state.name = nameOk and canonical or ZooState.DEFAULT_NAME
+	state.theme = "safari"
+	for _, style in ipairs(ZooData.Styles) do
+		if data.theme == style then
+			state.theme = style
+		end
+	end
+	-- coherence : un style actif doit etre disponible (objet rejete au chargement, sauvegarde modifiee)
+	Layout.fixTheme(state)
+	for id, h in pairs(state.habitats) do
+		if not Habitats.styleAvailable(state, id, h.style) then
+			h.style = "safari"
+		end
+	end
 	state.cash = num(data.cash, 0, ZooState.MAX_CASH, 0)
 	state.clean = num(data.clean, 0, 1, 1)
 	state.reputation = num(data.reputation, 0, 100, 50)

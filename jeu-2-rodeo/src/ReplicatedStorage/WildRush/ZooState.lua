@@ -10,6 +10,7 @@ ZooState.MAX_COUNT = 9999
 ZooState.TICKET_MIN = 0
 ZooState.TICKET_MAX = 50
 ZooState.TICKET_DEFAULT = 5
+ZooState.DEFAULT_NAME = "Mon zoo"
 
 function ZooState.isNumber(v)
 	return type(v) == "number" and v == v and v > -math.huge and v < math.huge
@@ -55,6 +56,8 @@ end
 function ZooState.new(now)
 	return {
 		version = ZooState.VERSION,
+		name = ZooState.DEFAULT_NAME, -- nom du zoo : ne change que par un achat confirme (ZooActions "rename")
+		theme = "safari", -- style general du zoo (parmi ZooData.Styles)
 		-- habitats : [speciesId] = { level, decor = { decoId... }, style, since }
 		habitats = {},
 		-- layout : items = { { uid, id, x, z, r, species? } }, nextUid

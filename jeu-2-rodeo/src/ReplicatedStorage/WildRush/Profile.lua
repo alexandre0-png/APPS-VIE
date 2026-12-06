@@ -48,6 +48,7 @@ Profile.SERVER_ONLY = {
 	ExclusiveAnimals = true,
 	Skins = true,
 	EquippedSkins = true,
+	ZooNameCredits = true,
 }
 
 local function deepCopy(value)
@@ -191,6 +192,7 @@ function Profile.default()
 		Revives = 0,
 		Skins = {},
 		EquippedSkins = {},
+		ZooNameCredits = 0,
 	}
 end
 
@@ -307,6 +309,7 @@ function Profile.sanitize(data)
 		Revives = boundedInt(src.Revives, 1000, 0),
 		Skins = Profile.cleanSkins(src.Skins),
 		EquippedSkins = Profile.cleanEquipped(src.EquippedSkins),
+		ZooNameCredits = boundedInt(src.ZooNameCredits, 1000, 0),
 		RunMax = {
 			DistinctAnimals = boundedInt(type(src.RunMax) == "table" and src.RunMax.DistinctAnimals or nil, 1000, 0),
 			Distance = boundedInt(type(src.RunMax) == "table" and src.RunMax.Distance or nil, Profile.MAX_DISTANCE, 0),

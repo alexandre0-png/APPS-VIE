@@ -1429,6 +1429,7 @@ do
 					local p = Players:GetPlayerByUserId(userId)
 					return p ~= nil and DataService.save(p)
 				end,
+				onGranted = ZooService.onReceiptGranted,
 			})
 			if decision == "PurchaseGranted" then
 				local buyer = Players:GetPlayerByUserId(receipt.PlayerId)

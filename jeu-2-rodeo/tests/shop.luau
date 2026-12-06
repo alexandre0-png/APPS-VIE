@@ -14,13 +14,13 @@ local function check(name: string, cond: boolean)
 end
 
 check("catalogue valide (aucun prix, pas de Game Pass avec effet de progression)", #ShopCatalog.validate() == 0)
-check("23 produits decrits (7 Game Pass + 7 produits developpeur + 9 skins)", #ShopCatalog.Products == 23)
+check("24 produits decrits (7 Game Pass + 8 produits developpeur dont le renommage du zoo + 9 skins)", #ShopCatalog.Products == 24)
 check("identifiants Roblox branches sur les produits a recompense (crees, non en vente)", (function()
 	local n = 0
 	for _, p in ipairs(ShopCatalog.Products) do
 		if p.Id ~= nil then n += 1 end
 	end
-	return n == 23
+	return n == 24
 end)())
 check("aucun produit ne donne un niveau, un animal ou une ile", (function()
 	for _, p in ipairs(ShopCatalog.Products) do

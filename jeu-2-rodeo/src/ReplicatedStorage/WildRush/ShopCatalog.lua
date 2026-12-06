@@ -37,6 +37,8 @@ ShopCatalog.Products = {
 	{ Key = "BossRare", Kind = "DeveloperProduct", Name = "Skin de boss rare", PriceHint = 199, Grant = { Skins = { "boss_rare" } }, Id = 3740428345 },
 	{ Key = "BossEpique", Kind = "DeveloperProduct", Name = "Skin de boss épique", PriceHint = 299, Grant = { Skins = { "boss_epique" } }, Id = 3740428351 },
 	{ Key = "BossLegendaire", Kind = "DeveloperProduct", Name = "Skin de boss légendaire", PriceHint = 499, Grant = { Skins = { "boss_legendaire" } }, Id = 3740428357 },
+	-- Credit de renommage du zoo : le nom est valide et applique cote serveur (ZooActions "rename"), jamais cru du client.
+	{ Key = "ZooRename", Kind = "DeveloperProduct", Name = "Changement de nom du zoo", PriceHint = 49, Grant = { ZooNameCredit = true }, Id = 3740428310 },
 }
 
 ShopCatalog.Kinds = { GamePass = true, DeveloperProduct = true }
@@ -57,6 +59,7 @@ local CATEGORY = {
 	SkinGold = "Animaux et skins", SkinNeon = "Animaux et skins", SkinCrystal = "Animaux et skins",
 	MythicAnimal = "Animaux et skins", SkinPack3 = "Animaux et skins",
 	BossClassique = "Animaux et skins", BossRare = "Animaux et skins", BossEpique = "Animaux et skins", BossLegendaire = "Animaux et skins",
+	ZooRename = "Objets cosmétiques",
 }
 -- Confirmation avant achat : obligatoire au-dessus de 100 R$ (decision de la gestion).
 ShopCatalog.CONFIRM_ABOVE = 100

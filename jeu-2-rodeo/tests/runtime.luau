@@ -349,6 +349,16 @@ services = {
 		rawset(t, "_ext", { LoadAsset = function() error("assets indisponibles dans le faux runtime") end })
 		return t
 	end)(),
+	TextService = (function()
+		local t = Inst.new("TextService")
+		-- filtre factice : laisse passer le texte tel quel
+		rawset(t, "_ext", {
+			FilterStringAsync = function(_, text)
+				return { GetNonChatStringForBroadcastAsync = function() return text end }
+			end,
+		})
+		return t
+	end)(),
 	TweenService = (function()
 		local t = Inst.new("TweenService")
 		rawset(t, "_ext", { Create = function() return { Play = function() end } end })
@@ -1888,7 +1898,47 @@ do
 		end
 		return false
 	end)())
+	-- changement de nom du zoo : sans credit rien n'est vendu (boutique fermee), avec credit applique et consomme
+	advance(0.3)
+	fire(Remotes.ZooAction, zed2, { action = "rename", name = "Savane Royale" })
+	advance(0.4)
+	local rn = zresult(zed2)
+	check("zoo : renommage sans credit refuse (boutique fermee, rien a acheter)", rn ~= nil and rn.Action == "rename" and rn.Ok == false and rn.Reason == "not_for_sale" and zview(zed2).Name == "Mon zoo")
+	advance(0.3)
+	fire(Remotes.ZooAction, zed2, { action = "rename", name = "Savane Royale", nameCredits = 50, credits = 50 })
+	advance(0.4)
+	check("zoo : credit envoye par le client ignore", zview(zed2).Name == "Mon zoo" and zview(zed2).NameCredits == 0)
 	leave(zed2)
+	advance(2)
+	dsData[PROFILE_STORE]["Player_9962"] = { Version = 2, Coins = 10, Discovered = { "Buffalo" }, BestDistance = 0, ZoneUnlocked = { "Savanna" }, Variants = { "Buffalo_Base" }, HubZones = { "Savanna" }, ZooNameCredits = 1 }
+	local nia = join(9962, "Nia")
+	advance(2)
+	fire(Remotes.ZooAction, nia, { action = "view" })
+	advance(0.3)
+	check("zoo : credit de renommage visible dans la vue", zview(nia) ~= nil and zview(nia).NameCredits == 1 and zview(nia).Name == "Mon zoo")
+	advance(0.3)
+	fire(Remotes.ZooAction, nia, { action = "rename", name = "merde" })
+	advance(0.4)
+	local rbad = zresult(nia)
+	check("zoo : nom interdit refuse, credit conserve", rbad ~= nil and rbad.Ok == false and rbad.Reason == "name_banned" and zview(nia).NameCredits == 1)
+	advance(0.3)
+	fire(Remotes.ZooAction, nia, { action = "rename", name = "  Zoo   de Nia " })
+	advance(0.6)
+	local rok = zresult(nia)
+	check("zoo : renommage applique tout de suite (nom canonique, credit consomme)", rok ~= nil and rok.Ok == true and rok.Name == "Zoo de Nia" and zview(nia).Name == "Zoo de Nia" and zview(nia).NameCredits == 0)
+	advance(0.3)
+	fire(Remotes.ZooAction, nia, { action = "rename", name = "Autre nom" })
+	advance(0.4)
+	check("zoo : deuxieme renommage sans credit refuse", zresult(nia).Ok == false and zview(nia).Name == "Zoo de Nia")
+	leave(nia)
+	advance(3)
+	check("zoo : nom sauvegarde dans le zoo, credit consomme dans le profil", dsData[ZOO_STORE]["Zoo_9962"] ~= nil and dsData[ZOO_STORE]["Zoo_9962"].name == "Zoo de Nia" and dsData[PROFILE_STORE]["Player_9962"].ZooNameCredits == 0)
+	local nia2 = join(9962, "Nia")
+	advance(2)
+	fire(Remotes.ZooAction, nia2, { action = "view" })
+	advance(0.3)
+	check("zoo : nom retrouve a la reconnexion", zview(nia2).Name == "Zoo de Nia")
+	leave(nia2)
 	advance(2)
 
 	-- DataStore en panne au chargement : zoo en echec, JAMAIS ecrit, joueur informe

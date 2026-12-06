@@ -79,8 +79,8 @@ function SaveMerge.merge(Profile, mine, stored)
 			snapshot.EquippedSkins[species] = id
 		end
 	end
-	-- Credits de resurrection : le serveur courant fait foi (une consommation ne doit pas etre annulee par la fusion).
-	snapshot.Revives = current.Revives or 0
+	-- Credits (Revives, ZooNameCredits) : la SESSION fait foi, on garde la valeur de `mine` telle quelle (un credit achete
+	-- n'est pas ecrase par l'ancienne valeur stockee, un credit consomme n'est pas ressuscite).
 	snapshot.RunMissions = snapshot.RunMissions or {}
 	for id, n in pairs(current.RunMissions or {}) do
 		snapshot.RunMissions[id] = math.max(snapshot.RunMissions[id] or 0, n)

@@ -32,6 +32,8 @@ Ce document ne les code pas. Question : le zoo est-il réactivé maintenant (et 
 Point à confirmer (QUESTION H1) : « Buffle » est listé ici, or le buffle n'est pas dans la liste de la savane validée pour la progression (voir PROGRESSION-SAVANE-ET-ROBUX, B1).
 
 ## 4. Personnalisation des enclos et du zoo (dépend de Z0)
+
+> Statut 2026-12-06 (branche claude/rodeo-zoo-personnalisation, privé uniquement) : implémenté en code : styles d'enclos et de zoo (7), mode construction, sauvegarde automatique, nom du zoo par crédit de renommage (produit « Changement de nom du zoo » 3740428310, non en vente). Détails : jeu-2-rodeo/CHANGELOG.md. Reste : décorations payantes en Robux (Pack zoo premium 3740428277 non branché), rendu 3D des styles (le zoo est une interface), test dans Studio.
 - Enclos : barrières, clôtures, sol, végétation, arbres, rochers, points d'eau, abris, décorations, panneaux avec le nom de l'animal. Styles : safari, tropical, moderne, naturel, luxe, fantastique, hivernal. Décorations en pièces ou en Robux.
 - Zoo : entrée, allées, lampadaires, bancs, fontaines, boutiques, panneaux, arbres, fleurs, sols, bâtiments, décorations générales.
 - Mode construction : placer, déplacer, tourner, supprimer. Sauvegarde automatique.
