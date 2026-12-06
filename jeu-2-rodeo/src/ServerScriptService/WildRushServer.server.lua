@@ -20,6 +20,7 @@ local Album = require(WildRush:WaitForChild("Album"))
 local Revive = require(WildRush:WaitForChild("Revive"))
 local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 local Entitlements = require(WildRush:WaitForChild("Entitlements"))
+local Skins = require(WildRush:WaitForChild("Skins"))
 
 local Services = script.Parent:WaitForChild("Services")
 local AssetLoader = require(Services:WaitForChild("AssetLoader"))
@@ -76,6 +77,7 @@ local ProgressRequestRemote = createRemote("ProgressRequest")
 local HubEnterRemote = createRemote("HubEnter")
 local ZoneUnlockRemote = createRemote("ZoneUnlock")
 local AlbumRemote = createRemote("Album")
+local EquipSkinRemote = createRemote("EquipSkin")
 
 Progress.init(function(player, action, payload)
 	UpdateRemote:FireClient(player, action, payload)
@@ -103,6 +105,15 @@ end)
 MissionClaimRemote.OnServerEvent:Connect(function(player, id)
 	if type(id) == "string" then
 		Progress.claim(player, id)
+	end
+end)
+-- Equipement d'un skin possede : le serveur verifie la possession (jamais le client). skinId nil = retirer.
+EquipSkinRemote.OnServerEvent:Connect(function(player, species, skinId)
+	if type(species) == "string" and (skinId == nil or type(skinId) == "string") then
+		local ok, reason = Progress.equipSkin(player, species, skinId)
+		if not ok then
+			UpdateRemote:FireClient(player, "Message", "SKIN : " .. tostring(reason))
+		end
 	end
 end)
 ProgressRequestRemote.OnServerEvent:Connect(function(player)
@@ -176,11 +187,31 @@ local function sendHud(run, data)
 	})
 end
 
+-- Skin equipe pour l'espece (droit verifie contre les possessions du profil) : teinte appliquee au modele.
+local function equippedSkin(run, name)
+	local data = DataService.data(run.Player)
+	if not data then
+		return nil
+	end
+	local skin = Skins.equippedFor(data.EquippedSkins, data.Skins, name)
+	return skin and skin.Color and skin or nil
+end
+
 local function getMount(run, name, variant)
-	local key = variant and variant.Id or name
+	local skin = equippedSkin(run, name)
+	local key = (variant and variant.Id or name) .. (skin and ("|" .. skin.Id) or "")
 	local model = run.Mounts[key]
 	if not model then
 		model = ModelFactory.buildAnimal(name, Animals[name], variant)
+		if model and skin then
+			local tint = Instance.new("Highlight")
+			tint.Name = "SkinTint"
+			tint.FillColor = Color3.fromRGB(skin.Color[1], skin.Color[2], skin.Color[3])
+			tint.OutlineColor = tint.FillColor
+			tint.FillTransparency = 0.55
+			tint.Parent = model
+			model:SetAttribute("SkinId", skin.Id)
+		end
 		run.Mounts[key] = model
 	end
 	return model
@@ -1325,6 +1356,10 @@ do
 				end,
 			})
 			if decision == "PurchaseGranted" then
+				local buyer = Players:GetPlayerByUserId(receipt.PlayerId)
+				if buyer then
+					Progress.push(buyer) -- possession affichee dans la boutique des l'achat
+				end
 				return Enum.ProductPurchaseDecision.PurchaseGranted
 			end
 			return Enum.ProductPurchaseDecision.NotProcessedYet
