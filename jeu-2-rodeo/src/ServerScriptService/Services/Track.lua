@@ -280,6 +280,20 @@ function Track:PlaceStarter(name, x, z)
 	return nil
 end
 
+-- Monture de renfort (combat de boss) : animal ajoute dans le segment vivant qui contient z (repere piste).
+function Track:PlaceReinforcement(name, x, z)
+	for _, slot in ipairs(self.Slots) do
+		local seg = slot.Seg
+		if seg and z <= seg.StartZ and z > seg.EndZ then
+			local spec = { Name = name, X = x, Z = z, Reinforcement = true }
+			table.insert(seg.Animals, spec)
+			addAnimal(self, slot, seg, spec, #seg.Animals)
+			return spec
+		end
+	end
+	return nil
+end
+
 function Track:SetContext(ownedList, best)
 	local owned = {}
 	for _, id in ipairs(ownedList or {}) do
@@ -289,9 +303,10 @@ function Track:SetContext(ownedList, best)
 	self.Best = best or 0
 end
 
-function Track:Reset(seed, weights)
+-- cfg : configuration de course du joueur (zones ouvertes, voir Access.config) ; GameConfig par defaut.
+function Track:Reset(seed, weights, cfg)
 	self.Seed = seed
-	self.Generator = Segments.newGenerator(seed, AnimalConfig.Animals, GameConfig, weights)
+	self.Generator = Segments.newGenerator(seed, AnimalConfig.Animals, cfg or GameConfig, weights)
 	for _, slot in ipairs(self.Slots) do
 		hideSlot(slot)
 		slot.Seg = nil

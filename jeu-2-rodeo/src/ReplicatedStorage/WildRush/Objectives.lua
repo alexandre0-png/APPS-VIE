@@ -97,6 +97,19 @@ function Objectives.levelStatus(level, state)
 	return { Done = allDone, Items = items }
 end
 
+-- Niveau termine hors objectifs d'un type donne (ex. niveau 5 sans « boss vaincu » : condition d'apparition du boss).
+function Objectives.doneExcept(level, state, kind: string): boolean
+	for _, objective in ipairs(level.Objectives) do
+		if objective.Kind ~= kind then
+			local _, _, done = Objectives.progress(objective, state)
+			if not done then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 -- Niveau courant d'une ile (premier non termine) et ile terminee (tous les niveaux termines).
 function Objectives.islandStatus(island, state)
 	for index, level in ipairs(island.Levels) do

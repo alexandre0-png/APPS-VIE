@@ -40,6 +40,10 @@ function SaveMerge.merge(Profile, mine, stored)
 	snapshot.HubZones = union(Profile, snapshot.HubZones, current.HubZones or {}, 16)
 	snapshot.Visits = math.max(snapshot.Visits or 0, current.Visits or 0)
 	snapshot.Bosses = math.max(snapshot.Bosses or 0, current.Bosses or 0)
+	-- Lion ancestral : jungle, trophees et animaux exclusifs ne reculent jamais (union, drapeau par OU).
+	snapshot.JungleUnlocked = snapshot.JungleUnlocked == true or current.JungleUnlocked == true
+	snapshot.Trophies = union(Profile, snapshot.Trophies or {}, current.Trophies or {}, 32)
+	snapshot.ExclusiveAnimals = union(Profile, snapshot.ExclusiveAnimals or {}, current.ExclusiveAnimals or {}, 32)
 	snapshot.Explorations = math.max(snapshot.Explorations or 0, current.Explorations or 0)
 	snapshot.Captures = math.max(snapshot.Captures or 0, current.Captures or 0)
 	snapshot.BestRides = math.max(snapshot.BestRides or 0, current.BestRides or 0)

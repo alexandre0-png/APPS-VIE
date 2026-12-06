@@ -149,6 +149,9 @@ function Progress.view(player)
 		BossUnlocked = Progress.bossUnlocked(data),
 		BossOwned = Progress.bossUnlocked(data) and 1 or 0,
 		BossNeeded = 1,
+		JungleUnlocked = data.JungleUnlocked == true,
+		Trophies = data.Trophies or {},
+		ExclusiveAnimals = data.ExclusiveAnimals or {},
 	}
 end
 
@@ -393,9 +396,10 @@ local function levelStats(data)
 	}
 end
 
--- Boss : apres validation du niveau 5 (decision D3), sans la regle des 7 varietes.
+-- Boss : apres validation du niveau 5 (decision D3), sans la regle des 7 varietes. Le niveau 5 contient « boss vaincu » :
+-- on exige donc ses AUTRES objectifs (sinon le boss ne pourrait jamais apparaitre).
 function Progress.bossUnlocked(data)
-	return Objectives.levelStatus(ProgressionTables.Savanna.Levels[5], levelStats(data)).Done
+	return Objectives.doneExcept(ProgressionTables.Savanna.Levels[5], levelStats(data), "BossDefeated")
 end
 
 -- Niveau courant de la savane (table) et ile terminee.

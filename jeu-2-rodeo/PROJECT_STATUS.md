@@ -1,5 +1,8 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
 
+## Boss Lion ancestral (2026-12-06) — code fait, non testé dans Studio
+3 phases, épreuves de monture, récompenses (pièces, trophée, animal exclusif dans le profil), jungle débloquée pour toujours. Tests Lune : `tests/lionboss.luau` ; scénario serveur : `tests/runtime.luau` (6b). Reste : modèle et monture jouable de l'animal exclusif, interface du trophée, réglage en Studio, et les 5 espèces de savane manquantes (le niveau 5 exige 10 espèces, 5 sont modélisées). Détails : `obsidian-studio/Jeux/Jeu-2-Rodeo-BOSS-LION.md`.
+
 ## Comportement intégré (2026-12-05) — code fait, non testé dans Studio
 Module Behaviour (errance, fuite, charge, stable) branché sur les animaux sauvages ; schémas dans AnimalConfig. Spawn (Spawner) : à intégrer.
 
