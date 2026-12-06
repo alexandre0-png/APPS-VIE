@@ -13,6 +13,7 @@ end
 local Shop = {}
 
 Shop.MAX_QTY = 20
+Shop.RESERVED = { "roblox", "admin", "moderat", "staff", "support", "official", "officiel" }
 Shop.MAX_RECEIPTS = 1000
 Shop.MAX_RECEIPT_ID = 48
 
@@ -86,7 +87,14 @@ function Shop.pruneReceipts(grants, max)
 	if #ids <= max then
 		return
 	end
-	table.sort(ids)
+	-- les recus de produits payants du zoo sont gardes en dernier (jamais elagues tant qu'il reste autre chose)
+	table.sort(ids, function(a, b)
+		local pa, pb = ZooData.Products[grants[a]] ~= nil, ZooData.Products[grants[b]] ~= nil
+		if pa ~= pb then
+			return not pa
+		end
+		return a < b
+	end)
 	for i = 1, #ids - max do
 		grants[ids[i]] = nil
 	end
@@ -94,19 +102,13 @@ end
 
 -- Jetons de renommage disponibles : recus de renommage confirmes moins renommages deja faits.
 function Shop.renameTokens(state)
-	local n = 0
-	for _, key in pairs(state.robuxGrants) do
-		if key == "zoo_rename" then
-			n += 1
-		end
-	end
-	return math.max(0, n - (state.renamesUsed or 0))
+	return math.max(0, (state.renamesBought or 0) - (state.renamesUsed or 0))
 end
 
 -- Nom valide : 3 a 24 caracteres, lettres (accents compris), chiffres, espace, tiret, apostrophe ; pas d'espaces en trop.
 function Shop.validName(name)
-	if type(name) ~= "string" then
-		return nil
+	if type(name) ~= "string" or #name > 4 * ZooData.NameMaxLength then
+		return nil -- entree bornee avant tout traitement
 	end
 	local trimmed = name:gsub("^ +", ""):gsub(" +$", ""):gsub(" +", " ") -- seuls les espaces simples sont admis (retours a la ligne et tabulations refuses plus bas)
 	local length = utf8.len(trimmed)
@@ -125,6 +127,12 @@ function Shop.validName(name)
 			return nil
 		end
 	end
+	local lower = trimmed:lower()
+	for _, word in ipairs(Shop.RESERVED) do
+		if lower:find(word, 1, true) then
+			return nil -- pas d'usurpation (equipe, moderation)
+		end
+	end
 	return trimmed
 end
 
@@ -137,14 +145,16 @@ function Shop.rename(state, name, filter)
 	if Shop.renameTokens(state) < 1 then
 		return false, "no_rename_token"
 	end
+	state.renamesUsed = (state.renamesUsed or 0) + 1 -- jeton reserve AVANT le filtre : deux demandes simultanees ne le depensent pas deux fois
 	if filter then
-		clean = filter(clean)
-		if clean == nil or Shop.validName(clean) == nil then
+		local filtered = filter(clean)
+		if filtered == nil or Shop.validName(filtered) == nil then
+			state.renamesUsed -= 1
 			return false, "name_filtered"
 		end
+		clean = filtered
 	end
 	state.name = clean
-	state.renamesUsed = (state.renamesUsed or 0) + 1
 	return true, nil
 end
 
@@ -164,6 +174,9 @@ function Shop.grantPurchase(state, productKey, receiptId)
 	Shop.pruneReceipts(state.robuxGrants, Shop.MAX_RECEIPTS - 1) -- un achat confirme n'est jamais refuse : on oublie les plus anciens
 	state.robuxGrants[receiptId] = productKey
 	local product = ZooData.Products[productKey]
+	if product and product.RenameToken then
+		state.renamesBought = math.min((state.renamesBought or 0) + 1, 1e6) -- compteur propre : survit a l'elagage des recus
+	end
 	if product then
 		for id, n in pairs(product.Items or {}) do
 			state.inventory[id] = math.min((state.inventory[id] or 0) + n, ZooState.MAX_COUNT)

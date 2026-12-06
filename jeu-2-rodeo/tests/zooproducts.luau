@@ -243,6 +243,83 @@ for _, stop in ipairs(calm.stops) do
 end
 check("aucune reaction devant des animaux communs", not anyWow and calm.wow == nil)
 
+-- Securite (revue) : jeton reserve avant le filtre, compteur independant de l'elagage, mots reserves, entree bornee
+do
+	local r = ZooState.new(T0)
+	Shop.grantPurchase(r, "zoo_rename", "a1")
+	local second
+	local first = Actions.handle(
+		r,
+		{ action = "rename", name = "Premier nom" },
+		ctx(0, {
+			filterName = function(n)
+				second = Actions.handle(
+					r,
+					{ action = "rename", name = "Second nom" },
+					ctx(0, {
+						filterName = function(x)
+							return x
+						end,
+					})
+				) -- demande pendant le filtre
+				return n
+			end,
+		})
+	)
+	check(
+		"jeton reserve avant le filtre : une seule demande passe",
+		first.ok == true
+			and second.ok == false
+			and second.reason == "no_rename_token"
+			and r.name == "Premier nom"
+			and r.renamesUsed == 1
+	)
+	local refused = ZooState.new(T0)
+	Shop.grantPurchase(refused, "zoo_rename", "b1")
+	Actions.handle(
+		refused,
+		{ action = "rename", name = "Nom refuse" },
+		ctx(0, {
+			filterName = function()
+				return nil
+			end,
+		})
+	)
+	check("filtre qui refuse : jeton rendu", Shop.renameTokens(refused) == 1)
+	local many = ZooState.new(T0)
+	Shop.grantPurchase(many, "zoo_rename", "zzz-rename")
+	for i = 1, Shop.MAX_RECEIPTS + 50 do
+		many.robuxGrants["aaa" .. i] = "zoo_pack"
+	end
+	Shop.pruneReceipts(many.robuxGrants, Shop.MAX_RECEIPTS)
+	check(
+		"elagage : les recus de produits du zoo sont gardes en dernier, le jeton reste",
+		Shop.renameTokens(many) == 1
+			and (function()
+				local n = 0
+				for _ in pairs(many.robuxGrants) do
+					n += 1
+				end
+				return n == Shop.MAX_RECEIPTS
+			end)()
+	)
+	check(
+		"compteur de jetons survit a la sauvegarde et a une sauvegarde ancienne",
+		(function()
+			local back = ZooSave.deserialize(ZooSave.serialize(r), T0)
+			local old = ZooSave.deserialize(
+				{ version = 1, robuxGrants = { x1 = "zoo_rename", x2 = "zoo_rename" }, renamesUsed = 1 },
+				T0
+			)
+			return back.renamesBought == 1 and Shop.renameTokens(old) == 1
+		end)()
+	)
+	for _, bad in ipairs({ "Roblox Zoo", "ADMIN", "Equipe Moderation", "Mon staff" }) do
+		check("nom reserve refuse : " .. bad, Shop.validName(bad) == nil)
+	end
+	check("entree geante refusee sans traitement", Shop.validName(string.rep("a", 5000)) == nil)
+end
+
 print(("zooproducts : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then
 	process.exit(1)

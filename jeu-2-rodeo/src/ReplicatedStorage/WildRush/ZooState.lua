@@ -69,6 +69,7 @@ function ZooState.new(now)
 		stats = { days = {}, totals = { visitors = 0, revenue = 0, expenses = 0 } },
 		calendar = { start = now or 0, cycle = 1, claimed = {}, bought = {} },
 		name = "", -- nom du zoo (apres achat du changement de nom, filtre par le serveur)
+		renamesBought = 0, -- jetons de renommage achetes (compteur monotone)
 		renamesUsed = 0, -- jetons de renommage consommes (jamais en baisse : les jetons = recus de renommage - ce compteur)
 		robuxGrants = {}, -- [idRecu] = cleProduit : achats Robux confirmes cote serveur (aucun identifiant Roblox ici)
 	}

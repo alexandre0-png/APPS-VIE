@@ -86,10 +86,32 @@ local function ownsDoubleZoo(player)
 	if product == nil or product.Id == nil then
 		return false
 	end
-	local ok, owns = pcall(function()
-		return game:GetService("MarketplaceService"):UserOwnsGamePassAsync(player.UserId, product.Id)
+	for attempt = 1, 3 do
+		local ok, owns = pcall(function()
+			return game:GetService("MarketplaceService"):UserOwnsGamePassAsync(player.UserId, product.Id)
+		end)
+		if ok then
+			return owns == true
+		end
+		task.wait(attempt) -- reessai avec delai croissant
+	end
+	return false
+end
+
+-- Achat du Game Pass en jeu : le bonus s'applique tout de suite (possession reverifiee par le serveur).
+do
+	local ok, Market = pcall(function()
+		return game:GetService("MarketplaceService")
 	end)
-	return ok and owns == true
+	if ok and Market and Market.PromptGamePassPurchaseFinished then
+		Market.PromptGamePassPurchaseFinished:Connect(function(player, passId, wasPurchased)
+			local product = ShopCatalog.byKey("DoubleZoo")
+			local rec = records[player]
+			if wasPurchased and rec and product and passId == product.Id then
+				rec.DoubleZoo = ownsDoubleZoo(player)
+			end
+		end)
+	end
 end
 
 -- Nom filtre par TextService (obligatoire pour un texte visible par d'autres joueurs) ; refus si le filtre modifie le texte ou echoue.
@@ -181,7 +203,9 @@ function ZooService.attach(player)
 		warn("[WildRush] zoo illisible pour " .. player.Name .. " : " .. tostring(err))
 		return false
 	end
-	rec.DoubleZoo = ownsDoubleZoo(player)
+	task.spawn(function()
+		rec.DoubleZoo = ownsDoubleZoo(player) -- verification en arriere-plan : ne retarde pas le chargement du zoo
+	end)
 	rec.Loading = false
 	rec.Dirty = true
 	return true
@@ -284,18 +308,13 @@ function ZooService.handle(player, request)
 	local now = os.time()
 	local rng = ZooState.rng(seedFor(player, rec))
 	Visitors.advance(rec.State, now, rng) -- les revenus sont a jour avant toute action
-	local called, result = pcall(
-		ZooActions.handle,
-		rec.State,
-		request,
-		{
-			coins = data.Coins,
-			now = now,
-			rng = rng,
-			collectMultiplier = rec.DoubleZoo and 2 or 1,
-			filterName = filterNameFor(player),
-		}
-	)
+	local called, result = pcall(ZooActions.handle, rec.State, request, {
+		coins = data.Coins,
+		now = now,
+		rng = rng,
+		collectMultiplier = rec.DoubleZoo and 2 or 1,
+		filterName = filterNameFor(player),
+	})
 	if not called then
 		warn("[WildRush] erreur d'action du zoo : " .. tostring(result))
 		result = { ok = false, reason = "server_error", coins = data.Coins }
@@ -357,6 +376,10 @@ function ZooService.grantPurchase(player, productKey, receiptId)
 	local ok, reason = ZooShop.grantPurchase(rec.State, productKey, receiptId)
 	if ok then
 		rec.Dirty = true
+		local waitUntil = os.clock() + 10
+		while rec.Saving and os.clock() < waitUntil do
+			task.wait(0.1) -- une sauvegarde automatique en cours ne doit pas retarder l'octroi
+		end
 		if not ZooService.save(player) then
 			return false, "save_failed" -- ne pas confirmer le recu : il sera represente (idempotent par identifiant de recu)
 		end

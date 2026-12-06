@@ -51,6 +51,7 @@ function ZooSave.serialize(state)
 		reputation = state.reputation,
 		ticket = state.ticket,
 		name = state.name,
+		renamesBought = state.renamesBought,
 		renamesUsed = state.renamesUsed,
 		lastTick = state.lastTick,
 		stats = ZooState.deepCopy(state.stats),
@@ -209,6 +210,7 @@ function ZooSave.deserialize(data, now)
 	state.ticket = int(data.ticket, ZooState.TICKET_MIN, ZooState.TICKET_MAX, ZooState.TICKET_DEFAULT)
 	state.name = Shop.validName(data.name) or ""
 	state.renamesUsed = int(data.renamesUsed, 0, 1e6, 0)
+	state.renamesBought = int(data.renamesBought, 0, 1e6, 0)
 	state.lastTick = math.min(num(data.lastTick, 0, 1e12, now), now) -- jamais dans le futur
 	loadStats(data.stats, state)
 
@@ -238,6 +240,14 @@ function ZooSave.deserialize(data, now)
 		end
 		Shop.pruneReceipts(state.robuxGrants, Shop.MAX_RECEIPTS) -- plafond deterministe (pas l'ordre aleatoire de pairs)
 	end
+	-- migration : anciennes sauvegardes sans compteur -> compter les recus de renommage deja accordes
+	local counted = 0
+	for _, key in pairs(state.robuxGrants) do
+		if key == "zoo_rename" then
+			counted += 1
+		end
+	end
+	state.renamesBought = math.max(state.renamesBought, counted)
 	return state, status
 end
 
@@ -322,6 +332,7 @@ function ZooSave.merge(mine, storedData, now)
 		end
 	end
 	merged.renamesUsed = math.max(merged.renamesUsed or 0, stored.renamesUsed or 0)
+	merged.renamesBought = math.max(merged.renamesBought or 0, stored.renamesBought or 0)
 	if merged.name == "" and stored.name ~= "" then
 		merged.name = stored.name
 	end
