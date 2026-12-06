@@ -210,6 +210,19 @@ for i = 1, GameConfig.LaneCount do
 	laneCells[i] = cell
 end
 local laneInfo = nil -- { Lanes = ensemble, T0, Time, Charging }
+-- Ligne d'etat du combat de boss : phase, coeurs du joueur, vie du boss, epreuve de monture demandee.
+local bossInfo = createLabel("BossInfo", "", UDim2.new(0.2, 0, 0.17, 0), UDim2.new(0.6, 0, 0.05, 0))
+bossInfo.Visible = false
+local bossState = { Stage = 0, Stages = 3, Hp = 0, Hearts = 0, Trial = nil }
+local function renderBossInfo()
+	local hearts = string.rep("♥", math.max(bossState.Hearts, 0))
+	local text = string.format("LION ANCESTRAL  PHASE %d/%d   BOSS %s   TOI %s", bossState.Stage, bossState.Stages, string.rep("█", math.max(bossState.Hp, 0)), hearts)
+	if bossState.Trial then
+		text ..= string.format("   ÉPREUVE %d/%d : MONTE UN ANIMAL %s", bossState.Trial.Step or 1, bossState.Trial.Steps or 1, tostring(bossState.Trial.NeedLabel or bossState.Trial.Need))
+	end
+	bossInfo.Text = text
+	bossInfo.Visible = true
+end
 local gemsLabel = createLabel("Gems", "GEMMES : 0", UDim2.new(0.02, 0, 0.11, 0), UDim2.new(0.2, 0, 0.05, 0))
 local zooButton =
 	createButton("ZooButton", "ZOO", UDim2.new(0.02, 0, 0.18, 0), UDim2.new(0.09, 0, 0.07, 0), Color3.fromRGB(60, 120, 80))
@@ -1116,6 +1129,8 @@ local function setAnger(ratio)
 end
 
 local function onRunEnded(data)
+	bossInfo.Visible = false
+	bossState.Trial = nil
 	active = false
 	laneInfo = nil
 	laneStrip.Visible = false
@@ -1365,28 +1380,75 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		messageLabel.Text = "NOUVELLE ZONE : " .. string.upper(tostring(data))
 	elseif action == "Boss" then
 		if data.Phase == "Start" then
+			bossState = { Stage = 0, Stages = data.Stages or 3, Hp = 0, Hearts = data.Hearts or 3, Trial = nil }
+			renderBossInfo()
 			messageLabel.Text = "⚠ " .. string.upper(tostring(data.Name)) .. " ARRIVE !"
-		elseif data.Phase == "Telegraph" then
+		elseif data.Phase == "Stage" then
+			bossState.Stage, bossState.Stages, bossState.Hp, bossState.Trial = data.Stage or 1, data.Stages or 3, data.Hp or 0, nil
+			renderBossInfo()
+			messageLabel.Text = string.format("PHASE %d : %s", data.Stage or 1, string.upper(tostring(data.Name or "")))
+		elseif data.Phase == "Telegraph" or data.Phase == "Feint" then
 			local set = {}
 			for _, lane in ipairs(data.Lanes or {}) do
 				set[lane] = true
 			end
-			laneInfo = { Lanes = set, T0 = os.clock(), Time = data.Time or 1.4, Charging = false }
+			local time = data.Time
+			if data.Phase == "Feint" and laneInfo then
+				time = math.max(laneInfo.Time - (os.clock() - laneInfo.T0), 0.4)
+			end
+			laneInfo = { Lanes = set, T0 = os.clock(), Time = time or 1.4, Charging = false }
 			laneStrip.Visible = true
-			messageLabel.Text =
-				string.format("CHARGE %d/%d : QUITTE LES COULOIRS ROUGES !", data.Wave or 0, data.Waves or 0)
+			if data.Phase == "Feint" then
+				messageLabel.Text = "FEINTE ! LES COULOIRS CHANGENT !"
+			elseif data.Aim == "aimed" then
+				messageLabel.Text = "LE LION TE VISE : BOUGE !"
+			else
+				messageLabel.Text = "CHARGE : QUITTE LES COULOIRS ROUGES !"
+			end
 		elseif data.Phase == "Charge" then
 			if laneInfo then
 				laneInfo.Charging = true
 			end
 			playSound("BossCharge")
 			messageLabel.Text = "ÉCRASEMENT !"
+		elseif data.Phase == "Trial" then
+			laneInfo = nil
+			laneStrip.Visible = false
+			bossState.Trial = data
+			renderBossInfo()
+			messageLabel.Text = string.format("ÉPREUVE : SAUTE-LASSO SUR UN ANIMAL %s !", tostring(data.NeedLabel or data.Need))
+		elseif data.Phase == "TrialResult" then
+			bossState.Trial = nil
+			renderBossInfo()
+			messageLabel.Text = data.Ok and "MONTURE JUSTE : LE LION ENCAISSE !" or "MAUVAISE MONTURE : TU ES BLESSÉ !"
+		elseif data.Phase == "Damage" then
+			bossState.Hp = data.Hp or 0
+			renderBossInfo()
+		elseif data.Phase == "Wound" then
+			bossState.Hearts = data.Hearts or 0
+			renderBossInfo()
+		elseif data.Phase == "PhaseBreak" then
+			laneInfo = nil
+			laneStrip.Visible = false
+			bossState.Trial = nil
+			renderBossInfo()
+			messageLabel.Text = "LE LION RUGIT… CHOISIS TA MONTURE !"
 		elseif data.Phase == "Defeated" then
 			laneInfo = nil
 			laneStrip.Visible = false
+			bossInfo.Visible = false
 			playSound("BossDefeated")
 			setCoins(data.Coins)
-			messageLabel.Text = string.format("LION ANCESTRAL VAINCU ! +%d PIÈCES", data.Reward or 0)
+			local r = data.Rewards
+			if r and r.First then
+				messageLabel.Text = string.format(
+					"LION ANCESTRAL VAINCU ! +%d PIÈCES · TROPHÉE · %s · JUNGLE DÉBLOQUÉE !",
+					data.Reward or 0,
+					string.upper(tostring(r.AnimalName or "ANIMAL EXCLUSIF"))
+				)
+			else
+				messageLabel.Text = string.format("LION ANCESTRAL VAINCU ! +%d PIÈCES", data.Reward or 0)
+			end
 		end
 	elseif action == "RunEnded" then
 		onRunEnded(data)

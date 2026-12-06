@@ -43,6 +43,9 @@ Profile.SERVER_ONLY = {
 	Album = true,
 	Receipts = true,
 	Revives = true,
+	JungleUnlocked = true,
+	Trophies = true,
+	ExclusiveAnimals = true,
 }
 
 local function deepCopy(value)
@@ -169,6 +172,9 @@ function Profile.default()
 		HubZones = { Profile.STARTER_ZONE },
 		Visits = 0,
 		Bosses = 0,
+		JungleUnlocked = false,
+		Trophies = {},
+		ExclusiveAnimals = {},
 		Explorations = 0,
 		Captures = 0,
 		BestRides = 0,
@@ -262,6 +268,9 @@ function Profile.sanitize(data)
 		HubZones = cleanNames(src.HubZones, Profile.STARTER_ZONE, 16),
 		Visits = boundedInt(src.Visits, 1000000, 0),
 		Bosses = boundedInt(src.Bosses, 1000000, 0),
+		JungleUnlocked = src.JungleUnlocked == true,
+		Trophies = cleanNames(src.Trophies, nil, 32),
+		ExclusiveAnimals = cleanNames(src.ExclusiveAnimals, nil, 32),
 		Explorations = boundedInt(src.Explorations, 1000000, 0),
 		Captures = boundedInt(src.Captures, 1000000, 0),
 		BestRides = boundedInt(src.BestRides, 1000, 0),
@@ -383,7 +392,7 @@ function Profile.validateTransition(old, new)
 	if finite(new.BestDistance) == nil or new.BestDistance < (old.BestDistance or 0) then
 		table.insert(reasons, "BestDistance en baisse ou invalide")
 	end
-	for _, field in ipairs({ "Discovered", "ZoneUnlocked", "Variants", "HubZones" }) do
+	for _, field in ipairs({ "Discovered", "ZoneUnlocked", "Variants", "HubZones", "Trophies", "ExclusiveAnimals" }) do
 		local have = {}
 		for _, v in ipairs(type(new[field]) == "table" and new[field] or {}) do
 			have[v] = true
@@ -393,6 +402,9 @@ function Profile.validateTransition(old, new)
 				table.insert(reasons, field .. " a perdu " .. tostring(v))
 			end
 		end
+	end
+	if old.JungleUnlocked == true and new.JungleUnlocked ~= true then
+		table.insert(reasons, "JungleUnlocked retire")
 	end
 	return #reasons == 0, reasons
 end
