@@ -23,9 +23,33 @@ Objectives.PER_RUN = {
 	CleanRuns = "CleanRun", -- exploration terminee sans seconde chance (Min ignore)
 }
 
+-- Etoiles (0 a 3) : 1 au tiers, 2 aux deux tiers, 3 atteint ; 0 sans cible.
+function Objectives.stars(have: number, target: number?): number
+	if target == nil then
+		return 0
+	end
+	if target <= 0 then
+		return 3
+	end
+	local f = math.min(have, target) / target
+	if f >= 1 then
+		return 3
+	elseif f >= 2 / 3 then
+		return 2
+	elseif f >= 1 / 3 then
+		return 1
+	end
+	return 0
+end
+
 -- Nombre d'explorations qui satisfont un objectif par exploration.
+-- state.RunMax (etat latent, savane) : meilleur resultat par exploration ; ne vaut que pour une cible de 1.
 local function matchingRuns(objective, state)
 	local field = Objectives.PER_RUN[objective.Kind]
+	if state.RunMax ~= nil and objective.Kind ~= "CleanRuns" then
+		local key = field
+		return ((state.RunMax[key] or 0) >= (objective.Min or 0)) and 1 or 0
+	end
 	local n = 0
 	for _, run in ipairs(state.Runs or {}) do
 		local ok = false
@@ -65,12 +89,25 @@ function Objectives.levelStatus(level, state)
 	local items, allDone = {}, true
 	for _, objective in ipairs(level.Objectives) do
 		local have, target, done = Objectives.progress(objective, state)
-		table.insert(items, { Kind = objective.Kind, Have = have, Target = target, Done = done })
+		table.insert(items, { Kind = objective.Kind, Have = have, Target = target, Done = done, Stars = Objectives.stars(have, target) })
 		if not done then
 			allDone = false
 		end
 	end
 	return { Done = allDone, Items = items }
+end
+
+-- Niveau termine hors objectifs d'un type donne (ex. niveau 5 sans « boss vaincu » : condition d'apparition du boss).
+function Objectives.doneExcept(level, state, kind: string): boolean
+	for _, objective in ipairs(level.Objectives) do
+		if objective.Kind ~= kind then
+			local _, _, done = Objectives.progress(objective, state)
+			if not done then
+				return false
+			end
+		end
+	end
+	return true
 end
 
 -- Niveau courant d'une ile (premier non termine) et ile terminee (tous les niveaux termines).

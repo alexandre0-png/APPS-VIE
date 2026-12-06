@@ -139,9 +139,9 @@ local GameConfig = {
 		RunawayTime = 1.6, -- l'ancienne monture continue sa course puis disparait
 	},
 
-	-- Mises en pause (cahier de progression, section 7) : le zoo-bateau et ses zones payantes ne sont pas joues.
-	-- Le code reste en place pour la reintegration. Passer a false pour le reactiver.
-	Pause = { Zoo = true },
+	-- Mises en pause (cahier de progression, section 7). Le zoo a ete REACTIVE par l'utilisateur le 2026-12-05 : zoo evolutif
+	-- (habitats, visiteurs, satisfaction, construction, calendrier) et zoo-bateau. Passer a true remet le zoo en pause.
+	Pause = { Zoo = false },
 
 	Capacity = {}, -- coffre trouve grace a une capacite ChestChance
 
@@ -168,10 +168,10 @@ local GameConfig = {
 		BossUnlockRatio = 0.7, -- 7 variantes sur 9 (regle : 7 variétés d'une même espèce) : la mission boss devient disponible
 	},
 
-	-- Boss Buffle Alpha : apres FirstDistance, puis tous les Interval ; Waves charges annoncees (TelegraphTime) sur
+	-- Boss Lion ancestral : apres FirstDistance, puis tous les Interval ; Waves charges annoncees (TelegraphTime) sur
 	-- des couloirs (MinLanes a MaxLanes, au moins LaneCount - MaxLanes libres). Un saut n'evite pas la charge.
 	Boss = {
-		Name = "Buffle Alpha",
+		Name = "Lion ancestral",
 		FirstDistance = 1000,
 		MissionDistance = 500, -- boss lance depuis la mission boss (variantes debloquees)
 		Interval = 2000,
@@ -185,8 +185,18 @@ local GameConfig = {
 		Reward = 400,
 	},
 
+	-- Decouverte d'espece (premiere capture d'une espece, pas une nouvelle variante) : ralenti visuel court cote client
+	-- (zoom sur l'animal, bandes noires) ; la course n'est PAS arretee cote serveur. Valeurs DEFAUT, a regler au playtest.
+	-- Le client compte les decouvertes de sa session : la premiere a le ralenti long (FirstSeconds), les suivantes le court.
+	Discovery = {
+		FirstSeconds = 1.6, -- DEFAUT : duree du ralenti de la premiere decouverte de la session
+		NextSeconds = 0.6, -- DEFAUT : duree du ralenti des decouvertes suivantes
+		ZoomFov = 42, -- DEFAUT : champ de vision pendant le zoom sur l'animal (70 en course normale)
+	},
+
 	-- Sons : identifiants d'assets Roblox (nombre ou texte). Vides = silence ; a remplir apres televersement et moderation.
 	Sounds = {
+		Photo = "",
 		Start = "",
 		Leap = "",
 		Cannon = "",
@@ -209,6 +219,8 @@ local GameConfig = {
 	Save = {
 		StoreName = "WildRush_PlayerData_V2",
 		LegacyStoreName = "WildRush_PlayerData_V1",
+		ZooStoreName = "WildRush_Zoo_V1", -- zoo evolutif : cle separee (volume, versionnage et fusion propres)
+		ZooTickInterval = 20, -- secondes entre deux avances des visiteurs
 		Attempts = 5,
 		BaseDelay = 1,
 		MaxDelay = 16,

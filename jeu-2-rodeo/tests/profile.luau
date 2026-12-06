@@ -162,6 +162,19 @@ check("Variants : liste bornee a MAX_VARIANTS", #Profile.sanitize({ Variants = m
 check("Variants : idempotent", eq(Profile.sanitize(keep), keep))
 check("transition : une variante perdue est refusee", not (Profile.validateTransition({ Version = 2, Coins = 0, BestDistance = 0, Discovered = {}, ZoneUnlocked = {}, Variants = { "Buffalo_Base", "Tiger_Dore" } }, { Version = 2, Coins = 0, BestDistance = 0, Discovered = {}, ZoneUnlocked = {}, Variants = { "Buffalo_Base" } })))
 
+-- Champs savane (additifs, version 2 conservee) : valeurs par defaut, assainissement, anciennes sauvegardes
+do
+	local d = Profile.default()
+	check("savane : defauts CoinsEarned 0, CapturedSpecies vide, RunMax a zero", d.CoinsEarned == 0 and #d.CapturedSpecies == 0 and d.RunMax.DistinctAnimals == 0 and d.RunMax.Distance == 0)
+	local old = Profile.sanitize({ Version = 2, Coins = 5, Discovered = { "Buffalo" } })
+	check("ancienne sauvegarde : champs ajoutes par defaut", old.CoinsEarned == 0 and #old.CapturedSpecies == 0 and old.RunMax.Swaps == 0)
+	local bad = Profile.sanitize({ Version = 2, CoinsEarned = -4, CapturedSpecies = { "Lion", "Lion", 5, "" }, RunMax = { DistinctAnimals = -2, Distance = 900, Swaps = "x" } })
+	check("CoinsEarned negatif ramene a zero", bad.CoinsEarned == 0)
+	check("CapturedSpecies : sans doublon ni valeur invalide, sans espece de secours", #bad.CapturedSpecies == 1 and bad.CapturedSpecies[1] == "Lion")
+	check("RunMax : bornes et types", bad.RunMax.DistinctAnimals == 0 and bad.RunMax.Distance == 900 and bad.RunMax.Swaps == 0)
+end
+
+
 print(("profile : %d OK, %d échec(s)"):format(passed, failed))
 if failed > 0 then
 	error("tests profile en échec")

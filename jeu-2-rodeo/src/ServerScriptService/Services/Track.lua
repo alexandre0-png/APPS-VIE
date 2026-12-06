@@ -174,6 +174,7 @@ end
 -- possedees etant proposees plus souvent. Un modele par (variante, rang) : deux animaux jamais sur le meme modele.
 local function addAnimal(self, slot, seg, a, i)
 	a.Taken = false
+	a.X0 = a.X0 or a.X -- position de segment (reapparition : retour a cette position)
 	a.Slot = slot
 	local progress = Variants.progress(-seg.StartZ, self.Best, GameConfig)
 	local variant = a.Variant
@@ -279,6 +280,20 @@ function Track:PlaceStarter(name, x, z)
 	return nil
 end
 
+-- Monture de renfort (combat de boss) : animal ajoute dans le segment vivant qui contient z (repere piste).
+function Track:PlaceReinforcement(name, x, z)
+	for _, slot in ipairs(self.Slots) do
+		local seg = slot.Seg
+		if seg and z <= seg.StartZ and z > seg.EndZ then
+			local spec = { Name = name, X = x, Z = z, Reinforcement = true }
+			table.insert(seg.Animals, spec)
+			addAnimal(self, slot, seg, spec, #seg.Animals)
+			return spec
+		end
+	end
+	return nil
+end
+
 function Track:SetContext(ownedList, best)
 	local owned = {}
 	for _, id in ipairs(ownedList or {}) do
@@ -288,9 +303,10 @@ function Track:SetContext(ownedList, best)
 	self.Best = best or 0
 end
 
-function Track:Reset(seed)
+-- cfg : configuration de course du joueur (zones ouvertes, voir Access.config) ; GameConfig par defaut.
+function Track:Reset(seed, weights, cfg)
 	self.Seed = seed
-	self.Generator = Segments.newGenerator(seed, AnimalConfig.Animals, GameConfig)
+	self.Generator = Segments.newGenerator(seed, AnimalConfig.Animals, cfg or GameConfig, weights)
 	for _, slot in ipairs(self.Slots) do
 		hideSlot(slot)
 		slot.Seg = nil
@@ -372,7 +388,26 @@ end
 function Track:HideObstacle(o)
 	o.Destroyed = true
 	if o.Part then
+		o.HomeParent = o.Part.Parent -- pour la reapparition
 		o.Part.Parent = nil
+	end
+end
+
+-- Reapparition : remet un obstacle detruit a sa place de segment.
+function Track:RestoreObstacle(o)
+	if o.Destroyed then
+		o.Destroyed = false
+		if o.Part and o.HomeParent then
+			o.Part.Parent = o.HomeParent
+		end
+	end
+end
+
+-- Reapparition : ramene un animal sauvage (non capture) a sa position de segment, sans relancer son comportement.
+function Track:ResetWildAnimal(a)
+	if not a.Taken and a.X0 then
+		a.X = a.X0
+		a.BState = nil
 	end
 end
 

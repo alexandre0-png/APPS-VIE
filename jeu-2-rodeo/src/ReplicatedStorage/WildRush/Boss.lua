@@ -1,4 +1,4 @@
--- Boss : machine a etats pure du Buffle Alpha (aucun service Roblox, aucun temps client).
+-- Boss : machine a etats pure du Lion ancestral (aucun service Roblox, aucun temps client).
 -- Cycle : idle -> intro -> [telegraph -> charge -> gap] x Waves -> idle (apres la derniere charge : Defeated).
 -- Le serveur appelle Boss.step(etat, distance, dt, cfg) a chaque pas et Boss.hit(etat, x, cfg) pour la collision.
 

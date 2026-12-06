@@ -140,6 +140,15 @@ function Rules.captureReward(animal, alreadyDiscovered: boolean, cfg, mult: numb
 	return math.floor(base)
 end
 
+-- Duree (secondes) du ralenti visuel de decouverte, ou nil si la capture n'est pas une nouvelle espece.
+-- firstInSession : premiere decouverte vue par ce client (ralenti long), sinon ralenti court.
+function Rules.discoveryDuration(newSpecies: boolean, firstInSession: boolean, cfg): number?
+	if not newSpecies then
+		return nil
+	end
+	return if firstInSession then cfg.Discovery.FirstSeconds else cfg.Discovery.NextSeconds
+end
+
 -- Collision joueur / obstacle (boite). py = hauteur du saut : franchi si au-dessus de H.
 function Rules.obstacleHit(px: number, pz: number, py: number, o, cfg): boolean
 	return math.abs(px - o.X) < o.W / 2 + cfg.PlayerRadius
