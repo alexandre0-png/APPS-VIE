@@ -66,6 +66,9 @@ function Shop.itemForProductKey(key)
 	if type(key) ~= "string" then
 		return nil
 	end
+	if ZooData.Products[key] then
+		return key -- produit compose (lot ou jeton) : pas un objet unique
+	end
 	for _, d in ipairs(ZooData.Decorations) do
 		if d.Robux and d.ProductKey == key then
 			return d.Id
@@ -83,7 +86,14 @@ function Shop.pruneReceipts(grants, max)
 	if #ids <= max then
 		return
 	end
-	table.sort(ids)
+	-- les recus de produits payants du zoo sont gardes en dernier (jamais elagues tant qu'il reste autre chose)
+	table.sort(ids, function(a, b)
+		local pa, pb = ZooData.Products[grants[a]] ~= nil, ZooData.Products[grants[b]] ~= nil
+		if pa ~= pb then
+			return not pa
+		end
+		return a < b
+	end)
 	for i = 1, #ids - max do
 		grants[ids[i]] = nil
 	end
@@ -104,7 +114,14 @@ function Shop.grantPurchase(state, productKey, receiptId)
 	end
 	Shop.pruneReceipts(state.robuxGrants, Shop.MAX_RECEIPTS - 1) -- un achat confirme n'est jamais refuse : on oublie les plus anciens
 	state.robuxGrants[receiptId] = productKey
-	state.inventory[item] = math.min((state.inventory[item] or 0) + 1, ZooState.MAX_COUNT)
+	local product = ZooData.Products[productKey]
+	if product then
+		for id, n in pairs(product.Items or {}) do
+			state.inventory[id] = math.min((state.inventory[id] or 0) + n, ZooState.MAX_COUNT)
+		end
+	else
+		state.inventory[item] = math.min((state.inventory[item] or 0) + 1, ZooState.MAX_COUNT)
+	end
 	return true, nil
 end
 

@@ -100,7 +100,9 @@ end
 -- Identite du zoo : nom, credits de renommage, theme et theme suivant.
 function Model.identity(view)
 	local raw = tonumber(view.NameCredits)
-	local credits = (raw and raw == raw and raw > -math.huge and raw < math.huge) and math.floor(math.min(math.max(raw, 0), 1000)) or 0
+	local credits = (raw and raw == raw and raw > -math.huge and raw < math.huge)
+			and math.floor(math.min(math.max(raw, 0), 1000))
+		or 0
 	return {
 		Name = view.Name or "Mon zoo",
 		Credits = credits,
@@ -202,6 +204,7 @@ function Model.menu(view)
 		Cash = math.floor(m.Cash or 0),
 		CanCollect = (m.Cash or 0) >= 1,
 		Ticket = view.Ticket or 0,
+		Name = (view.Name and view.Name ~= "") and view.Name or "Mon zoo",
 		CleanCost = view.CleanCost or 0,
 		CanClean = (view.Clean or 1) < 0.95,
 	}

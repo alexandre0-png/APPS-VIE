@@ -339,7 +339,6 @@ end
 -- ONGLET ZOO ---------------------------------------------------------------------------------------------
 
 function ZooUI:RenderMenu()
-	self.title.Text = "MON ZOO"
 	local m = Model.menu(self.view)
 	local id = Model.identity(self.view)
 	local order = 0

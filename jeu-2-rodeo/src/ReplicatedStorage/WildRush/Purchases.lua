@@ -125,6 +125,13 @@ function Purchases.processOnce(receipt, deps)
 	if decision.Decision ~= "Granted" then
 		return "NotProcessedYet"
 	end
+	if decision.Grant and decision.Grant.Zoo then
+		-- achats du zoo : accordes dans le zoo (idempotents par identifiant de recu), ecrits AVANT de confirmer
+		if deps.grantZoo == nil then
+			return "NotProcessedYet"
+		end
+		return deps.grantZoo(receipt.PlayerId, decision.Grant.Zoo, receipt.PurchaseId) and "PurchaseGranted" or "NotProcessedYet"
+	end
 	if decision.Duplicate then
 		return "PurchaseGranted"
 	end

@@ -27,6 +27,7 @@ ShopCatalog.Products = {
 	{ Key = "Coins2500", Kind = "DeveloperProduct", Name = "2 500 pièces", PriceHint = 99, Grant = { Coins = 2500 }, Id = 3740428286 },
 	{ Key = "Coins10000", Kind = "DeveloperProduct", Name = "10 000 pièces", PriceHint = 299, Grant = { Coins = 10000 }, Id = 3740428289 },
 	{ Key = "Coins30000", Kind = "DeveloperProduct", Name = "30 000 pièces", PriceHint = 699, Grant = { Coins = 30000 }, Id = 3740428295 },
+	{ Key = "ZooPack", Kind = "DeveloperProduct", Name = "Pack zoo premium", PriceHint = 499, Grant = { Zoo = "zoo_pack" }, Id = 3740428277 },
 	{ Key = "Revive", Kind = "DeveloperProduct", Name = "Revive", PriceHint = nil, Grant = { Revive = true }, Id = 3740428299 },
 	{ Key = "SkinGold", Kind = "DeveloperProduct", Name = "Skin doré", PriceHint = 99, Grant = { Skins = { "gold" } }, Id = 3740428317 },
 	{ Key = "SkinNeon", Kind = "DeveloperProduct", Name = "Skin néon", PriceHint = 149, Grant = { Skins = { "neon" } }, Id = 3740428326 },

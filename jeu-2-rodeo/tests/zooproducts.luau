@@ -1,0 +1,204 @@
+-- Tests Lune : produits Robux du zoo (identifiants branches, NON en vente), lot premium, renommage, double pieces, reactions.
+local process = require("@lune/process")
+local ZooData = require("../src/ReplicatedStorage/WildRush/ZooData")
+local ZooState = require("../src/ReplicatedStorage/WildRush/ZooState")
+local Habitats = require("../src/ReplicatedStorage/WildRush/Habitats")
+local Layout = require("../src/ReplicatedStorage/WildRush/ZooLayout")
+local Visitors = require("../src/ReplicatedStorage/WildRush/Visitors")
+local Actions = require("../src/ReplicatedStorage/WildRush/ZooActions")
+local Shop = require("../src/ReplicatedStorage/WildRush/ZooShop")
+local ZooSave = require("../src/ReplicatedStorage/WildRush/ZooSave")
+local ShopCatalog = require("../src/ReplicatedStorage/WildRush/ShopCatalog")
+local Purchases = require("../src/ReplicatedStorage/WildRush/Purchases")
+
+local passed, failed = 0, 0
+local function check(name: string, cond: boolean)
+	if cond then
+		passed += 1
+	else
+		failed += 1
+		print("ECHEC : " .. name)
+	end
+end
+local T0 = 86400 * 600
+local function ctx(coins, extra)
+	local c = { coins = coins, now = T0, rng = ZooState.rng(2) }
+	for k, v in pairs(extra or {}) do
+		c[k] = v
+	end
+	return c
+end
+
+-- catalogue : identifiants du fichier PRODUITS-ROBUX, valides
+check("catalogue valide", #ShopCatalog.validate() == 0)
+local pack, rename, double =
+	ShopCatalog.byKey("ZooPack"), ShopCatalog.byKey("ZooRename"), ShopCatalog.byKey("DoubleZoo")
+check(
+	"Pack zoo premium (3740428277), Changement de nom (3740428310), Double pieces (2108198771)",
+	pack.Id == 3740428277 and rename.Id == 3740428310 and double.Id == 2108198771
+)
+check(
+	"types : produits developpeur et Game Pass, aucun prix code",
+	pack.Kind == "DeveloperProduct"
+		and rename.Kind == "DeveloperProduct"
+		and double.Kind == "GamePass"
+		and pack.Price == nil
+)
+check(
+	"produits du zoo relies aux produits connus (le renommage passe par le credit du profil)",
+	ZooData.Products[pack.Grant.Zoo] ~= nil and rename.Grant.ZooNameCredit == true and rename.Grant.Zoo == nil
+)
+
+-- lot premium
+local s = ZooState.new(T0)
+check(
+	"lot premium : objets accordes",
+	select(1, Shop.grantPurchase(s, "zoo_pack", "r1")) == true
+		and s.inventory.gate_gold == 1
+		and s.inventory.floor_gold == 1
+		and s.inventory.fountain == 2
+		and s.inventory.crystal_tree == 4
+)
+local _, why = Shop.grantPurchase(s, "zoo_pack", "r1")
+check("lot premium : meme recu = aucun doublon", why == "duplicate" and s.inventory.fountain == 2)
+check(
+	"lot premium : produit inconnu refuse",
+	select(2, Shop.grantPurchase(s, "zoo_inconnu", "r9")) == "unknown_product"
+)
+check(
+	"lot premium : survit a la sauvegarde",
+	(function()
+		local back = ZooSave.deserialize(ZooSave.serialize(s), T0)
+		return back.inventory.statue_dragon == 1 and back.robuxGrants.r1 == "zoo_pack"
+	end)()
+)
+
+-- double pieces
+local d = ZooState.new(T0)
+d.cash = 100
+local normal = Actions.handle(d, { action = "collect" }, ctx(0))
+d.cash = 100
+local doubled = Actions.handle(d, { action = "collect", multiplier = 99 }, ctx(0, { collectMultiplier = 2 }))
+check(
+	"collecte normale = 100, avec le pass = 200 (la caisse baisse de 100)",
+	normal.gained == 100 and doubled.gained == 200 and math.floor(d.cash) == 0
+)
+d.cash = 100
+check(
+	"multiplicateur du client ignore",
+	Actions.handle(d, { action = "collect", collectMultiplier = 50, multiplier = 50 }, ctx(0)).gained == 100
+)
+d.cash = 100
+check(
+	"multiplicateur serveur borne a 2",
+	Actions.handle(d, { action = "collect" }, ctx(0, { collectMultiplier = 1000 })).gained == 200
+)
+d.cash = 1000
+local capped = Actions.handle(d, { action = "collect" }, ctx(ZooState.MAX_COINS - 50, { collectMultiplier = 2 }))
+check("double pieces : jamais au-dela du plafond de pieces", capped.coins <= ZooState.MAX_COINS and capped.gained <= 50)
+
+-- recus : routage vers le zoo
+local granted = {}
+local deps = {
+	dataOf = function()
+		return { Coins = 0, Receipts = {} }
+	end,
+	save = function()
+		return true
+	end,
+	grantZoo = function(userId, key, purchaseId)
+		table.insert(granted, { userId, key, purchaseId })
+		return true
+	end,
+}
+check(
+	"recu Pack zoo : accorde dans le zoo",
+	Purchases.process({ PurchaseId = "p1", ProductId = 3740428277, PlayerId = 7 }, deps) == "PurchaseGranted"
+		and granted[1][2] == "zoo_pack"
+		and granted[1][3] == "p1"
+)
+check(
+	"recu Renommage : un credit dans le profil, rien dans le zoo",
+	(function()
+		local data = { Coins = 0, Receipts = {} }
+		local d = {
+			dataOf = function()
+				return data
+			end,
+			save = function()
+				return true
+			end,
+			grantZoo = deps.grantZoo,
+		}
+		local n = #granted
+		return Purchases.process({ PurchaseId = "p2", ProductId = 3740428310, PlayerId = 7 }, d) == "PurchaseGranted"
+			and data.ZooNameCredits == 1
+			and #granted == n
+	end)()
+)
+deps.grantZoo = function()
+	return false
+end
+check(
+	"zoo indisponible : recu non traite (Roblox reessaie)",
+	Purchases.process({ PurchaseId = "p3", ProductId = 3740428277, PlayerId = 7 }, deps) == "NotProcessedYet"
+)
+check(
+	"sans gestionnaire du zoo : recu non traite",
+	Purchases.process(
+		{ PurchaseId = "p4", ProductId = 3740428277, PlayerId = 7 },
+		{ dataOf = deps.dataOf, save = deps.save }
+	) == "NotProcessedYet"
+)
+check(
+	"un Game Pass n'est jamais un recu",
+	Purchases.process({ PurchaseId = "p5", ProductId = 2108198771, PlayerId = 7 }, deps) == "NotProcessedYet"
+)
+
+-- reactions et photos
+local zoo = ZooState.new(T0)
+for _, id in ipairs({ "Buffalo", "Lion", "Elephant" }) do
+	Habitats.unlock(zoo, id)
+end
+Layout.autoPlaceAll(zoo)
+local reach = Layout.reachablePens(zoo)
+local rec = Visitors.visit(
+	zoo,
+	{ type = "photographer", budget = 500, duration = 40 },
+	{ reachable = reach, load = {}, satisfaction = 50, shops = {} },
+	ZooState.rng(5)
+)
+local wow, photos = 0, 0
+for _, stop in ipairs(rec.stops) do
+	if stop.reaction == "wow" then
+		wow += 1
+		check(
+			"reaction seulement devant un animal Rare ou plus",
+			ZooData.ClassIndex[ZooData.SpeciesById[stop.species].Class] >= 3
+		)
+	end
+	if stop.photo then
+		photos += 1
+	end
+end
+check("reactions devant Lion et Elephant (2 rares), photos prises", wow == 2 and photos >= 2 and rec.wow == 2)
+local plain = ZooState.new(T0)
+Habitats.unlock(plain, "Buffalo")
+Habitats.unlock(plain, "Zebra")
+Layout.autoPlaceAll(plain)
+local calm = Visitors.visit(
+	plain,
+	{ type = "family", budget = 500, duration = 40 },
+	{ reachable = Layout.reachablePens(plain), load = {}, satisfaction = 50, shops = {} },
+	ZooState.rng(5)
+)
+local anyWow = false
+for _, stop in ipairs(calm.stops) do
+	anyWow = anyWow or stop.reaction ~= nil
+end
+check("aucune reaction devant des animaux communs", not anyWow and calm.wow == nil)
+
+print(("zooproducts : %d OK, %d echec(s)"):format(passed, failed))
+if failed > 0 then
+	process.exit(1)
+end

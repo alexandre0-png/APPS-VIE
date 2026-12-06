@@ -1425,6 +1425,10 @@ do
 					local p = Players:GetPlayerByUserId(userId)
 					return p and DataService.data(p) or nil
 				end,
+				grantZoo = function(userId, key, purchaseId)
+					local p = Players:GetPlayerByUserId(userId)
+					return p ~= nil and ZooService.grantPurchase(p, key, purchaseId) == true
+				end,
 				save = function(userId)
 					local p = Players:GetPlayerByUserId(userId)
 					return p ~= nil and DataService.save(p)
