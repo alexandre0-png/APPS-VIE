@@ -50,6 +50,8 @@ function ZooSave.serialize(state)
 		clean = state.clean,
 		reputation = state.reputation,
 		ticket = state.ticket,
+		name = state.name,
+		renamesUsed = state.renamesUsed,
 		lastTick = state.lastTick,
 		stats = ZooState.deepCopy(state.stats),
 		calendar = ZooState.deepCopy(state.calendar),
@@ -205,6 +207,8 @@ function ZooSave.deserialize(data, now)
 	state.clean = num(data.clean, 0, 1, 1)
 	state.reputation = num(data.reputation, 0, 100, 50)
 	state.ticket = int(data.ticket, ZooState.TICKET_MIN, ZooState.TICKET_MAX, ZooState.TICKET_DEFAULT)
+	state.name = Shop.validName(data.name) or ""
+	state.renamesUsed = int(data.renamesUsed, 0, 1e6, 0)
 	state.lastTick = math.min(num(data.lastTick, 0, 1e12, now), now) -- jamais dans le futur
 	loadStats(data.stats, state)
 
@@ -316,6 +320,10 @@ function ZooSave.merge(mine, storedData, now)
 		if merged.robuxGrants[receipt] == nil then
 			merged.robuxGrants[receipt] = key
 		end
+	end
+	merged.renamesUsed = math.max(merged.renamesUsed or 0, stored.renamesUsed or 0)
+	if merged.name == "" and stored.name ~= "" then
+		merged.name = stored.name
 	end
 	Shop.pruneReceipts(merged.robuxGrants, Shop.MAX_RECEIPTS)
 	-- historique : maximum par jour et par champ

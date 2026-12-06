@@ -66,6 +66,9 @@ function Shop.itemForProductKey(key)
 	if type(key) ~= "string" then
 		return nil
 	end
+	if ZooData.Products[key] then
+		return key -- produit compose (lot ou jeton) : pas un objet unique
+	end
 	for _, d in ipairs(ZooData.Decorations) do
 		if d.Robux and d.ProductKey == key then
 			return d.Id
@@ -89,6 +92,62 @@ function Shop.pruneReceipts(grants, max)
 	end
 end
 
+-- Jetons de renommage disponibles : recus de renommage confirmes moins renommages deja faits.
+function Shop.renameTokens(state)
+	local n = 0
+	for _, key in pairs(state.robuxGrants) do
+		if key == "zoo_rename" then
+			n += 1
+		end
+	end
+	return math.max(0, n - (state.renamesUsed or 0))
+end
+
+-- Nom valide : 3 a 24 caracteres, lettres (accents compris), chiffres, espace, tiret, apostrophe ; pas d'espaces en trop.
+function Shop.validName(name)
+	if type(name) ~= "string" then
+		return nil
+	end
+	local trimmed = name:gsub("^ +", ""):gsub(" +$", ""):gsub(" +", " ") -- seuls les espaces simples sont admis (retours a la ligne et tabulations refuses plus bas)
+	local length = utf8.len(trimmed)
+	if length == nil or length < ZooData.NameMinLength or length > ZooData.NameMaxLength then
+		return nil
+	end
+	for _, code in utf8.codes(trimmed) do
+		local ok = (code >= 48 and code <= 57)
+			or (code >= 65 and code <= 90)
+			or (code >= 97 and code <= 122)
+			or code == 32
+			or code == 45
+			or code == 39
+			or (code >= 192 and code <= 255 and code ~= 215 and code ~= 247)
+		if not ok then
+			return nil
+		end
+	end
+	return trimmed
+end
+
+-- Renomme le zoo en consommant un jeton. `filtered` : texte deja filtre par le serveur (TextService) ou nil si refuse.
+function Shop.rename(state, name, filter)
+	local clean = Shop.validName(name)
+	if clean == nil then
+		return false, "bad_name"
+	end
+	if Shop.renameTokens(state) < 1 then
+		return false, "no_rename_token"
+	end
+	if filter then
+		clean = filter(clean)
+		if clean == nil or Shop.validName(clean) == nil then
+			return false, "name_filtered"
+		end
+	end
+	state.name = clean
+	state.renamesUsed = (state.renamesUsed or 0) + 1
+	return true, nil
+end
+
 -- Attribue un achat Robux CONFIRME (recu valide cote serveur). Idempotent par identifiant de recu.
 -- Retourne ok, raison. Ne retire jamais de Robux : l'attribution est le seul effet.
 function Shop.grantPurchase(state, productKey, receiptId)
@@ -104,7 +163,14 @@ function Shop.grantPurchase(state, productKey, receiptId)
 	end
 	Shop.pruneReceipts(state.robuxGrants, Shop.MAX_RECEIPTS - 1) -- un achat confirme n'est jamais refuse : on oublie les plus anciens
 	state.robuxGrants[receiptId] = productKey
-	state.inventory[item] = math.min((state.inventory[item] or 0) + 1, ZooState.MAX_COUNT)
+	local product = ZooData.Products[productKey]
+	if product then
+		for id, n in pairs(product.Items or {}) do
+			state.inventory[id] = math.min((state.inventory[id] or 0) + n, ZooState.MAX_COUNT)
+		end
+	else
+		state.inventory[item] = math.min((state.inventory[item] or 0) + 1, ZooState.MAX_COUNT)
+	end
 	return true, nil
 end
 

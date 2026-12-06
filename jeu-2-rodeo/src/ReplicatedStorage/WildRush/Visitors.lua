@@ -147,7 +147,16 @@ function Visitors.visit(state, visitor, ctx, rng)
 			ctx.load[c.id] = (ctx.load[c.id] or 0) + 1
 			rec.stopRevenue += fee
 			clock += Visitors.STOP_MINUTES
-			table.insert(rec.stops, { species = c.id, fee = fee, at = clock })
+			-- reaction aux animaux rares (Rare et plus) ; les photographes prennent une photo (revenu de studio non requis)
+			local rare = ZooData.ClassIndex[ZooData.SpeciesById[c.id].Class] >= 3
+			local photo = vt.Id == "photographer" and (rare or rng() < 0.3)
+			table.insert(
+				rec.stops,
+				{ species = c.id, fee = fee, at = clock, reaction = rare and "wow" or nil, photo = photo or nil }
+			)
+			if rare then
+				rec.wow = (rec.wow or 0) + 1
+			end
 		end
 	end
 	-- boutiques
@@ -164,6 +173,7 @@ function Visitors.visit(state, visitor, ctx, rng)
 	rec.minutes = math.max(clock, 1)
 	-- satisfaction du visiteur : note du zoo +- bruit, malus (budget epuise, enclos pleins)
 	local sat = ctx.satisfaction + (rng() - 0.5) * 20
+	sat += math.min(8, 2 * (rec.wow or 0)) -- les animaux rares font plaisir (plafonne)
 	if rec.ranOut then
 		sat -= 8
 	end

@@ -421,4 +421,24 @@ for day = 1, ZooData.CalendarDays do
 end
 ZooData.CalendarSeconds = 30 * 86400
 
+-- Produits Robux du zoo (cles logiques, reliees aux identifiants Roblox par ShopCatalog : aucun identifiant ici).
+-- "zoo_pack" : lot d'objets premium (une fois par achat) ; "zoo_rename" : un changement de nom du zoo par achat.
+ZooData.Products = {
+	zoo_pack = {
+		Name = "Pack zoo premium",
+		Items = {
+			floor_gold = 1,
+			gate_gold = 1,
+			fountain = 2,
+			statue_dragon = 1,
+			crystal_tree = 4,
+			ice_arch = 2,
+			shop_photo = 1,
+		},
+	},
+	zoo_rename = { Name = "Changement de nom du zoo", RenameToken = true },
+}
+ZooData.NameMinLength = 3
+ZooData.NameMaxLength = 24
+
 return ZooData

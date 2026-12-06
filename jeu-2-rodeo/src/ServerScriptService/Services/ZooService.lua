@@ -21,6 +21,7 @@ local ZooActions = require(WildRush:WaitForChild("ZooActions"))
 local ZooSave = require(WildRush:WaitForChild("ZooSave"))
 local ZooShop = require(WildRush:WaitForChild("ZooShop"))
 local Hub = require(WildRush:WaitForChild("Hub"))
+local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 
@@ -78,6 +79,32 @@ local writer = {
 		end
 	end,
 }
+
+-- Game Pass « Double pièces du zoo » : possession verifiee par le serveur (jamais par le client). Sans identifiant ou en cas d'erreur : non.
+local function ownsDoubleZoo(player)
+	local product = ShopCatalog.byKey("DoubleZoo")
+	if product == nil or product.Id == nil then
+		return false
+	end
+	local ok, owns = pcall(function()
+		return game:GetService("MarketplaceService"):UserOwnsGamePassAsync(player.UserId, product.Id)
+	end)
+	return ok and owns == true
+end
+
+-- Nom filtre par TextService (obligatoire pour un texte visible par d'autres joueurs) ; refus si le filtre modifie le texte ou echoue.
+local function filterNameFor(player)
+	return function(name)
+		local ok, filtered = pcall(function()
+			local result = game:GetService("TextService"):FilterStringAsync(name, player.UserId)
+			return result:GetNonChatStringForBroadcastAsync()
+		end)
+		if ok and filtered == name then
+			return filtered
+		end
+		return nil
+	end
+end
 
 local function seedFor(player, rec)
 	rec.Counter += 1
@@ -154,6 +181,7 @@ function ZooService.attach(player)
 		warn("[WildRush] zoo illisible pour " .. player.Name .. " : " .. tostring(err))
 		return false
 	end
+	rec.DoubleZoo = ownsDoubleZoo(player)
 	rec.Loading = false
 	rec.Dirty = true
 	return true
@@ -256,7 +284,18 @@ function ZooService.handle(player, request)
 	local now = os.time()
 	local rng = ZooState.rng(seedFor(player, rec))
 	Visitors.advance(rec.State, now, rng) -- les revenus sont a jour avant toute action
-	local called, result = pcall(ZooActions.handle, rec.State, request, { coins = data.Coins, now = now, rng = rng })
+	local called, result = pcall(
+		ZooActions.handle,
+		rec.State,
+		request,
+		{
+			coins = data.Coins,
+			now = now,
+			rng = rng,
+			collectMultiplier = rec.DoubleZoo and 2 or 1,
+			filterName = filterNameFor(player),
+		}
+	)
 	if not called then
 		warn("[WildRush] erreur d'action du zoo : " .. tostring(result))
 		result = { ok = false, reason = "server_error", coins = data.Coins }
@@ -275,7 +314,7 @@ function ZooService.handle(player, request)
 			return { ok = false, reason = "left" } -- le joueur est parti pendant l'ecriture : plus de profil a crediter
 		end
 		if not saved then
-			rec.State.cash = math.min(rec.State.cash + result.gained, ZooState.MAX_CASH)
+			rec.State.cash = math.min(rec.State.cash + result.gained / (rec.DoubleZoo and 2 or 1), ZooState.MAX_CASH)
 			result = { ok = false, reason = "save_failed", coins = data.Coins }
 		end
 	end

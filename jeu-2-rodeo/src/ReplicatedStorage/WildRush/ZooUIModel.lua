@@ -54,6 +54,9 @@ Model.REASONS = {
 	already_bought = "Déjà acheté.",
 	save_unavailable = "Sauvegarde du zoo indisponible : actions désactivées.",
 	save_failed = "Sauvegarde impossible, réessaie dans un instant.",
+	bad_name = "Nom invalide (3 à 24 lettres, chiffres, espaces, tirets).",
+	no_rename_token = "Aucun changement de nom disponible (produit payant).",
+	name_filtered = "Ce nom a été refusé par le filtre.",
 	server_error = "Erreur du serveur, réessaie.",
 	left = "Joueur parti.",
 }
@@ -104,6 +107,8 @@ function Model.resultText(res)
 			return string.format("Achat effectué (-%s pièces)", Model.number(res.Cost or 0))
 		elseif res.Action == "clean" then
 			return "Zoo nettoyé !"
+		elseif res.Action == "rename" then
+			return "Zoo renommé !"
 		elseif res.Action == "calendarClaim" then
 			return "Décoration du jour obtenue !"
 		elseif res.Action == "place" then
@@ -145,6 +150,8 @@ function Model.menu(view)
 		Cash = math.floor(m.Cash or 0),
 		CanCollect = (m.Cash or 0) >= 1,
 		Ticket = view.Ticket or 0,
+		Name = (view.Name and view.Name ~= "") and view.Name or "Mon zoo",
+		RenameTokens = view.RenameTokens or 0,
 		CleanCost = view.CleanCost or 0,
 		CanClean = (view.Clean or 1) < 0.95,
 	}

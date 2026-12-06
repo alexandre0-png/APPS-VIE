@@ -57,3 +57,17 @@ Décisions de l'utilisateur : « fais tout, tu trouves la solution toi-même ».
 - D5. Zoo réactivé : visiteurs, habitats, revenus, satisfaction, personnalisation, calendrier 30 jours, sauvegarde.
 - D6. Robux : code d'achat préparé, aucun produit créé ni publié sans accord explicite (prix > 300 R$ compris).
 - D7. Publication : privée uniquement, sauf « publie en live » de l'utilisateur.
+
+## Verification point par point de la spec (parties 2 a 5) et ecarts restants (2026-12-06)
+Partie 2 : arrivee progressive, billet, allees, arrets, reaction aux animaux rares (« wow », bonus de satisfaction plafonne), photos des photographes, boutiques, depart, 5 types de visiteurs, duree selon l'attractivite, budget, preferences, satisfaction, revenus automatiques (billets + arrets + boutiques), menu complet, historique 7 et 30 jours : FAIT et teste.
+Ecarts : « attractions » et « services » payants (hors boutiques) n'existent pas encore comme source de revenu ; l'apparence des visiteurs et leur marche visible dependent du rendu client (non fait, les parcours d'exemple sont fournis par `Visitors.advance`).
+Partie 3 : structure commune, niveaux 1 a 5, bonus plafonne par groupe (jamais applique a un groupe sans rapport), apercu avant/apres, parametres par espece et par ile : FAIT. Ecart : les ameliorations « agrandir, interactif » ne sont que des decorations d'enclos (pas de redimensionnement d'enclos).
+Partie 4 : enclos et zoo personnalisables, 7 styles, panneaux, mode construction, sauvegarde automatique (60 s + a chaque encaissement ou depense) : FAIT. Ecart : 29 decorations seulement (a elargir par donnees), pas de decoration par les Robux hors lot premium.
+Partie 5 : calendrier de 30 jours renouvelable, objets conserves : FAIT. Ecart : les 2 offres Robux du calendrier (sol dore, entree doree) n'ont pas de produit propre ; elles sont accordees uniquement par le Pack zoo premium.
+
+## Produits Robux du zoo (identifiants branches, RIEN en vente)
+- Pack zoo premium (3740428277) : sol dore, entree doree, 2 fontaines, statue de dragon, 4 arbres de cristal, 2 arches de glace, studio photo.
+- Changement de nom du zoo (3740428310) : un jeton par achat ; nom valide (3 a 24 caracteres), filtre par TextService (refus si le filtre change le texte ou echoue), jetons = recus de renommage - renommages faits (jamais ressuscites par une fusion).
+- Double pieces du zoo (Game Pass 2108198771) : possession verifiee par le serveur a l'attache ; encaissement x2 (borne a 2), aucune verification cote client.
+- Les recus passent par `Purchases.process` : le zoo est ecrit AVANT de confirmer le recu ; idempotent par identifiant de recu.
+- Aucun produit n'est en vente. L'interface les signale « payant (Robux), pas encore en vente ».

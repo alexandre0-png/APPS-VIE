@@ -69,6 +69,7 @@ Actions.Known = {
 	"clean",
 	"calendarClaim",
 	"calendarBuy",
+	"rename",
 }
 
 local known = {}
@@ -91,8 +92,14 @@ function Actions.handle(state, req, ctx)
 		Calendar.renew(state, ctx.now)
 		return ok(coins, { summary = summary })
 	elseif a == "collect" then
-		local gained = Visitors.collect(state, ZooState.MAX_COINS - coins)
+		-- Game Pass « Double pièces du zoo » : le serveur fournit ctx.collectMultiplier (1 ou 2), jamais le client
+		local mult = ZooState.clamp(ZooState.isNumber(ctx.collectMultiplier) and ctx.collectMultiplier or 1, 1, 2)
+		local base = Visitors.collect(state, (ZooState.MAX_COINS - coins) / mult)
+		local gained = math.floor(base * mult)
 		return ok(coins + gained, { gained = gained })
+	elseif a == "rename" then
+		local good, reason = Shop.rename(state, req.name, ctx.filterName)
+		return good and ok(coins, { name = state.name }) or fail(reason, coins)
 	elseif a == "upgrade" then
 		local r = Habitats.upgrade(state, req.species, coins)
 		return r.ok and ok(r.coins, { level = r.level, cost = r.cost }) or fail(r.reason, coins)
@@ -178,6 +185,8 @@ function Actions.view(state, ctx)
 		Inventory = ZooState.deepCopy(state.inventory),
 		Calendar = Calendar.view(state, ctx.now),
 		Ticket = state.ticket,
+		Name = state.name,
+		RenameTokens = Shop.renameTokens(state),
 		Clean = state.clean,
 		CleanCost = Actions.cleanCost(state),
 		Accessibility = Layout.accessibility(state),
