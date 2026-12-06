@@ -21,6 +21,8 @@ ShopCatalog.Products = {
 	{ Key = "Coins10000", Kind = "DeveloperProduct", Name = "10 000 pièces", PriceHint = 299, Grant = { Coins = 10000 }, Id = 3740428289 },
 	{ Key = "Coins30000", Kind = "DeveloperProduct", Name = "30 000 pièces", PriceHint = 699, Grant = { Coins = 30000 }, Id = 3740428295 },
 	{ Key = "Revive", Kind = "DeveloperProduct", Name = "Revive", PriceHint = nil, Grant = { Revive = true }, Id = 3740428299 },
+	-- Credit de renommage du zoo : le nom est valide et applique cote serveur (ZooActions "rename"), jamais cru du client.
+	{ Key = "ZooRename", Kind = "DeveloperProduct", Name = "Changement de nom du zoo", PriceHint = 49, Grant = { ZooNameCredit = true }, Id = 3740428310 },
 }
 
 ShopCatalog.Kinds = { GamePass = true, DeveloperProduct = true }
@@ -38,6 +40,7 @@ local CATEGORY = {
 	CoinsStarter = "Packs", CoinsExplorer = "Packs",
 	Coins500 = "Pièces", Coins2500 = "Pièces", Coins10000 = "Pièces", Coins30000 = "Pièces",
 	Revive = "Objets cosmétiques",
+	ZooRename = "Objets cosmétiques",
 }
 -- Confirmation avant achat : obligatoire au-dessus de 100 R$ (decision de la gestion).
 ShopCatalog.CONFIRM_ABOVE = 100

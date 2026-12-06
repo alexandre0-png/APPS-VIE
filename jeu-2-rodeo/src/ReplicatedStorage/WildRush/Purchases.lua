@@ -42,13 +42,21 @@ end
 
 -- Ecrit la recompense et le recu dans le profil. Renvoie une fonction qui annule exactement cette ecriture.
 function Purchases.apply(data, receipt, decision)
-	local before = { Coins = data.Coins or 0, Receipts = copyList(data.Receipts or {}), Revives = data.Revives or 0 }
+	local before = {
+		Coins = data.Coins or 0,
+		Receipts = copyList(data.Receipts or {}),
+		Revives = data.Revives or 0,
+		ZooNameCredits = data.ZooNameCredits or 0,
+	}
 	local grant = decision.Grant or {}
 	if grant.Coins then
 		data.Coins = math.min((data.Coins or 0) + grant.Coins, Profile.MAX_COINS)
 	end
 	if grant.Revive then
 		data.Revives = math.min((data.Revives or 0) + 1, 1000)
+	end
+	if grant.ZooNameCredit then
+		data.ZooNameCredits = math.min((data.ZooNameCredits or 0) + 1, 1000)
 	end
 	data.Receipts = data.Receipts or {}
 	table.insert(data.Receipts, receipt.PurchaseId)
@@ -59,10 +67,13 @@ function Purchases.apply(data, receipt, decision)
 		data.Coins = before.Coins
 		data.Receipts = before.Receipts
 		data.Revives = before.Revives
+		data.ZooNameCredits = before.ZooNameCredits
 	end
 end
 
--- Traitement complet d'un recu. deps = { dataOf(userId) -> data|nil, save(userId) -> boolean }.
+-- Traitement complet d'un recu. deps = { dataOf(userId) -> data|nil, save(userId) -> boolean,
+-- onGranted(userId, decision)? }. onGranted est appele apres la sauvegarde reussie d'un NOUVEL accord (jamais sur un
+-- recu rejoue) ; une erreur dedans ne remet pas l'achat en cause (le credit est deja ecrit et sauvegarde).
 -- Renvoie "PurchaseGranted" ou "NotProcessedYet" (valeurs a mapper sur Enum.ProductPurchaseDecision cote serveur).
 function Purchases.process(receipt, deps)
 	local data = deps.dataOf(receipt.PlayerId)
@@ -84,6 +95,9 @@ function Purchases.process(receipt, deps)
 	if not deps.save(receipt.PlayerId) then
 		undo()
 		return "NotProcessedYet"
+	end
+	if deps.onGranted then
+		pcall(deps.onGranted, receipt.PlayerId, decision)
 	end
 	return "PurchaseGranted"
 end

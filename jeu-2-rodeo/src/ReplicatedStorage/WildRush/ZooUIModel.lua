@@ -56,7 +56,59 @@ Model.REASONS = {
 	save_failed = "Sauvegarde impossible, réessaie dans un instant.",
 	server_error = "Erreur du serveur, réessaie.",
 	left = "Joueur parti.",
+	bad_style = "Style inconnu.",
+	style_locked = "Style verrouillé : pose d'abord une décoration de ce style.",
+	name_invalid = "Nom invalide.",
+	name_length = "Le nom doit faire 1 à 20 caractères.",
+	name_chars = "Caractères autorisés : lettres, chiffres, espace, - ' . !",
+	name_banned = "Ce nom n'est pas autorisé.",
+	name_filtered = "Ce nom est refusé par le filtre de Roblox.",
+	name_filter_unavailable = "Filtre de texte indisponible : réessaie dans un instant.",
+	name_same = "C'est déjà le nom de ton zoo.",
+	name_not_paid = "Le changement de nom n'est pas débloqué.",
+	purchase_started = "Termine l'achat : le nom sera appliqué dès la confirmation.",
+	busy = "Une action est déjà en cours.",
 }
+
+Model.STYLE_NAMES = {
+	safari = "Safari",
+	tropical = "Tropical",
+	modern = "Moderne",
+	natural = "Naturel",
+	luxury = "Luxe",
+	fantasy = "Fantastique",
+	winter = "Hivernal",
+}
+
+function Model.styleName(id)
+	return Model.STYLE_NAMES[id] or tostring(id or "—")
+end
+
+-- Style suivant dans une liste (cyclique) ; nil s'il n'y a rien d'autre a choisir.
+function Model.nextStyle(list, current)
+	if type(list) ~= "table" or #list < 2 then
+		return nil
+	end
+	for i, s in ipairs(list) do
+		if s == current then
+			return list[i % #list + 1]
+		end
+	end
+	return list[1]
+end
+
+-- Identite du zoo : nom, credits de renommage, theme et theme suivant.
+function Model.identity(view)
+	local credits = math.floor(tonumber(view.NameCredits) or 0)
+	return {
+		Name = view.Name or "Mon zoo",
+		Credits = credits,
+		Theme = view.Theme or "safari",
+		ThemeName = Model.styleName(view.Theme or "safari"),
+		NextTheme = Model.nextStyle(view.Themes, view.Theme or "safari"),
+		Themes = view.Themes or { "safari" },
+	}
+end
 
 -- Nombre entier lisible : 12500 -> "12 500".
 function Model.number(n)
@@ -108,6 +160,10 @@ function Model.resultText(res)
 			return "Décoration du jour obtenue !"
 		elseif res.Action == "place" then
 			return "Objet posé"
+		elseif res.Action == "rename" then
+			return string.format("Zoo renommé : %s", tostring(res.Name or ""))
+		elseif res.Action == "setStyle" or res.Action == "setTheme" then
+			return "Style appliqué"
 		end
 		return "OK"
 	end
@@ -181,6 +237,9 @@ function Model.habitats(view, coins)
 				CanUpgrade = nextCost ~= nil and type(coins) == "number" and coins >= nextCost,
 				Decor = #(h.Decorations or {}),
 				Order = speciesOrder[id],
+				Style = h.Style or "safari",
+				StyleName = Model.styleName(h.Style or "safari"),
+				NextStyle = Model.nextStyle(h.Styles, h.Style or "safari"),
 			}
 			row.Summary = string.format(
 				"niv. %d (%s)  +%s/min  bonus rareté %s  capacité %d",

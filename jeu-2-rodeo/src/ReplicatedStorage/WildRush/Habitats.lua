@@ -229,6 +229,68 @@ function Habitats.removeDecor(state, id, index)
 	end
 	local decoId = table.remove(h.decor, index)
 	state.inventory[decoId] = math.min((state.inventory[decoId] or 0) + 1, ZooState.MAX_COUNT)
+	-- le style actif doit rester un style present dans l'enclos : sinon retour au dernier style restant (ou safari)
+	if not Habitats.styleAvailable(state, id, h.style) then
+		local last = h.decor[#h.decor] and ZooData.DecorationById[h.decor[#h.decor]]
+		h.style = last and last.Style or "safari"
+	end
+	return true, nil
+end
+
+-- Styles que l'enclos peut afficher : safari (de base) + chaque style d'une decoration posee dans l'enclos.
+-- Liste ordonnee comme ZooData.Styles. Un style premium ne s'obtient donc qu'en possedant une de ses decorations.
+function Habitats.styles(state, id)
+	local h = state.habitats[id]
+	local present = { safari = true }
+	if h then
+		for _, decoId in ipairs(h.decor) do
+			local d = ZooData.DecorationById[decoId]
+			if d and d.Style then
+				present[d.Style] = true
+			end
+		end
+	end
+	local out = {}
+	for _, style in ipairs(ZooData.Styles) do
+		if present[style] then
+			table.insert(out, style)
+		end
+	end
+	return out
+end
+
+function Habitats.styleAvailable(state, id, style)
+	for _, s in ipairs(Habitats.styles(state, id)) do
+		if s == style then
+			return true
+		end
+	end
+	return false
+end
+
+-- Choisit le style actif d'un enclos parmi les styles disponibles. Retourne ok, raison.
+function Habitats.setStyle(state, id, style)
+	if not Habitats.isKnown(id) then
+		return false, "unknown_species"
+	end
+	local h = state.habitats[id]
+	if h == nil then
+		return false, "locked"
+	end
+	if type(style) ~= "string" then
+		return false, "bad_style"
+	end
+	local known = false
+	for _, s in ipairs(ZooData.Styles) do
+		known = known or s == style
+	end
+	if not known then
+		return false, "bad_style"
+	end
+	if not Habitats.styleAvailable(state, id, style) then
+		return false, "style_locked"
+	end
+	h.style = style
 	return true, nil
 end
 

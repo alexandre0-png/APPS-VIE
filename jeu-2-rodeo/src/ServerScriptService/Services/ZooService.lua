@@ -7,6 +7,10 @@
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
+local okMarket, MarketplaceService = pcall(function()
+	return game:GetService("MarketplaceService")
+end)
 
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
@@ -20,6 +24,8 @@ local Visitors = require(WildRush:WaitForChild("Visitors"))
 local ZooActions = require(WildRush:WaitForChild("ZooActions"))
 local ZooSave = require(WildRush:WaitForChild("ZooSave"))
 local ZooShop = require(WildRush:WaitForChild("ZooShop"))
+local ZooName = require(WildRush:WaitForChild("ZooName"))
+local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 local Hub = require(WildRush:WaitForChild("Hub"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
@@ -189,7 +195,12 @@ function ZooService.view(player)
 	if not rec then
 		return nil
 	end
-	local view = ZooActions.view(rec.State, { now = os.time(), active = rec.Active })
+	local data = DataService.data(player)
+	local view = ZooActions.view(rec.State, {
+		now = os.time(),
+		active = rec.Active,
+		nameCredits = data and data.ZooNameCredits or 0,
+	})
 	view.Failed = rec.Failed
 	return view
 end
@@ -253,6 +264,9 @@ function ZooService.handle(player, request)
 		notify(player, "ZooResult", { Action = request.action, Ok = false, Reason = "save_unavailable" })
 		return { ok = false, reason = "save_unavailable" }
 	end
+	if request.action == "rename" then
+		return ZooService.rename(player, request.name)
+	end
 	local now = os.time()
 	local rng = ZooState.rng(seedFor(player, rec))
 	Visitors.advance(rec.State, now, rng) -- les revenus sont a jour avant toute action
@@ -307,6 +321,125 @@ function ZooService.handle(player, request)
 	})
 	ZooService.push(player)
 	return result
+end
+
+-- CHANGEMENT DE NOM DU ZOO ------------------------------------------------------------------------------
+-- Le nom n'est applique que contre un credit (ZooNameCredits, ecrit par Purchases sur recu confirme). Le client envoie
+-- seulement le texte voulu : le serveur valide (ZooName), filtre (TextService), consomme le credit et sauvegarde.
+local PENDING_SECONDS = 600
+
+local function renameReply(player, res)
+	notify(player, "ZooResult", { Action = "rename", Ok = res.ok, Reason = res.reason, Name = res.name })
+	ZooService.push(player)
+	return res
+end
+
+-- Filtre Roblox : un nom que le filtre modifie est refuse (jamais remplace par des #).
+local function passesTextFilter(player, name)
+	local called, filtered = pcall(function()
+		return TextService:FilterStringAsync(name, player.UserId):GetNonChatStringForBroadcastAsync()
+	end)
+	if not called then
+		return false, "name_filter_unavailable"
+	end
+	if filtered ~= name then
+		return false, "name_filtered"
+	end
+	return true, nil
+end
+
+local function applyName(player, rec, data, name)
+	if rec.Renaming then
+		return renameReply(player, { ok = false, reason = "busy" })
+	end
+	rec.Renaming = true
+	local passed, why = passesTextFilter(player, name)
+	if not passed then
+		rec.Renaming = false
+		return renameReply(player, { ok = false, reason = why })
+	end
+	local before = rec.State.name
+	local called, result = pcall(ZooActions.handle, rec.State, { action = "rename", name = name }, {
+		coins = data.Coins,
+		now = os.time(),
+		rng = ZooState.rng(seedFor(player, rec)),
+		nameCredits = data.ZooNameCredits,
+	})
+	if not called or not result.ok then
+		rec.Renaming = false
+		return renameReply(player, { ok = false, reason = called and result.reason or "server_error" })
+	end
+	data.ZooNameCredits = math.max((data.ZooNameCredits or 0) - 1, 0)
+	rec.Dirty = true
+	local waitUntil = os.clock() + 10
+	while rec.Saving and os.clock() < waitUntil do
+		task.wait(0.1) -- une sauvegarde automatique en cours ne doit pas faire echouer le renommage
+	end
+	if records[player] ~= rec then
+		rec.Renaming = false
+		return { ok = false, reason = "left" }
+	end
+	if not ZooService.save(player) then
+		rec.State.name = before -- non sauvegarde : on annule le nom ET le credit (rien n'est perdu)
+		data.ZooNameCredits = (data.ZooNameCredits or 0) + 1
+		rec.Dirty = true
+		rec.Renaming = false
+		return renameReply(player, { ok = false, reason = "save_failed" })
+	end
+	rec.Renaming = false
+	DataService.markDirty(player)
+	task.spawn(DataService.save, player) -- le credit consomme est ecrit au profil
+	return renameReply(player, { ok = true, name = result.name })
+end
+
+-- Demande du client : valide le texte, puis applique (credit disponible) ou ouvre l'achat (produit en vente).
+function ZooService.rename(player, rawName)
+	local rec = records[player]
+	local data = DataService.data(player)
+	if not rec or not data or rec.Failed or rec.Loading then
+		return { ok = false, reason = "save_unavailable" }
+	end
+	local valid, name = ZooName.validate(rawName)
+	if not valid then
+		return renameReply(player, { ok = false, reason = name })
+	end
+	if name == rec.State.name then
+		return renameReply(player, { ok = false, reason = "name_same" })
+	end
+	if (data.ZooNameCredits or 0) >= 1 then
+		return applyName(player, rec, data, name)
+	end
+	local product = ShopCatalog.byKey("ZooRename")
+	if not (ShopCatalog.ForSale and product and product.Id and okMarket and MarketplaceService) then
+		return renameReply(player, { ok = false, reason = "not_for_sale" }) -- aucun produit en vente : rien a acheter
+	end
+	local passed, why = passesTextFilter(player, name)
+	if not passed then
+		return renameReply(player, { ok = false, reason = why }) -- on ne fait jamais payer un nom qui sera refuse
+	end
+	rec.PendingName = { Name = name, At = os.clock() }
+	pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, player, product.Id)
+	return renameReply(player, { ok = false, reason = "purchase_started" })
+end
+
+-- Appele par le gestionnaire de recu APRES la sauvegarde du credit : applique tout de suite le nom attendu.
+function ZooService.onReceiptGranted(userId, decision)
+	if not (decision and decision.Grant and decision.Grant.ZooNameCredit) then
+		return
+	end
+	local player = Players:GetPlayerByUserId(userId)
+	local rec = player and records[player]
+	local data = player and DataService.data(player)
+	if not rec or not data or rec.Failed or rec.Loading then
+		return
+	end
+	local pending = rec.PendingName
+	rec.PendingName = nil
+	if pending and os.clock() - pending.At <= PENDING_SECONDS then
+		applyName(player, rec, data, pending.Name)
+	else
+		ZooService.push(player) -- le credit s'affiche : le joueur choisit son nom quand il veut
+	end
 end
 
 -- Achat Robux CONFIRME par le gestionnaire de recu (a brancher cote Studio : aucun identifiant ici). Retourne ok, raison.
