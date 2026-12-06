@@ -4,6 +4,7 @@
 local Skins = {}
 
 Skins.MAX_OWNED = 32
+Skins.MAX_EQUIPPED = 16
 
 -- Kind : "tier" (apparence applicable a toute espece), "boss" (apparence du Lion ancestral), "animal" (animal cosmetique exclusif).
 -- Species : espece sur laquelle le skin s'equipe ("*" = toutes). Un animal cosmetique n'est pas equipable (pas de modele).
@@ -116,6 +117,15 @@ function Skins.equip(equipped, owned, species, skinId)
 	local ok, reason = Skins.canEquip(owned, species, skinId)
 	if not ok then
 		return false, reason
+	end
+	if equipped[species] == nil then
+		local n = 0
+		for _ in pairs(equipped) do
+			n += 1
+		end
+		if n >= Skins.MAX_EQUIPPED then
+			return false, "trop d'especes equipees"
+		end
 	end
 	equipped[species] = skinId
 	return true, nil

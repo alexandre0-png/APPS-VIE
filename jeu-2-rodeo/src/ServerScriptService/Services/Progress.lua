@@ -330,7 +330,16 @@ end
 
 -- Equipement d'un skin POSSEDE (droit ecrit par ProcessReceipt). Le client n'envoie que (espece, identifiant) ;
 -- skinId = nil retire le skin. Renvoie (ok, raison).
+local lastEquip = setmetatable({}, { __mode = "k" })
 function Progress.equipSkin(player, species, skinId)
+	if not table.find(Variants.Species, species) then
+		return false, "espece inconnue"
+	end
+	local now = os.clock()
+	if lastEquip[player] and now - lastEquip[player] < 0.3 then
+		return false, "trop rapide"
+	end
+	lastEquip[player] = now
 	local data = DataService.data(player)
 	if not data then
 		return false, "profil absent"

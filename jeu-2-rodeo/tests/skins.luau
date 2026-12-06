@@ -151,6 +151,16 @@ check("equipement invalide purge apres reconnexion (droit absent)", (function()
 end)())
 check("equippedFor : nil si le droit manque", Skins.equippedFor({ Zebra = "gold" }, {}, "Zebra") == nil and Skins.equippedFor({ Zebra = "gold" }, { "gold" }, "Zebra").Id == "gold")
 
+check("equipement borne a 16 especes", (function()
+	local eq = {}
+	for i = 1, 16 do
+		eq["s" .. i] = "gold"
+	end
+	local ok = Skins.equip(eq, { "gold" }, "s17", "gold")
+	local ok2 = Skins.equip(eq, { "gold" }, "s1", "gold")
+	return ok == false and ok2 == true
+end)())
+
 print(string.format("skins : %d verifications, %d echec(s)", passed + failed, failed))
 if failed > 0 then
 	process.exit(1)
