@@ -84,7 +84,7 @@ local CONFIG = {
 			event = "boss",
 			target = 1,
 			reward = { coins = 300, gems = 2 },
-			label = "Vaincre le Buffle Alpha",
+			label = "Vaincre le Lion ancestral",
 		},
 		{
 			id = "p_rare",

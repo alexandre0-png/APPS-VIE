@@ -293,7 +293,7 @@ local function placeAtStart(run, anchored)
 end
 
 
--- BOSS : BUFFLE ALPHA (machine a etats pure : Boss ; ici affichage et effets serveur)
+-- BOSS : LION ANCESTRAL (machine a etats pure : Boss ; ici affichage et effets serveur)
 
 local BOSS_HEIGHT = 9 -- hauteur du boss (studs, DEFAUT a valider)
 local BOSS_ZONE_LENGTH = 90
@@ -349,7 +349,7 @@ local function bossParts(run)
 			model:ScaleTo(2.2)
 		end
 	end
-	model.Name = "BuffleAlpha"
+	model.Name = "LionAncestral"
 	run.BossModel = model
 	return folder
 end
