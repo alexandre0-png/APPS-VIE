@@ -16,6 +16,7 @@ local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Rules = require(WildRush:WaitForChild("Rules"))
 local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
+local ShopRotation = require(WildRush:WaitForChild("ShopRotation"))
 
 local MoveRemote = Remotes:WaitForChild("Move")
 local JumpRemote = Remotes:WaitForChild("Jump")
@@ -731,11 +732,31 @@ local function renderPanel()
 			end, true)
 		end
 		local row = #ShopCatalog.Categories
+		-- offres du jour : rotation 24 h, identique pour tous les joueurs ce jour-la
+		local owned = {}
+		for _, key in ipairs(lastProgress.OwnedPasses or {}) do
+			owned[key] = true
+		end
+		local nowSec = os.time()
+		local dayKey = ShopRotation.dayKey(nowSec)
+		local hoursLeft = math.ceil((ShopRotation.PERIOD - (nowSec % ShopRotation.PERIOD)) / 3600)
+		row += 1
+		addRow(row, "OFFRES DU JOUR (renouvellement dans " .. hoursLeft .. " h)")
+		for _, offer in ipairs(ShopRotation.pick(ShopCatalog.Products, dayKey, 3)) do
+			row += 1
+			addRow(row, offer.Name .. "  " .. tostring(offer.PriceHint or "—") .. " R$", "VOIR", function()
+				shopCategory = table.find(ShopCatalog.Categories, ShopCatalog.categoryOf(offer)) or shopCategory
+				renderPanel()
+			end, true)
+		end
 		for _, p in ipairs(ShopCatalog.Products) do
 			if ShopCatalog.categoryOf(p) == ShopCatalog.Categories[shopCategory] then
 				row += 1
 				local price = p.PriceHint and (tostring(p.PriceHint) .. " R$") or "—"
-				addRow(row, p.Name .. "  " .. price .. (p.Perks and ("  · " .. table.concat(p.Perks, ", ")) or ""), ShopCatalog.ForSale and "ACHETER" or "BIENTÔT", function()
+				if p.Kind == "GamePass" and owned[p.Key] then
+					price = "POSSÉDÉ"
+				end
+				addRow(row, p.Name .. "  " .. price .. (p.Perks and ("  · " .. table.concat(p.Perks, ", ")) or ""), (p.Kind == "GamePass" and owned[p.Key]) and "POSSÉDÉ" or (ShopCatalog.ForSale and "ACHETER" or "BIENTÔT"), function()
 					-- Confirmation obligatoire au-dessus de 100 R$ : second clic.
 					if ShopCatalog.needsConfirm(p) and armedShop ~= p.Key then
 						armedShop = p.Key
@@ -755,7 +776,7 @@ local function renderPanel()
 							MarketplaceService:PromptProductPurchase(player, p.Id)
 						end
 					end
-				end, ShopCatalog.ForSale and p.Id ~= nil)
+				end, ShopCatalog.ForSale and p.Id ~= nil and not (p.Kind == "GamePass" and owned[p.Key]))
 			end
 		end
 	elseif panelMode == "collection" then

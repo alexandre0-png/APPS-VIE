@@ -25,6 +25,7 @@ local Habitats = require(WildRush:WaitForChild("Habitats"))
 local Progress = {}
 
 local states = {} -- [player] = { Zoo, Missions, LastRequest }
+local ownedPassesOf = {}
 local notify = function() end
 
 local REQUEST_INTERVAL = 0.25
@@ -143,6 +144,7 @@ function Progress.view(player)
 		Coins = data.Coins,
 		Gems = data.Gems or 0,
 		Album = data.Album or {},
+		OwnedPasses = ownedPassesOf[player] or {},
 		Zoo = habitats,
 		Missions = Missions.view(st.Missions, t),
 		Variants = data.Variants,
@@ -445,6 +447,15 @@ function Progress.zoneReached(player, id)
 		table.insert(data.ZonesReached, id)
 		DataService.markDirty(player)
 	end
+end
+
+-- Game Passes possedes (verifies par le serveur) : cles ShopCatalog, envoyees au client dans la vue.
+function Progress.setOwnedPasses(player, keys)
+	ownedPassesOf[player] = keys or {}
+end
+
+function Progress.clearOwnedPasses(player)
+	ownedPassesOf[player] = nil
 end
 
 function Progress.addVisit(player)

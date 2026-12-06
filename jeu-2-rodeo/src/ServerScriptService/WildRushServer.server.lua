@@ -144,6 +144,11 @@ local function refreshPasses(player)
 		end
 	end
 	passesOf[player] = Entitlements.fromOwned(owned)
+	local keys = {}
+	for key in pairs(owned) do
+		table.insert(keys, key)
+	end
+	Progress.setOwnedPasses(player, keys)
 end
 local usedSlots = {} -- [index] = true
 
@@ -1267,6 +1272,7 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	passesOf[player] = nil
+	Progress.clearOwnedPasses(player)
 	local run = runs[player]
 	if run then
 		endRun(run, "Left")
