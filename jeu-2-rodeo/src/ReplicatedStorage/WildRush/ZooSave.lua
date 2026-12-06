@@ -2,7 +2,7 @@
 -- caisse, proprete, reputation, revenus et historique des visiteurs, calendrier de 30 jours, achats Robux confirmes.
 -- Rien n'est cru : chaque champ est revalide au chargement (especes, objets, collisions, bornes, nombres finis).
 -- Version superieure a la notre : copie intacte, a ne jamais reecrire (canSave).
-local ZooData, ZooState, Habitats, Layout, ZooStats, Shop
+local ZooData, ZooState, Habitats, Layout, ZooStats, Shop, ZooName
 if script and script.Parent then
 	ZooData = require(script.Parent:WaitForChild("ZooData"))
 	ZooState = require(script.Parent:WaitForChild("ZooState"))
@@ -10,6 +10,7 @@ if script and script.Parent then
 	Layout = require(script.Parent:WaitForChild("ZooLayout"))
 	ZooStats = require(script.Parent:WaitForChild("ZooStats"))
 	Shop = require(script.Parent:WaitForChild("ZooShop"))
+	ZooName = require(script.Parent:WaitForChild("ZooName"))
 else
 	ZooData = require("./ZooData")
 	ZooState = require("./ZooState")
@@ -17,6 +18,7 @@ else
 	Layout = require("./ZooLayout")
 	ZooStats = require("./ZooStats")
 	Shop = require("./ZooShop")
+	ZooName = require("./ZooName")
 end
 
 local ZooSave = {}
@@ -43,6 +45,8 @@ end
 function ZooSave.serialize(state)
 	local out = {
 		version = ZooSave.VERSION,
+		name = state.name,
+		theme = state.theme,
 		habitats = {},
 		layout = { nextUid = state.layout.nextUid, items = {} },
 		inventory = {},
@@ -51,8 +55,6 @@ function ZooSave.serialize(state)
 		reputation = state.reputation,
 		ticket = state.ticket,
 		name = state.name,
-		renamesBought = state.renamesBought,
-		renamesUsed = state.renamesUsed,
 		lastTick = state.lastTick,
 		stats = ZooState.deepCopy(state.stats),
 		calendar = ZooState.deepCopy(state.calendar),
@@ -204,13 +206,26 @@ function ZooSave.deserialize(data, now)
 		math.max(state.layout.nextUid, int(type(data.layout) == "table" and data.layout.nextUid or 1, 1, 1e9, 1))
 	Layout.ensureDefault(state)
 
+	-- nom : revalide au chargement (un nom invalide ou absent redevient le nom par defaut) ; theme : style connu seulement
+	local nameOk, canonical = ZooName.validate(data.name)
+	state.name = nameOk and canonical or ZooState.DEFAULT_NAME
+	state.theme = "safari"
+	for _, style in ipairs(ZooData.Styles) do
+		if data.theme == style then
+			state.theme = style
+		end
+	end
+	-- coherence : un style actif doit etre disponible (objet rejete au chargement, sauvegarde modifiee)
+	Layout.fixTheme(state)
+	for id, h in pairs(state.habitats) do
+		if not Habitats.styleAvailable(state, id, h.style) then
+			h.style = "safari"
+		end
+	end
 	state.cash = num(data.cash, 0, ZooState.MAX_CASH, 0)
 	state.clean = num(data.clean, 0, 1, 1)
 	state.reputation = num(data.reputation, 0, 100, 50)
 	state.ticket = int(data.ticket, ZooState.TICKET_MIN, ZooState.TICKET_MAX, ZooState.TICKET_DEFAULT)
-	state.name = Shop.validName(data.name) or ""
-	state.renamesUsed = int(data.renamesUsed, 0, 1e6, 0)
-	state.renamesBought = int(data.renamesBought, 0, 1e6, 0)
 	state.lastTick = math.min(num(data.lastTick, 0, 1e12, now), now) -- jamais dans le futur
 	loadStats(data.stats, state)
 
@@ -240,14 +255,6 @@ function ZooSave.deserialize(data, now)
 		end
 		Shop.pruneReceipts(state.robuxGrants, Shop.MAX_RECEIPTS) -- plafond deterministe (pas l'ordre aleatoire de pairs)
 	end
-	-- migration : anciennes sauvegardes sans compteur -> compter les recus de renommage deja accordes
-	local counted = 0
-	for _, key in pairs(state.robuxGrants) do
-		if key == "zoo_rename" then
-			counted += 1
-		end
-	end
-	state.renamesBought = math.max(state.renamesBought, counted)
 	return state, status
 end
 
@@ -330,11 +337,6 @@ function ZooSave.merge(mine, storedData, now)
 		if merged.robuxGrants[receipt] == nil then
 			merged.robuxGrants[receipt] = key
 		end
-	end
-	merged.renamesUsed = math.max(merged.renamesUsed or 0, stored.renamesUsed or 0)
-	merged.renamesBought = math.max(merged.renamesBought or 0, stored.renamesBought or 0)
-	if merged.name == "" and stored.name ~= "" then
-		merged.name = stored.name
 	end
 	Shop.pruneReceipts(merged.robuxGrants, Shop.MAX_RECEIPTS)
 	-- historique : maximum par jour et par champ

@@ -340,8 +340,37 @@ end
 
 function ZooUI:RenderMenu()
 	local m = Model.menu(self.view)
-	self.title.Text = string.upper(m.Name)
+	local id = Model.identity(self.view)
 	local order = 0
+	-- identite : nom (saisie + renommage valide cote serveur) et theme general
+	order += 1
+	local nameRow = self:Row(order, "Nom : " .. id.Name .. string.format("   (crédits : %d)", id.Credits), nil, 56)
+	local box = Instance.new("TextBox")
+	box.Name = "NameBox"
+	box.Position = UDim2.new(0.5, 0, 0.12, 0)
+	box.Size = UDim2.new(0.28, 0, 0.76, 0)
+	box.PlaceholderText = "Nouveau nom (1-20)"
+	box.Text = ""
+	box.ClearTextOnFocus = false
+	box.TextScaled = true
+	box.Font = Enum.Font.Gotham
+	box.TextColor3 = Color3.new(1, 1, 1)
+	box.BackgroundColor3 = BG
+	box.Parent = nameRow
+	round(box, 8)
+	button(nameRow, "RENOMMER", UDim2.new(0.8, 0, 0.12, 0), UDim2.new(0.18, 0, 0.76, 0), GREEN, true, function()
+		self:Send({ action = "rename", name = box.Text })
+	end)
+	order += 1
+	self:Row(order, "Style du zoo : " .. id.ThemeName, {
+		{
+			text = "CHANGER",
+			enabled = id.NextTheme ~= nil,
+			onClick = function()
+				self:Send({ action = "setTheme", style = id.NextTheme })
+			end,
+		},
+	}, 44)
 	for _, line in ipairs(m.Lines) do
 		order += 1
 		self:Row(order, string.format("%s : %s", line[1], line[2]), nil, 40)
@@ -394,36 +423,6 @@ function ZooUI:RenderMenu()
 		},
 	})
 	order += 1
-	self:Row(
-		order,
-		string.format("Nom du zoo : %s  —  changements disponibles : %d", m.Name, m.RenameTokens),
-		nil,
-		48
-	)
-	if m.RenameTokens > 0 then
-		order += 1
-		local row = self:Row(order, "Nouveau nom (3 à 24 caractères) :", nil, 56)
-		local box = Instance.new("TextBox")
-		box.Name = "NameBox"
-		box.Position = UDim2.new(0.5, 0, 0.12, 0)
-		box.Size = UDim2.new(0.28, 0, 0.76, 0)
-		box.PlaceholderText = "Nom du zoo"
-		box.Text = ""
-		box.ClearTextOnFocus = false
-		box.TextScaled = true
-		box.Font = Enum.Font.Gotham
-		box.BackgroundColor3 = Color3.fromRGB(70, 78, 70)
-		box.TextColor3 = Color3.new(1, 1, 1)
-		box.Parent = row
-		round(box, 8)
-		button(row, "RENOMMER", UDim2.new(0.8, 0, 0.12, 0), UDim2.new(0.18, 0, 0.76, 0), GREEN, true, function()
-			self:Send({ action = "rename", name = box.Text })
-		end)
-	else
-		order += 1
-		self:Row(order, "Changer le nom : produit payant (Robux), pas encore en vente.", nil, 44)
-	end
-	order += 1
 	self:Row(order, string.format("Nettoyer le zoo (%s pièces)", Model.number(m.CleanCost)), {
 		{
 			text = "NETTOYER",
@@ -445,7 +444,7 @@ function ZooUI:RenderHabitats()
 		return
 	end
 	for i, h in ipairs(rows) do
-		local text = string.format("%s  —  %s", h.Name, h.Summary)
+		local text = string.format("%s  —  %s\nStyle : %s", h.Name, h.Summary, h.StyleName)
 		if h.Upgrade then
 			text ..= "\n" .. h.Upgrade
 		end
@@ -453,6 +452,13 @@ function ZooUI:RenderHabitats()
 			text ..= "\n⚠ " .. h.Warning
 		end
 		local buttons = {
+			{
+				text = "STYLE",
+				enabled = h.NextStyle ~= nil,
+				onClick = function()
+					self:Send({ action = "setStyle", species = h.Id, style = h.NextStyle })
+				end,
+			},
 			{
 				text = "DÉCORER",
 				enabled = true,

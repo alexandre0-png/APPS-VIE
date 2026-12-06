@@ -40,6 +40,10 @@ function SaveMerge.merge(Profile, mine, stored)
 	snapshot.HubZones = union(Profile, snapshot.HubZones, current.HubZones or {}, 16)
 	snapshot.Visits = math.max(snapshot.Visits or 0, current.Visits or 0)
 	snapshot.Bosses = math.max(snapshot.Bosses or 0, current.Bosses or 0)
+	-- Lion ancestral : jungle, trophees et animaux exclusifs ne reculent jamais (union, drapeau par OU).
+	snapshot.JungleUnlocked = snapshot.JungleUnlocked == true or current.JungleUnlocked == true
+	snapshot.Trophies = union(Profile, snapshot.Trophies or {}, current.Trophies or {}, 32)
+	snapshot.ExclusiveAnimals = union(Profile, snapshot.ExclusiveAnimals or {}, current.ExclusiveAnimals or {}, 32)
 	snapshot.Explorations = math.max(snapshot.Explorations or 0, current.Explorations or 0)
 	snapshot.Captures = math.max(snapshot.Captures or 0, current.Captures or 0)
 	snapshot.BestRides = math.max(snapshot.BestRides or 0, current.BestRides or 0)
@@ -67,8 +71,16 @@ function SaveMerge.merge(Profile, mine, stored)
 	end
 	snapshot.Album = album
 	snapshot.Receipts = union(Profile, snapshot.Receipts or {}, current.Receipts or {}, 1000)
-	-- Credits de resurrection : le serveur courant fait foi (une consommation ne doit pas etre annulee par la fusion).
-	snapshot.Revives = current.Revives or 0
+	-- Droits cosmetiques achetes : jamais perdus (union). L'equipement de la session courante fait foi, completé par le stocke.
+	snapshot.Skins = union(Profile, snapshot.Skins or {}, current.Skins or {}, 32)
+	snapshot.EquippedSkins = snapshot.EquippedSkins or {}
+	for species, id in pairs(current.EquippedSkins or {}) do
+		if snapshot.EquippedSkins[species] == nil then
+			snapshot.EquippedSkins[species] = id
+		end
+	end
+	-- Credits (Revives, ZooNameCredits) : la SESSION fait foi, on garde la valeur de `mine` telle quelle (un credit achete
+	-- n'est pas ecrase par l'ancienne valeur stockee, un credit consomme n'est pas ressuscite).
 	snapshot.RunMissions = snapshot.RunMissions or {}
 	for id, n in pairs(current.RunMissions or {}) do
 		snapshot.RunMissions[id] = math.max(snapshot.RunMissions[id] or 0, n)

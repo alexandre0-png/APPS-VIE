@@ -2,7 +2,7 @@
 -- Le client envoie une table { action = "...", ... } : seuls des identifiants, des cases et des choix y sont lus.
 -- Montants, temps, niveaux et prix envoyes par le client sont ignores. Le serveur fournit ctx = { coins, now, rng }
 -- et applique ensuite le resultat (nouveau solde, pieces gagnees). Retour : { ok, reason, coins, gained?, data? }.
-local ZooData, ZooState, Habitats, Layout, Visitors, Calendar, Shop, ZooStats
+local ZooData, ZooState, Habitats, Layout, Visitors, Calendar, Shop, ZooStats, ZooName
 if script and script.Parent then
 	ZooData = require(script.Parent:WaitForChild("ZooData"))
 	ZooState = require(script.Parent:WaitForChild("ZooState"))
@@ -12,6 +12,7 @@ if script and script.Parent then
 	Calendar = require(script.Parent:WaitForChild("ZooCalendar"))
 	Shop = require(script.Parent:WaitForChild("ZooShop"))
 	ZooStats = require(script.Parent:WaitForChild("ZooStats"))
+	ZooName = require(script.Parent:WaitForChild("ZooName"))
 else
 	ZooData = require("./ZooData")
 	ZooState = require("./ZooState")
@@ -21,6 +22,7 @@ else
 	Calendar = require("./ZooCalendar")
 	Shop = require("./ZooShop")
 	ZooStats = require("./ZooStats")
+	ZooName = require("./ZooName")
 end
 
 local Actions = {}
@@ -69,6 +71,8 @@ Actions.Known = {
 	"clean",
 	"calendarClaim",
 	"calendarBuy",
+	"setStyle",
+	"setTheme",
 	"rename",
 }
 
@@ -97,9 +101,6 @@ function Actions.handle(state, req, ctx)
 		local base = Visitors.collect(state, (ZooState.MAX_COINS - coins) / mult)
 		local gained = math.floor(base * mult)
 		return ok(coins + gained, { gained = gained })
-	elseif a == "rename" then
-		local good, reason = Shop.rename(state, req.name, ctx.filterName)
-		return good and ok(coins, { name = state.name }) or fail(reason, coins)
 	elseif a == "upgrade" then
 		local r = Habitats.upgrade(state, req.species, coins)
 		return r.ok and ok(r.coins, { level = r.level, cost = r.cost }) or fail(r.reason, coins)
@@ -150,6 +151,27 @@ function Actions.handle(state, req, ctx)
 		end
 		state.clean = 1
 		return ok(coins - cost, { cost = cost })
+	elseif a == "setStyle" then
+		local good, reason = Habitats.setStyle(state, req.species, req.style)
+		return good and ok(coins) or fail(reason, coins)
+	elseif a == "setTheme" then
+		local good, reason = Layout.setTheme(state, req.style)
+		return good and ok(coins) or fail(reason, coins)
+	elseif a == "rename" then
+		-- Le nom ne change qu'en consommant un credit de renommage (ctx.nameCredits), accorde par un achat confirme.
+		-- Le serveur retire le credit du profil seulement si ok ; aucun prix ni credit ne vient du client.
+		local valid, name = ZooName.validate(req.name)
+		if not valid then
+			return fail(name, coins)
+		end
+		if not ZooState.isNumber(ctx.nameCredits) or ctx.nameCredits < 1 then
+			return fail("name_not_paid", coins)
+		end
+		if name == state.name then
+			return fail("name_same", coins) -- aucun credit gaspille pour le meme nom
+		end
+		state.name = name
+		return ok(coins, { name = name, nameCreditUsed = true })
 	elseif a == "calendarClaim" then
 		local good, reason = Calendar.claim(state, req.day, ctx.now)
 		return good and ok(coins) or fail(reason, coins)
@@ -169,6 +191,7 @@ function Actions.view(state, ctx)
 		d.Reachable = reachable[id] == true
 		d.Placed = Layout.penOf(state, id) ~= nil
 		d.Preview = Habitats.preview(id, h.level)
+		d.Styles = Habitats.styles(state, id)
 		habitats[id] = d
 	end
 	local items = {}
@@ -184,9 +207,11 @@ function Actions.view(state, ctx)
 		Layout = { Size = Layout.gridSize(state), Items = items },
 		Inventory = ZooState.deepCopy(state.inventory),
 		Calendar = Calendar.view(state, ctx.now),
-		Ticket = state.ticket,
 		Name = state.name,
-		RenameTokens = Shop.renameTokens(state),
+		Theme = state.theme,
+		Themes = Layout.themes(state),
+		NameCredits = ZooState.isNumber(ctx.nameCredits) and ctx.nameCredits or 0,
+		Ticket = state.ticket,
 		Clean = state.clean,
 		CleanCost = Actions.cleanCost(state),
 		Accessibility = Layout.accessibility(state),

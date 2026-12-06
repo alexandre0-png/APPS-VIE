@@ -349,6 +349,16 @@ services = {
 		rawset(t, "_ext", { LoadAsset = function() error("assets indisponibles dans le faux runtime") end })
 		return t
 	end)(),
+	TextService = (function()
+		local t = Inst.new("TextService")
+		-- filtre factice : laisse passer le texte tel quel
+		rawset(t, "_ext", {
+			FilterStringAsync = function(_, text)
+				return { GetNonChatStringForBroadcastAsync = function() return text end }
+			end,
+		})
+		return t
+	end)(),
 	TweenService = (function()
 		local t = Inst.new("TweenService")
 		rawset(t, "_ext", { Create = function() return { Play = function() end } end })
@@ -967,21 +977,32 @@ check("deconnexion en course : pas d'erreur", (function()
 	return true
 end)())
 
--- SCENARIO 6b : combat contre le Lion ancestral ---------------------------------------------------------------------
+-- SCENARIO 6b : combat contre le Lion ancestral (3 phases) -----------------------------------------------------------
 
-local function unlockBoss(userId)
+local LionBossModule = fakeRequire(WildRushFolder:FindFirstChild("LionBoss"))
+local SAVANNA_TEN = { "Buffalo", "Zebra", "Elephant", "Giraffe", "Lion", "Ostrich", "Vulture", "Leopard", "Hyena", "Cheetah" }
+
+-- profil dont le niveau 5 de la savane est rempli HORS boss (le boss est la derniere condition du niveau)
+local function unlockBoss(userId, extra)
 	dsData["WildRush_PlayerData_V2"] = dsData["WildRush_PlayerData_V2"] or {}
-	dsData["WildRush_PlayerData_V2"]["Player_" .. userId] = {
+	local profile = {
 		Version = 2,
 		Coins = 0,
-		Discovered = { "Buffalo" },
+		Discovered = { table.unpack(SAVANNA_TEN) },
+		CapturedSpecies = { table.unpack(SAVANNA_TEN) },
+		Explorations = 10,
+		RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 },
 		BestDistance = 0,
 		ZoneUnlocked = { "Savanna" },
-		Variants = { "Buffalo_Base", "Buffalo_Cendre", "Buffalo_Roux", "Buffalo_Dore", "Buffalo_Nocturne", "Buffalo_Sable", "Buffalo_Braise" },
+		Variants = { "Buffalo_Base" },
 	}
+	for k, v in pairs(extra or {}) do
+		profile[k] = v
+	end
+	dsData["WildRush_PlayerData_V2"]["Player_" .. userId] = profile
 end
 
--- sans les 6 variantes : la mission boss est refusee (course normale, aucun boss)
+-- niveau 5 non rempli : la mission boss est refusee (course normale, aucun boss)
 do
 	GameConfigModule.Boss.MissionDistance = 100
 	local locked = join(4999, "Locked")
@@ -994,8 +1015,23 @@ do
 	check("mission boss verrouillee : aucun boss", #events(locked, "Boss") == 0)
 end
 
+-- combat de reference : le bot garde le buffle (categorie Steady) ; les epreuves du test demandent Steady pour que le bot
+-- gagne sans changer de monture (les vraies categories Heavy / High / Swift sont testees dans tests/lionboss.luau).
 GameConfigModule.Boss.MissionDistance = 100
-GameConfigModule.Boss.Waves = 4 -- combat raccourci (le cycle a 8 vagues est teste dans tests/boss.luau)
+local realPhases = {}
+for i, phase in ipairs(LionBossModule.CONFIG.Phases) do
+	realPhases[i] = { Hp = phase.Hp, Steps = {} }
+	phase.Hp = 1
+	for j, spec in ipairs(phase.Pattern) do
+		if spec.Kind == "trial" then
+			realPhases[i].Steps[j] = spec.Steps
+			spec.Steps = { "Steady" }
+			spec.StepTime = 1.5
+		else
+			spec.Telegraph = spec.Telegraph + 0.9 -- laisse le bot (deplacement lateral limite) esquiver les couloirs
+		end
+	end
+end
 local dan
 local attempts = 0
 repeat
@@ -1005,7 +1041,7 @@ repeat
 	advance(1.5)
 	fire(RunRemote, dan, "Boss")
 	advance(0.1)
-	bot(dan, 120, true)
+	bot(dan, 160, true)
 	local won = false
 	for _, e in ipairs(events(dan, "Boss")) do
 		won = won or e[3].Phase == "Defeated"
@@ -1016,12 +1052,20 @@ repeat
 until attempts >= 10
 print("  boss : victoire apres " .. attempts .. " joueur(s)-bot")
 local bossMsgs = events(dan, "Boss")
-local phases = {}
+local phases, stages, defeated = {}, {}, nil
 for _, e in ipairs(bossMsgs) do
 	phases[e[3].Phase] = (phases[e[3].Phase] or 0) + 1
+	if e[3].Phase == "Stage" then
+		table.insert(stages, e[3].Stage)
+	elseif e[3].Phase == "Defeated" then
+		defeated = e[3]
+	end
 end
 check("boss : annonce Start", (phases.Start or 0) >= 1)
 check("boss : charges annoncees puis executees", (phases.Telegraph or 0) >= 1 and (phases.Charge or 0) >= 1)
+check("boss : epreuves de monture annoncees puis resolues", (phases.Trial or 0) >= 1 and (phases.TrialResult or 0) >= 1 and (phases.Damage or 0) >= 1)
+check("boss : trois phases dans l'ordre", table.concat(stages, ",") == "1,2,3")
+check("boss : pauses entre les phases", (phases.PhaseBreak or 0) == 2)
 check("boss : le bot a survecu et vaincu le Lion ancestral", (phases.Defeated or 0) >= 1)
 local ended = events(dan, "RunEnded")
 if (phases.Defeated or 0) == 0 and #ended > 0 then
@@ -1037,6 +1081,11 @@ if (phases.Defeated or 0) >= 1 then
 		end
 	end
 	check("boss : mission p_boss terminee", mission ~= nil and mission.status ~= "active")
+	check("boss : premiere victoire annoncee avec ses recompenses", defeated.Rewards ~= nil and defeated.Rewards.First == true and defeated.Rewards.JungleUnlocked == true and defeated.Rewards.Animal == "LionAncestral" and defeated.Rewards.Trophy == "LionAncestral")
+	check("boss : pieces versees (base + premiere victoire)", defeated.Reward == GameConfigModule.Boss.Reward + LionBossModule.REWARD.FirstBonus and defeated.Coins >= defeated.Reward)
+	check("boss : vue de progression = jungle, trophee, animal exclusif", v ~= nil and v.JungleUnlocked == true and v.Trophies[1] == "LionAncestral" and v.ExclusiveAnimals[1] == "LionAncestral")
+	local stored = dsData["WildRush_PlayerData_V2"]["Player_" .. (5005 + attempts)]
+	check("boss : victoire ecrite dans la sauvegarde (jungle definitive)", stored ~= nil and stored.JungleUnlocked == true and stored.Trophies ~= nil and stored.Trophies[1] == "LionAncestral" and (stored.Bosses or 0) >= 1)
 end
 check("boss : aucune erreur serveur", (function()
 	for _, w in ipairs(warnings) do
@@ -1046,6 +1095,36 @@ check("boss : aucune erreur serveur", (function()
 	end
 	return true
 end)())
+
+-- vraies epreuves : le bot garde le buffle (Steady) alors que l'epreuve de la phase 1 demande Heavy -> il est blesse puis tombe
+for i, phase in ipairs(LionBossModule.CONFIG.Phases) do
+	phase.Hp = realPhases[i].Hp
+	for j, steps in pairs(realPhases[i].Steps) do
+		phase.Pattern[j].Steps = steps
+		phase.Pattern[j].StepTime = 1.5
+	end
+end
+do
+	unlockBoss(6101)
+	local gus = join(6101, "Gus")
+	advance(1.5)
+	fire(RunRemote, gus, "Boss")
+	advance(0.1)
+	bot(gus, 160, true)
+	local sawTrial, sawFail, sawWound, sawDefeat = false, false, false, false
+	for _, e in ipairs(events(gus, "Boss")) do
+		sawTrial = sawTrial or (e[3].Phase == "Trial" and e[3].Need == "Heavy")
+		sawFail = sawFail or (e[3].Phase == "TrialResult" and e[3].Ok == false)
+		sawWound = sawWound or e[3].Phase == "Wound"
+		sawDefeat = sawDefeat or e[3].Phase == "Defeated"
+	end
+	check("boss reel : la phase 1 demande une monture lourde", sawTrial)
+	check("boss reel : mauvaise monture = echec et blessure", sawFail and sawWound)
+	check("boss reel : un buffle ne vainc pas le boss", not sawDefeat)
+	check("boss reel : la course se termine par la defaite", #events(gus, "RunEnded") >= 1)
+	local stored = dsData["WildRush_PlayerData_V2"]["Player_6101"]
+	check("boss reel : defaite = jungle toujours fermee", stored == nil or stored.JungleUnlocked ~= true)
+end
 -- un joueur immobile se fait ecraser (la charge touche, un saut n'esquive pas)
 unlockBoss(6006)
 local fay = join(6006, "Fay")
@@ -1055,6 +1134,18 @@ advance(60)
 local fayEnd = events(fay, "RunEnded")
 check("boss : un joueur immobile termine sa course", #fayEnd >= 1)
 GameConfigModule.Boss.MissionDistance = 500
+
+-- jungle fermee tant que le boss n'est pas vaincu : aucun message de zone « Jungle » pour le premier bot
+do
+	local sawJungle = false
+	for _, e in ipairs(events(alice, "Zone")) do
+		sawJungle = sawJungle or tostring(e[3]):find("Jungle") ~= nil
+	end
+	for _, e in ipairs(events(alice, "TrackZone")) do
+		sawJungle = sawJungle or tostring(e[3] and e[3].Name or ""):find("Jungle") ~= nil
+	end
+	check("jungle fermee : aucune zone jungle annoncee avant la victoire", not sawJungle)
+end
 
 -- SCENARIO 8 : le client (interface) rejoue les messages serveur et ouvre les panneaux -------------------------------
 
@@ -1351,7 +1442,7 @@ do
 				return false
 			end
 			UpdateRemote.OnClientEvent:Fire("ZooView", zview)
-			advance(0.1)
+			advance(0.15) -- > MIN_INTERVAL (0,2 s) depuis la demande de vue, avec marge contre l'arrondi flottant de l'horloge virtuelle
 			check("zoo ui : onglet ZOO, 5 onglets", find("ENCAISSER") ~= nil and zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_calendar") ~= nil and zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_menu") ~= nil)
 			check("zoo ui : solde affiche", zroot:FindFirstChild("Coins").Text:find("100 000") ~= nil)
 			check("zoo ui : ENCAISSER envoie { action = collect } sans montant", click("ENCAISSER") and lastZoo().action == "collect" and next(lastZoo(), nil) ~= nil and lastZoo().gained == nil and lastZoo().amount == nil)
@@ -1807,7 +1898,47 @@ do
 		end
 		return false
 	end)())
+	-- changement de nom du zoo : sans credit rien n'est vendu (boutique fermee), avec credit applique et consomme
+	advance(0.3)
+	fire(Remotes.ZooAction, zed2, { action = "rename", name = "Savane Royale" })
+	advance(0.4)
+	local rn = zresult(zed2)
+	check("zoo : renommage sans credit refuse (boutique fermee, rien a acheter)", rn ~= nil and rn.Action == "rename" and rn.Ok == false and rn.Reason == "not_for_sale" and zview(zed2).Name == "Mon zoo")
+	advance(0.3)
+	fire(Remotes.ZooAction, zed2, { action = "rename", name = "Savane Royale", nameCredits = 50, credits = 50 })
+	advance(0.4)
+	check("zoo : credit envoye par le client ignore", zview(zed2).Name == "Mon zoo" and zview(zed2).NameCredits == 0)
 	leave(zed2)
+	advance(2)
+	dsData[PROFILE_STORE]["Player_9962"] = { Version = 2, Coins = 10, Discovered = { "Buffalo" }, BestDistance = 0, ZoneUnlocked = { "Savanna" }, Variants = { "Buffalo_Base" }, HubZones = { "Savanna" }, ZooNameCredits = 1 }
+	local nia = join(9962, "Nia")
+	advance(2)
+	fire(Remotes.ZooAction, nia, { action = "view" })
+	advance(0.3)
+	check("zoo : credit de renommage visible dans la vue", zview(nia) ~= nil and zview(nia).NameCredits == 1 and zview(nia).Name == "Mon zoo")
+	advance(0.3)
+	fire(Remotes.ZooAction, nia, { action = "rename", name = "merde" })
+	advance(0.4)
+	local rbad = zresult(nia)
+	check("zoo : nom interdit refuse, credit conserve", rbad ~= nil and rbad.Ok == false and rbad.Reason == "name_banned" and zview(nia).NameCredits == 1)
+	advance(0.3)
+	fire(Remotes.ZooAction, nia, { action = "rename", name = "  Zoo   de Nia " })
+	advance(0.6)
+	local rok = zresult(nia)
+	check("zoo : renommage applique tout de suite (nom canonique, credit consomme)", rok ~= nil and rok.Ok == true and rok.Name == "Zoo de Nia" and zview(nia).Name == "Zoo de Nia" and zview(nia).NameCredits == 0)
+	advance(0.3)
+	fire(Remotes.ZooAction, nia, { action = "rename", name = "Autre nom" })
+	advance(0.4)
+	check("zoo : deuxieme renommage sans credit refuse", zresult(nia).Ok == false and zview(nia).Name == "Zoo de Nia")
+	leave(nia)
+	advance(3)
+	check("zoo : nom sauvegarde dans le zoo, credit consomme dans le profil", dsData[ZOO_STORE]["Zoo_9962"] ~= nil and dsData[ZOO_STORE]["Zoo_9962"].name == "Zoo de Nia" and dsData[PROFILE_STORE]["Player_9962"].ZooNameCredits == 0)
+	local nia2 = join(9962, "Nia")
+	advance(2)
+	fire(Remotes.ZooAction, nia2, { action = "view" })
+	advance(0.3)
+	check("zoo : nom retrouve a la reconnexion", zview(nia2).Name == "Zoo de Nia")
+	leave(nia2)
 	advance(2)
 
 	-- DataStore en panne au chargement : zoo en echec, JAMAIS ecrit, joueur informe

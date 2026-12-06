@@ -37,7 +37,7 @@ Apparaît après validation du niveau 5. Plusieurs phases, attaques spéciales, 
 - **B2. Seuil du niveau 1 → 2.** Cette spec demande 2 espèces découvertes en niveau 1 ; ta décision précédente pour l'île 1 était 4 (aussi cohérent avec la table de la jungle). Lequel garder ?
 - **B3. Boss.** Cette spec fait apparaître le boss après le niveau 5. La règle précédente faisait apparaître le boss à 7 variétés d'une espèce. Les deux sont-elles cumulables, ou le boss de la savane suit-il désormais le niveau 5 ?
 - **B4. XP.** Les missions et le pass parlent d'expérience, mais aucun système d'XP n'est défini pour Rodéo Stampede. À définir avant de l'implémenter (ou retirer XP des récompenses).
-- **B5.** Le boss « Lion ancestral » et l'animal exclusif ne sont pas encore modélisés.
+- **B5.** Le boss « Lion ancestral » est implémenté (3 phases, récompenses, jungle) : voir `Jeu-2-Rodeo-BOSS-LION.md`. L'animal exclusif existe dans le profil seulement (pas de modèle ni de monture jouable).
 
 ## PARTIE 2 : contenu payant (Robux)
 

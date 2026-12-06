@@ -112,6 +112,60 @@ function Layout.findByUid(state, uid)
 	return nil, nil
 end
 
+-- Themes que le zoo peut afficher : safari (de base) + style de chaque objet de zoo non gratuit deja pose.
+function Layout.themes(state)
+	local present = { safari = true }
+	for _, item in ipairs(state.layout.items) do
+		local d = ZooData.DecorationById[item.id]
+		if d and d.Style and not d.Unlimited then
+			present[d.Style] = true
+		end
+	end
+	local out = {}
+	for _, style in ipairs(ZooData.Styles) do
+		if present[style] then
+			table.insert(out, style)
+		end
+	end
+	return out
+end
+
+-- Retour a safari si le theme n'est plus disponible (objet retire ou echange).
+local function fixTheme(state)
+	-- (exposee : Layout.fixTheme)
+	for _, s in ipairs(Layout.themes(state)) do
+		if s == state.theme then
+			return
+		end
+	end
+	state.theme = "safari"
+end
+
+Layout.fixTheme = function(state)
+	fixTheme(state)
+end
+
+-- Choisit le theme general du zoo parmi les themes disponibles. Retourne ok, raison.
+function Layout.setTheme(state, style)
+	if type(style) ~= "string" then
+		return false, "bad_style"
+	end
+	local known = false
+	for _, s in ipairs(ZooData.Styles) do
+		known = known or s == style
+	end
+	if not known then
+		return false, "bad_style"
+	end
+	for _, s in ipairs(Layout.themes(state)) do
+		if s == style then
+			state.theme = style
+			return true, nil
+		end
+	end
+	return false, "style_locked"
+end
+
 function Layout.findGate(state)
 	for _, item in ipairs(state.layout.items) do
 		local d = ZooData.DecorationById[item.id]
@@ -281,6 +335,7 @@ function Layout.remove(state, uid)
 	if d and not d.Unlimited then
 		state.inventory[item.id] = math.min((state.inventory[item.id] or 0) + 1, ZooState.MAX_COUNT)
 	end
+	fixTheme(state)
 	return true, nil
 end
 
@@ -305,6 +360,7 @@ function Layout.swapGate(state, decoId)
 		state.inventory[decoId] -= 1
 	end
 	gate.id = decoId
+	fixTheme(state)
 	return true, nil
 end
 

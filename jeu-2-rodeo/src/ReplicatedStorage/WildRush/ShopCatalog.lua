@@ -2,6 +2,13 @@
 -- Id (Roblox) = produits CREES le 2026-12-05 et NON EN VENTE : aucun achat possible tant que la mise en vente n'est pas faite.
 -- Aucun prix code ici : les prix sont sur Roblox (Jeu-2-Rodeo-PRODUITS-ROBUX.md).
 -- Regle : les animaux, iles et progression restent gratuits. Un Game Pass ou un produit ne donne jamais de niveau.
+local Skins
+if script and script.Parent then
+	Skins = require(script.Parent:WaitForChild("Skins"))
+else
+	Skins = require("./Skins")
+end
+
 local ShopCatalog = {}
 
 -- Kind : "GamePass" (avantage permanent) ou "DeveloperProduct" (achat repetable).
@@ -13,6 +20,7 @@ ShopCatalog.Products = {
 	{ Key = "MountSlot", Kind = "GamePass", Name = "Emplacement de monture supplémentaire", PriceHint = 149, Perks = { "1 emplacement de monture de plus" }, Id = 2111012680 },
 	{ Key = "CustomPack", Kind = "GamePass", Name = "Pack de personnalisation", PriceHint = 149, Perks = { "accessoires et cosmétiques" }, Id = 2109445720 },
 	{ Key = "DailyBonus", Kind = "GamePass", Name = "Bonus de récompenses quotidiennes", PriceHint = 99, Perks = { "bonus cosmétique et récompenses" }, Id = 2109943625 },
+	{ Key = "SeasonPremium", Kind = "GamePass", Name = "Pass saisonnier premium", PriceHint = 499, Id = 2110436759, Perks = { "skins rares", "animations", "effets de lasso", "decorations de zoo", "titres" } },
 	{ Key = "CoinsStarter", Kind = "DeveloperProduct", Name = "Pack débutant", PriceHint = 99, Grant = { Coins = 2500 }, Id = 3740428272 },
 	{ Key = "CoinsExplorer", Kind = "DeveloperProduct", Name = "Pack explorateur", PriceHint = 299, Grant = { Coins = 10000 }, Id = 3740428274 },
 	{ Key = "Coins500", Kind = "DeveloperProduct", Name = "500 pièces", PriceHint = 29, Grant = { Coins = 500 }, Id = 3740428281 },
@@ -20,11 +28,49 @@ ShopCatalog.Products = {
 	{ Key = "Coins10000", Kind = "DeveloperProduct", Name = "10 000 pièces", PriceHint = 299, Grant = { Coins = 10000 }, Id = 3740428289 },
 	{ Key = "Coins30000", Kind = "DeveloperProduct", Name = "30 000 pièces", PriceHint = 699, Grant = { Coins = 30000 }, Id = 3740428295 },
 	{ Key = "ZooPack", Kind = "DeveloperProduct", Name = "Pack zoo premium", PriceHint = 499, Grant = { Zoo = "zoo_pack" }, Id = 3740428277 },
-	{ Key = "ZooRename", Kind = "DeveloperProduct", Name = "Changement de nom du zoo", PriceHint = 49, Grant = { Zoo = "zoo_rename" }, Id = 3740428310 },
 	{ Key = "Revive", Kind = "DeveloperProduct", Name = "Revive", PriceHint = nil, Grant = { Revive = true }, Id = 3740428299 },
+	{ Key = "SkinGold", Kind = "DeveloperProduct", Name = "Skin doré", PriceHint = 99, Grant = { Skins = { "gold" } }, Id = 3740428317 },
+	{ Key = "SkinNeon", Kind = "DeveloperProduct", Name = "Skin néon", PriceHint = 149, Grant = { Skins = { "neon" } }, Id = 3740428326 },
+	{ Key = "SkinCrystal", Kind = "DeveloperProduct", Name = "Skin cristallin", PriceHint = 199, Grant = { Skins = { "crystal" } }, Id = 3740428331 },
+	{ Key = "MythicAnimal", Kind = "DeveloperProduct", Name = "Animal mythique exclusif", PriceHint = 399, Grant = { Skins = { "mythic_animal" } }, Id = 3740428333 },
+	{ Key = "SkinPack3", Kind = "DeveloperProduct", Name = "Pack de 3 skins", PriceHint = 299, Grant = { Skins = { "gold", "neon", "crystal" } }, Id = 3740428340 },
+	{ Key = "BossClassique", Kind = "DeveloperProduct", Name = "Skin de boss classique", PriceHint = 99, Grant = { Skins = { "boss_classique" } }, Id = 3740428343 },
+	{ Key = "BossRare", Kind = "DeveloperProduct", Name = "Skin de boss rare", PriceHint = 199, Grant = { Skins = { "boss_rare" } }, Id = 3740428345 },
+	{ Key = "BossEpique", Kind = "DeveloperProduct", Name = "Skin de boss épique", PriceHint = 299, Grant = { Skins = { "boss_epique" } }, Id = 3740428351 },
+	{ Key = "BossLegendaire", Kind = "DeveloperProduct", Name = "Skin de boss légendaire", PriceHint = 499, Grant = { Skins = { "boss_legendaire" } }, Id = 3740428357 },
+	-- Credit de renommage du zoo : le nom est valide et applique cote serveur (ZooActions "rename"), jamais cru du client.
+	{ Key = "ZooRename", Kind = "DeveloperProduct", Name = "Changement de nom du zoo", PriceHint = 49, Grant = { ZooNameCredit = true }, Id = 3740428310 },
 }
 
 ShopCatalog.Kinds = { GamePass = true, DeveloperProduct = true }
+
+-- Categories de la boutique (partie 3 de la spec). ForSale = false tant que « publie en live » n'est pas donne :
+-- le bouton d'achat reste desactive (aucune vente possible).
+ShopCatalog.Categories = { "VIP", "Game Pass", "Packs", "Animaux et skins", "Pass saisonnier", "Pièces", "Objets cosmétiques" }
+ShopCatalog.ForSale = false
+
+-- Categorie d'affichage de chaque produit (une categorie par produit).
+local CATEGORY = {
+	VIP = "VIP", DoubleXP = "Game Pass", DoubleZoo = "Game Pass", MountSlot = "Game Pass",
+	CustomPack = "Game Pass", DailyBonus = "Game Pass",
+	SeasonPremium = "Pass saisonnier",
+	CoinsStarter = "Packs", CoinsExplorer = "Packs",
+	Coins500 = "Pièces", Coins2500 = "Pièces", Coins10000 = "Pièces", Coins30000 = "Pièces",
+	Revive = "Objets cosmétiques",
+	SkinGold = "Animaux et skins", SkinNeon = "Animaux et skins", SkinCrystal = "Animaux et skins",
+	MythicAnimal = "Animaux et skins", SkinPack3 = "Animaux et skins",
+	BossClassique = "Animaux et skins", BossRare = "Animaux et skins", BossEpique = "Animaux et skins", BossLegendaire = "Animaux et skins",
+	ZooRename = "Objets cosmétiques",
+}
+-- Confirmation avant achat : obligatoire au-dessus de 100 R$ (decision de la gestion).
+ShopCatalog.CONFIRM_ABOVE = 100
+function ShopCatalog.needsConfirm(product): boolean
+	return (product.PriceHint or 0) > ShopCatalog.CONFIRM_ABOVE
+end
+
+function ShopCatalog.categoryOf(product): string
+	return CATEGORY[product.Key] or "Objets cosmétiques"
+end
 
 function ShopCatalog.byKey(key: string)
 	for _, p in ipairs(ShopCatalog.Products) do
@@ -70,6 +116,16 @@ function ShopCatalog.validate(): { string }
 		end
 		if p.Kind == "GamePass" and p.Grant ~= nil then
 			table.insert(errors, "Game Pass sans effet de progression : " .. p.Key)
+		end
+		if p.Grant and p.Grant.Skins then
+			if p.Kind ~= "DeveloperProduct" then
+				table.insert(errors, "skins reserves aux produits developpeur : " .. p.Key)
+			end
+			for _, id in ipairs(p.Grant.Skins) do
+				if Skins.find(id) == nil then
+					table.insert(errors, "skin inconnu dans " .. p.Key .. " : " .. tostring(id))
+				end
+			end
 		end
 		if p.Grant and p.Grant.Revive and p.Kind ~= "DeveloperProduct" then
 			table.insert(errors, "revive reserve aux produits developpeur : " .. p.Key)

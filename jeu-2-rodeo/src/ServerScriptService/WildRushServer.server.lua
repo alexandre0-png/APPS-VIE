@@ -12,12 +12,16 @@ local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Rules = require(WildRush:WaitForChild("Rules"))
 local Segments = require(WildRush:WaitForChild("Segments"))
 local Profile = require(WildRush:WaitForChild("Profile"))
-local Boss = require(WildRush:WaitForChild("Boss"))
+local LionBoss = require(WildRush:WaitForChild("LionBoss"))
+local Access = require(WildRush:WaitForChild("Access"))
 local Flight = require(WildRush:WaitForChild("Flight"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Zones = require(WildRush:WaitForChild("Zones"))
 local Album = require(WildRush:WaitForChild("Album"))
 local Revive = require(WildRush:WaitForChild("Revive"))
+local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
+local Entitlements = require(WildRush:WaitForChild("Entitlements"))
+local Skins = require(WildRush:WaitForChild("Skins"))
 
 local Services = script.Parent:WaitForChild("Services")
 local AssetLoader = require(Services:WaitForChild("AssetLoader"))
@@ -74,6 +78,7 @@ local ProgressRequestRemote = createRemote("ProgressRequest")
 local HubEnterRemote = createRemote("HubEnter")
 local ZoneUnlockRemote = createRemote("ZoneUnlock")
 local AlbumRemote = createRemote("Album")
+local EquipSkinRemote = createRemote("EquipSkin")
 
 Progress.init(function(player, action, payload)
 	UpdateRemote:FireClient(player, action, payload)
@@ -103,6 +108,15 @@ MissionClaimRemote.OnServerEvent:Connect(function(player, id)
 		Progress.claim(player, id)
 	end
 end)
+-- Equipement d'un skin possede : le serveur verifie la possession (jamais le client). skinId nil = retirer.
+EquipSkinRemote.OnServerEvent:Connect(function(player, species, skinId)
+	if type(species) == "string" and (skinId == nil or type(skinId) == "string") then
+		local ok, reason = Progress.equipSkin(player, species, skinId)
+		if not ok then
+			UpdateRemote:FireClient(player, "Message", "SKIN : " .. tostring(reason))
+		end
+	end
+end)
 ProgressRequestRemote.OnServerEvent:Connect(function(player)
 	Progress.request(player)
 end)
@@ -122,6 +136,32 @@ TracksFolder.Name = "Tracks"
 TracksFolder.Parent = World
 
 local runs = {} -- [player] = run
+-- Game Passes possedes (verifies a la connexion) -> multiplicateurs ; restaures a chaque connexion.
+local passesOf = {}
+local function refreshPasses(player)
+	local owned = {}
+	local okMarket, MS = pcall(function()
+		return game:GetService("MarketplaceService")
+	end)
+	if okMarket and MS then
+		for _, product in ipairs(ShopCatalog.Products) do
+			if product.Kind == "GamePass" and product.Id then
+				local ok, has = pcall(function()
+					return MS:UserOwnsGamePassAsync(player.UserId, product.Id)
+				end)
+				if ok and has then
+					owned[product.Key] = true
+				end
+			end
+		end
+	end
+	passesOf[player] = Entitlements.fromOwned(owned)
+	local keys = {}
+	for key in pairs(owned) do
+		table.insert(keys, key)
+	end
+	Progress.setOwnedPasses(player, keys)
+end
 local usedSlots = {} -- [index] = true
 
 local MOVE_MAX_PER_SECOND = 60
@@ -153,11 +193,31 @@ local function sendHud(run, data)
 	})
 end
 
+-- Skin equipe pour l'espece (droit verifie contre les possessions du profil) : teinte appliquee au modele.
+local function equippedSkin(run, name)
+	local data = DataService.data(run.Player)
+	if not data then
+		return nil
+	end
+	local skin = Skins.equippedFor(data.EquippedSkins, data.Skins, name)
+	return skin and skin.Color and skin or nil
+end
+
 local function getMount(run, name, variant)
-	local key = variant and variant.Id or name
+	local skin = equippedSkin(run, name)
+	local key = (variant and variant.Id or name) .. (skin and ("|" .. skin.Id) or "")
 	local model = run.Mounts[key]
 	if not model then
 		model = ModelFactory.buildAnimal(name, Animals[name], variant)
+		if model and skin then
+			local tint = Instance.new("Highlight")
+			tint.Name = "SkinTint"
+			tint.FillColor = Color3.fromRGB(skin.Color[1], skin.Color[2], skin.Color[3])
+			tint.OutlineColor = tint.FillColor
+			tint.FillTransparency = 0.55
+			tint.Parent = model
+			model:SetAttribute("SkinId", skin.Id)
+		end
 		run.Mounts[key] = model
 	end
 	return model
@@ -293,7 +353,7 @@ local function placeAtStart(run, anchored)
 end
 
 
--- BOSS : LION ANCESTRAL (machine a etats pure : Boss ; ici affichage et effets serveur)
+-- BOSS : LION ANCESTRAL (machine a etats pure : LionBoss, 3 phases ; ici affichage et effets serveur)
 
 local BOSS_HEIGHT = 9 -- hauteur du boss (studs, DEFAUT a valider)
 local BOSS_ZONE_LENGTH = 90
@@ -365,31 +425,66 @@ local function hideBoss(run)
 	end
 end
 
+-- Couleur du contour du boss par phase : rouge-or (1), violet (2), blanc incandescent (3).
+local BOSS_STAGE_COLORS = {
+	Color3.fromRGB(190, 40, 30),
+	Color3.fromRGB(130, 50, 190),
+	Color3.fromRGB(245, 245, 235),
+}
+
 local function updateBossVisuals(run)
 	local state = run.Boss
-	if state.Phase ~= "telegraph" and state.Phase ~= "charge" then
+	if not LionBoss.active(state) then
 		return
 	end
 	local folder = bossParts(run)
-	local charging = state.Phase == "charge"
+	local attack = state.Attack
+	local lanesShown = attack ~= nil and attack.Kind == "charge" and (state.State == "telegraph" or state.State == "active")
+	local charging = state.State == "active"
 	local centerZ = run.Z - BOSS_ZONE_LENGTH * 0.35
 	for i, part in ipairs(run.BossLanes) do
-		if table.find(state.Lanes, i) then
+		if lanesShown and table.find(attack.Lanes, i) then
 			part.Transparency = charging and 0.15 or (0.65 + 0.2 * math.sin(os.clock() * 14))
-			part.CFrame = CFrame.new(run.Track:WorldPosition(Boss.laneCenter(i, GameConfig), 0.2, centerZ))
+			part.CFrame = CFrame.new(run.Track:WorldPosition(LionBoss.laneCenter(i, GameConfig), 0.2, centerZ))
 			part.Parent = folder
 		else
 			part.Parent = nil
 		end
 	end
-	local first = state.Lanes[1]
-	if first then
-		local progress = charging and (1 - math.max(state.Timer, 0) / GameConfig.Boss.ChargeTime) or 0
+	local skin = run.BossModel:FindFirstChild("BossSkin")
+	if skin then
+		skin.FillColor = BOSS_STAGE_COLORS[state.Stage] or BOSS_STAGE_COLORS[1]
+	end
+	if lanesShown then
+		local progress = charging and (1 - math.max(state.Timer, 0) / math.max(attack.Active, 0.01)) or 0
 		local bz = run.Z - 70 + 70 * progress
 		run.BossModel:PivotTo(
-			CFrame.new(run.Track:WorldPosition(Boss.laneCenter(first, GameConfig), 0, bz))
+			CFrame.new(run.Track:WorldPosition(LionBoss.laneCenter(attack.Lanes[1], GameConfig), 0, bz))
 		)
-		run.BossModel.Parent = folder
+	else
+		-- introduction, epreuve, pause : le lion se tient au centre, devant le cavalier
+		run.BossModel:PivotTo(CFrame.new(run.Track:WorldPosition(0, 0, run.Z - 70)))
+	end
+	run.BossModel.Parent = folder
+end
+
+-- Epreuve de monture : fait apparaitre devant le cavalier une monture de la categorie demandee (sauf s'il la monte deja).
+local function placeReinforcement(run, need, time)
+	if LionBoss.category(Animals[run.Animal]) == need then
+		return
+	end
+	local species = LionBoss.REINFORCEMENT[need]
+	if not species or not Animals[species] then
+		return
+	end
+	local lane = (run.Boss.Index + run.Boss.Hp + run.Boss.Wounds) % GameConfig.LaneCount + 1
+	local ahead = math.max(40, (run.Speed or 40) * time * 0.4)
+	-- hors des segments vivants : on rapproche la monture jusqu'a ce qu'elle trouve un segment
+	for _ = 1, 4 do
+		if run.Track:PlaceReinforcement(species, LionBoss.laneCenter(lane, GameConfig), run.Z - ahead) then
+			return
+		end
+		ahead = math.max(20, ahead * 0.6)
 	end
 end
 
@@ -397,30 +492,59 @@ local function bossEvents(run, events)
 	local player = run.Player
 	for _, e in ipairs(events) do
 		if e.type == "Start" then
-			UpdateRemote:FireClient(player, "Boss", { Phase = "Start", Name = e.Name })
-		elseif e.type == "Telegraph" then
+			UpdateRemote:FireClient(player, "Boss", { Phase = "Start", Name = e.Name, Hearts = e.Hearts, Stages = e.Stages })
+		elseif e.type == "StageStart" then
 			UpdateRemote:FireClient(player, "Boss", {
-				Phase = "Telegraph",
-				Lanes = e.Lanes,
-				Wave = e.Wave,
-				Waves = e.Waves,
-				Time = GameConfig.Boss.TelegraphTime,
+				Phase = "Stage",
+				Stage = e.Stage,
+				Stages = e.Stages,
+				Name = e.Name,
+				Behaviour = e.Behaviour,
+				Hp = e.Hp,
 			})
+		elseif e.type == "Telegraph" then
+			UpdateRemote:FireClient(player, "Boss", { Phase = "Telegraph", Lanes = e.Lanes, Aim = e.Aim, Stage = e.Stage, Time = e.Time })
+		elseif e.type == "Feint" then
+			UpdateRemote:FireClient(player, "Boss", { Phase = "Feint", Lanes = e.Lanes })
 		elseif e.type == "Charge" then
-			UpdateRemote:FireClient(player, "Boss", { Phase = "Charge", Lanes = e.Lanes, Wave = e.Wave })
+			UpdateRemote:FireClient(player, "Boss", { Phase = "Charge", Lanes = e.Lanes })
+		elseif e.type == "Trial" or e.type == "TrialStep" then
+			placeReinforcement(run, e.Need, e.Time)
+			UpdateRemote:FireClient(player, "Boss", {
+				Phase = "Trial",
+				Id = e.Id,
+				Need = e.Need,
+				NeedLabel = LionBoss.CATEGORY_LABELS[e.Need],
+				Step = e.Step,
+				Steps = e.Steps,
+				Time = e.Time,
+			})
+		elseif e.type == "TrialResult" then
+			UpdateRemote:FireClient(player, "Boss", { Phase = "TrialResult", Ok = e.Ok, Need = e.Need, Got = e.Got })
+		elseif e.type == "Damage" then
+			UpdateRemote:FireClient(player, "Boss", { Phase = "Damage", Hp = e.Hp, Stage = e.Stage })
+		elseif e.type == "Wound" then
+			UpdateRemote:FireClient(player, "Boss", { Phase = "Wound", Hearts = e.Hearts, Cause = e.Cause })
+		elseif e.type == "PhaseBreak" then
+			UpdateRemote:FireClient(player, "Boss", { Phase = "PhaseBreak", Stage = e.Stage, Next = e.Next })
 		elseif e.type == "Defeated" then
 			hideBoss(run)
 			local data = DataService.data(player)
-			if data then
-				data.Coins = math.min(data.Coins + e.Reward, Profile.MAX_COINS)
-				DataService.markDirty(player)
-				task.spawn(DataService.save, player)
-			end
+			local rewards = nil
 			Progress.event(player, { type = "boss" })
 			Progress.addBoss(player)
-			run.Boss.NextAt = math.huge -- la mission boss se termine : pas d'autre boss pendant cette course
+			if data then
+				rewards = LionBoss.applyVictory(data, GameConfig)
+				DataService.markDirty(player)
+				task.spawn(DataService.save, player) -- apres addBoss : le compteur Bosses est dans la sauvegarde immediate
+			end
 			run.BossWins += 1
-			UpdateRemote:FireClient(player, "Boss", { Phase = "Defeated", Reward = e.Reward, Coins = data and data.Coins or 0 })
+			UpdateRemote:FireClient(player, "Boss", {
+				Phase = "Defeated",
+				Reward = rewards and rewards.Coins or 0,
+				Rewards = rewards,
+				Coins = data and data.Coins or 0,
+			})
 			Progress.push(player)
 		end
 	end
@@ -573,7 +697,8 @@ local function endRun(run, reason)
 	end
 	local deadReason = reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed"
 	local reviveData = DataService.data(run.Player)
-	if deadReason and reviveData and Revive.canUse(reviveData, run.ReviveUsed or 0) then
+	-- la defaite contre le boss ne consomme pas de credit (l'etat « lost » du combat n'est pas remis a zero)
+	if deadReason and reason ~= "Boss" and reviveData and Revive.canUse(reviveData, run.ReviveUsed or 0) then
 		reviveRun(run, reviveData)
 		return
 	end
@@ -602,6 +727,7 @@ local function endRun(run, reason)
 		NewSpecies = run.NewSpecies or 0,
 		Duration = os.clock() - (run.StartedAt or os.clock()),
 		Died = reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed",
+		Entitlements = passesOf[player],
 	})
 	if data then
 		data.BestDistance = math.max(data.BestDistance, math.min(distance, Profile.MAX_DISTANCE))
@@ -943,15 +1069,16 @@ local function stepRun(run, dt)
 	end
 
 	local ejected = false
-	if not flying and not Boss.active(run.Boss) then
+	if not flying and not LionBoss.active(run.Boss) then
 		run.Anger, ejected = Rules.stepAnger(run.Anger, dt, animal)
 	end
 
 	run.Track:Animate(os.clock(), run.X, run.Z, dt)
 	run.Track:Update(run.Z)
-	local bossEventsNow = Boss.step(run.Boss, run.Distance, dt, GameConfig)
-	local bossHit = Boss.hit(run.Boss, run.X, GameConfig)
+	local bossCtx = { X = run.X, Mount = run.Animal, Category = LionBoss.category(Animals[run.Animal]) }
+	local bossEventsNow = LionBoss.step(run.Boss, run.Distance, dt, bossCtx, GameConfig)
 	bossEvents(run, bossEventsNow)
+	local bossHit = run.Boss.State == "lost"
 	updateBossVisuals(run)
 	local y = run.Flight and run.Flight.Height or jumpY(run)
 	local crashed = false
@@ -993,7 +1120,7 @@ local function stepRun(run, dt)
 		Progress.event(player, { type = "distance", amount = 100 })
 	end
 
-	local zone = Segments.zoneAt(run.Z, GameConfig)
+	local zone = Segments.zoneAt(run.Z, run.Cfg or GameConfig)
 	if zone ~= run.Zone then
 		run.Zone = zone
 		if data and not table.find(data.ZoneUnlocked, zone) and #data.ZoneUnlocked < Profile.MAX_LIST then
@@ -1066,12 +1193,14 @@ local function startRun(player, mode)
 	run.LastRun = now
 	run.Runs += 1
 
-	-- La mission boss n'est proposee qu'une fois assez de variantes du buffle debloquees ; sinon course normale.
+	-- La mission boss n'est proposee qu'une fois le niveau 5 de la savane rempli (hors boss) ; sinon course normale.
+	-- La jungle n'est jouable qu'apres la victoire contre le Lion ancestral (Access).
 	local data = profile.Data
-	local bossMission = mode == "Boss" and Variants.bossUnlocked(data.Variants, "Buffalo", GameConfig)
+	local bossMission = mode == "Boss" and Progress.bossUnlocked(data)
 	run.BossMission = bossMission
+	run.Cfg = Access.config(GameConfig, data)
 	run.Track:SetContext(data.Variants, data.BestDistance)
-	run.Track:Reset(os.time() + player.UserId + run.Runs * 977, ZooService.spawnWeights(player))
+	run.Track:Reset(os.time() + player.UserId + run.Runs * 977, ZooService.spawnWeights(player), run.Cfg)
 	run.X, run.Z, run.Vel, run.Dir = 0, 0, 0, 0
 	run.Distance, run.CoinsRun, run.Captures, run.DistReported = 0, 0, 0, 0
 	run.MountSet, run.Swaps = {}, 0
@@ -1083,10 +1212,9 @@ local function startRun(player, mode)
 	run.Fall = nil
 	run.Held = false
 	run.LastLand = -math.huge
-	run.Zone = Segments.zoneAt(0, GameConfig)
+	run.Zone = Segments.zoneAt(0, run.Cfg)
 	run.HudT = 0
-	run.Boss = Boss.newState(GameConfig, os.time() + player.UserId + run.Runs * 31)
-	run.Boss.NextAt = bossMission and GameConfig.Boss.MissionDistance or math.huge
+	run.Boss = LionBoss.newState(os.time() + player.UserId + run.Runs * 31, bossMission and GameConfig.Boss.MissionDistance or math.huge)
 	hideBoss(run)
 	run.Animal = AnimalConfig.StartingAnimal
 	run.JumpPeak = Rules.jumpPeak(Animals[run.Animal], GameConfig)
@@ -1130,7 +1258,8 @@ local function newRun(player, slot)
 		Speed = 0,
 		Distance = 0,
 		DistReported = 0,
-		Boss = Boss.newState(GameConfig, player.UserId),
+		Boss = LionBoss.newState(player.UserId, math.huge),
+		Cfg = GameConfig,
 		BossMission = false,
 		Variant = nil,
 		BossWins = 0,
@@ -1209,6 +1338,7 @@ local function onPlayerAdded(player)
 		onCharacter(player, character)
 	end)
 	task.spawn(function()
+		refreshPasses(player)
 		DataService.load(player)
 		local profile = DataService.get(player)
 		if profile and runs[player] and player.Parent == Players then
@@ -1241,6 +1371,8 @@ for _, player in ipairs(Players:GetPlayers()) do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	passesOf[player] = nil
+	Progress.clearOwnedPasses(player)
 	local run = runs[player]
 	if run then
 		endRun(run, "Left")
@@ -1301,8 +1433,13 @@ do
 					local p = Players:GetPlayerByUserId(userId)
 					return p ~= nil and DataService.save(p)
 				end,
+				onGranted = ZooService.onReceiptGranted,
 			})
 			if decision == "PurchaseGranted" then
+				local buyer = Players:GetPlayerByUserId(receipt.PlayerId)
+				if buyer then
+					Progress.push(buyer) -- possession affichee dans la boutique des l'achat
+				end
 				return Enum.ProductPurchaseDecision.PurchaseGranted
 			end
 			return Enum.ProductPurchaseDecision.NotProcessedYet

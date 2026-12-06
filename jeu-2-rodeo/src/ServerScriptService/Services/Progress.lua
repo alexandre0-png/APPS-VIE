@@ -17,6 +17,7 @@ local Objectives = require(WildRush:WaitForChild("Objectives"))
 local ProgressionTables = require(WildRush:WaitForChild("ProgressionTables"))
 local Dex = require(WildRush:WaitForChild("Dex"))
 local RunMissions = require(WildRush:WaitForChild("RunMissions"))
+local Skins = require(WildRush:WaitForChild("Skins"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ZooService = require(script.Parent:WaitForChild("ZooService"))
@@ -25,6 +26,7 @@ local Habitats = require(WildRush:WaitForChild("Habitats"))
 local Progress = {}
 
 local states = {} -- [player] = { Zoo, Missions, LastRequest }
+local ownedPassesOf = {}
 local notify = function() end
 
 local REQUEST_INTERVAL = 0.25
@@ -143,12 +145,18 @@ function Progress.view(player)
 		Coins = data.Coins,
 		Gems = data.Gems or 0,
 		Album = data.Album or {},
+		OwnedPasses = ownedPassesOf[player] or {},
 		Zoo = habitats,
 		Missions = Missions.view(st.Missions, t),
 		Variants = data.Variants,
+		Skins = Skins.clean(data.Skins),
+		EquippedSkins = Skins.cleanEquipped(data.EquippedSkins, data.Skins),
 		BossUnlocked = Progress.bossUnlocked(data),
 		BossOwned = Progress.bossUnlocked(data) and 1 or 0,
 		BossNeeded = 1,
+		JungleUnlocked = data.JungleUnlocked == true,
+		Trophies = data.Trophies or {},
+		ExclusiveAnimals = data.ExclusiveAnimals or {},
 	}
 end
 
@@ -197,7 +205,8 @@ function Progress.onRunEnd(player, info)
 	end
 	local reward = Economy.runReward(info.Distance, {}) -- les captures sont deja payees a la capture
 	local wallet = walletOf(data)
-	Economy.addCoins(wallet, reward.coins)
+	local ent = info.Entitlements or {}
+	Economy.addCoins(wallet, math.floor(reward.coins * (ent.CoinsMult or 1)))
 	-- Missions en partie : pieces + XP par mission, une fois par partie. Ne debloquent aucun niveau.
 	for _, id in ipairs(RunMissions.evaluate(info)) do
 		local mission = RunMissions.find(id)
@@ -223,7 +232,7 @@ function Progress.onRunEnd(player, info)
 	-- Progression savane : pieces gagnees (ramassees + bonus de fin) et meilleurs resultats par exploration.
 	data.CoinsEarned = math.min((data.CoinsEarned or 0) + math.max(0, info.CoinsRun or 0) + reward.coins, 1e12)
 	-- XP (defaut D4) : 10 points par 100 m parcourus dans l'exploration.
-	data.XP = math.min((data.XP or 0) + 10 * math.floor(math.max(0, info.Distance or 0) / 100), 1e12)
+	data.XP = math.min((data.XP or 0) + math.floor(10 * math.floor(math.max(0, info.Distance or 0) / 100) * (ent.XPMult or 1)), 1e12)
 	local rm = data.RunMax or { DistinctAnimals = 0, Distance = 0, Swaps = 0 }
 	rm.DistinctAnimals = math.max(rm.DistinctAnimals or 0, math.min(info.DistinctAnimals or 0, 1000))
 	rm.Distance = math.max(rm.Distance or 0, math.min(info.Distance or 0, 1e7))
@@ -324,6 +333,32 @@ function Progress.claim(player, id)
 	Progress.push(player)
 end
 
+-- Equipement d'un skin POSSEDE (droit ecrit par ProcessReceipt). Le client n'envoie que (espece, identifiant) ;
+-- skinId = nil retire le skin. Renvoie (ok, raison).
+local lastEquip = setmetatable({}, { __mode = "k" })
+function Progress.equipSkin(player, species, skinId)
+	if not table.find(Variants.Species, species) then
+		return false, "espece inconnue"
+	end
+	local now = os.clock()
+	if lastEquip[player] and now - lastEquip[player] < 0.3 then
+		return false, "trop rapide"
+	end
+	lastEquip[player] = now
+	local data = DataService.data(player)
+	if not data then
+		return false, "profil absent"
+	end
+	data.Skins = Skins.clean(data.Skins)
+	data.EquippedSkins = Skins.cleanEquipped(data.EquippedSkins, data.Skins)
+	local ok, reason = Skins.equip(data.EquippedSkins, data.Skins, species, skinId)
+	if ok then
+		DataService.markDirty(player)
+		Progress.push(player)
+	end
+	return ok, reason
+end
+
 function Progress.request(player)
 	local st = states[player]
 	if st and not throttled(st) then
@@ -392,9 +427,10 @@ local function levelStats(data)
 	}
 end
 
--- Boss : apres validation du niveau 5 (decision D3), sans la regle des 7 varietes.
+-- Boss : apres validation du niveau 5 (decision D3), sans la regle des 7 varietes. Le niveau 5 contient « boss vaincu » :
+-- on exige donc ses AUTRES objectifs (sinon le boss ne pourrait jamais apparaitre).
 function Progress.bossUnlocked(data)
-	return Objectives.levelStatus(ProgressionTables.Savanna.Levels[5], levelStats(data)).Done
+	return Objectives.doneExcept(ProgressionTables.Savanna.Levels[5], levelStats(data), "BossDefeated")
 end
 
 -- Niveau courant de la savane (table) et ile terminee.
@@ -444,6 +480,15 @@ function Progress.zoneReached(player, id)
 		table.insert(data.ZonesReached, id)
 		DataService.markDirty(player)
 	end
+end
+
+-- Game Passes possedes (verifies par le serveur) : cles ShopCatalog, envoyees au client dans la vue.
+function Progress.setOwnedPasses(player, keys)
+	ownedPassesOf[player] = keys or {}
+end
+
+function Progress.clearOwnedPasses(player)
+	ownedPassesOf[player] = nil
 end
 
 function Progress.addVisit(player)

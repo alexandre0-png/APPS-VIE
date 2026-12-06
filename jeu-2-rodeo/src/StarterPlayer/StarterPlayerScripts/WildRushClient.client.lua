@@ -15,6 +15,10 @@ local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Rules = require(WildRush:WaitForChild("Rules"))
+local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
+local ShopRotation = require(WildRush:WaitForChild("ShopRotation"))
+local Skins = require(WildRush:WaitForChild("Skins"))
+local EquipSkinRemote = Remotes:WaitForChild("EquipSkin")
 
 local MoveRemote = Remotes:WaitForChild("Move")
 local JumpRemote = Remotes:WaitForChild("Jump")
@@ -208,9 +212,29 @@ for i = 1, GameConfig.LaneCount do
 	laneCells[i] = cell
 end
 local laneInfo = nil -- { Lanes = ensemble, T0, Time, Charging }
+-- Ligne d'etat du combat de boss : phase, coeurs du joueur, vie du boss, epreuve de monture demandee.
+local bossInfo = createLabel("BossInfo", "", UDim2.new(0.2, 0, 0.17, 0), UDim2.new(0.6, 0, 0.05, 0))
+bossInfo.Visible = false
+local bossState = { Stage = 0, Stages = 3, Hp = 0, Hearts = 0, Trial = nil }
+local function renderBossInfo()
+	local hearts = string.rep("♥", math.max(bossState.Hearts, 0))
+	local text = string.format("LION ANCESTRAL  PHASE %d/%d   BOSS %s   TOI %s", bossState.Stage, bossState.Stages, string.rep("█", math.max(bossState.Hp, 0)), hearts)
+	if bossState.Trial then
+		text ..= string.format("   ÉPREUVE %d/%d : MONTE UN ANIMAL %s", bossState.Trial.Step or 1, bossState.Trial.Steps or 1, tostring(bossState.Trial.NeedLabel or bossState.Trial.Need))
+	end
+	bossInfo.Text = text
+	bossInfo.Visible = true
+end
 local gemsLabel = createLabel("Gems", "GEMMES : 0", UDim2.new(0.02, 0, 0.11, 0), UDim2.new(0.2, 0, 0.05, 0))
 local zooButton =
 	createButton("ZooButton", "ZOO", UDim2.new(0.02, 0, 0.18, 0), UDim2.new(0.09, 0, 0.07, 0), Color3.fromRGB(60, 120, 80))
+local shopButton = createButton(
+	"ShopButton",
+	"BOUTIQUE",
+	UDim2.new(0.52, 0, 0.18, 0),
+	UDim2.new(0.12, 0, 0.07, 0),
+	Color3.fromRGB(170, 120, 40)
+)
 local collectionButton = createButton(
 	"CollectionButton",
 	"COLLECTION",
@@ -407,7 +431,10 @@ local lastProgress = nil
 local zooUI = ZooUI.new(gui, ZooActionRemote, function()
 	return lastProgress and lastProgress.Coins or 0
 end)
-local panelMode = nil -- "zoo" | "missions" | "collection" | "map" | nil
+local panelMode = nil -- "zoo" | "missions" | "collection" | "map" | "shop" | nil
+local shopCategory = 1
+local skinSpeciesIndex = 1 -- espece choisie pour l'equipement des skins
+local armedShop = nil -- produit en attente de confirmation (au-dessus de 100 R$)
 
 -- Carte de l'ile : nœuds reliés par un chemin vertical (etat : done / current / locked).
 local STATE_COLOR = {
@@ -712,6 +739,90 @@ local function renderPanel()
 				addRow(i, text .. "   (MAX)")
 			end
 		end
+	elseif panelMode == "shop" then
+		panelTitle.Text = "BOUTIQUE : " .. string.upper(ShopCatalog.Categories[shopCategory])
+		for i, name in ipairs(ShopCatalog.Categories) do
+			addRow(i, name .. (i == shopCategory and "  ◀" or ""), "VOIR", function()
+				shopCategory = i
+				renderPanel()
+			end, true)
+		end
+		local row = #ShopCatalog.Categories
+		-- offres du jour : rotation 24 h, identique pour tous les joueurs ce jour-la
+		local owned = {}
+		for _, key in ipairs(lastProgress.OwnedPasses or {}) do
+			owned[key] = true
+		end
+		local nowSec = os.time()
+		local dayKey = ShopRotation.dayKey(nowSec)
+		local hoursLeft = math.ceil((ShopRotation.PERIOD - (nowSec % ShopRotation.PERIOD)) / 3600)
+		row += 1
+		addRow(row, "OFFRES DU JOUR (renouvellement dans " .. hoursLeft .. " h)")
+		for _, offer in ipairs(ShopRotation.pick(ShopCatalog.Products, dayKey, 3)) do
+			row += 1
+			addRow(row, offer.Name .. "  " .. tostring(offer.PriceHint or "—") .. " R$", "VOIR", function()
+				shopCategory = table.find(ShopCatalog.Categories, ShopCatalog.categoryOf(offer)) or shopCategory
+				renderPanel()
+			end, true)
+		end
+		for _, p in ipairs(ShopCatalog.Products) do
+			if ShopCatalog.categoryOf(p) == ShopCatalog.Categories[shopCategory] then
+				row += 1
+				local price = p.PriceHint and (tostring(p.PriceHint) .. " R$") or "—"
+				local ownedSkins = lastProgress and lastProgress.Skins or {}
+				local alreadyOwned = p.Kind == "GamePass" and owned[p.Key] == true
+				if not alreadyOwned and p.Grant ~= nil and p.Grant.Skins ~= nil then
+					alreadyOwned = true
+					for _, id in ipairs(p.Grant.Skins) do
+						if not Skins.owns(ownedSkins, id) then
+							alreadyOwned = false
+						end
+					end
+				end
+				local buttonText = alreadyOwned and "POSSÉDÉ" or (ShopCatalog.ForSale and "ACHETER" or "BIENTÔT")
+				addRow(row, p.Name .. "  " .. price .. (alreadyOwned and "  ✔ POSSÉDÉ" or "") .. (p.Perks and ("  · " .. table.concat(p.Perks, ", ")) or ""), buttonText, function()
+					-- Confirmation obligatoire au-dessus de 100 R$ : second clic.
+					if ShopCatalog.needsConfirm(p) and armedShop ~= p.Key then
+						armedShop = p.Key
+						messageLabel.Text = "CONFIRMER L'ACHAT (" .. tostring(p.PriceHint) .. " R$) : CLIQUER À NOUVEAU"
+						return
+					end
+					armedShop = nil
+					-- Achat : uniquement si la boutique est ouverte (ForSale) et le produit branche.
+					local okMarket, MarketplaceService = pcall(function()
+						return game:GetService("MarketplaceService")
+					end)
+					if okMarket and p.Id then
+						local player = game:GetService("Players").LocalPlayer
+						if p.Kind == "GamePass" then
+							MarketplaceService:PromptGamePassPurchase(player, p.Id)
+						else
+							MarketplaceService:PromptProductPurchase(player, p.Id)
+						end
+					end
+				end, ShopCatalog.ForSale and p.Id ~= nil and not alreadyOwned)
+			end
+		end
+		if ShopCatalog.Categories[shopCategory] == "Animaux et skins" then
+			-- Equipement : espece au choix, puis un bouton par skin possede et compatible.
+			local species = Variants.Species[skinSpeciesIndex] or Variants.Species[1]
+			row += 1
+			addRow(row, "ÉQUIPER SUR : " .. species, "CHANGER", function()
+				skinSpeciesIndex = skinSpeciesIndex % #Variants.Species + 1
+				renderPanel()
+			end, true)
+			local ownedSkins = lastProgress and lastProgress.Skins or {}
+			local equipped = lastProgress and lastProgress.EquippedSkins or {}
+			for _, skin in ipairs(Skins.List) do
+				if Skins.canEquip(ownedSkins, species, skin.Id) then
+					row += 1
+					local isOn = equipped[species] == skin.Id
+					addRow(row, skin.Name .. (isOn and "  ◀ ÉQUIPÉ" or ""), isOn and "RETIRER" or "ÉQUIPER", function()
+						EquipSkinRemote:FireServer(species, (not isOn) and skin.Id or nil)
+					end, true)
+				end
+			end
+		end
 	elseif panelMode == "collection" then
 		local owned = {}
 		for _, id in ipairs(lastProgress.Variants or {}) do
@@ -806,6 +917,9 @@ endZoo.Activated:Connect(function()
 		HubEnterRemote:FireServer()
 		openPanel("zoo")
 	end
+end)
+shopButton.Activated:Connect(function()
+	openPanel("shop")
 end)
 missionsButton.Activated:Connect(function()
 	openPanel("missions")
@@ -1046,6 +1160,8 @@ local function setAnger(ratio)
 end
 
 local function onRunEnded(data)
+	bossInfo.Visible = false
+	bossState.Trial = nil
 	active = false
 	laneInfo = nil
 	laneStrip.Visible = false
@@ -1063,6 +1179,7 @@ local function onRunEnded(data)
 	playButton.Visible = true
 	zooButton.Visible = zooEnabled
 	missionsButton.Visible = true
+	shopButton.Visible = true
 	mapButton.Visible = true
 	collectionButton.Visible = true
 	bossButton.Visible = true
@@ -1188,6 +1305,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		playButton.Text = "JOUER"
 		zooButton.Visible = zooEnabled and not active
 		missionsButton.Visible = not active
+		shopButton.Visible = not active
 		mapButton.Visible = not active
 		collectionButton.Visible = not active
 		bossButton.Visible = not active
@@ -1208,6 +1326,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		closePanel()
 		zooButton.Visible = false
 		missionsButton.Visible = false
+		shopButton.Visible = false
 		mapButton.Visible = false
 		collectionButton.Visible = false
 		bossButton.Visible = false
@@ -1292,28 +1411,75 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		messageLabel.Text = "NOUVELLE ZONE : " .. string.upper(tostring(data))
 	elseif action == "Boss" then
 		if data.Phase == "Start" then
+			bossState = { Stage = 0, Stages = data.Stages or 3, Hp = 0, Hearts = data.Hearts or 3, Trial = nil }
+			renderBossInfo()
 			messageLabel.Text = "⚠ " .. string.upper(tostring(data.Name)) .. " ARRIVE !"
-		elseif data.Phase == "Telegraph" then
+		elseif data.Phase == "Stage" then
+			bossState.Stage, bossState.Stages, bossState.Hp, bossState.Trial = data.Stage or 1, data.Stages or 3, data.Hp or 0, nil
+			renderBossInfo()
+			messageLabel.Text = string.format("PHASE %d : %s", data.Stage or 1, string.upper(tostring(data.Name or "")))
+		elseif data.Phase == "Telegraph" or data.Phase == "Feint" then
 			local set = {}
 			for _, lane in ipairs(data.Lanes or {}) do
 				set[lane] = true
 			end
-			laneInfo = { Lanes = set, T0 = os.clock(), Time = data.Time or 1.4, Charging = false }
+			local time = data.Time
+			if data.Phase == "Feint" and laneInfo then
+				time = math.max(laneInfo.Time - (os.clock() - laneInfo.T0), 0.4)
+			end
+			laneInfo = { Lanes = set, T0 = os.clock(), Time = time or 1.4, Charging = false }
 			laneStrip.Visible = true
-			messageLabel.Text =
-				string.format("CHARGE %d/%d : QUITTE LES COULOIRS ROUGES !", data.Wave or 0, data.Waves or 0)
+			if data.Phase == "Feint" then
+				messageLabel.Text = "FEINTE ! LES COULOIRS CHANGENT !"
+			elseif data.Aim == "aimed" then
+				messageLabel.Text = "LE LION TE VISE : BOUGE !"
+			else
+				messageLabel.Text = "CHARGE : QUITTE LES COULOIRS ROUGES !"
+			end
 		elseif data.Phase == "Charge" then
 			if laneInfo then
 				laneInfo.Charging = true
 			end
 			playSound("BossCharge")
 			messageLabel.Text = "ÉCRASEMENT !"
+		elseif data.Phase == "Trial" then
+			laneInfo = nil
+			laneStrip.Visible = false
+			bossState.Trial = data
+			renderBossInfo()
+			messageLabel.Text = string.format("ÉPREUVE : SAUTE-LASSO SUR UN ANIMAL %s !", tostring(data.NeedLabel or data.Need))
+		elseif data.Phase == "TrialResult" then
+			bossState.Trial = nil
+			renderBossInfo()
+			messageLabel.Text = data.Ok and "MONTURE JUSTE : LE LION ENCAISSE !" or "MAUVAISE MONTURE : TU ES BLESSÉ !"
+		elseif data.Phase == "Damage" then
+			bossState.Hp = data.Hp or 0
+			renderBossInfo()
+		elseif data.Phase == "Wound" then
+			bossState.Hearts = data.Hearts or 0
+			renderBossInfo()
+		elseif data.Phase == "PhaseBreak" then
+			laneInfo = nil
+			laneStrip.Visible = false
+			bossState.Trial = nil
+			renderBossInfo()
+			messageLabel.Text = "LE LION RUGIT… CHOISIS TA MONTURE !"
 		elseif data.Phase == "Defeated" then
 			laneInfo = nil
 			laneStrip.Visible = false
+			bossInfo.Visible = false
 			playSound("BossDefeated")
 			setCoins(data.Coins)
-			messageLabel.Text = string.format("LION ANCESTRAL VAINCU ! +%d PIÈCES", data.Reward or 0)
+			local r = data.Rewards
+			if r and r.First then
+				messageLabel.Text = string.format(
+					"LION ANCESTRAL VAINCU ! +%d PIÈCES · TROPHÉE · %s · JUNGLE DÉBLOQUÉE !",
+					data.Reward or 0,
+					string.upper(tostring(r.AnimalName or "ANIMAL EXCLUSIF"))
+				)
+			else
+				messageLabel.Text = string.format("LION ANCESTRAL VAINCU ! +%d PIÈCES", data.Reward or 0)
+			end
 		end
 	elseif action == "RunEnded" then
 		onRunEnded(data)

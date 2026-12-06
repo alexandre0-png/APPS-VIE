@@ -10,6 +10,7 @@ ZooState.MAX_COUNT = 9999
 ZooState.TICKET_MIN = 0
 ZooState.TICKET_MAX = 50
 ZooState.TICKET_DEFAULT = 5
+ZooState.DEFAULT_NAME = "Mon zoo"
 
 function ZooState.isNumber(v)
 	return type(v) == "number" and v == v and v > -math.huge and v < math.huge
@@ -55,6 +56,8 @@ end
 function ZooState.new(now)
 	return {
 		version = ZooState.VERSION,
+		name = ZooState.DEFAULT_NAME, -- nom du zoo : ne change que par un achat confirme (ZooActions "rename")
+		theme = "safari", -- style general du zoo (parmi ZooData.Styles)
 		-- habitats : [speciesId] = { level, decor = { decoId... }, style, since }
 		habitats = {},
 		-- layout : items = { { uid, id, x, z, r, species? } }, nextUid
@@ -68,9 +71,6 @@ function ZooState.new(now)
 		lastTick = now or 0,
 		stats = { days = {}, totals = { visitors = 0, revenue = 0, expenses = 0 } },
 		calendar = { start = now or 0, cycle = 1, claimed = {}, bought = {} },
-		name = "", -- nom du zoo (apres achat du changement de nom, filtre par le serveur)
-		renamesBought = 0, -- jetons de renommage achetes (compteur monotone)
-		renamesUsed = 0, -- jetons de renommage consommes (jamais en baisse : les jetons = recus de renommage - ce compteur)
 		robuxGrants = {}, -- [idRecu] = cleProduit : achats Robux confirmes cote serveur (aucun identifiant Roblox ici)
 	}
 end

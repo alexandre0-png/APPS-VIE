@@ -14,13 +14,13 @@ local function check(name: string, cond: boolean)
 end
 
 check("catalogue valide (aucun prix, pas de Game Pass avec effet de progression)", #ShopCatalog.validate() == 0)
-check("15 produits decrits (6 Game Pass + 9 produits developpeur dont 2 du zoo)", #ShopCatalog.Products == 15)
+check("25 produits decrits (7 Game Pass + 9 produits developpeur dont le renommage et le pack du zoo + 9 skins)", #ShopCatalog.Products == 25)
 check("identifiants Roblox branches sur les produits a recompense (crees, non en vente)", (function()
 	local n = 0
 	for _, p in ipairs(ShopCatalog.Products) do
 		if p.Id ~= nil then n += 1 end
 	end
-	return n == 15
+	return n == 25
 end)())
 check("aucun produit ne donne un niveau, un animal ou une ile", (function()
 	for _, p in ipairs(ShopCatalog.Products) do
@@ -63,6 +63,14 @@ for i, p in ipairs(ShopCatalog.Products) do
 	end
 end
 
+check("chaque produit a une categorie de la boutique, ForSale = false", (function()
+	local known = {}
+	for _, c in ipairs(ShopCatalog.Categories) do known[c] = true end
+	for _, p in ipairs(ShopCatalog.Products) do
+		if not known[ShopCatalog.categoryOf(p)] then return false end
+	end
+	return ShopCatalog.ForSale == false
+end)())
 print(("shop : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then
 	process.exit(1)

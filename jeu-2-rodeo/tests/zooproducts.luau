@@ -45,8 +45,8 @@ check(
 		and pack.Price == nil
 )
 check(
-	"produits du zoo relies a des produits connus du zoo",
-	ZooData.Products[pack.Grant.Zoo] ~= nil and ZooData.Products[rename.Grant.Zoo] ~= nil
+	"produits du zoo relies aux produits connus (le renommage passe par le credit du profil)",
+	ZooData.Products[pack.Grant.Zoo] ~= nil and rename.Grant.ZooNameCredit == true and rename.Grant.Zoo == nil
 )
 
 -- lot premium
@@ -72,65 +72,6 @@ check(
 		return back.inventory.statue_dragon == 1 and back.robuxGrants.r1 == "zoo_pack"
 	end)()
 )
-
--- renommage
-local z = ZooState.new(T0)
-check(
-	"renommage sans jeton refuse",
-	Actions.handle(z, { action = "rename", name = "Mon beau zoo" }, ctx(0)).reason == "no_rename_token"
-)
-Shop.grantPurchase(z, "zoo_rename", "n1")
-check("1 jeton apres l'achat", Shop.renameTokens(z) == 1 and Actions.view(z, { now = T0 }).RenameTokens == 1)
-for _, bad in ipairs({ "", "ab", string.rep("x", 40), "<script>", "Zoo\n\nX", 5, {}, "Zoo; drop", "   " }) do
-	check(
-		"nom refuse : " .. tostring(bad):sub(1, 12),
-		Actions.handle(z, { action = "rename", name = bad }, ctx(0)).ok == false
-	)
-end
-check("un nom refuse ne consomme pas le jeton", Shop.renameTokens(z) == 1 and z.name == "")
-local rejecting = Actions.handle(
-	z,
-	{ action = "rename", name = "Zoo propre" },
-	ctx(0, {
-		filterName = function()
-			return nil
-		end,
-	})
-)
-check(
-	"filtre serveur qui refuse : pas de renommage, jeton intact",
-	rejecting.ok == false and rejecting.reason == "name_filtered" and Shop.renameTokens(z) == 1
-)
-local good = Actions.handle(
-	z,
-	{ action = "rename", name = "  Zoo   des  Étoiles  " },
-	ctx(0, {
-		filterName = function(n)
-			return n
-		end,
-	})
-)
-check("renommage : nom nettoye, jeton consomme", good.ok and z.name == "Zoo des Étoiles" and Shop.renameTokens(z) == 0)
-check(
-	"renommage : plus de jeton",
-	Actions.handle(z, { action = "rename", name = "Autre nom" }, ctx(0)).reason == "no_rename_token"
-)
-check(
-	"renommage : sauvegarde",
-	(function()
-		local back = ZooSave.deserialize(ZooSave.serialize(z), T0)
-		return back.name == "Zoo des Étoiles" and Shop.renameTokens(back) == 0
-	end)()
-)
-check(
-	"renommage : le jeton ne ressuscite pas apres fusion",
-	(function()
-		local stale = ZooSave.serialize(ZooState.new(T0)) -- session ancienne sans le nom
-		local merged = ZooSave.deserialize(ZooSave.merge(ZooSave.deserialize(stale, T0), ZooSave.serialize(z), T0), T0)
-		return merged.name == "Zoo des Étoiles" and Shop.renameTokens(merged) == 0
-	end)()
-)
-check("nom hostile en sauvegarde ramene a vide", ZooSave.deserialize({ version = 1, name = "<b>x</b>" }, T0).name == "")
 
 -- double pieces
 local d = ZooState.new(T0)
@@ -177,9 +118,23 @@ check(
 		and granted[1][3] == "p1"
 )
 check(
-	"recu Renommage : accorde dans le zoo",
-	Purchases.process({ PurchaseId = "p2", ProductId = 3740428310, PlayerId = 7 }, deps) == "PurchaseGranted"
-		and granted[2][2] == "zoo_rename"
+	"recu Renommage : un credit dans le profil, rien dans le zoo",
+	(function()
+		local data = { Coins = 0, Receipts = {} }
+		local d = {
+			dataOf = function()
+				return data
+			end,
+			save = function()
+				return true
+			end,
+			grantZoo = deps.grantZoo,
+		}
+		local n = #granted
+		return Purchases.process({ PurchaseId = "p2", ProductId = 3740428310, PlayerId = 7 }, d) == "PurchaseGranted"
+			and data.ZooNameCredits == 1
+			and #granted == n
+	end)()
 )
 deps.grantZoo = function()
 	return false
@@ -242,83 +197,6 @@ for _, stop in ipairs(calm.stops) do
 	anyWow = anyWow or stop.reaction ~= nil
 end
 check("aucune reaction devant des animaux communs", not anyWow and calm.wow == nil)
-
--- Securite (revue) : jeton reserve avant le filtre, compteur independant de l'elagage, mots reserves, entree bornee
-do
-	local r = ZooState.new(T0)
-	Shop.grantPurchase(r, "zoo_rename", "a1")
-	local second
-	local first = Actions.handle(
-		r,
-		{ action = "rename", name = "Premier nom" },
-		ctx(0, {
-			filterName = function(n)
-				second = Actions.handle(
-					r,
-					{ action = "rename", name = "Second nom" },
-					ctx(0, {
-						filterName = function(x)
-							return x
-						end,
-					})
-				) -- demande pendant le filtre
-				return n
-			end,
-		})
-	)
-	check(
-		"jeton reserve avant le filtre : une seule demande passe",
-		first.ok == true
-			and second.ok == false
-			and second.reason == "no_rename_token"
-			and r.name == "Premier nom"
-			and r.renamesUsed == 1
-	)
-	local refused = ZooState.new(T0)
-	Shop.grantPurchase(refused, "zoo_rename", "b1")
-	Actions.handle(
-		refused,
-		{ action = "rename", name = "Nom refuse" },
-		ctx(0, {
-			filterName = function()
-				return nil
-			end,
-		})
-	)
-	check("filtre qui refuse : jeton rendu", Shop.renameTokens(refused) == 1)
-	local many = ZooState.new(T0)
-	Shop.grantPurchase(many, "zoo_rename", "zzz-rename")
-	for i = 1, Shop.MAX_RECEIPTS + 50 do
-		many.robuxGrants["aaa" .. i] = "zoo_pack"
-	end
-	Shop.pruneReceipts(many.robuxGrants, Shop.MAX_RECEIPTS)
-	check(
-		"elagage : les recus de produits du zoo sont gardes en dernier, le jeton reste",
-		Shop.renameTokens(many) == 1
-			and (function()
-				local n = 0
-				for _ in pairs(many.robuxGrants) do
-					n += 1
-				end
-				return n == Shop.MAX_RECEIPTS
-			end)()
-	)
-	check(
-		"compteur de jetons survit a la sauvegarde et a une sauvegarde ancienne",
-		(function()
-			local back = ZooSave.deserialize(ZooSave.serialize(r), T0)
-			local old = ZooSave.deserialize(
-				{ version = 1, robuxGrants = { x1 = "zoo_rename", x2 = "zoo_rename" }, renamesUsed = 1 },
-				T0
-			)
-			return back.renamesBought == 1 and Shop.renameTokens(old) == 1
-		end)()
-	)
-	for _, bad in ipairs({ "Roblox Zoo", "ADMIN", "Equipe Moderation", "Mon staff" }) do
-		check("nom reserve refuse : " .. bad, Shop.validName(bad) == nil)
-	end
-	check("entree geante refusee sans traitement", Shop.validName(string.rep("a", 5000)) == nil)
-end
 
 print(("zooproducts : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then

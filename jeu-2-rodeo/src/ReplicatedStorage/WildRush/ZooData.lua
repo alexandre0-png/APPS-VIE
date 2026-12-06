@@ -298,6 +298,74 @@ ZooData.Decorations = {
 		Attract = 2,
 		Size = { 1, 1 },
 	},
+	-- Personnalisation (ajouts) : barrieres, sols, vegetation, panneaux et eclairages par style. Pieces seulement.
+	{
+		Id = "fence_bamboo",
+		Name = "Barrière en bambou",
+		Kind = "habitat",
+		Style = "tropical",
+		Price = 120,
+		Attract = 2,
+	},
+	{ Id = "fence_gold", Name = "Barrière dorée", Kind = "habitat", Style = "luxury", Price = 800, Attract = 4 },
+	{
+		Id = "fence_crystal",
+		Name = "Barrière de cristal",
+		Kind = "habitat",
+		Style = "fantasy",
+		Price = 600,
+		Attract = 4,
+	},
+	{ Id = "fence_ice", Name = "Barrière de glace", Kind = "habitat", Style = "winter", Price = 350, Attract = 3 },
+	{ Id = "floor_sand", Name = "Sol de sable", Kind = "habitat", Style = "safari", Price = 40, Attract = 1 },
+	{ Id = "floor_grass", Name = "Sol herbeux", Kind = "habitat", Style = "natural", Price = 30, Attract = 1 },
+	{ Id = "floor_tiles", Name = "Sol carrelé", Kind = "habitat", Style = "modern", Price = 150, Attract = 2 },
+	{
+		Id = "bush_orchid",
+		Name = "Orchidées géantes",
+		Kind = "habitat",
+		Style = "tropical",
+		Price = 160,
+		Attract = 2,
+	},
+	{ Id = "sign_wood", Name = "Panneau en bois", Kind = "habitat", Style = "safari", Price = 35, Attract = 1 },
+	{ Id = "sign_gold", Name = "Enseigne dorée", Kind = "habitat", Style = "luxury", Price = 500, Attract = 3 },
+	{
+		Id = "sign_zoo",
+		Name = "Panneau du zoo",
+		Kind = "zoo",
+		Style = "safari",
+		Price = 60,
+		Attract = 1,
+		Size = { 1, 1 },
+	},
+	{
+		Id = "lamp_gold",
+		Name = "Lampadaire doré",
+		Kind = "zoo",
+		Style = "luxury",
+		Price = 400,
+		Attract = 3,
+		Size = { 1, 1 },
+	},
+	{
+		Id = "lamp_crystal",
+		Name = "Lampadaire de cristal",
+		Kind = "zoo",
+		Style = "fantasy",
+		Price = 450,
+		Attract = 3,
+		Size = { 1, 1 },
+	},
+	{
+		Id = "tree_garden",
+		Name = "Arbre d'allée",
+		Kind = "zoo",
+		Style = "natural",
+		Price = 50,
+		Attract = 1,
+		Size = { 1, 1 },
+	},
 }
 ZooData.DecorationById = {}
 for _, d in ipairs(ZooData.Decorations) do
@@ -422,7 +490,7 @@ end
 ZooData.CalendarSeconds = 30 * 86400
 
 -- Produits Robux du zoo (cles logiques, reliees aux identifiants Roblox par ShopCatalog : aucun identifiant ici).
--- "zoo_pack" : lot d'objets premium (une fois par achat) ; "zoo_rename" : un changement de nom du zoo par achat.
+-- "zoo_pack" : lot d'objets premium (une fois par achat). Le renommage passe par le credit du profil (ShopCatalog ZooRename).
 ZooData.Products = {
 	zoo_pack = {
 		Name = "Pack zoo premium",
@@ -436,9 +504,6 @@ ZooData.Products = {
 			shop_photo = 1,
 		},
 	},
-	zoo_rename = { Name = "Changement de nom du zoo", RenameToken = true },
 }
-ZooData.NameMinLength = 3
-ZooData.NameMaxLength = 24
 
 return ZooData
