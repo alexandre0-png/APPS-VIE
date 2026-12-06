@@ -3,13 +3,15 @@
 -- Regles : produit non branche ou inconnu -> "NotProcessedYet" (Roblox reessaie) ; recu deja accorde -> "PurchaseGranted"
 -- sans nouvelle recompense ; sinon la recompense est ecrite, le recu enregistre, puis le profil sauvegarde.
 -- Si la sauvegarde echoue, l'accord en memoire est annule et l'achat reste en attente (jamais de double recompense).
-local ShopCatalog, Profile
+local ShopCatalog, Profile, Skins
 if script and script.Parent then
 	ShopCatalog = require(script.Parent:WaitForChild("ShopCatalog"))
 	Profile = require(script.Parent:WaitForChild("Profile"))
+	Skins = require(script.Parent:WaitForChild("Skins"))
 else
 	ShopCatalog = require("./ShopCatalog")
 	Profile = require("./Profile")
+	Skins = require("./Skins")
 end
 
 local Purchases = {}
@@ -42,13 +44,23 @@ end
 
 -- Ecrit la recompense et le recu dans le profil. Renvoie une fonction qui annule exactement cette ecriture.
 function Purchases.apply(data, receipt, decision)
-	local before = { Coins = data.Coins or 0, Receipts = copyList(data.Receipts or {}), Revives = data.Revives or 0 }
+	local before = {
+		Coins = data.Coins or 0,
+		Receipts = copyList(data.Receipts or {}),
+		Revives = data.Revives or 0,
+		Skins = copyList(data.Skins or {}),
+	}
 	local grant = decision.Grant or {}
 	if grant.Coins then
 		data.Coins = math.min((data.Coins or 0) + grant.Coins, Profile.MAX_COINS)
 	end
 	if grant.Revive then
 		data.Revives = math.min((data.Revives or 0) + 1, 1000)
+	end
+	if grant.Skins then
+		-- Droit permanent : idempotent (un skin deja possede ne change rien ; le recu est tout de meme consomme).
+		data.Skins = data.Skins or {}
+		Skins.grant(data.Skins, grant.Skins)
 	end
 	data.Receipts = data.Receipts or {}
 	table.insert(data.Receipts, receipt.PurchaseId)
@@ -59,6 +71,7 @@ function Purchases.apply(data, receipt, decision)
 		data.Coins = before.Coins
 		data.Receipts = before.Receipts
 		data.Revives = before.Revives
+		data.Skins = before.Skins
 	end
 end
 

@@ -46,6 +46,8 @@ Profile.SERVER_ONLY = {
 	JungleUnlocked = true,
 	Trophies = true,
 	ExclusiveAnimals = true,
+	Skins = true,
+	EquippedSkins = true,
 }
 
 local function deepCopy(value)
@@ -187,6 +189,8 @@ function Profile.default()
 		Album = {},
 		Receipts = {},
 		Revives = 0,
+		Skins = {},
+		EquippedSkins = {},
 	}
 end
 
@@ -241,6 +245,25 @@ function Profile.cleanReceipts(value)
 	return out
 end
 
+-- Skins possedes : identifiants texte uniques, 32 au plus (la validite semantique est controlee par Skins a l'equipement).
+function Profile.cleanSkins(value)
+	return cleanNames(value, nil, 32)
+end
+
+-- Equipement : { [espece] = identifiant de skin }, 16 entrees au plus.
+function Profile.cleanEquipped(value)
+	local out, n = {}, 0
+	if type(value) == "table" then
+		for species, id in pairs(value) do
+			if type(species) == "string" and #species > 0 and #species <= Profile.MAX_NAME_LENGTH and type(id) == "string" and #id > 0 and #id <= Profile.MAX_NAME_LENGTH and n < 16 then
+				out[species] = id
+				n += 1
+			end
+		end
+	end
+	return out
+end
+
 function Profile.sanitize(data)
 	local src = type(data) == "table" and data or {}
 	local discovered = cleanNames(src.Discovered, Profile.STARTER_ANIMAL)
@@ -282,6 +305,8 @@ function Profile.sanitize(data)
 		Album = Profile.cleanAlbum(src.Album),
 		Receipts = Profile.cleanReceipts(src.Receipts),
 		Revives = boundedInt(src.Revives, 1000, 0),
+		Skins = Profile.cleanSkins(src.Skins),
+		EquippedSkins = Profile.cleanEquipped(src.EquippedSkins),
 		RunMax = {
 			DistinctAnimals = boundedInt(type(src.RunMax) == "table" and src.RunMax.DistinctAnimals or nil, 1000, 0),
 			Distance = boundedInt(type(src.RunMax) == "table" and src.RunMax.Distance or nil, Profile.MAX_DISTANCE, 0),
@@ -392,7 +417,7 @@ function Profile.validateTransition(old, new)
 	if finite(new.BestDistance) == nil or new.BestDistance < (old.BestDistance or 0) then
 		table.insert(reasons, "BestDistance en baisse ou invalide")
 	end
-	for _, field in ipairs({ "Discovered", "ZoneUnlocked", "Variants", "HubZones", "Trophies", "ExclusiveAnimals" }) do
+	for _, field in ipairs({ "Discovered", "ZoneUnlocked", "Variants", "HubZones", "Trophies", "ExclusiveAnimals", "Skins" }) do
 		local have = {}
 		for _, v in ipairs(type(new[field]) == "table" and new[field] or {}) do
 			have[v] = true

@@ -17,6 +17,8 @@ local Variants = require(WildRush:WaitForChild("Variants"))
 local Rules = require(WildRush:WaitForChild("Rules"))
 local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 local ShopRotation = require(WildRush:WaitForChild("ShopRotation"))
+local Skins = require(WildRush:WaitForChild("Skins"))
+local EquipSkinRemote = Remotes:WaitForChild("EquipSkin")
 
 local MoveRemote = Remotes:WaitForChild("Move")
 local JumpRemote = Remotes:WaitForChild("Jump")
@@ -431,6 +433,7 @@ local zooUI = ZooUI.new(gui, ZooActionRemote, function()
 end)
 local panelMode = nil -- "zoo" | "missions" | "collection" | "map" | "shop" | nil
 local shopCategory = 1
+local skinSpeciesIndex = 1 -- espece choisie pour l'equipement des skins
 local armedShop = nil -- produit en attente de confirmation (au-dessus de 100 R$)
 
 -- Carte de l'ile : nœuds reliés par un chemin vertical (etat : done / current / locked).
@@ -766,10 +769,18 @@ local function renderPanel()
 			if ShopCatalog.categoryOf(p) == ShopCatalog.Categories[shopCategory] then
 				row += 1
 				local price = p.PriceHint and (tostring(p.PriceHint) .. " R$") or "—"
-				if p.Kind == "GamePass" and owned[p.Key] then
-					price = "POSSÉDÉ"
+				local ownedSkins = lastProgress and lastProgress.Skins or {}
+				local alreadyOwned = p.Kind == "GamePass" and owned[p.Key] == true
+				if not alreadyOwned and p.Grant ~= nil and p.Grant.Skins ~= nil then
+					alreadyOwned = true
+					for _, id in ipairs(p.Grant.Skins) do
+						if not Skins.owns(ownedSkins, id) then
+							alreadyOwned = false
+						end
+					end
 				end
-				addRow(row, p.Name .. "  " .. price .. (p.Perks and ("  · " .. table.concat(p.Perks, ", ")) or ""), (p.Kind == "GamePass" and owned[p.Key]) and "POSSÉDÉ" or (ShopCatalog.ForSale and "ACHETER" or "BIENTÔT"), function()
+				local buttonText = alreadyOwned and "POSSÉDÉ" or (ShopCatalog.ForSale and "ACHETER" or "BIENTÔT")
+				addRow(row, p.Name .. "  " .. price .. (alreadyOwned and "  ✔ POSSÉDÉ" or "") .. (p.Perks and ("  · " .. table.concat(p.Perks, ", ")) or ""), buttonText, function()
 					-- Confirmation obligatoire au-dessus de 100 R$ : second clic.
 					if ShopCatalog.needsConfirm(p) and armedShop ~= p.Key then
 						armedShop = p.Key
@@ -789,7 +800,27 @@ local function renderPanel()
 							MarketplaceService:PromptProductPurchase(player, p.Id)
 						end
 					end
-				end, ShopCatalog.ForSale and p.Id ~= nil and not (p.Kind == "GamePass" and owned[p.Key]))
+				end, ShopCatalog.ForSale and p.Id ~= nil and not alreadyOwned)
+			end
+		end
+		if ShopCatalog.Categories[shopCategory] == "Animaux et skins" then
+			-- Equipement : espece au choix, puis un bouton par skin possede et compatible.
+			local species = Variants.Species[skinSpeciesIndex] or Variants.Species[1]
+			row += 1
+			addRow(row, "ÉQUIPER SUR : " .. species, "CHANGER", function()
+				skinSpeciesIndex = skinSpeciesIndex % #Variants.Species + 1
+				renderPanel()
+			end, true)
+			local ownedSkins = lastProgress and lastProgress.Skins or {}
+			local equipped = lastProgress and lastProgress.EquippedSkins or {}
+			for _, skin in ipairs(Skins.List) do
+				if Skins.canEquip(ownedSkins, species, skin.Id) then
+					row += 1
+					local isOn = equipped[species] == skin.Id
+					addRow(row, skin.Name .. (isOn and "  ◀ ÉQUIPÉ" or ""), isOn and "RETIRER" or "ÉQUIPER", function()
+						EquipSkinRemote:FireServer(species, (not isOn) and skin.Id or nil)
+					end, true)
+				end
 			end
 		end
 	elseif panelMode == "collection" then
