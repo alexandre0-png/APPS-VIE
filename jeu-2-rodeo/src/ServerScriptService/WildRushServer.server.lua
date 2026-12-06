@@ -443,7 +443,13 @@ local function placeReinforcement(run, need, time)
 	end
 	local lane = (run.Boss.Index + run.Boss.Hp + run.Boss.Wounds) % GameConfig.LaneCount + 1
 	local ahead = math.max(40, (run.Speed or 40) * time * 0.4)
-	run.Track:PlaceReinforcement(species, LionBoss.laneCenter(lane, GameConfig), run.Z - ahead)
+	-- hors des segments vivants : on rapproche la monture jusqu'a ce qu'elle trouve un segment
+	for _ = 1, 4 do
+		if run.Track:PlaceReinforcement(species, LionBoss.laneCenter(lane, GameConfig), run.Z - ahead) then
+			return
+		end
+		ahead = math.max(20, ahead * 0.6)
+	end
 end
 
 local function bossEvents(run, events)
@@ -489,13 +495,13 @@ local function bossEvents(run, events)
 			hideBoss(run)
 			local data = DataService.data(player)
 			local rewards = nil
+			Progress.event(player, { type = "boss" })
+			Progress.addBoss(player)
 			if data then
 				rewards = LionBoss.applyVictory(data, GameConfig)
 				DataService.markDirty(player)
-				task.spawn(DataService.save, player)
+				task.spawn(DataService.save, player) -- apres addBoss : le compteur Bosses est dans la sauvegarde immediate
 			end
-			Progress.event(player, { type = "boss" })
-			Progress.addBoss(player)
 			run.BossWins += 1
 			UpdateRemote:FireClient(player, "Boss", {
 				Phase = "Defeated",
@@ -655,7 +661,8 @@ local function endRun(run, reason)
 	end
 	local deadReason = reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed"
 	local reviveData = DataService.data(run.Player)
-	if deadReason and reviveData and Revive.canUse(reviveData, run.ReviveUsed or 0) then
+	-- la defaite contre le boss ne consomme pas de credit (l'etat « lost » du combat n'est pas remis a zero)
+	if deadReason and reason ~= "Boss" and reviveData and Revive.canUse(reviveData, run.ReviveUsed or 0) then
 		reviveRun(run, reviveData)
 		return
 	end

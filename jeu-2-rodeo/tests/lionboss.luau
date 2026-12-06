@@ -264,6 +264,29 @@ do
 	check("blessure : invulnerabilite posee", st.Invuln > 0 or st.State ~= "active")
 end
 
+-- invulnerabilite directe : une charge ne blesse pas deux fois dans la fenetre Invuln ; une epreuve ratee blesse toujours
+do
+	local st = LionBoss.newState(1, 0)
+	st.State, st.Stage, st.Hp = "active", 1, 3
+	local x3 = LionBoss.laneCenter(3, cfg)
+	local ctx = { X = x3, Category = "Steady", Mount = "Buffalo" }
+	st.Attack, st.Timer = { Kind = "charge", Lanes = { 3 }, Hit = false, Active = 5 }, 5
+	LionBoss.step(st, 150, dt, ctx, cfg)
+	check("invulnerabilite : premiere charge = 1 coeur perdu", st.Hearts == C.Hearts - 1 and st.Invuln > 0)
+	st.Attack.Hit = false
+	LionBoss.step(st, 150, dt, ctx, cfg)
+	check("invulnerabilite : deuxieme charge dans la fenetre = aucun coeur perdu", st.Hearts == C.Hearts - 1)
+	st.Invuln = 0
+	st.Attack.Hit = false
+	LionBoss.step(st, 150, dt, ctx, cfg)
+	check("invulnerabilite terminee : le coeur suivant est perdu", st.Hearts == C.Hearts - 2)
+	local t = LionBoss.newState(1, 0)
+	t.State, t.Stage, t.Hp, t.Invuln = "trial", 1, 3, 1
+	t.Attack, t.Timer = { Kind = "trial", Id = "T", Steps = { "Heavy" }, Step = 1, StepTime = 4 }, 0.01
+	LionBoss.step(t, 150, 0.02, { X = 0, Category = "Steady" }, cfg)
+	check("epreuve ratee : blesse meme sous invulnerabilite", t.Hearts == C.Hearts - 1)
+end
+
 -- victoire : recompenses ---------------------------------------------------------------------------------------------------------------
 do
 	local data = { Coins = 100, CoinsEarned = 50, Trophies = {}, ExclusiveAnimals = {}, JungleUnlocked = false }
