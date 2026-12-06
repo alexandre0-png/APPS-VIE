@@ -15,6 +15,7 @@ local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Rules = require(WildRush:WaitForChild("Rules"))
+local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 
 local MoveRemote = Remotes:WaitForChild("Move")
 local JumpRemote = Remotes:WaitForChild("Jump")
@@ -211,6 +212,13 @@ local laneInfo = nil -- { Lanes = ensemble, T0, Time, Charging }
 local gemsLabel = createLabel("Gems", "GEMMES : 0", UDim2.new(0.02, 0, 0.11, 0), UDim2.new(0.2, 0, 0.05, 0))
 local zooButton =
 	createButton("ZooButton", "ZOO", UDim2.new(0.02, 0, 0.18, 0), UDim2.new(0.09, 0, 0.07, 0), Color3.fromRGB(60, 120, 80))
+local shopButton = createButton(
+	"ShopButton",
+	"BOUTIQUE",
+	UDim2.new(0.52, 0, 0.18, 0),
+	UDim2.new(0.12, 0, 0.07, 0),
+	Color3.fromRGB(170, 120, 40)
+)
 local collectionButton = createButton(
 	"CollectionButton",
 	"COLLECTION",
@@ -407,7 +415,8 @@ local lastProgress = nil
 local zooUI = ZooUI.new(gui, ZooActionRemote, function()
 	return lastProgress and lastProgress.Coins or 0
 end)
-local panelMode = nil -- "zoo" | "missions" | "collection" | "map" | nil
+local panelMode = nil -- "zoo" | "missions" | "collection" | "map" | "shop" | nil
+local shopCategory = 1
 
 -- Carte de l'ile : nœuds reliés par un chemin vertical (etat : done / current / locked).
 local STATE_COLOR = {
@@ -712,6 +721,35 @@ local function renderPanel()
 				addRow(i, text .. "   (MAX)")
 			end
 		end
+	elseif panelMode == "shop" then
+		panelTitle.Text = "BOUTIQUE : " .. string.upper(ShopCatalog.Categories[shopCategory])
+		for i, name in ipairs(ShopCatalog.Categories) do
+			addRow(i, name .. (i == shopCategory and "  ◀" or ""), "VOIR", function()
+				shopCategory = i
+				renderPanel()
+			end, true)
+		end
+		local row = #ShopCatalog.Categories
+		for _, p in ipairs(ShopCatalog.Products) do
+			if ShopCatalog.categoryOf(p) == ShopCatalog.Categories[shopCategory] then
+				row += 1
+				local price = p.PriceHint and (tostring(p.PriceHint) .. " R$") or "—"
+				addRow(row, p.Name .. "  " .. price .. (p.Perks and ("  · " .. table.concat(p.Perks, ", ")) or ""), ShopCatalog.ForSale and "ACHETER" or "BIENTÔT", function()
+					-- Achat : uniquement si la boutique est ouverte (ForSale) et le produit branche.
+					local okMarket, MarketplaceService = pcall(function()
+						return game:GetService("MarketplaceService")
+					end)
+					if okMarket and p.Id then
+						local player = game:GetService("Players").LocalPlayer
+						if p.Kind == "GamePass" then
+							MarketplaceService:PromptGamePassPurchase(player, p.Id)
+						else
+							MarketplaceService:PromptProductPurchase(player, p.Id)
+						end
+					end
+				end, ShopCatalog.ForSale and p.Id ~= nil)
+			end
+		end
 	elseif panelMode == "collection" then
 		local owned = {}
 		for _, id in ipairs(lastProgress.Variants or {}) do
@@ -806,6 +844,9 @@ endZoo.Activated:Connect(function()
 		HubEnterRemote:FireServer()
 		openPanel("zoo")
 	end
+end)
+shopButton.Activated:Connect(function()
+	openPanel("shop")
 end)
 missionsButton.Activated:Connect(function()
 	openPanel("missions")
@@ -1063,6 +1104,7 @@ local function onRunEnded(data)
 	playButton.Visible = true
 	zooButton.Visible = zooEnabled
 	missionsButton.Visible = true
+	shopButton.Visible = true
 	mapButton.Visible = true
 	collectionButton.Visible = true
 	bossButton.Visible = true
@@ -1188,6 +1230,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		playButton.Text = "JOUER"
 		zooButton.Visible = zooEnabled and not active
 		missionsButton.Visible = not active
+		shopButton.Visible = not active
 		mapButton.Visible = not active
 		collectionButton.Visible = not active
 		bossButton.Visible = not active
@@ -1208,6 +1251,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		closePanel()
 		zooButton.Visible = false
 		missionsButton.Visible = false
+		shopButton.Visible = false
 		mapButton.Visible = false
 		collectionButton.Visible = false
 		bossButton.Visible = false

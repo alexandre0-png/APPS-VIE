@@ -24,6 +24,23 @@ ShopCatalog.Products = {
 
 ShopCatalog.Kinds = { GamePass = true, DeveloperProduct = true }
 
+-- Categories de la boutique (partie 3 de la spec). ForSale = false tant que « publie en live » n'est pas donne :
+-- le bouton d'achat reste desactive (aucune vente possible).
+ShopCatalog.Categories = { "VIP", "Game Pass", "Packs", "Animaux et skins", "Pass saisonnier", "Pièces", "Objets cosmétiques" }
+ShopCatalog.ForSale = false
+
+-- Categorie d'affichage de chaque produit (une categorie par produit).
+local CATEGORY = {
+	VIP = "VIP", DoubleXP = "Game Pass", DoubleZoo = "Game Pass", MountSlot = "Game Pass",
+	CustomPack = "Game Pass", DailyBonus = "Game Pass",
+	CoinsStarter = "Packs", CoinsExplorer = "Packs",
+	Coins500 = "Pièces", Coins2500 = "Pièces", Coins10000 = "Pièces", Coins30000 = "Pièces",
+	Revive = "Objets cosmétiques",
+}
+function ShopCatalog.categoryOf(product): string
+	return CATEGORY[product.Key] or "Objets cosmétiques"
+end
+
 function ShopCatalog.byKey(key: string)
 	for _, p in ipairs(ShopCatalog.Products) do
 		if p.Key == key then
