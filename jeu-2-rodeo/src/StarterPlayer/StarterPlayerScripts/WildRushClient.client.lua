@@ -215,10 +215,10 @@ local laneInfo = nil -- { Lanes = ensemble, T0, Time, Charging }
 -- Ligne d'etat du combat de boss : phase, coeurs du joueur, vie du boss, epreuve de monture demandee.
 local bossInfo = createLabel("BossInfo", "", UDim2.new(0.2, 0, 0.17, 0), UDim2.new(0.6, 0, 0.05, 0))
 bossInfo.Visible = false
-local bossState = { Stage = 0, Stages = 3, Hp = 0, Hearts = 0, Trial = nil }
+local bossState = { Name = nil, Stage = 0, Stages = 3, Hp = 0, Hearts = 0, Trial = nil }
 local function renderBossInfo()
 	local hearts = string.rep("♥", math.max(bossState.Hearts, 0))
-	local text = string.format("LION ANCESTRAL  PHASE %d/%d   BOSS %s   TOI %s", bossState.Stage, bossState.Stages, string.rep("█", math.max(bossState.Hp, 0)), hearts)
+	local text = string.format("%s  PHASE %d/%d   BOSS %s   TOI %s", string.upper(tostring(bossState.Name or "BOSS")), bossState.Stage, bossState.Stages, string.rep("█", math.max(bossState.Hp, 0)), hearts)
 	if bossState.Trial then
 		text ..= string.format("   ÉPREUVE %d/%d : MONTE UN ANIMAL %s", bossState.Trial.Step or 1, bossState.Trial.Steps or 1, tostring(bossState.Trial.NeedLabel or bossState.Trial.Need))
 	end
@@ -1277,7 +1277,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		setCoins(data.Coins)
 		gemsLabel.Text = "GEMMES : " .. tostring(data.Gems or 0)
 		if data.BossUnlocked then
-			bossButton.Text = "MISSION BOSS : LION ANCESTRAL"
+			bossButton.Text = "MISSION BOSS : " .. string.upper(tostring(data.BossName or "LION ANCESTRAL"))
 			bossButton.BackgroundColor3 = Color3.fromRGB(190, 60, 45)
 		else
 			bossButton.Text = string.format("BOSS : %d/%d (NIVEAU 5)", data.BossOwned or 0, data.BossNeeded or 1)
@@ -1411,7 +1411,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		messageLabel.Text = "NOUVELLE ZONE : " .. string.upper(tostring(data))
 	elseif action == "Boss" then
 		if data.Phase == "Start" then
-			bossState = { Stage = 0, Stages = data.Stages or 3, Hp = 0, Hearts = data.Hearts or 3, Trial = nil }
+			bossState = { Name = data.Name, Stage = 0, Stages = data.Stages or 3, Hp = 0, Hearts = data.Hearts or 3, Trial = nil }
 			renderBossInfo()
 			messageLabel.Text = "⚠ " .. string.upper(tostring(data.Name)) .. " ARRIVE !"
 		elseif data.Phase == "Stage" then
@@ -1473,12 +1473,12 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			local r = data.Rewards
 			if r and r.First then
 				messageLabel.Text = string.format(
-					"LION ANCESTRAL VAINCU ! +%d PIÈCES · TROPHÉE · %s · JUNGLE DÉBLOQUÉE !",
+					"BOSS VAINCU ! +%d PIÈCES · TROPHÉE · %s" .. (r.JungleUnlocked and " · JUNGLE DÉBLOQUÉE !" or ""),
 					data.Reward or 0,
 					string.upper(tostring(r.AnimalName or "ANIMAL EXCLUSIF"))
 				)
 			else
-				messageLabel.Text = string.format("LION ANCESTRAL VAINCU ! +%d PIÈCES", data.Reward or 0)
+				messageLabel.Text = string.format("BOSS VAINCU ! +%d PIÈCES", data.Reward or 0)
 			end
 		end
 	elseif action == "RunEnded" then

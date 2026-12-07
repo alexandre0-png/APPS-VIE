@@ -51,6 +51,8 @@ Assets.Maps = {
 Assets.Animals = {
 	Lion = 105771904895118, -- approuve (commit ecaf75c)
 	-- Savane v4 (approuves 2026-12-07, note Assets-crees.md « Rodéo modèles v4 »). Inertes tant que l'espèce n'est pas au catalogue.
+	-- Lion ancestral (boss) : modele v4 approuve (note Rodeo modeles v4, 2026-12-07).
+	LionAncestral = 81309476923403,
 	Ostrich = 105306996316867,
 	Vulture = 109664361974312,
 	Leopard = 75188764422265,

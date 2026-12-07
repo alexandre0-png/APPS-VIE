@@ -142,7 +142,22 @@ do
 	check("savane : table valide", #Objectives.validateIsland(S) == 0)
 	check("savane : 5 niveaux", #S.Levels == 5)
 	check("savane niveau 1 : 3 explorations et 2 especes", S.Levels[1].Objectives[1].Target == 3 and S.Levels[1].Objectives[2].Target == 2)
-	check("savane niveau 4 : 10 especes decouvertes (les 10 de la savane)", S.Levels[4].Objectives[1].Target == 10 and S.Levels[4].Objectives[1].Kind == "SpeciesDiscovered")
+	check("savane niveau 4 : especes decouvertes (cible plafonnee au catalogue par le repli)", S.Levels[4].Objectives[1].Target == Tables.modeledSavannaSpecies() and S.Levels[4].Objectives[1].Kind == "SpeciesDiscovered")
+	-- repli : sans plafond, la table garde les 10 especes de la spec ; avec plafond, aucune cible d'especes ne depasse le catalogue
+	local full, capped = Tables.buildSavanna(false), Tables.buildSavanna(true)
+	check("repli : table complete = 10 especes (niveau 4 decouvertes, niveau 5 capturees)", full.Levels[4].Objectives[1].Target == 10 and full.Levels[5].Objectives[2].Target == 10 and full.Levels[4].Objectives[2].Target == 6)
+	local maxTarget = 0
+	for _, level in ipairs(capped.Levels) do
+		for _, o in ipairs(level.Objectives) do
+			if o.Kind == "SpeciesDiscovered" or o.Kind == "SpeciesCaptured" then
+				maxTarget = math.max(maxTarget, o.Target)
+			end
+		end
+	end
+	check("repli : aucune cible d'especes au-dela des especes modelisees", maxTarget <= Tables.modeledSavannaSpecies() and Tables.modeledSavannaSpecies() >= 5)
+	check("repli : les autres cibles restent inchangees", capped.Levels[1].Objectives[2].Target == 2 and capped.Levels[5].Objectives[1].Target == 10 and capped.Levels[4].Objectives[3].Kind == "RunDistinctAnimals")
+	check("repli : plafond explicite de 10 = table complete", Tables.buildSavanna(true, 10).Levels[4].Objectives[2].Target == 6)
+	check("repli : drapeau actif par defaut", Tables.CapSavannaToModeled == true)
 	check("savane niveau 5 : boss requis, pas de regle des 7 varietes", S.Levels[5].Objectives[3].Kind == "BossDefeated")
 	local latch = { Kind = "RunDistinctAnimals", Min = 4, Target = 1 }
 	check("RunMax : 3 animaux montes ne suffisent pas", not Objectives.levelStatus({ Objectives = { latch } }, state({ RunMax = { DistinctAnimals = 3, Distance = 0, Swaps = 0 } })).Done)

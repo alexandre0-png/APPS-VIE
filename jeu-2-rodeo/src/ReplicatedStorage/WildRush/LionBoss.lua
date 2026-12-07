@@ -17,10 +17,29 @@
 -- Cycle : idle -> intro -> gap -> (telegraph -> active | trial) -> gap ... -> phasebreak -> gap ... -> won | lost.
 -- Le serveur appelle LionBoss.step(etat, distance, dt, ctx) ; ctx = { X = x lateral, Category = categorie de la monture,
 -- Mount = nom de la monture }. Les durees sont des donnees (LionBoss.CONFIG), modifiables par les tests.
+local BossDefs
+if script and script.Parent then
+	BossDefs = require(script.Parent:WaitForChild("BossDefs"))
+else
+	BossDefs = require("./BossDefs")
+end
+
 local LionBoss = {}
 
 LionBoss.CONFIG = {
+	Id = "LionAncestral",
 	Name = "Lion ancestral",
+	Species = "Lion",
+	Height = 9,
+	StageColors = { { 190, 40, 30 }, { 130, 50, 190 }, { 245, 245, 235 } },
+	Reward = {
+		Coins = 400,
+		FirstBonus = 1500,
+		Trophy = "LionAncestral", -- identifiant du trophee (Profile.Trophies)
+		Animal = "LionAncestral", -- identifiant de l'animal exclusif (Profile.ExclusiveAnimals)
+		AnimalName = "Lion ancestral",
+		Unlocks = "Jungle", -- seul le dernier boss de la savane ouvre l'ile suivante
+	},
 	Hearts = 3,
 	Invuln = 1.5, -- secondes d'invulnerabilite aux charges apres une blessure
 	IntroTime = 2.5,
@@ -64,15 +83,114 @@ LionBoss.CONFIG = {
 	},
 }
 
--- Recompenses. Les pieces sont versees a chaque victoire ; trophee, animal exclusif et jungle seulement a la premiere.
--- Reward : pieces a chaque victoire (cfg.Boss.Reward de GameConfig prime s'il existe, cle existante).
-LionBoss.REWARD = {
-	Coins = 400,
-	FirstBonus = 1500,
-	Trophy = "LionAncestral", -- identifiant du trophee (Profile.Trophies)
-	Animal = "LionAncestral", -- identifiant de l'animal exclusif (Profile.ExclusiveAnimals)
-	AnimalName = "Lion ancestral",
+-- Boss de l'ile : chacun est une table de configuration (mêmes champs que le Lion). Le Lion est le dernier de la savane.
+-- Durees et points de vie = DEFAUT a regler au playtest.
+LionBoss.BOSSES = { LionAncestral = LionBoss.CONFIG }
+LionBoss.BOSSES.BuffleAlpha = {
+	Id = "BuffleAlpha",
+	Name = "Buffle alpha",
+	Species = "Buffalo",
+	Height = 8,
+	StageColors = { { 150, 90, 40 }, { 220, 120, 30 } },
+	Hearts = 4,
+	Invuln = 1.5,
+	IntroTime = 2.5,
+	PhaseBreak = 3,
+	Gap = 1.0,
+	Reward = {
+		Coins = 200,
+		FirstBonus = 600,
+		Trophy = "BuffleAlpha",
+		Animal = "BuffleAlpha",
+		AnimalName = "Buffle alpha",
+	},
+	Phases = {
+		{
+			Id = 1,
+			Name = "La poussée",
+			Behaviour = "Hasard",
+			Hp = 2,
+			Pattern = {
+				{ Kind = "charge", Lanes = 2, Aim = "random", Telegraph = 1.6, Active = 0.45 },
+				{ Kind = "trial", Id = "Elan", Steps = { "Swift" }, StepTime = 4.5 },
+			},
+		},
+		{
+			Id = 2,
+			Name = "Le piétinement",
+			Behaviour = "Visee",
+			Hp = 3,
+			Pattern = {
+				{ Kind = "charge", Lanes = 2, Aim = "aimed", Telegraph = 1.3, Active = 0.45 },
+				{ Kind = "charge", Lanes = 2, Aim = "random", Telegraph = 1.3, Active = 0.45 },
+				{ Kind = "trial", Id = "Pietinement", Steps = { "Heavy" }, StepTime = 4 },
+			},
+		},
+	},
 }
+LionBoss.BOSSES.ElephantAncestral = {
+	Id = "ElephantAncestral",
+	Name = "Éléphant ancestral",
+	Species = "Elephant",
+	Height = 11,
+	StageColors = { { 120, 130, 150 }, { 70, 110, 200 }, { 220, 230, 255 } },
+	Hearts = 3,
+	Invuln = 1.5,
+	IntroTime = 2.5,
+	PhaseBreak = 3,
+	Gap = 0.9,
+	Reward = {
+		Coins = 300,
+		FirstBonus = 1000,
+		Trophy = "ElephantAncestral",
+		Animal = "ElephantAncestral",
+		AnimalName = "Éléphant ancestral",
+	},
+	Phases = {
+		{
+			Id = 1,
+			Name = "Le barrissement",
+			Behaviour = "Hasard",
+			Hp = 2,
+			Pattern = {
+				{ Kind = "charge", Lanes = 3, Aim = "random", Telegraph = 1.4, Active = 0.45 },
+				{ Kind = "trial", Id = "Barrissement", Steps = { "High" }, StepTime = 4 },
+			},
+		},
+		{
+			Id = 2,
+			Name = "Le piétinement",
+			Behaviour = "Visee",
+			Hp = 3,
+			Pattern = {
+				{ Kind = "charge", Lanes = 3, Aim = "aimed", Telegraph = 1.1, Active = 0.45 },
+				{ Kind = "trial", Id = "Ecrasement", Steps = { "Heavy", "Swift" }, StepTime = 3 },
+			},
+		},
+		{
+			Id = 3,
+			Name = "La charge titanesque",
+			Behaviour = "Feinte",
+			Hp = 3,
+			Pattern = {
+				{ Kind = "charge", Lanes = 3, Aim = "feint", Telegraph = 1.3, Active = 0.45 },
+				{ Kind = "trial", Id = "Titan", Steps = { "High", "Heavy", "Swift" }, StepTime = 2.8 },
+			},
+		},
+	},
+}
+-- Boss des autres iles (BossDefs) : meme machine, donnees generees.
+for _, island in ipairs(BossDefs.IslandOrder) do
+	for _, def in ipairs(BossDefs.Islands[island] or {}) do
+		LionBoss.BOSSES[def.Id] = BossDefs.build(island, def)
+	end
+end
+LionBoss.BOSSES.BuffleAlpha.Island = "Savanna"
+LionBoss.BOSSES.ElephantAncestral.Island = "Savanna"
+LionBoss.BOSSES.LionAncestral.Island = "Savanna"
+
+-- Recompenses du Lion (compatibilite) : pieces a chaque victoire ; trophee, animal exclusif et ile suivante a la premiere.
+LionBoss.REWARD = LionBoss.CONFIG.Reward
 LionBoss.MAX_COINS = 1e12
 
 -- Categorie de monture d'apres sa capacite (Capacity.Kind). Steady = aucune des trois categories de combat.
@@ -166,9 +284,11 @@ function LionBoss.pickLanes(state, count: number, cfg, mustInclude: number?): { 
 	return lanes
 end
 
-function LionBoss.newState(seed: number?, startAt: number?)
-	local cfg = LionBoss.CONFIG
+function LionBoss.newState(seed: number?, startAt: number?, bossId: string?)
+	local cfg = LionBoss.BOSSES[bossId or "LionAncestral"] or LionBoss.CONFIG
 	return {
+		Config = cfg,
+		BossId = cfg.Id,
 		State = "idle",
 		Stage = 0,
 		StartAt = startAt or 0,
@@ -213,7 +333,7 @@ local function wound(state, cause: string, events, ignoreInvuln: boolean)
 	end
 	state.Hearts -= 1
 	state.Wounds += 1
-	state.Invuln = LionBoss.CONFIG.Invuln
+	state.Invuln = state.Config.Invuln
 	table.insert(events, { type = "Wound", Hearts = state.Hearts, Cause = cause })
 	if state.Hearts <= 0 then
 		state.State, state.Attack = "lost", nil
@@ -222,13 +342,13 @@ local function wound(state, cause: string, events, ignoreInvuln: boolean)
 end
 
 local function beginStage(state, stage: number, events)
-	local phase = LionBoss.CONFIG.Phases[stage]
+	local phase = state.Config.Phases[stage]
 	state.Stage, state.Hp, state.Index = stage, phase.Hp, 0
-	state.State, state.Timer, state.Attack = "gap", LionBoss.CONFIG.Gap, nil
+	state.State, state.Timer, state.Attack = "gap", state.Config.Gap, nil
 	table.insert(events, {
 		type = "StageStart",
 		Stage = stage,
-		Stages = #LionBoss.CONFIG.Phases,
+		Stages = #state.Config.Phases,
 		Name = phase.Name,
 		Behaviour = phase.Behaviour,
 		Hp = phase.Hp,
@@ -250,7 +370,7 @@ local function beginTrialStep(state, events)
 end
 
 local function nextAttack(state, ctx, cfg, events)
-	local phase = LionBoss.CONFIG.Phases[state.Stage]
+	local phase = state.Config.Phases[state.Stage]
 	local spec = phase.Pattern[state.Index % #phase.Pattern + 1]
 	state.Index += 1
 	if spec.Kind == "charge" then
@@ -290,11 +410,11 @@ local function damageBoss(state, events)
 		return
 	end
 	state.Attack = nil
-	if state.Stage >= #LionBoss.CONFIG.Phases then
+	if state.Stage >= #state.Config.Phases then
 		state.State = "won"
 		table.insert(events, { type = "Defeated", Swaps = state.Swaps, Wounds = state.Wounds, Hearts = state.Hearts })
 	else
-		state.State, state.Timer = "phasebreak", LionBoss.CONFIG.PhaseBreak
+		state.State, state.Timer = "phasebreak", state.Config.PhaseBreak
 		table.insert(events, { type = "PhaseBreak", Stage = state.Stage, Next = state.Stage + 1 })
 	end
 end
@@ -313,7 +433,7 @@ local function resolveTrialStep(state, ctx, events)
 		return
 	end
 	if a.Step >= #a.Steps then
-		state.State, state.Timer, state.Attack = "gap", LionBoss.CONFIG.Gap, nil
+		state.State, state.Timer, state.Attack = "gap", state.Config.Gap, nil
 	else
 		a.Step += 1
 		beginTrialStep(state, events)
@@ -327,10 +447,16 @@ function LionBoss.step(state, distance: number, dt: number, ctx, cfg)
 	ctx = ctx or {}
 	if state.State == "idle" then
 		if distance >= state.StartAt then
-			state.State, state.Timer = "intro", LionBoss.CONFIG.IntroTime
+			state.State, state.Timer = "intro", state.Config.IntroTime
 			table.insert(
 				events,
-				{ type = "Start", Name = LionBoss.CONFIG.Name, Hearts = state.Hearts, Stages = #LionBoss.CONFIG.Phases }
+				{
+					type = "Start",
+					Id = state.Config.Id,
+					Name = state.Config.Name,
+					Hearts = state.Hearts,
+					Stages = #state.Config.Phases,
+				}
 			)
 		end
 		return events
@@ -378,25 +504,27 @@ function LionBoss.step(state, distance: number, dt: number, ctx, cfg)
 			wound(state, "charge", events, false)
 		end
 	elseif s == "active" then
-		state.State, state.Timer, state.Attack = "gap", LionBoss.CONFIG.Gap, nil
+		state.State, state.Timer, state.Attack = "gap", state.Config.Gap, nil
 	elseif s == "trial" then
 		resolveTrialStep(state, ctx, events)
 	end
 	return events
 end
 
--- Debut de combat ?
-function LionBoss.firstClear(data: any): boolean
-	return type(data) ~= "table" or not table.find(data.Trophies or {}, LionBoss.REWARD.Trophy)
+-- Premiere victoire contre ce boss ?
+function LionBoss.firstClear(data: any, bossId: string?): boolean
+	local R = (LionBoss.BOSSES[bossId or "LionAncestral"] or LionBoss.CONFIG).Reward
+	return type(data) ~= "table" or not table.find(data.Trophies or {}, R.Trophy)
 end
 
 -- Applique la victoire au profil (table modifiee en place). Pieces a chaque victoire ; a la premiere seulement :
--- trophee, animal exclusif, jungle definitivement debloquee. Les compteurs de boss (Bosses) restent a Progress.addBoss.
-function LionBoss.applyVictory(data: any, cfg: any)
-	local R = LionBoss.REWARD
-	local first = LionBoss.firstClear(data)
-	local base = (cfg and cfg.Boss and cfg.Boss.Reward) or R.Coins
-	local gained = base + (first and R.FirstBonus or 0)
+-- trophee, animal exclusif et, pour le dernier boss d'une ile, l'ile suivante (jungle) debloquee definitivement.
+-- Les compteurs de boss (Bosses) restent a Progress.addBoss.
+function LionBoss.applyVictory(data: any, cfg: any, bossId: string?)
+	local boss = LionBoss.BOSSES[bossId or "LionAncestral"] or LionBoss.CONFIG
+	local R = boss.Reward
+	local first = LionBoss.firstClear(data, boss.Id)
+	local gained = R.Coins + (first and R.FirstBonus or 0)
 	data.Coins = math.min((data.Coins or 0) + gained, LionBoss.MAX_COINS)
 	data.Trophies = data.Trophies or {}
 	data.ExclusiveAnimals = data.ExclusiveAnimals or {}
@@ -406,14 +534,24 @@ function LionBoss.applyVictory(data: any, cfg: any)
 	if not table.find(data.ExclusiveAnimals, R.Animal) then
 		table.insert(data.ExclusiveAnimals, R.Animal)
 	end
-	data.JungleUnlocked = true
+	if R.Unlocks == "Jungle" then
+		data.JungleUnlocked = true
+	end
+	if R.Unlocks then
+		data.UnlockedIslands = data.UnlockedIslands or {}
+		if not table.find(data.UnlockedIslands, R.Unlocks) then
+			table.insert(data.UnlockedIslands, R.Unlocks)
+		end
+	end
 	return {
+		Boss = boss.Id,
 		Coins = gained,
 		First = first,
 		Trophy = R.Trophy,
 		Animal = R.Animal,
 		AnimalName = R.AnimalName,
-		JungleUnlocked = true,
+		JungleUnlocked = data.JungleUnlocked == true,
+		Unlocks = R.Unlocks,
 	}
 end
 
