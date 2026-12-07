@@ -17,6 +17,7 @@ local Variants = require(WildRush:WaitForChild("Variants"))
 local Rules = require(WildRush:WaitForChild("Rules"))
 local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 local ShopRotation = require(WildRush:WaitForChild("ShopRotation"))
+local Guide = require(WildRush:WaitForChild("Guide"))
 local Skins = require(WildRush:WaitForChild("Skins"))
 local EquipSkinRemote = Remotes:WaitForChild("EquipSkin")
 
@@ -973,7 +974,19 @@ end
 
 -- Commande unique : en selle, appuyer = sauter de la monture ; en l'air, maintenir = lancer le lasso sur la cible.
 -- PHOTO : fige la vue, cache le HUD, flash blanc, rend le HUD. La photo est demandee au serveur (album sauvegarde).
+-- Guide de la premiere session : etapes faites (session en cours), affichees une par une dans le message.
+local guideDone = {}
+local function guideEvent(eventId)
+	local updated, finishedStep = Guide.complete(guideDone, eventId)
+	guideDone = updated
+	if finishedStep then
+		local nextStep = Guide.nextStep(guideDone)
+		messageLabel.Text = nextStep and ("GUIDE : " .. nextStep.Text) or "GUIDE : bien joué, tu connais les bases."
+	end
+end
+
 local function takePhoto()
+	guideEvent("Photo")
 	if photoMode or not active then
 		return
 	end
@@ -1004,6 +1017,9 @@ local function setHold(value)
 	holding = value
 	if active or not value then
 		TameRemote:FireServer(value)
+	end
+	if value and active then
+		guideEvent("Lasso")
 	end
 end
 
@@ -1333,6 +1349,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		playButton.Visible = false
 		playSound("Start")
 		photoButton.Visible = true
+		guideEvent("Ride")
 		mountName = data.DisplayName
 		animalLabel.Text = "MONTURE : " .. string.upper(data.DisplayName)
 		setCoins(data.Coins)
@@ -1379,6 +1396,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		messageLabel.Text = "RATÉ ! TU TOMBES…"
 	elseif action == "Captured" then
 		playSound("Capture")
+		guideEvent("Tamed")
 		if ANNOUNCE_MIN[data.Rarity] and data.Pos then
 			announceCapture(data)
 		end
