@@ -616,8 +616,8 @@ function Progress.hubLayout(player)
 	end
 	local entries = {}
 	local level = Progress.currentLevel(data)
-	-- Apres la Savane, tous les enclos sont ouverts (niveau 5) : changer d'ile ne referme jamais des enclos.
-	local slots = Levels.penSlots(Progress.activeIsland(data) == ProgressionTables.Order[1] and level.Id or 5)
+	-- Apres la Savane, tous les enclos des zones achetees sont ouverts : changer d'ile ne referme jamais des enclos.
+	local slots = Progress.activeIsland(data) == ProgressionTables.Order[1] and Levels.penSlots(level.Id) or Levels.allPenSlots()
 	for _, zone in ipairs(Hub.Zones) do
 		if Hub.isUnlocked(data.HubZones, zone.Id) then
 			if #zone.Species == 0 then

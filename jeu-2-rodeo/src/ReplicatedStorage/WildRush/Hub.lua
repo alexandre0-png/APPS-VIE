@@ -19,7 +19,25 @@ Hub.Zones = {
 -- 4 animaux de base : habitats ouverts dès le premier lancement (zone Savane).
 Hub.StarterSpecies = { "Buffalo", "Zebra", "Elephant", "Giraffe" }
 
-Hub.MaxPens = 12
+-- Enclos visibles : 24 = 12 sur le pont d'origine (4 colonnes x 3 rangees) + 12 sur l'annexe procedurale (3 rangees de plus,
+-- sans nouvel asset). Les 21 enclos possibles (19 especes + 2 zones vides) tiennent donc tous. Les 12 premiers gardent
+-- exactement leurs positions d'avant (joueurs existants).
+Hub.MaxPens = 24
+Hub.PenColumns = { -25.5, -8.5, 8.5, 25.5 }
+Hub.PenRows = { -12, 0, 12, 24, 36, 48 }
+Hub.DeckRows = 3 -- rangees posees sur le pont d'origine (les suivantes sont sur l'annexe)
+
+-- Decalage (x, z) du centre de l'enclos i (1 a MaxPens) par rapport a l'origine de la coque.
+function Hub.penOffset(i: number): (number, number)
+	local idx = math.clamp(math.floor(i), 1, Hub.MaxPens) - 1
+	return Hub.PenColumns[idx % #Hub.PenColumns + 1], Hub.PenRows[math.floor(idx / #Hub.PenColumns) + 1]
+end
+
+-- Rangees d'annexe necessaires pour n enclos affiches (0 si tout tient sur le pont d'origine).
+function Hub.annexRows(n: number): number
+	local rows = math.ceil(math.clamp(n, 0, Hub.MaxPens) / #Hub.PenColumns)
+	return math.max(rows - Hub.DeckRows, 0)
+end
 
 Hub.Reasons = {
 	ok = "disponible",

@@ -44,7 +44,11 @@ end
 
 -- Verrou de session (MemoryStore) : un joueur n'est actif que sur un serveur a la fois (anti double depense).
 -- Si MemoryStore est indisponible on ne bloque jamais le joueur : la fusion par delta protege deja les soldes.
-local lock = nil
+-- Un verrou par profil (jeton JobId:sessionId) : la liberation asynchrone d'une ancienne session ne peut pas supprimer
+-- le verrou d'une nouvelle session du meme joueur sur le meme serveur (reconnexion en moins d'une seconde).
+local lockAdapter = nil
+local sessionCounter = 0
+local writeCounter = 0
 do
 	local ok, err = pcall(function()
 		local map = game:GetService("MemoryStoreService"):GetHashMap("WildRush_SessionLock_V1")
@@ -59,18 +63,25 @@ do
 				map:RemoveAsync(key)
 			end,
 		}
-		lock = SessionLock.new(adapter, game.JobId, { now = os.time, wait = task.wait })
+		lockAdapter = adapter
 	end)
 	if not ok then
 		warn("[WildRush] MemoryStore indisponible, verrou de session desactive :", tostring(err))
 	end
 end
 
--- Libere le verrou de ce joueur (une seule fois) ; sans effet si le verrou n'etait pas pris par ce serveur.
+-- Verrou propre a un profil : jeton unique (JobId:horodatage-compteur).
+local function newLock()
+	sessionCounter += 1
+	local token = ("%s:%d-%d"):format(tostring(game.JobId), os.time(), sessionCounter)
+	return SessionLock.new(lockAdapter, token, { now = os.time, wait = task.wait })
+end
+
+-- Libere le verrou de ce joueur (une seule fois) ; sans effet si le verrou n'etait pas pris par ce profil.
 local function releaseLock(userId, profile)
-	if lock and profile and profile.LockHeld then
+	if lockAdapter and profile and profile.LockHeld and profile.Lock then
 		profile.LockHeld = false
-		local ok = lock:release(tostring(userId))
+		local ok = profile.Lock:release(tostring(userId))
 		if not ok then
 			warn("[WildRush] liberation du verrou de session impossible (il expirera seul)")
 		end
@@ -138,8 +149,9 @@ function DataService.load(player)
 
 	local key = keyFor(player.UserId)
 	local userId = player.UserId
-	if lock then
-		local status, info = lock:acquire(tostring(userId))
+	if lockAdapter then
+		profile.Lock = newLock()
+		local status, info = profile.Lock:acquire(tostring(userId))
 		if status == "ok" then
 			profile.LockHeld = true
 			if profiles[player] ~= profile then
@@ -149,11 +161,15 @@ function DataService.load(player)
 		elseif status == "busy" then
 			-- un autre serveur garde ce joueur actif : jamais de profil jouable ici (pas de double depense)
 			profile.Failed, profile.Reason = true, "session active sur un autre serveur"
+			profile.LockBusy = true -- l'appelant n'attache ni zoo ni collecte avant la deconnexion
 			profile.Loaded = true
-			warn(("[WildRush] %s deja actif sur le serveur %s : deconnexion"):format(player.Name, tostring(info)))
+			warn(("[WildRush] %s deja actif (verrou %s) : deconnexion"):format(player.Name, tostring(info)))
 			task.spawn(function()
 				pcall(function()
-					player:Kick("Ton compte est deja connecte sur un autre serveur. Reessaie dans quelques secondes.")
+					player:Kick(
+						"Ta session precedente est peut-etre encore ouverte (autre serveur ou fermeture en cours). "
+							.. "Attends environ une minute puis reconnecte-toi ; ta progression est protegee."
+					)
 				end)
 			end)
 			return profile
@@ -259,6 +275,9 @@ function DataService.save(player)
 	p.Saving = true
 	p.Dirty = false
 	snapshot._Base = p.Data._Base -- non persiste : sert uniquement a la fusion par delta
+	-- Jeton d'ecriture : identique sur tous les reessais de cet instantane, pour ne jamais rejouer un delta deja valide.
+	writeCounter += 1
+	snapshot._WriteId = string.sub(("%s:%d:%d:%d"):format(tostring(game.JobId), os.time(), writeCounter, math.random(0, 999999)), 1, Profile.MAX_WRITE_ID)
 	local key = keyFor(player.UserId)
 	mergedByKey[key] = nil
 	local result = SaveRetry.save(writer, key, snapshot, retryOptions())
@@ -286,6 +305,15 @@ function DataService.flush(player)
 		task.wait(0.1)
 	end
 	DataService.save(player)
+end
+
+-- Libere le verrou de session tout de suite (appele par PlayerRemoving juste apres le flush : un autre serveur
+-- peut reprendre le joueur sans attendre la fin de la liberation du zoo).
+function DataService.releaseLock(player)
+	local p = profiles[player]
+	if p then
+		releaseLock(player.UserId, p)
+	end
 end
 
 -- Appele apres le flush final : libere le verrou de session puis oublie le profil.
@@ -319,11 +347,11 @@ end
 task.spawn(function()
 	while true do
 		task.wait(SessionLock.REFRESH_INTERVAL)
-		if lock then
+		if lockAdapter then
 			for player, p in pairs(profiles) do
-				if p.LockHeld and player.Parent == Players then
+				if p.LockHeld and p.Lock and player.Parent == Players then
 					task.spawn(function()
-						local status, info = lock:refresh(tostring(player.UserId))
+						local status, info = p.Lock:refresh(tostring(player.UserId))
 						if status == "lost" then
 							warn(("[WildRush] verrou de %s pris par le serveur %s"):format(player.Name, tostring(info)))
 						elseif status == "error" then

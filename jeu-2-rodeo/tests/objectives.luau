@@ -25,6 +25,16 @@ end
 -- Table : valide, 5 niveaux, effectifs conformes a la spec
 check("table Jungle valide", #Objectives.validateIsland(J) == 0)
 check("Jungle : 5 niveaux", #J.Levels == 5)
+check("noms de niveaux pour les 5 iles de course", (function()
+	for _, id in ipairs(Tables.Order) do
+		for _, level in ipairs(Tables.Islands[id].Levels) do
+			if type(level.Name) ~= "string" or level.Name == "" then
+				return false
+			end
+		end
+	end
+	return true
+end)())
 local sizes = { 5, 6, 7, 8, 9 }
 local sizesOk = true
 for i, n in ipairs(sizes) do

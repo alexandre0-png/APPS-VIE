@@ -19,8 +19,6 @@ local FLAG_COLORS = {
 	Color3.fromRGB(90, 190, 110),
 	Color3.fromRGB(170, 90, 220),
 }
-local XS = { -25.5, -8.5, 8.5, 25.5 }
-local ZS = { -12, 0, 12 }
 
 local function part(parent, name, size, cf, color, material, shape, collide)
 	local p = Instance.new("Part")
@@ -111,6 +109,33 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 		BoatFactory.buildHull(model, origin, s, tier)
 	end
 
+	-- annexe procedurale : prolonge le pont vers l'arriere quand plus de 12 enclos sont affiches (pas d'asset dedie)
+	local annexRows = Hub.annexRows(penCount)
+	if annexRows > 0 then
+		local depth = annexRows * 12 + 2
+		local zStart = Hub.PenRows[Hub.DeckRows] + 6 -- bord arriere de la derniere rangee du pont
+		part(
+			model,
+			"AnnexDeck",
+			Vector3.new(60, 1, depth),
+			CFrame.new(origin + Vector3.new(0, 3.5, zStart + depth / 2 - 1)),
+			Color3.fromRGB(190, 150, 100),
+			Enum.Material.Wood,
+			nil,
+			true
+		)
+		part(
+			model,
+			"AnnexHull",
+			Vector3.new(62, 5, depth),
+			CFrame.new(origin + Vector3.new(0, 0.5, zStart + depth / 2 - 1)),
+			Color3.fromRGB(110, 75, 45),
+			Enum.Material.Wood,
+			nil,
+			true
+		)
+	end
+
 	-- visiteurs (modeles approuves) sur le pont, devant les enclos ; repli : rien
 	local visitorIds = { Assets.Visitors.family1, Assets.Visitors.guide, Assets.Visitors.kid, Assets.Visitors.scout }
 	for i, id in ipairs(visitorIds) do
@@ -125,7 +150,8 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 		if i > Hub.MaxPens then
 			break
 		end
-		local center = origin + Vector3.new(XS[(i - 1) % 4 + 1], 3.5, ZS[math.floor((i - 1) / 4) + 1])
+		local ox, oz = Hub.penOffset(i)
+		local center = origin + Vector3.new(ox, 3.5, oz)
 		local anchor
 		local penModel = e.Species and AssetLoader.clone(Assets.Pen[math.clamp(e.Level or 1, 1, 3)]) or nil
 		if penModel then

@@ -74,16 +74,16 @@ check("B refuse tant que A detient", st == "busy" and holder == "job-A")
 -- un autre joueur n'est pas concerne
 check("autre joueur libre", B:tryAcquire("u2") == "ok")
 
--- B attend 12 s sans que A libere : refus final apres le delai
+-- B attend la fenetre (25 s) sans que A libere : refus final apres le delai
 local t0 = clock.t
 local stB = B:acquire("u1")
 check("B abandonne apres la fenetre", stB == "busy")
-check("B a attendu ~12 s", clock.t - t0 >= SessionLock.RETRY_WINDOW)
+check("B a attendu toute la fenetre", clock.t - t0 >= SessionLock.RETRY_WINDOW)
 
 -- rafraichissement par A : repousse l'expiration
-clock.t += 60
+clock.t += 15 -- encore dans le TTL (45 s) de la prise initiale
 check("A rafraichit", A:refresh("u1") == "ok")
-clock.t += 60 -- 120 s apres la prise initiale, mais 60 s apres le rafraichissement : encore valide
+clock.t += 30 -- plus de 45 s apres la prise initiale, mais 30 s apres le rafraichissement : encore valide
 check("verrou rafraichi toujours valide pour B", B:tryAcquire("u1") == "busy")
 
 -- liberation par A pendant l'attente de B : B obtient le verrou
@@ -121,6 +121,23 @@ local store3 = makeStore()
 store3.data["u8"] = { value = "n'importe quoi", expires = clock.t + 100 }
 local D = SessionLock.new(store3, "job-D", { now = now, wait = wait })
 check("valeur corrompue ecrasee", D:tryAcquire("u8") == "ok")
+
+-- constantes : TTL 45 s, rafraichissement 15 s (au moins 3 rafraichissements par TTL), fenetre d'attente 25 s
+check("TTL 45 s", SessionLock.TTL == 45)
+check("rafraichissement 15 s", SessionLock.REFRESH_INTERVAL == 15)
+check("fenetre d'attente 25 s", SessionLock.RETRY_WINDOW == 25)
+check("fenetre > rafraichissement", SessionLock.RETRY_WINDOW > SessionLock.REFRESH_INTERVAL)
+
+-- jeton de session par profil : l'ancienne session (jeton Job:1) ne supprime pas le verrou de la nouvelle (Job:2)
+local store4 = makeStore()
+local old = SessionLock.new(store4, "job-A:1", { now = now, wait = wait })
+local new = SessionLock.new(store4, "job-A:2", { now = now, wait = wait })
+check("ancienne session prend le verrou", old:tryAcquire("u7") == "ok")
+check("nouvelle session (meme serveur) attend", new:tryAcquire("u7") == "busy")
+check("ancienne session libere", old:release("u7") == true and store4:get("u7") == nil)
+check("nouvelle session prend le verrou", new:tryAcquire("u7") == "ok")
+local removesBefore = store4.removes
+check("liberation tardive de l'ancienne : verrou de la nouvelle intact", old:release("u7") == true and store4.removes == removesBefore and store4:get("u7").Job == "job-A:2")
 
 -- panne du store : "error", jamais "busy" (le joueur n'est pas bloque)
 store.broken = true

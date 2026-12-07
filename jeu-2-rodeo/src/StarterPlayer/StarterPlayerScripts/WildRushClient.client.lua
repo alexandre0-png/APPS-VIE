@@ -22,6 +22,7 @@ local Guide = require(WildRush:WaitForChild("Guide"))
 local Skins = require(WildRush:WaitForChild("Skins"))
 local Theme = require(WildRush:WaitForChild("Theme"))
 local EquipSkinRemote = Remotes:WaitForChild("EquipSkin")
+local QuestModel = require(script.Parent:WaitForChild("QuestModel"))
 
 -- Habillage seul (palette et police) : aucune regle de jeu ne depend d'ici.
 local FONT = (function()
@@ -522,7 +523,7 @@ local MAP_NODES = { { 0, -20 }, { 11, -9 }, { -8, 1 }, { 7, 11 }, { -1, 21 } } -
 local mapView = Instance.new("ViewportFrame")
 mapView.Name = "MapView"
 mapView.Position = UDim2.new(0.02, 0, 0.12, 0)
-mapView.Size = UDim2.new(0.96, 0, 0.7, 0)
+mapView.Size = UDim2.new(0.96, 0, 0.66, 0)
 mapView.BackgroundTransparency = 1
 mapView.Ambient = Color3.fromRGB(190, 190, 190)
 mapView.LightColor = Color3.fromRGB(255, 255, 255)
@@ -572,16 +573,25 @@ end
 mapCamera:GetPropertyChangedSignal("CFrame"):Connect(updateMapMarkers)
 mapCamera:GetPropertyChangedSignal("FieldOfView"):Connect(updateMapMarkers)
 mapView:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateMapMarkers)
-local mapInfo = Instance.new("TextLabel")
+local mapInfo = Instance.new("TextButton") -- bouton : un toucher alterne resume / detail des objectifs restants
 mapInfo.Name = "MapInfo"
-mapInfo.Position = UDim2.new(0.02, 0, 0.84, 0)
-mapInfo.Size = UDim2.new(0.96, 0, 0.13, 0)
+mapInfo.Position = UDim2.new(0.02, 0, 0.79, 0)
+mapInfo.Size = UDim2.new(0.96, 0, 0.2, 0)
 mapInfo.BackgroundTransparency = 1
 mapInfo.TextColor3 = Color3.new(1, 1, 1)
 mapInfo.TextScaled = true
+mapInfo.TextWrapped = true
+mapInfo.AutoButtonColor = false
 styleText(mapInfo)
 mapInfo.Visible = false
 mapInfo.Parent = panel
+do
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MinTextSize = 12
+	limit.MaxTextSize = 26
+	limit.Parent = mapInfo
+end
+local mapInfoDetail = false -- au toucher : detail complet des objectifs restants
 local mapModel = nil
 
 local lastProgress = nil
@@ -591,7 +601,8 @@ local zooUI = ZooUI.new(gui, ZooActionRemote, function()
 end)
 local panelMode = nil -- "zoo" | "missions" | "collection" | "map" | "shop" | nil
 local shopCategory = 1
-local skinSpeciesIndex = 1 -- espece choisie pour l'equipement des skins
+local skinSpeciesIndex = 1 -- espece choisie (dans l'ile choisie) pour l'equipement des skins
+local skinIslandIndex = 1 -- ile choisie dans GameConfig.Zones
 local armedShop = nil -- produit en attente de confirmation (au-dessus de 100 R$)
 
 -- Carte de l'ile : nœuds reliés par un chemin vertical (etat : done / current / locked).
@@ -643,26 +654,45 @@ local function renderQuests()
 		return
 	end
 	local title = Instance.new("TextLabel")
-	title.Size = UDim2.new(0.9, 0, 0.22, 0)
-	title.Position = UDim2.new(0.05, 0, 0.04, 0)
+	title.Size = UDim2.new(0.94, 0, 0.2, 0)
+	title.Position = UDim2.new(0.03, 0, 0.03, 0)
 	title.BackgroundTransparency = 1
 	title.TextColor3 = Color3.new(1, 1, 1)
 	title.TextScaled = true
 	styleText(title)
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Text = string.format("QUÊTES : NIVEAU %d %s", level.Id, level.Done and "(FINI)" or "")
+	title.Text = QuestModel.title(level, GameConfig.ZoneNames)
 	title.Parent = questBoard
+	-- liste defilante : quel que soit le nombre d'objectifs (jusqu'a 9 en Jungle), chaque ligne garde une hauteur lisible
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Name = "QuestList"
+	scroll.Position = UDim2.new(0.03, 0, 0.25, 0)
+	scroll.Size = UDim2.new(0.94, 0, 0.72, 0)
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.ScrollBarThickness = 8
+	scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.Parent = questBoard
+	local rows = Instance.new("UIListLayout")
+	rows.Padding = UDim.new(0, 4)
+	rows.SortOrder = Enum.SortOrder.LayoutOrder
+	rows.Parent = scroll
 	for i, o in ipairs(level.Objectives) do
 		local line = Instance.new("TextLabel")
-		line.Size = UDim2.new(0.9, 0, 0.2, 0)
-		line.Position = UDim2.new(0.05, 0, 0.3 + (i - 1) * 0.28, 0)
+		line.LayoutOrder = i
+		line.Size = UDim2.new(1, -12, 0, 34)
 		line.BackgroundTransparency = 1
 		line.TextColor3 = o.Done and Color3.fromRGB(120, 220, 130) or Color3.fromRGB(230, 230, 230)
 		line.TextScaled = true
 		styleText(line)
 		line.TextXAlignment = Enum.TextXAlignment.Left
 		line.Text = string.format("%s   %s   %s", KIND_NAME[o.Kind] or o.Kind, starText(o.Stars or 0), progText(o))
-		line.Parent = questBoard
+		local limit = Instance.new("UITextSizeConstraint")
+		limit.MinTextSize = 14
+		limit.MaxTextSize = 24
+		limit.Parent = line
+		line.Parent = scroll
 	end
 end
 
@@ -814,11 +844,15 @@ local function renderMap()
 	end
 	updateMapMarkers()
 	if current then
-		local parts = {}
-		for _, o in ipairs(current.Objectives or {}) do
-			table.insert(parts, string.format("%s %s %s", KIND_NAME[o.Kind] or o.Kind, starText(o.Stars or 0), progText(o)))
+		local function format(o)
+			return string.format("%s %s %s", KIND_NAME[o.Kind] or o.Kind, starText(o.Stars or 0), progText(o))
 		end
-		mapInfo.Text = current.Name .. " : " .. table.concat(parts, "   ")
+		-- seuls les objectifs non termines : decompte + 2 premiers, detail complet au toucher
+		if mapInfoDetail then
+			mapInfo.Text = QuestModel.detail(current.Name, current.Objectives, format)
+		else
+			mapInfo.Text = QuestModel.summary(current.Name, current.Objectives, format)
+		end
 	else
 		mapInfo.Text = "ÎLE TERMINÉE"
 	end
@@ -952,10 +986,26 @@ local function renderPanel()
 		end
 		if ShopCatalog.Categories[shopCategory] == "Animaux et skins" then
 			-- Equipement : espece au choix, puis un bouton par skin possede et compatible.
-			local species = Variants.Species[skinSpeciesIndex] or Variants.Species[1]
+			-- navigation par ile (sinon la liste cycle sur les 31 especes) puis par espece de l'ile
+			local islands = GameConfig.Zones
+			skinIslandIndex = math.clamp(skinIslandIndex, 1, #islands)
+			local island = islands[skinIslandIndex]
+			local speciesList = QuestModel.speciesOfIsland(Variants.Species, AnimalConfig.Animals, island)
+			if #speciesList == 0 then
+				speciesList = Variants.Species
+			end
+			skinSpeciesIndex = math.clamp(skinSpeciesIndex, 1, #speciesList)
+			local species = speciesList[skinSpeciesIndex]
 			row += 1
-			addRow(row, "ÉQUIPER SUR : " .. species, "CHANGER", function()
-				skinSpeciesIndex = skinSpeciesIndex % #Variants.Species + 1
+			addRow(row, "ÎLE : " .. QuestModel.upper(GameConfig.ZoneNames[island] or island), "ÎLE SUIV.", function()
+				skinIslandIndex = skinIslandIndex % #islands + 1
+				skinSpeciesIndex = 1
+				renderPanel()
+			end, true)
+			row += 1
+			local speciesInfo = AnimalConfig.Animals[species]
+			addRow(row, "ÉQUIPER SUR : " .. (speciesInfo and speciesInfo.DisplayName or species), "CHANGER", function()
+				skinSpeciesIndex = skinSpeciesIndex % #speciesList + 1
 				renderPanel()
 			end, true)
 			local ownedSkins = lastProgress and lastProgress.Skins or {}
@@ -1013,7 +1063,7 @@ local function renderPanel()
 			end
 		end
 	elseif panelMode == "map" then
-		panelTitle.Text = "CARTE : SAVANE"
+		panelTitle.Text = "CARTE : " .. QuestModel.islandName(lastProgress.Island, GameConfig.ZoneNames)
 		if not mapShown then
 			for i, node in ipairs(lastProgress.Map or {}) do
 				if i > 1 then
@@ -1042,6 +1092,11 @@ local function renderPanel()
 		end
 	end
 end
+
+mapInfo.Activated:Connect(function()
+	mapInfoDetail = not mapInfoDetail
+	renderPanel()
+end)
 
 local function openPanel(mode)
 	panelMode = mode
@@ -1663,8 +1718,10 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			setCoins(data.Coins)
 			local r = data.Rewards
 			if r and r.First then
+				-- ouverture annoncee seulement pour l'ile de course reellement ouverte par ce boss (r.Unlocks du serveur)
+				local unlockText = QuestModel.unlockText(r.Unlocks, GameConfig.ZoneNames, GameConfig.Zones)
 				messageLabel.Text = string.format(
-					"BOSS VAINCU ! +%d PIÈCES · TROPHÉE · %s" .. (r.JungleUnlocked and " · JUNGLE DÉBLOQUÉE !" or ""),
+					"BOSS VAINCU ! +%d PIÈCES · TROPHÉE · %s" .. (unlockText and (" · " .. unlockText) or ""),
 					data.Reward or 0,
 					string.upper(tostring(r.AnimalName or "ANIMAL EXCLUSIF"))
 				)

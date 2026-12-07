@@ -219,8 +219,15 @@ local function capIsland(island, capSpecies: boolean, capRuns: boolean, max: num
 end
 
 -- Table de la Jungle avec plafonnements (voir drapeaux ci-dessus).
+-- Noms des 5 niveaux de la Jungle (affiches sur la carte).
+Tables.JungleLevelNames = { "Sous la canopée", "Rivière aux hippopotames", "Lianes et marais", "Cœur de la jungle", "L'anaconda ancestrale" }
+
 function Tables.buildJungle(capSpecies: boolean, capRuns: boolean, limit: number?)
-	return capIsland(jungleFull(), capSpecies, capRuns, limit or Tables.modeledSpecies("Jungle"))
+	local island = jungleFull()
+	for i, level in ipairs(island.Levels) do
+		level.Name = Tables.JungleLevelNames[i]
+	end
+	return capIsland(island, capSpecies, capRuns, limit or Tables.modeledSpecies("Jungle"))
 end
 
 Tables.Jungle = Tables.buildJungle(Tables.CapJungleToModeled, Tables.CapRunTargetsToLatentState)

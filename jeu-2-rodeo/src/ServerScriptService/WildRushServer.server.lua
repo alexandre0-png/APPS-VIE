@@ -32,6 +32,7 @@ for _, id in pairs(Assets.Animals) do
 end
 local DataService = require(Services:WaitForChild("DataService"))
 local ModelFactory = require(Services:WaitForChild("ModelFactory"))
+local PassVerify = require(Services:WaitForChild("PassVerify"))
 local Track = require(Services:WaitForChild("Track"))
 -- Carte de l'ile 1 (modele approuve) : copie dans ReplicatedStorage.WildRush.IslandMap pour la vue CARTE du client.
 -- Absente si le chargement echoue : le client garde la liste des noeuds.
@@ -144,6 +145,8 @@ local runs = {} -- [player] = run
 -- Game Passes possedes (verifies a la connexion) -> multiplicateurs ; restaures a chaque connexion.
 local passesOf = {}
 local ownedKeysOf = {} -- [player] = { [cle] = true } : ensemble courant, modifie en place (un achat pendant une relecture n'est pas perdu)
+local purchasedOf = {} -- [player] = { [cle] = true } : cles posees par l'evenement d'achat (provisoires), jamais retirees par refreshPasses
+local confirmedOf = {} -- [player] = { [cle] = true } : cles confirmees par le serveur (relecture de connexion ou verification d'achat)
 local function applyPasses(player)
 	local owned = ownedKeysOf[player]
 	if not owned or player.Parent ~= Players then
@@ -179,8 +182,14 @@ local function refreshPasses(player)
 				end)
 				if ok and has then
 					owned[product.Key] = true
+					confirmedOf[player] = confirmedOf[player] or {}
+					confirmedOf[player][product.Key] = true -- confirmee : la verification d'achat ne la retirera jamais
 				elseif ok and not has and ownedKeysOf[player] == owned then
-					owned[product.Key] = nil
+					-- une cle posee par l'evenement d'achat n'est jamais retiree ici (la lecture peut etre en cache)
+					local bought = purchasedOf[player]
+					if not (bought and bought[product.Key]) then
+						owned[product.Key] = nil
+					end
 				end
 				if player.Parent ~= Players then
 					ownedKeysOf[player] = nil -- parti pendant la relecture : rien ne doit rester
@@ -192,22 +201,67 @@ local function refreshPasses(player)
 	applyPasses(player)
 end
 
--- Achat d'un Game Pass en jeu : la possession est relue tout de suite (sans reconnexion).
+-- Achat d'un Game Pass en jeu. PromptGamePassPurchaseFinished peut etre forge par un client : le droit est accorde
+-- PROVISOIREMENT (effet immediat), puis verifie cote serveur par UserOwnsGamePassAsync (+3 s puis toutes les 10 s,
+-- ~60 s). Confirme -> definitif ; toujours faux a la fin -> retire (PassVerify, logique pure testee sous Lune).
+-- Une cle deja confirmee par la relecture de connexion n'est jamais retiree par ce mecanisme.
 do
 	local okMarket, MarketplaceService = pcall(function()
 		return game:GetService("MarketplaceService")
 	end)
 	if okMarket and MarketplaceService and MarketplaceService.PromptGamePassPurchaseFinished then
 		MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, wasPurchased)
-			if not wasPurchased then
-				return
+			if not wasPurchased or player.Parent ~= Players then
+				return -- joueur parti : on ne recree rien apres PlayerRemoving
 			end
-			-- UserOwnsGamePassAsync est mis en cache (il renverrait encore faux) : on marque la cle directement.
 			for _, product in ipairs(ShopCatalog.Products) do
 				if product.Kind == "GamePass" and product.Id and product.Id == passId then
+					local key = product.Key
+					if confirmedOf[player] and confirmedOf[player][key] then
+						return -- deja confirmee : rien a verifier
+					end
+					if purchasedOf[player] and purchasedOf[player][key] then
+						return -- verification deja en cours pour cette cle
+					end
+					purchasedOf[player] = purchasedOf[player] or {}
+					purchasedOf[player][key] = true
 					ownedKeysOf[player] = ownedKeysOf[player] or {}
-					ownedKeysOf[player][product.Key] = true
+					ownedKeysOf[player][key] = true
 					applyPasses(player)
+					task.spawn(function()
+						local outcome = PassVerify.run({
+							wait = task.wait,
+							check = function()
+								return pcall(function()
+									return MarketplaceService:UserOwnsGamePassAsync(player.UserId, product.Id)
+								end)
+							end,
+							isGone = function()
+								return player.Parent ~= Players or purchasedOf[player] == nil
+							end,
+							isConfirmed = function()
+								return confirmedOf[player] ~= nil and confirmedOf[player][key] == true
+							end,
+							onConfirm = function()
+								confirmedOf[player] = confirmedOf[player] or {}
+								confirmedOf[player][key] = true
+							end,
+							onRevoke = function()
+								warn(("[WildRush] Game Pass %s non confirme pour %s : droit retire"):format(key, player.Name))
+								if purchasedOf[player] then
+									purchasedOf[player][key] = nil
+								end
+								local owned = ownedKeysOf[player]
+								if owned then
+									owned[key] = nil
+									applyPasses(player)
+								end
+							end,
+						})
+						if outcome == "unknown" then
+							warn(("[WildRush] Game Pass %s : verification impossible pour %s, droit provisoire conserve"):format(key, player.Name))
+						end
+					end)
 					break
 				end
 			end
@@ -727,6 +781,13 @@ HubEnterRemote.OnServerEvent:Connect(function(player)
 	if GameConfig.Pause.Zoo then
 		return
 	end
+	if not remoteAllowed(player, "HubEnter") then
+		return
+	end
+	local current = runs[player]
+	if current and current.InHub then
+		return -- deja au hub : ni visite supplementaire ni reconstruction
+	end
 	Progress.addVisit(player)
 	markHubDirty(player)
 	enterHub(player)
@@ -807,8 +868,12 @@ end)
 -- a leur position de segment. Rien n'est retire au joueur (ni pieces, ni captures). Une seule par credit.
 local REVIVE_BACK = 25
 local REVIVE_CLEAR_MARGIN = 12 -- marge libre autour du point de reapparition
-local REVIVE_OFFER_SECONDS = 15 -- duree de l'offre d'achat apres une defaite
+local REVIVE_OFFER_SECONDS = 25 -- duree de l'offre d'achat apres une defaite
 local function reviveRun(run, data)
+	if run.FreezeStart then
+		run.FrozenTotal = (run.FrozenTotal or 0) + (os.clock() - run.FreezeStart) -- offre achetee : le gel est deduit de la duree
+		run.FreezeStart = nil
+	end
 	Revive.consume(data, run.ReviveUsed or 0)
 	run.ReviveUsed = (run.ReviveUsed or 0) + 1
 	cancelFlight(run)
@@ -852,6 +917,7 @@ local function offerRevive(run, reason)
 	setLassoPose(run, false)
 	run.Fall = nil
 	run.Dir = 0
+	run.FreezeStart = os.clock() -- debut du gel : ce temps n'est pas du temps de survie
 	run.PendingRevive = { Reason = reason, Deadline = os.clock() + REVIVE_OFFER_SECONDS }
 	UpdateRemote:FireClient(run.Player, "ReviveOffer", {
 		Seconds = REVIVE_OFFER_SECONDS,
@@ -907,7 +973,7 @@ local function endRun(run, reason, declined)
 		Swaps = run.Swaps or 0,
 		Captures = run.Captures or 0,
 		NewSpecies = run.NewSpecies or 0,
-		Duration = os.clock() - (run.StartedAt or os.clock()),
+		Duration = math.max(0, (run.FreezeStart or os.clock()) - (run.StartedAt or os.clock()) - (run.FrozenTotal or 0)),
 		Revived = (run.ReviveUsed or 0) > 0, -- seconde chance utilisee (objectif « sans seconde chance »)
 		Died = reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed",
 		Entitlements = passesOf[player],
@@ -1408,6 +1474,7 @@ local function startRun(player, mode)
 	run.Held = false
 	run.ReviveUsed = 0
 	run.PendingRevive = nil
+	run.FreezeStart, run.FrozenTotal = nil, 0
 	run.LastLand = -math.huge
 	run.Zone = Segments.zoneAt(0, run.Cfg)
 	run.HudT = 0
@@ -1582,7 +1649,14 @@ local function onPlayerAdded(player)
 		end
 		if profile and runs[player] then
 			Progress.attach(player)
-			local attached, attachErr = pcall(ZooService.attach, player)
+			local attached, attachErr
+			if profile.LockBusy then
+				-- session active ailleurs : aucun zoo attache, aucune collecte avant la deconnexion
+				attached = true
+				ZooService.markFailed(player)
+			else
+				attached, attachErr = pcall(ZooService.attach, player)
+			end
 			if not attached then
 				warn("[WildRush] attache du zoo en erreur : " .. tostring(attachErr))
 				ZooService.markFailed(player)
@@ -1618,6 +1692,8 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	passesOf[player] = nil
 	ownedKeysOf[player] = nil
+	purchasedOf[player] = nil
+	confirmedOf[player] = nil
 	remoteWindows[player] = nil
 	creating[player] = nil
 	Progress.clearOwnedPasses(player)
@@ -1630,6 +1706,7 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 	ZooService.flush(player) -- zoo d'abord : un encaissement en cours credite le profil avant son ecriture
 	DataService.flush(player)
+	DataService.releaseLock(player) -- verrou rendu des l'ecriture finale : un autre serveur peut reprendre le joueur
 	Progress.release(player)
 	ZooService.release(player)
 		destroyHub(player)

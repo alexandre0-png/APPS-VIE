@@ -105,7 +105,8 @@ check("valeurs negatives/NaN : zero", Levels.stats({ Explorations = -4 }).Explor
 -- enclos : 3 au niveau 1, +2 par niveau, plafond 12
 check("enclos niveau 1 = 3", Levels.penSlots(1) == 3)
 check("enclos croissants", Levels.penSlots(2) == 5 and Levels.penSlots(3) == 7)
-check("enclos plafonnes a 12", Levels.penSlots(5) == 11 and Levels.penSlots(99) == 11)
+check("enclos Savane plafonnes a 11 (niveau 5)", Levels.penSlots(5) == 11 and Levels.penSlots(99) == 11)
+check("hors Savane : tous les enclos (plafond 24)", Levels.allPenSlots() == Levels.PenMax and Levels.PenMax >= 21)
 check("niveau invalide ramene dans 1..5", Levels.penSlots(0) == 3 and Levels.penSlots(nil :: any) == 3)
 
 -- familles et revenu (module prêt, branchement au revenu du zoo a faire)

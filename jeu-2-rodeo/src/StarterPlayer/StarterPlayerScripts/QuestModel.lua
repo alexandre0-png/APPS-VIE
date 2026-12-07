@@ -1,0 +1,105 @@
+-- QuestModel : logique PURE de l'interface des quetes (aucun service Roblox, testable avec Lune).
+-- Le client ne decide de rien : il met en forme ce que le serveur envoie (Level, Island, Rewards.Unlocks).
+local QuestModel = {}
+
+-- Majuscules francaises : string.upper de Luau ne touche pas aux lettres accentuees (UTF-8).
+local ACCENTS = {
+	["é"] = "É",
+	["è"] = "È",
+	["ê"] = "Ê",
+	["à"] = "À",
+	["â"] = "Â",
+	["ô"] = "Ô",
+	["î"] = "Î",
+	["û"] = "Û",
+	["ç"] = "Ç",
+	["œ"] = "Œ",
+}
+function QuestModel.upper(text: string): string
+	return (string.upper(text):gsub("[\195-\197][\128-\191]", function(ch)
+		return ACCENTS[ch] or ch
+	end))
+end
+
+-- Objectifs non termines (ordre conserve).
+function QuestModel.remaining(objectives: any): { any }
+	local out = {}
+	for _, o in ipairs(objectives or {}) do
+		if not o.Done then
+			table.insert(out, o)
+		end
+	end
+	return out
+end
+
+-- Ligne de bande d'information de la carte : « Niveau : 3 restants » + les 2 premiers objectifs restants.
+-- format(o) donne le texte d'un objectif ; toute la liste reste lisible au toucher sur la carte (voir detail()).
+function QuestModel.summary(name: string, objectives: any, format: (any) -> string): string
+	local left = QuestModel.remaining(objectives)
+	if #left == 0 then
+		return name .. " : TOUS LES OBJECTIFS FAITS"
+	end
+	local parts = {}
+	for i = 1, math.min(#left, 2) do
+		table.insert(parts, format(left[i]))
+	end
+	local text = string.format("%s : %d restant%s", name, #left, #left > 1 and "s" or "")
+	text ..= "\n" .. table.concat(parts, "   ")
+	if #left > 2 then
+		text ..= string.format("   (+%d : TOUCHER POUR TOUT VOIR)", #left - 2)
+	end
+	return text
+end
+
+-- Detail complet (objectifs non termines, un par ligne), affiche au toucher.
+function QuestModel.detail(name: string, objectives: any, format: (any) -> string): string
+	local lines = { name }
+	for _, o in ipairs(QuestModel.remaining(objectives)) do
+		table.insert(lines, format(o))
+	end
+	if #lines == 1 then
+		table.insert(lines, "TOUS LES OBJECTIFS FAITS")
+	end
+	return table.concat(lines, "\n")
+end
+
+-- Titre du tableau de quetes : « <ILE> · QUÊTES : NIVEAU n (FINI) ».
+function QuestModel.title(level: any, zoneNames: any): string
+	local island = level.Island and zoneNames and zoneNames[level.Island] or nil
+	local text = string.format("QUÊTES : NIVEAU %d%s", level.Id, level.Done and " (FINI)" or "")
+	if level.Name and level.Name ~= "" then
+		text ..= " · " .. QuestModel.upper(level.Name)
+	end
+	if island then
+		text = QuestModel.upper(island) .. " · " .. text
+	end
+	return text
+end
+
+-- Nom d'ile pour l'en-tete de la carte (repli : Savane, ile de depart).
+function QuestModel.islandName(island: any, zoneNames: any): string
+	return QuestModel.upper(zoneNames and zoneNames[island or ""] or (zoneNames and zoneNames.Savanna) or "Savane")
+end
+
+-- Ligne de victoire de boss : « <ZONE> DÉBLOQUÉE ! » seulement si Unlocks est une ile de course (liste raceIslands).
+function QuestModel.unlockText(unlocks: any, zoneNames: any, raceIslands: any): string?
+	if type(unlocks) ~= "string" or not table.find(raceIslands or {}, unlocks) then
+		return nil
+	end
+	local name = zoneNames and zoneNames[unlocks] or unlocks
+	return QuestModel.upper(name) .. " DÉBLOQUÉE !"
+end
+
+-- Selecteur de skins : especes d'une ile (ordre de Variants.Species). animals = AnimalConfig.Animals (champ Zone).
+function QuestModel.speciesOfIsland(allSpecies: any, animals: any, island: string): { string }
+	local out = {}
+	for _, species in ipairs(allSpecies) do
+		local info = animals[species]
+		if info and info.Zone == island then
+			table.insert(out, species)
+		end
+	end
+	return out
+end
+
+return QuestModel

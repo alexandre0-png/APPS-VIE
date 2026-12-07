@@ -11,6 +11,7 @@ Profile.MAX_LIST = 128 -- >= nombre d'especes du Dex (104)
 Profile.MAX_VARIANTS = 128
 Profile.MAX_NAME_LENGTH = 32
 Profile.MAX_GEMS = 1e5
+Profile.MAX_WRITE_ID = 64
 Profile.BLOB_MAX_DEPTH = 4
 Profile.BLOB_MAX_KEYS = 64
 Profile.BLOB_MAX_STRING = 64
@@ -52,6 +53,7 @@ Profile.SERVER_ONLY = {
 	UnlockedIslands = true,
 	GuideDone = true,
 	BossReplay = true,
+	WriteId = true,
 }
 
 local function deepCopy(value)
@@ -339,6 +341,8 @@ function Profile.sanitize(data)
 		},
 		Zoo = Profile.cleanBlob(src.Zoo),
 		Missions = Profile.cleanBlob(src.Missions),
+		-- jeton de la derniere ecriture (additif, absent des anciens profils) : evite de rejouer un delta deja applique
+		WriteId = type(src.WriteId) == "string" and #src.WriteId <= Profile.MAX_WRITE_ID and src.WriteId or nil,
 	}
 end
 

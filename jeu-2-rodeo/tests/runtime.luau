@@ -292,6 +292,7 @@ end
 
 local services = {}
 local game = Inst.new("DataModel")
+rawset(rawget(game, "_props") or {}, "JobId", "test-job") -- identifiant de serveur (verrou de session)
 local workspace = Inst.new("Workspace")
 workspace.Name = "Workspace"
 workspace.Raycast = function() return nil end -- sans collision dans le banc d'essai : pas de sol trouve
@@ -1179,6 +1180,7 @@ end
 -- premier boss propose a un joueur sans trophee : le Buffle alpha (le Lion n'arrive qu'apres les deux autres)
 do
 	unlockBoss(6201)
+	advance(1) -- decale le germe de piste (derive de l'heure simulee) : l'offre de revive plus longue decalait l'horloge
 	local hal = join(6201, "Hal")
 	advance(1.5)
 	fire(RunRemote, hal, "Boss")
@@ -1233,6 +1235,11 @@ do
 	fxInst.Parent = scriptsFolder
 	sources[fxInst] = ROOT .. "StarterPlayer/StarterPlayerScripts/FlightFX.lua"
 	contents[sources[fxInst]] = fs.readFile(sources[fxInst])
+	local questModelInst = Inst.new("ModuleScript")
+	questModelInst.Name = "QuestModel"
+	questModelInst.Parent = scriptsFolder
+	sources[questModelInst] = ROOT .. "StarterPlayer/StarterPlayerScripts/QuestModel.lua"
+	contents[sources[questModelInst]] = fs.readFile(sources[questModelInst])
 	local zooUiInst = Inst.new("ModuleScript")
 	zooUiInst.Name = "ZooUI"
 	zooUiInst.Parent = scriptsFolder
@@ -1627,7 +1634,7 @@ do
 	advance(2.5) -- tir de canon + capture automatique
 	local missedAt, endedAt
 	local tries = 0
-	while tries < 40 and not endedAt do
+	while tries < 80 and not endedAt do
 		tries += 1
 		if not missedAt and #events(hal, "RunEnded") == 0 then
 			fire(Tame, hal, true) -- saut sans viser : on ne maintient pas
@@ -1649,7 +1656,7 @@ do
 		check("chute : raison de fin = Missed", events(hal, "RunEnded")[1][3].Reason == "Missed")
 		local offers = events(hal, "ReviveOffer")
 		check("revive : offre d'achat envoyee a la defaite (produit Revive)", #offers == 1 and offers[1][3].ProductId == 3740428299)
-		check("revive : la fin de course attend la fin de l'offre (15 s)", endedAt - missedAt >= 14)
+		check("revive : la fin de course attend la fin de l'offre (25 s)", endedAt - missedAt >= 24)
 	else
 		print("  chute : pas de lasso rate observe (course terminee autrement) : controle ignore")
 	end

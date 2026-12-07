@@ -30,6 +30,7 @@ local Hub = require(WildRush:WaitForChild("Hub"))
 local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local PassVerify = require(script.Parent:WaitForChild("PassVerify"))
 
 local SaveCfg = GameConfig.Save
 
@@ -104,7 +105,9 @@ local function ownsDoubleZoo(player)
 	return nil
 end
 
--- Achat du Game Pass en jeu : le bonus s'applique tout de suite (UserOwnsGamePassAsync est mis en cache : on ne relit pas).
+-- Achat du Game Pass en jeu : PromptGamePassPurchaseFinished peut etre forge par un client. Le bonus est accorde
+-- PROVISOIREMENT puis verifie par UserOwnsGamePassAsync (+3 s puis toutes les 10 s, ~60 s) ; toujours faux a la fin :
+-- retire. Une possession confirmee par la lecture de connexion (rec.DoubleZooConfirmed) n'est jamais retiree ici.
 do
 	local ok, Market = pcall(function()
 		return game:GetService("MarketplaceService")
@@ -113,9 +116,41 @@ do
 		Market.PromptGamePassPurchaseFinished:Connect(function(player, passId, wasPurchased)
 			local product = ShopCatalog.byKey("DoubleZoo")
 			local rec = records[player]
-			if wasPurchased and rec and product and passId == product.Id then
-				rec.DoubleZoo = true
+			if not (wasPurchased and rec and product and passId == product.Id) then
+				return
 			end
+			if player.Parent ~= Players or rec.DoubleZooConfirmed or rec.DoubleZooVerifying then
+				return
+			end
+			rec.DoubleZoo = true
+			rec.DoubleZooVerifying = true
+			task.spawn(function()
+				local outcome = PassVerify.run({
+					wait = task.wait,
+					check = function()
+						return pcall(function()
+							return Market:UserOwnsGamePassAsync(player.UserId, product.Id)
+						end)
+					end,
+					isGone = function()
+						return player.Parent ~= Players or records[player] ~= rec
+					end,
+					isConfirmed = function()
+						return rec.DoubleZooConfirmed == true
+					end,
+					onConfirm = function()
+						rec.DoubleZooConfirmed = true
+					end,
+					onRevoke = function()
+						warn(("[WildRush] Game Pass DoubleZoo non confirme pour %s : bonus retire"):format(player.Name))
+						rec.DoubleZoo = false
+					end,
+				})
+				rec.DoubleZooVerifying = false
+				if outcome == "unknown" then
+					warn(("[WildRush] DoubleZoo : verification impossible pour %s, bonus provisoire conserve"):format(player.Name))
+				end
+			end)
 		end)
 	end
 end
@@ -197,6 +232,9 @@ function ZooService.attach(player)
 	end
 	task.spawn(function()
 		local owns = ownsDoubleZoo(player) -- verification en arriere-plan : ne retarde pas le chargement du zoo
+		if owns == true then
+			rec.DoubleZooConfirmed = true -- confirme par Roblox : jamais retire par la verification d'achat
+		end
 		if owns ~= nil and not rec.DoubleZoo then
 			rec.DoubleZoo = owns -- un achat survenu pendant la verification n'est jamais efface
 		end

@@ -2,13 +2,14 @@
 -- store : { update = function(self, key, transform, ttl) -> valeur, get = function(self, key) -> valeur?, remove = function(self, key) }
 -- Dans Roblox, un adaptateur enveloppe MemoryStoreService (HashMap) : UpdateAsync / GetAsync / RemoveAsync.
 -- `transform(old)` retourne la nouvelle valeur, ou nil pour annuler l'ecriture (comme UpdateAsync).
--- Valeur stockee : { Job = JobId, At = horodatage }. Un verrou plus vieux que ttl est considere expire.
+-- Valeur stockee : { Job = jeton, At = horodatage } ; le jeton est le JobId seul, ou JobId:sessionId quand chaque profil
+-- a son propre verrou (une ancienne session ne peut alors jamais supprimer le verrou d'une nouvelle session du meme joueur). Un verrou plus vieux que ttl est considere expire.
 
 local SessionLock = {}
 
-SessionLock.TTL = 90 -- secondes : duree de vie d'un verrou non rafraichi
-SessionLock.REFRESH_INTERVAL = 30 -- secondes entre deux rafraichissements
-SessionLock.RETRY_WINDOW = 12 -- secondes d'attente max si un autre serveur detient le verrou
+SessionLock.TTL = 45 -- secondes : duree de vie d'un verrou non rafraichi
+SessionLock.REFRESH_INTERVAL = 15 -- secondes entre deux rafraichissements
+SessionLock.RETRY_WINDOW = 25 -- secondes d'attente max si un autre serveur detient le verrou
 SessionLock.RETRY_INTERVAL = 2
 
 -- opts : ttl, now() -> secondes (os.time en prod), wait(secondes) (task.wait en prod)

@@ -142,10 +142,11 @@ function Levels.islandDone(island: any, st: any): boolean
 	return done >= #island.Levels and done >= #order - 1
 end
 
--- Enclos disponibles : 3 au niveau 1, puis +2 par niveau (plafond 12).
+-- Enclos disponibles : 3 au niveau 1, puis +2 par niveau (11 au niveau 5, Savane). PenMax = plafond d'affichage du bateau
+-- (Hub.MaxPens) : apres la Savane tous les enclos des zones achetees sont ouverts.
 Levels.PenBase = 3
 Levels.PenPerLevel = 2
-Levels.PenMax = 12
+Levels.PenMax = 24
 
 -- Familles d'animaux (Species -> Family) et leur revenu par minute dans le zoo.
 Levels.Family = {
@@ -290,6 +291,11 @@ end
 function Levels.penSlots(levelId: number): number
 	local l = math.clamp(count(levelId), 1, 5)
 	return math.min(Levels.PenBase + Levels.PenPerLevel * (l - 1), Levels.PenMax)
+end
+
+-- Enclos affichables hors Savane : tous (plafond PenMax).
+function Levels.allPenSlots(): number
+	return Levels.PenMax
 end
 
 -- Revenu par minute du zoo : somme du revenu des familles presentes (une seule fois par famille).

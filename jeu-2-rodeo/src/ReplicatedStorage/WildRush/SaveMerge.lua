@@ -49,13 +49,23 @@ end
 function SaveMerge.merge(Profile, mine, stored)
 	local base = type(mine) == "table" and mine._Base or nil
 	local snapshot = Profile.sanitize(mine)
+	local writeId = type(mine) == "table" and type(mine._WriteId) == "string" and #mine._WriteId <= Profile.MAX_WRITE_ID
+			and mine._WriteId
+		or nil
 	if stored == nil then
+		snapshot.WriteId = writeId
 		return snapshot, nil
 	end
 	local current, status = Profile.migrate(stored)
 	if not Profile.canSave(status) then
 		return nil, "version_superieure"
 	end
+	-- Jeton d'ecriture : si le stocke porte deja celui de cet instantane, l'ecriture a ete validee puis l'appel a leve
+	-- une erreur (reessai) : le delta est deja applique, on ne le rejoue pas.
+	if writeId and current.WriteId == writeId then
+		return current, nil
+	end
+	snapshot.WriteId = writeId
 	snapshot.BestDistance = math.max(snapshot.BestDistance, current.BestDistance)
 	snapshot.Discovered = union(Profile, snapshot.Discovered, current.Discovered)
 	snapshot.ZoneUnlocked = union(Profile, snapshot.ZoneUnlocked, current.ZoneUnlocked)

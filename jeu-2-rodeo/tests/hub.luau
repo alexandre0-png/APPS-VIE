@@ -80,6 +80,33 @@ check("especes : Savane + Jungle = 8", #Hub.speciesOf({ "Savanna", "Jungle" }) =
 check("ameliorations : habitats niveau 3 + niveau 1 = 2", Hub.upgradeCount({ habitats = { A = { level = 3 }, B = { level = 1 } } }) == 2)
 check("ameliorations : donnees invalides tolerees", Hub.upgradeCount(nil) == 0 and Hub.upgradeCount({ habitats = { X = "x" } }) == 0)
 
+-- grille d'enclos : 24 emplacements, les 12 premiers inchanges, tous distincts, tous les enclos des zones tiennent
+local oldXS, oldZS = { -25.5, -8.5, 8.5, 25.5 }, { -12, 0, 12 }
+local same = true
+for i = 1, 12 do
+	local x, z = Hub.penOffset(i)
+	if x ~= oldXS[(i - 1) % 4 + 1] or z ~= oldZS[math.floor((i - 1) / 4) + 1] then
+		same = false
+	end
+end
+check("12 premiers enclos aux positions d'origine", same)
+local seen, distinct = {}, true
+for i = 1, Hub.MaxPens do
+	local x, z = Hub.penOffset(i)
+	local key = x .. "," .. z
+	if seen[key] then
+		distinct = false
+	end
+	seen[key] = true
+end
+check("24 positions distinctes", Hub.MaxPens == 24 and distinct)
+local total = 0
+for _, zone in ipairs(Hub.Zones) do
+	total += math.max(#zone.Species, 1)
+end
+check("tous les enclos possibles (zones vides comprises) <= MaxPens", total == 21 and total <= Hub.MaxPens)
+check("annexe : aucune jusqu'a 12 enclos, 3 rangees pour 24", Hub.annexRows(11) == 0 and Hub.annexRows(12) == 0 and Hub.annexRows(13) == 1 and Hub.annexRows(21) == 3 and Hub.annexRows(99) == 3)
+
 print(string.format("hub : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)
