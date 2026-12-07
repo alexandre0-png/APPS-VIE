@@ -586,6 +586,52 @@ check(
 	Flight.pickTarget(0, 0, { { Name = "Rhino", X = 40, Z = 0 } }, 15, { Rhino = 1e9 }) == nil
 )
 
+-- MANGER (Lion) : eligibilite, contact, plafonds, anti-rafale ------------------------------------------------------------------
+do
+	local pl3 = PerkRuntime.fromState(stateWith({ Lion = 3 })).Lion
+	local pl5 = PerkRuntime.fromState(stateWith({ Lion = 5 })).Lion
+	local pl2 = PerkRuntime.fromState(stateWith({ Lion = 2 })).Lion
+	local pl9 = PerkRuntime.fromState(stateWith({ Lion = 9 })).Lion
+	check("manger : rien au niveau 2 ni sans perk", PerkRuntime.eatRule(pl2) == nil and PerkRuntime.eatRule(nil) == nil)
+	check("manger : niveau 3 = meme espece seulement", PerkRuntime.eatRule(pl3).Same and not PerkRuntime.eatRule(pl3).Any)
+	check("manger : niveau 5 = n'importe quoi", PerkRuntime.eatRule(pl5).Any == true)
+	local cfg = GameConfig
+	local lion = { Name = "Lion", X = 1, Z = -100, Taken = false }
+	local zebra = { Name = "Zebra", X = 1, Z = -100, Taken = false }
+	check("contact : lion mange lion (niv. 3)", PerkRuntime.eatContact(pl3, "Lion", lion, 0, -102, cfg))
+	check("contact : niv. 3 ne mange pas un zebre", not PerkRuntime.eatContact(pl3, "Lion", zebra, 0, -102, cfg))
+	check("contact : niv. 5 mange un zebre", PerkRuntime.eatContact(pl5, "Lion", zebra, 0, -102, cfg))
+	check("contact : niv. 3 sur une autre monture : rien", not PerkRuntime.eatContact(pl3, "Zebra", lion, 0, -102, cfg))
+	check("contact : animal pris ignore", not PerkRuntime.eatContact(pl5, "Lion", { Name = "Zebra", X = 1, Z = -100, Taken = true }, 0, -102, cfg))
+	check("contact : trop loin en Z", not PerkRuntime.eatContact(pl5, "Lion", zebra, 0, -120, cfg))
+	check("contact : autre couloir", not PerkRuntime.eatContact(pl5, "Lion", { Name = "Zebra", X = 12, Z = -100 }, 0, -100, cfg))
+	check("contact : hostile (NaN, nil, sans nom)", not PerkRuntime.eatContact(pl5, "Lion", { Name = "Zebra", X = 0 / 0, Z = 0 }, 0, 0, cfg)
+		and not PerkRuntime.eatContact(pl5, "Lion", nil, 0, 0, cfg)
+		and not PerkRuntime.eatContact(pl5, "Lion", { X = 0, Z = 0 }, 0, 0, cfg))
+	local st = PerkRuntime.newEatState()
+	check("anti-rafale : 1er repas ok, 2e a 0,2 s refuse, 3e a 0,5 s ok", PerkRuntime.tryEat(st, 1) and not PerkRuntime.tryEat(st, 1.2) and PerkRuntime.tryEat(st, 1.5))
+	local n = 0
+	for i = 1, 200 do
+		if PerkRuntime.tryEat(st, 10 + i) then
+			n += 1
+		end
+	end
+	check("plafond par course : " .. PerkRuntime.EAT.MaxPerRun, st.Count == PerkRuntime.EAT.MaxPerRun and not PerkRuntime.tryEat(st, 1e6))
+	check("tryEat : horloge invalide refusee", not PerkRuntime.tryEat(PerkRuntime.newEatState(), 0 / 0))
+	check("colere reculee, jamais sous 0", PerkRuntime.angerAfterEat(10, pl5) == 8 and PerkRuntime.angerAfterEat(1, pl9) == 0 and PerkRuntime.angerAfterEat(0 / 0, pl9) == 0)
+	check("colere : sans perk inchangee", PerkRuntime.angerAfterEat(5, nil) == 5 and PerkRuntime.angerAfterEat(5, {}) == 5)
+	check("pieces : action Eat > 0 pour le niveau 7, plafond du registre respecte", PerkRuntime.actionCoins(PerkRuntime.fromState(stateWith({ Lion = 7 })).Lion, "Eat") > 0)
+	local ledger = PerkRuntime.newLedger()
+	local total = 0
+	for _ = 1, PerkRuntime.EAT.MaxPerRun * 100 do
+		total += PerkRuntime.grant(ledger, 10)
+	end
+	check("pieces de repas plafonnees par course", total == Economy.CONFIG.MaxCoinsPerRun)
+	local hostile = PerkRuntime.sanitize("Lion", { EatAnything = "oui", EatSameSpecies = 1, AngerOnEatSeconds = 1e9 })
+	check("sanitize : booleens stricts et colere bornee", hostile.EatAnything == false and hostile.EatSameSpecies == false and hostile.AngerOnEatSeconds == LIM.AngerOnEatSeconds)
+	check("non-regression : espece sans Eat (Zebra niv. 9)", PerkRuntime.eatRule(PerkRuntime.fromState(stateWith({ Zebra = 9 })).Zebra) == nil)
+end
+
 print(("habitatruntime : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then
 	process.exit(1)

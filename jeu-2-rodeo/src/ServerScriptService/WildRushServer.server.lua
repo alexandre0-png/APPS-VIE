@@ -1352,6 +1352,31 @@ local function stepFall(run, dt)
 	end
 end
 
+-- MANGER (Lion, habitat >= 3) : au contact d'un animal sauvage eligible (PerkRuntime.eatContact), l'animal est retire comme un
+-- animal capture mais SANS collection ni decouverte ; pieces bonus (plafond de course) et colere reculee. Au plus 1 repas par
+-- 0,5 s et 40 par course (PerkRuntime.tryEat) ; jamais pendant un vol (lasso), ni contre le boss. Aucun input client.
+local function stepEat(run)
+	local perk = run.Perks[run.Animal]
+	if not PerkRuntime.eatRule(perk) or run.Flight or LionBoss.active(run.Boss) then
+		return
+	end
+	run.Eat = run.Eat or PerkRuntime.newEatState()
+	for _, seg in ipairs(run.Track:LiveSegments()) do
+		for _, spec in ipairs(seg.Animals) do
+			if PerkRuntime.eatContact(perk, run.Animal, spec, run.X, run.Z, GameConfig) then
+				if not PerkRuntime.tryEat(run.Eat, run.PerkClock) then
+					return
+				end
+				run.Track:TakeAnimal(spec)
+				grantPerkCoins(run, PerkRuntime.actionCoins(perk, "Eat"))
+				run.Anger = PerkRuntime.angerAfterEat(run.Anger, perk)
+				UpdateRemote:FireClient(run.Player, "Message", "MIAM !")
+				return
+			end
+		end
+	end
+end
+
 local function stepRun(run, dt)
 	local player = run.Player
 	if run.Fall then
@@ -1427,6 +1452,7 @@ local function stepRun(run, dt)
 
 	run.Track:Animate(os.clock(), run.X, run.Z, dt)
 	run.Track:Update(run.Z)
+	stepEat(run)
 	local bossCtx = { X = run.X, Mount = run.Animal, Category = LionBoss.category(Animals[run.Animal]) }
 	local bossEventsNow = LionBoss.step(run.Boss, run.Distance, dt, bossCtx, GameConfig)
 	bossEvents(run, bossEventsNow)
@@ -1597,6 +1623,7 @@ local function startRun(player, mode)
 	run.AnimalCfg = {}
 	run.Ledger = PerkRuntime.newLedger()
 	run.Actions = PerkRuntime.newActionState()
+	run.Eat = PerkRuntime.newEatState()
 	run.PerkClock, run.CrateFrac, run.ChargeT, run.LaneMark = 0, 0, nil, nil
 	run.TargetRange = PerkRuntime.targetRangeMults(run.Perks)
 	run.MagnetSpecies = nil

@@ -17,6 +17,8 @@ Profile.BLOB_MAX_KEYS = 64
 Profile.BLOB_MAX_STRING = 64
 Profile.STARTER_ANIMAL = "Buffalo"
 Profile.STARTER_ZONE = "Savanna"
+Profile.MAX_TIME = 9e9 -- horodatage Unix borne (annee 2255) : MuleUntil, FirstSeen, MissionsRefreshAt
+Profile.MAX_CHALLENGES = 8 -- defis quotidiens suivis dans le profil
 
 -- Tous les champs du profil sont écrits uniquement par le serveur.
 Profile.SERVER_ONLY = {
@@ -54,6 +56,11 @@ Profile.SERVER_ONLY = {
 	GuideDone = true,
 	BossReplay = true,
 	WriteId = true,
+	MuleUntil = true,
+	FirstSeen = true,
+	MissionsRefreshAt = true,
+	Challenges = true,
+	OneTimePacks = true,
 }
 
 local function deepCopy(value)
@@ -196,6 +203,11 @@ function Profile.default()
 		UnlockedIslands = {},
 		GuideDone = {},
 		BossReplay = { Day = 0, Count = 0 },
+		MuleUntil = 0,
+		FirstSeen = 0,
+		MissionsRefreshAt = 0,
+		Challenges = { Day = 0, Progress = {}, Claimed = {} },
+		OneTimePacks = {},
 		Explorations = 0,
 		Captures = 0,
 		BestRides = 0,
@@ -242,19 +254,46 @@ function Profile.cleanAlbum(value)
 				and #e.Species > 0
 				and #e.Species <= Profile.MAX_NAME_LENGTH
 			then
-				table.insert(
-					out,
-					{
-						Species = e.Species,
-						Distance = boundedInt(e.Distance, Profile.MAX_DISTANCE, 0),
-						At = boundedInt(e.At, 4e9, 0),
-					}
-				)
+				table.insert(out, {
+					Species = e.Species,
+					Distance = boundedInt(e.Distance, Profile.MAX_DISTANCE, 0),
+					At = boundedInt(e.At, 4e9, 0),
+				})
 			end
 		end
 	end
 	while #out > Profile.MAX_ALBUM do
 		table.remove(out, 1)
+	end
+	return out
+end
+
+-- Defis quotidiens : { Day = jour UTC, Progress = { [id] = compteur }, Claimed = { [id] = true } }, 8 ids au plus.
+function Profile.cleanChallenges(value)
+	local out = { Day = 0, Progress = {}, Claimed = {} }
+	if type(value) ~= "table" then
+		return out
+	end
+	out.Day = boundedInt(value.Day, 1e7, 0)
+	local n = 0
+	for k, v in pairs(type(value.Progress) == "table" and value.Progress or {}) do
+		if type(k) == "string" and #k > 0 and #k <= Profile.MAX_NAME_LENGTH and n < Profile.MAX_CHALLENGES then
+			out.Progress[k] = boundedInt(v, 1000000, 0)
+			n += 1
+		end
+	end
+	n = 0
+	for k, v in pairs(type(value.Claimed) == "table" and value.Claimed or {}) do
+		if
+			type(k) == "string"
+			and #k > 0
+			and #k <= Profile.MAX_NAME_LENGTH
+			and v == true
+			and n < Profile.MAX_CHALLENGES
+		then
+			out.Claimed[k] = true
+			n += 1
+		end
 	end
 	return out
 end
@@ -337,6 +376,12 @@ function Profile.sanitize(data)
 		UnlockedIslands = cleanNames(src.UnlockedIslands, nil, 16),
 		GuideDone = cleanNames(src.GuideDone, nil, 8),
 		BossReplay = cleanReplay(src.BossReplay),
+		-- champs additifs (Mule de mission, pack premier rodeo, compte a rebours des missions, defis quotidiens)
+		MuleUntil = boundedInt(src.MuleUntil, Profile.MAX_TIME, 0),
+		FirstSeen = boundedInt(src.FirstSeen, Profile.MAX_TIME, 0),
+		MissionsRefreshAt = boundedInt(src.MissionsRefreshAt, Profile.MAX_TIME, 0),
+		Challenges = Profile.cleanChallenges(src.Challenges),
+		OneTimePacks = cleanNames(src.OneTimePacks, nil, 8),
 		Explorations = boundedInt(src.Explorations, 1000000, 0),
 		Captures = boundedInt(src.Captures, 1000000, 0),
 		BestRides = boundedInt(src.BestRides, 1000, 0),

@@ -222,8 +222,33 @@ ShopCatalog.Products = {
 		Grant = { ZooNameCredit = true },
 		Id = 3740428310,
 	},
+	-- Mule de mission (avantage de confort, jamais de niveau) : MuleUntil (os.time) repousse de MuleDays jours ;
+	-- tant qu'elle est active : missions sans delai de renouvellement et recompenses de completion x2 (plafonnees).
+	-- Id = nil : produit pas encore cree cote Roblox (bouton « BIENTOT », jamais achetable).
+	{
+		Key = "MissionMule",
+		Kind = "DeveloperProduct",
+		Name = "Mule de mission",
+		PriceHint = 799,
+		Grant = { MuleDays = 36500 }, -- permanent
+		Id = nil,
+	},
+	-- Pack Premier Rodeo : achat unique par joueur (OneTimePacks du profil), seulement les NewPlayerDays premiers
+	-- jours du compte (FirstSeen). Meme regle appliquee a l'invite (Purchases.eligible) et au recu (Purchases.decide).
+	{
+		Key = "FirstRodeoPack",
+		Kind = "DeveloperProduct",
+		Name = "Pack Premier Rodéo",
+		PriceHint = 349,
+		Grant = { MuleDays = 7, Coins = 100000 },
+		OncePerPlayer = true,
+		NewPlayerDays = 7,
+		Id = nil,
+	},
 }
 
+ShopCatalog.MAX_MULE_DAYS = 36500 -- 100 ans : borne de MuleDays (permanent = 36500)
+ShopCatalog.MAX_GRANT_COINS = 1000000 -- borne d'un octroi de pieces par produit
 ShopCatalog.Kinds = { GamePass = true, DeveloperProduct = true }
 
 -- Categories de la boutique (partie 3 de la spec). ForSale = true depuis « publie en live » (utilisateur) :
@@ -258,6 +283,8 @@ local CATEGORY = {
 	BossEpique = "Animaux et skins",
 	BossLegendaire = "Animaux et skins",
 	ZooRename = "Objets cosmétiques",
+	MissionMule = "Packs",
+	FirstRodeoPack = "Packs",
 }
 -- Confirmation avant achat : obligatoire au-dessus de 100 R$ (decision de la gestion).
 ShopCatalog.CONFIRM_ABOVE = 100
@@ -326,6 +353,33 @@ function ShopCatalog.validate(): { string }
 		end
 		if p.Grant and p.Grant.Revive and p.Kind ~= "DeveloperProduct" then
 			table.insert(errors, "revive reserve aux produits developpeur : " .. p.Key)
+		end
+		if p.Grant and p.Grant.MuleDays ~= nil then
+			local d = p.Grant.MuleDays
+			if p.Kind ~= "DeveloperProduct" then
+				table.insert(errors, "mule reservee aux produits developpeur : " .. p.Key)
+			end
+			if type(d) ~= "number" or d ~= math.floor(d) or d < 1 or d > ShopCatalog.MAX_MULE_DAYS then
+				table.insert(errors, "MuleDays hors bornes (1 a " .. ShopCatalog.MAX_MULE_DAYS .. ") : " .. p.Key)
+			end
+		end
+		if p.Grant and p.Grant.Coins ~= nil then
+			local c = p.Grant.Coins
+			if type(c) ~= "number" or c ~= math.floor(c) or c < 1 or c > ShopCatalog.MAX_GRANT_COINS then
+				table.insert(errors, "Coins hors bornes dans " .. p.Key)
+			end
+		end
+		if p.OncePerPlayer ~= nil and p.OncePerPlayer ~= true then
+			table.insert(errors, "OncePerPlayer doit etre vrai ou absent : " .. p.Key)
+		end
+		if p.NewPlayerDays ~= nil then
+			local d = p.NewPlayerDays
+			if type(d) ~= "number" or d ~= math.floor(d) or d < 1 or d > 365 then
+				table.insert(errors, "NewPlayerDays hors bornes : " .. p.Key)
+			end
+			if p.OncePerPlayer ~= true then
+				table.insert(errors, "NewPlayerDays exige OncePerPlayer : " .. p.Key)
+			end
 		end
 	end
 	return errors

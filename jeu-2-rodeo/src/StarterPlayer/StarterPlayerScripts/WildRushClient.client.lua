@@ -54,6 +54,8 @@ local HubEnterRemote = Remotes:WaitForChild("HubEnter")
 local ZoneUnlockRemote = Remotes:WaitForChild("ZoneUnlock")
 local ZooActionRemote = Remotes:WaitForChild("ZooAction")
 local ZooUI = require(script.Parent:WaitForChild("ZooUI"))
+local MapUI = require(script.Parent:WaitForChild("MapUI"))
+local MissionsUI = require(script.Parent:WaitForChild("MissionsUI"))
 local AlbumRemote = Remotes:WaitForChild("Album")
 local hubMode, hubCenter, hubTop = false, nil, false
 local zooEnabled = true -- faux pendant la pause du zoo (cahier de progression)
@@ -526,82 +528,6 @@ layout.Padding = UDim.new(0, 8)
 layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = list
 
--- Carte de l'ile : modele approuve dans une vue 3D, un marqueur par noeud (repli : liste si le modele manque).
-local MAP_NODES = { { 0, -20 }, { 11, -9 }, { -8, 1 }, { 7, 11 }, { -1, 21 } } -- centres (x, y) du modele, en studs
-local mapView = Instance.new("ViewportFrame")
-mapView.Name = "MapView"
-mapView.Position = UDim2.new(0.02, 0, 0.12, 0)
-mapView.Size = UDim2.new(0.96, 0, 0.66, 0)
-mapView.BackgroundTransparency = 1
-mapView.Ambient = Color3.fromRGB(190, 190, 190)
-mapView.LightColor = Color3.fromRGB(255, 255, 255)
-mapView.Visible = false
-mapView.Parent = panel
-local mapCamera = Instance.new("Camera")
-mapCamera.FieldOfView = 40
-mapCamera.CFrame = CFrame.lookAt(Vector3.new(0, 110, 0.5), Vector3.new(0, 0, 0))
-mapCamera.Parent = mapView
-mapView.CurrentCamera = mapCamera
--- Calque des marqueurs : un ViewportFrame ne rend que les BaseParts/Models (pas les BillboardGui) ;
--- les numeros de noeuds sont donc des TextLabel superposes a la vue, projetes a la main depuis mapCamera.
-local mapOverlay = Instance.new("Frame")
-mapOverlay.Name = "MapOverlay"
-mapOverlay.Position = mapView.Position
-mapOverlay.Size = mapView.Size
-mapOverlay.BackgroundTransparency = 1
-mapOverlay.ClipsDescendants = true
-mapOverlay.ZIndex = mapView.ZIndex + 5
-mapOverlay.Visible = false
-mapOverlay.Parent = panel
-local mapMarkers = {} -- { { Label, Anchor } } : reconstruit a chaque rendu de la carte
-
--- Place chaque marqueur sur la vue (equivalent de WorldToViewportPoint, mais avec la taille reelle du ViewportFrame :
--- la ViewportSize d'une camera de ViewportFrame n'est pas fiable). Masque si l'ancre est derriere la camera.
-local function updateMapMarkers()
-	local size = mapView.AbsoluteSize
-	if size.X <= 0 or size.Y <= 0 then
-		return
-	end
-	local tanHalf = math.tan(math.rad(mapCamera.FieldOfView) / 2)
-	local aspect = size.X / size.Y
-	for _, marker in ipairs(mapMarkers) do
-		local rel = mapCamera.CFrame:PointToObjectSpace(marker.Anchor)
-		local depth = -rel.Z
-		local label = marker.Label
-		if depth <= 0.01 then
-			label.Visible = false
-		else
-			local x = rel.X / (depth * tanHalf * aspect)
-			local y = rel.Y / (depth * tanHalf)
-			label.Position = UDim2.new(0.5 + x / 2, 0, 0.5 - y / 2, 0)
-			label.Visible = math.abs(x) <= 1.1 and math.abs(y) <= 1.1
-		end
-	end
-end
-mapCamera:GetPropertyChangedSignal("CFrame"):Connect(updateMapMarkers)
-mapCamera:GetPropertyChangedSignal("FieldOfView"):Connect(updateMapMarkers)
-mapView:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateMapMarkers)
-local mapInfo = Instance.new("TextButton") -- bouton : un toucher alterne resume / detail des objectifs restants
-mapInfo.Name = "MapInfo"
-mapInfo.Position = UDim2.new(0.02, 0, 0.79, 0)
-mapInfo.Size = UDim2.new(0.96, 0, 0.2, 0)
-mapInfo.BackgroundTransparency = 1
-mapInfo.TextColor3 = Color3.new(1, 1, 1)
-mapInfo.TextScaled = true
-mapInfo.TextWrapped = true
-mapInfo.AutoButtonColor = false
-styleText(mapInfo)
-mapInfo.Visible = false
-mapInfo.Parent = panel
-do
-	local limit = Instance.new("UITextSizeConstraint")
-	limit.MinTextSize = 12
-	limit.MaxTextSize = 26
-	limit.Parent = mapInfo
-end
-local mapInfoDetail = false -- au toucher : detail complet des objectifs restants
-local mapModel = nil
-
 local lastProgress = nil
 -- Zoo evolutif : l'interface n'affiche que la vue du serveur (ZooView) et n'envoie que des intentions (ZooAction).
 local zooUI = ZooUI.new(gui, ZooActionRemote, function()
@@ -648,6 +574,36 @@ end
 local function starText(n)
 	return string.rep("★", n) .. string.rep("☆", 3 - n)
 end
+
+-- Ecrans dedies (modules MapUI et MissionsUI) : la carte (trajet jaune, checklist) et le bloc-notes des missions.
+local closePanel -- defini plus bas (les ecrans l'appellent via leurs boutons Retour / croix)
+local function formatObjective(o)
+	return string.format("%s %s %s", KIND_NAME[o.Kind] or o.Kind, starText(o.Stars or 0), progText(o))
+end
+local mapUI = MapUI.new(gui, {
+	formatObjective = formatObjective,
+	onClose = function()
+		closePanel()
+	end,
+	onPlay = function()
+		closePanel()
+		RunRemote:FireServer()
+	end,
+})
+local missionsUI = MissionsUI.new(gui, {
+	onClaim = function(id)
+		MissionClaimRemote:FireServer(id)
+	end,
+	onRefresh = function()
+		ProgressRequestRemote:FireServer()
+	end,
+	onClose = function()
+		closePanel()
+	end,
+	getCoins = function()
+		return lastProgress and lastProgress.Coins or 0
+	end,
+})
 
 -- Panneau de quetes : objectifs du niveau courant avec leurs etoiles (fin de course).
 local function renderQuests()
@@ -810,66 +766,16 @@ local function addLink(order)
 	line.Parent = holder
 end
 
--- Vue de la carte : affiche le modele et ses marqueurs ; renvoie false si la liste doit servir.
-local function renderMap()
-	local template = game:GetService("ReplicatedStorage").WildRush:FindFirstChild("IslandMap")
-	local showMap = panelMode == "map" and template ~= nil
-	list.Visible = not showMap
-	mapView.Visible = showMap
-	mapOverlay.Visible = showMap
-	mapInfo.Visible = showMap
-	if not showMap then
-		return false
-	end
-	if not mapModel then
-		mapModel = template:Clone()
-		mapModel.Parent = mapView
-	end
-	mapOverlay:ClearAllChildren()
-	table.clear(mapMarkers)
-	local current = nil
-	for i, node in ipairs(lastProgress and lastProgress.Map or {}) do
-		local pos = MAP_NODES[i]
-		if pos then
-			local badge = Instance.new("TextLabel")
-			badge.Name = "NodeMarker"
-			badge.AnchorPoint = Vector2.new(0.5, 0.5)
-			badge.Size = UDim2.new(0, 56, 0, 56)
-			badge.BackgroundColor3 = STATE_COLOR[node.State] or STATE_COLOR.locked
-			badge.TextColor3 = Color3.new(1, 1, 1)
-			badge.Text = tostring(node.Id)
-			badge.TextScaled = true
-			badge.ZIndex = mapOverlay.ZIndex + 1
-			styleText(badge)
-			badge.Visible = false
-			badge.Parent = mapOverlay
-			round(badge, 28)
-			table.insert(mapMarkers, { Label = badge, Anchor = Vector3.new(pos[1], 2, -pos[2]) })
-		end
-		if node.State == "current" then
-			current = node
-		end
-	end
-	updateMapMarkers()
-	if current then
-		local function format(o)
-			return string.format("%s %s %s", KIND_NAME[o.Kind] or o.Kind, starText(o.Stars or 0), progText(o))
-		end
-		-- seuls les objectifs non termines : decompte + 2 premiers, detail complet au toucher
-		if mapInfoDetail then
-			mapInfo.Text = QuestModel.detail(current.Name, current.Objectives, format)
-		else
-			mapInfo.Text = QuestModel.summary(current.Name, current.Objectives, format)
-		end
-	else
-		mapInfo.Text = "ÎLE TERMINÉE"
-	end
-	return true
-end
-
 local function renderPanel()
 	clearList()
-	local mapShown = renderMap()
+	-- carte et missions ont leur propre ecran ; la liste du panneau ne sert qu'au repli (carte sans etape connue) et aux autres modes
+	local mapShown = mapUI:Render(panelMode == "map", lastProgress)
+	if panelMode == "missions" then
+		missionsUI:Open(lastProgress)
+	else
+		missionsUI:Close()
+	end
+	panel.Visible = panelMode ~= nil and not mapShown and panelMode ~= "missions"
 	if not panelMode then
 		return
 	end
@@ -1108,42 +1014,20 @@ local function renderPanel()
 				addNode(i * 2, node)
 			end
 		end
-	else
-		panelTitle.Text = "MISSIONS"
-		for i, mission in ipairs(lastProgress.Missions) do
-			local reward = tostring(mission.reward.coins or 0) .. " pièces"
-			if (mission.reward.gems or 0) > 0 then
-				reward ..= " + " .. mission.reward.gems .. " gemmes"
-			end
-			local text = string.format("%s  (%d/%d)  [%s]", mission.label, mission.progress, mission.target, reward)
-			if mission.status == "claimable" then
-				addRow(i, text, "RÉCLAMER", function()
-					MissionClaimRemote:FireServer(mission.id)
-				end, true)
-			elseif mission.status == "claimed" then
-				addRow(i, text .. "  ✔")
-			else
-				addRow(i, text)
-			end
-		end
 	end
 end
 
-mapInfo.Activated:Connect(function()
-	mapInfoDetail = not mapInfoDetail
-	renderPanel()
-end)
-
 local function openPanel(mode)
 	panelMode = mode
-	panel.Visible = true
 	renderPanel()
 	ProgressRequestRemote:FireServer()
 end
 
-local function closePanel()
+closePanel = function()
 	panelMode = nil
 	panel.Visible = false
+	mapUI:Hide()
+	missionsUI:Close()
 end
 zooButton.Activated:Connect(function()
 	HubEnterRemote:FireServer()

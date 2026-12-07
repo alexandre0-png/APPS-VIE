@@ -236,6 +236,32 @@ function Missions.claim(state: State, id: string, now: number): (boolean, any)
 	return true, { coins = def.reward.coins or 0, gems = def.reward.gems or 0 }
 end
 
+-- Renouvellement (MissionBoard) : une mission reclamee redevient disponible, progression remise a zero.
+function Missions.renewOne(state: State, id: string): boolean
+	if state.claimed[id] then
+		state.claimed[id] = nil
+		state.progress[id] = nil
+		return true
+	end
+	return false
+end
+
+function Missions.anyClaimed(state: State): boolean
+	return next(state.claimed) ~= nil
+end
+
+-- Renouvelle toutes les missions reclamees ; renvoie leur nombre.
+function Missions.renewClaimed(state: State): number
+	local ids = {}
+	for id in pairs(state.claimed) do
+		table.insert(ids, id)
+	end
+	for _, id in ids do
+		Missions.renewOne(state, id)
+	end
+	return #ids
+end
+
 -- Vue pour l'interface : objectif, progression, récompense, statut.
 function Missions.view(state: State, now: number): { any }
 	Missions.rollover(state, now)

@@ -14,13 +14,36 @@ local function check(name: string, cond: boolean)
 end
 
 check("catalogue valide (aucun prix, pas de Game Pass avec effet de progression)", #ShopCatalog.validate() == 0)
-check("25 produits decrits (7 Game Pass + 9 produits developpeur dont le renommage et le pack du zoo + 9 skins)", #ShopCatalog.Products == 25)
+check("27 produits decrits (7 Game Pass + 9 produits developpeur dont le renommage et le pack du zoo + 9 skins + Mule de mission et Pack Premier Rodeo)", #ShopCatalog.Products == 27)
 check("identifiants Roblox branches sur les produits a recompense (crees, non en vente)", (function()
 	local n = 0
 	for _, p in ipairs(ShopCatalog.Products) do
 		if p.Id ~= nil then n += 1 end
 	end
 	return n == 25
+end)())
+check("Mule de mission et Pack Premier Rodeo : produits sans Id (non branches), prix indicatifs 799 et 349", (function()
+	local mule, pack = ShopCatalog.byKey("MissionMule"), ShopCatalog.byKey("FirstRodeoPack")
+	return mule ~= nil and pack ~= nil and mule.Id == nil and pack.Id == nil and mule.PriceHint == 799 and pack.PriceHint == 349
+		and mule.Grant.MuleDays == 36500 and pack.Grant.MuleDays == 7 and pack.Grant.Coins == 100000
+		and pack.OncePerPlayer == true and pack.NewPlayerDays == 7
+end)())
+check("validation : MuleDays hors bornes, NewPlayerDays sans achat unique, pieces hors bornes refuses", (function()
+	local bad = { Key = "TestBad", Kind = "DeveloperProduct", Name = "t", Grant = { MuleDays = 0 } }
+	table.insert(ShopCatalog.Products, bad)
+	local e1 = #ShopCatalog.validate()
+	bad.Grant = { MuleDays = 36501 }
+	local e2 = #ShopCatalog.validate()
+	bad.Grant = { MuleDays = 5, Coins = 1e9 }
+	local e3 = #ShopCatalog.validate()
+	bad.Grant = { MuleDays = 5 }
+	bad.NewPlayerDays = 7
+	local e4 = #ShopCatalog.validate()
+	bad.NewPlayerDays = nil
+	bad.Kind = "GamePass"
+	local e5 = #ShopCatalog.validate()
+	table.remove(ShopCatalog.Products)
+	return e1 > 0 and e2 > 0 and e3 > 0 and e4 > 0 and e5 > 0 and #ShopCatalog.validate() == 0
 end)())
 check("aucun produit ne donne un niveau, un animal ou une ile", (function()
 	for _, p in ipairs(ShopCatalog.Products) do

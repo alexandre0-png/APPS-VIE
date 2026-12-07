@@ -39,6 +39,7 @@ Perks.LIMITS = {
 	RareMult = 2, -- poids des variantes rares
 	CrateMult = 5, -- valeur des caisses en chevauchant l'espece
 	CoinBonusValue = 10, -- pieces bonus par action
+	AngerOnEatSeconds = 6, -- secondes de colere retirees par animal mange (Lion), cumul des niveaux 2 et 6
 	CoinBonusPerRide = 100, -- pieces bonus par chevauchee (remplacement du niveau 9 des especes sans variante rare)
 	LassoRangeMult = 1.5,
 	JumpDistanceMult = 1.5,
@@ -278,6 +279,7 @@ Perks.Actions = {
 	Sprint = "en sprintant après un bond",
 	Water = "en traversant des rivières",
 	Pounce = "en bondissant",
+	Eat = "en mangeant d'autres animaux", -- Lion (niveau 7)
 	Stomp = "en piétinant",
 	Magic = "en déployant sa magie",
 	Skitter = "en détalant",
@@ -475,7 +477,7 @@ local function genericEntry(id, sp, level)
 	return { Slot = "Coins", Text = T.extraCoins(f, coins), Effects = { CoinBonusPerRide = coins } }
 end
 
--- EXCEPTIONS : les 5 especes des captures du jeu de reference (textes reproduits tels quels) ---------------------------------
+-- EXCEPTIONS : les 6 especes des captures du jeu de reference (textes reproduits tels quels) ---------------------------------
 -- Les niveaux 4, 8 et 9 restent ceux du generique (fixes pour toutes les especes). Chaque fonction recoit les accords.
 -- Niveau 9 de Vautour et Autruche : le texte de la capture (« Ajoute un nouveau X rare ») est conserve, mais ces deux
 -- especes n'ont encore qu'une variante (aucune rare) : l'effet reste donc le repli en pieces (CoinBonusPerRide), et
@@ -670,6 +672,48 @@ local EXCEPTIONS = {
 			return keepExtraRareText(f, id, sp)
 		end,
 	},
+	Lion = {
+		[1] = function(f)
+			return { Slot = "Spawn", Text = T.spawn(f, 3), Effects = { SpawnMult = 3 } }
+		end,
+		[2] = function()
+			-- La capture parle de lions « contents plus longtemps » apres avoir mange : temps de colere retire par animal mange.
+			return {
+				Slot = "EatAnger",
+				Text = "S'ils mangent des animaux, les lions seront contents plus longtemps",
+				Effects = { AngerOnEatSeconds = 2 },
+			}
+		end,
+		[3] = function()
+			return {
+				Slot = "Power",
+				Text = "Permet aux lions de manger d'autres lions",
+				Effects = { PowerKind = "EatSameSpecies", PowerTier = 1, EatSameSpecies = true },
+			}
+		end,
+		[5] = function()
+			return {
+				Slot = "PowerUp",
+				Text = "Permet aux lions de manger n'importe quoi",
+				Effects = { PowerKind = "EatAnything", PowerTier = 2, EatAnything = true },
+			}
+		end,
+		[6] = function()
+			return {
+				Slot = "EatAnger",
+				Text = "S'ils mangent des animaux, les lions seront contents plus longtemps",
+				Effects = { AngerOnEatSeconds = 2 },
+			}
+		end,
+		[7] = function(f)
+			-- Le gabarit de la capture contient une faute (« dans lions ») : non reproduite.
+			return {
+				Slot = "Coins",
+				Text = T.coinsAction(f, Perks.Actions.Eat),
+				Effects = { CoinBonusAction = "Eat", CoinBonusValue = COIN_BY_CLASS.Rare },
+			}
+		end,
+	},
 }
 Perks.Exceptions = {}
 for id in pairs(EXCEPTIONS) do
@@ -714,6 +758,9 @@ local function neutral()
 		Level = 0,
 		SpawnMult = 1,
 		AngerBonusSeconds = 0,
+		AngerOnEatSeconds = 0,
+		EatSameSpecies = false,
+		EatAnything = false,
 		TicketMult = 1,
 		RareMult = 1,
 		ExtraRareVariants = 0,
@@ -743,12 +790,13 @@ local function neutral()
 	}
 end
 
-local SUMMED = { AngerBonusSeconds = true, CoinBonusPerRide = true }
+local SUMMED = { AngerBonusSeconds = true, AngerOnEatSeconds = true, CoinBonusPerRide = true }
 
 local function clampLimits(e)
 	local lim = Perks.LIMITS
 	e.SpawnMult = math.clamp(e.SpawnMult, 1, lim.SpawnMult)
 	e.AngerBonusSeconds = math.clamp(e.AngerBonusSeconds, 0, lim.AngerBonusSeconds)
+	e.AngerOnEatSeconds = math.clamp(e.AngerOnEatSeconds, 0, lim.AngerOnEatSeconds)
 	e.TicketMult = math.clamp(e.TicketMult, 1, lim.TicketMult)
 	e.RareMult = math.clamp(e.RareMult, 1, lim.RareMult)
 	e.CrateMult = math.clamp(e.CrateMult, 1, lim.CrateMult)

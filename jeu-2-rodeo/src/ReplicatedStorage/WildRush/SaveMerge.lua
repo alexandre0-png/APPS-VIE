@@ -95,6 +95,28 @@ function SaveMerge.merge(Profile, mine, stored)
 	elseif stored.Day > mine.Day then
 		snapshot.BossReplay = { Day = stored.Day, Count = stored.Count }
 	end
+	-- Mule de mission : la date de fin la plus tardive l'emporte (un achat n'est jamais perdu) ; premiere connexion :
+	-- la plus ancienne connue (0 = inconnue) ; packs a achat unique : union ; compte a rebours : le plus tardif.
+	snapshot.MuleUntil = math.max(snapshot.MuleUntil or 0, current.MuleUntil or 0)
+	local firstMine, firstStored = snapshot.FirstSeen or 0, current.FirstSeen or 0
+	if firstMine == 0 or (firstStored > 0 and firstStored < firstMine) then
+		snapshot.FirstSeen = firstStored
+	end
+	snapshot.OneTimePacks = union(Profile, snapshot.OneTimePacks or {}, current.OneTimePacks or {}, 8)
+	snapshot.MissionsRefreshAt = math.max(snapshot.MissionsRefreshAt or 0, current.MissionsRefreshAt or 0)
+	-- Defis quotidiens : meme jour -> meilleure progression et reclamations cumulees ; sinon le jour le plus recent.
+	local chMine, chStored = snapshot.Challenges or { Day = 0, Progress = {}, Claimed = {} }, current.Challenges
+	if chStored and chStored.Day == chMine.Day then
+		for id, n in pairs(chStored.Progress or {}) do
+			chMine.Progress[id] = math.max(chMine.Progress[id] or 0, n)
+		end
+		for id in pairs(chStored.Claimed or {}) do
+			chMine.Claimed[id] = true
+		end
+	elseif chStored and chStored.Day > chMine.Day then
+		chMine = chStored
+	end
+	snapshot.Challenges = chMine
 	snapshot.Explorations = math.max(snapshot.Explorations or 0, current.Explorations or 0)
 	snapshot.Captures = math.max(snapshot.Captures or 0, current.Captures or 0)
 	snapshot.BestRides = math.max(snapshot.BestRides or 0, current.BestRides or 0)

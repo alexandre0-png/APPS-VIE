@@ -1371,6 +1371,14 @@ do
 	zooUiInst.Parent = scriptsFolder
 	sources[zooUiInst] = ROOT .. "StarterPlayer/StarterPlayerScripts/ZooUI.lua"
 	contents[sources[zooUiInst]] = fs.readFile(sources[zooUiInst])
+	-- modules d'ecran du client (carte et bloc-notes des missions) et leurs modeles purs
+	for _, name in ipairs({ "MapModel", "MapUI", "MissionsModel", "MissionsUI" }) do
+		local inst = Inst.new("ModuleScript")
+		inst.Name = name
+		inst.Parent = scriptsFolder
+		sources[inst] = ROOT .. "StarterPlayer/StarterPlayerScripts/" .. name .. ".lua"
+		contents[sources[inst]] = fs.readFile(sources[inst])
+	end
 	rawget(Players, "_ext").LocalPlayer = alice
 	workspace.CurrentCamera.CFrame = roblox.CFrame.new(0, 10, 10)
 	workspace.CurrentCamera.FieldOfView = 70
@@ -1393,6 +1401,28 @@ do
 		end
 		advance(0.3)
 		check("client : " .. replayed .. " messages serveur rejoues sans erreur", #warnings == before)
+		-- vue serveur : tableau des missions (defis du jour, compte a rebours, Mule, offres) et recompense par etape de carte
+		do
+			local lastView = nil
+			for _, e in ipairs(rawget(UpdateRemote, "_fired")) do
+				if e[1] == alice and e[2] == "Progress" then
+					lastView = e[3]
+				end
+			end
+			check(
+				"serveur : la vue Progress porte 3 defis du jour, le tableau (Mule inactive, offres) et la recompense des etapes",
+				lastView ~= nil
+					and #(lastView.Challenges or {}) == 3
+					and lastView.Board ~= nil
+					and lastView.Board.MuleActive == false
+					and lastView.Board.Mult == 1
+					and lastView.Board.Packs ~= nil
+					and lastView.Board.Packs.FirstRodeoPack ~= nil
+					and lastView.Board.Packs.FirstRodeoPack.Eligible == true
+					and lastView.Map ~= nil
+					and lastView.Map[1].Reward ~= nil
+			)
+		end
 		advance(0.2)
 		local panel = gui:FindFirstChild("Panel")
 		-- SAUT-LASSO cote client : commandes de maintien et effets
@@ -1708,13 +1738,95 @@ do
 		UpdateRemote.OnClientEvent:Fire("Progress", view)
 		gui:FindFirstChild("MissionsButton").Activated:Fire()
 		advance(0.1)
-		check("client : bouton RECLAMER pour la mission terminee", clickButton("RÉCLAMER"))
-		advance(0.1)
+		-- (pas plus de ~0,15 s virtuelles ici : les scenarios serveur suivants sont sensibles a l'horloge)
+		-- bloc-notes des missions (MissionsUI) : bandeau Mule, onglets, defis, reclamation, fermeture
+		local pad = gui:FindFirstChild("MissionsPad")
+		check("client : bloc-notes des missions affiche, panneau liste masque", pad ~= nil and pad.Visible == true and panel.Visible == false)
+		local function padButton(text)
+			for _, d in ipairs(pad:GetDescendants()) do
+				if d.ClassName == "TextButton" and d.Text:find(text, 1, true) then
+					return d
+				end
+			end
+			return nil
+		end
+		check("client : onglets Missions et Defis quotidiens", padButton("Missions") ~= nil and padButton("Défis quotidiens") ~= nil)
+		check("client : bandeau Mule : produit sans Id = BIENTOT (jamais achetable)", padButton("BIENTÔT") ~= nil and padButton("ACHETER") == nil)
+		local claimBtn = padButton("RÉCLAMER")
+		check("client : bouton RECLAMER pour la mission terminee", claimBtn ~= nil)
+		if claimBtn then
+			claimBtn.Activated:Fire()
+		end
+		advance(0.01)
 		local claims = rawget(Remotes.MissionClaim, "_firedServer")
 		check("client : MissionClaim(d_distance) envoye", #claims >= 1 and claims[#claims][1] == "d_distance")
-		gui:FindFirstChild("Panel"):FindFirstChild("Close").Activated:Fire()
-		advance(0.1)
-		check("client : fermeture du panneau", panel.Visible == false)
+		-- onglet des defis : la vue du serveur fournit 3 defis, la reclamation envoie l'identifiant du defi
+		view.Challenges = {
+			{ id = "c_dist_a", label = "Parcourir 1 000 m", target = 1000, progress = 1000, reward = { coins = 300 }, status = "claimable" },
+			{ id = "c_cap_a", label = "Capturer 3 animaux", target = 3, progress = 1, reward = { coins = 300 }, status = "active" },
+		}
+		view.Board = { RefreshIn = 3600, MuleActive = false, Mult = 1, DayLeft = 7200 }
+		UpdateRemote.OnClientEvent:Fire("Progress", view)
+		advance(0.01)
+		local countdownShown = false
+		for _, d in ipairs(pad:GetDescendants()) do
+			if d.ClassName == "TextLabel" and d.Text:find("Compte à rebours des nouvelles missions", 1, true) then
+				countdownShown = true
+			end
+		end
+		check("client : compte a rebours des nouvelles missions affiche", countdownShown)
+		padButton("Défis quotidiens").Activated:Fire()
+		advance(0.01)
+		local challengeBtn = padButton("RÉCLAMER")
+		check("client : defis du jour listes avec bouton RECLAMER", challengeBtn ~= nil)
+		if challengeBtn then
+			challengeBtn.Activated:Fire()
+		end
+		advance(0.01)
+		claims = rawget(Remotes.MissionClaim, "_firedServer")
+		check("client : MissionClaim(c_dist_a) envoye pour le defi", claims[#claims][1] == "c_dist_a")
+		pad:FindFirstChild("Close").Activated:Fire()
+		advance(0.01)
+		check("client : fermeture du bloc-notes", pad.Visible == false and panel.Visible == false)
+		-- carte : trajet, etapes cochees / cadenas, panneau « Prochain arret » et checklist
+		UpdateRemote.OnClientEvent:Fire("Progress", {
+			Coins = 1000,
+			Gems = 0,
+			Zoo = {},
+			Missions = {},
+			Island = "Savanna",
+			Map = {
+				{ Id = 1, Name = "Découverte", State = "done", Objectives = { { Kind = "Explorations", Have = 3, Target = 3, Done = true, Stars = 3 } }, Reward = { Coins = 50, XP = 20, PerMission = true } },
+				{ Id = 2, Name = "Exploration", State = "current", Objectives = { { Kind = "Explorations", Have = 2, Target = 5, Done = false, Stars = 1 }, { Kind = "SpeciesDiscovered", Have = 4, Target = 4, Done = true, Stars = 3 } }, Reward = { Coins = 50, XP = 20, PerMission = true } },
+				{ Id = 3, Name = "Aventurier", State = "locked", Objectives = {}, Reward = { Coins = 200, Trophy = "Buffle alpha" } },
+			},
+		})
+		gui:FindFirstChild("MapButton").Activated:Fire()
+		advance(0.01)
+		local mapScreen = gui:FindFirstChild("MapScreen")
+		check("client : ecran de carte affiche, panneau liste masque", mapScreen ~= nil and mapScreen.Visible == true and panel.Visible == false)
+		local function mapText(needle)
+			for _, d in ipairs(mapScreen:GetDescendants()) do
+				if d.ClassName == "TextLabel" and d.Text:find(needle, 1, true) then
+					return true
+				end
+			end
+			return false
+		end
+		check("client : carte : Prochain arret et recompense d'exploration", mapText("Prochain arrêt : Exploration 2") and mapText("Récompense d'exploration : +50 pièces"))
+		check("client : carte : checklist (Terminé) pour l'objectif fait seulement", mapText("(Terminé)") and not mapText("Explorations ★☆☆ 2/5 (Terminé)"))
+		check("client : carte : 3 etapes et 2 segments du trajet jaune", (function()
+			local steps, paths = 0, 0
+			for _, d in ipairs(mapScreen:GetDescendants()) do
+				if d.Name:match("^Step%d") then steps += 1 end
+				if d.Name:match("^Path%d") then paths += 1 end
+			end
+			return steps == 3 and paths == 2
+		end)())
+		check("client : carte : boutons JOUER et RETOUR", mapScreen:FindFirstChild("Play", true) ~= nil and mapScreen:FindFirstChild("Back", true) ~= nil)
+		mapScreen:FindFirstChild("Back", true).Activated:Fire()
+		advance(0.01)
+		check("client : RETOUR ferme la carte", mapScreen.Visible == false and panel.Visible == false)
 		-- INTERFACE DU ZOO EVOLUTIF : la vraie interface du client rejoue une vraie vue construite par les modules purs
 		do
 			local ZState = require("../src/ReplicatedStorage/WildRush/ZooState")
@@ -2766,6 +2878,130 @@ do
 			)
 	)
 	check("habitats en course : aucune erreur serveur", #warnings == warningsBefore)
+	leave(pA)
+	leave(pB)
+	advance(0.5)
+end
+
+-- SCENARIO 6j : MANGER (Lion, habitat >= 3) : le joueur monte un Lion, un animal sauvage proche est mange --------------------
+
+do
+	local ZOO_STORE = "WildRush_Zoo_V1"
+	local PROFILE_STORE = "WildRush_PlayerData_V2"
+	dsData[ZOO_STORE] = dsData[ZOO_STORE] or {}
+	dsData[PROFILE_STORE] = dsData[PROFILE_STORE] or {}
+	local function seed(userId, habitats)
+		dsData[PROFILE_STORE]["Player_" .. userId] = {
+			Version = 2,
+			Coins = 100,
+			Discovered = { "Buffalo" },
+			BestDistance = 0,
+			ZoneUnlocked = { "Savanna" },
+			Variants = { "Buffalo_Base" },
+			HubZones = { "Savanna" },
+		}
+		dsData[ZOO_STORE]["Zoo_" .. userId] = {
+			version = 1,
+			habitats = habitats,
+			inventory = {},
+			cash = 0,
+			lastTick = 1700000000 + math.floor(now),
+			ticket = 0,
+		}
+	end
+	seed(9983, { Lion = { level = 7, decor = {}, style = "safari" } })
+	seed(9984, {})
+	local pA = join(9983, "EatA")
+	local pB = join(9984, "EatB")
+	advance(2)
+	local AnimalConfigModule = fakeRequire(WildRushFolder:FindFirstChild("AnimalConfig"))
+	local TrackModule = fakeRequire(ServerScriptService:FindFirstChild("Services"):FindFirstChild("Track"))
+	local startBefore = AnimalConfigModule.StartingAnimal
+	AnimalConfigModule.StartingAnimal = "Lion" -- la capture du depart donne une monture Lion
+	-- Un animal sauvage (Zebre) est injecte juste devant le cavalier, une fois par course, quand `armed` est vrai.
+	local armed = false
+	local injected = setmetatable({}, { __mode = "k" })
+	local lastPos = setmetatable({}, { __mode = "k" })
+	local origAnimate, origLive = TrackModule.Animate, TrackModule.LiveSegments
+	TrackModule.Animate = function(self, t, px, pz, dt)
+		lastPos[self] = { px, pz }
+		return origAnimate(self, t, px, pz, dt)
+	end
+	TrackModule.LiveSegments = function(self)
+		-- seuls les animaux de depart restent visibles : la capture du canon donne forcement le Lion
+		local out = {}
+		for _, seg in ipairs(origLive(self)) do
+			local keep = {}
+			for _, spec in ipairs(seg.Animals) do
+				if spec.Starter then
+					table.insert(keep, spec)
+				end
+			end
+			table.insert(out, { Animals = keep, Obstacles = seg.Obstacles, Coins = seg.Coins })
+		end
+		local pos = lastPos[self]
+		if armed and pos then
+			local spec = injected[self]
+			if not spec then
+				spec = { Name = "Zebra", X = 0, Z = 0, Taken = false }
+				injected[self] = spec
+			end
+			if not spec.Taken then
+				spec.X, spec.Z = pos[1], pos[2] - 2
+			end
+			table.insert(out, { Animals = { spec }, Obstacles = {}, Coins = {} })
+		end
+		return out
+	end
+	local warningsBefore = #warnings
+	fire(RunRemote, pA)
+	fire(RunRemote, pB)
+	advance(5)
+	local function lastHud(p)
+		local all = events(p, "Hud")
+		return all[#all] and all[#all][3]
+	end
+	local function miam(p)
+		local n = 0
+		for _, e in ipairs(events(p, "Message")) do
+			if tostring(e[3]) == "MIAM !" then
+				n += 1
+			end
+		end
+		return n
+	end
+	local hA0, hB0 = lastHud(pA), lastHud(pB)
+	check("manger : sans animal proche, aucun repas", miam(pA) == 0 and miam(pB) == 0)
+	armed = true
+	advance(1.5)
+	armed = false
+	local hA1, hB1 = lastHud(pA), lastHud(pB)
+	check("manger : joueur Lion niveau 7 : MIAM ! une seule fois", miam(pA) == 1)
+	check("manger : joueur sans perks : rien n'est mange", miam(pB) == 0)
+	local ate = false
+	for self_, spec in pairs(injected) do
+		ate = ate or spec.Taken == true
+	end
+	check("manger : l'animal injecte est retire (Taken) pour un seul joueur", ate)
+	if hA0 and hA1 and hB0 and hB1 then
+		check("manger : colere du Lion reculee (ratio A < ratio B)", hA1.Anger < hB1.Anger - 0.01 or hA1.Anger == 0)
+	else
+		check("manger : HUD disponibles", false)
+	end
+	advance(120)
+	local endA, endB = events(pA, "RunEnded")[1], events(pB, "RunEnded")[1]
+	check(
+		"manger : pieces bonus Eat (3 par repas) comptees pour A, 0 pour B",
+		endA ~= nil
+			and endB ~= nil
+			and endA[3].PerkCoins >= 3
+			and endA[3].PerkCoins % 3 == 0
+			and endA[3].PerkCoins <= 500
+			and endB[3].PerkCoins == 0
+	)
+	check("manger : aucune erreur serveur", #warnings == warningsBefore)
+	TrackModule.Animate, TrackModule.LiveSegments = origAnimate, origLive
+	AnimalConfigModule.StartingAnimal = startBefore
 	leave(pA)
 	leave(pB)
 	advance(0.5)

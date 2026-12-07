@@ -11,6 +11,7 @@
 --   PerkRuntime.leapOpts(perk) / targetRangeMults(perks) / chargeDuration(perk) / magnetX(...) : vol, lasso, charge, aimant
 --   PerkRuntime.newLedger() / grant(ledger, n) : pieces bonus d'une course, plafonnees par Economy.MaxCoinsPerRun
 --   PerkRuntime.actionCoins / rideBonus / crateExtra / actionReady / newActionState : pieces d'actions et de chevauchee
+--   PerkRuntime.eatRule / newEatState / eatContact / tryEat / angerAfterEat : mecanique « MANGER » (Lion, habitat >= 3)
 -- Ne modifie jamais AnimalConfig.Animals : effectiveAnimal renvoie une copie.
 local HabitatPerks, Habitats, Economy, Variants, ZooData
 if script and script.Parent then
@@ -37,6 +38,9 @@ PerkRuntime.CHARGE_MAX_SECONDS = 4
 PerkRuntime.MAGNET = { Speed = 8, Range = 45, MaxDrift = 14 }
 PerkRuntime.ACTION_INTERVAL = { TopSpeed = 1 } -- secondes mini entre deux gains de la meme action (defaut ACTION_DEFAULT)
 PerkRuntime.ACTION_DEFAULT = 0.5
+-- MANGER : au plus 1 animal par EAT.Interval s, au plus EAT.MaxPerRun par course ; contact = meme couloir, |dz| <= RangeZ,
+-- distance <= Radius (studs). Tout est decide cote serveur, aucun input client.
+PerkRuntime.EAT = { Interval = 0.5, MaxPerRun = 40, RangeZ = 6, Radius = 9 }
 PerkRuntime.TOP_SPEED_RATIO = 0.98 -- vitesse max : au moins 98 % de la vitesse plafond de l'espece
 
 local LIM = HabitatPerks.LIMITS
@@ -66,6 +70,8 @@ local BOOLS = {
 	"BigPunch",
 	"SafeCollision",
 	"LowerPerches",
+	"EatSameSpecies",
+	"EatAnything",
 }
 
 -- Copie bornee d'un jeu d'effets (HabitatPerks.effectsAt) : aucune valeur hors LIMITS, aucun NaN, booleens stricts.
@@ -77,6 +83,7 @@ function PerkRuntime.sanitize(speciesId, e)
 		Level = math.floor(bounded(e.Level, 0, HabitatPerks.MAX_LEVEL, 0)),
 		SpawnMult = bounded(e.SpawnMult, 1, LIM.SpawnMult, 1),
 		AngerBonusSeconds = bounded(e.AngerBonusSeconds, 0, LIM.AngerBonusSeconds, 0),
+		AngerOnEatSeconds = bounded(e.AngerOnEatSeconds, 0, LIM.AngerOnEatSeconds, 0),
 		TicketMult = bounded(e.TicketMult, 1, LIM.TicketMult, 1),
 		RareMult = bounded(e.RareMult, 1, LIM.RareMult, 1),
 		CrateMult = bounded(e.CrateMult, 1, LIM.CrateMult, 1),
@@ -328,6 +335,68 @@ function PerkRuntime.laneOf(x, cfg)
 	return math.clamp(math.floor((finiteOr(x, 0) + half) / cfg.LaneWidth) + 1, 1, cfg.LaneCount)
 end
 
+-- MANGER (Lion) ------------------------------------------------------------------------------------------------------------
+
+-- Regle de la monture : { Same, Any } ou nil quand l'avantage n'autorise rien (comportement strictement ancien).
+function PerkRuntime.eatRule(perk)
+	if type(perk) ~= "table" then
+		return nil
+	end
+	local any = perk.EatAnything == true
+	local same = perk.EatSameSpecies == true
+	if not any and not same then
+		return nil
+	end
+	return { Same = same, Any = any }
+end
+
+function PerkRuntime.newEatState()
+	return { Count = 0, Last = nil }
+end
+
+-- Contact avec un animal sauvage eligible : espece permise, non pris, meme couloir, proche en Z et dans le rayon borne.
+-- spec : { Name, X, Z, Taken } ; (runX, runZ) : position du cavalier ; cfg : GameConfig (LaneCount, LaneWidth).
+function PerkRuntime.eatContact(perk, mount, spec, runX, runZ, cfg)
+	local rule = PerkRuntime.eatRule(perk)
+	if not rule or type(spec) ~= "table" or spec.Taken or type(spec.Name) ~= "string" then
+		return false
+	end
+	if not rule.Any and not (rule.Same and spec.Name == mount) then
+		return false
+	end
+	local sx, sz = finiteOr(spec.X, nil), finiteOr(spec.Z, nil)
+	if sx == nil or sz == nil or finiteOr(runX, nil) == nil or finiteOr(runZ, nil) == nil then
+		return false
+	end
+	local E = PerkRuntime.EAT
+	local dz, dx = math.abs(sz - runZ), math.abs(sx - runX)
+	if dz > E.RangeZ or math.sqrt(dx * dx + dz * dz) > E.Radius then
+		return false
+	end
+	return PerkRuntime.laneOf(sx, cfg) == PerkRuntime.laneOf(runX, cfg)
+end
+
+-- Anti-abus : autorise un repas (et l'enregistre) si le plafond par course et l'intervalle mini sont respectes.
+function PerkRuntime.tryEat(state, clock)
+	local E = PerkRuntime.EAT
+	clock = finiteOr(clock, nil)
+	if type(state) ~= "table" or clock == nil or state.Count >= E.MaxPerRun then
+		return false
+	end
+	if state.Last ~= nil and clock - state.Last < E.Interval then
+		return false
+	end
+	state.Count += 1
+	state.Last = clock
+	return true
+end
+
+-- Colere de la monture apres un repas : reculee de AngerOnEatSeconds, jamais sous 0.
+function PerkRuntime.angerAfterEat(anger, perk)
+	local cut = type(perk) == "table" and bounded(perk.AngerOnEatSeconds, 0, LIM.AngerOnEatSeconds, 0) or 0
+	return math.max(0, finiteOr(anger, 0) - cut)
+end
+
 -- Actions de pieces reellement branchees en course (les autres sont ignorees proprement).
 PerkRuntime.WIRED_ACTIONS = {
 	Jump = true, -- franchir un obstacle en sautant
@@ -338,6 +407,7 @@ PerkRuntime.WIRED_ACTIONS = {
 	Punch = true, -- obstacle brise (les « coups »)
 	Sprint = true, -- atterrir sur l'espece (bond + sprint)
 	Pounce = true, -- atterrir sur l'espece (bondir)
+	Eat = true, -- manger un animal sauvage (Lion niveau >= 3 ; pieces versees par le serveur a chaque repas)
 }
 
 return PerkRuntime

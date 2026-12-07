@@ -1,5 +1,5 @@
 -- Tests Lune : HabitatPerks (9 niveaux d'habitat pour les 115 especes, textes, effets cumules, bornes anti-abus,
--- textes exacts des 5 especes des captures du jeu de reference, niveaux fixes 4 / 8 / 9).
+-- textes exacts des 6 especes des captures du jeu de reference, niveaux fixes 4 / 8 / 9).
 local process = require("@lune/process")
 local ZooData = require("../src/ReplicatedStorage/WildRush/ZooData")
 local Dex = require("../src/ReplicatedStorage/WildRush/Dex")
@@ -139,12 +139,10 @@ local function eff(id, l)
 	return Perks.levels(id)[l].Effects
 end
 check("Lv1 Common/Uncommon x3 (Zebra, Giraffe)", eff("Zebra", 1).SpawnMult == 3 and eff("Giraffe", 1).SpawnMult == 3)
-check("Lv1 Rare et plus x2 (Leopard, Lion)", eff("Leopard", 1).SpawnMult == 2 and eff("Lion", 1).SpawnMult == 2)
+check("Lv1 Rare et plus x2 (Leopard, Tiger)", eff("Leopard", 1).SpawnMult == 2)
 check(
 	"Lv2 colere +2 s (Commun) / +1 s (Rare+)",
-	eff("Zebra", 2).AngerBonusSeconds == 2
-		and eff("Lion", 2).AngerBonusSeconds == 1
-		and eff("Leopard", 2).AngerBonusSeconds == 1
+	eff("Zebra", 2).AngerBonusSeconds == 2 and eff("Leopard", 2).AngerBonusSeconds == 1
 )
 check(
 	"Lv3/Lv5 derives de la capacite (Giraffe HighJump)",
@@ -154,8 +152,10 @@ check(
 		and eff("Giraffe", 5).PowerTier == 2
 )
 check(
-	"Lv5 allonge la duree (Lion StartBoost 4 s)",
-	eff("Lion", 5).PowerDuration > eff("Lion", 3).PowerDuration and eff("Lion", 5).PowerDuration <= lim.PowerDuration
+	"Lv5 allonge la duree (Tiger LeapSprint)",
+	eff("Tiger", 5).PowerDuration ~= nil
+		and eff("Tiger", 5).PowerDuration >= eff("Tiger", 3).PowerDuration
+		and eff("Tiger", 5).PowerDuration <= lim.PowerDuration
 )
 check(
 	"repli sans capacite : caisses (Kangaroo)",
@@ -321,6 +321,52 @@ check(
 	"Vautour caisses x5, Autruche caisses x3",
 	Perks.effectsAt("Vulture", 3).CrateMult == 5 and Perks.effectsAt("Ostrich", 3).CrateMult == 3
 )
+
+-- LION : regles exactes de la capture « Habitat des Lion » -------------------------------------------------------
+check(
+	"Lion : textes exacts",
+	same("Lion", {
+		[1] = "3x plus de lions dans la cavalcade",
+		[2] = "S'ils mangent des animaux, les lions seront contents plus longtemps",
+		[3] = "Permet aux lions de manger d'autres lions",
+		[4] = "Obtiens 50 % de billets en plus des lions",
+		[5] = "Permet aux lions de manger n'importe quoi",
+		[6] = "S'ils mangent des animaux, les lions seront contents plus longtemps",
+		[7] = "Obtiens des pièces bonus en mangeant d'autres animaux",
+	})
+)
+check("Lion : pas la faute de gabarit « dans lions »", not texts5("Lion")[7]:find("dans lions", 1, true))
+check("Lion : exception declaree", Perks.Exceptions.Lion == true)
+local l = {}
+for i = 0, 9 do
+	l[i] = Perks.effectsAt("Lion", i)
+end
+check(
+	"Lion : effets cumules par niveau",
+	l[1].SpawnMult == 3
+		and l[1].AngerOnEatSeconds == 0
+		and l[2].AngerOnEatSeconds == 2
+		and not l[2].EatSameSpecies
+		and l[3].EatSameSpecies == true
+		and not l[3].EatAnything
+		and l[4].TicketMult == 1.5
+		and l[5].EatAnything == true
+		and l[5].EatSameSpecies == true
+		and l[5].AngerOnEatSeconds == 2
+		and l[6].AngerOnEatSeconds == 4
+		and l[7].CoinBonusAction == "Eat"
+		and l[7].CoinBonusValue > 0
+		and l[7].CoinBonusValue <= lim.CoinBonusValue
+		and l[9].EatAnything == true
+		and l[9].AngerOnEatSeconds <= lim.AngerOnEatSeconds
+)
+check("Lion : plus de colere classique ni de pouvoir de capacite", l[9].AngerBonusSeconds == 0 and l[9].PowerKind == "EatAnything")
+local zn = Perks.effectsAt("Zebra", 9)
+check(
+	"autres especes : valeurs neutres de MANGER",
+	zn.EatSameSpecies == false and zn.EatAnything == false and zn.AngerOnEatSeconds == 0
+)
+check("niveau 0 : MANGER neutre", l[0].EatSameSpecies == false and l[0].AngerOnEatSeconds == 0)
 
 -- NOMS : accords ----------------------------------------------------------------------------------------------------
 local f = Perks.nameForms("Elephant")

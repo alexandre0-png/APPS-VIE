@@ -18,6 +18,19 @@ Theme.Palette = {
 	Cyan = { 150, 228, 238 }, -- lignes d'avantage d'habitat (cyan clair)
 	CyanDull = { 108, 146, 158 }, -- niveaux pas encore atteints (cyan terne)
 	SlateBlue = { 84, 108, 130 }, -- panneau gris-bleu de l'ecran « Habitat des X »
+	-- Bloc-notes des missions (bleu a pince, papier creme) et carte d'ile (mer, ile grise, trajet jaune)
+	PadBlue = { 52, 104, 176 }, -- couverture du bloc-notes
+	PadPaper = { 246, 240, 222 }, -- feuille
+	PadClip = { 170, 176, 188 }, -- pince metal
+	PadInk = { 52, 40, 30 }, -- texte sur la feuille
+	TabYellow = { 244, 196, 56 }, -- onglet actif
+	TabBlue = { 70, 130, 210 }, -- onglet inactif
+	Sea = { 62, 142, 204 }, -- fond de mer de la carte
+	IslandGrey = { 150, 152, 150 }, -- ile de la carte
+	PathYellow = { 248, 206, 72 }, -- trajet entre les etapes
+	CheckGreen = { 76, 184, 92 }, -- case cochee, objectif termine
+	LockGrey = { 96, 98, 106 }, -- etape verrouillee
+	Orange = { 236, 142, 44 }, -- banniere de la Mule de mission
 }
 
 -- Boutons d'action : bleu, vert, rouge, violet (grands pour le tactile).

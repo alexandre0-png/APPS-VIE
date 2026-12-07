@@ -6,7 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local Economy = require(WildRush:WaitForChild("Economy"))
-local Missions = require(WildRush:WaitForChild("Missions"))
+local MissionBoard = require(WildRush:WaitForChild("MissionBoard"))
+local Purchases = require(WildRush:WaitForChild("Purchases"))
+local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 local Profile = require(WildRush:WaitForChild("Profile"))
 local Zoo = require(WildRush:WaitForChild("Zoo"))
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
@@ -28,7 +30,7 @@ local Habitats = require(WildRush:WaitForChild("Habitats"))
 
 local Progress = {}
 
-local states = {} -- [player] = { Zoo, Missions, LastRequest }
+local states = {} -- [player] = { Zoo, Board (MissionBoard), LastRequest }
 local ownedPassesOf = {}
 local notify = function() end
 
@@ -75,7 +77,17 @@ function Progress.attach(player)
 	for _, name in ipairs(Hub.StarterSpecies) do
 		Zoo.unlock(zoo, name, t) -- les 4 animaux de base sont presents des le depart
 	end
-	states[player] = { Zoo = zoo, Missions = Missions.fromSaved(data.Missions, t), LastRequest = -math.huge }
+	-- Premiere connexion connue (Pack Premier Rodeo) : ecrite une fois, cote serveur. Un profil qui a deja joue sans
+	-- horodatage (anterieur a ce champ) est date au-dela de la fenetre « nouveau joueur » : il n'a pas droit au pack.
+	if (data.FirstSeen or 0) <= 0 then
+		local played = (data.Explorations or 0) > 0 or (data.Captures or 0) > 0 or (data.CoinsEarned or 0) > 0
+		data.FirstSeen = played and math.max(1, t - 365 * 86400) or t
+	end
+	states[player] = {
+		Zoo = zoo,
+		Board = MissionBoard.fromSaved(data.Missions, data.MissionsRefreshAt, data.Challenges, t),
+		LastRequest = -math.huge,
+	}
 	DataService.markDirty(player)
 	return true
 end
@@ -92,13 +104,7 @@ function Progress.sync(player)
 		return
 	end
 	data.Zoo = Zoo.serialize(st.Zoo)
-	data.Missions = {
-		version = st.Missions.version,
-		dayKey = st.Missions.dayKey,
-		daily = st.Missions.daily,
-		progress = st.Missions.progress,
-		claimed = st.Missions.claimed,
-	}
+	data.Missions, data.MissionsRefreshAt, data.Challenges = MissionBoard.toSaved(st.Board)
 end
 
 -- Vue complete pour l'interface.
@@ -137,6 +143,7 @@ function Progress.view(player)
 			}
 		end
 	end
+	local board = MissionBoard.view(st.Board, t, data.MuleUntil)
 	local owned, total = Variants.ownedCount(data.Variants, "Buffalo")
 	local nextBossId, nextBossStatus = Progress.nextBoss(data)
 	local upgrades = Hub.upgradeCount(zoo)
@@ -152,7 +159,18 @@ function Progress.view(player)
 		GuideDone = data.GuideDone or {},
 		OwnedPasses = ownedPassesOf[player] or {},
 		Zoo = habitats,
-		Missions = Missions.view(st.Missions, t),
+		Missions = board.Missions,
+		Challenges = board.Challenges,
+		Board = {
+			RefreshIn = board.RefreshIn,
+			RefreshDelay = board.RefreshDelay,
+			MuleActive = board.MuleActive,
+			MuleLeft = board.MuleLeft,
+			MuleForever = board.MuleForever,
+			Mult = board.Mult,
+			DayLeft = board.DayLeft,
+			Packs = Progress.packOffers(data, t),
+		},
 		Variants = data.Variants,
 		Skins = Skins.clean(data.Skins),
 		EquippedSkins = Skins.cleanEquipped(data.EquippedSkins, data.Skins),
@@ -170,6 +188,23 @@ function Progress.view(player)
 	}
 end
 
+-- Offres de la Mule : { [cle produit] = { Eligible, Left } } pour les produits a Grant.MuleDays ; Left = secondes
+-- restantes de la fenetre « nouveau joueur » (0 sans fenetre). Meme regle que le recu (Purchases.eligible).
+function Progress.packOffers(data, t)
+	local out = {}
+	for _, p in ipairs(ShopCatalog.Products) do
+		if p.Grant and p.Grant.MuleDays then
+			local ok = Purchases.eligible(p, data, t)
+			local left = 0
+			if ok and p.NewPlayerDays then
+				left = math.max(0, (data.FirstSeen or 0) + p.NewPlayerDays * 86400 - t)
+			end
+			out[p.Key] = { Eligible = ok, Left = left }
+		end
+	end
+	return out
+end
+
 function Progress.push(player)
 	local view = Progress.view(player)
 	if view then
@@ -183,9 +218,11 @@ function Progress.event(player, event)
 	if not st then
 		return
 	end
-	local done = Missions.applyEvent(st.Missions, event, clock())
-	if #done > 0 then
+	local data = DataService.data(player)
+	local done, doneChallenges = MissionBoard.applyEvent(st.Board, event, clock(), data and data.MuleUntil or 0)
+	if #done > 0 or #doneChallenges > 0 then
 		DataService.markDirty(player)
+		table.move(doneChallenges, 1, #doneChallenges, #done + 1, done)
 		notify(player, "MissionsDone", done)
 	end
 end
@@ -342,14 +379,21 @@ function Progress.claim(player, id)
 	if not st or not data or throttled(st) then
 		return
 	end
-	local ok, result = Missions.claim(st.Missions, id, clock())
+	local ok, result = MissionBoard.claim(st.Board, id, clock(), data.MuleUntil or 0)
 	if ok then
 		local wallet = walletOf(data)
 		Economy.applyMissionReward(wallet, result)
 		storeWallet(data, wallet)
 		DataService.markDirty(player)
 		task.spawn(DataService.save, player)
-		notify(player, "Message", "Mission réclamée : +" .. result.coins .. " pièces")
+		notify(
+			player,
+			"Message",
+			(MissionBoard.isChallenge(id) and "Défi réclamé : +" or "Mission réclamée : +")
+				.. result.coins
+				.. " pièces"
+				.. (result.mult > 1 and " (Mule x" .. result.mult .. ")" or "")
+		)
 	else
 		notify(player, "Message", "Mission non réclamable : " .. tostring(result))
 	end
@@ -530,6 +574,18 @@ local function levelName(level)
 	return level.Name or ("Niveau " .. tostring(level.Id))
 end
 
+-- Recompense affichee sur la carte pour un niveau (donnees des tables, rien d'invente) : le boss de ce niveau (pieces,
+-- animal exclusif) s'il y en a un ; sinon les pieces et l'XP d'une mission en partie (RunMissions.DEFAULT_REWARD).
+function Progress.levelReward(island, level)
+	for _, entry in ipairs(BossRoster.list(island)) do
+		local boss = entry.Level == level.Id and LionBoss.BOSSES[entry.Boss] or nil
+		if boss then
+			return { Coins = boss.Reward.Coins, Trophy = boss.Reward.AnimalName or boss.Reward.Trophy, Boss = boss.Name }
+		end
+	end
+	return { Coins = RunMissions.DEFAULT_REWARD.Coins, XP = RunMissions.DEFAULT_REWARD.XP, PerMission = true }
+end
+
 -- Chemin de niveaux pour la carte : etat done / current / locked et objectifs avec etoiles.
 function Progress.levelPath(player)
 	local data = DataService.data(player)
@@ -537,8 +593,9 @@ function Progress.levelPath(player)
 		return nil
 	end
 	local st = levelStats(data)
+	local island = Progress.activeIsland(data)
 	local out, currentSet = {}, false
-	for _, level in ipairs(ProgressionTables.Islands[Progress.activeIsland(data)].Levels) do
+	for _, level in ipairs(ProgressionTables.Islands[island].Levels) do
 		local status = Objectives.levelStatus(level, st)
 		local state = "locked"
 		if status.Done then
@@ -547,7 +604,13 @@ function Progress.levelPath(player)
 			state = "current"
 			currentSet = true
 		end
-		table.insert(out, { Id = level.Id, Name = levelName(level), State = state, Objectives = status.Items })
+		table.insert(out, {
+			Id = level.Id,
+			Name = levelName(level),
+			State = state,
+			Objectives = status.Items,
+			Reward = Progress.levelReward(island, level),
+		})
 	end
 	return out
 end

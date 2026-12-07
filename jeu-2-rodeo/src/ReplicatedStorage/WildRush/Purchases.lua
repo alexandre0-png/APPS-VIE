@@ -18,9 +18,40 @@ local Purchases = {}
 
 Purchases.MAX_RECEIPTS = 1000
 
+Purchases.GRACE_SECONDS = 3600 -- tolerance : achat commence juste avant la fin de la fenetre « nouveau joueur »
+Purchases.SECONDS_PER_DAY = 86400
+
+-- Un produit a achat unique / reserve aux nouveaux joueurs est-il achetable par ce joueur a cet instant ?
+-- Renvoie (ok, raison). Sert a l'invite d'achat (interface, serveur) ET a la decision du recu : meme regle partout.
+function Purchases.eligible(product, data, now)
+	if type(product) ~= "table" or not product.OncePerPlayer then
+		return true, nil
+	end
+	if type(data) ~= "table" then
+		return false, "profil_absent"
+	end
+	if table.find(data.OneTimePacks or {}, product.Key) ~= nil then
+		return false, "deja_achete"
+	end
+	if product.NewPlayerDays then
+		local first = data.FirstSeen or 0
+		if type(first) ~= "number" or first <= 0 then
+			return false, "premiere_connexion_inconnue"
+		end
+		local t = type(now) == "number" and now or os.time()
+		if t > first + product.NewPlayerDays * Purchases.SECONDS_PER_DAY + Purchases.GRACE_SECONDS then
+			return false, "fenetre_expiree"
+		end
+	end
+	return true, nil
+end
+
 -- receipt = { PurchaseId = string, ProductId = number, PlayerId = number }. processed = ensemble des PurchaseId deja accordes.
 -- Renvoie { Decision = "Granted" | "NotProcessedYet", Grant = table|nil, Duplicate = bool, Key = string|nil }.
-function Purchases.decide(receipt, processed)
+-- data/now (optionnels) : profil et heure serveur pour les produits a achat unique ; un recu non eligible est
+-- consomme sans recompense (Ineligible = true) pour ne pas boucler indefiniment cote Roblox (l'invite est deja refusee
+-- en amont par Purchases.eligible : ce cas ne survient que sur une course entre deux invites).
+function Purchases.decide(receipt, processed, data, now)
 	if type(receipt) ~= "table" or type(receipt.PurchaseId) ~= "string" or receipt.PurchaseId == "" then
 		return { Decision = "NotProcessedYet", Grant = nil, Duplicate = false }
 	end
@@ -31,7 +62,19 @@ function Purchases.decide(receipt, processed)
 	if processed and processed[receipt.PurchaseId] then
 		return { Decision = "Granted", Grant = nil, Duplicate = true }
 	end
-	return { Decision = "Granted", Grant = product.Grant, Duplicate = false, Key = product.Key }
+	if product.OncePerPlayer and data ~= nil then
+		local ok = Purchases.eligible(product, data, now)
+		if not ok then
+			return { Decision = "Granted", Grant = nil, Duplicate = false, Key = product.Key, Ineligible = true }
+		end
+	end
+	return {
+		Decision = "Granted",
+		Grant = product.Grant,
+		Duplicate = false,
+		Key = product.Key,
+		Once = product.OncePerPlayer == true,
+	}
 end
 
 local function copyList(list)
@@ -43,8 +86,10 @@ local function copyList(list)
 end
 
 -- Ecrit la recompense et le recu dans le profil. Renvoie une fonction qui annule exactement cette ecriture.
-function Purchases.apply(data, receipt, decision)
+function Purchases.apply(data, receipt, decision, now)
+	local t = type(now) == "number" and now or os.time()
 	local before = {
+		MuleUntil = data.MuleUntil,
 		Coins = data.Coins or 0,
 		Receipts = copyList(data.Receipts or {}),
 		Revives = data.Revives or 0,
@@ -66,6 +111,21 @@ function Purchases.apply(data, receipt, decision)
 	if grant.ZooNameCredit then
 		data.ZooNameCredits = math.min((data.ZooNameCredits or 0) + 1, 1000)
 	end
+	local muleAdded = 0
+	if grant.MuleDays then
+		-- Cumul : on prolonge a partir de la fin en cours (ou de maintenant si expiree) ; borne Profile.MAX_TIME.
+		local base = math.max(data.MuleUntil or 0, t)
+		local days = math.min(math.max(0, math.floor(grant.MuleDays)), ShopCatalog.MAX_MULE_DAYS)
+		local newUntil = math.min(base + days * Purchases.SECONDS_PER_DAY, Profile.MAX_TIME)
+		muleAdded = newUntil - (data.MuleUntil or 0)
+		data.MuleUntil = newUntil
+	end
+	local packAdded = false
+	if decision.Once and decision.Key and not table.find(data.OneTimePacks or {}, decision.Key) then
+		data.OneTimePacks = data.OneTimePacks or {}
+		table.insert(data.OneTimePacks, decision.Key)
+		packAdded = true
+	end
 	data.Receipts = data.Receipts or {}
 	table.insert(data.Receipts, receipt.PurchaseId)
 	while #data.Receipts > Purchases.MAX_RECEIPTS do
@@ -77,7 +137,26 @@ function Purchases.apply(data, receipt, decision)
 		Revives = (data.Revives or 0) - before.Revives,
 		Names = (data.ZooNameCredits or 0) - before.ZooNameCredits,
 	}
+	local afterMule = data.MuleUntil
 	return function()
+		-- MuleUntil : seul un achat l'ecrit, donc retour exact a la valeur d'avant (delta si elle a bouge entre-temps).
+		if grant.MuleDays then
+			if data.MuleUntil == afterMule then
+				data.MuleUntil = before.MuleUntil
+			else
+				data.MuleUntil = math.max((data.MuleUntil or 0) - muleAdded, 0)
+			end
+		end
+		if packAdded then
+			local packs = data.OneTimePacks or {}
+			for i = #packs, 1, -1 do
+				if packs[i] == decision.Key then
+					table.remove(packs, i)
+					break
+				end
+			end
+			data.OneTimePacks = packs
+		end
 		data.Skins = before.Skins
 		data.Coins = math.max((data.Coins or 0) - added.Coins, 0)
 		data.Revives = math.max((data.Revives or 0) - added.Revives, 0)
@@ -125,7 +204,8 @@ function Purchases.processOnce(receipt, deps)
 	for _, id in ipairs(data.Receipts or {}) do
 		processed[id] = true
 	end
-	local decision = Purchases.decide(receipt, processed)
+	local now = deps.now and deps.now() or os.time()
+	local decision = Purchases.decide(receipt, processed, data, now)
 	if decision.Decision ~= "Granted" then
 		return "NotProcessedYet"
 	end
@@ -140,7 +220,7 @@ function Purchases.processOnce(receipt, deps)
 	if decision.Duplicate then
 		return "PurchaseGranted"
 	end
-	local undo = Purchases.apply(data, receipt, decision)
+	local undo = Purchases.apply(data, receipt, decision, now)
 	if not deps.save(receipt.PlayerId) then
 		undo()
 		return "NotProcessedYet"
