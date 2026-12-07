@@ -171,6 +171,55 @@ do
 	check("stocke NaN", m.Coins == 0)
 end
 
+-- Marqueur de sauvegarde : un reessai apres un UpdateAsync commit mais rapporte en echec ne rejoue pas le delta
+do
+	local base = SaveMerge.baseline({ Coins = 100, Revives = 2, ZooNameCredits = 1 })
+	local mineP = { Version = 2, Coins = 70, Revives = 1, ZooNameCredits = 1 }
+	local db = { value = { Version = 2, Coins = 150, Revives = 3, ZooNameCredits = 1 } :: any }
+	local commits, calls = 0, 0
+	local adapter2 = {}
+	function adapter2:save(_key, data)
+		calls += 1
+		local merged = SaveMerge.merge(Profile, data, db.value, base, "stamp-A")
+		db.value = merged
+		commits += 1
+		if calls == 1 then
+			error("timeout apres commit")
+		end
+	end
+	local r = SaveRetry.save(adapter2, "k", mineP, { attempts = 3 })
+	check("retry apres commit : ok au 2e essai", r.ok and r.attempts == 2 and commits == 2)
+	check("retry apres commit : delta applique UNE fois (120)", db.value.Coins == 120 and db.value.Revives == 2)
+	check("marqueur ecrit dans le stocke", table.find(db.value.SaveStamps, "stamp-A") ~= nil)
+	check("marqueur sans doublon", #db.value.SaveStamps == 1)
+
+	-- ecriture intermediaire d'un autre serveur : le marqueur survit (carry-over) et le retry reste idempotent
+	local other = SaveMerge.merge(Profile, { Version = 2, Coins = 130, Revives = 2 }, db.value, SaveMerge.baseline({ Coins = 120, Revives = 2 }), "stamp-B")
+	check("autre serveur : marqueurs cumules", table.find(other.SaveStamps, "stamp-A") ~= nil and table.find(other.SaveStamps, "stamp-B") ~= nil)
+	local retry = SaveMerge.merge(Profile, mineP, other, base, "stamp-A")
+	check("retry apres ecriture intermediaire : pas de rejeu (130)", retry.Coins == 130 and retry.Revives == 2)
+
+	-- nouvelle sauvegarde (nouveau marqueur) : delta applique normalement
+	local fresh = SaveMerge.merge(Profile, { Version = 2, Coins = 90, Revives = 2 }, other, SaveMerge.baseline({ Coins = 130, Revives = 2 }), "stamp-C")
+	check("nouveau marqueur : delta applique (130 + (90-130) = 90)", fresh.Coins == 90)
+
+	-- bornes : liste limitee, valeurs invalides ignorees
+	local st = { Version = 2, Coins = 1, SaveStamps = { "a", 5, "b", string.rep("x", 100) } }
+	local capped = SaveMerge.merge(Profile, { Coins = 1 }, st, nil, "z")
+	check("marqueurs invalides ignores", #capped.SaveStamps == 3 and capped.SaveStamps[3] == "z")
+	local manyStamps = {}
+	for i = 1, 20 do
+		table.insert(manyStamps, "s" .. i)
+	end
+	capped = SaveMerge.merge(Profile, { Coins = 1 }, { Version = 2, SaveStamps = manyStamps }, nil, "z")
+	check("marqueurs bornes a MAX_STAMPS", #capped.SaveStamps <= SaveMerge.MAX_STAMPS and capped.SaveStamps[#capped.SaveStamps] == "z")
+	-- sans marqueur : comportement historique inchange
+	check("sans marqueur : pas de champ", SaveMerge.merge(Profile, mineP, { Version = 2, Coins = 150 }, base).SaveStamps == nil)
+	-- le profil fusionne reste lisible et valide
+	check("migrate tolere SaveStamps", Profile.migrate(db.value) ~= nil)
+	check("transition valide avec marqueur", (Profile.validateTransition(db.value, other)))
+end
+
 print(string.format("savemerge : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)

@@ -4,6 +4,7 @@
 -- une seule ecriture a la fois par joueur ; sauvegarde a la fin de course, au depart, a l'arret serveur et toutes les 60 s.
 
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -63,12 +64,12 @@ local function readerFor(ds)
 end
 
 -- Adaptateur ecriture : UpdateAsync + fusion monotone (SaveMerge : jamais de perte de decouvertes ni de record).
-local function writerFor(loaded)
+local function writerFor(loaded, stamp)
 	return {
 		save = function(_, key, data)
 			local rejected = false
 			store:UpdateAsync(key, function(old)
-				local merged = SaveMerge.merge(Profile, data, old, loaded)
+				local merged = SaveMerge.merge(Profile, data, old, loaded, stamp)
 				if merged == nil then
 					rejected = true
 				end
@@ -189,7 +190,10 @@ function DataService.save(player)
 	p.Saving = true
 	p.Dirty = false
 	local snapshot = Profile.sanitize(p.Data)
-	local result = SaveRetry.save(writerFor(p.LoadedBase), keyFor(player.UserId), snapshot, retryOptions())
+	-- Marqueur unique pour tous les essais de CETTE sauvegarde : si un UpdateAsync a commit mais a ete rapporte en
+	-- echec (timeout), le reessai le retrouve dans le stocke et ne rejoue pas le delta (SaveMerge).
+	local stamp = HttpService:GenerateGUID(false)
+	local result = SaveRetry.save(writerFor(p.LoadedBase, stamp), keyFor(player.UserId), snapshot, retryOptions())
 	p.Saving = false
 	if result.ok then
 		p.LoadedBase = SaveMerge.baseline(snapshot) -- le delta est ecrit : nouvelle reference

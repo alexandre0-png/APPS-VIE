@@ -36,10 +36,46 @@ end
 -- Retourne (profil a ecrire) ou (nil, raison) si l'ecriture doit etre annulee.
 -- loaded (optionnel) : valeurs de Coins/Revives/ZooNameCredits au chargement (ou a la derniere sauvegarde reussie) ;
 -- si fourni, ces trois champs sont fusionnes en delta : stocke + (session - loaded), borne [0, max].
-function SaveMerge.merge(Profile, mine, stored, loaded)
+-- stamp (optionnel) : identifiant unique de cette sauvegarde (identique sur tous ses reessais). Si le stocke le contient
+-- deja (UpdateAsync commit mais appel en timeout), le delta est deja applique : il n'est PAS rejoue. Le stocke garde
+-- les derniers marqueurs (SaveStamps) pour survivre a une ecriture intermediaire d'un autre serveur.
+SaveMerge.MAX_STAMPS = 8
+
+local function readStamps(stored)
+	local out = {}
+	local list = type(stored) == "table" and stored.SaveStamps
+	if type(list) == "table" then
+		for _, s in ipairs(list) do
+			if type(s) == "string" and #s <= 64 and #out < SaveMerge.MAX_STAMPS then
+				table.insert(out, s)
+			end
+		end
+	end
+	return out
+end
+
+local function withStamps(result, stamps, stamp)
+	if stamp ~= nil then
+		table.insert(stamps, stamp)
+		while #stamps > SaveMerge.MAX_STAMPS do
+			table.remove(stamps, 1)
+		end
+	end
+	if #stamps > 0 then
+		result.SaveStamps = stamps
+	end
+	return result
+end
+
+function SaveMerge.merge(Profile, mine, stored, loaded, stamp)
 	local snapshot = Profile.sanitize(mine)
 	if stored == nil then
-		return snapshot, nil
+		return withStamps(snapshot, {}, stamp), nil
+	end
+	local stamps = readStamps(stored)
+	local alreadyApplied = stamp ~= nil and table.find(stamps, stamp) ~= nil
+	if alreadyApplied then
+		stamp = nil -- deja present : pas de doublon de marqueur
 	end
 	local current, status = Profile.migrate(stored)
 	if not Profile.canSave(status) then
@@ -112,6 +148,9 @@ function SaveMerge.merge(Profile, mine, stored, loaded)
 					theirs = 0
 				end
 				local value = theirs + ((snapshot[field] or 0) - base)
+				if alreadyApplied then
+					value = theirs -- delta deja commit par un essai precedent : ne pas le rejouer
+				end
 				snapshot[field] = math.floor(math.clamp(value, 0, max))
 			end
 		end
@@ -141,7 +180,7 @@ function SaveMerge.merge(Profile, mine, stored, loaded)
 		end
 		snapshot.Zoo = zoo
 	end
-	return snapshot, nil
+	return withStamps(snapshot, stamps, stamp), nil
 end
 
 return SaveMerge
