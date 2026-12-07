@@ -1492,7 +1492,16 @@ do
 				end,
 				save = function(userId)
 					local p = Players:GetPlayerByUserId(userId)
-					return p ~= nil and DataService.save(p)
+					if not p then
+						return false
+					end
+					-- un autosave en cours refuserait cette ecriture et l'achat serait rejoue plus tard : on attend sa fin
+					local profile = DataService.get(p)
+					local deadline = os.clock() + 10
+					while profile and profile.Saving and os.clock() < deadline do
+						task.wait(0.1)
+					end
+					return DataService.save(p)
 				end,
 				onGranted = ZooService.onReceiptGranted,
 			})

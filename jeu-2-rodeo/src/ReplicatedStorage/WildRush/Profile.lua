@@ -7,7 +7,7 @@ local Profile = {}
 Profile.VERSION = 2
 Profile.MAX_COINS = 1e12
 Profile.MAX_DISTANCE = 1e7
-Profile.MAX_LIST = 64
+Profile.MAX_LIST = 128 -- >= nombre d'especes du Dex (104)
 Profile.MAX_VARIANTS = 128
 Profile.MAX_NAME_LENGTH = 32
 Profile.MAX_GEMS = 1e5

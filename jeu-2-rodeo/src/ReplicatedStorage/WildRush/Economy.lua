@@ -5,7 +5,7 @@
 local Economy = {}
 
 local CONFIG = {
-	MaxCoins = 1000000000,
+	MaxCoins = 1000000000000, -- aligne sur Profile.MAX_COINS (1e12)
 	MaxGems = 100000,
 	-- gains de course
 	CoinsPerMeter = 0.2,

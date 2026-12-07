@@ -63,6 +63,9 @@ local function readerFor(ds)
 end
 
 -- Adaptateur ecriture : UpdateAsync + fusion monotone (SaveMerge : jamais de perte de decouvertes ni de record).
+-- Resultat fusionne du dernier UpdateAsync, par cle : SaveRetry passe une COPIE a writer.save, donc le resultat
+-- ne peut pas remonter par `data` (bug corrige : le delta n'etait jamais rebase).
+local mergedByKey = {}
 local writer = {
 	save = function(_, key, data)
 		local rejected = false
@@ -78,7 +81,7 @@ local writer = {
 		if rejected then
 			error("ecriture refusee : profil de version superieure")
 		end
-		data._Merged = committed
+		mergedByKey[key] = committed
 	end,
 }
 
@@ -187,15 +190,14 @@ function DataService.save(player)
 	p.Dirty = false
 	local snapshot = Profile.sanitize(p.Data)
 	snapshot._Base = p.Data._Base -- non persiste : sert uniquement a la fusion par delta
-	local result = SaveRetry.save(writer, keyFor(player.UserId), snapshot, retryOptions())
+	local key = keyFor(player.UserId)
+	mergedByKey[key] = nil
+	local result = SaveRetry.save(writer, key, snapshot, retryOptions())
+	local merged = mergedByKey[key]
+	mergedByKey[key] = nil
 	p.Saving = false
-	if result.ok and snapshot._Merged then
-		-- la session reprend le resultat fusionne (gains faits sur d'autres serveurs inclus)
-		local m = snapshot._Merged
-		for _, f in ipairs({ "Coins", "Revives", "ZooNameCredits" }) do
-			p.Data[f] = m[f]
-		end
-		p.Data._Base = SaveMerge.baseOf(p.Data)
+	if result.ok and merged then
+		SaveMerge.rebase(p.Data, snapshot, merged)
 	end
 	if not result.ok then
 		p.Dirty = true

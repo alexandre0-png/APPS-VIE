@@ -25,7 +25,7 @@ function TestUnlock.apply(data, sources)
 	data.Discovered = species
 	data.Variants = variants
 	data.ZoneUnlocked = zones
-	data.HubZones = zones
+	data.HubZones = table.clone(zones)
 	data.JungleUnlocked = true
 	local islands = {}
 	for _, id in ipairs(sources.Dex.IslandOrder) do
@@ -33,7 +33,7 @@ function TestUnlock.apply(data, sources)
 	end
 	data.UnlockedIslands = islands
 	data.Trophies = bosses
-	data.ExclusiveAnimals = bosses
+	data.ExclusiveAnimals = table.clone(bosses)
 	data.Skins = skins
 	data.Coins = math.max(data.Coins or 0, BIG_COINS)
 	data.ZooNameCredits = math.max(data.ZooNameCredits or 0, 10)

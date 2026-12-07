@@ -27,12 +27,23 @@ end
 -- D2 : valeurs depensables au chargement (base). La fusion ajoute au stocke ce que la session a gagne ou depense
 -- depuis ce chargement, au lieu d'ecraser le stocke par la valeur de la session.
 local SPENDABLE = { "Coins", "Revives", "ZooNameCredits" }
+local CAPS = { Coins = 1e12, Revives = 1000, ZooNameCredits = 1000 } -- memes plafonds que Profile.sanitize
 function SaveMerge.baseOf(data)
 	local base = {}
 	for _, f in ipairs(SPENDABLE) do
 		base[f] = math.max(0, math.floor(tonumber(data[f]) or 0))
 	end
 	return base
+end
+
+-- Apres une ecriture reussie : la session reprend le resultat fusionne + ce qu'elle a gagne/depense pendant l'ecriture,
+-- et la base devient ce qui est reellement stocke (sinon le delta serait recompte a chaque sauvegarde).
+function SaveMerge.rebase(data, snapshot, merged)
+	for _, f in ipairs(SPENDABLE) do
+		local sinceSnapshot = (tonumber(data[f]) or 0) - (tonumber(snapshot[f]) or 0)
+		data[f] = math.max(0, (merged[f] or 0) + sinceSnapshot)
+	end
+	data._Base = SaveMerge.baseOf(merged)
 end
 
 function SaveMerge.merge(Profile, mine, stored)
@@ -60,7 +71,7 @@ function SaveMerge.merge(Profile, mine, stored)
 	if base then
 		for _, f in ipairs(SPENDABLE) do
 			local delta = math.floor(tonumber(mine[f]) or 0) - math.floor(tonumber(base[f]) or 0)
-			snapshot[f] = math.max(0, (current[f] or 0) + delta)
+			snapshot[f] = math.min(math.max(0, (current[f] or 0) + delta), CAPS[f])
 		end
 	end
 	snapshot.GuideDone = union(Profile, snapshot.GuideDone or {}, current.GuideDone or {}, 8)
