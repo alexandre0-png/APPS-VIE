@@ -31,8 +31,8 @@ Pause de 3 s entre phases (aucune attaque). Couloirs « équitables » : tout co
 - Animal exclusif : enregistré dans le profil seulement. Pas de monture jouable ni de modèle propre ; l'animal n'est pas dans `Catalog.lua` (zoo et catalogue d'autres sessions).
 - Joueurs existants sans victoire : la jungle se referme pour eux (avant, elle alternait avec la savane sans condition).
 
-## Bloquant connu (hors périmètre de cette session)
-Les niveaux 4 et 5 de la savane exigent 10 espèces de la savane (décision D2 : « 8 espèces » lues comme 10), or le jeu n'en modélise que 5 (Buffle, Zèbre, Girafe, Éléphant, Lion). Tant que Autruche, Vautour, Léopard, Hyène et Guépard ne sont pas jouables, aucun joueur ne remplit le niveau 5 et le boss reste inaccessible en partie normale. Les tests le contournent avec des profils préremplis.
+## Repli sur les espèces modélisées (demandé par l'utilisateur)
+Les niveaux 4 et 5 de la savane exigent 10 espèces (décision D2), or le catalogue n'en modélise que 5. Drapeau `ProgressionTables.CapSavannaToModeled = true` (par défaut) : toute cible d'espèces (découvertes ou capturées) est plafonnée au nombre d'espèces de savane du catalogue (`Tables.modeledSavannaSpecies()`). Le plafond suit le catalogue : à 10 espèces modélisées il n'a plus d'effet ; mettre le drapeau à `false` rétablit la table de la spec. Les autres cibles ne changent pas. Tests : `tests/objectives.luau`, `tests/lionboss.luau`.
 
 ## À tester dans Studio
 Lisibilité des couloirs et de la ligne d'état du combat (`BossInfo`), apparition de la monture de renfort à portée de saut-lasso, durée totale du combat (environ 80 s) avec les obstacles de piste actifs, couleur du contour par phase, équilibrage cœurs / délais.

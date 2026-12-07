@@ -374,8 +374,15 @@ do
 	check("boss debloque : niveau 5 rempli hors boss", Objectives.doneExcept(level5, stats, "BossDefeated"))
 	local short = { Explorations = 9, SpeciesCaptured = 10, SpeciesDiscovered = 10, BossDefeated = false, RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 } }
 	check("boss verrouille : 9 explorations sur 10", not Objectives.doneExcept(level5, short, "BossDefeated"))
-	local noCapture = { Explorations = 10, SpeciesCaptured = 9, BossDefeated = false, RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 } }
-	check("boss verrouille : 9 especes capturees sur 10", not Objectives.doneExcept(level5, noCapture, "BossDefeated"))
+	local noCapture = { Explorations = 10, SpeciesCaptured = Tables.modeledSavannaSpecies() - 1, BossDefeated = false, RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 } }
+	check("boss verrouille : une espece capturee de moins que la cible", not Objectives.doneExcept(level5, noCapture, "BossDefeated"))
+	-- repli 5 especes : un joueur ayant decouvert et capture les 5 especes modelisees debloque le boss
+	local Catalog = require("../src/ReplicatedStorage/WildRush/Catalog")
+	local modeled = Tables.modeledSavannaSpecies()
+	local five = { Explorations = 10, SpeciesCaptured = modeled, SpeciesDiscovered = modeled, BossDefeated = false, RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 } }
+	check("repli : le boss est atteignable avec les especes modelisees", modeled <= #Catalog.Species and Objectives.doneExcept(level5, five, "BossDefeated"))
+	local four = { Explorations = 10, SpeciesCaptured = modeled - 1, SpeciesDiscovered = modeled, BossDefeated = false, RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 } }
+	check("repli : une espece capturee de moins garde le boss verrouille", not Objectives.doneExcept(level5, four, "BossDefeated"))
 	stats.BossDefeated = true
 	check("apres victoire : niveau 5 complet", Objectives.levelStatus(level5, stats).Done)
 end
