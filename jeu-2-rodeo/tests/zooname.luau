@@ -121,7 +121,7 @@ do
 	local p = ShopCatalog.byKey("ZooRename")
 	check("produit ZooRename : developpeur, id cree", p ~= nil and p.Kind == "DeveloperProduct" and p.Id == 3740428310)
 	check("produit ZooRename : credit seulement", p.Grant.ZooNameCredit == true and p.Grant.Coins == nil and p.Grant.Revive == nil)
-	check("boutique toujours fermee (aucune vente)", ShopCatalog.ForSale == false)
+	check("boutique ouverte (mise en vente validee)", ShopCatalog.ForSale == true)
 	check("catalogue valide", #ShopCatalog.validate() == 0)
 end
 

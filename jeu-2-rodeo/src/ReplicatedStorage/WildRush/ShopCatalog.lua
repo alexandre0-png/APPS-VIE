@@ -44,10 +44,10 @@ ShopCatalog.Products = {
 
 ShopCatalog.Kinds = { GamePass = true, DeveloperProduct = true }
 
--- Categories de la boutique (partie 3 de la spec). ForSale = false tant que « publie en live » n'est pas donne :
+-- Categories de la boutique (partie 3 de la spec). ForSale = true depuis « publie en live » (utilisateur) :
 -- le bouton d'achat reste desactive (aucune vente possible).
 ShopCatalog.Categories = { "VIP", "Game Pass", "Packs", "Animaux et skins", "Pass saisonnier", "Pièces", "Objets cosmétiques" }
-ShopCatalog.ForSale = false
+ShopCatalog.ForSale = true -- mise en vente : « publie en live » donne par l'utilisateur (version 60)
 
 -- Categorie d'affichage de chaque produit (une categorie par produit).
 local CATEGORY = {
