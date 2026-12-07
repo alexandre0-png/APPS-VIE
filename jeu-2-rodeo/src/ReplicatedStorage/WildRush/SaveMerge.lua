@@ -67,6 +67,33 @@ local function withStamps(result, stamps, stamp)
 	return result
 end
 
+-- Sauvegardes echouees en attente : liste {stamp, baseline} (la plus ancienne en tete), bornee. Une sauvegarde dont les
+-- essais ont tous echoue a pu etre commitee quand meme (timeout) ; la suivante retrouve son marqueur dans le stocke et
+-- prend la baseline de CE snapshot comme `loaded` pour ne pas rejouer son delta.
+SaveMerge.MAX_PENDING = 8
+
+function SaveMerge.addPending(pending, stamp, baseline)
+	table.insert(pending, { stamp = stamp, baseline = baseline })
+	while #pending > SaveMerge.MAX_PENDING do
+		table.remove(pending, 1)
+	end
+	return pending
+end
+
+-- Baseline a utiliser : celle de la paire en attente la plus recente dont le marqueur est dans le stocke, sinon `loaded`.
+function SaveMerge.resolveLoaded(stored, pending, loaded)
+	if type(pending) == "table" and #pending > 0 then
+		local stamps = readStamps(stored)
+		for i = #pending, 1, -1 do
+			local pair = pending[i]
+			if table.find(stamps, pair.stamp) ~= nil then
+				return pair.baseline
+			end
+		end
+	end
+	return loaded
+end
+
 function SaveMerge.merge(Profile, mine, stored, loaded, stamp)
 	local snapshot = Profile.sanitize(mine)
 	if stored == nil then

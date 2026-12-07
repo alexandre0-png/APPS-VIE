@@ -65,12 +65,12 @@ local function readerFor(ds)
 end
 
 -- Adaptateur ecriture : UpdateAsync + fusion monotone (SaveMerge : jamais de perte de decouvertes ni de record).
-local function writerFor(loaded, stamp)
+local function writerFor(loaded, stamp, pending)
 	return {
 		save = function(_, key, data)
 			local rejected = false
 			store:UpdateAsync(key, function(old)
-				local merged = SaveMerge.merge(Profile, data, old, loaded, stamp)
+				local merged = SaveMerge.merge(Profile, data, old, SaveMerge.resolveLoaded(old, pending, loaded), stamp)
 				if merged == nil then
 					rejected = true
 				end
@@ -194,11 +194,16 @@ function DataService.save(player)
 	-- Marqueur unique pour tous les essais de CETTE sauvegarde : si un UpdateAsync a commit mais a ete rapporte en
 	-- echec (timeout), le reessai le retrouve dans le stocke et ne rejoue pas le delta (SaveMerge).
 	local stamp = HttpService:GenerateGUID(false)
-	local result = SaveRetry.save(writerFor(p.LoadedBase, stamp), keyFor(player.UserId), snapshot, retryOptions())
+	p.PendingSaves = p.PendingSaves or {}
+	local result =
+		SaveRetry.save(writerFor(p.LoadedBase, stamp, p.PendingSaves), keyFor(player.UserId), snapshot, retryOptions())
 	p.Saving = false
 	if result.ok then
 		p.LoadedBase = SaveMerge.baseline(snapshot) -- le delta est ecrit : nouvelle reference
+		p.PendingSaves = {}
 	else
+		-- Peut-etre commitee malgre l'echec (timeout) : la prochaine sauvegarde retrouvera ce marqueur.
+		SaveMerge.addPending(p.PendingSaves, stamp, SaveMerge.baseline(snapshot))
 		p.Dirty = true
 		warn(("[WildRush] sauvegarde echouee pour %s apres %d essais"):format(player.Name, result.attempts))
 	end

@@ -220,6 +220,45 @@ do
 	check("transition valide avec marqueur", (Profile.validateTransition(db.value, other)))
 end
 
+-- M1 : 5 essais echoues apres un commit, puis nouvelle sauvegarde (liste en attente)
+do
+	local function simulate(committed: boolean)
+		local db = { value = { Version = 2, Coins = 100, Revives = 0 } }
+		local loadedBase = SaveMerge.baseline({ Coins = 100, Revives = 0 })
+		local pending = {}
+		local function save(snap, fails: boolean, doCommit: boolean)
+			local stamp = "st" .. tostring(math.random(1, 1e9)) .. tostring(os.clock())
+			local attempts = fails and 5 or 1
+			for _ = 1, attempts do
+				local m = SaveMerge.merge(Profile, snap, db.value, SaveMerge.resolveLoaded(db.value, pending, loadedBase), stamp)
+				if doCommit then
+					db.value = m
+				end
+			end
+			if fails then
+				SaveMerge.addPending(pending, stamp, SaveMerge.baseline(snap))
+			else
+				loadedBase = SaveMerge.baseline(snap)
+				pending = {}
+			end
+		end
+		save({ Version = 2, Coins = 150, Revives = 0 }, true, committed) -- +50, 5 echecs
+		save({ Version = 2, Coins = 170, Revives = 0 }, false, true) -- +20 supplementaires
+		return db.value.Coins, #pending
+	end
+	local coins, left = simulate(true)
+	check("5 echecs apres commit puis sauvegarde : 170, pas de doublement", coins == 170)
+	check("liste en attente videe apres succes", left == 0)
+	local coins2 = simulate(false)
+	check("rien de commite puis sauvegarde : delta normal (100 + 70 = 170)", coins2 == 170)
+	local capList = {}
+	for i = 1, 20 do
+		SaveMerge.addPending(capList, "p" .. i, {})
+	end
+	check("liste en attente bornee a 8, plus recents gardes", #capList == 8 and capList[8].stamp == "p20" and capList[1].stamp == "p13")
+	check("resolveLoaded sans marqueur : ancien loaded", SaveMerge.resolveLoaded({ SaveStamps = { "x" } }, capList, "L") == "L")
+end
+
 print(string.format("savemerge : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)
