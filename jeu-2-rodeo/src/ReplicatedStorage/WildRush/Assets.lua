@@ -49,7 +49,7 @@ Assets.Maps = {
 
 -- Animaux approuves (aspect seulement) : identifiant par espece. Une espece absente garde sa forme procedurale.
 Assets.Animals = {
-	Lion = 105771904895118, -- approuve (commit ecaf75c)
+	Lion = 119021357725206, -- v4 (choix de l'utilisateur, 2026-12-07) ; v3 : 105771904895118
 	-- Savane v4 (approuves 2026-12-07, note Assets-crees.md « Rodéo modèles v4 »). Inertes tant que l'espèce n'est pas au catalogue.
 	-- Lion ancestral (boss) : modele v4 approuve (note Rodeo modeles v4, 2026-12-07).
 	LionAncestral = 81309476923403,
