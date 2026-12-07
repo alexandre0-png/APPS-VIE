@@ -59,6 +59,8 @@ Dex.Species = {
 	{ Id = "Emu", Name = "Émeu", Island = "Outback" },
 	{ Id = "Camel", Name = "Chameau", Island = "Outback" },
 	{ Id = "Dingo", Name = "Dingo", Island = "Outback" },
+	{ Id = "DropBear", Name = "Drop bear", Island = "Outback" },
+	{ Id = "FlyingFox", Name = "Renard volant", Island = "Outback" },
 	-- Terrains polaires (9)
 	{ Id = "PolarBear", Name = "Ours polaire", Island = "Polar" },
 	{ Id = "EmperorPenguin", Name = "Pingouin empereur", Island = "Polar" },
@@ -69,6 +71,7 @@ Dex.Species = {
 	{ Id = "Reindeer", Name = "Renne", Island = "Polar" },
 	{ Id = "MuskOx", Name = "Bœuf musqué", Island = "Polar" },
 	{ Id = "SnowOwl", Name = "Harfang des neiges", Island = "Polar" },
+	{ Id = "Hare", Name = "Lièvre", Island = "Polar" },
 	-- Monde jurassique (10)
 	{ Id = "TRex", Name = "Tyrannosaure Rex", Island = "Jurassic" },
 	{ Id = "Velociraptor", Name = "Vélociraptor", Island = "Jurassic" },
@@ -80,6 +83,8 @@ Dex.Species = {
 	{ Id = "Spinosaurus", Name = "Spinosaure", Island = "Jurassic" },
 	{ Id = "Parasaurolophus", Name = "Parasaurolophus", Island = "Jurassic" },
 	{ Id = "Pteranodon", Name = "Ptéranodon", Island = "Jurassic" },
+	{ Id = "Brontosaurus", Name = "Brontosaure", Island = "Jurassic" },
+	{ Id = "Dimetrodon", Name = "Dimétrodon", Island = "Jurassic" },
 	-- Royaume fantastique (10)
 	{ Id = "Unicorn", Name = "Licorne", Island = "Fantasy" },
 	{ Id = "Pegasus", Name = "Pégase", Island = "Fantasy" },
@@ -91,6 +96,8 @@ Dex.Species = {
 	{ Id = "CelestialWolf", Name = "Loup céleste", Island = "Fantasy" },
 	{ Id = "EnchantedFox", Name = "Renard enchanté", Island = "Fantasy" },
 	{ Id = "WingedSerpent", Name = "Serpent ailé", Island = "Fantasy" },
+	{ Id = "Minotaur", Name = "Minotaure", Island = "Fantasy" },
+	{ Id = "Hydra", Name = "Hydre", Island = "Fantasy" },
 	-- Océan mystérieux (10)
 	{ Id = "WhiteShark", Name = "Requin blanc", Island = "Ocean" },
 	{ Id = "Hammerhead", Name = "Requin-marteau", Island = "Ocean" },
@@ -102,6 +109,10 @@ Dex.Species = {
 	{ Id = "Octopus", Name = "Poulpe", Island = "Ocean" },
 	{ Id = "GiantSquid", Name = "Calmar géant", Island = "Ocean" },
 	{ Id = "GiantCrab", Name = "Crabe géant", Island = "Ocean" },
+	{ Id = "ClownFish", Name = "Poisson-clown", Island = "Ocean" },
+	{ Id = "Trout", Name = "Truite", Island = "Ocean" },
+	{ Id = "Swordfish", Name = "Espadon", Island = "Ocean" },
+	{ Id = "Eel", Name = "Anguille", Island = "Ocean" },
 }
 
 -- Creatures speciales : hors catalogue d'especes, sans variantes. Type distinct de l'espece et de la variante.

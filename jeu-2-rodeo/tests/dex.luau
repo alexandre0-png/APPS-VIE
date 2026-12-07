@@ -16,21 +16,21 @@ check("structure valide (aucune erreur)", #Dex.validate() == 0)
 for _, e in ipairs(Dex.validate()) do
 	print("  " .. e)
 end
-check("75 especes au total", #Dex.Species == 75)
+check("86 especes au total (75 V5 + 11 ajoutees)", #Dex.Species == 86)
 check("8 iles", #Dex.IslandOrder == 8)
 
-local expected = { Savanna = 10, Jungle = 10, Glacier = 9, Outback = 7, Polar = 9, Jurassic = 10, Fantasy = 10, Ocean = 10 }
+local expected = { Savanna = 10, Jungle = 10, Glacier = 9, Outback = 9, Polar = 10, Jurassic = 12, Fantasy = 12, Ocean = 14 }
 local perIsland = true
 for island, n in pairs(expected) do
 	if #Dex.speciesOf(island) ~= n then
 		perIsland = false
 	end
 end
-check("effectif par ile conforme au V5 (10,10,9,7,9,10,10,10)", perIsland)
-check("7 a 10 especes par ile", (function()
+check("effectif par ile : V5 + especes ajoutees d'apres l'image (10,10,9,9,10,12,12,14)", perIsland)
+check("7 a 14 especes par ile", (function()
 	for _, id in ipairs(Dex.IslandOrder) do
 		local n = #Dex.speciesOf(id)
-		if n < 7 or n > 10 then
+		if n < 7 or n > 14 then
 			return false
 		end
 	end
