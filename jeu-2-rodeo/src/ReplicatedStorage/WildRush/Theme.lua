@@ -1,0 +1,34 @@
+-- Theme : palette et police de l'interface (direction artistique savane, obsidian-studio/Jeux/Jeu-2-Rodeo-DIRECTION-ARTISTIQUE.md).
+-- Module PUR : aucune API Roblox ici (donc testable sous Lune). Les couleurs sont des triplets RGB 0-255 ;
+-- le client les convertit avec Color3.fromRGB(c[1], c[2], c[3]).
+-- La police est donnee par son NOM ; le client la convertit avec Enum.Font[Theme.Font] (repli possible si le nom est inconnu).
+local Theme = {}
+
+Theme.Palette = {
+	Olive = { 107, 125, 52 }, -- herbe vert olive
+	Ochre = { 196, 140, 70 }, -- sol ocre
+	Brick = { 176, 71, 44 }, -- canyon rouge brique
+	SkyBlue = { 110, 190, 235 }, -- bleu ciel
+	White = { 255, 255, 255 }, -- texte
+	Outline = { 34, 24, 16 }, -- contour sombre (fond des panneaux et contour du texte)
+	GuidePurple = { 128, 70, 176 }, -- bulle du guide (violet)
+	GuideYellow = { 255, 214, 64 }, -- texte du guide (jaune)
+	Pink = { 230, 110, 170 }, -- barre de dompte (rose)
+	Yellow = { 240, 190, 60 }, -- barre de lasso (jaune)
+}
+
+-- Boutons d'action : bleu, vert, rouge, violet (grands pour le tactile).
+Theme.Button = {
+	Blue = { 46, 120, 200 },
+	Green = { 60, 150, 70 },
+	Red = { 200, 55, 45 },
+	Purple = { 125, 70, 170 },
+}
+
+-- Police de titre : nom d'Enum.Font. Le client fait Enum.Font[Theme.Font].
+Theme.Font = "FredokaOne"
+
+-- Epaisseur du contour sombre autour du texte (0 = opaque).
+Theme.TextStrokeTransparency = 0
+
+return Theme

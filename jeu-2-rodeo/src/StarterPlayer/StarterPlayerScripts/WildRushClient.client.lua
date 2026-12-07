@@ -19,7 +19,24 @@ local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 local ShopRotation = require(WildRush:WaitForChild("ShopRotation"))
 local Guide = require(WildRush:WaitForChild("Guide"))
 local Skins = require(WildRush:WaitForChild("Skins"))
+local Theme = require(WildRush:WaitForChild("Theme"))
 local EquipSkinRemote = Remotes:WaitForChild("EquipSkin")
+
+-- Habillage seul (palette et police) : aucune regle de jeu ne depend d'ici.
+local FONT = (function()
+	local ok, font = pcall(function()
+		return Enum.Font[Theme.Font]
+	end)
+	return ok and font or Enum.Font.GothamBold
+end)()
+local function rgb(c)
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
+local function styleText(obj)
+	obj.Font = FONT
+	obj.TextStrokeColor3 = rgb(Theme.Palette.Outline)
+	obj.TextStrokeTransparency = Theme.TextStrokeTransparency
+end
 
 local MoveRemote = Remotes:WaitForChild("Move")
 local JumpRemote = Remotes:WaitForChild("Jump")
@@ -82,11 +99,11 @@ local function createLabel(name, text, position, size)
 	label.Text = text
 	label.Position = position
 	label.Size = size
-	label.BackgroundColor3 = Color3.fromRGB(30, 35, 30)
+	label.BackgroundColor3 = rgb(Theme.Palette.Outline)
 	label.BackgroundTransparency = 0.15
-	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextColor3 = rgb(Theme.Palette.White)
 	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
+	styleText(label)
 	label.Parent = gui
 	round(label, 12)
 	return label
@@ -98,10 +115,10 @@ local function createButton(name, text, position, size, color)
 	button.Text = text
 	button.Position = position
 	button.Size = size
-	button.BackgroundColor3 = color or Color3.fromRGB(45, 115, 65)
-	button.TextColor3 = Color3.new(1, 1, 1)
+	button.BackgroundColor3 = color or rgb(Theme.Button.Green)
+	button.TextColor3 = rgb(Theme.Palette.White)
 	button.TextScaled = true
-	button.Font = Enum.Font.GothamBold
+	styleText(button)
 	button.AutoButtonColor = true
 	button.Parent = gui
 	round(button, 14)
@@ -113,7 +130,7 @@ local function createBar(name, position, size, color)
 	back.Name = name
 	back.Position = position
 	back.Size = size
-	back.BackgroundColor3 = Color3.fromRGB(30, 35, 30)
+	back.BackgroundColor3 = rgb(Theme.Palette.Outline)
 	back.BackgroundTransparency = 0.2
 	back.Parent = gui
 	round(back, 8)
@@ -128,9 +145,9 @@ local function createBar(name, position, size, color)
 	text.Name = "Text"
 	text.Size = UDim2.new(1, 0, 1, 0)
 	text.BackgroundTransparency = 1
-	text.TextColor3 = Color3.new(1, 1, 1)
+	text.TextColor3 = rgb(Theme.Palette.White)
 	text.TextScaled = true
-	text.Font = Enum.Font.GothamBold
+	styleText(text)
 	text.Text = ""
 	text.Parent = back
 	return back, fill, text
@@ -147,7 +164,7 @@ local angerBar, angerFill, angerText =
 	createBar("Anger", UDim2.new(0.7, 0, 0.11, 0), UDim2.new(0.28, 0, 0.035, 0), Color3.fromRGB(80, 190, 80))
 angerText.Text = "COLÈRE"
 local tameBar, tameFill, tameText =
-	createBar("TameBar", UDim2.new(0.3, 0, 0.22, 0), UDim2.new(0.4, 0, 0.04, 0), Color3.fromRGB(215, 160, 45))
+	createBar("TameBar", UDim2.new(0.3, 0, 0.22, 0), UDim2.new(0.4, 0, 0.04, 0), rgb(Theme.Palette.Pink))
 tameBar.Visible = false
 
 local playButton = createButton("Play", "JOUER", UDim2.new(0.35, 0, 0.42, 0), UDim2.new(0.3, 0, 0.13, 0))
@@ -159,17 +176,17 @@ local bossButton = createButton(
 	Color3.fromRGB(90, 90, 90)
 )
 local leftButton =
-	createButton("Left", "◀", UDim2.new(0.03, 0, 0.74, 0), UDim2.new(0.15, 0, 0.18, 0), Color3.fromRGB(65, 85, 110))
+	createButton("Left", "◀", UDim2.new(0.03, 0, 0.74, 0), UDim2.new(0.15, 0, 0.18, 0), rgb(Theme.Button.Blue))
 local rightButton =
-	createButton("Right", "▶", UDim2.new(0.2, 0, 0.74, 0), UDim2.new(0.15, 0, 0.18, 0), Color3.fromRGB(65, 85, 110))
+	createButton("Right", "▶", UDim2.new(0.2, 0, 0.74, 0), UDim2.new(0.15, 0, 0.18, 0), rgb(Theme.Button.Blue))
 local jumpButton =
-	createButton("Jump", "SAUT", UDim2.new(0.78, 0, 0.72, 0), UDim2.new(0.19, 0, 0.12, 0), Color3.fromRGB(45, 125, 190))
+	createButton("Jump", "SAUT", UDim2.new(0.78, 0, 0.72, 0), UDim2.new(0.19, 0, 0.12, 0), rgb(Theme.Button.Blue))
 local tameButton = createButton(
 	"Tame",
 	"SAUT / LASSO",
 	UDim2.new(0.78, 0, 0.86, 0),
 	UDim2.new(0.19, 0, 0.11, 0),
-	Color3.fromRGB(180, 125, 35)
+	rgb(Theme.Button.Red)
 )
 
 local targetLabel =
@@ -228,27 +245,27 @@ local function renderBossInfo()
 end
 local gemsLabel = createLabel("Gems", "GEMMES : 0", UDim2.new(0.02, 0, 0.11, 0), UDim2.new(0.2, 0, 0.05, 0))
 local zooButton =
-	createButton("ZooButton", "ZOO", UDim2.new(0.02, 0, 0.18, 0), UDim2.new(0.09, 0, 0.07, 0), Color3.fromRGB(60, 120, 80))
+	createButton("ZooButton", "ZOO", UDim2.new(0.02, 0, 0.18, 0), UDim2.new(0.09, 0, 0.07, 0), rgb(Theme.Button.Green))
 local shopButton = createButton(
 	"ShopButton",
 	"BOUTIQUE",
 	UDim2.new(0.52, 0, 0.18, 0),
 	UDim2.new(0.12, 0, 0.07, 0),
-	Color3.fromRGB(170, 120, 40)
+	rgb(Theme.Button.Purple)
 )
 local collectionButton = createButton(
 	"CollectionButton",
 	"COLLECTION",
 	UDim2.new(0.25, 0, 0.18, 0),
 	UDim2.new(0.13, 0, 0.07, 0),
-	Color3.fromRGB(190, 120, 50)
+	rgb(Theme.Button.Purple)
 )
 local missionsButton = createButton(
 	"MissionsButton",
 	"MISSIONS",
 	UDim2.new(0.12, 0, 0.18, 0),
 	UDim2.new(0.12, 0, 0.07, 0),
-	Color3.fromRGB(120, 90, 160)
+	rgb(Theme.Button.Purple)
 )
 
 local mapButton = createButton(
@@ -256,7 +273,7 @@ local mapButton = createButton(
 	"CARTE",
 	UDim2.new(0.38, 0, 0.18, 0),
 	UDim2.new(0.1, 0, 0.07, 0),
-	Color3.fromRGB(45, 110, 150)
+	rgb(Theme.Button.Blue)
 )
 
 -- Bouton PHOTO (visible seulement pendant la course) : fige la vue, cache le HUD, flash, rend le HUD.
@@ -265,7 +282,7 @@ local photoButton = createButton(
 	"PHOTO",
 	UDim2.new(0.02, 0, 0.36, 0),
 	UDim2.new(0.09, 0, 0.07, 0),
-	Color3.fromRGB(150, 80, 150)
+	rgb(Theme.Button.Red)
 )
 photoButton.Visible = false
 -- Flash blanc : ScreenGui separe, pour rester visible pendant que le HUD est cache.
@@ -287,7 +304,7 @@ local endScreen = Instance.new("Frame")
 endScreen.Name = "EndScreen"
 endScreen.Position = UDim2.new(0.2, 0, 0.06, 0)
 endScreen.Size = UDim2.new(0.6, 0, 0.7, 0)
-endScreen.BackgroundColor3 = Color3.fromRGB(28, 32, 28)
+endScreen.BackgroundColor3 = rgb(Theme.Palette.Outline)
 endScreen.BackgroundTransparency = 0.05
 endScreen.Visible = false
 endScreen.Parent = gui
@@ -301,12 +318,13 @@ local function endLabel(name, position, size, color, font)
 	label.BackgroundTransparency = 1
 	label.TextColor3 = color or Color3.new(1, 1, 1)
 	label.TextScaled = true
-	label.Font = font or Enum.Font.GothamBold
+	styleText(label)
+	label.Font = font or FONT
 	label.Parent = endScreen
 	return label
 end
 local endTitle = endLabel("Title", UDim2.new(0.03, 0, 0.02, 0), UDim2.new(0.94, 0, 0.1, 0))
-local endDistance = endLabel("Distance", UDim2.new(0.03, 0, 0.13, 0), UDim2.new(0.94, 0, 0.09, 0), nil, Enum.Font.Gotham)
+local endDistance = endLabel("Distance", UDim2.new(0.03, 0, 0.13, 0), UDim2.new(0.94, 0, 0.09, 0), nil)
 local endCoins = endLabel("Coins", UDim2.new(0.03, 0, 0.23, 0), UDim2.new(0.94, 0, 0.1, 0), Color3.fromRGB(255, 215, 90))
 
 local function endButton(name, x, color)
@@ -317,13 +335,13 @@ local function endButton(name, x, color)
 	button.BackgroundColor3 = color
 	button.TextColor3 = Color3.new(1, 1, 1)
 	button.TextScaled = true
-	button.Font = Enum.Font.GothamBold
+	styleText(button)
 	button.Parent = endScreen
 	round(button, 12)
 	return button
 end
-local endZoo = endButton("EndZoo", 0.05, Color3.fromRGB(60, 120, 80))
-local endRetry = endButton("EndRetry", 0.55, Color3.fromRGB(45, 125, 190))
+local endZoo = endButton("EndZoo", 0.05, rgb(Theme.Button.Green))
+local endRetry = endButton("EndRetry", 0.55, rgb(Theme.Button.Blue))
 endRetry.Text = "RETRY"
 endRetry.Activated:Connect(function()
 	RunRemote:FireServer()
@@ -334,7 +352,7 @@ local questBoard = Instance.new("Frame")
 questBoard.Name = "QuestBoard"
 questBoard.Position = UDim2.new(0.05, 0, 0.36, 0)
 questBoard.Size = UDim2.new(0.9, 0, 0.36, 0)
-questBoard.BackgroundColor3 = Color3.fromRGB(40, 46, 40)
+questBoard.BackgroundColor3 = rgb(Theme.Palette.Outline)
 questBoard.BackgroundTransparency = 0
 questBoard.Visible = false
 questBoard.Parent = endScreen
@@ -345,7 +363,7 @@ local hubViewButton = createButton(
 	"VUE HAUT",
 	UDim2.new(0.02, 0, 0.27, 0),
 	UDim2.new(0.12, 0, 0.06, 0),
-	Color3.fromRGB(60, 90, 120)
+	rgb(Theme.Button.Blue)
 )
 hubViewButton.Visible = false
 hubViewButton.Activated:Connect(function()
@@ -358,7 +376,7 @@ local panel = Instance.new("Frame")
 panel.Name = "Panel"
 panel.Position = UDim2.new(0.2, 0, 0.12, 0)
 panel.Size = UDim2.new(0.6, 0, 0.76, 0)
-panel.BackgroundColor3 = Color3.fromRGB(28, 32, 28)
+panel.BackgroundColor3 = rgb(Theme.Palette.Outline)
 panel.BackgroundTransparency = 0.05
 panel.Visible = false
 panel.Parent = gui
@@ -368,9 +386,9 @@ panelTitle.Name = "Title"
 panelTitle.Size = UDim2.new(0.7, 0, 0.1, 0)
 panelTitle.Position = UDim2.new(0.03, 0, 0.01, 0)
 panelTitle.BackgroundTransparency = 1
-panelTitle.TextColor3 = Color3.new(1, 1, 1)
+panelTitle.TextColor3 = rgb(Theme.Palette.White)
 panelTitle.TextScaled = true
-panelTitle.Font = Enum.Font.GothamBold
+styleText(panelTitle)
 panelTitle.TextXAlignment = Enum.TextXAlignment.Left
 panelTitle.Parent = panel
 local closeButton = Instance.new("TextButton")
@@ -378,10 +396,10 @@ closeButton.Name = "Close"
 closeButton.Text = "X"
 closeButton.Size = UDim2.new(0.08, 0, 0.09, 0)
 closeButton.Position = UDim2.new(0.9, 0, 0.01, 0)
-closeButton.BackgroundColor3 = Color3.fromRGB(170, 60, 50)
+closeButton.BackgroundColor3 = rgb(Theme.Button.Red)
 closeButton.TextColor3 = Color3.new(1, 1, 1)
 closeButton.TextScaled = true
-closeButton.Font = Enum.Font.GothamBold
+styleText(closeButton)
 closeButton.Parent = panel
 round(closeButton, 10)
 local list = Instance.new("ScrollingFrame")
@@ -422,7 +440,7 @@ mapInfo.Size = UDim2.new(0.96, 0, 0.13, 0)
 mapInfo.BackgroundTransparency = 1
 mapInfo.TextColor3 = Color3.new(1, 1, 1)
 mapInfo.TextScaled = true
-mapInfo.Font = Enum.Font.GothamBold
+styleText(mapInfo)
 mapInfo.Visible = false
 mapInfo.Parent = panel
 local mapModel = nil
@@ -491,7 +509,7 @@ local function renderQuests()
 	title.BackgroundTransparency = 1
 	title.TextColor3 = Color3.new(1, 1, 1)
 	title.TextScaled = true
-	title.Font = Enum.Font.GothamBold
+	styleText(title)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.Text = string.format("QUÊTES : NIVEAU %d %s", level.Id, level.Done and "(FINI)" or "")
 	title.Parent = questBoard
@@ -502,7 +520,7 @@ local function renderQuests()
 		line.BackgroundTransparency = 1
 		line.TextColor3 = o.Done and Color3.fromRGB(120, 220, 130) or Color3.fromRGB(230, 230, 230)
 		line.TextScaled = true
-		line.Font = Enum.Font.Gotham
+		styleText(line)
 		line.TextXAlignment = Enum.TextXAlignment.Left
 		line.Text = string.format("%s   %s   %s", KIND_NAME[o.Kind] or o.Kind, starText(o.Stars or 0), progText(o))
 		line.Parent = questBoard
@@ -534,7 +552,7 @@ local function addRow(order, text, buttonText, onClick, enabled)
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextScaled = true
 	label.TextWrapped = true
-	label.Font = Enum.Font.Gotham
+	styleText(label)
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.Text = text
 	label.Parent = row
@@ -544,7 +562,7 @@ local function addRow(order, text, buttonText, onClick, enabled)
 		button.Position = UDim2.new(0.71, 0, 0.1, 0)
 		button.Text = buttonText
 		button.TextScaled = true
-		button.Font = Enum.Font.GothamBold
+		styleText(button)
 		button.TextColor3 = Color3.new(1, 1, 1)
 		button.BackgroundColor3 = enabled and Color3.fromRGB(45, 125, 190) or Color3.fromRGB(80, 80, 80)
 		button.AutoButtonColor = enabled
@@ -571,7 +589,7 @@ local function addNode(order, node)
 	badge.TextColor3 = Color3.new(1, 1, 1)
 	badge.Text = tostring(node.Id)
 	badge.TextScaled = true
-	badge.Font = Enum.Font.GothamBold
+	styleText(badge)
 	badge.Parent = row
 	round(badge, 30)
 	local title = Instance.new("TextLabel")
@@ -580,7 +598,7 @@ local function addNode(order, node)
 	title.BackgroundTransparency = 1
 	title.TextColor3 = Color3.new(1, 1, 1)
 	title.TextScaled = true
-	title.Font = Enum.Font.GothamBold
+	styleText(title)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.Text = string.format("%s  [%s]", node.Name, STATE_TEXT[node.State] or "")
 	title.Parent = row
@@ -594,7 +612,7 @@ local function addNode(order, node)
 	goals.BackgroundTransparency = 1
 	goals.TextColor3 = Color3.fromRGB(210, 215, 210)
 	goals.TextScaled = true
-	goals.Font = Enum.Font.Gotham
+	styleText(goals)
 	goals.TextXAlignment = Enum.TextXAlignment.Left
 	goals.Text = table.concat(parts, "   ")
 	goals.Parent = row
@@ -659,7 +677,7 @@ local function renderMap()
 			badge.TextColor3 = Color3.new(1, 1, 1)
 			badge.Text = tostring(node.Id)
 			badge.TextScaled = true
-			badge.Font = Enum.Font.GothamBold
+			styleText(badge)
 			badge.Parent = billboard
 			round(badge, 28)
 		end
@@ -1259,7 +1277,7 @@ local function announceCapture(data)
 	text.Size = UDim2.new(1, 0, 1, 0)
 	text.BackgroundTransparency = 1
 	text.TextScaled = true
-	text.Font = Enum.Font.GothamBlack
+	styleText(text)
 	text.TextStrokeTransparency = 0
 	text.TextColor3 = RARITY_COLOR[data.Rarity] or RARITY_COLOR.Common
 	text.Text = string.format("CAPTURE %s ! %s", string.upper(data.RarityName or data.Rarity or ""), string.upper(data.DisplayName or ""))
