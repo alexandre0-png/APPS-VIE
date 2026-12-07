@@ -17,6 +17,13 @@
 -- Cycle : idle -> intro -> gap -> (telegraph -> active | trial) -> gap ... -> phasebreak -> gap ... -> won | lost.
 -- Le serveur appelle LionBoss.step(etat, distance, dt, ctx) ; ctx = { X = x lateral, Category = categorie de la monture,
 -- Mount = nom de la monture }. Les durees sont des donnees (LionBoss.CONFIG), modifiables par les tests.
+local BossDefs
+if script and script.Parent then
+	BossDefs = require(script.Parent:WaitForChild("BossDefs"))
+else
+	BossDefs = require("./BossDefs")
+end
+
 local LionBoss = {}
 
 LionBoss.CONFIG = {
@@ -172,6 +179,16 @@ LionBoss.BOSSES.ElephantAncestral = {
 		},
 	},
 }
+-- Boss des autres iles (BossDefs) : meme machine, donnees generees.
+for _, island in ipairs(BossDefs.IslandOrder) do
+	for _, def in ipairs(BossDefs.Islands[island] or {}) do
+		LionBoss.BOSSES[def.Id] = BossDefs.build(island, def)
+	end
+end
+LionBoss.BOSSES.BuffleAlpha.Island = "Savanna"
+LionBoss.BOSSES.ElephantAncestral.Island = "Savanna"
+LionBoss.BOSSES.LionAncestral.Island = "Savanna"
+
 -- Recompenses du Lion (compatibilite) : pieces a chaque victoire ; trophee, animal exclusif et ile suivante a la premiere.
 LionBoss.REWARD = LionBoss.CONFIG.Reward
 LionBoss.MAX_COINS = 1e12
@@ -520,6 +537,12 @@ function LionBoss.applyVictory(data: any, cfg: any, bossId: string?)
 	if R.Unlocks == "Jungle" then
 		data.JungleUnlocked = true
 	end
+	if R.Unlocks then
+		data.UnlockedIslands = data.UnlockedIslands or {}
+		if not table.find(data.UnlockedIslands, R.Unlocks) then
+			table.insert(data.UnlockedIslands, R.Unlocks)
+		end
+	end
 	return {
 		Boss = boss.Id,
 		Coins = gained,
@@ -528,6 +551,7 @@ function LionBoss.applyVictory(data: any, cfg: any, bossId: string?)
 		Animal = R.Animal,
 		AnimalName = R.AnimalName,
 		JungleUnlocked = data.JungleUnlocked == true,
+		Unlocks = R.Unlocks,
 	}
 end
 

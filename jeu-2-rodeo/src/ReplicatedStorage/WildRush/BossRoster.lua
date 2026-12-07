@@ -1,7 +1,14 @@
 -- BossRoster : boss de chaque ile, dans l'ordre (logique PURE). Les configurations de combat sont dans LionBoss.BOSSES.
 -- Level = niveau de l'ile dont les objectifs (hors « boss vaincu ») debloquent le boss. Un boss exige la victoire sur le
 -- precedent (premiere victoire), sauf le premier. Les boss deja debloques restent rejouables (pieces seulement).
--- Seule la savane a ses boss ; la jungle n'en a pas encore (a definir).
+-- 3 boss par ile (niveaux 3, 4, 5) ; la savane est definie dans LionBoss, les autres iles dans BossDefs.
+local BossDefs
+if script and script.Parent then
+	BossDefs = require(script.Parent:WaitForChild("BossDefs"))
+else
+	BossDefs = require("./BossDefs")
+end
+
 local BossRoster = {}
 
 BossRoster.Islands = {
@@ -11,6 +18,14 @@ BossRoster.Islands = {
 		{ Boss = "LionAncestral", Level = 5 }, -- dernier : ouvre la jungle
 	},
 }
+
+for island, defs in pairs(BossDefs.Islands) do
+	local list = {}
+	for _, def in ipairs(defs) do
+		table.insert(list, { Boss = def.Id, Level = def.Level })
+	end
+	BossRoster.Islands[island] = list
+end
 
 function BossRoster.list(island: string): { { Boss: string, Level: number } }
 	return BossRoster.Islands[island] or {}

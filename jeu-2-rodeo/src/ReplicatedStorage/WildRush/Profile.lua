@@ -46,6 +46,7 @@ Profile.SERVER_ONLY = {
 	JungleUnlocked = true,
 	Trophies = true,
 	ExclusiveAnimals = true,
+	UnlockedIslands = true,
 }
 
 local function deepCopy(value)
@@ -175,6 +176,7 @@ function Profile.default()
 		JungleUnlocked = false,
 		Trophies = {},
 		ExclusiveAnimals = {},
+		UnlockedIslands = {},
 		Explorations = 0,
 		Captures = 0,
 		BestRides = 0,
@@ -271,6 +273,7 @@ function Profile.sanitize(data)
 		JungleUnlocked = src.JungleUnlocked == true,
 		Trophies = cleanNames(src.Trophies, nil, 32),
 		ExclusiveAnimals = cleanNames(src.ExclusiveAnimals, nil, 32),
+		UnlockedIslands = cleanNames(src.UnlockedIslands, nil, 16),
 		Explorations = boundedInt(src.Explorations, 1000000, 0),
 		Captures = boundedInt(src.Captures, 1000000, 0),
 		BestRides = boundedInt(src.BestRides, 1000, 0),
@@ -392,7 +395,7 @@ function Profile.validateTransition(old, new)
 	if finite(new.BestDistance) == nil or new.BestDistance < (old.BestDistance or 0) then
 		table.insert(reasons, "BestDistance en baisse ou invalide")
 	end
-	for _, field in ipairs({ "Discovered", "ZoneUnlocked", "Variants", "HubZones", "Trophies", "ExclusiveAnimals" }) do
+	for _, field in ipairs({ "Discovered", "ZoneUnlocked", "Variants", "HubZones", "Trophies", "ExclusiveAnimals", "UnlockedIslands" }) do
 		local have = {}
 		for _, v in ipairs(type(new[field]) == "table" and new[field] or {}) do
 			have[v] = true

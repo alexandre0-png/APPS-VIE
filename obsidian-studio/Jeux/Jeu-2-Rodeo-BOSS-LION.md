@@ -31,7 +31,23 @@ Savane : 3 boss dans l'ordre (`BossRoster.lua`, configurations dans `LionBoss.BO
 | Lion ancestral | 5 | 3 | 3 (3 + 3 + 4 PV) | voir plus haut | 400 + 1 500 pièces, `LionAncestral`, jungle |
 
 Seul le Lion ouvre la jungle. « Boss vaincu » du niveau 5 = trophée du Lion (`Progress.levelStats`). Les deux nouveaux boss n'ont pas de modèle approuvé : forme procédurale de l'espèce agrandie avec contour coloré par phase (le Lion garde son modèle approuvé). Valeurs (cœurs, PV, durées, pièces) = défauts à régler au playtest.
-Jungle : aucun boss défini pour l'instant (`BossRoster.Islands` n'a que la savane) ; Progress ne gère que les niveaux de la savane. À faire : 2 à 3 boss de jungle et leur progression.
+
+### Boss de toutes les îles (24 boss, 3 par île, niveaux 3 / 4 / 5)
+Données : `BossDefs.lua` (liste, épreuves, générateur) ; savane écrite à la main dans `LionBoss.lua`. Le dernier boss de chaque île (niveau 5) ouvre l'île suivante (`Profile.UnlockedIslands`, plus `JungleUnlocked` pour la jungle). Difficulté croissante : préavis des charges plus court, pièces plus élevées à chaque île. Rang 1 = 2 phases, rangs 2 et 3 = 3 phases ; le rang 3 ajoute une charge supplémentaire avant l'épreuve.
+
+| Île | Niveau 3 | Niveau 4 | Niveau 5 (ouvre l'île suivante) |
+|---|---|---|---|
+| Savane | Buffle alpha | Éléphant ancestral | Lion ancestral → Jungle |
+| Jungle | Gorille alpha | Jaguar ancestral | Anaconda ancestrale → Glacier |
+| Glacier | Loup alpha | Ours ancestral | Aigle ancestral → Outback |
+| Outback | Dingo alpha | Kangourou ancestral | Chameau ancestral → Polar |
+| Polar | Morse alpha | Bœuf musqué ancestral | Ours polaire ancestral → Jurassic |
+| Jurassic | Vélociraptor alpha | Tricératops ancestral | Tyrannosaure ancestral → Fantasy |
+| Fantasy | Griffon alpha | Phénix ancestral | Dragon ancestral → Ocean |
+| Ocean | Requin-marteau alpha | Orque ancestrale | Calmar géant ancestral (fin) |
+
+Chaque boss a son trophée et son animal exclusif (identifiant = identifiant du boss), 2 ou 3 types d'épreuves parmi Heavy, High, Swift et son propre contour de couleur. Valeurs = défauts à régler au playtest.
+**Seule la savane est branchée au jeu** : les autres boss sont des données testées (`tests/lionboss.luau`, combats simulés de chacun), mais leurs îles n'existent pas encore en jeu (pas de niveaux ni d'espèces jouables hors savane et jungle ; `Progress` ne gère que la savane ; `BossRoster.next` fonctionne pour toutes les îles). Les montures de renfort sont celles de la savane (Éléphant, Girafe, Zèbre) : à remplacer par des espèces de chaque île quand elles seront jouables.
 
 ## Récompenses (première victoire)
 - Pièces : `GameConfig.Boss.Reward` (400) à chaque victoire, plus 1 500 la première fois.
