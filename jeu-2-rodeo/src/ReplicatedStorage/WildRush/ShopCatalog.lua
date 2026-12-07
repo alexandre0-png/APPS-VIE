@@ -224,14 +224,14 @@ ShopCatalog.Products = {
 	},
 	-- Mule de mission (avantage de confort, jamais de niveau) : MuleUntil (os.time) repousse de MuleDays jours ;
 	-- tant qu'elle est active : missions sans delai de renouvellement et recompenses de completion x2 (plafonnees).
-	-- Id = nil : produit pas encore cree cote Roblox (bouton « BIENTOT », jamais achetable).
+	-- Produits crees cote Roblox le 2026-12-07, HORS VENTE sur la plateforme (isForSale=false) jusqu'a « publie en live ».
 	{
 		Key = "MissionMule",
 		Kind = "DeveloperProduct",
 		Name = "Mule de mission",
 		PriceHint = 799,
 		Grant = { MuleDays = 36500 }, -- permanent
-		Id = nil,
+		Id = 3741273028,
 	},
 	-- Pack Premier Rodeo : achat unique par joueur (OneTimePacks du profil), seulement les NewPlayerDays premiers
 	-- jours du compte (FirstSeen). Meme regle appliquee a l'invite (Purchases.eligible) et au recu (Purchases.decide).
@@ -243,7 +243,7 @@ ShopCatalog.Products = {
 		Grant = { MuleDays = 7, Coins = 100000 },
 		OncePerPlayer = true,
 		NewPlayerDays = 7,
-		Id = nil,
+		Id = 3741273029,
 	},
 }
 

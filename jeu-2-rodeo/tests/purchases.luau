@@ -192,9 +192,9 @@ do
 	check("fusion : MuleUntil = plus tardif, FirstSeen connu repris, packs en union", m.MuleUntil == 500 and m.FirstSeen == 300 and #m.OneTimePacks == 2)
 	local m2 = SaveMerge.merge(Profile, { Version = 2, FirstSeen = 400 }, { Version = 2, FirstSeen = 300 })
 	check("fusion : FirstSeen = le plus ancien", m2.FirstSeen == 300)
-	-- produit du catalogue reel : sans Id, non achetable (recu inconnu)
+	-- produit du catalogue reel : un recu d'un identifiant inconnu est refuse
 	local real = ShopCatalog.byKey("MissionMule")
-	check("MissionMule reelle : Id nil, recu d'un identifiant quelconque refuse", real.Id == nil and Purchases.process({ PurchaseId = "z", ProductId = 123, PlayerId = 7 }, dp(mk(), true, T0)) == "NotProcessedYet")
+	check("MissionMule reelle : Id 3741273028, recu d'un identifiant quelconque refuse", real.Id == 3741273028 and Purchases.process({ PurchaseId = "z", ProductId = 123, PlayerId = 7 }, dp(mk(), true, T0)) == "NotProcessedYet")
 	for _, p in ipairs({ mule, pack }) do
 		for i, q in ipairs(ShopCatalog.Products) do
 			if q == p then table.remove(ShopCatalog.Products, i) break end

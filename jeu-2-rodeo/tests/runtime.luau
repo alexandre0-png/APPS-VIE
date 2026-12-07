@@ -1751,7 +1751,7 @@ do
 			return nil
 		end
 		check("client : onglets Missions et Defis quotidiens", padButton("Missions") ~= nil and padButton("Défis quotidiens") ~= nil)
-		check("client : bandeau Mule : produit sans Id = BIENTOT (jamais achetable)", padButton("BIENTÔT") ~= nil and padButton("ACHETER") == nil)
+		check("client : bandeau Mule : produit cree = ACHETER", padButton("ACHETER") ~= nil)
 		local claimBtn = padButton("RÉCLAMER")
 		check("client : bouton RECLAMER pour la mission terminee", claimBtn ~= nil)
 		if claimBtn then

@@ -20,11 +20,11 @@ check("identifiants Roblox branches sur les produits a recompense (crees, non en
 	for _, p in ipairs(ShopCatalog.Products) do
 		if p.Id ~= nil then n += 1 end
 	end
-	return n == 25
+	return n == 27
 end)())
-check("Mule de mission et Pack Premier Rodeo : produits sans Id (non branches), prix indicatifs 799 et 349", (function()
+check("Mule de mission et Pack Premier Rodeo : produits crees (Id), prix indicatifs 799 et 349", (function()
 	local mule, pack = ShopCatalog.byKey("MissionMule"), ShopCatalog.byKey("FirstRodeoPack")
-	return mule ~= nil and pack ~= nil and mule.Id == nil and pack.Id == nil and mule.PriceHint == 799 and pack.PriceHint == 349
+	return mule ~= nil and pack ~= nil and mule.Id == 3741273028 and pack.Id == 3741273029 and mule.PriceHint == 799 and pack.PriceHint == 349
 		and mule.Grant.MuleDays == 36500 and pack.Grant.MuleDays == 7 and pack.Grant.Coins == 100000
 		and pack.OncePerPlayer == true and pack.NewPlayerDays == 7
 end)())

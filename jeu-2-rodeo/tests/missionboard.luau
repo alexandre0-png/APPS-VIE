@@ -216,7 +216,7 @@ check("lignes : recompense doublee affichee sous Mule", MissionsModel.rows(prog,
 check("lignes : onglet defis", #MissionsModel.rows(prog, "challenges") == 3 and MissionsModel.rows(prog, "challenges")[1].progressText:find("/") ~= nil)
 check("compte a rebours : texte et decompte local", MissionsModel.countdown({ RefreshIn = 3600 }, 0) == "Compte à rebours des nouvelles missions 1h 0m" and MissionsModel.countdown({ RefreshIn = 3600 }, 3600) == nil and MissionsModel.countdown({ RefreshIn = 3600, MuleActive = true }, 0) == nil)
 local banner = MissionsModel.muleBanner({ MuleActive = false })
-check("bandeau Mule : produit sans Id = BIENTOT, non achetable, prix 799 R$", banner.ButtonText == "BIENTÔT" and banner.CanBuy == false and banner.PriceText == "799 R$")
+check("bandeau Mule : produit cree (Id) = ACHETER, achetable, prix 799 R$", banner.ButtonText == "ACHETER" and banner.CanBuy == true and banner.PriceText == "799 R$")
 check("bandeau Mule active : duree restante / permanente", MissionsModel.muleBanner({ MuleActive = true, MuleLeft = 3600 }).Subtitle:find("1h 0m") ~= nil and MissionsModel.muleBanner({ MuleActive = true, MuleForever = true }).Subtitle:find("permanente") ~= nil)
 check("offre Premier Rodeo : visible tant que eligible, masquee sinon", MissionsModel.firstRodeoOffer({ Packs = { FirstRodeoPack = { Eligible = true, Left = 3 * DAY } } }, 0) ~= nil and MissionsModel.firstRodeoOffer({ Packs = { FirstRodeoPack = { Eligible = false, Left = 0 } } }, 0) == nil and MissionsModel.firstRodeoOffer({ Packs = { FirstRodeoPack = { Eligible = true, Left = 10 } } }, 11) == nil)
 
