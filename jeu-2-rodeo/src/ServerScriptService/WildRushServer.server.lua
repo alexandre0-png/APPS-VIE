@@ -1435,8 +1435,8 @@ end)
 
 print("WILD RUSH SERVER READY")
 
--- Achats developpeur : ProcessReceipt passe par le registre des recus (Purchases). Tant qu'aucun produit n'a
--- d'identifiant Roblox (ShopCatalog), aucun achat n'est accepte : rien n'est vendu.
+-- Achats developpeur : ProcessReceipt passe par le registre des recus (Purchases). Seuls les produits du catalogue
+-- (ShopCatalog) sont accordes ; rien n'est en vente tant que ShopCatalog.ForSale reste faux (cote serveur et client).
 do
 	local Purchases = require(WildRush:WaitForChild("Purchases"))
 	local okMarket, MarketplaceService = pcall(function()
