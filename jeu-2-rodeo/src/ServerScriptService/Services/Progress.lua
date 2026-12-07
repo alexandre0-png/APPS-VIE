@@ -15,6 +15,8 @@ local Hub = require(WildRush:WaitForChild("Hub"))
 local Levels = require(WildRush:WaitForChild("Levels"))
 local Objectives = require(WildRush:WaitForChild("Objectives"))
 local ProgressionTables = require(WildRush:WaitForChild("ProgressionTables"))
+local BossRoster = require(WildRush:WaitForChild("BossRoster"))
+local LionBoss = require(WildRush:WaitForChild("LionBoss"))
 local Dex = require(WildRush:WaitForChild("Dex"))
 local RunMissions = require(WildRush:WaitForChild("RunMissions"))
 
@@ -133,6 +135,7 @@ function Progress.view(player)
 		end
 	end
 	local owned, total = Variants.ownedCount(data.Variants, "Buffalo")
+	local nextBossId, nextBossStatus = Progress.nextBoss(data)
 	local upgrades = Hub.upgradeCount(zoo)
 	return {
 		Level = Progress.levelInfo(player),
@@ -147,6 +150,9 @@ function Progress.view(player)
 		Missions = Missions.view(st.Missions, t),
 		Variants = data.Variants,
 		BossUnlocked = Progress.bossUnlocked(data),
+		BossId = nextBossId,
+		BossName = nextBossId and LionBoss.BOSSES[nextBossId].Name or nil,
+		BossStatus = nextBossStatus,
 		BossOwned = Progress.bossUnlocked(data) and 1 or 0,
 		BossNeeded = 1,
 		JungleUnlocked = data.JungleUnlocked == true,
@@ -391,15 +397,26 @@ local function levelStats(data)
 		SpeciesCaptured = captured,
 		VariantsDiscovered = variants,
 		CoinsEarned = data.CoinsEarned or 0,
-		BossDefeated = (data.Bosses or 0) >= 1,
+		BossDefeated = table.find(data.Trophies or {}, "LionAncestral") ~= nil, -- dernier boss de la savane
 		RunMax = data.RunMax or { DistinctAnimals = 0, Distance = 0, Swaps = 0 },
 	}
 end
 
--- Boss : apres validation du niveau 5 (decision D3), sans la regle des 7 varietes. Le niveau 5 contient « boss vaincu » :
--- on exige donc ses AUTRES objectifs (sinon le boss ne pourrait jamais apparaitre).
+-- Boss proposes : chaque boss de la savane (BossRoster) apparait quand les objectifs de son niveau sont remplis
+-- hors « boss vaincu » (sinon le dernier boss ne pourrait jamais apparaitre) et que le precedent est vaincu.
+-- Retourne (identifiant, "new" | "replay") ou nil.
+function Progress.nextBoss(data)
+	local st = levelStats(data)
+	return BossRoster.next("Savanna", function(level)
+		local def = ProgressionTables.Savanna.Levels[level]
+		return def ~= nil and Objectives.doneExcept(def, st, "BossDefeated")
+	end, function(bossId)
+		return LionBoss.BOSSES[bossId].Reward.Trophy
+	end, data.Trophies)
+end
+
 function Progress.bossUnlocked(data)
-	return Objectives.doneExcept(ProgressionTables.Savanna.Levels[5], levelStats(data), "BossDefeated")
+	return Progress.nextBoss(data) ~= nil
 end
 
 -- Niveau courant de la savane (table) et ile terminee.

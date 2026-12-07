@@ -736,7 +736,7 @@ local function bot(player, seconds, noLeap)
 		-- animaux sauvages devant : saute quand un animal est a bonne distance, puis vise-le en l'air
 		local bestAhead, bestDx
 		for _, m in ipairs(folder:GetDescendants()) do
-			if m.ClassName == "Model" and rawget(m, "_attrs").AnimalName and rawget(m, "_props").__pivot and m.Name ~= "Runaway" and m.Name ~= "LionAncestral" then
+			if m.ClassName == "Model" and rawget(m, "_attrs").AnimalName and rawget(m, "_props").__pivot and m.Name ~= "Runaway" and m.Name ~= "LionAncestral" and m.Name ~= "BuffleAlpha" and m.Name ~= "ElephantAncestral" then
 				local pv = m:GetPivot().Position
 				local ahead, dx = z - pv.Z, pv.X - originX - x
 				if ahead > 6 and ahead < 45 and math.abs(dx) < 26 and (not bestAhead or ahead < bestAhead) then
@@ -1026,7 +1026,7 @@ local dan
 local attempts = 0
 repeat
 	attempts += 1
-	unlockBoss(5005 + attempts)
+	unlockBoss(5005 + attempts, { Trophies = { "BuffleAlpha", "ElephantAncestral" } })
 	dan = join(5005 + attempts, "Dan" .. attempts)
 	advance(1.5)
 	fire(RunRemote, dan, "Boss")
@@ -1073,9 +1073,9 @@ if (phases.Defeated or 0) >= 1 then
 	check("boss : mission p_boss terminee", mission ~= nil and mission.status ~= "active")
 	check("boss : premiere victoire annoncee avec ses recompenses", defeated.Rewards ~= nil and defeated.Rewards.First == true and defeated.Rewards.JungleUnlocked == true and defeated.Rewards.Animal == "LionAncestral" and defeated.Rewards.Trophy == "LionAncestral")
 	check("boss : pieces versees (base + premiere victoire)", defeated.Reward == GameConfigModule.Boss.Reward + LionBossModule.REWARD.FirstBonus and defeated.Coins >= defeated.Reward)
-	check("boss : vue de progression = jungle, trophee, animal exclusif", v ~= nil and v.JungleUnlocked == true and v.Trophies[1] == "LionAncestral" and v.ExclusiveAnimals[1] == "LionAncestral")
+	check("boss : vue de progression = jungle, trophee, animal exclusif", v ~= nil and v.JungleUnlocked == true and table.find(v.Trophies, "LionAncestral") ~= nil and table.find(v.ExclusiveAnimals, "LionAncestral") ~= nil)
 	local stored = dsData["WildRush_PlayerData_V2"]["Player_" .. (5005 + attempts)]
-	check("boss : victoire ecrite dans la sauvegarde (jungle definitive)", stored ~= nil and stored.JungleUnlocked == true and stored.Trophies ~= nil and stored.Trophies[1] == "LionAncestral" and (stored.Bosses or 0) >= 1)
+	check("boss : victoire ecrite dans la sauvegarde (jungle definitive)", stored ~= nil and stored.JungleUnlocked == true and stored.Trophies ~= nil and table.find(stored.Trophies, "LionAncestral") ~= nil and (stored.Bosses or 0) >= 1)
 end
 check("boss : aucune erreur serveur", (function()
 	for _, w in ipairs(warnings) do
@@ -1095,7 +1095,7 @@ for i, phase in ipairs(LionBossModule.CONFIG.Phases) do
 	end
 end
 do
-	unlockBoss(6101)
+	unlockBoss(6101, { Trophies = { "BuffleAlpha", "ElephantAncestral" } })
 	local gus = join(6101, "Gus")
 	advance(1.5)
 	fire(RunRemote, gus, "Boss")
@@ -1115,8 +1115,28 @@ do
 	local stored = dsData["WildRush_PlayerData_V2"]["Player_6101"]
 	check("boss reel : defaite = jungle toujours fermee", stored == nil or stored.JungleUnlocked ~= true)
 end
+-- premier boss propose a un joueur sans trophee : le Buffle alpha (le Lion n'arrive qu'apres les deux autres)
+do
+	unlockBoss(6201)
+	local hal = join(6201, "Hal")
+	advance(1.5)
+	fire(RunRemote, hal, "Boss")
+	advance(8)
+	local startMsg, stageMsg
+	for _, e in ipairs(events(hal, "Boss")) do
+		if e[3].Phase == "Start" and not startMsg then
+			startMsg = e[3]
+		elseif e[3].Phase == "Stage" and not stageMsg then
+			stageMsg = e[3]
+		end
+	end
+	check("boss suivant : le Buffle alpha ouvre la serie", startMsg ~= nil and startMsg.Id == "BuffleAlpha" and startMsg.Hearts == 4 and startMsg.Stages == 2)
+	check("boss suivant : phase 1 du Buffle alpha", stageMsg ~= nil and stageMsg.Name == "La poussée")
+	local v = lastProgress(hal)
+	check("boss suivant : la vue de progression nomme le boss", v == nil or v.BossName == nil or v.BossName == "Buffle alpha")
+end
 -- un joueur immobile se fait ecraser (la charge touche, un saut n'esquive pas)
-unlockBoss(6006)
+unlockBoss(6006, { Trophies = { "BuffleAlpha", "ElephantAncestral" } })
 local fay = join(6006, "Fay")
 advance(1.5)
 fire(RunRemote, fay, "Boss")

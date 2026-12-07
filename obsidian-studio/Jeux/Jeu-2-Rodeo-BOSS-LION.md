@@ -21,6 +21,18 @@ Code : `jeu-2-rodeo/src/ReplicatedStorage/WildRush/LionBoss.lua` (logique pure),
 
 Pause de 3 s entre phases (aucune attaque). Couloirs « équitables » : tout couloir visé a un voisin libre.
 
+## Plusieurs boss par île (demande de l'utilisateur : 2 à 3 par île)
+Savane : 3 boss dans l'ordre (`BossRoster.lua`, configurations dans `LionBoss.BOSSES`). Chaque boss apparaît quand les objectifs de son niveau sont remplis hors « boss vaincu » ET que le précédent est vaincu. Les boss déjà vaincus restent rejouables (pièces seulement). Le bouton propose toujours le premier boss non vaincu, sinon le dernier débloqué.
+
+| Boss | Niveau | Cœurs | Phases | Épreuves | Récompense (1re victoire) |
+|---|---|---|---|---|---|
+| Buffle alpha | 3 | 4 | 2 (2 + 3 PV) | Swift, Heavy | 200 + 600 pièces, trophée et animal `BuffleAlpha` |
+| Éléphant ancestral | 4 | 3 | 3 (2 + 3 + 3 PV) | High ; Heavy puis Swift ; High, Heavy, Swift | 300 + 1 000 pièces, `ElephantAncestral` |
+| Lion ancestral | 5 | 3 | 3 (3 + 3 + 4 PV) | voir plus haut | 400 + 1 500 pièces, `LionAncestral`, jungle |
+
+Seul le Lion ouvre la jungle. « Boss vaincu » du niveau 5 = trophée du Lion (`Progress.levelStats`). Les deux nouveaux boss n'ont pas de modèle approuvé : forme procédurale de l'espèce agrandie avec contour coloré par phase (le Lion garde son modèle approuvé). Valeurs (cœurs, PV, durées, pièces) = défauts à régler au playtest.
+Jungle : aucun boss défini pour l'instant (`BossRoster.Islands` n'a que la savane) ; Progress ne gère que les niveaux de la savane. À faire : 2 à 3 boss de jungle et leur progression.
+
 ## Récompenses (première victoire)
 - Pièces : `GameConfig.Boss.Reward` (400) à chaque victoire, plus 1 500 la première fois.
 - Trophée `LionAncestral` (`Profile.Trophies`), animal exclusif `LionAncestral` (`Profile.ExclusiveAnimals`).

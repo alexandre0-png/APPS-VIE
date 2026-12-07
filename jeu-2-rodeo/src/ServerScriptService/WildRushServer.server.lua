@@ -322,60 +322,78 @@ end
 local BOSS_HEIGHT = 9 -- hauteur du boss (studs, DEFAUT a valider)
 local BOSS_ZONE_LENGTH = 90
 
-local function bossParts(run)
-	if run.BossFolder then
-		return run.BossFolder
-	end
-	local folder = Instance.new("Folder")
-	folder.Name = "Boss"
-	folder.Parent = run.Track.Folder
-	run.BossFolder = folder
-	run.BossLanes = {}
-	for i = 1, GameConfig.LaneCount do
-		local part = Instance.new("Part")
-		part.Name = "Lane" .. i
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.CastShadow = false
-		part.Material = Enum.Material.Neon
-		part.Color = Color3.fromRGB(235, 45, 35)
-		part.Size = Vector3.new(GameConfig.LaneWidth - 0.4, 0.3, BOSS_ZONE_LENGTH)
-		run.BossLanes[i] = part
-	end
-	-- Boss de la savane (decision : Lion ancestral = modele approuve du lion + skin boss : contour rouge-or).
-	-- Sans modele (repli) : le buffle agrandi comme avant.
-	local lionTemplate = Assets.Animals.Lion and AssetLoader.clone(Assets.Animals.Lion)
+-- Modele du boss : le lion approuve pour le Lion ancestral (aucun autre modele approuve : forme de l'espece agrandie).
+-- Contour colore par boss et par phase. Sans modele (repli) : le buffle agrandi.
+local function buildBossModel(config)
+	local template = config.Species == "Lion" and Assets.Animals.Lion and AssetLoader.clone(Assets.Animals.Lion) or nil
 	local model = nil
-	if lionTemplate then
+	if template then
 		-- Echelle et skin : si une etape echoue (modele non conforme), on garde le repli ci-dessous.
 		local ok = pcall(function()
-			local ext = lionTemplate:GetExtentsSize()
+			local ext = template:GetExtentsSize()
 			if ext.Y > 0 then
-				lionTemplate:ScaleTo(BOSS_HEIGHT / ext.Y)
+				template:ScaleTo((config.Height or BOSS_HEIGHT) / ext.Y)
 			end
-			lionTemplate:SetAttribute("AnimalName", "Lion")
+			template:SetAttribute("AnimalName", config.Species)
 			local skin = Instance.new("Highlight")
 			skin.Name = "BossSkin"
 			skin.FillColor = Color3.fromRGB(190, 40, 30)
 			skin.OutlineColor = Color3.fromRGB(255, 200, 60)
 			skin.FillTransparency = 0.6
-			skin.Parent = lionTemplate
+			skin.Parent = template
 		end)
 		if ok then
-			model = lionTemplate
+			model = template
 		end
 	end
 	if model == nil then
-		model = ModelFactory.buildAnimal("Buffalo", Animals.Buffalo)
+		local species = Animals[config.Species] and config.Species or "Buffalo"
+		local shape = ModelFactory.hasSpecies(species) and species or "Buffalo"
+		model = ModelFactory.buildAnimal(shape, Animals[species])
 		if model.ScaleTo then
-			model:ScaleTo(2.2)
+			model:ScaleTo(2.2 * (config.Height or BOSS_HEIGHT) / BOSS_HEIGHT)
+		end
+		local skin = Instance.new("Highlight")
+		skin.Name = "BossSkin"
+		skin.OutlineColor = Color3.fromRGB(255, 200, 60)
+		skin.FillTransparency = 0.6
+		skin.Parent = model
+	end
+	model.Name = config.Id
+	return model
+end
+
+local function bossParts(run)
+	local config = run.Boss.Config
+	if not run.BossFolder then
+		local folder = Instance.new("Folder")
+		folder.Name = "Boss"
+		folder.Parent = run.Track.Folder
+		run.BossFolder = folder
+		run.BossLanes = {}
+		for i = 1, GameConfig.LaneCount do
+			local part = Instance.new("Part")
+			part.Name = "Lane" .. i
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.CastShadow = false
+			part.Material = Enum.Material.Neon
+			part.Color = Color3.fromRGB(235, 45, 35)
+			part.Size = Vector3.new(GameConfig.LaneWidth - 0.4, 0.3, BOSS_ZONE_LENGTH)
+			run.BossLanes[i] = part
 		end
 	end
-	model.Name = "LionAncestral"
-	run.BossModel = model
-	return folder
+	-- un nouveau boss (course suivante) remplace l'ancien modele
+	if run.BossModelId ~= config.Id then
+		if run.BossModel then
+			run.BossModel:Destroy()
+		end
+		run.BossModel = buildBossModel(config)
+		run.BossModelId = config.Id
+	end
+	return run.BossFolder
 end
 
 local function hideBoss(run)
@@ -389,12 +407,12 @@ local function hideBoss(run)
 	end
 end
 
--- Couleur du contour du boss par phase : rouge-or (1), violet (2), blanc incandescent (3).
-local BOSS_STAGE_COLORS = {
-	Color3.fromRGB(190, 40, 30),
-	Color3.fromRGB(130, 50, 190),
-	Color3.fromRGB(245, 245, 235),
-}
+-- Couleur du contour du boss par phase : StageColors de sa configuration (la derniere couleur sert aux phases suivantes).
+local function bossStageColor(config, stage)
+	local colors = config.StageColors or { { 190, 40, 30 } }
+	local c = colors[math.min(math.max(stage, 1), #colors)]
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
 
 local function updateBossVisuals(run)
 	local state = run.Boss
@@ -417,7 +435,7 @@ local function updateBossVisuals(run)
 	end
 	local skin = run.BossModel:FindFirstChild("BossSkin")
 	if skin then
-		skin.FillColor = BOSS_STAGE_COLORS[state.Stage] or BOSS_STAGE_COLORS[1]
+		skin.FillColor = bossStageColor(state.Config, state.Stage)
 	end
 	if lanesShown then
 		local progress = charging and (1 - math.max(state.Timer, 0) / math.max(attack.Active, 0.01)) or 0
@@ -456,7 +474,7 @@ local function bossEvents(run, events)
 	local player = run.Player
 	for _, e in ipairs(events) do
 		if e.type == "Start" then
-			UpdateRemote:FireClient(player, "Boss", { Phase = "Start", Name = e.Name, Hearts = e.Hearts, Stages = e.Stages })
+			UpdateRemote:FireClient(player, "Boss", { Phase = "Start", Id = e.Id, Name = e.Name, Hearts = e.Hearts, Stages = e.Stages })
 		elseif e.type == "StageStart" then
 			UpdateRemote:FireClient(player, "Boss", {
 				Phase = "Stage",
@@ -498,7 +516,7 @@ local function bossEvents(run, events)
 			Progress.event(player, { type = "boss" })
 			Progress.addBoss(player)
 			if data then
-				rewards = LionBoss.applyVictory(data, GameConfig)
+				rewards = LionBoss.applyVictory(data, GameConfig, run.Boss.BossId)
 				DataService.markDirty(player)
 				task.spawn(DataService.save, player) -- apres addBoss : le compteur Bosses est dans la sauvegarde immediate
 			end
@@ -1160,7 +1178,11 @@ local function startRun(player, mode)
 	-- La mission boss n'est proposee qu'une fois le niveau 5 de la savane rempli (hors boss) ; sinon course normale.
 	-- La jungle n'est jouable qu'apres la victoire contre le Lion ancestral (Access).
 	local data = profile.Data
-	local bossMission = mode == "Boss" and Progress.bossUnlocked(data)
+	local bossId = nil
+	if mode == "Boss" then
+		bossId = Progress.nextBoss(data)
+	end
+	local bossMission = bossId ~= nil
 	run.BossMission = bossMission
 	run.Cfg = Access.config(GameConfig, data)
 	run.Track:SetContext(data.Variants, data.BestDistance)
@@ -1178,7 +1200,7 @@ local function startRun(player, mode)
 	run.LastLand = -math.huge
 	run.Zone = Segments.zoneAt(0, run.Cfg)
 	run.HudT = 0
-	run.Boss = LionBoss.newState(os.time() + player.UserId + run.Runs * 31, bossMission and GameConfig.Boss.MissionDistance or math.huge)
+	run.Boss = LionBoss.newState(os.time() + player.UserId + run.Runs * 31, bossMission and GameConfig.Boss.MissionDistance or math.huge, bossId)
 	hideBoss(run)
 	run.Animal = AnimalConfig.StartingAnimal
 	run.JumpPeak = Rules.jumpPeak(Animals[run.Animal], GameConfig)
