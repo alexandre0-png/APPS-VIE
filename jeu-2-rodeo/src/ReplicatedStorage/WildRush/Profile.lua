@@ -50,6 +50,7 @@ Profile.SERVER_ONLY = {
 	EquippedSkins = true,
 	ZooNameCredits = true,
 	UnlockedIslands = true,
+	GuideDone = true,
 }
 
 local function deepCopy(value)
@@ -180,6 +181,7 @@ function Profile.default()
 		Trophies = {},
 		ExclusiveAnimals = {},
 		UnlockedIslands = {},
+		GuideDone = {},
 		Explorations = 0,
 		Captures = 0,
 		BestRides = 0,
@@ -299,6 +301,7 @@ function Profile.sanitize(data)
 		Trophies = cleanNames(src.Trophies, nil, 32),
 		ExclusiveAnimals = cleanNames(src.ExclusiveAnimals, nil, 32),
 		UnlockedIslands = cleanNames(src.UnlockedIslands, nil, 16),
+		GuideDone = cleanNames(src.GuideDone, nil, 8),
 		Explorations = boundedInt(src.Explorations, 1000000, 0),
 		Captures = boundedInt(src.Captures, 1000000, 0),
 		BestRides = boundedInt(src.BestRides, 1000, 0),

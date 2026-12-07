@@ -148,6 +148,7 @@ function Progress.view(player)
 		Coins = data.Coins,
 		Gems = data.Gems or 0,
 		Album = data.Album or {},
+		GuideDone = data.GuideDone or {},
 		OwnedPasses = ownedPassesOf[player] or {},
 		Zoo = habitats,
 		Missions = Missions.view(st.Missions, t),

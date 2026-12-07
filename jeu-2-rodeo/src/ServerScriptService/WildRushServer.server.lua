@@ -18,6 +18,7 @@ local Flight = require(WildRush:WaitForChild("Flight"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Zones = require(WildRush:WaitForChild("Zones"))
 local Album = require(WildRush:WaitForChild("Album"))
+local Guide = require(WildRush:WaitForChild("Guide"))
 local Revive = require(WildRush:WaitForChild("Revive"))
 local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 local Entitlements = require(WildRush:WaitForChild("Entitlements"))
@@ -78,6 +79,7 @@ local ProgressRequestRemote = createRemote("ProgressRequest")
 local HubEnterRemote = createRemote("HubEnter")
 local ZoneUnlockRemote = createRemote("ZoneUnlock")
 local AlbumRemote = createRemote("Album")
+local GuideRemote = createRemote("Guide")
 local EquipSkinRemote = createRemote("EquipSkin")
 
 Progress.init(function(player, action, payload)
@@ -645,6 +647,27 @@ HubEnterRemote.OnServerEvent:Connect(function(player)
 end)
 
 -- Album : le serveur prend l'espece et la distance de la course EN COURS (jamais du client).
+-- Guide de la premiere session : le client signale un evenement ; le serveur ne retient que l'etape en cours.
+GuideRemote.OnServerEvent:Connect(function(player, eventId)
+	local data = DataService.data(player)
+	if not data or type(eventId) ~= "string" then
+		return
+	end
+	local done = {}
+	for _, id in ipairs(data.GuideDone or {}) do
+		done[id] = true
+	end
+	local updated, finishedStep = Guide.complete(done, eventId)
+	if finishedStep then
+		local list = {}
+		for id in pairs(updated) do
+			table.insert(list, id)
+		end
+		data.GuideDone = list
+		DataService.markDirty(player)
+	end
+end)
+
 AlbumRemote.OnServerEvent:Connect(function(player, action, index)
 	local data = DataService.data(player)
 	local run = runs[player]
