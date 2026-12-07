@@ -4,11 +4,19 @@ local InsertService = game:GetService("InsertService")
 
 local AssetLoader = {}
 local cache = {} -- [id] = modele (gabarit, jamais parente) ou false si echec
+local pending = {} -- [id] = true pendant un chargement en cours (evite les LoadAsset paralleles du meme id)
 
 function AssetLoader.template(id: number)
 	if cache[id] ~= nil then
 		return cache[id] or nil
 	end
+	if pending[id] then
+		while pending[id] do
+			task.wait()
+		end
+		return cache[id] or nil
+	end
+	pending[id] = true
 	local ok, result = pcall(function()
 		local container = InsertService:LoadAsset(id)
 		local model = container:FindFirstChildWhichIsA("Model") or container:FindFirstChildWhichIsA("BasePart")
@@ -16,10 +24,11 @@ function AssetLoader.template(id: number)
 	end)
 	if ok and result then
 		cache[id] = result
-		return result
+	else
+		cache[id] = false
 	end
-	cache[id] = false
-	return nil
+	pending[id] = nil
+	return cache[id] or nil
 end
 
 -- Copie prete a poser (ou nil).

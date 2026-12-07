@@ -186,9 +186,13 @@ function DataService.save(player)
 			warn("[WildRush] preparation de sauvegarde echouee :", err)
 		end
 	end
+	local okSnap, snapshot = pcall(Profile.sanitize, p.Data)
+	if not okSnap then
+		warn("[WildRush] instantane de sauvegarde impossible :", snapshot)
+		return false -- Saving n'est pas pose : les sauvegardes suivantes restent possibles
+	end
 	p.Saving = true
 	p.Dirty = false
-	local snapshot = Profile.sanitize(p.Data)
 	snapshot._Base = p.Data._Base -- non persiste : sert uniquement a la fusion par delta
 	local key = keyFor(player.UserId)
 	mergedByKey[key] = nil

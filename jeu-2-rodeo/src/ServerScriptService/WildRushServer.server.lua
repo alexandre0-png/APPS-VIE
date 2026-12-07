@@ -27,6 +27,9 @@ local Skins = require(WildRush:WaitForChild("Skins"))
 local Services = script.Parent:WaitForChild("Services")
 local AssetLoader = require(Services:WaitForChild("AssetLoader"))
 local Assets = require(WildRush:WaitForChild("Assets"))
+for _, id in pairs(Assets.Animals) do
+	task.spawn(AssetLoader.template, id) -- prechauffe le cache : evite un LoadAsset en pleine course
+end
 local DataService = require(Services:WaitForChild("DataService"))
 local ModelFactory = require(Services:WaitForChild("ModelFactory"))
 local Track = require(Services:WaitForChild("Track"))
@@ -600,15 +603,29 @@ local function refreshHub(player, run)
 		hub = { Origin = Vector3.new(run.Track.Origin.X, HUB_HEIGHT, 0), Dirty = true }
 		hubs[player] = hub
 	end
+	while hub.Building do
+		task.wait() -- BoatFactory.build peut yielder : un seul bateau a la fois par joueur
+	end
 	if hub.Dirty then
+		hub.Building = true
+		hub.Dirty = false
+		local layout = Progress.hubLayout(player)
+		local ok, model = pcall(BoatFactory.build, hub.Origin, layout and layout.Tier or 1, layout and layout.Entries or {})
+		hub.Building = false
+		if not ok then
+			hub.Dirty = true
+			error(model)
+		end
+		if hubs[player] ~= hub then
+			model:Destroy() -- le joueur est parti pendant la construction
+			return hub
+		end
 		if hub.Model then
 			hub.Model:Destroy()
 		end
-		local layout = Progress.hubLayout(player)
-		hub.Model = BoatFactory.build(hub.Origin, layout and layout.Tier or 1, layout and layout.Entries or {})
-		hub.Model.Name = "Boat" .. tostring(player.UserId)
-		hub.Model.Parent = HubsFolder
-		hub.Dirty = false
+		model.Name = "Boat" .. tostring(player.UserId)
+		model.Parent = HubsFolder
+		hub.Model = model
 	end
 	return hub
 end
@@ -635,6 +652,9 @@ local function enterHub(player)
 		return
 	end
 	local hub = refreshHub(player, run)
+	if run.Active or runs[player] ~= run then
+		return -- une course a demarre ou le joueur est parti pendant la construction du bateau
+	end
 	run.InHub = true
 	cancelFlight(run)
 	local root, humanoid = getRoot(player)
@@ -734,6 +754,10 @@ local function reviveRun(run, data)
 	cancelFlight(run)
 	setLassoPose(run, false)
 	run.Fall = nil
+	run.JumpT, run.Switch = nil, nil
+	if run.Mount and run.Track and run.Track.Folder then
+		run.Mount.Parent = run.Track.Folder -- startLeap/fireCannon l'avaient retiree de la scene
+	end
 	run.Anger = 0
 	run.Z += REVIVE_BACK -- le joueur court vers -Z : reculer = Z plus grand
 	for _, seg in ipairs(run.Track:LiveSegments()) do
@@ -1005,7 +1029,7 @@ TameRemote.OnServerEvent:Connect(function(player, held)
 		return
 	end
 	local run = runs[player]
-	if not run or not run.Active then
+	if not run or not run.Active or run.Fall then
 		return
 	end
 	local now = os.clock()
@@ -1217,8 +1241,10 @@ end
 RunService.Heartbeat:Connect(function(deltaTime)
 	local dt = math.min(deltaTime, GameConfig.MaxStep)
 	for _, run in pairs(runs) do
-		if run.Active then
+		if run.Active and not run.Stepping then
+			run.Stepping = true -- un chargement d'asset (yield) ne doit pas relancer stepRun sur la meme course
 			local ok, err = pcall(stepRun, run, dt)
+			run.Stepping = false
 			if not ok then
 				warn("[WildRush] erreur de course :", err)
 				endRun(run, "Error")
@@ -1272,6 +1298,7 @@ local function startRun(player, mode)
 	cancelFlight(run)
 	run.Fall = nil
 	run.Held = false
+	run.ReviveUsed = 0 -- la limite d'un revive est PAR COURSE
 	run.LastLand = -math.huge
 	run.Zone = Segments.zoneAt(0, run.Cfg)
 	run.HudT = 0
