@@ -1,5 +1,5 @@
 -- ShopCatalog : catalogue Robux (donnees seulement). Source : Jeu-2-Rodeo-PROGRESSION-SAVANE-ET-ROBUX.md.
--- Id (Roblox) = produits CREES le 2026-12-05 et NON EN VENTE : aucun achat possible tant que la mise en vente n'est pas faite.
+-- Id (Roblox) = produits crees le 2026-12-05 ; mis en vente le 2026-12-07 sur demande de l'utilisateur (« publie en live »).
 -- Aucun prix code ici : les prix sont sur Roblox (Jeu-2-Rodeo-PRODUITS-ROBUX.md).
 -- Regle : les animaux, iles et progression restent gratuits. Un Game Pass ou un produit ne donne jamais de niveau.
 local Skins
@@ -45,7 +45,7 @@ ShopCatalog.Products = {
 ShopCatalog.Kinds = { GamePass = true, DeveloperProduct = true }
 
 -- Categories de la boutique (partie 3 de la spec). ForSale = true depuis « publie en live » (utilisateur) :
--- le bouton d'achat reste desactive (aucune vente possible).
+-- le bouton d'achat est actif pour les produits ayant un Id.
 ShopCatalog.Categories = { "VIP", "Game Pass", "Packs", "Animaux et skins", "Pass saisonnier", "Pièces", "Objets cosmétiques" }
 ShopCatalog.ForSale = true -- mise en vente : « publie en live » donne par l'utilisateur (version 60)
 
