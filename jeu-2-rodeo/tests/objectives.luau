@@ -35,7 +35,8 @@ end
 check("Jungle : nombre d'objectifs par niveau (5,6,7,8,9)", sizesOk)
 check("Jungle niveau 1 : 4 especes decouvertes et 750 pieces", J.Levels[1].Objectives[2].Kind == "SpeciesDiscovered" and J.Levels[1].Objectives[2].Target == 4 and J.Levels[1].Objectives[5].Target == 750)
 check("Jungle niveau 5 : boss final requis", J.Levels[5].Objectives[9].Kind == "BossDefeated")
-check("Jungle : 10 especes de l'ile (Anaconda inclus) dans les cibles", J.Levels[3].Objectives[2].Target == 10 and J.Levels[4].Objectives[2].Target == 10 and J.Levels[5].Objectives[2].Target == 10 and J.Levels[5].Objectives[3].Target == 10 and J.Levels[5].Objectives[2].Kind == "SpeciesDiscovered" and J.Levels[5].Objectives[4].Min == 10)
+local JFull = Tables.buildJungle(false, false)
+check("Jungle (table complete, sans plafond) : 10 especes de l'ile (Anaconda inclus) dans les cibles", JFull.Levels[3].Objectives[2].Target == 10 and JFull.Levels[4].Objectives[2].Target == 10 and JFull.Levels[5].Objectives[2].Target == 10 and JFull.Levels[5].Objectives[3].Target == 10 and JFull.Levels[5].Objectives[2].Kind == "SpeciesDiscovered" and JFull.Levels[5].Objectives[4].Min == 10)
 check("Jungle : aucune cible a 9 liee a l'ile", (function()
 	for _, l in ipairs(J.Levels) do
 		for _, o in ipairs(l.Objectives) do
@@ -135,6 +136,36 @@ end)())
 -- Validation : mauvaise table refusee
 check("validation : type inconnu detecte", #Objectives.validateIsland({ Levels = { { Objectives = { { Kind = "Inconnu", Target = 1 } } } } }) > 0)
 check("validation : seuil Min manquant detecte", #Objectives.validateIsland({ Levels = { { Objectives = { { Kind = "RunDistance", Target = 1 } } } } }) > 0)
+
+-- Jungle plafonnee au catalogue et a l'etat disponible : toutes les cibles sont atteignables
+do
+	local modeled = Tables.modeledSpecies("Jungle")
+	local ok, capOk = true, true
+	for _, l in ipairs(J.Levels) do
+		for _, o in ipairs(l.Objectives) do
+			if (o.Kind == "SpeciesDiscovered" or o.Kind == "SpeciesCaptured") and o.Target > modeled then
+				ok = false
+			end
+			if o.Kind == "RunDistinctSpecies" and o.Min > modeled then
+				ok = false
+			end
+			if (o.Kind == "RunDistance" or o.Kind == "RunSwaps" or o.Kind == "RunSurvival" or o.Kind == "RunDistinctSpecies" or o.Kind == "RunDistinctAnimals") and o.Target > 1 then
+				capOk = false
+			end
+		end
+	end
+	check("Jungle : modelise = 4 especes (catalogue)", modeled == 4)
+	check("Jungle plafonnee : cibles d'especes <= catalogue", ok)
+	check("Jungle plafonnee : objectifs par exploration atteignables avec RunMax (cible 1)", capOk)
+	check("Jungle : table plafonnee valide", #Objectives.validateIsland(J) == 0)
+	-- RunMax seul (sans historique) : RunDistance cible 1 satisfaite
+	local rd = { Kind = "RunDistance", Min = 1000, Target = 1 }
+	check("RunMax : distance satisfaite sans historique", Objectives.progress(rd, { RunMax = { Distance = 1200 } }) == 1)
+	-- cibles > 1 : satisfaites seulement avec l'historique des explorations
+	local rd3 = { Kind = "RunDistance", Min = 1000, Target = 2 }
+	local h = Objectives.progress(rd3, { Runs = { { Completed = true, Distance = 1100 }, { Completed = true, Distance = 1500 } } })
+	check("historique : cible 2 comptee sur les explorations", h == 2)
+end
 
 -- Savane (table D1/D2/D3) et etat latent RunMax (meilleur resultat par exploration)
 do

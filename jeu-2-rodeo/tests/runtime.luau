@@ -120,6 +120,11 @@ methods.FindFirstChild = function(self, name, recursive)
 	end
 	return nil
 end
+methods.ClearAllChildren = function(self)
+	for _, c in ipairs(table.clone(rawget(self, "_children"))) do
+		methods.Destroy(c)
+	end
+end
 methods.GetPropertyChangedSignal = function()
 	return newSignal() -- les proprietes ne declenchent rien dans ce faux (suffisant pour les tests)
 end
@@ -206,6 +211,8 @@ local LAZY_SIGNALS = {
 	Activated = true,
 	Ended = true,
 	Changed = true,
+	DescendantAdded = true,
+	DescendantRemoving = true,
 }
 local instMeta = {}
 instMeta.__index = function(self, k)
@@ -257,7 +264,7 @@ function Inst.new(class)
 	local self = setmetatable({
 		__inst = true,
 		ClassName = class,
-		_props = { Name = class },
+		_props = { Name = class, ZIndex = 1, AbsoluteSize = roblox.Vector2.new(800, 600), FieldOfView = 70 },
 		_children = {},
 		_attrs = {},
 		_parent = nil,
@@ -372,6 +379,35 @@ services = {
 			end,
 		})
 		return t
+	end)(),
+	MemoryStoreService = (function()
+		local m = Inst.new("MemoryStoreService")
+		rawset(m, "_ext", {
+			GetHashMap = function()
+				local data = {}
+				return {
+					UpdateAsync = function(_, key, transform)
+						local new = transform(data[key])
+						if new ~= nil then
+							data[key] = new
+						end
+						return new
+					end,
+					GetAsync = function(_, key)
+						return data[key]
+					end,
+					RemoveAsync = function(_, key)
+						data[key] = nil
+					end,
+				}
+			end,
+		})
+		return m
+	end)(),
+	Debris = (function()
+		local d = Inst.new("Debris")
+		rawset(d, "_ext", { AddItem = function() end }) -- le faux ne nettoie rien : les tests n'en dependent pas
+		return d
 	end)(),
 	TweenService = (function()
 		local t = Inst.new("TweenService")

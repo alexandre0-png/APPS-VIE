@@ -204,15 +204,15 @@ Layout.remove(s, pen.uid)
 check("enclos retire : accessibilite < 100 %", Layout.accessibility(s) < 1 and Layout.accessibility(s) > 0)
 check("l'habitat reste debloque", s.habitats.Lion ~= nil)
 check("re-placement automatique", Layout.autoPlacePen(s, "Lion") and Layout.accessibility(s) == 1)
--- 75 especes : tout tient une fois les iles ouvertes
+-- 104 especes : tout tient une fois les iles ouvertes
 s = ZooState.new(0)
 for _, sp in ipairs(ZooData.Species) do
 	Habitats.unlock(s, sp.Id)
 end
 local placedAll = Layout.autoPlaceAll(s)
-check("75 enclos places sur la grille maximale", placedAll == 75)
-check("75 enclos : accessibilite 100 %", Layout.accessibility(s) == 1)
-check("75 enclos : sous le plafond d'objets", #s.layout.items <= ZooData.MaxItems)
+check("104 enclos places sur la grille maximale", placedAll == #ZooData.Species)
+check("104 enclos : accessibilite 100 %", Layout.accessibility(s) == 1)
+check("104 enclos : sous le plafond d'objets", #s.layout.items <= ZooData.MaxItems)
 -- tier 1 : plus d'enclos que de place => no_space propre
 s = ZooState.new(0)
 for _, id in ipairs(ZooData.SpeciesByIsland.Savanna) do

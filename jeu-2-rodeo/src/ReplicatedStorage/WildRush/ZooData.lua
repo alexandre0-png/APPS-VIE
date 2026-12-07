@@ -1,5 +1,5 @@
 -- ZooData : donnees pures du zoo evolutif (aucun service Roblox). Ne modifie ni Catalog ni ProgressionTables.
--- Contient : les 75 especes du catalogue V5 avec leur classe d'habitat et leur groupe, les parametres par ile,
+-- Contient : les 104 especes du Dex (75 du catalogue V5 + 29 ajoutees, 11 iles) avec leur classe d'habitat et leur groupe, les parametres par ile,
 -- les decorations, les boutiques, les types de visiteurs et le calendrier de 30 jours.
 -- Classe d'habitat (Common..Legendary) : pour les 9 especes du Catalog, la rarete du Catalog (verifiee par test) ;
 -- pour les autres, choix de conception documente dans obsidian-studio/Jeux/Jeu-2-Rodeo-ZOO-DECISIONS.md.
@@ -21,18 +21,24 @@ ZooData.Groups = {
 	Marsupial = "Marsupiaux",
 	Dinosaur = "Dinosaures",
 	Fantasy = "Créatures fantastiques",
+	Insect = "Insectes",
 }
 
 -- Iles dans l'ordre de progression. Mult : multiplicateur de revenu et de cout (donnees de conception).
 ZooData.Islands = {
 	{ Id = "Savanna", Name = "Savane africaine", Income = 1.0, Cost = 1.0 },
 	{ Id = "Jungle", Name = "Jungle tropicale", Income = 1.4, Cost = 1.5 },
-	{ Id = "Mountain", Name = "Montagnes glacées", Income = 1.9, Cost = 2.2 },
+	{ Id = "Glacier", Name = "Montagnes glacées", Income = 1.9, Cost = 2.2 },
 	{ Id = "Outback", Name = "Outback australien", Income = 2.5, Cost = 3.2 },
 	{ Id = "Polar", Name = "Terrains polaires", Income = 3.2, Cost = 4.6 },
 	{ Id = "Jurassic", Name = "Monde jurassique", Income = 4.0, Cost = 6.5 },
 	{ Id = "Fantasy", Name = "Royaume fantastique", Income = 5.0, Cost = 9.0 },
 	{ Id = "Ocean", Name = "Océan mystérieux", Income = 6.0, Cost = 12.0 },
+	-- Iles ajoutees pour l'alignement sur le Dex. Revenu max (Legendaire, niveau 5) : 45 x 9 x Income, doit rester
+	-- sous Habitats.MAX_INCOME (3000) donc Income <= 7.4 ; progression douce apres l'Ocean, jamais au-dela.
+	{ Id = "Olympus", Name = "Olympe", Income = 6.4, Cost = 14.0 },
+	{ Id = "Garden", Name = "Jardin", Income = 6.8, Cost = 16.0 },
+	{ Id = "GreatWall", Name = "Grande Muraille", Income = 7.2, Cost = 18.0 },
 }
 
 -- { Id, Nom, Ile, Classe, Groupe }
@@ -60,15 +66,15 @@ local S = {
 	{ "Jaguar", "Jaguar", "Jungle", "Epic", "BigCat" },
 	{ "Anaconda", "Anaconda", "Jungle", "Epic", "Reptile" },
 	-- Ile 3 : Montagnes (9)
-	{ "Goat", "Chèvre", "Mountain", "Common", "Herbivore" },
-	{ "Llama", "Lama", "Mountain", "Common", "Herbivore" },
-	{ "Bear", "Ours", "Mountain", "Rare", "Predator" },
-	{ "Wolf", "Loup", "Mountain", "Uncommon", "Predator" },
-	{ "Yak", "Yak", "Mountain", "Uncommon", "Herbivore" },
-	{ "Eagle", "Aigle", "Mountain", "Rare", "Flying" },
-	{ "Moose", "Élan", "Mountain", "Uncommon", "Herbivore" },
-	{ "Fox", "Renard", "Mountain", "Common", "Predator" },
-	{ "Lynx", "Lynx", "Mountain", "Rare", "BigCat" },
+	{ "Goat", "Chèvre", "Glacier", "Common", "Herbivore" },
+	{ "Llama", "Lama", "Glacier", "Common", "Herbivore" },
+	{ "Bear", "Ours", "Glacier", "Rare", "Predator" },
+	{ "Wolf", "Loup", "Glacier", "Uncommon", "Predator" },
+	{ "Yak", "Yak", "Glacier", "Uncommon", "Herbivore" },
+	{ "Eagle", "Aigle", "Glacier", "Rare", "Flying" },
+	{ "Moose", "Élan", "Glacier", "Uncommon", "Herbivore" },
+	{ "Fox", "Renard", "Glacier", "Common", "Predator" },
+	{ "Lynx", "Lynx", "Glacier", "Rare", "BigCat" },
 	-- Ile 4 : Outback (7)
 	{ "Sheep", "Mouton", "Outback", "Common", "Herbivore" },
 	{ "Kangaroo", "Kangourou", "Outback", "Uncommon", "Marsupial" },
@@ -77,6 +83,8 @@ local S = {
 	{ "Emu", "Émeu", "Outback", "Uncommon", "Flying" },
 	{ "Camel", "Chameau", "Outback", "Uncommon", "Herbivore" },
 	{ "Dingo", "Dingo", "Outback", "Rare", "Predator" },
+	{ "DropBear", "Drop bear", "Outback", "Rare", "Predator" },
+	{ "FlyingFox", "Renard volant", "Outback", "Uncommon", "Flying" },
 	-- Ile 5 : Polaire (9)
 	{ "PolarBear", "Ours polaire", "Polar", "Epic", "Predator" },
 	{ "EmperorPenguin", "Pingouin empereur", "Polar", "Rare", "Aquatic" },
@@ -86,7 +94,8 @@ local S = {
 	{ "ArcticFox", "Renard arctique", "Polar", "Common", "Predator" },
 	{ "Reindeer", "Renne", "Polar", "Common", "Herbivore" },
 	{ "MuskOx", "Bœuf musqué", "Polar", "Uncommon", "Herbivore" },
-	{ "SnowyOwl", "Harfang des neiges", "Polar", "Rare", "Flying" },
+	{ "SnowOwl", "Harfang des neiges", "Polar", "Rare", "Flying" },
+	{ "Hare", "Lièvre", "Polar", "Common", "Herbivore" },
 	-- Ile 6 : Jurassique (10)
 	{ "TRex", "Tyrannosaure Rex", "Jurassic", "Legendary", "Dinosaur" },
 	{ "Velociraptor", "Vélociraptor", "Jurassic", "Epic", "Dinosaur" },
@@ -98,6 +107,8 @@ local S = {
 	{ "Spinosaurus", "Spinosaure", "Jurassic", "Epic", "Dinosaur" },
 	{ "Parasaurolophus", "Parasaurolophus", "Jurassic", "Common", "Dinosaur" },
 	{ "Pteranodon", "Ptéranodon", "Jurassic", "Rare", "Flying" },
+	{ "Brontosaurus", "Brontosaure", "Jurassic", "Rare", "Dinosaur" },
+	{ "Dimetrodon", "Dimétrodon", "Jurassic", "Uncommon", "Dinosaur" },
 	-- Ile 7 : Fantastique (10)
 	{ "Unicorn", "Licorne", "Fantasy", "Epic", "Fantasy" },
 	{ "Pegasus", "Pégase", "Fantasy", "Epic", "Fantasy" },
@@ -106,11 +117,11 @@ local S = {
 	{ "Phoenix", "Phénix", "Fantasy", "Legendary", "Fantasy" },
 	{ "Hippogriff", "Hippogriffe", "Fantasy", "Rare", "Fantasy" },
 	{ "MagicDeer", "Cerf magique", "Fantasy", "Rare", "Fantasy" },
-	{ "SkyWolf", "Loup céleste", "Fantasy", "Rare", "Fantasy" },
+	{ "CelestialWolf", "Loup céleste", "Fantasy", "Rare", "Fantasy" },
 	{ "EnchantedFox", "Renard enchanté", "Fantasy", "Uncommon", "Fantasy" },
 	{ "WingedSerpent", "Serpent ailé", "Fantasy", "Epic", "Fantasy" },
 	-- Ile 8 : Ocean (10)
-	{ "GreatWhite", "Requin blanc", "Ocean", "Rare", "Aquatic" },
+	{ "WhiteShark", "Requin blanc", "Ocean", "Rare", "Aquatic" },
 	{ "Hammerhead", "Requin-marteau", "Ocean", "Rare", "Aquatic" },
 	{ "Dolphin", "Dauphin", "Ocean", "Uncommon", "Aquatic" },
 	{ "Orca", "Orque", "Ocean", "Epic", "Aquatic" },
@@ -120,6 +131,33 @@ local S = {
 	{ "Octopus", "Poulpe", "Ocean", "Uncommon", "Aquatic" },
 	{ "GiantSquid", "Calmar géant", "Ocean", "Epic", "Aquatic" },
 	{ "GiantCrab", "Crabe géant", "Ocean", "Common", "Aquatic" },
+	{ "ClownFish", "Poisson-clown", "Ocean", "Common", "Aquatic" },
+	{ "Trout", "Truite", "Ocean", "Common", "Aquatic" },
+	{ "Swordfish", "Espadon", "Ocean", "Rare", "Aquatic" },
+	{ "Eel", "Anguille", "Ocean", "Uncommon", "Aquatic" },
+	-- Ile 9 : Olympe (4)
+	{ "Deer", "Biche", "Olympus", "Common", "Herbivore" },
+	{ "Tortoise", "Tortue", "Olympus", "Uncommon", "Reptile" },
+	{ "Minotaur", "Minotaure", "Olympus", "Epic", "Fantasy" },
+	{ "Hydra", "Hydre", "Olympus", "Legendary", "Fantasy" },
+	-- Ile 10 : Jardin (8)
+	{ "Ant", "Fourmi", "Garden", "Common", "Insect" },
+	{ "Grasshopper", "Sauterelle", "Garden", "Common", "Insect" },
+	{ "Spider", "Araignée", "Garden", "Uncommon", "Insect" },
+	{ "Woodlouse", "Cloporte", "Garden", "Common", "Insect" },
+	{ "Dragonfly", "Libellule", "Garden", "Uncommon", "Insect" },
+	{ "Beetle", "Scarabée", "Garden", "Uncommon", "Insect" },
+	{ "Centipede", "Mille-pattes", "Garden", "Rare", "Insect" },
+	{ "Butterfly", "Papillon", "Garden", "Rare", "Insect" },
+	-- Ile 11 : Grande Muraille (8)
+	{ "Horse", "Cheval", "GreatWall", "Common", "Herbivore" },
+	{ "Monkey", "Singe", "GreatWall", "Common", "Primate" },
+	{ "ChineseDragon", "Dragon chinois", "GreatWall", "Legendary", "Fantasy" },
+	{ "Panda", "Panda", "GreatWall", "Rare", "Herbivore" },
+	{ "Crane", "Grue", "GreatWall", "Uncommon", "Flying" },
+	{ "Pangolin", "Pangolin", "GreatWall", "Uncommon", "Herbivore" },
+	{ "Rooster", "Coq", "GreatWall", "Common", "Flying" },
+	{ "Kirin", "Kirin", "GreatWall", "Epic", "Fantasy" },
 }
 
 ZooData.Species = {}

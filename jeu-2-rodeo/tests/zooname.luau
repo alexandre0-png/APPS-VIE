@@ -260,6 +260,24 @@ do
 	end
 end
 
+-- Faux positifs acceptes (liste blanche / expression "mer de") ET contournements toujours refuses
+do
+	check("Mer de glace accepte", valid("Mer de glace"))
+	check("Mer des dunes accepte", valid("Mer des dunes") and valid("MER DES DUNES") and valid("Mer-de-glace"))
+	check("Scunthorpe accepte", valid("Scunthorpe") and valid("SCUNTHORPE zoo"))
+	check("Bananazi accepte", valid("Bananazi"))
+	check("merde toujours refuse", reason("merde") == "name_banned" and reason("m e r d e") == "name_banned")
+	check("fuuuck et n a z i toujours refuses", reason("fuuuck") == "name_banned" and reason("n a z i") == "name_banned")
+	check("mer de seul refuse", reason("mer de") == "name_banned" and reason("mer des") == "name_banned")
+	check("mer de + mot court refuse", reason("mer de x") == "name_banned")
+	check("mer de + insulte refuse", reason("mer de merde") == "name_banned" and reason("mer de nazi") == "name_banned" and reason("mer de con") == "name_banned")
+	check("mot interdit cache dans une expression refuse", reason("mer de glace merde") == "name_banned")
+	check("mot legitime ne masque pas un mot colle", reason("Scunthorpes") == "name_banned" and reason("xscunthorpe") == "name_banned")
+	check("insulte coupee par un mot legitime refusee", reason("na Scunthorpe zi") == "name_banned")
+	check("nazi toujours refuse", reason("nazi") == "name_banned" and reason("Bananazi nazi") == "name_banned")
+	check("cunt refuse hors liste blanche", reason("cunt") == "name_banned")
+end
+
 print(("zooname : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then
 	process.exit(1)

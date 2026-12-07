@@ -3,6 +3,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Debris = game:GetService("Debris")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
@@ -74,6 +75,7 @@ local function playSound(name)
 	sound.SoundId = "rbxassetid://" .. tostring(id)
 	sound.Volume = 0.6
 	sound.Parent = SoundService
+	Debris:AddItem(sound, 10) -- filet de securite : un son qui ne charge pas ne fuit pas
 	sound.Ended:Connect(function()
 		sound:Destroy()
 	end)
@@ -199,14 +201,19 @@ local bossButton = createButton(
 -- OFFRE DE REVIVE (produit Robux) : apparait a chaque defaite, sans limite ; l'achat est valide par le serveur (recu).
 local reviveFrame = Instance.new("Frame")
 reviveFrame.Name = "ReviveOffer"
-reviveFrame.Position = UDim2.new(0.3, 0, 0.28, 0)
-reviveFrame.Size = UDim2.new(0.4, 0, 0.36, 0)
+reviveFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+reviveFrame.Position = UDim2.new(0.5, 0, 0.45, 0)
+reviveFrame.Size = UDim2.new(0.5, 0, 0.4, 0)
 reviveFrame.BackgroundColor3 = rgb(Theme.Palette.Outline)
 reviveFrame.BackgroundTransparency = 0.1
 reviveFrame.Visible = false
 reviveFrame.ZIndex = 20
 reviveFrame.Parent = gui
 round(reviveFrame, 16)
+-- petit ecran : largeur et hauteur minimales pour garder texte et boutons lisibles et faciles a toucher
+local reviveLimit = Instance.new("UISizeConstraint")
+reviveLimit.MinSize = Vector2.new(260, 190)
+reviveLimit.Parent = reviveFrame
 local reviveTitle = createLabel("ReviveTitle", "PERDU !", UDim2.new(0.05, 0, 0.05, 0), UDim2.new(0.9, 0, 0.28, 0))
 local reviveBuy = createButton("ReviveBuy", "REVIVRE", UDim2.new(0.05, 0, 0.38, 0), UDim2.new(0.9, 0, 0.32, 0))
 local reviveSkip = createButton(
@@ -219,7 +226,10 @@ local reviveSkip = createButton(
 for _, obj in ipairs({ reviveTitle, reviveBuy, reviveSkip }) do
 	obj.Parent = reviveFrame
 	obj.ZIndex = 21
+	obj.TextWrapped = true
 end
+reviveBuy.Active = true
+reviveSkip.Active = true
 local reviveProductId, reviveToken = nil, 0
 
 local function hideReviveOffer()
@@ -229,7 +239,8 @@ end
 
 local function showReviveOffer(info)
 	reviveProductId = info.ProductId
-	reviveBuy.Text = info.Price and string.format("REVIVRE : %d R$", info.Price) or "REVIVRE"
+	reviveBuy.Text = (type(info.Price) == "number" and info.Price > 0) and string.format("REVIVRE : %d R$", info.Price)
+		or "REVIVRE"
 	reviveFrame.Visible = true
 	reviveToken += 1
 	local token = reviveToken
@@ -311,6 +322,14 @@ for i = 1, GameConfig.LaneCount do
 	laneCells[i] = cell
 end
 local laneInfo = nil -- { Lanes = ensemble, T0, Time, Charging }
+-- Retour a l'etat normal du bandeau : sans cela, les cases restent blanches/rouges apres la charge.
+local function clearLanes()
+	laneInfo = nil
+	laneStrip.Visible = false
+	for _, cell in ipairs(laneCells) do
+		cell.BackgroundColor3 = Color3.fromRGB(60, 170, 70)
+	end
+end
 -- Ligne d'etat du combat de boss : phase, coeurs du joueur, vie du boss, epreuve de monture demandee.
 local bossInfo = createLabel("BossInfo", "", UDim2.new(0.2, 0, 0.17, 0), UDim2.new(0.6, 0, 0.05, 0))
 bossInfo.Visible = false
@@ -514,6 +533,45 @@ mapCamera.FieldOfView = 40
 mapCamera.CFrame = CFrame.lookAt(Vector3.new(0, 110, 0.5), Vector3.new(0, 0, 0))
 mapCamera.Parent = mapView
 mapView.CurrentCamera = mapCamera
+-- Calque des marqueurs : un ViewportFrame ne rend que les BaseParts/Models (pas les BillboardGui) ;
+-- les numeros de noeuds sont donc des TextLabel superposes a la vue, projetes a la main depuis mapCamera.
+local mapOverlay = Instance.new("Frame")
+mapOverlay.Name = "MapOverlay"
+mapOverlay.Position = mapView.Position
+mapOverlay.Size = mapView.Size
+mapOverlay.BackgroundTransparency = 1
+mapOverlay.ClipsDescendants = true
+mapOverlay.ZIndex = mapView.ZIndex + 5
+mapOverlay.Visible = false
+mapOverlay.Parent = panel
+local mapMarkers = {} -- { { Label, Anchor } } : reconstruit a chaque rendu de la carte
+
+-- Place chaque marqueur sur la vue (equivalent de WorldToViewportPoint, mais avec la taille reelle du ViewportFrame :
+-- la ViewportSize d'une camera de ViewportFrame n'est pas fiable). Masque si l'ancre est derriere la camera.
+local function updateMapMarkers()
+	local size = mapView.AbsoluteSize
+	if size.X <= 0 or size.Y <= 0 then
+		return
+	end
+	local tanHalf = math.tan(math.rad(mapCamera.FieldOfView) / 2)
+	local aspect = size.X / size.Y
+	for _, marker in ipairs(mapMarkers) do
+		local rel = mapCamera.CFrame:PointToObjectSpace(marker.Anchor)
+		local depth = -rel.Z
+		local label = marker.Label
+		if depth <= 0.01 then
+			label.Visible = false
+		else
+			local x = rel.X / (depth * tanHalf * aspect)
+			local y = rel.Y / (depth * tanHalf)
+			label.Position = UDim2.new(0.5 + x / 2, 0, 0.5 - y / 2, 0)
+			label.Visible = math.abs(x) <= 1.1 and math.abs(y) <= 1.1
+		end
+	end
+end
+mapCamera:GetPropertyChangedSignal("CFrame"):Connect(updateMapMarkers)
+mapCamera:GetPropertyChangedSignal("FieldOfView"):Connect(updateMapMarkers)
+mapView:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateMapMarkers)
 local mapInfo = Instance.new("TextLabel")
 mapInfo.Name = "MapInfo"
 mapInfo.Position = UDim2.new(0.02, 0, 0.84, 0)
@@ -720,6 +778,7 @@ local function renderMap()
 	local showMap = panelMode == "map" and template ~= nil
 	list.Visible = not showMap
 	mapView.Visible = showMap
+	mapOverlay.Visible = showMap
 	mapInfo.Visible = showMap
 	if not showMap then
 		return false
@@ -728,44 +787,32 @@ local function renderMap()
 		mapModel = template:Clone()
 		mapModel.Parent = mapView
 	end
-	for _, child in ipairs(mapModel:GetChildren()) do
-		if child.Name == "NodeMarker" then
-			child:Destroy()
-		end
-	end
+	mapOverlay:ClearAllChildren()
+	table.clear(mapMarkers)
 	local current = nil
 	for i, node in ipairs(lastProgress and lastProgress.Map or {}) do
 		local pos = MAP_NODES[i]
 		if pos then
-			local anchor = Instance.new("Part")
-			anchor.Name = "NodeMarker"
-			anchor.Anchored = true
-			anchor.CanCollide = false
-			anchor.CanQuery = false
-			anchor.CanTouch = false
-			anchor.Transparency = 1
-			anchor.Size = Vector3.new(1, 1, 1)
-			anchor.CFrame = CFrame.new(pos[1], 2, -pos[2])
-			anchor.Parent = mapModel
-			local billboard = Instance.new("BillboardGui")
-			billboard.Size = UDim2.new(0, 56, 0, 56)
-			billboard.AlwaysOnTop = true
-			billboard.Adornee = anchor
-			billboard.Parent = anchor
 			local badge = Instance.new("TextLabel")
-			badge.Size = UDim2.new(1, 0, 1, 0)
+			badge.Name = "NodeMarker"
+			badge.AnchorPoint = Vector2.new(0.5, 0.5)
+			badge.Size = UDim2.new(0, 56, 0, 56)
 			badge.BackgroundColor3 = STATE_COLOR[node.State] or STATE_COLOR.locked
 			badge.TextColor3 = Color3.new(1, 1, 1)
 			badge.Text = tostring(node.Id)
 			badge.TextScaled = true
+			badge.ZIndex = mapOverlay.ZIndex + 1
 			styleText(badge)
-			badge.Parent = billboard
+			badge.Visible = false
+			badge.Parent = mapOverlay
 			round(badge, 28)
+			table.insert(mapMarkers, { Label = badge, Anchor = Vector3.new(pos[1], 2, -pos[2]) })
 		end
 		if node.State == "current" then
 			current = node
 		end
 	end
+	updateMapMarkers()
 	if current then
 		local parts = {}
 		for _, o in ipairs(current.Objectives or {}) do
@@ -1283,8 +1330,7 @@ local function onRunEnded(data)
 	bossInfo.Visible = false
 	bossState.Trial = nil
 	active = false
-	laneInfo = nil
-	laneStrip.Visible = false
+	clearLanes()
 	holding = false
 	fx:End()
 	fovTarget = 70
@@ -1450,6 +1496,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		questShown = false
 		questBoard.Visible = false
 		endScreen.Visible = false
+		hideReviveOffer() -- une offre restee ouverte ne doit pas survivre au depart d'une nouvelle course
 		closePanel()
 		zooButton.Visible = false
 		missionsButton.Visible = false
@@ -1536,6 +1583,14 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 	elseif action == "Revived" then
 		hideReviveOffer()
 		playSound("Capture")
+		fx:End()
+		fovTarget = 70
+		targetLabel.Visible = false
+		tameBar.Visible = false
+		setAnger(0)
+		if data.Coins then
+			setCoins(data.Coins)
+		end
 		messageLabel.Text = "RÉAPPARITION ! (" .. tostring(data.Remaining or 0) .. " restante(s))"
 	elseif action == "TrackZone" then
 		messageLabel.Text = "ZONE : " .. string.upper(tostring(data.Name or ""))
@@ -1571,12 +1626,18 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		elseif data.Phase == "Charge" then
 			if laneInfo then
 				laneInfo.Charging = true
+				-- fin de la charge : retour au vert apres un court delai ; le jeton evite d'ecraser un nouvel evenement
+				local info = laneInfo
+				task.delay(0.9, function()
+					if laneInfo == info then
+						clearLanes()
+					end
+				end)
 			end
 			playSound("BossCharge")
 			messageLabel.Text = "ÉCRASEMENT !"
 		elseif data.Phase == "Trial" then
-			laneInfo = nil
-			laneStrip.Visible = false
+			clearLanes()
 			bossState.Trial = data
 			renderBossInfo()
 			messageLabel.Text = string.format("ÉPREUVE : SAUTE-LASSO SUR UN ANIMAL %s !", tostring(data.NeedLabel or data.Need))
@@ -1591,14 +1652,12 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			bossState.Hearts = data.Hearts or 0
 			renderBossInfo()
 		elseif data.Phase == "PhaseBreak" then
-			laneInfo = nil
-			laneStrip.Visible = false
+			clearLanes()
 			bossState.Trial = nil
 			renderBossInfo()
 			messageLabel.Text = "LE LION RUGIT… CHOISIS TA MONTURE !"
 		elseif data.Phase == "Defeated" then
-			laneInfo = nil
-			laneStrip.Visible = false
+			clearLanes()
 			bossInfo.Visible = false
 			playSound("BossDefeated")
 			setCoins(data.Coins)

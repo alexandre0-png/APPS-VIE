@@ -43,10 +43,13 @@ function Objectives.stars(have: number, target: number?): number
 end
 
 -- Nombre d'explorations qui satisfont un objectif par exploration.
--- state.RunMax (etat latent, savane) : meilleur resultat par exploration ; ne vaut que pour une cible de 1.
+-- state.Runs (historique, une entree par exploration) fait foi quand il n'est pas vide : il permet les cibles > 1.
+-- Sinon state.RunMax (etat latent du profil : MEILLEUR resultat par exploration, champs DistinctAnimals, Distance,
+-- Swaps ; Survival et DistinctSpecies seulement si le profil les fournit) : il ne vaut que pour une cible de 1,
+-- d'ou le plafonnement des cibles dans ProgressionTables (CapRunTargetsToLatentState).
 local function matchingRuns(objective, state)
 	local field = Objectives.PER_RUN[objective.Kind]
-	if state.RunMax ~= nil and objective.Kind ~= "CleanRuns" then
+	if (state.Runs == nil or #state.Runs == 0) and state.RunMax ~= nil and objective.Kind ~= "CleanRuns" then
 		local key = field
 		return ((state.RunMax[key] or 0) >= (objective.Min or 0)) and 1 or 0
 	end

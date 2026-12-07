@@ -86,7 +86,7 @@ local writer = {
 	end,
 }
 
--- Game Pass « Double pièces du zoo » : possession verifiee par le serveur (jamais par le client). Sans identifiant ou en cas d'erreur : non.
+-- Game Pass « Double pièces du zoo » : possession verifiee par le serveur (jamais par le client). Sans identifiant : non. Apres 3 echecs : nil (inconnu : l'appelant ne retire rien).
 local function ownsDoubleZoo(player)
 	local product = ShopCatalog.byKey("DoubleZoo")
 	if product == nil or product.Id == nil then
@@ -101,10 +101,10 @@ local function ownsDoubleZoo(player)
 		end
 		task.wait(attempt) -- reessai avec delai croissant
 	end
-	return false
+	return nil
 end
 
--- Achat du Game Pass en jeu : le bonus s'applique tout de suite (possession reverifiee par le serveur).
+-- Achat du Game Pass en jeu : le bonus s'applique tout de suite (UserOwnsGamePassAsync est mis en cache : on ne relit pas).
 do
 	local ok, Market = pcall(function()
 		return game:GetService("MarketplaceService")
@@ -114,7 +114,7 @@ do
 			local product = ShopCatalog.byKey("DoubleZoo")
 			local rec = records[player]
 			if wasPurchased and rec and product and passId == product.Id then
-				rec.DoubleZoo = ownsDoubleZoo(player)
+				rec.DoubleZoo = true
 			end
 		end)
 	end
@@ -196,7 +196,10 @@ function ZooService.attach(player)
 		return false
 	end
 	task.spawn(function()
-		rec.DoubleZoo = ownsDoubleZoo(player) -- verification en arriere-plan : ne retarde pas le chargement du zoo
+		local owns = ownsDoubleZoo(player) -- verification en arriere-plan : ne retarde pas le chargement du zoo
+		if owns ~= nil and not rec.DoubleZoo then
+			rec.DoubleZoo = owns -- un achat survenu pendant la verification n'est jamais efface
+		end
 	end)
 	rec.Loading = false
 	rec.Dirty = true

@@ -233,7 +233,7 @@ check(
 	end)()
 )
 
--- taille de sauvegarde raisonnable (75 especes, plan plein, 30 jours d'historique)
+-- taille de sauvegarde raisonnable (104 especes, plan plein, 30 jours d'historique)
 local big = ZooState.new(T0)
 for _, sp in ipairs(ZooData.Species) do
 	Habitats.unlock(big, sp.Id)
@@ -271,13 +271,13 @@ size(ZooSave.serialize(big))
 check("sauvegarde pleine bien sous la limite DataStore (4 Mo)", text < 400000)
 local bigBack = ZooSave.deserialize(ZooSave.serialize(big), T0)
 check(
-	"75 habitats et 75 enclos retrouves",
+	"104 habitats et 104 enclos retrouves",
 	(function()
 		local n = 0
 		for _ in pairs(bigBack.habitats) do
 			n += 1
 		end
-		return n == 75 and Layout.accessibility(bigBack) == 1
+		return n == #ZooData.Species and Layout.accessibility(bigBack) == 1
 	end)()
 )
 

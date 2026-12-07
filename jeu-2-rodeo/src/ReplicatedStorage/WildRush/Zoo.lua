@@ -12,7 +12,7 @@ Zoo.CONFIG = {
 		Buffalo = "Common",
 		Zebra = "Common",
 		Elephant = "Rare",
-		Giraffe = "Rare",
+		Giraffe = "Uncommon",
 		Gorilla = "Common",
 		Crocodile = "Common",
 		Tiger = "Rare",
@@ -20,12 +20,13 @@ Zoo.CONFIG = {
 	},
 	MaxLevel = 3,
 	-- Revenu de base (pièces/minute au niveau 1) selon la rareté.
-	BaseIncomePerMinute = { Common = 6, Rare = 15 },
+	BaseIncomePerMinute = { Common = 6, Uncommon = 9, Rare = 15 }, -- Uncommon : meme valeur que Habitats.BaseIncome
 	-- Multiplicateur de revenu par niveau.
 	LevelMultiplier = { 1, 2.2, 4 },
 	-- Coût pour atteindre le niveau N (le niveau 1 est offert à la capture), par rareté.
 	UpgradeCost = {
 		Common = { [2] = 200, [3] = 700 },
+		Uncommon = { [2] = 300, [3] = 1000 },
 		Rare = { [2] = 450, [3] = 1500 },
 	},
 	-- Plafonds : une espèce ne dépasse jamais ce revenu/min, et le stock d'un habitat est limité (minutes de revenu).

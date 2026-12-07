@@ -218,7 +218,7 @@ function Habitats.addDecor(state, id, decoId)
 	return true, nil
 end
 
--- Retire une decoration (retour a l'inventaire, jamais perdue).
+-- Retire une decoration (retour a l'inventaire, jamais perdue : refuse si l'inventaire est plein).
 function Habitats.removeDecor(state, id, index)
 	local h = state.habitats[id]
 	if h == nil then
@@ -227,8 +227,12 @@ function Habitats.removeDecor(state, id, index)
 	if not ZooState.isNumber(index) or index < 1 or index > #h.decor or index ~= math.floor(index) then
 		return false, "bad_index"
 	end
-	local decoId = table.remove(h.decor, index)
-	state.inventory[decoId] = math.min((state.inventory[decoId] or 0) + 1, ZooState.MAX_COUNT)
+	local decoId = h.decor[index]
+	if (state.inventory[decoId] or 0) >= ZooState.MAX_COUNT then
+		return false, "inventory_full" -- le retrait ferait perdre la decoration : on refuse et l'enclos est inchange
+	end
+	table.remove(h.decor, index)
+	state.inventory[decoId] = (state.inventory[decoId] or 0) + 1
 	-- le style actif doit rester un style present dans l'enclos : sinon retour au dernier style restant (ou safari)
 	if not Habitats.styleAvailable(state, id, h.style) then
 		local last = h.decor[#h.decor] and ZooData.DecorationById[h.decor[#h.decor]]

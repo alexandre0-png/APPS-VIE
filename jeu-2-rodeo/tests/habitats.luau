@@ -16,9 +16,9 @@ local function check(name: string, cond: boolean)
 end
 
 -- DONNEES -----------------------------------------------------------------------------------------------------
-check("75 especes", #ZooData.Species == 75)
+check("104 especes", #ZooData.Species == 104)
 local expected =
-	{ Savanna = 10, Jungle = 10, Mountain = 9, Outback = 7, Polar = 9, Jurassic = 10, Fantasy = 10, Ocean = 10 }
+	{ Savanna = 10, Jungle = 10, Glacier = 9, Outback = 9, Polar = 10, Jurassic = 12, Fantasy = 10, Ocean = 14, Olympus = 4, Garden = 8, GreatWall = 8 }
 for island, n in pairs(expected) do
 	check(island .. " : " .. n .. " especes", #ZooData.SpeciesByIsland[island] == n)
 end
@@ -222,6 +222,16 @@ check(
 	"retirer index invalide refuse",
 	Habitats.removeDecor(dd, "Lion", 5) == false and Habitats.removeDecor(dd, "Lion", 0 / 0) == false
 )
+-- inventaire plein : le retrait est refuse, la decoration n'est pas perdue
+do
+	local full = ZooState.new(0)
+	Habitats.unlock(full, "Lion")
+	full.inventory.tree_acacia = 1
+	Habitats.addDecor(full, "Lion", "tree_acacia")
+	full.inventory.tree_acacia = ZooState.MAX_COUNT
+	local ok, why = Habitats.removeDecor(full, "Lion", 1)
+	check("retrait refuse si inventaire plein, decoration conservee", ok == false and why == "inventory_full" and #full.habitats.Lion.decor == 1 and full.inventory.tree_acacia == ZooState.MAX_COUNT)
+end
 dd.inventory.tree_acacia = 100
 local filled = 0
 for _ = 1, 30 do
@@ -234,6 +244,15 @@ check("capacite de decor plafonnee", filled == ZooData.MaxDecorPerHabitat)
 -- VARIANTES REGROUPEES DANS L'ENCLOS ------------------------------------------------------------------
 local g = Habitats.groupVariants({ "Buffalo_Base", "Buffalo_Dore", "Lion_Noir", "Inconnu_X", 5 })
 check("variantes regroupees par espece (un enclos par espece)", #g.Buffalo == 2 and #g.Lion == 1 and g.Inconnu == nil)
+
+-- Zoo.lua : Giraffe alignee sur Catalog / ZooData
+do
+	local Zoo = require("../src/ReplicatedStorage/WildRush/Zoo")
+	check("Zoo.CONFIG.Giraffe = rarete du Catalog (Uncommon)", Zoo.CONFIG.Species.Giraffe == "Uncommon" and Zoo.incomePerMinute("Giraffe", 1) > 0 and Zoo.nextUpgradeCost("Giraffe", 1) ~= nil)
+	for id, rarity in pairs(Zoo.CONFIG.Species) do
+		check("Zoo.CONFIG " .. id .. " : meme rarete que ZooData", ZooData.SpeciesById[id].Class == rarity)
+	end
+end
 
 print(("habitats : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then

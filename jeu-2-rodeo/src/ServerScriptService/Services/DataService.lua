@@ -12,6 +12,7 @@ local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Profile = require(WildRush:WaitForChild("Profile"))
 local SaveRetry = require(WildRush:WaitForChild("SaveRetry"))
 local SaveMerge = require(WildRush:WaitForChild("SaveMerge"))
+local SessionLock = require(WildRush:WaitForChild("SessionLock"))
 local TestUnlock = require(WildRush:WaitForChild("TestUnlock"))
 local Dex = require(WildRush:WaitForChild("Dex"))
 local Variants = require(WildRush:WaitForChild("Variants"))
@@ -38,6 +39,41 @@ do
 	if not ok then
 		storeError = tostring(err)
 		warn("[WildRush] DataStore indisponible :", storeError)
+	end
+end
+
+-- Verrou de session (MemoryStore) : un joueur n'est actif que sur un serveur a la fois (anti double depense).
+-- Si MemoryStore est indisponible on ne bloque jamais le joueur : la fusion par delta protege deja les soldes.
+local lock = nil
+do
+	local ok, err = pcall(function()
+		local map = game:GetService("MemoryStoreService"):GetHashMap("WildRush_SessionLock_V1")
+		local adapter = {
+			update = function(_, key, transform, ttl)
+				return map:UpdateAsync(key, transform, ttl)
+			end,
+			get = function(_, key)
+				return map:GetAsync(key)
+			end,
+			remove = function(_, key)
+				map:RemoveAsync(key)
+			end,
+		}
+		lock = SessionLock.new(adapter, game.JobId, { now = os.time, wait = task.wait })
+	end)
+	if not ok then
+		warn("[WildRush] MemoryStore indisponible, verrou de session desactive :", tostring(err))
+	end
+end
+
+-- Libere le verrou de ce joueur (une seule fois) ; sans effet si le verrou n'etait pas pris par ce serveur.
+local function releaseLock(userId, profile)
+	if lock and profile and profile.LockHeld then
+		profile.LockHeld = false
+		local ok = lock:release(tostring(userId))
+		if not ok then
+			warn("[WildRush] liberation du verrou de session impossible (il expirera seul)")
+		end
 	end
 end
 
@@ -87,6 +123,9 @@ local writer = {
 
 -- Charge le profil (bloquant : a appeler dans un thread). Retourne le profil de session.
 function DataService.load(player)
+	if player.Parent ~= Players then
+		return nil -- deja parti : on ne cree pas de profil orphelin
+	end
 	local profile =
 		{ Data = Profile.default(), Status = "new", Loaded = false, Failed = false, Dirty = false, Saving = false }
 	profiles[player] = profile
@@ -98,8 +137,33 @@ function DataService.load(player)
 	end
 
 	local key = keyFor(player.UserId)
+	local userId = player.UserId
+	if lock then
+		local status, info = lock:acquire(tostring(userId))
+		if status == "ok" then
+			profile.LockHeld = true
+			if profiles[player] ~= profile then
+				releaseLock(userId, profile) -- parti pendant l'attente
+				return profile
+			end
+		elseif status == "busy" then
+			-- un autre serveur garde ce joueur actif : jamais de profil jouable ici (pas de double depense)
+			profile.Failed, profile.Reason = true, "session active sur un autre serveur"
+			profile.Loaded = true
+			warn(("[WildRush] %s deja actif sur le serveur %s : deconnexion"):format(player.Name, tostring(info)))
+			task.spawn(function()
+				pcall(function()
+					player:Kick("Ton compte est deja connecte sur un autre serveur. Reessaie dans quelques secondes.")
+				end)
+			end)
+			return profile
+		else
+			warn("[WildRush] verrou de session indisponible (" .. tostring(info) .. ") : on continue sans verrou")
+		end
+	end
 	local result = SaveRetry.load(readerFor(store), key, retryOptions())
 	if not profiles[player] then
+		releaseLock(userId, profile)
 		return profile -- le joueur est parti pendant le chargement
 	end
 
@@ -121,6 +185,7 @@ function DataService.load(player)
 		-- Nouveau joueur en V2 : reprise eventuelle du profil V1 (lecture seule, jamais modifie).
 		local legacy = SaveRetry.load(readerFor(legacyStore), key, retryOptions())
 		if not profiles[player] then
+			releaseLock(userId, profile)
 			return profile
 		end
 		if legacy.status == "failed" then
@@ -223,17 +288,24 @@ function DataService.flush(player)
 	DataService.save(player)
 end
 
+-- Appele apres le flush final : libere le verrou de session puis oublie le profil.
 function DataService.release(player)
+	local p = profiles[player]
 	profiles[player] = nil
+	if p and p.LockHeld then
+		local userId = player.UserId
+		task.spawn(releaseLock, userId, p)
+	end
 end
 
 -- Sauvegarde de tous les joueurs en parallele (BindToClose), bornee dans le temps.
 function DataService.flushAll()
 	local pending = 0
-	for player in pairs(profiles) do
+	for player, p in pairs(profiles) do
 		pending += 1
 		task.spawn(function()
 			DataService.flush(player)
+			releaseLock(player.UserId, p)
 			pending -= 1
 		end)
 	end
@@ -242,6 +314,27 @@ function DataService.flushAll()
 		task.wait(0.1)
 	end
 end
+
+-- Rafraichissement des verrous de session tant que le joueur est present.
+task.spawn(function()
+	while true do
+		task.wait(SessionLock.REFRESH_INTERVAL)
+		if lock then
+			for player, p in pairs(profiles) do
+				if p.LockHeld and player.Parent == Players then
+					task.spawn(function()
+						local status, info = lock:refresh(tostring(player.UserId))
+						if status == "lost" then
+							warn(("[WildRush] verrou de %s pris par le serveur %s"):format(player.Name, tostring(info)))
+						elseif status == "error" then
+							warn("[WildRush] rafraichissement du verrou impossible :", tostring(info))
+						end
+					end)
+				end
+			end
+		end
+	end
+end)
 
 -- Sauvegarde periodique des profils modifies.
 task.spawn(function()

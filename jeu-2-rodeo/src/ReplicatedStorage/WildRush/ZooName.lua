@@ -45,6 +45,19 @@ ZooName.BANNED_WHOLE = {
 	"pedo",
 }
 
+-- Mots entiers legitimes qui contiennent une sous-chaine interdite (probleme de Scunthorpe). Appliquee AVANT le
+-- compactage : le mot est retire du texte analyse. Mots entiers seulement ("scunthorpes" ou "xscunthorpe" restent refuses).
+ZooName.ALLOWED_WORDS = {
+	scunthorpe = true,
+	bananazi = true,
+	bananazis = true,
+}
+
+-- Expression "mer de/des <mot>" (Mer de glace, Mer des dunes) : "mer de" contient "merde" une fois compacte.
+-- Autorisee seulement suivie d'un mot d'au moins 3 lettres, lui-meme controle ; "mer de" seul, "merde", "m e r d e" restent refuses.
+local MER_NEXT = { de = true, des = true }
+local MER_MIN_NEXT = 3
+
 local ACCENTS = {
 	["à"] = "a",
 	["á"] = "a",
@@ -170,7 +183,24 @@ function ZooName.validate(name): (boolean, string?)
 		end
 	end
 	-- mots longs : sur le texte compact (sans separateurs, lettres repetees reduites) pour battre "n a z i" et "fuuuck"
-	local compact = string.gsub(folded, "[^a-z]", "")
+	-- Avant le compactage : retrait des mots legitimes et des expressions "mer de/des <mot>" (le reste est controle).
+	local words = {}
+	for word in string.gmatch(folded, "[a-z]+") do
+		table.insert(words, word)
+	end
+	local kept, i = {}, 1
+	while i <= #words do
+		local w = words[i]
+		if ZooName.ALLOWED_WORDS[w] then
+			i += 1
+		elseif (w == "mer" or w == "mers") and MER_NEXT[words[i + 1] or ""] and #(words[i + 2] or "") >= MER_MIN_NEXT then
+			i += 2
+		else
+			table.insert(kept, w)
+			i += 1
+		end
+	end
+	local compact = table.concat(kept)
 	local squeezed = {}
 	for i = 1, #compact do
 		local ch = string.sub(compact, i, i)

@@ -123,15 +123,59 @@ function FlightFX:Burst(pos)
 	end
 end
 
+-- Cache des modeles de la piste du joueur : rempli une fois par GetDescendants, puis tenu a jour par
+-- DescendantAdded / DescendantRemoving (les segments recycles retirent et remettent leurs modeles).
+-- Evite de parcourir toute la piste 12 fois par seconde ; les cibles trouvees restent les memes.
+local function disconnectCache(self)
+	local cache = self.TargetCache
+	if cache then
+		for _, conn in ipairs(cache.Conns) do
+			conn:Disconnect()
+		end
+		self.TargetCache = nil
+	end
+end
+
+local function trackModels(self, mine)
+	local cache = self.TargetCache
+	if cache and cache.Root == mine then
+		return cache.Models
+	end
+	disconnectCache(self)
+	if not mine then
+		return nil
+	end
+	local models = {}
+	for _, inst in ipairs(mine:GetDescendants()) do
+		if inst.ClassName == "Model" then
+			models[inst] = true
+		end
+	end
+	local conns = {
+		mine.DescendantAdded:Connect(function(inst)
+			if inst.ClassName == "Model" then
+				models[inst] = true
+			end
+		end),
+		mine.DescendantRemoving:Connect(function(inst)
+			models[inst] = nil
+		end),
+	}
+	self.TargetCache = { Root = mine, Models = models, Conns = conns }
+	return models
+end
+
 -- Cherche les animaux sauvages vivants de la piste du joueur dans le cercle ; surligne, le plus proche en vert.
 function FlightFX:RefreshTargets(center)
 	local tracks = workspace:FindFirstChild("WildRushWorld")
 	tracks = tracks and tracks:FindFirstChild("Tracks")
 	local mine = tracks and tracks:FindFirstChild(tostring(self.Player.UserId))
 	local inside, best, bestDist = {}, nil, math.huge
-	if mine then
-		for _, model in ipairs(mine:GetDescendants()) do
-			if model.ClassName == "Model" and model:GetAttribute("AnimalName") and model.Name ~= "Runaway" then
+	local models = trackModels(self, mine)
+	if models then
+		for model in pairs(models) do
+			-- l'attribut est relu a chaque scan : il peut etre pose apres l'ajout du modele
+			if model:GetAttribute("AnimalName") and model.Name ~= "Runaway" then
 				local p = model:GetPivot().Position
 				local d = math.sqrt((p.X - center.X) ^ 2 + (p.Z - center.Z) ^ 2)
 				if d <= self.Radius and d > 4 then
@@ -246,6 +290,7 @@ function FlightFX:Update(root)
 end
 
 function FlightFX:Destroy()
+	disconnectCache(self)
 	self.Folder:Destroy()
 end
 

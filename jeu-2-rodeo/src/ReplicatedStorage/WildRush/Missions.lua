@@ -82,6 +82,7 @@ local CONFIG = {
 			id = "p_boss",
 			kind = "permanent",
 			event = "boss",
+			boss = "LionAncestral", -- filtre optionnel sur l'identifiant du boss (LionBoss.BOSSES)
 			target = 1,
 			reward = { coins = 300, gems = 2 },
 			label = "Vaincre le Lion ancestral",
@@ -170,6 +171,11 @@ local function matches(def: any, event: any): boolean
 	if def.event ~= event.type then
 		return false
 	end
+	-- filtre boss : un evenement qui porte un identifiant de boss different ne valide pas la mission.
+	-- Sans champ boss dans l'evenement (ancien serveur), le comportement historique est conserve.
+	if def.boss ~= nil and event.boss ~= nil and event.boss ~= def.boss then
+		return false
+	end
 	if def.filter then
 		for k, v in def.filter do
 			if event[k] ~= v then
@@ -181,6 +187,7 @@ local function matches(def: any, event: any): boolean
 end
 
 -- event = { type = "capture", amount = 1 (optionnel, défaut 1), animal = "Tiger", rarity = "Rare" }
+-- Evenement boss : { type = "boss", boss = "LionAncestral" } (boss optionnel).
 -- Renvoie la liste des ids de missions nouvellement terminées.
 function Missions.applyEvent(state: State, event: any, now: number): { string }
 	Missions.rollover(state, now)

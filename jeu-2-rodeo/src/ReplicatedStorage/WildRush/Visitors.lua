@@ -160,7 +160,14 @@ function Visitors.visit(state, visitor, ctx, rng)
 		end
 	end
 	-- boutiques
-	for shopId, count in pairs(ctx.shops) do
+	-- cles triees : l'ordre de consommation du RNG ne depend pas de l'ordre de pairs()
+	local shopIds = {}
+	for shopId in pairs(ctx.shops) do
+		table.insert(shopIds, shopId)
+	end
+	table.sort(shopIds)
+	for _, shopId in ipairs(shopIds) do
+		local count = ctx.shops[shopId]
 		local shop = ZooData.Shops[shopId]
 		if shop and count > 0 and budget >= shop.Spend then
 			local p = ZooState.clamp(shop.Rate * vt.ShopAffinity * (1 + 0.1 * (count - 1)), 0, 0.95)

@@ -143,8 +143,31 @@ TracksFolder.Parent = World
 local runs = {} -- [player] = run
 -- Game Passes possedes (verifies a la connexion) -> multiplicateurs ; restaures a chaque connexion.
 local passesOf = {}
+local ownedKeysOf = {} -- [player] = { [cle] = true } : ensemble courant, modifie en place (un achat pendant une relecture n'est pas perdu)
+local function applyPasses(player)
+	local owned = ownedKeysOf[player]
+	if not owned or player.Parent ~= Players then
+		return
+	end
+	passesOf[player] = Entitlements.fromOwned(owned)
+	local keys = {}
+	for key in pairs(owned) do
+		table.insert(keys, key)
+	end
+	Progress.setOwnedPasses(player, keys)
+end
+
+-- Relit la possession. Part de l'ensemble precedent : une cle n'est retiree que sur reponse reussie ET non possedee
+-- (une erreur transitoire de MarketplaceService ne retire jamais un pass).
 local function refreshPasses(player)
-	local owned = {}
+	if player.Parent ~= Players then
+		return
+	end
+	local owned = ownedKeysOf[player]
+	if not owned then
+		owned = {}
+		ownedKeysOf[player] = owned
+	end
 	local okMarket, MS = pcall(function()
 		return game:GetService("MarketplaceService")
 	end)
@@ -156,16 +179,17 @@ local function refreshPasses(player)
 				end)
 				if ok and has then
 					owned[product.Key] = true
+				elseif ok and not has and ownedKeysOf[player] == owned then
+					owned[product.Key] = nil
+				end
+				if player.Parent ~= Players then
+					ownedKeysOf[player] = nil -- parti pendant la relecture : rien ne doit rester
+					return
 				end
 			end
 		end
 	end
-	passesOf[player] = Entitlements.fromOwned(owned)
-	local keys = {}
-	for key in pairs(owned) do
-		table.insert(keys, key)
-	end
-	Progress.setOwnedPasses(player, keys)
+	applyPasses(player)
 end
 
 -- Achat d'un Game Pass en jeu : la possession est relue tout de suite (sans reconnexion).
@@ -175,13 +199,41 @@ do
 	end)
 	if okMarket and MarketplaceService and MarketplaceService.PromptGamePassPurchaseFinished then
 		MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, wasPurchased)
-			if wasPurchased then
-				refreshPasses(player)
+			if not wasPurchased then
+				return
+			end
+			-- UserOwnsGamePassAsync est mis en cache (il renverrait encore faux) : on marque la cle directement.
+			for _, product in ipairs(ShopCatalog.Products) do
+				if product.Kind == "GamePass" and product.Id and product.Id == passId then
+					ownedKeysOf[player] = ownedKeysOf[player] or {}
+					ownedKeysOf[player][product.Key] = true
+					applyPasses(player)
+					break
+				end
 			end
 		end)
 	end
 end
 local usedSlots = {} -- [index] = true
+
+-- Cadence des remotes peu frequents (Album, Guide) : ~5 appels/s par joueur et par remote, le reste est ignore.
+local REMOTE_MAX_PER_SECOND = 5
+local remoteWindows = {} -- [player] = { [nom] = { Start, Count } }
+local function remoteAllowed(player, name)
+	local perPlayer = remoteWindows[player]
+	if not perPlayer then
+		perPlayer = {}
+		remoteWindows[player] = perPlayer
+	end
+	local w = perPlayer[name]
+	local now = os.clock()
+	if not w or now - w.Start >= 1 then
+		w = { Start = now, Count = 0 }
+		perPlayer[name] = w
+	end
+	w.Count += 1
+	return w.Count <= REMOTE_MAX_PER_SECOND
+end
 
 local MOVE_MAX_PER_SECOND = 60
 
@@ -683,6 +735,9 @@ end)
 -- Album : le serveur prend l'espece et la distance de la course EN COURS (jamais du client).
 -- Guide de la premiere session : le client signale un evenement ; le serveur ne retient que l'etape en cours.
 GuideRemote.OnServerEvent:Connect(function(player, eventId)
+	if not remoteAllowed(player, "Guide") then
+		return
+	end
 	local data = DataService.data(player)
 	if not data or type(eventId) ~= "string" then
 		return
@@ -703,6 +758,9 @@ GuideRemote.OnServerEvent:Connect(function(player, eventId)
 end)
 
 AlbumRemote.OnServerEvent:Connect(function(player, action, index)
+	if not remoteAllowed(player, "Album") then
+		return
+	end
 	local data = DataService.data(player)
 	local run = runs[player]
 	if not data or type(action) ~= "string" then
@@ -1476,29 +1534,68 @@ local function onCharacter(player, character)
 	end
 end
 
+local creating = {} -- [player] = true : onPlayerAdded deja en cours (evenement + boucle GetPlayers = une seule piste)
+
+-- Detruit la piste d'un joueur et libere son slot (depart ou echec de creation).
+local function disposeRun(run)
+	usedSlots[run.Slot] = nil
+	run.Track:Destroy()
+	for _, model in pairs(run.Mounts) do
+		model:Destroy()
+	end
+end
+
 local function onPlayerAdded(player)
-	if runs[player] then
+	if runs[player] or creating[player] then
 		return
 	end
-	runs[player] = newRun(player, firstFreeSlot())
+	creating[player] = true
+	local slot = firstFreeSlot()
+	local okRun, newRunResult = pcall(newRun, player, slot)
+	if not okRun then
+		usedSlots[slot] = nil
+		creating[player] = nil
+		warn("[WildRush] creation de la piste impossible : " .. tostring(newRunResult))
+		return
+	end
+	local run = newRunResult
+	if player.Parent ~= Players then
+		-- parti pendant la creation : ni piste vivante ni slot occupe
+		disposeRun(run)
+		creating[player] = nil
+		return
+	end
+	runs[player] = run
 	player.CharacterAdded:Connect(function(character)
 		onCharacter(player, character)
 	end)
 	task.spawn(function()
 		refreshPasses(player)
-		DataService.load(player)
+		if player.Parent ~= Players then
+			return
+		end
+		DataService.load(player) -- ne cree rien si le joueur est deja parti
 		local profile = DataService.get(player)
-		if profile and runs[player] and player.Parent == Players then
+		if player.Parent ~= Players then
+			return -- PlayerRemoving nettoie profil, zoo et piste
+		end
+		if profile and runs[player] then
 			Progress.attach(player)
 			local attached, attachErr = pcall(ZooService.attach, player)
 			if not attached then
 				warn("[WildRush] attache du zoo en erreur : " .. tostring(attachErr))
 				ZooService.markFailed(player)
 			end
-				markHubDirty(player)
-				if runs[player] and runs[player].InHub and not GameConfig.Pause.Zoo then
-					enterHub(player)
-				end
+			if player.Parent ~= Players or not runs[player] then
+				-- parti pendant l'attache : on ne laisse aucun etat derriere (releases idempotents)
+				Progress.release(player)
+				ZooService.release(player)
+				return
+			end
+			markHubDirty(player)
+			if runs[player] and runs[player].InHub and not GameConfig.Pause.Zoo then
+				enterHub(player)
+			end
 			UpdateRemote:FireClient(
 				player,
 				"Loaded",
@@ -1519,17 +1616,16 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	passesOf[player] = nil
+	ownedKeysOf[player] = nil
+	remoteWindows[player] = nil
+	creating[player] = nil
 	Progress.clearOwnedPasses(player)
 	local run = runs[player]
 	if run then
 		endRun(run, "Left")
 		cancelFlight(run)
 		runs[player] = nil
-		usedSlots[run.Slot] = nil
-		run.Track:Destroy()
-		for _, model in pairs(run.Mounts) do
-			model:Destroy()
-		end
+		disposeRun(run)
 	end
 	ZooService.flush(player) -- zoo d'abord : un encaissement en cours credite le profil avant son ecriture
 	DataService.flush(player)

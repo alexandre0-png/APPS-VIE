@@ -201,7 +201,9 @@ function ZooUI:Send(request)
 		self:SetMessage("Un instant…") -- le serveur ignore les demandes trop rapprochees : on previent au lieu de les perdre
 		return false
 	end
-	self.lastSend = t
+	if request.action ~= "view" then
+		self.lastSend = t -- la simple consultation a l'ouverture ne doit pas bloquer le premier clic
+	end
 	self.remote:FireServer(request)
 	return true
 end

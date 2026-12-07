@@ -25,6 +25,18 @@ check("capture rare progresse", s.progress.p_rare == 1)
 done = Missions.applyEvent(s, { type = "discover" }, t0)
 check("decouverte terminee", has(done, "p_discover"))
 
+-- mission boss : filtre sur l'identifiant du boss
+do
+	local b = Missions.newState(t0)
+	Missions.applyEvent(b, { type = "boss", boss = "GorillaAlpha" }, t0)
+	check("autre boss ne valide pas le Lion ancestral", (b.progress.p_boss or 0) == 0)
+	local d2 = Missions.applyEvent(b, { type = "boss", boss = "LionAncestral" }, t0)
+	check("Lion ancestral valide la mission", has(d2, "p_boss"))
+	local c = Missions.newState(t0)
+	local d3 = Missions.applyEvent(c, { type = "boss" }, t0)
+	check("evenement sans champ boss : comportement historique", has(d3, "p_boss"))
+end
+
 -- événement hors mission ignoré
 local before = s.progress.p_habitat
 Missions.applyEvent(s, { type = "n_importe_quoi", amount = 50 }, t0)

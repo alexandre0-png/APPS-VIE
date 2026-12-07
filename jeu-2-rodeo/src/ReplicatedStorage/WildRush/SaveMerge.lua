@@ -26,8 +26,8 @@ end
 -- Retourne (profil a ecrire) ou (nil, raison) si l'ecriture doit etre annulee.
 -- D2 : valeurs depensables au chargement (base). La fusion ajoute au stocke ce que la session a gagne ou depense
 -- depuis ce chargement, au lieu d'ecraser le stocke par la valeur de la session.
-local SPENDABLE = { "Coins", "Revives", "ZooNameCredits" }
-local CAPS = { Coins = 1e12, Revives = 1000, ZooNameCredits = 1000 } -- memes plafonds que Profile.sanitize
+local SPENDABLE = { "Coins", "Revives", "ZooNameCredits", "Gems" }
+local CAPS = { Coins = 1e12, Revives = 1000, ZooNameCredits = 1000, Gems = 1e5 } -- memes plafonds que Profile.sanitize
 function SaveMerge.baseOf(data)
 	local base = {}
 	for _, f in ipairs(SPENDABLE) do
@@ -71,7 +71,8 @@ function SaveMerge.merge(Profile, mine, stored)
 	if base then
 		for _, f in ipairs(SPENDABLE) do
 			local delta = math.floor(tonumber(mine[f]) or 0) - math.floor(tonumber(base[f]) or 0)
-			snapshot[f] = math.min(math.max(0, (current[f] or 0) + delta), CAPS[f])
+			local cap = f == "Gems" and Profile.MAX_GEMS or CAPS[f] -- Gems : plafond du Profile s'il existe
+			snapshot[f] = math.min(math.max(0, (current[f] or 0) + delta), cap or CAPS[f])
 		end
 	end
 	snapshot.GuideDone = union(Profile, snapshot.GuideDone or {}, current.GuideDone or {}, 8)
