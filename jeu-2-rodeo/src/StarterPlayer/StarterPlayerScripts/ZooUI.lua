@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local ZooData = require(WildRush:WaitForChild("ZooData"))
 local Model = require(WildRush:WaitForChild("ZooUIModel"))
+local Theme = require(WildRush:WaitForChild("Theme"))
 
 local ZooUI = {}
 ZooUI.__index = ZooUI
@@ -17,13 +18,32 @@ ZooUI.REFRESH_SECONDS = 8
 ZooUI.MAP_PIXELS = 300
 ZooUI.MIN_INTERVAL = 0.2 -- secondes entre deux actions (le serveur ignore en dessous de 0,15 s)
 
-local BG = Color3.fromRGB(28, 32, 28)
-local ROW = Color3.fromRGB(45, 52, 45)
-local BLUE = Color3.fromRGB(45, 125, 190)
-local GREEN = Color3.fromRGB(60, 150, 90)
-local RED = Color3.fromRGB(190, 70, 60)
-local GREY = Color3.fromRGB(80, 80, 80)
-local GOLD = Color3.fromRGB(255, 214, 40)
+-- Habillage seul (palette et police de Theme, comme WildRushClient) : aucune regle de zoo ne depend d'ici.
+local FONT = (function()
+	local ok, font = pcall(function()
+		return Enum.Font[Theme.Font]
+	end)
+	return ok and font or Enum.Font.GothamBold
+end)()
+local function rgb(c)
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
+local function styleText(obj)
+	obj.Font = FONT
+	obj.TextStrokeColor3 = rgb(Theme.Palette.Outline)
+	obj.TextStrokeTransparency = Theme.TextStrokeTransparency
+end
+
+local WHITE = rgb(Theme.Palette.White)
+local BG = rgb(Theme.Palette.Outline) -- fond des panneaux (contour sombre)
+local ROW = BG:Lerp(WHITE, 0.08) -- lignes : contour sombre un peu eclairci
+local BLUE = rgb(Theme.Button.Blue)
+local GREEN = rgb(Theme.Button.Green)
+local RED = rgb(Theme.Button.Red)
+local GREY = Color3.fromRGB(80, 80, 80) -- etat desactive (hors palette)
+local GOLD = rgb(Theme.Palette.GuideYellow) -- pieces, selection, curseur
+local MESSAGE = rgb(Theme.Palette.GuideYellow) -- messages de retour
+local GRASS = rgb(Theme.Palette.Olive) -- fond du plan du zoo
 
 local function round(instance, radius)
 	local corner = Instance.new("UICorner")
@@ -38,14 +58,14 @@ local function label(parent, text, position, size, opts)
 	l.Position = position
 	l.Size = size
 	l.Text = text
-	l.TextColor3 = opts.color or Color3.new(1, 1, 1)
+	l.TextColor3 = opts.color or WHITE
 	l.TextScaled = true
 	l.TextWrapped = true
 	local limit = Instance.new("UITextSizeConstraint")
 	limit.MinTextSize = 11
 	limit.MaxTextSize = 24
 	limit.Parent = l
-	l.Font = opts.font or Enum.Font.Gotham
+	styleText(l)
 	l.TextXAlignment = opts.align or Enum.TextXAlignment.Left
 	l.Parent = parent
 	return l
@@ -61,8 +81,8 @@ local function button(parent, text, position, size, color, enabled, onClick)
 	limit.MinTextSize = 11
 	limit.MaxTextSize = 24
 	limit.Parent = b
-	b.Font = Enum.Font.GothamBold
-	b.TextColor3 = Color3.new(1, 1, 1)
+	styleText(b)
+	b.TextColor3 = WHITE
 	b.BackgroundColor3 = enabled and color or GREY
 	b.AutoButtonColor = enabled
 	b.Parent = parent
@@ -105,8 +125,7 @@ function ZooUI.new(gui, remote, getCoins)
 		root,
 		"MON ZOO",
 		UDim2.new(0.03, 0, 0.012, 0),
-		UDim2.new(0.4, 0, 0.065, 0),
-		{ font = Enum.Font.GothamBold }
+		UDim2.new(0.4, 0, 0.065, 0)
 	)
 	self.title.Name = "Title"
 	self.coinsLabel = label(
@@ -114,7 +133,7 @@ function ZooUI.new(gui, remote, getCoins)
 		"",
 		UDim2.new(0.45, 0, 0.012, 0),
 		UDim2.new(0.38, 0, 0.065, 0),
-		{ color = GOLD, font = Enum.Font.GothamBold, align = Enum.TextXAlignment.Right }
+		{ color = GOLD, align = Enum.TextXAlignment.Right }
 	)
 	self.coinsLabel.Name = "Coins"
 	local close = button(root, "X", UDim2.new(0.9, 0, 0.012, 0), UDim2.new(0.08, 0, 0.065, 0), RED, true, function()
@@ -165,7 +184,7 @@ function ZooUI.new(gui, remote, getCoins)
 		"",
 		UDim2.new(0.03, 0, 0.9, 0),
 		UDim2.new(0.94, 0, 0.08, 0),
-		{ color = Color3.fromRGB(255, 235, 150), font = Enum.Font.GothamBold }
+		{ color = MESSAGE }
 	)
 	self.message.Name = "Message"
 	return self
@@ -353,8 +372,8 @@ function ZooUI:RenderMenu()
 	box.Text = ""
 	box.ClearTextOnFocus = false
 	box.TextScaled = true
-	box.Font = Enum.Font.Gotham
-	box.TextColor3 = Color3.new(1, 1, 1)
+	box.Font = FONT
+	box.TextColor3 = WHITE
 	box.BackgroundColor3 = BG
 	box.Parent = nameRow
 	round(box, 8)
@@ -559,7 +578,7 @@ function ZooUI:RenderBuild()
 	map.Name = "Map"
 	map.Position = UDim2.new(0, 6, 0, 6)
 	map.Size = UDim2.new(0, px, 0, px)
-	map.BackgroundColor3 = Color3.fromRGB(70, 100, 60)
+	map.BackgroundColor3 = GRASS
 	map.Parent = mapHolder
 	for _, r in ipairs(Model.mapRects(self.view)) do
 		local b = Instance.new("TextButton")
@@ -568,11 +587,11 @@ function ZooUI:RenderBuild()
 		b.Size = UDim2.new(0, r.w * cell, 0, r.h * cell)
 		b.BackgroundColor3 = Color3.fromRGB(r.color[1], r.color[2], r.color[3])
 		b.BorderSizePixel = r.uid == self.selectedUid and 3 or 1
-		b.BorderColor3 = r.uid == self.selectedUid and GOLD or Color3.fromRGB(30, 30, 30)
+		b.BorderColor3 = r.uid == self.selectedUid and GOLD or BG
 		b.Text = r.kind == "pen" and string.sub(r.label, 1, (utf8.offset(r.label, 4) or (#r.label + 1)) - 1) or ""
 		b.TextScaled = true
-		b.Font = Enum.Font.GothamBold
-		b.TextColor3 = Color3.new(1, 1, 1)
+		styleText(b)
+		b.TextColor3 = WHITE
 		b.Parent = map
 		b.Activated:Connect(function()
 			self.selectedUid = r.uid
