@@ -48,6 +48,10 @@ end
 
 -- Marque une recompense reclamee. Renvoie les pieces a crediter (0 si deja reclamee ou non autorisee).
 function SeasonPass.claim(state, tier: number, track: string, premium: boolean): number
+	-- tier et track peuvent venir du client : seuls les entiers >= 1 et les pistes connues sont acceptes
+	if type(tier) ~= "number" or tier ~= math.floor(tier) or tier < 1 or (track ~= "Free" and track ~= "Premium") then
+		return 0
+	end
 	local key = tier .. ":" .. track
 	state.Claimed = state.Claimed or {}
 	if state.Claimed[key] or tier > SeasonPass.tierOf(state.SeasonXP) or (track == "Premium" and not premium) then
