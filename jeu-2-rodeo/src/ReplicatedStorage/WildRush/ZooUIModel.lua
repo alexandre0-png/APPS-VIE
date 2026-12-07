@@ -307,6 +307,90 @@ function Model.habitats(view, coins)
 	return rows
 end
 
+-- Etats d'une ligne de niveau (ecran « Habitat des X ») : actuel > atteint > suivant > futur.
+Model.PERK_STATES = { "current", "reached", "next", "locked" }
+
+local function perkState(row)
+	if row.Current then
+		return "current"
+	elseif row.Reached then
+		return "reached"
+	elseif row.Next then
+		return "next"
+	end
+	return "locked"
+end
+
+-- « Habitat des buffles » : pluriel de l'espece (HabitatPerks.nameForms), premiere lettre ASCII en majuscule.
+function Model.habitatTitle(speciesId)
+	local forms = HabitatPerks.nameForms(speciesId)
+	local plural = forms and forms.Plural or Model.speciesName(speciesId)
+	return "Habitat des " .. (string.upper(string.sub(plural, 1, 1)) .. string.sub(plural, 2))
+end
+
+-- Revenu en pieces/min : un chiffre apres la virgule seulement s'il n'est pas entier.
+local function money(v)
+	if type(v) ~= "number" or v ~= v then
+		return "0"
+	end
+	if v == math.floor(v) then
+		return Model.number(v)
+	end
+	return string.format("%.1f", v):gsub("%.", ",")
+end
+
+-- Ecran « Habitat des <espece> » : titre, niveau « Lv n / 9 », revenu avec le bonus billets, bouton d'amelioration
+-- (texte, cout, activation : confort seulement, le serveur revalide) et les 9 lignes Lv 9 -> Lv 1 avec leur etat.
+function Model.habitatDetail(view, speciesId, coins)
+	local h = view and view.Habitats and view.Habitats[speciesId]
+	if not h then
+		return nil
+	end
+	local levels = HabitatPerks.levels(speciesId)
+	local maxLevel = levels and #levels or 9
+	local level = type(h.Niveau) == "number" and h.Niveau == h.Niveau and math.floor(h.Niveau) or 1
+	level = math.max(1, math.min(maxLevel, level))
+	local cost = level < maxLevel and h.PrixAmelioration or nil
+	local balance = type(coins) == "number" and coins or 0
+	local canUpgrade = cost ~= nil and balance >= cost
+	local base = type(h.Revenus) == "number" and h.Revenus or 0
+	local withPerks = type(h.RevenusAvecPerks) == "number" and h.RevenusAvecPerks or base
+	local detail = {
+		Id = speciesId,
+		Name = Model.speciesName(speciesId),
+		Title = Model.habitatTitle(speciesId),
+		Level = level,
+		MaxLevel = maxLevel,
+		LevelText = string.format("Lv %d / %d", level, maxLevel),
+		Maxed = level >= maxLevel,
+		Income = base,
+		IncomeWithPerks = withPerks,
+		BonusIncome = math.max(0, withPerks - base),
+		NextCost = cost,
+		CanUpgrade = canUpgrade,
+		Missing = (cost ~= nil and not canUpgrade) and (cost - balance) or 0,
+		Rows = {},
+	}
+	detail.IncomeText = string.format("Revenu : %s pièces/min", money(withPerks))
+	if detail.BonusIncome > 0 then
+		detail.IncomeText ..= string.format(" (dont billets +%s)", money(detail.BonusIncome))
+	end
+	if cost then
+		detail.UpgradeText = "AMÉLIORER : " .. Model.number(cost)
+	end
+	for _, row in ipairs(Model.perkLevels(speciesId, level)) do
+		row.State = perkState(row)
+		row.Locked = row.State == "locked"
+		if row.State == "next" and cost then
+			row.Cost = cost
+			row.ButtonText = detail.UpgradeText
+			row.ButtonEnabled = canUpgrade
+		end
+		table.insert(detail.Rows, row)
+	end
+	return detail
+end
+
 -- Decorations d'un habitat : liste actuelle (avec index pour retirer) et decorations possedees posables.
 function Model.habitatDecor(view, speciesId)
 	local h = view.Habitats and view.Habitats[speciesId]
