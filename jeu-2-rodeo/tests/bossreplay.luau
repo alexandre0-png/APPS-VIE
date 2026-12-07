@@ -61,6 +61,9 @@ do
 	local d3 = winData()
 	d3.BossReplay = { Day = DAY, Count = 0 / 0 }
 	check("Count NaN : traite comme 0", pcall(LionBoss.applyVictory, d3, nil, "LionAncestral", DAY) and d3.BossReplay.Count == 1)
+	local d5 = winData()
+	d5.BossReplay = { Day = DAY, Count = -1e9 }
+	check("Count = -1e9 : borne a 0, rejouee comptee 1", pcall(LionBoss.applyVictory, d5, nil, "LionAncestral", DAY) and d5.BossReplay.Count == 1 and d5.Coins == rewardCoins)
 	local d4 = winData()
 	d4.BossReplay = { Day = DAY - 1 }
 	check("jour precedent sans Count : nouveau jour", pcall(LionBoss.applyVictory, d4, nil, "LionAncestral", DAY) and d4.BossReplay.Count == 1)
