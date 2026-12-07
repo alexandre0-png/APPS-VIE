@@ -397,7 +397,7 @@ local function levelStats(data)
 		SpeciesCaptured = captured,
 		VariantsDiscovered = variants,
 		CoinsEarned = data.CoinsEarned or 0,
-		BossDefeated = table.find(data.Trophies or {}, "LionAncestral") ~= nil, -- dernier boss de la savane
+		BossDefeated = table.find(data.Trophies or {}, LionBoss.BOSSES[BossRoster.final("Savanna")].Reward.Trophy) ~= nil, -- dernier boss de la savane
 		RunMax = data.RunMax or { DistinctAnimals = 0, Distance = 0, Swaps = 0 },
 	}
 end
