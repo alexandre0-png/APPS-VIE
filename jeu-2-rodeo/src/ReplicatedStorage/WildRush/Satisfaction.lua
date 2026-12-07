@@ -50,7 +50,7 @@ function Satisfaction.compute(state)
 	local f = {}
 	f.diversity = clamp01(n / Satisfaction.DiversityTarget)
 	f.rarity = n > 0 and clamp01((classSum / n - 1) / 4) or 0
-	f.quality = n > 0 and clamp01(levelSum / n / Habitats.MAX_LEVEL) or 0
+	f.quality = n > 0 and clamp01(levelSum / n / Habitats.LEGACY_MAX_LEVEL) or 0
 	local decorHabitat = n > 0 and clamp01(decorSum / n / Satisfaction.DecorHabitatTarget) or 0
 	local decorZoo = clamp01(summary.decorAttract / Satisfaction.DecorZooTarget)
 	f.decoration = 0.5 * decorHabitat + 0.5 * decorZoo

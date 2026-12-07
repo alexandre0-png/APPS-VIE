@@ -134,7 +134,7 @@ function Visitors.visit(state, visitor, ctx, rng)
 		end
 		local c = table.remove(candidates, idx)
 		local h = state.habitats[c.id]
-		local fee = math.floor(Habitats.income(c.id, h.level) * Visitors.STOP_FEE_SHARE + 0.5)
+		local fee = math.floor(Habitats.incomeWithPerks(c.id, h.level) * Visitors.STOP_FEE_SHARE + 0.5)
 		local cap = Habitats.capacity(h.level)
 		table.insert(rec.path, c.id)
 		if (ctx.load[c.id] or 0) >= cap then

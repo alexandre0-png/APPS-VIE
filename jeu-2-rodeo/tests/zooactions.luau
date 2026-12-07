@@ -71,6 +71,23 @@ check(
 		and Actions.handle(s, { action = "upgrade", species = { 1 } }, ctx(1e9)).reason == "unknown_species"
 )
 
+-- amelioration jusqu'au niveau 9 (plafond passe de 5 a 9), jamais au-dela
+do
+	local zz = ZooState.new(T0)
+	Habitats.unlock(zz, "Zebra")
+	local coins = 1e12
+	for expected = 2, 9 do
+		local rr = Actions.handle(zz, { action = "upgrade", species = "Zebra" }, ctx(coins))
+		check(
+			"amelioration niveau " .. expected,
+			rr.ok and rr.level == expected and zz.habitats.Zebra.level == expected
+		)
+		coins = rr.coins
+	end
+	local over = Actions.handle(zz, { action = "upgrade", species = "Zebra" }, ctx(coins))
+	check("niveau 9 : plus d'amelioration", over.ok == false and over.reason == "max_level" and over.coins == coins)
+end
+
 -- boutique, decoration, plan
 r = Actions.handle(s, { action = "buy", item = "tree_acacia", qty = 2 }, ctx(1000))
 check("achat : 2 acacias", r.ok and r.coins == 1000 - 180 and s.inventory.tree_acacia == 2)

@@ -115,11 +115,11 @@ function Progress.view(player)
 		-- zoo evolutif : la caisse commune est repartie entre les habitats au prorata de leur revenu (affichage de l'ancienne interface)
 		local totalIncome = 0
 		for species, h in pairs(zoo.habitats) do
-			totalIncome += Habitats.income(species, h.level)
+			totalIncome += Habitats.incomeWithPerks(species, h.level)
 		end
 		local cash = math.floor(zoo.cash)
 		for species, h in pairs(zoo.habitats) do
-			local income = Habitats.income(species, h.level)
+			local income = Habitats.incomeWithPerks(species, h.level)
 			habitats[species] = {
 				Level = h.level,
 				Pending = totalIncome > 0 and math.floor(cash * income / totalIncome) or 0,

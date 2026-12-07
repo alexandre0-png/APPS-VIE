@@ -1,30 +1,38 @@
 -- Habitats : habitats evolutifs, un par espece (logique PURE). Les variantes d'une espece se regroupent dans son enclos.
--- Structure commune par habitat : HabitatId, AnimalCompatible, Niveau (1..5), PrixAmelioration, Revenus (pieces/min),
+-- Structure commune par habitat : HabitatId, AnimalCompatible, Niveau (1..9), PrixAmelioration, Revenus (pieces/min),
 -- BonusRarete (plafonne), Capacite, Decorations, Attractivite. Les parametres viennent de la classe de l'espece et de
 -- l'ile (ZooData) : aucun script par habitat.
-local ZooData, ZooState
+local ZooData, ZooState, HabitatPerks
 if script and script.Parent then
 	ZooData = require(script.Parent:WaitForChild("ZooData"))
 	ZooState = require(script.Parent:WaitForChild("ZooState"))
+	HabitatPerks = require(script.Parent:WaitForChild("HabitatPerks"))
 else
 	ZooData = require("./ZooData")
 	ZooState = require("./ZooState")
+	HabitatPerks = require("./HabitatPerks")
 end
 
 local Habitats = {}
 
-Habitats.MAX_LEVEL = 5
-Habitats.LevelNames = { "basique", "amélioré", "développé", "expert", "légendaire" }
+-- 9 niveaux (jeu de reference). Les niveaux 1 a 5 sont INCHANGES (revenus, couts, capacites, bonus) : les joueurs existants
+-- gardent exactement leurs habitats ; les niveaux 6 a 9 s'ajoutent au-dessus.
+Habitats.MAX_LEVEL = 9
+Habitats.LEGACY_MAX_LEVEL = 5 -- ancien plafond (reference pour les formules normalisees sur 5 niveaux, ex. Satisfaction)
+Habitats.LevelNames =
+	{ "basique", "amélioré", "développé", "expert", "légendaire", "mythique", "ancestral", "cosmique", "suprême" }
 Habitats.BaseIncome = { Common = 6, Uncommon = 9, Rare = 15, Epic = 26, Legendary = 45 } -- pieces/min au niveau 1, ile 1
-Habitats.LevelMultiplier = { 1, 2, 3.4, 5.5, 9 }
+-- Revenus : au-dela du niveau 5, MAX_INCOME (3000) reste applique ; les habitats legendaires des dernieres iles y
+-- plafonnent des le niveau 5/6 (les niveaux suivants y apportent alors surtout des avantages de cavalcade, pas de revenu).
+Habitats.LevelMultiplier = { 1, 2, 3.4, 5.5, 9, 13, 18, 25, 35 }
 Habitats.BaseUpgrade = { Common = 150, Uncommon = 250, Rare = 450, Epic = 900, Legendary = 1800 }
-Habitats.UpgradeFactor = { [2] = 1, [3] = 3.5, [4] = 10, [5] = 28 }
-Habitats.Capacity = { 4, 8, 14, 22, 32 } -- visiteurs simultanes
+Habitats.UpgradeFactor = { [2] = 1, [3] = 3.5, [4] = 10, [5] = 28, [6] = 60, [7] = 120, [8] = 240, [9] = 500 }
+Habitats.Capacity = { 4, 8, 14, 22, 32, 42, 54, 68, 84 } -- visiteurs simultanes
 Habitats.BaseAttract = { Common = 10, Uncommon = 16, Rare = 26, Epic = 42, Legendary = 70 }
 Habitats.MAX_INCOME = 3000
 Habitats.MAX_STORED_MINUTES = 480
 -- Bonus de rarete : +1 % a +5 % selon le niveau (jamais une garantie), plafond cumule par groupe.
-Habitats.RarityBonusByLevel = { 0.01, 0.02, 0.03, 0.04, 0.05 }
+Habitats.RarityBonusByLevel = { 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09 }
 Habitats.RarityBonusCap = 0.15
 Habitats.UpkeepPerLevel = 0.1 -- depense par minute et par niveau (x multiplicateur d'ile)
 
@@ -57,7 +65,25 @@ function Habitats.income(id, level)
 	return math.min(math.floor(v * 10 + 0.5) / 10, Habitats.MAX_INCOME)
 end
 
--- Cout pour atteindre `level` (2..5), nil sinon.
+-- Multiplicateur de revenus de zoo donne par le perk du niveau 4 (« +50 % de billets » de l'espece), a partir du niveau 4.
+-- CHOIX : Habitats.income reste la table de niveaux PURE (1..5 inchanges, donc aucun revenu existant ne bouge) ; le +50 %
+-- est expose a part. A brancher la ou le revenu d'une espece est reellement verse : Visitors.lua (frais d'arret,
+-- Habitats.income(c.id, h.level)) et Services/Progress.lua (revenu total et par espece) -> Habitats.incomeWithPerks.
+function Habitats.perkIncomeMult(id, level)
+	if not species(id) or not ZooState.isNumber(level) then
+		return 1
+	end
+	level = math.min(math.floor(level), Habitats.MAX_LEVEL)
+	return HabitatPerks.effectsAt(id, level).TicketMult
+end
+
+-- Revenu avec le perk de billets (toujours <= MAX_INCOME).
+function Habitats.incomeWithPerks(id, level)
+	local v = Habitats.income(id, level) * Habitats.perkIncomeMult(id, level)
+	return math.min(math.floor(v * 10 + 0.5) / 10, Habitats.MAX_INCOME)
+end
+
+-- Cout pour atteindre `level` (2..9), nil sinon.
 function Habitats.upgradeCost(id, level)
 	local sp = species(id)
 	if not sp or not ZooState.isNumber(level) or level < 2 or level > Habitats.MAX_LEVEL then
@@ -125,6 +151,9 @@ function Habitats.describe(id, h)
 		Revenus = Habitats.income(id, level),
 		BonusRarete = Habitats.rarityBonus(level),
 		Capacite = Habitats.capacity(level),
+		RevenusAvecPerks = Habitats.incomeWithPerks(id, level),
+		Perk = HabitatPerks.describe(id, level + 1), -- avantage du niveau suivant (nil au niveau max)
+		Perks = HabitatPerks.effectsAt(id, level), -- effets cumules du niveau actuel
 		Decorations = h.decor or {},
 		Attractivite = Habitats.attractiveness(id, h),
 		Style = h.style,
@@ -140,6 +169,7 @@ function Habitats.preview(id, level)
 	local after = math.min(level + 1, Habitats.MAX_LEVEL)
 	return {
 		Cost = Habitats.upgradeCost(id, level + 1),
+		Perk = HabitatPerks.describe(id, level + 1),
 		Before = {
 			Revenus = Habitats.income(id, level),
 			BonusRarete = Habitats.rarityBonus(level),

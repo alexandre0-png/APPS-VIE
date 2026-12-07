@@ -64,6 +64,32 @@ local function sameJson(a, b)
 	return true
 end
 
+-- NIVEAUX 6 A 9 ----------------------------------------------------------------------------------------------
+do
+	local hi = ZooState.new(T0)
+	for i, id in ipairs({ "Buffalo", "Zebra", "Lion", "Gorilla", "Tiger" }) do
+		Habitats.unlock(hi, id)
+		hi.habitats[id].level = ({ 1, 5, 6, 8, 9 })[i]
+	end
+	local round, st = ZooSave.deserialize(ZooSave.serialize(hi), T0)
+	check(
+		"niveaux 1, 5, 6, 8, 9 : aller-retour exact",
+		st == "current"
+			and round.habitats.Buffalo.level == 1
+			and round.habitats.Zebra.level == 5
+			and round.habitats.Lion.level == 6
+			and round.habitats.Gorilla.level == 8
+			and round.habitats.Tiger.level == 9
+	)
+	local clamped = ZooSave.deserialize({ habitats = { Lion = { level = 10 }, Zebra = { level = 7.9 } } }, T0)
+	check(
+		"niveau 10 ramene a 9, niveau fractionnaire tronque",
+		clamped.habitats.Lion.level == 9 and clamped.habitats.Zebra.level == 7
+	)
+	local merged = ZooSave.merge(round, ZooSave.serialize(hi), T0)
+	check("fusion : niveaux 6 a 9 conserves", merged.habitats.Tiger.level == 9 and merged.habitats.Lion.level == 6)
+end
+
 -- ALLER-RETOUR ---------------------------------------------------------------------------------------------
 local s = rich()
 local saved = ZooSave.serialize(s)
@@ -131,8 +157,8 @@ local bad = ZooSave.deserialize({
 	},
 }, T0)
 check(
-	"niveau hors bornes ramene dans [1,5]",
-	bad.habitats.Lion.level == 5 and bad.habitats.Zebra.level == 1 and bad.habitats.Tiger.level == 1
+	"niveau hors bornes ramene dans [1,9] (plafond passe de 5 a 9)",
+	bad.habitats.Lion.level == 9 and bad.habitats.Zebra.level == 1 and bad.habitats.Tiger.level == 1
 )
 check("espece inconnue et entree non-table ignorees", bad.habitats.Dragonne == nil and bad.habitats.Buffalo == nil)
 check(

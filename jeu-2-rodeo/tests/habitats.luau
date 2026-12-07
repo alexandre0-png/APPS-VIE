@@ -17,8 +17,22 @@ end
 
 -- DONNEES -----------------------------------------------------------------------------------------------------
 check("115 especes (104 + 11 des iles de course Desert, Canyon violet, Neige)", #ZooData.Species == 115)
-local expected =
-	{ Savanna = 10, Jungle = 10, Desert = 4, PurpleCanyon = 3, Snow = 4, Glacier = 9, Outback = 9, Polar = 10, Jurassic = 12, Fantasy = 10, Ocean = 14, Olympus = 4, Garden = 8, GreatWall = 8 }
+local expected = {
+	Savanna = 10,
+	Jungle = 10,
+	Desert = 4,
+	PurpleCanyon = 3,
+	Snow = 4,
+	Glacier = 9,
+	Outback = 9,
+	Polar = 10,
+	Jurassic = 12,
+	Fantasy = 10,
+	Ocean = 14,
+	Olympus = 4,
+	Garden = 8,
+	GreatWall = 8,
+}
 for island, n in pairs(expected) do
 	check(island .. " : " .. n .. " especes", #ZooData.SpeciesByIsland[island] == n)
 end
@@ -84,18 +98,18 @@ check(
 	end)()
 )
 check(
-	"cout croit avec le niveau, nil hors 2..5",
+	"cout croit avec le niveau 2..9, nil hors 2..9 (plafond passe de 5 a 9)",
 	(function()
 		for _, sp in ipairs(ZooData.Species) do
 			local prev = 0
-			for l = 2, 5 do
+			for l = 2, 9 do
 				local c = Habitats.upgradeCost(sp.Id, l)
 				if c == nil or c <= prev then
 					return false
 				end
 				prev = c
 			end
-			if Habitats.upgradeCost(sp.Id, 1) ~= nil or Habitats.upgradeCost(sp.Id, 6) ~= nil then
+			if Habitats.upgradeCost(sp.Id, 1) ~= nil or Habitats.upgradeCost(sp.Id, 10) ~= nil then
 				return false
 			end
 		end
@@ -112,10 +126,13 @@ check(
 	Habitats.income("Dragonne", 1) == 0 and Habitats.upgradeCost("Dragonne", 2) == nil
 )
 check("niveau invalide : revenu 0", Habitats.income("Lion", 0 / 0) == 0 and Habitats.income("Lion", -3) == 0)
-check("niveau > 5 plafonne", Habitats.income("Lion", 99) == Habitats.income("Lion", 5))
+check("niveau > 9 plafonne", Habitats.income("Lion", 99) == Habitats.income("Lion", 9))
 check(
-	"capacite croissante 1..5",
-	Habitats.capacity(1) == 4 and Habitats.capacity(5) == 32 and Habitats.capacity(99) == 32
+	"capacite croissante 1..9 (1..5 inchanges)",
+	Habitats.capacity(1) == 4
+		and Habitats.capacity(5) == 32
+		and Habitats.capacity(9) == 84
+		and Habitats.capacity(99) == 84
 )
 check("bonus rarete 1 % a 5 %", Habitats.rarityBonus(1) == 0.01 and Habitats.rarityBonus(5) == 0.05)
 
@@ -146,7 +163,7 @@ check(
 		and pv.After.BonusRarete == 0.02
 		and pv.Cost == Habitats.upgradeCost("Buffalo", 2)
 )
-local pmax = Habitats.preview("Buffalo", 5)
+local pmax = Habitats.preview("Buffalo", 9)
 check("preview niveau max : avant = apres, pas de cout", pmax.Cost == nil and pmax.Before.Revenus == pmax.After.Revenus)
 
 -- AMELIORATION ----------------------------------------------------------------------------------------------
@@ -172,8 +189,8 @@ for _ = 1, 10 do
 	end
 end
 check(
-	"niveau max 5 jamais depasse",
-	u.habitats.Zebra.level == 5 and Habitats.upgrade(u, "Zebra", 1e9).reason == "max_level"
+	"niveau max 9 jamais depasse",
+	u.habitats.Zebra.level == 9 and Habitats.upgrade(u, "Zebra", 1e9).reason == "max_level"
 )
 
 -- BONUS DE RARETE PLAFONNE, PAR GROUPE ---------------------------------------------------------------
@@ -230,7 +247,13 @@ do
 	Habitats.addDecor(full, "Lion", "tree_acacia")
 	full.inventory.tree_acacia = ZooState.MAX_COUNT
 	local ok, why = Habitats.removeDecor(full, "Lion", 1)
-	check("retrait refuse si inventaire plein, decoration conservee", ok == false and why == "inventory_full" and #full.habitats.Lion.decor == 1 and full.inventory.tree_acacia == ZooState.MAX_COUNT)
+	check(
+		"retrait refuse si inventaire plein, decoration conservee",
+		ok == false
+			and why == "inventory_full"
+			and #full.habitats.Lion.decor == 1
+			and full.inventory.tree_acacia == ZooState.MAX_COUNT
+	)
 end
 dd.inventory.tree_acacia = 100
 local filled = 0
@@ -248,11 +271,88 @@ check("variantes regroupees par espece (un enclos par espece)", #g.Buffalo == 2 
 -- Zoo.lua : Giraffe alignee sur Catalog / ZooData
 do
 	local Zoo = require("../src/ReplicatedStorage/WildRush/Zoo")
-	check("Zoo.CONFIG.Giraffe = rarete du Catalog (Uncommon)", Zoo.CONFIG.Species.Giraffe == "Uncommon" and Zoo.incomePerMinute("Giraffe", 1) > 0 and Zoo.nextUpgradeCost("Giraffe", 1) ~= nil)
+	check(
+		"Zoo.CONFIG.Giraffe = rarete du Catalog (Uncommon)",
+		Zoo.CONFIG.Species.Giraffe == "Uncommon"
+			and Zoo.incomePerMinute("Giraffe", 1) > 0
+			and Zoo.nextUpgradeCost("Giraffe", 1) ~= nil
+	)
 	for id, rarity in pairs(Zoo.CONFIG.Species) do
 		check("Zoo.CONFIG " .. id .. " : meme rarete que ZooData", ZooData.SpeciesById[id].Class == rarity)
 	end
 end
+
+-- NIVEAUX 6 A 9 ET PERKS ------------------------------------------------------------------------------------
+check(
+	"9 niveaux, 9 noms, tables completes",
+	Habitats.MAX_LEVEL == 9
+		and #Habitats.LevelNames == 9
+		and #Habitats.LevelMultiplier == 9
+		and #Habitats.Capacity == 9
+		and #Habitats.RarityBonusByLevel == 9
+)
+check(
+	"niveaux 1 a 5 inchanges (multiplicateurs, capacites, bonus, facteurs de cout)",
+	table.concat(Habitats.LevelMultiplier, ",", 1, 5) == "1,2,3.4,5.5,9"
+		and table.concat(Habitats.Capacity, ",", 1, 5) == "4,8,14,22,32"
+		and Habitats.rarityBonus(5) == 0.05
+		and Habitats.UpgradeFactor[5] == 28
+)
+check(
+	"revenu Buffalo niv. 1..5 inchange (6, 12, 20.4, 33, 54)",
+	Habitats.income("Buffalo", 1) == 6
+		and Habitats.income("Buffalo", 2) == 12
+		and Habitats.income("Buffalo", 3) == 20.4
+		and Habitats.income("Buffalo", 4) == 33
+		and Habitats.income("Buffalo", 5) == 54
+)
+check(
+	"cout Buffalo niv. 2..5 inchange",
+	Habitats.upgradeCost("Buffalo", 2) == 150 and Habitats.upgradeCost("Buffalo", 5) == 4200
+)
+do
+	local good = true
+	for _, sp in ipairs(ZooData.Species) do
+		local prev, prevCost = 0, 0
+		for l = 1, 9 do
+			local v, w = Habitats.income(sp.Id, l), Habitats.incomeWithPerks(sp.Id, l)
+			if v < prev or v > Habitats.MAX_INCOME or w > Habitats.MAX_INCOME or w < v then
+				good = false
+			end
+			prev = v
+			local c = Habitats.upgradeCost(sp.Id, l)
+			if l >= 2 and (c == nil or c <= prevCost) then
+				good = false
+			end
+			prevCost = c or prevCost
+		end
+	end
+	check("revenus 1..9 croissants (plafonnes a MAX_INCOME), couts croissants", good)
+end
+check("revenu niv. 9 > niv. 5 pour une espece commune", Habitats.income("Buffalo", 9) > Habitats.income("Buffalo", 5))
+check(
+	"perk +50 % de billets a partir du niveau 4 (multiplicateur separe)",
+	Habitats.perkIncomeMult("Buffalo", 3) == 1
+		and Habitats.perkIncomeMult("Buffalo", 4) == 1.5
+		and Habitats.perkIncomeMult("Buffalo", 9) == 1.5
+		and Habitats.perkIncomeMult("Zzz", 9) == 1
+)
+check(
+	"revenu avec perks niv. 4 = 1,5 x revenu",
+	Habitats.incomeWithPerks("Buffalo", 4) == 49.5
+		and Habitats.incomeWithPerks("Buffalo", 3) == Habitats.income("Buffalo", 3)
+)
+local pd = Habitats.describe("Buffalo", { level = 3, decor = {} })
+check(
+	"describe : perk du niveau suivant (niv. 4)",
+	pd.Perk ~= nil and pd.Perk.Level == 4 and pd.Perk.Text:find("50 %%") ~= nil and pd.Perks.Level == 3
+)
+check("describe niveau 9 : plus de perk suivant", Habitats.describe("Buffalo", { level = 9, decor = {} }).Perk == nil)
+check(
+	"preview expose le perk suivant",
+	Habitats.preview("Buffalo", 1).Perk.Level == 2 and Habitats.preview("Buffalo", 9).Perk == nil
+)
+check("bonus de rarete 6 a 9 : 6 % a 9 %", Habitats.rarityBonus(9) == 0.09 and Habitats.rarityBonus(6) == 0.06)
 
 print(("habitats : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then

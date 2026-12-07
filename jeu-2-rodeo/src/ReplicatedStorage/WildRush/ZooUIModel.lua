@@ -1,11 +1,13 @@
 -- ZooUIModel : modele d'affichage du zoo (logique PURE, aucun Instance). Transforme la vue envoyee par le serveur
 -- (ZooView) en lignes, libelles francais et etats de boutons ; l'interface (StarterPlayerScripts/ZooUI) ne fait que dessiner.
 -- Le client ne decide de rien : un bouton "actif" est un confort, le serveur revalide toujours (montants, prix, collisions).
-local ZooData
+local ZooData, HabitatPerks
 if script and script.Parent then
 	ZooData = require(script.Parent:WaitForChild("ZooData"))
+	HabitatPerks = require(script.Parent:WaitForChild("HabitatPerks"))
 else
 	ZooData = require("./ZooData")
+	HabitatPerks = require("./HabitatPerks")
 end
 
 local Model = {}
@@ -217,6 +219,29 @@ for i, sp in ipairs(ZooData.Species) do
 	speciesOrder[sp.Id] = i
 end
 
+-- Les 9 niveaux d'un habitat, du niveau 9 au niveau 1 (affichage « Lv 9 -> Lv 1 »), niveau atteint marque.
+-- Chaque entree : { Level, Slot, Text, Reached (niveau <= actuel), Current (niveau actuel), Next (prochain niveau) }.
+function Model.perkLevels(speciesId, level)
+	local list = HabitatPerks.levels(speciesId)
+	if not list then
+		return {}
+	end
+	level = type(level) == "number" and level == level and math.floor(level) or 1
+	local out = {}
+	for l = #list, 1, -1 do
+		table.insert(out, {
+			Level = l,
+			Label = "Lv " .. l,
+			Slot = list[l].Slot,
+			Text = list[l].Text,
+			Reached = l <= level,
+			Current = l == level,
+			Next = l == level + 1,
+		})
+	end
+	return out
+end
+
 -- Une ligne par habitat debloque, dans l'ordre du catalogue.
 function Model.habitats(view, coins)
 	local rows = {}
@@ -244,6 +269,9 @@ function Model.habitats(view, coins)
 				Style = h.Style or "safari",
 				StyleName = Model.styleName(h.Style or "safari"),
 				NextStyle = Model.nextStyle(h.Styles, h.Style or "safari"),
+				Perks = Model.perkLevels(id, h.Niveau),
+				NextPerk = h.Perk and h.Perk.Text or nil,
+				IncomeWithPerks = h.RevenusAvecPerks,
 			}
 			row.Summary = string.format(
 				"niv. %d (%s)  +%s/min  bonus rareté %s  capacité %d",

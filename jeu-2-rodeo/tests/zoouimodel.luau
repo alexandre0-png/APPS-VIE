@@ -142,11 +142,31 @@ check(
 		and rows[1].Summary:find("bonus rareté") ~= nil
 		and rows[1].Summary:find("capacité") ~= nil
 )
-state.habitats.Buffalo.level = 5
+state.habitats.Buffalo.level = 9 -- plafond passe de 5 a 9 niveaux
 local maxed = Model.habitats(Actions.view(state, { now = T0 + 7200 }), 1e9)[1]
 check(
 	"habitats : niveau max sans cout ni apercu",
 	maxed.NextCost == nil and maxed.CanUpgrade == false and maxed.Upgrade == nil
+)
+check(
+	"habitats : 9 niveaux Lv 9 -> Lv 1, niveau atteint marque, aucun prochain perk au max",
+	#maxed.Perks == 9
+		and maxed.Perks[1].Level == 9
+		and maxed.Perks[9].Level == 1
+		and maxed.Perks[1].Current
+		and maxed.Perks[1].Reached
+		and maxed.Perks[1].Text ~= ""
+		and maxed.NextPerk == nil
+)
+state.habitats.Buffalo.level = 4
+local mid = Model.habitats(Actions.view(state, { now = T0 + 7200 }), 1e9)[1]
+check(
+	"habitats : niveau 4 -> Lv 4 atteint, Lv 5 prochain, Lv 6 non atteint",
+	mid.Perks[6].Level == 4
+		and mid.Perks[6].Current
+		and mid.Perks[5].Next
+		and mid.Perks[4].Reached == false
+		and mid.NextPerk == mid.Perks[5].Text
 )
 state.habitats.Buffalo.level = 1
 -- enclos inaccessible
