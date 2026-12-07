@@ -164,6 +164,20 @@ local function refreshPasses(player)
 	end
 	Progress.setOwnedPasses(player, keys)
 end
+
+-- Achat d'un Game Pass en jeu : la possession est relue tout de suite (sans reconnexion).
+do
+	local okMarket, MarketplaceService = pcall(function()
+		return game:GetService("MarketplaceService")
+	end)
+	if okMarket and MarketplaceService and MarketplaceService.PromptGamePassPurchaseFinished then
+		MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, wasPurchased)
+			if wasPurchased then
+				refreshPasses(player)
+			end
+		end)
+	end
+end
 local usedSlots = {} -- [index] = true
 
 local MOVE_MAX_PER_SECOND = 60
