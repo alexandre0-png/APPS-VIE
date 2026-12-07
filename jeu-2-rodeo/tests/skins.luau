@@ -48,7 +48,7 @@ check("chaque skin de boss pointe un BossSkins existant", (function()
 	return true
 end)())
 check("le 5e skin de boss (mythique) n'a pas de produit", ShopCatalog.byKey("BossMythique") == nil)
-check("la boutique est ouverte (mise en vente validee)", ShopCatalog.ForSale == true)
+check("la boutique reste fermee (aucune mise en vente)", ShopCatalog.ForSale == false)
 
 -- Achat : un droit, ecrit par le recu
 local d = Profile.default()
