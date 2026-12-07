@@ -22,9 +22,21 @@ local function union(Profile, primary, secondary, max)
 	return out
 end
 
+-- Champs fusionnes en delta et leur borne maximale.
+function SaveMerge.DELTA_FIELDS(Profile)
+	return { Coins = Profile.MAX_COINS, Revives = 1000, ZooNameCredits = 1000 }
+end
+
+-- Valeurs de reference a memoriser par joueur (chargement, puis apres chaque ecriture reussie).
+function SaveMerge.baseline(data)
+	return { Coins = data.Coins or 0, Revives = data.Revives or 0, ZooNameCredits = data.ZooNameCredits or 0 }
+end
+
 -- Profile : module Profile. mine : profil de la session ; stored : valeur lue dans le DataStore (ou nil).
 -- Retourne (profil a ecrire) ou (nil, raison) si l'ecriture doit etre annulee.
-function SaveMerge.merge(Profile, mine, stored)
+-- loaded (optionnel) : valeurs de Coins/Revives/ZooNameCredits au chargement (ou a la derniere sauvegarde reussie) ;
+-- si fourni, ces trois champs sont fusionnes en delta : stocke + (session - loaded), borne [0, max].
+function SaveMerge.merge(Profile, mine, stored, loaded)
 	local snapshot = Profile.sanitize(mine)
 	if stored == nil then
 		return snapshot, nil
@@ -88,8 +100,22 @@ function SaveMerge.merge(Profile, mine, stored)
 			snapshot.EquippedSkins[species] = id
 		end
 	end
-	-- Credits (Revives, ZooNameCredits) : la SESSION fait foi, on garde la valeur de `mine` telle quelle (un credit achete
-	-- n'est pas ecrase par l'ancienne valeur stockee, un credit consomme n'est pas ressuscite).
+	-- Pieces, Revives, ZooNameCredits : delta depuis le chargement (stocke + (session - loaded)) au lieu de « dernier
+	-- ecrivain gagne » : un gain ou une depense d'un autre serveur n'est ni ecrase ni ressuscite. Sans `loaded`
+	-- (appel historique), la valeur de la session fait foi.
+	if type(loaded) == "table" then
+		for field, max in pairs(SaveMerge.DELTA_FIELDS(Profile)) do
+			local base = loaded[field]
+			if type(base) == "number" and base == base then
+				local theirs = tonumber(current[field]) or 0
+				if theirs ~= theirs then
+					theirs = 0
+				end
+				local value = theirs + ((snapshot[field] or 0) - base)
+				snapshot[field] = math.floor(math.clamp(value, 0, max))
+			end
+		end
+	end
 	snapshot.RunMissions = snapshot.RunMissions or {}
 	for id, n in pairs(current.RunMissions or {}) do
 		snapshot.RunMissions[id] = math.max(snapshot.RunMissions[id] or 0, n)
@@ -102,7 +128,9 @@ function SaveMerge.merge(Profile, mine, stored)
 		snapshot.RunMax[field] = math.max(a, b)
 	end
 	-- Zoo : un habitat deja debloque n'est jamais perdu ; en cas de doublon, la session courante l'emporte.
-	local storedHabitats = type(current.Zoo) == "table" and type(current.Zoo.habitats) == "table" and current.Zoo.habitats
+	local storedHabitats = type(current.Zoo) == "table"
+		and type(current.Zoo.habitats) == "table"
+		and current.Zoo.habitats
 	if storedHabitats then
 		local zoo = snapshot.Zoo or { version = 1, habitats = {} }
 		zoo.habitats = type(zoo.habitats) == "table" and zoo.habitats or {}

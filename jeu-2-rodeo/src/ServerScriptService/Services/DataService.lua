@@ -63,21 +63,23 @@ local function readerFor(ds)
 end
 
 -- Adaptateur ecriture : UpdateAsync + fusion monotone (SaveMerge : jamais de perte de decouvertes ni de record).
-local writer = {
-	save = function(_, key, data)
-		local rejected = false
-		store:UpdateAsync(key, function(old)
-			local merged = SaveMerge.merge(Profile, data, old)
-			if merged == nil then
-				rejected = true
+local function writerFor(loaded)
+	return {
+		save = function(_, key, data)
+			local rejected = false
+			store:UpdateAsync(key, function(old)
+				local merged = SaveMerge.merge(Profile, data, old, loaded)
+				if merged == nil then
+					rejected = true
+				end
+				return merged -- nil annule l'ecriture (version future)
+			end)
+			if rejected then
+				error("ecriture refusee : profil de version superieure")
 			end
-			return merged -- nil annule l'ecriture (version future)
-		end)
-		if rejected then
-			error("ecriture refusee : profil de version superieure")
-		end
-	end,
-}
+		end,
+	}
+end
 
 -- Charge le profil (bloquant : a appeler dans un thread). Retourne le profil de session.
 function DataService.load(player)
@@ -105,7 +107,11 @@ function DataService.load(player)
 		if GameConfig.TestUnlockAll and game:GetService("RunService"):IsStudio() then
 			profile.NoSave = true
 			TestUnlock.apply(profile.Data, {
-				Dex = Dex, Variants = Variants, Hub = Hub, Skins = Skins, LionBoss = LionBoss,
+				Dex = Dex,
+				Variants = Variants,
+				Hub = Hub,
+				Skins = Skins,
+				LionBoss = LionBoss,
 			})
 		end
 		if not Profile.canSave(profile.Status) then
@@ -125,6 +131,7 @@ function DataService.load(player)
 		end
 	end
 	profile.Loaded = true
+	profile.LoadedBase = SaveMerge.baseline(Profile.sanitize(profile.Data)) -- reference du delta (pieces, Revives, credits de nom)
 	if profile.Failed then
 		warn(
 			("[WildRush] chargement echoue pour %s (%s) : progression non sauvegardee"):format(
@@ -182,9 +189,11 @@ function DataService.save(player)
 	p.Saving = true
 	p.Dirty = false
 	local snapshot = Profile.sanitize(p.Data)
-	local result = SaveRetry.save(writer, keyFor(player.UserId), snapshot, retryOptions())
+	local result = SaveRetry.save(writerFor(p.LoadedBase), keyFor(player.UserId), snapshot, retryOptions())
 	p.Saving = false
-	if not result.ok then
+	if result.ok then
+		p.LoadedBase = SaveMerge.baseline(snapshot) -- le delta est ecrit : nouvelle reference
+	else
 		p.Dirty = true
 		warn(("[WildRush] sauvegarde echouee pour %s apres %d essais"):format(player.Name, result.attempts))
 	end

@@ -136,6 +136,41 @@ do
 end
 
 
+-- D2 : pieces, Revives, credits de nom en delta depuis le chargement
+do
+	local base = SaveMerge.baseline({ Coins = 100, Revives = 2, ZooNameCredits = 1 })
+	check("baseline", base.Coins == 100 and base.Revives == 2 and base.ZooNameCredits == 1)
+	-- l'autre serveur a ajoute 50 pieces et 1 revive ; cette session a depense 30 pieces et 1 revive
+	local stored = { Version = 2, Coins = 150, Revives = 3, ZooNameCredits = 1 }
+	local mine = { Version = 2, Coins = 70, Revives = 1, ZooNameCredits = 1 }
+	local m = SaveMerge.merge(Profile, mine, stored, base)
+	check("delta pieces : 150 + (70 - 100) = 120", m.Coins == 120)
+	check("delta revives : 3 + (1 - 2) = 2", m.Revives == 2)
+	check("delta credits inchange", m.ZooNameCredits == 1)
+	-- achat sur l'autre serveur : credit de nom +2 ; session a consomme 1
+	m = SaveMerge.merge(Profile, { Version = 2, Coins = 100, Revives = 2, ZooNameCredits = 0 }, { Version = 2, Coins = 100, Revives = 2, ZooNameCredits = 3 }, base)
+	check("credit consomme non ressuscite, achat conserve", m.ZooNameCredits == 2)
+	-- plancher a 0
+	m = SaveMerge.merge(Profile, { Version = 2, Coins = 0, Revives = 0 }, { Version = 2, Coins = 10, Revives = 0 }, base)
+	check("plancher a zero", m.Coins == 0 and m.Revives == 0)
+	-- plafond
+	m = SaveMerge.merge(Profile, { Version = 2, Coins = 1e12, Revives = 1000 }, { Version = 2, Coins = 1e12, Revives = 1000 }, SaveMerge.baseline({ Coins = 0, Revives = 0 }))
+	check("plafond respecte", m.Coins <= Profile.MAX_COINS and m.Revives <= 1000)
+	-- rien de stocke : valeur de la session
+	m = SaveMerge.merge(Profile, mine, nil, base)
+	check("sans stocke : session", m.Coins == 70)
+	-- sans reference (appel historique) : la session fait foi
+	m = SaveMerge.merge(Profile, mine, stored)
+	check("sans loaded : session fait foi", m.Coins == 70 and m.Revives == 1)
+	-- idempotence apres ecriture : nouvelle reference = ce qui a ete ecrit par la session
+	local base2 = SaveMerge.baseline(Profile.sanitize(mine))
+	local m2 = SaveMerge.merge(Profile, mine, m, base2)
+	check("reecriture sans changement : pas de double comptage", m2.Coins == m.Coins)
+	-- stocke corrompu (NaN) traite comme 0
+	m = SaveMerge.merge(Profile, mine, { Version = 2, Coins = 0 / 0 }, base)
+	check("stocke NaN", m.Coins == 0)
+end
+
 print(string.format("savemerge : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)
