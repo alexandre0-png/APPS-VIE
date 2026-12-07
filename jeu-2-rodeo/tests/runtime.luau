@@ -1533,6 +1533,27 @@ do
 			check("zoo ui : DECORER ouvre le detail", click("DÉCORER") and find("RETOUR") ~= nil and find("POSER") ~= nil)
 			check("zoo ui : POSER decoration envoie espece et objet", click("POSER") and lastZoo().action == "decorate" and lastZoo().species == "Buffalo" and lastZoo().item == "tree_acacia")
 			click("RETOUR")
+			-- ecran « Habitat des X » : toucher un habitat de la liste
+			local openBtn = zroot:FindFirstChild("Open_Buffalo", true)
+			check("zoo ui : un habitat de la liste est tactile", openBtn ~= nil)
+			if openBtn then
+				openBtn.Activated:Fire()
+				advance(0.25)
+				local perkRows = 0
+				for _, d in ipairs(zroot:GetDescendants()) do
+					if d.Name:match("^Perk_Lv%d$") then
+						perkRows += 1
+					end
+				end
+				check("zoo ui : ecran Habitat des X avec titre, 9 lignes Lv et retour", zroot:FindFirstChild("HabitatTitle", true) ~= nil and zroot:FindFirstChild("HabitatTitle", true).Text:find("Habitat des ", 1, true) == 1 and perkRows == 9 and zroot:FindFirstChild("Back", true) ~= nil)
+				check("zoo ui : niveau Lv n / 9 affiche", zroot:FindFirstChild("LevelText", true).Text:find(" / 9", 1, true) ~= nil)
+				check("zoo ui : lignes de niveau dans l'ordre Lv 9 -> Lv 1", zroot:FindFirstChild("Perk_Lv9", true).LayoutOrder < zroot:FindFirstChild("Perk_Lv1", true).LayoutOrder)
+				check("zoo ui : AMELIORER de l'ecran envoie l'espece seulement", click("AMÉLIORER") and lastZoo().action == "upgrade" and lastZoo().species == "Buffalo" and lastZoo().cost == nil)
+				check("zoo ui : DECORER de l'ecran ouvre la decoration", click("DÉCORER") and find("POSER") ~= nil and find("NIVEAUX") ~= nil)
+				click("NIVEAUX")
+				check("zoo ui : NIVEAUX revient a l'ecran d'habitat", zroot:FindFirstChild("HabitatTitle", true) ~= nil)
+				check("zoo ui : RETOUR de l'ecran revient a la liste", click("RETOUR") and zroot:FindFirstChild("HabitatTitle", true) == nil and find("AMÉLIORER") ~= nil)
+			end
 			-- construire
 			zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_build").Activated:Fire()
 			advance(0.1)

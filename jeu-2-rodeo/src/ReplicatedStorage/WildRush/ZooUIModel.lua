@@ -336,7 +336,7 @@ local function money(v)
 	if v == math.floor(v) then
 		return Model.number(v)
 	end
-	return string.format("%.1f", v):gsub("%.", ",")
+	return (string.format("%.1f", v):gsub("%.", ","))
 end
 
 -- Ecran « Habitat des <espece> » : titre, niveau « Lv n / 9 », revenu avec le bonus billets, bouton d'amelioration

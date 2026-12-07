@@ -15,6 +15,9 @@ Theme.Palette = {
 	GuideYellow = { 255, 214, 64 }, -- texte du guide (jaune)
 	Pink = { 230, 110, 170 }, -- barre de dompte (rose)
 	Yellow = { 240, 190, 60 }, -- barre de lasso (jaune)
+	Cyan = { 150, 228, 238 }, -- lignes d'avantage d'habitat (cyan clair)
+	CyanDull = { 108, 146, 158 }, -- niveaux pas encore atteints (cyan terne)
+	SlateBlue = { 84, 108, 130 }, -- panneau gris-bleu de l'ecran « Habitat des X »
 }
 
 -- Boutons d'action : bleu, vert, rouge, violet (grands pour le tactile).
