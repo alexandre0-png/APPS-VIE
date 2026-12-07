@@ -103,6 +103,7 @@ function DataService.load(player)
 		profile.Data, profile.Status = Profile.migrate(result.data)
 		-- Mode test : Studio seulement, jamais sur un serveur reel (aucune donnee de test dans les vrais profils).
 		if GameConfig.TestUnlockAll and game:GetService("RunService"):IsStudio() then
+			profile.NoSave = true
 			TestUnlock.apply(profile.Data, {
 				Dex = Dex, Variants = Variants, Hub = Hub, Skins = Skins, LionBoss = LionBoss,
 			})
@@ -164,6 +165,9 @@ function DataService.save(player)
 	local p = profiles[player]
 	if not p or not p.Loaded or p.Failed or not store then
 		return false
+	end
+	if p.NoSave then
+		return false -- profil de test (mode test Studio) : jamais ecrit dans le DataStore
 	end
 	if p.Saving then
 		p.Dirty = true
