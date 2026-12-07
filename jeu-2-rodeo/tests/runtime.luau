@@ -576,6 +576,7 @@ local function advance(seconds, onStep)
 end
 
 local GameConfigModule = fakeRequire(WildRushFolder:FindFirstChild("GameConfig"))
+GameConfigModule.TestUnlockAll = false -- scenarios de progression : profil vierge (mode test desactive)
 GameConfigModule.Boss.FirstDistance = 1e9 -- boss desactive par defaut ; un scenario dedie l'active
 local SHIPPED_ZOO_PAUSE = GameConfigModule.Pause.Zoo
 GameConfigModule.Pause.Zoo = true -- scenarios de course herites : sans bateau (le zoo-bateau est teste aux scenarios 6e et 6h)

@@ -142,6 +142,8 @@ local GameConfig = {
 	-- Mises en pause (cahier de progression, section 7). Le zoo a ete REACTIVE par l'utilisateur le 2026-12-05 : zoo evolutif
 	-- (habitats, visiteurs, satisfaction, construction, calendrier) et zoo-bateau. Passer a true remet le zoo en pause.
 	Pause = { Zoo = false },
+	-- Mode test : tout le contenu est ouvert au chargement de la sauvegarde (TestUnlock). Mettre false pour revenir a la progression normale.
+	TestUnlockAll = true,
 
 	Capacity = {}, -- coffre trouve grace a une capacite ChestChance
 

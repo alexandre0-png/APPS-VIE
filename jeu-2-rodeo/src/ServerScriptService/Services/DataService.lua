@@ -12,6 +12,12 @@ local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Profile = require(WildRush:WaitForChild("Profile"))
 local SaveRetry = require(WildRush:WaitForChild("SaveRetry"))
 local SaveMerge = require(WildRush:WaitForChild("SaveMerge"))
+local TestUnlock = require(WildRush:WaitForChild("TestUnlock"))
+local Dex = require(WildRush:WaitForChild("Dex"))
+local Variants = require(WildRush:WaitForChild("Variants"))
+local Hub = require(WildRush:WaitForChild("Hub"))
+local Skins = require(WildRush:WaitForChild("Skins"))
+local LionBoss = require(WildRush:WaitForChild("LionBoss"))
 
 local SaveCfg = GameConfig.Save
 
@@ -95,6 +101,11 @@ function DataService.load(player)
 		profile.Failed, profile.Reason = true, "lecture impossible"
 	elseif result.status == "ok" then
 		profile.Data, profile.Status = Profile.migrate(result.data)
+		if GameConfig.TestUnlockAll then
+			TestUnlock.apply(profile.Data, {
+				Dex = Dex, Variants = Variants, Hub = Hub, Skins = Skins, LionBoss = LionBoss,
+			})
+		end
 		if not Profile.canSave(profile.Status) then
 			profile.Failed, profile.Reason = true, "profil de version superieure"
 		end
