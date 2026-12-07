@@ -121,12 +121,7 @@ function ZooUI.new(gui, remote, getCoins)
 	round(root, 16)
 	self.root = root
 
-	self.title = label(
-		root,
-		"MON ZOO",
-		UDim2.new(0.03, 0, 0.012, 0),
-		UDim2.new(0.4, 0, 0.065, 0)
-	)
+	self.title = label(root, "MON ZOO", UDim2.new(0.03, 0, 0.012, 0), UDim2.new(0.4, 0, 0.065, 0))
 	self.title.Name = "Title"
 	self.coinsLabel = label(
 		root,
@@ -179,13 +174,7 @@ function ZooUI.new(gui, remote, getCoins)
 	layout.Padding = UDim.new(0, 6)
 	layout.Parent = self.content
 
-	self.message = label(
-		root,
-		"",
-		UDim2.new(0.03, 0, 0.9, 0),
-		UDim2.new(0.94, 0, 0.08, 0),
-		{ color = MESSAGE }
-	)
+	self.message = label(root, "", UDim2.new(0.03, 0, 0.9, 0), UDim2.new(0.94, 0, 0.08, 0), { color = MESSAGE })
 	self.message.Name = "Message"
 	return self
 end

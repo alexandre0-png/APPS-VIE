@@ -234,8 +234,20 @@ function Profile.cleanAlbum(value)
 	if type(value) == "table" then
 		for i = 1, math.min(#value, 500) do
 			local e = value[i]
-			if type(e) == "table" and type(e.Species) == "string" and #e.Species > 0 and #e.Species <= Profile.MAX_NAME_LENGTH then
-				table.insert(out, { Species = e.Species, Distance = boundedInt(e.Distance, Profile.MAX_DISTANCE, 0), At = boundedInt(e.At, 4e9, 0) })
+			if
+				type(e) == "table"
+				and type(e.Species) == "string"
+				and #e.Species > 0
+				and #e.Species <= Profile.MAX_NAME_LENGTH
+			then
+				table.insert(
+					out,
+					{
+						Species = e.Species,
+						Distance = boundedInt(e.Distance, Profile.MAX_DISTANCE, 0),
+						At = boundedInt(e.At, 4e9, 0),
+					}
+				)
 			end
 		end
 	end
