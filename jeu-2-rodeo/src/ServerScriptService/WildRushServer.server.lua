@@ -1473,7 +1473,7 @@ end)
 print("WILD RUSH SERVER READY")
 
 -- Achats developpeur : ProcessReceipt passe par le registre des recus (Purchases). Seuls les produits du catalogue
--- (ShopCatalog) sont accordes ; rien n'est en vente tant que ShopCatalog.ForSale reste faux (cote serveur et client).
+-- (ShopCatalog) sont accordes ; les produits sont en vente quand ShopCatalog.ForSale est vrai (cote serveur et client).
 do
 	local Purchases = require(WildRush:WaitForChild("Purchases"))
 	local okMarket, MarketplaceService = pcall(function()

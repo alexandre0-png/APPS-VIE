@@ -27,7 +27,11 @@ function TestUnlock.apply(data, sources)
 	data.ZoneUnlocked = zones
 	data.HubZones = zones
 	data.JungleUnlocked = true
-	data.UnlockedIslands = sources.Dex.IslandOrder
+	local islands = {}
+	for _, id in ipairs(sources.Dex.IslandOrder) do
+		table.insert(islands, id)
+	end
+	data.UnlockedIslands = islands
 	data.Trophies = bosses
 	data.ExclusiveAnimals = bosses
 	data.Skins = skins

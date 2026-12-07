@@ -7,6 +7,7 @@ local Variants = require(ROOT .. "Variants")
 local Hub = require(ROOT .. "Hub")
 local Skins = require(ROOT .. "Skins")
 local LionBoss = require(ROOT .. "LionBoss")
+local Profile = require(ROOT .. "Profile")
 
 local ok_count, fail_count = 0, 0
 local function check(name, cond)
@@ -19,7 +20,9 @@ local function check(name, cond)
 end
 
 local data = TestUnlock.apply({ Coins = 0 }, { Dex = Dex, Variants = Variants, Hub = Hub, Skins = Skins, LionBoss = LionBoss })
-check("toutes les especes decouvertes", #data.Discovered == #Dex.Species)
+check("especes decouvertes avant sauvegarde", #data.Discovered == #Dex.Species)
+local saved = Profile.sanitize(data)
+check("sauvegarde : au plus MAX_LIST especes (limite connue, test seulement)", #saved.Discovered == math.min(#Dex.Species, Profile.MAX_LIST))
 check("toutes les zones du hub", #data.ZoneUnlocked == #Hub.Zones and #data.HubZones == #Hub.Zones)
 check("jungle ouverte", data.JungleUnlocked == true)
 check("toutes les iles", #data.UnlockedIslands == #Dex.IslandOrder)

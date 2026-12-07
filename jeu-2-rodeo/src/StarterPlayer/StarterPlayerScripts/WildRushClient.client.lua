@@ -1031,10 +1031,10 @@ local function guideEvent(eventId)
 end
 
 local function takePhoto()
-	guideEvent("Photo")
 	if photoMode or not active then
 		return
 	end
+	guideEvent("Photo") -- etape validee seulement quand le mode photo demarre
 	photoMode = true
 	gui.Enabled = false
 	playSound("Photo")

@@ -101,7 +101,8 @@ function DataService.load(player)
 		profile.Failed, profile.Reason = true, "lecture impossible"
 	elseif result.status == "ok" then
 		profile.Data, profile.Status = Profile.migrate(result.data)
-		if GameConfig.TestUnlockAll then
+		-- Mode test : Studio seulement, jamais sur un serveur reel (aucune donnee de test dans les vrais profils).
+		if GameConfig.TestUnlockAll and game:GetService("RunService"):IsStudio() then
 			TestUnlock.apply(profile.Data, {
 				Dex = Dex, Variants = Variants, Hub = Hub, Skins = Skins, LionBoss = LionBoss,
 			})
