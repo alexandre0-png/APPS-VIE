@@ -10,6 +10,7 @@ local Shop = require("../src/ReplicatedStorage/WildRush/ZooShop")
 local ZooSave = require("../src/ReplicatedStorage/WildRush/ZooSave")
 local ZooStats = require("../src/ReplicatedStorage/WildRush/ZooStats")
 local SaveRetry = require("../src/ReplicatedStorage/WildRush/SaveRetry")
+local SaveWait = require("../src/ReplicatedStorage/WildRush/SaveWait")
 
 local passed, failed = 0, 0
 local function check(name: string, cond: boolean)
@@ -412,6 +413,31 @@ check(
 )
 failures = 0
 check("nouveau joueur : statut empty", SaveRetry.load(store, "Zoo_nouveau", opts).status == "empty")
+
+
+-- NoSave (mode test Studio) : aucune ecriture, meme dans le store separe du zoo
+do
+	check("NoSave interdit l'ecriture", SaveWait.writesForbidden({ NoSave = true }) == true)
+	check("profil normal : ecriture permise", SaveWait.writesForbidden({ Loaded = true }) == false)
+	check("NoSave faux : ecriture permise", SaveWait.writesForbidden({ NoSave = false }) == false)
+	check("sans profil : pas d'interdiction (le zoo gere son propre etat)", SaveWait.writesForbidden(nil) == false)
+	-- simulation de ZooService.save : un store espion ne doit pas etre appele
+	local writes = 0
+	local spy = {
+		save = function()
+			writes += 1
+		end,
+	}
+	local function zooSave(profile)
+		if SaveWait.writesForbidden(profile) then
+			return false
+		end
+		return SaveRetry.save(spy, "Zoo_1", { v = 1 }, { attempts = 1 }).ok
+	end
+	check("NoSave : retourne false", zooSave({ NoSave = true }) == false)
+	check("NoSave : aucune ecriture dans le store", writes == 0)
+	check("profil normal : ecrit", zooSave({}) == true and writes == 1)
+end
 
 print(("zoosave : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then

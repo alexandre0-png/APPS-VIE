@@ -30,6 +30,7 @@ local Hub = require(WildRush:WaitForChild("Hub"))
 local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local SaveWait = require(WildRush:WaitForChild("SaveWait"))
 
 local SaveCfg = GameConfig.Save
 
@@ -535,6 +536,9 @@ function ZooService.save(player)
 	local rec = records[player]
 	if not rec or (rec.Failed or rec.Loading) or not store then
 		return false
+	end
+	if SaveWait.writesForbidden(DataService.get(player)) then
+		return false -- profil de test (NoSave) : le zoo ne s'ecrit pas non plus dans son store separe
 	end
 	if rec.Saving then
 		rec.Dirty = true

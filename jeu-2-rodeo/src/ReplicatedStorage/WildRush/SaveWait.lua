@@ -20,4 +20,9 @@ function SaveWait.saveWhenFree(opts)
 	return opts.save() == true -- aucun yield entre le test du verrou et save : pas de course
 end
 
+-- Profil de test (mode test Studio, NoSave) : aucun store, y compris le store separe du zoo, ne doit etre ecrit.
+function SaveWait.writesForbidden(profile)
+	return type(profile) == "table" and profile.NoSave == true
+end
+
 return SaveWait
