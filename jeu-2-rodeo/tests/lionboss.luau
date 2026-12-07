@@ -485,6 +485,7 @@ do
 	local Roster = require("../src/ReplicatedStorage/WildRush/BossRoster")
 	local BossDefs = require("../src/ReplicatedStorage/WildRush/BossDefs")
 	local Dex = require("../src/ReplicatedStorage/WildRush/Dex")
+	local SINGLE_BOSS = { Desert = true, PurpleCanyon = true, Snow = true }
 	local ids, trophies, animalsOwned, total = {}, {}, {}, 0
 	local inDex = {}
 	for _, id in ipairs(Dex.IslandOrder) do
@@ -496,10 +497,15 @@ do
 			bossIslandsExist = false
 		end
 	end
-	check("iles avec boss : toutes presentes dans le Dex (Olympe, Jardin, Grande Muraille sans boss pour l'instant)", bossIslandsExist and #BossDefs.IslandOrder == 8)
+	check("iles avec boss : toutes presentes dans le Dex (11 iles : 8 d'origine + Desert, Canyon violet, Neige ; Olympe, Jardin, Grande Muraille sans boss)", bossIslandsExist and #BossDefs.IslandOrder == 11)
 	for index, island in ipairs(BossDefs.IslandOrder) do
 		local list = Roster.list(island)
-		check(island .. " : 3 boss aux niveaux 3, 4, 5", #list == 3 and list[1].Level == 3 and list[2].Level == 4 and list[3].Level == 5)
+		-- Desert, Canyon violet et Neige : un seul boss, le boss ancestral final de niveau 5 (decision de design)
+		if SINGLE_BOSS[island] then
+			check(island .. " : un seul boss, niveau 5", #list == 1 and list[1].Level == 5)
+		else
+			check(island .. " : 3 boss aux niveaux 3, 4, 5", #list == 3 and list[1].Level == 3 and list[2].Level == 4 and list[3].Level == 5)
+		end
 		local nextIsland = BossDefs.IslandOrder[index + 1]
 		for position, entry in ipairs(list) do
 			total += 1
@@ -513,7 +519,7 @@ do
 				trophies[b.Reward.Trophy], animalsOwned[b.Reward.Animal] = true, true
 				check(entry.Boss .. " : au moins 2 phases, 3 coeurs, pieces", #b.Phases >= 2 and b.Hearts >= 3 and b.Reward.Coins > 0 and b.Reward.FirstBonus > 0)
 				check(entry.Boss .. " : couleurs de phase", type(b.StageColors) == "table" and #b.StageColors >= 2)
-				local isFinal = position == 3
+				local isFinal = position == #list
 				check(entry.Boss .. " : seul le dernier boss ouvre l'ile suivante", (b.Reward.Unlocks ~= nil) == (isFinal and nextIsland ~= nil) and (not isFinal or b.Reward.Unlocks == nextIsland))
 				for _, phase in ipairs(b.Phases) do
 					for _, spec in ipairs(phase.Pattern) do
@@ -543,8 +549,8 @@ do
 			end
 		end
 	end
-	check("24 boss au total (3 par ile, 8 iles)", total == 24)
-	check("24 trophees tiennent dans le profil", total <= 32)
+	check("27 boss au total (3 par ile pour 8 iles, 1 pour Desert, Canyon violet et Neige)", total == 27)
+	check("27 trophees + 3 de la savane tiennent dans le profil (32)", total + 3 <= 32)
 	-- difficulte croissante : pieces et preavis
 	local junglePhase = LionBoss.BOSSES.GorillaAlpha.Phases[1].Pattern[1].Telegraph
 	local oceanPhase = LionBoss.BOSSES.HammerheadAlpha.Phases[1].Pattern[1].Telegraph
@@ -553,7 +559,7 @@ do
 	-- victoire sur le dernier boss d'une ile : ile suivante enregistree
 	local d = Profile.default()
 	local r = LionBoss.applyVictory(d, cfg, "AnacondaAncestral")
-	check("dernier boss de jungle : Glacier ouverte", r.Unlocks == "Glacier" and table.find(d.UnlockedIslands, "Glacier") ~= nil and not d.JungleUnlocked)
+	check("dernier boss de jungle : Desert ouvert (ordre de course)", r.Unlocks == "Desert" and table.find(d.UnlockedIslands, "Desert") ~= nil and not d.JungleUnlocked)
 	LionBoss.applyVictory(d, cfg, "AnacondaAncestral")
 	check("victoire rejouee : pas de doublon d'ile", #d.UnlockedIslands == 1)
 	local d2 = Profile.default()
@@ -564,7 +570,7 @@ do
 	check("profil : UnlockedIslands assaini et fusionne", #Profile.sanitize(d).UnlockedIslands == 1 and Profile.SERVER_ONLY.UnlockedIslands and not (Profile.validateTransition(d, Profile.default())))
 	local SaveMerge = require("../src/ReplicatedStorage/WildRush/SaveMerge")
 	local merged = SaveMerge.merge(Profile, Profile.default(), d)
-	check("fusion : les iles ouvertes ne reculent jamais", merged ~= nil and table.find(merged.UnlockedIslands, "Glacier") ~= nil)
+	check("fusion : les iles ouvertes ne reculent jamais", merged ~= nil and table.find(merged.UnlockedIslands, "Desert") ~= nil)
 end
 
 print(string.format("lionboss : %d OK, %d echec(s)", passed, failed))

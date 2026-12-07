@@ -126,7 +126,7 @@ function SaveMerge.merge(Profile, mine, stored)
 	end
 	snapshot.CapturedSpecies = union(Profile, snapshot.CapturedSpecies or {}, current.CapturedSpecies or {})
 	snapshot.RunMax = snapshot.RunMax or {}
-	for _, field in ipairs({ "DistinctAnimals", "Distance", "Swaps" }) do
+	for _, field in ipairs({ "DistinctAnimals", "Distance", "Swaps", "Survival", "CleanRuns" }) do
 		local a = (snapshot.RunMax and snapshot.RunMax[field]) or 0
 		local b = (current.RunMax and current.RunMax[field]) or 0
 		snapshot.RunMax[field] = math.max(a, b)

@@ -1,4 +1,6 @@
 -- Hub : zones du zoo-bateau (logique PURE, aucun service Roblox).
+-- Les zones Desert, Canyon violet et Neige correspondent aux iles de course (GameConfig.Zones) ; le bateau et la course
+-- s'ouvrent par deux chemins differents (pieces ici, boss de l'ile precedente en course).
 -- Zones ouvertes dans l'ordre, avec un cout en pieces et un nombre d'ameliorations d'habitats a atteindre.
 -- Le bateau gagne une enveloppe plus grande et un drapeau par zone ouverte (Hub.tier).
 
@@ -7,7 +9,9 @@ local Hub = {}
 Hub.Zones = {
 	{ Id = "Savanna", Name = "Savane", Cost = 0, Upgrades = 0, Species = { "Buffalo", "Zebra", "Elephant", "Giraffe" } },
 	{ Id = "Jungle", Name = "Jungle", Cost = 400, Upgrades = 2, Species = { "Gorilla", "Crocodile", "Tiger", "Rhino" } },
-	{ Id = "Desert", Name = "Canyon désertique", Cost = 1200, Upgrades = 5, Species = {} },
+	{ Id = "Desert", Name = "Canyon désertique", Cost = 1200, Upgrades = 5, Species = { "Fennec", "Jackal", "Falcon", "Oryx" } },
+	{ Id = "PurpleCanyon", Name = "Canyon violet", Cost = 1900, Upgrades = 7, Species = { "Puma", "Bat", "Monitor" } },
+	{ Id = "Snow", Name = "Montagnes enneigées", Cost = 2400, Upgrades = 8, Species = { "SnowPanther", "Mouflon", "Marmot", "Ptarmigan" } },
 	{ Id = "Arctic", Name = "Toundra arctique", Cost = 3000, Upgrades = 9, Species = {} },
 	{ Id = "Aquatic", Name = "Zone aquatique", Cost = 7000, Upgrades = 14, Species = {} },
 }

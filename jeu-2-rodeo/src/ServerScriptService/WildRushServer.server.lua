@@ -908,6 +908,7 @@ local function endRun(run, reason, declined)
 		Captures = run.Captures or 0,
 		NewSpecies = run.NewSpecies or 0,
 		Duration = os.clock() - (run.StartedAt or os.clock()),
+		Revived = (run.ReviveUsed or 0) > 0, -- seconde chance utilisee (objectif « sans seconde chance »)
 		Died = reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed",
 		Entitlements = passesOf[player],
 	})

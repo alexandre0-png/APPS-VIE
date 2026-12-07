@@ -5,10 +5,13 @@
 -- Regles : une espece = une ile ; une variante ne change jamais son espece ; une creature speciale n'est pas une espece.
 local Dex = {}
 
-Dex.IslandOrder = { "Savanna", "Jungle", "Glacier", "Outback", "Polar", "Jurassic", "Fantasy", "Ocean", "Olympus", "Garden", "GreatWall" }
+Dex.IslandOrder = { "Savanna", "Jungle", "Desert", "PurpleCanyon", "Snow", "Glacier", "Outback", "Polar", "Jurassic", "Fantasy", "Ocean", "Olympus", "Garden", "GreatWall" }
 Dex.Islands = {
 	Savanna = { Name = "Savane africaine" },
 	Jungle = { Name = "Jungle tropicale" },
+	Desert = { Name = "Canyon désertique" },
+	PurpleCanyon = { Name = "Canyon violet" },
+	Snow = { Name = "Montagnes enneigées" },
 	Glacier = { Name = "Montagnes glacées" },
 	Outback = { Name = "Outback australien" },
 	Polar = { Name = "Terrains polaires" },
@@ -20,7 +23,7 @@ Dex.Islands = {
 	GreatWall = { Name = "Grande Muraille" },
 }
 
--- Especes de base : 7 a 10 par ile (catalogue V5, 75 au total).
+-- Especes de base : 3 a 14 par ile (catalogue V5, 75 au total, puis 29 ajoutees et 11 de course : Desert, Canyon violet, Neige).
 Dex.Species = {
 	-- Savane africaine (10)
 	{ Id = "Buffalo", Name = "Buffle", Island = "Savanna" },
@@ -44,6 +47,20 @@ Dex.Species = {
 	{ Id = "Parrot", Name = "Perroquet", Island = "Jungle" },
 	{ Id = "Jaguar", Name = "Jaguar", Island = "Jungle" },
 	{ Id = "Anaconda", Name = "Anaconda", Island = "Jungle" },
+	-- Canyon désertique (4) : canyon rouge. Le Chameau reste en Outback (une espèce = une île).
+	{ Id = "Fennec", Name = "Fennec", Island = "Desert" },
+	{ Id = "Jackal", Name = "Chacal", Island = "Desert" },
+	{ Id = "Falcon", Name = "Faucon", Island = "Desert" },
+	{ Id = "Oryx", Name = "Oryx", Island = "Desert" },
+	-- Canyon violet (3)
+	{ Id = "Puma", Name = "Puma", Island = "PurpleCanyon" },
+	{ Id = "Bat", Name = "Chauve-souris", Island = "PurpleCanyon" },
+	{ Id = "Monitor", Name = "Varan", Island = "PurpleCanyon" },
+	-- Montagnes enneigées (4) : île distincte des Montagnes glacées (Glacier)
+	{ Id = "SnowPanther", Name = "Panthère des neiges", Island = "Snow" },
+	{ Id = "Mouflon", Name = "Mouflon", Island = "Snow" },
+	{ Id = "Marmot", Name = "Marmotte", Island = "Snow" },
+	{ Id = "Ptarmigan", Name = "Lagopède alpin", Island = "Snow" },
 	-- Montagnes glacées (9)
 	{ Id = "Goat", Name = "Chèvre", Island = "Glacier" },
 	{ Id = "Llama", Name = "Lama", Island = "Glacier" },

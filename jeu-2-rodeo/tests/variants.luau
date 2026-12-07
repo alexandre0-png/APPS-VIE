@@ -14,11 +14,23 @@ local function check(name: string, cond: boolean)
 	end
 end
 
+-- Especes a variante de base seule : les 5 de la Savane v4 + les 17 des iles de course (Jungle, Desert, Canyon violet, Neige).
+local BASE_ONLY = {}
+for _, id in ipairs({
+	"Ostrich", "Vulture", "Leopard", "Hyena", "Cheetah",
+	"Hippo", "Jaguar", "Parrot", "Boar", "Toucan", "Anaconda",
+	"Fennec", "Jackal", "Falcon", "Oryx",
+	"Puma", "Bat", "Monitor",
+	"SnowPanther", "Mouflon", "Marmot", "Ptarmigan",
+}) do
+	BASE_ONLY[id] = true
+end
+
 -- donnees : 8 especes de AnimalConfig, 9 variantes chacune, une seule Base Common, noms uniques, couleurs valides
 local names, ids, ok = {}, {}, true
 for species in pairs(AnimalConfig.Animals) do
 	local list = Variants.List[species]
-	local baseOnly = species == "Ostrich" or species == "Vulture" or species == "Leopard" or species == "Hyena" or species == "Cheetah"
+	local baseOnly = BASE_ONLY[species] == true
 	if not list or #list ~= (baseOnly and 1 or 9) then
 		ok = false
 		continue
@@ -47,7 +59,7 @@ for species in pairs(AnimalConfig.Animals) do
 	end
 end
 check("9 especes x 9 variantes, noms et ids uniques, couleurs valides", ok)
-check("Variants.Species couvre AnimalConfig", #Variants.Species == 14)
+check("Variants.Species couvre AnimalConfig (31 especes)", #Variants.Species == 31)
 check("get : id inconnu / non texte", Variants.get("Dragon_Base") == nil and Variants.get(42) == nil and Variants.get("Buffalo_Dore").Name == "Buffle Doré")
 
 -- poids : au depart les communes dominent ; la progression favorise les rares ; plafonnee

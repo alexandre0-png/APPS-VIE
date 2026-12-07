@@ -52,13 +52,17 @@ for id, a in pairs(AnimalConfig.Animals) do
 		check(id .. " : present dans le catalogue", false)
 	end
 end
-check("les 14 especes de AnimalConfig sont comparees", compared == 14)
+check("les 31 especes de AnimalConfig sont comparees (14 + 17 des iles de course)", compared == 31)
 
 -- Iles.
 check("ile 1 : au moins 4 especes", #Catalog.byIsland("Savanna") >= 4)
 check("ile 2 : au moins 4 especes", #Catalog.byIsland("Jungle") >= 4)
 check("ile 1 : 10 especes (Buffle, Zebre, Girafe, Elephant, Lion + autruche, vautour, leopard, hyene, guepard)", #Catalog.byIsland("Savanna") == 10)
-check("ile 2 : 4 especes", #Catalog.byIsland("Jungle") == 4)
+check("ile 2 : 10 especes (4 d'origine + 6 ajoutees)", #Catalog.byIsland("Jungle") == 10)
+check("ile 3 Desert : 4 especes", #Catalog.byIsland("Desert") == 4)
+check("ile 4 Canyon violet : 3 especes", #Catalog.byIsland("PurpleCanyon") == 3)
+check("ile 5 Neige : 4 especes", #Catalog.byIsland("Snow") == 4)
+check("ordre des iles du catalogue = ordre de course", table.concat(Catalog.Islands, ",") == "Savanna,Jungle,Desert,PurpleCanyon,Snow")
 check("ile inconnue : liste vide", #Catalog.byIsland("Nope") == 0)
 check("get inconnu : nil", Catalog.get("Dragon") == nil)
 check("get Lion", Catalog.get("Lion") ~= nil and (Catalog.get("Lion") :: any).DisplayName == "Lion")

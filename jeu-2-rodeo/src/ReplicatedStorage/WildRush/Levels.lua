@@ -18,12 +18,63 @@ Levels.Islands = {
 			{ Id = 5, Name = "Le buffle alpha", Objectives = { { Kind = "IslandSpecies" } } },
 		},
 	},
+	-- Iles de course 2 a 5 : meme structure de 5 niveaux. Les objectifs reels de ces iles sont dans ProgressionTables
+	-- (moteur Objectives, utilise par Progress) ; ici seulement l'identite des iles et l'ordre de deblocage des especes.
+	{
+		Id = "Jungle",
+		Name = "Jungle",
+		Levels = {
+			{ Id = 1, Name = "Sous la canopée", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 2, Name = "Le fleuve", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 3, Name = "Les lianes", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 4, Name = "Le territoire du tigre", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 5, Name = "L'anaconda ancestral", Objectives = { { Kind = "IslandSpecies" } } },
+		},
+	},
+	{
+		Id = "Desert",
+		Name = "Canyon désertique",
+		Levels = {
+			{ Id = 1, Name = "Aux portes du canyon", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 2, Name = "Pistes rouges", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 3, Name = "Arches de grès", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 4, Name = "Vent de sable", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 5, Name = "L'oryx ancestral", Objectives = { { Kind = "IslandSpecies" } } },
+		},
+	},
+	{
+		Id = "PurpleCanyon",
+		Name = "Canyon violet",
+		Levels = {
+			{ Id = 1, Name = "Lueur d'améthyste", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 2, Name = "Parois fissurées", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 3, Name = "Cristaux chantants", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 4, Name = "Gouffre lavande", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 5, Name = "Le puma ancestral", Objectives = { { Kind = "IslandSpecies" } } },
+		},
+	},
+	{
+		Id = "Snow",
+		Name = "Montagnes enneigées",
+		Levels = {
+			{ Id = 1, Name = "Premières neiges", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 2, Name = "La toundra", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 3, Name = "Congères", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 4, Name = "Blizzard", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 5, Name = "La panthère des neiges", Objectives = { { Kind = "IslandSpecies" } } },
+		},
+	},
 }
 
 -- Deblocage des especes (regle V4) : l'espece de depart puis UNE espece par niveau passe.
 -- Ordre fixe par ile. Le declencheur de fin de niveau reste celui des objectifs (non remplace ici).
 Levels.UnlockOrder = {
 	Savanna = { "Buffalo", "Zebra", "Giraffe", "Elephant", "Lion" },
+	-- Iles de course suivantes : l'espece la plus accessible d'abord, la plus rare au niveau 5 (au plus 5 par ile).
+	Jungle = { "Gorilla", "Crocodile", "Boar", "Tiger", "Jaguar" },
+	Desert = { "Fennec", "Jackal", "Falcon", "Oryx" },
+	PurpleCanyon = { "Bat", "Monitor", "Puma" },
+	Snow = { "Marmot", "Ptarmigan", "Mouflon", "SnowPanther" },
 }
 
 -- Nombre de niveaux termines dans l'ile (un niveau fini = fini en tous ses objectifs).

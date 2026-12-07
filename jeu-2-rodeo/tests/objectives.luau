@@ -154,7 +154,7 @@ do
 			end
 		end
 	end
-	check("Jungle : modelise = 4 especes (catalogue)", modeled == 4)
+	check("Jungle : modelise = 10 especes (catalogue)", modeled == 10)
 	check("Jungle plafonnee : cibles d'especes <= catalogue", ok)
 	check("Jungle plafonnee : objectifs par exploration atteignables avec RunMax (cible 1)", capOk)
 	check("Jungle : table plafonnee valide", #Objectives.validateIsland(J) == 0)

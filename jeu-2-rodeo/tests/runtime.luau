@@ -2066,6 +2066,157 @@ check("arguments hostiles : pas d'erreur", (function()
 	return true
 end)())
 
+-- SCENARIO 9 : iles de course 2 a 5 (progression generalisee, zones Desert / Canyon violet / Neige, modeles de repli) --------
+-- Place en dernier : il fait avancer le temps virtuel, ce qui change les graines des scenarios sensibles a l'horloge (canon).
+
+do
+	local SpawnerModule = fakeRequire(WildRushFolder:FindFirstChild("Spawner"))
+	local ModelFactoryModule = fakeRequire(ServerScriptService:FindFirstChild("Services"):FindFirstChild("ModelFactory"))
+	local AnimalConfigModule = fakeRequire(WildRushFolder:FindFirstChild("AnimalConfig"))
+	local VariantsModule = fakeRequire(WildRushFolder:FindFirstChild("Variants"))
+	local NEW_SPECIES = {
+		"Hippo", "Jaguar", "Parrot", "Boar", "Toucan", "Anaconda", "Fennec", "Jackal", "Falcon", "Oryx",
+		"Puma", "Bat", "Monitor", "SnowPanther", "Mouflon", "Marmot", "Ptarmigan",
+	}
+
+	-- repli procedural (forme Tigre, aucun modele approuve) : les 17 especes se construisent sans erreur
+	local fallbackOk = true
+	for _, id in ipairs(NEW_SPECIES) do
+		local okBuild, model = pcall(ModelFactoryModule.buildAnimal, id, AnimalConfigModule.Animals[id], VariantsModule.get(VariantsModule.baseId(id)), roblox.Color3.fromRGB(200, 200, 200))
+		if not okBuild or model == nil or model.PrimaryPart == nil or model.Name ~= id or rawget(model, "_attrs").AnimalName ~= id then
+			fallbackOk = false
+			print("repli procedural en echec : " .. id)
+		end
+		if ModelFactoryModule.hasSpecies(id) then
+			fallbackOk = false -- aucune forme propre : repli Tigre
+		end
+	end
+	check("modeles de repli : 17 especes construites sans erreur (forme Tigre, nom conserve)", fallbackOk)
+
+	local function profileOf(extra)
+		local profile = {
+			Version = 2,
+			Coins = 0,
+			Discovered = { table.unpack(SAVANNA_TEN) },
+			CapturedSpecies = { table.unpack(SAVANNA_TEN) },
+			Explorations = 10,
+			RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 },
+			BestDistance = 0,
+			ZoneUnlocked = { "Savanna" },
+			Variants = { "Buffalo_Base" },
+		}
+		for k, v in pairs(extra or {}) do
+			profile[k] = v
+		end
+		return profile
+	end
+	local function store(userId, profile)
+		dsData["WildRush_PlayerData_V2"] = dsData["WildRush_PlayerData_V2"] or {}
+		dsData["WildRush_PlayerData_V2"]["Player_" .. userId] = profile
+	end
+	local savannaDone = { "BuffleAlpha", "ElephantAncestral", "LionAncestral" }
+	local function with(list, ...)
+		local out = { table.unpack(list) }
+		for _, v in ipairs({ ... }) do
+			table.insert(out, v)
+		end
+		return out
+	end
+
+	-- Savane inchangee tant que le Lion n'est pas vaincu ; ensuite l'ile courante suit les boss vaincus
+	store(7101, profileOf({ Trophies = { "BuffleAlpha", "ElephantAncestral" } }))
+	local p1 = join(7101, "Ila")
+	advance(1.5)
+	fire(Remotes.ProgressRequest, p1)
+	local v1 = lastProgress(p1)
+	check("iles : Lion non vaincu = Savane, 5 niveaux, boss = Lion", v1 ~= nil and v1.Island == "Savanna" and #v1.Map == 5 and v1.BossId == "LionAncestral" and v1.BossStatus == "new")
+
+	store(7102, profileOf({ Trophies = savannaDone, JungleUnlocked = true, UnlockedIslands = { "Jungle" } }))
+	local p2 = join(7102, "Ivo")
+	advance(1.5)
+	fire(Remotes.ProgressRequest, p2)
+	local v2 = lastProgress(p2)
+	check("iles : Lion vaincu = niveaux de la Jungle (niveau 1 en cours)", v2 ~= nil and v2.Island == "Jungle" and #v2.Map == 5 and v2.Map[1].State == "current" and v2.Level.Island == "Jungle" and v2.Level.Id == 1)
+	check("iles : Jungle courante, la Savane reste rejouable (rejeu du Lion)", v2.BossId == "LionAncestral" and v2.BossStatus == "replay")
+
+	local junglePath = { "GorillaAlpha", "JaguarAncestral", "AnacondaAncestral" }
+	store(7103, profileOf({ Trophies = with(savannaDone, table.unpack(junglePath)), JungleUnlocked = true, UnlockedIslands = { "Jungle", "Desert" } }))
+	local p3 = join(7103, "Ida")
+	advance(1.5)
+	fire(Remotes.ProgressRequest, p3)
+	local v3 = lastProgress(p3)
+	check("iles : Anaconda vaincu = Desert courant (4 especes, boss Oryx au niveau 5)", v3 ~= nil and v3.Island == "Desert" and #v3.Map == 5)
+
+	store(7104, profileOf({ Trophies = with(savannaDone, "AnacondaAncestral", "OryxAncestral", "PumaAncestral", "SnowPantherAncestral"), JungleUnlocked = true, UnlockedIslands = { "Jungle", "Desert", "PurpleCanyon", "Snow", "Glacier" }, Discovered = with(SAVANNA_TEN, "Fennec", "Jackal", "Falcon", "Oryx", "SnowPanther", "Mouflon", "Marmot", "Ptarmigan"), CapturedSpecies = with(SAVANNA_TEN, "Fennec", "Jackal", "Falcon", "Oryx", "SnowPanther", "Mouflon", "Marmot", "Ptarmigan"), Explorations = 20, RunMax = { DistinctAnimals = 4, Distance = 3000, Swaps = 0 } }))
+	local p4 = join(7104, "Iko")
+	advance(1.5)
+	fire(Remotes.ProgressRequest, p4)
+	local v4 = lastProgress(p4)
+	check("iles : tout vaincu = derniere ile (Neige), niveaux termines affiches", v4 ~= nil and v4.Island == "Snow" and v4.Level.Done == true)
+
+	-- boss de la Jungle : propose quand les objectifs du niveau 5 (hors boss) sont remplis, apres les deux premiers boss
+	local jungleVariants = { "Buffalo_Base" }
+	for _, id in ipairs({ "Gorilla", "Crocodile", "Tiger" }) do
+		table.insert(jungleVariants, id .. "_Dore")
+		table.insert(jungleVariants, id .. "_Noir")
+	end
+	store(7105, profileOf({
+		Trophies = with(savannaDone, "GorillaAlpha", "JaguarAncestral"),
+		JungleUnlocked = true,
+		UnlockedIslands = { "Jungle" },
+		Discovered = with(SAVANNA_TEN, "Gorilla", "Crocodile", "Tiger", "Rhino", "Hippo", "Jaguar", "Parrot", "Boar", "Toucan", "Anaconda"),
+		CapturedSpecies = with(SAVANNA_TEN, "Gorilla", "Crocodile", "Tiger", "Rhino", "Hippo", "Jaguar", "Parrot", "Boar", "Toucan", "Anaconda"),
+		Variants = jungleVariants,
+		Explorations = 40,
+		CoinsEarned = 12000,
+		RunMax = { DistinctAnimals = 10, Distance = 3000, Swaps = 10, Survival = 60, CleanRuns = 3 },
+	}))
+	local p5 = join(7105, "Ixa")
+	advance(1.5)
+	fire(Remotes.ProgressRequest, p5)
+	local v5 = lastProgress(p5)
+	check("iles : Jungle niveau 5 rempli (hors boss) = Anaconda ancestrale proposee", v5 ~= nil and v5.Island == "Jungle" and v5.BossId == "AnacondaAncestral" and v5.BossStatus == "new" and v5.BossName == "Anaconda ancestrale")
+
+	-- course d'un joueur qui a ouvert toutes les iles : les 5 zones s'enchainent (annonces, obstacles, animaux de repli)
+	local warningsBefore = #warnings
+	local savedZoneSegments, savedDensity = GameConfigModule.ZoneSegments, SpawnerModule.CONFIG.DensityStart
+	local savedEasy, savedHard = GameConfigModule.BlockChanceEasy, GameConfigModule.BlockChanceHard
+	GameConfigModule.ZoneSegments = 1
+	SpawnerModule.CONFIG.DensityStart = 2.5
+	GameConfigModule.BlockChanceEasy, GameConfigModule.BlockChanceHard = 0, 0 -- le bot ne doit pas mourir : le test vise les zones, pas les obstacles
+	store(7106, profileOf({ Trophies = with(savannaDone, "AnacondaAncestral", "OryxAncestral", "PumaAncestral"), JungleUnlocked = true, UnlockedIslands = { "Jungle", "Desert", "PurpleCanyon", "Snow" } }))
+	local p6 = join(7106, "Ily")
+	advance(1.5)
+	fire(RunRemote, p6)
+	advance(0.1)
+	local started6 = events(p6, "RunStarted")[1]
+	check("iles : depart de course sur la Savane", started6 ~= nil and started6[3].Zone == "Savane")
+	bot(p6, 30, false)
+	local zoneNames = {}
+	for _, e in ipairs(events(p6, "Zone")) do
+		zoneNames[tostring(e[3])] = true
+	end
+	check("iles : les zones Jungle, Canyon desertique, Canyon violet et Montagnes enneigees sont annoncees", zoneNames["Jungle"] and zoneNames["Canyon désertique"] and zoneNames["Canyon violet"] and zoneNames["Montagnes enneigées"])
+	local seenNew, seenAny = {}, 0
+	local isNew = {}
+	for _, id in ipairs(NEW_SPECIES) do
+		isNew[id] = true
+	end
+	local folder6 = trackFolder(p6)
+	for _, m in ipairs(folder6 and folder6:GetDescendants() or {}) do
+		if m.ClassName == "Model" and rawget(m, "_attrs").AnimalName and rawget(m, "_attrs").VariantId then
+			seenAny += 1
+			if isNew[rawget(m, "_attrs").AnimalName] then
+				seenNew[rawget(m, "_attrs").AnimalName] = true
+			end
+		end
+	end
+	check("iles : des animaux des nouvelles iles apparaissent sur la piste (modele de repli, variante de base)", seenAny > 0 and next(seenNew) ~= nil)
+	GameConfigModule.ZoneSegments, SpawnerModule.CONFIG.DensityStart = savedZoneSegments, savedDensity
+	GameConfigModule.BlockChanceEasy, GameConfigModule.BlockChanceHard = savedEasy, savedHard
+	check("iles : aucune erreur serveur pendant la course multi-zones", #warnings == warningsBefore)
+end
+
 for _, fn in ipairs(closeFns) do
 	task.spawn(fn)
 end

@@ -1,5 +1,5 @@
 --!strict
--- Catalogue complet des especes, iles 1 et 2 (donnees pures, sans Roblox API, testable sous Lune).
+-- Catalogue complet des especes, iles de course 1 a 5 (donnees pures, sans Roblox API, testable sous Lune).
 -- Source : obsidian-studio/Jeux/Jeu-2-Rodeo-CATALOGUE.md et ...-PROGRESSION.md (proposition a valider).
 -- Cible : AnimalConfig doit LIRE ce module (aucune statistique dupliquee ailleurs).
 -- Ids d'espece et d'ile alignes sur AnimalConfig (Buffalo, Savanna, Common...). Noms affiches en francais.
@@ -24,8 +24,9 @@ export type Species = {
 
 local Catalog = {}
 
--- Ordre des iles (progression) : 1 Savane, 2 Jungle.
-Catalog.Islands = { "Savanna", "Jungle" }
+-- Ordre des iles de course (progression) : 1 Savane, 2 Jungle, 3 Desert (canyon rouge), 4 Canyon violet, 5 Neige.
+-- Sources : Jeu-2-Rodeo-PROPOSITION-JUNGLE-GAMEPLAY.md et ...-PROPOSITION-BIOMES.md (valeurs validees).
+Catalog.Islands = { "Savanna", "Jungle", "Desert", "PurpleCanyon", "Snow" }
 
 -- Raretes : ordre de progression et repartition indicative des apparitions (somme = 1).
 Catalog.Rarities = {
@@ -112,6 +113,112 @@ Catalog.Species = {
 		Id = "Rhino", DisplayName = "Rhinocéros", Island = "Jungle", Rarity = "Rare",
 		CapacityId = "ChargeBreak", CapacityValue = 0.5, CapacityLabel = "Charge : casse 1 obstacle sur 2",
 		Speed = 42, Capture = 4, ZooPerMin = 9, AngerTime = 15,
+	},
+	-- Ile 2 (suite) : Jungle, especes ajoutees (proposition Jungle, valeurs validees)
+	{
+		Id = "Hippo", DisplayName = "Hippopotame", Island = "Jungle", Rarity = "Uncommon",
+		CapacityId = "WaterCrossing", CapacityValue = 1,
+		CapacityLabel = "Traverse les rivières sans chute",
+		Speed = 32, Capture = 3, ZooPerMin = 4, AngerTime = 15,
+	},
+	{
+		Id = "Jaguar", DisplayName = "Jaguar", Island = "Jungle", Rarity = "Rare",
+		CapacityId = "LeapSprint", CapacityValue = 0.25, CapacityDuration = 3,
+		CapacityLabel = "Bond et sprint : +25 % de vitesse pendant 3 s",
+		Speed = 50, Capture = 4, ZooPerMin = 8, AngerTime = 10,
+	},
+	{
+		Id = "Parrot", DisplayName = "Perroquet", Island = "Jungle", Rarity = "Common",
+		CapacityId = "LateralSpeed", CapacityValue = 0.1,
+		CapacityLabel = "+10 % de vitesse latérale",
+		Speed = 36, Capture = 2, ZooPerMin = 2, AngerTime = 13,
+	},
+	{
+		Id = "Boar", DisplayName = "Sanglier", Island = "Jungle", Rarity = "Common",
+		CapacityId = "BreakObstacle", CapacityValue = 0.5,
+		CapacityLabel = "Casse 1 obstacle sur 2",
+		Speed = 40, Capture = 2, ZooPerMin = 3, AngerTime = 12,
+	},
+	{
+		Id = "Toucan", DisplayName = "Toucan", Island = "Jungle", Rarity = "Common",
+		CapacityId = "HighJump", CapacityValue = 1.3,
+		CapacityLabel = "Saut amélioré (hauteur ×1,3)",
+		Speed = 36, Capture = 2, ZooPerMin = 3, AngerTime = 13,
+	},
+	{
+		Id = "Anaconda", DisplayName = "Anaconda", Island = "Jungle", Rarity = "Rare",
+		CapacityId = "WaterCrossing", CapacityValue = 1,
+		CapacityLabel = "Traverse les rivières sans chute",
+		Speed = 34, Capture = 4, ZooPerMin = 8, AngerTime = 14,
+	},
+	-- Ile 3 : Desert (canyon rouge)
+	{
+		Id = "Fennec", DisplayName = "Fennec", Island = "Desert", Rarity = "Common",
+		CapacityId = "LateralSpeed", CapacityValue = 0.1,
+		CapacityLabel = "+10 % de vitesse latérale",
+		Speed = 46, Capture = 2, ZooPerMin = 2, AngerTime = 10,
+	},
+	{
+		Id = "Jackal", DisplayName = "Chacal", Island = "Desert", Rarity = "Common",
+		CapacityId = "CoinBonus", CapacityValue = 0.03,
+		CapacityLabel = "+3 % de pièces d'or pendant l'exploration",
+		Speed = 40, Capture = 2, ZooPerMin = 2, AngerTime = 10,
+	},
+	{
+		Id = "Falcon", DisplayName = "Faucon", Island = "Desert", Rarity = "Uncommon",
+		CapacityId = "HighJump", CapacityValue = 1.3,
+		CapacityLabel = "Saut amélioré (hauteur ×1,3)",
+		Speed = 44, Capture = 3, ZooPerMin = 4, AngerTime = 13,
+	},
+	{
+		Id = "Oryx", DisplayName = "Oryx", Island = "Desert", Rarity = "Rare",
+		CapacityId = "ChargeBreak", CapacityValue = 0.5,
+		CapacityLabel = "Charge : casse 1 obstacle sur 2",
+		Speed = 50, Capture = 4, ZooPerMin = 8, AngerTime = 14,
+	},
+	-- Ile 4 : Canyon violet
+	{
+		Id = "Puma", DisplayName = "Puma", Island = "PurpleCanyon", Rarity = "Rare",
+		CapacityId = "StartBoost", CapacityValue = 0.2, CapacityDuration = 3,
+		CapacityLabel = "+20 % de vitesse pendant 3 s au départ",
+		Speed = 52, Capture = 4, ZooPerMin = 8, AngerTime = 9,
+	},
+	{
+		Id = "Bat", DisplayName = "Chauve-souris", Island = "PurpleCanyon", Rarity = "Uncommon",
+		CapacityId = "HighJump", CapacityValue = 1.3,
+		CapacityLabel = "Saut amélioré (hauteur ×1,3)",
+		Speed = 38, Capture = 3, ZooPerMin = 4, AngerTime = 12,
+	},
+	{
+		Id = "Monitor", DisplayName = "Varan", Island = "PurpleCanyon", Rarity = "Rare",
+		CapacityId = "BreakObstacle", CapacityValue = 0.5,
+		CapacityLabel = "Casse 1 obstacle sur 2",
+		Speed = 34, Capture = 4, ZooPerMin = 8, AngerTime = 15,
+	},
+	-- Ile 5 : Neige (distincte des Montagnes glacees)
+	{
+		Id = "SnowPanther", DisplayName = "Panthère des neiges", Island = "Snow", Rarity = "Epic",
+		CapacityId = "LeapSprint", CapacityValue = 0.3, CapacityDuration = 3,
+		CapacityLabel = "Bond et sprint : +30 % de vitesse pendant 3 s",
+		Speed = 52, Capture = 5, ZooPerMin = 12, AngerTime = 10,
+	},
+	{
+		Id = "Mouflon", DisplayName = "Mouflon", Island = "Snow", Rarity = "Uncommon",
+		CapacityId = "HighJump", CapacityValue = 1.3,
+		CapacityLabel = "Saut amélioré (hauteur ×1,3)",
+		Speed = 40, Capture = 3, ZooPerMin = 4, AngerTime = 13,
+	},
+	{
+		Id = "Marmot", DisplayName = "Marmotte", Island = "Snow", Rarity = "Common",
+		CapacityId = "CoinBonus", CapacityValue = 0.03,
+		CapacityLabel = "+3 % de pièces d'or pendant l'exploration",
+		Speed = 36, Capture = 2, ZooPerMin = 2, AngerTime = 9,
+	},
+	{
+		Id = "Ptarmigan", DisplayName = "Lagopède alpin", Island = "Snow", Rarity = "Common",
+		CapacityId = "LateralSpeed", CapacityValue = 0.1,
+		CapacityLabel = "+10 % de vitesse latérale",
+		Speed = 42, Capture = 2, ZooPerMin = 2, AngerTime = 11,
 	},
 }
 

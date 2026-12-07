@@ -87,6 +87,57 @@ local DATA = {
 	Cheetah = {
 		{ "Base", "Guépard", "Common", { 215, 175, 95 }, { 120, 95, 50 } },
 	},
+	Hippo = {
+		{ "Base", "Hippopotame", "Common", { 120, 120, 135 }, { 70, 70, 82 } },
+	},
+	Jaguar = {
+		{ "Base", "Jaguar", "Common", { 190, 150, 70 }, { 40, 32, 24 } },
+	},
+	Parrot = {
+		{ "Base", "Perroquet", "Common", { 60, 170, 80 }, { 200, 50, 45 } },
+	},
+	Boar = {
+		{ "Base", "Sanglier", "Common", { 90, 70, 55 }, { 45, 35, 28 } },
+	},
+	Toucan = {
+		{ "Base", "Toucan", "Common", { 30, 30, 30 }, { 240, 150, 40 } },
+	},
+	Anaconda = {
+		{ "Base", "Anaconda", "Common", { 70, 110, 50 }, { 35, 60, 28 } },
+	},
+	Fennec = {
+		{ "Base", "Fennec", "Common", { 225, 190, 130 }, { 150, 115, 75 } },
+	},
+	Jackal = {
+		{ "Base", "Chacal", "Common", { 170, 130, 90 }, { 95, 70, 48 } },
+	},
+	Falcon = {
+		{ "Base", "Faucon", "Common", { 120, 95, 70 }, { 65, 48, 35 } },
+	},
+	Oryx = {
+		{ "Base", "Oryx", "Common", { 235, 225, 205 }, { 50, 45, 42 } },
+	},
+	Puma = {
+		{ "Base", "Puma", "Common", { 170, 120, 90 }, { 105, 70, 50 } },
+	},
+	Bat = {
+		{ "Base", "Chauve-souris", "Common", { 110, 70, 150 }, { 60, 35, 90 } },
+	},
+	Monitor = {
+		{ "Base", "Varan", "Common", { 120, 140, 90 }, { 70, 85, 52 } },
+	},
+	SnowPanther = {
+		{ "Base", "Panthère des neiges", "Common", { 200, 205, 215 }, { 80, 85, 100 } },
+	},
+	Mouflon = {
+		{ "Base", "Mouflon", "Common", { 150, 110, 80 }, { 90, 62, 42 } },
+	},
+	Marmot = {
+		{ "Base", "Marmotte", "Common", { 150, 115, 80 }, { 90, 66, 45 } },
+	},
+	Ptarmigan = {
+		{ "Base", "Lagopède alpin", "Common", { 235, 235, 240 }, { 130, 130, 140 } },
+	},
 	Lion = {
 		{ "Base", "Lion de savane", "Common", { 215, 165, 65 }, { 120, 90, 40 } },
 		{ "Crin", "Lion à crinière", "Uncommon", { 190, 140, 60 }, { 80, 50, 25 } },
@@ -122,7 +173,7 @@ local DATA = {
 	},
 }
 
-Variants.Species = { "Buffalo", "Zebra", "Elephant", "Giraffe", "Gorilla", "Crocodile", "Tiger", "Rhino", "Lion", "Ostrich", "Vulture", "Leopard", "Hyena", "Cheetah" }
+Variants.Species = { "Buffalo", "Zebra", "Elephant", "Giraffe", "Gorilla", "Crocodile", "Tiger", "Rhino", "Lion", "Ostrich", "Vulture", "Leopard", "Hyena", "Cheetah", "Hippo", "Jaguar", "Parrot", "Boar", "Toucan", "Anaconda", "Fennec", "Jackal", "Falcon", "Oryx", "Puma", "Bat", "Monitor", "SnowPanther", "Mouflon", "Marmot", "Ptarmigan" }
 Variants.List = {} -- [espece] = liste ordonnee de variantes
 Variants.ById = {} -- [id] = variante
 

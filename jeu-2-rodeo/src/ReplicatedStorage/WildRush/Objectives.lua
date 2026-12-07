@@ -45,13 +45,23 @@ end
 -- Nombre d'explorations qui satisfont un objectif par exploration.
 -- state.Runs (historique, une entree par exploration) fait foi quand il n'est pas vide : il permet les cibles > 1.
 -- Sinon state.RunMax (etat latent du profil : MEILLEUR resultat par exploration, champs DistinctAnimals, Distance,
--- Swaps ; Survival et DistinctSpecies seulement si le profil les fournit) : il ne vaut que pour une cible de 1,
--- d'ou le plafonnement des cibles dans ProgressionTables (CapRunTargetsToLatentState).
+-- Swaps, Survival ; DistinctSpecies repli sur DistinctAnimals) : il ne vaut que pour une cible de 1, d'ou le
+-- plafonnement des cibles dans ProgressionTables (CapRunTargetsToLatentState). Exception : CleanRuns est un compteur
+-- cumule (RunMax.CleanRuns), il compte donc les explorations meme sans historique.
 local function matchingRuns(objective, state)
 	local field = Objectives.PER_RUN[objective.Kind]
-	if (state.Runs == nil or #state.Runs == 0) and state.RunMax ~= nil and objective.Kind ~= "CleanRuns" then
+	if (state.Runs == nil or #state.Runs == 0) and state.RunMax ~= nil then
+		if objective.Kind == "CleanRuns" then
+			-- compteur d'explorations terminees sans seconde chance (RunMax.CleanRuns), 0 si le profil ne le fournit pas
+			return math.max(0, math.floor(state.RunMax.CleanRuns or 0))
+		end
 		local key = field
-		return ((state.RunMax[key] or 0) >= (objective.Min or 0)) and 1 or 0
+		local best = state.RunMax[key]
+		if best == nil and key == "DistinctSpecies" then
+			-- le profil ne separe pas especes et animaux montes : une monture = une espece
+			best = state.RunMax.DistinctAnimals
+		end
+		return ((best or 0) >= (objective.Min or 0)) and 1 or 0
 	end
 	local n = 0
 	for _, run in ipairs(state.Runs or {}) do

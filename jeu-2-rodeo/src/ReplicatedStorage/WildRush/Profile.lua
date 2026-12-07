@@ -199,7 +199,7 @@ function Profile.default()
 		BestRides = 0,
 		CoinsEarned = 0,
 		CapturedSpecies = {},
-		RunMax = { DistinctAnimals = 0, Distance = 0, Swaps = 0 },
+		RunMax = { DistinctAnimals = 0, Distance = 0, Swaps = 0, Survival = 0, CleanRuns = 0 },
 		XP = 0,
 		RunMissions = {},
 		ZonesReached = {},
@@ -333,6 +333,9 @@ function Profile.sanitize(data)
 			DistinctAnimals = boundedInt(type(src.RunMax) == "table" and src.RunMax.DistinctAnimals or nil, 1000, 0),
 			Distance = boundedInt(type(src.RunMax) == "table" and src.RunMax.Distance or nil, Profile.MAX_DISTANCE, 0),
 			Swaps = boundedInt(type(src.RunMax) == "table" and src.RunMax.Swaps or nil, 1000, 0),
+			-- champs additifs (iles de course 2 a 5) : meilleure duree d'une exploration (s) et explorations sans seconde chance
+			Survival = boundedInt(type(src.RunMax) == "table" and src.RunMax.Survival or nil, 1000000, 0),
+			CleanRuns = boundedInt(type(src.RunMax) == "table" and src.RunMax.CleanRuns or nil, 1000000, 0),
 		},
 		Zoo = Profile.cleanBlob(src.Zoo),
 		Missions = Profile.cleanBlob(src.Missions),

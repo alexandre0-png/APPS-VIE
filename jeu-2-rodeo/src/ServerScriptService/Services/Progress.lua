@@ -18,6 +18,7 @@ local ProgressionTables = require(WildRush:WaitForChild("ProgressionTables"))
 local BossRoster = require(WildRush:WaitForChild("BossRoster"))
 local LionBoss = require(WildRush:WaitForChild("LionBoss"))
 local Dex = require(WildRush:WaitForChild("Dex"))
+local Access = require(WildRush:WaitForChild("Access"))
 local RunMissions = require(WildRush:WaitForChild("RunMissions"))
 local Skins = require(WildRush:WaitForChild("Skins"))
 
@@ -162,6 +163,8 @@ function Progress.view(player)
 		BossOwned = Progress.bossUnlocked(data) and 1 or 0,
 		BossNeeded = 1,
 		JungleUnlocked = data.JungleUnlocked == true,
+		UnlockedIslands = data.UnlockedIslands or {},
+		Island = Progress.activeIsland(data),
 		Trophies = data.Trophies or {},
 		ExclusiveAnimals = data.ExclusiveAnimals or {},
 	}
@@ -244,6 +247,12 @@ function Progress.onRunEnd(player, info)
 	rm.DistinctAnimals = math.max(rm.DistinctAnimals or 0, math.min(info.DistinctAnimals or 0, 1000))
 	rm.Distance = math.max(rm.Distance or 0, math.min(info.Distance or 0, 1e7))
 	rm.Swaps = math.max(rm.Swaps or 0, math.min(info.Swaps or 0, 1000))
+	-- Objectifs des iles de course 2 a 5 : meilleure duree d'exploration (survie, en secondes) et explorations terminees
+	-- sans seconde chance (compteur cumule).
+	rm.Survival = math.max(rm.Survival or 0, math.min(math.floor(math.max(0, info.Duration or 0)), 1000000))
+	if info.Distance >= 1 and not info.Revived then
+		rm.CleanRuns = math.min((rm.CleanRuns or 0) + 1, 1000000)
+	end
 	data.RunMax = rm
 	DataService.markDirty(player)
 	return reward.coins
@@ -398,28 +407,59 @@ function Progress.addCapture(player, rideCount, name, reward)
 	end
 end
 
--- Progression savane (V6) : moteur Objectives, table ProgressionTables.Savanna, etat lu dans le profil.
--- Compteurs : Explorations, especes decouvertes et capturees de l'ile, pieces gagnees, meilleurs resultats par exploration.
+-- Progression des iles de course (V6) : moteur Objectives, table ProgressionTables.Islands[ile], etat lu dans le profil.
+-- Iles dans l'ordre ProgressionTables.Order (Savane, Jungle, Desert, Canyon violet, Neige). L'ile COURANTE est la premiere
+-- ouverte dont le boss final n'est pas vaincu (sinon la derniere ouverte) ; la Savane reste donc identique tant que le
+-- Lion ancestral n'est pas vaincu. Compteurs : especes decouvertes / capturees et variantes PAR ILE (Dex) ; explorations,
+-- pieces gagnees et meilleurs resultats par exploration sont globaux au profil.
+local ORDER = ProgressionTables.Order
+
 local function islandOf(name)
 	local sp = Dex.speciesById(name)
 	return sp and sp.Island or nil
 end
 
-local function levelStats(data)
+local function finalTrophy(island)
+	local boss = LionBoss.BOSSES[BossRoster.final(island)]
+	return boss and boss.Reward.Trophy or nil
+end
+
+local function islandCleared(data, island)
+	local trophy = finalTrophy(island)
+	return trophy ~= nil and table.find(data.Trophies or {}, trophy) ~= nil
+end
+
+-- Ile courante (identifiant).
+function Progress.activeIsland(data)
+	local active = ORDER[1]
+	for _, island in ipairs(ORDER) do
+		if not Access.isOpen(island, data) then
+			break
+		end
+		active = island
+		if not islandCleared(data, island) then
+			break
+		end
+	end
+	return active
+end
+
+local function levelStats(data, island)
+	island = island or Progress.activeIsland(data)
 	local discovered, captured, variants = 0, 0, 0
 	for _, name in ipairs(data.Discovered or {}) do
-		if islandOf(name) == "Savanna" then
+		if islandOf(name) == island then
 			discovered += 1
 		end
 	end
 	for _, name in ipairs(data.CapturedSpecies or {}) do
-		if islandOf(name) == "Savanna" then
+		if islandOf(name) == island then
 			captured += 1
 		end
 	end
 	for _, id in ipairs(data.Variants or {}) do
 		local sp = string.match(id, "^(.-)_")
-		if sp and islandOf(sp) == "Savanna" and not string.find(id, "_Base$") then
+		if sp and islandOf(sp) == island and not string.find(id, "_Base$") then
 			variants += 1
 		end
 	end
@@ -429,32 +469,54 @@ local function levelStats(data)
 		SpeciesCaptured = captured,
 		VariantsDiscovered = variants,
 		CoinsEarned = data.CoinsEarned or 0,
-		BossDefeated = table.find(data.Trophies or {}, LionBoss.BOSSES[BossRoster.final("Savanna")].Reward.Trophy) ~= nil, -- dernier boss de la savane
+		BossDefeated = islandCleared(data, island), -- dernier boss de l'ile
 		RunMax = data.RunMax or { DistinctAnimals = 0, Distance = 0, Swaps = 0 },
 	}
 end
 
--- Boss proposes : chaque boss de la savane (BossRoster) apparait quand les objectifs de son niveau sont remplis
--- hors « boss vaincu » (sinon le dernier boss ne pourrait jamais apparaitre) et que le precedent est vaincu.
--- Retourne (identifiant, "new" | "replay") ou nil.
-function Progress.nextBoss(data)
-	local st = levelStats(data)
-	return BossRoster.next("Savanna", function(level)
-		local def = ProgressionTables.Savanna.Levels[level]
+-- Boss propose dans une ile : chaque boss (BossRoster) apparait quand les objectifs de son niveau sont remplis hors
+-- « boss vaincu » (sinon le dernier boss ne pourrait jamais apparaitre) et que le precedent est vaincu.
+local function bossOf(data, island)
+	local st = levelStats(data, island)
+	return BossRoster.next(island, function(level)
+		local def = ProgressionTables.Islands[island].Levels[level]
 		return def ~= nil and Objectives.doneExcept(def, st, "BossDefeated")
 	end, function(bossId)
 		return LionBoss.BOSSES[bossId].Reward.Trophy
 	end, data.Trophies)
 end
 
+-- Boss de l'ile courante ; sans boss disponible dans l'ile courante, rejeu du boss de la derniere ile precedente qui en
+-- offre un (la Savane reste donc rejouable apres l'ouverture de la Jungle).
+-- Retourne (identifiant, "new" | "replay") ou nil.
+function Progress.nextBoss(data)
+	local active = Progress.activeIsland(data)
+	local id, status = bossOf(data, active)
+	if id then
+		return id, status
+	end
+	for i = (table.find(ORDER, active) or 1) - 1, 1, -1 do
+		local previous, previousStatus = bossOf(data, ORDER[i])
+		if previous then
+			return previous, previousStatus
+		end
+	end
+	return nil, nil
+end
+
 function Progress.bossUnlocked(data)
 	return Progress.nextBoss(data) ~= nil
 end
 
--- Niveau courant de la savane (table) et ile terminee.
+-- Niveau courant de l'ile courante (table) et ile terminee.
 function Progress.currentLevel(data)
-	local status = Objectives.islandStatus(ProgressionTables.Savanna, levelStats(data))
-	return ProgressionTables.Savanna.Levels[status.Current], status.Complete
+	local island = ProgressionTables.Islands[Progress.activeIsland(data)]
+	local status = Objectives.islandStatus(island, levelStats(data))
+	return island.Levels[status.Current], status.Complete
+end
+
+local function levelName(level)
+	return level.Name or ("Niveau " .. tostring(level.Id))
 end
 
 -- Chemin de niveaux pour la carte : etat done / current / locked et objectifs avec etoiles.
@@ -465,7 +527,7 @@ function Progress.levelPath(player)
 	end
 	local st = levelStats(data)
 	local out, currentSet = {}, false
-	for _, level in ipairs(ProgressionTables.Savanna.Levels) do
+	for _, level in ipairs(ProgressionTables.Islands[Progress.activeIsland(data)].Levels) do
 		local status = Objectives.levelStatus(level, st)
 		local state = "locked"
 		if status.Done then
@@ -474,7 +536,7 @@ function Progress.levelPath(player)
 			state = "current"
 			currentSet = true
 		end
-		table.insert(out, { Id = level.Id, Name = level.Name, State = state, Objectives = status.Items })
+		table.insert(out, { Id = level.Id, Name = levelName(level), State = state, Objectives = status.Items })
 	end
 	return out
 end
@@ -487,7 +549,7 @@ function Progress.levelInfo(player)
 	end
 	local level, complete = Progress.currentLevel(data)
 	local status = Objectives.levelStatus(level, levelStats(data))
-	return { Id = level.Id, Name = level.Name, Done = complete, Objectives = status.Items }
+	return { Id = level.Id, Name = levelName(level), Done = complete, Objectives = status.Items, Island = Progress.activeIsland(data) }
 end
 
 -- Zone de l'ile atteinte pendant une exploration : enregistree une fois dans le profil (jamais retiree).
@@ -554,7 +616,8 @@ function Progress.hubLayout(player)
 	end
 	local entries = {}
 	local level = Progress.currentLevel(data)
-	local slots = Levels.penSlots(level.Id)
+	-- Apres la Savane, tous les enclos sont ouverts (niveau 5) : changer d'ile ne referme jamais des enclos.
+	local slots = Levels.penSlots(Progress.activeIsland(data) == ProgressionTables.Order[1] and level.Id or 5)
 	for _, zone in ipairs(Hub.Zones) do
 		if Hub.isUnlocked(data.HubZones, zone.Id) then
 			if #zone.Species == 0 then

@@ -57,11 +57,27 @@ local GameConfig = {
 	CoinEdgeMargin = 8,
 
 	-- Obstacles par zone : Mesh = forme provisoire ; Jumpable = franchissable par un saut ; Breakable = detruit par Breaks.
-	Zones = { "Savanna", "Jungle" },
+	-- Ordre des iles de course : Savane, Jungle, Desert (canyon rouge), Canyon violet, Neige. Chaque ile apres la Savane
+	-- s'ouvre par la victoire sur le dernier boss de l'ile precedente (Access, LionBoss.applyVictory).
+	Zones = { "Savanna", "Jungle", "Desert", "PurpleCanyon", "Snow" },
 	-- Reglages propres a une ile (espacement des rangees, blocages). Vide = valeurs de base. Un seul generateur.
-	IslandOverrides = { Savanna = {}, Jungle = {} },
-	ZoneColors = { Savanna = { 190, 160, 85 }, Jungle = { 55, 110, 55 } },
-	ZoneNames = { Savanna = "Savane", Jungle = "Jungle" },
+	IslandOverrides = { Savanna = {}, Jungle = {}, Desert = {}, PurpleCanyon = {}, Snow = {} },
+	-- Sol de chaque zone (palette de la direction artistique). Desert = ocre/brique ; Canyon violet = lavande/amethyste
+	-- (distinct de Theme.Palette.GuidePurple, reserve aux bulles du guide) ; Neige = blanc bleute.
+	ZoneColors = {
+		Savanna = { 190, 160, 85 },
+		Jungle = { 55, 110, 55 },
+		Desert = { 196, 120, 70 },
+		PurpleCanyon = { 176, 150, 214 },
+		Snow = { 226, 236, 246 },
+	},
+	ZoneNames = {
+		Savanna = "Savane",
+		Jungle = "Jungle",
+		Desert = "Canyon désertique",
+		PurpleCanyon = "Canyon violet",
+		Snow = "Montagnes enneigées",
+	},
 	Obstacles = {
 		Savanna = {
 			Fence = {
@@ -101,6 +117,69 @@ local GameConfig = {
 				Breakable = true,
 				Mesh = "Brick",
 				Color = { 40, 85, 40 },
+			},
+		},
+		-- Canyon rouge : bloc de roche bas (saute), mesa de brique (casse).
+		Desert = {
+			LowRock = {
+				W = 8,
+				D = 3,
+				H = 2.5,
+				Jumpable = true,
+				Breakable = false,
+				Mesh = "Brick",
+				Color = { 214, 150, 90 },
+			},
+			Mesa = {
+				W = 7,
+				D = 5,
+				H = 12,
+				Jumpable = false,
+				Breakable = true,
+				Mesh = "Brick",
+				Color = { 176, 71, 44 },
+			},
+		},
+		-- Canyon violet : cristal bas (saute), pilier d'amethyste (casse). Aucun obstacle en GuidePurple (128, 70, 176).
+		PurpleCanyon = {
+			CrystalLow = {
+				W = 8,
+				D = 3,
+				H = 2.5,
+				Jumpable = true,
+				Breakable = false,
+				Mesh = "Brick",
+				Color = { 200, 175, 235 },
+			},
+			Pillar = {
+				W = 7,
+				D = 5,
+				H = 12,
+				Jumpable = false,
+				Breakable = true,
+				Mesh = "Sphere",
+				Color = { 150, 125, 200 },
+			},
+		},
+		-- Neige : congere basse (saute), bloc de glace (casse).
+		Snow = {
+			Drift = {
+				W = 8,
+				D = 3,
+				H = 2.5,
+				Jumpable = true,
+				Breakable = false,
+				Mesh = "Sphere",
+				Color = { 245, 250, 255 },
+			},
+			IceBlock = {
+				W = 7,
+				D = 5,
+				H = 12,
+				Jumpable = false,
+				Breakable = true,
+				Mesh = "Brick",
+				Color = { 150, 195, 230 },
 			},
 		},
 	},

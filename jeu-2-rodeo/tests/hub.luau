@@ -13,7 +13,8 @@ local function check(name: string, cond: boolean)
 end
 
 -- donnees
-check("5 zones, Savane en premier, cout 0", #Hub.Zones == 5 and Hub.Zones[1].Id == "Savanna" and Hub.Zones[1].Cost == 0)
+-- 5 zones d'origine + Canyon violet et Neige (iles de course) = 7
+check("7 zones, Savane en premier, cout 0", #Hub.Zones == 7 and Hub.Zones[1].Id == "Savanna" and Hub.Zones[1].Cost == 0)
 local monotone = true
 for i = 2, #Hub.Zones do
 	if Hub.Zones[i].Cost <= Hub.Zones[i - 1].Cost or Hub.Zones[i].Upgrades <= Hub.Zones[i - 1].Upgrades then
@@ -63,13 +64,13 @@ for _, zone in ipairs(Hub.Zones) do
 		bank, owned = nb, nl
 	end
 end
-check("cinq zones ouvertes", #owned == 5)
-check("cout total exact (400+1200+3000+7000)", bank == 20000 - 11600)
+check("sept zones ouvertes", #owned == 7)
+check("cout total exact (400+1200+1900+2400+3000+7000)", bank == 20000 - 15900)
 
 -- rang et echelle du bateau
-check("rang = zones ouvertes", Hub.tier({ "Savanna" }) == 1 and Hub.tier(owned) == 5)
+check("rang = zones ouvertes", Hub.tier({ "Savanna" }) == 1 and Hub.tier(owned) == 7)
 check("rang minimum 1 (liste vide)", Hub.tier(nil) == 1 and Hub.tier({}) == 1)
-check("echelle croissante et bornee", Hub.boatScale(1) == 1 and Hub.boatScale(5) > Hub.boatScale(3) and Hub.boatScale(99) == Hub.boatScale(5))
+check("echelle croissante et bornee", Hub.boatScale(1) == 1 and Hub.boatScale(5) > Hub.boatScale(3) and Hub.boatScale(99) == Hub.boatScale(#Hub.Zones))
 
 -- especes affichees
 check("especes : Savane seule = 4", #Hub.speciesOf({ "Savanna" }) == 4)

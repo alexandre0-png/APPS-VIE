@@ -2,16 +2,33 @@
 -- La savane (Buffle alpha, Eléphant ancestral, Lion ancestral) est definie a la main dans LionBoss.lua.
 -- Rang 1 = 2 phases, rang 2 et 3 = 3 phases ; la difficulte monte avec l'ile (preavis des charges plus court, pieces plus
 -- elevees). Chaque phase suit le meme principe que le Lion : charges (hasard, visees, feinte) puis une epreuve de monture
--- (Heavy / High / Swift). Toutes les valeurs sont des DEFAUTS a regler au playtest. Les especes des boss viennent du Dex ;
--- aucune n'est jouable hors savane et jungle : ces boss sont des DONNEES, pas encore branchees au jeu.
+-- (Heavy / High / Swift). Toutes les valeurs sont des DEFAUTS a regler au playtest. Les especes des boss viennent du Dex.
+-- Iles de course branchees au jeu (Progress, BossRoster) : Jungle (3 boss), Desert, Canyon violet et Neige (un seul boss
+-- chacun, le boss final ancestral de niveau 5). Les autres iles restent des DONNEES, pas encore jouables.
 local BossDefs = {}
 
 -- Ordre des iles (Dex.IslandOrder). L'ile suivante est ouverte par la victoire sur le dernier boss de l'ile.
-BossDefs.IslandOrder = { "Savanna", "Jungle", "Glacier", "Outback", "Polar", "Jurassic", "Fantasy", "Ocean" }
+-- Les 5 premieres sont les iles de course : Savane, Jungle, Desert, Canyon violet, Neige.
+BossDefs.IslandOrder = {
+	"Savanna",
+	"Jungle",
+	"Desert",
+	"PurpleCanyon",
+	"Snow",
+	"Glacier",
+	"Outback",
+	"Polar",
+	"Jurassic",
+	"Fantasy",
+	"Ocean",
+}
 
 -- Couleurs du contour par phase (3 teintes) pour chaque ile.
 BossDefs.Colors = {
 	Jungle = { { 60, 160, 60 }, { 20, 110, 70 }, { 200, 240, 90 } },
+	Desert = { { 176, 71, 44 }, { 214, 150, 90 }, { 255, 210, 90 } },
+	PurpleCanyon = { { 176, 150, 214 }, { 150, 125, 200 }, { 232, 220, 250 } },
+	Snow = { { 226, 236, 246 }, { 150, 195, 230 }, { 255, 255, 255 } },
 	Glacier = { { 120, 190, 230 }, { 70, 130, 220 }, { 235, 248, 255 } },
 	Outback = { { 220, 130, 50 }, { 190, 70, 40 }, { 255, 210, 90 } },
 	Polar = { { 200, 225, 240 }, { 120, 170, 220 }, { 255, 255, 255 } },
@@ -53,6 +70,42 @@ BossDefs.Islands = {
 			Height = 9,
 			Needs = { { "High" }, { "Heavy", "Swift" }, { "Swift", "High", "Heavy" } },
 			Moves = { "Constriction", "Étreinte", "Mue ancestrale" },
+		},
+	},
+	Desert = {
+		{
+			Id = "OryxAncestral",
+			Name = "Oryx ancestral",
+			Species = "Oryx",
+			Level = 5,
+			Rank = 3,
+			Height = 9,
+			Needs = { { "Heavy" }, { "Swift", "High" }, { "High", "Heavy", "Swift" } },
+			Moves = { "Charge des cornes", "Ruée du canyon", "Fureur de l'Oryx" },
+		},
+	},
+	PurpleCanyon = {
+		{
+			Id = "PumaAncestral",
+			Name = "Puma ancestral",
+			Species = "Puma",
+			Level = 5,
+			Rank = 3,
+			Height = 8,
+			Needs = { { "Swift" }, { "Heavy", "High" }, { "Swift", "High", "Heavy" } },
+			Moves = { "Bond des falaises", "Écho de cristal", "Griffes d'améthyste" },
+		},
+	},
+	Snow = {
+		{
+			Id = "SnowPantherAncestral",
+			Name = "Panthère des neiges ancestrale",
+			Species = "SnowPanther",
+			Level = 5,
+			Rank = 3,
+			Height = 8,
+			Needs = { { "High" }, { "Swift", "Heavy" }, { "Heavy", "High", "Swift" } },
+			Moves = { "Filature", "Tempête blanche", "Éclipse des neiges" },
 		},
 	},
 	Glacier = {

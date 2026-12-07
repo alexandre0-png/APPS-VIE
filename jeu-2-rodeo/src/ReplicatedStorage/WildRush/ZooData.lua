@@ -1,5 +1,5 @@
 -- ZooData : donnees pures du zoo evolutif (aucun service Roblox). Ne modifie ni Catalog ni ProgressionTables.
--- Contient : les 104 especes du Dex (75 du catalogue V5 + 29 ajoutees, 11 iles) avec leur classe d'habitat et leur groupe, les parametres par ile,
+-- Contient : les 115 especes du Dex (75 du catalogue V5 + 29 ajoutees + 11 de course, 14 iles) avec leur classe d'habitat et leur groupe, les parametres par ile,
 -- les decorations, les boutiques, les types de visiteurs et le calendrier de 30 jours.
 -- Classe d'habitat (Common..Legendary) : pour les 9 especes du Catalog, la rarete du Catalog (verifiee par test) ;
 -- pour les autres, choix de conception documente dans obsidian-studio/Jeux/Jeu-2-Rodeo-ZOO-DECISIONS.md.
@@ -28,6 +28,10 @@ ZooData.Groups = {
 ZooData.Islands = {
 	{ Id = "Savanna", Name = "Savane africaine", Income = 1.0, Cost = 1.0 },
 	{ Id = "Jungle", Name = "Jungle tropicale", Income = 1.4, Cost = 1.5 },
+	-- Iles de course ajoutees entre la Jungle et les Montagnes glacees (ordre de course : Savane, Jungle, Desert, Canyon violet, Neige).
+	{ Id = "Desert", Name = "Canyon désertique", Income = 1.55, Cost = 1.7 },
+	{ Id = "PurpleCanyon", Name = "Canyon violet", Income = 1.65, Cost = 1.85 },
+	{ Id = "Snow", Name = "Montagnes enneigées", Income = 1.75, Cost = 2.0 },
 	{ Id = "Glacier", Name = "Montagnes glacées", Income = 1.9, Cost = 2.2 },
 	{ Id = "Outback", Name = "Outback australien", Income = 2.5, Cost = 3.2 },
 	{ Id = "Polar", Name = "Terrains polaires", Income = 3.2, Cost = 4.6 },
@@ -54,17 +58,29 @@ local S = {
 	{ "Leopard", "Léopard", "Savanna", "Rare", "BigCat" },
 	{ "Hyena", "Hyène", "Savanna", "Uncommon", "Predator" },
 	{ "Cheetah", "Guépard", "Savanna", "Epic", "BigCat" },
-	-- Ile 2 : Jungle (10)
+	-- Ile 2 : Jungle (10). Classes de Toucan, Perroquet, Jaguar et Anaconda alignees sur le Catalog (proposition Jungle validee).
 	{ "Gorilla", "Gorille", "Jungle", "Common", "Primate" },
 	{ "Boar", "Sanglier", "Jungle", "Common", "Herbivore" },
 	{ "Crocodile", "Crocodile", "Jungle", "Common", "Reptile" },
 	{ "Hippo", "Hippopotame", "Jungle", "Uncommon", "Herbivore" },
 	{ "Rhino", "Rhinocéros", "Jungle", "Rare", "Herbivore" },
 	{ "Tiger", "Tigre", "Jungle", "Rare", "BigCat" },
-	{ "Toucan", "Toucan", "Jungle", "Uncommon", "Flying" },
-	{ "Parrot", "Perroquet", "Jungle", "Uncommon", "Flying" },
-	{ "Jaguar", "Jaguar", "Jungle", "Epic", "BigCat" },
-	{ "Anaconda", "Anaconda", "Jungle", "Epic", "Reptile" },
+	{ "Toucan", "Toucan", "Jungle", "Common", "Flying" },
+	{ "Parrot", "Perroquet", "Jungle", "Common", "Flying" },
+	{ "Jaguar", "Jaguar", "Jungle", "Rare", "BigCat" },
+	{ "Anaconda", "Anaconda", "Jungle", "Rare", "Reptile" },
+	-- Iles de course ajoutees (classe = rarete du Catalog)
+	{ "Fennec", "Fennec", "Desert", "Common", "Predator" },
+	{ "Jackal", "Chacal", "Desert", "Common", "Predator" },
+	{ "Falcon", "Faucon", "Desert", "Uncommon", "Flying" },
+	{ "Oryx", "Oryx", "Desert", "Rare", "Herbivore" },
+	{ "Puma", "Puma", "PurpleCanyon", "Rare", "BigCat" },
+	{ "Bat", "Chauve-souris", "PurpleCanyon", "Uncommon", "Flying" },
+	{ "Monitor", "Varan", "PurpleCanyon", "Rare", "Reptile" },
+	{ "SnowPanther", "Panthère des neiges", "Snow", "Epic", "BigCat" },
+	{ "Mouflon", "Mouflon", "Snow", "Uncommon", "Herbivore" },
+	{ "Marmot", "Marmotte", "Snow", "Common", "Herbivore" },
+	{ "Ptarmigan", "Lagopède alpin", "Snow", "Common", "Flying" },
 	-- Ile 3 : Montagnes (9)
 	{ "Goat", "Chèvre", "Glacier", "Common", "Herbivore" },
 	{ "Llama", "Lama", "Glacier", "Common", "Herbivore" },

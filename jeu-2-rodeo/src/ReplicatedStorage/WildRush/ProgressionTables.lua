@@ -1,5 +1,5 @@
 -- Tables de progression V6 (donnees seulement). Source : Jeu-2-Rodeo-PROGRESSION-V6.md.
--- Ile 2 (Jungle) : donnee integralement. Ile 1 : NON donnee (valeurs inconnues), volontairement absente.
+-- Iles 1 (Savane), 2 (Jungle) puis Desert, Canyon violet et Neige : voir Tables.Order / Tables.Islands.
 -- Decision utilisateur : la Jungle compte 10 especes (Anaconda inclus). Les 5 cibles « 9 especes » ont ete passees a 10.
 -- Les autres seuils chiffres n'ont pas change. Le catalogue ne modelise que quelques especes de jungle : comme pour la
 -- savane, les cibles d'especes sont plafonnees au catalogue (CapJungleToModeled) pour rester atteignables.
@@ -195,10 +195,9 @@ local function jungleFull()
 	}
 end
 
--- Table de la Jungle avec plafonnements (voir drapeaux ci-dessus).
-function Tables.buildJungle(capSpecies: boolean, capRuns: boolean, limit: number?)
-	local island = jungleFull()
-	local max = limit or Tables.modeledSpecies("Jungle")
+-- Plafonne une table d'ile (en place) : cibles d'especes et Min d'especes par exploration au nombre d'especes modelisees,
+-- cibles des objectifs par exploration a 1 (etat latent RunMax).
+local function capIsland(island, capSpecies: boolean, capRuns: boolean, max: number)
 	for _, level in ipairs(island.Levels) do
 		for _, objective in ipairs(level.Objectives) do
 			if capSpecies then
@@ -219,6 +218,158 @@ function Tables.buildJungle(capSpecies: boolean, capRuns: boolean, limit: number
 	return island
 end
 
+-- Table de la Jungle avec plafonnements (voir drapeaux ci-dessus).
+function Tables.buildJungle(capSpecies: boolean, capRuns: boolean, limit: number?)
+	return capIsland(jungleFull(), capSpecies, capRuns, limit or Tables.modeledSpecies("Jungle"))
+end
+
 Tables.Jungle = Tables.buildJungle(Tables.CapJungleToModeled, Tables.CapRunTargetsToLatentState)
+
+-- Iles de course 3 a 5 (Desert, Canyon violet, Neige) : quotas des propositions validees (Jeu-2-Rodeo-PROPOSITION-BIOMES.md).
+-- Meme gabarit que la savane et la Jungle : 5 niveaux, liste d'objectifs obligatoires, boss ancestral au niveau 5.
+-- Ecarts avec la proposition, imposes par l'etat disponible dans le profil :
+--   * « N explorations de X m » (cible N > 1) : plafonne a 1 comme la Jungle (CapRunTargetsToLatentState) ;
+--   * « 3 explorations sans chute » : CleanRuns (exploration terminee sans seconde chance), seul compteur existant.
+local function desertFull()
+	return {
+		Id = "Desert",
+		Levels = {
+			{
+				Id = 1,
+				Name = "Aux portes du canyon",
+				Objectives = {
+					{ Kind = "Explorations", Target = 3 },
+					{ Kind = "SpeciesDiscovered", Target = 2 },
+					{ Kind = "SpeciesCaptured", Target = 2 },
+				},
+			},
+			{
+				Id = 2,
+				Name = "Pistes rouges",
+				Objectives = {
+					{ Kind = "Explorations", Target = 6 },
+					{ Kind = "SpeciesDiscovered", Target = 3 },
+					{ Kind = "SpeciesCaptured", Target = 3 },
+					{ Kind = "RunDistinctAnimals", Min = 2, Target = 1 },
+				},
+			},
+			{
+				Id = 3,
+				Name = "Arches de grès",
+				Objectives = {
+					{ Kind = "Explorations", Target = 9 },
+					{ Kind = "SpeciesDiscovered", Target = 4 },
+					{ Kind = "SpeciesCaptured", Target = 4 },
+					{ Kind = "RunDistinctAnimals", Min = 3, Target = 1 },
+				},
+			},
+			{
+				Id = 4,
+				Name = "Vent de sable",
+				Objectives = {
+					{ Kind = "Explorations", Target = 14 },
+					{ Kind = "RunDistinctAnimals", Min = 4, Target = 1 },
+					{ Kind = "RunDistance", Min = 1500, Target = 2 },
+				},
+			},
+			{
+				Id = 5,
+				Name = "L'oryx ancestral",
+				Objectives = {
+					{ Kind = "Explorations", Target = 20 },
+					{ Kind = "BossDefeated", Target = 1 },
+				},
+			},
+		},
+	}
+end
+
+local function purpleCanyonFull()
+	return {
+		Id = "PurpleCanyon",
+		Levels = {
+			{
+				Id = 1,
+				Name = "Lueur d'améthyste",
+				Objectives = {
+					{ Kind = "Explorations", Target = 3 },
+					{ Kind = "SpeciesDiscovered", Target = 2 },
+				},
+			},
+			{
+				Id = 2,
+				Name = "Parois fissurées",
+				Objectives = {
+					{ Kind = "Explorations", Target = 6 },
+					{ Kind = "SpeciesDiscovered", Target = 3 },
+					{ Kind = "SpeciesCaptured", Target = 2 },
+					{ Kind = "RunDistinctAnimals", Min = 2, Target = 1 },
+				},
+			},
+			{
+				Id = 3,
+				Name = "Cristaux chantants",
+				Objectives = {
+					{ Kind = "Explorations", Target = 9 },
+					{ Kind = "SpeciesCaptured", Target = 3 },
+					{ Kind = "RunDistinctAnimals", Min = 3, Target = 1 },
+					{ Kind = "RunDistance", Min = 1500, Target = 1 },
+				},
+			},
+			{
+				Id = 4,
+				Name = "Gouffre lavande",
+				Objectives = {
+					{ Kind = "Explorations", Target = 14 },
+					{ Kind = "RunDistance", Min = 2000, Target = 1 },
+					{ Kind = "CleanRuns", Target = 3 },
+				},
+			},
+			{
+				Id = 5,
+				Name = "Le puma ancestral",
+				Objectives = {
+					{ Kind = "Explorations", Target = 20 },
+					{ Kind = "BossDefeated", Target = 1 },
+				},
+			},
+		},
+	}
+end
+
+local function snowFull()
+	local island = desertFull() -- meme tableau de quotas que le Desert (4 especes), noms et boss propres a la Neige
+	island.Id = "Snow"
+	local names = { "Premières neiges", "La toundra", "Congères", "Blizzard", "La panthère des neiges" }
+	for i, level in ipairs(island.Levels) do
+		level.Name = names[i]
+	end
+	return island
+end
+
+local FULL = { Desert = desertFull, PurpleCanyon = purpleCanyonFull, Snow = snowFull }
+
+-- Table d'une ile de course (Desert, PurpleCanyon, Snow) avec plafonnements.
+function Tables.buildIsland(islandId: string, capSpecies: boolean, capRuns: boolean, limit: number?)
+	local make = FULL[islandId]
+	if make == nil then
+		return nil
+	end
+	return capIsland(make(), capSpecies, capRuns, limit or Tables.modeledSpecies(islandId))
+end
+
+Tables.Desert = Tables.buildIsland("Desert", true, Tables.CapRunTargetsToLatentState)
+Tables.PurpleCanyon = Tables.buildIsland("PurpleCanyon", true, Tables.CapRunTargetsToLatentState)
+Tables.Snow = Tables.buildIsland("Snow", true, Tables.CapRunTargetsToLatentState)
+
+-- Iles de course dans l'ordre de progression (GameConfig.Zones) et leur table. Progress ne lit que ces deux champs.
+Tables.Order = { "Savanna", "Jungle", "Desert", "PurpleCanyon", "Snow" }
+Tables.Islands = {
+	Savanna = Tables.Savanna,
+	Jungle = Tables.Jungle,
+	Desert = Tables.Desert,
+	PurpleCanyon = Tables.PurpleCanyon,
+	Snow = Tables.Snow,
+}
 
 return Tables
