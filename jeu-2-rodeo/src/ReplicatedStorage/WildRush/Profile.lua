@@ -240,14 +240,11 @@ function Profile.cleanAlbum(value)
 				and #e.Species > 0
 				and #e.Species <= Profile.MAX_NAME_LENGTH
 			then
-				table.insert(
-					out,
-					{
-						Species = e.Species,
-						Distance = boundedInt(e.Distance, Profile.MAX_DISTANCE, 0),
-						At = boundedInt(e.At, 4e9, 0),
-					}
-				)
+				table.insert(out, {
+					Species = e.Species,
+					Distance = boundedInt(e.Distance, Profile.MAX_DISTANCE, 0),
+					At = boundedInt(e.At, 4e9, 0),
+				})
 			end
 		end
 	end

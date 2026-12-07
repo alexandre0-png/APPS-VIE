@@ -414,7 +414,6 @@ check(
 failures = 0
 check("nouveau joueur : statut empty", SaveRetry.load(store, "Zoo_nouveau", opts).status == "empty")
 
-
 -- NoSave (mode test Studio) : aucune ecriture, meme dans le store separe du zoo
 do
 	check("NoSave interdit l'ecriture", SaveWait.writesForbidden({ NoSave = true }) == true)

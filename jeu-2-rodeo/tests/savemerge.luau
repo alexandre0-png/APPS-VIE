@@ -111,30 +111,70 @@ check("chargement echoue signale", lr.status == "failed" and lr.data == nil)
 -- Zoo : un habitat deja stocke n'est jamais perdu
 do
 	local mine = { Coins = 5, Zoo = { version = 1, habitats = { Buffalo = { level = 2, stored = 0, lastTick = 10 } } } }
-	local stored = { Version = 2, Coins = 1, Zoo = { version = 1, habitats = { Buffalo = { level = 1, stored = 0, lastTick = 1 }, Tiger = { level = 1, stored = 0, lastTick = 1 } } } }
+	local stored = {
+		Version = 2,
+		Coins = 1,
+		Zoo = {
+			version = 1,
+			habitats = {
+				Buffalo = { level = 1, stored = 0, lastTick = 1 },
+				Tiger = { level = 1, stored = 0, lastTick = 1 },
+			},
+		},
+	}
 	local merged = SaveMerge.merge(Profile, mine, stored)
 	check("merge zoo : habitat stocke conserve", merged.Zoo.habitats.Tiger ~= nil)
 	check("merge zoo : la session courante l'emporte sur un doublon", merged.Zoo.habitats.Buffalo.level == 2)
-	check("merge zoo : sans zoo stocke, rien d'ajoute", SaveMerge.merge(Profile, mine, { Version = 2 }).Zoo.habitats.Buffalo.level == 2)
-	check("merge zoo : session sans zoo reprend le stocke", SaveMerge.merge(Profile, { Coins = 1 }, stored).Zoo.habitats.Tiger ~= nil)
+	check(
+		"merge zoo : sans zoo stocke, rien d'ajoute",
+		SaveMerge.merge(Profile, mine, { Version = 2 }).Zoo.habitats.Buffalo.level == 2
+	)
+	check(
+		"merge zoo : session sans zoo reprend le stocke",
+		SaveMerge.merge(Profile, { Coins = 1 }, stored).Zoo.habitats.Tiger ~= nil
+	)
 end
 
 -- Variantes : jamais perdues par une ecriture tardive
 do
-	local merged = SaveMerge.merge(Profile, { Coins = 1, Variants = { "Buffalo_Base", "Tiger_Dore" } }, { Version = 2, Variants = { "Buffalo_Base", "Zebra_Royal" } })
-	check("merge variantes : union", table.find(merged.Variants, "Tiger_Dore") ~= nil and table.find(merged.Variants, "Zebra_Royal") ~= nil)
+	local merged = SaveMerge.merge(
+		Profile,
+		{ Coins = 1, Variants = { "Buffalo_Base", "Tiger_Dore" } },
+		{ Version = 2, Variants = { "Buffalo_Base", "Zebra_Royal" } }
+	)
+	check(
+		"merge variantes : union",
+		table.find(merged.Variants, "Tiger_Dore") ~= nil and table.find(merged.Variants, "Zebra_Royal") ~= nil
+	)
 end
 
 -- Champs savane : pieces et especes capturees ne reculent pas, RunMax garde le meilleur
 do
-	local a = { Version = 2, Coins = 1, CoinsEarned = 500, CapturedSpecies = { "Lion" }, RunMax = { DistinctAnimals = 3, Distance = 900, Swaps = 1 } }
-	local b = { Version = 2, Coins = 1, CoinsEarned = 300, CapturedSpecies = { "Zebra" }, RunMax = { DistinctAnimals = 5, Distance = 100, Swaps = 0 } }
+	local a = {
+		Version = 2,
+		Coins = 1,
+		CoinsEarned = 500,
+		CapturedSpecies = { "Lion" },
+		RunMax = { DistinctAnimals = 3, Distance = 900, Swaps = 1 },
+	}
+	local b = {
+		Version = 2,
+		Coins = 1,
+		CoinsEarned = 300,
+		CapturedSpecies = { "Zebra" },
+		RunMax = { DistinctAnimals = 5, Distance = 100, Swaps = 0 },
+	}
 	local m = SaveMerge.merge(Profile, a, b)
 	check("fusion : CoinsEarned = max", m.CoinsEarned == 500)
-	check("fusion : especes capturees en union", table.find(m.CapturedSpecies, "Lion") ~= nil and table.find(m.CapturedSpecies, "Zebra") ~= nil)
-	check("fusion : RunMax = max champ par champ", m.RunMax.DistinctAnimals == 5 and m.RunMax.Distance == 900 and m.RunMax.Swaps == 1)
+	check(
+		"fusion : especes capturees en union",
+		table.find(m.CapturedSpecies, "Lion") ~= nil and table.find(m.CapturedSpecies, "Zebra") ~= nil
+	)
+	check(
+		"fusion : RunMax = max champ par champ",
+		m.RunMax.DistinctAnimals == 5 and m.RunMax.Distance == 900 and m.RunMax.Swaps == 1
+	)
 end
-
 
 -- D2 : pieces, Revives, credits de nom en delta depuis le chargement
 do
@@ -148,13 +188,28 @@ do
 	check("delta revives : 3 + (1 - 2) = 2", m.Revives == 2)
 	check("delta credits inchange", m.ZooNameCredits == 1)
 	-- achat sur l'autre serveur : credit de nom +2 ; session a consomme 1
-	m = SaveMerge.merge(Profile, { Version = 2, Coins = 100, Revives = 2, ZooNameCredits = 0 }, { Version = 2, Coins = 100, Revives = 2, ZooNameCredits = 3 }, base)
+	m = SaveMerge.merge(
+		Profile,
+		{ Version = 2, Coins = 100, Revives = 2, ZooNameCredits = 0 },
+		{ Version = 2, Coins = 100, Revives = 2, ZooNameCredits = 3 },
+		base
+	)
 	check("credit consomme non ressuscite, achat conserve", m.ZooNameCredits == 2)
 	-- plancher a 0
-	m = SaveMerge.merge(Profile, { Version = 2, Coins = 0, Revives = 0 }, { Version = 2, Coins = 10, Revives = 0 }, base)
+	m = SaveMerge.merge(
+		Profile,
+		{ Version = 2, Coins = 0, Revives = 0 },
+		{ Version = 2, Coins = 10, Revives = 0 },
+		base
+	)
 	check("plancher a zero", m.Coins == 0 and m.Revives == 0)
 	-- plafond
-	m = SaveMerge.merge(Profile, { Version = 2, Coins = 1e12, Revives = 1000 }, { Version = 2, Coins = 1e12, Revives = 1000 }, SaveMerge.baseline({ Coins = 0, Revives = 0 }))
+	m = SaveMerge.merge(
+		Profile,
+		{ Version = 2, Coins = 1e12, Revives = 1000 },
+		{ Version = 2, Coins = 1e12, Revives = 1000 },
+		SaveMerge.baseline({ Coins = 0, Revives = 0 })
+	)
 	check("plafond respecte", m.Coins <= Profile.MAX_COINS and m.Revives <= 1000)
 	-- rien de stocke : valeur de la session
 	m = SaveMerge.merge(Profile, mine, nil, base)
@@ -194,13 +249,28 @@ do
 	check("marqueur sans doublon", #db.value.SaveStamps == 1)
 
 	-- ecriture intermediaire d'un autre serveur : le marqueur survit (carry-over) et le retry reste idempotent
-	local other = SaveMerge.merge(Profile, { Version = 2, Coins = 130, Revives = 2 }, db.value, SaveMerge.baseline({ Coins = 120, Revives = 2 }), "stamp-B")
-	check("autre serveur : marqueurs cumules", table.find(other.SaveStamps, "stamp-A") ~= nil and table.find(other.SaveStamps, "stamp-B") ~= nil)
+	local other = SaveMerge.merge(
+		Profile,
+		{ Version = 2, Coins = 130, Revives = 2 },
+		db.value,
+		SaveMerge.baseline({ Coins = 120, Revives = 2 }),
+		"stamp-B"
+	)
+	check(
+		"autre serveur : marqueurs cumules",
+		table.find(other.SaveStamps, "stamp-A") ~= nil and table.find(other.SaveStamps, "stamp-B") ~= nil
+	)
 	local retry = SaveMerge.merge(Profile, mineP, other, base, "stamp-A")
 	check("retry apres ecriture intermediaire : pas de rejeu (130)", retry.Coins == 130 and retry.Revives == 2)
 
 	-- nouvelle sauvegarde (nouveau marqueur) : delta applique normalement
-	local fresh = SaveMerge.merge(Profile, { Version = 2, Coins = 90, Revives = 2 }, other, SaveMerge.baseline({ Coins = 130, Revives = 2 }), "stamp-C")
+	local fresh = SaveMerge.merge(
+		Profile,
+		{ Version = 2, Coins = 90, Revives = 2 },
+		other,
+		SaveMerge.baseline({ Coins = 130, Revives = 2 }),
+		"stamp-C"
+	)
 	check("nouveau marqueur : delta applique (130 + (90-130) = 90)", fresh.Coins == 90)
 
 	-- bornes : liste limitee, valeurs invalides ignorees
@@ -212,10 +282,16 @@ do
 		table.insert(manyStamps, "s" .. i)
 	end
 	capped = SaveMerge.merge(Profile, { Coins = 1 }, { Version = 2, SaveStamps = manyStamps }, nil, "z")
-	check("marqueurs bornes a MAX_STAMPS", #capped.SaveStamps <= SaveMerge.MAX_STAMPS and capped.SaveStamps[#capped.SaveStamps] == "z")
+	check(
+		"marqueurs bornes a MAX_STAMPS",
+		#capped.SaveStamps <= SaveMerge.MAX_STAMPS and capped.SaveStamps[#capped.SaveStamps] == "z"
+	)
 	check("MAX_STAMPS = 16", SaveMerge.MAX_STAMPS == 16 and #capped.SaveStamps == 16)
 	-- sans marqueur : comportement historique inchange
-	check("sans marqueur : pas de champ", SaveMerge.merge(Profile, mineP, { Version = 2, Coins = 150 }, base).SaveStamps == nil)
+	check(
+		"sans marqueur : pas de champ",
+		SaveMerge.merge(Profile, mineP, { Version = 2, Coins = 150 }, base).SaveStamps == nil
+	)
 	-- le profil fusionne reste lisible et valide
 	check("migrate tolere SaveStamps", Profile.migrate(db.value) ~= nil)
 	check("transition valide avec marqueur", (Profile.validateTransition(db.value, other)))
@@ -231,7 +307,13 @@ do
 			local stamp = "st" .. tostring(math.random(1, 1e9)) .. tostring(os.clock())
 			local attempts = fails and 5 or 1
 			for _ = 1, attempts do
-				local m = SaveMerge.merge(Profile, snap, db.value, SaveMerge.resolveLoaded(db.value, pending, loadedBase), stamp)
+				local m = SaveMerge.merge(
+					Profile,
+					snap,
+					db.value,
+					SaveMerge.resolveLoaded(db.value, pending, loadedBase),
+					stamp
+				)
 				if doCommit then
 					db.value = m
 				end
@@ -256,8 +338,14 @@ do
 	for i = 1, 20 do
 		SaveMerge.addPending(capList, "p" .. i, {})
 	end
-	check("liste en attente bornee a 8, plus recents gardes", #capList == 8 and capList[8].stamp == "p20" and capList[1].stamp == "p13")
-	check("resolveLoaded sans marqueur : ancien loaded", SaveMerge.resolveLoaded({ SaveStamps = { "x" } }, capList, "L") == "L")
+	check(
+		"liste en attente bornee a 8, plus recents gardes",
+		#capList == 8 and capList[8].stamp == "p20" and capList[1].stamp == "p13"
+	)
+	check(
+		"resolveLoaded sans marqueur : ancien loaded",
+		SaveMerge.resolveLoaded({ SaveStamps = { "x" } }, capList, "L") == "L"
+	)
 end
 
 print(string.format("savemerge : %d OK, %d echec(s)", passed, failed))
