@@ -46,6 +46,13 @@ function SaveMerge.merge(Profile, mine, stored)
 	snapshot.ExclusiveAnimals = union(Profile, snapshot.ExclusiveAnimals or {}, current.ExclusiveAnimals or {}, 32)
 	snapshot.UnlockedIslands = union(Profile, snapshot.UnlockedIslands or {}, current.UnlockedIslands or {}, 16)
 	snapshot.GuideDone = union(Profile, snapshot.GuideDone or {}, current.GuideDone or {}, 8)
+	-- Compteur de rejouees du jour : meme jour -> plus grand compte ; sinon le jour le plus recent.
+	local mine, stored = snapshot.BossReplay or { Day = 0, Count = 0 }, current.BossReplay or { Day = 0, Count = 0 }
+	if mine.Day == stored.Day then
+		snapshot.BossReplay = { Day = mine.Day, Count = math.max(mine.Count, stored.Count) }
+	elseif stored.Day > mine.Day then
+		snapshot.BossReplay = { Day = stored.Day, Count = stored.Count }
+	end
 	snapshot.Explorations = math.max(snapshot.Explorations or 0, current.Explorations or 0)
 	snapshot.Captures = math.max(snapshot.Captures or 0, current.Captures or 0)
 	snapshot.BestRides = math.max(snapshot.BestRides or 0, current.BestRides or 0)

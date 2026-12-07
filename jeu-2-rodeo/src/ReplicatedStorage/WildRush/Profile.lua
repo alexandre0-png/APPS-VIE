@@ -51,6 +51,7 @@ Profile.SERVER_ONLY = {
 	ZooNameCredits = true,
 	UnlockedIslands = true,
 	GuideDone = true,
+	BossReplay = true,
 }
 
 local function deepCopy(value)
@@ -92,6 +93,16 @@ local function boundedInt(value, max, fallback)
 end
 
 -- Liste de noms uniques, non vides, bornée ; ordre conservé ; force la présence de `required`.
+-- Compteur des victoires rejouees remunerees du jour : { Day = jour UTC (entier), Count = nombre (0 a 1000) }.
+local function cleanReplay(value)
+	if type(value) ~= "table" then
+		return { Day = 0, Count = 0 }
+	end
+	local day = type(value.Day) == "number" and math.floor(value.Day) or 0
+	local count = type(value.Count) == "number" and math.floor(value.Count) or 0
+	return { Day = math.max(0, math.min(day, 1e7)), Count = math.max(0, math.min(count, 1000)) }
+end
+
 local function cleanNames(value, required, max)
 	max = max or Profile.MAX_LIST
 	local out = {}
@@ -182,6 +193,7 @@ function Profile.default()
 		ExclusiveAnimals = {},
 		UnlockedIslands = {},
 		GuideDone = {},
+		BossReplay = { Day = 0, Count = 0 },
 		Explorations = 0,
 		Captures = 0,
 		BestRides = 0,
@@ -302,6 +314,7 @@ function Profile.sanitize(data)
 		ExclusiveAnimals = cleanNames(src.ExclusiveAnimals, nil, 32),
 		UnlockedIslands = cleanNames(src.UnlockedIslands, nil, 16),
 		GuideDone = cleanNames(src.GuideDone, nil, 8),
+		BossReplay = cleanReplay(src.BossReplay),
 		Explorations = boundedInt(src.Explorations, 1000000, 0),
 		Captures = boundedInt(src.Captures, 1000000, 0),
 		BestRides = boundedInt(src.BestRides, 1000, 0),

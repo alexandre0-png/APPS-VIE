@@ -520,11 +520,28 @@ end
 -- Applique la victoire au profil (table modifiee en place). Pieces a chaque victoire ; a la premiere seulement :
 -- trophee, animal exclusif et, pour le dernier boss d'une ile, l'ile suivante (jungle) debloquee definitivement.
 -- Les compteurs de boss (Bosses) restent a Progress.addBoss.
-function LionBoss.applyVictory(data: any, cfg: any, bossId: string?)
+-- D4 : au-dela de MAX_REPLAYS_PER_DAY victoires rejouees remunerees dans la journee (jour UTC, `day`), la victoire
+-- ne rapporte plus de pieces. Le compteur est dans data.BossReplay. Le trophee et l'animal ne changent pas.
+LionBoss.MAX_REPLAYS_PER_DAY = 5
+function LionBoss.applyVictory(data: any, cfg: any, bossId: string?, day: number?)
 	local boss = LionBoss.BOSSES[bossId or "LionAncestral"] or LionBoss.CONFIG
 	local R = boss.Reward
 	local first = LionBoss.firstClear(data, boss.Id)
-	local gained = R.Coins + (first and R.FirstBonus or 0)
+	local today = day or math.floor(os.time() / 86400)
+	local replay = data.BossReplay or { Day = 0, Count = 0 }
+	if replay.Day ~= today then
+		replay = { Day = today, Count = 0 }
+	end
+	local paid = true
+	if not first then
+		if replay.Count >= LionBoss.MAX_REPLAYS_PER_DAY then
+			paid = false
+		else
+			replay.Count += 1
+		end
+	end
+	data.BossReplay = replay
+	local gained = (paid and R.Coins or 0) + (first and R.FirstBonus or 0)
 	data.Coins = math.min((data.Coins or 0) + gained, LionBoss.MAX_COINS)
 	data.Trophies = data.Trophies or {}
 	data.ExclusiveAnimals = data.ExclusiveAnimals or {}
