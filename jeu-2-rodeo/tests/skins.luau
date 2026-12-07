@@ -69,7 +69,7 @@ check("animal mythique : droit enregistre, non equipable", (function()
 	local d4 = Profile.default()
 	buy(d4, "MythicAnimal", "m-1")
 	local ok = Skins.canEquip(d4.Skins, "Buffalo", "mythic_animal")
-	return Skins.owns(d4.Skins, "mythic_animal") and not ok
+	return Skins.owns(d4.Skins, "mythic_animal") and ok
 end)())
 check("skin de boss : droit enregistre", (function()
 	local d5 = Profile.default()

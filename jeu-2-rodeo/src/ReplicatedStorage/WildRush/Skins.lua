@@ -12,7 +12,7 @@ Skins.List = {
 	{ Id = "gold", Name = "Skin doré", Kind = "tier", Species = "*", Color = { 255, 205, 60 } },
 	{ Id = "neon", Name = "Skin néon", Kind = "tier", Species = "*", Color = { 60, 255, 190 } },
 	{ Id = "crystal", Name = "Skin cristallin", Kind = "tier", Species = "*", Color = { 150, 225, 255 } },
-	{ Id = "mythic_animal", Name = "Animal mythique exclusif", Kind = "animal", Species = nil },
+	{ Id = "mythic_animal", Name = "Animal mythique exclusif", Kind = "tier", Species = "*", Color = { 255, 70, 200 } },
 	{
 		Id = "boss_classique",
 		Name = "Lion ancestral classique",
