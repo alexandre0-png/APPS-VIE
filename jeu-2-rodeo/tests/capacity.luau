@@ -21,12 +21,12 @@ local near = function(a: number, b: number): boolean
 end
 
 -- catalogue : 8 especes, valeurs de la proposition de gestion (vitesse, colere, capture, zoo)
-check("9 especes au catalogue", (function()
+check("14 especes au catalogue", (function()
 	local n = 0
 	for _ in pairs(A) do
 		n += 1
 	end
-	return n == 9
+	return n == 14
 end)())
 local expected = {
 	Buffalo = { Speed = 38, AngerTime = 12, TameTime = 2, ZooPerMin = 2 },

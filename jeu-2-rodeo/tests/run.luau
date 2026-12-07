@@ -34,7 +34,7 @@ for name, a in pairs(animals) do
 	check(name .. " pouvoir", type(a.Power) == "string" and #a.Power > 0)
 	check(name .. " vitesse <= MaxSpeed apres croissance", Rules.speed(a.Speed, 1e6, cfg) <= cfg.MaxSpeed)
 end
-check("9 especes", count == 9)
+check("14 especes", count == 14)
 for name, a in pairs(animals) do
 	check(name .. " hauteur de selle", type(a.RideHeight) == "number" and a.RideHeight > 2 and a.RideHeight < 12)
 end

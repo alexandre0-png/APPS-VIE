@@ -72,6 +72,21 @@ local DATA = {
 		{ "Toxique", "Crocodile Toxique", "Epic", { 120, 200, 50 }, { 60, 120, 30 } },
 		{ "Couronne", "Crocodile Couronné", "Legendary", { 210, 170, 60 }, { 245, 225, 130 } },
 	},
+	Ostrich = {
+		{ "Base", "Autruche", "Common", { 150, 120, 85 }, { 90, 70, 50 } },
+	},
+	Vulture = {
+		{ "Base", "Vautour", "Common", { 95, 75, 60 }, { 55, 40, 32 } },
+	},
+	Leopard = {
+		{ "Base", "Léopard", "Common", { 200, 160, 80 }, { 110, 80, 40 } },
+	},
+	Hyena = {
+		{ "Base", "Hyène", "Common", { 150, 125, 95 }, { 85, 70, 55 } },
+	},
+	Cheetah = {
+		{ "Base", "Guépard", "Common", { 215, 175, 95 }, { 120, 95, 50 } },
+	},
 	Lion = {
 		{ "Base", "Lion de savane", "Common", { 215, 165, 65 }, { 120, 90, 40 } },
 		{ "Crin", "Lion à crinière", "Uncommon", { 190, 140, 60 }, { 80, 50, 25 } },
@@ -107,7 +122,7 @@ local DATA = {
 	},
 }
 
-Variants.Species = { "Buffalo", "Zebra", "Elephant", "Giraffe", "Gorilla", "Crocodile", "Tiger", "Rhino", "Lion" }
+Variants.Species = { "Buffalo", "Zebra", "Elephant", "Giraffe", "Gorilla", "Crocodile", "Tiger", "Rhino", "Lion", "Ostrich", "Vulture", "Leopard", "Hyena", "Cheetah" }
 Variants.List = {} -- [espece] = liste ordonnee de variantes
 Variants.ById = {} -- [id] = variante
 

@@ -64,6 +64,33 @@ Catalog.Species = {
 		CapacityLabel = "+25 % de vitesse pendant 4 s au départ",
 		Speed = 52, Capture = 5, ZooPerMin = 14, AngerTime = 10,
 	},
+	{
+		Id = "Ostrich", DisplayName = "Autruche", Island = "Savanna", Rarity = "Uncommon",
+		CapacityId = "LeapSprint", CapacityValue = 0.20, CapacityDuration = 3,
+		CapacityLabel = "Bond et sprint : +20 % de vitesse pendant 3 s",
+		Speed = 50, Capture = 3, ZooPerMin = 4, AngerTime = 11,
+	},
+	{
+		Id = "Vulture", DisplayName = "Vautour", Island = "Savanna", Rarity = "Rare",
+		CapacityId = "WaterCrossing", CapacityValue = 1, CapacityLabel = "Traverse les rivières sans chute",
+		Speed = 44, Capture = 4, ZooPerMin = 8, AngerTime = 14,
+	},
+	{
+		Id = "Leopard", DisplayName = "Léopard", Island = "Savanna", Rarity = "Rare",
+		CapacityId = "ChargeBreak", CapacityValue = 0.5, CapacityLabel = "Charge : casse 1 obstacle sur 2",
+		Speed = 52, Capture = 4, ZooPerMin = 8, AngerTime = 9,
+	},
+	{
+		Id = "Hyena", DisplayName = "Hyène", Island = "Savanna", Rarity = "Uncommon",
+		CapacityId = "BreakObstacle", CapacityValue = 0.5, CapacityLabel = "Casse 1 obstacle sur 2",
+		Speed = 40, Capture = 3, ZooPerMin = 4, AngerTime = 12,
+	},
+	{
+		Id = "Cheetah", DisplayName = "Guépard", Island = "Savanna", Rarity = "Epic",
+		CapacityId = "LeapSprint", CapacityValue = 0.35, CapacityDuration = 4,
+		CapacityLabel = "Bond et sprint : +35 % de vitesse pendant 4 s",
+		Speed = 58, Capture = 5, ZooPerMin = 14, AngerTime = 10,
+	},
 	-- Ile 2 : Jungle
 	{
 		Id = "Gorilla", DisplayName = "Gorille", Island = "Jungle", Rarity = "Common",

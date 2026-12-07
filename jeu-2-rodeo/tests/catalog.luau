@@ -52,12 +52,12 @@ for id, a in pairs(AnimalConfig.Animals) do
 		check(id .. " : present dans le catalogue", false)
 	end
 end
-check("les 9 especes de AnimalConfig sont comparees", compared == 9)
+check("les 14 especes de AnimalConfig sont comparees", compared == 14)
 
 -- Iles.
 check("ile 1 : au moins 4 especes", #Catalog.byIsland("Savanna") >= 4)
 check("ile 2 : au moins 4 especes", #Catalog.byIsland("Jungle") >= 4)
-check("ile 1 : 5 especes (Buffle, Zebre, Girafe, Elephant, Lion)", #Catalog.byIsland("Savanna") == 5)
+check("ile 1 : 10 especes (Buffle, Zebre, Girafe, Elephant, Lion + autruche, vautour, leopard, hyene, guepard)", #Catalog.byIsland("Savanna") == 10)
 check("ile 2 : 4 especes", #Catalog.byIsland("Jungle") == 4)
 check("ile inconnue : liste vide", #Catalog.byIsland("Nope") == 0)
 check("get inconnu : nil", Catalog.get("Dragon") == nil)
@@ -70,7 +70,7 @@ for _, s in ipairs(Catalog.byIsland("Savanna")) do
 		table.insert(epics, s.Id)
 	end
 end
-check("ile 1 : Epique = Lion uniquement", #epics == 1 and epics[1] == "Lion")
+check("ile 1 : Epique = Lion et Guepard", #epics == 2 and epics[1] == "Lion" and epics[2] == "Cheetah")
 check("ile 1 : pas de Legendaire", (function()
 	for _, s in ipairs(Catalog.byIsland("Savanna")) do
 		if s.Rarity == "Legendary" then

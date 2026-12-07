@@ -181,7 +181,8 @@ end
 -- Construit un modele d'espece (non parente). `data` = entree d'AnimalConfig. `variant` (optionnel) = Variants.*
 -- recolore le modele ; `labelColor` (optionnel) ajoute l'etiquette de nom/rarete (animaux sauvages).
 function ModelFactory.buildAnimal(name, data, variant, labelColor)
-	local defs = Species[name]
+	-- Espece sans forme procedurale propre (ex. savane v4 en attente de son modele approuve) : forme du Tigre, comme Track.lua.
+	local defs = Species[name] or Species.Tiger
 	if not defs then
 		return nil
 	end

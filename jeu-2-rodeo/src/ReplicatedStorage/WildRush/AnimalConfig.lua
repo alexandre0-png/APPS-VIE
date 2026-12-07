@@ -24,6 +24,11 @@ local LOCAL = {
 	Tiger = { Color = { 230, 130, 45 }, RideHeight = 5.2, Reward = 90, Power = "Sprint", Behaviour = "charge" },
 	Rhino = { Color = { 125, 128, 135 }, RideHeight = 6.2, Reward = 85, Power = "Charge", Breaks = true, Behaviour = "charge" },
 	Lion = { Color = { 215, 165, 65 }, RideHeight = 5.6, Reward = 110, Power = "Boost", Behaviour = "charge" },
+	Ostrich = { Color = { 150, 120, 85 }, RideHeight = 5.2, Reward = 35, Power = "Sprint", Behaviour = "flee" },
+	Vulture = { Color = { 95, 75, 60 }, RideHeight = 4.4, Reward = 55, Power = "Jump", Behaviour = "wander" },
+	Leopard = { Color = { 200, 160, 80 }, RideHeight = 5.0, Reward = 60, Power = "Sprint", Behaviour = "wander" },
+	Hyena = { Color = { 150, 125, 95 }, RideHeight = 4.8, Reward = 40, Power = "Strength", Behaviour = "wander" },
+	Cheetah = { Color = { 215, 175, 95 }, RideHeight = 5.0, Reward = 100, Power = "Boost", Behaviour = "charge" },
 }
 
 AnimalConfig.Animals = {}
