@@ -622,7 +622,7 @@ local function bossEvents(run, events)
 			hideBoss(run)
 			local data = DataService.data(player)
 			local rewards = nil
-			Progress.event(player, { type = "boss" })
+			Progress.event(player, { type = "boss", boss = run.Boss.BossId })
 			Progress.addBoss(player)
 			if data then
 				rewards = LionBoss.applyVictory(data, GameConfig, run.Boss.BossId)

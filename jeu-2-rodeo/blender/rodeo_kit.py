@@ -71,6 +71,7 @@ def leg(name, c, x, y, ztop, w, d=None, foot=None, fh=0.05, taper=0.8):
 def eyes(cx, cy, cz, hx, hy, hz, s=0.05, mood="calm", side=0.62, up=0.25, white="FFFFFF", pupil="1A1A1A", brow="2A1E16", fwd=0.0):
     """Yeux (blanc + pupille) et sourcils sur la face avant (y = cy - hy) d'une tete de demi-tailles (hx,hy,hz).
     mood : calm | angry | happy | sad | sly. fwd decale vers l'avant."""
+    s *= 1.35
     for k in (-1, 1):
         x = k * hx * side; y = cy - hy + 0.004 - fwd; z = cz + hz * up
         blk("Oeil" + G(k), white, (x, y, z), (s * 1.0, s * 0.55, s * 1.15), bevel=0.25)
@@ -81,12 +82,13 @@ def eyes(cx, cy, cz, hx, hy, hz, s=0.05, mood="calm", side=0.62, up=0.25, white=
 
 def eyes_side(cx, cy, cz, hx, s=0.05, mood="calm", white="FFFFFF", pupil="1A1A1A", brow="2A1E16"):
     """Yeux de profil (oiseaux, herbivores a yeux lateraux) : centres a (cx +/- hx, cy, cz), regardent vers -Y."""
+    s *= 1.35
     for k in (-1, 1):
         x = cx + k * hx
         blk("Oeil" + G(k), white, (x, cy, cz), (s * 0.55, s * 1.05, s * 1.05), bevel=0.25)
         blk("Pupille" + G(k), pupil, (x + k * s * 0.1, cy - s * 0.2, cz), (s * 0.3, s * 0.6, s * 0.7), bevel=0.2)
         tilt = {"calm": 0.0, "angry": 0.5, "happy": -0.25, "sad": -0.5, "sly": 0.3}[mood]
-        blk("Sourcil" + G(k), brow, (x + k * s * 0.05, cy - s * 0.1, cz + s * 0.85), (s * 0.4, s * 1.5, s * 0.36), (-k * tilt * 0, 0, k * tilt * 0.0 + 0) if False else (tilt * 0.9, 0, 0), bevel=0.3)
+        blk("Sourcil" + G(k), brow, (x + k * s * 0.05, cy - s * 0.1, cz + s * 0.85), (s * 0.4, s * 1.5, s * 0.36), (tilt * 0.9, 0, 0), bevel=0.3)
 
 # ---------- normalisation, export, apercu ----------
 def normalize():

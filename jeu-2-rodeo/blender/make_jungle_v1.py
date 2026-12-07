@@ -1,174 +1,122 @@
-# Rodeo modeles Jungle v1 : 6 especes a ajouter (hippopotame, jaguar, perroquet, sanglier, toucan, anaconda).
-# Meme convention que make_savane_v4.py : devant = -Y, origine au sol, hauteur normalisee a 1, <= 40 pieces, noms Nom__RRGGBB.
-# Usage : python make_jungle_v1.py <dossier_sortie> [v1_hippopotame ...]   (requiert bpy ; depend de scripts/blender_lib.py)
-# Option : --preview <dossier> rend un apercu PNG par modele pour verification visuelle.
-import sys, json, os, math
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
-from blender_lib import *
-import bpy
-from mathutils import Vector
+# Rodeo modeles Jungle v2 (refonte voxel / low-poly) : hippopotame, jaguar, perroquet, sanglier, toucan, anaconda.
+# Conventions : devant = -Y, origine au sol, hauteur normalisee a 1, <= 40 pieces, noms Nom__RRGGBB, sans animation (voir rodeo_kit.py).
+# Couleur principale = colonne Color de obsidian-studio/Jeux/Jeu-2-Rodeo-PROPOSITION-JUNGLE-GAMEPLAY.md.
+# Usage : python make_jungle_v1.py <dossier_sortie> [--preview <dossier>] [animal_hippopotamus ...]   (bpy requis)
+from rodeo_kit import *
 
-ARGS = sys.argv[1:]
-PREVIEW = None
-if "--preview" in ARGS:
-    i = ARGS.index("--preview"); PREVIEW = ARGS[i + 1]; del ARGS[i:i + 2]
-OUT = ARGS[0]; ONLY = ARGS[1:]; M = {}
-os.makedirs(OUT, exist_ok=True)
-
-def normalize():
-    objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-    pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
-    zmin = min(p.z for p in pts); h = max(p.z for p in pts) - zmin
-    f = 1.0 / h
-    for o in objs:
-        o.location = (o.location.x * f, o.location.y * f, (o.location.z - zmin) * f); o.scale = (o.scale.x * f,) * 3
-    bpy.ops.object.select_all(action="DESELECT")
-    for o in objs: o.select_set(True)
-    bpy.context.view_layer.objects.active = objs[0]
-    bpy.ops.object.transform_apply(location=True, scale=True)
-    pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
-    return max(p.z for p in pts) - min(p.z for p in pts)
-
-_sph = sph
-def sph(name, hexc, loc, r, sc=(1, 1, 1), seg=12, rings=8):
-    old = os.environ.get("BEVEL"); os.environ["BEVEL"] = "0"
-    try: return _sph(name, hexc, loc, r, sc, seg, rings)
-    finally:
-        if old is None: os.environ.pop("BEVEL", None)
-        else: os.environ["BEVEL"] = old
-
-def bar(name, c, base, d, ln, r1, r2, v=8):
-    d = Vector(d).normalized(); loc = Vector(base) + d * ln / 2
-    cone(name, c, tuple(loc), r1, r2, ln, tuple(d.to_track_quat("Z", "Y").to_euler()), v)
-def end(base, d, ln): return tuple(Vector(base) + Vector(d).normalized() * ln)
-def leg(name, c, x, y, ztop, r1, r2, hoof=None, hh=0.05):
-    z0 = hh if hoof else 0
-    cone(name, c, (x, y, z0 + (ztop - z0) / 2), r1, r2, ztop - z0, v=9)
-    if hoof: cyl(name + "Sabot", hoof, (x, y, hh / 2), r1 * 1.08, hh, v=9)
-def G(k): return "G" if k > 0 else "D"
-def spot(name, c, side, y, z, cz, sx, sy, sz, w, h, t=0.03):
-    # tache plate posee sur la surface d'un ellipsoide (cz, sx, sy, sz)
-    q = 1 - (y / sy) ** 2 - ((z - cz) / sz) ** 2
-    if q <= 0.02: return
-    sph(name, c, (side * sx * math.sqrt(q) * 0.97, y, z), 1, (t, w, h), seg=8, rings=5)
-
-def reg(fn):
-    if ONLY and fn.__name__ not in ONLY: return
-    reset(); fn(); h = normalize(); n, t = export(os.path.join(OUT, fn.__name__ + ".fbx"))
-    if PREVIEW: render(os.path.join(PREVIEW, fn.__name__ + ".png"))
-    M[fn.__name__] = {"parts": n, "tris": t, "height": round(h, 2)}
-
-def render(path):
-    scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE" if "BLENDER_EEVEE" in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items] else scene.render.engine
-    scene.render.resolution_x = 640; scene.render.resolution_y = 640
-    scene.render.filepath = path
-    cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
-    scene.collection.objects.link(cam)
-    cam.location = (2.6, -2.6, 0.9); cam.rotation_euler = (math.radians(78), 0, math.radians(45))
-    scene.camera = cam
-    light = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN")); scene.collection.objects.link(light)
-    light.rotation_euler = (math.radians(50), 0, math.radians(30)); light.data.energy = 3
-    bpy.ops.render.render(write_still=True)
-
-# ---------- Hippopotame : corps en barrique, museau plat, petites oreilles ----------
-def v1_hippopotame():
-    c, d, cr = "787887", "5C5C6A", "C98A8A"
-    sph("Corps", c, (0, 0, 0.55), 1, (0.42, 0.62, 0.36), seg=16, rings=10)
-    sph("Tete", c, (0, -0.55, 0.6), 1, (0.3, 0.3, 0.27), seg=14, rings=8)
-    sph("Museau", c, (0, -0.86, 0.5), 1, (0.16, 0.18, 0.13), seg=12, rings=7)
-    sph("Gueule", cr, (0, -0.87, 0.42), 1, (0.12, 0.14, 0.04), seg=10, rings=5)
+@animal
+def animal_hippopotamus():          # 787887 (120,120,135)
+    c, d, pk, wh = "787887", "5C5C6A", "D69A9A", "F4F0E6"
+    blk("Corps", c, (0, 0.25, 0.62), (1.05, 1.5, 0.9), bevel=0.3)
+    blk("Ventre", d, (0, 0.25, 0.3), (0.95, 1.3, 0.2), bevel=0.3)
+    blk("Tete", c, (0, -0.8, 0.72), (0.85, 0.7, 0.66), bevel=0.3)
+    blk("Museau", c, (0, -1.28, 0.62), (0.95, 0.5, 0.46), bevel=0.3)
+    blk("Machoire", pk, (0, -1.3, 0.42), (0.85, 0.46, 0.1), bevel=0.2)
     for k in (-1, 1):
-        sph("Oreille", d, (k * 0.12, -0.45, 0.85), 0.05, (1, 0.6, 0.6), seg=8, rings=5)
-        sph("Oeil", "111111", (k * 0.14, -0.78, 0.7), 0.028, (1, 0.8, 0.9), seg=6, rings=4)
-        leg("PatteAv" + G(k), d, k * 0.2, -0.3, 0.3, 0.1, 0.11, None)
-        leg("PatteAr" + G(k), d, k * 0.2, 0.35, 0.3, 0.1, 0.11, None)
-    sph("Queue", d, (0, 0.72, 0.6), 0.05, (1, 0.6, 2.2), seg=6, rings=4)
-reg(v1_hippopotame)
+        sph("Bosse", c, (k * 0.3, -0.8, 1.06), 0.14, (1, 1, 0.8))
+        blk("Narine" + G(k), "2C2C38", (k * 0.2, -1.5, 0.82), (0.1, 0.05, 0.06), bevel=0.2)
+        blk("Oreille" + G(k), d, (k * 0.46, -0.58, 1.02), (0.14, 0.1, 0.18), bevel=0.3)
+        blk("Defense" + G(k), wh, (k * 0.3, -1.52, 0.44), (0.07, 0.06, 0.12), bevel=0.2)
+        leg("PatteAv" + G(k), d, k * 0.36, -0.28, 0.34, 0.32, 0.34, "3F3F4C", 0.06)
+        leg("PatteAr" + G(k), d, k * 0.36, 0.72, 0.34, 0.32, 0.34, "3F3F4C", 0.06)
+    eyes(0, -0.78, 1.1, 0.42, 0.14, 0.0, s=0.1, mood="sly", side=0.72, up=0)
+    blk("Queue", d, (0, 1.05, 0.8), (0.1, 0.16, 0.3), (0.5, 0, 0), bevel=0.3)
 
-# ---------- Jaguar : corps felin plus puissant, rosettes a point central ----------
-def v1_jaguar():
-    c, sp, cr = "C8963C", "2A1C10", "F1E2BE"
-    B = (0.5, 0.17, 0.55, 0.19)
-    sph("Corps", c, (0, 0, B[0]), 1, (B[1], B[2], B[3]), seg=16, rings=10)
-    sph("Epaule", c, (0, -0.3, 0.55), 0.19, (1.2, 1.1, 1.1))
-    sph("Hanche", c, (0, 0.32, 0.54), 0.2, (1.1, 1.2, 1.0))
-    sph("Tete", c, (0, -0.66, 0.63), 0.16, (1.2, 1.1, 1.0))
-    sph("Museau", cr, (0, -0.8, 0.6), 0.08, (1.3, 1.1, 0.8))
-    for y, z in ((-0.25, 0.62), (0.05, 0.64), (0.3, 0.6)):
-        spot("Rosette", sp, 1, y, z, B[0], B[1], B[2], B[3], 0.07, 0.07)
-        spot("Rosette", sp, -1, y + 0.05, z - 0.02, B[0], B[1], B[2], B[3], 0.07, 0.07)
+@animal
+def animal_jaguar():                # BE9646 (190,150,70)
+    c, sp, cr, dk = "BE9646", "2A1C10", "F1E2BE", "8E6A2C"
+    blk("Corps", c, (0, 0.1, 0.62), (0.52, 1.25, 0.5), bevel=0.35)
+    blk("Epaule", c, (0, -0.3, 0.66), (0.58, 0.5, 0.58), bevel=0.35)
+    blk("Hanche", c, (0, 0.55, 0.64), (0.54, 0.5, 0.54), bevel=0.35)
+    blk("Ventre", cr, (0, 0.1, 0.4), (0.38, 1.0, 0.1), bevel=0.3)
+    blk("Tete", c, (0, -0.78, 0.82), (0.5, 0.46, 0.44), bevel=0.35)
+    blk("Museau", cr, (0, -1.06, 0.74), (0.3, 0.2, 0.2), bevel=0.3)
+    blk("Nez", "3A2418", (0, -1.17, 0.8), (0.12, 0.05, 0.07), bevel=0.2)
     for k in (-1, 1):
-        sph("Oreille", c, (k * 0.11, -0.7, 0.8), 0.04, (1, 0.55, 1), seg=8, rings=5)
-        leg("PatteAv" + G(k), c, k * 0.12, -0.3, 0.46, 0.05, 0.075, None)
-        leg("PatteAr" + G(k), c, k * 0.12, 0.34, 0.46, 0.055, 0.085, None)
-    p = (0, 0.5, 0.58)
-    bar("Queue", c, p, (0, 0.6, 0.2), 0.7, 0.045, 0.03); 
-reg(v1_jaguar)
+        blk("Oreille" + G(k), c, (k * 0.22, -0.68, 1.1), (0.14, 0.1, 0.16), bevel=0.3)
+        leg("PatteAv" + G(k), c, k * 0.19, -0.32, 0.5, 0.17, 0.2, dk, 0.07)
+        leg("PatteAr" + G(k), c, k * 0.19, 0.58, 0.5, 0.18, 0.22, dk, 0.07)
+        blk("Rosette" + G(k), sp, (k * 0.275, -0.25, 0.7), (0.03, 0.14, 0.14), bevel=0.3)
+        blk("Rosette" + G(k) + "2", sp, (k * 0.265, 0.2, 0.72), (0.03, 0.15, 0.13), bevel=0.3)
+        blk("Rosette" + G(k) + "3", sp, (k * 0.28, 0.58, 0.7), (0.03, 0.14, 0.14), bevel=0.3)
+        blk("Rosette" + G(k) + "4", sp, (k * 0.2, 0.05, 0.88), (0.14, 0.14, 0.03), bevel=0.3)
+    eyes(0, -0.78, 0.82, 0.25, 0.23, 0.22, s=0.085, mood="angry", side=0.62, up=0.28, white="F2E64A", pupil="111111")
+    p = [(0, 0.82, 0.7), (0, 1.15, 0.85), (0, 1.45, 0.78), (0, 1.62, 0.95)]
+    for i in range(3):
+        prism("Queue", c if i < 2 else sp, p[i], p[i + 1], 0.08, 0.075, 6)
+        if i < 2: sph("QueueJoint", c, p[i + 1], 0.085, seg=6, rings=4)
 
-# ---------- Perroquet : oiseau, corps dresse, grand bec courbe, queue longue ----------
-def v1_perroquet():
-    g, b, r, y = "3CAA50", "2B6CC4", "D73A2E", "F2C230"
-    sph("Corps", g, (0, 0, 0.5), 1, (0.2, 0.22, 0.3), seg=14, rings=9)
-    sph("Tete", r, (0, -0.02, 0.84), 1, (0.16, 0.16, 0.16), seg=12, rings=8)
-    sph("Bec", y, (0, -0.14, 0.78), 1, (0.08, 0.1, 0.1), seg=10, rings=6)
-    sph("BecSup", y, (0, -0.2, 0.82), 1, (0.05, 0.06, 0.05), seg=8, rings=5)
+@animal
+def animal_parrot():                # 3CAA50 (60,170,80)
+    g, b, r, y, dg = "3CAA50", "2B6CC4", "D73A2E", "F2C230", "2E8A40"
+    blk("Corps", g, (0, 0.04, 0.56), (0.42, 0.4, 0.62), bevel=0.35)
+    blk("Ventre", y, (0, -0.1, 0.5), (0.3, 0.14, 0.34), bevel=0.3)
+    blk("Tete", r, (0, -0.06, 1.0), (0.4, 0.38, 0.34), bevel=0.4)
+    blk("BecHaut", "F4EBD0", (0, -0.3, 0.98), (0.16, 0.22, 0.18), bevel=0.3)
+    blk("BecCrochet", "F4EBD0", (0, -0.4, 0.88), (0.12, 0.1, 0.14), bevel=0.3)
+    blk("Huppe", r, (0, 0.06, 1.2), (0.14, 0.2, 0.12), (0.4, 0, 0), bevel=0.3)
     for k in (-1, 1):
-        sph("Aile" + G(k), b, (k * 0.2, 0.08, 0.5), 1, (0.05, 0.16, 0.26), seg=10, rings=6)
-        sph("Oeil", "111111", (k * 0.11, -0.12, 0.86), 0.03, (1, 0.8, 1), seg=6, rings=4)
-        leg("Patte" + G(k), y, k * 0.07, -0.02, 0.22, 0.012, 0.014, None)
-    bar("Queue", b, (0, 0.18, 0.22), (0, 0.4, -0.9), 0.46, 0.06, 0.04)
-reg(v1_perroquet)
+        blk("Aile" + G(k), b, (k * 0.27, 0.12, 0.6), (0.1, 0.34, 0.5), (0.1, 0, k * 0.1), bevel=0.3)
+        blk("AileBout" + G(k), dg, (k * 0.29, 0.22, 0.28), (0.07, 0.2, 0.2), bevel=0.3)
+        blk("Patte" + G(k), "E0A030", (k * 0.1, -0.02, 0.12), (0.06, 0.06, 0.24), bevel=0.2)
+        blk("Pied" + G(k), "E0A030", (k * 0.1, -0.08, 0.02), (0.14, 0.2, 0.04), bevel=0.2)
+    eyes_side(0, -0.16, 1.04, 0.2, s=0.12, mood="angry", white="FFFFFF")
+    blk("Queue", b, (0, 0.36, 0.22), (0.16, 0.12, 0.7), (-0.45, 0, 0), bevel=0.3)
+    blk("QueueRouge", r, (0, 0.34, 0.2), (0.07, 0.1, 0.76), (-0.45, 0, 0), bevel=0.3)
 
-# ---------- Sanglier : corps trapu, soies dorsales sombres, defenses ----------
-def v1_sanglier():
-    c, d, w = "5A4637", "3A2D22", "F4F0E6"
-    sph("Corps", c, (0, 0, 0.42), 1, (0.3, 0.5, 0.3), seg=16, rings=10)
-    sph("Tete", c, (0, -0.52, 0.38), 1, (0.22, 0.24, 0.24), seg=14, rings=8)
-    cyl("Museau", d, (0, -0.8, 0.36), 0.12, 0.2, (math.radians(90), 0, 0), v=12)
+@animal
+def animal_boar():                  # 5A4637 (90,70,55)
+    c, d, w, pk = "5A4637", "3A2D22", "F4F0E6", "A8786A"
+    blk("Corps", c, (0, 0.15, 0.56), (0.7, 1.15, 0.62), bevel=0.35)
+    blk("Epaule", c, (0, -0.28, 0.62), (0.76, 0.55, 0.7), bevel=0.35)
+    blk("Crinière", d, (0, -0.05, 0.98), (0.2, 1.0, 0.16), bevel=0.4)
+    blk("Tete", c, (0, -0.8, 0.52), (0.52, 0.5, 0.5), bevel=0.35)
+    blk("Groin", pk, (0, -1.12, 0.46), (0.3, 0.18, 0.26), bevel=0.3)
+    blk("Narines", d, (0, -1.22, 0.47), (0.2, 0.04, 0.1), bevel=0.2)
     for k in (-1, 1):
-        cone("Defense" + G(k), w, (k * 0.08, -0.84, 0.2), 0.03, 0.01, 0.22, (math.radians(-60), 0, 0), v=8)
-        sph("Oreille", d, (k * 0.1, -0.5, 0.62), 0.05, (1, 0.5, 1.2), seg=8, rings=5)
-        sph("Oeil", "111111", (k * 0.12, -0.7, 0.5), 0.025, (1, 0.8, 1), seg=6, rings=4)
-        leg("PatteAv" + G(k), d, k * 0.18, -0.28, 0.25, 0.07, 0.085, None)
-        leg("PatteAr" + G(k), d, k * 0.18, 0.3, 0.25, 0.07, 0.085, None)
-    bar("Crinière", d, (0, -0.3, 0.7), (0, 0.5, 0.2), 0.5, 0.07, 0.02)
-    cone("Queue", d, (0, 0.5, 0.5), 0.02, 0.01, 0.2, (math.radians(-40), 0, 0), v=6)
-reg(v1_sanglier)
+        blk("Defense" + G(k), w, (k * 0.18, -1.12, 0.3), (0.07, 0.22, 0.07), (0, 0, k * 0.25), bevel=0.3)
+        blk("DefenseHaut" + G(k), w, (k * 0.2, -1.2, 0.38), (0.07, 0.08, 0.14), bevel=0.3)
+        blk("Oreille" + G(k), d, (k * 0.2, -0.68, 0.84), (0.15, 0.1, 0.22), (0, k * 0.3, 0), bevel=0.3)
+        leg("PatteAv" + G(k), d, k * 0.24, -0.38, 0.34, 0.2, 0.22, "1E1710", 0.05)
+        leg("PatteAr" + G(k), d, k * 0.24, 0.62, 0.34, 0.2, 0.22, "1E1710", 0.05)
+    eyes(0, -0.8, 0.52, 0.26, 0.25, 0.25, s=0.085, mood="angry", side=0.62, up=0.3)
+    prism("Queue", d, (0, 0.72, 0.76), (0, 0.92, 0.94), 0.05, 0.03, 6)
 
-# ---------- Toucan : petit oiseau noir, gros bec orange ----------
-def v1_toucan():
-    n, o, wh, bk = "1E1E22", "F59A23", "F4F0E6", "111111"
-    sph("Corps", n, (0, 0, 0.42), 1, (0.2, 0.24, 0.26), seg=14, rings=9)
-    sph("Poitrine", wh, (0, -0.1, 0.38), 1, (0.14, 0.2, 0.12), seg=10, rings=6)
-    sph("Tete", n, (0, -0.1, 0.7), 1, (0.16, 0.16, 0.15), seg=12, rings=8)
-    sph("BecHaut", o, (0, -0.28, 0.74), 1, (0.08, 0.2, 0.07), seg=10, rings=6)
-    sph("BecBas", o, (0, -0.28, 0.67), 1, (0.07, 0.18, 0.05), seg=10, rings=6)
-    sph("BecPointe", bk, (0, -0.44, 0.71), 0.04, (1, 1, 0.8), seg=6, rings=4)
+@animal
+def animal_toucan():                # 1E1E1E (30,30,30)
+    n, o, wh, bk, rd = "1E1E1E", "F59A23", "F4F0E6", "111111", "D73A2E"
+    blk("Corps", n, (0, 0.06, 0.56), (0.46, 0.5, 0.66), bevel=0.35)
+    blk("Poitrine", wh, (0, -0.16, 0.7), (0.32, 0.14, 0.3), bevel=0.3)
+    blk("Tete", n, (0, -0.1, 1.0), (0.4, 0.4, 0.36), bevel=0.4)
+    blk("BecHaut", o, (0, -0.52, 1.0), (0.18, 0.56, 0.18), (0.08, 0, 0), bevel=0.3)
+    blk("BecBas", "E87A1E", (0, -0.5, 0.88), (0.15, 0.5, 0.1), (-0.04, 0, 0), bevel=0.3)
+    blk("BecPointe", bk, (0, -0.8, 0.97), (0.13, 0.08, 0.14), bevel=0.3)
+    blk("BecBase", "F2D030", (0, -0.26, 1.0), (0.2, 0.06, 0.2), bevel=0.3)
+    blk("Croupion", rd, (0, 0.34, 0.3), (0.16, 0.1, 0.1), bevel=0.3)
     for k in (-1, 1):
-        sph("Oeil", "111111", (k * 0.1, -0.2, 0.74), 0.028, (1, 0.8, 1), seg=6, rings=4)
-        sph("Aile" + G(k), n, (k * 0.2, 0.05, 0.45), 1, (0.05, 0.14, 0.2), seg=10, rings=6)
-        leg("Patte" + G(k), bk, k * 0.06, -0.02, 0.2, 0.012, 0.014, None)
-    bar("Queue", n, (0, 0.2, 0.3), (0, 0.5, -0.6), 0.3, 0.07, 0.045)
-reg(v1_toucan)
+        blk("Aile" + G(k), n, (k * 0.27, 0.12, 0.6), (0.09, 0.42, 0.5), (0.1, 0, k * 0.08), bevel=0.3)
+        blk("Patte" + G(k), "5A7AA0", (k * 0.1, 0.0, 0.12), (0.06, 0.06, 0.24), bevel=0.2)
+        blk("Pied" + G(k), "5A7AA0", (k * 0.1, -0.06, 0.02), (0.14, 0.2, 0.04), bevel=0.2)
+    eyes_side(0, -0.22, 1.05, 0.2, s=0.12, mood="happy", white="FFFFFF")
+    blk("Queue", n, (0, 0.4, 0.26), (0.2, 0.12, 0.6), (-0.5, 0, 0), bevel=0.3)
 
-# ---------- Anaconda : serpent long et lisse, tache sombres, tete large ----------
-def v1_anaconda():
-    c, sp, t = "4E7A3A", "2B4A22", "C7B77A"
-    pts = [(0.0, -0.9, 0.12), (0.0, -0.5, 0.14), (0.0, 0.0, 0.14), (0.0, 0.5, 0.12), (0.0, 0.95, 0.07)]
-    prev = None
+@animal
+def animal_anaconda():              # 466E32 (70,110,50)
+    c, sp, bl, t = "466E32", "27401C", "C7D08A", "E0D060"
+    # serpent en S bas, tete dressee en avant (hauteur 1 = sommet de la tete)
+    pts = [(-0.55, 1.9, 0.16), (-0.5, 1.4, 0.18), (-0.1, 0.9, 0.2), (0.35, 0.45, 0.2), (0.3, 0.0, 0.2), (-0.1, -0.35, 0.22), (-0.15, -0.65, 0.35), (-0.05, -0.85, 0.6)]
+    rr = [0.08, 0.18, 0.24, 0.26, 0.26, 0.25, 0.22, 0.2]
     for i in range(len(pts) - 1):
-        a, b = pts[i], pts[i + 1]
-        bar("Corps%d" % i, c, a, (b[0] - a[0], b[1] - a[1], b[2] - a[2]), 0.5, a[2], b[2])
-    for i, (y, z) in enumerate(((-0.6, 0.08), (-0.2, 0.09), (0.2, 0.09), (0.6, 0.07))):
-        for k in (-1, 1):
-            sph("Tache%d" % i, sp, (k * 0.1, y, z), 1, (0.05, 0.08, 0.06), seg=8, rings=5)
-    sph("Tete", c, (0, -1.0, 0.14), 1, (0.18, 0.2, 0.14), seg=14, rings=8)
-    sph("Museau", c, (0, -1.13, 0.12), 1, (0.12, 0.14, 0.1), seg=10, rings=6)
-    for k in (-1, 1):
-        sph("Oeil", t, (k * 0.13, -1.0, 0.2), 0.03, (1, 1, 1), seg=6, rings=4)
-        sph("OeilPupille", "111111", (k * 0.135, -1.02, 0.2), 0.012, (0.5, 1, 1), seg=6, rings=4)
-reg(v1_anaconda)
+        prism("Corps%d" % i, c, pts[i], pts[i + 1], rr[i], rr[i + 1], 8)
+        sph("Joint%d" % i, c, pts[i + 1], rr[i + 1], seg=8, rings=5)
+    for i, j in enumerate((2, 3, 4, 5)):
+        p = pts[j]; sph("Tache%d" % i, sp, (p[0], p[1], p[2] + rr[j] * 0.85), 0.11, (1.0, 1.0, 0.5))
+    sph("Ventre", bl, (0.3, 0.1, 0.06), 0.12, (1.2, 2.6, 0.4))
+    h = pts[-1]
+    blk("Tete", c, (h[0], h[1] - 0.1, 0.84), (0.56, 0.6, 0.38), bevel=0.4)
+    blk("Museau", c, (h[0], h[1] - 0.5, 0.78), (0.4, 0.34, 0.26), bevel=0.4)
+    blk("Langue", "D73A2E", (h[0], h[1] - 0.76, 0.76), (0.05, 0.2, 0.02), bevel=0.2)
+    eyes(h[0], h[1] - 0.1, 0.86, 0.28, 0.3, 0.19, s=0.1, mood="sly", side=0.72, up=0.45, white=t, pupil="111111")
+    for k in (-1, 1): blk("Joue" + G(k), sp, (h[0] + k * 0.29, h[1] - 0.1, 0.8), (0.04, 0.4, 0.14), bevel=0.3)
 
-json.dump(M, open(os.path.join(OUT, "manifest_jungle_v1.json"), "w"), indent=1)
-print(json.dumps(M))
+finish("manifest_jungle_v1")
