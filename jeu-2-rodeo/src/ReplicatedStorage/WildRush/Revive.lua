@@ -1,8 +1,8 @@
 -- Revive : regles pures de la resurrection. Un credit = un reçu confirme (jamais accorde par le client).
--- Une exploration peut utiliser au plus LIMIT credits. Un credit consomme n'est jamais rendu.
+-- Pas de limite par exploration : chaque defaite peut etre rachetee (un credit = un recu Robux). Un credit consomme n'est jamais rendu.
 local Revive = {}
 
-Revive.LIMIT_PER_RUN = 1
+Revive.LIMIT_PER_RUN = math.huge
 
 -- Peut-on ressusciter dans cette exploration ? data.Revives = credits confirmes disponibles, usedThisRun = deja utilises.
 function Revive.canUse(data, usedThisRun: number): boolean

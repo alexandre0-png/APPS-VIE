@@ -196,6 +196,66 @@ local bossButton = createButton(
 	UDim2.new(0.3, 0, 0.08, 0),
 	Color3.fromRGB(90, 90, 90)
 )
+-- OFFRE DE REVIVE (produit Robux) : apparait a chaque defaite, sans limite ; l'achat est valide par le serveur (recu).
+local reviveFrame = Instance.new("Frame")
+reviveFrame.Name = "ReviveOffer"
+reviveFrame.Position = UDim2.new(0.3, 0, 0.28, 0)
+reviveFrame.Size = UDim2.new(0.4, 0, 0.36, 0)
+reviveFrame.BackgroundColor3 = rgb(Theme.Palette.Outline)
+reviveFrame.BackgroundTransparency = 0.1
+reviveFrame.Visible = false
+reviveFrame.ZIndex = 20
+reviveFrame.Parent = gui
+round(reviveFrame, 16)
+local reviveTitle = createLabel("ReviveTitle", "PERDU !", UDim2.new(0.05, 0, 0.05, 0), UDim2.new(0.9, 0, 0.28, 0))
+local reviveBuy = createButton("ReviveBuy", "REVIVRE", UDim2.new(0.05, 0, 0.38, 0), UDim2.new(0.9, 0, 0.32, 0))
+local reviveSkip = createButton(
+	"ReviveSkip",
+	"NON MERCI",
+	UDim2.new(0.25, 0, 0.76, 0),
+	UDim2.new(0.5, 0, 0.18, 0),
+	Color3.fromRGB(90, 90, 90)
+)
+for _, obj in ipairs({ reviveTitle, reviveBuy, reviveSkip }) do
+	obj.Parent = reviveFrame
+	obj.ZIndex = 21
+end
+local reviveProductId, reviveToken = nil, 0
+
+local function hideReviveOffer()
+	reviveToken += 1
+	reviveFrame.Visible = false
+end
+
+local function showReviveOffer(info)
+	reviveProductId = info.ProductId
+	reviveBuy.Text = info.Price and string.format("REVIVRE : %d R$", info.Price) or "REVIVRE"
+	reviveFrame.Visible = true
+	reviveToken += 1
+	local token = reviveToken
+	local deadline = os.clock() + (info.Seconds or 15)
+	task.spawn(function()
+		while reviveToken == token and reviveFrame.Visible do
+			local left = math.max(0, math.ceil(deadline - os.clock()))
+			reviveTitle.Text = string.format("PERDU ! (%d)", left)
+			if left <= 0 then
+				break
+			end
+			task.wait(0.25)
+		end
+	end)
+end
+
+reviveBuy.Activated:Connect(function()
+	if reviveProductId then
+		game:GetService("MarketplaceService"):PromptProductPurchase(game:GetService("Players").LocalPlayer, reviveProductId)
+	end
+end)
+reviveSkip.Activated:Connect(function()
+	hideReviveOffer()
+	RunRemote:FireServer("DeclineRevive")
+end)
+
 local leftButton =
 	createButton("Left", "◀", UDim2.new(0.03, 0, 0.74, 0), UDim2.new(0.15, 0, 0.18, 0), rgb(Theme.Button.Blue))
 local rightButton =
@@ -1471,7 +1531,10 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		end
 	elseif action == "Message" then
 		messageLabel.Text = tostring(data)
+	elseif action == "ReviveOffer" then
+		showReviveOffer(data)
 	elseif action == "Revived" then
+		hideReviveOffer()
 		playSound("Capture")
 		messageLabel.Text = "RÉAPPARITION ! (" .. tostring(data.Remaining or 0) .. " restante(s))"
 	elseif action == "TrackZone" then
@@ -1551,6 +1614,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			end
 		end
 	elseif action == "RunEnded" then
+		hideReviveOffer()
 		onRunEnded(data)
 	end
 end)

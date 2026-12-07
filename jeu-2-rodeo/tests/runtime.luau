@@ -1611,6 +1611,9 @@ do
 	if missedAt and endedAt then
 		check("chute : l'ecran de fin arrive apres la chute (" .. string.format("%.2f", endedAt - missedAt) .. " s)", endedAt - missedAt >= GameConfigModule.Flight.FallTime - 0.1)
 		check("chute : raison de fin = Missed", events(hal, "RunEnded")[1][3].Reason == "Missed")
+		local offers = events(hal, "ReviveOffer")
+		check("revive : offre d'achat envoyee a la defaite (produit Revive)", #offers == 1 and offers[1][3].ProductId == 3740428299)
+		check("revive : la fin de course attend la fin de l'offre (15 s)", endedAt - missedAt >= 14)
 	else
 		print("  chute : pas de lasso rate observe (course terminee autrement) : controle ignore")
 	end

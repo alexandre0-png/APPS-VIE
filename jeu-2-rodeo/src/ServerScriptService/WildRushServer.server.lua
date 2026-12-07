@@ -748,6 +748,8 @@ end)
 -- Reapparition en course : recul de REVIVE_BACK studs sur la piste, obstacles detruits et animaux sauvages remis
 -- a leur position de segment. Rien n'est retire au joueur (ni pieces, ni captures). Une seule par credit.
 local REVIVE_BACK = 25
+local REVIVE_CLEAR_MARGIN = 12 -- marge libre autour du point de reapparition
+local REVIVE_OFFER_SECONDS = 15 -- duree de l'offre d'achat apres une defaite
 local function reviveRun(run, data)
 	Revive.consume(data, run.ReviveUsed or 0)
 	run.ReviveUsed = (run.ReviveUsed or 0) + 1
@@ -763,6 +765,10 @@ local function reviveRun(run, data)
 	for _, seg in ipairs(run.Track:LiveSegments()) do
 		for _, o in ipairs(seg.Obstacles) do
 			run.Track:RestoreObstacle(o)
+			-- zone de reapparition libre : un obstacle deja franchi dans les 25 studs de recul tuerait a nouveau le joueur
+			if math.abs(o.Z - run.Z) < (o.D or 4) / 2 + REVIVE_CLEAR_MARGIN then
+				run.Track:HideObstacle(o)
+			end
 		end
 		for _, a in ipairs(seg.Animals) do
 			run.Track:ResetWildAnimal(a)
@@ -772,16 +778,53 @@ local function reviveRun(run, data)
 	UpdateRemote:FireClient(run.Player, "Revived", { Remaining = data.Revives or 0 })
 end
 
-local function endRun(run, reason)
+-- Offre de revive en Robux apres une defaite : la course est figee jusqu'a l'achat, au refus ou a la fin du delai.
+-- Retourne false si le produit n'est pas disponible (boutique fermee ou produit non branche).
+local function offerRevive(run, reason)
+	local product
+	for _, p in ipairs(ShopCatalog.Products) do
+		if p.Key == "Revive" then
+			product = p
+		end
+	end
+	if not (ShopCatalog.ForSale and product and product.Id) then
+		return false
+	end
+	cancelFlight(run)
+	setLassoPose(run, false)
+	run.Fall = nil
+	run.Dir = 0
+	run.PendingRevive = { Reason = reason, Deadline = os.clock() + REVIVE_OFFER_SECONDS }
+	UpdateRemote:FireClient(run.Player, "ReviveOffer", {
+		Seconds = REVIVE_OFFER_SECONDS,
+		ProductId = product.Id,
+		Price = product.PriceHint,
+	})
+	return true
+end
+
+-- declined : l'offre est refusee ou expiree, la course se termine sans nouvelle offre.
+local function endRun(run, reason, declined)
 	if not run.Active then
 		return
 	end
 	local deadReason = reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed"
+	if run.PendingRevive then
+		if deadReason and not declined then
+			return -- offre deja affichee
+		end
+		run.PendingRevive = nil
+	end
 	local reviveData = DataService.data(run.Player)
 	-- la defaite contre le boss ne consomme pas de credit (l'etat « lost » du combat n'est pas remis a zero)
-	if deadReason and reason ~= "Boss" and reviveData and Revive.canUse(reviveData, run.ReviveUsed or 0) then
-		reviveRun(run, reviveData)
-		return
+	if deadReason and reason ~= "Boss" and not declined then
+		if reviveData and Revive.canUse(reviveData, run.ReviveUsed or 0) then
+			reviveRun(run, reviveData)
+			return
+		end
+		if offerRevive(run, reason) then
+			return
+		end
 	end
 	run.Active = false
 	cancelFlight(run)
@@ -1241,7 +1284,13 @@ end
 RunService.Heartbeat:Connect(function(deltaTime)
 	local dt = math.min(deltaTime, GameConfig.MaxStep)
 	for _, run in pairs(runs) do
-		if run.Active and not run.Stepping then
+		if run.Active and run.PendingRevive then
+			if os.clock() >= run.PendingRevive.Deadline then
+				local reason = run.PendingRevive.Reason
+				run.PendingRevive = nil
+				endRun(run, reason, true) -- delai ecoule : la defaite est confirmee
+			end
+		elseif run.Active and not run.Stepping then
 			run.Stepping = true -- un chargement d'asset (yield) ne doit pas relancer stepRun sur la meme course
 			local ok, err = pcall(stepRun, run, dt)
 			run.Stepping = false
@@ -1298,7 +1347,8 @@ local function startRun(player, mode)
 	cancelFlight(run)
 	run.Fall = nil
 	run.Held = false
-	run.ReviveUsed = 0 -- la limite d'un revive est PAR COURSE
+	run.ReviveUsed = 0
+	run.PendingRevive = nil
 	run.LastLand = -math.huge
 	run.Zone = Segments.zoneAt(0, run.Cfg)
 	run.HudT = 0
@@ -1328,6 +1378,15 @@ local function startRun(player, mode)
 end
 
 RunRemote.OnServerEvent:Connect(function(player, mode)
+	if mode == "DeclineRevive" then
+		local run = runs[player]
+		if run and run.Active and run.PendingRevive then
+			local reason = run.PendingRevive.Reason
+			run.PendingRevive = nil
+			endRun(run, reason, true)
+		end
+		return
+	end
 	startRun(player, mode == "Boss" and "Boss" or nil)
 end)
 
@@ -1536,6 +1595,11 @@ do
 				local buyer = Players:GetPlayerByUserId(receipt.PlayerId)
 				if buyer then
 					Progress.push(buyer) -- possession affichee dans la boutique des l'achat
+					local buyerRun, buyerData = runs[buyer], DataService.data(buyer)
+					if buyerRun and buyerRun.Active and buyerRun.PendingRevive and buyerData and Revive.canUse(buyerData, 0) then
+						buyerRun.PendingRevive = nil
+						reviveRun(buyerRun, buyerData) -- achat pendant l'offre : reapparition immediate
+					end
 				end
 				return Enum.ProductPurchaseDecision.PurchaseGranted
 			end
