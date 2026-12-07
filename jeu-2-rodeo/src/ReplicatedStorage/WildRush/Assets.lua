@@ -58,10 +58,47 @@ Assets.Animals = {
 	Leopard = 75188764422265,
 	Hyena = 111730150294349,
 	Cheetah = 112290992955780,
+	-- Jungle, Desert, Canyon violet et Neige : modeles v1 style voxel approuves (note Assets-crees.md, 2026-12-07).
+	-- Les cles sont les Id du Dex (Hippo = Hippopotame).
+	Hippo = 120167606261918,
+	Jaguar = 75397904212601,
+	Parrot = 125563956562713,
+	Boar = 120678990911284,
+	Toucan = 117043508542908,
+	Anaconda = 95730770459269,
+	Fennec = 133182900541777,
+	Jackal = 112321063650811,
+	Falcon = 121802362636103,
+	Oryx = 111174958200240,
+	Puma = 82281703840955,
+	Bat = 79707853704276,
+	Monitor = 138586072988541,
+	SnowPanther = 126449909101965,
+	Mouflon = 99626585355652,
+	Marmot = 138146680210782,
+	Ptarmigan = 89284005527026,
 }
 -- Hauteur visee (studs) des modeles approuves a l'echelle de jeu (modeles normalises a 1 au depart).
+-- Hauteur = RideHeight x 1.14 (rapport du Lion : 5.6 -> 6.4). Anaconda et Varan sont plus longs que hauts : hauteur plus basse.
 Assets.AnimalHeight = {
 	Lion = 6.4,
+	Hippo = 5.7,
+	Jaguar = 5.7,
+	Parrot = 4.3,
+	Boar = 3.6,
+	Toucan = 4.1,
+	Anaconda = 2.3,
+	Fennec = 3.4,
+	Jackal = 3.6,
+	Falcon = 4.1,
+	Oryx = 5.5,
+	Puma = 5.2,
+	Bat = 3.9,
+	Monitor = 2.4,
+	SnowPanther = 5.5,
+	Mouflon = 4.1,
+	Marmot = 2.7,
+	Ptarmigan = 3.4,
 }
 
 return Assets

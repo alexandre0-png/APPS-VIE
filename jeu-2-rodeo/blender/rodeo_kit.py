@@ -86,7 +86,7 @@ def eyes_side(cx, cy, cz, hx, s=0.05, mood="calm", white="FFFFFF", pupil="1A1A1A
     for k in (-1, 1):
         x = cx + k * hx
         blk("Oeil" + G(k), white, (x, cy, cz), (s * 0.55, s * 1.05, s * 1.05), bevel=0.25)
-        blk("Pupille" + G(k), pupil, (x + k * s * 0.1, cy - s * 0.2, cz), (s * 0.3, s * 0.6, s * 0.7), bevel=0.2)
+        blk("Pupille" + G(k), pupil, (x + k * s * 0.34, cy - s * 0.2, cz), (s * 0.3, s * 0.6, s * 0.7), bevel=0.2)
         tilt = {"calm": 0.0, "angry": 0.5, "happy": -0.25, "sad": -0.5, "sly": 0.3}[mood]
         blk("Sourcil" + G(k), brow, (x + k * s * 0.05, cy - s * 0.1, cz + s * 0.85), (s * 0.4, s * 1.5, s * 0.36), (tilt * 0.9, 0, 0), bevel=0.3)
 
@@ -169,3 +169,16 @@ def finish(manifest):
         except Exception: old = {}
     old.update(M); json.dump(old, open(p, "w"), indent=1)
     print(json.dumps({k: (v["parts"], v["tris"], v["min"], v["max"]) for k, v in M.items()}))
+
+def chain(name, hexc, pts, r0, r1, v=6, joints=True, hexc_tip=None):
+    """Chaine de troncs coniques raccordes par de petites spheres (queues, cornes, cous). Rayon r0 -> r1 le long de la chaine."""
+    n = len(pts) - 1
+    for i in range(n):
+        ra = r0 + (r1 - r0) * i / n; rb = r0 + (r1 - r0) * (i + 1) / n
+        prism(name, hexc_tip if (hexc_tip and i == n - 1) else hexc, pts[i], pts[i + 1], ra, rb, v)
+        if joints and i < n - 1: sph(name + "J", hexc, pts[i + 1], rb * 1.02, seg=6, rings=4)
+
+def quad_legs(c, xs, yf, yb, ztop, w, d=None, foot=None, fh=0.05, ztop_back=None):
+    for k in (-1, 1):
+        leg("PatteAv" + G(k), c, k * xs, yf, ztop, w, d, foot, fh)
+        leg("PatteAr" + G(k), c, k * xs, yb, ztop_back or ztop, w * 1.05, d, foot, fh)

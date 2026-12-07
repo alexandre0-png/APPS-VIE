@@ -1,0 +1,87 @@
+{
+ "animal_hippopotamus": {
+  "assetId": "120167606261918",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_anaconda": {
+  "assetId": "95730770459269",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_bat": {
+  "assetId": "79707853704276",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_boar": {
+  "assetId": "120678990911284",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_falcon": {
+  "assetId": "121802362636103",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_fennec": {
+  "assetId": "133182900541777",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_jackal": {
+  "assetId": "112321063650811",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_jaguar": {
+  "assetId": "75397904212601",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_marmot": {
+  "assetId": "138146680210782",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_monitor": {
+  "assetId": "138586072988541",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_mouflon": {
+  "assetId": "99626585355652",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_oryx": {
+  "assetId": "111174958200240",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_parrot": {
+  "assetId": "125563956562713",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_ptarmigan": {
+  "assetId": "89284005527026",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_snowpanther": {
+  "assetId": "126449909101965",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_puma": {
+  "assetId": "82281703840955",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_toucan": {
+  "assetId": "117043508542908",
+  "moderation": "Approved",
+  "error": null
+ }
+}
