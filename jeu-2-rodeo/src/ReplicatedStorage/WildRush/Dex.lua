@@ -5,7 +5,7 @@
 -- Regles : une espece = une ile ; une variante ne change jamais son espece ; une creature speciale n'est pas une espece.
 local Dex = {}
 
-Dex.IslandOrder = { "Savanna", "Jungle", "Glacier", "Outback", "Polar", "Jurassic", "Fantasy", "Ocean" }
+Dex.IslandOrder = { "Savanna", "Jungle", "Glacier", "Outback", "Polar", "Jurassic", "Fantasy", "Ocean", "Olympus", "Garden", "GreatWall" }
 Dex.Islands = {
 	Savanna = { Name = "Savane africaine" },
 	Jungle = { Name = "Jungle tropicale" },
@@ -15,6 +15,9 @@ Dex.Islands = {
 	Jurassic = { Name = "Monde jurassique" },
 	Fantasy = { Name = "Royaume fantastique" },
 	Ocean = { Name = "Océan mystérieux" },
+	Olympus = { Name = "Olympe" },
+	Garden = { Name = "Jardin" },
+	GreatWall = { Name = "Grande Muraille" },
 }
 
 -- Especes de base : 7 a 10 par ile (catalogue V5, 75 au total).
@@ -96,8 +99,6 @@ Dex.Species = {
 	{ Id = "CelestialWolf", Name = "Loup céleste", Island = "Fantasy" },
 	{ Id = "EnchantedFox", Name = "Renard enchanté", Island = "Fantasy" },
 	{ Id = "WingedSerpent", Name = "Serpent ailé", Island = "Fantasy" },
-	{ Id = "Minotaur", Name = "Minotaure", Island = "Fantasy" },
-	{ Id = "Hydra", Name = "Hydre", Island = "Fantasy" },
 	-- Océan mystérieux (10)
 	{ Id = "WhiteShark", Name = "Requin blanc", Island = "Ocean" },
 	{ Id = "Hammerhead", Name = "Requin-marteau", Island = "Ocean" },
@@ -113,6 +114,26 @@ Dex.Species = {
 	{ Id = "Trout", Name = "Truite", Island = "Ocean" },
 	{ Id = "Swordfish", Name = "Espadon", Island = "Ocean" },
 	{ Id = "Eel", Name = "Anguille", Island = "Ocean" },
+	{ Id = "Deer", Name = "Biche", Island = "Olympus" },
+	{ Id = "Tortoise", Name = "Tortue", Island = "Olympus" },
+	{ Id = "Minotaur", Name = "Minotaure", Island = "Olympus" },
+	{ Id = "Hydra", Name = "Hydre", Island = "Olympus" },
+	{ Id = "Ant", Name = "Fourmi", Island = "Garden" },
+	{ Id = "Grasshopper", Name = "Sauterelle", Island = "Garden" },
+	{ Id = "Spider", Name = "Araignée", Island = "Garden" },
+	{ Id = "Woodlouse", Name = "Cloporte", Island = "Garden" },
+	{ Id = "Dragonfly", Name = "Libellule", Island = "Garden" },
+	{ Id = "Beetle", Name = "Scarabée", Island = "Garden" },
+	{ Id = "Centipede", Name = "Mille-pattes", Island = "Garden" },
+	{ Id = "Butterfly", Name = "Papillon", Island = "Garden" },
+	{ Id = "Horse", Name = "Cheval", Island = "GreatWall" },
+	{ Id = "Monkey", Name = "Singe", Island = "GreatWall" },
+	{ Id = "ChineseDragon", Name = "Dragon chinois", Island = "GreatWall" },
+	{ Id = "Panda", Name = "Panda", Island = "GreatWall" },
+	{ Id = "Crane", Name = "Grue", Island = "GreatWall" },
+	{ Id = "Pangolin", Name = "Pangolin", Island = "GreatWall" },
+	{ Id = "Rooster", Name = "Coq", Island = "GreatWall" },
+	{ Id = "Kirin", Name = "Kirin", Island = "GreatWall" },
 }
 
 -- Creatures speciales : hors catalogue d'especes, sans variantes. Type distinct de l'espece et de la variante.
