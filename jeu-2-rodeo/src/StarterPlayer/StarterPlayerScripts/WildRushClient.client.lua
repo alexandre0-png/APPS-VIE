@@ -43,6 +43,7 @@ local JumpRemote = Remotes:WaitForChild("Jump")
 local TameRemote = Remotes:WaitForChild("Tame")
 local UpdateRemote = Remotes:WaitForChild("Update")
 local RunRemote = Remotes:WaitForChild("Run")
+local GuideRemote = Remotes:WaitForChild("Guide")
 local ZooUpgradeRemote = Remotes:WaitForChild("ZooUpgrade")
 local ZooCollectRemote = Remotes:WaitForChild("ZooCollect")
 local MissionClaimRemote = Remotes:WaitForChild("MissionClaim")
@@ -998,6 +999,7 @@ local function guideEvent(eventId)
 	local updated, finishedStep = Guide.complete(guideDone, eventId)
 	guideDone = updated
 	if finishedStep then
+		GuideRemote:FireServer(eventId)
 		local nextStep = Guide.nextStep(guideDone)
 		messageLabel.Text = nextStep and ("GUIDE : " .. nextStep.Text) or "GUIDE : bien joué, tu connais les bases."
 	end
@@ -1308,6 +1310,11 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			or ("BIENVENUE ! RECORD : " .. tostring(data.Best or 0))
 	elseif action == "Progress" then
 		lastProgress = data
+		if type(data.GuideDone) == "table" then
+			for _, id in ipairs(data.GuideDone) do
+				guideDone[id] = true
+			end
+		end
 		setCoins(data.Coins)
 		gemsLabel.Text = "GEMMES : " .. tostring(data.Gems or 0)
 		if data.BossUnlocked then
