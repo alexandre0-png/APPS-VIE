@@ -4,6 +4,9 @@
 
 local Flight = {}
 
+Flight.RANGE_MULT_MAX = 1.5 -- bornes des multiplicateurs d'avantages d'habitat (HabitatPerks.LIMITS)
+Flight.DISTANCE_MULT_MAX = 1.5
+
 local function clamp(v: number, lo: number, hi: number): number
 	return math.max(lo, math.min(hi, v))
 end
@@ -67,13 +70,19 @@ function Flight.pullPosition(
 end
 
 -- Cible la plus proche dans le cercle (centre = joueur), animaux non pris uniquement. specs : { X, Z, Taken, ... }.
-function Flight.pickTarget(px: number, pz: number, specs, radius: number)
+-- mults (optionnel) : { [espece] = multiplicateur de portee [1, RANGE_MULT_MAX] } (avantage d'habitat : lasso agrandi pour une espece).
+function Flight.pickTarget(px: number, pz: number, specs, radius: number, mults)
 	local best, bestDist = nil, math.huge
 	for _, spec in ipairs(specs) do
 		if not spec.Taken then
 			local dx, dz = spec.X - px, spec.Z - pz
 			local d = math.sqrt(dx * dx + dz * dz)
-			if d <= radius and d < bestDist then
+			local reach = radius
+			local m = mults and mults[spec.Name]
+			if finite(m) then
+				reach = radius * clamp(m, 1, Flight.RANGE_MULT_MAX)
+			end
+			if d <= reach and d < bestDist then
 				best, bestDist = spec, d
 			end
 		end
@@ -93,12 +102,19 @@ function Flight.inCircle(px: number, pz: number, specs, radius: number)
 end
 
 -- Etat initial. start = { X, Z, Y (hauteur du cavalier sur sa monture), Speed, LateralVel, Distance }.
-function Flight.new(start, cfg)
+-- opts (optionnel, avantages d'habitat) : { DistanceMult (saut plus loin), RangeMult (cercle de lasso plus grand) }, bornes a 1.5 ;
+-- sans opts, l'etat est identique a l'ancien.
+function Flight.new(start, cfg, opts)
 	local speed = finite(start.Speed) and math.max(start.Speed, 0) or 0
+	local distMult, rangeMult = 1, 1
+	if type(opts) == "table" then
+		distMult = finite(opts.DistanceMult) and clamp(opts.DistanceMult, 1, Flight.DISTANCE_MULT_MAX) or 1
+		rangeMult = finite(opts.RangeMult) and clamp(opts.RangeMult, 1, Flight.RANGE_MULT_MAX) or 1
+	end
 	return {
 		Phase = "air",
 		T = 0,
-		Duration = Flight.airTime(speed, cfg),
+		Duration = Flight.airTime(speed, cfg) * distMult,
 		Peak = Flight.peak(speed, cfg),
 		Speed = speed,
 		X = start.X,
@@ -106,7 +122,7 @@ function Flight.new(start, cfg)
 		BaseY = start.Y,
 		Y = start.Y,
 		Height = 0, -- hauteur au-dessus du sol/selle (collisions)
-		Radius = Flight.radius(start.Distance or 0, cfg),
+		Radius = Flight.radius(start.Distance or 0, cfg) * rangeMult,
 		HoldTarget = nil,
 		HoldT = 0,
 		HoldNeeded = 0,
@@ -144,7 +160,7 @@ function Flight.step(state, dt: number, ctx, cfg)
 		local window = state.T >= f.LassoDelay and state.T <= state.Duration + f.Grace - f.LandingGuard
 		local candidate = nil
 		if window then
-			candidate = Flight.pickTarget(state.X, state.Z, ctx.Specs, state.Radius)
+			candidate = Flight.pickTarget(state.X, state.Z, ctx.Specs, state.Radius, ctx.RadiusMults)
 		end
 		if candidate ~= state.Candidate then
 			state.Candidate = candidate

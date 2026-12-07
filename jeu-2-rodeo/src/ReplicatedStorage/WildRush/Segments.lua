@@ -204,6 +204,7 @@ function Generator:Next()
 			LaneCount = cfg.LaneCount,
 			MinCount = index == 0 and 1 or 0, -- depart : un animal a apprivoiser devant le joueur
 			WeightMultipliers = self.weights,
+			MaxWeight = 3, -- zoo x avantages d'habitat (PerkRuntime.MAX_WEIGHT) ; sans bonus, aucun effet
 		}))
 	do
 		table.insert(seg.Animals, {

@@ -19,6 +19,7 @@ local SaveRetry = require(WildRush:WaitForChild("SaveRetry"))
 local ZooState = require(WildRush:WaitForChild("ZooState"))
 local ZooData = require(WildRush:WaitForChild("ZooData"))
 local Habitats = require(WildRush:WaitForChild("Habitats"))
+local PerkRuntime = require(WildRush:WaitForChild("PerkRuntime"))
 local Layout = require(WildRush:WaitForChild("ZooLayout"))
 local Visitors = require(WildRush:WaitForChild("Visitors"))
 local ZooActions = require(WildRush:WaitForChild("ZooActions"))
@@ -307,21 +308,24 @@ function ZooService.onCapture(player, species)
 	end
 end
 
--- Multiplicateurs d'apparition par espece (bonus de rarete des habitats, plafonne). nil si aucun bonus.
-function ZooService.spawnWeights(player)
+-- Avantages d'habitat de la course (PerkRuntime.fromState) : relus de l'etat serveur du zoo a chaque depart de course.
+-- Table vide si le zoo n'est pas pret (chargement, echec) : la course se joue alors sans avantage.
+function ZooService.runPerks(player)
+	local rec = records[player]
+	if not rec or (rec.Failed or rec.Loading) then
+		return {}
+	end
+	return PerkRuntime.fromState(rec.State)
+end
+
+-- Multiplicateurs d'apparition par espece : bonus de rarete des habitats x SpawnMult de l'habitat (PerkRuntime), borne a 3.
+-- perks (optionnel) : resultat de runPerks deja calcule. nil si aucun bonus.
+function ZooService.spawnWeights(player, perks)
 	local rec = records[player]
 	if not rec or (rec.Failed or rec.Loading) then
 		return nil
 	end
-	local out, any = {}, false
-	for _, sp in ipairs(ZooData.Species) do
-		local m = Habitats.spawnWeightMultiplier(rec.State, sp.Id)
-		if m > 1 then
-			out[sp.Id] = m
-			any = true
-		end
-	end
-	return any and out or nil
+	return PerkRuntime.spawnWeights(rec.State, perks or PerkRuntime.fromState(rec.State))
 end
 
 -- Demande du client : { action = "...", ... }. Seuls les identifiants et cases sont lus.

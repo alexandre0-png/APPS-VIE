@@ -10,6 +10,7 @@ local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Segments = require(WildRush:WaitForChild("Segments"))
 local Variants = require(WildRush:WaitForChild("Variants"))
+local PerkRuntime = require(WildRush:WaitForChild("PerkRuntime"))
 local Assets = require(WildRush:WaitForChild("Assets"))
 local Behaviour = require(WildRush:WaitForChild("Behaviour"))
 local AssetLoader = require(script.Parent:WaitForChild("AssetLoader"))
@@ -174,7 +175,14 @@ local function addAnimal(self, slot, seg, a, i)
 	a.Slot = slot
 	local progress = Variants.progress(-seg.StartZ, self.Best, GameConfig)
 	local variant = a.Variant
-		or Variants.pick(a.Name, Variants.roll(self.Seed, seg.Index, i), progress, self.Owned, GameConfig)
+		or Variants.pick(
+			a.Name,
+			Variants.roll(self.Seed, seg.Index, i),
+			progress,
+			self.Owned,
+			GameConfig,
+			self.VariantPerks and self.VariantPerks[a.Name] or nil -- avantage d'habitat (RareMult, variante rare en plus)
+		)
 	a.Variant = variant
 	a.Index = seg.Index * 100 + i -- identifiant stable de l'animal dans la partie (graine de comportement)
 	local key = variant.Id .. ":" .. i
@@ -295,7 +303,13 @@ function Track:PlaceReinforcement(name, x, z)
 	return nil
 end
 
-function Track:SetContext(ownedList, best)
+-- perks (optionnel) : avantages d'habitat du joueur { [espece] = effets } (PerkRuntime.fromState) ; seuls RareMult et
+-- ExtraRareVariantId changent le tirage des variantes ; sans perks, tirage identique a l'ancien.
+function Track:SetContext(ownedList, best, perks)
+	self.VariantPerks = {}
+	for id, perk in pairs(perks or {}) do
+		self.VariantPerks[id] = PerkRuntime.variantPerk(perk)
+	end
 	local owned = {}
 	for _, id in ipairs(ownedList or {}) do
 		owned[id] = true

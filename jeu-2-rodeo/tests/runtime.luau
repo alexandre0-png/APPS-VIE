@@ -2627,6 +2627,150 @@ check(
 	end)()
 )
 
+-- SCENARIO 6i : avantages d'habitat en course (PerkRuntime) : etat du zoo serveur -> frequence, colere, charge --------------
+
+do
+	local ZOO_STORE = "WildRush_Zoo_V1"
+	local PROFILE_STORE = "WildRush_PlayerData_V2"
+	dsData[ZOO_STORE] = dsData[ZOO_STORE] or {}
+	dsData[PROFILE_STORE] = dsData[PROFILE_STORE] or {}
+	local function seed(userId, habitats)
+		dsData[PROFILE_STORE]["Player_" .. userId] = {
+			Version = 2,
+			Coins = 100,
+			Discovered = { "Buffalo" },
+			BestDistance = 0,
+			ZoneUnlocked = { "Savanna" },
+			Variants = { "Buffalo_Base" },
+			HubZones = { "Savanna" },
+		}
+		dsData[ZOO_STORE]["Zoo_" .. userId] = {
+			version = 1,
+			habitats = habitats,
+			inventory = {},
+			cash = 0,
+			lastTick = 1700000000 + math.floor(now),
+			ticket = 0,
+		}
+	end
+	-- A : habitat Buffle niveau 9 (colere +3 s, aimant, charge, variante rare) et Elephant niveau 1 (frequence x2).
+	-- B : aucun habitat sauvegarde (le zoo ajoute seulement celui du Buffle decouvert, niveau 1).
+	seed(9981, {
+		Buffalo = { level = 9, decor = {}, style = "safari" },
+		Elephant = { level = 1, decor = {}, style = "safari" },
+	})
+	seed(9982, {})
+	local pA = join(9981, "PerkA")
+	local pB = join(9982, "PerkB")
+	advance(2)
+	local ZooServiceModule = fakeRequire(ServerScriptService:FindFirstChild("Services"):FindFirstChild("ZooService"))
+	local SegmentsModule = fakeRequire(WildRushFolder:FindFirstChild("Segments"))
+	local AnimalsCfg = fakeRequire(WildRushFolder:FindFirstChild("AnimalConfig")).Animals
+	local perksA, perksB = ZooServiceModule.runPerks(pA), ZooServiceModule.runPerks(pB)
+	check(
+		"habitats en course : etat serveur du zoo -> avantages du Buffle niveau 9",
+		perksA.Buffalo ~= nil
+			and perksA.Buffalo.Level == 9
+			and perksA.Buffalo.AngerBonusSeconds == 3
+			and perksA.Buffalo.AirMagnet == true
+			and perksA.Buffalo.ChargeOnLand == true
+	)
+	check(
+		"habitats en course : joueur sans niveau eleve = aucun bonus de colere ni de charge",
+		perksB.Buffalo == nil or (perksB.Buffalo.AngerBonusSeconds == 0 and perksB.Buffalo.ChargeOnLand == false)
+	)
+	local weightsA, weightsB = ZooServiceModule.spawnWeights(pA), ZooServiceModule.spawnWeights(pB)
+	check("habitats en course : Zebre niveau 1 = poids x3 (frequence), Elephant >= x2, tous <= 3", weightsA ~= nil and weightsA.Zebra == 3 and weightsA.Elephant >= 2 and weightsA.Elephant <= 3)
+	local boundedWeights = true
+	for _, w in pairs(weightsA or {}) do
+		if w < 1 or w > 3 then
+			boundedWeights = false
+		end
+	end
+	check("habitats en course : poids d'apparition dans [1, 3]", boundedWeights)
+	check("habitats en course : joueur B (habitats par defaut) : poids Zebre x3 aussi, rien d'autre de force", weightsB ~= nil and weightsB.Zebra == 3)
+	local function zebras(weights)
+		local n = 0
+		for seedValue = 1, 12 do
+			local gen = SegmentsModule.newGenerator(4242 + seedValue * 101, AnimalsCfg, GameConfigModule, weights)
+			for _ = 1, 300 do
+				for _, a in ipairs(gen:Next().Animals) do
+					if a.Name == "Zebra" then
+						n += 1
+					end
+				end
+			end
+		end
+		return n
+	end
+	local zA, zNone = zebras(weightsA), zebras(nil)
+	check("habitats en course : le Zebre apparait plus souvent dans la cavalcade (" .. zA .. " > " .. zNone .. ")", zA > zNone * 1.15)
+
+	-- la colere de la monture met plus longtemps a monter : pente du HUD (ratio / s) A ~ 0,75 / 15, B ~ 0,75 / 12
+	local warningsBefore = #warnings
+	fire(RunRemote, pA)
+	fire(RunRemote, pB)
+	advance(2.4)
+	local function lastHud(p)
+		local all = events(p, "Hud")
+		return all[#all] and all[#all][3]
+	end
+	local function hasMessage(p, text)
+		for _, e in ipairs(events(p, "Message")) do
+			if tostring(e[3]) == text then
+				return true
+			end
+		end
+		return false
+	end
+	check("charge du Buffle niveau 9 annoncee a l'atterrissage", hasMessage(pA, "CHARGE !") and not hasMessage(pB, "CHARGE !"))
+	advance(2)
+	-- pente de la colere (ratio par seconde) mesuree sur les HUD successifs apres la capture (un HUD tous les HudInterval s)
+	local function angerSlope(p)
+		local first, last, n = nil, nil, 0
+		for _, e in ipairs(events(p, "Hud")) do
+			local ratio = e[3].Anger
+			if ratio > 0 then
+				first = first or ratio
+				last = ratio
+				n += 1
+			end
+		end
+		if n < 3 then
+			return nil
+		end
+		return (last - first) / ((n - 1) * GameConfigModule.HudInterval)
+	end
+	local slopeA, slopeB = angerSlope(pA), angerSlope(pB)
+	if slopeA and slopeB then
+		check(
+			"colere : pente du joueur A plus faible que celle de B (monte plus lentement)",
+			slopeA > 0 and slopeB > 0 and slopeA < slopeB
+		)
+		check(
+			"colere : ~ 0,75 / (12 + 3) pour A et 0,75 / 12 pour B",
+			math.abs(slopeA - 0.75 / 15) < 0.012 and math.abs(slopeB - 0.75 / 12) < 0.012
+		)
+	else
+		check("colere : echantillons HUD disponibles apres la capture", false)
+	end
+	advance(40)
+	local endA = events(pA, "RunEnded")[1]
+	check(
+		"fin de course : pieces bonus d'habitat annoncees et plafonnees",
+		endA == nil
+			or (
+				type(endA[3].PerkCoins) == "number"
+				and endA[3].PerkCoins >= 0
+				and endA[3].PerkCoins <= 500 -- Economy.MaxCoinsPerRun
+			)
+	)
+	check("habitats en course : aucune erreur serveur", #warnings == warningsBefore)
+	leave(pA)
+	leave(pB)
+	advance(0.5)
+end
+
 -- SCENARIO 9 : iles de course 2 a 5 (progression generalisee, zones Desert / Canyon violet / Neige, modeles de repli) --------
 -- Place en dernier : il fait avancer le temps virtuel, ce qui change les graines des scenarios sensibles a l'horloge (canon).
 

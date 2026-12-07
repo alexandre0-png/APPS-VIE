@@ -128,8 +128,10 @@ end
 
 -- Choix d'une espece dans la liste d'une rarete. Sans multiplicateurs (cas normal), tirage uniforme IDENTIQUE a l'ancien
 -- (meme consommation du rng : les plans existants ne changent pas). Avec multiplicateurs { [espece] = poids >= 1 }, tirage pondere ;
--- les poids sont bornes a [1, 2] : un bonus de zoo augmente une chance, il ne garantit jamais une apparition.
-function Spawner.pickSpecies(rng, list, multipliers)
+-- les poids sont bornes a [1, maxWeight] (2 par defaut ; 3 avec les avantages d'habitat, voir PerkRuntime.MAX_WEIGHT) :
+-- un bonus de zoo augmente une chance, il ne garantit jamais une apparition.
+function Spawner.pickSpecies(rng, list, multipliers, maxWeight)
+	local ceiling = (type(maxWeight) == "number" and maxWeight == maxWeight) and math.max(maxWeight, 1) or 2
 	local weighted = false
 	if type(multipliers) == "table" then
 		for _, name in ipairs(list) do
@@ -145,7 +147,7 @@ function Spawner.pickSpecies(rng, list, multipliers)
 	local total, weights = 0, {}
 	for i, name in ipairs(list) do
 		local m = multipliers[name]
-		local w = (type(m) == "number" and m == m) and math.min(math.max(m, 1), 2) or 1
+		local w = (type(m) == "number" and m == m) and math.min(math.max(m, 1), ceiling) or 1
 		weights[i] = w
 		total += w
 	end
@@ -188,7 +190,7 @@ function Spawner.planSegment(islandId: string, runSeed: number, seg: number, cat
 		local rarity = pickRarity(rng, by, not hasHigh)
 		if rarity then
 			local list = by[rarity]
-			local species = Spawner.pickSpecies(rng, list, geom.WeightMultipliers)
+			local species = Spawner.pickSpecies(rng, list, geom.WeightMultipliers, geom.MaxWeight)
 			for _ = 1, CONFIG.PlacementTries do
 				local lane = rng:NextInteger(1, laneCount)
 				local dist = margin + rng:NextNumber() * (L - 2 * margin)

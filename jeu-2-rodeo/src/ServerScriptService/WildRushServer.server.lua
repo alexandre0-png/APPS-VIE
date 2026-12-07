@@ -48,6 +48,7 @@ local Progress = require(Services:WaitForChild("Progress"))
 local ZooService = require(Services:WaitForChild("ZooService"))
 local Hub = require(WildRush:WaitForChild("Hub"))
 local Capacity = require(WildRush:WaitForChild("Capacity"))
+local PerkRuntime = require(WildRush:WaitForChild("PerkRuntime"))
 local BoatFactory = require(Services:WaitForChild("BoatFactory"))
 
 local Animals = AnimalConfig.Animals
@@ -142,6 +143,39 @@ TracksFolder.Name = "Tracks"
 TracksFolder.Parent = World
 
 local runs = {} -- [player] = run
+
+-- AVANTAGES D'HABITAT EN COURSE (PerkRuntime) : tout est calcule cote serveur, depuis l'etat du zoo relu a chaque startRun.
+-- Config d'animal de la course : copie propre a la course (colere + bonus, capacite renforcee, casse) ; AnimalConfig.Animals
+-- n'est jamais modifiee. Sans avantage pour l'espece, c'est la config globale elle-meme (comportement identique a l'ancien).
+local function animalOf(run, name)
+	local a = run.AnimalCfg[name]
+	if a == nil then
+		a = PerkRuntime.effectiveAnimal(Animals[name], run.Perks[name])
+		run.AnimalCfg[name] = a
+	end
+	return a
+end
+
+-- Pieces bonus d'avantage : creditees au solde, plafonnees par course (PerkRuntime.grant) ; hors compteur CoinsRun (missions).
+local function grantPerkCoins(run, amount)
+	local granted = PerkRuntime.grant(run.Ledger, amount)
+	if granted > 0 then
+		local data = DataService.data(run.Player)
+		if data then
+			data.Coins = math.min(data.Coins + granted, Profile.MAX_COINS)
+			DataService.markDirty(run.Player)
+		end
+	end
+	return granted
+end
+
+-- Gain d'une action de la monture actuelle (CoinBonusAction), une fois par intervalle (anti-rafale).
+local function perkAction(run, action)
+	local value = PerkRuntime.actionCoins(run.Perks[run.Animal], action)
+	if value > 0 and PerkRuntime.actionReady(run.Actions, action, run.PerkClock) then
+		grantPerkCoins(run, value)
+	end
+end
 -- Game Passes possedes (verifies a la connexion) -> multiplicateurs ; restaures a chaque connexion.
 local passesOf = {}
 local ownedKeysOf = {} -- [player] = { [cle] = true } : ensemble courant, modifie en place (un achat pendant une relecture n'est pas perdu)
@@ -313,7 +347,7 @@ end
 -- OUTILS
 
 local function sendHud(run, data)
-	local ratio = Rules.angerRatio(run.Anger, Animals[run.Animal])
+	local ratio = Rules.angerRatio(run.Anger, animalOf(run, run.Animal))
 	local tame = nil
 	local flight = run.Flight
 	if flight and flight.HoldTarget and flight.HoldNeeded > 0 then
@@ -374,7 +408,9 @@ local function setMount(run, name, animate, fromX, fromZ, variant)
 		run.Mount.Parent = nil
 	end
 	run.Animal = name
-	run.BurstT = Animals[name].Capacity and Animals[name].Capacity.Duration or 0
+	local mount = animalOf(run, name)
+	run.BurstT = mount.Capacity and mount.Capacity.Duration or 0
+	run.ChargeT = nil -- une charge ne survit pas au changement de monture
 	run.Variant = variant
 	run.Anger = 0
 	run.MountSet = run.MountSet or {}
@@ -406,7 +442,7 @@ local function applyVisuals(run)
 		end
 		return
 	end
-	local animal = Animals[run.Animal]
+	local animal = animalOf(run, run.Animal)
 	local y = jumpY(run)
 	local x, z, lift = run.X, run.Z, 0
 	if run.Switch then
@@ -984,6 +1020,10 @@ local function endRun(run, reason, declined)
 	for _ in pairs(run.MountSet or {}) do
 		distinctMounts += 1
 	end
+	-- pieces bonus de chevauchee (habitat) : une fois par espece montee pendant la course, sous le plafond de course
+	for name in pairs(run.MountSet or {}) do
+		grantPerkCoins(run, PerkRuntime.rideBonus(run.Perks[name]))
+	end
 	local bonus = Progress.onRunEnd(player, {
 		Distance = distance,
 		DistanceReported = run.DistReported,
@@ -1021,6 +1061,7 @@ local function endRun(run, reason, declined)
 		Distance = distance,
 		Coins = data and data.Coins or 0,
 		CoinsRun = run.CoinsRun,
+		PerkCoins = run.Ledger.Granted, -- pieces bonus des habitats gagnees pendant cette course (deja ajoutees au solde)
 		Bonus = bonus,
 		Captures = run.Captures,
 		Best = data and data.BestDistance or distance,
@@ -1089,11 +1130,18 @@ local function finishCapture(run, spec)
 	run.X, run.Z = spec.X, spec.Z
 	run.Distance = math.max(run.Distance, -run.Z)
 	checkZones(run)
-	run.JumpPeak = Rules.jumpPeak(animal, GameConfig)
+	run.JumpPeak = Rules.jumpPeak(animalOf(run, name), GameConfig)
 	run.Flight = nil
 	setLassoPose(run, false)
 	run.LastLand = os.clock()
 	setMount(run, name, true, spec.X, spec.Z, variant) -- rebond d'atterrissage (SwitchTime) sur le nouvel animal
+	-- avantages d'habitat a l'atterrissage : charge du Buffle (ChargeOnLand) et pieces des actions « bond / sprint »
+	run.ChargeT = PerkRuntime.chargeDuration(run.Perks[name])
+	if run.ChargeT then
+		UpdateRemote:FireClient(player, "Message", "CHARGE !")
+	end
+	perkAction(run, "Sprint")
+	perkAction(run, "Pounce")
 	UpdateRemote:FireClient(player, "Captured", {
 		Animal = name,
 		DisplayName = animal.DisplayName,
@@ -1112,7 +1160,11 @@ end
 local function startLeap(run)
 	local animal = Animals[run.Animal]
 	local seat = animal.RideHeight + GameConfig.SeatHeight
-	run.Flight = Flight.new({ X = run.X, Z = run.Z, Y = seat, Speed = run.Speed, Distance = run.Distance }, GameConfig)
+	run.Flight = Flight.new(
+		{ X = run.X, Z = run.Z, Y = seat, Speed = run.Speed, Distance = run.Distance },
+		GameConfig,
+		PerkRuntime.leapOpts(run.Perks[run.Animal]) -- saut plus loin / lasso agrandi selon l'habitat de la monture
+	)
 	run.JumpT = nil
 	run.Switch = nil
 	clearRunaway(run)
@@ -1180,7 +1232,21 @@ local function stepFlight(run, dt)
 		Specs = liveSpecs(run),
 		Animals = Animals,
 		TargetY = target and (Animals[target.Name].RideHeight + GameConfig.SeatHeight) or nil,
+		RadiusMults = run.TargetRange, -- lasso agrandi pour certaines especes cibles (habitat)
 	}
+	-- AirMagnet (Buffle) : en l'air, les animaux sauvages de l'espece derivent vers le cavalier (borne : PerkRuntime.MAGNET)
+	if flight.Phase == "air" and run.MagnetSpecies then
+		for _, spec in ipairs(ctx.Specs) do
+			if run.MagnetSpecies[spec.Name] then
+				spec.X0 = spec.X0 or spec.X
+				local nx = PerkRuntime.magnetX(spec.X, spec.X0, flight.X, spec.Z - flight.Z, dt, GameConfig.FieldHalf)
+				spec.X = nx
+				if spec.BState then
+					spec.BState.x = nx -- le comportement repart de la nouvelle position
+				end
+			end
+		end
+	end
 	local events = Flight.step(flight, dt, ctx, GameConfig)
 	run.X, run.Z = flight.X, flight.Z
 	run.Distance = math.max(run.Distance, -run.Z)
@@ -1262,6 +1328,7 @@ JumpRemote.OnServerEvent:Connect(function(player)
 		return
 	end
 	run.JumpT = 0
+	perkAction(run, "Hop")
 end)
 
 -- BOUCLE DE COURSE
@@ -1292,7 +1359,8 @@ local function stepRun(run, dt)
 		return
 	end
 	local data = DataService.data(player)
-	local animal = Animals[run.Animal]
+	run.PerkClock += dt
+	local animal = animalOf(run, run.Animal)
 	local flying = run.Flight ~= nil
 	local flightEnd = nil
 
@@ -1300,7 +1368,7 @@ local function stepRun(run, dt)
 		-- vol : position, hauteur et capture decides par Flight ; la colere est suspendue (pas de monture)
 		flightEnd = stepFlight(run, dt)
 		flying = run.Flight ~= nil -- false si la capture vient de s'achever
-		animal = Animals[run.Animal]
+		animal = animalOf(run, run.Animal)
 	else
 		-- vitesse lissee (transition de monture sans a-coup)
 		local target = Rules.speed(animal.Speed, run.Distance, GameConfig)
@@ -1321,6 +1389,21 @@ local function stepRun(run, dt)
 		run.X, run.Vel = Rules.stepLateral(run.X, run.Vel, run.Dir, dt, latCfg)
 		run.Z -= run.Speed * dt
 		run.Distance += run.Speed * dt
+		-- pieces d'action (habitat) : changement de couloir, vitesse max de l'espece
+		local lane = PerkRuntime.laneOf(run.X, GameConfig)
+		if run.LaneMark ~= nil and lane ~= run.LaneMark then
+			perkAction(run, "Strafe")
+		end
+		run.LaneMark = lane
+		if PerkRuntime.atTopSpeed(run.Speed, Rules.speed(animal.Speed, math.huge, GameConfig)) then
+			perkAction(run, "TopSpeed")
+		end
+		if run.ChargeT then
+			run.ChargeT -= dt
+			if run.ChargeT <= 0 then
+				run.ChargeT = nil
+			end
+		end
 	end
 	stepRunaway(run, dt)
 
@@ -1356,13 +1439,32 @@ local function stepRun(run, dt)
 		for _, o in ipairs(seg.Obstacles) do
 			if not o.Destroyed and math.abs(o.Z - run.Z) < 12 and Rules.obstacleHit(run.X, run.Z, y, o, GameConfig) then
 				local roll = Variants.roll(run.Runs * 1000 + math.floor(o.X), math.floor(o.Z), 5)
-				if not flying and Rules.resolveObstacle(o, animal, roll) == "break" then
+				if not flying and run.ChargeT and run.ChargeT > 0 then
+					-- charge du Buffle (habitat) : tout ce qui est sur le passage est pulverise
+					run.Track:HideObstacle(o)
+					Progress.event(player, { type = "obstacle" })
+					perkAction(run, "Smash")
+					perkAction(run, "Punch")
+				elseif not flying and Rules.resolveObstacle(o, animal, roll) == "break" then
 					run.Track:HideObstacle(o)
 					Progress.event(player, { type = "obstacle" })
 					UpdateRemote:FireClient(player, "Message", "Obstacle détruit !")
+					perkAction(run, "Smash")
+					perkAction(run, "Punch")
 				else
 					crashed = true
 				end
+			elseif
+				not o.Destroyed
+				and not flying
+				and y > 0
+				and o.PerkJumped ~= run.Runs
+				and math.abs(o.Z - run.Z) < 12
+				and Rules.obstacleHit(run.X, run.Z, 0, o, GameConfig)
+			then
+				-- obstacle franchi en sautant (au-dessus de sa hauteur) : une seule fois par obstacle et par course
+				o.PerkJumped = run.Runs
+				perkAction(run, "Jump")
 			end
 		end
 		for _, c in ipairs(seg.Coins) do
@@ -1374,11 +1476,20 @@ local function stepRun(run, dt)
 				run.Track:TakeCoin(c)
 				run.CoinsRun += 1
 				if data then
-					run.CoinFrac = (run.CoinFrac or 0) + Capacity.coinMultiplier(Animals[run.Animal])
+					local coinMult = Capacity.coinMultiplier(animal)
+					run.CoinFrac = (run.CoinFrac or 0) + coinMult
 					local gain = math.floor(run.CoinFrac)
 					run.CoinFrac -= gain
 					data.Coins = math.min(data.Coins + gain, Profile.MAX_COINS)
 					DataService.markDirty(player)
+					-- CrateMult (habitat) : pieces en plus, plafonnees par course avec les autres pieces bonus
+					local extra = PerkRuntime.crateExtra(run.Perks[run.Animal], coinMult)
+					if extra > 0 then
+						run.CrateFrac = (run.CrateFrac or 0) + extra
+						local extraGain = math.floor(run.CrateFrac)
+						run.CrateFrac -= extraGain
+						grantPerkCoins(run, extraGain)
+					end
 				end
 			end
 		end
@@ -1480,8 +1591,23 @@ local function startRun(player, mode)
 	local bossMission = bossId ~= nil
 	run.BossMission = bossMission
 	run.Cfg = Access.config(GameConfig, data)
-	run.Track:SetContext(data.Variants, data.BestDistance)
-	run.Track:Reset(os.time() + player.UserId + run.Runs * 977, ZooService.spawnWeights(player), run.Cfg)
+	-- avantages d'habitat : relus de l'etat serveur du zoo a CHAQUE depart (une amelioration faite au zoo compte des la course
+	-- suivante) ; ils portent sur la frequence des especes, les variantes, la colere, les pouvoirs et les pieces de la course.
+	run.Perks = ZooService.runPerks(player)
+	run.AnimalCfg = {}
+	run.Ledger = PerkRuntime.newLedger()
+	run.Actions = PerkRuntime.newActionState()
+	run.PerkClock, run.CrateFrac, run.ChargeT, run.LaneMark = 0, 0, nil, nil
+	run.TargetRange = PerkRuntime.targetRangeMults(run.Perks)
+	run.MagnetSpecies = nil
+	for id, perk in pairs(run.Perks) do
+		if perk.AirMagnet then
+			run.MagnetSpecies = run.MagnetSpecies or {}
+			run.MagnetSpecies[id] = true
+		end
+	end
+	run.Track:SetContext(data.Variants, data.BestDistance, run.Perks)
+	run.Track:Reset(os.time() + player.UserId + run.Runs * 977, ZooService.spawnWeights(player, run.Perks), run.Cfg)
 	run.X, run.Z, run.Vel, run.Dir = 0, 0, 0, 0
 	run.Distance, run.CoinsRun, run.Captures, run.DistReported = 0, 0, 0, 0
 	run.MountSet, run.Swaps = {}, 0
@@ -1505,7 +1631,7 @@ local function startRun(player, mode)
 	)
 	hideBoss(run)
 	run.Animal = AnimalConfig.StartingAnimal
-	run.JumpPeak = Rules.jumpPeak(Animals[run.Animal], GameConfig)
+	run.JumpPeak = Rules.jumpPeak(animalOf(run, run.Animal), GameConfig)
 	placeAtStart(run, true)
 	run.Active = true
 
@@ -1566,6 +1692,11 @@ local function newRun(player, slot)
 		Anger = 0,
 		Animal = AnimalConfig.StartingAnimal,
 		Mounts = {},
+		Perks = {}, -- avantages d'habitat de la course en cours (relus a chaque startRun)
+		AnimalCfg = {},
+		Ledger = PerkRuntime.newLedger(),
+		Actions = PerkRuntime.newActionState(),
+		PerkClock = 0,
 		Mount = nil,
 		JumpT = nil,
 		JumpPeak = GameConfig.JumpHeight,

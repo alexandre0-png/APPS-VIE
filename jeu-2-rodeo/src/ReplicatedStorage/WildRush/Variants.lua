@@ -247,18 +247,37 @@ function Variants.progress(runDistance: number, bestDistance: number, cfg): numb
 	return math.clamp(d / v.RampDistance, 0, 1)
 end
 
+-- Variante rare (ou mieux) : rareté >= « Rare » dans cfg.Variants.Rarities.
+local function isRare(variant, cfg): boolean
+	local rare = table.find(cfg.Variants.Rarities, "Rare") or 3
+	return Variants.rarityIndex(variant.Rarity, cfg) >= rare
+end
+
 -- Poids d'apparition d'une variante. owned : ensemble { [id] = true } des variantes deja debloquees.
-function Variants.weight(variant, progress: number, owned, cfg): number
+-- perk (optionnel, avantage d'habitat) : { RareMult (1 a 2), ExtraRareVariantId } ; sans perk, resultat IDENTIQUE a l'ancien.
+--   RareMult multiplie le poids des variantes Rare ou mieux ; ExtraRareVariantId ajoute a la variante rare designee une entree
+--   supplementaire (son poids de base compte une fois de plus, meme si le joueur ne l'a pas encore).
+function Variants.weight(variant, progress: number, owned, cfg, perk)
 	local v = cfg.Variants
-	local w = v.RarityBase[variant.Rarity] * (1 + v.RarityGain[variant.Rarity] * progress)
+	local base = v.RarityBase[variant.Rarity] * (1 + v.RarityGain[variant.Rarity] * progress)
+	local w = base
 	if owned and owned[variant.Id] then
 		w *= v.OwnedBoost
+	end
+	if type(perk) == "table" and isRare(variant, cfg) then
+		local m = perk.RareMult
+		if type(m) == "number" and m == m then
+			w *= math.clamp(m, 1, 2)
+		end
+		if perk.ExtraRareVariantId == variant.Id then
+			w += base * math.clamp(perk.RareMult or 1, 1, 2)
+		end
 	end
 	return w
 end
 
 -- Tirage deterministe : roll dans [0, 1). Retourne la variante de `species`.
-function Variants.pick(species: string, roll: number, progress: number, owned, cfg)
+function Variants.pick(species: string, roll: number, progress: number, owned, cfg, perk)
 	local list = Variants.List[species]
 	if not list then
 		return nil
@@ -266,7 +285,7 @@ function Variants.pick(species: string, roll: number, progress: number, owned, c
 	local total = 0
 	local weights = {}
 	for i, variant in ipairs(list) do
-		weights[i] = Variants.weight(variant, progress, owned, cfg)
+		weights[i] = Variants.weight(variant, progress, owned, cfg, perk)
 		total += weights[i]
 	end
 	local target = math.clamp(roll, 0, 0.999999) * total
@@ -280,11 +299,11 @@ function Variants.pick(species: string, roll: number, progress: number, owned, c
 end
 
 -- Probabilites (pour l'interface et les tests).
-function Variants.odds(species: string, progress: number, owned, cfg)
+function Variants.odds(species: string, progress: number, owned, cfg, perk)
 	local list = Variants.List[species] or {}
 	local total, out = 0, {}
 	for _, variant in ipairs(list) do
-		local w = Variants.weight(variant, progress, owned, cfg)
+		local w = Variants.weight(variant, progress, owned, cfg, perk)
 		total += w
 		out[variant.Id] = w
 	end
