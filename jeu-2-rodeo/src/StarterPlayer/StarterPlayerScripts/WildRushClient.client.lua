@@ -976,7 +976,6 @@ bossButton.Activated:Connect(function()
 	else
 		messageLabel.Text = string.format(
 			"MISSION BOSS : TERMINE LE NIVEAU 5 (%d/%d)",
-			lastProgress and lastProgress.BossNeeded or 7,
 			lastProgress and lastProgress.BossOwned or 0,
 			lastProgress and lastProgress.BossNeeded or 7
 		)

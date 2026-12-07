@@ -244,6 +244,9 @@ end
 
 -- Reponse du serveur a une action.
 function ZooUI:OnResult(res)
+	if res and res.Action == "rename" and res.Ok then
+		self.nameDraft = nil
+	end
 	self:SetMessage(Model.resultText(res))
 end
 
@@ -315,6 +318,11 @@ function ZooUI:Row(order, text, buttons, height)
 end
 
 function ZooUI:Render()
+	-- pas de reconstruction pendant la saisie du nom : elle detruirait la boite et fermerait le clavier
+	local typing = self.content:FindFirstChild("NameBox", true)
+	if self.tab == "menu" and typing and typing:IsFocused() then
+		return
+	end
 	local scroll = self.content.CanvasPosition -- le defilement et l'appui en cours survivent au rafraichissement
 	self:RenderNow()
 	if scroll then
@@ -358,6 +366,7 @@ end
 -- ONGLET ZOO ---------------------------------------------------------------------------------------------
 
 function ZooUI:RenderMenu()
+	self.title.Text = "MON ZOO"
 	local m = Model.menu(self.view)
 	local id = Model.identity(self.view)
 	local order = 0
@@ -369,7 +378,10 @@ function ZooUI:RenderMenu()
 	box.Position = UDim2.new(0.5, 0, 0.12, 0)
 	box.Size = UDim2.new(0.28, 0, 0.76, 0)
 	box.PlaceholderText = "Nouveau nom (1-20)"
-	box.Text = ""
+	box.Text = self.nameDraft or "" -- le brouillon survit aux rafraichissements (Clear detruit la boite)
+	box:GetPropertyChangedSignal("Text"):Connect(function()
+		self.nameDraft = box.Text
+	end)
 	box.ClearTextOnFocus = false
 	box.TextScaled = true
 	box.Font = FONT

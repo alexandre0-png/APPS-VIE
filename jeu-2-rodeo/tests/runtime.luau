@@ -104,13 +104,27 @@ methods.Destroy = function(self)
 	detach(self)
 	destroyTree(self)
 end
-methods.FindFirstChild = function(self, name)
+methods.FindFirstChild = function(self, name, recursive)
 	for _, c in ipairs(rawget(self, "_children")) do
 		if rawget(c, "_props").Name == name then
 			return c
 		end
 	end
+	if recursive then
+		for _, c in ipairs(rawget(self, "_children")) do
+			local found = methods.FindFirstChild(c, name, true)
+			if found then
+				return found
+			end
+		end
+	end
 	return nil
+end
+methods.GetPropertyChangedSignal = function()
+	return newSignal() -- les proprietes ne declenchent rien dans ce faux (suffisant pour les tests)
+end
+methods.IsFocused = function()
+	return false
 end
 methods.WaitForChild = function(self, name, timeout)
 	local c = methods.FindFirstChild(self, name)

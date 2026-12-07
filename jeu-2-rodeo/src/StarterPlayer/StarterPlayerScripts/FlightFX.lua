@@ -68,6 +68,8 @@ function FlightFX:Begin(radius)
 	self.Active = true
 	self.Radius = radius or 22
 	self.Rope = nil
+	self.Valid = nil -- force la mise a jour du libelle de cible au premier scan du saut
+	self.Refresh = 0
 	setVisible(self.Dashes, self.Folder, true)
 	setVisible(self.LoopParts, self.Folder, true)
 	setVisible(self.RopeParts, self.Folder, false)
@@ -91,6 +93,7 @@ end
 function FlightFX:End(burstPos)
 	self.Active = false
 	self.Rope = nil
+	self.Valid = nil
 	self.Ring.Parent = nil
 	setVisible(self.Dashes, self.Folder, false)
 	setVisible(self.LoopParts, self.Folder, false)
