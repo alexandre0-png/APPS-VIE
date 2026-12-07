@@ -161,6 +161,26 @@ local animalLabel =
 local messageLabel =
 	createLabel("Message", "BIENVENUE DANS WILD RUSH", UDim2.new(0.25, 0, 0.12, 0), UDim2.new(0.5, 0, 0.08, 0))
 
+-- Bulle du guide (direction artistique) : violet, texte jaune, une etape a la fois.
+local guideBubble = Instance.new("TextLabel")
+guideBubble.Name = "GuideBubble"
+guideBubble.AnchorPoint = Vector2.new(0.5, 0)
+guideBubble.Position = UDim2.new(0.5, 0, 0.22, 0)
+guideBubble.Size = UDim2.new(0.8, 0, 0.09, 0)
+guideBubble.BackgroundColor3 = rgb(Theme.Palette.GuidePurple)
+guideBubble.TextColor3 = rgb(Theme.Palette.GuideYellow)
+guideBubble.TextScaled = true
+guideBubble.Visible = false
+guideBubble.Parent = gui
+styleText(guideBubble)
+local guideCorner = Instance.new("UICorner")
+guideCorner.CornerRadius = UDim.new(0.25, 0)
+guideCorner.Parent = guideBubble
+local function showGuide(text)
+	guideBubble.Text = text or ""
+	guideBubble.Visible = text ~= nil
+end
+
 local angerBar, angerFill, angerText =
 	createBar("Anger", UDim2.new(0.7, 0, 0.11, 0), UDim2.new(0.28, 0, 0.035, 0), Color3.fromRGB(80, 190, 80))
 angerText.Text = "COLÈRE"
@@ -1001,7 +1021,12 @@ local function guideEvent(eventId)
 	if finishedStep then
 		GuideRemote:FireServer(eventId)
 		local nextStep = Guide.nextStep(guideDone)
-		messageLabel.Text = nextStep and ("GUIDE : " .. nextStep.Text) or "GUIDE : bien joué, tu connais les bases."
+		showGuide(nextStep and nextStep.Text or "Bien joué : tu connais les bases.")
+		if not nextStep then
+			task.delay(6, function()
+				guideBubble.Visible = false
+			end)
+		end
 	end
 end
 
@@ -1314,6 +1339,8 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			for _, id in ipairs(data.GuideDone) do
 				guideDone[id] = true
 			end
+			local pending = Guide.nextStep(guideDone)
+			showGuide(pending and pending.Text or nil)
 		end
 		setCoins(data.Coins)
 		gemsLabel.Text = "GEMMES : " .. tostring(data.Gems or 0)
