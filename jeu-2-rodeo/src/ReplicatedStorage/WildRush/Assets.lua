@@ -50,6 +50,12 @@ Assets.Maps = {
 -- Animaux approuves (aspect seulement) : identifiant par espece. Une espece absente garde sa forme procedurale.
 Assets.Animals = {
 	Lion = 105771904895118, -- approuve (commit ecaf75c)
+	-- Savane v4 (approuves 2026-12-07, note Assets-crees.md « Rodéo modèles v4 »). Inertes tant que l'espèce n'est pas au catalogue.
+	Ostrich = 105306996316867,
+	Vulture = 109664361974312,
+	Leopard = 75188764422265,
+	Hyena = 111730150294349,
+	Cheetah = 112290992955780,
 }
 -- Hauteur visee (studs) des modeles approuves a l'echelle de jeu (modeles normalises a 1 au depart).
 Assets.AnimalHeight = {
