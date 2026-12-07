@@ -13,6 +13,7 @@ local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Profile = require(WildRush:WaitForChild("Profile"))
 local SaveRetry = require(WildRush:WaitForChild("SaveRetry"))
 local SaveMerge = require(WildRush:WaitForChild("SaveMerge"))
+local SaveWait = require(WildRush:WaitForChild("SaveWait"))
 local TestUnlock = require(WildRush:WaitForChild("TestUnlock"))
 local Dex = require(WildRush:WaitForChild("Dex"))
 local Variants = require(WildRush:WaitForChild("Variants"))
@@ -202,6 +203,22 @@ function DataService.save(player)
 		warn(("[WildRush] sauvegarde echouee pour %s apres %d essais"):format(player.Name, result.attempts))
 	end
 	return result.ok
+end
+
+-- Sauvegarde qui attend (5 s max) la fin d'une ecriture en cours avant d'ecrire. false = vrai echec ou delai depasse.
+function DataService.saveWhenFree(player, timeout)
+	return SaveWait.saveWhenFree({
+		isSaving = function()
+			local p = profiles[player]
+			return p ~= nil and p.Saving == true
+		end,
+		save = function()
+			return DataService.save(player)
+		end,
+		wait = task.wait,
+		clock = os.clock,
+		timeout = timeout,
+	})
 end
 
 -- Sauvegarde finale : attend une ecriture en cours, puis ecrit l'etat le plus recent.

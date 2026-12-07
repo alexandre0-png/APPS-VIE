@@ -424,7 +424,7 @@ local function applyName(player, rec, data, name)
 		return { ok = false, reason = "left" }
 	end
 	-- D3 : le credit consomme est sauvegarde AVANT le zoo. Il n'est rendu que si l'ecriture du zoo echoue.
-	if not DataService.save(player) then
+	if not DataService.saveWhenFree(player) then
 		rec.State.name = before
 		data.ZooNameCredits = (data.ZooNameCredits or 0) + 1
 		rec.Dirty = true
@@ -434,7 +434,7 @@ local function applyName(player, rec, data, name)
 	if not ZooService.save(player) then
 		rec.State.name = before
 		data.ZooNameCredits = (data.ZooNameCredits or 0) + 1
-		DataService.save(player) -- rembourse le credit dans le profil
+		DataService.saveWhenFree(player) -- rembourse le credit dans le profil
 		rec.Dirty = true
 		rec.Renaming = false
 		return renameReply(player, { ok = false, reason = "save_failed" })

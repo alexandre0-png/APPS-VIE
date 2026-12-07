@@ -8,6 +8,7 @@ local Purchases = require("../src/ReplicatedStorage/WildRush/Purchases")
 local ShopCatalog = require("../src/ReplicatedStorage/WildRush/ShopCatalog")
 local Profile = require("../src/ReplicatedStorage/WildRush/Profile")
 local SaveMerge = require("../src/ReplicatedStorage/WildRush/SaveMerge")
+local SaveWait = require("../src/ReplicatedStorage/WildRush/SaveWait")
 
 local passed, failed = 0, 0
 local function check(name: string, cond: boolean)
@@ -258,6 +259,65 @@ do
 		data.theme = bad
 		check("sauvegarde : theme de type/valeur invalide -> safari", ZooSave.deserialize(data, T0).theme == "safari")
 	end
+end
+
+
+-- SaveWait : le verrou d'ecriture en cours ne doit pas faire echouer le renommage
+do
+	local function sim(busyUntil: number, timeout: number?)
+		local t, saves = 0, 0
+		local r = SaveWait.saveWhenFree({
+			isSaving = function()
+				return t < busyUntil
+			end,
+			save = function()
+				saves += 1
+				return true
+			end,
+			wait = function(s)
+				t += s
+			end,
+			clock = function()
+				return t
+			end,
+			timeout = timeout,
+		})
+		return r, saves, t
+	end
+	local r, saves = sim(0)
+	check("SaveWait : verrou libre -> sauvegarde immediate", r == true and saves == 1)
+	local r2, saves2, t2 = sim(2)
+	check("SaveWait : attend la fin de l'ecriture puis sauvegarde", r2 == true and saves2 == 1 and t2 >= 2 and t2 < 2.5)
+	local r3, saves3 = sim(60)
+	check("SaveWait : delai depasse -> false sans ecrire", r3 == false and saves3 == 0)
+	local r4, saves4 = sim(4.9)
+	check("SaveWait : 4,9 s < 5 s accepte", r4 == true and saves4 == 1)
+	local failing = SaveWait.saveWhenFree({
+		isSaving = function()
+			return false
+		end,
+		save = function()
+			return false
+		end,
+		wait = function() end,
+		clock = function()
+			return 0
+		end,
+	})
+	check("SaveWait : vrai echec de save propage", failing == false)
+	local nilSave = SaveWait.saveWhenFree({
+		isSaving = function()
+			return false
+		end,
+		save = function()
+			return nil
+		end,
+		wait = function() end,
+		clock = function()
+			return 0
+		end,
+	})
+	check("SaveWait : resultat non booleen -> false", nilSave == false)
 end
 
 print(("zooname : %d OK, %d echec(s)"):format(passed, failed))
