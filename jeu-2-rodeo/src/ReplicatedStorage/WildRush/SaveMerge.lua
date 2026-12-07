@@ -39,7 +39,7 @@ end
 -- stamp (optionnel) : identifiant unique de cette sauvegarde (identique sur tous ses reessais). Si le stocke le contient
 -- deja (UpdateAsync commit mais appel en timeout), le delta est deja applique : il n'est PAS rejoue. Le stocke garde
 -- les derniers marqueurs (SaveStamps) pour survivre a une ecriture intermediaire d'un autre serveur.
-SaveMerge.MAX_STAMPS = 8
+SaveMerge.MAX_STAMPS = 16
 
 local function readStamps(stored)
 	local out = {}

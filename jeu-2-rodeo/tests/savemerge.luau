@@ -213,6 +213,7 @@ do
 	end
 	capped = SaveMerge.merge(Profile, { Coins = 1 }, { Version = 2, SaveStamps = manyStamps }, nil, "z")
 	check("marqueurs bornes a MAX_STAMPS", #capped.SaveStamps <= SaveMerge.MAX_STAMPS and capped.SaveStamps[#capped.SaveStamps] == "z")
+	check("MAX_STAMPS = 16", SaveMerge.MAX_STAMPS == 16 and #capped.SaveStamps == 16)
 	-- sans marqueur : comportement historique inchange
 	check("sans marqueur : pas de champ", SaveMerge.merge(Profile, mineP, { Version = 2, Coins = 150 }, base).SaveStamps == nil)
 	-- le profil fusionne reste lisible et valide
