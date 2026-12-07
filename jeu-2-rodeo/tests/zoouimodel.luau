@@ -350,6 +350,110 @@ check(
 )
 check("onglets : 5", #Model.TABS == 5)
 
+-- ECRAN « HABITAT DES X » : lignes, etats, bouton d'amelioration -------------------------------------------
+do
+	local B = view.Habitats.Buffalo
+	local lvl = B.Niveau
+	local d = Model.habitatDetail(view, "Buffalo", 0)
+	check(
+		"detail : titre « Habitat des … »",
+		d ~= nil and d.Title:find("^Habitat des ") ~= nil and d.Title:find("Buffle") ~= nil
+	)
+	check(
+		"detail : 9 lignes de Lv 9 a Lv 1",
+		d ~= nil and #d.Rows == 9 and d.Rows[1].Level == 9 and d.Rows[9].Level == 1
+	)
+	check("detail : texte « Lv n / 9 »", d ~= nil and d.LevelText == string.format("Lv %d / 9", lvl))
+	local counts = { current = 0, reached = 0, next = 0, locked = 0 }
+	local okStates = d ~= nil
+	for _, r in ipairs(d.Rows) do
+		counts[r.State] += 1
+		if r.Level > lvl + 1 then
+			okStates = okStates and r.State == "locked" and r.Locked
+		elseif r.Level == lvl + 1 then
+			okStates = okStates and r.State == "next"
+		elseif r.Level == lvl then
+			okStates = okStates and r.State == "current"
+		else
+			okStates = okStates and r.State == "reached"
+		end
+	end
+	check("detail : un seul niveau actuel et au plus un suivant", counts.current == 1 and counts.next <= 1)
+	check(
+		"detail : etat de chaque ligne",
+		okStates and counts.current + counts.reached + counts.next + counts.locked == 9
+	)
+	check(
+		"detail : cout = prix serveur, texte du bouton",
+		d.NextCost == B.PrixAmelioration and d.UpgradeText == "AMÉLIORER : " .. Model.number(B.PrixAmelioration)
+	)
+	check("detail : grise sans assez de pieces", d.CanUpgrade == false and d.Missing == B.PrixAmelioration)
+	local nextRow
+	for _, r in ipairs(d.Rows) do
+		if r.State == "next" then
+			nextRow = r
+		end
+	end
+	check(
+		"detail : le bouton est dans la ligne du niveau suivant, desactive",
+		nextRow ~= nil
+			and nextRow.ButtonText == d.UpgradeText
+			and nextRow.ButtonEnabled == false
+			and nextRow.Cost == B.PrixAmelioration
+	)
+	local rich = Model.habitatDetail(view, "Buffalo", B.PrixAmelioration)
+	check(
+		"detail : actif avec exactement le cout",
+		rich.CanUpgrade == true and rich.Missing == 0 and rich.Rows[9 - lvl].ButtonEnabled == true
+	)
+	check(
+		"detail : seule la ligne suivante porte un bouton",
+		(function()
+			for _, r in ipairs(rich.Rows) do
+				if r.State ~= "next" and r.ButtonText ~= nil then
+					return false
+				end
+			end
+			return true
+		end)()
+	)
+	check(
+		"detail : revenu avec bonus billets",
+		d.IncomeWithPerks == B.RevenusAvecPerks and d.IncomeText:find("pièces/min", 1, true) ~= nil
+	)
+	-- niveau 4 et plus : bonus billets +50 % visible
+	local v4 = { Habitats = { Zebra = { Niveau = 5, Revenus = 20, RevenusAvecPerks = 30, PrixAmelioration = 900 } } }
+	local d5 = Model.habitatDetail(v4, "Zebra", 5000)
+	check("detail : bonus billets affiche", d5.BonusIncome == 10 and d5.IncomeText:find("billets +10", 1, true) ~= nil)
+	check(
+		"detail : niveau 5 = Lv 5 actuel, Lv 6 suivant",
+		d5.Rows[5].Level == 5
+			and d5.Rows[5].State == "current"
+			and d5.Rows[4].State == "next"
+			and d5.Rows[6].State == "reached"
+	)
+	-- niveau maximum : plus de bouton
+	local vmax = { Habitats = { Zebra = { Niveau = 9, Revenus = 20, RevenusAvecPerks = 20 } } }
+	local dm = Model.habitatDetail(vmax, "Zebra", 1e9)
+	check(
+		"detail : niveau max, aucun bouton",
+		dm.Maxed
+			and dm.UpgradeText == nil
+			and dm.NextCost == nil
+			and dm.CanUpgrade == false
+			and dm.Rows[1].State == "current"
+	)
+	-- entrees invalides
+	check(
+		"detail : habitat absent = nil",
+		Model.habitatDetail(view, "Inconnu", 0) == nil and Model.habitatDetail({}, "Buffalo", 0) == nil
+	)
+	local dbad =
+		Model.habitatDetail({ Habitats = { Zebra = { Niveau = 0 / 0, PrixAmelioration = 100 } } }, "Zebra", "x")
+	check("detail : valeurs invalides tolerees", dbad ~= nil and dbad.Level == 1 and dbad.CanUpgrade == false)
+	check("titre : elision et pluriel", Model.habitatTitle("Elephant"):find("^Habitat des ") ~= nil)
+end
+
 print(("zoouimodel : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then
 	process.exit(1)

@@ -541,7 +541,13 @@ local function badge(parent, name, text, position, size, color, textColor)
 	f.BackgroundColor3 = color
 	f.Parent = parent
 	round(f, 10)
-	label(f, text, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), { color = textColor, align = Enum.TextXAlignment.Center })
+	label(
+		f,
+		text,
+		UDim2.new(0, 0, 0, 0),
+		UDim2.new(1, 0, 1, 0),
+		{ color = textColor, align = Enum.TextXAlignment.Center }
+	)
 	return f
 end
 
@@ -569,7 +575,13 @@ function ZooUI:RenderPerks()
 	banner.BackgroundColor3 = DARK
 	banner.Parent = self.content
 	round(banner, 12)
-	local bt = label(banner, d.Title, UDim2.new(0.03, 0, 0.08, 0), UDim2.new(0.94, 0, 0.84, 0), { align = Enum.TextXAlignment.Center })
+	local bt = label(
+		banner,
+		d.Title,
+		UDim2.new(0.03, 0, 0.08, 0),
+		UDim2.new(0.94, 0, 0.84, 0),
+		{ align = Enum.TextXAlignment.Center }
+	)
 	bt.Name = "HabitatTitle"
 
 	-- panneau gris-bleu : niveau, revenu, amelioration
@@ -587,7 +599,15 @@ function ZooUI:RenderPerks()
 	inc.Name = "IncomeText"
 	local up
 	if d.UpgradeText then
-		up = button(info, d.UpgradeText, UDim2.new(0.6, 0, 0.14, 0), UDim2.new(0.38, 0, 0.72, 0), GREEN, d.CanUpgrade, upgrade)
+		up = button(
+			info,
+			d.UpgradeText,
+			UDim2.new(0.6, 0, 0.14, 0),
+			UDim2.new(0.38, 0, 0.72, 0),
+			GREEN,
+			d.CanUpgrade,
+			upgrade
+		)
 	else
 		up = button(info, "NIVEAU MAX", UDim2.new(0.6, 0, 0.14, 0), UDim2.new(0.38, 0, 0.72, 0), GREY, false)
 	end
@@ -625,16 +645,42 @@ function ZooUI:RenderPerks()
 		local pastille = r.State == "locked" and GREY or ((r.State == "next") and BLUE or GREEN)
 		badge(row, "Level", r.Label, UDim2.new(0.02, 0, 0.14, 0), UDim2.new(0.17, 0, 0.72, 0), pastille, WHITE)
 		local right = r.ButtonText and 0.34 or 0.1 -- place reservee a droite : bouton ou coche
-		local tx = label(row, r.Text, UDim2.new(0.22, 0, 0.06, 0), UDim2.new(0.76 - right, 0, 0.88, 0), { color = DARK, plain = true })
+		local tx = label(
+			row,
+			r.Text,
+			UDim2.new(0.22, 0, 0.06, 0),
+			UDim2.new(0.76 - right, 0, 0.88, 0),
+			{ color = DARK, plain = true }
+		)
 		tx.Name = "PerkText"
 		if r.ButtonText then
-			local b = button(row, r.ButtonText, UDim2.new(0.64, 0, 0.16, 0), UDim2.new(0.34, 0, 0.68, 0), GREEN, r.ButtonEnabled, upgrade)
+			local b = button(
+				row,
+				r.ButtonText,
+				UDim2.new(0.64, 0, 0.16, 0),
+				UDim2.new(0.34, 0, 0.68, 0),
+				GREEN,
+				r.ButtonEnabled,
+				upgrade
+			)
 			b.Name = "UpgradeRow"
 		elseif r.State == "reached" or r.State == "current" then
-			local ck = label(row, "✔", UDim2.new(0.88, 0, 0.1, 0), UDim2.new(0.1, 0, 0.8, 0), { color = GREEN, align = Enum.TextXAlignment.Center })
+			local ck = label(
+				row,
+				"✔",
+				UDim2.new(0.88, 0, 0.1, 0),
+				UDim2.new(0.1, 0, 0.8, 0),
+				{ color = GREEN, align = Enum.TextXAlignment.Center }
+			)
 			ck.Name = "Check"
 		elseif r.Locked then
-			local lock = label(row, "🔒", UDim2.new(0.88, 0, 0.1, 0), UDim2.new(0.1, 0, 0.8, 0), { color = DARK, align = Enum.TextXAlignment.Center })
+			local lock = label(
+				row,
+				"🔒",
+				UDim2.new(0.88, 0, 0.1, 0),
+				UDim2.new(0.1, 0, 0.8, 0),
+				{ color = DARK, align = Enum.TextXAlignment.Center }
+			)
 			lock.Name = "Lock"
 			lock.TextTransparency = 0.4
 		end
