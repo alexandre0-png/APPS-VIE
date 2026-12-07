@@ -46,6 +46,26 @@ check("fusion meme jour : plus grand compte", merged ~= nil and merged.BossRepla
 local newer = SaveMerge.merge(Profile, { Coins = 0, BossReplay = { Day = DAY + 1, Count = 1 } }, { Coins = 0, BossReplay = { Day = DAY, Count = 5 } })
 check("fusion jour different : le plus recent", newer ~= nil and newer.BossReplay.Day == DAY + 1 and newer.BossReplay.Count == 1)
 
+
+-- BossReplay sans Count (ou invalide) : traite comme 0, jamais d'erreur
+do
+	local d = winData()
+	d.BossReplay = { Day = DAY }
+	local ok = pcall(LionBoss.applyVictory, d, nil, "LionAncestral", DAY)
+	check("BossReplay = {Day} sans Count : pas d'erreur", ok)
+	check("BossReplay sans Count : rejouee remuneree, Count = 1", d.Coins == rewardCoins and d.BossReplay.Count == 1)
+	local d2 = winData()
+	d2.BossReplay = { Day = DAY, Count = "x" }
+	local ok2 = pcall(LionBoss.applyVictory, d2, nil, "LionAncestral", DAY)
+	check("Count non numerique : traite comme 0", ok2 and d2.BossReplay.Count == 1)
+	local d3 = winData()
+	d3.BossReplay = { Day = DAY, Count = 0 / 0 }
+	check("Count NaN : traite comme 0", pcall(LionBoss.applyVictory, d3, nil, "LionAncestral", DAY) and d3.BossReplay.Count == 1)
+	local d4 = winData()
+	d4.BossReplay = { Day = DAY - 1 }
+	check("jour precedent sans Count : nouveau jour", pcall(LionBoss.applyVictory, d4, nil, "LionAncestral", DAY) and d4.BossReplay.Count == 1)
+end
+
 print(("bossreplay : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then
 	process.exit(1)

@@ -532,6 +532,9 @@ function LionBoss.applyVictory(data: any, cfg: any, bossId: string?, day: number
 	if replay.Day ~= today then
 		replay = { Day = today, Count = 0 }
 	end
+	if type(replay.Count) ~= "number" or replay.Count ~= replay.Count then
+		replay.Count = 0 -- compteur absent ou invalide (p.ex. { Day = 5 }) : traite comme 0
+	end
 	local paid = true
 	if not first then
 		if replay.Count >= LionBoss.MAX_REPLAYS_PER_DAY then
