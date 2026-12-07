@@ -32,7 +32,7 @@ ShopCatalog.Products = {
 	{ Key = "SkinGold", Kind = "DeveloperProduct", Name = "Skin doré", PriceHint = 99, Grant = { Skins = { "gold" } }, Id = 3740428317 },
 	{ Key = "SkinNeon", Kind = "DeveloperProduct", Name = "Skin néon", PriceHint = 149, Grant = { Skins = { "neon" } }, Id = 3740428326 },
 	{ Key = "SkinCrystal", Kind = "DeveloperProduct", Name = "Skin cristallin", PriceHint = 199, Grant = { Skins = { "crystal" } }, Id = 3740428331 },
-	{ Key = "MythicAnimal", Kind = "DeveloperProduct", Name = "Animal mythique exclusif", PriceHint = 399, Grant = { Skins = { "mythic_animal" } }, Id = 3740428333 },
+	{ Key = "MythicAnimal", Kind = "DeveloperProduct", Name = "Teinte mythique", PriceHint = 399, Grant = { Skins = { "mythic_animal" } }, Id = 3740428333 },
 	{ Key = "SkinPack3", Kind = "DeveloperProduct", Name = "Pack de 3 skins", PriceHint = 299, Grant = { Skins = { "gold", "neon", "crystal" } }, Id = 3740428340 },
 	{ Key = "BossClassique", Kind = "DeveloperProduct", Name = "Skin de boss classique", PriceHint = 99, Grant = { Skins = { "boss_classique" } }, Id = 3740428343 },
 	{ Key = "BossRare", Kind = "DeveloperProduct", Name = "Skin de boss rare", PriceHint = 199, Grant = { Skins = { "boss_rare" } }, Id = 3740428345 },
