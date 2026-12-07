@@ -8,6 +8,7 @@ local Purchases = require("../src/ReplicatedStorage/WildRush/Purchases")
 local ShopCatalog = require("../src/ReplicatedStorage/WildRush/ShopCatalog")
 local Profile = require("../src/ReplicatedStorage/WildRush/Profile")
 local SaveMerge = require("../src/ReplicatedStorage/WildRush/SaveMerge")
+local SaveWait = require("../src/ReplicatedStorage/WildRush/SaveWait")
 
 local passed, failed = 0, 0
 local function check(name: string, cond: boolean)
@@ -35,7 +36,10 @@ check("vide refuse", reason("") == "name_length")
 check("espaces seuls refuses", reason("     ") == "name_length")
 check("20 caracteres accentues acceptes (octets > 20)", valid("éééééééééééééééééééé"))
 check("21 caracteres accentues refuses", reason("ééééééééééééééééééééé") == "name_length")
-check("non texte refuse", reason(nil) == "name_invalid" and reason(42) == "name_invalid" and reason({}) == "name_invalid")
+check(
+	"non texte refuse",
+	reason(nil) == "name_invalid" and reason(42) == "name_invalid" and reason({}) == "name_invalid"
+)
 check("UTF-8 invalide refuse", reason("abc\255def") == "name_invalid")
 
 -- forme canonique
@@ -63,10 +67,20 @@ check("l33t ignore", reason("n4zi") == "name_banned" and reason("hitl3r") == "na
 check("separateurs ignores", reason("n.a.z.i") == "name_banned" and reason("f u c k") == "name_banned")
 check("lettres repetees ignorees", reason("fuuuuck") == "name_banned")
 check("mot court seulement entier", reason("Zoo con") == "name_banned" and reason("cul") == "name_banned")
-check("faux positifs evites", valid("Concert") and valid("Contes de la savane") and valid("Computer zoo") and valid("Violette") and valid("Drapeau"))
+check(
+	"faux positifs evites",
+	valid("Concert")
+		and valid("Contes de la savane")
+		and valid("Computer zoo")
+		and valid("Violette")
+		and valid("Drapeau")
+)
 check("anglais", reason("shit zoo") == "name_banned" and reason("bitch") == "name_banned")
 
-check("lettres triplees dans un mot a lettre double", reason("connnard") == "name_banned" and reason("niggger") == "name_banned")
+check(
+	"lettres triplees dans un mot a lettre double",
+	reason("connnard") == "name_banned" and reason("niggger") == "name_banned"
+)
 check("entree demesuree refusee sans traitement", reason(string.rep("a", 5000)) == "name_length")
 
 -- nom par defaut valide
@@ -86,11 +100,17 @@ check("credit absent (nil) : refuse", r.ok == false and r.reason == "name_not_pa
 r = Actions.handle(s, { action = "rename", name = "Savane Royale", nameCredits = 99 }, ctx(100, 0))
 check("credit envoye par le client ignore", r.ok == false and s.name == "Mon zoo")
 r = Actions.handle(s, { action = "rename", name = "merde" }, ctx(100, 1))
-check("nom interdit refuse meme avec credit", r.ok == false and r.reason == "name_banned" and s.name == "Mon zoo" and r.nameCreditUsed == nil)
+check(
+	"nom interdit refuse meme avec credit",
+	r.ok == false and r.reason == "name_banned" and s.name == "Mon zoo" and r.nameCreditUsed == nil
+)
 r = Actions.handle(s, { action = "rename", name = string.rep("a", 21) }, ctx(100, 1))
 check("nom trop long refuse", r.ok == false and r.reason == "name_length")
 r = Actions.handle(s, { action = "rename", name = "  Savane   Royale " }, ctx(100, 1))
-check("avec credit : applique tout de suite, nom canonique", r.ok and s.name == "Savane Royale" and r.name == "Savane Royale" and r.nameCreditUsed == true)
+check(
+	"avec credit : applique tout de suite, nom canonique",
+	r.ok and s.name == "Savane Royale" and r.name == "Savane Royale" and r.nameCreditUsed == true
+)
 check("le renommage ne touche pas aux pieces", r.coins == 100)
 r = Actions.handle(s, { action = "rename", name = "Savane Royale" }, ctx(100, 1))
 check("meme nom : refuse, credit non consomme", r.ok == false and r.reason == "name_same" and r.nameCreditUsed == nil)
@@ -120,7 +140,10 @@ end
 do
 	local p = ShopCatalog.byKey("ZooRename")
 	check("produit ZooRename : developpeur, id cree", p ~= nil and p.Kind == "DeveloperProduct" and p.Id == 3740428310)
-	check("produit ZooRename : credit seulement", p.Grant.ZooNameCredit == true and p.Grant.Coins == nil and p.Grant.Revive == nil)
+	check(
+		"produit ZooRename : credit seulement",
+		p.Grant.ZooNameCredit == true and p.Grant.Coins == nil and p.Grant.Revive == nil
+	)
 	check("boutique toujours fermee (aucune vente)", ShopCatalog.ForSale == false)
 	check("catalogue valide", #ShopCatalog.validate() == 0)
 end
@@ -146,27 +169,47 @@ do
 	check("recu : accorde", Purchases.process(receipt, deps(data, true, granted)) == "PurchaseGranted")
 	check("recu : 1 credit + recu enregistre", data.ZooNameCredits == 1 and data.Receipts[#data.Receipts] == "zn-1")
 	check("recu : rappel apres sauvegarde", #granted == 1 and granted[1].Grant.ZooNameCredit == true)
-	check("recu rejoue : pas de second credit ni de rappel", Purchases.process(receipt, deps(data, true, granted)) == "PurchaseGranted" and data.ZooNameCredits == 1 and #granted == 1)
+	check(
+		"recu rejoue : pas de second credit ni de rappel",
+		Purchases.process(receipt, deps(data, true, granted)) == "PurchaseGranted"
+			and data.ZooNameCredits == 1
+			and #granted == 1
+	)
 	local d2, g2 = Profile.default(), {}
-	check("sauvegarde en echec : achat en attente", Purchases.process({ PurchaseId = "zn-2", ProductId = 3740428310, PlayerId = 5 }, deps(d2, false, g2)) == "NotProcessedYet")
-	check("sauvegarde en echec : aucun credit, aucun recu, aucun rappel", d2.ZooNameCredits == 0 and #d2.Receipts == 0 and #g2 == 0)
+	check(
+		"sauvegarde en echec : achat en attente",
+		Purchases.process({ PurchaseId = "zn-2", ProductId = 3740428310, PlayerId = 5 }, deps(d2, false, g2))
+			== "NotProcessedYet"
+	)
+	check(
+		"sauvegarde en echec : aucun credit, aucun recu, aucun rappel",
+		d2.ZooNameCredits == 0 and #d2.Receipts == 0 and #g2 == 0
+	)
 	local d3, g3 = Profile.default(), {}
 	local boom = deps(d3, true, g3)
 	boom.onGranted = function()
 		error("boom")
 	end
-	check("erreur dans le rappel : achat tout de meme accorde", Purchases.process({ PurchaseId = "zn-3", ProductId = 3740428310, PlayerId = 5 }, boom) == "PurchaseGranted" and d3.ZooNameCredits == 1)
+	check(
+		"erreur dans le rappel : achat tout de meme accorde",
+		Purchases.process({ PurchaseId = "zn-3", ProductId = 3740428310, PlayerId = 5 }, boom) == "PurchaseGranted"
+			and d3.ZooNameCredits == 1
+	)
 	-- recu en cours de traitement : un second appel simultane n'est pas accorde et n'annule rien
 	do
 		local dd, gg = Profile.default(), {}
 		local second
 		local dp = deps(dd, true, gg)
 		dp.save = function()
-			second = Purchases.process({ PurchaseId = "zn-5", ProductId = 3740428310, PlayerId = 5 }, deps(dd, true, {}))
+			second =
+				Purchases.process({ PurchaseId = "zn-5", ProductId = 3740428310, PlayerId = 5 }, deps(dd, true, {}))
 			return true
 		end
 		Purchases.process({ PurchaseId = "zn-5", ProductId = 3740428310, PlayerId = 5 }, dp)
-		check("recu concurrent : second appel en attente, un seul credit", second == "NotProcessedYet" and dd.ZooNameCredits == 1)
+		check(
+			"recu concurrent : second appel en attente, un seul credit",
+			second == "NotProcessedYet" and dd.ZooNameCredits == 1
+		)
 	end
 	-- annulation par delta : un credit consomme pendant l'ecriture n'est pas ressuscite
 	do
@@ -191,7 +234,11 @@ do
 	local d = Profile.default()
 	check("profil par defaut : 0 credit", d.ZooNameCredits == 0)
 	check("assainissement : borne", Profile.sanitize({ ZooNameCredits = 5000 }).ZooNameCredits == 1000)
-	check("assainissement : negatif et NaN", Profile.sanitize({ ZooNameCredits = -4 }).ZooNameCredits == 0 and Profile.sanitize({ ZooNameCredits = 0 / 0 }).ZooNameCredits == 0)
+	check(
+		"assainissement : negatif et NaN",
+		Profile.sanitize({ ZooNameCredits = -4 }).ZooNameCredits == 0
+			and Profile.sanitize({ ZooNameCredits = 0 / 0 }).ZooNameCredits == 0
+	)
 	check("assainissement : texte", Profile.sanitize({ ZooNameCredits = "999" }).ZooNameCredits == 0)
 	local mine = Profile.default()
 	mine.ZooNameCredits = 0 -- credit consomme dans la session
@@ -200,7 +247,10 @@ do
 	check("fusion : un credit consomme ne revient pas", SaveMerge.merge(Profile, mine, stored).ZooNameCredits == 0)
 	mine.ZooNameCredits = 1 -- credit achete dans la session
 	stored.ZooNameCredits = 0
-	check("fusion : un credit achete n'est pas ecrase par l'ancienne valeur", SaveMerge.merge(Profile, mine, stored).ZooNameCredits == 1)
+	check(
+		"fusion : un credit achete n'est pas ecrase par l'ancienne valeur",
+		SaveMerge.merge(Profile, mine, stored).ZooNameCredits == 1
+	)
 	mine.Revives = 2
 	stored.Revives = 0
 	check("fusion : un credit de revive achete n'est pas ecrase", SaveMerge.merge(Profile, mine, stored).Revives == 2)
@@ -220,22 +270,36 @@ do
 	check("UTF-8 surrogate refuse", reason("\xED\xA0\x80") == "name_invalid")
 	check("UTF-8 surdimensionne refuse", reason("\xC0\xAF") == "name_invalid")
 	check("UTF-8 hors plage refuse", reason("\xF4\x90\x80\x80") == "name_invalid")
-	check("types non texte", reason(true) == "name_invalid" and reason(1 / 0) == "name_invalid" and reason(0 / 0) == "name_invalid")
+	check(
+		"types non texte",
+		reason(true) == "name_invalid" and reason(1 / 0) == "name_invalid" and reason(0 / 0) == "name_invalid"
+	)
 	check("tabulation et saut de ligne : un seul espace", select(2, ZooName.validate("Zoo\n\t2")) == "Zoo 2")
 	check("majuscules accentuees acceptees", valid("ÉCOLE Çà Œuf Ñu"))
-	check("l33t interdit", reason("N4z1") == "name_banned" and reason("5h1t") == "name_banned" and reason("5ex") == "name_banned")
+	check(
+		"l33t interdit",
+		reason("N4z1") == "name_banned" and reason("5h1t") == "name_banned" and reason("5ex") == "name_banned"
+	)
 	check("chiffres ordinaires acceptes", valid("Zoo 2024") and valid("Z00 d3 M4X"))
 	check("tirets entre lettres", reason("f-u-c-k") == "name_banned")
 	check("accent sur mot interdit", reason("mérde") == "name_banned" and reason("PUTÂIN") == "name_banned")
 	check(
 		"faux positifs mots entiers evites",
-		valid("Bass") and valid("Lassie") and valid("Assassin") and valid("Essex") and valid("Cockpit") and valid("Dickens")
+		valid("Bass")
+			and valid("Lassie")
+			and valid("Assassin")
+			and valid("Essex")
+			and valid("Cockpit")
+			and valid("Dickens")
 	)
 	check("faux positif : Raccoon", valid("Raccoon"))
 	-- le renommage ne consomme rien quand le nom est invalide
 	local st = ZooState.new(T0)
 	local res = Actions.handle(st, { action = "rename", name = 42 }, ctx(100, 5))
-	check("rename non texte : name_invalid, nom intact", res.ok == false and res.reason == "name_invalid" and st.name == "Mon zoo" and res.nameCreditUsed == nil)
+	check(
+		"rename non texte : name_invalid, nom intact",
+		res.ok == false and res.reason == "name_invalid" and st.name == "Mon zoo" and res.nameCreditUsed == nil
+	)
 	res = Actions.handle(st, { action = "rename" }, ctx(100, 5))
 	check("rename sans nom : name_invalid", res.ok == false and res.reason == "name_invalid")
 	res = Actions.handle(st, { action = "rename", name = "Zoo Bleu" }, ctx(100, 0 / 0))
@@ -250,7 +314,10 @@ do
 	local data = ZooSave.serialize(ZooState.new(T0))
 	for _, bad in { 42, true, {}, "a\255", "" } do
 		data.name = bad
-		check("sauvegarde : nom de type/valeur invalide -> defaut", ZooSave.deserialize(data, T0).name == ZooState.DEFAULT_NAME)
+		check(
+			"sauvegarde : nom de type/valeur invalide -> defaut",
+			ZooSave.deserialize(data, T0).name == ZooState.DEFAULT_NAME
+		)
 	end
 	data.name = "  Zoo   Bleu "
 	check("sauvegarde : nom reduit a la forme canonique", ZooSave.deserialize(data, T0).name == "Zoo Bleu")
@@ -258,6 +325,64 @@ do
 		data.theme = bad
 		check("sauvegarde : theme de type/valeur invalide -> safari", ZooSave.deserialize(data, T0).theme == "safari")
 	end
+end
+
+-- SaveWait : le verrou d'ecriture en cours ne doit pas faire echouer le renommage
+do
+	local function sim(busyUntil: number, timeout: number?)
+		local t, saves = 0, 0
+		local r = SaveWait.saveWhenFree({
+			isSaving = function()
+				return t < busyUntil
+			end,
+			save = function()
+				saves += 1
+				return true
+			end,
+			wait = function(s)
+				t += s
+			end,
+			clock = function()
+				return t
+			end,
+			timeout = timeout,
+		})
+		return r, saves, t
+	end
+	local r, saves = sim(0)
+	check("SaveWait : verrou libre -> sauvegarde immediate", r == true and saves == 1)
+	local r2, saves2, t2 = sim(2)
+	check("SaveWait : attend la fin de l'ecriture puis sauvegarde", r2 == true and saves2 == 1 and t2 >= 2 and t2 < 2.5)
+	local r3, saves3 = sim(60)
+	check("SaveWait : delai depasse -> false sans ecrire", r3 == false and saves3 == 0)
+	local r4, saves4 = sim(4.9)
+	check("SaveWait : 4,9 s < 5 s accepte", r4 == true and saves4 == 1)
+	local failing = SaveWait.saveWhenFree({
+		isSaving = function()
+			return false
+		end,
+		save = function()
+			return false
+		end,
+		wait = function() end,
+		clock = function()
+			return 0
+		end,
+	})
+	check("SaveWait : vrai echec de save propage", failing == false)
+	local nilSave = SaveWait.saveWhenFree({
+		isSaving = function()
+			return false
+		end,
+		save = function()
+			return nil
+		end,
+		wait = function() end,
+		clock = function()
+			return 0
+		end,
+	})
+	check("SaveWait : resultat non booleen -> false", nilSave == false)
 end
 
 print(("zooname : %d OK, %d echec(s)"):format(passed, failed))

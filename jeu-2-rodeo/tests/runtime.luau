@@ -359,6 +359,12 @@ services = {
 		})
 		return t
 	end)(),
+	HttpService = (function()
+		local t = Inst.new("HttpService")
+		local n = 0
+		rawset(t, "_ext", { GenerateGUID = function() n += 1 return "guid-" .. n end })
+		return t
+	end)(),
 	TweenService = (function()
 		local t = Inst.new("TweenService")
 		rawset(t, "_ext", { Create = function() return { Play = function() end } end })

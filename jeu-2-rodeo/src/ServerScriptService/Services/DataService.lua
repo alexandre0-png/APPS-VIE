@@ -4,6 +4,7 @@
 -- une seule ecriture a la fois par joueur ; sauvegarde a la fin de course, au depart, a l'arret serveur et toutes les 60 s.
 
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -12,6 +13,7 @@ local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Profile = require(WildRush:WaitForChild("Profile"))
 local SaveRetry = require(WildRush:WaitForChild("SaveRetry"))
 local SaveMerge = require(WildRush:WaitForChild("SaveMerge"))
+local SaveWait = require(WildRush:WaitForChild("SaveWait"))
 local TestUnlock = require(WildRush:WaitForChild("TestUnlock"))
 local Dex = require(WildRush:WaitForChild("Dex"))
 local Variants = require(WildRush:WaitForChild("Variants"))
@@ -63,24 +65,23 @@ local function readerFor(ds)
 end
 
 -- Adaptateur ecriture : UpdateAsync + fusion monotone (SaveMerge : jamais de perte de decouvertes ni de record).
-local writer = {
-	save = function(_, key, data)
-		local rejected = false
-		local committed = nil
-		store:UpdateAsync(key, function(old)
-			local merged = SaveMerge.merge(Profile, data, old)
-			if merged == nil then
-				rejected = true
+local function writerFor(loaded, stamp, pending)
+	return {
+		save = function(_, key, data)
+			local rejected = false
+			store:UpdateAsync(key, function(old)
+				local merged = SaveMerge.merge(Profile, data, old, SaveMerge.resolveLoaded(old, pending, loaded), stamp)
+				if merged == nil then
+					rejected = true
+				end
+				return merged -- nil annule l'ecriture (version future)
+			end)
+			if rejected then
+				error("ecriture refusee : profil de version superieure")
 			end
-			committed = merged
-			return merged -- nil annule l'ecriture (version future)
-		end)
-		if rejected then
-			error("ecriture refusee : profil de version superieure")
-		end
-		data._Merged = committed
-	end,
-}
+		end,
+	}
+end
 
 -- Charge le profil (bloquant : a appeler dans un thread). Retourne le profil de session.
 function DataService.load(player)
@@ -108,7 +109,11 @@ function DataService.load(player)
 		if GameConfig.TestUnlockAll and game:GetService("RunService"):IsStudio() then
 			profile.NoSave = true
 			TestUnlock.apply(profile.Data, {
-				Dex = Dex, Variants = Variants, Hub = Hub, Skins = Skins, LionBoss = LionBoss,
+				Dex = Dex,
+				Variants = Variants,
+				Hub = Hub,
+				Skins = Skins,
+				LionBoss = LionBoss,
 			})
 		end
 		if not Profile.canSave(profile.Status) then
@@ -127,8 +132,8 @@ function DataService.load(player)
 			profile.Dirty = true -- premiere ecriture en V2
 		end
 	end
-	profile.Data._Base = SaveMerge.baseOf(profile.Data) -- valeurs de depart pour la fusion par delta (D2)
 	profile.Loaded = true
+	profile.LoadedBase = SaveMerge.baseline(Profile.sanitize(profile.Data)) -- reference du delta (pieces, Revives, credits de nom)
 	if profile.Failed then
 		warn(
 			("[WildRush] chargement echoue pour %s (%s) : progression non sauvegardee"):format(
@@ -186,22 +191,39 @@ function DataService.save(player)
 	p.Saving = true
 	p.Dirty = false
 	local snapshot = Profile.sanitize(p.Data)
-	snapshot._Base = p.Data._Base -- non persiste : sert uniquement a la fusion par delta
-	local result = SaveRetry.save(writer, keyFor(player.UserId), snapshot, retryOptions())
+	-- Marqueur unique pour tous les essais de CETTE sauvegarde : si un UpdateAsync a commit mais a ete rapporte en
+	-- echec (timeout), le reessai le retrouve dans le stocke et ne rejoue pas le delta (SaveMerge).
+	local stamp = HttpService:GenerateGUID(false)
+	p.PendingSaves = p.PendingSaves or {}
+	local result =
+		SaveRetry.save(writerFor(p.LoadedBase, stamp, p.PendingSaves), keyFor(player.UserId), snapshot, retryOptions())
 	p.Saving = false
-	if result.ok and snapshot._Merged then
-		-- la session reprend le resultat fusionne (gains faits sur d'autres serveurs inclus)
-		local m = snapshot._Merged
-		for _, f in ipairs({ "Coins", "Revives", "ZooNameCredits" }) do
-			p.Data[f] = m[f]
-		end
-		p.Data._Base = SaveMerge.baseOf(p.Data)
-	end
-	if not result.ok then
+	if result.ok then
+		p.LoadedBase = SaveMerge.baseline(snapshot) -- le delta est ecrit : nouvelle reference
+		p.PendingSaves = {}
+	else
+		-- Peut-etre commitee malgre l'echec (timeout) : la prochaine sauvegarde retrouvera ce marqueur.
+		SaveMerge.addPending(p.PendingSaves, stamp, SaveMerge.baseline(snapshot))
 		p.Dirty = true
 		warn(("[WildRush] sauvegarde echouee pour %s apres %d essais"):format(player.Name, result.attempts))
 	end
 	return result.ok
+end
+
+-- Sauvegarde qui attend (5 s max) la fin d'une ecriture en cours avant d'ecrire. false = vrai echec ou delai depasse.
+function DataService.saveWhenFree(player, timeout)
+	return SaveWait.saveWhenFree({
+		isSaving = function()
+			local p = profiles[player]
+			return p ~= nil and p.Saving == true
+		end,
+		save = function()
+			return DataService.save(player)
+		end,
+		wait = task.wait,
+		clock = os.clock,
+		timeout = timeout,
+	})
 end
 
 -- Sauvegarde finale : attend une ecriture en cours, puis ecrit l'etat le plus recent.

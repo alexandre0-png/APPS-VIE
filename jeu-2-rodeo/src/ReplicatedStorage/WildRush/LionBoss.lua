@@ -448,16 +448,13 @@ function LionBoss.step(state, distance: number, dt: number, ctx, cfg)
 	if state.State == "idle" then
 		if distance >= state.StartAt then
 			state.State, state.Timer = "intro", state.Config.IntroTime
-			table.insert(
-				events,
-				{
-					type = "Start",
-					Id = state.Config.Id,
-					Name = state.Config.Name,
-					Hearts = state.Hearts,
-					Stages = #state.Config.Phases,
-				}
-			)
+			table.insert(events, {
+				type = "Start",
+				Id = state.Config.Id,
+				Name = state.Config.Name,
+				Hearts = state.Hearts,
+				Stages = #state.Config.Phases,
+			})
 		end
 		return events
 	end
@@ -532,6 +529,10 @@ function LionBoss.applyVictory(data: any, cfg: any, bossId: string?, day: number
 	if replay.Day ~= today then
 		replay = { Day = today, Count = 0 }
 	end
+	if type(replay.Count) ~= "number" or replay.Count ~= replay.Count then
+		replay.Count = 0 -- compteur absent ou invalide (p.ex. { Day = 5 }) : traite comme 0
+	end
+	replay.Count = math.max(0, math.floor(replay.Count))
 	local paid = true
 	if not first then
 		if replay.Count >= LionBoss.MAX_REPLAYS_PER_DAY then

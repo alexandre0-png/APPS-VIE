@@ -22,24 +22,87 @@ local function union(Profile, primary, secondary, max)
 	return out
 end
 
--- Profile : module Profile. mine : profil de la session ; stored : valeur lue dans le DataStore (ou nil).
--- Retourne (profil a ecrire) ou (nil, raison) si l'ecriture doit etre annulee.
--- D2 : valeurs depensables au chargement (base). La fusion ajoute au stocke ce que la session a gagne ou depense
--- depuis ce chargement, au lieu d'ecraser le stocke par la valeur de la session.
-local SPENDABLE = { "Coins", "Revives", "ZooNameCredits" }
-function SaveMerge.baseOf(data)
-	local base = {}
-	for _, f in ipairs(SPENDABLE) do
-		base[f] = math.max(0, math.floor(tonumber(data[f]) or 0))
-	end
-	return base
+-- Champs fusionnes en delta et leur borne maximale.
+function SaveMerge.DELTA_FIELDS(Profile)
+	return { Coins = Profile.MAX_COINS, Revives = 1000, ZooNameCredits = 1000 }
 end
 
-function SaveMerge.merge(Profile, mine, stored)
-	local base = type(mine) == "table" and mine._Base or nil
+-- Valeurs de reference a memoriser par joueur (chargement, puis apres chaque ecriture reussie).
+function SaveMerge.baseline(data)
+	return { Coins = data.Coins or 0, Revives = data.Revives or 0, ZooNameCredits = data.ZooNameCredits or 0 }
+end
+
+-- Profile : module Profile. mine : profil de la session ; stored : valeur lue dans le DataStore (ou nil).
+-- Retourne (profil a ecrire) ou (nil, raison) si l'ecriture doit etre annulee.
+-- loaded (optionnel) : valeurs de Coins/Revives/ZooNameCredits au chargement (ou a la derniere sauvegarde reussie) ;
+-- si fourni, ces trois champs sont fusionnes en delta : stocke + (session - loaded), borne [0, max].
+-- stamp (optionnel) : identifiant unique de cette sauvegarde (identique sur tous ses reessais). Si le stocke le contient
+-- deja (UpdateAsync commit mais appel en timeout), le delta est deja applique : il n'est PAS rejoue. Le stocke garde
+-- les derniers marqueurs (SaveStamps) pour survivre a une ecriture intermediaire d'un autre serveur.
+SaveMerge.MAX_STAMPS = 16
+
+local function readStamps(stored)
+	local out = {}
+	local list = type(stored) == "table" and stored.SaveStamps
+	if type(list) == "table" then
+		for _, s in ipairs(list) do
+			if type(s) == "string" and #s <= 64 and #out < SaveMerge.MAX_STAMPS then
+				table.insert(out, s)
+			end
+		end
+	end
+	return out
+end
+
+local function withStamps(result, stamps, stamp)
+	if stamp ~= nil then
+		table.insert(stamps, stamp)
+		while #stamps > SaveMerge.MAX_STAMPS do
+			table.remove(stamps, 1)
+		end
+	end
+	if #stamps > 0 then
+		result.SaveStamps = stamps
+	end
+	return result
+end
+
+-- Sauvegardes echouees en attente : liste {stamp, baseline} (la plus ancienne en tete), bornee. Une sauvegarde dont les
+-- essais ont tous echoue a pu etre commitee quand meme (timeout) ; la suivante retrouve son marqueur dans le stocke et
+-- prend la baseline de CE snapshot comme `loaded` pour ne pas rejouer son delta.
+SaveMerge.MAX_PENDING = 8
+
+function SaveMerge.addPending(pending, stamp, baseline)
+	table.insert(pending, { stamp = stamp, baseline = baseline })
+	while #pending > SaveMerge.MAX_PENDING do
+		table.remove(pending, 1)
+	end
+	return pending
+end
+
+-- Baseline a utiliser : celle de la paire en attente la plus recente dont le marqueur est dans le stocke, sinon `loaded`.
+function SaveMerge.resolveLoaded(stored, pending, loaded)
+	if type(pending) == "table" and #pending > 0 then
+		local stamps = readStamps(stored)
+		for i = #pending, 1, -1 do
+			local pair = pending[i]
+			if table.find(stamps, pair.stamp) ~= nil then
+				return pair.baseline
+			end
+		end
+	end
+	return loaded
+end
+
+function SaveMerge.merge(Profile, mine, stored, loaded, stamp)
 	local snapshot = Profile.sanitize(mine)
 	if stored == nil then
-		return snapshot, nil
+		return withStamps(snapshot, {}, stamp), nil
+	end
+	local stamps = readStamps(stored)
+	local alreadyApplied = stamp ~= nil and table.find(stamps, stamp) ~= nil
+	if alreadyApplied then
+		stamp = nil -- deja present : pas de doublon de marqueur
 	end
 	local current, status = Profile.migrate(stored)
 	if not Profile.canSave(status) then
@@ -57,19 +120,14 @@ function SaveMerge.merge(Profile, mine, stored)
 	snapshot.Trophies = union(Profile, snapshot.Trophies or {}, current.Trophies or {}, 32)
 	snapshot.ExclusiveAnimals = union(Profile, snapshot.ExclusiveAnimals or {}, current.ExclusiveAnimals or {}, 32)
 	snapshot.UnlockedIslands = union(Profile, snapshot.UnlockedIslands or {}, current.UnlockedIslands or {}, 16)
-	if base then
-		for _, f in ipairs(SPENDABLE) do
-			local delta = math.floor(tonumber(mine[f]) or 0) - math.floor(tonumber(base[f]) or 0)
-			snapshot[f] = math.max(0, (current[f] or 0) + delta)
-		end
-	end
 	snapshot.GuideDone = union(Profile, snapshot.GuideDone or {}, current.GuideDone or {}, 8)
 	-- Compteur de rejouees du jour : meme jour -> plus grand compte ; sinon le jour le plus recent.
-	local mine, stored = snapshot.BossReplay or { Day = 0, Count = 0 }, current.BossReplay or { Day = 0, Count = 0 }
-	if mine.Day == stored.Day then
-		snapshot.BossReplay = { Day = mine.Day, Count = math.max(mine.Count, stored.Count) }
-	elseif stored.Day > mine.Day then
-		snapshot.BossReplay = { Day = stored.Day, Count = stored.Count }
+	local myReplay = snapshot.BossReplay or { Day = 0, Count = 0 }
+	local theirReplay = current.BossReplay or { Day = 0, Count = 0 }
+	if myReplay.Day == theirReplay.Day then
+		snapshot.BossReplay = { Day = myReplay.Day, Count = math.max(myReplay.Count, theirReplay.Count) }
+	elseif theirReplay.Day > myReplay.Day then
+		snapshot.BossReplay = { Day = theirReplay.Day, Count = theirReplay.Count }
 	end
 	snapshot.Explorations = math.max(snapshot.Explorations or 0, current.Explorations or 0)
 	snapshot.Captures = math.max(snapshot.Captures or 0, current.Captures or 0)
@@ -106,8 +164,25 @@ function SaveMerge.merge(Profile, mine, stored)
 			snapshot.EquippedSkins[species] = id
 		end
 	end
-	-- Credits (Revives, ZooNameCredits) : la SESSION fait foi, on garde la valeur de `mine` telle quelle (un credit achete
-	-- n'est pas ecrase par l'ancienne valeur stockee, un credit consomme n'est pas ressuscite).
+	-- Pieces, Revives, ZooNameCredits : delta depuis le chargement (stocke + (session - loaded)) au lieu de « dernier
+	-- ecrivain gagne » : un gain ou une depense d'un autre serveur n'est ni ecrase ni ressuscite. Sans `loaded`
+	-- (appel historique), la valeur de la session fait foi.
+	if type(loaded) == "table" then
+		for field, max in pairs(SaveMerge.DELTA_FIELDS(Profile)) do
+			local base = loaded[field]
+			if type(base) == "number" and base == base then
+				local theirs = tonumber(current[field]) or 0
+				if theirs ~= theirs then
+					theirs = 0
+				end
+				local value = theirs + ((snapshot[field] or 0) - base)
+				if alreadyApplied then
+					value = theirs -- delta deja commit par un essai precedent : ne pas le rejouer
+				end
+				snapshot[field] = math.floor(math.clamp(value, 0, max))
+			end
+		end
+	end
 	snapshot.RunMissions = snapshot.RunMissions or {}
 	for id, n in pairs(current.RunMissions or {}) do
 		snapshot.RunMissions[id] = math.max(snapshot.RunMissions[id] or 0, n)
@@ -120,7 +195,9 @@ function SaveMerge.merge(Profile, mine, stored)
 		snapshot.RunMax[field] = math.max(a, b)
 	end
 	-- Zoo : un habitat deja debloque n'est jamais perdu ; en cas de doublon, la session courante l'emporte.
-	local storedHabitats = type(current.Zoo) == "table" and type(current.Zoo.habitats) == "table" and current.Zoo.habitats
+	local storedHabitats = type(current.Zoo) == "table"
+		and type(current.Zoo.habitats) == "table"
+		and current.Zoo.habitats
 	if storedHabitats then
 		local zoo = snapshot.Zoo or { version = 1, habitats = {} }
 		zoo.habitats = type(zoo.habitats) == "table" and zoo.habitats or {}
@@ -131,7 +208,7 @@ function SaveMerge.merge(Profile, mine, stored)
 		end
 		snapshot.Zoo = zoo
 	end
-	return snapshot, nil
+	return withStamps(snapshot, stamps, stamp), nil
 end
 
 return SaveMerge
