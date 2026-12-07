@@ -1,0 +1,27 @@
+{
+  "_note": "Specification en donnees pour que le jeu ajoute skins et effets dans Roblox. Aucun maillage supplementaire : variantes par couleur/texture, effets par ParticleEmitter/PointLight/Highlight. Valeurs de depart a valider en Studio.",
+  "skins": {
+    "regle": "Recolorer par nom de piece (suffixe __RRGGBB = couleur de base). Ne pas creer de nouveau maillage.",
+    "lion_ancestral": {
+      "base": "animal_lion_ancestral_v4",
+      "variantes": [
+        {"nom": "braise",   "remplacer": {"C8902E": "D8602A", "3E2410": "5A1608", "9A6A22": "8A3A18"}},
+        {"nom": "givre",    "remplacer": {"C8902E": "A8D0E8", "3E2410": "28485E", "9A6A22": "6A98B8"}},
+        {"nom": "or_royal", "remplacer": {"C8902E": "F0C040", "3E2410": "6A4A10", "9A6A22": "B88A20"}, "Material": "Metal"},
+        {"nom": "ombre",    "remplacer": {"C8902E": "3A3050", "3E2410": "14101E", "9A6A22": "241C38"}, "Material": "Neon_leger"}
+      ]
+    },
+    "guepard_fantome": {"base": "animal_guepard_v4", "remplacer": {"E2B455": "BFD8F0", "F4E8C8": "FFFFFF"}, "Transparency": 0.35},
+    "lion_dore": {"base": "animal_lion_v4", "remplacer": {"D9A441": "F0C040", "5B3519": "8A5A12"}, "Material": "Metal"},
+    "zebre_arc_en_ciel": {"base": "animal_zebre_v4", "remplacer": {"EBEBE1": "FFFFFF"}, "rayures_par_piece": ["FF4040", "FF9A30", "F0E040", "40C060", "40A0F0", "8050E0", "E060C0"]}
+  },
+  "effets": {
+    "braise_flammes": {"type": "ParticleEmitter", "Color": ["FFB030", "FF4A10", "3A0A04"], "Size": [0.8, 0.1], "Lifetime": [0.5, 1.0], "Rate": 25, "Speed": [2, 4], "Acceleration": [0, 6, 0], "LightEmission": 1, "attache_a": "Criniere"},
+    "givre_flocons": {"type": "ParticleEmitter", "Color": ["EAF8FF", "9AD0F0"], "Size": [0.5, 0.2], "Lifetime": [1.2, 2.0], "Rate": 18, "Speed": [0.5, 1.5], "Acceleration": [0, -1, 0], "LightEmission": 0.4, "attache_a": "Corps"},
+    "lumiere_royale": {"type": "PointLight", "Color": "FFE088", "Brightness": 2, "Range": 14, "attache_a": "Criniere", "plus": {"type": "ParticleEmitter", "Color": ["FFF0A0", "FFD040"], "Size": [0.3, 0.05], "Lifetime": [0.8, 1.4], "Rate": 14, "LightEmission": 1}},
+    "ombre_fumee": {"type": "ParticleEmitter", "Color": ["2A2040", "0A0814"], "Size": [1.2, 2.4], "Lifetime": [1.0, 1.8], "Rate": 12, "Speed": [0.5, 1.5], "Transparency": [0.4, 1], "attache_a": "Corps"},
+    "fantome_halo": {"type": "Highlight", "FillColor": "BFD8F0", "FillTransparency": 0.7, "OutlineColor": "FFFFFF", "OutlineTransparency": 0.2},
+    "boss_aura": {"type": "Highlight", "OutlineColor": "FF3A1E", "FillTransparency": 1, "OutlineTransparency": 0, "pulse_secondes": 1.2},
+    "boss_rugissement": {"type": "ParticleEmitter", "Color": ["FFFFFF", "FFB070"], "Size": [0.6, 4.0], "Lifetime": [0.4, 0.6], "Burst": 20, "Shape": "Cone", "attache_a": "Museau", "duree_effet_s": 0.8}
+  }
+}
