@@ -61,7 +61,8 @@ local function buildCannon(origin)
 			Vector3.new(0.9, 5, 5),
 			CFrame.new(base + Vector3.new(side * 3.9, 2.5, 0)),
 			dark
-		).Parent = model
+		).Parent =
+			model
 	end
 	local barrel = cannonPart(
 		"Barrel",
@@ -71,13 +72,8 @@ local function buildCannon(origin)
 		steel
 	)
 	barrel.Parent = model
-	cannonPart(
-		"Muzzle",
-		"Cylinder",
-		Vector3.new(1.2, 4.2, 4.2),
-		barrel.CFrame * CFrame.new(4.6, 0, 0),
-		dark
-	).Parent = model
+	cannonPart("Muzzle", "Cylinder", Vector3.new(1.2, 4.2, 4.2), barrel.CFrame * CFrame.new(4.6, 0, 0), dark).Parent =
+		model
 	return model
 end
 
@@ -203,7 +199,12 @@ local function addAnimal(self, slot, seg, a, i)
 		else
 			-- repli : forme procedurale (une espece sans modele se rabat sur la forme du Tigre, nom conserve)
 			local shape = ModelFactory.hasSpecies(a.Name) and a.Name or "Tiger"
-			model = ModelFactory.buildAnimal(shape, AnimalConfig.Animals[a.Name], variant, Color3.fromRGB(color[1], color[2], color[3]))
+			model = ModelFactory.buildAnimal(
+				shape,
+				AnimalConfig.Animals[a.Name],
+				variant,
+				Color3.fromRGB(color[1], color[2], color[3])
+			)
 			model:SetAttribute("AnimalName", a.Name)
 		end
 		slot.AnimalCache[key] = model

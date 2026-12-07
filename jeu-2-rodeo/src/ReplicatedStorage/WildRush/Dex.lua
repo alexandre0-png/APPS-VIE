@@ -5,7 +5,22 @@
 -- Regles : une espece = une ile ; une variante ne change jamais son espece ; une creature speciale n'est pas une espece.
 local Dex = {}
 
-Dex.IslandOrder = { "Savanna", "Jungle", "Desert", "PurpleCanyon", "Snow", "Glacier", "Outback", "Polar", "Jurassic", "Fantasy", "Ocean", "Olympus", "Garden", "GreatWall" }
+Dex.IslandOrder = {
+	"Savanna",
+	"Jungle",
+	"Desert",
+	"PurpleCanyon",
+	"Snow",
+	"Glacier",
+	"Outback",
+	"Polar",
+	"Jurassic",
+	"Fantasy",
+	"Ocean",
+	"Olympus",
+	"Garden",
+	"GreatWall",
+}
 Dex.Islands = {
 	Savanna = { Name = "Savane africaine" },
 	Jungle = { Name = "Jungle tropicale" },

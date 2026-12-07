@@ -271,7 +271,10 @@ function Levels.path(island: any, st: any)
 			state = "current"
 			currentSet = true
 		end
-		table.insert(out, { Id = level.Id, Name = level.Name, State = state, Objectives = Levels.objectives(level, st) })
+		table.insert(
+			out,
+			{ Id = level.Id, Name = level.Name, State = state, Objectives = Levels.objectives(level, st) }
+		)
 	end
 	return out
 end

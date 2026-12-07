@@ -52,7 +52,16 @@ local function smooth(u: number): number
 end
 
 -- Trajectoire de traction de (x0,y0,z0) vers (x1,y1,z1) a l'avancement u (0..1), avec un arc.
-function Flight.pullPosition(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, u: number, arc: number)
+function Flight.pullPosition(
+	x0: number,
+	y0: number,
+	z0: number,
+	x1: number,
+	y1: number,
+	z1: number,
+	u: number,
+	arc: number
+)
 	local s = smooth(u)
 	return x0 + (x1 - x0) * s, y0 + (y1 - y0) * s + math.sin(math.pi * s) * arc, z0 + (z1 - z0) * s
 end
@@ -176,8 +185,7 @@ function Flight.step(state, dt: number, ctx, cfg)
 		state.Pull = math.min(1, state.Pull + dt / state.PullTime)
 		local t, from = state.Target, state.From
 		local ty = ctx.TargetY or from.Y
-		state.X, state.Y, state.Z =
-			Flight.pullPosition(from.X, from.Y, from.Z, t.X, ty, t.Z, state.Pull, f.PullArc)
+		state.X, state.Y, state.Z = Flight.pullPosition(from.X, from.Y, from.Z, t.X, ty, t.Z, state.Pull, f.PullArc)
 		state.Height = math.max(0, state.Y - state.BaseY)
 		if state.Pull >= 1 then
 			state.Phase, state.Result = "done", "captured"

@@ -247,7 +247,12 @@ do
 								confirmedOf[player][key] = true
 							end,
 							onRevoke = function()
-								warn(("[WildRush] Game Pass %s non confirme pour %s : droit retire"):format(key, player.Name))
+								warn(
+									("[WildRush] Game Pass %s non confirme pour %s : droit retire"):format(
+										key,
+										player.Name
+									)
+								)
 								if purchasedOf[player] then
 									purchasedOf[player][key] = nil
 								end
@@ -259,7 +264,12 @@ do
 							end,
 						})
 						if outcome == "unknown" then
-							warn(("[WildRush] Game Pass %s : verification impossible pour %s, droit provisoire conserve"):format(key, player.Name))
+							warn(
+								("[WildRush] Game Pass %s : verification impossible pour %s, droit provisoire conserve"):format(
+									key,
+									player.Name
+								)
+							)
 						end
 					end)
 					break
@@ -477,7 +487,6 @@ local function placeAtStart(run, anchored)
 	return true
 end
 
-
 -- BOSS : LION ANCESTRAL (machine a etats pure : LionBoss, 3 phases ; ici affichage et effets serveur)
 
 local BOSS_HEIGHT = 9 -- hauteur du boss (studs, DEFAUT a valider)
@@ -584,7 +593,9 @@ local function updateBossVisuals(run)
 	end
 	local folder = bossParts(run)
 	local attack = state.Attack
-	local lanesShown = attack ~= nil and attack.Kind == "charge" and (state.State == "telegraph" or state.State == "active")
+	local lanesShown = attack ~= nil
+		and attack.Kind == "charge"
+		and (state.State == "telegraph" or state.State == "active")
 	local charging = state.State == "active"
 	local centerZ = run.Z - BOSS_ZONE_LENGTH * 0.35
 	for i, part in ipairs(run.BossLanes) do
@@ -637,7 +648,11 @@ local function bossEvents(run, events)
 	local player = run.Player
 	for _, e in ipairs(events) do
 		if e.type == "Start" then
-			UpdateRemote:FireClient(player, "Boss", { Phase = "Start", Id = e.Id, Name = e.Name, Hearts = e.Hearts, Stages = e.Stages })
+			UpdateRemote:FireClient(
+				player,
+				"Boss",
+				{ Phase = "Start", Id = e.Id, Name = e.Name, Hearts = e.Hearts, Stages = e.Stages }
+			)
 		elseif e.type == "StageStart" then
 			UpdateRemote:FireClient(player, "Boss", {
 				Phase = "Stage",
@@ -648,7 +663,11 @@ local function bossEvents(run, events)
 				Hp = e.Hp,
 			})
 		elseif e.type == "Telegraph" then
-			UpdateRemote:FireClient(player, "Boss", { Phase = "Telegraph", Lanes = e.Lanes, Aim = e.Aim, Stage = e.Stage, Time = e.Time })
+			UpdateRemote:FireClient(
+				player,
+				"Boss",
+				{ Phase = "Telegraph", Lanes = e.Lanes, Aim = e.Aim, Stage = e.Stage, Time = e.Time }
+			)
 		elseif e.type == "Feint" then
 			UpdateRemote:FireClient(player, "Boss", { Phase = "Feint", Lanes = e.Lanes })
 		elseif e.type == "Charge" then
@@ -716,7 +735,8 @@ local function refreshHub(player, run)
 		hub.Building = true
 		hub.Dirty = false
 		local layout = Progress.hubLayout(player)
-		local ok, model = pcall(BoatFactory.build, hub.Origin, layout and layout.Tier or 1, layout and layout.Entries or {})
+		local ok, model =
+			pcall(BoatFactory.build, hub.Origin, layout and layout.Tier or 1, layout and layout.Entries or {})
 		hub.Building = false
 		if not ok then
 			hub.Dirty = true
@@ -973,7 +993,10 @@ local function endRun(run, reason, declined)
 		Swaps = run.Swaps or 0,
 		Captures = run.Captures or 0,
 		NewSpecies = run.NewSpecies or 0,
-		Duration = math.max(0, (run.FreezeStart or os.clock()) - (run.StartedAt or os.clock()) - (run.FrozenTotal or 0)),
+		Duration = math.max(
+			0,
+			(run.FreezeStart or os.clock()) - (run.StartedAt or os.clock()) - (run.FrozenTotal or 0)
+		),
 		Revived = (run.ReviveUsed or 0) > 0, -- seconde chance utilisee (objectif « sans seconde chance »)
 		Died = reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed",
 		Entitlements = passesOf[player],
@@ -1089,10 +1112,7 @@ end
 local function startLeap(run)
 	local animal = Animals[run.Animal]
 	local seat = animal.RideHeight + GameConfig.SeatHeight
-	run.Flight = Flight.new(
-		{ X = run.X, Z = run.Z, Y = seat, Speed = run.Speed, Distance = run.Distance },
-		GameConfig
-	)
+	run.Flight = Flight.new({ X = run.X, Z = run.Z, Y = seat, Speed = run.Speed, Distance = run.Distance }, GameConfig)
 	run.JumpT = nil
 	run.Switch = nil
 	clearRunaway(run)
@@ -1478,7 +1498,11 @@ local function startRun(player, mode)
 	run.LastLand = -math.huge
 	run.Zone = Segments.zoneAt(0, run.Cfg)
 	run.HudT = 0
-	run.Boss = LionBoss.newState(os.time() + player.UserId + run.Runs * 31, bossMission and GameConfig.Boss.MissionDistance or math.huge, bossId)
+	run.Boss = LionBoss.newState(
+		os.time() + player.UserId + run.Runs * 31,
+		bossMission and GameConfig.Boss.MissionDistance or math.huge,
+		bossId
+	)
 	hideBoss(run)
 	run.Animal = AnimalConfig.StartingAnimal
 	run.JumpPeak = Rules.jumpPeak(Animals[run.Animal], GameConfig)
@@ -1580,7 +1604,14 @@ local function onCharacter(player, character)
 		return
 	end
 	cancelFlight(run)
-	setMount(run, AnimalConfig.StartingAnimal, false, nil, nil, Variants.get(Variants.baseId(AnimalConfig.StartingAnimal)))
+	setMount(
+		run,
+		AnimalConfig.StartingAnimal,
+		false,
+		nil,
+		nil,
+		Variants.get(Variants.baseId(AnimalConfig.StartingAnimal))
+	)
 	run.X, run.Z, run.Distance = 0, 0, 0
 	run.ReviveUsed = 0
 	run.ZoneMark = 0
@@ -1597,7 +1628,12 @@ local function onCharacter(player, character)
 		UpdateRemote:FireClient(
 			player,
 			"Loaded",
-			{ Coins = profile.Data.Coins, Best = profile.Data.BestDistance, SaveFailed = profile.Failed, ZooPaused = GameConfig.Pause.Zoo }
+			{
+				Coins = profile.Data.Coins,
+				Best = profile.Data.BestDistance,
+				SaveFailed = profile.Failed,
+				ZooPaused = GameConfig.Pause.Zoo,
+			}
 		)
 	end
 end
@@ -1674,7 +1710,12 @@ local function onPlayerAdded(player)
 			UpdateRemote:FireClient(
 				player,
 				"Loaded",
-				{ Coins = profile.Data.Coins, Best = profile.Data.BestDistance, SaveFailed = profile.Failed, ZooPaused = GameConfig.Pause.Zoo }
+				{
+					Coins = profile.Data.Coins,
+					Best = profile.Data.BestDistance,
+					SaveFailed = profile.Failed,
+					ZooPaused = GameConfig.Pause.Zoo,
+				}
 			)
 			Progress.push(player)
 		end
@@ -1709,7 +1750,7 @@ Players.PlayerRemoving:Connect(function(player)
 	DataService.releaseLock(player) -- verrou rendu des l'ecriture finale : un autre serveur peut reprendre le joueur
 	Progress.release(player)
 	ZooService.release(player)
-		destroyHub(player)
+	destroyHub(player)
 	DataService.release(player)
 end)
 
@@ -1770,7 +1811,13 @@ do
 				if buyer then
 					Progress.push(buyer) -- possession affichee dans la boutique des l'achat
 					local buyerRun, buyerData = runs[buyer], DataService.data(buyer)
-					if buyerRun and buyerRun.Active and buyerRun.PendingRevive and buyerData and Revive.canUse(buyerData, 0) then
+					if
+						buyerRun
+						and buyerRun.Active
+						and buyerRun.PendingRevive
+						and buyerData
+						and Revive.canUse(buyerData, 0)
+					then
 						buyerRun.PendingRevive = nil
 						reviveRun(buyerRun, buyerData) -- achat pendant l'offre : reapparition immediate
 					end

@@ -58,7 +58,16 @@ end
 
 -- Coque provisoire (repli quand le modele d'etape ne charge pas).
 function BoatFactory.buildHull(model, origin, s, tier)
-	part(model, "Hull", Vector3.new(62, 6, 40), CFrame.new(origin), Color3.fromRGB(110, 75, 45), Enum.Material.Wood, nil, true)
+	part(
+		model,
+		"Hull",
+		Vector3.new(62, 6, 40),
+		CFrame.new(origin),
+		Color3.fromRGB(110, 75, 45),
+		Enum.Material.Wood,
+		nil,
+		true
+	)
 	part(
 		model,
 		"Deck",
@@ -91,7 +100,6 @@ function BoatFactory.buildHull(model, origin, s, tier)
 			false
 		)
 	end
-
 end
 
 -- origin : point de la coque (y = hauteur de vol). layout = { Tier, Entries = { {Zone, Species, Captured, Level, Empty} } }.
@@ -171,20 +179,65 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 				true
 			)
 			local fence = Color3.fromRGB(150, 110, 70)
-			part(model, "FenceN", Vector3.new(11, 2, 0.4), CFrame.new(center + Vector3.new(0, 1.2, -5.5)), fence, Enum.Material.Wood, nil, false)
-			part(model, "FenceS", Vector3.new(11, 2, 0.4), CFrame.new(center + Vector3.new(0, 1.2, 5.5)), fence, Enum.Material.Wood, nil, false)
-			part(model, "FenceW", Vector3.new(0.4, 2, 11), CFrame.new(center + Vector3.new(-5.5, 1.2, 0)), fence, Enum.Material.Wood, nil, false)
-			part(model, "FenceE", Vector3.new(0.4, 2, 11), CFrame.new(center + Vector3.new(5.5, 1.2, 0)), fence, Enum.Material.Wood, nil, false)
+			part(
+				model,
+				"FenceN",
+				Vector3.new(11, 2, 0.4),
+				CFrame.new(center + Vector3.new(0, 1.2, -5.5)),
+				fence,
+				Enum.Material.Wood,
+				nil,
+				false
+			)
+			part(
+				model,
+				"FenceS",
+				Vector3.new(11, 2, 0.4),
+				CFrame.new(center + Vector3.new(0, 1.2, 5.5)),
+				fence,
+				Enum.Material.Wood,
+				nil,
+				false
+			)
+			part(
+				model,
+				"FenceW",
+				Vector3.new(0.4, 2, 11),
+				CFrame.new(center + Vector3.new(-5.5, 1.2, 0)),
+				fence,
+				Enum.Material.Wood,
+				nil,
+				false
+			)
+			part(
+				model,
+				"FenceE",
+				Vector3.new(0.4, 2, 11),
+				CFrame.new(center + Vector3.new(5.5, 1.2, 0)),
+				fence,
+				Enum.Material.Wood,
+				nil,
+				false
+			)
 		end
 		local floor = anchor
 
 		if e.Empty then
 			label(model, floor, "BIENTÔT", white)
 		elseif e.Captured then
-			local animal = ModelFactory.buildAnimal(e.Species, AnimalConfig.Animals[e.Species], Variants.get(Variants.baseId(e.Species)))
+			local animal = ModelFactory.buildAnimal(
+				e.Species,
+				AnimalConfig.Animals[e.Species],
+				Variants.get(Variants.baseId(e.Species))
+			)
 			animal:PivotTo(CFrame.new(center + Vector3.new(0, 0.4, 0)))
 			animal.Parent = model
-			label(model, floor, string.upper(AnimalConfig.Animals[e.Species].DisplayName) .. " N." .. tostring(e.Level), white)
+			label(
+				model,
+				floor,
+				string.upper(AnimalConfig.Animals[e.Species].DisplayName) .. " N." .. tostring(e.Level),
+				white
+			)
 		else
 			label(model, floor, "???", Color3.fromRGB(180, 180, 180))
 		end

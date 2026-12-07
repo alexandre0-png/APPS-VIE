@@ -191,7 +191,11 @@ function DataService.load(player)
 		if GameConfig.TestUnlockAll and game:GetService("RunService"):IsStudio() then
 			profile.NoSave = true
 			TestUnlock.apply(profile.Data, {
-				Dex = Dex, Variants = Variants, Hub = Hub, Skins = Skins, LionBoss = LionBoss,
+				Dex = Dex,
+				Variants = Variants,
+				Hub = Hub,
+				Skins = Skins,
+				LionBoss = LionBoss,
 			})
 		end
 		if not Profile.canSave(profile.Status) then
@@ -277,7 +281,11 @@ function DataService.save(player)
 	snapshot._Base = p.Data._Base -- non persiste : sert uniquement a la fusion par delta
 	-- Jeton d'ecriture : identique sur tous les reessais de cet instantane, pour ne jamais rejouer un delta deja valide.
 	writeCounter += 1
-	snapshot._WriteId = string.sub(("%s:%d:%d:%d"):format(tostring(game.JobId), os.time(), writeCounter, math.random(0, 999999)), 1, Profile.MAX_WRITE_ID)
+	snapshot._WriteId = string.sub(
+		("%s:%d:%d:%d"):format(tostring(game.JobId), os.time(), writeCounter, math.random(0, 999999)),
+		1,
+		Profile.MAX_WRITE_ID
+	)
 	local key = keyFor(player.UserId)
 	mergedByKey[key] = nil
 	local result = SaveRetry.save(writer, key, snapshot, retryOptions())

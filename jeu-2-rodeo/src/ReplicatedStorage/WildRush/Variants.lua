@@ -173,7 +173,39 @@ local DATA = {
 	},
 }
 
-Variants.Species = { "Buffalo", "Zebra", "Elephant", "Giraffe", "Gorilla", "Crocodile", "Tiger", "Rhino", "Lion", "Ostrich", "Vulture", "Leopard", "Hyena", "Cheetah", "Hippo", "Jaguar", "Parrot", "Boar", "Toucan", "Anaconda", "Fennec", "Jackal", "Falcon", "Oryx", "Puma", "Bat", "Monitor", "SnowPanther", "Mouflon", "Marmot", "Ptarmigan" }
+Variants.Species = {
+	"Buffalo",
+	"Zebra",
+	"Elephant",
+	"Giraffe",
+	"Gorilla",
+	"Crocodile",
+	"Tiger",
+	"Rhino",
+	"Lion",
+	"Ostrich",
+	"Vulture",
+	"Leopard",
+	"Hyena",
+	"Cheetah",
+	"Hippo",
+	"Jaguar",
+	"Parrot",
+	"Boar",
+	"Toucan",
+	"Anaconda",
+	"Fennec",
+	"Jackal",
+	"Falcon",
+	"Oryx",
+	"Puma",
+	"Bat",
+	"Monitor",
+	"SnowPanther",
+	"Mouflon",
+	"Marmot",
+	"Ptarmigan",
+}
 Variants.List = {} -- [espece] = liste ordonnee de variantes
 Variants.ById = {} -- [id] = variante
 

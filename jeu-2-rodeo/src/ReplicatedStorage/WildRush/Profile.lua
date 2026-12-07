@@ -236,8 +236,20 @@ function Profile.cleanAlbum(value)
 	if type(value) == "table" then
 		for i = 1, math.min(#value, 500) do
 			local e = value[i]
-			if type(e) == "table" and type(e.Species) == "string" and #e.Species > 0 and #e.Species <= Profile.MAX_NAME_LENGTH then
-				table.insert(out, { Species = e.Species, Distance = boundedInt(e.Distance, Profile.MAX_DISTANCE, 0), At = boundedInt(e.At, 4e9, 0) })
+			if
+				type(e) == "table"
+				and type(e.Species) == "string"
+				and #e.Species > 0
+				and #e.Species <= Profile.MAX_NAME_LENGTH
+			then
+				table.insert(
+					out,
+					{
+						Species = e.Species,
+						Distance = boundedInt(e.Distance, Profile.MAX_DISTANCE, 0),
+						At = boundedInt(e.At, 4e9, 0),
+					}
+				)
 			end
 		end
 	end
@@ -275,7 +287,15 @@ function Profile.cleanEquipped(value)
 	local out, n = {}, 0
 	if type(value) == "table" then
 		for species, id in pairs(value) do
-			if type(species) == "string" and #species > 0 and #species <= Profile.MAX_NAME_LENGTH and type(id) == "string" and #id > 0 and #id <= Profile.MAX_NAME_LENGTH and n < 16 then
+			if
+				type(species) == "string"
+				and #species > 0
+				and #species <= Profile.MAX_NAME_LENGTH
+				and type(id) == "string"
+				and #id > 0
+				and #id <= Profile.MAX_NAME_LENGTH
+				and n < 16
+			then
 				out[species] = id
 				n += 1
 			end
@@ -446,7 +466,16 @@ function Profile.validateTransition(old, new)
 	if finite(new.BestDistance) == nil or new.BestDistance < (old.BestDistance or 0) then
 		table.insert(reasons, "BestDistance en baisse ou invalide")
 	end
-	for _, field in ipairs({ "Discovered", "ZoneUnlocked", "Variants", "HubZones", "Trophies", "ExclusiveAnimals", "Skins", "UnlockedIslands" }) do
+	for _, field in ipairs({
+		"Discovered",
+		"ZoneUnlocked",
+		"Variants",
+		"HubZones",
+		"Trophies",
+		"ExclusiveAnimals",
+		"Skins",
+		"UnlockedIslands",
+	}) do
 		local have = {}
 		for _, v in ipairs(type(new[field]) == "table" and new[field] or {}) do
 			have[v] = true

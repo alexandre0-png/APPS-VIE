@@ -102,7 +102,10 @@ function Objectives.levelStatus(level, state)
 	local items, allDone = {}, true
 	for _, objective in ipairs(level.Objectives) do
 		local have, target, done = Objectives.progress(objective, state)
-		table.insert(items, { Kind = objective.Kind, Have = have, Target = target, Done = done, Stars = Objectives.stars(have, target) })
+		table.insert(
+			items,
+			{ Kind = objective.Kind, Have = have, Target = target, Done = done, Stars = Objectives.stars(have, target) }
+		)
 		if not done then
 			allDone = false
 		end

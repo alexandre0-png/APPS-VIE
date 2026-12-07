@@ -232,7 +232,13 @@ local GameConfig = {
 	-- Une variante deja debloquee est proposee plus souvent (OwnedBoost). Recompense = Reward x RewardMult.
 	Variants = {
 		Rarities = { "Common", "Uncommon", "Rare", "Epic", "Legendary" },
-		RarityNames = { Common = "Commun", Uncommon = "Différent", Rare = "Rare", Epic = "Épique", Legendary = "Légendaire" },
+		RarityNames = {
+			Common = "Commun",
+			Uncommon = "Différent",
+			Rare = "Rare",
+			Epic = "Épique",
+			Legendary = "Légendaire",
+		},
 		RarityColors = {
 			Common = { 200, 200, 200 },
 			Uncommon = { 90, 200, 90 },

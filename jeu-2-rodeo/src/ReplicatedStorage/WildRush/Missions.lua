@@ -244,18 +244,15 @@ function Missions.view(state: State, now: number): { any }
 		if isActive(state, def.id) then
 			local p = state.progress[def.id] or 0
 			local status = state.claimed[def.id] and "claimed" or (p >= def.target and "claimable" or "active")
-			table.insert(
-				out,
-				{
-					id = def.id,
-					kind = def.kind,
-					label = def.label,
-					target = def.target,
-					progress = p,
-					reward = def.reward,
-					status = status,
-				}
-			)
+			table.insert(out, {
+				id = def.id,
+				kind = def.kind,
+				label = def.label,
+				target = def.target,
+				progress = p,
+				reward = def.reward,
+				status = status,
+			})
 		end
 	end
 	return out

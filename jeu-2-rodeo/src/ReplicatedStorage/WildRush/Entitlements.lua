@@ -17,12 +17,24 @@ function Entitlements.fromOwned(ownedKeys): { [string]: any }
 	local out = { CoinsMult = 1, XPMult = 1, ZooMult = 1, ExtraMounts = 0, DailyMult = 1, Season = false }
 	for key, effect in pairs(Entitlements.EFFECTS) do
 		if ownedKeys and ownedKeys[key] then
-			if effect.CoinsMult then out.CoinsMult *= effect.CoinsMult end
-			if effect.XPMult then out.XPMult *= effect.XPMult end
-			if effect.ZooMult then out.ZooMult *= effect.ZooMult end
-			if effect.ExtraMounts then out.ExtraMounts += effect.ExtraMounts end
-			if effect.DailyMult then out.DailyMult *= effect.DailyMult end
-			if effect.Season then out.Season = true end
+			if effect.CoinsMult then
+				out.CoinsMult *= effect.CoinsMult
+			end
+			if effect.XPMult then
+				out.XPMult *= effect.XPMult
+			end
+			if effect.ZooMult then
+				out.ZooMult *= effect.ZooMult
+			end
+			if effect.ExtraMounts then
+				out.ExtraMounts += effect.ExtraMounts
+			end
+			if effect.DailyMult then
+				out.DailyMult *= effect.DailyMult
+			end
+			if effect.Season then
+				out.Season = true
+			end
 		end
 	end
 	return out

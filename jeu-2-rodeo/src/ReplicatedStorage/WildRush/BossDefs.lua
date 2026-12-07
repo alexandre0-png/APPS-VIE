@@ -337,16 +337,13 @@ function BossDefs.build(island: string, def)
 			Steps = steps,
 			StepTime = math.max(2.4, 4.4 - 0.6 * (#steps - 1) - 0.05 * tier),
 		})
-		table.insert(
-			phases,
-			{
-				Id = i,
-				Name = PHASE_NAMES[math.min(i, 3)] .. " : " .. def.Moves[i],
-				Behaviour = aim,
-				Hp = HP[def.Rank][i],
-				Pattern = pattern,
-			}
-		)
+		table.insert(phases, {
+			Id = i,
+			Name = PHASE_NAMES[math.min(i, 3)] .. " : " .. def.Moves[i],
+			Behaviour = aim,
+			Hp = HP[def.Rank][i],
+			Pattern = pattern,
+		})
 	end
 	local isFinal = def.Level == 5
 	return {

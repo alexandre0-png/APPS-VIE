@@ -40,7 +40,12 @@ end
 -- Boss propose au joueur : (identifiant, "new") pour le premier boss debloque et jamais vaincu ; (identifiant, "replay")
 -- pour le dernier debloque quand tous le sont deja ; (nil, nil) si aucun n'est debloque.
 -- levelDone(niveau) : objectifs du niveau remplis hors « boss vaincu ». trophyOf(identifiant) : trophee du boss.
-function BossRoster.next(island: string, levelDone: (number) -> boolean, trophyOf: (string) -> string, trophies: { string }?)
+function BossRoster.next(
+	island: string,
+	levelDone: (number) -> boolean,
+	trophyOf: (string) -> string,
+	trophies: { string }?
+)
 	local owned = {}
 	for _, t in ipairs(trophies or {}) do
 		owned[t] = true

@@ -220,7 +220,13 @@ end
 
 -- Table de la Jungle avec plafonnements (voir drapeaux ci-dessus).
 -- Noms des 5 niveaux de la Jungle (affiches sur la carte).
-Tables.JungleLevelNames = { "Sous la canopée", "Rivière aux hippopotames", "Lianes et marais", "Cœur de la jungle", "L'anaconda ancestrale" }
+Tables.JungleLevelNames = {
+	"Sous la canopée",
+	"Rivière aux hippopotames",
+	"Lianes et marais",
+	"Cœur de la jungle",
+	"L'anaconda ancestrale",
+}
 
 function Tables.buildJungle(capSpecies: boolean, capRuns: boolean, limit: number?)
 	local island = jungleFull()

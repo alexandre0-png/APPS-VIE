@@ -148,7 +148,11 @@ do
 				})
 				rec.DoubleZooVerifying = false
 				if outcome == "unknown" then
-					warn(("[WildRush] DoubleZoo : verification impossible pour %s, bonus provisoire conserve"):format(player.Name))
+					warn(
+						("[WildRush] DoubleZoo : verification impossible pour %s, bonus provisoire conserve"):format(
+							player.Name
+						)
+					)
 				end
 			end)
 		end)

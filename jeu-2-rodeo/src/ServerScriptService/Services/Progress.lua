@@ -225,7 +225,11 @@ function Progress.onRunEnd(player, info)
 		data.RunMissions = data.RunMissions or {}
 		data.RunMissions[id] = math.min((data.RunMissions[id] or 0) + 1, 1000000)
 		if mission then
-			notify(player, "Message", "MISSION : " .. mission.Label .. " (+" .. RunMissions.DEFAULT_REWARD.Coins .. " pièces)")
+			notify(
+				player,
+				"Message",
+				"MISSION : " .. mission.Label .. " (+" .. RunMissions.DEFAULT_REWARD.Coins .. " pièces)"
+			)
 		end
 	end
 	storeWallet(data, wallet)
@@ -242,7 +246,10 @@ function Progress.onRunEnd(player, info)
 	-- Progression savane : pieces gagnees (ramassees + bonus de fin) et meilleurs resultats par exploration.
 	data.CoinsEarned = math.min((data.CoinsEarned or 0) + math.max(0, info.CoinsRun or 0) + reward.coins, 1e12)
 	-- XP (defaut D4) : 10 points par 100 m parcourus dans l'exploration.
-	data.XP = math.min((data.XP or 0) + math.floor(10 * math.floor(math.max(0, info.Distance or 0) / 100) * (ent.XPMult or 1)), 1e12)
+	data.XP = math.min(
+		(data.XP or 0) + math.floor(10 * math.floor(math.max(0, info.Distance or 0) / 100) * (ent.XPMult or 1)),
+		1e12
+	)
 	local rm = data.RunMax or { DistinctAnimals = 0, Distance = 0, Swaps = 0 }
 	rm.DistinctAnimals = math.max(rm.DistinctAnimals or 0, math.min(info.DistinctAnimals or 0, 1000))
 	rm.Distance = math.max(rm.Distance or 0, math.min(info.Distance or 0, 1e7))
@@ -398,7 +405,11 @@ function Progress.addCapture(player, rideCount, name, reward)
 	if data then
 		data.Captures = math.min((data.Captures or 0) + 1, 1000000)
 		data.BestRides = math.max(data.BestRides or 0, math.min(rideCount or 0, 1000))
-		if type(name) == "string" and not table.find(data.CapturedSpecies or {}, name) and #(data.CapturedSpecies or {}) < 64 then
+		if
+			type(name) == "string"
+			and not table.find(data.CapturedSpecies or {}, name)
+			and #(data.CapturedSpecies or {}) < 64
+		then
 			table.insert(data.CapturedSpecies, name)
 		end
 		data.CoinsEarned = math.min((data.CoinsEarned or 0) + math.max(0, reward or 0), 1e12)
@@ -549,13 +560,24 @@ function Progress.levelInfo(player)
 	end
 	local level, complete = Progress.currentLevel(data)
 	local status = Objectives.levelStatus(level, levelStats(data))
-	return { Id = level.Id, Name = levelName(level), Done = complete, Objectives = status.Items, Island = Progress.activeIsland(data) }
+	return {
+		Id = level.Id,
+		Name = levelName(level),
+		Done = complete,
+		Objectives = status.Items,
+		Island = Progress.activeIsland(data),
+	}
 end
 
 -- Zone de l'ile atteinte pendant une exploration : enregistree une fois dans le profil (jamais retiree).
 function Progress.zoneReached(player, id)
 	local data = DataService.data(player)
-	if data and type(id) == "string" and not table.find(data.ZonesReached or {}, id) and #(data.ZonesReached or {}) < 64 then
+	if
+		data
+		and type(id) == "string"
+		and not table.find(data.ZonesReached or {}, id)
+		and #(data.ZonesReached or {}) < 64
+	then
 		data.ZonesReached = data.ZonesReached or {}
 		table.insert(data.ZonesReached, id)
 		DataService.markDirty(player)
@@ -617,7 +639,8 @@ function Progress.hubLayout(player)
 	local entries = {}
 	local level = Progress.currentLevel(data)
 	-- Apres la Savane, tous les enclos des zones achetees sont ouverts : changer d'ile ne referme jamais des enclos.
-	local slots = Progress.activeIsland(data) == ProgressionTables.Order[1] and Levels.penSlots(level.Id) or Levels.allPenSlots()
+	local slots = Progress.activeIsland(data) == ProgressionTables.Order[1] and Levels.penSlots(level.Id)
+		or Levels.allPenSlots()
 	for _, zone in ipairs(Hub.Zones) do
 		if Hub.isUnlocked(data.HubZones, zone.Id) then
 			if #zone.Species == 0 then
@@ -625,7 +648,10 @@ function Progress.hubLayout(player)
 			end
 			for _, species in ipairs(zone.Species) do
 				local h = zooOf(player, st).habitats[species]
-				table.insert(entries, { Zone = zone.Id, Species = species, Captured = h ~= nil, Level = h and h.level or 0 })
+				table.insert(
+					entries,
+					{ Zone = zone.Id, Species = species, Captured = h ~= nil, Level = h and h.level or 0 }
+				)
 			end
 		end
 	end

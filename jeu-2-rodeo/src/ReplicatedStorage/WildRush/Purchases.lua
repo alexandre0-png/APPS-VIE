@@ -72,7 +72,11 @@ function Purchases.apply(data, receipt, decision)
 		table.remove(data.Receipts, 1)
 	end
 	-- Annulation par DELTA (pas de valeurs absolues) : ce que le joueur a depense ou consomme pendant l'ecriture n'est pas ressuscite.
-	local added = { Coins = (data.Coins or 0) - before.Coins, Revives = (data.Revives or 0) - before.Revives, Names = (data.ZooNameCredits or 0) - before.ZooNameCredits }
+	local added = {
+		Coins = (data.Coins or 0) - before.Coins,
+		Revives = (data.Revives or 0) - before.Revives,
+		Names = (data.ZooNameCredits or 0) - before.ZooNameCredits,
+	}
 	return function()
 		data.Skins = before.Skins
 		data.Coins = math.max((data.Coins or 0) - added.Coins, 0)
@@ -130,7 +134,8 @@ function Purchases.processOnce(receipt, deps)
 		if deps.grantZoo == nil then
 			return "NotProcessedYet"
 		end
-		return deps.grantZoo(receipt.PlayerId, decision.Grant.Zoo, receipt.PurchaseId) and "PurchaseGranted" or "NotProcessedYet"
+		return deps.grantZoo(receipt.PlayerId, decision.Grant.Zoo, receipt.PurchaseId) and "PurchaseGranted"
+			or "NotProcessedYet"
 	end
 	if decision.Duplicate then
 		return "PurchaseGranted"

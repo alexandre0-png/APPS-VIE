@@ -448,16 +448,13 @@ function LionBoss.step(state, distance: number, dt: number, ctx, cfg)
 	if state.State == "idle" then
 		if distance >= state.StartAt then
 			state.State, state.Timer = "intro", state.Config.IntroTime
-			table.insert(
-				events,
-				{
-					type = "Start",
-					Id = state.Config.Id,
-					Name = state.Config.Name,
-					Hearts = state.Hearts,
-					Stages = #state.Config.Phases,
-				}
-			)
+			table.insert(events, {
+				type = "Start",
+				Id = state.Config.Id,
+				Name = state.Config.Name,
+				Hearts = state.Hearts,
+				Stages = #state.Config.Phases,
+			})
 		end
 		return events
 	end

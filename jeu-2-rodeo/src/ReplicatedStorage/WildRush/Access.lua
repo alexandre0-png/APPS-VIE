@@ -19,7 +19,9 @@ function Access.isOpen(zone: string, data: any): boolean
 	if zone == Access.JUNGLE and Access.jungleUnlocked(data) then
 		return true
 	end
-	return type(data) == "table" and type(data.UnlockedIslands) == "table" and table.find(data.UnlockedIslands, zone) ~= nil
+	return type(data) == "table"
+		and type(data.UnlockedIslands) == "table"
+		and table.find(data.UnlockedIslands, zone) ~= nil
 end
 
 -- Zones de course ouvertes pour ce joueur, dans l'ordre de GameConfig.Zones ; la premiere zone reste toujours ouverte.

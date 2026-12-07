@@ -198,12 +198,14 @@ function Generator:Next()
 			table.insert(obstacles, { Segment = index, Lane = lane, Dist = row.Dist })
 		end
 	end
-	for _, ap in ipairs(Spawner.planSegment(zone, self.seed, index, self.animals, obstacles, {
-		SegmentLength = L,
-		LaneCount = cfg.LaneCount,
-		MinCount = index == 0 and 1 or 0, -- depart : un animal a apprivoiser devant le joueur
-		WeightMultipliers = self.weights,
-	})) do
+	for _, ap in
+		ipairs(Spawner.planSegment(zone, self.seed, index, self.animals, obstacles, {
+			SegmentLength = L,
+			LaneCount = cfg.LaneCount,
+			MinCount = index == 0 and 1 or 0, -- depart : un animal a apprivoiser devant le joueur
+			WeightMultipliers = self.weights,
+		}))
+	do
 		table.insert(seg.Animals, {
 			Name = ap.Species,
 			X = Segments.laneX(ap.Lane, cfg),

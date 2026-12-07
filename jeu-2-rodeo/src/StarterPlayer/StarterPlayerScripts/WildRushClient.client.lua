@@ -245,7 +245,7 @@ local function showReviveOffer(info)
 	reviveFrame.Visible = true
 	reviveToken += 1
 	local token = reviveToken
-	local deadline = os.clock() + (info.Seconds or 15)
+	local deadline = os.clock() + (info.Seconds or 25)
 	task.spawn(function()
 		while reviveToken == token and reviveFrame.Visible do
 			local left = math.max(0, math.ceil(deadline - os.clock()))
@@ -260,7 +260,8 @@ end
 
 reviveBuy.Activated:Connect(function()
 	if reviveProductId then
-		game:GetService("MarketplaceService"):PromptProductPurchase(game:GetService("Players").LocalPlayer, reviveProductId)
+		game:GetService("MarketplaceService")
+			:PromptProductPurchase(game:GetService("Players").LocalPlayer, reviveProductId)
 	end
 end)
 reviveSkip.Activated:Connect(function()
@@ -282,8 +283,7 @@ local tameButton = createButton(
 	rgb(Theme.Button.Red)
 )
 
-local targetLabel =
-	createLabel("Target", "AUCUNE CIBLE", UDim2.new(0.35, 0, 0.3, 0), UDim2.new(0.3, 0, 0.06, 0))
+local targetLabel = createLabel("Target", "AUCUNE CIBLE", UDim2.new(0.35, 0, 0.3, 0), UDim2.new(0.3, 0, 0.06, 0))
 targetLabel.Visible = false
 -- Bandes noires du ralenti de decouverte (haut et bas de l'ecran), cachees hors decouverte.
 local letterTop = Instance.new("Frame")
@@ -337,9 +337,21 @@ bossInfo.Visible = false
 local bossState = { Name = nil, Stage = 0, Stages = 3, Hp = 0, Hearts = 0, Trial = nil }
 local function renderBossInfo()
 	local hearts = string.rep("♥", math.max(bossState.Hearts, 0))
-	local text = string.format("%s  PHASE %d/%d   BOSS %s   TOI %s", string.upper(tostring(bossState.Name or "BOSS")), bossState.Stage, bossState.Stages, string.rep("█", math.max(bossState.Hp, 0)), hearts)
+	local text = string.format(
+		"%s  PHASE %d/%d   BOSS %s   TOI %s",
+		string.upper(tostring(bossState.Name or "BOSS")),
+		bossState.Stage,
+		bossState.Stages,
+		string.rep("█", math.max(bossState.Hp, 0)),
+		hearts
+	)
 	if bossState.Trial then
-		text ..= string.format("   ÉPREUVE %d/%d : MONTE UN ANIMAL %s", bossState.Trial.Step or 1, bossState.Trial.Steps or 1, tostring(bossState.Trial.NeedLabel or bossState.Trial.Need))
+		text ..= string.format(
+			"   ÉPREUVE %d/%d : MONTE UN ANIMAL %s",
+			bossState.Trial.Step or 1,
+			bossState.Trial.Steps or 1,
+			tostring(bossState.Trial.NeedLabel or bossState.Trial.Need)
+		)
 	end
 	bossInfo.Text = text
 	bossInfo.Visible = true
@@ -369,13 +381,8 @@ local missionsButton = createButton(
 	rgb(Theme.Button.Purple)
 )
 
-local mapButton = createButton(
-	"MapButton",
-	"CARTE",
-	UDim2.new(0.38, 0, 0.18, 0),
-	UDim2.new(0.1, 0, 0.07, 0),
-	rgb(Theme.Button.Blue)
-)
+local mapButton =
+	createButton("MapButton", "CARTE", UDim2.new(0.38, 0, 0.18, 0), UDim2.new(0.1, 0, 0.07, 0), rgb(Theme.Button.Blue))
 
 -- Bouton PHOTO (visible seulement pendant la course) : fige la vue, cache le HUD, flash, rend le HUD.
 local photoButton = createButton(
@@ -426,7 +433,8 @@ local function endLabel(name, position, size, color, font)
 end
 local endTitle = endLabel("Title", UDim2.new(0.03, 0, 0.02, 0), UDim2.new(0.94, 0, 0.1, 0))
 local endDistance = endLabel("Distance", UDim2.new(0.03, 0, 0.13, 0), UDim2.new(0.94, 0, 0.09, 0), nil)
-local endCoins = endLabel("Coins", UDim2.new(0.03, 0, 0.23, 0), UDim2.new(0.94, 0, 0.1, 0), Color3.fromRGB(255, 215, 90))
+local endCoins =
+	endLabel("Coins", UDim2.new(0.03, 0, 0.23, 0), UDim2.new(0.94, 0, 0.1, 0), Color3.fromRGB(255, 215, 90))
 
 local function endButton(name, x, color)
 	local button = Instance.new("TextButton")
@@ -874,7 +882,11 @@ local function renderPanel()
 		if lastProgress.Zones then
 			addRow(
 				199,
-				string.format("BATEAU : rang %d, %d améliorations d'habitats", lastProgress.Tier or 1, lastProgress.Upgrades or 0)
+				string.format(
+					"BATEAU : rang %d, %d améliorations d'habitats",
+					lastProgress.Tier or 1,
+					lastProgress.Upgrades or 0
+				)
 			)
 			for i, zone in ipairs(lastProgress.Zones) do
 				local text = string.format("%s  (%d pièces, %d améliorations)", zone.Name, zone.Cost, zone.Need)
@@ -961,27 +973,39 @@ local function renderPanel()
 					end
 				end
 				local buttonText = alreadyOwned and "POSSÉDÉ" or (ShopCatalog.ForSale and "ACHETER" or "BIENTÔT")
-				addRow(row, p.Name .. "  " .. price .. (alreadyOwned and "  ✔ POSSÉDÉ" or "") .. (p.Perks and ("  · " .. table.concat(p.Perks, ", ")) or ""), buttonText, function()
-					-- Confirmation obligatoire au-dessus de 100 R$ : second clic.
-					if ShopCatalog.needsConfirm(p) and armedShop ~= p.Key then
-						armedShop = p.Key
-						messageLabel.Text = "CONFIRMER L'ACHAT (" .. tostring(p.PriceHint) .. " R$) : CLIQUER À NOUVEAU"
-						return
-					end
-					armedShop = nil
-					-- Achat : uniquement si la boutique est ouverte (ForSale) et le produit branche.
-					local okMarket, MarketplaceService = pcall(function()
-						return game:GetService("MarketplaceService")
-					end)
-					if okMarket and p.Id then
-						local player = game:GetService("Players").LocalPlayer
-						if p.Kind == "GamePass" then
-							MarketplaceService:PromptGamePassPurchase(player, p.Id)
-						else
-							MarketplaceService:PromptProductPurchase(player, p.Id)
+				addRow(
+					row,
+					p.Name
+						.. "  "
+						.. price
+						.. (alreadyOwned and "  ✔ POSSÉDÉ" or "")
+						.. (p.Perks and ("  · " .. table.concat(p.Perks, ", ")) or ""),
+					buttonText,
+					function()
+						-- Confirmation obligatoire au-dessus de 100 R$ : second clic.
+						if ShopCatalog.needsConfirm(p) and armedShop ~= p.Key then
+							armedShop = p.Key
+							messageLabel.Text = "CONFIRMER L'ACHAT ("
+								.. tostring(p.PriceHint)
+								.. " R$) : CLIQUER À NOUVEAU"
+							return
 						end
-					end
-				end, ShopCatalog.ForSale and p.Id ~= nil and not alreadyOwned)
+						armedShop = nil
+						-- Achat : uniquement si la boutique est ouverte (ForSale) et le produit branche.
+						local okMarket, MarketplaceService = pcall(function()
+							return game:GetService("MarketplaceService")
+						end)
+						if okMarket and p.Id then
+							local player = game:GetService("Players").LocalPlayer
+							if p.Kind == "GamePass" then
+								MarketplaceService:PromptGamePassPurchase(player, p.Id)
+							else
+								MarketplaceService:PromptProductPurchase(player, p.Id)
+							end
+						end
+					end,
+					ShopCatalog.ForSale and p.Id ~= nil and not alreadyOwned
+				)
 			end
 		end
 		if ShopCatalog.Categories[shopCategory] == "Animaux et skins" then
@@ -1014,9 +1038,15 @@ local function renderPanel()
 				if Skins.canEquip(ownedSkins, species, skin.Id) then
 					row += 1
 					local isOn = equipped[species] == skin.Id
-					addRow(row, skin.Name .. (isOn and "  ◀ ÉQUIPÉ" or ""), isOn and "RETIRER" or "ÉQUIPER", function()
-						EquipSkinRemote:FireServer(species, (not isOn) and skin.Id or nil)
-					end, true)
+					addRow(
+						row,
+						skin.Name .. (isOn and "  ◀ ÉQUIPÉ" or ""),
+						isOn and "RETIRER" or "ÉQUIPER",
+						function()
+							EquipSkinRemote:FireServer(species, (not isOn) and skin.Id or nil)
+						end,
+						true
+					)
 				end
 			end
 		end
@@ -1043,9 +1073,15 @@ local function renderPanel()
 		for i = #album, math.max(1, #album - 4), -1 do
 			row += 1
 			local e = album[i]
-			addRow(row, string.format("PHOTO : %s  (%d m)", string.upper(e.Species), e.Distance or 0), "SUPPR.", function()
-				AlbumRemote:FireServer("Delete", i)
-			end, true)
+			addRow(
+				row,
+				string.format("PHOTO : %s  (%d m)", string.upper(e.Species), e.Distance or 0),
+				"SUPPR.",
+				function()
+					AlbumRemote:FireServer("Delete", i)
+				end,
+				true
+			)
 		end
 		for _, species in ipairs(Variants.Species) do
 			local ownedCount, count = Variants.ownedCount(lastProgress.Variants, species)
@@ -1467,7 +1503,11 @@ local function announceCapture(data)
 	styleText(text)
 	text.TextStrokeTransparency = 0
 	text.TextColor3 = RARITY_COLOR[data.Rarity] or RARITY_COLOR.Common
-	text.Text = string.format("CAPTURE %s ! %s", string.upper(data.RarityName or data.Rarity or ""), string.upper(data.DisplayName or ""))
+	text.Text = string.format(
+		"CAPTURE %s ! %s",
+		string.upper(data.RarityName or data.Rarity or ""),
+		string.upper(data.DisplayName or "")
+	)
 	text.Parent = billboard
 	task.delay(2.5, function()
 		anchor:Destroy()
@@ -1653,11 +1693,19 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		messageLabel.Text = "NOUVELLE ZONE : " .. string.upper(tostring(data))
 	elseif action == "Boss" then
 		if data.Phase == "Start" then
-			bossState = { Name = data.Name, Stage = 0, Stages = data.Stages or 3, Hp = 0, Hearts = data.Hearts or 3, Trial = nil }
+			bossState = {
+				Name = data.Name,
+				Stage = 0,
+				Stages = data.Stages or 3,
+				Hp = 0,
+				Hearts = data.Hearts or 3,
+				Trial = nil,
+			}
 			renderBossInfo()
 			messageLabel.Text = "⚠ " .. string.upper(tostring(data.Name)) .. " ARRIVE !"
 		elseif data.Phase == "Stage" then
-			bossState.Stage, bossState.Stages, bossState.Hp, bossState.Trial = data.Stage or 1, data.Stages or 3, data.Hp or 0, nil
+			bossState.Stage, bossState.Stages, bossState.Hp, bossState.Trial =
+				data.Stage or 1, data.Stages or 3, data.Hp or 0, nil
 			renderBossInfo()
 			messageLabel.Text = string.format("PHASE %d : %s", data.Stage or 1, string.upper(tostring(data.Name or "")))
 		elseif data.Phase == "Telegraph" or data.Phase == "Feint" then
@@ -1695,7 +1743,8 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			clearLanes()
 			bossState.Trial = data
 			renderBossInfo()
-			messageLabel.Text = string.format("ÉPREUVE : SAUTE-LASSO SUR UN ANIMAL %s !", tostring(data.NeedLabel or data.Need))
+			messageLabel.Text =
+				string.format("ÉPREUVE : SAUTE-LASSO SUR UN ANIMAL %s !", tostring(data.NeedLabel or data.Need))
 		elseif data.Phase == "TrialResult" then
 			bossState.Trial = nil
 			renderBossInfo()

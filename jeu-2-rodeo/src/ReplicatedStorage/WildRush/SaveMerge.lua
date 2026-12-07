@@ -49,7 +49,9 @@ end
 function SaveMerge.merge(Profile, mine, stored)
 	local base = type(mine) == "table" and mine._Base or nil
 	local snapshot = Profile.sanitize(mine)
-	local writeId = type(mine) == "table" and type(mine._WriteId) == "string" and #mine._WriteId <= Profile.MAX_WRITE_ID
+	local writeId = type(mine) == "table"
+			and type(mine._WriteId) == "string"
+			and #mine._WriteId <= Profile.MAX_WRITE_ID
 			and mine._WriteId
 		or nil
 	if stored == nil then
@@ -142,7 +144,9 @@ function SaveMerge.merge(Profile, mine, stored)
 		snapshot.RunMax[field] = math.max(a, b)
 	end
 	-- Zoo : un habitat deja debloque n'est jamais perdu ; en cas de doublon, la session courante l'emporte.
-	local storedHabitats = type(current.Zoo) == "table" and type(current.Zoo.habitats) == "table" and current.Zoo.habitats
+	local storedHabitats = type(current.Zoo) == "table"
+		and type(current.Zoo.habitats) == "table"
+		and current.Zoo.habitats
 	if storedHabitats then
 		local zoo = snapshot.Zoo or { version = 1, habitats = {} }
 		zoo.habitats = type(zoo.habitats) == "table" and zoo.habitats or {}

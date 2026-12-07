@@ -193,7 +193,11 @@ function ZooName.validate(name): (boolean, string?)
 		local w = words[i]
 		if ZooName.ALLOWED_WORDS[w] then
 			i += 1
-		elseif (w == "mer" or w == "mers") and MER_NEXT[words[i + 1] or ""] and #(words[i + 2] or "") >= MER_MIN_NEXT then
+		elseif
+			(w == "mer" or w == "mers")
+			and MER_NEXT[words[i + 1] or ""]
+			and #(words[i + 2] or "") >= MER_MIN_NEXT
+		then
 			i += 2
 		else
 			table.insert(kept, w)
