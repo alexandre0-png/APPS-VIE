@@ -66,16 +66,19 @@ end
 local writer = {
 	save = function(_, key, data)
 		local rejected = false
+		local committed = nil
 		store:UpdateAsync(key, function(old)
 			local merged = SaveMerge.merge(Profile, data, old)
 			if merged == nil then
 				rejected = true
 			end
+			committed = merged
 			return merged -- nil annule l'ecriture (version future)
 		end)
 		if rejected then
 			error("ecriture refusee : profil de version superieure")
 		end
+		data._Merged = committed
 	end,
 }
 
@@ -124,6 +127,7 @@ function DataService.load(player)
 			profile.Dirty = true -- premiere ecriture en V2
 		end
 	end
+	profile.Data._Base = SaveMerge.baseOf(profile.Data) -- valeurs de depart pour la fusion par delta (D2)
 	profile.Loaded = true
 	if profile.Failed then
 		warn(
@@ -182,8 +186,17 @@ function DataService.save(player)
 	p.Saving = true
 	p.Dirty = false
 	local snapshot = Profile.sanitize(p.Data)
+	snapshot._Base = p.Data._Base -- non persiste : sert uniquement a la fusion par delta
 	local result = SaveRetry.save(writer, keyFor(player.UserId), snapshot, retryOptions())
 	p.Saving = false
+	if result.ok and snapshot._Merged then
+		-- la session reprend le resultat fusionne (gains faits sur d'autres serveurs inclus)
+		local m = snapshot._Merged
+		for _, f in ipairs({ "Coins", "Revives", "ZooNameCredits" }) do
+			p.Data[f] = m[f]
+		end
+		p.Data._Base = SaveMerge.baseOf(p.Data)
+	end
 	if not result.ok then
 		p.Dirty = true
 		warn(("[WildRush] sauvegarde echouee pour %s apres %d essais"):format(player.Name, result.attempts))

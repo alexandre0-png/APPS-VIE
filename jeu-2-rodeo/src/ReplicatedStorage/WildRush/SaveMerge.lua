@@ -24,7 +24,19 @@ end
 
 -- Profile : module Profile. mine : profil de la session ; stored : valeur lue dans le DataStore (ou nil).
 -- Retourne (profil a ecrire) ou (nil, raison) si l'ecriture doit etre annulee.
+-- D2 : valeurs depensables au chargement (base). La fusion ajoute au stocke ce que la session a gagne ou depense
+-- depuis ce chargement, au lieu d'ecraser le stocke par la valeur de la session.
+local SPENDABLE = { "Coins", "Revives", "ZooNameCredits" }
+function SaveMerge.baseOf(data)
+	local base = {}
+	for _, f in ipairs(SPENDABLE) do
+		base[f] = math.max(0, math.floor(tonumber(data[f]) or 0))
+	end
+	return base
+end
+
 function SaveMerge.merge(Profile, mine, stored)
+	local base = type(mine) == "table" and mine._Base or nil
 	local snapshot = Profile.sanitize(mine)
 	if stored == nil then
 		return snapshot, nil
@@ -45,6 +57,12 @@ function SaveMerge.merge(Profile, mine, stored)
 	snapshot.Trophies = union(Profile, snapshot.Trophies or {}, current.Trophies or {}, 32)
 	snapshot.ExclusiveAnimals = union(Profile, snapshot.ExclusiveAnimals or {}, current.ExclusiveAnimals or {}, 32)
 	snapshot.UnlockedIslands = union(Profile, snapshot.UnlockedIslands or {}, current.UnlockedIslands or {}, 16)
+	if base then
+		for _, f in ipairs(SPENDABLE) do
+			local delta = math.floor(tonumber(mine[f]) or 0) - math.floor(tonumber(base[f]) or 0)
+			snapshot[f] = math.max(0, (current[f] or 0) + delta)
+		end
+	end
 	snapshot.GuideDone = union(Profile, snapshot.GuideDone or {}, current.GuideDone or {}, 8)
 	-- Compteur de rejouees du jour : meme jour -> plus grand compte ; sinon le jour le plus recent.
 	local mine, stored = snapshot.BossReplay or { Day = 0, Count = 0 }, current.BossReplay or { Day = 0, Count = 0 }
