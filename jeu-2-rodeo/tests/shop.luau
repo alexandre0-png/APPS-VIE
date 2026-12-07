@@ -63,13 +63,13 @@ for i, p in ipairs(ShopCatalog.Products) do
 	end
 end
 
-check("chaque produit a une categorie de la boutique, ForSale = false", (function()
+check("chaque produit a une categorie de la boutique, en vente", (function()
 	local known = {}
 	for _, c in ipairs(ShopCatalog.Categories) do known[c] = true end
 	for _, p in ipairs(ShopCatalog.Products) do
 		if not known[ShopCatalog.categoryOf(p)] then return false end
 	end
-	return ShopCatalog.ForSale == false
+	return ShopCatalog.ForSale == true
 end)())
 print(("shop : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then

@@ -47,7 +47,7 @@ ShopCatalog.Kinds = { GamePass = true, DeveloperProduct = true }
 -- Categories de la boutique (partie 3 de la spec). ForSale = true depuis « publie en live » (utilisateur) :
 -- le bouton d'achat est actif pour les produits ayant un Id.
 ShopCatalog.Categories = { "VIP", "Game Pass", "Packs", "Animaux et skins", "Pass saisonnier", "Pièces", "Objets cosmétiques" }
-ShopCatalog.ForSale = false -- retrait de la mise en vente demande par l'utilisateur (version 69) ; remettre true seulement sur « publie en live » tape ici
+ShopCatalog.ForSale = true -- mise en vente : « publie en live » donne par l'utilisateur (version 60)
 
 -- Categorie d'affichage de chaque produit (une categorie par produit).
 local CATEGORY = {
