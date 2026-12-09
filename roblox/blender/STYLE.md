@@ -21,3 +21,8 @@ Même règles pour arbres, rochers, clôtures, plantes, chemins, bâtiments, obj
 - Nom de pièce : `Nom__RRGGBB__cle` ; `cle` = nom du PNG, `RRGGBB` = teinte multipliée. UV en studs : une tuile = TILE[cle] studs (crepi 8, pierre 6, tuile 5, bois 4, tissu 3, herbe/terre/rocher 8).
 - Pièces sans cle (Vitre, Foyer…) : couleur seule. `Vitre` : transparence par code.
 - Maisons entrables : murs avec ouvertures réelles, `Porte` = vantail séparé, charnière à l'arête x min de la pièce (rotation par code), intérieur meublé.
+
+## Repères pour le code (noms de pièces)
+- `SlotPet` : emplacement d'un pet (disque, à rendre invisible). `SlotMob` : emplacement de garde. `Teleport` : point d'entrée/sortie de téléportation.
+- Sécurité = modules optionnels `security_kit/*` (laser, caméra, alarme, poste de garde, clôture électrique) débloqués par l'économie du jeu ; jamais intégrés aux maisons.
+- Château (`base_level8_v2`) = façade de l'arène ; `castle_interior` = lieu téléporté (hall de présentation, 9 vitrines `SlotPet`, porte vers l'arène).

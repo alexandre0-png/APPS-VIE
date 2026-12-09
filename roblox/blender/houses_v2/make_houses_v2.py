@@ -97,8 +97,9 @@ def kennel(x, y):
     B("NicheToit", "C46E50", (x - 0, y - 1.3, Z0 + 3.8), (5.0, 2.6, 0.4), "tuile", rot=(0.5, 0, 0)); B("NicheToit", "C46E50", (x, y + 1.3, Z0 + 3.8), (5.0, 2.6, 0.4), "tuile", rot=(-0.5, 0, 0))
     B("NicheTrou", "2A2420", (x, y - 1.82, Z0 + 1.3), (2.0, 0.1, 2.2)); slot("Pet", x, y - 3.6, Z0 + 0.15)
 def exterior(W, D, cx=0.0):
-    kennel(cx - W / 2 - 4.5, -D / 2 + 3); camera(cx + W / 2 - 3, -D / 2 - 0.5, Z0 + 8.0); alarm(cx - W / 2 - 1.6, -D / 2 - 3.5)
-    B("Panneau", "C8323C", (cx - W / 2 - 1.6, -D / 2 - 3.5 - 0.0, 1.0), (0.1, 0.1, 0.1))
+    kennel(cx - W / 2 - 4.5, -D / 2 + 3)
+    C("ZoneAccueil", "C4B494", (cx + W / 2 + 4.5, -D / 2 - 3, 0.06), 3.2, 0.12, "pierre", v=18); slot("Pet", cx + W / 2 + 4.5, -D / 2 - 3, 0.2, r=2.0)
+    for k in range(2): C("Gamelle", "C8CCD6", (cx + W / 2 + 3.2 + k * 2.6, -D / 2 - 1.4, 0.25), 0.45, 0.4, "metal", v=12)
 def new(): reset(); lib_tex2._m.clear()
 
 # ---- l3 maison-tour : corps + tour de pierre a toit conique
@@ -168,7 +169,7 @@ furniture(0, 0, 28, D); chimney(-8, 4, 18); chimney(8, 4, 18)
 exterior(W, D)
 finish(os.path.join(OUT, "house_l7_v2.fbx"))
 
-# ---- base_level1 : enclos 50x50 securise : clotures electrifiees, portail laser, poste de garde, niches
+# ---- base_level1 : enclos 50x50 avec zones d'accueil des pets (securite = modules optionnels de l'economie)
 new()
 for side in range(4):
     for i in range(7):
@@ -178,27 +179,18 @@ for side in range(4):
         C("Poteau", "6E4C2E", (pos[0], pos[1], 1.4), 0.3, 2.8, "ecorce", v=8)
 for (cx, cy, sx, sy) in [(-14, -25, 22, 0.28), (14, -25, 22, 0.28), (0, 25, 50, 0.28), (-25, 0, 0.28, 50), (25, 0, 0.28, 50)]:
     for z in (1.0, 2.0): B("Lisse", "A97A44", (cx, cy, z), (sx, sy, 0.34), "bois")
-for sx in (-1, 1):
-    C("Poteau", "3A3A42", (sx * 4.2, -25, 2.6), 0.4, 5.2, "metal", v=10); B("Emetteur", "C8CCD6", (sx * 4.2, -24.4, 3.2), (0.5, 0.5, 0.8), "metal")
-for z in (1.0, 2.2, 3.4): B("Laser", "FF2020", (0, -25, z), (7.8, 0.08, 0.08))
-B("Linteau", "3A3A42", (0, -25, 5.4), (9.4, 0.4, 0.5), "metal"); camera(4.2, -25.6, 5.0)
+for sx in (-1, 1): C("Poteau", "5A3C28", (sx * 4.2, -25, 2.3), 0.5, 4.6, "ecorce", v=10)
+B("Linteau", "5A3C28", (0, -25, 4.7), (9.4, 0.4, 0.6), "bois")
 B("Chemin", "C4B494", (0, -21, 0.1), (7.6, 6, 0.2), "pierre")
-for (x, y) in ((-24, -24), (24, -24)): alarm(x, y)
-# poste de garde
-B("Garde", "96622C", (-14, -19, 2.4), (5, 5, 4.8), "bois"); B("GardeToit", "C46E50", (-14, -19, 5.2), (6.2, 6.2, 0.5), "tuile"); B("Vitre", "9CC8E8", (-14, -21.55, 3.0), (2.4, 0.1, 1.6)); slot("Mob", -14, -22.5, 0.05)
 # niches (emplacements de pets) et gamelles
 for k, (x, y) in enumerate([(-16, 8), (0, 16), (16, 8)]):
     B("Niche", "96622C", (x, y, 1.4), (4.0, 3.2, 2.8), "bois"); B("NicheToit", "C46E50", (x, y, 3.1), (4.8, 3.8, 0.4), "tuile"); B("NicheTrou", "2A2420", (x, y - 1.62, 1.1), (1.8, 0.1, 2.0)); slot("Pet", x, y - 3.2, 0.05)
 for (x, y) in ((-10, -4), (0, -8), (10, -4)): slot("Pet", x, y, 0.05)
 finish(os.path.join(OUT, "base_level1_v2.fbx"))
 
-# ---- base_level8 : FORTERESSE D'ELEVAGE (niveau max). Hall d'exposition des pets + chambre forte laser + salle du trone. Entrable.
-new(); G, G2 = "FFCD46", "E6B030"; Z0 = 1.0; HH = 18
-B("Sol", "D9B56A", (0, 6, 0.5), (48, 32, 1.0), "pierre")
-wall("x", -9.5, -23, 23, HH, [(0, 8, Z0, Z0 + 9.5)], hexc=G, key="pierre", name="Murs")
-wall("x", 21.5, -23, 23, HH, [], hexc=G, key="pierre", name="Murs")
-wall("y", -23, -9.0, 21.0, HH, [], hexc=G, key="pierre", name="Murs"); wall("y", 23, -9.0, 21.0, HH, [], hexc=G, key="pierre", name="Murs")
-B("Plafond", G2, (0, 6, Z0 + HH + 0.4), (48, 32, 0.8), "pierre")
+# ---- base_level8 : CHATEAU = entree de l'arene. Exterieur plein ; interieur = lieu a part (castle_interior) atteint par teleportation.
+new(); G, G2 = "FFCD46", "E6B030"
+B("Corps", G, (0, 6, 9), (46, 30, 18), "pierre"); B("Soubassement", G2, (0, 6, 0.5), (48, 32, 1.0), "pierre")
 for sx in (-1, 1):
     for sy in (-1, 1):
         x, y = sx * 27, 6 + sy * 17
@@ -206,19 +198,28 @@ for sx in (-1, 1):
         B("Vitre", "9CC8E8", (x, y - 5.95, 18), (1.6, 0.3, 3.0))
         for k in range(3): a = k * 2.1; B("Creneau", G2, (x + 6.2 * math.cos(a), y + 6.2 * math.sin(a), 28.4), (1.4, 1.4, 1.4), "pierre", rot=(0, 0, a))
 C("Donjon", G, (0, 6, 29), 8.0, 20, "pierre", v=22); CN("ToitDonjon", "C8323C", (0, 6, 42), 9.8, 0.3, 9, "tuile", v=22)
-B("Porte", "6E4C2E", (-1.8, -9.2, 5.5), (3.6, 0.4, 9.0), "bois"); B("Porte", "6E4C2E", (1.8, -9.2, 5.5), (3.6, 0.4, 9.0), "bois")
-B("Arche", G2, (0, -9.7, 11.6), (9.4, 0.8, 1.6), "pierre")
-for i in (-3, -1, 1, 3): B("Creneau", G2, (i * 6.2, -9.7, Z0 + HH + 1.4), (3.0, 0.8, 1.6), "pierre")
-for c in (-14, 14): B("Vitre", "9CC8E8", (c, -9.55, 11), (2.4, 0.2, 4.0))
-B("Terrasse", "C4B494", (0, -14, 0.3), (12, 8, 0.6), "pierre")
-# interieur : tapis rouge, hall de vitrines a pets (6 emplacements), trone, chambre forte laser, bannieres, torches
-B("Tapis", "B02030", (0, 4, Z0 + 0.06), (4.4, 26, 0.12), "tissu")
-for k, (x, y) in enumerate([(-9, -3), (9, -3), (-9, 6), (9, 6), (-9, 15), (9, 15)]):
-    C("Piedestal", "C4B494", (x, y, Z0 + 1.0), 1.6, 2.0, "pierre", v=14); C("Dome", "9CC8E8", (x, y, Z0 + 3.2), 1.3, 2.2, v=14); slot("Pet", x, y, Z0 + 2.05, r=1.1)
-B("Trone", "6E4C2E", (0, 19, Z0 + 1.0), (3.2, 2.4, 2.0), "bois"); B("TroneDos", "B02030", (0, 20.2, Z0 + 3.6), (3.2, 0.5, 3.6), "tissu"); B("Marche", "A8A8B0", (0, 17.0, Z0 + 0.4), (6, 2.0, 0.8), "pierre")
-B("ChambreForte", "6E6E78", (-17, 17, Z0 + 4.5), (1.0, 9, 9), "metal"); B("Grille", "3A3A42", (-17, 12.3, Z0 + 4.5), (0.4, 0.4, 9), "metal")
-for z in (2.0, 3.4, 4.8): B("Laser", "FF2020", (-20, 12.5, Z0 + z), (6, 0.08, 0.08))
-slot("Mob", 0, 10, Z0 + 0.05); slot("Mob", -4, 0, Z0 + 0.05); slot("Mob", 4, 0, Z0 + 0.05)
-for sx in (-9, 9): C("Torche", "3A3A42", (sx, -8.0, Z0 + 5.0), 0.15, 1.4, "metal", v=6); S("Flamme", "FFB020", (sx, -8.0, Z0 + 6.0), 0.35, (1, 1, 1.4))
-for sx in (-9, 9): B("Banniere", "B02030", (sx, 20.8, Z0 + 8.5), (2.0, 0.1, 5.0), "tissu")
+B("Porte", "6E4C2E", (0, -9.1, 5), (7, 0.5, 10), "bois"); B("Arche", G2, (0, -9.4, 10.6), (8.2, 0.4, 1.4), "pierre")
+for i in (-3, -1, 1, 3): B("Creneau", G2, (i * 6.2, -9.1, 18.8), (3.0, 0.8, 1.6), "pierre")
+for c in (-14, -7, 7, 14): B("Vitre", "9CC8E8", (c, -9.05, 11), (2.4, 0.2, 4.0))
+B("Terrasse", "C4B494", (0, -14, 0.3), (12, 8, 0.6), "pierre"); slot("Teleport", 0, -12.5, 0.7, r=1.4)
 finish(os.path.join(OUT, "base_level8_v2.fbx"))
+
+# ---- castle_interior : lieu teleporte. Hall de presentation (revelation des oeufs / pets) + porte vers l'arene.
+new(); G, G2 = "FFCD46", "E6B030"
+C("Sol", "D9B56A", (0, 0, 0.5), 24, 1.0, "pierre", v=40)
+for k in range(16):
+    a = k * math.pi / 8; x, y = 23.2 * math.cos(a), 23.2 * math.sin(a)
+    if abs(a - 1.5708) < 0.12: continue
+    B("Mur", G, (x, y, 9.5), (9.8, 1.4, 17), "pierre", rot=(0, 0, a + 1.5708))
+C("Plafond", G2, (0, 0, 19.0), 24.5, 1.0, "pierre", v=40)
+C("Estrade", "C4B494", (0, 0, 1.6), 7.5, 1.2, "pierre", v=28); C("Piedestal", "A8A8B0", (0, 0, 3.2), 2.2, 2.0, "pierre", v=18); slot("Pet", 0, 0, 4.25, r=1.8)
+C("Spot", "FFE9A8", (0, 0, 17.8), 3.0, 0.4, v=20)
+B("Tapis", "B02030", (0, 12, 1.06), (5.0, 22, 0.12), "tissu")
+for k, a in enumerate([0.6, 1.2, 1.9, 2.5, 3.1, 3.7, 4.3, 5.0]):
+    x, y = 16 * math.cos(a), 16 * math.sin(a); C("Piedestal", "C4B494", (x, y, 2.0), 1.5, 2.0, "pierre", v=14); C("Dome", "9CC8E8", (x, y, 4.0), 1.2, 2.0, v=14); slot("Pet", x, y, 3.1, r=1.0)
+for k in range(6):
+    a = k * 1.047 + 0.52; x, y = 21.5 * math.cos(a), 21.5 * math.sin(a); B("Banniere", "B02030", (x, y, 11), (2.4, 0.2, 7.0), "tissu", rot=(0, 0, a + 1.5708))
+B("PorteArene", "3A3A42", (0, 23.4, 5.0), (7.0, 0.6, 9.0), "metal"); B("ArcheArene", G2, (0, 23.2, 10.0), (8.4, 0.8, 1.2), "pierre")
+slot("Teleport", 0, 20.5, 1.1, r=1.4); slot("Teleport", 0, -20.0, 1.1, r=1.4)
+for sx in (-1, 1): C("Torche", "3A3A42", (sx * 5, 22.0, 5.0), 0.15, 1.6, "metal", v=6); S("Flamme", "FFB020", (sx * 5, 22.0, 6.0), 0.35, (1, 1, 1.4))
+finish(os.path.join(OUT, "castle_interior.fbx"))
