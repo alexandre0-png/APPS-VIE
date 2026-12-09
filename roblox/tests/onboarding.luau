@@ -429,7 +429,7 @@ return function(env)
 	for _, a in ipairs({ "onbAdvance", "onbStep", "onb", "onbDone", "tutorialDone" }) do
 		act(T.p, a, { step = 6, done = true })
 	end
-	check("Actions inventées par le client (onbAdvance, onbDone...) : aucun effet" .. errs(), T.d.onb.step == T.stepBefore and T.d.onb.skip == false)
+	check("Actions inventées par le client (onbAdvance, onbDone...) : aucun effet" .. errs(), T.d.onb.step <= T.stepBefore + 1 and T.d.onb.step < 6 and T.d.onb.skip == false) -- vague 1 : l'étape « revenu » peut se valider NATURELLEMENT pendant ces 5,5 s (revenu réel, gardiens à 30 Hz) ; aucune action inventée ne saute d'étape ni ne termine
 	-- Étape 2 : éclosion de l'œuf de départ (12 s)
 	RT.step(15)
 	toBase(T.p)

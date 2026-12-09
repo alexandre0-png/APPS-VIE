@@ -2511,7 +2511,7 @@ local acc1, acc2, acc3, acc4 = 0, 0, 0, 0
 RunService.Heartbeat:Connect(function(dt)
 	K8.guardAcc = (K8.guardAcc or 0) + dt -- vague 1 (A2-F3) : gardiens à 30 Hz au plus (au lieu de chaque image) : moins de PivotTo répliqués
 	if K8.guardAcc >= 1 / (GC.stepHz or 30) then
-		local dg = math.min(K8.guardAcc, 0.25)
+		local dg = K8.guardAcc
 		K8.guardAcc = 0
 		guardsStep(dg)
 	end
@@ -3475,7 +3475,7 @@ RAction.OnServerEvent:Connect(function(player, action, arg)
 	end
 	s.lastAct = now
 	s.lastActive = now -- toute action = joueur actif
-	if s.quiet and not Lot7.PASSIVE[action] then
+	if s.quiet and actions[action] and not Lot7.PASSIVE[action] then
 		Lot7.endQuiet(s) -- vague 1 (A4-02) : premier geste du joueur
 	end
 	if s.evoBusy and action ~= "sync" then -- idée 2 : aucune autre action pendant la sauvegarde d'une évolution (quelques secondes au plus)
