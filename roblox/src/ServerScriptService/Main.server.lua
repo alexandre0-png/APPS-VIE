@@ -2535,7 +2535,20 @@ local function beltAddVisual(egg, ownerName)
 	if egg.forUser then
 		part:SetAttribute("ForUser", egg.forUser)
 	end
-	CollectionService:AddTag(part, "EggShake")
+	-- vague 1 (A2-A1) : PAS de tag EggShake (il figeait l'œuf à sa position de première vue côté client). Le client calcule x(t) depuis ces attributs
+	-- (Belt.visualX, temps serveur) ; le serveur garde sa propre position (10 Hz) pour valider l'achat.
+	local okT, serverNow = pcall(function()
+		return workspace:GetServerTimeNow()
+	end)
+	if okT and type(serverNow) == "number" then
+		part:SetAttribute("BeltBorn", serverNow - (os.clock() - egg.born))
+		part:SetAttribute("BeltSpeed", Belt.speedOf(Config, egg))
+		part:SetAttribute("BeltX0", Config.Map2.belt.x0)
+		part:SetAttribute("BeltX1", Config.Map2.belt.x1)
+		part:SetAttribute("BeltY", BELT_Y)
+		part:SetAttribute("BeltZ", Config.Map2.belt.z)
+		CollectionService:AddTag(part, "BeltMover")
+	end
 	local rare = Config.tierAtLeast(egg.tier, "announce")
 	if rare then
 		CollectionService:AddTag(part, "BeltRare") -- annonce visuelle côté client
@@ -2707,6 +2720,7 @@ function beltBuy(player, prompt)
 		return
 	end
 	if (root.Position - v.part.CFrame.Position).Magnitude > BELT_REACH then
+		notify(player, "Approche-toi de l'œuf pour le prendre.", "refuse") -- vague 1 : plus de refus silencieux
 		return
 	end
 	if #s.carry >= carryCap(s.data) then
