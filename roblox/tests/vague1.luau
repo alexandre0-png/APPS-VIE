@@ -635,6 +635,43 @@ return function(env)
 	else
 		check("Crochet de test des gardiens disponible (lot7Hooks.guards)", false)
 	end
+
+	---------------------------------------------------------------- 9. Tapis du marché : textes d'achat lisibles (logique et données seulement)
+	suite("Vague 1 (9) : tapis du marché : invite « Acheter : N pièces », étiquette rareté + prix, refus explicites (mains pleines, pièces manquantes)")
+	T.pp, T.okTxt = nil, true
+	for _, part in ipairs(T.folder:GetChildren()) do
+		local pr = part:FindFirstChildOfClass("ProximityPrompt")
+		if pr and part:GetAttribute("ForUser") == nil then
+			local price = part:GetAttribute("Price")
+			local at = rawget(pr, "__props").ActionText
+			local ot = rawget(pr, "__props").ObjectText
+			T.pp = pr
+			if not (type(price) == "number" and at == "Acheter : " .. cfg.fmt(price) .. " pièces" and type(ot) == "string" and ot:find("Œuf ", 1, true) == 1 and ot:find("tapis du marché", 1, true) ~= nil) then
+				T.okTxt = false
+			end
+		end
+	end
+	check("Chaque œuf payant du tapis : action « Acheter : <prix> pièces », objet « Œuf <rareté> · tapis du marché »", T.pp ~= nil and T.okTxt)
+	if T.pp then
+		T.part = T.pp.Parent
+		T.stand(T.p, T.part)
+		T.s.data.coins = 0
+		T.s.carry = {}
+		T.s.lastBeltTry = nil
+		T.f0 = #RT.fired + 1
+		RT.fire(RT.services.ProximityPromptService, "PromptTriggered", T.pp, T.p)
+		RT.step(0.3)
+		T.poorMsg = T.notified(T.p, "il t'en manque", T.f0)
+		T.s.carry = { { t = 1, rem = 10 }, { t = 1, rem = 10 }, { t = 1, rem = 10 }, { t = 1, rem = 10 }, { t = 1, rem = 10 }, { t = 1, rem = 10 }, { t = 1, rem = 10 }, { t = 1, rem = 10 } }
+		T.s.data.coins = 1e9
+		T.f0 = #RT.fired + 1
+		RT.step(0.3)
+		RT.fire(RT.services.ProximityPromptService, "PromptTriggered", T.pp, T.p)
+		RT.step(0.3)
+		T.fullMsg = T.notified(T.p, "mains sont pleines", T.f0)
+		T.s.carry = {}
+		check("Refus explicites : pièces manquantes (prix et manque), mains pleines (pas le « sac d'œufs »)", T.poorMsg and T.fullMsg)
+	end
 	T.env = { RT = RT, T = T }
 	env.vague1 = T
 end

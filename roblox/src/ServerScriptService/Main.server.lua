@@ -2596,7 +2596,13 @@ local function beltAnnounce(tier)
 	end
 end
 
+-- Vague 1 (A2-B) : texte de l'action d'achat d'un œuf du tapis (prix en pièces, lisible et sans ambiguïté).
+function Lot7.beltBuyText(price)
+	return "Acheter : " .. Config.fmt(price) .. " pièces"
+end
+
 local function beltAddVisual(egg, ownerName)
+
 	local t = Config.TIERS[egg.tier]
 	local part = Builder.egg(egg.tier, true)
 	local x = Belt.positionX(Config, egg, os.clock()) or Config.Map2.belt.x0
@@ -2630,8 +2636,8 @@ local function beltAddVisual(egg, ownerName)
 		pr.ActionText = "Prendre (gratuit)"
 		pr.ObjectText = "Œuf de bienvenue"
 	else
-		pr.ActionText = "Acheter 🪙 " .. Config.fmt(egg.price)
-		pr.ObjectText = "Œuf " .. t.name
+		pr.ActionText = Lot7.beltBuyText(egg.price) -- vague 1 (A2-B, tapis du marché) : prix lisible dans l'action
+		pr.ObjectText = "Œuf " .. t.name .. " · tapis du marché"
 	end
 	pr.HoldDuration = 0.3
 	pr.MaxActivationDistance = 10
@@ -2647,7 +2653,7 @@ local function beltAddVisual(egg, ownerName)
 	if egg.forUser then
 		label = "🎁 Œuf de bienvenue de " .. tostring(ownerName or "?") .. "\nGratuit"
 	else
-		label = t.name .. "\n🪙 " .. Config.fmt(egg.price)
+		label = t.name .. "\n" .. Config.fmt(egg.price) .. " pièces 🪙"
 	end
 	Builder.sign(part, label, t.color, 3, 200)
 	part.Parent = beltFolder
@@ -2800,13 +2806,13 @@ function beltBuy(player, prompt)
 		return
 	end
 	if #s.carry >= carryCap(s.data) then
-		notify(player, "Sac plein ! Rapporte tes œufs à ta base.")
+		notify(player, "Tes mains sont pleines : rapporte d'abord ton œuf à ta base.", "refuse") -- vague 1 : « mains » (portage), pas le sac d'œufs
 		return
 	end
 	local ok, res = Belt.tryBuy(Config, beltSt, player.UserId, id, s.data.coins, now)
 	if not ok then
 		if res == "poor" then
-			notify(player, "Pas assez de pièces : il te faut " .. Config.fmt(v.egg.price) .. " 🪙.", "refuse")
+			notify(player, "Pas assez de pièces : cet œuf coûte " .. Config.fmt(v.egg.price) .. " 🪙, il t'en manque " .. Config.fmt(math.max(0, math.ceil(v.egg.price - s.data.coins))) .. ".", "refuse")
 		else
 			notify(player, BELT_MSG[res] or "Achat impossible.", "refuse")
 		end
