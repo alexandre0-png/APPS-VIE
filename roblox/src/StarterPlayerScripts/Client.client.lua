@@ -1442,7 +1442,15 @@ function render()
 			for _, m in ipairs(CC.milestones) do -- jalons : repères sur la barre
 				make("Frame", { Position = UDim2.fromScale((m - 0.5) / CC.days, 0), Size = UDim2.fromOffset(2, 9), BackgroundColor3 = COL.yellow, BorderSizePixel = 0, ZIndex = 2 }, barBg)
 			end
+			-- vague 1 : bouton « Réclamer » EN HAUT (avant : sous la grille de 30 cases, hors écran) dès qu'un jour est à réclamer
+			local todayIdx = string.find(cal.states, "t", 1, true)
+			if todayIdx and cal.eligible then
+				addRow({ icon = "🎁", title = "Jour " .. todayIdx .. " : ta récompense t'attend", desc = Calendar.rewardText(Config, todayIdx), btn = "Réclamer", btnColor = COL.green, onClick = function()
+					RAction:FireServer("calClaim", { day = todayIdx, how = "today" })
+				end })
+			end
 			-- Légendaire du jour 3 : mis en avant (compte à rebours visible dès le jour 1)
+
 			local legGot = string.sub(cal.states, CC.legendaryDay, CC.legendaryDay) == "c"
 			local lf = addRow({
 				icon = "🌟", iconColor = legTier.color, title = cal.legendary, titleColor = legTier.color,

@@ -22732,7 +22732,18 @@ function Lot7.endQuiet(s)
 end
 -- Vague 1 (vente) : base pleine : comment libérer un emplacement (le bouton « Vendre » est dans 📖 Pets, onglets Œufs et Pets).
 Lot7.FULL_MSG = "Base pleine ! Ouvre 📖 Pets et touche « Vendre » sur un œuf ou un pet : tu récupères des pièces et libères un emplacement."
+-- Vague 1 (vente) : un emplacement vendu quitte la liste des suiveurs ET l'équipe de combat (sinon l'équipe pointait un emplacement vide ou un autre pet).
+function Lot7.dropSlot(s, i)
+	for _, list in ipairs({ s.data.equip, s.data.battle and s.data.battle.team or {} }) do
+		for n = #list, 1, -1 do
+			if list[n] == i then
+				table.remove(list, n)
+			end
+		end
+	end
+end
 Lot7.PASSIVE = {
+
  sync = true, shopEv = true, seasonView = true, top = true, ravenList = true, cineSeen = true, evoPreview = true, onbSkip = true }
 
 function hatch(s, i, quiet)
@@ -24621,11 +24632,7 @@ function actions.sell(s, i)
 	local gain = Config.sellValue(sl.p, sl.s, sl.m)
 	s.data.coins += gain
 	s.data.slots[i] = false
-	for n = #s.data.equip, 1, -1 do -- vague 1 : un pet vendu ne suit plus le joueur (comme sellDupes)
-		if s.data.equip[n] == i then
-			table.remove(s.data.equip, n)
-		end
-	end
+	Lot7.dropSlot(s, i) -- vague 1 : un pet vendu ne suit plus le joueur et quitte l'équipe de combat
 	qp(s, "sell", 1)
 	refreshPad(s, i)
 	rebuildFollowers(s)
@@ -24660,6 +24667,7 @@ function actions.sellDupes(s)
 	end
 	for _, i in ipairs(list) do
 		d.slots[i] = false
+		Lot7.dropSlot(s, i) -- vague 1 : quitte aussi l'équipe de combat
 		refreshPad(s, i)
 		for n = #d.equip, 1, -1 do
 			if d.equip[n] == i then
@@ -39278,7 +39286,15 @@ function render()
 			for _, m in ipairs(CC.milestones) do -- jalons : repères sur la barre
 				make("Frame", { Position = UDim2.fromScale((m - 0.5) / CC.days, 0), Size = UDim2.fromOffset(2, 9), BackgroundColor3 = COL.yellow, BorderSizePixel = 0, ZIndex = 2 }, barBg)
 			end
+			-- vague 1 : bouton « Réclamer » EN HAUT (avant : sous la grille de 30 cases, hors écran) dès qu'un jour est à réclamer
+			local todayIdx = string.find(cal.states, "t", 1, true)
+			if todayIdx and cal.eligible then
+				addRow({ icon = "🎁", title = "Jour " .. todayIdx .. " : ta récompense t'attend", desc = Calendar.rewardText(Config, todayIdx), btn = "Réclamer", btnColor = COL.green, onClick = function()
+					RAction:FireServer("calClaim", { day = todayIdx, how = "today" })
+				end })
+			end
 			-- Légendaire du jour 3 : mis en avant (compte à rebours visible dès le jour 1)
+
 			local legGot = string.sub(cal.states, CC.legendaryDay, CC.legendaryDay) == "c"
 			local lf = addRow({
 				icon = "🌟", iconColor = legTier.color, title = cal.legendary, titleColor = legTier.color,

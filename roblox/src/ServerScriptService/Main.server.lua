@@ -1114,7 +1114,18 @@ function Lot7.endQuiet(s)
 end
 -- Vague 1 (vente) : base pleine : comment libérer un emplacement (le bouton « Vendre » est dans 📖 Pets, onglets Œufs et Pets).
 Lot7.FULL_MSG = "Base pleine ! Ouvre 📖 Pets et touche « Vendre » sur un œuf ou un pet : tu récupères des pièces et libères un emplacement."
+-- Vague 1 (vente) : un emplacement vendu quitte la liste des suiveurs ET l'équipe de combat (sinon l'équipe pointait un emplacement vide ou un autre pet).
+function Lot7.dropSlot(s, i)
+	for _, list in ipairs({ s.data.equip, s.data.battle and s.data.battle.team or {} }) do
+		for n = #list, 1, -1 do
+			if list[n] == i then
+				table.remove(list, n)
+			end
+		end
+	end
+end
 Lot7.PASSIVE = {
+
  sync = true, shopEv = true, seasonView = true, top = true, ravenList = true, cineSeen = true, evoPreview = true, onbSkip = true }
 
 function hatch(s, i, quiet)
@@ -3003,11 +3014,7 @@ function actions.sell(s, i)
 	local gain = Config.sellValue(sl.p, sl.s, sl.m)
 	s.data.coins += gain
 	s.data.slots[i] = false
-	for n = #s.data.equip, 1, -1 do -- vague 1 : un pet vendu ne suit plus le joueur (comme sellDupes)
-		if s.data.equip[n] == i then
-			table.remove(s.data.equip, n)
-		end
-	end
+	Lot7.dropSlot(s, i) -- vague 1 : un pet vendu ne suit plus le joueur et quitte l'équipe de combat
 	qp(s, "sell", 1)
 	refreshPad(s, i)
 	rebuildFollowers(s)
@@ -3042,6 +3049,7 @@ function actions.sellDupes(s)
 	end
 	for _, i in ipairs(list) do
 		d.slots[i] = false
+		Lot7.dropSlot(s, i) -- vague 1 : quitte aussi l'équipe de combat
 		refreshPad(s, i)
 		for n = #d.equip, 1, -1 do
 			if d.equip[n] == i then

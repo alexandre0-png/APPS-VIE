@@ -736,6 +736,7 @@ return function(env)
 	---------------------------------------------------------------- 11. Calendrier : réclamer chaque jour et chaque jalon, jamais deux fois
 	suite("Vague 1 (11) : calendrier : la carte du jour réclame ; chaque jour (1 à 30, jalons compris) se réclame UNE fois")
 	T.clientC = T.src("StarterPlayerScripts/Client.client.lua")
+	check("Client : bouton « Réclamer » en HAUT du calendrier dès qu'un jour est à réclamer", T.clientC:find("ta récompense t'attend", 1, true) ~= nil)
 	check("Client : toucher la carte du jour (état « t ») envoie calClaim (avant : simple sélection)", T.clientC:find('if st == "t" then\n\t\t\t\t\t\tRAction:FireServer("calClaim", { day = d, how = "today" })', 1, true) ~= nil)
 	if T.sb then
 		T.dc = T.sb.data
@@ -788,6 +789,7 @@ return function(env)
 		d2.slots[1] = { k = "e", t = 3, ends = 1700000000 + RT.now + 9999, shield = 0 }
 		d2.slots[2] = { k = "p", p = 1, s = 2, m = 1 }
 		d2.equip = { 2 }
+		d2.battle.team = { 2 }
 		T.c0 = d2.coins
 		T.f0 = #RT.fired + 1
 		T.act(T.pb, "sellEgg", 1)
@@ -796,7 +798,7 @@ return function(env)
 		T.act(T.pb, "sell", 2)
 		T.petGain = d2.coins - T.c1
 		check("Vendre un œuf : +" .. cfg.eggSellValue(3) .. " pièces, emplacement 1 libéré, message « vendu, emplacement 1 libéré »", math.abs(T.eggGain - cfg.eggSellValue(3)) < 50 and not d2.slots[1] and T.notified(T.pb, "emplacement 1 libéré", T.f0))
-		check("Vendre un pet : pièces versées, emplacement libéré, le pet ne suit plus le joueur", T.petGain >= cfg.sellValue(1, 2, 1) - 1 and not d2.slots[2] and #d2.equip == 0 and T.notified(T.pb, "emplacement 2 libéré", T.f0))
+		check("Vendre un pet : pièces versées, emplacement libéré, le pet ne suit plus le joueur", T.petGain >= cfg.sellValue(1, 2, 1) - 1 and not d2.slots[2] and #d2.equip == 0 and #d2.battle.team == 0 and T.notified(T.pb, "emplacement 2 libéré", T.f0)) -- vague 1 : quitte aussi l'équipe de combat
 		check("Base pleine : le message indique où vendre (📖 Pets, « Vendre ») et pourquoi (pièces, emplacement libéré)", T.main:find("Ouvre 📖 Pets et touche « Vendre »", 1, true) ~= nil)
 		check("Client : notes « Vendre … libères un emplacement » dans les onglets Œufs et Pets", T.clientC:find("« Vendre » un œuf : tu récupères des pièces et tu libères un emplacement", 1, true) ~= nil and T.clientC:find("« Vendre » un pet : tu récupères des pièces", 1, true) ~= nil)
 	end

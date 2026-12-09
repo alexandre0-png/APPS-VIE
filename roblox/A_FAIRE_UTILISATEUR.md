@@ -37,6 +37,7 @@ Les cases sont à cocher au fur et à mesure.
 - [ ] **Arrivée** : (1) hub : le survol d'accueil ne se joue qu'à ta toute première visite (un compte qui a déjà joué ne le voit plus) ; (2) partie : l'intro ne se joue qu'une fois, le mini tutoriel caméra ne s'enchaîne plus pendant le tutoriel guidé ; (3) reviens après que des œufs ont fini d'éclore hors ligne : aucune animation d'éclosion à l'arrivée, puis un seul message « Pendant ton absence, N œuf(s) ont éclos » quand tu bouges ou agis.
 - [ ] **Guidage** : après avoir fini ou passé le tutoriel, l'ancien « Étape 2/4 : prends l'œuf de bienvenue » ne revient plus, même après reconnexion.
 - [ ] **Gus et gardiens** : ils marchent jusqu'à un point, s'arrêtent 1,5 à 3 s en regardant autour, repartent vers un autre point ; ils se retournent progressivement (plus de demi-tour instantané) ; un bruit les fait venir voir au pas ; ils attrapent toujours comme avant. Regarde aussi l'onglet réseau (Network) : moins de trafic qu'avant pour les gardiens.
+- [ ] **Arène** : bouton « ⚔️ Combattre » -> le combat démarre du premier coup ; **calendrier** : toucher la carte verte du jour donne la récompense (une seule fois) ; **vente** : 📖 Pets > Œufs ou Pets > « Vendre » : message « emplacement libéré » ; **voyages** : chaque portail et chaque arche « Retour à la base » te pose dehors, jamais dans un mur ou un objet.
 
 ## 1. Autoriser les outils de vérification (optionnel, 2 minutes)
 
