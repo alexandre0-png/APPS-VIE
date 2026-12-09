@@ -2579,6 +2579,10 @@ Config.Map2 = {
 	},
 	neighbors = { { 1, 2, "B1B2" }, { 1, 3, "B1B3" }, { 3, 5, "B3B5" }, { 5, 4, "B5B4" } }, -- bases voisines et chemin qui les relie (B2 et B4 : par la place)
 }
+-- VAGUE 1 (demandé par la mission monde) : exceptions d'orientation des pets Blender, par indice d'espèce : { yaw, pitch, roll } en degrés = direction du
+-- museau du modèle livré par rapport à -Z (ex. [12] = { yaw = 90 } pour un modèle livré museau vers +X). Vide : tous les modèles sont livrés face -Z,
+-- debout (règle de BLENDER_REQUESTS) ; à remplir d'après un contrôle dans Studio (A_FAIRE_UTILISATEUR). Lu par Builder (customPet).
+Config.petOrient = {}
 
 ---------------------------------------------------------------- Lot GRAPHISMES : lumière unifiée, sol, arbres, budgets de rendu
 -- Lumière : UNE palette chaude pour toute la carte. Chaque zone (hub = village et place, plots = parcelles des joueurs, arena = colisée, castle = château,
@@ -7627,6 +7631,78 @@ function Assets.addCollider(key, model, x, z, gy, rotDeg, parent, counts, reserv
 		made = p
 	end)
 	return made
+end
+
+-- VAGUE 1 : face d'une texture « de dessus » selon la forme : un cylindre couché puis redressé (lacs, fontaine, coudes de rivière) a sa face plate
+-- du dessus en Right (axe X vers le haut) ; « Top » d'un cylindre est sa surface courbe (texture invisible ou mal projetée). Pur, testé.
+function Assets.textureFace(isCylinder, face)
+	if isCylinder and face == "Top" then
+		return "Right"
+	end
+	return face
+end
+
+---------------------------------------------------------------- VAGUE 1 (monde) : pets Blender (mutations, pivot)
+-- Pièces jamais teintées par une mutation (traits du visage, sabots, dents...) : nom de base sans suffixe de couleur (Assets.baseName).
+Assets.MUT_KEEP = { Yeux = true, Oeil = true, Oeils = true, Nez = true, Bec = true, Dents = true, Sabots = true, Langue = true, Pupilles = true, Bouche = true, Griffes = true }
+Assets.DARK = 0.3 -- luminance (0..1) sous laquelle une pièce est un accent sombre (tête noire du mouton, pattes) : elle garde sa couleur
+function Assets.luminance(c)
+	if type(c) ~= "table" and type(c) ~= "userdata" then
+		return 1
+	end
+	local ok, l = pcall(function()
+		return 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B
+	end)
+	if ok and type(l) == "number" and l == l then
+		return l
+	end
+	return 1
+end
+-- Pièces d'un pet Blender que la mutation teinte. parts = { { name, color }, ... } (nom brut, couleur Color3). Règle : ni les traits du visage
+-- (MUT_KEEP) ni les accents sombres (luminance < DARK) ; si cela ne laisse rien (pet entièrement sombre), toutes les pièces hors MUT_KEEP.
+-- Retourne un tableau d'indices. Pur, testé.
+function Assets.mutationTargets(parts)
+	local out, any = {}, {}
+	for i, p in ipairs(parts or {}) do
+		local base = Assets.baseName(p.name)
+		if not Assets.MUT_KEEP[base] then
+			any[#any + 1] = i
+			if Assets.luminance(p.color) >= Assets.DARK then
+				out[#out + 1] = i
+			end
+		end
+	end
+	if #out == 0 then
+		return any
+	end
+	return out
+end
+-- Pièce principale d'un pet Blender (porte l'étiquette et le pivot) : la plus volumineuse hors MUT_KEEP. parts = { { name, volume } }. Retourne
+-- l'indice (ou nil si vide).
+function Assets.primaryIndex(parts)
+	local best, bv = nil, -1
+	for i, p in ipairs(parts or {}) do
+		local v = type(p.volume) == "number" and p.volume or 0
+		if not Assets.MUT_KEEP[Assets.baseName(p.name)] and v > bv then
+			best, bv = i, v
+		end
+	end
+	if not best and parts and #parts > 0 then
+		best = 1
+	end
+	return best
+end
+-- Rotation de correction d'une espèce (Config.petOrient[i] = { yaw, pitch, roll } en degrés : direction du MUSEAU du modèle livré par rapport à
+-- -Z). Retourne (pitch, yaw, roll) en radians à appliquer au repère du pivot, 0, 0, 0 par défaut (modèle livré face -Z, debout).
+function Assets.petOrientation(orientTable, idx)
+	local o = type(orientTable) == "table" and orientTable[idx] or nil
+	if type(o) ~= "table" then
+		return 0, 0, 0
+	end
+	local function deg(v)
+		return (type(v) == "number" and v == v) and math.rad(v) or 0
+	end
+	return deg(o.pitch), deg(o.yaw), deg(o.roll)
 end
 
 function Assets.new(Config, deps)
@@ -21917,6 +21993,29 @@ function HubWorld.placeModel(model, x, z, rotDeg, height, parent)
 end
 
 -- Retourne { spawn, zones = { [taille] = { part, label, center, radius } }, folder }
+-- VAGUE 1 : un arbre du village peut-il pousser en (x, z) ? Non s'il est à moins de 18 studs du centre d'un portail (arcs de rayon 62 et 108, angles
+-- -72° à 72° par pas de 36°, `count` portails par arc) ou à moins de 6 studs de la mare (rectangle pond = { x, z, w, d }). Pur, testé.
+function HubWorld.treeFree(x, z, count, pond)
+	if type(x) ~= "number" or type(z) ~= "number" then
+		return false
+	end
+	for i = 1, (count or 5) do
+		local a = math.rad(-72 + (i - 1) * 36)
+		for _, R in ipairs({ 62, 108 }) do
+			local cx, cz = math.sin(a) * R, -math.cos(a) * R
+			if (x - cx) ^ 2 + (z - cz) ^ 2 < 18 * 18 then
+				return false
+			end
+		end
+	end
+	if type(pond) == "table" and type(pond.x) == "number" then
+		if math.abs(x - pond.x) < pond.w / 2 + 6 and math.abs(z - pond.z) < pond.d / 2 + 6 then
+			return false
+		end
+	end
+	return true
+end
+
 function HubWorld.build(Config)
 	local world = Instance.new("Folder")
 	world.Name = "HubWorld"
@@ -22098,9 +22197,10 @@ function HubWorld.build(Config)
 	for i = 1, 6 do -- bancs autour de la fontaine
 		local a = i / 6 * math.pi * 2 + 0.5
 		local bx, bz = math.sin(a) * 15, math.cos(a) * 15
-		local look = CFrame.lookAt(Vector3.new(bx, 1.6, bz), Vector3.new(0, 1.6, 0))
-		local seat = part({ Name = "BenchSeat", Size = Vector3.new(6, 0.6, 2), CFrame = look, Color = Color3.fromRGB(150, 104, 70), Material = Enum.Material.WoodPlanks }, world)
-		local back = part({ Name = "BenchBack", Size = Vector3.new(6, 1.8, 0.4), CFrame = look * CFrame.new(0, 1.2, 1), Color = Color3.fromRGB(130, 90, 60), Material = Enum.Material.WoodPlanks }, world)
+		-- VAGUE 1 : assise PLEINE posée au sol (bas à 0, dessus à 1,6 comme avant ; avant : planche de 0,6 qui flottait à 1,3), dossier posé dessus
+		local look = CFrame.lookAt(Vector3.new(bx, 0.8, bz), Vector3.new(0, 0.8, 0))
+		local seat = part({ Name = "BenchSeat", Size = Vector3.new(6, 1.6, 2), CFrame = look, Color = Color3.fromRGB(150, 104, 70), Material = Enum.Material.WoodPlanks }, world)
+		local back = part({ Name = "BenchBack", Size = Vector3.new(6, 1.8, 0.4), CFrame = look * CFrame.new(0, 1.7, 0.8), Color = Color3.fromRGB(130, 90, 60), Material = Enum.Material.WoodPlanks }, world)
 		benchItems[#benchItems + 1] = { seat = seat, back = back, x = bx, z = bz, rot = math.deg(a) }
 	end
 	local pathIndex = 0
@@ -22144,9 +22244,16 @@ function HubWorld.build(Config)
 		local a = k / 16 * math.pi * 2
 		lampItems[#lampItems + 1] = lamp(Vector3.new(math.sin(a) * 47, 0, math.cos(a) * 47), world)
 	end
-	for _ = 1, 46 do
+	-- VAGUE 1 : jamais d'arbre sur un portail (arcs de rayon 62 et 108) ni dans la mare (HubWorld.treeFree, pur et testé)
+	local planted, tries = 0, 0
+	while planted < 46 and tries < 400 do
+		tries += 1
 		local a, r = rng:NextNumber(0, math.pi * 2), rng:NextNumber(70, 190)
-		tree(Vector3.new(math.sin(a) * r, 0, math.cos(a) * r), world, rng)
+		local tx, tz = math.sin(a) * r, math.cos(a) * r
+		if HubWorld.treeFree(tx, tz, #sizes, Config.HubPond) then
+			planted += 1
+			tree(Vector3.new(tx, 0, tz), world, rng)
+		end
 	end
 	local flowerColors = { Color3.fromRGB(255, 120, 150), Color3.fromRGB(255, 220, 90), Color3.fromRGB(190, 140, 255), Color3.fromRGB(120, 220, 255) }
 	for _ = 1, 90 do

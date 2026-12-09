@@ -2579,6 +2579,10 @@ Config.Map2 = {
 	},
 	neighbors = { { 1, 2, "B1B2" }, { 1, 3, "B1B3" }, { 3, 5, "B3B5" }, { 5, 4, "B5B4" } }, -- bases voisines et chemin qui les relie (B2 et B4 : par la place)
 }
+-- VAGUE 1 (demandé par la mission monde) : exceptions d'orientation des pets Blender, par indice d'espèce : { yaw, pitch, roll } en degrés = direction du
+-- museau du modèle livré par rapport à -Z (ex. [12] = { yaw = 90 } pour un modèle livré museau vers +X). Vide : tous les modèles sont livrés face -Z,
+-- debout (règle de BLENDER_REQUESTS) ; à remplir d'après un contrôle dans Studio (A_FAIRE_UTILISATEUR). Lu par Builder (customPet).
+Config.petOrient = {}
 
 ---------------------------------------------------------------- Lot GRAPHISMES : lumière unifiée, sol, arbres, budgets de rendu
 -- Lumière : UNE palette chaude pour toute la carte. Chaque zone (hub = village et place, plots = parcelles des joueurs, arena = colisée, castle = château,
@@ -7627,6 +7631,78 @@ function Assets.addCollider(key, model, x, z, gy, rotDeg, parent, counts, reserv
 		made = p
 	end)
 	return made
+end
+
+-- VAGUE 1 : face d'une texture « de dessus » selon la forme : un cylindre couché puis redressé (lacs, fontaine, coudes de rivière) a sa face plate
+-- du dessus en Right (axe X vers le haut) ; « Top » d'un cylindre est sa surface courbe (texture invisible ou mal projetée). Pur, testé.
+function Assets.textureFace(isCylinder, face)
+	if isCylinder and face == "Top" then
+		return "Right"
+	end
+	return face
+end
+
+---------------------------------------------------------------- VAGUE 1 (monde) : pets Blender (mutations, pivot)
+-- Pièces jamais teintées par une mutation (traits du visage, sabots, dents...) : nom de base sans suffixe de couleur (Assets.baseName).
+Assets.MUT_KEEP = { Yeux = true, Oeil = true, Oeils = true, Nez = true, Bec = true, Dents = true, Sabots = true, Langue = true, Pupilles = true, Bouche = true, Griffes = true }
+Assets.DARK = 0.3 -- luminance (0..1) sous laquelle une pièce est un accent sombre (tête noire du mouton, pattes) : elle garde sa couleur
+function Assets.luminance(c)
+	if type(c) ~= "table" and type(c) ~= "userdata" then
+		return 1
+	end
+	local ok, l = pcall(function()
+		return 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B
+	end)
+	if ok and type(l) == "number" and l == l then
+		return l
+	end
+	return 1
+end
+-- Pièces d'un pet Blender que la mutation teinte. parts = { { name, color }, ... } (nom brut, couleur Color3). Règle : ni les traits du visage
+-- (MUT_KEEP) ni les accents sombres (luminance < DARK) ; si cela ne laisse rien (pet entièrement sombre), toutes les pièces hors MUT_KEEP.
+-- Retourne un tableau d'indices. Pur, testé.
+function Assets.mutationTargets(parts)
+	local out, any = {}, {}
+	for i, p in ipairs(parts or {}) do
+		local base = Assets.baseName(p.name)
+		if not Assets.MUT_KEEP[base] then
+			any[#any + 1] = i
+			if Assets.luminance(p.color) >= Assets.DARK then
+				out[#out + 1] = i
+			end
+		end
+	end
+	if #out == 0 then
+		return any
+	end
+	return out
+end
+-- Pièce principale d'un pet Blender (porte l'étiquette et le pivot) : la plus volumineuse hors MUT_KEEP. parts = { { name, volume } }. Retourne
+-- l'indice (ou nil si vide).
+function Assets.primaryIndex(parts)
+	local best, bv = nil, -1
+	for i, p in ipairs(parts or {}) do
+		local v = type(p.volume) == "number" and p.volume or 0
+		if not Assets.MUT_KEEP[Assets.baseName(p.name)] and v > bv then
+			best, bv = i, v
+		end
+	end
+	if not best and parts and #parts > 0 then
+		best = 1
+	end
+	return best
+end
+-- Rotation de correction d'une espèce (Config.petOrient[i] = { yaw, pitch, roll } en degrés : direction du MUSEAU du modèle livré par rapport à
+-- -Z). Retourne (pitch, yaw, roll) en radians à appliquer au repère du pivot, 0, 0, 0 par défaut (modèle livré face -Z, debout).
+function Assets.petOrientation(orientTable, idx)
+	local o = type(orientTable) == "table" and orientTable[idx] or nil
+	if type(o) ~= "table" then
+		return 0, 0, 0
+	end
+	local function deg(v)
+		return (type(v) == "number" and v == v) and math.rad(v) or 0
+	end
+	return deg(o.pitch), deg(o.yaw), deg(o.roll)
 end
 
 function Assets.new(Config, deps)
@@ -29513,20 +29589,42 @@ local function customPet(petIdx, size)
 		if not fitted then
 			error(why)
 		end
-		local first = nil
+		local parts = {}
 		for _, d in ipairs(clone:GetDescendants()) do
 			if d:IsA("BasePart") then
 				d.Anchored = true
 				d.CanCollide = false
-				first = first or d
+				parts[#parts + 1] = d
 			end
 		end
-		if not first then
+		if #parts == 0 then
 			error("aucune part")
 		end
-		clone.PrimaryPart = clone.PrimaryPart or first
+		-- VAGUE 1 : orientation et pivot NORMALISÉS (avant : repère de la première pièce venue, pet couché ou « qui regarde le sol » si cette
+		-- pièce portait la rotation de l'import, posé à height / 2 en supposant un pivot au centre). Repère du pivot = axes du monde (modèle
+		-- livré face -Z, debout), corrigé par Config.petOrient[espèce] pour les exceptions ; pivot au BAS de la boîte englobante : l'appelant
+		-- pose donc le pet au contact du socle (levage 0).
+		clone.PrimaryPart = nil
+		local box0 = clone:GetBoundingBox()
+		clone.WorldPivot = CFrame.new(box0.Position)
+		local pitch, yaw, roll = AssetsMod.petOrientation(Config.petOrient, petIdx)
+		if pitch ~= 0 or yaw ~= 0 or roll ~= 0 then
+			clone:PivotTo(CFrame.new(box0.Position) * CFrame.Angles(pitch, yaw, roll):Inverse()) -- redresse le modèle : museau vers -Z
+			clone.WorldPivot = CFrame.new(clone:GetPivot().Position)
+		end
+		local box, ext = clone:GetBoundingBox()
+		local bottom = CFrame.new(box.Position.X, box.Position.Y - ext.Y / 2, box.Position.Z)
+		local info = {}
+		for i, d in ipairs(parts) do
+			info[i] = { name = d.Name, volume = d.Size.X * d.Size.Y * d.Size.Z }
+		end
+		local prim = parts[AssetsMod.primaryIndex(info)] -- plus grosse pièce hors yeux / nez : porte l'étiquette et le pivot
+		clone.PrimaryPart = prim
+		prim.PivotOffset = prim.CFrame:ToObjectSpace(bottom)
+		clone:SetAttribute("PivotBase", true)
+		clone:SetAttribute("Height", ext.Y)
 		clone.Name = "Pet"
-		return height / 2, height + 1.2
+		return 0, (box.Position.Y + ext.Y / 2 - prim.Position.Y) + 1.2
 	end)
 	if not ok then
 		pcall(function()
@@ -29554,6 +29652,60 @@ local function evolveLook(model, f, lift, labelY)
 	return lift * k, labelY * k
 end
 
+-- Particules de mutation (pet procédural ET modèle Blender) : étincelles de la couleur de la mutation, arc-en-ciel en dégradé.
+local function mutationParticles(parent, mut, R)
+	if not (mut.color or mut.rainbow) or not parent then
+		return
+	end
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = SPARK
+	e.Rate = 8
+	e.Lifetime = NumberRange.new(1, 2)
+	e.Speed = NumberRange.new(1, 3)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.LightEmission = 1
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5 * R), NumberSequenceKeypoint.new(1, 0) })
+	if mut.rainbow then
+		e.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 60, 60)),
+			ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 240, 60)),
+			ColorSequenceKeypoint.new(0.66, Color3.fromRGB(60, 255, 120)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 120, 255)),
+		})
+	else
+		e.Color = ColorSequence.new(mut.color)
+	end
+	e.Parent = parent
+end
+
+-- VAGUE 1 : la mutation (Doré, Néon, Arc-en-ciel...) s'applique AUSSI aux modèles Blender (avant : retour avant la teinte, « le mouton doré n'est
+-- pas doré »). Teinte des pièces du corps choisies par Assets.mutationTargets (ni yeux, nez, bec, dents, sabots, ni accents sombres), reflet
+-- léger, particules sur la pièce principale. Aucune Part ajoutée. Retourne le nombre de pièces teintées.
+function Builder.mutateModel(model, mut)
+	if not (mut and (mut.color or mut.rainbow)) then
+		return 0
+	end
+	local n = 0
+	pcall(function()
+		local parts, info = {}, {}
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") then
+				parts[#parts + 1] = d
+				info[#info + 1] = { name = d.Name, color = d.Color }
+			end
+		end
+		local col = mut.color or Color3.fromRGB(255, 120, 220)
+		for _, i in ipairs(AssetsMod.mutationTargets(info)) do
+			parts[i].Color = col
+			parts[i].Reflectance = 0.15
+			n = n + 1
+		end
+		mutationParticles(model.PrimaryPart, mut, 1)
+		model:SetAttribute("Mutated", n)
+	end)
+	return n
+end
+
 function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	local def = Config.PETS[petIdx]
 	local size = Config.SIZES[sizeIdx]
@@ -29561,6 +29713,7 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	local custom, customLift, customLabel = customPet(petIdx, size)
 	if custom then
 		custom:SetAttribute("Tier", def.tier)
+		Builder.mutateModel(custom, mut)
 		customLift, customLabel = evolveLook(custom, form, customLift, customLabel) -- idée 2 : forme 2
 		return custom, customLift, customLabel
 	end
@@ -29706,27 +29859,7 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	coin.Parent = body
 
 	-- mutation : particules
-	if mut.color or mut.rainbow then
-		local e = Instance.new("ParticleEmitter")
-		e.Texture = SPARK
-		e.Rate = 8
-		e.Lifetime = NumberRange.new(1, 2)
-		e.Speed = NumberRange.new(1, 3)
-		e.SpreadAngle = Vector2.new(180, 180)
-		e.LightEmission = 1
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5 * R), NumberSequenceKeypoint.new(1, 0) })
-		if mut.rainbow then
-			e.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 60, 60)),
-				ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 240, 60)),
-				ColorSequenceKeypoint.new(0.66, Color3.fromRGB(60, 255, 120)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 120, 255)),
-			})
-		else
-			e.Color = ColorSequence.new(mut.color)
-		end
-		e.Parent = body
-	end
+	mutationParticles(body, mut, R)
 
 	-- étiquette
 	model:SetAttribute("Height", lift)
@@ -30206,6 +30339,7 @@ function Builder.dressTextures(assets)
 				for _, p in ipairs(parts) do
 					for _, t in ipairs(def.targets) do
 						if (t.name and p.Name == t.name) or (t.prefix and p.Name:sub(1, #t.prefix) == t.prefix) then
+							local isCyl = p:IsA("Part") and p.Shape == Enum.PartType.Cylinder
 							for _, face in ipairs(t.faces) do
 								if count >= cfg.textureMaxCount then
 									return
@@ -30213,7 +30347,7 @@ function Builder.dressTextures(assets)
 								local tx = Instance.new("Texture")
 								tx.Name = "Tile_" .. key
 								tx.Texture = url
-								tx.Face = Enum.NormalId[face]
+								tx.Face = Enum.NormalId[AssetsMod.textureFace(isCyl, face)] -- VAGUE 1 : face plate des cylindres (lacs, fontaine, coudes)
 								tx.StudsPerTileU = def.tile
 								tx.StudsPerTileV = def.tile
 								tx.Transparency = def.transparency or 0
@@ -32222,9 +32356,15 @@ function Builder.dressWorld(assets)
 	return ok and total or 0, placed
 end
 
+Builder.FOLLOW_LIFT = 0.8 -- VAGUE 1 : le client place le pivot d'un suiveur à racine - 2,2 (~0,8 au-dessus du sol) : le bas d'un modèle Blender y touche le sol
 function Builder.follower(petIdx, sizeIdx, mutIdx, form)
 	local model = Builder.pet(petIdx, sizeIdx, mutIdx, form) -- idée 2 : forme 2 (agrandie de visualScale avant la réduction à 0,45)
 	model:ScaleTo(0.45)
+	if model:GetAttribute("PivotBase") and model.PrimaryPart then
+		pcall(function()
+			model.PrimaryPart.PivotOffset = model.PrimaryPart.PivotOffset * CFrame.new(0, Builder.FOLLOW_LIFT, 0)
+		end)
+	end
 	model:SetAttribute("Seed", petIdx * 31 + sizeIdx * 7 + mutIdx)
 	return model
 end
@@ -33276,6 +33416,9 @@ end
 -- Map2.riverWall = true) ; garde-corps solides sur tous les ponts.
 local WATER = Color3.fromRGB(60, 150, 220)
 Scenery.RAIL_H = 3.2 -- VAGUE 1 : hauteur des garde-corps des ponts (solides)
+-- VAGUE 1 (eau, niveau 1 : 0 Part de plus) : plaques d'eau en verre translucide avec un léger reflet ; elles restent SANS collision (on entre et on
+-- sort de l'eau à pied, aucun mur invisible) ; la texture d'eau se pose sur la face plate des cylindres (voir Builder.dressTextures).
+Scenery.WATER_REFLECT = 0.12
 
 local function flatSeg(h, props, parent, ax, az, bx, bz, width, y, thick)
 	local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
@@ -33292,10 +33435,10 @@ function Scenery.rivers(h, parent, cfg, G)
 		local pts = rv.pts
 		for k = 1, #pts - 1 do
 			local segTop = ri == 2 and 0.88 or ((k % 2 == 1) and 0.64 or 0.70)
-			flatSeg(h, { Name = rv.name, Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, CanCollide = false, CanQuery = false }, parent, pts[k][1], pts[k][2], pts[k + 1][1], pts[k + 1][2], rv.width, segTop - 0.15)
+			flatSeg(h, { Name = rv.name, Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent, pts[k][1], pts[k][2], pts[k + 1][1], pts[k + 1][2], rv.width, segTop - 0.15)
 			n += 1
 			if k > 1 then
-				cyl(h, { Name = rv.name, Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, CanCollide = false, CanQuery = false }, parent, rv.width, 0.3, Vector3.new(pts[k][1], 0.76 - 0.15, pts[k][2]))
+				cyl(h, { Name = rv.name, Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent, rv.width, 0.3, Vector3.new(pts[k][1], 0.76 - 0.15, pts[k][2]))
 				n += 1
 			end
 		end
@@ -33365,7 +33508,7 @@ function Scenery.lakes(h, parent, cfg, G)
 	local M2 = cfg.Map2
 	for _, lk in ipairs(M2.lakes) do
 		cyl(h, { Name = "LakeShore", Color = rgb(214, 190, 140), Material = Enum.Material.Sand, CanCollide = false }, parent, (lk.r + lk.shore) * 2, 0.3, Vector3.new(lk.x, 0.01, lk.z))
-		cyl(h, { Name = lk.name, Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, CanCollide = false, CanQuery = false }, parent, lk.r * 2, 0.3, Vector3.new(lk.x, 0.79, lk.z))
+		cyl(h, { Name = lk.name, Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent, lk.r * 2, 0.3, Vector3.new(lk.x, 0.79, lk.z))
 		n += 2
 	end
 	for _, dk in ipairs(G.docks) do
@@ -33379,10 +33522,10 @@ function Scenery.lakes(h, parent, cfg, G)
 	n += 3
 	-- cascade : du bord du plateau du château vers la douve, et bassin d'écume
 	local wf = M2.waterfall
-	local fall = h.part({ Name = "Waterfall", Size = Vector3.new(8, wf.h, 0.6), Position = Vector3.new(wf.x, wf.h / 2, M2.castle.z1 + 0.4), Color = rgb(170, 215, 245), Material = Enum.Material.Glass, Transparency = 0.2, CanCollide = false, CanQuery = false }, parent)
+	local fall = h.part({ Name = "Waterfall", Size = Vector3.new(8, wf.h, 0.6), Position = Vector3.new(wf.x, wf.h / 2, M2.castle.z1 + 0.4), Color = rgb(170, 215, 245), Material = Enum.Material.Glass, Transparency = 0.2, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent)
 	emitter(fall, rgb(235, 248, 255), 10, 3, 1.4, 1.2, Vector3.new(0, -6, 0))
 	local mo = G.moat
-	h.part({ Name = "CastleMoat", Size = Vector3.new(mo.x1 - mo.x0, 0.3, mo.z1 - mo.z0), Position = Vector3.new((mo.x0 + mo.x1) / 2, 0.85, (mo.z0 + mo.z1) / 2), Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, CanCollide = false, CanQuery = false }, parent)
+	h.part({ Name = "CastleMoat", Size = Vector3.new(mo.x1 - mo.x0, 0.3, mo.z1 - mo.z0), Position = Vector3.new((mo.x0 + mo.x1) / 2, 0.85, (mo.z0 + mo.z1) / 2), Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent)
 	n += 2
 	return n
 end
@@ -33633,7 +33776,7 @@ function Scenery.plaza(h, parent, cfg)
 	-- bassin-fontaine
 	local f = M2.fountain
 	cyl(h, { Name = "FountainRim", Color = rgb(190, 184, 176), Material = Enum.Material.Marble }, parent, f.r * 2, 1.4, Vector3.new(f.x, 0.7, f.z))
-	cyl(h, { Name = "Fountain", Color = WATER, Material = Enum.Material.Glass, Transparency = 0.2, CanCollide = false, CanQuery = false }, parent, f.r * 2 - 1.4, 0.3, Vector3.new(f.x, 1.15, f.z))
+	cyl(h, { Name = "Fountain", Color = WATER, Material = Enum.Material.Glass, Transparency = 0.2, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent, f.r * 2 - 1.4, 0.3, Vector3.new(f.x, 1.15, f.z))
 	cyl(h, { Name = "FountainColumn", Color = rgb(206, 200, 190), Material = Enum.Material.Marble }, parent, 1.6, 5, Vector3.new(f.x, 2.5, f.z))
 	n += 3
 	local spout = h.ball({ Name = "FountainSpout", Size = Vector3.new(2.4, 2.4, 2.4), Position = Vector3.new(f.x, 5.4, f.z), Color = rgb(170, 215, 245), Material = Enum.Material.Glass, Transparency = 0.3, CanCollide = false }, parent)
