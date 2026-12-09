@@ -942,12 +942,12 @@ Config.PRODUCTS = {
 	InstantHatch = { id = 3734229329, robux = 49, name = "Éclosion instantanée", emoji = "⚡", desc = "Fait éclore tous tes œufs tout de suite." },
 	LuckPotion = { id = 3734229337, robux = 99, name = "Potion de chance", emoji = "🧪", desc = "+25 points de chance d'amélioration pendant 15 min.", random = true },
 	StarterPack = { id = 3734229313, robux = 99, once = true, name = "Pack de départ", emoji = "🎁", desc = "Une seule fois : 20 000 pièces, 3 œufs Rares et une potion de chance." },
-	ExclusiveEgg = { id = 3734229320, robux = 249, name = "Œuf Mythique", emoji = "🥚", eggTier = 6, desc = "Un œuf Mythique (rareté fixe) placé directement dans ta base (il faut une place libre). Espèce, taille et mutation tirées au sort : probabilités affichées.", random = true },
+	ExclusiveEgg = { id = 3734229320, robux = 249, name = "Œuf Mythique", emoji = "🥚", eggTier = 6, desc = "Un œuf Mythique (rareté fixe, aucune amélioration) rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Espèce, taille et mutation tirées au sort : probabilités affichées.", random = true },
 	-- Lot 9 : œufs de rareté FIXE à très haut prix (décision de l'utilisateur). Achat refusé (NotProcessedYet, rien n'est débité) si la base est
 	-- pleine, si le compte est restreint (PolicyService) ou tant que la rareté n'a aucune espèce publiée (Config.tierLive) : l'offre reste alors masquée.
-	EggSecret = { id = 3736452048, robux = 1499, name = "Œuf Secret", emoji = "🌈", eggTier = 8, desc = "Un œuf Secret (rareté fixe) placé dans ta base (il faut une place libre). Espèce, taille et mutation tirées au sort : probabilités affichées avant l'achat. Aucun bonus de combat.", random = true },
-	EggExclusive = { id = 3736452061, robux = 3499, name = "Œuf Exclusif", emoji = "🖤", eggTier = 9, desc = "Un œuf Exclusif (rareté fixe) placé dans ta base (il faut une place libre). Espèce, taille et mutation tirées au sort : probabilités affichées avant l'achat. Aucun bonus de combat.", random = true },
-	EggDivine = { id = 3736452072, robux = 6999, name = "Œuf Divin", emoji = "😇", eggTier = 10, desc = "Un œuf Divin (rareté fixe) placé dans ta base (il faut une place libre). Espèce, taille et mutation tirées au sort : probabilités affichées avant l'achat. Aucun bonus de combat.", random = true },
+	EggSecret = { id = 3736452048, robux = 1499, name = "Œuf Secret", emoji = "🌈", eggTier = 8, desc = "Un œuf Secret (rareté fixe, aucune amélioration) rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Espèce, taille et mutation tirées au sort : probabilités affichées avant l'achat. Aucun bonus de combat.", random = true },
+	EggExclusive = { id = 3736452061, robux = 3499, name = "Œuf Exclusif", emoji = "🖤", eggTier = 9, desc = "Un œuf Exclusif (rareté fixe, aucune amélioration) rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Espèce, taille et mutation tirées au sort : probabilités affichées avant l'achat. Aucun bonus de combat.", random = true },
+	EggDivine = { id = 3736452072, robux = 6999, name = "Œuf Divin", emoji = "😇", eggTier = 10, desc = "Un œuf Divin (rareté fixe, aucune amélioration) rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Espèce, taille et mutation tirées au sort : probabilités affichées avant l'achat. Aucun bonus de combat.", random = true },
 	Revive = { id = 3734229323, robux = 49, name = "Relance immédiate", emoji = "💫", desc = "Au Château : repars aussitôt là où tu es tombé, pv rétablis, sans compter la défaite. Le retour gratuit au début de la salle reste disponible." },
 	ServerLuck = { id = 3736121217, robux = 129, name = "Pluie de chance pour tous", emoji = "🌧️", desc = "10 min de +5 points de chance d'amélioration pour tout le serveur. Ton nom est remercié.", random = true },
 	GoldenBelt = { id = 3736121227, robux = 99, name = "Tapis doré", emoji = "🌟", desc = "10 min : le tapis du marché livre un œuf toutes les 4 s au lieu de 5, avec la table « doré » (affichée). Pour tout le serveur. Durées cumulables.", random = true },
@@ -959,11 +959,11 @@ Config.PRODUCTS = {
 	CoinPack = { id = 3734229339, robux = 99, name = "Sac de pièces", emoji = "👛", desc = "Offre 20 minutes de revenus (minimum 5 000 pièces)." },
 	-- Lot 16 : achats créés par la gestion (2026-11-26). Champs de catalogue (id, robux, cat, random, once, season, eggTier) posés par Config.SHOP (fin du fichier).
 	CoinPackS = { name = "Petit sac de pièces", emoji = "🪙", desc = "Les revenus de 5 minutes de jeu (au moins 1 000 pièces)." },
-	EggR2 = { name = "Œuf Peu commun", emoji = "🥚", desc = "Un œuf Peu commun (rareté fixe) dans ta base ou ton sac. Espèce, taille et mutation tirées au sort : probabilités affichées." },
-	EggR3 = { name = "Œuf Rare", emoji = "🥚", desc = "Un œuf Rare (rareté fixe) dans ta base ou ton sac. Espèce, taille et mutation tirées au sort : probabilités affichées." },
-	EggR4 = { name = "Œuf Épique", emoji = "🥚", desc = "Un œuf Épique (rareté fixe) dans ta base ou ton sac. Espèce, taille et mutation tirées au sort : probabilités affichées." },
-	EggR5 = { name = "Œuf Légendaire", emoji = "🥚", desc = "Un œuf Légendaire (rareté fixe) dans ta base ou ton sac. Espèce, taille et mutation tirées au sort : probabilités affichées." },
-	EggR7 = { name = "Œuf Ultra Rare", emoji = "🥚", desc = "Un œuf Ultra Rare (rareté fixe) dans ta base ou ton sac. Espèce, taille et mutation tirées au sort : probabilités affichées." },
+	EggR2 = { name = "Œuf Peu commun", emoji = "🥚", desc = "Un œuf Peu commun (rareté fixe, aucune amélioration) dans ta base, ton sac ou le coffre de débordement. Espèce, taille et mutation tirées au sort : probabilités affichées." },
+	EggR3 = { name = "Œuf Rare", emoji = "🥚", desc = "Un œuf Rare (rareté fixe, aucune amélioration) dans ta base, ton sac ou le coffre de débordement. Espèce, taille et mutation tirées au sort : probabilités affichées." },
+	EggR4 = { name = "Œuf Épique", emoji = "🥚", desc = "Un œuf Épique (rareté fixe, aucune amélioration) dans ta base, ton sac ou le coffre de débordement. Espèce, taille et mutation tirées au sort : probabilités affichées." },
+	EggR5 = { name = "Œuf Légendaire", emoji = "🥚", desc = "Un œuf Légendaire (rareté fixe, aucune amélioration) dans ta base, ton sac ou le coffre de débordement. Espèce, taille et mutation tirées au sort : probabilités affichées." },
+	EggR7 = { name = "Œuf Ultra Rare", emoji = "🥚", desc = "Un œuf Ultra Rare (rareté fixe, aucune amélioration) dans ta base, ton sac ou le coffre de débordement. Espèce, taille et mutation tirées au sort : probabilités affichées." },
 	LuckPotionMini = { name = "Potion express", emoji = "🧪", desc = "+25 points de chance d'amélioration pendant 5 min. Les durées s'ajoutent." },
 	DoubleLuck = { name = "Double chance", emoji = "🍀", desc = "30 min : tes points de chance d'amélioration comptent double (70 points au total au plus). Les durées s'ajoutent." },
 	ArenaTickets = { name = "Ticket d'arène", emoji = "🎫", desc = "5 combats de tour récompensés en plus, pour la journée UTC en cours. Aucune force n'est vendue." },
@@ -2681,7 +2681,7 @@ Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +
 Config.BELT = {
 	speed = 3, length = 60, maxEggs = 12, interval = 5, priceRatio = 0.6, buyCooldown = 3, legendaryDelay = 2, legendaryPerMinute = 1,
 	weights = { normal = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 }, golden = { 29.3205, 14.55, 31.5, 15.75, 6.5, 1.9, 0.469925, 0.009, 0, 0.000575 } }, -- lot 9 : doré = x2 à x2,5 du standard sur les raretés >= Rare (mesuré : +15 à +35 % de progression)
-	golden = { interval = 4, seconds = 600, maxSeconds = 2592000 }, welcome = { delay = 20, maxHatched = 5 }, -- lot 9 : doré 3 s -> 4 s (trop fort : -34 % de temps au premier Mythique)
+	golden = { interval = 4, seconds = 600, maxSeconds = 2592000 }, welcome = { delay = 20, maxHatched = 5, speed = 1.5, retry = 6 }, -- vague 1 (A2-A5) : œuf de bienvenue plus lent (40 s de traversée), reposé 6 s après chaque passage manqué jusqu'à ce qu'il soit pris ; -- lot 9 : doré 3 s -> 4 s (trop fort : -34 % de temps au premier Mythique)
 	private = { interval = 180, pending = 3, width = 10, depth = 3, z = -13 }, -- tapis privé : au centre-avant de la base (les 20 emplacements occupent le milieu), z local de son centre
 }
 -- Portage : vitesse selon la rareté de l'œuf porté (produit pour plusieurs œufs, plancher 0,70).
@@ -12713,15 +12713,14 @@ local function egg(tier, name, detailHead, notDoText)
 	}
 end
 
-local UP_HEAD = "Contenu et probabilités exacts affichés avant l'achat (les bonus de chance actifs changent la part d'amélioration d'un cran, jamais de rétrogradation)."
 local FIXED_HEAD = "Rareté fixe, pas d'amélioration possible : le contenu et les probabilités exacts sont affichés avant l'achat."
 
 ---------------------------------------------------------------- Œufs
-I.EggR2 = egg(2, "Peu commun", UP_HEAD)
-I.EggR3 = egg(3, "Rare", UP_HEAD)
-I.EggR4 = egg(4, "Épique", UP_HEAD)
-I.EggR5 = egg(5, "Légendaire", UP_HEAD)
-I.ExclusiveEgg = egg(6, "Mythique", UP_HEAD .. " Œuf de rareté Mythique (ancien nom « Œuf exclusif Mythique ») : à ne pas confondre avec l'Œuf Exclusif (rareté Exclusif).")
+I.EggR2 = egg(2, "Peu commun", FIXED_HEAD)
+I.EggR3 = egg(3, "Rare", FIXED_HEAD)
+I.EggR4 = egg(4, "Épique", FIXED_HEAD)
+I.EggR5 = egg(5, "Légendaire", FIXED_HEAD)
+I.ExclusiveEgg = egg(6, "Mythique", FIXED_HEAD .. " Œuf de rareté Mythique (ancien nom « Œuf exclusif Mythique ») : à ne pas confondre avec l'Œuf Exclusif (rareté Exclusif).")
 I.EggR7 = egg(7, "Ultra Rare", FIXED_HEAD)
 I.EggSecret = egg(8, "Secret", FIXED_HEAD .. " Masqué tant qu'aucune espèce Secret n'est publiée.")
 I.EggExclusive = egg(9, "Exclusif", FIXED_HEAD .. " Les espèces Exclusif sont liées à une fenêtre (fête limitée ou saison du passe de combat) : l'œuf n'est en vente que pendant une fenêtre ouverte et l'espèce est tirée au sort parmi celles de la fenêtre en cours (table affichée), comme la taille et la mutation. Masqué hors fenêtre.", "ne donne aucune force en combat, ne protège pas du vol et rapporte moins qu'un Secret")
@@ -13410,7 +13409,7 @@ function Shop.eggContentText(config, key, upPoints, open)
 	if #list == 0 then
 		return ""
 	end
-	local up = type(upPoints) == "number" and upPoints or (config.UPGRADE and config.UPGRADE.base) or 0
+	local up = 0 -- vague 1 (A2-B3) : un œuf ACHETÉ a une rareté fixe, sans amélioration (Main : champ fx) ; upPoints est ignoré (signature conservée)
 	local lines = {}
 	for _, e in ipairs(list) do
 		local t = config.TIERS[e.tier]
@@ -21426,8 +21425,8 @@ local function luckPoints(s)
 	return Lot7.L16.luckTotal(pts, os.time() < s.data.doubleUntil and s.restricted == false) -- lot 16 : Double chance (x2, 70 points au plus ; produit à hasard : seulement si PolicyService a confirmé)
 end
 
-local function rollPet(s, eggTier, guaranteed)
-	local up = Config.effectiveUp(eggTier, luckPoints(s), Config.dexTopTier(s.data.dex)) -- lot 9 : pas d'amélioration vers une rareté jamais découverte
+local function rollPet(s, eggTier, guaranteed, fixed)
+	local up = fixed and 0 or Config.effectiveUp(eggTier, luckPoints(s), Config.dexTopTier(s.data.dex)) -- lot 9 : pas d'amélioration vers une rareté jamais découverte ; vague 1 : 0 pour un œuf acheté à rareté fixe
 	local alien = evKey() == "alien"
 	local open = Config.debugForceTier(RunService:IsStudio()) and Config.allEventTags() or Lot7.L16.openEv(os.time()) -- A5 : espèces d'événement / de saison seulement dans leur fenêtre (A9 : toutes, Studio seulement)
 	local pet = Rules.rollPet(eggTier, up, alien, rnd, guaranteed, open)
@@ -22191,12 +22190,13 @@ function hatch(s, i)
 		return
 	end
 	local eggT = Config.debugForceTier(RunService:IsStudio()) or sl.t -- A9 : Config.Debug.forceHatch, Studio seulement (nil en production)
-	local guaranteed = Config.PITY_ENABLED and eggT <= Config.UPGRADE.maxEggTier and d.pity >= Config.PITY_EVERY - 1
-	local p, upPoints, alienBoost, open = rollPet(s, eggT, guaranteed)
+	local fixedEgg = sl.fx == true -- vague 1 : œuf acheté à rareté fixe : ni amélioration, ni pitié
+	local guaranteed = not fixedEgg and Config.PITY_ENABLED and eggT <= Config.UPGRADE.maxEggTier and d.pity >= Config.PITY_EVERY - 1
+	local p, upPoints, alienBoost, open = rollPet(s, eggT, guaranteed, fixedEgg)
 	local oneIn = Reveal.oneIn(Config, Rules, eggT, upPoints, alienBoost, p.p, p.s, p.m, guaranteed, open)
 	if p.tier > eggT then
 		d.pity = 0
-	elseif eggT <= Config.UPGRADE.maxEggTier then
+	elseif eggT <= Config.UPGRADE.maxEggTier and not fixedEgg then
 		d.pity += 1
 	end
 	local firstOfTier = true -- lot 9 (mesure) : première fois que cette rareté est obtenue ?
@@ -23596,7 +23596,19 @@ local function beltRemoveVisual(id)
 			local op = Players:GetPlayerByUserId(v.egg.forUser)
 			local os_ = op and sessions[op]
 			if os_ and os_.welcome == "offered" then
-				os_.welcome = "gone" -- l'œuf de bienvenue est tombé dans le bac sans être pris
+				-- vague 1 (A2-A5) : l'œuf de bienvenue est tombé dans le bac sans être pris : il revient (un seul à la fois) jusqu'à ce que le joueur le prenne
+				if Belt.welcomeMissed(beltSt, v.egg) and K8.beltWelcome then
+					os_.welcome = "wait"
+					notify(op, "🎁 Ton œuf de bienvenue revient sur le tapis du marché dans quelques secondes !")
+					task.delay(BC.welcome.retry or 6, function()
+						local okW, errW = pcall(K8.beltWelcome, op, os_, true)
+						if not okW then
+							warn("[belt] œuf de bienvenue : " .. tostring(errW))
+						end
+					end)
+				else
+					os_.welcome = "gone"
+				end
 				sync(os_)
 			end
 		end
@@ -23760,7 +23772,7 @@ Builder.beltHooks = { goldenAdd = goldenBeltAdd, stats = function() -- crochet i
 end }
 
 -- Œuf de bienvenue : une fois par joueur, 20 s après l'arrivée, si hatched < 5 ; gratuit, étiqueté à son nom, achetable par lui seul.
-local function beltWelcome(player, s)
+local function beltWelcome(player, s, again)
 	for _ = 1, 8 do
 		if not (player.Parent and sessions[player] == s) then
 			return
@@ -23769,7 +23781,9 @@ local function beltWelcome(player, s)
 		if egg then
 			s.welcome = "offered"
 			beltAddVisual(egg, player.DisplayName)
-			notify(player, "🎁 Un œuf de bienvenue t'attend sur le tapis du marché : il est gratuit, et il est à toi !", "event")
+			if not again then
+				notify(player, "🎁 Un œuf de bienvenue t'attend sur le tapis du marché : il est gratuit, et il est à toi !", "event")
+			end
 			sync(s)
 			return
 		end
@@ -23782,8 +23796,10 @@ local function beltWelcome(player, s)
 	end
 	s.welcome = "none"
 end
+K8.beltWelcome = beltWelcome -- vague 1 : appelé aussi par beltRemoveVisual (définie plus haut) quand l'œuf de bienvenue est manqué
 
 local BELT_MSG = {
+
 	late = "Trop tard ! Quelqu'un a pris cet œuf.",
 	gone = "Trop tard ! Cet œuf n'est plus sur le tapis.",
 	cooldown = "Attends un peu avant d'acheter un autre œuf.",
@@ -25309,19 +25325,28 @@ do
 	end
 	-- Fabrique d'emplacement d'œuf (incubation et bouclier comme tous les œufs posés).
 	-- og = origine figée des œufs posés (vitrine) : "g" gagné en jouant, "r" payé ; absent = inconnu (sac d'œufs, coffre de débordement : jamais compté).
-	function L15.mkEgg(s, og)
+	function L15.mkEgg(s, og, fixed)
 		return function(tier)
-			return { k = "e", t = tier, ends = os.time() + hatchTime(s, tier), shield = os.time() + shieldTime(s), og = og }
+			local fx = fixed == true
+			if fixed == "take" then -- vague 1 : œuf sorti du sac ou du coffre : il garde sa rareté fixe s'il venait d'un achat (compteur d.fixEgg)
+				local k = tostring(tier)
+				local n = s.data.fixEgg[k]
+				if type(n) == "number" and n > 0 then
+					s.data.fixEgg[k] = n > 1 and n - 1 or nil
+					fx = true
+				end
+			end
+			return { k = "e", t = tier, ends = os.time() + hatchTime(s, tier), shield = os.time() + shieldTime(s), og = og, fx = fx or nil }
 		end
 	end
 	-- Range des œufs (base puis sac, tout ou rien) et rafraîchit les pads remplis. Retourne la liste « slot » / « bag » ou (nil, "bagFull") sans rien modifier.
-	function L15.storeEggs(s, tiers, og)
+	function L15.storeEggs(s, tiers, og, fixed)
 		local d = s.data
 		local before = {}
 		for i = 1, cap(s) do
 			before[i] = not d.slots[i]
 		end
-		local ok, where = Rewards.storeEggs(Lot7.L16.bagCfg(s), d.slots, cap(s), d.eggBag, tiers, L15.mkEgg(s, og))
+		local ok, where = Rewards.storeEggs(Lot7.L16.bagCfg(s), d.slots, cap(s), d.eggBag, tiers, L15.mkEgg(s, og, fixed))
 		if not ok then
 			return nil, where
 		end
@@ -25787,7 +25812,7 @@ do
 	end
 	function actions.bagPlace(s)
 		local d = s.data
-		local ok, tier, i = Rewards.bagTake(d.slots, cap(s), d.eggBag, L15.mkEgg(s))
+		local ok, tier, i = Rewards.bagTake(d.slots, cap(s), d.eggBag, L15.mkEgg(s, nil, "take"))
 		if not ok then
 			notify(s.player, tier == "empty" and "🎒 Ton sac d'œufs est vide." or "🎒 Ta base est pleine : libère un emplacement pour poser l'œuf.", "refuse")
 			return
@@ -26811,13 +26836,37 @@ do
 	end
 
 	---------------------------------------------------------------- Rangement des œufs : base, puis sac, puis coffre de débordement (jamais de perte)
-	function L16.storeEgg(s, tier, og) -- og (vitrine) : origine posée seulement si l'œuf va dans la base ; sac et coffre de débordement la perdent (inconnue = exclue)
-		local where = L15.storeEggs(s, { tier }, og)
+	-- vague 1 : `fixed` = œuf acheté à rareté FIXE (aucune amélioration à l'éclosion : champ fx du slot ; dans le sac ou le coffre, compteur d.fixEgg par rareté).
+	-- Retourne "slot" et son numéro, "bag" ou "overflow" (jamais de perte).
+	function L16.storeEgg(s, tier, og, fixed) -- og (vitrine) : origine posée seulement si l'œuf va dans la base ; sac et coffre de débordement la perdent (inconnue = exclue)
+		local first
+		for i = 1, cap(s) do
+			if not first and not s.data.slots[i] then
+				first = i
+			end
+		end
+		local where = L15.storeEggs(s, { tier }, og, fixed == true)
 		if where then
-			return where[1]
+			if where[1] == "bag" and fixed == true then
+				local k = tostring(tier)
+				s.data.fixEgg[k] = (s.data.fixEgg[k] or 0) + 1
+			end
+			return where[1], where[1] == "slot" and first or nil
 		end
 		Shop.overflowAdd(s.data, tier, 1)
+		if fixed == true then
+			local k = tostring(tier)
+			s.data.fixEgg[k] = (s.data.fixEgg[k] or 0) + 1
+		end
 		return "overflow"
+	end
+	function L16.whereText(where, i)
+		if where == "slot" then
+			return "ton œuf est sur l'emplacement " .. tostring(i or "?") .. " de ta base"
+		elseif where == "bag" then
+			return "ton œuf est dans ton sac d'œufs (base pleine : ouvre le sac pour le poser)"
+		end
+		return "ton œuf est dans le coffre de débordement (base et sac pleins : bouton « Sortir »)"
 	end
 	function actions.overflowTake(s)
 		if not gap(s, "ovf", 0.3) then
@@ -26828,7 +26877,7 @@ do
 			local k = tostring(t)
 			local n = d.overflow[k]
 			if type(n) == "number" and n > 0 then
-				local where = L15.storeEggs(s, { t })
+				local where = L15.storeEggs(s, { t }, nil, "take")
 				if not where then
 					return notify(s.player, Shop.MSG_ROOM, "refuse")
 				end
@@ -27006,13 +27055,19 @@ do
 		return true
 	end
 	function actions.shopBuy(s, key)
-		if type(key) ~= "string" or #key > 40 or not gap(s, "buy", 1) then
+		if type(key) ~= "string" or #key > 40 then
 			return
+		end
+		if not gap(s, "buy", 1) then
+			return notify(s.player, "🛒 Un instant : l'achat précédent s'ouvre encore.", "refuse") -- vague 1 (A2-B1) : plus de refus silencieux
 		end
 		local isPass = type(Config.PASSES[key]) == "table" and Config.PASSES[key].cat ~= nil
 		local def = isPass and Config.PASSES[key] or Config.PRODUCTS[key]
 		if type(def) ~= "table" or def.cat == nil then
-			return
+			return notify(s.player, WHY.unknown, "refuse")
+		end
+		if def.random == true and s.restricted == nil then
+			return notify(s.player, "⏳ Vérification de ton compte en cours (quelques secondes) : réessaie dans un instant.", "refuse") -- PolicyService pas encore répondu
 		end
 		local ok, msg = L16.canBuy(s, key)
 		if not ok then
@@ -27020,13 +27075,17 @@ do
 		end
 		tele.event(s.player, "funnel", "prompt", s.funnel)
 		local player = s.player
-		pcall(function()
+		local okP, errP = pcall(function()
 			if isPass then
 				MarketplaceService:PromptGamePassPurchase(player, def.id)
 			else
 				MarketplaceService:PromptProductPurchase(player, def.id)
 			end
 		end)
+		if not okP then
+			warn("[Shop] invite d'achat impossible pour « " .. key .. " » (id " .. tostring(def.id) .. ") : " .. tostring(errP))
+			notify(player, "🛒 L'achat n'a pas pu s'ouvrir. Rien n'est débité : réessaie dans un instant.", "refuse")
+		end
 	end
 	-- Mesure de l'entonnoir d'achat (vue de la boutique, ouverture d'une fiche) : aucune donnée personnelle, pause par joueur.
 	function actions.shopEv(s, arg)
@@ -27069,10 +27128,12 @@ do
 			comp = def.robux -- achat unique déjà fait (course entre deux invites) : compensé en pièces, jamais un second octroi
 		else
 			for _, e in ipairs(eggs) do
+				local places = {}
 				for _ = 1, e.n do
-					L16.storeEgg(s, e.tier)
+					local where, at = L16.storeEgg(s, e.tier, "r", true) -- vague 1 : rareté fixe (aucune amélioration), origine « payé » (vitrine), emplacement annoncé
+					places[#places + 1] = L16.whereText(where, at)
 				end
-				bits[#bits + 1] = (e.n > 1 and (e.n .. " x ") or "") .. "🥚 Œuf " .. Config.TIERS[e.tier].name
+				bits[#bits + 1] = (e.n > 1 and (e.n .. " x ") or "") .. "🥚 Œuf " .. Config.TIERS[e.tier].name .. " (rareté fixe) : " .. (e.n > 1 and "œufs rangés dans ta base, puis ton sac, puis le coffre" or places[1])
 			end
 			if SEASON_KIND[name] then
 				local r = S.buyPremium(d, SEASON_KIND[name], now)
@@ -27988,6 +28049,7 @@ function Data.default()
 		xp2Until = 0, -- lot 15 : fin (os.time) de l'effet XP x2 de la série (jour 5) ; l'XP des pets arrive au lot 12
 		seasonXp = 0, -- lot 15 : ancienne XP de saison (versée dans season.xp par la migration v13, puis 0)
 		season = nil, -- lot 16 : passe de combat (posé par SeasonMod.migrate dans Data.default / merge)
+		fixEgg = {}, -- vague 1 : { ["rareté"] = n } œufs achetés à rareté FIXE rangés dans le sac ou le coffre (aucune amélioration à l'éclosion), sans changement de version
 		overflow = {}, -- lot 16 : coffre de débordement { ["rareté"] = nombre } (œufs payés arrivés quand base ET sac étaient pleins)
 		once = {}, -- lot 16 : achats uniques déjà faits { Clé = true }
 		doubleUntil = 0, -- lot 16 : fin (os.time) de la Double chance
@@ -28285,6 +28347,23 @@ local function merge(saved)
 			end
 		end
 	end
+	-- vague 1 : compteur des œufs à rareté fixe hors base (sac + coffre), borné par le nombre d'œufs de cette rareté réellement présents ; facultatif, idempotent
+	if type(saved.fixEgg) == "table" then
+		for t = 1, #Config.TIERS do
+			local k = tostring(t)
+			local v = saved.fixEgg[k]
+			if type(v) == "number" and v == v and v >= 1 then
+				local have = d.overflow[k] or 0
+				for _, bt in ipairs(d.eggBag) do
+					if bt == t then
+						have = have + 1
+					end
+				end
+				local n = math.min(math.floor(v), have)
+				d.fixEgg[k] = n >= 1 and n or nil
+			end
+		end
+	end
 	if type(saved.once) == "table" then
 		for k, def in pairs(Config.PRODUCTS) do
 			if def.once == true and saved.once[k] == true then
@@ -28400,6 +28479,7 @@ local function merge(saved)
 				-- vitrine (décision utilisateur 2026-11-28) : og = origine figée d'un œuf ("g" gagné, "c" pièces, "r" payé). Absente ou invalide = inconnue (exclue) ;
 				-- retirée d'un pet. Idempotent, sans changement de version (un ancien slot reste « inconnu », jamais promu).
 				sl.og = (sl.k == "e" and (sl.og == "g" or sl.og == "c" or sl.og == "r")) and sl.og or nil
+				sl.fx = (sl.k == "e" and sl.fx == true) or nil -- vague 1 : œuf acheté à rareté fixe (aucune amélioration) ; retiré d'un pet
 				sl.rvAt = (type(sl.rvAt) == "number" and sl.rvAt == sl.rvAt) and math.min(4e9, math.max(0, sl.rvAt)) or nil
 				d.slots[i] = sl
 			else

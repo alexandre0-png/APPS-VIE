@@ -277,6 +277,67 @@ return function(env)
 		T.up2 = T.up2 + b
 	end
 	check("Témoin : 40 œufs Rares NON fixes avec la même chance : amélioration possible (" .. T.up2 .. "/40 améliorés)", T.up2 >= 1)
+
+	---------------------------------------------------------------- 3. Œuf de bienvenue : redonné tant qu'il n'est pas pris
+	suite("Vague 1 (3) : œuf de bienvenue manqué -> reposé (un à la fois) jusqu'à ce qu'il soit pris, réservé à son destinataire")
+	T.welcomeParts = function(uid)
+		local out = {}
+		for _, part in ipairs(T.folder:GetChildren()) do
+			if part:GetAttribute("ForUser") == uid then
+				out[#out + 1] = part
+			end
+		end
+		return out
+	end
+	T.pw = RT.addPlayer("V1W", 71002, { from = "hub", partyId = "V1A", size = 2, late = false })
+	RT.step(3)
+	T.sw = T.hooks.session(T.pw)
+	for _ = 1, 20 do if T.sw then break end RT.step(0.5) T.sw = T.hooks.session(T.pw) end
+	T.seen, T.maxAtOnce = {}, 0
+	for _ = 1, 1300 do -- 130 s : 20 s d'attente, 40 s de traversée, 6 s de pause, nouvelle traversée...
+		RT.step(0.1)
+		local list = T.welcomeParts(71002)
+		T.maxAtOnce = math.max(T.maxAtOnce, #list)
+		for _, part in ipairs(list) do
+			T.seen[part] = true
+		end
+	end
+	T.nSeen = 0
+	for _ in pairs(T.seen) do
+		T.nSeen = T.nSeen + 1
+	end
+	check("Œuf de bienvenue jamais pris en 130 s : reposé (" .. T.nSeen .. " passages), jamais deux à la fois, état « offered » ou « wait »" .. T.errs(),
+		T.nSeen >= 2 and T.maxAtOnce == 1 and T.sw ~= nil and (T.sw.welcome == "offered" or T.sw.welcome == "wait"))
+	check("Œuf de bienvenue : vitesse propre " .. tostring(Config.BELT.welcome.speed) .. " studs/s (traversée " .. ((B.x1 - B.x0) / (Config.BELT.welcome.speed or 3)) .. " s)", Config.BELT.welcome.speed == 1.5)
+	-- un autre joueur ne peut pas le prendre ; le destinataire le prend, il ne revient plus
+	for _ = 1, 600 do
+		if #T.welcomeParts(71002) > 0 then
+			break
+		end
+		RT.step(0.1)
+	end
+	T.wpart = T.welcomeParts(71002)[1]
+	T.stand = function(p, part)
+		local pos = rawget(part, "__props").CFrame.Position
+		local root = p.Character:FindFirstChild("HumanoidRootPart")
+		rawget(root, "__props").Position = RT.vec(pos.X, 3, pos.Z)
+		rawget(root, "__props").CFrame = RT.cf(pos.X, 3, pos.Z)
+	end
+	if T.wpart then
+		local prompt = T.wpart:FindFirstChildOfClass("ProximityPrompt")
+		T.stand(T.p, T.wpart)
+		T.s.carry = {}
+		RT.fire(RT.services.ProximityPromptService, "PromptTriggered", prompt, T.p)
+		RT.step(0.3)
+		T.stolenByOther = #T.s.carry > 0
+		T.stand(T.pw, T.wpart)
+		RT.fire(RT.services.ProximityPromptService, "PromptTriggered", prompt, T.pw)
+		RT.step(0.3)
+	end
+	check("Un autre joueur ne peut pas prendre l'œuf de bienvenue ; son destinataire le prend (porté, état « taken »)", T.wpart ~= nil and not T.stolenByOther and #T.sw.carry == 1 and T.sw.welcome == "taken")
+	T.sw.carry = {}
+	RT.step(80)
+	check("Une fois pris, l'œuf de bienvenue ne revient plus", #T.welcomeParts(71002) == 0 and T.sw.welcome == "taken")
 	T.env = { RT = RT, T = T }
 	env.vague1 = T
 end

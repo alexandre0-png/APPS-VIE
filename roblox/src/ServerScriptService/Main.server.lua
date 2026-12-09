@@ -2508,7 +2508,19 @@ local function beltRemoveVisual(id)
 			local op = Players:GetPlayerByUserId(v.egg.forUser)
 			local os_ = op and sessions[op]
 			if os_ and os_.welcome == "offered" then
-				os_.welcome = "gone" -- l'œuf de bienvenue est tombé dans le bac sans être pris
+				-- vague 1 (A2-A5) : l'œuf de bienvenue est tombé dans le bac sans être pris : il revient (un seul à la fois) jusqu'à ce que le joueur le prenne
+				if Belt.welcomeMissed(beltSt, v.egg) and K8.beltWelcome then
+					os_.welcome = "wait"
+					notify(op, "🎁 Ton œuf de bienvenue revient sur le tapis du marché dans quelques secondes !")
+					task.delay(BC.welcome.retry or 6, function()
+						local okW, errW = pcall(K8.beltWelcome, op, os_, true)
+						if not okW then
+							warn("[belt] œuf de bienvenue : " .. tostring(errW))
+						end
+					end)
+				else
+					os_.welcome = "gone"
+				end
 				sync(os_)
 			end
 		end
@@ -2672,7 +2684,7 @@ Builder.beltHooks = { goldenAdd = goldenBeltAdd, stats = function() -- crochet i
 end }
 
 -- Œuf de bienvenue : une fois par joueur, 20 s après l'arrivée, si hatched < 5 ; gratuit, étiqueté à son nom, achetable par lui seul.
-local function beltWelcome(player, s)
+local function beltWelcome(player, s, again)
 	for _ = 1, 8 do
 		if not (player.Parent and sessions[player] == s) then
 			return
@@ -2681,7 +2693,9 @@ local function beltWelcome(player, s)
 		if egg then
 			s.welcome = "offered"
 			beltAddVisual(egg, player.DisplayName)
-			notify(player, "🎁 Un œuf de bienvenue t'attend sur le tapis du marché : il est gratuit, et il est à toi !", "event")
+			if not again then
+				notify(player, "🎁 Un œuf de bienvenue t'attend sur le tapis du marché : il est gratuit, et il est à toi !", "event")
+			end
 			sync(s)
 			return
 		end
@@ -2694,8 +2708,10 @@ local function beltWelcome(player, s)
 	end
 	s.welcome = "none"
 end
+K8.beltWelcome = beltWelcome -- vague 1 : appelé aussi par beltRemoveVisual (définie plus haut) quand l'œuf de bienvenue est manqué
 
 local BELT_MSG = {
+
 	late = "Trop tard ! Quelqu'un a pris cet œuf.",
 	gone = "Trop tard ! Cet œuf n'est plus sur le tapis.",
 	cooldown = "Attends un peu avant d'acheter un autre œuf.",
