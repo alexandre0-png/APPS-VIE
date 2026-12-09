@@ -10,7 +10,7 @@ for o in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
     if key and os.path.exists(os.path.join(tex, key + ".png")):
         im = m.node_tree.nodes.new("ShaderNodeTexImage"); im.image = bpy.data.images.load(os.path.join(tex, key + ".png"))
         mix = m.node_tree.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"; mix.blend_type = "MULTIPLY"; mix.inputs[0].default_value = 1
-        mix.inputs[7].default_value = (r ** 2.2 * 1.0 + .0, g ** 2.2, b ** 2.2, 1) if False else (min(1, r * 1.0), min(1, g), min(1, b), 1)
+        mix.inputs[7].default_value = (r ** 2.2 * 1.0 + .0, g ** 2.2, b ** 2.2, 1) if False else (r ** 2.2, g ** 2.2, b ** 2.2, 1)
         m.node_tree.links.new(im.outputs[0], mix.inputs[6]); m.node_tree.links.new(mix.outputs[2], bs.inputs["Base Color"])
     else: bs.inputs["Base Color"].default_value = (r ** 2.2, g ** 2.2, b ** 2.2, 1)
     o.data.materials.clear(); o.data.materials.append(m)
