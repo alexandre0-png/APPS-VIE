@@ -1161,6 +1161,7 @@ function Builder.dressTextures(assets)
 				for _, p in ipairs(parts) do
 					for _, t in ipairs(def.targets) do
 						if (t.name and p.Name == t.name) or (t.prefix and p.Name:sub(1, #t.prefix) == t.prefix) then
+							local isCyl = p:IsA("Part") and p.Shape == Enum.PartType.Cylinder
 							for _, face in ipairs(t.faces) do
 								if count >= cfg.textureMaxCount then
 									return
@@ -1168,7 +1169,7 @@ function Builder.dressTextures(assets)
 								local tx = Instance.new("Texture")
 								tx.Name = "Tile_" .. key
 								tx.Texture = url
-								tx.Face = Enum.NormalId[face]
+								tx.Face = Enum.NormalId[AssetsMod.textureFace(isCyl, face)] -- VAGUE 1 : face plate des cylindres (lacs, fontaine, coudes)
 								tx.StudsPerTileU = def.tile
 								tx.StudsPerTileV = def.tile
 								tx.Transparency = def.transparency or 0

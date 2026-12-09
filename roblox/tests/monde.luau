@@ -393,4 +393,57 @@ return function(env)
 		check("Builder.follower (modèle Blender, sans mutation) : réduit à 0,45, pivot relevé de " .. tostring(B.FOLLOW_LIFT) .. " (bas du modèle au sol sous le pivot du client)", okF and f ~= nil and f:GetAttribute("PivotBase") == true and f:GetAttribute("Mutated") == nil and B.FOLLOW_LIFT == 0.8)
 		B.setAssets(nil)
 	end
+	---------------------------------------------------------------- 6. Eau (niveau 1, 0 Part) : verre et reflet, texture sur la bonne face, on entre et on sort à pied
+	suite("Vague 1 (6) : eau (verre translucide, reflet, texture sur la face plate des cylindres, aucune collision ni mur invisible)")
+	check("Assets.textureFace : « Top » d'un cylindre -> « Right » (face plate des lacs, fontaine, coudes) ; bloc inchangé", T.A.textureFace(true, "Top") == "Right" and T.A.textureFace(false, "Top") == "Top" and T.A.textureFace(true, "Front") == "Front")
+	local wparts = {}
+	Scenery.rivers(T.helpers(wparts), {}, Config, G)
+	Scenery.lakes(T.helpers(wparts), {}, Config, G)
+	T.wOk, T.wN = true, 0
+	local waterNames = { RiverNorth = true, BrookMill = true, BrookWillow = true, LakeMill = true, LakeWillow = true, CastleMoat = true }
+	for _, p in ipairs(wparts) do
+		if waterNames[p.Name] then
+			T.wN = T.wN + 1
+			if p.CanCollide ~= false or p.Material ~= "Material.Glass" or type(p.Reflectance) ~= "number" or p.Reflectance <= 0 or p.Transparency < 0.2 then
+				T.wOk = false
+			end
+		end
+		if p.Transparency == 1 and p.CanCollide == true and p.Name ~= "BridgeGuard" then
+			T.wOk = false -- un mur invisible dans l'eau
+		end
+	end
+	check("Eau : " .. T.wN .. " plaques (rivières, ruisseaux, lacs, douve) en verre translucide avec reflet, SANS collision ; aucun mur invisible hors garde-corps des ponts", T.wOk and T.wN >= 15)
+	check("Builder.dressTextures : la face de la texture d'eau passe par Assets.textureFace (forme de la pièce)", T.srcB:find("Enum.NormalId[AssetsMod.textureFace(isCyl, face)]", 1, true) ~= nil)
+
+	---------------------------------------------------------------- 7. Décor : arbres hors des chemins, bancs du village posés, arbres du village hors des portails
+	suite("Vague 1 (7) : décor (arbres jamais dans les chemins, bancs du village posés au sol, arbres du village hors portails et mare)")
+	local PL = load("roblox/src/ReplicatedStorage/Placement.lua", "Placement")
+	local P = PL.new(Config, MapGeo)
+	T.treeBad, T.treeN = 0, 0
+	for _, it in ipairs(P.plan().items) do
+		if it.kind == "tree" or it.kind == "fir" then
+			T.treeN = T.treeN + 1
+			if G.pathEdgeDist(it.x, it.z) < it.r or G.waterEdgeDist(it.x, it.z, false) < it.r then
+				T.treeBad = T.treeBad + 1
+			end
+		end
+	end
+	for _, t in ipairs(P.forest()) do
+		T.treeN = T.treeN + 1
+		if G.pathEdgeDist(t.x, t.z) < 2 then
+			T.treeBad = T.treeBad + 1
+		end
+	end
+	check("Placement : " .. T.treeN .. " arbres (plan Blender + forêts procédurales), aucun tronc sur un chemin ni dans l'eau (" .. T.treeBad .. ")", T.treeN > 40 and T.treeBad == 0)
+	local HubWorld = load("roblox/src/Hub/ServerScriptService/HubWorld.lua", "HubWorld", T.sceneryEnv)
+	T.hubOk = true
+	for i = 1, 5 do
+		local a = math.rad(-72 + (i - 1) * 36)
+		if HubWorld.treeFree(math.sin(a) * 62, -math.cos(a) * 62, 5, Config.HubPond) or HubWorld.treeFree(math.sin(a) * 108 + 5, -math.cos(a) * 108, 5, Config.HubPond) then
+			T.hubOk = false
+		end
+	end
+	check("Village : aucun arbre sur un portail (arcs 62 et 108) ni dans la mare ; ailleurs autorisé ; entrées invalides refusées", T.hubOk and not HubWorld.treeFree(Config.HubPond.x, Config.HubPond.z, 5, Config.HubPond) and HubWorld.treeFree(0, 150, 5, Config.HubPond) and not HubWorld.treeFree(nil, 0, 5))
+	local srcHub = fs.readFile("roblox/src/Hub/ServerScriptService/HubWorld.lua")
+	check("Village : bancs de repli posés au sol (assise pleine 1,6 de haut centrée à 0,8 : bas à 0, dessus à 1,6) ; dossier sur l'assise", srcHub:find("Vector3.new(bx, 0.8, bz)", 1, true) ~= nil and srcHub:find("Size = Vector3.new(6, 1.6, 2)", 1, true) ~= nil and srcHub:find("look * CFrame.new(0, 1.7, 0.8)", 1, true) ~= nil)
 end

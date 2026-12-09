@@ -169,6 +169,15 @@ function Assets.addCollider(key, model, x, z, gy, rotDeg, parent, counts, reserv
 	return made
 end
 
+-- VAGUE 1 : face d'une texture « de dessus » selon la forme : un cylindre couché puis redressé (lacs, fontaine, coudes de rivière) a sa face plate
+-- du dessus en Right (axe X vers le haut) ; « Top » d'un cylindre est sa surface courbe (texture invisible ou mal projetée). Pur, testé.
+function Assets.textureFace(isCylinder, face)
+	if isCylinder and face == "Top" then
+		return "Right"
+	end
+	return face
+end
+
 ---------------------------------------------------------------- VAGUE 1 (monde) : pets Blender (mutations, pivot)
 -- Pièces jamais teintées par une mutation (traits du visage, sabots, dents...) : nom de base sans suffixe de couleur (Assets.baseName).
 Assets.MUT_KEEP = { Yeux = true, Oeil = true, Oeils = true, Nez = true, Bec = true, Dents = true, Sabots = true, Langue = true, Pupilles = true, Bouche = true, Griffes = true }
