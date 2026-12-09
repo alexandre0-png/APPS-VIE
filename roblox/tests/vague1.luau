@@ -339,6 +339,36 @@ return function(env)
 	RT.step(80)
 	check("Une fois pris, l'œuf de bienvenue ne revient plus", #T.welcomeParts(71002) == 0 and T.sw.welcome == "taken")
 
+
+	---------------------------------------------------------------- 5. Tapis privé : coin avant-gauche, hors du trajet spawn -> emplacements
+	suite("Vague 1 (5) : tapis privé déplacé (x = -17, z = -19) : ne chevauche ni les emplacements, ni le couloir du spawn, ni le panneau, reste dans la base")
+	T.P = Config.BELT.private
+	T.px0, T.px1 = T.P.x - T.P.width / 2, T.P.x + T.P.width / 2
+	T.pz0, T.pz1 = T.P.z - T.P.depth / 2, T.P.z + T.P.depth / 2
+	T.overlap = function(ax0, ax1, az0, az1, bx0, bx1, bz0, bz1)
+		return ax0 < bx1 and bx0 < ax1 and az0 < bz1 and bz0 < az1
+	end
+	T.padHit, T.minPad = 0, math.huge
+	for i = 1, Config.SLOTS_MAX do
+		local x, z = Config.padLocal(i)
+		if T.overlap(T.px0, T.px1, T.pz0, T.pz1, x - 4, x + 4, z - 4, z + 4) then
+			T.padHit = T.padHit + 1
+		end
+		T.minPad = math.min(T.minPad, math.sqrt((x - T.P.x) ^ 2 + (z - T.P.z) ^ 2))
+	end
+	check("Aucun des " .. Config.SLOTS_MAX .. " emplacements (8 x 8 autour du centre) n'est sous le tapis privé ; pad le plus proche à " .. string.format("%.1f", T.minPad) .. " studs (> 10 + marge : invites séparées)", T.padHit == 0 and T.minPad > 12)
+	check("Couloir du spawn (|x| < 4 devant les emplacements) et spawn (0, -" .. Config.Map2.spawnForward .. ") libres", not T.overlap(T.px0, T.px1, T.pz0, T.pz1, -4, 4, -27, -8) and math.abs(T.P.x) > 8)
+	check("Panneau de base (x 8..26, z -25,4) non touché", not T.overlap(T.px0, T.px1, T.pz0, T.pz1, 8, 26, -26, -24.8))
+	T.inAll = true
+	for lv = 1, #Config.BASE_LEVELS do
+		for _, c in ipairs({ { T.px0, T.pz0 }, { T.px1, T.pz0 }, { T.px0, T.pz1 }, { T.px1, T.pz1 } }) do
+			if not Config.inBase(lv, c[1], c[2], 1.3) then
+				T.inAll = false
+			end
+		end
+	end
+	check("Les 4 coins du tapis privé restent dans la base à tous les niveaux (1 à " .. #Config.BASE_LEVELS .. ")", T.inAll)
+	check("Les 3 petits œufs (x + (i - 2) x 3,4) restent sur la bande", T.P.x - 3.4 >= T.px0 and T.P.x + 3.4 <= T.px1)
 	---------------------------------------------------------------- 4. Porte de base : elle arrête aussi le Corbeau (comportement = message)
 	suite("Vague 1 (4) : porte fermée = aucun vol, Corbeau compris (au départ et à l'arrivée) ; message et bouton cohérents")
 	T.Raven = luau.load(fs.readFile("roblox/src/ReplicatedStorage/Raven.lua"), { debugName = "Raven" })()
