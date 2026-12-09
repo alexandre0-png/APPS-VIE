@@ -257,6 +257,8 @@ Config.GUARD = {
 	alertDelay = 0.6, alertMax = 3, gentleRecover = 6, safeRadius = 16, -- Gus (clément) : 6 s de répit après une prise, aucun gardien ne vise un joueur à moins de 16 studs de l'entrée du plateau ou dans sa base
 	 loseDelay = 2.5, giveUpDist = 45, pathInterval = 0.8, respawnIframes = 3,
 	stuckSeconds = 4, stuckSpeed = 0.3, territoryMargin = 14, -- gardien immobile alors qu'il devrait bouger plus de 4 s : retour doux à son poste ; jamais hors du plateau (rayon - 14)
+	-- vague 1 (A2-F) : demi-tour progressif (degrés/s ; x chaseTurn en poursuite), patrouille à points de passage avec pauses, pas de calcul à 30 Hz au plus
+	turnRate = 270, chaseTurn = 2.5, stepHz = 30, patrol = { idleMin = 1.5, idleMax = 3, minLeg = 0.4, arrive = 0.6 },
 }
 
 -- Mode Château : dégâts non mortels des pièges (mêmes pv et invulnérabilité que les gardiens), animation des pièges à 10 Hz, tableau des temps.

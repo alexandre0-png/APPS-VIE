@@ -528,6 +528,113 @@ return function(env)
 	RT.step(4)
 	T.sn2 = T.snapOf(T.pk)
 	check("Reconnexion après « Passer » : toujours aucun guidage (persisté côté serveur, pas en mémoire locale)", T.sn2 ~= nil and T.sn2.onb == nil)
+
+	---------------------------------------------------------------- 8. Gus et gardiens : demi-tours progressifs, patrouille variée, cadence réduite
+	suite("Vague 1 (8) : gardiens : Guard.turn (vitesse de rotation bornée), patrouille à points de passage avec pauses, enquête, pas à 30 Hz")
+	T.G = luau.load(fs.readFile("roblox/src/ReplicatedStorage/Guard.lua"), { debugName = "Guard" })()
+	T.GC = Config.GUARD
+	T.maxStep, T.okTurn = 0, true
+	T.fx, T.fz = 1, 0
+	for _ = 1, 60 do
+		local nx, nz = T.G.turn(T.fx, T.fz, -1, 0, math.rad(T.GC.turnRate) / 30)
+		local ang = math.acos(math.max(-1, math.min(1, nx * T.fx + nz * T.fz)))
+		T.maxStep = math.max(T.maxStep, ang)
+		if math.abs(math.sqrt(nx * nx + nz * nz) - 1) > 1e-6 then
+			T.okTurn = false
+		end
+		T.fx, T.fz = nx, nz
+	end
+	check("Guard.turn : demi-tour en " .. string.format("%.2f", math.pi / math.rad(T.GC.turnRate)) .. " s (jamais plus de " .. T.GC.turnRate .. " °/s), vecteur unitaire, cible atteinte",
+		T.okTurn and T.maxStep <= math.rad(T.GC.turnRate) / 30 + 1e-6 and T.fx < -0.999)
+	local tx, tz = T.G.turn(0, 1, 1, 0, 10)
+	local ux, uz = T.G.turn(0, 1, 0, 0, 0.1)
+	check("Guard.turn : petit écart rejoint d'un coup ; direction cible nulle = direction gardée", math.abs(tx - 1) < 1e-9 and math.abs(tz) < 1e-9 and ux == 0 and uz == 1)
+	-- patrouille : 10 minutes simulées à 30 Hz, Park-Miller 48271 (mod 2^31 - 1)
+	T.seed = 12345
+	T.rand = function()
+		T.seed = (T.seed * 48271) % 2147483647
+		return T.seed / 2147483647
+	end
+	T.pt, T.x, T.cx, T.half = {}, 100, 100, 10
+	T.goals, T.idles, T.inRange, T.legOk, T.idleOk = {}, 0, true, true, true
+	T.prevMode, T.idleT, T.lastGoal = "walk", 0, nil
+	for _ = 1, 30 * 600 do
+		local mode, goal = T.G.patrolStep(T.pt, 1 / 30, T.x, T.cx, T.half, T.rand(), T.GC.patrol)
+		if mode == "walk" then
+			if goal ~= T.lastGoal then
+				if T.lastGoal and math.abs(goal - T.lastGoal) < T.GC.patrol.minLeg * T.half * 2 - 1e-6 then
+					T.legOk = false
+				end
+				T.goals[#T.goals + 1] = goal
+				T.lastGoal = goal
+			end
+			if goal < T.cx - T.half or goal > T.cx + T.half then
+				T.inRange = false
+			end
+			local dx = goal - T.x
+			T.x = T.x + (dx >= 0 and 1 or -1) * math.min(math.abs(dx), 4.5 / 30)
+			if T.prevMode == "idle" and (T.idleT < T.GC.patrol.idleMin - 0.05 or T.idleT > T.GC.patrol.idleMax + 0.05) then
+				T.idleOk = false
+			end
+			T.idleT = 0
+		else
+			if T.prevMode == "walk" then
+				T.idles = T.idles + 1
+			end
+			T.idleT = T.idleT + 1 / 30
+		end
+		T.prevMode = mode
+	end
+	T.distinct = {}
+	T.nd = 0
+	for _, g in ipairs(T.goals) do
+		local k = math.floor(g * 10)
+		if not T.distinct[k] then
+			T.distinct[k] = true
+			T.nd = T.nd + 1
+		end
+	end
+	check("Patrouille (10 min) : " .. #T.goals .. " points de passage, " .. T.nd .. " positions distinctes (pas de va-et-vient fixe), " .. T.idles .. " pauses de " .. T.GC.patrol.idleMin .. " à " .. T.GC.patrol.idleMax .. " s, tous dans la zone, étapes >= " .. (T.GC.patrol.minLeg * 2) .. " x demi-longueur",
+		#T.goals >= 40 and T.nd >= 20 and T.idles >= 40 and T.inRange and T.legOk and T.idleOk)
+	T.mainG = T.src("ServerScriptService/Main.server.lua")
+	check("Serveur : guardsStep appelé à " .. T.GC.stepHz .. " Hz au plus (accumulateur), rotation par Guard.turn, patrouille par Guard.patrolStep, enquête au bruit",
+		T.mainG:find("K8.guardAcc >= 1 / (GC.stepHz or 30)", 1, true) ~= nil and T.mainG:find("Guard.turn(g.look.X", 1, true) ~= nil and T.mainG:find("Guard.patrolStep(g.pt", 1, true) ~= nil and T.mainG:find('g.sub = "investigate"', 1, true) ~= nil
+		and not T.mainG:find("RunService.Heartbeat:Connect(function(dt)\n\tguardsStep(dt)", 1, true))
+	-- bout en bout : 60 s de vrai Main, gardiens qui bougent, restent dans leur territoire, ne pivotent jamais d'un coup
+	T.guards = T.hooks.guards and T.hooks.guards() or nil
+	if T.guards then
+		T.prevLook, T.worst, T.moved, T.inside = {}, 0, {}, true
+		T.start = {}
+		for _, g in ipairs(T.guards) do
+			T.start[g] = g.pos
+		end
+		for _ = 1, 600 do
+			RT.step(0.1)
+			for _, g in ipairs(T.guards) do
+				local l = g.look
+				local p = T.prevLook[g]
+				if p and l then
+					local a = math.acos(math.max(-1, math.min(1, p.X * l.X + p.Z * l.Z)))
+					T.worst = math.max(T.worst, a)
+				end
+				T.prevLook[g] = l
+				if (g.pos - T.start[g]).Magnitude > 2 then
+					T.moved[g] = true
+				end
+				if math.sqrt((g.pos.X - g.tx) ^ 2 + (g.pos.Z - g.tz) ^ 2) > g.clampR + 0.01 then
+					T.inside = false
+				end
+			end
+		end
+		T.nm = 0
+		for _ in pairs(T.moved) do
+			T.nm = T.nm + 1
+		end
+		check("60 s de vrai Main : " .. T.nm .. "/" .. #T.guards .. " gardiens ont patrouillé, tous restés dans leur territoire, rotation max " .. string.format("%.0f", math.deg(T.worst)) .. "° par 0,1 s (borne " .. string.format("%.0f", T.GC.turnRate * T.GC.chaseTurn * 0.1 + 1) .. "°)" .. T.errs(),
+			T.nm == #T.guards and T.inside and math.deg(T.worst) <= T.GC.turnRate * T.GC.chaseTurn * 0.1 + 1 and #RT.errors == 0)
+	else
+		check("Crochet de test des gardiens disponible (lot7Hooks.guards)", false)
+	end
 	T.env = { RT = RT, T = T }
 	env.vague1 = T
 end

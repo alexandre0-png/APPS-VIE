@@ -1890,18 +1890,34 @@ local function guardsStep(dt)
 		local look = nil
 		local prevPos = g.pos
 		local want = false -- le gardien DEVRAIT-il avancer ? (sert à la détection de blocage)
+		if state ~= "patrol" then
+			g.pt = nil -- vague 1 : la patrouille repart d'un point neuf au retour
+		end
 		if state == "patrol" then
-			want = true
-			g.pos += Vector3.new(g.dir * r.patrolSpeed * dt, 0, 0)
-			if g.pos.X > g.cx + g.patrolHalf then
-				g.dir = -1
-			elseif g.pos.X < g.cx - g.patrolHalf then
-				g.dir = 1
+			-- vague 1 (A2-F1) : points de passage tirés au hasard dans la zone de patrouille, pause de 1,5 à 3 s à chaque point (regard qui balaie)
+			g.pt = g.pt or {}
+			local mode, goalX = Guard.patrolStep(g.pt, dt, g.pos.X, g.cx, g.patrolHalf, rng:NextNumber(), GC.patrol)
+			g.sub = mode
+			if mode == "walk" and goalX then
+				want = true
+				local dx = goalX - g.pos.X
+				g.dir = dx >= 0 and 1 or -1
+				g.pos += Vector3.new(g.dir * math.min(math.abs(dx), r.patrolSpeed * dt), 0, 0)
+				look = Vector3.new(g.dir, 0, 0)
+			else
+				local sx, sz = Guard.scanLook(g.dir, 0, g.pt.scan or 0, math.rad(40))
+				look = Vector3.new(sx, 0, sz)
 			end
-			look = Vector3.new(g.dir, 0, 0)
 		elseif state == "alert" then
 			local to = g.last and (g.last - g.pos) or g.look -- s'arrête et se tourne vers le bruit ou la dernière position vue
 			look = Vector3.new(to.X, 0, to.Z)
+			g.sub = "alert"
+			if g.last and not percept.sees and (g.st.timer or 0) < GC.alertMax - 0.5 and Vector3.new(to.X, 0, to.Z).Magnitude > 3 then
+				-- vague 1 (A2-F5) : « enquête » : un bruit sans le voir -> il va voir, au pas, d'où il vient (puis rentre si rien)
+				g.sub = "investigate"
+				local step = Vector3.new(to.X, 0, to.Z)
+				g.pos += step.Unit * math.min(step.Magnitude - 3, r.patrolSpeed * 0.7 * dt)
+			end
 		elseif state == "chase" or state == "lostChase" then
 			local goal = (state == "chase" and troot) and Vector3.new(troot.Position.X, g.pos.Y, troot.Position.Z) or g.last
 			if goal then
@@ -1939,6 +1955,7 @@ local function guardsStep(dt)
 			g.pos = Vector3.new(g.cx, g.pos.Y, g.patrolZ)
 			g.wps, g.target, g.last = nil, nil, nil
 			g.st = { state = "patrol", timer = 0, lost = 0 }
+			g.pt = nil
 			g.stuckFixes = (g.stuckFixes or 0) + 1
 			pcall(function()
 				g.model:SetAttribute("StuckFixes", g.stuckFixes)
@@ -1946,7 +1963,11 @@ local function guardsStep(dt)
 			look = Vector3.new(g.dir, 0, 0)
 		end
 		if look and look.Magnitude > 0.01 then
-			g.look = look.Unit
+			-- vague 1 (A2-F2) : demi-tour progressif (turnRate degrés/s, plus vif en poursuite) : le cône de vue suit le visuel, plus de pivot de 180 degrés en une image
+			local lu = look.Unit
+			local rate = math.rad(GC.turnRate or 270) * ((state == "chase" or state == "lostChase") and (GC.chaseTurn or 2.5) or 1)
+			local nx, nz = Guard.turn(g.look.X, g.look.Z, lu.X, lu.Z, rate * dt)
+			g.look = Vector3.new(nx, 0, nz)
 		end
 		-- orientation vers la marche + animation procédurale (rebond et roulis en marchant, respiration à l'arrêt)
 		g.speedNow = (g.speedNow or 0) * 0.8 + (moved / math.max(dt, 1e-3)) * 0.2
@@ -2488,7 +2509,13 @@ end
 
 local acc1, acc2, acc3, acc4 = 0, 0, 0, 0
 RunService.Heartbeat:Connect(function(dt)
-	guardsStep(dt)
+	K8.guardAcc = (K8.guardAcc or 0) + dt -- vague 1 (A2-F3) : gardiens à 30 Hz au plus (au lieu de chaque image) : moins de PivotTo répliqués
+	if K8.guardAcc >= 1 / (GC.stepHz or 30) then
+		local dg = math.min(K8.guardAcc, 0.25)
+		K8.guardAcc = 0
+		guardsStep(dg)
+	end
+
 	acc4 += dt
 	if acc4 >= 0.1 then
 		local d4 = acc4
@@ -5700,6 +5727,8 @@ do
 	-- Crochet INTERNE pour les tests (jamais exposé aux clients) : accès aux sessions et compteurs.
 	Builder.lot7Hooks = { session = function(p)
 		return sessions[p]
+	end, guards = function() -- vague 1 : gardiens du monde (tests de bout en bout seulement)
+		return world.guards
 	end, logEnqueue = Lot7.logEnqueue, logPending = Lot7.logPending, logDropped = function()
 		return Lot7.logDropped
 	end, luckPoints = luckPoints, passOn = passOn, flights = Lot7.flightCount, serverBuffs = Lot7.serverBuffs, compPaid = function()
