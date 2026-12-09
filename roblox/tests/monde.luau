@@ -212,4 +212,57 @@ return function(env)
 		check("Démarrage réel : Parts de la scène (" .. all .. ") <= plafond mobile " .. Config.Map.totalBudgetParts, all <= Config.Map.totalBudgetParts)
 		check("Démarrage réel : aucune erreur serveur" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), #RT.errors == 0)
 	end
+
+	---------------------------------------------------------------- 3. Arène et voyages rapides : rien sous le sol
+	suite("Vague 1 (3) : arène et voyages rapides (étiquettes, drapeaux, panneaux, arrivées au-dessus du sol)")
+	check("MapGeo.raiseAbove : sous le sol + 1 -> relevé à sol + 1 (décalage mesuré) ; au-dessus -> inchangé ; entrées invalides -> inchangé, décalage 0", (function()
+		local a, da = MapGeo.raiseAbove(-2, 0, 1)
+		local b, db = MapGeo.raiseAbove(12, 10, 1)
+		local c, dc = MapGeo.raiseAbove(5, 0, 1)
+		local _, dd = MapGeo.raiseAbove(nil, 0, 1)
+		local _, de = MapGeo.raiseAbove(0 / 0, 0, 1)
+		return a == 1 and da == 3 and b == 12 and db == 0 and c == 5 and dc == 0 and dd == 0 and de == 0 and MapGeo.raiseAbove(9.5, 10) == 11
+	end)())
+	local spots = G.travelSpots()
+	T.okSpots, T.whySpots = #spots == 4 * 3 + #G.homeArches, ""
+	for _, sp in ipairs(spots) do
+		if sp.padY < sp.ground + 0.5 or sp.labelY < sp.ground + 1 or sp.arriveY < sp.ground + 3 or not G.reachable(sp.x, sp.z) or G.waterEdgeDist(sp.x, sp.z, false) < 2 then
+			T.okSpots, T.whySpots = false, T.whySpots .. " " .. sp.name .. "/" .. sp.kind
+		end
+		if sp.ground ~= 0 then
+			T.okSpots, T.whySpots = false, T.whySpots .. " " .. sp.name .. "/" .. sp.kind .. " sur un relief (Main.fastTravel pose à y = 4 fixe)"
+		end
+	end
+	check("Voyages rapides : " .. #spots .. " destinations (pads de la rose, tapis de retour, arrivées, arches de base) : pad, étiquette et arrivée au-dessus du sol local, atteignables, hors de l'eau, sol plat (y = 0)" .. T.whySpots, T.okSpots)
+	T.DD = load("roblox/src/ReplicatedStorage/DecorData.lua", "DecorData")
+	check("Colisée Blender : bas du modèle (y0 = " .. tostring(T.DD.families.arena_colosseum.y0) .. ") au-dessus du sable procédural opaque (dessus 0,27) qui recouvrait son sol et son inscription", T.DD.families.arena_colosseum.y0 >= 0.28)
+	local arenaParts = {}
+	Scenery.arena(T.helpers(arenaParts), {}, Config)
+	T.signOk = false
+	for _, p in ipairs(arenaParts) do
+		if p.Name == "ArenaSign" and p.Position.Y - p.Size.Y / 2 >= -1e-9 then
+			T.signOk = true
+		end
+	end
+	check("Panneau procédural de l'arène : poteau posé sur le sol (bas >= 0)", T.signOk)
+	if T.RT then
+		local bad, seen = 0, 0
+		for _, d in ipairs(T.RT.services.Workspace:GetDescendants()) do
+			if d.ClassName == "BillboardGui" then
+				local pr = rawget(d, "__props")
+				local a = pr.Adornee or pr.Parent
+				local ap = a and rawget(a, "__props")
+				local pos = ap and (ap.Position or (ap.CFrame and ap.CFrame.Position))
+				local off = pr.StudsOffsetWorldSpace
+				if pos and type(pos.Y) == "number" and off and type(off.Y) == "number" and type(pos.X) == "number" and math.abs(pos.X) <= 350 and math.abs(pos.Z) <= 250 then
+					seen = seen + 1
+					if pos.Y + off.Y < G.groundY(pos.X, pos.Z) + 1 - 1e-6 then
+						bad = bad + 1
+					end
+				end
+			end
+		end
+		check("Démarrage réel : " .. seen .. " étiquettes de la carte mesurées, aucune sous le sol local + 1 (" .. bad .. ")", seen > 20 and bad == 0)
+		check("Builder.groundSafety appelé après la carte, le décor et l'arène", srcB:find("result.groundFixes = Builder.groundSafety(world)", 1, true) ~= nil and select(2, srcB:gsub("Builder.groundSafety%(world%)", "")) >= 3)
+	end
 end

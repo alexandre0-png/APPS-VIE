@@ -894,6 +894,46 @@ function Builder.dressCastle(assets)
 	return n
 end
 
+-- VAGUE 1 : contrôle serveur de sécurité après la pose : toute étiquette (BillboardGui), tout drapeau ou panneau des voyages rapides, de l'arène,
+-- des territoires et du décor dont la hauteur MONDIALE est sous le sol local + 1 est relevé au-dessus du sol (MapGeo.raiseAbove, pur et testé).
+-- Étiquette : adornee.Position.Y + StudsOffsetWorldSpace.Y ; pièce : haut de la pièce. Retourne le nombre de corrections (journalisées).
+Builder.SAFETY_NAMES = { TravelPad = true, TravelArch = true, ArenaSign = true, Sign = true, Flag = true, DifficultySign = true, DifficultyBoard = true, KeepFlag = true, DecorFlag = true }
+function Builder.groundSafety(root)
+	local fixed = 0
+	pcall(function()
+		local G = MapGeoMod.new(Config)
+		for _, d in ipairs(root:GetDescendants()) do
+			if d:IsA("BillboardGui") then
+				local a = d.Adornee or d.Parent
+				if a and a:IsA("BasePart") then
+					local off = d.StudsOffsetWorldSpace
+					local y = a.Position.Y + off.Y
+					local ny, dy = MapGeoMod.raiseAbove(y, G.groundY(a.Position.X, a.Position.Z), 1)
+					if dy > 0 then
+						d.StudsOffsetWorldSpace = Vector3.new(off.X, ny - a.Position.Y, off.Z)
+						fixed = fixed + 1
+					end
+				end
+			elseif d:IsA("BasePart") and Builder.SAFETY_NAMES[d.Name] then
+				local top = d.Position.Y + d.Size.Y / 2
+				if d.Name == "TravelPad" then
+					top = d.Position.Y + 0.15 -- cylindre couché : épaisseur 0,3
+				end
+				local gy = G.groundY(d.Position.X, d.Position.Z)
+				local _, dy = MapGeoMod.raiseAbove(top, gy, d.Name == "TravelPad" and 0.3 or 1)
+				if dy > 0 then
+					d.CFrame = d.CFrame + Vector3.new(0, dy, 0)
+					fixed = fixed + 1
+				end
+			end
+		end
+	end)
+	if fixed > 0 then
+		print("[Builder] contrôle du sol : " .. fixed .. " étiquette(s) / panneau(x) relevé(s) au-dessus du sol")
+	end
+	return fixed
+end
+
 -- Habille l'arène : place pavée sous le monument (ground.plaza), bancs et lampadaires autour, moulin (pales animées) et enclos dans le domaine 1.
 -- Budget `arenaBudgetParts` (pire cas) ; chaque modèle est facultatif (repli : rien n'est posé, la carte reste procédurale). Retourne le nombre posé.
 local millVis = nil
@@ -948,6 +988,7 @@ function Builder.dressArena(assets)
 			end
 		end
 		put("props", "pen", cx + 30, Config.rivalHeight(1), cz + 4, 16, nil, 0, "ArenaPen")
+		Builder.groundSafety(world)
 	end)
 	return n
 end
@@ -1725,6 +1766,7 @@ function Builder.dressDecor(assets)
 		end
 		decorHandle = DecorMod.build(world, MapGeoMod.new(Config), Config, { assets = assets, placement = PlacementMod.new(Config), root = world, warn = warn, occupied = occupied, collide = collide })
 		Builder.decorColliderCounts = decorHandle.colliders
+		Builder.groundSafety(world) -- VAGUE 1 : étiquettes du décor (panneaux des chemins, arène) jamais sous le sol
 		for _, l in ipairs(decorHandle.lines or {}) do
 			print(l)
 		end
@@ -2708,13 +2750,14 @@ function Builder.build()
 		folder.Name = "FastTravel"
 		folder.Parent = world
 		local function pad(x, z, dest, label, color, arch)
-			local p = part({ Name = "TravelPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 7, 7), CFrame = CFrame.new(x, 0.55, z) * CFrame.Angles(0, 0, math.pi / 2), Color = color, Material = Enum.Material.SmoothPlastic, Transparency = 0.25, CanCollide = false }, folder)
-			part({ Name = "TravelRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 8.4, 8.4), CFrame = CFrame.new(x, 0.52, z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 255, 255), Material = Enum.Material.SmoothPlastic, Transparency = 0.5, CanCollide = false }, folder)
+			local gy = G.groundY(x, z) -- VAGUE 1 : posé sur le sol LOCAL (colline, plateau), plus à une hauteur fixe
+			local p = part({ Name = "TravelPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 7, 7), CFrame = CFrame.new(x, gy + 0.55, z) * CFrame.Angles(0, 0, math.pi / 2), Color = color, Material = Enum.Material.SmoothPlastic, Transparency = 0.25, CanCollide = false }, folder)
+			part({ Name = "TravelRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 8.4, 8.4), CFrame = CFrame.new(x, gy + 0.52, z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 255, 255), Material = Enum.Material.SmoothPlastic, Transparency = 0.5, CanCollide = false }, folder)
 			if arch then -- arche : deux piliers et un linteau (on passe dessous)
 				for _, sx in ipairs({ -4, 4 }) do
-					part({ Name = "TravelArch", Size = Vector3.new(1, 9, 1), Position = Vector3.new(x + sx, 4.5, z), Color = color:Lerp(Color3.fromRGB(80, 70, 60), 0.4), Material = Enum.Material.Slate }, folder)
+					part({ Name = "TravelArch", Size = Vector3.new(1, 9, 1), Position = Vector3.new(x + sx, gy + 4.5, z), Color = color:Lerp(Color3.fromRGB(80, 70, 60), 0.4), Material = Enum.Material.Slate }, folder)
 				end
-				part({ Name = "TravelArch", Size = Vector3.new(9.6, 1.2, 1.2), Position = Vector3.new(x, 9.4, z), Color = color, Material = Enum.Material.Neon, CanCollide = false }, folder)
+				part({ Name = "TravelArch", Size = Vector3.new(9.6, 1.2, 1.2), Position = Vector3.new(x, gy + 9.4, z), Color = color, Material = Enum.Material.Neon, CanCollide = false }, folder)
 			end
 			sign(p, label, color:Lerp(Color3.new(1, 1, 1), 0.4), arch and 11 or 4.5, 190)
 			local pr = Instance.new("ProximityPrompt")
@@ -2726,7 +2769,7 @@ function Builder.build()
 			pr:SetAttribute("Dest", dest)
 			pr.Parent = p
 			CollectionService:AddTag(pr, "FastTravel")
-			result.fastTravel[#result.fastTravel + 1] = { prompt = pr, dest = dest, pos = Vector3.new(x, 0.3, z) }
+			result.fastTravel[#result.fastTravel + 1] = { prompt = pr, dest = dest, pos = Vector3.new(x, gy + 0.3, z) }
 		end
 		local cols = { Color3.fromRGB(255, 130, 90), Color3.fromRGB(170, 120, 230), Color3.fromRGB(110, 200, 120), Color3.fromRGB(90, 190, 255) }
 		for k, pt in ipairs(G.portals) do
@@ -2807,6 +2850,7 @@ function Builder.build()
 		local s = result.treadmill.size
 		return math.abs(rel.X) <= s.X / 2 and math.abs(rel.Z) <= s.Z / 2 and rel.Y > 0 and rel.Y < 8
 	end
+	result.groundFixes = Builder.groundSafety(world) -- VAGUE 1 : aucune étiquette ni aucun panneau sous le sol
 
 	return result
 end

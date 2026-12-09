@@ -52,6 +52,19 @@ function MapGeo.segmentsCross(ax, az, bx, bz, cx, cz, dx, dz)
 	return t >= -1e-9 and t <= 1 + 1e-9 and u >= -1e-9 and u <= 1 + 1e-9
 end
 
+-- VAGUE 1 : hauteur mondiale relevée au-dessus du sol local. Retourne (y corrigé, décalage) : y si y >= sol + clear, sinon sol + clear.
+-- Sert au contrôle serveur des étiquettes, drapeaux et panneaux (voyages rapides, arène) : jamais sous le sol. Entrées invalides : (y, 0).
+function MapGeo.raiseAbove(y, ground, clear)
+	if type(y) ~= "number" or type(ground) ~= "number" or y ~= y or ground ~= ground then
+		return y, 0
+	end
+	local need = ground + (type(clear) == "number" and clear or 1)
+	if y < need then
+		return need, need - y
+	end
+	return y, 0
+end
+
 -- Colline en calotte sphérique (rayon au sol r, hauteur h) : rayon de la sphère et hauteur de son centre (sous le sol).
 function MapGeo.hillSphere(hill)
 	local R = (hill.r * hill.r + hill.h * hill.h) / (2 * hill.h)
@@ -491,6 +504,25 @@ function MapGeo.new(Config, fresh)
 	for i = 1, #M.bases do
 		local x, z = Config.homeArch(i)
 		G.homeArches[i] = { x = x, z = z }
+	end
+	-- VAGUE 1 : toutes les destinations de voyage rapide (pads de la rose, tapis de retour, arrivées, arches de base) avec leur sol local et la
+	-- hauteur de pose : pad à sol + 0,55, étiquette à pad + 11 (arche) ou + 4,5, arrivée du joueur à sol + 4 (Main.fastTravel : y = 4 fixe
+	-- aujourd'hui, ligne d'intégration proposée). { { name, kind, x, z, ground, padY, labelY, arriveY } }.
+	function G.travelSpots()
+		local out = {}
+		local function add(name, kind, x, z, arch)
+			local gy = G.groundY(x, z)
+			out[#out + 1] = { name = name, kind = kind, x = x, z = z, ground = gy, padY = gy + 0.55, labelY = gy + 0.55 + (arch and 11 or 4.5), arriveY = gy + 4 }
+		end
+		for _, p in ipairs(G.portals) do
+			add(p.name, "pad", p.pad.x, p.pad.z, true)
+			add(p.name, "back", p.back.x, p.back.z, false)
+			add(p.name, "to", p.to.x, p.to.z, false)
+		end
+		for i, a in ipairs(G.homeArches) do
+			add("Base " .. i, "arch", a.x, a.z, true)
+		end
+		return out
 	end
 
 	---------------------------------------------------------------- Emprises occupées (pose du décor) : raison du blocage ou nil
