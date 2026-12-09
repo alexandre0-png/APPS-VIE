@@ -122,3 +122,24 @@ Les ids `*_v3` REMPLACENT les arbres de la première table.
 | tree_pine_v3 | 79831519651590 | Approved |
 | tree_round_v3 | 106537343800575 | Approved |
 | tree_sakura_v3 | 111804786843055 | Approved |
+
+## Révision r2 : maisons/bases refaites (SlotPet, niches), intérieur du château, kit de sécurité (2026-12-09)
+
+Les ids `*_r2` REMPLACENT les maisons et bases `*_v2` des tables précédentes.
+
+| clé | id | état |
+|---|---|---|
+| base_level1_v2_r2 | 76774178435362 | Approved |
+| base_level8_v2_r2 | 126847345980038 | Approved |
+| castle_interior_r2 | 110242432541818 | Approved |
+| house_l2_v2_r2 | 113590485630411 | Approved |
+| house_l3_v2_r2 | 107259067930361 | Approved |
+| house_l4_v2_r2 | 121586425595951 | Approved |
+| house_l5_v2_r2 | 113650801071838 | Approved |
+| house_l6_v2_r2 | 140243630302705 | Approved |
+| house_l7_v2_r2 | 87431509837322 | Approved |
+| sec_alarm_r2 | 103356881323483 | Approved |
+| sec_camera_r2 | 108607306197875 | Approved |
+| sec_electric_fence_r2 | 75996698306971 | Approved |
+| sec_guard_post_r2 | 74082901625674 | Approved |
+| sec_laser_gate_r2 | 107371739606146 | Approved |
