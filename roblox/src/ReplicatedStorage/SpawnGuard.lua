@@ -30,24 +30,21 @@ function SpawnGuard.attach(opts)
 			geo.pockets() -- grille calculée une fois au démarrage (pas au premier sauvetage)
 		end)
 	end
-	local function geoState(x, y, z)
-		if not geo or type(x) ~= "number" then
-			return false, false
+	-- Poche (consultation O(1) de la grille) à chaque tour ; l'eau (plus coûteuse) seulement dans une poche ou quand `withWater` (1 tour sur 4,
+	-- pour le dernier point sûr). Les appelants sont déjà sous pcall.
+	local function geoState(x, y, z, withWater)
+		if not geo or type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then
+			return false, false, false
 		end
-		local ok, enclosed, wet = pcall(function()
-			local gy = geo.groundY(x, z)
-			if y > gy + 9 then
-				return false, false -- en l'air (pont, saut) : pas au sol de la poche
-			end
-			local e = geo.enclosed(x, z)
-			local w = geo.waterEdgeDist(x, z, false) < -1 and not geo.onDock(x, z)
-			return e, w
-		end)
-		if ok then
-			return enclosed == true, wet == true
+		local e = geo.enclosed(x, z)
+		if e and y > geo.groundY(x, z) + 9 then
+			e = false -- en l'air (pont, saut) : pas au sol de la poche
 		end
-		return false, false
+		local checked = withWater == true or e
+		local w = checked and geo.waterEdgeDist(x, z, false) < -1 and not geo.onDock(x, z)
+		return e == true, w == true, checked
 	end
+	local ticks = {} -- Player -> compteur de tours (eau vérifiée 1 tour sur 4)
 	local function log(msg)
 		print("[Spawn] (" .. opts.role .. ") " .. msg)
 	end
@@ -115,10 +112,12 @@ function SpawnGuard.attach(opts)
 						x = pos and pos.X, y = pos and pos.Y, z = pos and pos.Z, vy = root and root.AssemblyLinearVelocity.Y or 0,
 					}
 					if pos then
-						st.enclosed, st.inWater = geoState(pos.X, pos.Y, pos.Z)
+						ticks[player] = ((ticks[player] or 0) + 1) % 4
+						local checked
+						st.enclosed, st.inWater, checked = geoState(pos.X, pos.Y, pos.Z, ticks[player] == 0)
 						pocketFor[player] = st.enclosed and (pocketFor[player] or 0) + (opts.interval or 0.5) or 0
 						st.enclosedFor = pocketFor[player]
-						if Spawn.isSafeSpot(st, cfg) then
+						if geo and checked and Spawn.isSafeSpot(st, cfg) then
 							lastSafe[player] = pos
 						end
 					end
@@ -151,6 +150,7 @@ function SpawnGuard.attach(opts)
 		loading[player] = nil
 		pocketFor[player] = nil
 		lastSafe[player] = nil
+		ticks[player] = nil
 	end)
 	log("filet de sécurité actif (sol " .. cfg.floorY .. ", demi-zone " .. cfg.half .. ")")
 	return tally

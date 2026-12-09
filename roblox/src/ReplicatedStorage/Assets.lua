@@ -127,14 +127,15 @@ function Assets.colliderSpec(kind, sx, sy, sz)
 	return nil
 end
 -- Pose le collider d'un modèle déjà posé (bas de la boîte au sol `gy`, centre x, z, rotation rotDeg) dans `parent`. counts[catégorie] compte les
--- colliders posés (plafond COLLIDER_MAX). Retourne la Part ou nil. Ne lève jamais d'erreur.
-function Assets.addCollider(key, model, x, z, gy, rotDeg, parent, counts)
+-- colliders posés ; reserved[catégorie] (facultatif) = colliders déjà posés ailleurs (plafond COLLIDER_MAX pour l'ensemble). Retourne la Part
+-- ou nil. Ne lève jamais d'erreur.
+function Assets.addCollider(key, model, x, z, gy, rotDeg, parent, counts, reserved)
 	local kind = Assets.COLLIDER_KIND[key]
 	if not kind or not parent then
 		return nil
 	end
 	counts = counts or {}
-	if (counts[kind] or 0) >= Assets.COLLIDER_MAX then
+	if (counts[kind] or 0) + (type(reserved) == "table" and reserved[kind] or 0) >= Assets.COLLIDER_MAX then
 		return nil
 	end
 	local made = nil

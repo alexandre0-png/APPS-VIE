@@ -3679,11 +3679,12 @@ do
 		end
 		return false
 	end
-	check("Mutation : passage du mur élargi à 20 studs (bridgeHalfGap) -> la rivière du Nord fuit à côté des ponts, le contrôle échoue", failsWith(function(C2)
-		C2.Map2.bridgeHalfGap = 20
+	-- VAGUE 1 : le contrôle de la rivière vérifie l'absence de mur invisible et de poche (remplissage depuis la place)
+	check("Mutation : mur médian remis (Map2.riverWall = true) -> poche au pied du château, le contrôle de la rivière échoue", failsWith(function(C2)
+		C2.Map2.riverWall = true
 	end, "Rivière du Nord"))
-	check("Mutation : rivière du Nord raccourcie (s'arrête à x = 285, avant la borne est) -> le contrôle de la rivière échoue", failsWith(function(C2)
-		table.remove(C2.Map2.rivers[1].pts)
+	check("Mutation : pont de pierre du château retiré -> le plateau devient une poche, le contrôle échoue", failsWith(function(C2)
+		table.remove(C2.Map2.bridges, 1)
 	end, "Rivière du Nord"))
 	check("Mutation : base 1 déplacée contre Gus Nord-Ouest -> contrôle base ↔ territoire en échec", failsWith(function(C2)
 		C2.Map2.bases[1] = { x = -40, z = -140 }

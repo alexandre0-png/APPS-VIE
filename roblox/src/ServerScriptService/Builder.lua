@@ -1721,7 +1721,7 @@ function Builder.dressDecor(assets)
 		-- VAGUE 1 : colliders invisibles des arbres, rochers, puits et étals du décor (dans le dossier du décor : nettoyés avec lui ; compteurs remis
 		-- à zéro à chaque construction par Decor, handle.colliders)
 		local function collide(famName, clone, x, z, gy, rot, folder, counts)
-			return AssetsMod.addCollider(famName, clone, x, z, gy, rot, folder, counts)
+			return AssetsMod.addCollider(famName, clone, x, z, gy, rot, folder, counts, Builder.colliderCounts) -- plafond commun avec dressWorld
 		end
 		decorHandle = DecorMod.build(world, MapGeoMod.new(Config), Config, { assets = assets, placement = PlacementMod.new(Config), root = world, warn = warn, occupied = occupied, collide = collide })
 		Builder.decorColliderCounts = decorHandle.colliders
@@ -3052,7 +3052,7 @@ function Builder.dressWorld(assets)
 			if okPlace then
 				total = total + count
 				placed = placed + 1
-				AssetsMod.addCollider(key, clone, x, z, gy or 0, rot, colliders, Builder.colliderCounts)
+				AssetsMod.addCollider(key, clone, x, z, gy or 0, rot, colliders, Builder.colliderCounts, Builder.decorColliderCounts)
 			end
 		end
 		for _, it in ipairs(plan.items) do

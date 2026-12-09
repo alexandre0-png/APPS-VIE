@@ -155,4 +155,61 @@ return function(env)
 	check("Spawn.isSafeSpot : posé hors poche et hors de l'eau = sûr ; en chute, dans l'eau, dans une poche, mort -> non", Spawn.isSafeSpot({ hasChar = true, alive = true, x = 0, y = 3, z = 0, vy = 0 }, cfg) == true and Spawn.isSafeSpot({ hasChar = true, alive = true, x = 0, y = 3, z = 0, vy = -30 }, cfg) == false and Spawn.isSafeSpot({ hasChar = true, alive = true, x = 0, y = 3, z = 0, vy = 0, inWater = true }, cfg) == false and Spawn.isSafeSpot({ hasChar = true, alive = true, x = 0, y = 3, z = 0, vy = 0, enclosed = true }, cfg) == false and Spawn.isSafeSpot({ hasChar = true, alive = false, x = 0, y = 3, z = 0, vy = 0 }, cfg) == false)
 	local srcGuard = fs.readFile("roblox/src/ReplicatedStorage/SpawnGuard.lua")
 	check("SpawnGuard : la boucle serveur calcule la poche (MapGeo.enclosed) et l'eau, mémorise le dernier point sûr et le libère au départ du joueur", srcGuard:find("geo.enclosed(x, z)", 1, true) ~= nil and srcGuard:find("Spawn.isSafeSpot(st, cfg)", 1, true) ~= nil and srcGuard:find("lastSafe[player] = nil", 1, true) ~= nil and srcGuard:find("Spawn.rescueTarget(reason", 1, true) ~= nil)
+
+	---------------------------------------------------------------- 2. Collisions : colliders invisibles des modèles Blender, maisons solides
+	suite("Vague 1 (2) : collisions (colliders invisibles des arbres, rochers, cabanes ; maisons solides ; budgets mesurés)")
+	local AssetsMod = load("roblox/src/ReplicatedStorage/Assets.lua", "Assets")
+	T.A = AssetsMod
+	local tr = AssetsMod.colliderSpec("tree", 6, 11, 6)
+	check("Arbre : cylindre de tronc de " .. AssetsMod.TRUNK .. " de diamètre, 6 de haut au plus, posé au sol (centre à mi-hauteur)", tr ~= nil and tr.shape == "cyl" and tr.sx == 1.4 and tr.sz == 1.4 and tr.sy == 6 and tr.y == 3 and AssetsMod.colliderSpec("tree", 3, 5, 3).sy == 3)
+	local rk = AssetsMod.colliderSpec("rock", 5, 3, 4)
+	check("Rocher : boîte (80 % de l'emprise) au-delà de 2 studs de haut ; un caillou de 1,5 reste franchissable (aucun collider)", rk ~= nil and rk.shape == "box" and math.abs(rk.sx - 4) < 1e-9 and rk.sy == 3 and AssetsMod.colliderSpec("rock", 5, 1.5, 4) == nil)
+	local hu = AssetsMod.colliderSpec("hut", 10, 14, 8)
+	check("Cabane / puits / étal : boîte de 85 % de l'emprise, 9 de haut au plus", hu ~= nil and hu.sy == 9 and math.abs(hu.sx - 8.5) < 1e-9 and AssetsMod.colliderSpec("box", 4, 3, 4).sy == 3)
+	check("Aucun collider pour un buisson, une barrière, un banc, une lanterne ; mesures absurdes (0, NaN, nil, chaîne) -> aucun, sans erreur", AssetsMod.colliderSpec(nil, 1, 1, 1) == nil and AssetsMod.COLLIDER_KIND.bush == nil and AssetsMod.COLLIDER_KIND.fence == nil and AssetsMod.COLLIDER_KIND.bench_park == nil and AssetsMod.COLLIDER_KIND.lantern_post == nil and AssetsMod.colliderSpec("tree", 0, 5, 1) == nil and AssetsMod.colliderSpec("tree", 0 / 0, 5, 1) == nil and AssetsMod.colliderSpec("tree", nil, 5, 1) == nil and AssetsMod.colliderSpec("rock", "5", 5, 5) == nil)
+	check("Catégories : arbres du plan (tree, fir) et des familles Decor (tree_*), rochers, cabanes, puits, étals ; plafond " .. AssetsMod.COLLIDER_MAX .. " par catégorie", AssetsMod.COLLIDER_MAX == 50 and AssetsMod.COLLIDER_KIND.tree == "tree" and AssetsMod.COLLIDER_KIND.fir == "tree" and AssetsMod.COLLIDER_KIND.tree_pine_tier == "tree" and AssetsMod.COLLIDER_KIND.rock == "rock" and AssetsMod.COLLIDER_KIND.boulder_cluster == "rock" and AssetsMod.COLLIDER_KIND.hut == "hut" and AssetsMod.COLLIDER_KIND.well_roofed == "box")
+	local srcB = fs.readFile("roblox/src/ServerScriptService/Builder.lua")
+	check("Builder : maisons de repli solides (socle, murs, toits, cheminée, garage, perron, terrasse, enclos du niveau 1) ; porte et fenêtres décoratives", srcB:find("CanCollide = Builder.HOUSE_SOLID[name] == true", 1, true) ~= nil and srcB:find("HouseWall = true", 1, true) ~= nil and srcB:find("HouseDoor = true", 1, true) == nil)
+	check("Builder : chaque pose de dressWorld appelle AssetsMod.addCollider (dossier PropColliders, hors budgets du décor) ; Decor reçoit deps.collide", srcB:find("AssetsMod.addCollider(key, clone, x, z, gy or 0, rot, colliders, Builder.colliderCounts, Builder.decorColliderCounts)", 1, true) ~= nil and srcB:find("collide = collide", 1, true) ~= nil and fs.readFile("roblox/src/ServerScriptService/Decor.lua"):find("pcall(deps.collide, famName, clone, x, z, y, rot, folder, handle.colliders)", 1, true) ~= nil)
+	-- démarrage réel (vrai Main, chargeur factice) : colliders posés, invisibles, solides, comptés, jamais sur un chemin ni dans l'eau
+	T.RT = env.newRuntime({ fs = fs, luau = luau, placeId = Config.Game.Places.game })
+	if T.RT then
+		local RT = T.RT
+		local main = RT.buildTree("roblox/src", false)
+		RT.task.spawn(function()
+			RT.runScript(main)
+		end)
+		RT.step(40)
+		local list, bad, onPath, kinds, all = {}, 0, 0, {}, 0
+		for _, d in ipairs(RT.services.Workspace:GetDescendants()) do
+			local pr = rawget(d, "__props")
+			if d.ClassName == "Part" or d.ClassName == "MeshPart" then
+				all = all + 1
+			end
+			if type(pr.Name) == "string" and pr.Name:sub(1, 9) == "Collider_" then
+				list[#list + 1] = pr
+				local k = pr.Name:sub(10)
+				kinds[k] = (kinds[k] or 0) + 1
+				if pr.CanCollide ~= true or pr.Transparency ~= 1 or pr.Anchored ~= true or pr.CanQuery ~= false then
+					bad = bad + 1
+				end
+				local pos = pr.CFrame and pr.CFrame.Position
+				if pos and (G.pathEdgeDist(pos.X, pos.Z) < 0 or G.waterEdgeDist(pos.X, pos.Z, false) < 0) then
+					onPath = onPath + 1
+				end
+			end
+		end
+		local maxK = 0
+		local txt = {}
+		for k, n in pairs(kinds) do
+			maxK = math.max(maxK, n)
+			txt[#txt + 1] = k .. " " .. n
+		end
+		table.sort(txt)
+		print("  [vague 1] colliders : " .. #list .. " (" .. table.concat(txt, ", ") .. ") ; Parts de la scène : " .. all .. " (plafond mobile " .. Config.Map.totalBudgetParts .. ")")
+		print("  [vague 1] colliders mal réglés : " .. bad .. ", sur un chemin ou dans l'eau : " .. onPath)
+		check("Démarrage réel : " .. #list .. " colliders posés, tous invisibles, solides, ancrés, sans requête ; au plus " .. AssetsMod.COLLIDER_MAX .. " par catégorie ; aucun sur un chemin ni dans l'eau", #list > 0 and bad == 0 and maxK <= AssetsMod.COLLIDER_MAX and onPath == 0)
+		check("Démarrage réel : Parts de la scène (" .. all .. ") <= plafond mobile " .. Config.Map.totalBudgetParts, all <= Config.Map.totalBudgetParts)
+		check("Démarrage réel : aucune erreur serveur" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), #RT.errors == 0)
+	end
 end
