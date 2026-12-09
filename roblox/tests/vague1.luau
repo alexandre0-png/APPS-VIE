@@ -497,6 +497,37 @@ return function(env)
 		T.down = T.visit(T.H3, "Panne", 72003)
 		check("Hub : mémoire indisponible -> aucun survol (au moindre doute, rien ne se lance)", T.down == false)
 	end
+
+	---------------------------------------------------------------- 7. Guidage : une seule source, « Passer » enregistré côté serveur
+	suite("Vague 1 (7) : guidage unique (séquence serveur onb) ; l'ancien onboarding 4 étapes ne revient plus ; « Passer » persiste côté serveur")
+	T.client = T.src("StarterPlayerScripts/Client.client.lua")
+	T.step = T.client:match("local function onboardStep%(%).-\nend\n") or ""
+	check("Client : onboardStep ne lit plus que state.onb (aucun appel à Config.onboarding, aucune mémoire locale « onboardSkipped »)",
+		T.step ~= "" and not T.step:find("Config.onboarding", 1, true) and T.step:find("state.onb", 1, true) ~= nil and not T.client:find("onboardSkipped", 1, true))
+	check("Client : « Passer » envoie onbSkip au serveur", T.client:find('RAction:FireServer("onbSkip")', 1, true) ~= nil)
+	T.pk = RT.addPlayer("V1K", 71004, { from = "hub", partyId = "V1A", size = 2, late = false })
+	RT.step(4)
+	T.sk = T.hooks.session(T.pk)
+	T.onbBefore = T.sk and type(T.sk.data.onb) == "table" and T.sk.data.onb
+	T.act(T.pk, "onbSkip")
+	T.snapOf = function(p)
+		for i = #RT.fired, 1, -1 do
+			local f = RT.fired[i]
+			if f[1] == "State" and f[2] == p and type(f[3]) == "table" then
+				return f[3]
+			end
+		end
+		return nil
+	end
+	T.sn = T.snapOf(T.pk)
+	check("Nouveau joueur : guidage serveur actif ; « Passer » (onbSkip) -> plus d'étape envoyée (state.onb absent), enregistré dans le profil (sauvegardé)" .. T.errs(),
+		T.onbBefore ~= false and T.onbBefore ~= nil and T.sn ~= nil and T.sn.onb == nil and T.sk.data.onb ~= nil)
+	RT.removePlayer(T.pk)
+	RT.step(4)
+	T.pk = RT.addPlayer("V1K", 71004, { from = "hub", partyId = "V1A", size = 2, late = false })
+	RT.step(4)
+	T.sn2 = T.snapOf(T.pk)
+	check("Reconnexion après « Passer » : toujours aucun guidage (persisté côté serveur, pas en mémoire locale)", T.sn2 ~= nil and T.sn2.onb == nil)
 	T.env = { RT = RT, T = T }
 	env.vague1 = T
 end

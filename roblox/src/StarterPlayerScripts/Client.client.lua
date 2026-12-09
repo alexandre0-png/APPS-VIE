@@ -1822,7 +1822,6 @@ corner(objBar, 4)
 objCard.Activated:Connect(function()
 	openPanel("quests")
 end)
-local onboardSkipped = false
 local skipBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 3), Size = UDim2.fromOffset(62, 18), BackgroundColor3 = COL.panel, Text = "Passer ›", Font = FONT, TextSize = 12, TextColor3 = COL.text, Visible = false, ZIndex = 3 }, objCard)
 corner(skipBtn, 9)
 local refreshObjective
@@ -1830,7 +1829,6 @@ skipBtn.Activated:Connect(function()
 	if state and type(state.onb) == "table" then
 		RAction:FireServer("onbSkip") -- lot 17 : le serveur termine le tutoriel ; l'objectif disparaît au prochain état reçu
 	end
-	onboardSkipped = true
 	skipBtn.Visible = false
 	refreshObjective()
 end)
@@ -1839,23 +1837,11 @@ local function onboardStep()
 	if state and type(state.onb) == "table" then -- lot 17 : séquence serveur des 5 premières minutes (prioritaire sur l'ancienne, texte et cible décidés par le serveur)
 		return { index = state.onb.index, total = state.onb.total, text = state.onb.text, target = state.onb.target }
 	end
-	if onboardSkipped or not state then
-		return nil
-	end
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	local plot = player:GetAttribute("PlotCF")
-	local near = root ~= nil and typeof(plot) == "CFrame" and (root.Position - plot.Position).Magnitude < 30
-	local remaining
-	for i = 1, Config.SLOTS_MAX do
-		local sl = state.slots and state.slots[i]
-		if sl and sl.k == "e" then
-			remaining = sl.ends - os.time()
-			break
-		end
-	end
-	return Config.onboarding(state.hatched or 0, near, remaining, { stolen = state.stolen or 0, carry = state.carry or 0, welcome = state.welcome })
+	-- vague 1 (A3-B1) : UNE seule source de guidage : la séquence serveur (state.onb). L'ancien onboarding en 4 étapes (ONBOARD2 de Config) n'est plus
+	-- appelé : il revenait (« Étape 2/4 : prends l'œuf de bienvenue ») quand le tutoriel était fini ou passé. « Passer » est enregistré côté serveur (onbSkip).
+	return nil
 end
+
 function refreshObjective()
 	local ob = onboardStep()
 	if ob then
