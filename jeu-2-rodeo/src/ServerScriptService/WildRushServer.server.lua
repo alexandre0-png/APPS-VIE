@@ -86,6 +86,7 @@ local ZoneUnlockRemote = createRemote("ZoneUnlock")
 local AlbumRemote = createRemote("Album")
 local GuideRemote = createRemote("Guide")
 local EquipSkinRemote = createRemote("EquipSkin")
+local StartMountRemote = createRemote("StartMount")
 
 Progress.init(function(player, action, payload)
 	UpdateRemote:FireClient(player, action, payload)
@@ -1182,28 +1183,36 @@ local function startLeap(run)
 	})
 end
 
--- Depart de course : le cavalier est tire d'un canon (pas de monture) et doit lasser l'animal place devant.
-local function fireCannon(run, seed)
-	local speed = GameConfig.Flight.CannonSpeed
-	local seat = Animals[AnimalConfig.StartingAnimal].RideHeight + GameConfig.SeatHeight
-	if run.Mount then
-		run.Mount.Parent = nil
+-- Monture de depart : choisie AVANT le depart (remote StartMount, variante possedee), sinon le buffle de depart.
+-- Le choix est revalide a chaque course cote serveur : jamais de monture non possedee.
+local function chooseStartMount(run, data)
+	local variant = Variants.get(data.StartMount)
+	if not (variant and table.find(data.Variants, variant.Id) and Animals[variant.Species]) then
+		variant = Variants.get(Variants.baseId(AnimalConfig.StartingAnimal))
 	end
-	run.Variant = nil
-	run.Speed = speed
-	run.Flight = Flight.new({ X = 0, Z = 0, Y = seat, Speed = speed, Distance = 0 }, GameConfig)
-	run.Flight.Assist = GameConfig.Flight.CannonAutoHold
-	setLassoPose(run, true)
-	local x = (Variants.roll(seed, 0, 99) - 0.5) * 24
-	local z = -Flight.distance(speed, GameConfig) * GameConfig.Flight.StarterFactor
-	run.Track:PlaceStarter(AnimalConfig.StartingAnimal, x, z)
-	UpdateRemote:FireClient(run.Player, "Cannon", { Pos = run.Track:WorldPosition(0, seat, -4) })
-	UpdateRemote:FireClient(run.Player, "Leap", {
-		Cannon = true,
-		Speed = math.floor(speed),
-		Duration = run.Flight.Duration,
-		Radius = run.Flight.Radius,
-		Peak = run.Flight.Peak,
+	setMount(run, variant.Species, false, nil, nil, variant)
+	run.JumpPeak = Rules.jumpPeak(animalOf(run, run.Animal), GameConfig)
+	return variant
+end
+
+-- Depart de course : le cavalier est tire du canon du bateau DEJA EN SELLE sur la monture choisie (jamais sans monture).
+-- Le tir est un effet de depart (client) ; la course commence immediatement sur la monture, sans vol ni chute.
+local function launchFromCannon(run)
+	local seat = animalOf(run, run.Animal).RideHeight + GameConfig.SeatHeight
+	run.Flight = nil
+	run.Fall = nil
+	run.Speed = Rules.speed(animalOf(run, run.Animal).Speed, 0, GameConfig) -- lancee a sa vitesse de croisiere par le canon
+	run.LastLand = os.clock()
+	setLassoPose(run, false)
+	-- avantage d'habitat « atterrir sur un buffle le fait charger » : le depart du canon pose le cavalier sur la monture
+	run.ChargeT = PerkRuntime.chargeDuration(run.Perks[run.Animal])
+	if run.ChargeT then
+		UpdateRemote:FireClient(run.Player, "Message", "CHARGE !")
+	end
+	UpdateRemote:FireClient(run.Player, "Cannon", {
+		Pos = run.Track:WorldPosition(0, seat, -4),
+		Mounted = true,
+		Animal = run.Animal,
 	})
 end
 
@@ -1657,8 +1666,7 @@ local function startRun(player, mode)
 		bossId
 	)
 	hideBoss(run)
-	run.Animal = AnimalConfig.StartingAnimal
-	run.JumpPeak = Rules.jumpPeak(animalOf(run, run.Animal), GameConfig)
+	chooseStartMount(run, data) -- monture choisie avant le depart
 	placeAtStart(run, true)
 	run.Active = true
 
@@ -1666,7 +1674,7 @@ local function startRun(player, mode)
 	UpdateRemote:FireClient(player, "Hub", { Enabled = false })
 	UpdateRemote:FireClient(player, "RunStarted", {
 		Animal = run.Animal,
-		DisplayName = "CANON",
+		DisplayName = animalOf(run, run.Animal).DisplayName,
 		BossMission = bossMission,
 		Coins = data.Coins,
 		Best = data.BestDistance,
@@ -1676,9 +1684,24 @@ local function startRun(player, mode)
 	if profile.Failed then
 		UpdateRemote:FireClient(player, "Message", "Sauvegarde indisponible : cette partie ne sera pas enregistrée.")
 	end
-	fireCannon(run, os.time() + player.UserId + run.Runs * 53)
+	launchFromCannon(run)
 	applyVisuals(run)
 end
+
+-- Choix de la monture de depart (avant le canon) : le serveur verifie la possession de la variante.
+StartMountRemote.OnServerEvent:Connect(function(player, variantId)
+	if type(variantId) ~= "string" or #variantId > 48 or not remoteAllowed(player, "StartMount") then
+		return
+	end
+	local data = DataService.data(player)
+	local variant = Variants.get(variantId)
+	if not data or not variant or not Animals[variant.Species] or not table.find(data.Variants, variant.Id) then
+		return
+	end
+	data.StartMount = variant.Id
+	DataService.markDirty(player)
+	Progress.push(player)
+end)
 
 RunRemote.OnServerEvent:Connect(function(player, mode)
 	if mode == "DeclineRevive" then
@@ -1691,6 +1714,83 @@ RunRemote.OnServerEvent:Connect(function(player, mode)
 		return
 	end
 	startRun(player, mode == "Boss" and "Boss" or nil)
+end)
+
+-- FILET DE SECURITE (anti-vide) : un sol de secours avec le point d'apparition par defaut, et un controle periodique.
+-- Cause traitee : a la connexion/reapparition, le bateau du hub se construit en differe (chargement d'assets) ; sans sol,
+-- le personnage tombait dans le vide, reapparaissait au meme endroit et retombait en boucle.
+local LOBBY_POS = Vector3.new(0, 400, 900)
+local VOID_Y = -40 -- sous le sol des pistes (Y = 0) : jamais atteint en jeu normal
+do
+	local old = workspace:FindFirstChild("WildRushLobby")
+	if old then
+		old:Destroy()
+	end
+	local lobby = Instance.new("Model")
+	lobby.Name = "WildRushLobby"
+	local floor = Instance.new("Part")
+	floor.Name = "LobbyFloor"
+	floor.Size = Vector3.new(120, 4, 120)
+	floor.Position = LOBBY_POS - Vector3.new(0, 2, 0)
+	floor.Anchored = true
+	floor.CanCollide = true
+	floor.Material = Enum.Material.Grass
+	floor.Color = Color3.fromRGB(127, 138, 62) -- vert olive (direction artistique)
+	floor.Parent = lobby
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "WildRushSpawn"
+	spawn.Size = Vector3.new(12, 1, 12)
+	spawn.Position = LOBBY_POS + Vector3.new(0, 0.5, 0)
+	spawn.Anchored = true
+	spawn.CanCollide = true
+	spawn.Neutral = true
+	spawn.Duration = 0
+	spawn.Transparency = 1
+	spawn.Parent = lobby
+	lobby.Parent = workspace
+end
+
+-- Remet un joueur tombe sous le sol au bateau (ou au sol de secours si le bateau est absent ou si la chute se repete).
+local function recoverFromVoid(player, run)
+	local root, humanoid = getRoot(player)
+	if not root or not humanoid then
+		return
+	end
+	local y = root.Position.Y
+	if y == y and y > VOID_Y then
+		return -- position valide (y == y exclut NaN)
+	end
+	local now = os.clock()
+	run.VoidHits = run.VoidHits or {}
+	table.insert(run.VoidHits, now)
+	while #run.VoidHits > 0 and now - run.VoidHits[1] > 12 do
+		table.remove(run.VoidHits, 1)
+	end
+	warn(("[WildRush] %s est tombe dans le vide : recuperation"):format(player.Name))
+	if run.Active then
+		endRun(run, "Respawn") -- fin propre, pas de course fantome
+	end
+	root.Anchored = false
+	root.AssemblyLinearVelocity = Vector3.zero
+	humanoid.PlatformStand = false
+	local hub = hubs[player]
+	if hub and hub.Model and #run.VoidHits < 2 then
+		root.CFrame = CFrame.new(hub.Origin + Vector3.new(0, 7, 0))
+	else
+		root.CFrame = CFrame.new(LOBBY_POS + Vector3.new(0, 4, 0)) -- sol de secours : plus de chute en boucle
+	end
+end
+
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		for player, run in pairs(runs) do
+			local ok, err = pcall(recoverFromVoid, player, run)
+			if not ok then
+				warn("[WildRush] controle anti-vide :", err)
+			end
+		end
+	end
 end)
 
 -- JOUEURS
@@ -1783,16 +1883,12 @@ local function onCharacter(player, character)
 	end
 	local profile = DataService.get(player)
 	if profile and profile.Loaded then
-		UpdateRemote:FireClient(
-			player,
-			"Loaded",
-			{
-				Coins = profile.Data.Coins,
-				Best = profile.Data.BestDistance,
-				SaveFailed = profile.Failed,
-				ZooPaused = GameConfig.Pause.Zoo,
-			}
-		)
+		UpdateRemote:FireClient(player, "Loaded", {
+			Coins = profile.Data.Coins,
+			Best = profile.Data.BestDistance,
+			SaveFailed = profile.Failed,
+			ZooPaused = GameConfig.Pause.Zoo,
+		})
 	end
 end
 
@@ -1865,16 +1961,12 @@ local function onPlayerAdded(player)
 			if runs[player] and runs[player].InHub and not GameConfig.Pause.Zoo then
 				enterHub(player)
 			end
-			UpdateRemote:FireClient(
-				player,
-				"Loaded",
-				{
-					Coins = profile.Data.Coins,
-					Best = profile.Data.BestDistance,
-					SaveFailed = profile.Failed,
-					ZooPaused = GameConfig.Pause.Zoo,
-				}
-			)
+			UpdateRemote:FireClient(player, "Loaded", {
+				Coins = profile.Data.Coins,
+				Best = profile.Data.BestDistance,
+				SaveFailed = profile.Failed,
+				ZooPaused = GameConfig.Pause.Zoo,
+			})
 			Progress.push(player)
 		end
 	end)

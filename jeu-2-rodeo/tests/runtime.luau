@@ -208,6 +208,9 @@ local LAZY_SIGNALS = {
 	InputBegan = true,
 	InputEnded = true,
 	InputChanged = true,
+	TouchStarted = true,
+	TouchMoved = true,
+	TouchEnded = true,
 	Activated = true,
 	Ended = true,
 	Changed = true,
@@ -1426,18 +1429,38 @@ do
 		advance(0.2)
 		local panel = gui:FindFirstChild("Panel")
 		-- SAUT-LASSO cote client : commandes de maintien et effets
-		local tameButton = gui:FindFirstChild("Tame")
+		local uis = services.UserInputService
 		UpdateRemote.OnClientEvent:Fire("RunStarted", { DisplayName = "Buffle", Coins = 0, Best = 0, Zone = "Savane" })
 		advance(0.1)
+		check("client : plus de gros boutons de commande a l'ecran", gui:FindFirstChild("Left") == nil and gui:FindFirstChild("Right") == nil and gui:FindFirstChild("Jump") == nil and gui:FindFirstChild("Tame") == nil)
 		local sent = #rawget(Remotes.Tame, "_firedServer")
-		tameButton.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.MouseButton1 })
-		tameButton.InputEnded:Fire({ UserInputType = roblox.Enum.UserInputType.MouseButton1 })
+		uis.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.E }, false)
+		uis.InputEnded:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.E }, false)
 		advance(0.1)
 		local tameLog = rawget(Remotes.Tame, "_firedServer")
 		check(
 			"client : appui puis relachement envoient true puis false",
 			#tameLog == sent + 2 and tameLog[sent + 1][1] == true and tameLog[sent + 2][1] == false
 		)
+		-- gestes tactiles : glisser a gauche = direction -1, glisser vers le haut = saut, lever le doigt = direction 0
+		do
+			local moveSent, jumpSent = #rawget(Remotes.Move, "_firedServer"), #rawget(Remotes.Jump, "_firedServer")
+			local finger = { Position = { X = 300, Y = 600 } }
+			uis.TouchStarted:Fire(finger, false)
+			finger.Position = { X = 240, Y = 590 }
+			uis.TouchMoved:Fire(finger, false)
+			advance(0.05)
+			local moveLog = rawget(Remotes.Move, "_firedServer")
+			check("client : glisser a gauche envoie la direction -1", #moveLog > moveSent and moveLog[#moveLog][1] == -1)
+			finger.Position = { X = 240, Y = 480 }
+			uis.TouchMoved:Fire(finger, false)
+			advance(0.05)
+			check("client : glisser vers le haut envoie un saut", #rawget(Remotes.Jump, "_firedServer") == jumpSent + 1)
+			uis.TouchEnded:Fire(finger, false)
+			advance(0.05)
+			moveLog = rawget(Remotes.Move, "_firedServer")
+			check("client : lever le doigt arrete le deplacement (direction 0)", moveLog[#moveLog][1] == 0)
+		end
 		-- place le cavalier a cote d'un animal sauvage de la piste
 		local mine = trackFolder(alice)
 		local wild
@@ -2078,7 +2101,7 @@ do
 	end
 end
 
--- SCENARIO 6c : depart au canon -------------------------------------------------------------------------------------
+-- SCENARIO 6c : depart au canon, DEJA EN SELLE sur la monture choisie --------------------------------------------------
 
 do
 	local gus = join(7007, "Gus")
@@ -2087,46 +2110,23 @@ do
 	fire(RunRemote, gus)
 	advance(0.2)
 	local cannon = events(gus, "Cannon")
-	local leap = events(gus, "Leap")
-	check("canon : tir annonce au client", #cannon == 1 and cannon[1][3].Pos ~= nil)
-	check(
-		"canon : saut automatique au depart (Leap, Cannon = true)",
-		#leap == 1 and leap[1][3].Cannon == true and leap[1][3].Speed == GameConfigModule.Flight.CannonSpeed
-	)
+	check("canon : tir annonce au client, cavalier en selle", #cannon == 1 and cannon[1][3].Pos ~= nil and cannon[1][3].Mounted == true)
+	check("canon : monture de depart = buffle par defaut", cannon[1] ~= nil and cannon[1][3].Animal == "Buffalo")
+	check("canon : plus de saut ni de lasso automatique au depart", #events(gus, "Leap") == 0 and #events(gus, "Captured") == 0)
+	local started = events(gus, "RunStarted")[1]
+	check("canon : RunStarted annonce la monture", started ~= nil and started[3].Animal == "Buffalo")
 	local rootG = gus.Character.HumanoidRootPart
-	local y0 = rootG.CFrame.Position.Y
-	advance(0.5)
+	advance(1)
+	check("canon : le cavalier avance sur sa monture", rootG.CFrame.Position.Z < -3)
 	local shoulderG = gus.Character.RightUpperArm.RightShoulder
-	check("pose : bras leve pendant le vol", shoulderG.C0 ~= roblox.CFrame.new(1, 0.5, 0))
-	check("canon : le cavalier est en l'air et avance", rootG.CFrame.Position.Y > y0 and rootG.CFrame.Position.Z < -10)
-	-- l'animal de depart est place devant le canon, dans la portee du tir
-	local starter
-	for _, m in ipairs(trackFolder(gus):GetDescendants()) do
-		if
-			m.ClassName == "Model"
-			and rawget(m, "_attrs").AnimalName
-			and rawget(m, "_parent")
-			and rawget(m, "_parent").Name == "Segment"
-		then
-			local pz = m:GetPivot().Position.Z
-			if pz < -20 and pz > -60 then
-				starter = m
-			end
-		end
-	end
-	check("canon : un animal sauvage attend devant le canon", starter ~= nil or #events(gus, "Rope") >= 1)
+	check("pose : bras normal (pas de vol au depart)", shoulderG.C0 == roblox.CFrame.new(1, 0.5, 0))
 	advance(2)
-	check("canon : premiere capture automatique sans pilotage", #events(gus, "Captured") == 1)
 	local endG = events(gus, "RunEnded")[1]
-	print("  canon : fin de course apres capture = " .. tostring(endG and endG[3].Reason))
+	print("  canon : fin de course = " .. tostring(endG and endG[3].Reason))
 	check(
-		"canon : apres la capture, pas d'erreur ni de chute parasite (fin par obstacle seulement)",
+		"canon : pas de chute ni de fin parasite (fin par obstacle ou colere seulement)",
 		endG == nil or (endG[3].Reason == "Obstacle" or endG[3].Reason == "AnimalAngry")
 	)
-	check("pose : bras remis a la normale apres l'atterrissage", shoulderG.C0 == roblox.CFrame.new(1, 0.5, 0))
-	local c = events(gus, "Captured")[1]
-	check("canon : variante capturee annoncee", c ~= nil and c[3].VariantName ~= nil and c[3].Animal == "Buffalo")
-	check("canon : Buffalo deja connu => NewSpecies faux", c ~= nil and c[3].NewSpecies == false)
 end
 
 -- SCENARIO 6d : chute visible apres un lasso rate ---------------------------------------------------------------------
@@ -2917,7 +2917,7 @@ do
 	local AnimalConfigModule = fakeRequire(WildRushFolder:FindFirstChild("AnimalConfig"))
 	local TrackModule = fakeRequire(ServerScriptService:FindFirstChild("Services"):FindFirstChild("Track"))
 	local startBefore = AnimalConfigModule.StartingAnimal
-	AnimalConfigModule.StartingAnimal = "Lion" -- la capture du depart donne une monture Lion
+	AnimalConfigModule.StartingAnimal = "Lion" -- la monture de depart par defaut est le Lion
 	-- Un animal sauvage (Zebre) est injecte juste devant le cavalier, une fois par course, quand `armed` est vrai.
 	local armed = false
 	local injected = setmetatable({}, { __mode = "k" })
@@ -2937,7 +2937,7 @@ do
 					table.insert(keep, spec)
 				end
 			end
-			table.insert(out, { Animals = keep, Obstacles = seg.Obstacles, Coins = seg.Coins })
+			table.insert(out, { Animals = keep, Obstacles = {}, Coins = seg.Coins }) -- pas d'obstacle : le joueur ne pilote pas
 		end
 		local pos = lastPos[self]
 		if armed and pos then
@@ -3004,6 +3004,65 @@ do
 	AnimalConfigModule.StartingAnimal = startBefore
 	leave(pA)
 	leave(pB)
+	advance(0.5)
+end
+
+-- SCENARIO 6k : choix de la monture AVANT le canon (remote StartMount) et filet anti-vide ------------------------------
+
+do
+	dsData["WildRush_PlayerData_V2"] = dsData["WildRush_PlayerData_V2"] or {}
+	dsData["WildRush_PlayerData_V2"]["Player_7500"] = {
+		Version = 2,
+		Coins = 0,
+		Discovered = { "Buffalo", "Zebra" },
+		BestDistance = 0,
+		ZoneUnlocked = { "Savanna" },
+		Variants = { "Buffalo_Base", "Zebra_Base" },
+	}
+	local p = join(7500, "Mia")
+	advance(1.5)
+	-- un choix non possede ou forge est ignore ; un choix possede est enregistre
+	fire(Remotes.StartMount, p, "Lion_Base")
+	fire(Remotes.StartMount, p, 42)
+	fire(Remotes.StartMount, p, string.rep("x", 200))
+	advance(0.3)
+	fire(Remotes.StartMount, p, "Zebra_Base")
+	advance(0.3)
+	local view = lastProgress(p)
+	check("monture de depart : variante possedee enregistree", view ~= nil and view.StartMount == "Zebra_Base")
+	fire(RunRemote, p)
+	advance(0.3)
+	local cannon = events(p, "Cannon")[1]
+	check("monture de depart : le cavalier part du canon sur le zebre choisi", cannon ~= nil and cannon[3].Mounted == true and cannon[3].Animal == "Zebra")
+	local started = events(p, "RunStarted")[1]
+	check("monture de depart : RunStarted annonce le zebre", started ~= nil and started[3].Animal == "Zebra")
+	-- joueur qui n'a rien choisi, ou dont le choix est invalide : le buffle de depart
+	dsData["WildRush_PlayerData_V2"]["Player_7501"] = {
+		Version = 2, Coins = 0, Discovered = { "Buffalo" }, BestDistance = 0, ZoneUnlocked = { "Savanna" },
+		Variants = { "Buffalo_Base" }, StartMount = "Lion_Base",
+	}
+	local q = join(7501, "Noa")
+	advance(1.5)
+	fire(RunRemote, q)
+	advance(0.3)
+	local cq = events(q, "Cannon")[1]
+	check("monture de depart : choix non possede ignore = buffle", cq ~= nil and cq[3].Animal == "Buffalo")
+	-- filet anti-vide : un joueur HORS course (bateau, apparition) tombe sous le sol : il est remis en place.
+	-- (en course, le serveur recopie la position a chaque image : aucune chute possible)
+	local r = join(7502, "Rae")
+	advance(1.5)
+	local root = r.Character.HumanoidRootPart
+	root.CFrame = roblox.CFrame.new(0, -500, 0)
+	advance(1.2)
+	check("anti-vide : le joueur tombe est remis au-dessus du vide", root.CFrame.Position.Y > -40)
+	root.CFrame = roblox.CFrame.new(0, -500, 0)
+	advance(0.6)
+	root.CFrame = roblox.CFrame.new(0, -500, 0)
+	advance(1.2)
+	check("anti-vide : chutes repetees = sol de secours (pas de boucle)", root.CFrame.Position.Y > 300)
+	leave(r)
+	leave(p)
+	leave(q)
 	advance(0.5)
 end
 

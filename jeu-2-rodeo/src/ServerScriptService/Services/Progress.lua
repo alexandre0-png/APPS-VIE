@@ -172,6 +172,7 @@ function Progress.view(player)
 			Packs = Progress.packOffers(data, t),
 		},
 		Variants = data.Variants,
+		StartMount = data.StartMount,
 		Skins = Skins.clean(data.Skins),
 		EquippedSkins = Skins.cleanEquipped(data.EquippedSkins, data.Skins),
 		BossUnlocked = Progress.bossUnlocked(data),

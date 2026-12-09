@@ -159,12 +159,25 @@ local function createBar(name, position, size, color)
 	return back, fill, text
 end
 
-local coinsLabel = createLabel("Coins", "PIÈCES : 0", UDim2.new(0.02, 0, 0.03, 0), UDim2.new(0.2, 0, 0.07, 0))
-local distanceLabel = createLabel("Distance", "DISTANCE : 0", UDim2.new(0.39, 0, 0.03, 0), UDim2.new(0.22, 0, 0.07, 0))
-local animalLabel =
-	createLabel("Animal", "MONTURE : BUFFLE AFRICAIN", UDim2.new(0.7, 0, 0.03, 0), UDim2.new(0.28, 0, 0.07, 0))
+local coinsLabel = createLabel("Coins", "PIÈCES : 0", UDim2.new(0.02, 0, 0.02, 0), UDim2.new(0.15, 0, 0.045, 0))
+local distanceLabel = createLabel("Distance", "DISTANCE : 0", UDim2.new(0.42, 0, 0.02, 0), UDim2.new(0.16, 0, 0.045, 0))
+local animalLabel = createLabel("Animal", "", UDim2.new(0.38, 0, 0.075, 0), UDim2.new(0.24, 0, 0.04, 0))
+animalLabel.Visible = false
+local mountNameToken = 0
+-- Nom de la monture : petit et bref (2,5 s) a chaque changement, jamais en permanence a l'ecran.
+local function showMountName(text)
+	mountNameToken += 1
+	local token = mountNameToken
+	animalLabel.Text = text
+	animalLabel.Visible = true
+	task.delay(2.5, function()
+		if mountNameToken == token then
+			animalLabel.Visible = false
+		end
+	end)
+end
 local messageLabel =
-	createLabel("Message", "BIENVENUE DANS WILD RUSH", UDim2.new(0.25, 0, 0.12, 0), UDim2.new(0.5, 0, 0.08, 0))
+	createLabel("Message", "BIENVENUE DANS WILD RUSH", UDim2.new(0.25, 0, 0.115, 0), UDim2.new(0.5, 0, 0.05, 0))
 
 -- Bulle du guide (direction artistique) : violet, texte jaune, une etape a la fois.
 local guideBubble = Instance.new("TextLabel")
@@ -270,20 +283,6 @@ reviveSkip.Activated:Connect(function()
 	hideReviveOffer()
 	RunRemote:FireServer("DeclineRevive")
 end)
-
-local leftButton =
-	createButton("Left", "◀", UDim2.new(0.03, 0, 0.74, 0), UDim2.new(0.15, 0, 0.18, 0), rgb(Theme.Button.Blue))
-local rightButton =
-	createButton("Right", "▶", UDim2.new(0.2, 0, 0.74, 0), UDim2.new(0.15, 0, 0.18, 0), rgb(Theme.Button.Blue))
-local jumpButton =
-	createButton("Jump", "SAUT", UDim2.new(0.78, 0, 0.72, 0), UDim2.new(0.19, 0, 0.12, 0), rgb(Theme.Button.Blue))
-local tameButton = createButton(
-	"Tame",
-	"SAUT / LASSO",
-	UDim2.new(0.78, 0, 0.86, 0),
-	UDim2.new(0.19, 0, 0.11, 0),
-	rgb(Theme.Button.Red)
-)
 
 local targetLabel = createLabel("Target", "AUCUNE CIBLE", UDim2.new(0.35, 0, 0.3, 0), UDim2.new(0.3, 0, 0.06, 0))
 targetLabel.Visible = false
@@ -529,6 +528,85 @@ layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = list
 
 local lastProgress = nil
+
+-- CHOIX DE LA MONTURE avant le canon : petit selecteur au-dessus de JOUER (variantes possedees). Le serveur revalide.
+local StartMountRemote = Remotes:WaitForChild("StartMount")
+local mountPicker = Instance.new("Frame")
+mountPicker.Name = "MountPicker"
+mountPicker.Position = UDim2.new(0.3, 0, 0.345, 0)
+mountPicker.Size = UDim2.new(0.4, 0, 0.065, 0)
+mountPicker.BackgroundTransparency = 1
+mountPicker.Visible = false
+mountPicker.Parent = gui
+local mountPrev =
+	createButton("MountPrev", "◀", UDim2.new(0, 0, 0, 0), UDim2.new(0.14, 0, 1, 0), rgb(Theme.Button.Blue))
+local mountNext =
+	createButton("MountNext", "▶", UDim2.new(0.86, 0, 0, 0), UDim2.new(0.14, 0, 1, 0), rgb(Theme.Button.Blue))
+local mountPickLabel = createLabel("MountPick", "MONTURE", UDim2.new(0.16, 0, 0, 0), UDim2.new(0.68, 0, 1, 0))
+for _, obj in ipairs({ mountPrev, mountNext, mountPickLabel }) do
+	obj.Parent = mountPicker
+end
+
+local function ownedMounts()
+	local list = {}
+	for _, id in ipairs(lastProgress and lastProgress.Variants or {}) do
+		local v = Variants.ById[id]
+		if v and AnimalConfig.Animals[v.Species] then
+			table.insert(list, v)
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.Species ~= b.Species then
+			return a.Species < b.Species
+		end
+		return a.Id < b.Id
+	end)
+	return list
+end
+
+local function currentMountIndex(list)
+	local wanted = lastProgress and lastProgress.StartMount
+	if type(wanted) ~= "string" or wanted == "" then
+		wanted = Variants.baseId(AnimalConfig.StartingAnimal)
+	end
+	for i, v in ipairs(list) do
+		if v.Id == wanted then
+			return i
+		end
+	end
+	return 1
+end
+
+local function updateMountPicker()
+	local list = ownedMounts()
+	local v = list[currentMountIndex(list)]
+	if v then
+		local cfg = AnimalConfig.Animals[v.Species]
+		mountPickLabel.Text = string.upper(cfg.DisplayName or v.Species)
+			.. (v.Key ~= "Base" and (" · " .. string.upper(v.Name)) or "")
+	end
+	mountPrev.Visible, mountNext.Visible = #list > 1, #list > 1
+end
+
+local function stepMount(delta)
+	local list = ownedMounts()
+	if #list < 2 or not lastProgress then
+		return
+	end
+	local i = (currentMountIndex(list) - 1 + delta) % #list + 1
+	lastProgress.StartMount = list[i].Id -- affichage immediat ; le serveur valide et renvoie la progression
+	StartMountRemote:FireServer(list[i].Id)
+	updateMountPicker()
+end
+mountPrev.Activated:Connect(function()
+	stepMount(-1)
+end)
+mountNext.Activated:Connect(function()
+	stepMount(1)
+end)
+playButton:GetPropertyChangedSignal("Visible"):Connect(function()
+	mountPicker.Visible = playButton.Visible
+end)
 -- Zoo evolutif : l'interface n'affiche que la vue du serveur (ZooView) et n'envoie que des intentions (ZooAction).
 local zooUI = ZooUI.new(gui, ZooActionRemote, function()
 	return lastProgress and lastProgress.Coins or 0
@@ -1067,13 +1145,13 @@ closeButton.Activated:Connect(closePanel)
 
 local active = false
 local direction = 0
-local keyLeft, keyRight, btnLeft, btnRight = false, false, false, false
+local keyLeft, keyRight, touchLeft, touchRight = false, false, false, false
 
 -- COMMANDES
 
 local function sendDirection()
-	local left = keyLeft or btnLeft
-	local right = keyRight or btnRight
+	local left = keyLeft or touchLeft
+	local right = keyRight or touchRight
 	local dir = 0
 	if left and not right then
 		dir = -1
@@ -1153,34 +1231,67 @@ playButton.MouseButton1Click:Connect(function()
 	RunRemote:FireServer()
 end)
 
-local function holdButton(button, setter)
-	button.InputBegan:Connect(function(input)
-		if
-			input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
-		then
-			setter(true)
-			sendDirection()
+-- COMMANDES TACTILES (aucun bouton a l'ecran) : un doigt posé = joystick relatif ; glisser vers la gauche / la droite =
+-- deplacement lateral (la direction suit le doigt : on change de sens en reculant de quelques pixels) ; glisser vers le
+-- haut = saut ; doigt immobile (maintenir) = sauter de la monture puis lasso. Le serveur valide tout.
+local SWIPE_X, SWIPE_UP, HOLD_TIME, JUMP_REPEAT = 22, 60, 0.28, 0.35
+local touch = nil
+UserInputService.TouchStarted:Connect(function(input, processed)
+	if processed or touch then
+		return
+	end
+	touch = {
+		Input = input,
+		X0 = input.Position.X,
+		Y0 = input.Position.Y,
+		Moved = false,
+		Held = false,
+		JumpAt = -math.huge,
+	}
+	local mine = touch
+	task.delay(HOLD_TIME, function()
+		if touch == mine and not mine.Moved then
+			mine.Held = true
+			setHold(true)
 		end
 	end)
-	button.InputEnded:Connect(function(input)
-		if
-			input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
-		then
-			setter(false)
-			sendDirection()
+end)
+UserInputService.TouchMoved:Connect(function(input)
+	if not touch or touch.Input ~= input then
+		return
+	end
+	local x, y = input.Position.X, input.Position.Y
+	local dx, dy = x - touch.X0, y - touch.Y0
+	if math.abs(dx) > SWIPE_X or -dy > SWIPE_X then
+		touch.Moved = true
+		if touch.Held then
+			touch.Held = false
+			setHold(false)
 		end
-	end)
-end
-holdButton(leftButton, function(v)
-	btnLeft = v
+	end
+	-- re-ancrage : le point de depart suit le doigt, donc un petit recul suffit pour inverser la direction
+	touch.X0 = math.clamp(touch.X0, x - SWIPE_X * 1.2, x + SWIPE_X * 1.2)
+	dx = x - touch.X0
+	touchLeft = dx < -SWIPE_X
+	touchRight = dx > SWIPE_X
+	if -dy > SWIPE_UP and os.clock() - touch.JumpAt > JUMP_REPEAT then
+		touch.JumpAt = os.clock()
+		touch.Y0 = y -- permet d'enchainer plusieurs sauts sans lever le doigt
+		jump()
+	end
+	sendDirection()
 end)
-holdButton(rightButton, function(v)
-	btnRight = v
+UserInputService.TouchEnded:Connect(function(input)
+	if not touch or touch.Input ~= input then
+		return
+	end
+	if touch.Held then
+		setHold(false)
+	end
+	touch = nil
+	touchLeft, touchRight = false, false
+	sendDirection()
 end)
-jumpButton.Activated:Connect(jump)
-holdButton(tameButton, setHold)
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
@@ -1195,10 +1306,22 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		sendDirection()
 	elseif key == Enum.KeyCode.Space then
 		jump()
-	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX or key == Enum.KeyCode.ButtonR2 then
+	elseif key == Enum.KeyCode.ButtonR2 or key == Enum.KeyCode.ButtonA then
+		jump() -- manette : R2 / RT (ou A) = saut
+	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX then
 		setHold(true)
-	elseif key == Enum.KeyCode.ButtonA then
-		jump()
+	end
+end)
+
+-- PC : clic gauche maintenu = sauter de la monture puis lasso (comme E)
+UserInputService.InputBegan:Connect(function(input, processed)
+	if not processed and input.UserInputType == Enum.UserInputType.MouseButton1 then
+		setHold(true)
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		setHold(false)
 	end
 end)
 
@@ -1210,7 +1333,7 @@ UserInputService.InputEnded:Connect(function(input)
 	elseif key == Enum.KeyCode.D or key == Enum.KeyCode.Right then
 		keyRight = false
 		sendDirection()
-	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX or key == Enum.KeyCode.ButtonR2 then
+	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX then
 		setHold(false)
 	end
 end)
@@ -1314,7 +1437,7 @@ local function onRunEnded(data)
 	letterBottom.Visible = false
 	photoButton.Visible = false
 	targetLabel.Visible = false
-	keyLeft, keyRight, btnLeft, btnRight = false, false, false, false
+	keyLeft, keyRight, touchLeft, touchRight = false, false, false, false
 	direction = 0
 	tameBar.Visible = false
 	playButton.Visible = true
@@ -1419,6 +1542,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			or ("BIENVENUE ! RECORD : " .. tostring(data.Best or 0))
 	elseif action == "Progress" then
 		lastProgress = data
+		updateMountPicker()
 		if type(data.GuideDone) == "table" then
 			for _, id in ipairs(data.GuideDone) do
 				guideDone[id] = true
@@ -1488,10 +1612,11 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		photoButton.Visible = true
 		guideEvent("Ride")
 		mountName = data.DisplayName
-		animalLabel.Text = "MONTURE : " .. string.upper(data.DisplayName)
+		showMountName(string.upper(data.DisplayName))
 		setCoins(data.Coins)
 		setAnger(0)
-		messageLabel.Text = "ENSUITE : E = SAUTER DE LA MONTURE, PUIS MAINTENIR = LASSO"
+		messageLabel.Text = UserInputService.TouchEnabled and "GLISSE ← → · HAUT = SAUT · MAINTIENS = LASSO"
+			or "A/D · ESPACE = SAUT · E OU CLIC MAINTENU = LASSO"
 	elseif action == "Hud" then
 		distanceLabel.Text = "DISTANCE : " .. tostring(data.Distance)
 		setCoins(data.Coins)
@@ -1506,7 +1631,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		playSound("Cannon")
 		shakeUntil = os.clock() + 0.45
 		fx:Burst(data.Pos)
-		messageLabel.Text = "BOUM ! TU ES TIRÉ DU CANON : LE LASSO PART TOUT SEUL SUR LE PREMIER ANIMAL"
+		messageLabel.Text = "BOUM ! EN SELLE !"
 	elseif action == "Leap" then
 		playSound("Leap")
 		fx:Begin(data.Radius)
@@ -1541,7 +1666,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		fovTarget = 70
 		targetLabel.Visible = false
 		tameBar.Visible = false
-		animalLabel.Text = "MONTURE : " .. string.upper(data.VariantName or data.DisplayName)
+		showMountName(string.upper(data.VariantName or data.DisplayName))
 		setCoins(data.Coins)
 		setAnger(0)
 		messageLabel.Text = string.format(

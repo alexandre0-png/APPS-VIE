@@ -51,6 +51,7 @@ Profile.SERVER_ONLY = {
 	ExclusiveAnimals = true,
 	Skins = true,
 	EquippedSkins = true,
+	StartMount = true,
 	ZooNameCredits = true,
 	UnlockedIslands = true,
 	GuideDone = true,
@@ -222,6 +223,7 @@ function Profile.default()
 		Revives = 0,
 		Skins = {},
 		EquippedSkins = {},
+		StartMount = "", -- variante choisie avant le depart du canon (validee a chaque course : possedee, sinon buffle)
 		ZooNameCredits = 0,
 	}
 end
@@ -395,6 +397,7 @@ function Profile.sanitize(data)
 		Revives = boundedInt(src.Revives, 1000, 0),
 		Skins = Profile.cleanSkins(src.Skins),
 		EquippedSkins = Profile.cleanEquipped(src.EquippedSkins),
+		StartMount = (type(src.StartMount) == "string" and #src.StartMount <= 48) and src.StartMount or "",
 		ZooNameCredits = boundedInt(src.ZooNameCredits, 1000, 0),
 		RunMax = {
 			DistinctAnimals = boundedInt(type(src.RunMax) == "table" and src.RunMax.DistinctAnimals or nil, 1000, 0),
