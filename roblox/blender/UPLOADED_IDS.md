@@ -70,3 +70,28 @@ Note : les textures sont des assets **Decal** ; pour `MeshPart.TextureID` / `Sur
 | rock_small | 99101393472055 | Approved |
 | sign_base | 94092682688830 | Approved |
 | well_roofed | 109171277598148 | Approved |
+
+## Maisons v2 (Modèles) et œufs (Modèles + textures Decal) (2026-12-09)
+
+| clé | id | état |
+|---|---|---|
+| oeuf_r1 | 111904183449057 | Approved |
+| oeuf_r10 | 84598926585570 | Approved |
+| oeuf_r2 | 109950751406218 | Approved |
+| oeuf_r3 | 119496203126593 | Approved |
+| oeuf_r4 | 70817557713110 | Approved |
+| oeuf_r5 | 116725676654682 | Approved |
+| oeuf_r6 | 90465925227595 | Approved |
+| oeuf_r7 | 113788190401512 | Approved |
+| oeuf_r8 | 135520093792266 | Approved |
+| oeuf_r9 | 114175969922276 | Approved |
+| tex_oeuf_r1 | 139083065508048 | Approved |
+| tex_oeuf_r10 | 133380601162538 | Approved |
+| tex_oeuf_r2 | 111041468550422 | Approved |
+| tex_oeuf_r3 | 126872849259393 | Approved |
+| tex_oeuf_r4 | 73905498237405 | Approved |
+| tex_oeuf_r5 | 137535993940093 | Approved |
+| tex_oeuf_r6 | 123981712616870 | Approved |
+| tex_oeuf_r7 | 111406206599013 | Approved |
+| tex_oeuf_r8 | 121329842203849 | Approved |
+| tex_oeuf_r9 | 139656184516692 | Approved |
