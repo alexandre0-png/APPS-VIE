@@ -132,6 +132,151 @@ return function(env)
 		end
 	end
 	check("Aucun œuf du tapis ne porte EggShake (les œufs des bases et nids le gardent)", T.shake == 0)
+
+	---------------------------------------------------------------- 2. Achats Robux : retours, rangement annoncé, rareté fixe, un crédit par reçu
+	suite("Vague 1 (2) : achats Robux d'œufs (vrai Main) : retour au joueur, œuf rangé et annoncé, rareté fixe sans amélioration, un crédit par reçu")
+	local cfg = T.cfg
+	T.RAction = RT.services.ReplicatedStorage:FindFirstChild("Remotes"):FindFirstChild("Action")
+	T.rawProcess = RT.services.MarketplaceService.ProcessReceipt
+	T.act = function(p, a, arg)
+		RT.now = RT.now + 1.1
+		RT.fire(T.RAction, "OnServerEvent", p, a, arg)
+		RT.step(0.2)
+	end
+	T.receipt = function(p, rid, product)
+		local out
+		RT.task.spawn(function()
+			out = T.rawProcess({ PlayerId = p.UserId, PurchaseId = rid, ProductId = cfg.PRODUCTS[product].id })
+		end)
+		RT.step(0.6)
+		return out ~= nil and tostring(out):find("Granted", 1, true) ~= nil
+	end
+	T.notified = function(p, frag, from)
+		for i = #RT.fired, from or 1, -1 do
+			local f = RT.fired[i]
+			if f[1] == "Notify" and f[2] == p and type(f[3]) == "string" and f[3]:find(frag, 1, true) then
+				return true
+			end
+		end
+		return false
+	end
+	T.p = RT.addPlayer("V1A", 71001, { from = "hub", partyId = "V1A", size = 2, late = false })
+	RT.step(3)
+	T.s = T.hooks.session(T.p)
+	local d = T.s and T.s.data
+	check("Joueur de test chargé (PolicyService répondu)" .. T.errs(), d ~= nil and T.s.restricted == false)
+	if not d then
+		return
+	end
+	T.s.graceUntil, d.coins = 0, 1e9
+	-- PolicyService pas encore répondu : message d'attente, aucune invite
+	T.s.restricted = nil
+	T.pr0 = #RT.prompts
+	T.f0 = #RT.fired + 1
+	T.act(T.p, "shopBuy", "EggR3")
+	check("Achat d'un œuf pendant que PolicyService n'a pas répondu : message d'attente clair, aucune invite", #RT.prompts == T.pr0 and T.notified(T.p, "Vérification de ton compte", T.f0))
+	T.s.restricted = true
+	T.f0 = #RT.fired + 1
+	T.act(T.p, "shopBuy", "EggR3")
+	check("PolicyService restreint : refus explicite, aucune invite", #RT.prompts == T.pr0 and T.notified(T.p, "pas disponible pour ton compte", T.f0))
+	T.s.restricted = false
+	-- l'invite lève une erreur : retour au joueur
+	T.mps = RT.services.MarketplaceService
+	T.oldPrompt = rawget(T.mps, "PromptProductPurchase")
+	rawset(T.mps, "PromptProductPurchase", function()
+		error("produit inconnu (test)")
+	end)
+	T.f0 = #RT.fired + 1
+	T.act(T.p, "shopBuy", "EggR4")
+	rawset(T.mps, "PromptProductPurchase", T.oldPrompt)
+	check("Invite d'achat en erreur : message « n'a pas pu s'ouvrir, rien n'est débité »", T.notified(T.p, "pas pu s'ouvrir", T.f0))
+	-- livraison de chaque produit d'œuf : bonne rareté, rareté fixe, emplacement annoncé
+	T.keys = {}
+	for k, def in pairs(cfg.PRODUCTS) do
+		if type(def.eggTier) == "number" and cfg.purchasable(def) then
+			T.keys[#T.keys + 1] = k
+		end
+	end
+	table.sort(T.keys)
+	T.okAll, T.bad = true, ""
+	for n, k in ipairs(T.keys) do
+		local tier = cfg.PRODUCTS[k].eggTier
+		for i = 1, cfg.SLOTS_MAX do
+			d.slots[i] = false
+		end
+		T.f0 = #RT.fired + 1
+		local okR = T.receipt(T.p, "V1-" .. n, k)
+		local sl = d.slots[1]
+		local ok = okR and type(sl) == "table" and sl.k == "e" and sl.t == tier and sl.fx == true and T.notified(T.p, "emplacement 1", T.f0)
+		local okAgain = T.receipt(T.p, "V1-" .. n, k)
+		local count = 0
+		for i = 1, cfg.SLOTS_MAX do
+			if d.slots[i] and d.slots[i].k == "e" then
+				count = count + 1
+			end
+		end
+		if not (ok and okAgain and count == 1 and cfg.tierLive(tier)) then
+			T.okAll = false
+			T.bad = T.bad .. " " .. k
+		end
+	end
+	check("Chaque produit d'œuf (" .. table.concat(T.keys, ", ") .. ") : livré avec SA rareté, marqué fixe, « ton œuf est sur l'emplacement 1 », reçu rejoué = aucun second œuf" .. T.bad .. T.errs(), #T.keys >= 8 and T.okAll)
+	-- base pleine -> sac, sac plein -> coffre (annoncés), puis sortie : la rareté fixe suit l'œuf
+	for i = 1, cfg.SLOTS_MAX do
+		d.slots[i] = { k = "e", t = 1, ends = 1700000000 + RT.now + 1e6, shield = 0 }
+	end
+	T.f0 = #RT.fired + 1
+	T.receipt(T.p, "V1-bag", "EggR4")
+	T.inBag = d.eggBag[#d.eggBag] == 4 and T.notified(T.p, "sac d'œufs", T.f0)
+	while #d.eggBag < cfg.EGG_BAG.size do
+		d.eggBag[#d.eggBag + 1] = 1
+	end
+	T.f0 = #RT.fired + 1
+	T.ov = d.overflow["5"] or 0
+	T.receipt(T.p, "V1-ovf", "EggR5")
+	T.inOvf = (d.overflow["5"] or 0) == T.ov + 1 and T.notified(T.p, "coffre de débordement", T.f0)
+	check("Base pleine : l'œuf acheté va au sac (annoncé) ; base et sac pleins : au coffre (annoncé), jamais perdu ; compteurs de rareté fixe", T.inBag and T.inOvf and d.fixEgg["4"] == 1 and d.fixEgg["5"] == 1)
+	d.slots[2] = false
+	T.act(T.p, "overflowTake")
+	check("Œuf fixe sorti du coffre : posé avec sa rareté fixe (fx), compteur consommé", type(d.slots[2]) == "table" and d.slots[2].t == 5 and d.slots[2].fx == true and d.fixEgg["5"] == nil)
+	-- éclosion : aucune amélioration sur un œuf fixe, même avec une chance maximale
+	for k in pairs(cfg.PETS) do
+		d.dex[tostring(k)] = { n = 1, b = 1 }
+	end
+	d.up.luck = 50
+	d.luckUntil = 1700000000 + RT.now + 1e5
+	d.doubleUntil = 1700000000 + RT.now + 1e5
+	T.hatchBatch = function(fixed)
+		for i = 1, 4 do
+			d.slots[i] = { k = "e", t = 3, ends = 1700000000 + RT.now - 1, shield = 0, fx = fixed or nil }
+		end
+		T.s.quiet = false
+		RT.step(1.2)
+		local same, up = 0, 0
+		for i = 1, 4 do
+			local sl = d.slots[i]
+			if type(sl) == "table" and sl.k == "p" then
+				if cfg.PETS[sl.p].tier == 3 then
+					same = same + 1
+				else
+					up = up + 1
+				end
+			end
+		end
+		return same, up
+	end
+	T.same, T.up = 0, 0
+	for _ = 1, 10 do
+		local a, b = T.hatchBatch(true)
+		T.same, T.up = T.same + a, T.up + b
+	end
+	check("40 œufs Rares FIXES éclos avec " .. tostring(T.hooks.luckPoints(T.s)) .. " points de chance : " .. T.same .. " Rares, " .. T.up .. " améliorés (attendu 0)", T.same == 40 and T.up == 0)
+	T.up2 = 0
+	for _ = 1, 10 do
+		local _, b = T.hatchBatch(false)
+		T.up2 = T.up2 + b
+	end
+	check("Témoin : 40 œufs Rares NON fixes avec la même chance : amélioration possible (" .. T.up2 .. "/40 améliorés)", T.up2 >= 1)
 	T.env = { RT = RT, T = T }
 	env.vague1 = T
 end

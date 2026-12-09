@@ -218,6 +218,7 @@ function Data.default()
 		xp2Until = 0, -- lot 15 : fin (os.time) de l'effet XP x2 de la série (jour 5) ; l'XP des pets arrive au lot 12
 		seasonXp = 0, -- lot 15 : ancienne XP de saison (versée dans season.xp par la migration v13, puis 0)
 		season = nil, -- lot 16 : passe de combat (posé par SeasonMod.migrate dans Data.default / merge)
+		fixEgg = {}, -- vague 1 : { ["rareté"] = n } œufs achetés à rareté FIXE rangés dans le sac ou le coffre (aucune amélioration à l'éclosion), sans changement de version
 		overflow = {}, -- lot 16 : coffre de débordement { ["rareté"] = nombre } (œufs payés arrivés quand base ET sac étaient pleins)
 		once = {}, -- lot 16 : achats uniques déjà faits { Clé = true }
 		doubleUntil = 0, -- lot 16 : fin (os.time) de la Double chance
@@ -515,6 +516,23 @@ local function merge(saved)
 			end
 		end
 	end
+	-- vague 1 : compteur des œufs à rareté fixe hors base (sac + coffre), borné par le nombre d'œufs de cette rareté réellement présents ; facultatif, idempotent
+	if type(saved.fixEgg) == "table" then
+		for t = 1, #Config.TIERS do
+			local k = tostring(t)
+			local v = saved.fixEgg[k]
+			if type(v) == "number" and v == v and v >= 1 then
+				local have = d.overflow[k] or 0
+				for _, bt in ipairs(d.eggBag) do
+					if bt == t then
+						have = have + 1
+					end
+				end
+				local n = math.min(math.floor(v), have)
+				d.fixEgg[k] = n >= 1 and n or nil
+			end
+		end
+	end
 	if type(saved.once) == "table" then
 		for k, def in pairs(Config.PRODUCTS) do
 			if def.once == true and saved.once[k] == true then
@@ -630,6 +648,7 @@ local function merge(saved)
 				-- vitrine (décision utilisateur 2026-11-28) : og = origine figée d'un œuf ("g" gagné, "c" pièces, "r" payé). Absente ou invalide = inconnue (exclue) ;
 				-- retirée d'un pet. Idempotent, sans changement de version (un ancien slot reste « inconnu », jamais promu).
 				sl.og = (sl.k == "e" and (sl.og == "g" or sl.og == "c" or sl.og == "r")) and sl.og or nil
+				sl.fx = (sl.k == "e" and sl.fx == true) or nil -- vague 1 : œuf acheté à rareté fixe (aucune amélioration) ; retiré d'un pet
 				sl.rvAt = (type(sl.rvAt) == "number" and sl.rvAt == sl.rvAt) and math.min(4e9, math.max(0, sl.rvAt)) or nil
 				d.slots[i] = sl
 			else

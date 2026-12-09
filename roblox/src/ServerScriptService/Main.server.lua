@@ -337,8 +337,8 @@ local function luckPoints(s)
 	return Lot7.L16.luckTotal(pts, os.time() < s.data.doubleUntil and s.restricted == false) -- lot 16 : Double chance (x2, 70 points au plus ; produit à hasard : seulement si PolicyService a confirmé)
 end
 
-local function rollPet(s, eggTier, guaranteed)
-	local up = Config.effectiveUp(eggTier, luckPoints(s), Config.dexTopTier(s.data.dex)) -- lot 9 : pas d'amélioration vers une rareté jamais découverte
+local function rollPet(s, eggTier, guaranteed, fixed)
+	local up = fixed and 0 or Config.effectiveUp(eggTier, luckPoints(s), Config.dexTopTier(s.data.dex)) -- lot 9 : pas d'amélioration vers une rareté jamais découverte ; vague 1 : 0 pour un œuf acheté à rareté fixe
 	local alien = evKey() == "alien"
 	local open = Config.debugForceTier(RunService:IsStudio()) and Config.allEventTags() or Lot7.L16.openEv(os.time()) -- A5 : espèces d'événement / de saison seulement dans leur fenêtre (A9 : toutes, Studio seulement)
 	local pet = Rules.rollPet(eggTier, up, alien, rnd, guaranteed, open)
@@ -1102,12 +1102,13 @@ function hatch(s, i)
 		return
 	end
 	local eggT = Config.debugForceTier(RunService:IsStudio()) or sl.t -- A9 : Config.Debug.forceHatch, Studio seulement (nil en production)
-	local guaranteed = Config.PITY_ENABLED and eggT <= Config.UPGRADE.maxEggTier and d.pity >= Config.PITY_EVERY - 1
-	local p, upPoints, alienBoost, open = rollPet(s, eggT, guaranteed)
+	local fixedEgg = sl.fx == true -- vague 1 : œuf acheté à rareté fixe : ni amélioration, ni pitié
+	local guaranteed = not fixedEgg and Config.PITY_ENABLED and eggT <= Config.UPGRADE.maxEggTier and d.pity >= Config.PITY_EVERY - 1
+	local p, upPoints, alienBoost, open = rollPet(s, eggT, guaranteed, fixedEgg)
 	local oneIn = Reveal.oneIn(Config, Rules, eggT, upPoints, alienBoost, p.p, p.s, p.m, guaranteed, open)
 	if p.tier > eggT then
 		d.pity = 0
-	elseif eggT <= Config.UPGRADE.maxEggTier then
+	elseif eggT <= Config.UPGRADE.maxEggTier and not fixedEgg then
 		d.pity += 1
 	end
 	local firstOfTier = true -- lot 9 (mesure) : première fois que cette rareté est obtenue ?
@@ -4220,19 +4221,28 @@ do
 	end
 	-- Fabrique d'emplacement d'œuf (incubation et bouclier comme tous les œufs posés).
 	-- og = origine figée des œufs posés (vitrine) : "g" gagné en jouant, "r" payé ; absent = inconnu (sac d'œufs, coffre de débordement : jamais compté).
-	function L15.mkEgg(s, og)
+	function L15.mkEgg(s, og, fixed)
 		return function(tier)
-			return { k = "e", t = tier, ends = os.time() + hatchTime(s, tier), shield = os.time() + shieldTime(s), og = og }
+			local fx = fixed == true
+			if fixed == "take" then -- vague 1 : œuf sorti du sac ou du coffre : il garde sa rareté fixe s'il venait d'un achat (compteur d.fixEgg)
+				local k = tostring(tier)
+				local n = s.data.fixEgg[k]
+				if type(n) == "number" and n > 0 then
+					s.data.fixEgg[k] = n > 1 and n - 1 or nil
+					fx = true
+				end
+			end
+			return { k = "e", t = tier, ends = os.time() + hatchTime(s, tier), shield = os.time() + shieldTime(s), og = og, fx = fx or nil }
 		end
 	end
 	-- Range des œufs (base puis sac, tout ou rien) et rafraîchit les pads remplis. Retourne la liste « slot » / « bag » ou (nil, "bagFull") sans rien modifier.
-	function L15.storeEggs(s, tiers, og)
+	function L15.storeEggs(s, tiers, og, fixed)
 		local d = s.data
 		local before = {}
 		for i = 1, cap(s) do
 			before[i] = not d.slots[i]
 		end
-		local ok, where = Rewards.storeEggs(Lot7.L16.bagCfg(s), d.slots, cap(s), d.eggBag, tiers, L15.mkEgg(s, og))
+		local ok, where = Rewards.storeEggs(Lot7.L16.bagCfg(s), d.slots, cap(s), d.eggBag, tiers, L15.mkEgg(s, og, fixed))
 		if not ok then
 			return nil, where
 		end
@@ -4698,7 +4708,7 @@ do
 	end
 	function actions.bagPlace(s)
 		local d = s.data
-		local ok, tier, i = Rewards.bagTake(d.slots, cap(s), d.eggBag, L15.mkEgg(s))
+		local ok, tier, i = Rewards.bagTake(d.slots, cap(s), d.eggBag, L15.mkEgg(s, nil, "take"))
 		if not ok then
 			notify(s.player, tier == "empty" and "🎒 Ton sac d'œufs est vide." or "🎒 Ta base est pleine : libère un emplacement pour poser l'œuf.", "refuse")
 			return
@@ -5722,13 +5732,37 @@ do
 	end
 
 	---------------------------------------------------------------- Rangement des œufs : base, puis sac, puis coffre de débordement (jamais de perte)
-	function L16.storeEgg(s, tier, og) -- og (vitrine) : origine posée seulement si l'œuf va dans la base ; sac et coffre de débordement la perdent (inconnue = exclue)
-		local where = L15.storeEggs(s, { tier }, og)
+	-- vague 1 : `fixed` = œuf acheté à rareté FIXE (aucune amélioration à l'éclosion : champ fx du slot ; dans le sac ou le coffre, compteur d.fixEgg par rareté).
+	-- Retourne "slot" et son numéro, "bag" ou "overflow" (jamais de perte).
+	function L16.storeEgg(s, tier, og, fixed) -- og (vitrine) : origine posée seulement si l'œuf va dans la base ; sac et coffre de débordement la perdent (inconnue = exclue)
+		local first
+		for i = 1, cap(s) do
+			if not first and not s.data.slots[i] then
+				first = i
+			end
+		end
+		local where = L15.storeEggs(s, { tier }, og, fixed == true)
 		if where then
-			return where[1]
+			if where[1] == "bag" and fixed == true then
+				local k = tostring(tier)
+				s.data.fixEgg[k] = (s.data.fixEgg[k] or 0) + 1
+			end
+			return where[1], where[1] == "slot" and first or nil
 		end
 		Shop.overflowAdd(s.data, tier, 1)
+		if fixed == true then
+			local k = tostring(tier)
+			s.data.fixEgg[k] = (s.data.fixEgg[k] or 0) + 1
+		end
 		return "overflow"
+	end
+	function L16.whereText(where, i)
+		if where == "slot" then
+			return "ton œuf est sur l'emplacement " .. tostring(i or "?") .. " de ta base"
+		elseif where == "bag" then
+			return "ton œuf est dans ton sac d'œufs (base pleine : ouvre le sac pour le poser)"
+		end
+		return "ton œuf est dans le coffre de débordement (base et sac pleins : bouton « Sortir »)"
 	end
 	function actions.overflowTake(s)
 		if not gap(s, "ovf", 0.3) then
@@ -5739,7 +5773,7 @@ do
 			local k = tostring(t)
 			local n = d.overflow[k]
 			if type(n) == "number" and n > 0 then
-				local where = L15.storeEggs(s, { t })
+				local where = L15.storeEggs(s, { t }, nil, "take")
 				if not where then
 					return notify(s.player, Shop.MSG_ROOM, "refuse")
 				end
@@ -5917,13 +5951,19 @@ do
 		return true
 	end
 	function actions.shopBuy(s, key)
-		if type(key) ~= "string" or #key > 40 or not gap(s, "buy", 1) then
+		if type(key) ~= "string" or #key > 40 then
 			return
+		end
+		if not gap(s, "buy", 1) then
+			return notify(s.player, "🛒 Un instant : l'achat précédent s'ouvre encore.", "refuse") -- vague 1 (A2-B1) : plus de refus silencieux
 		end
 		local isPass = type(Config.PASSES[key]) == "table" and Config.PASSES[key].cat ~= nil
 		local def = isPass and Config.PASSES[key] or Config.PRODUCTS[key]
 		if type(def) ~= "table" or def.cat == nil then
-			return
+			return notify(s.player, WHY.unknown, "refuse")
+		end
+		if def.random == true and s.restricted == nil then
+			return notify(s.player, "⏳ Vérification de ton compte en cours (quelques secondes) : réessaie dans un instant.", "refuse") -- PolicyService pas encore répondu
 		end
 		local ok, msg = L16.canBuy(s, key)
 		if not ok then
@@ -5931,13 +5971,17 @@ do
 		end
 		tele.event(s.player, "funnel", "prompt", s.funnel)
 		local player = s.player
-		pcall(function()
+		local okP, errP = pcall(function()
 			if isPass then
 				MarketplaceService:PromptGamePassPurchase(player, def.id)
 			else
 				MarketplaceService:PromptProductPurchase(player, def.id)
 			end
 		end)
+		if not okP then
+			warn("[Shop] invite d'achat impossible pour « " .. key .. " » (id " .. tostring(def.id) .. ") : " .. tostring(errP))
+			notify(player, "🛒 L'achat n'a pas pu s'ouvrir. Rien n'est débité : réessaie dans un instant.", "refuse")
+		end
 	end
 	-- Mesure de l'entonnoir d'achat (vue de la boutique, ouverture d'une fiche) : aucune donnée personnelle, pause par joueur.
 	function actions.shopEv(s, arg)
@@ -5980,10 +6024,12 @@ do
 			comp = def.robux -- achat unique déjà fait (course entre deux invites) : compensé en pièces, jamais un second octroi
 		else
 			for _, e in ipairs(eggs) do
+				local places = {}
 				for _ = 1, e.n do
-					L16.storeEgg(s, e.tier)
+					local where, at = L16.storeEgg(s, e.tier, "r", true) -- vague 1 : rareté fixe (aucune amélioration), origine « payé » (vitrine), emplacement annoncé
+					places[#places + 1] = L16.whereText(where, at)
 				end
-				bits[#bits + 1] = (e.n > 1 and (e.n .. " x ") or "") .. "🥚 Œuf " .. Config.TIERS[e.tier].name
+				bits[#bits + 1] = (e.n > 1 and (e.n .. " x ") or "") .. "🥚 Œuf " .. Config.TIERS[e.tier].name .. " (rareté fixe) : " .. (e.n > 1 and "œufs rangés dans ta base, puis ton sac, puis le coffre" or places[1])
 			end
 			if SEASON_KIND[name] then
 				local r = S.buyPremium(d, SEASON_KIND[name], now)

@@ -20,15 +20,14 @@ local function egg(tier, name, detailHead, notDoText)
 	}
 end
 
-local UP_HEAD = "Contenu et probabilités exacts affichés avant l'achat (les bonus de chance actifs changent la part d'amélioration d'un cran, jamais de rétrogradation)."
 local FIXED_HEAD = "Rareté fixe, pas d'amélioration possible : le contenu et les probabilités exacts sont affichés avant l'achat."
 
 ---------------------------------------------------------------- Œufs
-I.EggR2 = egg(2, "Peu commun", UP_HEAD)
-I.EggR3 = egg(3, "Rare", UP_HEAD)
-I.EggR4 = egg(4, "Épique", UP_HEAD)
-I.EggR5 = egg(5, "Légendaire", UP_HEAD)
-I.ExclusiveEgg = egg(6, "Mythique", UP_HEAD .. " Œuf de rareté Mythique (ancien nom « Œuf exclusif Mythique ») : à ne pas confondre avec l'Œuf Exclusif (rareté Exclusif).")
+I.EggR2 = egg(2, "Peu commun", FIXED_HEAD)
+I.EggR3 = egg(3, "Rare", FIXED_HEAD)
+I.EggR4 = egg(4, "Épique", FIXED_HEAD)
+I.EggR5 = egg(5, "Légendaire", FIXED_HEAD)
+I.ExclusiveEgg = egg(6, "Mythique", FIXED_HEAD .. " Œuf de rareté Mythique (ancien nom « Œuf exclusif Mythique ») : à ne pas confondre avec l'Œuf Exclusif (rareté Exclusif).")
 I.EggR7 = egg(7, "Ultra Rare", FIXED_HEAD)
 I.EggSecret = egg(8, "Secret", FIXED_HEAD .. " Masqué tant qu'aucune espèce Secret n'est publiée.")
 I.EggExclusive = egg(9, "Exclusif", FIXED_HEAD .. " Les espèces Exclusif sont liées à une fenêtre (fête limitée ou saison du passe de combat) : l'œuf n'est en vente que pendant une fenêtre ouverte et l'espèce est tirée au sort parmi celles de la fenêtre en cours (table affichée), comme la taille et la mutation. Masqué hors fenêtre.", "ne donne aucune force en combat, ne protège pas du vol et rapporte moins qu'un Secret")

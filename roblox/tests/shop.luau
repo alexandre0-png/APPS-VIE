@@ -557,7 +557,7 @@ return function(env)
 	------------------------------------------------------------ Table de probabilités
 	suite("Boutique pure : texte des probabilités")
 	local t3 = Shop.eggContentText(Full, "EggR3")
-	check("œuf Rare : rareté fixe et table de contenu de Config", has(t3, "rareté fixe rare") and has(t3, Full.eggContentText(3, Full.UPGRADE.base)))
+	check("œuf Rare : rareté fixe et table de contenu de Config", has(t3, "rareté fixe rare") and has(t3, Full.eggContentText(3, 0)) and has(t3, "rare : 100% rare")) -- vague 1 : achat = rareté fixe, aucune amélioration
 	check("tailles et mutations affichées depuis Config", has(t3, "mini 20 %") and has(t3, "géant 3,5 %") and has(t3, "colossal 0,5 %") and has(t3, "aucune 81,9 %") and has(t3, "céleste 0,1 %") and has(t3, "arc-en-ciel 2,6 %"))
 	local n7 = 0
 	for _, pet in ipairs(Full.PETS) do
@@ -573,7 +573,7 @@ return function(env)
 	local tb = Shop.eggContentText(Full, "BundleRoyal")
 	check("Coffre royal : 2 Ultra Rares et 3 Mythiques détaillés", has(tb, "2 x Œuf Ultra Rare") and has(tb, "3 x Œuf Mythique"))
 	check("achat sans œuf : pas de table d'œuf", Shop.eggContentText(Full, "CoinPack") == "" and Shop.eggContentText(Full, "Inconnu") == "")
-	check("points d'amélioration du joueur pris en compte", has(Shop.eggContentText(Full, "EggR3", 30), Full.eggContentText(3, 30)))
+	check("vague 1 : points d'amélioration du joueur IGNORÉS (œuf acheté = rareté fixe)", has(Shop.eggContentText(Full, "EggR3", 30), Full.eggContentText(3, 0)) and not has(Shop.eggContentText(Full, "EggR3", 30), Full.eggContentText(3, 30)))
 	local cardsOk, cardBad = true, {}
 	for k in pairs(Data.ENTRIES) do
 		local c = Shop.card(Full, Info, newProfil(), k, false)
