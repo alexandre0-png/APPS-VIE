@@ -90,4 +90,6 @@ save("rocher", col(np.clip(h - veins, 0, 1), (104, 104, 112), (170, 168, 172)))
 # ecorce
 h = np.sin(xx * 0.09 + fbm(8, 81, 3) * 10) * 0.5 + 0.5
 save("ecorce", col(h * 0.7 + fbm(30, 82) * 0.3, (84, 58, 38), (134, 98, 66)))
+h = fbm(28, 91, 5); lf = (np.sin(xx * 0.2 + fbm(9, 92) * 7) * np.sin(yy * 0.2 + fbm(9, 93) * 7)) * 0.5 + 0.5
+save("feuille", col(np.clip(h * 0.6 + lf * 0.4, 0, 1), (176, 176, 176), (255, 255, 255)))
 print("OK")

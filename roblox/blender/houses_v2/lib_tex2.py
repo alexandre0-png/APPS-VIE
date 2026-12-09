@@ -3,7 +3,7 @@ sys.path.insert(0, "/home/user/APPS-VIE/scripts")
 from blender_lib import *
 import bpy, bmesh
 TEX = os.environ.get("TEXDIR", "")
-TILE = {"crepi": 8, "pierre": 6, "tuile": 5, "bois": 4, "tissu": 3, "herbe": 6, "metal": 4, "rocher": 8, "ecorce": 4, "terre": 8, "coquille": 4}
+TILE = {"crepi": 8, "pierre": 6, "tuile": 5, "bois": 4, "tissu": 3, "herbe": 6, "metal": 4, "rocher": 8, "ecorce": 4, "terre": 8, "coquille": 4, "feuille": 5}
 _m = {}
 def mat(k):
     if k not in _m:
