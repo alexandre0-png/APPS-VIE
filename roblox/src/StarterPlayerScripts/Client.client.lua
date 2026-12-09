@@ -1243,6 +1243,8 @@ function render()
 		end
 	elseif panel.name == "dex" and panel.tab == "eggs" then
 		local n = 0
+		addNote("💡 « Vendre » un œuf : tu récupères des pièces et tu libères un emplacement.") -- vague 1 : vente expliquée
+
 		do
 			local lv, nxt, _, left, need = Config.baseLevel(state.baseScore, state.dex, state.baseLevelFloor)
 			addNote("🏠 Base niveau " .. lv .. " · " .. Config.BASE_LEVELS[lv].name .. (nxt and (" · encore " .. fmt(left) .. " pt pour " .. nxt.name) or " · niveau maximum") .. (need and (" · il te faut un pet " .. Config.TIERS[need].name .. " découvert") or "") .. ". Chaque pet éclos fait grandir ta base, d'autant plus qu'il est rare.")
@@ -1266,6 +1268,7 @@ function render()
 		end
 	elseif panel.name == "dex" then
 		local n = 0
+		addNote("💡 « Vendre » un pet : tu récupères des pièces et tu libères un emplacement (🐾 = il te suit).") -- vague 1 : vente expliquée
 		local dupes, dupeTotal = Config.dupesToSell(state.slots, state.cap)
 		if #dupes > 0 then
 			addRow({
@@ -1483,6 +1486,9 @@ function render()
 				end
 				b.Activated:Connect(function()
 					panel.sel = d
+					if st == "t" then
+						RAction:FireServer("calClaim", { day = d, how = "today" }) -- vague 1 : toucher la carte du jour RÉCLAME (avant : simple sélection, le bouton était plus bas)
+					end
 					render()
 				end)
 			end

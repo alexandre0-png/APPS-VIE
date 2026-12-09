@@ -1112,7 +1112,10 @@ function Lot7.endQuiet(s)
 		notify(s.player, "🐣 Pendant ton absence, " .. #list .. " œuf(s) ont éclos : " .. table.concat(shown, ", ") .. (#list > 4 and "…" or "") .. ". Va voir ta base !", "claim")
 	end
 end
-Lot7.PASSIVE = { sync = true, shopEv = true, seasonView = true, top = true, ravenList = true, cineSeen = true, evoPreview = true, onbSkip = true }
+-- Vague 1 (vente) : base pleine : comment libérer un emplacement (le bouton « Vendre » est dans 📖 Pets, onglets Œufs et Pets).
+Lot7.FULL_MSG = "Base pleine ! Ouvre 📖 Pets et touche « Vendre » sur un œuf ou un pet : tu récupères des pièces et libères un emplacement."
+Lot7.PASSIVE = {
+ sync = true, shopEv = true, seasonView = true, top = true, ravenList = true, cineSeen = true, evoPreview = true, onbSkip = true }
 
 function hatch(s, i, quiet)
 	local d = s.data
@@ -2376,7 +2379,7 @@ local function fastTick(dt)
 				if not i then
 					if os.clock() - s.lastFull > 4 then
 						s.lastFull = os.clock()
-						notify(player, "Base pleine ! Vends un pet ou agrandis-la.")
+						notify(player, Lot7.FULL_MSG)
 					end
 				else
 					local e = table.remove(s.carry, 1)
@@ -2956,7 +2959,7 @@ function actions.buyEgg(s, tier)
 	end
 	local i = freeSlot(s)
 	if not i then
-		return notify(s.player, "Base pleine !")
+		return notify(s.player, Lot7.FULL_MSG, "refuse")
 	end
 	d.coins -= price
 	tele.economy(s.player, price, d.coins, "egg_r" .. tier) -- lot 9 : pièces dépensées en œufs
@@ -2997,11 +3000,18 @@ function actions.sell(s, i)
 	if not sl or sl.k ~= "p" then
 		return
 	end
-	s.data.coins += Config.sellValue(sl.p, sl.s, sl.m)
+	local gain = Config.sellValue(sl.p, sl.s, sl.m)
+	s.data.coins += gain
 	s.data.slots[i] = false
+	for n = #s.data.equip, 1, -1 do -- vague 1 : un pet vendu ne suit plus le joueur (comme sellDupes)
+		if s.data.equip[n] == i then
+			table.remove(s.data.equip, n)
+		end
+	end
 	qp(s, "sell", 1)
 	refreshPad(s, i)
 	rebuildFollowers(s)
+	notify(s.player, "🪙 +" .. Config.fmt(gain) .. " : " .. Config.petName(sl.p, sl.s, sl.m) .. " vendu, emplacement " .. i .. " libéré.", "buy") -- vague 1 : vente confirmée
 	sync(s)
 end
 
@@ -3014,10 +3024,12 @@ function actions.sellEgg(s, i)
 	if not sl or sl.k ~= "e" then
 		return
 	end
-	s.data.coins += Config.eggSellValue(sl.t)
+	local gain = Config.eggSellValue(sl.t)
+	s.data.coins += gain
 	s.data.slots[i] = false
 	refreshPad(s, i)
 	qp(s, "sell", 1)
+	notify(s.player, "🪙 +" .. Config.fmt(gain) .. " : œuf " .. Config.TIERS[sl.t].name .. " vendu, emplacement " .. i .. " libéré.", "buy") -- vague 1 : vente confirmée
 	sync(s)
 end
 
@@ -3470,9 +3482,13 @@ RAction.OnServerEvent:Connect(function(player, action, arg)
 		return
 	end
 	local now = os.clock()
-	if now - s.lastAct < 0.08 then
+	-- vague 1 (« Combattre » ne marchait pas) : l'anti-rafale est PAR ACTION. Avant, il était global : le client envoie « setTeam » puis « towerStart »
+	-- (ou « pvpDefense », « liveQueue ») dans la même image, et la seconde demande était jetée en silence (moins de 0,08 s après la première).
+	s.lastActBy = s.lastActBy or {}
+	if now - (s.lastActBy[action] or -1) < 0.08 then
 		return
 	end
+	s.lastActBy[action] = now
 	s.lastAct = now
 	s.lastActive = now -- toute action = joueur actif
 	if s.quiet and actions[action] and not Lot7.PASSIVE[action] then
@@ -3838,8 +3854,14 @@ function actions.liveCancel(s)
 end
 
 function actions.towerStart(s, floor)
-	if s.battle or s.castle or type(floor) ~= "number" or floor ~= floor or floor % 1 ~= 0 then
+	if type(floor) ~= "number" or floor ~= floor or floor % 1 ~= 0 then
 		return
+	end
+	if s.battle then
+		return notify(s.player, "⚔️ Un combat est déjà en cours.", "refuse") -- vague 1 : plus de refus silencieux
+	end
+	if s.castle then
+		return notify(s.player, "⚔️ Pas de combat de l'arène pendant le Château.", "refuse")
 	end
 	local b = battleDay(s)
 	if floor < 1 or floor > TW.floors or floor > b.best + 1 then

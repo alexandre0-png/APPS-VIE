@@ -672,6 +672,202 @@ return function(env)
 		T.s.carry = {}
 		check("Refus explicites : pièces manquantes (prix et manque), mains pleines (pas le « sac d'œufs »)", T.poorMsg and T.fullMsg)
 	end
+
+	---------------------------------------------------------------- 10. « Combattre » : bouton client -> remote -> serveur -> moteur de combat
+	suite("Vague 1 (10) : « Combattre » (arène) : setTeam puis towerStart envoyés dans la MÊME image -> le combat démarre")
+	T.pb = RT.addPlayer("V1B", 71005, { from = "hub", partyId = "V1A", size = 2, late = false })
+	RT.step(4)
+	T.sb = T.hooks.session(T.pb)
+	if T.sb then
+		T.sb.data.slots[1] = { k = "p", p = 1, s = 2, m = 1 }
+		T.sb.data.slots[2] = { k = "p", p = 2, s = 2, m = 1 }
+		T.f0 = #RT.fired + 1
+		RT.now = RT.now + 2
+		-- exactement ce que fait BattleUi au clic sur « ⚔️ Combattre » : fire("setTeam", team) puis fire("towerStart", floor), sans attente
+		RT.fire(T.RAction, "OnServerEvent", T.pb, "setTeam", { 1, 2 })
+		RT.fire(T.RAction, "OnServerEvent", T.pb, "towerStart", 1)
+		RT.step(0.3)
+		T.started = false
+		for i = T.f0, #RT.fired do
+			local f = RT.fired[i]
+			if f[1] == "Battle" and f[2] == T.pb and type(f[3]) == "table" and f[3].k == "start" then
+				T.started = true
+			end
+		end
+		check("Clic « Combattre » (setTeam + towerStart dans la même image) : combat démarré côté serveur et événement « start » envoyé" .. T.errs(), T.started and T.sb.battle ~= nil)
+		-- un tour : l'action client est acceptée par le moteur
+		T.f1 = #RT.fired + 1
+		RT.now = RT.now + 1
+		RT.fire(T.RAction, "OnServerEvent", T.pb, "battleAct", "attack")
+		RT.step(0.3)
+		T.turned = false
+		for i = T.f1, #RT.fired do
+			local f = RT.fired[i]
+			if f[1] == "Battle" and f[2] == T.pb then
+				T.turned = true
+			end
+		end
+		check("Tour de combat : « attaquer » accepté, le serveur renvoie le tour joué", T.turned)
+		T.f2 = #RT.fired + 1
+		RT.now = RT.now + 1
+		RT.fire(T.RAction, "OnServerEvent", T.pb, "towerStart", 1)
+		RT.step(0.2)
+		check("Second « Combattre » pendant un combat : refus explicite « Un combat est déjà en cours »", T.notified(T.pb, "déjà en cours", T.f2))
+		for _ = 1, 40 do
+			if not T.sb.battle then
+				break
+			end
+			RT.now = RT.now + 1
+			RT.fire(T.RAction, "OnServerEvent", T.pb, "battleAct", "attack")
+			RT.step(0.3)
+		end
+		T.ended = false
+		for i = T.f1, #RT.fired do
+			local f = RT.fired[i]
+			if f[1] == "Battle" and f[2] == T.pb and type(f[3]) == "table" and f[3].k == "end" then
+				T.ended = true
+			end
+		end
+		check("Le combat se termine (victoire ou défaite) et libère le joueur (récompense versée par le serveur)" .. T.errs(), T.sb.battle == nil and T.ended)
+	else
+		check("Joueur de combat chargé", false)
+	end
+
+	---------------------------------------------------------------- 11. Calendrier : réclamer chaque jour et chaque jalon, jamais deux fois
+	suite("Vague 1 (11) : calendrier : la carte du jour réclame ; chaque jour (1 à 30, jalons compris) se réclame UNE fois")
+	T.clientC = T.src("StarterPlayerScripts/Client.client.lua")
+	check("Client : toucher la carte du jour (état « t ») envoie calClaim (avant : simple sélection)", T.clientC:find('if st == "t" then\n\t\t\t\t\t\tRAction:FireServer("calClaim", { day = d, how = "today" })', 1, true) ~= nil)
+	if T.sb then
+		T.dc = T.sb.data
+		T.dc.played = 1e6
+		for i = 1, cfg.SLOTS_MAX do
+			T.dc.slots[i] = false
+		end
+		T.calOk, T.calBad, T.dupOk = 0, "", true
+		T.mile = {}
+		for _, m in ipairs(cfg.CALENDAR.milestones) do
+			T.mile[m] = true
+		end
+		T.mileSeen = 0
+		RT.step(1.5)
+		for day = 1, cfg.CALENDAR.days do
+			for i = 1, cfg.SLOTS_MAX do
+				T.dc.slots[i] = false
+			end
+			T.dc.eggBag = {}
+			T.f0 = #RT.fired + 1
+			T.act(T.pb, "calClaim", { day = day, how = "today" })
+			RT.step(0.5)
+			local got = T.notified(T.pb, "Jour " .. day .. " :", T.f0)
+			T.f1 = #RT.fired + 1
+			T.act(T.pb, "calClaim", { day = day, how = "today" })
+			RT.step(0.5)
+			local dup = T.notified(T.pb, "déjà réclamée", T.f1) or T.notified(T.pb, "pas encore arrivé", T.f1)
+			if got then
+				T.calOk = T.calOk + 1
+				if T.mile[day] then
+					T.mileSeen = T.mileSeen + 1
+				end
+			else
+				T.calBad = T.calBad .. " " .. day
+			end
+			if not dup then
+				T.dupOk = false
+			end
+			RT.now = RT.now + 86400 -- jour UTC suivant
+			RT.step(1.5)
+		end
+		check("30 jours réclamés un par un (" .. T.calOk .. "/30, jalons " .. T.mileSeen .. "/" .. #cfg.CALENDAR.milestones .. ")" .. (T.calBad ~= "" and (" ; refusés :" .. T.calBad) or "") .. T.errs(), T.calOk == cfg.CALENDAR.days and T.mileSeen == #cfg.CALENDAR.milestones)
+		check("Chaque jour réclamé une seconde fois : refusé (« déjà réclamée »), aucune double récompense", T.dupOk)
+	end
+
+	---------------------------------------------------------------- 12. Vente d'œufs et de pets : place libérée, pièces versées, message clair
+	suite("Vague 1 (12) : vente : œuf et pet vendus -> pièces versées, emplacement libéré, message ; base pleine : le message dit comment vendre")
+	if T.sb then
+		local d2 = T.sb.data
+		d2.slots[1] = { k = "e", t = 3, ends = 1700000000 + RT.now + 9999, shield = 0 }
+		d2.slots[2] = { k = "p", p = 1, s = 2, m = 1 }
+		d2.equip = { 2 }
+		T.c0 = d2.coins
+		T.f0 = #RT.fired + 1
+		T.act(T.pb, "sellEgg", 1)
+		T.eggGain = d2.coins - T.c0
+		T.c1 = d2.coins
+		T.act(T.pb, "sell", 2)
+		T.petGain = d2.coins - T.c1
+		check("Vendre un œuf : +" .. cfg.eggSellValue(3) .. " pièces, emplacement 1 libéré, message « vendu, emplacement 1 libéré »", math.abs(T.eggGain - cfg.eggSellValue(3)) < 50 and not d2.slots[1] and T.notified(T.pb, "emplacement 1 libéré", T.f0))
+		check("Vendre un pet : pièces versées, emplacement libéré, le pet ne suit plus le joueur", T.petGain >= cfg.sellValue(1, 2, 1) - 1 and not d2.slots[2] and #d2.equip == 0 and T.notified(T.pb, "emplacement 2 libéré", T.f0))
+		check("Base pleine : le message indique où vendre (📖 Pets, « Vendre ») et pourquoi (pièces, emplacement libéré)", T.main:find("Ouvre 📖 Pets et touche « Vendre »", 1, true) ~= nil)
+		check("Client : notes « Vendre … libères un emplacement » dans les onglets Œufs et Pets", T.clientC:find("« Vendre » un œuf : tu récupères des pièces et tu libères un emplacement", 1, true) ~= nil and T.clientC:find("« Vendre » un pet : tu récupères des pièces", 1, true) ~= nil)
+	end
+
+	---------------------------------------------------------------- 13. Voyages rapides : chaque destination, arrivée dégagée
+	suite("Vague 1 (13) : voyages rapides : chaque arche / portail téléporte au bon point, jamais dans un bâtiment ou un objet solide")
+	T.travel = {}
+	for _, o in ipairs(RT.all) do
+		if o.ClassName == "ProximityPrompt" and RT.services.CollectionService:HasTag(o, "FastTravel") then
+			T.travel[#T.travel + 1] = o
+		end
+	end
+	T.blocked = function(x, z)
+		local hits = {}
+		for _, o in ipairs(RT.services.Workspace:GetDescendants()) do
+			if o:IsA("BasePart") then
+				local pr = rawget(o, "__props")
+				local cf, sz = pr.CFrame, pr.Size
+				local pp = pr.Position
+				if pp and (pp.X ~= 0 or pp.Y ~= 0 or pp.Z ~= 0) then
+					cf = RT.cf(pp.X, pp.Y, pp.Z) -- pièce posée par Position (le runtime factice ne met pas CFrame à jour)
+				end
+				if pr.CanCollide ~= false and cf and sz then
+					for _, y in ipairs({ 2.5, 4.5 }) do
+						local okL, lp = pcall(function()
+							return cf:PointToObjectSpace(RT.vec(x, y, z))
+						end)
+						if okL and lp and math.abs(lp.X) < sz.X / 2 + 0.8 and math.abs(lp.Y) < sz.Y / 2 and math.abs(lp.Z) < sz.Z / 2 + 0.8 then
+							hits[#hits + 1] = tostring(pr.Name)
+						end
+					end
+				end
+			end
+		end
+		return hits
+	end
+	if T.sb then
+		T.sb.data.story.ch = 99
+		T.sb.carry = {}
+		T.okTp, T.badTp, T.nTp = 0, "", 0
+		local root = T.pb.Character:FindFirstChild("HumanoidRootPart")
+		for _, pr in ipairs(T.travel) do
+			local dest = pr:GetAttribute("Dest")
+			local own = type(dest) == "number" and (dest >= 0 or (T.sb.plot and T.sb.plot.index == -dest))
+			if own then
+				T.nTp = T.nTp + 1
+				local pp = rawget(pr.Parent, "__props").CFrame.Position
+				rawget(root, "__props").Position = RT.vec(pp.X, 3, pp.Z)
+				rawget(root, "__props").CFrame = RT.cf(pp.X, 3, pp.Z)
+				RT.now = RT.now + 6
+				T.sb.sinceHit = 99
+				RT.fire(RT.services.ProximityPromptService, "PromptTriggered", pr, T.pb)
+				RT.step(0.2)
+				local at = rawget(root, "__props").CFrame.Position
+				local ex, ez
+				if dest < 0 then
+					local sp = T.sb.plot.spawn.CFrame.Position
+					ex, ez = sp.X, sp.Z
+				else
+					ex, ez = cfg.travelDest(dest)
+				end
+				local hits = T.blocked(at.X, at.Z)
+				if math.abs(at.X - ex) < 0.01 and math.abs(at.Z - ez) < 0.01 and #hits == 0 then
+					T.okTp = T.okTp + 1
+				else
+					T.badTp = T.badTp .. string.format(" [dest %s -> %.0f,%.0f : %s]", tostring(dest), at.X, at.Z, table.concat(hits, ","))
+				end
+			end
+		end
+		check("Voyages rapides : " .. T.okTp .. "/" .. T.nTp .. " destinations (place, " .. #cfg.TRAVEL2.portals .. " portails, retour à sa base) au bon point et dégagées" .. T.badTp .. T.errs(), T.nTp >= #cfg.TRAVEL2.portals and T.okTp == T.nTp)
+	end
 	T.env = { RT = RT, T = T }
 	env.vague1 = T
 end
