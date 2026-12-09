@@ -27,3 +27,22 @@
 | tree_sakura | 99616163973251 | Approved |
 
 Source : roblox/blender/*/*.fbx (branche claude/blender-chipe-oeufs, tête c5d4f03). Pas encore branchés dans Config.Assets (intégration après la vague 1 : pivots au sol, face -Z, panneaux du kiosque 5×3,2, nouvelles clés egg_shop/egg_display/price_sign/egg_crate/stall_*).
+
+## Textures (Decal, tuiles 512²) et maisons v2 (2026-12-09)
+
+| clé | id | état |
+|---|---|---|
+| house_l2_v2 | 97776279276758 | Approved |
+| tex_bois | 86073055670526 | Approved |
+| tex_coquille | 100917487332735 | Approved |
+| tex_crepi | 84877902628183 | Approved |
+| tex_ecorce | 75447102408261 | Approved |
+| tex_herbe | 106137902707112 | Approved |
+| tex_metal | 124258798760604 | Approved |
+| tex_pierre | 139087657363856 | Approved |
+| tex_rocher | 136294181330000 | Approved |
+| tex_terre | 108780952429433 | Approved |
+| tex_tissu | 109007345333819 | Approved |
+| tex_tuile | 84956760814466 | Approved |
+
+Note : les textures sont des assets **Decal** ; pour `MeshPart.TextureID` / `SurfaceAppearance.ColorMap` il faut l'id de l'IMAGE sous-jacente : le serveur la résout par `InsertService:LoadAsset(decalId)` puis lecture de `Decal.Texture` (même mécanisme que les icônes du lot 10), avec cache.
