@@ -94,6 +94,153 @@ function Assets.fitByPart(model, partName, target)
 	return Assets.fitHeight(model, target / r)
 end
 
+---------------------------------------------------------------- VAGUE 1 (monde) : colliders invisibles des modèles Blender
+-- Assets.place coupe la collision de TOUTES les pièces d'un modèle Blender (arbres, rochers, cabanes, maisons...) : on les traversait. Au lieu de
+-- rendre le maillage solide (coûteux, imprévisible), on pose UNE Part simple et invisible par objet : cylindre au tronc pour un arbre, boîte pour
+-- un rocher, une cabane, un puits, un étal. Plafond par catégorie (Assets.COLLIDER_MAX) : au-delà, l'objet reste traversable (journalisé).
+Assets.COLLIDER_MAX = 50
+Assets.TRUNK = 1.4 -- diamètre du collider de tronc (studs)
+-- Catégorie de collider d'une clé de pose (Builder.dressWorld) ou d'une famille Decor ; nil = aucun (buissons, fleurs, clôtures, bancs, panneaux...).
+Assets.COLLIDER_KIND = {
+	tree = "tree", fir = "tree", tree_wide = "tree", tree_autumn = "tree", tree_fork = "tree", tree_pine_tier = "tree", tree_dead = "tree",
+	rock = "rock", boulder_cluster = "rock", hut = "hut", well_small = "box", well_roofed = "box", stall_a = "box", stall_b = "box",
+}
+-- Forme du collider d'après la boîte englobante MESURÉE du modèle posé (sx, sy, sz). Retourne nil ou { shape = "cyl" | "box", sx, sy, sz, y }
+-- (y = hauteur du centre au-dessus du sol). Pur, testé : un rocher de moins de 2 studs reste franchissable (on l'enjambe).
+function Assets.colliderSpec(kind, sx, sy, sz)
+	if type(sx) ~= "number" or type(sy) ~= "number" or type(sz) ~= "number" or sx ~= sx or sy ~= sy or sz ~= sz or sx <= 0 or sy <= 0 or sz <= 0 then
+		return nil
+	end
+	if kind == "tree" then
+		local h = math.min(6, sy * 0.6)
+		return { shape = "cyl", sx = Assets.TRUNK, sy = h, sz = Assets.TRUNK, y = h / 2 }
+	elseif kind == "rock" then
+		if sy < 2 then
+			return nil
+		end
+		local h = math.min(sy, 6)
+		return { shape = "box", sx = sx * 0.8, sy = h, sz = sz * 0.8, y = h / 2 }
+	elseif kind == "hut" or kind == "box" then
+		local h = math.min(sy, 9)
+		return { shape = "box", sx = sx * 0.85, sy = h, sz = sz * 0.85, y = h / 2 }
+	end
+	return nil
+end
+-- Pose le collider d'un modèle déjà posé (bas de la boîte au sol `gy`, centre x, z, rotation rotDeg) dans `parent`. counts[catégorie] compte les
+-- colliders posés ; reserved[catégorie] (facultatif) = colliders déjà posés ailleurs (plafond COLLIDER_MAX pour l'ensemble). Retourne la Part
+-- ou nil. Ne lève jamais d'erreur.
+function Assets.addCollider(key, model, x, z, gy, rotDeg, parent, counts, reserved)
+	local kind = Assets.COLLIDER_KIND[key]
+	if not kind or not parent then
+		return nil
+	end
+	counts = counts or {}
+	if (counts[kind] or 0) + (type(reserved) == "table" and reserved[kind] or 0) >= Assets.COLLIDER_MAX then
+		return nil
+	end
+	local made = nil
+	pcall(function()
+		local _, size = model:GetBoundingBox()
+		local spec = Assets.colliderSpec(kind, size.X, size.Y, size.Z)
+		if not spec then
+			return
+		end
+		local p = Instance.new("Part")
+		p.Name = "Collider_" .. kind
+		p.Anchored = true
+		p.CanCollide = true
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Transparency = 1
+		local base = CFrame.new(x, (gy or 0) + spec.y, z) * CFrame.Angles(0, math.rad(rotDeg or 0), 0)
+		if spec.shape == "cyl" then
+			p.Shape = Enum.PartType.Cylinder
+			p.Size = Vector3.new(spec.sy, spec.sx, spec.sz) -- axe du cylindre = X, couché puis redressé
+			p.CFrame = base * CFrame.Angles(0, 0, math.pi / 2)
+		else
+			p.Size = Vector3.new(spec.sx, spec.sy, spec.sz)
+			p.CFrame = base
+		end
+		p.Parent = parent
+		counts[kind] = (counts[kind] or 0) + 1
+		made = p
+	end)
+	return made
+end
+
+-- VAGUE 1 : face d'une texture « de dessus » selon la forme : un cylindre couché puis redressé (lacs, fontaine, coudes de rivière) a sa face plate
+-- du dessus en Right (axe X vers le haut) ; « Top » d'un cylindre est sa surface courbe (texture invisible ou mal projetée). Pur, testé.
+function Assets.textureFace(isCylinder, face)
+	if isCylinder and face == "Top" then
+		return "Right"
+	end
+	return face
+end
+
+---------------------------------------------------------------- VAGUE 1 (monde) : pets Blender (mutations, pivot)
+-- Pièces jamais teintées par une mutation (traits du visage, sabots, dents...) : nom de base sans suffixe de couleur (Assets.baseName).
+Assets.MUT_KEEP = { Yeux = true, Oeil = true, Oeils = true, Nez = true, Bec = true, Dents = true, Sabots = true, Langue = true, Pupilles = true, Bouche = true, Griffes = true }
+Assets.DARK = 0.3 -- luminance (0..1) sous laquelle une pièce est un accent sombre (tête noire du mouton, pattes) : elle garde sa couleur
+function Assets.luminance(c)
+	if type(c) ~= "table" and type(c) ~= "userdata" then
+		return 1
+	end
+	local ok, l = pcall(function()
+		return 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B
+	end)
+	if ok and type(l) == "number" and l == l then
+		return l
+	end
+	return 1
+end
+-- Pièces d'un pet Blender que la mutation teinte. parts = { { name, color }, ... } (nom brut, couleur Color3). Règle : ni les traits du visage
+-- (MUT_KEEP) ni les accents sombres (luminance < DARK) ; si cela ne laisse rien (pet entièrement sombre), toutes les pièces hors MUT_KEEP.
+-- Retourne un tableau d'indices. Pur, testé.
+function Assets.mutationTargets(parts)
+	local out, any = {}, {}
+	for i, p in ipairs(parts or {}) do
+		local base = Assets.baseName(p.name)
+		if not Assets.MUT_KEEP[base] then
+			any[#any + 1] = i
+			if Assets.luminance(p.color) >= Assets.DARK then
+				out[#out + 1] = i
+			end
+		end
+	end
+	if #out == 0 then
+		return any
+	end
+	return out
+end
+-- Pièce principale d'un pet Blender (porte l'étiquette et le pivot) : la plus volumineuse hors MUT_KEEP. parts = { { name, volume } }. Retourne
+-- l'indice (ou nil si vide).
+function Assets.primaryIndex(parts)
+	local best, bv = nil, -1
+	for i, p in ipairs(parts or {}) do
+		local v = type(p.volume) == "number" and p.volume or 0
+		if not Assets.MUT_KEEP[Assets.baseName(p.name)] and v > bv then
+			best, bv = i, v
+		end
+	end
+	if not best and parts and #parts > 0 then
+		best = 1
+	end
+	return best
+end
+-- Rotation de correction d'une espèce (Config.petOrient[i] = { yaw, pitch, roll } en degrés : direction du MUSEAU du modèle livré par rapport à
+-- -Z). Retourne (pitch, yaw, roll) en radians à appliquer au repère du pivot, 0, 0, 0 par défaut (modèle livré face -Z, debout).
+function Assets.petOrientation(orientTable, idx)
+	local o = type(orientTable) == "table" and orientTable[idx] or nil
+	if type(o) ~= "table" then
+		return 0, 0, 0
+	end
+	local function deg(v)
+		return (type(v) == "number" and v == v) and math.rad(v) or 0
+	end
+	return deg(o.pitch), deg(o.yaw), deg(o.roll)
+end
+
 function Assets.new(Config, deps)
 	local A = { templates = {}, status = {}, failedIds = {}, requested = {}, placeFailures = {} } -- status[clé] = { ok, reason | parts, removed } ; failedIds[id] = raison
 	local warned = {} -- un seul avertissement par ID

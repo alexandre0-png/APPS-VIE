@@ -1911,7 +1911,7 @@ do
 	made = 0
 	local okR, nR = pcall(Scenery.rivers, helpers, {}, Config, Gs)
 	local wallsN = #Gs.riverWalls(1)
-	check("Scenery.rivers : 3 cours d'eau en polylignes, " .. wallsN .. " murs de la rivière du Nord, 3 ponts, compte exact (" .. tostring(nR) .. ")" .. (okR and "" or " : " .. tostring(nR)), okR and nR == made and nR >= 30 and wallsN >= 8)
+	check("Scenery.rivers : 3 cours d'eau en polylignes, " .. wallsN .. " mur invisible (VAGUE 1 : aucun), 3 ponts, compte exact (" .. tostring(nR) .. ")" .. (okR and "" or " : " .. tostring(nR)), okR and nR == made and nR >= 25 and wallsN == 0)
 	check("Rivières et lacs : n'écrasent ni les secrets, ni les bases", (function()
 		for _, sct in ipairs(Config.SECRETS) do
 			if Gs.waterEdgeDist(sct.x, sct.z, true) < 8 then
@@ -3440,7 +3440,7 @@ end
 -- REFONTE (lot 2) : carte 700 x 500 -------------------------------------------------------------------------------------------------------
 -- Remplace la suite « Domaines en terrasses » (les plateaux en terrasses et leurs rampes ont disparu ; seul le plateau du château reste).
 -- Contrôles du cahier des charges (H, lot 2) : distances du tableau A.3 (± 5 %), base ↔ territoire >= 52 (centre au bord), base ↔ eau >= 12 (au
--- bord), aucun chemin dans un territoire, tout dans les bornes, rivière du Nord infranchissable hors ponts (segments), plumes atteignables, spawns dans
+-- bord), aucun chemin dans un territoire, tout dans les bornes, rivière du Nord sans mur invisible ni poche (VAGUE 1), plumes atteignables, spawns dans
 -- leur base, trajets voisins de 7 à 15 s. Les Parts (<= 1200 procédurales, <= 7000 en tout) sont mesurées au démarrage réel (plus bas).
 local function lot2MapChecks(Cfg, G, label)
 	local M2 = Cfg.Map2
@@ -3551,70 +3551,11 @@ local function lot2MapChecks(Cfg, G, label)
 		inB(f.x, f.z, 1, "plume " .. f.where)
 	end
 	res[#res + 1] = { "Bornes : bases, territoires, nids, place, halle, fontaine, Grand Œuf, piste, arène, lacs, ponts, portails, chemins, château, secrets et plumes dans 700 x 500" .. (inOk and "" or " : " .. inWhy), inOk }
-	-- rivière du Nord infranchissable hors ponts : segments sud -> nord tous les 2 studs, et 400 segments obliques
-	local pts = M2.rivers[1].pts
-	local function riverZ(x)
-		for k = 1, #pts - 1 do
-			if x >= pts[k][1] and x <= pts[k + 1][1] then
-				return pts[k][2] + (pts[k + 1][2] - pts[k][2]) * (x - pts[k][1]) / (pts[k + 1][1] - pts[k][1])
-			end
-		end
-		return nil
-	end
-	local function nearBridge(x, z) -- passage attendu : la largeur du pont (au moins 6), indépendamment du réglage bridgeHalfGap
-		for _, br in ipairs(G.bridges) do
-			if br.river == 1 and dist(x, z, br.cross.x, br.cross.z) <= math.max(br.w / 2, 3) + 1.5 then
-				return true
-			end
-		end
-		return false
-	end
-	local leaks, blocked, openAtBridges = 0, 0, 0
-	for x = B.x0 + 1, B.x1 - 1, 2 do
-		local rz = riverZ(x)
-		if rz then
-			local cross = G.crossesRiverWall(x, rz + 20, x, rz - 20)
-			if nearBridge(x, rz) then
-				if not cross then
-					openAtBridges += 1
-				end
-			elseif cross then
-				blocked += 1
-			else
-				leaks += 1
-			end
-		else
-			leaks += 1 -- pas de rivière à cette abscisse : on contourne par là
-		end
-	end
-	local seed = 99
-	local function rnd()
-		seed = seed * 16807 % 2147483647
-		return seed / 2147483647
-	end
-	for _ = 1, 400 do
-		local xa = B.x0 + 2 + rnd() * (B.x1 - B.x0 - 4)
-		local xb = math.max(B.x0 + 1, math.min(B.x1 - 1, xa + (rnd() - 0.5) * 60))
-		local za, zb = riverZ(xa), riverZ(xb)
-		if za and zb then
-			local ax, az, bx, bz = xa, za + 15 + rnd() * 20, xb, zb - 15 - rnd() * 20
-			local passesBridge = false
-			for _, br in ipairs(G.bridges) do
-				if br.river == 1 and MapGeoMod.distToSegment(br.cross.x, br.cross.z, ax, az, bx, bz) <= math.max(br.w / 2, 3) + 2 then
-					passesBridge = true
-				end
-			end
-			if not passesBridge then
-				if G.crossesRiverWall(ax, az, bx, bz) then
-					blocked += 1
-				else
-					leaks += 1
-				end
-			end
-		end
-	end
-	res[#res + 1] = { "Rivière du Nord : infranchissable hors des ponts (" .. blocked .. " traversées bloquées, " .. leaks .. " fuite(s)), passage libre aux " .. openAtBridges .. " points des 2 ponts", leaks == 0 and blocked > 400 and openAtBridges >= 4 }
-	-- plumes atteignables : pas dans l'eau (sauf sur un ponton), pas dans un bâtiment, pas dans la bande close, hors territoires
+	-- VAGUE 1 : la rivière du Nord se passe à gué (plus de mur invisible sur sa ligne médiane) et aucune zone praticable n'est sans sortie
+	-- (remplissage depuis la place, MapGeo.pockets : la poche au pied du château où l'on tombait du pont n'existe plus)
+	local pk, walkable = G.pockets()
+	res[#res + 1] = { "Rivière du Nord : aucun mur invisible (" .. #G.riverWalls(1) .. "), aucune poche sans sortie (" .. #pk .. " case(s) ; " .. walkable .. " cases atteintes depuis la place)", (Cfg.Map2.riverWall == true or #G.riverWalls(1) == 0) and #pk == 0 and walkable > 15000 }
+	-- plumes atteignables : pas dans l'eau (sauf sur un ponton), pas dans un bâtiment, pas dans une poche, hors territoires
 	local fOk, fWhy = true, ""
 	for _, f in ipairs(G.featherList) do
 		local okR, whyR = G.reachable(f.x, f.z)
@@ -3738,11 +3679,12 @@ do
 		end
 		return false
 	end
-	check("Mutation : passage du mur élargi à 20 studs (bridgeHalfGap) -> la rivière du Nord fuit à côté des ponts, le contrôle échoue", failsWith(function(C2)
-		C2.Map2.bridgeHalfGap = 20
+	-- VAGUE 1 : le contrôle de la rivière vérifie l'absence de mur invisible et de poche (remplissage depuis la place)
+	check("Mutation : mur médian remis (Map2.riverWall = true) -> poche au pied du château, le contrôle de la rivière échoue", failsWith(function(C2)
+		C2.Map2.riverWall = true
 	end, "Rivière du Nord"))
-	check("Mutation : rivière du Nord raccourcie (s'arrête à x = 285, avant la borne est) -> le contrôle de la rivière échoue", failsWith(function(C2)
-		table.remove(C2.Map2.rivers[1].pts)
+	check("Mutation : pont de pierre du château retiré -> le plateau devient une poche, le contrôle échoue", failsWith(function(C2)
+		table.remove(C2.Map2.bridges, 1)
 	end, "Rivière du Nord"))
 	check("Mutation : base 1 déplacée contre Gus Nord-Ouest -> contrôle base ↔ territoire en échec", failsWith(function(C2)
 		C2.Map2.bases[1] = { x = -40, z = -140 }
@@ -11769,7 +11711,7 @@ end)()
 	end }
 	luau.load(fs.readFile("roblox/tests/graphics.luau"), { debugName = "graphics" })()(env)
 	-- Graphismes 4 à 6 (halos d'œufs, effets d'éclosion, style d'interface) : aussi lançables seuls (run_eggaura.py, ...).
-	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "music", "loading" }) do
+	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "music", "loading", "monde" }) do -- monde : VAGUE 1 (run_monde.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

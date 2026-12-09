@@ -148,6 +148,29 @@ function HubWorld.placeModel(model, x, z, rotDeg, height, parent)
 end
 
 -- Retourne { spawn, zones = { [taille] = { part, label, center, radius } }, folder }
+-- VAGUE 1 : un arbre du village peut-il pousser en (x, z) ? Non s'il est à moins de 18 studs du centre d'un portail (arcs de rayon 62 et 108, angles
+-- -72° à 72° par pas de 36°, `count` portails par arc) ou à moins de 6 studs de la mare (rectangle pond = { x, z, w, d }). Pur, testé.
+function HubWorld.treeFree(x, z, count, pond)
+	if type(x) ~= "number" or type(z) ~= "number" then
+		return false
+	end
+	for i = 1, (count or 5) do
+		local a = math.rad(-72 + (i - 1) * 36)
+		for _, R in ipairs({ 62, 108 }) do
+			local cx, cz = math.sin(a) * R, -math.cos(a) * R
+			if (x - cx) ^ 2 + (z - cz) ^ 2 < 18 * 18 then
+				return false
+			end
+		end
+	end
+	if type(pond) == "table" and type(pond.x) == "number" then
+		if math.abs(x - pond.x) < pond.w / 2 + 6 and math.abs(z - pond.z) < pond.d / 2 + 6 then
+			return false
+		end
+	end
+	return true
+end
+
 function HubWorld.build(Config)
 	local world = Instance.new("Folder")
 	world.Name = "HubWorld"
@@ -329,9 +352,10 @@ function HubWorld.build(Config)
 	for i = 1, 6 do -- bancs autour de la fontaine
 		local a = i / 6 * math.pi * 2 + 0.5
 		local bx, bz = math.sin(a) * 15, math.cos(a) * 15
-		local look = CFrame.lookAt(Vector3.new(bx, 1.6, bz), Vector3.new(0, 1.6, 0))
-		local seat = part({ Name = "BenchSeat", Size = Vector3.new(6, 0.6, 2), CFrame = look, Color = Color3.fromRGB(150, 104, 70), Material = Enum.Material.WoodPlanks }, world)
-		local back = part({ Name = "BenchBack", Size = Vector3.new(6, 1.8, 0.4), CFrame = look * CFrame.new(0, 1.2, 1), Color = Color3.fromRGB(130, 90, 60), Material = Enum.Material.WoodPlanks }, world)
+		-- VAGUE 1 : assise PLEINE posée au sol (bas à 0, dessus à 1,6 comme avant ; avant : planche de 0,6 qui flottait à 1,3), dossier posé dessus
+		local look = CFrame.lookAt(Vector3.new(bx, 0.8, bz), Vector3.new(0, 0.8, 0))
+		local seat = part({ Name = "BenchSeat", Size = Vector3.new(6, 1.6, 2), CFrame = look, Color = Color3.fromRGB(150, 104, 70), Material = Enum.Material.WoodPlanks }, world)
+		local back = part({ Name = "BenchBack", Size = Vector3.new(6, 1.8, 0.4), CFrame = look * CFrame.new(0, 1.7, 0.8), Color = Color3.fromRGB(130, 90, 60), Material = Enum.Material.WoodPlanks }, world)
 		benchItems[#benchItems + 1] = { seat = seat, back = back, x = bx, z = bz, rot = math.deg(a) }
 	end
 	local pathIndex = 0
@@ -375,9 +399,16 @@ function HubWorld.build(Config)
 		local a = k / 16 * math.pi * 2
 		lampItems[#lampItems + 1] = lamp(Vector3.new(math.sin(a) * 47, 0, math.cos(a) * 47), world)
 	end
-	for _ = 1, 46 do
+	-- VAGUE 1 : jamais d'arbre sur un portail (arcs de rayon 62 et 108) ni dans la mare (HubWorld.treeFree, pur et testé)
+	local planted, tries = 0, 0
+	while planted < 46 and tries < 400 do
+		tries += 1
 		local a, r = rng:NextNumber(0, math.pi * 2), rng:NextNumber(70, 190)
-		tree(Vector3.new(math.sin(a) * r, 0, math.cos(a) * r), world, rng)
+		local tx, tz = math.sin(a) * r, math.cos(a) * r
+		if HubWorld.treeFree(tx, tz, #sizes, Config.HubPond) then
+			planted += 1
+			tree(Vector3.new(tx, 0, tz), world, rng)
+		end
 	end
 	local flowerColors = { Color3.fromRGB(255, 120, 150), Color3.fromRGB(255, 220, 90), Color3.fromRGB(190, 140, 255), Color3.fromRGB(120, 220, 255) }
 	for _ = 1, 90 do
