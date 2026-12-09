@@ -46,3 +46,27 @@ Source : roblox/blender/*/*.fbx (branche claude/blender-chipe-oeufs, tête c5d4f
 | tex_tuile | 84956760814466 | Approved |
 
 Note : les textures sont des assets **Decal** ; pour `MeshPart.TextureID` / `SurfaceAppearance.ColorMap` il faut l'id de l'IMAGE sous-jacente : le serveur la résout par `InsertService:LoadAsset(decalId)` puis lecture de `Decal.Texture` (même mécanisme que les icônes du lot 10), avec cache.
+
+## Décor texturé (Modèles, 2026-12-09)
+
+| clé | id | état |
+|---|---|---|
+| barrel_pair | 107428155557673 | Approved |
+| bench_park | 111026022818017 | Approved |
+| bridge | 114934420086785 | Approved |
+| bush_round | 75626376381000 | Approved |
+| crate_stack | 106748682704762 | Approved |
+| fence | 140408442856138 | Approved |
+| fence_gate | 133979831256339 | Approved |
+| flag_banner | 138453260076216 | Approved |
+| flowerbed | 101510385871814 | Approved |
+| fountain | 133738679673834 | Approved |
+| hay_bale | 128082340241032 | Approved |
+| lantern_post | 91410728826528 | Approved |
+| nest | 132642365701184 | Approved |
+| path_tile | 76244445239247 | Approved |
+| rock_cluster_a | 85900053186042 | Approved |
+| rock_cluster_b | 95986431822172 | Approved |
+| rock_small | 99101393472055 | Approved |
+| sign_base | 94092682688830 | Approved |
+| well_roofed | 109171277598148 | Approved |
