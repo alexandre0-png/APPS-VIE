@@ -2098,14 +2098,26 @@ task.spawn(function()
 		local nowRaw = workspace:GetServerTimeNow()
 		local now = type(nowRaw) == "number" and nowRaw or os.time() -- jamais de comparaison table / nombre (Luau refuse)
 		local untilT, readyT = player:GetAttribute("DoorUntil") or 0, player:GetAttribute("DoorReady") or 0
+		-- vague 1 (A2-E1/E3) : état lisible (texte ET couleur : ouverte / fermée / recharge) ; bouton masqué sous protection débutant (porte inutile),
+		-- le bouton PvP prend alors sa place (aucune superposition)
+		local newbie = player:GetAttribute("Newbie") == true
 		if now < untilT then
-			doorBtn.Text = "🔒 Porte fermée : " .. math.ceil(untilT - now) .. " s"
+			doorBtn.Text = "🔒 Porte FERMÉE : " .. math.ceil(untilT - now) .. " s (aucun vol)"
+			doorBtn.BackgroundColor3 = COL.yellow
+			doorBtn.TextColor3 = COL.dark
 		elseif now < readyT then
-			doorBtn.Text = "🔒 Recharge : " .. math.ceil(readyT - now) .. " s"
+			doorBtn.Text = "🔓 Porte ouverte · recharge " .. math.ceil(readyT - now) .. " s"
+			doorBtn.BackgroundColor3 = COL.panel
+			doorBtn.TextColor3 = COL.text
 		else
-			doorBtn.Text = "🔒 Fermer la porte"
+			doorBtn.Text = "🔓 Fermer la porte"
+			doorBtn.BackgroundColor3 = COL.green
+			doorBtn.TextColor3 = COL.dark
 		end
-		newbieBtn.Visible = player:GetAttribute("Newbie") == true
+		doorBtn.Visible = not newbie
+		newbieBtn.Position = UDim2.fromOffset(0, newbie and 0 or 42)
+		newbieBtn.Visible = newbie
+
 		local fresh = player:GetAttribute("FreshLeft") or 0
 		freshLabel.Visible = fresh > 0
 		freshLabel.Text = "🧊 Apporte l'œuf : " .. fresh .. " s"

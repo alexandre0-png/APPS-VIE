@@ -7006,7 +7006,7 @@ end
 
 -- Vérifie le DÉPART d'un corbeau. thief = { userId, tokens, level, playMinutes, freeSlot, dailyDone, flying, newbie, inCastle }
 -- (lot 7b : thief et victim portent aussi accountAgeDays ; egg porte rvAt = os.time() du dernier vol par corbeau, nil sinon)
--- victim = { userId, level, playMinutes, newbie, inCastle, graceUntil, shieldUntil, ravenCooldownUntil, friendOfThief, blockFriendRavens }
+-- victim = { userId, level, playMinutes, newbie, inCastle, graceUntil, shieldUntil, ravenCooldownUntil, friendOfThief, blockFriendRavens, doorUntil (vague 1) }
 -- egg = { tier, incubating, eggShieldUntil, endsAt }, now en secondes (os.time). Retourne true ou (false, code).
 function Raven.canLaunch(Config, thief, victim, egg, now)
 	local R = Config.REMOTE_STEAL
@@ -7051,6 +7051,9 @@ function Raven.canLaunch(Config, thief, victim, egg, now)
 	end
 	if now < (victim.graceUntil or 0) then
 		return false, "grace"
+	end
+	if type(victim.doorUntil) == "number" and now < victim.doorUntil then
+		return false, "doorClosed" -- vague 1 (A2-E1) : porte de base fermée = aucun vol, corbeau compris (comme l'annonce le message)
 	end
 	if victim.friendOfThief and victim.blockFriendRavens then
 		return false, "friendBlocked"
@@ -7168,6 +7171,10 @@ function Raven.settle(w)
 	if w.now < w.endsAt then
 		return "pending", "flying"
 	end
+	if w.doorClosed then
+		return "aborted", "door" -- vague 1 : la victime a fermé sa porte pendant le vol : le corbeau rentre (jeton rendu)
+	end
+
 	if w.shielded then
 		return "aborted", "shield" -- un autre corbeau (ou un vol) vient de protéger la victime : un seul vol à la fois la dépouille
 	end

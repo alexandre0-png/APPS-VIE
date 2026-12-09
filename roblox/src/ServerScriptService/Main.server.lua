@@ -2799,7 +2799,10 @@ end
 function actions.lockDoor(s)
 	local now = os.clock()
 	if (s.lockUntil or 0) > now then
-		return
+		return notify(s.player, "🔒 Ta porte est déjà fermée : encore " .. math.ceil(s.lockUntil - now) .. " s.") -- vague 1 : plus de refus silencieux
+	end
+	if isNewbie(s) then
+		return notify(s.player, "🐣 Protection débutant : personne ne peut te voler, la porte n'est pas utile pour l'instant.") -- vague 1 (A2-E3) : ne gâche pas la recharge
 	end
 	if (s.lockReadyAt or 0) > now then
 		notify(s.player, "🔒 La porte se recharge : encore " .. math.ceil(s.lockReadyAt - now) .. " s.")
@@ -2817,7 +2820,7 @@ function actions.lockDoor(s)
 	s.player:SetAttribute("DoorUntil", server + dur)
 	s.player:SetAttribute("DoorReady", server + dur + Config.DOOR.cooldown)
 	setDoorBarrier(s, true)
-	notify(s.player, "🔒 Porte fermée pendant " .. dur .. " s : personne ne peut voler tes œufs.")
+	notify(s.player, "🔒 Porte fermée pendant " .. dur .. " s : aucun vol possible, ni à pied ni par corbeau. Recharge ensuite " .. Config.DOOR.cooldown .. " s.") -- vague 1 (A2-E1) : le Corbeau est aussi bloqué
 end
 
 -- Fin anticipée de la protection débutant (« Je suis prêt pour le PvP »).
@@ -4971,7 +4974,8 @@ do
 		tooYoung = "🐦‍⬛ Le corbeau demande " .. RV.minPlayMinutes .. " min de jeu à toi et " .. RV.victimMinMinutes .. " min à ta cible.",
 		accountAge = "🐦‍⬛ Le corbeau demande un compte Roblox de " .. RV.minAccountAgeDays .. " jours au moins, pour toi comme pour ta cible.", recentlyStolen = "🛡 Cet œuf vient d'être volé par un corbeau : il est protégé un moment.", noSlot = "🐦‍⬛ Libère un emplacement dans ta base d'abord.",
 		levelGap = "🐦‍⬛ Cette base est trop petite pour ton corbeau.", victimShield = "🛡 Cette base est protégée pour l'instant.", victimCooldown = "🛡 Cette base a déjà reçu un corbeau récemment.",
-		grace = "🛡 Ce joueur vient d'arriver : ses œufs sont protégés.", friendBlocked = "🐦‍⬛ Ce joueur refuse les corbeaux de ses amis.", notEgg = "🐦‍⬛ Il faut un œuf en incubation.",
+		grace = "🛡 Ce joueur vient d'arriver : ses œufs sont protégés.", doorClosed = "🔒 La porte de cette base est fermée : reviens dans quelques secondes.",
+ friendBlocked = "🐦‍⬛ Ce joueur refuse les corbeaux de ses amis.", notEgg = "🐦‍⬛ Il faut un œuf en incubation.",
 		tier = "🐦‍⬛ Cet œuf est trop rare pour un corbeau.", eggShield = "🛡 Cet œuf est encore protégé.", tooLate = "🐦‍⬛ Cet œuf éclôt trop bientôt.",
 		targeted = "🐦‍⬛ Un corbeau vise déjà cet œuf.", gone = "🐦‍⬛ Joueur ou œuf introuvable.", busy = "🐦‍⬛ Patiente un instant.", cooldown = "🐦‍⬛ Ton corbeau se repose : encore quelques secondes.",
 	}
@@ -5061,7 +5065,9 @@ do
 			dailyDone = s.data.raven.n, flying = flights[s.player] ~= nil, newbie = isNewbie(s), inCastle = inCastleMode(s), accountAgeDays = ageDays(s.player) }
 	end
 	local function victimCtx(vs, friend)
+		local doorLeft = (vs.lockUntil or 0) - os.clock() -- vague 1 (A2-E1) : porte fermée = aucun corbeau (lockUntil est en os.clock, converti en os.time)
 		return { userId = vs.player.UserId, level = vs.baseLevel or 1, playMinutes = vs.data.played / 60, newbie = isNewbie(vs), inCastle = inCastleMode(vs), graceUntil = vs.graceUntil or 0,
+			doorUntil = doorLeft > 0 and (os.time() + math.ceil(doorLeft)) or 0,
 			shieldUntil = vs.data.raven.sh, ravenCooldownUntil = vs.data.raven.cd, friendOfThief = friend == true, blockFriendRavens = vs.data.settings.blockFriendRavens == true, accountAgeDays = ageDays(vs.player) }
 	end
 	local function eggCtx(vs, i)
@@ -5216,6 +5222,9 @@ do
 				notify(vs.player, "🐦‍⬛ Le corbeau de " .. f.thiefName .. " est reparti.")
 			elseif reason == "newbie" then
 				notify(s.player, "🐣 Protection débutant : ton corbeau rentre. Jeton rendu.")
+			elseif reason == "door" then
+				notify(s.player, "🔒 " .. f.victimName .. " a fermé sa porte : ton corbeau rentre. Jeton rendu.")
+				notify(vs.player, "🔒 Ta porte fermée a arrêté le corbeau de " .. f.thiefName .. " !", "claim")
 			elseif reason == "shutdown" then
 				notify(s.player, "🐦‍⬛ Le serveur ferme : ton corbeau rentre. Jeton rendu.")
 			else
@@ -5242,7 +5251,7 @@ do
 		local t = os.time()
 		return { thiefHere = sessions[s.player] == s and not s.leaving, victimHere = sessions[vs.player] == vs and not vs.leaving, eggStill = still, eggLeft = still and (sl.ends - t) or 0,
 			chased = f.chased, shielded = vs.data.raven.sh > t, thiefFreeSlot = freeSlot(s) ~= nil, now = now, endsAt = f.endsAt,
-			inCastle = inCastleMode(s) or inCastleMode(vs), newbie = isNewbie(s) or isNewbie(vs) } -- château et protection débutant relus à chaque pas (lot 7b)
+			inCastle = inCastleMode(s) or inCastleMode(vs), newbie = isNewbie(s) or isNewbie(vs), doorClosed = (vs.lockUntil or 0) > os.clock() } -- château et protection débutant relus à chaque pas (lot 7b) ; vague 1 : porte
 	end
 
 	local function step()

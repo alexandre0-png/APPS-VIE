@@ -338,6 +338,40 @@ return function(env)
 	T.sw.carry = {}
 	RT.step(80)
 	check("Une fois pris, l'œuf de bienvenue ne revient plus", #T.welcomeParts(71002) == 0 and T.sw.welcome == "taken")
+
+	---------------------------------------------------------------- 4. Porte de base : elle arrête aussi le Corbeau (comportement = message)
+	suite("Vague 1 (4) : porte fermée = aucun vol, Corbeau compris (au départ et à l'arrivée) ; message et bouton cohérents")
+	T.Raven = luau.load(fs.readFile("roblox/src/ReplicatedStorage/Raven.lua"), { debugName = "Raven" })()
+	T.thief = { userId = 1, tokens = 1, level = 3, playMinutes = 999, freeSlot = true, dailyDone = 0, accountAgeDays = 999 }
+	T.victim = function(door)
+		return { userId = 2, level = 3, playMinutes = 999, newbie = false, inCastle = false, graceUntil = 0, shieldUntil = 0, ravenCooldownUntil = 0, accountAgeDays = 999, doorUntil = door }
+	end
+	T.egg = { tier = 2, incubating = true, eggShieldUntil = 0, endsAt = 1e9 }
+	T.okOpen = T.Raven.canLaunch(Config, T.thief, T.victim(0), T.egg, 1000)
+	T.okShut, T.whyShut = T.Raven.canLaunch(Config, T.thief, T.victim(1010), T.egg, 1000)
+	T.okAfter = T.Raven.canLaunch(Config, T.thief, T.victim(1010), T.egg, 1010)
+	check("Raven.canLaunch : porte ouverte -> autorisé ; porte fermée -> « doorClosed » ; à sa réouverture -> autorisé", T.okOpen == true and T.okShut == false and T.whyShut == "doorClosed" and T.okAfter == true)
+	T.w = { thiefHere = true, victimHere = true, eggStill = true, eggLeft = 100, chased = false, shielded = false, thiefFreeSlot = true, now = 5, endsAt = 10, doorClosed = true }
+	T.d1 = T.Raven.settle(T.w)
+	T.w.now = 10
+	T.d2, T.r2 = T.Raven.settle(T.w)
+	T.w.doorClosed = false
+	T.d3 = T.Raven.settle(T.w)
+	check("Raven.settle : porte fermée pendant le vol -> le corbeau rentre à l'arrivée (« aborted », « door ») ; porte ouverte -> succès", T.d1 == "pending" and T.d2 == "aborted" and T.r2 == "door" and T.d3 == "success")
+	check("Serveur : victimCtx et worldOf lisent la porte (lockUntil) ; message d'échec « door » pour les deux joueurs ; texte du Corbeau « doorClosed »",
+		T.main:find("doorUntil = doorLeft > 0", 1, true) ~= nil and T.main:find("doorClosed = (vs.lockUntil or 0) > os.clock()", 1, true) ~= nil and T.main:find('reason == "door"', 1, true) ~= nil and T.main:find("doorClosed = \"🔒", 1, true) ~= nil)
+	T.client = T.src("StarterPlayerScripts/Client.client.lua")
+	check("Client : bouton de porte à 3 états lisibles (FERMÉE / recharge / Fermer), masqué sous protection débutant, le bouton PvP prend sa place",
+		T.client:find("Porte FERMÉE", 1, true) ~= nil and T.client:find("doorBtn.Visible = not newbie", 1, true) ~= nil and T.client:find("newbieBtn.Position = UDim2.fromOffset(0, newbie and 0 or 42)", 1, true) ~= nil)
+	T.s.data.newbieOff = true
+	T.s.data.played = 1e6
+	T.s.lockUntil, T.s.lockReadyAt = 0, 0
+	T.f0 = #RT.fired + 1
+	T.act(T.p, "lockDoor")
+	T.closedMsg = T.notified(T.p, "ni par corbeau", T.f0) or T.notified(T.p, "Protection débutant", T.f0)
+	T.f0 = #RT.fired + 1
+	T.act(T.p, "lockDoor")
+	check("« Fermer la porte » (vrai Main) : message « aucun vol possible, ni à pied ni par corbeau » ; second appui : « déjà fermée » (plus de silence)" .. T.errs(), T.closedMsg and (T.notified(T.p, "déjà fermée", T.f0) or T.notified(T.p, "Protection débutant", T.f0)))
 	T.env = { RT = RT, T = T }
 	env.vague1 = T
 end
