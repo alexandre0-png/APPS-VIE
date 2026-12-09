@@ -1,0 +1,94 @@
+{
+ "pet_mouton": {
+  "id": "116452629680348",
+  "state": "Approved"
+ },
+ "base_level1": {
+  "id": "121394691159850",
+  "state": "Approved"
+ },
+ "base_level8": {
+  "id": "111442716786087",
+  "state": "Approved"
+ },
+ "house_l2": {
+  "id": "96615966916677",
+  "state": "Approved"
+ },
+ "house_l3": {
+  "id": "129684217087261",
+  "state": "Approved"
+ },
+ "house_l4": {
+  "id": "132124306238744",
+  "state": "Approved"
+ },
+ "house_l5": {
+  "id": "95545169266548",
+  "state": "Approved"
+ },
+ "house_l6": {
+  "id": "86818728093484",
+  "state": "Approved"
+ },
+ "house_l7": {
+  "id": "76468178756182",
+  "state": "Approved"
+ },
+ "egg_crate": {
+  "id": "126488117770093",
+  "state": "Approved"
+ },
+ "egg_display": {
+  "id": "97319750681430",
+  "state": "Approved"
+ },
+ "egg_shop": {
+  "id": "107263083590167",
+  "state": "Approved"
+ },
+ "hub_kiosk": {
+  "id": "70980048007785",
+  "state": "Approved"
+ },
+ "price_sign": {
+  "id": "102383457496281",
+  "state": "Approved"
+ },
+ "stall_5AAAF0": {
+  "id": "107959240680372",
+  "state": "Approved"
+ },
+ "stall_E65050": {
+  "id": "114200926405547",
+  "state": "Approved"
+ },
+ "stall_FFBE3C": {
+  "id": "114829168110707",
+  "state": "Approved"
+ },
+ "tree_birch": {
+  "id": "115548731050430",
+  "state": "Approved"
+ },
+ "tree_oak_a": {
+  "id": "97098329431975",
+  "state": "Approved"
+ },
+ "tree_oak_b": {
+  "id": "92036707123052",
+  "state": "Approved"
+ },
+ "tree_pine": {
+  "id": "111801206523875",
+  "state": "Approved"
+ },
+ "tree_round": {
+  "id": "130645483422314",
+  "state": "Approved"
+ },
+ "tree_sakura": {
+  "id": "99616163973251",
+  "state": "Approved"
+ }
+}

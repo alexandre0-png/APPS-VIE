@@ -1015,7 +1015,7 @@ end
 function Decor.build(parent, G, config, deps)
 	deps = deps or {}
 	local env = mergeEnv(deps.env)
-	local handle = { parent = parent, geo = G, config = config, deps = deps, env = env, items = {}, hidden = {}, byFamily = {}, lines = {}, used = 0, fallbackUsed = 0, loaded = 0 }
+	local handle = { parent = parent, geo = G, config = config, deps = deps, env = env, items = {}, hidden = {}, byFamily = {}, lines = {}, used = 0, fallbackUsed = 0, loaded = 0, colliders = {} }
 	local ok, err = pcall(function()
 		local data = loadData(deps)
 		handle.data = data
@@ -1084,6 +1084,9 @@ function Decor.build(parent, G, config, deps)
 			local placed, count = assets.place(clone, x, z, rot, height, folder, length, y)
 			if not placed then
 				return nil
+			end
+			if deps.collide then -- VAGUE 1 : collider invisible (tronc, rocher, puits, étal) ; compteurs propres à cette construction
+				pcall(deps.collide, famName, clone, x, z, y, rot, folder, handle.colliders)
 			end
 			if label and env.label then
 				env.label(clone, label)

@@ -411,20 +411,42 @@ local function customPet(petIdx, size)
 		if not fitted then
 			error(why)
 		end
-		local first = nil
+		local parts = {}
 		for _, d in ipairs(clone:GetDescendants()) do
 			if d:IsA("BasePart") then
 				d.Anchored = true
 				d.CanCollide = false
-				first = first or d
+				parts[#parts + 1] = d
 			end
 		end
-		if not first then
+		if #parts == 0 then
 			error("aucune part")
 		end
-		clone.PrimaryPart = clone.PrimaryPart or first
+		-- VAGUE 1 : orientation et pivot NORMALISÉS (avant : repère de la première pièce venue, pet couché ou « qui regarde le sol » si cette
+		-- pièce portait la rotation de l'import, posé à height / 2 en supposant un pivot au centre). Repère du pivot = axes du monde (modèle
+		-- livré face -Z, debout), corrigé par Config.petOrient[espèce] pour les exceptions ; pivot au BAS de la boîte englobante : l'appelant
+		-- pose donc le pet au contact du socle (levage 0).
+		clone.PrimaryPart = nil
+		local box0 = clone:GetBoundingBox()
+		clone.WorldPivot = CFrame.new(box0.Position)
+		local pitch, yaw, roll = AssetsMod.petOrientation(Config.petOrient, petIdx)
+		if pitch ~= 0 or yaw ~= 0 or roll ~= 0 then
+			clone:PivotTo(CFrame.new(box0.Position) * CFrame.Angles(pitch, yaw, roll):Inverse()) -- redresse le modèle : museau vers -Z
+			clone.WorldPivot = CFrame.new(clone:GetPivot().Position)
+		end
+		local box, ext = clone:GetBoundingBox()
+		local bottom = CFrame.new(box.Position.X, box.Position.Y - ext.Y / 2, box.Position.Z)
+		local info = {}
+		for i, d in ipairs(parts) do
+			info[i] = { name = d.Name, volume = d.Size.X * d.Size.Y * d.Size.Z }
+		end
+		local prim = parts[AssetsMod.primaryIndex(info)] -- plus grosse pièce hors yeux / nez : porte l'étiquette et le pivot
+		clone.PrimaryPart = prim
+		prim.PivotOffset = prim.CFrame:ToObjectSpace(bottom)
+		clone:SetAttribute("PivotBase", true)
+		clone:SetAttribute("Height", ext.Y)
 		clone.Name = "Pet"
-		return height / 2, height + 1.2
+		return 0, (box.Position.Y + ext.Y / 2 - prim.Position.Y) + 1.2
 	end)
 	if not ok then
 		pcall(function()
@@ -452,6 +474,60 @@ local function evolveLook(model, f, lift, labelY)
 	return lift * k, labelY * k
 end
 
+-- Particules de mutation (pet procédural ET modèle Blender) : étincelles de la couleur de la mutation, arc-en-ciel en dégradé.
+local function mutationParticles(parent, mut, R)
+	if not (mut.color or mut.rainbow) or not parent then
+		return
+	end
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = SPARK
+	e.Rate = 8
+	e.Lifetime = NumberRange.new(1, 2)
+	e.Speed = NumberRange.new(1, 3)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.LightEmission = 1
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5 * R), NumberSequenceKeypoint.new(1, 0) })
+	if mut.rainbow then
+		e.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 60, 60)),
+			ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 240, 60)),
+			ColorSequenceKeypoint.new(0.66, Color3.fromRGB(60, 255, 120)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 120, 255)),
+		})
+	else
+		e.Color = ColorSequence.new(mut.color)
+	end
+	e.Parent = parent
+end
+
+-- VAGUE 1 : la mutation (Doré, Néon, Arc-en-ciel...) s'applique AUSSI aux modèles Blender (avant : retour avant la teinte, « le mouton doré n'est
+-- pas doré »). Teinte des pièces du corps choisies par Assets.mutationTargets (ni yeux, nez, bec, dents, sabots, ni accents sombres), reflet
+-- léger, particules sur la pièce principale. Aucune Part ajoutée. Retourne le nombre de pièces teintées.
+function Builder.mutateModel(model, mut)
+	if not (mut and (mut.color or mut.rainbow)) then
+		return 0
+	end
+	local n = 0
+	pcall(function()
+		local parts, info = {}, {}
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") then
+				parts[#parts + 1] = d
+				info[#info + 1] = { name = d.Name, color = d.Color }
+			end
+		end
+		local col = mut.color or Color3.fromRGB(255, 120, 220)
+		for _, i in ipairs(AssetsMod.mutationTargets(info)) do
+			parts[i].Color = col
+			parts[i].Reflectance = 0.15
+			n = n + 1
+		end
+		mutationParticles(model.PrimaryPart, mut, 1)
+		model:SetAttribute("Mutated", n)
+	end)
+	return n
+end
+
 function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	local def = Config.PETS[petIdx]
 	local size = Config.SIZES[sizeIdx]
@@ -459,6 +535,7 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	local custom, customLift, customLabel = customPet(petIdx, size)
 	if custom then
 		custom:SetAttribute("Tier", def.tier)
+		Builder.mutateModel(custom, mut)
 		customLift, customLabel = evolveLook(custom, form, customLift, customLabel) -- idée 2 : forme 2
 		return custom, customLift, customLabel
 	end
@@ -604,27 +681,7 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	coin.Parent = body
 
 	-- mutation : particules
-	if mut.color or mut.rainbow then
-		local e = Instance.new("ParticleEmitter")
-		e.Texture = SPARK
-		e.Rate = 8
-		e.Lifetime = NumberRange.new(1, 2)
-		e.Speed = NumberRange.new(1, 3)
-		e.SpreadAngle = Vector2.new(180, 180)
-		e.LightEmission = 1
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5 * R), NumberSequenceKeypoint.new(1, 0) })
-		if mut.rainbow then
-			e.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 60, 60)),
-				ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 240, 60)),
-				ColorSequenceKeypoint.new(0.66, Color3.fromRGB(60, 255, 120)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 120, 255)),
-			})
-		else
-			e.Color = ColorSequence.new(mut.color)
-		end
-		e.Parent = body
-	end
+	mutationParticles(body, mut, R)
 
 	-- étiquette
 	model:SetAttribute("Height", lift)
@@ -894,6 +951,46 @@ function Builder.dressCastle(assets)
 	return n
 end
 
+-- VAGUE 1 : contrôle serveur de sécurité après la pose : toute étiquette (BillboardGui), tout drapeau ou panneau des voyages rapides, de l'arène,
+-- des territoires et du décor dont la hauteur MONDIALE est sous le sol local + 1 est relevé au-dessus du sol (MapGeo.raiseAbove, pur et testé).
+-- Étiquette : adornee.Position.Y + StudsOffsetWorldSpace.Y ; pièce : haut de la pièce. Retourne le nombre de corrections (journalisées).
+Builder.SAFETY_NAMES = { TravelPad = true, TravelArch = true, ArenaSign = true, Sign = true, Flag = true, DifficultySign = true, DifficultyBoard = true, KeepFlag = true, DecorFlag = true }
+function Builder.groundSafety(root)
+	local fixed = 0
+	pcall(function()
+		local G = MapGeoMod.new(Config)
+		for _, d in ipairs(root:GetDescendants()) do
+			if d:IsA("BillboardGui") then
+				local a = d.Adornee or d.Parent
+				if a and a:IsA("BasePart") then
+					local off = d.StudsOffsetWorldSpace
+					local y = a.Position.Y + off.Y
+					local ny, dy = MapGeoMod.raiseAbove(y, G.groundY(a.Position.X, a.Position.Z), 1)
+					if dy > 0 then
+						d.StudsOffsetWorldSpace = Vector3.new(off.X, ny - a.Position.Y, off.Z)
+						fixed = fixed + 1
+					end
+				end
+			elseif d:IsA("BasePart") and Builder.SAFETY_NAMES[d.Name] then
+				local top = d.Position.Y + d.Size.Y / 2
+				if d.Name == "TravelPad" then
+					top = d.Position.Y + 0.15 -- cylindre couché : épaisseur 0,3
+				end
+				local gy = G.groundY(d.Position.X, d.Position.Z)
+				local _, dy = MapGeoMod.raiseAbove(top, gy, d.Name == "TravelPad" and 0.3 or 1)
+				if dy > 0 then
+					d.CFrame = d.CFrame + Vector3.new(0, dy, 0)
+					fixed = fixed + 1
+				end
+			end
+		end
+	end)
+	if fixed > 0 then
+		print("[Builder] contrôle du sol : " .. fixed .. " étiquette(s) / panneau(x) relevé(s) au-dessus du sol")
+	end
+	return fixed
+end
+
 -- Habille l'arène : place pavée sous le monument (ground.plaza), bancs et lampadaires autour, moulin (pales animées) et enclos dans le domaine 1.
 -- Budget `arenaBudgetParts` (pire cas) ; chaque modèle est facultatif (repli : rien n'est posé, la carte reste procédurale). Retourne le nombre posé.
 local millVis = nil
@@ -948,6 +1045,7 @@ function Builder.dressArena(assets)
 			end
 		end
 		put("props", "pen", cx + 30, Config.rivalHeight(1), cz + 4, 16, nil, 0, "ArenaPen")
+		Builder.groundSafety(world)
 	end)
 	return n
 end
@@ -1063,6 +1161,7 @@ function Builder.dressTextures(assets)
 				for _, p in ipairs(parts) do
 					for _, t in ipairs(def.targets) do
 						if (t.name and p.Name == t.name) or (t.prefix and p.Name:sub(1, #t.prefix) == t.prefix) then
+							local isCyl = p:IsA("Part") and p.Shape == Enum.PartType.Cylinder
 							for _, face in ipairs(t.faces) do
 								if count >= cfg.textureMaxCount then
 									return
@@ -1070,7 +1169,7 @@ function Builder.dressTextures(assets)
 								local tx = Instance.new("Texture")
 								tx.Name = "Tile_" .. key
 								tx.Texture = url
-								tx.Face = Enum.NormalId[face]
+								tx.Face = Enum.NormalId[AssetsMod.textureFace(isCyl, face)] -- VAGUE 1 : face plate des cylindres (lacs, fontaine, coudes)
 								tx.StudsPerTileU = def.tile
 								tx.StudsPerTileV = def.tile
 								tx.Transparency = def.transparency or 0
@@ -1200,6 +1299,22 @@ local function levelDef(level)
 end
 
 -- Maison procédurale de repli (niveaux 2 à 8) : murs, toit, porte, fenêtres, cheminée, perron ; ~14 à 30 Parts selon le niveau. Posée à l'arrière.
+-- VAGUE 1 : pièces SOLIDES de la maison procédurale (et de l'enclos du niveau 1) ; le reste (porte, fenêtres, lampes, lueur) est décoratif.
+Builder.HOUSE_SOLID = { HouseSocle = true, HouseWall = true, HouseRoof = true, HouseRoofLow = true, HouseChimney = true, HouseGarage = true, HouseStep = true, HouseTerrace = true, Rail = true, Post = true }
+-- Murs invisibles d'une maison Blender (boîte englobante posée sx, sy, sz, centrée en 0 dans son repère) : fond et deux côtés, épaisseur 1, avant
+-- (-Z) ouvert. Retourne { { x, z, sx, sy, sz }, ... } (positions relatives au centre). Pur, testé.
+function Builder.houseColliders(sx, sy, sz)
+	if type(sx) ~= "number" or type(sy) ~= "number" or type(sz) ~= "number" or sx <= 2 or sy <= 0 or sz <= 2 then
+		return {}
+	end
+	local h = math.min(sy, 10)
+	return {
+		{ x = 0, z = sz / 2 - 0.5, sx = sx, sy = h, sz = 1 },
+		{ x = -sx / 2 + 0.5, z = 0, sx = 1, sy = h, sz = sz },
+		{ x = sx / 2 - 0.5, z = 0, sx = 1, sy = h, sz = sz },
+	}
+end
+
 local function proceduralHouse(level, box, backZ)
 	local size = levelDef(level).size
 	local golden = level >= 8
@@ -1283,7 +1398,8 @@ function Builder.baseUpgrade(plot, level, opts)
 		end
 		local function box(name, x, y, z, sx, sy, sz, color, material, rot)
 			made += 1
-			return part({ Name = name, Size = Vector3.new(sx, sy, sz), CFrame = cf0 * CFrame.new(x, y, z) * CFrame.Angles(0, rot or 0, 0), Color = color, Material = material or Enum.Material.WoodPlanks, CanCollide = false }, folder)
+			-- VAGUE 1 : les volumes porteurs de la maison de repli sont SOLIDES (on les traversait) ; portes, fenêtres, lampes restent décoratives
+			return part({ Name = name, Size = Vector3.new(sx, sy, sz), CFrame = cf0 * CFrame.new(x, y, z) * CFrame.Angles(0, rot or 0, 0), Color = color, Material = material or Enum.Material.WoodPlanks, CanCollide = Builder.HOUSE_SOLID[name] == true }, folder)
 		end
 		-- modèle Blender : niveau 1 et 8 = base.levelN (emprise centrée, entrée -Z) ; niveaux 2 à 7 = house.lN (bâtiment à l'arrière, devant -Z)
 		local placed = false
@@ -1324,6 +1440,14 @@ function Builder.baseUpgrade(plot, level, opts)
 					end
 					clone.Name = "BaseModel"
 					clone.Parent = folder
+					if isHouse then
+						-- VAGUE 1 : maison Blender : murs invisibles et SOLIDES au fond et sur les côtés (l'avant reste ouvert : on entre voir le décor
+						-- intérieur de HouseDecor) ; 3 Parts, hauteur bornée à 10
+						for _, w in ipairs(Builder.houseColliders(size2.X, size2.Y, size2.Z)) do
+							made += 1
+							part({ Name = "HouseCollider", Size = Vector3.new(w.sx, w.sy, w.sz), CFrame = cf0 * CFrame.new(cx + w.x, 1 + w.sy / 2, cz + w.z), Transparency = 1, CanCollide = true, CanQuery = false, CanTouch = false, CastShadow = false }, folder)
+						end
+					end
 				end)
 				if ok then
 					made += Config.Assets.modelsMaxParts[(isHouse and "house.l" or "base.level") .. level] or 80
@@ -1560,6 +1684,7 @@ function Builder.dressPaths(assets)
 			return st and st.ok and st.parts or 0
 		end
 		local PL = Config.Map2.plaza
+		local Gp = MapGeoMod.new(Config)
 		for _, path in ipairs(Config.Map2.paths) do
 			local poly = path.pts
 			local plan = PlacementMod.pathTiles(poly, A.pathTile, A.pathWind)
@@ -1571,6 +1696,11 @@ function Builder.dressPaths(assets)
 					key, c = "path_straight", cost("path_straight")
 				end
 				local onPlaza = math.sqrt((t.x - PL.x) ^ 2 + (t.z - PL.z) ^ 2) < PL.r -- la place est déjà pavée
+				for bi = 1, #Gp.bases do -- VAGUE 1 : aucune tuile sous la plateforme d'une base (Parts gaspillées, invisibles)
+					if Gp.distToBase(bi, t.x, t.z, Config.Map2.basePlatform / 2) <= 0 then
+						onPlaza = true
+					end
+				end
 				if not onPlaza and not (P.blocked(t.x, t.z, 2, { allowDomain = true, allowPlateau = true }) == "eau") then
 					wanted = wanted + 1
 					if c > 0 and used + c <= A.pathBudgetParts then
@@ -1593,7 +1723,9 @@ function Builder.dressPaths(assets)
 			if placedHere > 0 and placedHere == wanted then -- tout le tracé est habillé : les dalles procédurales de ce chemin sont retirées
 				Builder.blenderPaths[path.name] = true -- lot graphismes : pas de dalles de variation sur un chemin dont les pavés sont remplacés
 				for _, d in ipairs(world:GetDescendants()) do
-					if (d.Name == "PathStone" or d.Name == "PathJoint" or d.Name == "DirtPath") and d:IsA("BasePart") then
+					-- VAGUE 1 : seulement les dalles de CE chemin (attribut Path posé par Scenery.paths) : un chemin voisin qui croise ou longe celui-ci
+				-- garde les siennes (avant : trous aux croisements, comme en (0, -140))
+				if (d.Name == "PathStone" or d.Name == "PathJoint" or d.Name == "DirtPath") and d:IsA("BasePart") and d:GetAttribute("Path") == path.name then
 						for k = 1, #poly - 1 do
 							if PlacementMod.distToSegment(d.Position.X, d.Position.Z, poly[k][1], poly[k][2], poly[k + 1][1], poly[k + 1][2]) < A.pathWind + 6 then
 								d:Destroy()
@@ -1693,7 +1825,14 @@ function Builder.dressDecor(assets)
 			local SD = require(Shared:WaitForChild("SellersData"))
 			occupied = SD.footprints(SD.layout(Config.Map2, require(Shared:WaitForChild("KioskData")), { decor = require(Shared:WaitForChild("DecorData")) }))
 		end)
-		decorHandle = DecorMod.build(world, MapGeoMod.new(Config), Config, { assets = assets, placement = PlacementMod.new(Config), root = world, warn = warn, occupied = occupied })
+		-- VAGUE 1 : colliders invisibles des arbres, rochers, puits et étals du décor (dans le dossier du décor : nettoyés avec lui ; compteurs remis
+		-- à zéro à chaque construction par Decor, handle.colliders)
+		local function collide(famName, clone, x, z, gy, rot, folder, counts)
+			return AssetsMod.addCollider(famName, clone, x, z, gy, rot, folder, counts, Builder.colliderCounts) -- plafond commun avec dressWorld
+		end
+		decorHandle = DecorMod.build(world, MapGeoMod.new(Config), Config, { assets = assets, placement = PlacementMod.new(Config), root = world, warn = warn, occupied = occupied, collide = collide })
+		Builder.decorColliderCounts = decorHandle.colliders
+		Builder.groundSafety(world) -- VAGUE 1 : étiquettes du décor (panneaux des chemins, arène) jamais sous le sol
 		for _, l in ipairs(decorHandle.lines or {}) do
 			print(l)
 		end
@@ -2450,8 +2589,9 @@ function Builder.build()
 		end
 		for ni, np in ipairs(t.nests or {}) do
 			local nx, nz = np[1], np[2]
-			local mound = part({ Name = "Nest", Size = Vector3.new(0.7, 6, 6), CFrame = CFrame.new(nx, 1, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(120, 84, 56), Material = Enum.Material.Wood, CanCollide = false }, folder)
-			part({ Name = "NestStraw", Size = Vector3.new(0.3, 4.4, 4.4), CFrame = CFrame.new(nx, 1.32, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(226, 196, 120), Material = Enum.Material.Fabric, CanCollide = false }, folder)
+			-- VAGUE 1 : tertre POSÉ sur l'herbe (centre 0,35, épaisseur 0,7 : bas à 0 ; avant il flottait de 0,65), paille dessus (0,72)
+			local mound = part({ Name = "Nest", Size = Vector3.new(0.7, 6, 6), CFrame = CFrame.new(nx, 0.35, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(120, 84, 56), Material = Enum.Material.Wood, CanCollide = false }, folder)
+			part({ Name = "NestStraw", Size = Vector3.new(0.3, 4.4, 4.4), CFrame = CFrame.new(nx, 0.72, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(226, 196, 120), Material = Enum.Material.Fabric, CanCollide = false }, folder)
 			Scenery.marker(sceneryHelpers, Vector3.new(nx, 0.5 + ni * 0.06, nz), folder, "✋", 8) -- hauteurs distinctes : nids proches (enclos sauvage) sans z-fighting
 			sceneryParts += 1
 			result.nests[#result.nests + 1] = { rival = nestRival, terr = t.key, weights = (not riv) and t.data.weights or nil, pos = Vector3.new(nx, 3.2 + y0, nz), mound = mound, folder = folder, egg = nil, rt = math.random() * 6 }
@@ -2587,6 +2727,8 @@ function Builder.build()
 			part({ Name = "LampPost", Size = Vector3.new(0.9, 7, 0.9), CFrame = cf * CFrame.new(c[1], 4.5, c[2]), Color = Color3.fromRGB(50, 52, 60), Material = Enum.Material.Metal }, model)
 			ball({ Name = "Lamp", Size = Vector3.new(1.8, 1.8, 1.8), CFrame = cf * CFrame.new(c[1], 8.4, c[2]), Color = Color3.fromRGB(255, 235, 170), Material = Enum.Material.Neon }, model)
 		end
+		-- VAGUE 1 : marche d'accès devant la plateforme (ressaut de 1 stud coupé en deux demi-marches), dans l'axe du spawn et des routes
+		part({ Name = "BaseStep", Size = Vector3.new(16, 0.5, 2.4), CFrame = cf * CFrame.new(0, 0.25, -half - 1.2), Color = Color3.fromRGB(62, 112, 88):Lerp(pc, 0.15), Material = Enum.Material.Concrete }, model)
 		local glow = Instance.new("PointLight")
 		glow.Color = Color3.fromRGB(255, 235, 190)
 		glow.Range = 45
@@ -2677,13 +2819,14 @@ function Builder.build()
 		folder.Name = "FastTravel"
 		folder.Parent = world
 		local function pad(x, z, dest, label, color, arch)
-			local p = part({ Name = "TravelPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 7, 7), CFrame = CFrame.new(x, 0.55, z) * CFrame.Angles(0, 0, math.pi / 2), Color = color, Material = Enum.Material.SmoothPlastic, Transparency = 0.25, CanCollide = false }, folder)
-			part({ Name = "TravelRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 8.4, 8.4), CFrame = CFrame.new(x, 0.52, z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 255, 255), Material = Enum.Material.SmoothPlastic, Transparency = 0.5, CanCollide = false }, folder)
+			local gy = G.groundY(x, z) -- VAGUE 1 : posé sur le sol LOCAL (colline, plateau), plus à une hauteur fixe
+			local p = part({ Name = "TravelPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 7, 7), CFrame = CFrame.new(x, gy + 0.55, z) * CFrame.Angles(0, 0, math.pi / 2), Color = color, Material = Enum.Material.SmoothPlastic, Transparency = 0.25, CanCollide = false }, folder)
+			part({ Name = "TravelRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 8.4, 8.4), CFrame = CFrame.new(x, gy + 0.52, z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 255, 255), Material = Enum.Material.SmoothPlastic, Transparency = 0.5, CanCollide = false }, folder)
 			if arch then -- arche : deux piliers et un linteau (on passe dessous)
 				for _, sx in ipairs({ -4, 4 }) do
-					part({ Name = "TravelArch", Size = Vector3.new(1, 9, 1), Position = Vector3.new(x + sx, 4.5, z), Color = color:Lerp(Color3.fromRGB(80, 70, 60), 0.4), Material = Enum.Material.Slate }, folder)
+					part({ Name = "TravelArch", Size = Vector3.new(1, 9, 1), Position = Vector3.new(x + sx, gy + 4.5, z), Color = color:Lerp(Color3.fromRGB(80, 70, 60), 0.4), Material = Enum.Material.Slate }, folder)
 				end
-				part({ Name = "TravelArch", Size = Vector3.new(9.6, 1.2, 1.2), Position = Vector3.new(x, 9.4, z), Color = color, Material = Enum.Material.Neon, CanCollide = false }, folder)
+				part({ Name = "TravelArch", Size = Vector3.new(9.6, 1.2, 1.2), Position = Vector3.new(x, gy + 9.4, z), Color = color, Material = Enum.Material.Neon, CanCollide = false }, folder)
 			end
 			sign(p, label, color:Lerp(Color3.new(1, 1, 1), 0.4), arch and 11 or 4.5, 190)
 			local pr = Instance.new("ProximityPrompt")
@@ -2695,7 +2838,7 @@ function Builder.build()
 			pr:SetAttribute("Dest", dest)
 			pr.Parent = p
 			CollectionService:AddTag(pr, "FastTravel")
-			result.fastTravel[#result.fastTravel + 1] = { prompt = pr, dest = dest, pos = Vector3.new(x, 0.3, z) }
+			result.fastTravel[#result.fastTravel + 1] = { prompt = pr, dest = dest, pos = Vector3.new(x, gy + 0.3, z) }
 		end
 		local cols = { Color3.fromRGB(255, 130, 90), Color3.fromRGB(170, 120, 230), Color3.fromRGB(110, 200, 120), Color3.fromRGB(90, 190, 255) }
 		for k, pt in ipairs(G.portals) do
@@ -2776,6 +2919,7 @@ function Builder.build()
 		local s = result.treadmill.size
 		return math.abs(rel.X) <= s.X / 2 and math.abs(rel.Z) <= s.Z / 2 and rel.Y > 0 and rel.Y < 8
 	end
+	result.groundFixes = Builder.groundSafety(world) -- VAGUE 1 : aucune étiquette ni aucun panneau sous le sol
 
 	return result
 end
@@ -2950,6 +3094,11 @@ function Builder.dressWorld(assets)
 		local folder = Instance.new("Folder")
 		folder.Name = "BlenderProps"
 		folder.Parent = world
+		-- VAGUE 1 : colliders invisibles (tronc des arbres, rochers, cabanes) dans un dossier à part : les budgets de Parts du décor restent inchangés
+		local colliders = Instance.new("Folder")
+		colliders.Name = "PropColliders"
+		colliders.Parent = world
+		Builder.colliderCounts = {}
 		-- Pose PLANIFIÉE (Placement) : grille, empreintes sans recouvrement, rien dans l'eau ni sur un chemin, cabanes face à leur domaine, barrières
 		-- alignées, ponts centrés sur leurs rivières et plus longs qu'elles.
 		local plan = PlacementMod.new(Config).plan()
@@ -3016,6 +3165,7 @@ function Builder.dressWorld(assets)
 			if okPlace then
 				total = total + count
 				placed = placed + 1
+				AssetsMod.addCollider(key, clone, x, z, gy or 0, rot, colliders, Builder.colliderCounts, Builder.decorColliderCounts)
 			end
 		end
 		for _, it in ipairs(plan.items) do
@@ -3028,9 +3178,15 @@ function Builder.dressWorld(assets)
 	return ok and total or 0, placed
 end
 
+Builder.FOLLOW_LIFT = 0.8 -- VAGUE 1 : le client place le pivot d'un suiveur à racine - 2,2 (~0,8 au-dessus du sol) : le bas d'un modèle Blender y touche le sol
 function Builder.follower(petIdx, sizeIdx, mutIdx, form)
 	local model = Builder.pet(petIdx, sizeIdx, mutIdx, form) -- idée 2 : forme 2 (agrandie de visualScale avant la réduction à 0,45)
 	model:ScaleTo(0.45)
+	if model:GetAttribute("PivotBase") and model.PrimaryPart then
+		pcall(function()
+			model.PrimaryPart.PivotOffset = model.PrimaryPart.PivotOffset * CFrame.new(0, Builder.FOLLOW_LIFT, 0)
+		end)
+	end
 	model:SetAttribute("Seed", petIdx * 31 + sizeIdx * 7 + mutIdx)
 	return model
 end

@@ -232,9 +232,14 @@ end
 -- REFONTE (lot 2). Hauteurs des dessus (jamais deux surfaces coplanaires qui se recouvrent, écart >= 0,06) : chemins de terre 0,04 / 0,10 (coudes 0,16),
 -- disques des territoires 0,22, routes pavées 0,28 / 0,34 (coudes 0,40), bord de la place 0,46, place 0,52, place du Grand Œuf 0,58, rives des lacs 0,16,
 -- rivière du Nord et ruisseau des Saules 0,64 / 0,70 (coudes 0,76), ruisseau du Moulin 0,88, lacs 0,94, douve 1,00, pontons 1,10, fontaine 1,30.
--- Une Part d'eau par segment (deux hauteurs alternées, disque aux sommets : jamais deux faces coplanaires), mur invisible le long
--- de la rivière du Nord SAUF aux ponts (G.riverWalls), pile sous le pont du château (on ne passe pas dessous), planches des ponts de bois.
+-- Une Part d'eau par segment (deux hauteurs alternées, disque aux sommets : jamais deux faces coplanaires), pile sous le pont du château (on ne
+-- passe pas dessous), planches des ponts de bois. VAGUE 1 : plus de mur invisible sur la rivière du Nord (G.riverWalls est vide sauf si
+-- Map2.riverWall = true) ; garde-corps solides sur tous les ponts.
 local WATER = Color3.fromRGB(60, 150, 220)
+Scenery.RAIL_H = 3.2 -- VAGUE 1 : hauteur des garde-corps des ponts (solides)
+-- VAGUE 1 (eau, niveau 1 : 0 Part de plus) : plaques d'eau en verre translucide avec un léger reflet ; elles restent SANS collision (on entre et on
+-- sort de l'eau à pied, aucun mur invisible) ; la texture d'eau se pose sur la face plate des cylindres (voir Builder.dressTextures).
+Scenery.WATER_REFLECT = 0.12
 
 local function flatSeg(h, props, parent, ax, az, bx, bz, width, y, thick)
 	local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
@@ -251,10 +256,10 @@ function Scenery.rivers(h, parent, cfg, G)
 		local pts = rv.pts
 		for k = 1, #pts - 1 do
 			local segTop = ri == 2 and 0.88 or ((k % 2 == 1) and 0.64 or 0.70)
-			flatSeg(h, { Name = rv.name, Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, CanCollide = false, CanQuery = false }, parent, pts[k][1], pts[k][2], pts[k + 1][1], pts[k + 1][2], rv.width, segTop - 0.15)
+			flatSeg(h, { Name = rv.name, Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent, pts[k][1], pts[k][2], pts[k + 1][1], pts[k + 1][2], rv.width, segTop - 0.15)
 			n += 1
 			if k > 1 then
-				cyl(h, { Name = rv.name, Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, CanCollide = false, CanQuery = false }, parent, rv.width, 0.3, Vector3.new(pts[k][1], 0.76 - 0.15, pts[k][2]))
+				cyl(h, { Name = rv.name, Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent, rv.width, 0.3, Vector3.new(pts[k][1], 0.76 - 0.15, pts[k][2]))
 				n += 1
 			end
 		end
@@ -286,9 +291,10 @@ function Scenery.rivers(h, parent, cfg, G)
 			local mid = Vector3.new(b.x, H / 2 - 0.4, b.z)
 			local len = math.sqrt(b.len * b.len + H * H)
 			h.part({ Name = "CastleBridge", Size = Vector3.new(b.w, 1, len + 0.6), CFrame = CFrame.lookAt(mid, Vector3.new(bx, H - 0.4, bz)), Color = rgb(150, 146, 140), Material = Enum.Material.Slate }, parent)
+			-- VAGUE 1 : garde-corps pleins de 3,2 de haut (au-dessus d'un saut de personnage depuis le tablier) et solides : on ne tombe plus du pont
 			for _, side in ipairs({ -1, 1 }) do
 				local ox, oz = dz * side * (b.w / 2 - 0.4), dx * side * (b.w / 2 - 0.4)
-				h.part({ Name = "CastleBridgeRail", Size = Vector3.new(0.8, 1.6, len), CFrame = CFrame.lookAt(mid + Vector3.new(ox, 1.2, oz), Vector3.new(bx + ox, H + 0.8, bz + oz)), Color = rgb(120, 116, 112), Material = Enum.Material.Slate }, parent)
+				h.part({ Name = "CastleBridgeRail", Size = Vector3.new(0.8, Scenery.RAIL_H, len), CFrame = CFrame.lookAt(mid + Vector3.new(ox, 0.4 + Scenery.RAIL_H / 2, oz), Vector3.new(bx + ox, H - 0.4 + 0.4 + Scenery.RAIL_H / 2, bz + oz)), Color = rgb(120, 116, 112), Material = Enum.Material.Slate, CanCollide = true }, parent)
 			end
 			local rx, rz = b.cross.x, b.cross.z
 			local tY = (az - rz) / b.len * H -- hauteur du tablier au-dessus de la rivière
@@ -304,9 +310,13 @@ function Scenery.rivers(h, parent, cfg, G)
 				h.part({ Name = "BridgePlank", Size = ns and Vector3.new(b.w, 0.45, step + 0.1) or Vector3.new(step + 0.1, 0.45, b.w), Position = Vector3.new(b.x + dx * off, py, b.z + dz * off), Color = rgb(150, 104, 62), Material = Enum.Material.WoodPlanks }, parent)
 				n += 1
 			end
+			-- VAGUE 1 : main courante visible à 2,4 au-dessus du tablier et garde-corps invisible SOLIDE de 3,2 (avant : rails sans collision,
+			-- on tombait dans l'eau sur les côtés)
 			for _, side in ipairs({ -1, 1 }) do
-				h.part({ Name = "BridgeRail", Size = ns and Vector3.new(0.35, 0.35, b.len) or Vector3.new(b.len, 0.35, 0.35), Position = Vector3.new(b.x + dz * side * (b.w / 2 - 0.2), py + 1.25, b.z + dx * side * (b.w / 2 - 0.2)), Color = rgb(120, 82, 48), Material = Enum.Material.Wood, CanCollide = false }, parent)
-				n += 1
+				local rx, rz = b.x + dz * side * (b.w / 2 - 0.2), b.z + dx * side * (b.w / 2 - 0.2)
+				h.part({ Name = "BridgeRail", Size = ns and Vector3.new(0.35, 0.35, b.len) or Vector3.new(b.len, 0.35, 0.35), Position = Vector3.new(rx, py + 2.4, rz), Color = rgb(120, 82, 48), Material = Enum.Material.Wood, CanCollide = false }, parent)
+				h.part({ Name = "BridgeGuard", Size = ns and Vector3.new(0.4, Scenery.RAIL_H, b.len) or Vector3.new(b.len, Scenery.RAIL_H, 0.4), Position = Vector3.new(rx, py + 0.225 + Scenery.RAIL_H / 2, rz), Transparency = 1, CanCollide = true, CanQuery = false, CanTouch = false }, parent)
+				n += 2
 			end
 		end
 	end
@@ -319,7 +329,7 @@ function Scenery.lakes(h, parent, cfg, G)
 	local M2 = cfg.Map2
 	for _, lk in ipairs(M2.lakes) do
 		cyl(h, { Name = "LakeShore", Color = rgb(214, 190, 140), Material = Enum.Material.Sand, CanCollide = false }, parent, (lk.r + lk.shore) * 2, 0.3, Vector3.new(lk.x, 0.01, lk.z))
-		cyl(h, { Name = lk.name, Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, CanCollide = false, CanQuery = false }, parent, lk.r * 2, 0.3, Vector3.new(lk.x, 0.79, lk.z))
+		cyl(h, { Name = lk.name, Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent, lk.r * 2, 0.3, Vector3.new(lk.x, 0.79, lk.z))
 		n += 2
 	end
 	for _, dk in ipairs(G.docks) do
@@ -333,10 +343,10 @@ function Scenery.lakes(h, parent, cfg, G)
 	n += 3
 	-- cascade : du bord du plateau du château vers la douve, et bassin d'écume
 	local wf = M2.waterfall
-	local fall = h.part({ Name = "Waterfall", Size = Vector3.new(8, wf.h, 0.6), Position = Vector3.new(wf.x, wf.h / 2, M2.castle.z1 + 0.4), Color = rgb(170, 215, 245), Material = Enum.Material.Glass, Transparency = 0.2, CanCollide = false, CanQuery = false }, parent)
+	local fall = h.part({ Name = "Waterfall", Size = Vector3.new(8, wf.h, 0.6), Position = Vector3.new(wf.x, wf.h / 2, M2.castle.z1 + 0.4), Color = rgb(170, 215, 245), Material = Enum.Material.Glass, Transparency = 0.2, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent)
 	emitter(fall, rgb(235, 248, 255), 10, 3, 1.4, 1.2, Vector3.new(0, -6, 0))
 	local mo = G.moat
-	h.part({ Name = "CastleMoat", Size = Vector3.new(mo.x1 - mo.x0, 0.3, mo.z1 - mo.z0), Position = Vector3.new((mo.x0 + mo.x1) / 2, 0.85, (mo.z0 + mo.z1) / 2), Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, CanCollide = false, CanQuery = false }, parent)
+	h.part({ Name = "CastleMoat", Size = Vector3.new(mo.x1 - mo.x0, 0.3, mo.z1 - mo.z0), Position = Vector3.new((mo.x0 + mo.x1) / 2, 0.85, (mo.z0 + mo.z1) / 2), Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent)
 	n += 2
 	return n
 end
@@ -496,9 +506,29 @@ end
 
 ---------------------------------------------------------------- Chemins : routes pavées et chemins de terre (une dalle par segment, un disque à chaque coude)
 -- Hauteurs distinctes par segment (aucune face coplanaire, même aux croisements) ; la partie dans la place (déjà pavée) n'est pas dessinée.
+-- VAGUE 1 : un bout de chemin qui arrive au CENTRE d'une base s'arrête au bord de sa plateforme (+ 0,5) : plus de dalles cachées sous la dalle de
+-- la base. Retourne (x, z) du point corrigé, ou le point d'origine s'il n'est pas un centre de base. Pur, testé.
+function Scenery.trimToBase(G, half, ax, az, bx, bz)
+	for i, b in ipairs(G.bases) do
+		if math.abs(bx - b.x) < 1 and math.abs(bz - b.z) < 1 then
+			local dx, dz = ax - bx, az - bz
+			local len = math.sqrt(dx * dx + dz * dz)
+			if len < 1e-6 then
+				return bx, bz
+			end
+			local ua, us = G.baseLocal(i, bx + dx / len, bz + dz / len)
+			local m = math.max(math.abs(ua), math.abs(us))
+			local d = math.min(len, (half + 0.5) / math.max(m, 1e-6))
+			return bx + dx / len * d, bz + dz / len * d
+		end
+	end
+	return bx, bz
+end
+
 function Scenery.paths(h, parent, cfg, G)
 	local n = 0
 	local M2 = cfg.Map2
+	local bhalf = M2.basePlatform / 2
 	local px, pz, pr = M2.plaza.x, M2.plaza.z, M2.plaza.r - 2
 	for _, p in ipairs(M2.paths) do
 		local paved = p.kind ~= "dirt"
@@ -518,10 +548,17 @@ function Scenery.paths(h, parent, cfg, G)
 			end
 			if not (base == 0 and inA and inB) then
 				local top = base + (paved and ((k % 2 == 1) and 0.28 or 0.34) or ((k % 2 == 1) and 0.04 or 0.10))
-				flatSeg(h, { Name = paved and "PathStone" or "DirtPath", Color = col, Material = mat, CanCollide = false }, parent, ax, az, bx, bz, half * 2, top - 0.1, 0.2)
+				if G and G.bases then -- VAGUE 1 : arrêt au bord de la plateforme des bases (départ et arrivée)
+					local ox, oz = ax, az
+					ax, az = Scenery.trimToBase(G, bhalf, bx, bz, ax, az)
+					bx, bz = Scenery.trimToBase(G, bhalf, ox, oz, bx, bz)
+				end
+				local slab = flatSeg(h, { Name = paved and "PathStone" or "DirtPath", Color = col, Material = mat, CanCollide = false }, parent, ax, az, bx, bz, half * 2, top - 0.1, 0.2)
+				slab:SetAttribute("Path", p.name) -- VAGUE 1 : dressPaths ne retire que les dalles de CE chemin
 				n += 1
 				if k > 1 then
-					cyl(h, { Name = paved and "PathJoint" or "DirtPath", Color = col, Material = mat, CanCollide = false }, parent, half * 2, 0.2, Vector3.new(ax, base + (paved and 0.40 or 0.16) - 0.1, az))
+					local joint = cyl(h, { Name = paved and "PathJoint" or "DirtPath", Color = col, Material = mat, CanCollide = false }, parent, half * 2, 0.2, Vector3.new(p.pts[k][1], base + (paved and 0.40 or 0.16) - 0.1, p.pts[k][2]))
+					joint:SetAttribute("Path", p.name)
 					n += 1
 				end
 			end
@@ -560,7 +597,7 @@ function Scenery.plaza(h, parent, cfg)
 	-- bassin-fontaine
 	local f = M2.fountain
 	cyl(h, { Name = "FountainRim", Color = rgb(190, 184, 176), Material = Enum.Material.Marble }, parent, f.r * 2, 1.4, Vector3.new(f.x, 0.7, f.z))
-	cyl(h, { Name = "Fountain", Color = WATER, Material = Enum.Material.Glass, Transparency = 0.2, CanCollide = false, CanQuery = false }, parent, f.r * 2 - 1.4, 0.3, Vector3.new(f.x, 1.15, f.z))
+	cyl(h, { Name = "Fountain", Color = WATER, Material = Enum.Material.Glass, Transparency = 0.2, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent, f.r * 2 - 1.4, 0.3, Vector3.new(f.x, 1.15, f.z))
 	cyl(h, { Name = "FountainColumn", Color = rgb(206, 200, 190), Material = Enum.Material.Marble }, parent, 1.6, 5, Vector3.new(f.x, 2.5, f.z))
 	n += 3
 	local spout = h.ball({ Name = "FountainSpout", Size = Vector3.new(2.4, 2.4, 2.4), Position = Vector3.new(f.x, 5.4, f.z), Color = rgb(170, 215, 245), Material = Enum.Material.Glass, Transparency = 0.3, CanCollide = false }, parent)

@@ -52,6 +52,19 @@ function MapGeo.segmentsCross(ax, az, bx, bz, cx, cz, dx, dz)
 	return t >= -1e-9 and t <= 1 + 1e-9 and u >= -1e-9 and u <= 1 + 1e-9
 end
 
+-- VAGUE 1 : hauteur mondiale relevée au-dessus du sol local. Retourne (y corrigé, décalage) : y si y >= sol + clear, sinon sol + clear.
+-- Sert au contrôle serveur des étiquettes, drapeaux et panneaux (voyages rapides, arène) : jamais sous le sol. Entrées invalides : (y, 0).
+function MapGeo.raiseAbove(y, ground, clear)
+	if type(y) ~= "number" or type(ground) ~= "number" or y ~= y or ground ~= ground then
+		return y, 0
+	end
+	local need = ground + (type(clear) == "number" and clear or 1)
+	if y < need then
+		return need, need - y
+	end
+	return y, 0
+end
+
 -- Colline en calotte sphérique (rayon au sol r, hauteur h) : rayon de la sphère et hauteur de son centre (sous le sol).
 function MapGeo.hillSphere(hill)
 	local R = (hill.r * hill.r + hill.h * hill.h) / (2 * hill.h)
@@ -198,8 +211,13 @@ function MapGeo.new(Config, fresh)
 		G.bridges[#G.bridges + 1] = { name = b.name, x = b.x, z = b.z, axis = b.axis, w = b.w, len = b.len, stone = b.stone, river = bestR, cross = { x = cxp, z = czp }, gapHalf = math.max(b.w / 2, M.bridgeHalfGap) }
 	end
 	-- Murs invisibles de la rivière du Nord (rivière 1) : sa ligne médiane découpée, sans les passages des ponts. { {ax, az, bx, bz}, ... }
+	-- VAGUE 1 (monde) : Map2.riverWall ~= true (défaut) : PLUS de mur invisible sur la ligne médiane (on tombait du pont du château dans une poche
+	-- fermée au pied de la falaise) ; la rivière se traverse à gué comme les ruisseaux et les lacs. true : ancien comportement (tests de poche).
 	function G.riverWalls(ri)
 		ri = ri or 1
+		if M.riverWall ~= true then
+			return {}
+		end
 		local pts = M.rivers[ri].pts
 		local gaps = {}
 		for _, b in ipairs(G.bridges) do
@@ -280,8 +298,8 @@ function MapGeo.new(Config, fresh)
 	end
 
 	---------------------------------------------------------------- Accessibilité (plumes, arrivées) : approximation documentée
-	-- Un point est atteignable s'il est dans les bornes, hors de l'eau (sauf sur un ponton), hors des bâtiments pleins (donjon, cabane), et pas dans la
-	-- bande close entre la rivière du Nord et la falaise du château (à l'est du pont : on n'y accède ni par le pont ni par le plateau).
+	-- Un point est atteignable s'il est dans les bornes, hors de l'eau (sauf sur un ponton), hors des bâtiments pleins (donjon, cabane) et pas dans
+	-- une POCHE (zone sans sortie, voir G.enclosed : il n'en existe plus depuis la suppression du mur médian de la rivière du Nord).
 	G.docks = {}
 	for _, dk in ipairs(M.docks) do
 		local lk = M.lakes[dk.lake]
@@ -312,20 +330,191 @@ function MapGeo.new(Config, fresh)
 		if math.abs(x - cab.x) < cab.w / 2 and math.abs(z - cab.z) < cab.d / 2 then
 			return false, "cabane"
 		end
-		if x > C.x0 + 6 and z > C.z1 and z < C.z1 + 30 then -- entre le plateau et la rivière, à l'est du pont : bande close
-			local rz = nil
-			local pts = M.rivers[1].pts
-			for k = 1, #pts - 1 do
-				if x >= pts[k][1] and x <= pts[k + 1][1] then
-					local t = (x - pts[k][1]) / (pts[k + 1][1] - pts[k][1])
-					rz = pts[k][2] + (pts[k + 1][2] - pts[k][2]) * t
-				end
-			end
-			if rz and z < rz then
-				return false, "bande close"
-			end
+		if G.enclosed(x, z) then
+			return false, "poche"
 		end
 		return true, nil
+	end
+
+	---------------------------------------------------------------- Poches : sol praticable SANS SORTIE (aucune ne doit exister)
+	-- VAGUE 1 (monde). Grille de pas G.cell (4 studs). Case « pleine » : donjon, cabane, mur de l'arène (ouvert vers l'entrée) ; case « plateau » :
+	-- château et palier ; sinon « sol ». Deux cases voisines communiquent sauf : mur de la rivière du Nord entre elles (si Map2.riverWall), falaise
+	-- (plateau <-> sol), pont de pierre du château (on n'y entre et n'en sort que par ses deux bouts : tablier, rails et pile ferment les côtés,
+	-- hypothèse prudente). Remplissage depuis la place : toute case praticable non atteinte est une POCHE (on y tombe sans pouvoir revenir).
+	G.cell = 4
+	local flood = nil
+	local function stoneBridge()
+		for _, b in ipairs(G.bridges) do
+			if b.stone then
+				return b
+			end
+		end
+		return nil
+	end
+	local AR = M.arena
+	local arenaDirs = {}
+	do
+		local ex, ez = AR.entry.x - AR.x, AR.entry.z - AR.z
+		local el = math.sqrt(ex * ex + ez * ez)
+		for k = 0, 15 do
+			local am = (k + 0.5) / 16 * math.pi * 2
+			local mx, mz = math.cos(am), math.sin(am)
+			arenaDirs[k + 1] = { mx, mz, (mx * ex + mz * ez) / el >= math.cos(math.pi / 16 * 1.2) } -- 3e champ : segment absent (entrée), comme Scenery.arena
+		end
+	end
+	local function solidAt(x, z)
+		if math.abs(x - G.keep.x) < G.keep.half and math.abs(z - G.keep.z) < G.keep.half then
+			return true
+		end
+		local cab = M.cabin
+		if math.abs(x - cab.x) < cab.w / 2 and math.abs(z - cab.z) < cab.d / 2 then
+			return true
+		end
+		local d = dist(x, z, AR.x, AR.z)
+		if d > 0 and math.abs(d - (AR.r - 2)) <= 1.5 then
+			local best, open = -2, false
+			for _, a in ipairs(arenaDirs) do
+				local dot = ((x - AR.x) * a[1] + (z - AR.z) * a[2]) / d
+				if dot > best then
+					best, open = dot, a[3]
+				end
+			end
+			return not open
+		end
+		return false
+	end
+	-- Version compacte (moins de 4 millions d'instructions Lua : jamais de longue boucle sans rendre la main) : classement des cases en une passe
+	-- avec rejets rapides par rectangle, liens calculés à la volée.
+	function G.computeFlood()
+		local cell = G.cell
+		local nx = math.floor((B.x1 - B.x0) / cell)
+		local nz = math.floor((B.z1 - B.z0) / cell)
+		local kind, inBr, seen = {}, {}, {}
+		local sb = stoneBridge()
+		local alongNS = sb ~= nil and sb.axis == "NS"
+		local bx0, bx1, bz0, bz1 = 1, -1, 1, -1
+		if sb then
+			local hx, hz = sb.w / 2, sb.len / 2 + 2
+			if not alongNS then
+				hx, hz = sb.len / 2 + 2, sb.w / 2
+			end
+			bx0, bx1, bz0, bz1 = sb.x - hx, sb.x + hx, sb.z - hz, sb.z + hz
+		end
+		local L = G.landing
+		local kx, kz, kh = G.keep.x, G.keep.z, G.keep.half
+		local cab = M.cabin
+		local ringOut = AR.r - 0.5
+		local xmin, xmax, zmin, zmax = B.x0 + 1, B.x1 - 1, B.z0 + 1, B.z1 - 1
+		for j = 0, nz - 1 do
+			local z = B.z0 + (j + 0.5) * cell
+			local base = j * nx
+			for i = 0, nx - 1 do
+				local x = B.x0 + (i + 0.5) * cell
+				local id = base + i
+				local k = 1
+				if x < xmin or x > xmax or z < zmin or z > zmax then
+					k = 0
+				elseif math.abs(x - kx) < kh and math.abs(z - kz) < kh then
+					k = 0
+				elseif math.abs(x - cab.x) < cab.w / 2 and math.abs(z - cab.z) < cab.d / 2 then
+					k = 0
+				elseif math.abs(x - AR.x) < ringOut and math.abs(z - AR.z) < ringOut and solidAt(x, z) then
+					k = 0
+				elseif (x >= C.x0 and x <= C.x1 and z >= C.z0 and z <= C.z1) or (x >= L.x0 and x <= L.x1 and z >= L.z0 and z <= L.z1) then
+					k = 2
+				end
+				kind[id] = k
+				if x >= bx0 and x <= bx1 and z >= bz0 and z <= bz1 then
+					inBr[id] = true
+				end
+			end
+		end
+		local walls = G.riverWalls(1)
+		local nw = #walls
+		local si = math.floor((M.plaza.x - B.x0) / cell)
+		local sj = math.floor((M.plaza.z - B.z0) / cell)
+		local start = si + sj * nx
+		local queue, head, tail = { start }, 1, 1
+		seen[start] = true
+		while head <= tail do
+			local a = queue[head]
+			head = head + 1
+			local i = a % nx
+			local j = (a - i) / nx
+			local ka, ba = kind[a], inBr[a]
+			for d = 1, 4 do
+				local i2, j2 = i, j
+				if d == 1 then
+					i2 = i + 1
+				elseif d == 2 then
+					i2 = i - 1
+				elseif d == 3 then
+					j2 = j + 1
+				else
+					j2 = j - 1
+				end
+				if i2 >= 0 and i2 < nx and j2 >= 0 and j2 < nz then
+					local b = i2 + j2 * nx
+					local kb = kind[b]
+					if not seen[b] and kb ~= 0 then
+						local ok = true
+						local bb = inBr[b]
+						if ba or bb then
+							if not (ba and bb) then -- pont de pierre : entrée et sortie seulement par ses bouts (le long de son axe)
+								if (alongNS and i ~= i2) or ((not alongNS) and j ~= j2) then
+									ok = false
+								end
+							end
+						elseif ka ~= kb then
+							ok = false -- falaise du plateau
+						end
+						if ok and nw > 0 then
+							local ax, az = B.x0 + (i + 0.5) * cell, B.z0 + (j + 0.5) * cell
+							local cx, cz = B.x0 + (i2 + 0.5) * cell, B.z0 + (j2 + 0.5) * cell
+							for _, w in ipairs(walls) do
+								if MapGeo.segmentsCross(ax, az, cx, cz, w[1], w[2], w[3], w[4]) then
+									ok = false
+									break
+								end
+							end
+						end
+						if ok then
+							seen[b] = true
+							tail = tail + 1
+							queue[tail] = b
+						end
+					end
+				end
+			end
+		end
+		local pockets = {}
+		for id = 0, nx * nz - 1 do
+			if kind[id] ~= 0 and not seen[id] then
+				local i = id % nx
+				pockets[#pockets + 1] = { x = B.x0 + (i + 0.5) * cell, z = B.z0 + ((id - i) / nx + 0.5) * cell, plateau = kind[id] == 2 }
+			end
+		end
+		flood = { nx = nx, nz = nz, kind = kind, seen = seen, pockets = pockets, walkable = tail }
+		return flood
+	end
+	-- Cases praticables sans sortie { {x, z, plateau}, ... } (liste vide attendue) et nombre de cases atteintes depuis la place.
+	function G.pockets()
+		local f = flood or G.computeFlood()
+		return f.pockets, f.walkable
+	end
+	-- (x, z) est-il dans une poche ? Faux hors bornes, dans une case pleine (pas praticable) ou pour une entrée invalide.
+	function G.enclosed(x, z)
+		if type(x) ~= "number" or type(z) ~= "number" or x ~= x or z ~= z then
+			return false
+		end
+		local f = flood or G.computeFlood()
+		local i = math.floor((x - B.x0) / G.cell)
+		local j = math.floor((z - B.z0) / G.cell)
+		if i < 0 or i >= f.nx or j < 0 or j >= f.nz then
+			return false
+		end
+		local id = i + j * f.nx
+		return f.kind[id] ~= 0 and not f.seen[id]
 	end
 
 	---------------------------------------------------------------- Portails et repères de la place
@@ -338,6 +527,25 @@ function MapGeo.new(Config, fresh)
 	for i = 1, #M.bases do
 		local x, z = Config.homeArch(i)
 		G.homeArches[i] = { x = x, z = z }
+	end
+	-- VAGUE 1 : toutes les destinations de voyage rapide (pads de la rose, tapis de retour, arrivées, arches de base) avec leur sol local et la
+	-- hauteur de pose : pad à sol + 0,55, étiquette à pad + 11 (arche) ou + 4,5, arrivée du joueur à sol + 4 (Main.fastTravel : y = 4 fixe
+	-- aujourd'hui, ligne d'intégration proposée). { { name, kind, x, z, ground, padY, labelY, arriveY } }.
+	function G.travelSpots()
+		local out = {}
+		local function add(name, kind, x, z, arch)
+			local gy = G.groundY(x, z)
+			out[#out + 1] = { name = name, kind = kind, x = x, z = z, ground = gy, padY = gy + 0.55, labelY = gy + 0.55 + (arch and 11 or 4.5), arriveY = gy + 4 }
+		end
+		for _, p in ipairs(G.portals) do
+			add(p.name, "pad", p.pad.x, p.pad.z, true)
+			add(p.name, "back", p.back.x, p.back.z, false)
+			add(p.name, "to", p.to.x, p.to.z, false)
+		end
+		for i, a in ipairs(G.homeArches) do
+			add("Base " .. i, "arch", a.x, a.z, true)
+		end
+		return out
 	end
 
 	---------------------------------------------------------------- Emprises occupées (pose du décor) : raison du blocage ou nil
