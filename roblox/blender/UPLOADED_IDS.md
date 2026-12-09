@@ -95,3 +95,30 @@ Note : les textures sont des assets **Decal** ; pour `MeshPart.TextureID` / `Sur
 | tex_oeuf_r7 | 111406206599013 | Approved |
 | tex_oeuf_r8 | 121329842203849 | Approved |
 | tex_oeuf_r9 | 139656184516692 | Approved |
+
+## Arbres v3, végétation, bosquets (Modèles) et texture feuille v2 (Decal) (2026-12-09)
+
+Les ids `*_v3` REMPLACENT les arbres de la première table.
+
+| clé | id | état |
+|---|---|---|
+| berry_bush_v3 | 136536086400440 | Approved |
+| clearing | 75260537370268 | Approved |
+| fern_v3 | 131435437129918 | Approved |
+| forest_border | 131458531065484 | Approved |
+| grass_tuft_v3 | 75664114013607 | Approved |
+| grove_mixed | 78514954506080 | Approved |
+| grove_pine | 119877418923038 | Approved |
+| grove_sakura | 105141433628253 | Approved |
+| log_v3 | 112003214612428 | Approved |
+| mushroom_v3 | 98444543085476 | Approved |
+| stump_v3 | 87227064315207 | Approved |
+| sunflower_v3 | 84046266858714 | Approved |
+| tex_feuille | 123886749424942 | Approved |
+| tree_birch_v3 | 125092638223521 | Approved |
+| tree_dead_v3 | 132512193499331 | Approved |
+| tree_oak_a_v3 | 139034292998486 | Approved |
+| tree_oak_b_v3 | 119910983953478 | Approved |
+| tree_pine_v3 | 79831519651590 | Approved |
+| tree_round_v3 | 106537343800575 | Approved |
+| tree_sakura_v3 | 111804786843055 | Approved |
