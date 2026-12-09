@@ -198,8 +198,13 @@ function MapGeo.new(Config, fresh)
 		G.bridges[#G.bridges + 1] = { name = b.name, x = b.x, z = b.z, axis = b.axis, w = b.w, len = b.len, stone = b.stone, river = bestR, cross = { x = cxp, z = czp }, gapHalf = math.max(b.w / 2, M.bridgeHalfGap) }
 	end
 	-- Murs invisibles de la rivière du Nord (rivière 1) : sa ligne médiane découpée, sans les passages des ponts. { {ax, az, bx, bz}, ... }
+	-- VAGUE 1 (monde) : Map2.riverWall ~= true (défaut) : PLUS de mur invisible sur la ligne médiane (on tombait du pont du château dans une poche
+	-- fermée au pied de la falaise) ; la rivière se traverse à gué comme les ruisseaux et les lacs. true : ancien comportement (tests de poche).
 	function G.riverWalls(ri)
 		ri = ri or 1
+		if M.riverWall ~= true then
+			return {}
+		end
 		local pts = M.rivers[ri].pts
 		local gaps = {}
 		for _, b in ipairs(G.bridges) do
@@ -280,8 +285,8 @@ function MapGeo.new(Config, fresh)
 	end
 
 	---------------------------------------------------------------- Accessibilité (plumes, arrivées) : approximation documentée
-	-- Un point est atteignable s'il est dans les bornes, hors de l'eau (sauf sur un ponton), hors des bâtiments pleins (donjon, cabane), et pas dans la
-	-- bande close entre la rivière du Nord et la falaise du château (à l'est du pont : on n'y accède ni par le pont ni par le plateau).
+	-- Un point est atteignable s'il est dans les bornes, hors de l'eau (sauf sur un ponton), hors des bâtiments pleins (donjon, cabane) et pas dans
+	-- une POCHE (zone sans sortie, voir G.enclosed : il n'en existe plus depuis la suppression du mur médian de la rivière du Nord).
 	G.docks = {}
 	for _, dk in ipairs(M.docks) do
 		local lk = M.lakes[dk.lake]
@@ -312,20 +317,168 @@ function MapGeo.new(Config, fresh)
 		if math.abs(x - cab.x) < cab.w / 2 and math.abs(z - cab.z) < cab.d / 2 then
 			return false, "cabane"
 		end
-		if x > C.x0 + 6 and z > C.z1 and z < C.z1 + 30 then -- entre le plateau et la rivière, à l'est du pont : bande close
-			local rz = nil
-			local pts = M.rivers[1].pts
-			for k = 1, #pts - 1 do
-				if x >= pts[k][1] and x <= pts[k + 1][1] then
-					local t = (x - pts[k][1]) / (pts[k + 1][1] - pts[k][1])
-					rz = pts[k][2] + (pts[k + 1][2] - pts[k][2]) * t
-				end
-			end
-			if rz and z < rz then
-				return false, "bande close"
-			end
+		if G.enclosed(x, z) then
+			return false, "poche"
 		end
 		return true, nil
+	end
+
+	---------------------------------------------------------------- Poches : sol praticable SANS SORTIE (aucune ne doit exister)
+	-- VAGUE 1 (monde). Grille de pas G.cell (4 studs). Case « pleine » : donjon, cabane, mur de l'arène (ouvert vers l'entrée) ; case « plateau » :
+	-- château et palier ; sinon « sol ». Deux cases voisines communiquent sauf : mur de la rivière du Nord entre elles (si Map2.riverWall), falaise
+	-- (plateau <-> sol), pont de pierre du château (on n'y entre et n'en sort que par ses deux bouts : tablier, rails et pile ferment les côtés,
+	-- hypothèse prudente). Remplissage depuis la place : toute case praticable non atteinte est une POCHE (on y tombe sans pouvoir revenir).
+	G.cell = 4
+	local flood = nil
+	local function stoneBridge()
+		for _, b in ipairs(G.bridges) do
+			if b.stone then
+				return b
+			end
+		end
+		return nil
+	end
+	local function inStoneBridge(x, z)
+		local b = stoneBridge()
+		if not b then
+			return false
+		end
+		local hx, hz = b.w / 2, b.len / 2 + 2
+		if b.axis ~= "NS" then
+			hx, hz = b.len / 2 + 2, b.w / 2
+		end
+		return math.abs(x - b.x) <= hx and math.abs(z - b.z) <= hz
+	end
+	local AR = M.arena
+	local arenaDirs = {}
+	do
+		local ex, ez = AR.entry.x - AR.x, AR.entry.z - AR.z
+		local el = math.sqrt(ex * ex + ez * ez)
+		for k = 0, 15 do
+			local am = (k + 0.5) / 16 * math.pi * 2
+			local mx, mz = math.cos(am), math.sin(am)
+			arenaDirs[k + 1] = { mx, mz, (mx * ex + mz * ez) / el >= math.cos(math.pi / 16 * 1.2) } -- 3e champ : segment absent (entrée), comme Scenery.arena
+		end
+	end
+	local function solidAt(x, z)
+		if math.abs(x - G.keep.x) < G.keep.half and math.abs(z - G.keep.z) < G.keep.half then
+			return true
+		end
+		local cab = M.cabin
+		if math.abs(x - cab.x) < cab.w / 2 and math.abs(z - cab.z) < cab.d / 2 then
+			return true
+		end
+		local d = dist(x, z, AR.x, AR.z)
+		if d > 0 and math.abs(d - (AR.r - 2)) <= 1.5 then
+			local best, open = -2, false
+			for _, a in ipairs(arenaDirs) do
+				local dot = ((x - AR.x) * a[1] + (z - AR.z) * a[2]) / d
+				if dot > best then
+					best, open = dot, a[3]
+				end
+			end
+			return not open
+		end
+		return false
+	end
+	function G.computeFlood()
+		local cell = G.cell
+		local nx = math.floor((B.x1 - B.x0) / cell)
+		local nz = math.floor((B.z1 - B.z0) / cell)
+		local kind, inBr, seen = {}, {}, {}
+		local sb = stoneBridge()
+		local alongNS = sb ~= nil and sb.axis == "NS"
+		local function center(i, j)
+			return B.x0 + (i + 0.5) * cell, B.z0 + (j + 0.5) * cell
+		end
+		for j = 0, nz - 1 do
+			for i = 0, nx - 1 do
+				local x, z = center(i, j)
+				local id = i + j * nx
+				if not G.inBounds(x, z, 1) or solidAt(x, z) then
+					kind[id] = 0
+				elseif G.onPlateau(x, z) then
+					kind[id] = 2
+				else
+					kind[id] = 1
+				end
+				inBr[id] = inStoneBridge(x, z)
+			end
+		end
+		local walls = G.riverWalls(1)
+		local function link(i, j, i2, j2)
+			local a, b = i + j * nx, i2 + j2 * nx
+			if kind[b] == 0 then
+				return false
+			end
+			if inBr[a] or inBr[b] then
+				if not (inBr[a] and inBr[b]) then -- entrée ou sortie du pont de pierre : seulement par ses bouts (le long de son axe)
+					if (alongNS and i ~= i2) or ((not alongNS) and j ~= j2) then
+						return false
+					end
+				end
+			elseif kind[a] ~= kind[b] then
+				return false -- falaise du plateau
+			end
+			if #walls > 0 then
+				local ax, az = center(i, j)
+				local bx, bz = center(i2, j2)
+				for _, w in ipairs(walls) do
+					if MapGeo.segmentsCross(ax, az, bx, bz, w[1], w[2], w[3], w[4]) then
+						return false
+					end
+				end
+			end
+			return true
+		end
+		local si = math.floor((M.plaza.x - B.x0) / cell)
+		local sj = math.floor((M.plaza.z - B.z0) / cell)
+		local queue, head = { si + sj * nx }, 1
+		seen[si + sj * nx] = true
+		local dirs = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+		while head <= #queue do
+			local id = queue[head]
+			head = head + 1
+			local i, j = id % nx, math.floor(id / nx)
+			for _, d in ipairs(dirs) do
+				local i2, j2 = i + d[1], j + d[2]
+				if i2 >= 0 and i2 < nx and j2 >= 0 and j2 < nz then
+					local id2 = i2 + j2 * nx
+					if not seen[id2] and link(i, j, i2, j2) then
+						seen[id2] = true
+						queue[#queue + 1] = id2
+					end
+				end
+			end
+		end
+		local pockets = {}
+		for id = 0, nx * nz - 1 do
+			if kind[id] ~= 0 and not seen[id] then
+				local x, z = center(id % nx, math.floor(id / nx))
+				pockets[#pockets + 1] = { x = x, z = z, plateau = kind[id] == 2 }
+			end
+		end
+		flood = { nx = nx, nz = nz, kind = kind, seen = seen, pockets = pockets, walkable = #queue }
+		return flood
+	end
+	-- Cases praticables sans sortie { {x, z, plateau}, ... } (liste vide attendue) et nombre de cases atteintes depuis la place.
+	function G.pockets()
+		local f = flood or G.computeFlood()
+		return f.pockets, f.walkable
+	end
+	-- (x, z) est-il dans une poche ? Faux hors bornes, dans une case pleine (pas praticable) ou pour une entrée invalide.
+	function G.enclosed(x, z)
+		if type(x) ~= "number" or type(z) ~= "number" or x ~= x or z ~= z then
+			return false
+		end
+		local f = flood or G.computeFlood()
+		local i = math.floor((x - B.x0) / G.cell)
+		local j = math.floor((z - B.z0) / G.cell)
+		if i < 0 or i >= f.nx or j < 0 or j >= f.nz then
+			return false
+		end
+		local id = i + j * f.nx
+		return f.kind[id] ~= 0 and not f.seen[id]
 	end
 
 	---------------------------------------------------------------- Portails et repères de la place

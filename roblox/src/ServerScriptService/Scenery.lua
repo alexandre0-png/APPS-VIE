@@ -232,9 +232,11 @@ end
 -- REFONTE (lot 2). Hauteurs des dessus (jamais deux surfaces coplanaires qui se recouvrent, écart >= 0,06) : chemins de terre 0,04 / 0,10 (coudes 0,16),
 -- disques des territoires 0,22, routes pavées 0,28 / 0,34 (coudes 0,40), bord de la place 0,46, place 0,52, place du Grand Œuf 0,58, rives des lacs 0,16,
 -- rivière du Nord et ruisseau des Saules 0,64 / 0,70 (coudes 0,76), ruisseau du Moulin 0,88, lacs 0,94, douve 1,00, pontons 1,10, fontaine 1,30.
--- Une Part d'eau par segment (deux hauteurs alternées, disque aux sommets : jamais deux faces coplanaires), mur invisible le long
--- de la rivière du Nord SAUF aux ponts (G.riverWalls), pile sous le pont du château (on ne passe pas dessous), planches des ponts de bois.
+-- Une Part d'eau par segment (deux hauteurs alternées, disque aux sommets : jamais deux faces coplanaires), pile sous le pont du château (on ne
+-- passe pas dessous), planches des ponts de bois. VAGUE 1 : plus de mur invisible sur la rivière du Nord (G.riverWalls est vide sauf si
+-- Map2.riverWall = true) ; garde-corps solides sur tous les ponts.
 local WATER = Color3.fromRGB(60, 150, 220)
+Scenery.RAIL_H = 3.2 -- VAGUE 1 : hauteur des garde-corps des ponts (solides)
 
 local function flatSeg(h, props, parent, ax, az, bx, bz, width, y, thick)
 	local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
@@ -286,9 +288,10 @@ function Scenery.rivers(h, parent, cfg, G)
 			local mid = Vector3.new(b.x, H / 2 - 0.4, b.z)
 			local len = math.sqrt(b.len * b.len + H * H)
 			h.part({ Name = "CastleBridge", Size = Vector3.new(b.w, 1, len + 0.6), CFrame = CFrame.lookAt(mid, Vector3.new(bx, H - 0.4, bz)), Color = rgb(150, 146, 140), Material = Enum.Material.Slate }, parent)
+			-- VAGUE 1 : garde-corps pleins de 3,2 de haut (au-dessus d'un saut de personnage depuis le tablier) et solides : on ne tombe plus du pont
 			for _, side in ipairs({ -1, 1 }) do
 				local ox, oz = dz * side * (b.w / 2 - 0.4), dx * side * (b.w / 2 - 0.4)
-				h.part({ Name = "CastleBridgeRail", Size = Vector3.new(0.8, 1.6, len), CFrame = CFrame.lookAt(mid + Vector3.new(ox, 1.2, oz), Vector3.new(bx + ox, H + 0.8, bz + oz)), Color = rgb(120, 116, 112), Material = Enum.Material.Slate }, parent)
+				h.part({ Name = "CastleBridgeRail", Size = Vector3.new(0.8, Scenery.RAIL_H, len), CFrame = CFrame.lookAt(mid + Vector3.new(ox, 0.4 + Scenery.RAIL_H / 2, oz), Vector3.new(bx + ox, H - 0.4 + 0.4 + Scenery.RAIL_H / 2, bz + oz)), Color = rgb(120, 116, 112), Material = Enum.Material.Slate, CanCollide = true }, parent)
 			end
 			local rx, rz = b.cross.x, b.cross.z
 			local tY = (az - rz) / b.len * H -- hauteur du tablier au-dessus de la rivière
@@ -304,9 +307,13 @@ function Scenery.rivers(h, parent, cfg, G)
 				h.part({ Name = "BridgePlank", Size = ns and Vector3.new(b.w, 0.45, step + 0.1) or Vector3.new(step + 0.1, 0.45, b.w), Position = Vector3.new(b.x + dx * off, py, b.z + dz * off), Color = rgb(150, 104, 62), Material = Enum.Material.WoodPlanks }, parent)
 				n += 1
 			end
+			-- VAGUE 1 : main courante visible à 2,4 au-dessus du tablier et garde-corps invisible SOLIDE de 3,2 (avant : rails sans collision,
+			-- on tombait dans l'eau sur les côtés)
 			for _, side in ipairs({ -1, 1 }) do
-				h.part({ Name = "BridgeRail", Size = ns and Vector3.new(0.35, 0.35, b.len) or Vector3.new(b.len, 0.35, 0.35), Position = Vector3.new(b.x + dz * side * (b.w / 2 - 0.2), py + 1.25, b.z + dx * side * (b.w / 2 - 0.2)), Color = rgb(120, 82, 48), Material = Enum.Material.Wood, CanCollide = false }, parent)
-				n += 1
+				local rx, rz = b.x + dz * side * (b.w / 2 - 0.2), b.z + dx * side * (b.w / 2 - 0.2)
+				h.part({ Name = "BridgeRail", Size = ns and Vector3.new(0.35, 0.35, b.len) or Vector3.new(b.len, 0.35, 0.35), Position = Vector3.new(rx, py + 2.4, rz), Color = rgb(120, 82, 48), Material = Enum.Material.Wood, CanCollide = false }, parent)
+				h.part({ Name = "BridgeGuard", Size = ns and Vector3.new(0.4, Scenery.RAIL_H, b.len) or Vector3.new(b.len, Scenery.RAIL_H, 0.4), Position = Vector3.new(rx, py + 0.225 + Scenery.RAIL_H / 2, rz), Transparency = 1, CanCollide = true, CanQuery = false, CanTouch = false }, parent)
+				n += 2
 			end
 		end
 	end

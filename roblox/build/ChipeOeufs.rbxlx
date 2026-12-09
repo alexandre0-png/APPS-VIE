@@ -2557,7 +2557,8 @@ Config.Map2 = {
 	basePlatform = 52, spawnForward = 20, -- plateforme actuelle d'une base (52 x 52) ; le spawn est 20 studs devant son centre, côté place
 	plazaArrival = { x = 28, z = -34 }, -- arrivée des tapis de retour (près de la rose des portails, hors fontaine et chemins)
 	bridgeHalfGap = 3, -- demi-largeur minimale du passage laissé dans le mur invisible de la rivière du Nord à un pont (sinon demi-largeur du pont)
-	wallHeight = 40, -- murs invisibles (bornes et rivière du Nord) : plus hauts que les collines (on ne les enjambe jamais)
+	wallHeight = 40, -- murs invisibles (bornes) : plus hauts que les collines (on ne les enjambe jamais)
+	riverWall = false, -- VAGUE 1 : plus de mur invisible sur la ligne médiane de la rivière du Nord (poche fermée au pied du château) : elle se passe à gué
 	docks = { { lake = 1, x = -262, z = -90, len = 14, w = 4 }, { lake = 2, x = 255, z = 185, len = 14, w = 4 } }, -- pontons (avancent vers le centre du lac)
 	cabin = { x = -300, z = -58, w = 10, d = 8 }, -- cabane du pêcheur (lac du Moulin)
 	procTrees = 40, -- arbres procéduraux des forêts (2 Parts chacun ; les bosquets en ajoutent groveTrees chacun) : le reste vient des modèles Blender
@@ -5230,8 +5231,13 @@ function MapGeo.new(Config, fresh)
 		G.bridges[#G.bridges + 1] = { name = b.name, x = b.x, z = b.z, axis = b.axis, w = b.w, len = b.len, stone = b.stone, river = bestR, cross = { x = cxp, z = czp }, gapHalf = math.max(b.w / 2, M.bridgeHalfGap) }
 	end
 	-- Murs invisibles de la rivière du Nord (rivière 1) : sa ligne médiane découpée, sans les passages des ponts. { {ax, az, bx, bz}, ... }
+	-- VAGUE 1 (monde) : Map2.riverWall ~= true (défaut) : PLUS de mur invisible sur la ligne médiane (on tombait du pont du château dans une poche
+	-- fermée au pied de la falaise) ; la rivière se traverse à gué comme les ruisseaux et les lacs. true : ancien comportement (tests de poche).
 	function G.riverWalls(ri)
 		ri = ri or 1
+		if M.riverWall ~= true then
+			return {}
+		end
 		local pts = M.rivers[ri].pts
 		local gaps = {}
 		for _, b in ipairs(G.bridges) do
@@ -5312,8 +5318,8 @@ function MapGeo.new(Config, fresh)
 	end
 
 	---------------------------------------------------------------- Accessibilité (plumes, arrivées) : approximation documentée
-	-- Un point est atteignable s'il est dans les bornes, hors de l'eau (sauf sur un ponton), hors des bâtiments pleins (donjon, cabane), et pas dans la
-	-- bande close entre la rivière du Nord et la falaise du château (à l'est du pont : on n'y accède ni par le pont ni par le plateau).
+	-- Un point est atteignable s'il est dans les bornes, hors de l'eau (sauf sur un ponton), hors des bâtiments pleins (donjon, cabane) et pas dans
+	-- une POCHE (zone sans sortie, voir G.enclosed : il n'en existe plus depuis la suppression du mur médian de la rivière du Nord).
 	G.docks = {}
 	for _, dk in ipairs(M.docks) do
 		local lk = M.lakes[dk.lake]
@@ -5344,20 +5350,168 @@ function MapGeo.new(Config, fresh)
 		if math.abs(x - cab.x) < cab.w / 2 and math.abs(z - cab.z) < cab.d / 2 then
 			return false, "cabane"
 		end
-		if x > C.x0 + 6 and z > C.z1 and z < C.z1 + 30 then -- entre le plateau et la rivière, à l'est du pont : bande close
-			local rz = nil
-			local pts = M.rivers[1].pts
-			for k = 1, #pts - 1 do
-				if x >= pts[k][1] and x <= pts[k + 1][1] then
-					local t = (x - pts[k][1]) / (pts[k + 1][1] - pts[k][1])
-					rz = pts[k][2] + (pts[k + 1][2] - pts[k][2]) * t
-				end
-			end
-			if rz and z < rz then
-				return false, "bande close"
-			end
+		if G.enclosed(x, z) then
+			return false, "poche"
 		end
 		return true, nil
+	end
+
+	---------------------------------------------------------------- Poches : sol praticable SANS SORTIE (aucune ne doit exister)
+	-- VAGUE 1 (monde). Grille de pas G.cell (4 studs). Case « pleine » : donjon, cabane, mur de l'arène (ouvert vers l'entrée) ; case « plateau » :
+	-- château et palier ; sinon « sol ». Deux cases voisines communiquent sauf : mur de la rivière du Nord entre elles (si Map2.riverWall), falaise
+	-- (plateau <-> sol), pont de pierre du château (on n'y entre et n'en sort que par ses deux bouts : tablier, rails et pile ferment les côtés,
+	-- hypothèse prudente). Remplissage depuis la place : toute case praticable non atteinte est une POCHE (on y tombe sans pouvoir revenir).
+	G.cell = 4
+	local flood = nil
+	local function stoneBridge()
+		for _, b in ipairs(G.bridges) do
+			if b.stone then
+				return b
+			end
+		end
+		return nil
+	end
+	local function inStoneBridge(x, z)
+		local b = stoneBridge()
+		if not b then
+			return false
+		end
+		local hx, hz = b.w / 2, b.len / 2 + 2
+		if b.axis ~= "NS" then
+			hx, hz = b.len / 2 + 2, b.w / 2
+		end
+		return math.abs(x - b.x) <= hx and math.abs(z - b.z) <= hz
+	end
+	local AR = M.arena
+	local arenaDirs = {}
+	do
+		local ex, ez = AR.entry.x - AR.x, AR.entry.z - AR.z
+		local el = math.sqrt(ex * ex + ez * ez)
+		for k = 0, 15 do
+			local am = (k + 0.5) / 16 * math.pi * 2
+			local mx, mz = math.cos(am), math.sin(am)
+			arenaDirs[k + 1] = { mx, mz, (mx * ex + mz * ez) / el >= math.cos(math.pi / 16 * 1.2) } -- 3e champ : segment absent (entrée), comme Scenery.arena
+		end
+	end
+	local function solidAt(x, z)
+		if math.abs(x - G.keep.x) < G.keep.half and math.abs(z - G.keep.z) < G.keep.half then
+			return true
+		end
+		local cab = M.cabin
+		if math.abs(x - cab.x) < cab.w / 2 and math.abs(z - cab.z) < cab.d / 2 then
+			return true
+		end
+		local d = dist(x, z, AR.x, AR.z)
+		if d > 0 and math.abs(d - (AR.r - 2)) <= 1.5 then
+			local best, open = -2, false
+			for _, a in ipairs(arenaDirs) do
+				local dot = ((x - AR.x) * a[1] + (z - AR.z) * a[2]) / d
+				if dot > best then
+					best, open = dot, a[3]
+				end
+			end
+			return not open
+		end
+		return false
+	end
+	function G.computeFlood()
+		local cell = G.cell
+		local nx = math.floor((B.x1 - B.x0) / cell)
+		local nz = math.floor((B.z1 - B.z0) / cell)
+		local kind, inBr, seen = {}, {}, {}
+		local sb = stoneBridge()
+		local alongNS = sb ~= nil and sb.axis == "NS"
+		local function center(i, j)
+			return B.x0 + (i + 0.5) * cell, B.z0 + (j + 0.5) * cell
+		end
+		for j = 0, nz - 1 do
+			for i = 0, nx - 1 do
+				local x, z = center(i, j)
+				local id = i + j * nx
+				if not G.inBounds(x, z, 1) or solidAt(x, z) then
+					kind[id] = 0
+				elseif G.onPlateau(x, z) then
+					kind[id] = 2
+				else
+					kind[id] = 1
+				end
+				inBr[id] = inStoneBridge(x, z)
+			end
+		end
+		local walls = G.riverWalls(1)
+		local function link(i, j, i2, j2)
+			local a, b = i + j * nx, i2 + j2 * nx
+			if kind[b] == 0 then
+				return false
+			end
+			if inBr[a] or inBr[b] then
+				if not (inBr[a] and inBr[b]) then -- entrée ou sortie du pont de pierre : seulement par ses bouts (le long de son axe)
+					if (alongNS and i ~= i2) or ((not alongNS) and j ~= j2) then
+						return false
+					end
+				end
+			elseif kind[a] ~= kind[b] then
+				return false -- falaise du plateau
+			end
+			if #walls > 0 then
+				local ax, az = center(i, j)
+				local bx, bz = center(i2, j2)
+				for _, w in ipairs(walls) do
+					if MapGeo.segmentsCross(ax, az, bx, bz, w[1], w[2], w[3], w[4]) then
+						return false
+					end
+				end
+			end
+			return true
+		end
+		local si = math.floor((M.plaza.x - B.x0) / cell)
+		local sj = math.floor((M.plaza.z - B.z0) / cell)
+		local queue, head = { si + sj * nx }, 1
+		seen[si + sj * nx] = true
+		local dirs = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+		while head <= #queue do
+			local id = queue[head]
+			head = head + 1
+			local i, j = id % nx, math.floor(id / nx)
+			for _, d in ipairs(dirs) do
+				local i2, j2 = i + d[1], j + d[2]
+				if i2 >= 0 and i2 < nx and j2 >= 0 and j2 < nz then
+					local id2 = i2 + j2 * nx
+					if not seen[id2] and link(i, j, i2, j2) then
+						seen[id2] = true
+						queue[#queue + 1] = id2
+					end
+				end
+			end
+		end
+		local pockets = {}
+		for id = 0, nx * nz - 1 do
+			if kind[id] ~= 0 and not seen[id] then
+				local x, z = center(id % nx, math.floor(id / nx))
+				pockets[#pockets + 1] = { x = x, z = z, plateau = kind[id] == 2 }
+			end
+		end
+		flood = { nx = nx, nz = nz, kind = kind, seen = seen, pockets = pockets, walkable = #queue }
+		return flood
+	end
+	-- Cases praticables sans sortie { {x, z, plateau}, ... } (liste vide attendue) et nombre de cases atteintes depuis la place.
+	function G.pockets()
+		local f = flood or G.computeFlood()
+		return f.pockets, f.walkable
+	end
+	-- (x, z) est-il dans une poche ? Faux hors bornes, dans une case pleine (pas praticable) ou pour une entrée invalide.
+	function G.enclosed(x, z)
+		if type(x) ~= "number" or type(z) ~= "number" or x ~= x or z ~= z then
+			return false
+		end
+		local f = flood or G.computeFlood()
+		local i = math.floor((x - B.x0) / G.cell)
+		local j = math.floor((z - B.z0) / G.cell)
+		if i < 0 or i >= f.nx or j < 0 or j >= f.nz then
+			return false
+		end
+		local id = i + j * f.nx
+		return f.kind[id] ~= 0 and not f.seen[id]
 	end
 
 	---------------------------------------------------------------- Portails et repères de la place
@@ -6584,12 +6738,15 @@ local Spawn = {}
 -- Réglages par rôle. floorY : en dessous, le joueur est tombé hors du monde. half : demi-côté de la zone jouable (au-delà : hors zone).
 -- freefallSpeed : vitesse verticale (studs/s, négative) au-delà de laquelle une chute au-dessus du sol est anormale.
 Spawn.PRESETS = {
-	game = { floorY = -25, half = 590, freefallSpeed = -160, freefallY = 40, noCharTimeout = 10, sky = 400 },
+	-- pocketSeconds (VAGUE 1) : secondes passées dans une POCHE (sol sans sortie, MapGeo.enclosed) avant d'être ramené au dernier point sûr.
+	game = { floorY = -25, half = 590, freefallSpeed = -160, freefallY = 40, noCharTimeout = 10, sky = 400, pocketSeconds = 3 },
 	hub = { floorY = -25, half = 205, freefallSpeed = -160, freefallY = 40, noCharTimeout = 10, sky = 140 },
 }
 
--- st = { hasChar, alive, waited, x, y, z, vy } ; waited = secondes sans personnage. Retourne nil ou une raison :
--- "nochar" (aucun personnage depuis trop longtemps), "void" (sous le sol), "freefall" (chute libre), "outside" (hors de la zone), "sky" (trop haut).
+-- st = { hasChar, alive, waited, x, y, z, vy, enclosed, enclosedFor, inWater } ; waited = secondes sans personnage ; enclosed = dans une poche
+-- (MapGeo.enclosed), enclosedFor = depuis combien de secondes. Retourne nil ou une raison :
+-- "nochar" (aucun personnage depuis trop longtemps), "void" (sous le sol), "freefall" (chute libre), "outside" (hors de la zone), "sky" (trop haut),
+-- "water" / "pocket" (VAGUE 1 : coincé dans une poche sans sortie, dans l'eau ou non, depuis au moins cfg.pocketSeconds).
 function Spawn.rescueReason(st, cfg)
 	if not st.hasChar then
 		if (st.waited or 0) >= cfg.noCharTimeout then
@@ -6615,7 +6772,33 @@ function Spawn.rescueReason(st, cfg)
 	if (st.vy or 0) < cfg.freefallSpeed and st.y < cfg.freefallY then
 		return "freefall"
 	end
+	if st.enclosed == true and type(cfg.pocketSeconds) == "number" and type(st.enclosedFor) == "number" and st.enclosedFor >= cfg.pocketSeconds then
+		return st.inWater == true and "water" or "pocket"
+	end
 	return nil
+end
+
+-- VAGUE 1 : où replacer le joueur. "lastSafe" (dernier point sûr connu) pour une poche ou l'eau quand ce point existe, sinon "spawn" (point de départ).
+function Spawn.rescueTarget(reason, hasLastSafe)
+	if (reason == "pocket" or reason == "water") and hasLastSafe == true then
+		return "lastSafe"
+	end
+	return "spawn"
+end
+
+-- VAGUE 1 : une position peut-elle devenir le « dernier point sûr » ? Vivant, posé (vitesse verticale faible), hors poche, hors de l'eau, aucune
+-- raison de sauvetage. st : même table que rescueReason.
+function Spawn.isSafeSpot(st, cfg)
+	if not st.hasChar or st.alive == false or type(st.y) ~= "number" then
+		return false
+	end
+	if st.enclosed == true or st.inWater == true then
+		return false
+	end
+	if math.abs(st.vy or 0) > 2 then
+		return false
+	end
+	return Spawn.rescueReason(st, cfg) == nil
 end
 
 -- Compteurs de sauvetages : une boucle de sauvetages (> maxPerMinute) est signalée pour ne pas masquer un vrai bug.
@@ -6637,7 +6820,9 @@ return Spawn
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">SpawnGuard</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SpawnGuard
 -- Garantit qu'un joueur a toujours un personnage dans la zone de jeu : (1) si aucun personnage n'apparaît dans les `noCharTimeout`
 -- secondes (script d'arrivée planté, CharacterAutoLoads coupé), il est chargé ici ; (2) un joueur sous le sol, hors zone, trop haut ou en
--- chute libre est replacé au point de départ ; (3) chaque événement est tracé dans la console serveur avec le préfixe [Spawn].
+-- chute libre est replacé au point de départ ; (3) chaque événement est tracé dans la console serveur avec le préfixe [Spawn] ; (4) VAGUE 1 (rôle
+-- « game ») : un joueur coincé dans une POCHE sans sortie (MapGeo.enclosed : eau comprise) plus de `pocketSeconds` est ramené à son dernier point
+-- sûr (dernière position posée, hors poche et hors de l'eau), sinon au point de départ.
 -- Les décisions sont dans Spawn (pur, testé) ; ce module n'applique que du Roblox. Aucune erreur ne sort d'ici (tout sous pcall).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6652,6 +6837,36 @@ function SpawnGuard.attach(opts)
 	local tally = Spawn.newTally()
 	local noChar = {} -- Player -> secondes sans personnage
 	local loading = {} -- Player -> true pendant un LoadCharacterAsync lancé ici
+	local pocketFor = {} -- Player -> secondes passées dans une poche (VAGUE 1)
+	local lastSafe = {} -- Player -> Vector3 du dernier point sûr (VAGUE 1)
+	-- Géométrie de la carte (rôle « game » seulement) : sans elle, le filet fonctionne comme avant (aucune poche détectée).
+	local geo = nil
+	if opts.role == "game" and cfg.pocketSeconds then
+		pcall(function()
+			local Shared = ReplicatedStorage:WaitForChild("Shared")
+			local Config = require(Shared:WaitForChild("Config"))
+			geo = require(Shared:WaitForChild("MapGeo")).new(Config)
+			geo.pockets() -- grille calculée une fois au démarrage (pas au premier sauvetage)
+		end)
+	end
+	local function geoState(x, y, z)
+		if not geo or type(x) ~= "number" then
+			return false, false
+		end
+		local ok, enclosed, wet = pcall(function()
+			local gy = geo.groundY(x, z)
+			if y > gy + 9 then
+				return false, false -- en l'air (pont, saut) : pas au sol de la poche
+			end
+			local e = geo.enclosed(x, z)
+			local w = geo.waterEdgeDist(x, z, false) < -1 and not geo.onDock(x, z)
+			return e, w
+		end)
+		if ok then
+			return enclosed == true, wet == true
+		end
+		return false, false
+	end
 	local function log(msg)
 		print("[Spawn] (" .. opts.role .. ") " .. msg)
 	end
@@ -6667,6 +6882,11 @@ function SpawnGuard.attach(opts)
 	local function place(player, root, reason)
 		local n = tally.add(reason, os.clock())
 		local cf = safeCF(player)
+		local spot = lastSafe[player]
+		if Spawn.rescueTarget(reason, spot ~= nil) == "lastSafe" then
+			cf = CFrame.new(spot + Vector3.new(0, 3, 0))
+		end
+		pocketFor[player] = 0
 		pcall(function()
 			root.AssemblyLinearVelocity = Vector3.zero
 			root.AssemblyAngularVelocity = Vector3.zero
@@ -6713,6 +6933,14 @@ function SpawnGuard.attach(opts)
 						hasChar = root ~= nil, alive = hum == nil or hum.Health > 0, waited = noChar[player] or 0,
 						x = pos and pos.X, y = pos and pos.Y, z = pos and pos.Z, vy = root and root.AssemblyLinearVelocity.Y or 0,
 					}
+					if pos then
+						st.enclosed, st.inWater = geoState(pos.X, pos.Y, pos.Z)
+						pocketFor[player] = st.enclosed and (pocketFor[player] or 0) + (opts.interval or 0.5) or 0
+						st.enclosedFor = pocketFor[player]
+						if Spawn.isSafeSpot(st, cfg) then
+							lastSafe[player] = pos
+						end
+					end
 					local reason = Spawn.rescueReason(st, cfg)
 					if reason == "nochar" then
 						if not loading[player] and player.Parent then
@@ -6740,6 +6968,8 @@ function SpawnGuard.attach(opts)
 	Players.PlayerRemoving:Connect(function(player)
 		noChar[player] = nil
 		loading[player] = nil
+		pocketFor[player] = nil
+		lastSafe[player] = nil
 	end)
 	log("filet de sécurité actif (sol " .. cfg.floorY .. ", demi-zone " .. cfg.half .. ")")
 	return tally
@@ -32816,9 +33046,11 @@ end
 -- REFONTE (lot 2). Hauteurs des dessus (jamais deux surfaces coplanaires qui se recouvrent, écart >= 0,06) : chemins de terre 0,04 / 0,10 (coudes 0,16),
 -- disques des territoires 0,22, routes pavées 0,28 / 0,34 (coudes 0,40), bord de la place 0,46, place 0,52, place du Grand Œuf 0,58, rives des lacs 0,16,
 -- rivière du Nord et ruisseau des Saules 0,64 / 0,70 (coudes 0,76), ruisseau du Moulin 0,88, lacs 0,94, douve 1,00, pontons 1,10, fontaine 1,30.
--- Une Part d'eau par segment (deux hauteurs alternées, disque aux sommets : jamais deux faces coplanaires), mur invisible le long
--- de la rivière du Nord SAUF aux ponts (G.riverWalls), pile sous le pont du château (on ne passe pas dessous), planches des ponts de bois.
+-- Une Part d'eau par segment (deux hauteurs alternées, disque aux sommets : jamais deux faces coplanaires), pile sous le pont du château (on ne
+-- passe pas dessous), planches des ponts de bois. VAGUE 1 : plus de mur invisible sur la rivière du Nord (G.riverWalls est vide sauf si
+-- Map2.riverWall = true) ; garde-corps solides sur tous les ponts.
 local WATER = Color3.fromRGB(60, 150, 220)
+Scenery.RAIL_H = 3.2 -- VAGUE 1 : hauteur des garde-corps des ponts (solides)
 
 local function flatSeg(h, props, parent, ax, az, bx, bz, width, y, thick)
 	local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
@@ -32870,9 +33102,10 @@ function Scenery.rivers(h, parent, cfg, G)
 			local mid = Vector3.new(b.x, H / 2 - 0.4, b.z)
 			local len = math.sqrt(b.len * b.len + H * H)
 			h.part({ Name = "CastleBridge", Size = Vector3.new(b.w, 1, len + 0.6), CFrame = CFrame.lookAt(mid, Vector3.new(bx, H - 0.4, bz)), Color = rgb(150, 146, 140), Material = Enum.Material.Slate }, parent)
+			-- VAGUE 1 : garde-corps pleins de 3,2 de haut (au-dessus d'un saut de personnage depuis le tablier) et solides : on ne tombe plus du pont
 			for _, side in ipairs({ -1, 1 }) do
 				local ox, oz = dz * side * (b.w / 2 - 0.4), dx * side * (b.w / 2 - 0.4)
-				h.part({ Name = "CastleBridgeRail", Size = Vector3.new(0.8, 1.6, len), CFrame = CFrame.lookAt(mid + Vector3.new(ox, 1.2, oz), Vector3.new(bx + ox, H + 0.8, bz + oz)), Color = rgb(120, 116, 112), Material = Enum.Material.Slate }, parent)
+				h.part({ Name = "CastleBridgeRail", Size = Vector3.new(0.8, Scenery.RAIL_H, len), CFrame = CFrame.lookAt(mid + Vector3.new(ox, 0.4 + Scenery.RAIL_H / 2, oz), Vector3.new(bx + ox, H - 0.4 + 0.4 + Scenery.RAIL_H / 2, bz + oz)), Color = rgb(120, 116, 112), Material = Enum.Material.Slate, CanCollide = true }, parent)
 			end
 			local rx, rz = b.cross.x, b.cross.z
 			local tY = (az - rz) / b.len * H -- hauteur du tablier au-dessus de la rivière
@@ -32888,9 +33121,13 @@ function Scenery.rivers(h, parent, cfg, G)
 				h.part({ Name = "BridgePlank", Size = ns and Vector3.new(b.w, 0.45, step + 0.1) or Vector3.new(step + 0.1, 0.45, b.w), Position = Vector3.new(b.x + dx * off, py, b.z + dz * off), Color = rgb(150, 104, 62), Material = Enum.Material.WoodPlanks }, parent)
 				n += 1
 			end
+			-- VAGUE 1 : main courante visible à 2,4 au-dessus du tablier et garde-corps invisible SOLIDE de 3,2 (avant : rails sans collision,
+			-- on tombait dans l'eau sur les côtés)
 			for _, side in ipairs({ -1, 1 }) do
-				h.part({ Name = "BridgeRail", Size = ns and Vector3.new(0.35, 0.35, b.len) or Vector3.new(b.len, 0.35, 0.35), Position = Vector3.new(b.x + dz * side * (b.w / 2 - 0.2), py + 1.25, b.z + dx * side * (b.w / 2 - 0.2)), Color = rgb(120, 82, 48), Material = Enum.Material.Wood, CanCollide = false }, parent)
-				n += 1
+				local rx, rz = b.x + dz * side * (b.w / 2 - 0.2), b.z + dx * side * (b.w / 2 - 0.2)
+				h.part({ Name = "BridgeRail", Size = ns and Vector3.new(0.35, 0.35, b.len) or Vector3.new(b.len, 0.35, 0.35), Position = Vector3.new(rx, py + 2.4, rz), Color = rgb(120, 82, 48), Material = Enum.Material.Wood, CanCollide = false }, parent)
+				h.part({ Name = "BridgeGuard", Size = ns and Vector3.new(0.4, Scenery.RAIL_H, b.len) or Vector3.new(b.len, Scenery.RAIL_H, 0.4), Position = Vector3.new(rx, py + 0.225 + Scenery.RAIL_H / 2, rz), Transparency = 1, CanCollide = true, CanQuery = false, CanTouch = false }, parent)
+				n += 2
 			end
 		end
 	end

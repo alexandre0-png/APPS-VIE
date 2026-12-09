@@ -1200,6 +1200,22 @@ local function levelDef(level)
 end
 
 -- Maison procédurale de repli (niveaux 2 à 8) : murs, toit, porte, fenêtres, cheminée, perron ; ~14 à 30 Parts selon le niveau. Posée à l'arrière.
+-- VAGUE 1 : pièces SOLIDES de la maison procédurale (et de l'enclos du niveau 1) ; le reste (porte, fenêtres, lampes, lueur) est décoratif.
+Builder.HOUSE_SOLID = { HouseSocle = true, HouseWall = true, HouseRoof = true, HouseRoofLow = true, HouseChimney = true, HouseGarage = true, HouseStep = true, HouseTerrace = true, Rail = true, Post = true }
+-- Murs invisibles d'une maison Blender (boîte englobante posée sx, sy, sz, centrée en 0 dans son repère) : fond et deux côtés, épaisseur 1, avant
+-- (-Z) ouvert. Retourne { { x, z, sx, sy, sz }, ... } (positions relatives au centre). Pur, testé.
+function Builder.houseColliders(sx, sy, sz)
+	if type(sx) ~= "number" or type(sy) ~= "number" or type(sz) ~= "number" or sx <= 2 or sy <= 0 or sz <= 2 then
+		return {}
+	end
+	local h = math.min(sy, 10)
+	return {
+		{ x = 0, z = sz / 2 - 0.5, sx = sx, sy = h, sz = 1 },
+		{ x = -sx / 2 + 0.5, z = 0, sx = 1, sy = h, sz = sz },
+		{ x = sx / 2 - 0.5, z = 0, sx = 1, sy = h, sz = sz },
+	}
+end
+
 local function proceduralHouse(level, box, backZ)
 	local size = levelDef(level).size
 	local golden = level >= 8
@@ -1283,7 +1299,8 @@ function Builder.baseUpgrade(plot, level, opts)
 		end
 		local function box(name, x, y, z, sx, sy, sz, color, material, rot)
 			made += 1
-			return part({ Name = name, Size = Vector3.new(sx, sy, sz), CFrame = cf0 * CFrame.new(x, y, z) * CFrame.Angles(0, rot or 0, 0), Color = color, Material = material or Enum.Material.WoodPlanks, CanCollide = false }, folder)
+			-- VAGUE 1 : les volumes porteurs de la maison de repli sont SOLIDES (on les traversait) ; portes, fenêtres, lampes restent décoratives
+			return part({ Name = name, Size = Vector3.new(sx, sy, sz), CFrame = cf0 * CFrame.new(x, y, z) * CFrame.Angles(0, rot or 0, 0), Color = color, Material = material or Enum.Material.WoodPlanks, CanCollide = Builder.HOUSE_SOLID[name] == true }, folder)
 		end
 		-- modèle Blender : niveau 1 et 8 = base.levelN (emprise centrée, entrée -Z) ; niveaux 2 à 7 = house.lN (bâtiment à l'arrière, devant -Z)
 		local placed = false
@@ -1324,6 +1341,14 @@ function Builder.baseUpgrade(plot, level, opts)
 					end
 					clone.Name = "BaseModel"
 					clone.Parent = folder
+					if isHouse then
+						-- VAGUE 1 : maison Blender : murs invisibles et SOLIDES au fond et sur les côtés (l'avant reste ouvert : on entre voir le décor
+						-- intérieur de HouseDecor) ; 3 Parts, hauteur bornée à 10
+						for _, w in ipairs(Builder.houseColliders(size2.X, size2.Y, size2.Z)) do
+							made += 1
+							part({ Name = "HouseCollider", Size = Vector3.new(w.sx, w.sy, w.sz), CFrame = cf0 * CFrame.new(cx + w.x, 1 + w.sy / 2, cz + w.z), Transparency = 1, CanCollide = true, CanQuery = false, CanTouch = false, CastShadow = false }, folder)
+						end
+					end
 				end)
 				if ok then
 					made += Config.Assets.modelsMaxParts[(isHouse and "house.l" or "base.level") .. level] or 80
@@ -1693,7 +1718,13 @@ function Builder.dressDecor(assets)
 			local SD = require(Shared:WaitForChild("SellersData"))
 			occupied = SD.footprints(SD.layout(Config.Map2, require(Shared:WaitForChild("KioskData")), { decor = require(Shared:WaitForChild("DecorData")) }))
 		end)
-		decorHandle = DecorMod.build(world, MapGeoMod.new(Config), Config, { assets = assets, placement = PlacementMod.new(Config), root = world, warn = warn, occupied = occupied })
+		-- VAGUE 1 : colliders invisibles des arbres, rochers, puits et étals du décor (dans le dossier du décor : nettoyés avec lui ; compteurs remis
+		-- à zéro à chaque construction par Decor, handle.colliders)
+		local function collide(famName, clone, x, z, gy, rot, folder, counts)
+			return AssetsMod.addCollider(famName, clone, x, z, gy, rot, folder, counts)
+		end
+		decorHandle = DecorMod.build(world, MapGeoMod.new(Config), Config, { assets = assets, placement = PlacementMod.new(Config), root = world, warn = warn, occupied = occupied, collide = collide })
+		Builder.decorColliderCounts = decorHandle.colliders
 		for _, l in ipairs(decorHandle.lines or {}) do
 			print(l)
 		end
@@ -2950,6 +2981,11 @@ function Builder.dressWorld(assets)
 		local folder = Instance.new("Folder")
 		folder.Name = "BlenderProps"
 		folder.Parent = world
+		-- VAGUE 1 : colliders invisibles (tronc des arbres, rochers, cabanes) dans un dossier à part : les budgets de Parts du décor restent inchangés
+		local colliders = Instance.new("Folder")
+		colliders.Name = "PropColliders"
+		colliders.Parent = world
+		Builder.colliderCounts = {}
 		-- Pose PLANIFIÉE (Placement) : grille, empreintes sans recouvrement, rien dans l'eau ni sur un chemin, cabanes face à leur domaine, barrières
 		-- alignées, ponts centrés sur leurs rivières et plus longs qu'elles.
 		local plan = PlacementMod.new(Config).plan()
@@ -3016,6 +3052,7 @@ function Builder.dressWorld(assets)
 			if okPlace then
 				total = total + count
 				placed = placed + 1
+				AssetsMod.addCollider(key, clone, x, z, gy or 0, rot, colliders, Builder.colliderCounts)
 			end
 		end
 		for _, it in ipairs(plan.items) do

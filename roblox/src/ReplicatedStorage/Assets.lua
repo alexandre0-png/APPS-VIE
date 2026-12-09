@@ -94,6 +94,80 @@ function Assets.fitByPart(model, partName, target)
 	return Assets.fitHeight(model, target / r)
 end
 
+---------------------------------------------------------------- VAGUE 1 (monde) : colliders invisibles des modèles Blender
+-- Assets.place coupe la collision de TOUTES les pièces d'un modèle Blender (arbres, rochers, cabanes, maisons...) : on les traversait. Au lieu de
+-- rendre le maillage solide (coûteux, imprévisible), on pose UNE Part simple et invisible par objet : cylindre au tronc pour un arbre, boîte pour
+-- un rocher, une cabane, un puits, un étal. Plafond par catégorie (Assets.COLLIDER_MAX) : au-delà, l'objet reste traversable (journalisé).
+Assets.COLLIDER_MAX = 50
+Assets.TRUNK = 1.4 -- diamètre du collider de tronc (studs)
+-- Catégorie de collider d'une clé de pose (Builder.dressWorld) ou d'une famille Decor ; nil = aucun (buissons, fleurs, clôtures, bancs, panneaux...).
+Assets.COLLIDER_KIND = {
+	tree = "tree", fir = "tree", tree_wide = "tree", tree_autumn = "tree", tree_fork = "tree", tree_pine_tier = "tree", tree_dead = "tree",
+	rock = "rock", boulder_cluster = "rock", hut = "hut", well_small = "box", well_roofed = "box", stall_a = "box", stall_b = "box",
+}
+-- Forme du collider d'après la boîte englobante MESURÉE du modèle posé (sx, sy, sz). Retourne nil ou { shape = "cyl" | "box", sx, sy, sz, y }
+-- (y = hauteur du centre au-dessus du sol). Pur, testé : un rocher de moins de 2 studs reste franchissable (on l'enjambe).
+function Assets.colliderSpec(kind, sx, sy, sz)
+	if type(sx) ~= "number" or type(sy) ~= "number" or type(sz) ~= "number" or sx ~= sx or sy ~= sy or sz ~= sz or sx <= 0 or sy <= 0 or sz <= 0 then
+		return nil
+	end
+	if kind == "tree" then
+		local h = math.min(6, sy * 0.6)
+		return { shape = "cyl", sx = Assets.TRUNK, sy = h, sz = Assets.TRUNK, y = h / 2 }
+	elseif kind == "rock" then
+		if sy < 2 then
+			return nil
+		end
+		local h = math.min(sy, 6)
+		return { shape = "box", sx = sx * 0.8, sy = h, sz = sz * 0.8, y = h / 2 }
+	elseif kind == "hut" or kind == "box" then
+		local h = math.min(sy, 9)
+		return { shape = "box", sx = sx * 0.85, sy = h, sz = sz * 0.85, y = h / 2 }
+	end
+	return nil
+end
+-- Pose le collider d'un modèle déjà posé (bas de la boîte au sol `gy`, centre x, z, rotation rotDeg) dans `parent`. counts[catégorie] compte les
+-- colliders posés (plafond COLLIDER_MAX). Retourne la Part ou nil. Ne lève jamais d'erreur.
+function Assets.addCollider(key, model, x, z, gy, rotDeg, parent, counts)
+	local kind = Assets.COLLIDER_KIND[key]
+	if not kind or not parent then
+		return nil
+	end
+	counts = counts or {}
+	if (counts[kind] or 0) >= Assets.COLLIDER_MAX then
+		return nil
+	end
+	local made = nil
+	pcall(function()
+		local _, size = model:GetBoundingBox()
+		local spec = Assets.colliderSpec(kind, size.X, size.Y, size.Z)
+		if not spec then
+			return
+		end
+		local p = Instance.new("Part")
+		p.Name = "Collider_" .. kind
+		p.Anchored = true
+		p.CanCollide = true
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Transparency = 1
+		local base = CFrame.new(x, (gy or 0) + spec.y, z) * CFrame.Angles(0, math.rad(rotDeg or 0), 0)
+		if spec.shape == "cyl" then
+			p.Shape = Enum.PartType.Cylinder
+			p.Size = Vector3.new(spec.sy, spec.sx, spec.sz) -- axe du cylindre = X, couché puis redressé
+			p.CFrame = base * CFrame.Angles(0, 0, math.pi / 2)
+		else
+			p.Size = Vector3.new(spec.sx, spec.sy, spec.sz)
+			p.CFrame = base
+		end
+		p.Parent = parent
+		counts[kind] = (counts[kind] or 0) + 1
+		made = p
+	end)
+	return made
+end
+
 function Assets.new(Config, deps)
 	local A = { templates = {}, status = {}, failedIds = {}, requested = {}, placeFailures = {} } -- status[clé] = { ok, reason | parts, removed } ; failedIds[id] = raison
 	local warned = {} -- un seul avertissement par ID
