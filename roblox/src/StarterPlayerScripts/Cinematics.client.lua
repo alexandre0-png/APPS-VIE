@@ -475,16 +475,22 @@ local function onFirstState()
 	if not state or state.story.ch ~= 0 or state.hatched ~= 0 then
 		return
 	end
+	-- vague 1 (A4-01 / A3-B1) : l'intro ne se joue qu'à la TOUTE PREMIÈRE arrivée (mémorisée dès son démarrage, même si le joueur part avant la fin) ;
+	-- le mini tutoriel caméra n'est plus enchaîné quand le guidage serveur (state.onb) est actif : une seule source de guidage à la fois
+	-- (il reste rejouable depuis le menu Plus).
 	local playIntro = Config.cineEnabled("intro") and not state.cine.intro
-	local playTutorial = Config.cineEnabled("tutorial") and not state.cine.tutorial
+	local playTutorial = Config.cineEnabled("tutorial") and not state.cine.tutorial and type(state.onb) ~= "table"
 	if playIntro then
-		begin("intro", Config.CINE.intro, {}, false)
+		if begin("intro", Config.CINE.intro, {}, false) then
+			markSeen("intro")
+		end
 		if playTutorial then
 			begin("tutorial", Config.CINE.tutorial, {}, true)
 		end
 	elseif playTutorial then
 		begin("tutorial", Config.CINE.tutorial, {}, false)
 	end
+
 end
 
 Remotes:WaitForChild("State").OnClientEvent:Connect(function(snap)

@@ -195,6 +195,15 @@ task.spawn(function()
 		if player:GetAttribute("ReturnVisit") then
 			return
 		end
+		-- vague 1 (A4-01) : le serveur du hub dit si c'est la toute première visite (HubFirst, mémoire persistante) ; sans réponse en 8 s : rien
+		local tw = os.clock()
+		while player:GetAttribute("HubFirst") == nil and os.clock() - tw < 8 do
+			task.wait(0.25)
+		end
+		if player:GetAttribute("HubFirst") ~= true then
+			return
+		end
+
 		local cam = workspace.CurrentCamera
 		local saved = nil
 		local cine = make("ScreenGui", { Name = "HubCine", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 60, Enabled = false }, player:WaitForChild("PlayerGui"))

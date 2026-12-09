@@ -1095,7 +1095,26 @@ function Lot7.oddsAnnounce(s, i, def, p, odds, fx)
 	end
 end
 
-function hatch(s, i)
+-- Vague 1 (A4-02) : fin du mode « discret » (arrivée) au premier vrai geste du joueur (déplacement, action, invite) : les éclosions faites
+-- en silence depuis l'arrivée (œufs finis hors ligne) sont résumées en UN message, sans rafale d'animations.
+function Lot7.endQuiet(s)
+	if not s or not s.quiet then
+		return
+	end
+	s.quiet = false
+	local list = s.quietList or {}
+	s.quietList = nil
+	if #list > 0 then
+		local shown = {}
+		for n = 1, math.min(#list, 4) do
+			shown[n] = list[n]
+		end
+		notify(s.player, "🐣 Pendant ton absence, " .. #list .. " œuf(s) ont éclos : " .. table.concat(shown, ", ") .. (#list > 4 and "…" or "") .. ". Va voir ta base !", "claim")
+	end
+end
+Lot7.PASSIVE = { sync = true, shopEv = true, seasonView = true, top = true, ravenList = true, cineSeen = true, evoPreview = true, onbSkip = true }
+
+function hatch(s, i, quiet)
 	local d = s.data
 	local sl = d.slots[i]
 	if not sl or sl.k ~= "e" then
@@ -1162,7 +1181,7 @@ function hatch(s, i)
 			end
 		end)
 	end
-	refreshPad(s, i, true)
+	refreshPad(s, i, not quiet)
 	qp(s, "hatch", 1)
 	local def = Config.PETS[p.p]
 	L15.onHatch(s, def.tier) -- lot 15 : quête bonus « éclosion Épique+ », calme des PNJ après une grande révélation
@@ -1176,6 +1195,12 @@ function hatch(s, i)
 		qp(s, "rare", 1)
 	end
 	storyRefresh(s)
+	if quiet then -- vague 1 (A4-02) : éclosion à l'arrivée, avant tout geste du joueur : aucune animation, résumé plus tard (Lot7.endQuiet)
+		s.quietList = s.quietList or {}
+		s.quietList[#s.quietList + 1] = Config.petName(p.p, p.s, p.m)
+		sync(s)
+		return
+	end
 	local big = Config.tierAtLeast(def.tier, "announce") or p.m > 1 or p.s >= 4
 	local col = Config.MUTS[p.m].color or Config.TIERS[def.tier].color
 	Builder.burst(s.plot.pads[i].part.Position + Vector3.new(0, 3, 0), col, big and 90 or 25, big)
@@ -1372,6 +1397,7 @@ task.spawn(function()
 end)
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
+	Lot7.endQuiet(sessions[player]) -- vague 1 (A4-02) : une invite utilisée = le joueur a commencé
 	if CollectionService:HasTag(prompt, "BeltEgg") then
 		beltBuy(player, prompt)
 		return
@@ -2297,6 +2323,12 @@ local function fastTick(dt)
 			if s.lastPos and (pos - s.lastPos).Magnitude > 0.3 then
 				s.lastActive = os.clock() -- déplacement = joueur actif
 			end
+			if s.quiet then -- vague 1 (A4-02) : premier vrai déplacement (6 studs à l'horizontale depuis l'arrivée) = le joueur a commencé
+				s.quietPos = s.quietPos or pos
+				if Vector3.new(pos.X - s.quietPos.X, 0, pos.Z - s.quietPos.Z).Magnitude > 6 then
+					Lot7.endQuiet(s)
+				end
+			end
 			s.lastPos = pos
 			-- intrusion : un autre joueur entre dans la base d'un hôte (alarme au niveau 3, chien de garde au niveau 5)
 			do
@@ -2417,7 +2449,7 @@ local function slowTick(dt)
 				local sl = d.slots[i]
 				if sl and sl.k == "e" then
 					if now >= sl.ends then
-						hatch(s, i)
+						hatch(s, i, s.quiet == true and sl.ends <= (s.quietBefore or 0)) -- vague 1 (A4-02) : œuf fini hors ligne (avant l'arrivée) : discret tant que le joueur n'a rien fait
 					else
 						local lbl = s.labels[i]
 						if lbl then
@@ -3410,6 +3442,9 @@ RAction.OnServerEvent:Connect(function(player, action, arg)
 	end
 	s.lastAct = now
 	s.lastActive = now -- toute action = joueur actif
+	if s.quiet and not Lot7.PASSIVE[action] then
+		Lot7.endQuiet(s) -- vague 1 (A4-02) : premier geste du joueur
+	end
 	if s.evoBusy and action ~= "sync" then -- idée 2 : aucune autre action pendant la sauvegarde d'une évolution (quelques secondes au plus)
 		return
 	end
@@ -6487,7 +6522,10 @@ local function onJoin(player)
 	rankStat.Parent = ls
 	local s = {
 		species = speciesCount(d), lsRank = rankStat,
+		quiet = true, -- vague 1 (A4-02) : éclosions sans animation jusqu'au premier geste du joueur (Lot7.endQuiet)
+		quietBefore = os.time() + 3, -- œufs finis avant l'arrivée (hors ligne) seulement
 		player = player, data = d, plot = plot, carry = {}, carryParts = {}, labels = {}, passes = {},
+
 		graceUntil = late and (os.time() + Config.Game.LateJoinGrace) or 0, hp = Config.GUARD.maxHp, iframes = 0, sinceHit = 99, stun = 0, lastAct = 0, lastActive = os.clock(), lastTap = 0, lastSteal = 0, lastFull = 0, noSave = noSave,
 		followers = {}, ownedRandom = {}, pendingReceipts = {}, holdSeen = false, flags = 0, noCheckUntil = 0, syncT = 0, leaving = false, traps = {},
 		runes = { 1, 1, 1, 1 }, lastRune = 0, runeLock = 0,

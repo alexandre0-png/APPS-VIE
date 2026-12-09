@@ -402,6 +402,101 @@ return function(env)
 	T.f0 = #RT.fired + 1
 	T.act(T.p, "lockDoor")
 	check("« Fermer la porte » (vrai Main) : message « aucun vol possible, ni à pied ni par corbeau » ; second appui : « déjà fermée » (plus de silence)" .. T.errs(), T.closedMsg and (T.notified(T.p, "déjà fermée", T.f0) or T.notified(T.p, "Protection débutant", T.f0)))
+
+	---------------------------------------------------------------- 6. Arrivée : aucune animation de jeu avant le premier geste ; intro / survol une seule fois
+	suite("Vague 1 (6) : arrivée : œufs finis hors ligne éclos SANS animation puis résumés au premier geste ; intro et survol du hub une seule fois")
+	T.ds = RT.dataStores["ChipeOeufs_v1"]
+	T.past = 1700000000 + math.floor(RT.now) - 600
+	T.ds.data.P_71003 = { v = { ver = 14, coins = 100, hatched = 20, played = 99999, slots = { { k = "e", t = 1, ends = T.past, shield = 0 }, { k = "e", t = 3, ends = T.past, shield = 0 }, { k = "e", t = 2, ends = T.past + 5000, shield = 0 } } }, t = 1700000000 + RT.now - 5000 }
+	T.hatchFired = function(p, from)
+		local n = 0
+		for i = from or 1, #RT.fired do
+			local f = RT.fired[i]
+			if f[1] == "Hatch" and f[2] == p then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	T.f0 = #RT.fired + 1
+	T.pq = RT.addPlayer("V1Q", 71003, { from = "hub", partyId = "V1A", size = 2, late = false })
+	RT.step(6)
+	T.sq = T.hooks.session(T.pq)
+	T.dq = T.sq and T.sq.data
+	check("Arrivée avec 2 œufs finis hors ligne : éclos (pets posés) mais AUCUN événement d'éclosion envoyé (pas de rafale) ; l'œuf en cours reste un œuf" .. T.errs(),
+		T.dq ~= nil and T.dq.slots[1] and T.dq.slots[1].k == "p" and T.dq.slots[2] and T.dq.slots[2].k == "p" and T.dq.slots[3].k == "e" and T.hatchFired(T.pq, T.f0) == 0 and T.sq.quiet == true)
+	T.f1 = #RT.fired + 1
+	T.act(T.pq, "sync")
+	check("Une action passive (sync) ne termine pas l'arrivée discrète", T.sq and T.sq.quiet == true and not T.notified(T.pq, "Pendant ton absence", T.f1))
+	T.act(T.pq, "claimQuest", 1)
+	check("Premier geste du joueur : UN seul message de résumé (« Pendant ton absence, 2 œuf(s) ont éclos »), aucune animation rejouée", T.sq and T.sq.quiet == false and T.notified(T.pq, "Pendant ton absence, 2 œuf(s)", T.f1) and T.hatchFired(T.pq, T.f1) == 0)
+	T.f2 = #RT.fired + 1
+	T.act(T.pq, "claimQuest", 1)
+	check("Le résumé n'est donné qu'une fois", not T.notified(T.pq, "Pendant ton absence", T.f2))
+	T.cine = T.src("StarterPlayerScripts/Cinematics.client.lua")
+	check("Cinématiques : intro mémorisée dès son démarrage (markSeen) ; tutoriel caméra non enchaîné quand le guidage serveur (onb) est actif",
+		T.cine:find('if begin("intro", Config.CINE.intro, {}, false) then', 1, true) ~= nil and T.cine:find('markSeen("intro")', 1, true) ~= nil and T.cine:find('type(state.onb) ~= "table"', 1, true) ~= nil)
+
+	-- survol du hub : vrai Hub.server.lua + vrai HubClient
+	T.bootHub = function()
+		local R = newRuntime({ fs = fs, luau = luau, placeId = Config.Game.Places.hub })
+		if not R then
+			return nil
+		end
+		local m = R.buildTree("roblox/src", true)
+		R.task.spawn(function()
+			R.runScript(m)
+		end)
+		R.step(1)
+		return R
+	end
+	T.hubGui = function(R)
+		for _, o in ipairs(R.all) do
+			if rawget(o, "__props").Name == "HubCine" then
+				return o
+			end
+		end
+		return nil
+	end
+	T.visit = function(R, name, uid)
+		local client = R.buildClient("roblox/src/Hub")
+		local me = R.addPlayer(name, uid)
+		R.setLocalPlayer(me)
+		me:LoadCharacterAsync()
+		R.step(1)
+		R.task.spawn(function()
+			R.runScript(client.HubClient)
+		end)
+		R.step(4)
+		local g = T.hubGui(R)
+		local shown = g ~= nil and rawget(g, "__props").Enabled == true
+		R.step(10)
+		return shown, me
+	end
+	T.H = T.bootHub()
+	if T.H then
+		T.first, T.me = T.visit(T.H, "Neuf", 72001)
+		check("Hub : nouveau joueur (aucun profil) : survol à la première visite, mémorisé (ChipeOeufs_HubSeen_v1)" .. (#T.H.errors == 0 and "" or (" : " .. tostring(T.H.errors[1]))),
+			T.first == true and T.H.dataStores["ChipeOeufs_HubSeen_v1"] ~= nil and T.H.dataStores["ChipeOeufs_HubSeen_v1"].data.P_72001 ~= nil)
+	end
+	T.H2 = T.bootHub()
+	if T.H2 then
+		T.H2.dataStores["ChipeOeufs_HubSeen_v1"] = nil
+		local seen = T.H2.services.DataStoreService:GetDataStore("ChipeOeufs_HubSeen_v1")
+		seen.data.P_72001 = 1700000000
+		T.again = T.visit(T.H2, "Neuf", 72001)
+		T.H2.services.DataStoreService:GetDataStore("ChipeOeufs_v1").data.P_72002 = { v = { ver = 14, coins = 5 }, t = 1700000000 }
+		T.old = T.visit(T.H2, "Ancien", 72002)
+		check("Hub : deuxième visite (déjà vu) -> aucun survol ; ancien joueur (profil existant) -> aucun survol" .. (#T.H2.errors == 0 and "" or (" : " .. tostring(T.H2.errors[1]))), T.again == false and T.old == false)
+	end
+	T.H3 = T.bootHub()
+	if T.H3 then
+		rawget(T.H3.services.DataStoreService, "__props").GetDataStore = function()
+			error("DataStore indisponible (test)")
+		end
+		T.down = T.visit(T.H3, "Panne", 72003)
+		check("Hub : mémoire indisponible -> aucun survol (au moindre doute, rien ne se lance)", T.down == false)
+	end
 	T.env = { RT = RT, T = T }
 	env.vague1 = T
 end

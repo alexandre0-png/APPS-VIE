@@ -337,8 +337,35 @@ Players.PlayerAdded:Connect(function(player)
 	local ok, data = pcall(function()
 		return player:GetJoinData().TeleportData
 	end)
+	-- vague 1 (A4-01) : survol d'accueil à la TOUTE PREMIÈRE visite seulement. Mémoire persistante (DataStore ChipeOeufs_HubSeen_v1) ; un profil de jeu
+	-- déjà existant (ChipeOeufs_v1) compte comme « déjà vu » (anciens joueurs) ; au moindre doute (erreur, lenteur) : pas de survol. Lecture seule du profil.
+	task.spawn(function()
+		local okSeen, err = pcall(function()
+			if ok and type(data) == "table" then
+				return -- retour d'une partie : jamais de survol
+			end
+			local DSS = game:GetService("DataStoreService")
+			local seenStore = DSS:GetDataStore("ChipeOeufs_HubSeen_v1")
+			local k = "P_" .. player.UserId
+			if seenStore:GetAsync(k) ~= nil then
+				return
+			end
+			local profile = DSS:GetDataStore("ChipeOeufs_v1"):GetAsync(k)
+			seenStore:SetAsync(k, os.time()) -- mémorisé AVANT de jouer : jamais deux fois, même si le joueur part pendant le survol
+			if profile == nil and player.Parent then
+				player:SetAttribute("HubFirst", true)
+			end
+		end)
+		if not okSeen then
+			warn("[Hub] mémoire du survol indisponible (pas de survol) : " .. tostring(err))
+		end
+		if player.Parent and player:GetAttribute("HubFirst") ~= true then
+			player:SetAttribute("HubFirst", false) -- réponse donnée : le client ne joue rien
+		end
+	end)
 	if ok and type(data) == "table" then
 		player:SetAttribute("ReturnVisit", true) -- de retour d'une partie : pas de survol d'accueil
+
 		if type(data.partyId) == "string" then
 			P.leaveParty(data.partyId, player.UserId) -- de retour de la partie : la place se libère
 		end
