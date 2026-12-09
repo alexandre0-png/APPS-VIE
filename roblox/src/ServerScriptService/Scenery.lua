@@ -503,9 +503,29 @@ end
 
 ---------------------------------------------------------------- Chemins : routes pavées et chemins de terre (une dalle par segment, un disque à chaque coude)
 -- Hauteurs distinctes par segment (aucune face coplanaire, même aux croisements) ; la partie dans la place (déjà pavée) n'est pas dessinée.
+-- VAGUE 1 : un bout de chemin qui arrive au CENTRE d'une base s'arrête au bord de sa plateforme (+ 0,5) : plus de dalles cachées sous la dalle de
+-- la base. Retourne (x, z) du point corrigé, ou le point d'origine s'il n'est pas un centre de base. Pur, testé.
+function Scenery.trimToBase(G, half, ax, az, bx, bz)
+	for i, b in ipairs(G.bases) do
+		if math.abs(bx - b.x) < 1 and math.abs(bz - b.z) < 1 then
+			local dx, dz = ax - bx, az - bz
+			local len = math.sqrt(dx * dx + dz * dz)
+			if len < 1e-6 then
+				return bx, bz
+			end
+			local ua, us = G.baseLocal(i, bx + dx / len, bz + dz / len)
+			local m = math.max(math.abs(ua), math.abs(us))
+			local d = math.min(len, (half + 0.5) / math.max(m, 1e-6))
+			return bx + dx / len * d, bz + dz / len * d
+		end
+	end
+	return bx, bz
+end
+
 function Scenery.paths(h, parent, cfg, G)
 	local n = 0
 	local M2 = cfg.Map2
+	local bhalf = M2.basePlatform / 2
 	local px, pz, pr = M2.plaza.x, M2.plaza.z, M2.plaza.r - 2
 	for _, p in ipairs(M2.paths) do
 		local paved = p.kind ~= "dirt"
@@ -525,10 +545,17 @@ function Scenery.paths(h, parent, cfg, G)
 			end
 			if not (base == 0 and inA and inB) then
 				local top = base + (paved and ((k % 2 == 1) and 0.28 or 0.34) or ((k % 2 == 1) and 0.04 or 0.10))
-				flatSeg(h, { Name = paved and "PathStone" or "DirtPath", Color = col, Material = mat, CanCollide = false }, parent, ax, az, bx, bz, half * 2, top - 0.1, 0.2)
+				if G and G.bases then -- VAGUE 1 : arrêt au bord de la plateforme des bases (départ et arrivée)
+					local ox, oz = ax, az
+					ax, az = Scenery.trimToBase(G, bhalf, bx, bz, ax, az)
+					bx, bz = Scenery.trimToBase(G, bhalf, ox, oz, bx, bz)
+				end
+				local slab = flatSeg(h, { Name = paved and "PathStone" or "DirtPath", Color = col, Material = mat, CanCollide = false }, parent, ax, az, bx, bz, half * 2, top - 0.1, 0.2)
+				slab:SetAttribute("Path", p.name) -- VAGUE 1 : dressPaths ne retire que les dalles de CE chemin
 				n += 1
 				if k > 1 then
-					cyl(h, { Name = paved and "PathJoint" or "DirtPath", Color = col, Material = mat, CanCollide = false }, parent, half * 2, 0.2, Vector3.new(ax, base + (paved and 0.40 or 0.16) - 0.1, az))
+					local joint = cyl(h, { Name = paved and "PathJoint" or "DirtPath", Color = col, Material = mat, CanCollide = false }, parent, half * 2, 0.2, Vector3.new(p.pts[k][1], base + (paved and 0.40 or 0.16) - 0.1, p.pts[k][2]))
+					joint:SetAttribute("Path", p.name)
 					n += 1
 				end
 			end

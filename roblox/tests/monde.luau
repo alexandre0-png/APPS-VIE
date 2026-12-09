@@ -169,6 +169,7 @@ return function(env)
 	check("Aucun collider pour un buisson, une barrière, un banc, une lanterne ; mesures absurdes (0, NaN, nil, chaîne) -> aucun, sans erreur", AssetsMod.colliderSpec(nil, 1, 1, 1) == nil and AssetsMod.COLLIDER_KIND.bush == nil and AssetsMod.COLLIDER_KIND.fence == nil and AssetsMod.COLLIDER_KIND.bench_park == nil and AssetsMod.COLLIDER_KIND.lantern_post == nil and AssetsMod.colliderSpec("tree", 0, 5, 1) == nil and AssetsMod.colliderSpec("tree", 0 / 0, 5, 1) == nil and AssetsMod.colliderSpec("tree", nil, 5, 1) == nil and AssetsMod.colliderSpec("rock", "5", 5, 5) == nil)
 	check("Catégories : arbres du plan (tree, fir) et des familles Decor (tree_*), rochers, cabanes, puits, étals ; plafond " .. AssetsMod.COLLIDER_MAX .. " par catégorie", AssetsMod.COLLIDER_MAX == 50 and AssetsMod.COLLIDER_KIND.tree == "tree" and AssetsMod.COLLIDER_KIND.fir == "tree" and AssetsMod.COLLIDER_KIND.tree_pine_tier == "tree" and AssetsMod.COLLIDER_KIND.rock == "rock" and AssetsMod.COLLIDER_KIND.boulder_cluster == "rock" and AssetsMod.COLLIDER_KIND.hut == "hut" and AssetsMod.COLLIDER_KIND.well_roofed == "box")
 	local srcB = fs.readFile("roblox/src/ServerScriptService/Builder.lua")
+	T.srcB = srcB
 	check("Builder : maisons de repli solides (socle, murs, toits, cheminée, garage, perron, terrasse, enclos du niveau 1) ; porte et fenêtres décoratives", srcB:find("CanCollide = Builder.HOUSE_SOLID[name] == true", 1, true) ~= nil and srcB:find("HouseWall = true", 1, true) ~= nil and srcB:find("HouseDoor = true", 1, true) == nil)
 	check("Builder : chaque pose de dressWorld appelle AssetsMod.addCollider (dossier PropColliders, hors budgets du décor) ; Decor reçoit deps.collide", srcB:find("AssetsMod.addCollider(key, clone, x, z, gy or 0, rot, colliders, Builder.colliderCounts, Builder.decorColliderCounts)", 1, true) ~= nil and srcB:find("collide = collide", 1, true) ~= nil and fs.readFile("roblox/src/ServerScriptService/Decor.lua"):find("pcall(deps.collide, famName, clone, x, z, y, rot, folder, handle.colliders)", 1, true) ~= nil)
 	-- démarrage réel (vrai Main, chargeur factice) : colliders posés, invisibles, solides, comptés, jamais sur un chemin ni dans l'eau
@@ -265,4 +266,39 @@ return function(env)
 		check("Démarrage réel : " .. seen .. " étiquettes de la carte mesurées, aucune sous le sol local + 1 (" .. bad .. ")", seen > 20 and bad == 0)
 		check("Builder.groundSafety appelé après la carte, le décor et l'arène", srcB:find("result.groundFixes = Builder.groundSafety(world)", 1, true) ~= nil and select(2, srcB:gsub("Builder.groundSafety%(world%)", "")) >= 3)
 	end
+
+	---------------------------------------------------------------- 4. Nids, marches des bases, chemins
+	suite("Vague 1 (4) : nids posés, marche devant les bases, chemins arrêtés au bord des plateformes, dalles des chemins voisins conservées")
+	check("Nids : tertre posé sur l'herbe (centre 0,35, épaisseur 0,7 -> bas à 0) ; paille au-dessus du tertre", srcB:find("CFrame.new(nx, 0.35, nz)", 1, true) ~= nil and srcB:find("CFrame.new(nx, 0.72, nz)", 1, true) ~= nil and srcB:find("CFrame.new(nx, 1, nz)", 1, true) == nil)
+	check("Bases : une marche d'accès (BaseStep, dessus à 0,5) devant chaque plateforme, dans l'axe du spawn", srcB:find("Name = \"BaseStep\"", 1, true) ~= nil and srcB:find("CFrame.new(0, 0.25, -half - 1.2)", 1, true) ~= nil)
+	local half = Config.Map2.basePlatform / 2
+	T.trimOk = true
+	for i, b in ipairs(G.bases) do
+		for _, from in ipairs({ { 0, 0 }, { b.x + 100, b.z + 37 }, { b.x - 60, b.z + 90 } }) do
+			local x, z = Scenery.trimToBase(G, half, from[1], from[2], b.x, b.z)
+			local a, sd = G.baseLocal(i, x, z)
+			if math.abs(math.max(math.abs(a), math.abs(sd)) - (half + 0.5)) > 1e-6 then
+				T.trimOk = false
+			end
+		end
+	end
+	local tx, tz = Scenery.trimToBase(G, half, 0, 0, 50, 50)
+	check("Scenery.trimToBase : un chemin qui vise le centre d'une base s'arrête au bord de sa plateforme (+ 0,5), quel que soit l'angle d'arrivée ; ailleurs inchangé", T.trimOk and tx == 50 and tz == 50)
+	local pparts = {}
+	local okP, nP = pcall(Scenery.paths, T.helpers(pparts), {}, Config, G)
+	T.under, T.tagged = 0, 0
+	for _, p in ipairs(pparts) do
+		if p.attrs.Path ~= nil then
+			T.tagged = T.tagged + 1
+		end
+		if p.Name == "PathStone" or p.Name == "DirtPath" then
+			for i = 1, #G.bases do
+				if p.Position and G.distToBase(i, p.Position.X, p.Position.Z, half - 0.5) <= 0 then
+					T.under = T.under + 1
+				end
+			end
+		end
+	end
+	check("Scenery.paths : " .. tostring(nP) .. " dalles, toutes marquées de leur chemin (attribut Path : " .. T.tagged .. "), aucun milieu de dalle sous une plateforme (" .. T.under .. ")", okP and nP == #pparts and T.tagged == #pparts and T.under == 0)
+	check("dressPaths : ne retire que les dalles du chemin habillé (attribut Path) et ne pose aucune tuile sous une plateforme", srcB:find("d:GetAttribute(\"Path\") == path.name", 1, true) ~= nil and srcB:find("Gp.distToBase(bi, t.x, t.z, Config.Map2.basePlatform / 2) <= 0", 1, true) ~= nil)
 end

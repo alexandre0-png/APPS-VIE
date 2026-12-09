@@ -351,17 +351,6 @@ function MapGeo.new(Config, fresh)
 		end
 		return nil
 	end
-	local function inStoneBridge(x, z)
-		local b = stoneBridge()
-		if not b then
-			return false
-		end
-		local hx, hz = b.w / 2, b.len / 2 + 2
-		if b.axis ~= "NS" then
-			hx, hz = b.len / 2 + 2, b.w / 2
-		end
-		return math.abs(x - b.x) <= hx and math.abs(z - b.z) <= hz
-	end
 	local AR = M.arena
 	local arenaDirs = {}
 	do
@@ -394,6 +383,8 @@ function MapGeo.new(Config, fresh)
 		end
 		return false
 	end
+	-- Version compacte (moins de 4 millions d'instructions Lua : jamais de longue boucle sans rendre la main) : classement des cases en une passe
+	-- avec rejets rapides par rectangle, liens calculés à la volée.
 	function G.computeFlood()
 		local cell = G.cell
 		local nx = math.floor((B.x1 - B.x0) / cell)
@@ -401,65 +392,97 @@ function MapGeo.new(Config, fresh)
 		local kind, inBr, seen = {}, {}, {}
 		local sb = stoneBridge()
 		local alongNS = sb ~= nil and sb.axis == "NS"
-		local function center(i, j)
-			return B.x0 + (i + 0.5) * cell, B.z0 + (j + 0.5) * cell
+		local bx0, bx1, bz0, bz1 = 1, -1, 1, -1
+		if sb then
+			local hx, hz = sb.w / 2, sb.len / 2 + 2
+			if not alongNS then
+				hx, hz = sb.len / 2 + 2, sb.w / 2
+			end
+			bx0, bx1, bz0, bz1 = sb.x - hx, sb.x + hx, sb.z - hz, sb.z + hz
 		end
+		local L = G.landing
+		local kx, kz, kh = G.keep.x, G.keep.z, G.keep.half
+		local cab = M.cabin
+		local ringOut = AR.r - 0.5
+		local xmin, xmax, zmin, zmax = B.x0 + 1, B.x1 - 1, B.z0 + 1, B.z1 - 1
 		for j = 0, nz - 1 do
+			local z = B.z0 + (j + 0.5) * cell
+			local base = j * nx
 			for i = 0, nx - 1 do
-				local x, z = center(i, j)
-				local id = i + j * nx
-				if not G.inBounds(x, z, 1) or solidAt(x, z) then
-					kind[id] = 0
-				elseif G.onPlateau(x, z) then
-					kind[id] = 2
-				else
-					kind[id] = 1
+				local x = B.x0 + (i + 0.5) * cell
+				local id = base + i
+				local k = 1
+				if x < xmin or x > xmax or z < zmin or z > zmax then
+					k = 0
+				elseif math.abs(x - kx) < kh and math.abs(z - kz) < kh then
+					k = 0
+				elseif math.abs(x - cab.x) < cab.w / 2 and math.abs(z - cab.z) < cab.d / 2 then
+					k = 0
+				elseif math.abs(x - AR.x) < ringOut and math.abs(z - AR.z) < ringOut and solidAt(x, z) then
+					k = 0
+				elseif (x >= C.x0 and x <= C.x1 and z >= C.z0 and z <= C.z1) or (x >= L.x0 and x <= L.x1 and z >= L.z0 and z <= L.z1) then
+					k = 2
 				end
-				inBr[id] = inStoneBridge(x, z)
+				kind[id] = k
+				if x >= bx0 and x <= bx1 and z >= bz0 and z <= bz1 then
+					inBr[id] = true
+				end
 			end
 		end
 		local walls = G.riverWalls(1)
-		local function link(i, j, i2, j2)
-			local a, b = i + j * nx, i2 + j2 * nx
-			if kind[b] == 0 then
-				return false
-			end
-			if inBr[a] or inBr[b] then
-				if not (inBr[a] and inBr[b]) then -- entrée ou sortie du pont de pierre : seulement par ses bouts (le long de son axe)
-					if (alongNS and i ~= i2) or ((not alongNS) and j ~= j2) then
-						return false
-					end
-				end
-			elseif kind[a] ~= kind[b] then
-				return false -- falaise du plateau
-			end
-			if #walls > 0 then
-				local ax, az = center(i, j)
-				local bx, bz = center(i2, j2)
-				for _, w in ipairs(walls) do
-					if MapGeo.segmentsCross(ax, az, bx, bz, w[1], w[2], w[3], w[4]) then
-						return false
-					end
-				end
-			end
-			return true
-		end
+		local nw = #walls
 		local si = math.floor((M.plaza.x - B.x0) / cell)
 		local sj = math.floor((M.plaza.z - B.z0) / cell)
-		local queue, head = { si + sj * nx }, 1
-		seen[si + sj * nx] = true
-		local dirs = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
-		while head <= #queue do
-			local id = queue[head]
+		local start = si + sj * nx
+		local queue, head, tail = { start }, 1, 1
+		seen[start] = true
+		while head <= tail do
+			local a = queue[head]
 			head = head + 1
-			local i, j = id % nx, math.floor(id / nx)
-			for _, d in ipairs(dirs) do
-				local i2, j2 = i + d[1], j + d[2]
+			local i = a % nx
+			local j = (a - i) / nx
+			local ka, ba = kind[a], inBr[a]
+			for d = 1, 4 do
+				local i2, j2 = i, j
+				if d == 1 then
+					i2 = i + 1
+				elseif d == 2 then
+					i2 = i - 1
+				elseif d == 3 then
+					j2 = j + 1
+				else
+					j2 = j - 1
+				end
 				if i2 >= 0 and i2 < nx and j2 >= 0 and j2 < nz then
-					local id2 = i2 + j2 * nx
-					if not seen[id2] and link(i, j, i2, j2) then
-						seen[id2] = true
-						queue[#queue + 1] = id2
+					local b = i2 + j2 * nx
+					local kb = kind[b]
+					if not seen[b] and kb ~= 0 then
+						local ok = true
+						local bb = inBr[b]
+						if ba or bb then
+							if not (ba and bb) then -- pont de pierre : entrée et sortie seulement par ses bouts (le long de son axe)
+								if (alongNS and i ~= i2) or ((not alongNS) and j ~= j2) then
+									ok = false
+								end
+							end
+						elseif ka ~= kb then
+							ok = false -- falaise du plateau
+						end
+						if ok and nw > 0 then
+							local ax, az = B.x0 + (i + 0.5) * cell, B.z0 + (j + 0.5) * cell
+							local cx, cz = B.x0 + (i2 + 0.5) * cell, B.z0 + (j2 + 0.5) * cell
+							for _, w in ipairs(walls) do
+								if MapGeo.segmentsCross(ax, az, cx, cz, w[1], w[2], w[3], w[4]) then
+									ok = false
+									break
+								end
+							end
+						end
+						if ok then
+							seen[b] = true
+							tail = tail + 1
+							queue[tail] = b
+						end
 					end
 				end
 			end
@@ -467,11 +490,11 @@ function MapGeo.new(Config, fresh)
 		local pockets = {}
 		for id = 0, nx * nz - 1 do
 			if kind[id] ~= 0 and not seen[id] then
-				local x, z = center(id % nx, math.floor(id / nx))
-				pockets[#pockets + 1] = { x = x, z = z, plateau = kind[id] == 2 }
+				local i = id % nx
+				pockets[#pockets + 1] = { x = B.x0 + (i + 0.5) * cell, z = B.z0 + ((id - i) / nx + 0.5) * cell, plateau = kind[id] == 2 }
 			end
 		end
-		flood = { nx = nx, nz = nz, kind = kind, seen = seen, pockets = pockets, walkable = #queue }
+		flood = { nx = nx, nz = nz, kind = kind, seen = seen, pockets = pockets, walkable = tail }
 		return flood
 	end
 	-- Cases praticables sans sortie { {x, z, plateau}, ... } (liste vide attendue) et nombre de cases atteintes depuis la place.

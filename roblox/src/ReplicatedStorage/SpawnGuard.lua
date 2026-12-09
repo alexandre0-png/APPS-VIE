@@ -26,8 +26,9 @@ function SpawnGuard.attach(opts)
 		pcall(function()
 			local Shared = ReplicatedStorage:WaitForChild("Shared")
 			local Config = require(Shared:WaitForChild("Config"))
-			geo = require(Shared:WaitForChild("MapGeo")).new(Config)
-			geo.pockets() -- grille calculée une fois au démarrage (pas au premier sauvetage)
+			local g = require(Shared:WaitForChild("MapGeo")).new(Config)
+			g.pockets() -- grille calculée une fois au démarrage (pas au premier sauvetage)
+			geo = g -- seulement si le calcul a réussi : jamais recalculé à chaque tour
 		end)
 	end
 	-- Poche (consultation O(1) de la grille) à chaque tour ; l'eau (plus coûteuse) seulement dans une poche ou quand `withWater` (1 tour sur 4,

@@ -1626,6 +1626,7 @@ function Builder.dressPaths(assets)
 			return st and st.ok and st.parts or 0
 		end
 		local PL = Config.Map2.plaza
+		local Gp = MapGeoMod.new(Config)
 		for _, path in ipairs(Config.Map2.paths) do
 			local poly = path.pts
 			local plan = PlacementMod.pathTiles(poly, A.pathTile, A.pathWind)
@@ -1637,6 +1638,11 @@ function Builder.dressPaths(assets)
 					key, c = "path_straight", cost("path_straight")
 				end
 				local onPlaza = math.sqrt((t.x - PL.x) ^ 2 + (t.z - PL.z) ^ 2) < PL.r -- la place est déjà pavée
+				for bi = 1, #Gp.bases do -- VAGUE 1 : aucune tuile sous la plateforme d'une base (Parts gaspillées, invisibles)
+					if Gp.distToBase(bi, t.x, t.z, Config.Map2.basePlatform / 2) <= 0 then
+						onPlaza = true
+					end
+				end
 				if not onPlaza and not (P.blocked(t.x, t.z, 2, { allowDomain = true, allowPlateau = true }) == "eau") then
 					wanted = wanted + 1
 					if c > 0 and used + c <= A.pathBudgetParts then
@@ -1659,7 +1665,9 @@ function Builder.dressPaths(assets)
 			if placedHere > 0 and placedHere == wanted then -- tout le tracé est habillé : les dalles procédurales de ce chemin sont retirées
 				Builder.blenderPaths[path.name] = true -- lot graphismes : pas de dalles de variation sur un chemin dont les pavés sont remplacés
 				for _, d in ipairs(world:GetDescendants()) do
-					if (d.Name == "PathStone" or d.Name == "PathJoint" or d.Name == "DirtPath") and d:IsA("BasePart") then
+					-- VAGUE 1 : seulement les dalles de CE chemin (attribut Path posé par Scenery.paths) : un chemin voisin qui croise ou longe celui-ci
+				-- garde les siennes (avant : trous aux croisements, comme en (0, -140))
+				if (d.Name == "PathStone" or d.Name == "PathJoint" or d.Name == "DirtPath") and d:IsA("BasePart") and d:GetAttribute("Path") == path.name then
 						for k = 1, #poly - 1 do
 							if PlacementMod.distToSegment(d.Position.X, d.Position.Z, poly[k][1], poly[k][2], poly[k + 1][1], poly[k + 1][2]) < A.pathWind + 6 then
 								d:Destroy()
@@ -2523,8 +2531,9 @@ function Builder.build()
 		end
 		for ni, np in ipairs(t.nests or {}) do
 			local nx, nz = np[1], np[2]
-			local mound = part({ Name = "Nest", Size = Vector3.new(0.7, 6, 6), CFrame = CFrame.new(nx, 1, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(120, 84, 56), Material = Enum.Material.Wood, CanCollide = false }, folder)
-			part({ Name = "NestStraw", Size = Vector3.new(0.3, 4.4, 4.4), CFrame = CFrame.new(nx, 1.32, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(226, 196, 120), Material = Enum.Material.Fabric, CanCollide = false }, folder)
+			-- VAGUE 1 : tertre POSÉ sur l'herbe (centre 0,35, épaisseur 0,7 : bas à 0 ; avant il flottait de 0,65), paille dessus (0,72)
+			local mound = part({ Name = "Nest", Size = Vector3.new(0.7, 6, 6), CFrame = CFrame.new(nx, 0.35, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(120, 84, 56), Material = Enum.Material.Wood, CanCollide = false }, folder)
+			part({ Name = "NestStraw", Size = Vector3.new(0.3, 4.4, 4.4), CFrame = CFrame.new(nx, 0.72, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(226, 196, 120), Material = Enum.Material.Fabric, CanCollide = false }, folder)
 			Scenery.marker(sceneryHelpers, Vector3.new(nx, 0.5 + ni * 0.06, nz), folder, "✋", 8) -- hauteurs distinctes : nids proches (enclos sauvage) sans z-fighting
 			sceneryParts += 1
 			result.nests[#result.nests + 1] = { rival = nestRival, terr = t.key, weights = (not riv) and t.data.weights or nil, pos = Vector3.new(nx, 3.2 + y0, nz), mound = mound, folder = folder, egg = nil, rt = math.random() * 6 }
@@ -2660,6 +2669,8 @@ function Builder.build()
 			part({ Name = "LampPost", Size = Vector3.new(0.9, 7, 0.9), CFrame = cf * CFrame.new(c[1], 4.5, c[2]), Color = Color3.fromRGB(50, 52, 60), Material = Enum.Material.Metal }, model)
 			ball({ Name = "Lamp", Size = Vector3.new(1.8, 1.8, 1.8), CFrame = cf * CFrame.new(c[1], 8.4, c[2]), Color = Color3.fromRGB(255, 235, 170), Material = Enum.Material.Neon }, model)
 		end
+		-- VAGUE 1 : marche d'accès devant la plateforme (ressaut de 1 stud coupé en deux demi-marches), dans l'axe du spawn et des routes
+		part({ Name = "BaseStep", Size = Vector3.new(16, 0.5, 2.4), CFrame = cf * CFrame.new(0, 0.25, -half - 1.2), Color = Color3.fromRGB(62, 112, 88):Lerp(pc, 0.15), Material = Enum.Material.Concrete }, model)
 		local glow = Instance.new("PointLight")
 		glow.Color = Color3.fromRGB(255, 235, 190)
 		glow.Range = 45
