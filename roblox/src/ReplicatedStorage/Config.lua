@@ -2229,6 +2229,10 @@ Config.Map2 = {
 	},
 	neighbors = { { 1, 2, "B1B2" }, { 1, 3, "B1B3" }, { 3, 5, "B3B5" }, { 5, 4, "B5B4" } }, -- bases voisines et chemin qui les relie (B2 et B4 : par la place)
 }
+-- VAGUE 1 (demandé par la mission monde) : exceptions d'orientation des pets Blender, par indice d'espèce : { yaw, pitch, roll } en degrés = direction du
+-- museau du modèle livré par rapport à -Z (ex. [12] = { yaw = 90 } pour un modèle livré museau vers +X). Vide : tous les modèles sont livrés face -Z,
+-- debout (règle de BLENDER_REQUESTS) ; à remplir d'après un contrôle dans Studio (A_FAIRE_UTILISATEUR). Lu par Builder (customPet).
+Config.petOrient = {}
 
 ---------------------------------------------------------------- Lot GRAPHISMES : lumière unifiée, sol, arbres, budgets de rendu
 -- Lumière : UNE palette chaude pour toute la carte. Chaque zone (hub = village et place, plots = parcelles des joueurs, arena = colisée, castle = château,

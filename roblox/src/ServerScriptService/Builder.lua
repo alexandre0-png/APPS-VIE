@@ -411,20 +411,42 @@ local function customPet(petIdx, size)
 		if not fitted then
 			error(why)
 		end
-		local first = nil
+		local parts = {}
 		for _, d in ipairs(clone:GetDescendants()) do
 			if d:IsA("BasePart") then
 				d.Anchored = true
 				d.CanCollide = false
-				first = first or d
+				parts[#parts + 1] = d
 			end
 		end
-		if not first then
+		if #parts == 0 then
 			error("aucune part")
 		end
-		clone.PrimaryPart = clone.PrimaryPart or first
+		-- VAGUE 1 : orientation et pivot NORMALISÉS (avant : repère de la première pièce venue, pet couché ou « qui regarde le sol » si cette
+		-- pièce portait la rotation de l'import, posé à height / 2 en supposant un pivot au centre). Repère du pivot = axes du monde (modèle
+		-- livré face -Z, debout), corrigé par Config.petOrient[espèce] pour les exceptions ; pivot au BAS de la boîte englobante : l'appelant
+		-- pose donc le pet au contact du socle (levage 0).
+		clone.PrimaryPart = nil
+		local box0 = clone:GetBoundingBox()
+		clone.WorldPivot = CFrame.new(box0.Position)
+		local pitch, yaw, roll = AssetsMod.petOrientation(Config.petOrient, petIdx)
+		if pitch ~= 0 or yaw ~= 0 or roll ~= 0 then
+			clone:PivotTo(CFrame.new(box0.Position) * CFrame.Angles(pitch, yaw, roll):Inverse()) -- redresse le modèle : museau vers -Z
+			clone.WorldPivot = CFrame.new(clone:GetPivot().Position)
+		end
+		local box, ext = clone:GetBoundingBox()
+		local bottom = CFrame.new(box.Position.X, box.Position.Y - ext.Y / 2, box.Position.Z)
+		local info = {}
+		for i, d in ipairs(parts) do
+			info[i] = { name = d.Name, volume = d.Size.X * d.Size.Y * d.Size.Z }
+		end
+		local prim = parts[AssetsMod.primaryIndex(info)] -- plus grosse pièce hors yeux / nez : porte l'étiquette et le pivot
+		clone.PrimaryPart = prim
+		prim.PivotOffset = prim.CFrame:ToObjectSpace(bottom)
+		clone:SetAttribute("PivotBase", true)
+		clone:SetAttribute("Height", ext.Y)
 		clone.Name = "Pet"
-		return height / 2, height + 1.2
+		return 0, (box.Position.Y + ext.Y / 2 - prim.Position.Y) + 1.2
 	end)
 	if not ok then
 		pcall(function()
@@ -452,6 +474,60 @@ local function evolveLook(model, f, lift, labelY)
 	return lift * k, labelY * k
 end
 
+-- Particules de mutation (pet procédural ET modèle Blender) : étincelles de la couleur de la mutation, arc-en-ciel en dégradé.
+local function mutationParticles(parent, mut, R)
+	if not (mut.color or mut.rainbow) or not parent then
+		return
+	end
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = SPARK
+	e.Rate = 8
+	e.Lifetime = NumberRange.new(1, 2)
+	e.Speed = NumberRange.new(1, 3)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.LightEmission = 1
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5 * R), NumberSequenceKeypoint.new(1, 0) })
+	if mut.rainbow then
+		e.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 60, 60)),
+			ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 240, 60)),
+			ColorSequenceKeypoint.new(0.66, Color3.fromRGB(60, 255, 120)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 120, 255)),
+		})
+	else
+		e.Color = ColorSequence.new(mut.color)
+	end
+	e.Parent = parent
+end
+
+-- VAGUE 1 : la mutation (Doré, Néon, Arc-en-ciel...) s'applique AUSSI aux modèles Blender (avant : retour avant la teinte, « le mouton doré n'est
+-- pas doré »). Teinte des pièces du corps choisies par Assets.mutationTargets (ni yeux, nez, bec, dents, sabots, ni accents sombres), reflet
+-- léger, particules sur la pièce principale. Aucune Part ajoutée. Retourne le nombre de pièces teintées.
+function Builder.mutateModel(model, mut)
+	if not (mut and (mut.color or mut.rainbow)) then
+		return 0
+	end
+	local n = 0
+	pcall(function()
+		local parts, info = {}, {}
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") then
+				parts[#parts + 1] = d
+				info[#info + 1] = { name = d.Name, color = d.Color }
+			end
+		end
+		local col = mut.color or Color3.fromRGB(255, 120, 220)
+		for _, i in ipairs(AssetsMod.mutationTargets(info)) do
+			parts[i].Color = col
+			parts[i].Reflectance = 0.15
+			n = n + 1
+		end
+		mutationParticles(model.PrimaryPart, mut, 1)
+		model:SetAttribute("Mutated", n)
+	end)
+	return n
+end
+
 function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	local def = Config.PETS[petIdx]
 	local size = Config.SIZES[sizeIdx]
@@ -459,6 +535,7 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	local custom, customLift, customLabel = customPet(petIdx, size)
 	if custom then
 		custom:SetAttribute("Tier", def.tier)
+		Builder.mutateModel(custom, mut)
 		customLift, customLabel = evolveLook(custom, form, customLift, customLabel) -- idée 2 : forme 2
 		return custom, customLift, customLabel
 	end
@@ -604,27 +681,7 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	coin.Parent = body
 
 	-- mutation : particules
-	if mut.color or mut.rainbow then
-		local e = Instance.new("ParticleEmitter")
-		e.Texture = SPARK
-		e.Rate = 8
-		e.Lifetime = NumberRange.new(1, 2)
-		e.Speed = NumberRange.new(1, 3)
-		e.SpreadAngle = Vector2.new(180, 180)
-		e.LightEmission = 1
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5 * R), NumberSequenceKeypoint.new(1, 0) })
-		if mut.rainbow then
-			e.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 60, 60)),
-				ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 240, 60)),
-				ColorSequenceKeypoint.new(0.66, Color3.fromRGB(60, 255, 120)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 120, 255)),
-			})
-		else
-			e.Color = ColorSequence.new(mut.color)
-		end
-		e.Parent = body
-	end
+	mutationParticles(body, mut, R)
 
 	-- étiquette
 	model:SetAttribute("Height", lift)
@@ -3120,9 +3177,15 @@ function Builder.dressWorld(assets)
 	return ok and total or 0, placed
 end
 
+Builder.FOLLOW_LIFT = 0.8 -- VAGUE 1 : le client place le pivot d'un suiveur à racine - 2,2 (~0,8 au-dessus du sol) : le bas d'un modèle Blender y touche le sol
 function Builder.follower(petIdx, sizeIdx, mutIdx, form)
 	local model = Builder.pet(petIdx, sizeIdx, mutIdx, form) -- idée 2 : forme 2 (agrandie de visualScale avant la réduction à 0,45)
 	model:ScaleTo(0.45)
+	if model:GetAttribute("PivotBase") and model.PrimaryPart then
+		pcall(function()
+			model.PrimaryPart.PivotOffset = model.PrimaryPart.PivotOffset * CFrame.new(0, Builder.FOLLOW_LIFT, 0)
+		end)
+	end
 	model:SetAttribute("Seed", petIdx * 31 + sizeIdx * 7 + mutIdx)
 	return model
 end

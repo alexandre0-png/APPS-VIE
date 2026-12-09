@@ -301,4 +301,96 @@ return function(env)
 	end
 	check("Scenery.paths : " .. tostring(nP) .. " dalles, toutes marquées de leur chemin (attribut Path : " .. T.tagged .. "), aucun milieu de dalle sous une plateforme (" .. T.under .. ")", okP and nP == #pparts and T.tagged == #pparts and T.under == 0)
 	check("dressPaths : ne retire que les dalles du chemin habillé (attribut Path) et ne pose aucune tuile sous une plateforme", srcB:find("d:GetAttribute(\"Path\") == path.name", 1, true) ~= nil and srcB:find("Gp.distToBase(bi, t.x, t.z, Config.Map2.basePlatform / 2) <= 0", 1, true) ~= nil)
+	---------------------------------------------------------------- 5. Pets Blender : mutations, pivot au sol, orientation
+	suite("Vague 1 (5) : pets Blender (mutation appliquée hors yeux et accents sombres, pivot au bas de la boîte, orientation par espèce, budget 40)")
+	local A = T.A
+	local function c(hex)
+		local r, g, b = A.parseColorSuffix("x__" .. hex)
+		return { R = r / 255, G = g / 255, B = b / 255 }
+	end
+	-- mouton Blender livré (24 Parts) : pièces nommées Nom__RRGGBB (doublons d'import .001)
+	T.sheep = {
+		{ "Corps__FAFAFA", 3, 2, 4 }, { "Laine__FAFAFA", 3.4, 1.6, 3.6 }, { "Laine__FAFAFA.001", 1, 1, 1 }, { "Laine__FAFAFA.002", 1, 1, 1 }, { "Laine__FAFAFA.003", 1, 1, 1 },
+		{ "Laine__FAFAFA.004", 1, 1, 1 }, { "Laine__FAFAFA.005", 1, 1, 1 }, { "Laine__FAFAFA.006", 1, 1, 1 }, { "Tete__3A3A42", 1.2, 1.2, 1.2 }, { "Nez__2A2A2E", 0.4, 0.3, 0.2 },
+		{ "Yeux__1A1A1E", 0.2, 0.2, 0.1 }, { "Yeux__1A1A1E.001", 0.2, 0.2, 0.1 }, { "Oreilles__3A3A42", 0.5, 0.2, 0.3 }, { "Oreilles__3A3A42.001", 0.5, 0.2, 0.3 },
+		{ "Pattes__3A3A42", 0.4, 1, 0.4 }, { "Pattes__3A3A42.001", 0.4, 1, 0.4 }, { "Pattes__3A3A42.002", 0.4, 1, 0.4 }, { "Pattes__3A3A42.003", 0.4, 1, 0.4 },
+		{ "Queue__FAFAFA", 0.5, 0.5, 0.4 }, { "Laine__FAFAFA.007", 1, 1, 1 }, { "Laine__FAFAFA.008", 1, 1, 1 }, { "Laine__FAFAFA.009", 1, 1, 1 }, { "Laine__FAFAFA.010", 1, 1, 1 }, { "Laine__FAFAFA.011", 1, 1, 1 },
+	}
+	local info, names = {}, {}
+	for i, q in ipairs(T.sheep) do
+		info[i] = { name = q[1], color = c(q[1]:match("__(%x%x%x%x%x%x)")), volume = q[2] * q[3] * q[4] }
+		names[i] = A.baseName(q[1])
+	end
+	local tg = A.mutationTargets(info)
+	local hit = {}
+	for _, i in ipairs(tg) do
+		hit[names[i]] = (hit[names[i]] or 0) + 1
+	end
+	check("Mutation du mouton (24 Parts) : Corps, Laine (12) et Queue teints ; Tête, Pattes, Oreilles sombres, Yeux et Nez jamais", #T.sheep == 24 and hit.Corps == 1 and hit.Laine == 12 and hit.Queue == 1 and hit.Tete == nil and hit.Pattes == nil and hit.Oreilles == nil and hit.Yeux == nil and hit.Nez == nil)
+	check("Mutation d'un pet entièrement sombre (corbeau) : toutes les pièces sauf yeux / bec teintées (la mutation reste visible)", (function()
+		local r = A.mutationTargets({ { name = "Corps__202024", color = c("202024") }, { name = "Ailes__18181C", color = c("18181C") }, { name = "Bec__E0A020", color = c("E0A020") }, { name = "Yeux__F0F0F0", color = c("F0F0F0") } })
+		return #r == 2 and r[1] == 1 and r[2] == 2
+	end)())
+	check("Mutation : liste vide ou couleurs absentes -> pas d'erreur (pièces sans couleur = claires)", #A.mutationTargets({}) == 0 and #A.mutationTargets(nil) == 0 and #A.mutationTargets({ { name = "Corps" } }) == 1)
+	check("Pièce principale (étiquette et pivot) : la plus volumineuse hors yeux / nez (Corps 3 x 2 x 4 du mouton)", A.primaryIndex(info) == 1 and A.primaryIndex({ { name = "Yeux__000000", volume = 99 }, { name = "Corps__FFFFFF", volume = 1 } }) == 2 and A.primaryIndex({}) == nil)
+	local p0, y0, r0 = A.petOrientation(Config.petOrient, 28)
+	local p1, y1 = A.petOrientation({ [12] = { yaw = 90, pitch = -90 } }, 12)
+	check("Orientation : Config.petOrient vide par défaut (face -Z) ; exception par espèce en degrés -> radians ; entrées invalides -> 0", type(Config.petOrient) == "table" and p0 == 0 and y0 == 0 and r0 == 0 and math.abs(y1 - math.pi / 2) < 1e-9 and math.abs(p1 + math.pi / 2) < 1e-9 and A.petOrientation(nil, 1) == 0 and A.petOrientation({ [1] = { yaw = "x" } }, 1) == 0)
+	check("Budget : le mouton (24 Parts) tient sous le plafond des pets du Bestiaire (" .. tostring(Config.Assets.petsMaxPartsNew) .. ") et du combat (" .. tostring(Config.Assets.combatMaxParts) .. ") ; la mutation n'ajoute aucune Part", 24 <= Config.Assets.petsMaxPartsNew and 24 <= Config.Assets.combatMaxParts and Config.Assets.combatMaxParts == 40)
+	-- vrai Builder.pet (runtime factice) avec ce mouton comme modèle Blender
+	if T.RT then
+		local RT = T.RT
+		local B = RT.require(RT.services.ServerScriptService:FindFirstChild("Builder"))
+		local cfgR = RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config"))
+		local function sheepModel()
+			local m = RT.instance("Model", "Mouton")
+			for _, q in ipairs(T.sheep) do
+				local part = RT.instance("MeshPart", q[1])
+				part.Size = RT.env.Vector3.new(q[2], q[3], q[4])
+				local hx = q[1]:match("__(%x%x%x%x%x%x)")
+				part.Color = RT.env.Color3.fromRGB(tonumber(hx:sub(1, 2), 16), tonumber(hx:sub(3, 4), 16), tonumber(hx:sub(5, 6), 16))
+				part.Parent = m
+			end
+			rawset(m, "__fakeSize", RT.env.Vector3.new(1, 1, 1))
+			return m
+		end
+		B.setAssets({ clonePet = function() return sheepModel() end, cloneModel = function() return nil end })
+		local okP, m, lift, labelY = pcall(B.pet, 28, 3, 2, 1)
+		local gold = cfgR.MUTS[2].color
+		local byName, prim = {}, nil
+		local nParts = 0
+		if okP and m then
+			prim = m.PrimaryPart
+			for _, d in ipairs(m:GetDescendants()) do
+				if d:IsA("BasePart") then
+					nParts = nParts + 1
+					local bn = A.baseName(d.Name)
+					byName[bn] = byName[bn] or {}
+					table.insert(byName[bn], d.Color)
+				end
+			end
+		end
+		local function all(bn, want)
+			for _, col in ipairs(byName[bn] or {}) do
+				if col ~= want then
+					return false
+				end
+			end
+			return byName[bn] ~= nil
+		end
+		local function none(bn)
+			for _, col in ipairs(byName[bn] or {}) do
+				if col == gold then
+					return false
+				end
+			end
+			return byName[bn] ~= nil
+		end
+		check("Builder.pet (mouton Blender, mutation Doré) : modèle posé, levage 0 (pivot au bas de la boîte, au contact du socle), étiquette au-dessus" .. (okP and "" or " : " .. tostring(m)), okP and m ~= nil and lift == 0 and type(labelY) == "number" and labelY > 1 and m:GetAttribute("PivotBase") == true)
+		check("Builder.pet : pièce principale = Corps (pas les yeux), PivotOffset posé (pivot au bas de la boîte)", prim ~= nil and A.baseName(prim.Name) == "Corps" and rawget(prim, "__props").PivotOffset ~= nil)
+		check("Builder.pet : Doré FFD000 sur Corps, Laine, Queue ; Tête, Pattes, Oreilles, Yeux, Nez inchangés ; " .. nParts .. " Parts (<= 40), particules de mutation", m ~= nil and all("Corps", gold) and all("Laine", gold) and all("Queue", gold) and none("Tete") and none("Pattes") and none("Oreilles") and none("Yeux") and none("Nez") and nParts == 24 and m:GetAttribute("Mutated") == 14)
+		local okF, f = pcall(B.follower, 28, 3, 1, 1)
+		check("Builder.follower (modèle Blender, sans mutation) : réduit à 0,45, pivot relevé de " .. tostring(B.FOLLOW_LIFT) .. " (bas du modèle au sol sous le pivot du client)", okF and f ~= nil and f:GetAttribute("PivotBase") == true and f:GetAttribute("Mutated") == nil and B.FOLLOW_LIFT == 0.8)
+		B.setAssets(nil)
+	end
 end
