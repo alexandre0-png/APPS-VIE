@@ -2568,8 +2568,10 @@ local function beltRemoveVisual(id)
 			local os_ = op and sessions[op]
 			if os_ and os_.welcome == "offered" then
 				-- vague 1 (A2-A5) : l'œuf de bienvenue est tombé dans le bac sans être pris : il revient (un seul à la fois) jusqu'à ce que le joueur le prenne
-				if Belt.welcomeMissed(beltSt, v.egg) and K8.beltWelcome then
+				os_.welcomeRetries = (os_.welcomeRetries or 0) + 1
+				if os_.welcomeRetries <= (BC.welcome.retries or 5) and Belt.welcomeMissed(beltSt, v.egg) and K8.beltWelcome then
 					os_.welcome = "wait"
+
 					notify(op, "🎁 Ton œuf de bienvenue revient sur le tapis du marché dans quelques secondes !")
 					task.delay(BC.welcome.retry or 6, function()
 						local okW, errW = pcall(K8.beltWelcome, op, os_, true)
@@ -2866,9 +2868,7 @@ function actions.lockDoor(s)
 	if (s.lockUntil or 0) > now then
 		return notify(s.player, "🔒 Ta porte est déjà fermée : encore " .. math.ceil(s.lockUntil - now) .. " s.") -- vague 1 : plus de refus silencieux
 	end
-	if isNewbie(s) then
-		return notify(s.player, "🐣 Protection débutant : personne ne peut te voler, la porte n'est pas utile pour l'instant.") -- vague 1 (A2-E3) : ne gâche pas la recharge
-	end
+	-- (protection débutant : la porte reste utilisable ; le client masque seulement le bouton)
 	if (s.lockReadyAt or 0) > now then
 		notify(s.player, "🔒 La porte se recharge : encore " .. math.ceil(s.lockReadyAt - now) .. " s.")
 		return
@@ -6121,7 +6121,7 @@ do
 			for _, e in ipairs(eggs) do
 				local places = {}
 				for _ = 1, e.n do
-					local where, at = L16.storeEgg(s, e.tier, "r", true) -- vague 1 : rareté fixe (aucune amélioration), origine « payé » (vitrine), emplacement annoncé
+					local where, at = L16.storeEgg(s, e.tier, nil, true) -- vague 1 : rareté fixe (aucune amélioration), emplacement annoncé ; origine inconnue (vitrine : exclue), inchangé
 					places[#places + 1] = L16.whereText(where, at)
 				end
 				bits[#bits + 1] = (e.n > 1 and (e.n .. " x ") or "") .. "🥚 Œuf " .. Config.TIERS[e.tier].name .. " (rareté fixe) : " .. (e.n > 1 and "œufs rangés dans ta base, puis ton sac, puis le coffre" or places[1])

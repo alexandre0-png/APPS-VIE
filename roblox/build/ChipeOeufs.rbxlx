@@ -2683,7 +2683,7 @@ Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +
 Config.BELT = {
 	speed = 3, length = 60, maxEggs = 12, interval = 5, priceRatio = 0.6, buyCooldown = 3, legendaryDelay = 2, legendaryPerMinute = 1,
 	weights = { normal = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 }, golden = { 29.3205, 14.55, 31.5, 15.75, 6.5, 1.9, 0.469925, 0.009, 0, 0.000575 } }, -- lot 9 : doré = x2 à x2,5 du standard sur les raretés >= Rare (mesuré : +15 à +35 % de progression)
-	golden = { interval = 4, seconds = 600, maxSeconds = 2592000 }, welcome = { delay = 20, maxHatched = 5, speed = 1.5, retry = 6 }, -- vague 1 (A2-A5) : œuf de bienvenue plus lent (40 s de traversée), reposé 6 s après chaque passage manqué jusqu'à ce qu'il soit pris ; -- lot 9 : doré 3 s -> 4 s (trop fort : -34 % de temps au premier Mythique)
+	golden = { interval = 4, seconds = 600, maxSeconds = 2592000 }, welcome = { delay = 20, maxHatched = 5, speed = 1.5, retry = 6, retries = 5 }, -- vague 1 (A2-A5) : œuf de bienvenue plus lent (40 s de traversée), reposé 6 s après chaque passage manqué jusqu'à ce qu'il soit pris (5 nouvelles chances par session au plus : pas de rappel sans fin pour un joueur absent) ; -- lot 9 : doré 3 s -> 4 s (trop fort : -34 % de temps au premier Mythique)
 	private = { interval = 180, pending = 3, width = 10, depth = 3, x = -17, z = -19 }, -- tapis privé : coin avant-gauche de la base (vague 1, audit A2-D : hors du trajet spawn -> emplacements, loin des invites des pads), x et z locaux de son centre
 }
 -- Portage : vitesse selon la rareté de l'œuf porté (produit pour plusieurs œufs, plancher 0,70).
@@ -23747,8 +23747,10 @@ local function beltRemoveVisual(id)
 			local os_ = op and sessions[op]
 			if os_ and os_.welcome == "offered" then
 				-- vague 1 (A2-A5) : l'œuf de bienvenue est tombé dans le bac sans être pris : il revient (un seul à la fois) jusqu'à ce que le joueur le prenne
-				if Belt.welcomeMissed(beltSt, v.egg) and K8.beltWelcome then
+				os_.welcomeRetries = (os_.welcomeRetries or 0) + 1
+				if os_.welcomeRetries <= (BC.welcome.retries or 5) and Belt.welcomeMissed(beltSt, v.egg) and K8.beltWelcome then
 					os_.welcome = "wait"
+
 					notify(op, "🎁 Ton œuf de bienvenue revient sur le tapis du marché dans quelques secondes !")
 					task.delay(BC.welcome.retry or 6, function()
 						local okW, errW = pcall(K8.beltWelcome, op, os_, true)
@@ -24045,9 +24047,7 @@ function actions.lockDoor(s)
 	if (s.lockUntil or 0) > now then
 		return notify(s.player, "🔒 Ta porte est déjà fermée : encore " .. math.ceil(s.lockUntil - now) .. " s.") -- vague 1 : plus de refus silencieux
 	end
-	if isNewbie(s) then
-		return notify(s.player, "🐣 Protection débutant : personne ne peut te voler, la porte n'est pas utile pour l'instant.") -- vague 1 (A2-E3) : ne gâche pas la recharge
-	end
+	-- (protection débutant : la porte reste utilisable ; le client masque seulement le bouton)
 	if (s.lockReadyAt or 0) > now then
 		notify(s.player, "🔒 La porte se recharge : encore " .. math.ceil(s.lockReadyAt - now) .. " s.")
 		return
@@ -27300,7 +27300,7 @@ do
 			for _, e in ipairs(eggs) do
 				local places = {}
 				for _ = 1, e.n do
-					local where, at = L16.storeEgg(s, e.tier, "r", true) -- vague 1 : rareté fixe (aucune amélioration), origine « payé » (vitrine), emplacement annoncé
+					local where, at = L16.storeEgg(s, e.tier, nil, true) -- vague 1 : rareté fixe (aucune amélioration), emplacement annoncé ; origine inconnue (vitrine : exclue), inchangé
 					places[#places + 1] = L16.whereText(where, at)
 				end
 				bits[#bits + 1] = (e.n > 1 and (e.n .. " x ") or "") .. "🥚 Œuf " .. Config.TIERS[e.tier].name .. " (rareté fixe) : " .. (e.n > 1 and "œufs rangés dans ta base, puis ton sac, puis le coffre" or places[1])
