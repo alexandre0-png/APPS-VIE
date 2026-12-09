@@ -180,13 +180,18 @@ function Generator:Next()
 	for i = 1, #points - 1 do
 		local a, b = points[i], points[i + 1]
 		if rng:Chance(cfg.CoinChance) then
+			-- petit groupe de pieces au sol, place a un endroit du chemin (pas de ligne continue ni de pieces en l'air)
 			local from = math.max(a.d + coinEdge, 4)
 			local to = math.min(b.d - coinEdge, L - 4)
-			local dd = from
-			while dd <= to do
-				local t = (dd - a.d) / (b.d - a.d)
-				table.insert(seg.Coins, { X = lerp(a.x, b.x, t), Z = -(startDist + dd), Y = cfg.CoinY })
-				dd += cfg.CoinSpacing
+			local count = rng:NextInteger(cfg.CoinGroupMin, cfg.CoinGroupMax)
+			local span = (count - 1) * cfg.CoinSpacing
+			if to - from >= span then
+				local dd = from + rng:NextNumber() * (to - from - span)
+				for _ = 1, count do
+					local t = (dd - a.d) / (b.d - a.d)
+					table.insert(seg.Coins, { X = lerp(a.x, b.x, t), Z = -(startDist + dd), Y = cfg.CoinY })
+					dd += cfg.CoinSpacing
+				end
 			end
 		end
 	end

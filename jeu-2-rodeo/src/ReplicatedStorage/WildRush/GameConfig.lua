@@ -51,9 +51,11 @@ local GameConfig = {
 	AnimalClearance = 14,
 	RareWeightEasy = 1,
 	RareWeightHard = 3,
-	CoinChance = 0.85,
-	CoinSpacing = 6,
-	CoinY = 2.5,
+	CoinChance = 0.4, -- un groupe de pieces au plus par intervalle entre rangees, une fois sur deux environ
+	CoinGroupMin = 3, -- pieces par groupe
+	CoinGroupMax = 5,
+	CoinSpacing = 4,
+	CoinY = 1.2, -- au ras du sol, pas flottantes
 	CoinEdgeMargin = 8,
 
 	-- Obstacles par zone : Mesh = forme provisoire ; Jumpable = franchissable par un saut ; Breakable = detruit par Breaks.
