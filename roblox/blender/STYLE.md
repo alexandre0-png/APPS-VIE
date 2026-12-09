@@ -15,3 +15,9 @@ Même règles pour arbres, rochers, clôtures, plantes, chemins, bâtiments, obj
 ## Qualité
 - Silhouette lisible à 30 studs. Deux nuances au moins par grand volume. Hauteur selon l'espèce ou la classe, jamais un « gros » par défaut.
 - Contrôle avant livraison : rendu face et profil, mesure X/Y/Z et nombre de pièces, pivot z=0.
+
+## DA « Stylized Semi-Realistic » : textures
+- Textures tuilables 512² dans `textures/*.png` (script `textures/make_textures.py`) : tuile, pierre, crepi, bois, herbe, terre, metal, tissu, coquille, rocher, ecorce.
+- Nom de pièce : `Nom__RRGGBB__cle` ; `cle` = nom du PNG, `RRGGBB` = teinte multipliée. UV en studs : une tuile = TILE[cle] studs (crepi 8, pierre 6, tuile 5, bois 4, tissu 3, herbe/terre/rocher 8).
+- Pièces sans cle (Vitre, Foyer…) : couleur seule. `Vitre` : transparence par code.
+- Maisons entrables : murs avec ouvertures réelles, `Porte` = vantail séparé, charnière à l'arête x min de la pièce (rotation par code), intérieur meublé.
