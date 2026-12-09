@@ -23432,6 +23432,12 @@ local function guardsStep(dt)
 					best.st = Guard.charge(best.st)
 					best.target, best.charge, best.wps = pc.player, pc.player, nil
 					best.last = Vector3.new(proot.Position.X, best.pos.Y, proot.Position.Z)
+					do -- vague 1 : réveillé par l'alarme, l'ours fait face au voleur tout de suite (pas de rotation progressive pour une charge)
+						local to = Vector3.new(proot.Position.X - best.pos.X, 0, proot.Position.Z - best.pos.Z)
+						if to.Magnitude > 0.01 then
+							best.look = to.Unit
+						end
+					end
 					if best.mark then
 						best.mark.Text = "❗"
 					end

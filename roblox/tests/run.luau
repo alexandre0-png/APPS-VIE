@@ -11481,7 +11481,7 @@ end)()
 	local cfg = RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config"))
 	local hooks = RT.require(RT.services.ServerScriptService:FindFirstChild("Builder")).lot7Hooks
 	ds.data.P_9901 = { v = { ver = 11, coins = 5000, played = 700, hatched = 3, slots = {
-		{ k = "e", t = 1, ends = 0 }, -- œuf échu (dans la capacité de la base) : éclot au premier passage de la boucle
+		{ k = "e", t = 1, ends = 1700000000 + math.floor(RT.now) + 8 }, -- œuf qui éclot APRÈS l'arrivée (vague 1 : un œuf échu hors ligne éclot sans événement, résumé au premier geste)
 		{ k = "p", p = 1, s = 2, m = 1 }, -- pet d'avant le lot 10 : pas de compteur
 		{ k = "p", p = 2, s = 2, m = 1, o = 1234, ov = 1 },
 		{ k = "p", p = 3, s = 2, m = 1, o = "x", ov = 9 },
