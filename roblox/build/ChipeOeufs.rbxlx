@@ -1094,20 +1094,20 @@ Config.Assets = {
 	decorMaxParts = 220, -- plafond des modèles de décor du hub (placés une seule fois)
 	maxParticleRate = 20, -- plafond des émetteurs de particules du modèle (par seconde)
 	targetHeight = 3.4, -- hauteur en studs à laquelle chaque modèle est ramené
-	eggs = { -- lot 9 : 10 œufs Blender (un par rareté), repli procédural (Config.EggFx.looks, Builder.egg)
-		r1 = 135765683612513,
-		r2 = 87965918516208,
-		r3 = 96993304097437,
-		r4 = 109265198341087,
-		r5 = 133048256610873,
-		r6 = 102115260137639,
-		r7 = 101573584229717,
-		r8 = 127835469690102,
-		r9 = 98454425446209,
-		r10 = 124299527536427,
+	eggs = { -- lot modèles texturés : 10 œufs TEXTURÉS oeuf_r1..r10 (une pièce `Coquille__FFFFFF__oeuf_rN`, texture par rareté) ; repli procédural (Config.EggFx.looks, Builder.egg)
+		r1 = 111904183449057,
+		r2 = 109950751406218,
+		r3 = 119496203126593,
+		r4 = 70817557713110,
+		r5 = 116725676654682,
+		r6 = 90465925227595,
+		r7 = 113788190401512,
+		r8 = 135520093792266,
+		r9 = 114175969922276,
+		r10 = 84598926585570,
 	},
 	eggsMaxParts = 40, -- plafond de Parts d'un œuf Blender (cloné pour chaque œuf)
-	eggShellPart = "Coque", -- pièce dont la hauteur fixe l'échelle de l'œuf (couronne, auréole et ailes dépassent)
+	eggShellPart = "Coquille", -- pièce dont la hauteur fixe l'échelle de l'œuf (lot modèles texturés : `Coquille`, ex-« Coque » du lot 9 ; sans elle, hauteur du modèle entier)
 	-- Lot 9 : les catalogues (red, orange...) et les 6 œufs Blender historiques (eggsByRarity) sont remplacés par les 10 œufs Blender r1..r10
 	-- (clés de eggs ci-dessus, Config.Assets.eggByTier) ; pièces nommées Coque, Embleme, Motif, Anneau, Couronne, Chaine, Cristaux, Etoiles, Ailes,
 	-- Aureole, Fissure. L'échelle se calcule sur la hauteur de la pièce `Coque` (Assets.fitByPart) ; les effets restent dans le code.
@@ -1120,13 +1120,14 @@ Config.Assets = {
 		bridge = 72821096584538, -- PontBois (4,4 de long)
 		hut = 121389844339916, -- Cabane
 		fence = 98207856976488, -- Barriere
-		fountain = 87696152276058, -- Fontaine
-		nest = 85337440768183, -- NidOeufs
+		fountain = 133738679673834, -- Fontaine (texturée, lot modèles texturés ; ancienne 87696152276058)
+		nest = 132642365701184, -- NidOeufs (texturé, 14 Parts ; ancien 85337440768183)
 	},
 	-- Modèles Blender approuvés (convention `Nom__RRGGBB`, devant = -Y) : IDs enregistrés, pas encore tous câblés (voir BLENDER_REQUESTS.md).
 	-- Pièces animées par code (noms de Parts attendus) : Pales/Pales2 (moulin), Herse (porte), Pics, Lame, Boulet, Couvercle (coffre), Flamme (torche).
 	models = {
-		props = { bridge_rail = 112917439859012, fence_corner = 120728100461105, fence_gate = 95541995292351, hut_small = 93190979240574, hut_big = 128414703286969, mill = 108678125939354, castle = 85826335560323, chest = 81643274706684, torch = 89605986322384, flag = 110279682395149, sign = 74276869239897, pen = 117636221218047, lamp = 137473402121117, bench = 123958905099505 },
+		props = { bridge_rail = 114934420086785, fence_corner = 140408442856138, fence_gate = 133979831256339, -- pont, clôture et portillon TEXTURÉS (lot modèles texturés)
+			 hut_small = 93190979240574, hut_big = 128414703286969, mill = 108678125939354, castle = 85826335560323, chest = 81643274706684, torch = 89605986322384, flag = 110279682395149, sign = 74276869239897, pen = 117636221218047, lamp = 137473402121117, bench = 123958905099505 },
 		guards = { dog = 103939852527807, wolf = 97774277975586, bear = 70929301247964, knight = 79935066561502 },
 		castle = { wall = 136500159645250, tower = 120194370584366, door = 81799010490650, floor = 87526275066787 },
 		traps = { spikes = 109204482572726, blade = 83758069602274, ball = 97316525004480 },
@@ -1136,20 +1137,22 @@ Config.Assets = {
 		base = { level1 = 97252816676038, level2 = 81995835244074, level3 = 77426422736227, level4 = 95370892804658, level5 = 75516398880390, level6 = 108065975809605, level7 = 83929759854266, level8 = 100223033827392 },
 		house = { l2 = 83993710226197, l3 = 137211706941591, l4 = 131395542579523, l5 = 86282878742281, l6 = 92231252125110, l7 = 79107809937066 }, -- maisons évolutives (niveaux 2 à 7, lot 5) ; niveaux 1 et 8 : base.level1 / base.level8
 		vfx = { cercle_runique = 78887954880607, ailes = 139237669898830, halo = 123922819073158, rayons = 88635068911286, etoile = 73454147532566, cristaux = 84932789634035, onde = 125557026046168, torii = 105301464189354, spirale = 130478050046509, pilier_lumiere = 136359342334671, etincelles = 116678428336273, cone_lumiere = 98452721754905, bouclier = 135593787305812 },
-		trees = { tree_oak_a = 115675817596242, tree_oak_b = 139178488755477, tree_birch = 86165293471213, tree_pine = 134548154871906, tree_sakura = 136998832791777, tree_round = 128198214830836 },
-		paths = { path_straight = 85121318662290, path_curve = 101412637646543, path_stones = 119316046353622 },
+		trees = { tree_oak_a = 139034292998486, tree_oak_b = 119910983953478, tree_birch = 125092638223521, tree_pine = 79831519651590, tree_sakura = 111804786843055, tree_round = 106537343800575 }, -- arbres v3 TEXTURÉS (écorce, feuille v2)
+		paths = { path_straight = 76244445239247, path_curve = 76244445239247, path_stones = 119316046353622 }, -- path_tile texturé (4 dalles carrées, sans sens : droit ET virage)
 		eggguard = { egg_dome = 114304098897950, egg_nest_fence = 101252453233834, egg_cage = 98653120562597, egg_shield = 73837494094507 },
 		scenery = { scn_puits = 93457733638103, scn_pin_haut = 103664392312435, scn_pont_pierre = 71167399273394, scn_maison_colombages = 108434085196211, scn_tour_cloche = 117760736577913, scn_rocher_a = 109597978140541, scn_rocher_b = 91218401630144, scn_rocher_c = 126837715911422, scn_ile_sakura = 103275800553270 },
-		hub = { kiosk = 90238570290603 }, -- lot 8B : kiosque central de la place (hub_kiosk, clé J.1 hub.kiosk ; Kiosk.lua, repli procédural)
+		hub = { kiosk = 70980048007785, -- kiosque texturé (panneaux 5 x 3,2, toit refait par la gestion ; ancien 90238570290603) ; Kiosk.lua, repli procédural
+			egg_shop = 107263083590167, egg_display = 97319750681430, price_sign = 102383457496281, egg_crate = 126488117770093, -- boutique d'œufs de la halle (HubShop.lua)
+			stall_E65050 = 114200926405547, stall_5AAAF0 = 107959240680372, stall_FFBE3C = 114829168110707 }, -- étals de la place (HubShop.lua)
 		pets = { Chat = 81991111371408, Chien = 90815266946917, Hamster = 130387777043821, Hibou = 95489512823854, Licorne = 119358850090330, Lion = 73493068085290, Manchot = 73235151647339, TRex = 113312935651236 },
 	},
-	modelsMaxParts = { ["hub.kiosk"] = 220, ["guards.dog"] = 80, ["guards.wolf"] = 80, ["guards.bear"] = 90, ["guards.knight"] = 100, ["traps.spikes"] = 60, ["traps.blade"] = 40, ["traps.ball"] = 30,
-		["castle.wall"] = 30, ["castle.tower"] = 80, ["castle.door"] = 50, ["castle.floor"] = 20, ["props.chest"] = 40, ["props.torch"] = 20, ["props.flag"] = 20, ["props.castle"] = 220, ["props.mill"] = 120, ["props.pen"] = 40, ["props.lamp"] = 25, ["props.bench"] = 30, ["props.sign"] = 20, ["props.bridge_rail"] = 30, ["props.fence_corner"] = 10, ["props.fence_gate"] = 10, ["props.hut_small"] = 60, ["props.hut_big"] = 90,
+	modelsMaxParts = { ["hub.kiosk"] = 150, ["hub.egg_shop"] = 90, ["hub.egg_display"] = 14, ["hub.price_sign"] = 8, ["hub.egg_crate"] = 12, ["hub.stall_E65050"] = 70, ["hub.stall_5AAAF0"] = 70, ["hub.stall_FFBE3C"] = 70, ["guards.dog"] = 80, ["guards.wolf"] = 80, ["guards.bear"] = 90, ["guards.knight"] = 100, ["traps.spikes"] = 60, ["traps.blade"] = 40, ["traps.ball"] = 30,
+		["castle.wall"] = 30, ["castle.tower"] = 80, ["castle.door"] = 50, ["castle.floor"] = 20, ["props.chest"] = 40, ["props.torch"] = 20, ["props.flag"] = 20, ["props.castle"] = 220, ["props.mill"] = 120, ["props.pen"] = 40, ["props.lamp"] = 25, ["props.bench"] = 30, ["props.sign"] = 20, ["props.bridge_rail"] = 30, ["props.fence_corner"] = 10, ["props.fence_gate"] = 12, ["props.hut_small"] = 60, ["props.hut_big"] = 90,
 		["deco.flower_a"] = 6, ["deco.flower_b"] = 6, ["deco.flower_c"] = 6, ["deco.tuft"] = 4, ["deco.stone_flat"] = 4, ["deco.stone_round"] = 4, ["deco.lantern"] = 6, ["deco.sign_stars"] = 14,
 		["terrain.cliff_a"] = 14, ["terrain.cliff_b"] = 14, ["terrain.cliff_corner"] = 14, ["terrain.stairs"] = 12, ["terrain.waterfall"] = 10, ["terrain.islet"] = 12,
 		["base.level1"] = 80, ["base.level2"] = 80, ["base.level3"] = 80, ["base.level4"] = 80, ["base.level5"] = 80, ["base.level6"] = 80, ["base.level7"] = 80, ["base.level8"] = 80,
 		["house.l2"] = 160, ["house.l3"] = 160, ["house.l4"] = 160, ["house.l5"] = 160, ["house.l6"] = 160, ["house.l7"] = 160,
-		["trees.tree_oak_a"] = 120, ["trees.tree_oak_b"] = 120, ["trees.tree_birch"] = 120, ["trees.tree_pine"] = 120, ["trees.tree_sakura"] = 120, ["trees.tree_round"] = 120,
+		["trees.tree_oak_a"] = 60, ["trees.tree_oak_b"] = 60, ["trees.tree_birch"] = 60, ["trees.tree_pine"] = 60, ["trees.tree_sakura"] = 60, ["trees.tree_round"] = 60, -- STYLE.md : arbre <= 60
 		["paths.path_straight"] = 40, ["paths.path_curve"] = 40, ["paths.path_stones"] = 40,
 		["eggguard.egg_dome"] = 80, ["eggguard.egg_nest_fence"] = 80, ["eggguard.egg_cage"] = 80, ["eggguard.egg_shield"] = 60,
 		["scenery.scn_puits"] = 120, ["scenery.scn_pin_haut"] = 150, ["scenery.scn_pont_pierre"] = 200, ["scenery.scn_maison_colombages"] = 200, ["scenery.scn_tour_cloche"] = 150,
@@ -1178,6 +1181,8 @@ Config.Assets = {
 	decoBudgetParts = 420, -- décor fin (fleurs, touffes, pierres, lanternes) : budget SÉPARÉ des 1200 Parts procédurales, posé après la carte
 	decorBudgetParts = 1000, -- lot 8B-décor : Parts Blender du décor de carte (lots 15 à 17, Decor.lua), coût MESURÉ, budget SÉPARÉ posé après la carte
 	decorFallbackParts = 240, -- Parts procédurales de repli de ce décor (modèle absent, refusé ou trop lourd)
+	hubShopBudgetParts = 240, -- lot modèles texturés : boutique d'œufs, présentoirs, panneaux, caisses et étals de la place : coût MESURÉ (209 Parts), budget séparé, contrôlé à la pose (HubShop.build)
+	groveBudgetParts = 800, -- lot modèles texturés : bosquets (grove_*, clairière, lisière) posés d'un bloc, coût MESURÉ, budget SÉPARÉ (DecorData pool « groves »)
 	decorOff = {}, -- { famille = true } désactive une famille de DecorData (ex. { conveyor_belt = true, hub_dome = true })
 	reliefBudgetParts = 700, -- falaises, cascades, îlots Blender : budget séparé, posé après la carte
 	-- Arbres Blender (6 variantes) : hauteur cible de chacun (studs) ; variante choisie selon la zone (Placement.treeVariant), échelle ±15 %, rotation libre.
@@ -1205,9 +1210,9 @@ Config.Assets = {
 	metalNeedsGrey = { Tige = true }, -- « Tige » n'est en Metal que si elle est grise (tige de fleur verte = plastique), voir Assets.metalAllowed
 	guardKinds = { "dog", "wolf", "bear" }, -- gardien de chaque domaine (Config.RIVALS) -> modèle de models.guards
 	guardHeights = { dog = 2.5, wolf = 3, bear = 5, knight = 4.5 }, -- hauteur en studs (= targetHeights)
-	propsMaxParts = { tree = 40, fir = 40, rock = 25, bush = 20, hut = 120, fence = 20, bridge = 30, fountain = 150, nest = 12 },
+	propsMaxParts = { tree = 40, fir = 40, rock = 25, bush = 20, hut = 120, fence = 20, bridge = 30, fountain = 150, nest = 15 },
 	-- Nombre d'exemplaires posés sur la carte de la partie et hauteur en studs (le pont est mis à l'échelle sur sa longueur).
-	propsPlan = { tree = 18, fir = 10, rock = 14, bush = 14, hut = 3, fence = 12, bridge = 4 },
+	propsPlan = { tree = 12, fir = 5, rock = 10, bush = 10, hut = 3, fence = 12, bridge = 4 }, -- lot modèles texturés : 18 -> 12 arbres et 10 -> 5 sapins isolés, remplacés par des bosquets (groveBudgetParts)
 	propsHeight = { tree = 12, fir = 14, rock = 3.5, bush = 2.5, hut = 11, fence = 3, bridge = 1.5, fountain = 7, nest = 1.2 },
 	bridgeLength = 18,
 	propsBudgetParts = 2600, -- pire cas (exemplaires x plafond de Parts) à ne jamais dépasser ; le placement s'arrête aussi au compte réel
@@ -7646,6 +7651,15 @@ function Assets.metalAllowed(name, base, needGrey)
 	return true
 end
 
+-- Lot modèles texturés : une coque d'œuf nommée avec une clé de texture (`Coquille__FFFFFF__oeuf_rN`) garde sa texture : pas de verre forcé
+-- (Ultra Rare, Divin). Pur, testé.
+function Assets.eggGlassAllowed(name)
+	if type(name) ~= "string" then
+		return false
+	end
+	return (name:gsub("%.%d+$", "")):match("__%x%x%x%x%x%x__[%a][%w_]*$") == nil
+end
+
 ---------------------------------------------------------------- VAGUE 1 (monde) : colliders invisibles des modèles Blender
 -- Assets.place coupe la collision de TOUTES les pièces d'un modèle Blender (arbres, rochers, cabanes, maisons...) : on les traversait. Au lieu de
 -- rendre le maillage solide (coûteux, imprévisible), on pose UNE Part simple et invisible par objet : cylindre au tronc pour un arbre, boîte pour
@@ -7656,7 +7670,44 @@ Assets.TRUNK = 1.4 -- diamètre du collider de tronc (studs)
 Assets.COLLIDER_KIND = {
 	tree = "tree", fir = "tree", tree_wide = "tree", tree_autumn = "tree", tree_fork = "tree", tree_pine_tier = "tree", tree_dead = "tree",
 	rock = "rock", boulder_cluster = "rock", hut = "hut", well_small = "box", well_roofed = "box", stall_a = "box", stall_b = "box",
+	-- lot « modèles texturés » : rochers, bancs et caisses texturés (boîtes simples) ; bosquets : un cylindre PAR TRONC (Assets.trunkSpots)
+	rock_cluster_a = "rock", rock_small = "rock", bench_park = "box", crate_stack = "box", barrel_pair = "box", hay_bale = "box",
+	grove_mixed = "grove", grove_pine = "grove", grove_sakura = "grove", clearing = "grove", forest_border = "grove",
 }
+Assets.COLLIDER_MAX_KIND = { grove = 90 } -- plafond propre aux troncs des bosquets (plusieurs arbres par modèle)
+-- Troncs d'un modèle posé : parts = { { name, x, y, z, sx, sy, sz } } (positions monde). Les pièces `Tronc` / `Souche` proches (<= 1,6 stud en XZ) sont
+-- un même arbre (segments). Retourne { { x, z, d, h } } : diamètre borné [0,8 ; 2,2], hauteur = haut du tronc au-dessus du sol `gy`, bornée [1 ; 6].
+-- Pur, testé : le joueur passe entre les arbres, jamais dans un tronc.
+Assets.TRUNK_NAMES = { Tronc = true, Souche = true }
+function Assets.trunkSpots(parts, gy)
+	local spots = {}
+	gy = type(gy) == "number" and gy or 0
+	for _, p in ipairs(parts or {}) do
+		if type(p) == "table" and Assets.TRUNK_NAMES[Assets.baseName(p.name)] and type(p.x) == "number" and type(p.z) == "number" and type(p.y) == "number"
+			and type(p.sx) == "number" and type(p.sy) == "number" and type(p.sz) == "number" then
+			local top = p.y + p.sy / 2
+			local d = math.min(p.sx, p.sz)
+			local merged = false
+			for _, s in ipairs(spots) do
+				if not merged and math.sqrt((s.x - p.x) ^ 2 + (s.z - p.z) ^ 2) <= 1.6 then
+					s.top = math.max(s.top, top)
+					if p.y < s.lowY then -- le segment le plus bas donne la position et le diamètre du pied
+						s.x, s.z, s.d, s.lowY = p.x, p.z, d, p.y
+					end
+					merged = true
+				end
+			end
+			if not merged then
+				spots[#spots + 1] = { x = p.x, z = p.z, d = d, top = top, lowY = p.y }
+			end
+		end
+	end
+	local out = {}
+	for _, s in ipairs(spots) do
+		out[#out + 1] = { x = s.x, z = s.z, d = math.min(2.2, math.max(0.8, s.d)), h = math.min(6, math.max(1, s.top - gy)) }
+	end
+	return out
+end
 -- Forme du collider d'après la boîte englobante MESURÉE du modèle posé (sx, sy, sz). Retourne nil ou { shape = "cyl" | "box", sx, sy, sz, y }
 -- (y = hauteur du centre au-dessus du sol). Pur, testé : un rocher de moins de 2 studs reste franchissable (on l'enjambe).
 function Assets.colliderSpec(kind, sx, sy, sz)
@@ -7687,10 +7738,35 @@ function Assets.addCollider(key, model, x, z, gy, rotDeg, parent, counts, reserv
 		return nil
 	end
 	counts = counts or {}
-	if (counts[kind] or 0) + (type(reserved) == "table" and reserved[kind] or 0) >= Assets.COLLIDER_MAX then
+	local cap = Assets.COLLIDER_MAX_KIND[kind] or Assets.COLLIDER_MAX
+	if (counts[kind] or 0) + (type(reserved) == "table" and reserved[kind] or 0) >= cap then
 		return nil
 	end
 	local made = nil
+	if kind == "grove" then -- un cylindre invisible par tronc (pièces `Tronc` / `Souche` du modèle posé), dans la limite du plafond
+		pcall(function()
+			local list = {}
+			for _, d in ipairs(model:GetDescendants()) do
+				if d:IsA("BasePart") and Assets.TRUNK_NAMES[Assets.baseName(d.Name)] then
+					list[#list + 1] = { name = d.Name, x = d.Position.X, y = d.Position.Y, z = d.Position.Z, sx = d.Size.X, sy = d.Size.Y, sz = d.Size.Z }
+				end
+			end
+			for _, t in ipairs(Assets.trunkSpots(list, gy)) do
+				if (counts[kind] or 0) + (type(reserved) == "table" and reserved[kind] or 0) < cap then
+					local p = Instance.new("Part")
+					p.Name = "Collider_trunk"
+					p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Transparency = true, true, false, false, false, 1
+					p.Shape = Enum.PartType.Cylinder
+					p.Size = Vector3.new(t.h, t.d, t.d)
+					p.CFrame = CFrame.new(t.x, (gy or 0) + t.h / 2, t.z) * CFrame.Angles(0, 0, math.pi / 2)
+					p.Parent = parent
+					counts[kind] = (counts[kind] or 0) + 1
+					made = made or p
+				end
+			end
+		end)
+		return made
+	end
 	pcall(function()
 		local _, size = model:GetBoundingBox()
 		local spec = Assets.colliderSpec(kind, size.X, size.Y, size.Z)
@@ -12885,13 +12961,13 @@ return Rewards
 -- Repères : Nord = -Z, Est = +X. Le « devant » du kiosque (comptoir, PanneauBoutique) regarde la halle (Config.Map2.hall).
 local KioskData = {}
 
-KioskData.ASSET_ID = 90238570290603 -- modèle Blender hub_kiosk (clé J.1 : hub.kiosk), 15,4 de large, 12,75 de haut, pieds à 0
+KioskData.ASSET_ID = 70980048007785 -- modèle Blender hub_kiosk TEXTURÉ (clé hub.kiosk), 15,4 de large, 12,75 de haut, 25 Parts mesurées, pieds à 0 (ancien 90238570290603)
 KioskData.ASSET_GROUP, KioskData.ASSET_KEY = "hub", "kiosk" -- Config.Assets.models.hub.kiosk (préchargé et nettoyé par le module Assets)
 KioskData.WIDTH, KioskData.HEIGHT = 15.4, 12.75
 KioskData.RADIUS = 7.7 -- demi-largeur du socle : rayon d'emprise utilisé pour contrôler les obstacles
 KioskData.GROUND_Y = 0.52 -- dessus du dallage de la place (Scenery.plaza : disque à y = 0,42, épaisseur 0,2)
 KioskData.MODEL_NAME = "Kiosk"
-KioskData.MAX_PARTS = 220 -- même plafond que Config.Assets.decorMaxParts ; au-delà le modèle est refusé (repli procédural)
+KioskData.MAX_PARTS = 150 -- STYLE.md : kiosque <= 150 (= Config.Assets.modelsMaxParts["hub.kiosk"]) ; au-delà le modèle est refusé (repli procédural)
 KioskData.SIZE_TOLERANCE = 0.25 -- largeur mesurée du modèle à +-25 % de WIDTH, sinon mise à l'échelle (une fois) puis refus
 
 -- Emplacement proposé (voir KIOSK_INTEGRATION_NOTES.md pour la vérification des obstacles) : sud-est du centre de la place, hors du tapis (z = 0, largeur 8),
@@ -12970,6 +13046,23 @@ function KioskData.yawFor(lx, lz, ux, uz)
 	end
 	return theta
 end
+
+-- Lot modèles texturés : face d'un panneau du modèle (vecteurs droit r et regard l, en XZ) qui regarde vers l'extérieur (ox, oz) = position du panneau
+-- moins centre du kiosque. Retourne "Front" | "Back" | "Right" | "Left" (Enum.NormalId). Pur, testé.
+function KioskData.outwardFace(rx, rz, lx, lz, ox, oz)
+	if type(rx) ~= "number" or type(rz) ~= "number" or type(lx) ~= "number" or type(lz) ~= "number" or type(ox) ~= "number" or type(oz) ~= "number" then
+		return "Front"
+	end
+	local best, bestDot = "Front", -math.huge
+	for _, c in ipairs({ { "Front", lx, lz }, { "Back", -lx, -lz }, { "Right", rx, rz }, { "Left", -rx, -rz } }) do
+		local d = c[2] * ox + c[3] * oz
+		if d > bestDot + 1e-9 then
+			best, bestDot = c[1], d
+		end
+	end
+	return best
+end
+KioskData.PANEL_PPS = 40 -- pixels par stud des SurfaceGui des panneaux du modèle (5 x 3,2 studs -> 200 x 128 px)
 
 -- Position monde d'un point local (lx, lz) du kiosque de centre (cx, cz) tourné de theta (même convention que yawFor).
 function KioskData.toWorld(cx, cz, theta, lx, lz)
@@ -13062,7 +13155,7 @@ DecorData.keyPrefix = "m:decor." -- clé de statut Assets : "m:decor.<famille>" 
 
 -- Budgets (Parts). `blender` = pire cas réel des modèles posés (coût MESURÉ au chargement, pas le plafond) ; `fallback` = Parts procédurales de repli.
 -- Surchargés par Config.Assets.decorBudgetParts / decorFallbackParts. Somme <= 1240 : la carte reste sous Config.Map.totalBudgetParts (7000) (marge mesurée : 7000 - 4990 = 2010 dans le calcul de tests/run.luau).
-DecorData.budget = { blender = 1000, fallback = 240 }
+DecorData.budget = { blender = 1000, fallback = 240, groves = 800 } -- groves : bosquets texturés (lot « modèles texturés »), budget propre, surchargé par Config.Assets.groveBudgetParts
 
 -- Kiosque central (autre mission) : disque réservé au centre de la place, rien n'y est posé. Surchargé par Config.Map2.kiosk ou Config.KIOSK ({ x, z, r }).
 -- Mesure du modèle hub_kiosk : socle de diamètre 15,4 -> rayon 7,7 ; marge de circulation comprise.
@@ -13099,8 +13192,10 @@ DecorData.order = {
 	"hub_dome", "grand_oeuf", "arena_colosseum", "conveyor_belt",
 	"stall_a", "stall_b", "flag_banner", "lantern_post", "crate_stack", "barrel_pair", "hay_bale", "well_small", "bush_round", "sign_base",
 	"island_sakura", "lily_pad", "reeds",
-	"bench_park", "flowerbed", "well_roofed", "boulder_cluster",
-	"tree_wide", "tree_autumn", "tree_fork", "tree_pine_tier", "tree_dead", "stump_roots", "log_hollow",
+	"bench_park", "flowerbed", "well_roofed", "boulder_cluster", "rock_cluster_a", "rock_small",
+	"tree_dead", "stump_roots", "log_hollow",
+	"sunflower", "berry_bush", "fern", "grass_tuft", "mushroom",
+	"grove_mixed", "grove_pine", "grove_sakura", "clearing", "forest_border",
 }
 
 local function rect(x0, x1, z0, z1)
@@ -13129,34 +13224,49 @@ F.conveyor_end = { id = 107430030694559, lot = 15, cap = 60, zone = "beltEnd", s
 -- Étals décoratifs (sans fonction de jeu) en couronne de la place, de face vers le centre ; les 3 étals interactifs procéduraux restent intacts.
 F.stall_a = { id = 121243958605530, lot = 16, cap = 90, zone = "plazaRim", ring = { 30, 53 }, count = 1, height = 8, r = 6, gap = 2, share = 0.08, fb = { name = "stall", awning = { 214, 90, 80 } }, fbMax = 2 }
 F.stall_b = { id = 94658977878853, lot = 16, cap = 90, zone = "plazaRim", ring = { 30, 53 }, count = 1, height = 8, r = 6, gap = 2, share = 0.08, fb = { name = "stall", awning = { 90, 160, 214 } }, fbMax = 2 }
-F.flag_banner = { id = 72351168707999, lot = 16, cap = 40, zone = "plazaRim", ring = { 40, 57 }, count = 6, height = 7, r = 1.6, gap = 6, share = 0.05, fb = { name = "flag" }, fbMax = 6 }
-F.lantern_post = { id = 116378599429951, lot = 16, cap = 40, zone = "plazaRim", ring = { 30, 56 }, count = 6, height = 6.5, r = 1.4, gap = 8, share = 0.05, fb = { name = "lantern" }, fbMax = 6 }
+F.flag_banner = { id = 138453260076216, lot = 16, cap = 30, tex = true, zone = "plazaRim", ring = { 40, 57 }, count = 6, height = 7, r = 1.6, gap = 6, share = 0.05, fb = { name = "flag" }, fbMax = 6 }
+F.lantern_post = { id = 91410728826528, lot = 16, cap = 30, tex = true, zone = "plazaRim", ring = { 30, 56 }, count = 6, height = 6.5, r = 1.4, gap = 8, share = 0.05, fb = { name = "lantern" }, fbMax = 6 }
 -- Accessoires qui s'agglutinent autour des étals (décoratifs et procéduraux) : « satellites ».
-F.crate_stack = { id = 72797022625881, lot = 16, cap = 30, zone = "stallSide", offset = { 10.5, 13 }, count = 4, height = 2.6, r = 1.8, gap = 1, share = 0.04, fb = { name = "crates" }, fbMax = 4 }
-F.barrel_pair = { id = 102360413338352, lot = 16, cap = 30, zone = "stallSide", offset = { 10.5, 13 }, count = 3, height = 2.4, r = 1.8, gap = 1, share = 0.04, fb = { name = "barrels" }, fbMax = 3 }
-F.hay_bale = { id = 99760241706274, lot = 16, cap = 20, zone = "stallSide", offset = { 10.5, 13.5 }, count = 4, height = 2.2, r = 1.6, gap = 1, share = 0.04, fb = { name = "hay" }, fbMax = 4 }
+F.crate_stack = { id = 106748682704762, lot = 16, cap = 30, tex = true, zone = "stallSide", offset = { 10.5, 13 }, count = 4, height = 2.6, r = 1.8, gap = 1, share = 0.04, fb = { name = "crates" }, fbMax = 4 }
+F.barrel_pair = { id = 107428155557673, lot = 16, cap = 30, tex = true, zone = "stallSide", offset = { 10.5, 13 }, count = 3, height = 2.4, r = 1.8, gap = 1, share = 0.04, fb = { name = "barrels" }, fbMax = 3 }
+F.hay_bale = { id = 128082340241032, lot = 16, cap = 20, tex = true, zone = "stallSide", offset = { 10.5, 13.5 }, count = 4, height = 2.2, r = 1.6, gap = 1, share = 0.04, fb = { name = "hay" }, fbMax = 4 }
 F.well_small = { id = 140033477297106, lot = 16, cap = 60, zone = "plazaRim", ring = { 30, 50 }, count = 1, height = 4.5, r = 2.6, gap = 3, share = 0.04, fb = { name = "well" }, fbMax = 1 }
 -- lot 8B (intégration) : 3 buissons (et non 4) : avec le kiosque réel (14, 22, r 12) et le tapis Blender, la couronne n'offre que 3 places libres.
-F.bush_round = { id = 72736930746142, lot = 16, cap = 25, zone = "plazaRim", ring = { 28, 57 }, count = 3, height = 2.4, r = 1.8, gap = 3, share = 0.04, fb = { name = "bush" }, fbMax = 4 }
+F.bush_round = { id = 75626376381000, lot = 16, cap = 12, tex = true, zone = "plazaRim", ring = { 28, 57 }, count = 3, height = 2.4, r = 1.8, gap = 3, share = 0.04, fb = { name = "bush" }, fbMax = 4 }
 -- Panneaux (livrés sans lettrage) : au premier point de chaque chemin hors de la place ; le libellé vient de `signLabels` (BillboardGui ajouté par le code).
-F.sign_base = { id = 121260374584222, lot = 16, cap = 30, zone = "pathSign", signAfter = 66, count = 8, height = 4.5, r = 1.5, gap = 3, share = 0.04, fb = { name = "sign" }, fbMax = 8 }
+F.sign_base = { id = 94092682688830, lot = 16, cap = 30, tex = true, zone = "pathSign", signAfter = 66, count = 8, height = 4.5, r = 1.5, gap = 3, share = 0.04, fb = { name = "sign" }, fbMax = 8 }
 -- Îlot de sakura au centre de chaque lac, à l'opposé du ponton ; nénuphars sur l'eau, roseaux sur la rive de sable.
 F.island_sakura = { id = 77134124755209, lot = 17, cap = 220, zone = "lakeIsle", length = 16, r = 9, gap = 1, count = 2, y0 = 0.3, share = 0.12, fb = { name = "isle" }, fbMax = 2 }
 F.lily_pad = { id = 108143670859973, lot = 16, cap = 12, zone = "lakeWater", length = 1.6, r = 1.2, gap = 1.5, count = 14, y0 = 0.94, share = 0.04, fb = { name = "lily" }, fbMax = 14 }
 F.reeds = { id = 83409451845816, lot = 16, cap = 20, zone = "lakeShore", height = 4, r = 1.2, gap = 3, count = 14, y0 = 0.3, share = 0.05, fb = { name = "reeds" }, fbMax = 14 }
 
 ---------------------------------------------------------------- Lot 17 : décor de carte (nouvelles variétés)
-F.bench_park = { id = 71149096082627, lot = 17, cap = 40, zone = "pathSide", pathMinPlaza = 72, step = 46, offset = 4, count = 6, height = 2.5, r = 2.2, gap = 4, share = 0.05, fb = { name = "bench" }, fbMax = 6 }
-F.flowerbed = { id = 136250950680925, lot = 17, cap = 40, zone = "pathSide", pathMinPlaza = 70, step = 58, offset = 6, count = 6, height = 1.2, r = 2.6, gap = 3, share = 0.05, fb = { name = "flowerbed" }, fbMax = 6 }
-F.well_roofed = { id = 77148661041685, lot = 17, cap = 120, zone = "region", region = rect(-330, 330, -215, 215), minPlaza = 85, count = 2, height = 8, r = 3.5, gap = 6, share = 0.06, fb = { name = "well" }, fbMax = 2 }
-F.boulder_cluster = { id = 94606784141362, lot = 17, cap = 40, zone = "region", region = rect(-330, 330, -215, 215), minPlaza = 85, count = 5, length = 9, r = 5, gap = 4, share = 0.06, fb = { name = "rock" }, fbMax = 5 }
-F.tree_wide = { id = 86295807080862, lot = 17, cap = 120, zone = "region", region = rect(-330, 330, -215, 215), minPlaza = 95, count = 5, height = 11, r = 5, gap = 4, share = 0.1, fb = { name = "tree", trunk = { 110, 76, 46 }, leaf = { 84, 150, 70 }, shape = "ball" }, fbMax = 5 }
-F.tree_autumn = { id = 139640609512190, lot = 17, cap = 120, zone = "region", region = rect(-330, -90, -20, 215), minPlaza = 95, count = 5, height = 10, r = 4, gap = 4, share = 0.1, fb = { name = "tree", trunk = { 100, 70, 44 }, leaf = { 214, 120, 44 }, shape = "ball" }, fbMax = 5 }
-F.tree_fork = { id = 134023676934024, lot = 17, cap = 120, zone = "region", region = rect(90, 330, 60, 215), minPlaza = 95, count = 4, height = 10, r = 4, gap = 4, share = 0.08, fb = { name = "tree", trunk = { 96, 68, 44 }, leaf = { 96, 160, 84 }, shape = "ball" }, fbMax = 4 }
-F.tree_pine_tier = { id = 89102403219316, lot = 17, cap = 120, zone = "region", region = rect(-330, 200, -250, -215), minPlaza = 95, count = 6, height = 14, r = 3.5, gap = 3, share = 0.1, fb = { name = "tree", trunk = { 92, 64, 40 }, leaf = { 40, 110, 72 }, shape = "cone" }, fbMax = 6 }
-F.tree_dead = { id = 110319726621538, lot = 17, cap = 80, zone = "region", region = rect(150, 340, -250, -120), minPlaza = 95, count = 4, height = 9, r = 3, gap = 4, share = 0.06, fb = { name = "tree", trunk = { 84, 70, 60 }, shape = "none" }, fbMax = 4 }
-F.stump_roots = { id = 77105687594948, lot = 17, cap = 40, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 95, count = 6, height = 2.2, r = 2.6, gap = 3, share = 0.04, fb = { name = "stump" }, fbMax = 6 }
-F.log_hollow = { id = 92331613804784, lot = 17, cap = 40, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 95, count = 4, length = 6, r = 3.2, gap = 3, share = 0.04, fb = { name = "log" }, fbMax = 4 }
+F.bench_park = { id = 111026022818017, lot = 17, cap = 30, tex = true, zone = "pathSide", pathMinPlaza = 72, step = 46, offset = 4, count = 6, height = 2.5, r = 2.2, gap = 4, share = 0.05, fb = { name = "bench" }, fbMax = 6 }
+F.flowerbed = { id = 101510385871814, lot = 17, cap = 30, tex = true, zone = "pathSide", pathMinPlaza = 70, step = 58, offset = 6, count = 6, height = 1.2, r = 2.6, gap = 3, share = 0.05, fb = { name = "flowerbed" }, fbMax = 6 }
+F.well_roofed = { id = 109171277598148, lot = 17, cap = 30, tex = true, zone = "region", region = rect(-330, 330, -215, 215), minPlaza = 85, count = 2, height = 8, r = 3.5, gap = 6, share = 0.06, fb = { name = "well" }, fbMax = 2 }
+F.boulder_cluster = { id = 95986431822172, lot = 17, cap = 15, tex = true, zone = "region", region = rect(-330, 330, -215, 215), minPlaza = 85, count = 5, length = 9, r = 5, gap = 4, share = 0.06, fb = { name = "rock" }, fbMax = 5 }
+F.tree_dead = { id = 132512193499331, lot = 17, cap = 60, tex = true, zone = "region", region = rect(150, 340, -250, -120), minPlaza = 95, count = 4, height = 9, r = 3, gap = 4, share = 0.06, fb = { name = "tree", trunk = { 84, 70, 60 }, shape = "none" }, fbMax = 4 }
+F.stump_roots = { id = 87227064315207, lot = 17, cap = 12, tex = true, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 95, count = 6, height = 2.2, r = 2.6, gap = 3, share = 0.04, fb = { name = "stump" }, fbMax = 6 }
+F.log_hollow = { id = 112003214612428, lot = 17, cap = 12, tex = true, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 95, count = 4, length = 6, r = 3.2, gap = 3, share = 0.04, fb = { name = "log" }, fbMax = 4 }
+
+---------------------------------------------------------------- Lot « modèles texturés » (pipeline DA, 2026-12-10) : `tex = true` = modèle texturé (`Nom__RRGGBB__cle`, Textures.lua)
+-- Les familles ci-dessus marquées `tex` ont reçu l'identifiant de la version texturée (même rôle, même zone). Les 4 arbres isolés du lot 17 (tree_wide,
+-- tree_autumn, tree_fork, tree_pine_tier, non texturés) sont remplacés par des BOSQUETS posés d'un bloc (pool « groves », budget propre).
+-- Plafonds de Parts : STYLE.md (rocher <= 15, plante <= 12, objet <= 30, arbre <= 60) ; bosquets = Parts mesurées (+ marge) ; dims = mesure FBX (X, Y, Z).
+F.rock_cluster_a = { id = 85900053186042, lot = 18, cap = 15, tex = true, zone = "region", region = rect(-330, 330, -215, 215), minPlaza = 85, count = 4, length = 7, r = 4, gap = 4, share = 0.02, fb = { name = "rock" }, fbMax = 4, dims = { 6.94, 3.04, 4.12 } }
+F.rock_small = { id = 99101393472055, lot = 18, cap = 15, tex = true, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 80, count = 6, length = 2.8, r = 1.8, gap = 3, share = 0.015, fb = { name = "rock" }, fbMax = 2, dims = { 2.81, 1.34, 1.79 } }
+-- végétation : bord des chemins (tournesols, baies) et clairières de la carte (fougères, touffes, champignons)
+F.sunflower = { id = 84046266858714, lot = 18, cap = 12, tex = true, zone = "pathSide", pathMinPlaza = 75, step = 52, offset = 5, count = 6, height = 2.5, r = 1.2, gap = 3, share = 0.07, fb = { name = "flowerbed" }, fbMax = 2, dims = { 1.93, 2.51, 1.49 } }
+F.berry_bush = { id = 136536086400440, lot = 18, cap = 12, tex = true, zone = "pathSide", pathMinPlaza = 80, step = 64, offset = 5.5, count = 6, height = 2, r = 2, gap = 3, share = 0.05, fb = { name = "bush" }, fbMax = 3, dims = { 3.71, 2.03, 2.79 } }
+F.fern = { id = 131435437129918, lot = 18, cap = 12, tex = true, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 90, count = 8, height = 1.45, r = 1.8, gap = 3, share = 0.06, fb = { name = "bush" }, fbMax = 2, dims = { 3.47, 1.45, 3.55 } }
+F.grass_tuft = { id = 75664114013607, lot = 18, cap = 12, tex = true, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 70, count = 10, height = 2.2, r = 1, gap = 3, share = 0.06, fb = { name = "bush" }, fbMax = 2, dims = { 1.72, 2.2, 1.3 } }
+F.mushroom = { id = 98444543085476, lot = 18, cap = 12, tex = true, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 90, count = 6, height = 1.55, r = 0.9, gap = 3, share = 0.05, fb = { name = "stump" }, fbMax = 2, dims = { 1.47, 1.55, 1.47 } }
+-- bosquets : un modèle = plusieurs arbres + sous-bois (sol, fougères, rochers) ; échelle 1 (UV en studs), colliders PAR TRONC (Assets.trunkSpots)
+F.grove_mixed = { id = 78514954506080, lot = 18, cap = 160, tex = true, pool = "groves", zone = "region", region = rect(-320, 320, -205, 205), minPlaza = 110, count = 2, length = 26.3, r = 14, gap = 8, share = 0.4, fb = { name = "tree", trunk = { 110, 76, 46 }, leaf = { 84, 150, 70 }, shape = "ball" }, fbMax = 2, dims = { 26, 10.33, 26.32 } }
+F.grove_pine = { id = 119877418923038, lot = 18, cap = 80, tex = true, pool = "groves", zone = "region", region = rect(-320, 320, -205, -60), minPlaza = 110, count = 2, length = 26, r = 14, gap = 8, share = 0.18, fb = { name = "tree", trunk = { 92, 64, 40 }, leaf = { 40, 110, 72 }, shape = "cone" }, fbMax = 2, dims = { 26, 13.21, 26 } }
+F.grove_sakura = { id = 105141433628253, lot = 18, cap = 110, tex = true, pool = "groves", zone = "region", region = rect(-320, 320, -205, 205), minPlaza = 100, count = 1, length = 24, r = 13, gap = 8, share = 0.14, fb = { name = "tree", trunk = { 100, 70, 44 }, leaf = { 245, 169, 192 }, shape = "ball" }, fbMax = 1, dims = { 24, 9.25, 24 } }
+F.clearing = { id = 75260537370268, lot = 18, cap = 100, tex = true, pool = "groves", zone = "region", region = rect(-320, 320, -205, 205), minPlaza = 110, count = 1, length = 21.6, r = 11.5, gap = 8, share = 0.13, fb = { name = "tree", trunk = { 96, 68, 44 }, leaf = { 96, 160, 84 }, shape = "ball" }, fbMax = 1, dims = { 20, 10.26, 21.54 } }
+F.forest_border = { id = 131458531065484, lot = 18, cap = 170, tex = true, pool = "groves", zone = "region", region = rect(-300, 300, -200, 200), minPlaza = 120, count = 1, length = 45, r = 23, gap = 8, share = 0.22, fb = { name = "tree", trunk = { 92, 64, 40 }, leaf = { 62, 142, 68 }, shape = "ball" }, fbMax = 2, dims = { 45.05, 11.29, 14.98 } }
 
 ---------------------------------------------------------------- Modèles inutilisés ici (documentés)
 -- lots 18 et 19 (petits objets et gros meubles de maison) : intérieurs de maison, pas du décor de carte (autre mission).
@@ -21661,7 +21771,7 @@ Evolution.REFUSE = {
 
 return Evolution
 ]]></ProtectedString></Properties></Item></Item></Item>
-<Item class="ServerScriptService" referent="RBX76"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX62"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
+<Item class="ServerScriptService" referent="RBX77"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX62"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
 -- Logique serveur complète de Chipe-Œufs (le serveur décide de tout, le client ne fait qu'afficher).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21718,6 +21828,7 @@ local RHen = newRemote("Hen") -- serveur -> client : répliques de la Mère Poul
 -- Lot 8B : kiosque central, décor de carte, meubles des maisons. UNE seule variable locale (limite de 200) : modules, remote, état et fonctions dans K8.
 local K8 = {
 	Kiosk = require(script.Parent:WaitForChild("Kiosk")), KioskData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("KioskData")),
+	HubShop = require(script.Parent:WaitForChild("HubShop")), hubShop = nil, -- lot modèles texturés : boutique d'œufs de la halle et étals de la place (modèles Blender)
 	HouseDecor = require(script.Parent:WaitForChild("HouseDecor")), HouseDecorData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HouseDecorData")),
 	remote = newRemote("Kiosk"), -- serveur -> client seulement : { panel = "shop" | "calendar" | "odds" | "ranking", ... } (Kiosk.handle) ; aucune demande client par ce remote
 	world = nil, info = nil, -- dossier World (Builder.build) ; info du kiosque construit (centre, prompts, pastille)
@@ -21853,6 +21964,12 @@ task.spawn(function()
 	print("[Assets] château Blender : " .. Builder.dressCastle(assets) .. " modèle(s) posé(s)")
 	assets.loadGroup("hub") -- lot 8B : kiosque central (hub.kiosk) ; le modèle remplace le repli procédural posé au démarrage
 	K8.build(assets)
+	pcall(function() -- lot modèles texturés : boutique d'œufs (remplace EggCounter), présentoirs par rareté, étals texturés ; sans modèle, le procédural reste
+		K8.hubShop = K8.HubShop.build(K8.world, Config, { clone = function(key)
+			return assets.cloneModel("hub", key)
+		end })
+		print(("[HubShop] boutique d'œufs : %s, étals remplacés : %d, Parts : %d (budget %d)"):format(K8.hubShop.shop and "modèle Blender" or "planche procédurale", K8.hubShop.replaced.stalls, K8.hubShop.parts, Config.Assets.hubShopBudgetParts))
+	end)
 	assets.loadGroup("npc") -- lot 15 : PNJ (publiés aux clients, repli procédural côté client) ; décors d'événement ; calendrier mural près du kiosque
 	assets.loadGroup("event")
 	L15.assets = assets
@@ -23120,6 +23237,9 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 			Config = Config,
 			inRange = function(p, id)
 				local r = getRoot(p)
+				if r ~= nil and prompt:GetAttribute("EggShop") == true then -- boutique d'œufs de la halle : distance à la boutique, mesurée ici
+					return alive(p) and sessions[p] ~= nil and K8.HubShop.near(K8.hubShop, r.Position.X, r.Position.Z)
+				end
 				return r ~= nil and alive(p) and sessions[p] ~= nil and K8.Sellers.inRange(K8.sellers, id, r.Position.X, r.Position.Z)
 			end,
 		})
@@ -29711,11 +29831,12 @@ local function dressEgg(p, tier)
 				w.Parent = d
 			end
 		end
-		-- lot 9 : coques de verre (Ultra Rare, Divin) forcées par le code (pièce `Coque` non nommée « Verre » dans le modèle)
+		-- lot 9 : coques de verre (Ultra Rare, Divin) forcées par le code (pièce `Coque` non nommée « Verre » dans le modèle) ; lot modèles texturés : JAMAIS sur
+		-- une coque texturée (`Coquille__FFFFFF__oeuf_rN` : le verre effacerait la texture de la rareté, voir Assets.eggGlassAllowed)
 		local look = Config.eggLook(tier)
 		if look and look.glass then
 			for _, d in ipairs(clone:GetDescendants()) do
-				if d:IsA("BasePart") and AssetsMod.baseName(d.Name) == (Config.Assets.eggShellPart or "Coque") then
+				if d:IsA("BasePart") and AssetsMod.baseName(d.Name) == (Config.Assets.eggShellPart or "Coque") and AssetsMod.eggGlassAllowed(d.Name) then
 					d.Material = Enum.Material.Glass
 					d.Transparency = look.glass
 				end
@@ -34843,6 +34964,19 @@ function Kiosk.build(parent, center, config)
 			info.parts = info.parts + 1
 		end
 		prompts[p.id] = addPrompt(target, p, D)
+		-- lot modèles texturés : les panneaux du MODÈLE (5 x 3,2) reçoivent le même texte que le repli, sur leur face extérieure (mesurée)
+		if info.usedAsset and target:FindFirstChildOfClass("SurfaceGui") == nil then
+			pcall(function()
+				local cf = target.CFrame
+				local face = D.outwardFace(cf.RightVector.X, cf.RightVector.Z, cf.LookVector.X, cf.LookVector.Z, target.Position.X - cx, target.Position.Z - cz)
+				local gui = mk("SurfaceGui", { Face = Enum.NormalId[face], LightInfluence = 0, PixelsPerStud = D.PANEL_PPS or 40 }, target)
+				mk("TextLabel", {
+					Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = p.emoji .. " " .. p.title .. "\n" .. p.sub, TextScaled = true, Font = Enum.Font.GothamBold,
+					TextColor3 = rgb(p.color), TextStrokeTransparency = 0.5, TextStrokeColor3 = Color3.fromRGB(0, 0, 0),
+				}, gui)
+				info.panelGuis = (info.panelGuis or 0) + 1
+			end)
+		end
 	end
 	info.prompts = prompts
 	info.badge = ensureBadge(model, found, D)
@@ -35355,7 +35489,346 @@ function Textures.new(Config, deps)
 end
 
 return Textures
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX71"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX71"><Properties><string name="Name">HubShop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubShop (serveur seulement)
+-- Lot « modèles texturés », ÉTAPE 3 : boutique d'œufs de la halle (egg_shop + présentoirs egg_display par rareté + panneaux price_sign + caisses
+-- egg_crate) et 3 étals de la place (stall_E65050, stall_5AAAF0, stall_FFBE3C). Les modèles REMPLACENT la planche `EggCounter` et les étals
+-- procéduraux de Scenery (détruits seulement quand le modèle est posé : sans modèle, le procédural reste). Le tapis central et la boule de cristal
+-- ne sont pas touchés. Un ProximityPrompt sur la boutique ouvre l'onglet Œufs (même chemin que les vendeurs : SellerPrompt « eggs », validé par
+-- Sellers.handle + distance mesurée par le serveur, HubShop.near).
+-- Repères : Nord = -Z ; le « devant » d'un modèle = côté de sa pièce `Planche` (mesuré, quelle que soit l'orientation livrée).
+local HubShop = {}
+
+HubShop.GROUND_Y = 0.52 -- dessus du dallage de la place
+HubShop.MODEL_SHOP = "EggShop"
+HubShop.RANGE = 16 -- studs au centre de la boutique : portée de contrôle serveur du prompt
+HubShop.STALL_LABELS = { "⬆️ Améliorations", "🐾 Pets / vente", "💎 Boutique" } -- mêmes libellés que les étals procéduraux (Scenery.plaza)
+HubShop.STALL_KEYS = { "stall_E65050", "stall_5AAAF0", "stall_FFBE3C" } -- couleurs d'auvent des étals procéduraux, dans le même ordre
+HubShop.DISPLAY_TIERS = { 1, 2, 3, 4, 5 } -- raretés exposées (achetables en pièces dans la boutique)
+HubShop.MAX_PARTS = { egg_shop = 90, egg_display = 14, price_sign = 8, egg_crate = 12, stall = 70 } -- plafonds de Parts au chargement (BLENDER_REQUESTS B4/B5)
+
+-- Angle (radians) sans math.atan2 : même convention que KioskData.angle.
+local function angle(x, z)
+	if x == 0 then
+		if z > 0 then
+			return math.pi / 2
+		elseif z < 0 then
+			return -math.pi / 2
+		end
+		return 0
+	end
+	local a = math.atan(z / x)
+	if x < 0 then
+		if z >= 0 then
+			return a + math.pi
+		end
+		return a - math.pi
+	end
+	return a
+end
+
+-- Rotation autour de Y (CFrame.Angles(0, theta, 0)) qui amène le vecteur local (lx, lz) sur (ux, uz). Pur (voir KioskData.yawFor).
+function HubShop.yawFor(lx, lz, ux, uz)
+	if type(lx) ~= "number" or type(lz) ~= "number" or type(ux) ~= "number" or type(uz) ~= "number" then
+		return 0
+	end
+	if math.sqrt(lx * lx + lz * lz) < 1e-6 or math.sqrt(ux * ux + uz * uz) < 1e-6 then
+		return 0
+	end
+	return angle(lx, lz) - angle(ux, uz)
+end
+
+-- Position monde d'un point local (lx, lz) d'un repère de centre (cx, cz) tourné de theta.
+function HubShop.toWorld(cx, cz, theta, lx, lz)
+	local c, s = math.cos(theta), math.sin(theta)
+	return cx + lx * c + lz * s, cz - lx * s + lz * c
+end
+
+-- Face d'une pièce plate qui regarde la direction monde (ox, oz) : r = vecteur droit (RightVector) et l = regard (LookVector) en XZ.
+-- Retourne "Front" (regard), "Back", "Right" ou "Left". Pur, testé.
+function HubShop.faceToward(rx, rz, lx, lz, ox, oz)
+	if type(rx) ~= "number" or type(lx) ~= "number" or type(ox) ~= "number" or type(oz) ~= "number" then
+		return "Front"
+	end
+	local best, bestDot = "Front", -math.huge
+	for _, c in ipairs({ { "Front", lx, lz }, { "Back", -lx, -lz }, { "Right", rx, rz }, { "Left", -rx, -rz } }) do
+		local d = c[2] * ox + c[3] * oz
+		if d > bestDot + 1e-9 then
+			best, bestDot = c[1], d
+		end
+	end
+	return best
+end
+
+-- Disposition PURE (testée) : boutique dans la halle, tournée vers le centre de la place ; présentoirs en arc devant elle ; panneaux de prix devant
+-- chaque présentoir ; 2 caisses sur les côtés ; étals aux positions de Config.Map2.stalls, tournés vers le centre de la place.
+function HubShop.layout(Config)
+	local M2 = Config.Map2
+	local hl, pl = M2.hall, M2.plaza
+	local out = { displays = {}, signs = {}, crates = {}, stalls = {} }
+	local dx, dz = pl.x - hl.x, pl.z - hl.z
+	local len = math.sqrt(dx * dx + dz * dz)
+	if len < 1e-6 then
+		dx, dz, len = 1, 0, 1
+	end
+	local fx, fz = dx / len, dz / len -- direction « devant » de la boutique (vers la place)
+	local sx, sz = -fz, fx -- direction latérale
+	local cx, cz = hl.x - fx * 6, hl.z - fz * 6 -- fond de la halle : le devant reste dégagé
+	out.shop = { x = cx, z = cz, fx = fx, fz = fz }
+	local tiers = HubShop.DISPLAY_TIERS
+	local n = #tiers
+	for i, t in ipairs(tiers) do
+		local u = (i - (n + 1) / 2) * 3.2 -- 3,2 studs entre deux présentoirs
+		local bow = 6.5 - math.abs(u) * 0.12 -- léger arc
+		local x, z = cx + fx * bow + sx * u, cz + fz * bow + sz * u
+		out.displays[i] = { tier = t, x = x, z = z }
+		out.signs[i] = { tier = t, x = x + fx * 1.9, z = z + fz * 1.9 }
+	end
+	for i, side in ipairs({ -1, 1 }) do
+		out.crates[i] = { x = cx + fx * 2.5 + sx * side * 8.2, z = cz + fz * 2.5 + sz * side * 8.2 }
+	end
+	for k, st in ipairs(M2.stalls or {}) do
+		local ex, ez = pl.x - st.x, pl.z - st.z
+		local el = math.sqrt(ex * ex + ez * ez)
+		if el < 1e-6 then
+			ex, ez, el = 0, -1, 1
+		end
+		out.stalls[k] = { key = HubShop.STALL_KEYS[k], label = HubShop.STALL_LABELS[k], x = st.x, z = st.z, fx = ex / el, fz = ez / el }
+	end
+	return out
+end
+
+-- Pire cas de Parts posées (plafonds) : comparé au budget Config.Assets.hubShopBudgetParts par les tests.
+function HubShop.worstParts(Config)
+	local L = HubShop.layout(Config)
+	local M = HubShop.MAX_PARTS
+	return M.egg_shop + #L.displays * (M.egg_display + M.price_sign) + #L.crates * M.egg_crate + #L.stalls * M.stall
+end
+
+-- Le joueur (position x, z) est-il à portée de la boutique posée ? (contrôle serveur du prompt)
+function HubShop.near(info, x, z)
+	if type(info) ~= "table" or type(info.shop) ~= "table" or type(x) ~= "number" or type(z) ~= "number" then
+		return false
+	end
+	return math.sqrt((x - info.shop.x) ^ 2 + (z - info.shop.z) ^ 2) <= HubShop.RANGE
+end
+
+---------------------------------------------------------------- pose (Roblox)
+local function baseName(name)
+	if type(name) ~= "string" then
+		return ""
+	end
+	local n = name:gsub("%.%d+$", "")
+	n = n:gsub("__%x%x%x%x%x%x__[%a][%w_]*$", "")
+	n = n:gsub("__%x%x%x%x%x%x$", "")
+	return n
+end
+
+local function firstNamed(model, base)
+	local found = nil
+	pcall(function()
+		for _, d in ipairs(model:GetDescendants()) do
+			if found == nil and d:IsA("BasePart") and baseName(d.Name) == base then
+				found = d
+			end
+		end
+	end)
+	return found
+end
+
+-- Pose un modèle : bas de la boîte au sol, centre en (x, z), pièce `front` (ou la boîte) tournée vers (fx, fz). Retourne (Parts posées) ou nil ;
+-- un modèle trop lourd ou illisible est détruit. Ancré, collision seulement pour les pièces de comptoir/caisse (pas pour les détails).
+local SOLID = { Comptoir = true, ComptoirDessus = true, Caisse = true, Etagere = true, Poteau = true, Support = true, Lambris = true }
+local function put(model, x, z, fx, fz, maxParts, parent, name, front)
+	local count = 0
+	local ok = pcall(function()
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") then
+				count = count + 1
+			end
+		end
+		if count < 1 or count > maxParts then
+			error("Parts hors plafond (" .. count .. ")")
+		end
+		local pv = model:GetPivot()
+		local lx, lz = 0, -1
+		local fp = front and firstNamed(model, front)
+		if fp then
+			local rel = pv:PointToObjectSpace(fp.Position)
+			if math.sqrt(rel.X * rel.X + rel.Z * rel.Z) > 0.05 then
+				lx, lz = rel.X, rel.Z
+			end
+		end
+		local theta = HubShop.yawFor(lx, lz, fx, fz)
+		model:PivotTo(CFrame.new(x, HubShop.GROUND_Y, z) * CFrame.Angles(0, theta, 0))
+		local bbox, size = model:GetBoundingBox()
+		local lift = HubShop.GROUND_Y - (bbox.Position.Y - size.Y / 2) -- pivot hors du sol : le bas de la boîte est ramené au dallage
+		if math.abs(lift) > 0.01 then
+			model:PivotTo(model:GetPivot() + Vector3.new(0, lift, 0))
+		end
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				d.CanCollide = SOLID[baseName(d.Name)] == true
+				d.CanTouch = false
+			end
+		end
+		model.Name = name
+		model.Parent = parent
+	end)
+	if not ok then
+		pcall(function()
+			model:Destroy()
+		end)
+		return nil
+	end
+	return count
+end
+
+-- Texte sur la pièce `Planche` (SurfaceGui sur la face qui regarde (fx, fz)).
+local function planche(model, text, fx, fz, color)
+	local p = firstNamed(model, "Planche")
+	if not p then
+		return false
+	end
+	local ok = pcall(function()
+		local cf = p.CFrame
+		local face = HubShop.faceToward(cf.RightVector.X, cf.RightVector.Z, cf.LookVector.X, cf.LookVector.Z, fx, fz)
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = "PlancheGui"
+		gui.Face = Enum.NormalId[face]
+		gui.LightInfluence = 0
+		gui.PixelsPerStud = 40
+		gui.Parent = p
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.fromScale(1, 1)
+		t.BackgroundTransparency = 1
+		t.Text = text
+		t.TextScaled = true
+		t.Font = Enum.Font.GothamBold
+		t.TextColor3 = color or Color3.fromRGB(255, 240, 200)
+		t.TextStrokeTransparency = 0.4
+		t.Parent = gui
+	end)
+	return ok
+end
+
+-- Construit la boutique et les étals dans `world` (dossier World). deps.clone(key) -> modèle cloné ou nil (Assets.cloneModel("hub", key)).
+-- Retourne info = { shop = { x, z } | nil, parts, placed = { clé = n }, replaced = { EggCounter = bool, stalls = n }, prompt }. Ne lève jamais d'erreur.
+function HubShop.build(world, Config, deps)
+	local info = { parts = 0, placed = {}, replaced = { EggCounter = false, stalls = 0 } }
+	if not world or type(deps) ~= "table" or type(deps.clone) ~= "function" then
+		return info
+	end
+	pcall(function()
+		local old = world:FindFirstChild("HubShop")
+		if old then
+			old:Destroy()
+		end
+	end)
+	local folder = Instance.new("Folder")
+	folder.Name = "HubShop"
+	folder.Parent = world
+	local L = HubShop.layout(Config)
+	local budget = (Config.Assets and Config.Assets.hubShopBudgetParts) or HubShop.worstParts(Config)
+	local function place(key, x, z, fx, fz, maxParts, name, front)
+		local m = deps.clone(key)
+		if not m then
+			return nil
+		end
+		local c = put(m, x, z, fx, fz, maxParts, folder, name, front)
+		if c and info.parts + c > budget then
+			pcall(function()
+				m:Destroy()
+			end)
+			return nil
+		end
+		if c then
+			info.parts = info.parts + c
+			info.placed[key] = (info.placed[key] or 0) + 1
+			return m
+		end
+		return nil
+	end
+	-- boutique d'œufs : remplace la planche EggCounter (et son panneau) quand le modèle est posé
+	local s = L.shop
+	local shop = place("egg_shop", s.x, s.z, s.fx, s.fz, HubShop.MAX_PARTS.egg_shop, HubShop.MODEL_SHOP, "Planche")
+	if shop then
+		info.shop = { x = s.x, z = s.z }
+		planche(shop, "🥚 Boutique d'œufs", s.fx, s.fz, Color3.fromRGB(255, 220, 140))
+		pcall(function()
+			local target = firstNamed(shop, "Planche") or firstNamed(shop, "Comptoir") or shop:FindFirstChildWhichIsA("BasePart", true)
+			local pr = Instance.new("ProximityPrompt")
+			pr.Name = "EggShopPrompt"
+			pr.ActionText = "Acheter des œufs"
+			pr.ObjectText = "Boutique d'œufs"
+			pr.HoldDuration = 0.2
+			pr.MaxActivationDistance = 12
+			pr.RequiresLineOfSight = false
+			pr:SetAttribute("SellerAction", "eggs")
+			pr:SetAttribute("EggShop", true)
+			pr.Parent = target
+			game:GetService("CollectionService"):AddTag(pr, "SellerPrompt")
+			info.prompt = pr
+		end)
+		for _, d in ipairs(world:GetDescendants()) do
+			if d:IsA("BasePart") and d.Name == "EggCounter" then
+				pcall(function()
+					d:Destroy()
+				end)
+				info.replaced.EggCounter = true
+			end
+		end
+		-- présentoirs par rareté (œuf teinté), panneaux de prix, caisses
+		for i, dp in ipairs(L.displays) do
+			local m = place("egg_display", dp.x, dp.z, s.fx, s.fz, HubShop.MAX_PARTS.egg_display, "EggDisplay" .. dp.tier, nil)
+			if m then
+				local tier = Config.TIERS[dp.tier]
+				pcall(function()
+					for _, d in ipairs(m:GetDescendants()) do
+						if d:IsA("BasePart") and baseName(d.Name) == "Oeuf" and tier then
+							d.Color = tier.color
+							d.Material = Enum.Material.SmoothPlastic
+						end
+					end
+					m:SetAttribute("Tier", dp.tier)
+				end)
+			end
+			local sg = L.signs[i]
+			local sm = place("price_sign", sg.x, sg.z, s.fx, s.fz, HubShop.MAX_PARTS.price_sign, "PriceSign" .. dp.tier, "Planche")
+			if sm then
+				local price = Config.EGG_PRICE and Config.EGG_PRICE[dp.tier]
+				local fmt = type(Config.fmt) == "function" and Config.fmt or tostring
+				local tier = Config.TIERS[dp.tier]
+				planche(sm, (tier and tier.name or "?") .. "\n🪙 " .. (type(price) == "number" and fmt(price) or "?"), s.fx, s.fz, tier and tier.color or nil)
+			end
+		end
+		for i, c in ipairs(L.crates) do
+			place("egg_crate", c.x, c.z, s.fx, s.fz, HubShop.MAX_PARTS.egg_crate, "EggCrate" .. i, nil)
+		end
+	end
+	-- étals : chaque modèle posé remplace l'étal procédural voisin (comptoir, poteaux, auvent et son panneau)
+	for k, st in ipairs(L.stalls) do
+		local m = st.key and place(st.key, st.x, st.z, st.fx, st.fz, HubShop.MAX_PARTS.stall, "Stall" .. k, "Planche")
+		if m then
+			planche(m, st.label or "", st.fx, st.fz, nil)
+			for _, d in ipairs(world:GetDescendants()) do
+				if d:IsA("BasePart") and (d.Name == "StallCounter" or d.Name == "StallPost" or d.Name == "StallAwning") and d.Parent ~= nil and not d:IsDescendantOf(folder) then
+					local p = d.Position
+					if math.sqrt((p.X - st.x) ^ 2 + (p.Z - st.z) ^ 2) < 7.5 then
+						pcall(function()
+							d:Destroy()
+						end)
+					end
+				end
+			end
+			info.replaced.stalls = info.replaced.stalls + 1
+		end
+	end
+	return info
+end
+
+return HubShop
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX72"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
 -- LOT 16 : 8 VENDEURS PNJ du hub, un par catégorie de la boutique du kiosque. Modèle Blender par vendeur (SellersData.VENDORS[i].asset) avec REPLI
 -- PROCEDURAL obligatoire (étal simple + silhouette + enseigne), mêmes noms de pièces (Etiquette, Lueur), donc mêmes prompts. Ils ne bougent pas, n'interpellent
 -- jamais. Chaque vendeur porte une étiquette flottante (BillboardGui, 60 studs) et un ProximityPrompt « Parler » qui ouvre la boutique du kiosque sur son onglet.
@@ -35859,7 +36332,7 @@ function Sellers.handle(player, action, ctx)
 end
 
 return Sellers
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX72"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX73"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
 -- LOT 14 : transport du classé en direct. Toutes les décisions sont dans ReplicatedStorage/Shared/Ranked (pur) ; ce module ne fait que
 -- les appliquer avec un RUNTIME INJECTÉ (tests : faux runtime de tests/lot14.luau ; jeu : PvpLive.robloxRuntime, MemoryStore + TeleportService).
 -- Aucun yield ici en dehors des appels au runtime ; chaque appel réseau est dans un pcall (une panne MemoryStore = un tour sans effet,
@@ -36555,7 +37028,7 @@ function PvpLive.robloxRuntime(Config, hooks)
 end
 
 return PvpLive
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX73"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX74"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
 -- Lot 8B-décor : pose des modèles Blender de DÉCOR DE CARTE (lots 15, 16, 17) avec repli procédural. Données : ReplicatedStorage/Shared/DecorData.
 --   Decor.plan(G, config, data, deps)          : plan PUR (aucun Instance) : positions, rotations, empreintes ; déterministe ; testé hors de Roblox.
 --   Decor.build(parent, G, config, deps)       : charge les modèles manquants (Assets.loadMany : lots parallèles, délai, un nouvel essai), pose chaque exemplaire
@@ -36648,7 +37121,7 @@ end
 local function budgets(config, data)
 	local A = config.Assets or {}
 	local b = data.budget or {}
-	return math.max(0, num(A.decorBudgetParts, num(b.blender, 0))), math.max(0, num(A.decorFallbackParts, num(b.fallback, 0)))
+	return math.max(0, num(A.decorBudgetParts, num(b.blender, 0))), math.max(0, num(A.decorFallbackParts, num(b.fallback, 0))), math.max(0, num(A.groveBudgetParts, num(b.groves, 0)))
 end
 
 local function kioskOf(config, data)
@@ -37591,8 +38064,23 @@ function Decor.build(parent, G, config, deps)
 		current[parent] = handle -- annonce la construction en cours : un build ou un clear concurrent (le plan et le chargement cèdent la main) l'annule
 		local plan = Decor.plan(G, config, data, deps)
 		handle.plan = plan
-		local blenderMax, fallbackMax = budgets(config, data)
-		handle.budget = { blender = blenderMax, fallback = fallbackMax }
+		local blenderMax, fallbackMax, grovesMax = budgets(config, data)
+		handle.budget = { blender = blenderMax, fallback = fallbackMax, groves = grovesMax }
+		handle.usedGroves = 0
+		-- lot « modèles texturés » : les bosquets (f.pool == "groves") ont leur PROPRE budget mesuré (groveBudgetParts) : ils ne prennent rien aux autres familles
+		local function poolMax(f)
+			return (f and f.pool == "groves") and grovesMax or blenderMax
+		end
+		local function poolUsed(f)
+			return (f and f.pool == "groves") and handle.usedGroves or handle.used
+		end
+		local function spend(f, n)
+			if f and f.pool == "groves" then
+				handle.usedGroves = handle.usedGroves + n
+			else
+				handle.used = handle.used + n
+			end
+		end
 		local assets = deps.assets
 		if handle.cleared then
 			return
@@ -37624,7 +38112,7 @@ function Decor.build(parent, G, config, deps)
 		end
 		local function share(famName)
 			local f = data.families[famName]
-			return math.floor(blenderMax * num(f and f.share, 0) + 1e-9)
+			return math.floor(poolMax(f) * num(f and f.share, 0) + 1e-9)
 		end
 		-- pose un modèle ; retourne (nombre de Parts, clone) ou nil
 		local function putModel(famName, x, z, y, rot, height, length, label)
@@ -37671,7 +38159,7 @@ function Decor.build(parent, G, config, deps)
 								cost = cost + st.parts
 							end
 						end
-						if allOk and cost <= share(famName) and handle.used + cost <= blenderMax then
+						if allOk and cost <= share(famName) and poolUsed(f) + cost <= poolMax(f) then
 							local clones, spent = {}, 0
 							for _, t in ipairs(needs) do
 								local y = s.y or 0
@@ -37689,7 +38177,7 @@ function Decor.build(parent, G, config, deps)
 								end
 							end
 							if allOk then
-								handle.used = handle.used + spent
+								spend(f, spent)
 								famUsed[famName] = (famUsed[famName] or 0) + spent
 								bump(famName, "model")
 								handle.items[#handle.items + 1] = { fam = famName, x = s.x, z = s.z, r = s.r, mode = "model", anchor = true }
@@ -37716,14 +38204,14 @@ function Decor.build(parent, G, config, deps)
 					else
 						local placed = false
 						local st = statusOf(famName)
-						if st and st.parts <= share(famName) - (famUsed[famName] or 0) and handle.used + st.parts <= blenderMax then
+						if st and st.parts <= share(famName) - (famUsed[famName] or 0) and poolUsed(f) + st.parts <= poolMax(f) then
 							local jit = 1
-							if f.zone == "region" or f.zone == "pathSide" then
+							if (f.zone == "region" or f.zone == "pathSide") and f.pool ~= "groves" then -- bosquets : échelle native (UV en studs)
 								jit = 0.9 + ((math.abs(math.sin(s.x * 12.9898 + s.z * 78.233) * 43758.5453)) % 1) * 0.2
 							end
 							local count = putModel(famName, s.x, s.z, (s.y or 0) + num(f.y0, 0), s.rot, f.height and f.height * jit or nil, f.length and f.length * jit or nil, s.label)
 							if count then
-								handle.used = handle.used + count
+								spend(f, count)
 								famUsed[famName] = (famUsed[famName] or 0) + count
 								bump(famName, "model")
 								handle.items[#handle.items + 1] = { fam = famName, x = s.x, z = s.z, r = s.r, mode = "model" }
@@ -37763,7 +38251,7 @@ function Decor.build(parent, G, config, deps)
 				handle.lines[#handle.lines + 1] = ("[Decor] %s : %d modèle(s), %d repli(s) sur %d voulu(s)"):format(famName, b.model, b.fallback, b.wanted)
 			end
 		end
-		handle.lines[#handle.lines + 1] = ("[Decor] Parts Blender %d/%d, Parts de repli %d/%d"):format(handle.used, blenderMax, handle.fallbackUsed, fallbackMax)
+		handle.lines[#handle.lines + 1] = ("[Decor] Parts Blender %d/%d, bosquets %d/%d, Parts de repli %d/%d"):format(handle.used, blenderMax, handle.usedGroves, grovesMax, handle.fallbackUsed, fallbackMax)
 	end)
 	if not ok then
 		handle.error = tostring(err)
@@ -37784,7 +38272,7 @@ function Decor.refresh(handle)
 end
 
 return Decor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX74"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX75"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
 -- Place le décor intérieur d'une maison selon son niveau (données : ReplicatedStorage/Shared/HouseDecorData).
 --   HouseDecor.apply(houseModel, level, config) -> rapport { placed, kept, removed, loaded, fallback, parts }
 --   * idempotent : rappeler apply avec le même niveau ne crée rien ; monter de niveau ajoute seulement le nouveau décor ;
@@ -38013,7 +38501,7 @@ function HouseDecor.resetCache()
 end
 
 return HouseDecor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX75"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX76"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
 -- LOT 9 : 12 métriques de rythme envoyées à AnalyticsService (Creator Hub > Analytics), SANS donnée personnelle (aucun nom, aucun identifiant
 -- en champ : AnalyticsService rattache lui-même l'événement au joueur). Tout appel est sous pcall ; service indisponible (Studio, panne) = rien.
 -- Débit : au plus 1 événement par seconde et par joueur (file de 16 par joueur, la plus ancienne jetée au-delà), vidée par Telemetry.step.
@@ -38239,7 +38727,7 @@ end
 
 return Telemetry
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="StarterPlayer" referent="RBX98"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX97"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX77"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
+<Item class="StarterPlayer" referent="RBX99"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX98"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX78"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
 -- Interface 100 % générée par code (aucune image à importer).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41474,7 +41962,7 @@ do
 		end
 	end)
 end
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX78"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX79"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
 -- Animations locales (aucun coût réseau). Chaque animation est activable dans Config.Animations et exécutée par Easing.guard :
 -- sous pcall, et désactivée pour la session si elle lève une erreur. Les valeurs (courbes, phases, confettis) viennent du module
 -- pur Easing, testé hors de Roblox. Aucune animation n'est nécessaire au gameplay.
@@ -42083,7 +42571,7 @@ Remotes:WaitForChild("Hatch").OnClientEvent:Connect(function(info)
 		end)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX79"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX80"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
 -- Cinématiques courtes, aux moments clés seulement : intro (la ferme, Mère Poule, les œufs, le but) et mini tutoriel au premier lancement,
 -- première zone débloquée, premier pet rare. Toutes skippables (bouton, Entrée, manette B), réglables dans Config.Cinematics, exécutées
 -- sous pcall (Easing.guard), et JAMAIS bloquantes : le joueur garde le contrôle de son personnage, le jeu continue, la caméra est
@@ -42741,7 +43229,7 @@ replay.Event:Connect(function(kind)
 		begin("tutorial", Config.CINE.tutorial, {}, false)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX80"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX81"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
 -- Ambiance propre à chaque zone : en entrant dans un domaine (ou en revenant à l'arène), l'éclairage, l'atmosphère et la teinte de l'image
 -- glissent doucement vers les réglages de Config.LIGHTING (zone de lumière : Config.lightingZoneAt ; modification locale : n'affecte que ce joueur). Coupable avec
 -- Config.Animations.zoneAmbience. Une erreur désactive l'ambiance pour la session sans gêner le jeu.
@@ -42887,7 +43375,7 @@ task.spawn(function()
 		task.wait(0.5)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX81"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX82"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
 -- Masque les zones (territoires) éloignées du joueur : au-delà de Config.Culling.cullAt studs du bord d'une zone, ses Parts passent en transparence locale totale
 -- (LocalTransparencyModifier = 1) et ses lumières, particules, faisceaux, feux et étiquettes sont coupés ; en dessous de showAt, tout revient. Rien n'est détruit ni
 -- déplacé : les collisions et la réplication serveur ne changent pas. Découpé en lots par image, coupé par Config.Culling.enabled = false.
@@ -42970,7 +43458,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX82"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX83"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
 -- Niveau de détail des effets (lot graphismes, budget mobile) : au plus Config.GRAPHICS.perf.maxPointLights PointLight de la carte sont allumées (les plus proches de la
 -- caméra, à moins de lightRange studs, choix de Graphics.selectLights) ; les émetteurs de particules, faisceaux, feux, fumées et étincelles au-delà de fxCullAt studs sont
 -- coupés et rallumés sous fxShowAt (hystérésis de Culling.decide). Rien n'est détruit ni déplacé ; seules les propriétés Enabled changent, et SEULEMENT pour les objets que ce
@@ -43082,7 +43570,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX83"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX84"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
 -- Applique ReplicatedStorage/EggAura (pur, testé) : chaque œuf taggé « EggAura » par Builder.egg (tapis, portés, posés, nids) reçoit, s'il est parmi les plus
 -- proches de la caméra, un halo néon de la couleur de sa rareté (pulsation lente) ; un œuf protégé (attribut ShieldUntil dans le futur : bouclier de base ;
 -- attribut Guarded : nid surveillé par un gardien) reçoit en plus une bulle translucide. AUCUNE PointLight (budget de LightLod : <= 4 allumées).
@@ -43257,7 +43745,7 @@ conn = RunService.RenderStepped:Connect(function()
 		folder:Destroy()
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX84"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Music (graphismes 9 : musique par zone). Applique ReplicatedStorage/Music (pur, testé).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX85"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Music (graphismes 9 : musique par zone). Applique ReplicatedStorage/Music (pur, testé).
 -- Une piste par zone (hub, arène, château) d'après Config.lightingZoneAt, volume bas (Config.MUSIC.volume, plafond 0,3), fondus enchaînés, coupée pendant un combat
 -- (panneau ArenaPanel de BattleGui visible : lu, jamais modifié), respect de Config.SOUNDS_ENABLED et du volume général du menu Plus (attribut local MasterVolume
 -- posé par Client.client.lua ; 0 = muet). Sans aucune piste approuvée (ids vides), le script s'arrête aussitôt : prêt mais muet, aucun Sound créé.
@@ -43332,7 +43820,7 @@ while true do
 		break
 	end
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX85"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX86"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
 -- Effet de révélation d'un œuf, 100 % dessiné par le code (Frames, UIGradient, UIStroke, UICorner, TweenService) : étoile lumineuse centrale
 -- colorée selon la rareté, halo, rayons qui tournent, anneaux qui s'étendent, étincelles, libellé « ŒUF SECRET ». Aucun asset externe.
 -- Le style (nombre de rayons, d'anneaux, de particules) vient de Reveal.style : l'option mobile le réduit. Aucune erreur ne sort d'ici.
@@ -43447,7 +43935,7 @@ function RevealFx.play(parent, style, center)
 end
 
 return RevealFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX86"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX87"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
 -- Écran de tirage « machine à sous » (rareté / taille / mutation) avant la révélation d'un œuf : 3 colonnes qui défilent comme des rouleaux, ralentissent et
 -- s'arrêtent une à une (secousse et étincelles à chaque arrêt), bannière « SECRET ! » sur un tirage secret, phénix lumineux avec cercle runique dès le
 -- palier Légendaire. 100 % dessiné par le code ; le plan (positions, arrêts) vient de Reveal.slotPlan et le résultat affiché est TOUJOURS le tirage réel.
@@ -43636,7 +44124,7 @@ function SlotFx.play(parent, plan, cell, opts)
 end
 
 return SlotFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX87"><Properties><string name="Name">MiniMapUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/MiniMapUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX88"><Properties><string name="Name">MiniMapUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/MiniMapUi
 -- Mini-carte ronde dessinée par le code : un cadre, des pastilles réutilisées (au plus Config.MINIMAP.maxDots, jamais créées en cours de route), mise à jour
 -- Config.MINIMAP.hz fois par seconde. Points : toi (centre), ta base, les zones (grisées si verrouillées), les portails de voyage rapide, les gardiens proches.
 -- Bouton 🗺 pour l'afficher ou la masquer. Tout sous pcall.
@@ -43792,7 +44280,7 @@ function MiniMapUi.start(Config, MiniMap, player, gui, getState, UserInputServic
 end
 
 return MiniMapUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX88"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX89"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
 -- Arène des pets (PvE) : écran d'équipe (3 pets de la collection, type affiché), choix de l'étage de la tour, écran de combat (barres de PV, icônes de type,
 -- flèche d'avantage, journal court, minuteur de tour), écran de résultat avec récompenses. 100 % code. Le client N'ENVOIE QU'UNE INTENTION par tour
 -- (« attack », « skill », « swapN ») : tout le résultat vient du serveur (événements rejoués ici). Aucune erreur ne sort d'ici.
@@ -44683,7 +45171,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 end
 
 return BattleUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX89"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX90"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
 -- Intro de combat, 3 s au maximum, passable (tap après 1 s) : deux bandeaux glissent depuis les bords (joueur à gauche, adversaire à droite) avec portrait, nom, ligue,
 -- trophées, ratio « 124 V / 37 D (77 %) » et 3 vignettes de pets (type + compteur de rareté) ; « VS » qui frappe (échelle 2 -> 1, secousse 0,3 s, son « fanfare » à 0,5) ;
 -- flèche d'avantage de type ; décompte 3-2-1 si demandé. 100 % code. Le plan vient de ReplicatedStorage/IntroPlan (pur). Rien ne s'exécute à l'import, aucun require.
@@ -44908,7 +45396,7 @@ function BattleIntro.play(parent, plan, opts)
 end
 
 return BattleIntro
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX90"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX91"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
 -- Construit l'écran de combat : une scène 3D dans un ViewportFrame (fond de ciel, sol de sable ou d'herbe, décor en arc, deux socles circulaires lumineux, une créature
 -- par camp : copie du modèle Blender du pet publiée par le serveur dans ReplicatedStorage.PetModels si elle tient dans le budget, sinon créature procédurale ;
 -- caméra fixe en léger angle), la carte de l'adversaire (haut à droite : nom, niveau, barre de PV verte, points d'état de l'équipe), la carte du
@@ -46272,7 +46760,7 @@ function BattleScene.create(o)
 end
 
 return BattleScene
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX91"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX92"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
 -- Exécute le plan d'éclosion calculé par ReplicatedStorage/HatchPlan (10 animations, une par rareté). 100 % dessiné par le code : Frames, TextLabels, UICorner,
 -- UIGradient, UIStroke, TweenService, plus un ColorCorrectionEffect temporaire (teinte / désaturation) et le champ de vision de la caméra (zoom). Aucun asset.
 -- Tout est sous pcall ; durée <= 8 s ; l'œuf, la caméra et l'interface sont TOUJOURS restitués (fin normale, passage par un tap, erreur, ou chien de garde à durée + 0,6 s).
@@ -47032,7 +47520,7 @@ function HatchFx.play(parent, plan, opts)
 end
 
 return HatchFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX92"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX93"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
 -- Effets d'attaque par type (Feu, Eau, Plante, Glace, Foudre, Terre, Ciel, Ombre, Lumière) pour l'écran de combat : attaque de base (0,5 s) et spécial (1,2 s, cercle runique sous
 -- l'attaquant + secousse 0,4 s), plus le texte d'efficacité flottant. 100 % dessiné par le code (Frames, TextLabels, UICorner, UIGradient, UIStroke, TweenService), aucun asset.
 -- Les DONNÉES viennent de ReplicatedStorage/TypeFx (table DATA, exposée plus tard comme Config.TYPE_FX) et sont PASSÉES en paramètre : ce module n'a aucun require et
@@ -47432,7 +47920,7 @@ function TypeFx.floatText(parent, text, rgb, x, y)
 end
 
 return TypeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX93"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX94"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
 -- Montée de niveau de la maison (REFONTE lot 5, D.4), côté client : échafaudage de bois (Parts temporaires locales), nuage de poussière + onde (VfxKit),
 -- l'ancienne maison s'enfonce, la nouvelle monte avec squash & stretch. Le calendrier vient du module pur Upgrade (4,5 s) ; la bannière, la fanfare et les
 -- confettis viennent de la notification serveur « levelup » (au début de la fête). Le serveur garde la nouvelle maison sous le sol puis la remet en place
@@ -47715,7 +48203,7 @@ function BaseUpgradeFx.start(env)
 end
 
 return BaseUpgradeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX94"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
 -- REFONTE lot 6 : interface de l'énigme de la Mère Poule. Tout est local au joueur et sous pcall ; le serveur reste autoritaire (le client n'envoie que
 -- des intentions : « henGo », « henExplain », « henHint », « henReplay »).
 --  - bulle de dialogue en bas (texte écrit à Config.HEN.bubbleCps caractères/s, « Suivant », boutons selon le contexte, passable) ;
@@ -48177,7 +48665,7 @@ function HenUi.start(ctx)
 end
 
 return HenUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX96"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
 -- Construit l'écran d'évolution : bouton ✨ à droite, panneau avec la liste des pets de la base (prêt / doublons manquants / interdit / forme 2), détail du pet choisi
 -- (gains de revenu et de force, les 3 doublons que le SERVEUR sacrifiera), confirmation en DEUX appuis (« Évoluer » puis « Confirmer », la 2e étape expire en 4 s),
 -- retour visuel de 1 s au plus. TOUTE la logique (états, textes, disposition) vient du module pur EvolveLayout (testé) ; ici : uniquement des instances.
@@ -48577,7 +49065,7 @@ function EvolveUi.start(ctx)
 end
 
 return EvolveUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX96"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX97"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
 -- Icônes de richesse dessinées par le code (Frames, UICorner, UIStroke, UIGradient) : 1 pièce, petite pile, grosse pile, coffre.
 -- Aucune image ni identifiant. Retourne le conteneur ; aucune erreur ne sort d'ici (pcall) : nil si la construction échoue.
 local CoinIcon = {}

@@ -744,20 +744,20 @@ Config.Assets = {
 	decorMaxParts = 220, -- plafond des modèles de décor du hub (placés une seule fois)
 	maxParticleRate = 20, -- plafond des émetteurs de particules du modèle (par seconde)
 	targetHeight = 3.4, -- hauteur en studs à laquelle chaque modèle est ramené
-	eggs = { -- lot 9 : 10 œufs Blender (un par rareté), repli procédural (Config.EggFx.looks, Builder.egg)
-		r1 = 135765683612513,
-		r2 = 87965918516208,
-		r3 = 96993304097437,
-		r4 = 109265198341087,
-		r5 = 133048256610873,
-		r6 = 102115260137639,
-		r7 = 101573584229717,
-		r8 = 127835469690102,
-		r9 = 98454425446209,
-		r10 = 124299527536427,
+	eggs = { -- lot modèles texturés : 10 œufs TEXTURÉS oeuf_r1..r10 (une pièce `Coquille__FFFFFF__oeuf_rN`, texture par rareté) ; repli procédural (Config.EggFx.looks, Builder.egg)
+		r1 = 111904183449057,
+		r2 = 109950751406218,
+		r3 = 119496203126593,
+		r4 = 70817557713110,
+		r5 = 116725676654682,
+		r6 = 90465925227595,
+		r7 = 113788190401512,
+		r8 = 135520093792266,
+		r9 = 114175969922276,
+		r10 = 84598926585570,
 	},
 	eggsMaxParts = 40, -- plafond de Parts d'un œuf Blender (cloné pour chaque œuf)
-	eggShellPart = "Coque", -- pièce dont la hauteur fixe l'échelle de l'œuf (couronne, auréole et ailes dépassent)
+	eggShellPart = "Coquille", -- pièce dont la hauteur fixe l'échelle de l'œuf (lot modèles texturés : `Coquille`, ex-« Coque » du lot 9 ; sans elle, hauteur du modèle entier)
 	-- Lot 9 : les catalogues (red, orange...) et les 6 œufs Blender historiques (eggsByRarity) sont remplacés par les 10 œufs Blender r1..r10
 	-- (clés de eggs ci-dessus, Config.Assets.eggByTier) ; pièces nommées Coque, Embleme, Motif, Anneau, Couronne, Chaine, Cristaux, Etoiles, Ailes,
 	-- Aureole, Fissure. L'échelle se calcule sur la hauteur de la pièce `Coque` (Assets.fitByPart) ; les effets restent dans le code.
@@ -770,36 +770,39 @@ Config.Assets = {
 		bridge = 72821096584538, -- PontBois (4,4 de long)
 		hut = 121389844339916, -- Cabane
 		fence = 98207856976488, -- Barriere
-		fountain = 87696152276058, -- Fontaine
-		nest = 85337440768183, -- NidOeufs
+		fountain = 133738679673834, -- Fontaine (texturée, lot modèles texturés ; ancienne 87696152276058)
+		nest = 132642365701184, -- NidOeufs (texturé, 14 Parts ; ancien 85337440768183)
 	},
 	-- Modèles Blender approuvés (convention `Nom__RRGGBB`, devant = -Y) : IDs enregistrés, pas encore tous câblés (voir BLENDER_REQUESTS.md).
 	-- Pièces animées par code (noms de Parts attendus) : Pales/Pales2 (moulin), Herse (porte), Pics, Lame, Boulet, Couvercle (coffre), Flamme (torche).
 	models = {
-		props = { bridge_rail = 112917439859012, fence_corner = 120728100461105, fence_gate = 95541995292351, hut_small = 93190979240574, hut_big = 128414703286969, mill = 108678125939354, castle = 85826335560323, chest = 81643274706684, torch = 89605986322384, flag = 110279682395149, sign = 74276869239897, pen = 117636221218047, lamp = 137473402121117, bench = 123958905099505 },
+		props = { bridge_rail = 114934420086785, fence_corner = 140408442856138, fence_gate = 133979831256339, -- pont, clôture et portillon TEXTURÉS (lot modèles texturés)
+			 hut_small = 93190979240574, hut_big = 128414703286969, mill = 108678125939354, castle = 85826335560323, chest = 81643274706684, torch = 89605986322384, flag = 110279682395149, sign = 74276869239897, pen = 117636221218047, lamp = 137473402121117, bench = 123958905099505 },
 		guards = { dog = 103939852527807, wolf = 97774277975586, bear = 70929301247964, knight = 79935066561502 },
 		castle = { wall = 136500159645250, tower = 120194370584366, door = 81799010490650, floor = 87526275066787 },
 		traps = { spikes = 109204482572726, blade = 83758069602274, ball = 97316525004480 },
 		ground = { grass = 108336655087221, path = 129255762203803, plaza = 129476241883133 },
 		deco = { flower_a = 77356084419297, flower_b = 75380956155225, flower_c = 111315415429762, tuft = 87978041093798, stone_flat = 136754104457535, stone_round = 87559674928022, lantern = 104138982529608, sign_stars = 123744671851193 },
 		terrain = { cliff_a = 77185775444063, cliff_b = 121767734121074, cliff_corner = 110100977206117, stairs = 105161635046156, waterfall = 129292144451409, islet = 128405076287969 },
-		base = { level1 = 97252816676038, level2 = 81995835244074, level3 = 77426422736227, level4 = 95370892804658, level5 = 75516398880390, level6 = 108065975809605, level7 = 83929759854266, level8 = 100223033827392 },
-		house = { l2 = 83993710226197, l3 = 137211706941591, l4 = 131395542579523, l5 = 86282878742281, l6 = 92231252125110, l7 = 79107809937066 }, -- maisons évolutives (niveaux 2 à 7, lot 5) ; niveaux 1 et 8 : base.level1 / base.level8
+		base = { level1 = 76774178435362, level2 = 81995835244074, level3 = 77426422736227, level4 = 95370892804658, level5 = 75516398880390, level6 = 108065975809605, level7 = 83929759854266, level8 = 126847345980038 }, -- niveaux 1 et 8 : bases r2 TEXTURÉES (base_level1_v2_r2, base_level8_v2_r2)
+		house = { l2 = 113590485630411, l3 = 107259067930361, l4 = 121586425595951, l5 = 113650801071838, l6 = 140243630302705, l7 = 87431509837322 }, -- maisons r2 TEXTURÉES, ENTRABLES (HouseLayout : murs solides, porte, SlotPet) ; niveaux 1 et 8 : base.level1 / base.level8
 		vfx = { cercle_runique = 78887954880607, ailes = 139237669898830, halo = 123922819073158, rayons = 88635068911286, etoile = 73454147532566, cristaux = 84932789634035, onde = 125557026046168, torii = 105301464189354, spirale = 130478050046509, pilier_lumiere = 136359342334671, etincelles = 116678428336273, cone_lumiere = 98452721754905, bouclier = 135593787305812 },
-		trees = { tree_oak_a = 115675817596242, tree_oak_b = 139178488755477, tree_birch = 86165293471213, tree_pine = 134548154871906, tree_sakura = 136998832791777, tree_round = 128198214830836 },
-		paths = { path_straight = 85121318662290, path_curve = 101412637646543, path_stones = 119316046353622 },
+		trees = { tree_oak_a = 139034292998486, tree_oak_b = 119910983953478, tree_birch = 125092638223521, tree_pine = 79831519651590, tree_sakura = 111804786843055, tree_round = 106537343800575 }, -- arbres v3 TEXTURÉS (écorce, feuille v2)
+		paths = { path_straight = 76244445239247, path_curve = 76244445239247, path_stones = 119316046353622 }, -- path_tile texturé (4 dalles carrées, sans sens : droit ET virage)
 		eggguard = { egg_dome = 114304098897950, egg_nest_fence = 101252453233834, egg_cage = 98653120562597, egg_shield = 73837494094507 },
 		scenery = { scn_puits = 93457733638103, scn_pin_haut = 103664392312435, scn_pont_pierre = 71167399273394, scn_maison_colombages = 108434085196211, scn_tour_cloche = 117760736577913, scn_rocher_a = 109597978140541, scn_rocher_b = 91218401630144, scn_rocher_c = 126837715911422, scn_ile_sakura = 103275800553270 },
-		hub = { kiosk = 90238570290603 }, -- lot 8B : kiosque central de la place (hub_kiosk, clé J.1 hub.kiosk ; Kiosk.lua, repli procédural)
+		hub = { kiosk = 70980048007785, -- kiosque texturé (panneaux 5 x 3,2, toit refait par la gestion ; ancien 90238570290603) ; Kiosk.lua, repli procédural
+			egg_shop = 107263083590167, egg_display = 97319750681430, price_sign = 102383457496281, egg_crate = 126488117770093, -- boutique d'œufs de la halle (HubShop.lua)
+			stall_E65050 = 114200926405547, stall_5AAAF0 = 107959240680372, stall_FFBE3C = 114829168110707 }, -- étals de la place (HubShop.lua)
 		pets = { Chat = 81991111371408, Chien = 90815266946917, Hamster = 130387777043821, Hibou = 95489512823854, Licorne = 119358850090330, Lion = 73493068085290, Manchot = 73235151647339, TRex = 113312935651236 },
 	},
-	modelsMaxParts = { ["hub.kiosk"] = 220, ["guards.dog"] = 80, ["guards.wolf"] = 80, ["guards.bear"] = 90, ["guards.knight"] = 100, ["traps.spikes"] = 60, ["traps.blade"] = 40, ["traps.ball"] = 30,
-		["castle.wall"] = 30, ["castle.tower"] = 80, ["castle.door"] = 50, ["castle.floor"] = 20, ["props.chest"] = 40, ["props.torch"] = 20, ["props.flag"] = 20, ["props.castle"] = 220, ["props.mill"] = 120, ["props.pen"] = 40, ["props.lamp"] = 25, ["props.bench"] = 30, ["props.sign"] = 20, ["props.bridge_rail"] = 30, ["props.fence_corner"] = 10, ["props.fence_gate"] = 10, ["props.hut_small"] = 60, ["props.hut_big"] = 90,
+	modelsMaxParts = { ["hub.kiosk"] = 150, ["hub.egg_shop"] = 90, ["hub.egg_display"] = 14, ["hub.price_sign"] = 8, ["hub.egg_crate"] = 12, ["hub.stall_E65050"] = 70, ["hub.stall_5AAAF0"] = 70, ["hub.stall_FFBE3C"] = 70, ["guards.dog"] = 80, ["guards.wolf"] = 80, ["guards.bear"] = 90, ["guards.knight"] = 100, ["traps.spikes"] = 60, ["traps.blade"] = 40, ["traps.ball"] = 30,
+		["castle.wall"] = 30, ["castle.tower"] = 80, ["castle.door"] = 50, ["castle.floor"] = 20, ["props.chest"] = 40, ["props.torch"] = 20, ["props.flag"] = 20, ["props.castle"] = 220, ["props.mill"] = 120, ["props.pen"] = 40, ["props.lamp"] = 25, ["props.bench"] = 30, ["props.sign"] = 20, ["props.bridge_rail"] = 30, ["props.fence_corner"] = 10, ["props.fence_gate"] = 12, ["props.hut_small"] = 60, ["props.hut_big"] = 90,
 		["deco.flower_a"] = 6, ["deco.flower_b"] = 6, ["deco.flower_c"] = 6, ["deco.tuft"] = 4, ["deco.stone_flat"] = 4, ["deco.stone_round"] = 4, ["deco.lantern"] = 6, ["deco.sign_stars"] = 14,
 		["terrain.cliff_a"] = 14, ["terrain.cliff_b"] = 14, ["terrain.cliff_corner"] = 14, ["terrain.stairs"] = 12, ["terrain.waterfall"] = 10, ["terrain.islet"] = 12,
 		["base.level1"] = 80, ["base.level2"] = 80, ["base.level3"] = 80, ["base.level4"] = 80, ["base.level5"] = 80, ["base.level6"] = 80, ["base.level7"] = 80, ["base.level8"] = 80,
 		["house.l2"] = 160, ["house.l3"] = 160, ["house.l4"] = 160, ["house.l5"] = 160, ["house.l6"] = 160, ["house.l7"] = 160,
-		["trees.tree_oak_a"] = 120, ["trees.tree_oak_b"] = 120, ["trees.tree_birch"] = 120, ["trees.tree_pine"] = 120, ["trees.tree_sakura"] = 120, ["trees.tree_round"] = 120,
+		["trees.tree_oak_a"] = 60, ["trees.tree_oak_b"] = 60, ["trees.tree_birch"] = 60, ["trees.tree_pine"] = 60, ["trees.tree_sakura"] = 60, ["trees.tree_round"] = 60, -- STYLE.md : arbre <= 60
 		["paths.path_straight"] = 40, ["paths.path_curve"] = 40, ["paths.path_stones"] = 40,
 		["eggguard.egg_dome"] = 80, ["eggguard.egg_nest_fence"] = 80, ["eggguard.egg_cage"] = 80, ["eggguard.egg_shield"] = 60,
 		["scenery.scn_puits"] = 120, ["scenery.scn_pin_haut"] = 150, ["scenery.scn_pont_pierre"] = 200, ["scenery.scn_maison_colombages"] = 200, ["scenery.scn_tour_cloche"] = 150,
@@ -828,6 +831,8 @@ Config.Assets = {
 	decoBudgetParts = 420, -- décor fin (fleurs, touffes, pierres, lanternes) : budget SÉPARÉ des 1200 Parts procédurales, posé après la carte
 	decorBudgetParts = 1000, -- lot 8B-décor : Parts Blender du décor de carte (lots 15 à 17, Decor.lua), coût MESURÉ, budget SÉPARÉ posé après la carte
 	decorFallbackParts = 240, -- Parts procédurales de repli de ce décor (modèle absent, refusé ou trop lourd)
+	hubShopBudgetParts = 240, -- lot modèles texturés : boutique d'œufs, présentoirs, panneaux, caisses et étals de la place : coût MESURÉ (209 Parts), budget séparé, contrôlé à la pose (HubShop.build)
+	groveBudgetParts = 800, -- lot modèles texturés : bosquets (grove_*, clairière, lisière) posés d'un bloc, coût MESURÉ, budget SÉPARÉ (DecorData pool « groves »)
 	decorOff = {}, -- { famille = true } désactive une famille de DecorData (ex. { conveyor_belt = true, hub_dome = true })
 	reliefBudgetParts = 700, -- falaises, cascades, îlots Blender : budget séparé, posé après la carte
 	-- Arbres Blender (6 variantes) : hauteur cible de chacun (studs) ; variante choisie selon la zone (Placement.treeVariant), échelle ±15 %, rotation libre.
@@ -855,9 +860,9 @@ Config.Assets = {
 	metalNeedsGrey = { Tige = true }, -- « Tige » n'est en Metal que si elle est grise (tige de fleur verte = plastique), voir Assets.metalAllowed
 	guardKinds = { "dog", "wolf", "bear" }, -- gardien de chaque domaine (Config.RIVALS) -> modèle de models.guards
 	guardHeights = { dog = 2.5, wolf = 3, bear = 5, knight = 4.5 }, -- hauteur en studs (= targetHeights)
-	propsMaxParts = { tree = 40, fir = 40, rock = 25, bush = 20, hut = 120, fence = 20, bridge = 30, fountain = 150, nest = 12 },
+	propsMaxParts = { tree = 40, fir = 40, rock = 25, bush = 20, hut = 120, fence = 20, bridge = 30, fountain = 150, nest = 15 },
 	-- Nombre d'exemplaires posés sur la carte de la partie et hauteur en studs (le pont est mis à l'échelle sur sa longueur).
-	propsPlan = { tree = 18, fir = 10, rock = 14, bush = 14, hut = 3, fence = 12, bridge = 4 },
+	propsPlan = { tree = 12, fir = 5, rock = 10, bush = 10, hut = 3, fence = 12, bridge = 4 }, -- lot modèles texturés : 18 -> 12 arbres et 10 -> 5 sapins isolés, remplacés par des bosquets (groveBudgetParts)
 	propsHeight = { tree = 12, fir = 14, rock = 3.5, bush = 2.5, hut = 11, fence = 3, bridge = 1.5, fountain = 7, nest = 1.2 },
 	bridgeLength = 18,
 	propsBudgetParts = 2600, -- pire cas (exemplaires x plafond de Parts) à ne jamais dépasser ; le placement s'arrête aussi au compte réel

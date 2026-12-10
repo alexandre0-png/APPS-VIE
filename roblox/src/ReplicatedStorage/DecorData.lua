@@ -20,7 +20,7 @@ DecorData.keyPrefix = "m:decor." -- clé de statut Assets : "m:decor.<famille>" 
 
 -- Budgets (Parts). `blender` = pire cas réel des modèles posés (coût MESURÉ au chargement, pas le plafond) ; `fallback` = Parts procédurales de repli.
 -- Surchargés par Config.Assets.decorBudgetParts / decorFallbackParts. Somme <= 1240 : la carte reste sous Config.Map.totalBudgetParts (7000) (marge mesurée : 7000 - 4990 = 2010 dans le calcul de tests/run.luau).
-DecorData.budget = { blender = 1000, fallback = 240 }
+DecorData.budget = { blender = 1000, fallback = 240, groves = 800 } -- groves : bosquets texturés (lot « modèles texturés »), budget propre, surchargé par Config.Assets.groveBudgetParts
 
 -- Kiosque central (autre mission) : disque réservé au centre de la place, rien n'y est posé. Surchargé par Config.Map2.kiosk ou Config.KIOSK ({ x, z, r }).
 -- Mesure du modèle hub_kiosk : socle de diamètre 15,4 -> rayon 7,7 ; marge de circulation comprise.
@@ -57,8 +57,10 @@ DecorData.order = {
 	"hub_dome", "grand_oeuf", "arena_colosseum", "conveyor_belt",
 	"stall_a", "stall_b", "flag_banner", "lantern_post", "crate_stack", "barrel_pair", "hay_bale", "well_small", "bush_round", "sign_base",
 	"island_sakura", "lily_pad", "reeds",
-	"bench_park", "flowerbed", "well_roofed", "boulder_cluster",
-	"tree_wide", "tree_autumn", "tree_fork", "tree_pine_tier", "tree_dead", "stump_roots", "log_hollow",
+	"bench_park", "flowerbed", "well_roofed", "boulder_cluster", "rock_cluster_a", "rock_small",
+	"tree_dead", "stump_roots", "log_hollow",
+	"sunflower", "berry_bush", "fern", "grass_tuft", "mushroom",
+	"grove_mixed", "grove_pine", "grove_sakura", "clearing", "forest_border",
 }
 
 local function rect(x0, x1, z0, z1)
@@ -87,34 +89,49 @@ F.conveyor_end = { id = 107430030694559, lot = 15, cap = 60, zone = "beltEnd", s
 -- Étals décoratifs (sans fonction de jeu) en couronne de la place, de face vers le centre ; les 3 étals interactifs procéduraux restent intacts.
 F.stall_a = { id = 121243958605530, lot = 16, cap = 90, zone = "plazaRim", ring = { 30, 53 }, count = 1, height = 8, r = 6, gap = 2, share = 0.08, fb = { name = "stall", awning = { 214, 90, 80 } }, fbMax = 2 }
 F.stall_b = { id = 94658977878853, lot = 16, cap = 90, zone = "plazaRim", ring = { 30, 53 }, count = 1, height = 8, r = 6, gap = 2, share = 0.08, fb = { name = "stall", awning = { 90, 160, 214 } }, fbMax = 2 }
-F.flag_banner = { id = 72351168707999, lot = 16, cap = 40, zone = "plazaRim", ring = { 40, 57 }, count = 6, height = 7, r = 1.6, gap = 6, share = 0.05, fb = { name = "flag" }, fbMax = 6 }
-F.lantern_post = { id = 116378599429951, lot = 16, cap = 40, zone = "plazaRim", ring = { 30, 56 }, count = 6, height = 6.5, r = 1.4, gap = 8, share = 0.05, fb = { name = "lantern" }, fbMax = 6 }
+F.flag_banner = { id = 138453260076216, lot = 16, cap = 30, tex = true, zone = "plazaRim", ring = { 40, 57 }, count = 6, height = 7, r = 1.6, gap = 6, share = 0.05, fb = { name = "flag" }, fbMax = 6 }
+F.lantern_post = { id = 91410728826528, lot = 16, cap = 30, tex = true, zone = "plazaRim", ring = { 30, 56 }, count = 6, height = 6.5, r = 1.4, gap = 8, share = 0.05, fb = { name = "lantern" }, fbMax = 6 }
 -- Accessoires qui s'agglutinent autour des étals (décoratifs et procéduraux) : « satellites ».
-F.crate_stack = { id = 72797022625881, lot = 16, cap = 30, zone = "stallSide", offset = { 10.5, 13 }, count = 4, height = 2.6, r = 1.8, gap = 1, share = 0.04, fb = { name = "crates" }, fbMax = 4 }
-F.barrel_pair = { id = 102360413338352, lot = 16, cap = 30, zone = "stallSide", offset = { 10.5, 13 }, count = 3, height = 2.4, r = 1.8, gap = 1, share = 0.04, fb = { name = "barrels" }, fbMax = 3 }
-F.hay_bale = { id = 99760241706274, lot = 16, cap = 20, zone = "stallSide", offset = { 10.5, 13.5 }, count = 4, height = 2.2, r = 1.6, gap = 1, share = 0.04, fb = { name = "hay" }, fbMax = 4 }
+F.crate_stack = { id = 106748682704762, lot = 16, cap = 30, tex = true, zone = "stallSide", offset = { 10.5, 13 }, count = 4, height = 2.6, r = 1.8, gap = 1, share = 0.04, fb = { name = "crates" }, fbMax = 4 }
+F.barrel_pair = { id = 107428155557673, lot = 16, cap = 30, tex = true, zone = "stallSide", offset = { 10.5, 13 }, count = 3, height = 2.4, r = 1.8, gap = 1, share = 0.04, fb = { name = "barrels" }, fbMax = 3 }
+F.hay_bale = { id = 128082340241032, lot = 16, cap = 20, tex = true, zone = "stallSide", offset = { 10.5, 13.5 }, count = 4, height = 2.2, r = 1.6, gap = 1, share = 0.04, fb = { name = "hay" }, fbMax = 4 }
 F.well_small = { id = 140033477297106, lot = 16, cap = 60, zone = "plazaRim", ring = { 30, 50 }, count = 1, height = 4.5, r = 2.6, gap = 3, share = 0.04, fb = { name = "well" }, fbMax = 1 }
 -- lot 8B (intégration) : 3 buissons (et non 4) : avec le kiosque réel (14, 22, r 12) et le tapis Blender, la couronne n'offre que 3 places libres.
-F.bush_round = { id = 72736930746142, lot = 16, cap = 25, zone = "plazaRim", ring = { 28, 57 }, count = 3, height = 2.4, r = 1.8, gap = 3, share = 0.04, fb = { name = "bush" }, fbMax = 4 }
+F.bush_round = { id = 75626376381000, lot = 16, cap = 12, tex = true, zone = "plazaRim", ring = { 28, 57 }, count = 3, height = 2.4, r = 1.8, gap = 3, share = 0.04, fb = { name = "bush" }, fbMax = 4 }
 -- Panneaux (livrés sans lettrage) : au premier point de chaque chemin hors de la place ; le libellé vient de `signLabels` (BillboardGui ajouté par le code).
-F.sign_base = { id = 121260374584222, lot = 16, cap = 30, zone = "pathSign", signAfter = 66, count = 8, height = 4.5, r = 1.5, gap = 3, share = 0.04, fb = { name = "sign" }, fbMax = 8 }
+F.sign_base = { id = 94092682688830, lot = 16, cap = 30, tex = true, zone = "pathSign", signAfter = 66, count = 8, height = 4.5, r = 1.5, gap = 3, share = 0.04, fb = { name = "sign" }, fbMax = 8 }
 -- Îlot de sakura au centre de chaque lac, à l'opposé du ponton ; nénuphars sur l'eau, roseaux sur la rive de sable.
 F.island_sakura = { id = 77134124755209, lot = 17, cap = 220, zone = "lakeIsle", length = 16, r = 9, gap = 1, count = 2, y0 = 0.3, share = 0.12, fb = { name = "isle" }, fbMax = 2 }
 F.lily_pad = { id = 108143670859973, lot = 16, cap = 12, zone = "lakeWater", length = 1.6, r = 1.2, gap = 1.5, count = 14, y0 = 0.94, share = 0.04, fb = { name = "lily" }, fbMax = 14 }
 F.reeds = { id = 83409451845816, lot = 16, cap = 20, zone = "lakeShore", height = 4, r = 1.2, gap = 3, count = 14, y0 = 0.3, share = 0.05, fb = { name = "reeds" }, fbMax = 14 }
 
 ---------------------------------------------------------------- Lot 17 : décor de carte (nouvelles variétés)
-F.bench_park = { id = 71149096082627, lot = 17, cap = 40, zone = "pathSide", pathMinPlaza = 72, step = 46, offset = 4, count = 6, height = 2.5, r = 2.2, gap = 4, share = 0.05, fb = { name = "bench" }, fbMax = 6 }
-F.flowerbed = { id = 136250950680925, lot = 17, cap = 40, zone = "pathSide", pathMinPlaza = 70, step = 58, offset = 6, count = 6, height = 1.2, r = 2.6, gap = 3, share = 0.05, fb = { name = "flowerbed" }, fbMax = 6 }
-F.well_roofed = { id = 77148661041685, lot = 17, cap = 120, zone = "region", region = rect(-330, 330, -215, 215), minPlaza = 85, count = 2, height = 8, r = 3.5, gap = 6, share = 0.06, fb = { name = "well" }, fbMax = 2 }
-F.boulder_cluster = { id = 94606784141362, lot = 17, cap = 40, zone = "region", region = rect(-330, 330, -215, 215), minPlaza = 85, count = 5, length = 9, r = 5, gap = 4, share = 0.06, fb = { name = "rock" }, fbMax = 5 }
-F.tree_wide = { id = 86295807080862, lot = 17, cap = 120, zone = "region", region = rect(-330, 330, -215, 215), minPlaza = 95, count = 5, height = 11, r = 5, gap = 4, share = 0.1, fb = { name = "tree", trunk = { 110, 76, 46 }, leaf = { 84, 150, 70 }, shape = "ball" }, fbMax = 5 }
-F.tree_autumn = { id = 139640609512190, lot = 17, cap = 120, zone = "region", region = rect(-330, -90, -20, 215), minPlaza = 95, count = 5, height = 10, r = 4, gap = 4, share = 0.1, fb = { name = "tree", trunk = { 100, 70, 44 }, leaf = { 214, 120, 44 }, shape = "ball" }, fbMax = 5 }
-F.tree_fork = { id = 134023676934024, lot = 17, cap = 120, zone = "region", region = rect(90, 330, 60, 215), minPlaza = 95, count = 4, height = 10, r = 4, gap = 4, share = 0.08, fb = { name = "tree", trunk = { 96, 68, 44 }, leaf = { 96, 160, 84 }, shape = "ball" }, fbMax = 4 }
-F.tree_pine_tier = { id = 89102403219316, lot = 17, cap = 120, zone = "region", region = rect(-330, 200, -250, -215), minPlaza = 95, count = 6, height = 14, r = 3.5, gap = 3, share = 0.1, fb = { name = "tree", trunk = { 92, 64, 40 }, leaf = { 40, 110, 72 }, shape = "cone" }, fbMax = 6 }
-F.tree_dead = { id = 110319726621538, lot = 17, cap = 80, zone = "region", region = rect(150, 340, -250, -120), minPlaza = 95, count = 4, height = 9, r = 3, gap = 4, share = 0.06, fb = { name = "tree", trunk = { 84, 70, 60 }, shape = "none" }, fbMax = 4 }
-F.stump_roots = { id = 77105687594948, lot = 17, cap = 40, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 95, count = 6, height = 2.2, r = 2.6, gap = 3, share = 0.04, fb = { name = "stump" }, fbMax = 6 }
-F.log_hollow = { id = 92331613804784, lot = 17, cap = 40, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 95, count = 4, length = 6, r = 3.2, gap = 3, share = 0.04, fb = { name = "log" }, fbMax = 4 }
+F.bench_park = { id = 111026022818017, lot = 17, cap = 30, tex = true, zone = "pathSide", pathMinPlaza = 72, step = 46, offset = 4, count = 6, height = 2.5, r = 2.2, gap = 4, share = 0.05, fb = { name = "bench" }, fbMax = 6 }
+F.flowerbed = { id = 101510385871814, lot = 17, cap = 30, tex = true, zone = "pathSide", pathMinPlaza = 70, step = 58, offset = 6, count = 6, height = 1.2, r = 2.6, gap = 3, share = 0.05, fb = { name = "flowerbed" }, fbMax = 6 }
+F.well_roofed = { id = 109171277598148, lot = 17, cap = 30, tex = true, zone = "region", region = rect(-330, 330, -215, 215), minPlaza = 85, count = 2, height = 8, r = 3.5, gap = 6, share = 0.06, fb = { name = "well" }, fbMax = 2 }
+F.boulder_cluster = { id = 95986431822172, lot = 17, cap = 15, tex = true, zone = "region", region = rect(-330, 330, -215, 215), minPlaza = 85, count = 5, length = 9, r = 5, gap = 4, share = 0.06, fb = { name = "rock" }, fbMax = 5 }
+F.tree_dead = { id = 132512193499331, lot = 17, cap = 60, tex = true, zone = "region", region = rect(150, 340, -250, -120), minPlaza = 95, count = 4, height = 9, r = 3, gap = 4, share = 0.06, fb = { name = "tree", trunk = { 84, 70, 60 }, shape = "none" }, fbMax = 4 }
+F.stump_roots = { id = 87227064315207, lot = 17, cap = 12, tex = true, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 95, count = 6, height = 2.2, r = 2.6, gap = 3, share = 0.04, fb = { name = "stump" }, fbMax = 6 }
+F.log_hollow = { id = 112003214612428, lot = 17, cap = 12, tex = true, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 95, count = 4, length = 6, r = 3.2, gap = 3, share = 0.04, fb = { name = "log" }, fbMax = 4 }
+
+---------------------------------------------------------------- Lot « modèles texturés » (pipeline DA, 2026-12-10) : `tex = true` = modèle texturé (`Nom__RRGGBB__cle`, Textures.lua)
+-- Les familles ci-dessus marquées `tex` ont reçu l'identifiant de la version texturée (même rôle, même zone). Les 4 arbres isolés du lot 17 (tree_wide,
+-- tree_autumn, tree_fork, tree_pine_tier, non texturés) sont remplacés par des BOSQUETS posés d'un bloc (pool « groves », budget propre).
+-- Plafonds de Parts : STYLE.md (rocher <= 15, plante <= 12, objet <= 30, arbre <= 60) ; bosquets = Parts mesurées (+ marge) ; dims = mesure FBX (X, Y, Z).
+F.rock_cluster_a = { id = 85900053186042, lot = 18, cap = 15, tex = true, zone = "region", region = rect(-330, 330, -215, 215), minPlaza = 85, count = 4, length = 7, r = 4, gap = 4, share = 0.02, fb = { name = "rock" }, fbMax = 4, dims = { 6.94, 3.04, 4.12 } }
+F.rock_small = { id = 99101393472055, lot = 18, cap = 15, tex = true, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 80, count = 6, length = 2.8, r = 1.8, gap = 3, share = 0.015, fb = { name = "rock" }, fbMax = 2, dims = { 2.81, 1.34, 1.79 } }
+-- végétation : bord des chemins (tournesols, baies) et clairières de la carte (fougères, touffes, champignons)
+F.sunflower = { id = 84046266858714, lot = 18, cap = 12, tex = true, zone = "pathSide", pathMinPlaza = 75, step = 52, offset = 5, count = 6, height = 2.5, r = 1.2, gap = 3, share = 0.07, fb = { name = "flowerbed" }, fbMax = 2, dims = { 1.93, 2.51, 1.49 } }
+F.berry_bush = { id = 136536086400440, lot = 18, cap = 12, tex = true, zone = "pathSide", pathMinPlaza = 80, step = 64, offset = 5.5, count = 6, height = 2, r = 2, gap = 3, share = 0.05, fb = { name = "bush" }, fbMax = 3, dims = { 3.71, 2.03, 2.79 } }
+F.fern = { id = 131435437129918, lot = 18, cap = 12, tex = true, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 90, count = 8, height = 1.45, r = 1.8, gap = 3, share = 0.06, fb = { name = "bush" }, fbMax = 2, dims = { 3.47, 1.45, 3.55 } }
+F.grass_tuft = { id = 75664114013607, lot = 18, cap = 12, tex = true, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 70, count = 10, height = 2.2, r = 1, gap = 3, share = 0.06, fb = { name = "bush" }, fbMax = 2, dims = { 1.72, 2.2, 1.3 } }
+F.mushroom = { id = 98444543085476, lot = 18, cap = 12, tex = true, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 90, count = 6, height = 1.55, r = 0.9, gap = 3, share = 0.05, fb = { name = "stump" }, fbMax = 2, dims = { 1.47, 1.55, 1.47 } }
+-- bosquets : un modèle = plusieurs arbres + sous-bois (sol, fougères, rochers) ; échelle 1 (UV en studs), colliders PAR TRONC (Assets.trunkSpots)
+F.grove_mixed = { id = 78514954506080, lot = 18, cap = 160, tex = true, pool = "groves", zone = "region", region = rect(-320, 320, -205, 205), minPlaza = 110, count = 2, length = 26.3, r = 14, gap = 8, share = 0.4, fb = { name = "tree", trunk = { 110, 76, 46 }, leaf = { 84, 150, 70 }, shape = "ball" }, fbMax = 2, dims = { 26, 10.33, 26.32 } }
+F.grove_pine = { id = 119877418923038, lot = 18, cap = 80, tex = true, pool = "groves", zone = "region", region = rect(-320, 320, -205, -60), minPlaza = 110, count = 2, length = 26, r = 14, gap = 8, share = 0.18, fb = { name = "tree", trunk = { 92, 64, 40 }, leaf = { 40, 110, 72 }, shape = "cone" }, fbMax = 2, dims = { 26, 13.21, 26 } }
+F.grove_sakura = { id = 105141433628253, lot = 18, cap = 110, tex = true, pool = "groves", zone = "region", region = rect(-320, 320, -205, 205), minPlaza = 100, count = 1, length = 24, r = 13, gap = 8, share = 0.14, fb = { name = "tree", trunk = { 100, 70, 44 }, leaf = { 245, 169, 192 }, shape = "ball" }, fbMax = 1, dims = { 24, 9.25, 24 } }
+F.clearing = { id = 75260537370268, lot = 18, cap = 100, tex = true, pool = "groves", zone = "region", region = rect(-320, 320, -205, 205), minPlaza = 110, count = 1, length = 21.6, r = 11.5, gap = 8, share = 0.13, fb = { name = "tree", trunk = { 96, 68, 44 }, leaf = { 96, 160, 84 }, shape = "ball" }, fbMax = 1, dims = { 20, 10.26, 21.54 } }
+F.forest_border = { id = 131458531065484, lot = 18, cap = 170, tex = true, pool = "groves", zone = "region", region = rect(-300, 300, -200, 200), minPlaza = 120, count = 1, length = 45, r = 23, gap = 8, share = 0.22, fb = { name = "tree", trunk = { 92, 64, 40 }, leaf = { 62, 142, 68 }, shape = "ball" }, fbMax = 2, dims = { 45.05, 11.29, 14.98 } }
 
 ---------------------------------------------------------------- Modèles inutilisés ici (documentés)
 -- lots 18 et 19 (petits objets et gros meubles de maison) : intérieurs de maison, pas du décor de carte (autre mission).

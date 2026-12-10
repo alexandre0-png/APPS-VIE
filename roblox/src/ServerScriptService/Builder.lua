@@ -13,6 +13,7 @@ local MapGeoMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Sha
 local GraphicsMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Graphics")) -- lot graphismes : lumière, styles d'arbres, sol (planificateur pur)
 local TrapsMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Traps")) -- plan des pièges des territoires (REFONTE lot 4)
 local DecorMod = require(script.Parent:WaitForChild("Decor")) -- lot 8B-décor : modèles Blender des lots 15 à 17 (repli procédural)
+local HouseLayoutMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HouseLayout")) -- lot modèles texturés : maisons r2 entrables
 PlacementMod.MapGeo = MapGeoMod
 PlacementMod.yield = function()
 	task.wait()
@@ -123,11 +124,12 @@ local function dressEgg(p, tier)
 				w.Parent = d
 			end
 		end
-		-- lot 9 : coques de verre (Ultra Rare, Divin) forcées par le code (pièce `Coque` non nommée « Verre » dans le modèle)
+		-- lot 9 : coques de verre (Ultra Rare, Divin) forcées par le code (pièce `Coque` non nommée « Verre » dans le modèle) ; lot modèles texturés : JAMAIS sur
+		-- une coque texturée (`Coquille__FFFFFF__oeuf_rN` : le verre effacerait la texture de la rareté, voir Assets.eggGlassAllowed)
 		local look = Config.eggLook(tier)
 		if look and look.glass then
 			for _, d in ipairs(clone:GetDescendants()) do
-				if d:IsA("BasePart") and AssetsMod.baseName(d.Name) == (Config.Assets.eggShellPart or "Coque") then
+				if d:IsA("BasePart") and AssetsMod.baseName(d.Name) == (Config.Assets.eggShellPart or "Coque") and AssetsMod.eggGlassAllowed(d.Name) then
 					d.Material = Enum.Material.Glass
 					d.Transparency = look.glass
 				end
@@ -1367,6 +1369,127 @@ local function proceduralHouse(level, box, backZ)
 	return zc -- lot 8B : centre du bâtiment (repère de plot.cf), repère du décor intérieur (HouseDecor)
 end
 
+---------------------------------------------------------------- Lot modèles texturés (étape 5) : porte, portail et pads des maisons entrables
+-- Pads des emplacements : `pads` = HouseLayout.compute(...).pads (positions locales x, z et hauteur y du plancher / du SlotPet) ou nil (positions
+-- habituelles Config.padLocal). Déplace pad, cadre ; masque la dalle de piédestal d'un pad déplacé. plot.padsChanged = true si un pad a bougé.
+function Builder.layoutPads(plot, pads)
+	if not (plot and plot.pads and plot.cf) then
+		return
+	end
+	for idx, pad in pairs(plot.pads) do
+		pcall(function()
+			local lx, lz = Config.padLocal(idx)
+			local y, moved = 1.2, false
+			local want = pads and pads[idx]
+			if want then
+				moved = want.x ~= lx or want.z ~= lz or want.y ~= nil
+				lx, lz = want.x, want.z
+				if want.y then
+					y = want.y + 0.2
+				end
+			end
+			local key = ("%.2f,%.2f,%.2f"):format(lx, y, lz)
+			pad.layoutKey = pad.layoutKey or ("%.2f,%.2f,%.2f"):format(Config.padLocal(idx), 1.2, select(2, Config.padLocal(idx)))
+			if pad.layoutKey ~= key then
+				pad.part.CFrame = plot.cf * CFrame.new(lx, y, lz)
+				if pad.frame then
+					pad.frame.CFrame = plot.cf * CFrame.new(lx, y - 0.08, lz)
+				end
+				if pad.slab then
+					pad.slab.Transparency = moved and 1 or 0
+				end
+				pad.layoutKey = key
+				plot.padsChanged = true
+			end
+		end)
+	end
+end
+
+-- Porte de la maison : vantail tournant autour de l'arête x MIN de la pièce (charnière), vers l'intérieur ; fermée = bloquante (pièce solide).
+-- ProximityPrompt « Ouvrir la porte » (tag HouseDoor, attribut Plot) : le serveur ne l'accepte que du propriétaire (ou pour SORTIR, voir Builder.doorAllowed).
+function Builder.setupDoor(plot, folder, door, kind)
+	local closed = door.CFrame
+	local hingeW = (closed * CFrame.new(-door.Size.X / 2, 0, 0)).Position
+	local hl = plot.cf:PointToObjectSpace(hingeW)
+	local dl = plot.cf:PointToObjectSpace(door.Position)
+	local theta = HouseLayoutMod.openAngle(hl.X, dl.X)
+	local hingeCF = plot.cf * CFrame.new(hl)
+	local open = hingeCF * CFrame.Angles(0, theta, 0) * hingeCF:Inverse() * closed
+	door.CanCollide = true
+	local pr = Instance.new("ProximityPrompt")
+	pr.Name = "HouseDoorPrompt"
+	pr.ActionText = "Ouvrir la porte"
+	pr.ObjectText = "Maison"
+	pr.HoldDuration = 0
+	pr.MaxActivationDistance = 9
+	pr.RequiresLineOfSight = false
+	pr:SetAttribute("Plot", plot.index)
+	pr:SetAttribute("Kind", kind)
+	pr.Parent = door
+	CollectionService:AddTag(pr, "HouseDoor")
+	plot.houseDoor = { parts = { door }, closed = { closed }, open = { open }, isOpen = false, prompt = pr, folder = folder }
+end
+-- Portail du garage (niveaux 4 et 5) : lames et cadre `Portail` qui montent d'un bloc (hauteur du portail), fermé = bloquant.
+function Builder.setupGate(plot, folder, gates)
+	local y0, y1 = math.huge, -math.huge
+	for _, g in ipairs(gates) do
+		y0, y1 = math.min(y0, g.Position.Y - g.Size.Y / 2), math.max(y1, g.Position.Y + g.Size.Y / 2)
+	end
+	local lift = math.max(1, y1 - y0) * 0.95
+	local rec = { parts = {}, closed = {}, open = {}, isOpen = false, folder = folder }
+	for i, g in ipairs(gates) do
+		g.CanCollide = true
+		rec.parts[i], rec.closed[i], rec.open[i] = g, g.CFrame, g.CFrame + plot.cf.UpVector * lift
+	end
+	local pr = Instance.new("ProximityPrompt")
+	pr.Name = "HouseGatePrompt"
+	pr.ActionText = "Ouvrir le garage"
+	pr.ObjectText = "Maison"
+	pr.HoldDuration = 0
+	pr.MaxActivationDistance = 10
+	pr.RequiresLineOfSight = false
+	pr:SetAttribute("Plot", plot.index)
+	pr:SetAttribute("Kind", "gate")
+	pr.Parent = gates[1]
+	CollectionService:AddTag(pr, "HouseDoor")
+	rec.prompt = pr
+	plot.houseGate = rec
+end
+-- Le joueur (position monde `pos`) est-il DANS la maison de `plot` (rectangle du plancher, repère de la base) ? Pur côté calcul.
+function Builder.insideHouse(plot, pos)
+	local f = plot and plot.model and plot.model:FindFirstChild("BaseUpgrade")
+	if not (f and pos) then
+		return false
+	end
+	local x0, x1, z0, z1 = f:GetAttribute("HouseX0"), f:GetAttribute("HouseX1"), f:GetAttribute("HouseZ0"), f:GetAttribute("HouseZ1")
+	if type(x0) ~= "number" or type(x1) ~= "number" or type(z0) ~= "number" or type(z1) ~= "number" then
+		return false
+	end
+	local l = plot.cf:PointToObjectSpace(pos)
+	return l.X >= x0 - 0.5 and l.X <= x1 + 0.5 and l.Z >= z0 - 0.5 and l.Z <= z1 + 0.5 and l.Y < 14
+end
+-- Ouvre ou ferme la porte (kind "door") ou le portail ("gate"). Retourne le nouvel état (true = ouvert) ou nil.
+function Builder.toggleHouseDoor(plot, kind, wantOpen)
+	local rec = plot and (kind == "gate" and plot.houseGate or plot.houseDoor)
+	if not rec or not rec.parts[1] or rec.parts[1].Parent == nil then
+		return nil
+	end
+	local open = wantOpen
+	if open == nil then
+		open = not rec.isOpen
+	end
+	rec.isOpen = open
+	for i, part in ipairs(rec.parts) do
+		pcall(function()
+			game:GetService("TweenService"):Create(part, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = open and rec.open[i] or rec.closed[i] }):Play()
+		end)
+	end
+	pcall(function()
+		rec.prompt.ActionText = open and (kind == "gate" and "Fermer le garage" or "Fermer la porte") or (kind == "gate" and "Ouvrir le garage" or "Ouvrir la porte")
+	end)
+	return open
+end
+
 function Builder.baseUpgrade(plot, level, opts)
 	local made = 0
 	pcall(function()
@@ -1409,45 +1532,67 @@ function Builder.baseUpgrade(plot, level, opts)
 			local clone = eggAssets and eggAssets.cloneModel and (isHouse and eggAssets.cloneModel("house", "l" .. level) or eggAssets.cloneModel("base", "level" .. level))
 			if clone then
 				local ok = pcall(function()
-					local _, size = clone:GetBoundingBox()
-					local longest = math.max(size.X, size.Z)
-					if size.Y < 0.05 or longest < 0.05 then
-						error("mesure impossible")
-					end
-					local target = isHouse and (def.size - 4) or 52 -- l'emprise la plus grande du modèle = emprise du niveau - 4 (niveau 1 : 52, comme avant)
-					if level == 8 then
-						target = def.size - 4
-					end
-					local k = target / longest
-					if isHouse and size.Z * k > 26 then
-						k = 26 / size.Z -- jamais plus profond que 26 studs : l'avant de la maison reste loin de l'entrée
-					end
-					clone:ScaleTo(clone:GetScale() * k)
-					local bbox, size2 = clone:GetBoundingBox()
-					local cx, cy, cz = 0, size2.Y / 2, 0
-					if isHouse then
-						cy = 1 + size2.Y / 2
-						cz = backZ - 1 - size2.Z / 2 -- le fond du modèle touche le bord arrière de la dalle
-						anchorY, anchorZ = 1.6, cz
-					end
-					clone:PivotTo(cf0 * CFrame.new(cx, cy, cz) * bbox:ToObjectSpace(clone:GetPivot()))
+					-- lot modèles texturés (étape 5) : disposition PURE (HouseLayout, testée sur les FBX livrés) d'après la boîte de chaque pièce : sens
+					-- (porte devant, -Z), échelle uniforme (plus grande arête = size - 4, maison <= 26 de profondeur), position, pièces solides, porte, SlotPet, pads
+					local list = {}
+					local wx0, wy0, wz0, wx1, wz1 = math.huge, math.huge, math.huge, -math.huge, -math.huge
 					for _, d in ipairs(clone:GetDescendants()) do
 						if d:IsA("BasePart") then
+							local c, sz = d.CFrame, d.Size
+							local hx = math.abs(c.RightVector.X) * sz.X / 2 + math.abs(c.UpVector.X) * sz.Y / 2 + math.abs(c.LookVector.X) * sz.Z / 2
+							local hy = math.abs(c.RightVector.Y) * sz.X / 2 + math.abs(c.UpVector.Y) * sz.Y / 2 + math.abs(c.LookVector.Y) * sz.Z / 2
+							local hz = math.abs(c.RightVector.Z) * sz.X / 2 + math.abs(c.UpVector.Z) * sz.Y / 2 + math.abs(c.LookVector.Z) * sz.Z / 2
+							local p = c.Position
+							list[#list + 1] = { d.Name, p.X - hx, p.Y - hy, p.Z - hz, p.X + hx, p.Y + hy, p.Z + hz }
+							wx0, wy0, wz0, wx1, wz1 = math.min(wx0, p.X - hx), math.min(wy0, p.Y - hy), math.min(wz0, p.Z - hz), math.max(wx1, p.X + hx), math.max(wz1, p.Z + hz)
+						end
+					end
+					local L, why = HouseLayoutMod.compute(list, level, { size = def.size, halfX = halfX, backZ = backZ, padLocal = Config.padLocal, slots = Config.SLOTS_MAX })
+					if not L then
+						error(why or "mesure impossible")
+					end
+					clone.PrimaryPart = nil
+					clone.WorldPivot = CFrame.new((wx0 + wx1) / 2, wy0, (wz0 + wz1) / 2) -- pivot = centre de l'emprise au sol (le bas de la boîte)
+					clone:ScaleTo(clone:GetScale() * L.scale)
+					clone:PivotTo(cf0 * CFrame.new(L.center.x, L.center.y - L.size.y / 2, L.center.z) * CFrame.Angles(0, L.flip and math.pi or 0, 0))
+					local door, gates, furnished = nil, {}, false
+					for _, d in ipairs(clone:GetDescendants()) do
+						if d:IsA("BasePart") then
+							local base = HouseLayoutMod.baseName(d.Name)
 							d.Anchored = true
-							d.CanCollide = false
 							d.CanQuery = false
+							d.CanCollide = L.enterable and HouseLayoutMod.SOLID[base] == true -- maisons entrables : murs, toit, sol... pièce par pièce
+							if base == HouseLayoutMod.SLOT then
+								d.Transparency = 1 -- disque repère des emplacements de pets
+							elseif base == HouseLayoutMod.DOOR and door == nil then
+								door = d
+							elseif base == HouseLayoutMod.GATE then
+								gates[#gates + 1] = d
+							elseif base == "Lit" or base == "Table" then
+								furnished = true
+							end
 						end
 					end
 					clone.Name = "BaseModel"
 					clone.Parent = folder
 					if isHouse then
-						-- VAGUE 1 : maison Blender : murs invisibles et SOLIDES au fond et sur les côtés (l'avant reste ouvert : on entre voir le décor
-						-- intérieur de HouseDecor) ; 3 Parts, hauteur bornée à 10
-						for _, w in ipairs(Builder.houseColliders(size2.X, size2.Y, size2.Z)) do
-							made += 1
-							part({ Name = "HouseCollider", Size = Vector3.new(w.sx, w.sy, w.sz), CFrame = cf0 * CFrame.new(cx + w.x, 1 + w.sy / 2, cz + w.z), Transparency = 1, CanCollide = true, CanQuery = false, CanTouch = false, CastShadow = false }, folder)
+						anchorY, anchorZ = 1.6, L.center.z
+						folder:SetAttribute("Furnished", furnished) -- intérieur meublé du modèle : HouseDecor ne pose pas ses meubles en double
+						local f = L.floor
+						if f then
+							folder:SetAttribute("HouseX0", f.x0)
+							folder:SetAttribute("HouseX1", f.x1)
+							folder:SetAttribute("HouseZ0", f.z0)
+							folder:SetAttribute("HouseZ1", f.z1)
+						end
+						if door then
+							Builder.setupDoor(plot, folder, door, "door")
+						end
+						if #gates > 0 then
+							Builder.setupGate(plot, folder, gates)
 						end
 					end
+					Builder.layoutPads(plot, L.pads)
 				end)
 				if ok then
 					made += Config.Assets.modelsMaxParts[(isHouse and "house.l" or "base.level") .. level] or 80
@@ -1461,6 +1606,8 @@ function Builder.baseUpgrade(plot, level, opts)
 			end
 		end
 		if not placed then
+			Builder.layoutPads(plot, nil) -- repli procédural : pads aux positions habituelles
+			plot.houseDoor, plot.houseGate = nil, nil
 			if level >= 2 then
 				anchorY = 1.6 -- dessus du socle de la maison procédurale
 			end
@@ -2756,6 +2903,14 @@ function Builder.build()
 			pads[idx] = { part = pad, lock = lockText.Parent, frame = frame, content = nil }
 			if Config.Map.pedestals then
 				sceneryParts += Scenery.pedestal(sceneryHelpers, (cf * CFrame.new(lx, 0.62, lz)).Position, model, nil, 8.6, true)
+				pcall(function() -- lot modèles texturés : dalle du piédestal rattachée à son pad (masquée si le pad est déplacé dans une maison)
+					for _, c in ipairs(model:GetChildren()) do
+						if c.Name == "PedestalSlab" and c:GetAttribute("Pad") == nil then
+							c:SetAttribute("Pad", idx)
+							pads[idx].slab = c
+						end
+					end
+				end)
 			end
 		end
 

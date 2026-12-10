@@ -91,7 +91,7 @@ end
 local function budgets(config, data)
 	local A = config.Assets or {}
 	local b = data.budget or {}
-	return math.max(0, num(A.decorBudgetParts, num(b.blender, 0))), math.max(0, num(A.decorFallbackParts, num(b.fallback, 0)))
+	return math.max(0, num(A.decorBudgetParts, num(b.blender, 0))), math.max(0, num(A.decorFallbackParts, num(b.fallback, 0))), math.max(0, num(A.groveBudgetParts, num(b.groves, 0)))
 end
 
 local function kioskOf(config, data)
@@ -1034,8 +1034,23 @@ function Decor.build(parent, G, config, deps)
 		current[parent] = handle -- annonce la construction en cours : un build ou un clear concurrent (le plan et le chargement cèdent la main) l'annule
 		local plan = Decor.plan(G, config, data, deps)
 		handle.plan = plan
-		local blenderMax, fallbackMax = budgets(config, data)
-		handle.budget = { blender = blenderMax, fallback = fallbackMax }
+		local blenderMax, fallbackMax, grovesMax = budgets(config, data)
+		handle.budget = { blender = blenderMax, fallback = fallbackMax, groves = grovesMax }
+		handle.usedGroves = 0
+		-- lot « modèles texturés » : les bosquets (f.pool == "groves") ont leur PROPRE budget mesuré (groveBudgetParts) : ils ne prennent rien aux autres familles
+		local function poolMax(f)
+			return (f and f.pool == "groves") and grovesMax or blenderMax
+		end
+		local function poolUsed(f)
+			return (f and f.pool == "groves") and handle.usedGroves or handle.used
+		end
+		local function spend(f, n)
+			if f and f.pool == "groves" then
+				handle.usedGroves = handle.usedGroves + n
+			else
+				handle.used = handle.used + n
+			end
+		end
 		local assets = deps.assets
 		if handle.cleared then
 			return
@@ -1067,7 +1082,7 @@ function Decor.build(parent, G, config, deps)
 		end
 		local function share(famName)
 			local f = data.families[famName]
-			return math.floor(blenderMax * num(f and f.share, 0) + 1e-9)
+			return math.floor(poolMax(f) * num(f and f.share, 0) + 1e-9)
 		end
 		-- pose un modèle ; retourne (nombre de Parts, clone) ou nil
 		local function putModel(famName, x, z, y, rot, height, length, label)
@@ -1114,7 +1129,7 @@ function Decor.build(parent, G, config, deps)
 								cost = cost + st.parts
 							end
 						end
-						if allOk and cost <= share(famName) and handle.used + cost <= blenderMax then
+						if allOk and cost <= share(famName) and poolUsed(f) + cost <= poolMax(f) then
 							local clones, spent = {}, 0
 							for _, t in ipairs(needs) do
 								local y = s.y or 0
@@ -1132,7 +1147,7 @@ function Decor.build(parent, G, config, deps)
 								end
 							end
 							if allOk then
-								handle.used = handle.used + spent
+								spend(f, spent)
 								famUsed[famName] = (famUsed[famName] or 0) + spent
 								bump(famName, "model")
 								handle.items[#handle.items + 1] = { fam = famName, x = s.x, z = s.z, r = s.r, mode = "model", anchor = true }
@@ -1159,14 +1174,14 @@ function Decor.build(parent, G, config, deps)
 					else
 						local placed = false
 						local st = statusOf(famName)
-						if st and st.parts <= share(famName) - (famUsed[famName] or 0) and handle.used + st.parts <= blenderMax then
+						if st and st.parts <= share(famName) - (famUsed[famName] or 0) and poolUsed(f) + st.parts <= poolMax(f) then
 							local jit = 1
-							if f.zone == "region" or f.zone == "pathSide" then
+							if (f.zone == "region" or f.zone == "pathSide") and f.pool ~= "groves" then -- bosquets : échelle native (UV en studs)
 								jit = 0.9 + ((math.abs(math.sin(s.x * 12.9898 + s.z * 78.233) * 43758.5453)) % 1) * 0.2
 							end
 							local count = putModel(famName, s.x, s.z, (s.y or 0) + num(f.y0, 0), s.rot, f.height and f.height * jit or nil, f.length and f.length * jit or nil, s.label)
 							if count then
-								handle.used = handle.used + count
+								spend(f, count)
 								famUsed[famName] = (famUsed[famName] or 0) + count
 								bump(famName, "model")
 								handle.items[#handle.items + 1] = { fam = famName, x = s.x, z = s.z, r = s.r, mode = "model" }
@@ -1206,7 +1221,7 @@ function Decor.build(parent, G, config, deps)
 				handle.lines[#handle.lines + 1] = ("[Decor] %s : %d modèle(s), %d repli(s) sur %d voulu(s)"):format(famName, b.model, b.fallback, b.wanted)
 			end
 		end
-		handle.lines[#handle.lines + 1] = ("[Decor] Parts Blender %d/%d, Parts de repli %d/%d"):format(handle.used, blenderMax, handle.fallbackUsed, fallbackMax)
+		handle.lines[#handle.lines + 1] = ("[Decor] Parts Blender %d/%d, bosquets %d/%d, Parts de repli %d/%d"):format(handle.used, blenderMax, handle.usedGroves, grovesMax, handle.fallbackUsed, fallbackMax)
 	end)
 	if not ok then
 		handle.error = tostring(err)

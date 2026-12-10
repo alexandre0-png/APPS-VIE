@@ -4,13 +4,13 @@
 -- Repères : Nord = -Z, Est = +X. Le « devant » du kiosque (comptoir, PanneauBoutique) regarde la halle (Config.Map2.hall).
 local KioskData = {}
 
-KioskData.ASSET_ID = 90238570290603 -- modèle Blender hub_kiosk (clé J.1 : hub.kiosk), 15,4 de large, 12,75 de haut, pieds à 0
+KioskData.ASSET_ID = 70980048007785 -- modèle Blender hub_kiosk TEXTURÉ (clé hub.kiosk), 15,4 de large, 12,75 de haut, 25 Parts mesurées, pieds à 0 (ancien 90238570290603)
 KioskData.ASSET_GROUP, KioskData.ASSET_KEY = "hub", "kiosk" -- Config.Assets.models.hub.kiosk (préchargé et nettoyé par le module Assets)
 KioskData.WIDTH, KioskData.HEIGHT = 15.4, 12.75
 KioskData.RADIUS = 7.7 -- demi-largeur du socle : rayon d'emprise utilisé pour contrôler les obstacles
 KioskData.GROUND_Y = 0.52 -- dessus du dallage de la place (Scenery.plaza : disque à y = 0,42, épaisseur 0,2)
 KioskData.MODEL_NAME = "Kiosk"
-KioskData.MAX_PARTS = 220 -- même plafond que Config.Assets.decorMaxParts ; au-delà le modèle est refusé (repli procédural)
+KioskData.MAX_PARTS = 150 -- STYLE.md : kiosque <= 150 (= Config.Assets.modelsMaxParts["hub.kiosk"]) ; au-delà le modèle est refusé (repli procédural)
 KioskData.SIZE_TOLERANCE = 0.25 -- largeur mesurée du modèle à +-25 % de WIDTH, sinon mise à l'échelle (une fois) puis refus
 
 -- Emplacement proposé (voir KIOSK_INTEGRATION_NOTES.md pour la vérification des obstacles) : sud-est du centre de la place, hors du tapis (z = 0, largeur 8),
@@ -89,6 +89,23 @@ function KioskData.yawFor(lx, lz, ux, uz)
 	end
 	return theta
 end
+
+-- Lot modèles texturés : face d'un panneau du modèle (vecteurs droit r et regard l, en XZ) qui regarde vers l'extérieur (ox, oz) = position du panneau
+-- moins centre du kiosque. Retourne "Front" | "Back" | "Right" | "Left" (Enum.NormalId). Pur, testé.
+function KioskData.outwardFace(rx, rz, lx, lz, ox, oz)
+	if type(rx) ~= "number" or type(rz) ~= "number" or type(lx) ~= "number" or type(lz) ~= "number" or type(ox) ~= "number" or type(oz) ~= "number" then
+		return "Front"
+	end
+	local best, bestDot = "Front", -math.huge
+	for _, c in ipairs({ { "Front", lx, lz }, { "Back", -lx, -lz }, { "Right", rx, rz }, { "Left", -rx, -rz } }) do
+		local d = c[2] * ox + c[3] * oz
+		if d > bestDot + 1e-9 then
+			best, bestDot = c[1], d
+		end
+	end
+	return best
+end
+KioskData.PANEL_PPS = 40 -- pixels par stud des SurfaceGui des panneaux du modèle (5 x 3,2 studs -> 200 x 128 px)
 
 -- Position monde d'un point local (lx, lz) du kiosque de centre (cx, cz) tourné de theta (même convention que yawFor).
 function KioskData.toWorld(cx, cz, theta, lx, lz)

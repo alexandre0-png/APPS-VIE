@@ -14,6 +14,19 @@ Les cases sont à cocher au fur et à mesure.
 - [ ] **Rendu des textures** : sur une maison, un arbre et un œuf, la texture est visible ET la teinte du suffixe s'applique (ex. murs crème, toit rouge). Si les pièces texturées paraissent toutes de la couleur de l'image sans teinte (ou l'inverse), dis-le moi : je basculerai la teinte (Roblox ne permet pas de modifier `SurfaceAppearance` par script).
 - [ ] **Vitres** : les vitres des maisons sont transparentes (on voit l'intérieur), sans reflet gênant.
 
+- [ ] **Bosquets et végétation** : sortie serveur `[Decor] ... bosquets N/800` ; sur la carte, 7 bosquets (2 mixtes, 2 de pins au nord, 1 de cerisiers, 1 clairière, 1 lisière) : rien ne flotte ni ne s'enfonce, aucun ne coupe un chemin ou une rivière ; tu ne traverses pas les troncs mais tu passes entre les arbres. Note un bosquet où tu restes coincé.
+- [ ] **Chemins** : les dalles `path_tile` agrandies (4,7 -> 8 studs) : la texture de pierre étirée est-elle acceptable ? Sinon je reviens aux anciennes tuiles (une ligne dans Config).
+
+- [ ] **Kiosque** : le nouveau kiosque texturé est posé à plat, ses 4 panneaux portent leur texte (Boutique, Calendrier, Probabilités, Classement) LISIBLE de l'extérieur (pas en miroir, pas sur la face intérieure) ; le panneau Boutique regarde la halle.
+- [ ] **Boutique d'œufs** (halle) : comptoir texturé au fond de la halle, enseigne « Boutique d'œufs » lisible depuis la place ; l'invite « Acheter des œufs » ouvre la boutique sur l'onglet Œufs ; 5 présentoirs d'œufs aux couleurs des raretés avec leur panneau de prix ; 2 caisses. La planche marron de l'ancienne boutique a disparu ; le tapis central et la boule de cristal sont toujours là.
+- [ ] **Étals** de la place : 3 étals texturés (rouge, bleu, jaune) tournés vers la place, libellés lisibles ; plus d'étal procédural en double.
+
+- [ ] **Œufs** : sur le tapis, dans ta base et dans tes mains, chaque rareté a sa coque texturée (crème tachetée, bleu, écailles vertes, violet veiné d'or, or, lave, cristal, galaxie, noir et or, nacre) à la bonne taille (ni géant ni minuscule), halo de rareté toujours visible ; l'éclosion se joue comme avant.
+
+- [ ] **Maisons entrables (niveaux 2 à 7)** : la façade (porte) regarde l'entrée de ta base ; la maison n'est ni enfoncée ni en l'air ; tu ne traverses plus les murs ni le toit ; « Ouvrir la porte » la fait pivoter vers l'intérieur autour de son bord gauche (vu de face : vérifie qu'elle ne tourne pas autour du mauvais bord), « Fermer la porte » la referme et bloque le passage ; un autre joueur ne peut pas l'ouvrir de dehors ; enfermé dedans, il peut l'ouvrir pour sortir. Niveaux 4 et 5 : « Ouvrir le garage » fait monter le portail.
+- [ ] **Emplacements dans la maison** : tes premiers pets sont posés sur les disques `SlotPet` de la maison (sur le plancher, pas dessous ni dans un meuble) ; aucun pad dans un mur ; les meubles de l'ancien décor intérieur n'apparaissent plus en double.
+- [ ] **Enclos (niveau 1) et château (niveau 8)** : posés à plat, dans la dalle (l'enclos est un peu plus petit qu'avant : 48 au lieu de 52).
+
 ## 0ter. Vague 1 « monde » (2026-12-09) : rien n'a été vu dans Studio
 
 - [ ] **Pont du château (Zed)** : saute et cours contre les garde-corps du pont de pierre et des deux ponts de bois : tu ne dois plus pouvoir tomber. Puis descends dans la rivière à pied (elle se passe maintenant à gué, plus de mur invisible) sous le pont du château, côté est : tu dois pouvoir ressortir au sud sans aide. Si tu restes coincé plus de 3 s quelque part, la sortie serveur affiche `[Spawn] (game) ... replacé (pocket)` ou `(water)` : note l'endroit.

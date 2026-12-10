@@ -473,6 +473,19 @@ function Kiosk.build(parent, center, config)
 			info.parts = info.parts + 1
 		end
 		prompts[p.id] = addPrompt(target, p, D)
+		-- lot modèles texturés : les panneaux du MODÈLE (5 x 3,2) reçoivent le même texte que le repli, sur leur face extérieure (mesurée)
+		if info.usedAsset and target:FindFirstChildOfClass("SurfaceGui") == nil then
+			pcall(function()
+				local cf = target.CFrame
+				local face = D.outwardFace(cf.RightVector.X, cf.RightVector.Z, cf.LookVector.X, cf.LookVector.Z, target.Position.X - cx, target.Position.Z - cz)
+				local gui = mk("SurfaceGui", { Face = Enum.NormalId[face], LightInfluence = 0, PixelsPerStud = D.PANEL_PPS or 40 }, target)
+				mk("TextLabel", {
+					Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = p.emoji .. " " .. p.title .. "\n" .. p.sub, TextScaled = true, Font = Enum.Font.GothamBold,
+					TextColor3 = rgb(p.color), TextStrokeTransparency = 0.5, TextStrokeColor3 = Color3.fromRGB(0, 0, 0),
+				}, gui)
+				info.panelGuis = (info.panelGuis or 0) + 1
+			end)
+		end
 	end
 	info.prompts = prompts
 	info.badge = ensureBadge(model, found, D)

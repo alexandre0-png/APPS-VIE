@@ -2034,7 +2034,7 @@ do
 		check("animaux : identifiant valide " .. tostring(id), validId(id))
 	end
 	check("animaux : 3 packs gardés, non chargés", animals == 3 and A.decor.pack1 == nil)
-	check("œufs (lot 9) : les 10 modèles Blender fournis (ex-« 5 modèles du catalogue »)", A.eggs.r1 == 135765683612513 and A.eggs.r2 == 87965918516208 and A.eggs.r3 == 96993304097437 and A.eggs.r4 == 109265198341087 and A.eggs.r5 == 133048256610873 and A.eggs.r6 == 102115260137639 and A.eggs.r8 == 127835469690102 and A.eggs.r9 == 98454425446209)
+	check("œufs (lot 9) : les 10 modèles Blender fournis (ex-« 5 modèles du catalogue »)", A.eggs.r1 == 111904183449057 and A.eggs.r2 == 109950751406218 and A.eggs.r3 == 119496203126593 and A.eggs.r4 == 70817557713110 and A.eggs.r5 == 116725676654682 and A.eggs.r6 == 90465925227595 and A.eggs.r8 == 135520093792266 and A.eggs.r9 == 114175969922276) -- lot modèles texturés : oeuf_r1..r10
 	local ok, why = true, ""
 	local function must(c, m2)
 		if not c and ok then
@@ -2526,7 +2526,7 @@ do
 			rar = -100
 		end
 	end
-	check("Œufs Blender (lot 9) : 10 raretés r1..r10, identifiants fournis, plafond 40 Parts", rar == 10 and A.eggs.r1 == 135765683612513 and A.eggs.r10 == 124299527536427 and A.eggs.r7 == 101573584229717 and A.eggsMaxParts == 40 and A.eggsByRarity == nil)
+	check("Œufs Blender (lot 9) : 10 raretés r1..r10, identifiants fournis, plafond 40 Parts", rar == 10 and A.eggs.r1 == 111904183449057 and A.eggs.r10 == 84598926585570 and A.eggs.r7 == 113788190401512 and A.eggsMaxParts == 40 and A.eggsByRarity == nil)
 	local props = 0
 	local propsOk = true
 	for k, id in pairs(A.props) do
@@ -2535,10 +2535,10 @@ do
 			propsOk = false
 		end
 	end
-	check("Accessoires Blender : 9 modèles (arbre, sapin, rocher, buisson, pont, cabane, barrière, fontaine, nid) avec plafond de Parts et hauteur", props == 9 and propsOk and A.props.nest == 85337440768183 and A.props.fountain == 87696152276058 and A.props.bridge == 72821096584538)
+	check("Accessoires Blender : 9 modèles (arbre, sapin, rocher, buisson, pont, cabane, barrière, fontaine, nid) avec plafond de Parts et hauteur", props == 9 and propsOk and A.props.nest == 132642365701184 and A.props.fountain == 133738679673834 and A.props.bridge == 72821096584538)
 	check("Budget mobile : pire cas des accessoires de la carte <= " .. A.propsBudgetParts .. " Parts (" .. Config.propsWorstCase() .. ")", Config.propsWorstCase() <= A.propsBudgetParts)
-	check("Budget mobile : avec le décor, les accessoires, le décor de carte du lot 8B (modèles + repli) et le kiosque, la carte reste sous le budget total (" .. (1200 + 600 + Config.propsWorstCase() + 12 * Config.PLOT_COUNT * A.propsMaxParts.nest + A.decorBudgetParts + A.decorFallbackParts + A.modelsMaxParts["hub.kiosk"]) .. ")",
-		1200 + 600 + Config.propsWorstCase() + 12 * Config.PLOT_COUNT * A.propsMaxParts.nest + A.decorBudgetParts + A.decorFallbackParts + A.modelsMaxParts["hub.kiosk"] <= Config.Map.totalBudgetParts)
+	check("Budget mobile : avec le décor, les accessoires, le décor de carte du lot 8B (modèles + repli), les bosquets texturés et le kiosque, la carte reste sous le budget total (" .. (1200 + 600 + Config.propsWorstCase() + 12 * Config.PLOT_COUNT * A.propsMaxParts.nest + A.decorBudgetParts + A.decorFallbackParts + A.groveBudgetParts + A.hubShopBudgetParts + A.modelsMaxParts["hub.kiosk"]) .. ")",
+		1200 + 600 + Config.propsWorstCase() + 12 * Config.PLOT_COUNT * A.propsMaxParts.nest + A.decorBudgetParts + A.decorFallbackParts + A.groveBudgetParts + A.hubShopBudgetParts + A.modelsMaxParts["hub.kiosk"] <= Config.Map.totalBudgetParts)
 	-- chargement : un seul LoadAsset par modèle, clonage, repli
 	local calls = {}
 	local function heavy(n)
@@ -6026,8 +6026,8 @@ do
 	suite("Diagnostic des modèles Blender : IDs attendus, chargement par lots, relance, rapport par catégorie")
 	local M = Config.Assets.models
 	local expected = {
-		trees = { tree_oak_a = 115675817596242, tree_oak_b = 139178488755477, tree_birch = 86165293471213, tree_pine = 134548154871906, tree_sakura = 136998832791777, tree_round = 128198214830836 },
-		paths = { path_straight = 85121318662290, path_curve = 101412637646543, path_stones = 119316046353622 },
+		trees = { tree_oak_a = 139034292998486, tree_oak_b = 119910983953478, tree_birch = 125092638223521, tree_pine = 79831519651590, tree_sakura = 111804786843055, tree_round = 106537343800575 }, -- v3 texturés
+		paths = { path_straight = 76244445239247, path_curve = 76244445239247, path_stones = 119316046353622 }, -- path_tile texturé
 		eggguard = { egg_dome = 114304098897950, egg_nest_fence = 101252453233834, egg_cage = 98653120562597, egg_shield = 73837494094507 },
 		scenery = { scn_puits = 93457733638103, scn_pin_haut = 103664392312435, scn_pont_pierre = 71167399273394, scn_maison_colombages = 108434085196211, scn_tour_cloche = 117760736577913,
 			scn_rocher_a = 109597978140541, scn_rocher_b = 91218401630144, scn_rocher_c = 126837715911422, scn_ile_sakura = 103275800553270 },
@@ -11721,7 +11721,7 @@ end)()
 	end }
 	luau.load(fs.readFile("roblox/tests/graphics.luau"), { debugName = "graphics" })()(env)
 	-- Graphismes 4 à 6 (halos d'œufs, effets d'éclosion, style d'interface) : aussi lançables seuls (run_eggaura.py, ...).
-	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "music", "loading", "monde", "textures" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
+	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "music", "loading", "monde", "textures", "modeles" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

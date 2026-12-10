@@ -118,6 +118,15 @@ function Assets.metalAllowed(name, base, needGrey)
 	return true
 end
 
+-- Lot modèles texturés : une coque d'œuf nommée avec une clé de texture (`Coquille__FFFFFF__oeuf_rN`) garde sa texture : pas de verre forcé
+-- (Ultra Rare, Divin). Pur, testé.
+function Assets.eggGlassAllowed(name)
+	if type(name) ~= "string" then
+		return false
+	end
+	return (name:gsub("%.%d+$", "")):match("__%x%x%x%x%x%x__[%a][%w_]*$") == nil
+end
+
 ---------------------------------------------------------------- VAGUE 1 (monde) : colliders invisibles des modèles Blender
 -- Assets.place coupe la collision de TOUTES les pièces d'un modèle Blender (arbres, rochers, cabanes, maisons...) : on les traversait. Au lieu de
 -- rendre le maillage solide (coûteux, imprévisible), on pose UNE Part simple et invisible par objet : cylindre au tronc pour un arbre, boîte pour
@@ -128,7 +137,44 @@ Assets.TRUNK = 1.4 -- diamètre du collider de tronc (studs)
 Assets.COLLIDER_KIND = {
 	tree = "tree", fir = "tree", tree_wide = "tree", tree_autumn = "tree", tree_fork = "tree", tree_pine_tier = "tree", tree_dead = "tree",
 	rock = "rock", boulder_cluster = "rock", hut = "hut", well_small = "box", well_roofed = "box", stall_a = "box", stall_b = "box",
+	-- lot « modèles texturés » : rochers, bancs et caisses texturés (boîtes simples) ; bosquets : un cylindre PAR TRONC (Assets.trunkSpots)
+	rock_cluster_a = "rock", rock_small = "rock", bench_park = "box", crate_stack = "box", barrel_pair = "box", hay_bale = "box",
+	grove_mixed = "grove", grove_pine = "grove", grove_sakura = "grove", clearing = "grove", forest_border = "grove",
 }
+Assets.COLLIDER_MAX_KIND = { grove = 90 } -- plafond propre aux troncs des bosquets (plusieurs arbres par modèle)
+-- Troncs d'un modèle posé : parts = { { name, x, y, z, sx, sy, sz } } (positions monde). Les pièces `Tronc` / `Souche` proches (<= 1,6 stud en XZ) sont
+-- un même arbre (segments). Retourne { { x, z, d, h } } : diamètre borné [0,8 ; 2,2], hauteur = haut du tronc au-dessus du sol `gy`, bornée [1 ; 6].
+-- Pur, testé : le joueur passe entre les arbres, jamais dans un tronc.
+Assets.TRUNK_NAMES = { Tronc = true, Souche = true }
+function Assets.trunkSpots(parts, gy)
+	local spots = {}
+	gy = type(gy) == "number" and gy or 0
+	for _, p in ipairs(parts or {}) do
+		if type(p) == "table" and Assets.TRUNK_NAMES[Assets.baseName(p.name)] and type(p.x) == "number" and type(p.z) == "number" and type(p.y) == "number"
+			and type(p.sx) == "number" and type(p.sy) == "number" and type(p.sz) == "number" then
+			local top = p.y + p.sy / 2
+			local d = math.min(p.sx, p.sz)
+			local merged = false
+			for _, s in ipairs(spots) do
+				if not merged and math.sqrt((s.x - p.x) ^ 2 + (s.z - p.z) ^ 2) <= 1.6 then
+					s.top = math.max(s.top, top)
+					if p.y < s.lowY then -- le segment le plus bas donne la position et le diamètre du pied
+						s.x, s.z, s.d, s.lowY = p.x, p.z, d, p.y
+					end
+					merged = true
+				end
+			end
+			if not merged then
+				spots[#spots + 1] = { x = p.x, z = p.z, d = d, top = top, lowY = p.y }
+			end
+		end
+	end
+	local out = {}
+	for _, s in ipairs(spots) do
+		out[#out + 1] = { x = s.x, z = s.z, d = math.min(2.2, math.max(0.8, s.d)), h = math.min(6, math.max(1, s.top - gy)) }
+	end
+	return out
+end
 -- Forme du collider d'après la boîte englobante MESURÉE du modèle posé (sx, sy, sz). Retourne nil ou { shape = "cyl" | "box", sx, sy, sz, y }
 -- (y = hauteur du centre au-dessus du sol). Pur, testé : un rocher de moins de 2 studs reste franchissable (on l'enjambe).
 function Assets.colliderSpec(kind, sx, sy, sz)
@@ -159,10 +205,35 @@ function Assets.addCollider(key, model, x, z, gy, rotDeg, parent, counts, reserv
 		return nil
 	end
 	counts = counts or {}
-	if (counts[kind] or 0) + (type(reserved) == "table" and reserved[kind] or 0) >= Assets.COLLIDER_MAX then
+	local cap = Assets.COLLIDER_MAX_KIND[kind] or Assets.COLLIDER_MAX
+	if (counts[kind] or 0) + (type(reserved) == "table" and reserved[kind] or 0) >= cap then
 		return nil
 	end
 	local made = nil
+	if kind == "grove" then -- un cylindre invisible par tronc (pièces `Tronc` / `Souche` du modèle posé), dans la limite du plafond
+		pcall(function()
+			local list = {}
+			for _, d in ipairs(model:GetDescendants()) do
+				if d:IsA("BasePart") and Assets.TRUNK_NAMES[Assets.baseName(d.Name)] then
+					list[#list + 1] = { name = d.Name, x = d.Position.X, y = d.Position.Y, z = d.Position.Z, sx = d.Size.X, sy = d.Size.Y, sz = d.Size.Z }
+				end
+			end
+			for _, t in ipairs(Assets.trunkSpots(list, gy)) do
+				if (counts[kind] or 0) + (type(reserved) == "table" and reserved[kind] or 0) < cap then
+					local p = Instance.new("Part")
+					p.Name = "Collider_trunk"
+					p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Transparency = true, true, false, false, false, 1
+					p.Shape = Enum.PartType.Cylinder
+					p.Size = Vector3.new(t.h, t.d, t.d)
+					p.CFrame = CFrame.new(t.x, (gy or 0) + t.h / 2, t.z) * CFrame.Angles(0, 0, math.pi / 2)
+					p.Parent = parent
+					counts[kind] = (counts[kind] or 0) + 1
+					made = made or p
+				end
+			end
+		end)
+		return made
+	end
 	pcall(function()
 		local _, size = model:GetBoundingBox()
 		local spec = Assets.colliderSpec(kind, size.X, size.Y, size.Z)

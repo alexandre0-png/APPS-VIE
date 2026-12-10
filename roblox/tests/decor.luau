@@ -42,14 +42,18 @@ return function(env)
 	suite("DecorData : identifiants, familles, budgets")
 	local EXPECT = {
 		hub_dome = 106786001814640, conveyor_belt = 110718997928428, conveyor_end = 107430030694559, grand_oeuf = 140225439366673, arena_colosseum = 105443469311651,
-		stall_a = 121243958605530, stall_b = 94658977878853, crate_stack = 72797022625881, barrel_pair = 102360413338352, hay_bale = 99760241706274, reeds = 83409451845816,
-		lily_pad = 108143670859973, bush_round = 72736930746142, sign_base = 121260374584222, flag_banner = 72351168707999, lantern_post = 116378599429951, well_small = 140033477297106,
-		bench_park = 71149096082627, boulder_cluster = 94606784141362, flowerbed = 136250950680925, log_hollow = 92331613804784, tree_dead = 110319726621538,
-		tree_pine_tier = 89102403219316, tree_wide = 86295807080862, island_sakura = 77134124755209, stump_roots = 77105687594948, tree_autumn = 139640609512190,
-		tree_fork = 134023676934024, well_roofed = 77148661041685,
+		-- lot « modèles texturés » : identifiants des versions TEXTURÉES (uploaded_ids_decor.json, uploaded_ids_trees_groves.json) ; les 4 arbres isolés du lot 17
+		-- (tree_dead, tree_autumn, tree_fork, tree_pine_tier) sont remplacés par des bosquets
+		stall_a = 121243958605530, stall_b = 94658977878853, crate_stack = 106748682704762, barrel_pair = 107428155557673, hay_bale = 128082340241032, reeds = 83409451845816,
+		lily_pad = 108143670859973, bush_round = 75626376381000, sign_base = 94092682688830, flag_banner = 138453260076216, lantern_post = 91410728826528, well_small = 140033477297106,
+		bench_park = 111026022818017, boulder_cluster = 95986431822172, flowerbed = 101510385871814, log_hollow = 112003214612428, tree_dead = 132512193499331,
+		island_sakura = 77134124755209, stump_roots = 87227064315207, well_roofed = 109171277598148,
+		rock_cluster_a = 85900053186042, rock_small = 99101393472055, sunflower = 84046266858714, berry_bush = 136536086400440, fern = 131435437129918,
+		grass_tuft = 75664114013607, mushroom = 98444543085476, grove_mixed = 78514954506080, grove_pine = 119877418923038, grove_sakura = 105141433628253,
+		clearing = 75260537370268, forest_border = 131458531065484,
 	}
-	check("29 familles (lots 15 hors maisons, 16 et 17)", count(Data.families) == 29 and count(EXPECT) == 29)
-	check("chaque identifiant est celui de Assets-crees (lots 15, 16, 17)", (function()
+	check("37 familles (lots 15 hors maisons, 16, 17 et modèles texturés)", count(Data.families) == 37 and count(EXPECT) == 37)
+	check("chaque identifiant est celui de Assets-crees / UPLOADED_IDS.md (versions texturées)", (function()
 		for name, id in pairs(EXPECT) do
 			if not Data.families[name] or Data.families[name].id ~= id then
 				return false
@@ -143,7 +147,7 @@ return function(env)
 	end)())
 	check("budgets : modèles 1000 + repli 240, et la carte reste sous Config.Map.totalBudgetParts avec la formule de tests/run.luau", (function()
 		local b = Data.budget
-		return b.blender == 1000 and b.fallback == 240 and 1200 + 600 + Config.propsWorstCase() + 12 * Config.PLOT_COUNT * Config.Assets.propsMaxParts.nest + b.blender + b.fallback <= Config.Map.totalBudgetParts
+		return b.blender == 1000 and b.fallback == 240 and b.groves == Config.Assets.groveBudgetParts and 1200 + 600 + Config.propsWorstCase() + 12 * Config.PLOT_COUNT * Config.Assets.propsMaxParts.nest + b.blender + b.fallback + b.groves + Config.Assets.hubShopBudgetParts + Config.Assets.modelsMaxParts["hub.kiosk"] <= Config.Map.totalBudgetParts
 	end)())
 	check("le repli le plus coûteux ne dépasse jamais fbMax x 5 Parts et la somme de TOUS les replis possibles dépasse le budget de repli (le budget plafonne bien)", (function()
 		local total = 0
@@ -436,8 +440,10 @@ return function(env)
 	end)())
 	check("plan : décor des lots 16 et 17 répartis (arbres au moins sur 2 grandes zones, bancs et parterres le long de plusieurs chemins)", (function()
 		local minX, maxX = math.huge, -math.huge
-		for _, s in ipairs(plan.byFam.tree_wide or {}) do
-			minX, maxX = math.min(minX, s.x), math.max(maxX, s.x)
+		for _, fam in ipairs({ "tree_dead", "grove_mixed", "grove_pine", "grove_sakura", "clearing", "forest_border" }) do -- lot modèles texturés : arbres = bosquets
+			for _, s in ipairs(plan.byFam[fam] or {}) do
+				minX, maxX = math.min(minX, s.x), math.max(maxX, s.x)
+			end
 		end
 		return maxX - minX > 150
 	end)())
@@ -478,7 +484,7 @@ return function(env)
 	do
 		local off = derived({ decorOff = { tree_dead = true, hub_dome = true } })
 		local p = Decor.plan(G, off, Data, { placement = P })
-		check("decorOff : familles désactivées absentes du plan", p.byFam.tree_dead == nil and p.byFam.hub_dome == nil and p.byFam.tree_wide ~= nil)
+		check("decorOff : familles désactivées absentes du plan", p.byFam.tree_dead == nil and p.byFam.hub_dome == nil and p.byFam.stump_roots ~= nil)
 	end
 
 	---------------------------------------------------------------- Environnement de pose factice
@@ -745,7 +751,7 @@ return function(env)
 			end
 			return #h.hidden == 0
 		end)())
-		check("familles de repli variées : étals, arbres, bancs, puits, lampadaires, nénuphars, panneaux...", perFam.stall_a ~= nil and perFam.tree_wide ~= nil and perFam.bench_park ~= nil and perFam.lantern_post ~= nil and perFam.sign_base ~= nil)
+		check("familles de repli variées : étals, arbres, bancs, puits, lampadaires, nénuphars, panneaux...", perFam.stall_a ~= nil and perFam.tree_dead ~= nil and perFam.bench_park ~= nil and perFam.lantern_post ~= nil and perFam.sign_base ~= nil)
 		check("repli : Parts dans le dossier (modèles 0)", (function()
 			local m = world.live()
 			return m == 0
@@ -771,20 +777,20 @@ return function(env)
 	do
 		-- fbMax < count : seuls fbMax exemplaires sont construits en repli
 		local custom = setmetatable({ families = setmetatable({}, { __index = Data.families }) }, { __index = Data })
-		custom.families.tree_wide = setmetatable({ fbMax = 1 }, { __index = Data.families.tree_wide })
+		custom.families.tree_dead = setmetatable({ fbMax = 1 }, { __index = Data.families.tree_dead })
 		local world = newWorld()
 		local h = Decor.build(world.parent, G, derived(nil, kioskAway), { env = world.env, root = world, data = custom, placement = P })
 		local n = 0
 		for _, it in ipairs(h.items) do
-			if it.fam == "tree_wide" then
+			if it.fam == "tree_dead" then
 				n = n + 1
 			end
 		end
-		check("fbMax = 1 pour tree_wide (5 emplacements) : un seul arbre de repli", n == 1 and h.error == nil)
+		check("fbMax = 1 pour tree_dead (4 emplacements) : un seul arbre de repli", n == 1 and h.error == nil)
 	end
 	do
 		local world = newWorld()
-		local cfg = derived({ decorBudgetParts = 120 })
+		local cfg = derived({ decorBudgetParts = 120, groveBudgetParts = 0 }) -- bosquets : budget propre mis à 0 ici
 		local assets = fakeAssets({ parts = function()
 			return 50
 		end })
@@ -801,12 +807,12 @@ return function(env)
 		-- échec de pose (Assets.place refuse : mesure impossible) : repli pour un exemplaire, rollback pour une ancre
 		local world = newWorld()
 		local assets = fakeAssets({ placeFails = function(fam)
-			return fam == "tree_wide" or fam == "hub_dome"
+			return fam == "tree_dead" or fam == "hub_dome"
 		end })
 		local h = runBuild(derived(nil, kioskAway), assets, world)
 		local trees, dome = 0, 0
 		for _, it in ipairs(h.items) do
-			if it.fam == "tree_wide" then
+			if it.fam == "tree_dead" then
 				trees = trees + 1
 				if it.mode ~= "fallback" then
 					trees = trees + 1000
@@ -816,7 +822,7 @@ return function(env)
 				dome = dome + 1
 			end
 		end
-		check("Assets.place refuse tree_wide : chaque arbre passe en repli ; refuse hub_dome : ancre absente et HallDome non masqué", trees == 5 and dome == 0 and world.procedural[1].Transparency == 0 and world.procedural[3].Transparency == 0)
+		check("Assets.place refuse tree_dead : chaque arbre passe en repli ; refuse hub_dome : ancre absente et HallDome non masqué", trees == 4 and dome == 0 and world.procedural[1].Transparency == 0 and world.procedural[3].Transparency == 0)
 		-- tapis : la 3e tuile échoue -> aucune tuile ne reste, rien n'est masqué
 		local world2 = newWorld()
 		local nth = 0
@@ -848,7 +854,7 @@ return function(env)
 	do
 		local world = newWorld()
 		local assets = fakeAssets({ fail = function(fam)
-			return fam == "tree_wide" or fam == "conveyor_end"
+			return fam == "tree_dead" or fam == "conveyor_end"
 		end })
 		local h = runBuild(derived(nil, kioskAway), assets, world)
 		local beltPlaced = 0
@@ -1083,7 +1089,7 @@ return function(env)
 			nIds = nIds + 1
 		end
 		check("pipeline réel : " .. nIds .. " identifiants chargés, un seul LoadAsset par identifiant, modèles posés (" .. placed .. ")", maxCalls == 1 and nIds >= 28 and placed > 40 and h.error == nil)
-		check("pipeline réel : statut m:decor.<famille> renseigné avec le nombre de Parts mesuré (4) et rapport Assets de catégorie « décor de carte »", assets.status["m:decor.tree_wide"].ok == true and assets.status["m:decor.tree_wide"].parts == 4 and assets.categoryOf("m:decor.tree_wide") == "décor de carte")
+		check("pipeline réel : statut m:decor.<famille> renseigné avec le nombre de Parts mesuré (4) et rapport Assets de catégorie « décor de carte »", assets.status["m:decor.tree_dead"].ok == true and assets.status["m:decor.tree_dead"].parts == 4 and assets.categoryOf("m:decor.tree_dead") == "décor de carte")
 		check("pipeline réel : hauteurs mises à l'échelle par Assets.place (arbre : 11 +- 20 % avec jitter, bouée 1,6 de long)", (function()
 			local m = world.parent:FindFirstChild("BlenderDecor")
 			for _, c in ipairs(m.children) do
@@ -1120,7 +1126,7 @@ return function(env)
 				nModel = nModel + 1
 			end
 		end
-		check("LoadAsset renvoie un modèle VIDE (aucune Part) : refusé par Assets, repli procédural partout, aucune erreur", nModel == 0 and #h.items > 40 and h.error == nil and assets.status["m:decor.tree_wide"].ok == false and assets.status["m:decor.tree_wide"].reason:find("vide", 1, true) ~= nil)
+		check("LoadAsset renvoie un modèle VIDE (aucune Part) : refusé par Assets, repli procédural partout, aucune erreur", nModel == 0 and #h.items > 40 and h.error == nil and assets.status["m:decor.tree_dead"].ok == false and assets.status["m:decor.tree_dead"].reason:find("vide", 1, true) ~= nil)
 		check("modèle vide : éléments procéduraux non masqués", #h.hidden == 0)
 	end
 	do
@@ -1148,7 +1154,7 @@ return function(env)
 				nModel = nModel + 1
 			end
 		end
-		check("premier essai en échec puis réussite (nouvel essai d'Assets.loadOne) : les modèles sont tout de même posés", nModel > 40 and assets.status["m:decor.tree_wide"].attempts == 2)
+		check("premier essai en échec puis réussite (nouvel essai d'Assets.loadOne) : les modèles sont tout de même posés", nModel > 40 and assets.status["m:decor.tree_dead"].attempts == 2)
 	end
 	do
 		local world = newWorld()
@@ -1156,15 +1162,15 @@ return function(env)
 			return newModel(10, 6, 10, 400) -- 400 Parts : au-dessus du plafond de chaque famille
 		end)
 		local h = runBuild(cfg, assets, world)
-		check("modèle trop lourd (400 Parts) : refusé au chargement (plafond cap de la famille), repli", h.used == 0 and #h.items > 40 and assets.status["m:decor.tree_wide"].reason:find("lourd", 1, true) ~= nil)
+		check("modèle trop lourd (400 Parts) : refusé au chargement (plafond cap de la famille), repli", h.used == 0 and #h.items > 40 and assets.status["m:decor.tree_dead"].reason:find("lourd", 1, true) ~= nil)
 	end
 	do
 		local world = newWorld()
 		local assets, cfg = realAssets(function()
 			return newModel(10, 6, 10, 3)
-		end, { decorOff = { tree_wide = true, hub_dome = true } })
+		end, { decorOff = { tree_dead = true, hub_dome = true } })
 		local h = runBuild(cfg, assets, world)
-		check("decorOff : une famille désactivée n'est ni chargée ni posée", assets.status["m:decor.tree_wide"] == nil and assets.status["m:decor.hub_dome"] == nil and assets.status["m:decor.tree_fork"] ~= nil and h.byFamily.tree_wide == nil)
+		check("decorOff : une famille désactivée n'est ni chargée ni posée", assets.status["m:decor.tree_dead"] == nil and assets.status["m:decor.hub_dome"] == nil and assets.status["m:decor.stump_roots"] ~= nil and h.byFamily.tree_dead == nil)
 	end
 
 	---------------------------------------------------------------- Simulation longue : reconstructions répétées

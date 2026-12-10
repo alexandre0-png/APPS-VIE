@@ -55,6 +55,7 @@ local RHen = newRemote("Hen") -- serveur -> client : répliques de la Mère Poul
 -- Lot 8B : kiosque central, décor de carte, meubles des maisons. UNE seule variable locale (limite de 200) : modules, remote, état et fonctions dans K8.
 local K8 = {
 	Kiosk = require(script.Parent:WaitForChild("Kiosk")), KioskData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("KioskData")),
+	HubShop = require(script.Parent:WaitForChild("HubShop")), hubShop = nil, -- lot modèles texturés : boutique d'œufs de la halle et étals de la place (modèles Blender)
 	HouseDecor = require(script.Parent:WaitForChild("HouseDecor")), HouseDecorData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HouseDecorData")),
 	remote = newRemote("Kiosk"), -- serveur -> client seulement : { panel = "shop" | "calendar" | "odds" | "ranking", ... } (Kiosk.handle) ; aucune demande client par ce remote
 	world = nil, info = nil, -- dossier World (Builder.build) ; info du kiosque construit (centre, prompts, pastille)
@@ -190,6 +191,12 @@ task.spawn(function()
 	print("[Assets] château Blender : " .. Builder.dressCastle(assets) .. " modèle(s) posé(s)")
 	assets.loadGroup("hub") -- lot 8B : kiosque central (hub.kiosk) ; le modèle remplace le repli procédural posé au démarrage
 	K8.build(assets)
+	pcall(function() -- lot modèles texturés : boutique d'œufs (remplace EggCounter), présentoirs par rareté, étals texturés ; sans modèle, le procédural reste
+		K8.hubShop = K8.HubShop.build(K8.world, Config, { clone = function(key)
+			return assets.cloneModel("hub", key)
+		end })
+		print(("[HubShop] boutique d'œufs : %s, étals remplacés : %d, Parts : %d (budget %d)"):format(K8.hubShop.shop and "modèle Blender" or "planche procédurale", K8.hubShop.replaced.stalls, K8.hubShop.parts, Config.Assets.hubShopBudgetParts))
+	end)
 	assets.loadGroup("npc") -- lot 15 : PNJ (publiés aux clients, repli procédural côté client) ; décors d'événement ; calendrier mural près du kiosque
 	assets.loadGroup("event")
 	L15.assets = assets
@@ -1020,6 +1027,9 @@ function K8.houseDecor(plot, level)
 	if not house then
 		return
 	end
+	if house:GetAttribute("Furnished") == true then -- lot modèles texturés : maison r2 déjà meublée (lit, table, chaises...) : aucun meuble en double
+		return
+	end
 	local y, z = house:GetAttribute("DecorY"), house:GetAttribute("DecorZ")
 	task.spawn(function()
 		local ok, err = pcall(K8.HouseDecor.apply, house, level, {
@@ -1030,6 +1040,37 @@ function K8.houseDecor(plot, level)
 		end
 	end)
 end
+-- Lot modèles texturés : porte et portail des maisons entrables. Le serveur revalide tout : la base du prompt, la distance (12 studs), le propriétaire.
+-- Un autre joueur ne peut qu'OUVRIR la porte, et seulement s'il est DANS la maison (jamais coincé à l'intérieur) ; elle se referme seule 4 s plus tard.
+function K8.houseDoor(player, prompt)
+	local ss, r = sessions[player], getRoot(player)
+	local kind = prompt:GetAttribute("Kind") == "gate" and "gate" or "door"
+	local idx = prompt:GetAttribute("Plot")
+	if not (ss and r and alive(player) and type(idx) == "number" and prompt.Parent and prompt.Parent:IsA("BasePart")) then
+		return
+	end
+	if (r.Position - prompt.Parent.Position).Magnitude > 12 then
+		return
+	end
+	local owner = nil
+	for _, other in pairs(sessions) do
+		if other.plot and other.plot.index == idx then
+			owner = other
+		end
+	end
+	if not owner then
+		return
+	end
+	if owner == ss then
+		Builder.toggleHouseDoor(ss.plot, kind)
+	elseif kind == "door" and Builder.insideHouse(owner.plot, r.Position) then
+		Builder.toggleHouseDoor(owner.plot, "door", true)
+		local plot = owner.plot
+		task.delay(4, function()
+			Builder.toggleHouseDoor(plot, "door", false)
+		end)
+	end
+end
 local function applyBase(s, celebrate, force)
 	local level = levelOf(s)
 	local before = s.baseLevel
@@ -1037,8 +1078,13 @@ local function applyBase(s, celebrate, force)
 	local built = s.baseBuilt
 	local rose = celebrate and built ~= nil and level > built
 	if s.plot and (built ~= level or force) then
+		s.plot.padsChanged = nil
 		Builder.baseUpgrade(s.plot, level, rose and { animate = true } or nil)
 		s.baseBuilt = level
+		if s.plot.padsChanged then -- lot modèles texturés : pads déplacés vers les SlotPet / hors des murs de la maison : pets et œufs reposés dessus
+			s.plot.padsChanged = nil
+			refreshAllPads(s)
+		end
 		K8.houseDecor(s.plot, level) -- lot 8B-meubles : décor intérieur cumulé du niveau, posé sur la nouvelle maison (hors du thread courant : LoadAsset cède la main)
 		if rose then
 			local plot = s.plot
@@ -1451,12 +1497,19 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		K8.prompt(player, prompt)
 		return
 	end
+	if CollectionService:HasTag(prompt, "HouseDoor") then
+		K8.houseDoor(player, prompt)
+		return
+	end
 	if CollectionService:HasTag(prompt, "SellerPrompt") then
 		-- lot 16 : vendeur PNJ -> ouvre la boutique sur SON onglet. Tout est revalidé par Sellers.handle (liste blanche, distance mesurée ici, pause par joueur).
 		local res = K8.Sellers.handle(player, prompt:GetAttribute("SellerAction"), {
 			Config = Config,
 			inRange = function(p, id)
 				local r = getRoot(p)
+				if r ~= nil and prompt:GetAttribute("EggShop") == true then -- boutique d'œufs de la halle : distance à la boutique, mesurée ici
+					return alive(p) and sessions[p] ~= nil and K8.HubShop.near(K8.hubShop, r.Position.X, r.Position.Z)
+				end
 				return r ~= nil and alive(p) and sessions[p] ~= nil and K8.Sellers.inRange(K8.sellers, id, r.Position.X, r.Position.Z)
 			end,
 		})
