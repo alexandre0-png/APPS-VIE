@@ -325,7 +325,7 @@ local function carryCap(d)
 	return Rules.carryCapacity(d.up)
 end
 local function hatchTime(s, tier)
-	return Rules.hatchTime(tier, s.data.up.inc, s.passes.Fast == true)
+	return Rules.hatchTime(tier, s.data.up.inc, s.passes.Fast == true) * (s.passes.Lucky2 == true and Config.TRANSPARENT.lucky2Hatch or 1) -- lot 18 : pass Confort+ (-10 % fixe)
 end
 local function shieldTime(s)
 	local lv = Config.BASE_LEVELS[s.baseLevel or 1]
@@ -356,7 +356,7 @@ end
 
 -- Multiplicateur de revenu : renaissances, Festin, événement, passe, collection, puis bonus de la maison évolutive (1 + 5 % à 50 %, REFONTE lot 5).
 local function gmult(s)
-	return Rules.multiplier(s.data.rb, s.data.up.food, evKey() == "gold" or L15.Rewards.isGoldenHour(Config, os.time()), s.passes.Coins2x == true, Config.collectionBonus(s.species or 0)) * Rules.levelMul(s.baseLevel or 1) * (L15.BR.boostActive(s.data.boosts, "income2", os.time()) and 2 or 1) * (Config.SHOWCASE.enabled and L15.SC.multiplier(s.data.showcase, os.time()) or 1) -- lot 12 B : carte Effet « revenus x2 » ; idée 3 : vitrine du jour (+5 %, un seul bonus actif)
+	return Rules.multiplier(s.data.rb, s.data.up.food, evKey() == "gold" or L15.Rewards.isGoldenHour(Config, os.time()), s.passes.Coins2x == true, Config.collectionBonus(s.species or 0)) * Rules.levelMul(s.baseLevel or 1) * (Lot7.L18.incomeMul and Lot7.L18.incomeMul(s) or 1) * (L15.BR.boostActive(s.data.boosts, "income2", os.time()) and 2 or 1) * (Config.SHOWCASE.enabled and L15.SC.multiplier(s.data.showcase, os.time()) or 1) -- lot 12 B : carte Effet « revenus x2 » ; idée 3 : vitrine du jour (+5 %, un seul bonus actif)
 end
 
 local function income(s)
@@ -364,8 +364,10 @@ local function income(s)
 end
 
 local function luckPoints(s)
-	local pts = Rules.upPoints(s.data.up.luck, evKey() == "luck", passOn(s, "Lucky"), os.time() < s.data.luckUntil or L15.BR.boostActive(s.data.boosts, "luck10", os.time()), os.time() < Lot7.luckUntil, passOn(s, "Lucky2")) + L15.Rewards.activeEvents(Config, os.time()).upgradeBonus -- lot 15 : week-end chanceux (+5, gratuit, pour tous) ; lot 16 : Chance +10 % II
-	return Lot7.L16.luckTotal(pts, os.time() < s.data.doubleUntil and s.restricted == false) -- lot 16 : Double chance (x2, 70 points au plus ; produit à hasard : seulement si PolicyService a confirmé)
+	-- lot 18 : plus AUCUNE chance payante (décision de l'utilisateur) : passes Lucky / Lucky2, pluie du serveur et Double chance ne touchent plus les probabilités.
+	-- Restent les sources GRATUITES : Trèfle, événement « Pluie de chance », potion gagnée (calendrier, série, quêtes : d.luckUntil), carte « Chance +10 », week-end chanceux.
+	local pts = Rules.upPoints(s.data.up.luck, evKey() == "luck", false, os.time() < s.data.luckUntil or L15.BR.boostActive(s.data.boosts, "luck10", os.time()), false, false) + L15.Rewards.activeEvents(Config, os.time()).upgradeBonus -- lot 15 : week-end chanceux (+5, gratuit, pour tous)
+	return Lot7.L16.luckTotal(pts, false)
 end
 
 local function rollPet(s, eggTier, guaranteed, fixed)
@@ -5710,10 +5712,10 @@ do
 			local L = Config.SERVER_LUCK
 			local left, ok = Raven.stack(math.max(0, Lot7.luckUntil - os.time()), L.seconds, L.maxSeconds)
 			if not ok then
-				return false, "🌧️ La pluie de chance est déjà presque au maximum (" .. Config.fmtTime(left) .. "). Ton achat sera livré dès qu'il y aura de la place, rien n'est perdu."
+				return false, "🌧️ La pluie de pièces est déjà presque au maximum (" .. Config.fmtTime(left) .. "). Ton achat sera livré dès qu'il y aura de la place, rien n'est perdu."
 			end
 			Lot7.luckUntil, Lot7.luckBy, Lot7.luckById = os.time() + left, s.player.DisplayName, s.player.UserId
-			announce("🌧️ " .. s.player.DisplayName .. " offre une pluie de chance : +" .. L.bonus .. " points d'amélioration pour tout le serveur pendant " .. math.floor(L.seconds / 60) .. " min !")
+			announce("🌧️ " .. s.player.DisplayName .. " offre une pluie de pièces : revenus x" .. Config.TRANSPARENT.serverCoinMul .. " pour TOUS les joueurs du serveur pendant " .. math.floor(L.seconds / 60) .. " min !") -- lot 18 : bonus de pièces FIXE, aucune probabilité
 			return true
 		end
 		return nil
@@ -5757,7 +5759,7 @@ do
 			local target = now + math.min(lLeft, L.maxSeconds)
 			if target > Lot7.luckUntil then
 				Lot7.luckUntil, Lot7.luckBy, Lot7.luckById = target, name, uid
-				announce("🌧️ La pluie de chance de " .. name .. " est de retour : " .. Config.fmtTime(target - now) .. " restantes pour tout le serveur !")
+				announce("🌧️ La pluie de pièces de " .. name .. " est de retour : " .. Config.fmtTime(target - now) .. " restantes pour tout le serveur !")
 			end
 		end
 	end
@@ -5819,10 +5821,11 @@ do
 		end
 		s.priv = s.priv or { acc = 0 }
 		s.priv.pending = s.data.pb
-		local tier = Belt.privateStep(Config, s.priv, dt, active, rnd())
+		local tier = Belt.privateStep(Config, s.priv, dt, active, rnd(), Config.TRANSPARENT.privateBeltTier) -- lot 18 : rareté FIXE (aucun tirage)
 		if tier then
 			Lot7.privRefresh(s)
-			notify(s.player, "🛤️ Un œuf " .. Config.TIERS[tier].name .. " t'attend sur ton tapis privé (gratuit).", "claim")
+			local sp = Lot7.L18.dailyCreature(tier)
+			notify(s.player, "🛤️ Un œuf " .. Config.TIERS[tier].name .. " t'attend sur ton tapis privé" .. (sp and (" : " .. Config.PETS[sp].emoji .. " " .. Config.PETS[sp].name .. " garanti") or "") .. ".", "claim")
 			sync(s)
 		end
 	end
@@ -5849,10 +5852,11 @@ do
 			return notify(s.player, "Base pleine ! Libère un emplacement pour prendre l'œuf du tapis privé.", "refuse")
 		end
 		table.remove(s.data.pb, 1)
-		s.data.slots[i] = { k = "e", t = tier, ends = os.time() + hatchTime(s, tier), shield = os.time() + shieldTime(s), rv = true, og = "r" } -- gratuit : non indemnisable (lot 7b) ; vitrine : tapis privé = passe payant ("r")
+		local gsp = Lot7.L18.dailyCreature(tier) -- lot 18 : créature GARANTIE du jour (passe payant : aucun tirage)
+		s.data.slots[i] = { k = "e", t = tier, ends = os.time() + hatchTime(s, tier), shield = os.time() + shieldTime(s), rv = true, og = "r", fx = gsp } -- gratuit : non indemnisable (lot 7b) ; vitrine : tapis privé = passe payant ("r")
 		refreshPad(s, i)
 		Lot7.privRefresh(s)
-		notify(s.player, "🥚 Œuf " .. Config.TIERS[tier].name .. " pris sur ton tapis privé !", "claim")
+		notify(s.player, "🥚 Œuf " .. Config.TIERS[tier].name .. (gsp and (" (" .. Config.PETS[gsp].name .. " garanti)") or "") .. " pris sur ton tapis privé !", "claim")
 		sync(s)
 	end
 
@@ -5863,7 +5867,7 @@ do
 		return world.guards
 	end, logEnqueue = Lot7.logEnqueue, logPending = Lot7.logPending, logDropped = function()
 		return Lot7.logDropped
-	end, luckPoints = luckPoints, passOn = passOn, flights = Lot7.flightCount, serverBuffs = Lot7.serverBuffs, compPaid = function()
+	end, luckPoints = luckPoints, passOn = passOn, income = income, hatchTime = hatchTime, flights = Lot7.flightCount, serverBuffs = Lot7.serverBuffs, compPaid = function() -- lot 18 : income, hatchTime (avantages fixes)
 		return Lot7.compPaid
 	end, duel = function() -- lot 13 : état des duels (tests de bout en bout seulement)
 		return L15.duel
@@ -6162,6 +6166,18 @@ do
 				return "🔥 Ta série n'est pas en danger : rien à sauver. Rien n'est débité."
 			end
 		end
+		if key == "LuckPotionMini" then -- lot 18 : Potion express (temps d'incubation restant / 2) : inutile sans œuf en incubation
+			local any = false
+			for i = 1, cap(s) do
+				local sl = d.slots[i]
+				if sl and sl.k == "e" and type(sl.ends) == "number" and sl.ends > os.time() then
+					any = true
+				end
+			end
+			if not any then
+				return "🧪 Aucun œuf en incubation dans ta base : la Potion express n'aurait aucun effet. Rien n'est débité."
+			end
+		end
 		if key == "Revive" and not (s.revive and s.castle and not s.castle.finished) then
 			return "💫 La relance se propose juste après une défaite au Château."
 		end
@@ -6236,6 +6252,33 @@ do
 		return os.time() // 86400
 	end
 	-- Pet livré par un œuf garanti : l'espèce choisie, taille Normale, aucune mutation (annoncé sur la fiche). XP absente = niveau 1.
+	-- Avantages FIXES payants sur les revenus (lot 18) : Potion de pièces / Double pièces (d.doubleUntil, x2), Pluie de pièces pour tous (Lot7.luckUntil, x1,5),
+	-- passes Lucky (« Revenus +10 % ») et Lucky2 (« Confort+ » : +15 %). Aucun ne touche une probabilité.
+	function L18.incomeMul(s)
+		local now, X = os.time(), Config.TRANSPARENT
+		local m = 1
+		if now < (s.data.doubleUntil or 0) then
+			m = m * X.coinPotionMul
+		end
+		if now < Lot7.luckUntil then
+			m = m * X.serverCoinMul
+		end
+		if s.passes.Lucky == true then
+			m = m * X.luckyIncomeMul
+		end
+		if s.passes.Lucky2 == true then
+			m = m * X.lucky2IncomeMul
+		end
+		return m
+	end
+	-- Créature garantie du jour d'une rareté (tapis privé, repli) : premier choix de l'offre B du jour, sinon première espèce de la rareté.
+	function L18.dailyCreature(tier)
+		local key = EggChoice.keyOfTier(tier)
+		if key then
+			return (EggChoice.resolve(Config, {}, key, L18.day(), os.time(), L16.openEv(os.time())))
+		end
+		return Config.speciesPool(tier, nil)[1]
+	end
 	function L18.fixedPet(sp)
 		return { p = sp, s = EggChoice.SIZE, m = EggChoice.MUT, tier = Config.PETS[sp].tier }
 	end
@@ -6354,18 +6397,30 @@ do
 			end
 			if name == "StarterPack" then
 				d.coins += Config.STARTER_PACK.coins
-				d.luckUntil = math.max(now, d.luckUntil) + Config.LUCK_POTION_SECONDS
-				bits[#bits + 1] = "🪙 " .. Config.fmt(Config.STARTER_PACK.coins) .. " et une potion de chance"
+				d.doubleUntil = math.max(now, d.doubleUntil) + Config.TRANSPARENT.potionSeconds -- lot 18 : Potion de pièces (revenus x2, 15 min) au lieu d'une potion de chance
+				bits[#bits + 1] = "🪙 " .. Config.fmt(Config.STARTER_PACK.coins) .. " et une Potion de pièces (revenus x2, 15 min)"
 			elseif name == "CoinPack" or name == "CoinPackS" then
 				local c = name == "CoinPack" and math.max(Config.COIN_PACK_MIN, income(s) * Config.COIN_PACK_MINUTES * 60) or math.max(LC.coinPackS.min, income(s) * LC.coinPackS.minutes * 60)
 				d.coins += math.floor(c)
 				bits[#bits + 1] = "🪙 " .. Config.fmt(c)
-			elseif name == "LuckPotion" or name == "LuckPotionMini" then
-				d.luckUntil = math.max(now, d.luckUntil) + (name == "LuckPotion" and Config.LUCK_POTION_SECONDS or LC.luckMiniSeconds)
-				bits[#bits + 1] = "🧪 " .. def.name
+			elseif name == "LuckPotionMini" then
+				-- lot 18 : Potion express : le temps d'incubation RESTANT de chaque œuf de la base est divisé par 2, tout de suite (avantage fixe, aucune probabilité)
+				local n = 0
+				for i = 1, cap(s) do
+					local sl = d.slots[i]
+					if sl and sl.k == "e" and type(sl.ends) == "number" and sl.ends > now then
+						sl.ends = now + math.ceil((sl.ends - now) * Config.TRANSPARENT.expressFactor)
+						n += 1
+						refreshPad(s, i)
+					end
+				end
+				bits[#bits + 1] = "🧪 Potion express : " .. n .. " œuf(s) éclosent 2 fois plus tôt"
+			elseif name == "LuckPotion" then
+				d.doubleUntil = math.max(now, d.doubleUntil) + Config.TRANSPARENT.potionSeconds -- lot 18 : Potion de pièces : revenus x2 pendant 15 min (durées cumulables)
+				bits[#bits + 1] = "🧪 Potion de pièces : revenus x2 pendant " .. math.floor(Config.TRANSPARENT.potionSeconds / 60) .. " min"
 			elseif name == "DoubleLuck" or name == "BundleLegend" then
-				d.doubleUntil = math.max(now, d.doubleUntil) + (name == "DoubleLuck" and LC.doubleSeconds or LC.legendDoubleSeconds) -- durées cumulables, puissance plafonnée à 70
-				bits[#bits + 1] = "🍀 Double chance"
+				d.doubleUntil = math.max(now, d.doubleUntil) + (name == "DoubleLuck" and LC.doubleSeconds or LC.legendDoubleSeconds) -- lot 18 : Double pièces (revenus x2), durées cumulables
+				bits[#bits + 1] = "💰 Double pièces : revenus x2 pendant " .. math.floor((name == "DoubleLuck" and LC.doubleSeconds or LC.legendDoubleSeconds) / 60) .. " min"
 			elseif name == "ArenaTickets" then
 				local today = now // 86400
 				local a = d.arenaTk
@@ -6631,9 +6686,9 @@ MarketplaceService.ProcessReceipt = function(info)
 					s.castle.deaths = math.max(0, s.castle.deaths - 1)
 					notify(player, "💫 Relance ! Tu repars de là où tu es tombé.", "claim")
 				else
-					-- l'offre a expiré (ou il a quitté le château) : l'achat n'est jamais perdu, il est remplacé par une potion de chance
-					s.data.luckUntil = math.max(os.time(), s.data.luckUntil) + Config.LUCK_POTION_SECONDS
-					notify(player, "💫 L'offre de relance avait expiré : une potion de chance t'est offerte à la place.", "claim")
+					-- l'offre a expiré (ou il a quitté le château) : l'achat n'est jamais perdu, il est remplacé par une Potion de pièces (lot 18 : avantage fixe, plus de chance)
+					s.data.doubleUntil = math.max(os.time(), s.data.doubleUntil) + Config.TRANSPARENT.potionSeconds
+					notify(player, "💫 L'offre de relance avait expiré : une Potion de pièces (revenus x2, 15 min) t'est offerte à la place.", "claim")
 				end
 			end
 			granted = true

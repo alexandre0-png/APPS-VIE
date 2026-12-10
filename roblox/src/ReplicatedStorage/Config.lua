@@ -277,16 +277,16 @@ Config.EVENT_GAP = { 120, 200 } -- délai aléatoire entre deux événements
 -- Game Passes : crée-les sur create.roblox.com puis colle les ID ici (0 = désactivé)
 Config.PASSES = {
 	Coins2x = { id = 2093291260, name = "Revenus x2", emoji = "💰", desc = "Double tous tes revenus, pour toujours." },
-	Lucky = { id = 2093447290, name = "Chance +10%", emoji = "🍀", desc = "+10 points de chance d'amélioration d'un cran à l'éclosion (5 % → 15 %).", random = true },
+	Lucky = { id = 2093447290, name = "Revenus +10 %", emoji = "📈", desc = "Tes revenus de pièces augmentent de 10 %, pour toujours. Aucun effet sur le contenu des œufs." },
 	Fast = { id = 2097173053, name = "Éclosion rapide", emoji = "⚡", desc = "Les œufs éclosent 25% plus vite." },
 	Speed = { id = 2092253306, name = "Vitesse +20 %", emoji = "👟", desc = "Cours 20 % plus vite, pour toujours." },
 	VipBase = { id = 2094209172, name = "Base VIP", emoji = "👑", desc = "Boucliers d'œufs x2 et bonus quotidien x2." },
 	ExtraSlots = { id = 2098181699, name = "+4 emplacements", emoji = "🧺", desc = "4 emplacements d'œufs en plus dans ta base, pour toujours (jusqu'à 20)." },
-	PrivateBelt = { id = 2098265697, name = "Tapis privé", emoji = "🛤️", desc = "Un petit tapis au milieu de ta base : un œuf gratuit toutes les 3 min tant que tu joues (probabilités du tapis standard, affichées).", random = true },
+	PrivateBelt = { id = 2098265697, name = "Tapis privé", emoji = "🛤️", desc = "Un petit tapis dans ta base : un œuf Peu commun toutes les 3 min tant que tu joues, avec sa créature GARANTIE du jour (affichée), 3 en attente au plus." },
 	-- Lot 16 : passes créés par la gestion (2026-11-26)
 	EggBagPlus = { id = 2099454839, name = "Sac d'œufs +10", emoji = "🎒", desc = "Ton sac d'œufs passe de 10 à 20 places, pour toujours." },
 	Collector = { id = 2099556764, name = "Collectionneur", emoji = "📒", desc = "Un pet suiveur de plus (4 au lieu de 3), des indices de silhouette dans la collection." },
-	Lucky2 = { id = 2102045961, name = "Chance +10 % II", emoji = "🌟", desc = "+10 points de chance d'amélioration en plus de Chance +10 % (bonus payants plafonnés à 30 points, 70 au total).", random = true },
+	Lucky2 = { id = 2102045961, name = "Confort+", emoji = "🌟", desc = "Pour toujours : revenus de pièces +15 % et temps d'éclosion -10 %. Aucun effet sur le contenu des œufs." },
 }
 Config.SPEED_PASS_MUL = 1.2
 Config.VIP_SHIELD_MUL = 2
@@ -592,7 +592,7 @@ end
 -- dans le Creator Hub (A_FAIRE_UTILISATEUR.md).
 Config.PRODUCTS = {
 	InstantHatch = { id = 3734229329, robux = 49, name = "Éclosion instantanée", emoji = "⚡", desc = "Fait éclore tous tes œufs tout de suite." },
-	LuckPotion = { id = 3734229337, robux = 99, name = "Potion de chance", emoji = "🧪", desc = "+25 points de chance d'amélioration pendant 15 min.", random = true },
+	LuckPotion = { id = 3734229337, robux = 99, name = "Potion de pièces", emoji = "🧪", desc = "Revenus de pièces x2 pendant 15 min. Les durées s'ajoutent." },
 	StarterPack = { id = 3734229313, robux = 99, once = true, name = "Pack de départ", emoji = "🎁", desc = "Une seule fois : 20 000 pièces, 3 œufs Rares et une potion de chance." },
 	ExclusiveEgg = { id = 3734229320, robux = 249, name = "Œuf Mythique", emoji = "🥚", eggTier = 6, desc = "Œuf Mythique GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu)." },
 	-- Lot 9 : œufs de rareté FIXE à très haut prix (décision de l'utilisateur). Achat refusé (NotProcessedYet, rien n'est débité) si la base est
@@ -600,9 +600,9 @@ Config.PRODUCTS = {
 	EggSecret = { id = 3736452048, robux = 1499, name = "Œuf Secret", emoji = "🌈", eggTier = 8, desc = "Œuf Secret GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Aucun bonus de combat." },
 	EggExclusive = { id = 3736452061, robux = 3499, name = "Œuf Exclusif", emoji = "🖤", eggTier = 9, desc = "Œuf Exclusif GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Aucun bonus de combat." },
 	EggDivine = { id = 3736452072, robux = 6999, name = "Œuf Divin", emoji = "😇", eggTier = 10, desc = "Œuf Divin GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Aucun bonus de combat." },
-	Revive = { id = 3734229323, robux = 49, name = "Relance immédiate", emoji = "💫", desc = "Au Château : repars aussitôt là où tu es tombé, pv rétablis, sans compter la défaite. Le retour gratuit au début de la salle reste disponible." },
-	ServerLuck = { id = 3736121217, robux = 129, name = "Pluie de chance pour tous", emoji = "🌧️", desc = "10 min de +5 points de chance d'amélioration pour tout le serveur. Ton nom est remercié.", random = true },
-	GoldenBelt = { id = 3736121227, robux = 99, name = "Tapis doré", emoji = "🌟", desc = "10 min : le tapis du marché livre un œuf toutes les 4 s au lieu de 5, avec la table « doré » (affichée). Pour tout le serveur. Durées cumulables.", random = true },
+	Revive = { id = 3734229323, robux = 49, name = "Relance immédiate", emoji = "💫", desc = "Au Château : repars aussitôt là où tu es tombé, pv rétablis, sans compter la défaite. Si l'offre a expiré : une Potion de pièces (revenus x2, 15 min) à la place." },
+	ServerLuck = { id = 3736121217, robux = 129, name = "Pluie de pièces pour tous", emoji = "🌧️", desc = "10 min : revenus de pièces x1,5 pour TOUS les joueurs du serveur. Ton nom est remercié. Durées cumulables." },
+	GoldenBelt = { id = 3736121227, robux = 99, name = "Tapis doré", emoji = "🌟", desc = "10 min : le tapis du marché livre un œuf toutes les 4 s au lieu de 5, pour tout le serveur (mêmes raretés que le tapis standard). Durées cumulables." },
 	RemoteSteal = { id = 3736121232, robux = 79, name = "Corbeau chipeur", emoji = "🐦‍⬛", desc = "1 jeton de vol à distance. Le corbeau tente de rapporter un œuf en incubation d'un joueur du serveur. La victime peut le chasser ; si ça échoue, ton jeton t'est rendu." },
 	RemoteStealPack = { id = 3736121238, robux = 199, name = "3 Corbeaux chipeurs", emoji = "🐦‍⬛", desc = "3 jetons de vol à distance." },
 	-- Lot 9b : rattrapage d'UN jour manqué du calendrier (29 R$). ID 0 = à créer dans le Creator Hub (A_FAIRE_UTILISATEUR.md) : tant que l'ID vaut 0, l'achat est désactivé
@@ -616,8 +616,8 @@ Config.PRODUCTS = {
 	EggR4 = { name = "Œuf Épique", emoji = "🥚", desc = "Œuf Épique GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu)." },
 	EggR5 = { name = "Œuf Légendaire", emoji = "🥚", desc = "Œuf Légendaire GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu)." },
 	EggR7 = { name = "Œuf Ultra Rare", emoji = "🥚", desc = "Œuf Ultra Rare GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu)." },
-	LuckPotionMini = { name = "Potion express", emoji = "🧪", desc = "+25 points de chance d'amélioration pendant 5 min. Les durées s'ajoutent." },
-	DoubleLuck = { name = "Double chance", emoji = "🍀", desc = "30 min : tes points de chance d'amélioration comptent double (70 points au total au plus). Les durées s'ajoutent." },
+	LuckPotionMini = { name = "Potion express", emoji = "🧪", desc = "Tout de suite : le temps d'incubation restant de chacun de tes œufs est divisé par 2." },
+	DoubleLuck = { name = "Double pièces", emoji = "🪙", desc = "Revenus de pièces x2 pendant 30 min. Les durées s'ajoutent." },
 	ArenaTickets = { name = "Ticket d'arène", emoji = "🎫", desc = "5 combats de tour récompensés en plus, pour la journée UTC en cours. Aucune force n'est vendue." },
 	SeasonPremium = { name = "Passe de combat premium", emoji = "🏅", desc = "La piste premium de la saison en cours (paliers déjà atteints crédités une fois)." },
 	SeasonPremiumPlus = { name = "Passe de combat + 10 paliers", emoji = "🏅", desc = "Le passe premium de la saison et 10 paliers tout de suite." },
@@ -2848,16 +2848,16 @@ do
 	S.EggSecret = P(3736452048, 1499, "eggs", { eggTier = 8, guaranteed = true })
 	S.EggExclusive = P(3736452061, 3499, "eggs", { eggTier = 9, guaranteed = true })
 	S.EggDivine = P(3736452072, 6999, "eggs", { eggTier = 10, guaranteed = true })
-	S.LuckPotionMini = P(3736703579, 29, "luck", { random = true })
-	S.LuckPotion = P(3734229337, 99, "luck", { random = true })
-	S.GoldenBelt = P(3736121227, 99, "luck", { random = true })
-	S.ServerLuck = P(3736121217, 129, "luck", { random = true })
-	S.DoubleLuck = P(3736703673, 149, "luck", { random = true })
-	S.Lucky = G(2093447290, 149, "luck", { random = true })
+	S.LuckPotionMini = P(3736703579, 29, "luck")
+	S.LuckPotion = P(3734229337, 99, "luck")
+	S.GoldenBelt = P(3736121227, 99, "luck")
+	S.ServerLuck = P(3736121217, 129, "luck")
+	S.DoubleLuck = P(3736703673, 149, "luck")
+	S.Lucky = G(2093447290, 149, "luck")
 	S.Fast = G(2097173053, 149, "luck")
 	S.Speed = G(2092253306, 149, "luck")
-	S.PrivateBelt = G(2098265697, 299, "luck", { random = true })
-	S.Lucky2 = G(2102045961, 349, "luck", { random = true })
+	S.PrivateBelt = G(2098265697, 299, "luck")
+	S.Lucky2 = G(2102045961, 349, "luck")
 	S.CoinPackS = P(3736703557, 19, "coins")
 	S.CoinPack = P(3734229339, 99, "coins")
 	S.Coins2x = G(2093291260, 199, "coins")
@@ -2892,10 +2892,15 @@ do
 		end
 	end
 end
+-- LOT 18 « monétisation transparente » : avantages FIXES qui remplacent les chances payantes (aucune probabilité n'est vendue).
+-- coinPotionMul : Potion de pièces (LuckPotion, 15 min), Double pièces (DoubleLuck 30 min, Pack Légende 60 min), Pack de départ, repli de la Relance ;
+-- serverCoinMul : Pluie de pièces pour tous (ServerLuck, tous les joueurs du serveur) ; luckyIncomeMul / lucky2IncomeMul / lucky2Hatch : passes Lucky et Lucky2 ;
+-- expressFactor : Potion express (temps d'incubation restant x 0,5) ; privateBeltTier : rareté FIXE des œufs du tapis privé (créature du jour garantie).
+Config.TRANSPARENT = { coinPotionMul = 2, potionSeconds = 900, serverCoinMul = 1.5, luckyIncomeMul = 1.1, lucky2IncomeMul = 1.15, lucky2Hatch = 0.9, expressFactor = 0.5, privateBeltTier = 2 }
 -- Les 8 catégories de la boutique, ordre FIXE (= Shop.CATEGORIES, vérifié par les tests). L'onglet « season » est le passe de combat (Season.lua).
 Config.SHOP_CATEGORIES = {
 	{ key = "eggs", title = "Œufs", icon = "egg_r3" },
-	{ key = "luck", title = "Chance & boosts", icon = "r_potion_chance" },
+	{ key = "luck", title = "Confort & boosts", icon = "r_boost_vitesse" }, -- lot 18 : plus aucune chance vendue
 	{ key = "coins", title = "Pièces", icon = "r_coins_m" },
 	{ key = "base", title = "Base & confort", icon = "ui_bouclier" },
 	{ key = "combat", title = "Combat & vol", icon = "ui_epee" },

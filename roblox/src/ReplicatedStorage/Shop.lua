@@ -14,7 +14,7 @@ Shop.DOUBLE_LUCK_CAP = 70 -- points de chance (puissance) : seule garde conserv�
 
 Shop.CATEGORIES = {
 	{ key = "eggs", title = "Œufs", icon = "egg_r3" },
-	{ key = "luck", title = "Chance & boosts", icon = "r_potion_chance" },
+	{ key = "luck", title = "Confort & boosts", icon = "r_boost_vitesse" }, -- lot 18 : plus aucune chance vendue
 	{ key = "coins", title = "Pièces", icon = "r_coins_m" },
 	{ key = "base", title = "Base & confort", icon = "ui_bouclier" },
 	{ key = "combat", title = "Combat & vol", icon = "ui_epee" },
@@ -53,17 +53,19 @@ local function eggs(list)
 	return list
 end
 Shop.EFFECTS = {
-	StarterPack = { coins = 20000, eggs = eggs({ { 3, 3 } }), luck = { points = 25, seconds = 900 }, onceMark = true },
-	BundleLegend = { eggs = eggs({ { 7, 1 }, { 5, 3 } }), doubleSeconds = 3600 },
+	StarterPack = { coins = 20000, eggs = eggs({ { 3, 3 } }), coinBoost = 900, onceMark = true },
+	BundleLegend = { eggs = eggs({ { 7, 1 }, { 5, 3 } }), coinBoost = 3600 },
 	BundleRoyal = { eggs = eggs({ { 7, 2 }, { 6, 3 } }), premium = true },
 	BundleRoyalNoPass = { eggs = eggs({ { 7, 2 }, { 6, 3 } }), needsPremium = true },
 	SeasonPremium = { premium = true },
 	SeasonUpgradePlus = { plus = true, needsPremium = true },
 	SeasonPremiumPlus = { premium = true, plus = true },
-	LuckPotionMini = { luck = { points = 25, seconds = 300 } },
-	LuckPotion = { luck = { points = 25, seconds = 900 } },
-	DoubleLuck = { doubleSeconds = 1800 },
-	ServerLuck = { server = { luckPoints = 5, seconds = 600 } },
+	-- lot 18 : avantages FIXES (aucune probabilité) : express = temps d'incubation restant x 0,5 ; coinBoost = secondes de revenus x2 (timers.double) ;
+	-- server.coinMul = revenus x1,5 pour tout le serveur ; server.beltSeconds = tapis doré (cadence seulement)
+	LuckPotionMini = { express = 0.5 },
+	LuckPotion = { coinBoost = 900 },
+	DoubleLuck = { coinBoost = 1800 },
+	ServerLuck = { server = { coinMul = 1.5, seconds = 600 } },
 	GoldenBelt = { server = { beltSeconds = 600 } },
 	CoinPackS = { coinPack = { minutes = 5, min = 1000 } },
 	CoinPack = { coinPack = { minutes = 20, min = 5000 } },
@@ -532,14 +534,12 @@ function Shop.grant(profil, key, receiptId, config)
 	if delta.coins and delta.coins > 0 then
 		profil.coins = (type(profil.coins) == "number" and profil.coins or 0) + delta.coins
 	end
-	if fx.luck then
-		delta.luck = { points = fx.luck.points, seconds = fx.luck.seconds }
-		addTimer(profil, "luck", fx.luck.seconds)
+	if fx.coinBoost then -- lot 18 : revenus x2 pendant coinBoost secondes (timers.double), plus aucune chance
+		delta.coinBoost = fx.coinBoost
+		addTimer(profil, "double", fx.coinBoost)
 	end
-	if fx.doubleSeconds then
-		delta.doubleSeconds = fx.doubleSeconds
-		delta.doubleCap = Shop.DOUBLE_LUCK_CAP
-		addTimer(profil, "double", fx.doubleSeconds)
+	if fx.express then
+		delta.express = fx.express
 	end
 	if fx.server then
 		delta.server = fx.server

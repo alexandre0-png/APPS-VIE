@@ -1047,7 +1047,7 @@ function L15.renderBonus16()
 		end })
 	end
 	if (l.doubleLeft or 0) > 0 then
-		addNote("🍀 Double chance active : " .. Config.fmtTime(l.doubleLeft) .. " (points de chance x2, 70 au plus).")
+		addNote("💰 Double pièces active : " .. Config.fmtTime(l.doubleLeft) .. " (revenus x2).") -- lot 18 : Potion de pièces / Double pièces
 	end
 	if (l.arenaLeft or 0) > 0 then
 		addNote("🎫 Tickets d'arène : +" .. l.arenaLeft .. " combats de tour aujourd'hui.")
@@ -1265,7 +1265,7 @@ function render()
 			list[#list + 1] = { "🧪", "Potion de chance", Config.fmtTime(state.luckLeft) .. " restantes" }
 		end
 		if state.srv and state.srv.luck and state.srv.luck > 0 then
-			list[#list + 1] = { "🌧️", "Pluie de chance du serveur", "+" .. Config.SERVER_LUCK.bonus .. " points · " .. Config.fmtTime(state.srv.luck) .. " restantes" .. (state.srv.luckBy and (" · offerte par " .. state.srv.luckBy) or "") }
+			list[#list + 1] = { "🌧️", "Pluie de pièces du serveur", "revenus x" .. Config.TRANSPARENT.serverCoinMul .. " pour tous · " .. Config.fmtTime(state.srv.luck) .. " restantes" .. (state.srv.luckBy and (" · offerte par " .. state.srv.luckBy) or "") } -- lot 18
 		end
 		local anyPass = false
 		for name, def in pairs(Config.PASSES) do

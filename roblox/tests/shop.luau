@@ -136,7 +136,7 @@ return function(env)
 	check("aucun champ vide, titres <= 28, définitions <= 90, icônes réelles, limites cohérentes : " .. table.concat(bad, " | "), #bad == 0)
 
 	local ANY = { "plafond", "limite d'achat", "limite d’achat", "limite par jour", "limite quotidienne", "plus fort", "plus forts", "plus puissant", "invincible", "imbattable", "à coup sûr", "tu vas obtenir", "tu obtiendras", "dernière chance", "stock limité", "offre limitée", "protège totalement", "gagnant" }
-	local NOTDO_OK_ONLY = { "force", "garanti" } -- promesses : permises seulement dans « ne fait PAS » (négation)
+	local NOTDO_OK_ONLY = { "force" } -- promesses : permises seulement dans « ne fait PAS » (négation) ; lot 18 : « garanti » décrit le contenu EXACT d'un œuf (créature choisie), il est permis
 	local found = {}
 	for k, f in pairs(Info) do
 		for _, fld in ipairs({ "title", "def", "detail", "chance", "notDo", "limit" }) do
@@ -171,7 +171,7 @@ return function(env)
 	check("« voir aussi » pointe vers une autre catégorie existante", alsoOk)
 	local rb = Info.EggR2.detail .. Info.EggSecret.detail
 	check("les fiches d'œufs annoncent le refus AVANT paiement et le coffre de débordement", has(rb, "avant paiement") and has(rb, "débordement"))
-	check("Double chance : 70 points annoncés sans le mot plafond", has(Info.DoubleLuck.detail, "70 points") and not has(Info.DoubleLuck.detail, "plafond"))
+	check("Double pièces (ex-Double chance, lot 18) : revenus x2 annoncés, sans mot de hasard ni plafond", has(Info.DoubleLuck.detail, "x2") and not has(Info.DoubleLuck.detail, "plafond") and not has(Info.DoubleLuck.detail .. Info.DoubleLuck.def, "chance"))
 
 	------------------------------------------------------------ Données (ids, prix)
 	suite("Boutique pure : ids et prix (ShopData)")
@@ -225,7 +225,7 @@ return function(env)
 	for _, c in ipairs(Shop.CATEGORIES) do
 		names[#names + 1] = c.title
 	end
-	check("ordre imposé des catégories", table.concat(names, "|") == "Œufs|Chance & boosts|Pièces|Base & confort|Combat & vol|Passe de combat|Packs|Cosmétiques")
+	check("ordre imposé des catégories", table.concat(names, "|") == "Œufs|Confort & boosts|Pièces|Base & confort|Combat & vol|Passe de combat|Packs|Cosmétiques")
 	local cat = Shop.catalog(Full)
 	check("catalogue : 46 achats", #cat == 46)
 	local list = Shop.visibleOffers(newProfil(), Full, false, Info)
@@ -453,7 +453,7 @@ return function(env)
 	check("œuf Mythique : un seul œuf de rareté 6", #ex.delta.eggs == 1 and ex.delta.eggs[1] == 6)
 	local st = newProfil({ cap = 10 })
 	local sp = Shop.grant(st, "StarterPack", "st1", Full)
-	check("Pack de départ : 20 000 pièces, 3 œufs Rares, potion de chance", st.coins == 20000 and #sp.delta.eggs == 3 and sp.delta.eggs[1] == 3 and sp.delta.luck.seconds == 900 and st.once.StarterPack == true)
+	check("Pack de départ : 20 000 pièces, 3 œufs Rares, Potion de pièces 15 min (lot 18)", st.coins == 20000 and #sp.delta.eggs == 3 and sp.delta.eggs[1] == 3 and sp.delta.coinBoost == 900 and sp.delta.luck == nil and st.once.StarterPack == true)
 	local sp2 = Shop.grant(st, "StarterPack", "st2", Full)
 	check("Pack de départ payé deux fois (course) : un seul octroi + compensation en pièces", st.coins == 20000 + sp2.delta.compensation.coins and sp2.delta.eggs == nil and sp2.delta.compensation.coins >= 5000 and #st.slots == 3)
 	local em = newProfil()
@@ -484,7 +484,7 @@ return function(env)
 	check("coffre royal payé avec le premium déjà possédé : œufs + compensation de 399", #rg.delta.eggs == 5 and rg.delta.premium == nil and rg.delta.compensation.robux == 399)
 	local lg = newProfil({ cap = 10 })
 	local bl = Shop.grant(lg, "BundleLegend", "bl1", Full)
-	check("Pack Légende : 1 Ultra Rare + 3 Légendaires + Double chance 60 min", #bl.delta.eggs == 4 and bl.delta.eggs[1] == 7 and bl.delta.eggs[2] == 5 and bl.delta.doubleSeconds == 3600 and lg.timers.double == 3600)
+	check("Pack Légende : 1 Ultra Rare + 3 Légendaires + Double pièces 60 min (lot 18)", #bl.delta.eggs == 4 and bl.delta.eggs[1] == 7 and bl.delta.eggs[2] == 5 and bl.delta.coinBoost == 3600 and lg.timers.double == 3600)
 	Shop.grant(lg, "BundleLegend", "bl2", Full)
 	check("durées de Double chance cumulables sans limite", lg.timers.double == 7200)
 	local tk = newProfil()
@@ -497,7 +497,7 @@ return function(env)
 	check("jetons : 10 combats de tour, 4 corbeaux, 1 sauvetage, 1 rattrapage (sans limite d'achat)", tk.tokens.arena == 10 and tk.tokens.raven == 4 and tk.tokens.streak == 1 and tk.tokens.catchup == 1)
 	local gl = Shop.grant(newProfil(), "GoldenBelt", "g1", Full)
 	local sl = Shop.grant(newProfil(), "ServerLuck", "g2", Full)
-	check("effets serveur : tapis doré 10 min, pluie de chance +5 pendant 10 min", gl.delta.server.beltSeconds == 600 and sl.delta.server.luckPoints == 5 and sl.delta.server.seconds == 600)
+	check("effets serveur : tapis doré 10 min, pluie de pièces x1,5 pendant 10 min (lot 18 : aucun point de chance)", gl.delta.server.beltSeconds == 600 and sl.delta.server.coinMul == 1.5 and sl.delta.server.luckPoints == nil and sl.delta.server.seconds == 600)
 	check("passe permanent : pose idempotente", Shop.grantPass(tk, "Lucky") == true and Shop.grantPass(tk, "Lucky") == false and tk.passes.Lucky == true and Shop.owned(tk, "Lucky"))
 	-- Achats sans plafond : 50 achats distincts d'un même œuf sont tous crédités
 	local many = newProfil({ cap = 4 })
@@ -525,8 +525,8 @@ return function(env)
 	end
 	check("5 000 tirages de points : jamais au-dessus de 70", over == 0 and Shop.DOUBLE_LUCK_CAP == 70 and Full.UPGRADE.maxUp == 70)
 	local dl = Shop.grant(newProfil(), "DoubleLuck", "d1", Full)
-	check("reçu Double chance : 30 min, plafond 70 inscrit dans le delta", dl.delta.doubleSeconds == 1800 and dl.delta.doubleCap == 70)
-	local ALLOWED = { key = 1, coins = 1, eggs = 1, placed = 1, luck = 1, doubleSeconds = 1, doubleCap = 1, server = 1, tokens = 1, instantHatch = 1, revive = 1, premium = 1, creditReached = 1, plus = 1, bonusTiers = 1, upgradedFromRace = 1, once = 1, compensation = 1 }
+	check("reçu Double pièces (lot 18) : 30 min de revenus x2, aucun point de chance", dl.delta.coinBoost == 1800 and dl.delta.doubleCap == nil and dl.delta.luck == nil)
+	local ALLOWED = { key = 1, coins = 1, eggs = 1, placed = 1, coinBoost = 1, express = 1, server = 1, tokens = 1, instantHatch = 1, revive = 1, premium = 1, creditReached = 1, plus = 1, bonusTiers = 1, upgradedFromRace = 1, once = 1, compensation = 1 }
 	local leak = {}
 	for k in pairs(Data.ENTRIES) do
 		local pr = newProfil({ cap = 30, income = 5 })

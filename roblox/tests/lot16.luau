@@ -112,7 +112,7 @@ return function(env)
 		T.vend = T.vend and type(Config.Assets.models.hub[k]) == "number" and Config.Assets.models.hub[k] > 0
 	end
 	check("Modèles des 8 vendeurs (lot 30) dans Config.Assets.models.hub", T.vend and Config.Assets.models.hub.vendor_eggs == 138633300069014 and Config.Assets.models.hub.vendor_cosmetics == 82243751363820)
-	check("Œuf Exclusif : fiche honnête (aucune « espèce de l'événement » tant que le lot 11 n'existe pas)", not has(Info.EggExclusive.detail .. Info.EggExclusive.def, "événement") and has(Info.EggExclusive.detail, "tirée au sort"))
+	check("Œuf Exclusif : fiche honnête (lot 18 : créature choisie parmi celles de la fenêtre ouverte, aucun tirage)", has(Info.EggExclusive.detail, "fenêtre") and not has(Info.EggExclusive.detail .. Info.EggExclusive.def, "tirée au sort"))
 
 	---------------------------------------------------------------- 2. PolicyService, raretés, mise à niveau
 	suite("Lot 16 : PolicyService pour tout achat à hasard, raretés publiées, règle de mise à niveau")

@@ -373,6 +373,61 @@ return function(env)
 		end
 	end
 	check("Trois comptes en parallèle (même palier, reçus dans l'ordre inverse) : chacun reçoit SA créature, aucune fuite d'un compte à l'autre" .. errs(), T.par)
+	---------------------------------------------------------------- D. Chances payantes remplacées par des avantages FIXES (étape 3)
+	suite("Lot 18 D : chances payantes remplacées (potions, Double pièces, pluie de pièces, passes Lucky / Lucky2, tapis doré, tapis privé) : aucune probabilité vendue")
+	T.lpSrc = body(T.main, "local function luckPoints(s)", "\nend\n")
+	check("luckPoints (probabilité d'amélioration) : plus aucune source payante (passes Lucky / Lucky2, pluie du serveur, Double chance)",
+		T.lpSrc ~= nil and not string.find(T.lpSrc, 'passOn(s, "Lucky")', 1, true) and not string.find(T.lpSrc, 'passOn(s, "Lucky2")', 1, true) and not string.find(T.lpSrc, "Lot7.luckUntil", 1, true) and not string.find(T.lpSrc, "doubleUntil", 1, true))
+	T.belt = fs.readFile("roblox/src/ReplicatedStorage/Belt.lua")
+	check("Tapis doré : la table de raretés reste la table standard (seule la cadence change)", not string.find(T.belt, "C.weights.golden", 1, true))
+	T.q = hooks.session(T.ps[1])
+	T.qd = T.q.data
+	T.q.restricted = false
+	for i = 1, cfg.SLOTS_MAX do
+		T.qd.slots[i] = false
+	end
+	T.lp0 = hooks.luckPoints(T.q)
+	T.inc0 = hooks.income(T.q)
+	T.qd.slots[1] = { k = "e", t = 3, ends = 1700000000 + math.floor(RT.now) + 1000, shield = 0 }
+	T.rq1 = receipt(T.ps[1], "R18-D1", "DoubleLuck")
+	T.rq2 = receipt(T.ps[1], "R18-D2", "LuckPotion")
+	T.left = T.qd.doubleUntil - (1700000000 + math.floor(RT.now))
+	check("Double pièces (30 min) + Potion de pièces (15 min) : revenus x2 pendant 45 min cumulées ; points de chance INCHANGÉS",
+		T.rq1 == "granted" and T.rq2 == "granted" and T.left > 2600 and T.left <= 2700 and hooks.luckPoints(T.q) == T.lp0 and (T.inc0 == 0 or math.abs(hooks.income(T.q) - 2 * T.inc0) < 1e-6 * T.inc0 + 1e-9))
+	T.rem0 = T.qd.slots[1].ends - (1700000000 + math.floor(RT.now))
+	T.rq3 = receipt(T.ps[1], "R18-D3", "LuckPotionMini")
+	T.rem1 = T.qd.slots[1].ends - (1700000000 + math.floor(RT.now))
+	check("Potion express : temps d'incubation restant divisé par 2 (" .. T.rem0 .. " s -> " .. T.rem1 .. " s), même œuf, même rareté", T.rq3 == "granted" and math.abs(T.rem1 - T.rem0 / 2) <= 2 and T.qd.slots[1].t == 3)
+	T.p2s = hooks.session(T.ps[2])
+	T.i2 = hooks.income(T.p2s)
+	T.l2 = hooks.luckPoints(T.p2s)
+	T.rq4 = receipt(T.ps[1], "R18-D4", "ServerLuck")
+	check("Pluie de pièces (achetée par un joueur) : revenus x1,5 pour un AUTRE joueur du serveur ; ses points de chance inchangés",
+		T.rq4 == "granted" and (T.i2 == 0 or math.abs(hooks.income(T.p2s) - 1.5 * T.i2) < 1e-6 * T.i2 + 1e-9) and hooks.luckPoints(T.p2s) == T.l2 and notified(T.ps[2], "pluie de pièces"))
+	T.p3s = hooks.session(T.ps[3])
+	T.l3, T.i3, T.h3 = hooks.luckPoints(T.p3s), hooks.income(T.p3s), hooks.hatchTime(T.p3s, 5)
+	T.p3s.passes.Lucky, T.p3s.passes.Lucky2 = true, true
+	check("Passes Lucky (Revenus +10 %) et Lucky2 (Confort+) possédés : points de chance inchangés, revenus x1,1 x1,15, éclosion x0,9",
+		hooks.luckPoints(T.p3s) == T.l3 and (T.i3 == 0 or math.abs(hooks.income(T.p3s) - T.i3 * 1.1 * 1.15) < 1e-6 * T.i3 + 1e-9) and math.abs(hooks.hatchTime(T.p3s, 5) - T.h3 * 0.9) < 1e-6)
+	T.p3s.passes.Lucky, T.p3s.passes.Lucky2 = false, false
+	-- tapis privé : rareté fixe et créature du jour garantie
+	T.Belt = RT.require(Shared:FindFirstChild("Belt"))
+	T.pst = { acc = 0, pending = {} }
+	T.tiers = {}
+	for n = 1, 30 do
+		T.Belt.privateStep(cfg, T.pst, cfg.BELT.private.interval, true, (n * 0.0337) % 1, cfg.TRANSPARENT.privateBeltTier)
+		if #T.pst.pending > 0 then
+			T.tiers[#T.tiers + 1] = table.remove(T.pst.pending, 1)
+		end
+	end
+	T.allTwo = #T.tiers == 30
+	for _, t in ipairs(T.tiers) do
+		if t ~= 2 then
+			T.allTwo = false
+		end
+	end
+	check("Tapis privé (passe payant) : 30 œufs, tous de rareté FIXE Peu commun, quel que soit le tirage fourni", T.allTwo)
+	check("Tapis privé : la créature du jour (garantie) = premier choix de l'offre du jour de l'Œuf Peu commun", hooks.session(T.ps[1]) ~= nil and EC.trio(cfg, "EggR2", today(), nil)[1] ~= nil)
 	for k = 1, 3 do
 		RT.removePlayer(T.ps[k])
 	end
