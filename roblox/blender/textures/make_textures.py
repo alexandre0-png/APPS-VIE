@@ -92,4 +92,12 @@ h = np.sin(xx * 0.09 + fbm(8, 81, 3) * 10) * 0.5 + 0.5
 save("ecorce", col(h * 0.7 + fbm(30, 82) * 0.3, (84, 58, 38), (134, 98, 66)))
 h = fbm(28, 91, 5); lf = (np.sin(xx * 0.2 + fbm(9, 92) * 7) * np.sin(yy * 0.2 + fbm(9, 93) * 7)) * 0.5 + 0.5
 save("feuille", col(np.clip(h * 0.6 + lf * 0.4, 0, 1), (150, 150, 150), (232, 232, 232)))
+# fourrure neutre (poils), laine neutre (boucles), ecailles neutres
+fur = np.sin((xx * 0.35 + fbm(30, 101, 3) * 12)) * 0.5 + 0.5
+save("fourrure", col(np.clip(fbm(40, 102) * 0.6 + fur * 0.4, 0, 1), (120, 120, 120), (235, 235, 235)))
+cur = (np.sin(xx * 0.13 + fbm(12, 103, 3) * 6) * np.sin(yy * 0.13 + fbm(12, 104, 3) * 6)) * 0.5 + 0.5
+save("laine", col(np.clip(cur * 0.7 + fbm(36, 105) * 0.3, 0, 1), (170, 170, 170), (250, 250, 250)))
+inside, v, fx, fy = bricks(10, 10, 4, 106)
+e = np.minimum(np.minimum(fx, 1 - fx), np.minimum(fy, 1 - fy))
+save("ecailles", col(np.clip(v * 0.3 + e * 1.4 + fbm(20, 107) * 0.2, 0, 1), (110, 110, 110), (240, 240, 240)))
 print("OK")
