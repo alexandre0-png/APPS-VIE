@@ -46,7 +46,7 @@ ell("Museau", D, "fourrure", (0, -.84, .6), (.09, .14, .09), rot=(.35, 0, 0)); e
 lump("Laine", W, "laine", (0, -.6, .84), .13, (1.3, 1, .7), 30, .3, sub=2)
 for sx in (-1, 1):
     ell("Yeux", "1A1A1E", None, (sx * .08, -.84, .7), (.03, .03, .035)); ell("Oreilles", D, "fourrure", (sx * .2, -.62, .66), (.12, .05, .05), rot=(0, 0, sx * .5))
-    leg(sx * .17, -.36, (0, 0, .52), .5, "fourrure", w=.14); leg(sx * .17, .42, (0, 0, .52), .5, "fourrure", w=.14)
+    leg(sx * .17, -.36, (0, 0, .52), W, "fourrure", w=.14); leg(sx * .17, .42, (0, 0, .52), W, "fourrure", w=.14)
 lump("Queue", W, "laine", (0, .68, .62), .1, (1, 1, 1), 40, .3, sub=1)
 normalise(1.0); finish(os.path.join(OUT, "pet_mouton_v2.fbx"))
 
@@ -92,5 +92,5 @@ for sx in (-1, 1):
     o.name = "Aile__B8D890__ecailles"; me.name = o.name; bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.shade_smooth(); T(o, "ecailles")
 tp = [(0, .46, .56), (0, .74, .48), (0, 1.0, .4), (0, 1.22, .36), (0, 1.4, .4)]
 for i in range(4): seg(tp[i], tp[i + 1], .2 - i * .045, .16 - i * .045, GN, "ecailles", "Queue")
-for i, (y, z) in enumerate([(-.1, .9), (.2, .86), (.5, .72)]): CN("Pics", HO, (0, y, z + .06), .05, .005, .14, None, v=5)
+for i, (y, z) in enumerate([(-.1, .9), (.3, .8)]): CN("Pics", HO, (0, y, z + .06), .05, .005, .14, None, v=5)
 normalise(1.25); finish(os.path.join(OUT, "pet_dragon_v2.fbx"))

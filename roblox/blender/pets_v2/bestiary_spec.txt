@@ -1,0 +1,78 @@
+PetPoussin|Poussin|FFDD57||none|beak||1|
+PetHamster|Hamster|DEB887||round|none||1|
+PetLapin|Lapin|F5F5F5||long|tail||1|
+PetChat|Chat|9696A0||point|tail||1|
+PetChien|Chien|A06E46||floppy|tail||1|
+PetRenard|Renard|F08232||point|tail||1|
+PetPanda|Panda|FAFAFA||round|none||1|
+PetHibou|Hibou|825F3C||point|beak||1|
+PetManchot|Manchot|283250||none|beak||1|
+PetLion|Lion|E6B450||round|mane||1|
+PetTigre|Tigre|F58C28||round|tail||1|
+PetLicorne|Licorne|FFEBFA||point|horn||1|
+PetDragon|Dragon|D23232||none|wings||1|
+PetTRex|T-Rex|50AA50||none|tail||1|
+PetKraken|Kraken|8C46BE||none|tentacles||1|
+PetAlien|Alien|78DC6E||none|antenna||1|
+PetCalmar|Calmar stellaire|3CBEC8||none|tentacles||1|
+PetWyrm|Wyrm astral|50A0FF||none|wings||1|
+pet_souris|Souris|9E9E9E||round|tail||0.85|
+pet_grenouille|Grenouille|5CB85C||none|none||0.9|
+pet_canard|Canard|F2F2F2|FFAA28|none|beak||1|
+pet_escargot|Escargot|C9A66B|8B5A2B|none|shell||0.8|
+pet_bebe_phoque|Bébé phoque|EDEFF5||none|tail||1|
+pet_abeille|Abeille|FFD23F|1E1E1E|none|wings||0.8|
+pet_coccinelle|Coccinelle|D63A3A|1E1E1E|none|shell||0.8|
+pet_tortue|Tortue|6F8F3A|5A3E28|none|shell||1|
+pet_cochon|Cochon|F5A0B4||point|tail||1|
+pet_mouton|Mouton|FAFAFA|3A3A42|floppy|tail||1|
+pet_herisson|Hérisson|8B6A48|5A3C28|round|crystals||0.9|
+pet_chauve_souris|Chauve-souris|3A2E4A||point|wings||0.9|
+pet_perroquet|Perroquet|E83A3A|2E8BFF|none|wings|beak|1|
+pet_salamandre|Salamandre|FF7A1A|1E1E1E|none|tail||0.9|
+pet_lievre_arctique|Lièvre arctique|F5F8FF||long|tail||1|
+pet_ecureuil_etincelle|Écureuil-étincelle|C8742A|FFE14A|point|tail||0.9|
+pet_castor|Castor|7A4E2A|3A2A1E|round|tail||1|
+pet_crocodile|Crocodile|4E7A3A|C9C08A|none|tail||1.1|
+pet_cheval|Cheval|8B5A2B|2A1E14|point|mane||1.1|
+pet_loup_gris|Loup gris|7A7F8C|D6D6DE|point|tail||1|
+pet_koala|Koala|9E9EA8||round|none||1|
+pet_morse|Morse|8B5A44|F5EBD7|none|tail||1.1|
+pet_aigle|Aigle|5A3C28|FAFAFA|none|wings|beak|1|
+pet_anguille_electrique|Anguille électrique|2E4A5A|FFE14A|none|segments||1|G
+pet_ours_brun|Ours brun|6B4A2E|C9A27A|round|tail||1.15|
+pet_requin|Requin (d'eau)|5A7FA8|F2F2F2|none|tail||1.1|
+pet_cameleon|Caméléon|5CB256|FFD23F|none|tail||1|
+pet_renne|Renne|8B6A48|E3D5B8|point|horn||1.1|
+pet_belier_ardent|Bélier ardent|5A3E28|FF6A1A|round|horn||1|G
+pet_lynx_tonnerre|Lynx tonnerre|C9A27A|FFE14A|point|tail|crystals|1|G
+pet_flamant_rose|Flamant rose|FF8CB4|1E1E1E|none|beak||1|
+pet_leopard_des_neiges|Léopard des neiges|F2F2F2|6FD6FF|round|crystals|tail|1.05|G
+pet_requin_eclair|Requin éclair|B8C4CC|6FD6FF|none|crystals|tail|1.1|G
+pet_griffon|Griffon|C9A27A|FAFAFA|point|wings|beak|1.15|
+pet_mammouth|Mammouth|7A4E2A|F5EBD7|round|tail||1.2|
+pet_pegase|Pégase|FAFAFA|FFE680|point|wings|tail|1.1|
+pet_panthere_d_ombre|Panthère d'ombre|1E1A28|B04DFF|point|tail||1.05|
+pet_phenix_de_feu|Phénix de feu|FF6A1A|FFD24A|none|wings2|beak|1.1|G
+pet_loup_de_glace|Loup de glace|D6E4F0|6FD6FF|point|crystals|tail|1.1|G
+pet_hydre_des_marais|Hydre des marais|3E6E3A|8FD070|none|heads3||1.1|
+pet_golem_de_pierre|Golem de pierre|8E93A0|7FE8FF|none|crystals||1.2|G
+pet_tigre_aile_a_runes|Tigre ailé à runes|FF8C2A|FFE680|round|wings|halo|1.15|G
+pet_serpent_foudre|Serpent foudre|2A2A5A|FFE14A|none|segments||1.1|G
+pet_loup_de_cristaux|Loup de cristaux|BFEFFF|FFFFFF|point|crystals|tail|1.15|G
+pet_renard_a_neuf_queues|Renard à neuf queues|FFE07A|FFFFFF|point|tail|segments|1.1|
+pet_dragon_de_lave|Dragon de lave|2A1A14|FF3020|none|wings|crystals|1.2|G
+pet_oiseau_tonnerre|Oiseau-tonnerre|2A3A6A|FFE14A|none|wings2|beak|1.15|G
+pet_chimere_d_ombre|Chimère d'ombre|2A1A3A|8A3CFF|point|heads3|tail|1.2|G
+pet_demon_enchaine|Démon enchaîné|1E1428|C86BFF|point|chains|horn|1.2|
+pet_phenix_solaire|Phénix solaire|FFF3B0|FFD24A|none|wings2|halo|1.15|G
+pet_leviathan|Léviathan|1A3A6A|6FD6FF|none|segments||1.25|
+pet_dragon_de_cristal|Dragon de cristal|BFEFFF|FFFFFF|none|wings|crystals|1.2|G
+pet_titan_de_l_orage|Titan de l'orage|3A3A4A|FFE14A|none|crystals|halo|1.3|G
+pet_loup_garou_citrouille|Loup-garou citrouille|FF7A1A|1E1E1E|point|tail||1.1|
+pet_renne_etoile|Renne étoilé|FAFAFA|FFD24A|point|horn|halo|1.1|G
+pet_corbeau_couronne|Corbeau couronné|141414|F2F2F2|none|wings|beak|1|
+pet_seraphin_lion|Séraphin-lion|FFF3B0|FFD24A|round|wings2|halo|1.2|G
+pet_dragon_celeste|Dragon céleste|F2F6FF|FFE680|none|segments|wings|1.25|G
+pet_qilin_sacre|Qilin sacré|FFE680|6FD6FF|point|horn|tail|1.15|G
+pet_baleine_des_etoiles|Baleine des étoiles|1A2A5A|FFFFFF|none|tail|halo|1.3|G
