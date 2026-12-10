@@ -225,7 +225,7 @@ return function(env)
 	for _, c in ipairs(Shop.CATEGORIES) do
 		names[#names + 1] = c.title
 	end
-	check("ordre imposé des catégories", table.concat(names, "|") == "Œufs|Confort & boosts|Pièces|Base & confort|Combat & vol|Passe de combat|Packs|Cosmétiques")
+	check("ordre imposé des catégories", table.concat(names, "|") == "Créatures garanties|Confort & boosts|Pièces|Base & personnalisation|Combat & vol|Passe de combat|Packs|Apparences")
 	local cat = Shop.catalog(Full)
 	check("catalogue : 46 achats", #cat == 46)
 	local list = Shop.visibleOffers(newProfil(), Full, false, Info)
@@ -526,7 +526,7 @@ return function(env)
 	check("5 000 tirages de points : jamais au-dessus de 70", over == 0 and Shop.DOUBLE_LUCK_CAP == 70 and Full.UPGRADE.maxUp == 70)
 	local dl = Shop.grant(newProfil(), "DoubleLuck", "d1", Full)
 	check("reçu Double pièces (lot 18) : 30 min de revenus x2, aucun point de chance", dl.delta.coinBoost == 1800 and dl.delta.doubleCap == nil and dl.delta.luck == nil)
-	local ALLOWED = { key = 1, coins = 1, eggs = 1, placed = 1, coinBoost = 1, express = 1, server = 1, tokens = 1, instantHatch = 1, revive = 1, premium = 1, creditReached = 1, plus = 1, bonusTiers = 1, upgradedFromRace = 1, once = 1, compensation = 1 }
+	local ALLOWED = { key = 1, coins = 1, eggs = 1, placed = 1, coinBoost = 1, express = 1, server = 1, tokens = 1, instantHatch = 1, revive = 1, premium = 1, creditReached = 1, plus = 1, bonusTiers = 1, upgradedFromRace = 1, once = 1, compensation = 1, species = 1 }
 	local leak = {}
 	for k in pairs(Data.ENTRIES) do
 		local pr = newProfil({ cap = 30, income = 5 })
@@ -555,25 +555,37 @@ return function(env)
 	check("chaque produit a un effet de reçu : " .. table.concat(noEffect, ","), #noEffect == 0)
 
 	------------------------------------------------------------ Table de probabilités
-	suite("Boutique pure : texte des probabilités")
+	suite("Boutique pure : contenu exact (lot 18 : aucune probabilité)")
 	local t3 = Shop.eggContentText(Full, "EggR3")
-	check("œuf Rare : rareté fixe et table de contenu de Config", has(t3, "rareté fixe rare") and has(t3, Full.eggContentText(3, 0)) and has(t3, "rare : 100% rare")) -- vague 1 : achat = rareté fixe, aucune amélioration
-	check("tailles et mutations affichées depuis Config", has(t3, "mini 20 %") and has(t3, "géant 3,5 %") and has(t3, "colossal 0,5 %") and has(t3, "aucune 81,9 %") and has(t3, "céleste 0,1 %") and has(t3, "arc-en-ciel 2,6 %"))
-	local n7 = 0
-	for _, pet in ipairs(Full.PETS) do
-		if pet.tier == 7 then
-			n7 = n7 + 1
-		end
-	end
+	check("œuf Rare : garanti, rareté fixe, créature choisie avant de payer, taille Normal sans mutation", has(t3, "rareté fixe rare") and has(t3, "garanti") and has(t3, "tu la choisis avant de payer") and has(t3, "taille normal, sans mutation"))
+	check("aucun pourcentage ni tirage dans le texte de contenu", not t3:find("%", 1, true) and not has(t3, "tir") and not has(t3, "hasard ")) -- « aucune part de hasard » seulement
+	local n7 = #Full.speciesPool(7, nil)
 	local t7 = Shop.eggContentText(Full, "EggR7")
-	check("Ultra Rare : 100 % fixe, nombre d'espèces affiché", has(t7, "100%") and has(t7, n7 .. " espèces possibles"))
+	check("Ultra Rare : nombre de créatures au choix affiché", has(t7, n7 .. " créatures disponibles"))
 	local t8 = Shop.eggContentText(Full, "EggSecret")
-	check("Secret : rareté fixe affichée, aucune amélioration", has(t8, "rareté fixe secret") and has(t8, "secret : 100% secret"))
-	check("Exclusif : fiche honnête (espèce tirée au sort dans la rareté tant que le lot 11 n'existe pas, aucune « espèce de l'événement »)", has(Shop.eggContentText(Full, "EggExclusive"), "tirée au sort") and not has(Shop.eggContentText(Full, "EggExclusive"), "événement") and not has(Info.EggExclusive.detail .. Info.EggExclusive.def, "événement"))
+	check("Secret : rareté fixe affichée", has(t8, "rareté fixe secret"))
+	check("Exclusif : aucune « espèce de l'événement » promise", not has(Shop.eggContentText(Full, "EggExclusive"), "événement") and not has(Info.EggExclusive.detail .. Info.EggExclusive.def, "événement"))
 	local tb = Shop.eggContentText(Full, "BundleRoyal")
-	check("Coffre royal : 2 Ultra Rares et 3 Mythiques détaillés", has(tb, "2 x Œuf Ultra Rare") and has(tb, "3 x Œuf Mythique"))
+	check("Coffre royal : 2 Ultra Rares et 3 Mythiques avec leurs créatures exactes", has(tb, "2 x Œuf Ultra Rare") and has(tb, "3 x Œuf Mythique") and has(tb, "alien") and has(tb, "calmar stellaire") and has(tb, "dragon") and has(tb, "t-rex") and has(tb, "kraken"))
+	do
+		local bad = {}
+		for _, k in ipairs({ "StarterPack", "BundleLegend", "BundleRoyal", "BundleRoyalNoPass" }) do
+			for _, e in ipairs(Shop.eggsOf(k)) do
+				if type(e.species) ~= "table" or #e.species ~= e.n then
+					bad[#bad + 1] = k .. ":nb"
+				else
+					for _, sp in ipairs(e.species) do
+						if not Full.PETS[sp] or Full.PETS[sp].tier ~= e.tier then
+							bad[#bad + 1] = k .. ":" .. tostring(sp)
+						end
+					end
+				end
+			end
+		end
+		check("packs : une créature précise par œuf, de la bonne rareté " .. table.concat(bad, ","), #bad == 0)
+	end
 	check("achat sans œuf : pas de table d'œuf", Shop.eggContentText(Full, "CoinPack") == "" and Shop.eggContentText(Full, "Inconnu") == "")
-	check("vague 1 : points d'amélioration du joueur IGNORÉS (œuf acheté = rareté fixe)", has(Shop.eggContentText(Full, "EggR3", 30), Full.eggContentText(3, 0)) and not has(Shop.eggContentText(Full, "EggR3", 30), Full.eggContentText(3, 30)))
+	check("vague 1 : points d'amélioration du joueur IGNORÉS (œuf acheté = contenu identique quels que soient les points)", Shop.eggContentText(Full, "EggR3", 30) == Shop.eggContentText(Full, "EggR3", 0))
 	local cardsOk, cardBad = true, {}
 	for k in pairs(Data.ENTRIES) do
 		local c = Shop.card(Full, Info, newProfil(), k, false)

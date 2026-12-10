@@ -6030,10 +6030,15 @@ do
 				d.coins += c
 				bits[#bits + 1] = "🪙 " .. Config.fmt(c)
 			elseif g.kind == "egg" and type(g.tier) == "number" and Config.TIERS[g.tier] then
-				for _ = 1, math.max(1, math.floor(g.n or 1)) do
-					L16.storeEgg(s, g.tier)
+				for i = 1, math.max(1, math.floor(g.n or 1)) do
+					local sp = type(g.species) == "table" and g.species[i] or nil -- lot 18 : piste premium = créature précise (Season.exactEgg)
+					if type(sp) == "number" and Config.PETS[sp] and Config.PETS[sp].tier == g.tier then
+						L16.storeEgg(s, g.tier, nil, sp)
+					else
+						L16.storeEgg(s, g.tier)
+					end
 				end
-				bits[#bits + 1] = "🥚 " .. (g.n or 1) .. " x Œuf " .. Config.TIERS[g.tier].name
+				bits[#bits + 1] = "🥚 " .. (g.n or 1) .. " x Œuf " .. (type(g.label) == "string" and g.label or Config.TIERS[g.tier].name)
 			elseif g.kind == "token" and type(g.n) == "number" then
 				d.fightTokens = math.min(Config.CALENDAR.caps.tokens, d.fightTokens + g.n)
 				bits[#bits + 1] = "⚔️ " .. g.n .. " jeton(s) de combat"

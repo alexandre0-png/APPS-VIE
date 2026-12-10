@@ -954,7 +954,7 @@ local function grantText(list)
 		if g.kind == "coins" then
 			out[#out + 1] = "🪙 " .. g.minutes .. " min de revenus"
 		elseif g.kind == "egg" then
-			out[#out + 1] = "🥚 " .. ((g.n or 1) > 1 and (g.n .. " x ") or "") .. tostring(g.name)
+			out[#out + 1] = "🥚 " .. ((g.n or 1) > 1 and (g.n .. " x ") or "") .. tostring(type(g.label) == "string" and g.label or g.name) -- lot 18 : créature précise (piste premium)
 		elseif g.kind == "token" then
 			out[#out + 1] = "⚔️ " .. g.n .. " jeton(s)"
 		elseif g.kind == "scroll" then

@@ -7343,7 +7343,7 @@ do
 		end
 	end
 	table.sort(rnd)
-	check("PolicyService : les offres à hasard restantes sont marquées, aucun œuf (lot 18 : les 9 œufs sont garantis) (" .. table.concat(rnd, ", ") .. ")", table.concat(rnd, ",") == "BundleLegend,BundleRoyal,BundleRoyalNoPass,StarterPack") -- lot 18 étape 3 : plus aucune chance payante -- lot 9 : + 3 œufs Robux de rareté fixe ; lot 16 : catalogue ShopData (21 achats à hasard)
+	check("PolicyService : plus aucune offre à hasard (lot 18 : œufs garantis, packs au contenu exact) (" .. table.concat(rnd, ", ") .. ")", #rnd == 0) -- lot 18 étape 3 : plus aucune chance payante -- lot 9 : + 3 œufs Robux de rareté fixe ; lot 16 : catalogue ShopData (21 achats à hasard)
 	local inc = true
 	for i = 2, #Config.BASE_LEVELS2 do
 		if Config.BASE_LEVELS2[i].score <= Config.BASE_LEVELS2[i - 1].score or Config.BASE_LEVELS2[i].size < Config.BASE_LEVELS2[i - 1].size then
@@ -9801,7 +9801,7 @@ do
 		end
 	end
 	table.sort(names)
-	check7("Offres à hasard : exactement celles qui restent, aucun œuf (lot 18 : œufs garantis) (" .. table.concat(names, ", ") .. ")", table.concat(names, ",") == "D.BundleLegend,D.BundleRoyal,D.BundleRoyalNoPass,D.StarterPack") -- lot 18 étape 3
+	check7("Offres à hasard : aucune (lot 18 : contenu exact partout) (" .. table.concat(names, ", ") .. ")", #names == 0) -- lot 18 étape 3
 	local hidden, shown = true, true
 	for _, k in ipairs({ "StarterPack", "BundleLegend" }) do
 		hidden = hidden and (Config.PRODUCTS[k].random ~= true or (not Config.offerVisible(Config.PRODUCTS[k], true) and not Config.offerVisible(Config.PRODUCTS[k], nil) and Config.offerVisible(Config.PRODUCTS[k], false)))

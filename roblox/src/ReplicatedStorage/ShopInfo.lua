@@ -9,7 +9,7 @@ local NO_POWER = "ne donne aucune force en combat et ne protège pas du vol"
 local EGG_PLACE = "Il faut une place libre dans ta base ou ton sac : sinon l'achat est refusé AVANT paiement (« fais de la place »). Si une course survient après paiement, l'œuf va dans le coffre de débordement, rien n'est perdu."
 -- Lot 18 : `chance` = « Contenu » affiché sur la fiche : toujours EXACT (plus aucun hasard payant). Le nom du champ est gardé (compatibilité des fiches).
 local EXACT = "aucun hasard : contenu exact, affiché avant l'achat"
-local EGG_CHANCE = "oui : l'espèce, la taille et la mutation sont tirées au sort (table affichée avant l'achat) ; la rareté de l'œuf est FIXE et affichée" -- packs (remplacés au lot 18, étape 4)
+local PACK_EXACT = "aucun hasard : chaque œuf du pack contient la créature indiquée (taille Normale, sans mutation, niveau 1)"
 local EGG_EXACT = "aucun hasard : tu choisis la créature, tu reçois exactement celle-là (taille Normale, sans mutation, niveau 1)"
 
 local function egg(tier, name, detailHead, notDoText)
@@ -191,8 +191,8 @@ I.RemoteStealPack = {
 I.SeasonPremium = {
 	cat = "season", icon = "ui_trophee", title = "Passe de combat premium",
 	def = "Débloque la piste premium de la saison en cours : œufs, cosmétiques, un pet exclusif.",
-	detail = "Valable pour la saison en cours de 60 jours (thème tournant Feu, Glace, Foudre, Ombre, Nature, Ciel). Les paliers déjà atteints sont crédités une seule fois ; réclamation possible 7 jours après la fin. 30 paliers, XP gagnée en combat et en quêtes. Piste premium : œufs jusqu'à Mythique, une espèce Exclusif FIXE de la saison au palier 30, cosmétiques « Saison N » qui ne reviennent pas. La piste gratuite reste gratuite.",
-	notDo = "ne donne aucune force en combat et ne vend pas de niveaux de pets", chance = "non : tout le contenu de chaque palier est affiché ; seuls les pets sortant des œufs gagnés restent tirés au sort", limit = "achat unique par saison", also = { "packs" },
+	detail = "Valable pour la saison en cours de 60 jours (thème tournant Feu, Glace, Foudre, Ombre, Nature, Ciel). Les paliers déjà atteints sont crédités une seule fois ; réclamation possible 7 jours après la fin. 30 paliers, XP gagnée en combat et en quêtes. Piste premium : œufs jusqu'à Mythique, chacun avec une créature précise affichée sur son palier (taille Normale, sans mutation), une espèce Exclusif FIXE de la saison au palier 30, cosmétiques « Saison N » qui ne reviennent pas. La piste gratuite reste gratuite.",
+	notDo = "ne donne aucune force en combat et ne vend pas de niveaux de pets", chance = EXACT .. " (chaque palier premium montre la créature exacte de ses œufs)", limit = "achat unique par saison", also = { "packs" },
 }
 I.SeasonUpgradePlus = {
 	cat = "season", icon = "ui_trophee", title = "Passe de combat + (suite)",
@@ -210,27 +210,27 @@ I.SeasonPremiumPlus = {
 ---------------------------------------------------------------- Packs
 I.StarterPack = {
 	cat = "packs", icon = "r_cadeau", title = "Pack de départ",
-	def = "Une seule fois : 20 000 pièces, 3 œufs Rares et une potion de chance.",
-	detail = "Contient 20 000 pièces, 3 œufs Rares (espèce, taille, mutation tirées au sort, rareté fixe) et une Potion de chance (+25 points, 15 min). Achat unique, à vie.",
-	notDo = NO_POWER, chance = "oui : espèces, tailles et mutations des 3 œufs Rares (rareté fixe, affichée)", limit = "achat unique", also = { "eggs" },
+	def = "Une seule fois : 20 000 pièces, Chat, Chien et Renard garantis, 15 min de Double pièces.",
+	detail = "Contient 20 000 pièces, 3 œufs Rares GARANTIS (🐱 Chat, 🐶 Chien, 🦊 Renard : taille Normale, sans mutation, niveau 1) et 15 min de Double pièces (revenus x2). Achat unique, à vie. " .. EGG_PLACE,
+	notDo = NO_POWER, chance = PACK_EXACT, limit = "achat unique", also = { "eggs" },
 }
 I.BundleLegend = {
 	cat = "packs", icon = "r_coffre", title = "Pack Légende",
-	def = "1 œuf Ultra Rare, 3 œufs Légendaires et Double chance 60 minutes.",
-	detail = "Contient 1 Œuf Ultra Rare, 3 Œufs Légendaires et 60 min de Double chance (points d'amélioration x2, 70 points au total au plus). Raretés fixes et affichées ; espèces, tailles et mutations tirées au sort. Moins cher que les parties achetées séparément.",
-	notDo = NO_POWER, chance = EGG_CHANCE .. " (pour chaque œuf)", limit = "aucune limite", also = { "eggs", "luck" },
+	def = "Wyrm astral, Lion, Tigre et Licorne garantis, et 60 min de Double pièces.",
+	detail = "Contient 4 œufs GARANTIS : 🐉 Wyrm astral (Ultra Rare), 🦁 Lion, 🐯 Tigre et 🦄 Licorne (Légendaires), taille Normale, sans mutation, niveau 1 ; et 60 min de Double pièces (revenus x2). Moins cher que les parties achetées séparément. " .. EGG_PLACE,
+	notDo = NO_POWER, chance = PACK_EXACT, limit = "aucune limite", also = { "eggs", "luck" },
 }
 I.BundleRoyalNoPass = {
 	cat = "packs", icon = "r_coffre", title = "Coffre royal sans passe",
-	def = "Le Coffre royal pour qui a déjà le passe premium : 2 Ultra Rares, 3 Mythiques.",
-	detail = "Complément pour qui possède déjà le passe de combat premium : mêmes œufs que le Coffre royal (2 Œufs Ultra Rares, 3 Œufs Mythiques), sans repayer le passe (1 499 - 399 = 1 100). Caché et refusé sans le passe premium.",
-	notDo = NO_POWER, chance = EGG_CHANCE .. " (pour chaque œuf)", limit = "aucune limite", also = { "eggs", "season" },
+	def = "Pour qui a déjà le premium : Alien, Calmar stellaire, Dragon, T-Rex, Kraken.",
+	detail = "Complément pour qui possède déjà le passe de combat premium : mêmes œufs GARANTIS que le Coffre royal (👽 Alien, 🦑 Calmar stellaire, 🐲 Dragon, 🦖 T-Rex, 🐙 Kraken ; taille Normale, sans mutation), sans repayer le passe (1 499 - 399 = 1 100). Caché et refusé sans le passe premium. " .. EGG_PLACE,
+	notDo = NO_POWER, chance = PACK_EXACT, limit = "aucune limite", also = { "eggs", "season" },
 }
 I.BundleRoyal = {
 	cat = "packs", icon = "r_coffre", title = "Coffre royal",
-	def = "2 œufs Ultra Rares, 3 œufs Mythiques et le passe de combat premium.",
-	detail = "Contient 2 Œufs Ultra Rares, 3 Œufs Mythiques et le Passe de combat premium (paliers déjà atteints crédités). Pour qui a déjà le passe premium, ce coffre est remplacé par « Coffre royal sans passe ». Raretés fixes et affichées.",
-	notDo = NO_POWER, chance = EGG_CHANCE .. " (pour chaque œuf)", limit = "aucune limite", also = { "eggs", "season" },
+	def = "Alien, Calmar stellaire, Dragon, T-Rex, Kraken garantis et le passe premium.",
+	detail = "Contient 5 œufs GARANTIS : 👽 Alien et 🦑 Calmar stellaire (Ultra Rares), 🐲 Dragon, 🦖 T-Rex et 🐙 Kraken (Mythiques), taille Normale, sans mutation, niveau 1 ; et le Passe de combat premium (paliers déjà atteints crédités). Pour qui a déjà le passe premium, ce coffre est remplacé par « Coffre royal sans passe ». " .. EGG_PLACE,
+	notDo = NO_POWER, chance = PACK_EXACT, limit = "aucune limite", also = { "eggs", "season" },
 }
 
 ---------------------------------------------------------------- Cosmétiques

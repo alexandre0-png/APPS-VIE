@@ -63,10 +63,10 @@ D.ENTRIES = {
 	SeasonUpgradePlus = P(3736704000, 400, "season", { season = true }),
 	SeasonPremiumPlus = P(3736703689, 799, "season", { season = true }),
 	-- Packs
-	StarterPack = P(3734229313, 99, "packs", { random = true, once = true }),
-	BundleLegend = P(3736703706, 999, "packs", { random = true }),
-	BundleRoyalNoPass = P(3736704205, 1100, "packs", { random = true }),
-	BundleRoyal = P(3736703714, 1499, "packs", { random = true }),
+	StarterPack = P(3734229313, 99, "packs", { once = true }),
+	BundleLegend = P(3736703706, 999, "packs"),
+	BundleRoyalNoPass = P(3736704205, 1100, "packs"),
+	BundleRoyal = P(3736703714, 1499, "packs"),
 	-- Cosmétiques
 	EmoteVictory1 = P(3736703619, 39, "cosmetics", { once = true }),
 	EmoteVictory2 = P(3736703629, 39, "cosmetics", { once = true }),

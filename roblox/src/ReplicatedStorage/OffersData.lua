@@ -25,7 +25,7 @@ OffersData.LIST = {
 	{ id = "firstLegend", key = "DoubleLuck", kind = "product", when = "firstLegend", title = "Double pièces", text = "Tes revenus de pièces x2 pendant 30 min. Contenu exact, rien d'autre." },
 	{ id = "streak", key = "StreakRestore", kind = "product", when = "streakAtRisk", title = "Sauvetage de série", text = "Rétablis ta série de connexion. Il existe un moyen gratuit : les 3 quêtes du jour." },
 	{ id = "quota", key = "ArenaTickets", kind = "product", when = "towerQuotaExhausted", title = "Ticket d'arène", text = "5 combats de tour de plus aujourd'hui. Aucune force n'est vendue." },
-	{ id = "starter", key = "StarterPack", kind = "product", when = "starterDays", calm = true, title = "Pack de départ", text = "Une seule fois : 20 000 pièces, 3 œufs Rares et une Potion de pièces." },
+	{ id = "starter", key = "StarterPack", kind = "product", when = "starterDays", calm = true, title = "Pack de départ", text = "Une seule fois : 20 000 pièces, Chat, Chien et Renard garantis, 15 min de Double pièces." },
 }
 
 -- Offre d'œuf adaptée au palier : cherche l'achat dont eggTier == t (clé « EggR<t> » d'abord).

@@ -228,9 +228,49 @@ function Season.new(Config, SD)
 		end
 		local out = {}
 		for _, e in ipairs(entries) do
-			out[#out + 1] = resolveEntry(n, e)
+			local g = resolveEntry(n, e)
+			if track == "premium" and g.kind == "egg" then
+				S.exactEgg(g, n, t) -- lot 18 : la piste premium est PAYANTE : chaque œuf y contient une créature précise, affichée sur le palier
+			end
+			out[#out + 1] = g
 		end
 		return out
+	end
+
+	-- Lot 18 : créatures précises d'un œuf de la piste premium (déterministe : saison n, palier t ; aucune part de hasard).
+	-- g.species = indices d'espèce (un par œuf), g.label = « Rare : 🐱 Chat » (texte affiché sur le palier et à la réception).
+	function S.exactEgg(g, n, t)
+		local pool = {}
+		if type(Config.PETS) ~= "table" then
+			return g
+		end
+		local cand = type(Config.speciesPool) == "function" and Config.speciesPool(g.tier, nil) or nil
+		if type(cand) ~= "table" then
+			cand = {}
+			for i in ipairs(Config.PETS) do
+				cand[#cand + 1] = i
+			end
+		end
+		for _, i in ipairs(cand) do
+			local p = Config.PETS[i]
+			if type(p) == "table" and p.tier == g.tier and type(p.name) == "string" then
+				pool[#pool + 1] = i -- garde : jamais une espèce absente ou d'une autre rareté (configs de test partielles)
+			end
+		end
+		if #pool == 0 then
+			return g
+		end
+		local count = math.max(1, math.floor(tonumber(g.n) or 1))
+		local list, names = {}, {}
+		for i = 1, count do
+			local sp = pool[((n * 7 + t + i - 1) % #pool) + 1]
+			list[i] = sp
+			local p = Config.PETS[sp]
+			names[#names + 1] = (p.emoji or "") .. " " .. p.name
+		end
+		g.species = list
+		g.label = tostring(g.name) .. " : " .. table.concat(names, ", ") -- g.name reste le nom de la rareté (compatibilité)
+		return g
 	end
 
 	---------------------------------------------------------------- XP

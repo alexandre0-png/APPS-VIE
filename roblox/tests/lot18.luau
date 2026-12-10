@@ -430,6 +430,74 @@ return function(env)
 	end
 	check("Tapis privé (passe payant) : 30 œufs, tous de rareté FIXE Peu commun, quel que soit le tirage fourni", T.allTwo)
 	check("Tapis privé : la créature du jour (garantie) = premier choix de l'offre du jour de l'Œuf Peu commun", hooks.session(T.ps[1]) ~= nil and EC.trio(cfg, "EggR2", today(), nil)[1] ~= nil)
+	---------------------------------------------------------------- E. Coffres et packs au contenu exact (étape 4)
+	suite("Lot 18 E : packs et coffres au contenu EXACT (créatures précises), piste premium déterministe")
+	T.e = hooks.session(T.ps[2])
+	T.ed = T.e.data
+	for i = 1, cfg.SLOTS_MAX do
+		T.ed.slots[i] = false
+	end
+	T.ed.eggBag = {}
+	T.re1 = receipt(T.ps[2], "R18-E1", "BundleLegend")
+	T.gotAll = true
+	for _, sp in ipairs({ 18, 10, 11, 12 }) do
+		if not findEgg(T.ed, sp) then
+			T.gotAll = false
+		end
+	end
+	check("Pack Légende : 4 œufs posés avec EXACTEMENT Wyrm astral, Lion, Tigre, Licorne (slot.fx = espèce)" .. errs(), T.re1 == "granted" and T.gotAll)
+	for i = 1, cfg.SLOTS_MAX do
+		local sl = T.ed.slots[i]
+		if sl and sl.k == "e" then
+			sl.ends = 1700000000 + math.floor(RT.now) - 5
+		end
+	end
+	RT.step(3)
+	T.hatched = {}
+	for i = 1, cfg.SLOTS_MAX do
+		local sl = T.ed.slots[i]
+		if sl and sl.k == "p" and sl.s == 2 and sl.m == 1 then
+			T.hatched[sl.p] = true
+		end
+	end
+	check("Pack Légende : éclosion = les 4 créatures annoncées, taille Normale, sans mutation" .. errs(), T.hatched[18] and T.hatched[10] and T.hatched[11] and T.hatched[12])
+	for i = 1, cfg.SLOTS_MAX do
+		T.ed.slots[i] = false
+	end
+	T.ed.once.StarterPack = nil
+	T.re2 = receipt(T.ps[2], "R18-E2", "StarterPack")
+	check("Pack de départ : Chat, Chien, Renard garantis", T.re2 == "granted" and findEgg(T.ed, 4) ~= nil and findEgg(T.ed, 5) ~= nil and findEgg(T.ed, 6) ~= nil)
+	T.SeasonM = RT.require(Shared:FindFirstChild("Season"))
+	T.SD = RT.require(Shared:FindFirstChild("SeasonData"))
+	T.S1 = T.SeasonM.new(cfg, T.SD)
+	T.S2 = T.SeasonM.new(cfg, T.SD)
+	T.premOk, T.premEggs = true, 0
+	for n = 1, 3 do
+		for t = 1, T.SD.SEASON.tiers do
+			local a, b = T.S1.rewardFor(n, t, "premium") or {}, T.S2.rewardFor(n, t, "premium") or {}
+			for k, g in ipairs(a) do
+				if g.kind == "egg" then
+					T.premEggs = T.premEggs + 1
+					if type(g.species) ~= "table" or #g.species ~= (g.n or 1) or not b[k].species or b[k].species[1] ~= g.species[1] then
+						T.premOk = false
+					else
+						for _, sp in ipairs(g.species) do
+							if not cfg.PETS[sp] or cfg.PETS[sp].tier ~= g.tier or type(g.label) ~= "string" or not string.find(g.label, cfg.PETS[sp].name, 1, true) then
+								T.premOk = false
+							end
+						end
+					end
+				end
+			end
+			for _, g in ipairs(T.S1.rewardFor(n, t, "free") or {}) do
+				if g.kind == "egg" and g.species ~= nil then
+					T.premOk = false -- piste GRATUITE inchangée (œufs gagnés : éclosion habituelle)
+				end
+			end
+		end
+	end
+	check("Piste premium (payante) : chaque œuf a sa créature précise (" .. T.premEggs .. " œufs), même résultat à chaque calcul, nom affiché ; piste gratuite inchangée", T.premOk and T.premEggs > 0)
+	check("Serveur : la piste premium livre l'espèce annoncée (applyGrants transmet g.species à storeEgg)", string.find(T.main, "g.species[i]", 1, true) ~= nil)
 	for k = 1, 3 do
 		RT.removePlayer(T.ps[k])
 	end

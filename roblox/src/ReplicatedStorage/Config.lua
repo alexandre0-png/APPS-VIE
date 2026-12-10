@@ -593,7 +593,7 @@ end
 Config.PRODUCTS = {
 	InstantHatch = { id = 3734229329, robux = 49, name = "Éclosion instantanée", emoji = "⚡", desc = "Fait éclore tous tes œufs tout de suite." },
 	LuckPotion = { id = 3734229337, robux = 99, name = "Potion de pièces", emoji = "🧪", desc = "Revenus de pièces x2 pendant 15 min. Les durées s'ajoutent." },
-	StarterPack = { id = 3734229313, robux = 99, once = true, name = "Pack de départ", emoji = "🎁", desc = "Une seule fois : 20 000 pièces, 3 œufs Rares et une potion de chance." },
+	StarterPack = { id = 3734229313, robux = 99, once = true, name = "Pack de départ", emoji = "🎁", desc = "Une seule fois : 20 000 pièces, 3 œufs Rares garantis (🐱 Chat, 🐶 Chien, 🦊 Renard) et 15 min de Double pièces." },
 	ExclusiveEgg = { id = 3734229320, robux = 249, name = "Œuf Mythique", emoji = "🥚", eggTier = 6, desc = "Œuf Mythique GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu)." },
 	-- Lot 9 : œufs de rareté FIXE à très haut prix (décision de l'utilisateur). Achat refusé (NotProcessedYet, rien n'est débité) si la base est
 	-- pleine, si le compte est restreint (PolicyService) ou tant que la rareté n'a aucune espèce publiée (Config.tierLive) : l'offre reste alors masquée.
@@ -619,12 +619,12 @@ Config.PRODUCTS = {
 	LuckPotionMini = { name = "Potion express", emoji = "🧪", desc = "Tout de suite : le temps d'incubation restant de chacun de tes œufs est divisé par 2." },
 	DoubleLuck = { name = "Double pièces", emoji = "🪙", desc = "Revenus de pièces x2 pendant 30 min. Les durées s'ajoutent." },
 	ArenaTickets = { name = "Ticket d'arène", emoji = "🎫", desc = "5 combats de tour récompensés en plus, pour la journée UTC en cours. Aucune force n'est vendue." },
-	SeasonPremium = { name = "Passe de combat premium", emoji = "🏅", desc = "La piste premium de la saison en cours (paliers déjà atteints crédités une fois)." },
+	SeasonPremium = { name = "Passe de combat premium", emoji = "🏅", desc = "La piste premium de la saison en cours (paliers déjà atteints crédités une fois ; chaque œuf de la piste contient une créature précise, affichée sur son palier)." },
 	SeasonPremiumPlus = { name = "Passe de combat + 10 paliers", emoji = "🏅", desc = "Le passe premium de la saison et 10 paliers tout de suite." },
 	SeasonUpgradePlus = { name = "Passe de combat + (suite)", emoji = "🏅", desc = "Pour qui a déjà le premium de la saison : 10 paliers tout de suite." },
-	BundleLegend = { name = "Pack Légende", emoji = "🧰", desc = "1 œuf Ultra Rare, 3 œufs Légendaires et 60 min de Double chance." },
-	BundleRoyal = { name = "Coffre royal", emoji = "👑", desc = "2 œufs Ultra Rares, 3 œufs Mythiques et le passe de combat premium de la saison." },
-	BundleRoyalNoPass = { name = "Coffre royal sans passe", emoji = "👑", desc = "Pour qui a déjà le passe premium : 2 œufs Ultra Rares et 3 œufs Mythiques." },
+	BundleLegend = { name = "Pack Légende", emoji = "🧰", desc = "🐉 Wyrm astral (Ultra Rare), 🦁 Lion, 🐯 Tigre et 🦄 Licorne (Légendaires) garantis, et 60 min de Double pièces." },
+	BundleRoyal = { name = "Coffre royal", emoji = "👑", desc = "👽 Alien, 🦑 Calmar stellaire (Ultra Rares), 🐲 Dragon, 🦖 T-Rex, 🐙 Kraken (Mythiques) garantis et le passe de combat premium de la saison." },
+	BundleRoyalNoPass = { name = "Coffre royal sans passe", emoji = "👑", desc = "Pour qui a déjà le passe premium : 👽 Alien, 🦑 Calmar stellaire, 🐲 Dragon, 🦖 T-Rex et 🐙 Kraken garantis." },
 }
 for n = 1, 6 do
 	Config.PRODUCTS["EmoteVictory" .. n] = { name = "Pose de victoire " .. n, emoji = ({ "🎉", "✌️", "💃", "🏆", "⭐", "🔥" })[n], desc = "Une pose jouée par ton personnage après une victoire. Purement visuelle." }
@@ -2878,10 +2878,10 @@ do
 	S.SeasonPremium = P(3736703683, 399, "season", { season = true })
 	S.SeasonUpgradePlus = P(3736704000, 400, "season", { season = true })
 	S.SeasonPremiumPlus = P(3736703689, 799, "season", { season = true })
-	S.StarterPack = P(3734229313, 99, "packs", { random = true, once = true })
-	S.BundleLegend = P(3736703706, 999, "packs", { random = true })
-	S.BundleRoyalNoPass = P(3736704205, 1100, "packs", { random = true })
-	S.BundleRoyal = P(3736703714, 1499, "packs", { random = true })
+	S.StarterPack = P(3734229313, 99, "packs", { once = true })
+	S.BundleLegend = P(3736703706, 999, "packs")
+	S.BundleRoyalNoPass = P(3736704205, 1100, "packs")
+	S.BundleRoyal = P(3736703714, 1499, "packs")
 	for n, id in ipairs({ 3736703619, 3736703629, 3736703634, 3736703641, 3736703649, 3736703657 }) do
 		S["EmoteVictory" .. n] = P(id, 39, "cosmetics", { once = true })
 	end
@@ -2902,14 +2902,14 @@ end
 Config.TRANSPARENT = { coinPotionMul = 2, potionSeconds = 900, serverCoinMul = 1.5, luckyIncomeMul = 1.1, lucky2IncomeMul = 1.15, lucky2Hatch = 0.9, expressFactor = 0.5, privateBeltTier = 2 }
 -- Les 8 catégories de la boutique, ordre FIXE (= Shop.CATEGORIES, vérifié par les tests). L'onglet « season » est le passe de combat (Season.lua).
 Config.SHOP_CATEGORIES = {
-	{ key = "eggs", title = "Œufs", icon = "egg_r3" },
+	{ key = "eggs", title = "Créatures garanties", icon = "egg_r3" }, -- lot 18 : œufs au contenu choisi avant paiement
 	{ key = "luck", title = "Confort & boosts", icon = "r_boost_vitesse" }, -- lot 18 : plus aucune chance vendue
 	{ key = "coins", title = "Pièces", icon = "r_coins_m" },
-	{ key = "base", title = "Base & confort", icon = "ui_bouclier" },
+	{ key = "base", title = "Base & personnalisation", icon = "ui_bouclier" },
 	{ key = "combat", title = "Combat & vol", icon = "ui_epee" },
 	{ key = "season", title = "Passe de combat", icon = "ui_trophee" },
 	{ key = "packs", title = "Packs", icon = "r_coffre" },
-	{ key = "cosmetics", title = "Cosmétiques", icon = "r_cosmetique_traine" },
+	{ key = "cosmetics", title = "Apparences", icon = "r_cosmetique_traine" },
 }
 -- Effets du lot 16 appliqués par le serveur (le moteur reste maître des minuteurs). Double chance : x2 puis 70 points au plus (Shop.DOUBLE_LUCK_CAP).
 Config.LOT16 = {

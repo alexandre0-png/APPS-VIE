@@ -943,7 +943,7 @@ end
 Config.PRODUCTS = {
 	InstantHatch = { id = 3734229329, robux = 49, name = "Éclosion instantanée", emoji = "⚡", desc = "Fait éclore tous tes œufs tout de suite." },
 	LuckPotion = { id = 3734229337, robux = 99, name = "Potion de pièces", emoji = "🧪", desc = "Revenus de pièces x2 pendant 15 min. Les durées s'ajoutent." },
-	StarterPack = { id = 3734229313, robux = 99, once = true, name = "Pack de départ", emoji = "🎁", desc = "Une seule fois : 20 000 pièces, 3 œufs Rares et une potion de chance." },
+	StarterPack = { id = 3734229313, robux = 99, once = true, name = "Pack de départ", emoji = "🎁", desc = "Une seule fois : 20 000 pièces, 3 œufs Rares garantis (🐱 Chat, 🐶 Chien, 🦊 Renard) et 15 min de Double pièces." },
 	ExclusiveEgg = { id = 3734229320, robux = 249, name = "Œuf Mythique", emoji = "🥚", eggTier = 6, desc = "Œuf Mythique GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu)." },
 	-- Lot 9 : œufs de rareté FIXE à très haut prix (décision de l'utilisateur). Achat refusé (NotProcessedYet, rien n'est débité) si la base est
 	-- pleine, si le compte est restreint (PolicyService) ou tant que la rareté n'a aucune espèce publiée (Config.tierLive) : l'offre reste alors masquée.
@@ -969,12 +969,12 @@ Config.PRODUCTS = {
 	LuckPotionMini = { name = "Potion express", emoji = "🧪", desc = "Tout de suite : le temps d'incubation restant de chacun de tes œufs est divisé par 2." },
 	DoubleLuck = { name = "Double pièces", emoji = "🪙", desc = "Revenus de pièces x2 pendant 30 min. Les durées s'ajoutent." },
 	ArenaTickets = { name = "Ticket d'arène", emoji = "🎫", desc = "5 combats de tour récompensés en plus, pour la journée UTC en cours. Aucune force n'est vendue." },
-	SeasonPremium = { name = "Passe de combat premium", emoji = "🏅", desc = "La piste premium de la saison en cours (paliers déjà atteints crédités une fois)." },
+	SeasonPremium = { name = "Passe de combat premium", emoji = "🏅", desc = "La piste premium de la saison en cours (paliers déjà atteints crédités une fois ; chaque œuf de la piste contient une créature précise, affichée sur son palier)." },
 	SeasonPremiumPlus = { name = "Passe de combat + 10 paliers", emoji = "🏅", desc = "Le passe premium de la saison et 10 paliers tout de suite." },
 	SeasonUpgradePlus = { name = "Passe de combat + (suite)", emoji = "🏅", desc = "Pour qui a déjà le premium de la saison : 10 paliers tout de suite." },
-	BundleLegend = { name = "Pack Légende", emoji = "🧰", desc = "1 œuf Ultra Rare, 3 œufs Légendaires et 60 min de Double chance." },
-	BundleRoyal = { name = "Coffre royal", emoji = "👑", desc = "2 œufs Ultra Rares, 3 œufs Mythiques et le passe de combat premium de la saison." },
-	BundleRoyalNoPass = { name = "Coffre royal sans passe", emoji = "👑", desc = "Pour qui a déjà le passe premium : 2 œufs Ultra Rares et 3 œufs Mythiques." },
+	BundleLegend = { name = "Pack Légende", emoji = "🧰", desc = "🐉 Wyrm astral (Ultra Rare), 🦁 Lion, 🐯 Tigre et 🦄 Licorne (Légendaires) garantis, et 60 min de Double pièces." },
+	BundleRoyal = { name = "Coffre royal", emoji = "👑", desc = "👽 Alien, 🦑 Calmar stellaire (Ultra Rares), 🐲 Dragon, 🦖 T-Rex, 🐙 Kraken (Mythiques) garantis et le passe de combat premium de la saison." },
+	BundleRoyalNoPass = { name = "Coffre royal sans passe", emoji = "👑", desc = "Pour qui a déjà le passe premium : 👽 Alien, 🦑 Calmar stellaire, 🐲 Dragon, 🦖 T-Rex et 🐙 Kraken garantis." },
 }
 for n = 1, 6 do
 	Config.PRODUCTS["EmoteVictory" .. n] = { name = "Pose de victoire " .. n, emoji = ({ "🎉", "✌️", "💃", "🏆", "⭐", "🔥" })[n], desc = "Une pose jouée par ton personnage après une victoire. Purement visuelle." }
@@ -3228,10 +3228,10 @@ do
 	S.SeasonPremium = P(3736703683, 399, "season", { season = true })
 	S.SeasonUpgradePlus = P(3736704000, 400, "season", { season = true })
 	S.SeasonPremiumPlus = P(3736703689, 799, "season", { season = true })
-	S.StarterPack = P(3734229313, 99, "packs", { random = true, once = true })
-	S.BundleLegend = P(3736703706, 999, "packs", { random = true })
-	S.BundleRoyalNoPass = P(3736704205, 1100, "packs", { random = true })
-	S.BundleRoyal = P(3736703714, 1499, "packs", { random = true })
+	S.StarterPack = P(3734229313, 99, "packs", { once = true })
+	S.BundleLegend = P(3736703706, 999, "packs")
+	S.BundleRoyalNoPass = P(3736704205, 1100, "packs")
+	S.BundleRoyal = P(3736703714, 1499, "packs")
 	for n, id in ipairs({ 3736703619, 3736703629, 3736703634, 3736703641, 3736703649, 3736703657 }) do
 		S["EmoteVictory" .. n] = P(id, 39, "cosmetics", { once = true })
 	end
@@ -3252,14 +3252,14 @@ end
 Config.TRANSPARENT = { coinPotionMul = 2, potionSeconds = 900, serverCoinMul = 1.5, luckyIncomeMul = 1.1, lucky2IncomeMul = 1.15, lucky2Hatch = 0.9, expressFactor = 0.5, privateBeltTier = 2 }
 -- Les 8 catégories de la boutique, ordre FIXE (= Shop.CATEGORIES, vérifié par les tests). L'onglet « season » est le passe de combat (Season.lua).
 Config.SHOP_CATEGORIES = {
-	{ key = "eggs", title = "Œufs", icon = "egg_r3" },
+	{ key = "eggs", title = "Créatures garanties", icon = "egg_r3" }, -- lot 18 : œufs au contenu choisi avant paiement
 	{ key = "luck", title = "Confort & boosts", icon = "r_boost_vitesse" }, -- lot 18 : plus aucune chance vendue
 	{ key = "coins", title = "Pièces", icon = "r_coins_m" },
-	{ key = "base", title = "Base & confort", icon = "ui_bouclier" },
+	{ key = "base", title = "Base & personnalisation", icon = "ui_bouclier" },
 	{ key = "combat", title = "Combat & vol", icon = "ui_epee" },
 	{ key = "season", title = "Passe de combat", icon = "ui_trophee" },
 	{ key = "packs", title = "Packs", icon = "r_coffre" },
-	{ key = "cosmetics", title = "Cosmétiques", icon = "r_cosmetique_traine" },
+	{ key = "cosmetics", title = "Apparences", icon = "r_cosmetique_traine" },
 }
 -- Effets du lot 16 appliqués par le serveur (le moteur reste maître des minuteurs). Double chance : x2 puis 70 points au plus (Shop.DOUBLE_LUCK_CAP).
 Config.LOT16 = {
@@ -13624,7 +13624,7 @@ local NO_POWER = "ne donne aucune force en combat et ne protège pas du vol"
 local EGG_PLACE = "Il faut une place libre dans ta base ou ton sac : sinon l'achat est refusé AVANT paiement (« fais de la place »). Si une course survient après paiement, l'œuf va dans le coffre de débordement, rien n'est perdu."
 -- Lot 18 : `chance` = « Contenu » affiché sur la fiche : toujours EXACT (plus aucun hasard payant). Le nom du champ est gardé (compatibilité des fiches).
 local EXACT = "aucun hasard : contenu exact, affiché avant l'achat"
-local EGG_CHANCE = "oui : l'espèce, la taille et la mutation sont tirées au sort (table affichée avant l'achat) ; la rareté de l'œuf est FIXE et affichée" -- packs (remplacés au lot 18, étape 4)
+local PACK_EXACT = "aucun hasard : chaque œuf du pack contient la créature indiquée (taille Normale, sans mutation, niveau 1)"
 local EGG_EXACT = "aucun hasard : tu choisis la créature, tu reçois exactement celle-là (taille Normale, sans mutation, niveau 1)"
 
 local function egg(tier, name, detailHead, notDoText)
@@ -13806,8 +13806,8 @@ I.RemoteStealPack = {
 I.SeasonPremium = {
 	cat = "season", icon = "ui_trophee", title = "Passe de combat premium",
 	def = "Débloque la piste premium de la saison en cours : œufs, cosmétiques, un pet exclusif.",
-	detail = "Valable pour la saison en cours de 60 jours (thème tournant Feu, Glace, Foudre, Ombre, Nature, Ciel). Les paliers déjà atteints sont crédités une seule fois ; réclamation possible 7 jours après la fin. 30 paliers, XP gagnée en combat et en quêtes. Piste premium : œufs jusqu'à Mythique, une espèce Exclusif FIXE de la saison au palier 30, cosmétiques « Saison N » qui ne reviennent pas. La piste gratuite reste gratuite.",
-	notDo = "ne donne aucune force en combat et ne vend pas de niveaux de pets", chance = "non : tout le contenu de chaque palier est affiché ; seuls les pets sortant des œufs gagnés restent tirés au sort", limit = "achat unique par saison", also = { "packs" },
+	detail = "Valable pour la saison en cours de 60 jours (thème tournant Feu, Glace, Foudre, Ombre, Nature, Ciel). Les paliers déjà atteints sont crédités une seule fois ; réclamation possible 7 jours après la fin. 30 paliers, XP gagnée en combat et en quêtes. Piste premium : œufs jusqu'à Mythique, chacun avec une créature précise affichée sur son palier (taille Normale, sans mutation), une espèce Exclusif FIXE de la saison au palier 30, cosmétiques « Saison N » qui ne reviennent pas. La piste gratuite reste gratuite.",
+	notDo = "ne donne aucune force en combat et ne vend pas de niveaux de pets", chance = EXACT .. " (chaque palier premium montre la créature exacte de ses œufs)", limit = "achat unique par saison", also = { "packs" },
 }
 I.SeasonUpgradePlus = {
 	cat = "season", icon = "ui_trophee", title = "Passe de combat + (suite)",
@@ -13825,27 +13825,27 @@ I.SeasonPremiumPlus = {
 ---------------------------------------------------------------- Packs
 I.StarterPack = {
 	cat = "packs", icon = "r_cadeau", title = "Pack de départ",
-	def = "Une seule fois : 20 000 pièces, 3 œufs Rares et une potion de chance.",
-	detail = "Contient 20 000 pièces, 3 œufs Rares (espèce, taille, mutation tirées au sort, rareté fixe) et une Potion de chance (+25 points, 15 min). Achat unique, à vie.",
-	notDo = NO_POWER, chance = "oui : espèces, tailles et mutations des 3 œufs Rares (rareté fixe, affichée)", limit = "achat unique", also = { "eggs" },
+	def = "Une seule fois : 20 000 pièces, Chat, Chien et Renard garantis, 15 min de Double pièces.",
+	detail = "Contient 20 000 pièces, 3 œufs Rares GARANTIS (🐱 Chat, 🐶 Chien, 🦊 Renard : taille Normale, sans mutation, niveau 1) et 15 min de Double pièces (revenus x2). Achat unique, à vie. " .. EGG_PLACE,
+	notDo = NO_POWER, chance = PACK_EXACT, limit = "achat unique", also = { "eggs" },
 }
 I.BundleLegend = {
 	cat = "packs", icon = "r_coffre", title = "Pack Légende",
-	def = "1 œuf Ultra Rare, 3 œufs Légendaires et Double chance 60 minutes.",
-	detail = "Contient 1 Œuf Ultra Rare, 3 Œufs Légendaires et 60 min de Double chance (points d'amélioration x2, 70 points au total au plus). Raretés fixes et affichées ; espèces, tailles et mutations tirées au sort. Moins cher que les parties achetées séparément.",
-	notDo = NO_POWER, chance = EGG_CHANCE .. " (pour chaque œuf)", limit = "aucune limite", also = { "eggs", "luck" },
+	def = "Wyrm astral, Lion, Tigre et Licorne garantis, et 60 min de Double pièces.",
+	detail = "Contient 4 œufs GARANTIS : 🐉 Wyrm astral (Ultra Rare), 🦁 Lion, 🐯 Tigre et 🦄 Licorne (Légendaires), taille Normale, sans mutation, niveau 1 ; et 60 min de Double pièces (revenus x2). Moins cher que les parties achetées séparément. " .. EGG_PLACE,
+	notDo = NO_POWER, chance = PACK_EXACT, limit = "aucune limite", also = { "eggs", "luck" },
 }
 I.BundleRoyalNoPass = {
 	cat = "packs", icon = "r_coffre", title = "Coffre royal sans passe",
-	def = "Le Coffre royal pour qui a déjà le passe premium : 2 Ultra Rares, 3 Mythiques.",
-	detail = "Complément pour qui possède déjà le passe de combat premium : mêmes œufs que le Coffre royal (2 Œufs Ultra Rares, 3 Œufs Mythiques), sans repayer le passe (1 499 - 399 = 1 100). Caché et refusé sans le passe premium.",
-	notDo = NO_POWER, chance = EGG_CHANCE .. " (pour chaque œuf)", limit = "aucune limite", also = { "eggs", "season" },
+	def = "Pour qui a déjà le premium : Alien, Calmar stellaire, Dragon, T-Rex, Kraken.",
+	detail = "Complément pour qui possède déjà le passe de combat premium : mêmes œufs GARANTIS que le Coffre royal (👽 Alien, 🦑 Calmar stellaire, 🐲 Dragon, 🦖 T-Rex, 🐙 Kraken ; taille Normale, sans mutation), sans repayer le passe (1 499 - 399 = 1 100). Caché et refusé sans le passe premium. " .. EGG_PLACE,
+	notDo = NO_POWER, chance = PACK_EXACT, limit = "aucune limite", also = { "eggs", "season" },
 }
 I.BundleRoyal = {
 	cat = "packs", icon = "r_coffre", title = "Coffre royal",
-	def = "2 œufs Ultra Rares, 3 œufs Mythiques et le passe de combat premium.",
-	detail = "Contient 2 Œufs Ultra Rares, 3 Œufs Mythiques et le Passe de combat premium (paliers déjà atteints crédités). Pour qui a déjà le passe premium, ce coffre est remplacé par « Coffre royal sans passe ». Raretés fixes et affichées.",
-	notDo = NO_POWER, chance = EGG_CHANCE .. " (pour chaque œuf)", limit = "aucune limite", also = { "eggs", "season" },
+	def = "Alien, Calmar stellaire, Dragon, T-Rex, Kraken garantis et le passe premium.",
+	detail = "Contient 5 œufs GARANTIS : 👽 Alien et 🦑 Calmar stellaire (Ultra Rares), 🐲 Dragon, 🦖 T-Rex et 🐙 Kraken (Mythiques), taille Normale, sans mutation, niveau 1 ; et le Passe de combat premium (paliers déjà atteints crédités). Pour qui a déjà le passe premium, ce coffre est remplacé par « Coffre royal sans passe ». " .. EGG_PLACE,
+	notDo = NO_POWER, chance = PACK_EXACT, limit = "aucune limite", also = { "eggs", "season" },
 }
 
 ---------------------------------------------------------------- Cosmétiques
@@ -13924,10 +13924,10 @@ D.ENTRIES = {
 	SeasonUpgradePlus = P(3736704000, 400, "season", { season = true }),
 	SeasonPremiumPlus = P(3736703689, 799, "season", { season = true }),
 	-- Packs
-	StarterPack = P(3734229313, 99, "packs", { random = true, once = true }),
-	BundleLegend = P(3736703706, 999, "packs", { random = true }),
-	BundleRoyalNoPass = P(3736704205, 1100, "packs", { random = true }),
-	BundleRoyal = P(3736703714, 1499, "packs", { random = true }),
+	StarterPack = P(3734229313, 99, "packs", { once = true }),
+	BundleLegend = P(3736703706, 999, "packs"),
+	BundleRoyalNoPass = P(3736704205, 1100, "packs"),
+	BundleRoyal = P(3736703714, 1499, "packs"),
 	-- Cosmétiques
 	EmoteVictory1 = P(3736703619, 39, "cosmetics", { once = true }),
 	EmoteVictory2 = P(3736703629, 39, "cosmetics", { once = true }),
@@ -13972,14 +13972,14 @@ Shop.MSG_ROOM = "Fais de la place : ta base et ton sac d'œufs sont pleins."
 Shop.DOUBLE_LUCK_CAP = 70 -- points de chance (puissance) : seule garde conservée de H.2
 
 Shop.CATEGORIES = {
-	{ key = "eggs", title = "Œufs", icon = "egg_r3" },
+	{ key = "eggs", title = "Créatures garanties", icon = "egg_r3" }, -- lot 18 : œufs au contenu choisi avant paiement
 	{ key = "luck", title = "Confort & boosts", icon = "r_boost_vitesse" }, -- lot 18 : plus aucune chance vendue
 	{ key = "coins", title = "Pièces", icon = "r_coins_m" },
-	{ key = "base", title = "Base & confort", icon = "ui_bouclier" },
+	{ key = "base", title = "Base & personnalisation", icon = "ui_bouclier" },
 	{ key = "combat", title = "Combat & vol", icon = "ui_epee" },
 	{ key = "season", title = "Passe de combat", icon = "ui_trophee" },
 	{ key = "packs", title = "Packs", icon = "r_coffre" },
-	{ key = "cosmetics", title = "Cosmétiques", icon = "r_cosmetique_traine" },
+	{ key = "cosmetics", title = "Apparences", icon = "r_cosmetique_traine" },
 }
 local CAT_INDEX = {}
 for i, c in ipairs(Shop.CATEGORIES) do
@@ -14012,10 +14012,11 @@ local function eggs(list)
 	return list
 end
 Shop.EFFECTS = {
-	StarterPack = { coins = 20000, eggs = eggs({ { 3, 3 } }), coinBoost = 900, onceMark = true },
-	BundleLegend = { eggs = eggs({ { 7, 1 }, { 5, 3 } }), coinBoost = 3600 },
-	BundleRoyal = { eggs = eggs({ { 7, 2 }, { 6, 3 } }), premium = true },
-	BundleRoyalNoPass = { eggs = eggs({ { 7, 2 }, { 6, 3 } }), needsPremium = true },
+	-- lot 18 : contenu EXACT : { tier, n, { espèces } } = n œufs de cette rareté, chacun avec la créature indiquée (indices Config.PETS, taille Normal, sans mutation)
+	StarterPack = { coins = 20000, eggs = eggs({ { 3, 3, { 4, 5, 6 } } }), coinBoost = 900, onceMark = true },
+	BundleLegend = { eggs = eggs({ { 7, 1, { 18 } }, { 5, 3, { 10, 11, 12 } } }), coinBoost = 3600 },
+	BundleRoyal = { eggs = eggs({ { 7, 2, { 16, 17 } }, { 6, 3, { 13, 14, 15 } } }), premium = true },
+	BundleRoyalNoPass = { eggs = eggs({ { 7, 2, { 16, 17 } }, { 6, 3, { 13, 14, 15 } } }), needsPremium = true },
 	SeasonPremium = { premium = true },
 	SeasonUpgradePlus = { plus = true, needsPremium = true },
 	SeasonPremiumPlus = { premium = true, plus = true },
@@ -14296,25 +14297,7 @@ local function placeEgg(profil, config, tier)
 	return "overflow"
 end
 
----------------------------------------------------------------- Probabilités affichées
-local function pctText(x)
-	local r = math.floor(x * 10 + 0.5) / 10
-	if r % 1 == 0 then
-		return tostring(math.floor(r))
-	end
-	return (string.format("%.1f", r):gsub("%.", ","))
-end
-local function weightsText(list, none)
-	local total = 0
-	for _, x in ipairs(list) do
-		total = total + x.weight
-	end
-	local out = {}
-	for _, x in ipairs(list) do
-		out[#out + 1] = string.format("%s %s %%", x.name == "" and none or x.name, pctText(x.weight / total * 100))
-	end
-	return table.concat(out, ", ")
-end
+---------------------------------------------------------------- Contenu affiché (lot 18 : aucune probabilité payante)
 local function speciesCount(config, tier, open)
 	if type(config.speciesPool) == "function" then
 		return #config.speciesPool(tier, open) -- A5 : espèces tirables maintenant (fenêtres d'événement / de saison)
@@ -14328,31 +14311,34 @@ local function speciesCount(config, tier, open)
 	return n
 end
 
--- Texte de probabilités d'un achat qui contient des œufs (sinon ""). Rareté FIXE affichée, table de contenu (Config.eggContentText avec les points d'amélioration
--- du joueur, `upPoints`, 5 par défaut), espèces, tailles et mutations. Les lignes sont séparées par « \n ». open (A5) : fenêtres ouvertes (profil.open).
+-- Texte de CONTENU EXACT d'un achat qui contient des œufs (sinon ""). Lot 18 : un pack liste ses créatures précises ; un palier d'œuf dit que la créature
+-- est choisie avant le paiement (nombre de créatures disponibles). Taille Normal, sans mutation, niveau 1. Lignes séparées par « \n ».
+-- upPoints est ignoré (signature conservée) ; open (A5) : fenêtres ouvertes (profil.open).
 function Shop.eggContentText(config, key, upPoints, open)
 	local list = Shop.eggsOf(key)
 	if #list == 0 then
 		return ""
 	end
-	local up = 0 -- vague 1 (A2-B3) : un œuf ACHETÉ a une rareté fixe, sans amélioration (Main : champ fx) ; upPoints est ignoré (signature conservée)
 	local lines = {}
 	for _, e in ipairs(list) do
 		local t = config.TIERS[e.tier]
 		if t then
 			local head = e.n > 1 and string.format("%d x Œuf %s", e.n, t.name) or ("Œuf " .. t.name)
-			lines[#lines + 1] = string.format("%s, rareté fixe %s", head, t.name)
-			lines[#lines + 1] = "Contenu : " .. config.eggContentText(e.tier, up)
-			do -- lot 16 : l'espèce Exclusif « de l'événement » arrive au lot 11 ; d'ici là elle est tirée au sort dans la rareté, comme les autres (fiche honnête)
-				local n = speciesCount(config, e.tier, open)
-				if n > 0 then
-					lines[#lines + 1] = string.format("%d espèce%s possible%s, chacune %s %% (espèce tirée au sort dans la rareté).", n, n > 1 and "s" or "", n > 1 and "s" or "", pctText(100 / n))
+			if type(e.species) == "table" and #e.species > 0 then
+				local names = {}
+				for _, sp in ipairs(e.species) do
+					local p = config.PETS[sp]
+					names[#names + 1] = p and ((p.emoji or "") .. " " .. p.name) or "?"
 				end
+				lines[#lines + 1] = string.format("%s, rareté fixe %s : %s", head, t.name, table.concat(names, ", "))
+			else
+				local n = speciesCount(config, e.tier, open)
+				lines[#lines + 1] = string.format("%s garanti, rareté fixe %s", head, t.name)
+				lines[#lines + 1] = string.format("Créature : tu la choisis avant de payer (%d créature%s disponible%s dans cette rareté).", n, n > 1 and "s" or "", n > 1 and "s" or "")
 			end
 		end
 	end
-	lines[#lines + 1] = "Tailles : " .. weightsText(config.SIZES, "Normal") .. "."
-	lines[#lines + 1] = "Mutations : " .. weightsText(config.MUTS, "Aucune") .. "."
+	lines[#lines + 1] = "Taille Normal, sans mutation, niveau 1 : contenu exact, aucune part de hasard."
 	return table.concat(lines, "\n")
 end
 
@@ -14379,7 +14365,7 @@ function Shop.card(config, info, profil, key, restricted)
 	return {
 		key = key, title = i.title, def = i.def, detail = i.detail, notDo = i.notDo, chance = i.chance, limit = i.limit, icon = i.icon,
 		price = Shop.priceFor(profil, offre) or offre.price, state = st, owned = st == "owned", label = st == "owned" and Shop.OWNED_LABEL or nil,
-		odds = offre.random and Shop.eggContentText(config, key, nil, type(profil) == "table" and profil.open or nil) or "", seeAlso = also,
+		odds = Shop.eggContentText(config, key, nil, type(profil) == "table" and profil.open or nil), seeAlso = also, -- lot 18 : contenu exact, jamais une probabilité
 	}
 end
 
@@ -14480,12 +14466,13 @@ function Shop.grant(profil, key, receiptId, config)
 
 	if fx.eggs then
 		local placed = { slot = 0, bag = 0, overflow = 0 }
-		delta.eggs = {}
+		delta.eggs, delta.species = {}, {}
 		for _, e in ipairs(fx.eggs) do
-			for _ = 1, e[2] do
+			for i = 1, e[2] do
 				local where = placeEgg(profil, config, e[1])
 				placed[where] = placed[where] + 1
 				delta.eggs[#delta.eggs + 1] = e[1]
+				delta.species[#delta.eggs] = type(e[3]) == "table" and e[3][i] or false -- lot 18 : créature précise d'un pack (false : choisie avant paiement)
 			end
 		end
 		delta.placed = placed
@@ -14788,9 +14775,49 @@ function Season.new(Config, SD)
 		end
 		local out = {}
 		for _, e in ipairs(entries) do
-			out[#out + 1] = resolveEntry(n, e)
+			local g = resolveEntry(n, e)
+			if track == "premium" and g.kind == "egg" then
+				S.exactEgg(g, n, t) -- lot 18 : la piste premium est PAYANTE : chaque œuf y contient une créature précise, affichée sur le palier
+			end
+			out[#out + 1] = g
 		end
 		return out
+	end
+
+	-- Lot 18 : créatures précises d'un œuf de la piste premium (déterministe : saison n, palier t ; aucune part de hasard).
+	-- g.species = indices d'espèce (un par œuf), g.label = « Rare : 🐱 Chat » (texte affiché sur le palier et à la réception).
+	function S.exactEgg(g, n, t)
+		local pool = {}
+		if type(Config.PETS) ~= "table" then
+			return g
+		end
+		local cand = type(Config.speciesPool) == "function" and Config.speciesPool(g.tier, nil) or nil
+		if type(cand) ~= "table" then
+			cand = {}
+			for i in ipairs(Config.PETS) do
+				cand[#cand + 1] = i
+			end
+		end
+		for _, i in ipairs(cand) do
+			local p = Config.PETS[i]
+			if type(p) == "table" and p.tier == g.tier and type(p.name) == "string" then
+				pool[#pool + 1] = i -- garde : jamais une espèce absente ou d'une autre rareté (configs de test partielles)
+			end
+		end
+		if #pool == 0 then
+			return g
+		end
+		local count = math.max(1, math.floor(tonumber(g.n) or 1))
+		local list, names = {}, {}
+		for i = 1, count do
+			local sp = pool[((n * 7 + t + i - 1) % #pool) + 1]
+			list[i] = sp
+			local p = Config.PETS[sp]
+			names[#names + 1] = (p.emoji or "") .. " " .. p.name
+		end
+		g.species = list
+		g.label = tostring(g.name) .. " : " .. table.concat(names, ", ") -- g.name reste le nom de la rareté (compatibilité)
+		return g
 	end
 
 	---------------------------------------------------------------- XP
@@ -15451,7 +15478,7 @@ OffersData.LIST = {
 	{ id = "firstLegend", key = "DoubleLuck", kind = "product", when = "firstLegend", title = "Double pièces", text = "Tes revenus de pièces x2 pendant 30 min. Contenu exact, rien d'autre." },
 	{ id = "streak", key = "StreakRestore", kind = "product", when = "streakAtRisk", title = "Sauvetage de série", text = "Rétablis ta série de connexion. Il existe un moyen gratuit : les 3 quêtes du jour." },
 	{ id = "quota", key = "ArenaTickets", kind = "product", when = "towerQuotaExhausted", title = "Ticket d'arène", text = "5 combats de tour de plus aujourd'hui. Aucune force n'est vendue." },
-	{ id = "starter", key = "StarterPack", kind = "product", when = "starterDays", calm = true, title = "Pack de départ", text = "Une seule fois : 20 000 pièces, 3 œufs Rares et une Potion de pièces." },
+	{ id = "starter", key = "StarterPack", kind = "product", when = "starterDays", calm = true, title = "Pack de départ", text = "Une seule fois : 20 000 pièces, Chat, Chien et Renard garantis, 15 min de Double pièces." },
 }
 
 -- Offre d'œuf adaptée au palier : cherche l'achat dont eggTier == t (clé « EggR<t> » d'abord).
@@ -28286,10 +28313,15 @@ do
 				d.coins += c
 				bits[#bits + 1] = "🪙 " .. Config.fmt(c)
 			elseif g.kind == "egg" and type(g.tier) == "number" and Config.TIERS[g.tier] then
-				for _ = 1, math.max(1, math.floor(g.n or 1)) do
-					L16.storeEgg(s, g.tier)
+				for i = 1, math.max(1, math.floor(g.n or 1)) do
+					local sp = type(g.species) == "table" and g.species[i] or nil -- lot 18 : piste premium = créature précise (Season.exactEgg)
+					if type(sp) == "number" and Config.PETS[sp] and Config.PETS[sp].tier == g.tier then
+						L16.storeEgg(s, g.tier, nil, sp)
+					else
+						L16.storeEgg(s, g.tier)
+					end
 				end
-				bits[#bits + 1] = "🥚 " .. (g.n or 1) .. " x Œuf " .. Config.TIERS[g.tier].name
+				bits[#bits + 1] = "🥚 " .. (g.n or 1) .. " x Œuf " .. (type(g.label) == "string" and g.label or Config.TIERS[g.tier].name)
 			elseif g.kind == "token" and type(g.n) == "number" then
 				d.fightTokens = math.min(Config.CALENDAR.caps.tokens, d.fightTokens + g.n)
 				bits[#bits + 1] = "⚔️ " .. g.n .. " jeton(s) de combat"
@@ -40536,7 +40568,7 @@ local function grantText(list)
 		if g.kind == "coins" then
 			out[#out + 1] = "🪙 " .. g.minutes .. " min de revenus"
 		elseif g.kind == "egg" then
-			out[#out + 1] = "🥚 " .. ((g.n or 1) > 1 and (g.n .. " x ") or "") .. tostring(g.name)
+			out[#out + 1] = "🥚 " .. ((g.n or 1) > 1 and (g.n .. " x ") or "") .. tostring(type(g.label) == "string" and g.label or g.name) -- lot 18 : créature précise (piste premium)
 		elseif g.kind == "token" then
 			out[#out + 1] = "⚔️ " .. g.n .. " jeton(s)"
 		elseif g.kind == "scroll" then

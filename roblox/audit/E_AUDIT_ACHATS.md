@@ -110,3 +110,11 @@ décorations de base, effets d'éclosion, cadres de bestiaire.
   réécrit sans « chance ».
 - **StreakRestore** : la récompense de série est exacte (pièces, œuf de rareté fixe) ; l'œuf éclot comme un œuf gagné (gratuit). Gardé.
 - **InstantHatch** : n'achète que du temps. Gardé.
+- **Packs (étape 4)** : contenu exact. Pack de départ = 🐱 Chat, 🐶 Chien, 🦊 Renard (Rares) + 20 000 pièces + 15 min de Double pièces ;
+  Pack Légende = 🐉 Wyrm astral (Ultra Rare) + 🦁 Lion, 🐯 Tigre, 🦄 Licorne (Légendaires) + 60 min de Double pièces ; Coffre royal (avec ou sans
+  passe) = 👽 Alien, 🦑 Calmar stellaire (Ultra Rares) + 🐲 Dragon, 🦖 T-Rex, 🐙 Kraken (Mythiques) (+ passe premium). Taille Normale, sans
+  mutation, niveau 1. Aucun cosmétique ajouté aux packs : voir §5 (rien d'achetable n'existe encore).
+- **Piste premium du passe de combat** (achat indirect) : chaque œuf de la piste premium contient une créature précise, calculée sans hasard
+  (saison, palier) et affichée sur le palier avant l'achat. La piste gratuite est inchangée (œufs gagnés).
+- **Catégories de la boutique** : « Créatures garanties », « Confort & boosts », « Pièces », « Base & personnalisation », « Combat & vol »,
+  « Passe de combat », « Packs », « Apparences » (clés internes inchangées : aucune sauvegarde touchée). Les passes restent rangés par usage.
