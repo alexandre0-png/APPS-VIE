@@ -51,6 +51,7 @@ def extras(sp, hc, hs, zb, bl, bw, bh, k, wing_y=0.0):
         if ex == "mane":
             for i in range(6):
                 t = i * 6.283 / 6; ell("Criniere", a if a != c else darken(c), k, (hc[0] + math.cos(t) * hs * .8, hc[1] + hs * .55, hc[2] + math.sin(t) * hs * .8), (hs * .5, hs * .45, hs * .5))
+        elif ex == "horn" and sp.name in ("Minotaure", "Wendigo"): pass
         elif ex == "horn": CN("Corne", "F2E6C0" if sp.name not in ("Bélier ardent", "Renne", "Renne étoilé") else a, (hc[0], hc[1] - hs * .55, hc[2] + hs * 1.05), hs * .22, .004, hs * 1.7, None, v=6, rot=(-.25, 0, 0))
         elif ex in ("wings", "wings2"):
             if sp.plan == "bird" and ex == "wings": continue
@@ -66,6 +67,33 @@ def extras(sp, hc, hs, zb, bl, bw, bh, k, wing_y=0.0):
                 ell("Tete", c, k, (sx * bw * 1.8, hc[1] - hs * .3, hc[2] - hs * .3), (hs * .85, hs * 1.0, hs * .8)); eyes((sx * bw * 1.8, hc[1] - hs * .3, hc[2] - hs * .3), hs * .85, hs, hs * .8, "FFC020", .2)
         elif ex == "segments" and sp.plan == "quad":
             for i in range(4): ell("Queue", c, k, ((i - 1.5) * .12, bl * 1.15, zb + .15 + (i % 2) * .08), (.06, .22, .06), rot=(0, 0, (i - 1.5) * .35))
+    special(sp, hc, hs, zb, bl, bw, bh, k)
+def special(sp, hc, hs, zb, bl, bw, bh, k):
+    n, c, a = sp.name, sp.c, sp.a; bone = "F2E6C0"
+    if n == "Minotaure":
+        for sx in (-1, 1):
+            CN("Corne", bone, (hc[0] + sx * hs * .95, hc[1], hc[2] + hs * .7), hs * .3, .006, hs * 1.5, None, v=6, rot=(0, sx * 1.1, 0)); CN("Corne", bone, (hc[0] + sx * hs * 1.65, hc[1], hc[2] + hs * 1.25), hs * .18, .004, hs * 1.0, None, v=6, rot=(0, sx * .3, 0))
+        torus("Anillo", "C0C0C8", (hc[0], hc[1] - hs * 1.0, hc[2] - hs * .5), hs * .22, hs * .05, rot=(1.57, 0, 0)); ell("Hocico", lighten(c, .3), k, (0, hc[1] - hs * .8, hc[2] - hs * .35), (hs * .5, hs * .45, hs * .4))
+    elif n == "Wendigo":
+        for sx in (-1, 1):
+            for j, (dx, dz, ln) in enumerate([(.5, .8, 1.5), (1.1, 1.5, 1.2), (1.5, 2.1, 1.0)]): CN("Cuerno", bone, (hc[0] + sx * hs * dx, hc[1], hc[2] + hs * dz), hs * .13, .004, hs * ln, None, v=5, rot=(0, sx * (.5 + j * .2), 0))
+        ell("Craneo", "E0E0D0", None, (0, hc[1] - hs * .35, hc[2] + hs * .05), (hs * .8, hs * .7, hs * .85))
+    elif n == "Faucheur":
+        ell("Capucha", "2A2A38", k, (hc[0], hc[1] + hs * .15, hc[2] + hs * .1), (hs * 1.25, hs * 1.2, hs * 1.2)); ell("Cara", "0A0A10", None, (hc[0], hc[1] - hs * .6, hc[2] - hs * .05), (hs * .8, hs * .5, hs * .75))
+        seg((bw * 1.9, -.15, .0), (bw * 1.9, -.15, 1.25), .05, .04, "5A3A24", None, "Mango"); CN("Hoja", "C8D0D8", (bw * 1.9, -.4, 1.28), .1, .004, .5, None, v=4, rot=(0, 1.57, 1.57))
+    elif n == "Cerbère":
+        for i in range(4): CN("Lueur", "FF6A1A", (0, -bl * .3 + i * .22, zb + bh * 1.0), bw * .3, .004, bh * 1.2, None, v=5)
+    elif n == "Manticore":
+        ty = bl * .95 + bw * .45 * 2.2 * 4
+        ell("Cola", a, k, (0, ty + .06, zb), (bw * .5, bw * .5, bw * .5)); CN("Aguijon", "E0E0D0", (0, ty + .22, zb + .1), bw * .3, .004, bw * 1.2, None, v=5, rot=(-1.9, 0, 0))
+    elif n == "Sphinx":
+        for sx in (-1, 1): ell("Tocado", a, k, (sx * hs * .95, hc[1] + hs * .3, hc[2] - hs * .5), (hs * .35, hs * .5, hs * 1.1)); ell("Tocado", "E8C040", None, (sx * hs * .98, hc[1] + hs * .3, hc[2] + hs * .25), (hs * .3, hs * .52, hs * .12))
+    elif n == "Dragon squelette":
+        for i in range(4): torus("Costillas", "E8E0C8", (0, bl * (-.5 + i * .4), zb), bw * 1.05, bw * .06, rot=(1.57, 0, 0))
+    elif n == "Basilic":
+        for i in range(5): CN("Corona", "FFD23F", (hc[0] + (i - 2) * hs * .3, hc[1] - hs * .1, hc[2] + hs * 1.0), hs * .15, .004, hs * (1.0 + .3 * (i % 2 == 0)), None, v=5)
+    elif n == "Kelpie":
+        for sx in (-1, 1): ell("Aleta", "8FE8E0", None, (sx * bw * .95, bl * .2, zb - bh * .2), (.03, .16, .14), rot=(0, 0, sx * .3))
 def finish_pet(sp, H):
     if sp.glow and sp.plan not in ("squid",):
         for sx in (-1, 1): ell("Lueur", sp.a, None, (sx * .12, 0, .5), (.05, .05, .05))
@@ -78,7 +106,7 @@ def quad(sp, legh=.32, bl=.5, bw=.26, bh=.26, hs=.17, snout=.12, tl="bush", rept
     seg((0, -bl * .5, zb + bh * .1), (0, hy + hs * .5, hz - hs * .1), bw * 1.1, hs * 1.5, c, k, "Cuello")
     ell("Tete", c, k, hc, (hs, hs * 1.1, hs * .95), rot=(.15, 0, 0))
     if snout: ell("Museau", belly if not rept else c, k, (0, hy - hs * .85, hz - hs * .28), (hs * .52, snout, hs * .42), rot=(.15, 0, 0)); ell("Nez", "1A1A1E", None, (0, hy - hs * .85 - snout * .95, hz - hs * .22), (hs * .2, hs * .14, hs * .14))
-    eyes(hc, hs, hs * 1.1, hs * .95, "E0A020" if sp.name in ("Loup gris", "Chat", "Panthère d'ombre") else "1A1A1E", .2, spread=.52, up=.28, fwd=.74)
+    eyes(hc, hs, hs * 1.1, hs * .95, "FF3030" if sp.name in ("Fenrir", "Cerbère", "Dragon squelette") else "E0A020" if sp.name in ("Loup gris", "Chat", "Panthère d'ombre") else "1A1A1E", .2, spread=.52, up=.28, fwd=.74)
     if sp.ears != "none": ears(sp, hc, hs, hs * 1.1, hs * .95, sp.ears, c if sp.ears != "point" or a == c else c, k)
     for sx in (-1, 1):
         for y, fr in ((-bl * .58, 1), (bl * .7, 0)): leg(sx * bw * .68, y, (0, 0, zb - bh * .3), darken(c, .7), k, w=bw * .55, foot=("Pata" if rept else "Sabot"), fh=foot or darken(c, .6), foot_len=bw * .5)
@@ -89,7 +117,7 @@ def biped(sp, k=None, tw=.3, th=.4, hs=.19, arm=.35, legl=.32, tail_=False, big_
     c, a, k = sp.c, sp.a, k or sp.tex; z0 = legl
     ell("Corps", c, k, (0, 0, z0 + th * .55), (tw, tw * .8, th * .6)); ell("Ventre", lighten(c, .45) if a == c else a, k, (0, -tw * .3, z0 + th * .45), (tw * .7, tw * .6, th * .45))
     hc = (0, -.02, z0 + th * 1.1 + hs * .5); ell("Tete", c, k, hc, (hs, hs, hs * .95)); seg((0, 0, z0 + th), (0, 0, hc[2] - hs * .4), tw * .7, hs * 1.2, c, k, "Cuello")
-    eyes(hc, hs, hs, hs, "FFD23F" if sp.glow else "1A1A1E", .2, spread=.45, up=.2, fwd=.8)
+    eyes(hc, hs, hs, hs, "FF3030" if sp.name in ("Wendigo", "Minotaure") else "FFD23F" if sp.glow else "1A1A1E", .2, spread=.45, up=.2, fwd=.8)
     if sp.ears != "none": ears(sp, hc, hs, hs, hs, sp.ears, c, k)
     for sx in (-1, 1):
         seg((sx * tw * .9, 0, z0 + th * .95), (sx * tw * 1.3, -.1, z0 + th * .4), tw * .5, tw * .4, darken(c, .85), k, "Brazo"); ell("Mano", darken(c, .7), k, (sx * tw * 1.3, -.12, z0 + th * .33), (tw * .25, tw * .25, tw * .25))
