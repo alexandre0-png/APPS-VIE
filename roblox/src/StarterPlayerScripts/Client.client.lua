@@ -86,6 +86,9 @@ local L15 = { RNpc = Remotes:WaitForChild("Npc"), offer = nil, model = nil, toke
 L15.Shop = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Shop"))
 L15.ShopInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ShopInfo"))
 L15.season, L15.recap, L15.shopOffer = nil, nil, nil
+-- Lot 18 : œufs GARANTIS (EggChoice, pur) : le joueur choisit sa créature, le serveur valide (eggSelect) puis ouvre l'invite Roblox.
+L15.EggChoice = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggChoice"))
+L15.BattleData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Battle"))
 local fmt = Config.fmt
 
 local COL = L10.UiStyle.palette(Color3) -- graphismes 6 : palette commune (ReplicatedStorage/UiStyle, contraste texte / fond >= 4,5:1 vérifié par test)
@@ -826,6 +829,8 @@ function L15.renderRobux()
 		local c = Shop.card(Config, L15.ShopInfo, L15.shopProfile(), panel.card, restricted)
 		if not c or c.state == "hidden" then
 			panel.card = nil
+		elseif L15.EggChoice.tierOf(c.key) then
+			return L15.renderEggChoice(c) -- lot 18 : œuf garanti : écran de choix de la créature
 		else
 			local key = c.key
 			addRow({ icon = "◀", title = "Retour : " .. (Shop.categoryTitle(panel.cat) or "Boutique"), desc = "", btn = "Retour", btnColor = COL.panel, btnText = COL.text, onClick = function()
@@ -886,6 +891,62 @@ function L15.renderRobux()
 		end })
 	end
 	addNote("🎲 = contient du hasard : les probabilités sont sur la fiche, avant l'achat. Aucun achat ne donne de force en combat ni de protection contre le vol.")
+end
+L15.EGG_PLACE_NOTE = "Rangé dans ta base, sinon ton sac d'œufs, sinon le coffre de débordement : jamais perdu."
+-- Lot 18 : écran de choix d'un œuf GARANTI. Deux modes : « B » trois créatures du jour (par défaut), « A » liste complète de la rareté.
+-- Un toucher sélectionne une fiche (visible), « Confirmer » envoie { mode, key, speciesIdx } ; le serveur revalide puis ouvre l'invite Roblox (prix affiché).
+function L15.renderEggChoice(c)
+	local E = L15.EggChoice
+	local key = c.key
+	local l = type(state.l16) == "table" and state.l16 or {}
+	local day = type(l.eggDay) == "number" and l.eggDay or (os.time() // 86400)
+	panel.eggMode = (panel.eggMode == "A" or panel.eggMode == "B") and panel.eggMode or "B"
+	local list = panel.eggMode == "B" and E.trio(Config, key, day, l.open) or E.listA(Config, key, l.open)
+	if panel.eggKey ~= key then
+		panel.eggKey, panel.eggPick = key, nil
+	end
+	local inList = false
+	for _, sp in ipairs(list) do
+		if sp == panel.eggPick then
+			inList = true
+		end
+	end
+	if not inList then
+		panel.eggPick = nil
+	end
+	addRow({ icon = "◀", title = "Retour : " .. (L15.Shop.categoryTitle(panel.cat) or "Boutique"), desc = "", btn = "Retour", btnColor = COL.panel, btnText = COL.text, onClick = function()
+		panel.card, panel.eggPick = nil, nil
+		render()
+	end })
+	addNote("🥚 " .. c.title .. " · " .. c.price .. " R$ · Œuf GARANTI : tu choisis la créature, tu reçois exactement celle-là.")
+	addRow({ icon = "⭐", title = "Trois créatures du jour", desc = "Trois fiches, renouvelées chaque jour à minuit UTC.", btn = panel.eggMode == "B" and "Affiché" or "Voir", btnColor = panel.eggMode == "B" and COL.yellow or COL.panel, btnText = panel.eggMode == "B" and COL.dark or COL.text, onClick = function()
+		panel.eggMode, panel.eggPick = "B", nil
+		render()
+	end })
+	addRow({ icon = "📋", title = "Liste complète", desc = "Toutes les créatures de cette rareté.", btn = panel.eggMode == "A" and "Affiché" or "Voir", btnColor = panel.eggMode == "A" and COL.yellow or COL.panel, btnText = panel.eggMode == "A" and COL.dark or COL.text, onClick = function()
+		panel.eggMode, panel.eggPick = "A", nil
+		render()
+	end })
+	for _, sp in ipairs(list) do
+		local card = E.card(Config, sp, L15.BattleData)
+		if card then
+			local picked = panel.eggPick == sp
+			addRow({ icon = card.emoji, iconColor = Config.TIERS[card.tier] and Config.TIERS[card.tier].color or nil, title = card.name .. " · " .. card.tierName, desc = E.statsText(card), btn = picked and "✅ Choisie" or "Choisir", btnColor = picked and COL.green or COL.panel, btnText = picked and COL.dark or COL.text, titleColor = picked and COL.yellow or nil, onClick = function()
+				panel.eggPick = sp
+				render()
+			end })
+		end
+	end
+	if panel.eggPick then
+		addNote("✅ " .. E.receiveText(Config, panel.eggPick))
+		addRow({ icon = "🛒", title = "Confirmer l'achat", desc = c.price .. " R$, confirmé ensuite par Roblox.", btn = "Confirmer · " .. c.price .. " R$", btnColor = COL.green, onClick = function()
+			RAction:FireServer("eggSelect", { mode = panel.eggMode, key = key, speciesIdx = panel.eggPick }) -- le serveur valide le choix AVANT l'invite Roblox
+		end })
+	else
+		addNote("👆 Touche « Choisir » sur une créature pour voir exactement ce que tu reçois.")
+	end
+	addNote("📋 Taille Normale, sans mutation, niveau 1 : la force en combat vient du niveau gagné en jouant. " .. L15.EGG_PLACE_NOTE)
+	addNote("🚫 Ce que l'achat ne fait pas : " .. c.notDo .. ".")
 end
 local function grantText(list)
 	local out = {}
@@ -2611,6 +2672,8 @@ RKiosk.OnClientEvent:Connect(function(p)
 			end
 			render()
 		end
+	elseif p.panel == "eggChoice" and type(p.key) == "string" then
+		L15.openCard(p.key) -- lot 18 : achat d'un œuf garanti sans créature choisie : ouvre l'écran de choix
 	elseif p.panel == "season" then
 		L15.season, L15.recap = type(p.view) == "table" and p.view or nil, type(p.recap) == "table" and p.recap or nil
 		if panel and panel.name == "shop" and panel.tab == "pass" then

@@ -21,15 +21,15 @@ end
 
 D.ENTRIES = {
 	-- Œufs
-	EggR2 = P(3736703563, 15, "eggs", { random = true, eggTier = 2 }),
-	EggR3 = P(3736703571, 25, "eggs", { random = true, eggTier = 3 }),
-	EggR4 = P(3736703588, 49, "eggs", { random = true, eggTier = 4 }),
-	EggR5 = P(3736703667, 99, "eggs", { random = true, eggTier = 5 }),
-	ExclusiveEgg = P(3734229320, 249, "eggs", { random = true, eggTier = 6 }),
-	EggR7 = P(3736703695, 799, "eggs", { random = true, eggTier = 7 }),
-	EggSecret = P(3736452048, 1499, "eggs", { random = true, eggTier = 8 }),
-	EggExclusive = P(3736452061, 3499, "eggs", { random = true, eggTier = 9 }),
-	EggDivine = P(3736452072, 6999, "eggs", { random = true, eggTier = 10 }),
+	EggR2 = P(3736703563, 15, "eggs", { eggTier = 2, guaranteed = true }),
+	EggR3 = P(3736703571, 25, "eggs", { eggTier = 3, guaranteed = true }),
+	EggR4 = P(3736703588, 49, "eggs", { eggTier = 4, guaranteed = true }),
+	EggR5 = P(3736703667, 99, "eggs", { eggTier = 5, guaranteed = true }),
+	ExclusiveEgg = P(3734229320, 249, "eggs", { eggTier = 6, guaranteed = true }),
+	EggR7 = P(3736703695, 799, "eggs", { eggTier = 7, guaranteed = true }),
+	EggSecret = P(3736452048, 1499, "eggs", { eggTier = 8, guaranteed = true }),
+	EggExclusive = P(3736452061, 3499, "eggs", { eggTier = 9, guaranteed = true }),
+	EggDivine = P(3736452072, 6999, "eggs", { eggTier = 10, guaranteed = true }),
 	-- Chance & boosts
 	LuckPotionMini = P(3736703579, 29, "luck", { random = true }),
 	LuckPotion = P(3734229337, 99, "luck", { random = true }),
@@ -84,7 +84,7 @@ function D.merge(config, info)
 		local bag = e.kind == "pass" and config.PASSES or config.PRODUCTS
 		local def = bag[key] or {}
 		bag[key] = def
-		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier" }) do
+		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed" }) do
 			def[f] = e[f]
 		end
 		if info and info[key] then

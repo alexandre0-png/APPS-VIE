@@ -88,7 +88,7 @@ function Shop.eggsOf(key)
 	local out = {}
 	if fx and fx.eggs then
 		for _, e in ipairs(fx.eggs) do
-			out[#out + 1] = { tier = e[1], n = e[2] }
+			out[#out + 1] = { tier = e[1], n = e[2], species = e[3] } -- lot 18 : species = créatures PRÉCISES d'un pack (indices d'espèce), absent pour un palier d'œuf
 		end
 	end
 	return out

@@ -242,7 +242,7 @@ local leavingSave = {} -- userId -> true tant que la sauvegarde de départ de ce
 local pendingSaves, saveLater = {}, nil -- profils à sauvegarder en arrière-plan (voir saveLater)
 local beltBuy -- définie avec le tapis roulant central (section dédiée) ; déclarée ici car le gestionnaire de prompts l'utilise
 -- lot 9b : Calendar (règles pures du calendrier de 30 jours) et Cal (fonctions du bloc « Lot 9b » plus bas) logent dans Lot7 : AUCUNE variable locale de plus (limite de 200 atteinte)
-local Lot7 = { Calendar = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Calendar")), Odds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Odds")), Cal = {}, luckUntil = 0, luckBy = nil, compPaid = 0, L16 = {} } -- lot 7 : Corbeau, tapis privé, bonus serveur, PolicyService (fonctions ajoutées dans le bloc « Lot 7 » plus bas)
+local Lot7 = { Calendar = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Calendar")), Odds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Odds")), Cal = {}, luckUntil = 0, luckBy = nil, compPaid = 0, L16 = {}, L18 = {} } -- lot 7 : Corbeau, tapis privé, bonus serveur, PolicyService (fonctions ajoutées dans le bloc « Lot 7 » plus bas)
 Lot7.Evolution, Lot7.REvo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Evolution")), newRemote("Evo") -- idée 2 : évolution des pets (règles pures) ; Evo = serveur -> client (aperçu, résultat)
 -- Lot 10 : 42 icônes d'interface (Config.ICONS = IDs de DÉCAL). Chargées une fois en arrière-plan (InsertService:LoadAsset sous pcall, une seule tentative par
 -- icône), URL d'image (Decal.Texture) publiée en attribut du dossier ReplicatedStorage.Icons ; échec = attribut absent, le client garde l'emoji de repli.
@@ -913,7 +913,7 @@ local function returnEgg(e)
 		if vs then
 			local i = freeSlot(vs)
 			if i then
-				vs.data.slots[i] = { k = "e", t = e.t, ends = os.time() + e.rem, shield = os.time() + shieldTime(vs), rv = e.rv, rvAt = e.rvAt, og = e.og } -- vitrine : l'origine suit l'œuf
+				vs.data.slots[i] = { k = "e", t = e.t, ends = os.time() + e.rem, shield = os.time() + shieldTime(vs), rv = e.rv, rvAt = e.rvAt, og = e.og, fx = e.fx } -- vitrine : l'origine suit l'œuf ; lot 18 : la créature garantie aussi
 				refreshPad(vs, i)
 				notify(vs.player, "🥚 Ton œuf t'a été rendu !")
 				sync(vs)
@@ -1205,9 +1205,15 @@ function hatch(s, i, quiet)
 		return
 	end
 	local eggT = Config.debugForceTier(RunService:IsStudio()) or sl.t -- A9 : Config.Debug.forceHatch, Studio seulement (nil en production)
-	local fixedEgg = sl.fx == true -- vague 1 : œuf acheté à rareté fixe : ni amélioration, ni pitié
+	local fixedEgg = sl.fx ~= nil -- vague 1 : œuf acheté à rareté fixe : ni amélioration, ni pitié ; lot 18 : fx = indice d'espèce GARANTIE
 	local guaranteed = not fixedEgg and Config.PITY_ENABLED and eggT <= Config.UPGRADE.maxEggTier and d.pity >= Config.PITY_EVERY - 1
-	local p, upPoints, alienBoost, open = rollPet(s, eggT, guaranteed, fixedEgg)
+	local p, upPoints, alienBoost, open
+	local gsp = type(sl.fx) == "number" and Config.PETS[sl.fx] and sl.fx or nil
+	if gsp then -- lot 18 : œuf garanti : la créature choisie avant paiement, taille Normale, sans mutation (AUCUN tirage)
+		p, upPoints, alienBoost, open = Lot7.L18.fixedPet(gsp), 0, false, nil
+	else
+		p, upPoints, alienBoost, open = rollPet(s, eggT, guaranteed, fixedEgg)
+	end
 	local oneIn = Reveal.oneIn(Config, Rules, eggT, upPoints, alienBoost, p.p, p.s, p.m, guaranteed, open)
 	if p.tier > eggT then
 		d.pity = 0
@@ -1645,7 +1651,7 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		vs.data.slots[i] = false
 		refreshPad(vs, i)
 		Builder.flyEgg(sl.t, pad.Position + Vector3.new(0, 2, 0), player.UserId)
-		s.carry[#s.carry + 1] = { t = sl.t, rem = math.max(0, sl.ends - os.time()), from = vp.UserId, rv = sl.rv, rvAt = sl.rvAt, og = sl.og } -- rv/rvAt suivent l'œuf (lot 7b) ; og aussi (vitrine : un œuf payé volé reste payé)
+		s.carry[#s.carry + 1] = { t = sl.t, rem = math.max(0, sl.ends - os.time()), from = vp.UserId, rv = sl.rv, rvAt = sl.rvAt, og = sl.og, fx = sl.fx } -- lot 18 : fx (créature garantie) ; rv/rvAt suivent l'œuf (lot 7b) ; og aussi (vitrine : un œuf payé volé reste payé)
 		s.data.stolen += 1
 		qp(s, "steal", 1)
 		qp(s, "pvp", 1)
@@ -2477,7 +2483,7 @@ local function fastTick(dt)
 					end
 				else
 					local e = table.remove(s.carry, 1)
-					d.slots[i] = { k = "e", t = e.t, ends = os.time() + e.rem, shield = os.time() + shieldTime(s), rv = (e.rv == true or (e.belt == true and e.paid == 0)) or nil, rvAt = e.rvAt, og = e.og } -- vitrine : origine figée portée par l'œuf ; lot 7b : un œuf gratuit (bienvenue) ou volé par corbeau reste non indemnisable
+					d.slots[i] = { k = "e", t = e.t, ends = os.time() + e.rem, shield = os.time() + shieldTime(s), rv = (e.rv == true or (e.belt == true and e.paid == 0)) or nil, rvAt = e.rvAt, og = e.og, fx = e.fx } -- lot 18 : fx (créature garantie) suit l'œuf ; vitrine : origine figée portée par l'œuf ; lot 7b : un œuf gratuit (bienvenue) ou volé par corbeau reste non indemnisable
 					refreshPad(s, i)
 					Builder.burst(s.plot.pads[i].part.Position + Vector3.new(0, 2, 0), Config.TIERS[e.t].color, 12, false)
 					rebuildCarry(s)
@@ -4423,13 +4429,20 @@ do
 	-- og = origine figée des œufs posés (vitrine) : "g" gagné en jouant, "r" payé ; absent = inconnu (sac d'œufs, coffre de débordement : jamais compté).
 	function L15.mkEgg(s, og, fixed)
 		return function(tier)
-			local fx = fixed == true
+			local fx = (fixed == true or type(fixed) == "number") and fixed or false -- lot 18 : nombre = indice d'espèce garantie
 			if fixed == "take" then -- vague 1 : œuf sorti du sac ou du coffre : il garde sa rareté fixe s'il venait d'un achat (compteur d.fixEgg)
 				local k = tostring(tier)
 				local n = s.data.fixEgg[k]
 				if type(n) == "number" and n > 0 then
 					s.data.fixEgg[k] = n > 1 and n - 1 or nil
 					fx = true
+					local list = s.data.fixSp[k] -- lot 18 : créature garantie rangée hors base (premier arrivé, premier sorti)
+					if type(list) == "table" and #list > 0 then
+						fx = table.remove(list, 1)
+						if #list == 0 then
+							s.data.fixSp[k] = nil
+						end
+					end
 				end
 			end
 			return { k = "e", t = tier, ends = os.time() + hatchTime(s, tier), shield = os.time() + shieldTime(s), og = og, fx = fx or nil }
@@ -5347,7 +5360,7 @@ do
 			rvv.icDay, rvv.ic = Raven.rollDaily(rvv.icDay, rvv.ic, now) -- indemnités reçues aujourd'hui (jour UTC)
 			local comp = Raven.indemnity(Config, f.tier, f.ref.rv == true, rvv.ic) -- 0 si l'œuf est non indemnisable ; plafonné par jour et par victime (lot 7b)
 			-- 1. données (opérations de table seulement : rien ne peut échouer à mi-chemin)
-			s.data.slots[ti] = { k = "e", t = f.tier, ends = now + rem, shield = now + shieldTime(s), rv = true, rvAt = now, og = f.ref.og } -- temps restant conservé, bouclier d'œuf normal ; marqué : plus jamais indemnisé, pas de revol avant 20 min
+			s.data.slots[ti] = { k = "e", t = f.tier, ends = now + rem, shield = now + shieldTime(s), rv = true, rvAt = now, og = f.ref.og, fx = f.ref.fx } -- lot 18 : fx suit l'œuf ; temps restant conservé, bouclier d'œuf normal ; marqué : plus jamais indemnisé, pas de revol avant 20 min
 			vs.data.slots[f.slot] = false
 			vs.data.coins += comp
 			rvv.ic += comp
@@ -5949,18 +5962,25 @@ do
 				first = i
 			end
 		end
-		local where = L15.storeEggs(s, { tier }, og, fixed == true)
+		local isFixed = fixed == true or type(fixed) == "number" -- lot 18 : nombre = indice d'espèce garantie
+		local function keepFixed()
+			local k = tostring(tier)
+			s.data.fixEgg[k] = (s.data.fixEgg[k] or 0) + 1
+			if type(fixed) == "number" then
+				s.data.fixSp[k] = s.data.fixSp[k] or {}
+				table.insert(s.data.fixSp[k], fixed)
+			end
+		end
+		local where = L15.storeEggs(s, { tier }, og, isFixed and fixed or nil)
 		if where then
-			if where[1] == "bag" and fixed == true then
-				local k = tostring(tier)
-				s.data.fixEgg[k] = (s.data.fixEgg[k] or 0) + 1
+			if where[1] == "bag" and isFixed then
+				keepFixed()
 			end
 			return where[1], where[1] == "slot" and first or nil
 		end
 		Shop.overflowAdd(s.data, tier, 1)
-		if fixed == true then
-			local k = tostring(tier)
-			s.data.fixEgg[k] = (s.data.fixEgg[k] or 0) + 1
+		if isFixed then
+			keepFixed()
 		end
 		return "overflow"
 	end
@@ -6177,6 +6197,15 @@ do
 		if not ok then
 			return notify(s.player, msg, "refuse")
 		end
+		if not isPass and Lot7.L18.EggChoice.tierOf(key) and not Lot7.L18.EggChoice.freshPending(s.data.eggSel, key, os.time()) then
+			-- lot 18 : un œuf garanti ne s'achète qu'après le choix EXPLICITE de la créature (eggSelect) : jamais d'invite sans contenu connu
+			K8.remote:FireClient(s.player, { panel = "eggChoice", key = key })
+			return notify(s.player, "🥚 Choisis d'abord ta créature : tu sauras exactement ce que tu reçois avant de payer.", "refuse")
+		end
+		L16.prompt(s, key, def, isPass)
+	end
+	-- Invite d'achat Roblox (après toutes les vérifications serveur). Erreur de l'invite : message, rien n'est débité.
+	function L16.prompt(s, key, def, isPass)
 		tele.event(s.player, "funnel", "prompt", s.funnel)
 		local player = s.player
 		local okP, errP = pcall(function()
@@ -6190,6 +6219,62 @@ do
 			warn("[Shop] invite d'achat impossible pour « " .. key .. " » (id " .. tostring(def.id) .. ") : " .. tostring(errP))
 			notify(player, "🛒 L'achat n'a pas pu s'ouvrir. Rien n'est débité : réessaie dans un instant.", "refuse")
 		end
+	end
+
+	---------------------------------------------------------------- Lot 18 : œufs GARANTIS (système A : créature choisie dans la liste de la rareté ;
+	-- système B : trois créatures du jour au choix). Le client n'envoie que { mode, key|tier, speciesIdx } ; le serveur valide (EggChoice.validate : espèce
+	-- de la rareté du palier, dans l'offre B du jour pour le mode B), garde la sélection EN ATTENTE par palier (d.eggSel, sauvegardée AVANT l'invite),
+	-- puis ouvre l'invite. ProcessReceipt livre exactement cette espèce (L16.grant) : jamais de rollPet dans ce chemin.
+	local EggChoice = require(Shared:WaitForChild("EggChoice"))
+	local L18 = Lot7.L18
+	L18.EggChoice = EggChoice
+	L18.WHY = {
+		args = "🥚 Choix invalide.", mode = "🥚 Choix invalide.", key = "🥚 Cet œuf n'existe pas.", species = "🥚 Cette créature n'existe pas.",
+		offer = "🥚 Cette créature ne fait pas partie de l'offre (l'offre du jour a peut-être changé : rouvre la boutique).",
+	}
+	function L18.day()
+		return os.time() // 86400
+	end
+	-- Pet livré par un œuf garanti : l'espèce choisie, taille Normale, aucune mutation (annoncé sur la fiche). XP absente = niveau 1.
+	function L18.fixedPet(sp)
+		return { p = sp, s = EggChoice.SIZE, m = EggChoice.MUT, tier = Config.PETS[sp].tier }
+	end
+	function actions.eggSelect(s, arg)
+		if type(arg) ~= "table" then
+			return
+		end
+		if not gap(s, "eggSel", 0.5) then
+			return notify(s.player, "🥚 Un instant : ton choix précédent s'enregistre.", "refuse")
+		end
+		local now = os.time()
+		local ok, key, sp, mode = EggChoice.validate(Config, { mode = arg.mode, key = arg.key, tier = arg.tier, sp = arg.speciesIdx }, L18.day(), L16.openEv(now))
+		if not ok then
+			return notify(s.player, L18.WHY[key] or L18.WHY.args, "refuse")
+		end
+		local def = Config.PRODUCTS[key]
+		if type(def) ~= "table" or not Config.purchasable(def) then
+			return notify(s.player, Config.UNAVAILABLE_MESSAGE, "refuse")
+		end
+		local okB, msg = L16.canBuy(s, key)
+		if not okB then
+			return notify(s.player, msg, "refuse")
+		end
+		EggChoice.setPending(s.data.eggSel, key, mode, sp, now)
+		notify(s.player, "🥚 " .. EggChoice.receiveText(Config, sp) .. " Confirme le paiement dans la fenêtre Roblox.", "buy")
+		local player = s.player
+		task.spawn(function()
+			if not s.noSave then
+				local okS, errS = pcall(function()
+					return Data.save(player, s.data, false) -- sélection sauvegardée AVANT l'invite : elle survit à une déconnexion
+				end)
+				if not okS then
+					warn("[Shop] sauvegarde de la sélection : " .. tostring(errS))
+				end
+			end
+			if sessions[player] == s and EggChoice.freshPending(s.data.eggSel, key, os.time()) then
+				L16.prompt(s, key, def, false)
+			end
+		end)
 	end
 	-- Mesure de l'entonnoir d'achat (vue de la boutique, ouverture d'une fiche) : aucune donnée personnelle, pause par joueur.
 	function actions.shopEv(s, arg)
@@ -6231,13 +6316,23 @@ do
 		if def.once == true and d.once[name] == true then
 			comp = def.robux -- achat unique déjà fait (course entre deux invites) : compensé en pièces, jamais un second octroi
 		else
-			for _, e in ipairs(eggs) do
-				local places = {}
-				for _ = 1, e.n do
-					local where, at = L16.storeEgg(s, e.tier, nil, true) -- vague 1 : rareté fixe (aucune amélioration), emplacement annoncé ; origine inconnue (vitrine : exclue), inchangé
-					places[#places + 1] = L16.whereText(where, at)
+			if EggChoice.tierOf(name) then
+				-- lot 18 : palier d'œuf garanti : la créature choisie avant paiement (sélection en attente), sinon le premier choix de l'offre du jour
+				local sp, how = EggChoice.resolve(Config, d.eggSel, name, L18.day(), now, L16.openEv(now))
+				if not sp then
+					return false, "🥚 Aucune créature de cet œuf n'est disponible en ce moment : ton achat sera livré plus tard (rien n'est perdu)."
 				end
-				bits[#bits + 1] = (e.n > 1 and (e.n .. " x ") or "") .. "🥚 Œuf " .. Config.TIERS[e.tier].name .. " (rareté fixe) : " .. (e.n > 1 and "œufs rangés dans ta base, puis ton sac, puis le coffre" or places[1])
+				local where, at = L16.storeEgg(s, Config.PETS[sp].tier, nil, sp)
+				bits[#bits + 1] = "🥚 " .. Config.PETS[sp].emoji .. " " .. Config.PETS[sp].name .. " garanti (" .. Config.TIERS[Config.PETS[sp].tier].name .. ") : " .. L16.whereText(where, at)
+					.. (how == "fallback" and " (aucun choix enregistré : premier choix de l'offre du jour)" or "")
+			else
+				for _, e in ipairs(eggs) do
+					for i = 1, e.n do
+						local sp = e.species and e.species[i] or nil -- lot 18 : packs = créatures PRÉCISES (Shop.EFFECTS[...].eggs[k][3])
+						local where, at = L16.storeEgg(s, e.tier, nil, sp or true)
+						bits[#bits + 1] = "🥚 " .. (sp and (Config.PETS[sp].emoji .. " " .. Config.PETS[sp].name .. " garanti") or ("Œuf " .. Config.TIERS[e.tier].name)) .. " (" .. Config.TIERS[e.tier].name .. ") : " .. L16.whereText(where, at)
+					end
+				end
 			end
 			if SEASON_KIND[name] then
 				local r = S.buyPremium(d, SEASON_KIND[name], now)
@@ -6420,6 +6515,7 @@ do
 		return {
 			once = d.once, overflow = Shop.overflowCount(d), bagMax = L16.bagCfg(s).EGG_BAG.size, emote = d.emote, followerMax = L16.followerMax(s),
 			doubleLeft = math.max(0, d.doubleUntil - now), arenaLeft = L16.arenaExtra(s), owned = ownedPasses(s), open = L16.openEv(now), -- A5 : affichage seulement (le serveur recalcule)
+			eggDay = now // 86400, eggSel = d.eggSel, -- lot 18 : jour de l'offre B (horloge du serveur) et créatures choisies en attente (affichage)
 			season = { cur = cur.n, premium = se.premium, plus = se.plus, tier = tier, xp = se.xp, daysLeft = cur.daysLeft or 0, startsAt = Config.SEASON.start, claimable = claimable, prev = se.prev ~= nil and not se.prev.seen },
 		}
 	end
