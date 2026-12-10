@@ -158,3 +158,6 @@ Les ids `*_r2` REMPLACENT les maisons et bases `*_v2` des tables précédentes.
 
 ## Bestiaire v2 (91 créatures, Approved)
 Ids dans `uploaded_ids_bestiaire.json` (clé = nom FBX sans extension).
+
+## PNJ v2 (4 FBX, Approved)
+Ids dans `uploaded_ids_pnj.json` : enfant 128855965774598, fermier 90776600504932, garde 82147975925970, marchand 80445008196571.
