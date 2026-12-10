@@ -49,27 +49,27 @@ Voir le tableau complet (noms, prix, descriptions) dans `A_FAIRE_UTILISATEUR.md`
 
 Boutique rangée en 8 catégories dans l'ordre fixe ci-dessous (tri par prix croissant, pastille « Possédé », fiche au clic : icône, définition, détail, probabilités si hasard, « ce que l'achat ne fait pas », bouton Acheter). **Plus aucun plafond d'achat** (décision du 2026-11-27) : seuls les achats uniques (passes, Pack de départ, chaque pose) et le passe de combat (une fois par saison) limitent. Gardes conservées : Double chance <= 70 points ; refus AVANT paiement si base + sac pleins (« fais de la place ») ; coffre de débordement après paiement (course, jamais perdu) ; un crédit par reçu ; PolicyService pour tout achat à hasard ; réserves du moteur (5 jetons de corbeau, rattrapages du calendrier) vérifiées avant l'invite.
 
-| Catégorie | Type | Nom exact | Prix | Hasard (PolicyService) | Limite | ID (Config.lua) |
+| Catégorie | Type | Nom exact | Prix | Hasard payant (lot 18 : non partout) | Limite | ID (Config.lua) |
 |---|---|---|---|---|---|---|
-| Œufs | Developer Product | Œuf Peu commun | 15 R$ | oui | aucune limite | `Config.PRODUCTS.EggR2.id` : 3736703563 |
-| Œufs | Developer Product | Œuf Rare | 25 R$ | oui | aucune limite | `Config.PRODUCTS.EggR3.id` : 3736703571 |
-| Œufs | Developer Product | Œuf Épique | 49 R$ | oui | aucune limite | `Config.PRODUCTS.EggR4.id` : 3736703588 |
-| Œufs | Developer Product | Œuf Légendaire | 99 R$ | oui | aucune limite | `Config.PRODUCTS.EggR5.id` : 3736703667 |
-| Œufs | Developer Product | Œuf Mythique | 249 R$ | oui | aucune limite | `Config.PRODUCTS.ExclusiveEgg.id` : 3734229320 |
-| Œufs | Developer Product | Œuf Ultra Rare | 799 R$ | oui | aucune limite | `Config.PRODUCTS.EggR7.id` : 3736703695 |
-| Œufs | Developer Product | Œuf Secret | 1499 R$ | oui | aucune limite | `Config.PRODUCTS.EggSecret.id` : 3736452048 |
-| Œufs | Developer Product | Œuf Exclusif | 3499 R$ | oui | aucune limite | `Config.PRODUCTS.EggExclusive.id` : 3736452061 |
-| Œufs | Developer Product | Œuf Divin | 6999 R$ | oui | aucune limite | `Config.PRODUCTS.EggDivine.id` : 3736452072 |
-| Chance & boosts | Developer Product | Potion express | 29 R$ | oui | aucune limite | `Config.PRODUCTS.LuckPotionMini.id` : 3736703579 |
-| Chance & boosts | Developer Product | Tapis doré | 99 R$ | oui | aucune limite | `Config.PRODUCTS.GoldenBelt.id` : 3736121227 |
-| Chance & boosts | Developer Product | Potion de chance | 99 R$ | oui | aucune limite | `Config.PRODUCTS.LuckPotion.id` : 3734229337 |
-| Chance & boosts | Developer Product | Pluie de chance pour tous | 129 R$ | oui | aucune limite | `Config.PRODUCTS.ServerLuck.id` : 3736121217 |
-| Chance & boosts | Developer Product | Double chance | 149 R$ | oui | aucune limite | `Config.PRODUCTS.DoubleLuck.id` : 3736703673 |
-| Chance & boosts | Game Pass | Éclosion rapide | 149 R$ | non | achat unique | `Config.PASSES.Fast.id` : 2097173053 |
-| Chance & boosts | Game Pass | Chance +10% | 149 R$ | oui | achat unique | `Config.PASSES.Lucky.id` : 2093447290 |
-| Chance & boosts | Game Pass | Vitesse +20 % | 149 R$ | non | achat unique | `Config.PASSES.Speed.id` : 2092253306 |
-| Chance & boosts | Game Pass | Tapis privé | 299 R$ | oui | achat unique | `Config.PASSES.PrivateBelt.id` : 2098265697 |
-| Chance & boosts | Game Pass | Chance +10 % II | 349 R$ | oui | achat unique | `Config.PASSES.Lucky2.id` : 2102045961 |
+| Œufs | Developer Product | Œuf Peu commun | 15 R$ | non | aucune limite | `Config.PRODUCTS.EggR2.id` : 3736703563 |
+| Œufs | Developer Product | Œuf Rare | 25 R$ | non | aucune limite | `Config.PRODUCTS.EggR3.id` : 3736703571 |
+| Œufs | Developer Product | Œuf Épique | 49 R$ | non | aucune limite | `Config.PRODUCTS.EggR4.id` : 3736703588 |
+| Œufs | Developer Product | Œuf Légendaire | 99 R$ | non | aucune limite | `Config.PRODUCTS.EggR5.id` : 3736703667 |
+| Œufs | Developer Product | Œuf Mythique | 249 R$ | non | aucune limite | `Config.PRODUCTS.ExclusiveEgg.id` : 3734229320 |
+| Œufs | Developer Product | Œuf Ultra Rare | 799 R$ | non | aucune limite | `Config.PRODUCTS.EggR7.id` : 3736703695 |
+| Œufs | Developer Product | Œuf Secret | 1499 R$ | non | aucune limite | `Config.PRODUCTS.EggSecret.id` : 3736452048 |
+| Œufs | Developer Product | Œuf Exclusif | 3499 R$ | non | aucune limite | `Config.PRODUCTS.EggExclusive.id` : 3736452061 |
+| Œufs | Developer Product | Œuf Divin | 6999 R$ | non | aucune limite | `Config.PRODUCTS.EggDivine.id` : 3736452072 |
+| Confort & boosts | Developer Product | Potion express | 29 R$ | non | aucune limite | `Config.PRODUCTS.LuckPotionMini.id` : 3736703579 |
+| Confort & boosts | Developer Product | Tapis doré | 99 R$ | non | aucune limite | `Config.PRODUCTS.GoldenBelt.id` : 3736121227 |
+| Confort & boosts | Developer Product | Potion de pièces | 99 R$ | non | aucune limite | `Config.PRODUCTS.LuckPotion.id` : 3734229337 |
+| Confort & boosts | Developer Product | Pluie de pièces pour tous | 129 R$ | non | aucune limite | `Config.PRODUCTS.ServerLuck.id` : 3736121217 |
+| Confort & boosts | Developer Product | Double pièces | 149 R$ | non | aucune limite | `Config.PRODUCTS.DoubleLuck.id` : 3736703673 |
+| Confort & boosts | Game Pass | Éclosion rapide | 149 R$ | non | achat unique | `Config.PASSES.Fast.id` : 2097173053 |
+| Confort & boosts | Game Pass | Revenus +10 % | 149 R$ | non | achat unique | `Config.PASSES.Lucky.id` : 2093447290 |
+| Confort & boosts | Game Pass | Vitesse +20 % | 149 R$ | non | achat unique | `Config.PASSES.Speed.id` : 2092253306 |
+| Confort & boosts | Game Pass | Tapis privé | 299 R$ | non | achat unique | `Config.PASSES.PrivateBelt.id` : 2098265697 |
+| Confort & boosts | Game Pass | Confort+ | 349 R$ | non | achat unique | `Config.PASSES.Lucky2.id` : 2102045961 |
 | Pièces | Developer Product | Petit sac de pièces | 19 R$ | non | aucune limite | `Config.PRODUCTS.CoinPackS.id` : 3736703557 |
 | Pièces | Developer Product | Sac de pièces | 99 R$ | non | aucune limite | `Config.PRODUCTS.CoinPack.id` : 3734229339 |
 | Pièces | Game Pass | Revenus x2 | 199 R$ | non | achat unique | `Config.PASSES.Coins2x.id` : 2093291260 |

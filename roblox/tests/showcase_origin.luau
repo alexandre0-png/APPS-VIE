@@ -91,7 +91,7 @@ return function(env)
 	check("boutique en pièces : og = \"c\"", has(mainSrc, 'shield = os.time() + shieldTime(s), og = "c" }'))
 	check("tapis et nids : og = \"g\" sur l'œuf porté, recopié au dépôt", has(mainSrc, 'belt = true, paid = egg.price, og = "g" }') and has(mainSrc, 'os.clock()), og = "g" }') and has(mainSrc, "rvAt = e.rvAt, og = e.og, fx = e.fx }"))
 	check("vol (joueur, corbeau) et retour d'un œuf : l'origine suit l'œuf (un œuf payé volé reste payé)", has(mainSrc, "rvAt = sl.rvAt, og = sl.og, fx = sl.fx }") and has(mainSrc, "rvAt = now, og = f.ref.og, fx = f.ref.fx }") and has(mainSrc, "rv = e.rv, rvAt = e.rvAt, og = e.og, fx = e.fx }")) -- lot 18 : la créature garantie (fx) suit aussi l'œuf
-	check("tapis privé (passe payant) : og = \"r\"", has(mainSrc, 'rv = true, og = "r" }'))
+	check("tapis privé (passe payant) : og = \"r\"", has(mainSrc, 'rv = true, og = "r", fx = gsp }'))
 	check("calendrier : rattrapage payant -> \"r\", sinon \"g\" ; série sauvée par produit -> \"r\"", has(mainSrc, 'applyReward(s, plan, how == "paid" and "r" or "g")') and has(mainSrc, 'L15.mkEgg(s, how == "product" and "r" or "g")'))
 	check("Château, quêtes du jour, ligue, cartes de combat, victoire PvE, quêtes bonus / semaine / plumes : \"g\"",
 		has(mainSrc, 'giveEgg(s, reward.eggTier, "g")') and has(mainSrc, 'giveEgg(s, q.re, "g")') and has(mainSrc, 'Lot7.L16.storeEgg(s, eggT, "g")') and has(mainSrc, 'h.where = Lot7.L16.storeEgg(s, t, "g")')

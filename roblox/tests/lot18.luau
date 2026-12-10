@@ -415,7 +415,9 @@ return function(env)
 	T.pst = { acc = 0, pending = {} }
 	T.tiers = {}
 	for n = 1, 30 do
-		T.Belt.privateStep(cfg, T.pst, cfg.BELT.private.interval, true, (n * 0.0337) % 1, cfg.TRANSPARENT.privateBeltTier)
+		for j = 1, math.ceil(cfg.BELT.private.interval / 5) do
+			T.Belt.privateStep(cfg, T.pst, 5, true, ((n * 37 + j) * 0.0337) % 1, cfg.TRANSPARENT.privateBeltTier)
+		end
 		if #T.pst.pending > 0 then
 			T.tiers[#T.tiers + 1] = table.remove(T.pst.pending, 1)
 		end

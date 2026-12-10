@@ -70,7 +70,7 @@ function Belt.panel(Config, st, now)
 	if golden then
 		status = "✨ TAPIS DORÉ : " .. Belt.clock(left) .. (st.goldenBy and (" · Offert par " .. st.goldenBy) or "")
 	end
-	return { normal = Config.beltOddsText("normal"), golden = Config.beltOddsText("normal"), active = golden and "golden" or "normal", left = left, status = status } -- lot 18 : même table (le doré ne change que la cadence)
+	return { normal = Config.beltOddsText("normal"), golden = Config.beltOddsText("golden"), active = golden and "golden" or "normal", left = left, status = status }
 end
 
 -- Vitesse d'un œuf (studs/s) : la sienne (œuf de bienvenue, plus lent) ou celle du tapis.
@@ -184,7 +184,7 @@ function Belt.privateStep(Config, st, dt, active, r, fixedTier)
 		return nil
 	end
 	st.acc = 0
-	local tier = (type(fixedTier) == "number" and fixedTier >= 1 and fixedTier % 1 == 0) and fixedTier or Belt.pick(Config.foldWeights(Config.BELT.weights.normal), r) -- lot 18 : rareté FIXE du passe payant
+	local tier = (type(fixedTier) == "number" and Config.TIERS[fixedTier] ~= nil) and fixedTier or Belt.pick(Config.foldWeights(Config.BELT.weights.normal), r) -- lot 18 : rareté FIXE du passe payant
 	st.pending[#st.pending + 1] = tier
 	return tier
 end

@@ -2522,6 +2522,9 @@ end
 
 -- « Commun 75 % · Rare 14 % ... » pour une table de tapis (« normal » ou « golden ») : poids EFFECTIFS (raretés non publiées reportées).
 function Config.beltOddsText(kind)
+	if kind == "golden" then
+		kind = "normal" -- lot 18 : le tapis doré (payant) ne change plus les raretés, seulement la cadence : table affichée = table standard
+	end
 	local w, out = Config.foldWeights(Config.BELT.weights[kind]), {}
 	for i, t in ipairs(Config.TIERS) do
 		if w[i] > 0 then
@@ -7137,7 +7140,7 @@ function Belt.panel(Config, st, now)
 	if golden then
 		status = "✨ TAPIS DORÉ : " .. Belt.clock(left) .. (st.goldenBy and (" · Offert par " .. st.goldenBy) or "")
 	end
-	return { normal = Config.beltOddsText("normal"), golden = Config.beltOddsText("normal"), active = golden and "golden" or "normal", left = left, status = status } -- lot 18 : même table (le doré ne change que la cadence)
+	return { normal = Config.beltOddsText("normal"), golden = Config.beltOddsText("golden"), active = golden and "golden" or "normal", left = left, status = status }
 end
 
 -- Vitesse d'un œuf (studs/s) : la sienne (œuf de bienvenue, plus lent) ou celle du tapis.
@@ -7251,7 +7254,7 @@ function Belt.privateStep(Config, st, dt, active, r, fixedTier)
 		return nil
 	end
 	st.acc = 0
-	local tier = (type(fixedTier) == "number" and fixedTier >= 1 and fixedTier % 1 == 0) and fixedTier or Belt.pick(Config.foldWeights(Config.BELT.weights.normal), r) -- lot 18 : rareté FIXE du passe payant
+	local tier = (type(fixedTier) == "number" and Config.TIERS[fixedTier] ~= nil) and fixedTier or Belt.pick(Config.foldWeights(Config.BELT.weights.normal), r) -- lot 18 : rareté FIXE du passe payant
 	st.pending[#st.pending + 1] = tier
 	return tier
 end
@@ -13663,7 +13666,7 @@ I.LuckPotion = {
 I.GoldenBelt = {
 	cat = "luck", icon = "r_boost_vitesse", title = "Tapis doré",
 	def = "10 min : le tapis du marché livre un œuf toutes les 4 s au lieu de 5, pour tous.",
-	detail = "Pendant 10 min, le tapis du marché va plus vite pour tout le serveur. Les raretés des œufs du tapis sont EXACTEMENT celles du tapis standard (affichées sur le tapis). Durées cumulables.",
+	detail = "Pendant 10 min, le tapis du marché livre un œuf toutes les 4 s au lieu de 5, pour tout le serveur. Les raretés des œufs du tapis sont EXACTEMENT celles du tapis standard (affichées sur le tapis). Durées cumulables.",
 	notDo = NO_POWER, chance = "aucun hasard vendu : l'achat change seulement la cadence du tapis", limit = "aucune limite", also = { "eggs" },
 }
 I.ServerLuck = {
@@ -15496,7 +15499,7 @@ SellersData.BILLBOARD = { maxDistance = 60, width = 280, height = 132, offsetY =
 -- `lines` = 2 exemples courts (sans prix, sans urgence). Les prix affichés sont calculés sur les achats réellement disponibles (id > 0).
 SellersData.VENDORS = {
 	{ id = "eggs", tab = "eggs", key = "vendor_eggs", asset = 138633300069014, emoji = "🥚", title = "Œufs", color = { 255, 214, 120 },
-		lines = { "Œufs de rareté fixe", "Espèce tirée au sort, probabilités affichées" },
+		lines = { "Œufs garantis : tu choisis la créature", "Contenu exact, affiché avant l'achat" },
 		keys = { "EggR2", "EggR3", "EggR4", "EggR5", "ExclusiveEgg", "EggR7", "EggSecret", "EggExclusive", "EggDivine" } },
 	{ id = "luck", tab = "luck", key = "vendor_luck", asset = 137414127061497, emoji = "👟", title = "Confort & boosts", color = { 120, 220, 120 },
 		lines = { "Potions de pièces, tapis doré, passes de confort", "Contenu exact, affiché avant l'achat" },

@@ -2172,6 +2172,9 @@ end
 
 -- « Commun 75 % · Rare 14 % ... » pour une table de tapis (« normal » ou « golden ») : poids EFFECTIFS (raretés non publiées reportées).
 function Config.beltOddsText(kind)
+	if kind == "golden" then
+		kind = "normal" -- lot 18 : le tapis doré (payant) ne change plus les raretés, seulement la cadence : table affichée = table standard
+	end
 	local w, out = Config.foldWeights(Config.BELT.weights[kind]), {}
 	for i, t in ipairs(Config.TIERS) do
 		if w[i] > 0 then
