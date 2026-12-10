@@ -374,7 +374,7 @@ function Shop.eggContentText(config, key, upPoints, open)
 	if #list == 0 then
 		return ""
 	end
-	local up = type(upPoints) == "number" and upPoints or (config.UPGRADE and config.UPGRADE.base) or 0
+	local up = 0 -- vague 1 (A2-B3) : un œuf ACHETÉ a une rareté fixe, sans amélioration (Main : champ fx) ; upPoints est ignoré (signature conservée)
 	local lines = {}
 	for _, e in ipairs(list) do
 		local t = config.TIERS[e.tier]

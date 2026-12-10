@@ -109,7 +109,89 @@ function Guard.nextState(st, dt, p, cfg)
 	return { state = s, timer = timer, lost = lost }, event
 end
 
+-- Vague 1 (A2-F2) : demi-tour progressif. Fait tourner la direction (fx, fz) vers (tx, tz) d'au plus `maxRad` radians ; retourne un vecteur unitaire.
+-- Sans math.atan2 : angle par le produit scalaire (acos borné), sens par le produit vectoriel. Direction cible nulle ou invalide : direction actuelle.
+function Guard.turn(fx, fz, tx, tz, maxRad)
+	local fl, tl = len(fx, fz), len(tx, tz)
+	if type(maxRad) ~= "number" or maxRad ~= maxRad or maxRad < 0 then
+		maxRad = 0
+	end
+	if fl < 1e-6 then
+		if tl < 1e-6 then
+			return 1, 0
+		end
+		return tx / tl, tz / tl
+	end
+	fx, fz = fx / fl, fz / fl
+	if tl < 1e-6 then
+		return fx, fz
+	end
+	tx, tz = tx / tl, tz / tl
+	local dot = math.max(-1, math.min(1, fx * tx + fz * tz))
+	local ang = math.acos(dot)
+	if ang <= maxRad then
+		return tx, tz
+	end
+	local cross = fx * tz - fz * tx
+	local a = (cross >= 0 and 1 or -1) * maxRad
+	if cross == 0 and dot < 0 then
+		a = maxRad -- demi-tour exact : sens arbitraire mais stable
+	end
+	local c, s = math.cos(a), math.sin(a)
+	return fx * c - fz * s, fx * s + fz * c
+end
+
+-- Vague 1 (A2-F1) : patrouille à points de passage avec pauses (états « walk » et « idle »), sans motif répétitif.
+-- pt = { mode, goal, idle, scan, last } (modifiée en place) ; x = abscisse actuelle ; cx, half = poste et demi-longueur ; r = nombre dans [0, 1) ;
+-- cfg = { idleMin, idleMax, minLeg, arrive }. Retourne (mode, goal) : « walk » vers goal, ou « idle » (regarde autour, ne bouge pas).
+-- Garanties (testées) : goal toujours dans [cx - half, cx + half], deux points successifs à au moins minLeg x half l'un de l'autre, pause bornée.
+function Guard.patrolStep(pt, dt, x, cx, half, r, cfg)
+	half = math.max(0, half)
+	local lo, hi = cx - half, cx + half
+	if pt.mode ~= "walk" and pt.mode ~= "idle" then
+		pt.mode, pt.goal, pt.idle, pt.scan = "walk", nil, 0, 0
+	end
+	local function newGoal()
+		local leg = (cfg.minLeg or 0.4) * half * 2
+		local g = lo + r * (hi - lo)
+		if math.abs(g - x) < leg then -- trop près : on part du côté où il y a le plus de place (au moins `leg` plus loin)
+			if x - lo > hi - x then
+				g = lo + r * math.max(0, x - leg - lo)
+			else
+				g = x + leg + r * math.max(0, hi - x - leg)
+			end
+		end
+		return math.max(lo, math.min(hi, g))
+	end
+	if pt.mode == "idle" then
+		pt.idle = pt.idle - dt
+		pt.scan = (pt.scan or 0) + dt
+		if pt.idle <= 0 then
+			pt.mode, pt.goal, pt.scan = "walk", newGoal(), 0
+		end
+		return pt.mode, pt.goal
+	end
+	if type(pt.goal) ~= "number" or pt.goal < lo or pt.goal > hi then
+		pt.goal = newGoal()
+	end
+	if math.abs(pt.goal - x) <= (cfg.arrive or 0.5) then
+		pt.last = pt.goal
+		pt.mode = "idle"
+		pt.idle = (cfg.idleMin or 1.5) + r * ((cfg.idleMax or 3) - (cfg.idleMin or 1.5))
+		pt.scan = 0
+	end
+	return pt.mode, pt.goal
+end
+
+-- Regard d'un gardien à l'arrêt (pause de patrouille ou enquête) : balaie ±`amp` radians autour de la direction (fx, fz), période ~3 s.
+function Guard.scanLook(fx, fz, t, amp)
+	local a = math.sin(t * 2.1) * (amp or 0.7)
+	local c, s = math.cos(a), math.sin(a)
+	return fx * c - fz * s, fx * s + fz * c
+end
+
 -- Alarme du nid (cour de Zed, lot 8A) : l'ours réveillé passe directement en poursuite du voleur (nouvelle table d'état).
+
 function Guard.charge(_st)
 	return { state = "chase", timer = 0, lost = 0 }
 end

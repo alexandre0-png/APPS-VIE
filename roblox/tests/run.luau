@@ -7820,7 +7820,14 @@ do
 				perUser[u] = (perUser[u] or 0) + 1
 			end
 		end
-		checkv("Œuf de bienvenue (e2e) : exactement un par joueur sur 10 minutes (Ana " .. tostring(perUser[9701]) .. ", Bob " .. tostring(perUser[9702]) .. ", Cleo " .. tostring(perUser[9703]) .. ", Dan " .. tostring(perUser[9704]) .. ", " .. nStd .. " œufs au total)", perUser[9701] == 1 and perUser[9702] == 1 and perUser[9703] == 1 and perUser[9704] == 1)
+		checkv("Œuf de bienvenue (e2e) : un par joueur, reposé au plus " .. Config.BELT.welcome.retries .. " fois s'il est manqué (vague 1), sur 10 minutes (Ana " .. tostring(perUser[9701]) .. ", Bob " .. tostring(perUser[9702]) .. ", Cleo " .. tostring(perUser[9703]) .. ", Dan " .. tostring(perUser[9704]) .. ", " .. nStd .. " œufs au total)", (function()
+			for _, u in ipairs({ 9701, 9702, 9703, 9704 }) do
+				if not (perUser[u] and perUser[u] >= 1 and perUser[u] <= 1 + Config.BELT.welcome.retries) then
+					return false
+				end
+			end
+			return true
+		end)())
 		local beltWarns = 0
 		for _, w in ipairs(RT.warns) do
 			if tostring(w):find("[belt]", 1, true) then
@@ -11474,7 +11481,7 @@ end)()
 	local cfg = RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config"))
 	local hooks = RT.require(RT.services.ServerScriptService:FindFirstChild("Builder")).lot7Hooks
 	ds.data.P_9901 = { v = { ver = 11, coins = 5000, played = 700, hatched = 3, slots = {
-		{ k = "e", t = 1, ends = 0 }, -- œuf échu (dans la capacité de la base) : éclot au premier passage de la boucle
+		{ k = "e", t = 1, ends = 1700000000 + math.floor(RT.now) + 8 }, -- œuf qui éclot APRÈS l'arrivée (vague 1 : un œuf échu hors ligne éclot sans événement, résumé au premier geste)
 		{ k = "p", p = 1, s = 2, m = 1 }, -- pet d'avant le lot 10 : pas de compteur
 		{ k = "p", p = 2, s = 2, m = 1, o = 1234, ov = 1 },
 		{ k = "p", p = 3, s = 2, m = 1, o = "x", ov = 9 },
@@ -11496,6 +11503,9 @@ end)()
 	end
 	check("Synchronisation : le client reçoit o pour le pet récent, rien pour l'ancien", snapSlots ~= nil and snapSlots[2].o == nil and snapSlots[3].o == 1234)
 	-- éclosion : l'œuf du slot 1 éclot (échéance passée), le compteur est figé une fois, envoyé avec l'éclosion
+	if s then
+		s.quiet = false -- vague 1 (A4-02) : sans geste du joueur, un œuf fini hors ligne éclot SANS événement (résumé au premier geste) ; ici le joueur a commencé
+	end
 	for _ = 1, 10 do
 		if d.slots[1] and d.slots[1].k == "p" then
 			break
@@ -11661,7 +11671,7 @@ end)()
 		opts.hook = opts.hook or loopGuard
 		return newRuntime(opts)
 	end }
-	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin" }) do -- lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
+	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

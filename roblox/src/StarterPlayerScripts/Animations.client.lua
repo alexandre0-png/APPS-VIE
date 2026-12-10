@@ -54,6 +54,13 @@ RunService.RenderStepped:Connect(function()
 		return
 	end
 	local now, t = os.time(), os.clock()
+	local still = {}
+	for _, egg in ipairs(eggs) do
+		if not CollectionService:HasTag(egg, "BeltMover") then -- vague 1 : un œuf du tapis bouge, il n'est jamais figé ici (voir « Œufs du tapis » plus bas)
+			still[#still + 1] = egg
+		end
+	end
+	eggs = still
 	for _, egg in ipairs(eggs) do
 		local d = eggInfo(egg)
 		d.y, d.rx, d.rz, d.sx, d.sy, d.whiten = 0, 0, 0, 1, 1, 0
@@ -98,6 +105,46 @@ RunService.RenderStepped:Connect(function()
 			egg.Color = d.color:Lerp(Color3.new(1, 1, 1), d.whiten)
 		end
 	end)
+end)
+
+---------------------------------------------------------------- Œufs du tapis du marché (vague 1, A2-A1)
+-- Le serveur pose sur chaque œuf du tapis : BeltBorn (heure de naissance en temps serveur), BeltSpeed, BeltX0, BeltX1, BeltY, BeltZ, et le tag BeltMover.
+-- Le client recalcule x(t) à chaque image (Belt.visualX : jamais avant x0 ni après x1) : glissement fluide, et le prompt « Acheter » suit l'œuf.
+-- Si ce code échoue, il s'arrête et les œufs avancent quand même avec la position envoyée par le serveur (10 Hz).
+local Belt = require(Shared:WaitForChild("Belt"))
+local beltFailed = false
+RunService.RenderStepped:Connect(function()
+	if beltFailed then
+		return
+	end
+	local movers = CollectionService:GetTagged("BeltMover")
+	if #movers == 0 then
+		return
+	end
+	local ok, err = pcall(function()
+		local raw = workspace:GetServerTimeNow()
+		if type(raw) ~= "number" then
+			return
+		end
+		local t = os.clock()
+		for _, egg in ipairs(movers) do
+			if egg:IsA("BasePart") then
+				local born, speed = egg:GetAttribute("BeltBorn"), egg:GetAttribute("BeltSpeed")
+				local x0, x1 = egg:GetAttribute("BeltX0"), egg:GetAttribute("BeltX1")
+				local y, z = egg:GetAttribute("BeltY"), egg:GetAttribute("BeltZ")
+				if type(y) == "number" and type(z) == "number" and type(x0) == "number" then
+					local x = Belt.visualX(x0, x1, speed, born, raw)
+					local id = egg:GetAttribute("EggId")
+					local hop = math.abs(math.sin(t * 3 + (type(id) == "number" and id or 0) * 1.3)) * 0.25 -- petit rebond cosmétique
+					egg.CFrame = CFrame.new(x, y + hop, z)
+				end
+			end
+		end
+	end)
+	if not ok then
+		beltFailed = true
+		warn("[Animations] œufs du tapis : mouvement local désactivé (position serveur conservée) : " .. tostring(err))
+	end
 end)
 
 -- Halos des œufs (anneau du légendaire qui tourne, sphère du glitch qui scintille) : modification locale de la soudure et de la transparence.

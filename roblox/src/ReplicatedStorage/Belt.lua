@@ -73,12 +73,40 @@ function Belt.panel(Config, st, now)
 	return { normal = Config.beltOddsText("normal"), golden = Config.beltOddsText("golden"), active = golden and "golden" or "normal", left = left, status = status }
 end
 
--- Abscisse de l'œuf sur le tapis (de belt.x0 vers belt.x1 à `speed` studs/s) ; nil s'il est tombé dans le bac.
+-- Vitesse d'un œuf (studs/s) : la sienne (œuf de bienvenue, plus lent) ou celle du tapis.
+function Belt.speedOf(Config, egg)
+	local v = egg and egg.speed
+	if type(v) == "number" and v == v and v > 0 then
+		return v
+	end
+	return Config.BELT.speed
+end
+
+-- Abscisse de l'œuf sur le tapis (de belt.x0 vers belt.x1 à sa vitesse) ; nil s'il est tombé dans le bac.
 function Belt.positionX(Config, egg, now)
 	local B = Config.Map2.belt
-	local x = B.x0 + Config.BELT.speed * (now - egg.born)
+	local x = B.x0 + Belt.speedOf(Config, egg) * (now - egg.born)
 	if x > B.x1 then
 		return nil
+	end
+	return x
+end
+
+-- Vague 1 (A2-A1) : position AFFICHÉE d'un œuf du tapis côté client, calculée à chaque image depuis les attributs posés par le serveur
+-- (x0, x1, vitesse, heure de naissance en temps serveur). Jamais avant x0 ni après x1 ; valeurs invalides = x0. Même formule que positionX.
+function Belt.visualX(x0, x1, speed, born, now)
+	if type(x0) ~= "number" or type(x1) ~= "number" or x0 ~= x0 or x1 ~= x1 then
+		return 0
+	end
+	if type(speed) ~= "number" or type(born) ~= "number" or type(now) ~= "number" or speed ~= speed or born ~= born or now ~= now then
+		return x0
+	end
+	local x = x0 + speed * (now - born)
+	if x < x0 then
+		return x0
+	end
+	if x > x1 then
+		return x1
 	end
 	return x
 end
@@ -100,10 +128,13 @@ function Belt.step(Config, st, now)
 	local golden = Belt.goldenLeft(st, now) > 0
 	local interval = golden and C.golden.interval or C.interval
 	local weights = Config.foldWeights(golden and C.weights.golden or C.weights.normal) -- lot 9 : raretés sans espèce reportées vers le bas
+	if now - st.nextSpawn > 60 then
+		st.nextSpawn = now -- serveur en pause : pas de rattrapage massif (vague 1, A2-A2 : garde AVANT la boucle, sinon jamais vraie)
+	end
 	local guard = 0
 	while now >= st.nextSpawn and guard < 50 do
 		guard = guard + 1
-		if #st.eggs < C.maxEggs then
+		if #st.eggs < C.maxEggs and Belt.positionX(Config, { born = st.nextSpawn }, now) then -- vague 1 : jamais un œuf déjà sorti du tapis (ni visuel, ni annonce)
 			local r
 			r, st.rnd = nextRnd(st.rnd)
 			local egg = { id = st.nextId, tier = Belt.pick(weights, r), born = st.nextSpawn, claimedBy = nil, price = nil }
@@ -113,9 +144,6 @@ function Belt.step(Config, st, now)
 			spawned[#spawned + 1] = egg
 		end
 		st.nextSpawn = st.nextSpawn + interval
-	end
-	if now - st.nextSpawn > 60 then
-		st.nextSpawn = now -- serveur en pause : pas de rattrapage massif
 	end
 	return spawned, removed
 end
@@ -127,10 +155,20 @@ function Belt.welcome(Config, st, userId, hatched, now)
 		return nil
 	end
 	st.welcomed[userId] = true
-	local egg = { id = st.nextId, tier = 1, born = now, claimedBy = nil, price = 0, forUser = userId }
+	local egg = { id = st.nextId, tier = 1, born = now, claimedBy = nil, price = 0, forUser = userId, speed = W.speed }
 	st.nextId = st.nextId + 1
 	st.eggs[#st.eggs + 1] = egg
 	return egg
+end
+
+-- Vague 1 (A2-A5) : l'œuf de bienvenue est tombé dans le bac sans être pris : il pourra être reposé (Belt.welcome) pour ce joueur.
+-- Rien ne change s'il a été pris (claimedBy) : un seul œuf de bienvenue pris par joueur et par serveur.
+function Belt.welcomeMissed(st, egg)
+	if type(egg) == "table" and egg.forUser and not egg.claimedBy then
+		st.welcomed[egg.forUser] = nil
+		return true
+	end
+	return false
 end
 
 -- Tapis privé (pass PrivateBelt) : état { acc, pending = { raretés } }. Un œuf gratuit toutes les `interval` secondes d'ACTIVITÉ (`active` : le joueur a agi ou bougé dans

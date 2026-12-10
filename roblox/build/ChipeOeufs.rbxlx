@@ -607,6 +607,8 @@ Config.GUARD = {
 	alertDelay = 0.6, alertMax = 3, gentleRecover = 6, safeRadius = 16, -- Gus (clément) : 6 s de répit après une prise, aucun gardien ne vise un joueur à moins de 16 studs de l'entrée du plateau ou dans sa base
 	 loseDelay = 2.5, giveUpDist = 45, pathInterval = 0.8, respawnIframes = 3,
 	stuckSeconds = 4, stuckSpeed = 0.3, territoryMargin = 14, -- gardien immobile alors qu'il devrait bouger plus de 4 s : retour doux à son poste ; jamais hors du plateau (rayon - 14)
+	-- vague 1 (A2-F) : demi-tour progressif (degrés/s ; x chaseTurn en poursuite), patrouille à points de passage avec pauses, pas de calcul à 30 Hz au plus
+	turnRate = 270, chaseTurn = 2.5, stepHz = 30, patrol = { idleMin = 1.5, idleMax = 3, minLeg = 0.4, arrive = 0.6 },
 }
 
 -- Mode Château : dégâts non mortels des pièges (mêmes pv et invulnérabilité que les gardiens), animation des pièges à 10 Hz, tableau des temps.
@@ -942,12 +944,12 @@ Config.PRODUCTS = {
 	InstantHatch = { id = 3734229329, robux = 49, name = "Éclosion instantanée", emoji = "⚡", desc = "Fait éclore tous tes œufs tout de suite." },
 	LuckPotion = { id = 3734229337, robux = 99, name = "Potion de chance", emoji = "🧪", desc = "+25 points de chance d'amélioration pendant 15 min.", random = true },
 	StarterPack = { id = 3734229313, robux = 99, once = true, name = "Pack de départ", emoji = "🎁", desc = "Une seule fois : 20 000 pièces, 3 œufs Rares et une potion de chance." },
-	ExclusiveEgg = { id = 3734229320, robux = 249, name = "Œuf Mythique", emoji = "🥚", eggTier = 6, desc = "Un œuf Mythique (rareté fixe) placé directement dans ta base (il faut une place libre). Espèce, taille et mutation tirées au sort : probabilités affichées.", random = true },
+	ExclusiveEgg = { id = 3734229320, robux = 249, name = "Œuf Mythique", emoji = "🥚", eggTier = 6, desc = "Un œuf Mythique (rareté fixe, aucune amélioration) rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Espèce, taille et mutation tirées au sort : probabilités affichées.", random = true },
 	-- Lot 9 : œufs de rareté FIXE à très haut prix (décision de l'utilisateur). Achat refusé (NotProcessedYet, rien n'est débité) si la base est
 	-- pleine, si le compte est restreint (PolicyService) ou tant que la rareté n'a aucune espèce publiée (Config.tierLive) : l'offre reste alors masquée.
-	EggSecret = { id = 3736452048, robux = 1499, name = "Œuf Secret", emoji = "🌈", eggTier = 8, desc = "Un œuf Secret (rareté fixe) placé dans ta base (il faut une place libre). Espèce, taille et mutation tirées au sort : probabilités affichées avant l'achat. Aucun bonus de combat.", random = true },
-	EggExclusive = { id = 3736452061, robux = 3499, name = "Œuf Exclusif", emoji = "🖤", eggTier = 9, desc = "Un œuf Exclusif (rareté fixe) placé dans ta base (il faut une place libre). Espèce, taille et mutation tirées au sort : probabilités affichées avant l'achat. Aucun bonus de combat.", random = true },
-	EggDivine = { id = 3736452072, robux = 6999, name = "Œuf Divin", emoji = "😇", eggTier = 10, desc = "Un œuf Divin (rareté fixe) placé dans ta base (il faut une place libre). Espèce, taille et mutation tirées au sort : probabilités affichées avant l'achat. Aucun bonus de combat.", random = true },
+	EggSecret = { id = 3736452048, robux = 1499, name = "Œuf Secret", emoji = "🌈", eggTier = 8, desc = "Un œuf Secret (rareté fixe, aucune amélioration) rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Espèce, taille et mutation tirées au sort : probabilités affichées avant l'achat. Aucun bonus de combat.", random = true },
+	EggExclusive = { id = 3736452061, robux = 3499, name = "Œuf Exclusif", emoji = "🖤", eggTier = 9, desc = "Un œuf Exclusif (rareté fixe, aucune amélioration) rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Espèce, taille et mutation tirées au sort : probabilités affichées avant l'achat. Aucun bonus de combat.", random = true },
+	EggDivine = { id = 3736452072, robux = 6999, name = "Œuf Divin", emoji = "😇", eggTier = 10, desc = "Un œuf Divin (rareté fixe, aucune amélioration) rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Espèce, taille et mutation tirées au sort : probabilités affichées avant l'achat. Aucun bonus de combat.", random = true },
 	Revive = { id = 3734229323, robux = 49, name = "Relance immédiate", emoji = "💫", desc = "Au Château : repars aussitôt là où tu es tombé, pv rétablis, sans compter la défaite. Le retour gratuit au début de la salle reste disponible." },
 	ServerLuck = { id = 3736121217, robux = 129, name = "Pluie de chance pour tous", emoji = "🌧️", desc = "10 min de +5 points de chance d'amélioration pour tout le serveur. Ton nom est remercié.", random = true },
 	GoldenBelt = { id = 3736121227, robux = 99, name = "Tapis doré", emoji = "🌟", desc = "10 min : le tapis du marché livre un œuf toutes les 4 s au lieu de 5, avec la table « doré » (affichée). Pour tout le serveur. Durées cumulables.", random = true },
@@ -959,11 +961,11 @@ Config.PRODUCTS = {
 	CoinPack = { id = 3734229339, robux = 99, name = "Sac de pièces", emoji = "👛", desc = "Offre 20 minutes de revenus (minimum 5 000 pièces)." },
 	-- Lot 16 : achats créés par la gestion (2026-11-26). Champs de catalogue (id, robux, cat, random, once, season, eggTier) posés par Config.SHOP (fin du fichier).
 	CoinPackS = { name = "Petit sac de pièces", emoji = "🪙", desc = "Les revenus de 5 minutes de jeu (au moins 1 000 pièces)." },
-	EggR2 = { name = "Œuf Peu commun", emoji = "🥚", desc = "Un œuf Peu commun (rareté fixe) dans ta base ou ton sac. Espèce, taille et mutation tirées au sort : probabilités affichées." },
-	EggR3 = { name = "Œuf Rare", emoji = "🥚", desc = "Un œuf Rare (rareté fixe) dans ta base ou ton sac. Espèce, taille et mutation tirées au sort : probabilités affichées." },
-	EggR4 = { name = "Œuf Épique", emoji = "🥚", desc = "Un œuf Épique (rareté fixe) dans ta base ou ton sac. Espèce, taille et mutation tirées au sort : probabilités affichées." },
-	EggR5 = { name = "Œuf Légendaire", emoji = "🥚", desc = "Un œuf Légendaire (rareté fixe) dans ta base ou ton sac. Espèce, taille et mutation tirées au sort : probabilités affichées." },
-	EggR7 = { name = "Œuf Ultra Rare", emoji = "🥚", desc = "Un œuf Ultra Rare (rareté fixe) dans ta base ou ton sac. Espèce, taille et mutation tirées au sort : probabilités affichées." },
+	EggR2 = { name = "Œuf Peu commun", emoji = "🥚", desc = "Un œuf Peu commun (rareté fixe, aucune amélioration) dans ta base, ton sac ou le coffre de débordement. Espèce, taille et mutation tirées au sort : probabilités affichées." },
+	EggR3 = { name = "Œuf Rare", emoji = "🥚", desc = "Un œuf Rare (rareté fixe, aucune amélioration) dans ta base, ton sac ou le coffre de débordement. Espèce, taille et mutation tirées au sort : probabilités affichées." },
+	EggR4 = { name = "Œuf Épique", emoji = "🥚", desc = "Un œuf Épique (rareté fixe, aucune amélioration) dans ta base, ton sac ou le coffre de débordement. Espèce, taille et mutation tirées au sort : probabilités affichées." },
+	EggR5 = { name = "Œuf Légendaire", emoji = "🥚", desc = "Un œuf Légendaire (rareté fixe, aucune amélioration) dans ta base, ton sac ou le coffre de débordement. Espèce, taille et mutation tirées au sort : probabilités affichées." },
+	EggR7 = { name = "Œuf Ultra Rare", emoji = "🥚", desc = "Un œuf Ultra Rare (rareté fixe, aucune amélioration) dans ta base, ton sac ou le coffre de débordement. Espèce, taille et mutation tirées au sort : probabilités affichées." },
 	LuckPotionMini = { name = "Potion express", emoji = "🧪", desc = "+25 points de chance d'amélioration pendant 5 min. Les durées s'ajoutent." },
 	DoubleLuck = { name = "Double chance", emoji = "🍀", desc = "30 min : tes points de chance d'amélioration comptent double (70 points au total au plus). Les durées s'ajoutent." },
 	ArenaTickets = { name = "Ticket d'arène", emoji = "🎫", desc = "5 combats de tour récompensés en plus, pour la journée UTC en cours. Aucune force n'est vendue." },
@@ -2686,8 +2688,8 @@ Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +
 Config.BELT = {
 	speed = 3, length = 60, maxEggs = 12, interval = 5, priceRatio = 0.6, buyCooldown = 3, legendaryDelay = 2, legendaryPerMinute = 1,
 	weights = { normal = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 }, golden = { 29.3205, 14.55, 31.5, 15.75, 6.5, 1.9, 0.469925, 0.009, 0, 0.000575 } }, -- lot 9 : doré = x2 à x2,5 du standard sur les raretés >= Rare (mesuré : +15 à +35 % de progression)
-	golden = { interval = 4, seconds = 600, maxSeconds = 2592000 }, welcome = { delay = 20, maxHatched = 5 }, -- lot 9 : doré 3 s -> 4 s (trop fort : -34 % de temps au premier Mythique)
-	private = { interval = 180, pending = 3, width = 10, depth = 3, z = -13 }, -- tapis privé : au centre-avant de la base (les 20 emplacements occupent le milieu), z local de son centre
+	golden = { interval = 4, seconds = 600, maxSeconds = 2592000 }, welcome = { delay = 20, maxHatched = 5, speed = 1.5, retry = 6, retries = 5 }, -- vague 1 (A2-A5) : œuf de bienvenue plus lent (40 s de traversée), reposé 6 s après chaque passage manqué jusqu'à ce qu'il soit pris (5 nouvelles chances par session au plus : pas de rappel sans fin pour un joueur absent) ; -- lot 9 : doré 3 s -> 4 s (trop fort : -34 % de temps au premier Mythique)
+	private = { interval = 180, pending = 3, width = 10, depth = 3, x = -17, z = -19 }, -- tapis privé : coin avant-gauche de la base (vague 1, audit A2-D : hors du trajet spawn -> emplacements, loin des invites des pads), x et z locaux de son centre
 }
 -- Portage : vitesse selon la rareté de l'œuf porté (produit pour plusieurs œufs, plancher 0,70).
 Config.CARRY = { weight = { 1, 1, 1, 0.95, 0.9, 0.85, 0.8, 0.78, 0.78, 0.75 }, floor = 0.7, beamTier = 5, beamRange = 120 }
@@ -7111,12 +7113,40 @@ function Belt.panel(Config, st, now)
 	return { normal = Config.beltOddsText("normal"), golden = Config.beltOddsText("golden"), active = golden and "golden" or "normal", left = left, status = status }
 end
 
--- Abscisse de l'œuf sur le tapis (de belt.x0 vers belt.x1 à `speed` studs/s) ; nil s'il est tombé dans le bac.
+-- Vitesse d'un œuf (studs/s) : la sienne (œuf de bienvenue, plus lent) ou celle du tapis.
+function Belt.speedOf(Config, egg)
+	local v = egg and egg.speed
+	if type(v) == "number" and v == v and v > 0 then
+		return v
+	end
+	return Config.BELT.speed
+end
+
+-- Abscisse de l'œuf sur le tapis (de belt.x0 vers belt.x1 à sa vitesse) ; nil s'il est tombé dans le bac.
 function Belt.positionX(Config, egg, now)
 	local B = Config.Map2.belt
-	local x = B.x0 + Config.BELT.speed * (now - egg.born)
+	local x = B.x0 + Belt.speedOf(Config, egg) * (now - egg.born)
 	if x > B.x1 then
 		return nil
+	end
+	return x
+end
+
+-- Vague 1 (A2-A1) : position AFFICHÉE d'un œuf du tapis côté client, calculée à chaque image depuis les attributs posés par le serveur
+-- (x0, x1, vitesse, heure de naissance en temps serveur). Jamais avant x0 ni après x1 ; valeurs invalides = x0. Même formule que positionX.
+function Belt.visualX(x0, x1, speed, born, now)
+	if type(x0) ~= "number" or type(x1) ~= "number" or x0 ~= x0 or x1 ~= x1 then
+		return 0
+	end
+	if type(speed) ~= "number" or type(born) ~= "number" or type(now) ~= "number" or speed ~= speed or born ~= born or now ~= now then
+		return x0
+	end
+	local x = x0 + speed * (now - born)
+	if x < x0 then
+		return x0
+	end
+	if x > x1 then
+		return x1
 	end
 	return x
 end
@@ -7138,10 +7168,13 @@ function Belt.step(Config, st, now)
 	local golden = Belt.goldenLeft(st, now) > 0
 	local interval = golden and C.golden.interval or C.interval
 	local weights = Config.foldWeights(golden and C.weights.golden or C.weights.normal) -- lot 9 : raretés sans espèce reportées vers le bas
+	if now - st.nextSpawn > 60 then
+		st.nextSpawn = now -- serveur en pause : pas de rattrapage massif (vague 1, A2-A2 : garde AVANT la boucle, sinon jamais vraie)
+	end
 	local guard = 0
 	while now >= st.nextSpawn and guard < 50 do
 		guard = guard + 1
-		if #st.eggs < C.maxEggs then
+		if #st.eggs < C.maxEggs and Belt.positionX(Config, { born = st.nextSpawn }, now) then -- vague 1 : jamais un œuf déjà sorti du tapis (ni visuel, ni annonce)
 			local r
 			r, st.rnd = nextRnd(st.rnd)
 			local egg = { id = st.nextId, tier = Belt.pick(weights, r), born = st.nextSpawn, claimedBy = nil, price = nil }
@@ -7151,9 +7184,6 @@ function Belt.step(Config, st, now)
 			spawned[#spawned + 1] = egg
 		end
 		st.nextSpawn = st.nextSpawn + interval
-	end
-	if now - st.nextSpawn > 60 then
-		st.nextSpawn = now -- serveur en pause : pas de rattrapage massif
 	end
 	return spawned, removed
 end
@@ -7165,10 +7195,20 @@ function Belt.welcome(Config, st, userId, hatched, now)
 		return nil
 	end
 	st.welcomed[userId] = true
-	local egg = { id = st.nextId, tier = 1, born = now, claimedBy = nil, price = 0, forUser = userId }
+	local egg = { id = st.nextId, tier = 1, born = now, claimedBy = nil, price = 0, forUser = userId, speed = W.speed }
 	st.nextId = st.nextId + 1
 	st.eggs[#st.eggs + 1] = egg
 	return egg
+end
+
+-- Vague 1 (A2-A5) : l'œuf de bienvenue est tombé dans le bac sans être pris : il pourra être reposé (Belt.welcome) pour ce joueur.
+-- Rien ne change s'il a été pris (claimedBy) : un seul œuf de bienvenue pris par joueur et par serveur.
+function Belt.welcomeMissed(st, egg)
+	if type(egg) == "table" and egg.forUser and not egg.claimedBy then
+		st.welcomed[egg.forUser] = nil
+		return true
+	end
+	return false
 end
 
 -- Tapis privé (pass PrivateBelt) : état { acc, pending = { raretés } }. Un œuf gratuit toutes les `interval` secondes d'ACTIVITÉ (`active` : le joueur a agi ou bougé dans
@@ -7258,7 +7298,7 @@ end
 
 -- Vérifie le DÉPART d'un corbeau. thief = { userId, tokens, level, playMinutes, freeSlot, dailyDone, flying, newbie, inCastle }
 -- (lot 7b : thief et victim portent aussi accountAgeDays ; egg porte rvAt = os.time() du dernier vol par corbeau, nil sinon)
--- victim = { userId, level, playMinutes, newbie, inCastle, graceUntil, shieldUntil, ravenCooldownUntil, friendOfThief, blockFriendRavens }
+-- victim = { userId, level, playMinutes, newbie, inCastle, graceUntil, shieldUntil, ravenCooldownUntil, friendOfThief, blockFriendRavens, doorUntil (vague 1) }
 -- egg = { tier, incubating, eggShieldUntil, endsAt }, now en secondes (os.time). Retourne true ou (false, code).
 function Raven.canLaunch(Config, thief, victim, egg, now)
 	local R = Config.REMOTE_STEAL
@@ -7303,6 +7343,9 @@ function Raven.canLaunch(Config, thief, victim, egg, now)
 	end
 	if now < (victim.graceUntil or 0) then
 		return false, "grace"
+	end
+	if type(victim.doorUntil) == "number" and now < victim.doorUntil then
+		return false, "doorClosed" -- vague 1 (A2-E1) : porte de base fermée = aucun vol, corbeau compris (comme l'annonce le message)
 	end
 	if victim.friendOfThief and victim.blockFriendRavens then
 		return false, "friendBlocked"
@@ -7420,6 +7463,10 @@ function Raven.settle(w)
 	if w.now < w.endsAt then
 		return "pending", "flying"
 	end
+	if w.doorClosed then
+		return "aborted", "door" -- vague 1 : la victime a fermé sa porte pendant le vol : le corbeau rentre (jeton rendu)
+	end
+
 	if w.shielded then
 		return "aborted", "shield" -- un autre corbeau (ou un vol) vient de protéger la victime : un seul vol à la fois la dépouille
 	end
@@ -8658,7 +8705,89 @@ function Guard.nextState(st, dt, p, cfg)
 	return { state = s, timer = timer, lost = lost }, event
 end
 
+-- Vague 1 (A2-F2) : demi-tour progressif. Fait tourner la direction (fx, fz) vers (tx, tz) d'au plus `maxRad` radians ; retourne un vecteur unitaire.
+-- Sans math.atan2 : angle par le produit scalaire (acos borné), sens par le produit vectoriel. Direction cible nulle ou invalide : direction actuelle.
+function Guard.turn(fx, fz, tx, tz, maxRad)
+	local fl, tl = len(fx, fz), len(tx, tz)
+	if type(maxRad) ~= "number" or maxRad ~= maxRad or maxRad < 0 then
+		maxRad = 0
+	end
+	if fl < 1e-6 then
+		if tl < 1e-6 then
+			return 1, 0
+		end
+		return tx / tl, tz / tl
+	end
+	fx, fz = fx / fl, fz / fl
+	if tl < 1e-6 then
+		return fx, fz
+	end
+	tx, tz = tx / tl, tz / tl
+	local dot = math.max(-1, math.min(1, fx * tx + fz * tz))
+	local ang = math.acos(dot)
+	if ang <= maxRad then
+		return tx, tz
+	end
+	local cross = fx * tz - fz * tx
+	local a = (cross >= 0 and 1 or -1) * maxRad
+	if cross == 0 and dot < 0 then
+		a = maxRad -- demi-tour exact : sens arbitraire mais stable
+	end
+	local c, s = math.cos(a), math.sin(a)
+	return fx * c - fz * s, fx * s + fz * c
+end
+
+-- Vague 1 (A2-F1) : patrouille à points de passage avec pauses (états « walk » et « idle »), sans motif répétitif.
+-- pt = { mode, goal, idle, scan, last } (modifiée en place) ; x = abscisse actuelle ; cx, half = poste et demi-longueur ; r = nombre dans [0, 1) ;
+-- cfg = { idleMin, idleMax, minLeg, arrive }. Retourne (mode, goal) : « walk » vers goal, ou « idle » (regarde autour, ne bouge pas).
+-- Garanties (testées) : goal toujours dans [cx - half, cx + half], deux points successifs à au moins minLeg x half l'un de l'autre, pause bornée.
+function Guard.patrolStep(pt, dt, x, cx, half, r, cfg)
+	half = math.max(0, half)
+	local lo, hi = cx - half, cx + half
+	if pt.mode ~= "walk" and pt.mode ~= "idle" then
+		pt.mode, pt.goal, pt.idle, pt.scan = "walk", nil, 0, 0
+	end
+	local function newGoal()
+		local leg = (cfg.minLeg or 0.4) * half * 2
+		local g = lo + r * (hi - lo)
+		if math.abs(g - x) < leg then -- trop près : on part du côté où il y a le plus de place (au moins `leg` plus loin)
+			if x - lo > hi - x then
+				g = lo + r * math.max(0, x - leg - lo)
+			else
+				g = x + leg + r * math.max(0, hi - x - leg)
+			end
+		end
+		return math.max(lo, math.min(hi, g))
+	end
+	if pt.mode == "idle" then
+		pt.idle = pt.idle - dt
+		pt.scan = (pt.scan or 0) + dt
+		if pt.idle <= 0 then
+			pt.mode, pt.goal, pt.scan = "walk", newGoal(), 0
+		end
+		return pt.mode, pt.goal
+	end
+	if type(pt.goal) ~= "number" or pt.goal < lo or pt.goal > hi then
+		pt.goal = newGoal()
+	end
+	if math.abs(pt.goal - x) <= (cfg.arrive or 0.5) then
+		pt.last = pt.goal
+		pt.mode = "idle"
+		pt.idle = (cfg.idleMin or 1.5) + r * ((cfg.idleMax or 3) - (cfg.idleMin or 1.5))
+		pt.scan = 0
+	end
+	return pt.mode, pt.goal
+end
+
+-- Regard d'un gardien à l'arrêt (pause de patrouille ou enquête) : balaie ±`amp` radians autour de la direction (fx, fz), période ~3 s.
+function Guard.scanLook(fx, fz, t, amp)
+	local a = math.sin(t * 2.1) * (amp or 0.7)
+	local c, s = math.cos(a), math.sin(a)
+	return fx * c - fz * s, fx * s + fz * c
+end
+
 -- Alarme du nid (cour de Zed, lot 8A) : l'ours réveillé passe directement en poursuite du voleur (nouvelle table d'état).
+
 function Guard.charge(_st)
 	return { state = "chase", timer = 0, lost = 0 }
 end
@@ -13114,15 +13243,14 @@ local function egg(tier, name, detailHead, notDoText)
 	}
 end
 
-local UP_HEAD = "Contenu et probabilités exacts affichés avant l'achat (les bonus de chance actifs changent la part d'amélioration d'un cran, jamais de rétrogradation)."
 local FIXED_HEAD = "Rareté fixe, pas d'amélioration possible : le contenu et les probabilités exacts sont affichés avant l'achat."
 
 ---------------------------------------------------------------- Œufs
-I.EggR2 = egg(2, "Peu commun", UP_HEAD)
-I.EggR3 = egg(3, "Rare", UP_HEAD)
-I.EggR4 = egg(4, "Épique", UP_HEAD)
-I.EggR5 = egg(5, "Légendaire", UP_HEAD)
-I.ExclusiveEgg = egg(6, "Mythique", UP_HEAD .. " Œuf de rareté Mythique (ancien nom « Œuf exclusif Mythique ») : à ne pas confondre avec l'Œuf Exclusif (rareté Exclusif).")
+I.EggR2 = egg(2, "Peu commun", FIXED_HEAD)
+I.EggR3 = egg(3, "Rare", FIXED_HEAD)
+I.EggR4 = egg(4, "Épique", FIXED_HEAD)
+I.EggR5 = egg(5, "Légendaire", FIXED_HEAD)
+I.ExclusiveEgg = egg(6, "Mythique", FIXED_HEAD .. " Œuf de rareté Mythique (ancien nom « Œuf exclusif Mythique ») : à ne pas confondre avec l'Œuf Exclusif (rareté Exclusif).")
 I.EggR7 = egg(7, "Ultra Rare", FIXED_HEAD)
 I.EggSecret = egg(8, "Secret", FIXED_HEAD .. " Masqué tant qu'aucune espèce Secret n'est publiée.")
 I.EggExclusive = egg(9, "Exclusif", FIXED_HEAD .. " Les espèces Exclusif sont liées à une fenêtre (fête limitée ou saison du passe de combat) : l'œuf n'est en vente que pendant une fenêtre ouverte et l'espèce est tirée au sort parmi celles de la fenêtre en cours (table affichée), comme la taille et la mutation. Masqué hors fenêtre.", "ne donne aucune force en combat, ne protège pas du vol et rapporte moins qu'un Secret")
@@ -13811,7 +13939,7 @@ function Shop.eggContentText(config, key, upPoints, open)
 	if #list == 0 then
 		return ""
 	end
-	local up = type(upPoints) == "number" and upPoints or (config.UPGRADE and config.UPGRADE.base) or 0
+	local up = 0 -- vague 1 (A2-B3) : un œuf ACHETÉ a une rareté fixe, sans amélioration (Main : champ fx) ; upPoints est ignoré (signature conservée)
 	local lines = {}
 	for _, e in ipairs(list) do
 		local t = config.TIERS[e.tier]
@@ -21827,8 +21955,8 @@ local function luckPoints(s)
 	return Lot7.L16.luckTotal(pts, os.time() < s.data.doubleUntil and s.restricted == false) -- lot 16 : Double chance (x2, 70 points au plus ; produit à hasard : seulement si PolicyService a confirmé)
 end
 
-local function rollPet(s, eggTier, guaranteed)
-	local up = Config.effectiveUp(eggTier, luckPoints(s), Config.dexTopTier(s.data.dex)) -- lot 9 : pas d'amélioration vers une rareté jamais découverte
+local function rollPet(s, eggTier, guaranteed, fixed)
+	local up = fixed and 0 or Config.effectiveUp(eggTier, luckPoints(s), Config.dexTopTier(s.data.dex)) -- lot 9 : pas d'amélioration vers une rareté jamais découverte ; vague 1 : 0 pour un œuf acheté à rareté fixe
 	local alien = evKey() == "alien"
 	local open = Config.debugForceTier(RunService:IsStudio()) and Config.allEventTags() or Lot7.L16.openEv(os.time()) -- A5 : espèces d'événement / de saison seulement dans leur fenêtre (A9 : toutes, Studio seulement)
 	local pet = Rules.rollPet(eggTier, up, alien, rnd, guaranteed, open)
@@ -22585,19 +22713,53 @@ function Lot7.oddsAnnounce(s, i, def, p, odds, fx)
 	end
 end
 
-function hatch(s, i)
+-- Vague 1 (A4-02) : fin du mode « discret » (arrivée) au premier vrai geste du joueur (déplacement, action, invite) : les éclosions faites
+-- en silence depuis l'arrivée (œufs finis hors ligne) sont résumées en UN message, sans rafale d'animations.
+function Lot7.endQuiet(s)
+	if not s or not s.quiet then
+		return
+	end
+	s.quiet = false
+	local list = s.quietList or {}
+	s.quietList = nil
+	if #list > 0 then
+		local shown = {}
+		for n = 1, math.min(#list, 4) do
+			shown[n] = list[n]
+		end
+		notify(s.player, "🐣 Pendant ton absence, " .. #list .. " œuf(s) ont éclos : " .. table.concat(shown, ", ") .. (#list > 4 and "…" or "") .. ". Va voir ta base !", "claim")
+	end
+end
+-- Vague 1 (vente) : base pleine : comment libérer un emplacement (le bouton « Vendre » est dans 📖 Pets, onglets Œufs et Pets).
+Lot7.FULL_MSG = "Base pleine ! Ouvre 📖 Pets et touche « Vendre » sur un œuf ou un pet : tu récupères des pièces et libères un emplacement."
+-- Vague 1 (vente) : un emplacement vendu quitte la liste des suiveurs ET l'équipe de combat (sinon l'équipe pointait un emplacement vide ou un autre pet).
+function Lot7.dropSlot(s, i)
+	for _, list in ipairs({ s.data.equip, s.data.battle and s.data.battle.team or {} }) do
+		for n = #list, 1, -1 do
+			if list[n] == i then
+				table.remove(list, n)
+			end
+		end
+	end
+end
+Lot7.PASSIVE = {
+
+ sync = true, shopEv = true, seasonView = true, top = true, ravenList = true, cineSeen = true, evoPreview = true, onbSkip = true }
+
+function hatch(s, i, quiet)
 	local d = s.data
 	local sl = d.slots[i]
 	if not sl or sl.k ~= "e" then
 		return
 	end
 	local eggT = Config.debugForceTier(RunService:IsStudio()) or sl.t -- A9 : Config.Debug.forceHatch, Studio seulement (nil en production)
-	local guaranteed = Config.PITY_ENABLED and eggT <= Config.UPGRADE.maxEggTier and d.pity >= Config.PITY_EVERY - 1
-	local p, upPoints, alienBoost, open = rollPet(s, eggT, guaranteed)
+	local fixedEgg = sl.fx == true -- vague 1 : œuf acheté à rareté fixe : ni amélioration, ni pitié
+	local guaranteed = not fixedEgg and Config.PITY_ENABLED and eggT <= Config.UPGRADE.maxEggTier and d.pity >= Config.PITY_EVERY - 1
+	local p, upPoints, alienBoost, open = rollPet(s, eggT, guaranteed, fixedEgg)
 	local oneIn = Reveal.oneIn(Config, Rules, eggT, upPoints, alienBoost, p.p, p.s, p.m, guaranteed, open)
 	if p.tier > eggT then
 		d.pity = 0
-	elseif eggT <= Config.UPGRADE.maxEggTier then
+	elseif eggT <= Config.UPGRADE.maxEggTier and not fixedEgg then
 		d.pity += 1
 	end
 	local firstOfTier = true -- lot 9 (mesure) : première fois que cette rareté est obtenue ?
@@ -22651,7 +22813,7 @@ function hatch(s, i)
 			end
 		end)
 	end
-	refreshPad(s, i, true)
+	refreshPad(s, i, not quiet)
 	qp(s, "hatch", 1)
 	local def = Config.PETS[p.p]
 	L15.onHatch(s, def.tier) -- lot 15 : quête bonus « éclosion Épique+ », calme des PNJ après une grande révélation
@@ -22665,6 +22827,12 @@ function hatch(s, i)
 		qp(s, "rare", 1)
 	end
 	storyRefresh(s)
+	if quiet then -- vague 1 (A4-02) : éclosion à l'arrivée, avant tout geste du joueur : aucune animation, résumé plus tard (Lot7.endQuiet)
+		s.quietList = s.quietList or {}
+		s.quietList[#s.quietList + 1] = Config.petName(p.p, p.s, p.m)
+		sync(s)
+		return
+	end
 	local big = Config.tierAtLeast(def.tier, "announce") or p.m > 1 or p.s >= 4
 	local col = Config.MUTS[p.m].color or Config.TIERS[def.tier].color
 	Builder.burst(s.plot.pads[i].part.Position + Vector3.new(0, 3, 0), col, big and 90 or 25, big)
@@ -22861,6 +23029,7 @@ task.spawn(function()
 end)
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
+	Lot7.endQuiet(sessions[player]) -- vague 1 (A4-02) : une invite utilisée = le joueur a commencé
 	if CollectionService:HasTag(prompt, "BeltEgg") then
 		beltBuy(player, prompt)
 		return
@@ -23263,6 +23432,12 @@ local function guardsStep(dt)
 					best.st = Guard.charge(best.st)
 					best.target, best.charge, best.wps = pc.player, pc.player, nil
 					best.last = Vector3.new(proot.Position.X, best.pos.Y, proot.Position.Z)
+					do -- vague 1 : réveillé par l'alarme, l'ours fait face au voleur tout de suite (pas de rotation progressive pour une charge)
+						local to = Vector3.new(proot.Position.X - best.pos.X, 0, proot.Position.Z - best.pos.Z)
+						if to.Magnitude > 0.01 then
+							best.look = to.Unit
+						end
+					end
 					if best.mark then
 						best.mark.Text = "❗"
 					end
@@ -23353,18 +23528,34 @@ local function guardsStep(dt)
 		local look = nil
 		local prevPos = g.pos
 		local want = false -- le gardien DEVRAIT-il avancer ? (sert à la détection de blocage)
+		if state ~= "patrol" then
+			g.pt = nil -- vague 1 : la patrouille repart d'un point neuf au retour
+		end
 		if state == "patrol" then
-			want = true
-			g.pos += Vector3.new(g.dir * r.patrolSpeed * dt, 0, 0)
-			if g.pos.X > g.cx + g.patrolHalf then
-				g.dir = -1
-			elseif g.pos.X < g.cx - g.patrolHalf then
-				g.dir = 1
+			-- vague 1 (A2-F1) : points de passage tirés au hasard dans la zone de patrouille, pause de 1,5 à 3 s à chaque point (regard qui balaie)
+			g.pt = g.pt or {}
+			local mode, goalX = Guard.patrolStep(g.pt, dt, g.pos.X, g.cx, g.patrolHalf, rng:NextNumber(), GC.patrol)
+			g.sub = mode
+			if mode == "walk" and goalX then
+				want = true
+				local dx = goalX - g.pos.X
+				g.dir = dx >= 0 and 1 or -1
+				g.pos += Vector3.new(g.dir * math.min(math.abs(dx), r.patrolSpeed * dt), 0, 0)
+				look = Vector3.new(g.dir, 0, 0)
+			else
+				local sx, sz = Guard.scanLook(g.dir, 0, g.pt.scan or 0, math.rad(40))
+				look = Vector3.new(sx, 0, sz)
 			end
-			look = Vector3.new(g.dir, 0, 0)
 		elseif state == "alert" then
 			local to = g.last and (g.last - g.pos) or g.look -- s'arrête et se tourne vers le bruit ou la dernière position vue
 			look = Vector3.new(to.X, 0, to.Z)
+			g.sub = "alert"
+			if g.last and not percept.sees and (g.st.timer or 0) < GC.alertMax - 0.5 and Vector3.new(to.X, 0, to.Z).Magnitude > 3 then
+				-- vague 1 (A2-F5) : « enquête » : un bruit sans le voir -> il va voir, au pas, d'où il vient (puis rentre si rien)
+				g.sub = "investigate"
+				local step = Vector3.new(to.X, 0, to.Z)
+				g.pos += step.Unit * math.min(step.Magnitude - 3, r.patrolSpeed * 0.7 * dt)
+			end
 		elseif state == "chase" or state == "lostChase" then
 			local goal = (state == "chase" and troot) and Vector3.new(troot.Position.X, g.pos.Y, troot.Position.Z) or g.last
 			if goal then
@@ -23402,6 +23593,7 @@ local function guardsStep(dt)
 			g.pos = Vector3.new(g.cx, g.pos.Y, g.patrolZ)
 			g.wps, g.target, g.last = nil, nil, nil
 			g.st = { state = "patrol", timer = 0, lost = 0 }
+			g.pt = nil
 			g.stuckFixes = (g.stuckFixes or 0) + 1
 			pcall(function()
 				g.model:SetAttribute("StuckFixes", g.stuckFixes)
@@ -23409,7 +23601,11 @@ local function guardsStep(dt)
 			look = Vector3.new(g.dir, 0, 0)
 		end
 		if look and look.Magnitude > 0.01 then
-			g.look = look.Unit
+			-- vague 1 (A2-F2) : demi-tour progressif (turnRate degrés/s, plus vif en poursuite) : le cône de vue suit le visuel, plus de pivot de 180 degrés en une image
+			local lu = look.Unit
+			local rate = math.rad(GC.turnRate or 270) * ((state == "chase" or state == "lostChase") and (GC.chaseTurn or 2.5) or 1)
+			local nx, nz = Guard.turn(g.look.X, g.look.Z, lu.X, lu.Z, rate * dt)
+			g.look = Vector3.new(nx, 0, nz)
 		end
 		-- orientation vers la marche + animation procédurale (rebond et roulis en marchant, respiration à l'arrêt)
 		g.speedNow = (g.speedNow or 0) * 0.8 + (moved / math.max(dt, 1e-3)) * 0.2
@@ -23786,6 +23982,12 @@ local function fastTick(dt)
 			if s.lastPos and (pos - s.lastPos).Magnitude > 0.3 then
 				s.lastActive = os.clock() -- déplacement = joueur actif
 			end
+			if s.quiet then -- vague 1 (A4-02) : premier vrai déplacement (6 studs à l'horizontale depuis l'arrivée) = le joueur a commencé
+				s.quietPos = s.quietPos or pos
+				if Vector3.new(pos.X - s.quietPos.X, 0, pos.Z - s.quietPos.Z).Magnitude > 6 then
+					Lot7.endQuiet(s)
+				end
+			end
 			s.lastPos = pos
 			-- intrusion : un autre joueur entre dans la base d'un hôte (alarme au niveau 3, chien de garde au niveau 5)
 			do
@@ -23812,7 +24014,7 @@ local function fastTick(dt)
 				if not i then
 					if os.clock() - s.lastFull > 4 then
 						s.lastFull = os.clock()
-						notify(player, "Base pleine ! Vends un pet ou agrandis-la.")
+						notify(player, Lot7.FULL_MSG)
 					end
 				else
 					local e = table.remove(s.carry, 1)
@@ -23906,7 +24108,7 @@ local function slowTick(dt)
 				local sl = d.slots[i]
 				if sl and sl.k == "e" then
 					if now >= sl.ends then
-						hatch(s, i)
+						hatch(s, i, s.quiet == true and sl.ends <= (s.quietBefore or 0)) -- vague 1 (A4-02) : œuf fini hors ligne (avant l'arrivée) : discret tant que le joueur n'a rien fait
 					else
 						local lbl = s.labels[i]
 						if lbl then
@@ -23945,7 +24147,13 @@ end
 
 local acc1, acc2, acc3, acc4 = 0, 0, 0, 0
 RunService.Heartbeat:Connect(function(dt)
-	guardsStep(dt)
+	K8.guardAcc = (K8.guardAcc or 0) + dt -- vague 1 (A2-F3) : gardiens à 30 Hz au plus (au lieu de chaque image) : moins de PivotTo répliqués
+	if K8.guardAcc >= 1 / (GC.stepHz or 30) then
+		local dg = K8.guardAcc
+		K8.guardAcc = 0
+		guardsStep(dg)
+	end
+
 	acc4 += dt
 	if acc4 >= 0.1 then
 		local d4 = acc4
@@ -23997,7 +24205,21 @@ local function beltRemoveVisual(id)
 			local op = Players:GetPlayerByUserId(v.egg.forUser)
 			local os_ = op and sessions[op]
 			if os_ and os_.welcome == "offered" then
-				os_.welcome = "gone" -- l'œuf de bienvenue est tombé dans le bac sans être pris
+				-- vague 1 (A2-A5) : l'œuf de bienvenue est tombé dans le bac sans être pris : il revient (un seul à la fois) jusqu'à ce que le joueur le prenne
+				os_.welcomeRetries = (os_.welcomeRetries or 0) + 1
+				if os_.welcomeRetries <= (BC.welcome.retries or 5) and Belt.welcomeMissed(beltSt, v.egg) and K8.beltWelcome then
+					os_.welcome = "wait"
+
+					notify(op, "🎁 Ton œuf de bienvenue revient sur le tapis du marché dans quelques secondes !")
+					task.delay(BC.welcome.retry or 6, function()
+						local okW, errW = pcall(K8.beltWelcome, op, os_, true)
+						if not okW then
+							warn("[belt] œuf de bienvenue : " .. tostring(errW))
+						end
+					end)
+				else
+					os_.welcome = "gone"
+				end
 				sync(os_)
 			end
 		end
@@ -24014,7 +24236,13 @@ local function beltAnnounce(tier)
 	end
 end
 
+-- Vague 1 (A2-B) : texte de l'action d'achat d'un œuf du tapis (prix en pièces, lisible et sans ambiguïté).
+function Lot7.beltBuyText(price)
+	return "Acheter : " .. Config.fmt(price) .. " pièces"
+end
+
 local function beltAddVisual(egg, ownerName)
+
 	local t = Config.TIERS[egg.tier]
 	local part = Builder.egg(egg.tier, true)
 	local x = Belt.positionX(Config, egg, os.clock()) or Config.Map2.belt.x0
@@ -24025,7 +24253,20 @@ local function beltAddVisual(egg, ownerName)
 	if egg.forUser then
 		part:SetAttribute("ForUser", egg.forUser)
 	end
-	CollectionService:AddTag(part, "EggShake")
+	-- vague 1 (A2-A1) : PAS de tag EggShake (il figeait l'œuf à sa position de première vue côté client). Le client calcule x(t) depuis ces attributs
+	-- (Belt.visualX, temps serveur) ; le serveur garde sa propre position (10 Hz) pour valider l'achat.
+	local okT, serverNow = pcall(function()
+		return workspace:GetServerTimeNow()
+	end)
+	if okT and type(serverNow) == "number" then
+		part:SetAttribute("BeltBorn", serverNow - (os.clock() - egg.born))
+		part:SetAttribute("BeltSpeed", Belt.speedOf(Config, egg))
+		part:SetAttribute("BeltX0", Config.Map2.belt.x0)
+		part:SetAttribute("BeltX1", Config.Map2.belt.x1)
+		part:SetAttribute("BeltY", BELT_Y)
+		part:SetAttribute("BeltZ", Config.Map2.belt.z)
+		CollectionService:AddTag(part, "BeltMover")
+	end
 	local rare = Config.tierAtLeast(egg.tier, "announce")
 	if rare then
 		CollectionService:AddTag(part, "BeltRare") -- annonce visuelle côté client
@@ -24035,8 +24276,8 @@ local function beltAddVisual(egg, ownerName)
 		pr.ActionText = "Prendre (gratuit)"
 		pr.ObjectText = "Œuf de bienvenue"
 	else
-		pr.ActionText = "Acheter 🪙 " .. Config.fmt(egg.price)
-		pr.ObjectText = "Œuf " .. t.name
+		pr.ActionText = Lot7.beltBuyText(egg.price) -- vague 1 (A2-B, tapis du marché) : prix lisible dans l'action
+		pr.ObjectText = "Œuf " .. t.name .. " · tapis du marché"
 	end
 	pr.HoldDuration = 0.3
 	pr.MaxActivationDistance = 10
@@ -24052,7 +24293,7 @@ local function beltAddVisual(egg, ownerName)
 	if egg.forUser then
 		label = "🎁 Œuf de bienvenue de " .. tostring(ownerName or "?") .. "\nGratuit"
 	else
-		label = t.name .. "\n🪙 " .. Config.fmt(egg.price)
+		label = t.name .. "\n" .. Config.fmt(egg.price) .. " pièces 🪙"
 	end
 	Builder.sign(part, label, t.color, 3, 200)
 	part.Parent = beltFolder
@@ -24148,7 +24389,7 @@ Builder.beltHooks = { goldenAdd = goldenBeltAdd, stats = function() -- crochet i
 end }
 
 -- Œuf de bienvenue : une fois par joueur, 20 s après l'arrivée, si hatched < 5 ; gratuit, étiqueté à son nom, achetable par lui seul.
-local function beltWelcome(player, s)
+local function beltWelcome(player, s, again)
 	for _ = 1, 8 do
 		if not (player.Parent and sessions[player] == s) then
 			return
@@ -24157,7 +24398,9 @@ local function beltWelcome(player, s)
 		if egg then
 			s.welcome = "offered"
 			beltAddVisual(egg, player.DisplayName)
-			notify(player, "🎁 Un œuf de bienvenue t'attend sur le tapis du marché : il est gratuit, et il est à toi !", "event")
+			if not again then
+				notify(player, "🎁 Un œuf de bienvenue t'attend sur le tapis du marché : il est gratuit, et il est à toi !", "event")
+			end
 			sync(s)
 			return
 		end
@@ -24170,8 +24413,10 @@ local function beltWelcome(player, s)
 	end
 	s.welcome = "none"
 end
+K8.beltWelcome = beltWelcome -- vague 1 : appelé aussi par beltRemoveVisual (définie plus haut) quand l'œuf de bienvenue est manqué
 
 local BELT_MSG = {
+
 	late = "Trop tard ! Quelqu'un a pris cet œuf.",
 	gone = "Trop tard ! Cet œuf n'est plus sur le tapis.",
 	cooldown = "Attends un peu avant d'acheter un autre œuf.",
@@ -24197,16 +24442,17 @@ function beltBuy(player, prompt)
 		return
 	end
 	if (root.Position - v.part.CFrame.Position).Magnitude > BELT_REACH then
+		notify(player, "Approche-toi de l'œuf pour le prendre.", "refuse") -- vague 1 : plus de refus silencieux
 		return
 	end
 	if #s.carry >= carryCap(s.data) then
-		notify(player, "Sac plein ! Rapporte tes œufs à ta base.")
+		notify(player, "Tes mains sont pleines : rapporte d'abord ton œuf à ta base.", "refuse") -- vague 1 : « mains » (portage), pas le sac d'œufs
 		return
 	end
 	local ok, res = Belt.tryBuy(Config, beltSt, player.UserId, id, s.data.coins, now)
 	if not ok then
 		if res == "poor" then
-			notify(player, "Pas assez de pièces : il te faut " .. Config.fmt(v.egg.price) .. " 🪙.", "refuse")
+			notify(player, "Pas assez de pièces : cet œuf coûte " .. Config.fmt(v.egg.price) .. " 🪙, il t'en manque " .. Config.fmt(math.max(0, math.ceil(v.egg.price - s.data.coins))) .. ".", "refuse")
 		else
 			notify(player, BELT_MSG[res] or "Achat impossible.", "refuse")
 		end
@@ -24258,8 +24504,9 @@ end
 function actions.lockDoor(s)
 	local now = os.clock()
 	if (s.lockUntil or 0) > now then
-		return
+		return notify(s.player, "🔒 Ta porte est déjà fermée : encore " .. math.ceil(s.lockUntil - now) .. " s.") -- vague 1 : plus de refus silencieux
 	end
+	-- (protection débutant : la porte reste utilisable ; le client masque seulement le bouton)
 	if (s.lockReadyAt or 0) > now then
 		notify(s.player, "🔒 La porte se recharge : encore " .. math.ceil(s.lockReadyAt - now) .. " s.")
 		return
@@ -24276,7 +24523,7 @@ function actions.lockDoor(s)
 	s.player:SetAttribute("DoorUntil", server + dur)
 	s.player:SetAttribute("DoorReady", server + dur + Config.DOOR.cooldown)
 	setDoorBarrier(s, true)
-	notify(s.player, "🔒 Porte fermée pendant " .. dur .. " s : personne ne peut voler tes œufs.")
+	notify(s.player, "🔒 Porte fermée pendant " .. dur .. " s : aucun vol possible, ni à pied ni par corbeau. Recharge ensuite " .. Config.DOOR.cooldown .. " s.") -- vague 1 (A2-E1) : le Corbeau est aussi bloqué
 end
 
 -- Fin anticipée de la protection débutant (« Je suis prêt pour le PvP »).
@@ -24347,7 +24594,7 @@ function actions.buyEgg(s, tier)
 	end
 	local i = freeSlot(s)
 	if not i then
-		return notify(s.player, "Base pleine !")
+		return notify(s.player, Lot7.FULL_MSG, "refuse")
 	end
 	d.coins -= price
 	tele.economy(s.player, price, d.coins, "egg_r" .. tier) -- lot 9 : pièces dépensées en œufs
@@ -24388,11 +24635,14 @@ function actions.sell(s, i)
 	if not sl or sl.k ~= "p" then
 		return
 	end
-	s.data.coins += Config.sellValue(sl.p, sl.s, sl.m)
+	local gain = Config.sellValue(sl.p, sl.s, sl.m)
+	s.data.coins += gain
 	s.data.slots[i] = false
+	Lot7.dropSlot(s, i) -- vague 1 : un pet vendu ne suit plus le joueur et quitte l'équipe de combat
 	qp(s, "sell", 1)
 	refreshPad(s, i)
 	rebuildFollowers(s)
+	notify(s.player, "🪙 +" .. Config.fmt(gain) .. " : " .. Config.petName(sl.p, sl.s, sl.m) .. " vendu, emplacement " .. i .. " libéré.", "buy") -- vague 1 : vente confirmée
 	sync(s)
 end
 
@@ -24405,10 +24655,12 @@ function actions.sellEgg(s, i)
 	if not sl or sl.k ~= "e" then
 		return
 	end
-	s.data.coins += Config.eggSellValue(sl.t)
+	local gain = Config.eggSellValue(sl.t)
+	s.data.coins += gain
 	s.data.slots[i] = false
 	refreshPad(s, i)
 	qp(s, "sell", 1)
+	notify(s.player, "🪙 +" .. Config.fmt(gain) .. " : œuf " .. Config.TIERS[sl.t].name .. " vendu, emplacement " .. i .. " libéré.", "buy") -- vague 1 : vente confirmée
 	sync(s)
 end
 
@@ -24421,6 +24673,7 @@ function actions.sellDupes(s)
 	end
 	for _, i in ipairs(list) do
 		d.slots[i] = false
+		Lot7.dropSlot(s, i) -- vague 1 : quitte aussi l'équipe de combat
 		refreshPad(s, i)
 		for n = #d.equip, 1, -1 do
 			if d.equip[n] == i then
@@ -24861,11 +25114,18 @@ RAction.OnServerEvent:Connect(function(player, action, arg)
 		return
 	end
 	local now = os.clock()
-	if now - s.lastAct < 0.08 then
+	-- vague 1 (« Combattre » ne marchait pas) : l'anti-rafale est PAR ACTION. Avant, il était global : le client envoie « setTeam » puis « towerStart »
+	-- (ou « pvpDefense », « liveQueue ») dans la même image, et la seconde demande était jetée en silence (moins de 0,08 s après la première).
+	s.lastActBy = s.lastActBy or {}
+	if now - (s.lastActBy[action] or -1) < 0.08 then
 		return
 	end
+	s.lastActBy[action] = now
 	s.lastAct = now
 	s.lastActive = now -- toute action = joueur actif
+	if s.quiet and actions[action] and not Lot7.PASSIVE[action] then
+		Lot7.endQuiet(s) -- vague 1 (A4-02) : premier geste du joueur
+	end
 	if s.evoBusy and action ~= "sync" then -- idée 2 : aucune autre action pendant la sauvegarde d'une évolution (quelques secondes au plus)
 		return
 	end
@@ -25226,8 +25486,14 @@ function actions.liveCancel(s)
 end
 
 function actions.towerStart(s, floor)
-	if s.battle or s.castle or type(floor) ~= "number" or floor ~= floor or floor % 1 ~= 0 then
+	if type(floor) ~= "number" or floor ~= floor or floor % 1 ~= 0 then
 		return
+	end
+	if s.battle then
+		return notify(s.player, "⚔️ Un combat est déjà en cours.", "refuse") -- vague 1 : plus de refus silencieux
+	end
+	if s.castle then
+		return notify(s.player, "⚔️ Pas de combat de l'arène pendant le Château.", "refuse")
 	end
 	local b = battleDay(s)
 	if floor < 1 or floor > TW.floors or floor > b.best + 1 then
@@ -25696,19 +25962,28 @@ do
 	end
 	-- Fabrique d'emplacement d'œuf (incubation et bouclier comme tous les œufs posés).
 	-- og = origine figée des œufs posés (vitrine) : "g" gagné en jouant, "r" payé ; absent = inconnu (sac d'œufs, coffre de débordement : jamais compté).
-	function L15.mkEgg(s, og)
+	function L15.mkEgg(s, og, fixed)
 		return function(tier)
-			return { k = "e", t = tier, ends = os.time() + hatchTime(s, tier), shield = os.time() + shieldTime(s), og = og }
+			local fx = fixed == true
+			if fixed == "take" then -- vague 1 : œuf sorti du sac ou du coffre : il garde sa rareté fixe s'il venait d'un achat (compteur d.fixEgg)
+				local k = tostring(tier)
+				local n = s.data.fixEgg[k]
+				if type(n) == "number" and n > 0 then
+					s.data.fixEgg[k] = n > 1 and n - 1 or nil
+					fx = true
+				end
+			end
+			return { k = "e", t = tier, ends = os.time() + hatchTime(s, tier), shield = os.time() + shieldTime(s), og = og, fx = fx or nil }
 		end
 	end
 	-- Range des œufs (base puis sac, tout ou rien) et rafraîchit les pads remplis. Retourne la liste « slot » / « bag » ou (nil, "bagFull") sans rien modifier.
-	function L15.storeEggs(s, tiers, og)
+	function L15.storeEggs(s, tiers, og, fixed)
 		local d = s.data
 		local before = {}
 		for i = 1, cap(s) do
 			before[i] = not d.slots[i]
 		end
-		local ok, where = Rewards.storeEggs(Lot7.L16.bagCfg(s), d.slots, cap(s), d.eggBag, tiers, L15.mkEgg(s, og))
+		local ok, where = Rewards.storeEggs(Lot7.L16.bagCfg(s), d.slots, cap(s), d.eggBag, tiers, L15.mkEgg(s, og, fixed))
 		if not ok then
 			return nil, where
 		end
@@ -26174,7 +26449,7 @@ do
 	end
 	function actions.bagPlace(s)
 		local d = s.data
-		local ok, tier, i = Rewards.bagTake(d.slots, cap(s), d.eggBag, L15.mkEgg(s))
+		local ok, tier, i = Rewards.bagTake(d.slots, cap(s), d.eggBag, L15.mkEgg(s, nil, "take"))
 		if not ok then
 			notify(s.player, tier == "empty" and "🎒 Ton sac d'œufs est vide." or "🎒 Ta base est pleine : libère un emplacement pour poser l'œuf.", "refuse")
 			return
@@ -26421,7 +26696,8 @@ do
 		tooYoung = "🐦‍⬛ Le corbeau demande " .. RV.minPlayMinutes .. " min de jeu à toi et " .. RV.victimMinMinutes .. " min à ta cible.",
 		accountAge = "🐦‍⬛ Le corbeau demande un compte Roblox de " .. RV.minAccountAgeDays .. " jours au moins, pour toi comme pour ta cible.", recentlyStolen = "🛡 Cet œuf vient d'être volé par un corbeau : il est protégé un moment.", noSlot = "🐦‍⬛ Libère un emplacement dans ta base d'abord.",
 		levelGap = "🐦‍⬛ Cette base est trop petite pour ton corbeau.", victimShield = "🛡 Cette base est protégée pour l'instant.", victimCooldown = "🛡 Cette base a déjà reçu un corbeau récemment.",
-		grace = "🛡 Ce joueur vient d'arriver : ses œufs sont protégés.", friendBlocked = "🐦‍⬛ Ce joueur refuse les corbeaux de ses amis.", notEgg = "🐦‍⬛ Il faut un œuf en incubation.",
+		grace = "🛡 Ce joueur vient d'arriver : ses œufs sont protégés.", doorClosed = "🔒 La porte de cette base est fermée : reviens dans quelques secondes.",
+ friendBlocked = "🐦‍⬛ Ce joueur refuse les corbeaux de ses amis.", notEgg = "🐦‍⬛ Il faut un œuf en incubation.",
 		tier = "🐦‍⬛ Cet œuf est trop rare pour un corbeau.", eggShield = "🛡 Cet œuf est encore protégé.", tooLate = "🐦‍⬛ Cet œuf éclôt trop bientôt.",
 		targeted = "🐦‍⬛ Un corbeau vise déjà cet œuf.", gone = "🐦‍⬛ Joueur ou œuf introuvable.", busy = "🐦‍⬛ Patiente un instant.", cooldown = "🐦‍⬛ Ton corbeau se repose : encore quelques secondes.",
 	}
@@ -26511,7 +26787,9 @@ do
 			dailyDone = s.data.raven.n, flying = flights[s.player] ~= nil, newbie = isNewbie(s), inCastle = inCastleMode(s), accountAgeDays = ageDays(s.player) }
 	end
 	local function victimCtx(vs, friend)
+		local doorLeft = (vs.lockUntil or 0) - os.clock() -- vague 1 (A2-E1) : porte fermée = aucun corbeau (lockUntil est en os.clock, converti en os.time)
 		return { userId = vs.player.UserId, level = vs.baseLevel or 1, playMinutes = vs.data.played / 60, newbie = isNewbie(vs), inCastle = inCastleMode(vs), graceUntil = vs.graceUntil or 0,
+			doorUntil = doorLeft > 0 and (os.time() + math.ceil(doorLeft)) or 0,
 			shieldUntil = vs.data.raven.sh, ravenCooldownUntil = vs.data.raven.cd, friendOfThief = friend == true, blockFriendRavens = vs.data.settings.blockFriendRavens == true, accountAgeDays = ageDays(vs.player) }
 	end
 	local function eggCtx(vs, i)
@@ -26666,6 +26944,9 @@ do
 				notify(vs.player, "🐦‍⬛ Le corbeau de " .. f.thiefName .. " est reparti.")
 			elseif reason == "newbie" then
 				notify(s.player, "🐣 Protection débutant : ton corbeau rentre. Jeton rendu.")
+			elseif reason == "door" then
+				notify(s.player, "🔒 " .. f.victimName .. " a fermé sa porte : ton corbeau rentre. Jeton rendu.")
+				notify(vs.player, "🔒 Ta porte fermée a arrêté le corbeau de " .. f.thiefName .. " !", "claim")
 			elseif reason == "shutdown" then
 				notify(s.player, "🐦‍⬛ Le serveur ferme : ton corbeau rentre. Jeton rendu.")
 			else
@@ -26692,7 +26973,7 @@ do
 		local t = os.time()
 		return { thiefHere = sessions[s.player] == s and not s.leaving, victimHere = sessions[vs.player] == vs and not vs.leaving, eggStill = still, eggLeft = still and (sl.ends - t) or 0,
 			chased = f.chased, shielded = vs.data.raven.sh > t, thiefFreeSlot = freeSlot(s) ~= nil, now = now, endsAt = f.endsAt,
-			inCastle = inCastleMode(s) or inCastleMode(vs), newbie = isNewbie(s) or isNewbie(vs) } -- château et protection débutant relus à chaque pas (lot 7b)
+			inCastle = inCastleMode(s) or inCastleMode(vs), newbie = isNewbie(s) or isNewbie(vs), doorClosed = (vs.lockUntil or 0) > os.clock() } -- château et protection débutant relus à chaque pas (lot 7b) ; vague 1 : porte
 	end
 
 	local function step()
@@ -27106,6 +27387,8 @@ do
 	-- Crochet INTERNE pour les tests (jamais exposé aux clients) : accès aux sessions et compteurs.
 	Builder.lot7Hooks = { session = function(p)
 		return sessions[p]
+	end, guards = function() -- vague 1 : gardiens du monde (tests de bout en bout seulement)
+		return world.guards
 	end, logEnqueue = Lot7.logEnqueue, logPending = Lot7.logPending, logDropped = function()
 		return Lot7.logDropped
 	end, luckPoints = luckPoints, passOn = passOn, flights = Lot7.flightCount, serverBuffs = Lot7.serverBuffs, compPaid = function()
@@ -27198,13 +27481,37 @@ do
 	end
 
 	---------------------------------------------------------------- Rangement des œufs : base, puis sac, puis coffre de débordement (jamais de perte)
-	function L16.storeEgg(s, tier, og) -- og (vitrine) : origine posée seulement si l'œuf va dans la base ; sac et coffre de débordement la perdent (inconnue = exclue)
-		local where = L15.storeEggs(s, { tier }, og)
+	-- vague 1 : `fixed` = œuf acheté à rareté FIXE (aucune amélioration à l'éclosion : champ fx du slot ; dans le sac ou le coffre, compteur d.fixEgg par rareté).
+	-- Retourne "slot" et son numéro, "bag" ou "overflow" (jamais de perte).
+	function L16.storeEgg(s, tier, og, fixed) -- og (vitrine) : origine posée seulement si l'œuf va dans la base ; sac et coffre de débordement la perdent (inconnue = exclue)
+		local first
+		for i = 1, cap(s) do
+			if not first and not s.data.slots[i] then
+				first = i
+			end
+		end
+		local where = L15.storeEggs(s, { tier }, og, fixed == true)
 		if where then
-			return where[1]
+			if where[1] == "bag" and fixed == true then
+				local k = tostring(tier)
+				s.data.fixEgg[k] = (s.data.fixEgg[k] or 0) + 1
+			end
+			return where[1], where[1] == "slot" and first or nil
 		end
 		Shop.overflowAdd(s.data, tier, 1)
+		if fixed == true then
+			local k = tostring(tier)
+			s.data.fixEgg[k] = (s.data.fixEgg[k] or 0) + 1
+		end
 		return "overflow"
+	end
+	function L16.whereText(where, i)
+		if where == "slot" then
+			return "ton œuf est sur l'emplacement " .. tostring(i or "?") .. " de ta base"
+		elseif where == "bag" then
+			return "ton œuf est dans ton sac d'œufs (base pleine : ouvre le sac pour le poser)"
+		end
+		return "ton œuf est dans le coffre de débordement (base et sac pleins : bouton « Sortir »)"
 	end
 	function actions.overflowTake(s)
 		if not gap(s, "ovf", 0.3) then
@@ -27215,7 +27522,7 @@ do
 			local k = tostring(t)
 			local n = d.overflow[k]
 			if type(n) == "number" and n > 0 then
-				local where = L15.storeEggs(s, { t })
+				local where = L15.storeEggs(s, { t }, nil, "take")
 				if not where then
 					return notify(s.player, Shop.MSG_ROOM, "refuse")
 				end
@@ -27393,13 +27700,19 @@ do
 		return true
 	end
 	function actions.shopBuy(s, key)
-		if type(key) ~= "string" or #key > 40 or not gap(s, "buy", 1) then
+		if type(key) ~= "string" or #key > 40 then
 			return
+		end
+		if not gap(s, "buy", 1) then
+			return notify(s.player, "🛒 Un instant : l'achat précédent s'ouvre encore.", "refuse") -- vague 1 (A2-B1) : plus de refus silencieux
 		end
 		local isPass = type(Config.PASSES[key]) == "table" and Config.PASSES[key].cat ~= nil
 		local def = isPass and Config.PASSES[key] or Config.PRODUCTS[key]
 		if type(def) ~= "table" or def.cat == nil then
-			return
+			return notify(s.player, WHY.unknown, "refuse")
+		end
+		if def.random == true and s.restricted == nil then
+			return notify(s.player, "⏳ Vérification de ton compte en cours (quelques secondes) : réessaie dans un instant.", "refuse") -- PolicyService pas encore répondu
 		end
 		local ok, msg = L16.canBuy(s, key)
 		if not ok then
@@ -27407,13 +27720,17 @@ do
 		end
 		tele.event(s.player, "funnel", "prompt", s.funnel)
 		local player = s.player
-		pcall(function()
+		local okP, errP = pcall(function()
 			if isPass then
 				MarketplaceService:PromptGamePassPurchase(player, def.id)
 			else
 				MarketplaceService:PromptProductPurchase(player, def.id)
 			end
 		end)
+		if not okP then
+			warn("[Shop] invite d'achat impossible pour « " .. key .. " » (id " .. tostring(def.id) .. ") : " .. tostring(errP))
+			notify(player, "🛒 L'achat n'a pas pu s'ouvrir. Rien n'est débité : réessaie dans un instant.", "refuse")
+		end
 	end
 	-- Mesure de l'entonnoir d'achat (vue de la boutique, ouverture d'une fiche) : aucune donnée personnelle, pause par joueur.
 	function actions.shopEv(s, arg)
@@ -27456,10 +27773,12 @@ do
 			comp = def.robux -- achat unique déjà fait (course entre deux invites) : compensé en pièces, jamais un second octroi
 		else
 			for _, e in ipairs(eggs) do
+				local places = {}
 				for _ = 1, e.n do
-					L16.storeEgg(s, e.tier)
+					local where, at = L16.storeEgg(s, e.tier, nil, true) -- vague 1 : rareté fixe (aucune amélioration), emplacement annoncé ; origine inconnue (vitrine : exclue), inchangé
+					places[#places + 1] = L16.whereText(where, at)
 				end
-				bits[#bits + 1] = (e.n > 1 and (e.n .. " x ") or "") .. "🥚 Œuf " .. Config.TIERS[e.tier].name
+				bits[#bits + 1] = (e.n > 1 and (e.n .. " x ") or "") .. "🥚 Œuf " .. Config.TIERS[e.tier].name .. " (rareté fixe) : " .. (e.n > 1 and "œufs rangés dans ta base, puis ton sac, puis le coffre" or places[1])
 			end
 			if SEASON_KIND[name] then
 				local r = S.buyPremium(d, SEASON_KIND[name], now)
@@ -27892,7 +28211,10 @@ local function onJoin(player)
 	rankStat.Parent = ls
 	local s = {
 		species = speciesCount(d), lsRank = rankStat,
+		quiet = true, -- vague 1 (A4-02) : éclosions sans animation jusqu'au premier geste du joueur (Lot7.endQuiet)
+		quietBefore = os.time() + 3, -- œufs finis avant l'arrivée (hors ligne) seulement
 		player = player, data = d, plot = plot, carry = {}, carryParts = {}, labels = {}, passes = {},
+
 		graceUntil = late and (os.time() + Config.Game.LateJoinGrace) or 0, hp = Config.GUARD.maxHp, iframes = 0, sinceHit = 99, stun = 0, lastAct = 0, lastActive = os.clock(), lastTap = 0, lastSteal = 0, lastFull = 0, noSave = noSave,
 		followers = {}, ownedRandom = {}, pendingReceipts = {}, holdSeen = false, flags = 0, noCheckUntil = 0, syncT = 0, leaving = false, traps = {},
 		runes = { 1, 1, 1, 1 }, lastRune = 0, runeLock = 0,
@@ -28375,6 +28697,7 @@ function Data.default()
 		xp2Until = 0, -- lot 15 : fin (os.time) de l'effet XP x2 de la série (jour 5) ; l'XP des pets arrive au lot 12
 		seasonXp = 0, -- lot 15 : ancienne XP de saison (versée dans season.xp par la migration v13, puis 0)
 		season = nil, -- lot 16 : passe de combat (posé par SeasonMod.migrate dans Data.default / merge)
+		fixEgg = {}, -- vague 1 : { ["rareté"] = n } œufs achetés à rareté FIXE rangés dans le sac ou le coffre (aucune amélioration à l'éclosion), sans changement de version
 		overflow = {}, -- lot 16 : coffre de débordement { ["rareté"] = nombre } (œufs payés arrivés quand base ET sac étaient pleins)
 		once = {}, -- lot 16 : achats uniques déjà faits { Clé = true }
 		doubleUntil = 0, -- lot 16 : fin (os.time) de la Double chance
@@ -28672,6 +28995,23 @@ local function merge(saved)
 			end
 		end
 	end
+	-- vague 1 : compteur des œufs à rareté fixe hors base (sac + coffre), borné par le nombre d'œufs de cette rareté réellement présents ; facultatif, idempotent
+	if type(saved.fixEgg) == "table" then
+		for t = 1, #Config.TIERS do
+			local k = tostring(t)
+			local v = saved.fixEgg[k]
+			if type(v) == "number" and v == v and v >= 1 then
+				local have = d.overflow[k] or 0
+				for _, bt in ipairs(d.eggBag) do
+					if bt == t then
+						have = have + 1
+					end
+				end
+				local n = math.min(math.floor(v), have)
+				d.fixEgg[k] = n >= 1 and n or nil
+			end
+		end
+	end
 	if type(saved.once) == "table" then
 		for k, def in pairs(Config.PRODUCTS) do
 			if def.once == true and saved.once[k] == true then
@@ -28787,6 +29127,7 @@ local function merge(saved)
 				-- vitrine (décision utilisateur 2026-11-28) : og = origine figée d'un œuf ("g" gagné, "c" pièces, "r" payé). Absente ou invalide = inconnue (exclue) ;
 				-- retirée d'un pet. Idempotent, sans changement de version (un ancien slot reste « inconnu », jamais promu).
 				sl.og = (sl.k == "e" and (sl.og == "g" or sl.og == "c" or sl.og == "r")) and sl.og or nil
+				sl.fx = (sl.k == "e" and sl.fx == true) or nil -- vague 1 : œuf acheté à rareté fixe (aucune amélioration) ; retiré d'un pet
 				sl.rvAt = (type(sl.rvAt) == "number" and sl.rvAt == sl.rvAt) and math.min(4e9, math.max(0, sl.rvAt)) or nil
 				d.slots[i] = sl
 			else
@@ -38752,6 +39093,8 @@ function render()
 		end
 	elseif panel.name == "dex" and panel.tab == "eggs" then
 		local n = 0
+		addNote("💡 « Vendre » un œuf : tu récupères des pièces et tu libères un emplacement.") -- vague 1 : vente expliquée
+
 		do
 			local lv, nxt, _, left, need = Config.baseLevel(state.baseScore, state.dex, state.baseLevelFloor)
 			addNote("🏠 Base niveau " .. lv .. " · " .. Config.BASE_LEVELS[lv].name .. (nxt and (" · encore " .. fmt(left) .. " pt pour " .. nxt.name) or " · niveau maximum") .. (need and (" · il te faut un pet " .. Config.TIERS[need].name .. " découvert") or "") .. ". Chaque pet éclos fait grandir ta base, d'autant plus qu'il est rare.")
@@ -38775,6 +39118,7 @@ function render()
 		end
 	elseif panel.name == "dex" then
 		local n = 0
+		addNote("💡 « Vendre » un pet : tu récupères des pièces et tu libères un emplacement (🐾 = il te suit).") -- vague 1 : vente expliquée
 		local dupes, dupeTotal = Config.dupesToSell(state.slots, state.cap)
 		if #dupes > 0 then
 			addRow({
@@ -38948,7 +39292,15 @@ function render()
 			for _, m in ipairs(CC.milestones) do -- jalons : repères sur la barre
 				make("Frame", { Position = UDim2.fromScale((m - 0.5) / CC.days, 0), Size = UDim2.fromOffset(2, 9), BackgroundColor3 = COL.yellow, BorderSizePixel = 0, ZIndex = 2 }, barBg)
 			end
+			-- vague 1 : bouton « Réclamer » EN HAUT (avant : sous la grille de 30 cases, hors écran) dès qu'un jour est à réclamer
+			local todayIdx = string.find(cal.states, "t", 1, true)
+			if todayIdx and cal.eligible then
+				addRow({ icon = "🎁", title = "Jour " .. todayIdx .. " : ta récompense t'attend", desc = Calendar.rewardText(Config, todayIdx), btn = "Réclamer", btnColor = COL.green, onClick = function()
+					RAction:FireServer("calClaim", { day = todayIdx, how = "today" })
+				end })
+			end
 			-- Légendaire du jour 3 : mis en avant (compte à rebours visible dès le jour 1)
+
 			local legGot = string.sub(cal.states, CC.legendaryDay, CC.legendaryDay) == "c"
 			local lf = addRow({
 				icon = "🌟", iconColor = legTier.color, title = cal.legendary, titleColor = legTier.color,
@@ -38992,6 +39344,9 @@ function render()
 				end
 				b.Activated:Connect(function()
 					panel.sel = d
+					if st == "t" then
+						RAction:FireServer("calClaim", { day = d, how = "today" }) -- vague 1 : toucher la carte du jour RÉCLAME (avant : simple sélection, le bouton était plus bas)
+					end
 					render()
 				end)
 			end
@@ -39331,7 +39686,6 @@ corner(objBar, 4)
 objCard.Activated:Connect(function()
 	openPanel("quests")
 end)
-local onboardSkipped = false
 local skipBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 3), Size = UDim2.fromOffset(62, 18), BackgroundColor3 = COL.panel, Text = "Passer ›", Font = FONT, TextSize = 12, TextColor3 = COL.text, Visible = false, ZIndex = 3 }, objCard)
 corner(skipBtn, 9)
 local refreshObjective
@@ -39339,7 +39693,6 @@ skipBtn.Activated:Connect(function()
 	if state and type(state.onb) == "table" then
 		RAction:FireServer("onbSkip") -- lot 17 : le serveur termine le tutoriel ; l'objectif disparaît au prochain état reçu
 	end
-	onboardSkipped = true
 	skipBtn.Visible = false
 	refreshObjective()
 end)
@@ -39348,23 +39701,11 @@ local function onboardStep()
 	if state and type(state.onb) == "table" then -- lot 17 : séquence serveur des 5 premières minutes (prioritaire sur l'ancienne, texte et cible décidés par le serveur)
 		return { index = state.onb.index, total = state.onb.total, text = state.onb.text, target = state.onb.target }
 	end
-	if onboardSkipped or not state then
-		return nil
-	end
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	local plot = player:GetAttribute("PlotCF")
-	local near = root ~= nil and typeof(plot) == "CFrame" and (root.Position - plot.Position).Magnitude < 30
-	local remaining
-	for i = 1, Config.SLOTS_MAX do
-		local sl = state.slots and state.slots[i]
-		if sl and sl.k == "e" then
-			remaining = sl.ends - os.time()
-			break
-		end
-	end
-	return Config.onboarding(state.hatched or 0, near, remaining, { stolen = state.stolen or 0, carry = state.carry or 0, welcome = state.welcome })
+	-- vague 1 (A3-B1) : UNE seule source de guidage : la séquence serveur (state.onb). L'ancien onboarding en 4 étapes (ONBOARD2 de Config) n'est plus
+	-- appelé : il revenait (« Étape 2/4 : prends l'œuf de bienvenue ») quand le tutoriel était fini ou passé. « Passer » est enregistré côté serveur (onbSkip).
+	return nil
 end
+
 function refreshObjective()
 	local ob = onboardStep()
 	if ob then
@@ -39607,14 +39948,26 @@ task.spawn(function()
 		local nowRaw = workspace:GetServerTimeNow()
 		local now = type(nowRaw) == "number" and nowRaw or os.time() -- jamais de comparaison table / nombre (Luau refuse)
 		local untilT, readyT = player:GetAttribute("DoorUntil") or 0, player:GetAttribute("DoorReady") or 0
+		-- vague 1 (A2-E1/E3) : état lisible (texte ET couleur : ouverte / fermée / recharge) ; bouton masqué sous protection débutant (porte inutile),
+		-- le bouton PvP prend alors sa place (aucune superposition)
+		local newbie = player:GetAttribute("Newbie") == true
 		if now < untilT then
-			doorBtn.Text = "🔒 Porte fermée : " .. math.ceil(untilT - now) .. " s"
+			doorBtn.Text = "🔒 Porte FERMÉE : " .. math.ceil(untilT - now) .. " s (aucun vol)"
+			doorBtn.BackgroundColor3 = COL.yellow
+			doorBtn.TextColor3 = COL.dark
 		elseif now < readyT then
-			doorBtn.Text = "🔒 Recharge : " .. math.ceil(readyT - now) .. " s"
+			doorBtn.Text = "🔓 Porte ouverte · recharge " .. math.ceil(readyT - now) .. " s"
+			doorBtn.BackgroundColor3 = COL.panel
+			doorBtn.TextColor3 = COL.text
 		else
-			doorBtn.Text = "🔒 Fermer la porte"
+			doorBtn.Text = "🔓 Fermer la porte"
+			doorBtn.BackgroundColor3 = COL.green
+			doorBtn.TextColor3 = COL.dark
 		end
-		newbieBtn.Visible = player:GetAttribute("Newbie") == true
+		doorBtn.Visible = not newbie
+		newbieBtn.Position = UDim2.fromOffset(0, newbie and 0 or 42)
+		newbieBtn.Visible = newbie
+
 		local fresh = player:GetAttribute("FreshLeft") or 0
 		freshLabel.Visible = fresh > 0
 		freshLabel.Text = "🧊 Apporte l'œuf : " .. fresh .. " s"
@@ -40786,6 +41139,13 @@ RunService.RenderStepped:Connect(function()
 		return
 	end
 	local now, t = os.time(), os.clock()
+	local still = {}
+	for _, egg in ipairs(eggs) do
+		if not CollectionService:HasTag(egg, "BeltMover") then -- vague 1 : un œuf du tapis bouge, il n'est jamais figé ici (voir « Œufs du tapis » plus bas)
+			still[#still + 1] = egg
+		end
+	end
+	eggs = still
 	for _, egg in ipairs(eggs) do
 		local d = eggInfo(egg)
 		d.y, d.rx, d.rz, d.sx, d.sy, d.whiten = 0, 0, 0, 1, 1, 0
@@ -40830,6 +41190,46 @@ RunService.RenderStepped:Connect(function()
 			egg.Color = d.color:Lerp(Color3.new(1, 1, 1), d.whiten)
 		end
 	end)
+end)
+
+---------------------------------------------------------------- Œufs du tapis du marché (vague 1, A2-A1)
+-- Le serveur pose sur chaque œuf du tapis : BeltBorn (heure de naissance en temps serveur), BeltSpeed, BeltX0, BeltX1, BeltY, BeltZ, et le tag BeltMover.
+-- Le client recalcule x(t) à chaque image (Belt.visualX : jamais avant x0 ni après x1) : glissement fluide, et le prompt « Acheter » suit l'œuf.
+-- Si ce code échoue, il s'arrête et les œufs avancent quand même avec la position envoyée par le serveur (10 Hz).
+local Belt = require(Shared:WaitForChild("Belt"))
+local beltFailed = false
+RunService.RenderStepped:Connect(function()
+	if beltFailed then
+		return
+	end
+	local movers = CollectionService:GetTagged("BeltMover")
+	if #movers == 0 then
+		return
+	end
+	local ok, err = pcall(function()
+		local raw = workspace:GetServerTimeNow()
+		if type(raw) ~= "number" then
+			return
+		end
+		local t = os.clock()
+		for _, egg in ipairs(movers) do
+			if egg:IsA("BasePart") then
+				local born, speed = egg:GetAttribute("BeltBorn"), egg:GetAttribute("BeltSpeed")
+				local x0, x1 = egg:GetAttribute("BeltX0"), egg:GetAttribute("BeltX1")
+				local y, z = egg:GetAttribute("BeltY"), egg:GetAttribute("BeltZ")
+				if type(y) == "number" and type(z) == "number" and type(x0) == "number" then
+					local x = Belt.visualX(x0, x1, speed, born, raw)
+					local id = egg:GetAttribute("EggId")
+					local hop = math.abs(math.sin(t * 3 + (type(id) == "number" and id or 0) * 1.3)) * 0.25 -- petit rebond cosmétique
+					egg.CFrame = CFrame.new(x, y + hop, z)
+				end
+			end
+		end
+	end)
+	if not ok then
+		beltFailed = true
+		warn("[Animations] œufs du tapis : mouvement local désactivé (position serveur conservée) : " .. tostring(err))
+	end
 end)
 
 -- Halos des œufs (anneau du légendaire qui tourne, sphère du glitch qui scintille) : modification locale de la soudure et de la transparence.
@@ -41769,16 +42169,22 @@ local function onFirstState()
 	if not state or state.story.ch ~= 0 or state.hatched ~= 0 then
 		return
 	end
+	-- vague 1 (A4-01 / A3-B1) : l'intro ne se joue qu'à la TOUTE PREMIÈRE arrivée (mémorisée dès son démarrage, même si le joueur part avant la fin) ;
+	-- le mini tutoriel caméra n'est plus enchaîné quand le guidage serveur (state.onb) est actif : une seule source de guidage à la fois
+	-- (il reste rejouable depuis le menu Plus).
 	local playIntro = Config.cineEnabled("intro") and not state.cine.intro
-	local playTutorial = Config.cineEnabled("tutorial") and not state.cine.tutorial
+	local playTutorial = Config.cineEnabled("tutorial") and not state.cine.tutorial and type(state.onb) ~= "table"
 	if playIntro then
-		begin("intro", Config.CINE.intro, {}, false)
+		if begin("intro", Config.CINE.intro, {}, false) then
+			markSeen("intro")
+		end
 		if playTutorial then
 			begin("tutorial", Config.CINE.tutorial, {}, true)
 		end
 	elseif playTutorial then
 		begin("tutorial", Config.CINE.tutorial, {}, false)
 	end
+
 end
 
 Remotes:WaitForChild("State").OnClientEvent:Connect(function(snap)

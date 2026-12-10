@@ -96,8 +96,8 @@ return function(env)
 	check("Château, quêtes du jour, ligue, cartes de combat, victoire PvE, quêtes bonus / semaine / plumes : \"g\"",
 		has(mainSrc, 'giveEgg(s, reward.eggTier, "g")') and has(mainSrc, 'giveEgg(s, q.re, "g")') and has(mainSrc, 'Lot7.L16.storeEgg(s, eggT, "g")') and has(mainSrc, 'h.where = Lot7.L16.storeEgg(s, t, "g")')
 		and has(mainSrc, 'L15.storeEggs(s, { eggT }, "g")') and select(2, string.gsub(mainSrc, 'store%(s, "g"%)', "")) == 3)
-	check("sac d'œufs et coffre de débordement : posés SANS origine (inconnue = exclue)", has(mainSrc, "Rewards.bagTake(d.slots, cap(s), d.eggBag, L15.mkEgg(s))") and has(mainSrc, "local where = L15.storeEggs(s, { t })\n"))
-	check("achats Robux (boutique, packs, offres, passe de combat) : jamais d'origine \"g\" (L16.storeEgg sans og)", has(mainSrc, "L16.storeEgg(s, e.tier)\n") and has(mainSrc, "L16.storeEgg(s, g.tier)\n"))
+	check("sac d'œufs et coffre de débordement : posés SANS origine (inconnue = exclue)", has(mainSrc, "Rewards.bagTake(d.slots, cap(s), d.eggBag, L15.mkEgg(s, nil, \"take\"))") and has(mainSrc, "local where = L15.storeEggs(s, { t }, nil, \"take\")\n")) -- vague 1 : origine toujours nil ; « take » = la rareté fixe d'un œuf acheté suit l'œuf
+	check("achats Robux (boutique, packs, offres, passe de combat) : jamais d'origine \"g\" (L16.storeEgg sans og)", has(mainSrc, "L16.storeEgg(s, e.tier, nil, true)") and has(mainSrc, "L16.storeEgg(s, g.tier)\n")) -- vague 1 : origine nil, rareté fixe (true)
 	check("Mère Poule et œuf de départ : og = \"g\"", has(henSrc, 'og = "g" }') and has(dataSrc, 'rv = true, og = "g" }'))
 	check("Data : og assaini (g / c / r sur un œuf, sinon retiré)", has(dataSrc, 'sl.og = (sl.k == "e" and (sl.og == "g" or sl.og == "c" or sl.og == "r")) and sl.og or nil'))
 	check("Data : aucune nouvelle version pour og (14)", has(dataSrc, "local VERSION = 14\n"))

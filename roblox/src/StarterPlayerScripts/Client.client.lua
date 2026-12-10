@@ -1243,6 +1243,8 @@ function render()
 		end
 	elseif panel.name == "dex" and panel.tab == "eggs" then
 		local n = 0
+		addNote("💡 « Vendre » un œuf : tu récupères des pièces et tu libères un emplacement.") -- vague 1 : vente expliquée
+
 		do
 			local lv, nxt, _, left, need = Config.baseLevel(state.baseScore, state.dex, state.baseLevelFloor)
 			addNote("🏠 Base niveau " .. lv .. " · " .. Config.BASE_LEVELS[lv].name .. (nxt and (" · encore " .. fmt(left) .. " pt pour " .. nxt.name) or " · niveau maximum") .. (need and (" · il te faut un pet " .. Config.TIERS[need].name .. " découvert") or "") .. ". Chaque pet éclos fait grandir ta base, d'autant plus qu'il est rare.")
@@ -1266,6 +1268,7 @@ function render()
 		end
 	elseif panel.name == "dex" then
 		local n = 0
+		addNote("💡 « Vendre » un pet : tu récupères des pièces et tu libères un emplacement (🐾 = il te suit).") -- vague 1 : vente expliquée
 		local dupes, dupeTotal = Config.dupesToSell(state.slots, state.cap)
 		if #dupes > 0 then
 			addRow({
@@ -1439,7 +1442,15 @@ function render()
 			for _, m in ipairs(CC.milestones) do -- jalons : repères sur la barre
 				make("Frame", { Position = UDim2.fromScale((m - 0.5) / CC.days, 0), Size = UDim2.fromOffset(2, 9), BackgroundColor3 = COL.yellow, BorderSizePixel = 0, ZIndex = 2 }, barBg)
 			end
+			-- vague 1 : bouton « Réclamer » EN HAUT (avant : sous la grille de 30 cases, hors écran) dès qu'un jour est à réclamer
+			local todayIdx = string.find(cal.states, "t", 1, true)
+			if todayIdx and cal.eligible then
+				addRow({ icon = "🎁", title = "Jour " .. todayIdx .. " : ta récompense t'attend", desc = Calendar.rewardText(Config, todayIdx), btn = "Réclamer", btnColor = COL.green, onClick = function()
+					RAction:FireServer("calClaim", { day = todayIdx, how = "today" })
+				end })
+			end
 			-- Légendaire du jour 3 : mis en avant (compte à rebours visible dès le jour 1)
+
 			local legGot = string.sub(cal.states, CC.legendaryDay, CC.legendaryDay) == "c"
 			local lf = addRow({
 				icon = "🌟", iconColor = legTier.color, title = cal.legendary, titleColor = legTier.color,
@@ -1483,6 +1494,9 @@ function render()
 				end
 				b.Activated:Connect(function()
 					panel.sel = d
+					if st == "t" then
+						RAction:FireServer("calClaim", { day = d, how = "today" }) -- vague 1 : toucher la carte du jour RÉCLAME (avant : simple sélection, le bouton était plus bas)
+					end
 					render()
 				end)
 			end
@@ -1822,7 +1836,6 @@ corner(objBar, 4)
 objCard.Activated:Connect(function()
 	openPanel("quests")
 end)
-local onboardSkipped = false
 local skipBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 3), Size = UDim2.fromOffset(62, 18), BackgroundColor3 = COL.panel, Text = "Passer ›", Font = FONT, TextSize = 12, TextColor3 = COL.text, Visible = false, ZIndex = 3 }, objCard)
 corner(skipBtn, 9)
 local refreshObjective
@@ -1830,7 +1843,6 @@ skipBtn.Activated:Connect(function()
 	if state and type(state.onb) == "table" then
 		RAction:FireServer("onbSkip") -- lot 17 : le serveur termine le tutoriel ; l'objectif disparaît au prochain état reçu
 	end
-	onboardSkipped = true
 	skipBtn.Visible = false
 	refreshObjective()
 end)
@@ -1839,23 +1851,11 @@ local function onboardStep()
 	if state and type(state.onb) == "table" then -- lot 17 : séquence serveur des 5 premières minutes (prioritaire sur l'ancienne, texte et cible décidés par le serveur)
 		return { index = state.onb.index, total = state.onb.total, text = state.onb.text, target = state.onb.target }
 	end
-	if onboardSkipped or not state then
-		return nil
-	end
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	local plot = player:GetAttribute("PlotCF")
-	local near = root ~= nil and typeof(plot) == "CFrame" and (root.Position - plot.Position).Magnitude < 30
-	local remaining
-	for i = 1, Config.SLOTS_MAX do
-		local sl = state.slots and state.slots[i]
-		if sl and sl.k == "e" then
-			remaining = sl.ends - os.time()
-			break
-		end
-	end
-	return Config.onboarding(state.hatched or 0, near, remaining, { stolen = state.stolen or 0, carry = state.carry or 0, welcome = state.welcome })
+	-- vague 1 (A3-B1) : UNE seule source de guidage : la séquence serveur (state.onb). L'ancien onboarding en 4 étapes (ONBOARD2 de Config) n'est plus
+	-- appelé : il revenait (« Étape 2/4 : prends l'œuf de bienvenue ») quand le tutoriel était fini ou passé. « Passer » est enregistré côté serveur (onbSkip).
+	return nil
 end
+
 function refreshObjective()
 	local ob = onboardStep()
 	if ob then
@@ -2098,14 +2098,26 @@ task.spawn(function()
 		local nowRaw = workspace:GetServerTimeNow()
 		local now = type(nowRaw) == "number" and nowRaw or os.time() -- jamais de comparaison table / nombre (Luau refuse)
 		local untilT, readyT = player:GetAttribute("DoorUntil") or 0, player:GetAttribute("DoorReady") or 0
+		-- vague 1 (A2-E1/E3) : état lisible (texte ET couleur : ouverte / fermée / recharge) ; bouton masqué sous protection débutant (porte inutile),
+		-- le bouton PvP prend alors sa place (aucune superposition)
+		local newbie = player:GetAttribute("Newbie") == true
 		if now < untilT then
-			doorBtn.Text = "🔒 Porte fermée : " .. math.ceil(untilT - now) .. " s"
+			doorBtn.Text = "🔒 Porte FERMÉE : " .. math.ceil(untilT - now) .. " s (aucun vol)"
+			doorBtn.BackgroundColor3 = COL.yellow
+			doorBtn.TextColor3 = COL.dark
 		elseif now < readyT then
-			doorBtn.Text = "🔒 Recharge : " .. math.ceil(readyT - now) .. " s"
+			doorBtn.Text = "🔓 Porte ouverte · recharge " .. math.ceil(readyT - now) .. " s"
+			doorBtn.BackgroundColor3 = COL.panel
+			doorBtn.TextColor3 = COL.text
 		else
-			doorBtn.Text = "🔒 Fermer la porte"
+			doorBtn.Text = "🔓 Fermer la porte"
+			doorBtn.BackgroundColor3 = COL.green
+			doorBtn.TextColor3 = COL.dark
 		end
-		newbieBtn.Visible = player:GetAttribute("Newbie") == true
+		doorBtn.Visible = not newbie
+		newbieBtn.Position = UDim2.fromOffset(0, newbie and 0 or 42)
+		newbieBtn.Visible = newbie
+
 		local fresh = player:GetAttribute("FreshLeft") or 0
 		freshLabel.Visible = fresh > 0
 		freshLabel.Text = "🧊 Apporte l'œuf : " .. fresh .. " s"
