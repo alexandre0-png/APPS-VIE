@@ -856,7 +856,7 @@ Config.Assets = {
 	targetHeights = { player = 5, petMin = 1.7, petMax = 2.5, petHard = 3.4, eggMin = 1.8, eggMax = 2.9, lamp = 8, bench = 2.5, fountain = 7, hut = 11, mill = 20, dog = 2.5, wolf = 3, bear = 5, knight = 4.5, tower = 24, chest = 4, torch = 3, flag = 7 },
 	-- Seules ces pièces (nom de base, sans suffixe de couleur) gardent un matériau Metal ; Neon seulement pour les flammes ; tout le reste en plastique lisse.
 	metalParts = { Anneau = true, Tige = true, Serrure = true, Poignee = true, Fer = true, Cercles = true, Pics = true, Lame = true, Herse = true },
-	neonParts = { Flamme = true, Aureole = true, Fissure = true },
+	neonParts = { Flamme = true, Aureole = true, Fissure = true, Lanterne = true }, -- Lanterne : arche de l'arène (arena_gate)
 	metalNeedsGrey = { Tige = true }, -- « Tige » n'est en Metal que si elle est grise (tige de fleur verte = plastique), voir Assets.metalAllowed
 	guardKinds = { "dog", "wolf", "bear" }, -- gardien de chaque domaine (Config.RIVALS) -> modèle de models.guards
 	guardHeights = { dog = 2.5, wolf = 3, bear = 5, knight = 4.5 }, -- hauteur en studs (= targetHeights)
@@ -911,6 +911,10 @@ Config.Assets = {
 	},
 	-- Lot 9 : modèles des 60 nouvelles espèces (numéro C.2 -> identifiant), branchés au lot 11 ; plafond de Parts propre.
 	petsNew = {},
+	-- Lot modèles texturés : 3 pets PILOTES texturés (fourrure, laine, écailles), NON branchés : ils ne remplacent pas les pets actuels tant que
+	-- petsV2Enabled est faux (activation prévue dans un lot suivant, après vérification dans Studio). Clé = nom d'espèce, valeur = id du modèle.
+	petsV2Enabled = false,
+	petsV2 = { mouton = 138371932629510, loup = 115861238371635, dragon = 135049940261751 },
 	petsMaxPartsNew = 40,
 	combatMaxParts = 40, -- mobs étape 1 : plafond de Parts de la copie publiée pour le combat (ReplicatedStorage.PetModels) ; au-delà, repli procédural du combat
 	petsMaxParts = 120, -- plafond de Parts d'un modèle de pet (cloné pour chaque pet affiché)
@@ -938,6 +942,7 @@ Config.TEXTURES = {
 	tuile = 84956760814466, pierre = 139087657363856, crepi = 84877902628183, bois = 86073055670526, herbe = 106137902707112, terre = 108780952429433,
 	metal = 124258798760604, tissu = 109007345333819, coquille = 100917487332735, rocher = 136294181330000, ecorce = 75447102408261,
 	feuille = 123886749424942, -- feuille v2 (tex_feuille, table des arbres v3)
+	fourrure = 86791749182450, laine = 136403113666452, ecailles = 93820642860204, -- pets v2 (pilotes : Config.Assets.petsV2, désactivés)
 	oeuf_r1 = 139083065508048, oeuf_r2 = 111041468550422, oeuf_r3 = 126872849259393, oeuf_r4 = 73905498237405, oeuf_r5 = 137535993940093,
 	oeuf_r6 = 123981712616870, oeuf_r7 = 111406206599013, oeuf_r8 = 121329842203849, oeuf_r9 = 139656184516692, oeuf_r10 = 133380601162538,
 }
