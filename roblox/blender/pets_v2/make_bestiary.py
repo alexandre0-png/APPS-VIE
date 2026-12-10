@@ -207,6 +207,25 @@ def frog(sp, kind, k=None):
     else:
         quad(sp, legh=.2, bl=.45, bw=.2, bh=.18, hs=.14, snout=.1, tl="croc", rept=True); return
     finish_pet(sp, .7)
+def arachn(sp, scorpion=False, k=None):
+    c, a, k = sp.c, sp.a, k or sp.tex
+    if scorpion:
+        ell("Corps", c, k, (0, .0, .22), (.26, .3, .14)); ell("Tete", c, k, (0, -.3, .22), (.15, .12, .1)); eyes((0, -.3, .22), .15, .12, .1, "FFC020", .22, spread=.5, up=.4, fwd=.7)
+        pts = [(0, .28, .2), (0, .5, .3), (0, .62, .5), (0, .55, .72), (0, .38, .8)]
+        for i in range(4): seg(pts[i], pts[i + 1], .16 - i * .02, .14 - i * .02, c if i % 2 == 0 else darken(c, .8), k, "Cola")
+        CN("Aguijon", a, (0, .3, .74), .05, .004, .18, None, v=5, rot=(2.0, 0, 0))
+        for sx in (-1, 1):
+            seg((sx * .15, -.3, .22), (sx * .3, -.55, .2), .09, .08, c, k, "Brazo"); ell("Pinza", a, k, (sx * .3, -.68, .2), (.1, .16, .06), rot=(0, 0, sx * .5))
+            for y in (-.12, .0, .12): seg((sx * .2, y, .2), (sx * .42, y, .02), .06, .04, darken(c, .7), k, "Pata")
+    else:
+        ell("Abdomen", c, k, (0, .3, .4), (.3, .36, .26)); ell("Tete", a if a != c else darken(c, .8), k, (0, -.12, .36), (.18, .18, .14))
+        for i, (x, z) in enumerate([(-.07, .08), (.07, .08), (-.11, .0), (.11, .0), (-.04, .14), (.04, .14)]): ell("Yeux", "FF3030" if sp.glow else "1A1A1E", None, (x, -.28, .38 + z), (.035, .02, .035))
+        for sx in (-1, 1):
+            CN("Colmillo", "F2E6C0", (sx * .06, -.28, .27), .03, .004, .1, None, v=5, rot=(.2, 0, 0))
+            for i, y in enumerate((-.2, -.05, .1, .25)): seg((sx * .15, y, .36), (sx * .4, y - .05, .55 - i * .02), .06, .05, c, k, "Pata"); seg((sx * .4, y - .05, .55 - i * .02), (sx * .62, y - .1 + i * .04, .02), .05, .03, darken(c, .7), k, "Pata")
+        if sp.e1 == "crystals":
+            for i in range(3): CN("Cristaux", lighten(a, .2), (0, .2 + i * .15, .64 - i * .05), .05, .004, .16, None, v=5)
+    finish_pet(sp, .8)
 PLAN = {}
 def P(plan, names, **kw):
     for n in names.split(","): PLAN[n.strip()] = (plan, kw)
@@ -214,30 +233,33 @@ P("bird", "Poussin", bw=.28, bh=.28, hs=.2, legh=.1, tl=False); P("bird", "Hibou
 P("bird", "Canard", bw=.24, bh=.22, hs=.13, legh=.08, neck=.08); P("bird", "Perroquet", bw=.2, bh=.3, hs=.14, legh=.08, upright=.0); P("bird", "Flamant rose", bw=.2, bh=.2, hs=.1, legh=.5, neck=.35, beak="long")
 P("bird", "Aigle", bw=.22, bh=.3, hs=.13, legh=.12, upright=.0); P("bird", "Corbeau couronné", bw=.2, bh=.26, hs=.13, legh=.12); P("bird", "Phénix de feu", bw=.22, bh=.3, hs=.13, legh=.15, neck=.05); P("bird", "Phénix solaire", bw=.22, bh=.3, hs=.13, legh=.15, neck=.05); P("bird", "Oiseau-tonnerre", bw=.24, bh=.32, hs=.14, legh=.15)
 P("serpent", "Wyrm astral,Serpent foudre,Léviathan,Dragon céleste,Anguille électrique", n=9)
-P("squid", "Kraken,Calmar stellaire"); P("bug", "Abeille"); P("bug", "Coccinelle", shell=True)
+P("squid", "Kraken,Calmar stellaire"); P("arachn", "Araignée géante"); P("arachn", "Scorpion des abysses", scorpion=True); P("bug", "Abeille"); P("bug", "Coccinelle", shell=True)
 P("shell", "Tortue", kind="tortue"); P("shell", "Escargot", kind="escargot"); P("shell", "Hérisson", kind="herisson")
 P("swim", "Requin (d'eau)", kind="requin"); P("swim", "Requin éclair", kind="requin"); P("swim", "Baleine des étoiles", kind="baleine"); P("swim", "Morse", kind="morse"); P("swim", "Bébé phoque", kind="phoque")
 P("frog", "Grenouille", kind="rana"); P("frog", "Caméléon", kind="croc"); P("frog", "Salamandre", kind="croc"); P("frog", "Crocodile", kind="croc")
 P("biped", "Alien", tw=.26, th=.4, hs=.22, tail_=False); P("biped", "T-Rex", tw=.3, th=.45, hs=.2, tail_=True); P("biped", "Golem de pierre", tw=.38, th=.5, hs=.2); P("biped", "Titan de l'orage", tw=.4, th=.55, hs=.2); P("biped", "Démon enchaîné", tw=.3, th=.45, hs=.2); P("biped", "Loup-garou citrouille", tw=.3, th=.45, hs=.2, tail_=False)
+P("quad", "Cerbère", legh=.34, bl=.5, bw=.28, bh=.3, hs=.17, snout=.12, tl="thin"); P("quad", "Manticore", legh=.34, bl=.52, bw=.3, bh=.3, hs=.2, snout=.08, tl="croc"); P("quad", "Sphinx", legh=.3, bl=.55, bw=.28, bh=.28, hs=.19, snout=.06, tl="thin"); P("quad", "Dragon squelette", legh=.32, bl=.52, bw=.26, bh=.24, hs=.18, snout=.2, tl="croc", rept=True); P("quad", "Fenrir", legh=.38, bl=.55, bw=.3, bh=.3, hs=.2, snout=.18, tl="bush"); P("quad", "Kelpie", legh=.4, bl=.5, bw=.24, bh=.26, hs=.16, snout=.16, tl="thin"); P("serpent", "Basilic", n=8); P("biped", "Yéti", tw=.4, th=.5, hs=.22); P("biped", "Minotaure", tw=.36, th=.5, hs=.2); P("biped", "Wendigo", tw=.26, th=.6, hs=.18); P("biped", "Faucheur", tw=.28, th=.55, hs=.19)
 P("quad", "Hamster", legh=.08, bl=.3, bw=.26, bh=.24, hs=.2, snout=.05, tl="short"); P("quad", "Souris", legh=.08, bl=.28, bw=.18, bh=.17, hs=.14, snout=.1, tl="thin"); P("quad", "Chauve-souris", legh=.12, bl=.25, bw=.2, bh=.2, hs=.15, snout=.05, tl="none")
 P("quad", "Panda", legh=.3, bl=.42, bw=.36, bh=.34, hs=.22, snout=.07, tl="short"); P("quad", "Koala", legh=.25, bl=.35, bw=.3, bh=.32, hs=.22, snout=.06, tl="none"); P("quad", "Lapin", legh=.18, bl=.3, bw=.2, bh=.24, hs=.16, snout=.05, tl="short"); P("quad", "Lièvre arctique", legh=.22, bl=.32, bw=.2, bh=.24, hs=.15, snout=.06, tl="short")
 P("quad", "Cochon", legh=.2, bl=.42, bw=.3, bh=.3, hs=.2, snout=.08, tl="short"); P("quad", "Chat", legh=.28, bl=.38, bw=.2, bh=.2, hs=.16, snout=.05, tl="thin"); P("quad", "Chien", legh=.3, bl=.42, bw=.2, bh=.22, hs=.16, snout=.12, tl="thin")
 P("quad", "Castor", legh=.15, bl=.36, bw=.26, bh=.24, hs=.18, snout=.06, tl="croc"); P("quad", "Écureuil-étincelle", legh=.2, bl=.3, bw=.17, bh=.18, hs=.14, snout=.06, tl="bush"); P("quad", "Renard", legh=.3, bl=.4, bw=.2, bh=.2, hs=.15, snout=.14)
 P("quad", "Mammouth", legh=.4, bl=.6, bw=.42, bh=.42, hs=.28, snout=.3, tl="thin"); P("quad", "Ours brun", legh=.3, bl=.5, bw=.38, bh=.36, hs=.22, snout=.14, tl="short")
 P("quad", "Dragon", legh=.3, bl=.5, bw=.28, bh=.26, hs=.18, snout=.18, tl="croc", rept=True); P("quad", "Dragon de lave", legh=.3, bl=.5, bw=.28, bh=.26, hs=.18, snout=.18, tl="croc", rept=True); P("quad", "Dragon de cristal", legh=.3, bl=.5, bw=.28, bh=.26, hs=.18, snout=.18, tl="croc", rept=True); P("quad", "Hydre des marais", legh=.25, bl=.55, bw=.32, bh=.28, hs=.17, snout=.14, tl="croc", rept=True)
-for line in SPEC:
+for line in SPEC + (open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "bestiary_spec_mythique.txt")).read().strip().splitlines() if not ONLY or True else []):
     f = line.split("|"); sp = Sp(); sp.file, sp.name, sp.c, sp.a, sp.ears, sp.e1, sp.e2, sp.scale, g = f[:9]; sp.scale = float(sp.scale); sp.glow = g == "G"
     sp.a = sp.a or sp.c; sp.e1 = sp.e1 if sp.e1 != "none" else ""; sp.e2 = sp.e2 or ""
     if ONLY and sp.file not in ONLY: continue
     if not ONLY and sp.name in ('Mouton', 'Loup gris', 'Dragon'): continue
+    if sp.name in ('Yéti',): sp.tex = 'fourrure'
     new(); plan, kw = PLAN.get(sp.name, ("quad", {})); kw = dict(kw)
-    sp.plan = plan; sp.tex = "ecailles" if plan in ("serpent", "frog", "bug", "swim") or kw.get("rept") or sp.name in ("Dragon", "Dragon de lave", "Dragon de cristal", "Kraken", "Calmar stellaire", "Wyrm astral", "T-Rex", "Alien", "Tortue") else ("rocher" if sp.name in ("Golem de pierre", "Titan de l'orage") else ("laine" if sp.name == "Mouton" else "fourrure"))
+    sp.plan = plan; sp.tex = "ecailles" if plan in ("serpent", "frog", "bug", "swim", "arachn") or kw.get("rept") or sp.name in ("Dragon", "Dragon de lave", "Dragon de cristal", "Kraken", "Calmar stellaire", "Wyrm astral", "T-Rex", "Alien", "Tortue") else ("rocher" if sp.name in ("Golem de pierre", "Titan de l'orage") else ("laine" if sp.name == "Mouton" else "fourrure"))
     if sp.name == "Tortue": sp.tex = "ecailles"
     try:
         if plan == "quad": quad(sp, **kw)
         elif plan == "bird": bird(sp, **kw)
         elif plan == "serpent": serpent(sp, **kw)
         elif plan == "squid": squid(sp)
+        elif plan == "arachn": arachn(sp, **kw)
         elif plan == "bug": bug(sp, **kw)
         elif plan == "shell": shell_(sp, **kw)
         elif plan == "swim": swimmer(sp, **kw)
