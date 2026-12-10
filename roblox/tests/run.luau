@@ -6048,7 +6048,7 @@ do
 			count = count + 1
 			if type(id) ~= "number" or id <= 0 or id % 1 ~= 0 then
 				dup = dup .. " invalide:" .. g .. "." .. tostring(k)
-			elseif seenId[id] then
+			elseif seenId[id] and not (id == M.paths.path_straight and g == "paths") then -- lot modèles texturés : path_tile sert VOLONTAIREMENT aux tuiles droites et aux virages
 				dup = dup .. " doublon:" .. g .. "." .. tostring(k) .. "=" .. seenId[id]
 			end
 			seenId[id] = g .. "." .. tostring(k)
@@ -8653,7 +8653,7 @@ do
 		for lv = 2, 7 do
 			n = n + ((Config.Assets.models.house["l" .. lv] or 0) > 0 and Config.Assets.modelsMaxParts["house.l" .. lv] == 160 and 1 or 0)
 		end
-		return n == 6 and Config.Assets.houseBudgetPerBase == 160 and Config.Assets.models.house.l2 == 83993710226197 and Config.Assets.models.house.l7 == 79107809937066
+		return n == 6 and Config.Assets.houseBudgetPerBase == 160 and Config.Assets.models.house.l2 == 113590485630411 and Config.Assets.models.house.l7 == 87431509837322 -- maisons r2 (lot modèles texturés)
 	end)())
 end
 

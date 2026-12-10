@@ -50,9 +50,9 @@ return function(env)
 		island_sakura = 77134124755209, stump_roots = 87227064315207, well_roofed = 109171277598148,
 		rock_cluster_a = 85900053186042, rock_small = 99101393472055, sunflower = 84046266858714, berry_bush = 136536086400440, fern = 131435437129918,
 		grass_tuft = 75664114013607, mushroom = 98444543085476, grove_mixed = 78514954506080, grove_pine = 119877418923038, grove_sakura = 105141433628253,
-		clearing = 75260537370268, forest_border = 131458531065484,
+		clearing = 75260537370268, forest_border = 131458531065484, arena_gate = 138412124783112,
 	}
-	check("37 familles (lots 15 hors maisons, 16, 17 et modèles texturés)", count(Data.families) == 37 and count(EXPECT) == 37)
+	check("38 familles (lots 15 hors maisons, 16, 17 et modèles texturés)", count(Data.families) == 38 and count(EXPECT) == 38)
 	check("chaque identifiant est celui de Assets-crees / UPLOADED_IDS.md (versions texturées)", (function()
 		for name, id in pairs(EXPECT) do
 			if not Data.families[name] or Data.families[name].id ~= id then
@@ -89,7 +89,7 @@ return function(env)
 		return true
 	end)())
 	check("les 6 maisons house_lvl2..7 sont déclarées `wired` (déjà branchées) et absentes des familles", (function()
-		local ids = { house_lvl2 = 83993710226197, house_lvl3 = 137211706941591, house_lvl4 = 131395542579523, house_lvl5 = 86282878742281, house_lvl6 = 92231252125110, house_lvl7 = 79107809937066 }
+		local ids = { house_lvl2 = 113590485630411, house_lvl3 = 107259067930361, house_lvl4 = 121586425595951, house_lvl5 = 113650801071838, house_lvl6 = 140243630302705, house_lvl7 = 87431509837322 } -- maisons r2 (lot modèles texturés)
 		for name, id in pairs(ids) do
 			if not Data.wired[name] or Data.families[name] then
 				return false
@@ -117,7 +117,7 @@ return function(env)
 		return true
 	end)())
 	check("zones connues, parts de budget dans [0, 1], plafonds de Parts raisonnables", (function()
-		local zones = { hall = true, bigEgg = true, arena = true, belt = true, beltEnd = true, plazaRim = true, stallSide = true, region = true, pathSide = true, pathSign = true, lakeShore = true, lakeWater = true, lakeIsle = true }
+		local zones = { hall = true, bigEgg = true, arena = true, arenaGate = true, belt = true, beltEnd = true, plazaRim = true, stallSide = true, region = true, pathSide = true, pathSign = true, lakeShore = true, lakeWater = true, lakeIsle = true }
 		for _, f in pairs(Data.families) do
 			if not zones[f.zone] or f.share < 0 or f.share > 1 or f.cap < 10 or f.cap > 400 then
 				return false
