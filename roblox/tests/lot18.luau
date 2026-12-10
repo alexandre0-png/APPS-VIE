@@ -255,6 +255,65 @@ return function(env)
 	check("Éclosion d'un œuf garanti : la branche fx = espèce n'appelle pas rollPet (fixedPet), les autres œufs gardent rollPet",
 		T.hatchSrc ~= nil and string.find(T.hatchSrc, "if gsp then", 1, true) ~= nil and string.find(T.hatchSrc, "Lot7.L18.fixedPet(gsp)", 1, true) ~= nil and string.find(T.hatchSrc, "rollPet(s, eggT, guaranteed, fixedEgg)", 1, true) ~= nil)
 
+	---------------------------------------------------------------- G. Audit final : énumération de TOUS les achats
+	suite("Lot 18 G : audit final : chaque produit et passe a un contenu exact, random = false, un ID, un prix, une catégorie et une fiche cohérents")
+	T.cats = {}
+	for _, c in ipairs(C.SHOP_CATEGORIES) do
+		T.cats[c.key] = true
+	end
+	T.enumBad, T.enumN = {}, 0
+	for _, group in ipairs({ "PRODUCTS", "PASSES" }) do
+		for key, def in pairs(C[group]) do
+			T.enumN = T.enumN + 1
+			local sh = C.SHOP[key]
+			local info = T.Info[key]
+			local function bad(why)
+				T.enumBad[#T.enumBad + 1] = key .. ":" .. why
+			end
+			if type(def.contents) ~= "string" or def.contents == "" then
+				bad("contents")
+			elseif not V.clean(def.contents) or not V.clean(def.desc) or not V.clean(def.name) then
+				bad("motHasard")
+			end
+			if def.random ~= false then
+				bad("random")
+			end
+			if type(def.id) ~= "number" or def.id <= 0 then
+				bad("id")
+			end
+			if type(def.robux) ~= "number" or def.robux <= 0 then
+				bad("prix")
+			end
+			if not sh then
+				bad("horsCatalogue")
+			else
+				if sh.robux ~= def.robux or sh.id ~= def.id then
+					bad("prixOuIdIncohérent")
+				end
+				if not T.cats[sh.cat] then
+					bad("catégorie")
+				end
+				if (group == "PASSES") ~= (sh.kind == "pass") then
+					bad("genre")
+				end
+			end
+			if not info then
+				bad("fiche")
+			elseif sh and info.cat ~= sh.cat then
+				bad("ficheCatégorie")
+			elseif not V.clean(info.chance) or not V.clean(info.detail) or not V.clean(info.def) then
+				bad("ficheHasard")
+			end
+		end
+	end
+	check("Énumération : " .. T.enumN .. " achats (produits + passes) : contents, random = false, ID non nul, prix et catégorie cohérents avec le catalogue, fiche présente et sans mot de hasard " .. table.concat(T.enumBad, ","), #T.enumBad == 0 and T.enumN >= 40)
+	T.prSrc = body(T.main, "MarketplaceService.ProcessReceipt = function(info)", "\nend\n")
+	check("ProcessReceipt : aucun tirage (rollPet, rnd, math.random, Random:Next*)", noDraw(T.prSrc))
+	T.dataSrc = fs.readFile("roblox/src/ServerScriptService/Data.lua")
+	check("Profil : version 14 inchangée (aucune migration : eggSel et fixSp sont des champs optionnels assainis)", string.find(T.dataSrc, "VERSION = 14", 1, true) ~= nil or string.find(T.dataSrc, "ver = 14", 1, true) ~= nil)
+	check("Œufs GRATUITS inchangés : le tapis du marché et les œufs gagnés passent toujours par le tirage habituel (rollPet / Belt.pick)",
+		string.find(T.main, "rollPet(s, eggT, guaranteed, fixedEgg)", 1, true) ~= nil and string.find(fs.readFile("roblox/src/ReplicatedStorage/Belt.lua"), "function Belt.pick", 1, true) ~= nil)
+
 	---------------------------------------------------------------- C. Bout en bout (vrai Main + Data)
 	suite("Lot 18 C : bout en bout (vrai Main.server.lua + Data.lua) : sélection, invite, reçu, rejeu, déconnexion, coffre, trois comptes, éclosion")
 	T.RT = newRuntime({ fs = fs, luau = luau, placeId = C.Game.Places.game })

@@ -2895,6 +2895,17 @@ do
 		end
 	end
 end
+-- LOT 18 : chaque achat déclare son contenu EXACT (`contents`, affiché avant l'achat) et `random = false` : plus aucun hasard payant (tests/lot18.luau).
+for _, bag in ipairs({ Config.PRODUCTS, Config.PASSES }) do
+	for _, def in pairs(bag) do
+		if type(def) == "table" then
+			def.random = false
+			if type(def.contents) ~= "string" or def.contents == "" then
+				def.contents = def.desc
+			end
+		end
+	end
+end
 -- LOT 18 « monétisation transparente » : avantages FIXES qui remplacent les chances payantes (aucune probabilité n'est vendue).
 -- coinPotionMul : Potion de pièces (LuckPotion, 15 min), Double pièces (DoubleLuck 30 min, Pack Légende 60 min), Pack de départ, repli de la Relance ;
 -- serverCoinMul : Pluie de pièces pour tous (ServerLuck, tous les joueurs du serveur) ; luckyIncomeMul / lucky2IncomeMul / lucky2Hatch : passes Lucky et Lucky2 ;
