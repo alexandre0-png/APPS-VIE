@@ -3498,8 +3498,9 @@ do
 			how = "today"
 		end
 		-- un rattrapage PAYANT d'un jour au tirage aléatoire (jour 30) : seulement si PolicyService a confirmé « non restreint » (rien n'est débité ici : le jeton est déjà acheté)
-		if how == "paid" and type(day) == "number" and Calendar.isRandom(Config, day) and Lot7.awaitPolicy(s) then
-			notify(s.player, "📅 Ce rattrapage n'est pas disponible pour ton compte.")
+		-- lot 18 : plus AUCUN hasard payant : ce jour se rattrape gratuitement (jour de grâce, 3 missions), pour TOUS les comptes
+		if how == "paid" and type(day) == "number" and Calendar.isRandom(Config, day) then
+			notify(s.player, "📅 Ce jour contient un tirage gratuit : il se rattrape avec le jour de grâce ou 3 missions, jamais avec un achat (ton rattrapage acheté reste disponible).")
 			return
 		end
 		if s.leaving or sessions[s.player] ~= s then

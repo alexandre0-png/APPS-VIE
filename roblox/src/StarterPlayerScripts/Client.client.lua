@@ -89,6 +89,7 @@ L15.season, L15.recap, L15.shopOffer = nil, nil, nil
 -- Lot 18 : œufs GARANTIS (EggChoice, pur) : le joueur choisit sa créature, le serveur valide (eggSelect) puis ouvre l'invite Roblox.
 L15.EggChoice = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggChoice"))
 L15.BattleData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Battle"))
+L15.ShopView = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ShopView")) -- lot 18 : affichage pur de la boutique (testé)
 local fmt = Config.fmt
 
 local COL = L10.UiStyle.palette(Color3) -- graphismes 6 : palette commune (ReplicatedStorage/UiStyle, contraste texte / fond >= 4,5:1 vérifié par test)
@@ -704,6 +705,7 @@ make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = 
 local scroll = make("ScrollingFrame", {
 	Position = UDim2.fromOffset(10, 86), Size = UDim2.new(1, -20, 1, -96), BackgroundTransparency = 1, BorderSizePixel = 0,
 	ScrollBarThickness = 5, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	SelectionGroup = true, -- lot 18 : la manette reste dans la liste du panneau (boutons des lignes sélectionnables)
 }, panelFrame)
 make("UIListLayout", { Padding = UDim.new(0, L10.UiStyle.SPACING.sm), SortOrder = Enum.SortOrder.LayoutOrder }, scroll)
 
@@ -730,7 +732,7 @@ local function addRow(o)
 	text(f, { Position = UDim2.fromOffset(62, 5), Size = UDim2.new(1, -62 - rightPad, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.rowTitle, Text = o.title or "", TextColor3 = o.titleColor or COL.text, TextTruncate = Enum.TextTruncate.AtEnd })
 	text(f, { Position = UDim2.fromOffset(62, 29), Size = UDim2.new(1, -62 - rightPad, 0, 30), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = L10.UiStyle.TEXT.desc, Text = o.desc or "", TextColor3 = COL.muted, TextWrapped = true, Font = L10.UiStyle.font(Enum, "desc") })
 	if o.btn2 then
-		local b2 = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -126, 0.5, 0), Size = UDim2.fromOffset(42, 40), Text = o.btn2, Font = FONT, TextSize = 18, BackgroundColor3 = o.btn2Color or COL.dis, TextColor3 = COL.dark }, f)
+		local b2 = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -126, 0.5, 0), Size = UDim2.fromOffset(L15.ShopView.SMALL.w, L15.ShopView.SMALL.h), Selectable = true, Text = o.btn2, Font = FONT, TextSize = 18, BackgroundColor3 = o.btn2Color or COL.dis, TextColor3 = COL.dark }, f)
 		corner(b2, L10.UiStyle.RADIUS.button)
 		pressFx(b2)
 		if o.onClick2 then
@@ -738,7 +740,7 @@ local function addRow(o)
 		end
 	end
 	if o.btn then
-		local b = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(112, 40), Text = o.btn, Font = FONT, TextSize = L10.UiStyle.TEXT.button, AutoButtonColor = true, BackgroundColor3 = o.btnColor or COL.yellow, TextColor3 = o.btnText or COL.dark }, f)
+		local b = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(L15.ShopView.BUTTON.w, L15.ShopView.BUTTON.h), Selectable = true, Text = o.btn, Font = FONT, TextSize = L10.UiStyle.TEXT.button, AutoButtonColor = true, BackgroundColor3 = o.btnColor or COL.yellow, TextColor3 = o.btnText or COL.dark }, f)
 		corner(b, L10.UiStyle.RADIUS.button)
 		glossy(b, nil, L10.UiStyle.RADIUS.button, L10.UiStyle.STROKE.button)
 		pressFx(b)
@@ -749,6 +751,7 @@ local function addRow(o)
 		if o.onClick then
 			b.Activated:Connect(o.onClick)
 		end
+		L15.lastRowBtn = b -- lot 18 : dernier bouton créé (sélection manette du bouton « Confirmer »)
 	end
 	return f
 end
@@ -837,25 +840,18 @@ function L15.renderRobux()
 				panel.card = nil
 				render()
 			end })
-			addRow({ icon = iconOf(key), title = c.title, desc = c.def, btn = c.owned and "✅ Possédé" or ("Acheter · " .. c.price .. " R$"), btnColor = c.owned and COL.dis or COL.green, onClick = (not c.owned) and function()
+			addRow({ icon = iconOf(key), title = c.title, desc = c.def, btn = L15.ShopView.buyLabel(c), btnColor = c.owned and COL.dis or COL.green, onClick = (not c.owned) and function()
 				RAction:FireServer("shopBuy", key) -- le serveur vérifie (place, possession, PolicyService) AVANT l'invite Roblox, qui affiche et confirme le prix
 			end or nil })
-			addNote("📋 " .. c.detail)
-			if c.odds ~= "" then
-				addNote("🎲 Probabilités (affichées avant l'achat) :\n" .. c.odds)
-			end
-			addNote("🎲 Hasard : " .. c.chance)
-			addNote("🚫 Ce que l'achat ne fait pas : " .. c.notDo .. ".")
-			addNote("🔁 " .. (c.limit == "aucune limite" and "Achat répétable." or ("Limite : " .. c.limit .. ".")) .. " Prix : " .. c.price .. " R$, confirmé par Roblox avant tout paiement.")
-			if #c.seeAlso > 0 then
-				addNote("👀 Voir aussi : " .. table.concat(c.seeAlso, ", "))
+			for _, note in ipairs(L15.ShopView.cardNotes(c)) do -- lot 18 : fiche détaillée, contenu exact (« Tu reçois »), aucune probabilité
+				addNote(note)
 			end
 			return
 		end
 	end
 	-- pastilles des 8 catégories (ordre fixe de Config.SHOP_CATEGORIES)
-	local chips = make("Frame", { Size = UDim2.new(1, -8, 0, 76), BackgroundTransparency = 1 }, scroll)
-	make("UIGridLayout", { CellSize = UDim2.new(0.25, -6, 0, 34), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, chips)
+	local chips = make("Frame", { Size = UDim2.new(1, -8, 0, 2 * L15.ShopView.CHIP_H + 6), BackgroundTransparency = 1 }, scroll)
+	make("UIGridLayout", { CellSize = UDim2.new(0.25, -6, 0, L15.ShopView.CHIP_H), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, chips)
 	for i, cat in ipairs(Config.SHOP_CATEGORIES) do
 		local on = panel.cat == cat.key
 		local b = make("TextButton", { LayoutOrder = i, BackgroundColor3 = on and COL.yellow or COL.panel, Text = Config.iconFallback(cat.icon) .. " " .. cat.title, Font = FONT, TextScaled = true, TextColor3 = on and COL.dark or COL.muted }, chips)
@@ -881,72 +877,62 @@ function L15.renderRobux()
 		end })
 	end
 	if not list or #list == 0 then
-		addNote(restricted and "Rien à afficher ici pour ton compte (certains achats à hasard ne sont pas proposés)." or "Rien à afficher ici pour l'instant.")
+		addNote(L15.ShopView.EMPTY)
 		return
 	end
 	for _, o in ipairs(list) do
-		local info = L15.ShopInfo[o.key]
-		addRow({ icon = iconOf(o.key), title = (info and info.title or o.key) .. (o.random and "  🎲" or ""), desc = info and info.def or "", btn = o.owned and Shop.OWNED_LABEL or (tostring(o.price) .. " R$"), btnColor = o.owned and COL.dis or COL.yellow, onClick = function()
+		local row = L15.ShopView.listRow(o, L15.ShopInfo[o.key], Shop.OWNED_LABEL) -- lot 18 : plus aucun marqueur de hasard (tout est exact)
+		addRow({ icon = iconOf(o.key), title = row.title, desc = row.desc, btn = row.btn, btnColor = row.owned and COL.dis or COL.yellow, onClick = function()
 			L15.openCard(o.key)
 		end })
 	end
-	addNote("🎲 = contient du hasard : les probabilités sont sur la fiche, avant l'achat. Aucun achat ne donne de force en combat ni de protection contre le vol.")
+	addNote(L15.ShopView.LIST_FOOTER)
 end
 L15.EGG_PLACE_NOTE = "Rangé dans ta base, sinon ton sac d'œufs, sinon le coffre de débordement : jamais perdu."
 -- Lot 18 : écran de choix d'un œuf GARANTI. Deux modes : « B » trois créatures du jour (par défaut), « A » liste complète de la rareté.
 -- Un toucher sélectionne une fiche (visible), « Confirmer » envoie { mode, key, speciesIdx } ; le serveur revalide puis ouvre l'invite Roblox (prix affiché).
 function L15.renderEggChoice(c)
-	local E = L15.EggChoice
 	local key = c.key
 	local l = type(state.l16) == "table" and state.l16 or {}
-	local day = type(l.eggDay) == "number" and l.eggDay or (os.time() // 86400)
-	panel.eggMode = (panel.eggMode == "A" or panel.eggMode == "B") and panel.eggMode or "B"
-	local list = panel.eggMode == "B" and E.trio(Config, key, day, l.open) or E.listA(Config, key, l.open)
 	if panel.eggKey ~= key then
 		panel.eggKey, panel.eggPick = key, nil
 	end
-	local inList = false
-	for _, sp in ipairs(list) do
-		if sp == panel.eggPick then
-			inList = true
-		end
-	end
-	if not inList then
-		panel.eggPick = nil
-	end
+	-- lot 18 : tout le contenu de l'écran vient de ShopView.eggChoice (pur, testé) ; ce code ne fait que le dessiner
+	local m = L15.ShopView.eggChoice(Config, L15.EggChoice, c, { mode = panel.eggMode, day = type(l.eggDay) == "number" and l.eggDay or (os.time() // 86400), open = l.open, pick = panel.eggPick, battle = L15.BattleData })
+	panel.eggMode, panel.eggPick = m.mode, m.pick
 	addRow({ icon = "◀", title = "Retour : " .. (L15.Shop.categoryTitle(panel.cat) or "Boutique"), desc = "", btn = "Retour", btnColor = COL.panel, btnText = COL.text, onClick = function()
 		panel.card, panel.eggPick = nil, nil
 		render()
 	end })
-	addNote("🥚 " .. c.title .. " · " .. c.price .. " R$ · Œuf GARANTI : tu choisis la créature, tu reçois exactement celle-là.")
-	addRow({ icon = "⭐", title = "Trois créatures du jour", desc = "Trois fiches, renouvelées chaque jour à minuit UTC.", btn = panel.eggMode == "B" and "Affiché" or "Voir", btnColor = panel.eggMode == "B" and COL.yellow or COL.panel, btnText = panel.eggMode == "B" and COL.dark or COL.text, onClick = function()
-		panel.eggMode, panel.eggPick = "B", nil
-		render()
-	end })
-	addRow({ icon = "📋", title = "Liste complète", desc = "Toutes les créatures de cette rareté.", btn = panel.eggMode == "A" and "Affiché" or "Voir", btnColor = panel.eggMode == "A" and COL.yellow or COL.panel, btnText = panel.eggMode == "A" and COL.dark or COL.text, onClick = function()
-		panel.eggMode, panel.eggPick = "A", nil
-		render()
-	end })
-	for _, sp in ipairs(list) do
-		local card = E.card(Config, sp, L15.BattleData)
-		if card then
-			local picked = panel.eggPick == sp
-			addRow({ icon = card.emoji, iconColor = Config.TIERS[card.tier] and Config.TIERS[card.tier].color or nil, title = card.name .. " · " .. card.tierName, desc = E.statsText(card), btn = picked and "✅ Choisie" or "Choisir", btnColor = picked and COL.green or COL.panel, btnText = picked and COL.dark or COL.text, titleColor = picked and COL.yellow or nil, onClick = function()
-				panel.eggPick = sp
-				render()
-			end })
-		end
-	end
-	if panel.eggPick then
-		addNote("✅ " .. E.receiveText(Config, panel.eggPick))
-		addRow({ icon = "🛒", title = "Confirmer l'achat", desc = c.price .. " R$, confirmé ensuite par Roblox.", btn = "Confirmer · " .. c.price .. " R$", btnColor = COL.green, onClick = function()
-			RAction:FireServer("eggSelect", { mode = panel.eggMode, key = key, speciesIdx = panel.eggPick }) -- le serveur valide le choix AVANT l'invite Roblox
+	addNote(m.header)
+	for _, x in ipairs(m.modes) do
+		addRow({ icon = x.key == "B" and "⭐" or "📋", title = x.title, desc = x.desc, btn = x.btn, btnColor = x.on and COL.yellow or COL.panel, btnText = x.on and COL.dark or COL.text, onClick = function()
+			panel.eggMode, panel.eggPick = x.key, nil
+			render()
 		end })
-	else
-		addNote("👆 Touche « Choisir » sur une créature pour voir exactement ce que tu reçois.")
 	end
-	addNote("📋 Taille Normale, sans mutation, niveau 1 : la force en combat vient du niveau gagné en jouant. " .. L15.EGG_PLACE_NOTE)
-	addNote("🚫 Ce que l'achat ne fait pas : " .. c.notDo .. ".")
+	for _, x in ipairs(m.cards) do
+		addRow({ icon = x.emoji, iconColor = Config.TIERS[x.tier] and Config.TIERS[x.tier].color or nil, title = x.title, desc = x.desc, btn = x.btn, btnColor = x.picked and COL.green or COL.panel, btnText = x.picked and COL.dark or COL.text, titleColor = x.picked and COL.yellow or nil, onClick = function()
+			panel.eggPick = x.sp
+			render()
+		end })
+	end
+	if m.confirm then
+		local cf = m.confirm
+		addNote(cf.receive)
+		addRow({ icon = "🛒", title = "Confirmer l'achat", desc = cf.desc, btn = cf.label, btnColor = COL.green, onClick = function()
+			RAction:FireServer("eggSelect", { mode = cf.mode, key = cf.key, speciesIdx = cf.speciesIdx }) -- le serveur valide le choix AVANT l'invite Roblox
+		end })
+		if UserInputService.GamepadEnabled and L15.lastRowBtn then
+			GuiService.SelectedObject = L15.lastRowBtn -- manette : le bouton « Confirmer » est sélectionné dès qu'une créature est choisie
+		end
+	else
+		addNote(m.hint)
+	end
+	for _, note in ipairs(m.notes) do
+		addNote(note)
+	end
+	addNote(L15.EGG_PLACE_NOTE)
 end
 local function grantText(list)
 	local out = {}
@@ -1584,8 +1570,8 @@ function render()
 						RAction:FireServer("calClaim", { day = sel, how = "quest" })
 					end or nil })
 				local def = Config.PRODUCTS.CalendarCatchup
-				if random and state.restricted then
-					addNote("🎲 Ce jour a un tirage au sort : le rattrapage payant n'est pas proposé pour ton compte.")
+				if random then -- lot 18 : aucun hasard payant, pour tous les comptes
+					addNote("🎁 Ce jour contient un tirage gratuit : il se rattrape avec le jour de grâce ou 3 missions, jamais avec un achat.")
 				elseif catch > 0 then
 					addRow({ icon = "📅", title = "Rattrapage (" .. catch .. ")", desc = "Utilise un rattrapage déjà acheté.", btn = "Utiliser", btnColor = COL.green, onClick = function()
 						RAction:FireServer("calClaim", { day = sel, how = "paid" })
@@ -2692,7 +2678,7 @@ RKiosk.OnClientEvent:Connect(function(p)
 		local info = { rows = {} }
 		if p.panel == "odds" then
 			info.title = "🎲 Probabilités et prix"
-			table.insert(info.rows, "Chances de chaque rareté au tapis du marché (tapis normal, entre parenthèses le tapis doré), puis prix des œufs. Les mêmes pour tous les joueurs.")
+			table.insert(info.rows, "Chances de chaque rareté au tapis GRATUIT du marché (le Tapis doré payant garde exactement les mêmes chances : seule la cadence change), puis prix des œufs. Les mêmes pour tous les joueurs. Les œufs vendus en R$ sont garantis : la créature est choisie avant l'achat.")
 			for _, line in ipairs(type(p.lines) == "table" and p.lines or {}) do
 				if type(line) == "string" then
 					table.insert(info.rows, "• " .. line)

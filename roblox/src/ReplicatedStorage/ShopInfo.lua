@@ -127,7 +127,7 @@ I.StreakRestore = {
 I.CalendarCatchup = {
 	cat = "base", icon = "r_calendrier", title = "Rattrapage du calendrier",
 	def = "Rattrape UN jour manqué du calendrier de 30 jours, au jour de ton choix.",
-	detail = "Tu choisis le jour manqué ; la récompense est celle affichée sur la carte. Deux rattrapages gratuits existent (jour de grâce, 3 missions). Aucun tirage payant.",
+	detail = "Tu choisis le jour manqué ; la récompense est celle affichée sur la carte. Deux rattrapages gratuits existent (jour de grâce, 3 missions). Rien de payant ne dépend du hasard.",
 	notDo = "ne donne rien d'autre que la récompense du jour choisi", chance = EXACT, limit = "aucune limite", also = {},
 }
 I.InstantHatch = {

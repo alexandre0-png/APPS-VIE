@@ -153,6 +153,83 @@ return function(env)
 		card and card.name == C.PETS[T.pool5[1]].name and card.tierName == "Légendaire" and card.level == 1 and card.size == "Normal" and (Bat == nil or (card.hp == Bat.STATS[5].hp and card.skill ~= nil))
 		and string.find(T.txt, "Tu reçois", 1, true) ~= nil and hazardWord(T.txt) == nil)
 
+	---------------------------------------------------------------- F. Interface transparente (ShopView, pur) : fiches, trois cartes, Confirmer + prix
+	suite("Lot 18 F : boutique transparente (ShopView pur) : fiches détaillées, écran des trois cartes, « Tu reçois », cibles >= 44 px, manette")
+	T.V = load("roblox/src/ReplicatedStorage/ShopView.lua", "ShopView")
+	T.Shop = load("roblox/src/ReplicatedStorage/Shop.lua", "Shop")
+	T.Info = load("roblox/src/ReplicatedStorage/ShopInfo.lua", "ShopInfo")
+	local V = T.V
+	check("Tailles : boutons, petits boutons et pastilles >= 44 px (mobile), la ligne contient le bouton",
+		V.MIN_TARGET >= 44 and V.BUTTON.h >= V.MIN_TARGET and V.SMALL.w >= V.MIN_TARGET and V.SMALL.h >= V.MIN_TARGET and V.CHIP_H >= V.MIN_TARGET and V.ROW_H >= V.BUTTON.h)
+	check("V.clean : refuse « 🎲 », « probabilité », « tiré au sort », « 1 sur 38 » ; accepte « aucun hasard : contenu exact »",
+		not V.clean("🎲 x") and not V.clean("Probabilités") and not V.clean("espèce tirée au sort") and not V.clean("1 sur 38") and V.clean("aucun hasard : contenu exact") and V.clean(nil))
+	T.prof = { passes = {}, once = {}, season = { cur = 1 }, cap = 10, slots = {}, eggBag = {} }
+	T.uiOk, T.uiBad = true, {}
+	for _, key in ipairs(E.KEYS) do
+		local c = T.Shop.card(C, T.Info, T.prof, key, false)
+		if c then
+			local mB = V.eggChoice(C, E, c, { mode = "B", day = T.day, battle = Bat })
+			local mA = V.eggChoice(C, E, c, { mode = "A", day = T.day, battle = Bat })
+			local trio = E.trio(C, key, T.day, nil)
+			local mP = V.eggChoice(C, E, c, { mode = "B", day = T.day, pick = trio[2], battle = Bat })
+			local mX = V.eggChoice(C, E, c, { mode = "B", day = T.day, pick = -5, battle = Bat })
+			local price = C.PRODUCTS[key].robux
+			local ok = #mB.cards == #trio and #mB.cards <= E.TRIO and #mA.cards == #E.listA(C, key, nil) and mB.confirm == nil and type(mB.hint) == "string"
+			if #trio < 2 then
+				ok = ok and mP.confirm == nil -- rareté sans créature disponible maintenant (Exclusif hors événement) : aucun bouton Confirmer
+			else
+				ok = ok and mP.confirm ~= nil and mP.confirm.label == "Confirmer · " .. price .. " R$" and mP.confirm.speciesIdx == trio[2] and mP.confirm.key == key and mP.confirm.mode == "B"
+				and string.find(mP.confirm.receive, "Tu reçois", 1, true) ~= nil and string.find(mP.confirm.receive, C.PETS[trio[2]].name, 1, true) ~= nil
+				and mX.confirm == nil and mX.pick == nil and mP.cards[2].picked == true and mP.cards[2].btn == "✅ Choisie" and mP.cards[1].picked == false
+			end
+			for _, m in ipairs({ mB, mA, mP }) do
+				for _, s in ipairs(V.texts(m)) do
+					local good, w = V.clean(s)
+					if not good then
+						ok = false
+						T.uiBad[#T.uiBad + 1] = key .. ":" .. tostring(w)
+					end
+				end
+			end
+			if not ok then
+				T.uiOk = false
+				T.uiBad[#T.uiBad + 1] = key
+			end
+		end
+	end
+	check("Écran des œufs (9 paliers) : trois cartes du jour (B) ou liste complète (A), Confirmer seulement après un choix valide, avec le PRIX, « Tu reçois : <créature> », aucun mot de hasard " .. table.concat(T.uiBad, ","), T.uiOk)
+	T.cardBad = {}
+	for _, o in ipairs(T.Shop.catalog(C)) do
+		local c = T.Shop.card(C, T.Info, T.prof, o.key, false)
+		if c then
+			local texts = V.cardNotes(c)
+			texts[#texts + 1] = c.title
+			texts[#texts + 1] = c.def
+			texts[#texts + 1] = V.buyLabel(c)
+			local row = V.listRow(o, T.Info[o.key], "✅ Possédé")
+			texts[#texts + 1] = row.title
+			texts[#texts + 1] = row.desc
+			for _, s in ipairs(texts) do
+				local good, w = V.clean(s)
+				if not good then
+					T.cardBad[#T.cardBad + 1] = o.key .. ":" .. tostring(w)
+				end
+			end
+			if #T.Shop.eggsOf(o.key) > 0 and not string.find(table.concat(V.cardNotes(c), "\n"), "Tu reçois", 1, true) then
+				T.cardBad[#T.cardBad + 1] = o.key .. ":sansTuRecois"
+			end
+			if not c.owned and not string.find(V.buyLabel(c), tostring(c.price) .. " R$", 1, true) then
+				T.cardBad[#T.cardBad + 1] = o.key .. ":prix"
+			end
+		end
+	end
+	check("Fiches de TOUT le catalogue (titre, définition, détail, contenu, limites, prix, ligne de liste) : aucun mot de hasard ; « Tu reçois » pour chaque achat qui contient des œufs ; prix sur le bouton " .. table.concat(T.cardBad, ","), #T.cardBad == 0)
+	T.cli = fs.readFile("roblox/src/StarterPlayerScripts/Client.client.lua")
+	check("Client : dessine ShopView (fiches, liste, trois cartes), SelectionGroup sur la liste, boutons Selectable, sélection manette du bouton Confirmer ; plus de « 🎲 Hasard » ni de table de probabilités dans la boutique",
+		string.find(T.cli, "L15.ShopView.eggChoice(", 1, true) ~= nil and string.find(T.cli, "L15.ShopView.cardNotes(c)", 1, true) ~= nil and string.find(T.cli, "L15.ShopView.listRow(", 1, true) ~= nil
+			and string.find(T.cli, "SelectionGroup = true", 1, true) ~= nil and string.find(T.cli, "Selectable = true", 1, true) ~= nil and string.find(T.cli, "GuiService.SelectedObject = L15.lastRowBtn", 1, true) ~= nil
+			and not string.find(T.cli, "🎲 Hasard", 1, true) and not string.find(T.cli, "Probabilités (affichées avant l'achat)", 1, true) and not string.find(T.cli, 'o.random and "  🎲"', 1, true))
+
 	---------------------------------------------------------------- B. Statique : aucun tirage dans le chemin d'achat
 	suite("Lot 18 B : statique : aucun tirage (rollPet, rnd, Random, math.random) dans le chemin d'achat")
 	T.main = fs.readFile("roblox/src/ServerScriptService/Main.server.lua")
@@ -498,6 +575,8 @@ return function(env)
 	end
 	check("Piste premium (payante) : chaque œuf a sa créature précise (" .. T.premEggs .. " œufs), même résultat à chaque calcul, nom affiché ; piste gratuite inchangée", T.premOk and T.premEggs > 0)
 	check("Serveur : la piste premium livre l'espèce annoncée (applyGrants transmet g.species à storeEgg)", string.find(T.main, "g.species[i]", 1, true) ~= nil)
+	check("Calendrier : le jour à tirage (J30) ne se rattrape JAMAIS avec un rattrapage acheté, pour tous les comptes (gratuit : grâce ou missions)",
+		string.find(T.main, 'if how == "paid" and type(day) == "number" and Calendar.isRandom(Config, day) then', 1, true) ~= nil)
 	for k = 1, 3 do
 		RT.removePlayer(T.ps[k])
 	end
