@@ -68,8 +68,9 @@ return function(env)
 		end
 	end
 	check("Ids des achats du lot 16 branchés exactement (" .. table.concat(T.idBad, ",") .. ")", #T.idBad == 0 and Config.PASSES.EggBagPlus.id == 2099454839 and Config.PASSES.Collector.id == 2099556764 and Config.PASSES.Lucky2.id == 2102045961)
-	check("Œufs Secret / Exclusif / Divin VENDUS : rareté fixe 8 / 9 / 10, 1 499 / 3 499 / 6 999 R$, random = true", Config.PRODUCTS.EggSecret.eggTier == 8 and Config.PRODUCTS.EggExclusive.eggTier == 9 and Config.PRODUCTS.EggDivine.eggTier == 10
-		and Config.PRODUCTS.EggSecret.robux == 1499 and Config.PRODUCTS.EggExclusive.robux == 3499 and Config.PRODUCTS.EggDivine.robux == 6999 and Config.PRODUCTS.EggSecret.random and Config.PRODUCTS.EggExclusive.random and Config.PRODUCTS.EggDivine.random)
+	check("Œufs Secret / Exclusif / Divin VENDUS : rareté 8 / 9 / 10, 1 499 / 3 499 / 6 999 R$, créature GARANTIE (lot 18 : guaranteed, random absent)", Config.PRODUCTS.EggSecret.eggTier == 8 and Config.PRODUCTS.EggExclusive.eggTier == 9 and Config.PRODUCTS.EggDivine.eggTier == 10
+		and Config.PRODUCTS.EggSecret.robux == 1499 and Config.PRODUCTS.EggExclusive.robux == 3499 and Config.PRODUCTS.EggDivine.robux == 6999 and not Config.PRODUCTS.EggSecret.random and not Config.PRODUCTS.EggExclusive.random and not Config.PRODUCTS.EggDivine.random
+		and Config.PRODUCTS.EggSecret.guaranteed and Config.PRODUCTS.EggExclusive.guaranteed and Config.PRODUCTS.EggDivine.guaranteed)
 	T.catOk = #Config.SHOP_CATEGORIES == 8
 	for i, c in ipairs(Shop.CATEGORIES) do
 		local k = Config.SHOP_CATEGORIES[i]

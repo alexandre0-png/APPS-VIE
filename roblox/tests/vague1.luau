@@ -174,11 +174,13 @@ return function(env)
 	T.pr0 = #RT.prompts
 	T.f0 = #RT.fired + 1
 	T.act(T.p, "shopBuy", "EggR3")
-	check("Achat d'un œuf pendant que PolicyService n'a pas répondu : message d'attente clair, aucune invite", #RT.prompts == T.pr0 and T.notified(T.p, "Vérification de ton compte", T.f0))
+	check("Achat d'un œuf garanti sans créature choisie (PolicyService sans réponse : sans objet, aucun hasard) : aucune invite, écran de choix demandé", #RT.prompts == T.pr0 and T.notified(T.p, "Choisis d'abord ta créature", T.f0))
 	T.s.restricted = true
 	T.f0 = #RT.fired + 1
-	T.act(T.p, "shopBuy", "EggR3")
-	check("PolicyService restreint : refus explicite, aucune invite", #RT.prompts == T.pr0 and T.notified(T.p, "pas disponible pour ton compte", T.f0))
+	T.act(T.p, "eggSelect", { mode = "A", key = "EggR3", speciesIdx = cfg.speciesPool(3)[1] })
+	RT.step(1)
+	check("Compte restreint : l'œuf GARANTI reste achetable (lot 18 : contenu exact), invite lancée après le choix", #RT.prompts == T.pr0 + 1 and T.notified(T.p, "Tu reçois", T.f0))
+	T.pr0 = #RT.prompts
 	T.s.restricted = false
 	-- l'invite lève une erreur : retour au joueur
 	T.mps = RT.services.MarketplaceService
@@ -187,7 +189,8 @@ return function(env)
 		error("produit inconnu (test)")
 	end)
 	T.f0 = #RT.fired + 1
-	T.act(T.p, "shopBuy", "EggR4")
+	T.act(T.p, "eggSelect", { mode = "A", key = "EggR4", speciesIdx = cfg.speciesPool(4)[1] })
+	RT.step(1)
 	rawset(T.mps, "PromptProductPurchase", T.oldPrompt)
 	check("Invite d'achat en erreur : message « n'a pas pu s'ouvrir, rien n'est débité »", T.notified(T.p, "pas pu s'ouvrir", T.f0))
 	-- livraison de chaque produit d'œuf : bonne rareté, rareté fixe, emplacement annoncé
@@ -207,7 +210,7 @@ return function(env)
 		T.f0 = #RT.fired + 1
 		local okR = T.receipt(T.p, "V1-" .. n, k)
 		local sl = d.slots[1]
-		local ok = okR and type(sl) == "table" and sl.k == "e" and sl.t == tier and sl.fx == true and T.notified(T.p, "emplacement 1", T.f0)
+		local ok = okR and type(sl) == "table" and sl.k == "e" and sl.t == tier and type(sl.fx) == "number" and cfg.PETS[sl.fx].tier == tier and T.notified(T.p, "emplacement 1", T.f0) -- lot 18 : fx = créature garantie
 		local okAgain = T.receipt(T.p, "V1-" .. n, k)
 		local count = 0
 		for i = 1, cfg.SLOTS_MAX do
@@ -220,7 +223,7 @@ return function(env)
 			T.bad = T.bad .. " " .. k
 		end
 	end
-	check("Chaque produit d'œuf (" .. table.concat(T.keys, ", ") .. ") : livré avec SA rareté, marqué fixe, « ton œuf est sur l'emplacement 1 », reçu rejoué = aucun second œuf" .. T.bad .. T.errs(), #T.keys >= 8 and T.okAll)
+	check("Chaque produit d'œuf (" .. table.concat(T.keys, ", ") .. ") : livré avec SA rareté, créature garantie (fx), « ton œuf est sur l'emplacement 1 », reçu rejoué = aucun second œuf" .. T.bad .. T.errs(), #T.keys >= 8 and T.okAll)
 	-- base pleine -> sac, sac plein -> coffre (annoncés), puis sortie : la rareté fixe suit l'œuf
 	for i = 1, cfg.SLOTS_MAX do
 		d.slots[i] = { k = "e", t = 1, ends = 1700000000 + RT.now + 1e6, shield = 0 }
@@ -238,7 +241,7 @@ return function(env)
 	check("Base pleine : l'œuf acheté va au sac (annoncé) ; base et sac pleins : au coffre (annoncé), jamais perdu ; compteurs de rareté fixe", T.inBag and T.inOvf and d.fixEgg["4"] == 1 and d.fixEgg["5"] == 1)
 	d.slots[2] = false
 	T.act(T.p, "overflowTake")
-	check("Œuf fixe sorti du coffre : posé avec sa rareté fixe (fx), compteur consommé", type(d.slots[2]) == "table" and d.slots[2].t == 5 and d.slots[2].fx == true and d.fixEgg["5"] == nil)
+	check("Œuf fixe sorti du coffre : posé avec sa créature garantie (fx = espèce Légendaire), compteurs consommés", type(d.slots[2]) == "table" and d.slots[2].t == 5 and type(d.slots[2].fx) == "number" and cfg.PETS[d.slots[2].fx].tier == 5 and d.fixEgg["5"] == nil and d.fixSp["5"] == nil)
 	-- éclosion : aucune amélioration sur un œuf fixe, même avec une chance maximale
 	for k in pairs(cfg.PETS) do
 		d.dex[tostring(k)] = { n = 1, b = 1 }

@@ -15745,7 +15745,7 @@ return SellersData
 --   Système B « trois au choix » : trois créatures de la rareté, rotation DÉTERMINISTE par jour UTC (Park-Miller 48271 mod 2^31-1, graine = jour et rareté).
 -- Le serveur valide la sélection (espèce dans l'offre), la garde EN ATTENTE par produit (profil d.eggSel, sauvegardé avant l'invite), puis ProcessReceipt
 -- livre EXACTEMENT cette espèce : taille Normale, sans mutation, niveau 1 (la force vient du niveau gagné en jouant). Aucun tirage dans ce module.
--- Style : pas de `+=`, pas de `continue`, pas de math.atan2, pas de math.random (compatibilité lupa).
+-- Style : pas de `+=`, pas de `continue`, pas de math.atan2, aucun générateur aléatoire (compatibilité lupa).
 local E = {}
 
 -- Palier de prix -> rareté de l'œuf (identique à Shop.EFFECTS / Config.SHOP eggTier). Ordre d'affichage = prix croissant.
@@ -15906,9 +15906,10 @@ function E.resolve(Config, store, key, day, now, open)
 	if t[1] then
 		return t[1], "fallback"
 	end
-	local all = E.listA(Config, key, nil)
-	if all[1] then
-		return all[1], "fallback"
+	for i, p in ipairs(Config.PETS or {}) do -- aucune espèce ouverte (fenêtre d'événement fermée après le paiement) : première espèce de la rareté
+		if p.tier == tier then
+			return i, "fallback"
+		end
 	end
 	return nil, "none"
 end

@@ -166,9 +166,10 @@ function E.resolve(Config, store, key, day, now, open)
 	if t[1] then
 		return t[1], "fallback"
 	end
-	local all = E.listA(Config, key, nil)
-	if all[1] then
-		return all[1], "fallback"
+	for i, p in ipairs(Config.PETS or {}) do -- aucune espèce ouverte (fenêtre d'événement fermée après le paiement) : première espèce de la rareté
+		if p.tier == tier then
+			return i, "fallback"
+		end
 	end
 	return nil, "none"
 end

@@ -1278,7 +1278,7 @@ do
 			local med = vals[3]
 			check("Règle (3) : " .. x.name .. " (" .. x.it.robuxCost .. " R$, " .. x.it.coinCost .. " pièces " .. x.it.where .. ") : pièces = " .. txt .. " x le temps Robux (débutant, 5 graines, entre 4 et 12) ; valeur de Config.PRICING à jour", ok and math.abs(med - x.it.timeToAffordCoin.beginner) <= 0.02 * x.it.timeToAffordCoin.beginner and x.it.robuxCost == Config.PRODUCTS[x.name].robux)
 		end
-		check("Règle (3) : l'Exclusif n'est jamais vendu en pièces (prix 0, hors règle) ; Secret / Exclusif / Divin vendus en Robux à prix fixe (1 499 / 3 499 / 6 999 R$), rareté fixe, random = true", Config.EGG_PRICE[9] == 0 and Config.PRICING.EggExclusive.coinCost == nil and Config.PRODUCTS.EggSecret.robux == 1499 and Config.PRODUCTS.EggExclusive.robux == 3499 and Config.PRODUCTS.EggDivine.robux == 6999 and Config.PRODUCTS.EggSecret.random and Config.PRODUCTS.EggDivine.random and Config.PRODUCTS.EggExclusive.random and Config.PRODUCTS.EggSecret.eggTier == 8 and Config.PRODUCTS.EggExclusive.eggTier == 9 and Config.PRODUCTS.EggDivine.eggTier == 10)
+		check("Règle (3) : l'Exclusif n'est jamais vendu en pièces (prix 0, hors règle) ; Secret / Exclusif / Divin vendus en Robux à prix fixe (1 499 / 3 499 / 6 999 R$), créature GARANTIE choisie avant paiement (lot 18 : guaranteed, aucun hasard)", Config.EGG_PRICE[9] == 0 and Config.PRICING.EggExclusive.coinCost == nil and Config.PRODUCTS.EggSecret.robux == 1499 and Config.PRODUCTS.EggExclusive.robux == 3499 and Config.PRODUCTS.EggDivine.robux == 6999 and not Config.PRODUCTS.EggSecret.random and not Config.PRODUCTS.EggDivine.random and not Config.PRODUCTS.EggExclusive.random and Config.PRODUCTS.EggSecret.guaranteed and Config.PRODUCTS.EggDivine.guaranteed and Config.PRODUCTS.EggExclusive.guaranteed and Config.PRODUCTS.EggSecret.eggTier == 8 and Config.PRODUCTS.EggExclusive.eggTier == 9 and Config.PRODUCTS.EggDivine.eggTier == 10)
 		local sOk, sTxt = true, ""
 		for seed = 1, 5 do
 			local v = secret[seed]
@@ -7343,7 +7343,7 @@ do
 		end
 	end
 	table.sort(rnd)
-	check("PolicyService : les 21 offres à hasard (lot 16) sont marquées (" .. table.concat(rnd, ", ") .. ")", table.concat(rnd, ",") == "BundleLegend,BundleRoyal,BundleRoyalNoPass,DoubleLuck,EggDivine,EggExclusive,EggR2,EggR3,EggR4,EggR5,EggR7,EggSecret,ExclusiveEgg,GoldenBelt,LuckPotion,LuckPotionMini,Lucky,Lucky2,PrivateBelt,ServerLuck,StarterPack") -- lot 9 : + 3 œufs Robux de rareté fixe ; lot 16 : catalogue ShopData (21 achats à hasard)
+	check("PolicyService : les offres à hasard restantes sont marquées, aucun œuf (lot 18 : les 9 œufs sont garantis) (" .. table.concat(rnd, ", ") .. ")", table.concat(rnd, ",") == "BundleLegend,BundleRoyal,BundleRoyalNoPass,DoubleLuck,GoldenBelt,LuckPotion,LuckPotionMini,Lucky,Lucky2,PrivateBelt,ServerLuck,StarterPack") -- lot 9 : + 3 œufs Robux de rareté fixe ; lot 16 : catalogue ShopData (21 achats à hasard)
 	local inc = true
 	for i = 2, #Config.BASE_LEVELS2 do
 		if Config.BASE_LEVELS2[i].score <= Config.BASE_LEVELS2[i - 1].score or Config.BASE_LEVELS2[i].size < Config.BASE_LEVELS2[i - 1].size then
@@ -9801,15 +9801,15 @@ do
 		end
 	end
 	table.sort(names)
-	check7("Offres à hasard : exactement les 21 du catalogue (lot 16) (" .. table.concat(names, ", ") .. ")", table.concat(names, ",") == "D.BundleLegend,D.BundleRoyal,D.BundleRoyalNoPass,D.DoubleLuck,D.EggDivine,D.EggExclusive,D.EggR2,D.EggR3,D.EggR4,D.EggR5,D.EggR7,D.EggSecret,D.ExclusiveEgg,D.GoldenBelt,D.LuckPotion,D.LuckPotionMini,D.ServerLuck,D.StarterPack,P.Lucky,P.Lucky2,P.PrivateBelt")
+	check7("Offres à hasard : exactement celles qui restent, aucun œuf (lot 18 : œufs garantis) (" .. table.concat(names, ", ") .. ")", table.concat(names, ",") == "D.BundleLegend,D.BundleRoyal,D.BundleRoyalNoPass,D.DoubleLuck,D.GoldenBelt,D.LuckPotion,D.LuckPotionMini,D.ServerLuck,D.StarterPack,P.Lucky,P.Lucky2,P.PrivateBelt")
 	local hidden, shown = true, true
-	for _, k in ipairs({ "ExclusiveEgg", "GoldenBelt", "LuckPotion", "ServerLuck" }) do
+	for _, k in ipairs({ "DoubleLuck", "GoldenBelt", "LuckPotion", "ServerLuck" }) do
 		hidden = hidden and not Config.offerVisible(Config.PRODUCTS[k], true) and not Config.offerVisible(Config.PRODUCTS[k], nil) and Config.offerVisible(Config.PRODUCTS[k], false)
 	end
 	for _, k in ipairs({ "Lucky", "PrivateBelt" }) do
 		hidden = hidden and not Config.offerVisible(Config.PASSES[k], true) and not Config.offerVisible(Config.PASSES[k], nil) and Config.offerVisible(Config.PASSES[k], false)
 	end
-	shown = Config.offerVisible(Config.PRODUCTS.RemoteSteal, true) and Config.offerVisible(Config.PASSES.ExtraSlots, nil) and Config.offerVisible(Config.PRODUCTS.CoinPack, true)
+	shown = Config.offerVisible(Config.PRODUCTS.RemoteSteal, true) and Config.offerVisible(Config.PASSES.ExtraSlots, nil) and Config.offerVisible(Config.PRODUCTS.CoinPack, true) and Config.offerVisible(Config.PRODUCTS.ExclusiveEgg, true) -- lot 18 : œuf garanti visible pour tous
 	check7("Restriction PolicyService : les 6 offres à hasard sont masquées (restreint ou inconnu), visibles seulement si « non restreint » ; les autres ne sont pas touchées", hidden and shown)
 	check7("id = 0 : offre invisible, même pour un joueur non restreint ; id invalide aussi", not Config.offerVisible({ id = 0 }, false) and not Config.offerVisible({ id = 0, random = true }, false) and not Config.offerVisible({}, false) and not Config.offerVisible(nil, false))
 	local lg = RavenM.logPush({}, { n = "a" }, 10)
@@ -10256,11 +10256,11 @@ do
 		check7("PolicyService : ArePaidRandomItemsRestricted = true => l'état client est « restricted »", sF.restricted == true and sn ~= nil and sn.restricted == true)
 		local gl0 = hooks.serverBuffs().golden
 		local refused = true
-		for _, name in ipairs({ "ExclusiveEgg", "GoldenBelt", "LuckPotion", "ServerLuck" }) do
+		for _, name in ipairs({ "DoubleLuck", "GoldenBelt", "LuckPotion", "ServerLuck" }) do -- lot 18 : ExclusiveEgg est garanti (plus de hasard)
 			local before = sF.data.coins
 			refused = refused and receipt(7006, "POL-" .. name, name) == PS.NotProcessedYet and sF.data.receipts["POL-" .. name] == nil
 		end
-		check7("PolicyService : les offres à hasard (ExclusiveEgg, GoldenBelt, LuckPotion, ServerLuck) sont REFUSÉES côté serveur (NotProcessedYet, aucun effet)", refused and hooks.serverBuffs().golden <= gl0 and sF.data.luckUntil < tnow())
+		check7("PolicyService : les offres à hasard (DoubleLuck, GoldenBelt, LuckPotion, ServerLuck) sont REFUSÉES côté serveur (NotProcessedYet, aucun effet)", refused and hooks.serverBuffs().golden <= gl0 and sF.data.luckUntil < tnow())
 		local mk = receipt(7006, "POL-OK", "CoinPack")
 		check7("PolicyService : un produit sans hasard (Sac de pièces) reste livrable à un joueur restreint", mk == PS.PurchaseGranted)
 		local PSV = RT.services.MarketplaceService
@@ -11053,7 +11053,7 @@ end)()
 	cfg.PETS = table.move(roster78, 1, 18, 1, {}) -- lot 11 : ce scénario suppose la rareté Secret SANS espèce (le bestiaire en publie 5) : roster historique de 18 espèces
 	check("Œuf Secret (Robux) : aucune espèce Secret publiée -> offre masquée (Config.offerVisible) et reçu refusé (NotProcessedYet), rien livré", not cfg.offerVisible(cfg.PRODUCTS.EggSecret, false) and receipt(9910, "SEC-1", 9701) == PS.NotProcessedYet and eggsOf(8) == 0)
 	cfg.PETS[#cfg.PETS + 1] = { tier = 8, emoji = "?", name = "Test Secret", inc = 80000, color = cfg.PETS[1].color, ears = "none", extra = "none" }
-	check("Œuf Secret (Robux) : espèce publiée et compte non restreint -> offre visible ; restreint ou inconnu -> masquée", cfg.offerVisible(cfg.PRODUCTS.EggSecret, false) and not cfg.offerVisible(cfg.PRODUCTS.EggSecret, true) and not cfg.offerVisible(cfg.PRODUCTS.EggSecret, nil))
+	check("Œuf Secret (Robux) : espèce publiée -> offre visible, y compris pour un compte restreint (lot 18 : créature garantie, aucun hasard)", cfg.offerVisible(cfg.PRODUCTS.EggSecret, false) and cfg.offerVisible(cfg.PRODUCTS.EggSecret, true) and cfg.offerVisible(cfg.PRODUCTS.EggSecret, nil))
 	local r1 = receipt(9910, "SEC-2", 9701)
 	RT.step(1)
 	local got = eggsOf(8)
@@ -11063,7 +11063,7 @@ end)()
 	RT.policy = { ArePaidRandomItemsRestricted = true }
 	local restricted = RT.addPlayer("Restreint", 9911, { from = "hub", partyId = "LOT9", size = 2, late = false })
 	RT.step(10)
-	check("Œuf Secret (Robux) : compte restreint par PolicyService -> reçu refusé (NotProcessedYet)", receipt(9911, "SEC-3", 9701) == PS.NotProcessedYet)
+	check("Œuf Secret (Robux) : compte restreint par PolicyService -> reçu LIVRÉ (lot 18 : créature garantie, aucun hasard)", receipt(9911, "SEC-3", 9701) == PS.PurchaseGranted)
 	RT.policy = nil
 	RT.removePlayer(restricted)
 	table.remove(cfg.PETS)
