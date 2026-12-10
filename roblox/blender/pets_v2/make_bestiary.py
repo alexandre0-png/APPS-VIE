@@ -72,7 +72,7 @@ def special(sp, hc, hs, zb, bl, bw, bh, k):
     n, c, a = sp.name, sp.c, sp.a; bone = "F2E6C0"
     if n == "Minotaure":
         for sx in (-1, 1):
-            CN("Corne", bone, (hc[0] + sx * hs * .95, hc[1], hc[2] + hs * .7), hs * .3, .006, hs * 1.5, None, v=6, rot=(0, sx * 1.1, 0)); CN("Corne", bone, (hc[0] + sx * hs * 1.65, hc[1], hc[2] + hs * 1.25), hs * .18, .004, hs * 1.0, None, v=6, rot=(0, sx * .3, 0))
+            CN("Corne", bone, (hc[0] + sx * hs * .95, hc[1], hc[2] + hs * .7), hs * .42, .01, hs * 2.2, None, v=7, rot=(0, sx * 1.15, 0)); CN("Corne", bone, (hc[0] + sx * hs * 2.1, hc[1], hc[2] + hs * 1.45), hs * .3, .008, hs * 1.8, None, v=7, rot=(0, sx * .25, 0))
         torus("Anillo", "C0C0C8", (hc[0], hc[1] - hs * 1.0, hc[2] - hs * .5), hs * .22, hs * .05, rot=(1.57, 0, 0)); ell("Hocico", lighten(c, .3), k, (0, hc[1] - hs * .8, hc[2] - hs * .35), (hs * .5, hs * .45, hs * .4))
     elif n == "Wendigo":
         for sx in (-1, 1):
@@ -80,7 +80,7 @@ def special(sp, hc, hs, zb, bl, bw, bh, k):
         ell("Craneo", "E0E0D0", None, (0, hc[1] - hs * .35, hc[2] + hs * .05), (hs * .8, hs * .7, hs * .85))
     elif n == "Faucheur":
         ell("Capucha", "2A2A38", k, (hc[0], hc[1] + hs * .15, hc[2] + hs * .1), (hs * 1.25, hs * 1.2, hs * 1.2)); ell("Cara", "0A0A10", None, (hc[0], hc[1] - hs * .6, hc[2] - hs * .05), (hs * .8, hs * .5, hs * .75))
-        seg((bw * 1.9, -.15, .0), (bw * 1.9, -.15, 1.25), .05, .04, "5A3A24", None, "Mango"); CN("Hoja", "C8D0D8", (bw * 1.9, -.4, 1.28), .1, .004, .5, None, v=4, rot=(0, 1.57, 1.57))
+        seg((bw * 1.9, -.15, .0), (bw * 1.9, -.15, 1.25), .05, .04, "5A3A24", None, "Mango"); ell("Hoja", "C8D0D8", None, (bw * 1.9, -.42, 1.24), (.025, .3, .07), rot=(0, 0, 0)); ell("Hoja", "C8D0D8", None, (bw * 1.9, -.7, 1.17), (.022, .1, .05), rot=(.5, 0, 0))
     elif n == "Cerbère":
         for i in range(4): CN("Lueur", "FF6A1A", (0, -bl * .3 + i * .22, zb + bh * 1.0), bw * .3, .004, bh * 1.2, None, v=5)
     elif n == "Manticore":
