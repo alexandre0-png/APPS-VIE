@@ -1202,6 +1202,7 @@ Config.Assets = {
 	-- Seules ces pièces (nom de base, sans suffixe de couleur) gardent un matériau Metal ; Neon seulement pour les flammes ; tout le reste en plastique lisse.
 	metalParts = { Anneau = true, Tige = true, Serrure = true, Poignee = true, Fer = true, Cercles = true, Pics = true, Lame = true, Herse = true },
 	neonParts = { Flamme = true, Aureole = true, Fissure = true },
+	metalNeedsGrey = { Tige = true }, -- « Tige » n'est en Metal que si elle est grise (tige de fleur verte = plastique), voir Assets.metalAllowed
 	guardKinds = { "dog", "wolf", "bear" }, -- gardien de chaque domaine (Config.RIVALS) -> modèle de models.guards
 	guardHeights = { dog = 2.5, wolf = 3, bear = 5, knight = 4.5 }, -- hauteur en studs (= targetHeights)
 	propsMaxParts = { tree = 40, fir = 40, rock = 25, bush = 20, hut = 120, fence = 20, bridge = 30, fountain = 150, nest = 12 },
@@ -1272,6 +1273,22 @@ if Config.BESTIARY then
 		Config.Assets.petsNew[idx] = id
 	end
 end
+
+---------------------------------------------------------------- Lot « modèles texturés » (pipeline DA « Stylized Semi-Realistic »)
+-- Textures des pièces Blender nommées `Nom__RRGGBB__cle` : clé -> identifiant de DÉCAL téléversé (roblox/blender/UPLOADED_IDS.md). Le serveur résout l'IMAGE
+-- sous-jacente (InsertService:LoadAsset(décal) puis Decal.Texture, ServerScriptService/Textures.lua), une fois, en parallèle, avec cache ; un échec laisse
+-- la couleur seule (le suffixe RRGGBB). Les UV des modèles sont déjà en studs (une tuile = TILE[cle] studs) : rien n'est re-tuilé par le code.
+-- Œufs : `Coquille__FFFFFF__oeuf_rN`, texture propre à chaque rareté (UV natifs de la sphère).
+Config.TEXTURES = {
+	tuile = 84956760814466, pierre = 139087657363856, crepi = 84877902628183, bois = 86073055670526, herbe = 106137902707112, terre = 108780952429433,
+	metal = 124258798760604, tissu = 109007345333819, coquille = 100917487332735, rocher = 136294181330000, ecorce = 75447102408261,
+	feuille = 123886749424942, -- feuille v2 (tex_feuille, table des arbres v3)
+	oeuf_r1 = 139083065508048, oeuf_r2 = 111041468550422, oeuf_r3 = 126872849259393, oeuf_r4 = 73905498237405, oeuf_r5 = 137535993940093,
+	oeuf_r6 = 123981712616870, oeuf_r7 = 111406206599013, oeuf_r8 = 121329842203849, oeuf_r9 = 139656184516692, oeuf_r10 = 133380601162538,
+}
+-- Réglages : délai par décal (s), plafond de textures DISTINCTES (mémoire mobile : chaque image est chargée une fois et mutualisée par toutes les pièces),
+-- transparence et matière des pièces `Vitre`, interrupteur général (false : couleur seule partout).
+Config.TEXTURE_OPT = { Enabled = true, timeout = 10, maxDistinct = 64, glassTransparency = 0.55, glassPart = "Vitre" }
 
 ---------------------------------------------------------------- Apparence des œufs construite par le code (repli des modèles, utilisée aussi quand ils sont coupés)
 -- Une apparence distincte par modèle de Config.Assets.eggs : couleur, matériau, lumière, particules, halo (sphère ou anneau, qui tourne ou
@@ -7526,6 +7543,10 @@ function Assets.parseColorSuffix(name)
 	end
 	-- un doublon d'import Blender (« Sapin__2E7D4F.001 ») garde la couleur de son suffixe
 	local hex = name:match("__(%x%x%x%x%x%x)$") or name:match("__(%x%x%x%x%x%x)%.%d+$")
+	-- pipeline DA texturé : `Nom__RRGGBB__cle` (cle = texture tuilable, voir Textures.lua) : la teinte reste celle du suffixe
+	if not hex then
+		hex = name:match("__(%x%x%x%x%x%x)__[%a][%w_]*$") or name:match("__(%x%x%x%x%x%x)__[%a][%w_]*%.%d+$")
+	end
 	if not hex then
 		return nil
 	end
@@ -7541,6 +7562,7 @@ function Assets.baseName(name)
 		return ""
 	end
 	local n = name:gsub("%.%d+$", "")
+	n = n:gsub("__%x%x%x%x%x%x__[%a][%w_]*$", "") -- `Nom__RRGGBB__cle` (pipeline texturé)
 	n = n:gsub("__%x%x%x%x%x%x$", "")
 	return n
 end
@@ -7603,6 +7625,25 @@ function Assets.fitByPart(model, partName, target)
 		return Assets.fitHeight(model, target)
 	end
 	return Assets.fitHeight(model, target / r)
+end
+
+-- Lot « modèles texturés » : une pièce listée dans metalParts n'est en Metal que si (1) sa clé de texture, s'il y en a une, est « metal » et (2) pour les noms
+-- ambigus (needGrey, ex. « Tige » : tige métallique OU tige de fleur), sa teinte est grise (écart max-min des composantes <= 40). Pur, testé.
+function Assets.metalAllowed(name, base, needGrey)
+	if type(name) ~= "string" then
+		return false
+	end
+	local key = name:gsub("%.%d+$", ""):match("__%x%x%x%x%x%x__([%a][%w_]*)$")
+	if key and key ~= "metal" then
+		return false
+	end
+	if type(needGrey) == "table" and needGrey[base] then
+		local r, g, b = Assets.parseColorSuffix(name)
+		if r and math.max(r, g, b) - math.min(r, g, b) > 40 then
+			return false
+		end
+	end
+	return true
 end
 
 ---------------------------------------------------------------- VAGUE 1 (monde) : colliders invisibles des modèles Blender
@@ -7890,7 +7931,8 @@ function Assets.new(Config, deps)
 					if d:IsA("BasePart") then
 						local base = Assets.baseName(okName and name or "")
 						local metals, neons = cfg.metalParts or {}, cfg.neonParts or {}
-						if metals[base] then
+						local isMetal = metals[base] and Assets.metalAllowed(okName and name or "", base, cfg.metalNeedsGrey)
+						if isMetal then
 							d.Material = MAT.Metal
 						elseif neons[base] then
 							d.Material = MAT.Neon
@@ -7978,6 +8020,9 @@ function Assets.new(Config, deps)
 		local cOk, cn = pcall(A.colorize, model, key:sub(1, 2) == "v:" or key:sub(1, 6) == "m:vfx.") -- les effets gardent leur matière Neon
 		if cOk then
 			colored = cn
+		end
+		if deps.decorate then -- lot « modèles texturés » : textures des pièces `Nom__RRGGBB__cle` posées UNE fois sur le modèle source (Textures.applyModel)
+			pcall(deps.decorate, key, model)
 		end
 		A.templates[key] = model
 		A.status[key] = { ok = true, parts = info.parts, removed = info.removed, colored = colored, id = id, attempts = attempts, seconds = deps.clock() - t1 }
@@ -21616,7 +21661,7 @@ Evolution.REFUSE = {
 
 return Evolution
 ]]></ProtectedString></Properties></Item></Item></Item>
-<Item class="ServerScriptService" referent="RBX75"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX62"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
+<Item class="ServerScriptService" referent="RBX76"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX62"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
 -- Logique serveur complète de Chipe-Œufs (le serveur décide de tout, le client ne fait qu'afficher).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21726,6 +21771,22 @@ local onAssetsLoaded = nil -- défini après applyBase et refreshAllPads (voir p
 -- Apparence des œufs : modèles Roblox chargés en arrière-plan (jamais bloquant ; échec = apparence par défaut, voir Config.Assets).
 task.spawn(function()
 	local InsertService = game:GetService("InsertService")
+	-- lot « modèles texturés » : résolution PARALLÈLE des décals de texture (Config.TEXTURES) dans sa propre tâche ; jamais bloquante (repli couleur seule)
+	K8.Tex = require(script.Parent:WaitForChild("Textures")).new(Config, {
+		loadAsset = function(id)
+			return InsertService:LoadAsset(id)
+		end,
+		spawn = task.spawn,
+		wait = task.wait,
+		clock = os.clock,
+		warn = warn,
+		glass = Enum.Material.Glass,
+	})
+	task.spawn(function()
+		local okT, nT = pcall(K8.Tex.resolveAll)
+		pcall(K8.Tex.sweep, { workspace, game:GetService("ServerStorage") })
+		print("[Textures] " .. tostring(okT and nT or 0) .. "/" .. #K8.Tex.keys() .. " texture(s) résolue(s)")
+	end)
 	local assets = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Assets")).new(Config, {
 		loadAsset = function(id)
 			return InsertService:LoadAsset(id)
@@ -21737,6 +21798,9 @@ task.spawn(function()
 		store = function(key, model)
 			model.Name = "EggAsset_" .. key
 			model.Parent = game:GetService("ServerStorage")
+		end,
+		decorate = function(_, model)
+			K8.Tex.applyModel(model)
 		end,
 	})
 	Builder.setAssets(assets)
@@ -21802,6 +21866,11 @@ task.spawn(function()
 	if onAssetsLoaded then
 		pcall(onAssetsLoaded)
 	end
+	pcall(function() -- lot « modèles texturés » : second balayage (copies posées pendant la résolution) puis mesure
+		K8.Tex.sweep(workspace)
+		local st = K8.Tex.stats()
+		print(("[Textures] %d pièce(s) texturée(s), %d texture(s) distincte(s) (plafond %d), %d vitre(s), %d en couleur seule, %d clé(s) inconnue(s)"):format(st.textured, st.distinct, Config.TEXTURE_OPT.maxDistinct, st.glass, st.colorOnly, st.unknown))
+	end)
 	-- Rapport de chargement : par catégorie (chargés / demandés / en repli) et, pour chaque échec, nom, ID et message ; publié aux clients (touche F3, « Blender N/M »)
 	local lines, loaded, requested = assets.reportLines()
 	for _, l in ipairs(lines) do
@@ -34964,7 +35033,329 @@ function Kiosk.handle(player, action, ctx)
 end
 
 return Kiosk
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX70"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX70"><Properties><string name="Name">Textures</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Textures (serveur seulement)
+-- Lot « modèles texturés » (pipeline DA « Stylized Semi-Realistic ») : textures des pièces Blender nommées `Nom__RRGGBB__cle`.
+--   cle    = nom du PNG tuilable (tuile, pierre, crepi, bois, herbe, terre, metal, tissu, coquille, rocher, ecorce, feuille) ou oeuf_rN (œufs) ;
+--   RRGGBB = teinte (Color, posée par Assets.colorize) ; les UV sont déjà en studs (une tuile = TILE[cle] studs) : rien n'est re-tuilé ici.
+-- Les textures sont des assets DÉCAL : MeshPart.TextureID a besoin de l'IMAGE sous-jacente. Le serveur la résout une fois par clé
+-- (deps.loadAsset(id décal) -> modèle contenant un Decal -> Decal.Texture), en PARALLÈLE au démarrage, avec cache et délai ; un échec laisse la
+-- couleur seule (aucune erreur levée, le jeu n'attend jamais). Les pièces `Vitre` deviennent transparentes (matière Glass) par code.
+-- Aucun double traitement : chaque pièce traitée porte l'attribut « Tex » (copié par Clone : les copies d'un modèle source traité ne sont pas retraitées).
+-- Dépendances injectées (tests hors Roblox) : deps.loadAsset(id), deps.spawn(fn), deps.wait(s), deps.clock(), deps.warn(msg) (facultatif),
+-- deps.glass (Enum.Material.Glass, facultatif).
+local Textures = {}
+
+Textures.ATTR = "Tex" -- attribut posé sur chaque pièce traitée : clé de texture, "vitre", "-" (texture indisponible : couleur seule) ou "?" (clé inconnue)
+Textures.TILE = { crepi = 8, pierre = 6, tuile = 5, bois = 4, tissu = 3, herbe = 8, terre = 8, rocher = 8, metal = 4, ecorce = 4, coquille = 4, feuille = 5 } -- informatif (UV déjà en studs)
+
+-- Décompose un nom de pièce. Retourne { base, r, g, b, key } (key = nil sans clé de texture) ou nil si le nom n'a pas de suffixe de couleur valide.
+-- « Murs__C8B89A__crepi.003 » -> { base = "Murs", r = 200, g = 184, b = 154, key = "crepi" }. Pur, testé.
+function Textures.parse(name)
+	if type(name) ~= "string" then
+		return nil
+	end
+	local n = name:gsub("%.%d+$", "")
+	local base, hex, key = n:match("^(.-)__(%x%x%x%x%x%x)__([%a][%w_]*)$")
+	if not base then
+		base, hex = n:match("^(.-)__(%x%x%x%x%x%x)$")
+	end
+	if not base then
+		return nil
+	end
+	return { base = base, r = tonumber(hex:sub(1, 2), 16), g = tonumber(hex:sub(3, 4), 16), b = tonumber(hex:sub(5, 6), 16), key = key }
+end
+
+-- Nom de base sans suffixe (« Vitre__CFE8F0.002 » -> « Vitre ») ; nom brut s'il n'y a pas de suffixe.
+function Textures.baseOf(name)
+	local p = Textures.parse(name)
+	if p then
+		return p.base
+	end
+	if type(name) ~= "string" then
+		return ""
+	end
+	return (name:gsub("%.%d+$", ""))
+end
+
+local function isA(inst, class)
+	local ok, res = pcall(function()
+		return inst:IsA(class)
+	end)
+	return ok and res == true
+end
+
+function Textures.new(Config, deps)
+	deps = deps or {}
+	local opt = type(Config.TEXTURE_OPT) == "table" and Config.TEXTURE_OPT or {}
+	local ids = type(Config.TEXTURES) == "table" and Config.TEXTURES or {}
+	local T = {
+		urls = {}, -- clé -> URL d'image (rbxassetid://...) résolue
+		status = {}, -- clé -> { ok, reason, seconds }
+		ready = false, -- résolution terminée (succès ou non)
+		started = false,
+		counts = { textured = 0, glass = 0, colorOnly = 0, unknown = 0, skipped = 0 },
+		used = {}, -- clé -> nombre de pièces texturées
+		resolveCalls = 0, -- appels réels au chargeur (cache : jamais deux fois la même clé)
+	}
+	local pending = setmetatable({}, { __mode = "k" }) -- modèles sources traités AVANT la fin de la résolution (références faibles : aucune fuite)
+
+	local function warn(msg)
+		if deps.warn then
+			pcall(deps.warn, "[Textures] " .. msg)
+		end
+	end
+
+	local function enabled()
+		return opt.Enabled ~= false
+	end
+
+	-- Clés à résoudre (triées : ordre stable), au plus maxDistinct (mémoire : une image par clé, mutualisée).
+	function T.keys()
+		local list = {}
+		for k, id in pairs(ids) do
+			if type(k) == "string" and type(id) == "number" and id > 0 and id % 1 == 0 then
+				list[#list + 1] = k
+			end
+		end
+		table.sort(list)
+		local cap = type(opt.maxDistinct) == "number" and opt.maxDistinct or 64
+		while #list > cap do
+			table.remove(list)
+		end
+		return list
+	end
+
+	-- Résout UNE clé (décal -> image). Retourne l'URL ou nil. Ne lève jamais d'erreur ; le modèle chargé est détruit.
+	local function resolveOne(key)
+		if T.urls[key] then
+			return T.urls[key]
+		end
+		local id = ids[key]
+		if type(id) ~= "number" or not deps.loadAsset then
+			T.status[key] = { ok = false, reason = "identifiant ou chargeur absent" }
+			return nil
+		end
+		local t0 = deps.clock and deps.clock() or 0
+		local state = { done = false }
+		T.resolveCalls = T.resolveCalls + 1
+		local spawnFn = deps.spawn or function(fn)
+			fn()
+		end
+		spawnFn(function()
+			local ok, model = pcall(deps.loadAsset, id)
+			local url = nil
+			if ok and model ~= nil then
+				pcall(function()
+					local list = model:GetDescendants()
+					for _, d in ipairs(list) do
+						if url == nil and isA(d, "Decal") and type(d.Texture) == "string" and d.Texture ~= "" then
+							url = d.Texture
+						end
+					end
+				end)
+				pcall(function()
+					model:Destroy()
+				end)
+			end
+			state.url, state.ok, state.err, state.done = url, ok, (not ok) and tostring(model) or nil, true
+		end)
+		local limit = type(opt.timeout) == "number" and opt.timeout or 10
+		while not state.done and deps.clock and deps.wait and deps.clock() - t0 < limit do
+			deps.wait(0.1)
+		end
+		local secs = (deps.clock and deps.clock() or 0) - t0
+		if state.done and state.url then
+			T.urls[key] = state.url
+			T.status[key] = { ok = true, seconds = secs }
+			return state.url
+		end
+		local reason = not state.done and ("délai dépassé (" .. limit .. " s)") or (state.err or "aucun décal dans le modèle")
+		T.status[key] = { ok = false, reason = reason, seconds = secs }
+		warn("« " .. key .. " » (" .. tostring(id) .. ") indisponible : " .. reason .. " ; couleur seule.")
+		return nil
+	end
+
+	-- Résout TOUTES les clés en parallèle (une tâche par clé), puis retraite les modèles sources en attente. Idempotent (cache). Retourne le
+	-- nombre de textures disponibles. Ne lève jamais d'erreur.
+	function T.resolveAll()
+		if not enabled() then
+			T.ready = true
+			return 0
+		end
+		if T.started then
+			local n = 0
+			for _ in pairs(T.urls) do
+				n = n + 1
+			end
+			return n
+		end
+		T.started = true
+		local keys = T.keys()
+		local running = #keys
+		for _, k in ipairs(keys) do
+			local spawnFn = deps.spawn or function(fn)
+				fn()
+			end
+			spawnFn(function()
+				pcall(resolveOne, k)
+				running = running - 1
+			end)
+		end
+		local t0 = deps.clock and deps.clock() or 0
+		local limit = (type(opt.timeout) == "number" and opt.timeout or 10) + 2
+		while running > 0 and deps.clock and deps.wait and deps.clock() - t0 < limit do
+			deps.wait(0.05)
+		end
+		T.ready = true
+		local models = {}
+		for m in pairs(pending) do
+			models[#models + 1] = m
+		end
+		for _, m in ipairs(models) do
+			pending[m] = nil
+			pcall(T.applyModel, m)
+		end
+		local n = 0
+		for _ in pairs(T.urls) do
+			n = n + 1
+		end
+		return n
+	end
+
+	-- Traite une pièce. Retourne "tex" | "glass" | "color" | "unknown" | "wait" | "skip". Ne lève jamais d'erreur.
+	function T.applyPart(p)
+		if not isA(p, "BasePart") then
+			return "skip"
+		end
+		local okA, done = pcall(function()
+			return p:GetAttribute(Textures.ATTR)
+		end)
+		if okA and done ~= nil then
+			T.counts.skipped = T.counts.skipped + 1
+			return "skip"
+		end
+		local okN, name = pcall(function()
+			return p.Name
+		end)
+		local info = Textures.parse(okN and name or nil)
+		local base = info and info.base or Textures.baseOf(okN and name or nil)
+		if base == (opt.glassPart or "Vitre") then
+			pcall(function()
+				p.Transparency = type(opt.glassTransparency) == "number" and opt.glassTransparency or 0.55
+				if deps.glass then
+					p.Material = deps.glass
+				end
+				p.CastShadow = false
+				p:SetAttribute(Textures.ATTR, "vitre")
+			end)
+			T.counts.glass = T.counts.glass + 1
+			return "glass"
+		end
+		if not info or not info.key then
+			return "skip" -- pas de clé : couleur seule (Assets.colorize), rien à marquer
+		end
+		local key = info.key
+		if ids[key] == nil then
+			pcall(function()
+				p:SetAttribute(Textures.ATTR, "?")
+			end)
+			T.counts.unknown = T.counts.unknown + 1
+			return "unknown"
+		end
+		local url = T.urls[key]
+		if not url then
+			if not T.ready and enabled() then
+				return "wait" -- résolution en cours : la pièce sera traitée au retraitement (modèle en attente) ou au balayage
+			end
+			pcall(function()
+				p:SetAttribute(Textures.ATTR, "-")
+			end)
+			T.counts.colorOnly = T.counts.colorOnly + 1
+			return "color"
+		end
+		local ok = pcall(function()
+			if isA(p, "MeshPart") then
+				p.TextureID = url
+			end
+			p:SetAttribute(Textures.ATTR, key)
+		end)
+		if ok then
+			T.counts.textured = T.counts.textured + 1
+			T.used[key] = (T.used[key] or 0) + 1
+			return "tex"
+		end
+		return "color"
+	end
+
+	-- Traite toutes les pièces d'un modèle (ou d'un dossier). Un modèle traité avant la fin de la résolution est retenu (référence faible) et
+	-- retraité ensuite. Retourne { tex, glass, color, unknown, wait, skip }.
+	function T.applyModel(model)
+		local res = { tex = 0, glass = 0, color = 0, unknown = 0, wait = 0, skip = 0 }
+		if model == nil then
+			return res
+		end
+		local okL, list = pcall(function()
+			return model:GetDescendants()
+		end)
+		if not okL or type(list) ~= "table" then
+			return res
+		end
+		if isA(model, "BasePart") then
+			list[#list + 1] = model
+		end
+		for _, d in ipairs(list) do
+			local r = T.applyPart(d)
+			res[r] = (res[r] or 0) + 1
+		end
+		if res.wait > 0 then
+			pending[model] = true
+		end
+		return res
+	end
+
+	-- Balaye une ou plusieurs racines (workspace, ServerStorage) : traite les copies posées avant la fin de la résolution. Sans effet avant la fin.
+	function T.sweep(roots)
+		if not T.ready then
+			return 0
+		end
+		if type(roots) ~= "table" or roots.GetDescendants ~= nil or roots.ClassName ~= nil then
+			roots = { roots }
+		end
+		local n = 0
+		for _, r in ipairs(roots) do
+			local res = T.applyModel(r)
+			n = n + res.tex + res.glass + res.color + res.unknown
+		end
+		return n
+	end
+
+	-- Mesure : textures distinctes réellement utilisées (<= maxDistinct), pièces par état, appels au chargeur.
+	function T.stats()
+		local distinct = 0
+		for _ in pairs(T.used) do
+			distinct = distinct + 1
+		end
+		local resolved = 0
+		for _ in pairs(T.urls) do
+			resolved = resolved + 1
+		end
+		return { distinct = distinct, resolved = resolved, calls = T.resolveCalls, textured = T.counts.textured, glass = T.counts.glass, colorOnly = T.counts.colorOnly, unknown = T.counts.unknown, skipped = T.counts.skipped }
+	end
+
+	-- Nombre de modèles en attente de retraitement (tests : aucune fuite une fois la résolution finie).
+	function T.pendingCount()
+		local n = 0
+		for _ in pairs(pending) do
+			n = n + 1
+		end
+		return n
+	end
+
+	return T
+end
+
+return Textures
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX71"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
 -- LOT 16 : 8 VENDEURS PNJ du hub, un par catégorie de la boutique du kiosque. Modèle Blender par vendeur (SellersData.VENDORS[i].asset) avec REPLI
 -- PROCEDURAL obligatoire (étal simple + silhouette + enseigne), mêmes noms de pièces (Etiquette, Lueur), donc mêmes prompts. Ils ne bougent pas, n'interpellent
 -- jamais. Chaque vendeur porte une étiquette flottante (BillboardGui, 60 studs) et un ProximityPrompt « Parler » qui ouvre la boutique du kiosque sur son onglet.
@@ -35468,7 +35859,7 @@ function Sellers.handle(player, action, ctx)
 end
 
 return Sellers
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX71"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX72"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
 -- LOT 14 : transport du classé en direct. Toutes les décisions sont dans ReplicatedStorage/Shared/Ranked (pur) ; ce module ne fait que
 -- les appliquer avec un RUNTIME INJECTÉ (tests : faux runtime de tests/lot14.luau ; jeu : PvpLive.robloxRuntime, MemoryStore + TeleportService).
 -- Aucun yield ici en dehors des appels au runtime ; chaque appel réseau est dans un pcall (une panne MemoryStore = un tour sans effet,
@@ -36164,7 +36555,7 @@ function PvpLive.robloxRuntime(Config, hooks)
 end
 
 return PvpLive
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX72"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX73"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
 -- Lot 8B-décor : pose des modèles Blender de DÉCOR DE CARTE (lots 15, 16, 17) avec repli procédural. Données : ReplicatedStorage/Shared/DecorData.
 --   Decor.plan(G, config, data, deps)          : plan PUR (aucun Instance) : positions, rotations, empreintes ; déterministe ; testé hors de Roblox.
 --   Decor.build(parent, G, config, deps)       : charge les modèles manquants (Assets.loadMany : lots parallèles, délai, un nouvel essai), pose chaque exemplaire
@@ -37393,7 +37784,7 @@ function Decor.refresh(handle)
 end
 
 return Decor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX73"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX74"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
 -- Place le décor intérieur d'une maison selon son niveau (données : ReplicatedStorage/Shared/HouseDecorData).
 --   HouseDecor.apply(houseModel, level, config) -> rapport { placed, kept, removed, loaded, fallback, parts }
 --   * idempotent : rappeler apply avec le même niveau ne crée rien ; monter de niveau ajoute seulement le nouveau décor ;
@@ -37622,7 +38013,7 @@ function HouseDecor.resetCache()
 end
 
 return HouseDecor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX74"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX75"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
 -- LOT 9 : 12 métriques de rythme envoyées à AnalyticsService (Creator Hub > Analytics), SANS donnée personnelle (aucun nom, aucun identifiant
 -- en champ : AnalyticsService rattache lui-même l'événement au joueur). Tout appel est sous pcall ; service indisponible (Studio, panne) = rien.
 -- Débit : au plus 1 événement par seconde et par joueur (file de 16 par joueur, la plus ancienne jetée au-delà), vidée par Telemetry.step.
@@ -37848,7 +38239,7 @@ end
 
 return Telemetry
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="StarterPlayer" referent="RBX97"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX96"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX76"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
+<Item class="StarterPlayer" referent="RBX98"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX97"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX77"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
 -- Interface 100 % générée par code (aucune image à importer).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41083,7 +41474,7 @@ do
 		end
 	end)
 end
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX77"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX78"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
 -- Animations locales (aucun coût réseau). Chaque animation est activable dans Config.Animations et exécutée par Easing.guard :
 -- sous pcall, et désactivée pour la session si elle lève une erreur. Les valeurs (courbes, phases, confettis) viennent du module
 -- pur Easing, testé hors de Roblox. Aucune animation n'est nécessaire au gameplay.
@@ -41692,7 +42083,7 @@ Remotes:WaitForChild("Hatch").OnClientEvent:Connect(function(info)
 		end)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX78"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX79"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
 -- Cinématiques courtes, aux moments clés seulement : intro (la ferme, Mère Poule, les œufs, le but) et mini tutoriel au premier lancement,
 -- première zone débloquée, premier pet rare. Toutes skippables (bouton, Entrée, manette B), réglables dans Config.Cinematics, exécutées
 -- sous pcall (Easing.guard), et JAMAIS bloquantes : le joueur garde le contrôle de son personnage, le jeu continue, la caméra est
@@ -42350,7 +42741,7 @@ replay.Event:Connect(function(kind)
 		begin("tutorial", Config.CINE.tutorial, {}, false)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX79"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX80"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
 -- Ambiance propre à chaque zone : en entrant dans un domaine (ou en revenant à l'arène), l'éclairage, l'atmosphère et la teinte de l'image
 -- glissent doucement vers les réglages de Config.LIGHTING (zone de lumière : Config.lightingZoneAt ; modification locale : n'affecte que ce joueur). Coupable avec
 -- Config.Animations.zoneAmbience. Une erreur désactive l'ambiance pour la session sans gêner le jeu.
@@ -42496,7 +42887,7 @@ task.spawn(function()
 		task.wait(0.5)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX80"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX81"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
 -- Masque les zones (territoires) éloignées du joueur : au-delà de Config.Culling.cullAt studs du bord d'une zone, ses Parts passent en transparence locale totale
 -- (LocalTransparencyModifier = 1) et ses lumières, particules, faisceaux, feux et étiquettes sont coupés ; en dessous de showAt, tout revient. Rien n'est détruit ni
 -- déplacé : les collisions et la réplication serveur ne changent pas. Découpé en lots par image, coupé par Config.Culling.enabled = false.
@@ -42579,7 +42970,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX81"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX82"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
 -- Niveau de détail des effets (lot graphismes, budget mobile) : au plus Config.GRAPHICS.perf.maxPointLights PointLight de la carte sont allumées (les plus proches de la
 -- caméra, à moins de lightRange studs, choix de Graphics.selectLights) ; les émetteurs de particules, faisceaux, feux, fumées et étincelles au-delà de fxCullAt studs sont
 -- coupés et rallumés sous fxShowAt (hystérésis de Culling.decide). Rien n'est détruit ni déplacé ; seules les propriétés Enabled changent, et SEULEMENT pour les objets que ce
@@ -42691,7 +43082,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX82"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX83"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
 -- Applique ReplicatedStorage/EggAura (pur, testé) : chaque œuf taggé « EggAura » par Builder.egg (tapis, portés, posés, nids) reçoit, s'il est parmi les plus
 -- proches de la caméra, un halo néon de la couleur de sa rareté (pulsation lente) ; un œuf protégé (attribut ShieldUntil dans le futur : bouclier de base ;
 -- attribut Guarded : nid surveillé par un gardien) reçoit en plus une bulle translucide. AUCUNE PointLight (budget de LightLod : <= 4 allumées).
@@ -42866,7 +43257,7 @@ conn = RunService.RenderStepped:Connect(function()
 		folder:Destroy()
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX83"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Music (graphismes 9 : musique par zone). Applique ReplicatedStorage/Music (pur, testé).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX84"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Music (graphismes 9 : musique par zone). Applique ReplicatedStorage/Music (pur, testé).
 -- Une piste par zone (hub, arène, château) d'après Config.lightingZoneAt, volume bas (Config.MUSIC.volume, plafond 0,3), fondus enchaînés, coupée pendant un combat
 -- (panneau ArenaPanel de BattleGui visible : lu, jamais modifié), respect de Config.SOUNDS_ENABLED et du volume général du menu Plus (attribut local MasterVolume
 -- posé par Client.client.lua ; 0 = muet). Sans aucune piste approuvée (ids vides), le script s'arrête aussitôt : prêt mais muet, aucun Sound créé.
@@ -42941,7 +43332,7 @@ while true do
 		break
 	end
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX84"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX85"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
 -- Effet de révélation d'un œuf, 100 % dessiné par le code (Frames, UIGradient, UIStroke, UICorner, TweenService) : étoile lumineuse centrale
 -- colorée selon la rareté, halo, rayons qui tournent, anneaux qui s'étendent, étincelles, libellé « ŒUF SECRET ». Aucun asset externe.
 -- Le style (nombre de rayons, d'anneaux, de particules) vient de Reveal.style : l'option mobile le réduit. Aucune erreur ne sort d'ici.
@@ -43056,7 +43447,7 @@ function RevealFx.play(parent, style, center)
 end
 
 return RevealFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX85"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX86"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
 -- Écran de tirage « machine à sous » (rareté / taille / mutation) avant la révélation d'un œuf : 3 colonnes qui défilent comme des rouleaux, ralentissent et
 -- s'arrêtent une à une (secousse et étincelles à chaque arrêt), bannière « SECRET ! » sur un tirage secret, phénix lumineux avec cercle runique dès le
 -- palier Légendaire. 100 % dessiné par le code ; le plan (positions, arrêts) vient de Reveal.slotPlan et le résultat affiché est TOUJOURS le tirage réel.
@@ -43245,7 +43636,7 @@ function SlotFx.play(parent, plan, cell, opts)
 end
 
 return SlotFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX86"><Properties><string name="Name">MiniMapUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/MiniMapUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX87"><Properties><string name="Name">MiniMapUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/MiniMapUi
 -- Mini-carte ronde dessinée par le code : un cadre, des pastilles réutilisées (au plus Config.MINIMAP.maxDots, jamais créées en cours de route), mise à jour
 -- Config.MINIMAP.hz fois par seconde. Points : toi (centre), ta base, les zones (grisées si verrouillées), les portails de voyage rapide, les gardiens proches.
 -- Bouton 🗺 pour l'afficher ou la masquer. Tout sous pcall.
@@ -43401,7 +43792,7 @@ function MiniMapUi.start(Config, MiniMap, player, gui, getState, UserInputServic
 end
 
 return MiniMapUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX87"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX88"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
 -- Arène des pets (PvE) : écran d'équipe (3 pets de la collection, type affiché), choix de l'étage de la tour, écran de combat (barres de PV, icônes de type,
 -- flèche d'avantage, journal court, minuteur de tour), écran de résultat avec récompenses. 100 % code. Le client N'ENVOIE QU'UNE INTENTION par tour
 -- (« attack », « skill », « swapN ») : tout le résultat vient du serveur (événements rejoués ici). Aucune erreur ne sort d'ici.
@@ -44292,7 +44683,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 end
 
 return BattleUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX88"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX89"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
 -- Intro de combat, 3 s au maximum, passable (tap après 1 s) : deux bandeaux glissent depuis les bords (joueur à gauche, adversaire à droite) avec portrait, nom, ligue,
 -- trophées, ratio « 124 V / 37 D (77 %) » et 3 vignettes de pets (type + compteur de rareté) ; « VS » qui frappe (échelle 2 -> 1, secousse 0,3 s, son « fanfare » à 0,5) ;
 -- flèche d'avantage de type ; décompte 3-2-1 si demandé. 100 % code. Le plan vient de ReplicatedStorage/IntroPlan (pur). Rien ne s'exécute à l'import, aucun require.
@@ -44517,7 +44908,7 @@ function BattleIntro.play(parent, plan, opts)
 end
 
 return BattleIntro
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX89"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX90"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
 -- Construit l'écran de combat : une scène 3D dans un ViewportFrame (fond de ciel, sol de sable ou d'herbe, décor en arc, deux socles circulaires lumineux, une créature
 -- par camp : copie du modèle Blender du pet publiée par le serveur dans ReplicatedStorage.PetModels si elle tient dans le budget, sinon créature procédurale ;
 -- caméra fixe en léger angle), la carte de l'adversaire (haut à droite : nom, niveau, barre de PV verte, points d'état de l'équipe), la carte du
@@ -45881,7 +46272,7 @@ function BattleScene.create(o)
 end
 
 return BattleScene
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX90"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX91"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
 -- Exécute le plan d'éclosion calculé par ReplicatedStorage/HatchPlan (10 animations, une par rareté). 100 % dessiné par le code : Frames, TextLabels, UICorner,
 -- UIGradient, UIStroke, TweenService, plus un ColorCorrectionEffect temporaire (teinte / désaturation) et le champ de vision de la caméra (zoom). Aucun asset.
 -- Tout est sous pcall ; durée <= 8 s ; l'œuf, la caméra et l'interface sont TOUJOURS restitués (fin normale, passage par un tap, erreur, ou chien de garde à durée + 0,6 s).
@@ -46641,7 +47032,7 @@ function HatchFx.play(parent, plan, opts)
 end
 
 return HatchFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX91"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX92"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
 -- Effets d'attaque par type (Feu, Eau, Plante, Glace, Foudre, Terre, Ciel, Ombre, Lumière) pour l'écran de combat : attaque de base (0,5 s) et spécial (1,2 s, cercle runique sous
 -- l'attaquant + secousse 0,4 s), plus le texte d'efficacité flottant. 100 % dessiné par le code (Frames, TextLabels, UICorner, UIGradient, UIStroke, TweenService), aucun asset.
 -- Les DONNÉES viennent de ReplicatedStorage/TypeFx (table DATA, exposée plus tard comme Config.TYPE_FX) et sont PASSÉES en paramètre : ce module n'a aucun require et
@@ -47041,7 +47432,7 @@ function TypeFx.floatText(parent, text, rgb, x, y)
 end
 
 return TypeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX92"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX93"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
 -- Montée de niveau de la maison (REFONTE lot 5, D.4), côté client : échafaudage de bois (Parts temporaires locales), nuage de poussière + onde (VfxKit),
 -- l'ancienne maison s'enfonce, la nouvelle monte avec squash & stretch. Le calendrier vient du module pur Upgrade (4,5 s) ; la bannière, la fanfare et les
 -- confettis viennent de la notification serveur « levelup » (au début de la fête). Le serveur garde la nouvelle maison sous le sol puis la remet en place
@@ -47324,7 +47715,7 @@ function BaseUpgradeFx.start(env)
 end
 
 return BaseUpgradeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX93"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX94"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
 -- REFONTE lot 6 : interface de l'énigme de la Mère Poule. Tout est local au joueur et sous pcall ; le serveur reste autoritaire (le client n'envoie que
 -- des intentions : « henGo », « henExplain », « henHint », « henReplay »).
 --  - bulle de dialogue en bas (texte écrit à Config.HEN.bubbleCps caractères/s, « Suivant », boutons selon le contexte, passable) ;
@@ -47786,7 +48177,7 @@ function HenUi.start(ctx)
 end
 
 return HenUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX94"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
 -- Construit l'écran d'évolution : bouton ✨ à droite, panneau avec la liste des pets de la base (prêt / doublons manquants / interdit / forme 2), détail du pet choisi
 -- (gains de revenu et de force, les 3 doublons que le SERVEUR sacrifiera), confirmation en DEUX appuis (« Évoluer » puis « Confirmer », la 2e étape expire en 4 s),
 -- retour visuel de 1 s au plus. TOUTE la logique (états, textes, disposition) vient du module pur EvolveLayout (testé) ; ici : uniquement des instances.
@@ -48186,7 +48577,7 @@ function EvolveUi.start(ctx)
 end
 
 return EvolveUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX96"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
 -- Icônes de richesse dessinées par le code (Frames, UICorner, UIStroke, UIGradient) : 1 pièce, petite pile, grosse pile, coffre.
 -- Aucune image ni identifiant. Retourne le conteneur ; aucune erreur ne sort d'ici (pcall) : nil si la construction échoue.
 local CoinIcon = {}

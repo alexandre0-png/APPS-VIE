@@ -108,6 +108,22 @@ local onAssetsLoaded = nil -- défini après applyBase et refreshAllPads (voir p
 -- Apparence des œufs : modèles Roblox chargés en arrière-plan (jamais bloquant ; échec = apparence par défaut, voir Config.Assets).
 task.spawn(function()
 	local InsertService = game:GetService("InsertService")
+	-- lot « modèles texturés » : résolution PARALLÈLE des décals de texture (Config.TEXTURES) dans sa propre tâche ; jamais bloquante (repli couleur seule)
+	K8.Tex = require(script.Parent:WaitForChild("Textures")).new(Config, {
+		loadAsset = function(id)
+			return InsertService:LoadAsset(id)
+		end,
+		spawn = task.spawn,
+		wait = task.wait,
+		clock = os.clock,
+		warn = warn,
+		glass = Enum.Material.Glass,
+	})
+	task.spawn(function()
+		local okT, nT = pcall(K8.Tex.resolveAll)
+		pcall(K8.Tex.sweep, { workspace, game:GetService("ServerStorage") })
+		print("[Textures] " .. tostring(okT and nT or 0) .. "/" .. #K8.Tex.keys() .. " texture(s) résolue(s)")
+	end)
 	local assets = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Assets")).new(Config, {
 		loadAsset = function(id)
 			return InsertService:LoadAsset(id)
@@ -119,6 +135,9 @@ task.spawn(function()
 		store = function(key, model)
 			model.Name = "EggAsset_" .. key
 			model.Parent = game:GetService("ServerStorage")
+		end,
+		decorate = function(_, model)
+			K8.Tex.applyModel(model)
 		end,
 	})
 	Builder.setAssets(assets)
@@ -184,6 +203,11 @@ task.spawn(function()
 	if onAssetsLoaded then
 		pcall(onAssetsLoaded)
 	end
+	pcall(function() -- lot « modèles texturés » : second balayage (copies posées pendant la résolution) puis mesure
+		K8.Tex.sweep(workspace)
+		local st = K8.Tex.stats()
+		print(("[Textures] %d pièce(s) texturée(s), %d texture(s) distincte(s) (plafond %d), %d vitre(s), %d en couleur seule, %d clé(s) inconnue(s)"):format(st.textured, st.distinct, Config.TEXTURE_OPT.maxDistinct, st.glass, st.colorOnly, st.unknown))
+	end)
 	-- Rapport de chargement : par catégorie (chargés / demandés / en repli) et, pour chaque échec, nom, ID et message ; publié aux clients (touche F3, « Blender N/M »)
 	local lines, loaded, requested = assets.reportLines()
 	for _, l in ipairs(lines) do

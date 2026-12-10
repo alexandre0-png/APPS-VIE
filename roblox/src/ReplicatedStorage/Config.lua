@@ -852,6 +852,7 @@ Config.Assets = {
 	-- Seules ces pièces (nom de base, sans suffixe de couleur) gardent un matériau Metal ; Neon seulement pour les flammes ; tout le reste en plastique lisse.
 	metalParts = { Anneau = true, Tige = true, Serrure = true, Poignee = true, Fer = true, Cercles = true, Pics = true, Lame = true, Herse = true },
 	neonParts = { Flamme = true, Aureole = true, Fissure = true },
+	metalNeedsGrey = { Tige = true }, -- « Tige » n'est en Metal que si elle est grise (tige de fleur verte = plastique), voir Assets.metalAllowed
 	guardKinds = { "dog", "wolf", "bear" }, -- gardien de chaque domaine (Config.RIVALS) -> modèle de models.guards
 	guardHeights = { dog = 2.5, wolf = 3, bear = 5, knight = 4.5 }, -- hauteur en studs (= targetHeights)
 	propsMaxParts = { tree = 40, fir = 40, rock = 25, bush = 20, hut = 120, fence = 20, bridge = 30, fountain = 150, nest = 12 },
@@ -922,6 +923,22 @@ if Config.BESTIARY then
 		Config.Assets.petsNew[idx] = id
 	end
 end
+
+---------------------------------------------------------------- Lot « modèles texturés » (pipeline DA « Stylized Semi-Realistic »)
+-- Textures des pièces Blender nommées `Nom__RRGGBB__cle` : clé -> identifiant de DÉCAL téléversé (roblox/blender/UPLOADED_IDS.md). Le serveur résout l'IMAGE
+-- sous-jacente (InsertService:LoadAsset(décal) puis Decal.Texture, ServerScriptService/Textures.lua), une fois, en parallèle, avec cache ; un échec laisse
+-- la couleur seule (le suffixe RRGGBB). Les UV des modèles sont déjà en studs (une tuile = TILE[cle] studs) : rien n'est re-tuilé par le code.
+-- Œufs : `Coquille__FFFFFF__oeuf_rN`, texture propre à chaque rareté (UV natifs de la sphère).
+Config.TEXTURES = {
+	tuile = 84956760814466, pierre = 139087657363856, crepi = 84877902628183, bois = 86073055670526, herbe = 106137902707112, terre = 108780952429433,
+	metal = 124258798760604, tissu = 109007345333819, coquille = 100917487332735, rocher = 136294181330000, ecorce = 75447102408261,
+	feuille = 123886749424942, -- feuille v2 (tex_feuille, table des arbres v3)
+	oeuf_r1 = 139083065508048, oeuf_r2 = 111041468550422, oeuf_r3 = 126872849259393, oeuf_r4 = 73905498237405, oeuf_r5 = 137535993940093,
+	oeuf_r6 = 123981712616870, oeuf_r7 = 111406206599013, oeuf_r8 = 121329842203849, oeuf_r9 = 139656184516692, oeuf_r10 = 133380601162538,
+}
+-- Réglages : délai par décal (s), plafond de textures DISTINCTES (mémoire mobile : chaque image est chargée une fois et mutualisée par toutes les pièces),
+-- transparence et matière des pièces `Vitre`, interrupteur général (false : couleur seule partout).
+Config.TEXTURE_OPT = { Enabled = true, timeout = 10, maxDistinct = 64, glassTransparency = 0.55, glassPart = "Vitre" }
 
 ---------------------------------------------------------------- Apparence des œufs construite par le code (repli des modèles, utilisée aussi quand ils sont coupés)
 -- Une apparence distincte par modèle de Config.Assets.eggs : couleur, matériau, lumière, particules, halo (sphère ou anneau, qui tourne ou

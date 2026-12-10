@@ -69,6 +69,7 @@ game_tree = [
         item("ModuleScript", "HenQuest", read("ServerScriptService/HenQuest.lua")),
         item("ModuleScript", "Scenery", read("ServerScriptService/Scenery.lua")),
         item("ModuleScript", "Kiosk", read("ServerScriptService/Kiosk.lua")),  # lot 8B : kiosque central
+        item("ModuleScript", "Textures", read("ServerScriptService/Textures.lua")),  # lot modèles texturés : résolution des décals de texture
         item("ModuleScript", "Sellers", read("ServerScriptService/Sellers.lua")),  # lot 16 : vendeurs PNJ
         item("ModuleScript", "PvpLive", read("ServerScriptService/PvpLive.lua")),  # lot 14 : transport du classé en direct (désactivé par défaut)
         item("ModuleScript", "Decor", read("ServerScriptService/Decor.lua")),  # lot 8B : décor de carte (lots 15 à 17)

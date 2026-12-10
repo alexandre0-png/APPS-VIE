@@ -15,6 +15,10 @@ function Assets.parseColorSuffix(name)
 	end
 	-- un doublon d'import Blender (« Sapin__2E7D4F.001 ») garde la couleur de son suffixe
 	local hex = name:match("__(%x%x%x%x%x%x)$") or name:match("__(%x%x%x%x%x%x)%.%d+$")
+	-- pipeline DA texturé : `Nom__RRGGBB__cle` (cle = texture tuilable, voir Textures.lua) : la teinte reste celle du suffixe
+	if not hex then
+		hex = name:match("__(%x%x%x%x%x%x)__[%a][%w_]*$") or name:match("__(%x%x%x%x%x%x)__[%a][%w_]*%.%d+$")
+	end
 	if not hex then
 		return nil
 	end
@@ -30,6 +34,7 @@ function Assets.baseName(name)
 		return ""
 	end
 	local n = name:gsub("%.%d+$", "")
+	n = n:gsub("__%x%x%x%x%x%x__[%a][%w_]*$", "") -- `Nom__RRGGBB__cle` (pipeline texturé)
 	n = n:gsub("__%x%x%x%x%x%x$", "")
 	return n
 end
@@ -92,6 +97,25 @@ function Assets.fitByPart(model, partName, target)
 		return Assets.fitHeight(model, target)
 	end
 	return Assets.fitHeight(model, target / r)
+end
+
+-- Lot « modèles texturés » : une pièce listée dans metalParts n'est en Metal que si (1) sa clé de texture, s'il y en a une, est « metal » et (2) pour les noms
+-- ambigus (needGrey, ex. « Tige » : tige métallique OU tige de fleur), sa teinte est grise (écart max-min des composantes <= 40). Pur, testé.
+function Assets.metalAllowed(name, base, needGrey)
+	if type(name) ~= "string" then
+		return false
+	end
+	local key = name:gsub("%.%d+$", ""):match("__%x%x%x%x%x%x__([%a][%w_]*)$")
+	if key and key ~= "metal" then
+		return false
+	end
+	if type(needGrey) == "table" and needGrey[base] then
+		local r, g, b = Assets.parseColorSuffix(name)
+		if r and math.max(r, g, b) - math.min(r, g, b) > 40 then
+			return false
+		end
+	end
+	return true
 end
 
 ---------------------------------------------------------------- VAGUE 1 (monde) : colliders invisibles des modèles Blender
@@ -379,7 +403,8 @@ function Assets.new(Config, deps)
 					if d:IsA("BasePart") then
 						local base = Assets.baseName(okName and name or "")
 						local metals, neons = cfg.metalParts or {}, cfg.neonParts or {}
-						if metals[base] then
+						local isMetal = metals[base] and Assets.metalAllowed(okName and name or "", base, cfg.metalNeedsGrey)
+						if isMetal then
 							d.Material = MAT.Metal
 						elseif neons[base] then
 							d.Material = MAT.Neon
@@ -467,6 +492,9 @@ function Assets.new(Config, deps)
 		local cOk, cn = pcall(A.colorize, model, key:sub(1, 2) == "v:" or key:sub(1, 6) == "m:vfx.") -- les effets gardent leur matière Neon
 		if cOk then
 			colored = cn
+		end
+		if deps.decorate then -- lot « modèles texturés » : textures des pièces `Nom__RRGGBB__cle` posées UNE fois sur le modèle source (Textures.applyModel)
+			pcall(deps.decorate, key, model)
 		end
 		A.templates[key] = model
 		A.status[key] = { ok = true, parts = info.parts, removed = info.removed, colored = colored, id = id, attempts = attempts, seconds = deps.clock() - t1 }
