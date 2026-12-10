@@ -143,3 +143,15 @@ Les ids `*_r2` REMPLACENT les maisons et bases `*_v2` des tables précédentes.
 | sec_electric_fence_r2 | 75996698306971 | Approved |
 | sec_guard_post_r2 | 74082901625674 | Approved |
 | sec_laser_gate_r2 | 107371739606146 | Approved |
+
+## Arche de l'arène, pilote de 3 pets semi-réalistes, textures fourrure/laine/écailles (2026-12-10)
+
+| clé | id | état |
+|---|---|---|
+| arena_gate | 138412124783112 | Approved |
+| pet_dragon_v2 | 135049940261751 | Approved |
+| pet_loup_v2 | 115861238371635 | Approved |
+| pet_mouton_v2 | 138371932629510 | Approved |
+| tex_ecailles | 93820642860204 | Approved |
+| tex_fourrure | 86791749182450 | Approved |
+| tex_laine | 136403113666452 | Approved |
