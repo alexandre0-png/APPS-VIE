@@ -21,7 +21,8 @@ def human(file, skin, shirt, pants, hair, hat=None, scale=1.0, extra=None, coat=
     elif hat == "gorro": ell("Gorro", "B03030", "tissu", (0, 0, 1.79), (.15, .16, .09))
     if extra == "mochila": ell("Mochila", "6A4A2A", "tissu", (0, .2, 1.2), (.2, .1, .26)); ell("Bolsa", "8A6A3A", "tissu", (.25, -.12, .92), (.1, .06, .1))
     if extra == "lanza": seg((.5, -.05, 0), (.5, -.05, 2.0), .05, .04, "5A3A24", "bois", "Lanza"); CN("Punta", "C8D0D8", (.5, -.05, 2.15), .06, .004, .3, "metal", v=5); ell("Escudo", "7A3A2A", "bois", (-.42, -.1, 1.1), (.04, .26, .3))
-    if extra == "horca": seg((.5, -.05, 0), (.5, -.05, 1.8), .05, .04, "5A3A24", "bois", "Horca"); ell("Travesano", "8A8A90", "metal", (.5, -.05, 1.82), (.14, .02, .02))
+    if extra == "horca":
+        seg((.5, -.05, 0), (.5, -.05, 1.8), .05, .04, "5A3A24", "bois", "Horca"); ell("Travesano", "8A8A90", "metal", (.5, -.05, 1.82), (.14, .02, .02))
         for dx in (-.12, 0, .12): CN("Punta", "B8B8C0", (.5 + dx, -.05, 2.0), .02, .004, .32, "metal", v=5)
     if extra == "delantal": ell("Delantal", "E8E0D0", "tissu", (0, -.12, 1.0), (.2, .03, .3))
     normalise(5.0 * scale); finish(os.path.join(OUT, file + ".fbx"))
