@@ -1,0 +1,366 @@
+{
+ "PetAlien_v2": {
+  "id": "97287774672024",
+  "state": "Approved"
+ },
+ "PetCalmar_v2": {
+  "id": "76114745024245",
+  "state": "Approved"
+ },
+ "PetChat_v2": {
+  "id": "122958894108664",
+  "state": "Approved"
+ },
+ "PetChien_v2": {
+  "id": "125801611059857",
+  "state": "Approved"
+ },
+ "PetDragon_v2": {
+  "id": "125918652469406",
+  "state": "Approved"
+ },
+ "PetHamster_v2": {
+  "id": "88357569117742",
+  "state": "Approved"
+ },
+ "PetHibou_v2": {
+  "id": "80614843922237",
+  "state": "Approved"
+ },
+ "PetKraken_v2": {
+  "id": "111806335258383",
+  "state": "Approved"
+ },
+ "PetLapin_v2": {
+  "id": "95451982992398",
+  "state": "Approved"
+ },
+ "PetLicorne_v2": {
+  "id": "137783886802359",
+  "state": "Approved"
+ },
+ "PetLion_v2": {
+  "id": "133903328088238",
+  "state": "Approved"
+ },
+ "PetManchot_v2": {
+  "id": "121098338520412",
+  "state": "Approved"
+ },
+ "PetPanda_v2": {
+  "id": "79072674869480",
+  "state": "Approved"
+ },
+ "PetPoussin_v2": {
+  "id": "91419191578360",
+  "state": "Approved"
+ },
+ "PetRenard_v2": {
+  "id": "113998997996220",
+  "state": "Approved"
+ },
+ "PetTRex_v2": {
+  "id": "101959765391423",
+  "state": "Approved"
+ },
+ "PetTigre_v2": {
+  "id": "93711809180751",
+  "state": "Approved"
+ },
+ "PetWyrm_v2": {
+  "id": "77132333256288",
+  "state": "Approved"
+ },
+ "pet_abeille_v2": {
+  "id": "104513070184758",
+  "state": "Approved"
+ },
+ "pet_aigle_v2": {
+  "id": "110507767024231",
+  "state": "Approved"
+ },
+ "pet_anguille_electrique_v2": {
+  "id": "85366981427374",
+  "state": "Approved"
+ },
+ "pet_baleine_des_etoiles_v2": {
+  "id": "98581308070896",
+  "state": "Approved"
+ },
+ "pet_bebe_phoque_v2": {
+  "id": "99069760391088",
+  "state": "Approved"
+ },
+ "pet_belier_ardent_v2": {
+  "id": "129042606290005",
+  "state": "Approved"
+ },
+ "pet_cameleon_v2": {
+  "id": "83310784744660",
+  "state": "Approved"
+ },
+ "pet_canard_v2": {
+  "id": "102154620629001",
+  "state": "Approved"
+ },
+ "pet_castor_v2": {
+  "id": "140020436972913",
+  "state": "Approved"
+ },
+ "pet_chauve_souris_v2": {
+  "id": "128838310702974",
+  "state": "Approved"
+ },
+ "pet_cheval_v2": {
+  "id": "114912780169143",
+  "state": "Approved"
+ },
+ "pet_chimere_d_ombre_v2": {
+  "id": "111714314842462",
+  "state": "Approved"
+ },
+ "pet_coccinelle_v2": {
+  "id": "113733350855989",
+  "state": "Approved"
+ },
+ "pet_cochon_v2": {
+  "id": "136757416358126",
+  "state": "Approved"
+ },
+ "pet_corbeau_couronne_v2": {
+  "id": "128916821755482",
+  "state": "Approved"
+ },
+ "pet_crocodile_v2": {
+  "id": "111015975287894",
+  "state": "Approved"
+ },
+ "pet_demon_enchaine_v2": {
+  "id": "90801416220381",
+  "state": "Approved"
+ },
+ "pet_dragon_celeste_v2": {
+  "id": "82819274196106",
+  "state": "Approved"
+ },
+ "pet_dragon_de_cristal_v2": {
+  "id": "138580242174583",
+  "state": "Approved"
+ },
+ "pet_dragon_de_lave_v2": {
+  "id": "102790798928382",
+  "state": "Approved"
+ },
+ "pet_ecureuil_etincelle_v2": {
+  "id": "94561530599867",
+  "state": "Approved"
+ },
+ "pet_escargot_v2": {
+  "id": "94937774463292",
+  "state": "Approved"
+ },
+ "pet_flamant_rose_v2": {
+  "id": "99199093626654",
+  "state": "Approved"
+ },
+ "pet_golem_de_pierre_v2": {
+  "id": "114726081683887",
+  "state": "Approved"
+ },
+ "pet_grenouille_v2": {
+  "id": "121258647026586",
+  "state": "Approved"
+ },
+ "pet_griffon_v2": {
+  "id": "131093644852371",
+  "state": "Approved"
+ },
+ "pet_herisson_v2": {
+  "id": "77338718289188",
+  "state": "Approved"
+ },
+ "pet_hydre_des_marais_v2": {
+  "id": "114829259441632",
+  "state": "Approved"
+ },
+ "pet_koala_v2": {
+  "id": "95812522392328",
+  "state": "Approved"
+ },
+ "pet_leopard_des_neiges_v2": {
+  "id": "98415743316315",
+  "state": "Approved"
+ },
+ "pet_leviathan_v2": {
+  "id": "106365967488352",
+  "state": "Approved"
+ },
+ "pet_lievre_arctique_v2": {
+  "id": "71416080957137",
+  "state": "Approved"
+ },
+ "pet_loup_de_cristaux_v2": {
+  "id": "73821833946461",
+  "state": "Approved"
+ },
+ "pet_loup_de_glace_v2": {
+  "id": "124724770045274",
+  "state": "Approved"
+ },
+ "pet_loup_garou_citrouille_v2": {
+  "id": "115756284110584",
+  "state": "Approved"
+ },
+ "pet_loup_gris_v2": {
+  "id": "100129073441219",
+  "state": "Approved"
+ },
+ "pet_lynx_tonnerre_v2": {
+  "id": "112519773158740",
+  "state": "Approved"
+ },
+ "pet_mammouth_v2": {
+  "id": "102505650853205",
+  "state": "Approved"
+ },
+ "pet_morse_v2": {
+  "id": "81537871865715",
+  "state": "Approved"
+ },
+ "pet_mouton_v2": {
+  "id": "77803717029376",
+  "state": "Approved"
+ },
+ "pet_oiseau_tonnerre_v2": {
+  "id": "103581110541351",
+  "state": "Approved"
+ },
+ "pet_ours_brun_v2": {
+  "id": "86297039001136",
+  "state": "Approved"
+ },
+ "pet_panthere_d_ombre_v2": {
+  "id": "101632120710120",
+  "state": "Approved"
+ },
+ "pet_pegase_v2": {
+  "id": "71925730195681",
+  "state": "Approved"
+ },
+ "pet_perroquet_v2": {
+  "id": "122830948127510",
+  "state": "Approved"
+ },
+ "pet_phenix_de_feu_v2": {
+  "id": "100794397033007",
+  "state": "Approved"
+ },
+ "pet_phenix_solaire_v2": {
+  "id": "91030847625581",
+  "state": "Approved"
+ },
+ "pet_qilin_sacre_v2": {
+  "id": "120964044866610",
+  "state": "Approved"
+ },
+ "pet_renard_a_neuf_queues_v2": {
+  "id": "92718360218235",
+  "state": "Approved"
+ },
+ "pet_renne_etoile_v2": {
+  "id": "134802431967401",
+  "state": "Approved"
+ },
+ "pet_renne_v2": {
+  "id": "109721101947618",
+  "state": "Approved"
+ },
+ "pet_requin_eclair_v2": {
+  "id": "103414928443985",
+  "state": "Approved"
+ },
+ "pet_requin_v2": {
+  "id": "105134093058323",
+  "state": "Approved"
+ },
+ "pet_salamandre_v2": {
+  "id": "88978671773589",
+  "state": "Approved"
+ },
+ "pet_seraphin_lion_v2": {
+  "id": "74010319169858",
+  "state": "Approved"
+ },
+ "pet_serpent_foudre_v2": {
+  "id": "83982531373073",
+  "state": "Approved"
+ },
+ "pet_souris_v2": {
+  "id": "82118767251216",
+  "state": "Approved"
+ },
+ "pet_tigre_aile_a_runes_v2": {
+  "id": "79330732904994",
+  "state": "Approved"
+ },
+ "pet_titan_de_l_orage_v2": {
+  "id": "112760853223685",
+  "state": "Approved"
+ },
+ "pet_tortue_v2": {
+  "id": "133834011626534",
+  "state": "Approved"
+ },
+ "pet_araignee_geante_v2": {
+  "id": "121250905572798",
+  "state": "Approved"
+ },
+ "pet_basilic_v2": {
+  "id": "124225344975045",
+  "state": "Approved"
+ },
+ "pet_cerbere_v2": {
+  "id": "127499199840975",
+  "state": "Approved"
+ },
+ "pet_dragon_squelette_v2": {
+  "id": "114905361421986",
+  "state": "Approved"
+ },
+ "pet_faucheur_v2": {
+  "id": "103992753521184",
+  "state": "Approved"
+ },
+ "pet_fenrir_v2": {
+  "id": "120336586242392",
+  "state": "Approved"
+ },
+ "pet_kelpie_v2": {
+  "id": "139232787333601",
+  "state": "Approved"
+ },
+ "pet_manticore_v2": {
+  "id": "72986122695527",
+  "state": "Approved"
+ },
+ "pet_minotaure_v2": {
+  "id": "126181003537534",
+  "state": "Approved"
+ },
+ "pet_scorpion_abysses_v2": {
+  "id": "101180888313305",
+  "state": "Approved"
+ },
+ "pet_sphinx_v2": {
+  "id": "85196715930254",
+  "state": "Approved"
+ },
+ "pet_wendigo_v2": {
+  "id": "89473973017456",
+  "state": "Approved"
+ },
+ "pet_yeti_v2": {
+  "id": "84005353304038",
+  "state": "Approved"
+ }
+}

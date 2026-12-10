@@ -155,3 +155,6 @@ Les ids `*_r2` REMPLACENT les maisons et bases `*_v2` des tables précédentes.
 | tex_ecailles | 93820642860204 | Approved |
 | tex_fourrure | 86791749182450 | Approved |
 | tex_laine | 136403113666452 | Approved |
+
+## Bestiaire v2 (91 créatures, Approved)
+Ids dans `uploaded_ids_bestiaire.json` (clé = nom FBX sans extension).
