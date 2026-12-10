@@ -1536,16 +1536,28 @@ function Builder.baseUpgrade(plot, level, opts)
 					-- (porte devant, -Z), échelle uniforme (plus grande arête = size - 4, maison <= 26 de profondeur), position, pièces solides, porte, SlotPet, pads
 					local list = {}
 					local wx0, wy0, wz0, wx1, wz1 = math.huge, math.huge, math.huge, -math.huge, -math.huge
-					for _, d in ipairs(clone:GetDescendants()) do
-						if d:IsA("BasePart") then
-							local c, sz = d.CFrame, d.Size
-							local hx = math.abs(c.RightVector.X) * sz.X / 2 + math.abs(c.UpVector.X) * sz.Y / 2 + math.abs(c.LookVector.X) * sz.Z / 2
-							local hy = math.abs(c.RightVector.Y) * sz.X / 2 + math.abs(c.UpVector.Y) * sz.Y / 2 + math.abs(c.LookVector.Y) * sz.Z / 2
-							local hz = math.abs(c.RightVector.Z) * sz.X / 2 + math.abs(c.UpVector.Z) * sz.Y / 2 + math.abs(c.LookVector.Z) * sz.Z / 2
-							local p = c.Position
-							list[#list + 1] = { d.Name, p.X - hx, p.Y - hy, p.Z - hz, p.X + hx, p.Y + hy, p.Z + hz }
-							wx0, wy0, wz0, wx1, wz1 = math.min(wx0, p.X - hx), math.min(wy0, p.Y - hy), math.min(wz0, p.Z - hz), math.max(wx1, p.X + hx), math.max(wz1, p.Z + hz)
+					local okList = pcall(function()
+						for _, d in ipairs(clone:GetDescendants()) do
+							if d:IsA("BasePart") then
+								local c, sz = d.CFrame, d.Size
+								local hx = math.abs(c.RightVector.X) * sz.X / 2 + math.abs(c.UpVector.X) * sz.Y / 2 + math.abs(c.LookVector.X) * sz.Z / 2
+								local hy = math.abs(c.RightVector.Y) * sz.X / 2 + math.abs(c.UpVector.Y) * sz.Y / 2 + math.abs(c.LookVector.Y) * sz.Z / 2
+								local hz = math.abs(c.RightVector.Z) * sz.X / 2 + math.abs(c.UpVector.Z) * sz.Y / 2 + math.abs(c.LookVector.Z) * sz.Z / 2
+								local p = c.Position
+								if type(hx) ~= "number" or type(p.X) ~= "number" then
+									error("pièce illisible")
+								end
+								list[#list + 1] = { d.Name, p.X - hx, p.Y - hy, p.Z - hz, p.X + hx, p.Y + hy, p.Z + hz }
+								wx0, wy0, wz0, wx1, wz1 = math.min(wx0, p.X - hx), math.min(wy0, p.Y - hy), math.min(wz0, p.Z - hz), math.max(wx1, p.X + hx), math.max(wz1, p.Z + hz)
+							end
 						end
+					end)
+					if not okList or #list == 0 then
+						-- pièces illisibles : boîte du modèle entier (ni porte ni pièce solide repérées : maison posée comme avant, non entrable)
+						local bcf, bsz = clone:GetBoundingBox()
+						local bp = bcf.Position
+						list = { { "Modele", bp.X - bsz.X / 2, bp.Y - bsz.Y / 2, bp.Z - bsz.Z / 2, bp.X + bsz.X / 2, bp.Y + bsz.Y / 2, bp.Z + bsz.Z / 2 } }
+						wx0, wy0, wz0, wx1, wz1 = list[1][2], list[1][3], list[1][4], list[1][5], list[1][7]
 					end
 					local L, why = HouseLayoutMod.compute(list, level, { size = def.size, halfX = halfX, backZ = backZ, padLocal = Config.padLocal, slots = Config.SLOTS_MAX })
 					if not L then
@@ -2903,15 +2915,27 @@ function Builder.build()
 			pads[idx] = { part = pad, lock = lockText.Parent, frame = frame, content = nil }
 			if Config.Map.pedestals then
 				sceneryParts += Scenery.pedestal(sceneryHelpers, (cf * CFrame.new(lx, 0.62, lz)).Position, model, nil, 8.6, true)
-				pcall(function() -- lot modèles texturés : dalle du piédestal rattachée à son pad (masquée si le pad est déplacé dans une maison)
-					for _, c in ipairs(model:GetChildren()) do
-						if c.Name == "PedestalSlab" and c:GetAttribute("Pad") == nil then
-							c:SetAttribute("Pad", idx)
-							pads[idx].slab = c
+			end
+		end
+		if Config.Map.pedestals then
+			pcall(function() -- lot modèles texturés : chaque dalle de piédestal rattachée au pad le plus proche (masquée si le pad est déplacé dans une maison)
+				for _, c in ipairs(model:GetChildren()) do
+					if c.Name == "PedestalSlab" then
+						local lp = cf:PointToObjectSpace(c.Position)
+						local best, bd = nil, 2
+						for idx = 1, Config.SLOTS_MAX do
+							local lx, lz = Config.padLocal(idx)
+							local dd = math.abs(lp.X - lx) + math.abs(lp.Z - lz)
+							if dd < bd then
+								best, bd = idx, dd
+							end
+						end
+						if best and pads[best] then
+							pads[best].slab = c
 						end
 					end
-				end)
-			end
+				end
+			end)
 		end
 
 		local board = part({ Name = "Board", Size = Vector3.new(1, 7, 1), CFrame = cf * CFrame.new(17, 4.5, -25), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, model) -- lot 5 : le panneau passe devant (les emplacements occupent désormais tout le centre)
