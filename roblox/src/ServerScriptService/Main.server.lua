@@ -2213,6 +2213,7 @@ local function guardsStep(dt)
 					g.pos += look * math.min(dv.Magnitude, (state == "chase" and fast or r.guardSpeed) * dt)
 				end
 				local flat = troot and Vector3.new(troot.Position.X - g.pos.X, 0, troot.Position.Z - g.pos.Z) or nil
+				if Lot7.alarmWin and Lot7.alarmWin[g.terr] and Lot7.alarmWin[g.terr].untilT > os.clock() then g.dbgT = (g.dbgT or 0) - dt; if g.dbgT <= 0 then g.dbgT = 0.5; Builder.dbg = Builder.dbg or {}; table.insert(Builder.dbg, string.format("g%s st=%s flat=%s cd=%.2f atk=%s safe=%s stun=%s tgt=%s", tostring(g.index or g.rival), state, tostring(flat and flat.Magnitude), g.cd, tostring(GC.attackRange), tostring(ts and safeSpot(ts, troot, g)), tostring(ts and ts.stun), tostring(g.target ~= nil))) end end
 				if state == "chase" and ts and flat and flat.Magnitude < GC.attackRange and g.cd <= 0 and not safeSpot(ts, troot, g) then -- jamais de coup dans la zone sûre (A.5, comme la simulation)
 					if hitPlayer(ts, g) then
 						g.cd = GC.attackCd
