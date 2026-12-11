@@ -19,3 +19,9 @@ Branche `claude/jeu2-modeles-iles` (base `claude/jolly-cannon-w2wx5h`). 31 espè
 2. Non vérifié en Studio : orientation (avant = -Z), échelles, lisibilité en jeu. Les rendus de contrôle Blender (3 vues) ont été revus ; aucune correction de proportion n'a été jugée bloquante.
 3. Style : cohérent avec les 17 modèles voxel v1 ; l'Hydre (3 têtes) et le Dragon chinois sont les plus denses (40 pièces).
 4. Anaconda-like (long et bas) : Dragon chinois, Pangolin et Phoque sont plus longs que hauts, d'où des hauteurs basses.
+
+## Suite faite : profils d'animation (2026-12-11, branche `claude/jeu2-anim-profils`)
+- `AnimProfiles.Species` couvre maintenant les 31 especes des iles 3 a 5 + les 17 modeles voxel v1 des iles 1 et 2 (Hippo, Jaguar, Parrot...) : toute espece de `Assets.Animals` a un profil. Archetypes : Seal, Tortoise, Hydra, Pangolin, ChineseDragon -> Reptile ; Minotaur, Monkey -> Primate ; Eagle, SnowOwl -> Flyer (ailes) ; pingouins, Rooster, Crane -> Bird ; Panda, Bear, PolarBear, Walrus -> Heavy ; Lynx -> Feline ; le reste Quad.
+- `AnimGroups.Biped` (exporte) : oiseaux, pingouins, Minotaur, Monkey, plus Parrot/Toucan/Falcon/Bat/Ptarmigan. `nageoire` classe en jambe (Seal, Walrus : NageoireAv/Ar -> LegF/LegB) ; la criniere du Horse suit le cou.
+- Degradation : une piece absente donne un groupe absent, ignore par le rig. Reglages bornes par `AnimProfiles.Bounds`.
+- Test : `tests/animrig.luau` (couverture, bornes, coherence biped/archetype, poses finies). Non verifie en Studio : rendu reel des Motor6D, sens des rotations sur ces FBX, amplitude visuelle.

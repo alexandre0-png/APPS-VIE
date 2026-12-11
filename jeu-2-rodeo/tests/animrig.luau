@@ -228,6 +228,87 @@ check(
 		and Assets.Animals.LionAncestral == 81309476923403
 )
 
+-- Couverture : toute espece ayant un modele dans Assets.Animals a un profil valide et un AnimGroups coherent.
+local BIPED_ARCH = { Bird = true, Flyer = true, Primate = true }
+local knownStates = AnimProfiles.States
+local nModels, bad = 0, {}
+for species, id in pairs(Assets.Animals) do
+	nModels += 1
+	local prof = AnimProfiles.Species[species]
+	if type(id) ~= "number" or not prof then
+		table.insert(bad, species .. ":profil")
+		continue
+	end
+	local arch = AnimProfiles.Archetypes[prof.Arch]
+	if not arch then
+		table.insert(bad, species .. ":archetype")
+		continue
+	end
+	for key, value in pairs(prof) do
+		if key ~= "Arch" then
+			local b = AnimProfiles.Bounds[key]
+			if type(value) ~= "number" or not b or value ~= value or value < b[1] or value > b[2] then
+				table.insert(bad, species .. ":" .. key)
+			end
+		end
+	end
+	-- bipede <=> archetype Bird/Flyer/Primate (jambes LegL/LegR) ; les autres ont 4 pattes ou des nageoires
+	if (AnimGroups.Biped[species] == true) ~= (BIPED_ARCH[prof.Arch] == true) then
+		table.insert(bad, species .. ":biped")
+	end
+	if BIPED_ARCH[prof.Arch] and AnimGroups.classify("Patte__111111", 0.2, 0, species) ~= "LegL" then
+		table.insert(bad, species .. ":jambe")
+	end
+	if (prof.wing or 0) > 0 and not (prof.Arch == "Flyer" or prof.Arch == "Bird") then
+		table.insert(bad, species .. ":aile")
+	end
+	-- pose finie et bornee dans tous les etats, parties absentes ignorees par l'appelant
+	for _, state in ipairs(knownStates) do
+		local pose = AnimProfiles.pose(species, state, 1.37, 0.8, 42)
+		for group, rot in pairs(pose) do
+			local ok = table.find(AnimGroups.Groups, group) ~= nil
+			for _, v in ipairs({ rot.rx, rot.ry, rot.rz }) do
+				if v ~= v or math.abs(v) > 3 then
+					ok = false
+				end
+			end
+			if not ok then
+				table.insert(bad, species .. ":pose:" .. state .. ":" .. group)
+			end
+		end
+	end
+end
+check(
+	"couverture : " .. nModels .. " modeles, profils valides (" .. table.concat(bad, ",") .. ")",
+	#bad == 0 and nModels >= 60
+)
+-- Inverse : pas de profil orphelin (hors boss sans modele propre)
+for species in pairs(AnimProfiles.Species) do
+	check("profil orphelin sans modele : " .. species, Assets.Animals[species] ~= nil)
+end
+
+-- Noms de pieces reels des iles 3 a 5 (make_islands_v1.py)
+check("pingouin : Patte -> LegL", C("Patte__F0A020", 0.2, 0, "EmperorPenguin") == "LegL")
+check(
+	"pingouin : Aile -> WingL / WingR",
+	C("Aile__111111", 0.3, 0, "KingPenguin") == "WingL" and C("Aile__111111", -0.3, 0, "KingPenguin") == "WingR"
+)
+check(
+	"minotaure : Jambe -> LegR, BrasHaut -> ArmL",
+	C("Jambe__5A3A22", -0.2, 0, "Minotaur") == "LegR" and C("BrasHaut__5A3A22", 0.4, 0, "Minotaur") == "ArmL"
+)
+check(
+	"phoque : NageoireAv -> LegFL, NageoireAr -> LegBR",
+	C("NageoireAv__555555", 0.3, -0.3, "Seal") == "LegFL" and C("NageoireAr__555555", -0.3, 0.4, "Seal") == "LegBR"
+)
+check("moustache : reste sur le corps (tache)", C("Moustache__EEEEEE", 0, -0.5, "Walrus") == "Body")
+check("dragon : Griffe n'est pas une aile", C("Griffe__EEEEEE", 0.3, -0.4, "ChineseDragon") ~= "WingL")
+check("cheval : criniere suit le cou", C("Criniere__222222", 0, -0.2, "Horse") == "Neck")
+check(
+	"hydre : Cou -> Neck, Tete -> Head",
+	C("Cou__2A5A3A", 0, -0.3, "Hydra") == "Neck" and C("Tete__2A5A3A", 0, -0.5, "Hydra") == "Head"
+)
+
 print(string.format("animrig : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)
