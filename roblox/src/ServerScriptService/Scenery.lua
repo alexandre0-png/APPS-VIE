@@ -697,13 +697,35 @@ function Scenery.arena(h, parent, cfg)
 				local ax, az = A.x + math.cos(a0) * radius, A.z + math.sin(a0) * radius
 				local bx, bz = A.x + math.cos(a1) * radius, A.z + math.sin(a1) * radius
 				local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
-				h.part({ Name = name, Size = Vector3.new(thick, height, len + 0.8), CFrame = CFrame.lookAt(Vector3.new((ax + bx) / 2, height / 2, (az + bz) / 2), Vector3.new(bx, height / 2, bz)), Color = col, Material = Enum.Material.Slate }, parent)
+				h.part({ Name = name, Size = Vector3.new(thick, height, len + 0.8 + thick * math.tan(math.pi / segs)), -- longueur augmentée : plus de fente côté extérieur entre deux segments (mission Monde)
+						 CFrame = CFrame.lookAt(Vector3.new((ax + bx) / 2, height / 2, (az + bz) / 2), Vector3.new(bx, height / 2, bz)), Color = col, Material = Enum.Material.Slate }, parent)
 				n += 1
 			end
 		end
 	end
 	ring(A.sand + 3, 12, 2.4, 5, "ArenaSteps", rgb(196, 184, 164))
+	ring(A.sand + 8, 14, 4.8, 5, "ArenaSteps", rgb(188, 176, 156)) -- mission Monde : plus de vide entre les gradins et le mur (gradins du milieu : couronne 33,5 -> 38,5)
 	ring(A.r - 2, 16, 9, 3, "ArenaWall", rgb(176, 160, 134))
+	-- couloir d'entrée : la couronne des gradins s'ouvre devant l'entrée ; une dalle de pierre pave le passage du bord du sable jusqu'au rond du mur (aucun trou)
+	local ux, uz = ex / el, ez / el
+	local pl = A.r - A.sand + 2
+	h.part({ Name = "ArenaEntryPaving", Size = Vector3.new(16, 0.3, pl), CFrame = CFrame.lookAt(Vector3.new(A.x + ux * (A.sand + pl / 2 - 1), 0.27, A.z + uz * (A.sand + pl / 2 - 1)), Vector3.new(A.x, 0.27, A.z)), Color = rgb(170, 160, 142), Material = Enum.Material.Cobblestone, CanCollide = false }, parent)
+	n += 1
+	-- deux piliers de pierre flanquent le passage (visibles de loin, lueur néon) : la porte se lit depuis la place ; l'arche Blender (arena_gate) se pose entre eux
+	for _, side in ipairs({ -1, 1 }) do
+		local px, pz = A.x + ux * (A.r + 1) - uz * side * 13, A.z + uz * (A.r + 1) + ux * side * 13
+		local pil = h.part({ Name = "ArenaPylon", Size = Vector3.new(4, 20, 4), Position = Vector3.new(px, 10, pz), Color = rgb(150, 138, 120), Material = Enum.Material.Slate }, parent)
+		h.part({ Name = "ArenaPylonLight", Size = Vector3.new(5, 1.2, 5), Position = Vector3.new(px, 20.6, pz), Color = rgb(255, 190, 70), Material = Enum.Material.Neon, CanCollide = false }, parent)
+		n += 2
+		if side == 1 then
+			local lbl = h.sign(pil, "⚔️ ARÈNE", rgb(255, 224, 140), 15, 340) -- grande étiquette, lisible à distance
+			if lbl then
+				lbl.TextSize = 44
+				lbl.Parent.Size = UDim2.fromOffset(340, 90)
+				lbl.Parent.MaxDistance = 450
+			end
+		end
+	end
 	local post = h.part({ Name = "ArenaSign", Size = Vector3.new(1, 8, 1), Position = Vector3.new(A.entry.x + 6, 4, A.entry.z - 6), Color = rgb(90, 60, 40), Material = Enum.Material.Wood }, parent)
 	n += 1
 	h.sign(post, "⚔️ ARÈNE DES PETS\nDéfie la tour des Dresseurs", rgb(255, 220, 140), 6, 280)

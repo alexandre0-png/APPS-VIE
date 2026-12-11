@@ -10,6 +10,14 @@ Citation : « Plus les pets sont rares, plus ils rapportent de pièces, plus ils
 2. **Force en combat** : `Battle.STATS[r]`, puissance pv + 3 x attaque + 2 x vitesse strictement croissante, x1,25 au moins ; profils tank / attaquant / rapide / équilibré, écart de 8 à 15 % dans une rareté, le plus fort d'une rareté sous le plus faible de la suivante. Tests « Règle (2) ». Rien d'achetable ne touche ces stats.
 3. **Pièces contre Robux** : tout article payable aux deux est plus cher et plus long en pièces : pour le débutant, temps de gain en pièces entre 4 et 12 fois le « temps Robux » (prix en R$ x `Config.PRICING_REF.secondsPerRobux`, taux du Sac de pièces : 20 min de revenu pour 99 R$ = 12,1 s par R$) ; jamais inatteignable. Les œufs Secret (1 499 R$), Exclusif (3 499 R$) et Divin (6 999 R$) sont vendus en Robux à prix fixe et rareté FIXE ; depuis le lot 18 ils sont GARANTIS (créature choisie avant paiement, `random = false`) ; aucun avantage de combat acheté. Tests « Règle (3) ».
 
+## MONDE : sécurité de la base optionnelle, arène comblée, porte lisible, tapis de maison retirés (2026-12-11)
+
+Résultats : `audit/G_MONDE_RESULTATS.md`. Rien n'a été joué dans Studio.
+- Module pur `Security` + `Config.SECURITY` : alarme, caméra, lasers, garde, clôture électrique achetés en pièces sur des postes de la base (`SecBuy`), effets sur un visiteur non ami ; maisons sans aucune sécurité intégrée (alarme niv. 3, chien niv. 5, bouclier niv. 8 supprimés). Profil : champ `sec` (sans changement de version).
+- Arène : gradins du milieu, segments sans fente, dalle d'entrée, piliers lumineux, arche agrandie 24 x 18. Pas de minimap.
+- Salon du Château : pièce `Teleport` du modèle = arrivée (si présente). Tapis rond de maison supprimé (23 meubles).
+- Tests : `tests/securite.luau` (46 assertions) ; `housedecor.luau`, `modeles.luau`, `run.luau` mis à jour.
+
 ## VOL ET GARDIENS : vol plus dur, gardiens qui poursuivent, salon du Château, cinématiques de zone (2026-12-11)
 
 Décisions utilisateur du 2026-12-10 (audit C/D). Résultats et temps mesurés : `audit/F_VOL_GARDES_RESULTATS.md`. Rien n'a été joué dans Studio.

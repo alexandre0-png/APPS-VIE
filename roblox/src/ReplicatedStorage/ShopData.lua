@@ -33,13 +33,13 @@ D.ENTRIES = {
 	-- Confort & boosts (lot 18 : avantages fixes, plus aucune chance)
 	LuckPotionMini = P(3736703579, 29, "luck"),
 	LuckPotion = P(3734229337, 99, "luck"),
-	GoldenBelt = P(3736121227, 99, "luck"),
+	GoldenBelt = P(3736121227, 99, "luck", { retired = true }), -- plus de tapis : retiré de la vente
 	ServerLuck = P(3736121217, 129, "luck"),
 	DoubleLuck = P(3736703673, 149, "luck"),
 	Lucky = G(2093447290, 149, "luck"),
 	Fast = G(2097173053, 149, "luck"),
 	Speed = G(2092253306, 149, "luck"),
-	PrivateBelt = G(2098265697, 299, "luck"),
+	PrivateBelt = G(2098265697, 299, "luck", { retired = true }), -- plus de tapis : retiré de la vente (propriétaires : œuf quotidien du calendrier)
 	Lucky2 = G(2102045961, 349, "luck"),
 	-- Pièces
 	CoinPackS = P(3736703557, 19, "coins"),
@@ -84,7 +84,7 @@ function D.merge(config, info)
 		local bag = e.kind == "pass" and config.PASSES or config.PRODUCTS
 		local def = bag[key] or {}
 		bag[key] = def
-		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed" }) do
+		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed", "retired" }) do
 			def[f] = e[f]
 		end
 		if info and info[key] then

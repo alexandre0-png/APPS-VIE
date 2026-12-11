@@ -227,18 +227,18 @@ return function(env)
 	end
 	check("ordre imposé des catégories", table.concat(names, "|") == "Créatures garanties|Confort & boosts|Pièces|Base & personnalisation|Combat & vol|Passe de combat|Packs|Apparences")
 	local cat = Shop.catalog(Full)
-	check("catalogue : 46 achats", #cat == 46)
+	check("catalogue : 44 achats en vente (Tapis doré et Tapis privé retirés : plus de tapis)", #cat == 44)
 	local list = Shop.visibleOffers(newProfil(), Full, false, Info)
 	check("8 catégories rendues", #list == 8)
 	local once, total = true, 0
 	for k in pairs(Data.ENTRIES) do
-		local want = (k == "SeasonUpgradePlus" or k == "BundleRoyalNoPass") and 0 or 1 -- compléments : visibles seulement avec le premium
+		local want = (k == "SeasonUpgradePlus" or k == "BundleRoyalNoPass" or Data.ENTRIES[k].retired == true) and 0 or 1 -- compléments : visibles seulement avec le premium
 		if countKey(list, k) ~= want then
 			once = false
 		end
 		total = total + 1
 	end
-	check("chaque achat dans EXACTEMENT une catégorie (profil neuf, tout autorisé ; compléments cachés)", once and total == 46)
+	check("chaque achat dans EXACTEMENT une catégorie (profil neuf, tout autorisé ; compléments cachés)", once and total == 46) -- 46 entrées de données dont 2 retirées (comptées dans total)
 	local rightCat = true
 	for k, d in pairs(Data.ENTRIES) do
 		local o, c = offerOf(list, k)
@@ -588,7 +588,7 @@ return function(env)
 	check("vague 1 : points d'amélioration du joueur IGNORÉS (œuf acheté = contenu identique quels que soient les points)", Shop.eggContentText(Full, "EggR3", 30) == Shop.eggContentText(Full, "EggR3", 0))
 	local cardsOk, cardBad = true, {}
 	for k in pairs(Data.ENTRIES) do
-		local c = Shop.card(Full, Info, newProfil(), k, false)
+		local c = Data.ENTRIES[k].retired and { title = "-", def = "-", detail = "-", notDo = "-", price = 0 } or Shop.card(Full, Info, newProfil(), k, false)
 		if not c or c.title == "" or c.def == "" or c.detail == "" or c.notDo == "" or type(c.price) ~= "number" then
 			cardsOk = false
 			cardBad[#cardBad + 1] = k
@@ -597,7 +597,7 @@ return function(env)
 			cardBad[#cardBad + 1] = k .. " sans probabilités"
 		end
 	end
-	check("fiche d'écran complète pour les 46 achats, probabilités pour les œufs : " .. table.concat(cardBad, ","), cardsOk)
+	check("fiche d'écran complète pour chaque achat en vente, probabilités pour les œufs : " .. table.concat(cardBad, ","), cardsOk)
 	local cs = Shop.card(Full, Info, newProfil({ season = { cur = 3, premium = 3 } }), "SeasonUpgradePlus", false)
 	check("fiche du complément : prix 400", cs.price == 400 and cs.state == "buy")
 	check("fiche : « Possédé »", Shop.card(Full, Info, newProfil({ passes = { Lucky = true } }), "Lucky", false).label == "Possédé")

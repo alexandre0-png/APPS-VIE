@@ -219,11 +219,11 @@ return function(env)
 	local Data = luau.load(fs.readFile("roblox/src/ReplicatedStorage/HouseDecorData.lua"), { debugName = "HouseDecorData" })()
 	local HouseDecor = luau.load(fs.readFile("roblox/src/ServerScriptService/HouseDecor.lua"), { debugName = "HouseDecor", environment = moduleEnv })()
 
-	-- IDs attendus : sections « Lot 18 » et « Lot 19 » de Assets-crees-fresh.md (24 modèles).
+	-- IDs attendus : sections « Lot 18 » et « Lot 19 » de Assets-crees-fresh.md (23 modèles : le tapis rond a été supprimé).
 	local EXPECTED = {
 		books_stack = 75235784527086, branch_chandelier = 81736669133938, clock_wall = 95777609232622,
 		coffee_maker = 112911908053394, oven_stove = 87903538253499, plant_pot_a = 86148706778494,
-		plant_pot_b = 121510089986414, rug_round = 90438557881098, stool_side = 134719337565962,
+		plant_pot_b = 121510089986414, stool_side = 134719337565962,
 		toaster = 139790299453025, vase_big = 123819297063677, coffee_table_round = 112871489043894,
 		speaker_pair = 120384220519044, wall_lamp = 73563604591192, bed_double = 73424212171108,
 		dining_set = 104316845432310, fridge_big = 131419976234083, shelf_drawers = 139964774272115,
@@ -291,7 +291,7 @@ return function(env)
 	end
 
 	---------------------------------------------------------------- 1. données
-	suite("Données : 8 niveaux, 24 modèles, IDs des lots 18 et 19")
+	suite("Données : 8 niveaux, 23 modèles, IDs des lots 18 et 19")
 	check("8 niveaux (LEVEL_COUNT = 8 = Config.BASE_LEVELS2)", #Data.LEVELS == 8 and Data.LEVEL_COUNT == 8)
 	local all, seenId, seenAsset, dup = {}, {}, {}, false
 	for lv = 1, #Data.LEVELS do
@@ -304,8 +304,8 @@ return function(env)
 			seenAsset[it.assetId] = true
 		end
 	end
-	check("24 objets au total, sans ID ni assetId en double", #all == 24 and not dup)
-	local idsMatch = countKeys(EXPECTED) == 24
+	check("23 objets au total, sans ID ni assetId en double", #all == 23 and not dup)
+	local idsMatch = countKeys(EXPECTED) == 23
 	for id, aid in pairs(EXPECTED) do
 		if seenId[id] == nil then
 			idsMatch = false
@@ -317,7 +317,7 @@ return function(env)
 			end
 		end
 	end
-	check("les 24 IDs correspondent exactement aux lots 18 et 19", idsMatch)
+	check("les 23 IDs correspondent exactement aux lots 18 et 19", idsMatch)
 	local newOk = true
 	for lv = 1, 8 do
 		local n = #Data.LEVELS[lv]
@@ -380,8 +380,8 @@ return function(env)
 		prev = cur
 	end
 	check("unlocked(n) garde l'ordre et reprend tout le niveau précédent (cumul)", prefixOk and growOk)
-	check("unlocked(8) = 24 objets, unlocked(1) = 3", #Data.unlocked(8) == 24 and #Data.unlocked(1) == 3)
-	check("niveau hors bornes ou non numérique : borné à 1..8, jamais d'erreur", #Data.unlocked(0) == 3 and #Data.unlocked(-4) == 3 and #Data.unlocked(99) == 24 and #Data.unlocked("x") == 3 and #Data.unlocked(0 / 0) == 3)
+	check("unlocked(8) = 23 objets, unlocked(1) = 2", #Data.unlocked(8) == 23 and #Data.unlocked(1) == 2)
+	check("niveau hors bornes ou non numérique : borné à 1..8, jamais d'erreur", #Data.unlocked(0) == 2 and #Data.unlocked(-4) == 2 and #Data.unlocked(99) == 23 and #Data.unlocked("x") == 2 and #Data.unlocked(0 / 0) == 2)
 	local budgetOk = true
 	for n = 1, 8 do
 		if Data.budget(n) > Data.PARTS_BUDGET then
@@ -389,7 +389,7 @@ return function(env)
 		end
 	end
 	check("budget de Parts <= 150 à chaque niveau", budgetOk and Data.budget(8) <= Data.PARTS_BUDGET)
-	check("budget du niveau 8 = 136 Parts réservées (14 petits x 4 + 10 gros x 8)", Data.budget(8) == 136)
+	check("budget du niveau 8 = 132 Parts réservées (13 petits x 4 + 10 gros x 8)", Data.budget(8) == 132)
 	local overlapFree = true
 	local firstClash = ""
 	for n = 1, 8 do
@@ -404,20 +404,20 @@ return function(env)
 			end
 		end
 	end
-	check("aucun chevauchement 3D entre objets d'un même décor (hors tapis) : " .. firstClash, overlapFree)
+	check("aucun chevauchement 3D entre objets d'un même décor (aucun tapis : supprimés) : " .. firstClash, overlapFree)
 
 	---------------------------------------------------------------- 2. logique de apply (repli, sans service)
 	suite("apply : repli procédural, cumul, idempotence, descente de niveau")
 	local h1 = newHouse()
 	local r1 = HouseDecor.apply(h1, 1, cfgOf(nil))
-	check("niveau 1 : 3 objets placés en repli, aucun chargement", r1.placed == 3 and r1.fallback == 3 and r1.loaded == 0 and #idsOf(h1) == 3)
+	check("niveau 1 : 2 objets placés en repli, aucun chargement", r1.placed == 2 and r1.fallback == 2 and r1.loaded == 0 and #idsOf(h1) == 2)
 	check("dossier HouseDecor porte le niveau appliqué", folderOf(h1):GetAttribute("HouseDecorLevel") == 1)
 	local before = {}
 	for _, c in ipairs(kidsOf(h1)) do
 		before[c] = true
 	end
 	local r2 = HouseDecor.apply(h1, 5, cfgOf(nil))
-	check("montée 1 -> 5 : 13 ajoutés, 3 conservés, 0 retiré (cumul 3+3+3+3+4 = 16)", r2.placed == 13 and r2.kept == 3 and r2.removed == 0 and #idsOf(h1) == 16)
+	check("montée 1 -> 5 : 13 ajoutés, 2 conservés, 0 retiré (cumul 2+3+3+3+4 = 15)", r2.placed == 13 and r2.kept == 2 and r2.removed == 0 and #idsOf(h1) == 15)
 	local stillThere = true
 	for c in pairs(before) do
 		if c.Parent ~= folderOf(h1) then
@@ -426,12 +426,12 @@ return function(env)
 	end
 	check("montée : les objets des niveaux précédents sont les mêmes instances (rien retiré)", stillThere)
 	local r3 = HouseDecor.apply(h1, 5, cfgOf(nil))
-	check("idempotence : même niveau rappelé -> 0 placé, 16 conservés, 0 retiré", r3.placed == 0 and r3.kept == 16 and r3.removed == 0 and #idsOf(h1) == 16)
+	check("idempotence : même niveau rappelé -> 0 placé, 15 conservés, 0 retiré", r3.placed == 0 and r3.kept == 15 and r3.removed == 0 and #idsOf(h1) == 15)
 	local r4 = HouseDecor.apply(h1, 8, cfgOf(nil))
-	check("niveau 8 : 8 ajoutés, total 24", r4.placed == 8 and #idsOf(h1) == 24)
-	check("report.parts = budget du niveau (136)", r4.parts == 136 and r4.parts <= Data.PARTS_BUDGET)
+	check("niveau 8 : 8 ajoutés, total 23", r4.placed == 8 and #idsOf(h1) == 23)
+	check("report.parts = budget du niveau (132)", r4.parts == 132 and r4.parts <= Data.PARTS_BUDGET)
 	local r5 = HouseDecor.apply(h1, 2, cfgOf(nil))
-	check("descente 8 -> 2 : 18 retirés, 6 conservés (nettoyage propre)", r5.removed == 18 and r5.kept == 6 and r5.placed == 0 and #idsOf(h1) == 6)
+	check("descente 8 -> 2 : 18 retirés, 5 conservés (nettoyage propre)", r5.removed == 18 and r5.kept == 5 and r5.placed == 0 and #idsOf(h1) == 5)
 	local want2 = idSet(Data.unlocked(2))
 	local okDown = true
 	for _, id in ipairs(idsOf(h1)) do
@@ -473,11 +473,11 @@ return function(env)
 	HouseDecor.apply(hg, 0 / 0, cfgOf(nil))
 	check("niveau NaN -> 1", folderOf(hg):GetAttribute("HouseDecorLevel") == 1)
 	HouseDecor.apply(hg, 2.9, cfgOf(nil))
-	check("niveau 2.9 -> 2 (partie entière)", folderOf(hg):GetAttribute("HouseDecorLevel") == 2 and #idsOf(hg) == 6)
+	check("niveau 2.9 -> 2 (partie entière)", folderOf(hg):GetAttribute("HouseDecorLevel") == 2 and #idsOf(hg) == 5)
 	HouseDecor.apply(hg, math.huge, cfgOf(nil))
-	check("niveau infini -> 8", folderOf(hg):GetAttribute("HouseDecorLevel") == 8 and #idsOf(hg) == 24)
+	check("niveau infini -> 8", folderOf(hg):GetAttribute("HouseDecorLevel") == 8 and #idsOf(hg) == 23)
 	HouseDecor.apply(hg, -4, cfgOf(nil))
-	check("niveau négatif -> 1 (descente propre)", folderOf(hg):GetAttribute("HouseDecorLevel") == 1 and #idsOf(hg) == 3)
+	check("niveau négatif -> 1 (descente propre)", folderOf(hg):GetAttribute("HouseDecorLevel") == 1 and #idsOf(hg) == 2)
 
 	local hj = newHouse()
 	HouseDecor.apply(hj, 3, cfgOf(nil))
@@ -489,18 +489,18 @@ return function(env)
 	stray:SetAttribute("HouseDecorId", "objet_inexistant")
 	stray.Parent = folderOf(hj)
 	local rj = HouseDecor.apply(hj, 3, cfgOf(nil))
-	check("objets sans ID ou ID inconnu : retirés, décor du niveau intact", rj.removed == 2 and #idsOf(hj) == 9)
+	check("objets sans ID ou ID inconnu : retirés, décor du niveau intact", rj.removed == 2 and #idsOf(hj) == 8)
 
 	HouseDecor.clear(hj)
 	check("clear : dossier HouseDecor supprimé", folderOf(hj) == nil)
 	local rc = HouseDecor.apply(hj, 3, cfgOf(nil))
-	check("après clear, réapplication : 9 objets à nouveau", rc.placed == 9 and #idsOf(hj) == 9)
+	check("après clear, réapplication : 8 objets à nouveau", rc.placed == 8 and #idsOf(hj) == 8)
 
 	local hn = newHouse()
 	local hOld = newHouse()
 	HouseDecor.apply(hOld, 5, cfgOf(nil))
 	HouseDecor.apply(hn, 6, cfgOf(nil))
-	check("nouvelle maison (échange de niveau) : dossier créé, ancienne maison intacte", #idsOf(hn) == 19 and #idsOf(hOld) == 16)
+	check("nouvelle maison (échange de niveau) : dossier créé, ancienne maison intacte", #idsOf(hn) == 18 and #idsOf(hOld) == 15)
 
 	---------------------------------------------------------------- 3. chargement, cache, placement
 	suite("apply : chargement InsertService, centrage, mise à l'échelle")
@@ -508,7 +508,7 @@ return function(env)
 	local cfgA = cfgOf(svc)
 	local hA = newHouse()
 	local rA = HouseDecor.apply(hA, 8, cfgA)
-	check("niveau 8 chargé : 24 modèles, 0 repli", rA.loaded == 24 and rA.fallback == 0 and rA.placed == 24)
+	check("niveau 8 chargé : 23 modèles, 0 repli", rA.loaded == 23 and rA.fallback == 0 and rA.placed == 23)
 	local oneCall = true
 	for _, aid in pairs(EXPECTED) do
 		if svc.calls[aid] ~= 1 then
@@ -548,7 +548,7 @@ return function(env)
 	check("modèle chargé : centre de la boîte = maison + position + demi-hauteur", centreOk)
 
 	local rB = HouseDecor.apply(newHouse(), 8, cfgA)
-	check("cache : même service, autre maison -> aucun nouvel appel LoadAsset", rB.loaded == 24 and oneCall)
+	check("cache : même service, autre maison -> aucun nouvel appel LoadAsset", rB.loaded == 23 and oneCall)
 	local okCalls = true
 	for _, aid in pairs(EXPECTED) do
 		if svc.calls[aid] ~= 1 then
@@ -566,7 +566,7 @@ return function(env)
 	local cfgF = cfgOf(svcF)
 	local hF = newHouse()
 	local rF = HouseDecor.apply(hF, 8, cfgF)
-	check("échec LoadAsset et conteneur sans modèle -> 2 replis, 22 chargés", rF.fallback == 2 and rF.loaded == 22)
+	check("échec LoadAsset et conteneur sans modèle -> 2 replis, 21 chargés", rF.fallback == 2 and rF.loaded == 21)
 	local wardrobe = hF:FindFirstChild("HouseDecor"):FindFirstChild("HD_wardrobe_tall")
 	check("repli : une Part Block de la taille et couleur de l'objet", wardrobe ~= nil and wardrobe.ClassName == "Part" and wardrobe.Shape == "Block" and wardrobe.Size.X == 5 and wardrobe.Size.Y == 8 and wardrobe.Size.Z == 2.5)
 	check("repli : couleur RGB de la fiche (110, 80, 55)", wardrobe ~= nil and near(wardrobe.Color.R, 110 / 255) and near(wardrobe.Color.B, 55 / 255))
@@ -579,20 +579,20 @@ return function(env)
 	local callsBefore = svcF.calls[wardrobeId]
 	HouseDecor.apply(newHouse(), 8, cfgF)
 	check("échec mémorisé : pas de nouvelle tentative pour le même ID", svcF.calls[wardrobeId] == callsBefore and callsBefore == 1)
-	check("l'échec ne fait pas planter le niveau (24 objets présents)", #idsOf(hF) == 24)
+	check("l'échec ne fait pas planter le niveau (23 objets présents)", #idsOf(hF) == 23)
 
 	suite("apply : modèles désactivés, service absent")
 	local svcD = newInsertService()
 	local rD = HouseDecor.apply(newHouse(), 8, cfgOf(svcD, false))
-	check("useAssets = false : aucun LoadAsset, 24 replis", countKeys(svcD.calls) == 0 and rD.fallback == 24 and rD.loaded == 0)
+	check("useAssets = false : aucun LoadAsset, 23 replis", countKeys(svcD.calls) == 0 and rD.fallback == 23 and rD.loaded == 0)
 	local rNo = HouseDecor.apply(newHouse(), 8, cfgOf(nil))
-	check("service absent : repli complet sans erreur", rNo.fallback == 24)
+	check("service absent : repli complet sans erreur", rNo.fallback == 23)
 	local hOff = newHouse()
 	local cfgOff = cfgOf(nil)
 	cfgOff.offset = { 3, 1.6, -5 }
 	HouseDecor.apply(hOff, 1, cfgOff)
-	local rug = hOff:FindFirstChild("HouseDecor"):FindFirstChild("HD_rug_round")
-	check("offset : origine décalée (3, 1,6, -5) : tapis centré en (53, 1,7, -25)", rug ~= nil and near(rug.CFrame.Position.X, 53) and near(rug.CFrame.Position.Y, 1.7) and near(rug.CFrame.Position.Z, -25))
+	local rug = hOff:FindFirstChild("HouseDecor"):FindFirstChild("HD_plant_pot_a")
+	check("offset : origine décalée (3, 1,6, -5) : pot de plante centré en (37, 2,8, -23)", rug ~= nil and near(rug.CFrame.Position.X, 37) and near(rug.CFrame.Position.Y, 2.8) and near(rug.CFrame.Position.Z, -23))
 
 	suite("apply : garde contre la course pendant le chargement")
 	local svcR = newInsertService()
@@ -613,7 +613,7 @@ return function(env)
 			nWardrobe = nWardrobe + 1
 		end
 	end
-	check("objet déjà placé pendant un yield : pas de doublon", nWardrobe == 1 and #idsOf(hR) == 24 and rR.placed == 23)
+	check("objet déjà placé pendant un yield : pas de doublon", nWardrobe == 1 and #idsOf(hR) == 23 and rR.placed == 22)
 
 	return nil
 end

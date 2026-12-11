@@ -14,6 +14,7 @@ local GraphicsMod = require(game:GetService("ReplicatedStorage"):WaitForChild("S
 local TrapsMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Traps")) -- plan des pièges des territoires (REFONTE lot 4)
 local DecorMod = require(script.Parent:WaitForChild("Decor")) -- lot 8B-décor : modèles Blender des lots 15 à 17 (repli procédural)
 local HouseLayoutMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HouseLayout")) -- lot modèles texturés : maisons r2 entrables
+local SecurityMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Security")) -- mission Monde : modules de sécurité de la base (règles pures)
 PlacementMod.MapGeo = MapGeoMod
 PlacementMod.yield = function()
 	task.wait()
@@ -2790,28 +2791,29 @@ function Builder.build()
 		end
 	end
 
-	-- Piste d'entraînement (ancien « Treadmill » ; clé `train` inchangée) : les rayures sont animées côté client (tag BeltStripe) -----
+	-- Terrain d'entraînement (ancienne piste ; clé `train` inchangée ; mission Monde : plus aucun tapis, plus de piste mobile ni de rayures) : une dalle de pierre
+	-- immobile, quatre bornes aux coins et un panneau ; on s'entraîne en COURANT dessus (même gain qu'avant : Main.fastTick).
 	do
 		local T = M2.track
-		local belt = part({ Name = "TrainingTrack", Size = Vector3.new(T.w, 1, T.d), Position = Vector3.new(T.x, 0.6, T.z), Color = Color3.fromRGB(45, 48, 56), Material = Enum.Material.Metal }, world)
-		belt.AssemblyLinearVelocity = Vector3.new(0, 0, -14) -- la piste pousse vers -Z : il faut courir vers +Z
-		for k = 0, 7 do
-			local stripe = part({ Name = "Stripe", Size = Vector3.new(T.w - 2, 0.1, 1.2), Position = Vector3.new(T.x, 1.16, T.z - 17.5 + k * 5), Color = Color3.fromRGB(255, 210, 63), Material = Enum.Material.Neon, CanCollide = false }, belt)
-			stripe:SetAttribute("Z0", -17.5 + k * 5)
-			stripe:SetAttribute("CenterZ", T.z)
-			CollectionService:AddTag(stripe, "BeltStripe")
-		end
-		for _, sx in ipairs({ -T.w / 2 - 0.6, T.w / 2 + 0.6 }) do
-			part({ Name = "Rail", Size = Vector3.new(0.8, 1.6, T.d), Position = Vector3.new(T.x + sx, 1.1, T.z), Color = Color3.fromRGB(255, 210, 63), Material = Enum.Material.Neon }, world)
+		local belt = part({ Name = "TrainingTrack", Size = Vector3.new(T.w, 1, T.d), Position = Vector3.new(T.x, 0.6, T.z), Color = Color3.fromRGB(150, 146, 134), Material = Enum.Material.Cobblestone }, world)
+		for _, cx in ipairs({ -T.w / 2, T.w / 2 }) do
+			for _, cz in ipairs({ -T.d / 2, T.d / 2 }) do
+				part({ Name = "TrainingPost", Size = Vector3.new(1.2, 2.4, 1.2), Position = Vector3.new(T.x + cx, 1.7, T.z + cz), Color = Color3.fromRGB(255, 210, 63), Material = Enum.Material.Neon }, world)
+			end
 		end
 		local pole = part({ Name = "TreadSign", Size = Vector3.new(1, 8, 1), Position = Vector3.new(T.x + T.w / 2 + 3, 4, T.z + T.d / 2 - 2), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, world)
-		sign(pole, "🏃 PISTE D'ENTRAÎNEMENT\nCours dessus pour gagner en vitesse !", Color3.fromRGB(255, 220, 90), 6, 300)
+		sign(pole, "🏃 TERRAIN D'ENTRAÎNEMENT\nCours dessus pour gagner en vitesse !", Color3.fromRGB(255, 220, 90), 6, 300)
 		result.treadmill = { cf = belt.CFrame, size = belt.Size }
+	end
+
+	-- Carrousel d'œufs (mission Monde) : remplace le tapis central. Décor + sélection ; la rotation est faite côté client (tag EggCarouselEgg, voir Animations).
+	if Config.BELT.enabled ~= true then
+		Builder.carousel(world)
 	end
 
 	-- Tapis roulant central du marché (lot 3) : sort de la halle, avance vers +X, finit dans le bac. AUCUN effet de vitesse sur les joueurs :
 	-- rien n'y est solide (on le traverse comme un décor), les œufs y sont posés par le serveur (Main, section « Tapis roulant central »). ---
-	do
+	if Config.BELT.enabled == true then -- mission Monde : plus aucun tapis roulant central (désactivé par défaut)
 		local B = M2.belt
 		local len = B.x1 - B.x0
 		local mx = (B.x0 + B.x1) / 2
@@ -3474,6 +3476,139 @@ end
 function Builder.clearPrivateBelt(plot)
 	local f = plot and plot.privateBelt
 	plot.privateBelt = nil
+	if f then
+		pcall(function()
+			f:Destroy()
+		end)
+	end
+end
+
+-- Carrousel d'œufs de la place (Config.CAROUSEL) : socle de pierre, pilier central avec panneau, un œuf par rareté (10) sur un anneau ; chaque œuf porte une invite
+-- (tag EggCarousel, attribut Tier) et un panneau « nom · prix ». Rien d'aléatoire. Les œufs sont posés à leur place de départ ; le client les fait tourner.
+function Builder.carousel(world)
+	local C = Config.CAROUSEL
+	local folder = Instance.new("Folder")
+	folder.Name = "EggCarousel"
+	folder.Parent = world
+	local function p(props)
+		return part(props, folder)
+	end
+	local base = p({ Name = "CarouselBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, C.platformR * 2, C.platformR * 2), CFrame = CFrame.new(C.x, 0.4, C.z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(176, 166, 148), Material = Enum.Material.Cobblestone })
+	p({ Name = "CarouselRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, C.platformR * 2 - 1.5, C.platformR * 2 - 1.5), CFrame = CFrame.new(C.x, 0.9, C.z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 214, 90), Material = Enum.Material.SmoothPlastic, CanCollide = false })
+	local pillar = p({ Name = "CarouselPillar", Size = Vector3.new(2.2, 7, 2.2), Position = Vector3.new(C.x, 4.3, C.z), Color = Color3.fromRGB(120, 96, 70), Material = Enum.Material.Wood })
+	sign(pillar, "🥚 CARROUSEL D'ŒUFS\nChoisis l'œuf que tu veux : prix fixe, jamais un tirage", Color3.fromRGB(255, 232, 160), 6.5, 330).Parent.MaxDistance = 120
+	base:SetAttribute("CenterX", C.x)
+	base:SetAttribute("CenterZ", C.z)
+	local tiers = {}
+	for t = 1, Config.TIER_COUNT do
+		if Config.tierLive(t) or (Config.EGG_PRICE[t] or 0) <= 0 then -- raretés publiées (+ Exclusif, vendu en Robux)
+			tiers[#tiers + 1] = t
+		end
+	end
+	for i, t in ipairs(tiers) do
+		local a0 = (i - 1) / #tiers * math.pi * 2
+		local look = Config.EggFx.Enabled and Config.eggLook(t) or nil -- une seule Part par œuf (budget de Parts de la carte)
+		local egg = part({ Name = "CarouselEgg" .. t, Shape = Enum.PartType.Ball, Size = Vector3.new(3, 3.6, 3), Color = look and look.color or Config.TIERS[t].color, Material = look and Enum.Material[look.material] or Enum.Material.SmoothPlastic, CanCollide = false, CanTouch = false }, folder)
+		egg.CFrame = CFrame.new(C.x + math.cos(a0) * C.ringR, C.eggY, C.z + math.sin(a0) * C.ringR)
+		egg:SetAttribute("A0", a0)
+		egg:SetAttribute("R", C.ringR)
+		egg:SetAttribute("CX", C.x)
+		egg:SetAttribute("CZ", C.z)
+		egg:SetAttribute("Y", C.eggY)
+		egg:SetAttribute("Deg", C.degPerSec)
+		CollectionService:AddTag(egg, "EggCarouselEgg")
+		local price = Config.EGG_PRICE[t] or 0
+		local pr = Instance.new("ProximityPrompt")
+		pr.ObjectText = Config.TIERS[t].name
+		pr.ActionText = price > 0 and ("Acheter : " .. Config.fmt(price) .. " 🪙") or "Voir l'offre (Robux)"
+		pr.HoldDuration = 0.4
+		pr.MaxActivationDistance = 12
+		pr.RequiresLineOfSight = false
+		pr:SetAttribute("Tier", t)
+		pr.Parent = egg
+		CollectionService:AddTag(pr, "EggCarousel")
+		sign(egg, Config.TIERS[t].name .. (price > 0 and (" · " .. Config.fmt(price) .. " 🪙") or " · Robux"), Config.TIERS[t].color, 3.2, 200)
+	end
+	return folder
+end
+
+-- Modules de sécurité d'une base (mission Monde) : dossier « Security » du modèle de la base. Un POSTE d'achat par module (devant la maison : z local Config.SECURITY.postZ,
+-- un tous les postStep studs), avec une invite réservée au propriétaire (tag SecBuy, attributs Module et Owner : Main revalide tout) ; un module possédé ajoute son
+-- appareil visible (sirène, caméra, faisceaux laser, garde, poteaux de clôture : au plus fenceMaxPosts). Aucune pièce de ce dossier ne gêne la marche (appareils sans
+-- collision ; seuls les postes de 2,4 studs sont solides). `owned` = profil sec, `level` = niveau de la base. Retourne le dossier.
+function Builder.security(plot, owned, level, ownerId)
+	Builder.clearSecurity(plot)
+	local C = Config.SECURITY
+	local folder = Instance.new("Folder")
+	folder.Name = "Security"
+	local has = type(owned) == "table" and owned or {}
+	local function dev(props)
+		props.CanCollide = false
+		props.CanTouch = false
+		props.CanQuery = false
+		return part(props, folder)
+	end
+	for i, key in ipairs(SecurityMod.ORDER) do
+		local def = C.modules[key]
+		local mine = has[key] == true
+		local x = (i - 3) * C.postStep
+		local post = part({ Name = "SecPost_" .. key, Size = Vector3.new(2.4, 3.2, 2.4), CFrame = plot.cf * CFrame.new(x, 2.6, C.postZ), Color = mine and Color3.fromRGB(46, 160, 90) or Color3.fromRGB(70, 74, 88), Material = Enum.Material.Metal }, folder)
+		dev({ Name = "SecCap_" .. key, Size = Vector3.new(2.6, 0.3, 2.6), CFrame = plot.cf * CFrame.new(x, 4.35, C.postZ), Color = mine and Color3.fromRGB(120, 255, 170) or Color3.fromRGB(255, 200, 80), Material = Enum.Material.Neon })
+		sign(post, SecurityMod.label(Config, has, key), mine and Color3.fromRGB(150, 255, 190) or Color3.fromRGB(255, 235, 170), 4.2, 230)
+		local pr = Instance.new("ProximityPrompt")
+		pr.ActionText = mine and "Installé" or "Acheter"
+		pr.ObjectText = def.emoji .. " " .. def.name
+		pr.HoldDuration = 0.5
+		pr.MaxActivationDistance = 9
+		pr.RequiresLineOfSight = false
+		pr.Enabled = not mine
+		pr:SetAttribute("Module", key)
+		pr:SetAttribute("Owner", ownerId)
+		pr.Parent = post
+		CollectionService:AddTag(pr, "SecBuy")
+		if mine then
+			if key == "alarm" then
+				ball({ Name = "Siren", Size = Vector3.new(1.6, 1.6, 1.6), CFrame = plot.cf * CFrame.new(x, 5.4, C.postZ), Color = Color3.fromRGB(255, 60, 60), Material = Enum.Material.Neon, CanTouch = false, CanQuery = false }, folder)
+			elseif key == "camera" then
+				for _, sx in ipairs({ -1, 1 }) do -- une caméra à chaque coin avant de la plateforme
+					local half = Config.baseExtent(level)
+					local cx, cz = sx * (half - 3), -24
+					dev({ Name = "CamPole", Size = Vector3.new(0.5, 7, 0.5), CFrame = plot.cf * CFrame.new(cx, 4.5, cz), Color = Color3.fromRGB(60, 62, 70), Material = Enum.Material.Metal })
+					dev({ Name = "CamBody", Size = Vector3.new(1.6, 1.2, 2.6), CFrame = plot.cf * CFrame.new(cx, 8.2, cz) * CFrame.Angles(0, 0, 0), Color = Color3.fromRGB(40, 42, 50), Material = Enum.Material.Metal })
+					ball({ Name = "CamLens", Size = Vector3.new(0.9, 0.9, 0.9), CFrame = plot.cf * CFrame.new(cx, 8.2, cz + 1.5), Color = Color3.fromRGB(255, 70, 70), Material = Enum.Material.Neon, CanTouch = false, CanQuery = false }, folder)
+				end
+			elseif key == "laser" then
+				for _, sx in ipairs({ -1, 1 }) do
+					dev({ Name = "LaserPost", Size = Vector3.new(0.8, 6, 0.8), CFrame = plot.cf * CFrame.new(sx * C.laserHalf, 4, C.laserZ), Color = Color3.fromRGB(50, 52, 60), Material = Enum.Material.Metal })
+				end
+				for _, y in ipairs({ 2, 3.6, 5.2 }) do
+					dev({ Name = "LaserBeam", Size = Vector3.new(C.laserHalf * 2, 0.18, 0.18), CFrame = plot.cf * CFrame.new(0, y, C.laserZ), Color = Color3.fromRGB(255, 30, 30), Material = Enum.Material.Neon, Transparency = 0.25 })
+				end
+			elseif key == "guard" then
+				local gx, gz = 12, -22
+				dev({ Name = "GuardLegs", Size = Vector3.new(1.8, 2, 1), CFrame = plot.cf * CFrame.new(gx, 2.2, gz), Color = Color3.fromRGB(40, 50, 90), Material = Enum.Material.SmoothPlastic })
+				dev({ Name = "GuardBody", Size = Vector3.new(2.4, 2.6, 1.4), CFrame = plot.cf * CFrame.new(gx, 4.5, gz), Color = Color3.fromRGB(60, 80, 160), Material = Enum.Material.SmoothPlastic })
+				ball({ Name = "GuardHead", Size = Vector3.new(1.6, 1.6, 1.6), CFrame = plot.cf * CFrame.new(gx, 6.5, gz), Color = Color3.fromRGB(240, 200, 160), Material = Enum.Material.SmoothPlastic, CanTouch = false, CanQuery = false }, folder)
+				dev({ Name = "GuardHelmet", Size = Vector3.new(1.9, 0.7, 1.9), CFrame = plot.cf * CFrame.new(gx, 7.4, gz), Color = Color3.fromRGB(190, 190, 205), Material = Enum.Material.Metal })
+				dev({ Name = "GuardSpear", Size = Vector3.new(0.3, 8, 0.3), CFrame = plot.cf * CFrame.new(gx + 1.9, 5, gz), Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood })
+			elseif key == "fence" then
+				for _, q in ipairs(SecurityMod.fencePosts(Config, level)) do
+					dev({ Name = "FencePost", Size = Vector3.new(0.6, 4, 0.6), CFrame = plot.cf * CFrame.new(q.x, 3, q.z), Color = Color3.fromRGB(70, 74, 88), Material = Enum.Material.Metal })
+					ball({ Name = "FenceSpark", Size = Vector3.new(1, 1, 1), CFrame = plot.cf * CFrame.new(q.x, 5.3, q.z), Color = Color3.fromRGB(90, 200, 255), Material = Enum.Material.Neon, CanTouch = false, CanQuery = false }, folder)
+				end
+			end
+		end
+	end
+	folder.Parent = plot.model
+	plot.security = folder
+	return folder
+end
+
+function Builder.clearSecurity(plot)
+	local f = plot and plot.security
+	if plot then
+		plot.security = nil
+	end
 	if f then
 		pcall(function()
 			f:Destroy()

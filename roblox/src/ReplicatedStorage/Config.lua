@@ -165,7 +165,7 @@ Config.START_COINS = 50
 Config.FIRST_EGG_SECONDS = 12 -- lot 9 : l'œuf de départ (gratuit) éclot en 12 s (cible : première éclosion entre 10 et 15 s)
 Config.EGG_PRICE = { 45, 99, 220, 26000, 7500000, 609975778, 42933105815, 75000000000, 0, 1800000000000 } -- lot 9 : 10 raretés recalibrées (tests/Economy.lua, tools/sim_economy.py) ; Exclusif (9) jamais en pièces ; lot 16 : Mythique et Ultra Rare réajustés (RYTHME_NOTES.md)
 -- Lot 8A (B.3) : la boutique vend les raretés 1 à SHOP_MAX_TIER ; Mythique et Cosmique ne s'achètent qu'au tapis du marché (rareté visible, prix x 0,6).
-Config.SHOP_MAX_TIER = 6 -- lot 9 : la boutique vend jusqu'au Mythique (sans lui, la maison stagnait entre 1 et 3 jours de jeu) ; Ultra Rare et au-delà : tapis seulement
+Config.SHOP_MAX_TIER = 10 -- mission Monde : plus AUCUN tapis, la boutique d'œufs vend toutes les raretés payables en pièces (prix 0 = jamais en pièces : Exclusif) ; avant : 6 -- lot 9 : la boutique vend jusqu'au Mythique (sans lui, la maison stagnait entre 1 et 3 jours de jeu) ; Ultra Rare et au-delà : tapis seulement
 Config.HATCH = { 18, 20, 30, 106.14, 450, 527, 560, 600, 600, 900 } -- secondes (lot 9 : recalibrées ; l'œuf de départ éclot en Config.FIRST_EGG_SECONDS ; lot 16 : Épique, Mythique, Ultra Rare)
 
 -- tier, emoji (UI), nom, revenu/s, couleur du modèle 3D, oreilles, extra
@@ -317,7 +317,7 @@ end
 Config.UPGRADES = {
 	{ key = "slots", name = "Emplacements", emoji = "🏠", max = 8, cost = function(l) return 500 * 6 ^ l end,
 		desc = function(l) return (4 + l) .. " → " .. (5 + l) .. " emplacements" end },
-	{ key = "tm", name = "Tapis puissant", emoji = "🏃", max = 15, cost = function(l) return 100 * 2.4 ^ l end,
+	{ key = "tm", name = "Entraînement renforcé", emoji = "🏃", max = 15, cost = function(l) return 100 * 2.4 ^ l end,
 		desc = function(l) return string.format("Entraînement x%.2f → x%.2f", 1 + 0.35 * l, 1 + 0.35 * (l + 1)) end },
 	{ key = "fing", name = "Doigts agiles", emoji = "🧤", max = 8, cost = function(l) return 200 * 3 ^ l end,
 		desc = function(l) return string.format("Vol en %.2fs → %.2fs", Config.stealTime(l), Config.stealTime(l + 1)) end },
@@ -677,7 +677,7 @@ function Config.questText(t, n)
 	elseif t == "earn" then
 		return "Gagner " .. Config.fmt(n) .. " pièces"
 	elseif t == "train" then
-		return "Courir " .. n .. "s sur le tapis"
+		return "Courir " .. n .. "s sur le terrain d'entraînement"
 	elseif t == "pvp" then
 		return "Voler " .. n .. " œuf(s) à d'autres joueurs"
 	elseif t == "discover" then
@@ -833,7 +833,7 @@ Config.Assets = {
 	decorFallbackParts = 240, -- Parts procédurales de repli de ce décor (modèle absent, refusé ou trop lourd)
 	hubShopBudgetParts = 240, -- lot modèles texturés : boutique d'œufs, présentoirs, panneaux, caisses et étals de la place : coût MESURÉ (209 Parts), budget séparé, contrôlé à la pose (HubShop.build)
 	groveBudgetParts = 800, -- lot modèles texturés : bosquets (grove_*, clairière, lisière) posés d'un bloc, coût MESURÉ, budget SÉPARÉ (DecorData pool « groves »)
-	decorOff = {}, -- { famille = true } désactive une famille de DecorData (ex. { conveyor_belt = true, hub_dome = true })
+	decorOff = { conveyor_belt = true }, -- mission Monde : plus aucun tapis (le carrousel d'œufs prend sa place) ; -- { famille = true } désactive une famille de DecorData (ex. { conveyor_belt = true, hub_dome = true })
 	reliefBudgetParts = 700, -- falaises, cascades, îlots Blender : budget séparé, posé après la carte
 	-- Arbres Blender (6 variantes) : hauteur cible de chacun (studs) ; variante choisie selon la zone (Placement.treeVariant), échelle ±15 %, rotation libre.
 	treeHeights = { tree_oak_a = 10, tree_oak_b = 10, tree_birch = 10, tree_pine = 11, tree_sakura = 10, tree_round = 8 },
@@ -1304,7 +1304,7 @@ end
 function Config.carouselDefault(coins)
 	local best = 1
 	for i, price in ipairs(Config.EGG_PRICE) do
-		if i <= Config.SHOP_MAX_TIER and Config.tierLive(i) and coins >= price then
+		if i <= Config.SHOP_MAX_TIER and price > 0 and Config.tierLive(i) and coins >= price then
 			best = i
 		end
 	end
@@ -1315,7 +1315,7 @@ end
 function Config.shopTiers()
 	local out = {}
 	for t = 1, math.min(Config.SHOP_MAX_TIER, Config.TIER_COUNT) do
-		if Config.tierLive(t) then
+		if Config.tierLive(t) and (Config.EGG_PRICE[t] or 0) > 0 then
 			out[#out + 1] = t
 		end
 	end
@@ -2028,7 +2028,8 @@ function Config.contactLines()
 end
 
 -- Mini-carte (coin droit) : activable par le bouton 🗺 ; `radius` studs du centre au bord, `size` pixels, `hz` mises à jour par seconde (faible : mobile).
-Config.MINIMAP = { enabled = true, radius = 260, size = 112, sizeSmall = 84, hz = 4, guardRange = 90, maxDots = 24 }
+Config.MINIMAP = { enabled = false, -- décision utilisateur : pas de minimap
+	 radius = 260, size = 112, sizeSmall = 84, hz = 4, guardRange = 90, maxDots = 24 }
 
 Config.HUD = {
 	debugStats = false, -- compteur FPS / ping / Parts affiché en haut (F3 l'affiche ou le masque en jeu)
@@ -2370,8 +2371,14 @@ Config.TERR = {
 Config.TERR_ORDER = { "wild", "gusNW", "gusSW", "mara", "zed" }
 Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +15 % vue et ouïe par vol réussi dans les 60 s, plafond +45 %, retour à la normale 30 s après le dernier vol
 
--- B.3 Tapis roulant central.
+-- Carrousel d'œufs (mission Monde, décision utilisateur : plus AUCUN tapis) : un anneau d'œufs de TOUTES les raretés tourne au centre de la place, à l'ancien
+-- emplacement du tapis. Chaque œuf est une OFFRE FIXE (jamais un tirage : le prix et la rareté sont affichés, la rotation est purement visuelle et le serveur ne lit
+-- jamais la position de l'œuf, seulement sa rareté et la distance au centre). Pièces : achat direct de la rareté choisie ; Exclusif (jamais en pièces) et achats
+-- en Robux : l'invite ouvre l'onglet des œufs de la boutique (produits garantis existants).
+Config.CAROUSEL = { x = 10, z = 0, ringR = 8, platformR = 12.5, degPerSec = 16, range = 24, eggY = 4.2 }
+-- B.3 Tapis roulant central (désactivé : voir Config.BELT.enabled)
 Config.BELT = {
+	enabled = false, -- mission Monde (décision utilisateur) : AUCUN tapis (central, doré, privé) ; le code reste inerte tant que ce drapeau est faux. Achats d'œufs rares : boutique d'œufs ; bienvenue : œuf donné directement
 	speed = 3, length = 60, maxEggs = 12, interval = 5, priceRatio = 0.6, buyCooldown = 3, legendaryDelay = 2, legendaryPerMinute = 1,
 	-- BESTIAIRE V2 : baisse des raretés de base ESSAYÉE puis annulée (casse les bandes de rythme des lots 9/16) : voir roblox/BESTIAIRE_V2_NOTES.md §3.
 	weights = { normal = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 }, golden = { 29.3205, 14.55, 31.5, 15.75, 6.5, 1.9, 0.469925, 0.009, 0, 0.000575 } }, -- lot 9 : doré = x2 à x2,5 du standard sur les raretés >= Rare (mesuré : +15 à +35 % de progression)
@@ -2469,12 +2476,12 @@ Config.BASE_WEIGHTS2 = { 1, 2, 4, 15, 50, 180, 700, 2500, 2500, 9000 } -- lot 9 
 Config.BASE_LEVELS2 = {
 	{ score = 0, name = "Enclos de bois", emoji = "🪵", model = "level1", size = 52, slots = 0, income = 0, lock = 0 },
 	{ score = 18, name = "Chalet du Couvoir", emoji = "🛖", model = "l2", size = 56, slots = 1, income = 0.05, lock = 20 },
-	{ score = 337, name = "Maison-Tour", emoji = "🏡", model = "l3", size = 58, slots = 1, income = 0.10, lock = 25, alarm = true },
+	{ score = 337, name = "Maison-Tour", emoji = "🏡", model = "l3", size = 58, slots = 1, income = 0.10, lock = 25 },
 	{ score = 1092, name = "Maison à l'auvent", emoji = "🏠", model = "l4", size = 60, slots = 2, income = 0.15, lock = 30 },
-	{ score = 1866, name = "Maison au garage", emoji = "🏘️", model = "l5", size = 64, slots = 2, income = 0.20, lock = 35, guardDog = true },
+	{ score = 1866, name = "Maison au garage", emoji = "🏘️", model = "l5", size = 64, slots = 2, income = 0.20, lock = 35 },
 	{ score = 4695, name = "Villa moderne", emoji = "🏢", model = "l6", size = 66, slots = 3, income = 0.30, lock = 40 },
 	{ score = 17754, name = "Grande villa", emoji = "🏰", model = "l7", size = 68, slots = 3, income = 0.40, lock = 50, needTier = 5 },
-	{ score = 64000, name = "Château doré", emoji = "👑", model = "l8", size = 72, slots = 4, income = 0.50, lock = 60, needTier = 6, shieldBonus = 10 },
+	{ score = 64000, name = "Château doré", emoji = "👑", model = "l8", size = 72, slots = 4, income = 0.50, lock = 60, needTier = 6 },
 }
 -- Montée de niveau de la maison (D.4) : durée totale 4,5 s, phases ① échafaudage 0,8 s ② poussière + onde 0,4 s ③ échange ancienne/nouvelle maison 1,5 s ④ fête 1,8 s.
 -- `hide` = profondeur (studs) où la nouvelle maison attend sous le sol ; `announceFrom` = niveau à partir duquel tout le serveur est prévenu.
@@ -2493,8 +2500,24 @@ function Config.upgradeBanner(level)
 	parts[#parts + 1] = "revenus +" .. math.floor((lv.income or 0) * 100 + 0.5) .. " %"
 	return "🏠 Niveau " .. level .. " : " .. lv.name .. " ! " .. table.concat(parts, ", ")
 end
--- Alarme d'intrusion (niveau 3), chien de garde (niveau 5, intrus ralenti x0,7 pendant 3 s à l'entrée), bouclier d'œuf du niveau 8 (+10 s).
-Config.INTRUDER = { alarmCooldown = 12, dogMul = 0.7, dogSeconds = 3, dogCooldown = 20, margin = 1 }
+-- Sécurité de la base (mission Monde) : AUCUNE sécurité n'est intégrée aux maisons (ni alarme, ni chien, ni bonus de bouclier de niveau). Cinq modules OPTIONNELS
+-- s'achètent en PIÈCES (jamais en Robux) sur les postes du devant de la base ; règles pures dans Security.lua. `level` = niveau de maison minimal, `cooldown` = secondes
+-- entre deux déclenchements (par visiteur, sauf l'alarme : par hôte). Prix indicatifs, à régler après un playtest (aucune simulation d'économie dessus).
+Config.SECURITY = {
+	modules = {
+		alarm = { name = "Alarme", emoji = "🔔", cost = 1500, level = 1, cooldown = 12, desc = "Te prévient (sans nom) quand un visiteur entre dans ta base." },
+		camera = { name = "Caméra", emoji = "📹", cost = 25000, level = 2, cooldown = 15, desc = "Te prévient avec le nom du visiteur et garde un journal des 5 derniers." },
+		laser = { name = "Lasers", emoji = "🔴", cost = 400000, level = 3, cooldown = 15, mul = 0.5, seconds = 2.5, desc = "Un visiteur qui franchit le faisceau est ralenti de moitié 2,5 s." },
+		guard = { name = "Garde", emoji = "💂", cost = 8000000, level = 4, cooldown = 25, after = 2, desc = "Reconduit un visiteur hors de ta base après 2 s (jamais un ami)." },
+		fence = { name = "Clôture électrique", emoji = "⚡", cost = 60000000, level = 5, cooldown = 10, mul = 0.35, seconds = 1.2, push = 38, desc = "Décharge et repousse un visiteur qui passe la clôture." },
+	},
+	postZ = -12, postStep = 8, -- postes d'achat : alignés sur z local -12, un tous les 8 studs, centrés sur x = 0
+	fenceSpacing = 8, fenceGap = 9, fenceMaxPosts = 60, -- poteaux de la clôture : espacement, demi-ouverture de la porte, plafond de Parts
+	laserZ = -24.5, laserHalf = 12, -- faisceaux : devant la base (z local), demi-largeur
+	ravenUnaffected = true, -- le corbeau chipeur n'est PAS concerné : aucune protection payante (lot 7b), seulement des alertes
+}
+-- Visiteur ralenti par un module : multiplicateur posé par `Security` (x0,5 lasers, x0,35 clôture) ; le chien intégré (x0,7) n'existe plus.
+Config.INTRUDER = { margin = 1 }
 -- Texte du cadenas d'un emplacement non débloqué : le prochain affiche son coût (amélioration en pièces, niveau de maison ou pass).
 function Config.slotHint(idx, capacity, upSlots, level, hasPassExtra)
 	if idx ~= capacity + 1 then
@@ -2566,7 +2589,7 @@ Config.HEN = {
 -- Textes du HUD (onboarding et chapitres) : tous < 110 octets.
 Config.ONBOARD2 = {
 	"🥚 Touche ton œuf pour le faire éclore",
-	"🛤️ Prends l'œuf de bienvenue sur le tapis",
+	"🎁 Ton œuf de bienvenue est dans ta base",
 	"🏠 Pose-le dans ta base",
 	"🧺 Chipe un œuf dans l'enclos sauvage",
 }
@@ -2883,13 +2906,13 @@ do
 	S.EggDivine = P(3736452072, 6999, "eggs", { eggTier = 10, guaranteed = true })
 	S.LuckPotionMini = P(3736703579, 29, "luck")
 	S.LuckPotion = P(3734229337, 99, "luck")
-	S.GoldenBelt = P(3736121227, 99, "luck")
+	S.GoldenBelt = P(3736121227, 99, "luck", { retired = true }) -- plus de tapis : retiré de la vente
 	S.ServerLuck = P(3736121217, 129, "luck")
 	S.DoubleLuck = P(3736703673, 149, "luck")
 	S.Lucky = G(2093447290, 149, "luck")
 	S.Fast = G(2097173053, 149, "luck")
 	S.Speed = G(2092253306, 149, "luck")
-	S.PrivateBelt = G(2098265697, 299, "luck")
+	S.PrivateBelt = G(2098265697, 299, "luck", { retired = true }) -- plus de tapis : retiré de la vente
 	S.Lucky2 = G(2102045961, 349, "luck")
 	S.CoinPackS = P(3736703557, 19, "coins")
 	S.CoinPack = P(3734229339, 99, "coins")
@@ -2920,7 +2943,7 @@ do
 		local bag = e.kind == "pass" and Config.PASSES or Config.PRODUCTS
 		local def = bag[key] or { name = key, emoji = "🛒", desc = "" }
 		bag[key] = def
-		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed" }) do
+		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed", "retired" }) do
 			def[f] = e[f]
 		end
 	end

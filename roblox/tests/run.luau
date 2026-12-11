@@ -2303,8 +2303,8 @@ do
 	check("Richesse : valeurs invalides sans erreur", Config.wealthTier(-5) == 1 and Config.wealthTier(0 / 0) == 1 and Config.wealthTier(nil) == 1 and Config.wealthTier("x") == 1)
 	check("Richesse : seuils croissants, alignés sur les prix des œufs", Config.WEALTH[2].min == Config.EGG_PRICE[3] and Config.WEALTH[3].min == Config.EGG_PRICE[4] and Config.WEALTH[4].min == Config.EGG_PRICE[5])
 	-- carrousel
-	check("Carrousel : œuf présélectionné = le plus rare payable (au moins Commun)", Config.carouselDefault(0) == 1 and Config.carouselDefault(Config.EGG_PRICE[1] - 1) == 1 and Config.carouselDefault(Config.EGG_PRICE[3]) == 3 and Config.carouselDefault(Config.EGG_PRICE[4] + 1) == 4 and Config.carouselDefault(1e15) == Config.SHOP_MAX_TIER) -- lot 9 : Peu commun (2) sans espèce, jamais présélectionné -- lot 8A : la boutique s'arrête au Légendaire
-	check("Carrousel : défilement circulaire dans les deux sens", Config.carouselStep(1, 1) == 2 and Config.carouselStep(6, 1, 6) == 1 and Config.carouselStep(1, -1, 6) == 6 and Config.carouselStep(3, -1) == 2 and Config.carouselStep(2, 0) == 3 and Config.shopStep(1, 1) == 3 and Config.shopStep(1, -1) == Config.SHOP_MAX_TIER and Config.shopStep(Config.SHOP_MAX_TIER, 1) == 1)
+	check("Carrousel : œuf présélectionné = le plus rare payable (au moins Commun)", Config.carouselDefault(0) == 1 and Config.carouselDefault(Config.EGG_PRICE[1] - 1) == 1 and Config.carouselDefault(Config.EGG_PRICE[3]) == 3 and Config.carouselDefault(Config.EGG_PRICE[4] + 1) == 4 and Config.carouselDefault(1e15) == Config.shopTiers()[#Config.shopTiers()]) -- lot 9 : Peu commun (2) sans espèce, jamais présélectionné -- lot 8A : la boutique s'arrête au Légendaire
+	check("Carrousel : défilement circulaire dans les deux sens", Config.carouselStep(1, 1) == 2 and Config.carouselStep(6, 1, 6) == 1 and Config.carouselStep(1, -1, 6) == 6 and Config.carouselStep(3, -1) == 2 and Config.carouselStep(2, 0) == 3 and Config.shopStep(1, 1) == 3 and Config.shopStep(1, -1) == Config.shopTiers()[#Config.shopTiers()] and Config.shopStep(Config.shopTiers()[#Config.shopTiers()], 1) == 1)
 	check("Carrousel : 6 ppas dans un sens ramènent à la case de départ", (function()
 		local sel = 4
 		for _ = 1, #Config.TIERS do
@@ -4645,7 +4645,18 @@ do
 				local ep = entryP.Parent.Position
 				rawget(rt, "__props").Position = RT.vec(ep.X, 3, ep.Z)
 				RT.fire(RT.services.ProximityPromptService, "PromptTriggered", entryP, p)
+				do -- le runtime factice ne recopie pas CFrame dans Position : comme le moteur, on le fait après la téléportation du serveur
+					local c = rawget(rt, "__props").CFrame.Position
+					rawget(rt, "__props").Position = RT.vec(c.X, c.Y, c.Z)
+				end
 				RT.step(1)
+				for obj in pairs(RT.tags["HallArena"] or {}) do -- mission vol/gardiens : la porte du donjon mène au salon ; la Porte de l'Arène lance les salles à pièges
+					local hp = obj.Parent.Position
+					rawget(rt, "__props").Position = RT.vec(hp.X, hp.Y + 3, hp.Z)
+					rawget(rt, "__props").CFrame = RT.cf(hp.X, hp.Y + 3, hp.Z)
+					RT.fire(RT.services.ProximityPromptService, "PromptTriggered", obj, p)
+					RT.step(1)
+				end
 				return rt
 			end
 			local sp = Cs.spikes(Cs.room(1))[1]
@@ -4680,7 +4691,7 @@ do
 			RT.step(2)
 			local rt = enterCastle(q)
 			local died = dieOnSpikes(q, rt)
-			check("Relance : après une défaite au château, l'offre est ouverte (attribut ReviveUntil)", died)
+			check("Relance : après une défaite au château, l'offre est ouverte (attribut ReviveUntil)" .. (#RT.errors == 0 and "" or (" : " .. tostring(RT.errors[1]))), died)
 			local backAtStart = rt.CFrame.Position
 			local deathsOk = q:GetAttribute("Hp") == Config.GUARD.maxHp -- retour gratuit : pv rétablis
 			local r = receipt({ PlayerId = 5801, PurchaseId = "RV-1", ProductId = 8803 }, 1)
@@ -6841,6 +6852,8 @@ do
 		rawget(root, "__props").Position = RT.vec(0, 3, 0)
 		root.Parent = char
 		rawget(plr, "__props").Character = char
+		local savedMM = Config.MINIMAP.enabled
+		Config.MINIMAP.enabled = true -- mission Monde : la minimap est désactivée en production (décision utilisateur) ; ce test couvre son code
 		local objs = UI.start(Config, MM, plr, gui, function()
 			return { story = { ch = 0 } }
 		end, RT.services.UserInputService, RT.services.RunService)
@@ -6855,6 +6868,8 @@ do
 			end
 		end
 		check("Mini-carte : l'interface démarre, " .. visible .. " pastilles visibles au Grand Nid, " .. atStart .. " objets créés au départ (<= 60) et AUCUN de plus pendant 10 s de jeu" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), objs ~= nil and visible >= 4 and atStart <= 60 and created == atStart and #RT.errors == 0)
+		Config.MINIMAP.enabled = savedMM
+		check("Mini-carte : désactivée en production (décision utilisateur : pas de minimap)", Config.MINIMAP.enabled == false)
 	end
 end
 
@@ -7150,7 +7165,7 @@ do
 		act("battleAct", "skill")
 		check("Arène serveur : après la fin, plus aucune action n'est acceptée (aucun second paiement)", (p:GetAttribute("Coins") or 0) - coinsBefore < 5000 and #battleEvents("end") == 1)
 		if won then
-			check("Arène serveur : première victoire de l'étage 1 = pièces versées une seule fois (+" .. tostring(ends[1].rewards.coins) .. ")", ends[1].rewards.first == true and ends[1].rewards.coins >= 600 and ends[1].best == 1)
+			check("Arène serveur : première victoire de l'étage 1 = récompense offerte une seule fois (3 cartes à choisir : rewards.pick)", ends[1].rewards.first == true and ends[1].rewards.pick == true and ends[1].best == 1) -- lot 12 B : plus de pièces directes, le client reçoit { k = "pick" }
 			-- répétition : récompense limitée par jour
 			local repeats = 0
 			for n = 1, Config.TOWER.dailyRepeats + 2 do
@@ -7163,7 +7178,7 @@ do
 						g = g + 1
 					end
 					local e = battleEvents("end")[before + 1]
-					if e and e.win and e.rewards.coins then
+					if e and e.win and e.rewards.pick then
 						repeats = repeats + 1
 					end
 				end
@@ -7582,6 +7597,7 @@ do
 	local RT = newRuntime({ fs = fs, luau = luau, placeId = Config.Game.Places.game, hook = loopGuard })
 	if RT then
 		local main = RT.buildTree("roblox/src", false)
+		RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).BELT.enabled = true -- mission Monde : ces tests couvrent l'ancien code des tapis (inerte en production : BELT.enabled = false)
 		RT.task.spawn(function()
 			RT.runScript(main)
 		end)
@@ -8080,6 +8096,7 @@ do
 	if RT then
 		local checkv = check
 		local main = RT.buildTree("roblox/src", false)
+		RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).BELT.enabled = true -- mission Monde : ces tests couvrent l'ancien code des tapis (inerte en production : BELT.enabled = false)
 		RT.task.spawn(function()
 			RT.runScript(main)
 		end)
@@ -8455,7 +8472,7 @@ do
 				local sm = #RT.fired
 				trigger(z, nestPr)
 				local took = carryOf(z) == 1 and notified(z, "a senti le nid se vider", sm)
-				for _ = 1, 40 do -- reste au nid (sans fuir) pendant 4 s
+				for _ = 1, 100 do -- reste au nid (sans fuir) pendant 10 s (mission vol/gardiens : alarme, interception, invulnérabilité puis coup)
 					standAt(z, pos.X, pos.Z)
 					RT.step(0.1)
 				end
@@ -8675,7 +8692,7 @@ do
 	check("Plancher : le niveau affiché vaut max(niveau calculé, plancher), jamais en baisse ; plancher invalide ignoré", Config.baseLevel(0, dexC, 8) == 8 and Config.baseLevel(99999, dexC, 3) == 6 and Config.baseLevel(0, nil, 0 / 0) == 1 and Config.baseLevel(0, nil, 99) == 8)
 	check("Revenu de niveau : multiplicateur 1 + bonus (niveau 1 x1, niveau 5 x1,20, niveau 8 x1,50) appliqué par Rules.levelMul", math.abs(Rules.levelMul(1) - 1) < 1e-9 and math.abs(Rules.levelMul(5) - 1.2) < 1e-9 and math.abs(Rules.levelMul(8) - 1.5) < 1e-9)
 	check("Porte de base par niveau : 15 s (niveau 1, défaut), 20, 25, 30, 35, 40, 50, 60 s au niveau 8", Config.lockSeconds(1) == 15 and Config.lockSeconds(2) == 20 and Config.lockSeconds(3) == 25 and Config.lockSeconds(4) == 30 and Config.lockSeconds(5) == 35 and Config.lockSeconds(6) == 40 and Config.lockSeconds(7) == 50 and Config.lockSeconds(8) == 60)
-	check("Effets de niveau : alarme dès le niveau 3, chien de garde (x0,7 pendant 3 s) dès le niveau 5, bouclier +10 s au niveau 8 seulement", Config.BASE_LEVELS2[3].alarm and not Config.BASE_LEVELS2[2].alarm and Config.BASE_LEVELS2[5].guardDog and not Config.BASE_LEVELS2[4].guardDog and Config.BASE_LEVELS2[8].shieldBonus == 10 and Config.INTRUDER.dogMul == 0.7 and Config.INTRUDER.dogSeconds == 3)
+	check("Effets de niveau : AUCUNE sécurité intégrée (ni alarme, ni chien de garde, ni bonus de bouclier) : tout passe par les modules achetés (Config.SECURITY)", Config.BASE_LEVELS2[3].alarm == nil and Config.BASE_LEVELS2[5].guardDog == nil and Config.BASE_LEVELS2[8].shieldBonus == nil and Config.INTRUDER.dogMul == nil and Config.SECURITY.modules.alarm ~= nil)
 	check("Cadenas : le prochain emplacement affiche son coût en pièces, puis le niveau de maison, puis le pass ; les autres un simple cadenas", Config.slotHint(6, 5, 1, 1, false):find("🪙", 1, true) ~= nil and Config.slotHint(7, 5, 1, 1, false) == "🔒" and Config.slotHint(13, 12, 8, 1, false) == "🔒 Maison niv. 2" and Config.slotHint(17, 16, 8, 8, false) == "🔒 Pass +4" and Config.slotHint(17, 16, 8, 8, true) == "🔒")
 	local okExt = true
 	for level = 1, 8 do
@@ -9883,6 +9900,7 @@ do
 			return 1700000000 + math.floor(RT.now)
 		end
 		local main = RT.buildTree("roblox/src", false)
+		RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).BELT.enabled = true -- mission Monde : ces tests couvrent l'ancien code des tapis (inerte en production : BELT.enabled = false)
 		local cfg = RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config"))
 		RT.task.spawn(function()
 			RT.runScript(main)
@@ -10871,7 +10889,7 @@ end)()
 	check("Lot 9 : aucun tirage d'amélioration depuis un œuf Ultra Rare (10 000 tirages à 70 points : " .. upHigh .. ") ; UPGRADE.maxEggTier = 6 ; parts supérieures nulles pour r >= 7", upHigh == 0 and Config.UPGRADE.maxEggTier == 6 and Rules.tierWeights(7, 70)[3] == 0 and Rules.tierWeights(9, 70)[3] == 0 and Rules.tierWeights(6, 70)[3] == 70)
 	check("Lot 9 : contenu affiché (A.3) = ce qui est appliqué : « Épique : 95% Épique, 5% Légendaire », Ultra Rare 100 %, bonus du joueur repris", Config.eggContentText(4, 5) == "Épique : 95% Épique, 5% Légendaire" and Config.eggContentText(7, 50) == "Ultra Rare : 100% Ultra Rare" and Config.eggContentText(4, 30) == "Épique : 70% Épique, 30% Légendaire" and Config.eggContentText(1, 5) == "Commun : 95% Commun, 5% Rare")
 	check("Lot 9 (décision de rythme) : pas d'amélioration vers une rareté jamais découverte (le premier pet d'une rareté sort d'un œuf de cette rareté) ; sans dex : inchangé", Config.effectiveUp(4, 50, 4) == 0 and Config.effectiveUp(4, 50, 5) == 50 and Config.effectiveUp(4, 50, nil) == 50 and Config.effectiveUp(1, 5, 1) == 0 and Config.effectiveUp(1, 5, 3) == 5)
-	check("Lot 9 : un œuf d'une rareté sans espèce donne la rareté publiée inférieure (jamais plus) ; boutique : raretés publiées <= SHOP_MAX_TIER", Config.liveEggTier(2) == 1 and Config.liveEggTier(10) == 7 and Config.nextLiveTier(1) == 3 and Config.PETS[Rules.rollPet(2, 0, false, rnd, false).p].tier == 1 and #Config.shopTiers() == 5)
+	check("Lot 9 : un œuf d'une rareté sans espèce donne la rareté publiée inférieure (jamais plus) ; boutique : raretés publiées <= SHOP_MAX_TIER", Config.liveEggTier(2) == 1 and Config.liveEggTier(10) == 7 and Config.nextLiveTier(1) == 3 and Config.PETS[Rules.rollPet(2, 0, false, rnd, false).p].tier == 1 and #Config.shopTiers() >= 5 and Config.shopTiers()[#Config.shopTiers()] <= Config.SHOP_MAX_TIER)
 end)()
 
 ;(function()
@@ -11722,7 +11740,7 @@ end)()
 		opts.hook = opts.hook or loopGuard
 		return newRuntime(opts)
 	end }
-	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1", "lot18", "volgardes" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
+	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1", "lot18", "volgardes", "securite" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()
