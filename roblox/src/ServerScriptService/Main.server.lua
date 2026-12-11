@@ -2002,6 +2002,7 @@ local function guardsStep(dt)
 	end
 	local AI, IC = Lot7.GuardAI, Config.INTERCEPT
 	local nowc = os.clock()
+	if #pendingCharges > 0 then Builder.dbg = Builder.dbg or {}; table.insert(Builder.dbg, "pending " .. #pendingCharges .. " " .. tostring(pendingCharges[1].at - nowc)) end
 	for i = #pendingCharges, 1, -1 do -- alarmes de nid échues (lot 8A) : le gardien du territoire le plus proche du voleur le charge
 		local pc = pendingCharges[i]
 		if nowc >= pc.at then
@@ -2018,7 +2019,7 @@ local function guardsStep(dt)
 						end
 					end
 				end
-				print("DBGCH fire", tostring(best and best.terr), tostring(best and safeSpot(ps, proot, best)), tostring(bd))
+				Builder.dbg = Builder.dbg or {}; table.insert(Builder.dbg, "fire " .. tostring(best and best.terr) .. " safe=" .. tostring(best and safeSpot(ps, proot, best)) .. " d=" .. tostring(bd))
 				if best and not safeSpot(ps, proot, best) then -- déjà à l'abri (place, base) : aucune charge
 					best.st = Guard.charge(best.st)
 					best.target, best.charge, best.wps = pc.player, pc.player, nil
@@ -2116,7 +2117,7 @@ local function guardsStep(dt)
 			if mark then
 				mark.Text = MARKS[state] or ""
 			end
-			if g.charge then print("DBGCH state", prev, state, tostring(percept.sees), tostring(percept.dist)) end
+			if g.charge then Builder.dbg = Builder.dbg or {}; table.insert(Builder.dbg, "state " .. tostring(prev) .. ">" .. tostring(state) .. " sees=" .. tostring(percept.sees) .. " d=" .. tostring(percept.dist)) end
 			if state ~= "chase" then
 				g.charge = nil -- l'alarme du nid s'arrête avec la poursuite
 			end
@@ -2212,7 +2213,7 @@ local function guardsStep(dt)
 				end
 				local flat = troot and Vector3.new(troot.Position.X - g.pos.X, 0, troot.Position.Z - g.pos.Z) or nil
 				if state == "chase" and ts and flat and flat.Magnitude < GC.attackRange and g.cd <= 0 and not safeSpot(ts, troot, g) then -- jamais de coup dans la zone sûre (A.5, comme la simulation)
-					print("DBGCH hit try", tostring(g.charge), tostring(ts.iframes))
+					Builder.dbg = Builder.dbg or {}; table.insert(Builder.dbg, "hit " .. tostring(g.charge) .. " if=" .. tostring(ts.iframes))
 					if hitPlayer(ts, g) then
 						g.cd = GC.attackCd
 					end
