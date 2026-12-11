@@ -722,11 +722,11 @@ function BattleLayout.pillChips(pills, shown, Battle)
 	local chips = {}
 	if show >= n then
 		for i = 1, n do
-			chips[i] = { text = list[i].text, bg = list[i].bg, fg = list[i].fg, detail = BattleLayout.pillDetail(list[i], Battle), merged = false }
+			chips[i] = { text = list[i].text, bg = list[i].bg, fg = list[i].fg, detail = BattleLayout.pillDetail(list[i], Battle), merged = false, iconKey = list[i].iconKey, num = list[i].num }
 		end
 	elseif show >= 1 then
 		for i = 1, show - 1 do
-			chips[i] = { text = list[i].text, bg = list[i].bg, fg = list[i].fg, detail = BattleLayout.pillDetail(list[i], Battle), merged = false }
+			chips[i] = { text = list[i].text, bg = list[i].bg, fg = list[i].fg, detail = BattleLayout.pillDetail(list[i], Battle), merged = false, iconKey = list[i].iconKey, num = list[i].num }
 		end
 		local details = {}
 		for i = show, n do

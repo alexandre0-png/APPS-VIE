@@ -1157,7 +1157,13 @@ function Builder.exportGroup(assets, group, folderName, maxParts)
 		end
 		table.sort(keys)
 		for _, key in ipairs(keys) do
-			local clone = assets.cloneModel and assets.cloneModel(group, key)
+			local okC, clone = pcall(function()
+				return assets.cloneModel and assets.cloneModel(group, key)
+			end)
+			if not okC then
+				clone = nil
+				refused = refused + 1
+			end
 			if clone then
 				local ok = clone:IsA("Model") and Builder.lightPetCopy(clone, maxParts)
 				if ok then

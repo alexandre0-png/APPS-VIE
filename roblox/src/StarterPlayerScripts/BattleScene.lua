@@ -262,7 +262,27 @@ function BattleScene.create(o)
 					p.data = c
 					p.btn.Visible = c ~= nil and not S.dimmed
 					if c then
-						p.btn.Text = c.text
+						-- lot 19 : icône PNG de l'état (ui_statut_*) + chiffre seul ; sans PNG (ou pastille « +N ») : texte d'origine avec emoji
+						local url = nil
+						if not c.merged and c.iconKey and type(o.iconUrl) == "function" then
+							local okU, u2 = pcall(o.iconUrl, c.iconKey)
+							url = okU and u2 or nil
+						end
+						if url and p.img == nil then
+							pcall(function()
+								p.img = make("ImageLabel", { Name = "PillIcon", BackgroundTransparency = 1, Size = UDim2.fromOffset(16, 16), Position = UDim2.new(0, 4, 0.5, -8), ZIndex = p.btn.ZIndex + 1 }, p.btn)
+							end)
+						end
+						if url and p.img then
+							p.img.Image = url
+							p.img.Visible = true
+							p.btn.Text = "     " .. tostring(c.num or "")
+						else
+							if p.img then
+								p.img.Visible = false
+							end
+							p.btn.Text = c.text
+						end
 						p.btn.BackgroundColor3 = rgb(c.bg)
 						p.btn.TextColor3 = rgb(c.fg)
 						place(p.btn, lay[side].rects[i])
@@ -367,6 +387,9 @@ function BattleScene.create(o)
 						pz.model:PivotTo(pz.base)
 					end)
 				end
+			end
+			if S.placeMob then
+				S.placeMob()
 			end
 		end
 
@@ -506,6 +529,12 @@ function BattleScene.create(o)
 			return { model = model, body = body, base = base, lift = lift, count = S.used - before, busy = 0, color = col, source = "procedural" }
 		end
 		local function destroyPuppet(pz)
+			if pz and pz.anim then
+				pcall(function()
+					pz.anim:Destroy()
+				end)
+				pz.anim = nil
+			end
 			if pz and pz.model then
 				pcall(function()
 					pz.model:Destroy()
@@ -520,6 +549,7 @@ function BattleScene.create(o)
 			destroyPuppet(old) -- l'ancienne créature part AVANT la construction (jamais trois créatures en même temps : budget libéré pour un modèle)
 			local newp = buildPuppet(side, u)
 			S.puppets[side] = newp
+			S.attachAnim(newp, u)
 			if animateIn then
 				newp.busy = newp.busy + 1
 				animate(0.3, function(a)
@@ -534,6 +564,129 @@ function BattleScene.create(o)
 		end
 		S.build = buildPuppet
 
+		---------------------------------------------------------------- lot 19 : animations de combat (PetAnim, courbes Blender par famille) et figure du mob de la Tour
+		-- Module PetAnim (o.PetAnim pour les tests, sinon ReplicatedStorage.Shared.PetAnim) ; false si absent : les créatures gardent l'élan/recul d'origine.
+		function S.animMod()
+			if S.PA == nil then
+				local ok, m = pcall(function()
+					if o.PetAnim ~= nil then
+						return o.PetAnim
+					end
+					local sh = game:GetService("ReplicatedStorage"):FindFirstChild("Shared")
+					local mod = sh and sh:FindFirstChild("PetAnim")
+					return mod and require(mod) or nil
+				end)
+				S.PA = (ok and type(m) == "table" and type(m.new) == "function") and m or false
+			end
+			return S.PA or nil
+		end
+		-- Animateur d'une créature : mode cframe piloté à la main (une seule boucle pour les deux côtés), racine = corps (jamais déplacée par PetAnim : élan et
+		-- recul restent des PivotTo du modèle entier), famille d'après Config.BESTIARY.MODEL_V2 (repli quad), échelle = hauteur de la créature.
+		function S.attachAnim(pz, u)
+			local PA = S.animMod()
+			if not (PA and pz and pz.model and pz.body) then
+				return
+			end
+			local ok, a = pcall(function()
+				local species = nil
+				local B = Config.BESTIARY
+				if type(B) == "table" and type(B.MODEL_V2) == "table" and u then
+					species = B.MODEL_V2[u.p]
+				end
+				local h = 3
+				pcall(function()
+					h = pz.model:GetExtentsSize().Y
+				end)
+				local anim = PA.new(pz.model, { mode = "cframe", manual = true, root = pz.body, species = species, scale = h })
+				return anim
+			end)
+			if ok and a then
+				pz.anim = a
+				pz.family = a.family or "quad"
+			end
+		end
+		function S.playAnim(pz, state, variant)
+			if not (pz and pz.anim) then
+				return false
+			end
+			local ok, res = pcall(function()
+				pz.anim:SetSpeed(S.speed)
+				return pz.anim:Play(state, variant)
+			end)
+			if ok and res ~= false then
+				pz.animDirty = true
+				return true
+			end
+			return false
+		end
+		-- Figure du mob de la Tour (BattleLayout.mobFor) : copie de ReplicatedStorage.MobModels (ou o.mobModels), comptée dans le plafond, à la hauteur
+		-- Config.LOT19.mobHeight, posée derrière le socle adverse (BattleLayout.mobSpot). Absente ou trop lourde : aucune figure (repli d'origine).
+		function S.spawnMob()
+			if S.mob or type(L.mobFor) ~= "function" then
+				return
+			end
+			local key = L.mobFor(Config, st0)
+			if key == nil then
+				return
+			end
+			local made = nil
+			pcall(function()
+				local folder = o.mobModels
+				if folder == nil then
+					folder = game:GetService("ReplicatedStorage"):FindFirstChild("MobModels")
+				end
+				local tpl = folder and folder:FindFirstChild(key)
+				if tpl == nil then
+					return
+				end
+				local n = #tpl:GetDescendants() + 1
+				if not L.modelFits(n, S.used, cap) then
+					return
+				end
+				local m = tpl:Clone()
+				made = m
+				local L19 = Config.LOT19 or {}
+				local hs = type(L19.mobHeight) == "table" and L19.mobHeight or {}
+				local h = hs[key] or hs.default or 4.2
+				local f = L.modelScale(m:GetExtentsSize().Y, h)
+				if f == nil then
+					return
+				end
+				m:ScaleTo(m:GetScale() * f)
+				for _, d in ipairs(m:GetDescendants()) do
+					if d:IsA("BasePart") then
+						d.Anchored, d.CanCollide = true, false
+					end
+				end
+				m.Name = "TowerMob"
+				m:SetAttribute("Mob", key)
+				m.Parent = vp
+				S.used = S.used + n
+				if S.used > S.peak then
+					S.peak = S.used
+				end
+				S.mob = { model = m, count = n, h = h, key = key }
+				made = nil
+				S.placeMob()
+			end)
+			if made ~= nil then
+				pcall(function()
+					made:Destroy()
+				end)
+			end
+		end
+		function S.placeMob()
+			local mb = S.mob
+			local sp = mb and type(L.mobSpot) == "function" and L.mobSpot(S.sc) or nil
+			if not sp then
+				return
+			end
+			pcall(function()
+				local y = mb.h / 2 + 0.05
+				mb.model:PivotTo(CFrame.lookAt(Vector3.new(sp.x, y, sp.z), Vector3.new(sp.lookX, y, sp.lookZ)))
+			end)
+		end
+
 		relayout()
 		S.relayout = relayout
 		for side = 1, 2 do
@@ -545,6 +698,7 @@ function BattleScene.create(o)
 				S.cur[side] = tostring(u.p) .. ":" .. tostring(sd.active)
 			end
 		end
+		S.spawnMob() -- après les créatures : elles passent avant la figure dans le plafond d'instances
 	end)
 	if not okBuild then
 		S.alive = false
@@ -655,7 +809,12 @@ function BattleScene.create(o)
 	end
 
 	function scene.setContext(text)
-		S.foeCard.ctx.Text = tostring(text or "")
+		local t = tostring(text or "")
+		local names = Config.LOT19 and Config.LOT19.mobNames
+		if S.mob and type(names) == "table" and names[S.mob.key] and t ~= "" then
+			t = t .. " · " .. names[S.mob.key]
+		end
+		S.foeCard.ctx.Text = t
 	end
 	function scene.setStatus(text)
 		S.status.Text = tostring(text or "")
@@ -988,6 +1147,17 @@ function BattleScene.create(o)
 				for _, b in pairs(S.btn) do
 					b.AutoButtonColor = false
 				end
+				-- lot 19 : fin du combat, la créature encore debout fait sa joie (Happy), après les coups du tour
+				task.delay(delay, function()
+					for side = 1, 2 do
+						local pz = S.puppets[side]
+						local sd = view.sides[side]
+						local u = sd and sd.units and sd.units[sd.active]
+						if S.alive and pz and not pz.fainted and u and (u.hp == nil or u.hp > 0) and S.playAnim(pz, "Happy") then
+							pz.animLive = true
+						end
+					end
+				end)
 			end
 		end)
 	end
@@ -1033,15 +1203,18 @@ function BattleScene.create(o)
 		end)
 	end
 
-	local function lunge(side)
+	-- Élan : avancée et saut propres à la famille (BattleLayout.familyMotion) ; le spécial joue Attack2, l'attaque normale Attack1 (membres : PetAnim).
+	local function lunge(side, special)
 		local pz = S.puppets[side]
 		if not (pz and pz.model) then
 			return
 		end
 		pz.busy = pz.busy + 1
+		local mo = (type(L.familyMotion) == "function" and L.familyMotion(pz.family)) or { reach = 3.2, hop = 0.6 }
+		S.playAnim(pz, special and "Attack2" or "Attack1")
 		animate(0.32, function(a)
 			if pz.model and pz.model.Parent then
-				pz.model:PivotTo(pz.base * CFrame.new(0, 0.6 * math.sin(math.pi * a), -3.2 * math.sin(math.pi * a)))
+				pz.model:PivotTo(pz.base * CFrame.new(0, mo.hop * math.sin(math.pi * a), -mo.reach * math.sin(math.pi * a)))
 			end
 			if a >= 1 then
 				pz.busy = math.max(0, pz.busy - 1)
@@ -1057,9 +1230,11 @@ function BattleScene.create(o)
 		pcall(function()
 			pz.body.Color = Color3.fromRGB(255, 255, 255)
 		end)
+		local mo = (type(L.familyMotion) == "function" and L.familyMotion(pz.family)) or { recoil = 0.4, shake = 28 }
+		S.playAnim(pz, "Hurt")
 		animate(0.3, function(a)
 			if pz.model and pz.model.Parent then
-				pz.model:PivotTo(pz.base * CFrame.new(math.sin(a * 28) * 0.4 * (1 - a), 0, 0))
+				pz.model:PivotTo(pz.base * CFrame.new(math.sin(a * mo.shake) * mo.recoil * (1 - a), 0, 0))
 			end
 			if a >= 0.35 then
 				pcall(function()
@@ -1117,7 +1292,7 @@ function BattleScene.create(o)
 					end
 					pcall(function()
 						if cue.anim == "attack" then
-							lunge(cue.actor)
+							lunge(cue.actor, cue.special)
 							if cue.message then
 								popup(cue.target, cue.message.icon .. " " .. cue.message.text, cue.message.rgb, 18, 26, 54)
 							end
@@ -1129,6 +1304,12 @@ function BattleScene.create(o)
 									end
 								end
 							end)
+						elseif cue.anim == "ko" then -- lot 19 : la créature K.O. s'effondre (Faint tient la pose jusqu'au remplacement)
+							local pz = S.puppets[cue.actor]
+							if pz and S.playAnim(pz, "Faint") then
+								pz.fainted = true
+								pz.animLive = true
+							end
 						elseif cue.anim == "heal" or cue.anim == "guard" then
 							hop(cue.actor)
 							if cue.popup then
@@ -1334,17 +1515,34 @@ function BattleScene.create(o)
 		end)
 	end)
 
-	if plan.bob then -- balancement au repos (une seule boucle, 15 Hz) ; arrêtée à la destruction
+	-- Une seule boucle (20 Hz) : balancement au repos (si plan.bob) et pas des animateurs PetAnim. Un animateur n'est avancé que pendant un état de combat
+	-- (puis un dernier pas pour revenir au repos), en joie de fin (Happy) ou au repos si plan.bob : aucune charge quand rien ne bouge. Arrêtée à la destruction.
+	if plan.bob or S.animMod() then
 		task.spawn(function()
+			local last = os.clock()
 			while S.alive do
-				task.wait(0.07)
+				task.wait(0.05)
 				local t = os.clock()
+				local dt = math.min(0.2, t - last)
+				last = t
 				for side = 1, 2 do
 					local pz = S.puppets[side]
-					if pz and pz.busy == 0 and pz.model and pz.base then
+					if plan.bob and pz and pz.busy == 0 and not pz.fainted and pz.model and pz.base then
 						pcall(function()
 							pz.model:PivotTo(pz.base * CFrame.new(0, math.sin(t * 2.2 + side) * 0.12, 0))
 						end)
+					end
+					if pz and pz.anim then
+						local busy = false
+						pcall(function()
+							busy = pz.anim:IsBusy()
+						end)
+						if busy or pz.animDirty or pz.animLive or plan.bob then
+							pcall(function()
+								pz.anim:Step(dt)
+							end)
+							pz.animDirty = busy
+						end
 					end
 				end
 			end
@@ -1364,9 +1562,19 @@ function BattleScene.create(o)
 			end)
 		end
 		S.conns = {}
+		for side = 1, 2 do
+			local pz = S.puppets[side]
+			if pz and pz.anim then
+				pcall(function()
+					pz.anim:Destroy()
+				end)
+				pz.anim = nil
+			end
+		end
 		pcall(function()
 			S.root:Destroy()
 		end)
+		S.mob = nil
 		S.used = 0
 		S.puppets = {}
 	end
