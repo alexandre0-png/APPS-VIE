@@ -14,14 +14,17 @@ end
 
 local island = Levels.Islands[1]
 check("ile 1 : 5 niveaux numerotes", #island.Levels == 5 and island.Levels[5].Id == 5)
-check("niveaux : objectif unique = especes de l'ile", (function()
-	for _, l in ipairs(island.Levels) do
-		if #l.Objectives ~= 1 or l.Objectives[1].Kind ~= "IslandSpecies" then
-			return false
+check(
+	"niveaux : objectif unique = especes de l'ile",
+	(function()
+		for _, l in ipairs(island.Levels) do
+			if #l.Objectives ~= 1 or l.Objectives[1].Kind ~= "IslandSpecies" then
+				return false
+			end
 		end
-	end
-	return true
-end)())
+		return true
+	end)()
+)
 
 -- Seuil 1 -> 2 : 4 especes de l'ile ; niveaux 2 a 5 sans seuil : ne se terminent pas
 local ISLAND = { "Buffalo", "Zebra", "Giraffe", "Elephant", "Lion" }
@@ -36,28 +39,52 @@ local function withSpecies(n: number, extra: { string }?)
 	return Levels.stats({ Species = list })
 end
 check("stats : especes de l'ile comptees", withSpecies(3).IslandSpecies == 3)
-check("stats : especes hors ile non comptees", Levels.stats({ Species = { "Buffalo", "Gorilla", "Tiger" } }).IslandSpecies == 1)
-check("depart : niveau 1 courant, 0 espece", Levels.current(island, withSpecies(0)).Id == 1 and not Levels.levelDone(island.Levels[1], withSpecies(0)))
+check(
+	"stats : especes hors ile non comptees",
+	Levels.stats({ Species = { "Buffalo", "Gorilla", "Tiger" } }).IslandSpecies == 1
+)
+check(
+	"depart : niveau 1 courant, 0 espece",
+	Levels.current(island, withSpecies(0)).Id == 1 and not Levels.levelDone(island.Levels[1], withSpecies(0))
+)
 check("3 especes : niveau 1 pas fini", not Levels.levelDone(island.Levels[1], withSpecies(3)))
 check("4 especes : niveau 1 fini (seuil 4)", Levels.levelDone(island.Levels[1], withSpecies(4)))
 check("niveau 2 devient le courant", Levels.current(island, withSpecies(4)).Id == 2)
-check("niveau 2 sans seuil : ne se termine jamais", not Levels.levelDone(island.Levels[2], withSpecies(99, { "Gorilla", "Tiger" })))
-check("objectif niveau 1 : cible 4, avance 2, 1 etoile", (function()
-	local o = Levels.objectives(island.Levels[1], withSpecies(2))[1]
-	return o.Target == 4 and o.Have == 2 and not o.Done and o.Stars == 1
-end)())
-check("objectif niveau 2 sans seuil : cible nil", (function()
-	local o = Levels.objectives(island.Levels[2], withSpecies(2))[1]
-	return o.Target == nil and o.Have == 2 and not o.Done and o.Stars == 0
-end)())
+check(
+	"niveau 2 sans seuil : ne se termine jamais",
+	not Levels.levelDone(island.Levels[2], withSpecies(99, { "Gorilla", "Tiger" }))
+)
+check(
+	"objectif niveau 1 : cible 4, avance 2, 1 etoile",
+	(function()
+		local o = Levels.objectives(island.Levels[1], withSpecies(2))[1]
+		return o.Target == 4 and o.Have == 2 and not o.Done and o.Stars == 1
+	end)()
+)
+check(
+	"objectif niveau 2 sans seuil : cible nil",
+	(function()
+		local o = Levels.objectives(island.Levels[2], withSpecies(2))[1]
+		return o.Target == nil and o.Have == 2 and not o.Done and o.Stars == 0
+	end)()
+)
 check("stars : cible nil = 0", Levels.stars(3, nil) == 0)
 
 -- Deblocage V4 : Buffle au depart, une espece par niveau passe, transition d'ile
 do
 	local S = "Savanna"
-	check("V4 : depart = Buffle seul", #Levels.unlockedSpecies(S, 0) == 1 and Levels.unlockedSpecies(S, 0)[1] == "Buffalo")
-	check("V4 : 1 niveau passe = Zebre debloque", Levels.unlockedSpecies(S, 1)[2] == "Zebra" and #Levels.unlockedSpecies(S, 1) == 2)
-	check("V4 : 4 niveaux passes = 5 especes (Lion)", #Levels.unlockedSpecies(S, 4) == 5 and Levels.unlockedSpecies(S, 4)[5] == "Lion")
+	check(
+		"V4 : depart = Buffle seul",
+		#Levels.unlockedSpecies(S, 0) == 1 and Levels.unlockedSpecies(S, 0)[1] == "Buffalo"
+	)
+	check(
+		"V4 : 1 niveau passe = Zebre debloque",
+		Levels.unlockedSpecies(S, 1)[2] == "Zebra" and #Levels.unlockedSpecies(S, 1) == 2
+	)
+	check(
+		"V4 : 4 niveaux passes = 5 especes (Lion)",
+		#Levels.unlockedSpecies(S, 4) == 5 and Levels.unlockedSpecies(S, 4)[5] == "Lion"
+	)
 	check("V4 : plafond a l'ordre de l'ile", #Levels.unlockedSpecies(S, 9) == 5)
 	check("V4 : ile inconnue = aucune espece", #Levels.unlockedSpecies("Neige", 3) == 0)
 	check("V4 : sans seuil 2 a 5, ile pas finie", not Levels.islandDone(island, withSpecies(5)))
@@ -76,13 +103,19 @@ end
 do
 	check("seuil 1->2 = 4", Levels.varietyThreshold(1) == 4)
 	check("seuil 2->3 non renseigne (nil)", Levels.varietyThreshold(2) == nil)
-	local owned = { "Buffalo_Base", "Buffalo_Desert", "Buffalo_Amoureux", "Buffalo_Demon", "Buffalo_Desert", "Zebra_Base" }
+	local owned =
+		{ "Buffalo_Base", "Buffalo_Desert", "Buffalo_Amoureux", "Buffalo_Demon", "Buffalo_Desert", "Zebra_Base" }
 	check("varietes distinctes (doublon compte une fois)", Levels.varietiesFound(owned) == 5)
 	check("portee espece : Buffle seul", Levels.varietiesFound(owned, { "Buffalo" }) == 4)
 	check("portee espece : Zebre seul", Levels.varietiesFound(owned, { "Zebra" }) == 1)
-	check("seuil 4 atteint en Buffle (base incluse)", Levels.varietiesFound(owned, { "Buffalo" }) >= Levels.varietyThreshold(1))
+	check(
+		"seuil 4 atteint en Buffle (base incluse)",
+		Levels.varietiesFound(owned, { "Buffalo" }) >= Levels.varietyThreshold(1)
+	)
 	local six = {}
-	for i = 1, 6 do table.insert(six, "Buffalo_V" .. i) end
+	for i = 1, 6 do
+		table.insert(six, "Buffalo_V" .. i)
+	end
 	check("boss : 6 varietes = pas debloque", not Levels.bossUnlocked(six, "Buffalo"))
 	table.insert(six, "Buffalo_V7")
 	check("boss : 7 varietes d'un meme animal = debloque", Levels.bossUnlocked(six, "Buffalo"))
@@ -93,14 +126,26 @@ end
 do
 	local p0 = Levels.path(island, withSpecies(0))
 	check("carte : 5 noeuds", #p0 == 5)
-	check("carte : depart = niveau 1 en cours, reste verrouille", p0[1].State == "current" and p0[2].State == "locked" and p0[5].State == "locked")
+	check(
+		"carte : depart = niveau 1 en cours, reste verrouille",
+		p0[1].State == "current" and p0[2].State == "locked" and p0[5].State == "locked"
+	)
 	local p1 = Levels.path(island, withSpecies(4))
-	check("carte : niveau 1 fini, niveau 2 en cours", p1[1].State == "done" and p1[2].State == "current" and p1[3].State == "locked")
+	check(
+		"carte : niveau 1 fini, niveau 2 en cours",
+		p1[1].State == "done" and p1[2].State == "current" and p1[3].State == "locked"
+	)
 	check("carte : objectif niveau 2 sans seuil", p1[2].Objectives[1].Target == nil)
 end
 
-check("stats nil : zero", Levels.stats(nil).Explorations == 0 and Levels.stats(nil).Species == 0 and Levels.stats(nil).IslandSpecies == 0)
-check("valeurs negatives/NaN : zero", Levels.stats({ Explorations = -4 }).Explorations == 0 and Levels.stats({ Captures = 0 / 0 }).Captures == 0)
+check(
+	"stats nil : zero",
+	Levels.stats(nil).Explorations == 0 and Levels.stats(nil).Species == 0 and Levels.stats(nil).IslandSpecies == 0
+)
+check(
+	"valeurs negatives/NaN : zero",
+	Levels.stats({ Explorations = -4 }).Explorations == 0 and Levels.stats({ Captures = 0 / 0 }).Captures == 0
+)
 
 -- enclos : 3 au niveau 1, +2 par niveau, plafond 12
 check("enclos niveau 1 = 3", Levels.penSlots(1) == 3)

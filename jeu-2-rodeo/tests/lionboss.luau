@@ -22,13 +22,29 @@ local dt = 1 / 60
 local animals = AnimalConfig.Animals
 
 -- categories : tirees des capacites reelles du catalogue ---------------------------------------------------------
-check("Elephant, Rhino, Gorille = Heavy", LionBoss.category(animals.Elephant) == "Heavy" and LionBoss.category(animals.Rhino) == "Heavy" and LionBoss.category(animals.Gorilla) == "Heavy")
+check(
+	"Elephant, Rhino, Gorille = Heavy",
+	LionBoss.category(animals.Elephant) == "Heavy"
+		and LionBoss.category(animals.Rhino) == "Heavy"
+		and LionBoss.category(animals.Gorilla) == "Heavy"
+)
 check("Girafe = High", LionBoss.category(animals.Giraffe) == "High")
-check("Zebre, Tigre, Lion = Swift", LionBoss.category(animals.Zebra) == "Swift" and LionBoss.category(animals.Tiger) == "Swift" and LionBoss.category(animals.Lion) == "Swift")
-check("Buffle, Crocodile = Steady", LionBoss.category(animals.Buffalo) == "Steady" and LionBoss.category(animals.Crocodile) == "Steady")
+check(
+	"Zebre, Tigre, Lion = Swift",
+	LionBoss.category(animals.Zebra) == "Swift"
+		and LionBoss.category(animals.Tiger) == "Swift"
+		and LionBoss.category(animals.Lion) == "Swift"
+)
+check(
+	"Buffle, Crocodile = Steady",
+	LionBoss.category(animals.Buffalo) == "Steady" and LionBoss.category(animals.Crocodile) == "Steady"
+)
 check("monture inconnue = Steady", LionBoss.category(nil) == "Steady" and LionBoss.category({}) == "Steady")
 for category, species in pairs(LionBoss.REINFORCEMENT) do
-	check("renfort " .. category .. " (" .. species .. ") a la bonne categorie", animals[species] ~= nil and LionBoss.category(animals[species]) == category)
+	check(
+		"renfort " .. category .. " (" .. species .. ") a la bonne categorie",
+		animals[species] ~= nil and LionBoss.category(animals[species]) == category
+	)
 	check("renfort " .. species .. " dans la savane", animals[species].Zone == "Savanna")
 end
 
@@ -48,8 +64,17 @@ check("les trois categories sont demandees", needed.Heavy and needed.High and ne
 check("3 phases", #C.Phases == 3)
 
 -- couloirs --------------------------------------------------------------------------------------------------------
-check("laneAt centre", LionBoss.laneAt(-25, cfg) == 1 and LionBoss.laneAt(25, cfg) == 6 and LionBoss.laneAt(-5, cfg) == 3 and LionBoss.laneAt(4, cfg) == 4)
-check("laneAt borne et NaN", LionBoss.laneAt(-999, cfg) == 1 and LionBoss.laneAt(999, cfg) == 6 and LionBoss.laneAt(0 / 0, cfg) >= 1)
+check(
+	"laneAt centre",
+	LionBoss.laneAt(-25, cfg) == 1
+		and LionBoss.laneAt(25, cfg) == 6
+		and LionBoss.laneAt(-5, cfg) == 3
+		and LionBoss.laneAt(4, cfg) == 4
+)
+check(
+	"laneAt borne et NaN",
+	LionBoss.laneAt(-999, cfg) == 1 and LionBoss.laneAt(999, cfg) == 6 and LionBoss.laneAt(0 / 0, cfg) >= 1
+)
 local lanesOk, aimedOk = true, true
 for seed = 1, 300 do
 	local st = LionBoss.newState(seed, 0)
@@ -68,7 +93,10 @@ for seed = 1, 300 do
 end
 check("couloirs : valides, distincts, equitables (300 graines)", lanesOk)
 check("couloirs vises : contiennent le joueur et restent equitables", aimedOk)
-check("fair refuse 3 couloirs bloques", not LionBoss.fair({ 1, 2, 3 }, cfg) and not LionBoss.fair({ 1, 2 }, cfg) and LionBoss.fair({ 1, 3, 5 }, cfg))
+check(
+	"fair refuse 3 couloirs bloques",
+	not LionBoss.fair({ 1, 2, 3 }, cfg) and not LionBoss.fair({ 1, 2 }, cfg) and LionBoss.fair({ 1, 3, 5 }, cfg)
+)
 local function lanesText(seed)
 	local st = LionBoss.newState(seed, 0)
 	local out = {}
@@ -140,26 +168,41 @@ local totalHp = 0
 for _, phase in ipairs(C.Phases) do
 	totalHp += phase.Hp
 end
-check("joueur parfait : un degat par point de vie", perfect.counts.Damage == totalHp and perfect.state.Damage == totalHp)
+check(
+	"joueur parfait : un degat par point de vie",
+	perfect.counts.Damage == totalHp and perfect.state.Damage == totalHp
+)
 check("joueur parfait : Start une seule fois", perfect.counts.Start == 1)
 check("joueur parfait : toutes les epreuves reussies", (perfect.counts.TrialResult or 0) == totalHp)
 check("joueur parfait : changements de monture comptes", perfect.state.Swaps >= 3)
 check("combat de duree raisonnable (30 a 200 s)", perfect.time > 30 and perfect.time < 200)
 check("Defeated est le dernier evenement", perfect.order[#perfect.order] == "Defeated")
-check("etat terminal : plus aucun evenement", #LionBoss.step(perfect.state, 150, 1, { X = 0 }, cfg) == 0 and LionBoss.finished(perfect.state))
+check(
+	"etat terminal : plus aucun evenement",
+	#LionBoss.step(perfect.state, 150, 1, { X = 0 }, cfg) == 0 and LionBoss.finished(perfect.state)
+)
 for seed = 1, 25 do
 	local r = fight(seed, { dodge = true, swap = true })
-	check("joueur parfait, graine " .. seed .. " : victoire sans blessure", r.counts.Defeated == 1 and (r.counts.Wound or 0) == 0)
+	check(
+		"joueur parfait, graine " .. seed .. " : victoire sans blessure",
+		r.counts.Defeated == 1 and (r.counts.Wound or 0) == 0
+	)
 end
 
 -- immobile et sans changer de monture : perd ----------------------------------------------------------------------
 local idle = fight(5, { dodge = false, swap = false })
-check("joueur passif : PlayerDown", idle.counts.PlayerDown == 1 and idle.state.State == "lost" and (idle.counts.Defeated or 0) == 0)
+check(
+	"joueur passif : PlayerDown",
+	idle.counts.PlayerDown == 1 and idle.state.State == "lost" and (idle.counts.Defeated or 0) == 0
+)
 check("joueur passif : plus de coeur", idle.state.Hearts <= 0)
 
 -- esquive sans changer de monture : les epreuves le tuent, le boss ne perd jamais de vie ----------------------------
 local dodgeOnly = fight(5, { dodge = true, swap = false })
-check("esquive seule : perdu par les epreuves", dodgeOnly.counts.PlayerDown == 1 and dodgeOnly.events[#dodgeOnly.events - 1].Cause == "trial")
+check(
+	"esquive seule : perdu par les epreuves",
+	dodgeOnly.counts.PlayerDown == 1 and dodgeOnly.events[#dodgeOnly.events - 1].Cause == "trial"
+)
 check("esquive seule : le boss n'est jamais touche", (dodgeOnly.counts.Damage or 0) == 0)
 check("esquive seule : bloque en phase 1", #dodgeOnly.stages == 1)
 
@@ -182,7 +225,7 @@ do
 	while not LionBoss.finished(st) and guard < 60000 do
 		guard += 1
 		for _, e in ipairs(LionBoss.step(st, 1, dt, ctx, cfg)) do
-			if (e.type == "Telegraph" or e.type == "Feint") then
+			if e.type == "Telegraph" or e.type == "Feint" then
 				ctx.X = freeLaneNear(e.Lanes, ctx.X)
 			end
 			if e.type == "TrialResult" then
@@ -294,9 +337,15 @@ do
 	local r = LionBoss.applyVictory(data, cfg)
 	local R = LionBoss.REWARD
 	-- lot 4 : la premiere victoire du boss final ne paie rien ici (c'est la recompense du niveau 5, LevelRewards)
-	check("premiere victoire : aucun bonus de boss (recompense du niveau 5)", r.First and R.FirstBonus == 0 and r.Coins == 0 and data.Coins == 100)
+	check(
+		"premiere victoire : aucun bonus de boss (recompense du niveau 5)",
+		r.First and R.FirstBonus == 0 and r.Coins == 0 and data.Coins == 100
+	)
 	check("premiere victoire : trophee", table.find(data.Trophies, R.Trophy) ~= nil and r.Trophy == R.Trophy)
-	check("premiere victoire : animal exclusif", table.find(data.ExclusiveAnimals, R.Animal) ~= nil and r.Animal == R.Animal)
+	check(
+		"premiere victoire : animal exclusif",
+		table.find(data.ExclusiveAnimals, R.Animal) ~= nil and r.Animal == R.Animal
+	)
 	check("premiere victoire : jungle debloquee", data.JungleUnlocked == true and r.JungleUnlocked)
 	check("victoire effectuee : plus de premiere victoire", not LionBoss.firstClear(data))
 	local coinsBefore = data.Coins
@@ -309,19 +358,40 @@ do
 	check("pieces plafonnees", rich.Coins == LionBoss.MAX_COINS)
 	local bare = {}
 	local rb = LionBoss.applyVictory(bare, nil)
-	check("profil minimal : recompenses sans erreur", rb.First and bare.Coins == LionBoss.REWARD.FirstBonus and bare.JungleUnlocked)
+	check(
+		"profil minimal : recompenses sans erreur",
+		rb.First and bare.Coins == LionBoss.REWARD.FirstBonus and bare.JungleUnlocked
+	)
 end
 
 -- le profil sait stocker les recompenses ---------------------------------------------------------------------------------------------
 do
 	local d = Profile.default()
-	check("profil par defaut : jungle fermee, aucun trophee", d.JungleUnlocked == false and #d.Trophies == 0 and #d.ExclusiveAnimals == 0)
+	check(
+		"profil par defaut : jungle fermee, aucun trophee",
+		d.JungleUnlocked == false and #d.Trophies == 0 and #d.ExclusiveAnimals == 0
+	)
 	LionBoss.applyVictory(d, cfg)
 	local clean = Profile.sanitize(d)
-	check("sanitize conserve jungle, trophee et animal", clean.JungleUnlocked == true and clean.Trophies[1] == "LionAncestral" and clean.ExclusiveAnimals[1] == "LionAncestral")
-	check("sanitize : jungle non booleenne refusee", Profile.sanitize({ JungleUnlocked = "oui" }).JungleUnlocked == false and Profile.sanitize({ JungleUnlocked = 1 }).JungleUnlocked == false)
-	check("sanitize : listes invalides vides", #Profile.sanitize({ Trophies = 5, ExclusiveAnimals = "x" }).Trophies == 0)
-	check("serveur seul : champs proteges", Profile.SERVER_ONLY.JungleUnlocked and Profile.SERVER_ONLY.Trophies and Profile.SERVER_ONLY.ExclusiveAnimals)
+	check(
+		"sanitize conserve jungle, trophee et animal",
+		clean.JungleUnlocked == true
+			and clean.Trophies[1] == "LionAncestral"
+			and clean.ExclusiveAnimals[1] == "LionAncestral"
+	)
+	check(
+		"sanitize : jungle non booleenne refusee",
+		Profile.sanitize({ JungleUnlocked = "oui" }).JungleUnlocked == false
+			and Profile.sanitize({ JungleUnlocked = 1 }).JungleUnlocked == false
+	)
+	check(
+		"sanitize : listes invalides vides",
+		#Profile.sanitize({ Trophies = 5, ExclusiveAnimals = "x" }).Trophies == 0
+	)
+	check(
+		"serveur seul : champs proteges",
+		Profile.SERVER_ONLY.JungleUnlocked and Profile.SERVER_ONLY.Trophies and Profile.SERVER_ONLY.ExclusiveAnimals
+	)
 	local reverted = Profile.sanitize(d)
 	reverted.JungleUnlocked = false
 	check("transition : la jungle ne se referme pas", not (Profile.validateTransition(d, reverted)))
@@ -336,12 +406,19 @@ do
 	local locked = Access.zones(cfg, { JungleUnlocked = false })
 	check("jungle fermee : savane seule", #locked == 1 and locked[1] == "Savanna")
 	check("donnees absentes : savane seule", #Access.zones(cfg, nil) == 1 and #Access.zones(cfg, {}) == 1)
-	check("drapeau non booleen ignore", #Access.zones(cfg, { JungleUnlocked = "true" }) == 1 and #Access.zones(cfg, { JungleUnlocked = 1 }) == 1)
+	check(
+		"drapeau non booleen ignore",
+		#Access.zones(cfg, { JungleUnlocked = "true" }) == 1 and #Access.zones(cfg, { JungleUnlocked = 1 }) == 1
+	)
 	local open = Access.zones(cfg, { JungleUnlocked = true })
 	check("jungle ouverte : savane puis jungle", #open == 2 and open[1] == "Savanna" and open[2] == "Jungle")
 	local Segments = require("../src/ReplicatedStorage/WildRush/Segments")
-	local lockedCfg, openCfg = Access.config(cfg, { JungleUnlocked = false }), Access.config(cfg, { JungleUnlocked = true })
-	check("config : le reste de GameConfig est lu", lockedCfg.LaneCount == cfg.LaneCount and lockedCfg.Obstacles == cfg.Obstacles)
+	local lockedCfg, openCfg =
+		Access.config(cfg, { JungleUnlocked = false }), Access.config(cfg, { JungleUnlocked = true })
+	check(
+		"config : le reste de GameConfig est lu",
+		lockedCfg.LaneCount == cfg.LaneCount and lockedCfg.Obstacles == cfg.Obstacles
+	)
 	local onlySavanna, sawJungle = true, false
 	for index = 0, 80 do
 		onlySavanna = onlySavanna and Segments.zoneAtIndex(index, lockedCfg) == "Savanna"
@@ -370,20 +447,58 @@ do
 	local Objectives = require("../src/ReplicatedStorage/WildRush/Objectives")
 	local Tables = require("../src/ReplicatedStorage/WildRush/ProgressionTables")
 	local level5 = Tables.Legacy.Savanna.Levels[5]
-	local stats = { Explorations = 10, SpeciesCaptured = 10, SpeciesDiscovered = 10, BossDefeated = false, RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 } }
+	local stats = {
+		Explorations = 10,
+		SpeciesCaptured = 10,
+		SpeciesDiscovered = 10,
+		BossDefeated = false,
+		RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 },
+	}
 	check("niveau 5 complet impossible sans boss vaincu", not Objectives.levelStatus(level5, stats).Done)
 	check("boss debloque : niveau 5 rempli hors boss", Objectives.doneExcept(level5, stats, "BossDefeated"))
-	local short = { Explorations = 9, SpeciesCaptured = 10, SpeciesDiscovered = 10, BossDefeated = false, RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 } }
+	local short = {
+		Explorations = 9,
+		SpeciesCaptured = 10,
+		SpeciesDiscovered = 10,
+		BossDefeated = false,
+		RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 },
+	}
 	check("boss verrouille : 9 explorations sur 10", not Objectives.doneExcept(level5, short, "BossDefeated"))
-	local noCapture = { Explorations = 10, SpeciesCaptured = Tables.modeledSavannaSpecies() - 1, BossDefeated = false, RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 } }
-	check("boss verrouille : une espece capturee de moins que la cible", not Objectives.doneExcept(level5, noCapture, "BossDefeated"))
+	local noCapture = {
+		Explorations = 10,
+		SpeciesCaptured = Tables.modeledSavannaSpecies() - 1,
+		BossDefeated = false,
+		RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 },
+	}
+	check(
+		"boss verrouille : une espece capturee de moins que la cible",
+		not Objectives.doneExcept(level5, noCapture, "BossDefeated")
+	)
 	-- repli 5 especes : un joueur ayant decouvert et capture les 5 especes modelisees debloque le boss
 	local Catalog = require("../src/ReplicatedStorage/WildRush/Catalog")
 	local modeled = Tables.modeledSavannaSpecies()
-	local five = { Explorations = 10, SpeciesCaptured = modeled, SpeciesDiscovered = modeled, BossDefeated = false, RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 } }
-	check("repli : le boss est atteignable avec les especes modelisees", modeled <= #Catalog.Species and Objectives.doneExcept(level5, five, "BossDefeated"))
-	local four = { Explorations = 10, SpeciesCaptured = modeled - 1, SpeciesDiscovered = modeled, BossDefeated = false, RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 } }
-	check("repli : une espece capturee de moins garde le boss verrouille", not Objectives.doneExcept(level5, four, "BossDefeated"))
+	local five = {
+		Explorations = 10,
+		SpeciesCaptured = modeled,
+		SpeciesDiscovered = modeled,
+		BossDefeated = false,
+		RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 },
+	}
+	check(
+		"repli : le boss est atteignable avec les especes modelisees",
+		modeled <= #Catalog.Species and Objectives.doneExcept(level5, five, "BossDefeated")
+	)
+	local four = {
+		Explorations = 10,
+		SpeciesCaptured = modeled - 1,
+		SpeciesDiscovered = modeled,
+		BossDefeated = false,
+		RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 },
+	}
+	check(
+		"repli : une espece capturee de moins garde le boss verrouille",
+		not Objectives.doneExcept(level5, four, "BossDefeated")
+	)
 	stats.BossDefeated = true
 	check("apres victoire : niveau 5 complet", Objectives.levelStatus(level5, stats).Done)
 end
@@ -396,9 +511,15 @@ do
 	local mine = Profile.default() -- session ouverte avant la victoire (autre serveur) : ne connait ni jungle ni trophee
 	local merged = SaveMerge.merge(Profile, mine, stored)
 	check("fusion : la jungle reste ouverte", merged ~= nil and merged.JungleUnlocked == true)
-	check("fusion : trophee et animal exclusif conserves", merged ~= nil and merged.Trophies[1] == "LionAncestral" and merged.ExclusiveAnimals[1] == "LionAncestral")
+	check(
+		"fusion : trophee et animal exclusif conserves",
+		merged ~= nil and merged.Trophies[1] == "LionAncestral" and merged.ExclusiveAnimals[1] == "LionAncestral"
+	)
 	local back = SaveMerge.merge(Profile, stored, Profile.default())
-	check("fusion : ecriture avec victoire sur un ancien profil", back ~= nil and back.JungleUnlocked == true and #back.Trophies == 1)
+	check(
+		"fusion : ecriture avec victoire sur un ancien profil",
+		back ~= nil and back.JungleUnlocked == true and #back.Trophies == 1
+	)
 end
 
 -- plusieurs boss par ile : Buffle alpha, Eléphant ancestral, Lion ancestral ----------------------------------------------------------
@@ -406,38 +527,75 @@ do
 	local Roster = require("../src/ReplicatedStorage/WildRush/BossRoster")
 	local list = Roster.list("Savanna")
 	check("savane : 3 boss (entre 2 et 3 par ile)", #list == 3)
-	check("savane : niveaux 3, 4, 5 dans l'ordre, Lion en dernier", list[1].Level == 3 and list[2].Level == 4 and list[3].Level == 5 and list[3].Boss == "LionAncestral" and Roster.final("Savanna") == "LionAncestral")
+	check(
+		"savane : niveaux 3, 4, 5 dans l'ordre, Lion en dernier",
+		list[1].Level == 3
+			and list[2].Level == 4
+			and list[3].Level == 5
+			and list[3].Boss == "LionAncestral"
+			and Roster.final("Savanna") == "LionAncestral"
+	)
 	local trophies, species = {}, {}
 	for _, entry in ipairs(list) do
 		local b = LionBoss.BOSSES[entry.Boss]
-		check(entry.Boss .. " : configuration complete", b ~= nil and b.Id == entry.Boss and #b.Phases >= 2 and b.Hearts >= 3 and b.Reward.Coins > 0 and b.Reward.Trophy ~= nil and b.StageColors ~= nil)
-		check(entry.Boss .. " : trophee et animal exclusifs uniques", not trophies[b.Reward.Trophy] and not trophies[b.Reward.Animal])
+		check(
+			entry.Boss .. " : configuration complete",
+			b ~= nil
+				and b.Id == entry.Boss
+				and #b.Phases >= 2
+				and b.Hearts >= 3
+				and b.Reward.Coins > 0
+				and b.Reward.Trophy ~= nil
+				and b.StageColors ~= nil
+		)
+		check(
+			entry.Boss .. " : trophee et animal exclusifs uniques",
+			not trophies[b.Reward.Trophy] and not trophies[b.Reward.Animal]
+		)
 		trophies[b.Reward.Trophy], trophies[b.Reward.Animal] = true, true
 		check(entry.Boss .. " : espece de savane", animals[b.Species] ~= nil and animals[b.Species].Zone == "Savanna")
 		species[b.Species] = true
-		check(entry.Boss .. " : seul le dernier ouvre la jungle", (b.Reward.Unlocks == "Jungle") == (entry.Boss == "LionAncestral"))
+		check(
+			entry.Boss .. " : seul le dernier ouvre la jungle",
+			(b.Reward.Unlocks == "Jungle") == (entry.Boss == "LionAncestral")
+		)
 		for _, phase in ipairs(b.Phases) do
 			for _, spec in ipairs(phase.Pattern) do
 				if spec.Kind == "trial" then
 					for _, need in ipairs(spec.Steps) do
-						check(entry.Boss .. " / " .. spec.Id .. " : " .. need .. " a un renfort", LionBoss.REINFORCEMENT[need] ~= nil)
+						check(
+							entry.Boss .. " / " .. spec.Id .. " : " .. need .. " a un renfort",
+							LionBoss.REINFORCEMENT[need] ~= nil
+						)
 					end
 				end
 			end
 		end
 		local perfect = fight(31, { dodge = true, swap = true }, 400, entry.Boss)
-		check(entry.Boss .. " : joueur parfait vainc sans blessure", perfect.counts.Defeated == 1 and (perfect.counts.Wound or 0) == 0)
+		check(
+			entry.Boss .. " : joueur parfait vainc sans blessure",
+			perfect.counts.Defeated == 1 and (perfect.counts.Wound or 0) == 0
+		)
 		check(entry.Boss .. " : toutes ses phases jouees", #perfect.stages == #b.Phases)
 		local idle = fight(31, { dodge = false, swap = false }, 400, entry.Boss)
 		check(entry.Boss .. " : joueur passif perd", idle.counts.PlayerDown == 1)
 		local noSwap = fight(31, { dodge = true, swap = false }, 400, entry.Boss)
-		check(entry.Boss .. " : sans changer de monture, le boss ne tombe jamais", noSwap.counts.PlayerDown == 1 and (noSwap.counts.Damage or 0) == 0)
+		check(
+			entry.Boss .. " : sans changer de monture, le boss ne tombe jamais",
+			noSwap.counts.PlayerDown == 1 and (noSwap.counts.Damage or 0) == 0
+		)
 		for seed = 1, 10 do
 			local r = fight(seed, { dodge = true, swap = true }, 400, entry.Boss)
-			check(entry.Boss .. " graine " .. seed .. " : victoire sans blessure", r.counts.Defeated == 1 and (r.counts.Wound or 0) == 0)
+			check(
+				entry.Boss .. " graine " .. seed .. " : victoire sans blessure",
+				r.counts.Defeated == 1 and (r.counts.Wound or 0) == 0
+			)
 		end
 		local st = LionBoss.newState(1, 0, entry.Boss)
-		check(entry.Boss .. " : l'etat porte sa configuration", st.Config == b and st.Hearts == b.Hearts and st.BossId == entry.Boss)
+		check(
+			entry.Boss .. " : l'etat porte sa configuration",
+			st.Config == b and st.Hearts == b.Hearts and st.BossId == entry.Boss
+		)
 	end
 	check("boss differents sur des especes differentes", species.Buffalo and species.Elephant and species.Lion)
 	check("boss inconnu : repli sur le Lion", LionBoss.newState(1, 0, "Inconnu").BossId == "LionAncestral")
@@ -445,14 +603,38 @@ do
 	-- recompenses par boss : trophee propre ; la jungle seulement avec le Lion
 	local data = Profile.default()
 	local r1 = LionBoss.applyVictory(data, cfg, "BuffleAlpha")
-	check("Buffle alpha : pieces + trophee + animal, pas de jungle", r1.First and r1.Boss == "BuffleAlpha" and r1.Coins == 300 and not data.JungleUnlocked and table.find(data.Trophies, "BuffleAlpha") ~= nil and table.find(data.ExclusiveAnimals, "BuffleAlpha") ~= nil)
-	check("Buffle alpha vaincu : le Lion reste a faire", LionBoss.firstClear(data, "LionAncestral") and not LionBoss.firstClear(data, "BuffleAlpha"))
+	check(
+		"Buffle alpha : pieces + trophee + animal, pas de jungle",
+		r1.First
+			and r1.Boss == "BuffleAlpha"
+			and r1.Coins == 300
+			and not data.JungleUnlocked
+			and table.find(data.Trophies, "BuffleAlpha") ~= nil
+			and table.find(data.ExclusiveAnimals, "BuffleAlpha") ~= nil
+	)
+	check(
+		"Buffle alpha vaincu : le Lion reste a faire",
+		LionBoss.firstClear(data, "LionAncestral") and not LionBoss.firstClear(data, "BuffleAlpha")
+	)
 	local r2 = LionBoss.applyVictory(data, cfg, "BuffleAlpha")
-	check("Buffle alpha rejoue : pieces seulement (defi facultatif, 100)", not r2.First and r2.Coins == 100 and #data.Trophies == 1)
+	check(
+		"Buffle alpha rejoue : pieces seulement (defi facultatif, 100)",
+		not r2.First and r2.Coins == 100 and #data.Trophies == 1
+	)
 	LionBoss.applyVictory(data, cfg, "ElephantAncestral")
-	check("Eléphant ancestral : trophee, pas de jungle", table.find(data.Trophies, "ElephantAncestral") ~= nil and not data.JungleUnlocked)
+	check(
+		"Eléphant ancestral : trophee, pas de jungle",
+		table.find(data.Trophies, "ElephantAncestral") ~= nil and not data.JungleUnlocked
+	)
 	local r3 = LionBoss.applyVictory(data, cfg, "LionAncestral")
-	check("Lion ancestral : jungle ouverte a la premiere victoire", r3.First and data.JungleUnlocked == true and r3.JungleUnlocked and #data.Trophies == 3 and #data.ExclusiveAnimals == 3)
+	check(
+		"Lion ancestral : jungle ouverte a la premiere victoire",
+		r3.First
+			and data.JungleUnlocked == true
+			and r3.JungleUnlocked
+			and #data.Trophies == 3
+			and #data.ExclusiveAnimals == 3
+	)
 	check("profil assaini : 3 trophees conserves", #Profile.sanitize(data).Trophies == 3)
 
 	-- boss propose : premier debloque non vaincu, puis rejeu du dernier debloque
@@ -478,9 +660,13 @@ do
 	check("niveau 5 sans trophee du Buffle : le boss final ne l'exige plus (defis facultatifs)", b3b == "LionAncestral")
 	local b3c, s3c = Roster.next("Savanna", doneUpTo(5), trophyOf, { "LionAncestral" })
 	check("boss final vaincu : le defi facultatif reste propose", b3c == "BuffleAlpha" and s3c == "new")
-	local b4, s4 = Roster.next("Savanna", doneUpTo(5), trophyOf, { "BuffleAlpha", "ElephantAncestral", "LionAncestral" })
+	local b4, s4 =
+		Roster.next("Savanna", doneUpTo(5), trophyOf, { "BuffleAlpha", "ElephantAncestral", "LionAncestral" })
 	check("tous vaincus : rejeu du Lion", b4 == "LionAncestral" and s4 == "replay")
-	check("ile inconnue : rien", Roster.next("Atlantis", doneUpTo(5), trophyOf, {}) == nil and Roster.final("Atlantis") == nil)
+	check(
+		"ile inconnue : rien",
+		Roster.next("Atlantis", doneUpTo(5), trophyOf, {}) == nil and Roster.final("Atlantis") == nil
+	)
 end
 
 -- tous les boss de toutes les iles ---------------------------------------------------------------------------------------------------
@@ -505,15 +691,24 @@ do
 			end
 		end
 	end
-	check("chaine des boss = iles de progression", table.concat(BossDefs.IslandOrder, ",") == "Savanna,Jungle,Glacier,Polar,Antique")
-	check("iles avec boss : regions presentes dans le Dex (5 iles de la chaine + 3 en sommeil + 4 futures)", bossIslandsExist and #BossDefs.AllIslands == 12)
+	check(
+		"chaine des boss = iles de progression",
+		table.concat(BossDefs.IslandOrder, ",") == "Savanna,Jungle,Glacier,Polar,Antique"
+	)
+	check(
+		"iles avec boss : regions presentes dans le Dex (5 iles de la chaine + 3 en sommeil + 4 futures)",
+		bossIslandsExist and #BossDefs.AllIslands == 12
+	)
 	for _, island in ipairs(BossDefs.AllIslands) do
 		local list = Roster.list(island)
 		-- Desert, Canyon violet et Neige : un seul boss, le boss ancestral final de niveau 5 (decision de design)
 		if SINGLE_BOSS[island] then
 			check(island .. " : un seul boss, niveau 5", #list == 1 and list[1].Level == 5)
 		else
-			check(island .. " : 3 boss aux niveaux 3, 4, 5", #list == 3 and list[1].Level == 3 and list[2].Level == 4 and list[3].Level == 5)
+			check(
+				island .. " : 3 boss aux niveaux 3, 4, 5",
+				#list == 3 and list[1].Level == 3 and list[2].Level == 4 and list[3].Level == 5
+			)
 		end
 		local nextIsland = BossDefs.nextIsland(island) -- nil hors chaine (sommeil, futures) et pour l'Antique
 		for position, entry in ipairs(list) do
@@ -523,36 +718,73 @@ do
 			ids[entry.Boss] = true
 			if b then
 				check(entry.Boss .. " : ile", b.Island == island)
-				check(entry.Boss .. " : espece du Dex rattachee a l'ile", Dex.speciesById(b.Species) ~= nil and Islands.ofZone(Dex.speciesById(b.Species).Island) == island)
-				check(entry.Boss .. " : trophee et animal exclusifs uniques", not trophies[b.Reward.Trophy] and not animalsOwned[b.Reward.Animal])
+				check(
+					entry.Boss .. " : espece du Dex rattachee a l'ile",
+					Dex.speciesById(b.Species) ~= nil and Islands.ofZone(Dex.speciesById(b.Species).Island) == island
+				)
+				check(
+					entry.Boss .. " : trophee et animal exclusifs uniques",
+					not trophies[b.Reward.Trophy] and not animalsOwned[b.Reward.Animal]
+				)
 				trophies[b.Reward.Trophy], animalsOwned[b.Reward.Animal] = true, true
-				check(entry.Boss .. " : au moins 2 phases, 3 coeurs, pieces", #b.Phases >= 2 and b.Hearts >= 3 and b.Reward.Coins > 0 and b.Reward.FirstBonus >= 0 and (b.Reward.FirstBonus == 0) == (entry.Level == 5 or entry.Boss == "LionAncestral"))
+				check(
+					entry.Boss .. " : au moins 2 phases, 3 coeurs, pieces",
+					#b.Phases >= 2
+						and b.Hearts >= 3
+						and b.Reward.Coins > 0
+						and b.Reward.FirstBonus >= 0
+						and (b.Reward.FirstBonus == 0) == (entry.Level == 5 or entry.Boss == "LionAncestral")
+				)
 				check(entry.Boss .. " : couleurs de phase", type(b.StageColors) == "table" and #b.StageColors >= 2)
 				local isFinal = position == #list
-				check(entry.Boss .. " : seul le dernier boss ouvre l'ile suivante", (b.Reward.Unlocks ~= nil) == (isFinal and nextIsland ~= nil) and (not isFinal or b.Reward.Unlocks == nextIsland))
+				check(
+					entry.Boss .. " : seul le dernier boss ouvre l'ile suivante",
+					(b.Reward.Unlocks ~= nil) == (isFinal and nextIsland ~= nil)
+						and (not isFinal or b.Reward.Unlocks == nextIsland)
+				)
 				for _, phase in ipairs(b.Phases) do
 					for _, spec in ipairs(phase.Pattern) do
 						check(entry.Boss .. " : attaque valide", spec.Kind == "charge" or spec.Kind == "trial")
 						if spec.Kind == "charge" then
-							check(entry.Boss .. " : charge 2 ou 3 couloirs, preavis >= 1 s", spec.Lanes >= 2 and spec.Lanes <= 3 and spec.Telegraph >= 1.0)
+							check(
+								entry.Boss .. " : charge 2 ou 3 couloirs, preavis >= 1 s",
+								spec.Lanes >= 2 and spec.Lanes <= 3 and spec.Telegraph >= 1.0
+							)
 						else
-							check(entry.Boss .. " : epreuve 1 a 3 etapes, delai >= 2,4 s", #spec.Steps >= 1 and #spec.Steps <= 3 and spec.StepTime >= 2.4)
+							check(
+								entry.Boss .. " : epreuve 1 a 3 etapes, delai >= 2,4 s",
+								#spec.Steps >= 1 and #spec.Steps <= 3 and spec.StepTime >= 2.4
+							)
 							for _, need in ipairs(spec.Steps) do
-								check(entry.Boss .. " : " .. need .. " a un renfort", LionBoss.REINFORCEMENT[need] ~= nil)
+								check(
+									entry.Boss .. " : " .. need .. " a un renfort",
+									LionBoss.REINFORCEMENT[need] ~= nil
+								)
 							end
 						end
 					end
 				end
 				if island ~= "Savanna" then
 					local perfect = fight(41, { dodge = true, swap = true }, 400, entry.Boss)
-					check(entry.Boss .. " : joueur parfait vainc sans blessure", perfect.counts.Defeated == 1 and (perfect.counts.Wound or 0) == 0 and #perfect.stages == #b.Phases)
+					check(
+						entry.Boss .. " : joueur parfait vainc sans blessure",
+						perfect.counts.Defeated == 1
+							and (perfect.counts.Wound or 0) == 0
+							and #perfect.stages == #b.Phases
+					)
 					local passive = fight(41, { dodge = false, swap = false }, 400, entry.Boss)
 					check(entry.Boss .. " : joueur passif perd", passive.counts.PlayerDown == 1)
 					local noSwap = fight(41, { dodge = true, swap = false }, 400, entry.Boss)
-					check(entry.Boss .. " : sans changer de monture, le boss ne tombe jamais", noSwap.counts.PlayerDown == 1 and (noSwap.counts.Damage or 0) == 0)
+					check(
+						entry.Boss .. " : sans changer de monture, le boss ne tombe jamais",
+						noSwap.counts.PlayerDown == 1 and (noSwap.counts.Damage or 0) == 0
+					)
 					for seed = 1, 4 do
 						local r = fight(seed, { dodge = true, swap = true }, 400, entry.Boss)
-						check(entry.Boss .. " graine " .. seed .. " : victoire sans blessure", r.counts.Defeated == 1 and (r.counts.Wound or 0) == 0)
+						check(
+							entry.Boss .. " graine " .. seed .. " : victoire sans blessure",
+							r.counts.Defeated == 1 and (r.counts.Wound or 0) == 0
+						)
 					end
 				end
 			end
@@ -566,25 +798,48 @@ do
 	local junglePhase = LionBoss.BOSSES.GorillaAlpha.Phases[1].Pattern[1].Telegraph
 	local oceanPhase = LionBoss.BOSSES.HammerheadAlpha.Phases[1].Pattern[1].Telegraph
 	check("l'ile suivante est plus dure (preavis plus court)", oceanPhase < junglePhase)
-	check("les pieces montent avec l'ile", LionBoss.BOSSES.HammerheadAlpha.Reward.Coins > LionBoss.BOSSES.GorillaAlpha.Reward.Coins)
+	check(
+		"les pieces montent avec l'ile",
+		LionBoss.BOSSES.HammerheadAlpha.Reward.Coins > LionBoss.BOSSES.GorillaAlpha.Reward.Coins
+	)
 	-- victoire sur le dernier boss d'une ile : ile suivante enregistree
 	local d = Profile.default()
 	local r = LionBoss.applyVictory(d, cfg, "AnacondaAncestral")
 	-- lot 3 : l'ile 3 est Glacier (Montagnes glacees), plus Desert
-	check("dernier boss de jungle : Glacier ouvert (ordre de course)", r.Unlocks == "Glacier" and table.find(d.UnlockedIslands, "Glacier") ~= nil and not d.JungleUnlocked)
+	check(
+		"dernier boss de jungle : Glacier ouvert (ordre de course)",
+		r.Unlocks == "Glacier" and table.find(d.UnlockedIslands, "Glacier") ~= nil and not d.JungleUnlocked
+	)
 	LionBoss.applyVictory(d, cfg, "AnacondaAncestral")
 	check("victoire rejouee : pas de doublon d'ile", #d.UnlockedIslands == 1)
 	local d2 = Profile.default()
 	local rl = LionBoss.applyVictory(d2, cfg, "LionAncestral")
-	check("Lion : jungle (drapeau) et liste des iles", d2.JungleUnlocked and table.find(d2.UnlockedIslands, "Jungle") ~= nil and rl.Unlocks == "Jungle")
+	check(
+		"Lion : jungle (drapeau) et liste des iles",
+		d2.JungleUnlocked and table.find(d2.UnlockedIslands, "Jungle") ~= nil and rl.Unlocks == "Jungle"
+	)
 	local rOcean = LionBoss.applyVictory(Profile.default(), cfg, "GiantSquidAncestral")
 	check("dernier boss d'une ile future : aucune ile a ouvrir", rOcean.Unlocks == nil)
-	check("Hydre ancestrale (boss final du jeu) : aucune ile a ouvrir", LionBoss.applyVictory(Profile.default(), cfg, "HydraAncestral").Unlocks == nil)
-	check("boss d'une ile en sommeil (Oryx) : n'ouvre plus rien", LionBoss.applyVictory(Profile.default(), cfg, "OryxAncestral").Unlocks == nil)
-	check("profil : UnlockedIslands assaini et fusionne", #Profile.sanitize(d).UnlockedIslands == 1 and Profile.SERVER_ONLY.UnlockedIslands and not (Profile.validateTransition(d, Profile.default())))
+	check(
+		"Hydre ancestrale (boss final du jeu) : aucune ile a ouvrir",
+		LionBoss.applyVictory(Profile.default(), cfg, "HydraAncestral").Unlocks == nil
+	)
+	check(
+		"boss d'une ile en sommeil (Oryx) : n'ouvre plus rien",
+		LionBoss.applyVictory(Profile.default(), cfg, "OryxAncestral").Unlocks == nil
+	)
+	check(
+		"profil : UnlockedIslands assaini et fusionne",
+		#Profile.sanitize(d).UnlockedIslands == 1
+			and Profile.SERVER_ONLY.UnlockedIslands
+			and not (Profile.validateTransition(d, Profile.default()))
+	)
 	local SaveMerge = require("../src/ReplicatedStorage/WildRush/SaveMerge")
 	local merged = SaveMerge.merge(Profile, Profile.default(), d)
-	check("fusion : les iles ouvertes ne reculent jamais", merged ~= nil and table.find(merged.UnlockedIslands, "Glacier") ~= nil)
+	check(
+		"fusion : les iles ouvertes ne reculent jamais",
+		merged ~= nil and table.find(merged.UnlockedIslands, "Glacier") ~= nil
+	)
 end
 
 print(string.format("lionboss : %d OK, %d echec(s)", passed, failed))

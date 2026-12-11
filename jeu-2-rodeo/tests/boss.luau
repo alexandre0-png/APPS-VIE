@@ -17,7 +17,10 @@ end
 local dt = 1 / 60
 
 -- couloirs : 6 centres de -25 a 25
-check("centres des couloirs", Boss.laneCenter(1, cfg) == -25 and Boss.laneCenter(6, cfg) == 25 and Boss.laneCenter(3, cfg) == -5)
+check(
+	"centres des couloirs",
+	Boss.laneCenter(1, cfg) == -25 and Boss.laneCenter(6, cfg) == 25 and Boss.laneCenter(3, cfg) == -5
+)
 
 -- inactif avant FirstDistance
 local s = Boss.newState(cfg, 42)
@@ -55,11 +58,16 @@ for _, t in ipairs(log) do
 	counts[t] = (counts[t] or 0) + 1
 end
 check("1 Start", counts.Start == 1)
-check("8 Telegraph / 8 Charge / 8 WaveCleared", counts.Telegraph == 8 and counts.Charge == 8 and counts.WaveCleared == 8)
+check(
+	"8 Telegraph / 8 Charge / 8 WaveCleared",
+	counts.Telegraph == 8 and counts.Charge == 8 and counts.WaveCleared == 8
+)
 check("1 Defeated", counts.Defeated == 1 and s.Wins == 1)
 check("la charge a ete vue", sawCharge)
 check("prochain boss apres Interval", s.NextAt == distance + cfg.Boss.Interval)
-local total = cfg.Boss.IntroTime + cfg.Boss.Waves * (cfg.Boss.TelegraphTime + cfg.Boss.ChargeTime) + (cfg.Boss.Waves - 1) * cfg.Boss.GapTime
+local total = cfg.Boss.IntroTime
+	+ cfg.Boss.Waves * (cfg.Boss.TelegraphTime + cfg.Boss.ChargeTime)
+	+ (cfg.Boss.Waves - 1) * cfg.Boss.GapTime
 check("duree totale coherente", math.abs(guard * dt - total) < 0.2)
 
 -- determinisme
@@ -136,7 +144,14 @@ for seed = 1, 120 do
 			tested += 1
 			if not dodgeWorks(lanes, startX) then
 				allDodge = false
-				print(("  non esquivable : seed %d vague %d x=%.1f lanes=%s"):format(seed, w, startX, table.concat(lanes, ",")))
+				print(
+					("  non esquivable : seed %d vague %d x=%.1f lanes=%s"):format(
+						seed,
+						w,
+						startX,
+						table.concat(lanes, ",")
+					)
+				)
 			end
 		end
 	end

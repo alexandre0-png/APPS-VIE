@@ -23,10 +23,26 @@ check("14 iles", #Dex.IslandOrder == 14)
 -- Antique = Olympe + Grande Muraille), puis les regions en sommeil (Desert, Canyon violet, Montagnes enneigees)
 check(
 	"ordre des regions : zones des iles de progression puis regions en sommeil",
-	table.concat({ table.unpack(Dex.IslandOrder, 1, 9) }, ",") == "Savanna,Jungle,Glacier,Polar,Olympus,GreatWall,Desert,PurpleCanyon,Snow"
+	table.concat({ table.unpack(Dex.IslandOrder, 1, 9) }, ",")
+		== "Savanna,Jungle,Glacier,Polar,Olympus,GreatWall,Desert,PurpleCanyon,Snow"
 )
 
-local expected = { Savanna = 10, Jungle = 10, Desert = 4, PurpleCanyon = 3, Snow = 4, Glacier = 9, Outback = 9, Polar = 10, Jurassic = 12, Fantasy = 10, Ocean = 14, Olympus = 4, Garden = 8, GreatWall = 8 }
+local expected = {
+	Savanna = 10,
+	Jungle = 10,
+	Desert = 4,
+	PurpleCanyon = 3,
+	Snow = 4,
+	Glacier = 9,
+	Outback = 9,
+	Polar = 10,
+	Jurassic = 12,
+	Fantasy = 10,
+	Ocean = 14,
+	Olympus = 4,
+	Garden = 8,
+	GreatWall = 8,
+}
 local perIsland = true
 for island, n in pairs(expected) do
 	if #Dex.speciesOf(island) ~= n then
@@ -34,15 +50,18 @@ for island, n in pairs(expected) do
 	end
 end
 check("effectif par ile : V5 + especes ajoutees d'apres l'image", perIsland)
-check("3 a 14 especes par ile", (function()
-	for _, id in ipairs(Dex.IslandOrder) do
-		local n = #Dex.speciesOf(id)
-		if n < 3 or n > 14 then
-			return false
+check(
+	"3 a 14 especes par ile",
+	(function()
+		for _, id in ipairs(Dex.IslandOrder) do
+			local n = #Dex.speciesOf(id)
+			if n < 3 or n > 14 then
+				return false
+			end
 		end
-	end
-	return true
-end)())
+		return true
+	end)()
+)
 
 -- Anciennes especes du jeu : identifiants conserves
 for _, id in ipairs({ "Buffalo", "Zebra", "Giraffe", "Elephant", "Lion", "Gorilla", "Crocodile", "Tiger", "Rhino" }) do
@@ -52,49 +71,70 @@ end
 -- Doublons interdits : aucune espece en double, Yeti n'est pas une espece
 local names, dup = {}, false
 for _, s in ipairs(Dex.Species) do
-	if names[s.Name] then dup = true end
+	if names[s.Name] then
+		dup = true
+	end
 	names[s.Name] = true
 end
 check("aucun nom d'espece en double", not dup)
-check("Yeti : creature speciale, pas une espece", Dex.speciesById("Yeti") == nil and #Dex.Specials == 1 and Dex.Specials[1].Island == "Glacier")
+check(
+	"Yeti : creature speciale, pas une espece",
+	Dex.speciesById("Yeti") == nil and #Dex.Specials == 1 and Dex.Specials[1].Island == "Glacier"
+)
 check("Alligator supprime", Dex.speciesById("Alligator") == nil)
 
 -- Raretes et statuts
 check("7 raretes finales", #Dex.Rarities == 7)
-check("Boss/Secret/Event/Exclusive sont des statuts, pas des raretes", (function()
-	for _, s in ipairs({ "Boss", "Secret", "Event", "Exclusive" }) do
-		if table.find(Dex.Rarities, s) ~= nil then
-			return false
+check(
+	"Boss/Secret/Event/Exclusive sont des statuts, pas des raretes",
+	(function()
+		for _, s in ipairs({ "Boss", "Secret", "Event", "Exclusive" }) do
+			if table.find(Dex.Rarities, s) ~= nil then
+				return false
+			end
 		end
-	end
-	return Dex.Statuses.Boss and Dex.Statuses.Secret and Dex.Statuses.Event and Dex.Statuses.Exclusive
-end)())
+		return Dex.Statuses.Boss and Dex.Statuses.Secret and Dex.Statuses.Event and Dex.Statuses.Exclusive
+	end)()
+)
 
 -- Variante : rattachee a son espece, jamais une espece
 local okVariant = { Id = "Cheetah_Fantome", SpeciesId = "Cheetah", Rarity = "Epic", Status = "Secret" }
 check("variante valide", Dex.variantOk(okVariant))
 check("variante sans espece connue refusee", not Dex.variantOk({ Id = "X", SpeciesId = "Yeti", Rarity = "Common" }))
 check("variante avec rarete inconnue refusee", not Dex.variantOk({ Id = "X", SpeciesId = "Lion", Rarity = "Boss" }))
-check("variante avec statut inconnu refuse", not Dex.variantOk({ Id = "X", SpeciesId = "Lion", Rarity = "Common", Status = "Inconnu" }))
+check(
+	"variante avec statut inconnu refuse",
+	not Dex.variantOk({ Id = "X", SpeciesId = "Lion", Rarity = "Common", Status = "Inconnu" })
+)
 
 -- Collection : variante ne compte pas comme espece decouverte
 local col = Dex.newCollection()
 check("decouverte d'une espece", Dex.discover(col, "Lion") and Dex.discoveredCount(col) == 1)
 check("decouverte d'un id inconnu refusee", not Dex.discover(col, "Yeti") and Dex.discoveredCount(col) == 1)
-check("obtenir une variante de lion : espece comptee une seule fois", Dex.addVariant(col, { Id = "Lion_Dore", SpeciesId = "Lion", Rarity = "Epic" }) and Dex.discoveredCount(col) == 1)
+check(
+	"obtenir une variante de lion : espece comptee une seule fois",
+	Dex.addVariant(col, { Id = "Lion_Dore", SpeciesId = "Lion", Rarity = "Epic" }) and Dex.discoveredCount(col) == 1
+)
 check("variante invalide non ajoutee", not Dex.addVariant(col, { Id = "Bad", SpeciesId = "Yeti", Rarity = "Common" }))
 
 -- Pokedex par ile : seulement les especes de l'ile
 local pk = Dex.pokedex("Savanna", col)
 check("Pokedex Savane : 10 entrees", #pk == 10)
-check("Pokedex Savane : Lion decouvert, Gorille absent", (function()
-	local lion, gorilla = nil, false
-	for _, e in ipairs(pk) do
-		if e.Id == "Lion" then lion = e end
-		if e.Id == "Gorilla" then gorilla = true end
-	end
-	return lion ~= nil and lion.Discovered and not gorilla
-end)())
+check(
+	"Pokedex Savane : Lion decouvert, Gorille absent",
+	(function()
+		local lion, gorilla = nil, false
+		for _, e in ipairs(pk) do
+			if e.Id == "Lion" then
+				lion = e
+			end
+			if e.Id == "Gorilla" then
+				gorilla = true
+			end
+		end
+		return lion ~= nil and lion.Discovered and not gorilla
+	end)()
+)
 
 print(("dex : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then

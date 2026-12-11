@@ -24,8 +24,19 @@ local function allNumbers(t): boolean
 	end
 	return true
 end
-check("identifiants numeriques (visiteurs, decor, carte, bateau, enclos, canon)", allNumbers(Assets.Visitors) and allNumbers(Assets.Decor) and allNumbers(Assets.Maps) and allNumbers(Assets.Boat) and allNumbers(Assets.Pen) and type(Assets.Cannon) == "number")
-check("3 etapes de bateau (2, 4, 6 emplacements)", #Assets.Boat == 3 and Assets.Boat[1].Slots == 2 and Assets.Boat[3].Slots == 6)
+check(
+	"identifiants numeriques (visiteurs, decor, carte, bateau, enclos, canon)",
+	allNumbers(Assets.Visitors)
+		and allNumbers(Assets.Decor)
+		and allNumbers(Assets.Maps)
+		and allNumbers(Assets.Boat)
+		and allNumbers(Assets.Pen)
+		and type(Assets.Cannon) == "number"
+)
+check(
+	"3 etapes de bateau (2, 4, 6 emplacements)",
+	#Assets.Boat == 3 and Assets.Boat[1].Slots == 2 and Assets.Boat[3].Slots == 6
+)
 check("etape : 1-2 enclos -> etape 1", Assets.boatStageFor(1) == 1 and Assets.boatStageFor(2) == 1)
 check("etape : 3-4 enclos -> etape 2", Assets.boatStageFor(3) == 2 and Assets.boatStageFor(4) == 2)
 check("etape : 5-6 enclos -> etape 3", Assets.boatStageFor(5) == 3 and Assets.boatStageFor(6) == 3)

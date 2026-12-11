@@ -137,7 +137,10 @@ check("nouvelle session (meme serveur) attend", new:tryAcquire("u7") == "busy")
 check("ancienne session libere", old:release("u7") == true and store4:get("u7") == nil)
 check("nouvelle session prend le verrou", new:tryAcquire("u7") == "ok")
 local removesBefore = store4.removes
-check("liberation tardive de l'ancienne : verrou de la nouvelle intact", old:release("u7") == true and store4.removes == removesBefore and store4:get("u7").Job == "job-A:2")
+check(
+	"liberation tardive de l'ancienne : verrou de la nouvelle intact",
+	old:release("u7") == true and store4.removes == removesBefore and store4:get("u7").Job == "job-A:2"
+)
 
 -- panne du store : "error", jamais "busy" (le joueur n'est pas bloque)
 store.broken = true

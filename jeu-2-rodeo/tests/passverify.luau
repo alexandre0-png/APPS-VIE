@@ -55,7 +55,10 @@ end
 
 -- achat reel : possession confirmee a la 1re lecture (+3 s)
 local r, c = make({ true })
-check("confirme des la 1re lecture", r == "confirmed" and c.confirmed == 1 and c.revoked == 0 and c.t == 3 and c.reads == 1)
+check(
+	"confirme des la 1re lecture",
+	r == "confirmed" and c.confirmed == 1 and c.revoked == 0 and c.t == 3 and c.reads == 1
+)
 
 -- cache : faux deux fois puis vrai
 r, c = make({ false, false, true })
@@ -64,7 +67,10 @@ check("confirme apres 2 faux", r == "confirmed" and c.t == 23 and c.reads == 3)
 -- evenement forge : toujours faux -> retire apres ~60 s
 r, c = make({ false })
 check("forge : retire", r == "revoked" and c.revoked == 1 and c.confirmed == 0)
-check("forge : lectures a +3 s puis toutes les 10 s", c.reads == 7 and c.waits[1] == 3 and c.waits[2] == 10 and c.t >= 60 and c.t <= 70)
+check(
+	"forge : lectures a +3 s puis toutes les 10 s",
+	c.reads == 7 and c.waits[1] == 3 and c.waits[2] == 10 and c.t >= 60 and c.t <= 70
+)
 
 -- panne permanente du service : aucun retrait (un achat reel ne se perd pas sur une panne)
 r, c = make({ "error" })

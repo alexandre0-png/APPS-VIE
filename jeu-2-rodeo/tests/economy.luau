@@ -21,27 +21,83 @@ check("gain fractionnaire refuse", not (Economy.addCoins(w, 1.5)))
 check("gain non numerique refuse", not (Economy.addCoins(w, "10" :: any)))
 
 -- gemmes supprimees (lot 8, D5) : plus de monnaie secondaire, conversion 1 gemme = 100 pieces
-check("plus d'API gemmes ni de catalogue de prix en gemmes", Economy.addGems == nil and Economy.spend == nil and Economy.canAfford == nil and Economy.CONFIG.Prices == nil)
+check(
+	"plus d'API gemmes ni de catalogue de prix en gemmes",
+	Economy.addGems == nil and Economy.spend == nil and Economy.canAfford == nil and Economy.CONFIG.Prices == nil
+)
 check("portefeuille : une seule monnaie", Economy.newWallet().gems == nil and Economy.newWallet().coins == 0)
-check("conversion : 1 gemme = 100 pieces", Economy.GEM_TO_COINS == 100 and Economy.gemsToCoins(1) == 100 and Economy.gemsToCoins(7) == 700)
-check("conversion : valeurs invalides = 0", Economy.gemsToCoins(-3) == 0 and Economy.gemsToCoins(0 / 0) == 0 and Economy.gemsToCoins(math.huge) == 0 and Economy.gemsToCoins("5" :: any) == 0 and Economy.gemsToCoins(nil) == 0)
+check(
+	"conversion : 1 gemme = 100 pieces",
+	Economy.GEM_TO_COINS == 100 and Economy.gemsToCoins(1) == 100 and Economy.gemsToCoins(7) == 700
+)
+check(
+	"conversion : valeurs invalides = 0",
+	Economy.gemsToCoins(-3) == 0
+		and Economy.gemsToCoins(0 / 0) == 0
+		and Economy.gemsToCoins(math.huge) == 0
+		and Economy.gemsToCoins("5" :: any) == 0
+		and Economy.gemsToCoins(nil) == 0
+)
 
 -- gains de course (D11) : l'argent de course vient UNIQUEMENT des caisses d'argent
-check("plus de paiement au metre, aux captures ni de pieces au sol", Economy.runReward == nil and Economy.captureReward == nil and Economy.pickupValue == nil and Economy.CONFIG.CoinsPerMeter == nil and Economy.CONFIG.CaptureReward == nil)
+check(
+	"plus de paiement au metre, aux captures ni de pieces au sol",
+	Economy.runReward == nil
+		and Economy.captureReward == nil
+		and Economy.pickupValue == nil
+		and Economy.CONFIG.CoinsPerMeter == nil
+		and Economy.CONFIG.CaptureReward == nil
+)
 check("les captures rapportent 0 piece", Economy.CAPTURE_COINS == 0)
 local CFG = Economy.CONFIG
 check("caisse de depart en Savane = base", Economy.crateValue(0, "Savanna") == CFG.CrateBase)
-check("facteur de distance : 1 au depart, maximum a la rampe", Economy.crateFactor(0) == 1 and Economy.crateFactor(CFG.CrateDistanceRamp) == CFG.CrateDistanceMax)
-check("facteur de distance borne (jamais au-dela du maximum)", Economy.crateFactor(1e12) == CFG.CrateDistanceMax and Economy.crateFactor(math.huge) == CFG.CrateDistanceMax)
-check("facteur de distance : valeurs invalides = 1", Economy.crateFactor(-50) == 1 and Economy.crateFactor(0 / 0) == 1 and Economy.crateFactor(nil) == 1 and Economy.crateFactor("x" :: any) == 1)
-check("facteur de distance : lineaire (mi-rampe = 1,75)", math.abs(Economy.crateFactor(CFG.CrateDistanceRamp / 2) - 1.75) < 1e-9)
-check("valeur d'une caisse : entier positif", Economy.crateValue(777, "Jungle") % 1 == 0 and Economy.crateValue(777, "Jungle") > 0)
-check("valeur de caisse : multiplicateur de monture (borne a 10, invalide = 1)", Economy.crateValue(0, "Savanna", 2) == 2 * CFG.CrateBase and Economy.crateValue(0, "Savanna", 1e9) == 10 * CFG.CrateBase and Economy.crateValue(0, "Savanna", 0 / 0) == CFG.CrateBase and Economy.crateValue(0, "Savanna", -3) == 0)
-check("distance negative ou NaN : valeur de depart", Economy.crateValue(-100, "Savanna") == CFG.CrateBase and Economy.crateValue(0 / 0, "Savanna") == CFG.CrateBase)
-check("zone inconnue : multiplicateur 1", Economy.crateValue(0, "Atlantide") == CFG.CrateBase and Economy.zoneMult("Atlantide") == 1 and Economy.zoneMult(nil) == 1)
+check(
+	"facteur de distance : 1 au depart, maximum a la rampe",
+	Economy.crateFactor(0) == 1 and Economy.crateFactor(CFG.CrateDistanceRamp) == CFG.CrateDistanceMax
+)
+check(
+	"facteur de distance borne (jamais au-dela du maximum)",
+	Economy.crateFactor(1e12) == CFG.CrateDistanceMax and Economy.crateFactor(math.huge) == CFG.CrateDistanceMax
+)
+check(
+	"facteur de distance : valeurs invalides = 1",
+	Economy.crateFactor(-50) == 1
+		and Economy.crateFactor(0 / 0) == 1
+		and Economy.crateFactor(nil) == 1
+		and Economy.crateFactor("x" :: any) == 1
+)
+check(
+	"facteur de distance : lineaire (mi-rampe = 1,75)",
+	math.abs(Economy.crateFactor(CFG.CrateDistanceRamp / 2) - 1.75) < 1e-9
+)
+check(
+	"valeur d'une caisse : entier positif",
+	Economy.crateValue(777, "Jungle") % 1 == 0 and Economy.crateValue(777, "Jungle") > 0
+)
+check(
+	"valeur de caisse : multiplicateur de monture (borne a 10, invalide = 1)",
+	Economy.crateValue(0, "Savanna", 2) == 2 * CFG.CrateBase
+		and Economy.crateValue(0, "Savanna", 1e9) == 10 * CFG.CrateBase
+		and Economy.crateValue(0, "Savanna", 0 / 0) == CFG.CrateBase
+		and Economy.crateValue(0, "Savanna", -3) == 0
+)
+check(
+	"distance negative ou NaN : valeur de depart",
+	Economy.crateValue(-100, "Savanna") == CFG.CrateBase and Economy.crateValue(0 / 0, "Savanna") == CFG.CrateBase
+)
+check(
+	"zone inconnue : multiplicateur 1",
+	Economy.crateValue(0, "Atlantide") == CFG.CrateBase
+		and Economy.zoneMult("Atlantide") == 1
+		and Economy.zoneMult(nil) == 1
+)
 local maxValue = Economy.crateValue(1e9, "Snow")
 check("valeur maximale bornee (base x 3,2 x 2,5)", maxValue == math.floor(CFG.CrateBase * 3.2 * 2.5 + 1e-6))
-check("le plafond monte avec l'ile", Economy.maxCoinsPerRun("Jungle") > Economy.maxCoinsPerRun("Savanna") and Economy.maxCoinsPerRun("Snow") > Economy.maxCoinsPerRun("Jungle"))
+check(
+	"le plafond monte avec l'ile",
+	Economy.maxCoinsPerRun("Jungle") > Economy.maxCoinsPerRun("Savanna")
+		and Economy.maxCoinsPerRun("Snow") > Economy.maxCoinsPerRun("Jungle")
+)
 -- garde-fou par course : jamais au-dela du plafond, jamais negatif
 local capSav = Economy.maxCoinsPerRun("Savanna")
 local gain, hit = Economy.crateGain(75, 0, "Savanna")

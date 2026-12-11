@@ -70,6 +70,7 @@ local HubEnterRemote = Remotes:WaitForChild("HubEnter")
 local ZoneUnlockRemote = Remotes:WaitForChild("ZoneUnlock")
 local ZooActionRemote = Remotes:WaitForChild("ZooAction")
 local ZooUI = require(script.Parent:WaitForChild("ZooUI"))
+local ShopUI = require(script.Parent:WaitForChild("ShopUI"))
 local MapUI = require(script.Parent:WaitForChild("MapUI"))
 local MissionsUI = require(script.Parent:WaitForChild("MissionsUI"))
 local TutorialUI = require(script.Parent:WaitForChild("TutorialUI"))
@@ -1188,8 +1189,20 @@ endZoo.Activated:Connect(function()
 		openPanel("zoo")
 	end
 end)
+-- Boutique 3D (ShopUI) ; l'ancien panneau "shop" reste utilise pour l'equipement des skins.
+local shopUI = ShopUI.new(gui, {
+	getProgress = function()
+		return lastProgress
+	end,
+	requestProgress = function()
+		ProgressRequestRemote:FireServer()
+	end,
+	onEquip = function()
+		openPanel("shop")
+	end,
+})
 shopButton.Activated:Connect(function()
-	openPanel("shop")
+	shopUI:Open()
 end)
 missionsButton.Activated:Connect(function()
 	openPanel("missions")

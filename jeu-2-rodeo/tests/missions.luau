@@ -63,20 +63,25 @@ check("claim inconnue refusee", not ok)
 check("etat sans champs quotidiens", s.dayKey == nil and s.daily == nil and Missions.rollover == nil)
 check("succes reclame : toujours refuse des jours plus tard", not (Missions.claim(s, "p_rare", t0 + 40 * DAY)))
 check("progression conservee", s.progress.p_rare == 1 and s.claimed.p_rare == true)
-check("aucune quotidienne dans les succes", (function()
-	for _, v in Missions.view(s, t0) do
-		if v.kind ~= "permanent" then
-			return false
+check(
+	"aucune quotidienne dans les succes",
+	(function()
+		for _, v in Missions.view(s, t0) do
+			if v.kind ~= "permanent" then
+				return false
+			end
 		end
-	end
-	return #Missions.view(s, t0) == 4
-end)())
+		return #Missions.view(s, t0) == 4
+	end)()
+)
 
 -- fromSaved
-local loaded = Missions.fromSaved(
-	{ dayKey = 20000, daily = { "d_x" }, progress = { p_rare = 1, faux = 9, d_coins = -4 }, claimed = { p_rare = true } },
-	t0
-)
+local loaded = Missions.fromSaved({
+	dayKey = 20000,
+	daily = { "d_x" },
+	progress = { p_rare = 1, faux = 9, d_coins = -4 },
+	claimed = { p_rare = true },
+}, t0)
 check("fromSaved filtre", loaded.progress.faux == nil and loaded.progress.d_coins == nil and loaded.claimed.p_rare)
 check("fromSaved nil ok", Missions.fromSaved(nil, t0).version == 1)
 check("fromSaved ignore les anciennes quotidiennes", loaded.daily == nil and loaded.dayKey == nil)

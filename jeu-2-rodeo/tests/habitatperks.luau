@@ -363,7 +363,10 @@ check(
 		and l[9].EatAnything == true
 		and l[9].AngerOnEatSeconds <= lim.AngerOnEatSeconds
 )
-check("Lion : plus de colere classique ni de pouvoir de capacite", l[9].AngerBonusSeconds == 0 and l[9].PowerKind == "EatAnything")
+check(
+	"Lion : plus de colere classique ni de pouvoir de capacite",
+	l[9].AngerBonusSeconds == 0 and l[9].PowerKind == "EatAnything"
+)
 local zn = Perks.effectsAt("Zebra", 9)
 check(
 	"autres especes : valeurs neutres de MANGER",

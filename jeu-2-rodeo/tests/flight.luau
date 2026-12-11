@@ -18,7 +18,10 @@ local animals = AnimalConfig.Animals
 local f = cfg.Flight
 
 -- 1. La vitesse de la monture determine la duree, la hauteur et la distance du saut
-check("duree croissante avec la vitesse", Flight.airTime(20, cfg) < Flight.airTime(40, cfg) and Flight.airTime(40, cfg) < Flight.airTime(70, cfg))
+check(
+	"duree croissante avec la vitesse",
+	Flight.airTime(20, cfg) < Flight.airTime(40, cfg) and Flight.airTime(40, cfg) < Flight.airTime(70, cfg)
+)
 check("hauteur croissante avec la vitesse", Flight.peak(20, cfg) < Flight.peak(60, cfg))
 check("distance croissante avec la vitesse", Flight.distance(30, cfg) < Flight.distance(60, cfg))
 check("duree bornee", Flight.airTime(1e9, cfg) == f.AirMax and Flight.airTime(-5, cfg) == f.AirBase)
@@ -37,7 +40,10 @@ for _, a in pairs(animals) do
 	minHold, maxHold = math.min(minHold, h), math.max(maxHold, h)
 end
 check("maintien dans les bornes", minHold >= f.HoldMin and maxHold <= f.HoldMax)
-check("especes rares : maintien >= commun", Flight.holdTime(animals.Elephant, cfg) >= Flight.holdTime(animals.Zebra, cfg))
+check(
+	"especes rares : maintien >= commun",
+	Flight.holdTime(animals.Elephant, cfg) >= Flight.holdTime(animals.Zebra, cfg)
+)
 
 -- 4. Ciblage : le plus proche dans le cercle, pas les animaux pris, pas ceux hors cercle
 local specs = {
@@ -65,7 +71,10 @@ for i = 1, 100 do
 	px, py, pz = nx, ny, nz
 end
 check("traction : pas de teleportation (pas max < 1,2 stud)", maxJump < 1.2)
-check("traction : duree bornee", Flight.pullTime(1, cfg) == f.PullMinTime and Flight.pullTime(1e6, cfg) == f.PullMaxTime)
+check(
+	"traction : duree bornee",
+	Flight.pullTime(1, cfg) == f.PullMinTime and Flight.pullTime(1e6, cfg) == f.PullMaxTime
+)
 
 -- 6. Vol complet avec capture
 local function newFlight(speed, x, z)
@@ -88,7 +97,10 @@ do
 	local st = newFlight(38)
 	local log, n = run(st, { Dir = 0, Held = true, Specs = { target }, Animals = animals, TargetY = 4 })
 	check("capture : issue captured", st.Result == "captured")
-	check("capture : evenements dans l'ordre Candidate, Rope, Captured", table.concat(log, ",") == "Candidate,Rope,Captured")
+	check(
+		"capture : evenements dans l'ordre Candidate, Rope, Captured",
+		table.concat(log, ",") == "Candidate,Rope,Captured"
+	)
 	check("capture : arrivee a la position de l'animal", st.X == target.X and st.Z == target.Z)
 	check("capture : duree totale bornee", n * dt < f.AirMax + f.Grace + f.RopeTime + f.PullMaxTime + 0.2)
 	check("capture : la corde met RopeTime a se deployer", st.Rope == 1)
@@ -122,7 +134,8 @@ do
 	local steps = 0
 	while st.Phase == "air" and steps < 1000 do
 		-- maintient par rafales plus courtes que le temps requis
-		ctx.Held = (steps % math.max(2, math.floor(needed / dt * 0.5))) ~= 0 and (steps % math.max(2, math.floor(needed / dt * 0.5))) < math.floor(needed / dt * 0.4)
+		ctx.Held = (steps % math.max(2, math.floor(needed / dt * 0.5))) ~= 0
+			and (steps % math.max(2, math.floor(needed / dt * 0.5))) < math.floor(needed / dt * 0.4)
 		Flight.step(st, dt, ctx, cfg)
 		steps += 1
 	end
@@ -150,7 +163,10 @@ do
 		Flight.step(st, dt, ctx, cfg)
 		steps += 1
 	end
-	check("reprise du maintien : la capture aboutit", st.Result == "captured" or st.Phase == "rope" or st.Phase == "pull" or st.Phase == "done")
+	check(
+		"reprise du maintien : la capture aboutit",
+		st.Result == "captured" or st.Phase == "rope" or st.Phase == "pull" or st.Phase == "done"
+	)
 end
 
 -- 9c. Delai de grace : le lasso reste possible apres la fin de l'arc
@@ -170,7 +186,10 @@ do
 		passedEnd = passedEnd or (st.T > st.Duration and st.Phase == "air")
 		guard += 1
 	end
-	check("grace : le cavalier reste en vol apres la fin de l'arc (glisse, hauteur nulle)", passedEnd and st.Height == 0)
+	check(
+		"grace : le cavalier reste en vol apres la fin de l'arc (glisse, hauteur nulle)",
+		passedEnd and st.Height == 0
+	)
 	while st.Phase ~= "done" and guard < 400 do
 		Flight.step(st, dt, ctx, cfg)
 		guard += 1
@@ -198,8 +217,14 @@ do
 	run(big, { Dir = 1e9, Held = false, Specs = {}, Animals = animals })
 	check("direction enorme bornee a +-1", big.X <= (Flight.airTime(38, cfg) + f.Grace + dt) * f.AirSteer + 1e-6)
 	local dead = newFlight(38)
-	check("dt invalide : aucun effet", #Flight.step(dead, 0 / 0, { Specs = {}, Animals = animals }, cfg) == 0 and dead.T == 0)
-	check("dt negatif : aucun effet", #Flight.step(dead, -1, { Specs = {}, Animals = animals }, cfg) == 0 and dead.T == 0)
+	check(
+		"dt invalide : aucun effet",
+		#Flight.step(dead, 0 / 0, { Specs = {}, Animals = animals }, cfg) == 0 and dead.T == 0
+	)
+	check(
+		"dt negatif : aucun effet",
+		#Flight.step(dead, -1, { Specs = {}, Animals = animals }, cfg) == 0 and dead.T == 0
+	)
 end
 
 -- 12. Vitesse invalide
@@ -224,9 +249,13 @@ do
 	for _ = 1, 400 do
 		local specs = {}
 		for _ = 1, math.floor(rnd() * 6) do
-			table.insert(specs, { X = (rnd() - 0.5) * 55, Z = -rnd() * 90, Name = names[math.floor(rnd() * #names) + 1] })
+			table.insert(
+				specs,
+				{ X = (rnd() - 0.5) * 55, Z = -rnd() * 90, Name = names[math.floor(rnd() * #names) + 1] }
+			)
 		end
-		local st = Flight.new({ X = (rnd() - 0.5) * 50, Z = 0, Y = 3, Speed = 20 + rnd() * 60, Distance = rnd() * 4000 }, cfg)
+		local st =
+			Flight.new({ X = (rnd() - 0.5) * 50, Z = 0, Y = 3, Speed = 20 + rnd() * 60, Distance = rnd() * 4000 }, cfg)
 		local ctx = { Dir = 0, Held = true, Specs = specs, Animals = animals }
 		local steps = 0
 		while st.Phase ~= "done" and steps < 1000 do
@@ -258,7 +287,10 @@ do
 		end
 	end
 	check("fuzz : 400 vols, aucun NaN, phases valides, toujours termines", ok)
-	check("fuzz : des captures et des manques se produisent (" .. captures .. "/" .. misses .. ")", captures > 20 and misses > 20)
+	check(
+		"fuzz : des captures et des manques se produisent (" .. captures .. "/" .. misses .. ")",
+		captures > 20 and misses > 20
+	)
 end
 
 print(string.format("flight : %d OK, %d echec(s)", passed, failed))

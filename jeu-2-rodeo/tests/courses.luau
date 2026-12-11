@@ -36,18 +36,42 @@ local ISLANDS = { -- ordre du document : id de zone courant (rang), multiplicate
 for _, entry in ipairs(ISLANDS) do
 	check(entry[1] .. " : multiplicateur " .. entry[2], Economy.zoneMult(entry[1]) == entry[2])
 end
-check("ids cibles : Glacier = Desert, Polar = PurpleCanyon, Olympus = GreatWall = Snow", Economy.zoneMult("Glacier") == 1.9 and Economy.zoneMult("Polar") == 2.5 and Economy.zoneMult("Olympus") == 3.2 and Economy.zoneMult("GreatWall") == 3.2)
+check(
+	"ids cibles : Glacier = Desert, Polar = PurpleCanyon, Olympus = GreatWall = Snow",
+	Economy.zoneMult("Glacier") == 1.9
+		and Economy.zoneMult("Polar") == 2.5
+		and Economy.zoneMult("Olympus") == 3.2
+		and Economy.zoneMult("GreatWall") == 3.2
+)
 for i = 2, #ISLANDS do
-	check(ISLANDS[i][1] .. " > " .. ISLANDS[i - 1][1], Economy.zoneMult(ISLANDS[i][1]) > Economy.zoneMult(ISLANDS[i - 1][1]))
-	check(ISLANDS[i][1] .. " : plafond de course plus haut", Economy.maxCoinsPerRun(ISLANDS[i][1]) > Economy.maxCoinsPerRun(ISLANDS[i - 1][1]))
+	check(
+		ISLANDS[i][1] .. " > " .. ISLANDS[i - 1][1],
+		Economy.zoneMult(ISLANDS[i][1]) > Economy.zoneMult(ISLANDS[i - 1][1])
+	)
+	check(
+		ISLANDS[i][1] .. " : plafond de course plus haut",
+		Economy.maxCoinsPerRun(ISLANDS[i][1]) > Economy.maxCoinsPerRun(ISLANDS[i - 1][1])
+	)
 end
 -- D11 : valeur d'une caisse = base x ile x facteur de distance (tableau du document, section 5)
 local CFG = Economy.CONFIG
-check("base 30, facteur 1 -> 2,5 sur 1 500 m, 6 caisses par 1 000 m", CFG.CrateBase == 30 and CFG.CrateDistanceMax == 2.5 and CFG.CrateDistanceRamp == 1500 and CFG.CratesPerKm == 6)
+check(
+	"base 30, facteur 1 -> 2,5 sur 1 500 m, 6 caisses par 1 000 m",
+	CFG.CrateBase == 30 and CFG.CrateDistanceMax == 2.5 and CFG.CrateDistanceRamp == 1500 and CFG.CratesPerKm == 6
+)
 for _, entry in ipairs(ISLANDS) do
-	check(entry[1] .. " : caisse de depart = 30 x " .. entry[2], Economy.crateValue(0, entry[1]) == math.floor(30 * entry[2] + 1e-6))
-	check(entry[1] .. " : caisse a 1 500 m = 75 x " .. entry[2], Economy.crateValue(1500, entry[1]) == math.floor(75 * entry[2] + 1e-6))
-	check(entry[1] .. " : caisse bornee au-dela de 1 500 m", Economy.crateValue(9000, entry[1]) == Economy.crateValue(1500, entry[1]))
+	check(
+		entry[1] .. " : caisse de depart = 30 x " .. entry[2],
+		Economy.crateValue(0, entry[1]) == math.floor(30 * entry[2] + 1e-6)
+	)
+	check(
+		entry[1] .. " : caisse a 1 500 m = 75 x " .. entry[2],
+		Economy.crateValue(1500, entry[1]) == math.floor(75 * entry[2] + 1e-6)
+	)
+	check(
+		entry[1] .. " : caisse bornee au-dela de 1 500 m",
+		Economy.crateValue(9000, entry[1]) == Economy.crateValue(1500, entry[1])
+	)
 	local previous = -1
 	local grows = true
 	for d = 0, 1600, 100 do
@@ -56,11 +80,18 @@ for _, entry in ipairs(ISLANDS) do
 		previous = v
 	end
 	check(entry[1] .. " : la valeur ne decroit jamais avec la distance", grows)
-	check(entry[1] .. " : la valeur croit avec la distance (0 m < 750 m < 1 500 m)", Economy.crateValue(0, entry[1]) < Economy.crateValue(750, entry[1]) and Economy.crateValue(750, entry[1]) < Economy.crateValue(1500, entry[1]))
+	check(
+		entry[1] .. " : la valeur croit avec la distance (0 m < 750 m < 1 500 m)",
+		Economy.crateValue(0, entry[1]) < Economy.crateValue(750, entry[1])
+			and Economy.crateValue(750, entry[1]) < Economy.crateValue(1500, entry[1])
+	)
 end
 for _, d in ipairs({ 0, 400, 1000, 1500, 4000 }) do
 	for i = 2, #ISLANDS do
-		check("a " .. d .. " m : " .. ISLANDS[i][1] .. " > " .. ISLANDS[i - 1][1], Economy.crateValue(d, ISLANDS[i][1]) > Economy.crateValue(d, ISLANDS[i - 1][1]))
+		check(
+			"a " .. d .. " m : " .. ISLANDS[i][1] .. " > " .. ISLANDS[i - 1][1],
+			Economy.crateValue(d, ISLANDS[i][1]) > Economy.crateValue(d, ISLANDS[i - 1][1])
+		)
 	end
 end
 -- captures : 0 piece (elles gardent XP, collection et progression)
@@ -104,13 +135,23 @@ local function encounterOdds(island: string): { number }
 end
 
 -- Raretes et probabilites de rencontre (section 10.1 et 10.3)
-check("poids de rencontre 60 / 25 / 10 / 4 / 1", weights.Common == 60 and weights.Uncommon == 25 and weights.Rare == 10 and weights.Epic == 4 and weights.Legendary == 1)
+check(
+	"poids de rencontre 60 / 25 / 10 / 4 / 1",
+	weights.Common == 60
+		and weights.Uncommon == 25
+		and weights.Rare == 10
+		and weights.Epic == 4
+		and weights.Legendary == 1
+)
 local sav = encounterOdds("Savanna")
 check("Savane : Buffle et Zebre 30 % chacun", near(sav[1], 0.303, 0.01) and near(sav[2], 0.303, 0.01))
 check("Savane : Lion et Guepard 2 %", near(sav[9], 0.0202, 0.02) and near(sav[10], 0.0202, 0.02))
 check("Jungle : l'Hippopotame, seul Peu commun, sort a 26 %", near(encounterOdds("Jungle")[6], 0.263, 0.01))
 check("Montagne : l'Aigle 4 %", near(encounterOdds("Desert")[9], 0.04, 0.03))
-check("Antique : Hydre et Dragon chinois 0,5 %", near(encounterOdds("Snow")[11], 0.0049, 0.05) and near(encounterOdds("Snow")[12], 0.0049, 0.05))
+check(
+	"Antique : Hydre et Dragon chinois 0,5 %",
+	near(encounterOdds("Snow")[11], 0.0049, 0.05) and near(encounterOdds("Snow")[12], 0.0049, 0.05)
+)
 for island, list in pairs(SPECIES) do
 	local total = 0
 	for _, p in ipairs(encounterOdds(island)) do
@@ -127,15 +168,24 @@ do
 		totalSeen += 1
 	end
 end
-check("Spawner reel (Savane) : communs ~ 60 % (+-8 pts)", totalSeen > 1000 and math.abs(counts.Common / totalSeen - 0.60) < 0.08)
-check("Spawner reel (Savane) : epiques rares (< 8 %)", counts.Epic / math.max(1, totalSeen) < 0.08 and counts.Legendary == 0)
+check(
+	"Spawner reel (Savane) : communs ~ 60 % (+-8 pts)",
+	totalSeen > 1000 and math.abs(counts.Common / totalSeen - 0.60) < 0.08
+)
+check(
+	"Spawner reel (Savane) : epiques rares (< 8 %)",
+	counts.Epic / math.max(1, totalSeen) < 0.08 and counts.Legendary == 0
+)
 -- lot 3 « iles » : les 31 especes ORIGINELLES des iles 3 a 5 (Glacier 9, Polar 10, Antique 12, section 10.2) entrent au
 -- catalogue (31 -> 62) ; aucune espece hors du Dex n'est creee. Raretes reelles = tableau 10.2 (verifie ci-dessous).
 local nCatalog = 0
 for _ in pairs(AnimalConfig.Animals) do
 	nCatalog += 1
 end
-check("especes de course : 31 + 31 originelles des iles 3 a 5 (AnimalConfig = 62)", nCatalog == 62 and #Variants.Species == 62)
+check(
+	"especes de course : 31 + 31 originelles des iles 3 a 5 (AnimalConfig = 62)",
+	nCatalog == 62 and #Variants.Species == 62
+)
 do
 	local code = { Common = "C", Uncommon = "U", Rare = "R", Epic = "E", Legendary = "L" }
 	local function raritiesOf(zones: { string }): string
@@ -150,9 +200,18 @@ do
 		end)
 		return table.concat(out, "")
 	end
-	check("raretes reelles Montagne (Glacier) = tableau 10.2", raritiesOf({ "Glacier" }) == table.concat(DOC_SPECIES.Desert, ""))
-	check("raretes reelles Neige (Polar) = tableau 10.2", raritiesOf({ "Polar" }) == table.concat(DOC_SPECIES.PurpleCanyon, ""))
-	check("raretes reelles Antique (Olympe + Grande Muraille) = tableau 10.2", raritiesOf({ "Olympus", "GreatWall" }) == table.concat(DOC_SPECIES.Snow, ""))
+	check(
+		"raretes reelles Montagne (Glacier) = tableau 10.2",
+		raritiesOf({ "Glacier" }) == table.concat(DOC_SPECIES.Desert, "")
+	)
+	check(
+		"raretes reelles Neige (Polar) = tableau 10.2",
+		raritiesOf({ "Polar" }) == table.concat(DOC_SPECIES.PurpleCanyon, "")
+	)
+	check(
+		"raretes reelles Antique (Olympe + Grande Muraille) = tableau 10.2",
+		raritiesOf({ "Olympus", "GreatWall" }) == table.concat(DOC_SPECIES.Snow, "")
+	)
 end
 check("Catalog : libelle « Peu commun »", Catalog.Rarities.Uncommon.DisplayName == "Peu commun")
 
@@ -161,7 +220,15 @@ local tiers = { Common = 0, Uncommon = 0, Rare = 0, Epic = 0, Legendary = 0 }
 for _, v in ipairs(Variants.List.Buffalo) do
 	tiers[v.Rarity] += 1
 end
-check("9 variantes : 1 / 2 / 3 / 2 / 1", #Variants.List.Buffalo == 9 and tiers.Common == 1 and tiers.Uncommon == 2 and tiers.Rare == 3 and tiers.Epic == 2 and tiers.Legendary == 1)
+check(
+	"9 variantes : 1 / 2 / 3 / 2 / 1",
+	#Variants.List.Buffalo == 9
+		and tiers.Common == 1
+		and tiers.Uncommon == 2
+		and tiers.Rare == 3
+		and tiers.Epic == 2
+		and tiers.Legendary == 1
+)
 local function tierOdds(progress: number, owned): { [string]: number }
 	local out = { Common = 0, Uncommon = 0, Rare = 0, Epic = 0, Legendary = 0 }
 	for id, p in pairs(Variants.odds("Buffalo", progress, owned, GameConfig)) do
@@ -172,16 +239,48 @@ end
 local o0, o3, o6 = tierOdds(0), tierOdds(0.5), tierOdds(1)
 -- tableau 11 : debut 42,4 / 33,9 / 19,1 / 4,2 / 0,4 ; 3 000 m : 25,4->34,8 ... Mythique 0,7 ; >= 6 000 m : 0,9
 check("variantes debut de course : Normale 42,4 %", near(o0.Common, 0.424, 0.01))
-check("variantes debut de course : Insolite 33,9 %, Rare 19,1 %", near(o0.Uncommon, 0.339, 0.01) and near(o0.Rare, 0.191, 0.01))
-check("variantes debut de course : Precieuse 4,2 %, Mythique 0,4 %", near(o0.Epic, 0.042, 0.02) and near(o0.Legendary, 0.0042, 0.05))
-check("variantes a 3 000 m : Normale 34,8 %, Mythique 0,7 %", near(o3.Common, 0.348, 0.02) and near(o3.Legendary, 0.007, 0.08))
-check("variantes a 6 000 m : Normale 29,6 %, Mythique 0,9 %", near(o6.Common, 0.296, 0.02) and near(o6.Legendary, 0.009, 0.08))
+check(
+	"variantes debut de course : Insolite 33,9 %, Rare 19,1 %",
+	near(o0.Uncommon, 0.339, 0.01) and near(o0.Rare, 0.191, 0.01)
+)
+check(
+	"variantes debut de course : Precieuse 4,2 %, Mythique 0,4 %",
+	near(o0.Epic, 0.042, 0.02) and near(o0.Legendary, 0.0042, 0.05)
+)
+check(
+	"variantes a 3 000 m : Normale 34,8 %, Mythique 0,7 %",
+	near(o3.Common, 0.348, 0.02) and near(o3.Legendary, 0.007, 0.08)
+)
+check(
+	"variantes a 6 000 m : Normale 29,6 %, Mythique 0,9 %",
+	near(o6.Common, 0.296, 0.02) and near(o6.Legendary, 0.009, 0.08)
+)
 check("la Mythique reste rare : < 1 % meme en fin de course", o6.Legendary < 0.01)
 check("la Mythique n'est jamais 9 fois plus probable qu'au depart", o6.Legendary < o0.Legendary * 3)
-check("multiplicateurs de capture 1 / 1,5 / 2 / 4 / 10", V.RewardMult.Common == 1 and V.RewardMult.Uncommon == 1.5 and V.RewardMult.Rare == 2 and V.RewardMult.Epic == 4 and V.RewardMult.Legendary == 10)
-check("bonus d'habitat 0 / 3 / 6 / 10 / 20 % (plafond 50 %)", V.ZooBonus.Uncommon == 0.03 and V.ZooBonus.Rare == 0.06 and V.ZooBonus.Epic == 0.10 and V.ZooBonus.Legendary == 0.20 and V.ZooBonusCap == 0.5)
+check(
+	"multiplicateurs de capture 1 / 1,5 / 2 / 4 / 10",
+	V.RewardMult.Common == 1
+		and V.RewardMult.Uncommon == 1.5
+		and V.RewardMult.Rare == 2
+		and V.RewardMult.Epic == 4
+		and V.RewardMult.Legendary == 10
+)
+check(
+	"bonus d'habitat 0 / 3 / 6 / 10 / 20 % (plafond 50 %)",
+	V.ZooBonus.Uncommon == 0.03
+		and V.ZooBonus.Rare == 0.06
+		and V.ZooBonus.Epic == 0.10
+		and V.ZooBonus.Legendary == 0.20
+		and V.ZooBonusCap == 0.5
+)
 -- cumul : les multiplicateurs de variante ne s'additionnent pas a ceux d'ile, ils se multiplient une seule fois
-check("noms des paliers de variante", V.RarityNames.Common == "Normale" and V.RarityNames.Uncommon == "Insolite" and V.RarityNames.Epic == "Précieuse" and V.RarityNames.Legendary == "Mythique")
+check(
+	"noms des paliers de variante",
+	V.RarityNames.Common == "Normale"
+		and V.RarityNames.Uncommon == "Insolite"
+		and V.RarityNames.Epic == "Précieuse"
+		and V.RarityNames.Legendary == "Mythique"
+)
 -- une variante ne multiplie pas les especes : Dex et Variants gardent 31 especes de course
 check("variante possedee non sur-proposee", V.OwnedBoost == 1)
 
@@ -209,18 +308,34 @@ do
 			metersZone[seg.Zone] = (metersZone[seg.Zone] or 0) + GameConfig.SegmentLength
 			check("aucune piece au sol dans un segment (plus de CoinChance)", (seg :: any).Coins == nil)
 			for _, c in ipairs(seg.Crates) do
-				valid = valid and c.Z <= seg.StartZ and c.Z > seg.EndZ and c.Zone == seg.Zone and c.Y == GameConfig.CrateY and math.abs(c.X) <= GameConfig.GroundWidth / 2
+				valid = valid
+					and c.Z <= seg.StartZ
+					and c.Z > seg.EndZ
+					and c.Zone == seg.Zone
+					and c.Y == GameConfig.CrateY
+					and math.abs(c.X) <= GameConfig.GroundWidth / 2
 			end
 		end
 	end
 	local density = totalCrates / (totalMeters / 1000)
 	check("generation : pistes valides, caisses dans leur segment et sur le terrain", valid)
-	check("generation : ~6 caisses par 1 000 m (mesure " .. string.format("%.2f", density) .. ")", math.abs(density - CFG.CratesPerKm) <= 0.5 and GameConfig.CratesPerKm == CFG.CratesPerKm)
+	check(
+		"generation : ~6 caisses par 1 000 m (mesure " .. string.format("%.2f", density) .. ")",
+		math.abs(density - CFG.CratesPerKm) <= 0.5 and GameConfig.CratesPerKm == CFG.CratesPerKm
+	)
 	for zone, n in pairs(perZone) do
 		local d = n / (metersZone[zone] / 1000)
-		check("generation : " .. zone .. " entre 5 et 7 caisses par 1 000 m (mesure " .. string.format("%.2f", d) .. ")", d >= 5 and d <= 7)
+		check(
+			"generation : " .. zone .. " entre 5 et 7 caisses par 1 000 m (mesure " .. string.format("%.2f", d) .. ")",
+			d >= 5 and d <= 7
+		)
 	end
-	check("GameConfig : plus de reglages de pieces au sol", (GameConfig :: any).CoinChance == nil and (GameConfig :: any).CoinGroupMin == nil and (GameConfig :: any).CoinRadius == nil)
+	check(
+		"GameConfig : plus de reglages de pieces au sol",
+		(GameConfig :: any).CoinChance == nil
+			and (GameConfig :: any).CoinGroupMin == nil
+			and (GameConfig :: any).CoinRadius == nil
+	)
 end
 
 -- Modele d'une course (identique a tools/economy_sim.py, _avg_breakdown) calcule avec les modules du jeu : revenu moyen des
@@ -300,18 +415,40 @@ for _, row in ipairs(DOC) do
 	local island, name, target = row[1], row[2], row[3]
 	local got = averageRun(PROFILES[name], island)
 	local label = island .. " / " .. name
-	check(label .. " : caisses ~ " .. target .. " (+-" .. (row[4] and "8" or "20") .. " %, mesure " .. string.format("%.0f", got) .. ")", near(got, target, row[4] and TOL_MAIN or TOL_ALL))
+	check(
+		label
+			.. " : caisses ~ "
+			.. target
+			.. " (+-"
+			.. (row[4] and "8" or "20")
+			.. " %, mesure "
+			.. string.format("%.0f", got)
+			.. ")",
+		near(got, target, row[4] and TOL_MAIN or TOL_ALL)
+	)
 	errSum += math.abs(got / target - 1)
 	results[label] = got
 end
-check("revenu moyen conserve : ecart moyen des 15 combinaisons <= 6 % (mesure " .. string.format("%.1f", 100 * errSum / #DOC) .. " %)", errSum / #DOC <= TOL_MEAN)
+check(
+	"revenu moyen conserve : ecart moyen des 15 combinaisons <= 6 % (mesure "
+		.. string.format("%.1f", 100 * errSum / #DOC)
+		.. " %)",
+	errSum / #DOC <= TOL_MEAN
+)
 -- gains moyens : plus on est fort, plus on gagne ; plus on avance d'ile, plus on gagne a profil egal
 for _, entry in ipairs(ISLANDS) do
 	local island = entry[1]
-	check(island .. " : debutant < intermediaire < avance", results[island .. " / Debutant"] < results[island .. " / Intermediaire"] and results[island .. " / Intermediaire"] < results[island .. " / Avance"])
+	check(
+		island .. " : debutant < intermediaire < avance",
+		results[island .. " / Debutant"] < results[island .. " / Intermediaire"]
+			and results[island .. " / Intermediaire"] < results[island .. " / Avance"]
+	)
 end
 for i = 2, #ISLANDS do
-	check(ISLANDS[i][1] .. " rapporte plus que " .. ISLANDS[i - 1][1] .. " (debutant)", results[ISLANDS[i][1] .. " / Debutant"] > results[ISLANDS[i - 1][1] .. " / Debutant"])
+	check(
+		ISLANDS[i][1] .. " rapporte plus que " .. ISLANDS[i - 1][1] .. " (debutant)",
+		results[ISLANDS[i][1] .. " / Debutant"] > results[ISLANDS[i - 1][1] .. " / Debutant"]
+	)
 end
 check("Jungle > Savane (avance)", results["Jungle / Avance"] > results["Savanna / Avance"])
 -- plus on fait de metres, plus une caisse rapporte : le gain par metre augmente avec la distance de course
@@ -324,10 +461,20 @@ end
 -- Plafonds respectes : le gain moyen reste tres inferieur au garde-fou, et le garde-fou borne bien l'abus
 for _, entry in ipairs(ISLANDS) do
 	local island = entry[1]
-	check(island .. " : un avance moyen gagne < 60 % du plafond", results[island .. " / Avance"] < 0.6 * Economy.maxCoinsPerRun(island))
+	check(
+		island .. " : un avance moyen gagne < 60 % du plafond",
+		results[island .. " / Avance"] < 0.6 * Economy.maxCoinsPerRun(island)
+	)
 	-- course de 5 000 m d'un intermediaire (6 caisses par km, 60 % ramassees) : sous le plafond
-	check(island .. " : course tres longue sous le plafond (" .. string.format("%.0f", crateIncome(5000, island)) .. ")", crateIncome(5000, island) < Economy.maxCoinsPerRun(island))
-	check(island .. " : abus borne au plafond de course", crateIncome(1e6, island) == Economy.maxCoinsPerRun(island) and Economy.maxCoinsPerRun(island) <= Economy.CONFIG.MaxCoinsPerRunBase * entry[2])
+	check(
+		island .. " : course tres longue sous le plafond (" .. string.format("%.0f", crateIncome(5000, island)) .. ")",
+		crateIncome(5000, island) < Economy.maxCoinsPerRun(island)
+	)
+	check(
+		island .. " : abus borne au plafond de course",
+		crateIncome(1e6, island) == Economy.maxCoinsPerRun(island)
+			and Economy.maxCoinsPerRun(island) <= Economy.CONFIG.MaxCoinsPerRunBase * entry[2]
+	)
 end
 
 print(string.format("courses : %d OK, %d echec(s)", passed, failed))

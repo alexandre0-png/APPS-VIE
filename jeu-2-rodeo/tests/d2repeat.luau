@@ -82,7 +82,8 @@ check("sauvegarde suivante stable a 1160", stored.value.Coins == 1160)
 local snapshotValue = Profile.sanitize(s.Data).Coins
 local sessionAfter = s.Data.Coins + 7 -- ramasse pendant le yield
 local fakeMerged = { Coins = snapshotValue, Revives = 1, ZooNameCredits = 1 }
-local data = { Coins = sessionAfter, Revives = 1, ZooNameCredits = 1, _Base = { Coins = 0, Revives = 0, ZooNameCredits = 0 } }
+local data =
+	{ Coins = sessionAfter, Revives = 1, ZooNameCredits = 1, _Base = { Coins = 0, Revives = 0, ZooNameCredits = 0 } }
 SaveMerge.rebase(data, { Coins = snapshotValue, Revives = 1, ZooNameCredits = 1 }, fakeMerged)
 check("gain pendant l'ecriture conserve", data.Coins == snapshotValue + 7)
 check("base = valeur stockee", data._Base.Coins == snapshotValue)

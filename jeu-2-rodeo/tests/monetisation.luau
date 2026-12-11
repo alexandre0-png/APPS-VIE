@@ -20,7 +20,10 @@ local function check(name: string, cond: boolean)
 end
 
 -- COUTS PAR ILE ------------------------------------------------------------------------------------------------------
-check("limite : 3 revives par course, 1 seconde chance en pieces", Revive.LIMIT_PER_RUN == 3 and Revive.COIN_LIMIT_PER_RUN == 1)
+check(
+	"limite : 3 revives par course, 1 seconde chance en pieces",
+	Revive.LIMIT_PER_RUN == 3 and Revive.COIN_LIMIT_PER_RUN == 1
+)
 local order = { "Savanna", "Jungle", "Glacier", "Polar", "Olympus" }
 local last = 0
 local rising = true
@@ -48,13 +51,19 @@ end
 do
 	local d = { Coins = 999 }
 	local ok, why = Revive.buyWithCoins(d, 0, 0, "Savanna")
-	check("solde insuffisant : refuse, motif annonce, rien de debite", ok == false and why == "solde_insuffisant" and d.Coins == 999)
+	check(
+		"solde insuffisant : refuse, motif annonce, rien de debite",
+		ok == false and why == "solde_insuffisant" and d.Coins == 999
+	)
 	local ok2, why2 = Revive.canBuyWithCoins({ Coins = 0 }, 0, 0, "Savanna")
 	check("solde nul : refuse", ok2 == false and why2 == "solde_insuffisant")
 	local ok3 = Revive.canBuyWithCoins({ Coins = "beaucoup" :: any }, 0, 0, "Savanna")
 	check("solde non numerique : refuse", ok3 == false)
 	local d4 = { Coins = 2999 }
-	check("Jungle : 2 999 ne suffit pas, 3 000 oui", not Revive.canBuyWithCoins(d4, 0, 0, "Jungle") and Revive.canBuyWithCoins({ Coins = 3000 }, 0, 0, "Jungle"))
+	check(
+		"Jungle : 2 999 ne suffit pas, 3 000 oui",
+		not Revive.canBuyWithCoins(d4, 0, 0, "Jungle") and Revive.canBuyWithCoins({ Coins = 3000 }, 0, 0, "Jungle")
+	)
 end
 
 -- DEBIT EXACT, UNE FOIS ----------------------------------------------------------------------------------------------
@@ -63,19 +72,34 @@ do
 	local ok, cost = Revive.buyWithCoins(d, 0, 0, "Savanna")
 	check("solde exact : achat accepte, debit du prix exact, solde a 0", ok == true and cost == 1000 and d.Coins == 0)
 	local ok2, why = Revive.buyWithCoins(d, 1, 1, "Savanna")
-	check("apres achat : deuxieme refuse (une par course), pas de solde negatif", ok2 == false and why == "deja_utilisee" and d.Coins == 0)
+	check(
+		"apres achat : deuxieme refuse (une par course), pas de solde negatif",
+		ok2 == false and why == "deja_utilisee" and d.Coins == 0
+	)
 	local d2 = { Coins = 50000 }
 	local ok3, why3 = Revive.buyWithCoins(d2, 1, 1, "Savanna")
-	check("une seule par course meme avec un gros solde", ok3 == false and why3 == "deja_utilisee" and d2.Coins == 50000)
+	check(
+		"une seule par course meme avec un gros solde",
+		ok3 == false and why3 == "deja_utilisee" and d2.Coins == 50000
+	)
 end
 
 -- LIMITE DE 3 REVIVES (credits Robux + pieces) -----------------------------------------------------------------------
 do
 	local d = { Coins = 50000, Revives = 3 }
-	check("2 revives utilises : la seconde chance en pieces est encore possible", Revive.canBuyWithCoins(d, 2, 0, "Savanna"))
+	check(
+		"2 revives utilises : la seconde chance en pieces est encore possible",
+		Revive.canBuyWithCoins(d, 2, 0, "Savanna")
+	)
 	local ok, why = Revive.buyWithCoins(d, 3, 0, "Savanna")
-	check("3 revives deja utilises : seconde chance refusee, rien de debite", ok == false and why == "limite_course" and d.Coins == 50000)
-	check("3 revives utilises : credit Robux refuse aussi", Revive.canUse(d, 3) == false and Revive.consume(d, 3) == false and d.Revives == 3)
+	check(
+		"3 revives deja utilises : seconde chance refusee, rien de debite",
+		ok == false and why == "limite_course" and d.Coins == 50000
+	)
+	check(
+		"3 revives utilises : credit Robux refuse aussi",
+		Revive.canUse(d, 3) == false and Revive.consume(d, 3) == false and d.Revives == 3
+	)
 	check("2 utilises : credit Robux encore consommable", Revive.consume(d, 2) == true and d.Revives == 2)
 	-- parcours complet d'une course : 2 credits Robux, 1 seconde chance en pieces, puis plus rien
 	local run = { used = 0, coinUsed = 0 }
@@ -93,7 +117,10 @@ do
 			granted += 1
 		end
 	end
-	check("course complete : 3 revives au total, 1 seule payee en pieces", granted == 3 and run.coinUsed == 1 and data.Revives == 0 and data.Coins == 4000)
+	check(
+		"course complete : 3 revives au total, 1 seule payee en pieces",
+		granted == 3 and run.coinUsed == 1 and data.Revives == 0 and data.Coins == 4000
+	)
 end
 
 -- ACHAT SANS LIVRAISON IMPOSSIBLE -----------------------------------------------------------------------------------
@@ -117,14 +144,26 @@ do
 	local product = ShopCatalog.byKey("Revive")
 	local d = { Coins = 0, Revives = 0, Receipts = {} }
 	local deps = {
-		dataOf = function(id) return id == 5 and d or nil end,
-		save = function() return false end,
+		dataOf = function(id)
+			return id == 5 and d or nil
+		end,
+		save = function()
+			return false
+		end,
 	}
 	local r = Purchases.process({ PurchaseId = "rv-1", ProductId = product.Id, PlayerId = 5 }, deps)
-	check("revive Robux : sauvegarde en echec = achat en attente, credit et recu gardes en memoire (jamais defaits)", r == "NotProcessedYet" and d.Revives == 1 and #d.Receipts == 1)
-	deps.save = function() return true end
+	check(
+		"revive Robux : sauvegarde en echec = achat en attente, credit et recu gardes en memoire (jamais defaits)",
+		r == "NotProcessedYet" and d.Revives == 1 and #d.Receipts == 1
+	)
+	deps.save = function()
+		return true
+	end
 	local again = Purchases.process({ PurchaseId = "rv-1", ProductId = product.Id, PlayerId = 5 }, deps)
-	check("revive Robux : rejeu apres echec = accorde apres ecriture, sans second credit", again == "PurchaseGranted" and d.Revives == 1 and #d.Receipts == 1)
+	check(
+		"revive Robux : rejeu apres echec = accorde apres ecriture, sans second credit",
+		again == "PurchaseGranted" and d.Revives == 1 and #d.Receipts == 1
+	)
 end
 
 -- DOUBLE RECU --------------------------------------------------------------------------------------------------------
@@ -132,14 +171,24 @@ do
 	local product = ShopCatalog.byKey("Revive")
 	local d = { Coins = 0, Revives = 0, Receipts = {} }
 	local deps = {
-		dataOf = function(id) return id == 5 and d or nil end,
-		save = function() return true end,
+		dataOf = function(id)
+			return id == 5 and d or nil
+		end,
+		save = function()
+			return true
+		end,
 	}
 	local receipt = { PurchaseId = "rv-2", ProductId = product.Id, PlayerId = 5 }
 	local r1 = Purchases.process(receipt, deps)
 	local r2 = Purchases.process(receipt, deps)
-	check("double recu revive : accorde deux fois a Roblox, UN seul credit", r1 == "PurchaseGranted" and r2 == "PurchaseGranted" and d.Revives == 1)
-	check("revive Robux : prix indicatif 45 R$, produit developpeur, en vente", product.PriceHint == 45 and product.Kind == "DeveloperProduct" and ShopCatalog.onSale(product))
+	check(
+		"double recu revive : accorde deux fois a Roblox, UN seul credit",
+		r1 == "PurchaseGranted" and r2 == "PurchaseGranted" and d.Revives == 1
+	)
+	check(
+		"revive Robux : prix indicatif 45 R$, produit developpeur, en vente",
+		product.PriceHint == 45 and product.Kind == "DeveloperProduct" and ShopCatalog.onSale(product)
+	)
 end
 
 -- DELTA SAVEMERGE ---------------------------------------------------------------------------------------------------
@@ -149,34 +198,59 @@ do
 	local data = { Coins = 5000, Revives = 0, ZooNameCredits = 0, _Base = base }
 	Revive.buyWithCoins(data, 0, 0, "Savanna")
 	local merged = SaveMerge.merge(Profile, data, { Coins = 5300 })
-	check("delta SaveMerge : debit de la seconde chance applique au stocke (4 300)", merged ~= nil and merged.Coins == 4300)
+	check(
+		"delta SaveMerge : debit de la seconde chance applique au stocke (4 300)",
+		merged ~= nil and merged.Coins == 4300
+	)
 	-- sauvegardes repetees : le meme debit n'est jamais retire deux fois
-	local again = SaveMerge.merge(Profile, { Coins = 4000, Revives = 0, ZooNameCredits = 0, _Base = { Coins = 4300, Revives = 0, ZooNameCredits = 0 } }, { Coins = 4300 })
+	local again = SaveMerge.merge(
+		Profile,
+		{ Coins = 4000, Revives = 0, ZooNameCredits = 0, _Base = { Coins = 4300, Revives = 0, ZooNameCredits = 0 } },
+		{ Coins = 4300 }
+	)
 	check("delta SaveMerge : base rebasee, pas de double debit", again ~= nil and again.Coins == 4300 + (4000 - 4300))
 end
 
 -- GEMMES -> PIECES, XP -> POINTS DE SAISON (D5) ------------------------------------------------------------------------
 do
 	local migrated = Profile.sanitize({ Coins = 250, Gems = 12 })
-	check("ancien solde 12 gemmes : 250 + 1 200 pieces, gemmes a 0", migrated.Coins == 1450 and migrated.Gems == 0 and migrated.GemsConverted == true)
+	check(
+		"ancien solde 12 gemmes : 250 + 1 200 pieces, gemmes a 0",
+		migrated.Coins == 1450 and migrated.Gems == 0 and migrated.GemsConverted == true
+	)
 	check("conversion idempotente", Profile.sanitize(migrated).Coins == 1450)
-	check("recompense de mission en gemmes : convertie", (function()
-		local w = Economy.newWallet()
-		Economy.applyMissionReward(w, { coins = 250, gems = 1 })
-		return w.coins == 350
-	end)())
-	check("points de saison = ancien champ XP, non depensable", SeasonPass.points({ XP = 450 }) == 450 and SeasonPass.points({}) == 0 and SeasonPass.points(nil) == 0 and SeasonPass.points({ XP = -5 }) == 0)
+	check(
+		"recompense de mission en gemmes : convertie",
+		(function()
+			local w = Economy.newWallet()
+			Economy.applyMissionReward(w, { coins = 250, gems = 1 })
+			return w.coins == 350
+		end)()
+	)
+	check(
+		"points de saison = ancien champ XP, non depensable",
+		SeasonPass.points({ XP = 450 }) == 450
+			and SeasonPass.points({}) == 0
+			and SeasonPass.points(nil) == 0
+			and SeasonPass.points({ XP = -5 }) == 0
+	)
 	check("aucune API de depense des points de saison", SeasonPass.spend == nil and Economy.spend == nil)
 end
 
 -- PACK PREMIER RODEO (D6) ET PASSES SANS EFFET ------------------------------------------------------------------------
 do
 	local pack = ShopCatalog.byKey("FirstRodeoPack")
-	check("Pack Premier Rodeo : 10 000 pieces + 7 jours de Mule, achat unique", pack.Grant.Coins == 10000 and pack.Grant.MuleDays == 7 and pack.OncePerPlayer == true)
+	check(
+		"Pack Premier Rodeo : 10 000 pieces + 7 jours de Mule, achat unique",
+		pack.Grant.Coins == 10000 and pack.Grant.MuleDays == 7 and pack.OncePerPlayer == true
+	)
 	check("Pack Premier Rodeo : contenu liste, rien d'aleatoire", pack.Perks ~= nil and #pack.Perks == 3)
 	for _, key in ipairs({ "MountSlot", "DailyBonus", "CustomPack", "SeasonPremium" }) do
 		local p = ShopCatalog.byKey(key)
-		check("passe sans effet hors vente (rien n'est vendu) : " .. key, p ~= nil and p.Sale == false and not ShopCatalog.onSale(p))
+		check(
+			"passe sans effet hors vente (rien n'est vendu) : " .. key,
+			p ~= nil and p.Sale == false and not ShopCatalog.onSale(p)
+		)
 	end
 	-- aucun contenu paye aleatoire : un produit ne declare que des octrois a contenu fixe
 	local KNOWN = { Coins = true, Revive = true, Skins = true, Zoo = true, ZooNameCredit = true, MuleDays = true }

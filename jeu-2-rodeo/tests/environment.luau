@@ -56,19 +56,40 @@ for _, zone in ipairs(RACE) do
 	local b = Scenery.Biomes[zone]
 	check(zone .. " : biome defini (sol, palette, 3 plans)", b ~= nil and b.Ground ~= nil and b.Palette ~= nil)
 	if b then
-		check(zone .. " : palette de sol complete", b.Ground.Base ~= nil and b.Ground.Path ~= nil and b.Ground.Dark ~= nil and b.Ground.Light ~= nil and b.Ground.Accent ~= nil and b.Ground.Verge ~= nil)
+		check(
+			zone .. " : palette de sol complete",
+			b.Ground.Base ~= nil
+				and b.Ground.Path ~= nil
+				and b.Ground.Dark ~= nil
+				and b.Ground.Light ~= nil
+				and b.Ground.Accent ~= nil
+				and b.Ground.Verge ~= nil
+		)
 		check(zone .. " : le sol suit GameConfig.ZoneColors", dist3(b.Ground.Base, GameConfig.ZoneColors[zone]) == 0)
-		check(zone .. " : le chemin est plus clair que le sol", b.Ground.Path[1] + b.Ground.Path[2] + b.Ground.Path[3] > b.Ground.Base[1] + b.Ground.Base[2] + b.Ground.Base[3])
+		check(
+			zone .. " : le chemin est plus clair que le sol",
+			b.Ground.Path[1] + b.Ground.Path[2] + b.Ground.Path[3]
+				> b.Ground.Base[1] + b.Ground.Base[2] + b.Ground.Base[3]
+		)
 		check(zone .. " : materiau de sol defini", type(GameConfig.ZoneMaterials[zone]) == "string")
 		for plane = 1, 3 do
 			local list = b["Plane" .. plane]
-			check(zone .. " : plan " .. plane .. " non vide (3 types ou plus pour 1 et 2)", list ~= nil and #list >= (plane == 3 and 2 or 3))
+			check(
+				zone .. " : plan " .. plane .. " non vide (3 types ou plus pour 1 et 2)",
+				list ~= nil and #list >= (plane == 3 and 2 or 3)
+			)
 			for _, e in ipairs(list or {}) do
-				check(zone .. " : type " .. e[1] .. " existe et appartient au plan " .. plane, Scenery.Kinds[e[1]] ~= nil and Scenery.Kinds[e[1]].Plane == plane and e[2] > 0)
+				check(
+					zone .. " : type " .. e[1] .. " existe et appartient au plan " .. plane,
+					Scenery.Kinds[e[1]] ~= nil and Scenery.Kinds[e[1]].Plane == plane and e[2] > 0
+				)
 			end
 		end
 		for name, assetKey in pairs(b.Assets or {}) do
-			check(zone .. " : asset " .. assetKey .. " existe dans Assets.Decor", Assets.Decor[assetKey] ~= nil and Scenery.Kinds[name] ~= nil and Scenery.Kinds[name].Asset == true)
+			check(
+				zone .. " : asset " .. assetKey .. " existe dans Assets.Decor",
+				Assets.Decor[assetKey] ~= nil and Scenery.Kinds[name] ~= nil and Scenery.Kinds[name].Asset == true
+			)
 		end
 	end
 end
@@ -76,20 +97,34 @@ for name, kind in pairs(Scenery.Kinds) do
 	for _, zone in ipairs(RACE) do
 		for _, part in ipairs(kind.Parts) do
 			local pal = Scenery.Biomes[zone]
-			check(name .. " / " .. zone .. " : cle de couleur " .. part.C .. " definie", pal.Palette[part.C] ~= nil or pal.Ground[part.C] ~= nil)
+			check(
+				name .. " / " .. zone .. " : cle de couleur " .. part.C .. " definie",
+				pal.Palette[part.C] ~= nil or pal.Ground[part.C] ~= nil
+			)
 		end
 	end
 end
 
-local sv, ds, pc, sn, jg = GameConfig.ZoneColors.Savanna, GameConfig.ZoneColors.Desert, GameConfig.ZoneColors.PurpleCanyon, GameConfig.ZoneColors.Snow, GameConfig.ZoneColors.Jungle
+local sv, ds, pc, sn, jg =
+	GameConfig.ZoneColors.Savanna,
+	GameConfig.ZoneColors.Desert,
+	GameConfig.ZoneColors.PurpleCanyon,
+	GameConfig.ZoneColors.Snow,
+	GameConfig.ZoneColors.Jungle
 check("Desert : brique/ocre (rouge dominant)", ds[1] > ds[2] and ds[2] > ds[3] and ds[1] > 170)
-check("Canyon violet : lavande distincte du violet du guide", dist3(pc, Theme.Palette.GuidePurple) > 60 and pc[3] > pc[2] and pc[1] > pc[2])
+check(
+	"Canyon violet : lavande distincte du violet du guide",
+	dist3(pc, Theme.Palette.GuidePurple) > 60 and pc[3] > pc[2] and pc[1] > pc[2]
+)
 check("Neige : blanc bleute", sn[1] > 200 and sn[2] > 215 and sn[3] >= sn[2] and sn[3] >= sn[1])
 check("Jungle : verts denses", jg[2] > jg[1] and jg[2] > jg[3] and jg[2] < 140)
 check("Savane : olive/ocre", sv[1] > sv[3] and sv[2] > sv[3] and sv[1] >= sv[2] - 10)
 for i = 1, #RACE do
 	for j = i + 1, #RACE do
-		check(RACE[i] .. "/" .. RACE[j] .. " : sols distincts", dist3(GameConfig.ZoneColors[RACE[i]], GameConfig.ZoneColors[RACE[j]]) > 30)
+		check(
+			RACE[i] .. "/" .. RACE[j] .. " : sols distincts",
+			dist3(GameConfig.ZoneColors[RACE[i]], GameConfig.ZoneColors[RACE[j]]) > 30
+		)
 	end
 end
 -- aucune piece de decor du canyon violet n'est du violet du guide
@@ -102,17 +137,38 @@ end
 check("Canyon violet : aucune couleur de decor proche du violet du guide", not guideClose)
 
 check("parseZones : liste connue filtree", table.concat(Scenery.parseZones("Savanna,Foo,Snow"), ",") == "Savanna,Snow")
-check("parseZones : nil et vide => zones par defaut (6 zones actives)", #Scenery.parseZones(nil) == 6 and #Scenery.parseZones("") == 6)
-check("isMobile : tactile sans clavier", Scenery.isMobile(true, false) and not Scenery.isMobile(true, true) and not Scenery.isMobile(false, false))
+check(
+	"parseZones : nil et vide => zones par defaut (6 zones actives)",
+	#Scenery.parseZones(nil) == 6 and #Scenery.parseZones("") == 6
+)
+check(
+	"isMobile : tactile sans clavier",
+	Scenery.isMobile(true, false) and not Scenery.isMobile(true, true) and not Scenery.isMobile(false, false)
+)
 check("qualite : mobile = Low, sinon High", Scenery.qualityFor(true) == "Low" and Scenery.qualityFor(false) == "High")
-check("groundY : 0 dans le couloir, croissant au-dela, continu", Scenery.groundY(35) == 0 and Scenery.groundY(-20) == 0 and Scenery.groundY(60) > Scenery.groundY(40) and math.abs(Scenery.groundY(35.01)) < 0.001)
+check(
+	"groundY : 0 dans le couloir, croissant au-dela, continu",
+	Scenery.groundY(35) == 0
+		and Scenery.groundY(-20) == 0
+		and Scenery.groundY(60) > Scenery.groundY(40)
+		and math.abs(Scenery.groundY(35.01)) < 0.001
+)
 
 -- LIMITES DE PIECES PAR TYPE (audit 3.2) -----------------------------------------------------------------------------------------
 check("touffe <= 2 pieces", #Scenery.Kinds.GrassTuft.Parts <= 2)
 check("buissons <= 3 pieces", #Scenery.Kinds.Bush.Parts <= 3 and #Scenery.Kinds.DryBush.Parts <= 3)
 check("rochers <= 2 pieces", #Scenery.Kinds.RockSmall.Parts <= 2 and #Scenery.Kinds.RockBig.Parts <= 2)
 local treesOk = true
-for _, n in ipairs({ "AcaciaA", "AcaciaB", "AcaciaSmall", "JungleTree", "JungleTreeTall", "Pine", "PineSmall", "Cactus" }) do
+for _, n in ipairs({
+	"AcaciaA",
+	"AcaciaB",
+	"AcaciaSmall",
+	"JungleTree",
+	"JungleTreeTall",
+	"Pine",
+	"PineSmall",
+	"Cactus",
+}) do
 	if #Scenery.Kinds[n].Parts > 4 then
 		treesOk = false
 	end
@@ -149,7 +205,10 @@ do
 		end
 	end
 	check("horizon deterministe", same)
-	check("horizon : 8 montagnes (PC), 5 allegees (mobile)", #h1 == 8 and #Scenery.horizon(4242, "Low") == 5 and Scenery.horizon(1, "Low")[1].Kind == "MountainLow")
+	check(
+		"horizon : 8 montagnes (PC), 5 allegees (mobile)",
+		#h1 == 8 and #Scenery.horizon(4242, "Low") == 5 and Scenery.horizon(1, "Low")[1].Kind == "MountainLow"
+	)
 end
 
 -- BUDGETS --------------------------------------------------------------------------------------------------------------------------------
@@ -165,7 +224,8 @@ for _, quality in ipairs({ "High", "Low" }) do
 			local perSeg = {}
 			local perSegTris = {}
 			for index = 0, 45 do
-				local plan = Scenery.segmentPlan(seed * 104729, index, GameConfig, { Quality = quality, Zones = zonesTest })
+				local plan =
+					Scenery.segmentPlan(seed * 104729, index, GameConfig, { Quality = quality, Zones = zonesTest })
 				local p, t = 0, 0
 				for _, it in ipairs(plan) do
 					p += Scenery.partsOf(it)
@@ -189,19 +249,41 @@ for _, quality in ipairs({ "High", "Low" }) do
 		end
 	end
 	check(quality .. " : pieces par segment <= " .. segParts, worstParts <= segParts)
-	check(quality .. " : decor vivant (anneau de " .. ring .. " segments) + horizon <= " .. budget.Parts .. " pieces (pire " .. (worstRing + hParts) .. ")", worstRing + hParts <= budget.Parts)
+	check(
+		quality
+			.. " : decor vivant (anneau de "
+			.. ring
+			.. " segments) + horizon <= "
+			.. budget.Parts
+			.. " pieces (pire "
+			.. (worstRing + hParts)
+			.. ")",
+		worstRing + hParts <= budget.Parts
+	)
 	check(quality .. " : triangles estimes <= " .. budget.Tris, worstRingTris + hTris <= budget.Tris)
-	check(quality .. " : le decor n'est pas vide (>= 40 % du budget en moyenne ou plus)", worstRing > budget.Parts * 0.3)
+	check(
+		quality .. " : le decor n'est pas vide (>= 40 % du budget en moyenne ou plus)",
+		worstRing > budget.Parts * 0.3
+	)
 end
-check("budgets de l'audit : 400 pieces PC / 180 mobile, 25 / 12 instances par image", Scenery.Budgets.High.Parts == 400 and Scenery.Budgets.Low.Parts == 180 and Scenery.Budgets.High.PerFrame == 25 and Scenery.Budgets.Low.PerFrame == 12)
-check("la qualite mobile a moins d'objets que la PC", (function()
-	local hi, lo = 0, 0
-	for index = 0, 20 do
-		hi += #Scenery.segmentPlan(99, index, GameConfig, { Quality = "High" })
-		lo += #Scenery.segmentPlan(99, index, GameConfig, { Quality = "Low" })
-	end
-	return lo < hi
-end)())
+check(
+	"budgets de l'audit : 400 pieces PC / 180 mobile, 25 / 12 instances par image",
+	Scenery.Budgets.High.Parts == 400
+		and Scenery.Budgets.Low.Parts == 180
+		and Scenery.Budgets.High.PerFrame == 25
+		and Scenery.Budgets.Low.PerFrame == 12
+)
+check(
+	"la qualite mobile a moins d'objets que la PC",
+	(function()
+		local hi, lo = 0, 0
+		for index = 0, 20 do
+			hi += #Scenery.segmentPlan(99, index, GameConfig, { Quality = "High" })
+			lo += #Scenery.segmentPlan(99, index, GameConfig, { Quality = "Low" })
+		end
+		return lo < hi
+	end)()
+)
 
 -- COULOIR DE JEU, PLANS ET SEGMENTS ----------------------------------------------------------------------------------------------
 local corridor = Scenery.Corridor
@@ -230,7 +312,8 @@ for _, quality in ipairs({ "High", "Low" }) do
 						violations += 1
 					end
 					for _, part in ipairs(Scenery.parts(it)) do
-						local reach = kind.NoRotate and part.Size[1] / 2 or math.sqrt(part.Size[1] ^ 2 + part.Size[3] ^ 2) / 2
+						local reach = kind.NoRotate and part.Size[1] / 2
+							or math.sqrt(part.Size[1] ^ 2 + part.Size[3] ^ 2) / 2
 						if kind.Ground and it.Kind == "Verge" then
 							reach = 0
 						end
@@ -277,7 +360,9 @@ check("melange de biomes limite a 30 studs de la frontiere", zoneBadly == 0)
 for _, zone in ipairs(GameConfig.DormantZones) do
 	for seed = 1, 6 do
 		for index = 0, 9 do
-			for _, it in ipairs(Scenery.segmentPlan(seed * 31337, index, GameConfig, { Quality = "High", Zones = { zone } })) do
+			for _, it in
+				ipairs(Scenery.segmentPlan(seed * 31337, index, GameConfig, { Quality = "High", Zones = { zone } }))
+			do
 				planesSeen[zone][it.Plane] = true
 			end
 		end
@@ -286,16 +371,34 @@ end
 for _, zone in ipairs(RACE) do
 	local seen = planesSeen[zone]
 	-- une zone visible dans la fenetre (segments 0..59) = 6 blocs de 10 segments par ile : toujours rencontree
-	check(zone .. " : 4 plans de profondeur (sol, bord, milieu, lointain) presents", seen[0] and seen[1] and seen[2] and seen[3])
+	check(
+		zone .. " : 4 plans de profondeur (sol, bord, milieu, lointain) presents",
+		seen[0] and seen[1] and seen[2] and seen[3]
+	)
 end
-check("variete : au moins 24 types d'objets places au total", (function()
-	local n = 0
-	for _ in pairs(kindsSeen) do
-		n += 1
-	end
-	return n >= 24
-end)())
-check("variete : acacias A et B, buissons, rochers, touffes, point d'eau, termitiere, riviere, collines presents", kindsSeen.AcaciaA and kindsSeen.AcaciaB and kindsSeen.DryBush and kindsSeen.RockSmall and kindsSeen.RockBig and kindsSeen.GrassTuft and kindsSeen.WaterHole and kindsSeen.TermiteMound and kindsSeen.River and kindsSeen.Hill)
+check(
+	"variete : au moins 24 types d'objets places au total",
+	(function()
+		local n = 0
+		for _ in pairs(kindsSeen) do
+			n += 1
+		end
+		return n >= 24
+	end)()
+)
+check(
+	"variete : acacias A et B, buissons, rochers, touffes, point d'eau, termitiere, riviere, collines presents",
+	kindsSeen.AcaciaA
+		and kindsSeen.AcaciaB
+		and kindsSeen.DryBush
+		and kindsSeen.RockSmall
+		and kindsSeen.RockBig
+		and kindsSeen.GrassTuft
+		and kindsSeen.WaterHole
+		and kindsSeen.TermiteMound
+		and kindsSeen.River
+		and kindsSeen.Hill
+)
 
 -- les objets du plan ne se chevauchent pas entre eux (meme cote, meme segment, hors lointain)
 do
@@ -307,7 +410,10 @@ do
 				for j = i + 1, #plan do
 					local a, b = plan[i], plan[j]
 					if a.Plane >= 1 and a.Plane <= 2 and b.Plane >= 1 and b.Plane <= 2 and a.Side == b.Side then
-						if math.abs(a.X - b.X) < (a.Rx + b.Rx) - 1e-6 and math.abs(a.Z - b.Z) < (a.Rz + b.Rz) - 1e-6 then
+						if
+							math.abs(a.X - b.X) < (a.Rx + b.Rx) - 1e-6
+							and math.abs(a.Z - b.Z) < (a.Rz + b.Rz) - 1e-6
+						then
 							overlapCount += 1
 						end
 					end
@@ -342,7 +448,10 @@ do
 		for _, c in ipairs(seg.Crates) do
 			stuffMax = math.max(stuffMax, math.abs(c.X) + GameConfig.CrateRadius)
 			for _, it in ipairs(plan) do
-				if not Scenery.Kinds[it.Kind].Inside and hitsBox(it, c.X, c.Z, GameConfig.CrateRadius, GameConfig.CrateRadius) then
+				if
+					not Scenery.Kinds[it.Kind].Inside
+					and hitsBox(it, c.X, c.Z, GameConfig.CrateRadius, GameConfig.CrateRadius)
+				then
 					clash += 1
 				end
 			end
@@ -365,32 +474,85 @@ for _, zone in ipairs(RACE) do
 	local p = LightingProfiles.forZone(zone)
 	check(zone .. " : profil d'eclairage defini", p ~= nil)
 	if p then
-		check(zone .. " : Lighting complet", p.ClockTime >= 0 and p.ClockTime <= 24 and p.Brightness > 0 and p.Brightness <= 4 and #p.Ambient == 3 and #p.OutdoorAmbient == 3)
-		check(zone .. " : ombres douces et reflets subtils", p.ShadowSoftness == 0.4 and p.EnvSpecular <= 0.3 and p.EnvDiffuse == 0.7)
-		check(zone .. " : Atmosphere complete et sans excès", p.Atmosphere.Density > 0 and p.Atmosphere.Density <= 0.5 and #p.Atmosphere.Color == 3 and #p.Atmosphere.Decay == 3 and p.Atmosphere.Haze > 0 and p.Atmosphere.Haze <= 3)
-		check(zone .. " : ColorCorrection complete", #p.ColorCorrection.Tint == 3 and p.ColorCorrection.Saturation > 0 and p.ColorCorrection.Saturation <= 0.3 and p.ColorCorrection.Contrast >= 0 and p.ColorCorrection.Contrast <= 0.15)
-		check(zone .. " : Bloom leger", p.Bloom.Intensity > 0 and p.Bloom.Intensity <= 0.5 and p.Bloom.Size > 0 and p.Bloom.Threshold >= 1)
-		check(zone .. " : mobile = pas de Bloom, le reste inchange", LightingProfiles.forQuality(p, true).Bloom.Intensity == 0 and LightingProfiles.forQuality(p, true).Brightness == p.Brightness and LightingProfiles.forQuality(p, false).Bloom.Intensity == p.Bloom.Intensity)
+		check(
+			zone .. " : Lighting complet",
+			p.ClockTime >= 0
+				and p.ClockTime <= 24
+				and p.Brightness > 0
+				and p.Brightness <= 4
+				and #p.Ambient == 3
+				and #p.OutdoorAmbient == 3
+		)
+		check(
+			zone .. " : ombres douces et reflets subtils",
+			p.ShadowSoftness == 0.4 and p.EnvSpecular <= 0.3 and p.EnvDiffuse == 0.7
+		)
+		check(
+			zone .. " : Atmosphere complete et sans excès",
+			p.Atmosphere.Density > 0
+				and p.Atmosphere.Density <= 0.5
+				and #p.Atmosphere.Color == 3
+				and #p.Atmosphere.Decay == 3
+				and p.Atmosphere.Haze > 0
+				and p.Atmosphere.Haze <= 3
+		)
+		check(
+			zone .. " : ColorCorrection complete",
+			#p.ColorCorrection.Tint == 3
+				and p.ColorCorrection.Saturation > 0
+				and p.ColorCorrection.Saturation <= 0.3
+				and p.ColorCorrection.Contrast >= 0
+				and p.ColorCorrection.Contrast <= 0.15
+		)
+		check(
+			zone .. " : Bloom leger",
+			p.Bloom.Intensity > 0 and p.Bloom.Intensity <= 0.5 and p.Bloom.Size > 0 and p.Bloom.Threshold >= 1
+		)
+		check(
+			zone .. " : mobile = pas de Bloom, le reste inchange",
+			LightingProfiles.forQuality(p, true).Bloom.Intensity == 0
+				and LightingProfiles.forQuality(p, true).Brightness == p.Brightness
+				and LightingProfiles.forQuality(p, false).Bloom.Intensity == p.Bloom.Intensity
+		)
 	end
 end
-check("savane = heure doree (16.2), canyon violet = crepuscule (18.8), neige = 10.0", LightingProfiles.Zones.Savanna.ClockTime == 16.2 and LightingProfiles.Zones.PurpleCanyon.ClockTime == 18.8 and LightingProfiles.Zones.Snow.ClockTime == 10)
+check(
+	"savane = heure doree (16.2), canyon violet = crepuscule (18.8), neige = 10.0",
+	LightingProfiles.Zones.Savanna.ClockTime == 16.2
+		and LightingProfiles.Zones.PurpleCanyon.ClockTime == 18.8
+		and LightingProfiles.Zones.Snow.ClockTime == 10
+)
 for i = 1, #RACE do
 	for j = i + 1, #RACE do
 		local a, b = LightingProfiles.Zones[RACE[i]], LightingProfiles.Zones[RACE[j]]
-		check(RACE[i] .. "/" .. RACE[j] .. " : eclairages distincts", a.ClockTime ~= b.ClockTime and dist3(a.Atmosphere.Color, b.Atmosphere.Color) > 20)
+		check(
+			RACE[i] .. "/" .. RACE[j] .. " : eclairages distincts",
+			a.ClockTime ~= b.ClockTime and dist3(a.Atmosphere.Color, b.Atmosphere.Color) > 20
+		)
 	end
 end
 check("profil Hub de repli defini", LightingProfiles.Hub ~= nil and LightingProfiles.Hub.Brightness > 0)
 do
 	local a, b = LightingProfiles.Zones.Savanna, LightingProfiles.Zones.Snow
 	local mid = LightingProfiles.lerp(a, b, 0.5)
-	check("melange : extremites exactes", LightingProfiles.lerp(a, b, 0).ClockTime == a.ClockTime and LightingProfiles.lerp(a, b, 1).Brightness == b.Brightness)
-	check("melange : milieu entre les deux", math.abs(mid.ClockTime - (a.ClockTime + b.ClockTime) / 2) < 1e-9 and math.abs(mid.Atmosphere.Color[1] - (a.Atmosphere.Color[1] + b.Atmosphere.Color[1]) / 2) < 1e-9)
+	check(
+		"melange : extremites exactes",
+		LightingProfiles.lerp(a, b, 0).ClockTime == a.ClockTime
+			and LightingProfiles.lerp(a, b, 1).Brightness == b.Brightness
+	)
+	check(
+		"melange : milieu entre les deux",
+		math.abs(mid.ClockTime - (a.ClockTime + b.ClockTime) / 2) < 1e-9
+			and math.abs(mid.Atmosphere.Color[1] - (a.Atmosphere.Color[1] + b.Atmosphere.Color[1]) / 2) < 1e-9
+	)
 	local cur = LightingProfiles.deepCopy(a)
 	for _ = 1, 60 * 5 do
 		cur = LightingProfiles.step(cur, b, 1 / 60)
 	end
-	check("transition douce : proche de la cible en 5 s, sans saut", math.abs(cur.ClockTime - b.ClockTime) < 0.15 and math.abs(cur.Brightness - b.Brightness) < 0.02)
+	check(
+		"transition douce : proche de la cible en 5 s, sans saut",
+		math.abs(cur.ClockTime - b.ClockTime) < 0.15 and math.abs(cur.Brightness - b.Brightness) < 0.02
+	)
 	local first = LightingProfiles.step(LightingProfiles.deepCopy(a), b, 1 / 60)
 	check("transition douce : pas de saut brusque a la premiere image", math.abs(first.ClockTime - a.ClockTime) < 0.1)
 	check("profils non modifies par le melange", a.ClockTime == 16.2 and b.ClockTime == 10)

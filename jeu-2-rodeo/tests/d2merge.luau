@@ -14,15 +14,27 @@ local function check(name: string, cond: boolean)
 end
 
 -- Gain fait sur ce serveur (+50) pendant qu'un autre serveur a gagne 450 : le stocke doit garder les deux.
-local m1 = SaveMerge.merge(Profile, { Coins = 100, _Base = { Coins = 50, Revives = 0, ZooNameCredits = 0 } }, { Coins = 500 })
+local m1 = SaveMerge.merge(
+	Profile,
+	{ Coins = 100, _Base = { Coins = 50, Revives = 0, ZooNameCredits = 0 } },
+	{ Coins = 500 }
+)
 check("gain sur deux serveurs : les deux sont gardes", m1 ~= nil and m1.Coins == 550)
 
 -- Depense de 1 resurrection ici, le stocke en a ajoute 2 ailleurs : 1 + 2 - 1 = 2 (pas ecrase).
-local m2 = SaveMerge.merge(Profile, { Revives = 0, _Base = { Coins = 0, Revives = 1, ZooNameCredits = 0 } }, { Revives = 3 })
+local m2 = SaveMerge.merge(
+	Profile,
+	{ Revives = 0, _Base = { Coins = 0, Revives = 1, ZooNameCredits = 0 } },
+	{ Revives = 3 }
+)
 check("depense de resurrection : deduite du stocke", m2 ~= nil and m2.Revives == 2)
 
 -- Depense superieure au stocke : jamais en dessous de zero.
-local m3 = SaveMerge.merge(Profile, { Coins = 0, _Base = { Coins = 100, Revives = 0, ZooNameCredits = 0 } }, { Coins = 10 })
+local m3 = SaveMerge.merge(
+	Profile,
+	{ Coins = 0, _Base = { Coins = 100, Revives = 0, ZooNameCredits = 0 } },
+	{ Coins = 10 }
+)
 check("depense superieure au stocke : plancher a zero", m3 ~= nil and m3.Coins == 0)
 
 -- Sans base : comportement precedent (la session fait foi).
@@ -30,14 +42,25 @@ local m4 = SaveMerge.merge(Profile, { Coins = 100 }, { Coins = 500 })
 check("sans base : la valeur de la session est gardee", m4 ~= nil and m4.Coins == 100)
 
 -- Credits de renommage : gain ici, les autres champs ne bougent pas.
-local m5 = SaveMerge.merge(Profile, { ZooNameCredits = 2, Coins = 7, _Base = { Coins = 7, Revives = 0, ZooNameCredits = 1 } }, { ZooNameCredits = 1, Coins = 999 })
+local m5 = SaveMerge.merge(
+	Profile,
+	{ ZooNameCredits = 2, Coins = 7, _Base = { Coins = 7, Revives = 0, ZooNameCredits = 1 } },
+	{ ZooNameCredits = 1, Coins = 999 }
+)
 check("credit de renommage : delta applique", m5 ~= nil and m5.ZooNameCredits == 2)
 check("pieces inchangees ici : delta nul", m5 ~= nil and m5.Coins == 999)
 
 -- Lot 8 (D5) : gemmes supprimees. Un stocke ancien (Gems = 6) est converti a la lecture (1 gemme = 100 pieces) : la session
 -- chargee apres conversion (base 600 + 5) et le stocke relu (500 + 600) donnent 500 + 600 + 5 = 1105, sans recomptage.
-local g1 = SaveMerge.merge(Profile, { Coins = 605, _Base = { Coins = 600, Revives = 0, ZooNameCredits = 0 } }, { Coins = 500, Gems = 6 })
-check("ancien stocke en gemmes : converti en pieces, delta de session conserve", g1 ~= nil and g1.Coins == 1105 and g1.Gems == 0)
+local g1 = SaveMerge.merge(
+	Profile,
+	{ Coins = 605, _Base = { Coins = 600, Revives = 0, ZooNameCredits = 0 } },
+	{ Coins = 500, Gems = 6 }
+)
+check(
+	"ancien stocke en gemmes : converti en pieces, delta de session conserve",
+	g1 ~= nil and g1.Coins == 1105 and g1.Gems == 0
+)
 check("baseOf ne suit plus les gemmes", SaveMerge.baseOf({ Gems = 7.9 }).Gems == nil)
 
 local base = SaveMerge.baseOf({ Coins = 12.7, Revives = -3, ZooNameCredits = 2 })

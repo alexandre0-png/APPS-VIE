@@ -23,13 +23,16 @@ end
 -- catalogue : 8 especes, valeurs de la proposition de gestion (vitesse, colere, capture, zoo)
 -- 14 especes d'origine + 6 de Jungle + 4 Desert + 3 Canyon violet + 4 Neige = 31, puis lot 3 « iles » : + 9 Glacier
 -- + 10 Polar + 12 Antique (Olympe 4, Grande Muraille 8) = 62 (les 11 especes des regions en sommeil restent au catalogue)
-check("62 especes au catalogue", (function()
-	local n = 0
-	for _ in pairs(A) do
-		n += 1
-	end
-	return n == 62
-end)())
+check(
+	"62 especes au catalogue",
+	(function()
+		local n = 0
+		for _ in pairs(A) do
+			n += 1
+		end
+		return n == 62
+	end)()
+)
 local expected = {
 	Buffalo = { Speed = 38, AngerTime = 12, TameTime = 2, ZooPerMin = 2 },
 	Zebra = { Speed = 48, AngerTime = 9, TameTime = 2, ZooPerMin = 2 },
@@ -42,13 +45,26 @@ local expected = {
 }
 for name, e in pairs(expected) do
 	local a = A[name]
-	check(name .. " : vitesse, colere, capture, zoo conformes au catalogue", a ~= nil and a.Speed == e.Speed and a.AngerTime == e.AngerTime and a.TameTime == e.TameTime and a.ZooPerMin == e.ZooPerMin)
+	check(
+		name .. " : vitesse, colere, capture, zoo conformes au catalogue",
+		a ~= nil
+			and a.Speed == e.Speed
+			and a.AngerTime == e.AngerTime
+			and a.TameTime == e.TameTime
+			and a.ZooPerMin == e.ZooPerMin
+	)
 end
 
 -- capacites : une par espece, valide, types du catalogue
 local kindOf = {
-	Buffalo = "CoinBonus", Zebra = "LateralSpeed", Giraffe = "HighJump", Elephant = "BreakWood",
-	Gorilla = "BreakObstacle", Crocodile = "WaterCrossing", Tiger = "LeapSprint", Rhino = "ChargeBreak",
+	Buffalo = "CoinBonus",
+	Zebra = "LateralSpeed",
+	Giraffe = "HighJump",
+	Elephant = "BreakWood",
+	Gorilla = "BreakObstacle",
+	Crocodile = "WaterCrossing",
+	Tiger = "LeapSprint",
+	Rhino = "ChargeBreak",
 }
 local allValid = true
 for name, kind in pairs(kindOf) do
@@ -58,11 +74,28 @@ for name, kind in pairs(kindOf) do
 	end
 end
 check("capacite valide et du bon type pour les 8 especes", allValid)
-check("valeurs : buffle +3 %, zebre +10 %, girafe x1,3, tigre +30 % (3 s), casse 1 sur 2", near(A.Buffalo.Capacity.Value, 0.03) and near(A.Zebra.Capacity.Value, 0.10) and near(A.Giraffe.Capacity.Value, 1.3) and near(A.Tiger.Capacity.Value, 0.30) and A.Tiger.Capacity.Duration == 3 and near(A.Elephant.Capacity.Value, 0.5))
+check(
+	"valeurs : buffle +3 %, zebre +10 %, girafe x1,3, tigre +30 % (3 s), casse 1 sur 2",
+	near(A.Buffalo.Capacity.Value, 0.03)
+		and near(A.Zebra.Capacity.Value, 0.10)
+		and near(A.Giraffe.Capacity.Value, 1.3)
+		and near(A.Tiger.Capacity.Value, 0.30)
+		and A.Tiger.Capacity.Duration == 3
+		and near(A.Elephant.Capacity.Value, 0.5)
+)
 check("lion present (modele approuve) : entree locale", A.Lion ~= nil)
 
 -- comportements (schemas) et etiquettes
-local schemas = { Buffalo = "wander", Zebra = "flee", Elephant = "stay", Giraffe = "wander", Gorilla = "stay", Crocodile = "wander", Tiger = "charge", Rhino = "charge" }
+local schemas = {
+	Buffalo = "wander",
+	Zebra = "flee",
+	Elephant = "stay",
+	Giraffe = "wander",
+	Gorilla = "stay",
+	Crocodile = "wander",
+	Tiger = "charge",
+	Rhino = "charge",
+}
 local okB = true
 for name, b in pairs(schemas) do
 	if A[name].Behaviour ~= b then
@@ -82,13 +115,23 @@ check("libelles de capacite presents", labels)
 check("capacite absente : invalide", not Capacity.valid({}) and not Capacity.valid(nil))
 check("type inconnu : invalide", not Capacity.valid({ Capacity = { Kind = "Magic", Value = 0.1 } }))
 check("valeur > 2 : invalide", not Capacity.valid({ Capacity = { Kind = "BreakWood", Value = 2.5 } }))
-check("valeur 0 ou NaN : invalide", not Capacity.valid({ Capacity = { Kind = "CoinBonus", Value = 0 } }) and not Capacity.valid({ Capacity = { Kind = "CoinBonus", Value = 0 / 0 } }))
+check(
+	"valeur 0 ou NaN : invalide",
+	not Capacity.valid({ Capacity = { Kind = "CoinBonus", Value = 0 } })
+		and not Capacity.valid({ Capacity = { Kind = "CoinBonus", Value = 0 / 0 } })
+)
 
 -- regles : saut, casse
 check("saut girafe : hauteur x1,3", near(Rules.jumpPeak(A.Giraffe, cfg), cfg.JumpHeight * 1.3))
 check("saut buffle : hauteur normale", near(Rules.jumpPeak(A.Buffalo, cfg), cfg.JumpHeight))
-check("capacityValue : espece sans ce type = 0", Rules.capacityValue(A.Buffalo, "BreakWood") == 0 and Rules.capacityValue(nil, "X") == 0)
-check("chance de casse : elephant 0,5, buffle 0", near(Rules.breakChance(A.Elephant), 0.5) and Rules.breakChance(A.Buffalo) == 0)
+check(
+	"capacityValue : espece sans ce type = 0",
+	Rules.capacityValue(A.Buffalo, "BreakWood") == 0 and Rules.capacityValue(nil, "X") == 0
+)
+check(
+	"chance de casse : elephant 0,5, buffle 0",
+	near(Rules.breakChance(A.Elephant), 0.5) and Rules.breakChance(A.Buffalo) == 0
+)
 local breaks = 0
 for i = 1, 1000 do
 	if Rules.resolveObstacle({ Breakable = true }, A.Elephant, i / 1001) == "break" then
@@ -98,7 +141,10 @@ end
 check("elephant casse 1 obstacle sur 2 (" .. breaks .. "/1000)", math.abs(breaks / 1000 - 0.5) < 0.02)
 check("buffle ne casse jamais", Rules.resolveObstacle({ Breakable = true }, A.Buffalo, 0) == "crash")
 check("obstacle non cassable : crash", Rules.resolveObstacle({ Breakable = false }, A.Elephant, 0) == "crash")
-check("espece qui casse sans chance (Breaks seul) : casse toujours", Rules.resolveObstacle({ Breakable = true }, { Breaks = true }, 0.99) == "break")
+check(
+	"espece qui casse sans chance (Breaks seul) : casse toujours",
+	Rules.resolveObstacle({ Breakable = true }, { Breaks = true }, 0.99) == "break"
+)
 
 -- pieces
 check("pieces : buffle x1,03", near(Capacity.coinMultiplier(A.Buffalo), 1.03))

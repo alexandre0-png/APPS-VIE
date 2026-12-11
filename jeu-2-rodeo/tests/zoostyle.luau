@@ -57,7 +57,13 @@ do
 				if string.sub(d.Id, 1, 6) == "fence_" then
 					k.fence = true
 				end
-			elseif d.Kind == "zoo" or d.Kind == "shop" or d.Kind == "gate" or d.Kind == "path" or d.Kind == "service" then
+			elseif
+				d.Kind == "zoo"
+				or d.Kind == "shop"
+				or d.Kind == "gate"
+				or d.Kind == "path"
+				or d.Kind == "service"
+			then
 				k.zoo += 1
 			end
 		end
@@ -73,14 +79,22 @@ do
 		check("style " .. st .. " : au moins 2 decors d'enclos", known[st].habitat >= 2)
 		check("style " .. st .. " : au moins 1 objet de zoo", known[st].zoo >= 1)
 	end
-	check("sols presents", ZooData.DecorationById.floor_sand ~= nil and ZooData.DecorationById.floor_tiles ~= nil and ZooData.DecorationById.floor_grass ~= nil)
+	check(
+		"sols presents",
+		ZooData.DecorationById.floor_sand ~= nil
+			and ZooData.DecorationById.floor_tiles ~= nil
+			and ZooData.DecorationById.floor_grass ~= nil
+	)
 	check("panneaux presents", ZooData.DecorationById.sign_wood ~= nil and ZooData.DecorationById.sign_zoo ~= nil)
 end
 
 -- STYLE D'ENCLOS ------------------------------------------------------------------------------------------------
 do
 	local s = zoo()
-	check("styles de base : safari seulement", #Habitats.styles(s, "Buffalo") == 1 and Habitats.styles(s, "Buffalo")[1] == "safari")
+	check(
+		"styles de base : safari seulement",
+		#Habitats.styles(s, "Buffalo") == 1 and Habitats.styles(s, "Buffalo")[1] == "safari"
+	)
 	check("style verrouille sans decoration", select(2, Habitats.setStyle(s, "Buffalo", "luxury")) == "style_locked")
 	stock(s, "fence_bamboo")
 	stock(s, "fence_ice")
@@ -88,20 +102,36 @@ do
 	check("decorer applique le style de la decoration", s.habitats.Buffalo.style == "tropical")
 	check("decorer hivernal", Habitats.addDecor(s, "Buffalo", "fence_ice") and s.habitats.Buffalo.style == "winter")
 	local list = Habitats.styles(s, "Buffalo")
-	check("styles disponibles, dans l'ordre du catalogue", #list == 3 and list[1] == "safari" and list[2] == "tropical" and list[3] == "winter")
+	check(
+		"styles disponibles, dans l'ordre du catalogue",
+		#list == 3 and list[1] == "safari" and list[2] == "tropical" and list[3] == "winter"
+	)
 	check("choisir tropical", Habitats.setStyle(s, "Buffalo", "tropical") and s.habitats.Buffalo.style == "tropical")
 	check("choisir safari (base)", Habitats.setStyle(s, "Buffalo", "safari") and s.habitats.Buffalo.style == "safari")
 	check("style inconnu refuse", select(2, Habitats.setStyle(s, "Buffalo", "gothic")) == "bad_style")
-	check("style non texte refuse", select(2, Habitats.setStyle(s, "Buffalo", 5)) == "bad_style" and select(2, Habitats.setStyle(s, "Buffalo", nil)) == "bad_style")
+	check(
+		"style non texte refuse",
+		select(2, Habitats.setStyle(s, "Buffalo", 5)) == "bad_style"
+			and select(2, Habitats.setStyle(s, "Buffalo", nil)) == "bad_style"
+	)
 	check("espece inconnue refusee", select(2, Habitats.setStyle(s, "Dodo", "safari")) == "unknown_species")
 	check("habitat verrouille refuse", select(2, Habitats.setStyle(s, "Lion", "safari")) == "locked")
 	check("le style d'un enclos n'affecte pas l'autre", s.habitats.Zebra.style == "safari")
 	-- retirer la decoration : le style actif suit
 	Habitats.setStyle(s, "Buffalo", "winter")
-	check("retirer la decoration du style actif : retour au style restant", Habitats.removeDecor(s, "Buffalo", 2) and s.habitats.Buffalo.style == "tropical")
-	check("retirer la derniere : retour safari", Habitats.removeDecor(s, "Buffalo", 1) and s.habitats.Buffalo.style == "safari")
+	check(
+		"retirer la decoration du style actif : retour au style restant",
+		Habitats.removeDecor(s, "Buffalo", 2) and s.habitats.Buffalo.style == "tropical"
+	)
+	check(
+		"retirer la derniere : retour safari",
+		Habitats.removeDecor(s, "Buffalo", 1) and s.habitats.Buffalo.style == "safari"
+	)
 	check("decorations rendues a l'inventaire", s.inventory.fence_bamboo == 1 and s.inventory.fence_ice == 1)
-	check("style premium non debloque apres retrait", select(2, Habitats.setStyle(s, "Buffalo", "winter")) == "style_locked")
+	check(
+		"style premium non debloque apres retrait",
+		select(2, Habitats.setStyle(s, "Buffalo", "winter")) == "style_locked"
+	)
 end
 
 -- THEME DU ZOO ----------------------------------------------------------------------------------------------------
@@ -118,7 +148,12 @@ do
 	check("poser les objets", ok1 and ok2)
 	check("themes disponibles apres pose", #Layout.themes(s) == 3)
 	check("choisir fantastique", Layout.setTheme(s, "fantasy") and s.theme == "fantasy")
-	check("theme inconnu / non texte refuses", select(2, Layout.setTheme(s, "x")) == "bad_style" and select(2, Layout.setTheme(s, 7)) == "bad_style" and s.theme == "fantasy")
+	check(
+		"theme inconnu / non texte refuses",
+		select(2, Layout.setTheme(s, "x")) == "bad_style"
+			and select(2, Layout.setTheme(s, 7)) == "bad_style"
+			and s.theme == "fantasy"
+	)
 	check("deplacer ne change pas le theme", Layout.move(s, uid1, 10, 12) and s.theme == "fantasy")
 	check("tourner ne change pas le theme", Layout.rotate(s, uid1) and s.theme == "fantasy")
 	check("retirer l'objet du theme actif : retour safari", Layout.remove(s, uid1) and s.theme == "safari")
@@ -145,7 +180,10 @@ do
 	r = Actions.handle(s, { action = "rotate", uid = uid }, ctx())
 	check("tourner", r.ok and Layout.findByUid(s, uid).r == 1)
 	r = Actions.handle(s, { action = "move", uid = uid, x = 999, z = 0 }, ctx())
-	check("deplacement hors grille refuse, objet inchange", r.ok == false and r.reason == "out_of_bounds" and Layout.findByUid(s, uid).x == 14)
+	check(
+		"deplacement hors grille refuse, objet inchange",
+		r.ok == false and r.reason == "out_of_bounds" and Layout.findByUid(s, uid).x == 14
+	)
 	r = Actions.handle(s, { action = "remove", uid = uid }, ctx())
 	check("supprimer", r.ok and Layout.findByUid(s, uid) == nil and s.inventory.fountain == 1)
 	r = Actions.handle(s, { action = "remove", uid = uid }, ctx())
@@ -176,7 +214,10 @@ do
 	r = Actions.handle(s, { action = "setTheme", style = "safari" }, ctx())
 	check("setTheme : safari", r.ok and s.theme == "safari")
 	local view = Actions.view(s, { now = T0 })
-	check("vue : styles de l'habitat et themes", #view.Habitats.Buffalo.Styles == 2 and view.Theme == "safari" and #view.Themes == 1)
+	check(
+		"vue : styles de l'habitat et themes",
+		#view.Habitats.Buffalo.Styles == 2 and view.Theme == "safari" and #view.Themes == 1
+	)
 end
 
 -- SAUVEGARDE AUTOMATIQUE : tout ce qui est personnalise survit au rechargement -------------------------------------
@@ -193,7 +234,10 @@ do
 	local back = ZooSave.deserialize(data, T0)
 	check("sauvegarde : style d'enclos", back.habitats.Zebra.style == "fantasy" and #back.habitats.Zebra.decor == 1)
 	check("sauvegarde : theme", back.theme == "fantasy")
-	check("sauvegarde : objet pose et sa rotation", Layout.findByUid(back, uid) ~= nil and Layout.findByUid(back, uid).r == 1)
+	check(
+		"sauvegarde : objet pose et sa rotation",
+		Layout.findByUid(back, uid) ~= nil and Layout.findByUid(back, uid).r == 1
+	)
 	check("sauvegarde : inventaire", back.inventory.sign_zoo == 1)
 	data.theme = "gothic"
 	check("theme corrompu : safari", ZooSave.deserialize(data, T0).theme == "safari")
@@ -205,18 +249,33 @@ end
 
 -- INTERFACE (modele pur) -------------------------------------------------------------------------------------------------
 do
-	check("noms de style en francais", Model.styleName("modern") == "Moderne" and Model.styleName("winter") == "Hivernal" and Model.styleName("fantasy") == "Fantastique")
+	check(
+		"noms de style en francais",
+		Model.styleName("modern") == "Moderne"
+			and Model.styleName("winter") == "Hivernal"
+			and Model.styleName("fantasy") == "Fantastique"
+	)
 	for _, st in ipairs(ZooData.Styles) do
 		check("nom francais pour " .. st, Model.STYLE_NAMES[st] ~= nil)
 	end
-	check("style suivant : cycle", Model.nextStyle({ "safari", "winter" }, "safari") == "winter" and Model.nextStyle({ "safari", "winter" }, "winter") == "safari")
-	check("style suivant : un seul style = rien", Model.nextStyle({ "safari" }, "safari") == nil and Model.nextStyle(nil, "safari") == nil)
+	check(
+		"style suivant : cycle",
+		Model.nextStyle({ "safari", "winter" }, "safari") == "winter"
+			and Model.nextStyle({ "safari", "winter" }, "winter") == "safari"
+	)
+	check(
+		"style suivant : un seul style = rien",
+		Model.nextStyle({ "safari" }, "safari") == nil and Model.nextStyle(nil, "safari") == nil
+	)
 	check("style courant hors liste : premier", Model.nextStyle({ "tropical", "winter" }, "safari") == "tropical")
 	local s = zoo()
 	stock(s, "fence_ice")
 	Habitats.addDecor(s, "Buffalo", "fence_ice")
 	local id = Model.identity(Actions.view(s, { now = T0, nameCredits = 1 }))
-	check("identite : nom, credits, theme", id.Name == "Mon zoo" and id.Credits == 1 and id.Theme == "safari" and id.NextTheme == nil)
+	check(
+		"identite : nom, credits, theme",
+		id.Name == "Mon zoo" and id.Credits == 1 and id.Theme == "safari" and id.NextTheme == nil
+	)
 	local rows = Model.habitats(Actions.view(s, { now = T0 }), 0)
 	local buffalo
 	for _, row in ipairs(rows) do
@@ -224,10 +283,29 @@ do
 			buffalo = row
 		end
 	end
-	check("ligne d'habitat : style et style suivant", buffalo ~= nil and buffalo.StyleName == "Hivernal" and buffalo.NextStyle == "safari")
-	check("message de renommage", Model.resultText({ Ok = true, Action = "rename", Name = "Savane" }) == "Zoo renommé : Savane")
+	check(
+		"ligne d'habitat : style et style suivant",
+		buffalo ~= nil and buffalo.StyleName == "Hivernal" and buffalo.NextStyle == "safari"
+	)
+	check(
+		"message de renommage",
+		Model.resultText({ Ok = true, Action = "rename", Name = "Savane" }) == "Zoo renommé : Savane"
+	)
 	check("message de style", Model.resultText({ Ok = true, Action = "setStyle" }) == "Style appliqué")
-	for _, reason in ipairs({ "bad_style", "style_locked", "name_invalid", "name_length", "name_chars", "name_banned", "name_filtered", "name_filter_unavailable", "name_same", "name_not_paid", "purchase_started", "not_for_sale" }) do
+	for _, reason in ipairs({
+		"bad_style",
+		"style_locked",
+		"name_invalid",
+		"name_length",
+		"name_chars",
+		"name_banned",
+		"name_filtered",
+		"name_filter_unavailable",
+		"name_same",
+		"name_not_paid",
+		"purchase_started",
+		"not_for_sale",
+	}) do
 		check("libelle pour " .. reason, Model.REASONS[reason] ~= nil)
 	end
 end
@@ -236,20 +314,45 @@ end
 do
 	local s = zoo()
 	check("style cle heritee refusee", select(2, Habitats.setStyle(s, "Buffalo", "__index")) == "bad_style")
-	check("style vide ou casse refuse", select(2, Habitats.setStyle(s, "Buffalo", "")) == "bad_style" and select(2, Habitats.setStyle(s, "Buffalo", "Safari")) == "bad_style")
-	check("espece non texte refusee", select(2, Habitats.setStyle(s, nil, "safari")) == "unknown_species" and select(2, Habitats.setStyle(s, {}, "safari")) == "unknown_species")
-	check("theme non texte / casse / vide refuse", select(2, Layout.setTheme(s, nil)) == "bad_style" and select(2, Layout.setTheme(s, "Safari")) == "bad_style" and select(2, Layout.setTheme(s, "")) == "bad_style")
+	check(
+		"style vide ou casse refuse",
+		select(2, Habitats.setStyle(s, "Buffalo", "")) == "bad_style"
+			and select(2, Habitats.setStyle(s, "Buffalo", "Safari")) == "bad_style"
+	)
+	check(
+		"espece non texte refusee",
+		select(2, Habitats.setStyle(s, nil, "safari")) == "unknown_species"
+			and select(2, Habitats.setStyle(s, {}, "safari")) == "unknown_species"
+	)
+	check(
+		"theme non texte / casse / vide refuse",
+		select(2, Layout.setTheme(s, nil)) == "bad_style"
+			and select(2, Layout.setTheme(s, "Safari")) == "bad_style"
+			and select(2, Layout.setTheme(s, "")) == "bad_style"
+	)
 	check("theme safari toujours disponible", Layout.setTheme(s, "safari") and s.theme == "safari")
-	check("index de retrait invalides", select(2, Habitats.removeDecor(s, "Buffalo", 0)) == "bad_index" and select(2, Habitats.removeDecor(s, "Buffalo", 1.5)) == "bad_index" and select(2, Habitats.removeDecor(s, "Buffalo", 0 / 0)) == "bad_index" and select(2, Habitats.removeDecor(s, "Buffalo", "1")) == "bad_index")
+	check(
+		"index de retrait invalides",
+		select(2, Habitats.removeDecor(s, "Buffalo", 0)) == "bad_index"
+			and select(2, Habitats.removeDecor(s, "Buffalo", 1.5)) == "bad_index"
+			and select(2, Habitats.removeDecor(s, "Buffalo", 0 / 0)) == "bad_index"
+			and select(2, Habitats.removeDecor(s, "Buffalo", "1")) == "bad_index"
+	)
 	stock(s, "fence_bamboo")
 	stock(s, "floor_grass")
 	Habitats.addDecor(s, "Buffalo", "fence_bamboo")
 	Habitats.addDecor(s, "Buffalo", "floor_grass")
 	Habitats.setStyle(s, "Buffalo", "tropical")
-	check("retrait d'un style inactif : style actif conserve", Habitats.removeDecor(s, "Buffalo", 2) and s.habitats.Buffalo.style == "tropical")
+	check(
+		"retrait d'un style inactif : style actif conserve",
+		Habitats.removeDecor(s, "Buffalo", 2) and s.habitats.Buffalo.style == "tropical"
+	)
 	stock(s, "fence_bamboo")
 	Habitats.addDecor(s, "Buffalo", "fence_bamboo")
-	check("deux decorations du meme style : retrait d'une garde le style", Habitats.removeDecor(s, "Buffalo", 1) and s.habitats.Buffalo.style == "tropical")
+	check(
+		"deux decorations du meme style : retrait d'une garde le style",
+		Habitats.removeDecor(s, "Buffalo", 1) and s.habitats.Buffalo.style == "tropical"
+	)
 	stock(s, "lamp_gold", 2)
 	local _, _, u1 = Layout.place(s, "lamp_gold", 9, 9, 0)
 	local _, _, u2 = Layout.place(s, "lamp_gold", 11, 9, 0)
@@ -258,12 +361,32 @@ do
 	check("une lampe restante : theme conserve", s.theme == "luxury")
 	Layout.remove(s, u2)
 	check("plus aucune lampe : retour safari", s.theme == "safari")
-	check("nextStyle : listes degenerees", Model.nextStyle({ "a" }, "a") == nil and Model.nextStyle(nil, "a") == nil and Model.nextStyle("x", "a") == nil and Model.nextStyle({}, nil) == nil)
-	check("nextStyle : cyclique et style inconnu", Model.nextStyle({ "a", "b" }, "b") == "a" and Model.nextStyle({ "a", "b" }, "zzz") == "a")
-	check("identity d'une vue vide", Model.identity({}).Name == "Mon zoo" and Model.identity({}).Credits == 0 and Model.identity({}).Theme == "safari")
+	check(
+		"nextStyle : listes degenerees",
+		Model.nextStyle({ "a" }, "a") == nil
+			and Model.nextStyle(nil, "a") == nil
+			and Model.nextStyle("x", "a") == nil
+			and Model.nextStyle({}, nil) == nil
+	)
+	check(
+		"nextStyle : cyclique et style inconnu",
+		Model.nextStyle({ "a", "b" }, "b") == "a" and Model.nextStyle({ "a", "b" }, "zzz") == "a"
+	)
+	check(
+		"identity d'une vue vide",
+		Model.identity({}).Name == "Mon zoo"
+			and Model.identity({}).Credits == 0
+			and Model.identity({}).Theme == "safari"
+	)
 	check("identity : credits texte numerique", Model.identity({ NameCredits = "7" }).Credits == 7)
-	check("styleName : valeurs hostiles", Model.styleName(nil) == "—" and Model.styleName(5) == "5" and Model.styleName("gothic") == "gothic")
-	check("resultText rename sans nom ne plante pas", type(Model.resultText({ Ok = true, Action = "rename" })) == "string")
+	check(
+		"styleName : valeurs hostiles",
+		Model.styleName(nil) == "—" and Model.styleName(5) == "5" and Model.styleName("gothic") == "gothic"
+	)
+	check(
+		"resultText rename sans nom ne plante pas",
+		type(Model.resultText({ Ok = true, Action = "rename" })) == "string"
+	)
 end
 
 print(("zoostyle : %d OK, %d echec(s)"):format(passed, failed))

@@ -306,22 +306,16 @@ check(
 		and Habitats.income("Buffalo", 4) == 1.04
 		and Habitats.income("Buffalo", 5) == 1.28
 )
-check(
-	"cout Buffalo niv. 2..9 = tableau 4.1 (Savane, Commun)",
-	table.concat(
-		{
-			Habitats.upgradeCost("Buffalo", 2),
-			Habitats.upgradeCost("Buffalo", 3),
-			Habitats.upgradeCost("Buffalo", 4),
-			Habitats.upgradeCost("Buffalo", 5),
-			Habitats.upgradeCost("Buffalo", 6),
-			Habitats.upgradeCost("Buffalo", 7),
-			Habitats.upgradeCost("Buffalo", 8),
-			Habitats.upgradeCost("Buffalo", 9),
-		},
-		","
-	) == "80,160,280,480,800,1280,2000,3200"
-)
+check("cout Buffalo niv. 2..9 = tableau 4.1 (Savane, Commun)", table.concat({
+	Habitats.upgradeCost("Buffalo", 2),
+	Habitats.upgradeCost("Buffalo", 3),
+	Habitats.upgradeCost("Buffalo", 4),
+	Habitats.upgradeCost("Buffalo", 5),
+	Habitats.upgradeCost("Buffalo", 6),
+	Habitats.upgradeCost("Buffalo", 7),
+	Habitats.upgradeCost("Buffalo", 8),
+	Habitats.upgradeCost("Buffalo", 9),
+}, ",") == "80,160,280,480,800,1280,2000,3200")
 do
 	local good = true
 	for _, sp in ipairs(ZooData.Species) do

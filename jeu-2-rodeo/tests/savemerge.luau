@@ -111,30 +111,70 @@ check("chargement echoue signale", lr.status == "failed" and lr.data == nil)
 -- Zoo : un habitat deja stocke n'est jamais perdu
 do
 	local mine = { Coins = 5, Zoo = { version = 1, habitats = { Buffalo = { level = 2, stored = 0, lastTick = 10 } } } }
-	local stored = { Version = 2, Coins = 1, Zoo = { version = 1, habitats = { Buffalo = { level = 1, stored = 0, lastTick = 1 }, Tiger = { level = 1, stored = 0, lastTick = 1 } } } }
+	local stored = {
+		Version = 2,
+		Coins = 1,
+		Zoo = {
+			version = 1,
+			habitats = {
+				Buffalo = { level = 1, stored = 0, lastTick = 1 },
+				Tiger = { level = 1, stored = 0, lastTick = 1 },
+			},
+		},
+	}
 	local merged = SaveMerge.merge(Profile, mine, stored)
 	check("merge zoo : habitat stocke conserve", merged.Zoo.habitats.Tiger ~= nil)
 	check("merge zoo : la session courante l'emporte sur un doublon", merged.Zoo.habitats.Buffalo.level == 2)
-	check("merge zoo : sans zoo stocke, rien d'ajoute", SaveMerge.merge(Profile, mine, { Version = 2 }).Zoo.habitats.Buffalo.level == 2)
-	check("merge zoo : session sans zoo reprend le stocke", SaveMerge.merge(Profile, { Coins = 1 }, stored).Zoo.habitats.Tiger ~= nil)
+	check(
+		"merge zoo : sans zoo stocke, rien d'ajoute",
+		SaveMerge.merge(Profile, mine, { Version = 2 }).Zoo.habitats.Buffalo.level == 2
+	)
+	check(
+		"merge zoo : session sans zoo reprend le stocke",
+		SaveMerge.merge(Profile, { Coins = 1 }, stored).Zoo.habitats.Tiger ~= nil
+	)
 end
 
 -- Variantes : jamais perdues par une ecriture tardive
 do
-	local merged = SaveMerge.merge(Profile, { Coins = 1, Variants = { "Buffalo_Base", "Tiger_Dore" } }, { Version = 2, Variants = { "Buffalo_Base", "Zebra_Royal" } })
-	check("merge variantes : union", table.find(merged.Variants, "Tiger_Dore") ~= nil and table.find(merged.Variants, "Zebra_Royal") ~= nil)
+	local merged = SaveMerge.merge(
+		Profile,
+		{ Coins = 1, Variants = { "Buffalo_Base", "Tiger_Dore" } },
+		{ Version = 2, Variants = { "Buffalo_Base", "Zebra_Royal" } }
+	)
+	check(
+		"merge variantes : union",
+		table.find(merged.Variants, "Tiger_Dore") ~= nil and table.find(merged.Variants, "Zebra_Royal") ~= nil
+	)
 end
 
 -- Champs savane : pieces et especes capturees ne reculent pas, RunMax garde le meilleur
 do
-	local a = { Version = 2, Coins = 1, CoinsEarned = 500, CapturedSpecies = { "Lion" }, RunMax = { DistinctAnimals = 3, Distance = 900, Swaps = 1 } }
-	local b = { Version = 2, Coins = 1, CoinsEarned = 300, CapturedSpecies = { "Zebra" }, RunMax = { DistinctAnimals = 5, Distance = 100, Swaps = 0 } }
+	local a = {
+		Version = 2,
+		Coins = 1,
+		CoinsEarned = 500,
+		CapturedSpecies = { "Lion" },
+		RunMax = { DistinctAnimals = 3, Distance = 900, Swaps = 1 },
+	}
+	local b = {
+		Version = 2,
+		Coins = 1,
+		CoinsEarned = 300,
+		CapturedSpecies = { "Zebra" },
+		RunMax = { DistinctAnimals = 5, Distance = 100, Swaps = 0 },
+	}
 	local m = SaveMerge.merge(Profile, a, b)
 	check("fusion : CoinsEarned = max", m.CoinsEarned == 500)
-	check("fusion : especes capturees en union", table.find(m.CapturedSpecies, "Lion") ~= nil and table.find(m.CapturedSpecies, "Zebra") ~= nil)
-	check("fusion : RunMax = max champ par champ", m.RunMax.DistinctAnimals == 5 and m.RunMax.Distance == 900 and m.RunMax.Swaps == 1)
+	check(
+		"fusion : especes capturees en union",
+		table.find(m.CapturedSpecies, "Lion") ~= nil and table.find(m.CapturedSpecies, "Zebra") ~= nil
+	)
+	check(
+		"fusion : RunMax = max champ par champ",
+		m.RunMax.DistinctAnimals == 5 and m.RunMax.Distance == 900 and m.RunMax.Swaps == 1
+	)
 end
-
 
 print(string.format("savemerge : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then

@@ -60,7 +60,10 @@ local s = Hub.status("Savanna", { "Savanna" }, 0, 0)
 check("Savane deja ouverte", s.Unlocked and s.Reason == "unlocked")
 check("zone inconnue", Hub.status("Mars", { "Savanna" }, 9999, 9999).Reason == "unknown_zone")
 -- lot 3 : la zone 3 du bateau s'appelle Glacier (renommee par rang, Desert -> Glacier)
-check("zone suivante : zone precedente fermee", Hub.status("Glacier", { "Savanna" }, 99999, 99999).Reason == "previous_locked")
+check(
+	"zone suivante : zone precedente fermee",
+	Hub.status("Glacier", { "Savanna" }, 99999, 99999).Reason == "previous_locked"
+)
 check("Jungle : pieces insuffisantes", Hub.status("Jungle", { "Savanna" }, 399, 9).Reason == "not_enough_coins")
 check("Jungle : ameliorations manquantes", Hub.status("Jungle", { "Savanna" }, 400, 1).Reason == "upgrades_missing")
 check("Jungle : pieces et ameliorations ok", Hub.status("Jungle", { "Savanna" }, 400, 2).CanUnlock)

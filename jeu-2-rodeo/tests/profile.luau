@@ -127,16 +127,35 @@ local withBlobs = Profile.sanitize({
 	Zoo = { version = 1, habitats = { Buffalo = { level = 2, stored = 3, lastTick = 100 } } },
 	Missions = { version = 1, dayKey = 5, daily = { "d_distance" }, progress = { d_distance = 10 }, claimed = {} },
 })
-check("Gems : converti en pieces (D5, 1 gemme = 100 pieces), solde remis a 0", withBlobs.Gems == 0 and withBlobs.Coins == 5 + 7 * 100)
+check(
+	"Gems : converti en pieces (D5, 1 gemme = 100 pieces), solde remis a 0",
+	withBlobs.Gems == 0 and withBlobs.Coins == 5 + 7 * 100
+)
 check("Zoo conservé", withBlobs.Zoo ~= nil and withBlobs.Zoo.habitats.Buffalo.level == 2)
 check("Missions conservées", withBlobs.Missions ~= nil and withBlobs.Missions.progress.d_distance == 10)
-check("Gems négatifs/NaN => 0", Profile.sanitize({ Gems = -5 }).Gems == 0 and Profile.sanitize({ Gems = 0 / 0 }).Gems == 0)
-check("Gems +inf => plafond converti, jamais au-dela de MAX_COINS", Profile.sanitize({ Gems = math.huge }).Coins == Profile.MAX_GEMS * 100 and Profile.sanitize({ Coins = Profile.MAX_COINS, Gems = 5 }).Coins == Profile.MAX_COINS)
-check("conversion idempotente (deux assainissements = un seul credit)", Profile.sanitize(Profile.sanitize({ Coins = 1, Gems = 3 })).Coins == 301)
-check("nouveau profil : GemsConverted et 0 gemme", Profile.default().GemsConverted == true and Profile.default().Gems == 0)
+check(
+	"Gems négatifs/NaN => 0",
+	Profile.sanitize({ Gems = -5 }).Gems == 0 and Profile.sanitize({ Gems = 0 / 0 }).Gems == 0
+)
+check(
+	"Gems +inf => plafond converti, jamais au-dela de MAX_COINS",
+	Profile.sanitize({ Gems = math.huge }).Coins == Profile.MAX_GEMS * 100
+		and Profile.sanitize({ Coins = Profile.MAX_COINS, Gems = 5 }).Coins == Profile.MAX_COINS
+)
+check(
+	"conversion idempotente (deux assainissements = un seul credit)",
+	Profile.sanitize(Profile.sanitize({ Coins = 1, Gems = 3 })).Coins == 301
+)
+check(
+	"nouveau profil : GemsConverted et 0 gemme",
+	Profile.default().GemsConverted == true and Profile.default().Gems == 0
+)
 check("Zoo non table ignoré", Profile.sanitize({ Zoo = "x", Missions = 5 }).Zoo == nil)
 local hostile = Profile.sanitize({ Zoo = { a = 0 / 0, b = math.huge, c = function() end, d = { { { { { 1 } } } } } } })
-check("blob : NaN/inf/fonction retirés, profondeur bornée", hostile.Zoo.a == nil and hostile.Zoo.b == nil and hostile.Zoo.c == nil and hostile.Zoo.d[1][1] == nil)
+check(
+	"blob : NaN/inf/fonction retirés, profondeur bornée",
+	hostile.Zoo.a == nil and hostile.Zoo.b == nil and hostile.Zoo.c == nil and hostile.Zoo.d[1][1] == nil
+)
 local big = {}
 for i = 1, 500 do
 	big["k" .. i] = i
@@ -147,35 +166,84 @@ for _ in pairs(Profile.sanitize({ Zoo = big }).Zoo) do
 end
 check("blob : nombre de clés borné", n <= Profile.BLOB_MAX_KEYS)
 check("blob : idempotent", eq(Profile.sanitize(withBlobs), withBlobs))
-check("diff voit Gems/Zoo/Missions", #Profile.diff({ Gems = 0 }, { Gems = 1 }) == 1 and Profile.SERVER_ONLY.Zoo and Profile.SERVER_ONLY.Missions)
-check("Gems hors bornes refusés", not (Profile.validateTransition({ Version = 2, Coins = 0, BestDistance = 0, Discovered = {}, ZoneUnlocked = {} }, { Version = 2, Coins = 0, BestDistance = 0, Gems = -1, Discovered = {}, ZoneUnlocked = {} })))
+check(
+	"diff voit Gems/Zoo/Missions",
+	#Profile.diff({ Gems = 0 }, { Gems = 1 }) == 1 and Profile.SERVER_ONLY.Zoo and Profile.SERVER_ONLY.Missions
+)
+check(
+	"Gems hors bornes refusés",
+	not (
+			Profile.validateTransition(
+				{ Version = 2, Coins = 0, BestDistance = 0, Discovered = {}, ZoneUnlocked = {} },
+				{ Version = 2, Coins = 0, BestDistance = 0, Gems = -1, Discovered = {}, ZoneUnlocked = {} }
+			)
+		)
+)
 
 -- Variantes : liste bornee, base obligatoire, migration depuis les profils sans Variants
 local nv = Profile.sanitize({ Discovered = { "Buffalo", "Zebra" } })
-check("migration : une variante de base par espece decouverte", table.find(nv.Variants, "Buffalo_Base") ~= nil and table.find(nv.Variants, "Zebra_Base") ~= nil)
+check(
+	"migration : une variante de base par espece decouverte",
+	table.find(nv.Variants, "Buffalo_Base") ~= nil and table.find(nv.Variants, "Zebra_Base") ~= nil
+)
 check("default : Variants = Buffalo_Base", Profile.default().Variants[1] == "Buffalo_Base")
 local keep = Profile.sanitize({ Variants = { "Tiger_Dore", "Tiger_Dore", 5, "", "Buffalo_Base" } })
-check("Variants : doublons et invalides retires", table.find(keep.Variants, "Buffalo_Base") ~= nil and table.find(keep.Variants, "Tiger_Dore") ~= nil and #keep.Variants == 2)
+check(
+	"Variants : doublons et invalides retires",
+	table.find(keep.Variants, "Buffalo_Base") ~= nil
+		and table.find(keep.Variants, "Tiger_Dore") ~= nil
+		and #keep.Variants == 2
+)
 local many = {}
 for i = 1, 300 do
 	many[i] = "V" .. i
 end
 check("Variants : liste bornee a MAX_VARIANTS", #Profile.sanitize({ Variants = many }).Variants <= Profile.MAX_VARIANTS)
 check("Variants : idempotent", eq(Profile.sanitize(keep), keep))
-check("transition : une variante perdue est refusee", not (Profile.validateTransition({ Version = 2, Coins = 0, BestDistance = 0, Discovered = {}, ZoneUnlocked = {}, Variants = { "Buffalo_Base", "Tiger_Dore" } }, { Version = 2, Coins = 0, BestDistance = 0, Discovered = {}, ZoneUnlocked = {}, Variants = { "Buffalo_Base" } })))
+check("transition : une variante perdue est refusee", not (Profile.validateTransition({
+	Version = 2,
+	Coins = 0,
+	BestDistance = 0,
+	Discovered = {},
+	ZoneUnlocked = {},
+	Variants = { "Buffalo_Base", "Tiger_Dore" },
+}, {
+	Version = 2,
+	Coins = 0,
+	BestDistance = 0,
+	Discovered = {},
+	ZoneUnlocked = {},
+	Variants = { "Buffalo_Base" },
+})))
 
 -- Champs savane (additifs, version 2 conservee) : valeurs par defaut, assainissement, anciennes sauvegardes
 do
 	local d = Profile.default()
-	check("savane : defauts CoinsEarned 0, CapturedSpecies vide, RunMax a zero", d.CoinsEarned == 0 and #d.CapturedSpecies == 0 and d.RunMax.DistinctAnimals == 0 and d.RunMax.Distance == 0)
+	check(
+		"savane : defauts CoinsEarned 0, CapturedSpecies vide, RunMax a zero",
+		d.CoinsEarned == 0 and #d.CapturedSpecies == 0 and d.RunMax.DistinctAnimals == 0 and d.RunMax.Distance == 0
+	)
 	local old = Profile.sanitize({ Version = 2, Coins = 5, Discovered = { "Buffalo" } })
-	check("ancienne sauvegarde : champs ajoutes par defaut", old.CoinsEarned == 0 and #old.CapturedSpecies == 0 and old.RunMax.Swaps == 0)
-	local bad = Profile.sanitize({ Version = 2, CoinsEarned = -4, CapturedSpecies = { "Lion", "Lion", 5, "" }, RunMax = { DistinctAnimals = -2, Distance = 900, Swaps = "x" } })
+	check(
+		"ancienne sauvegarde : champs ajoutes par defaut",
+		old.CoinsEarned == 0 and #old.CapturedSpecies == 0 and old.RunMax.Swaps == 0
+	)
+	local bad = Profile.sanitize({
+		Version = 2,
+		CoinsEarned = -4,
+		CapturedSpecies = { "Lion", "Lion", 5, "" },
+		RunMax = { DistinctAnimals = -2, Distance = 900, Swaps = "x" },
+	})
 	check("CoinsEarned negatif ramene a zero", bad.CoinsEarned == 0)
-	check("CapturedSpecies : sans doublon ni valeur invalide, sans espece de secours", #bad.CapturedSpecies == 1 and bad.CapturedSpecies[1] == "Lion")
-	check("RunMax : bornes et types", bad.RunMax.DistinctAnimals == 0 and bad.RunMax.Distance == 900 and bad.RunMax.Swaps == 0)
+	check(
+		"CapturedSpecies : sans doublon ni valeur invalide, sans espece de secours",
+		#bad.CapturedSpecies == 1 and bad.CapturedSpecies[1] == "Lion"
+	)
+	check(
+		"RunMax : bornes et types",
+		bad.RunMax.DistinctAnimals == 0 and bad.RunMax.Distance == 900 and bad.RunMax.Swaps == 0
+	)
 end
-
 
 print(("profile : %d OK, %d échec(s)"):format(passed, failed))
 if failed > 0 then

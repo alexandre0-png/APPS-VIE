@@ -32,13 +32,27 @@ check("resume : suite signalee au-dela de 2", text:find("+1", 1, true) ~= nil)
 local detail = Q.detail("Niveau", nine, fmt)
 check("detail : les 3 restants seulement", detail:find("K9", 1, true) ~= nil and detail:find("K6", 1, true) == nil)
 check("resume : tout fait", Q.summary("N", { { Kind = "A", Done = true } }, fmt):find("FAITS", 1, true) ~= nil)
-check("resume : singulier", Q.summary("N", { { Kind = "A" } }, fmt):find("1 restant ", 1, true) ~= nil or Q.summary("N", { { Kind = "A" } }, fmt):find("1 restant\n", 1, true) ~= nil)
+check(
+	"resume : singulier",
+	Q.summary("N", { { Kind = "A" } }, fmt):find("1 restant ", 1, true) ~= nil
+		or Q.summary("N", { { Kind = "A" } }, fmt):find("1 restant\n", 1, true) ~= nil
+)
 check("la Jungle a bien des niveaux a 9 objectifs", #Tables.buildJungle(false, false).Levels[5].Objectives == 9)
 
-local title = Q.title({ Id = 2, Done = false, Island = "Jungle", Name = "Rivière aux hippopotames" }, GameConfig.ZoneNames)
-check("titre : ile + niveau + nom", title:find("JUNGLE", 1, true) ~= nil and title:find("NIVEAU 2", 1, true) ~= nil and title:find("HIPPOPOTAMES", 1, true) ~= nil)
+local title =
+	Q.title({ Id = 2, Done = false, Island = "Jungle", Name = "Rivière aux hippopotames" }, GameConfig.ZoneNames)
+check(
+	"titre : ile + niveau + nom",
+	title:find("JUNGLE", 1, true) ~= nil
+		and title:find("NIVEAU 2", 1, true) ~= nil
+		and title:find("HIPPOPOTAMES", 1, true) ~= nil
+)
 check("titre : sans ile connue", Q.title({ Id = 1, Done = true }, GameConfig.ZoneNames):find("FINI", 1, true) ~= nil)
-check("nom d'ile : Desert / repli Savane", Q.islandName("Desert", GameConfig.ZoneNames) == "CANYON DÉSERTIQUE" and Q.islandName(nil, GameConfig.ZoneNames) == "SAVANE")
+check(
+	"nom d'ile : Desert / repli Savane",
+	Q.islandName("Desert", GameConfig.ZoneNames) == "CANYON DÉSERTIQUE"
+		and Q.islandName(nil, GameConfig.ZoneNames) == "SAVANE"
+)
 
 -- annonce d'ouverture
 -- lot 3 « iles » : le client passe la liste des iles de progression (GameConfig.Islands) ; les iles 3 a 5 sont Glacier,

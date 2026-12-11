@@ -29,7 +29,14 @@ for name, a in pairs(animals) do
 	check(
 		name .. " zone/rarete",
 		-- lot 3 : zones de course actives (Islands) ou regions en sommeil (especes conservees)
-		(table.find(cfg.Zones, a.Zone) ~= nil or table.find(cfg.DormantZones, a.Zone) ~= nil) and (a.Rarity == "Common" or a.Rarity == "Uncommon" or a.Rarity == "Rare" or a.Rarity == "Epic" or a.Rarity == "Legendary")
+		(table.find(cfg.Zones, a.Zone) ~= nil or table.find(cfg.DormantZones, a.Zone) ~= nil)
+			and (
+				a.Rarity == "Common"
+				or a.Rarity == "Uncommon"
+				or a.Rarity == "Rare"
+				or a.Rarity == "Epic"
+				or a.Rarity == "Legendary"
+			)
 	)
 	check(name .. " couleur RGB", type(a.Color) == "table" and #a.Color == 3)
 	check(name .. " pouvoir", type(a.Power) == "string" and #a.Power > 0)
@@ -112,7 +119,10 @@ do
 	check("saut: sommet", near(Rules.jumpHeight(0.35, 0.7, 7), 7))
 	check("saut: fin", Rules.jumpHeight(0.7, 0.7, 7) == 0 and Rules.jumpHeight(2, 0.7, 7) == 0)
 	check("saut: symetrique", near(Rules.jumpHeight(0.2, 0.7, 7), Rules.jumpHeight(0.5, 0.7, 7)))
-	check("saut: pic = JumpHeight x (1 + JumpBonus) (girafe x1,3)", near(Rules.jumpPeak(animals.Giraffe, cfg), cfg.JumpHeight * 1.3))
+	check(
+		"saut: pic = JumpHeight x (1 + JumpBonus) (girafe x1,3)",
+		near(Rules.jumpPeak(animals.Giraffe, cfg), cfg.JumpHeight * 1.3)
+	)
 	-- le saut franchit tous les obstacles franchissables, jamais les hauts
 	for _, kinds in pairs(cfg.Obstacles) do
 		for kname, k in pairs(kinds) do
@@ -267,7 +277,11 @@ do
 	local c1, c2 = build(42, 70), build(42, 70) -- 70 segments : couvre les 6 zones de course (ZoneSegments = 10)
 	local same = true
 	for i = 1, 30 do
-		if #c1[i].Obstacles ~= #c2[i].Obstacles or #c1[i].Crates ~= #c2[i].Crates or #c1[i].Animals ~= #c2[i].Animals then
+		if
+			#c1[i].Obstacles ~= #c2[i].Obstacles
+			or #c1[i].Crates ~= #c2[i].Crates
+			or #c1[i].Animals ~= #c2[i].Animals
+		then
 			same = false
 		end
 	end
