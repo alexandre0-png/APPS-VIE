@@ -5,6 +5,15 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0novies. Lot 23 : activités secondaires (2026-12-11) : rien n'a été joué dans Studio
+
+Coffres au trésor, boss collectif « Gardien du Grand Nid », couveuse de base et onglet « 🗺️ Activités » (menu Bonus, touche J, croix haut de la manette). Tout est vérifié par tests automatiques seulement (FakeRuntime), jamais en vrai. Activités débloquées après 20 min de jeu.
+
+- [ ] **Coffres** (Test > Clients and Servers, 2 clients) : 3 coffres sur la carte, chacun posé à un endroit atteignable (pas dans un mur, pas dans l'eau) ; étiquette au-dessus (contenu EXACT et compte à rebours) ; maintien 1 s pour ouvrir ; le montant reçu correspond au texte ; un coffre déjà ouvert refuse (« déjà ouvert ») ; l'autre client peut encore l'ouvrir ; 6 coffres par jour maximum ; heure du trésor (19 h-20 h UTC) : réapparition plus rapide.
+- [ ] **Boss** (toutes les 30 min, annonce 1 min avant, combat 3 min) : apparition sur la place, barre de vie en haut de l'écran, bouton « Attaquer » (téléphone et manette), PV adaptés au nombre de joueurs, récompense proportionnelle notifiée à la fin (victoire ou échec), modèle procédural lisible ? Dis-moi si 3 min et 400 PV par joueur sont trop durs ou trop faciles.
+- [ ] **Couveuse** (à côté de ta base) : bien posée (pas sur le chemin, pas dans la maison) ; « Couver » prend l'œuf le plus long et l'accélère, « Récupérer » le remet dans un emplacement libre ; 4 par jour.
+- [ ] **Panneau** : lisible à 360 px de large, compteurs qui défilent, rien ne déborde.
+
 ## 0octies. Lot 19 : livraisons Blender branchées (2026-12-11) : rien n'a été vu dans Studio
 
 - [ ] **Sortie serveur** : lignes `[Assets]` des groupes guards, props, deco, terrain, npc, mobs, fx (note les `ÉCHEC m:...`) ; « mobs de combat » et « effets d'éclosion » publiés (MobModels, FxModels).

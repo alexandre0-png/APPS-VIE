@@ -25,6 +25,7 @@ local Heist = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"
 local Security = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Security")) -- mission Monde : modules de sécurité de la base achetés en pièces (champ sec)
 local HatchFloor = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HatchFloor")) -- éclosion 3D : plancher d'animation (champ hf)
 local ZoneIntro = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ZoneIntro")) -- mission vol/gardiens : identifiants des cinématiques de zone (d.cine)
+local Act = { R = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ActivitiesRules")), D = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ActivitiesData")) } -- lot 23 : activités (champ act : compteurs du jour, œuf de la couveuse)
 
 local STORE_NAME = "ChipeOeufs_v1"
 local CASTLE_NAME = "ChipeOeufs_Castle_v1"
@@ -252,6 +253,7 @@ function Data.default()
 		starter = false, -- pack de départ déjà acheté (achat unique)
 		secrets = {}, -- id de secret -> jour (os.time() // 86400) de la dernière fouille
 		evo = {}, -- idée 2 (v14) : évolutions faites par espèce { ["indice"] = n }
+		act = Act.R.sanitize(Config, Act.D, nil, os.time()), -- lot 23 : { day, ch, bo, cv, inc } coffres / boss / couveuse du jour UTC et œuf couvé (sans changement de version)
 	}
 	for _, u in ipairs(Config.UPGRADES) do
 		d.up[u.key] = 0
@@ -526,6 +528,8 @@ local function merge(saved)
 	SeasonMod.migrate(d, os.time())
 	-- lot 17 : onboarding, SANS changement de version (v13 reste v13) ; profil sans onb : neuf = séquence, existant = terminé (legacy), onb présent = assaini seulement ; idempotent
 	d.onb = OnbMod.migrate(saved)
+	-- lot 23 : activités, SANS changement de version (v14 reste v14) : absent ou corrompu = valeurs neuves, compteurs d'un autre jour remis à zéro, œuf couvé conservé ; idempotent
+	d.act = Act.R.sanitize(Config, Act.D, saved.act, os.time())
 	if type(saved.overflow) == "table" then
 		for t = 1, #Config.TIERS do
 			local v = saved.overflow[tostring(t)]

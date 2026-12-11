@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
 <Meta name="ExplicitAutoJoints">true</Meta>
-<Item class="Workspace" referent="RBX122"><Properties><string name="Name">Workspace</string><bool name="StreamingEnabled">false</bool></Properties></Item>
-<Item class="ReplicatedFirst" referent="RBX125"><Properties><string name="Name">ReplicatedFirst</string></Properties><Item class="LocalScript" referent="RBX123"><Properties><string name="Name">LoadingScreen</string><ProtectedString name="Source"><![CDATA[-- LocalScript : ReplicatedFirst/LoadingScreen
+<Item class="Workspace" referent="RBX126"><Properties><string name="Name">Workspace</string><bool name="StreamingEnabled">false</bool></Properties></Item>
+<Item class="ReplicatedFirst" referent="RBX129"><Properties><string name="Name">ReplicatedFirst</string></Properties><Item class="LocalScript" referent="RBX127"><Properties><string name="Name">LoadingScreen</string><ProtectedString name="Source"><![CDATA[-- LocalScript : ReplicatedFirst/LoadingScreen
 -- Écran de chargement : image d'accroche plein écran (Decal 140180423430231) sur fond bleu nuit, barre de progression lissée, « Chargement des œufs… ».
 -- Ne bloque jamais le jeu : tout est sous pcall, délai maximal (LoadingPlan.CFG.maxShow), garde-fou indépendant de la boucle. Fondu au premier personnage
 -- ET après 2 s au moins, puis Destroy et déconnexions (aucune instance ni connexion restante). Aucune donnée du joueur, aucun remote.
@@ -191,7 +191,7 @@ end
 
 -- Garde-fou indépendant de la boucle : l'écran disparaît au plus tard à maxShow + 3 s, même si Heartbeat ne tourne plus
 task.delay(CFG.maxShow + 3, close)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX124"><Properties><string name="Name">LoadingPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedFirst/LoadingPlan
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX128"><Properties><string name="Name">LoadingPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedFirst/LoadingPlan
 -- Écran de chargement : logique PURE (aucun service, aucune instance), testée hors Roblox. Le script LoadingScreen.client.lua l'appelle à chaque image.
 -- Vit dans ReplicatedFirst (et non ReplicatedStorage) : ce dossier est répliqué en premier, ReplicatedStorage peut arriver après l'écran.
 -- L'identifiant de l'image est donc répété ici ; Config.LOADING.image (ReplicatedStorage) doit rester identique (test « tests/loading.luau »).
@@ -348,7 +348,7 @@ end
 
 return LoadingPlan
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="ReplicatedStorage" referent="RBX203"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX202"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX126"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
+<Item class="ReplicatedStorage" referent="RBX209"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX208"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
 -- Toutes les données d'équilibrage du jeu. Modifie ici, rien d'autre à toucher.
 local Config = {}
 
@@ -3692,7 +3692,7 @@ for key, e in pairs({ ui_taille_minuscule = "🔹", ui_taille_mini = "🔹", ui_
 end
 
 return Config
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX127"><Properties><string name="Name">Easing</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Easing
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">Easing</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Easing
 -- Fonctions d'animation PURES (aucun service Roblox, aucun Instance) : courbes, squash & stretch, rebonds, clignements, regards,
 -- paramètres de confettis et garde-fou d'exécution. Testées hors de Roblox (tests/run.luau). Le client (Animations.client.lua)
 -- ne fait qu'appliquer ces valeurs aux objets.
@@ -3988,7 +3988,7 @@ function Easing.guard(isEnabled, failed, name, fn, onError)
 end
 
 return Easing
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX128"><Properties><string name="Name">Cinema</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Cinema
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">Cinema</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Cinema
 -- Logique PURE des cinématiques (aucun service Roblox, aucune Instance) : séquences de plans, lecteur à états (lecture, skip, abandon,
 -- reprise), interpolation de caméra, directeur qui enchaîne une file. Easing est injecté : require(Cinema).new(Easing).
 -- Le client (Cinematics.client.lua) ne fait qu'appliquer ces valeurs à la caméra.
@@ -4168,7 +4168,7 @@ function Cinema.new(Easing)
 end
 
 return Cinema
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX129"><Properties><string name="Name">VfxKit</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/VfxKit
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">VfxKit</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/VfxKit
 -- Effets visuels 3D : DONNÉES PURES (préréglages nommés = séquences de pièces Blender, émetteurs de particules, faisceau, surbrillance) et
 -- fonctions de planification testées hors de Roblox (qualité Élevé / Moyen / Bas, plafonds mobiles, effets par rareté), puis EXÉCUTION côté
 -- client (VfxKit.play) : chaque pièce est un modèle Blender blanc (`Nom__FFFFFF`, Neon) cloné depuis ReplicatedStorage.VfxTemplates, recoloré
@@ -4514,7 +4514,7 @@ function VfxKit.new(Config, Easing)
 end
 
 return VfxKit
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">CinematicKit</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/CinematicKit
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX134"><Properties><string name="Name">CinematicKit</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/CinematicKit
 -- Caméras de cinématique : LOGIQUE PURE (aucun service Roblox) testée hors de Roblox. Un « plan » est une liste de prises { dur, pos, look, toPos, toLook,
 -- fov, toFov, path, ease, shake, slow, text, title, fx, anchor } dans le repère de son ancre ; trajectoires : travelling (linéaire), orbite autour du
 -- point visé, plongée (de haut en bas), zoom dolly (la caméra avance et le champ de vision se resserre). Bandes noires, cartons de titre, tremblement,
@@ -4815,7 +4815,7 @@ function CinematicKit.new(Easing, Cinema)
 end
 
 return CinematicKit
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">Placement</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Placement
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX135"><Properties><string name="Name">Placement</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Placement
 -- Pose PLANIFIÉE du décor Blender (arbres, rochers, buissons, cabanes, barrières, ponts) : logique PURE, déterministe, testée hors de Roblox.
 -- Principes : une grille de cellules parcourue dans un ordre fixe (aucun tirage libre), chaque objet a une empreinte circulaire ; il n'est posé que si son
 -- empreinte ne touche NI l'eau (lacs, rivières, fontaine, douve), NI un chemin, NI la place, l'arène, un territoire, une base, un secret ou une plume
@@ -5464,7 +5464,7 @@ function Placement.new(Config, MapGeo)
 end
 
 return Placement
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">MapGeo</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/MapGeo
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX136"><Properties><string name="Name">MapGeo</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/MapGeo
 -- REFONTE (lot 2) : géométrie PURE de la carte 700 x 500 (Config.Map2 et Config.TERR), testée hors de Roblox. Source unique pour Builder, Scenery,
 -- Placement, la mini-carte et les tests : bases orientées vers la place (spawn devant), territoires, chemins, eau (lacs, rivières en polylignes,
 -- fontaine, douve), murs invisibles de la rivière du Nord coupés aux ponts, hauteur du sol (plateau du château, collines), accessibilité d'un point.
@@ -6097,7 +6097,7 @@ function MapGeo.new(Config, fresh)
 end
 
 return MapGeo
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Culling
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX137"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Culling
 -- Masquage des zones éloignées, côté client, SANS toucher à StreamingEnabled : logique PURE testée hors de Roblox. Une zone (domaine : plateau et contenu) plus
 -- loin que `cullAt` du joueur est masquée (transparence locale, lumières, particules et étiquettes coupées) ; elle réapparaît en dessous de `showAt`
 -- (hystérésis : pas de clignotement à la limite). Le travail est découpé en lots (`chunks`) pour ne jamais bloquer une image.
@@ -6135,7 +6135,7 @@ function Culling.chunks(list, size)
 end
 
 return Culling
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX134"><Properties><string name="Name">AssetReportUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/AssetReportUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX138"><Properties><string name="Name">AssetReportUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/AssetReportUi
 -- Diagnostic visible des modèles Blender (Config.Debug.AssetReport) : petite étiquette « Blender N/M » en bas à gauche (hub et partie) ; un clic ou F4 ouvre le
 -- rapport complet (catégories et échecs : nom, ID, message). Le rapport vient du serveur (StringValue « AssetReport » dans ReplicatedStorage), imprimé aussi
 -- dans la console client par lignes « [Assets] ». Tout sous pcall, jamais d'erreur.
@@ -6223,7 +6223,7 @@ function AssetReportUi.start(Config, player, ReplicatedStorage, UserInputService
 end
 
 return AssetReportUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX135"><Properties><string name="Name">MiniMap</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/MiniMap
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX139"><Properties><string name="Name">MiniMap</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/MiniMap
 -- Mini-carte : projection PURE (testée) d'un point du monde vers un disque centré sur le joueur, nord en haut (axe -Z vers le haut de l'écran).
 -- `radius` = studs représentés du centre au bord, `half` = demi-taille du disque en pixels. Les repères importants (base, zones, portails) sont ramenés
 -- au bord quand ils sont trop loin (`clamp`), les autres (gardiens) disparaissent hors du disque.
@@ -6286,7 +6286,7 @@ function MiniMap.featherMarks(spots, px, pz, range)
 end
 
 return MiniMap
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX136"><Properties><string name="Name">Battle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Battle   (LOT 12 partie A : moteur refait, D.1 à D.4 et D.6 de LOTS_9_PLUS.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX140"><Properties><string name="Name">Battle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Battle   (LOT 12 partie A : moteur refait, D.1 à D.4 et D.6 de LOTS_9_PLUS.md)
 -- Moteur de combat PUR (aucun service Roblox) de l'Arène des pets : équipes de 3 pets, tour par tour, résolution DÉTERMINISTE d'après une graine.
 -- Le serveur est la seule autorité : le client n'envoie qu'une intention (attaque, spécial, changer de pet) et rejoue les événements reçus.
 -- Types (9) : 3 triangles primaires (BEATS, x1,5 / x0,67) : Feu > Nature > Eau > Feu, Lumière > Ombre > Ciel > Lumière, Terre > Foudre > Glace > Terre ;
@@ -6814,7 +6814,7 @@ function Battle.view(st)
 end
 
 return Battle
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX137"><Properties><string name="Name">Layout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Layout
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX141"><Properties><string name="Name">Layout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Layout
 -- Disposition PURE de l'interface fixe (HUD) : tout est ancré aux bords (compteurs et objectif à gauche, bannière et notifications en haut
 -- à droite, conseils en bas à gauche, boutons de menu en colonne en bas à droite) ; la zone centrale reste libre pour voir le personnage.
 -- Testée avec une matrice d'appareils (tests/run.luau). Unités : pixels « de conception » ; le HUD est mis à l'échelle par `scale`.
@@ -6878,7 +6878,7 @@ function Layout.centerRect(vw, vh)
 end
 
 return Layout
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX138"><Properties><string name="Name">Party</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Party
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX142"><Properties><string name="Name">Party</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Party
 -- Logique PURE du hub : file d'attente des zones de lancement (1 à 5 joueurs), création de partie, registre des parties ouvertes
 -- (visibles des amis), rejoindre en cours de partie, repli de téléportation. Toutes les dépendances Roblox sont injectées pour pouvoir
 -- tester avec un faux TeleportService (tests/run.luau). Aucune erreur ne sort de ce module : les échecs sont des valeurs de retour.
@@ -7219,7 +7219,7 @@ function Party.new(Config, deps)
 end
 
 return Party
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX139"><Properties><string name="Name">Spawn</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Spawn
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX143"><Properties><string name="Name">Spawn</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Spawn
 -- Décisions PURES du filet anti-chute et de la garantie de personnage (testées hors Roblox). Le module SpawnGuard les applique.
 local Spawn = {}
 
@@ -7305,7 +7305,7 @@ function Spawn.newTally()
 end
 
 return Spawn
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX140"><Properties><string name="Name">SpawnGuard</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SpawnGuard
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX144"><Properties><string name="Name">SpawnGuard</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SpawnGuard
 -- Garantit qu'un joueur a toujours un personnage dans la zone de jeu : (1) si aucun personnage n'apparaît dans les `noCharTimeout`
 -- secondes (script d'arrivée planté, CharacterAutoLoads coupé), il est chargé ici ; (2) un joueur sous le sol, hors zone, trop haut ou en
 -- chute libre est replacé au point de départ ; (3) chaque événement est tracé dans la console serveur avec le préfixe [Spawn] ; (4) VAGUE 1 (rôle
@@ -7469,7 +7469,7 @@ function SpawnGuard.attach(opts)
 end
 
 return SpawnGuard
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX141"><Properties><string name="Name">Belt</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Belt
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX145"><Properties><string name="Name">Belt</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Belt
 -- Tapis roulant central du marché : logique PURE (aucun service Roblox), testée. Le serveur appelle step() à 10 Hz et tryBuy() à chaque demande d'achat ;
 -- le client ne fait qu'afficher. La rareté d'un œuf est tirée à son apparition et reste VISIBLE avant l'achat. Un œuf n'a qu'un acheteur (réservation atomique).
 local Belt = {}
@@ -7714,7 +7714,7 @@ function Belt.tryBuy(Config, st, userId, eggId, coins, now)
 end
 
 return Belt
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX142"><Properties><string name="Name">Raven</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Raven
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX146"><Properties><string name="Name">Raven</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Raven
 -- Règles PURES du vol à distance « Corbeau chipeur » (aucun service Roblox), testées une par une. Le serveur fournit des « contextes » (tables simples) et applique
 -- la décision ; le client n'envoie qu'une intention. Jamais d'anonymat, jamais de protection payante : les protections sont gratuites.
 local Raven = {}
@@ -7940,7 +7940,7 @@ function Raven.birdPos(from, to, t, orbit)
 end
 
 return Raven
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX143"><Properties><string name="Name">Assets</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Assets (utilisé côté SERVEUR seulement : jeu et hub)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX147"><Properties><string name="Name">Assets</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Assets (utilisé côté SERVEUR seulement : jeu et hub)
 -- Chargement SÛR des modèles Roblox qui servent d'apparence aux œufs. Rien ici ne touche au gameplay : en cas d'échec quel qu'il soit,
 -- cloneEgg retourne nil et l'appelant garde l'apparence par défaut. Les dépendances Roblox sont injectées (Assets.new(Config, deps)) pour
 -- tester tous les cas d'échec avec un chargeur factice (tests/run.luau).
@@ -9100,7 +9100,7 @@ function Assets.new(Config, deps)
 end
 
 return Assets
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX144"><Properties><string name="Name">Reveal</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Reveal
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX148"><Properties><string name="Name">Reveal</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Reveal
 -- Probabilité EXACTE d'un tirage et texte « 1 sur N » de la révélation d'œuf. Pur (Rules est injecté) et testé : la probabilité affichée
 -- est celle que Rules.rollPet applique réellement (même poids de rareté, d'espèce, de taille, de mutation ; tirage de pitié inclus).
 local Reveal = {}
@@ -9228,7 +9228,7 @@ function Reveal.slotIndex(col, pos)
 end
 
 return Reveal
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX145"><Properties><string name="Name">Guard</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Guard
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX149"><Properties><string name="Name">Guard</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Guard
 -- Perception et état des gardiens (chien de Gus, loup de Mara, ours de Zed) : champ de vision (cône + distance), ouïe (le bruit dépend de la
 -- vitesse du joueur), machine à états Patrouille / Alerte / Poursuite / Perte de cible / Retour, dégâts avec invulnérabilité courte et régénération.
 -- PUR (aucun service Roblox, positions = tables { x, z }) : testé hors de Roblox. Main n'applique que ces décisions au monde.
@@ -9514,7 +9514,7 @@ function Guard.regen(hp, sinceHit, dt, atBase, cfg)
 end
 
 return Guard
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX146"><Properties><string name="Name">Traps</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Traps
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX150"><Properties><string name="Name">Traps</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Traps
 -- Pièges des territoires (REFONTE lot 4) : fils à clochettes et flaques de boue de Mara, herse, dalles d'alarme et lanternes tournantes de Zed, plus la
 -- fraîcheur des œufs de Zed. PUR (aucun service Roblox, positions = nombres x, z) : testé hors de Roblox. Les positions sont DÉRIVÉES de Config.TERR
 -- (centre, rayon, entrée) : rien n'est écrit en dur. Le serveur (Main) applique les décisions, le Builder construit les Parts d'après `layout`.
@@ -9715,7 +9715,7 @@ function Traps.expired(egg, now)
 end
 
 return Traps
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX147"><Properties><string name="Name">Riddle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Riddle
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX151"><Properties><string name="Name">Riddle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Riddle
 -- REFONTE lot 6 : énigme de la Mère Poule en 3 étapes GUIDÉES (plumes, runes, berceuse). Module PUR : aucune dépendance à Roblox, testé avec Lune/lupa.
 -- Le serveur tient l'état (profil `puzzle`), le client ne fait qu'afficher ; ce module décide de tout ce qui est « règle » :
 --   plumes du jour, berceuse du jour, transitions d'étape (refusées si invalides), indices, compte à rebours, répliques, guidage, effet collectif.
@@ -10148,7 +10148,7 @@ function Riddle.collectiveAdd(Config, c, day)
 end
 
 return Riddle
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX148"><Properties><string name="Name">Castle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Castle
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX152"><Properties><string name="Name">Castle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Castle
 -- Mode « Château » : donjon de salles successives avec pièges à éviter (pics, lames tournantes, boulets, porte à timing) et coffre final.
 -- Logique PURE (aucun service Roblox) : géométrie des salles, états des pièges en fonction du temps, détection des touches, difficulté croissante,
 -- classement des temps et récompense. Coordonnées d'une salle : lx (travers, -20..20) et lz (profondeur depuis l'entrée, 0..roomLength).
@@ -10377,7 +10377,7 @@ function Castle.reward(timeSeconds, income, deaths)
 end
 
 return Castle
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX149"><Properties><string name="Name">Upgrade</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Upgrade
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX153"><Properties><string name="Name">Upgrade</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Upgrade
 -- Montée de niveau de la maison (REFONTE lot 5, D.4) : LOGIQUE PURE (aucun service Roblox), testée hors de Roblox. Calcule, pour un temps t (secondes),
 -- l'état de chaque phase de l'animation ; le client (BaseUpgradeFx) l'applique aux objets. Ne lève jamais d'erreur (valeurs invalides = début).
 -- Phases (Config.UPGRADE_FX) : ① échafaudage 0,8 s ② poussière + onde 0,4 s ③ l'ancienne maison s'enfonce, la nouvelle monte (squash & stretch) 1,5 s
@@ -10441,7 +10441,7 @@ function Upgrade.new(Config, Easing)
 end
 
 return Upgrade
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX150"><Properties><string name="Name">Odds</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Odds   (lot 10, B.1 et B.2)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX154"><Properties><string name="Name">Odds</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Odds   (lot 10, B.1 et B.2)
 -- Compteur de rareté « 1 sur N » : module PUR (aucun service Roblox, aucun require). Les tables viennent de la table `Config` PASSÉE en paramètre :
 --   Config.SIZES[i].weight, Config.MUTS[i].weight, Config.PETS[i].tier (espèces par rareté), Config.ODDS.REF[r] (poids de référence, en %).
 -- Le compteur est la rareté de RÉFÉRENCE d'une combinaison (espèce, taille, mutation) : identique pour tous les joueurs, quel que soit l'œuf ou les
@@ -10816,7 +10816,7 @@ function Odds.validate(Config)
 end
 
 return Odds
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX151"><Properties><string name="Name">HatchPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/HatchPlan   (lot 10, B.3)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX155"><Properties><string name="Name">HatchPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/HatchPlan   (lot 10, B.3)
 -- PLAN PUR des 10 animations d'éclosion (une par rareté) : aucune dépendance, aucun service Roblox, déterministe (mêmes entrées -> même plan), jamais d'erreur.
 -- Remplace `CinematicKit.hatchPlan` pour le nouvel écran d'éclosion (HatchFx exécute le plan). Le plan est une liste de « prises » (beats) :
 --   { t = début (s), d = durée (s), kind = "...", n = nombre d'objets d'effet créés (0 si aucun), color = "main"|"second"|"white"|"black"|"gold"|"red"|"rainbow", ... }
@@ -11182,7 +11182,7 @@ function HatchPlan.check(plan)
 end
 
 return HatchPlan
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX152"><Properties><string name="Name">IntroPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/IntroPlan   (lot 10, B.4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX156"><Properties><string name="Name">IntroPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/IntroPlan   (lot 10, B.4)
 -- PLAN PUR de l'intro de combat (aucun service Roblox, aucun require, déterministe, jamais d'erreur) : deux bandeaux (joueur à gauche, adversaire à droite) avec
 -- nom, ligue, trophées, ratio « 124 V / 37 D (77 %) » et 3 vignettes de pets (type + compteur de rareté), « VS » qui frappe, flèche d'avantage de type, décompte 3-2-1.
 -- DÉCISION : durée totale 3,0 s au maximum (la spec disait 3,5 s ; plafond demandé 3 s) ; passable après 1,0 s ; sans décompte l'intro dure 2,2 s.
@@ -11340,7 +11340,7 @@ function IntroPlan.check(plan)
 end
 
 return IntroPlan
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX153"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/TypeFx   (lot 10, B.6)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX157"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/TypeFx   (lot 10, B.6)
 -- DONNÉES PURES des effets d'attaque par type (9 types de la matrice D.2) : couleur, attaque de base (0,5 s) et spécial (1,2 s). Aucune dépendance.
 -- Sera exposé plus tard comme `Config.TYPE_FX = TypeFx.DATA` ; le client StarterPlayerScripts/TypeFx.lua lit ces données (passées en paramètre, pas de require).
 -- Forme : DATA[type] = { hex = "FF6A1A", rgb = {r, g, b}, basic = Effet, special = Effet }
@@ -11462,7 +11462,7 @@ function TypeFx.efficacy(mult)
 end
 
 return TypeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX154"><Properties><string name="Name">Calendar</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Calendar
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX158"><Properties><string name="Name">Calendar</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Calendar
 -- LOT 9b : règles PURES du calendrier des œufs sur 30 jours (aucun service Roblox, testées une par une). Le serveur fournit le jour UTC et décide ; le client ne reçoit
 -- que `Calendar.view` (affichage). Style : pas de `+=`, pas de `continue`, valeurs d'origine incertaine gardées par type avant toute comparaison numérique.
 -- État d'un profil (`cal`) : start = jour UTC du jour 1 du cycle (0 = pas démarré), cycle = numéro du cycle, days = 30 caractères « 0 » / « 1 » (jour réclamé),
@@ -11848,7 +11848,7 @@ function Calendar.view(Config, cal, today, eligible, reason)
 end
 
 return Calendar
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX155"><Properties><string name="Name">Npc</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Npc
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX159"><Properties><string name="Name">Npc</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Npc
 -- LOT 15 (F) : logique PURE des PNJ qui interpellent le joueur (aucun service Roblox). Le SERVEUR génère l'offre, la range dans un carnet (`book`), la lie au userId, la fait
 -- expirer après 60 s et ne l'accepte qu'une fois ; le client ne renvoie que l'identifiant et « accepter ». Jamais de Robux, jamais d'échange entre joueurs.
 -- Config attendu : TIERS, EGG_PRICE, PETS, SIZES, MUTS (existants) + NPCS, NPC_ENCOUNTER, NPC_RULES, DIALOGUES, TYPE_WEAK (bloc « LOT 15 » de Config.lua). Toute rareté passe par Config.TIERS (noms).
@@ -12731,7 +12731,7 @@ function Npc.violations(Config, o, inv, userId)
 end
 
 return Npc
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX156"><Properties><string name="Name">Rewards</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Rewards
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX160"><Properties><string name="Name">Rewards</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Rewards
 -- LOT 15 (G) : récompenses PURES (aucun service Roblox) : série de 7 jours (G.1), grâce et sauvetage (G.2), enveloppe du calendrier de 30 jours (Calendar.lua, lot 9b),
 -- quêtes bonus et hebdomadaires (G.4), sac d'œufs (10 places, jamais de perte), rotation hebdomadaire de 9 semaines, événements (week-end chanceux, heure dorée, événements limités),
 -- plumes d'événement avec plafonds par jour. Le SERVEUR fournit le jour UTC (os.time() // 86400) ; le client ne reçoit que des vues.
@@ -13535,7 +13535,7 @@ function Rewards.plumeBuyExclusive(Config, ev, active, store, open)
 end
 
 return Rewards
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX157"><Properties><string name="Name">KioskData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/KioskData
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX161"><Properties><string name="Name">KioskData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/KioskData
 -- LOT 8B-kiosque : DONNEES PURES du kiosque central de la place (aucun service Roblox, aucune instance ; testé hors de Roblox). Source unique pour
 -- ServerScriptService/Kiosk (construction, prompts, validation serveur) et pour le client (libellés des 4 panneaux).
 -- Repères : Nord = -Z, Est = +X. Le « devant » du kiosque (comptoir, PanneauBoutique) regarde la halle (Config.Map2.hall).
@@ -13713,7 +13713,7 @@ function KioskData.overlap(Map2, cx, cz, r, margin)
 end
 
 return KioskData
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX158"><Properties><string name="Name">DecorData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/DecorData
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX162"><Properties><string name="Name">DecorData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/DecorData
 -- Lot 8B-décor : DONNÉES PURES des modèles Blender de décor de carte (lots 15, 16 et 17 de Assets-crees). Aucune logique, aucun service Roblox :
 -- la logique est dans ServerScriptService/Decor (placement, budgets, repli procédural) et les tests dans tests/decor.luau.
 -- Une « famille » = un modèle Blender + sa règle de pose RELATIVE à la carte (zone), sa taille cible, son empreinte, son quota et son repli procédural.
@@ -13860,7 +13860,7 @@ F.arena_gate = { id = 138412124783112, lot = 18, cap = 60, tex = true, zone = "a
 -- scn_ile_sakura (lot 12, déjà dans Config.Assets.models.scenery mais jamais posé par Placement.VILLAGE) : island_sakura le remplace sur les lacs.
 
 return DecorData
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX159"><Properties><string name="Name">HouseDecorData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HouseDecorData   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX163"><Properties><string name="Name">HouseDecorData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HouseDecorData   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
 -- Données PURES du décor intérieur des maisons (aucun service Roblox, aucun require). Les 23 modèles Blender (le tapis rond a été supprimé : décision utilisateur) des lots 18 (petits objets)
 -- et 19 (gros meubles) sont répartis sur les 8 niveaux de Config.BASE_LEVELS2 : le niveau N AJOUTE du décor, il n'en retire jamais.
 --
@@ -13962,7 +13962,7 @@ function HouseDecorData.budget(level)
 end
 
 return HouseDecorData
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX160"><Properties><string name="Name">HouseLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HouseLayout (PUR : aucun service Roblox, testé hors de Roblox par tests/modeles.luau)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX164"><Properties><string name="Name">HouseLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HouseLayout (PUR : aucun service Roblox, testé hors de Roblox par tests/modeles.luau)
 -- Lot « modèles texturés », ÉTAPE 5 : disposition des maisons et bases Blender r2 dans le repère d'une base (plot.cf) :
 --   * sens : la façade (côté de la `Porte`) doit regarder -Z ; si elle est du côté +Z dans le modèle livré, il est retourné (demi-tour) ;
 --   * échelle UNIFORME vers l'emprise de Config.BASE_LEVELS (plus grande arête = size - 4 ; niveau 1 : 52 ; maison : profondeur <= 26) ;
@@ -14191,7 +14191,7 @@ function HouseLayout.openAngle(hingeX, doorCX)
 end
 
 return HouseLayout
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX161"><Properties><string name="Name">ShopInfo</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopInfo (LOT 16, boutique pure : DONNÉES seulement, aucun service Roblox)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX165"><Properties><string name="Name">ShopInfo</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopInfo (LOT 16, boutique pure : DONNÉES seulement, aucun service Roblox)
 -- Une fiche par achat, clé = clé de Config.PRODUCTS / Config.PASSES. Source : Assets/ACHATS_DEFINITIONS.md (titre <= 28 caractères, définition <= 90).
 -- Champs : cat (catégorie, voir Shop.CATEGORIES), icon (clé de Config.ICONS), title, def (définition courte), detail (durée, ce qui est aléatoire ou fixe, prérequis),
 --   notDo (« ce que l'achat ne fait PAS »), chance (texte « hasard / fixe »), limit ("achat unique" | "aucune limite" | "achat unique par saison"), also (autres catégories à renvoyer, « voir aussi »).
@@ -14437,7 +14437,7 @@ for n = 1, 6 do
 end
 
 return I
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX162"><Properties><string name="Name">ShopData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopData (LOT 16, boutique pure : DONNÉES, aucun service Roblox)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX166"><Properties><string name="Name">ShopData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopData (LOT 16, boutique pure : DONNÉES, aucun service Roblox)
 -- Ids, prix (R$), catégories et drapeaux de TOUS les achats de la boutique. L'intégrateur appelle `ShopData.merge(Config)` à la fin de Config.lua (ou copie ces champs
 -- dans Config.PRODUCTS / Config.PASSES) : les champs existants (name, emoji, desc, eggTier...) sont conservés, id / robux / cat / random / once / season / eggTier sont posés ici.
 -- Drapeaux : random = achat masqué et refusé si PolicyService restreint ; once = achat unique à vie ; season = achat unique PAR saison (season.premium = n) ;
@@ -14540,7 +14540,7 @@ for _, e in pairs(D.ENTRIES) do
 end
 
 return D
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX163"><Properties><string name="Name">Shop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Shop (LOT 16, boutique PURE : aucune dépendance Roblox, Config / ShopInfo injectés par paramètre)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX167"><Properties><string name="Name">Shop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Shop (LOT 16, boutique PURE : aucune dépendance Roblox, Config / ShopInfo injectés par paramètre)
 -- Catégories, tri, état « Possédé », règle de mise à niveau (palier inférieur déjà possédé -> seul le complément est visible), prix effectif, visibilité
 -- (id renseigné, PolicyService, espèces publiées), contrôle de place AVANT paiement, débordement, texte des probabilités et reçus (un crédit par reçu).
 -- Décision utilisateur : PLUS DE PLAFOND D'ACHAT. Seuls les achats uniques (`once`, passes, poses) et le passe de saison (une fois par saison) sont limités.
@@ -15128,7 +15128,7 @@ function Shop.grantPass(profil, key)
 end
 
 return Shop
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX164"><Properties><string name="Name">Season</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Season
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX168"><Properties><string name="Name">Season</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Season
 -- LOT 16 (G.5 + addendum B) : logique PURE de la Passe de combat (aucun service Roblox, aucun os.time : le SERVEUR passe `nowUtc` en secondes).
 -- Usage : local S = Season.new(Config, SeasonData). Config fournit TIERS (rareté par NOM) et PETS (espèce Exclusif de la saison).
 -- Champs de profil (profil.season) : { n, xp, day, dayXp, claimedFree, claimedPrem, premium, plus, prev }
@@ -15660,7 +15660,7 @@ function Season.new(Config, SD)
 end
 
 return Season
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX165"><Properties><string name="Name">SeasonData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SeasonData
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX169"><Properties><string name="Name">SeasonData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SeasonData
 -- LOT 16 (G.5 + addendum B) : DONNÉES de la Passe de combat (aucune logique, aucun service Roblox). Les raretés sont des NOMS résolus par Config.TIERS (jamais de rang en dur).
 -- Modifiable sans toucher Season.lua : durée, date de début, XP par source, plafond/jour, XP par palier, récompenses des deux pistes, thèmes et espèces de saison.
 local D = {}
@@ -15801,7 +15801,7 @@ D.PREMIUM_TRACK = {
 }
 
 return D
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX166"><Properties><string name="Name">Offers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Offers
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX170"><Properties><string name="Name">Offers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Offers
 -- LOT 16 : OFFRES CONTEXTUELLES à l'écran, logique PURE (aucun service Roblox, aucune instance, aucun hasard). Une offre à la fois, 3 par session, 300 s d'écart,
 -- jamais pendant une action, jamais juste après un achat, jamais ce que le joueur possède ou ce qui est indisponible. Le client affiche la carte (bouton Fermer toujours
 -- visible) et ouvre la MEME fiche que le kiosque ; le serveur reste seul juge de l'achat. Style : pas de `+=`, pas de `continue`, gardes de type partout.
@@ -16034,7 +16034,7 @@ function Offers.expired(state, now, ctx)
 end
 
 return Offers
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX167"><Properties><string name="Name">OffersData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/OffersData
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX171"><Properties><string name="Name">OffersData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/OffersData
 -- LOT 16 : DONNEES PURES des offres contextuelles à l'écran (une carte à la fois, fermable d'un geste). Aucune instance, aucun service Roblox.
 -- Règles (décisions utilisateur, ACHATS_DEFINITIONS « Règles communes ») : jamais de fausse urgence, aucun minuteur affiché, aucune promesse de gain,
 -- 3 offres par session, 300 s entre deux, aucune offre juste après un achat, jamais ce que le joueur possède, jamais un achat sans id ou masqué (PolicyService),
@@ -16073,7 +16073,7 @@ OffersData.EGG_TEXT = "Un œuf %s garanti : tu choisis la créature exacte avant
 OffersData.FORBIDDEN_WORDS = { "dernière chance", "dépêche", "vite", "limité", "limitée", "stock", "expire", "plus que", "maintenant ou jamais", "offre spéciale", "promo", "-50", "gratuit à vie", "tu vas obtenir", "garanti !" }
 
 return OffersData
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX168"><Properties><string name="Name">SellersData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SellersData
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX172"><Properties><string name="Name">SellersData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SellersData
 -- LOT 16 : DONNEES PURES des 8 vendeurs PNJ du hub (un par catégorie de la boutique du kiosque). Aucun service Roblox, aucune instance : testé hors de Roblox
 -- (tests/sellers.luau). Source unique pour ServerScriptService/Sellers (construction, prompts, validation serveur) et pour le client (onglet à ouvrir).
 -- Repères : Nord = -Z, Est = +X. Le « devant » d'un vendeur (étiquette, comptoir) regarde le kiosque central.
@@ -16358,7 +16358,7 @@ function SellersData.footprints(layout)
 end
 
 return SellersData
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX169"><Properties><string name="Name">EggChoice</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EggChoice (LOT 18 « monétisation transparente » : œufs GARANTIS, module PUR, aucun service Roblox)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX173"><Properties><string name="Name">EggChoice</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EggChoice (LOT 18 « monétisation transparente » : œufs GARANTIS, module PUR, aucun service Roblox)
 -- Décision de l'utilisateur (audit/D_DECISIONS_UTILISATEUR.md §2) : plus AUCUN hasard payant. Les 9 œufs payants (EggR2..EggDivine) deviennent des PALIERS
 -- DE PRIX (même id, même prix) : le joueur choisit AVANT paiement la créature exacte qu'il reçoit.
 --   Système A « œuf garanti » : n'importe quelle créature de la rareté du palier (liste complète, espèces ouvertes maintenant).
@@ -16602,7 +16602,7 @@ function E.statsText(c)
 end
 
 return E
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX170"><Properties><string name="Name">ShopView</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopView (LOT 18 « boutique transparente » : logique d'AFFICHAGE pure, aucun service Roblox, testée par tests/lot18.luau)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX174"><Properties><string name="Name">ShopView</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopView (LOT 18 « boutique transparente » : logique d'AFFICHAGE pure, aucun service Roblox, testée par tests/lot18.luau)
 -- Le client (Client.client.lua, L15.renderRobux / L15.renderEggChoice) ne fait que dessiner ce que ce module décide : textes des lignes, notes de la fiche,
 -- écran des trois cartes (sélection, « Tu reçois : … », bouton « Confirmer · prix »). Aucun mot de hasard ni probabilité dans les textes produits (V.clean).
 -- Tailles : toute cible tactile >= V.MIN_TARGET px (mobile), boutons sélectionnables à la manette (SelectionGroup sur la liste, côté client).
@@ -16741,7 +16741,7 @@ function V.texts(m)
 end
 
 return V
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX171"><Properties><string name="Name">Bestiary</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Bestiary (LOT 11, C.1 et C.2 de obsidian-studio/Jeux/LOTS_9_PLUS.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX175"><Properties><string name="Name">Bestiary</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Bestiary (LOT 11, C.1 et C.2 de obsidian-studio/Jeux/LOTS_9_PLUS.md)
 -- Les 91 espèces de Chipe-Œufs (78 du lot 11 + 13 du bestiaire v2, indices 79 à 91). MODULE DE DONNÉES PUR : aucun service Roblox, seulement `Color3.fromRGB` (global Roblox ; simulé par les tests).
 -- Config.PETS = Bestiary.PETS (voir README « Brancher »). L'INDICE D'ESPÈCE EST STABLE POUR TOUJOURS : il est stocké dans les profils (dex, pets, défenses PvP).
 -- Les indices 1 à 18 sont les 18 espèces historiques, identiques octet pour octet à l'ancien Config.PETS (nom, revenu, couleur, repli) : ne jamais les modifier.
@@ -18330,7 +18330,7 @@ function Bestiary.fallback(idx)
 end
 
 return Bestiary
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX172"><Properties><string name="Name">PetXp</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetXp   (LOT 12 partie B, D.6)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX176"><Properties><string name="Name">PetXp</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetXp   (LOT 12 partie B, D.6)
 -- Expérience et niveaux des pets : module PUR (aucun service Roblox, aucun require). L'XP est stockée sur l'emplacement du pet : `slot.x` = XP CUMULÉE (entier, champ déjà
 -- créé à 0 par la migration v11 et assaini par Data.merge). Niveau 1 à 20 ; chaque niveau donne +1,5 % de pv et d'attaque (Battle.unit : stat x PetXp.statMul(niveau)).
 -- RÈGLE FERME : l'XP de pet ne s'obtient QU'EN JOUANT (combat PvE/PvP/PNJ, carte Expérience D.5). Aucun produit, aucun pass, aucun reçu ne donne d'XP de pet
@@ -18525,7 +18525,7 @@ function PetXp.trainerAdd(trainer, amount)
 end
 
 return PetXp
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX173"><Properties><string name="Name">BattleRewards</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/BattleRewards   (LOT 12 partie B, D.5)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX177"><Properties><string name="Name">BattleRewards</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/BattleRewards   (LOT 12 partie B, D.5)
 -- Récompense AU CHOIX après une victoire PvE (tour des Dresseurs, combats de PNJ) : module PUR (aucun service Roblox). Ne remplace pas Rewards.lua (série / calendrier du lot 15).
 -- Le SERVEUR tire 3 cartes de 3 catégories DIFFÉRENTES (poids : Pièces 30, Expérience 25, Œuf 15, Vitesse 15, Effet 15 ; aux boss, une des 3 est toujours l'Œuf), les enregistre dans
 -- `data.battle.pendingPick = { id, cards, expires, floor, mode }` puis les envoie au client ; le joueur en choisit une en 15 s, sinon la première. Se déconnecter ou relancer ne
@@ -18891,7 +18891,7 @@ function BattleRewards.view(Config, pick, now)
 end
 
 return BattleRewards
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX174"><Properties><string name="Name">Duel</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Duel   (lot 13, E.1 E.2 E.4, B.4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX178"><Properties><string name="Name">Duel</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Duel   (lot 13, E.1 E.2 E.4, B.4)
 -- Règles PURES du duel local et des ligues (aucun service Roblox, aucun require, horloge injectée, jamais d'erreur sur entrée invalide). Pas de += ni de continue (lanceur lupa).
 -- Le serveur (Main.server.lua) fait les effets (placement sur le sable, Battle.turn, notifications) ; ce module décide.
 --   Duel.canChallenge(ctx, cfg)        -> ok, raison, côté ("a" défieur | "b" défié)   [6 refus de E.2 + soi-même + occupé]
@@ -19363,7 +19363,7 @@ function Duel.outcomes(m)
 end
 
 return Duel
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX175"><Properties><string name="Name">Ranked</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Ranked
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX179"><Properties><string name="Name">Ranked</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Ranked
 -- LOT 14 : classé EN DIRECT (file MemoryStore, serveur réservé « ranked »). Logique PURE : aucune API Roblox, aucun yield, aucune erreur levée
 -- sur une entrée invalide (valeurs de retour). Testé par tests/lot14.luau (Lune ou lupa). Le transport (MemoryStore, TeleportService) est dans
 -- ServerScriptService/PvpLive.lua, qui n'appelle ces règles qu'à travers des fonctions de transformation (UpdateAsync) et des décisions.
@@ -19995,7 +19995,7 @@ function Ranked.quotaLimit(players)
 end
 
 return Ranked
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX176"><Properties><string name="Name">Heist</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Heist
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX180"><Properties><string name="Name">Heist</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Heist
 -- Règles PURES du vol d'œufs dans les nids (audit C, décisions utilisateur du 2026-12-10 : vol plus dur, rareté verrouillée selon la progression,
 -- délai par joueur, réapparition réglée, accélérateurs plafonnés). Aucun service Roblox : Main applique ces décisions, les tests les vérifient.
 --   * zone sûre : aucun vol à moins de Config.GUARD.safeRadius de l'entrée d'un territoire gardé ; le porteur d'un œuf de ce territoire n'y est plus à l'abri ;
@@ -20176,7 +20176,7 @@ function Heist.refusal(Config, code, info)
 end
 
 return Heist
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX177"><Properties><string name="Name">GuardAI</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/GuardAI
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX181"><Properties><string name="Name">GuardAI</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/GuardAI
 -- IA des gardiens par états (mission vol/gardiens, audit C §B, décision utilisateur : « ils suivent et poursuivent les joueurs, pas seulement l'axe X ») :
 --   patrol (points de passage en 2D, pauses, regard qui balaie) -> alert (s'arrête, se tourne, enquête) -> chase (poursuite avec avance sur le voleur)
 --   -> intercept (les AUTRES gardiens du territoire coupent la route du voleur poursuivi : Config.INTERCEPT) -> lostChase (recherche : va à la dernière
@@ -20423,7 +20423,7 @@ function GuardAI.sweep(t, period)
 end
 
 return GuardAI
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX178"><Properties><string name="Name">ZoneIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ZoneIntro
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX182"><Properties><string name="Name">ZoneIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ZoneIntro
 -- Cinématique de PREMIÈRE ENTRÉE dans chaque zone (mission vol/gardiens, point 4) : une fois par joueur, mémorisée dans le profil (d.cine[id], liste
 -- blanche ZoneIntro.IDS : aucun changement de version, un ancien profil n'a simplement rien vu), caméras DÉFINIES EN CODE (positions relatives au
 -- centre de la zone, pas de pièce posée dans Studio), passable (bouton « Passer », Entrée, manette B : Cinematics.client), jamais bloquante (le joueur
@@ -20594,7 +20594,7 @@ function ZoneIntro.title(id)
 end
 
 return ZoneIntro
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX179"><Properties><string name="Name">CastleHall</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/CastleHall
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX183"><Properties><string name="Name">CastleHall</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/CastleHall
 -- Salon du Château (mission vol/gardiens, point 3) : le modèle Blender `castle_interior_r2` (Config.Assets.models.castle.interior : 9 pièces SlotPet,
 -- une pièce PorteArene) est posé HORS de la carte jouable (ORIGIN), sur une dalle de sécurité ; l'invite du Château (porte du donjon) y téléporte,
 -- la Porte de l'Arène lance les salles à pièges, la Sortie ramène devant la porte du donjon. Sans modèle : salon procédural de même plan.
@@ -20730,7 +20730,7 @@ function CastleHall.gallery(Config, n)
 end
 
 return CastleHall
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX180"><Properties><string name="Name">Security</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Security
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX184"><Properties><string name="Name">Security</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Security
 -- Modules de sécurité OPTIONNELS d'une base (mission Monde : les maisons n'ont plus aucune sécurité intégrée). Ils s'achètent en PIÈCES (économie interne,
 -- jamais en Robux : aucune protection payante en Robux, règle du lot 7b), un poste d'achat par module dans la base du joueur. Un module n'agit que sur un VISITEUR
 -- (jamais sur le propriétaire) et ne fait JAMAIS perdre un œuf ni un pet : il alerte l'hôte, ralentit, repousse ou reconduit dehors.
@@ -20901,7 +20901,7 @@ function Security.fencePosts(Config, level)
 end
 
 return Security
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX181"><Properties><string name="Name">BattleLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/BattleLayout   (refonte de la présentation du combat, vue face à face)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX185"><Properties><string name="Name">BattleLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/BattleLayout   (refonte de la présentation du combat, vue face à face)
 -- Module PUR (aucune instance Roblox, aucun require) : calcule la disposition de l'écran de combat à partir de la taille de la fenêtre et de la zone sûre :
 --   * rectangles en pixels (et en échelle) de la carte de l'adversaire (haut à droite), de la carte du joueur (bas à gauche), du bandeau de journal (bas),
 --     des 4 boutons d'action (bas à droite : Attaque, Spécial, Changer, Fuir), tous >= 44 px, jamais en dehors de la zone sûre, jamais superposés ;
@@ -22001,7 +22001,7 @@ function BattleLayout.mobSpot(sc)
 end
 
 return BattleLayout
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX182"><Properties><string name="Name">Graphics</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Graphics
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX186"><Properties><string name="Name">Graphics</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Graphics
 -- Lot GRAPHISMES (monde) : logique PURE, déterministe, testée hors de Roblox. Aucun Instance, aucun tirage libre (Park-Miller 48271).
 --   Graphics.checkLighting(L)                 : cohérence des palettes de lumière entre zones (teinte, saturation, valeur, heure, densité, brume).
 --   Graphics.assignStyles(items, poolOf, d)   : style de chaque arbre, jamais deux styles identiques à moins de `d` studs si le choix le permet.
@@ -22518,7 +22518,7 @@ function Graphics.auditGround(Config, P, plan)
 end
 
 return Graphics
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX183"><Properties><string name="Name">Onboarding</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Onboarding
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX187"><Properties><string name="Name">Onboarding</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Onboarding
 -- TUTORIEL UNIFIÉ (v2, remplace la séquence en 5 étapes du lot 17 et les anciennes chaînes d'astuces Config.TUTORIAL / Config.nextHint côté HUD) : logique PURE
 -- (aucun service Roblox, aucun os.time : le SERVEUR passe `now` en secondes).
 -- Usage : local O = Onboarding.new(Config.ONBOARDING)   (cfg facultative : les valeurs absentes ou invalides prennent Onboarding.DEFAULTS)
@@ -22835,7 +22835,7 @@ function Onboarding.new(cfgIn)
 end
 
 return Onboarding
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX184"><Properties><string name="Name">Agenda</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Agenda
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX188"><Properties><string name="Name">Agenda</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Agenda
 -- AGENDA : liste triée des événements et récompenses en cours ou à venir, calculée à partir de la logique EXISTANTE (aucune règle nouvelle) :
 --   Config.TIMED_EVENTS (week-end chanceux, heure dorée), Config.EVENTS_CAL (événements limités annuels), SeasonData.SEASON (passe de combat),
 --   Config.WEEKLY_ROTATION (type de la semaine, via Rewards.rotation), Config.CALENDAR (récompenses des prochains jours, via Calendar.rewardText).
@@ -23100,7 +23100,479 @@ function Agenda.status(e)
 end
 
 return Agenda
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX185"><Properties><string name="Name">Showcase</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Showcase (idée 3 « Vitrine pet du jour »). Logique PURE, sans service Roblox : le DataStore est injecté.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX189"><Properties><string name="Name">ActivitiesData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ActivitiesData
+-- LOT 23 : ACTIVITÉS SECONDAIRES ET ÉVÉNEMENTS (audit C, section F ; suivi G P2-7). DONNÉES PURES : aucune logique, aucun service Roblox.
+-- Lues par ActivitiesRules (règles pures, testées hors de Roblox), ServerScriptService/Activities (serveur) et StarterPlayerScripts/ActivitiesUi (affichage).
+-- Règles d'équilibrage (décisions utilisateur du 10/12 et audit C, D.4) :
+--   * AUCUN hasard payant : rien ici ne s'achète en Robux ; chaque récompense a un CONTENU FIXE, calculé par le serveur et affiché exactement avant l'action.
+--   * Accélérateurs plafonnés PAR JOUR (jour UTC) : au plus 12 min de revenu par jour en pièces (coffres 6 x 1 min + boss 3 x 2 min), quelques œufs de
+--     rareté <= Rare, quelques parchemins, et au plus 4 x 6 min d'éclosion gagnées à la couveuse ; récompenses débloquées après UNLOCK.played s de jeu
+--     (les 20 premières minutes n'ont pas de temps mort, audit C D.2). tests/activities.luau mesure l'effet sur le rythme du lot 9/16 (bande de 25 %).
+--   * Temps du SERVEUR uniquement (os.time, UTC) : le client ne fait qu'afficher les comptes à rebours reçus.
+local D = {}
+
+D.version = 1
+
+-- Déblocage : aucune récompense d'activité avant 20 min de jeu cumulé (d.played) ; le panneau l'indique avec le temps restant.
+D.UNLOCK = { played = 1200 }
+
+-- Coffres au trésor de la carte (F.2.1) --------------------------------------------------------------------------------------------------
+-- 12 emplacements FIXES vérifiés par tests/activities.luau (MapGeo : hors eau, place, arène, château, domaines gardés + 18 studs, bases, chemins,
+-- secrets, plumes ; point accessible à pied, hors poche fermée). Un coffre apparaît sur un emplacement libre, reste `life` secondes, puis l'emplacement
+-- est libéré ; un nouveau coffre apparaît `respawn` secondes plus tard (compte à rebours affiché). Chaque joueur ouvre un même coffre AU PLUS une fois.
+D.CHEST = {
+	spots = {
+		{ id = "c1", x = -260, z = -60, name = "Rives du Moulin" },
+		{ id = "c2", x = -220, z = 150, name = "Abords de l'Arène" },
+		{ id = "c3", x = -160, z = -20, name = "Prairie de l'Ouest" },
+		{ id = "c4", x = -110, z = -140, name = "Lisière du Nord-Ouest" },
+		{ id = "c5", x = -90, z = 140, name = "Chemin du Sud-Ouest" },
+		{ id = "c6", x = 0, z = 80, name = "Sentier du Sud" },
+		{ id = "c7", x = 10, z = -80, name = "Route du Nord" },
+		{ id = "c8", x = 80, z = -140, name = "Près de l'enclos sauvage" },
+		{ id = "c9", x = 120, z = -90, name = "Colline du Nord-Est" },
+		{ id = "c10", x = 160, z = -20, name = "Bosquet de l'Est" },
+		{ id = "c11", x = 170, z = 60, name = "Prés de l'Est" },
+		{ id = "c12", x = 50, z = 170, name = "Champs du Sud" },
+	},
+	-- ordre de rotation des emplacements (fixe, réparti sur la carte) : le n-ième coffre va sur order[n], ou le suivant libre
+	order = { 1, 7, 11, 5, 9, 3, 12, 8, 2, 10, 6, 4 },
+	active = 3, -- coffres présents en même temps sur le serveur
+	life = 600, -- secondes de présence d'un coffre
+	respawn = 180, -- secondes avant qu'un emplacement libéré reçoive un nouveau coffre
+	perDay = 6, -- ouvertures récompensées par joueur et par jour UTC
+	range = 12, -- distance serveur maximale (studs, centre du coffre)
+	hold = 1, -- maintien du ProximityPrompt (s)
+	cooldown = 3, -- secondes minimales entre deux ouvertures d'un même joueur
+	-- contenu déterminé par le numéro d'apparition du coffre (AUCUN tirage) : n-ième coffre = kinds[cycle[(n - 1) % #cycle + 1]]
+	cycle = { "coins", "coins", "scroll", "coins", "egg" },
+	kinds = {
+		coins = { name = "Coffre de pièces", icon = "r_coins_m", emoji = "🪙", minutes = 1, floor = 250 }, -- 1 min de revenu actuel (au moins 250 pièces)
+		scroll = { name = "Coffre du savant", icon = "r_parchemin_xp", emoji = "📜", scrolls = 1, minutes = 0.5, floor = 120 }, -- 1 parchemin d'XP + 30 s de revenu
+		egg = { name = "Coffre à œuf", icon = "r_coffre", emoji = "🧰", eggMin = 1, eggMax = 3 }, -- un œuf garanti : rareté = meilleure découverte - 1, bornée à [Commun, Rare]
+	},
+}
+
+-- Heure des trésors (événement quotidien, UTC) : les coffres reviennent deux fois plus vite. Le plafond quotidien NE change PAS.
+D.TREASURE_HOUR = { fromHour = 19, toHour = 20, respawnMul = 0.5, name = "Heure des trésors" }
+
+-- Boss collectif « Gardien du Grand Nid » (F.2.2) -----------------------------------------------------------------------------------------
+-- Planning UTC déterministe : un combat commence à chaque instant t tel que (t - offset) % period == 0 (aux minutes :15 et :45), annoncé `warn` s avant,
+-- et dure `fight` s. PV partagés = hpPerPlayer x joueurs présents au début (1 à maxPlayers). Dégâts FIXES par coup, validés par le serveur
+-- (phase, distance, joueur vivant, hors Château / combat / salle d'arène, délai entre deux coups). Récompense à la fin, pour chaque joueur ayant porté
+-- au moins `minHits` coups : pièces = revenu x 60 x (baseMin + propMin x min(1, dégâts / hpPerPlayer)), x failMul si le boss n'est pas vaincu ;
+-- + `scrolls` parchemins si le boss est vaincu. Au plus `perDay` récompenses de boss par joueur et par jour UTC.
+D.BOSS = {
+	name = "Gardien du Grand Nid",
+	x = -40, z = 90, r = 9, -- clairière au sud de la place (MapGeo : libre sur un rayon de 12 studs)
+	period = 1800, offset = 900, warn = 60, fight = 180,
+	hpPerPlayer = 400, maxPlayers = 8, damage = 10, cooldown = 2.5, range = 28, minHits = 5,
+	baseMin = 0.5, propMin = 1.5, failMul = 0.5, scrolls = 1, perDay = 3,
+	icon = "ui_epee", emoji = "⚔️",
+}
+
+-- Couveuse de base (F.2.4) -----------------------------------------------------------------------------------------------------------------
+-- Une couveuse devant chaque base (position fixe hors de l'emprise maximale de la base, côté droit de l'entrée). Le propriétaire y place l'œuf de sa base
+-- qui a le PLUS de temps restant : il quitte son emplacement (qui se libère) et finit d'éclore en factor x temps restant (au plus maxSave s gagnées, jamais
+-- moins de minLeft s). Quand il est prêt, « Récupérer » le remet sur un emplacement libre, prêt à éclore, avec une récompense FIXE (parchemins).
+-- Au plus perDay œufs placés par jour UTC ; un seul œuf à la fois.
+D.INCUBATOR = {
+	factor = 0.6, maxSave = 360, minLeft = 5, perDay = 4, range = 12, scrolls = 1,
+	side = 44, forward = 28, -- position locale (studs) : à droite de l'entrée (côté), vers la place (avant), hors de l'emprise maximale (72 x 72)
+	-- si l'endroit est pris (route coudée des bases 3 et 5) : candidats suivants, dans l'ordre (côté, avant) ; le premier libre (MapGeo) est retenu
+	alt = { { -44, 28 }, { 44, 14 }, { -44, 14 }, { 44, 0 }, { -44, 0 } },
+	icon = "oeuf_r1", emoji = "🐣", name = "Couveuse", -- icône : œuf de la rareté couvée (oeuf_r<t>), oeuf_r1 sans œuf
+}
+
+-- Panneau « Activités » ---------------------------------------------------------------------------------------------------------------------
+D.SNAPSHOT_EVERY = 2 -- secondes entre deux instantanés envoyés à chaque joueur (et immédiatement après chaque action)
+
+return D
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX190"><Properties><string name="Name">ActivitiesRules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ActivitiesRules
+-- LOT 23 : règles PURES des activités secondaires (coffres au trésor, boss collectif, couveuse de base, heure des trésors). Aucun service Roblox,
+-- aucune horloge, aucun hasard : l'appelant passe `now` (secondes UNIX du serveur, UTC) et les données (ActivitiesData `D`, Config). Testé hors de Roblox
+-- (tests/activities.luau). Le serveur (ServerScriptService/Activities) applique ces règles ; le client (ActivitiesUi) n'en utilise que le formatage.
+-- Style : pas de `+=`, pas de `continue`, toute valeur d'origine incertaine est gardée par type avant une comparaison numérique.
+local R = {}
+
+local DAY = 86400
+R.DAY = DAY
+
+local function isnum(v)
+	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+R.isnum = isnum
+
+local function int(v, lo, hi, default)
+	if not isnum(v) then
+		return default
+	end
+	return math.max(lo, math.min(hi, math.floor(v)))
+end
+R.int = int
+
+-- Jour UTC d'un instant UNIX.
+function R.day(now)
+	return math.floor(now / DAY)
+end
+
+---------------------------------------------------------------- Formatage (partagé avec le client)
+-- Entier avec séparateur de milliers (espace fine insécable) : 12345 -> « 12 345 ». Montant EXACT (jamais abrégé).
+function R.fmtInt(n)
+	if not isnum(n) then
+		return "0"
+	end
+	local s = tostring(math.floor(math.abs(n)))
+	local out = s:reverse():gsub("(%d%d%d)", "%1 "):reverse()
+	if out:sub(1, 1) == " " then
+		out = out:sub(2)
+	end
+	return (n < 0 and "-" or "") .. out
+end
+
+-- Compte à rebours court : « 2 h 05 », « 4 min 07 s », « 12 s », « maintenant ».
+function R.countdown(seconds)
+	if not isnum(seconds) or seconds <= 0 then
+		return "maintenant"
+	end
+	local s = math.ceil(seconds)
+	local h, m, sec = math.floor(s / 3600), math.floor((s % 3600) / 60), s % 60
+	if h >= 1 then
+		return string.format("%d h %02d", h, m)
+	elseif m >= 1 then
+		return string.format("%d min %02d s", m, sec)
+	end
+	return sec .. " s"
+end
+
+---------------------------------------------------------------- Profil (d.act) : assainissement et remise à zéro quotidienne
+-- d.act = { day, ch (coffres du jour), bo (boss récompensés du jour), cv (œufs couvés du jour), inc = nil | { t, ends, og, fx, nst, rv, rvAt } }
+-- Absent, corrompu ou d'une autre forme = valeurs neuves ; relire un profil déjà assaini ne change rien (idempotent). Aucun changement de version de Data.
+function R.sanitize(Config, D, saved, now)
+	local a = { day = R.day(now), ch = 0, bo = 0, cv = 0, inc = nil }
+	if type(saved) ~= "table" then
+		return a
+	end
+	local day = int(saved.day, 0, 1e7, -1) -- jour illisible = pas aujourd'hui (compteurs remis à zéro)
+	if day == a.day then -- compteurs du jour seulement si le jour enregistré est aujourd'hui (sinon remis à zéro)
+		a.ch = int(saved.ch, 0, D.CHEST.perDay, 0)
+		a.bo = int(saved.bo, 0, D.BOSS.perDay, 0)
+		a.cv = int(saved.cv, 0, D.INCUBATOR.perDay, 0)
+	end
+	local inc = saved.inc
+	if type(inc) == "table" then
+		local t = int(inc.t, 1, #Config.TIERS, nil)
+		local ends = isnum(inc.ends) and math.max(0, math.min(now + DAY, math.floor(inc.ends))) or nil
+		if t and ends and inc.t == t then
+			local e = { t = t, ends = ends }
+			local fx = inc.fx
+			if isnum(fx) and fx == math.floor(fx) and Config.PETS[fx] and Config.PETS[fx].tier == t then
+				e.fx = fx -- créature GARANTIE (achat lot 18) : conservée telle quelle
+			end
+			if type(inc.og) == "string" and #inc.og <= 4 then
+				e.og = inc.og
+			end
+			e.nst = inc.nst == true or nil
+			if inc.rv == true then -- œuf de départ gratuit (non indemnisable) : rv = true
+				e.rv = true
+			elseif isnum(inc.rv) then
+				e.rv = math.floor(inc.rv)
+			end
+			if isnum(inc.rvAt) then
+				e.rvAt = math.max(0, math.min(4e9, inc.rvAt))
+			end
+			a.inc = e
+		end
+	end
+	return a
+end
+
+-- Passage à un nouveau jour UTC : compteurs remis à zéro (l'œuf de la couveuse reste). Retourne true si le jour a changé.
+function R.roll(a, now)
+	local today = R.day(now)
+	if a.day ~= today then
+		a.day, a.ch, a.bo, a.cv = today, 0, 0, 0
+		return true
+	end
+	return false
+end
+
+---------------------------------------------------------------- Heure des trésors
+-- (actif, début, fin) de la fenêtre en cours ou de la prochaine.
+function R.treasureHour(D, now)
+	local T = D.TREASURE_HOUR
+	local today = R.day(now)
+	local a, b = today * DAY + T.fromHour * 3600, today * DAY + T.toHour * 3600
+	if now >= b then
+		a, b = a + DAY, b + DAY
+	end
+	return now >= a and now < b, a, b
+end
+
+function R.chestRespawn(D, now)
+	local on = R.treasureHour(D, now)
+	return math.floor(D.CHEST.respawn * (on and D.TREASURE_HOUR.respawnMul or 1))
+end
+
+---------------------------------------------------------------- Coffres
+-- Type du n-ième coffre du serveur (n >= 1) : cycle fixe, aucun tirage.
+function R.chestKind(D, seq)
+	local c = D.CHEST.cycle
+	local n = int(seq, 1, 1e9, 1)
+	return c[(n - 1) % #c + 1]
+end
+
+-- Rareté de l'œuf garanti d'un coffre : meilleure rareté découverte - 1, bornée à [eggMin, eggMax] (jamais au-dessus de Rare, jamais la meilleure).
+function R.chestEggTier(D, dexTop)
+	local K = D.CHEST.kinds.egg
+	return math.max(K.eggMin, math.min(K.eggMax, int(dexTop, 0, 100, 0) - 1))
+end
+
+-- Contenu EXACT d'un coffre pour un joueur : { kind, name, coins, scrolls, egg, text }. inc = revenu par seconde actuel du joueur (serveur).
+function R.chestReward(D, kind, inc, dexTop)
+	local K = D.CHEST.kinds[kind]
+	if not K then
+		return nil
+	end
+	local r = { kind = kind, name = K.name, coins = 0, scrolls = 0, egg = nil }
+	local income = isnum(inc) and math.max(0, inc) or 0
+	if K.minutes then
+		r.coins = math.floor(math.max(K.floor or 0, income * 60 * K.minutes))
+	end
+	if K.scrolls then
+		r.scrolls = K.scrolls
+	end
+	if kind == "egg" then
+		r.egg = R.chestEggTier(D, dexTop)
+	end
+	return r
+end
+
+-- Texte exact d'une récompense ({ coins, scrolls, egg }) ; tierName(t) donne le nom d'une rareté.
+function R.rewardText(r, tierName)
+	if type(r) ~= "table" then
+		return ""
+	end
+	local bits = {}
+	if isnum(r.coins) and r.coins > 0 then
+		bits[#bits + 1] = R.fmtInt(r.coins) .. " pièces"
+	end
+	if isnum(r.egg) then
+		bits[#bits + 1] = "1 œuf " .. tostring(tierName and tierName(r.egg) or r.egg) .. " garanti"
+	end
+	if isnum(r.scrolls) and r.scrolls > 0 then
+		bits[#bits + 1] = r.scrolls .. " parchemin" .. (r.scrolls > 1 and "s" or "") .. " d'XP"
+	end
+	return table.concat(bits, " + ")
+end
+
+-- Emplacement du n-ième coffre : D.CHEST.order[n], ou le suivant libre dans l'ordre (busy[spotIndex] = true si occupé). nil si tout est occupé.
+function R.chestSpot(D, seq, busy)
+	local order = D.CHEST.order
+	local n = #order
+	local start = (int(seq, 1, 1e9, 1) - 1) % n
+	for k = 0, n - 1 do
+		local idx = order[(start + k) % n + 1]
+		if not busy[idx] then
+			return idx
+		end
+	end
+	return nil
+end
+
+-- Un joueur peut-il ouvrir ce coffre ? (ok, raison). chest = { uid, ends, opened = { [userId] = true } } ; a = d.act ; dist = distance serveur.
+-- Raisons : "gone" (coffre expiré ou absent), "opened" (déjà ouvert par ce joueur), "cap" (plafond du jour), "far", "wait" (délai entre deux ouvertures).
+function R.canOpen(D, a, chest, userId, now, lastOpen, dist)
+	if type(chest) ~= "table" or not isnum(chest.ends) or now >= chest.ends then
+		return false, "gone"
+	end
+	if chest.opened and chest.opened[userId] then
+		return false, "opened"
+	end
+	if a.ch >= D.CHEST.perDay then
+		return false, "cap"
+	end
+	if not isnum(dist) or dist > D.CHEST.range then
+		return false, "far"
+	end
+	if isnum(lastOpen) and now - lastOpen < D.CHEST.cooldown then
+		return false, "wait"
+	end
+	return true, nil
+end
+
+---------------------------------------------------------------- Boss collectif
+-- Fenêtre du boss à l'instant now : { phase = "fight" | "warn" | "idle", id (début du combat concerné), startsAt, endsAt, warnAt }.
+-- "fight" : now dans [début, début + fight[ ; "warn" : dans les `warn` s qui précèdent le prochain début ; "idle" sinon (id = prochain combat).
+function R.bossWindow(D, now)
+	local B = D.BOSS
+	local k = math.floor((now - B.offset) / B.period)
+	local start = k * B.period + B.offset
+	if now >= start and now < start + B.fight then
+		return { phase = "fight", id = start, startsAt = start, endsAt = start + B.fight, warnAt = start - B.warn }
+	end
+	local nxt = start + B.period
+	if now < start then -- (ne se produit pas avec floor, gardé par sûreté)
+		nxt = start
+	end
+	return { phase = (now >= nxt - B.warn) and "warn" or "idle", id = nxt, startsAt = nxt, endsAt = nxt + B.fight, warnAt = nxt - B.warn }
+end
+
+-- PV partagés du boss pour n joueurs présents au début du combat (borné 1..maxPlayers).
+function R.bossHp(D, n)
+	return D.BOSS.hpPerPlayer * math.max(1, math.min(D.BOSS.maxPlayers, int(n, 1, 1000, 1)))
+end
+
+-- Un coup est-il accepté ? (ok, raison). boss = { phase, hp } ; last = instant du dernier coup accepté de ce joueur (os.clock du serveur) ; flags = état du joueur.
+function R.canHit(D, boss, dist, clock, last, flags)
+	if type(boss) ~= "table" or boss.phase ~= "fight" or not isnum(boss.hp) or boss.hp <= 0 then
+		return false, "closed"
+	end
+	if type(flags) == "table" and (flags.dead or flags.busy) then
+		return false, "busy"
+	end
+	if not isnum(dist) or dist > D.BOSS.range then
+		return false, "far"
+	end
+	if isnum(last) and clock - last < D.BOSS.cooldown - 1e-6 then
+		return false, "wait"
+	end
+	return true, nil
+end
+
+-- Récompense de fin de boss pour un joueur : { coins, scrolls, eligible, factor }. dmg = dégâts totaux du joueur sur CE boss, hits = coups acceptés.
+-- Proportionnelle et FIXE : factor = min(1, dmg / hpPerPlayer) ; pièces = revenu x 60 x (baseMin + propMin x factor), x failMul si non vaincu.
+function R.bossReward(D, dmg, hits, defeated, inc)
+	local B = D.BOSS
+	local h = int(hits, 0, 1e6, 0)
+	if h < B.minHits then
+		return { coins = 0, scrolls = 0, eligible = false, factor = 0 }
+	end
+	local factor = math.max(0, math.min(1, (isnum(dmg) and dmg or 0) / B.hpPerPlayer))
+	local income = isnum(inc) and math.max(0, inc) or 0
+	local mins = (B.baseMin + B.propMin * factor) * (defeated and 1 or B.failMul)
+	return { coins = math.floor(income * 60 * mins), scrolls = defeated and B.scrolls or 0, eligible = true, factor = factor }
+end
+
+-- Part de chaque contributeur (somme = 1 quand total > 0) : { [userId] = part }.
+function R.shares(contrib)
+	local total = 0
+	for _, c in pairs(contrib) do
+		total = total + (isnum(c.dmg) and c.dmg or 0)
+	end
+	local out = {}
+	for uid, c in pairs(contrib) do
+		out[uid] = total > 0 and (isnum(c.dmg) and c.dmg or 0) / total or 0
+	end
+	return out, total
+end
+
+---------------------------------------------------------------- Couveuse
+-- Œuf de la base à placer : celui qui a le PLUS de temps restant (emplacement i, restant). slots = d.slots (k = "e" : œuf ; ends = fin d'éclosion).
+function R.incubatePick(slots, now, capN)
+	local best, left = nil, -1
+	for i = 1, int(capN, 0, 100, 0) do
+		local sl = slots[i]
+		if type(sl) == "table" and sl.k == "e" and isnum(sl.ends) then
+			local l = sl.ends - now
+			if l > left then
+				best, left = i, l
+			end
+		end
+	end
+	if not best then
+		return nil, 0
+	end
+	return best, math.max(0, left)
+end
+
+-- Durée restante dans la couveuse pour un œuf qui avait `left` s : factor x left, au plus maxSave s gagnées, jamais moins de minLeft s (ni plus que left).
+function R.incubateLeft(D, left)
+	local C = D.INCUBATOR
+	local l = isnum(left) and math.max(0, left) or 0
+	local save = math.min(C.maxSave, l * (1 - C.factor))
+	return math.max(math.min(l, C.minLeft), math.floor(l - save + 0.5))
+end
+
+-- Peut-on placer un œuf ? (ok, raison) : "busy" (un œuf déjà couvé), "cap" (plafond du jour), "none" (aucun œuf dans la base), "far".
+function R.canIncubate(D, a, pickSlot, dist)
+	if a.inc then
+		return false, "busy"
+	end
+	if a.cv >= D.INCUBATOR.perDay then
+		return false, "cap"
+	end
+	if not pickSlot then
+		return false, "none"
+	end
+	if not isnum(dist) or dist > D.INCUBATOR.range then
+		return false, "far"
+	end
+	return true, nil
+end
+
+-- Peut-on récupérer l'œuf ? (ok, raison) : "empty", "notyet", "full" (aucun emplacement libre), "far".
+function R.canCollect(a, now, freeSlot, dist, range)
+	if not a.inc then
+		return false, "empty"
+	end
+	if now < a.inc.ends then
+		return false, "notyet"
+	end
+	if not freeSlot then
+		return false, "full"
+	end
+	if not isnum(dist) or dist > range then
+		return false, "far"
+	end
+	return true, nil
+end
+
+-- Position monde de la couveuse de la base i (G = MapGeo.new(Config)) : avant = vers la place, côté = à droite de l'entrée. Premier candidat libre
+-- (G.blocked sur un rayon de 2,5 studs) parmi (side, forward) puis D.INCUBATOR.alt ; à défaut, le premier candidat.
+function R.incubatorPos(D, G, i)
+	local b = G.bases[i]
+	if not b then
+		return nil
+	end
+	local C = D.INCUBATOR
+	local cands = { { C.side, C.forward } }
+	for _, c in ipairs(C.alt or {}) do
+		cands[#cands + 1] = c
+	end
+	local fx, fz
+	for k, c in ipairs(cands) do
+		-- droite (repère CFrame.lookAt vers la place) = (-fz, fx)
+		local x, z = b.x + b.fx * c[2] - b.fz * c[1], b.z + b.fz * c[2] + b.fx * c[1]
+		if k == 1 then
+			fx, fz = x, z
+		end
+		if not G.blocked or G.blocked(x, z, 2.5) == nil then
+			return x, z
+		end
+	end
+	return fx, fz
+end
+
+-- Activités débloquées ? (ok, secondes de jeu restantes)
+function R.unlocked(D, played)
+	local p = isnum(played) and played or 0
+	local need = D.UNLOCK and D.UNLOCK.played or 0
+	return p >= need, math.max(0, need - p)
+end
+
+---------------------------------------------------------------- Rythme : plafond théorique des accélérateurs
+-- Pièces maximales par jour UTC, en minutes de revenu : coffres (perDay x meilleur contenu en minutes) + boss (perDay x (baseMin + propMin)).
+function R.maxCoinMinutesPerDay(D)
+	local best = 0
+	for _, k in ipairs(D.CHEST.cycle) do
+		best = math.max(best, D.CHEST.kinds[k].minutes or 0)
+	end
+	return D.CHEST.perDay * best + D.BOSS.perDay * (D.BOSS.baseMin + D.BOSS.propMin)
+end
+
+return R
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX191"><Properties><string name="Name">Showcase</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Showcase (idée 3 « Vitrine pet du jour »). Logique PURE, sans service Roblox : le DataStore est injecté.
 -- Chaque jour UTC, une espèce de rareté >= minTier (publiée dans Config.PETS) est mise en vitrine, de façon déterministe (même jour = même espèce partout).
 -- Le premier joueur qui fait ÉCLORE cette espèce ce jour-là la « possède » : enregistrement DEDIE par jour (UpdateAsync, premier écrit gagne), puis +5 % de
 -- revenus pendant 24 h. Garde-fous : un seul bonus actif (jamais cumulé ni prolongé), une vitrine par jour, une par semaine et par joueur, bonus perdu si le
@@ -23390,7 +23862,7 @@ function Showcase.new(Config)
 end
 
 return Showcase
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX186"><Properties><string name="Name">UiStyle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/UiStyle (graphismes 6 : style d'interface commun). Données et calculs PURS, sans service Roblox ni Color3 :
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX192"><Properties><string name="Name">UiStyle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/UiStyle (graphismes 6 : style d'interface commun). Données et calculs PURS, sans service Roblox ni Color3 :
 -- rayons des coins, ombre légère, polices, tailles de texte, espacements, palette (triplets RGB 0-255) et couples texte / fond dont le contraste WCAG
 -- doit rester >= 4,5:1 (vérifié par les tests). Les panneaux (boutique, calendrier, bestiaire, bonus, kiosque, menu : tous dans le même cadre de
 -- Client.client.lua) lisent ces constantes ; leur logique et leurs remotes ne changent pas. Icônes : une seule famille, celle du lot 27 (Config.ICONS).
@@ -23520,7 +23992,7 @@ function UiStyle.shadowStrips(kind)
 end
 
 return UiStyle
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX187"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Music (graphismes 9 : musique par zone). Logique PURE, sans service Roblox.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX193"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Music (graphismes 9 : musique par zone). Logique PURE, sans service Roblox.
 -- Une piste par zone (hub = village et parcelles, arène, château), volume bas, coupée pendant un combat (interface de combat ouverte), fondus enchaînés,
 -- respect de Config.SOUNDS_ENABLED et du volume général du menu Plus (0 = muet). Les identifiants de Config.MUSIC sont VIDES tant qu'aucune piste approuvée
 -- n'existe : le système est prêt mais muet (aucun Sound créé). On n'invente aucun identifiant : une piste doit être de la forme « rbxassetid://<chiffres> ».
@@ -23609,7 +24081,7 @@ function Music.step(current, target, dt, fade)
 end
 
 return Music
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX188"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection). Logique PURE, sans service Roblox.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX194"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection). Logique PURE, sans service Roblox.
 -- Un halo lumineux par rareté (couleur = Config.TIERS[tier].color, pulsation lente, plus visible quand la rareté monte) sur les œufs du tapis, portés et posés,
 -- et une bulle transparente sur les œufs protégés (bouclier d'une base, nid surveillé par un gardien). AUCUNE PointLight : une Part néon (halo) ou champ de
 -- force (bulle) par œuf retenu, au plus `maxHalos` / `maxBubbles` (plafonds réduits sur mobile), les plus proches de la caméra à moins de `range` studs.
@@ -23874,7 +24346,7 @@ function EggAura.newManager(factory, poolMax)
 end
 
 return EggAura
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX189"><Properties><string name="Name">EvolveLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EvolveLayout   (interface « ✨ Évoluer » : logique PURE, testée par tests/evolveui.luau)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX195"><Properties><string name="Name">EvolveLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EvolveLayout   (interface « ✨ Évoluer » : logique PURE, testée par tests/evolveui.luau)
 -- Module pur (aucune instance Roblox, aucun require ; `Evolution` est INJECTÉ en argument) : liste des pets évoluables, aperçu des gains, doublons
 -- sacrifiés, machine d'états de la confirmation en DEUX étapes, retour visuel court (<= 1,2 s), états refusés, disposition (cibles >= 44 px), contrastes.
 -- Le client N'ENVOIE QUE l'emplacement (evoPreview) puis { i, maxCost } (evolve) : doublons, coût et interdits restent décidés par le SERVEUR
@@ -24387,7 +24859,7 @@ function EvolveLayout.textPairs()
 end
 
 return EvolveLayout
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX190"><Properties><string name="Name">Evolution</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Evolution
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX196"><Properties><string name="Name">Evolution</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Evolution
 -- IDÉE 2 (coffre IDEES_CHIPE_OEUFS) : évolution d'un pet en « forme 2 ». Logique PURE : aucune API Roblox, aucun yield, aucune erreur levée sur une
 -- entrée invalide (valeurs de retour). Testé par tests/evolution.luau (Lune ou lupa). Le serveur (Main) n'appelle que plan / stage / stillValid / apply.
 --
@@ -24747,7 +25219,7 @@ Evolution.REFUSE = {
 }
 
 return Evolution
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX191"><Properties><string name="Name">LabelFocus</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/LabelFocus (thème ICÔNES + ÉTIQUETTES : « un seul panneau à la fois »)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX197"><Properties><string name="Name">LabelFocus</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/LabelFocus (thème ICÔNES + ÉTIQUETTES : « un seul panneau à la fois »)
 -- MODULE PUR : aucun service Roblox. Décide, pour chaque étiquette (BillboardGui) selon sa distance au joueur :
 --   « full »    : l'étiquette la plus proche, si elle est à moins de NEAR studs : nom, rareté, icône, détail ;
 --   « reduced » : les autres étiquettes à moins de FAR studs : nom seul, sans icône ;
@@ -24793,7 +25265,7 @@ function LabelFocus.firstLine(text)
 end
 
 return LabelFocus
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX192"><Properties><string name="Name">IconKeys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/IconKeys (thème ICÔNES + ÉTIQUETTES, Jeu 1 / Chipe-Œufs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX198"><Properties><string name="Name">IconKeys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/IconKeys (thème ICÔNES + ÉTIQUETTES, Jeu 1 / Chipe-Œufs)
 -- MODULE DE DONNÉES PUR : aucun service Roblox. Fait correspondre chaque créature, chaque œuf et chaque PNJ à la clé de son icône PNG uploadée
 -- (roblox/blender/uploaded_ids_icons_eclosion.json, 105 icônes approuvées : 91 pets, 10 œufs, 4 PNJ). Les identifiants sont dans Config.ICONS
 -- (famille d'icônes unique, lot 27) ; le serveur les charge et publie leur URL, le client les affiche. Pas de clé connue = emoji de repli.
@@ -24890,7 +25362,7 @@ function IconKeys.known(icons, key)
 end
 
 return IconKeys
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX193"><Properties><string name="Name">CastleHall</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/CastleHall
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX199"><Properties><string name="Name">CastleHall</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/CastleHall
 -- Salon du Château (mission vol/gardiens, point 3) : le modèle Blender `castle_interior_r2` (Config.Assets.models.castle.interior : 9 pièces SlotPet,
 -- une pièce PorteArene) est posé HORS de la carte jouable (ORIGIN), sur une dalle de sécurité ; l'invite du Château (porte du donjon) y téléporte,
 -- la Porte de l'Arène lance les salles à pièges, la Sortie ramène devant la porte du donjon. Sans modèle : salon procédural de même plan.
@@ -25026,7 +25498,7 @@ function CastleHall.gallery(Config, n)
 end
 
 return CastleHall
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX194"><Properties><string name="Name">GuardAI</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/GuardAI
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX200"><Properties><string name="Name">GuardAI</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/GuardAI
 -- IA des gardiens par états (mission vol/gardiens, audit C §B, décision utilisateur : « ils suivent et poursuivent les joueurs, pas seulement l'axe X ») :
 --   patrol (points de passage en 2D, pauses, regard qui balaie) -> alert (s'arrête, se tourne, enquête) -> chase (poursuite avec avance sur le voleur)
 --   -> intercept (les AUTRES gardiens du territoire coupent la route du voleur poursuivi : Config.INTERCEPT) -> lostChase (recherche : va à la dernière
@@ -25273,7 +25745,7 @@ function GuardAI.sweep(t, period)
 end
 
 return GuardAI
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX195"><Properties><string name="Name">Heist</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Heist
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX201"><Properties><string name="Name">Heist</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Heist
 -- Règles PURES du vol d'œufs dans les nids (audit C, décisions utilisateur du 2026-12-10 : vol plus dur, rareté verrouillée selon la progression,
 -- délai par joueur, réapparition réglée, accélérateurs plafonnés). Aucun service Roblox : Main applique ces décisions, les tests les vérifient.
 --   * zone sûre : aucun vol à moins de Config.GUARD.safeRadius de l'entrée d'un territoire gardé ; le porteur d'un œuf de ce territoire n'y est plus à l'abri ;
@@ -25454,7 +25926,7 @@ function Heist.refusal(Config, code, info)
 end
 
 return Heist
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX196"><Properties><string name="Name">ZoneIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ZoneIntro
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX202"><Properties><string name="Name">ZoneIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ZoneIntro
 -- Cinématique de PREMIÈRE ENTRÉE dans chaque zone (mission vol/gardiens, point 4) : une fois par joueur, mémorisée dans le profil (d.cine[id], liste
 -- blanche ZoneIntro.IDS : aucun changement de version, un ancien profil n'a simplement rien vu), caméras DÉFINIES EN CODE (positions relatives au
 -- centre de la zone, pas de pièce posée dans Studio), passable (bouton « Passer », Entrée, manette B : Cinematics.client), jamais bloquante (le joueur
@@ -25625,7 +26097,7 @@ function ZoneIntro.title(id)
 end
 
 return ZoneIntro
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX197"><Properties><string name="Name">PetAnim</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnim   (éclosion 3D + animations, d'après roblox/blender/animations/PetAnim.lua)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX203"><Properties><string name="Name">PetAnim</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnim   (éclosion 3D + animations, d'après roblox/blender/animations/PetAnim.lua)
 -- Animation PROCÉDURALE des pets Blender par NOM DE PIÈCE : aucune animation à téléverser, aucun rig. États : Idle (respiration, tête, queue, oreilles),
 -- Walk (pattes en diagonale, balancement), Happy (saut + queue), Sleep (tête baissée), Hatch (sortie d'œuf : squash & stretch, 0,9 s).
 -- Pièces reconnues (préfixe du nom avant « _ » ou « . ») : Corps, Tete, Queue*, Aile*, Ala*, Oreilles, Patte*, Pata*, Pierna*, Brazo*, Tentaculo*, Seg1..Seg9,
@@ -26096,7 +26568,7 @@ function PetAnim:Destroy()
 end
 
 return PetAnim
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX198"><Properties><string name="Name">PetAnimCurves</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnimCurves (lot 19 : copie de roblox/blender/animations/PetAnimCurves.lua, branche claude/blender-chipe-oeufs, commit 1d9f557).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX204"><Properties><string name="Name">PetAnimCurves</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnimCurves (lot 19 : copie de roblox/blender/animations/PetAnimCurves.lua, branche claude/blender-chipe-oeufs, commit 1d9f557).
 -- Adaptée pour Lua 5.x (annotations de type, expressions if et itération généralisée de Luau retirées : tools/run_tests.py / lupa) ; courbes INCHANGÉES.
 -- PetAnimCurves : courbes PURES des animations de combat de PetAnim (aucune dependance Roblox : ni game, ni Instance, ni CFrame).
 -- Testable hors Studio (Lune / lupa). Toutes les fonctions renvoient des nombres : px, py, pz (translation, ~ taille du pet = 1),
@@ -26792,7 +27264,7 @@ function C.root(family, state, variant, t)
 end
 
 return C
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX199"><Properties><string name="Name">PetAnimMap</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnimMap (lot 19 : copie de roblox/blender/animations/PetAnimMap.lua, commit 1d9f557, adaptée pour Lua 5.x).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX205"><Properties><string name="Name">PetAnimMap</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnimMap (lot 19 : copie de roblox/blender/animations/PetAnimMap.lua, commit 1d9f557, adaptée pour Lua 5.x).
 -- Les noms de modèles du jeu (« PetChat_v2 », « pet_loup_gris_v2 ») se résolvent par PetAnim.familyOf (suffixe _v2 retiré).
 -- PetAnimMap : table de correspondance espece -> famille morphologique -> variantes d'attaque (Attack1 melee / Attack2 special).
 -- Pur (aucune dependance Roblox). Les 91 especes viennent de pets_v2/bestiary_spec.txt + bestiary_spec_mythique.txt ; les noms de clips viennent de
@@ -26937,7 +27409,7 @@ end
 M.FALLBACK = { family = "quad", a1 = "pounce", a2 = "howl" }
 
 return M
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX200"><Properties><string name="Name">Hatch3DPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Hatch3DPlan   (éclosion 3D)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX206"><Properties><string name="Name">Hatch3DPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Hatch3DPlan   (éclosion 3D)
 -- PLAN PUR de l'éclosion 3D (exécuté par StarterPlayerScripts/Hatch3D) : aucune dépendance, aucun service Roblox, déterministe (mêmes entrées -> même plan),
 -- jamais d'erreur. Testé hors Roblox (tests/hatch3d.luau). Lua 5.x compatible (pas de +=, pas de continue).
 --
@@ -27276,7 +27748,7 @@ function Hatch3DPlan.fxAt(a)
 end
 
 return Hatch3DPlan
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX201"><Properties><string name="Name">HatchFloor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HatchFloor   (éclosion 3D : plancher d'animation par joueur, décision utilisateur du 2026-12-11)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX207"><Properties><string name="Name">HatchFloor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HatchFloor   (éclosion 3D : plancher d'animation par joueur, décision utilisateur du 2026-12-11)
 -- RÈGLE : chaque joueur a un plancher (rareté) mémorisé dans son profil (champ `hf`, sans changement de version : absent ou invalide = START).
 --   rareté >= plancher : scène 3D complète ; rareté < plancher : révélation rapide (carte seule, sans scène 3D ni machine à sous).
 --   Quand le joueur a VU la scène complète d'un œuf réellement éclos dont la rareté = plancher (jouée jusqu'à la carte SANS « Passer »), le plancher
@@ -27377,7 +27849,7 @@ end
 
 return HatchFloor
 ]]></ProtectedString></Properties></Item></Item></Item>
-<Item class="ServerScriptService" referent="RBX206"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX204"><Properties><string name="Name">Hub</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Hub (lieu HUB uniquement)
+<Item class="ServerScriptService" referent="RBX212"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX210"><Properties><string name="Name">Hub</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Hub (lieu HUB uniquement)
 -- Zones de lancement (1 à 5 joueurs), file d'attente visible, téléportation vers le lieu de jeu, liste des parties d'amis (registre
 -- MemoryStore) et bouton Rejoindre. Toute la logique de décision est dans Party (testée) ; ici : Roblox (joueurs, zones, services).
 local Players = game:GetService("Players")
@@ -27759,7 +28231,7 @@ Players.PlayerRemoving:Connect(function(player)
 	lastReq[player] = nil
 	friendCache[player.UserId] = nil
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX205"><Properties><string name="Name">HubWorld</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubWorld (lieu HUB uniquement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX211"><Properties><string name="Name">HubWorld</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubWorld (lieu HUB uniquement)
 -- Construit le hub : place pavée avec fontaine, 5 portails de lancement (solo, 2, 3, 4, 5 joueurs) en arc, panneau des parties d'amis,
 -- décor et ambiance. Tout en Parts, matériaux et lumières de base Roblox. Léger (une centaine de Parts) : pensé pour les téléphones.
 local CollectionService = game:GetService("CollectionService")
@@ -28186,7 +28658,7 @@ end
 
 return HubWorld
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="StarterPlayer" referent="RBX209"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX208"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX207"><Properties><string name="Name">HubClient</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/HubClient (lieu HUB uniquement)
+<Item class="StarterPlayer" referent="RBX215"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX214"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX213"><Properties><string name="Name">HubClient</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/HubClient (lieu HUB uniquement)
 -- Interface du hub : bouton « Amis » en haut à droite qui ouvre la liste des parties ouvertes de tes amis (bouton Rejoindre), messages en
 -- haut à droite. Tout est ancré aux bords, la zone centrale reste libre (voir Layout.lua).
 local Players = game:GetService("Players")

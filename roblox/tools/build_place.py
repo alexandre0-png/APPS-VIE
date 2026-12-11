@@ -34,6 +34,7 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("Graphics", "Graphics.lua"),  # lot graphismes
           ("Onboarding", "Onboarding.lua"),  # lot 17 : onboarding
           ("Agenda", "Agenda.lua"),  # agenda : événements et récompenses à venir (pur)
+          ("ActivitiesData", "ActivitiesData.lua"), ("ActivitiesRules", "ActivitiesRules.lua"),  # lot 23 : activités (coffres, boss, couveuse) : données et règles pures
           ("Showcase", "Showcase.lua"),  # lot 17 (idée 3) : vitrine du pet du jour
           ("UiStyle", "UiStyle.lua"),  # graphismes 6 : style d'interface commun (pur)
           ("Music", "Music.lua"),  # graphismes 9 : musique par zone (pur)
@@ -80,6 +81,7 @@ game_tree = [
         item("ModuleScript", "Textures", read("ServerScriptService/Textures.lua")),
         item("ModuleScript", "HubShop", read("ServerScriptService/HubShop.lua")),  # lot modèles texturés : boutique d'œufs et étals  # lot modèles texturés : résolution des décals de texture
         item("ModuleScript", "Sellers", read("ServerScriptService/Sellers.lua")),  # lot 16 : vendeurs PNJ
+        item("ModuleScript", "Activities", read("ServerScriptService/Activities.lua")),  # lot 23 : activités secondaires (serveur)
         item("ModuleScript", "PvpLive", read("ServerScriptService/PvpLive.lua")),  # lot 14 : transport du classé en direct (désactivé par défaut)
         item("ModuleScript", "Decor", read("ServerScriptService/Decor.lua")),  # lot 8B : décor de carte (lots 15 à 17)
         item("ModuleScript", "HouseDecor", read("ServerScriptService/HouseDecor.lua")),  # lot 8B : meubles des maisons (lots 18 et 19)
@@ -107,6 +109,7 @@ game_tree = [
             item("ModuleScript", "BaseUpgradeFx", read("StarterPlayerScripts/BaseUpgradeFx.lua")),
             item("ModuleScript", "HenUi", read("StarterPlayerScripts/HenUi.lua")),
             item("ModuleScript", "EvolveUi", read("StarterPlayerScripts/EvolveUi.lua")),  # lot 17 (idée 2) : écran Évoluer
+            item("ModuleScript", "ActivitiesUi", read("StarterPlayerScripts/ActivitiesUi.lua")),  # lot 23 : panneau Activités, barre du boss
             item("ModuleScript", "CoinIcon", read("StarterPlayerScripts/CoinIcon.lua"))])]),
 ]
 
