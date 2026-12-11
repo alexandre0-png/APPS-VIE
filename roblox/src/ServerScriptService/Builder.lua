@@ -51,18 +51,32 @@ local function c3(c)
 	return Color3.fromRGB(c[1], c[2], c[3])
 end
 
-local function sign(adornee, text, color, offsetY, width)
+-- opts (facultatif) : alwaysOnTop = true traverse les murs ; maxDist = distance d'affichage (70 par défaut) ;
+-- iconUrl = image PNG affichée à gauche du texte (ImageLabel « Icon », à remplir plus tard si l'URL n'est pas encore publiée).
+local function sign(adornee, text, color, offsetY, width, opts)
 	local g = Instance.new("BillboardGui")
 	g.Name = "Label"
 	g.Adornee = adornee
 	g.Size = UDim2.fromOffset(width or 200, 56)
 	g.StudsOffsetWorldSpace = Vector3.new(0, offsetY, 0)
-	g.MaxDistance = 70
-	g.AlwaysOnTop = false
+	g.MaxDistance = opts and opts.maxDist or 70
+	g.AlwaysOnTop = opts and opts.alwaysOnTop or false
 	local t = Instance.new("TextLabel")
 	t.Name = "Text"
 	t.BackgroundTransparency = 1
 	t.Size = UDim2.fromScale(1, 1)
+	if opts and opts.icon then
+		t.Position = UDim2.fromOffset(52, 0)
+		t.Size = UDim2.new(1, -52, 1, 0)
+		local img = Instance.new("ImageLabel")
+		img.Name = "Icon"
+		img.BackgroundTransparency = 1
+		img.Position = UDim2.fromOffset(0, 4)
+		img.Size = UDim2.fromOffset(48, 48)
+		img.ScaleType = Enum.ScaleType.Fit
+		img.Image = opts.iconUrl or ""
+		img.Parent = g
+	end
 	t.Font = FONT
 	t.TextSize = 18
 	t.TextColor3 = color or Color3.new(1, 1, 1)
@@ -2352,7 +2366,7 @@ function Builder.guard(rivalIdx)
 		part({ Name = "VisionRing", Size = Vector3.new(0.1, r.viewDist * 2, r.viewDist * 2), CFrame = CFrame.new(0, -2.25, 0) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(255, 220, 90), Material = Enum.Material.SmoothPlastic, Transparency = 0.8, CanCollide = false, CanQuery = false }, model)
 	end
 	model:SetAttribute("Kind", kind)
-	local s = sign(body, shape.emoji .. " Gardien de " .. r.name, Color3.fromRGB(255, 120, 120), 4, 220)
+	local s = sign(body, shape.emoji .. " Gardien de " .. r.name, Color3.fromRGB(255, 120, 120), 4, 220, { alwaysOnTop = true, maxDist = 60 })
 	s.TextSize = 14
 	return model
 end
@@ -2709,7 +2723,7 @@ function Builder.build()
 			torch(Vector3.new(ex + 4, 0, ez), folder)
 			local pole = part({ Name = "Sign", Size = Vector3.new(1, 9, 1), Position = Vector3.new(t.x, 4.5, t.z - t.r + 6), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, folder)
 			part({ Name = "Flag", Size = Vector3.new(0.2, 3, 5), Position = Vector3.new(t.x + 0.2, 8, t.z - t.r + 8.5), Color = riv.color, Material = Enum.Material.Fabric, CanCollide = false }, folder)
-			local lbl = sign(pole, riv.emoji .. " " .. riv.name .. "  " .. string.rep("★", riv.stars), Color3.fromRGB(255, 220, 90), 7, 260)
+			local lbl = sign(pole, riv.emoji .. " " .. riv.name .. "  " .. string.rep("★", riv.stars), Color3.fromRGB(255, 220, 90), 7, 260, { alwaysOnTop = true, maxDist = 60 })
 			lbl.TextSize = 22
 			-- panneau de difficulté à l'entrée du territoire : étoiles et nombre de gardiens du territoire
 			local dx, dz = ex + 8, ez

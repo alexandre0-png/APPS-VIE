@@ -251,6 +251,13 @@ local pendingSaves, saveLater = {}, nil -- profils à sauvegarder en arrière-pl
 local beltBuy -- définie avec le tapis roulant central (section dédiée) ; déclarée ici car le gestionnaire de prompts l'utilise
 -- lot 9b : Calendar (règles pures du calendrier de 30 jours) et Cal (fonctions du bloc « Lot 9b » plus bas) logent dans Lot7 : AUCUNE variable locale de plus (limite de 200 atteinte)
 local Lot7 = { Calendar = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Calendar")), Odds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Odds")), Cal = {}, luckUntil = 0, luckBy = nil, compPaid = 0, L16 = {}, L18 = {} } -- lot 7 : Corbeau, tapis privé, bonus serveur, PolicyService (fonctions ajoutées dans le bloc « Lot 7 » plus bas)
+-- Thème icônes : clé PNG d'une espèce (IconKeys, pur) et URL publiée par le chargement d'icônes au démarrage ; nil tant qu'elle n'est pas prête (emoji de repli).
+Lot7.IconKeys = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("IconKeys"))
+function Lot7.iconUrl(key)
+	local folder = ReplicatedStorage:FindFirstChild("Icons")
+	local url = key and folder and folder:GetAttribute(key)
+	return type(url) == "string" and url ~= "" and url or nil
+end
 Lot7.Evolution, Lot7.REvo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Evolution")), newRemote("Evo") -- idée 2 : évolution des pets (règles pures) ; Evo = serveur -> client (aperçu, résultat)
 Lot7.Heist, Lot7.GuardAI, Lot7.ZoneIntro, Lot7.Hall = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Heist")), require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GuardAI")), require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ZoneIntro")), { L = nil, M = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CastleHall")) } -- mission vol/gardiens : règles du vol (zone sûre, délai, verrou de rareté, plafonds) et IA par états
 -- Lot 10 : 42 icônes d'interface (Config.ICONS = IDs de DÉCAL). Chargées une fois en arrière-plan (InsertService:LoadAsset sous pcall, une seule tentative par
@@ -881,7 +888,12 @@ local function refreshPad(s, i, animate)
 			model:SetAttribute("Born", workspace:GetServerTimeNow())
 			CollectionService:AddTag(model, "PopIn")
 		end
-		s.labels[i] = Builder.sign(model.PrimaryPart, "", Config.TIERS[Config.PETS[sl.p].tier].color, labelY, 220)
+		-- étiquette de pet : visible à travers les murs, à 60 studs ; icône PNG de l'espèce à gauche (emoji de repli si l'icône manque)
+		local iconKey = Lot7.IconKeys.known(Config.ICONS, Lot7.IconKeys.species(Config.BESTIARY, sl.p))
+		s.labels[i] = Builder.sign(model.PrimaryPart, "", Config.TIERS[Config.PETS[sl.p].tier].color, labelY, 220, { alwaysOnTop = true, maxDist = 60, icon = iconKey ~= nil, iconUrl = Lot7.iconUrl(iconKey) })
+		if iconKey then
+			s.labels[i]:SetAttribute("IconKey", iconKey)
+		end
 	end
 end
 
@@ -2823,10 +2835,16 @@ local function fastTick(dt)
 	end
 end
 
-local function petLabel(s, sl)
+-- Texte de l'étiquette d'un pet sur son emplacement. withEmoji = false quand l'icône PNG la remplace (pas de doublon).
+local function petLabel(s, sl, withEmoji)
 	local def = Config.PETS[sl.p]
-	return string.format("%s %s%s\n+%s/s", def.emoji, Config.petName(sl.p, sl.s, sl.m), sl.f == 2 and " ★2" or "", Config.fmt(Config.petIncome(sl.p, sl.s, sl.m, sl.f) * gmult(s))) -- idée 2 : forme 2
+	local head = Config.petName(sl.p, sl.s, sl.m) .. (sl.f == 2 and " ★2" or "") -- idée 2 : forme 2
+	if withEmoji then
+		head = def.emoji .. " " .. head
+	end
+	return head .. "\n+" .. Config.fmt(Config.petIncome(sl.p, sl.s, sl.m, sl.f) * gmult(s)) .. "/s"
 end
+-- URL de l'icône PNG d'une clé (publiée par le chargement d'icônes au démarrage) ; nil tant qu'elle n'est pas prête.
 
 local function slowTick(dt)
 	eventStep(dt)
@@ -2894,7 +2912,12 @@ local function slowTick(dt)
 				elseif sl and sl.k == "p" then
 					local lbl = s.labels[i]
 					if lbl then
-						local txt = petLabel(s, sl)
+						local key = lbl:GetAttribute("IconKey")
+						local img = lbl.Parent and lbl.Parent:FindFirstChild("Icon")
+						if img and img.Image == "" then
+							img.Image = Lot7.iconUrl(key) or "" -- l'URL peut arriver après la pose : relue à chaque passage
+						end
+						local txt = petLabel(s, sl, key == nil or img == nil or img.Image == "")
 						if lbl.Text ~= txt then
 							lbl.Text = txt
 						end

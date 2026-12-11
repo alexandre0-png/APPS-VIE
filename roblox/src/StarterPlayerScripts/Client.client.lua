@@ -31,6 +31,7 @@ local L10 = {
 	HatchFx = require(script.Parent:WaitForChild("HatchFx")),
 	seenTier = {}, -- raretés déjà vues dans cette session (écran non passable seulement la toute première fois, r >= 8)
 	UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle")), -- graphismes 6 : style commun des panneaux (rayons, ombres, polices, palette contrastée)
+	IconKeys = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("IconKeys")), -- thème icônes : clé PNG d'une espèce, d'un œuf, d'un PNJ
 }
 -- « 1 sur N » figé par le serveur, ou « — » (pet éclos avant le lot 10, jamais recalculé).
 function L10.oddsText(o)
@@ -724,7 +725,12 @@ local function addRow(o)
 	local f = make("Frame", { Size = UDim2.new(1, -8, 0, 64), BackgroundColor3 = COL.panel }, scroll)
 	corner(f, L10.UiStyle.RADIUS.card)
 	L10.shadow(f, "card")
-	local ic = text(f, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 0.7, BackgroundColor3 = Color3.new(0, 0, 0), Text = o.icon or "", TextSize = 28 })
+	-- thème icônes : PNG uploadée si le serveur l'a publiée (o.iconKey), sinon l'emoji de repli o.icon
+	local iconUrl = o.iconKey and L10.iconUrl(o.iconKey) or nil
+	local ic = text(f, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 0.7, BackgroundColor3 = Color3.new(0, 0, 0), Text = iconUrl and "" or (o.icon or ""), TextSize = 28 })
+	if iconUrl then
+		make("ImageLabel", { Name = "RowIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(0.9, 0.9), Position = UDim2.fromScale(0.05, 0.05), Image = iconUrl, ScaleType = Enum.ScaleType.Fit }, ic)
+	end
 	corner(ic, L10.UiStyle.RADIUS.icon)
 	if o.iconColor then
 		make("UIStroke", { Color = o.iconColor, Thickness = 2 }, ic)
@@ -913,7 +919,7 @@ function L15.renderEggChoice(c)
 		end })
 	end
 	for _, x in ipairs(m.cards) do
-		addRow({ icon = x.emoji, iconColor = Config.TIERS[x.tier] and Config.TIERS[x.tier].color or nil, title = x.title, desc = x.desc, btn = x.btn, btnColor = x.picked and COL.green or COL.panel, btnText = x.picked and COL.dark or COL.text, titleColor = x.picked and COL.yellow or nil, onClick = function()
+		addRow({ icon = x.emoji, iconKey = L10.IconKeys.species(Config.BESTIARY, x.sp), iconColor = Config.TIERS[x.tier] and Config.TIERS[x.tier].color or nil, title = x.title, desc = x.desc, btn = x.btn, btnColor = x.picked and COL.green or COL.panel, btnText = x.picked and COL.dark or COL.text, titleColor = x.picked and COL.yellow or nil, onClick = function()
 			panel.eggPick = x.sp
 			render()
 		end })
@@ -1222,7 +1228,7 @@ function render()
 			local d = state.dex[tostring(i)]
 			local tier = Config.TIERS[p.tier]
 			addRow({
-				icon = d and p.emoji or "❓", iconColor = d and tier.color or nil,
+				icon = d and p.emoji or "❓", iconKey = d and L10.IconKeys.species(Config.BESTIARY, i) or nil, iconColor = d and tier.color or nil,
 				title = d and p.name or ((state.passes and state.passes.Collector) and ("🔍 " .. string.sub(p.name, 1, 1) .. "… (" .. #p.name .. " lettres)") or "???"), titleColor = d and tier.color or COL.muted, -- lot 16 : indice de silhouette (passe Collectionneur)
 				desc = tier.name .. (d and (" · obtenu x" .. d.n .. " · record x" .. fmt(d.b)) or ""),
 			})
@@ -1339,7 +1345,7 @@ function render()
 					end
 				end
 				addRow({
-					icon = p.emoji, iconColor = Config.TIERS[p.tier].color, title = Config.petName(sl.p, sl.s, sl.m),
+					icon = p.emoji, iconKey = L10.IconKeys.species(Config.BESTIARY, sl.p), iconColor = Config.TIERS[p.tier].color, title = Config.petName(sl.p, sl.s, sl.m),
 					desc = "+" .. fmt(Config.petIncome(sl.p, sl.s, sl.m) * state.mult) .. "/s · 🎲 " .. L10.oddsText(sl.o) .. (equipped and " · te suit 🐾" or ""), -- lot 10 : « — » pour un pet éclos avant le compteur
 					btn2 = "🐾", btn2Color = equipped and COL.green or COL.dis,
 					onClick2 = function()

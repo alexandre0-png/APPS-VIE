@@ -299,7 +299,7 @@ local function addBillboard(et, v, D, Config)
 	local B = D.BILLBOARD
 	local gui = mk("BillboardGui", {
 		Name = "SellerBillboard", Adornee = et, Size = UDim2.fromOffset(B.width, B.height), StudsOffsetWorldSpace = Vector3.new(0, B.offsetY, 0),
-		MaxDistance = B.maxDistance, AlwaysOnTop = false, LightInfluence = 0, ResetOnSpawn = false,
+		MaxDistance = B.maxDistance, AlwaysOnTop = true, LightInfluence = 0, ResetOnSpawn = false,
 	}, et)
 	local box = mk("Frame", { Name = "Fond", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(28, 24, 34), BackgroundTransparency = 0.25, BorderSizePixel = 0 }, gui)
 	mk("UICorner", { CornerRadius = UDim.new(0, 12) }, box)
