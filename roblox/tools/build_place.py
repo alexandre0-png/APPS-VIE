@@ -29,7 +29,7 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("Offers", "Offers.lua"), ("OffersData", "OffersData.lua"), ("SellersData", "SellersData.lua"), ("EggChoice", "EggChoice.lua"), ("ShopView", "ShopView.lua"),  # lot 18 : œufs garantis ; lot 16 : offres à l'écran, vendeurs PNJ
           ("Bestiary", "Bestiary.lua"), ("PetXp", "PetXp.lua"), ("BattleRewards", "BattleRewards.lua"),  # lots 11 et 12 : bestiaire, XP de pet, cartes de récompense
           ("Duel", "Duel.lua"), ("Ranked", "Ranked.lua"),
-          ("Heist", "Heist.lua"), ("GuardAI", "GuardAI.lua"), ("ZoneIntro", "ZoneIntro.lua"), ("CastleHall", "CastleHall.lua"), ("Security", "Security.lua"),  # missions vol/gardiens et Monde (purs)
+          ("Heist", "Heist.lua"), ("GuardAI", "GuardAI.lua"), ("ZoneIntro", "ZoneIntro.lua"), ("CastleHall", "CastleHall.lua"), ("Security", "Security.lua"), ("Defense", "Defense.lua"),  # missions vol/gardiens et Monde (purs) ; lot 22 : protections achetables (pur)
           ("BattleLayout", "BattleLayout.lua"),  # refonte du combat : disposition pure de la scène face à face
           ("Graphics", "Graphics.lua"),  # lot graphismes
           ("Onboarding", "Onboarding.lua"),  # lot 17 : onboarding
@@ -83,6 +83,7 @@ game_tree = [
         item("ModuleScript", "PvpLive", read("ServerScriptService/PvpLive.lua")),  # lot 14 : transport du classé en direct (désactivé par défaut)
         item("ModuleScript", "Decor", read("ServerScriptService/Decor.lua")),  # lot 8B : décor de carte (lots 15 à 17)
         item("ModuleScript", "HouseDecor", read("ServerScriptService/HouseDecor.lua")),  # lot 8B : meubles des maisons (lots 18 et 19)
+        item("ModuleScript", "Protections", read("ServerScriptService/Protections.lua")),  # lot 22 : protections de base achetables (pièces + Robux)
         item("ModuleScript", "Telemetry", read("ServerScriptService/Telemetry.lua"))]),  # lot 9 : mesures AnalyticsService
     item("StarterPlayer", "StarterPlayer", children=[
         item("StarterPlayerScripts", "StarterPlayerScripts", children=[
@@ -93,7 +94,8 @@ game_tree = [
             item("LocalScript", "Culling", read("StarterPlayerScripts/Culling.client.lua")),
             item("LocalScript", "LightLod", read("StarterPlayerScripts/LightLod.client.lua")),  # lot graphismes : au plus 4 PointLight allumées, effets lointains coupés
             item("LocalScript", "EggAura", read("StarterPlayerScripts/EggAura.client.lua")),
-            item("LocalScript", "Music", read("StarterPlayerScripts/Music.client.lua")),  # graphismes 9 : musique par zone (muette sans pistes)  # lot graphismes 4 : halos d'œufs, bulles de protection (aucune PointLight)
+            item("LocalScript", "Music", read("StarterPlayerScripts/Music.client.lua")),
+            item("LocalScript", "ProtectionsUi", read("StarterPlayerScripts/ProtectionsUi.client.lua")),  # lot 22 : boutique des protections (menu de la base)  # graphismes 9 : musique par zone (muette sans pistes)  # lot graphismes 4 : halos d'œufs, bulles de protection (aucune PointLight)
             item("ModuleScript", "RevealFx", read("StarterPlayerScripts/RevealFx.lua")),
             item("ModuleScript", "SlotFx", read("StarterPlayerScripts/SlotFx.lua")),
             item("ModuleScript", "MiniMapUi", read("StarterPlayerScripts/MiniMapUi.lua")),

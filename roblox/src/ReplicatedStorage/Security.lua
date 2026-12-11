@@ -1,6 +1,7 @@
 -- ModuleScript : ReplicatedStorage/Shared/Security
--- Modules de sécurité OPTIONNELS d'une base (mission Monde : les maisons n'ont plus aucune sécurité intégrée). Ils s'achètent en PIÈCES (économie interne,
--- jamais en Robux : aucune protection payante en Robux, règle du lot 7b), un poste d'achat par module dans la base du joueur. Un module n'agit que sur un VISITEUR
+-- Modules de sécurité OPTIONNELS d'une base (mission Monde : les maisons n'ont plus aucune sécurité intégrée). Ils s'achètent en PIÈCES aux postes de la base.
+-- LOT 22 (décision utilisateur) : les protections s'achètent aussi en Robux, en quantité limitée, via Shared/Defense (Config.PROTECTIONS) : le niveau 1 d'une
+-- protection équivalente = ce module (Config.PROTECTIONS.kinds[*].legacy) ; ce fichier reste la logique des effets sur un VISITEUR. Un module n'agit que sur un VISITEUR
 -- (jamais sur le propriétaire) et ne fait JAMAIS perdre un œuf ni un pet : il alerte l'hôte, ralentit, repousse ou reconduit dehors.
 -- Logique PURE (aucun service Roblox), testée : Main applique les décisions rendues par Security.onEntry.
 --   alarm  : alerte anonyme de l'hôte                         camera : alerte nominative + journal des 5 derniers intrus
