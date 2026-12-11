@@ -6822,6 +6822,7 @@ do
 	end
 	-- REFONTE (lot 2) : repères = ta base, les 4 autres bases, les 5 territoires (enclos sauvage compris), les 4 portails de la rose
 	check("Mini-carte : repères = 1 base, " .. kinds.plot .. " autres bases, " .. kinds.zone .. " territoires (" .. lockedZones .. " verrouillés au chapitre 0 : Mara et Zed), " .. kinds.portal .. " portails", kinds.base == 1 and kinds.plot == Config.PLOT_COUNT - 1 and kinds.zone == #Config.TERR_ORDER and kinds.portal == #Config.TRAVEL2.portals and lockedZones == 2 and #pts <= Config.MINIMAP.maxDots - 7)
+	check("Mini-carte supprimée (décision utilisateur) : Config.MINIMAP.enabled = false, rien n'est monté côté client", Config.MINIMAP.enabled == false)
 	local RT = newRuntime({ fs = fs, luau = luau, placeId = 0, hook = loopGuard })
 	if RT then
 		local created = 0

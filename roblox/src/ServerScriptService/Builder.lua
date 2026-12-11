@@ -2848,9 +2848,9 @@ function Builder.build()
 		local g = Instance.new("BillboardGui")
 		g.Name = "BeltPanel"
 		g.Adornee = post
-		g.Size = UDim2.fromOffset(440, 168)
+		g.Size = UDim2.fromOffset(360, 140) -- écran de téléphone : panneau plus petit, lisible à 60 studs
 		g.StudsOffsetWorldSpace = Vector3.new(0, 6.5, 0)
-		g.MaxDistance = 80
+		g.MaxDistance = 60
 		g.AlwaysOnTop = false
 		local frame = Instance.new("Frame")
 		frame.Name = "Card"

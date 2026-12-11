@@ -2378,7 +2378,7 @@ function Config.contactLines()
 end
 
 -- Mini-carte (coin droit) : activable par le bouton 🗺 ; `radius` studs du centre au bord, `size` pixels, `hz` mises à jour par seconde (faible : mobile).
-Config.MINIMAP = { enabled = true, radius = 260, size = 112, sizeSmall = 84, hz = 4, guardRange = 90, maxDots = 24 }
+Config.MINIMAP = { enabled = false, -- supprimée (décision utilisateur, répétée) : modules gardés, plus montés radius = 260, size = 112, sizeSmall = 84, hz = 4, guardRange = 90, maxDots = 24 }
 
 Config.HUD = {
 	debugStats = false, -- compteur FPS / ping / Parts affiché en haut (F3 l'affiche ou le masque en jeu)
@@ -35192,9 +35192,9 @@ function Builder.build()
 		local g = Instance.new("BillboardGui")
 		g.Name = "BeltPanel"
 		g.Adornee = post
-		g.Size = UDim2.fromOffset(440, 168)
+		g.Size = UDim2.fromOffset(360, 140) -- écran de téléphone : panneau plus petit, lisible à 60 studs
 		g.StudsOffsetWorldSpace = Vector3.new(0, 6.5, 0)
-		g.MaxDistance = 80
+		g.MaxDistance = 60
 		g.AlwaysOnTop = false
 		local frame = Instance.new("Frame")
 		frame.Name = "Card"
@@ -44777,6 +44777,8 @@ pcall(function()
 end)
 
 -- Mini-carte (coin droit, bouton 🗺 ou touche M) : toi, ta base, les zones, les portails de voyage rapide et les gardiens proches.
+-- Supprimée (décision utilisateur) : Config.MINIMAP.enabled = false, rien n'est monté.
+if Config.MINIMAP and Config.MINIMAP.enabled == true then
 pcall(function()
 	local MiniMapMod = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MiniMap"))
 	local MiniMapUi = require(script.Parent:WaitForChild("MiniMapUi"))
@@ -44789,6 +44791,7 @@ pcall(function()
 		return state
 	end, UserInputService, RunService)
 end)
+end
 
 -- Arène des pets (PvE) : bouton ⚔️ (écran d'équipe, tour des Dresseurs, combat tour par tour résolu par le serveur).
 pcall(function()

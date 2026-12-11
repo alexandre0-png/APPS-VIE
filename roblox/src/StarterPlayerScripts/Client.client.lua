@@ -3147,6 +3147,8 @@ pcall(function()
 end)
 
 -- Mini-carte (coin droit, bouton 🗺 ou touche M) : toi, ta base, les zones, les portails de voyage rapide et les gardiens proches.
+-- Supprimée (décision utilisateur) : Config.MINIMAP.enabled = false, rien n'est monté.
+if Config.MINIMAP and Config.MINIMAP.enabled == true then
 pcall(function()
 	local MiniMapMod = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MiniMap"))
 	local MiniMapUi = require(script.Parent:WaitForChild("MiniMapUi"))
@@ -3159,6 +3161,7 @@ pcall(function()
 		return state
 	end, UserInputService, RunService)
 end)
+end
 
 -- Arène des pets (PvE) : bouton ⚔️ (écran d'équipe, tour des Dresseurs, combat tour par tour résolu par le serveur).
 pcall(function()
