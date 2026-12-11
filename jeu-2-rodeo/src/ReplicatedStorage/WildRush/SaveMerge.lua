@@ -88,6 +88,16 @@ function SaveMerge.merge(Profile, mine, stored)
 		end
 	end
 	snapshot.GuideDone = union(Profile, snapshot.GuideDone or {}, current.GuideDone or {}, 8)
+	-- Tutoriel : l'etape ne recule jamais (maximum), drapeaux en union, espece de la lecon : la plus ancienne connue.
+	local tutMine, tutStored = snapshot.Tutorial, current.Tutorial
+	if tutMine and tutStored then
+		tutMine.Step = math.max(tutMine.Step, tutStored.Step)
+		tutMine.Flags = union(Profile, tutMine.Flags or {}, tutStored.Flags or {}, 8)
+		tutMine.Replays = math.max(tutMine.Replays or 0, tutStored.Replays or 0)
+		if (tutMine.Species or "") == "" then
+			tutMine.Species = tutStored.Species or ""
+		end
+	end
 	-- Compteur de rejouees du jour : meme jour -> plus grand compte ; sinon le jour le plus recent.
 	local mine, stored = snapshot.BossReplay or { Day = 0, Count = 0 }, current.BossReplay or { Day = 0, Count = 0 }
 	if mine.Day == stored.Day then

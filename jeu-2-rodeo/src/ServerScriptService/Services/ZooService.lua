@@ -58,6 +58,13 @@ function ZooService.init(sender)
 	notify = sender
 end
 
+-- Crochets du tutoriel (WildRushServer) : Action(player, request, result, etat du zoo) apres chaque action traitee ;
+-- AllowAutoPen(player, espece) peut refuser la pose automatique de l'enclos d'une espece qui vient d'etre capturee.
+local hooks = {}
+function ZooService.setHooks(newHooks)
+	hooks = type(newHooks) == "table" and newHooks or {}
+end
+
 local function keyFor(userId)
 	return "Zoo_" .. userId
 end
@@ -303,7 +310,13 @@ function ZooService.onCapture(player, species)
 		return
 	end
 	if Habitats.unlock(rec.State, species) then
-		Layout.autoPlacePen(rec.State, species)
+		local gated, allowed = false, true
+		if hooks.AllowAutoPen then
+			gated, allowed = pcall(hooks.AllowAutoPen, player, species)
+		end
+		if not gated or allowed ~= false then
+			Layout.autoPlacePen(rec.State, species)
+		end
 		rec.Dirty = true
 	end
 end
@@ -345,6 +358,9 @@ function ZooService.handle(player, request)
 	end
 	if request.action == "view" then
 		ZooService.push(player)
+		if hooks.Action and not (rec.Failed or rec.Loading) then
+			pcall(hooks.Action, player, request, nil, rec.State)
+		end
 		return nil
 	end
 	if rec.Failed or rec.Loading then
@@ -412,6 +428,9 @@ function ZooService.handle(player, request)
 		Uid = result.uid,
 	})
 	ZooService.push(player)
+	if hooks.Action then
+		pcall(hooks.Action, player, request, result, rec.State)
+	end
 	return result
 end
 

@@ -1,0 +1,554 @@
+-- SceneryClient : construit le decor du parcours COTE CLIENT (rien n'est replique) a partir du plan pur Scenery.lua.
+-- - segments cur-SegmentsBehind .. cur+SegmentsAhead (meme fenetre que Track:Update), construits progressivement
+--   (<= PerFrame pieces par image) et rendus au pool derriere le joueur (jamais Destroy en course) ;
+-- - budgets de pieces : 400 (PC) / 180 (mobile), culling par distance, horizon (anneau de montagnes) qui suit le joueur ;
+-- - modeles approuves (Assets.Decor, copies par le serveur dans ReplicatedStorage.WildRushDecor) quand ils sont legers
+--   et presents, sinon formes procedurales low poly colorees (aucun crash si absents).
+-- Entrees : attributs du joueur poses par Track (RunSeed, RunZones, TrackOriginX) ; mode "run" / "hub" (WildRushClient).
+-- Aucune regle de jeu : le decor est sans collision (CanCollide / CanQuery / CanTouch = false).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local WildRush = ReplicatedStorage:WaitForChild("WildRush")
+local GameConfig = require(WildRush:WaitForChild("GameConfig"))
+local Segments = require(WildRush:WaitForChild("Segments"))
+local Scenery = require(WildRush:WaitForChild("Scenery"))
+
+local SceneryClient = {}
+
+local L = GameConfig.SegmentLength
+local RAD = math.pi / 180
+local MANAGE_INTERVAL = 0.2
+local CULL_INTERVAL = 0.5
+local HORIZON_COLOR_SECONDS = 4
+
+local state = {
+	Started = false,
+	Mode = "hub",
+	Player = nil,
+	Folder = nil,
+	Quality = "High",
+	Budget = Scenery.Budgets.High,
+	Seed = nil,
+	OriginX = 0,
+	Zones = nil,
+	Segs = {}, -- [index] = { Items = { { Item, Parts = {}, Built, Queued, Cost } } }
+	Queue = {},
+	QueueHead = 1,
+	Alive = 0,
+	Pool = { Block = {}, Ball = {}, Cyl = {} },
+	AssetPool = {},
+	Manage = 0,
+	Cull = 0,
+	Attr = 0,
+	Horizon = nil, -- { Items = { { CF = , Parts = { { Part, Pos, Size, Rot, Color } } } }, Cost = n }
+	HorizonColors = nil,
+	HorizonZone = nil,
+	Conn = nil,
+	AssetInfo = {},
+}
+
+-- PIECES ---------------------------------------------------------------------------------------------------------------
+
+local function newPart(shape)
+	local part = Instance.new("Part")
+	part.Name = "Decor"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Plastic
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	if shape == "Ball" then
+		local mesh = Instance.new("SpecialMesh")
+		mesh.Name = "Shape"
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = part
+	elseif shape == "Cyl" then
+		part.Shape = Enum.PartType.Cylinder
+	end
+	return part
+end
+
+local function acquire(shape)
+	local pool = state.Pool[shape]
+	local part = table.remove(pool)
+	if not part then
+		part = newPart(shape)
+	end
+	return part
+end
+
+local function release(shape, part)
+	part.Parent = nil
+	table.insert(state.Pool[shape], part)
+end
+
+local function rgb(c)
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
+
+local function placePart(part, data, origin, color, cast)
+	part.Size = Vector3.new(data.Size[1], data.Size[2], data.Size[3])
+	part.CFrame = CFrame.new(origin + Vector3.new(data.Pos[1], data.Pos[2], data.Pos[3]))
+		* CFrame.Angles(0, data.Yaw, 0)
+		* CFrame.Angles(data.Rot[1] * RAD, data.Rot[2] * RAD, data.Rot[3] * RAD)
+	part.Color = color
+	part.CastShadow = cast
+	if data.Color == "Water" then
+		part.Transparency = 0.12
+	else
+		part.Transparency = 0
+	end
+end
+
+-- MODELES APPROUVES ---------------------------------------------------------------------------------------------------------
+
+local function assetTemplate(key)
+	local info = state.AssetInfo[key]
+	if info ~= nil then
+		return info or nil
+	end
+	local folder = ReplicatedStorage:FindFirstChild("WildRushDecor")
+	local model = folder and folder:FindFirstChild(key)
+	if not model then
+		return nil -- pas encore copie par le serveur : on reessaiera au prochain objet
+	end
+	local count = 0
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			count += 1
+		end
+	end
+	if model:IsA("BasePart") then
+		count += 1
+	end
+	if count == 0 or count > Scenery.MaxAssetParts then
+		state.AssetInfo[key] = false -- trop lourd pour de l'instanciation en masse : toujours procedural
+		return nil
+	end
+	state.AssetInfo[key] = { Model = model, Parts = count }
+	return state.AssetInfo[key]
+end
+
+local function buildAsset(item, kind, key, origin)
+	if state.Quality ~= "High" then
+		return nil
+	end
+	local info = assetTemplate(key)
+	if not info or state.Alive + info.Parts > state.Budget.Parts then
+		return nil
+	end
+	local pool = state.AssetPool[key]
+	local model = pool and table.remove(pool)
+	if not model then
+		local ok, copy = pcall(function()
+			return info.Model:Clone()
+		end)
+		if not ok or not copy then
+			return nil
+		end
+		model = copy
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				d.CanCollide = false
+				d.CanQuery = false
+				d.CanTouch = false
+				d.CastShadow = false
+			end
+		end
+	end
+	local ok = pcall(function()
+		local ext = model:GetExtentsSize()
+		if ext.Y > 0 then
+			model:ScaleTo((kind.H * item.Scale) / ext.Y * (model:GetScale() or 1))
+		end
+		local pivot = model:GetPivot()
+		local box, size = model:GetBoundingBox()
+		local localCenter = pivot:PointToObjectSpace(box.Position)
+		model:PivotTo(
+			CFrame.new(origin + Vector3.new(item.X, item.Y + size.Y / 2, item.Z))
+				* CFrame.Angles(0, item.Rot, 0)
+				* CFrame.new(-localCenter)
+		)
+		model.Parent = state.Folder
+	end)
+	if not ok then
+		return nil
+	end
+	return { Model = model, Key = key, Cost = info.Parts }
+end
+
+-- OBJETS --------------------------------------------------------------------------------------------------------------------
+
+local function originVector()
+	return Vector3.new(state.OriginX, 0, 0)
+end
+
+local function buildItem(entry)
+	local item = entry.Item
+	local kind = Scenery.Kinds[item.Kind]
+	local origin = originVector()
+	entry.Parts = {}
+	entry.Cost = 0
+	local biome = Scenery.Biomes[item.Zone]
+	local assetKey = biome and biome.Assets and biome.Assets[item.Kind]
+	if kind.Asset and assetKey then
+		local asset = buildAsset(item, kind, assetKey, origin)
+		if asset then
+			entry.Asset = asset
+			entry.Cost = asset.Cost
+			state.Alive += asset.Cost
+			entry.Built = true
+			return
+		end
+	end
+	local cast = state.Quality == "High" and item.Plane >= 2
+	local material = nil
+	if kind.Ground and item.Kind == "Patch" then
+		local ok, m = pcall(function()
+			return Enum.Material[GameConfig.ZoneMaterials[item.Zone] or "Grass"]
+		end)
+		material = ok and m or nil
+	end
+	for _, data in ipairs(Scenery.parts(item)) do
+		local part = acquire(data.Shape)
+		placePart(part, data, origin, rgb(Scenery.partColor(item.Zone, data.Color, item.Shade)), cast)
+		if material then
+			part.Material = material
+		end
+		part.Parent = state.Folder
+		table.insert(entry.Parts, { Part = part, Shape = data.Shape })
+	end
+	entry.Cost = #entry.Parts
+	state.Alive += entry.Cost
+	entry.Built = true
+end
+
+local function unbuildItem(entry)
+	if not entry.Built then
+		return
+	end
+	if entry.Asset then
+		entry.Asset.Model.Parent = nil
+		state.AssetPool[entry.Asset.Key] = state.AssetPool[entry.Asset.Key] or {}
+		table.insert(state.AssetPool[entry.Asset.Key], entry.Asset.Model)
+		entry.Asset = nil
+	end
+	for _, p in ipairs(entry.Parts) do
+		release(p.Shape, p.Part)
+	end
+	entry.Parts = {}
+	state.Alive -= entry.Cost
+	entry.Cost = 0
+	entry.Built = false
+end
+
+local function enqueue(entry)
+	if not entry.Queued and not entry.Built then
+		entry.Queued = true
+		table.insert(state.Queue, entry)
+	end
+end
+
+local function dropSegment(index)
+	local seg = state.Segs[index]
+	if not seg then
+		return
+	end
+	for _, entry in ipairs(seg.Items) do
+		entry.Dead = true
+		unbuildItem(entry)
+	end
+	state.Segs[index] = nil
+end
+
+local function clearAll()
+	for index in pairs(table.clone(state.Segs)) do
+		dropSegment(index)
+	end
+	state.Queue, state.QueueHead = {}, 1
+	state.Alive = state.Horizon and state.Horizon.Cost or 0
+end
+
+local function clearHorizon()
+	local h = state.Horizon
+	if h then
+		for _, m in ipairs(h.Items) do
+			for _, p in ipairs(m.Parts) do
+				release(p.Shape, p.Part)
+			end
+		end
+		state.Alive -= h.Cost
+		state.Horizon = nil
+	end
+	state.HorizonColors = nil
+	state.HorizonZone = nil
+end
+
+-- HORIZON ----------------------------------------------------------------------------------------------------------------------
+
+local HORIZON_KEYS = { "Far", "Far2", "Cap" }
+
+local function buildHorizon()
+	clearHorizon()
+	local list = Scenery.horizon(state.Seed, state.Quality)
+	local h = { Items = {}, Cost = 0 }
+	for _, m in ipairs(list) do
+		local item = {
+			Kind = m.Kind,
+			Plane = 4,
+			Zone = "Savanna",
+			X = 0,
+			Y = 0,
+			Z = 0,
+			Rot = 0,
+			Scale = m.Scale,
+			Shade = m.Shade,
+		}
+		local entry = { Angle = m.Angle, Dist = m.Dist, Rot = m.Rot, Parts = {}, Shade = m.Shade }
+		for _, data in ipairs(Scenery.parts(item)) do
+			local part = acquire(data.Shape)
+			part.Size = Vector3.new(data.Size[1], data.Size[2], data.Size[3])
+			part.CastShadow = false
+			part.Parent = state.Folder
+			table.insert(entry.Parts, {
+				Part = part,
+				Shape = data.Shape,
+				Local = CFrame.new(data.Pos[1], data.Pos[2], data.Pos[3])
+					* CFrame.Angles(data.Rot[1] * RAD, data.Rot[2] * RAD, data.Rot[3] * RAD),
+				Key = data.Color,
+			})
+			h.Cost += 1
+		end
+		table.insert(h.Items, entry)
+	end
+	state.Horizon = h
+	state.Alive += h.Cost
+end
+
+local function horizonTarget(zone)
+	local out = {}
+	for _, key in ipairs(HORIZON_KEYS) do
+		out[key] = Scenery.partColor(zone, key, 1)
+	end
+	return out
+end
+
+local function updateHorizon(dt, pos, zone)
+	local h = state.Horizon
+	if not h then
+		return
+	end
+	local target = horizonTarget(zone)
+	if not state.HorizonColors then
+		state.HorizonColors = target -- premiere pose : pas de fondu
+	else
+		local k = math.clamp(dt / HORIZON_COLOR_SECONDS * 3, 0, 1)
+		for _, key in ipairs(HORIZON_KEYS) do
+			local cur, tgt = state.HorizonColors[key], target[key]
+			cur[1] += (tgt[1] - cur[1]) * k
+			cur[2] += (tgt[2] - cur[2]) * k
+			cur[3] += (tgt[3] - cur[3]) * k
+		end
+	end
+	for _, m in ipairs(h.Items) do
+		local base = CFrame.new(pos.X + math.sin(m.Angle) * m.Dist, 0, pos.Z - math.cos(m.Angle) * m.Dist)
+			* CFrame.Angles(0, m.Rot, 0)
+		for _, p in ipairs(m.Parts) do
+			p.Part.CFrame = base * p.Local
+			local c = state.HorizonColors[p.Key] or state.HorizonColors.Far
+			p.Part.Color = Color3.fromRGB(
+				math.clamp(c[1] * m.Shade, 0, 255),
+				math.clamp(c[2] * m.Shade, 0, 255),
+				math.clamp(c[3] * m.Shade, 0, 255)
+			)
+		end
+	end
+end
+
+-- BOUCLE ---------------------------------------------------------------------------------------------------------------------------
+
+local function rootPosition()
+	local character = state.Player and state.Player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return root and root.Position or nil
+end
+
+local function wantItem(entry, z)
+	return math.abs(entry.Item.Z - z) <= state.Budget.Cull + (entry.Item.Rz or 0)
+end
+
+local function refreshSegments(z)
+	local cur = Segments.indexAt(z, GameConfig)
+	local lo, hi = Scenery.liveRange(cur, GameConfig)
+	for index in pairs(table.clone(state.Segs)) do
+		if index < lo or index > hi then
+			dropSegment(index)
+		end
+	end
+	for index = lo, hi do
+		if not state.Segs[index] then
+			local plan = Scenery.segmentPlan(
+				state.Seed,
+				index,
+				GameConfig,
+				{ Quality = state.Quality, Zones = state.Zones }
+			)
+			local seg = { Items = {} }
+			for _, item in ipairs(plan) do
+				table.insert(seg.Items, { Item = item, Parts = {}, Built = false, Queued = false, Cost = 0 })
+			end
+			state.Segs[index] = seg
+		end
+	end
+	-- distance : tout ce qui est a portee et pas encore construit part en file ; le reste est rendu au pool
+	for _, seg in pairs(state.Segs) do
+		for _, entry in ipairs(seg.Items) do
+			if wantItem(entry, z) then
+				enqueue(entry)
+			elseif entry.Built then
+				unbuildItem(entry)
+			end
+		end
+	end
+end
+
+local function drain()
+	local created = 0
+	local queue = state.Queue
+	while state.QueueHead <= #queue and created < state.Budget.PerFrame do
+		local entry = queue[state.QueueHead]
+		queue[state.QueueHead] = false
+		state.QueueHead += 1
+		entry.Queued = false
+		if not entry.Dead and not entry.Built then
+			local cost = Scenery.partsOf(entry.Item)
+			if state.Alive + cost <= state.Budget.Parts then
+				buildItem(entry)
+				created += entry.Cost
+			end
+		end
+	end
+	if state.QueueHead > #queue then
+		state.Queue, state.QueueHead = {}, 1
+	end
+end
+
+local function step(dt)
+	if state.Mode ~= "run" then
+		return
+	end
+	local player = state.Player
+	state.Attr += dt
+	if state.Attr >= 0.25 or not state.Seed then
+		state.Attr = 0
+		local seed = player:GetAttribute("RunSeed")
+		local originX = player:GetAttribute("TrackOriginX") or 0
+		if type(seed) ~= "number" then
+			return
+		end
+		if seed ~= state.Seed or originX ~= state.OriginX then
+			clearAll()
+			clearHorizon()
+			state.Seed, state.OriginX = seed, originX
+			state.Zones = Scenery.parseZones(player:GetAttribute("RunZones"))
+			state.Manage, state.Cull = MANAGE_INTERVAL, CULL_INTERVAL
+			buildHorizon()
+		end
+	end
+	if not state.Seed then
+		return
+	end
+	local pos = rootPosition()
+	if not pos then
+		return
+	end
+	local z = pos.Z
+	state.Manage += dt
+	state.Cull += dt
+	if state.Manage >= MANAGE_INTERVAL then
+		state.Manage = 0
+		if state.Cull >= CULL_INTERVAL then
+			state.Cull = 0
+		end
+		refreshSegments(z)
+	end
+	drain()
+	updateHorizon(dt, pos, Scenery.zoneAtZ(z, state.Zones, GameConfig))
+end
+
+-- API ----------------------------------------------------------------------------------------------------------------------------------
+
+function SceneryClient.start(player)
+	if state.Started then
+		return
+	end
+	state.Started = true
+	state.Player = player
+	local mobile = Scenery.isMobile(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled)
+	state.Quality = Scenery.qualityFor(mobile)
+	state.Budget = Scenery.Budgets[state.Quality]
+	local folder = Instance.new("Folder")
+	folder.Name = "WildRushScenery"
+	folder.Parent = workspace
+	state.Folder = folder
+	state.Conn = RunService.Heartbeat:Connect(function(dt)
+		local ok, err = pcall(step, dt)
+		if not ok then
+			warn("[WildRush] scenographie :", err)
+			state.Mode = "hub" -- on coupe le decor plutot que de spammer l'erreur
+			pcall(function()
+				clearAll()
+				clearHorizon()
+				state.Seed = nil
+			end)
+		end
+	end)
+end
+
+-- "run" : decor actif ; "hub" : decor retire (le bateau du zoo a son propre environnement).
+function SceneryClient.setMode(mode)
+	if mode == state.Mode then
+		return
+	end
+	state.Mode = mode
+	if mode ~= "run" then
+		clearAll()
+		clearHorizon()
+		state.Seed = nil
+	else
+		state.Attr = 1
+	end
+end
+
+function SceneryClient.stats()
+	local items, built, segs = 0, 0, 0
+	for _, seg in pairs(state.Segs) do
+		segs += 1
+		for _, entry in ipairs(seg.Items) do
+			items += 1
+			if entry.Built then
+				built += 1
+			end
+		end
+	end
+	return {
+		Mode = state.Mode,
+		Quality = state.Quality,
+		Seed = state.Seed,
+		Parts = state.Alive,
+		Items = items,
+		Built = built,
+		Segments = segs,
+		Budget = state.Budget.Parts,
+		Horizon = state.Horizon and state.Horizon.Cost or 0,
+	}
+end
+
+return SceneryClient

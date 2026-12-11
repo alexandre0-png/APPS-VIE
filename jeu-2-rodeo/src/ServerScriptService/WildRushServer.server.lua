@@ -30,6 +30,22 @@ local Assets = require(WildRush:WaitForChild("Assets"))
 for _, id in pairs(Assets.Animals) do
 	task.spawn(AssetLoader.template, id) -- prechauffe le cache : evite un LoadAsset en pleine course
 end
+-- Decor approuve (acacias, rochers, termitiere...) : copies dans ReplicatedStorage.WildRushDecor pour SceneryClient,
+-- qui les pose cote client quand ils sont assez legers ; absents => formes procedurales (aucune erreur).
+do
+	local decorFolder = Instance.new("Folder")
+	decorFolder.Name = "WildRushDecor"
+	decorFolder.Parent = ReplicatedStorage
+	for key, id in pairs(Assets.Decor) do
+		task.spawn(function()
+			local okDecor, model = pcall(AssetLoader.clone, id)
+			if okDecor and model then
+				model.Name = key
+				model.Parent = decorFolder
+			end
+		end)
+	end
+end
 local DataService = require(Services:WaitForChild("DataService"))
 local ModelFactory = require(Services:WaitForChild("ModelFactory"))
 local PassVerify = require(Services:WaitForChild("PassVerify"))
@@ -46,6 +62,8 @@ do
 end
 local Progress = require(Services:WaitForChild("Progress"))
 local ZooService = require(Services:WaitForChild("ZooService"))
+local Tutorial = require(Services:WaitForChild("Tutorial"))
+local TutorialCourse = require(WildRush:WaitForChild("TutorialCourse"))
 local Hub = require(WildRush:WaitForChild("Hub"))
 local Capacity = require(WildRush:WaitForChild("Capacity"))
 local PerkRuntime = require(WildRush:WaitForChild("PerkRuntime"))
@@ -94,12 +112,30 @@ end)
 ZooService.init(function(player, action, payload)
 	UpdateRemote:FireClient(player, action, payload)
 end)
+Tutorial.init(function(player, action, payload)
+	UpdateRemote:FireClient(player, action, payload)
+end)
+-- Tutoriel : le zoo signale les actions reellement traitees (evenements de validation) et laisse le tutoriel retenir la pose
+-- automatique de l'enclos du premier animal capture (l'etape « installer un animal » la fait faire au joueur).
+ZooService.setHooks({
+	Action = function(player, request, result, zooState)
+		Tutorial.zooAction(player, request, result, zooState)
+	end,
+	AllowAutoPen = function(player, species)
+		return Tutorial.allowAutoPen(player, species)
+	end,
+})
 
 -- Zoo evolutif : un seul point d'entree ; le client envoie { action, identifiants, cases }, jamais un montant ni un temps.
 local ZooActionRemote = createRemote("ZooAction")
 ZooActionRemote.OnServerEvent:Connect(function(player, request)
 	if type(request) == "table" then
-		ZooService.handle(player, request)
+		local result = ZooService.handle(player, request)
+		-- mission « ameliorer un habitat » : l'interface du zoo evolutif passe par ZooAction (l'ancien panneau, par
+		-- Progress.upgrade, envoie deja l'evenement lui-meme)
+		if type(result) == "table" and result.ok == true and request.action == "upgrade" then
+			Progress.event(player, { type = "habitat_upgrade" })
+		end
 	end
 end)
 
@@ -837,6 +873,9 @@ local function enterHub(player)
 	end
 	UpdateRemote:FireClient(player, "Hub", { Enabled = true, Center = hub.Origin + Vector3.new(0, 4, 0) })
 	Progress.push(player)
+	if not Tutorial.event(player, "HubEntered", {}) then
+		Tutorial.push(player) -- arrivee suivante : l'etape en cours est reaffichee
+	end
 end
 
 HubEnterRemote.OnServerEvent:Connect(function(player)
@@ -856,30 +895,6 @@ HubEnterRemote.OnServerEvent:Connect(function(player)
 end)
 
 -- Album : le serveur prend l'espece et la distance de la course EN COURS (jamais du client).
--- Guide de la premiere session : le client signale un evenement ; le serveur ne retient que l'etape en cours.
-GuideRemote.OnServerEvent:Connect(function(player, eventId)
-	if not remoteAllowed(player, "Guide") then
-		return
-	end
-	local data = DataService.data(player)
-	if not data or type(eventId) ~= "string" then
-		return
-	end
-	local done = {}
-	for _, id in ipairs(data.GuideDone or {}) do
-		done[id] = true
-	end
-	local updated, finishedStep = Guide.complete(done, eventId)
-	if finishedStep then
-		local list = {}
-		for id in pairs(updated) do
-			table.insert(list, id)
-		end
-		data.GuideDone = list
-		DataService.markDirty(player)
-	end
-end)
-
 AlbumRemote.OnServerEvent:Connect(function(player, action, index)
 	if not remoteAllowed(player, "Album") then
 		return

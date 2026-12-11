@@ -19,6 +19,7 @@ Profile.STARTER_ANIMAL = "Buffalo"
 Profile.STARTER_ZONE = "Savanna"
 Profile.MAX_TIME = 9e9 -- horodatage Unix borne (annee 2255) : MuleUntil, FirstSeen, MissionsRefreshAt
 Profile.MAX_CHALLENGES = 8 -- defis quotidiens suivis dans le profil
+Profile.TUTORIAL_DONE = 14 -- valeur de Tutorial.Step quand le tutoriel est termine (egale a Guide.FINISHED)
 
 -- Tous les champs du profil sont écrits uniquement par le serveur.
 Profile.SERVER_ONLY = {
@@ -55,6 +56,7 @@ Profile.SERVER_ONLY = {
 	ZooNameCredits = true,
 	UnlockedIslands = true,
 	GuideDone = true,
+	Tutorial = true,
 	BossReplay = true,
 	WriteId = true,
 	MuleUntil = true,
@@ -203,6 +205,7 @@ function Profile.default()
 		ExclusiveAnimals = {},
 		UnlockedIslands = {},
 		GuideDone = {},
+		Tutorial = { Step = 1, Flags = {}, Replays = 0, Species = "" },
 		BossReplay = { Day = 0, Count = 0 },
 		MuleUntil = 0,
 		FirstSeen = 0,
@@ -345,6 +348,31 @@ function Profile.cleanEquipped(value)
 	return out
 end
 
+-- Tutoriel (additif) : { Step = 1..14 (14 = termine), Flags = { noms }, Replays = n, Species = "..." }.
+-- Un ancien profil sans ce champ qui montre une progression (course, capture, pieces gagnees, record, ancien guide) a
+-- deja joue : tutoriel termine. Un profil sans progression recommence a l'etape 1. L'etape ne recule jamais (SaveMerge).
+local function hasLegacyProgress(src)
+	return (type(src.Explorations) == "number" and src.Explorations > 0)
+		or (type(src.Captures) == "number" and src.Captures > 0)
+		or (type(src.CoinsEarned) == "number" and src.CoinsEarned > 0)
+		or (type(src.BestDistance) == "number" and src.BestDistance > 0)
+		or (type(src.GuideDone) == "table" and #src.GuideDone > 0)
+end
+
+function Profile.cleanTutorial(value, src)
+	local raw = type(value) == "table" and value or {}
+	local step = boundedInt(raw.Step, Profile.TUTORIAL_DONE, nil)
+	if step == nil or step < 1 then
+		step = hasLegacyProgress(type(src) == "table" and src or {}) and Profile.TUTORIAL_DONE or 1
+	end
+	return {
+		Step = step,
+		Flags = cleanNames(raw.Flags, nil, 8),
+		Replays = boundedInt(raw.Replays, 1000, 0),
+		Species = (type(raw.Species) == "string" and #raw.Species <= Profile.MAX_NAME_LENGTH) and raw.Species or "",
+	}
+end
+
 function Profile.sanitize(data)
 	local src = type(data) == "table" and data or {}
 	local discovered = cleanNames(src.Discovered, Profile.STARTER_ANIMAL)
@@ -377,6 +405,7 @@ function Profile.sanitize(data)
 		ExclusiveAnimals = cleanNames(src.ExclusiveAnimals, nil, 32),
 		UnlockedIslands = cleanNames(src.UnlockedIslands, nil, 16),
 		GuideDone = cleanNames(src.GuideDone, nil, 8),
+		Tutorial = Profile.cleanTutorial(src.Tutorial, src),
 		BossReplay = cleanReplay(src.BossReplay),
 		-- champs additifs (Mule de mission, pack premier rodeo, compte a rebours des missions, defis quotidiens)
 		MuleUntil = boundedInt(src.MuleUntil, Profile.MAX_TIME, 0),

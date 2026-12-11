@@ -15,6 +15,7 @@ local Assets = require(WildRush:WaitForChild("Assets"))
 local Behaviour = require(WildRush:WaitForChild("Behaviour"))
 local AssetLoader = require(script.Parent:WaitForChild("AssetLoader"))
 local ModelFactory = require(script.Parent:WaitForChild("ModelFactory"))
+local Scenery = require(WildRush:WaitForChild("Scenery"))
 local AnimalRig = require(script.Parent:WaitForChild("AnimalRig"))
 local AnimProfiles = require(WildRush:WaitForChild("AnimProfiles"))
 
@@ -135,6 +136,8 @@ function Track.new(player, slotIndex, parentFolder)
 		self.Cannon = buildCannon(self.Origin)
 	end
 	self.Cannon.Parent = self.Folder
+	-- Le client construit le decor (SceneryClient) a partir de ces attributs : origine de la piste, graine, zones de la course.
+	player:SetAttribute("TrackOriginX", self.Origin.X)
 	self.Owned = {} -- ensemble { [idVariante] = true } des variantes possedees
 	self.Best = 0 -- meilleur record (fait monter la rarete des apparitions)
 	self.Seed = player.UserId
@@ -230,7 +233,12 @@ local function populate(self, slot, seg)
 	hideSlot(slot)
 	slot.Seg = seg
 
-	slot.Ground.Color = rgb(GameConfig.ZoneColors[seg.Zone])
+	-- sol propre au biome : couleur de base et materiau par zone (le decor, les patches et le chemin sont poses cote client)
+	slot.Ground.Color = rgb(Scenery.Biomes[seg.Zone] and Scenery.Biomes[seg.Zone].Ground.Base or GameConfig.ZoneColors[seg.Zone])
+	local okMaterial, material = pcall(function()
+		return Enum.Material[GameConfig.ZoneMaterials[seg.Zone] or "Grass"]
+	end)
+	slot.Ground.Material = okMaterial and material or Enum.Material.Grass
 	slot.Ground.CFrame = CFrame.new(self.Origin + Vector3.new(0, -0.5, seg.StartZ - L / 2))
 	slot.Ground.Parent = slot.Folder
 
@@ -293,6 +301,24 @@ function Track:PlaceStarter(name, x, z)
 	return nil
 end
 
+-- Animal scripte (tutoriel) : place dans le segment vivant qui contient z ; extra = { Still, Variant, Tutorial... } fusionne
+-- AVANT la pose (variante imposee, animal immobile). Retourne le spec ou nil si aucun segment vivant ne couvre z.
+function Track:PlaceScripted(name, x, z, extra)
+	for _, slot in ipairs(self.Slots) do
+		local seg = slot.Seg
+		if seg and z <= seg.StartZ and z > seg.EndZ then
+			local spec = { Name = name, X = x, Z = z }
+			for k, v in pairs(extra or {}) do
+				spec[k] = v
+			end
+			table.insert(seg.Animals, spec)
+			addAnimal(self, slot, seg, spec, #seg.Animals)
+			return spec
+		end
+	end
+	return nil
+end
+
 -- Monture de renfort (combat de boss) : animal ajoute dans le segment vivant qui contient z (repere piste).
 function Track:PlaceReinforcement(name, x, z)
 	for _, slot in ipairs(self.Slots) do
@@ -323,9 +349,12 @@ function Track:SetContext(ownedList, best, perks)
 end
 
 -- cfg : configuration de course du joueur (zones ouvertes, voir Access.config) ; GameConfig par defaut.
-function Track:Reset(seed, weights, cfg)
+-- generator (optionnel) : generateur de piste scripte (course de tutoriel : TutorialCourse.newGenerator) a la place de celui de Segments.
+function Track:Reset(seed, weights, cfg, generator)
 	self.Seed = seed
-	self.Generator = Segments.newGenerator(seed, AnimalConfig.Animals, cfg or GameConfig, weights)
+	self.Generator = generator or Segments.newGenerator(seed, AnimalConfig.Animals, cfg or GameConfig, weights)
+	self.Player:SetAttribute("RunSeed", seed)
+	self.Player:SetAttribute("RunZones", table.concat((cfg or GameConfig).Zones, ","))
 	for _, slot in ipairs(self.Slots) do
 		hideSlot(slot)
 		slot.Seg = nil
@@ -379,7 +408,9 @@ function Track:Animate(t, px, pz, dt)
 		local seg = slot.Seg
 		if seg then
 			for _, a in ipairs(seg.Animals) do
-				if not a.Taken and a.Model then
+				if not a.Taken and a.Model and a.Still then
+					a.Model:PivotTo(CFrame.new(self.Origin + Vector3.new(a.X, 0, a.Z))) -- animal immobile (tutoriel)
+				elseif not a.Taken and a.Model then
 					if not a.BState then
 						a.Rng = Behaviour.newRng(Behaviour.seedFor(self.Seed, a.Index or 0, a.Name))
 						a.BState = Behaviour.newState(a.Name, a.X, a.Rng, AnimalConfig.Animals)

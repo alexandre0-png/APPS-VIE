@@ -1,0 +1,154 @@
+-- LightingProfiles : profils d'eclairage par biome (logique PURE, aucun service Roblox : testable sous Lune).
+-- Valeurs de depart de l'audit (AUDIT-V2-ART-ANIMATION.md, 3.3), a regler a l'oeil dans Studio.
+-- Les couleurs sont des triplets RGB 0-255 ; le client les convertit (BiomeLighting.lua).
+-- Un profil : ClockTime, Brightness, Ambient, OutdoorAmbient, ShadowSoftness, EnvDiffuse, EnvSpecular,
+--   Atmosphere { Density, Offset, Color, Decay, Haze, Glare }, ColorCorrection { Tint, Saturation, Contrast, Brightness },
+--   Bloom { Intensity, Size, Threshold }.
+local LightingProfiles = {}
+
+-- Valeurs communes : ombres douces, reflets subtils.
+local COMMON = {
+	ShadowSoftness = 0.4,
+	EnvDiffuse = 0.7,
+	EnvSpecular = 0.25,
+}
+
+local function profile(p)
+	for k, v in pairs(COMMON) do
+		if p[k] == nil then
+			p[k] = v
+		end
+	end
+	p.ColorCorrection.Brightness = p.ColorCorrection.Brightness or 0
+	return p
+end
+
+LightingProfiles.Zones = {
+	-- Savane : heure doree
+	Savanna = profile({
+		ClockTime = 16.2,
+		Brightness = 2.6,
+		Ambient = { 110, 95, 75 },
+		OutdoorAmbient = { 150, 130, 100 },
+		Atmosphere = { Density = 0.30, Offset = 0.25, Color = { 232, 205, 165 }, Decay = { 255, 170, 110 }, Haze = 1.5, Glare = 0.3 },
+		ColorCorrection = { Tint = { 255, 240, 215 }, Saturation = 0.18, Contrast = 0.06 },
+		Bloom = { Intensity = 0.30, Size = 24, Threshold = 1.1 },
+	}),
+	-- Jungle : lumiere filtree, brume verte
+	Jungle = profile({
+		ClockTime = 11.0,
+		Brightness = 2.2,
+		Ambient = { 60, 95, 70 },
+		OutdoorAmbient = { 95, 125, 95 },
+		Atmosphere = { Density = 0.42, Offset = 0.10, Color = { 180, 215, 170 }, Decay = { 90, 140, 90 }, Haze = 2.2, Glare = 0 },
+		ColorCorrection = { Tint = { 225, 255, 225 }, Saturation = 0.22, Contrast = 0.05 },
+		Bloom = { Intensity = 0.25, Size = 20, Threshold = 1.2 },
+	}),
+	-- Canyon rouge (Desert) : plein soleil, poussiere chaude
+	Desert = profile({
+		ClockTime = 14.5,
+		Brightness = 3.0,
+		Ambient = { 130, 95, 75 },
+		OutdoorAmbient = { 175, 130, 100 },
+		Atmosphere = { Density = 0.28, Offset = 0.30, Color = { 240, 190, 150 }, Decay = { 230, 120, 80 }, Haze = 1.8, Glare = 0.4 },
+		ColorCorrection = { Tint = { 255, 225, 200 }, Saturation = 0.15, Contrast = 0.10 },
+		Bloom = { Intensity = 0.30, Size = 22, Threshold = 1.1 },
+	}),
+	-- Canyon violet : crepuscule
+	PurpleCanyon = profile({
+		ClockTime = 18.8,
+		Brightness = 2.2,
+		Ambient = { 100, 80, 140 },
+		OutdoorAmbient = { 130, 110, 170 },
+		Atmosphere = { Density = 0.38, Offset = 0.20, Color = { 190, 160, 230 }, Decay = { 150, 90, 200 }, Haze = 2.0, Glare = 0.2 },
+		ColorCorrection = { Tint = { 240, 225, 255 }, Saturation = 0.20, Contrast = 0.08 },
+		Bloom = { Intensity = 0.40, Size = 28, Threshold = 1.0 },
+	}),
+	-- Neige : jour froid, brume bleutee
+	Snow = profile({
+		ClockTime = 10.0,
+		Brightness = 2.8,
+		Ambient = { 120, 135, 160 },
+		OutdoorAmbient = { 160, 175, 200 },
+		Atmosphere = { Density = 0.45, Offset = 0.0, Color = { 220, 235, 250 }, Decay = { 180, 200, 230 }, Haze = 2.8, Glare = 0 },
+		ColorCorrection = { Tint = { 225, 240, 255 }, Saturation = 0.05, Contrast = 0.04 },
+		Bloom = { Intensity = 0.35, Size = 24, Threshold = 1.0 },
+	}),
+}
+
+-- Hub (bateau du zoo) : repli utilise seulement si l'eclairage d'origine du lieu n'a pas pu etre releve.
+LightingProfiles.Hub = profile({
+	ClockTime = 14.0,
+	Brightness = 2.4,
+	Ambient = { 120, 120, 120 },
+	OutdoorAmbient = { 140, 140, 140 },
+	Atmosphere = { Density = 0.25, Offset = 0.2, Color = { 200, 215, 230 }, Decay = { 190, 190, 190 }, Haze = 1.0, Glare = 0 },
+	ColorCorrection = { Tint = { 255, 255, 255 }, Saturation = 0.08, Contrast = 0.03 },
+	Bloom = { Intensity = 0.2, Size = 20, Threshold = 1.2 },
+})
+
+-- Duree de la transition entre deux biomes (secondes).
+LightingProfiles.TransitionSeconds = 4
+
+-- Profil d'une zone (nil si inconnue).
+function LightingProfiles.forZone(zone: string)
+	return LightingProfiles.Zones[zone]
+end
+
+-- Copie profonde.
+local function deepCopy(v)
+	if type(v) ~= "table" then
+		return v
+	end
+	local out = {}
+	for k, x in pairs(v) do
+		out[k] = deepCopy(x)
+	end
+	return out
+end
+LightingProfiles.deepCopy = deepCopy
+
+-- Melange de deux profils (t de 0 a 1) : nombres et triplets RGB interpoles ; memes cles attendues des deux cotes.
+function LightingProfiles.lerp(a, b, t: number)
+	t = math.clamp(t, 0, 1)
+	if type(a) == "number" and type(b) == "number" then
+		return a + (b - a) * t
+	end
+	if type(a) == "table" and type(b) == "table" then
+		local out = {}
+		for k, av in pairs(a) do
+			local bv = b[k]
+			if bv == nil then
+				out[k] = deepCopy(av)
+			else
+				out[k] = LightingProfiles.lerp(av, bv, t)
+			end
+		end
+		for k, bv in pairs(b) do
+			if a[k] == nil then
+				out[k] = deepCopy(bv)
+			end
+		end
+		return out
+	end
+	return deepCopy(b)
+end
+
+-- Variante mobile / faible qualite : pas de Bloom (Atmosphere et ColorCorrection seuls), ombres inchangees.
+function LightingProfiles.forQuality(p, mobile: boolean)
+	local out = deepCopy(p)
+	if mobile then
+		out.Bloom.Intensity = 0
+	end
+	return out
+end
+
+-- Pas de lissage : avance `current` vers `target` d'une fraction dt / duree (retour : nouveau profil courant).
+function LightingProfiles.step(current, target, dt: number, seconds: number?)
+	local duration = seconds or LightingProfiles.TransitionSeconds
+	local k = duration > 0 and math.clamp(dt / duration, 0, 1) or 1
+	-- convergence exponentielle douce : la distance restante diminue de k * 3 (atteint ~95 % en `duration`)
+	return LightingProfiles.lerp(current, target, math.clamp(k * 3, 0, 1))
+end
+
+return LightingProfiles

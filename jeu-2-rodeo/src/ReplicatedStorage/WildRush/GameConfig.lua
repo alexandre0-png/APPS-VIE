@@ -73,6 +73,14 @@ local GameConfig = {
 		PurpleCanyon = { 176, 150, 214 },
 		Snow = { 226, 236, 246 },
 	},
+	-- Materiau du sol de chaque zone (noms d'Enum.Material ; le serveur se rabat sur Grass si le nom est inconnu).
+	ZoneMaterials = {
+		Savanna = "Ground",
+		Jungle = "LeafyGrass",
+		Desert = "Sand",
+		PurpleCanyon = "Slate",
+		Snow = "Snow",
+	},
 	ZoneNames = {
 		Savanna = "Savane",
 		Jungle = "Jungle",
@@ -223,6 +231,8 @@ local GameConfig = {
 	-- Mises en pause (cahier de progression, section 7). Le zoo a ete REACTIVE par l'utilisateur le 2026-12-05 : zoo evolutif
 	-- (habitats, visiteurs, satisfaction, construction, calendrier) et zoo-bateau. Passer a true remet le zoo en pause.
 	Pause = { Zoo = false },
+	-- Tutoriel de premiere connexion (Guide, TutorialCourse, Services/Tutorial) : false = desactive (tests, mode demo).
+	Tutorial = { Enabled = true },
 	-- Mode test : tout le contenu est ouvert au chargement de la sauvegarde (TestUnlock). Mettre false pour revenir a la progression normale.
 	TestUnlockAll = false,
 

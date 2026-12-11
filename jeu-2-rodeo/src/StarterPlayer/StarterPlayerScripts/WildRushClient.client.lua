@@ -24,6 +24,23 @@ local Theme = require(WildRush:WaitForChild("Theme"))
 local EquipSkinRemote = Remotes:WaitForChild("EquipSkin")
 local QuestModel = require(script.Parent:WaitForChild("QuestModel"))
 
+-- Environnement (decor et eclairage par biome) : modules facultatifs, jamais bloquants pour le jeu.
+local EnvModules = {}
+for _, name in ipairs({ "SceneryClient", "BiomeLighting" }) do
+	local okEnv, module = pcall(function()
+		return require(script.Parent:WaitForChild(name, 10))
+	end)
+	if okEnv and module then
+		table.insert(EnvModules, module)
+		pcall(module.start, player)
+	end
+end
+local function setEnvironment(mode)
+	for _, module in ipairs(EnvModules) do
+		pcall(module.setMode, mode)
+	end
+end
+
 -- Habillage seul (palette et police) : aucune regle de jeu ne depend d'ici.
 local FONT = (function()
 	local ok, font = pcall(function()
@@ -1627,6 +1644,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		messageLabel.Text = "MISSION TERMINÉE ! OUVRE MISSIONS POUR RÉCLAMER"
 	elseif action == "Hub" then
 		hubMode = data.Enabled == true
+		if hubMode then
+			setEnvironment("hub")
+		end
 		hubCenter = data.Center
 		cameraSnap = true
 		setDefaultControls(hubMode)
@@ -1644,6 +1664,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			messageLabel.Text = "LE BATEAU : MARCHE, OUVRE LE ZOO OU JOUE"
 		end
 	elseif action == "RunStarted" then
+		setEnvironment("run")
 		cameraSnap = true
 		setDefaultControls(false)
 		if zooUI:IsOpen() then
