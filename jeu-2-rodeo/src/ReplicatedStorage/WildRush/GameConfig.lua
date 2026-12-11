@@ -21,7 +21,7 @@ local GameConfig = {
 	JumpDuration = 0.7,
 	JumpHeight = 7,
 	PlayerRadius = 2,
-	CoinRadius = 4,
+	CrateRadius = 4, -- rayon de contact d'une caisse d'argent (detection serveur, non bloquante)
 	SeatHeight = 2.6, -- R15 : centre de la racine a 3 studs des pieds ; les pieds reposent sur le dos de la monture
 
 	-- Vitesse : base de l'animal * (1 + croissance), plafonnee. SpeedAccel = lissage lors d'un changement de monture.
@@ -59,12 +59,9 @@ local GameConfig = {
 	AnimalClearance = 14,
 	RareWeightEasy = 1,
 	RareWeightHard = 3,
-	CoinChance = 0.4, -- un groupe de pieces au plus par intervalle entre rangees, une fois sur deux environ
-	CoinGroupMin = 3, -- pieces par groupe
-	CoinGroupMax = 5,
-	CoinSpacing = 4,
-	CoinY = 1.2, -- au ras du sol, pas flottantes
-	CoinEdgeMargin = 8,
+	CratesPerKm = 6, -- densite des caisses d'argent (D11) : une caisse au plus par intervalle entre rangees, chance proportionnelle a sa longueur ; = Economy.CONFIG.CratesPerKm
+	CrateY = 1.6, -- hauteur du centre de la caisse (posee au sol)
+	CrateEdgeMargin = 8,
 
 	-- Obstacles par zone : Mesh = forme provisoire ; Jumpable = franchissable par un saut ; Breakable = detruit par Breaks.
 	-- Iles de progression (Islands.Order) : Savane, Jungle, Montagnes glacees (Glacier), Terrains polaires (Polar), Antique

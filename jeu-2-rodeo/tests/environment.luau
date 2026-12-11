@@ -339,10 +339,10 @@ do
 				end
 			end
 		end
-		for _, c in ipairs(seg.Coins) do
-			stuffMax = math.max(stuffMax, math.abs(c.X) + GameConfig.CoinRadius)
+		for _, c in ipairs(seg.Crates) do
+			stuffMax = math.max(stuffMax, math.abs(c.X) + GameConfig.CrateRadius)
 			for _, it in ipairs(plan) do
-				if not Scenery.Kinds[it.Kind].Inside and hitsBox(it, c.X, c.Z, GameConfig.CoinRadius, GameConfig.CoinRadius) then
+				if not Scenery.Kinds[it.Kind].Inside and hitsBox(it, c.X, c.Z, GameConfig.CrateRadius, GameConfig.CrateRadius) then
 					clash += 1
 				end
 			end

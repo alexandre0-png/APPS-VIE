@@ -53,6 +53,21 @@ do
 	end
 	check("etapes numerotees dans l'ordre du cahier, identifiants et evenements uniques", ordered and nIds == 13 and nEvents == 13)
 end
+-- D11 : le tutoriel mentionne les caisses d'argent (plus de pieces au sol)
+do
+	local mentionsCrates = true
+	for _, device in ipairs({ "Pc", "Touch", "Pad" }) do
+		mentionsCrates = mentionsCrates and Guide.text(Guide.STEPS[9], device):find("caisses d'argent", 1, true) ~= nil
+	end
+	check("etape 9 (course) : cite les caisses d'argent sur tous les appareils", mentionsCrates)
+	check("etape 5 (se deplacer) : la fin cite les caisses d'argent non bloquantes", Guide.STEPS[5].Done:find("caisses d'argent", 1, true) ~= nil and Guide.STEPS[5].Done:find("sans t'arrêter", 1, true) ~= nil)
+	check("etape 3 (economie) : les pieces viennent aussi des caisses des courses", Guide.STEPS[3].Done:find("caisses d'argent", 1, true) ~= nil)
+	local noGroundCoins = true
+	for _, device in ipairs({ "Pc", "Touch", "Pad" }) do
+		noGroundCoins = noGroundCoins and Guide.text(Guide.STEPS[9], device):find("ramasse des pièces", 1, true) == nil
+	end
+	check("etape 9 : plus de « ramasse des pieces » (pieces au sol supprimees)", noGroundCoins)
+end
 do
 	local textOk = true
 	for _, step in ipairs(Guide.STEPS) do

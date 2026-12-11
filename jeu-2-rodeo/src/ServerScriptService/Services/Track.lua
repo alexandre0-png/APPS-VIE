@@ -95,18 +95,34 @@ local function newObstaclePart()
 	return part
 end
 
-local function newCoinPart()
-	local coin = Instance.new("Part")
-	coin.Name = "Coin"
-	coin.Shape = Enum.PartType.Cylinder
-	coin.Size = Vector3.new(0.4, 2, 2)
-	coin.Anchored = true
-	coin.CanCollide = false
-	coin.CanQuery = false
-	coin.CanTouch = false
-	coin.Material = Enum.Material.Neon
-	coin.Color = Color3.fromRGB(255, 210, 0)
-	return coin
+-- Caisse d'argent (D11) : boite de bois cerclee d'or, purement visuelle (aucune collision : CanCollide = false, la
+-- detection est faite par le serveur a la proximite). Retiree de la scene quand elle est ramassee.
+local function newCratePart()
+	local model = Instance.new("Model")
+	model.Name = "MoneyCrate"
+	local box = Instance.new("Part")
+	box.Name = "Box"
+	box.Size = Vector3.new(3.4, 2.8, 3.4)
+	box.Anchored = true
+	box.CanCollide = false
+	box.CanQuery = false
+	box.CanTouch = false
+	box.Material = Enum.Material.WoodPlanks
+	box.Color = Color3.fromRGB(150, 98, 52)
+	box.CFrame = CFrame.new(0, 0, 0)
+	box.Parent = model
+	local band = Instance.new("Part")
+	band.Name = "GoldBand"
+	band.Size = Vector3.new(3.7, 0.7, 3.7)
+	band.Anchored = true
+	band.CanCollide = false
+	band.CanQuery = false
+	band.CanTouch = false
+	band.Material = Enum.Material.Neon
+	band.Color = Color3.fromRGB(255, 210, 0)
+	band.CFrame = CFrame.new(0, 0.6, 0)
+	band.Parent = model
+	return model
 end
 
 local function newGroundPart()
@@ -149,7 +165,7 @@ local function hideSlot(slot)
 	for _, part in ipairs(slot.Obstacles) do
 		part.Parent = nil
 	end
-	for _, part in ipairs(slot.Coins) do
+	for _, part in ipairs(slot.Crates) do
 		part.Parent = nil
 	end
 	for _, model in pairs(slot.AnimalCache) do
@@ -256,14 +272,14 @@ local function populate(self, slot, seg)
 		o.Part = part
 	end
 
-	for i, c in ipairs(seg.Coins) do
+	for i, c in ipairs(seg.Crates) do
 		c.Taken = false
-		local part = slot.Coins[i]
+		local part = slot.Crates[i]
 		if not part then
-			part = newCoinPart()
-			slot.Coins[i] = part
+			part = newCratePart()
+			slot.Crates[i] = part
 		end
-		part.CFrame = CFrame.new(self.Origin + Vector3.new(c.X, c.Y, c.Z)) * CFrame.Angles(0, math.pi / 2, 0)
+		part:PivotTo(CFrame.new(self.Origin + Vector3.new(c.X, c.Y, c.Z)) * CFrame.Angles(0, (i % 5) * 0.3, 0))
 		part.Parent = slot.Folder
 		c.Part = part
 	end
@@ -279,7 +295,7 @@ local function newSlot(self)
 		Folder = Instance.new("Folder"),
 		Ground = newGroundPart(),
 		Obstacles = {},
-		Coins = {},
+		Crates = {},
 		AnimalCache = {},
 	}
 	slot.Folder.Name = "Segment"
@@ -470,7 +486,7 @@ function Track:ResetWildAnimal(a)
 	end
 end
 
-function Track:TakeCoin(c)
+function Track:TakeCrate(c)
 	c.Taken = true
 	if c.Part then
 		c.Part.Parent = nil

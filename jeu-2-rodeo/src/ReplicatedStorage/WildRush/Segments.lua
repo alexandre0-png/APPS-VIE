@@ -133,7 +133,7 @@ function Generator:Next()
 		EndZ = -(startDist + L),
 		Rows = {},
 		Obstacles = {},
-		Coins = {},
+		Crates = {},
 		Animals = {},
 	}
 
@@ -169,29 +169,24 @@ function Generator:Next()
 		d += spacing
 	end
 
-	-- Points du chemin (depart = fin du segment precedent) : base des pieces et des emplacements d'animaux
+	-- Points du chemin (depart = fin du segment precedent) : base des caisses d'argent et des emplacements d'animaux
 	local points = { { d = self.prevDist, x = self.prevX } }
 	for _, row in ipairs(seg.Rows) do
 		table.insert(points, { d = row.Dist, x = Segments.laneX(row.PathLane, cfg) })
 	end
 
-	-- Pieces : le long du chemin entre deux points, sur une marge des rangees
-	local coinEdge = cfg.CoinEdgeMargin
+	-- Caisses d'argent (D11) : une caisse au plus par intervalle entre deux rangees, posee sur le chemin ; seule source
+	-- d'argent de la course. Valeur calculee au contact (Economy.crateValue), pas a la generation.
+	local crateEdge = cfg.CrateEdgeMargin
 	for i = 1, #points - 1 do
 		local a, b = points[i], points[i + 1]
-		if rng:Chance(cfg.CoinChance) then
-			-- petit groupe de pieces au sol, place a un endroit du chemin (pas de ligne continue ni de pieces en l'air)
-			local from = math.max(a.d + coinEdge, 4)
-			local to = math.min(b.d - coinEdge, L - 4)
-			local count = rng:NextInteger(cfg.CoinGroupMin, cfg.CoinGroupMax)
-			local span = (count - 1) * cfg.CoinSpacing
-			if to - from >= span then
-				local dd = from + rng:NextNumber() * (to - from - span)
-				for _ = 1, count do
-					local t = (dd - a.d) / (b.d - a.d)
-					table.insert(seg.Coins, { X = lerp(a.x, b.x, t), Z = -(startDist + dd), Y = cfg.CoinY })
-					dd += cfg.CoinSpacing
-				end
+		if rng:Chance(math.min(1, cfg.CratesPerKm * (b.d - a.d) / 1000)) then
+			local from = math.max(a.d + crateEdge, 4)
+			local to = math.min(b.d - crateEdge, L - 4)
+			if to > from then
+				local dd = from + rng:NextNumber() * (to - from)
+				local t = (dd - a.d) / (b.d - a.d)
+				table.insert(seg.Crates, { X = lerp(a.x, b.x, t), Z = -(startDist + dd), Y = cfg.CrateY, Zone = zone })
 			end
 		end
 	end
@@ -288,10 +283,10 @@ function Segments.validateChain(chain, cfg): (boolean, string?)
 				end
 			end
 		end
-		for _, c in ipairs(seg.Coins) do
+		for _, c in ipairs(seg.Crates) do
 			for _, o in ipairs(seg.Obstacles) do
 				if math.abs(c.X - o.X) < o.W / 2 and math.abs(c.Z - o.Z) < o.D / 2 then
-					return false, "piece dans un obstacle"
+					return false, "caisse dans un obstacle"
 				end
 			end
 		end

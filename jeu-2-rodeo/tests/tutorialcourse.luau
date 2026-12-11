@@ -23,7 +23,7 @@ check("generateur : index qui avance, segments consecutifs", gen.Index == 6 and 
 check("piste : ~300 m en deux segments scriptes", Course.LENGTH == 300 and Course.LENGTH <= 2 * GameConfig.SegmentLength)
 local empty = true
 for i = 3, 6 do
-	empty = empty and #chain[i].Obstacles == 0 and #chain[i].Animals == 0 and #chain[i].Coins == 0
+	empty = empty and #chain[i].Obstacles == 0 and #chain[i].Animals == 0 and #chain[i].Crates == 0
 end
 check("au-dela de l'arrivee : terrain vide", empty)
 local noAnimal = true
@@ -59,10 +59,10 @@ for _, o in ipairs(second.Obstacles) do
 	check("seconde barriere dans son segment", o.Z <= second.StartZ and o.Z > second.EndZ)
 end
 check("seconde barriere : deux couloirs centraux libres, apres 200 m", freeLanes[3] and freeLanes[4] and not freeLanes[1] and not freeLanes[6] and Course.BARRIER2_DIST > 200 and Course.BARRIER2_DIST < Course.LENGTH)
--- pieces : dans leur segment, jamais dans un obstacle, la premiere invite a se decaler
+-- caisses d'argent : dans leur segment, jamais dans un obstacle, la premiere invite a se decaler
 local coinsOk, steerCoin = true, false
 for _, seg in ipairs(chain) do
-	for _, c in ipairs(seg.Coins) do
+	for _, c in ipairs(seg.Crates) do
 		coinsOk = coinsOk and c.Z <= seg.StartZ and c.Z > seg.EndZ
 		for _, o in ipairs(seg.Obstacles) do
 			if math.abs(c.X - o.X) < o.W / 2 and math.abs(c.Z - o.Z) < o.D / 2 then
@@ -74,8 +74,10 @@ for _, seg in ipairs(chain) do
 		end
 	end
 end
-check("pieces : dans le bon segment, hors des obstacles", coinsOk and #first.Coins > 0)
-check("pieces : un groupe invite a se decaler avant la barriere", steerCoin)
+check("caisses : dans le bon segment, hors des obstacles", coinsOk and #first.Crates > 0)
+check("caisses : une caisse invite a se decaler avant la barriere", steerCoin)
+local nCrates = #chain[1].Crates + #chain[2].Crates
+check("caisses : quelques-unes (4), toutes en Savane, aucune piece au sol", nCrates == 4 and chain[1].Coins == nil and chain[2].Coins == nil and chain[1].Crates[1].Zone == "Savanna")
 check("obstacles : entre l'indice de segment et la limite de piste", (function()
 	for _, seg in ipairs({ chain[1], chain[2] }) do
 		for _, o in ipairs(seg.Obstacles) do

@@ -7,11 +7,17 @@ local Economy = {}
 local CONFIG = {
 	MaxCoins = 1000000000000, -- aligne sur Profile.MAX_COINS (1e12)
 	MaxGems = 100000,
-	-- gains de course (lot 5, economie V2 section 5) : bonus de distance, captures par rarete, multiplicateur d'ile
-	CoinsPerMeter = 0.08, -- bonus de distance (x multiplicateur d'ile) ; remplace 0,2
-	-- Capture de base par rarete d'espece (x variante x multiplicateur d'ile ; x RepeatFactor si la variante est connue)
-	CaptureReward = { Common = 25, Uncommon = 40, Rare = 60, Epic = 100, Legendary = 200 },
-	RepeatFactor = 0.25, -- aligne sur GameConfig.RepeatRewardFactor
+	-- Gains de course (decision D11, lot 5B) : l'argent de course vient UNIQUEMENT des CAISSES D'ARGENT posees sur la piste.
+	-- Ni paiement au metre, ni paiement des captures (0 piece ; elles gardent XP, collection et progression), ni pieces au sol.
+	-- Valeur d'une caisse = CrateBase x multiplicateur d'ile x facteur de distance (croissant avec les metres de la course
+	-- en cours, borne). Calibrage (tools/economy_sim.py, tests/courses.luau) : CratesPerKm caisses posees par 1 000 m,
+	-- CrateCollectRate part ramassee en moyenne -> le revenu moyen par course reste celui du document (section 5.2).
+	CrateBase = 30, -- pieces d'une caisse en Savane au depart de la course (facteur de distance 1)
+	CratesPerKm = 6, -- densite nominale (la generation, GameConfig.CrateChance, vise cette valeur : verifie par les tests)
+	CrateCollectRate = 0.6, -- hypothese du calibrage : part des caisses posees que le joueur traverse
+	CrateMultShare = 0.1, -- part du revenu sur laquelle l'avantage d'habitat « Collecteur » (CrateMult) agit (ancienne part ramassee)
+	CrateDistanceMax = 2.5, -- facteur de distance maximal (borne haute)
+	CrateDistanceRamp = 1500, -- metres de course pour atteindre ce maximum (croissance lineaire de 1 a CrateDistanceMax)
 	-- Multiplicateur de gains par zone de course. Les ids courants (Savanna, Jungle, Desert, PurpleCanyon, Snow) suivent
 	-- la conversion par rang du document (Desert -> Glacier, PurpleCanyon -> Polar, Snow -> Antique) ; les ids cibles
 	-- (Glacier, Polar, Olympus, GreatWall) sont deja la pour l'etape « iles ». Zone inconnue = 1.
@@ -27,13 +33,11 @@ local CONFIG = {
 		GreatWall = 3.2,
 	},
 	-- Garde-fou serveur par course : MaxCoinsPerRunBase x multiplicateur d'ile (environ 1,8 fois le gain d'une course de
-	-- 5 000 m d'un joueur intermediaire, caisses et missions comprises). Il borne distance + captures listees (runReward)
-	-- et les pieces ramassees (cumul par course cote serveur) ; il ne sert qu'a stopper un abus.
+	-- 5 000 m d'un joueur intermediaire). Il borne le total des caisses encaissees pendant la course ; il ne sert qu'a
+	-- stopper un abus.
 	MaxCoinsPerRunBase = 2000,
 	-- Plafond des pieces BONUS d'habitat par course (PerkRuntime.newLedger) : inchange, independant de l'ile.
 	MaxCoinsPerRun = 500,
-	MaxDistancePerRun = 5000, -- metres pris en compte au maximum
-	MaxCapturesPerRun = 10,
 	-- prix : currency = "coins" | "gems"
 	Prices = {
 		habitat_1 = { currency = "coins", price = 500 },
@@ -88,84 +92,39 @@ function Economy.maxCoinsPerRun(zone: any): number
 	return math.floor(CONFIG.MaxCoinsPerRunBase * Economy.zoneMult(zone))
 end
 
--- Piece posee sur la piste : la fraction cumulee de pieces vaut coinMult (capacite de la monture) x multiplicateur d'ile.
-function Economy.pickupValue(coinMult: number, zone: any): number
-	return coinMult * Economy.zoneMult(zone)
-end
-
--- Capture : base de la rarete d'espece x variante x multiplicateur d'ile ; reduite si la variante est deja connue. Entier >= 0.
-function Economy.captureReward(speciesRarity: string, variantMult: number?, known: boolean, zone: any): number
-	local base = CONFIG.CaptureReward[speciesRarity] or 0
-	local v = variantMult
-	if type(v) ~= "number" or v ~= v or v < 0 then
-		v = 1
-	end
-	local value = base * v * Economy.zoneMult(zone)
-	if known then
-		value *= CONFIG.RepeatFactor
-	end
-	return math.floor(value)
-end
-
--- Gains de course, calculés côté serveur. captures = { "Common", "Rare", ... } (raretés d'espèce, valeur de base : les
--- variantes et la capture reelle sont payees a la capture). zone : id de zone (toute la course), OU liste de tronçons
--- { { Zone = id, Meters = m }, ... } dans l'ordre parcouru, OU nil (Savane). Le plafond de distance s'applique au total.
--- Valeurs invalides ignorées (jamais négatives). Aucune gemme.
--- Retour : coins (plafonné), gems, distanceCoins, captureCoins, cap, mult (zone finale).
-function Economy.runReward(distance: number, captures: { string }, zone: any?): any
+-- Facteur de distance d'une caisse : 1 au depart, croit lineairement jusqu'a CrateDistanceMax a CrateDistanceRamp metres de
+-- course, puis reste borne. Distance invalide (nil, NaN, negative) = 0 m.
+function Economy.crateFactor(distance: any): number
 	local d = 0
 	if type(distance) == "number" and distance == distance and distance > 0 then
-		d = math.min(distance, CONFIG.MaxDistancePerRun)
+		d = math.min(distance, CONFIG.CrateDistanceRamp)
 	end
-	local legs: { { Zone: any, Meters: number } } = {}
-	local lastZone: any = "Savanna"
-	if type(zone) == "table" then
-		local left = d
-		for _, leg in zone do
-			local m = type(leg) == "table" and leg.Meters
-			if type(m) == "number" and m == m and m > 0 and left > 0 then
-				local part = math.min(m, left)
-				left -= part
-				table.insert(legs, { Zone = leg.Zone, Meters = part })
-			end
-			if type(leg) == "table" and leg.Zone ~= nil then
-				lastZone = leg.Zone
-			end
-		end
-	else
-		lastZone = zone or "Savanna"
-		legs = { { Zone = lastZone, Meters = d } }
-	end
-	local capZone = lastZone
-	local distanceCoins = 0
-	for _, leg in legs do
-		distanceCoins += leg.Meters * CONFIG.CoinsPerMeter * Economy.zoneMult(leg.Zone)
-		if Economy.zoneMult(leg.Zone) > Economy.zoneMult(capZone) then
-			capZone = leg.Zone
-		end
-	end
-	distanceCoins = math.floor(distanceCoins)
-	local captureCoins = 0
-	if type(captures) == "table" then
-		local n = 0
-		for _, rarity in captures do
-			if n >= CONFIG.MaxCapturesPerRun then
-				break
-			end
-			captureCoins += math.floor((CONFIG.CaptureReward[rarity] or 0) * Economy.zoneMult(lastZone))
-			n += 1
-		end
-	end
-	local cap = Economy.maxCoinsPerRun(capZone)
-	return {
-		coins = math.min(distanceCoins + captureCoins, cap),
-		gems = 0,
-		distanceCoins = distanceCoins,
-		captureCoins = captureCoins,
-		cap = cap,
-		mult = Economy.zoneMult(lastZone),
-	}
+	return 1 + (CONFIG.CrateDistanceMax - 1) * d / CONFIG.CrateDistanceRamp
 end
+
+-- Valeur en pieces (entier >= 0) d'une caisse ramassee a `distance` metres de course dans la zone `zone`.
+-- mult (optionnel) : multiplicateur de la monture (Capacity.coinMultiplier), borne a [0, 10].
+function Economy.crateValue(distance: any, zone: any, mult: number?): number
+	local m = 1
+	if type(mult) == "number" and mult == mult then
+		m = math.clamp(mult, 0, 10)
+	end
+	return math.floor(CONFIG.CrateBase * Economy.zoneMult(zone) * Economy.crateFactor(distance) * m + 1e-6)
+end
+
+-- Encaissement d'une caisse sous le garde-fou de la course : `already` = pieces de caisses deja encaissees pendant cette
+-- course. Retourne (pieces creditees, garde-fou atteint). Jamais negatif.
+function Economy.crateGain(value: number, already: number, zone: any): (number, boolean)
+	local room = math.max(0, Economy.maxCoinsPerRun(zone) - math.max(0, already))
+	local gain = math.max(0, math.floor(value))
+	if gain > room then
+		return room, true
+	end
+	return gain, false
+end
+
+-- Les captures ne rapportent aucune piece (D11) : XP, collection et progression seulement.
+Economy.CAPTURE_COINS = 0
 
 function Economy.canAfford(wallet: Wallet, itemId: string): boolean
 	local item = CONFIG.Prices[itemId]

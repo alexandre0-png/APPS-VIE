@@ -168,8 +168,9 @@ function Rules.resolveObstacle(o, animal, roll: number?): string
 	return "crash"
 end
 
-function Rules.coinCollected(px: number, pz: number, c, cfg): boolean
-	return planarDistance(px, pz, c.X, c.Z) < cfg.CoinRadius
+-- Contact avec une caisse d'argent : simple proximite, jamais un obstacle (la course continue).
+function Rules.crateTouched(px: number, pz: number, c, cfg): boolean
+	return planarDistance(px, pz, c.X, c.Z) < cfg.CrateRadius
 end
 
 -- Fin de course : "Obstacle" (choc), "AnimalAngry" (colere pleine -> ejection) ou nil.
