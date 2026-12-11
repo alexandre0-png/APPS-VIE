@@ -1154,6 +1154,31 @@ local keyLeft, keyRight, touchLeft, touchRight = false, false, false, false
 
 -- COMMANDES
 
+-- Commandes Roblox par defaut (joystick et bouton de saut tactiles encombrants) : coupees PENDANT la course (nos gestes /
+-- touches les remplacent), remises sur le bateau pour marcher.
+local defaultControls = nil
+task.spawn(function()
+	local ok, controls = pcall(function()
+		local scripts = player:WaitForChild("PlayerScripts", 10)
+		local module = scripts and scripts:WaitForChild("PlayerModule", 10)
+		return module and require(module):GetControls()
+	end)
+	if ok then
+		defaultControls = controls
+	end
+end)
+local function setDefaultControls(enabled)
+	if defaultControls then
+		pcall(function()
+			if enabled then
+				defaultControls:Enable()
+			else
+				defaultControls:Disable()
+			end
+		end)
+	end
+end
+
 local function sendDirection()
 	local left = keyLeft or touchLeft
 	local right = keyRight or touchRight
@@ -1356,6 +1381,7 @@ end)
 -- CAMERA : poursuite derriere et au-dessus du cavalier
 
 local camera = workspace.CurrentCamera
+local cameraSnap = true -- recalage immediat de la camera aux transitions (bateau <-> course) : jamais de plongeon de 160 studs
 RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	camera = workspace.CurrentCamera
 	local character = player.Character
@@ -1374,7 +1400,8 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 		else
 			desired = CFrame.lookAt(root.Position + Vector3.new(0, 10, 18), hubCenter + Vector3.new(0, 2, 0))
 		end
-		camera.CFrame = camera.CFrame:Lerp(desired, math.clamp(dt * 8, 0, 1))
+		camera.CFrame = cameraSnap and desired or camera.CFrame:Lerp(desired, math.clamp(dt * 8, 0, 1))
+		cameraSnap = false
 		camera.FieldOfView = 70
 		return
 	end
@@ -1393,7 +1420,8 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 			targetFov = GameConfig.Discovery.ZoomFov
 		end
 	end
-	camera.CFrame = camera.CFrame:Lerp(desired, math.clamp(dt * 10, 0, 1))
+	camera.CFrame = cameraSnap and desired or camera.CFrame:Lerp(desired, math.clamp(dt * 10, 0, 1))
+	cameraSnap = false
 	if os.clock() < shakeUntil then
 		camera.CFrame = camera.CFrame * CFrame.new((math.random() - 0.5) * 1.2, (math.random() - 0.5) * 1.2, 0)
 	end
@@ -1581,6 +1609,8 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 	elseif action == "Hub" then
 		hubMode = data.Enabled == true
 		hubCenter = data.Center
+		cameraSnap = true
+		setDefaultControls(hubMode)
 		hubViewButton.Visible = hubMode
 		playButton.Visible = hubMode
 		playButton.Text = "JOUER"
@@ -1595,6 +1625,8 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			messageLabel.Text = "LE BATEAU : MARCHE, OUVRE LE ZOO OU JOUE"
 		end
 	elseif action == "RunStarted" then
+		cameraSnap = true
+		setDefaultControls(false)
 		if zooUI:IsOpen() then
 			zooUI:Close() -- pas de zoo ouvert pendant une course
 		end

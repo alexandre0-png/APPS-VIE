@@ -14,7 +14,7 @@ local GameConfig = {
 	JumpHeight = 7,
 	PlayerRadius = 2,
 	CoinRadius = 4,
-	SeatHeight = 1.5,
+	SeatHeight = 2.6, -- R15 : centre de la racine a 3 studs des pieds ; les pieds reposent sur le dos de la monture
 
 	-- Vitesse : base de l'animal * (1 + croissance), plafonnee. SpeedAccel = lissage lors d'un changement de monture.
 	SpeedGrowthPerStud = 0.0001,

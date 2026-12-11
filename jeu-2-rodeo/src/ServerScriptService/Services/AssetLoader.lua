@@ -20,6 +20,18 @@ function AssetLoader.template(id: number)
 	local ok, result = pcall(function()
 		local container = InsertService:LoadAsset(id)
 		local model = container:FindFirstChildWhichIsA("Model") or container:FindFirstChildWhichIsA("BasePart")
+		if model then
+			-- Les modeles importes ne sont PAS ancres par defaut : sans cela le bateau, le canon et les animaux tombent dans
+			-- le vide (et le joueur avec eux). Tout ce jeu les deplace par PivotTo : on les ancre une fois pour toutes.
+			if model:IsA("BasePart") then
+				model.Anchored = true
+			end
+			for _, d in ipairs(model:GetDescendants()) do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+				end
+			end
+		end
 		return model
 	end)
 	if ok and result then
