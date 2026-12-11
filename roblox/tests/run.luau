@@ -4687,6 +4687,21 @@ do
 			RT.step(2)
 			local rt = enterCastle(q)
 			local died = dieOnSpikes(q, rt)
+			if not died then
+				local n = 0
+				for i = #RT.fired, 1, -1 do
+					local f = RT.fired[i]
+					if f[1] == "Notify" and f[2] == q and n < 4 then
+						n = n + 1
+						print("DBGRELANCE", tostring(f[3]))
+					end
+				end
+				local hp = nil
+				for obj in pairs(RT.tags["HallArena"] or {}) do
+					hp = obj
+				end
+				print("DBGRELANCE hallarena", tostring(hp), tostring(rawget(rt, "__props").CFrame.Position))
+			end
 			check("Relance : après une défaite au château, l'offre est ouverte (attribut ReviveUntil)" .. (#RT.errors == 0 and "" or (" : " .. tostring(RT.errors[1]))), died)
 			local backAtStart = rt.CFrame.Position
 			local deathsOk = q:GetAttribute("Hp") == Config.GUARD.maxHp -- retour gratuit : pv rétablis
