@@ -49,8 +49,8 @@ end
 -- receipt = { PurchaseId = string, ProductId = number, PlayerId = number }. processed = ensemble des PurchaseId deja accordes.
 -- Renvoie { Decision = "Granted" | "NotProcessedYet", Grant = table|nil, Duplicate = bool, Key = string|nil }.
 -- data/now (optionnels) : profil et heure serveur pour les produits a achat unique ; un recu non eligible est
--- consomme sans recompense (Ineligible = true) pour ne pas boucler indefiniment cote Roblox (l'invite est deja refusee
--- en amont par Purchases.eligible : ce cas ne survient que sur une course entre deux invites).
+-- LIVRE quand meme (Ineligible = true, pour la journalisation) : l'argent a ete depense, jamais d'achat sans livraison.
+-- L'invite d'achat et l'offre affichee sont deja filtrees en amont par Purchases.eligible.
 function Purchases.decide(receipt, processed, data, now)
 	if type(receipt) ~= "table" or type(receipt.PurchaseId) ~= "string" or receipt.PurchaseId == "" then
 		return { Decision = "NotProcessedYet", Grant = nil, Duplicate = false }
@@ -65,7 +65,16 @@ function Purchases.decide(receipt, processed, data, now)
 	if product.OncePerPlayer and data ~= nil then
 		local ok = Purchases.eligible(product, data, now)
 		if not ok then
-			return { Decision = "Granted", Grant = nil, Duplicate = false, Key = product.Key, Ineligible = true }
+			-- Le joueur A PAYE (course entre deux invites, double clic, invite forgee) : on livre quand meme le contenu.
+			-- L'eligibilite ne decide que de l'AFFICHAGE de l'offre et de l'invite ; jamais de garder l'argent sans livrer.
+			return {
+				Decision = "Granted",
+				Grant = product.Grant,
+				Duplicate = false,
+				Key = product.Key,
+				Once = true,
+				Ineligible = true,
+			}
 		end
 	end
 	return {

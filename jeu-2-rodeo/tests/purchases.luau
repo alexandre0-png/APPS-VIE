@@ -149,12 +149,12 @@ do
 	local d3 = mk({ MuleUntil = T0 })
 	Purchases.process({ PurchaseId = "m-10", ProductId = 990101, PlayerId = 7 }, dp(d3, true, T0 + 10 * DAY))
 	check("mule expiree : repart de maintenant", d3.MuleUntil == T0 + 10 * DAY + 36500 * DAY)
-	-- achat unique : deuxieme recu du pack = consomme sans recompense
+	-- achat unique : un deuxieme recu (course entre deux invites, double clic) est LIVRE quand meme : jamais d'achat sans livraison
 	local d4 = mk()
 	Purchases.process({ PurchaseId = "p-2", ProductId = 990102, PlayerId = 7 }, dp(d4, true, T0 + DAY))
 	local coins4, until4 = d4.Coins, d4.MuleUntil
 	local r4 = Purchases.process({ PurchaseId = "p-3", ProductId = 990102, PlayerId = 7 }, dp(d4, true, T0 + DAY))
-	check("pack : second achat consomme sans recompense (achat unique)", r4 == "PurchaseGranted" and d4.Coins == coins4 and d4.MuleUntil == until4 and #d4.Receipts == 2)
+	check("pack : second achat paye = livre quand meme (jamais d'argent garde sans livraison)", r4 == "PurchaseGranted" and d4.Coins > coins4 and d4.MuleUntil ~= nil and d4.MuleUntil > until4 and #d4.Receipts == 2)
 	check("pack : eligibilite refusee apres achat", select(2, Purchases.eligible(pack, d4, T0 + DAY)) == "deja_achete")
 	-- fenetre « nouveau joueur » : 7 jours + 1 h de tolerance
 	check("pack : eligible le jour 6", Purchases.eligible(pack, mk(), T0 + 6 * DAY) == true)
@@ -163,7 +163,7 @@ do
 	check("pack : refuse si premiere connexion inconnue", Purchases.eligible(pack, mk({ FirstSeen = 0 }), T0) == false)
 	local d5 = mk()
 	local r5 = Purchases.process({ PurchaseId = "p-4", ProductId = 990102, PlayerId = 7 }, dp(d5, true, T0 + 9 * DAY))
-	check("pack : recu apres la fenetre = consomme sans recompense", r5 == "PurchaseGranted" and d5.Coins == 0 and d5.MuleUntil == nil and #d5.Receipts == 1)
+	check("pack : recu apres la fenetre = livre quand meme (l'invite etait seule filtree)", r5 == "PurchaseGranted" and d5.Coins > 0 and d5.MuleUntil ~= nil and #d5.Receipts == 1)
 	-- rollback : sauvegarde en echec = MuleUntil, pieces, drapeau et recu restaures EXACTEMENT
 	local d6 = mk({ MuleUntil = T0 + 3 * DAY, Coins = 50 })
 	local r6 = Purchases.process({ PurchaseId = "p-5", ProductId = 990102, PlayerId = 7 }, dp(d6, false, T0 + DAY))
