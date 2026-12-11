@@ -2042,10 +2042,7 @@ do
 					and lastZoo().gained == nil
 					and lastZoo().amount == nil
 			)
-			check(
-				"zoo ui : billet +1 envoie un prix entier valide",
-				click("+1") and lastZoo().action == "setTicket" and lastZoo().price == zview.Ticket + 1
-			)
+			check("zoo ui : plus de reglage du billet (sans effet sur le revenu)", find("Prix du billet") == nil)
 			-- habitats
 			zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_habitats").Activated:Fire()
 			advance(0.1)
@@ -2522,6 +2519,22 @@ do
 		)
 		check("zoo : billet et inventaire repris", v.Ticket == 7 and v.Inventory.lamp == 2)
 		check("zoo : menu complet", v.Menu.Series7 ~= nil and #v.Menu.Series30 == 30 and v.Menu.Satisfaction ~= nil)
+	end
+
+	-- D9 : un nouveau joueur n'a que l'habitat du Buffle ; un joueur existant garde ses 4 habitats d'origine
+	do
+		local newbie = join(9975, "Nova")
+		advance(2)
+		fire(Remotes.ZooAction, newbie, { action = "view" })
+		advance(0.3)
+		local nv = zview(newbie)
+		local count = 0
+		for _ in pairs(nv and nv.Habitats or {}) do
+			count += 1
+		end
+		check("D9 : nouveau joueur = un seul habitat (Buffle)", nv ~= nil and count == 1 and nv.Habitats.Buffalo ~= nil)
+		check("D9 : joueur existant garde Zebre, Elephant, Girafe", v ~= nil and v.Habitats.Zebra ~= nil and v.Habitats.Elephant ~= nil and v.Habitats.Giraffe ~= nil)
+		leave(newbie)
 	end
 
 	-- amelioration : prix serveur ; champs client ignores

@@ -88,3 +88,8 @@ Source : `Jeu-2-Rodeo-ECONOMIE-PROGRESSION-V2.md` §7, §4.1 et décisions valid
 - **Visiteurs** : affichage et statistiques seulement (1 par tranche de 60 pièces/h, 40 au plus). Billet et boutiques n'influencent plus le montant ; les dépenses sont à 0. Le levier de rentabilité passe par niveaux, animaux, variantes, services, décor.
 - **Choix pris sans validation** : valeurs de `BASE_H`, `LEVEL_MULT`, multiplicateurs d'île, paliers de services et plafonds de variantes/décor (le document V2 fixe les coûts, pas toutes les courbes) ; à rééquilibrer dans `ZooIncome.lua` seul.
 - **Reste** : D9 (un seul habitat au départ), interface (billet, dépenses, personnel encore affichés), équilibrage face aux courses.
+
+## D9 et interface (branche claude/jeu2-zoo-eco)
+
+- **D9** : `Hub.StarterSpecies = { "Buffalo" }`. `Hub.starterSpeciesFor(data, hasZooSave)` renvoie les 4 habitats d'origine (`Hub.LegacyStarterSpecies`) pour un joueur existant (zoo déjà écrit, ancien zoo du profil, explorations, captures ou pièces gagnées) et le Buffle seul pour un joueur qui n'a jamais joué. Appliqué dans `ZooService.attach` et `Progress.attach`.
+- **Interface** : le réglage du prix du billet, « Dépenses du jour » et « Bénéfice du jour » sont retirés du menu Zoo (sans effet sur le revenu, formule V2) ; les cumuls 7 et 30 jours affichent les revenus. L'action serveur `setTicket` reste acceptée (compatibilité). Aucun « personnel » n'existait dans l'interface.

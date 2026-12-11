@@ -74,8 +74,8 @@ function Progress.attach(player)
 	for _, name in ipairs(data.Discovered) do
 		Zoo.unlock(zoo, name, t) -- une espece decouverte a toujours son habitat
 	end
-	for _, name in ipairs(Hub.StarterSpecies) do
-		Zoo.unlock(zoo, name, t) -- les 4 animaux de base sont presents des le depart
+	for _, name in ipairs(Hub.starterSpeciesFor(data, false)) do
+		Zoo.unlock(zoo, name, t) -- D9 : Buffle seul pour un nouveau joueur ; les anciens gardent les 4 animaux de base
 	end
 	-- Premiere connexion connue (Pack Premier Rodeo) : ecrite une fois, cote serveur. Un profil qui a deja joue sans
 	-- horodatage (anterieur a ce champ) est date au-dela de la fenetre « nouveau joueur » : il n'a pas droit au pack.

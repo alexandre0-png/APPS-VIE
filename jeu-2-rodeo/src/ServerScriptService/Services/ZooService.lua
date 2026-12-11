@@ -245,7 +245,7 @@ function ZooService.attach(player)
 		for _, name in ipairs(data.Discovered) do
 			Habitats.unlock(state, name) -- une espece decouverte a toujours son habitat (inconnues ignorees)
 		end
-		for _, name in ipairs(Hub.StarterSpecies) do
+		for _, name in ipairs(Hub.starterSpeciesFor(data, result.status == "ok")) do
 			Habitats.unlock(state, name)
 		end
 		Layout.ensureDefault(state)

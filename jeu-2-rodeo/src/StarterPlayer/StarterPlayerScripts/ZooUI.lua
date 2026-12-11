@@ -461,23 +461,6 @@ function ZooUI:RenderMenu()
 			or {}
 	)
 	order += 1
-	self:Row(order, string.format("Prix du billet : %d pièces", m.Ticket), {
-		{
-			text = "-1",
-			enabled = m.Ticket > 0,
-			onClick = function()
-				self:Send({ action = "setTicket", price = (self.view and self.view.Ticket or m.Ticket) - 1 })
-			end,
-		},
-		{
-			text = "+1",
-			enabled = m.Ticket < 50,
-			onClick = function()
-				self:Send({ action = "setTicket", price = (self.view and self.view.Ticket or m.Ticket) + 1 })
-			end,
-		},
-	})
-	order += 1
 	self:Row(order, string.format("Nettoyer le zoo (%s pièces)", Model.number(m.CleanCost)), {
 		{
 			text = "NETTOYER",
