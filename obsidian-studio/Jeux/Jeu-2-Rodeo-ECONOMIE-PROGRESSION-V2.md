@@ -751,3 +751,15 @@ Les lots 1, 2 et 5 peuvent partir en parallèle. Après chaque lot : tests Lune 
 8. **D8 Tables** : Savane V2 et Jungle V6 conservées, sauf 3 points (« 10 espèces » au lieu de 12 en Savane ; 8 espèces au lieu de 10 dans une même course en Jungle ; Épiques et Légendaires jamais obligatoires) ; mini-boss des niveaux 3 et 4 facultatifs ; objectifs de zoo légers (moins de 2 courses chacun). *Recommandé : oui.*
 9. **D9 Départ** : un seul habitat au départ (Buffle, la monture de départ) au lieu de 4. *Recommandé : oui (nouveaux joueurs seulement).*
 10. **D10 Hors ligne** : 50 % du rythme en ligne, plafond de 4 h, porté à 5 h puis 6 h par le coffre du zoo en pièces (jamais en Robux). *Recommandé : oui.*
+
+---
+
+## DÉCISIONS VALIDÉES PAR L'UTILISATEUR (2026-12-11) — elles PRIMENT sur les recommandations ci-dessus
+1. **D1 Îles** : l'utilisateur laisse le choix ; mapping retenu : Savane, Jungle, Montagne = Glacier, Neige = Polar, Antique = Olympe + Grande Muraille. Désert, Canyon violet, Montagnes enneigées en sommeil.
+2. **D2 Revenu du zoo** : PLUS LE JOUEUR A D'ANIMAUX, PLUS LE ZOO RAPPORTE (somme sur les animaux installés ; chaque animal compte). Le revenu vient des VISITES : formule serveur déterministe qui modélise les visites (nombre d'animaux, rareté, niveau d'habitat, île, variantes, services), versée dans la caisse du zoo pendant que le joueur est connecté.
+3. **D3 Plafond d'habitat** : PAS de plafond par île. Les habitats suivent les captures de référence : 9 niveaux (Lv 1 à Lv 9), le niveau 9 reste atteignable. Les coûts doivent rester élevés (les pièces deviennent faciles à obtenir avec le temps : les coûts élevés sont le frein, pas un plafond de niveau).
+4. **D4 Revive** : REVIVE EN ROBUX CONSERVÉ à **45 R$** (3 par course maximum) ; EN PLUS, une seconde chance en PIÈCES, UNE seule par course, à un coût très ÉLEVÉ (« c'est beaucoup de pièces pour une seule revive » ; les pièces deviennent faciles à obtenir) : proposition 1 000 / 3 000 / 8 000 / 20 000 / 50 000 pièces selon l'île (Savane, Jungle, Montagne, Neige, Antique), à recalibrer avec la simulation ; la seconde chance en pièces compte dans la limite de 3 revives par course.
+5. **D5 Monnaies** : adopté (gemmes converties à 1 gemme = 100 pièces, XP devenue points de saison cosmétiques) — non contesté.
+6. **D6 Packs** : adopté (Pack Premier Rodéo à 10 000 pièces ; Mule recentrée) — non contesté.
+7. **D7 Découvrir ≠ capturer** : adopté. **D8 Tables** : adopté. **D9 Un habitat au départ (Buffle), nouveaux joueurs seulement** : adopté.
+8. **D10 HORS LIGNE : AUCUN GAIN.** Le zoo ne rapporte RIEN hors connexion. Seules les visites (joueur connecté) rapportent, plus les caisses gagnées en course et les aptitudes des animaux. Plus de plafond de 4 h, plus de coffre du zoo à pièces pour l'étendre, plus de notification de retour avec gains ; `lastTick` est simplement remis à l'heure de connexion. (Ceci remplace la section §8 et le plafond de 4 h du cahier de progression du 2026-12-05.)
