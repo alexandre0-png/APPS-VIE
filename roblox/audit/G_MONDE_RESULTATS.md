@@ -18,3 +18,9 @@ Branche `claude/jeu1-monde` (depuis d691d33). **Rien n'a été joué dans Roblox
 - Les prix des modules n'ont fait l'objet d'aucune simulation d'économie.
 - Rendu des postes, des faisceaux, de la clôture, des piliers et de l'arche agrandie jamais vu ; le recul de la clôture (vitesse imposée au personnage) et la reconduite par le garde (téléportation) ne sont testés que dans le runtime factice, sans physique.
 - L'amitié (`IsFriendsWith`) est un appel réseau mis en cache 5 min ; un échec est traité comme « ami » (aucun effet).
+
+## Addendum : suppression de tous les tapis, carrousel, minimap (même jour)
+- `Config.BELT.enabled = false` : plus de tapis central, privé, doré ; piste d'entraînement remplacée par un terrain immobile ; famille de décor `conveyor_belt` désactivée. Carrousel d'œufs (`Config.CAROUSEL`, `Builder.carousel`, rotation côté client) : offres fixes par rareté, achat via `actions.buyEgg` (distance au centre + rareté seulement). Boutique jusqu'au rang 10 en pièces. Œuf de bienvenue donné (`data.wg`). Tapis doré / Tapis privé : `retired` (44 achats en vente). `Config.MINIMAP.enabled = false`.
+- Tests : les suites qui couvrent l'ancien code des tapis forcent `BELT.enabled = true` ; `tests/securite.luau` couvre le mode sans tapis (52 assertions).
+- Découvert : `build_place.py` ne listait pas Heist, GuardAI, ZoneIntro, CastleHall (corrigé) ; test d'arène périmé (`rewards.coins` -> `rewards.pick`) ; test « Relance » adapté au salon du Château.
+- **Non résolu** : « Alarme du nid (e2e) » (échec antérieur à cette mission, base d691d33 comprise).
