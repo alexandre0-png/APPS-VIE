@@ -1,12 +1,12 @@
 -- ModuleScript : ReplicatedStorage/Shared/HouseDecorData   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
--- Données PURES du décor intérieur des maisons (aucun service Roblox, aucun require). Les 24 modèles Blender des lots 18 (petits objets)
+-- Données PURES du décor intérieur des maisons (aucun service Roblox, aucun require). Les 23 modèles Blender (le tapis rond a été supprimé : décision utilisateur) des lots 18 (petits objets)
 -- et 19 (gros meubles) sont répartis sur les 8 niveaux de Config.BASE_LEVELS2 : le niveau N AJOUTE du décor, il n'en retire jamais.
 --
 -- Conventions (repère de la maison, studs) :
 --   pos  = centre du BAS de l'objet : x (droite), y (hauteur au-dessus du sol, 0 = sol ou plan de travail), z (avant) ; origine = centre de la maison au sol.
 --   size = taille cible {x, y, z} ; y = hauteur. Pour un Cylinder, size = {diamètre, hauteur, diamètre}.
 --   rot  = rotation autour de l'axe Y, en degrés (0 à 359).
---   flat = objet posé à plat (tapis) : exclu du contrôle de chevauchement.
+--   flat = objet posé à plat : exclu du contrôle de chevauchement (aucun tapis : supprimés).
 --   parts = BUDGET réservé à l'objet une fois le modèle chargé (estimation, à mesurer dans Studio). Somme par maison <= PARTS_BUDGET.
 --   fallback = repli procédural : UNE Part (forme simple), couleur et matière. Utilisé si LoadAsset échoue ou si les modèles sont désactivés.
 -- Limite de position : |x| et |z| restent dans REACH (plus petite maison : 52 studs, marge de 8 studs pour les murs).
@@ -23,7 +23,6 @@ HouseDecorData.LEVELS = {
 	-- 1 : Enclos de bois
 	{
 		{ id = "plant_pot_a", name = "Pot de plante A", assetId = 86148706778494, size = { 2.2, 2.4, 2.2 }, pos = { -16, 0, 2 }, rot = 0, parts = 4, fallback = { shape = "Cylinder", color = { 178, 96, 60 }, material = "SmoothPlastic" } },
-		{ id = "rug_round", name = "Tapis rond", assetId = 90438557881098, size = { 8, 0.2, 8 }, pos = { 0, 0, 0 }, rot = 0, flat = true, parts = 4, fallback = { shape = "Cylinder", color = { 170, 60, 70 }, material = "Fabric" } },
 		{ id = "stool_side", name = "Tabouret", assetId = 134719337565962, size = { 2.2, 2.5, 2.2 }, pos = { 4, 0, 4 }, rot = 0, parts = 4, fallback = { shape = "Cylinder", color = { 140, 95, 60 }, material = "Wood" } },
 	},
 	-- 2 : Chalet du Couvoir

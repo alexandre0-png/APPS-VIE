@@ -29,8 +29,10 @@ local L10 = {
 	Odds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Odds")),
 	HatchPlan = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HatchPlan")),
 	HatchFx = require(script.Parent:WaitForChild("HatchFx")),
+	HatchFloor = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HatchFloor")), -- éclosion 3D : plancher d'animation par joueur (state.hf)
 	seenTier = {}, -- raretés déjà vues dans cette session (écran non passable seulement la toute première fois, r >= 8)
 	UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle")), -- graphismes 6 : style commun des panneaux (rayons, ombres, polices, palette contrastée)
+	IconKeys = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("IconKeys")), -- thème icônes : clé PNG d'une espèce, d'un œuf, d'un PNJ
 }
 -- « 1 sur N » figé par le serveur, ou « — » (pet éclos avant le lot 10, jamais recalculé).
 function L10.oddsText(o)
@@ -91,6 +93,10 @@ L15.season, L15.recap, L15.shopOffer = nil, nil, nil
 L15.EggChoice = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggChoice"))
 L15.BattleData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Battle"))
 L15.ShopView = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ShopView")) -- lot 18 : affichage pur de la boutique (testé)
+-- Agenda (événements et récompenses à venir) : règles pures, heure du SERVEUR (workspace:GetServerTimeNow), tout rangé dans L15 (limite de 200 variables locales).
+L15.Agenda = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Agenda"))
+L15.Rewards = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Rewards"))
+L15.SeasonData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SeasonData"))
 local fmt = Config.fmt
 
 local COL = L10.UiStyle.palette(Color3) -- graphismes 6 : palette commune (ReplicatedStorage/UiStyle, contraste texte / fond >= 4,5:1 vérifié par test)
@@ -310,7 +316,7 @@ make("UIListLayout", { Padding = UDim.new(0, 4), HorizontalAlignment = Enum.Hori
 local hint = text(hudRoot, { Size = UDim2.fromOffset(260, 44), TextSize = 14, TextColor3 = COL.dark, BackgroundColor3 = COL.yellow, BackgroundTransparency = 0, TextWrapped = true, Text = "", Visible = false })
 corner(hint, 12)
 
-local function toast(msg)
+local function toast(msg, iconKey)
 	for _, c in ipairs(toasts:GetChildren()) do
 		if c:IsA("TextLabel") and #toasts:GetChildren() > 3 then
 			c:Destroy()
@@ -325,10 +331,14 @@ local function toast(msg)
 	elseif msg:find("^🎯") or msg:find("^🎁") or msg:find("^🌅") or msg:find("^⭐") then
 		accent = COL.green
 	end
+	local iconUrl = iconKey and L10.iconUrl(iconKey) or nil -- thème icônes : PNG de la créature citée (le message n'a pas d'emoji dans ce cas)
 	local t = text(toasts, { Size = UDim2.new(1, 0, 0, 30), TextSize = 14, Text = msg, BackgroundColor3 = COL.pill, BackgroundTransparency = 0.08, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y })
 	corner(t, 10)
 	make("UIStroke", { Color = accent, Thickness = 1.5 }, t)
-	make("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, t)
+	make("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, iconUrl and 40 or 8), PaddingRight = UDim.new(0, 8) }, t)
+	if iconUrl then
+		make("ImageLabel", { Name = "ToastIcon", BackgroundTransparency = 1, Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(4, 4), Image = iconUrl, ScaleType = Enum.ScaleType.Fit }, t)
+	end
 	local sc = make("UIScale", { Scale = 0.6 }, t)
 	TweenService:Create(sc, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	Debris:AddItem(t, 3.2)
@@ -492,15 +502,26 @@ do
 	end
 end
 
-local function revealCard(info, viaFx)
+-- quiet (éclosion 3D) : la scène 3D montre déjà le pet, sa carte et ses effets ; seuls les effets hors écran restent (offre « rare », jeton de la carte).
+local function revealCard(info, viaFx, quiet)
 	local def = Config.PETS[info.p]
 	if Config.tierAtLeast(def.tier, "announce") and tryOfferLater then
 		tryOfferLater("rare")
 	end
+	if quiet then
+		popToken += 1
+		pop.Visible = false
+		return
+	end
 	local tier = Config.TIERS[def.tier]
 	popToken += 1
 	local token = popToken
-	popEmoji.Text = def.emoji
+	-- thème icônes : l'animal s'affiche en PNG ; sans PNG, rien (jamais d'emoji à l'apparition)
+	local popUrl = L10.iconUrl(L10.IconKeys.species(Config.BESTIARY, info.p))
+	popEmoji.Text = ""
+	local popImg = popEmoji:FindFirstChild("PopIcon") or make("ImageLabel", { Name = "PopIcon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(104, 104) }, popEmoji)
+	popImg.Image = popUrl or ""
+	popImg.Visible = popUrl ~= nil
 	popEmoji.Rotation = -14
 	TweenService:Create(popEmoji, TweenInfo.new(0.5, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
 	popRarity.Text = Config.tierAtLeast(def.tier, "announce") and ("★ " .. string.upper(tier.name) .. " ★") or string.upper(tier.name)
@@ -529,7 +550,7 @@ local function revealCard(info, viaFx)
 	if Config.REVEAL.Enabled and not viaFx then -- lot 10 : remplacé par HatchFx quand l'écran d'éclosion a tourné
 		RevealFx.play(gui, st, UDim2.new(0.5, 0, 0.3, -35))
 	end
-	local big = Config.tierAtLeast(def.tier, "announce") or info.m > 1 or info.s >= 4
+	local big = Config.tierAtLeast(def.tier, "announce") or info.m > 1 or (Config.sizeRank(info.s) or 0) >= 4
 	if st.flash > 0 then
 		flash.BackgroundColor3 = Config.MUTS[info.m].color or st.color
 		flash.BackgroundTransparency = 1 - 0.7 * st.flash
@@ -592,6 +613,9 @@ function L10.hatch(info, def)
 	if not (Config.HATCH_FX.Enabled and Config.REVEAL.Enabled) then
 		return false
 	end
+	if L10.quick(def.tier) then -- sous le plancher d'animation : révélation rapide (carte seule)
+		return false
+	end
 	local r = def.tier
 	local o = (type(info.o) == "number" and info.o == info.o and info.o >= 1) and info.o or nil
 	local reduced = Config.REVEAL.forceReduced or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled) -- mobile : particules / 2
@@ -613,6 +637,9 @@ function L10.hatch(info, def)
 	end
 	local tier = Config.TIERS[r]
 	local st = { revealed = false }
+	if L10.hatch3d(info, def, r, o) then -- éclosion 3D (file, passage) ; refus ou erreur : écran 2D ci-dessous
+		return true
+	end
 	if L10.active then -- jamais deux écrans empilés (éclosion instantanée de toute la base) : le précédent se termine (sa carte est révélée)
 		pcall(L10.active.stop)
 		L10.active = nil
@@ -631,6 +658,86 @@ function L10.hatch(info, def)
 		end,
 	})
 	return true
+end
+-- Plancher d'animation (décision utilisateur, Shared/HatchFloor) : vrai si cette rareté passe en révélation rapide (sous le plancher du joueur, 3D active).
+function L10.quick(r)
+	return Config.HATCH_3D ~= nil and Config.HATCH_3D.Enabled == true and not L10.h3dOff and not L10.HatchFloor.full(state and state.hf, r)
+end
+-- Éclosion 3D (Hatch3D + Hatch3DPlan + PetAnim) : contrôleur créé au premier usage (require sous pcall : une erreur ne casse jamais ce script).
+-- Retourne vrai si l'éclosion a été confiée à la scène 3D. Ses sons reprennent ceux de l'écran 2D (egg_shake, hatch_rN, jackpot dès r8 ou tirage secret).
+function L10.hatch3d(info, def, r, o)
+	if not (Config.HATCH_3D and Config.HATCH_3D.Enabled) or L10.h3dOff then
+		return false
+	end
+	if not L10.h3d then
+		local ok, res = pcall(function()
+			local Shared = ReplicatedStorage:WaitForChild("Shared")
+			local AssetsMod = require(Shared:WaitForChild("Assets"))
+			return require(script.Parent:WaitForChild("Hatch3D")).new({
+				Plan = require(Shared:WaitForChild("Hatch3DPlan")),
+				PetAnim = require(Shared:WaitForChild("PetAnim")),
+				playerGui = player:WaitForChild("PlayerGui"),
+				RS = ReplicatedStorage,
+				RunService = RunService,
+				UserInputService = UserInputService,
+				TweenService = TweenService,
+				reduced = Config.REVEAL.forceReduced or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled),
+				orient = function(idx)
+					return AssetsMod.petOrientation(Config.petOrient, idx)
+				end,
+				sound = function(event, item)
+					if event == "shake" then
+						playSound("egg_shake")
+					elseif event == "reveal" then
+						playSound(Config.hatchSoundR(item.r))
+						if item.jackpot then
+							playSound("jackpot_rare")
+						end
+					end
+				end,
+				fallback = function(item) -- 3D coupée en cours de file : l'ancienne révélation reprend chaque éclosion restante
+					L10.h3dOff = true
+					revealCard(item.info, false)
+				end,
+			})
+		end)
+		if not ok then
+			warn("[Hatch3D] indisponible, écran 2D : " .. tostring(res))
+			L10.h3dOff = true
+			return false
+		end
+		L10.h3d = res
+	end
+	local tier = Config.TIERS[r]
+	local announce = Config.tierAtLeast(r, "announce")
+	local oneIn = type(info.oneIn) == "number" and info.oneIn > 0 and info.oneIn or nil
+	local rarity = announce and ("★ " .. string.upper(tier.name) .. " ★") or string.upper(tier.name)
+	if info.upgraded == true and Config.TIERS[info.egg] then
+		rarity = "⬆ " .. Config.TIERS[info.egg].name .. " → " .. tier.name
+	end
+	local odds = (o and L10.oddsText(o)) or (oneIn and Config.fmtOdds(oneIn)) or ""
+	local size = Config.SIZES[info.s]
+	return L10.h3d.enqueue({
+		info = info,
+		r = r,
+		petIdx = info.p,
+		name = Config.petName(info.p, info.s, info.m),
+		rarityText = rarity,
+		color = tier.color,
+		color2 = tier.color2,
+		sub = "+" .. fmt(info.inc or 0) .. "/s" .. (odds ~= "" and ("  ·  " .. odds) or ""),
+		emoji = def.emoji,
+		sizeScale = size and size.scale or 1,
+		jackpot = r >= 8 or (oneIn ~= nil and oneIn >= 1000000),
+		onReveal = function()
+			revealCard(info, true, true)
+		end,
+		onSeen = function() -- scène vue jusqu'à la carte sans « Passer » : le serveur vérifie puis monte le plancher si c'était sa rareté
+			if type(info.hid) == "number" and L10.HatchFloor.eligible(state and state.hf, r) then
+				RAction:FireServer("hatchSeen", info.hid)
+			end
+		end,
+	}) == true
 end
 local function revealPop(info)
 	local def = Config.PETS[info.p]
@@ -724,7 +831,13 @@ local function addRow(o)
 	local f = make("Frame", { Size = UDim2.new(1, -8, 0, 64), BackgroundColor3 = COL.panel }, scroll)
 	corner(f, L10.UiStyle.RADIUS.card)
 	L10.shadow(f, "card")
-	local ic = text(f, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 0.7, BackgroundColor3 = Color3.new(0, 0, 0), Text = o.icon or "", TextSize = 28 })
+	-- thème icônes : PNG uploadée si le serveur l'a publiée (o.iconKey), sinon l'emoji de repli o.icon
+	local iconUrl = o.iconKey and L10.iconUrl(o.iconKey) or nil
+	-- une créature sans PNG n'affiche rien (pas d'emoji) ; les autres lignes gardent leur emoji de repli
+	local ic = text(f, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 0.7, BackgroundColor3 = Color3.new(0, 0, 0), Text = (iconUrl or o.iconKey) and "" or (o.icon or ""), TextSize = 28 })
+	if iconUrl then
+		make("ImageLabel", { Name = "RowIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(0.9, 0.9), Position = UDim2.fromScale(0.05, 0.05), Image = iconUrl, ScaleType = Enum.ScaleType.Fit }, ic)
+	end
 	corner(ic, L10.UiStyle.RADIUS.icon)
 	if o.iconColor then
 		make("UIStroke", { Color = o.iconColor, Thickness = 2 }, ic)
@@ -777,7 +890,7 @@ local tabsDef = {
 	shop = { { "eggs", "🥚 Œufs" }, { "up", "⬆️ Améliorations" }, { "robux", "💎 Boutique" }, { "pass", "🏅 Passe de combat" } }, -- lot 16 : boutique R$ (8 catégories) et vrai passe de combat
 	dex = { { "eggs", "🥚 Œufs" }, { "pets", "🐾 Pets" }, { "boosts", "⚡ Boosts" }, { "titles", "🏷 Titres" }, { "col", "📖 Index" }, { "ach", "🏅 Succès" } },
 	quests = { { "story", "📜 Histoire" }, { "puzzle", "🔮 Énigme" }, { "daily", "🎯 Quotidiennes" } },
-	bonus = { { "daily", "🎁 Bonus" }, { "cal", "📅 Calendrier" } }, -- lot 9b : calendrier des œufs sur 30 jours
+	bonus = { { "daily", "🎁 Bonus" }, { "cal", "📅 Calendrier" }, { "agenda", "📆 Agenda" } }, -- lot 9b : calendrier des œufs sur 30 jours ; agenda : événements et récompenses à venir
 }
 local titles = { shop = "Boutique", dex = "Collection", quests = "Missions", bonus = "Bonus", top = "Classement", more = "Plus", raven = "🐦‍⬛ Corbeau", kiosk = "Kiosque" }
 local ravenData = nil -- dernière liste de cibles reçue du serveur (lot 7)
@@ -913,7 +1026,7 @@ function L15.renderEggChoice(c)
 		end })
 	end
 	for _, x in ipairs(m.cards) do
-		addRow({ icon = x.emoji, iconColor = Config.TIERS[x.tier] and Config.TIERS[x.tier].color or nil, title = x.title, desc = x.desc, btn = x.btn, btnColor = x.picked and COL.green or COL.panel, btnText = x.picked and COL.dark or COL.text, titleColor = x.picked and COL.yellow or nil, onClick = function()
+		addRow({ icon = x.emoji, iconKey = L10.IconKeys.species(Config.BESTIARY, x.sp), iconColor = Config.TIERS[x.tier] and Config.TIERS[x.tier].color or nil, title = x.title, desc = x.desc, btn = x.btn, btnColor = x.picked and COL.green or COL.panel, btnText = x.picked and COL.dark or COL.text, titleColor = x.picked and COL.yellow or nil, onClick = function()
 			panel.eggPick = x.sp
 			render()
 		end })
@@ -1222,7 +1335,7 @@ function render()
 			local d = state.dex[tostring(i)]
 			local tier = Config.TIERS[p.tier]
 			addRow({
-				icon = d and p.emoji or "❓", iconColor = d and tier.color or nil,
+				icon = d and p.emoji or "❓", iconKey = d and L10.IconKeys.species(Config.BESTIARY, i) or nil, iconColor = d and tier.color or nil,
 				title = d and p.name or ((state.passes and state.passes.Collector) and ("🔍 " .. string.sub(p.name, 1, 1) .. "… (" .. #p.name .. " lettres)") or "???"), titleColor = d and tier.color or COL.muted, -- lot 16 : indice de silhouette (passe Collectionneur)
 				desc = tier.name .. (d and (" · obtenu x" .. d.n .. " · record x" .. fmt(d.b)) or ""),
 			})
@@ -1339,7 +1452,7 @@ function render()
 					end
 				end
 				addRow({
-					icon = p.emoji, iconColor = Config.TIERS[p.tier].color, title = Config.petName(sl.p, sl.s, sl.m),
+					icon = p.emoji, iconKey = L10.IconKeys.species(Config.BESTIARY, sl.p), iconColor = Config.TIERS[p.tier].color, title = Config.petName(sl.p, sl.s, sl.m),
 					desc = "+" .. fmt(Config.petIncome(sl.p, sl.s, sl.m) * state.mult) .. "/s · 🎲 " .. L10.oddsText(sl.o) .. (equipped and " · te suit 🐾" or ""), -- lot 10 : « — » pour un pet éclos avant le compteur
 					btn2 = "🐾", btn2Color = equipped and COL.green or COL.dis,
 					onClick2 = function()
@@ -1467,6 +1580,30 @@ function render()
 				addRow({ icon = row.icon, title = row.title, desc = row.desc, titleColor = row.color })
 			elseif type(row) == "string" then
 				addNote(row)
+			end
+		end
+	elseif panel.name == "bonus" and panel.tab == "agenda" then
+		-- Agenda : événements en cours et à venir (heure du serveur, UTC), récompenses du calendrier et passe de combat. Calcul local pur (Agenda.lua) : le serveur
+		-- ne reçoit rien et aucune décision n'en dépend ; le rendu est rafraîchi toutes les 20 s tant que l'onglet est ouvert.
+		local list = L15.Agenda.build(Config, L15.Rewards, L15.SeasonData, workspace:GetServerTimeNow(), { cal = state.cal, Calendar = Calendar })
+		addNote("📆 Heure du serveur (UTC) : les événements et les récompenses ci-dessous sont les mêmes pour tous les joueurs.")
+		for _, g in ipairs(L15.Agenda.groups(list)) do
+			local head = text(scroll, { Size = UDim2.new(1, -8, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 15, TextColor3 = COL.yellow, Text = g.title })
+			head.Name = "AgendaGroup"
+			for _, e in ipairs(g.items) do
+				addRow({
+					icon = e.icon, title = e.title .. " · " .. L15.Agenda.status(e), titleColor = e.active and COL.green or nil, desc = e.desc,
+					iconColor = e.active and COL.green or nil,
+					btn = e.kind == "reward" and e.active and state.cal and state.cal.canToday and "Réclamer" or nil, btnColor = COL.green,
+					onClick = function()
+						if state.cal and type(state.cal.states) == "string" then
+							local todayIdx = string.find(state.cal.states, "t", 1, true)
+							if todayIdx then
+								RAction:FireServer("calClaim", { day = todayIdx, how = "today" }) -- même action validée par le serveur que dans l'onglet Calendrier
+							end
+						end
+					end,
+				})
 			end
 		end
 	elseif panel.name == "bonus" and panel.tab == "cal" then
@@ -1747,8 +1884,20 @@ function render()
 		if Config.Cinematics.replay and Config.cineEnabled("intro") then
 			addRow({ icon = "🎬", title = "Revoir l'intro", desc = "La ferme, Mère Poule et le but du jeu (tu peux la passer).", btn = "Lancer", btnColor = COL.green, onClick = replay("intro") })
 		end
-		if Config.Cinematics.replay and Config.cineEnabled("tutorial") then
-			addRow({ icon = "🎓", title = "Revoir le tutoriel", desc = "Récolte, éclosion et zones en quelques secondes.", btn = "Lancer", btnColor = COL.green, onClick = replay("tutorial") })
+		if Config.ONBOARDING.enabled and Config.Cinematics.replay then -- tutoriel unifié : la séquence guidée (7 étapes) est rejouable depuis ce bouton
+			local running = state and type(state.onb) == "table"
+			addRow({
+				icon = "🎓", title = running and "Tutoriel en cours" or "Rejouer le tutoriel",
+				desc = running and "Suis la carte d'objectif en haut de l'écran (« Passer › » l'arrête)." or "Récolte, éclosion, Collection, maison, économie : la séquence guidée repart de l'étape 1.",
+				btn = running and "En cours" or "Rejouer", btnColor = running and COL.panel or COL.green,
+				onClick = function()
+					if running then
+						return toast("🎓 Le tutoriel est déjà en cours.")
+					end
+					RAction:FireServer("onbReplay")
+					hidePanel()
+				end,
+			})
 		end
 		addNote(string.format("Œufs volés : %d · Œufs éclos : %d · Vitesse : %s", state.stolen, state.hatched, fmt(player:GetAttribute("Speed") or 0)))
 		addNote(Config.oddsText())
@@ -1803,6 +1952,9 @@ function openPanel(name)
 	playSound("menu")
 	panel = { name = name, tab = tabsDef[name] and tabsDef[name][1][1] or "", confirm = false }
 	showPanel()
+	if name == "dex" and state and type(state.onb) == "table" and state.onb.id == "dex" then
+		RAction:FireServer("onbSeen", "dex") -- tutoriel unifié : accusé « Collection ouverte » (le serveur revérifie l'éclosion lui-même)
+	end
 	if name == "top" then
 		RAction:FireServer("top")
 	elseif name == "raven" then
@@ -1897,7 +2049,7 @@ end)
 -- Étape courante des 3 premières secondes (nil : terminé, passé ou joueur déjà expérimenté).
 local function onboardStep()
 	if state and type(state.onb) == "table" then -- lot 17 : séquence serveur des 5 premières minutes (prioritaire sur l'ancienne, texte et cible décidés par le serveur)
-		return { index = state.onb.index, total = state.onb.total, text = state.onb.text, target = state.onb.target }
+		return { index = state.onb.index, total = state.onb.total, text = state.onb.text, target = state.onb.target, id = state.onb.id }
 	end
 	-- vague 1 (A3-B1) : UNE seule source de guidage : la séquence serveur (state.onb). L'ancien onboarding en 4 étapes (ONBOARD2 de Config) n'est plus
 	-- appelé : il revenait (« Étape 2/4 : prends l'œuf de bienvenue ») quand le tutoriel était fini ou passé. « Passer » est enregistré côté serveur (onbSkip).
@@ -1916,15 +2068,6 @@ function refreshObjective()
 		return
 	end
 	skipBtn.Visible = false
-	local tut = state and Config.tutorial(state.stats)
-	if tut then -- tutoriel des premières minutes : prioritaire sur l'objectif de l'histoire
-		objCard.Visible = not panelFrame.Visible
-		objTitle.Text = "🎯 Objectif " .. tut.index .. "/" .. tut.total
-		objText.Text = tut.text .. " (" .. fmt(tut.prog) .. "/" .. fmt(tut.goal) .. ")"
-		objStroke.Color = COL.yellow
-		TweenService:Create(objBar, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { Size = UDim2.fromScale(tut.goal > 0 and tut.prog / tut.goal or 1, 1) }):Play()
-		return
-	end
 	local hq = state and henUi and henUi.objective(state) -- énigme de la Mère Poule : « 🐔 La Mère Poule t'appelle » puis « 📜 Berceuse du jour »
 	if hq then
 		objCard.Visible = not panelFrame.Visible
@@ -2386,7 +2529,15 @@ do
 			return
 		end
 		L15.stage = stage
-		L15.title.Text = tostring(o.emoji or "") .. " " .. tostring(o.name or "")
+		-- thème icônes : PNG du PNJ (pip, bruno, lina, garde) à gauche du titre ; l'emoji reste le repli
+		local npcKey = L10.IconKeys.NPC[o.npc or ""]
+		local npcUrl = npcKey and L10.iconUrl(npcKey) or nil
+		L15.title.Text = (npcUrl and "" or (tostring(o.emoji or "") .. " ")) .. tostring(o.name or "")
+		local titlePad = L15.title:FindFirstChildOfClass("UIPadding") or make("UIPadding", {}, L15.title)
+		titlePad.PaddingLeft = UDim.new(0, npcUrl and 36 or 0)
+		local npcIcon = L15.title:FindFirstChild("NpcIcon") or make("ImageLabel", { Name = "NpcIcon", BackgroundTransparency = 1, Size = UDim2.fromOffset(30, 30), Position = UDim2.new(0, 0, 0.5, -15) }, L15.title)
+		npcIcon.Image = npcUrl or ""
+		npcIcon.Visible = npcUrl ~= nil
 		local btn = type(o.buttons) == "table" and o.buttons or { "Voir l'offre", "Pas maintenant" }
 		if stage == "approach" then
 			L15.body.Text = tostring(o.approach or "")
@@ -2590,9 +2741,9 @@ do
 		end
 	end
 end
-RNotify.OnClientEvent:Connect(function(msg, sfx)
+RNotify.OnClientEvent:Connect(function(msg, sfx, iconKey)
 	if type(msg) == "string" and msg ~= "" then
-		toast(msg)
+		toast(msg, type(iconKey) == "string" and iconKey or nil)
 	end
 	if sfx == "fanfare" or sfx == "levelup" then -- victoire du château ou montée de niveau de la maison : pluie d'étincelles autour du joueur
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -2609,6 +2760,9 @@ end)
 local slotActive = nil
 local function hatchPop(info)
 	local def = Config.PETS[info.p]
+	if def and L10.quick(def.tier) then -- éclosion 3D : sous le plancher d'animation, révélation rapide (ni machine à sous ni scène)
+		return revealCard(info, false)
+	end
 	if not (Config.REVEAL.Enabled and Config.REVEAL.slot.enabled and def and Config.SIZES[info.s] and Config.MUTS[info.m]) then
 		return revealPop(info)
 	end
@@ -2811,17 +2965,22 @@ task.spawn(function()
 			updateRuneLabels()
 			carryLbl.Visible = state.carry > 0
 			carryLbl.Text = "🥚 " .. state.carry .. "/" .. state.carryCap
-			local nextHint = Config.nextHint({ hatched = state.hatched, stolen = state.stolen, speed = player:GetAttribute("Speed") or 0 })
-			local msg = nextHint and nextHint.text
-			if Config.tutorial(state.stats) then
-				msg = nil -- la barre d'objectif du tutoriel guide déjà : un seul conseil à l'écran
-			end
+			-- Tutoriel unifié : UNE seule source de guidage (la carte d'objectif alimentée par state.onb). Les anciens conseils isolés (Config.nextHint) et la chaîne
+			-- Config.TUTORIAL ne s'affichent plus : leurs consignes (chiper, éclosion, Collection, maison, économie) sont des étapes de Onboarding.STEPS.
+			local msg = nil
 			hint.Visible = msg ~= nil and not panelFrame.Visible and not offerCard.Visible
 			local ms = math.floor(state.hatched / 25)
 			if ms > (lastMilestone or ms) then
 				tryOffer("milestone")
 			end
 			lastMilestone = ms
+			L15.agendaT = (L15.agendaT or 0) + 0.5
+			if L15.agendaT >= 20 then -- agenda ouvert : les comptes à rebours sont recalculés toutes les 20 s
+				L15.agendaT = 0
+				if panel and panel.name == "bonus" and panel.tab == "agenda" then
+					renderSoon()
+				end
+			end
 			refreshObjective()
 			hint.Text = msg or ""
 		end
@@ -3123,6 +3282,8 @@ pcall(function()
 end)
 
 -- Mini-carte (coin droit, bouton 🗺 ou touche M) : toi, ta base, les zones, les portails de voyage rapide et les gardiens proches.
+-- Supprimée (décision utilisateur) : Config.MINIMAP.enabled = false, rien n'est monté.
+if Config.MINIMAP and Config.MINIMAP.enabled == true then
 pcall(function()
 	local MiniMapMod = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MiniMap"))
 	local MiniMapUi = require(script.Parent:WaitForChild("MiniMapUi"))
@@ -3134,6 +3295,40 @@ pcall(function()
 	MiniMapUi.start(Config, MiniMapMod, player, mg, function()
 		return state
 	end, UserInputService, RunService)
+end)
+end
+
+-- Un seul panneau à la fois (LabelFocus) : toutes les 0,25 s, l'étiquette la plus proche reste en grand (icône, détail) ; les autres
+-- sont estompées sans icône à moins de 60 studs, masquées au-delà. Pas de réécriture du texte : le serveur le met à jour.
+task.spawn(function()
+	local LF = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LabelFocus"))
+	local CS = game:GetService("CollectionService")
+	while true do
+		task.wait(LF.PERIOD)
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if root then
+			local items = {}
+			for _, g in ipairs(CS:GetTagged("FocusLabel")) do
+				local a = g:IsA("BillboardGui") and g.Adornee or nil
+				local d = a and a:IsA("BasePart") and (a.Position - root.Position).Magnitude or nil
+				items[#items + 1] = { id = g, dist = d }
+			end
+			local modes = LF.modes(items)
+			for _, it in ipairs(items) do
+				local g, mode = it.id, modes[it.id]
+				g.Enabled = mode ~= "hidden"
+				local icon = g:FindFirstChild("Icon")
+				if icon then
+					icon.Visible = mode == "full"
+				end
+				local txt = g:FindFirstChild("Text")
+				if txt then
+					txt.TextTransparency = mode == "reduced" and 0.35 or 0
+				end
+			end
+		end
+	end
 end)
 
 -- Arène des pets (PvE) : bouton ⚔️ (écran d'équipe, tour des Dresseurs, combat tour par tour résolu par le serveur).

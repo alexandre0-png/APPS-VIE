@@ -6,7 +6,9 @@
 --   p_ref = REF[r]/100 × 1/n_r × SIZES[s].weight/ΣSIZES × MUTS[m].weight/ΣMUTS      N = 1/p_ref, arrondi
 -- API (toutes les fonctions renvoient nil / "" / false sur entrée invalide, jamais d'erreur) :
 --   Odds.value(Config, r, s, m [, nr])    -> N arrondi (nombre) ou nil. nr = nombre d'espèces de la rareté r (défaut : Odds.speciesCount)
---   Odds.forPet(Config, petIndex, s, m [, nr]) -> idem à partir de l'indice d'espèce de Config.PETS
+--   Odds.forPet(Config, petIndex, s, m [, nr]) -> idem à partir de l'indice d'espèce de Config.PETS ; lot B : part de mutation PROPRE À L'ESPÈCE
+--                                            (Config.mutWeightsFor, mutations inexistantes exclues, part totale de mutation inchangée)
+--   Odds.mutShareFor(Config, petIndex, m) -> part (0..1) de la mutation m pour l'espèce, nil si impossible ou sans table de compatibilité
 --   Odds.speciesCount(Config, r)          -> nombre d'espèces publiées de rareté r (pet.published == false ou pet.hidden == true : exclu)
 --   Odds.pRef(Config, r, s, m [, nr])     -> probabilité de référence (0..1) ou nil
 --   Odds.round(n)                         -> arrondi : entier, sauf N < 10 (une décimale)
@@ -141,6 +143,34 @@ function Odds.value(Config, r, s, m, nr)
 	return Odds.round(1 / p)
 end
 
+-- Part (0..1) de la mutation m pour l'espèce petIndex (lot B, P2-4) : poids PROPRES À L'ESPÈCE (Config.mutWeightsFor, mêmes que Rules.rollPet sans
+-- événement). nil si Config n'a pas de table de compatibilité (Config fictif) ou si la mutation n'existe pas pour l'espèce.
+function Odds.mutShareFor(Config, petIndex, m)
+	local ok, res = pcall(function()
+		if type(Config) ~= "table" or type(Config.mutWeightsFor) ~= "function" or not isNum(m) then
+			return nil
+		end
+		local w = Config.mutWeightsFor(petIndex)
+		local total = 0
+		for i = 1, #w do
+			if isNum(w[i]) and w[i] > 0 then
+				total = total + w[i]
+			end
+		end
+		local x = w[m]
+		if total > 0 and isNum(x) and x > 0 then
+			return x / total
+		end
+		return nil
+	end)
+	if ok then
+		return res
+	end
+	return nil
+end
+
+-- Compteur de l'espèce : la part de mutation est celle de l'ESPÈCE (lot B). Une combinaison qui n'existe plus pour l'espèce (pet muté avant le lot B,
+-- conservé) garde le calcul historique (poids de base de Config.MUTS) : jamais d'erreur, jamais de « 1 sur l'infini ».
 function Odds.forPet(Config, petIndex, s, m, nr)
 	if type(Config) ~= "table" or type(Config.PETS) ~= "table" or not isNum(petIndex) then
 		return nil
@@ -148,6 +178,17 @@ function Odds.forPet(Config, petIndex, s, m, nr)
 	local pet = Config.PETS[petIndex]
 	if type(pet) ~= "table" then
 		return nil
+	end
+	local share = Odds.mutShareFor(Config, petIndex, m)
+	if share ~= nil then
+		local base = Odds.pRef(Config, pet.tier, s, 1, nr) -- même formule, mutation « aucune »...
+		local mw, mTotal = weightAt(Config.MUTS, 1), sumWeights(Config.MUTS)
+		if base ~= nil and mw ~= nil and mTotal ~= nil then
+			local p = base / (mw / mTotal) * share -- ... dont on remplace la part de mutation par celle de l'espèce
+			if isNum(p) and p > 0 then
+				return Odds.round(1 / p)
+			end
+		end
 	end
 	return Odds.value(Config, pet.tier, s, m, nr)
 end
@@ -298,6 +339,22 @@ function Odds.validate(Config)
 		problems[#problems + 1] = "Config.MUTS inutilisable"
 	elseif math.abs(mTotal - 100) > 1e-6 then
 		problems[#problems + 1] = "somme des mutations = " .. tostring(mTotal) .. " (attendu 100)"
+	end
+	if type(Config.mutWeightsFor) == "function" and type(Config.PETS) == "table" then -- lot B : chaque espèce a au moins une mutation et garde la part totale
+		local base = 0
+		for i = 2, #(Config.MUTS or {}) do
+			base = base + (isNum(Config.MUTS[i].weight) and Config.MUTS[i].weight or 0)
+		end
+		for p = 1, #Config.PETS do
+			local w = Config.mutWeightsFor(p)
+			local tot = 0
+			for i = 2, #w do
+				tot = tot + w[i]
+			end
+			if math.abs(tot - base) > 1e-6 then
+				problems[#problems + 1] = "part de mutation de l'espèce " .. p .. " = " .. tostring(tot) .. " (attendu " .. tostring(base) .. ")"
+			end
+		end
 	end
 	local odds = Config.ODDS
 	if type(odds) ~= "table" or type(odds.REF) ~= "table" then

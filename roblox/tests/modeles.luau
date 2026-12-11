@@ -364,8 +364,8 @@ return function(env)
 	---------------------------------------------------------------- Ajouts du coordinateur : arche de l'arène, pets v2 pilotes (désactivés)
 	suite("Modèles texturés : arche de l'arène (porte lisible, accès inchangé) et pets v2 pilotes non branchés")
 	T.gate = Data.families.arena_gate
-	check("arena_gate 138412124783112 : ancre « arenaGate », 12 de haut, Pancarte texte, aucun collider (accès inchangé), Lanterne en Neon", T.gate and T.gate.id == 138412124783112
-		and T.gate.zone == "arenaGate" and T.gate.height == 12 and T.gate.plaque.part == "Pancarte" and AM.COLLIDER_KIND.arena_gate == nil and Config.Assets.neonParts.Lanterne == true)
+	check("arena_gate 138412124783112 : ancre « arenaGate », 18 de haut (agrandie : porte lisible), Pancarte texte, aucun collider (accès inchangé), Lanterne en Neon", T.gate and T.gate.id == 138412124783112
+		and T.gate.zone == "arenaGate" and T.gate.height == 18 and T.gate.plaque.part == "Pancarte" and AM.COLLIDER_KIND.arena_gate == nil and Config.Assets.neonParts.Lanterne == true)
 	T.gs = T.plan.byFam.arena_gate and T.plan.byFam.arena_gate[1]
 	T.AR = Config.Map2.arena
 	check("Arche posée sur le bord de l'arène, du côté de l'entrée (à moins de 2 studs du rayon, plus proche de l'entrée que du centre)", T.gs ~= nil

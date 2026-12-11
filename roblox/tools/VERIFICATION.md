@@ -14,6 +14,14 @@
 | Les mêmes tests avec Lune | `lune run roblox/tests/run.luau` | Exécuté par l'autre environnement (454 réussis à l'époque, selon son rapport ; non relancé avec les nouveaux tests) ; non exécutable ici. |
 | Playtest Roblox Studio (2 joueurs) | voir `publication/LISTING.md` §5 | **Non fait.** Tout ce qui touche au rendu, au réseau, aux DataStore et aux achats n'a été que relu. |
 
+## Passe « éclosion 3D + animations » (2026-12-11, branche claude/jeu1-eclosion-3d)
+
+Outils installés par `scripts/setup-roblox-toolchain.sh` (branche main) dans `~/.roblox-tools/bin`, réellement lancés :
+- `lune run tests/hatch3d.luau` (depuis roblox/) : 134 réussis, 0 échoué (plancher d'animation inclus) ; `python3 roblox/tests/run_hatch3d.py` (lupa) : idem.
+- `lune run roblox/tests/run.luau` (depuis la racine) et `python3 roblox/tools/run_tests.py` : 5532 réussis, 3 échoués (une passe lupa sur trois a touché le garde-fou « 20 s de temps réel » du scénario territoires, lot 4, relancée sans erreur : lenteur machine), tous antérieurs et hors thème (Relance ×2, Alarme du nid).
+- `python3 roblox/tools/check.py` : 9 problèmes, tous antérieurs : 4 modules (CastleHall, GuardAI, Heist, ZoneIntro) absents du manifeste de `build_place.py` (× 2 places) et le test Alarme du nid.
+- `rojo build default.project.json` : OK. `stylua --check` : OK sur les fichiers nouveaux ; écarts antérieurs dans des dizaines de fichiers du dépôt (non reformatés pour ne pas noyer le diff). `selene` : non exécutable (std roblox : API dump non téléchargeable ici).
+
 ## Relu seulement (à confirmer dans Studio)
 - Lot graphismes (lumière unifiée, sol, arbres, LOD) : `python3 roblox/tests/run_graphics.py` (54 assertions : palettes, styles d'arbres, plan du sol, budgets, bout en bout dans le vrai Main) **exécuté avec lupa** ; aucun rendu vu. Le LOD client (`LightLod.client.lua`) n'est pas exécuté par le runtime factice.
 

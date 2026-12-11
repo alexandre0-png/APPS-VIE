@@ -41,9 +41,9 @@ function CastleHall.fallback()
 end
 
 -- Plan à partir d'un modèle posé : box = { cx, cy, cz, sx, sy, sz } (boîte englobante, bas = plancher), slots = liste de { x, y, z } (SlotPet),
--- porte = { x, y, z } (PorteArene) ou nil. Arrivée : du côté opposé à la Porte de l'Arène, à 30 % de la demi-boîte du centre ; sortie : 4 studs
+-- porte = { x, y, z } (PorteArene) ou nil, arrive = { x, z } (pièce `Teleport` du modèle, optionnelle, dans la boîte : sinon calculée). Arrivée : du côté opposé à la Porte de l'Arène, à 30 % de la demi-boîte du centre ; sortie : 4 studs
 -- derrière l'arrivée. Sans PorteArene : porte procédurale au fond (z -). Les SlotPet manquants sont complétés par ceux du plan procédural.
-function CastleHall.layout(box, slots, porte)
+function CastleHall.layout(box, slots, porte, arrive)
 	if type(box) ~= "table" then
 		return CastleHall.fallback()
 	end
@@ -62,6 +62,10 @@ function CastleHall.layout(box, slots, porte)
 	local ux, uz = dx / d, dz / d
 	local reach = 0.3 * math.max(4, math.min(num(box.sx, 8), num(box.sz, 8)) / 2)
 	local spawn = { x = cx + ux * reach, y = floorY + 4, z = cz + uz * reach }
+	if type(arrive) == "table" and type(arrive.x) == "number" and type(arrive.z) == "number" and arrive.x == arrive.x and arrive.z == arrive.z
+		and math.abs(arrive.x - cx) <= num(box.sx, 0) / 2 and math.abs(arrive.z - cz) <= num(box.sz, 0) / 2 then -- repère `Teleport` du modèle (dans la boîte) : arrivée voulue par le modeleur
+		spawn = { x = arrive.x, y = floorY + 4, z = arrive.z }
+	end
 	local out = {}
 	for i = 1, CastleHall.SLOTS do
 		local sl = type(slots) == "table" and slots[i] or nil

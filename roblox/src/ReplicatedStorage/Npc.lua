@@ -49,6 +49,16 @@ local function listIdx(list, name)
 	return nil
 end
 
+-- Lot B : la taille s est-elle au moins aussi grande que la taille d'indice `from` ? Compare le rang visuel (Config.SIZES[i].rank) : l'indice est
+-- stable mais n'est plus ordonné (Minuscule = indice 6). Sans rang : comparaison des indices (ancien comportement).
+local function sizeAtLeast(Config, s, from)
+	local a, b = Config.SIZES[s], Config.SIZES[from]
+	if type(a) ~= "table" or type(b) ~= "table" then
+		return type(s) == "number" and type(from) == "number" and s >= from
+	end
+	return (a.rank or s) >= (b.rank or from)
+end
+
 -- Une rareté sans espèce publiée n'apparaît jamais : un œuf donné prend la rareté publiée inférieure (Config.tierLive du lot 9 si présent).
 local function liveTier(Config, t)
 	if type(Config.tierLive) ~= "function" then
@@ -210,7 +220,7 @@ function Npc.petAllowed(Config, pet)
 	if Config.PETS[pet.p].tier > maxTier or forbiddenTier(Config, Config.PETS[pet.p].tier) then
 		return false
 	end
-	if type(pet.m) ~= "number" or pet.m >= mutFrom or type(pet.s) ~= "number" or pet.s >= sizeFrom then
+	if type(pet.m) ~= "number" or pet.m >= mutFrom or type(pet.s) ~= "number" or Config.SIZES[pet.s] == nil or sizeAtLeast(Config, pet.s, sizeFrom) then
 		return false
 	end
 	return true
@@ -821,7 +831,7 @@ function Npc.violations(Config, o, inv, userId)
 			if pet.m >= listIdx(Config.MUTS, R.forbidMutFrom) then
 				no("pet muté Arc-en-ciel ou mieux demandé")
 			end
-			if pet.s >= listIdx(Config.SIZES, R.forbidSizeFrom) then
+			if sizeAtLeast(Config, pet.s, listIdx(Config.SIZES, R.forbidSizeFrom)) then
 				no("pet Géant ou Colossal demandé")
 			end
 			given[pet.p] = (given[pet.p] or 0) + 1

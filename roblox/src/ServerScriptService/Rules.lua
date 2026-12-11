@@ -90,12 +90,103 @@ function Rules.new(Config)
 		return w
 	end
 
+	-- LOT B (P2-4) : poids de mutation de l'espèce p (Config.mutWeightsFor) : mutations inexistantes pour l'espèce à 0, part totale de mutation
+	-- identique à R.mutWeights(alienBoost) (renormalisation). Sans Config.mutWeightsFor (Config de test minimal) : poids de base.
+	function R.mutWeightsFor(p, alienBoost)
+		local base = R.mutWeights(alienBoost)
+		if type(Config.mutWeightsFor) == "function" then
+			return Config.mutWeightsFor(p, base)
+		end
+		return base
+	end
+
+	-- Filet de sécurité : mutation permise la plus proche pour l'espèce p (Config.fitMut) ; m inchangée sans table de compatibilité.
+	function R.fitMut(p, m)
+		if type(Config.fitMut) == "function" then
+			return Config.fitMut(p, m)
+		end
+		return m
+	end
+
 	function R.sizeWeights()
 		local w = {}
 		for i, z in ipairs(Config.SIZES) do
 			w[i] = z.weight
 		end
 		return w
+	end
+
+	-- Lot B : tirage de la mutation de l'espèce p avec UN nombre aléatoire. Loi exacte = R.mutWeightsFor(p, alienBoost) (renormalisation). Le nombre
+	-- est placé sur les intervalles de BASE (R.mutWeights) : s'il tombe sur une mutation permise pour l'espèce, c'est elle (même résultat qu'avant le
+	-- lot B pour le même nombre) ; s'il tombe sur une mutation inexistante pour l'espèce, sa part est redistribuée entre les mutations permises au
+	-- prorata de leurs poids de base. Un tirage sans mutation reste sans mutation. Sans table de compatibilité : R.wpick(R.mutWeights).
+	function R.pickMut(p, alienBoost, rnd)
+		local base = R.mutWeights(alienBoost)
+		if type(Config.mutSet) ~= "function" or not Config.mutSet(p) then
+			return R.wpick(base, rnd)
+		end
+		local set = Config.mutSet(p)
+		local total, forbidden, allowed = 0, 0, 0
+		for i, w in ipairs(base) do
+			if w > 0 then
+				total += w
+				if i > 1 then
+					if set[i] then
+						allowed += w
+					else
+						forbidden += w
+					end
+				end
+			end
+		end
+		if total <= 0 then
+			return 1
+		end
+		local r = rnd() * total
+		local before = 0 -- masse interdite rencontrée avant l'intervalle courant
+		for i, w in ipairs(base) do
+			if w > 0 then
+				if r < w then
+					if i == 1 or set[i] then
+						return i
+					end
+					if allowed <= 0 then
+						return 1
+					end
+					local f = (before + r) / forbidden * allowed -- position dans la masse permise (0 .. allowed)
+					local last = 1
+					for j, wj in ipairs(base) do
+						if j > 1 and set[j] and wj > 0 then
+							last = j
+							f -= wj
+							if f < 0 then
+								return j
+							end
+						end
+					end
+					return last
+				end
+				r -= w
+				if i > 1 and not set[i] then
+					before += w
+				end
+			end
+		end
+		return 1 -- inatteignable (rnd() < 1) : par prudence, aucune mutation
+	end
+
+	-- Lot B : tirage de la taille dans l'ORDRE VISUEL (Config.SIZE_ORDER : Minuscule, Mini, Normal, Grand, Géant, Colossal) ; retourne l'INDICE stable.
+	-- Avec les poids du lot B, un même nombre aléatoire >= 0,20 donne la même taille qu'avant (Normal, Grand, Géant, Colossal). Sans ordre : indices.
+	function R.pickSize(rnd)
+		local order = Config.SIZE_ORDER
+		if type(order) ~= "table" or #order ~= #Config.SIZES then
+			return R.wpick(R.sizeWeights(), rnd)
+		end
+		local w = {}
+		for k, s in ipairs(order) do
+			w[k] = Config.SIZES[s].weight
+		end
+		return order[R.wpick(w, rnd)]
 	end
 
 	-- Tire un pet : { p = index d'espèce, s = index de taille, m = index de mutation }.
@@ -113,7 +204,8 @@ function Rules.new(Config)
 		tier = Config.poolTier(tier, open)
 		local ids = Config.speciesPool(tier, open)
 		local pick = ids[math.min(#ids, math.floor(rnd() * #ids) + 1)]
-		return { p = pick, s = R.wpick(R.sizeWeights(), rnd), m = R.wpick(R.mutWeights(alienBoost), rnd), tier = tier }
+		local size = R.pickSize(rnd)
+		return { p = pick, s = size, m = R.pickMut(pick, alienBoost, rnd), tier = tier } -- lot B : mutation tirée parmi celles de l'espèce
 	end
 
 	function R.multiplier(rebirths, foodLevel, goldEvent, pass2x, collectionBonus)

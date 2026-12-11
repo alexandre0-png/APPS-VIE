@@ -109,7 +109,7 @@ function Shop.catalog(config)
 		local bag = type(config) == "table" and config[bagName]
 		if type(bag) == "table" then
 			for key, def in pairs(bag) do
-				if type(def) == "table" and CAT_INDEX[def.cat] then
+				if type(def) == "table" and CAT_INDEX[def.cat] and def.retired ~= true then -- retired : produit retiré de la vente (plus de tapis), reçus anciens encore honorés ailleurs
 					list[#list + 1] = {
 						key = key, kind = bagName == "PASSES" and "pass" or "product", id = def.id, price = def.robux, cat = def.cat,
 						random = def.random == true, once = def.once == true, perSeason = def.season == true, eggTier = def.eggTier,

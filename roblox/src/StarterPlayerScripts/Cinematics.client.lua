@@ -529,7 +529,7 @@ Remotes:WaitForChild("Hatch").OnClientEvent:Connect(function(info)
 		return
 	end
 	local def = Config.PETS[info.p]
-	if not def or not (Config.tierAtLeast(def.tier, "rareCine") or info.m > 1 or info.s >= 4) then
+	if not def or not (Config.tierAtLeast(def.tier, "rareCine") or info.m > 1 or (Config.sizeRank(info.s) or 0) >= 4) then
 		return
 	end
 	begin("firstRare", Config.cineFirstRare(Config.petName(info.p, info.s, info.m), Config.TIERS[def.tier].name, "+" .. Config.fmt(info.inc) .. "/s."), { slot = info.slot }, false)

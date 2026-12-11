@@ -14,6 +14,7 @@ return function(env)
 			end,
 		},
 	})
+	Config.Assets.decorOff = {} -- mission Monde : ces tests couvrent le décor du tapis (famille conveyor_belt), désactivée en production
 	local MapGeo = load("roblox/src/ReplicatedStorage/MapGeo.lua", "MapGeo")
 	local Placement = load("roblox/src/ReplicatedStorage/Placement.lua", "Placement")
 	local Data = load("roblox/src/ReplicatedStorage/DecorData.lua", "DecorData")

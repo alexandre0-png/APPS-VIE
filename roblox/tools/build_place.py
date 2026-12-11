@@ -29,15 +29,22 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("Offers", "Offers.lua"), ("OffersData", "OffersData.lua"), ("SellersData", "SellersData.lua"), ("EggChoice", "EggChoice.lua"), ("ShopView", "ShopView.lua"),  # lot 18 : œufs garantis ; lot 16 : offres à l'écran, vendeurs PNJ
           ("Bestiary", "Bestiary.lua"), ("PetXp", "PetXp.lua"), ("BattleRewards", "BattleRewards.lua"),  # lots 11 et 12 : bestiaire, XP de pet, cartes de récompense
           ("Duel", "Duel.lua"), ("Ranked", "Ranked.lua"),
+          ("Heist", "Heist.lua"), ("GuardAI", "GuardAI.lua"), ("ZoneIntro", "ZoneIntro.lua"), ("CastleHall", "CastleHall.lua"), ("Security", "Security.lua"),  # missions vol/gardiens et Monde (purs)
           ("BattleLayout", "BattleLayout.lua"),  # refonte du combat : disposition pure de la scène face à face
           ("Graphics", "Graphics.lua"),  # lot graphismes
           ("Onboarding", "Onboarding.lua"),  # lot 17 : onboarding
+          ("Agenda", "Agenda.lua"),  # agenda : événements et récompenses à venir (pur)
           ("Showcase", "Showcase.lua"),  # lot 17 (idée 3) : vitrine du pet du jour
           ("UiStyle", "UiStyle.lua"),  # graphismes 6 : style d'interface commun (pur)
           ("Music", "Music.lua"),  # graphismes 9 : musique par zone (pur)
           ("EggAura", "EggAura.lua"),  # lot graphismes 4 : halos d'œufs et bulles de protection (pur)
           ("EvolveLayout", "EvolveLayout.lua"),  # lot 17 (idée 2) : interface Évoluer, logique pure
-          ("Evolution", "Evolution.lua")]  # lot 17 (idée 2) : évolution des pets (règles pures)  # lot 17 (idée 3) : vitrine du pet du jour (règles pures, DataStore injecté)  # lot 17 : onboarding des 5 premières minutes (règles pures)  # lot graphismes : lumière unifiée, styles d'arbres, sol, LOD (planificateur pur)  # lot 13 : duel local, ligues, remise de saison ; lot 14 : classé en direct (règles pures)
+          ("Evolution", "Evolution.lua"), ("LabelFocus", "LabelFocus.lua"),
+          ("IconKeys", "IconKeys.lua"),  # thème icônes : clé PNG par espèce, œuf, PNJ (pur)
+          ("CastleHall", "CastleHall.lua"), ("GuardAI", "GuardAI.lua"), ("Heist", "Heist.lua"), ("ZoneIntro", "ZoneIntro.lua"),  # modules requis par Main (Lot7) : absents de la place avant cette passe  # lot 17 (idée 2) : évolution des pets (règles pures)  # lot 17 (idée 3) : vitrine du pet du jour (règles pures, DataStore injecté)  # lot 17 : onboarding des 5 premières minutes (règles pures)  # lot graphismes : lumière unifiée, styles d'arbres, sol, LOD (planificateur pur)  # lot 13 : duel local, ligues, remise de saison ; lot 14 : classé en direct (règles pures)
+          ("PetAnim", "PetAnim.lua"),  # éclosion 3D : animation procédurale des pets par pièce (partie pure + pilote)
+          ("Hatch3DPlan", "Hatch3DPlan.lua"),
+          ("HatchFloor", "HatchFloor.lua")]  # éclosion 3D : plancher d'animation par joueur (règle pure, validée par le serveur)  # lot 17 (idée 2) : évolution des pets (règles pures)  # lot 17 (idée 3) : vitrine du pet du jour (règles pures, DataStore injecté)  # lot 17 : onboarding des 5 premières minutes (règles pures)  # lot graphismes : lumière unifiée, styles d'arbres, sol, LOD (planificateur pur)  # lot 13 : duel local, ligues, remise de saison ; lot 14 : classé en direct (règles pures)
 
 def shared():
     return item("ReplicatedStorage", "ReplicatedStorage", children=[
@@ -93,6 +100,8 @@ game_tree = [
             item("ModuleScript", "BattleIntro", read("StarterPlayerScripts/BattleIntro.lua")),  # lot 10 (branché plus tard)
             item("ModuleScript", "BattleScene", read("StarterPlayerScripts/BattleScene.lua")),  # refonte du combat : scène face à face
             item("ModuleScript", "HatchFx", read("StarterPlayerScripts/HatchFx.lua")),
+            item("ModuleScript", "Hatch3D", read("StarterPlayerScripts/Hatch3D.lua")),  # éclosion 3D : scène ViewportFrame, file, passage
+            item("LocalScript", "PetAnimWorld", read("StarterPlayerScripts/PetAnimWorld.client.lua")),  # éclosion 3D : pets du monde animés par pièce
             item("ModuleScript", "TypeFx", read("StarterPlayerScripts/TypeFx.lua")),
             item("ModuleScript", "BaseUpgradeFx", read("StarterPlayerScripts/BaseUpgradeFx.lua")),
             item("ModuleScript", "HenUi", read("StarterPlayerScripts/HenUi.lua")),

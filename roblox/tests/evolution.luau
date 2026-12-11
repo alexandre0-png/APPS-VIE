@@ -150,12 +150,12 @@ return function(env)
 		local ok, minRatio, n = forceRule(E.powerMul)
 		check(
 			string.format(
-				"10 raretés x 3 tailles x 3 mutations x 20 niveaux (%d comparaisons) : forme 2 (x%.2f) < forme 1 de la rareté supérieure ; plus petit écart x%.3f",
+				"10 raretés x 4 tailles (Minuscule du lot B comprise) x 3 mutations x 20 niveaux (%d comparaisons) : forme 2 (x%.2f) < forme 1 de la rareté supérieure ; plus petit écart x%.3f",
 				n,
 				E.powerMul,
 				minRatio
 			),
-			ok and n == 9 * 3 * 3 * 20 and #Battle.STATS == 10
+			ok and n == 9 * 4 * 3 * 20 and #Battle.STATS == 10 -- lot B : 4 tailles autorisées (Minuscule, Mini, Normal, Grand)
 		)
 		local okHi = forceRule(1.3)
 		check("Le test a des dents : avec une force x1,30 (au lieu de x1,10) la règle serait violée, donc le multiplicateur est bien contrôlé", okHi == false)

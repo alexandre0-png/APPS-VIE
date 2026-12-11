@@ -165,7 +165,7 @@ Config.START_COINS = 50
 Config.FIRST_EGG_SECONDS = 12 -- lot 9 : l'œuf de départ (gratuit) éclot en 12 s (cible : première éclosion entre 10 et 15 s)
 Config.EGG_PRICE = { 45, 99, 220, 26000, 7500000, 609975778, 42933105815, 75000000000, 0, 1800000000000 } -- lot 9 : 10 raretés recalibrées (tests/Economy.lua, tools/sim_economy.py) ; Exclusif (9) jamais en pièces ; lot 16 : Mythique et Ultra Rare réajustés (RYTHME_NOTES.md)
 -- Lot 8A (B.3) : la boutique vend les raretés 1 à SHOP_MAX_TIER ; Mythique et Cosmique ne s'achètent qu'au tapis du marché (rareté visible, prix x 0,6).
-Config.SHOP_MAX_TIER = 6 -- lot 9 : la boutique vend jusqu'au Mythique (sans lui, la maison stagnait entre 1 et 3 jours de jeu) ; Ultra Rare et au-delà : tapis seulement
+Config.SHOP_MAX_TIER = 10 -- mission Monde : plus AUCUN tapis, la boutique d'œufs vend toutes les raretés payables en pièces (prix 0 = jamais en pièces : Exclusif) ; avant : 6 -- lot 9 : la boutique vend jusqu'au Mythique (sans lui, la maison stagnait entre 1 et 3 jours de jeu) ; Ultra Rare et au-delà : tapis seulement
 Config.HATCH = { 18, 20, 30, 106.14, 450, 527, 560, 600, 600, 900 } -- secondes (lot 9 : recalibrées ; l'œuf de départ éclot en Config.FIRST_EGG_SECONDS ; lot 16 : Épique, Mythique, Ultra Rare)
 
 -- tier, emoji (UI), nom, revenu/s, couleur du modèle 3D, oreilles, extra
@@ -213,13 +213,28 @@ do
 	end
 end
 
+-- LOT B (P2-5) : tailles. L'INDICE EST STABLE (stocké dans les profils : slots, dex, défenses) : « Minuscule », ajoutée au lot B, prend l'indice 6
+-- (jamais d'insertion au milieu, aucune migration). L'ordre visuel est donné par `rank` (0 = la plus petite) : Config.SIZE_ORDER, Config.sizeRank.
+-- mult = multiplicateur de REVENU (inchangé pour les 5 tailles historiques, Minuscule = Mini ; « Colossal x5 » reste un multiplicateur de revenu, décision par défaut
+-- du lot B) ; scale = échelle VISUELLE (0,6 / 0,75 / 1 / 1,2 / 1,45 / 1,7), bornée ensuite par le plafond de hauteur de l'espèce
+-- (Config.petTargetHeight). Poids : Minuscule 5 pris sur Mini (20 -> 15), les autres INCHANGÉS ; le tirage (Rules.pickSize) parcourt les tailles
+-- dans l'ordre visuel, donc un même nombre aléatoire donne la même taille qu'avant le lot B pour Normal, Grand, Géant et Colossal (u >= 0,20) :
+-- Minuscule rapporte comme Mini (x0,8) : un tirage Minuscule remplace un tirage Mini au même revenu, l'économie calibrée (lots 4/9/16/18) est
+-- rigoureusement la même (revenu moyen d'une taille 1,1025, testé).
 Config.SIZES = {
-	{ name = "Mini", mult = 0.8, weight = 20, scale = 0.8 },
-	{ name = "Normal", mult = 1, weight = 62, scale = 1 },
-	{ name = "Grand", mult = 1.5, weight = 14, scale = 1.25 },
-	{ name = "Géant", mult = 2.5, weight = 3.5, scale = 1.6 },
-	{ name = "Colossal", mult = 5, weight = 0.5, scale = 2.1 },
+	{ name = "Mini", mult = 0.8, weight = 15, scale = 0.75, rank = 1 },
+	{ name = "Normal", mult = 1, weight = 62, scale = 1, rank = 2 },
+	{ name = "Grand", mult = 1.5, weight = 14, scale = 1.2, rank = 3 },
+	{ name = "Géant", mult = 2.5, weight = 3.5, scale = 1.45, rank = 4 },
+	{ name = "Colossal", mult = 5, weight = 0.5, scale = 1.7, rank = 5 },
+	{ name = "Minuscule", mult = 0.8, weight = 5, scale = 0.6, rank = 0 }, -- lot B : indice 6 (stable), la plus petite
 }
+-- Indices des tailles de la plus petite à la plus grande (affichage, comparaisons « au moins Géant »).
+Config.SIZE_ORDER = { 6, 1, 2, 3, 4, 5 }
+function Config.sizeRank(s)
+	local z = Config.SIZES[s]
+	return z and (z.rank or s) or nil
+end
 
 Config.MUTS = {
 	{ name = "", mult = 1, weight = 81.9 },
@@ -229,6 +244,159 @@ Config.MUTS = {
 	{ name = "Alien", mult = 10, weight = 1.4, color = Color3.fromRGB(57, 255, 20) },
 	{ name = "Céleste", mult = 20, weight = 0.1, color = Color3.fromRGB(255, 243, 176), aura = true }, -- lot 9 (A.6)
 }
+
+-- LOT B (P2-4) : compatibilité ESPÈCE / MUTATION. Une espèce n'a que les variantes qui existent pour elle (Minotaure : normal ou doré, jamais néon).
+-- Chaque espèce (par NOM, stable) appartient à une famille ; MUT_COMPAT[famille] = noms des mutations permises (« » toujours permise) ;
+-- MUT_EXCEPT[espèce] remplace la liste de sa famille. Décision par défaut (lot B, à confirmer par l'utilisateur) : les créatures sombres, mythologiques
+-- et légendaires (famille « mythique », dont les 13 espèces du bestiaire v2, indices 79 à 91) n'existent qu'en normal ou en doré ; les 18 espèces
+-- historiques gardent toutes les variantes (voir MUT_EXCEPT).
+-- Tirage (Rules.rollPet, Rules.mutWeightsFor) : les poids de Config.MUTS sont filtrés puis RENORMALISÉS sur les mutations permises, la probabilité
+-- TOTALE d'être muté reste celle de Config.MUTS (18,1 %, Biome Alien compris) pour TOUTES les espèces. Odds.forPet et Reveal.probability lisent la
+-- même fonction (Config.mutWeightsFor). Les pets DÉJÀ mutés d'une combinaison désormais interdite sont conservés tels quels (aucune migration) :
+-- seuls les tirages futurs sont filtrés ; leur « 1 sur N » figé (slot.o) ne change pas.
+Config.MUT_COMPAT = {
+	terrestre = { "Doré", "Néon", "Arc-en-ciel" },
+	aquatique = { "Doré", "Néon", "Arc-en-ciel", "Alien" },
+	aile = { "Doré", "Néon", "Arc-en-ciel", "Céleste" },
+	dragon = { "Doré", "Néon", "Céleste" },
+	cosmique = { "Doré", "Néon", "Alien", "Céleste" },
+	mythique = { "Doré" }, -- créatures sombres / mythiques : normal ou doré seulement
+}
+-- Espèce sans famille (espèces VIRTUELLES de projection de tests/Economy.lua, données de test) : toutes les variantes, comme avant le lot B.
+-- Toute espèce réelle du bestiaire DOIT avoir une famille (testé : tests/lotb.luau).
+Config.MUT_FAMILY_DEFAULT = "toutes"
+Config.MUT_COMPAT_ALL = { "Doré", "Néon", "Arc-en-ciel", "Alien", "Céleste" }
+Config.MUT_FAMILY = {
+	-- terrestre
+	["Hamster"] = "terrestre", ["Lapin"] = "terrestre", ["Chat"] = "terrestre", ["Chien"] = "terrestre", ["Renard"] = "terrestre", ["Panda"] = "terrestre",
+	["Lion"] = "terrestre", ["Tigre"] = "terrestre", ["Souris"] = "terrestre", ["Escargot"] = "terrestre", ["Cochon"] = "terrestre", ["Mouton"] = "terrestre",
+	["Hérisson"] = "terrestre", ["Lièvre arctique"] = "terrestre", ["Écureuil-étincelle"] = "terrestre", ["Cheval"] = "terrestre", ["Loup gris"] = "terrestre",
+	["Koala"] = "terrestre", ["Ours brun"] = "terrestre", ["Caméléon"] = "terrestre", ["Renne"] = "terrestre", ["Bélier ardent"] = "terrestre",
+	["Lynx tonnerre"] = "terrestre", ["Léopard des neiges"] = "terrestre", ["Mammouth"] = "terrestre", ["Loup de glace"] = "terrestre",
+	["Loup de cristaux"] = "terrestre",
+	-- aquatique
+	["Manchot"] = "aquatique", ["Kraken"] = "aquatique", ["Grenouille"] = "aquatique", ["Canard"] = "aquatique", ["Bébé phoque"] = "aquatique",
+	["Tortue"] = "aquatique", ["Salamandre"] = "aquatique", ["Castor"] = "aquatique", ["Crocodile"] = "aquatique", ["Morse"] = "aquatique",
+	["Anguille électrique"] = "aquatique", ["Requin (d'eau)"] = "aquatique", ["Requin éclair"] = "aquatique", ["Léviathan"] = "aquatique",
+	-- ailé
+	["Poussin"] = "aile", ["Hibou"] = "aile", ["Abeille"] = "aile", ["Coccinelle"] = "aile", ["Chauve-souris"] = "aile", ["Perroquet"] = "aile",
+	["Aigle"] = "aile", ["Flamant rose"] = "aile", ["Oiseau-tonnerre"] = "aile", ["Corbeau couronné"] = "aile",
+	-- dragon / reptile géant
+	["Dragon"] = "dragon", ["T-Rex"] = "dragon", ["Serpent foudre"] = "dragon", ["Dragon de lave"] = "dragon", ["Dragon de cristal"] = "dragon",
+	["Dragon céleste"] = "dragon",
+	-- cosmique
+	["Alien"] = "cosmique", ["Calmar stellaire"] = "cosmique", ["Wyrm astral"] = "cosmique", ["Renne étoilé"] = "cosmique", ["Baleine des étoiles"] = "cosmique",
+	-- créatures sombres / mythiques (normal ou doré)
+	["Licorne"] = "mythique", ["Griffon"] = "mythique", ["Pégase"] = "mythique", ["Panthère d'ombre"] = "mythique", ["Phénix de feu"] = "mythique",
+	["Hydre des marais"] = "mythique", ["Golem de pierre"] = "mythique", ["Tigre ailé à runes"] = "mythique", ["Renard à neuf queues"] = "mythique",
+	["Chimère d'ombre"] = "mythique", ["Démon enchaîné"] = "mythique", ["Phénix solaire"] = "mythique", ["Titan de l'orage"] = "mythique",
+	["Loup-garou citrouille"] = "mythique", ["Séraphin-lion"] = "mythique", ["Qilin sacré"] = "mythique",
+	["Araignée géante"] = "mythique", ["Yéti"] = "mythique", ["Scorpion des abysses"] = "mythique", ["Minotaure"] = "mythique", ["Kelpie"] = "mythique",
+	["Basilic"] = "mythique", ["Cerbère"] = "mythique", ["Manticore"] = "mythique", ["Sphinx"] = "mythique", ["Wendigo"] = "mythique", ["Fenrir"] = "mythique",
+	["Dragon squelette"] = "mythique", ["Faucheur"] = "mythique",
+}
+-- Exceptions par espèce (remplacent la liste de la famille) : variantes qui « existent vraiment » pour ces créatures.
+-- ESPÈCES HISTORIQUES (indices 1 à 18, vendues depuis le lancement) : toutes les variantes existent pour elles. Raison : des joueurs les possèdent
+-- dans toutes les mutations, et l'économie est calibrée sur elles (tests/Economy.lua tire ces 18 espèces : en retirer une variante déplace le rythme
+-- des lots 9/16, mesuré : premier Mythique 13 h au lieu de 10 h). Les 73 espèces suivantes suivent leur famille.
+local ALL_MUTS = { "Doré", "Néon", "Arc-en-ciel", "Alien", "Céleste" }
+Config.MUT_EXCEPT = {} -- exceptions futures : ["Espèce"] = { "Doré", "Néon" } (aucune pour les espèces rares / mythiques, décision par défaut)
+for _, n in ipairs({ "Poussin", "Hamster", "Lapin", "Chat", "Chien", "Renard", "Panda", "Hibou", "Manchot", "Lion", "Tigre", "Licorne", "Dragon", "T-Rex", "Kraken", "Alien", "Calmar stellaire", "Wyrm astral" }) do
+	Config.MUT_EXCEPT[n] = ALL_MUTS
+end
+
+-- Famille de mutation de l'espèce p (indice de Config.PETS).
+function Config.mutFamily(p)
+	local def = Config.PETS[p]
+	if not def then
+		return nil
+	end
+	return Config.MUT_FAMILY[def.name] or Config.MUT_FAMILY_DEFAULT
+end
+
+-- Ensemble des indices de mutation permis pour l'espèce p : { [m] = true } (1 = aucune mutation, toujours permise). nil si p est invalide.
+local mutSetCache = {}
+function Config.mutSet(p)
+	local def = Config.PETS[p]
+	if not def then
+		return nil
+	end
+	local key = def.name
+	local cached = mutSetCache[key]
+	if cached then
+		return cached
+	end
+	local names = Config.MUT_EXCEPT[def.name] or Config.MUT_COMPAT[Config.mutFamily(p)] or Config.MUT_COMPAT_ALL
+	local set = { [1] = true }
+	for i, m in ipairs(Config.MUTS) do
+		for _, n in ipairs(names) do
+			if m.name == n then
+				set[i] = true
+			end
+		end
+	end
+	mutSetCache[key] = set
+	return set
+end
+
+-- La mutation m existe-t-elle pour l'espèce p ?
+function Config.mutAllowed(p, m)
+	local set = Config.mutSet(p)
+	return set ~= nil and set[m] == true
+end
+
+-- Poids de mutation de l'espèce p à partir des poids de base `base` (liste alignée sur Config.MUTS ; défaut : poids de Config.MUTS) : mutations
+-- interdites à 0, mutations permises renormalisées pour que la part TOTALE des mutations (indices >= 2) soit identique à celle de `base`.
+-- Espèce invalide : copie de `base`. Retourne une NOUVELLE liste.
+function Config.mutWeightsFor(p, base)
+	if base == nil then
+		base = {}
+		for i, m in ipairs(Config.MUTS) do
+			base[i] = m.weight
+		end
+	end
+	local out = {}
+	local set = Config.mutSet(p)
+	if not set then
+		for i, w in ipairs(base) do
+			out[i] = w
+		end
+		return out
+	end
+	local totalMut, allowedMut = 0, 0
+	for i = 2, #base do
+		local w = math.max(base[i] or 0, 0)
+		totalMut = totalMut + w
+		if set[i] then
+			allowedMut = allowedMut + w
+		end
+	end
+	local k = allowedMut > 0 and totalMut / allowedMut or 0
+	out[1] = base[1]
+	for i = 2, #base do
+		out[i] = (set[i] and allowedMut > 0) and math.max(base[i] or 0, 0) * k or 0
+	end
+	if allowedMut <= 0 then
+		out[1] = base[1] + totalMut -- aucune mutation permise : toute la part va à « aucune » (jamais le cas avec les tables ci-dessus, testé)
+	end
+	return out
+end
+
+-- Mutation la plus proche AUTORISÉE pour l'espèce p (filet de sécurité quand l'espèce change après le tirage, ex. espèce vedette) : m si elle est
+-- permise, sinon la mutation permise de multiplicateur le plus haut qui ne dépasse pas celui de m (au pire 1, aucune mutation).
+function Config.fitMut(p, m)
+	if Config.mutAllowed(p, m) or not Config.MUTS[m] then
+		return m
+	end
+	local best, bestMult = 1, 1
+	local cap = Config.MUTS[m].mult
+	for i, mu in ipairs(Config.MUTS) do
+		if i > 1 and Config.mutAllowed(p, i) and mu.mult <= cap and mu.mult > bestMult then
+			best, bestMult = i, mu.mult
+		end
+	end
+	return best
+end
 
 -- IDÉE 2 : évolution des pets en « forme 2 » (règles pures : Shared/Evolution, tests/evolution.luau). Aucune forme payante : coût = `sacrifices` doublons
 -- de la même rareté + `costSeconds` du revenu actuel du joueur (pièces). Forme 2 : revenu x incomeMul (Config.petIncome, 4e argument), pv et attaque
@@ -317,7 +485,7 @@ end
 Config.UPGRADES = {
 	{ key = "slots", name = "Emplacements", emoji = "🏠", max = 8, cost = function(l) return 500 * 6 ^ l end,
 		desc = function(l) return (4 + l) .. " → " .. (5 + l) .. " emplacements" end },
-	{ key = "tm", name = "Tapis puissant", emoji = "🏃", max = 15, cost = function(l) return 100 * 2.4 ^ l end,
+	{ key = "tm", name = "Entraînement renforcé", emoji = "🏃", max = 15, cost = function(l) return 100 * 2.4 ^ l end,
 		desc = function(l) return string.format("Entraînement x%.2f → x%.2f", 1 + 0.35 * l, 1 + 0.35 * (l + 1)) end },
 	{ key = "fing", name = "Doigts agiles", emoji = "🧤", max = 8, cost = function(l) return 200 * 3 ^ l end,
 		desc = function(l) return string.format("Vol en %.2fs → %.2fs", Config.stealTime(l), Config.stealTime(l + 1)) end },
@@ -677,7 +845,7 @@ function Config.questText(t, n)
 	elseif t == "earn" then
 		return "Gagner " .. Config.fmt(n) .. " pièces"
 	elseif t == "train" then
-		return "Courir " .. n .. "s sur le tapis"
+		return "Courir " .. n .. "s sur le terrain d'entraînement"
 	elseif t == "pvp" then
 		return "Voler " .. n .. " œuf(s) à d'autres joueurs"
 	elseif t == "discover" then
@@ -795,8 +963,23 @@ Config.Assets = {
 			egg_shop = 107263083590167, egg_display = 97319750681430, price_sign = 102383457496281, egg_crate = 126488117770093, -- boutique d'œufs de la halle (HubShop.lua)
 			stall_E65050 = 114200926405547, stall_5AAAF0 = 107959240680372, stall_FFBE3C = 114829168110707 }, -- étals de la place (HubShop.lua)
 		pets = { Chat = 81991111371408, Chien = 90815266946917, Hamster = 130387777043821, Hibou = 95489512823854, Licorne = 119358850090330, Lion = 73493068085290, Manchot = 73235151647339, TRex = 113312935651236 },
+
+		-- Éclosion 3D : œufs coupés par rareté (roblox/blender/animations/make_hatch.py : Coquille_haut, Coquille_bas, 6 Eclat ; ids : blender/uploaded_ids_icons_eclosion.json),
+		-- publiés pour les clients dans ReplicatedStorage.HatchModels (r1..r10) par Builder.exportHatch ; absent : œuf de repli construit par le client (Hatch3D).
+		hatch = {
+			r1 = 127440837520264,
+			r2 = 82445098523927,
+			r3 = 101226271633060,
+			r4 = 93870746144255,
+			r5 = 138921229662236,
+			r6 = 115159483744571,
+			r7 = 78218313878974,
+			r8 = 81972017120559,
+			r9 = 101411628707099,
+			r10 = 108115166259797,
+		},
 	},
-	modelsMaxParts = { ["hub.kiosk"] = 150, ["hub.egg_shop"] = 90, ["hub.egg_display"] = 14, ["hub.price_sign"] = 8, ["hub.egg_crate"] = 12, ["hub.stall_E65050"] = 70, ["hub.stall_5AAAF0"] = 70, ["hub.stall_FFBE3C"] = 70, ["guards.dog"] = 80, ["guards.wolf"] = 80, ["guards.bear"] = 90, ["guards.knight"] = 100, ["traps.spikes"] = 60, ["traps.blade"] = 40, ["traps.ball"] = 30,
+	modelsMaxParts = { ["hatch.r1"] = 12, ["hatch.r2"] = 12, ["hatch.r3"] = 12, ["hatch.r4"] = 12, ["hatch.r5"] = 12, ["hatch.r6"] = 12, ["hatch.r7"] = 12, ["hatch.r8"] = 12, ["hatch.r9"] = 12, ["hatch.r10"] = 12, ["hub.kiosk"] = 150, ["hub.egg_shop"] = 90, ["hub.egg_display"] = 14, ["hub.price_sign"] = 8, ["hub.egg_crate"] = 12, ["hub.stall_E65050"] = 70, ["hub.stall_5AAAF0"] = 70, ["hub.stall_FFBE3C"] = 70, ["guards.dog"] = 80, ["guards.wolf"] = 80, ["guards.bear"] = 90, ["guards.knight"] = 100, ["traps.spikes"] = 60, ["traps.blade"] = 40, ["traps.ball"] = 30,
 		["castle.wall"] = 30, ["castle.tower"] = 80, ["castle.door"] = 50, ["castle.floor"] = 20, ["castle.interior"] = 600, ["props.chest"] = 40, ["props.torch"] = 20, ["props.flag"] = 20, ["props.castle"] = 220, ["props.mill"] = 120, ["props.pen"] = 40, ["props.lamp"] = 25, ["props.bench"] = 30, ["props.sign"] = 20, ["props.bridge_rail"] = 30, ["props.fence_corner"] = 10, ["props.fence_gate"] = 12, ["props.hut_small"] = 60, ["props.hut_big"] = 90,
 		["deco.flower_a"] = 6, ["deco.flower_b"] = 6, ["deco.flower_c"] = 6, ["deco.tuft"] = 4, ["deco.stone_flat"] = 4, ["deco.stone_round"] = 4, ["deco.lantern"] = 6, ["deco.sign_stars"] = 14,
 		["terrain.cliff_a"] = 14, ["terrain.cliff_b"] = 14, ["terrain.cliff_corner"] = 14, ["terrain.stairs"] = 12, ["terrain.waterfall"] = 10, ["terrain.islet"] = 12,
@@ -833,7 +1016,7 @@ Config.Assets = {
 	decorFallbackParts = 240, -- Parts procédurales de repli de ce décor (modèle absent, refusé ou trop lourd)
 	hubShopBudgetParts = 240, -- lot modèles texturés : boutique d'œufs, présentoirs, panneaux, caisses et étals de la place : coût MESURÉ (209 Parts), budget séparé, contrôlé à la pose (HubShop.build)
 	groveBudgetParts = 800, -- lot modèles texturés : bosquets (grove_*, clairière, lisière) posés d'un bloc, coût MESURÉ, budget SÉPARÉ (DecorData pool « groves »)
-	decorOff = {}, -- { famille = true } désactive une famille de DecorData (ex. { conveyor_belt = true, hub_dome = true })
+	decorOff = { conveyor_belt = true }, -- mission Monde : plus aucun tapis (le carrousel d'œufs prend sa place) ; -- { famille = true } désactive une famille de DecorData (ex. { conveyor_belt = true, hub_dome = true })
 	reliefBudgetParts = 700, -- falaises, cascades, îlots Blender : budget séparé, posé après la carte
 	-- Arbres Blender (6 variantes) : hauteur cible de chacun (studs) ; variante choisie selon la zone (Placement.treeVariant), échelle ±15 %, rotation libre.
 	treeHeights = { tree_oak_a = 10, tree_oak_b = 10, tree_birch = 10, tree_pine = 11, tree_sakura = 10, tree_round = 8 },
@@ -853,7 +1036,7 @@ Config.Assets = {
 	decoFallbackMax = 40, -- Parts procédurales de repli (fleurs) si les modèles Blender manquent -- pire cas de Parts des modèles Blender du château (murs, tours, portes, coffre, torches, drapeaux, fond)
 	-- Hauteurs cibles en studs (le joueur mesure ~5). Chaque modèle est mis à l'échelle sur SA HAUTEUR d'après GetExtentsSize puis remesuré (±10 %) ;
 	-- mesure impossible = modèle non posé (repli procédural), jamais d'échelle brute.
-	targetHeights = { player = 5, petMin = 1.7, petMax = 2.5, petHard = 3.4, eggMin = 1.8, eggMax = 2.9, lamp = 8, bench = 2.5, fountain = 7, hut = 11, mill = 20, dog = 2.5, wolf = 3, bear = 5, knight = 4.5, tower = 24, chest = 4, torch = 3, flag = 7 },
+	targetHeights = { player = 5, petMin = 1.7, petMax = 2.5, petHard = 3.4, petFloor = 1, eggMin = 1.8, eggMax = 2.9, lamp = 8, bench = 2.5, fountain = 7, hut = 11, mill = 20, dog = 2.5, wolf = 3, bear = 5, knight = 4.5, tower = 24, chest = 4, torch = 3, flag = 7 },
 	-- Seules ces pièces (nom de base, sans suffixe de couleur) gardent un matériau Metal ; Neon seulement pour les flammes ; tout le reste en plastique lisse.
 	metalParts = { Anneau = true, Tige = true, Serrure = true, Poignee = true, Fer = true, Cercles = true, Pics = true, Lame = true, Herse = true },
 	neonParts = { Flamme = true, Aureole = true, Fissure = true, Lanterne = true }, -- Lanterne : arche de l'arène (arena_gate)
@@ -1088,13 +1271,56 @@ function Config.inBase(level, rx, rz, ry)
 	return math.abs(rx) <= halfX + 1 and rz >= -27 and rz <= backZ + 1 and (ry == nil or ry < 30)
 end
 
--- Hauteur cible d'un pet : 1,7 à 2,1 studs selon la rareté (1..6, joueur = 5), multipliée par l'échelle de sa taille, jamais plus de 3 (60 % d'un joueur).
-function Config.petTargetHeight(tier, sizeScale)
+-- LOT B (P2-5) : plafond de hauteur PAR ESPÈCE (studs, joueur = 5). Défaut = petHard (3,4 = 68 % d'un joueur) ; les espèces larges (ailes déployées,
+-- tentacules, corps massif) ont un plafond plus bas car leur empreinte dépasse leur hauteur. Aucun plafond au-dessus de petHard (testé).
+Config.PET_HEIGHT_CAP = {
+	["Dragon"] = 3.2, ["Kraken"] = 3.2, ["Wyrm astral"] = 3.2, ["Mammouth"] = 3.2, ["Hydre des marais"] = 3.2, ["Golem de pierre"] = 3.2,
+	["Dragon de lave"] = 3.2, ["Léviathan"] = 3.2, ["Dragon de cristal"] = 3.2, ["Titan de l'orage"] = 3.2, ["Dragon céleste"] = 3.2,
+	["Baleine des étoiles"] = 3.2, ["Dragon squelette"] = 3.2, ["Minotaure"] = 3.2, ["Yéti"] = 3.2, ["Cerbère"] = 3.2, ["Manticore"] = 3.2,
+}
+function Config.petHeightCap(petIdx)
+	local H = Config.Assets.targetHeights
+	local def = type(petIdx) == "number" and Config.PETS[petIdx] or nil
+	local c = def and Config.PET_HEIGHT_CAP[def.name] or H.petHard
+	return math.min(c, H.petHard)
+end
+
+-- Hauteur cible d'un pet : base 1,7 à 2,5 studs selon la rareté (1..10, joueur = 5), multipliée par l'échelle de sa taille (Config.SIZES[s].scale).
+-- Lot B : au-dessus de la taille Normale, si la plus grande taille (Colossal) dépasserait le plafond de l'espèce (Config.petHeightCap), les hauteurs
+-- au-dessus de la base sont COMPRESSÉES linéairement (même facteur pour Grand, Géant, Colossal) : l'ordre des tailles est strictement conservé
+-- (Géant < Colossal pour toutes les espèces, plus de « Géant = Colossal »), Colossal touche le plafond, rien ne le dépasse. Les tailles <= Normale ne
+-- changent pas ; plancher petFloor (1 stud) pour que les petits restent visibles. petIdx facultatif (sans lui : plafond petHard, ancien appel).
+-- Les mutations ne changent jamais la taille (Builder.mutateModel ne redimensionne rien, testé).
+function Config.petTargetHeight(tier, sizeScale, petIdx)
 	local H = Config.Assets.targetHeights
 	local t = math.min(math.max(type(tier) == "number" and tier == tier and tier or 1, 1), Config.TIER_COUNT)
 	local base = H.petMin + (H.petMax - H.petMin) * (t - 1) / (Config.TIER_COUNT - 1)
 	local k = (type(sizeScale) == "number" and sizeScale == sizeScale and sizeScale > 0) and sizeScale or 1
-	return math.min(base * k, H.petHard)
+	local raw = base * k
+	local cap = Config.petHeightCap(petIdx)
+	if raw > base then
+		local maxScale = 1
+		for _, z in ipairs(Config.SIZES) do
+			maxScale = math.max(maxScale, z.scale or 1)
+		end
+		local rawMax = base * math.max(maxScale, k)
+		if rawMax > cap and cap > base then
+			raw = base + (raw - base) * (cap - base) / (rawMax - base)
+		end
+	end
+	return math.max(math.min(raw, cap), H.petFloor or 0)
+end
+
+-- Facteur visuel de la forme 2 (idée 2, x Config.EVOLUTION.visualScale) borné pour qu'un pet évolué ne dépasse jamais le plafond de son espèce.
+function Config.petEvolvedScale(petIdx, sizeScale)
+	local evo = Config.EVOLUTION
+	local k = evo and evo.visualScale or 1
+	local def = Config.PETS[petIdx]
+	if not def then
+		return k
+	end
+	local h = Config.petTargetHeight(def.tier, sizeScale, petIdx)
+	return math.max(1, math.min(k, Config.petHeightCap(petIdx) / h))
 end
 
 -- Protection de l'œuf de rareté `tier` : Commun = nid à barrière, Rare/Épique = dôme de verre, Légendaire = cage, Mythique/Cosmique = cristaux.
@@ -1304,7 +1530,7 @@ end
 function Config.carouselDefault(coins)
 	local best = 1
 	for i, price in ipairs(Config.EGG_PRICE) do
-		if i <= Config.SHOP_MAX_TIER and Config.tierLive(i) and coins >= price then
+		if i <= Config.SHOP_MAX_TIER and price > 0 and Config.tierLive(i) and coins >= price then
 			best = i
 		end
 	end
@@ -1315,7 +1541,7 @@ end
 function Config.shopTiers()
 	local out = {}
 	for t = 1, math.min(Config.SHOP_MAX_TIER, Config.TIER_COUNT) do
-		if Config.tierLive(t) then
+		if Config.tierLive(t) and (Config.EGG_PRICE[t] or 0) > 0 then
 			out[#out + 1] = t
 		end
 	end
@@ -1541,6 +1767,7 @@ Config.Animations = {
 	petLook = true, -- les yeux des pets regardent autour
 	petMouth = true, -- la bouche des pets s'anime
 	menuTransitions = true, -- ouverture et fermeture animées des menus
+	petAnim3D = true, -- pets Blender du monde animés par pièce (PetAnim : Idle, Walk, Happy, Sleep, Hatch), client seulement (PetAnimWorld.client.lua)
 	reward = true, -- confettis lors d'une récompense (chapitre, succès, énigme, rare)
 	zones = true, -- barrières de zone pulsantes et dissolution à l'ouverture
 	characterPop = true, -- petite secousse de caméra quand on prend un œuf ou qu'on est attrapé
@@ -2028,7 +2255,8 @@ function Config.contactLines()
 end
 
 -- Mini-carte (coin droit) : activable par le bouton 🗺 ; `radius` studs du centre au bord, `size` pixels, `hz` mises à jour par seconde (faible : mobile).
-Config.MINIMAP = { enabled = true, radius = 260, size = 112, sizeSmall = 84, hz = 4, guardRange = 90, maxDots = 24 }
+Config.MINIMAP = { enabled = false, -- décision utilisateur : pas de minimap
+	 radius = 260, size = 112, sizeSmall = 84, hz = 4, guardRange = 90, maxDots = 24 }
 
 Config.HUD = {
 	debugStats = false, -- compteur FPS / ping / Parts affiché en haut (F3 l'affiche ou le masque en jeu)
@@ -2208,7 +2436,7 @@ function Config.oddsText()
 		return table.concat(out, " · ")
 	end
 	return "🎲 Probabilités de base. L'œuf annoncé fixe la rareté du pet. Seule exception : " .. Config.UPGRADE.base .. "% de chances d'une amélioration d'un cran, signalée « AMÉLIORÉ ! » (Trèfle, événements, Pass Chance et Potion augmentent cette part, plafonnée à 70%). Jamais de rareté inférieure. Par œuf : " .. Config.eggOddsText() .. " Rareté des œufs du tapis du marché (standard) : " .. Config.beltOddsText("normal") .. " Mutations : "
-		.. pct(Config.MUTS, "Aucune") .. " (le Biome Alien multiplie la mutation Alien par 5). Tailles : " .. pct(Config.SIZES, "Normal") .. "."
+		.. pct(Config.MUTS, "Aucune") .. " (le Biome Alien multiplie la mutation Alien par 5). Chaque espèce n'a que les variantes qui existent pour elle (créatures mythiques : normal ou doré) : la part totale de mutation reste la même, répartie sur ses variantes. Tailles : " .. pct(Config.SIZES, "Normal") .. "."
 end
 
 ---------------------------------------------------------------- REFONTE (lot 1) : tables de données de la nouvelle carte, du tapis, des territoires, de l'énigme
@@ -2370,8 +2598,14 @@ Config.TERR = {
 Config.TERR_ORDER = { "wild", "gusNW", "gusSW", "mara", "zed" }
 Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +15 % vue et ouïe par vol réussi dans les 60 s, plafond +45 %, retour à la normale 30 s après le dernier vol
 
--- B.3 Tapis roulant central.
+-- Carrousel d'œufs (mission Monde, décision utilisateur : plus AUCUN tapis) : un anneau d'œufs de TOUTES les raretés tourne au centre de la place, à l'ancien
+-- emplacement du tapis. Chaque œuf est une OFFRE FIXE (jamais un tirage : le prix et la rareté sont affichés, la rotation est purement visuelle et le serveur ne lit
+-- jamais la position de l'œuf, seulement sa rareté et la distance au centre). Pièces : achat direct de la rareté choisie ; Exclusif (jamais en pièces) et achats
+-- en Robux : l'invite ouvre l'onglet des œufs de la boutique (produits garantis existants).
+Config.CAROUSEL = { x = 10, z = 0, ringR = 8, platformR = 12.5, degPerSec = 16, range = 24, eggY = 4.2 }
+-- B.3 Tapis roulant central (désactivé : voir Config.BELT.enabled)
 Config.BELT = {
+	enabled = false, -- mission Monde (décision utilisateur) : AUCUN tapis (central, doré, privé) ; le code reste inerte tant que ce drapeau est faux. Achats d'œufs rares : boutique d'œufs ; bienvenue : œuf donné directement
 	speed = 3, length = 60, maxEggs = 12, interval = 5, priceRatio = 0.6, buyCooldown = 3, legendaryDelay = 2, legendaryPerMinute = 1,
 	-- BESTIAIRE V2 : baisse des raretés de base ESSAYÉE puis annulée (casse les bandes de rythme des lots 9/16) : voir roblox/BESTIAIRE_V2_NOTES.md §3.
 	weights = { normal = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 }, golden = { 29.3205, 14.55, 31.5, 15.75, 6.5, 1.9, 0.469925, 0.009, 0, 0.000575 } }, -- lot 9 : doré = x2 à x2,5 du standard sur les raretés >= Rare (mesuré : +15 à +35 % de progression)
@@ -2469,12 +2703,12 @@ Config.BASE_WEIGHTS2 = { 1, 2, 4, 15, 50, 180, 700, 2500, 2500, 9000 } -- lot 9 
 Config.BASE_LEVELS2 = {
 	{ score = 0, name = "Enclos de bois", emoji = "🪵", model = "level1", size = 52, slots = 0, income = 0, lock = 0 },
 	{ score = 18, name = "Chalet du Couvoir", emoji = "🛖", model = "l2", size = 56, slots = 1, income = 0.05, lock = 20 },
-	{ score = 337, name = "Maison-Tour", emoji = "🏡", model = "l3", size = 58, slots = 1, income = 0.10, lock = 25, alarm = true },
+	{ score = 337, name = "Maison-Tour", emoji = "🏡", model = "l3", size = 58, slots = 1, income = 0.10, lock = 25 },
 	{ score = 1092, name = "Maison à l'auvent", emoji = "🏠", model = "l4", size = 60, slots = 2, income = 0.15, lock = 30 },
-	{ score = 1866, name = "Maison au garage", emoji = "🏘️", model = "l5", size = 64, slots = 2, income = 0.20, lock = 35, guardDog = true },
+	{ score = 1866, name = "Maison au garage", emoji = "🏘️", model = "l5", size = 64, slots = 2, income = 0.20, lock = 35 },
 	{ score = 4695, name = "Villa moderne", emoji = "🏢", model = "l6", size = 66, slots = 3, income = 0.30, lock = 40 },
 	{ score = 17754, name = "Grande villa", emoji = "🏰", model = "l7", size = 68, slots = 3, income = 0.40, lock = 50, needTier = 5 },
-	{ score = 64000, name = "Château doré", emoji = "👑", model = "l8", size = 72, slots = 4, income = 0.50, lock = 60, needTier = 6, shieldBonus = 10 },
+	{ score = 64000, name = "Château doré", emoji = "👑", model = "l8", size = 72, slots = 4, income = 0.50, lock = 60, needTier = 6 },
 }
 -- Montée de niveau de la maison (D.4) : durée totale 4,5 s, phases ① échafaudage 0,8 s ② poussière + onde 0,4 s ③ échange ancienne/nouvelle maison 1,5 s ④ fête 1,8 s.
 -- `hide` = profondeur (studs) où la nouvelle maison attend sous le sol ; `announceFrom` = niveau à partir duquel tout le serveur est prévenu.
@@ -2493,8 +2727,24 @@ function Config.upgradeBanner(level)
 	parts[#parts + 1] = "revenus +" .. math.floor((lv.income or 0) * 100 + 0.5) .. " %"
 	return "🏠 Niveau " .. level .. " : " .. lv.name .. " ! " .. table.concat(parts, ", ")
 end
--- Alarme d'intrusion (niveau 3), chien de garde (niveau 5, intrus ralenti x0,7 pendant 3 s à l'entrée), bouclier d'œuf du niveau 8 (+10 s).
-Config.INTRUDER = { alarmCooldown = 12, dogMul = 0.7, dogSeconds = 3, dogCooldown = 20, margin = 1 }
+-- Sécurité de la base (mission Monde) : AUCUNE sécurité n'est intégrée aux maisons (ni alarme, ni chien, ni bonus de bouclier de niveau). Cinq modules OPTIONNELS
+-- s'achètent en PIÈCES (jamais en Robux) sur les postes du devant de la base ; règles pures dans Security.lua. `level` = niveau de maison minimal, `cooldown` = secondes
+-- entre deux déclenchements (par visiteur, sauf l'alarme : par hôte). Prix indicatifs, à régler après un playtest (aucune simulation d'économie dessus).
+Config.SECURITY = {
+	modules = {
+		alarm = { name = "Alarme", emoji = "🔔", cost = 1500, level = 1, cooldown = 12, desc = "Te prévient (sans nom) quand un visiteur entre dans ta base." },
+		camera = { name = "Caméra", emoji = "📹", cost = 25000, level = 2, cooldown = 15, desc = "Te prévient avec le nom du visiteur et garde un journal des 5 derniers." },
+		laser = { name = "Lasers", emoji = "🔴", cost = 400000, level = 3, cooldown = 15, mul = 0.5, seconds = 2.5, desc = "Un visiteur qui franchit le faisceau est ralenti de moitié 2,5 s." },
+		guard = { name = "Garde", emoji = "💂", cost = 8000000, level = 4, cooldown = 25, after = 2, desc = "Reconduit un visiteur hors de ta base après 2 s (jamais un ami)." },
+		fence = { name = "Clôture électrique", emoji = "⚡", cost = 60000000, level = 5, cooldown = 10, mul = 0.35, seconds = 1.2, push = 38, desc = "Décharge et repousse un visiteur qui passe la clôture." },
+	},
+	postZ = -12, postStep = 8, -- postes d'achat : alignés sur z local -12, un tous les 8 studs, centrés sur x = 0
+	fenceSpacing = 8, fenceGap = 9, fenceMaxPosts = 60, -- poteaux de la clôture : espacement, demi-ouverture de la porte, plafond de Parts
+	laserZ = -24.5, laserHalf = 12, -- faisceaux : devant la base (z local), demi-largeur
+	ravenUnaffected = true, -- le corbeau chipeur n'est PAS concerné : aucune protection payante (lot 7b), seulement des alertes
+}
+-- Visiteur ralenti par un module : multiplicateur posé par `Security` (x0,5 lasers, x0,35 clôture) ; le chien intégré (x0,7) n'existe plus.
+Config.INTRUDER = { margin = 1 }
 -- Texte du cadenas d'un emplacement non débloqué : le prochain affiche son coût (amélioration en pièces, niveau de maison ou pass).
 function Config.slotHint(idx, capacity, upSlots, level, hasPassExtra)
 	if idx ~= capacity + 1 then
@@ -2566,7 +2816,7 @@ Config.HEN = {
 -- Textes du HUD (onboarding et chapitres) : tous < 110 octets.
 Config.ONBOARD2 = {
 	"🥚 Touche ton œuf pour le faire éclore",
-	"🛤️ Prends l'œuf de bienvenue sur le tapis",
+	"🎁 Ton œuf de bienvenue est dans ta base",
 	"🏠 Pose-le dans ta base",
 	"🧺 Chipe un œuf dans l'enclos sauvage",
 }
@@ -2620,10 +2870,14 @@ Config.CALENDAR = {
 -- r1..r8 et r10 (décision : la valeur du brief r8 = 0,04, r10 = 0,01 sous-estimait la rareté réelle du lot 9 d'un facteur 2 à 5) ; r9 Exclusif ne sort jamais du tapis
 -- (poids 0, achat seulement) : référence 0,006 (plus rare que Secret 0,008, moins que Divin 0,005), car le compteur exige un poids > 0. N figé dans le slot à l'éclosion
 -- (slot.o, slot.ov = version) : changer REF plus tard ne réécrit jamais un ancien chiffre ; un slot sans `o` (pet éclos avant le lot 10) affiche « — ».
-Config.ODDS = { version = 1, billboardMin = 1000, REF = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0.001, 0.00025 } }
+-- Lot B : version 2 = part de mutation PROPRE À L'ESPÈCE (Odds.forPet) et 6 tailles (Minuscule) ; les slots figés en version 1 gardent leur chiffre.
+Config.ODDS = { version = 2, billboardMin = 1000, REF = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0.001, 0.00025 } }
 -- LOT 10 : effets d'éclosion (HatchPlan + HatchFx) et de combat (IntroPlan + BattleIntro, TypeFx). replaceCine : la cinématique 3D d'éclosion (CinematicKit.hatchPlan)
 -- n'est plus jouée (HatchFx gère lui-même le zoom). Mobile : reduced (particules / 2), plafonds 220 / 120 / 80 instances (dans les modules), 30 FPS visés.
 Config.HATCH_FX = { Enabled = true, replaceCine = true, billboardSeconds = 6 }
+-- Éclosion 3D (StarterPlayerScripts/Hatch3D + Shared/Hatch3DPlan) : scène 3D indépendante (ViewportFrame) à la place de l'écran 2D de HatchFx ; une erreur
+-- coupe la 3D pour la session et rend la main à l'écran 2D. false : écran 2D seul (comportement d'avant).
+Config.HATCH_3D = { Enabled = true }
 Config.BATTLE_FX = { Enabled = true, intro = true, typeFx = true, specialEvery = 5, scene = true } -- scene : combat en vue face à face (BattleScene) ; false = ancien panneau compact
 -- Données des effets par type (ReplicatedStorage/TypeFx, partagé) ; absent hors de Roblox (tests purs) : le client relit alors le module directement.
 do
@@ -2644,6 +2898,34 @@ Config.ICONS = {
 	type_lumiere = 136542493297233, type_ombre = 97202454024141, type_plante = 110639649572139, type_terre = 112520404946573,
 	ui_bouclier = 136315741394095, ui_cadenas = 71647030149825, ui_coeur = 91429395170558, ui_epee = 116607687889590, ui_etoile = 99988006769146,
 	ui_pastille_rouge = 75154857237999, ui_trophee = 117839068590655, ui_victoire_defaite = 84125463363173,
+	-- Icônes PNG uploadées (thème ICÔNES, Jeu 1) : 91 pets (clé = Bestiary.MODEL_V2), 10 œufs oeuf_r1..10, 4 PNJ npc_*. Mêmes règles : serveur (Main, chargement) + repli emoji.
+	PetAlien_v2 = 77461092848975, PetCalmar_v2 = 138368912894058, PetChat_v2 = 103816007611760, PetChien_v2 = 88557802174297,
+	PetDragon_v2 = 75237974627643, PetHamster_v2 = 101066064274649, PetHibou_v2 = 123108931187216, PetKraken_v2 = 100210850143338,
+	PetLapin_v2 = 118730467203635, PetLicorne_v2 = 120673025557067, PetLion_v2 = 78219445561529, PetManchot_v2 = 73660609363438,
+	PetPanda_v2 = 83599889142860, PetPoussin_v2 = 80656489349016, PetRenard_v2 = 113635987638490, PetTRex_v2 = 81545533325970,
+	PetTigre_v2 = 118763964263042, PetWyrm_v2 = 128765483591776, pet_abeille_v2 = 124617451440692, pet_aigle_v2 = 102429156129580,
+	pet_anguille_electrique_v2 = 106375842174468, pet_araignee_geante_v2 = 125420787742971, pet_baleine_des_etoiles_v2 = 103595338067662, pet_basilic_v2 = 108064610733555,
+	pet_bebe_phoque_v2 = 100152100560759, pet_belier_ardent_v2 = 130812265724930, pet_cameleon_v2 = 112552627889621, pet_canard_v2 = 120759937788250,
+	pet_castor_v2 = 116201754299792, pet_cerbere_v2 = 74855265057289, pet_chauve_souris_v2 = 79728940602974, pet_cheval_v2 = 109590807245770,
+	pet_chimere_d_ombre_v2 = 131385839733056, pet_coccinelle_v2 = 102538539594253, pet_cochon_v2 = 134960546101337, pet_corbeau_couronne_v2 = 124247661568840,
+	pet_crocodile_v2 = 83656447871528, pet_demon_enchaine_v2 = 109956950082444, pet_dragon_celeste_v2 = 135157548159400, pet_dragon_de_cristal_v2 = 73690123980466,
+	pet_dragon_de_lave_v2 = 105909478879900, pet_dragon_squelette_v2 = 72323440832903, pet_ecureuil_etincelle_v2 = 107436718101016, pet_escargot_v2 = 101100674423854,
+	pet_faucheur_v2 = 126212061583773, pet_fenrir_v2 = 124888444333865, pet_flamant_rose_v2 = 109315358352880, pet_golem_de_pierre_v2 = 82537669062396,
+	pet_grenouille_v2 = 84497505812560, pet_griffon_v2 = 129315455463571, pet_herisson_v2 = 98321353740163, pet_hydre_des_marais_v2 = 75540896172160,
+	pet_kelpie_v2 = 103154263566447, pet_koala_v2 = 100643415619131, pet_leopard_des_neiges_v2 = 107399860276325, pet_leviathan_v2 = 129860725924386,
+	pet_lievre_arctique_v2 = 113278462948426, pet_loup_de_cristaux_v2 = 121663573649536, pet_loup_de_glace_v2 = 106605501351526, pet_loup_garou_citrouille_v2 = 132778803575280,
+	pet_loup_gris_v2 = 94475008153811, pet_lynx_tonnerre_v2 = 92246512529292, pet_mammouth_v2 = 71175704593410, pet_manticore_v2 = 84195477688320,
+	pet_minotaure_v2 = 97556377345171, pet_morse_v2 = 119880184287536, pet_mouton_v2 = 122092746225212, pet_oiseau_tonnerre_v2 = 135028789455870,
+	pet_ours_brun_v2 = 85832754679156, pet_panthere_d_ombre_v2 = 101211584565047, pet_pegase_v2 = 97326991021554, pet_perroquet_v2 = 120952970647975,
+	pet_phenix_de_feu_v2 = 94713447173584, pet_phenix_solaire_v2 = 135470481866711, pet_qilin_sacre_v2 = 71524072071120, pet_renard_a_neuf_queues_v2 = 87287412944194,
+	pet_renne_etoile_v2 = 110580977701450, pet_renne_v2 = 110967527663477, pet_requin_eclair_v2 = 119523695870322, pet_requin_v2 = 81842654788764,
+	pet_salamandre_v2 = 140614277507785, pet_scorpion_abysses_v2 = 135294818987637, pet_seraphin_lion_v2 = 82831467373161, pet_serpent_foudre_v2 = 79889684940645,
+	pet_souris_v2 = 129089942552814, pet_sphinx_v2 = 115935596023402, pet_tigre_aile_a_runes_v2 = 93761353238443, pet_titan_de_l_orage_v2 = 110489890643631,
+	pet_tortue_v2 = 83935851626621, pet_wendigo_v2 = 87795922295344, pet_yeti_v2 = 136032091995539, npc_enfant_v2 = 98983483969514,
+	npc_fermier_v2 = 118728458584076, npc_garde_v2 = 95294498486240, npc_marchand_v2 = 72971162055777, oeuf_r1 = 74851442075982,
+	oeuf_r10 = 117552505985588, oeuf_r2 = 120048359603782, oeuf_r3 = 116393911835663, oeuf_r4 = 88052678507554,
+	oeuf_r5 = 126528600624694, oeuf_r6 = 106067182117813, oeuf_r7 = 108548599479441, oeuf_r8 = 125355270559555,
+	oeuf_r9 = 126141880333182,
 }
 -- Écran de chargement (ReplicatedFirst/LoadingScreen) : Decal approuvé « Chipe-Oeufs accroche v2 » (1920 x 1080). ReplicatedFirst ne peut pas lire Config au démarrage :
 -- l'identifiant est répété dans ReplicatedFirst/LoadingPlan.lua (CFG.image), un test vérifie qu'ils restent identiques.
@@ -2883,13 +3165,13 @@ do
 	S.EggDivine = P(3736452072, 6999, "eggs", { eggTier = 10, guaranteed = true })
 	S.LuckPotionMini = P(3736703579, 29, "luck")
 	S.LuckPotion = P(3734229337, 99, "luck")
-	S.GoldenBelt = P(3736121227, 99, "luck")
+	S.GoldenBelt = P(3736121227, 99, "luck", { retired = true }) -- plus de tapis : retiré de la vente
 	S.ServerLuck = P(3736121217, 129, "luck")
 	S.DoubleLuck = P(3736703673, 149, "luck")
 	S.Lucky = G(2093447290, 149, "luck")
 	S.Fast = G(2097173053, 149, "luck")
 	S.Speed = G(2092253306, 149, "luck")
-	S.PrivateBelt = G(2098265697, 299, "luck")
+	S.PrivateBelt = G(2098265697, 299, "luck", { retired = true }) -- plus de tapis : retiré de la vente
 	S.Lucky2 = G(2102045961, 349, "luck")
 	S.CoinPackS = P(3736703557, 19, "coins")
 	S.CoinPack = P(3734229339, 99, "coins")
@@ -2920,7 +3202,7 @@ do
 		local bag = e.kind == "pass" and Config.PASSES or Config.PRODUCTS
 		local def = bag[key] or { name = key, emoji = "🛒", desc = "" }
 		bag[key] = def
-		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed" }) do
+		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed", "retired" }) do
 			def[f] = e[f]
 		end
 	end

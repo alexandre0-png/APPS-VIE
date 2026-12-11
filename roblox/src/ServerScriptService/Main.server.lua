@@ -159,6 +159,8 @@ task.spawn(function()
 		local petPub, petRefused = Builder.exportPets(assets)
 		print(("[Assets] pets publiés pour le combat : %d (refusés, plus de %d Parts : %d)"):format(petPub or 0, Config.Assets.combatMaxParts or 40, petRefused or 0))
 	end)
+	assets.loadGroup("hatch") -- éclosion 3D : œufs coupés publiés pour les clients (ReplicatedStorage.HatchModels)
+	print("[Assets] éclosion 3D : " .. Builder.exportHatch(assets) .. " œuf(s) coupé(s) publiés")
 	local propParts, propCount = Builder.dressWorld(assets)
 	print("[Assets] accessoires Blender : " .. propCount .. " posés (" .. propParts .. " Parts)")
 	assets.loadGroup("guards")
@@ -251,8 +253,17 @@ local pendingSaves, saveLater = {}, nil -- profils à sauvegarder en arrière-pl
 local beltBuy -- définie avec le tapis roulant central (section dédiée) ; déclarée ici car le gestionnaire de prompts l'utilise
 -- lot 9b : Calendar (règles pures du calendrier de 30 jours) et Cal (fonctions du bloc « Lot 9b » plus bas) logent dans Lot7 : AUCUNE variable locale de plus (limite de 200 atteinte)
 local Lot7 = { Calendar = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Calendar")), Odds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Odds")), Cal = {}, luckUntil = 0, luckBy = nil, compPaid = 0, L16 = {}, L18 = {} } -- lot 7 : Corbeau, tapis privé, bonus serveur, PolicyService (fonctions ajoutées dans le bloc « Lot 7 » plus bas)
+-- Thème icônes : clé PNG d'une espèce (IconKeys, pur) et URL publiée par le chargement d'icônes au démarrage ; nil tant qu'elle n'est pas prête (emoji de repli).
+Lot7.IconKeys = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("IconKeys"))
+function Lot7.iconUrl(key)
+	local folder = ReplicatedStorage:FindFirstChild("Icons")
+	local url = key and folder and folder:GetAttribute(key)
+	return type(url) == "string" and url ~= "" and url or nil
+end
+Lot7.HatchFloor, Lot7.Hatch3DPlan = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HatchFloor")), require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Hatch3DPlan")) -- éclosion 3D : plancher d'animation validé ici
 Lot7.Evolution, Lot7.REvo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Evolution")), newRemote("Evo") -- idée 2 : évolution des pets (règles pures) ; Evo = serveur -> client (aperçu, résultat)
 Lot7.Heist, Lot7.GuardAI, Lot7.ZoneIntro, Lot7.Hall = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Heist")), require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GuardAI")), require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ZoneIntro")), { L = nil, M = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CastleHall")) } -- mission vol/gardiens : règles du vol (zone sûre, délai, verrou de rareté, plafonds) et IA par états
+Lot7.Security = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Security")) -- mission Monde : modules de sécurité de la base (achetés en pièces, règles pures)
 -- Lot 10 : 42 icônes d'interface (Config.ICONS = IDs de DÉCAL). Chargées une fois en arrière-plan (InsertService:LoadAsset sous pcall, une seule tentative par
 -- icône), URL d'image (Decal.Texture) publiée en attribut du dossier ReplicatedStorage.Icons ; échec = attribut absent, le client garde l'emoji de repli.
 task.spawn(function()
@@ -314,9 +325,10 @@ local function validSlot(i)
 	return type(i) == "number" and i % 1 == 0 and i >= 1 and i <= Config.SLOTS_MAX
 end
 -- sfx (optionnel) : clé de Config.SOUNDS jouée par le client avec le message
-local function notify(player, msg, sfx)
+-- iconKey (facultatif) : clé d'icône PNG d'une créature citée ; le client l'affiche à la place de l'emoji (thème icônes).
+local function notify(player, msg, sfx, iconKey)
 	if player and player.Parent then
-		RNotify:FireClient(player, msg, sfx)
+		RNotify:FireClient(player, msg, sfx, iconKey)
 	end
 end
 
@@ -337,8 +349,7 @@ local function hatchTime(s, tier)
 	return Rules.hatchTime(tier, s.data.up.inc, s.passes.Fast == true) * (s.passes.Lucky2 == true and Config.TRANSPARENT.lucky2Hatch or 1) -- lot 18 : pass Confort+ (-10 % fixe)
 end
 local function shieldTime(s)
-	local lv = Config.BASE_LEVELS[s.baseLevel or 1]
-	return Rules.shieldTime(s.data.up.lock) * (s.passes.VipBase == true and Config.VIP_SHIELD_MUL or 1) + (lv and lv.shieldBonus or 0) -- château doré : +10 s
+	return Rules.shieldTime(s.data.up.lock) * (s.passes.VipBase == true and Config.VIP_SHIELD_MUL or 1) -- mission Monde : plus aucun bonus de bouclier lié à la maison (sécurité = modules achetés)
 end
 -- Multiplicateur de vitesse de marche (pass « Vitesse+ »), appliqué aussi à la tolérance anti-triche.
 local function speedMul(s)
@@ -385,6 +396,7 @@ local function rollPet(s, eggTier, guaranteed, fixed)
 	local open = Config.debugForceTier(RunService:IsStudio()) and Config.allEventTags() or Lot7.L16.openEv(os.time()) -- A5 : espèces d'événement / de saison seulement dans leur fenêtre (A9 : toutes, Studio seulement)
 	local pet = Rules.rollPet(eggTier, up, alien, rnd, guaranteed, open)
 	pet.p = L15.Rewards.featuredPick(Config, L15.Rewards.rotation(Config, L15.Rewards.weekOf(os.time() // 86400)), pet.p, rnd) -- lot 15 : espèce vedette de la semaine (poids x2)
+	pet.m = Rules.fitMut(pet.p, pet.m) -- lot B : la vedette change l'espèce : la variante est ramenée à une variante compatible avec la nouvelle espèce
 	return pet, up, alien, open
 end
 
@@ -550,6 +562,7 @@ local function snapshot(s)
 		stolen = d.stolen,
 		hatched = d.hatched,
 		cine = d.cine,
+		hf = Lot7.HatchFloor.sanitize(d.hf), -- éclosion 3D : plancher d'animation
 		quests = d.quests,
 		equip = d.equip,
 		luckLeft = math.max(0, d.luckUntil - os.time()),
@@ -638,7 +651,7 @@ end
 local function applySpeed(s)
 	local hum = getHum(s.player)
 	if hum and s.stun <= 0 then
-		local ws = Config.walkSpeed(s.data.speed) * speedMul(s) * Config.carryMul(carryTiers(s)) * mudMulOf(s) * ((s.slowUntil or 0) > os.clock() and Config.INTRUDER.dogMul or 1)
+		local ws = Config.walkSpeed(s.data.speed) * speedMul(s) * Config.carryMul(carryTiers(s)) * mudMulOf(s) * ((s.slowUntil or 0) > os.clock() and (s.slowMul or 1) or 1)
 		if math.abs(hum.WalkSpeed - ws) > 0.05 then
 			hum.WalkSpeed = ws
 		end
@@ -881,7 +894,12 @@ local function refreshPad(s, i, animate)
 			model:SetAttribute("Born", workspace:GetServerTimeNow())
 			CollectionService:AddTag(model, "PopIn")
 		end
-		s.labels[i] = Builder.sign(model.PrimaryPart, "", Config.TIERS[Config.PETS[sl.p].tier].color, labelY, 220)
+		-- étiquette de pet : visible à travers les murs, à 60 studs ; icône PNG de l'espèce à gauche (emoji de repli si l'icône manque)
+		local iconKey = Lot7.IconKeys.known(Config.ICONS, Lot7.IconKeys.species(Config.BESTIARY, sl.p))
+		s.labels[i] = Builder.sign(model.PrimaryPart, "", Config.TIERS[Config.PETS[sl.p].tier].color, labelY, 220, { alwaysOnTop = true, maxDist = 60, icon = iconKey ~= nil, iconUrl = Lot7.iconUrl(iconKey) })
+		if iconKey then
+			s.labels[i]:SetAttribute("IconKey", iconKey)
+		end
 	end
 end
 
@@ -1098,6 +1116,7 @@ local function applyBase(s, celebrate, force)
 			s.plot.padsChanged = nil
 			refreshAllPads(s)
 		end
+		Lot7.secRefresh(s) -- mission Monde : postes et appareils de sécurité reposés (la clôture suit la taille de la base)
 		K8.houseDecor(s.plot, level) -- lot 8B-meubles : décor intérieur cumulé du niveau, posé sur la nouvelle maison (hors du thread courant : LoadAsset cède la main)
 		if rose then
 			local plot = s.plot
@@ -1209,7 +1228,7 @@ function Lot7.dropSlot(s, i)
 end
 Lot7.PASSIVE = {
 
- sync = true, shopEv = true, seasonView = true, top = true, ravenList = true, cineSeen = true, evoPreview = true, onbSkip = true }
+ sync = true, shopEv = true, seasonView = true, top = true, ravenList = true, cineSeen = true, evoPreview = true, onbSkip = true, onbSeen = true, onbReplay = true, hatchSeen = true }
 
 function hatch(s, i, quiet)
 	local d = s.data
@@ -1304,7 +1323,7 @@ function hatch(s, i, quiet)
 		sync(s)
 		return
 	end
-	local big = Config.tierAtLeast(def.tier, "announce") or p.m > 1 or p.s >= 4
+	local big = Config.tierAtLeast(def.tier, "announce") or p.m > 1 or (Config.sizeRank(p.s) or 0) >= 4
 	local col = Config.MUTS[p.m].color or Config.TIERS[def.tier].color
 	Builder.burst(s.plot.pads[i].part.Position + Vector3.new(0, 3, 0), col, big and 90 or 25, big)
 	-- Rareté élevée ou tirage secret : cercle runique au sol, particules, pilier de lumière et contour lumineux du pet (Config.AURA)
@@ -1323,7 +1342,11 @@ function hatch(s, i, quiet)
 			game:GetService("Debris"):AddItem(hl, Config.AURA.seconds)
 		end
 	end
-	RHatch:FireClient(s.player, { p = p.p, s = p.s, m = p.m, slot = i, inc = Config.petIncome(p.p, p.s, p.m) * gmult(s), oneIn = oneIn < math.huge and oneIn or 0, egg = eggT, upgraded = p.tier > eggT, o = odds, first = firstOfTier })
+	-- éclosion 3D : envoi numéroté ; s'il peut faire monter le plancher (rareté = plancher), il attend le signalement « vu » du client (actions.hatchSeen)
+	s.hatchSeq = (s.hatchSeq or 0) + 1
+	s.hatchPend = s.hatchPend or {}
+	Lot7.HatchFloor.track(s.hatchPend, s.hatchSeq, def.tier, s.data.hf, os.clock())
+	RHatch:FireClient(s.player, { hid = s.hatchSeq, p = p.p, s = p.s, m = p.m, slot = i, inc = Config.petIncome(p.p, p.s, p.m) * gmult(s), oneIn = oneIn < math.huge and oneIn or 0, egg = eggT, upgraded = p.tier > eggT, o = odds, first = firstOfTier })
 	Lot7.oddsAnnounce(s, i, def, p, odds, oddsFx)
 	sync(s)
 end
@@ -1503,6 +1526,27 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 	Lot7.endQuiet(sessions[player]) -- vague 1 (A4-02) : une invite utilisée = le joueur a commencé
 	if CollectionService:HasTag(prompt, "BeltEgg") then
 		beltBuy(player, prompt)
+		return
+	end
+	if CollectionService:HasTag(prompt, "EggCarousel") then
+		-- mission Monde : carrousel d'œufs. Offre FIXE : seule la rareté de l'œuf (attribut posé par le serveur) et la distance au centre comptent, jamais sa position visuelle.
+		local ss, rr = sessions[player], getRoot(player)
+		local tier = prompt:GetAttribute("Tier")
+		local C = Config.CAROUSEL
+		if ss and rr and alive(player) and ss.stun <= 0 and type(tier) == "number" and Config.TIERS[tier] and math.sqrt((rr.Position.X - C.x) ^ 2 + (rr.Position.Z - C.z) ^ 2) <= C.range then
+			if (Config.EGG_PRICE[tier] or 0) > 0 then
+				Lot7.carouselBuy(ss, tier)
+			else
+				K8.remote:FireClient(player, { panel = "shop", tab = "eggs", vendor = "eggs" }) -- Exclusif : onglet des œufs en Robux (produit garanti)
+			end
+		end
+		return
+	end
+	if CollectionService:HasTag(prompt, "SecBuy") then
+		local ss, rr = sessions[player], getRoot(player)
+		if ss and rr and alive(player) then
+			Lot7.secBuy(ss, rr, prompt) -- mission Monde : poste d'achat d'un module de sécurité (tout est revalidé côté serveur)
+		end
 		return
 	end
 	if CollectionService:HasTag(prompt, "FastTravel") then
@@ -1771,7 +1815,8 @@ local function hitPlayer(s, g)
 	end
 	-- lot 8A (B.4 « prise par un gardien ») : le gardien qui CHARGE après l'alarme du nid reprend les œufs de SON territoire (ils regagnent leur nid)
 	local back = false
-	if g.charge == s.player then
+	local AW = Lot7.alarmWin and Lot7.alarmWin[g.terr]
+	if g.charge == s.player or (AW ~= nil and AW.player == s.player and os.clock() < AW.untilT and g.st.state == "chase") then -- mission Monde : dans un territoire à alarme (Mara, Zed), tout gardien qui rattrape le porteur reprend l'œuf (interception : ce n'est plus toujours le gardien réveillé qui frappe)
 		g.charge = nil
 		for i = #s.carry, 1, -1 do
 			local e = s.carry[i]
@@ -1797,29 +1842,68 @@ local function inPlot(s, root)
 	return Config.inBase(s.baseLevel or 1, rel.X, rel.Z, rel.Y) -- la plateforme grandit avec le niveau de la maison
 end
 
--- Intrusion dans la base de `host` par `visitor` (D.2) : alarme (niveau 3, notification à l'hôte) et chien de garde (niveau 5, intrus ralenti x0,7 pendant 3 s).
--- Chaque effet a un délai de récupération ; aucun des deux ne bloque le vol (la porte de base et la protection débutant restent les règles de protection).
+-- Intrusion dans la base de `host` par `visitor` (mission Monde) : AUCUNE sécurité intégrée, seuls les modules achetés par l'hôte (alarme, caméra, lasers, garde,
+-- clôture électrique : Security.onEntry) agissent. Jamais d'effet sur un ami de l'hôte ni sur l'hôte ; jamais d'œuf ni de pet perdu. L'amitié est un appel
+-- réseau (cache 5 min) : tout se passe dans une tâche à part, la boucle des joueurs ne cède jamais.
 local function onIntrusion(host, visitor)
-	local lv = Config.BASE_LEVELS[host.baseLevel or 1]
-	if not lv then
+	if type(host.data.sec) ~= "table" or next(host.data.sec) == nil or not host.plot then -- aucun module acheté : rien ne se passe
 		return
 	end
-	local now = os.clock()
-	if lv.alarm and now - (host.lastAlarm or -99) >= Config.INTRUDER.alarmCooldown then
-		host.lastAlarm = now
-		notify(host.player, "🔔 Alarme : " .. visitor.player.DisplayName .. " est entré dans ta base !")
-	end
-	if lv.guardDog and now - (visitor.lastDog or -99) >= Config.INTRUDER.dogCooldown then
-		visitor.lastDog = now
-		visitor.slowUntil = now + Config.INTRUDER.dogSeconds
-		applySpeed(visitor)
-		notify(visitor.player, "🐕 Le chien de garde de " .. host.player.DisplayName .. " te ralentit !")
-		task.delay(Config.INTRUDER.dogSeconds + 0.1, function()
-			if visitor.player.Parent then
+	task.spawn(function()
+		host.secFriend = host.secFriend or {}
+		local uid = visitor.player.UserId
+		local c = host.secFriend[uid]
+		local friend
+		if c and os.clock() - c.t < 300 then
+			friend = c.v
+		else
+			local ok, res = pcall(function()
+				return host.player:IsFriendsWith(uid)
+			end)
+			friend = (not ok) or res == true -- échec réseau : traité en ami (aucun effet, repli prudent)
+			host.secFriend[uid] = { v = friend, t = os.clock() }
+		end
+		if not (host.player.Parent and visitor.player.Parent and visitor.intruderIn == host) then
+			return
+		end
+		host.secState = host.secState or Lot7.Security.newState()
+		local now = os.clock()
+		local acts = Lot7.Security.onEntry(Config, host.data.sec, host.secState, { id = uid, name = visitor.player.DisplayName, friend = friend, hostName = host.player.DisplayName }, now)
+		for _, a in ipairs(acts) do
+			if a.kind == "notifyHost" then
+				notify(host.player, a.text)
+			elseif a.kind == "slow" or a.kind == "shock" then
+				visitor.slowUntil, visitor.slowMul = now + a.seconds, a.mul
 				applySpeed(visitor)
+				if a.kind == "shock" then
+					local root = getRoot(visitor.player)
+					if root and host.plot then
+						local out = (root.Position - host.plot.cf.Position) * Vector3.new(1, 0, 1)
+						out = out.Magnitude > 0.01 and out.Unit or host.plot.cf.LookVector
+						visitor.noCheckUntil = os.clock() + 1.5 -- recul : l'anti-triche ne le prend pas pour un déplacement anormal
+						root.AssemblyLinearVelocity = out * a.push + Vector3.new(0, 14, 0)
+					end
+				end
+				notify(visitor.player, a.text, "hurt")
+				task.delay(a.seconds + 0.1, function()
+					if visitor.player.Parent then
+						applySpeed(visitor)
+					end
+				end)
+			elseif a.kind == "escort" then
+				notify(visitor.player, a.text)
+				task.delay(a.after, function()
+					local root = getRoot(visitor.player)
+					if root and visitor.player.Parent and host.plot and visitor.intruderIn == host and alive(visitor.player) then
+						local ex, ez = Lot7.Security.escortPoint(Config)
+						visitor.noCheckUntil = os.clock() + 2
+						root.CFrame = host.plot.cf * CFrame.new(ex, 4, ez)
+						root.AssemblyLinearVelocity = Vector3.zero
+					end
+				end)
 			end
-		end)
-	end
+		end
+	end)
 end
 
 -- Zone de sécurité (A.5) : la base du joueur, toute la place du marché et les safeRadius studs autour de l'entrée du territoire du gardien ne sont
@@ -1958,6 +2042,8 @@ local function guardsStep(dt)
 					end
 				end
 				if best and not safeSpot(ps, proot, best) then -- déjà à l'abri (place, base) : aucune charge
+					Lot7.alarmWin = Lot7.alarmWin or {}
+					Lot7.alarmWin[pc.terr] = { player = pc.player, untilT = nowc + 10 } -- 10 s : tout gardien du territoire qui rattrape CE voleur reprend l'œuf (interception)
 					best.st = Guard.charge(best.st)
 					best.target, best.charge, best.wps = pc.player, pc.player, nil
 					best.last = Vector3.new(proot.Position.X, best.pos.Y, proot.Position.Z)
@@ -2025,6 +2111,11 @@ local function guardsStep(dt)
 			if percept.sees or percept.hears then
 				g.last = Vector3.new(troot.Position.X, g.pos.Y, troot.Position.Z)
 			end
+		end
+		if troot and g.charge ~= nil and g.charge == target and g.st.state == "chase" then
+			percept.sees = true -- alarme du nid : le gardien réveillé connaît la position du voleur et le poursuit sans le « voir » (sinon lostChase dès le premier pas, charge annulée)
+			percept.dist = math.min(percept.dist, ((Vector3.new(troot.Position.X, 0, troot.Position.Z) - Vector3.new(g.pos.X, 0, g.pos.Z))).Magnitude)
+			g.last = Vector3.new(troot.Position.X, g.pos.Y, troot.Position.Z)
 		end
 		local hx, hz = AI.home(g.pos.X, g.pos.Z, g.cx, g.patrolZ, g.patrolHalf, g.depth or 0)
 		local home = Vector3.new(hx, g.pos.Y, hz)
@@ -2127,6 +2218,12 @@ local function guardsStep(dt)
 			if state == "chase" and troot then -- visée avec avance : plus de poursuite en ligne droite derrière un joueur rapide
 				local ld = (IC.lead or 0.6) * 0.5
 				goal = Vector3.new(troot.Position.X + tvx * ld, g.pos.Y, troot.Position.Z + tvz * ld)
+				-- approche finale : voleur à portée de l'avance + frappe -> on vise le voleur lui-même. Sinon, un voleur immobile dont la vitesse lue reste
+				-- celle d'un recul (coup précédent) ou d'une poussée contre un mur fait viser un point AU-DELÀ de lui : l'ours s'y arrête, hors de portée de frappe.
+				local lead = math.sqrt((tvx * ld) ^ 2 + (tvz * ld) ^ 2)
+				if ((troot.Position - g.pos) * Vector3.new(1, 0, 1)).Magnitude <= lead + GC.attackRange then
+					goal = Vector3.new(troot.Position.X, g.pos.Y, troot.Position.Z)
+				end
 			else
 				goal = g.last
 			end
@@ -2162,7 +2259,12 @@ local function guardsStep(dt)
 		end
 		-- le gardien reste dans le disque de SON territoire (Config.TERR), avec une courte laisse en poursuite ou en interception (Config.INTERCEPT.leash)
 		do
-			local nx, nz = Guard.clampToDisc(g.pos.X, g.pos.Z, g.tx, g.tz, AI.leashRadius(g.clampR, state, AI.pick(IC.leash, g.rival, 0)))
+			local leash = AI.pick(IC.leash, g.rival, 0)
+			local AWg = Lot7.alarmWin and Lot7.alarmWin[g.terr]
+			if (g.charge ~= nil or (AWg ~= nil and AWg.player == g.target and os.clock() < AWg.untilT)) and state == "chase" then
+				leash = math.max(leash, IC.chargeLeash or 16) -- alarme du nid : le gardien réveillé peut sortir de son disque pour rattraper le voleur qui reste au nid
+			end
+			local nx, nz = Guard.clampToDisc(g.pos.X, g.pos.Z, g.tx, g.tz, AI.leashRadius(g.clampR, state, leash))
 			g.pos = Vector3.new(nx, g.pos.Y, nz)
 		end
 		-- blocage : devrait bouger mais n'avance pas depuis plus de 4 s -> retour doux à son poste, état remis à zéro
@@ -2308,7 +2410,7 @@ function Lot7.Hall.build(assets)
 	folder.Parent = workspace
 	H.folder = folder
 	local model = assets and assets.cloneModel and assets.cloneModel("castle", "interior") or nil
-	local L, porteRef = nil, nil
+	local L, porteRef, teleRef = nil, nil, nil
 	if model then
 		local ok = pcall(function()
 			model.Name = "CastleInterior"
@@ -2324,6 +2426,10 @@ function Lot7.Hall.build(assets)
 					if d.Name:sub(1, 7) == "SlotPet" then
 						d.CanCollide = false
 						slotParts[#slotParts + 1] = d
+					elseif d.Name:sub(1, 8) == "Teleport" then
+						d.CanCollide = false
+						d.Transparency = 1 -- repère d'arrivée du modeleur (invisible, sans collision)
+						teleRef = d
 					elseif d.Name:sub(1, 10) == "PorteArene" then
 						d.CanCollide = false -- la porte est un passage (invite), jamais un mur qui coince
 						porteRef = d
@@ -2337,7 +2443,7 @@ function Lot7.Hall.build(assets)
 			for i, p in ipairs(slotParts) do
 				sl[i] = { x = p.Position.X, y = p.Position.Y + p.Size.Y / 2, z = p.Position.Z }
 			end
-			L = M.layout({ cx = cf2.Position.X, cy = cf2.Position.Y, cz = cf2.Position.Z, sx = size2.X, sy = size2.Y, sz = size2.Z }, sl, porteRef and { x = porteRef.Position.X, y = porteRef.Position.Y, z = porteRef.Position.Z } or nil)
+			L = M.layout({ cx = cf2.Position.X, cy = cf2.Position.Y, cz = cf2.Position.Z, sx = size2.X, sy = size2.Y, sz = size2.Z }, sl, porteRef and { x = porteRef.Position.X, y = porteRef.Position.Y, z = porteRef.Position.Z } or nil, teleRef and { x = teleRef.Position.X, z = teleRef.Position.Z } or nil)
 		end)
 		if not ok then
 			pcall(function()
@@ -2823,10 +2929,16 @@ local function fastTick(dt)
 	end
 end
 
-local function petLabel(s, sl)
+-- Texte de l'étiquette d'un pet sur son emplacement. withEmoji = false quand l'icône PNG la remplace (pas de doublon).
+local function petLabel(s, sl, withEmoji)
 	local def = Config.PETS[sl.p]
-	return string.format("%s %s%s\n+%s/s", def.emoji, Config.petName(sl.p, sl.s, sl.m), sl.f == 2 and " ★2" or "", Config.fmt(Config.petIncome(sl.p, sl.s, sl.m, sl.f) * gmult(s))) -- idée 2 : forme 2
+	local head = Config.petName(sl.p, sl.s, sl.m) .. (sl.f == 2 and " ★2" or "") -- idée 2 : forme 2
+	if withEmoji then
+		head = def.emoji .. " " .. head
+	end
+	return head .. "\n+" .. Config.fmt(Config.petIncome(sl.p, sl.s, sl.m, sl.f) * gmult(s)) .. "/s"
 end
+-- URL de l'icône PNG d'une clé (publiée par le chargement d'icônes au démarrage) ; nil tant qu'elle n'est pas prête.
 
 local function slowTick(dt)
 	eventStep(dt)
@@ -2894,7 +3006,12 @@ local function slowTick(dt)
 				elseif sl and sl.k == "p" then
 					local lbl = s.labels[i]
 					if lbl then
-						local txt = petLabel(s, sl)
+						local key = lbl:GetAttribute("IconKey")
+						local img = lbl.Parent and lbl.Parent:FindFirstChild("Icon")
+						if img and img.Image == "" then
+							img.Image = Lot7.iconUrl(key) or "" -- l'URL peut arriver après la pose : relue à chaque passage
+						end
+						local txt = petLabel(s, sl, key == nil or img == nil or img.Image == "")
 						if lbl.Text ~= txt then
 							lbl.Text = txt
 						end
@@ -3102,6 +3219,9 @@ local function beltPanelUpdate(now)
 end
 
 local function beltStep()
+	if Config.BELT.enabled ~= true then
+		return -- mission Monde : plus aucun tapis (aucun œuf, aucun visuel, aucune vente)
+	end
 	local now = os.clock()
 	BC.interval = L15.Rewards.activeEvents(Config, os.time()).beltSeconds -- lot 15 : week-end chanceux (4 s au lieu de 5)
 	local spawned, removed = Belt.step(Config, beltSt, now)
@@ -3169,6 +3289,30 @@ end }
 
 -- Œuf de bienvenue : une fois par joueur, 20 s après l'arrivée, si hatched < 5 ; gratuit, étiqueté à son nom, achetable par lui seul.
 local function beltWelcome(player, s, again)
+	if Config.BELT.enabled ~= true then -- mission Monde : plus de tapis, l'œuf de bienvenue est DONNÉ directement (une fois par profil, tant que hatched < maxHatched)
+		for _ = 1, 8 do
+			if not (player.Parent and sessions[player] == s) then
+				return
+			end
+			if s.data.wg == true or s.data.hatched >= BC.welcome.maxHatched then
+				s.welcome = "none"
+				return
+			end
+			local i = freeSlot(s)
+			if i then
+				s.data.wg = true
+				s.data.slots[i] = { k = "e", t = 1, ends = os.time() + Config.FIRST_EGG_SECONDS, shield = os.time() + shieldTime(s), og = "g", rv = true }
+				refreshPad(s, i)
+				s.welcome = "offered"
+				notify(player, "🎁 Un œuf de bienvenue t'attend dans ta base : il est gratuit, et il est à toi !", "event")
+				sync(s)
+				return
+			end
+			task.wait(1.5) -- base pleine : on réessaie
+		end
+		s.welcome = "none"
+		return
+	end
 	for _ = 1, 8 do
 		if not (player.Parent and sessions[player] == s) then
 			return
@@ -3252,6 +3396,19 @@ end
 local actions = {}
 
 -- Retour au hub : la progression est sauvegardée d'abord ; si la téléportation échoue, le joueur reste en jeu avec un message clair.
+-- Éclosion 3D : le client a vu la scène complète (jusqu'à la carte, sans « Passer ») de l'envoi hid. Validé par HatchFloor.consume : envoi réel en attente,
+-- rareté = plancher actuel, délai au moins égal à la scène la plus courte (version éclair) ; un hid inventé, rejoué ou trop rapide ne change rien.
+function actions.hatchSeen(s, hid)
+	local HF = Lot7.HatchFloor
+	local ok, nf = HF.consume(s.hatchPend, hid, s.data.hf, os.clock(), function(r)
+		return Lot7.Hatch3DPlan.plan(r, { mode = "burst" }).t.card
+	end)
+	if ok then
+		s.data.hf = nf
+		sync(s)
+	end
+end
+
 function actions.toHub(s)
 	local now = os.clock()
 	if s.leaving or now - (s.toHubAt or -100) < 15 then
@@ -3315,18 +3472,18 @@ function actions.newbieOff(s)
 end
 
 -- Lot 17 : onboarding. Le serveur décide de tout (Onboarding.lua) : le client ne fournit AUCUN fait, seul « Passer » (onbSkip) existe et ne fait que terminer le tutoriel.
-function L15.onb(s, kind, arg)
+function L15.onb(s, kind, arg, facts)
 	local d = s.data
 	if not L15.Onb.active(d.onb) then
 		return
 	end
-	local advanced, info = L15.Onb.event(d.onb, kind, arg, os.time())
+	local advanced, info = L15.Onb.event(d.onb, kind, arg, os.time(), facts)
 	if advanced then
 		if info == "done" then
 			notify(s.player, "🎉 Tutoriel terminé : à toi de jouer !", "buy")
 			tele.event(s.player, "onboarding", "tut_done")
 		else
-			tele.event(s.player, "onboarding", "tut_step" .. tostring(d.onb.step)) -- étape atteinte (2 à 5) ; noms fermés dans Telemetry.ONBOARDING
+			tele.event(s.player, "onboarding", "tut_step" .. tostring(d.onb.step)) -- étape atteinte (2 à 7) ; noms fermés dans Telemetry.ONBOARDING
 		end
 		RState:FireClient(s.player, snapshot(s))
 	end
@@ -3342,12 +3499,35 @@ function L15.onbTick(s, dt)
 	end
 	s.onbT = 0
 	local root = getRoot(s.player)
-	L15.onb(s, "tick", { near = root ~= nil and s.plot ~= nil and alive(s.player) and inPlot(s, root), hatched = s.data.hatched, level = s.baseLevel or 1 })
+	L15.onb(s, "tick", { near = root ~= nil and s.plot ~= nil and alive(s.player) and inPlot(s, root), hatched = s.data.hatched, level = s.baseLevel or 1, stolen = s.data.stolen })
 end
 
 function actions.onbSkip(s)
 	if L15.Onb.skip(s.data.onb) then
 		tele.event(s.player, "onboarding", "tut_skip")
+		RState:FireClient(s.player, snapshot(s))
+	end
+end
+
+-- Tutoriel unifié : accusé d'ouverture d'un écran (liste blanche Onboarding.SEEN). Le client ne fournit AUCUN fait : le serveur revérifie lui-même l'éclosion.
+function actions.onbSeen(s, id)
+	if type(id) ~= "string" or #id > 16 then
+		return
+	end
+	L15.onb(s, "seen", id, { hatched = s.data.hatched })
+end
+
+-- Tutoriel unifié : « Rejouer le tutoriel » (bouton du menu Plus). Seulement si la séquence est terminée ou passée ; une demande toutes les 5 s au plus.
+function actions.onbReplay(s)
+	local t = os.clock()
+	if s.onbReplayAt and t - s.onbReplayAt < 5 then
+		return
+	end
+	s.onbReplayAt = t
+	if L15.Onb.replay(s.data.onb) then
+		L15.Onb.resume(s.data.onb, os.time())
+		tele.event(s.player, "onboarding", "tut_replay")
+		notify(s.player, "🎓 Tutoriel relancé : suis la carte d'objectif en haut de l'écran.")
 		RState:FireClient(s.player, snapshot(s))
 	end
 end
@@ -3363,8 +3543,8 @@ function actions.buyEgg(s, tier)
 	if not Config.tierLive(tier) then -- lot 9 : rareté sans espèce publiée (Peu commun tant que le lot 11 n'est pas livré)
 		return notify(s.player, "🥚 Les œufs " .. Config.TIERS[tier].name .. " arrivent bientôt !", "refuse")
 	end
-	if tier > Config.SHOP_MAX_TIER then -- lot 8A (B.3) : Mythique et Cosmique seulement au tapis du marché
-		return notify(s.player, "🎪 Les œufs " .. Config.TIERS[tier].name .. " ne se trouvent qu'au tapis du marché !", "refuse")
+	if tier > Config.SHOP_MAX_TIER or (Config.EGG_PRICE[tier] or 0) <= 0 then -- mission Monde : plus de tapis ; un prix nul = jamais vendu en pièces (Exclusif)
+		return notify(s.player, "🥚 Les œufs " .. Config.TIERS[tier].name .. " ne se vendent pas en pièces.", "refuse")
 	end
 	local d = s.data
 	local price = Config.EGG_PRICE[tier]
@@ -3381,6 +3561,10 @@ function actions.buyEgg(s, tier)
 	refreshPad(s, i)
 	notify(s.player, "", "buy")
 	sync(s)
+end
+
+function Lot7.carouselBuy(s, tier)
+	actions.buyEgg(s, tier) -- mission Monde : même validation serveur que la boutique (pièces, base pleine, rareté publiée, prix > 0)
 end
 
 function actions.buyUp(s, key)
@@ -3510,7 +3694,7 @@ function actions.evolve(s, arg)
 		refreshPad(s, plan.i, true)
 		rebuildFollowers(s)
 		local def = Config.PETS[plan.p]
-		notify(player, "✨ " .. def.emoji .. " " .. def.name .. " évolue en forme 2 ! Revenu +" .. math.floor((Config.EVOLUTION.incomeMul - 1) * 100 + 0.5) .. " %, force +" .. math.floor((Config.EVOLUTION.powerMul - 1) * 100 + 0.5) .. " %.", "claim")
+		notify(player, "✨ " .. def.name .. " évolue en forme 2 ! Revenu +" .. math.floor((Config.EVOLUTION.incomeMul - 1) * 100 + 0.5) .. " %, force +" .. math.floor((Config.EVOLUTION.powerMul - 1) * 100 + 0.5) .. " %.", "claim", Lot7.IconKeys.species(Config.BESTIARY, plan.p))
 		Lot7.REvo:FireClient(player, { k = "done", i = plan.i, p = plan.p, n = d.evo[tostring(plan.p)] })
 	end)
 	s.evoBusy = nil
@@ -6123,9 +6307,43 @@ do
 		return s.restricted ~= false
 	end
 
+	---------------------------------------------------------------- Modules de sécurité de la base (mission Monde)
+	function Lot7.secRefresh(s)
+		if s.plot and not s.leaving then
+			Builder.security(s.plot, s.data.sec, levelOf(s), s.player.UserId)
+		end
+	end
+	Lot7.SEC_MSG = { unknown = "Module inconnu.", owned = "Déjà installé.", level = "Ta maison est trop petite pour ce module (niveau %d requis).", coins = "Pas assez de pièces !" } -- table dans Lot7 : la limite de 200 locales est atteinte
+	function Lot7.secBuy(s, root, prompt)
+		local now = os.clock()
+		if now - (s.lastSec or -10) < 0.3 then
+			return
+		end
+		s.lastSec = now
+		local key = prompt:GetAttribute("Module")
+		if prompt:GetAttribute("Owner") ~= s.player.UserId then
+			return notify(s.player, "🛡️ Ce poste n'est pas à toi.", "refuse")
+		end
+		local post = s.plot and s.plot.security and type(key) == "string" and s.plot.security:FindFirstChild("SecPost_" .. key)
+		if not post or prompt.Parent ~= post or (root.Position - post.Position).Magnitude > 16 then
+			return
+		end
+		local ok, res = Lot7.Security.canBuy(Config, s.data.sec, key, s.data.coins, levelOf(s))
+		if not ok then
+			local def = Config.SECURITY.modules[key]
+			return notify(s.player, "🛡️ " .. string.format(Lot7.SEC_MSG[res] or "Achat impossible.", def and def.level or 1), "refuse")
+		end
+		s.data.coins = res
+		s.data.sec[key] = true
+		local def = Config.SECURITY.modules[key]
+		notify(s.player, "🛡️ " .. def.emoji .. " " .. def.name .. " installé(e) : " .. def.desc, "buy")
+		Lot7.secRefresh(s)
+		sync(s)
+	end
+
 	---------------------------------------------------------------- Tapis privé (pass PrivateBelt)
 	function Lot7.privRefresh(s)
-		if passOn(s, "PrivateBelt") and s.plot and not s.leaving then
+		if Config.BELT.enabled == true and passOn(s, "PrivateBelt") and s.plot and not s.leaving then
 			Builder.privateBelt(s.plot, s.player.UserId, s.data.pb)
 		elseif s.plot then
 			Builder.clearPrivateBelt(s.plot)
@@ -6133,7 +6351,7 @@ do
 	end
 	-- Un pas par seconde et par joueur (slowTick) : `active` = le joueur a agi ou bougé dans Config.IDLE.seconds. Joueur hors ligne = jamais appelé : aucune production hors ligne.
 	function Lot7.privStep(s, dt, active)
-		if not passOn(s, "PrivateBelt") then
+		if Config.BELT.enabled ~= true or not passOn(s, "PrivateBelt") then
 			return
 		end
 		s.priv = s.priv or { acc = 0 }
@@ -6142,7 +6360,7 @@ do
 		if tier then
 			Lot7.privRefresh(s)
 			local sp = Lot7.L18.dailyCreature(tier)
-			notify(s.player, "🛤️ Un œuf " .. Config.TIERS[tier].name .. " t'attend sur ton tapis privé" .. (sp and (" : " .. Config.PETS[sp].emoji .. " " .. Config.PETS[sp].name .. " garanti") or "") .. ".", "claim")
+			notify(s.player, "🛤️ Un œuf " .. Config.TIERS[tier].name .. " t'attend sur ton tapis privé" .. (sp and (" : " .. Config.PETS[sp].name .. " garanti") or "") .. ".", "claim", Lot7.IconKeys.species(Config.BESTIARY, sp))
 			sync(s)
 		end
 	end
@@ -7051,6 +7269,7 @@ end
 local function releasePlot(s)
 	setDoorBarrier(s, false)
 	Builder.clearPrivateBelt(s.plot)
+	Builder.clearSecurity(s.plot)
 	if s.badge then
 		s.badge:Destroy()
 		s.badge = nil
