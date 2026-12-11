@@ -419,7 +419,107 @@ function Hatch3D.new(deps)
 		end
 	end
 
+	---------------------------------------------------------------- Lot 19 : effets livrés (FxModels) : éclat + poussière à la séparation, aura Doré / Néon
+	-- Copie du modèle d'effet `key` (ReplicatedStorage.FxModels, publié par le serveur), ancrée, sans collision ni ombre, ramenée à la hauteur h ; nil si absent.
+	local function fxClone(key, h)
+		local folder = RS:FindFirstChild("FxModels")
+		local tpl = key and folder and folder:FindFirstChild(key)
+		if not (tpl and tpl:IsA("Model")) then
+			return nil
+		end
+		local m = tpl:Clone()
+		local parts = {}
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Anchored, d.CanCollide, d.CastShadow = true, false, false
+				parts[#parts + 1] = { p = d, tr = d.Transparency }
+			end
+		end
+		m.PrimaryPart = nil
+		local cf, size = m:GetBoundingBox()
+		m.WorldPivot = CFrame.new(cf.Position)
+		if size.Y > 0.01 then
+			m:ScaleTo(m:GetScale() * h / size.Y)
+		end
+		return { model = m, parts = parts, base = m:GetScale() }
+	end
+	local function spawnBurst()
+		if not cur then
+			return
+		end
+		local keys = Plan.fxKeys(cur.item.r, cur.item.secret == true, cur.item.mut)
+		cur.fx = cur.fx or {}
+		for _, k in ipairs({ keys.burst, keys.dust }) do
+			local ok, fx = pcall(fxClone, k, Plan.EGG_HEIGHT * (k == keys.dust and 0.9 or 1.4))
+			if ok and fx then
+				fx.t0 = cur.t
+				fx.y = k == keys.dust and 0.3 or Plan.EGG_HEIGHT * 0.55
+				fx.model:PivotTo(CFrame.new(0, fx.y, 0))
+				fx.model.Parent = scene
+				cur.fx[#cur.fx + 1] = fx
+			end
+		end
+	end
+	local function spawnAura(pet)
+		if not (cur and pet) or cur.aura then
+			return
+		end
+		local keys = Plan.fxKeys(cur.item.r, cur.item.secret == true, cur.item.mut)
+		if keys.aura then
+			local ok, fx = pcall(fxClone, keys.aura, (pet.h or 2) * 1.35)
+			if ok and fx then
+				fx.model.Parent = scene
+				cur.aura = fx
+			end
+		end
+	end
+	local function stepFx(t, pet)
+		if cur.fx then
+			for i = #cur.fx, 1, -1 do
+				local fx = cur.fx[i]
+				local sc, tr, done = Plan.fxAt(t - fx.t0)
+				if done then
+					pcall(function()
+						fx.model:Destroy()
+					end)
+					table.remove(cur.fx, i)
+				else
+					pcall(function()
+						fx.model:ScaleTo(fx.base * sc)
+						fx.model:PivotTo(CFrame.new(0, fx.y, 0) * CFrame.Angles(0, t * 1.5, 0))
+						for _, pp in ipairs(fx.parts) do
+							pp.p.Transparency = pp.tr + (1 - pp.tr) * tr
+						end
+					end)
+				end
+			end
+		end
+		if cur.aura and pet then
+			pcall(function()
+				cur.aura.model:PivotTo(CFrame.new(0, (pet.h or 2) * 0.5, 0) * CFrame.Angles(0, t * 0.8, 0))
+			end)
+		end
+	end
+	local function clearFx()
+		if not cur then
+			return
+		end
+		for _, fx in ipairs(cur.fx or {}) do
+			pcall(function()
+				fx.model:Destroy()
+			end)
+		end
+		cur.fx = nil
+		if cur.aura then
+			pcall(function()
+				cur.aura.model:Destroy()
+			end)
+			cur.aura = nil
+		end
+	end
+
 	local function clearScene()
+		pcall(clearFx)
 		if cur then
 			if cur.pet then
 				pcall(function()
@@ -547,6 +647,7 @@ function Hatch3D.new(deps)
 		if t >= plan.t.split and not cur.split then
 			cur.split = true
 			doFlash(plan.light.flash)
+			pcall(spawnBurst)
 		end
 		if t >= plan.t.reveal and not cur.revealed then
 			cur.revealed = true
@@ -576,8 +677,12 @@ function Hatch3D.new(deps)
 				local face = CFrame.lookAt(Vector3.zero, Vector3.new(eye.X, 0, eye.Z)) -- museau (-Z) vers la caméra
 				pet.model:PivotTo(CFrame.new(0, dy * pet.h + hopY, 0) * face * CFrame.Angles(0, rot, 0))
 				pet.anim:Step(dt)
+				if cur.aura == nil and cur.revealed then
+					pcall(spawnAura, pet)
+				end
 			end
 		end
+		pcall(stepFx, t, pet)
 		-- halo qui respire
 		glow.Rotation = t * 20
 		-- carte et enchaînement

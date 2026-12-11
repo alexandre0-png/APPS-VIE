@@ -145,3 +145,9 @@ Règles communes à demander pour chaque mob :
 ### Points que seul un rendu permet de trancher (à faire par l'utilisateur dans Studio, rien n'a été vu)
 - Les modèles Blender des gardiens et du chevalier sont-ils vraiment lisses ou à blocs arrondis ? L'hypothèse « blocs » vient de la convention écrite, pas d'une capture.
 - La boule de combat jure-t-elle autant qu'on le suppose avec le pet de la base ? Capture comparée à faire (un pet en monde, le même en combat).
+
+## Lot 19 : livraison combat / FX / décor 8B branchée (2026-12-11, rien vu dans Studio)
+
+- Branché : 8 mobs (figure derrière le socle adverse de la Tour, correspondance dans `CHANGELOG.md` lot 19 et `Config.LOT19.towerBands`), gardes dog_gus / wolf_mara / bear_zed, npc_raven, 9 FX d'éclosion, 18 icônes ui_*, décor 8B (sauf tapis), animations Attack1 / Attack2 / Hurt / Faint (91 espèces).
+- **À valider dans Studio, puis à corriger ici si faux** : signes de rotation des courbes de combat (rx > 0 = tête vers le bas, devant -Z) ; moyeu du moulin à y = 11 unités du pivot ; charnière du portillon à x = -1,8 ; colisée ouvert vers -Z ; ailes du corbeau nommées `Aile_G` / `Aile_D` et corps `Corps`.
+- Demande : figure des mobs **sans socle** et posée sur l'origine (pied à y = 0) pour un placement sans calcul ; si possible ≤ 40 pièces (plafond actuel 44).

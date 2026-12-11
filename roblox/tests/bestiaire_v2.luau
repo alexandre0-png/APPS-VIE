@@ -272,9 +272,9 @@ return function(env)
 			and T.N1.cloneModel("npc", "nora"):GetAttribute("ModelV2") == nil and T.N1.requested["m:npc.pip"] == nil and T.N1.requested["m:npc.pip.v2"] == A.npcV2.marchand)
 	T.N1.loadGroup("guards")
 	T.N1.loadGroup("guards", { knight = true }) -- deuxième appel de Main (aucun double chargement)
-	check("Gardes : le chevalier clone le garde v2 (TargetHeight 5) ; chien, loup, ours inchangés",
+	check("Gardes : le chevalier clone le garde v2 (TargetHeight 5) ; chien, loup, ours : modèle Blender du lot 19 (Config.LOT19.ids.guards), sinon l'ancien",
 		T.N1.cloneModel("guards", "knight").id == A.npcV2.garde and T.N1.cloneModel("guards", "knight"):GetAttribute("TargetHeight") == 5
-			and T.N1.cloneModel("guards", "dog").id == A.models.guards.dog and T.N1.requested["m:guards.knight"] == nil)
+			and (T.N1.cloneModel("guards", "dog").id == A.models.guards.dog or T.N1.cloneModel("guards", "dog").id == A.modelsV2.guards.dog) and T.N1.requested["m:guards.knight"] == nil)
 	T.N2 = AssetsMod.new(loadConfig(Bestiary), deps(function(id)
 		if id == A.npcV2.marchand or id == A.npcV2.garde then
 			error("refusé (simulé)")

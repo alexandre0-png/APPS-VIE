@@ -5,6 +5,16 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0octies. Lot 19 : livraisons Blender branchées (2026-12-11) : rien n'a été vu dans Studio
+
+- [ ] **Sortie serveur** : lignes `[Assets]` des groupes guards, props, deco, terrain, npc, mobs, fx (note les `ÉCHEC m:...`) ; « mobs de combat » et « effets d'éclosion » publiés (MobModels, FxModels).
+- [ ] **Signes de rotation des animations de combat** (non vérifiés) : lance un combat de Tour et regarde une attaque : la tête doit plonger VERS l'adversaire (convention des courbes : rx > 0 = tête vers le bas, devant = -Z). Si les créatures se cabrent en arrière ou les ailes battent à l'envers, dis-le moi (une ligne de signe à inverser par famille). Vérifie aussi : Hurt au coup reçu, effondrement (Faint) au K.O., joie (Happy) en fin de combat, aucune pièce qui se détache.
+- [ ] **Mob de la Tour** : derrière le socle adverse, bien visible, pas coupé par la caméra sur téléphone, regard vers ton pet ; étages 5 / 10 = gargouille ; nom dans le bandeau adverse.
+- [ ] **Moulin** : les pales tournent autour du moyeu (pas autour du pied de la tour) ; **portillon** : s'ouvre en pivotant autour de son poteau quand tu approches (pas autour du centre) ; **corbeau** : ailes qui battent sans se détacher ; **colisée** : ouverture tournée vers l'entrée ; **dôme du hub** et **panneaux de chemin** (texte sur la planche).
+- [ ] **Gardes** chien / loup / ours : taille, regard vers l'avant, ils ne flottent pas et ne s'enfoncent pas.
+- [ ] **Éclosion** d'un pet Néon puis Doré : aura autour du pet ; éclat + poussière à l'ouverture de l'œuf, puis plus rien (aucun reste).
+- [ ] **Icônes** : pastilles d'état du combat (étourdi, garde, concentration) avec icône + chiffre ; badges taille / mutation sur l'inventaire ; les images doivent être approuvées par la modération (sinon l'emoji ou rien s'affiche, sans erreur).
+
 ## 0sexies. Tutoriel unifié et Agenda (2026-12-11) : rien n'a été joué dans Studio (détails : `TUTO_CALENDRIER_NOTES.md`)
 
 - [ ] **Tutoriel (nouveau joueur, compte neuf ou profil vidé)** : la carte d'objectif en haut affiche « Étape 1/7 … 7/7 » dans l'ordre chiper un œuf (flèche vers l'enclos sauvage), le ramener à la base, éclosion, ouvrir la Collection (bouton Pets), maison (niveau 2), économie (10 pièces tombées), Arène. Aucune autre carte ni conseil isolé ne s'ajoute en même temps. « Passer › » l'arrête pour de bon, même après reconnexion.

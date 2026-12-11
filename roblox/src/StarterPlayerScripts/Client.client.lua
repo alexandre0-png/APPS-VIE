@@ -721,6 +721,7 @@ function L10.hatch3d(info, def, r, o)
 		info = info,
 		r = r,
 		petIdx = info.p,
+		mut = info.m, -- lot 19 : aura Doré / Néon autour du pet révélé (Hatch3DPlan.fxKeys)
 		name = Config.petName(info.p, info.s, info.m),
 		rarityText = rarity,
 		color = tier.color,
@@ -839,6 +840,13 @@ local function addRow(o)
 		make("ImageLabel", { Name = "RowIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(0.9, 0.9), Position = UDim2.fromScale(0.05, 0.05), Image = iconUrl, ScaleType = Enum.ScaleType.Fit }, ic)
 	end
 	corner(ic, L10.UiStyle.RADIUS.icon)
+	-- lot 19 : badges PNG de taille et de mutation (IconKeys.badges) en bas de l'icône ; PNG non publiée : badge omis (le titre garde le nom complet)
+	for bi, bk in ipairs(o.badges or {}) do
+		local bu = L10.iconUrl(bk)
+		if bu and bi <= 2 then
+			make("ImageLabel", { Name = "RowBadge" .. bi, BackgroundTransparency = 1, Size = UDim2.fromOffset(18, 18), Position = UDim2.new(1, -18 - (bi - 1) * 19, 1, -18), Image = bu, ScaleType = Enum.ScaleType.Fit, ZIndex = ic.ZIndex + 1 }, ic)
+		end
+	end
 	if o.iconColor then
 		make("UIStroke", { Color = o.iconColor, Thickness = 2 }, ic)
 	end
@@ -1452,7 +1460,7 @@ function render()
 					end
 				end
 				addRow({
-					icon = p.emoji, iconKey = L10.IconKeys.species(Config.BESTIARY, sl.p), iconColor = Config.TIERS[p.tier].color, title = Config.petName(sl.p, sl.s, sl.m),
+					icon = p.emoji, iconKey = L10.IconKeys.species(Config.BESTIARY, sl.p), badges = L10.IconKeys.badges(Config, sl.s, sl.m), iconColor = Config.TIERS[p.tier].color, title = Config.petName(sl.p, sl.s, sl.m),
 					desc = "+" .. fmt(Config.petIncome(sl.p, sl.s, sl.m) * state.mult) .. "/s · 🎲 " .. L10.oddsText(sl.o) .. (equipped and " · te suit 🐾" or ""), -- lot 10 : « — » pour un pet éclos avant le compteur
 					btn2 = "🐾", btn2Color = equipped and COL.green or COL.dis,
 					onClick2 = function()

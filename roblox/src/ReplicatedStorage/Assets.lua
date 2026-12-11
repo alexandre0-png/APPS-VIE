@@ -1008,7 +1008,7 @@ function Assets.new(Config, deps)
 				local vkey = "m:" .. group .. "." .. key .. ".v2"
 				if type(id) == "number" and id > 0 and id % 1 == 0 then
 					-- lot 19 : un v2 qui REMPLACE un modèle existant garde le plafond de cette clé (budgets de la carte inchangés)
-					local keyCap = cfg.modelsV2MaxPartsByKey and cfg.modelsMaxParts and cfg.modelsMaxParts[group .. "." .. key] or nil
+					local keyCap = cfg.modelsV2MaxPartsByKey and type(cfg.modelsV2Alias) == "table" and cfg.modelsV2Alias[group] and cfg.modelsMaxParts and cfg.modelsMaxParts[group .. "." .. key] or nil
 					ventries[#ventries + 1] = { key = vkey, id = id, cap = keyCap or cfg.modelsV2MaxParts or cfg.decorMaxParts or cfg.maxParts }
 				else
 					A.status[vkey] = { ok = false, reason = "ID invalide" }
@@ -1017,7 +1017,13 @@ function Assets.new(Config, deps)
 			v2loaded = A.loadMany(ventries)
 			for _, e in ipairs(ventries) do
 				if A.status[e.key] and A.status[e.key].ok then
-					v2done[e.key:sub(3 + #group + 1, -4)] = true
+					local bare = e.key:sub(3 + #group + 1, -4)
+					v2done[bare] = true
+					-- lot 19 : groupes où le v2 REMPLACE l'ancien modèle (cfg.modelsV2Alias) : l'état est aussi publié sous l'ancienne clé, que lisent les
+					-- budgets de la carte (Builder : status["m:terrain.cliff_a"], ...) ; sans cela le décor croirait le modèle absent
+					if type(cfg.modelsV2Alias) == "table" and cfg.modelsV2Alias[group] then
+						A.status["m:" .. group .. "." .. bare] = A.status[e.key]
+					end
 				end
 			end
 		end

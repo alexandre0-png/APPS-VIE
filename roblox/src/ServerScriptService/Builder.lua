@@ -3572,6 +3572,7 @@ function Builder.raven(parent)
 			end
 		end
 		clone.PrimaryPart = body or clone.PrimaryPart or first
+		clone:SetAttribute("RavenModel", true) -- lot 19 : corbeau Blender (sinon oiseau procédural)
 		local root = clone.PrimaryPart
 		for _, d in ipairs(clone:GetDescendants()) do -- ailes Aile_G / Aile_D : position de repos relative au corps (battement par Builder.ravenFlap)
 			local b = d:IsA("BasePart") and AssetsMod.baseName(d.Name) or ""

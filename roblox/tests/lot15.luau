@@ -1250,7 +1250,7 @@ return function(env)
 		for k, id in pairs(Config.Assets.models.event) do
 			n = n + ((type(id) == "number" and id > 0 and Config.Assets.modelsMaxParts["event." .. k] ~= nil) and 1 or 0)
 		end
-		return n == 8 and Config.Assets.models.npc.pip == 123590742152774 and Config.Assets.models.npc.nora == 81037598191401 and Config.Assets.models.hub.calendar == 134196650002859 and Config.Assets.models.event.pumpkin == 73142027959966
+		return n == 8 + ((Config.LOT19 and Config.Assets.models.npc.raven) and 1 or 0) and Config.Assets.models.npc.pip == 123590742152774 and Config.Assets.models.npc.nora == 81037598191401 and Config.Assets.models.hub.calendar == 134196650002859 and Config.Assets.models.event.pumpkin == 73142027959966
 	end)())
 	check("Produit StreakRestore : 29 R$, id réel du lot 16 (3736703610), achetable", Config.PRODUCTS.StreakRestore.robux == 29 and Config.PRODUCTS.StreakRestore.id == 3736703610 and Config.purchasable(Config.PRODUCTS.StreakRestore) == true)
 	do

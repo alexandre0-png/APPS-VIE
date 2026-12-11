@@ -372,7 +372,7 @@ for tier = 2, 4 do
 end
 
 -- Animations : configuration et garde-fou ---------------------------------------------------------------
-local animKeys = { "enabled", "vfx3d", "uiFx", "pulse", "eggShake", "eggBounce", "hatchSquash", "popIn", "shockwave", "harvest", "petBlink", "petLook", "petMouth", "menuTransitions", "reward", "zones", "characterPop", "hen", "eggHalo", "zoneAmbience", "interactMarkers", "zoneBanner", "petStates", "petAnim3D" }
+local animKeys = { "enabled", "vfx3d", "uiFx", "pulse", "eggShake", "eggBounce", "hatchSquash", "popIn", "shockwave", "harvest", "petBlink", "petLook", "petMouth", "menuTransitions", "reward", "zones", "characterPop", "hen", "eggHalo", "zoneAmbience", "interactMarkers", "zoneBanner", "petStates", "petAnim3D", "gates" }
 for _, k in ipairs(animKeys) do
 	check("Config.Animations." .. k .. " défini (booléen)", type(Config.Animations[k]) == "boolean")
 end
@@ -10166,7 +10166,7 @@ do
 		local ravensFolder = RT.services.Workspace:FindFirstChild("Ravens")
 		local bird = ravensFolder and ravensFolder:GetChildren()[1]
 		local partsBird = bird and #bird:GetChildren() or 99
-		check7("Oiseau procédural : " .. partsBird .. " Parts (<= 6), temporaire", partsBird <= 6 and partsBird >= 5)
+		check7("Oiseau : procédural (" .. partsBird .. " Parts, 5 à 6) ou modèle Blender npc.raven (lot 19, attribut RavenModel), temporaire", (partsBird <= 6 and partsBird >= 5) or (bird ~= nil and bird:GetAttribute("RavenModel") == true))
 		-- deux corbeaux sur le même œuf : le deuxième est refusé, rien n'est dépensé
 		sC.data.tokens.remoteSteal = 1
 		local m2 = mark()
@@ -11664,7 +11664,7 @@ end)()
 			pngOk = pngOk and idOk and Config.iconFallback(k) == ""
 		end
 	end
-	check("Icônes du lot 27 : 42 IDs de Decal, chacune avec un emoji de repli", nIcons == 42 and iconsOk)
+	check("Icônes du lot 27 (42) et du lot 19 (18 ui_*) : " .. nIcons .. " IDs de Decal, chacune avec un emoji de repli", nIcons == 60 and iconsOk)
 	check("Icônes PNG (créatures, œufs, PNJ) : " .. nPng .. " IDs de Decal, aucun emoji de créature en repli (PNG seule)", nPng == 105 and pngOk)
 	-- non-régression du profil : vrai Main.server.lua + Data.lua
 	local RT = newRuntime({ fs = fs, luau = luau, placeId = Config.Game.Places.game, hook = loopGuard })

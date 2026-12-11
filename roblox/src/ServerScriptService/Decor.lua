@@ -745,6 +745,7 @@ local function defaultEnv()
 	end
 	-- Lot modèles texturés : texte sur une pièce PLANE du modèle (`partName`, ex. « Pancarte »), sur ses deux grandes faces (lisible des deux côtés).
 	function E.plaque(model, partName, text)
+		local found = false
 		pcall(function()
 			local target = nil
 			for _, d in ipairs(model:GetDescendants()) do
@@ -755,6 +756,7 @@ local function defaultEnv()
 			if not target then
 				return
 			end
+			found = true
 			local sz = target.Size
 			local faces = sz.X <= sz.Z and { "Right", "Left" } or { "Front", "Back" } -- les deux faces perpendiculaires à l'axe le plus mince (X ou Z)
 			if sz.Y < math.min(sz.X, sz.Z) then
@@ -778,6 +780,7 @@ local function defaultEnv()
 				g.Parent = target
 			end
 		end)
+		return found
 	end
 	function E.label(model, text)
 		pcall(function()
@@ -1186,9 +1189,11 @@ function Decor.build(parent, G, config, deps)
 			end
 			local fam = data.families[famName]
 			local st = assets.status and assets.status[key(data, famName)]
+			local plaqued = false
 			if label and fam and fam.plaqueV2 and st and st.v2 == true and env.plaque then -- lot 19 : libellé collé sur la planche plane du nouveau panneau
-				env.plaque(clone, fam.plaqueV2, label)
-			elseif label and env.label then
+				plaqued = env.plaque(clone, fam.plaqueV2, label) == true
+			end
+			if label and not plaqued and env.label then -- planche introuvable : étiquette flottante d'origine
 				env.label(clone, label)
 			end
 			return num(count, 0), clone

@@ -42,17 +42,18 @@ return function(env)
 	---------------------------------------------------------------- DecorData : intégrité
 	suite("DecorData : identifiants, familles, budgets")
 	local EXPECT = {
-		hub_dome = 106786001814640, conveyor_belt = 110718997928428, conveyor_end = 107430030694559, grand_oeuf = 140225439366673, arena_colosseum = 105443469311651,
+		hub_dome = 97705602902379, conveyor_belt = 110718997928428, conveyor_end = 107430030694559, grand_oeuf = 140225439366673, arena_colosseum = 88938422442726,
 		-- lot « modèles texturés » : identifiants des versions TEXTURÉES (uploaded_ids_decor.json, uploaded_ids_trees_groves.json) ; les 4 arbres isolés du lot 17
 		-- (tree_dead, tree_autumn, tree_fork, tree_pine_tier) sont remplacés par des bosquets
 		stall_a = 121243958605530, stall_b = 94658977878853, crate_stack = 106748682704762, barrel_pair = 107428155557673, hay_bale = 128082340241032, reeds = 83409451845816,
-		lily_pad = 108143670859973, bush_round = 75626376381000, sign_base = 94092682688830, flag_banner = 138453260076216, lantern_post = 91410728826528, well_small = 140033477297106,
+		lily_pad = 108143670859973, bush_round = 75626376381000, sign_base = 132753655795882, flag_banner = 138453260076216, lantern_post = 91410728826528, well_small = 140033477297106,
 		bench_park = 111026022818017, boulder_cluster = 95986431822172, flowerbed = 101510385871814, log_hollow = 112003214612428, tree_dead = 132512193499331,
 		island_sakura = 77134124755209, stump_roots = 87227064315207, well_roofed = 109171277598148,
 		rock_cluster_a = 85900053186042, rock_small = 99101393472055, sunflower = 84046266858714, berry_bush = 136536086400440, fern = 131435437129918,
 		grass_tuft = 75664114013607, mushroom = 98444543085476, grove_mixed = 78514954506080, grove_pine = 119877418923038, grove_sakura = 105141433628253,
 		clearing = 75260537370268, forest_border = 131458531065484, arena_gate = 138412124783112,
 	}
+	-- lot 19 : hub_dome, arena_colosseum et sign_base ont un nouvel id (décor 8B) ; l'ancien reste en repli (prevId)
 	check("38 familles (lots 15 hors maisons, 16, 17 et modèles texturés)", count(Data.families) == 38 and count(EXPECT) == 38)
 	check("chaque identifiant est celui de Assets-crees / UPLOADED_IDS.md (versions texturées)", (function()
 		for name, id in pairs(EXPECT) do
@@ -896,7 +897,7 @@ return function(env)
 			end
 		end
 		check("refresh : ancien dossier détruit, un seul BlenderDecor vivant, les modèles arrivés remplacent les replis (" .. modelsBefore .. " -> " .. modelsAfter .. " modèles)", firstFolder.destroyed == true and world.parent:FindFirstChild("BlenderDecor") == h2.folder and modelsBefore == 0 and modelsAfter > 40 and before > 0)
-		check("refresh : un modèle déjà connu (chargé ou refusé) n'est pas redemandé au chargeur (une seule vague loadMany)", assets.loadCalls == 1)
+		check("refresh : un modèle déjà connu (chargé ou refusé) n'est pas redemandé au chargeur (vague initiale + au plus la vague de repli prevId du lot 19 : " .. assets.loadCalls .. ")", assets.loadCalls <= 2)
 		check("refresh : Parts de repli rendues (le nouvel handle repart de son propre budget)", h2.fallbackUsed <= 240 and h.items[1] == nil)
 		local liveBefore = select(2, world.live())
 		Decor.clear(h2)

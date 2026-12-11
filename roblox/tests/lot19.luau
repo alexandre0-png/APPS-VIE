@@ -151,6 +151,25 @@ return function(env)
 	check("10 familles x 4 états : durée 0,2..2 s, poses et mouvement global finis et bornés", T.finite)
 	check("Sans courbes (modules absents) : poses nulles, aucune erreur", select(1, PA.combatRoot(nil, "quad", "Attack1", nil, 0.3, 1)) == 0 and select(4, PA.combatPose(nil, "quad", "Hurt", nil, "head", 0.1, nil, 1)) == 0)
 
+	suite("Lot 19 D : effets d'éclosion livrés (Hatch3DPlan.fxKeys / fxAt)")
+	local HP = load("roblox/src/ReplicatedStorage/Hatch3DPlan.lua", "Hatch3DPlan")
+	check("Rareté 1 -> eclat_1, 10 -> eclat_6, secret -> eclat_6 ; poussière toujours", HP.fxKeys(1).burst == "eclat_1" and HP.fxKeys(10).burst == "eclat_6" and HP.fxKeys(2, true).burst == "eclat_6" and HP.fxKeys(5).dust == "poussiere_eclosion")
+	T.fxOk = true
+	for r = 1, 10 do
+		local k = HP.fxKeys(r).burst
+		if L19.fx[k] == nil or (r > 1 and tonumber(string.sub(k, 7)) < tonumber(string.sub(HP.fxKeys(r - 1).burst, 7))) then
+			T.fxOk = false
+		end
+	end
+	check("Chaque rareté vise un éclat livré (Config.LOT19.fx), croissant avec la rareté", T.fxOk and L19.fx.poussiere_eclosion ~= nil)
+	check("Aura : Doré -> aura_doree, Néon -> aura_neon, autres mutations -> aucune", HP.fxKeys(3, false, 2).aura == "aura_doree" and HP.fxKeys(3, false, 3).aura == "aura_neon" and HP.fxKeys(3, false, 1).aura == nil and HP.fxKeys(3, false, 4).aura == nil and L19.fx.aura_neon ~= nil and L19.fx.aura_doree ~= nil)
+	check("Rareté absurde (nil, NaN, 99) : éclat borné, aucune erreur", HP.fxKeys(nil).burst == "eclat_1" and HP.fxKeys(0 / 0).burst == "eclat_1" and HP.fxKeys(99).burst == "eclat_6")
+	local s0, t0, d0 = HP.fxAt(0)
+	local s1, t1, d1 = HP.fxAt(HP.FX_FADE)
+	check("Effet éphémère : 1 -> 1,6, opaque -> transparent, terminé après " .. HP.FX_FADE .. " s", s0 == 1 and t0 == 0 and d0 == false and s1 == 1.6 and t1 == 1 and d1 == true)
+	local h3 = fs.readFile("roblox/src/StarterPlayerScripts/Hatch3D.lua")
+	check("Hatch3D : effets détruits avec la scène (clearFx dans clearScene)", string.find(h3, "pcall(clearFx)", 1, true) ~= nil and string.find(h3, "FxModels", 1, true) ~= nil)
+
 	---------------------------------------------------------------- E. BattleScene (runtime factice)
 	local RT = newRuntime({ fs = fs, luau = luau, placeId = 0 })
 	if RT == nil then

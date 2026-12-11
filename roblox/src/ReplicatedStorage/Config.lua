@@ -3293,8 +3293,9 @@ Config.LOT19 = {
 	mobMaxParts = 44, -- au-delà : non publié (BattleLayout.MODEL_MAX_INSTANCES = 48 avec le Model et les maillages)
 	mobHeight = { default = 4.2, gargouille_boss = 5.4 }, -- hauteur de la figure dans la scène de combat (studs ; socle de 3 de rayon)
 	-- Effets d'éclosion (publiés dans ReplicatedStorage.FxModels) : éclat de coquille par rareté, poussière, auras des pets Doré / Néon (Hatch3D).
-	fx = { fx_eclat_1_commun = 100597635968839, fx_eclat_2_rare = 109012754796206, fx_eclat_3_epique = 115420338629188, fx_eclat_4_legendaire = 71929379660800,
-		fx_eclat_5_mythique = 107134651601275, fx_eclat_6_secret = 84636639604499, fx_poussiere_eclosion = 123486371538383, fx_aura_neon = 105391569233134, fx_aura_doree = 92414414372786 },
+	-- clés courtes = noms des copies dans ReplicatedStorage.FxModels (Hatch3DPlan.fxKeys) ; FBX livrés : fx_eclat_1_commun .. fx_eclat_6_secret, fx_poussiere_eclosion, fx_aura_*
+	fx = { eclat_1 = 100597635968839, eclat_2 = 109012754796206, eclat_3 = 115420338629188, eclat_4 = 71929379660800,
+		eclat_5 = 107134651601275, eclat_6 = 84636639604499, poussiere_eclosion = 123486371538383, aura_neon = 105391569233134, aura_doree = 92414414372786 },
 	fxMaxParts = 24,
 	ravenHeight = 2.4, -- hauteur du corbeau Blender (studs ; le repli procédural mesure ~2)
 	guardHeights = { dog = 2.5, wolf = 3, bear = 5 }, -- gardiens longs : mise à l'échelle sur la HAUTEUR (comme avant), devant -Z
@@ -3322,7 +3323,8 @@ do
 			A.modelsMaxParts["fx." .. k] = L19.fxMaxParts
 		end
 	end
-	A.modelsV2MaxPartsByKey = true -- un v2 est plafonné par modelsMaxParts["groupe.clé"] s'il existe (Assets.loadGroup)
+	A.modelsV2MaxPartsByKey = true
+	A.modelsV2Alias = { guards = true, props = true, deco = true, terrain = true } -- état v2 aussi publié sous l'ancienne clé (budgets de la carte) -- un v2 est plafonné par modelsMaxParts["groupe.clé"] s'il existe (Assets.loadGroup)
 end
 -- Icônes PNG du lot 19 (DÉCALS, même chargement que Config.ICONS) : tailles, mutations, états de combat (IconKeys.size / mutation / status).
 for key, id in pairs({ ui_taille_minuscule = 103818365740963, ui_taille_mini = 107186534612430, ui_taille_normal = 130964523897142, ui_taille_grand = 126157591435191,
@@ -3331,6 +3333,12 @@ for key, id in pairs({ ui_taille_minuscule = 103818365740963, ui_taille_mini = 1
 	ui_statut_concentration = 92380638173281, ui_statut_ko = 114314375603812, ui_statut_gel = 110458964388176, ui_statut_soin = 98831237522127,
 	ui_statut_brulure = 93210570111544, ui_statut_poison = 136423707194571 }) do
 	Config.ICONS[key] = id
+end
+-- emoji de repli (image non approuvée ou non chargée)
+for key, e in pairs({ ui_taille_minuscule = "🔹", ui_taille_mini = "🔹", ui_taille_normal = "▫️", ui_taille_grand = "🔸", ui_taille_geant = "🔶", ui_taille_colossal = "⛰️",
+	ui_mutation_dore = "🌟", ui_mutation_neon = "💠", ui_mutation_arc_en_ciel = "🌈", ui_mutation_alien = "👽", ui_statut_etourdi = "💫", ui_statut_garde = "🛡",
+	ui_statut_concentration = "⚡", ui_statut_ko = "💀", ui_statut_gel = "❄️", ui_statut_soin = "💚", ui_statut_brulure = "🔥", ui_statut_poison = "☠️" }) do
+	Config.ICON_FALLBACK[key] = e
 end
 
 return Config
