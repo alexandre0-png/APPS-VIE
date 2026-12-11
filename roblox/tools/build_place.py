@@ -37,7 +37,9 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("Music", "Music.lua"),  # graphismes 9 : musique par zone (pur)
           ("EggAura", "EggAura.lua"),  # lot graphismes 4 : halos d'œufs et bulles de protection (pur)
           ("EvolveLayout", "EvolveLayout.lua"),  # lot 17 (idée 2) : interface Évoluer, logique pure
-          ("Evolution", "Evolution.lua")]  # lot 17 (idée 2) : évolution des pets (règles pures)  # lot 17 (idée 3) : vitrine du pet du jour (règles pures, DataStore injecté)  # lot 17 : onboarding des 5 premières minutes (règles pures)  # lot graphismes : lumière unifiée, styles d'arbres, sol, LOD (planificateur pur)  # lot 13 : duel local, ligues, remise de saison ; lot 14 : classé en direct (règles pures)
+          ("Evolution", "Evolution.lua"),
+          ("PetAnim", "PetAnim.lua"),  # éclosion 3D : animation procédurale des pets par pièce (partie pure + pilote)
+          ("Hatch3DPlan", "Hatch3DPlan.lua")]  # lot 17 (idée 2) : évolution des pets (règles pures)  # lot 17 (idée 3) : vitrine du pet du jour (règles pures, DataStore injecté)  # lot 17 : onboarding des 5 premières minutes (règles pures)  # lot graphismes : lumière unifiée, styles d'arbres, sol, LOD (planificateur pur)  # lot 13 : duel local, ligues, remise de saison ; lot 14 : classé en direct (règles pures)
 
 def shared():
     return item("ReplicatedStorage", "ReplicatedStorage", children=[
@@ -93,6 +95,8 @@ game_tree = [
             item("ModuleScript", "BattleIntro", read("StarterPlayerScripts/BattleIntro.lua")),  # lot 10 (branché plus tard)
             item("ModuleScript", "BattleScene", read("StarterPlayerScripts/BattleScene.lua")),  # refonte du combat : scène face à face
             item("ModuleScript", "HatchFx", read("StarterPlayerScripts/HatchFx.lua")),
+            item("ModuleScript", "Hatch3D", read("StarterPlayerScripts/Hatch3D.lua")),  # éclosion 3D : scène ViewportFrame, file, passage
+            item("LocalScript", "PetAnimWorld", read("StarterPlayerScripts/PetAnimWorld.client.lua")),  # éclosion 3D : pets du monde animés par pièce
             item("ModuleScript", "TypeFx", read("StarterPlayerScripts/TypeFx.lua")),
             item("ModuleScript", "BaseUpgradeFx", read("StarterPlayerScripts/BaseUpgradeFx.lua")),
             item("ModuleScript", "HenUi", read("StarterPlayerScripts/HenUi.lua")),

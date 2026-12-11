@@ -348,7 +348,7 @@ end
 
 return LoadingPlan
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="ReplicatedStorage" referent="RBX64"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX63"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
+<Item class="ReplicatedStorage" referent="RBX66"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX65"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
 -- Toutes les données d'équilibrage du jeu. Modifie ici, rien d'autre à toucher.
 local Config = {}
 
@@ -595,8 +595,8 @@ Config.EVOLUTION = {
 -- (le joueur démarre à 16 : il doit s'entraîner sur le tapis pour battre Mara puis Zed)
 Config.RIVALS = {
 	{ name = "Gus", emoji = "🤠", stars = 1, guards = 1, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, guardSpeed = 9.5, patrolSpeed = 4.5, viewDist = 16, viewAngle = 80, hearRadius = 7, damage = 10, alertDelay = 1.6, gentle = true, color = Color3.fromRGB(111, 191, 115) },
-	{ name = "Mara", emoji = "🧛", stars = 3, guards = 2, weights = { 0, 10, 35, 37, 18, 0, 0, 0, 0, 0 }, guardSpeed = 19, patrolSpeed = 10, viewDist = 28, viewAngle = 110, hearRadius = 14, damage = 20, color = Color3.fromRGB(224, 164, 59) },
-	{ name = "Zed", emoji = "🤖", stars = 5, guards = 3, weights = { 0, 0, 0, 30, 45, 22, 2.4, 0.5, 0, 0.1 }, guardSpeed = 26, patrolSpeed = 13, viewDist = 32, viewAngle = 120, hearRadius = 16, damage = 28, color = Color3.fromRGB(224, 87, 90) },
+	{ name = "Mara", emoji = "🧛", stars = 3, guards = 2, weights = { 0, 20, 45, 33.2, 1.8, 0, 0, 0, 0, 0 }, guardSpeed = 19, patrolSpeed = 10, viewDist = 28, viewAngle = 110, hearRadius = 14, damage = 20, color = Color3.fromRGB(224, 164, 59) },
+	{ name = "Zed", emoji = "🤖", stars = 5, guards = 3, weights = { 0, 0, 0, 97.3, 1.5, 1.15, 0.05, 0, 0, 0 }, guardSpeed = 26, patrolSpeed = 13, viewDist = 32, viewAngle = 120, hearRadius = 16, damage = 28, color = Color3.fromRGB(224, 87, 90) },
 }
 
 -- Gardiens : jamais de coup mortel d'un seul coup. Barre de vie, invulnérabilité courte après un coup, recul, régénération ; perception (vue + ouïe)
@@ -1145,8 +1145,23 @@ Config.Assets = {
 			egg_shop = 107263083590167, egg_display = 97319750681430, price_sign = 102383457496281, egg_crate = 126488117770093, -- boutique d'œufs de la halle (HubShop.lua)
 			stall_E65050 = 114200926405547, stall_5AAAF0 = 107959240680372, stall_FFBE3C = 114829168110707 }, -- étals de la place (HubShop.lua)
 		pets = { Chat = 81991111371408, Chien = 90815266946917, Hamster = 130387777043821, Hibou = 95489512823854, Licorne = 119358850090330, Lion = 73493068085290, Manchot = 73235151647339, TRex = 113312935651236 },
+
+		-- Éclosion 3D : œufs coupés par rareté (roblox/blender/animations/make_hatch.py : Coquille_haut, Coquille_bas, 6 Eclat ; ids : blender/uploaded_ids_icons_eclosion.json),
+		-- publiés pour les clients dans ReplicatedStorage.HatchModels (r1..r10) par Builder.exportHatch ; absent : œuf de repli construit par le client (Hatch3D).
+		hatch = {
+			r1 = 127440837520264,
+			r2 = 82445098523927,
+			r3 = 101226271633060,
+			r4 = 93870746144255,
+			r5 = 138921229662236,
+			r6 = 115159483744571,
+			r7 = 78218313878974,
+			r8 = 81972017120559,
+			r9 = 101411628707099,
+			r10 = 108115166259797,
+		},
 	},
-	modelsMaxParts = { ["hub.kiosk"] = 150, ["hub.egg_shop"] = 90, ["hub.egg_display"] = 14, ["hub.price_sign"] = 8, ["hub.egg_crate"] = 12, ["hub.stall_E65050"] = 70, ["hub.stall_5AAAF0"] = 70, ["hub.stall_FFBE3C"] = 70, ["guards.dog"] = 80, ["guards.wolf"] = 80, ["guards.bear"] = 90, ["guards.knight"] = 100, ["traps.spikes"] = 60, ["traps.blade"] = 40, ["traps.ball"] = 30,
+	modelsMaxParts = { ["hatch.r1"] = 12, ["hatch.r2"] = 12, ["hatch.r3"] = 12, ["hatch.r4"] = 12, ["hatch.r5"] = 12, ["hatch.r6"] = 12, ["hatch.r7"] = 12, ["hatch.r8"] = 12, ["hatch.r9"] = 12, ["hatch.r10"] = 12, ["hub.kiosk"] = 150, ["hub.egg_shop"] = 90, ["hub.egg_display"] = 14, ["hub.price_sign"] = 8, ["hub.egg_crate"] = 12, ["hub.stall_E65050"] = 70, ["hub.stall_5AAAF0"] = 70, ["hub.stall_FFBE3C"] = 70, ["guards.dog"] = 80, ["guards.wolf"] = 80, ["guards.bear"] = 90, ["guards.knight"] = 100, ["traps.spikes"] = 60, ["traps.blade"] = 40, ["traps.ball"] = 30,
 		["castle.wall"] = 30, ["castle.tower"] = 80, ["castle.door"] = 50, ["castle.floor"] = 20, ["castle.interior"] = 600, ["props.chest"] = 40, ["props.torch"] = 20, ["props.flag"] = 20, ["props.castle"] = 220, ["props.mill"] = 120, ["props.pen"] = 40, ["props.lamp"] = 25, ["props.bench"] = 30, ["props.sign"] = 20, ["props.bridge_rail"] = 30, ["props.fence_corner"] = 10, ["props.fence_gate"] = 12, ["props.hut_small"] = 60, ["props.hut_big"] = 90,
 		["deco.flower_a"] = 6, ["deco.flower_b"] = 6, ["deco.flower_c"] = 6, ["deco.tuft"] = 4, ["deco.stone_flat"] = 4, ["deco.stone_round"] = 4, ["deco.lantern"] = 6, ["deco.sign_stars"] = 14,
 		["terrain.cliff_a"] = 14, ["terrain.cliff_b"] = 14, ["terrain.cliff_corner"] = 14, ["terrain.stairs"] = 12, ["terrain.waterfall"] = 10, ["terrain.islet"] = 12,
@@ -1891,6 +1906,7 @@ Config.Animations = {
 	petLook = true, -- les yeux des pets regardent autour
 	petMouth = true, -- la bouche des pets s'anime
 	menuTransitions = true, -- ouverture et fermeture animées des menus
+	petAnim3D = true, -- pets Blender du monde animés par pièce (PetAnim : Idle, Walk, Happy, Sleep, Hatch), client seulement (PetAnimWorld.client.lua)
 	reward = true, -- confettis lors d'une récompense (chapitre, succès, énigme, rare)
 	zones = true, -- barrières de zone pulsantes et dissolution à l'ouverture
 	characterPop = true, -- petite secousse de caméra quand on prend un œuf ou qu'on est attrapé
@@ -2974,6 +2990,9 @@ Config.ODDS = { version = 1, billboardMin = 1000, REF = { 50.037, 25, 14, 7, 2.9
 -- LOT 10 : effets d'éclosion (HatchPlan + HatchFx) et de combat (IntroPlan + BattleIntro, TypeFx). replaceCine : la cinématique 3D d'éclosion (CinematicKit.hatchPlan)
 -- n'est plus jouée (HatchFx gère lui-même le zoom). Mobile : reduced (particules / 2), plafonds 220 / 120 / 80 instances (dans les modules), 30 FPS visés.
 Config.HATCH_FX = { Enabled = true, replaceCine = true, billboardSeconds = 6 }
+-- Éclosion 3D (StarterPlayerScripts/Hatch3D + Shared/Hatch3DPlan) : scène 3D indépendante (ViewportFrame) à la place de l'écran 2D de HatchFx ; une erreur
+-- coupe la 3D pour la session et rend la main à l'écran 2D. false : écran 2D seul (comportement d'avant).
+Config.HATCH_3D = { Enabled = true }
 Config.BATTLE_FX = { Enabled = true, intro = true, typeFx = true, specialEvery = 5, scene = true } -- scene : combat en vue face à face (BattleScene) ; false = ancien panneau compact
 -- Données des effets par type (ReplicatedStorage/TypeFx, partagé) ; absent hors de Roblox (tests purs) : le client relit alors le module directement.
 do
@@ -23012,8 +23031,654 @@ Evolution.REFUSE = {
 }
 
 return Evolution
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX63"><Properties><string name="Name">PetAnim</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnim   (éclosion 3D + animations, d'après roblox/blender/animations/PetAnim.lua)
+-- Animation PROCÉDURALE des pets Blender par NOM DE PIÈCE : aucune animation à téléverser, aucun rig. États : Idle (respiration, tête, queue, oreilles),
+-- Walk (pattes en diagonale, balancement), Happy (saut + queue), Sleep (tête baissée), Hatch (sortie d'œuf : squash & stretch, 0,9 s).
+-- Pièces reconnues (préfixe du nom avant « _ » ou « . ») : Corps, Tete, Queue*, Aile*, Ala*, Oreilles, Patte*, Pata*, Pierna*, Brazo*, Tentaculo*, Seg1..Seg9,
+-- Cola, Cuello (+ alias anglais Body, Head, Tail, Wing, Ear, Leg, Foot, Arm, Neck). La pièce RACINE (PrimaryPart, ou opts.root) n'est jamais animée.
+--
+-- Deux parties :
+--   1. PURE (testée hors Roblox, tests/hatch3d.luau) : PetAnim.prefix, PetAnim.role, PetAnim.pose, PetAnim.phase, PetAnim.worldState. Pas de service Roblox.
+--   2. PILOTE (Roblox) : PetAnim.new(model, opts) -> objet { Play, SetSpeed, Step, Recapture, Destroy, state }.
+--      opts.mode = "motor" (défaut, comportement d'origine : les WeldConstraint des pièces animées deviennent des Motor6D ; modèle non ancré soudé à la racine)
+--               | "cframe" (pièces ANCRÉES déplacées directement : racine.CFrame * repos * pose ; marche dans un ViewportFrame et sur les pets du monde,
+--                 ancrés par le serveur, sans toucher à la réplication : seul le client voit l'animation).
+--      opts.manual = true : pas de connexion Heartbeat, l'appelant appelle :Step(dt) (un seul pilote pour tous les pets du monde).
+--      opts.root = BasePart racine (défaut : model.PrimaryPart, sinon la plus grosse pièce).
+-- Lua 5.x compatible (pas de +=, pas de continue, pas d'annotation de type) : la partie pure tourne aussi sous lupa (tools/run_tests.py).
+local PetAnim = {}
+
+PetAnim.HATCH_SECONDS = 0.9
+PetAnim.STATES = { Idle = true, Walk = true, Happy = true, Sleep = true, Hatch = true }
+PetAnim.WALK_SPEED = 1.5 -- studs/s horizontaux au-delà desquels un pet du monde « marche »
+PetAnim.HAPPY_AFTER_BORN = 2.4 -- s : un pet qui vient d'éclore dans le monde joue Hatch puis Happy pendant ce temps
+
+PetAnim.ROLE = {
+	Tete = "head",
+	Cabeza = "head",
+	Cabeza2 = "head",
+	Head = "head",
+	Queue = "tail",
+	Cola = "tail",
+	Tail = "tail",
+	Aile = "wing",
+	Ala = "wing",
+	AileOs = "wing",
+	Wing = "wing",
+	Oreilles = "ear",
+	Oreille = "ear",
+	Oreja = "ear",
+	Ear = "ear",
+	Patte = "leg",
+	Pata = "leg",
+	Pierna = "leg",
+	Muslo = "leg",
+	Leg = "leg",
+	Foot = "leg",
+	Brazo = "arm",
+	Manga = "arm",
+	Arm = "arm",
+	Tentaculo = "tentacle",
+	Tentacule = "tentacle",
+	Tentacle = "tentacle",
+	Cuello = "neck",
+	Cou = "neck",
+	Neck = "neck",
+	Corps = "body",
+	Cuerpo = "body",
+	Torso = "body",
+	Body = "body",
+}
+
+-- Préfixe du nom avant le premier « _ » ou « . » (« Patte_AV__FF0000 » -> « Patte », « Queue.001 » -> « Queue »).
+function PetAnim.prefix(name)
+	if type(name) ~= "string" then
+		return ""
+	end
+	return string.match(name, "^[^_%.]+") or name
+end
+
+-- Rôle d'une pièce d'après son nom, ou nil (pièce non animée). Les suffixes de côté / numéro (PatteL, PatteR, Aile1, QueueBout) restent reconnus.
+function PetAnim.role(name)
+	local p = PetAnim.prefix(name)
+	local r = PetAnim.ROLE[p]
+	if r then
+		return r
+	end
+	if string.match(p, "^Seg%d") then
+		return "seg"
+	end
+	local stem = string.match(p, "^(%a-)[LRGD]?%d*$") -- « PatteL » -> « Patte », « Aile2 » -> « Aile »
+	if stem and stem ~= "" and PetAnim.ROLE[stem] then
+		return PetAnim.ROLE[stem]
+	end
+	local base = string.match(p, "^(%u%l+)") -- « QueueBout » -> « Queue », « FootL » -> « Foot »
+	if base and PetAnim.ROLE[base] then
+		return PetAnim.ROLE[base]
+	end
+	return nil
+end
+
+-- Phase de désynchronisation d'une pièce (gauche / droite, avant / arrière en diagonale) : x, z = position relative à la racine, n = rang de la pièce.
+function PetAnim.phase(x, z, n)
+	return ((x or 0) >= 0 and 0 or math.pi) + ((z or 0) >= 0 and 0 or math.pi) + (n or 0) * 0.13
+end
+
+local function sideOf(d)
+	return (d.x or 0) >= 0 and 1 or -1
+end
+
+-- POSE PURE : décalage local d'une pièce (px, py, pz en studs ; rx, ry, rz en radians, ordre CFrame.Angles) pour un état, un rôle, un temps t (s)
+-- et une description d = { x, idx, phase }. Jamais d'erreur : état ou rôle inconnu -> pose neutre. Amplitudes reprises du module Blender.
+function PetAnim.pose(state, role, t, d)
+	d = type(d) == "table" and d or {}
+	t = (type(t) == "number" and t == t) and t or 0
+	local idx, ph = d.idx or 0, d.phase or 0
+	local px, py, pz, rx, ry, rz = 0, 0, 0, 0, 0, 0
+	if state == "Idle" then
+		if role == "body" then
+			py = math.sin(t * 1.6) * 0.015
+		elseif role == "head" or role == "neck" then
+			rx, ry = math.sin(t * 0.9) * 0.05, math.sin(t * 0.6) * 0.12
+		elseif role == "tail" or role == "seg" then
+			ry = math.sin(t * 2 + idx * 0.5) * 0.25
+		elseif role == "ear" then
+			rx = math.max(0, math.sin(t * 3 + ph)) * 0.12
+		elseif role == "wing" then
+			rz = math.sin(t * 1.2) * 0.06 * sideOf(d)
+		elseif role == "tentacle" then
+			rx, rz = math.sin(t * 1.5 + ph) * 0.1, math.sin(t * 1.1 + ph) * 0.1
+		end
+	elseif state == "Walk" then
+		local w = t * 8
+		if role == "leg" or role == "arm" then
+			rx = math.sin(w + ph) * 0.55
+		elseif role == "body" then
+			py, rz = math.abs(math.sin(w)) * 0.03, math.sin(w) * 0.04
+		elseif role == "head" or role == "neck" then
+			rx = math.sin(w * 2) * 0.04
+		elseif role == "tail" or role == "seg" then
+			ry = math.sin(w + idx * 0.6) * 0.35
+		elseif role == "wing" then
+			rz = math.sin(w * 1.5) * 0.25 * sideOf(d)
+		elseif role == "tentacle" then
+			rx = math.sin(w + ph) * 0.3
+		end
+	elseif state == "Happy" then
+		if role == "body" then
+			py, rz = math.abs(math.sin(t * 6)) * 0.12, math.sin(t * 6) * 0.06
+		elseif role == "tail" or role == "seg" then
+			ry = math.sin(t * 14 + idx * 0.4) * 0.6
+		elseif role == "wing" then
+			rz = math.sin(t * 14) * 0.5 * sideOf(d)
+		elseif role == "ear" or role == "head" then
+			rx = math.sin(t * 6) * 0.12
+		elseif role == "leg" then
+			rx = math.sin(t * 6 + ph) * 0.2
+		end
+	elseif state == "Sleep" then
+		if role == "body" then
+			py = -0.02 + math.sin(t * 0.8) * 0.01
+		elseif role == "head" or role == "neck" then
+			rx = 0.35
+		elseif role == "ear" then
+			rx = 0.3
+		end
+	elseif state == "Hatch" then
+		local k = math.min(1, math.max(0, t / PetAnim.HATCH_SECONDS))
+		if role == "body" then
+			py, rx = (1 - k) * -0.1, math.sin(k * 20) * 0.15 * (1 - k)
+		elseif role == "head" or role == "neck" then
+			rx = -(1 - k) * 0.6
+		end
+	end
+	return px, py, pz, rx, ry, rz
+end
+
+-- Rebond global (racine) propre à l'état Happy : hauteur en studs (multipliée par la taille du pet par l'appelant). Pur.
+function PetAnim.rootHop(state, t)
+	if state == "Happy" then
+		return math.abs(math.sin((t or 0) * 6)) * 0.12
+	end
+	return 0
+end
+
+-- ÉTAT D'UN PET DU MONDE (pur) : info = { speed (studs/s horizontaux), bornAgo (s depuis l'éclosion ou nil), night (booléen) }.
+-- Hatch pendant HATCH_SECONDS après l'éclosion, puis Happy jusqu'à HAPPY_AFTER_BORN ; Walk au-delà de WALK_SPEED ; Sleep la nuit ; sinon Idle.
+function PetAnim.worldState(info)
+	info = type(info) == "table" and info or {}
+	local born = info.bornAgo
+	if type(born) == "number" and born >= 0 then
+		if born < PetAnim.HATCH_SECONDS then
+			return "Hatch"
+		elseif born < PetAnim.HAPPY_AFTER_BORN then
+			return "Happy"
+		end
+	end
+	if type(info.speed) == "number" and info.speed > PetAnim.WALK_SPEED then
+		return "Walk"
+	end
+	if info.night == true then
+		return "Sleep"
+	end
+	return "Idle"
+end
+
+-- Nuit d'après l'heure de Lighting (ClockTime) : avant 6 h ou après 19 h 30.
+function PetAnim.isNight(clock)
+	return type(clock) == "number" and (clock < 6 or clock >= 19.5)
+end
+
+---------------------------------------------------------------- Pilote (Roblox uniquement)
+PetAnim.__index = PetAnim
+
+local function biggest(model)
+	local best, vol = nil, -1
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") then
+			local v = p.Size.X * p.Size.Y * p.Size.Z
+			if v > vol then
+				best, vol = p, v
+			end
+		end
+	end
+	return best
+end
+
+function PetAnim.new(model, opts)
+	opts = type(opts) == "table" and opts or {}
+	local self = setmetatable({}, PetAnim)
+	self.model = model
+	self.mode = opts.mode == "cframe" and "cframe" or "motor"
+	self.root = opts.root or model.PrimaryPart or biggest(model)
+	self.state = "Idle"
+	self.t = 0
+	self.speed = 1
+	self.parts = {}
+	if self.root == nil then
+		return self -- modèle vide : objet inerte (Step ne fait rien)
+	end
+	self:Recapture()
+	if not opts.manual then
+		local RunService = game:GetService("RunService")
+		self.conn = RunService.Heartbeat:Connect(function(dt)
+			self:Step(dt)
+		end)
+	end
+	return self
+end
+
+-- (Re)mesure la pose de repos de chaque pièce animée par rapport à la racine (à appeler si le modèle a été remis à l'échelle).
+function PetAnim:Recapture()
+	for _, d in ipairs(self.parts) do
+		if d.m then
+			pcall(function()
+				d.m:Destroy()
+			end)
+		end
+	end
+	self.parts = {}
+	local root = self.root
+	local n = 0
+	for _, p in ipairs(self.model:GetDescendants()) do
+		if p:IsA("BasePart") and p ~= root then
+			local role = PetAnim.role(p.Name)
+			if role then
+				local rest = root.CFrame:ToObjectSpace(p.CFrame)
+				local rel = rest.Position
+				n = n + 1
+				local d = { p = p, role = role, rest = rest, x = rel.X, z = rel.Z, phase = PetAnim.phase(rel.X, rel.Z, n), idx = tonumber(string.match(PetAnim.prefix(p.Name), "%d+$")) or 0 }
+				if self.mode == "motor" then
+					for _, w in ipairs(p:GetChildren()) do
+						if w:IsA("WeldConstraint") then
+							w:Destroy()
+						end
+					end
+					local m = Instance.new("Motor6D")
+					m.Part0 = root
+					m.Part1 = p
+					m.C0 = rest
+					m.C1 = CFrame.new()
+					m.Parent = p
+					d.m = m
+				end
+				self.parts[#self.parts + 1] = d
+			end
+		end
+	end
+	self.rootSize = root.Size
+end
+
+function PetAnim:Play(state)
+	if PetAnim.STATES[state] and state ~= self.state then
+		self.state = state
+		self.t = 0
+	end
+end
+
+function PetAnim:SetSpeed(s)
+	if type(s) == "number" and s == s then
+		self.speed = s
+	end
+end
+
+function PetAnim:Step(dt)
+	if self.dead or self.root == nil then
+		return
+	end
+	self.t = self.t + (dt or 0) * self.speed
+	local t, st = self.t, self.state
+	local rootCf = self.root.CFrame
+	for _, d in ipairs(self.parts) do
+		local px, py, pz, rx, ry, rz = PetAnim.pose(st, d.role, t, d)
+		local cf = CFrame.new(px, py, pz) * CFrame.Angles(rx, ry, rz)
+		if d.m then
+			d.m.Transform = cf
+		elseif d.p.Parent then
+			d.p.CFrame = rootCf * d.rest * cf
+		end
+	end
+end
+
+-- Remet la pose de repos (mode cframe) puis libère tout ; en mode motor, les Motor6D créés sont détruits.
+function PetAnim:Destroy()
+	if self.dead then
+		return
+	end
+	self.dead = true
+	if self.conn then
+		self.conn:Disconnect()
+		self.conn = nil
+	end
+	for _, d in ipairs(self.parts) do
+		if d.m then
+			pcall(function()
+				d.m:Destroy()
+			end)
+		elseif self.root and d.p.Parent then
+			pcall(function()
+				d.p.CFrame = self.root.CFrame * d.rest
+			end)
+		end
+	end
+	self.parts = {}
+end
+
+return PetAnim
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX64"><Properties><string name="Name">Hatch3DPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Hatch3DPlan   (éclosion 3D)
+-- PLAN PUR de l'éclosion 3D (exécuté par StarterPlayerScripts/Hatch3D) : aucune dépendance, aucun service Roblox, déterministe (mêmes entrées -> même plan),
+-- jamais d'erreur. Testé hors Roblox (tests/hatch3d.luau). Lua 5.x compatible (pas de +=, pas de continue).
+--
+-- Déroulé (temps en secondes depuis le début de l'éclosion) :
+--   appear  : l'œuf de la rareté tombe sur le socle et rebondit
+--   shake   : il tremble, de plus en plus fort (amplitude et durée croissent avec la rareté)
+--   crack   : il se fige, s'éclaire, une fissure (petit choc)
+--   split   : la coquille se sépare : Coquille_haut s'envole en tournant, Coquille_bas s'enfonce et s'efface, 6 Eclat partent en arc
+--   reveal  : le pet apparaît à la place de l'œuf (sort du bas de la coquille en tournant) et joue Hatch (0,9 s) puis Happy
+--   card    : nom + rareté + bouton « Continuer » ; Happy tourne en boucle jusqu'au clic
+-- Passer (tap / clic / Espace / Entrée / bouton A) : Hatch3DPlan.skipTo. File (éclosions multiples / rapides) : Hatch3DPlan.queueMode, Hatch3DPlan.push.
+local Hatch3DPlan = {}
+
+Hatch3DPlan.SHARDS = 6
+Hatch3DPlan.HATCH_SECONDS = 0.9 -- = PetAnim.HATCH_SECONDS
+Hatch3DPlan.MAX_TOTAL = 6 -- secondes maximum avant la carte, toutes raretés (version complète)
+Hatch3DPlan.MAX_QUEUE = 24 -- éclosions en attente au plus ; au-delà, les plus anciennes sont résumées sans animation
+Hatch3DPlan.FAST_FROM = 2 -- dès 2 éclosions en attente : version courte
+Hatch3DPlan.BURST_FROM = 6 -- dès 6 en attente : version éclair (pas de carte, enchaînement automatique)
+Hatch3DPlan.SKIP_LOCK = 0.2 -- s : un tap juste après l'ouverture ne passe rien (évite qu'un double clic avale l'éclosion)
+Hatch3DPlan.EGG_HEIGHT = 3 -- studs : hauteur de l'œuf dans la scène
+Hatch3DPlan.PET_HEIGHT = 2.6 -- studs : hauteur du pet dans la scène (taille « Normal »)
+Hatch3DPlan.AUTO_CONTINUE = { normal = 0, fast = 2.2, burst = 0.9 } -- s de carte avant d'enchaîner seul (0 : attendre « Continuer »)
+
+local function isNum(v)
+	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+
+local function clampR(r)
+	local rr = isNum(r) and math.floor(r) or 1
+	if rr < 1 then
+		rr = 1
+	elseif rr > 10 then
+		rr = 10
+	end
+	return rr
+end
+
+-- Générateur pseudo-aléatoire déterministe (LCG) : graine -> fonction qui rend un nombre dans [0, 1[.
+local function rng(seed)
+	local s = math.floor(math.abs(isNum(seed) and seed or 1)) % 2147483647
+	if s == 0 then
+		s = 1
+	end
+	return function()
+		s = (s * 16807) % 2147483647
+		return s / 2147483647
+	end
+end
+Hatch3DPlan.rng = rng
+
+-- Mode de la file selon le nombre d'éclosions EN ATTENTE derrière celle qui commence : "normal" | "fast" | "burst".
+function Hatch3DPlan.queueMode(pending)
+	local p = isNum(pending) and pending or 0
+	if p >= Hatch3DPlan.BURST_FROM then
+		return "burst"
+	elseif p >= Hatch3DPlan.FAST_FROM then
+		return "fast"
+	end
+	return "normal"
+end
+
+-- Classement d'une pièce du modèle d'éclosion (oeuf_rN_eclosion) d'après son nom : "top" | "bottom" | "shard" | "other". Insensible à la casse.
+function Hatch3DPlan.partKind(name)
+	if type(name) ~= "string" then
+		return "other"
+	end
+	local n = string.lower(name)
+	if string.find(n, "^coquille_haut") or string.find(n, "^coquillehaut") then
+		return "top"
+	elseif string.find(n, "^coquille_bas") or string.find(n, "^coquillebas") then
+		return "bottom"
+	elseif string.find(n, "^eclat") or string.find(n, "^éclat") then
+		return "shard"
+	end
+	return "other"
+end
+
+-- PLAN d'une éclosion. r = rareté 1..10 ; opts = { mode = "normal"|"fast"|"burst", reduced = bool (mobile), seed = nombre }.
+-- Retour : { r, mode, reduced, seed, t = { appear, shake, crack, split, reveal, happy, card }, d = { appear, shake, crack, split, rise },
+--   shake = { amp, freq }, top = { up, side, spin, fade }, bottom = { sink, fade }, shards = { {dx, dz, up, dist, spin = {x,y,z}, delay}... },
+--   camera = { fov, height, orbit, punch }, light = { flash }, sparks (nombre d'étincelles d'interface), autoContinue, skipLock, total }.
+function Hatch3DPlan.plan(r, opts)
+	opts = type(opts) == "table" and opts or {}
+	r = clampR(r)
+	local mode = (opts.mode == "fast" or opts.mode == "burst") and opts.mode or "normal"
+	local reduced = opts.reduced == true
+	local seed = isNum(opts.seed) and opts.seed or r * 7919
+	local rand = rng(seed)
+	local k = (r - 1) / 9 -- 0 (Commun) .. 1 (Divin)
+
+	-- durées de base (version complète) : un œuf rare tremble plus longtemps (suspense), le total reste <= MAX_TOTAL avant la carte
+	local dAppear, dShake, dCrack, dSplit, dRise = 0.45, 0.7 + 1.5 * k, 0.25 + 0.25 * k, 0.55, 0.45
+	if mode == "fast" then
+		dAppear, dShake, dCrack, dSplit, dRise = 0.25, 0.4 + 0.4 * k, 0.15, 0.4, 0.3
+	elseif mode == "burst" then
+		dAppear, dShake, dCrack, dSplit, dRise = 0.12, 0.25, 0.08, 0.3, 0.2
+	end
+	local t = {}
+	t.appear = 0
+	t.shake = dAppear
+	t.crack = t.shake + dShake
+	t.split = t.crack + dCrack
+	t.reveal = t.split + 0.1 -- le pet sort dès que la coquille s'ouvre
+	t.happy = t.reveal + Hatch3DPlan.HATCH_SECONDS
+	t.card = t.reveal + dRise + (mode == "burst" and 0.15 or 0.45)
+	if t.card > Hatch3DPlan.MAX_TOTAL then -- garde-fou (ne se produit pas avec les durées ci-dessus)
+		t.card = Hatch3DPlan.MAX_TOTAL
+	end
+
+	local plan = {
+		r = r,
+		mode = mode,
+		reduced = reduced,
+		seed = seed,
+		t = t,
+		d = { appear = dAppear, shake = dShake, crack = dCrack, split = dSplit, rise = dRise },
+		shake = { amp = 0.06 + 0.16 * k, freq = 18 + 10 * k }, -- radians au maximum, oscillations par seconde (en fin de tremblement)
+		top = { up = 2.6 + 1.6 * k, side = (rand() - 0.5) * 1.6, spin = (rand() < 0.5 and -1 or 1) * (2.5 + 2 * k), fade = 0.45 },
+		bottom = { sink = 0.8, fade = 0.5 },
+		shards = {},
+		camera = { fov = 40, height = 0.38, orbit = (mode == "normal") and (0.08 + 0.12 * k) or 0, punch = (mode == "burst") and 0 or (0.06 + 0.1 * k) },
+		light = { flash = 0.5 + 0.5 * k },
+		sparks = 0,
+		autoContinue = Hatch3DPlan.AUTO_CONTINUE[mode],
+		skipLock = Hatch3DPlan.SKIP_LOCK,
+	}
+	-- 6 éclats : directions réparties sur le cercle (léger désordre), arc balistique, rotation ; ils partent avec un petit décalage
+	for i = 1, Hatch3DPlan.SHARDS do
+		local a = (i - 1) / Hatch3DPlan.SHARDS * 2 * math.pi + (rand() - 0.5) * 0.6
+		plan.shards[i] = {
+			dx = math.cos(a),
+			dz = math.sin(a),
+			up = 2.2 + rand() * 1.6 + 1.2 * k,
+			dist = 2.4 + rand() * 1.6 + 1.0 * k,
+			spin = { (rand() - 0.5) * 14, (rand() - 0.5) * 14, (rand() - 0.5) * 14 },
+			delay = rand() * 0.08,
+		}
+	end
+	-- étincelles d'interface à la révélation : croissantes avec la rareté, divisées par 2 sur mobile, aucune en version éclair
+	local sparks = 4 + 2 * r
+	if reduced then
+		sparks = math.floor(sparks / 2)
+	end
+	if mode == "burst" then
+		sparks = 0
+	elseif mode == "fast" then
+		sparks = math.floor(sparks / 2)
+	end
+	plan.sparks = sparks
+	plan.total = t.card
+	return plan
+end
+
+-- Amplitude du tremblement au temps t (s) : 0 hors de la phase shake ; croissance quadratique jusqu'à plan.shake.amp. Retour : (rx, rz, hop) de l'œuf.
+function Hatch3DPlan.shakeAt(plan, t)
+	if type(plan) ~= "table" or not isNum(t) then
+		return 0, 0, 0
+	end
+	local t0, t1 = plan.t.shake, plan.t.crack
+	if t < t0 or t >= t1 or t1 <= t0 then
+		return 0, 0, 0
+	end
+	local a = (t - t0) / (t1 - t0)
+	local amp = plan.shake.amp * a * a
+	local w = plan.shake.freq * 2 * math.pi
+	local rx = math.sin(t * w) * amp
+	local rz = math.sin(t * w * 1.3 + 1.1) * amp * 1.2
+	local hop = 0
+	if a > 0.6 then -- petits sauts à la fin
+		hop = math.abs(math.sin(t * 9)) * 0.12 * (a - 0.6) / 0.4
+	end
+	return rx, rz, hop
+end
+
+-- Hauteur de l'œuf à l'apparition (chute + rebond amorti) : 1 = posé. Retour : décalage vertical en multiples de la hauteur de l'œuf.
+function Hatch3DPlan.appearY(plan, t)
+	if type(plan) ~= "table" or not isNum(t) then
+		return 0
+	end
+	local d = plan.d.appear
+	if t >= d or d <= 0 then
+		return 0
+	end
+	local a = math.max(0, t / d)
+	if a < 0.6 then
+		local u = a / 0.6
+		return (1 - u * u) * 1.2 -- chute
+	end
+	local u = (a - 0.6) / 0.4
+	return math.sin(u * math.pi) * 0.12 -- petit rebond
+end
+
+-- Position (dx, dy, dz) et progression (0..1) d'un éclat au temps t ; avant la séparation : (0, 0, 0, 0). Arc : montée puis retombée sous le socle.
+function Hatch3DPlan.shardAt(plan, i, t)
+	if type(plan) ~= "table" or type(plan.shards) ~= "table" or not plan.shards[i] or not isNum(t) then
+		return 0, 0, 0, 0
+	end
+	local s = plan.shards[i]
+	local start = plan.t.split + s.delay
+	if t < start then
+		return 0, 0, 0, 0
+	end
+	local a = math.min(1, (t - start) / math.max(0.05, plan.d.split + 0.35))
+	local x = s.dx * s.dist * a
+	local z = s.dz * s.dist * a
+	local y = s.up * (a * 2 - a * a * 2.6) -- monte, culmine vers a = 0,38, puis redescend sous le point de départ
+	return x, y, z, a
+end
+
+-- Coquille du haut au temps t : (dx, dy, rot, transparence). Elle saute, dérive de côté en tournant, puis s'efface.
+function Hatch3DPlan.topAt(plan, t)
+	if type(plan) ~= "table" or not isNum(t) or t < plan.t.split then
+		return 0, 0, 0, 0
+	end
+	local a = math.min(1, (t - plan.t.split) / math.max(0.05, plan.d.split + 0.3))
+	local e = 1 - (1 - a) * (1 - a)
+	local fadeFrom = 1 - plan.top.fade
+	local tr = a > fadeFrom and (a - fadeFrom) / plan.top.fade or 0
+	if a >= 1 then
+		tr = 1 -- exact en fin de course (arrondi flottant)
+	end
+	return plan.top.side * e, plan.top.up * (e * 1.4 - a * a * 0.6), plan.top.spin * e, math.min(1, tr)
+end
+
+-- Coquille du bas au temps t : (dy, transparence). Elle reste pendant la sortie du pet puis s'enfonce et s'efface.
+function Hatch3DPlan.bottomAt(plan, t)
+	if type(plan) ~= "table" or not isNum(t) then
+		return 0, 0
+	end
+	local t0 = plan.t.reveal + plan.d.rise
+	if t < t0 then
+		return 0, 0
+	end
+	local a = math.min(1, (t - t0) / math.max(0.05, plan.bottom.fade))
+	return -plan.bottom.sink * a, a
+end
+
+-- Sortie du pet au temps t : (dy en multiples de sa hauteur, rotation en radians, visible). Il monte du fond de la coquille en faisant un tour.
+function Hatch3DPlan.petAt(plan, t)
+	if type(plan) ~= "table" or not isNum(t) or t < plan.t.reveal then
+		return -0.6, 0, false
+	end
+	local a = math.min(1, (t - plan.t.reveal) / math.max(0.05, plan.d.rise))
+	local e = 1 - (1 - a) ^ 3
+	local overshoot = math.sin(a * math.pi) * 0.25 -- saut au-dessus de la coquille
+	return -0.6 * (1 - e) + overshoot, (1 - e) * 2 * math.pi, true
+end
+
+-- Distance de caméra pour cadrer un objet de hauteur h (studs) avec le champ vertical fov (degrés) et une marge (1.5 = l'objet occupe 1/1,5 de la hauteur).
+function Hatch3DPlan.frameDistance(h, fov, margin)
+	h = (isNum(h) and h > 0) and h or 3
+	fov = (isNum(fov) and fov > 1 and fov < 179) and fov or 40
+	margin = (isNum(margin) and margin > 0) and margin or 1.6
+	return (h * margin / 2) / math.tan(math.rad(fov) / 2)
+end
+
+-- PASSER : temps vers lequel sauter quand le joueur tape au temps t. Avant la révélation -> la révélation (coquille déjà ouverte) ;
+-- pendant la sortie -> la carte ; carte affichée -> "close" ; verrou SKIP_LOCK au tout début -> t (rien).
+function Hatch3DPlan.skipTo(plan, t)
+	if type(plan) ~= "table" or not isNum(t) then
+		return "close"
+	end
+	if t < (plan.skipLock or 0) then
+		return t
+	end
+	local eps = 1e-4 -- un saut précédent a pu s'arrêter un epsilon avant la cible (arrondi flottant)
+	if t < plan.t.reveal - eps then
+		return plan.t.reveal
+	end
+	if t < plan.t.card - eps then
+		return plan.t.card
+	end
+	return "close"
+end
+
+-- État de l'animation du pet au temps t (pour PetAnim) : nil avant la révélation, "Hatch" puis "Happy".
+function Hatch3DPlan.petState(plan, t)
+	if type(plan) ~= "table" or not isNum(t) or t < plan.t.reveal then
+		return nil
+	end
+	if t < plan.t.happy then
+		return "Hatch"
+	end
+	return "Happy"
+end
+
+-- FILE : ajoute un élément ; au-delà de MAX_QUEUE, les plus anciens sont retirés et rendus (à résumer sans animation). Retour : liste des retirés.
+function Hatch3DPlan.push(queue, item, max)
+	local dropped = {}
+	if type(queue) ~= "table" then
+		return dropped
+	end
+	queue[#queue + 1] = item
+	local cap = (isNum(max) and max >= 1) and math.floor(max) or Hatch3DPlan.MAX_QUEUE
+	while #queue > cap do
+		dropped[#dropped + 1] = table.remove(queue, 1)
+	end
+	return dropped
+end
+
+-- Libellé du bouton de la carte selon le nombre d'éclosions restantes.
+function Hatch3DPlan.continueLabel(pending)
+	local p = isNum(pending) and math.floor(pending) or 0
+	if p <= 0 then
+		return "Continuer"
+	end
+	return "Suivant (" .. p .. ")"
+end
+
+return Hatch3DPlan
 ]]></ProtectedString></Properties></Item></Item></Item>
-<Item class="ServerScriptService" referent="RBX80"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX65"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
+<Item class="ServerScriptService" referent="RBX82"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX67"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
 -- Logique serveur complète de Chipe-Œufs (le serveur décide de tout, le client ne fait qu'afficher).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23174,6 +23839,8 @@ task.spawn(function()
 		local petPub, petRefused = Builder.exportPets(assets)
 		print(("[Assets] pets publiés pour le combat : %d (refusés, plus de %d Parts : %d)"):format(petPub or 0, Config.Assets.combatMaxParts or 40, petRefused or 0))
 	end)
+	assets.loadGroup("hatch") -- éclosion 3D : œufs coupés publiés pour les clients (ReplicatedStorage.HatchModels)
+	print("[Assets] éclosion 3D : " .. Builder.exportHatch(assets) .. " œuf(s) coupé(s) publiés")
 	local propParts, propCount = Builder.dressWorld(assets)
 	print("[Assets] accessoires Blender : " .. propCount .. " posés (" .. propParts .. " Parts)")
 	assets.loadGroup("guards")
@@ -30431,7 +31098,7 @@ task.spawn(function()
 end)
 
 print("[Chipe-Œufs] serveur prêt")
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX66"><Properties><string name="Name">Data</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Data
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX68"><Properties><string name="Name">Data</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Data
 -- Sauvegarde DataStore avec VERROU DE SESSION (un joueur ne peut pas être chargé sur 2 serveurs à la fois :
 -- empêche les pertes et duplications quand on change de serveur vite) + classement global.
 -- Les emplacements vides valent `false` (un tableau JSON ne supporte pas les trous).
@@ -31501,7 +32168,7 @@ function Data.pvpTop(season, count)
 end
 
 return Data
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX67"><Properties><string name="Name">Builder</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Builder
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX69"><Properties><string name="Name">Builder</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Builder
 -- Construit TOUT le visuel avec des Parts, matériaux et particules de base Roblox (aucun asset externe).
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -32712,6 +33379,39 @@ function Builder.exportVfx(assets)
 				end
 				clone.Parent = folder
 				n = n + 1
+			end
+		end
+		folder.Parent = RS
+	end)
+	return n
+end
+
+-- Éclosion 3D : publie les œufs coupés (Config.Assets.models.hatch, oeuf_rN_eclosion) dans ReplicatedStorage.HatchModels (noms r1..r10) : le client
+-- (Hatch3D) les clone dans sa scène, un client ne pouvant pas charger d'assets lui-même. Ancrés, sans collision, requête, contact ni ombre. Retourne le nombre publié.
+function Builder.exportHatch(assets)
+	local n = 0
+	pcall(function()
+		local RS = game:GetService("ReplicatedStorage")
+		local folder = RS:FindFirstChild("HatchModels") or Instance.new("Folder")
+		folder.Name = "HatchModels"
+		for r = 1, 10 do
+			local key = "r" .. r
+			local clone = assets.cloneModel("hatch", key)
+			if clone and clone:IsA("Model") then
+				for _, d in ipairs(clone:GetDescendants()) do
+					if d:IsA("BasePart") then
+						d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
+					end
+				end
+				local old = folder:FindFirstChild(key)
+				if old then
+					old:Destroy()
+				end
+				clone.Name = key
+				clone.Parent = folder
+				n = n + 1
+			elseif clone then
+				clone:Destroy()
 			end
 		end
 		folder.Parent = RS
@@ -34985,7 +35685,7 @@ function Builder.clearPrivateBelt(plot)
 end
 
 return Builder
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX68"><Properties><string name="Name">Rules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Rules
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX70"><Properties><string name="Name">Rules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Rules
 -- Règles de jeu PURES (aucun service Roblox) : tirages, revenus, durées, capacités.
 -- Config est injectée (Rules.new(Config)) pour que ces règles se testent hors de Roblox (Lune, voir tests/run.luau).
 local Rules = {}
@@ -35154,7 +35854,7 @@ function Rules.new(Config)
 end
 
 return Rules
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX69"><Properties><string name="Name">Diag</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Diag
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX71"><Properties><string name="Name">Diag</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Diag
 -- Classement pur des erreurs de services Roblox (testé hors Roblox). Aucune dépendance.
 local Diag = {}
 
@@ -35167,7 +35867,7 @@ function Diag.isStudioApiError(err)
 end
 
 return Diag
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX70"><Properties><string name="Name">HenQuest</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HenQuest
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX72"><Properties><string name="Name">HenQuest</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HenQuest
 -- REFONTE lot 6 : énigme de la Mère Poule côté SERVEUR (étapes guidées : plumes, runes, berceuse). Toutes les règles sont dans ReplicatedStorage/Riddle (pur,
 -- testé) ; ici : l'état par joueur, les prompts, les 4 plumes du jour, la récompense, l'effet collectif et le journal.
 -- Principe : le client n'envoie que des INTENTIONS (« Parler », « Ramasser », toucher une pierre, 4 boutons du dialogue) ; chaque distance, chaque étape,
@@ -35686,7 +36386,7 @@ function HenQuest.new(ctx)
 end
 
 return HenQuest
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX71"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Scenery
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX73"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Scenery
 -- Décor de la carte (REFONTE lot 2 : carte 700 x 500, géométrie de MapGeo) : place du marché, territoires, chemins, eau, château, arène, relief,
 -- secrets. Tout en Parts de base ; les outils de construction de Builder sont injectés (h.part, h.ball, h.tree, h.torch, h.sign). Chaque fonction
 -- retourne le nombre de Parts créées (budget mobile).
@@ -36477,7 +37177,7 @@ function Scenery.secrets(h, parent, cfg)
 end
 
 return Scenery
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX72"><Properties><string name="Name">Kiosk</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Kiosk
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX74"><Properties><string name="Name">Kiosk</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Kiosk
 -- LOT 8B-kiosque : KIOSQUE CENTRAL de la place (comptoir face à la halle). Modèle Blender hub.kiosk (id 90238570290603) avec REPLI PROCEDURAL obligatoire :
 -- si le chargement échoue (Assets désactivé, délai, modèle vide, trop lourd, mal dimensionné), un kiosque en Parts de base est construit à la place, avec les
 -- mêmes noms de panneaux, donc les mêmes prompts. 4 interactions par ProximityPrompt (étiquetés « KioskPrompt », attribut KioskAction) :
@@ -37155,7 +37855,7 @@ function Kiosk.handle(player, action, ctx)
 end
 
 return Kiosk
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX73"><Properties><string name="Name">Textures</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Textures (serveur seulement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX75"><Properties><string name="Name">Textures</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Textures (serveur seulement)
 -- Lot « modèles texturés » (pipeline DA « Stylized Semi-Realistic ») : textures des pièces Blender nommées `Nom__RRGGBB__cle`.
 --   cle    = nom du PNG tuilable (tuile, pierre, crepi, bois, herbe, terre, metal, tissu, coquille, rocher, ecorce, feuille) ou oeuf_rN (œufs) ;
 --   RRGGBB = teinte (Color, posée par Assets.colorize) ; les UV sont déjà en studs (une tuile = TILE[cle] studs) : rien n'est re-tuilé ici.
@@ -37477,7 +38177,7 @@ function Textures.new(Config, deps)
 end
 
 return Textures
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX74"><Properties><string name="Name">HubShop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubShop (serveur seulement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX76"><Properties><string name="Name">HubShop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubShop (serveur seulement)
 -- Lot « modèles texturés », ÉTAPE 3 : boutique d'œufs de la halle (egg_shop + présentoirs egg_display par rareté + panneaux price_sign + caisses
 -- egg_crate) et 3 étals de la place (stall_E65050, stall_5AAAF0, stall_FFBE3C). Les modèles REMPLACENT la planche `EggCounter` et les étals
 -- procéduraux de Scenery (détruits seulement quand le modèle est posé : sans modèle, le procédural reste). Le tapis central et la boule de cristal
@@ -37816,7 +38516,7 @@ function HubShop.build(world, Config, deps)
 end
 
 return HubShop
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX75"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX77"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
 -- LOT 16 : 8 VENDEURS PNJ du hub, un par catégorie de la boutique du kiosque. Modèle Blender par vendeur (SellersData.VENDORS[i].asset) avec REPLI
 -- PROCEDURAL obligatoire (étal simple + silhouette + enseigne), mêmes noms de pièces (Etiquette, Lueur), donc mêmes prompts. Ils ne bougent pas, n'interpellent
 -- jamais. Chaque vendeur porte une étiquette flottante (BillboardGui, 60 studs) et un ProximityPrompt « Parler » qui ouvre la boutique du kiosque sur son onglet.
@@ -38320,7 +39020,7 @@ function Sellers.handle(player, action, ctx)
 end
 
 return Sellers
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX76"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX78"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
 -- LOT 14 : transport du classé en direct. Toutes les décisions sont dans ReplicatedStorage/Shared/Ranked (pur) ; ce module ne fait que
 -- les appliquer avec un RUNTIME INJECTÉ (tests : faux runtime de tests/lot14.luau ; jeu : PvpLive.robloxRuntime, MemoryStore + TeleportService).
 -- Aucun yield ici en dehors des appels au runtime ; chaque appel réseau est dans un pcall (une panne MemoryStore = un tour sans effet,
@@ -39016,7 +39716,7 @@ function PvpLive.robloxRuntime(Config, hooks)
 end
 
 return PvpLive
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX77"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX79"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
 -- Lot 8B-décor : pose des modèles Blender de DÉCOR DE CARTE (lots 15, 16, 17) avec repli procédural. Données : ReplicatedStorage/Shared/DecorData.
 --   Decor.plan(G, config, data, deps)          : plan PUR (aucun Instance) : positions, rotations, empreintes ; déterministe ; testé hors de Roblox.
 --   Decor.build(parent, G, config, deps)       : charge les modèles manquants (Assets.loadMany : lots parallèles, délai, un nouvel essai), pose chaque exemplaire
@@ -40318,7 +41018,7 @@ function Decor.refresh(handle)
 end
 
 return Decor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX78"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX80"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
 -- Place le décor intérieur d'une maison selon son niveau (données : ReplicatedStorage/Shared/HouseDecorData).
 --   HouseDecor.apply(houseModel, level, config) -> rapport { placed, kept, removed, loaded, fallback, parts }
 --   * idempotent : rappeler apply avec le même niveau ne crée rien ; monter de niveau ajoute seulement le nouveau décor ;
@@ -40547,7 +41247,7 @@ function HouseDecor.resetCache()
 end
 
 return HouseDecor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX79"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX81"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
 -- LOT 9 : 12 métriques de rythme envoyées à AnalyticsService (Creator Hub > Analytics), SANS donnée personnelle (aucun nom, aucun identifiant
 -- en champ : AnalyticsService rattache lui-même l'événement au joueur). Tout appel est sous pcall ; service indisponible (Studio, panne) = rien.
 -- Débit : au plus 1 événement par seconde et par joueur (file de 16 par joueur, la plus ancienne jetée au-delà), vidée par Telemetry.step.
@@ -40773,7 +41473,7 @@ end
 
 return Telemetry
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="StarterPlayer" referent="RBX102"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX101"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX81"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
+<Item class="StarterPlayer" referent="RBX106"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX105"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX83"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
 -- Interface 100 % générée par code (aucune image à importer).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41267,10 +41967,16 @@ do
 	end
 end
 
-local function revealCard(info, viaFx)
+-- quiet (éclosion 3D) : la scène 3D montre déjà le pet, sa carte et ses effets ; seuls les effets hors écran restent (offre « rare », jeton de la carte).
+local function revealCard(info, viaFx, quiet)
 	local def = Config.PETS[info.p]
 	if Config.tierAtLeast(def.tier, "announce") and tryOfferLater then
 		tryOfferLater("rare")
+	end
+	if quiet then
+		popToken += 1
+		pop.Visible = false
+		return
 	end
 	local tier = Config.TIERS[def.tier]
 	popToken += 1
@@ -41388,6 +42094,9 @@ function L10.hatch(info, def)
 	end
 	local tier = Config.TIERS[r]
 	local st = { revealed = false }
+	if L10.hatch3d(info, def, r, o) then -- éclosion 3D (file, passage) ; refus ou erreur : écran 2D ci-dessous
+		return true
+	end
 	if L10.active then -- jamais deux écrans empilés (éclosion instantanée de toute la base) : le précédent se termine (sa carte est révélée)
 		pcall(L10.active.stop)
 		L10.active = nil
@@ -41406,6 +42115,77 @@ function L10.hatch(info, def)
 		end,
 	})
 	return true
+end
+-- Éclosion 3D (Hatch3D + Hatch3DPlan + PetAnim) : contrôleur créé au premier usage (require sous pcall : une erreur ne casse jamais ce script).
+-- Retourne vrai si l'éclosion a été confiée à la scène 3D. Ses sons reprennent ceux de l'écran 2D (egg_shake, hatch_rN, jackpot dès r8 ou tirage secret).
+function L10.hatch3d(info, def, r, o)
+	if not (Config.HATCH_3D and Config.HATCH_3D.Enabled) or L10.h3dOff then
+		return false
+	end
+	if not L10.h3d then
+		local ok, res = pcall(function()
+			local Shared = ReplicatedStorage:WaitForChild("Shared")
+			local AssetsMod = require(Shared:WaitForChild("Assets"))
+			return require(script.Parent:WaitForChild("Hatch3D")).new({
+				Plan = require(Shared:WaitForChild("Hatch3DPlan")),
+				PetAnim = require(Shared:WaitForChild("PetAnim")),
+				playerGui = player:WaitForChild("PlayerGui"),
+				RS = ReplicatedStorage,
+				RunService = RunService,
+				UserInputService = UserInputService,
+				TweenService = TweenService,
+				reduced = Config.REVEAL.forceReduced or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled),
+				orient = function(idx)
+					return AssetsMod.petOrientation(Config.petOrient, idx)
+				end,
+				sound = function(event, item)
+					if event == "shake" then
+						playSound("egg_shake")
+					elseif event == "reveal" then
+						playSound(Config.hatchSoundR(item.r))
+						if item.jackpot then
+							playSound("jackpot_rare")
+						end
+					end
+				end,
+				fallback = function(item) -- 3D coupée en cours de file : l'ancienne révélation reprend chaque éclosion restante
+					L10.h3dOff = true
+					revealCard(item.info, false)
+				end,
+			})
+		end)
+		if not ok then
+			warn("[Hatch3D] indisponible, écran 2D : " .. tostring(res))
+			L10.h3dOff = true
+			return false
+		end
+		L10.h3d = res
+	end
+	local tier = Config.TIERS[r]
+	local announce = Config.tierAtLeast(r, "announce")
+	local oneIn = type(info.oneIn) == "number" and info.oneIn > 0 and info.oneIn or nil
+	local rarity = announce and ("★ " .. string.upper(tier.name) .. " ★") or string.upper(tier.name)
+	if info.upgraded == true and Config.TIERS[info.egg] then
+		rarity = "⬆ " .. Config.TIERS[info.egg].name .. " → " .. tier.name
+	end
+	local odds = (o and L10.oddsText(o)) or (oneIn and Config.fmtOdds(oneIn)) or ""
+	local size = Config.SIZES[info.s]
+	return L10.h3d.enqueue({
+		info = info,
+		r = r,
+		petIdx = info.p,
+		name = Config.petName(info.p, info.s, info.m),
+		rarityText = rarity,
+		color = tier.color,
+		color2 = tier.color2,
+		sub = "+" .. fmt(info.inc or 0) .. "/s" .. (odds ~= "" and ("  ·  " .. odds) or ""),
+		emoji = def.emoji,
+		sizeScale = size and size.scale or 1,
+		jackpot = r >= 8 or (oneIn ~= nil and oneIn >= 1000000),
+		onReveal = function()
+			revealCard(info, true, true)
+		end,
+	}) == true
 end
 local function revealPop(info)
 	local def = Config.PETS[info.p]
@@ -44070,7 +44850,7 @@ do
 		end
 	end)
 end
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX82"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX84"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
 -- Animations locales (aucun coût réseau). Chaque animation est activable dans Config.Animations et exécutée par Easing.guard :
 -- sous pcall, et désactivée pour la session si elle lève une erreur. Les valeurs (courbes, phases, confettis) viennent du module
 -- pur Easing, testé hors de Roblox. Aucune animation n'est nécessaire au gameplay.
@@ -44679,7 +45459,7 @@ Remotes:WaitForChild("Hatch").OnClientEvent:Connect(function(info)
 		end)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX83"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX85"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
 -- Cinématiques courtes, aux moments clés seulement : intro (la ferme, Mère Poule, les œufs, le but) et mini tutoriel au premier lancement,
 -- première zone débloquée, premier pet rare. Toutes skippables (bouton, Entrée, manette B), réglables dans Config.Cinematics, exécutées
 -- sous pcall (Easing.guard), et JAMAIS bloquantes : le joueur garde le contrôle de son personnage, le jeu continue, la caméra est
@@ -45391,7 +46171,7 @@ replay.Event:Connect(function(kind)
 		begin("tutorial", Config.CINE.tutorial, {}, false)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX84"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX86"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
 -- Ambiance propre à chaque zone : en entrant dans un domaine (ou en revenant à l'arène), l'éclairage, l'atmosphère et la teinte de l'image
 -- glissent doucement vers les réglages de Config.LIGHTING (zone de lumière : Config.lightingZoneAt ; modification locale : n'affecte que ce joueur). Coupable avec
 -- Config.Animations.zoneAmbience. Une erreur désactive l'ambiance pour la session sans gêner le jeu.
@@ -45537,7 +46317,7 @@ task.spawn(function()
 		task.wait(0.5)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX85"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX87"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
 -- Masque les zones (territoires) éloignées du joueur : au-delà de Config.Culling.cullAt studs du bord d'une zone, ses Parts passent en transparence locale totale
 -- (LocalTransparencyModifier = 1) et ses lumières, particules, faisceaux, feux et étiquettes sont coupés ; en dessous de showAt, tout revient. Rien n'est détruit ni
 -- déplacé : les collisions et la réplication serveur ne changent pas. Découpé en lots par image, coupé par Config.Culling.enabled = false.
@@ -45620,7 +46400,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX86"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX88"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
 -- Niveau de détail des effets (lot graphismes, budget mobile) : au plus Config.GRAPHICS.perf.maxPointLights PointLight de la carte sont allumées (les plus proches de la
 -- caméra, à moins de lightRange studs, choix de Graphics.selectLights) ; les émetteurs de particules, faisceaux, feux, fumées et étincelles au-delà de fxCullAt studs sont
 -- coupés et rallumés sous fxShowAt (hystérésis de Culling.decide). Rien n'est détruit ni déplacé ; seules les propriétés Enabled changent, et SEULEMENT pour les objets que ce
@@ -45732,7 +46512,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX87"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX89"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
 -- Applique ReplicatedStorage/EggAura (pur, testé) : chaque œuf taggé « EggAura » par Builder.egg (tapis, portés, posés, nids) reçoit, s'il est parmi les plus
 -- proches de la caméra, un halo néon de la couleur de sa rareté (pulsation lente) ; un œuf protégé (attribut ShieldUntil dans le futur : bouclier de base ;
 -- attribut Guarded : nid surveillé par un gardien) reçoit en plus une bulle translucide. AUCUNE PointLight (budget de LightLod : <= 4 allumées).
@@ -45907,7 +46687,7 @@ conn = RunService.RenderStepped:Connect(function()
 		folder:Destroy()
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX88"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Music (graphismes 9 : musique par zone). Applique ReplicatedStorage/Music (pur, testé).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX90"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Music (graphismes 9 : musique par zone). Applique ReplicatedStorage/Music (pur, testé).
 -- Une piste par zone (hub, arène, château) d'après Config.lightingZoneAt, volume bas (Config.MUSIC.volume, plafond 0,3), fondus enchaînés, coupée pendant un combat
 -- (panneau ArenaPanel de BattleGui visible : lu, jamais modifié), respect de Config.SOUNDS_ENABLED et du volume général du menu Plus (attribut local MasterVolume
 -- posé par Client.client.lua ; 0 = muet). Sans aucune piste approuvée (ids vides), le script s'arrête aussitôt : prêt mais muet, aucun Sound créé.
@@ -45982,7 +46762,7 @@ while true do
 		break
 	end
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX89"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX91"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
 -- Effet de révélation d'un œuf, 100 % dessiné par le code (Frames, UIGradient, UIStroke, UICorner, TweenService) : étoile lumineuse centrale
 -- colorée selon la rareté, halo, rayons qui tournent, anneaux qui s'étendent, étincelles, libellé « ŒUF SECRET ». Aucun asset externe.
 -- Le style (nombre de rayons, d'anneaux, de particules) vient de Reveal.style : l'option mobile le réduit. Aucune erreur ne sort d'ici.
@@ -46097,7 +46877,7 @@ function RevealFx.play(parent, style, center)
 end
 
 return RevealFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX90"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX92"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
 -- Écran de tirage « machine à sous » (rareté / taille / mutation) avant la révélation d'un œuf : 3 colonnes qui défilent comme des rouleaux, ralentissent et
 -- s'arrêtent une à une (secousse et étincelles à chaque arrêt), bannière « SECRET ! » sur un tirage secret, phénix lumineux avec cercle runique dès le
 -- palier Légendaire. 100 % dessiné par le code ; le plan (positions, arrêts) vient de Reveal.slotPlan et le résultat affiché est TOUJOURS le tirage réel.
@@ -46286,7 +47066,7 @@ function SlotFx.play(parent, plan, cell, opts)
 end
 
 return SlotFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX91"><Properties><string name="Name">MiniMapUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/MiniMapUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX93"><Properties><string name="Name">MiniMapUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/MiniMapUi
 -- Mini-carte ronde dessinée par le code : un cadre, des pastilles réutilisées (au plus Config.MINIMAP.maxDots, jamais créées en cours de route), mise à jour
 -- Config.MINIMAP.hz fois par seconde. Points : toi (centre), ta base, les zones (grisées si verrouillées), les portails de voyage rapide, les gardiens proches.
 -- Bouton 🗺 pour l'afficher ou la masquer. Tout sous pcall.
@@ -46442,7 +47222,7 @@ function MiniMapUi.start(Config, MiniMap, player, gui, getState, UserInputServic
 end
 
 return MiniMapUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX92"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX94"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
 -- Arène des pets (PvE) : écran d'équipe (3 pets de la collection, type affiché), choix de l'étage de la tour, écran de combat (barres de PV, icônes de type,
 -- flèche d'avantage, journal court, minuteur de tour), écran de résultat avec récompenses. 100 % code. Le client N'ENVOIE QU'UNE INTENTION par tour
 -- (« attack », « skill », « swapN ») : tout le résultat vient du serveur (événements rejoués ici). Aucune erreur ne sort d'ici.
@@ -47333,7 +48113,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 end
 
 return BattleUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX93"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
 -- Intro de combat, 3 s au maximum, passable (tap après 1 s) : deux bandeaux glissent depuis les bords (joueur à gauche, adversaire à droite) avec portrait, nom, ligue,
 -- trophées, ratio « 124 V / 37 D (77 %) » et 3 vignettes de pets (type + compteur de rareté) ; « VS » qui frappe (échelle 2 -> 1, secousse 0,3 s, son « fanfare » à 0,5) ;
 -- flèche d'avantage de type ; décompte 3-2-1 si demandé. 100 % code. Le plan vient de ReplicatedStorage/IntroPlan (pur). Rien ne s'exécute à l'import, aucun require.
@@ -47558,7 +48338,7 @@ function BattleIntro.play(parent, plan, opts)
 end
 
 return BattleIntro
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX94"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX96"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
 -- Construit l'écran de combat : une scène 3D dans un ViewportFrame (fond de ciel, sol de sable ou d'herbe, décor en arc, deux socles circulaires lumineux, une créature
 -- par camp : copie du modèle Blender du pet publiée par le serveur dans ReplicatedStorage.PetModels si elle tient dans le budget, sinon créature procédurale ;
 -- caméra fixe en léger angle), la carte de l'adversaire (haut à droite : nom, niveau, barre de PV verte, points d'état de l'équipe), la carte du
@@ -48922,7 +49702,7 @@ function BattleScene.create(o)
 end
 
 return BattleScene
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX97"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
 -- Exécute le plan d'éclosion calculé par ReplicatedStorage/HatchPlan (10 animations, une par rareté). 100 % dessiné par le code : Frames, TextLabels, UICorner,
 -- UIGradient, UIStroke, TweenService, plus un ColorCorrectionEffect temporaire (teinte / désaturation) et le champ de vision de la caméra (zoom). Aucun asset.
 -- Tout est sous pcall ; durée <= 8 s ; l'œuf, la caméra et l'interface sont TOUJOURS restitués (fin normale, passage par un tap, erreur, ou chien de garde à durée + 0,6 s).
@@ -49682,7 +50462,969 @@ function HatchFx.play(parent, plan, opts)
 end
 
 return HatchFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX96"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX98"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
+-- Scène d'éclosion 3D INDÉPENDANTE du monde : un ViewportFrame plein écran (sa propre caméra, son propre éclairage Ambient / LightColor / LightDirection),
+-- un socle 3D, un fond en dégradé aux couleurs de la rareté. Rien n'est posé dans workspace : ni brouillard, ni streaming, ni décor ne peuvent la gêner.
+-- Déroulé et nombres : ReplicatedStorage/Shared/Hatch3DPlan (pur, testé) ; animation du pet : ReplicatedStorage/Shared/PetAnim (Hatch puis Happy).
+--   l'œuf de la rareté (ReplicatedStorage.HatchModels.rN, publié par le serveur depuis oeuf_rN_eclosion : Coquille_haut, Coquille_bas, 6 Eclat) tombe,
+--   tremble, se fend ; la coque se sépare (haut qui s'envole, bas qui s'enfonce, 6 éclats en arc) ; le pet (ReplicatedStorage.PetModels[indice]) sort à sa
+--   place et joue Hatch puis Happy ; puis la carte : rareté, nom, gain, bouton « Continuer » (ou « Suivant (N) ») et « Tout passer ».
+-- Éclosions multiples : file (Hatch3DPlan.push), version courte dès 2 en attente, version éclair dès 6 ; « Tout passer » résume le reste sur la carte.
+-- Passer : tap / clic n'importe où, Espace, Entrée, bouton A (Hatch3DPlan.skipTo). Modèle absent : œuf et pet de repli construits ici (jamais d'écran vide).
+-- Sûreté : tout le pas d'animation est sous pcall ; une erreur ferme la scène, rend chaque éclosion restante à deps.fallback (ancien écran 2D) et
+-- désactive la 3D pour la session. onReveal et onDone de chaque élément sont appelés exactement une fois, quoi qu'il arrive.
+--
+-- API : local H = Hatch3D.new(deps) ; H.enqueue(item) ; H.skip() ; H.skipAll() ; H.busy() ; H.pending() ; H.destroy()
+--   deps = { Plan, PetAnim, playerGui, RS = ReplicatedStorage, RunService, UserInputService, TweenService, reduced = bool, orient = function(petIdx) -> pitch, yaw, roll,
+--            sound = function(event, item) (event : "shake" | "crack" | "reveal"), fallback = function(item) }
+--   item = { r, petIdx, name, rarityText, color, color2, sub, emoji, sizeScale, onReveal, onDone }
+-- Pas de += ni de continue.
+local Hatch3D = {}
+
+local FONT = Enum.Font.GothamBold
+local FONT_LIGHT = Enum.Font.GothamMedium
+
+local function darken(c, k)
+	return c:Lerp(Color3.new(0, 0, 0), k)
+end
+
+function Hatch3D.new(deps)
+	local Plan, PetAnim = deps.Plan, deps.PetAnim
+	local RS, RunService, UIS, TweenService = deps.RS, deps.RunService, deps.UserInputService, deps.TweenService
+	local H = {}
+	local queue = {}
+	local cur = nil -- éclosion en cours : { item, plan, t, egg = {...}, pet = {...}, revealed, sounds = {}, cardShown, extra = {} }
+	local disabled = false
+	local conns = {}
+	local gui, bg, glow, vp, cam, scene, flash, sparksF, hint, card, lblRarity, lblName, lblSub, lblExtra, btnNext, btnAll
+
+	local function safe(fn, ...)
+		if type(fn) == "function" then
+			local ok, err = pcall(fn, ...)
+			if not ok then
+				warn("[Hatch3D] rappel : " .. tostring(err))
+			end
+		end
+	end
+
+	-- Appelle onReveal puis onDone d'un élément (une seule fois chacun).
+	local function settle(item, revealOnly)
+		if not item.revealDone then
+			item.revealDone = true
+			safe(item.onReveal)
+		end
+		if not revealOnly and not item.doneDone then
+			item.doneDone = true
+			safe(item.onDone)
+		end
+	end
+
+	local function tween(obj, sec, goal, style, dir)
+		pcall(function()
+			TweenService:Create(obj, TweenInfo.new(sec, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), goal):Play()
+		end)
+	end
+
+	local function make(class, props, parent)
+		local o = Instance.new(class)
+		if props.Shape ~= nil then -- la forme d'abord : sinon la taille serait contrainte par l'ancienne forme
+			o.Shape = props.Shape
+		end
+		for k, v in pairs(props) do
+			if k ~= "Shape" then
+				o[k] = v
+			end
+		end
+		o.Parent = parent
+		return o
+	end
+
+	---------------------------------------------------------------- Interface (construite une fois, réutilisée)
+	local function build()
+		if gui then
+			return
+		end
+		gui = make("ScreenGui", { Name = "Hatch3D", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 60, Enabled = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, deps.playerGui)
+		bg = make("TextButton", { Name = "Fond", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, AutoButtonColor = false, Text = "", ZIndex = 1 }, gui)
+		make("UIGradient", { Name = "Degrade", Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(40, 50, 80), Color3.fromRGB(8, 10, 20)) }, bg)
+		glow = make(
+			"Frame",
+			{
+				Name = "Halo",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.46),
+				Size = UDim2.fromScale(0.55, 0.55),
+				BackgroundColor3 = Color3.new(1, 1, 1),
+				BackgroundTransparency = 0.82,
+				BorderSizePixel = 0,
+				ZIndex = 2,
+			},
+			gui
+		)
+		make("UIAspectRatioConstraint", { AspectRatio = 1 }, glow)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, glow)
+		make("UIGradient", { Name = "Fondu", Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(1, 1) }) }, glow)
+		vp = make(
+			"ViewportFrame",
+			{
+				Name = "Scene3D",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				ZIndex = 3,
+				Ambient = Color3.fromRGB(150, 150, 165),
+				LightColor = Color3.fromRGB(255, 250, 240),
+				LightDirection = Vector3.new(0.45, -1, 0.7),
+			},
+			gui
+		)
+		cam = make("Camera", { Name = "CameraEclosion", FieldOfView = 40 }, vp)
+		vp.CurrentCamera = cam
+		scene = make("Model", { Name = "Scene" }, vp)
+		-- socle : disque sombre et liseré à la couleur de la rareté
+		make(
+			"Part",
+			{
+				Name = "Socle",
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.4, 9, 9),
+				CFrame = CFrame.new(0, -0.2, 0) * CFrame.Angles(0, 0, math.pi / 2),
+				Anchored = true,
+				Color = Color3.fromRGB(45, 50, 70),
+				Material = Enum.Material.SmoothPlastic,
+			},
+			scene
+		)
+		make(
+			"Part",
+			{
+				Name = "Lisere",
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.3, 9.8, 9.8),
+				CFrame = CFrame.new(0, -0.3, 0) * CFrame.Angles(0, 0, math.pi / 2),
+				Anchored = true,
+				Color = Color3.fromRGB(255, 220, 120),
+				Material = Enum.Material.Neon,
+			},
+			scene
+		)
+		flash = make("Frame", { Name = "Eclair", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 6 }, gui)
+		sparksF = make("Frame", { Name = "Etincelles", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 5 }, gui)
+		hint = make(
+			"TextLabel",
+			{
+				Name = "Passer",
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 1, -18),
+				Size = UDim2.fromOffset(320, 24),
+				BackgroundTransparency = 1,
+				Text = "Touchez pour passer",
+				Font = FONT_LIGHT,
+				TextSize = 16,
+				TextColor3 = Color3.fromRGB(220, 225, 240),
+				TextTransparency = 0.35,
+				ZIndex = 7,
+			},
+			gui
+		)
+		card = make(
+			"Frame",
+			{
+				Name = "Carte",
+				Active = true,
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 1.5, 0),
+				Size = UDim2.new(0.9, 0, 0, 190),
+				BackgroundColor3 = Color3.fromRGB(18, 22, 36),
+				BackgroundTransparency = 0.08,
+				ZIndex = 8,
+			},
+			gui
+		)
+		make("UISizeConstraint", { MaxSize = Vector2.new(460, 190) }, card)
+		make("UICorner", { CornerRadius = UDim.new(0, 18) }, card)
+		make("UIStroke", { Name = "Bord", Color = Color3.fromRGB(255, 220, 120), Thickness = 3 }, card)
+		lblRarity = make(
+			"TextLabel",
+			{
+				Name = "Rarete",
+				Position = UDim2.fromOffset(12, 10),
+				Size = UDim2.new(1, -24, 0, 28),
+				BackgroundTransparency = 1,
+				Font = FONT,
+				TextSize = 24,
+				TextColor3 = Color3.new(1, 1, 1),
+				TextStrokeTransparency = 0.4,
+				Text = "",
+				ZIndex = 9,
+			},
+			card
+		)
+		lblName = make(
+			"TextLabel",
+			{
+				Name = "Nom",
+				Position = UDim2.fromOffset(12, 40),
+				Size = UDim2.new(1, -24, 0, 34),
+				BackgroundTransparency = 1,
+				Font = FONT,
+				TextScaled = true,
+				TextColor3 = Color3.new(1, 1, 1),
+				Text = "",
+				ZIndex = 9,
+			},
+			card
+		)
+		lblSub = make(
+			"TextLabel",
+			{
+				Name = "Infos",
+				Position = UDim2.fromOffset(12, 76),
+				Size = UDim2.new(1, -24, 0, 20),
+				BackgroundTransparency = 1,
+				Font = FONT_LIGHT,
+				TextSize = 16,
+				TextColor3 = Color3.fromRGB(200, 210, 230),
+				Text = "",
+				ZIndex = 9,
+			},
+			card
+		)
+		lblExtra = make(
+			"TextLabel",
+			{
+				Name = "Aussi",
+				Position = UDim2.fromOffset(12, 98),
+				Size = UDim2.new(1, -24, 0, 30),
+				BackgroundTransparency = 1,
+				Font = FONT_LIGHT,
+				TextSize = 13,
+				TextWrapped = true,
+				TextColor3 = Color3.fromRGB(170, 180, 205),
+				Text = "",
+				ZIndex = 9,
+			},
+			card
+		)
+		btnNext = make(
+			"TextButton",
+			{
+				Name = "Continuer",
+				AnchorPoint = Vector2.new(1, 1),
+				Position = UDim2.new(1, -12, 1, -12),
+				Size = UDim2.fromOffset(170, 44),
+				BackgroundColor3 = Color3.fromRGB(70, 200, 110),
+				Text = "Continuer",
+				Font = FONT,
+				TextSize = 20,
+				TextColor3 = Color3.fromRGB(10, 30, 15),
+				ZIndex = 10,
+			},
+			card
+		)
+		make("UICorner", { CornerRadius = UDim.new(0, 12) }, btnNext)
+		btnAll = make(
+			"TextButton",
+			{
+				Name = "ToutPasser",
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.new(0, 12, 1, -12),
+				Size = UDim2.fromOffset(150, 44),
+				BackgroundColor3 = Color3.fromRGB(60, 66, 90),
+				Text = "Tout passer",
+				Font = FONT,
+				TextSize = 16,
+				TextColor3 = Color3.new(1, 1, 1),
+				ZIndex = 10,
+				Visible = false,
+			},
+			card
+		)
+		make("UICorner", { CornerRadius = UDim.new(0, 12) }, btnAll)
+
+		conns[#conns + 1] = bg.Activated:Connect(function()
+			H.skip()
+		end)
+		conns[#conns + 1] = btnNext.Activated:Connect(function()
+			H.next()
+		end)
+		conns[#conns + 1] = btnAll.Activated:Connect(function()
+			H.skipAll()
+		end)
+		conns[#conns + 1] = UIS.InputBegan:Connect(function(input)
+			if not (gui and gui.Enabled) then
+				return
+			end
+			local k = input.KeyCode
+			if k == Enum.KeyCode.Space or k == Enum.KeyCode.Return or k == Enum.KeyCode.ButtonA then
+				H.skip()
+			end
+		end)
+	end
+
+	---------------------------------------------------------------- Œuf : modèle publié (oeuf_rN_eclosion) ou repli
+	-- Ramène un modèle à la hauteur h, pivot au centre bas de sa boîte, posé en (0, 0, 0). Retourne la hauteur réelle.
+	local function fitOnFloor(model, h)
+		model.PrimaryPart = nil
+		model.WorldPivot = CFrame.new(model:GetPivot().Position) -- repère aligné sur les axes (modèles livrés debout, devant -Z)
+		local _, size = model:GetBoundingBox()
+		if size.Y > 0.01 then
+			model:ScaleTo(model:GetScale() * h / size.Y)
+		end
+		local cf, size2 = model:GetBoundingBox()
+		model.WorldPivot = CFrame.new(cf.Position - Vector3.new(0, size2.Y / 2, 0))
+		model:PivotTo(CFrame.new())
+		return size2.Y
+	end
+
+	-- Ellipsoïde (Part + SpecialMesh sphère) : une Part « Ball » est toujours une sphère parfaite.
+	local function ellipsoid(name, size, cf, color, parent)
+		local p = make("Part", { Name = name, Size = size, CFrame = cf, Color = color, Material = Enum.Material.SmoothPlastic, Anchored = true }, parent)
+		make("SpecialMesh", { MeshType = Enum.MeshType.Sphere }, p)
+		return p
+	end
+
+	local function fallbackEgg(item)
+		local m = Instance.new("Model")
+		m.Name = "OeufRepli"
+		local c = item.color or Color3.new(1, 1, 1)
+		ellipsoid("Coquille_bas", Vector3.new(2.4, 1.9, 2.4), CFrame.new(0, 0.95, 0), c, m)
+		ellipsoid("Coquille_haut", Vector3.new(2.2, 2.0, 2.2), CFrame.new(0, 2.0, 0), c:Lerp(Color3.new(1, 1, 1), 0.15), m)
+		for i = 1, Plan.SHARDS do
+			local a = (i - 1) / Plan.SHARDS * 2 * math.pi
+			make(
+				"WedgePart",
+				{
+					Name = "Eclat",
+					Size = Vector3.new(0.1, 0.45, 0.4),
+					CFrame = CFrame.new(math.cos(a) * 0.9, 1.6, math.sin(a) * 0.9) * CFrame.Angles(a, a * 2, 0),
+					Color = c,
+					Material = Enum.Material.SmoothPlastic,
+				},
+				m
+			)
+		end
+		return m
+	end
+
+	local function setupEgg(item)
+		local folder = RS:FindFirstChild("HatchModels")
+		local tpl = folder and folder:FindFirstChild("r" .. tostring(item.r))
+		local model = (tpl and tpl:IsA("Model")) and tpl:Clone() or fallbackEgg(item)
+		local parts = {}
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Anchored, d.CanCollide, d.CastShadow = true, false, false
+				parts[#parts + 1] = d
+			end
+		end
+		fitOnFloor(model, Plan.EGG_HEIGHT)
+		local egg = { model = model, pieces = {}, hasTop = false }
+		for _, p in ipairs(parts) do
+			local kind = Plan.partKind(p.Name)
+			if kind == "top" then
+				egg.hasTop = true
+			end
+			egg.pieces[#egg.pieces + 1] = { p = p, kind = kind, rest = p.CFrame, tr = p.Transparency }
+		end
+		local shardN = 0
+		for _, pc in ipairs(egg.pieces) do
+			if pc.kind == "shard" then
+				shardN = shardN + 1
+				pc.idx = ((shardN - 1) % Plan.SHARDS) + 1
+				pc.p.Transparency = 1 -- les éclats n'existent qu'à la séparation
+			elseif pc.kind == "other" and not egg.hasTop then
+				pc.kind = "bottom" -- modèle sans coupe : l'œuf entier se comporte comme le bas
+			end
+		end
+		model.Parent = scene
+		return egg
+	end
+
+	---------------------------------------------------------------- Pet : copie publiée (PetModels) ou repli
+	local function setupPet(item)
+		local folder = RS:FindFirstChild("PetModels")
+		local tpl = folder and item.petIdx and folder:FindFirstChild(tostring(item.petIdx))
+		local model
+		if tpl and tpl:IsA("Model") then
+			model = tpl:Clone()
+		else
+			model = Instance.new("Model")
+			model.Name = "PetRepli"
+			local c = item.color or Color3.new(1, 1, 1)
+			ellipsoid("Corps", Vector3.new(2, 1.8, 2), CFrame.new(0, 0.9, 0), c, model)
+			ellipsoid("Tete", Vector3.new(1.3, 1.3, 1.3), CFrame.new(0, 2.0, -0.4), c:Lerp(Color3.new(1, 1, 1), 0.2), model)
+		end
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Anchored, d.CanCollide, d.CastShadow = true, false, false
+			end
+		end
+		if type(deps.orient) == "function" and item.petIdx then -- corrections d'orientation par espèce (Config.petOrient), comme au monde
+			local okO, pitch, yaw, roll = pcall(deps.orient, item.petIdx)
+			if okO and type(pitch) == "number" and (pitch ~= 0 or yaw ~= 0 or roll ~= 0) then
+				local c0 = CFrame.new(model:GetBoundingBox().Position)
+				model.PrimaryPart = nil
+				model.WorldPivot = c0
+				model:PivotTo(c0 * CFrame.Angles(pitch, yaw, roll):Inverse())
+			end
+		end
+		local s = item.sizeScale
+		s = (type(s) == "number" and s == s) and math.clamp(s, 0.7, 1.4) or 1
+		local h = fitOnFloor(model, Plan.PET_HEIGHT * s)
+		local root, best = nil, -1
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") then
+				local v = d.Size.X * d.Size.Y * d.Size.Z
+				if v > best then
+					root, best = d, v
+				end
+			end
+		end
+		local anim = PetAnim.new(model, { mode = "cframe", manual = true, root = root })
+		return { model = model, anim = anim, h = h }
+	end
+
+	---------------------------------------------------------------- Effets d'interface
+	local function doFlash(strength)
+		flash.BackgroundTransparency = 1 - 0.75 * math.clamp(strength, 0, 1)
+		tween(flash, 0.45, { BackgroundTransparency = 1 })
+	end
+
+	local function sparks(n, color)
+		for i = 1, n do
+			local a = (i / n) * 2 * math.pi + math.random() * 0.4
+			local sz = math.random(10, 18)
+			local s = make(
+				"Frame",
+				{
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.45),
+					Size = UDim2.fromOffset(sz, sz),
+					Rotation = 45,
+					BackgroundColor3 = (i % 3 == 0) and Color3.new(1, 1, 1) or color,
+					BorderSizePixel = 0,
+					ZIndex = 5,
+				},
+				sparksF
+			)
+			local r = 0.22 + math.random() * 0.14
+			tween(s, 0.7 + math.random() * 0.3, { Position = UDim2.fromScale(0.5 + math.cos(a) * r, 0.45 + math.sin(a) * r * 0.9), BackgroundTransparency = 1, Rotation = 45 + math.random(-180, 180) })
+			task.delay(1.2, function()
+				s:Destroy()
+			end)
+		end
+	end
+
+	local function clearScene()
+		if cur then
+			if cur.pet then
+				pcall(function()
+					cur.pet.anim:Destroy()
+				end)
+				pcall(function()
+					cur.pet.model:Destroy()
+				end)
+			end
+			if cur.egg then
+				pcall(function()
+					cur.egg.model:Destroy()
+				end)
+			end
+		end
+		for _, c in ipairs(sparksF:GetChildren()) do
+			c:Destroy()
+		end
+	end
+
+	local function showCard()
+		local item, plan = cur.item, cur.plan
+		cur.cardShown = true
+		lblRarity.Text = item.rarityText or ""
+		lblRarity.TextColor3 = item.color or Color3.new(1, 1, 1)
+		lblName.Text = item.name or ""
+		lblSub.Text = item.sub or ""
+		if #cur.extra > 0 then
+			local names = {}
+			for i = 1, math.min(6, #cur.extra) do
+				names[i] = cur.extra[i].name or "?"
+			end
+			local more = #cur.extra > 6 and (" (+" .. (#cur.extra - 6) .. ")") or ""
+			lblExtra.Text = "Et aussi : " .. table.concat(names, ", ") .. more
+		else
+			lblExtra.Text = ""
+		end
+		btnNext.Text = Plan.continueLabel(#queue)
+		btnAll.Visible = #queue > 0
+		btnAll.Text = "Tout passer (" .. #queue .. ")"
+		local stroke = card:FindFirstChild("Bord")
+		if stroke then
+			stroke.Color = item.color or stroke.Color
+		end
+		hint.Visible = false
+		card.Position = UDim2.new(0.5, 0, 1.5, 0)
+		tween(card, plan.mode == "burst" and 0.15 or 0.35, { Position = UDim2.new(0.5, 0, 1, -16) }, Enum.EasingStyle.Back)
+	end
+
+	local function sound(event)
+		if cur and not cur.sounds[event] then
+			cur.sounds[event] = true
+			safe(deps.sound, event, cur.item)
+		end
+	end
+
+	---------------------------------------------------------------- Pas d'animation (une image)
+	local function step(dt)
+		local plan = cur.plan
+		cur.t = cur.t + dt
+		local t = cur.t
+		local egg, pet = cur.egg, cur.pet
+		local H0 = Plan.EGG_HEIGHT
+		-- caméra : cadrage sur l'œuf puis sur le pet, léger balancement, « punch » à la révélation
+		local focusH = H0
+		if pet and t >= plan.t.reveal then -- cadrage glissé de l'œuf vers le pet en 0,5 s
+			local k = math.min(1, (t - plan.t.reveal) / 0.5)
+			focusH = H0 + (math.max(pet.h, H0 * 0.8) - H0) * k
+		end
+		local dist = Plan.frameDistance(focusH, plan.camera.fov, 1.9)
+		local punch = 0
+		if t >= plan.t.reveal and t < plan.t.reveal + 0.6 then
+			punch = math.sin((t - plan.t.reveal) / 0.6 * math.pi) * plan.camera.punch
+		end
+		dist = dist * (1 - punch)
+		local ang = math.sin(t * 0.7) * plan.camera.orbit
+		local target = Vector3.new(0, focusH * 0.5, 0)
+		local eye = Vector3.new(math.sin(ang) * dist, focusH * 0.5 + dist * plan.camera.height, -math.cos(ang) * dist)
+		cam.FieldOfView = plan.camera.fov
+		cam.CFrame = CFrame.lookAt(eye, target)
+		-- œuf
+		if egg then
+			local rx, rz, hop = Plan.shakeAt(plan, t)
+			local eggCf = CFrame.new(0, (Plan.appearY(plan, t) + hop) * H0, 0) * CFrame.Angles(rx, 0, rz)
+			for _, pc in ipairs(egg.pieces) do
+				local p = pc.p
+				if pc.kind == "shard" then
+					local x, y, z, a = Plan.shardAt(plan, pc.idx, t)
+					if a <= 0 then
+						p.Transparency = 1
+					else
+						local sp = plan.shards[pc.idx].spin
+						p.CFrame = CFrame.new(x, y, z) * CFrame.new(pc.rest.Position) * CFrame.Angles(sp[1] * a, sp[2] * a, sp[3] * a) * pc.rest.Rotation
+						p.Transparency = a > 0.7 and math.min(1, pc.tr + (a - 0.7) / 0.3) or pc.tr
+					end
+				elseif pc.kind == "top" then
+					local dx, dy, rot, tr = Plan.topAt(plan, t)
+					if t < plan.t.split then
+						p.CFrame = eggCf * pc.rest
+					else
+						p.CFrame = CFrame.new(dx, dy, 0) * CFrame.new(pc.rest.Position) * CFrame.Angles(rot * 0.35, 0, rot) * pc.rest.Rotation
+					end
+					p.Transparency = pc.tr + (1 - pc.tr) * tr
+				else
+					local dy, tr = Plan.bottomAt(plan, t)
+					p.CFrame = (t < plan.t.split and eggCf or CFrame.new(0, dy, 0)) * pc.rest
+					p.Transparency = pc.tr + (1 - pc.tr) * tr
+				end
+			end
+		end
+		-- sons et lumière des phases
+		if t >= plan.t.shake then
+			sound("shake")
+		end
+		if t >= plan.t.crack and not cur.cracked then
+			cur.cracked = true
+			sound("crack")
+			tween(vp, 0.2, { LightColor = Color3.new(1, 1, 1):Lerp(cur.item.color or Color3.new(1, 1, 1), 0.25), Ambient = Color3.fromRGB(190, 190, 200) })
+		end
+		if t >= plan.t.split and not cur.split then
+			cur.split = true
+			doFlash(plan.light.flash)
+		end
+		if t >= plan.t.reveal and not cur.revealed then
+			cur.revealed = true
+			sound("reveal")
+			settle(cur.item, true)
+			if plan.sparks > 0 then
+				sparks(plan.sparks, cur.item.color or Color3.new(1, 1, 1))
+			end
+			tween(glow, 0.3, { BackgroundTransparency = 0.55, Size = UDim2.fromScale(0.75, 0.75) })
+			tween(vp, 0.6, { LightColor = Color3.fromRGB(255, 250, 240), Ambient = Color3.fromRGB(160, 160, 172) })
+		end
+		-- pet
+		if pet then
+			local dy, rot, visible = Plan.petAt(plan, t)
+			if visible then
+				if pet.model.Parent ~= scene then
+					pet.model.Parent = scene
+				end
+				local state = Plan.petState(plan, t)
+				if t > plan.t.card + 2.5 then
+					state = "Idle"
+				end
+				if state then
+					pet.anim:Play(state)
+				end
+				local hopY = PetAnim.rootHop(pet.anim.state, pet.anim.t) * pet.h
+				local face = CFrame.lookAt(Vector3.zero, Vector3.new(eye.X, 0, eye.Z)) -- museau (-Z) vers la caméra
+				pet.model:PivotTo(CFrame.new(0, dy * pet.h + hopY, 0) * face * CFrame.Angles(0, rot, 0))
+				pet.anim:Step(dt)
+			end
+		end
+		-- halo qui respire
+		glow.Rotation = t * 20
+		-- carte et enchaînement
+		if t >= plan.t.card and not cur.cardShown then
+			showCard()
+		end
+		if cur.cardShown and plan.autoContinue > 0 and #queue > 0 and t >= plan.t.card + plan.autoContinue then
+			H.next()
+		end
+	end
+
+	local stepConn = nil
+	local startNext -- défini plus bas
+
+	local function stopLoop()
+		if stepConn then
+			stepConn:Disconnect()
+			stepConn = nil
+		end
+	end
+
+	-- Erreur : tout est rendu, la 3D est coupée pour la session, l'ancien écran prend le relais pour le reste de la file.
+	local function fail(err)
+		warn("[Hatch3D] désactivée pour la session : " .. tostring(err))
+		disabled = true
+		stopLoop()
+		local item = cur and cur.item
+		pcall(clearScene)
+		cur = nil
+		if gui then
+			gui.Enabled = false
+		end
+		if item then
+			settle(item)
+		end
+		local rest = queue
+		queue = {}
+		for _, it in ipairs(rest) do
+			if type(deps.fallback) == "function" then
+				safe(deps.fallback, it)
+			else
+				settle(it)
+			end
+		end
+	end
+
+	local function loop(dt)
+		if not cur then
+			stopLoop()
+			return
+		end
+		local ok, err = pcall(step, math.min(dt, 0.1))
+		if not ok then
+			fail(err)
+		end
+	end
+
+	startNext = function()
+		if #queue == 0 then
+			cur = nil
+			stopLoop()
+			if gui then
+				gui.Enabled = false
+			end
+			return
+		end
+		local item = table.remove(queue, 1)
+		local ok, err = pcall(function()
+			build()
+			local plan = Plan.plan(item.r, { mode = Plan.queueMode(#queue), reduced = deps.reduced == true, seed = (item.petIdx or 1) * 131 + item.r * 7 + os.clock() * 10 })
+			cur = { item = item, plan = plan, t = 0, sounds = {}, extra = {} }
+			local c = item.color or Color3.fromRGB(255, 220, 120)
+			local grad = bg:FindFirstChild("Degrade")
+			if grad then
+				grad.Color = ColorSequence.new(darken(c, 0.55), darken(c, 0.92))
+			end
+			glow.BackgroundColor3 = c:Lerp(Color3.new(1, 1, 1), 0.3)
+			glow.BackgroundTransparency = 0.82
+			glow.Size = UDim2.fromScale(0.55, 0.55)
+			local rim = scene:FindFirstChild("Lisere")
+			if rim then
+				rim.Color = c
+			end
+			vp.LightColor = Color3.fromRGB(255, 250, 240)
+			vp.Ambient = Color3.fromRGB(150, 150, 165)
+			flash.BackgroundTransparency = 1
+			card.Position = UDim2.new(0.5, 0, 1.5, 0)
+			hint.Visible = true
+			cur.egg = setupEgg(item)
+			cur.pet = setupPet(item)
+			gui.Enabled = true
+			if not stepConn then
+				stepConn = RunService.RenderStepped:Connect(loop)
+			end
+			step(0)
+		end)
+		if not ok then
+			if cur and cur.item == item then -- scène à moitié construite : retirée, l'élément repasse en tête de file pour le repli 2D
+				pcall(clearScene)
+				cur = nil
+			end
+			table.insert(queue, 1, item)
+			fail(err)
+		end
+	end
+
+	---------------------------------------------------------------- API
+	function H.enqueue(item)
+		if type(item) ~= "table" then
+			return false
+		end
+		item.r = math.clamp(math.floor(tonumber(item.r) or 1), 1, 10)
+		if disabled then
+			return false
+		end
+		local dropped = Plan.push(queue, item, Plan.MAX_QUEUE)
+		for _, d in ipairs(dropped) do -- trop d'éclosions d'un coup : les plus anciennes sont résumées sur la carte en cours, sans animation
+			settle(d)
+			if cur then
+				cur.extra[#cur.extra + 1] = d
+			end
+		end
+		if cur == nil then
+			startNext()
+		elseif cur.cardShown then
+			btnNext.Text = Plan.continueLabel(#queue)
+			btnAll.Visible = #queue > 0
+			btnAll.Text = "Tout passer (" .. #queue .. ")"
+		end
+		return true
+	end
+
+	-- Ferme l'éclosion en cours (carte affichée ou non) et passe à la suivante.
+	function H.next()
+		if not cur then
+			return
+		end
+		local item = cur.item
+		pcall(clearScene)
+		cur = nil
+		settle(item)
+		startNext()
+	end
+
+	function H.skip()
+		if not cur then
+			return
+		end
+		local to = Plan.skipTo(cur.plan, cur.t)
+		if to == "close" then
+			H.next()
+		elseif type(to) == "number" and to > cur.t then
+			local ok, err = pcall(step, to - cur.t)
+			if not ok then
+				fail(err)
+			end
+		end
+	end
+
+	-- Tout passer : l'éclosion en cours va à sa carte, chaque éclosion en attente est révélée sans animation et résumée sur la carte.
+	function H.skipAll()
+		if not cur then
+			return
+		end
+		local rest = queue
+		queue = {}
+		for _, it in ipairs(rest) do
+			settle(it)
+			cur.extra[#cur.extra + 1] = it
+		end
+		if cur.t < cur.plan.t.card then
+			local ok, err = pcall(step, cur.plan.t.card - cur.t)
+			if not ok then
+				fail(err)
+				return
+			end
+		end
+		showCard()
+	end
+
+	function H.busy()
+		return cur ~= nil
+	end
+
+	function H.pending()
+		return #queue
+	end
+
+	function H.enabled()
+		return not disabled
+	end
+
+	function H.destroy()
+		stopLoop()
+		if cur then
+			local item = cur.item
+			pcall(clearScene)
+			cur = nil
+			settle(item)
+		end
+		for _, it in ipairs(queue) do
+			settle(it)
+		end
+		queue = {}
+		for _, c in ipairs(conns) do
+			c:Disconnect()
+		end
+		conns = {}
+		if gui then
+			gui:Destroy()
+			gui = nil
+		end
+	end
+
+	return H
+end
+
+return Hatch3D
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX99"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
+-- Anime PAR PIÈCE les pets Blender posés dans le monde (tag « Bob », hors pets procéduraux « PetFace » qui ont déjà leur visage animé) avec
+-- ReplicatedStorage/Shared/PetAnim en mode « cframe » : les pièces ancrées par le serveur sont déplacées localement (racine.CFrame * repos * pose),
+-- rien n'est répliqué, aucun coût réseau. État par pet : PetAnim.worldState (Hatch puis Happy juste après l'éclosion, Walk s'il se déplace, Sleep la nuit,
+-- sinon Idle). Compatible avec la respiration « Bob » de Client.client.lua (déplacement rigide du modèle entier : la pose reste relative à la racine).
+-- Budget : pets à moins de RADIUS studs de la caméra, au plus MAX_PETS (les plus proches), choix refait toutes les 0,5 s ; au-delà de HALF_RATE studs,
+-- une image sur deux. Interrupteur : Config.Animations.petAnim3D. Une erreur coupe l'animation pour la session (poses de repos restituées).
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local PetAnim = require(Shared:WaitForChild("PetAnim"))
+
+local RADIUS = 90
+local MAX_PETS = 30
+local HALF_RATE = 45
+local POP_WAIT = 0.75 -- s : on laisse finir l'apparition (mise à l'échelle « PopIn ») avant de mesurer la pose de repos
+
+local drivers = {} -- modèle -> { anim, last = Vector3, speed, skip }
+local active = {}
+local failed = false
+local pickClock = 0
+
+local function release(model)
+	local d = drivers[model]
+	if d then
+		drivers[model] = nil
+		pcall(function()
+			d.anim:Destroy()
+		end)
+	end
+end
+
+local function bornAgo(model)
+	local born = model:GetAttribute("Born")
+	local now = workspace:GetServerTimeNow()
+	if type(born) == "number" and type(now) == "number" then
+		return now - born
+	end
+	return nil
+end
+
+-- Choix des pets animés : les plus proches de la caméra, dans le rayon.
+local function pick(camPos)
+	local list = {}
+	for _, m in ipairs(CollectionService:GetTagged("Bob")) do
+		if m:IsA("Model") and m.Parent and m.PrimaryPart and not CollectionService:HasTag(m, "PetFace") then
+			local dist = (m.PrimaryPart.Position - camPos).Magnitude
+			if dist < RADIUS then
+				list[#list + 1] = { m = m, dist = dist }
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.dist < b.dist
+	end)
+	local keep = {}
+	local out = {}
+	for i = 1, math.min(MAX_PETS, #list) do
+		keep[list[i].m] = true
+		out[#out + 1] = list[i]
+	end
+	for m in pairs(drivers) do
+		if not keep[m] then
+			release(m)
+		end
+	end
+	return out
+end
+
+local function stepAll(dt)
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	pickClock = pickClock - dt
+	if pickClock <= 0 then
+		pickClock = 0.5
+		active = pick(cam.CFrame.Position)
+	end
+	local night = PetAnim.isNight(Lighting.ClockTime)
+	for _, e in ipairs(active) do
+		local m = e.m
+		local root = m.PrimaryPart
+		if m.Parent and root then
+			local ago = bornAgo(m)
+			if not (ago and ago < POP_WAIT) then
+				local d = drivers[m]
+				if not d then
+					d = { anim = PetAnim.new(m, { mode = "cframe", manual = true }), last = root.Position, speed = 0, acc = 0, flip = false }
+					drivers[m] = d
+				elseif d.anim.rootSize ~= root.Size then -- remis à l'échelle (forme 2, apparition) : nouvelle pose de repos
+					d.anim:Recapture()
+				end
+				local pos = root.Position
+				local flat = Vector3.new(pos.X - d.last.X, 0, pos.Z - d.last.Z).Magnitude
+				d.last = pos
+				d.speed = d.speed * 0.8 + (dt > 0 and flat / dt or 0) * 0.2
+				d.anim:Play(PetAnim.worldState({ speed = d.speed, bornAgo = ago, night = night }))
+				d.acc = d.acc + dt
+				d.flip = not d.flip
+				if e.dist < HALF_RATE or d.flip then
+					d.anim:Step(d.acc)
+					d.acc = 0
+				end
+			end
+		else
+			release(m)
+		end
+	end
+end
+
+RunService.RenderStepped:Connect(function(dt)
+	if failed then
+		return
+	end
+	if not Config.animEnabled("petAnim3D") then
+		if next(drivers) then
+			for m in pairs(drivers) do
+				release(m)
+			end
+			active = {}
+		end
+		return
+	end
+	local ok, err = pcall(stepAll, math.min(dt, 0.1))
+	if not ok then
+		failed = true
+		warn("[PetAnimWorld] animation des pets désactivée pour la session : " .. tostring(err))
+		for m in pairs(drivers) do
+			release(m)
+		end
+	end
+end)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX100"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
 -- Effets d'attaque par type (Feu, Eau, Plante, Glace, Foudre, Terre, Ciel, Ombre, Lumière) pour l'écran de combat : attaque de base (0,5 s) et spécial (1,2 s, cercle runique sous
 -- l'attaquant + secousse 0,4 s), plus le texte d'efficacité flottant. 100 % dessiné par le code (Frames, TextLabels, UICorner, UIGradient, UIStroke, TweenService), aucun asset.
 -- Les DONNÉES viennent de ReplicatedStorage/TypeFx (table DATA, exposée plus tard comme Config.TYPE_FX) et sont PASSÉES en paramètre : ce module n'a aucun require et
@@ -50082,7 +51824,7 @@ function TypeFx.floatText(parent, text, rgb, x, y)
 end
 
 return TypeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX97"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX101"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
 -- Montée de niveau de la maison (REFONTE lot 5, D.4), côté client : échafaudage de bois (Parts temporaires locales), nuage de poussière + onde (VfxKit),
 -- l'ancienne maison s'enfonce, la nouvelle monte avec squash & stretch. Le calendrier vient du module pur Upgrade (4,5 s) ; la bannière, la fanfare et les
 -- confettis viennent de la notification serveur « levelup » (au début de la fête). Le serveur garde la nouvelle maison sous le sol puis la remet en place
@@ -50365,7 +52107,7 @@ function BaseUpgradeFx.start(env)
 end
 
 return BaseUpgradeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX98"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX102"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
 -- REFONTE lot 6 : interface de l'énigme de la Mère Poule. Tout est local au joueur et sous pcall ; le serveur reste autoritaire (le client n'envoie que
 -- des intentions : « henGo », « henExplain », « henHint », « henReplay »).
 --  - bulle de dialogue en bas (texte écrit à Config.HEN.bubbleCps caractères/s, « Suivant », boutons selon le contexte, passable) ;
@@ -50827,7 +52569,7 @@ function HenUi.start(ctx)
 end
 
 return HenUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX99"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX103"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
 -- Construit l'écran d'évolution : bouton ✨ à droite, panneau avec la liste des pets de la base (prêt / doublons manquants / interdit / forme 2), détail du pet choisi
 -- (gains de revenu et de force, les 3 doublons que le SERVEUR sacrifiera), confirmation en DEUX appuis (« Évoluer » puis « Confirmer », la 2e étape expire en 4 s),
 -- retour visuel de 1 s au plus. TOUTE la logique (états, textes, disposition) vient du module pur EvolveLayout (testé) ; ici : uniquement des instances.
@@ -51227,7 +52969,7 @@ function EvolveUi.start(ctx)
 end
 
 return EvolveUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX100"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX104"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
 -- Icônes de richesse dessinées par le code (Frames, UICorner, UIStroke, UIGradient) : 1 pièce, petite pile, grosse pile, coffre.
 -- Aucune image ni identifiant. Retourne le conteneur ; aucune erreur ne sort d'ici (pcall) : nil si la construction échoue.
 local CoinIcon = {}

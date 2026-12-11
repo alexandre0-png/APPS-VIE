@@ -5,6 +5,17 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0sexies. Éclosion 3D et animations des pets (2026-12-11) : rien n'a été vu dans Studio
+
+Interrupteurs : `Config.HATCH_3D.Enabled` (false = ancien écran 2D) et `Config.Animations.petAnim3D` (false = pets figés comme avant). Une erreur de la 3D rebascule seule sur l'écran 2D (ligne `[Hatch3D] désactivée pour la session` dans la sortie client).
+
+- [ ] **Sortie serveur** : `[Assets] éclosion 3D : 10 œuf(s) coupé(s) publiés` (moins de 10 : l'œuf manquant est remplacé par un œuf de repli simple, sans erreur ; note les lignes `ÉCHEC m:hatch.rN`).
+- [ ] **Une éclosion** (par exemple `Debug.forceHatch`, raretés 1, 5 et 10) : plein écran, fond aux couleurs de la rareté, l'œuf TEXTURÉ de la rareté tombe sur le socle, tremble de plus en plus, flash, le haut de la coque s'envole, 6 éclats partent en arc, le bas s'enfonce ; le pet sort de l'œuf **de face**, sursaute (Hatch) puis saute de joie (Happy) ; la carte montre rareté, nom, « +X/s · 1 sur N », bouton « Continuer ». À noter : pet de dos, couché, trop gros ou trop petit ; œuf mal orienté ; textures absentes ; éclairage trop sombre ou trop clair.
+- [ ] **Passer** : un tap / clic / Espace pendant le tremblement amène directement à l'œuf ouvert ; un 2e tap à la carte ; un 3e ferme. Un tap dans les 0,2 premières secondes ne fait rien (voulu).
+- [ ] **Éclosions multiples** : éclosion instantanée de toute la base (ou plusieurs œufs prêts en même temps) : la carte dit « Suivant (N) » et « Tout passer (N) » ; dès 2 en attente les animations raccourcissent, dès 6 elles enchaînent seules ; « Tout passer » résume les autres pets (« Et aussi : … »). Vérifie qu'aucun pet n'est perdu (tous dans l'inventaire) et que l'écran se ferme à la fin.
+- [ ] **Téléphone** : carte lisible en portrait, boutons assez grands, fluidité.
+- [ ] **Pets du monde (PetAnim)** : dans ta base, les pets Blender bougent par pièce (tête, queue, oreilles, ailes) en plus de leur respiration ; juste après une éclosion le nouveau pet sursaute puis saute ; la nuit (zones à ClockTime tardif) ils baissent la tête (Sleep). À noter : pièce qui se détache, tourne autour d'un mauvais point, ou tremble. Les pets procéduraux (sans modèle) ne sont pas concernés.
+
 ## 0. Écran de chargement (nouveau, jamais vu dans Studio)
 
 - [ ] **À vérifier dans Studio / sur téléphone** : (1) l'image d'accroche s'affiche (le Decal 140180423430231 doit être approuvé et chargeable par la place ; sinon seul le fond bleu nuit et la barre s'affichent, sans erreur) ; (2) téléphone en portrait (titre entier, bandes bleu nuit autour) et en paysage (plein écran) ; (3) texte « Chargement des œufs… » lisible à 360 px de large ; (4) durée : au moins 2 s, jamais plus de 25 s ; (5) disparition en fondu au premier spawn du personnage, rien ne reste à l'écran ; (6) même chose dans le hub et dans la partie. Dis-moi si l'image est rognée de façon gênante sur un écran donné.

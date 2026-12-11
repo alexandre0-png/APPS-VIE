@@ -492,10 +492,16 @@ do
 	end
 end
 
-local function revealCard(info, viaFx)
+-- quiet (éclosion 3D) : la scène 3D montre déjà le pet, sa carte et ses effets ; seuls les effets hors écran restent (offre « rare », jeton de la carte).
+local function revealCard(info, viaFx, quiet)
 	local def = Config.PETS[info.p]
 	if Config.tierAtLeast(def.tier, "announce") and tryOfferLater then
 		tryOfferLater("rare")
+	end
+	if quiet then
+		popToken += 1
+		pop.Visible = false
+		return
 	end
 	local tier = Config.TIERS[def.tier]
 	popToken += 1
@@ -613,6 +619,9 @@ function L10.hatch(info, def)
 	end
 	local tier = Config.TIERS[r]
 	local st = { revealed = false }
+	if L10.hatch3d(info, def, r, o) then -- éclosion 3D (file, passage) ; refus ou erreur : écran 2D ci-dessous
+		return true
+	end
 	if L10.active then -- jamais deux écrans empilés (éclosion instantanée de toute la base) : le précédent se termine (sa carte est révélée)
 		pcall(L10.active.stop)
 		L10.active = nil
@@ -631,6 +640,77 @@ function L10.hatch(info, def)
 		end,
 	})
 	return true
+end
+-- Éclosion 3D (Hatch3D + Hatch3DPlan + PetAnim) : contrôleur créé au premier usage (require sous pcall : une erreur ne casse jamais ce script).
+-- Retourne vrai si l'éclosion a été confiée à la scène 3D. Ses sons reprennent ceux de l'écran 2D (egg_shake, hatch_rN, jackpot dès r8 ou tirage secret).
+function L10.hatch3d(info, def, r, o)
+	if not (Config.HATCH_3D and Config.HATCH_3D.Enabled) or L10.h3dOff then
+		return false
+	end
+	if not L10.h3d then
+		local ok, res = pcall(function()
+			local Shared = ReplicatedStorage:WaitForChild("Shared")
+			local AssetsMod = require(Shared:WaitForChild("Assets"))
+			return require(script.Parent:WaitForChild("Hatch3D")).new({
+				Plan = require(Shared:WaitForChild("Hatch3DPlan")),
+				PetAnim = require(Shared:WaitForChild("PetAnim")),
+				playerGui = player:WaitForChild("PlayerGui"),
+				RS = ReplicatedStorage,
+				RunService = RunService,
+				UserInputService = UserInputService,
+				TweenService = TweenService,
+				reduced = Config.REVEAL.forceReduced or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled),
+				orient = function(idx)
+					return AssetsMod.petOrientation(Config.petOrient, idx)
+				end,
+				sound = function(event, item)
+					if event == "shake" then
+						playSound("egg_shake")
+					elseif event == "reveal" then
+						playSound(Config.hatchSoundR(item.r))
+						if item.jackpot then
+							playSound("jackpot_rare")
+						end
+					end
+				end,
+				fallback = function(item) -- 3D coupée en cours de file : l'ancienne révélation reprend chaque éclosion restante
+					L10.h3dOff = true
+					revealCard(item.info, false)
+				end,
+			})
+		end)
+		if not ok then
+			warn("[Hatch3D] indisponible, écran 2D : " .. tostring(res))
+			L10.h3dOff = true
+			return false
+		end
+		L10.h3d = res
+	end
+	local tier = Config.TIERS[r]
+	local announce = Config.tierAtLeast(r, "announce")
+	local oneIn = type(info.oneIn) == "number" and info.oneIn > 0 and info.oneIn or nil
+	local rarity = announce and ("★ " .. string.upper(tier.name) .. " ★") or string.upper(tier.name)
+	if info.upgraded == true and Config.TIERS[info.egg] then
+		rarity = "⬆ " .. Config.TIERS[info.egg].name .. " → " .. tier.name
+	end
+	local odds = (o and L10.oddsText(o)) or (oneIn and Config.fmtOdds(oneIn)) or ""
+	local size = Config.SIZES[info.s]
+	return L10.h3d.enqueue({
+		info = info,
+		r = r,
+		petIdx = info.p,
+		name = Config.petName(info.p, info.s, info.m),
+		rarityText = rarity,
+		color = tier.color,
+		color2 = tier.color2,
+		sub = "+" .. fmt(info.inc or 0) .. "/s" .. (odds ~= "" and ("  ·  " .. odds) or ""),
+		emoji = def.emoji,
+		sizeScale = size and size.scale or 1,
+		jackpot = r >= 8 or (oneIn ~= nil and oneIn >= 1000000),
+		onReveal = function()
+			revealCard(info, true, true)
+		end,
+	}) == true
 end
 local function revealPop(info)
 	local def = Config.PETS[info.p]

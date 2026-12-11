@@ -1216,6 +1216,39 @@ function Builder.exportVfx(assets)
 	return n
 end
 
+-- Éclosion 3D : publie les œufs coupés (Config.Assets.models.hatch, oeuf_rN_eclosion) dans ReplicatedStorage.HatchModels (noms r1..r10) : le client
+-- (Hatch3D) les clone dans sa scène, un client ne pouvant pas charger d'assets lui-même. Ancrés, sans collision, requête, contact ni ombre. Retourne le nombre publié.
+function Builder.exportHatch(assets)
+	local n = 0
+	pcall(function()
+		local RS = game:GetService("ReplicatedStorage")
+		local folder = RS:FindFirstChild("HatchModels") or Instance.new("Folder")
+		folder.Name = "HatchModels"
+		for r = 1, 10 do
+			local key = "r" .. r
+			local clone = assets.cloneModel("hatch", key)
+			if clone and clone:IsA("Model") then
+				for _, d in ipairs(clone:GetDescendants()) do
+					if d:IsA("BasePart") then
+						d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
+					end
+				end
+				local old = folder:FindFirstChild(key)
+				if old then
+					old:Destroy()
+				end
+				clone.Name = key
+				clone.Parent = folder
+				n = n + 1
+			elseif clone then
+				clone:Destroy()
+			end
+		end
+		folder.Parent = RS
+	end)
+	return n
+end
+
 -- Mobs, étape 1 : publie une copie LÉGÈRE du modèle Blender de chaque pet chargé (même choix que Builder.pet : assets.clonePet, Config.Assets.pets
 -- prioritaire sur petsNew) dans ReplicatedStorage.PetModels (nom = indice d'espèce) : le combat (client, BattleScene) la clone dans son ViewportFrame,
 -- un client ne pouvant pas charger d'assets lui-même. Copie : seulement Parts / maillages, ancrée, sans collision ni requête, sans ombre, pivot au

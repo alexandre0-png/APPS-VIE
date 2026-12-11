@@ -356,7 +356,7 @@ for tier = 2, 4 do
 end
 
 -- Animations : configuration et garde-fou ---------------------------------------------------------------
-local animKeys = { "enabled", "vfx3d", "uiFx", "pulse", "eggShake", "eggBounce", "hatchSquash", "popIn", "shockwave", "harvest", "petBlink", "petLook", "petMouth", "menuTransitions", "reward", "zones", "characterPop", "hen", "eggHalo", "zoneAmbience", "interactMarkers", "zoneBanner", "petStates" }
+local animKeys = { "enabled", "vfx3d", "uiFx", "pulse", "eggShake", "eggBounce", "hatchSquash", "popIn", "shockwave", "harvest", "petBlink", "petLook", "petMouth", "menuTransitions", "reward", "zones", "characterPop", "hen", "eggHalo", "zoneAmbience", "interactMarkers", "zoneBanner", "petStates", "petAnim3D" }
 for _, k in ipairs(animKeys) do
 	check("Config.Animations." .. k .. " défini (booléen)", type(Config.Animations[k]) == "boolean")
 end
@@ -5427,6 +5427,17 @@ do
 		local me = RT.addPlayer("Ana", 3001, { from = "hub", partyId = "P-E2E", size = 1, late = false })
 		RT.setLocalPlayer(me)
 		RT.step(2)
+		-- éclosion 3D : ce scénario vérifie l'écran 2D (repli toujours présent, aussi quand la 3D échoue) ; la 3D est exercée en fin de scénario
+		-- (même runtime, drapeau rallumé) et en détail dans tests/hatch3d.luau
+		local sharedConfig = nil
+		for _, d in ipairs(RT.services.ReplicatedStorage:GetDescendants()) do
+			if rawget(d, "__props").Name == "Config" and d.ClassName == "ModuleScript" then
+				sharedConfig = RT.require(d)
+			end
+		end
+		if sharedConfig and sharedConfig.HATCH_3D then
+			sharedConfig.HATCH_3D.Enabled = false
+		end
 		for _, name in ipairs({ "Client", "Ambience", "Animations", "Cinematics", "Culling" }) do
 			RT.task.spawn(function()
 				RT.runScript(client[name])
@@ -5581,6 +5592,42 @@ do
 				end
 			end
 			check("Éclosion légendaire : brillance sur le bandeau et flash de vignette créés, aucune erreur" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), vignette >= 1 and shine >= 1 and #RT.errors == 0)
+		end
+		-- éclosion 3D (même runtime, drapeau rallumé) : la scène s'ouvre sans erreur ; les images sont simulées par RenderStepped (le runtime factice
+		-- ne fait avancer que Heartbeat) ; la carte montre le gain et « 1 sur N » ; « Continuer » ferme la scène
+		if sharedConfig and sharedConfig.HATCH_3D then
+			sharedConfig.HATCH_3D.Enabled = true
+			local hatchRemote
+			for _, d in ipairs(RT.services.ReplicatedStorage:GetDescendants()) do
+				if rawget(d, "__props").Name == "Hatch" then
+					hatchRemote = d
+				end
+			end
+			RT.fire(hatchRemote, "OnClientEvent", { p = 4, s = 2, m = 1, slot = 2, inc = 7, oneIn = 400, egg = 2 })
+			RT.step(6) -- machine à sous puis remise à la scène 3D
+			local function named(n, class)
+				for _, o in ipairs(RT.all) do
+					if rawget(o, "__props").Name == n and (class == nil or o.ClassName == class) then
+						return o
+					end
+				end
+				return nil
+			end
+			local g3 = named("Hatch3D", "ScreenGui") -- (le ModuleScript du même nom est ignoré)
+			check("Éclosion 3D : la scène (ScreenGui Hatch3D, ViewportFrame, caméra dédiée) s'ouvre sans erreur" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), g3 ~= nil and rawget(g3, "__props").Enabled == true and named("Scene3D") ~= nil and named("CameraEclosion") ~= nil and #RT.errors == 0)
+			for _ = 1, 160 do
+				RT.fire(RT.services.RunService, "RenderStepped", 0.05)
+			end
+			RT.step(0.5)
+			local card = named("Infos")
+			local cardText = card and rawget(card, "__props").Text or ""
+			check("Éclosion 3D : carte avec le gain et « 1 sur N » [" .. tostring(cardText) .. "]" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), type(cardText) == "string" and cardText:find("1 sur", 1, true) ~= nil and #RT.errors == 0)
+			local cont = named("Continuer")
+			if cont then
+				RT.fire(cont, "Activated")
+			end
+			RT.step(0.2)
+			check("Éclosion 3D : « Continuer » ferme la scène, aucune erreur" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), g3 ~= nil and rawget(g3, "__props").Enabled == false and #RT.errors == 0)
 		end
 		-- culling : le joueur est au Grand Nid, les trois domaines (à plus de 200 studs de leur bord) sont masqués ; près de Mara, elle réapparaît
 		do
