@@ -4645,6 +4645,10 @@ do
 				local ep = entryP.Parent.Position
 				rawget(rt, "__props").Position = RT.vec(ep.X, 3, ep.Z)
 				RT.fire(RT.services.ProximityPromptService, "PromptTriggered", entryP, p)
+				do -- le runtime factice ne recopie pas CFrame dans Position : comme le moteur, on le fait après la téléportation du serveur
+					local c = rawget(rt, "__props").CFrame.Position
+					rawget(rt, "__props").Position = RT.vec(c.X, c.Y, c.Z)
+				end
 				RT.step(1)
 				for obj in pairs(RT.tags["HallArena"] or {}) do -- mission vol/gardiens : la porte du donjon mène au salon ; la Porte de l'Arène lance les salles à pièges
 					local hp = obj.Parent.Position
@@ -4687,21 +4691,6 @@ do
 			RT.step(2)
 			local rt = enterCastle(q)
 			local died = dieOnSpikes(q, rt)
-			if not died then
-				local n = 0
-				for i = #RT.fired, 1, -1 do
-					local f = RT.fired[i]
-					if f[1] == "Notify" and f[2] == q and n < 4 then
-						n = n + 1
-						print("DBGRELANCE", tostring(f[3]))
-					end
-				end
-				local hp = nil
-				for obj in pairs(RT.tags["HallArena"] or {}) do
-					hp = obj
-				end
-				print("DBGRELANCE hallarena", tostring(hp), tostring(rawget(rt, "__props").CFrame.Position))
-			end
 			check("Relance : après une défaite au château, l'offre est ouverte (attribut ReviveUntil)" .. (#RT.errors == 0 and "" or (" : " .. tostring(RT.errors[1]))), died)
 			local backAtStart = rt.CFrame.Position
 			local deathsOk = q:GetAttribute("Hp") == Config.GUARD.maxHp -- retour gratuit : pv rétablis
@@ -7604,6 +7593,7 @@ do
 	local RT = newRuntime({ fs = fs, luau = luau, placeId = Config.Game.Places.game, hook = loopGuard })
 	if RT then
 		local main = RT.buildTree("roblox/src", false)
+		RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).BELT.enabled = true -- mission Monde : ces tests couvrent l'ancien code des tapis (inerte en production : BELT.enabled = false)
 		RT.task.spawn(function()
 			RT.runScript(main)
 		end)
@@ -8102,6 +8092,7 @@ do
 	if RT then
 		local checkv = check
 		local main = RT.buildTree("roblox/src", false)
+		RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).BELT.enabled = true -- mission Monde : ces tests couvrent l'ancien code des tapis (inerte en production : BELT.enabled = false)
 		RT.task.spawn(function()
 			RT.runScript(main)
 		end)
@@ -9905,6 +9896,7 @@ do
 			return 1700000000 + math.floor(RT.now)
 		end
 		local main = RT.buildTree("roblox/src", false)
+		RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).BELT.enabled = true -- mission Monde : ces tests couvrent l'ancien code des tapis (inerte en production : BELT.enabled = false)
 		local cfg = RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config"))
 		RT.task.spawn(function()
 			RT.runScript(main)
