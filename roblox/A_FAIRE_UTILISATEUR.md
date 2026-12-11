@@ -276,7 +276,15 @@ Les **46 achats** (passes et produits, dont Œuf Secret 1 499 R$, Œuf Exclusif 
 - [ ] **Renommer** le produit 3734229320 (« Œuf exclusif Mythique ») en **« Œuf Mythique »** sur le Creator Hub (le jeu l'affiche déjà ainsi ; la clé interne `ExclusiveEgg` ne change pas, les achats ne cassent pas).
 - [ ] **Descriptions à mettre à jour** sur le Creator Hub : Tapis privé (passe 2098265697) « un œuf gratuit toutes les **3 min** » ; Tapis doré (produit 3736121227) « un œuf toutes les **4 s** pendant 10 min ».
 - [ ] Tester quelques achats avec le **test purchase** de Studio (un œuf, un passe, un pack, le rattrapage du calendrier).
-- [ ] **Décision à confirmer par écrit** (politique Roblox « Paid Random Items ») : toutes les offres à hasard sont en vente, probabilités affichées avant l'achat et masquées pour les comptes restreints par PolicyService. Confirme que cela te convient, ou dis-moi lesquelles remettre à `id = 0` avant le passage en public.
+- [x] ~~Décision « Paid Random Items »~~ : réglée par le lot 18, plus aucun achat ne contient de hasard.
+- [ ] **Lot 18 : renommer les 46 achats** sur le Creator Hub : nom et description exacts pour chaque id dans `audit/E_PRODUITS_A_RENOMMER.md` (ids et prix inchangés).
+- [ ] **Lot 18 : tests Studio avec de VRAIS achats** (test purchase), rien de tout ceci n'a été vu ni payé :
+  - un œuf garanti : écran des trois créatures du jour et de la liste complète, « Choisir », « Tu reçois : … », « Confirmer · prix », puis l'invite Roblox ; l'œuf éclot avec EXACTEMENT la créature choisie (taille Normale, sans mutation) ;
+  - le même écran à la manette (sélection, bouton Confirmer sélectionné) et sur téléphone (boutons assez grands) ;
+  - Pack Légende, Pack de départ, Coffre royal : les créatures annoncées arrivent (base, sac ou coffre si tout est plein) ;
+  - Potion de pièces / Double pièces (revenus x2), Potion express (incubation divisée par 2), Pluie de pièces (x1,5 pour tous les joueurs du serveur), passes Revenus +10 % et Confort+ ;
+  - tapis privé : œufs Peu commun avec la créature du jour ; passe de combat premium : les paliers montrent la créature de chaque œuf ;
+  - acheter, quitter avant la fin de l'invite, revenir : la créature choisie est bien livrée.
 
 ## 5. Téléverser les images
 

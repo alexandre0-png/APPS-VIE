@@ -29,7 +29,7 @@ Un œuf posé dans ta base est protégé quelques secondes, puis les autres joue
 
 **Genres** : principal Adventure ; secondaires Fantasy, Comedy (choisir ceux proposés par le Creator Hub). **Appareils** : Ordinateur, Téléphone, Tablette ; Console seulement après un test à la manette (non testé). **Joueurs max** : 5 pour le lieu de jeu (87012762353093) ; le hub (115261336085924) est le lieu de départ.
 
-**Âge et questionnaire de classification** : à remplir honnêtement (violence très légère de dessin animé : coups non mortels des gardiens et des pièges ; vol d'objets virtuels entre joueurs ; achats Robux à probabilité non payante : aucun œuf n'est vendu avec une probabilité modifiée, les passes de chance sont des bonus fixes affichés).
+**Âge et questionnaire de classification** : à remplir honnêtement (violence très légère de dessin animé : coups non mortels des gardiens et des pièges ; vol d'objets virtuels entre joueurs ; achats Robux sans aucun hasard depuis le lot 18 : œufs garantis avec créature choisie avant paiement, packs au contenu exact, boosts fixes).
 
 ## 2. Cinq phrases d'accroche
 
@@ -47,7 +47,7 @@ Voir le tableau complet (noms, prix, descriptions) dans `A_FAIRE_UTILISATEUR.md`
 
 ### Catalogue complet du lot 16 (46 achats, tous créés, ids branchés ; source unique `Config.SHOP` = `ShopData.ENTRIES`, vérifiée par les tests)
 
-Boutique rangée en 8 catégories dans l'ordre fixe ci-dessous (tri par prix croissant, pastille « Possédé », fiche au clic : icône, définition, détail, probabilités si hasard, « ce que l'achat ne fait pas », bouton Acheter). **Plus aucun plafond d'achat** (décision du 2026-11-27) : seuls les achats uniques (passes, Pack de départ, chaque pose) et le passe de combat (une fois par saison) limitent. Gardes conservées : Double chance <= 70 points ; refus AVANT paiement si base + sac pleins (« fais de la place ») ; coffre de débordement après paiement (course, jamais perdu) ; un crédit par reçu ; PolicyService pour tout achat à hasard ; réserves du moteur (5 jetons de corbeau, rattrapages du calendrier) vérifiées avant l'invite.
+Boutique rangée en 8 catégories dans l'ordre fixe ci-dessous (tri par prix croissant, pastille « Possédé », fiche au clic : icône, définition, détail, contenu exact « Tu reçois », « ce que l'achat ne fait pas », bouton Acheter ; œufs : écran de choix de la créature puis « Confirmer · prix »). **Plus aucun plafond d'achat** (décision du 2026-11-27) : seuls les achats uniques (passes, Pack de départ, chaque pose) et le passe de combat (une fois par saison) limitent. Gardes conservées : refus AVANT paiement si base + sac pleins (« fais de la place ») ; coffre de débordement après paiement (course, jamais perdu) ; un crédit par reçu ; lot 18 : aucun achat à hasard (`random = false` partout) ; réserves du moteur (5 jetons de corbeau, rattrapages du calendrier) vérifiées avant l'invite.
 
 | Catégorie | Type | Nom exact | Prix | Hasard payant (lot 18 : non partout) | Limite | ID (Config.lua) |
 |---|---|---|---|---|---|---|
@@ -99,7 +99,7 @@ Boutique rangée en 8 catégories dans l'ordre fixe ci-dessous (tri par prix cro
 | Cosmétiques | Developer Product | Pose de victoire 6 | 39 R$ | non | achat unique | `Config.PRODUCTS.EmoteVictory6.id` : 3736703657 |
 
 Règle « mise à niveau » : avec le passe premium de la saison, « Passe de combat premium » affiche « Possédé », « + 10 paliers » et « Coffre royal » sont cachés, seuls « + (suite) » (400) et « Coffre royal sans passe » (1 100) restent. Avant le 1er décembre 2026 (début de la saison 1), tout ce qui contient le passe est caché.
-
+### Tableau historique (lots 7 à 15) : OBSOLÈTE depuis le lot 18 (noms et textes actuels : `audit/E_PRODUITS_A_RENOMMER.md`)
 ### Tableau historique (lots 7 à 15)
 
 
@@ -141,7 +141,7 @@ Bandeaux et icônes : `publication/art/` (icône 512 px des 6 premiers achats ; 
 2. **Combat** : plus un pet est rare, plus il est fort : `Battle.STATS[r]`, puissance (pv + 3 x attaque + 2 x vitesse) croissante d'au moins x1,25 ; au sein d'une rareté, profils tank / attaquant / rapide / équilibré (écart 8 à 15 %).
 3. **Pièces contre Robux** : tout ce qui s'achète aux deux est plus cher et plus long en pièces : temps de gain en pièces du débutant entre 4 et 12 fois le « temps Robux » (prix en R$ x 12,1 s, taux du Sac de pièces : 20 min de revenu pour 99 R$). Œuf Mythique (boutique, 370 M pièces), Œuf Secret (tapis, 48 Md), Œuf Divin (tapis, 1 080 Md) : mesuré de x4,5 à x8,9 (`Config.PRICING`). L'Exclusif ne s'achète jamais en pièces.
 
-## 3ter. Offres à hasard, vol à distance et fiche de classification (lot 7)
+## 3ter. Offres à hasard, vol à distance et fiche de classification (lot 7) : historique, plus aucune offre à hasard depuis le lot 18
 
 **Probabilités à afficher sur la fiche de chaque offre à hasard** (valeurs lues dans `Config`, jamais copiées à la main : `Config.beltOddsText`, `Config.oddsText`) :
 
