@@ -47,9 +47,30 @@ AnimGroups.Parent = {
 }
 
 -- Especes bipedes : jambes sans avant/arriere.
-local BIPED = { Ostrich = true, Vulture = true, Gorilla = true }
+-- (oiseaux, pingouins, primates : archetypes Bird, Flyer, Primate ; verifie par tests/animrig.luau).
+local BIPED = {
+	Ostrich = true,
+	Vulture = true,
+	Gorilla = true,
+	-- iles 1 et 2
+	Parrot = true,
+	Toucan = true,
+	Falcon = true,
+	Bat = true,
+	Ptarmigan = true,
+	-- iles 3 a 5
+	Eagle = true,
+	SnowOwl = true,
+	KingPenguin = true,
+	EmperorPenguin = true,
+	Rooster = true,
+	Crane = true,
+	Minotaur = true,
+	Monkey = true,
+}
+AnimGroups.Biped = BIPED
 -- Especes dont la crinieres suit le cou.
-local NECK_MANE = { Giraffe = true, Zebra = true }
+local NECK_MANE = { Giraffe = true, Zebra = true, Horse = true }
 
 local function has(s: string, ...: string): boolean
 	for _, p in ipairs({ ... }) do
@@ -74,7 +95,7 @@ function AnimGroups.classify(name: string, x: number?, z: number?, species: stri
 	if (has(n, "tache", "rayure")) and not has(n, "cou", "patte") then
 		return "Body"
 	end
-	if has(n, "patte", "pied", "sabot", "cuisse", "jambe", "orteil", "serre", "patin", "ongle") then
+	if has(n, "patte", "pied", "sabot", "cuisse", "jambe", "orteil", "serre", "patin", "ongle", "nageoire") then
 		if species and BIPED[species] then
 			return "Leg" .. side
 		end
