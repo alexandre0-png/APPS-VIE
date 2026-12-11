@@ -54,8 +54,8 @@ def extras(sp, hc, hs, zb, bl, bw, bh, k, wing_y=0.0):
         elif ex == "horn" and sp.name in ("Minotaure", "Wendigo"): pass
         elif ex == "horn": CN("Corne", "F2E6C0" if sp.name not in ("Bélier ardent", "Renne", "Renne étoilé") else a, (hc[0], hc[1] - hs * .55, hc[2] + hs * 1.05), hs * .22, .004, hs * 1.7, None, v=6, rot=(-.25, 0, 0))
         elif ex in ("wings", "wings2"):
-            if sp.plan == "bird" and ex == "wings": continue
-            wings(c, a, k, bw * .8, wing_y, zb + bh * .5, (bw * 3.0) if sp.plan == "bird" else (.7 if sp.scale >= 1.1 else .55), feather=ex == "wings2" or sp.plan in ("bird",))
+            if sp.plan == "bird": continue
+            wings(c, a, k, bw * .8, wing_y, zb + bh * .5, (bw * 3.0) if sp.plan == "bird" else (.7 if sp.scale >= 1.1 else .55), feather=False)
         elif ex == "crystals":
             for i, (y, x) in enumerate([(-.1, 0), (.1, .1), (.3, -.08), (.45, 0)]): CN("Cristaux", lighten(a, .2), (x, bl * (y * 1.4), zb + bh * 1.0 + .02), bw * .25, .004, bh * 1.0, None, v=5, rot=(0, x * 2, 0))
         elif ex == "halo": torus("Aureole", "FFE680" if sp.glow else a, (hc[0], hc[1] + hs * .3, hc[2] + hs * 2.0), hs * 1.1, hs * .08)
@@ -135,7 +135,7 @@ def bird(sp, bw=.24, bh=.26, hs=.14, legh=.22, beak="short", k=None, neck=0, tl=
     eyes(hc, hs, hs, hs, "1A1A1E", .2, spread=.6, up=.25, fwd=.7)
     for sx in (-1, 1):
         seg((sx * bw * .45, 0, zb - bh * .5), (sx * bw * .45, 0, .03), .04, .03, "E8A030", None, "Pata"); ell("Pie", "E8A030", None, (sx * bw * .45, -.04, .02), (.05, .08, .02))
-        ell("Ala", darken(c, .85), k, (sx * bw * .95, .02, zb + bh * .05), (bw * .22, bw * 1.0, bh * .75), rot=(.2, 0, sx * -.15))
+        ell("Ala", darken(c, .85), k, (sx * bw * .95, .02, zb + bh * .05), (bw * .22, bw * (1.5 if "wings2" in (sp.e1, sp.e2) else 1.0), bh * (1.1 if "wings2" in (sp.e1, sp.e2) else .75)), rot=(.2, 0, sx * -.15))
     if tl:
         for i in range(3): ell("Cola", c if i != 1 else a, k, ((i - 1) * .06, bw * 1.5, zb - bh * .1 + i % 2 * .02), (.05, .17, .02), rot=(0, 0, (i - 1) * .3))
     ear = {"point": "point"}.get(sp.ears)
