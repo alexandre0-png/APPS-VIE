@@ -32,6 +32,7 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("BattleLayout", "BattleLayout.lua"),  # refonte du combat : disposition pure de la scène face à face
           ("Graphics", "Graphics.lua"),  # lot graphismes
           ("Onboarding", "Onboarding.lua"),  # lot 17 : onboarding
+          ("Agenda", "Agenda.lua"),  # agenda : événements et récompenses à venir (pur)
           ("Showcase", "Showcase.lua"),  # lot 17 (idée 3) : vitrine du pet du jour
           ("UiStyle", "UiStyle.lua"),  # graphismes 6 : style d'interface commun (pur)
           ("Music", "Music.lua"),  # graphismes 9 : musique par zone (pur)

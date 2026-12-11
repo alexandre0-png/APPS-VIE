@@ -5444,7 +5444,7 @@ do
 			return nil
 		end
 		check("Client : la promesse d'accueil (titre, promesse, bouton Jouer) s'affiche", findText(Config.TAGLINE) ~= nil and findText(Config.PROMISE.button) ~= nil)
-		check("Client : l'objectif en cours et le premier geste (toucher l'œuf) sont proposés (étapes 1 à 3, bouton Passer)", (findText("Ton œuf offert") ~= nil or findText("Touche l'œuf") ~= nil) and findText("Passer") ~= nil)
+		check("Client : l'objectif en cours et le premier geste (chiper un œuf, tutoriel unifié 1/7) sont proposés (bouton Passer)", (findText("Récolte : maintiens le bouton") ~= nil or findText("Ton œuf offert") ~= nil or findText("Touche l'œuf") ~= nil) and findText("Passer") ~= nil)
 		-- ouvrir la boutique par le raccourci (ou la manette X)
 		RT.actions.ChipeShop(nil, RT.env.Enum.UserInputState.Begin)
 		RT.step(1)
@@ -11722,7 +11722,7 @@ end)()
 		opts.hook = opts.hook or loopGuard
 		return newRuntime(opts)
 	end }
-	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1", "lot18", "volgardes" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
+	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1", "lot18", "volgardes", "agenda" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

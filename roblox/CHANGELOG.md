@@ -10,6 +10,15 @@ Citation : « Plus les pets sont rares, plus ils rapportent de pièces, plus ils
 2. **Force en combat** : `Battle.STATS[r]`, puissance pv + 3 x attaque + 2 x vitesse strictement croissante, x1,25 au moins ; profils tank / attaquant / rapide / équilibré, écart de 8 à 15 % dans une rareté, le plus fort d'une rareté sous le plus faible de la suivante. Tests « Règle (2) ». Rien d'achetable ne touche ces stats.
 3. **Pièces contre Robux** : tout article payable aux deux est plus cher et plus long en pièces : pour le débutant, temps de gain en pièces entre 4 et 12 fois le « temps Robux » (prix en R$ x `Config.PRICING_REF.secondsPerRobux`, taux du Sac de pièces : 20 min de revenu pour 99 R$ = 12,1 s par R$) ; jamais inatteignable. Les œufs Secret (1 499 R$), Exclusif (3 499 R$) et Divin (6 999 R$) sont vendus en Robux à prix fixe et rareté FIXE ; depuis le lot 18 ils sont GARANTIS (créature choisie avant paiement, `random = false`) ; aucun avantage de combat acheté. Tests « Règle (3) ».
 
+## TUTORIEL UNIFIÉ ET AGENDA (2026-12-11)
+
+Rien n'a été joué dans Studio (voir `A_FAIRE_UTILISATEUR.md` §0sexies et `TUTO_CALENDRIER_NOTES.md`).
+- **Un seul tutoriel** : `Onboarding` passe en v2, 7 étapes (chiper, œuf à la base, éclosion, Collection, maison, économie, Arène), toujours décidées par le serveur. Le client ne fournit que « Passer » (`onbSkip`), « Rejouer » (`onbReplay`, seulement si terminé ou passé, 1 demande / 5 s) et l'accusé d'ouverture de la Collection (`onbSeen`, liste blanche `Onboarding.SEEN`, éclosion revérifiée par le serveur). Champ de profil `onb` : `done` (nombre de fins ou de passages) ajouté, migration idempotente d'un `onb` v1 par identifiant d'étape (gift -> œuf, income -> économie), aucun changement de version du profil. Télémétrie : `tut_step6`, `tut_step7`, `tut_replay`.
+- Les anciennes guidances parallèles ne sont plus affichées par le HUD (`Config.tutorial` / `Config.TUTORIAL`, `Config.nextHint`, rangée « Revoir le tutoriel » en cinématique) ; les fonctions restent dans `Config` (testées, sans appelant côté client).
+- **Agenda** : module pur `Agenda` (ReplicatedStorage) + onglet « 📆 Agenda » du panneau Bonus, calculé côté client sur `workspace:GetServerTimeNow()` à partir de la logique existante (`Rewards`, `Config.TIMED_EVENTS` / `EVENTS_CAL` / `WEEKLY_ROTATION`, `SeasonData`, `Calendar.rewardText`). Aucune règle, aucun remote ni état de profil nouveau.
+- **Cinématiques de zone** : déjà en place (mission vol/gardiens : `ZoneIntro`, 6 zones, mémorisées par joueur, caméras en code) ; aucun changement.
+- Tests : `tests/onboarding.luau` réécrit (75 assertions), `tests/agenda.luau` (43 assertions, branché dans `run.luau`), `python3 roblox/tests/run_agenda.py`.
+
 ## VOL ET GARDIENS : vol plus dur, gardiens qui poursuivent, salon du Château, cinématiques de zone (2026-12-11)
 
 Décisions utilisateur du 2026-12-10 (audit C/D). Résultats et temps mesurés : `audit/F_VOL_GARDES_RESULTATS.md`. Rien n'a été joué dans Studio.

@@ -91,6 +91,10 @@ L15.season, L15.recap, L15.shopOffer = nil, nil, nil
 L15.EggChoice = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggChoice"))
 L15.BattleData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Battle"))
 L15.ShopView = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ShopView")) -- lot 18 : affichage pur de la boutique (testé)
+-- Agenda (événements et récompenses à venir) : règles pures, heure du SERVEUR (workspace:GetServerTimeNow), tout rangé dans L15 (limite de 200 variables locales).
+L15.Agenda = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Agenda"))
+L15.Rewards = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Rewards"))
+L15.SeasonData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SeasonData"))
 local fmt = Config.fmt
 
 local COL = L10.UiStyle.palette(Color3) -- graphismes 6 : palette commune (ReplicatedStorage/UiStyle, contraste texte / fond >= 4,5:1 vérifié par test)
@@ -777,7 +781,7 @@ local tabsDef = {
 	shop = { { "eggs", "🥚 Œufs" }, { "up", "⬆️ Améliorations" }, { "robux", "💎 Boutique" }, { "pass", "🏅 Passe de combat" } }, -- lot 16 : boutique R$ (8 catégories) et vrai passe de combat
 	dex = { { "eggs", "🥚 Œufs" }, { "pets", "🐾 Pets" }, { "boosts", "⚡ Boosts" }, { "titles", "🏷 Titres" }, { "col", "📖 Index" }, { "ach", "🏅 Succès" } },
 	quests = { { "story", "📜 Histoire" }, { "puzzle", "🔮 Énigme" }, { "daily", "🎯 Quotidiennes" } },
-	bonus = { { "daily", "🎁 Bonus" }, { "cal", "📅 Calendrier" } }, -- lot 9b : calendrier des œufs sur 30 jours
+	bonus = { { "daily", "🎁 Bonus" }, { "cal", "📅 Calendrier" }, { "agenda", "📆 Agenda" } }, -- lot 9b : calendrier des œufs sur 30 jours ; agenda : événements et récompenses à venir
 }
 local titles = { shop = "Boutique", dex = "Collection", quests = "Missions", bonus = "Bonus", top = "Classement", more = "Plus", raven = "🐦‍⬛ Corbeau", kiosk = "Kiosque" }
 local ravenData = nil -- dernière liste de cibles reçue du serveur (lot 7)
@@ -1469,6 +1473,30 @@ function render()
 				addNote(row)
 			end
 		end
+	elseif panel.name == "bonus" and panel.tab == "agenda" then
+		-- Agenda : événements en cours et à venir (heure du serveur, UTC), récompenses du calendrier et passe de combat. Calcul local pur (Agenda.lua) : le serveur
+		-- ne reçoit rien et aucune décision n'en dépend ; le rendu est rafraîchi toutes les 20 s tant que l'onglet est ouvert.
+		local list = L15.Agenda.build(Config, L15.Rewards, L15.SeasonData, workspace:GetServerTimeNow(), { cal = state.cal, Calendar = Calendar })
+		addNote("📆 Heure du serveur (UTC) : les événements et les récompenses ci-dessous sont les mêmes pour tous les joueurs.")
+		for _, g in ipairs(L15.Agenda.groups(list)) do
+			local head = text(scroll, { Size = UDim2.new(1, -8, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 15, TextColor3 = COL.yellow, Text = g.title })
+			head.Name = "AgendaGroup"
+			for _, e in ipairs(g.items) do
+				addRow({
+					icon = e.icon, title = e.title .. " · " .. L15.Agenda.status(e), titleColor = e.active and COL.green or nil, desc = e.desc,
+					iconColor = e.active and COL.green or nil,
+					btn = e.kind == "reward" and e.active and state.cal and state.cal.canToday and "Réclamer" or nil, btnColor = COL.green,
+					onClick = function()
+						if state.cal and type(state.cal.states) == "string" then
+							local todayIdx = string.find(state.cal.states, "t", 1, true)
+							if todayIdx then
+								RAction:FireServer("calClaim", { day = todayIdx, how = "today" }) -- même action validée par le serveur que dans l'onglet Calendrier
+							end
+						end
+					end,
+				})
+			end
+		end
 	elseif panel.name == "bonus" and panel.tab == "cal" then
 		-- Lot 9b : calendrier des œufs sur 30 jours. Tout est décidé par le serveur (jour UTC, éligibilité, ressources) ; ici : cartes, barre, détail, demandes { day, how }.
 		local cal, CC = state.cal, Config.CALENDAR
@@ -1747,8 +1775,20 @@ function render()
 		if Config.Cinematics.replay and Config.cineEnabled("intro") then
 			addRow({ icon = "🎬", title = "Revoir l'intro", desc = "La ferme, Mère Poule et le but du jeu (tu peux la passer).", btn = "Lancer", btnColor = COL.green, onClick = replay("intro") })
 		end
-		if Config.Cinematics.replay and Config.cineEnabled("tutorial") then
-			addRow({ icon = "🎓", title = "Revoir le tutoriel", desc = "Récolte, éclosion et zones en quelques secondes.", btn = "Lancer", btnColor = COL.green, onClick = replay("tutorial") })
+		if Config.ONBOARDING.enabled and Config.Cinematics.replay then -- tutoriel unifié : la séquence guidée (7 étapes) est rejouable depuis ce bouton
+			local running = state and type(state.onb) == "table"
+			addRow({
+				icon = "🎓", title = running and "Tutoriel en cours" or "Rejouer le tutoriel",
+				desc = running and "Suis la carte d'objectif en haut de l'écran (« Passer › » l'arrête)." or "Récolte, éclosion, Collection, maison, économie : la séquence guidée repart de l'étape 1.",
+				btn = running and "En cours" or "Rejouer", btnColor = running and COL.panel or COL.green,
+				onClick = function()
+					if running then
+						return toast("🎓 Le tutoriel est déjà en cours.")
+					end
+					RAction:FireServer("onbReplay")
+					hidePanel()
+				end,
+			})
 		end
 		addNote(string.format("Œufs volés : %d · Œufs éclos : %d · Vitesse : %s", state.stolen, state.hatched, fmt(player:GetAttribute("Speed") or 0)))
 		addNote(Config.oddsText())
@@ -1803,6 +1843,9 @@ function openPanel(name)
 	playSound("menu")
 	panel = { name = name, tab = tabsDef[name] and tabsDef[name][1][1] or "", confirm = false }
 	showPanel()
+	if name == "dex" and state and type(state.onb) == "table" and state.onb.id == "dex" then
+		RAction:FireServer("onbSeen", "dex") -- tutoriel unifié : accusé « Collection ouverte » (le serveur revérifie l'éclosion lui-même)
+	end
 	if name == "top" then
 		RAction:FireServer("top")
 	elseif name == "raven" then
@@ -1897,7 +1940,7 @@ end)
 -- Étape courante des 3 premières secondes (nil : terminé, passé ou joueur déjà expérimenté).
 local function onboardStep()
 	if state and type(state.onb) == "table" then -- lot 17 : séquence serveur des 5 premières minutes (prioritaire sur l'ancienne, texte et cible décidés par le serveur)
-		return { index = state.onb.index, total = state.onb.total, text = state.onb.text, target = state.onb.target }
+		return { index = state.onb.index, total = state.onb.total, text = state.onb.text, target = state.onb.target, id = state.onb.id }
 	end
 	-- vague 1 (A3-B1) : UNE seule source de guidage : la séquence serveur (state.onb). L'ancien onboarding en 4 étapes (ONBOARD2 de Config) n'est plus
 	-- appelé : il revenait (« Étape 2/4 : prends l'œuf de bienvenue ») quand le tutoriel était fini ou passé. « Passer » est enregistré côté serveur (onbSkip).
@@ -1916,15 +1959,6 @@ function refreshObjective()
 		return
 	end
 	skipBtn.Visible = false
-	local tut = state and Config.tutorial(state.stats)
-	if tut then -- tutoriel des premières minutes : prioritaire sur l'objectif de l'histoire
-		objCard.Visible = not panelFrame.Visible
-		objTitle.Text = "🎯 Objectif " .. tut.index .. "/" .. tut.total
-		objText.Text = tut.text .. " (" .. fmt(tut.prog) .. "/" .. fmt(tut.goal) .. ")"
-		objStroke.Color = COL.yellow
-		TweenService:Create(objBar, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { Size = UDim2.fromScale(tut.goal > 0 and tut.prog / tut.goal or 1, 1) }):Play()
-		return
-	end
 	local hq = state and henUi and henUi.objective(state) -- énigme de la Mère Poule : « 🐔 La Mère Poule t'appelle » puis « 📜 Berceuse du jour »
 	if hq then
 		objCard.Visible = not panelFrame.Visible
@@ -2811,17 +2845,22 @@ task.spawn(function()
 			updateRuneLabels()
 			carryLbl.Visible = state.carry > 0
 			carryLbl.Text = "🥚 " .. state.carry .. "/" .. state.carryCap
-			local nextHint = Config.nextHint({ hatched = state.hatched, stolen = state.stolen, speed = player:GetAttribute("Speed") or 0 })
-			local msg = nextHint and nextHint.text
-			if Config.tutorial(state.stats) then
-				msg = nil -- la barre d'objectif du tutoriel guide déjà : un seul conseil à l'écran
-			end
+			-- Tutoriel unifié : UNE seule source de guidage (la carte d'objectif alimentée par state.onb). Les anciens conseils isolés (Config.nextHint) et la chaîne
+			-- Config.TUTORIAL ne s'affichent plus : leurs consignes (chiper, éclosion, Collection, maison, économie) sont des étapes de Onboarding.STEPS.
+			local msg = nil
 			hint.Visible = msg ~= nil and not panelFrame.Visible and not offerCard.Visible
 			local ms = math.floor(state.hatched / 25)
 			if ms > (lastMilestone or ms) then
 				tryOffer("milestone")
 			end
 			lastMilestone = ms
+			L15.agendaT = (L15.agendaT or 0) + 0.5
+			if L15.agendaT >= 20 then -- agenda ouvert : les comptes à rebours sont recalculés toutes les 20 s
+				L15.agendaT = 0
+				if panel and panel.name == "bonus" and panel.tab == "agenda" then
+					renderSoon()
+				end
+			end
 			refreshObjective()
 			hint.Text = msg or ""
 		end
