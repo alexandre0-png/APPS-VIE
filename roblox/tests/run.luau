@@ -192,6 +192,7 @@ check("pickTier rareté 7 jamais > 7", Rules.pickTier(7, 87, const(0.9999)) <= 7
 -- rollPet : résultat toujours valide + distributions
 math.randomseed(42)
 local nUp, nAlien, nAlienBoost, N = 0, 0, 0, 20000
+local expAlien, expAlienBoost = 0, 0
 local valid = true
 for _ = 1, N do
 	local r = Rules.rollPet(3, 12, false, math.random)
@@ -205,14 +206,23 @@ for _ = 1, N do
 	if r.m == 5 then
 		nAlien += 1
 	end
-	if Rules.rollPet(3, 12, true, math.random).m == 5 then
+	expAlien += Rules.mutWeightsFor(r.p, false)[5] / 100 -- lot B : part d'Alien PROPRE À L'ESPÈCE tirée (0 si l'Alien n'existe pas pour elle)
+	local rb = Rules.rollPet(3, 12, true, math.random)
+	if rb.m == 5 then
 		nAlienBoost += 1
 	end
+	local wb = Rules.mutWeightsFor(rb.p, true)
+	local tb = 0
+	for _, x in ipairs(wb) do
+		tb += x
+	end
+	expAlienBoost += wb[5] / tb
 end
 check("rollPet : espèce, taille et mutation toujours valides", valid)
 check("rollPet : ~12% de rareté supérieure", near(nUp / N, 0.12, 0.02))
-check("rollPet : ~1.4% d'Alien sans événement", near(nAlien / N, 0.014, 0.006))
-check("rollPet : Alien ~6.8% avec le Biome Alien", near(nAlienBoost / N, 7 / 105 * 1.0, 0.012))
+-- lot B : l'Alien n'existe que pour les espèces aquatiques et cosmiques ; attendu = moyenne des parts d'Alien des espèces tirées (base : 1,4 %, x5 avec le Biome)
+check("rollPet : Alien sans événement = part d'Alien des espèces tirées (" .. string.format("%.4f / %.4f", nAlien / N, expAlien / N) .. ")", near(nAlien / N, expAlien / N, 0.004) and expAlien / N <= 0.0141)
+check("rollPet : Biome Alien = part d'Alien boostée des espèces tirées, plus forte que sans événement", near(nAlienBoost / N, expAlienBoost / N, 0.008) and expAlienBoost > expAlien * 3)
 
 -- revenus, capacités, durées
 check("multiplier neutre = 1", Rules.multiplier(0, 0, false, false) == 1)
@@ -2212,7 +2222,19 @@ do
 		local et, up, alien, g = cfgRow[1], cfgRow[2], cfgRow[3], cfgRow[4]
 		local byTier = marginal(et, up, alien, g, function(p) return Config.PETS[p].tier end)
 		local bySize = marginal(et, up, alien, g, function(_, sz) return sz end)
-		local byMut = marginal(et, up, alien, g, function(_, _, mu) return mu end)
+		-- lot B : la loi de mutation dépend de l'espèce ; le balayage fixe les autres tirages à 0,5, donc l'espèce p0 : loi de mutation SACHANT p0
+		local p0 = Rules.rollPet(et, up, alien, function() return 0.5 end, g).p
+		local byMut = marginal(et, up, alien, g, function(p, _, mu) return p == p0 and mu or "autre" end)
+		local pp0 = 0
+		for kk, v in pairs(byMut) do
+			if kk ~= "autre" then
+				pp0 += v
+			end
+		end
+		byMut["autre"] = nil
+		for kk, v in pairs(byMut) do
+			byMut[kk] = pp0 > 0 and v / pp0 or 0
+		end
 		local shift = g and 1 or 0 -- la pitié ne consomme pas de tirage pour la rareté
 		local e1 = g and 0 or sweep(et, up, alien, g, 1, byTier, function(r) return r.tier end)
 		local e3 = sweep(et, up, alien, g, 3 - shift, bySize, function(r) return r.s end)
@@ -11490,7 +11512,8 @@ end)()
 	local Odds = luau.load(fs.readFile("roblox/src/ReplicatedStorage/Odds.lua"), { debugName = "Odds" })()
 	local R = Config.ODDS.REF
 	local w = Config.BELT.weights.normal
-	local refOk = #R == Config.TIER_COUNT and Config.ODDS.version == 1 and Config.ODDS.billboardMin == 1000
+	local refOk = #R == Config.TIER_COUNT and Config.ODDS.version == 2 and -- lot B : version 2 (part de mutation par espèce, 6 tailles)
+		 Config.ODDS.billboardMin == 1000
 	for r = 1, #R do
 		refOk = refOk and type(R[r]) == "number" and R[r] > 0 and (r == 1 or R[r] < R[r - 1] or r == 9)
 		if w[r] > 0 then
@@ -11571,7 +11594,7 @@ end)()
 		end
 	end
 	local expect = sl and sl.k == "p" and Odds.forPet(cfg, sl.p, sl.s, sl.m) or nil
-	check("Éclosion : slot.o = Odds.forPet (compteur de référence) et slot.ov = 1, même valeur envoyée au client" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])),
+	check("Éclosion : slot.o = Odds.forPet (compteur de référence) et slot.ov = Config.ODDS.version, même valeur envoyée au client" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])),
 		sl ~= nil and sl.k == "p" and type(sl.o) == "number" and sl.o == expect and sl.ov == cfg.ODDS.version and hatchO == sl.o and #RT.errors == 0)
 	local frozen = sl and sl.o
 	cfg.ODDS.REF[1] = cfg.ODDS.REF[1] * 2 -- la table change après coup : l'ancien chiffre n'est jamais recalculé
@@ -11581,7 +11604,7 @@ end)()
 	RT.removePlayer(p)
 	RT.step(3)
 	local r = ds.data.P_9901 and ds.data.P_9901.v
-	check("Sauvegarde : o / ov écrits pour les pets récents, absents pour l'ancien", r ~= nil and type(r.slots) == "table" and r.slots[2].o == nil and r.slots[3].o == 1234 and r.slots[1] and r.slots[1].o == frozen and r.slots[1].ov == 1)
+	check("Sauvegarde : o / ov écrits pour les pets récents, absents pour l'ancien", r ~= nil and type(r.slots) == "table" and r.slots[2].o == nil and r.slots[3].o == 1234 and r.slots[1] and r.slots[1].o == frozen and r.slots[1].ov == cfg.ODDS.version) -- lot B : version courante (2)
 end)()
 
 -- Lot 8B : suites des trois modules (kiosque, décor de carte, meubles), aussi lançables seules par tests/run_kiosk.py, run_decor.py, run_housedecor.py.
@@ -11772,7 +11795,7 @@ end)()
 	end }
 	luau.load(fs.readFile("roblox/tests/graphics.luau"), { debugName = "graphics" })()(env)
 	-- Graphismes 4 à 6 (halos d'œufs, effets d'éclosion, style d'interface) : aussi lançables seuls (run_eggaura.py, ...).
-	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "music", "loading", "monde", "textures", "modeles", "bestiaire_v2" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
+	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "music", "loading", "monde", "textures", "modeles", "bestiaire_v2", "lotb" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

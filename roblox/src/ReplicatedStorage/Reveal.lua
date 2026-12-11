@@ -51,7 +51,9 @@ function Reveal.probability(Config, Rules, eggTier, upPoints, alienBoost, p, s, 
 		end
 		return total > 0 and math.max(weights[index], 0) / total or 0
 	end
-	return pTier * (1 / species) * share(Rules.sizeWeights(), s) * share(Rules.mutWeights(alienBoost), m)
+	-- lot B : poids de mutation PROPRES À L'ESPÈCE (mêmes que Rules.rollPet) ; mutation inexistante pour l'espèce = probabilité 0
+	local mw = type(Rules.mutWeightsFor) == "function" and Rules.mutWeightsFor(p, alienBoost) or Rules.mutWeights(alienBoost)
+	return pTier * (1 / species) * share(Rules.sizeWeights(), s) * share(mw, m)
 end
 
 -- « 1 sur N » : N = 1 / probabilité (math.huge si impossible).
@@ -102,7 +104,7 @@ function Reveal.slotPlan(Config, petTier, sizeIdx, mutIdx, fast)
 		tiers[i] = { text = t.name, color = t.color }
 	end
 	for i, z in ipairs(Config.SIZES) do
-		sizes[i] = { text = z.name } -- couleur nil : blanc côté client
+		sizes[i] = { text = z.name } -- couleur nil : blanc côté client (anneau dans l'ordre des INDICES : la colonne s'arrête sur l'indice réel)
 	end
 	for i, m in ipairs(Config.MUTS) do
 		muts[i] = { text = m.name == "" and "Normal" or m.name, color = m.color }

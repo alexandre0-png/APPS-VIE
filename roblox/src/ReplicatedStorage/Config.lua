@@ -213,13 +213,28 @@ do
 	end
 end
 
+-- LOT B (P2-5) : tailles. L'INDICE EST STABLE (stocké dans les profils : slots, dex, défenses) : « Minuscule », ajoutée au lot B, prend l'indice 6
+-- (jamais d'insertion au milieu, aucune migration). L'ordre visuel est donné par `rank` (0 = la plus petite) : Config.SIZE_ORDER, Config.sizeRank.
+-- mult = multiplicateur de REVENU (inchangé pour les 5 tailles historiques, Minuscule = Mini ; « Colossal x5 » reste un multiplicateur de revenu, décision par défaut
+-- du lot B) ; scale = échelle VISUELLE (0,6 / 0,75 / 1 / 1,2 / 1,45 / 1,7), bornée ensuite par le plafond de hauteur de l'espèce
+-- (Config.petTargetHeight). Poids : Minuscule 5 pris sur Mini (20 -> 15), les autres INCHANGÉS ; le tirage (Rules.pickSize) parcourt les tailles
+-- dans l'ordre visuel, donc un même nombre aléatoire donne la même taille qu'avant le lot B pour Normal, Grand, Géant et Colossal (u >= 0,20) :
+-- Minuscule rapporte comme Mini (x0,8) : un tirage Minuscule remplace un tirage Mini au même revenu, l'économie calibrée (lots 4/9/16/18) est
+-- rigoureusement la même (revenu moyen d'une taille 1,1025, testé).
 Config.SIZES = {
-	{ name = "Mini", mult = 0.8, weight = 20, scale = 0.8 },
-	{ name = "Normal", mult = 1, weight = 62, scale = 1 },
-	{ name = "Grand", mult = 1.5, weight = 14, scale = 1.25 },
-	{ name = "Géant", mult = 2.5, weight = 3.5, scale = 1.6 },
-	{ name = "Colossal", mult = 5, weight = 0.5, scale = 2.1 },
+	{ name = "Mini", mult = 0.8, weight = 15, scale = 0.75, rank = 1 },
+	{ name = "Normal", mult = 1, weight = 62, scale = 1, rank = 2 },
+	{ name = "Grand", mult = 1.5, weight = 14, scale = 1.2, rank = 3 },
+	{ name = "Géant", mult = 2.5, weight = 3.5, scale = 1.45, rank = 4 },
+	{ name = "Colossal", mult = 5, weight = 0.5, scale = 1.7, rank = 5 },
+	{ name = "Minuscule", mult = 0.8, weight = 5, scale = 0.6, rank = 0 }, -- lot B : indice 6 (stable), la plus petite
 }
+-- Indices des tailles de la plus petite à la plus grande (affichage, comparaisons « au moins Géant »).
+Config.SIZE_ORDER = { 6, 1, 2, 3, 4, 5 }
+function Config.sizeRank(s)
+	local z = Config.SIZES[s]
+	return z and (z.rank or s) or nil
+end
 
 Config.MUTS = {
 	{ name = "", mult = 1, weight = 81.9 },
@@ -229,6 +244,159 @@ Config.MUTS = {
 	{ name = "Alien", mult = 10, weight = 1.4, color = Color3.fromRGB(57, 255, 20) },
 	{ name = "Céleste", mult = 20, weight = 0.1, color = Color3.fromRGB(255, 243, 176), aura = true }, -- lot 9 (A.6)
 }
+
+-- LOT B (P2-4) : compatibilité ESPÈCE / MUTATION. Une espèce n'a que les variantes qui existent pour elle (Minotaure : normal ou doré, jamais néon).
+-- Chaque espèce (par NOM, stable) appartient à une famille ; MUT_COMPAT[famille] = noms des mutations permises (« » toujours permise) ;
+-- MUT_EXCEPT[espèce] remplace la liste de sa famille. Décision par défaut (lot B, à confirmer par l'utilisateur) : les créatures sombres, mythologiques
+-- et légendaires (famille « mythique », dont les 13 espèces du bestiaire v2, indices 79 à 91) n'existent qu'en normal ou en doré ; les 18 espèces
+-- historiques gardent toutes les variantes (voir MUT_EXCEPT).
+-- Tirage (Rules.rollPet, Rules.mutWeightsFor) : les poids de Config.MUTS sont filtrés puis RENORMALISÉS sur les mutations permises, la probabilité
+-- TOTALE d'être muté reste celle de Config.MUTS (18,1 %, Biome Alien compris) pour TOUTES les espèces. Odds.forPet et Reveal.probability lisent la
+-- même fonction (Config.mutWeightsFor). Les pets DÉJÀ mutés d'une combinaison désormais interdite sont conservés tels quels (aucune migration) :
+-- seuls les tirages futurs sont filtrés ; leur « 1 sur N » figé (slot.o) ne change pas.
+Config.MUT_COMPAT = {
+	terrestre = { "Doré", "Néon", "Arc-en-ciel" },
+	aquatique = { "Doré", "Néon", "Arc-en-ciel", "Alien" },
+	aile = { "Doré", "Néon", "Arc-en-ciel", "Céleste" },
+	dragon = { "Doré", "Néon", "Céleste" },
+	cosmique = { "Doré", "Néon", "Alien", "Céleste" },
+	mythique = { "Doré" }, -- créatures sombres / mythiques : normal ou doré seulement
+}
+-- Espèce sans famille (espèces VIRTUELLES de projection de tests/Economy.lua, données de test) : toutes les variantes, comme avant le lot B.
+-- Toute espèce réelle du bestiaire DOIT avoir une famille (testé : tests/lotb.luau).
+Config.MUT_FAMILY_DEFAULT = "toutes"
+Config.MUT_COMPAT_ALL = { "Doré", "Néon", "Arc-en-ciel", "Alien", "Céleste" }
+Config.MUT_FAMILY = {
+	-- terrestre
+	["Hamster"] = "terrestre", ["Lapin"] = "terrestre", ["Chat"] = "terrestre", ["Chien"] = "terrestre", ["Renard"] = "terrestre", ["Panda"] = "terrestre",
+	["Lion"] = "terrestre", ["Tigre"] = "terrestre", ["Souris"] = "terrestre", ["Escargot"] = "terrestre", ["Cochon"] = "terrestre", ["Mouton"] = "terrestre",
+	["Hérisson"] = "terrestre", ["Lièvre arctique"] = "terrestre", ["Écureuil-étincelle"] = "terrestre", ["Cheval"] = "terrestre", ["Loup gris"] = "terrestre",
+	["Koala"] = "terrestre", ["Ours brun"] = "terrestre", ["Caméléon"] = "terrestre", ["Renne"] = "terrestre", ["Bélier ardent"] = "terrestre",
+	["Lynx tonnerre"] = "terrestre", ["Léopard des neiges"] = "terrestre", ["Mammouth"] = "terrestre", ["Loup de glace"] = "terrestre",
+	["Loup de cristaux"] = "terrestre",
+	-- aquatique
+	["Manchot"] = "aquatique", ["Kraken"] = "aquatique", ["Grenouille"] = "aquatique", ["Canard"] = "aquatique", ["Bébé phoque"] = "aquatique",
+	["Tortue"] = "aquatique", ["Salamandre"] = "aquatique", ["Castor"] = "aquatique", ["Crocodile"] = "aquatique", ["Morse"] = "aquatique",
+	["Anguille électrique"] = "aquatique", ["Requin (d'eau)"] = "aquatique", ["Requin éclair"] = "aquatique", ["Léviathan"] = "aquatique",
+	-- ailé
+	["Poussin"] = "aile", ["Hibou"] = "aile", ["Abeille"] = "aile", ["Coccinelle"] = "aile", ["Chauve-souris"] = "aile", ["Perroquet"] = "aile",
+	["Aigle"] = "aile", ["Flamant rose"] = "aile", ["Oiseau-tonnerre"] = "aile", ["Corbeau couronné"] = "aile",
+	-- dragon / reptile géant
+	["Dragon"] = "dragon", ["T-Rex"] = "dragon", ["Serpent foudre"] = "dragon", ["Dragon de lave"] = "dragon", ["Dragon de cristal"] = "dragon",
+	["Dragon céleste"] = "dragon",
+	-- cosmique
+	["Alien"] = "cosmique", ["Calmar stellaire"] = "cosmique", ["Wyrm astral"] = "cosmique", ["Renne étoilé"] = "cosmique", ["Baleine des étoiles"] = "cosmique",
+	-- créatures sombres / mythiques (normal ou doré)
+	["Licorne"] = "mythique", ["Griffon"] = "mythique", ["Pégase"] = "mythique", ["Panthère d'ombre"] = "mythique", ["Phénix de feu"] = "mythique",
+	["Hydre des marais"] = "mythique", ["Golem de pierre"] = "mythique", ["Tigre ailé à runes"] = "mythique", ["Renard à neuf queues"] = "mythique",
+	["Chimère d'ombre"] = "mythique", ["Démon enchaîné"] = "mythique", ["Phénix solaire"] = "mythique", ["Titan de l'orage"] = "mythique",
+	["Loup-garou citrouille"] = "mythique", ["Séraphin-lion"] = "mythique", ["Qilin sacré"] = "mythique",
+	["Araignée géante"] = "mythique", ["Yéti"] = "mythique", ["Scorpion des abysses"] = "mythique", ["Minotaure"] = "mythique", ["Kelpie"] = "mythique",
+	["Basilic"] = "mythique", ["Cerbère"] = "mythique", ["Manticore"] = "mythique", ["Sphinx"] = "mythique", ["Wendigo"] = "mythique", ["Fenrir"] = "mythique",
+	["Dragon squelette"] = "mythique", ["Faucheur"] = "mythique",
+}
+-- Exceptions par espèce (remplacent la liste de la famille) : variantes qui « existent vraiment » pour ces créatures.
+-- ESPÈCES HISTORIQUES (indices 1 à 18, vendues depuis le lancement) : toutes les variantes existent pour elles. Raison : des joueurs les possèdent
+-- dans toutes les mutations, et l'économie est calibrée sur elles (tests/Economy.lua tire ces 18 espèces : en retirer une variante déplace le rythme
+-- des lots 9/16, mesuré : premier Mythique 13 h au lieu de 10 h). Les 73 espèces suivantes suivent leur famille.
+local ALL_MUTS = { "Doré", "Néon", "Arc-en-ciel", "Alien", "Céleste" }
+Config.MUT_EXCEPT = {} -- exceptions futures : ["Espèce"] = { "Doré", "Néon" } (aucune pour les espèces rares / mythiques, décision par défaut)
+for _, n in ipairs({ "Poussin", "Hamster", "Lapin", "Chat", "Chien", "Renard", "Panda", "Hibou", "Manchot", "Lion", "Tigre", "Licorne", "Dragon", "T-Rex", "Kraken", "Alien", "Calmar stellaire", "Wyrm astral" }) do
+	Config.MUT_EXCEPT[n] = ALL_MUTS
+end
+
+-- Famille de mutation de l'espèce p (indice de Config.PETS).
+function Config.mutFamily(p)
+	local def = Config.PETS[p]
+	if not def then
+		return nil
+	end
+	return Config.MUT_FAMILY[def.name] or Config.MUT_FAMILY_DEFAULT
+end
+
+-- Ensemble des indices de mutation permis pour l'espèce p : { [m] = true } (1 = aucune mutation, toujours permise). nil si p est invalide.
+local mutSetCache = {}
+function Config.mutSet(p)
+	local def = Config.PETS[p]
+	if not def then
+		return nil
+	end
+	local key = def.name
+	local cached = mutSetCache[key]
+	if cached then
+		return cached
+	end
+	local names = Config.MUT_EXCEPT[def.name] or Config.MUT_COMPAT[Config.mutFamily(p)] or Config.MUT_COMPAT_ALL
+	local set = { [1] = true }
+	for i, m in ipairs(Config.MUTS) do
+		for _, n in ipairs(names) do
+			if m.name == n then
+				set[i] = true
+			end
+		end
+	end
+	mutSetCache[key] = set
+	return set
+end
+
+-- La mutation m existe-t-elle pour l'espèce p ?
+function Config.mutAllowed(p, m)
+	local set = Config.mutSet(p)
+	return set ~= nil and set[m] == true
+end
+
+-- Poids de mutation de l'espèce p à partir des poids de base `base` (liste alignée sur Config.MUTS ; défaut : poids de Config.MUTS) : mutations
+-- interdites à 0, mutations permises renormalisées pour que la part TOTALE des mutations (indices >= 2) soit identique à celle de `base`.
+-- Espèce invalide : copie de `base`. Retourne une NOUVELLE liste.
+function Config.mutWeightsFor(p, base)
+	if base == nil then
+		base = {}
+		for i, m in ipairs(Config.MUTS) do
+			base[i] = m.weight
+		end
+	end
+	local out = {}
+	local set = Config.mutSet(p)
+	if not set then
+		for i, w in ipairs(base) do
+			out[i] = w
+		end
+		return out
+	end
+	local totalMut, allowedMut = 0, 0
+	for i = 2, #base do
+		local w = math.max(base[i] or 0, 0)
+		totalMut = totalMut + w
+		if set[i] then
+			allowedMut = allowedMut + w
+		end
+	end
+	local k = allowedMut > 0 and totalMut / allowedMut or 0
+	out[1] = base[1]
+	for i = 2, #base do
+		out[i] = (set[i] and allowedMut > 0) and math.max(base[i] or 0, 0) * k or 0
+	end
+	if allowedMut <= 0 then
+		out[1] = base[1] + totalMut -- aucune mutation permise : toute la part va à « aucune » (jamais le cas avec les tables ci-dessus, testé)
+	end
+	return out
+end
+
+-- Mutation la plus proche AUTORISÉE pour l'espèce p (filet de sécurité quand l'espèce change après le tirage, ex. espèce vedette) : m si elle est
+-- permise, sinon la mutation permise de multiplicateur le plus haut qui ne dépasse pas celui de m (au pire 1, aucune mutation).
+function Config.fitMut(p, m)
+	if Config.mutAllowed(p, m) or not Config.MUTS[m] then
+		return m
+	end
+	local best, bestMult = 1, 1
+	local cap = Config.MUTS[m].mult
+	for i, mu in ipairs(Config.MUTS) do
+		if i > 1 and Config.mutAllowed(p, i) and mu.mult <= cap and mu.mult > bestMult then
+			best, bestMult = i, mu.mult
+		end
+	end
+	return best
+end
 
 -- IDÉE 2 : évolution des pets en « forme 2 » (règles pures : Shared/Evolution, tests/evolution.luau). Aucune forme payante : coût = `sacrifices` doublons
 -- de la même rareté + `costSeconds` du revenu actuel du joueur (pièces). Forme 2 : revenu x incomeMul (Config.petIncome, 4e argument), pv et attaque
@@ -853,7 +1021,7 @@ Config.Assets = {
 	decoFallbackMax = 40, -- Parts procédurales de repli (fleurs) si les modèles Blender manquent -- pire cas de Parts des modèles Blender du château (murs, tours, portes, coffre, torches, drapeaux, fond)
 	-- Hauteurs cibles en studs (le joueur mesure ~5). Chaque modèle est mis à l'échelle sur SA HAUTEUR d'après GetExtentsSize puis remesuré (±10 %) ;
 	-- mesure impossible = modèle non posé (repli procédural), jamais d'échelle brute.
-	targetHeights = { player = 5, petMin = 1.7, petMax = 2.5, petHard = 3.4, eggMin = 1.8, eggMax = 2.9, lamp = 8, bench = 2.5, fountain = 7, hut = 11, mill = 20, dog = 2.5, wolf = 3, bear = 5, knight = 4.5, tower = 24, chest = 4, torch = 3, flag = 7 },
+	targetHeights = { player = 5, petMin = 1.7, petMax = 2.5, petHard = 3.4, petFloor = 1, eggMin = 1.8, eggMax = 2.9, lamp = 8, bench = 2.5, fountain = 7, hut = 11, mill = 20, dog = 2.5, wolf = 3, bear = 5, knight = 4.5, tower = 24, chest = 4, torch = 3, flag = 7 },
 	-- Seules ces pièces (nom de base, sans suffixe de couleur) gardent un matériau Metal ; Neon seulement pour les flammes ; tout le reste en plastique lisse.
 	metalParts = { Anneau = true, Tige = true, Serrure = true, Poignee = true, Fer = true, Cercles = true, Pics = true, Lame = true, Herse = true },
 	neonParts = { Flamme = true, Aureole = true, Fissure = true, Lanterne = true }, -- Lanterne : arche de l'arène (arena_gate)
@@ -1088,13 +1256,56 @@ function Config.inBase(level, rx, rz, ry)
 	return math.abs(rx) <= halfX + 1 and rz >= -27 and rz <= backZ + 1 and (ry == nil or ry < 30)
 end
 
--- Hauteur cible d'un pet : 1,7 à 2,1 studs selon la rareté (1..6, joueur = 5), multipliée par l'échelle de sa taille, jamais plus de 3 (60 % d'un joueur).
-function Config.petTargetHeight(tier, sizeScale)
+-- LOT B (P2-5) : plafond de hauteur PAR ESPÈCE (studs, joueur = 5). Défaut = petHard (3,4 = 68 % d'un joueur) ; les espèces larges (ailes déployées,
+-- tentacules, corps massif) ont un plafond plus bas car leur empreinte dépasse leur hauteur. Aucun plafond au-dessus de petHard (testé).
+Config.PET_HEIGHT_CAP = {
+	["Dragon"] = 3.2, ["Kraken"] = 3.2, ["Wyrm astral"] = 3.2, ["Mammouth"] = 3.2, ["Hydre des marais"] = 3.2, ["Golem de pierre"] = 3.2,
+	["Dragon de lave"] = 3.2, ["Léviathan"] = 3.2, ["Dragon de cristal"] = 3.2, ["Titan de l'orage"] = 3.2, ["Dragon céleste"] = 3.2,
+	["Baleine des étoiles"] = 3.2, ["Dragon squelette"] = 3.2, ["Minotaure"] = 3.2, ["Yéti"] = 3.2, ["Cerbère"] = 3.2, ["Manticore"] = 3.2,
+}
+function Config.petHeightCap(petIdx)
+	local H = Config.Assets.targetHeights
+	local def = type(petIdx) == "number" and Config.PETS[petIdx] or nil
+	local c = def and Config.PET_HEIGHT_CAP[def.name] or H.petHard
+	return math.min(c, H.petHard)
+end
+
+-- Hauteur cible d'un pet : base 1,7 à 2,5 studs selon la rareté (1..10, joueur = 5), multipliée par l'échelle de sa taille (Config.SIZES[s].scale).
+-- Lot B : au-dessus de la taille Normale, si la plus grande taille (Colossal) dépasserait le plafond de l'espèce (Config.petHeightCap), les hauteurs
+-- au-dessus de la base sont COMPRESSÉES linéairement (même facteur pour Grand, Géant, Colossal) : l'ordre des tailles est strictement conservé
+-- (Géant < Colossal pour toutes les espèces, plus de « Géant = Colossal »), Colossal touche le plafond, rien ne le dépasse. Les tailles <= Normale ne
+-- changent pas ; plancher petFloor (1 stud) pour que les petits restent visibles. petIdx facultatif (sans lui : plafond petHard, ancien appel).
+-- Les mutations ne changent jamais la taille (Builder.mutateModel ne redimensionne rien, testé).
+function Config.petTargetHeight(tier, sizeScale, petIdx)
 	local H = Config.Assets.targetHeights
 	local t = math.min(math.max(type(tier) == "number" and tier == tier and tier or 1, 1), Config.TIER_COUNT)
 	local base = H.petMin + (H.petMax - H.petMin) * (t - 1) / (Config.TIER_COUNT - 1)
 	local k = (type(sizeScale) == "number" and sizeScale == sizeScale and sizeScale > 0) and sizeScale or 1
-	return math.min(base * k, H.petHard)
+	local raw = base * k
+	local cap = Config.petHeightCap(petIdx)
+	if raw > base then
+		local maxScale = 1
+		for _, z in ipairs(Config.SIZES) do
+			maxScale = math.max(maxScale, z.scale or 1)
+		end
+		local rawMax = base * math.max(maxScale, k)
+		if rawMax > cap and cap > base then
+			raw = base + (raw - base) * (cap - base) / (rawMax - base)
+		end
+	end
+	return math.max(math.min(raw, cap), H.petFloor or 0)
+end
+
+-- Facteur visuel de la forme 2 (idée 2, x Config.EVOLUTION.visualScale) borné pour qu'un pet évolué ne dépasse jamais le plafond de son espèce.
+function Config.petEvolvedScale(petIdx, sizeScale)
+	local evo = Config.EVOLUTION
+	local k = evo and evo.visualScale or 1
+	local def = Config.PETS[petIdx]
+	if not def then
+		return k
+	end
+	local h = Config.petTargetHeight(def.tier, sizeScale, petIdx)
+	return math.max(1, math.min(k, Config.petHeightCap(petIdx) / h))
 end
 
 -- Protection de l'œuf de rareté `tier` : Commun = nid à barrière, Rare/Épique = dôme de verre, Légendaire = cage, Mythique/Cosmique = cristaux.
@@ -2208,7 +2419,7 @@ function Config.oddsText()
 		return table.concat(out, " · ")
 	end
 	return "🎲 Probabilités de base. L'œuf annoncé fixe la rareté du pet. Seule exception : " .. Config.UPGRADE.base .. "% de chances d'une amélioration d'un cran, signalée « AMÉLIORÉ ! » (Trèfle, événements, Pass Chance et Potion augmentent cette part, plafonnée à 70%). Jamais de rareté inférieure. Par œuf : " .. Config.eggOddsText() .. " Rareté des œufs du tapis du marché (standard) : " .. Config.beltOddsText("normal") .. " Mutations : "
-		.. pct(Config.MUTS, "Aucune") .. " (le Biome Alien multiplie la mutation Alien par 5). Tailles : " .. pct(Config.SIZES, "Normal") .. "."
+		.. pct(Config.MUTS, "Aucune") .. " (le Biome Alien multiplie la mutation Alien par 5). Chaque espèce n'a que les variantes qui existent pour elle (créatures mythiques : normal ou doré) : la part totale de mutation reste la même, répartie sur ses variantes. Tailles : " .. pct(Config.SIZES, "Normal") .. "."
 end
 
 ---------------------------------------------------------------- REFONTE (lot 1) : tables de données de la nouvelle carte, du tapis, des territoires, de l'énigme
@@ -2620,7 +2831,8 @@ Config.CALENDAR = {
 -- r1..r8 et r10 (décision : la valeur du brief r8 = 0,04, r10 = 0,01 sous-estimait la rareté réelle du lot 9 d'un facteur 2 à 5) ; r9 Exclusif ne sort jamais du tapis
 -- (poids 0, achat seulement) : référence 0,006 (plus rare que Secret 0,008, moins que Divin 0,005), car le compteur exige un poids > 0. N figé dans le slot à l'éclosion
 -- (slot.o, slot.ov = version) : changer REF plus tard ne réécrit jamais un ancien chiffre ; un slot sans `o` (pet éclos avant le lot 10) affiche « — ».
-Config.ODDS = { version = 1, billboardMin = 1000, REF = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0.001, 0.00025 } }
+-- Lot B : version 2 = part de mutation PROPRE À L'ESPÈCE (Odds.forPet) et 6 tailles (Minuscule) ; les slots figés en version 1 gardent leur chiffre.
+Config.ODDS = { version = 2, billboardMin = 1000, REF = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0.001, 0.00025 } }
 -- LOT 10 : effets d'éclosion (HatchPlan + HatchFx) et de combat (IntroPlan + BattleIntro, TypeFx). replaceCine : la cinématique 3D d'éclosion (CinematicKit.hatchPlan)
 -- n'est plus jouée (HatchFx gère lui-même le zoom). Mobile : reduced (particules / 2), plafonds 220 / 120 / 80 instances (dans les modules), 30 FPS visés.
 Config.HATCH_FX = { Enabled = true, replaceCine = true, billboardSeconds = 6 }
