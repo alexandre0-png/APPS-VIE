@@ -8,6 +8,8 @@ local process = require("@lune/process")
 local dir = "roblox/blender/animations/"
 local Curves = luau.load(fs.readFile(dir .. "PetAnimCurves.lua"), { debugName = "PetAnimCurves" })()
 local Map = luau.load(fs.readFile(dir .. "PetAnimMap.lua"), { debugName = "PetAnimMap" })()
+local Motion = luau.load(fs.readFile(dir .. "PetAnimMotion.lua"), { debugName = "PetAnimMotion" })()
+Motion.bind(Curves)
 
 local passed, failed = 0, 0
 local function check(name, cond)
@@ -157,6 +159,157 @@ check(
 		return true
 	end)()
 )
+-- ---------------------------------------------------------------- PetAnimMotion : idles, Defend, deplacements, Getup
+local MOVE_ROLES = { "body", "head", "neck", "tail", "seg", "wing", "ear", "leg", "arm", "tentacle", "inconnu" }
+local nMotion = 0
+for _, fam in Motion.FAMILIES do
+	for _, state in Motion.STATES do
+		local set = Motion.VARIANTS[fam][state]
+		check(fam .. "/" .. state .. " a au moins une variante", set ~= nil and next(set) ~= nil)
+		check(fam .. "/" .. state .. " defaut existe", set[Motion.DEFAULT[fam][state]] ~= nil)
+		for vname, p in set do
+			nMotion += 1
+			local tag = "Motion " .. fam .. "/" .. state .. "/" .. vname
+			local loop = Motion.isLoop(state)
+			if loop then
+				check(tag .. " periode dans [0,3 ; 1,6]", p.T >= Motion.MIN_PERIOD and p.T <= Motion.MAX_PERIOD)
+				check(tag .. " periode via API", Motion.period(fam, state, vname) == p.T and Motion.duration(fam, state, vname) == nil)
+			else
+				check(tag .. " duree dans [0,3 ; 2,4]", p.D >= Motion.MIN_DURATION and p.D <= Motion.MAX_DURATION)
+				check(tag .. " duree via API", Motion.duration(fam, state, vname) == p.D and Motion.period(fam, state, vname) == nil)
+			end
+			local horizon = if loop then 5 else p.D -- instant ou la pose doit etre nulle
+			local stop = if loop then 2.0 else nil
+			if loop then
+				horizon = stop + Motion.FADE_OUT
+			end
+			for _, role in MOVE_ROLES do
+				for _, sx in { -0.3, 0.3 } do
+					local function pose(t)
+						return six(Motion.part(fam, state, vname, role, t, sx, -0.2, 0.7, 3, stop))
+					end
+					if state == "Getup" then
+						-- demarre sur la pose finale de Faint (continuite), y compris pour t <= 0
+						local f = six(Curves.part(fam, "Faint", nil, role, 99, sx, -0.2, 0.7, 3))
+						local g0 = pose(0)
+						local same = true
+						for i = 1, 6 do
+							same = same and math.abs(f[i] - g0[i]) < 1e-9
+						end
+						check(tag .. "/" .. role .. " t=0 = pose finale de Faint", same)
+						check(tag .. "/" .. role .. " t<0 = pose finale de Faint", math.abs(pose(-1)[4] - f[4]) < 1e-9)
+					else
+						check(tag .. "/" .. role .. " nul a t=0", allZero(pose(0)))
+						check(tag .. "/" .. role .. " nul a t<0", allZero(pose(-1)))
+					end
+					check(tag .. "/" .. role .. " nul a t=" .. (if loop then "stop+fondu" else "D"), allZero(pose(horizon)))
+					check(tag .. "/" .. role .. " nul bien apres", allZero(pose(horizon + 7)))
+					for i = 1, 199 do
+						local t = (if loop then 4 else p.D) * i / 200
+						if not isFinite(pose(t), 4) then
+							check(tag .. "/" .. role .. " borne a t=" .. t, false)
+							break
+						end
+					end
+					if not loop then
+						check(tag .. "/" .. role .. " quasi nul a 0,999 D", allZero(six(Motion.part(fam, state, vname, role, p.D * 0.999, sx, -0.2, 0.7, 3)), 0.06))
+					end
+				end
+			end
+			-- modele entier
+			local function root(t)
+				return six(Motion.root(fam, state, vname, t, stop))
+			end
+			if state ~= "Getup" then
+				check(tag .. " root nul a t=0", allZero(root(0)))
+			end
+			check(tag .. " root nul a la fin", allZero(root(horizon)) and allZero(root(horizon + 7)))
+			local peak = 0
+			for i = 1, 199 do
+				local r = root((if loop then 4 else p.D) * i / 200)
+				check(tag .. " root fini", isFinite(r, 3.5))
+				for _, x in r do
+					peak = math.max(peak, math.abs(x))
+				end
+			end
+			local partPeak = 0
+			for _, role in MOVE_ROLES do
+				for i = 1, 99 do
+					for _, x in six(Motion.part(fam, state, vname, role, p.D and p.D * i / 100 or 0.05 * i, 0.3, -0.2, 0.7, 3, stop)) do
+						partPeak = math.max(partPeak, math.abs(x))
+					end
+				end
+			end
+			check(tag .. " bouge (racine ou pieces)", peak > 0.005 or partPeak > 0.02)
+		end
+	end
+	-- Boucles : periodicite apres le fondu d'entree, fondu d'entree continu
+	for _, state in { "Run", "Fly", "Swim" } do
+		local T = Motion.period(fam, state)
+		for _, role in { "body", "leg", "wing", "tail", "head" } do
+			local a = six(Motion.part(fam, state, nil, role, 0.5, 0.3, -0.2, 0.7, 3))
+			local b = six(Motion.part(fam, state, nil, role, 0.5 + 3 * T, 0.3, -0.2, 0.7, 3))
+			local same = true
+			for i = 1, 6 do
+				same = same and math.abs(a[i] - b[i]) < 1e-6
+			end
+			check(fam .. "/" .. state .. "/" .. role .. " periodique (T=" .. T .. ")", same)
+		end
+		check(fam .. "/" .. state .. " fondu d'entree progressif", math.abs(Motion.root(fam, state, nil, 0.01) or 0) < 0.01)
+	end
+	-- Faint -> Idle : relevement progressif (|roulis| decroit de la pose K.O. vers zero, jamais de retour sec)
+	local gD = Motion.duration(fam, "Getup")
+	local prev = math.abs(select(6, Curves.root(fam, "Faint", nil, 99)))
+	check(fam .. " Getup : pose K.O. non nulle au depart", prev > 0.5)
+	local monotone, maxStep = true, 0
+	local last = prev
+	for i = 1, 100 do
+		local r = math.abs(select(6, Motion.root(fam, "Getup", nil, gD * i / 100)))
+		if r > last + 0.06 then
+			monotone = false
+		end
+		maxStep = math.max(maxStep, math.abs(r - last))
+		last = r
+	end
+	check(fam .. " Getup : roulis globalement decroissant", monotone)
+	check(fam .. " Getup : pas de saut (pas max < 0,08 rad par centieme)", maxStep < 0.08)
+	check(fam .. " Getup : durees <= 1,2 s", gD >= 0.9 and gD <= 1.2)
+end
+check("au moins 150 combinaisons Motion", nMotion >= 150)
+check(
+	"Getup sans bind : zeros",
+	(function()
+		local M2 = luau.load(fs.readFile(dir .. "PetAnimMotion.lua"), { debugName = "PetAnimMotion2" })()
+		return allZero(six(M2.root("quad", "Getup", nil, 0.1))) and allZero(six(M2.part("quad", "Getup", nil, "head", 0.1)))
+	end)()
+)
+check("etat Motion inconnu : zeros", allZero(six(Motion.part("quad", "Combat", nil, "head", 0.3))) and Motion.duration("quad", "Combat") == nil)
+check("famille Motion inconnue : zeros", allZero(six(Motion.part("dragon", "Run", nil, "head", 0.3))) and Motion.profile("dragon") == nil)
+check("variante inconnue : retombe sur le defaut", Motion.duration("bird", "Defend", "zzz") == Motion.duration("bird", "Defend", Motion.DEFAULT.bird.Defend))
+check("loop : stop avant t -> fondu de sortie", allZero(six(Motion.root("quad", "Run", nil, 1.0, 0.5))) and not allZero(six(Motion.root("quad", "Run", nil, 0.6, 0.5))))
+-- Par espece : les 91 especes ont un profil Motion valide (famille, deplacement, defense, tic)
+local nProf = 0
+for id, e in Map.SPECIES do
+	local prof = Motion.profile(e.family, id)
+	check(id .. " profil Motion", prof ~= nil)
+	if prof then
+		nProf += 1
+		check(id .. " deplacement valide", prof.move == "Run" or prof.move == "Fly" or prof.move == "Swim")
+		check(id .. " defense valide", Motion.VARIANTS[e.family].Defend[prof.defend] ~= nil)
+		check(id .. " tic valide", Motion.VARIANTS[e.family].IdleTic[prof.tic] ~= nil)
+		check(id .. " deplacement a une periode", Motion.period(e.family, prof.move) ~= nil)
+	end
+end
+check("91 especes avec profil Motion", nProf == 91)
+check(
+	"dragons voles, anguille nage",
+	Motion.profile("serpent", "pet_dragon_de_lave").move == "Fly" and Motion.profile("serpent", "pet_anguille_electrique").move == "Swim" and Motion.profile("bird").move == "Fly"
+)
+check("PLAN_CLIP Motion renseigne", Motion.PLAN_CLIP.guard_brace ~= nil and Motion.PLAN_CLIP.o_land_flutter ~= nil)
+-- Noms de pieces : PetAnim.lua ne reconnait que des PREFIXES stricts (ROLE[prefix du nom]) ; Motion n'invente aucun role hors des 10 roles de Curves.
+local src = fs.readFile(dir .. "PetAnim.lua")
+check("PetAnim : prefixe strict inchange", string.find(src, 'string.match(name, "^[^_%.]+")', 1, true) ~= nil and string.find(src, "ROLE[name]", 1, true) ~= nil)
+check("PetAnim : Motion branche", string.find(src, 'require(script.Parent:WaitForChild("PetAnimMotion"))', 1, true) ~= nil and string.find(src, "Motion.bind(Curves)", 1, true) ~= nil)
 print(string.format("%d assertions reussies, %d echecs", passed, failed))
 if failed > 0 then
 	process.exit(1)
