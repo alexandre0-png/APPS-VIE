@@ -167,3 +167,6 @@ Ids dans `uploaded_ids_icons_eclosion.json`. Les icônes sont des Decal : résou
 
 ## Combat FX, mobs, gardiens, décor 8B (62 FBX + 47 icônes Decal)
 Ids dans `uploaded_ids_combatfx_decor8b.json` (clé = nom du fichier).
+
+## Lot final Blender (FBX + icônes + texture pierre_clair)
+Ids dans `uploaded_ids_final_blender.json` (conveyor, grand_oeuf, colisée refait, aura/mutation Céleste, gardiens et méduse retouchés, texture pierre_clair).
