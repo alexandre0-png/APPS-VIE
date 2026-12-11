@@ -61,6 +61,16 @@ local function clock()
 	return os.time()
 end
 
+-- Verrou de session non confirme : credits et recompenses geles (rien n'est consomme, tout reste reclamable).
+local PAUSED_MESSAGE = "Récompenses en pause (synchronisation de ta session), réessaie dans un instant."
+local function creditsPaused(player)
+	if DataService.canCredit(player) then
+		return false
+	end
+	notify(player, "Message", PAUSED_MESSAGE)
+	return true
+end
+
 -- Zoo a utiliser : le zoo evolutif quand il est charge, sinon l'ancien (avant le chargement, ou si la sauvegarde du zoo a echoue).
 local function zooOf(player, st)
 	if ZooService.isReady(player) then
@@ -124,6 +134,15 @@ end
 
 function Progress.release(player)
 	states[player] = nil
+end
+
+-- Verrou de session repris apres un gel : verse les niveaux remplis pendant le gel et rafraichit l'interface.
+function Progress.onLockRecovered(player)
+	if not states[player] then
+		return
+	end
+	Progress.checkLevels(player)
+	Progress.push(player)
 end
 
 -- Ecrit les etats dans le profil (appele par DataService avant de capturer l'instantane a sauvegarder).
@@ -403,6 +422,10 @@ function Progress.collect(player)
 	if not st or not data or ZooService.isLoading(player) or throttled(st) then
 		return
 	end
+	if creditsPaused(player) then
+		Progress.push(player)
+		return
+	end
 	if ZooService.isReady(player) then
 		local r = ZooService.handle(player, { action = "collect" })
 		if r and r.ok and (r.gained or 0) > 0 then
@@ -433,6 +456,10 @@ end
 function Progress.claim(player, id)
 	local st, data = states[player], DataService.data(player)
 	if not st or not data or throttled(st) then
+		return
+	end
+	if creditsPaused(player) then
+		Progress.push(player)
 		return
 	end
 	local ok, result = MissionBoard.claim(st.Board, id, clock(), data.MuleUntil or 0, rankOf(data))
@@ -623,6 +650,9 @@ function Progress.checkLevels(player)
 	local data = DataService.data(player)
 	if not data or not states[player] then
 		return {}
+	end
+	if not DataService.canCredit(player) then
+		return {} -- gel : niveaux verses a la reprise du verrou (Progress.onLockRecovered)
 	end
 	local granted = LevelRewards.process(data, Progress.levelContext(data, false))
 	if #granted > 0 then

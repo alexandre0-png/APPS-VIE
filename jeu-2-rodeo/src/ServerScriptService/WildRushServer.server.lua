@@ -2398,31 +2398,46 @@ do
 		return game:GetService("MarketplaceService")
 	end)
 	if okMarket and MarketplaceService then
+		local receiptDeps = {
+			-- verrou de session non confirme : recu mis en attente (NotProcessedYet), rejoue a la reprise du verrou
+			canCredit = function(userId)
+				local p = Players:GetPlayerByUserId(userId)
+				return p ~= nil and DataService.canCredit(p)
+			end,
+			dataOf = function(userId)
+				local p = Players:GetPlayerByUserId(userId)
+				return p and DataService.data(p) or nil
+			end,
+			grantZoo = function(userId, key, purchaseId)
+				local p = Players:GetPlayerByUserId(userId)
+				return p ~= nil and ZooService.grantPurchase(p, key, purchaseId) == true
+			end,
+			save = function(userId)
+				local p = Players:GetPlayerByUserId(userId)
+				if not p then
+					return false
+				end
+				-- un autosave en cours refuserait cette ecriture et l'achat serait rejoue plus tard : on attend sa fin
+				local profile = DataService.get(p)
+				local deadline = os.clock() + 10
+				while profile and profile.Saving and os.clock() < deadline do
+					task.wait(0.1)
+				end
+				return DataService.save(p)
+			end,
+			onGranted = ZooService.onReceiptGranted,
+		}
+		DataService.setOnLockRecovered(function(player)
+			if Purchases.replayDeferred(player.UserId, receiptDeps) > 0 then
+				Progress.push(player) -- achat paye pendant le gel : livre maintenant
+			end
+			Progress.onLockRecovered(player)
+		end)
+		Players.PlayerRemoving:Connect(function(player)
+			Purchases.forgetDeferred(player.UserId) -- Roblox rejouera ces recus sur le prochain serveur du joueur
+		end)
 		MarketplaceService.ProcessReceipt = function(receipt)
-			local decision = Purchases.process(receipt, {
-				dataOf = function(userId)
-					local p = Players:GetPlayerByUserId(userId)
-					return p and DataService.data(p) or nil
-				end,
-				grantZoo = function(userId, key, purchaseId)
-					local p = Players:GetPlayerByUserId(userId)
-					return p ~= nil and ZooService.grantPurchase(p, key, purchaseId) == true
-				end,
-				save = function(userId)
-					local p = Players:GetPlayerByUserId(userId)
-					if not p then
-						return false
-					end
-					-- un autosave en cours refuserait cette ecriture et l'achat serait rejoue plus tard : on attend sa fin
-					local profile = DataService.get(p)
-					local deadline = os.clock() + 10
-					while profile and profile.Saving and os.clock() < deadline do
-						task.wait(0.1)
-					end
-					return DataService.save(p)
-				end,
-				onGranted = ZooService.onReceiptGranted,
-			})
+			local decision = Purchases.process(receipt, receiptDeps)
 			if decision == "PurchaseGranted" then
 				local buyer = Players:GetPlayerByUserId(receipt.PlayerId)
 				if buyer then
