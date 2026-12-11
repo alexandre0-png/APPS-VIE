@@ -3163,6 +3163,39 @@ pcall(function()
 end)
 end
 
+-- Un seul panneau à la fois (LabelFocus) : toutes les 0,25 s, l'étiquette la plus proche reste en grand (icône, détail) ; les autres
+-- sont estompées sans icône à moins de 60 studs, masquées au-delà. Pas de réécriture du texte : le serveur le met à jour.
+task.spawn(function()
+	local LF = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LabelFocus"))
+	local CS = game:GetService("CollectionService")
+	while true do
+		task.wait(LF.PERIOD)
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if root then
+			local items = {}
+			for _, g in ipairs(CS:GetTagged("FocusLabel")) do
+				local a = g:IsA("BillboardGui") and g.Adornee or nil
+				local d = a and a:IsA("BasePart") and (a.Position - root.Position).Magnitude or nil
+				items[#items + 1] = { id = g, dist = d }
+			end
+			local modes = LF.modes(items)
+			for _, it in ipairs(items) do
+				local g, mode = it.id, modes[it.id]
+				g.Enabled = mode ~= "hidden"
+				local icon = g:FindFirstChild("Icon")
+				if icon then
+					icon.Visible = mode == "full"
+				end
+				local txt = g:FindFirstChild("Text")
+				if txt then
+					txt.TextTransparency = mode == "reduced" and 0.35 or 0
+				end
+			end
+		end
+	end
+end)
+
 -- Arène des pets (PvE) : bouton ⚔️ (écran d'équipe, tour des Dresseurs, combat tour par tour résolu par le serveur).
 pcall(function()
 	local BattleMod = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Battle"))

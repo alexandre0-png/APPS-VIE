@@ -96,4 +96,12 @@ return function(env)
 	end }
 	check("urlOf : clé connue et publiée -> son URL", IconKeys.urlOf(folder, icons, "PetChat_v2") == "rbxassetid://1")
 	check("urlOf : clé connue non publiée, clé inconnue, dossier absent -> nil (rien à l'écran)", IconKeys.urlOf(folder, icons, "oeuf_r1") == nil and IconKeys.urlOf(folder, icons, "pet_inconnu") == nil and IconKeys.urlOf(nil, icons, "PetChat_v2") == nil)
+	suite("Étiquettes : un seul panneau à la fois (LabelFocus)")
+	local LF = load("roblox/src/ReplicatedStorage/LabelFocus.lua", "LabelFocus")
+	local m = LF.modes({ { id = "a", dist = 10 }, { id = "b", dist = 20 }, { id = "c", dist = 40 }, { id = "d", dist = 80 }, { id = "e", dist = 0 / 0 } })
+	check("LabelFocus : la plus proche (10 studs) est en grand, les autres à moins de 60 studs en nom seul, au-delà ou invalide masquées", m.a == "full" and m.b == "reduced" and m.c == "reduced" and m.d == "hidden" and m.e == "hidden")
+	local m2 = LF.modes({ { id = "a", dist = 40 }, { id = "b", dist = 30 } })
+	check("LabelFocus : aucune étiquette à moins de 25 studs -> aucune en grand, toutes en nom seul", m2.a == "reduced" and m2.b == "reduced")
+	check("LabelFocus : liste vide -> table vide", next(LF.modes({})) == nil and next(LF.modes(nil)) == nil)
+	check("LabelFocus : première ligne du texte (nom seul)", LF.firstLine("Chat · Rare\n+2/s") == "Chat · Rare" and LF.firstLine(nil) == "")
 end

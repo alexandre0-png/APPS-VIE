@@ -85,6 +85,9 @@ local function sign(adornee, text, color, offsetY, width, opts)
 	t.Text = text
 	t.Parent = g
 	g.Parent = adornee
+	pcall(function()
+		CollectionService:AddTag(g, "FocusLabel") -- « un seul panneau à la fois » : le client lit ces étiquettes (LabelFocus)
+	end)
 	return t
 end
 Builder.sign = sign
