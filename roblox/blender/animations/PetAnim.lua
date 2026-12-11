@@ -1,20 +1,28 @@
 --!strict
 -- PetAnim : animation procedurale des pets Blender v2 par NOM DE PIECE (aucune animation a uploader, aucun rig).
 -- Usage : local a = PetAnim.new(model); a:Play("Idle"); a:SetSpeed(1); ... a:Destroy()
--- Etats : Idle (respiration, tete, queue, oreilles), Walk (pattes en diagonale, balancement), Happy (saut + queue), Sleep, Hatch (sortie d'oeuf : squash & stretch).
+-- Etats : Idle (respiration, tete, queue, oreilles), Walk (pattes en diagonale, balancement), Happy (saut + queue), Sleep, Hatch (sortie d'oeuf : squash & stretch),
+--   + combat : Attack1 (melee), Attack2 (special), Hurt (degat subi), Faint (K.O., pose tenue jusqu'au prochain Play). Attack1/Attack2/Hurt durent 0,4 a 1,2 s puis
+--   repassent seuls a Idle (pose de repos garantie) ; callback optionnel a:OnFinished = function(etat). Courbes pures : PetAnimCurves ; espece -> famille : PetAnimMap.
+-- Usage combat : local a = PetAnim.new(model, "pet_chat"); a:Play("Attack1") ; a:Play("Attack2", "howl") (variante optionnelle) ; a:Play("Hurt") ; a:Play("Faint") ; a:Play("Idle") (reveil).
 -- Hypothese : modele = MeshParts soudes (WeldConstraint) a model.PrimaryPart ; devant = -Z. Le module remplace les welds des pieces animees par des Motor6D.
 -- Pieces reconnues (prefixe du nom) : Corps, Tete, Queue*, Aile*, Ala*, Oreilles, Patte*, Pata*, Pierna*, Brazo*, Tentaculo*, Seg1..Seg9, Cola, Cuello.
 local RunService = game:GetService("RunService")
+local Curves = require(script.Parent:WaitForChild("PetAnimCurves"))
+local Map = require(script.Parent:WaitForChild("PetAnimMap"))
 local PetAnim = {}
 PetAnim.__index = PetAnim
+local COMBAT = { Attack1 = true, Attack2 = true, Hurt = true, Faint = true }
 
 local function prefix(name: string): string return (string.match(name, "^[^_%.]+") or name) end
 local ROLE = { Tete = "head", Cabeza = "head", Cabeza2 = "head", Queue = "tail", Cola = "tail", Aile = "wing", Ala = "wing", AileOs = "wing", Oreilles = "ear", Oreja = "ear",
 	Patte = "leg", Pata = "leg", Pierna = "leg", Muslo = "leg", Brazo = "arm", Manga = "arm", Tentaculo = "tentacle", Cuello = "neck", Corps = "body", Cuerpo = "body", Torso = "body" }
 
-function PetAnim.new(model: Model)
+function PetAnim.new(model: Model, species: string?)
 	local self = setmetatable({}, PetAnim)
 	self.model = model; self.root = model.PrimaryPart :: BasePart; self.state = "Idle"; self.t = 0; self.speed = 1; self.parts = {}
+	local entry = Map.lookup(species or (model:GetAttribute("Species") :: string?) or model.Name) or Map.FALLBACK
+	self.family = entry.family; self.variants = { Attack1 = entry.a1, Attack2 = entry.a2 }; self.variant = nil; self.OnFinished = nil
 	local side = 0
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") and p ~= self.root then
@@ -24,23 +32,47 @@ function PetAnim.new(model: Model)
 				local m = Instance.new("Motor6D"); m.Part0 = self.root; m.Part1 = p; m.C0 = self.root.CFrame:ToObjectSpace(p.CFrame); m.C1 = CFrame.new(); m.Parent = p
 				local rel = self.root.CFrame:ToObjectSpace(p.CFrame).Position
 				side += 1
-				table.insert(self.parts, { m = m, role = role, x = rel.X, z = rel.Z, phase = (rel.X >= 0 and 0 or math.pi) + (rel.Z >= 0 and 0 or math.pi) + side * .13, idx = tonumber(string.match(name, "%d+$")) or 0 })
+				table.insert(self.parts, { m = m, c0 = m.C0, inv = m.C0:Inverse(), role = role, x = rel.X, z = rel.Z, phase = (rel.X >= 0 and 0 or math.pi) + (rel.Z >= 0 and 0 or math.pi) + side * .13, idx = tonumber(string.match(name, "%d+$")) or 0 })
 			end
 		end
 	end
 	self.conn = RunService.Heartbeat:Connect(function(dt) self:_step(dt) end)
 	return self
 end
-function PetAnim:Play(state: string) self.state = state; self.t = 0 end
+-- Joue un etat. variant (Attack1/Attack2 seulement) : nom de variante de PetAnimCurves.VARIANTS ; nil = celle de l'espece. Renvoie false si refuse (K.O. : seul Idle/Sleep/Hatch/... reveille).
+function PetAnim:Play(state: string, variant: string?): boolean
+	if self.state == "Faint" and COMBAT[state] then return false end
+	self.state = state; self.t = 0
+	self.variant = nil
+	if state == "Attack1" or state == "Attack2" then self.variant = variant or self.variants[state] end
+	return true
+end
+-- Duree (s, a vitesse 1) de l'etat de combat courant ou donne ; nil pour les etats en boucle.
+function PetAnim:GetDuration(state: string?, variant: string?): number?
+	local st = state or self.state
+	return Curves.duration(self.family, st, variant or self.variants[st])
+end
+function PetAnim:IsBusy(): boolean return self.state == "Attack1" or self.state == "Attack2" or self.state == "Hurt" end
+-- Remet toutes les pieces a la pose de repos (Transform = identite) et l'etat a Idle.
+function PetAnim:Reset() self.state = "Idle"; self.t = 0; self.variant = nil; for _, d in self.parts do d.m.Transform = CFrame.identity end end
 function PetAnim:SetSpeed(s: number) self.speed = s end
-function PetAnim:Destroy() self.conn:Disconnect(); for _, d in self.parts do d.m:Destroy() end end
+function PetAnim:Destroy() self.conn:Disconnect(); self.OnFinished = nil; for _, d in self.parts do d.m.Transform = CFrame.identity; d.m:Destroy() end end
 
 function PetAnim:_step(dt: number)
 	self.t += dt * self.speed; local t, st = self.t, self.state
-	local bob, rootRot = 0, CFrame.identity
+	local fam, variant = self.family, self.variant
+	-- Combat : mouvement du modele entier autour du PrimaryPart (G) + pose locale par piece (L) ; Transform = C0^-1 * G * C0 * L. Zeros garantis apres la duree (one-shot).
+	local combat, G = COMBAT[st], CFrame.identity
+	if combat then
+		local gx, gy, gz, grx, gry, grz = Curves.root(fam, st, variant, t)
+		G = CFrame.new(gx, gy, gz) * CFrame.Angles(grx, gry, grz)
+	end
 	for _, d in self.parts do
 		local cf = CFrame.identity
-		if st == "Idle" then
+		if combat then
+			local px, py, pz, rx, ry, rz = Curves.part(fam, st, variant, d.role, t, d.x, d.z, d.phase, d.idx)
+			cf = d.inv * G * d.c0 * CFrame.new(px, py, pz) * CFrame.Angles(rx, ry, rz)
+		elseif st == "Idle" then
 			if d.role == "body" then cf = CFrame.new(0, math.sin(t * 1.6) * .015, 0)
 			elseif d.role == "head" or d.role == "neck" then cf = CFrame.Angles(math.sin(t * .9) * .05, math.sin(t * .6) * .12, 0)
 			elseif d.role == "tail" or d.role == "seg" then cf = CFrame.Angles(0, math.sin(t * 2 + d.idx * .5) * .25, 0)
@@ -71,6 +103,15 @@ function PetAnim:_step(dt: number)
 			if d.role == "head" or d.role == "neck" then cf = CFrame.Angles(-(1 - k) * .6, 0, 0) end
 		end
 		d.m.Transform = cf
+	end
+	-- fin d'un one-shot : retour a Idle (le dernier Transform ecrit ci-dessus est deja l'identite) ; Faint reste tenu
+	if combat and not Curves.holds(st) then
+		local D = Curves.duration(fam, st, variant)
+		if not D or t >= D then
+			self.state = "Idle"; self.t = 0; self.variant = nil
+			local cb = self.OnFinished
+			if cb then task.spawn(cb, st) end
+		end
 	end
 end
 return PetAnim
