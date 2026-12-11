@@ -34,10 +34,10 @@ SellersData.BILLBOARD = { maxDistance = 60, width = 280, height = 132, offsetY =
 -- `lines` = 2 exemples courts (sans prix, sans urgence). Les prix affichés sont calculés sur les achats réellement disponibles (id > 0).
 SellersData.VENDORS = {
 	{ id = "eggs", tab = "eggs", key = "vendor_eggs", asset = 138633300069014, emoji = "🥚", title = "Œufs", color = { 255, 214, 120 },
-		lines = { "Œufs de rareté fixe", "Espèce tirée au sort, probabilités affichées" },
+		lines = { "Œufs garantis : tu choisis la créature", "Contenu exact, affiché avant l'achat" },
 		keys = { "EggR2", "EggR3", "EggR4", "EggR5", "ExclusiveEgg", "EggR7", "EggSecret", "EggExclusive", "EggDivine" } },
-	{ id = "luck", tab = "luck", key = "vendor_luck", asset = 137414127061497, emoji = "🍀", title = "Chance & boosts", color = { 120, 220, 120 },
-		lines = { "Potions, tapis doré, passes de chance", "Aucun pet n'est garanti" },
+	{ id = "luck", tab = "luck", key = "vendor_luck", asset = 137414127061497, emoji = "👟", title = "Confort & boosts", color = { 120, 220, 120 },
+		lines = { "Potions de pièces, tapis doré, passes de confort", "Contenu exact, affiché avant l'achat" },
 		keys = { "LuckPotionMini", "LuckPotion", "GoldenBelt", "ServerLuck", "DoubleLuck", "Lucky", "Fast", "Speed", "PrivateBelt", "Lucky2" } },
 	{ id = "coins", tab = "coins", key = "vendor_coins", asset = 82919202214027, emoji = "🪙", title = "Pièces", color = { 255, 200, 60 },
 		lines = { "Sacs de pièces", "Revenus x2 pour toujours" },

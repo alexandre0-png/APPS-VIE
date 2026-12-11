@@ -937,7 +937,7 @@ return function(env)
 				and ShopA.canBuy({ season = { cur = 1 }, cap = 10, slots = {}, eggBag = {} }, full, "EggSecret", false) == true)
 		local txH = ShopA.eggContentText(full, "EggExclusive", nil, openAt(T_HALLO))
 		local txX = ShopA.eggContentText(full, "EggExclusive", nil, openAt(T_XMAS))
-		check("Fiche de l'œuf Exclusif : « 1 espèce possible » à Halloween, « 2 espèces possibles » à Noël (saison 1)", txH:find("1 espèce possible", 1, true) ~= nil and txX:find("2 espèces possibles", 1, true) ~= nil)
+		check("Fiche de l'œuf Exclusif : « 1 créature disponible » à Halloween, « 2 créatures disponibles » à Noël (saison 1)", txH:find("1 créature disponible", 1, true) ~= nil and txX:find("2 créatures disponibles", 1, true) ~= nil)
 		local evS = { k = "spring.2026", d = 0, q = 0, v = 0, l = 0, p = 300, x = 0 }
 		local okS, whyS = Rewards.plumeBuyExclusive(full, evS, true, nil, openAt(T_SPRING))
 		local evH = { k = "halloween.2026", d = 0, q = 0, v = 0, l = 0, p = 300, x = 0 }

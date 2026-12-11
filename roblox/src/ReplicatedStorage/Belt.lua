@@ -127,7 +127,7 @@ function Belt.step(Config, st, now)
 	st.eggs = keep
 	local golden = Belt.goldenLeft(st, now) > 0
 	local interval = golden and C.golden.interval or C.interval
-	local weights = Config.foldWeights(golden and C.weights.golden or C.weights.normal) -- lot 9 : raretés sans espèce reportées vers le bas
+	local weights = Config.foldWeights(C.weights.normal) -- lot 9 : raretés sans espèce reportées vers le bas ; lot 18 : le tapis doré (payant) ne change plus les raretés, seulement la cadence
 	if now - st.nextSpawn > 60 then
 		st.nextSpawn = now -- serveur en pause : pas de rattrapage massif (vague 1, A2-A2 : garde AVANT la boucle, sinon jamais vraie)
 	end
@@ -174,7 +174,7 @@ end
 -- Tapis privé (pass PrivateBelt) : état { acc, pending = { raretés } }. Un œuf gratuit toutes les `interval` secondes d'ACTIVITÉ (`active` : le joueur a agi ou bougé dans
 -- Config.IDLE.seconds), `pending` œufs en attente au plus (plein : le compteur est suspendu), table STANDARD (Config.BELT.weights.normal), AUCUNE production hors ligne
 -- (ce module n'est appelé que pour un joueur présent). `r` dans [0, 1) tire la rareté. Retourne la rareté créée, ou nil.
-function Belt.privateStep(Config, st, dt, active, r)
+function Belt.privateStep(Config, st, dt, active, r, fixedTier)
 	local P = Config.BELT.private
 	if not active or type(dt) ~= "number" or dt ~= dt or dt <= 0 or #st.pending >= P.pending then
 		return nil
@@ -184,7 +184,7 @@ function Belt.privateStep(Config, st, dt, active, r)
 		return nil
 	end
 	st.acc = 0
-	local tier = Belt.pick(Config.foldWeights(Config.BELT.weights.normal), r)
+	local tier = (type(fixedTier) == "number" and Config.TIERS[fixedTier] ~= nil) and fixedTier or Belt.pick(Config.foldWeights(Config.BELT.weights.normal), r) -- lot 18 : rareté FIXE du passe payant
 	st.pending[#st.pending + 1] = tier
 	return tier
 end

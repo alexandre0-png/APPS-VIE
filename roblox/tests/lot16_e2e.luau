@@ -94,8 +94,9 @@ return function(env)
 
 	---------------------------------------------------------------- 2. Contrôle AVANT l'invite d'achat
 	T.n0 = #RT.prompts + 1
-	act(T.p1, "shopBuy", "EggR3")
-	check("Achat d'un œuf (place libre, PolicyService autorisé) : le SERVEUR lance l'invite du bon produit", prompted(T.p1, cfg.PRODUCTS.EggR3.id, T.n0))
+	act(T.p1, "eggSelect", { mode = "A", key = "EggR3", speciesIdx = cfg.speciesPool(3)[1] }) -- lot 18 : œuf garanti = créature choisie AVANT l'invite
+	RT.step(1)
+	check("Achat d'un œuf garanti (place libre, créature choisie) : le SERVEUR lance l'invite du bon produit", prompted(T.p1, cfg.PRODUCTS.EggR3.id, T.n0))
 	act(T.p1, "shopBuy", "StarterPack")
 	act(T.p1, "shopBuy", "Inconnu")
 	act(T.p1, "shopBuy", 42)
@@ -195,17 +196,17 @@ return function(env)
 	act(T.p2, "shopBuy", "EggR3")
 	act(T.p2, "shopBuy", "DoubleLuck")
 	act(T.p2, "shopBuy", "CoinPack")
-	check("PolicyService restreint : œuf et Double chance (hasard) refusés AVANT paiement ; sac de pièces proposé", s2 ~= nil and not prompted(T.p2, cfg.PRODUCTS.EggR3.id, T.n3) and not prompted(T.p2, cfg.PRODUCTS.DoubleLuck.id, T.n3) and prompted(T.p2, cfg.PRODUCTS.CoinPack.id, T.n3))
+	check("PolicyService restreint (lot 18 : plus aucun hasard vendu) : Double pièces et sac de pièces proposés, œuf sans choix sans invite", s2 ~= nil and not prompted(T.p2, cfg.PRODUCTS.EggR3.id, T.n3) and prompted(T.p2, cfg.PRODUCTS.DoubleLuck.id, T.n3) and prompted(T.p2, cfg.PRODUCTS.CoinPack.id, T.n3))
 	T.e2 = eggs(s2.data)
 	T.rr = receipt(T.p2, "R16-B1", "EggR3")
-	check("PolicyService restreint : un reçu d'œuf (hasard) est refusé côté serveur (NotProcessedYet), rien n'est livré", T.rr == PS.later and eggs(s2.data) == T.e2 and s2.data.receipts["R16-B1"] == nil)
+	check("PolicyService restreint : un reçu d'œuf GARANTI est livré (lot 18 : contenu exact, aucun hasard)", T.rr == PS.granted and eggs(s2.data) == T.e2 + 1 and s2.data.receipts["R16-B1"] ~= nil)
 	RT.policy = nil
 	RT.policyFail = "panne"
 	T.p3 = RT.addPlayer("L16C", 16003, { from = "hub", partyId = "L16A", size = 2, late = false })
 	RT.step(10)
 	T.n4 = #RT.prompts + 1
 	act(T.p3, "shopBuy", "EggR3")
-	check("PolicyService en échec : repli prudent, l'œuf (hasard) n'est pas proposé", hooks.session(T.p3) ~= nil and hooks.session(T.p3).restricted == true and not prompted(T.p3, cfg.PRODUCTS.EggR3.id, T.n4))
+	check("PolicyService en échec : aucune invite d'œuf sans créature choisie (lot 18)", hooks.session(T.p3) ~= nil and hooks.session(T.p3).restricted == true and not prompted(T.p3, cfg.PRODUCTS.EggR3.id, T.n4))
 	RT.policyFail = nil
 
 	---------------------------------------------------------------- 6. Vendeur PNJ -> bon onglet

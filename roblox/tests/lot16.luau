@@ -68,8 +68,9 @@ return function(env)
 		end
 	end
 	check("Ids des achats du lot 16 branchés exactement (" .. table.concat(T.idBad, ",") .. ")", #T.idBad == 0 and Config.PASSES.EggBagPlus.id == 2099454839 and Config.PASSES.Collector.id == 2099556764 and Config.PASSES.Lucky2.id == 2102045961)
-	check("Œufs Secret / Exclusif / Divin VENDUS : rareté fixe 8 / 9 / 10, 1 499 / 3 499 / 6 999 R$, random = true", Config.PRODUCTS.EggSecret.eggTier == 8 and Config.PRODUCTS.EggExclusive.eggTier == 9 and Config.PRODUCTS.EggDivine.eggTier == 10
-		and Config.PRODUCTS.EggSecret.robux == 1499 and Config.PRODUCTS.EggExclusive.robux == 3499 and Config.PRODUCTS.EggDivine.robux == 6999 and Config.PRODUCTS.EggSecret.random and Config.PRODUCTS.EggExclusive.random and Config.PRODUCTS.EggDivine.random)
+	check("Œufs Secret / Exclusif / Divin VENDUS : rareté 8 / 9 / 10, 1 499 / 3 499 / 6 999 R$, créature GARANTIE (lot 18 : guaranteed, random absent)", Config.PRODUCTS.EggSecret.eggTier == 8 and Config.PRODUCTS.EggExclusive.eggTier == 9 and Config.PRODUCTS.EggDivine.eggTier == 10
+		and Config.PRODUCTS.EggSecret.robux == 1499 and Config.PRODUCTS.EggExclusive.robux == 3499 and Config.PRODUCTS.EggDivine.robux == 6999 and not Config.PRODUCTS.EggSecret.random and not Config.PRODUCTS.EggExclusive.random and not Config.PRODUCTS.EggDivine.random
+		and Config.PRODUCTS.EggSecret.guaranteed and Config.PRODUCTS.EggExclusive.guaranteed and Config.PRODUCTS.EggDivine.guaranteed)
 	T.catOk = #Config.SHOP_CATEGORIES == 8
 	for i, c in ipairs(Shop.CATEGORIES) do
 		local k = Config.SHOP_CATEGORIES[i]
@@ -111,7 +112,7 @@ return function(env)
 		T.vend = T.vend and type(Config.Assets.models.hub[k]) == "number" and Config.Assets.models.hub[k] > 0
 	end
 	check("Modèles des 8 vendeurs (lot 30) dans Config.Assets.models.hub", T.vend and Config.Assets.models.hub.vendor_eggs == 138633300069014 and Config.Assets.models.hub.vendor_cosmetics == 82243751363820)
-	check("Œuf Exclusif : fiche honnête (aucune « espèce de l'événement » tant que le lot 11 n'existe pas)", not has(Info.EggExclusive.detail .. Info.EggExclusive.def, "événement") and has(Info.EggExclusive.detail, "tirée au sort"))
+	check("Œuf Exclusif : fiche honnête (lot 18 : créature choisie parmi celles de la fenêtre ouverte, aucun tirage)", has(Info.EggExclusive.detail, "fenêtre") and not has(Info.EggExclusive.detail .. Info.EggExclusive.def, "tirée au sort"))
 
 	---------------------------------------------------------------- 2. PolicyService, raretés, mise à niveau
 	suite("Lot 16 : PolicyService pour tout achat à hasard, raretés publiées, règle de mise à niveau")

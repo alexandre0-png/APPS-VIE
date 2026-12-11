@@ -17,6 +17,7 @@ local PetXp = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"
 local SeasonMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Season")).new(Config, require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SeasonData"))) -- lot 16 : migration du passe de combat
 local OnbMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Onboarding")).new(Config.ONBOARDING) -- lot 17 : onboarding (champ onb)
 local Ranked = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Ranked")) -- lot 14 : assainissement de battle.live
+local EggChoice = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("EggChoice")) -- lot 18 : sélections d'œufs garantis (eggSel)
 local Evolution = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Evolution")) -- idée 2 : forme des pets (slot.f) et compteur evo
 local Diag = require(script.Parent:WaitForChild("Diag"))
 local ShowcaseMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Showcase")).new(Config) -- idée 3 : assainissement du champ showcase
@@ -218,6 +219,8 @@ function Data.default()
 		xp2Until = 0, -- lot 15 : fin (os.time) de l'effet XP x2 de la série (jour 5) ; l'XP des pets arrive au lot 12
 		seasonXp = 0, -- lot 15 : ancienne XP de saison (versée dans season.xp par la migration v13, puis 0)
 		season = nil, -- lot 16 : passe de combat (posé par SeasonMod.migrate dans Data.default / merge)
+		fixSp = {}, -- lot 18 : { ["rareté"] = { indice d'espèce, ... } } créatures GARANTIES des œufs achetés rangés dans le sac ou le coffre (comptés aussi dans fixEgg), sans changement de version
+		eggSel = {}, -- lot 18 : { [clé de palier] = { sp, m, at } } créature choisie AVANT l'invite d'achat d'un œuf garanti (livrée par ProcessReceipt), sans changement de version
 		fixEgg = {}, -- vague 1 : { ["rareté"] = n } œufs achetés à rareté FIXE rangés dans le sac ou le coffre (aucune amélioration à l'éclosion), sans changement de version
 		overflow = {}, -- lot 16 : coffre de débordement { ["rareté"] = nombre } (œufs payés arrivés quand base ET sac étaient pleins)
 		once = {}, -- lot 16 : achats uniques déjà faits { Clé = true }
@@ -533,6 +536,23 @@ local function merge(saved)
 			end
 		end
 	end
+	-- lot 18 : créatures garanties hors base (sac + coffre), au plus fixEgg[rareté] par rareté, espèce de la bonne rareté ; sélections en attente (7 jours). Idempotent.
+	if type(saved.fixSp) == "table" then
+		for t = 1, #Config.TIERS do
+			local k = tostring(t)
+			local list = saved.fixSp[k]
+			if type(list) == "table" then
+				local out = {}
+				for _, sp in ipairs(list) do
+					if #out < (d.fixEgg[k] or 0) and type(sp) == "number" and sp == sp and sp % 1 == 0 and Config.PETS[sp] and Config.PETS[sp].tier == t then
+						out[#out + 1] = sp
+					end
+				end
+				d.fixSp[k] = #out > 0 and out or nil
+			end
+		end
+	end
+	d.eggSel = EggChoice.sanitize(Config, saved.eggSel, os.time())
 	if type(saved.once) == "table" then
 		for k, def in pairs(Config.PRODUCTS) do
 			if def.once == true and saved.once[k] == true then
@@ -648,7 +668,9 @@ local function merge(saved)
 				-- vitrine (décision utilisateur 2026-11-28) : og = origine figée d'un œuf ("g" gagné, "c" pièces, "r" payé). Absente ou invalide = inconnue (exclue) ;
 				-- retirée d'un pet. Idempotent, sans changement de version (un ancien slot reste « inconnu », jamais promu).
 				sl.og = (sl.k == "e" and (sl.og == "g" or sl.og == "c" or sl.og == "r")) and sl.og or nil
-				sl.fx = (sl.k == "e" and sl.fx == true) or nil -- vague 1 : œuf acheté à rareté fixe (aucune amélioration) ; retiré d'un pet
+				-- vague 1 : fx = true, œuf acheté à rareté fixe (aucune amélioration) ; lot 18 : fx = indice d'espèce GARANTIE (de la rareté de l'œuf) ; retiré d'un pet
+				local gsp = sl.k == "e" and type(sl.fx) == "number" and sl.fx == sl.fx and sl.fx % 1 == 0 and Config.PETS[sl.fx] and Config.PETS[sl.fx].tier == sl.t and sl.fx or nil
+				sl.fx = gsp or (sl.k == "e" and sl.fx == true) or nil
 				sl.rvAt = (type(sl.rvAt) == "number" and sl.rvAt == sl.rvAt) and math.min(4e9, math.max(0, sl.rvAt)) or nil
 				d.slots[i] = sl
 			else

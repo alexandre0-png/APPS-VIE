@@ -22,16 +22,16 @@ OffersData.BUSY = { "flying", "cinematic", "inCombat", "carrying", "chased", "ha
 -- `calm` = n'apparaît que dans un moment calme (ctx.calm), jamais en pleine action. `random` est lu dans la définition du Config (PolicyService).
 OffersData.LIST = {
 	{ id = "baseFull", key = "ExtraSlots", kind = "pass", when = "baseFull", title = "+4 emplacements", text = "Ta base est pleine. Ajoute 4 emplacements d'œufs, pour toujours." },
-	{ id = "firstLegend", key = "DoubleLuck", kind = "product", when = "firstLegend", title = "Double chance", text = "30 min de points de chance doublés (70 points au maximum). Rien n'est garanti." },
+	{ id = "firstLegend", key = "DoubleLuck", kind = "product", when = "firstLegend", title = "Double pièces", text = "Tes revenus de pièces x2 pendant 30 min. Contenu exact, rien d'autre." },
 	{ id = "streak", key = "StreakRestore", kind = "product", when = "streakAtRisk", title = "Sauvetage de série", text = "Rétablis ta série de connexion. Il existe un moyen gratuit : les 3 quêtes du jour." },
 	{ id = "quota", key = "ArenaTickets", kind = "product", when = "towerQuotaExhausted", title = "Ticket d'arène", text = "5 combats de tour de plus aujourd'hui. Aucune force n'est vendue." },
-	{ id = "starter", key = "StarterPack", kind = "product", when = "starterDays", calm = true, title = "Pack de départ", text = "Une seule fois : 20 000 pièces, 3 œufs Rares et une potion de chance." },
+	{ id = "starter", key = "StarterPack", kind = "product", when = "starterDays", calm = true, title = "Pack de départ", text = "Une seule fois : 20 000 pièces, Chat, Chien et Renard garantis, 15 min de Double pièces." },
 }
 
 -- Offre d'œuf adaptée au palier : cherche l'achat dont eggTier == t (clé « EggR<t> » d'abord).
 OffersData.EGG = { id = "egg", when = "eggOffer", calm = true, kind = "product", title = "Un œuf pour ta base" }
 
-OffersData.EGG_TEXT = "Un œuf de rareté fixe %s, posé dans ta base. Espèce et taille tirées au sort."
+OffersData.EGG_TEXT = "Un œuf %s garanti : tu choisis la créature exacte avant de payer." -- lot 18 : plus aucun hasard payant
 
 -- Mots interdits dans les textes d'offre (fausse urgence, pression, promesse). Vérifié par les tests.
 OffersData.FORBIDDEN_WORDS = { "dernière chance", "dépêche", "vite", "limité", "limitée", "stock", "expire", "plus que", "maintenant ou jamais", "offre spéciale", "promo", "-50", "gratuit à vie", "tu vas obtenir", "garanti !" }

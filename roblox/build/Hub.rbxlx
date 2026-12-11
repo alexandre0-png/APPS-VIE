@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
 <Meta name="ExplicitAutoJoints">true</Meta>
-<Item class="Workspace" referent="RBX101"><Properties><string name="Name">Workspace</string><bool name="StreamingEnabled">false</bool></Properties></Item>
-<Item class="ReplicatedFirst" referent="RBX104"><Properties><string name="Name">ReplicatedFirst</string></Properties><Item class="LocalScript" referent="RBX102"><Properties><string name="Name">LoadingScreen</string><ProtectedString name="Source"><![CDATA[-- LocalScript : ReplicatedFirst/LoadingScreen
+<Item class="Workspace" referent="RBX103"><Properties><string name="Name">Workspace</string><bool name="StreamingEnabled">false</bool></Properties></Item>
+<Item class="ReplicatedFirst" referent="RBX106"><Properties><string name="Name">ReplicatedFirst</string></Properties><Item class="LocalScript" referent="RBX104"><Properties><string name="Name">LoadingScreen</string><ProtectedString name="Source"><![CDATA[-- LocalScript : ReplicatedFirst/LoadingScreen
 -- Écran de chargement : image d'accroche plein écran (Decal 140180423430231) sur fond bleu nuit, barre de progression lissée, « Chargement des œufs… ».
 -- Ne bloque jamais le jeu : tout est sous pcall, délai maximal (LoadingPlan.CFG.maxShow), garde-fou indépendant de la boucle. Fondu au premier personnage
 -- ET après 2 s au moins, puis Destroy et déconnexions (aucune instance ni connexion restante). Aucune donnée du joueur, aucun remote.
@@ -191,7 +191,7 @@ end
 
 -- Garde-fou indépendant de la boucle : l'écran disparaît au plus tard à maxShow + 3 s, même si Heartbeat ne tourne plus
 task.delay(CFG.maxShow + 3, close)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX103"><Properties><string name="Name">LoadingPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedFirst/LoadingPlan
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX105"><Properties><string name="Name">LoadingPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedFirst/LoadingPlan
 -- Écran de chargement : logique PURE (aucun service, aucune instance), testée hors Roblox. Le script LoadingScreen.client.lua l'appelle à chaque image.
 -- Vit dans ReplicatedFirst (et non ReplicatedStorage) : ce dossier est répliqué en premier, ReplicatedStorage peut arriver après l'écran.
 -- L'identifiant de l'image est donc répété ici ; Config.LOADING.image (ReplicatedStorage) doit rester identique (test « tests/loading.luau »).
@@ -348,7 +348,7 @@ end
 
 return LoadingPlan
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="ReplicatedStorage" referent="RBX163"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX162"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX105"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
+<Item class="ReplicatedStorage" referent="RBX167"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX166"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX107"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
 -- Toutes les données d'équilibrage du jeu. Modifie ici, rien d'autre à toucher.
 local Config = {}
 
@@ -627,16 +627,16 @@ Config.EVENT_GAP = { 120, 200 } -- délai aléatoire entre deux événements
 -- Game Passes : crée-les sur create.roblox.com puis colle les ID ici (0 = désactivé)
 Config.PASSES = {
 	Coins2x = { id = 2093291260, name = "Revenus x2", emoji = "💰", desc = "Double tous tes revenus, pour toujours." },
-	Lucky = { id = 2093447290, name = "Chance +10%", emoji = "🍀", desc = "+10 points de chance d'amélioration d'un cran à l'éclosion (5 % → 15 %).", random = true },
+	Lucky = { id = 2093447290, name = "Revenus +10 %", emoji = "📈", desc = "Tes revenus de pièces augmentent de 10 %, pour toujours. Aucun effet sur le contenu des œufs." },
 	Fast = { id = 2097173053, name = "Éclosion rapide", emoji = "⚡", desc = "Les œufs éclosent 25% plus vite." },
 	Speed = { id = 2092253306, name = "Vitesse +20 %", emoji = "👟", desc = "Cours 20 % plus vite, pour toujours." },
 	VipBase = { id = 2094209172, name = "Base VIP", emoji = "👑", desc = "Boucliers d'œufs x2 et bonus quotidien x2." },
 	ExtraSlots = { id = 2098181699, name = "+4 emplacements", emoji = "🧺", desc = "4 emplacements d'œufs en plus dans ta base, pour toujours (jusqu'à 20)." },
-	PrivateBelt = { id = 2098265697, name = "Tapis privé", emoji = "🛤️", desc = "Un petit tapis au milieu de ta base : un œuf gratuit toutes les 3 min tant que tu joues (probabilités du tapis standard, affichées).", random = true },
+	PrivateBelt = { id = 2098265697, name = "Tapis privé", emoji = "🛤️", desc = "Un petit tapis dans ta base : un œuf Peu commun toutes les 3 min tant que tu joues, avec sa créature GARANTIE du jour (affichée), 3 en attente au plus." },
 	-- Lot 16 : passes créés par la gestion (2026-11-26)
 	EggBagPlus = { id = 2099454839, name = "Sac d'œufs +10", emoji = "🎒", desc = "Ton sac d'œufs passe de 10 à 20 places, pour toujours." },
 	Collector = { id = 2099556764, name = "Collectionneur", emoji = "📒", desc = "Un pet suiveur de plus (4 au lieu de 3), des indices de silhouette dans la collection." },
-	Lucky2 = { id = 2102045961, name = "Chance +10 % II", emoji = "🌟", desc = "+10 points de chance d'amélioration en plus de Chance +10 % (bonus payants plafonnés à 30 points, 70 au total).", random = true },
+	Lucky2 = { id = 2102045961, name = "Confort+", emoji = "🌟", desc = "Pour toujours : revenus de pièces +15 % et temps d'éclosion -10 %. Aucun effet sur le contenu des œufs." },
 }
 Config.SPEED_PASS_MUL = 1.2
 Config.VIP_SHIELD_MUL = 2
@@ -942,17 +942,17 @@ end
 -- dans le Creator Hub (A_FAIRE_UTILISATEUR.md).
 Config.PRODUCTS = {
 	InstantHatch = { id = 3734229329, robux = 49, name = "Éclosion instantanée", emoji = "⚡", desc = "Fait éclore tous tes œufs tout de suite." },
-	LuckPotion = { id = 3734229337, robux = 99, name = "Potion de chance", emoji = "🧪", desc = "+25 points de chance d'amélioration pendant 15 min.", random = true },
-	StarterPack = { id = 3734229313, robux = 99, once = true, name = "Pack de départ", emoji = "🎁", desc = "Une seule fois : 20 000 pièces, 3 œufs Rares et une potion de chance." },
-	ExclusiveEgg = { id = 3734229320, robux = 249, name = "Œuf Mythique", emoji = "🥚", eggTier = 6, desc = "Un œuf Mythique (rareté fixe, aucune amélioration) rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Espèce, taille et mutation tirées au sort : probabilités affichées.", random = true },
+	LuckPotion = { id = 3734229337, robux = 99, name = "Potion de pièces", emoji = "🧪", desc = "Revenus de pièces x2 pendant 15 min. Les durées s'ajoutent." },
+	StarterPack = { id = 3734229313, robux = 99, once = true, name = "Pack de départ", emoji = "🎁", desc = "Une seule fois : 20 000 pièces, 3 œufs Rares garantis (🐱 Chat, 🐶 Chien, 🦊 Renard) et 15 min de Double pièces." },
+	ExclusiveEgg = { id = 3734229320, robux = 249, name = "Œuf Mythique", emoji = "🥚", eggTier = 6, desc = "Œuf Mythique GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu)." },
 	-- Lot 9 : œufs de rareté FIXE à très haut prix (décision de l'utilisateur). Achat refusé (NotProcessedYet, rien n'est débité) si la base est
 	-- pleine, si le compte est restreint (PolicyService) ou tant que la rareté n'a aucune espèce publiée (Config.tierLive) : l'offre reste alors masquée.
-	EggSecret = { id = 3736452048, robux = 1499, name = "Œuf Secret", emoji = "🌈", eggTier = 8, desc = "Un œuf Secret (rareté fixe, aucune amélioration) rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Espèce, taille et mutation tirées au sort : probabilités affichées avant l'achat. Aucun bonus de combat.", random = true },
-	EggExclusive = { id = 3736452061, robux = 3499, name = "Œuf Exclusif", emoji = "🖤", eggTier = 9, desc = "Un œuf Exclusif (rareté fixe, aucune amélioration) rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Espèce, taille et mutation tirées au sort : probabilités affichées avant l'achat. Aucun bonus de combat.", random = true },
-	EggDivine = { id = 3736452072, robux = 6999, name = "Œuf Divin", emoji = "😇", eggTier = 10, desc = "Un œuf Divin (rareté fixe, aucune amélioration) rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Espèce, taille et mutation tirées au sort : probabilités affichées avant l'achat. Aucun bonus de combat.", random = true },
-	Revive = { id = 3734229323, robux = 49, name = "Relance immédiate", emoji = "💫", desc = "Au Château : repars aussitôt là où tu es tombé, pv rétablis, sans compter la défaite. Le retour gratuit au début de la salle reste disponible." },
-	ServerLuck = { id = 3736121217, robux = 129, name = "Pluie de chance pour tous", emoji = "🌧️", desc = "10 min de +5 points de chance d'amélioration pour tout le serveur. Ton nom est remercié.", random = true },
-	GoldenBelt = { id = 3736121227, robux = 99, name = "Tapis doré", emoji = "🌟", desc = "10 min : le tapis du marché livre un œuf toutes les 4 s au lieu de 5, avec la table « doré » (affichée). Pour tout le serveur. Durées cumulables.", random = true },
+	EggSecret = { id = 3736452048, robux = 1499, name = "Œuf Secret", emoji = "🌈", eggTier = 8, desc = "Œuf Secret GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Aucun bonus de combat." },
+	EggExclusive = { id = 3736452061, robux = 3499, name = "Œuf Exclusif", emoji = "🖤", eggTier = 9, desc = "Œuf Exclusif GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Aucun bonus de combat." },
+	EggDivine = { id = 3736452072, robux = 6999, name = "Œuf Divin", emoji = "😇", eggTier = 10, desc = "Œuf Divin GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Aucun bonus de combat." },
+	Revive = { id = 3734229323, robux = 49, name = "Relance immédiate", emoji = "💫", desc = "Au Château : repars aussitôt là où tu es tombé, pv rétablis, sans compter la défaite. Si l'offre a expiré : une Potion de pièces (revenus x2, 15 min) à la place." },
+	ServerLuck = { id = 3736121217, robux = 129, name = "Pluie de pièces pour tous", emoji = "🌧️", desc = "10 min : revenus de pièces x1,5 pour TOUS les joueurs du serveur. Ton nom est remercié. Durées cumulables." },
+	GoldenBelt = { id = 3736121227, robux = 99, name = "Tapis doré", emoji = "🌟", desc = "10 min : le tapis du marché livre un œuf toutes les 4 s au lieu de 5, pour tout le serveur (mêmes raretés que le tapis standard). Durées cumulables." },
 	RemoteSteal = { id = 3736121232, robux = 79, name = "Corbeau chipeur", emoji = "🐦‍⬛", desc = "1 jeton de vol à distance. Le corbeau tente de rapporter un œuf en incubation d'un joueur du serveur. La victime peut le chasser ; si ça échoue, ton jeton t'est rendu." },
 	RemoteStealPack = { id = 3736121238, robux = 199, name = "3 Corbeaux chipeurs", emoji = "🐦‍⬛", desc = "3 jetons de vol à distance." },
 	-- Lot 9b : rattrapage d'UN jour manqué du calendrier (29 R$). ID 0 = à créer dans le Creator Hub (A_FAIRE_UTILISATEUR.md) : tant que l'ID vaut 0, l'achat est désactivé
@@ -961,20 +961,20 @@ Config.PRODUCTS = {
 	CoinPack = { id = 3734229339, robux = 99, name = "Sac de pièces", emoji = "👛", desc = "Offre 20 minutes de revenus (minimum 5 000 pièces)." },
 	-- Lot 16 : achats créés par la gestion (2026-11-26). Champs de catalogue (id, robux, cat, random, once, season, eggTier) posés par Config.SHOP (fin du fichier).
 	CoinPackS = { name = "Petit sac de pièces", emoji = "🪙", desc = "Les revenus de 5 minutes de jeu (au moins 1 000 pièces)." },
-	EggR2 = { name = "Œuf Peu commun", emoji = "🥚", desc = "Un œuf Peu commun (rareté fixe, aucune amélioration) dans ta base, ton sac ou le coffre de débordement. Espèce, taille et mutation tirées au sort : probabilités affichées." },
-	EggR3 = { name = "Œuf Rare", emoji = "🥚", desc = "Un œuf Rare (rareté fixe, aucune amélioration) dans ta base, ton sac ou le coffre de débordement. Espèce, taille et mutation tirées au sort : probabilités affichées." },
-	EggR4 = { name = "Œuf Épique", emoji = "🥚", desc = "Un œuf Épique (rareté fixe, aucune amélioration) dans ta base, ton sac ou le coffre de débordement. Espèce, taille et mutation tirées au sort : probabilités affichées." },
-	EggR5 = { name = "Œuf Légendaire", emoji = "🥚", desc = "Un œuf Légendaire (rareté fixe, aucune amélioration) dans ta base, ton sac ou le coffre de débordement. Espèce, taille et mutation tirées au sort : probabilités affichées." },
-	EggR7 = { name = "Œuf Ultra Rare", emoji = "🥚", desc = "Un œuf Ultra Rare (rareté fixe, aucune amélioration) dans ta base, ton sac ou le coffre de débordement. Espèce, taille et mutation tirées au sort : probabilités affichées." },
-	LuckPotionMini = { name = "Potion express", emoji = "🧪", desc = "+25 points de chance d'amélioration pendant 5 min. Les durées s'ajoutent." },
-	DoubleLuck = { name = "Double chance", emoji = "🍀", desc = "30 min : tes points de chance d'amélioration comptent double (70 points au total au plus). Les durées s'ajoutent." },
+	EggR2 = { name = "Œuf Peu commun", emoji = "🥚", desc = "Œuf Peu commun GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu)." },
+	EggR3 = { name = "Œuf Rare", emoji = "🥚", desc = "Œuf Rare GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu)." },
+	EggR4 = { name = "Œuf Épique", emoji = "🥚", desc = "Œuf Épique GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu)." },
+	EggR5 = { name = "Œuf Légendaire", emoji = "🥚", desc = "Œuf Légendaire GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu)." },
+	EggR7 = { name = "Œuf Ultra Rare", emoji = "🥚", desc = "Œuf Ultra Rare GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu)." },
+	LuckPotionMini = { name = "Potion express", emoji = "🧪", desc = "Tout de suite : le temps d'incubation restant de chacun de tes œufs est divisé par 2." },
+	DoubleLuck = { name = "Double pièces", emoji = "🪙", desc = "Revenus de pièces x2 pendant 30 min. Les durées s'ajoutent." },
 	ArenaTickets = { name = "Ticket d'arène", emoji = "🎫", desc = "5 combats de tour récompensés en plus, pour la journée UTC en cours. Aucune force n'est vendue." },
-	SeasonPremium = { name = "Passe de combat premium", emoji = "🏅", desc = "La piste premium de la saison en cours (paliers déjà atteints crédités une fois)." },
+	SeasonPremium = { name = "Passe de combat premium", emoji = "🏅", desc = "La piste premium de la saison en cours (paliers déjà atteints crédités une fois ; chaque œuf de la piste contient une créature précise, affichée sur son palier)." },
 	SeasonPremiumPlus = { name = "Passe de combat + 10 paliers", emoji = "🏅", desc = "Le passe premium de la saison et 10 paliers tout de suite." },
 	SeasonUpgradePlus = { name = "Passe de combat + (suite)", emoji = "🏅", desc = "Pour qui a déjà le premium de la saison : 10 paliers tout de suite." },
-	BundleLegend = { name = "Pack Légende", emoji = "🧰", desc = "1 œuf Ultra Rare, 3 œufs Légendaires et 60 min de Double chance." },
-	BundleRoyal = { name = "Coffre royal", emoji = "👑", desc = "2 œufs Ultra Rares, 3 œufs Mythiques et le passe de combat premium de la saison." },
-	BundleRoyalNoPass = { name = "Coffre royal sans passe", emoji = "👑", desc = "Pour qui a déjà le passe premium : 2 œufs Ultra Rares et 3 œufs Mythiques." },
+	BundleLegend = { name = "Pack Légende", emoji = "🧰", desc = "🐉 Wyrm astral (Ultra Rare), 🦁 Lion, 🐯 Tigre et 🦄 Licorne (Légendaires) garantis, et 60 min de Double pièces." },
+	BundleRoyal = { name = "Coffre royal", emoji = "👑", desc = "👽 Alien, 🦑 Calmar stellaire (Ultra Rares), 🐲 Dragon, 🦖 T-Rex, 🐙 Kraken (Mythiques) garantis et le passe de combat premium de la saison." },
+	BundleRoyalNoPass = { name = "Coffre royal sans passe", emoji = "👑", desc = "Pour qui a déjà le passe premium : 👽 Alien, 🦑 Calmar stellaire, 🐲 Dragon, 🦖 T-Rex et 🐙 Kraken garantis." },
 }
 for n = 1, 6 do
 	Config.PRODUCTS["EmoteVictory" .. n] = { name = "Pose de victoire " .. n, emoji = ({ "🎉", "✌️", "💃", "🏆", "⭐", "🔥" })[n], desc = "Une pose jouée par ton personnage après une victoire. Purement visuelle." }
@@ -2527,6 +2527,9 @@ end
 
 -- « Commun 75 % · Rare 14 % ... » pour une table de tapis (« normal » ou « golden ») : poids EFFECTIFS (raretés non publiées reportées).
 function Config.beltOddsText(kind)
+	if kind == "golden" then
+		kind = "normal" -- lot 18 : le tapis doré (payant) ne change plus les raretés, seulement la cadence : table affichée = table standard
+	end
 	local w, out = Config.foldWeights(Config.BELT.weights[kind]), {}
 	for i, t in ipairs(Config.TIERS) do
 		if w[i] > 0 then
@@ -3194,25 +3197,25 @@ do
 		return e
 	end
 	local S = Config.SHOP
-	S.EggR2 = P(3736703563, 15, "eggs", { random = true, eggTier = 2 })
-	S.EggR3 = P(3736703571, 25, "eggs", { random = true, eggTier = 3 })
-	S.EggR4 = P(3736703588, 49, "eggs", { random = true, eggTier = 4 })
-	S.EggR5 = P(3736703667, 99, "eggs", { random = true, eggTier = 5 })
-	S.ExclusiveEgg = P(3734229320, 249, "eggs", { random = true, eggTier = 6 })
-	S.EggR7 = P(3736703695, 799, "eggs", { random = true, eggTier = 7 })
-	S.EggSecret = P(3736452048, 1499, "eggs", { random = true, eggTier = 8 })
-	S.EggExclusive = P(3736452061, 3499, "eggs", { random = true, eggTier = 9 })
-	S.EggDivine = P(3736452072, 6999, "eggs", { random = true, eggTier = 10 })
-	S.LuckPotionMini = P(3736703579, 29, "luck", { random = true })
-	S.LuckPotion = P(3734229337, 99, "luck", { random = true })
-	S.GoldenBelt = P(3736121227, 99, "luck", { random = true })
-	S.ServerLuck = P(3736121217, 129, "luck", { random = true })
-	S.DoubleLuck = P(3736703673, 149, "luck", { random = true })
-	S.Lucky = G(2093447290, 149, "luck", { random = true })
+	S.EggR2 = P(3736703563, 15, "eggs", { eggTier = 2, guaranteed = true })
+	S.EggR3 = P(3736703571, 25, "eggs", { eggTier = 3, guaranteed = true })
+	S.EggR4 = P(3736703588, 49, "eggs", { eggTier = 4, guaranteed = true })
+	S.EggR5 = P(3736703667, 99, "eggs", { eggTier = 5, guaranteed = true })
+	S.ExclusiveEgg = P(3734229320, 249, "eggs", { eggTier = 6, guaranteed = true })
+	S.EggR7 = P(3736703695, 799, "eggs", { eggTier = 7, guaranteed = true })
+	S.EggSecret = P(3736452048, 1499, "eggs", { eggTier = 8, guaranteed = true })
+	S.EggExclusive = P(3736452061, 3499, "eggs", { eggTier = 9, guaranteed = true })
+	S.EggDivine = P(3736452072, 6999, "eggs", { eggTier = 10, guaranteed = true })
+	S.LuckPotionMini = P(3736703579, 29, "luck")
+	S.LuckPotion = P(3734229337, 99, "luck")
+	S.GoldenBelt = P(3736121227, 99, "luck")
+	S.ServerLuck = P(3736121217, 129, "luck")
+	S.DoubleLuck = P(3736703673, 149, "luck")
+	S.Lucky = G(2093447290, 149, "luck")
 	S.Fast = G(2097173053, 149, "luck")
 	S.Speed = G(2092253306, 149, "luck")
-	S.PrivateBelt = G(2098265697, 299, "luck", { random = true })
-	S.Lucky2 = G(2102045961, 349, "luck", { random = true })
+	S.PrivateBelt = G(2098265697, 299, "luck")
+	S.Lucky2 = G(2102045961, 349, "luck")
 	S.CoinPackS = P(3736703557, 19, "coins")
 	S.CoinPack = P(3734229339, 99, "coins")
 	S.Coins2x = G(2093291260, 199, "coins")
@@ -3230,10 +3233,10 @@ do
 	S.SeasonPremium = P(3736703683, 399, "season", { season = true })
 	S.SeasonUpgradePlus = P(3736704000, 400, "season", { season = true })
 	S.SeasonPremiumPlus = P(3736703689, 799, "season", { season = true })
-	S.StarterPack = P(3734229313, 99, "packs", { random = true, once = true })
-	S.BundleLegend = P(3736703706, 999, "packs", { random = true })
-	S.BundleRoyalNoPass = P(3736704205, 1100, "packs", { random = true })
-	S.BundleRoyal = P(3736703714, 1499, "packs", { random = true })
+	S.StarterPack = P(3734229313, 99, "packs", { once = true })
+	S.BundleLegend = P(3736703706, 999, "packs")
+	S.BundleRoyalNoPass = P(3736704205, 1100, "packs")
+	S.BundleRoyal = P(3736703714, 1499, "packs")
 	for n, id in ipairs({ 3736703619, 3736703629, 3736703634, 3736703641, 3736703649, 3736703657 }) do
 		S["EmoteVictory" .. n] = P(id, 39, "cosmetics", { once = true })
 	end
@@ -3242,21 +3245,37 @@ do
 		local bag = e.kind == "pass" and Config.PASSES or Config.PRODUCTS
 		local def = bag[key] or { name = key, emoji = "🛒", desc = "" }
 		bag[key] = def
-		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier" }) do
+		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed" }) do
 			def[f] = e[f]
 		end
 	end
 end
+-- LOT 18 : chaque achat déclare son contenu EXACT (`contents`, affiché avant l'achat) et `random = false` : plus aucun hasard payant (tests/lot18.luau).
+for _, bag in ipairs({ Config.PRODUCTS, Config.PASSES }) do
+	for _, def in pairs(bag) do
+		if type(def) == "table" then
+			def.random = false
+			if type(def.contents) ~= "string" or def.contents == "" then
+				def.contents = def.desc
+			end
+		end
+	end
+end
+-- LOT 18 « monétisation transparente » : avantages FIXES qui remplacent les chances payantes (aucune probabilité n'est vendue).
+-- coinPotionMul : Potion de pièces (LuckPotion, 15 min), Double pièces (DoubleLuck 30 min, Pack Légende 60 min), Pack de départ, repli de la Relance ;
+-- serverCoinMul : Pluie de pièces pour tous (ServerLuck, tous les joueurs du serveur) ; luckyIncomeMul / lucky2IncomeMul / lucky2Hatch : passes Lucky et Lucky2 ;
+-- expressFactor : Potion express (temps d'incubation restant x 0,5) ; privateBeltTier : rareté FIXE des œufs du tapis privé (créature du jour garantie).
+Config.TRANSPARENT = { coinPotionMul = 2, potionSeconds = 900, serverCoinMul = 1.5, luckyIncomeMul = 1.1, lucky2IncomeMul = 1.15, lucky2Hatch = 0.9, expressFactor = 0.5, privateBeltTier = 2 }
 -- Les 8 catégories de la boutique, ordre FIXE (= Shop.CATEGORIES, vérifié par les tests). L'onglet « season » est le passe de combat (Season.lua).
 Config.SHOP_CATEGORIES = {
-	{ key = "eggs", title = "Œufs", icon = "egg_r3" },
-	{ key = "luck", title = "Chance & boosts", icon = "r_potion_chance" },
+	{ key = "eggs", title = "Créatures garanties", icon = "egg_r3" }, -- lot 18 : œufs au contenu choisi avant paiement
+	{ key = "luck", title = "Confort & boosts", icon = "r_boost_vitesse" }, -- lot 18 : plus aucune chance vendue
 	{ key = "coins", title = "Pièces", icon = "r_coins_m" },
-	{ key = "base", title = "Base & confort", icon = "ui_bouclier" },
+	{ key = "base", title = "Base & personnalisation", icon = "ui_bouclier" },
 	{ key = "combat", title = "Combat & vol", icon = "ui_epee" },
 	{ key = "season", title = "Passe de combat", icon = "ui_trophee" },
 	{ key = "packs", title = "Packs", icon = "r_coffre" },
-	{ key = "cosmetics", title = "Cosmétiques", icon = "r_cosmetique_traine" },
+	{ key = "cosmetics", title = "Apparences", icon = "r_cosmetique_traine" },
 }
 -- Effets du lot 16 appliqués par le serveur (le moteur reste maître des minuteurs). Double chance : x2 puis 70 points au plus (Shop.DOUBLE_LUCK_CAP).
 Config.LOT16 = {
@@ -3292,7 +3311,7 @@ for key, id in pairs({ vendor_eggs = 138633300069014, vendor_luck = 137414127061
 end
 
 return Config
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX106"><Properties><string name="Name">Easing</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Easing
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX108"><Properties><string name="Name">Easing</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Easing
 -- Fonctions d'animation PURES (aucun service Roblox, aucun Instance) : courbes, squash & stretch, rebonds, clignements, regards,
 -- paramètres de confettis et garde-fou d'exécution. Testées hors de Roblox (tests/run.luau). Le client (Animations.client.lua)
 -- ne fait qu'appliquer ces valeurs aux objets.
@@ -3588,7 +3607,7 @@ function Easing.guard(isEnabled, failed, name, fn, onError)
 end
 
 return Easing
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX107"><Properties><string name="Name">Cinema</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Cinema
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX109"><Properties><string name="Name">Cinema</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Cinema
 -- Logique PURE des cinématiques (aucun service Roblox, aucune Instance) : séquences de plans, lecteur à états (lecture, skip, abandon,
 -- reprise), interpolation de caméra, directeur qui enchaîne une file. Easing est injecté : require(Cinema).new(Easing).
 -- Le client (Cinematics.client.lua) ne fait qu'appliquer ces valeurs à la caméra.
@@ -3768,7 +3787,7 @@ function Cinema.new(Easing)
 end
 
 return Cinema
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX108"><Properties><string name="Name">VfxKit</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/VfxKit
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX110"><Properties><string name="Name">VfxKit</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/VfxKit
 -- Effets visuels 3D : DONNÉES PURES (préréglages nommés = séquences de pièces Blender, émetteurs de particules, faisceau, surbrillance) et
 -- fonctions de planification testées hors de Roblox (qualité Élevé / Moyen / Bas, plafonds mobiles, effets par rareté), puis EXÉCUTION côté
 -- client (VfxKit.play) : chaque pièce est un modèle Blender blanc (`Nom__FFFFFF`, Neon) cloné depuis ReplicatedStorage.VfxTemplates, recoloré
@@ -4114,7 +4133,7 @@ function VfxKit.new(Config, Easing)
 end
 
 return VfxKit
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX109"><Properties><string name="Name">CinematicKit</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/CinematicKit
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX111"><Properties><string name="Name">CinematicKit</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/CinematicKit
 -- Caméras de cinématique : LOGIQUE PURE (aucun service Roblox) testée hors de Roblox. Un « plan » est une liste de prises { dur, pos, look, toPos, toLook,
 -- fov, toFov, path, ease, shake, slow, text, title, fx, anchor } dans le repère de son ancre ; trajectoires : travelling (linéaire), orbite autour du
 -- point visé, plongée (de haut en bas), zoom dolly (la caméra avance et le champ de vision se resserre). Bandes noires, cartons de titre, tremblement,
@@ -4415,7 +4434,7 @@ function CinematicKit.new(Easing, Cinema)
 end
 
 return CinematicKit
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX110"><Properties><string name="Name">Placement</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Placement
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX112"><Properties><string name="Name">Placement</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Placement
 -- Pose PLANIFIÉE du décor Blender (arbres, rochers, buissons, cabanes, barrières, ponts) : logique PURE, déterministe, testée hors de Roblox.
 -- Principes : une grille de cellules parcourue dans un ordre fixe (aucun tirage libre), chaque objet a une empreinte circulaire ; il n'est posé que si son
 -- empreinte ne touche NI l'eau (lacs, rivières, fontaine, douve), NI un chemin, NI la place, l'arène, un territoire, une base, un secret ou une plume
@@ -5064,7 +5083,7 @@ function Placement.new(Config, MapGeo)
 end
 
 return Placement
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX111"><Properties><string name="Name">MapGeo</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/MapGeo
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX113"><Properties><string name="Name">MapGeo</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/MapGeo
 -- REFONTE (lot 2) : géométrie PURE de la carte 700 x 500 (Config.Map2 et Config.TERR), testée hors de Roblox. Source unique pour Builder, Scenery,
 -- Placement, la mini-carte et les tests : bases orientées vers la place (spawn devant), territoires, chemins, eau (lacs, rivières en polylignes,
 -- fontaine, douve), murs invisibles de la rivière du Nord coupés aux ponts, hauteur du sol (plateau du château, collines), accessibilité d'un point.
@@ -5697,7 +5716,7 @@ function MapGeo.new(Config, fresh)
 end
 
 return MapGeo
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX112"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Culling
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX114"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Culling
 -- Masquage des zones éloignées, côté client, SANS toucher à StreamingEnabled : logique PURE testée hors de Roblox. Une zone (domaine : plateau et contenu) plus
 -- loin que `cullAt` du joueur est masquée (transparence locale, lumières, particules et étiquettes coupées) ; elle réapparaît en dessous de `showAt`
 -- (hystérésis : pas de clignotement à la limite). Le travail est découpé en lots (`chunks`) pour ne jamais bloquer une image.
@@ -5735,7 +5754,7 @@ function Culling.chunks(list, size)
 end
 
 return Culling
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX113"><Properties><string name="Name">AssetReportUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/AssetReportUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX115"><Properties><string name="Name">AssetReportUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/AssetReportUi
 -- Diagnostic visible des modèles Blender (Config.Debug.AssetReport) : petite étiquette « Blender N/M » en bas à gauche (hub et partie) ; un clic ou F4 ouvre le
 -- rapport complet (catégories et échecs : nom, ID, message). Le rapport vient du serveur (StringValue « AssetReport » dans ReplicatedStorage), imprimé aussi
 -- dans la console client par lignes « [Assets] ». Tout sous pcall, jamais d'erreur.
@@ -5823,7 +5842,7 @@ function AssetReportUi.start(Config, player, ReplicatedStorage, UserInputService
 end
 
 return AssetReportUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX114"><Properties><string name="Name">MiniMap</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/MiniMap
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX116"><Properties><string name="Name">MiniMap</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/MiniMap
 -- Mini-carte : projection PURE (testée) d'un point du monde vers un disque centré sur le joueur, nord en haut (axe -Z vers le haut de l'écran).
 -- `radius` = studs représentés du centre au bord, `half` = demi-taille du disque en pixels. Les repères importants (base, zones, portails) sont ramenés
 -- au bord quand ils sont trop loin (`clamp`), les autres (gardiens) disparaissent hors du disque.
@@ -5886,7 +5905,7 @@ function MiniMap.featherMarks(spots, px, pz, range)
 end
 
 return MiniMap
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX115"><Properties><string name="Name">Battle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Battle   (LOT 12 partie A : moteur refait, D.1 à D.4 et D.6 de LOTS_9_PLUS.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX117"><Properties><string name="Name">Battle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Battle   (LOT 12 partie A : moteur refait, D.1 à D.4 et D.6 de LOTS_9_PLUS.md)
 -- Moteur de combat PUR (aucun service Roblox) de l'Arène des pets : équipes de 3 pets, tour par tour, résolution DÉTERMINISTE d'après une graine.
 -- Le serveur est la seule autorité : le client n'envoie qu'une intention (attaque, spécial, changer de pet) et rejoue les événements reçus.
 -- Types (9) : 3 triangles primaires (BEATS, x1,5 / x0,67) : Feu > Nature > Eau > Feu, Lumière > Ombre > Ciel > Lumière, Terre > Foudre > Glace > Terre ;
@@ -6414,7 +6433,7 @@ function Battle.view(st)
 end
 
 return Battle
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX116"><Properties><string name="Name">Layout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Layout
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX118"><Properties><string name="Name">Layout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Layout
 -- Disposition PURE de l'interface fixe (HUD) : tout est ancré aux bords (compteurs et objectif à gauche, bannière et notifications en haut
 -- à droite, conseils en bas à gauche, boutons de menu en colonne en bas à droite) ; la zone centrale reste libre pour voir le personnage.
 -- Testée avec une matrice d'appareils (tests/run.luau). Unités : pixels « de conception » ; le HUD est mis à l'échelle par `scale`.
@@ -6478,7 +6497,7 @@ function Layout.centerRect(vw, vh)
 end
 
 return Layout
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX117"><Properties><string name="Name">Party</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Party
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX119"><Properties><string name="Name">Party</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Party
 -- Logique PURE du hub : file d'attente des zones de lancement (1 à 5 joueurs), création de partie, registre des parties ouvertes
 -- (visibles des amis), rejoindre en cours de partie, repli de téléportation. Toutes les dépendances Roblox sont injectées pour pouvoir
 -- tester avec un faux TeleportService (tests/run.luau). Aucune erreur ne sort de ce module : les échecs sont des valeurs de retour.
@@ -6819,7 +6838,7 @@ function Party.new(Config, deps)
 end
 
 return Party
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX118"><Properties><string name="Name">Spawn</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Spawn
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX120"><Properties><string name="Name">Spawn</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Spawn
 -- Décisions PURES du filet anti-chute et de la garantie de personnage (testées hors Roblox). Le module SpawnGuard les applique.
 local Spawn = {}
 
@@ -6905,7 +6924,7 @@ function Spawn.newTally()
 end
 
 return Spawn
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX119"><Properties><string name="Name">SpawnGuard</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SpawnGuard
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX121"><Properties><string name="Name">SpawnGuard</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SpawnGuard
 -- Garantit qu'un joueur a toujours un personnage dans la zone de jeu : (1) si aucun personnage n'apparaît dans les `noCharTimeout`
 -- secondes (script d'arrivée planté, CharacterAutoLoads coupé), il est chargé ici ; (2) un joueur sous le sol, hors zone, trop haut ou en
 -- chute libre est replacé au point de départ ; (3) chaque événement est tracé dans la console serveur avec le préfixe [Spawn] ; (4) VAGUE 1 (rôle
@@ -7065,7 +7084,7 @@ function SpawnGuard.attach(opts)
 end
 
 return SpawnGuard
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX120"><Properties><string name="Name">Belt</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Belt
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX122"><Properties><string name="Name">Belt</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Belt
 -- Tapis roulant central du marché : logique PURE (aucun service Roblox), testée. Le serveur appelle step() à 10 Hz et tryBuy() à chaque demande d'achat ;
 -- le client ne fait qu'afficher. La rareté d'un œuf est tirée à son apparition et reste VISIBLE avant l'achat. Un œuf n'a qu'un acheteur (réservation atomique).
 local Belt = {}
@@ -7194,7 +7213,7 @@ function Belt.step(Config, st, now)
 	st.eggs = keep
 	local golden = Belt.goldenLeft(st, now) > 0
 	local interval = golden and C.golden.interval or C.interval
-	local weights = Config.foldWeights(golden and C.weights.golden or C.weights.normal) -- lot 9 : raretés sans espèce reportées vers le bas
+	local weights = Config.foldWeights(C.weights.normal) -- lot 9 : raretés sans espèce reportées vers le bas ; lot 18 : le tapis doré (payant) ne change plus les raretés, seulement la cadence
 	if now - st.nextSpawn > 60 then
 		st.nextSpawn = now -- serveur en pause : pas de rattrapage massif (vague 1, A2-A2 : garde AVANT la boucle, sinon jamais vraie)
 	end
@@ -7241,7 +7260,7 @@ end
 -- Tapis privé (pass PrivateBelt) : état { acc, pending = { raretés } }. Un œuf gratuit toutes les `interval` secondes d'ACTIVITÉ (`active` : le joueur a agi ou bougé dans
 -- Config.IDLE.seconds), `pending` œufs en attente au plus (plein : le compteur est suspendu), table STANDARD (Config.BELT.weights.normal), AUCUNE production hors ligne
 -- (ce module n'est appelé que pour un joueur présent). `r` dans [0, 1) tire la rareté. Retourne la rareté créée, ou nil.
-function Belt.privateStep(Config, st, dt, active, r)
+function Belt.privateStep(Config, st, dt, active, r, fixedTier)
 	local P = Config.BELT.private
 	if not active or type(dt) ~= "number" or dt ~= dt or dt <= 0 or #st.pending >= P.pending then
 		return nil
@@ -7251,7 +7270,7 @@ function Belt.privateStep(Config, st, dt, active, r)
 		return nil
 	end
 	st.acc = 0
-	local tier = Belt.pick(Config.foldWeights(Config.BELT.weights.normal), r)
+	local tier = (type(fixedTier) == "number" and Config.TIERS[fixedTier] ~= nil) and fixedTier or Belt.pick(Config.foldWeights(Config.BELT.weights.normal), r) -- lot 18 : rareté FIXE du passe payant
 	st.pending[#st.pending + 1] = tier
 	return tier
 end
@@ -7310,7 +7329,7 @@ function Belt.tryBuy(Config, st, userId, eggId, coins, now)
 end
 
 return Belt
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX121"><Properties><string name="Name">Raven</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Raven
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX123"><Properties><string name="Name">Raven</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Raven
 -- Règles PURES du vol à distance « Corbeau chipeur » (aucun service Roblox), testées une par une. Le serveur fournit des « contextes » (tables simples) et applique
 -- la décision ; le client n'envoie qu'une intention. Jamais d'anonymat, jamais de protection payante : les protections sont gratuites.
 local Raven = {}
@@ -7536,7 +7555,7 @@ function Raven.birdPos(from, to, t, orbit)
 end
 
 return Raven
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX122"><Properties><string name="Name">Assets</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Assets (utilisé côté SERVEUR seulement : jeu et hub)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX124"><Properties><string name="Name">Assets</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Assets (utilisé côté SERVEUR seulement : jeu et hub)
 -- Chargement SÛR des modèles Roblox qui servent d'apparence aux œufs. Rien ici ne touche au gameplay : en cas d'échec quel qu'il soit,
 -- cloneEgg retourne nil et l'appelant garde l'apparence par défaut. Les dépendances Roblox sont injectées (Assets.new(Config, deps)) pour
 -- tester tous les cas d'échec avec un chargeur factice (tests/run.luau).
@@ -8594,7 +8613,7 @@ function Assets.new(Config, deps)
 end
 
 return Assets
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX123"><Properties><string name="Name">Reveal</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Reveal
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX125"><Properties><string name="Name">Reveal</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Reveal
 -- Probabilité EXACTE d'un tirage et texte « 1 sur N » de la révélation d'œuf. Pur (Rules est injecté) et testé : la probabilité affichée
 -- est celle que Rules.rollPet applique réellement (même poids de rareté, d'espèce, de taille, de mutation ; tirage de pitié inclus).
 local Reveal = {}
@@ -8720,7 +8739,7 @@ function Reveal.slotIndex(col, pos)
 end
 
 return Reveal
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX124"><Properties><string name="Name">Guard</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Guard
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX126"><Properties><string name="Name">Guard</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Guard
 -- Perception et état des gardiens (chien de Gus, loup de Mara, ours de Zed) : champ de vision (cône + distance), ouïe (le bruit dépend de la
 -- vitesse du joueur), machine à états Patrouille / Alerte / Poursuite / Perte de cible / Retour, dégâts avec invulnérabilité courte et régénération.
 -- PUR (aucun service Roblox, positions = tables { x, z }) : testé hors de Roblox. Main n'applique que ces décisions au monde.
@@ -9006,7 +9025,7 @@ function Guard.regen(hp, sinceHit, dt, atBase, cfg)
 end
 
 return Guard
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX125"><Properties><string name="Name">Traps</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Traps
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX127"><Properties><string name="Name">Traps</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Traps
 -- Pièges des territoires (REFONTE lot 4) : fils à clochettes et flaques de boue de Mara, herse, dalles d'alarme et lanternes tournantes de Zed, plus la
 -- fraîcheur des œufs de Zed. PUR (aucun service Roblox, positions = nombres x, z) : testé hors de Roblox. Les positions sont DÉRIVÉES de Config.TERR
 -- (centre, rayon, entrée) : rien n'est écrit en dur. Le serveur (Main) applique les décisions, le Builder construit les Parts d'après `layout`.
@@ -9207,7 +9226,7 @@ function Traps.expired(egg, now)
 end
 
 return Traps
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX126"><Properties><string name="Name">Riddle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Riddle
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX128"><Properties><string name="Name">Riddle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Riddle
 -- REFONTE lot 6 : énigme de la Mère Poule en 3 étapes GUIDÉES (plumes, runes, berceuse). Module PUR : aucune dépendance à Roblox, testé avec Lune/lupa.
 -- Le serveur tient l'état (profil `puzzle`), le client ne fait qu'afficher ; ce module décide de tout ce qui est « règle » :
 --   plumes du jour, berceuse du jour, transitions d'étape (refusées si invalides), indices, compte à rebours, répliques, guidage, effet collectif.
@@ -9640,7 +9659,7 @@ function Riddle.collectiveAdd(Config, c, day)
 end
 
 return Riddle
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX127"><Properties><string name="Name">Castle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Castle
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX129"><Properties><string name="Name">Castle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Castle
 -- Mode « Château » : donjon de salles successives avec pièges à éviter (pics, lames tournantes, boulets, porte à timing) et coffre final.
 -- Logique PURE (aucun service Roblox) : géométrie des salles, états des pièges en fonction du temps, détection des touches, difficulté croissante,
 -- classement des temps et récompense. Coordonnées d'une salle : lx (travers, -20..20) et lz (profondeur depuis l'entrée, 0..roomLength).
@@ -9869,7 +9888,7 @@ function Castle.reward(timeSeconds, income, deaths)
 end
 
 return Castle
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX128"><Properties><string name="Name">Upgrade</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Upgrade
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">Upgrade</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Upgrade
 -- Montée de niveau de la maison (REFONTE lot 5, D.4) : LOGIQUE PURE (aucun service Roblox), testée hors de Roblox. Calcule, pour un temps t (secondes),
 -- l'état de chaque phase de l'animation ; le client (BaseUpgradeFx) l'applique aux objets. Ne lève jamais d'erreur (valeurs invalides = début).
 -- Phases (Config.UPGRADE_FX) : ① échafaudage 0,8 s ② poussière + onde 0,4 s ③ l'ancienne maison s'enfonce, la nouvelle monte (squash & stretch) 1,5 s
@@ -9933,7 +9952,7 @@ function Upgrade.new(Config, Easing)
 end
 
 return Upgrade
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX129"><Properties><string name="Name">Odds</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Odds   (lot 10, B.1 et B.2)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">Odds</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Odds   (lot 10, B.1 et B.2)
 -- Compteur de rareté « 1 sur N » : module PUR (aucun service Roblox, aucun require). Les tables viennent de la table `Config` PASSÉE en paramètre :
 --   Config.SIZES[i].weight, Config.MUTS[i].weight, Config.PETS[i].tier (espèces par rareté), Config.ODDS.REF[r] (poids de référence, en %).
 -- Le compteur est la rareté de RÉFÉRENCE d'une combinaison (espèce, taille, mutation) : identique pour tous les joueurs, quel que soit l'œuf ou les
@@ -10251,7 +10270,7 @@ function Odds.validate(Config)
 end
 
 return Odds
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">HatchPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/HatchPlan   (lot 10, B.3)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">HatchPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/HatchPlan   (lot 10, B.3)
 -- PLAN PUR des 10 animations d'éclosion (une par rareté) : aucune dépendance, aucun service Roblox, déterministe (mêmes entrées -> même plan), jamais d'erreur.
 -- Remplace `CinematicKit.hatchPlan` pour le nouvel écran d'éclosion (HatchFx exécute le plan). Le plan est une liste de « prises » (beats) :
 --   { t = début (s), d = durée (s), kind = "...", n = nombre d'objets d'effet créés (0 si aucun), color = "main"|"second"|"white"|"black"|"gold"|"red"|"rainbow", ... }
@@ -10617,7 +10636,7 @@ function HatchPlan.check(plan)
 end
 
 return HatchPlan
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">IntroPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/IntroPlan   (lot 10, B.4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">IntroPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/IntroPlan   (lot 10, B.4)
 -- PLAN PUR de l'intro de combat (aucun service Roblox, aucun require, déterministe, jamais d'erreur) : deux bandeaux (joueur à gauche, adversaire à droite) avec
 -- nom, ligue, trophées, ratio « 124 V / 37 D (77 %) » et 3 vignettes de pets (type + compteur de rareté), « VS » qui frappe, flèche d'avantage de type, décompte 3-2-1.
 -- DÉCISION : durée totale 3,0 s au maximum (la spec disait 3,5 s ; plafond demandé 3 s) ; passable après 1,0 s ; sans décompte l'intro dure 2,2 s.
@@ -10775,7 +10794,7 @@ function IntroPlan.check(plan)
 end
 
 return IntroPlan
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/TypeFx   (lot 10, B.6)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX134"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/TypeFx   (lot 10, B.6)
 -- DONNÉES PURES des effets d'attaque par type (9 types de la matrice D.2) : couleur, attaque de base (0,5 s) et spécial (1,2 s). Aucune dépendance.
 -- Sera exposé plus tard comme `Config.TYPE_FX = TypeFx.DATA` ; le client StarterPlayerScripts/TypeFx.lua lit ces données (passées en paramètre, pas de require).
 -- Forme : DATA[type] = { hex = "FF6A1A", rgb = {r, g, b}, basic = Effet, special = Effet }
@@ -10897,7 +10916,7 @@ function TypeFx.efficacy(mult)
 end
 
 return TypeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">Calendar</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Calendar
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX135"><Properties><string name="Name">Calendar</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Calendar
 -- LOT 9b : règles PURES du calendrier des œufs sur 30 jours (aucun service Roblox, testées une par une). Le serveur fournit le jour UTC et décide ; le client ne reçoit
 -- que `Calendar.view` (affichage). Style : pas de `+=`, pas de `continue`, valeurs d'origine incertaine gardées par type avant toute comparaison numérique.
 -- État d'un profil (`cal`) : start = jour UTC du jour 1 du cycle (0 = pas démarré), cycle = numéro du cycle, days = 30 caractères « 0 » / « 1 » (jour réclamé),
@@ -11283,7 +11302,7 @@ function Calendar.view(Config, cal, today, eligible, reason)
 end
 
 return Calendar
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX134"><Properties><string name="Name">Npc</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Npc
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX136"><Properties><string name="Name">Npc</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Npc
 -- LOT 15 (F) : logique PURE des PNJ qui interpellent le joueur (aucun service Roblox). Le SERVEUR génère l'offre, la range dans un carnet (`book`), la lie au userId, la fait
 -- expirer après 60 s et ne l'accepte qu'une fois ; le client ne renvoie que l'identifiant et « accepter ». Jamais de Robux, jamais d'échange entre joueurs.
 -- Config attendu : TIERS, EGG_PRICE, PETS, SIZES, MUTS (existants) + NPCS, NPC_ENCOUNTER, NPC_RULES, DIALOGUES, TYPE_WEAK (bloc « LOT 15 » de Config.lua). Toute rareté passe par Config.TIERS (noms).
@@ -12156,7 +12175,7 @@ function Npc.violations(Config, o, inv, userId)
 end
 
 return Npc
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX135"><Properties><string name="Name">Rewards</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Rewards
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX137"><Properties><string name="Name">Rewards</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Rewards
 -- LOT 15 (G) : récompenses PURES (aucun service Roblox) : série de 7 jours (G.1), grâce et sauvetage (G.2), enveloppe du calendrier de 30 jours (Calendar.lua, lot 9b),
 -- quêtes bonus et hebdomadaires (G.4), sac d'œufs (10 places, jamais de perte), rotation hebdomadaire de 9 semaines, événements (week-end chanceux, heure dorée, événements limités),
 -- plumes d'événement avec plafonds par jour. Le SERVEUR fournit le jour UTC (os.time() // 86400) ; le client ne reçoit que des vues.
@@ -12960,7 +12979,7 @@ function Rewards.plumeBuyExclusive(Config, ev, active, store, open)
 end
 
 return Rewards
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX136"><Properties><string name="Name">KioskData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/KioskData
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX138"><Properties><string name="Name">KioskData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/KioskData
 -- LOT 8B-kiosque : DONNEES PURES du kiosque central de la place (aucun service Roblox, aucune instance ; testé hors de Roblox). Source unique pour
 -- ServerScriptService/Kiosk (construction, prompts, validation serveur) et pour le client (libellés des 4 panneaux).
 -- Repères : Nord = -Z, Est = +X. Le « devant » du kiosque (comptoir, PanneauBoutique) regarde la halle (Config.Map2.hall).
@@ -13138,7 +13157,7 @@ function KioskData.overlap(Map2, cx, cz, r, margin)
 end
 
 return KioskData
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX137"><Properties><string name="Name">DecorData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/DecorData
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX139"><Properties><string name="Name">DecorData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/DecorData
 -- Lot 8B-décor : DONNÉES PURES des modèles Blender de décor de carte (lots 15, 16 et 17 de Assets-crees). Aucune logique, aucun service Roblox :
 -- la logique est dans ServerScriptService/Decor (placement, budgets, repli procédural) et les tests dans tests/decor.luau.
 -- Une « famille » = un modèle Blender + sa règle de pose RELATIVE à la carte (zone), sa taille cible, son empreinte, son quota et son repli procédural.
@@ -13282,7 +13301,7 @@ F.arena_gate = { id = 138412124783112, lot = 18, cap = 60, tex = true, zone = "a
 -- scn_ile_sakura (lot 12, déjà dans Config.Assets.models.scenery mais jamais posé par Placement.VILLAGE) : island_sakura le remplace sur les lacs.
 
 return DecorData
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX138"><Properties><string name="Name">HouseDecorData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HouseDecorData   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX140"><Properties><string name="Name">HouseDecorData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HouseDecorData   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
 -- Données PURES du décor intérieur des maisons (aucun service Roblox, aucun require). Les 24 modèles Blender des lots 18 (petits objets)
 -- et 19 (gros meubles) sont répartis sur les 8 niveaux de Config.BASE_LEVELS2 : le niveau N AJOUTE du décor, il n'en retire jamais.
 --
@@ -13385,7 +13404,7 @@ function HouseDecorData.budget(level)
 end
 
 return HouseDecorData
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX139"><Properties><string name="Name">HouseLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HouseLayout (PUR : aucun service Roblox, testé hors de Roblox par tests/modeles.luau)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX141"><Properties><string name="Name">HouseLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HouseLayout (PUR : aucun service Roblox, testé hors de Roblox par tests/modeles.luau)
 -- Lot « modèles texturés », ÉTAPE 5 : disposition des maisons et bases Blender r2 dans le repère d'une base (plot.cf) :
 --   * sens : la façade (côté de la `Porte`) doit regarder -Z ; si elle est du côté +Z dans le modèle livré, il est retourné (demi-tour) ;
 --   * échelle UNIFORME vers l'emprise de Config.BASE_LEVELS (plus grande arête = size - 4 ; niveau 1 : 52 ; maison : profondeur <= 26) ;
@@ -13614,7 +13633,7 @@ function HouseLayout.openAngle(hingeX, doorCX)
 end
 
 return HouseLayout
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX140"><Properties><string name="Name">ShopInfo</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopInfo (LOT 16, boutique pure : DONNÉES seulement, aucun service Roblox)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX142"><Properties><string name="Name">ShopInfo</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopInfo (LOT 16, boutique pure : DONNÉES seulement, aucun service Roblox)
 -- Une fiche par achat, clé = clé de Config.PRODUCTS / Config.PASSES. Source : Assets/ACHATS_DEFINITIONS.md (titre <= 28 caractères, définition <= 90).
 -- Champs : cat (catégorie, voir Shop.CATEGORIES), icon (clé de Config.ICONS), title, def (définition courte), detail (durée, ce qui est aléatoire ou fixe, prérequis),
 --   notDo (« ce que l'achat ne fait PAS »), chance (texte « hasard / fixe »), limit ("achat unique" | "aucune limite" | "achat unique par saison"), also (autres catégories à renvoyer, « voir aussi »).
@@ -13623,92 +13642,94 @@ local I = {}
 
 local NO_POWER = "ne donne aucune force en combat et ne protège pas du vol"
 local EGG_PLACE = "Il faut une place libre dans ta base ou ton sac : sinon l'achat est refusé AVANT paiement (« fais de la place »). Si une course survient après paiement, l'œuf va dans le coffre de débordement, rien n'est perdu."
-local EGG_CHANCE = "oui : l'espèce, la taille et la mutation sont tirées au sort (table affichée avant l'achat) ; la rareté de l'œuf est FIXE et affichée"
-local PARTLY = "oui, en partie : le bonus est fixe et affiché ; ce qui sort de chaque éclosion reste aléatoire"
+-- Lot 18 : `chance` = « Contenu » affiché sur la fiche : toujours EXACT (plus aucun hasard payant). Le nom du champ est gardé (compatibilité des fiches).
+local EXACT = "aucun hasard : contenu exact, affiché avant l'achat"
+local PACK_EXACT = "aucun hasard : chaque œuf du pack contient la créature indiquée (taille Normale, sans mutation, niveau 1)"
+local EGG_EXACT = "aucun hasard : tu choisis la créature, tu reçois exactement celle-là (taille Normale, sans mutation, niveau 1)"
 
 local function egg(tier, name, detailHead, notDoText)
 	return {
 		cat = "eggs", icon = "egg_r" .. tier, title = "Œuf " .. name,
-		def = "Un œuf " .. name .. " posé dans ta base : la rareté est fixe, l'espèce est tirée au sort.",
-		detail = detailHead .. " Tailles et mutations tirées au sort (tables du menu Plus). " .. EGG_PLACE,
-		notDo = notDoText or "ne donne aucune force en combat et ne protège pas du vol ; un pet vaut pareil, acheté ou trouvé",
-		chance = EGG_CHANCE, limit = "aucune limite", also = {},
+		def = "Œuf garanti " .. name .. " : tu choisis la créature exacte avant de payer.",
+		detail = detailHead .. " Deux façons de choisir : trois créatures du jour (renouvelées à minuit UTC) ou la liste complète de la rareté. Fiche de chaque créature : nom, rareté, revenu, stats de niveau 1, type et capacité. " .. EGG_PLACE,
+		notDo = notDoText or "ne donne aucune force en combat (niveau 1 : la force vient du niveau gagné en jouant) et ne protège pas du vol",
+		chance = EGG_EXACT, limit = "aucune limite", also = {},
 	}
 end
 
-local FIXED_HEAD = "Rareté fixe, pas d'amélioration possible : le contenu et les probabilités exacts sont affichés avant l'achat."
+local FIXED_HEAD = "Œuf GARANTI : la créature choisie éclot avec l'animation habituelle, taille Normale, sans mutation."
 
----------------------------------------------------------------- Œufs
+---------------------------------------------------------------- Œufs (lot 18 : paliers de prix d'œufs GARANTIS, systèmes A et B)
 I.EggR2 = egg(2, "Peu commun", FIXED_HEAD)
 I.EggR3 = egg(3, "Rare", FIXED_HEAD)
 I.EggR4 = egg(4, "Épique", FIXED_HEAD)
 I.EggR5 = egg(5, "Légendaire", FIXED_HEAD)
-I.ExclusiveEgg = egg(6, "Mythique", FIXED_HEAD .. " Œuf de rareté Mythique (ancien nom « Œuf exclusif Mythique ») : à ne pas confondre avec l'Œuf Exclusif (rareté Exclusif).")
+I.ExclusiveEgg = egg(6, "Mythique", FIXED_HEAD .. " Palier Mythique (ancien nom « Œuf exclusif Mythique ») : à ne pas confondre avec l'Œuf Exclusif (rareté Exclusif).")
 I.EggR7 = egg(7, "Ultra Rare", FIXED_HEAD)
-I.EggSecret = egg(8, "Secret", FIXED_HEAD .. " Masqué tant qu'aucune espèce Secret n'est publiée.")
-I.EggExclusive = egg(9, "Exclusif", FIXED_HEAD .. " Les espèces Exclusif sont liées à une fenêtre (fête limitée ou saison du passe de combat) : l'œuf n'est en vente que pendant une fenêtre ouverte et l'espèce est tirée au sort parmi celles de la fenêtre en cours (table affichée), comme la taille et la mutation. Masqué hors fenêtre.", "ne donne aucune force en combat, ne protège pas du vol et rapporte moins qu'un Secret")
-I.EggDivine = egg(10, "Divin", FIXED_HEAD .. " Masqué tant qu'aucune espèce Divin n'est publiée.")
+I.EggSecret = egg(8, "Secret", FIXED_HEAD .. " Achat direct à prix élevé. Masqué tant qu'aucune créature Secret n'est publiée.")
+I.EggExclusive = egg(9, "Exclusif", FIXED_HEAD .. " Les créatures Exclusif sont liées à une fenêtre (fête limitée ou saison du passe de combat) : l'œuf n'est en vente que pendant une fenêtre ouverte, avec les créatures de cette fenêtre. Masqué hors fenêtre.", "ne donne aucune force en combat, ne protège pas du vol et rapporte moins qu'un Secret")
+I.EggDivine = egg(10, "Divin", FIXED_HEAD .. " Achat direct à prix élevé. Masqué tant qu'aucune créature Divin n'est publiée.")
 
----------------------------------------------------------------- Chance & boosts
+---------------------------------------------------------------- Confort & boosts (lot 18 : avantages FIXES, plus aucune chance vendue)
 I.LuckPotionMini = {
-	cat = "luck", icon = "r_potion_chance", title = "Potion express",
-	def = "+25 points de chance d'avoir un pet de rareté au-dessus, pendant 5 minutes.",
-	detail = "Comme la Potion de chance mais seulement 5 minutes, pour un petit prix. La chance d'amélioration d'un cran passe de 5 % à 30 % pendant ce temps (70 % au maximum). Chiffres affichés avant l'achat. Les durées s'ajoutent.",
-	notDo = "ne garantit aucun pet rare et ne donne aucune force", chance = PARTLY, limit = "aucune limite", also = {},
+	cat = "luck", icon = "r_boost_vitesse", title = "Potion express",
+	def = "Tout de suite : le temps d'incubation restant de tes œufs est divisé par 2.",
+	detail = "Chaque œuf en incubation dans ta base éclot deux fois plus tôt (exemple : 8 min restantes deviennent 4 min). Refusée AVANT paiement si aucun œuf n'incube. Ne change pas ce qui sort des œufs.",
+	notDo = "ne change pas le contenu des œufs et ne donne aucune force", chance = EXACT, limit = "aucune limite", also = { "eggs" },
 }
 I.LuckPotion = {
-	cat = "luck", icon = "r_potion_chance", title = "Potion de chance",
-	def = "+25 points de chance d'avoir un pet de rareté au-dessus, pendant 15 minutes.",
-	detail = "Pendant 15 min, la chance d'amélioration d'un cran passe de 5 % à 30 % (sans autre bonus). Jamais de rétrogradation. Les chiffres exacts sont affichés avant l'achat. Les durées s'ajoutent.",
-	notDo = "ne garantit aucun pet rare et ne donne aucune force", chance = PARTLY, limit = "aucune limite", also = {},
+	cat = "luck", icon = "r_boost_revenu", title = "Potion de pièces",
+	def = "Tes revenus de pièces sont doublés pendant 15 minutes.",
+	detail = "Revenus x2 pendant 15 min (même règle que Double pièces). Les durées s'ajoutent. Si tu as déjà Revenus x2 à vie, les deux se multiplient.",
+	notDo = "ne change pas le contenu des œufs et ne donne aucune force", chance = EXACT, limit = "aucune limite", also = { "coins" },
 }
 I.GoldenBelt = {
-	cat = "luck", icon = "r_mystere", title = "Tapis doré",
-	def = "10 min : le tapis du marché donne des œufs plus vite et de meilleure rareté, pour tous.",
-	detail = "Pendant 10 min, le tapis livre un œuf toutes les 4 s au lieu de 5, avec la table « dorée » (affichée sur le tapis et avant l'achat). Profite à tout le serveur. Durées cumulables.",
-	notDo = NO_POWER, chance = "oui : la rareté de chaque œuf du tapis est tirée au sort avec la table dorée, affichée avant l'achat et sur le tapis", limit = "aucune limite", also = { "eggs" },
+	cat = "luck", icon = "r_boost_vitesse", title = "Tapis doré",
+	def = "10 min : le tapis du marché livre un œuf toutes les 4 s au lieu de 5, pour tous.",
+	detail = "Pendant 10 min, le tapis du marché livre un œuf toutes les 4 s au lieu de 5, pour tout le serveur. Les raretés des œufs du tapis sont EXACTEMENT celles du tapis standard (affichées sur le tapis). Durées cumulables.",
+	notDo = NO_POWER, chance = "aucun hasard vendu : l'achat change seulement la cadence du tapis", limit = "aucune limite", also = { "eggs" },
 }
 I.ServerLuck = {
-	cat = "luck", icon = "r_potion_chance", title = "Pluie de chance pour tous",
-	def = "Pendant 10 min, tout le serveur gagne +5 points de chance d'amélioration.",
-	detail = "Le bonus profite à tous les joueurs du serveur, pas seulement à toi (ton nom est remercié). Il dure 10 minutes : c'est la durée du bonus, pas une pression pour acheter. Durées cumulables.",
-	notDo = "ne garantit aucun pet rare et ne donne aucune force", chance = PARTLY, limit = "aucune limite", also = {},
+	cat = "luck", icon = "r_boost_revenu", title = "Pluie de pièces pour tous",
+	def = "Pendant 10 min, tous les joueurs du serveur gagnent x1,5 pièces.",
+	detail = "Le bonus profite à TOUS les joueurs présents sur le serveur, pas seulement à toi (ton nom est remercié). Revenus x1,5 pendant 10 minutes : c'est la durée du bonus, pas une pression pour acheter. Durées cumulables.",
+	notDo = "ne change pas le contenu des œufs et ne donne aucune force", chance = EXACT, limit = "aucune limite", also = { "coins" },
 }
 I.DoubleLuck = {
-	cat = "luck", icon = "r_potion_chance", title = "Double chance",
-	def = "Pendant 30 minutes, tes points de chance d'amélioration comptent double.",
-	detail = "Les points de chance (base, Trèfle, passes, potion) sont multipliés par 2 pendant 30 min. Exemple : 5 points deviennent 10, et 15 deviennent 30. Les durées s'ajoutent ; le total ne dépasse jamais 70 points de chance, affichés avant l'achat.",
-	notDo = "ne garantit aucun pet rare et ne donne aucune force", chance = PARTLY, limit = "aucune limite", also = {},
+	cat = "luck", icon = "r_boost_revenu", title = "Double pièces",
+	def = "Tes revenus de pièces sont doublés pendant 30 minutes.",
+	detail = "Revenus x2 pendant 30 min. Les durées s'ajoutent (deux achats = 1 h). Si tu as déjà Revenus x2 à vie, les deux se multiplient.",
+	notDo = "ne change pas le contenu des œufs et ne donne aucune force", chance = EXACT, limit = "aucune limite", also = { "coins" },
 }
 I.Lucky = {
-	cat = "luck", icon = "ui_etoile", title = "Chance +10 %",
-	def = "+10 points de chance d'avoir un pet de rareté au-dessus, pour toujours.",
-	detail = "La chance d'amélioration d'un cran passe de 5 % à 15 % (70 % au maximum avec tous les bonus). Les chiffres sont affichés avant l'achat. Jamais de rétrogradation.",
-	notDo = "ne garantit aucun pet rare et ne donne aucune force", chance = PARTLY, limit = "achat unique", also = {},
+	cat = "luck", icon = "r_boost_revenu", title = "Revenus +10 %",
+	def = "Tes revenus de pièces augmentent de 10 %, pour toujours.",
+	detail = "Ancien passe « Chance +10 % » : ses propriétaires le gardent avec ce nouvel avantage (revenus x1,1 à vie). Il ne change rien au contenu des œufs.",
+	notDo = "ne change pas le contenu des œufs et ne donne aucune force", chance = EXACT, limit = "achat unique", also = { "coins" },
 }
 I.Fast = {
 	cat = "luck", icon = "r_boost_vitesse", title = "Éclosion rapide",
 	def = "Tes œufs éclosent 25 % plus vite, pour toujours.",
 	detail = "Réduit le temps d'éclosion de 25 %, à vie. Ne change ni la rareté ni le contenu des œufs.",
-	notDo = "ne donne aucune force en combat et ne change pas ce qui sort des œufs", chance = "non", limit = "achat unique", also = {},
+	notDo = "ne donne aucune force en combat et ne change pas ce qui sort des œufs", chance = EXACT, limit = "achat unique", also = {},
 }
 I.Speed = {
 	cat = "luck", icon = "r_boost_vitesse", title = "Vitesse +20 %",
 	def = "Tu cours 20 % plus vite, pour toujours.",
 	detail = "Ta vitesse de course est multipliée par 1,2, à vie. Elle ne rend pas le vol automatique : les gardiens et les autres joueurs restent là.",
-	notDo = "ne donne pas de force en combat et ne protège pas du vol", chance = "non", limit = "achat unique", also = {},
+	notDo = "ne donne pas de force en combat et ne protège pas du vol", chance = EXACT, limit = "achat unique", also = {},
 }
 I.PrivateBelt = {
-	cat = "luck", icon = "egg_r1", title = "Tapis privé",
-	def = "Un petit tapis dans ta base : un œuf gratuit toutes les 3 min quand tu joues.",
-	detail = "Un œuf gratuit toutes les 3 min tant que tu joues, 3 en attente au plus. La rareté de chaque œuf est tirée au sort avec la table standard du tapis, affichée avant l'achat.",
-	notDo = NO_POWER, chance = "oui : la rareté de chaque œuf gratuit est tirée au sort (table affichée) ; rien n'est promis", limit = "achat unique", also = { "eggs" },
+	cat = "luck", icon = "egg_r2", title = "Tapis privé",
+	def = "Un petit tapis dans ta base : un œuf Peu commun garanti toutes les 3 min.",
+	detail = "Un œuf Peu commun toutes les 3 min tant que tu joues, 3 en attente au plus. Sa créature est GARANTIE : la créature du jour (premier choix des trois créatures du jour de l'Œuf Peu commun, affichée dans la boutique).",
+	notDo = NO_POWER, chance = "aucun hasard : rareté et créature des œufs annoncées", limit = "achat unique", also = { "eggs" },
 }
 I.Lucky2 = {
-	cat = "luck", icon = "ui_etoile", title = "Chance +10 % II",
-	def = "+10 points de chance d'avoir un pet de rareté au-dessus, en plus de Chance +10 %.",
-	detail = "S'ajoute à Chance +10 % : la chance d'amélioration de base passe de 5 % à 25 % avec les deux (70 % au maximum avec tous les bonus). Chiffres affichés avant l'achat.",
-	notDo = "ne garantit aucun pet rare et ne donne aucune force", chance = PARTLY, limit = "achat unique", also = {},
+	cat = "luck", icon = "ui_etoile", title = "Confort+",
+	def = "Pour toujours : revenus +15 % et éclosion 10 % plus rapide.",
+	detail = "Ancien passe « Chance +10 % II » : ses propriétaires le gardent avec ce nouvel avantage. Revenus x1,15 et temps d'éclosion x0,9, à vie. Ne change rien au contenu des œufs.",
+	notDo = "ne change pas le contenu des œufs et ne donne aucune force", chance = EXACT, limit = "achat unique", also = { "coins" },
 }
 
 ---------------------------------------------------------------- Pièces
@@ -13716,19 +13737,19 @@ I.CoinPackS = {
 	cat = "coins", icon = "r_coins_s", title = "Petit sac de pièces",
 	def = "Reçois les revenus de 5 minutes de jeu (au moins 1 000 pièces).",
 	detail = "Une somme de pièces égale à 5 min de tes revenus, minimum 1 000. Ce sont des pièces, pas des pets.",
-	notDo = "ne donne aucun pet et aucune force", chance = "non", limit = "aucune limite", also = {},
+	notDo = "ne donne aucun pet et aucune force", chance = EXACT, limit = "aucune limite", also = {},
 }
 I.CoinPack = {
 	cat = "coins", icon = "r_coins_m", title = "Sac de pièces",
 	def = "Reçois les revenus de 20 minutes de jeu (au moins 5 000 pièces).",
 	detail = "Une somme égale à 20 min de tes revenus, minimum 5 000 pièces. Ce sont des pièces, pas des pets.",
-	notDo = "ne donne aucun pet et aucune force", chance = "non", limit = "aucune limite", also = {},
+	notDo = "ne donne aucun pet et aucune force", chance = EXACT, limit = "aucune limite", also = {},
 }
 I.Coins2x = {
 	cat = "coins", icon = "r_boost_revenu", title = "Revenus x2",
 	def = "Tes pets rapportent deux fois plus de pièces, pour toujours.",
 	detail = "Double tous tes revenus de pièces, à vie, une seule fois pour tout le compte.",
-	notDo = "ne donne aucune force en combat, ne donne pas de pets et ne protège pas du vol", chance = "non", limit = "achat unique", also = {},
+	notDo = "ne donne aucune force en combat, ne donne pas de pets et ne protège pas du vol", chance = EXACT, limit = "achat unique", also = {},
 }
 
 ---------------------------------------------------------------- Base & confort
@@ -13736,43 +13757,43 @@ I.StreakRestore = {
 	cat = "base", icon = "ui_coeur", title = "Sauvetage de série",
 	def = "Rétablit ta série de connexion quand elle va se perdre.",
 	detail = "Quand un deuxième jour manqué va casser ta série, tu peux la sauver. Il existe un moyen gratuit : finir les 3 quêtes du jour. Proposé seulement quand la série est en danger.",
-	notDo = "ne donne aucun œuf supplémentaire et n'avance pas le calendrier", chance = "non", limit = "aucune limite", also = {},
+	notDo = "ne donne aucun œuf supplémentaire et n'avance pas le calendrier", chance = EXACT, limit = "aucune limite", also = {},
 }
 I.CalendarCatchup = {
 	cat = "base", icon = "r_calendrier", title = "Rattrapage du calendrier",
 	def = "Rattrape UN jour manqué du calendrier de 30 jours, au jour de ton choix.",
-	detail = "Tu choisis le jour manqué ; la récompense est celle affichée sur la carte. Deux rattrapages gratuits existent (jour de grâce, 3 missions). Aucun tirage payant.",
-	notDo = "ne donne rien d'autre que la récompense du jour choisi", chance = "non : la récompense du jour est affichée", limit = "aucune limite", also = {},
+	detail = "Tu choisis le jour manqué ; la récompense est celle affichée sur la carte. Deux rattrapages gratuits existent (jour de grâce, 3 missions). Rien de payant ne dépend du hasard.",
+	notDo = "ne donne rien d'autre que la récompense du jour choisi", chance = EXACT, limit = "aucune limite", also = {},
 }
 I.InstantHatch = {
 	cat = "base", icon = "r_boost_vitesse", title = "Éclosion instantanée",
 	def = "Fait éclore tous tes œufs tout de suite, sans attendre.",
-	detail = "Tous les œufs qui incubent éclosent maintenant. Ce qui sort est tiré au sort comme d'habitude : l'achat ne change ni la rareté ni les chances.",
-	notDo = "ne change pas les chances et ne donne aucune force", chance = "oui, en partie : ce qui sort des œufs reste aléatoire (tables affichées) ; l'achat ne change pas les chances", limit = "aucune limite", also = { "eggs" },
+	detail = "Tous les œufs qui incubent éclosent maintenant. L'achat ne vend que du temps : chaque œuf donne ce qu'il aurait donné (un œuf garanti donne sa créature, un œuf gagné en jouant suit ses règles habituelles).",
+	notDo = "ne change pas le contenu des œufs et ne donne aucune force", chance = "aucun hasard vendu : l'achat fait seulement gagner du temps", limit = "aucune limite", also = { "eggs" },
 }
 I.EggBagPlus = {
 	cat = "base", icon = "r_cadeau", title = "Sac d'œufs +10",
 	def = "Ton sac d'œufs passe de 10 à 20 places, pour toujours.",
 	detail = "Le sac range les œufs gagnés quand ta base est pleine. Avec ce passe il garde 20 œufs au lieu de 10.",
-	notDo = "ne donne aucun œuf et ne protège pas du vol", chance = "non", limit = "achat unique", also = {},
+	notDo = "ne donne aucun œuf et ne protège pas du vol", chance = EXACT, limit = "achat unique", also = {},
 }
 I.ExtraSlots = {
 	cat = "base", icon = "ui_cadenas", title = "+4 emplacements",
 	def = "4 places d'œufs en plus dans ta base, pour toujours (jusqu'à 20).",
 	detail = "Ajoute 4 emplacements à ta base, à vie, pour un total de 20 au plus avec toutes les améliorations. Utile quand la base est pleine d'œufs ou de pets.",
-	notDo = "ne donne aucun pet, aucune force et ne protège pas du vol", chance = "non", limit = "achat unique", also = {},
+	notDo = "ne donne aucun pet, aucune force et ne protège pas du vol", chance = EXACT, limit = "achat unique", also = {},
 }
 I.Collector = {
 	cat = "base", icon = "ui_etoile", title = "Collectionneur",
 	def = "Un pet suiveur de plus (4 au lieu de 3), plus des aides pour ta collection.",
 	detail = "Ajoute un pet suiveur (3 passent à 4), des indices de silhouette dans le bestiaire et un cadre doré sur les compteurs de rareté. Rien de tout cela ne change les œufs.",
-	notDo = "ne donne aucune force en combat et ne donne aucun pet", chance = "non", limit = "achat unique", also = {},
+	notDo = "ne donne aucune force en combat et ne donne aucun pet", chance = EXACT, limit = "achat unique", also = {},
 }
 I.VipBase = {
 	cat = "base", icon = "ui_bouclier", title = "Base VIP",
 	def = "Boucliers d'œufs x2 et bonus quotidien x2, pour toujours.",
 	detail = "Les boucliers de tes œufs durent deux fois plus longtemps, et le bonus de pièces de la série quotidienne est doublé. Un bouclier retarde le vol, il ne l'empêche pas indéfiniment.",
-	notDo = "n'arrête pas le vol pour toujours et ne donne pas de force en combat", chance = "non", limit = "achat unique", also = {},
+	notDo = "n'arrête pas le vol pour toujours et ne donne pas de force en combat", chance = EXACT, limit = "achat unique", also = {},
 }
 
 ---------------------------------------------------------------- Combat & vol
@@ -13780,71 +13801,71 @@ I.ArenaTickets = {
 	cat = "combat", icon = "r_jeton_combat", title = "Ticket d'arène",
 	def = "5 combats de tour de plus aujourd'hui, avec récompenses.",
 	detail = "Ajoute 5 combats de tour récompensés pour la journée en cours. Les combats restent équitables : rien ne s'achète qui change les stats des pets.",
-	notDo = "ne donne aucune force en combat et ne change pas les adversaires", chance = "non", limit = "aucune limite", also = {},
+	notDo = "ne donne aucune force en combat et ne change pas les adversaires", chance = EXACT, limit = "aucune limite", also = {},
 }
 I.Revive = {
 	cat = "combat", icon = "ui_coeur", title = "Relance immédiate",
 	def = "Au Château : repars tout de suite où tu es tombé, avec tes points de vie.",
 	detail = "Points de vie rétablis, 4 s d'invulnérabilité, la défaite n'est pas comptée. Le retour gratuit au début de la salle reste toujours possible. L'offre dure 20 s : c'est la durée réelle de l'écran de défaite.",
-	notDo = "ne donne aucune force permanente et ne change pas le Château", chance = "non", limit = "aucune limite", also = {},
+	notDo = "ne donne aucune force permanente et ne change pas le Château", chance = EXACT, limit = "aucune limite", also = {},
 }
 I.RemoteSteal = {
 	cat = "combat", icon = "ui_epee", title = "Corbeau chipeur",
 	def = "1 jeton : un corbeau tente de rapporter un œuf d'un joueur du serveur.",
 	detail = "Le corbeau vise un œuf en incubation. La victime peut le chasser ; si ça échoue, ton jeton t'est rendu. Règles du vol : 3 vols réussis par jour, protection débutant, bouclier de 5 min après un vol, 20 min de délai par victime, indemnité de 50 % pour la victime. Ton nom de voleur est affiché.",
-	notDo = "ne protège de rien (aucun produit de protection n'est vendu) et ne donne aucune force", chance = "oui : la réussite du vol et l'œuf volé dépendent du jeu ; rien n'est promis", limit = "aucune limite", also = {},
+	notDo = "ne protège de rien (aucun produit de protection n'est vendu) et ne donne aucune force", chance = "aucun hasard : tu choisis la cible ; la réussite dépend de la réaction de la victime, et le jeton est rendu si le corbeau est chassé", limit = "aucune limite", also = {},
 }
 I.RemoteStealPack = {
 	cat = "combat", icon = "ui_epee", title = "3 Corbeaux chipeurs",
 	def = "3 jetons de vol à distance.",
 	detail = "Trois jetons identiques au Corbeau chipeur, mêmes règles du vol (3 vols réussis par jour, bouclier de 5 min, 20 min de délai par victime, indemnité de 50 %). Un jeton est rendu si la victime chasse le corbeau.",
-	notDo = "ne protège de rien (aucun produit de protection n'est vendu) et ne donne aucune force", chance = "oui : la réussite du vol et l'œuf volé dépendent du jeu ; rien n'est promis", limit = "aucune limite", also = {},
+	notDo = "ne protège de rien (aucun produit de protection n'est vendu) et ne donne aucune force", chance = "aucun hasard : tu choisis la cible ; la réussite dépend de la réaction de la victime, et le jeton est rendu si le corbeau est chassé", limit = "aucune limite", also = {},
 }
 
 ---------------------------------------------------------------- Passe de combat
 I.SeasonPremium = {
 	cat = "season", icon = "ui_trophee", title = "Passe de combat premium",
 	def = "Débloque la piste premium de la saison en cours : œufs, cosmétiques, un pet exclusif.",
-	detail = "Valable pour la saison en cours de 60 jours (thème tournant Feu, Glace, Foudre, Ombre, Nature, Ciel). Les paliers déjà atteints sont crédités une seule fois ; réclamation possible 7 jours après la fin. 30 paliers, XP gagnée en combat et en quêtes. Piste premium : œufs jusqu'à Mythique, une espèce Exclusif FIXE de la saison au palier 30, cosmétiques « Saison N » qui ne reviennent pas. La piste gratuite reste gratuite.",
-	notDo = "ne donne aucune force en combat et ne vend pas de niveaux de pets", chance = "non : tout le contenu de chaque palier est affiché ; seuls les pets sortant des œufs gagnés restent tirés au sort", limit = "achat unique par saison", also = { "packs" },
+	detail = "Valable pour la saison en cours de 60 jours (thème tournant Feu, Glace, Foudre, Ombre, Nature, Ciel). Les paliers déjà atteints sont crédités une seule fois ; réclamation possible 7 jours après la fin. 30 paliers, XP gagnée en combat et en quêtes. Piste premium : œufs jusqu'à Mythique, chacun avec une créature précise affichée sur son palier (taille Normale, sans mutation), une espèce Exclusif FIXE de la saison au palier 30, cosmétiques « Saison N » qui ne reviennent pas. La piste gratuite reste gratuite.",
+	notDo = "ne donne aucune force en combat et ne vend pas de niveaux de pets", chance = EXACT .. " (chaque palier premium montre la créature exacte de ses œufs)", limit = "achat unique par saison", also = { "packs" },
 }
 I.SeasonUpgradePlus = {
 	cat = "season", icon = "ui_trophee", title = "Passe de combat + (suite)",
 	def = "Pour qui a déjà le premium : ajoute les 10 paliers immédiats (799 - 399 = 400).",
 	detail = "Seulement si tu as DÉJÀ le passe de combat premium cette saison : il ajoute les 10 paliers immédiats sans repayer le premium. Sans le premium, il est caché et refusé.",
-	notDo = "ne donne aucune force en combat", chance = "non", limit = "achat unique par saison", also = {},
+	notDo = "ne donne aucune force en combat", chance = EXACT, limit = "achat unique par saison", also = {},
 }
 I.SeasonPremiumPlus = {
 	cat = "season", icon = "ui_trophee", title = "Passe de combat + 10 paliers",
 	def = "Le passe premium plus 10 paliers de saison tout de suite.",
 	detail = "Comme le passe premium, avec en plus 10 paliers immédiats (leurs récompenses sont créditées). Pour qui possède déjà le premium, voir « Passe de combat + (suite) ».",
-	notDo = "ne donne aucune force en combat", chance = "non : récompenses de paliers affichées", limit = "achat unique par saison", also = { "packs" },
+	notDo = "ne donne aucune force en combat", chance = EXACT, limit = "achat unique par saison", also = { "packs" },
 }
 
 ---------------------------------------------------------------- Packs
 I.StarterPack = {
 	cat = "packs", icon = "r_cadeau", title = "Pack de départ",
-	def = "Une seule fois : 20 000 pièces, 3 œufs Rares et une potion de chance.",
-	detail = "Contient 20 000 pièces, 3 œufs Rares (espèce, taille, mutation tirées au sort, rareté fixe) et une Potion de chance (+25 points, 15 min). Achat unique, à vie.",
-	notDo = NO_POWER, chance = "oui : espèces, tailles et mutations des 3 œufs Rares (rareté fixe, affichée)", limit = "achat unique", also = { "eggs" },
+	def = "Une seule fois : 20 000 pièces, Chat, Chien et Renard garantis, 15 min de Double pièces.",
+	detail = "Contient 20 000 pièces, 3 œufs Rares GARANTIS (🐱 Chat, 🐶 Chien, 🦊 Renard : taille Normale, sans mutation, niveau 1) et 15 min de Double pièces (revenus x2). Achat unique, à vie. " .. EGG_PLACE,
+	notDo = NO_POWER, chance = PACK_EXACT, limit = "achat unique", also = { "eggs" },
 }
 I.BundleLegend = {
 	cat = "packs", icon = "r_coffre", title = "Pack Légende",
-	def = "1 œuf Ultra Rare, 3 œufs Légendaires et Double chance 60 minutes.",
-	detail = "Contient 1 Œuf Ultra Rare, 3 Œufs Légendaires et 60 min de Double chance (points d'amélioration x2, 70 points au total au plus). Raretés fixes et affichées ; espèces, tailles et mutations tirées au sort. Moins cher que les parties achetées séparément.",
-	notDo = NO_POWER, chance = EGG_CHANCE .. " (pour chaque œuf)", limit = "aucune limite", also = { "eggs", "luck" },
+	def = "Wyrm astral, Lion, Tigre et Licorne garantis, et 60 min de Double pièces.",
+	detail = "Contient 4 œufs GARANTIS : 🐉 Wyrm astral (Ultra Rare), 🦁 Lion, 🐯 Tigre et 🦄 Licorne (Légendaires), taille Normale, sans mutation, niveau 1 ; et 60 min de Double pièces (revenus x2). Moins cher que les parties achetées séparément. " .. EGG_PLACE,
+	notDo = NO_POWER, chance = PACK_EXACT, limit = "aucune limite", also = { "eggs", "luck" },
 }
 I.BundleRoyalNoPass = {
 	cat = "packs", icon = "r_coffre", title = "Coffre royal sans passe",
-	def = "Le Coffre royal pour qui a déjà le passe premium : 2 Ultra Rares, 3 Mythiques.",
-	detail = "Complément pour qui possède déjà le passe de combat premium : mêmes œufs que le Coffre royal (2 Œufs Ultra Rares, 3 Œufs Mythiques), sans repayer le passe (1 499 - 399 = 1 100). Caché et refusé sans le passe premium.",
-	notDo = NO_POWER, chance = EGG_CHANCE .. " (pour chaque œuf)", limit = "aucune limite", also = { "eggs", "season" },
+	def = "Pour qui a déjà le premium : Alien, Calmar stellaire, Dragon, T-Rex, Kraken.",
+	detail = "Complément pour qui possède déjà le passe de combat premium : mêmes œufs GARANTIS que le Coffre royal (👽 Alien, 🦑 Calmar stellaire, 🐲 Dragon, 🦖 T-Rex, 🐙 Kraken ; taille Normale, sans mutation), sans repayer le passe (1 499 - 399 = 1 100). Caché et refusé sans le passe premium. " .. EGG_PLACE,
+	notDo = NO_POWER, chance = PACK_EXACT, limit = "aucune limite", also = { "eggs", "season" },
 }
 I.BundleRoyal = {
 	cat = "packs", icon = "r_coffre", title = "Coffre royal",
-	def = "2 œufs Ultra Rares, 3 œufs Mythiques et le passe de combat premium.",
-	detail = "Contient 2 Œufs Ultra Rares, 3 Œufs Mythiques et le Passe de combat premium (paliers déjà atteints crédités). Pour qui a déjà le passe premium, ce coffre est remplacé par « Coffre royal sans passe ». Raretés fixes et affichées.",
-	notDo = NO_POWER, chance = EGG_CHANCE .. " (pour chaque œuf)", limit = "aucune limite", also = { "eggs", "season" },
+	def = "Alien, Calmar stellaire, Dragon, T-Rex, Kraken garantis et le passe premium.",
+	detail = "Contient 5 œufs GARANTIS : 👽 Alien et 🦑 Calmar stellaire (Ultra Rares), 🐲 Dragon, 🦖 T-Rex et 🐙 Kraken (Mythiques), taille Normale, sans mutation, niveau 1 ; et le Passe de combat premium (paliers déjà atteints crédités). Pour qui a déjà le passe premium, ce coffre est remplacé par « Coffre royal sans passe ». " .. EGG_PLACE,
+	notDo = NO_POWER, chance = PACK_EXACT, limit = "aucune limite", also = { "eggs", "season" },
 }
 
 ---------------------------------------------------------------- Cosmétiques
@@ -13853,12 +13874,12 @@ for n = 1, 6 do
 		cat = "cosmetics", icon = "r_cosmetique_traine", title = "Pose de victoire " .. n,
 		def = "Une animation de victoire pour ton personnage, juste pour le style.",
 		detail = "Un geste cosmétique que tu peux jouer après une victoire. Aucun effet sur le jeu. Une fois achetée, elle est à toi pour toujours.",
-		notDo = "ne donne aucune force, aucun œuf, aucun bonus", chance = "non", limit = "achat unique", also = {},
+		notDo = "ne donne aucune force, aucun œuf, aucun bonus", chance = EXACT, limit = "achat unique", also = {},
 	}
 end
 
 return I
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX141"><Properties><string name="Name">ShopData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopData (LOT 16, boutique pure : DONNÉES, aucun service Roblox)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX143"><Properties><string name="Name">ShopData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopData (LOT 16, boutique pure : DONNÉES, aucun service Roblox)
 -- Ids, prix (R$), catégories et drapeaux de TOUS les achats de la boutique. L'intégrateur appelle `ShopData.merge(Config)` à la fin de Config.lua (ou copie ces champs
 -- dans Config.PRODUCTS / Config.PASSES) : les champs existants (name, emoji, desc, eggTier...) sont conservés, id / robux / cat / random / once / season / eggTier sont posés ici.
 -- Drapeaux : random = achat masqué et refusé si PolicyService restreint ; once = achat unique à vie ; season = achat unique PAR saison (season.premium = n) ;
@@ -13881,26 +13902,26 @@ end
 
 D.ENTRIES = {
 	-- Œufs
-	EggR2 = P(3736703563, 15, "eggs", { random = true, eggTier = 2 }),
-	EggR3 = P(3736703571, 25, "eggs", { random = true, eggTier = 3 }),
-	EggR4 = P(3736703588, 49, "eggs", { random = true, eggTier = 4 }),
-	EggR5 = P(3736703667, 99, "eggs", { random = true, eggTier = 5 }),
-	ExclusiveEgg = P(3734229320, 249, "eggs", { random = true, eggTier = 6 }),
-	EggR7 = P(3736703695, 799, "eggs", { random = true, eggTier = 7 }),
-	EggSecret = P(3736452048, 1499, "eggs", { random = true, eggTier = 8 }),
-	EggExclusive = P(3736452061, 3499, "eggs", { random = true, eggTier = 9 }),
-	EggDivine = P(3736452072, 6999, "eggs", { random = true, eggTier = 10 }),
-	-- Chance & boosts
-	LuckPotionMini = P(3736703579, 29, "luck", { random = true }),
-	LuckPotion = P(3734229337, 99, "luck", { random = true }),
-	GoldenBelt = P(3736121227, 99, "luck", { random = true }),
-	ServerLuck = P(3736121217, 129, "luck", { random = true }),
-	DoubleLuck = P(3736703673, 149, "luck", { random = true }),
-	Lucky = G(2093447290, 149, "luck", { random = true }),
+	EggR2 = P(3736703563, 15, "eggs", { eggTier = 2, guaranteed = true }),
+	EggR3 = P(3736703571, 25, "eggs", { eggTier = 3, guaranteed = true }),
+	EggR4 = P(3736703588, 49, "eggs", { eggTier = 4, guaranteed = true }),
+	EggR5 = P(3736703667, 99, "eggs", { eggTier = 5, guaranteed = true }),
+	ExclusiveEgg = P(3734229320, 249, "eggs", { eggTier = 6, guaranteed = true }),
+	EggR7 = P(3736703695, 799, "eggs", { eggTier = 7, guaranteed = true }),
+	EggSecret = P(3736452048, 1499, "eggs", { eggTier = 8, guaranteed = true }),
+	EggExclusive = P(3736452061, 3499, "eggs", { eggTier = 9, guaranteed = true }),
+	EggDivine = P(3736452072, 6999, "eggs", { eggTier = 10, guaranteed = true }),
+	-- Confort & boosts (lot 18 : avantages fixes, plus aucune chance)
+	LuckPotionMini = P(3736703579, 29, "luck"),
+	LuckPotion = P(3734229337, 99, "luck"),
+	GoldenBelt = P(3736121227, 99, "luck"),
+	ServerLuck = P(3736121217, 129, "luck"),
+	DoubleLuck = P(3736703673, 149, "luck"),
+	Lucky = G(2093447290, 149, "luck"),
 	Fast = G(2097173053, 149, "luck"),
 	Speed = G(2092253306, 149, "luck"),
-	PrivateBelt = G(2098265697, 299, "luck", { random = true }),
-	Lucky2 = G(2102045961, 349, "luck", { random = true }),
+	PrivateBelt = G(2098265697, 299, "luck"),
+	Lucky2 = G(2102045961, 349, "luck"),
 	-- Pièces
 	CoinPackS = P(3736703557, 19, "coins"),
 	CoinPack = P(3734229339, 99, "coins"),
@@ -13923,10 +13944,10 @@ D.ENTRIES = {
 	SeasonUpgradePlus = P(3736704000, 400, "season", { season = true }),
 	SeasonPremiumPlus = P(3736703689, 799, "season", { season = true }),
 	-- Packs
-	StarterPack = P(3734229313, 99, "packs", { random = true, once = true }),
-	BundleLegend = P(3736703706, 999, "packs", { random = true }),
-	BundleRoyalNoPass = P(3736704205, 1100, "packs", { random = true }),
-	BundleRoyal = P(3736703714, 1499, "packs", { random = true }),
+	StarterPack = P(3734229313, 99, "packs", { once = true }),
+	BundleLegend = P(3736703706, 999, "packs"),
+	BundleRoyalNoPass = P(3736704205, 1100, "packs"),
+	BundleRoyal = P(3736703714, 1499, "packs"),
 	-- Cosmétiques
 	EmoteVictory1 = P(3736703619, 39, "cosmetics", { once = true }),
 	EmoteVictory2 = P(3736703629, 39, "cosmetics", { once = true }),
@@ -13944,7 +13965,7 @@ function D.merge(config, info)
 		local bag = e.kind == "pass" and config.PASSES or config.PRODUCTS
 		local def = bag[key] or {}
 		bag[key] = def
-		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier" }) do
+		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed" }) do
 			def[f] = e[f]
 		end
 		if info and info[key] then
@@ -13955,8 +13976,13 @@ function D.merge(config, info)
 	return config
 end
 
+-- LOT 18 : plus aucun hasard payant : chaque entrée porte random = false (identique à Config.PRODUCTS / PASSES).
+for _, e in pairs(D.ENTRIES) do
+	e.random = false
+end
+
 return D
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX142"><Properties><string name="Name">Shop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Shop (LOT 16, boutique PURE : aucune dépendance Roblox, Config / ShopInfo injectés par paramètre)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX144"><Properties><string name="Name">Shop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Shop (LOT 16, boutique PURE : aucune dépendance Roblox, Config / ShopInfo injectés par paramètre)
 -- Catégories, tri, état « Possédé », règle de mise à niveau (palier inférieur déjà possédé -> seul le complément est visible), prix effectif, visibilité
 -- (id renseigné, PolicyService, espèces publiées), contrôle de place AVANT paiement, débordement, texte des probabilités et reçus (un crédit par reçu).
 -- Décision utilisateur : PLUS DE PLAFOND D'ACHAT. Seuls les achats uniques (`once`, passes, poses) et le passe de saison (une fois par saison) sont limités.
@@ -13971,14 +13997,14 @@ Shop.MSG_ROOM = "Fais de la place : ta base et ton sac d'œufs sont pleins."
 Shop.DOUBLE_LUCK_CAP = 70 -- points de chance (puissance) : seule garde conservée de H.2
 
 Shop.CATEGORIES = {
-	{ key = "eggs", title = "Œufs", icon = "egg_r3" },
-	{ key = "luck", title = "Chance & boosts", icon = "r_potion_chance" },
+	{ key = "eggs", title = "Créatures garanties", icon = "egg_r3" }, -- lot 18 : œufs au contenu choisi avant paiement
+	{ key = "luck", title = "Confort & boosts", icon = "r_boost_vitesse" }, -- lot 18 : plus aucune chance vendue
 	{ key = "coins", title = "Pièces", icon = "r_coins_m" },
-	{ key = "base", title = "Base & confort", icon = "ui_bouclier" },
+	{ key = "base", title = "Base & personnalisation", icon = "ui_bouclier" },
 	{ key = "combat", title = "Combat & vol", icon = "ui_epee" },
 	{ key = "season", title = "Passe de combat", icon = "ui_trophee" },
 	{ key = "packs", title = "Packs", icon = "r_coffre" },
-	{ key = "cosmetics", title = "Cosmétiques", icon = "r_cosmetique_traine" },
+	{ key = "cosmetics", title = "Apparences", icon = "r_cosmetique_traine" },
 }
 local CAT_INDEX = {}
 for i, c in ipairs(Shop.CATEGORIES) do
@@ -14011,17 +14037,20 @@ local function eggs(list)
 	return list
 end
 Shop.EFFECTS = {
-	StarterPack = { coins = 20000, eggs = eggs({ { 3, 3 } }), luck = { points = 25, seconds = 900 }, onceMark = true },
-	BundleLegend = { eggs = eggs({ { 7, 1 }, { 5, 3 } }), doubleSeconds = 3600 },
-	BundleRoyal = { eggs = eggs({ { 7, 2 }, { 6, 3 } }), premium = true },
-	BundleRoyalNoPass = { eggs = eggs({ { 7, 2 }, { 6, 3 } }), needsPremium = true },
+	-- lot 18 : contenu EXACT : { tier, n, { espèces } } = n œufs de cette rareté, chacun avec la créature indiquée (indices Config.PETS, taille Normal, sans mutation)
+	StarterPack = { coins = 20000, eggs = eggs({ { 3, 3, { 4, 5, 6 } } }), coinBoost = 900, onceMark = true },
+	BundleLegend = { eggs = eggs({ { 7, 1, { 18 } }, { 5, 3, { 10, 11, 12 } } }), coinBoost = 3600 },
+	BundleRoyal = { eggs = eggs({ { 7, 2, { 16, 17 } }, { 6, 3, { 13, 14, 15 } } }), premium = true },
+	BundleRoyalNoPass = { eggs = eggs({ { 7, 2, { 16, 17 } }, { 6, 3, { 13, 14, 15 } } }), needsPremium = true },
 	SeasonPremium = { premium = true },
 	SeasonUpgradePlus = { plus = true, needsPremium = true },
 	SeasonPremiumPlus = { premium = true, plus = true },
-	LuckPotionMini = { luck = { points = 25, seconds = 300 } },
-	LuckPotion = { luck = { points = 25, seconds = 900 } },
-	DoubleLuck = { doubleSeconds = 1800 },
-	ServerLuck = { server = { luckPoints = 5, seconds = 600 } },
+	-- lot 18 : avantages FIXES (aucune probabilité) : express = temps d'incubation restant x 0,5 ; coinBoost = secondes de revenus x2 (timers.double) ;
+	-- server.coinMul = revenus x1,5 pour tout le serveur ; server.beltSeconds = tapis doré (cadence seulement)
+	LuckPotionMini = { express = 0.5 },
+	LuckPotion = { coinBoost = 900 },
+	DoubleLuck = { coinBoost = 1800 },
+	ServerLuck = { server = { coinMul = 1.5, seconds = 600 } },
 	GoldenBelt = { server = { beltSeconds = 600 } },
 	CoinPackS = { coinPack = { minutes = 5, min = 1000 } },
 	CoinPack = { coinPack = { minutes = 20, min = 5000 } },
@@ -14046,7 +14075,7 @@ function Shop.eggsOf(key)
 	local out = {}
 	if fx and fx.eggs then
 		for _, e in ipairs(fx.eggs) do
-			out[#out + 1] = { tier = e[1], n = e[2] }
+			out[#out + 1] = { tier = e[1], n = e[2], species = e[3] } -- lot 18 : species = créatures PRÉCISES d'un pack (indices d'espèce), absent pour un palier d'œuf
 		end
 	end
 	return out
@@ -14293,25 +14322,7 @@ local function placeEgg(profil, config, tier)
 	return "overflow"
 end
 
----------------------------------------------------------------- Probabilités affichées
-local function pctText(x)
-	local r = math.floor(x * 10 + 0.5) / 10
-	if r % 1 == 0 then
-		return tostring(math.floor(r))
-	end
-	return (string.format("%.1f", r):gsub("%.", ","))
-end
-local function weightsText(list, none)
-	local total = 0
-	for _, x in ipairs(list) do
-		total = total + x.weight
-	end
-	local out = {}
-	for _, x in ipairs(list) do
-		out[#out + 1] = string.format("%s %s %%", x.name == "" and none or x.name, pctText(x.weight / total * 100))
-	end
-	return table.concat(out, ", ")
-end
+---------------------------------------------------------------- Contenu affiché (lot 18 : aucune probabilité payante)
 local function speciesCount(config, tier, open)
 	if type(config.speciesPool) == "function" then
 		return #config.speciesPool(tier, open) -- A5 : espèces tirables maintenant (fenêtres d'événement / de saison)
@@ -14325,31 +14336,34 @@ local function speciesCount(config, tier, open)
 	return n
 end
 
--- Texte de probabilités d'un achat qui contient des œufs (sinon ""). Rareté FIXE affichée, table de contenu (Config.eggContentText avec les points d'amélioration
--- du joueur, `upPoints`, 5 par défaut), espèces, tailles et mutations. Les lignes sont séparées par « \n ». open (A5) : fenêtres ouvertes (profil.open).
+-- Texte de CONTENU EXACT d'un achat qui contient des œufs (sinon ""). Lot 18 : un pack liste ses créatures précises ; un palier d'œuf dit que la créature
+-- est choisie avant le paiement (nombre de créatures disponibles). Taille Normal, sans mutation, niveau 1. Lignes séparées par « \n ».
+-- upPoints est ignoré (signature conservée) ; open (A5) : fenêtres ouvertes (profil.open).
 function Shop.eggContentText(config, key, upPoints, open)
 	local list = Shop.eggsOf(key)
 	if #list == 0 then
 		return ""
 	end
-	local up = 0 -- vague 1 (A2-B3) : un œuf ACHETÉ a une rareté fixe, sans amélioration (Main : champ fx) ; upPoints est ignoré (signature conservée)
 	local lines = {}
 	for _, e in ipairs(list) do
 		local t = config.TIERS[e.tier]
 		if t then
 			local head = e.n > 1 and string.format("%d x Œuf %s", e.n, t.name) or ("Œuf " .. t.name)
-			lines[#lines + 1] = string.format("%s, rareté fixe %s", head, t.name)
-			lines[#lines + 1] = "Contenu : " .. config.eggContentText(e.tier, up)
-			do -- lot 16 : l'espèce Exclusif « de l'événement » arrive au lot 11 ; d'ici là elle est tirée au sort dans la rareté, comme les autres (fiche honnête)
-				local n = speciesCount(config, e.tier, open)
-				if n > 0 then
-					lines[#lines + 1] = string.format("%d espèce%s possible%s, chacune %s %% (espèce tirée au sort dans la rareté).", n, n > 1 and "s" or "", n > 1 and "s" or "", pctText(100 / n))
+			if type(e.species) == "table" and #e.species > 0 then
+				local names = {}
+				for _, sp in ipairs(e.species) do
+					local p = config.PETS[sp]
+					names[#names + 1] = p and ((p.emoji or "") .. " " .. p.name) or "?"
 				end
+				lines[#lines + 1] = string.format("%s, rareté fixe %s : %s", head, t.name, table.concat(names, ", "))
+			else
+				local n = speciesCount(config, e.tier, open)
+				lines[#lines + 1] = string.format("%s garanti, rareté fixe %s", head, t.name)
+				lines[#lines + 1] = string.format("Créature : tu la choisis avant de payer (%d créature%s disponible%s dans cette rareté).", n, n > 1 and "s" or "", n > 1 and "s" or "")
 			end
 		end
 	end
-	lines[#lines + 1] = "Tailles : " .. weightsText(config.SIZES, "Normal") .. "."
-	lines[#lines + 1] = "Mutations : " .. weightsText(config.MUTS, "Aucune") .. "."
+	lines[#lines + 1] = "Taille Normal, sans mutation, niveau 1 : contenu exact, aucune part de hasard."
 	return table.concat(lines, "\n")
 end
 
@@ -14376,7 +14390,7 @@ function Shop.card(config, info, profil, key, restricted)
 	return {
 		key = key, title = i.title, def = i.def, detail = i.detail, notDo = i.notDo, chance = i.chance, limit = i.limit, icon = i.icon,
 		price = Shop.priceFor(profil, offre) or offre.price, state = st, owned = st == "owned", label = st == "owned" and Shop.OWNED_LABEL or nil,
-		odds = offre.random and Shop.eggContentText(config, key, nil, type(profil) == "table" and profil.open or nil) or "", seeAlso = also,
+		odds = Shop.eggContentText(config, key, nil, type(profil) == "table" and profil.open or nil), seeAlso = also, -- lot 18 : contenu exact, jamais une probabilité
 	}
 end
 
@@ -14477,12 +14491,13 @@ function Shop.grant(profil, key, receiptId, config)
 
 	if fx.eggs then
 		local placed = { slot = 0, bag = 0, overflow = 0 }
-		delta.eggs = {}
+		delta.eggs, delta.species = {}, {}
 		for _, e in ipairs(fx.eggs) do
-			for _ = 1, e[2] do
+			for i = 1, e[2] do
 				local where = placeEgg(profil, config, e[1])
 				placed[where] = placed[where] + 1
 				delta.eggs[#delta.eggs + 1] = e[1]
+				delta.species[#delta.eggs] = type(e[3]) == "table" and e[3][i] or false -- lot 18 : créature précise d'un pack (false : choisie avant paiement)
 			end
 		end
 		delta.placed = placed
@@ -14490,14 +14505,12 @@ function Shop.grant(profil, key, receiptId, config)
 	if delta.coins and delta.coins > 0 then
 		profil.coins = (type(profil.coins) == "number" and profil.coins or 0) + delta.coins
 	end
-	if fx.luck then
-		delta.luck = { points = fx.luck.points, seconds = fx.luck.seconds }
-		addTimer(profil, "luck", fx.luck.seconds)
+	if fx.coinBoost then -- lot 18 : revenus x2 pendant coinBoost secondes (timers.double), plus aucune chance
+		delta.coinBoost = fx.coinBoost
+		addTimer(profil, "double", fx.coinBoost)
 	end
-	if fx.doubleSeconds then
-		delta.doubleSeconds = fx.doubleSeconds
-		delta.doubleCap = Shop.DOUBLE_LUCK_CAP
-		addTimer(profil, "double", fx.doubleSeconds)
+	if fx.express then
+		delta.express = fx.express
 	end
 	if fx.server then
 		delta.server = fx.server
@@ -14557,7 +14570,7 @@ function Shop.grantPass(profil, key)
 end
 
 return Shop
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX143"><Properties><string name="Name">Season</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Season
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX145"><Properties><string name="Name">Season</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Season
 -- LOT 16 (G.5 + addendum B) : logique PURE de la Passe de combat (aucun service Roblox, aucun os.time : le SERVEUR passe `nowUtc` en secondes).
 -- Usage : local S = Season.new(Config, SeasonData). Config fournit TIERS (rareté par NOM) et PETS (espèce Exclusif de la saison).
 -- Champs de profil (profil.season) : { n, xp, day, dayXp, claimedFree, claimedPrem, premium, plus, prev }
@@ -14787,9 +14800,49 @@ function Season.new(Config, SD)
 		end
 		local out = {}
 		for _, e in ipairs(entries) do
-			out[#out + 1] = resolveEntry(n, e)
+			local g = resolveEntry(n, e)
+			if track == "premium" and g.kind == "egg" then
+				S.exactEgg(g, n, t) -- lot 18 : la piste premium est PAYANTE : chaque œuf y contient une créature précise, affichée sur le palier
+			end
+			out[#out + 1] = g
 		end
 		return out
+	end
+
+	-- Lot 18 : créatures précises d'un œuf de la piste premium (déterministe : saison n, palier t ; aucune part de hasard).
+	-- g.species = indices d'espèce (un par œuf), g.label = « Rare : 🐱 Chat » (texte affiché sur le palier et à la réception).
+	function S.exactEgg(g, n, t)
+		local pool = {}
+		if type(Config.PETS) ~= "table" then
+			return g
+		end
+		local cand = type(Config.speciesPool) == "function" and Config.speciesPool(g.tier, nil) or nil
+		if type(cand) ~= "table" then
+			cand = {}
+			for i in ipairs(Config.PETS) do
+				cand[#cand + 1] = i
+			end
+		end
+		for _, i in ipairs(cand) do
+			local p = Config.PETS[i]
+			if type(p) == "table" and p.tier == g.tier and type(p.name) == "string" then
+				pool[#pool + 1] = i -- garde : jamais une espèce absente ou d'une autre rareté (configs de test partielles)
+			end
+		end
+		if #pool == 0 then
+			return g
+		end
+		local count = math.max(1, math.floor(tonumber(g.n) or 1))
+		local list, names = {}, {}
+		for i = 1, count do
+			local sp = pool[((n * 7 + t + i - 1) % #pool) + 1]
+			list[i] = sp
+			local p = Config.PETS[sp]
+			names[#names + 1] = (p.emoji or "") .. " " .. p.name
+		end
+		g.species = list
+		g.label = tostring(g.name) .. " : " .. table.concat(names, ", ") -- g.name reste le nom de la rareté (compatibilité)
+		return g
 	end
 
 	---------------------------------------------------------------- XP
@@ -15049,7 +15102,7 @@ function Season.new(Config, SD)
 end
 
 return Season
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX144"><Properties><string name="Name">SeasonData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SeasonData
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX146"><Properties><string name="Name">SeasonData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SeasonData
 -- LOT 16 (G.5 + addendum B) : DONNÉES de la Passe de combat (aucune logique, aucun service Roblox). Les raretés sont des NOMS résolus par Config.TIERS (jamais de rang en dur).
 -- Modifiable sans toucher Season.lua : durée, date de début, XP par source, plafond/jour, XP par palier, récompenses des deux pistes, thèmes et espèces de saison.
 local D = {}
@@ -15190,7 +15243,7 @@ D.PREMIUM_TRACK = {
 }
 
 return D
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX145"><Properties><string name="Name">Offers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Offers
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX147"><Properties><string name="Name">Offers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Offers
 -- LOT 16 : OFFRES CONTEXTUELLES à l'écran, logique PURE (aucun service Roblox, aucune instance, aucun hasard). Une offre à la fois, 3 par session, 300 s d'écart,
 -- jamais pendant une action, jamais juste après un achat, jamais ce que le joueur possède ou ce qui est indisponible. Le client affiche la carte (bouton Fermer toujours
 -- visible) et ouvre la MEME fiche que le kiosque ; le serveur reste seul juge de l'achat. Style : pas de `+=`, pas de `continue`, gardes de type partout.
@@ -15423,7 +15476,7 @@ function Offers.expired(state, now, ctx)
 end
 
 return Offers
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX146"><Properties><string name="Name">OffersData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/OffersData
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX148"><Properties><string name="Name">OffersData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/OffersData
 -- LOT 16 : DONNEES PURES des offres contextuelles à l'écran (une carte à la fois, fermable d'un geste). Aucune instance, aucun service Roblox.
 -- Règles (décisions utilisateur, ACHATS_DEFINITIONS « Règles communes ») : jamais de fausse urgence, aucun minuteur affiché, aucune promesse de gain,
 -- 3 offres par session, 300 s entre deux, aucune offre juste après un achat, jamais ce que le joueur possède, jamais un achat sans id ou masqué (PolicyService),
@@ -15447,22 +15500,22 @@ OffersData.BUSY = { "flying", "cinematic", "inCombat", "carrying", "chased", "ha
 -- `calm` = n'apparaît que dans un moment calme (ctx.calm), jamais en pleine action. `random` est lu dans la définition du Config (PolicyService).
 OffersData.LIST = {
 	{ id = "baseFull", key = "ExtraSlots", kind = "pass", when = "baseFull", title = "+4 emplacements", text = "Ta base est pleine. Ajoute 4 emplacements d'œufs, pour toujours." },
-	{ id = "firstLegend", key = "DoubleLuck", kind = "product", when = "firstLegend", title = "Double chance", text = "30 min de points de chance doublés (70 points au maximum). Rien n'est garanti." },
+	{ id = "firstLegend", key = "DoubleLuck", kind = "product", when = "firstLegend", title = "Double pièces", text = "Tes revenus de pièces x2 pendant 30 min. Contenu exact, rien d'autre." },
 	{ id = "streak", key = "StreakRestore", kind = "product", when = "streakAtRisk", title = "Sauvetage de série", text = "Rétablis ta série de connexion. Il existe un moyen gratuit : les 3 quêtes du jour." },
 	{ id = "quota", key = "ArenaTickets", kind = "product", when = "towerQuotaExhausted", title = "Ticket d'arène", text = "5 combats de tour de plus aujourd'hui. Aucune force n'est vendue." },
-	{ id = "starter", key = "StarterPack", kind = "product", when = "starterDays", calm = true, title = "Pack de départ", text = "Une seule fois : 20 000 pièces, 3 œufs Rares et une potion de chance." },
+	{ id = "starter", key = "StarterPack", kind = "product", when = "starterDays", calm = true, title = "Pack de départ", text = "Une seule fois : 20 000 pièces, Chat, Chien et Renard garantis, 15 min de Double pièces." },
 }
 
 -- Offre d'œuf adaptée au palier : cherche l'achat dont eggTier == t (clé « EggR<t> » d'abord).
 OffersData.EGG = { id = "egg", when = "eggOffer", calm = true, kind = "product", title = "Un œuf pour ta base" }
 
-OffersData.EGG_TEXT = "Un œuf de rareté fixe %s, posé dans ta base. Espèce et taille tirées au sort."
+OffersData.EGG_TEXT = "Un œuf %s garanti : tu choisis la créature exacte avant de payer." -- lot 18 : plus aucun hasard payant
 
 -- Mots interdits dans les textes d'offre (fausse urgence, pression, promesse). Vérifié par les tests.
 OffersData.FORBIDDEN_WORDS = { "dernière chance", "dépêche", "vite", "limité", "limitée", "stock", "expire", "plus que", "maintenant ou jamais", "offre spéciale", "promo", "-50", "gratuit à vie", "tu vas obtenir", "garanti !" }
 
 return OffersData
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX147"><Properties><string name="Name">SellersData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SellersData
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX149"><Properties><string name="Name">SellersData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SellersData
 -- LOT 16 : DONNEES PURES des 8 vendeurs PNJ du hub (un par catégorie de la boutique du kiosque). Aucun service Roblox, aucune instance : testé hors de Roblox
 -- (tests/sellers.luau). Source unique pour ServerScriptService/Sellers (construction, prompts, validation serveur) et pour le client (onglet à ouvrir).
 -- Repères : Nord = -Z, Est = +X. Le « devant » d'un vendeur (étiquette, comptoir) regarde le kiosque central.
@@ -15498,10 +15551,10 @@ SellersData.BILLBOARD = { maxDistance = 60, width = 280, height = 132, offsetY =
 -- `lines` = 2 exemples courts (sans prix, sans urgence). Les prix affichés sont calculés sur les achats réellement disponibles (id > 0).
 SellersData.VENDORS = {
 	{ id = "eggs", tab = "eggs", key = "vendor_eggs", asset = 138633300069014, emoji = "🥚", title = "Œufs", color = { 255, 214, 120 },
-		lines = { "Œufs de rareté fixe", "Espèce tirée au sort, probabilités affichées" },
+		lines = { "Œufs garantis : tu choisis la créature", "Contenu exact, affiché avant l'achat" },
 		keys = { "EggR2", "EggR3", "EggR4", "EggR5", "ExclusiveEgg", "EggR7", "EggSecret", "EggExclusive", "EggDivine" } },
-	{ id = "luck", tab = "luck", key = "vendor_luck", asset = 137414127061497, emoji = "🍀", title = "Chance & boosts", color = { 120, 220, 120 },
-		lines = { "Potions, tapis doré, passes de chance", "Aucun pet n'est garanti" },
+	{ id = "luck", tab = "luck", key = "vendor_luck", asset = 137414127061497, emoji = "👟", title = "Confort & boosts", color = { 120, 220, 120 },
+		lines = { "Potions de pièces, tapis doré, passes de confort", "Contenu exact, affiché avant l'achat" },
 		keys = { "LuckPotionMini", "LuckPotion", "GoldenBelt", "ServerLuck", "DoubleLuck", "Lucky", "Fast", "Speed", "PrivateBelt", "Lucky2" } },
 	{ id = "coins", tab = "coins", key = "vendor_coins", asset = 82919202214027, emoji = "🪙", title = "Pièces", color = { 255, 200, 60 },
 		lines = { "Sacs de pièces", "Revenus x2 pour toujours" },
@@ -15747,7 +15800,390 @@ function SellersData.footprints(layout)
 end
 
 return SellersData
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX148"><Properties><string name="Name">Bestiary</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Bestiary (LOT 11, C.1 et C.2 de obsidian-studio/Jeux/LOTS_9_PLUS.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX150"><Properties><string name="Name">EggChoice</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EggChoice (LOT 18 « monétisation transparente » : œufs GARANTIS, module PUR, aucun service Roblox)
+-- Décision de l'utilisateur (audit/D_DECISIONS_UTILISATEUR.md §2) : plus AUCUN hasard payant. Les 9 œufs payants (EggR2..EggDivine) deviennent des PALIERS
+-- DE PRIX (même id, même prix) : le joueur choisit AVANT paiement la créature exacte qu'il reçoit.
+--   Système A « œuf garanti » : n'importe quelle créature de la rareté du palier (liste complète, espèces ouvertes maintenant).
+--   Système B « trois au choix » : trois créatures de la rareté, rotation DÉTERMINISTE par jour UTC (Park-Miller 48271 mod 2^31-1, graine = jour et rareté).
+-- Le serveur valide la sélection (espèce dans l'offre), la garde EN ATTENTE par produit (profil d.eggSel, sauvegardé avant l'invite), puis ProcessReceipt
+-- livre EXACTEMENT cette espèce : taille Normale, sans mutation, niveau 1 (la force vient du niveau gagné en jouant). Aucun tirage dans ce module.
+-- Style : pas de `+=`, pas de `continue`, pas de math.atan2, aucun générateur aléatoire (compatibilité lupa).
+local E = {}
+
+-- Palier de prix -> rareté de l'œuf (identique à Shop.EFFECTS / Config.SHOP eggTier). Ordre d'affichage = prix croissant.
+E.KEYS = { "EggR2", "EggR3", "EggR4", "EggR5", "ExclusiveEgg", "EggR7", "EggSecret", "EggExclusive", "EggDivine" }
+E.TIER_OF = { EggR2 = 2, EggR3 = 3, EggR4 = 4, EggR5 = 5, ExclusiveEgg = 6, EggR7 = 7, EggSecret = 8, EggExclusive = 9, EggDivine = 10 }
+E.MODES = { A = true, B = true }
+E.TRIO = 3 -- créatures de l'offre B
+E.SELECT_SECONDS = 600 -- une sélection ouvre l'invite d'achat pendant 10 min
+E.KEEP_SECONDS = 7 * 86400 -- une sélection reste livrable 7 jours (reçu traité après une déconnexion ou un redémarrage de serveur)
+E.SIZE, E.MUT, E.LEVEL = 2, 1, 1 -- taille Normale (Config.SIZES[2]), aucune mutation (Config.MUTS[1]), niveau 1
+E.PM_A, E.PM_M = 48271, 2147483647
+
+function E.tierOf(key)
+	return type(key) == "string" and E.TIER_OF[key] or nil
+end
+function E.keyOfTier(tier)
+	for _, k in ipairs(E.KEYS) do
+		if E.TIER_OF[k] == tier then
+			return k
+		end
+	end
+	return nil
+end
+local function isInt(x)
+	return type(x) == "number" and x == x and x % 1 == 0
+end
+
+-- Espèces de la rareté proposées MAINTENANT (open = fenêtres d'événement / de saison ouvertes, calculées par le serveur ; nil = aucune).
+function E.listA(Config, key, open)
+	local tier = E.tierOf(key)
+	if not tier then
+		return {}
+	end
+	if type(Config.speciesPool) == "function" then
+		return Config.speciesPool(tier, open)
+	end
+	local out = {}
+	for i, p in ipairs(Config.PETS or {}) do
+		if p.tier == tier then
+			out[#out + 1] = i
+		end
+	end
+	return out
+end
+
+-- Graine Park-Miller dans [1, 2^31 - 2] (multiplication en double précision : 48271 x 2^31 < 2^53).
+local function nextPm(x)
+	return (x * E.PM_A) % E.PM_M
+end
+function E.seed(day, tier)
+	local d = isInt(day) and day or 0
+	local s = (d * 7919 + (isInt(tier) and tier or 0) * 104729) % (E.PM_M - 1)
+	if s < 0 then
+		s = s + (E.PM_M - 1)
+	end
+	return s + 1
+end
+
+-- Offre B du jour `day` (jour UTC = os.time() // 86400) : 3 espèces distinctes de la rareté, mêmes pour tous les joueurs et tous les serveurs ce jour-là.
+function E.trio(Config, key, day, open)
+	local pool = E.listA(Config, key, open)
+	local list = {}
+	for i, v in ipairs(pool) do
+		list[i] = v
+	end
+	if #list <= E.TRIO then
+		return list
+	end
+	local x = E.seed(day, E.tierOf(key))
+	for i = 1, E.TRIO do
+		x = nextPm(x)
+		local j = i + (x % (#list - i + 1))
+		list[i], list[j] = list[j], list[i]
+	end
+	local out = {}
+	for i = 1, E.TRIO do
+		out[i] = list[i]
+	end
+	return out
+end
+
+local function contains(list, v)
+	for _, x in ipairs(list) do
+		if x == v then
+			return true
+		end
+	end
+	return false
+end
+
+-- Validation d'une sélection envoyée par le client. sel = { mode = "A"|"B", key = clé de palier (ou tier = rareté), sp = indice d'espèce }.
+-- Retourne (true, clé, espèce, mode) ou (false, motif) : "args" | "mode" | "key" | "species" | "offer".
+function E.validate(Config, sel, day, open)
+	if type(sel) ~= "table" then
+		return false, "args"
+	end
+	local mode = sel.mode
+	if type(mode) ~= "string" or not E.MODES[mode] then
+		return false, "mode"
+	end
+	local key = sel.key
+	if key == nil and isInt(sel.tier) then
+		key = E.keyOfTier(sel.tier)
+	end
+	if type(key) ~= "string" or not E.TIER_OF[key] then
+		return false, "key"
+	end
+	local sp = sel.sp
+	if sp == nil then
+		sp = sel.speciesIdx
+	end
+	if not isInt(sp) or sp < 1 or type(Config.PETS) ~= "table" or not Config.PETS[sp] then
+		return false, "species"
+	end
+	if Config.PETS[sp].tier ~= E.TIER_OF[key] then
+		return false, "offer"
+	end
+	local allowed = mode == "B" and E.trio(Config, key, day, open) or E.listA(Config, key, open)
+	if not contains(allowed, sp) then
+		return false, "offer"
+	end
+	return true, key, sp, mode
+end
+
+---------------------------------------------------------------- Sélections en attente (profil d.eggSel = { [clé] = { sp, m, at } })
+function E.setPending(store, key, mode, sp, now)
+	if type(store) ~= "table" or not E.TIER_OF[key] or not isInt(sp) or not isInt(now) then
+		return false
+	end
+	store[key] = { sp = sp, m = mode == "B" and "B" or "A", at = now }
+	return true
+end
+-- Sélection valable pour OUVRIR l'invite (10 min) : entrée ou nil.
+function E.freshPending(store, key, now)
+	local e = type(store) == "table" and store[key] or nil
+	if type(e) == "table" and isInt(e.sp) and isInt(e.at) and isInt(now) and now >= e.at and now - e.at <= E.SELECT_SECONDS then
+		return e
+	end
+	return nil
+end
+-- Espèce à livrer pour un reçu de `key` : la sélection en attente (7 jours), sinon le PREMIER choix de l'offre B du jour (jamais un tirage).
+-- La sélection est consommée. Retourne (espèce, "choice" | "fallback") ou (nil, "none") si la rareté n'a aucune espèce ouverte.
+function E.resolve(Config, store, key, day, now, open)
+	local tier = E.tierOf(key)
+	if not tier then
+		return nil, "none"
+	end
+	local e = type(store) == "table" and store[key] or nil
+	if type(e) == "table" and isInt(e.sp) and isInt(e.at) and isInt(now) and now - e.at <= E.KEEP_SECONDS and now >= e.at - 60
+		and type(Config.PETS) == "table" and Config.PETS[e.sp] and Config.PETS[e.sp].tier == tier then
+		store[key] = nil -- consommée : un reçu = une créature
+		return e.sp, "choice"
+	end
+	if type(store) == "table" then
+		store[key] = nil -- sélection périmée ou invalide : retirée
+	end
+	local t = E.trio(Config, key, day, open)
+	if t[1] then
+		return t[1], "fallback"
+	end
+	for i, p in ipairs(Config.PETS or {}) do -- aucune espèce ouverte (fenêtre d'événement fermée après le paiement) : première espèce de la rareté
+		if p.tier == tier then
+			return i, "fallback"
+		end
+	end
+	return nil, "none"
+end
+-- Assainit une table de sélections chargée d'une sauvegarde (clés connues, espèce de la bonne rareté, moins de 7 jours). Idempotent.
+function E.sanitize(Config, saved, now)
+	local out = {}
+	if type(saved) ~= "table" then
+		return out
+	end
+	for _, key in ipairs(E.KEYS) do
+		local e = saved[key]
+		if type(e) == "table" and isInt(e.sp) and isInt(e.at) and type(Config.PETS) == "table" and Config.PETS[e.sp] and Config.PETS[e.sp].tier == E.TIER_OF[key]
+			and (not isInt(now) or (now - e.at <= E.KEEP_SECONDS and e.at <= now + 60)) then
+			out[key] = { sp = e.sp, m = e.m == "B" and "B" or "A", at = e.at }
+		end
+	end
+	return out
+end
+
+---------------------------------------------------------------- Fiche d'une créature (affichage) et textes
+-- Battle (facultatif) : STATS, SPECIES_TYPE, SPECIES_SKILL, SKILLS, TYPE_LABEL, TYPE_EMOJI. Stats au NIVEAU 1, taille Normale, sans mutation.
+function E.card(Config, idx, Battle)
+	local def = type(Config.PETS) == "table" and Config.PETS[idx] or nil
+	if type(def) ~= "table" then
+		return nil
+	end
+	local tierDef = Config.TIERS and Config.TIERS[def.tier] or nil
+	local c = {
+		sp = idx, name = def.name, emoji = def.emoji, tier = def.tier, tierName = tierDef and tierDef.name or "?", income = def.inc,
+		size = Config.SIZES and Config.SIZES[E.SIZE] and Config.SIZES[E.SIZE].name or "Normal", mutation = "aucune", level = E.LEVEL,
+	}
+	if type(Battle) == "table" then
+		local st = Battle.STATS and Battle.STATS[def.tier]
+		if st then
+			c.hp, c.atk, c.spd = st.hp, st.atk, st.spd
+		end
+		local ty = Battle.SPECIES_TYPE and Battle.SPECIES_TYPE[idx]
+		if ty then
+			c.type = (Battle.TYPE_LABEL and Battle.TYPE_LABEL[ty]) or ty
+			c.typeEmoji = Battle.TYPE_EMOJI and Battle.TYPE_EMOJI[ty] or ""
+		end
+		local sk = Battle.SPECIES_SKILL and Battle.SPECIES_SKILL[idx]
+		if sk and Battle.SKILLS and Battle.SKILLS[sk] then
+			c.skill = Battle.SKILLS[sk].name
+		end
+	end
+	return c
+end
+-- « Tu reçois : … » : contenu EXACT d'un achat d'œuf garanti (aucun mot de hasard).
+function E.receiveText(Config, idx)
+	local c = E.card(Config, idx)
+	if not c then
+		return "Tu reçois : ?"
+	end
+	return string.format("Tu reçois : %s %s (%s), dans un œuf garanti. Taille %s, sans mutation, niveau 1.", tostring(c.emoji or ""), c.name, c.tierName, c.size)
+end
+-- Ligne de fiche (stats et capacité), pour l'écran de choix.
+function E.statsText(c)
+	if type(c) ~= "table" then
+		return ""
+	end
+	local bits = { string.format("Revenu %s/s", tostring(c.income)) }
+	if c.hp then
+		bits[#bits + 1] = string.format("PV %d · Attaque %d · Vitesse %d (niveau 1)", c.hp, c.atk, c.spd)
+	end
+	if c.type then
+		bits[#bits + 1] = "Type " .. (c.typeEmoji or "") .. c.type .. (c.skill and (" · Capacité : " .. c.skill) or "")
+	end
+	return table.concat(bits, "\n")
+end
+
+return E
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX151"><Properties><string name="Name">ShopView</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopView (LOT 18 « boutique transparente » : logique d'AFFICHAGE pure, aucun service Roblox, testée par tests/lot18.luau)
+-- Le client (Client.client.lua, L15.renderRobux / L15.renderEggChoice) ne fait que dessiner ce que ce module décide : textes des lignes, notes de la fiche,
+-- écran des trois cartes (sélection, « Tu reçois : … », bouton « Confirmer · prix »). Aucun mot de hasard ni probabilité dans les textes produits (V.clean).
+-- Tailles : toute cible tactile >= V.MIN_TARGET px (mobile), boutons sélectionnables à la manette (SelectionGroup sur la liste, côté client).
+-- Style : pas de `+=`, pas de `continue`, pas de math.atan2 (compatibilité lupa).
+local V = {}
+
+V.MIN_TARGET = 44 -- px : plus petite cible tactile admise (recommandation mobile)
+V.BUTTON = { w = 112, h = 44 } -- bouton d'action d'une ligne
+V.SMALL = { w = 44, h = 44 } -- petit bouton secondaire d'une ligne
+V.ROW_H = 64 -- hauteur d'une ligne (contient le bouton)
+V.CHIP_H = 44 -- pastille de catégorie
+
+-- Mots interdits dans un texte de boutique (en minuscules) : aucune promesse de probabilité, aucun tirage payant.
+V.BANNED = { "🎲", "probabilit", "tirage", "tiré au sort", "tirée au sort", "tirés au sort", "tirées au sort", "au hasard", "chance de", "1 sur ", "aléatoire" }
+
+-- Vrai si le texte ne contient aucun mot interdit (« aucun hasard » / « aucune part de hasard » restent permis : ils l'annoncent).
+function V.clean(s)
+	if type(s) ~= "string" then
+		return true
+	end
+	local low = string.lower(s)
+	for _, w in ipairs(V.BANNED) do
+		if string.find(low, w, 1, true) then
+			return false, w
+		end
+	end
+	return true
+end
+
+local function priceText(price)
+	return tostring(type(price) == "number" and price or 0) .. " R$"
+end
+V.priceText = priceText
+
+V.LIST_FOOTER = "Chaque fiche montre le contenu exact avant l'achat ; Roblox confirme le prix avant tout paiement. Aucun achat ne donne de force en combat ni de protection contre le vol."
+V.EMPTY = "Rien à afficher ici pour l'instant."
+
+-- Ligne de liste d'une offre (catégorie de la boutique).
+function V.listRow(o, info, ownedLabel)
+	local title = (type(info) == "table" and type(info.title) == "string") and info.title or tostring(o.key)
+	local desc = (type(info) == "table" and type(info.def) == "string") and info.def or ""
+	return { title = title, desc = desc, btn = o.owned and (ownedLabel or "✅ Possédé") or priceText(o.price), owned = o.owned == true }
+end
+
+-- Bouton principal d'une fiche.
+function V.buyLabel(c)
+	if c.owned then
+		return "✅ Possédé"
+	end
+	return "Acheter · " .. priceText(c.price)
+end
+
+-- Notes d'une fiche (dans l'ordre d'affichage). c = Shop.card(...).
+function V.cardNotes(c)
+	local out = {}
+	out[#out + 1] = "📋 " .. tostring(c.detail or "")
+	if type(c.odds) == "string" and c.odds ~= "" then
+		out[#out + 1] = "📦 Tu reçois :\n" .. c.odds
+	end
+	out[#out + 1] = "✅ Contenu : " .. tostring(c.chance or "")
+	out[#out + 1] = "🚫 Ce que l'achat ne fait pas : " .. tostring(c.notDo or "") .. "."
+	out[#out + 1] = "🔁 " .. (c.limit == "aucune limite" and "Achat répétable." or ("Limite : " .. tostring(c.limit) .. ".")) .. " Prix : " .. priceText(c.price) .. ", confirmé par Roblox avant tout paiement."
+	if type(c.seeAlso) == "table" and #c.seeAlso > 0 then
+		out[#out + 1] = "👀 Voir aussi : " .. table.concat(c.seeAlso, ", ")
+	end
+	return out
+end
+
+-- Écran de choix d'un œuf garanti. E = EggChoice, c = Shop.card(...) de l'œuf.
+-- opts = { mode = "A" | "B", day = jour UTC, open = fenêtres ouvertes, pick = espèce touchée, battle = BattleData (stats) }.
+-- Renvoie { mode, pick, header, modes = { {key, title, desc, on, btn} x2 }, cards = { {sp, emoji, tier, title, desc, picked, btn} }, confirm = nil | {label, receive, desc}, hint, notes }.
+function V.eggChoice(Config, E, c, opts)
+	opts = type(opts) == "table" and opts or {}
+	local mode = (opts.mode == "A" or opts.mode == "B") and opts.mode or "B"
+	local list = mode == "B" and E.trio(Config, c.key, opts.day, opts.open) or E.listA(Config, c.key, opts.open)
+	local pick
+	for _, sp in ipairs(list) do
+		if sp == opts.pick then
+			pick = sp
+		end
+	end
+	local m = { mode = mode, pick = pick, cards = {}, notes = {} }
+	m.header = "🥚 " .. tostring(c.title) .. " · " .. priceText(c.price) .. " · Œuf GARANTI : tu choisis la créature, tu reçois exactement celle-là."
+	m.modes = {
+		{ key = "B", title = "Trois créatures du jour", desc = "Trois fiches, renouvelées chaque jour à minuit UTC.", on = mode == "B" },
+		{ key = "A", title = "Liste complète", desc = "Toutes les créatures de cette rareté.", on = mode == "A" },
+	}
+	for _, x in ipairs(m.modes) do
+		x.btn = x.on and "Affiché" or "Voir"
+	end
+	for _, sp in ipairs(list) do
+		local card = E.card(Config, sp, opts.battle)
+		if card then
+			m.cards[#m.cards + 1] = { sp = sp, emoji = card.emoji, tier = card.tier, title = card.name .. " · " .. card.tierName, desc = E.statsText(card), picked = pick == sp, btn = pick == sp and "✅ Choisie" or "Choisir" }
+		end
+	end
+	if pick then
+		m.confirm = { label = "Confirmer · " .. priceText(c.price), receive = "✅ " .. E.receiveText(Config, pick), desc = priceText(c.price) .. ", confirmé ensuite par Roblox.", key = c.key, mode = mode, speciesIdx = pick }
+	else
+		m.hint = "👆 Touche « Choisir » sur une créature pour voir exactement ce que tu reçois."
+	end
+	m.notes[#m.notes + 1] = "📋 Taille Normale, sans mutation, niveau 1 : la force en combat vient du niveau gagné en jouant."
+	m.notes[#m.notes + 1] = "🚫 Ce que l'achat ne fait pas : " .. tostring(c.notDo or "") .. "."
+	return m
+end
+
+-- Tous les textes visibles d'un modèle (pour vérifier V.clean d'un coup).
+function V.texts(m)
+	local out = {}
+	local function add(s)
+		if type(s) == "string" then
+			out[#out + 1] = s
+		end
+	end
+	add(m.header)
+	add(m.hint)
+	for _, x in ipairs(m.modes or {}) do
+		add(x.title)
+		add(x.desc)
+		add(x.btn)
+	end
+	for _, x in ipairs(m.cards or {}) do
+		add(x.title)
+		add(x.desc)
+		add(x.btn)
+	end
+	if m.confirm then
+		add(m.confirm.label)
+		add(m.confirm.receive)
+		add(m.confirm.desc)
+	end
+	for _, s in ipairs(m.notes or {}) do
+		add(s)
+	end
+	return out
+end
+
+return V
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX152"><Properties><string name="Name">Bestiary</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Bestiary (LOT 11, C.1 et C.2 de obsidian-studio/Jeux/LOTS_9_PLUS.md)
 -- Les 78 espèces de Chipe-Œufs. MODULE DE DONNÉES PUR : aucun service Roblox, seulement `Color3.fromRGB` (global Roblox ; simulé par les tests).
 -- Config.PETS = Bestiary.PETS (voir README « Brancher »). L'INDICE D'ESPÈCE EST STABLE POUR TOUJOURS : il est stocké dans les profils (dex, pets, défenses PvP).
 -- Les indices 1 à 18 sont les 18 espèces historiques, identiques octet pour octet à l'ancien Config.PETS (nom, revenu, couleur, repli) : ne jamais les modifier.
@@ -16891,7 +17327,7 @@ function Bestiary.fallback(idx)
 end
 
 return Bestiary
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX149"><Properties><string name="Name">PetXp</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetXp   (LOT 12 partie B, D.6)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX153"><Properties><string name="Name">PetXp</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetXp   (LOT 12 partie B, D.6)
 -- Expérience et niveaux des pets : module PUR (aucun service Roblox, aucun require). L'XP est stockée sur l'emplacement du pet : `slot.x` = XP CUMULÉE (entier, champ déjà
 -- créé à 0 par la migration v11 et assaini par Data.merge). Niveau 1 à 20 ; chaque niveau donne +1,5 % de pv et d'attaque (Battle.unit : stat x PetXp.statMul(niveau)).
 -- RÈGLE FERME : l'XP de pet ne s'obtient QU'EN JOUANT (combat PvE/PvP/PNJ, carte Expérience D.5). Aucun produit, aucun pass, aucun reçu ne donne d'XP de pet
@@ -17086,7 +17522,7 @@ function PetXp.trainerAdd(trainer, amount)
 end
 
 return PetXp
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX150"><Properties><string name="Name">BattleRewards</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/BattleRewards   (LOT 12 partie B, D.5)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX154"><Properties><string name="Name">BattleRewards</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/BattleRewards   (LOT 12 partie B, D.5)
 -- Récompense AU CHOIX après une victoire PvE (tour des Dresseurs, combats de PNJ) : module PUR (aucun service Roblox). Ne remplace pas Rewards.lua (série / calendrier du lot 15).
 -- Le SERVEUR tire 3 cartes de 3 catégories DIFFÉRENTES (poids : Pièces 30, Expérience 25, Œuf 15, Vitesse 15, Effet 15 ; aux boss, une des 3 est toujours l'Œuf), les enregistre dans
 -- `data.battle.pendingPick = { id, cards, expires, floor, mode }` puis les envoie au client ; le joueur en choisit une en 15 s, sinon la première. Se déconnecter ou relancer ne
@@ -17452,7 +17888,7 @@ function BattleRewards.view(Config, pick, now)
 end
 
 return BattleRewards
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX151"><Properties><string name="Name">Duel</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Duel   (lot 13, E.1 E.2 E.4, B.4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX155"><Properties><string name="Name">Duel</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Duel   (lot 13, E.1 E.2 E.4, B.4)
 -- Règles PURES du duel local et des ligues (aucun service Roblox, aucun require, horloge injectée, jamais d'erreur sur entrée invalide). Pas de += ni de continue (lanceur lupa).
 -- Le serveur (Main.server.lua) fait les effets (placement sur le sable, Battle.turn, notifications) ; ce module décide.
 --   Duel.canChallenge(ctx, cfg)        -> ok, raison, côté ("a" défieur | "b" défié)   [6 refus de E.2 + soi-même + occupé]
@@ -17924,7 +18360,7 @@ function Duel.outcomes(m)
 end
 
 return Duel
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX152"><Properties><string name="Name">Ranked</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Ranked
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX156"><Properties><string name="Name">Ranked</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Ranked
 -- LOT 14 : classé EN DIRECT (file MemoryStore, serveur réservé « ranked »). Logique PURE : aucune API Roblox, aucun yield, aucune erreur levée
 -- sur une entrée invalide (valeurs de retour). Testé par tests/lot14.luau (Lune ou lupa). Le transport (MemoryStore, TeleportService) est dans
 -- ServerScriptService/PvpLive.lua, qui n'appelle ces règles qu'à travers des fonctions de transformation (UpdateAsync) et des décisions.
@@ -18556,7 +18992,7 @@ function Ranked.quotaLimit(players)
 end
 
 return Ranked
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX153"><Properties><string name="Name">BattleLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/BattleLayout   (refonte de la présentation du combat, vue face à face)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX157"><Properties><string name="Name">BattleLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/BattleLayout   (refonte de la présentation du combat, vue face à face)
 -- Module PUR (aucune instance Roblox, aucun require) : calcule la disposition de l'écran de combat à partir de la taille de la fenêtre et de la zone sûre :
 --   * rectangles en pixels (et en échelle) de la carte de l'adversaire (haut à droite), de la carte du joueur (bas à gauche), du bandeau de journal (bas),
 --     des 4 boutons d'action (bas à droite : Attaque, Spécial, Changer, Fuir), tous >= 44 px, jamais en dehors de la zone sûre, jamais superposés ;
@@ -19606,7 +20042,7 @@ function BattleLayout.decorSpots(n)
 end
 
 return BattleLayout
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX154"><Properties><string name="Name">Graphics</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Graphics
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX158"><Properties><string name="Name">Graphics</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Graphics
 -- Lot GRAPHISMES (monde) : logique PURE, déterministe, testée hors de Roblox. Aucun Instance, aucun tirage libre (Park-Miller 48271).
 --   Graphics.checkLighting(L)                 : cohérence des palettes de lumière entre zones (teinte, saturation, valeur, heure, densité, brume).
 --   Graphics.assignStyles(items, poolOf, d)   : style de chaque arbre, jamais deux styles identiques à moins de `d` studs si le choix le permet.
@@ -20123,7 +20559,7 @@ function Graphics.auditGround(Config, P, plan)
 end
 
 return Graphics
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX155"><Properties><string name="Name">Onboarding</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Onboarding
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX159"><Properties><string name="Name">Onboarding</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Onboarding
 -- LOT 17 (idée 1 « Premières 5 minutes guidées ») : logique PURE de l'onboarding (aucun service Roblox, aucun os.time : le SERVEUR passe `now` en secondes).
 -- Usage : local O = Onboarding.new(Config.ONBOARDING)   (cfg facultative : les valeurs absentes ou invalides prennent Onboarding.DEFAULTS)
 -- Séquence FIXE de 5 étapes, une seule action attendue par étape :
@@ -20365,7 +20801,7 @@ function Onboarding.new(cfgIn)
 end
 
 return Onboarding
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX156"><Properties><string name="Name">Showcase</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Showcase (idée 3 « Vitrine pet du jour »). Logique PURE, sans service Roblox : le DataStore est injecté.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX160"><Properties><string name="Name">Showcase</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Showcase (idée 3 « Vitrine pet du jour »). Logique PURE, sans service Roblox : le DataStore est injecté.
 -- Chaque jour UTC, une espèce de rareté >= minTier (publiée dans Config.PETS) est mise en vitrine, de façon déterministe (même jour = même espèce partout).
 -- Le premier joueur qui fait ÉCLORE cette espèce ce jour-là la « possède » : enregistrement DEDIE par jour (UpdateAsync, premier écrit gagne), puis +5 % de
 -- revenus pendant 24 h. Garde-fous : un seul bonus actif (jamais cumulé ni prolongé), une vitrine par jour, une par semaine et par joueur, bonus perdu si le
@@ -20655,7 +21091,7 @@ function Showcase.new(Config)
 end
 
 return Showcase
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX157"><Properties><string name="Name">UiStyle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/UiStyle (graphismes 6 : style d'interface commun). Données et calculs PURS, sans service Roblox ni Color3 :
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX161"><Properties><string name="Name">UiStyle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/UiStyle (graphismes 6 : style d'interface commun). Données et calculs PURS, sans service Roblox ni Color3 :
 -- rayons des coins, ombre légère, polices, tailles de texte, espacements, palette (triplets RGB 0-255) et couples texte / fond dont le contraste WCAG
 -- doit rester >= 4,5:1 (vérifié par les tests). Les panneaux (boutique, calendrier, bestiaire, bonus, kiosque, menu : tous dans le même cadre de
 -- Client.client.lua) lisent ces constantes ; leur logique et leurs remotes ne changent pas. Icônes : une seule famille, celle du lot 27 (Config.ICONS).
@@ -20785,7 +21221,7 @@ function UiStyle.shadowStrips(kind)
 end
 
 return UiStyle
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX158"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Music (graphismes 9 : musique par zone). Logique PURE, sans service Roblox.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX162"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Music (graphismes 9 : musique par zone). Logique PURE, sans service Roblox.
 -- Une piste par zone (hub = village et parcelles, arène, château), volume bas, coupée pendant un combat (interface de combat ouverte), fondus enchaînés,
 -- respect de Config.SOUNDS_ENABLED et du volume général du menu Plus (0 = muet). Les identifiants de Config.MUSIC sont VIDES tant qu'aucune piste approuvée
 -- n'existe : le système est prêt mais muet (aucun Sound créé). On n'invente aucun identifiant : une piste doit être de la forme « rbxassetid://<chiffres> ».
@@ -20874,7 +21310,7 @@ function Music.step(current, target, dt, fade)
 end
 
 return Music
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX159"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection). Logique PURE, sans service Roblox.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX163"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection). Logique PURE, sans service Roblox.
 -- Un halo lumineux par rareté (couleur = Config.TIERS[tier].color, pulsation lente, plus visible quand la rareté monte) sur les œufs du tapis, portés et posés,
 -- et une bulle transparente sur les œufs protégés (bouclier d'une base, nid surveillé par un gardien). AUCUNE PointLight : une Part néon (halo) ou champ de
 -- force (bulle) par œuf retenu, au plus `maxHalos` / `maxBubbles` (plafonds réduits sur mobile), les plus proches de la caméra à moins de `range` studs.
@@ -21139,7 +21575,7 @@ function EggAura.newManager(factory, poolMax)
 end
 
 return EggAura
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX160"><Properties><string name="Name">EvolveLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EvolveLayout   (interface « ✨ Évoluer » : logique PURE, testée par tests/evolveui.luau)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX164"><Properties><string name="Name">EvolveLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EvolveLayout   (interface « ✨ Évoluer » : logique PURE, testée par tests/evolveui.luau)
 -- Module pur (aucune instance Roblox, aucun require ; `Evolution` est INJECTÉ en argument) : liste des pets évoluables, aperçu des gains, doublons
 -- sacrifiés, machine d'états de la confirmation en DEUX étapes, retour visuel court (<= 1,2 s), états refusés, disposition (cibles >= 44 px), contrastes.
 -- Le client N'ENVOIE QUE l'emplacement (evoPreview) puis { i, maxCost } (evolve) : doublons, coût et interdits restent décidés par le SERVEUR
@@ -21648,7 +22084,7 @@ function EvolveLayout.textPairs()
 end
 
 return EvolveLayout
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX161"><Properties><string name="Name">Evolution</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Evolution
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX165"><Properties><string name="Name">Evolution</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Evolution
 -- IDÉE 2 (coffre IDEES_CHIPE_OEUFS) : évolution d'un pet en « forme 2 ». Logique PURE : aucune API Roblox, aucun yield, aucune erreur levée sur une
 -- entrée invalide (valeurs de retour). Testé par tests/evolution.luau (Lune ou lupa). Le serveur (Main) n'appelle que plan / stage / stillValid / apply.
 --
@@ -22009,7 +22445,7 @@ Evolution.REFUSE = {
 
 return Evolution
 ]]></ProtectedString></Properties></Item></Item></Item>
-<Item class="ServerScriptService" referent="RBX166"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX164"><Properties><string name="Name">Hub</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Hub (lieu HUB uniquement)
+<Item class="ServerScriptService" referent="RBX170"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX168"><Properties><string name="Name">Hub</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Hub (lieu HUB uniquement)
 -- Zones de lancement (1 à 5 joueurs), file d'attente visible, téléportation vers le lieu de jeu, liste des parties d'amis (registre
 -- MemoryStore) et bouton Rejoindre. Toute la logique de décision est dans Party (testée) ; ici : Roblox (joueurs, zones, services).
 local Players = game:GetService("Players")
@@ -22391,7 +22827,7 @@ Players.PlayerRemoving:Connect(function(player)
 	lastReq[player] = nil
 	friendCache[player.UserId] = nil
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX165"><Properties><string name="Name">HubWorld</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubWorld (lieu HUB uniquement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX169"><Properties><string name="Name">HubWorld</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubWorld (lieu HUB uniquement)
 -- Construit le hub : place pavée avec fontaine, 5 portails de lancement (solo, 2, 3, 4, 5 joueurs) en arc, panneau des parties d'amis,
 -- décor et ambiance. Tout en Parts, matériaux et lumières de base Roblox. Léger (une centaine de Parts) : pensé pour les téléphones.
 local CollectionService = game:GetService("CollectionService")
@@ -22818,7 +23254,7 @@ end
 
 return HubWorld
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="StarterPlayer" referent="RBX169"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX168"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX167"><Properties><string name="Name">HubClient</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/HubClient (lieu HUB uniquement)
+<Item class="StarterPlayer" referent="RBX173"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX172"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX171"><Properties><string name="Name">HubClient</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/HubClient (lieu HUB uniquement)
 -- Interface du hub : bouton « Amis » en haut à droite qui ouvre la liste des parties ouvertes de tes amis (bouton Rejoindre), messages en
 -- haut à droite. Tout est ancré aux bords, la zone centrale reste libre (voir Layout.lua).
 local Players = game:GetService("Players")

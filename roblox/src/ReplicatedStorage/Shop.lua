@@ -13,14 +13,14 @@ Shop.MSG_ROOM = "Fais de la place : ta base et ton sac d'œufs sont pleins."
 Shop.DOUBLE_LUCK_CAP = 70 -- points de chance (puissance) : seule garde conservée de H.2
 
 Shop.CATEGORIES = {
-	{ key = "eggs", title = "Œufs", icon = "egg_r3" },
-	{ key = "luck", title = "Chance & boosts", icon = "r_potion_chance" },
+	{ key = "eggs", title = "Créatures garanties", icon = "egg_r3" }, -- lot 18 : œufs au contenu choisi avant paiement
+	{ key = "luck", title = "Confort & boosts", icon = "r_boost_vitesse" }, -- lot 18 : plus aucune chance vendue
 	{ key = "coins", title = "Pièces", icon = "r_coins_m" },
-	{ key = "base", title = "Base & confort", icon = "ui_bouclier" },
+	{ key = "base", title = "Base & personnalisation", icon = "ui_bouclier" },
 	{ key = "combat", title = "Combat & vol", icon = "ui_epee" },
 	{ key = "season", title = "Passe de combat", icon = "ui_trophee" },
 	{ key = "packs", title = "Packs", icon = "r_coffre" },
-	{ key = "cosmetics", title = "Cosmétiques", icon = "r_cosmetique_traine" },
+	{ key = "cosmetics", title = "Apparences", icon = "r_cosmetique_traine" },
 }
 local CAT_INDEX = {}
 for i, c in ipairs(Shop.CATEGORIES) do
@@ -53,17 +53,20 @@ local function eggs(list)
 	return list
 end
 Shop.EFFECTS = {
-	StarterPack = { coins = 20000, eggs = eggs({ { 3, 3 } }), luck = { points = 25, seconds = 900 }, onceMark = true },
-	BundleLegend = { eggs = eggs({ { 7, 1 }, { 5, 3 } }), doubleSeconds = 3600 },
-	BundleRoyal = { eggs = eggs({ { 7, 2 }, { 6, 3 } }), premium = true },
-	BundleRoyalNoPass = { eggs = eggs({ { 7, 2 }, { 6, 3 } }), needsPremium = true },
+	-- lot 18 : contenu EXACT : { tier, n, { espèces } } = n œufs de cette rareté, chacun avec la créature indiquée (indices Config.PETS, taille Normal, sans mutation)
+	StarterPack = { coins = 20000, eggs = eggs({ { 3, 3, { 4, 5, 6 } } }), coinBoost = 900, onceMark = true },
+	BundleLegend = { eggs = eggs({ { 7, 1, { 18 } }, { 5, 3, { 10, 11, 12 } } }), coinBoost = 3600 },
+	BundleRoyal = { eggs = eggs({ { 7, 2, { 16, 17 } }, { 6, 3, { 13, 14, 15 } } }), premium = true },
+	BundleRoyalNoPass = { eggs = eggs({ { 7, 2, { 16, 17 } }, { 6, 3, { 13, 14, 15 } } }), needsPremium = true },
 	SeasonPremium = { premium = true },
 	SeasonUpgradePlus = { plus = true, needsPremium = true },
 	SeasonPremiumPlus = { premium = true, plus = true },
-	LuckPotionMini = { luck = { points = 25, seconds = 300 } },
-	LuckPotion = { luck = { points = 25, seconds = 900 } },
-	DoubleLuck = { doubleSeconds = 1800 },
-	ServerLuck = { server = { luckPoints = 5, seconds = 600 } },
+	-- lot 18 : avantages FIXES (aucune probabilité) : express = temps d'incubation restant x 0,5 ; coinBoost = secondes de revenus x2 (timers.double) ;
+	-- server.coinMul = revenus x1,5 pour tout le serveur ; server.beltSeconds = tapis doré (cadence seulement)
+	LuckPotionMini = { express = 0.5 },
+	LuckPotion = { coinBoost = 900 },
+	DoubleLuck = { coinBoost = 1800 },
+	ServerLuck = { server = { coinMul = 1.5, seconds = 600 } },
 	GoldenBelt = { server = { beltSeconds = 600 } },
 	CoinPackS = { coinPack = { minutes = 5, min = 1000 } },
 	CoinPack = { coinPack = { minutes = 20, min = 5000 } },
@@ -88,7 +91,7 @@ function Shop.eggsOf(key)
 	local out = {}
 	if fx and fx.eggs then
 		for _, e in ipairs(fx.eggs) do
-			out[#out + 1] = { tier = e[1], n = e[2] }
+			out[#out + 1] = { tier = e[1], n = e[2], species = e[3] } -- lot 18 : species = créatures PRÉCISES d'un pack (indices d'espèce), absent pour un palier d'œuf
 		end
 	end
 	return out
@@ -335,25 +338,7 @@ local function placeEgg(profil, config, tier)
 	return "overflow"
 end
 
----------------------------------------------------------------- Probabilités affichées
-local function pctText(x)
-	local r = math.floor(x * 10 + 0.5) / 10
-	if r % 1 == 0 then
-		return tostring(math.floor(r))
-	end
-	return (string.format("%.1f", r):gsub("%.", ","))
-end
-local function weightsText(list, none)
-	local total = 0
-	for _, x in ipairs(list) do
-		total = total + x.weight
-	end
-	local out = {}
-	for _, x in ipairs(list) do
-		out[#out + 1] = string.format("%s %s %%", x.name == "" and none or x.name, pctText(x.weight / total * 100))
-	end
-	return table.concat(out, ", ")
-end
+---------------------------------------------------------------- Contenu affiché (lot 18 : aucune probabilité payante)
 local function speciesCount(config, tier, open)
 	if type(config.speciesPool) == "function" then
 		return #config.speciesPool(tier, open) -- A5 : espèces tirables maintenant (fenêtres d'événement / de saison)
@@ -367,31 +352,34 @@ local function speciesCount(config, tier, open)
 	return n
 end
 
--- Texte de probabilités d'un achat qui contient des œufs (sinon ""). Rareté FIXE affichée, table de contenu (Config.eggContentText avec les points d'amélioration
--- du joueur, `upPoints`, 5 par défaut), espèces, tailles et mutations. Les lignes sont séparées par « \n ». open (A5) : fenêtres ouvertes (profil.open).
+-- Texte de CONTENU EXACT d'un achat qui contient des œufs (sinon ""). Lot 18 : un pack liste ses créatures précises ; un palier d'œuf dit que la créature
+-- est choisie avant le paiement (nombre de créatures disponibles). Taille Normal, sans mutation, niveau 1. Lignes séparées par « \n ».
+-- upPoints est ignoré (signature conservée) ; open (A5) : fenêtres ouvertes (profil.open).
 function Shop.eggContentText(config, key, upPoints, open)
 	local list = Shop.eggsOf(key)
 	if #list == 0 then
 		return ""
 	end
-	local up = 0 -- vague 1 (A2-B3) : un œuf ACHETÉ a une rareté fixe, sans amélioration (Main : champ fx) ; upPoints est ignoré (signature conservée)
 	local lines = {}
 	for _, e in ipairs(list) do
 		local t = config.TIERS[e.tier]
 		if t then
 			local head = e.n > 1 and string.format("%d x Œuf %s", e.n, t.name) or ("Œuf " .. t.name)
-			lines[#lines + 1] = string.format("%s, rareté fixe %s", head, t.name)
-			lines[#lines + 1] = "Contenu : " .. config.eggContentText(e.tier, up)
-			do -- lot 16 : l'espèce Exclusif « de l'événement » arrive au lot 11 ; d'ici là elle est tirée au sort dans la rareté, comme les autres (fiche honnête)
-				local n = speciesCount(config, e.tier, open)
-				if n > 0 then
-					lines[#lines + 1] = string.format("%d espèce%s possible%s, chacune %s %% (espèce tirée au sort dans la rareté).", n, n > 1 and "s" or "", n > 1 and "s" or "", pctText(100 / n))
+			if type(e.species) == "table" and #e.species > 0 then
+				local names = {}
+				for _, sp in ipairs(e.species) do
+					local p = config.PETS[sp]
+					names[#names + 1] = p and ((p.emoji or "") .. " " .. p.name) or "?"
 				end
+				lines[#lines + 1] = string.format("%s, rareté fixe %s : %s", head, t.name, table.concat(names, ", "))
+			else
+				local n = speciesCount(config, e.tier, open)
+				lines[#lines + 1] = string.format("%s garanti, rareté fixe %s", head, t.name)
+				lines[#lines + 1] = string.format("Créature : tu la choisis avant de payer (%d créature%s disponible%s dans cette rareté).", n, n > 1 and "s" or "", n > 1 and "s" or "")
 			end
 		end
 	end
-	lines[#lines + 1] = "Tailles : " .. weightsText(config.SIZES, "Normal") .. "."
-	lines[#lines + 1] = "Mutations : " .. weightsText(config.MUTS, "Aucune") .. "."
+	lines[#lines + 1] = "Taille Normal, sans mutation, niveau 1 : contenu exact, aucune part de hasard."
 	return table.concat(lines, "\n")
 end
 
@@ -418,7 +406,7 @@ function Shop.card(config, info, profil, key, restricted)
 	return {
 		key = key, title = i.title, def = i.def, detail = i.detail, notDo = i.notDo, chance = i.chance, limit = i.limit, icon = i.icon,
 		price = Shop.priceFor(profil, offre) or offre.price, state = st, owned = st == "owned", label = st == "owned" and Shop.OWNED_LABEL or nil,
-		odds = offre.random and Shop.eggContentText(config, key, nil, type(profil) == "table" and profil.open or nil) or "", seeAlso = also,
+		odds = Shop.eggContentText(config, key, nil, type(profil) == "table" and profil.open or nil), seeAlso = also, -- lot 18 : contenu exact, jamais une probabilité
 	}
 end
 
@@ -519,12 +507,13 @@ function Shop.grant(profil, key, receiptId, config)
 
 	if fx.eggs then
 		local placed = { slot = 0, bag = 0, overflow = 0 }
-		delta.eggs = {}
+		delta.eggs, delta.species = {}, {}
 		for _, e in ipairs(fx.eggs) do
-			for _ = 1, e[2] do
+			for i = 1, e[2] do
 				local where = placeEgg(profil, config, e[1])
 				placed[where] = placed[where] + 1
 				delta.eggs[#delta.eggs + 1] = e[1]
+				delta.species[#delta.eggs] = type(e[3]) == "table" and e[3][i] or false -- lot 18 : créature précise d'un pack (false : choisie avant paiement)
 			end
 		end
 		delta.placed = placed
@@ -532,14 +521,12 @@ function Shop.grant(profil, key, receiptId, config)
 	if delta.coins and delta.coins > 0 then
 		profil.coins = (type(profil.coins) == "number" and profil.coins or 0) + delta.coins
 	end
-	if fx.luck then
-		delta.luck = { points = fx.luck.points, seconds = fx.luck.seconds }
-		addTimer(profil, "luck", fx.luck.seconds)
+	if fx.coinBoost then -- lot 18 : revenus x2 pendant coinBoost secondes (timers.double), plus aucune chance
+		delta.coinBoost = fx.coinBoost
+		addTimer(profil, "double", fx.coinBoost)
 	end
-	if fx.doubleSeconds then
-		delta.doubleSeconds = fx.doubleSeconds
-		delta.doubleCap = Shop.DOUBLE_LUCK_CAP
-		addTimer(profil, "double", fx.doubleSeconds)
+	if fx.express then
+		delta.express = fx.express
 	end
 	if fx.server then
 		delta.server = fx.server

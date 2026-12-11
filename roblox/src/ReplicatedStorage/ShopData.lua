@@ -21,26 +21,26 @@ end
 
 D.ENTRIES = {
 	-- Œufs
-	EggR2 = P(3736703563, 15, "eggs", { random = true, eggTier = 2 }),
-	EggR3 = P(3736703571, 25, "eggs", { random = true, eggTier = 3 }),
-	EggR4 = P(3736703588, 49, "eggs", { random = true, eggTier = 4 }),
-	EggR5 = P(3736703667, 99, "eggs", { random = true, eggTier = 5 }),
-	ExclusiveEgg = P(3734229320, 249, "eggs", { random = true, eggTier = 6 }),
-	EggR7 = P(3736703695, 799, "eggs", { random = true, eggTier = 7 }),
-	EggSecret = P(3736452048, 1499, "eggs", { random = true, eggTier = 8 }),
-	EggExclusive = P(3736452061, 3499, "eggs", { random = true, eggTier = 9 }),
-	EggDivine = P(3736452072, 6999, "eggs", { random = true, eggTier = 10 }),
-	-- Chance & boosts
-	LuckPotionMini = P(3736703579, 29, "luck", { random = true }),
-	LuckPotion = P(3734229337, 99, "luck", { random = true }),
-	GoldenBelt = P(3736121227, 99, "luck", { random = true }),
-	ServerLuck = P(3736121217, 129, "luck", { random = true }),
-	DoubleLuck = P(3736703673, 149, "luck", { random = true }),
-	Lucky = G(2093447290, 149, "luck", { random = true }),
+	EggR2 = P(3736703563, 15, "eggs", { eggTier = 2, guaranteed = true }),
+	EggR3 = P(3736703571, 25, "eggs", { eggTier = 3, guaranteed = true }),
+	EggR4 = P(3736703588, 49, "eggs", { eggTier = 4, guaranteed = true }),
+	EggR5 = P(3736703667, 99, "eggs", { eggTier = 5, guaranteed = true }),
+	ExclusiveEgg = P(3734229320, 249, "eggs", { eggTier = 6, guaranteed = true }),
+	EggR7 = P(3736703695, 799, "eggs", { eggTier = 7, guaranteed = true }),
+	EggSecret = P(3736452048, 1499, "eggs", { eggTier = 8, guaranteed = true }),
+	EggExclusive = P(3736452061, 3499, "eggs", { eggTier = 9, guaranteed = true }),
+	EggDivine = P(3736452072, 6999, "eggs", { eggTier = 10, guaranteed = true }),
+	-- Confort & boosts (lot 18 : avantages fixes, plus aucune chance)
+	LuckPotionMini = P(3736703579, 29, "luck"),
+	LuckPotion = P(3734229337, 99, "luck"),
+	GoldenBelt = P(3736121227, 99, "luck"),
+	ServerLuck = P(3736121217, 129, "luck"),
+	DoubleLuck = P(3736703673, 149, "luck"),
+	Lucky = G(2093447290, 149, "luck"),
 	Fast = G(2097173053, 149, "luck"),
 	Speed = G(2092253306, 149, "luck"),
-	PrivateBelt = G(2098265697, 299, "luck", { random = true }),
-	Lucky2 = G(2102045961, 349, "luck", { random = true }),
+	PrivateBelt = G(2098265697, 299, "luck"),
+	Lucky2 = G(2102045961, 349, "luck"),
 	-- Pièces
 	CoinPackS = P(3736703557, 19, "coins"),
 	CoinPack = P(3734229339, 99, "coins"),
@@ -63,10 +63,10 @@ D.ENTRIES = {
 	SeasonUpgradePlus = P(3736704000, 400, "season", { season = true }),
 	SeasonPremiumPlus = P(3736703689, 799, "season", { season = true }),
 	-- Packs
-	StarterPack = P(3734229313, 99, "packs", { random = true, once = true }),
-	BundleLegend = P(3736703706, 999, "packs", { random = true }),
-	BundleRoyalNoPass = P(3736704205, 1100, "packs", { random = true }),
-	BundleRoyal = P(3736703714, 1499, "packs", { random = true }),
+	StarterPack = P(3734229313, 99, "packs", { once = true }),
+	BundleLegend = P(3736703706, 999, "packs"),
+	BundleRoyalNoPass = P(3736704205, 1100, "packs"),
+	BundleRoyal = P(3736703714, 1499, "packs"),
 	-- Cosmétiques
 	EmoteVictory1 = P(3736703619, 39, "cosmetics", { once = true }),
 	EmoteVictory2 = P(3736703629, 39, "cosmetics", { once = true }),
@@ -84,7 +84,7 @@ function D.merge(config, info)
 		local bag = e.kind == "pass" and config.PASSES or config.PRODUCTS
 		local def = bag[key] or {}
 		bag[key] = def
-		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier" }) do
+		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed" }) do
 			def[f] = e[f]
 		end
 		if info and info[key] then
@@ -93,6 +93,11 @@ function D.merge(config, info)
 		end
 	end
 	return config
+end
+
+-- LOT 18 : plus aucun hasard payant : chaque entrée porte random = false (identique à Config.PRODUCTS / PASSES).
+for _, e in pairs(D.ENTRIES) do
+	e.random = false
 end
 
 return D
