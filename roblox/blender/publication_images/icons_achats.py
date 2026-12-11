@@ -159,13 +159,13 @@ def ArenaTickets():
 
 @icon('1F3A8A', fill=0.8)
 def RemoteSteal():
-    pet('pet_corbeau_couronne_v2', (0, 0, -.6), (0, 0, 0), h=2.8)
+    pet('pet_corbeau_couronne_v2', (0, 0, -.6), (0, 0, 60), h=2.4)
     egg(2, (0, -.35, -1.45), 1.1, tint='FFE0B0'); sparkles(0, 0, 2.4, 5, .28, 9, col='C9D8FF')
 
 @icon('1F3A8A', fill=0.86)
 def RemoteStealPack():
-    pet('pet_corbeau_couronne_v2', (0, -1.0, -.8), (0, 0, 0), h=2.2)
-    pet('pet_corbeau_couronne_v2', (-2.0, .6, .6), (0, 0, 8), h=1.9); pet('pet_corbeau_couronne_v2', (2.0, .6, .6), (0, 0, -8), h=1.9)
+    pet('pet_corbeau_couronne_v2', (0, -1.0, -.8), (0, 0, 55), h=2.0)
+    pet('pet_corbeau_couronne_v2', (-2.0, .6, .6), (0, 0, 50), h=1.7); pet('pet_corbeau_couronne_v2', (2.0, .6, .6), (0, 0, 65), h=1.7)
     egg(2, (0, -1.1, -1.45), .95, tint='FFE0B0'); sparkles(0, 0, 2.8, 5, .28, 9, col='C9D8FF')
 
 @icon('2FB45A', fill=0.8)
@@ -177,52 +177,48 @@ def Revive():
     for (x, z, sz) in ((-1.5, 1.3, .35), (1.5, .6, .3), (-1.2, -.5, .25), (1.3, 1.8, .28)):
         poly(plus_pts(1, .34), .1, '5CFF8A', (x, -.5, z), scale=sz, bevel=0, emit=3.0)
 
-# ---------- poses de victoire (même pet rond) ----------
+# ---------- poses de victoire : 6 pets différents, cabrés ou sautant ----------
 def _emote_pet(rot=(0, 0, 0), loc=(0, 0, -1.2), h=2.6, name='PetLion_v2'):
     pet(name, loc, rot, h=h)
 
-@icon('F46AA8', fill=0.84)
-def EmoteVictory1():
-    _emote_pet((0, 0, 8), (0, 0, -.6), name='PetLion_v2')
+@icon('F46AA8', fill=.84)
+def EmoteVictory1():  # lion cabré qui rugit
+    _emote_pet((-38, 0, 28), (0, 0, -1.2), 2.9, name='PetLion_v2')
     import random; rnd = random.Random(2)
-    for i in range(22):
-        box((rnd.uniform(-2.4, 2.4), rnd.uniform(-.6, .3), rnd.uniform(-.3, 3.0)), (.16, .04, .3), ['FF4A66', 'FFD23A', '3ABAF0', '5CE07A', 'FFFFFF'][i % 5], rot=(rnd.uniform(0, 90), rnd.uniform(0, 90), rnd.uniform(0, 180)), bevel=0, emit=.6)
-    sparkles(0, 1, 2.4, 4, .28, 1)
+    for i in range(24):
+        box((rnd.uniform(-2.6, 2.6), rnd.uniform(-.8, .3), rnd.uniform(-.8, 3.2)), (.16, .04, .3), ['FF4A66', 'FFD23A', '3ABAF0', '5CE07A', 'FFFFFF'][i % 5], rot=(rnd.uniform(0, 90), rnd.uniform(0, 90), rnd.uniform(0, 180)), bevel=0, emit=.6)
+    sparkles(0, 1, 2.6, 4, .28, 1)
 
-@icon('D23AB8', fill=0.84)
-def EmoteVictory2():
-    _emote_pet((0, 0, 35), (0, 0, -1.2), name='PetDragon_v2')
-    arc((0, 0, 0.2), 2.0, .09, -30, 250, 'FFE7FB', emit=2.0, rough=.4, rot=(0, 0, 0))
-    for i in range(5): star((1.9 * math.cos(math.radians(30 + i * 60)), -.4, .2 + 1.9 * math.sin(math.radians(30 + i * 60))), .3 + i * .03, 'FFE23A', emit=1.2)
+@icon('D23AB8', fill=.84)
+def EmoteVictory2():  # dragon qui saute, ailes ouvertes
+    _emote_pet((-18, 0, 35), (0, 0, -.5), 2.7, name='PetDragon_v2')
+    arc((0, .6, 0.3), 2.3, .08, 200, 340, 'FFE7FB', emit=2.0, rough=.4, head=False)
+    for i in range(5): star((1.9 * math.cos(math.radians(20 + i * 35)), -.4, .6 + 1.9 * math.sin(math.radians(20 + i * 35))), .3 + i * .02, 'FFE23A', emit=1.2)
 
-@icon('3A7AF0', fill=0.84)
-def EmoteVictory3():
-    _emote_pet((0, 0, -15), (0, 0, -1.2), name='PetLicorne_v2')
-    poly([(-.7, 1.2), (.7, 1.2), (1.6, -1.2), (-1.6, -1.2)], .1, 'E8344A', (0, .45, -.1), bevel=.03, rough=.6, tex=None)
-    sphere((-.55, -.1, 1.45), .22, GOLD, metal=.8, rough=.3); sphere((.55, -.1, 1.45), .22, GOLD, metal=.8, rough=.3)
-    star((0, -.9, 2.5), .45, GOLD, metal=.5); sparkles(0, .6, 2.6, 5, .25, 4)
+@icon('3A7AF0', fill=.84)
+def EmoteVictory3():  # licorne cabrée, corne bien visible
+    _emote_pet((-42, 0, 30), (0, 0, -1.2), 3.0, name='PetLicorne_v2')
+    star((1.6, -.4, 2.6), .45, GOLD, metal=.5); sparkles(0, .6, 2.8, 7, .26, 4, col='FFFFFF')
 
-@icon('F5C72A', fill=0.84)
-def EmoteVictory4():
-    _emote_pet((0, 0, -20), (0, 0, -1.2), name='pet_pegase_v2')
-    for (x, z, s) in ((-2.0, 1.2, .8), (2.0, 1.7, .9), (-1.4, 2.4, .6), (1.6, .3, .6)):
+@icon('F5C72A', fill=.84)
+def EmoteVictory4():  # pégase en vol, ailes ouvertes
+    _emote_pet((-22, 0, 30), (0, 0, -.5), 2.8, name='pet_pegase_v2')
+    for (x, z, s) in ((-2.0, 1.2, .8), (2.1, 1.9, .9), (-1.5, 2.6, .6)):
         sphere((x, -.2, z), .28 * s, '2A2A3A', sc=(1.2, 1, .9)); box((x + .24 * s, -.2, z + .5 * s), (.07 * s, .07, 1.0 * s), '2A2A3A', bevel=0)
-        poly([(0, 0), (.5, -.15), (.5, -.35), (0, -.2)], .08, '2A2A3A', (x + .27 * s, -.2, z + 1.0 * s), scale=s * 1.0, bevel=0)
 
-@icon('F2B93A', fill=0.84)
-def EmoteVictory5():
-    _emote_pet((0, 0, 0), (0, 0, -1.6), 2.4, name='pet_phenix_solaire_v2')
-    with grp((0, -.5, 1.55)):
+@icon('F2B93A', fill=.84)
+def EmoteVictory5():  # phénix ailes déployées, trophée
+    _emote_pet((-10, 0, 25), (0, 0, -1.4), 2.8, name='pet_phenix_solaire_v2')
+    with grp((0, -.5, 1.95)):
         cyl((0, 0, -.35), .13, .6, GOLD, metal=.85, rough=.28); cyl((0, 0, -.7), .42, .12, GOLD_D, metal=.85, rough=.3)
         cyl((0, 0, .25), .5, .6, GOLD, r2=.34, metal=.85, rough=.25)
-        for sg in (-1, 1): torus((sg * .5, 0, .35), .22, .045, GOLD, rot=(0, 0, 0), metal=.85, rough=.3)
-    sparkles(0, .6, 2.6, 6, .3, 7)
+    sparkles(0, .6, 2.8, 6, .3, 7)
 
-@icon('F5902E', fill=0.84)
-def EmoteVictory6():
+@icon('F5902E', fill=.84)
+def EmoteVictory6():  # cerbère cabré
     poly(star_pts(1, .55, 12), .1, 'FFF0A0', (0, .8, .2), (0, 0, 0), 3.0, bevel=0, emit=2.2)
-    _emote_pet((0, 0, 20), (0, 0, -1.3), name='pet_cerbere_v2')
-    star((-1.9, -.4, 1.2), .4, 'FFE23A', emit=1.0); star((1.9, -.4, 1.5), .35, 'FFE23A', emit=1.0); star((1.6, -.4, -.5), .25, 'FFFFFF', emit=1.0)
+    _emote_pet((-35, 0, 30), (0, 0, -1.3), 2.8, name='pet_cerbere_v2')
+    star((-1.9, -.4, 1.2), .4, 'FFE23A', emit=1.0); star((1.9, -.4, 1.5), .35, 'FFE23A', emit=1.0)
 
 # ---------- œufs ----------
 def _halo(col, r=2.0, z=0., y=.6, e=1.2, a=.6):
