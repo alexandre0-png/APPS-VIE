@@ -31,7 +31,7 @@ Catalog.Islands = { "Savanna", "Jungle", "Desert", "PurpleCanyon", "Snow" }
 -- Raretes : ordre de progression et repartition indicative des apparitions (somme = 1).
 Catalog.Rarities = {
 	Common = { Order = 1, Weight = 0.60, DisplayName = "Commun" },
-	Uncommon = { Order = 2, Weight = 0.25, DisplayName = "Différent" },
+	Uncommon = { Order = 2, Weight = 0.25, DisplayName = "Peu commun" },
 	Rare = { Order = 3, Weight = 0.10, DisplayName = "Rare" },
 	Epic = { Order = 4, Weight = 0.04, DisplayName = "Épique" },
 	Legendary = { Order = 5, Weight = 0.01, DisplayName = "Légendaire" },

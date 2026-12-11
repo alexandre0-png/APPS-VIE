@@ -10,6 +10,7 @@ local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local Theme = require(WildRush:WaitForChild("Theme"))
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local MapModel = require(script.Parent:WaitForChild("MapModel"))
+local QuestModel = require(script.Parent:WaitForChild("QuestModel"))
 
 local MapUI = {}
 MapUI.__index = MapUI
@@ -162,6 +163,15 @@ function MapUI.new(gui, deps)
 		max = 30,
 	})
 	self.title.ZIndex = 8
+	-- progression de l'ile courante (explorations, especes rencontrees / capturees)
+	self.islandStats = label(sea, {
+		text = "",
+		color = YELLOW,
+		position = UDim2.new(0.03, 0, 0.13, 0),
+		size = UDim2.new(0.6, 0, 0.07, 0),
+		max = 20,
+	})
+	self.islandStats.ZIndex = 8
 
 	-- panneau du bas
 	local info = Instance.new("Frame")
@@ -406,6 +416,7 @@ function MapUI:Render(show, progress)
 	self.screen.Visible = true
 	self.title.Text =
 		MapModel.upper(GameConfig.ZoneNames[progress.Island or ""] or GameConfig.ZoneNames.Savanna or "Savane")
+	self.islandStats.Text = QuestModel.islandSummary(progress.IslandStats)
 	self:Rebuild(map)
 	local current = MapModel.currentStep(map)
 	self.nextStop.Text = MapModel.nextStopTitle(map)

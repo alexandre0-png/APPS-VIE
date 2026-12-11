@@ -46,6 +46,40 @@ function SaveMerge.rebase(data, snapshot, merged)
 	data._Base = SaveMerge.baseOf(merged)
 end
 
+-- Compteurs par ile : maximum champ par champ (aucun compteur ne recule), meilleurs resultats par exploration compris ;
+-- 16 iles au plus (celles de la session d'abord, puis du stocke).
+local ISLAND_COUNTERS = { "Explorations", "Captures", "BestRides", "CoinsEarned" }
+local ISLAND_RUNMAX = { "DistinctAnimals", "Distance", "Swaps", "Survival", "CleanRuns" }
+local function mergeIslandStats(Profile, mine, stored)
+	local out, order = {}, {}
+	local function note(list)
+		local names = {}
+		for name in pairs(list) do
+			table.insert(names, name)
+		end
+		table.sort(names)
+		for _, name in ipairs(names) do
+			if out[name] == nil and #order < Profile.MAX_ISLANDS then
+				out[name] = Profile.cleanIslandEntry(nil)
+				table.insert(order, name)
+			end
+		end
+	end
+	note(mine)
+	note(stored)
+	for _, name in ipairs(order) do
+		local a, b = mine[name] or {}, stored[name] or {}
+		local e = out[name]
+		for _, field in ipairs(ISLAND_COUNTERS) do
+			e[field] = math.max(a[field] or 0, b[field] or 0)
+		end
+		for _, field in ipairs(ISLAND_RUNMAX) do
+			e.RunMax[field] = math.max((a.RunMax and a.RunMax[field]) or 0, (b.RunMax and b.RunMax[field]) or 0)
+		end
+	end
+	return out
+end
+
 function SaveMerge.merge(Profile, mine, stored)
 	local base = type(mine) == "table" and mine._Base or nil
 	local snapshot = Profile.sanitize(mine)
@@ -169,6 +203,9 @@ function SaveMerge.merge(Profile, mine, stored)
 		snapshot.RunMissions[id] = math.max(snapshot.RunMissions[id] or 0, n)
 	end
 	snapshot.CapturedSpecies = union(Profile, snapshot.CapturedSpecies or {}, current.CapturedSpecies or {})
+	-- Especes rencontrees (Seen) : union ; compteurs par ile : maximum par champ (fusion monotone entre serveurs).
+	snapshot.Seen = union(Profile, snapshot.Seen or {}, current.Seen or {})
+	snapshot.IslandStats = mergeIslandStats(Profile, snapshot.IslandStats or {}, current.IslandStats or {})
 	snapshot.RunMax = snapshot.RunMax or {}
 	for _, field in ipairs({ "DistinctAnimals", "Distance", "Swaps", "Survival", "CleanRuns" }) do
 		local a = (snapshot.RunMax and snapshot.RunMax[field]) or 0

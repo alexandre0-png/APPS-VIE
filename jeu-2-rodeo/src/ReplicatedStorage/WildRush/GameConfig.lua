@@ -245,11 +245,11 @@ local GameConfig = {
 	Variants = {
 		Rarities = { "Common", "Uncommon", "Rare", "Epic", "Legendary" },
 		RarityNames = {
-			Common = "Commun",
-			Uncommon = "Différent",
+			Common = "Normale",
+			Uncommon = "Insolite",
 			Rare = "Rare",
-			Epic = "Épique",
-			Legendary = "Légendaire",
+			Epic = "Précieuse",
+			Legendary = "Mythique",
 		},
 		RarityColors = {
 			Common = { 200, 200, 200 },
@@ -259,11 +259,17 @@ local GameConfig = {
 			Legendary = { 255, 190, 40 },
 		},
 		RarityBase = { Common = 100, Uncommon = 40, Rare = 15, Epic = 5, Legendary = 1 },
-		RarityGain = { Common = 0, Uncommon = 1, Rare = 3, Epic = 8, Legendary = 20 },
-		RewardMult = { Common = 1, Uncommon = 1.5, Rare = 3, Epic = 6, Legendary = 15 },
+		-- V2 (economie section 11) : gains de rarete adoucis (une longue course rend la Mythique ~2,3 fois plus probable,
+		-- pas 9 fois) ; recompense de capture x1 / 1,5 / 2 / 4 / 10.
+		RarityGain = { Common = 0, Uncommon = 0.5, Rare = 1, Epic = 1.5, Legendary = 2 },
+		RewardMult = { Common = 1, Uncommon = 1.5, Rare = 2, Epic = 4, Legendary = 10 },
+		-- Bonus d'habitat par variante possedee (donnee pour le lot zoo) : s'additionnent par espece, plafond ZooBonusCap
+		-- par habitat ; ne se cumulent ni entre especes ni entre iles. Une variante ne compte jamais comme une espece.
+		ZooBonus = { Common = 0, Uncommon = 0.03, Rare = 0.06, Epic = 0.10, Legendary = 0.20 },
+		ZooBonusCap = 0.5,
 		RampDistance = 6000,
 		ProgressCarry = 0.25,
-		OwnedBoost = 2,
+		OwnedBoost = 1, -- V2 : plus de sur-proposition d'une variante deja possedee (elle ralentissait la collection)
 		BossUnlockRatio = 0.7, -- 7 variantes sur 9 (regle : 7 variétés d'une même espèce) : la mission boss devient disponible
 	},
 

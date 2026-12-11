@@ -12,6 +12,8 @@ Profile.MAX_VARIANTS = 128
 Profile.MAX_NAME_LENGTH = 32
 Profile.MAX_GEMS = 1e5
 Profile.MAX_WRITE_ID = 64
+Profile.MAX_ISLANDS = 16 -- iles suivies dans IslandStats (identifiants de Dex.IslandOrder)
+Profile.LEGACY_ISLANDS = { "Savanna", "Jungle" } -- iles dont la progression globale ancienne est conservee a la migration
 Profile.BLOB_MAX_DEPTH = 4
 Profile.BLOB_MAX_KEYS = 64
 Profile.BLOB_MAX_STRING = 64
@@ -40,6 +42,8 @@ Profile.SERVER_ONLY = {
 	Missions = true,
 	CoinsEarned = true,
 	CapturedSpecies = true,
+	Seen = true,
+	IslandStats = true,
 	RunMax = true,
 	XP = true,
 	RunMissions = true,
@@ -217,6 +221,8 @@ function Profile.default()
 		BestRides = 0,
 		CoinsEarned = 0,
 		CapturedSpecies = {},
+		Seen = { Profile.STARTER_ANIMAL }, -- especes RENCONTREES (distinct de Discovered/CapturedSpecies = captures)
+		IslandStats = {}, -- compteurs de progression PAR ILE (voir Profile.cleanIslandEntry)
 		RunMax = { DistinctAnimals = 0, Distance = 0, Swaps = 0, Survival = 0, CleanRuns = 0 },
 		XP = 0,
 		RunMissions = {},
@@ -244,6 +250,101 @@ local function cleanCounts(value)
 		end
 	end
 	return out
+end
+
+-- Meilleurs resultats par exploration (memes champs que le RunMax global du profil).
+local function cleanRunMax(value)
+	local rm = type(value) == "table" and value or {}
+	return {
+		DistinctAnimals = boundedInt(rm.DistinctAnimals, 1000, 0),
+		Distance = boundedInt(rm.Distance, Profile.MAX_DISTANCE, 0),
+		Swaps = boundedInt(rm.Swaps, 1000, 0),
+		Survival = boundedInt(rm.Survival, 1000000, 0),
+		CleanRuns = boundedInt(rm.CleanRuns, 1000000, 0),
+	}
+end
+
+-- Compteurs d'UNE ile : explorations terminees, captures, pieces gagnees, meilleur nombre d'especes montees apres une
+-- capture, et meilleurs resultats par exploration. Entiers bornes, jamais negatifs.
+function Profile.cleanIslandEntry(value)
+	local raw = type(value) == "table" and value or {}
+	return {
+		Explorations = boundedInt(raw.Explorations, 1000000, 0),
+		Captures = boundedInt(raw.Captures, 1000000, 0),
+		BestRides = boundedInt(raw.BestRides, 1000, 0),
+		CoinsEarned = boundedInt(raw.CoinsEarned, Profile.MAX_COINS, 0),
+		RunMax = cleanRunMax(raw.RunMax),
+	}
+end
+
+local function entryIsEmpty(e)
+	return e.Explorations == 0
+		and e.Captures == 0
+		and e.BestRides == 0
+		and e.CoinsEarned == 0
+		and e.RunMax.DistinctAnimals == 0
+		and e.RunMax.Distance == 0
+		and e.RunMax.Swaps == 0
+		and e.RunMax.Survival == 0
+		and e.RunMax.CleanRuns == 0
+end
+
+-- Migration des anciens profils (sans IslandStats) : les compteurs GLOBAUX deviennent ceux de la Savane et, si elle est
+-- ouverte, de la Jungle (leur progression est conservee). Les autres iles partent de zero : aucune progression gratuite.
+local function legacyIslandStats(src)
+	local out = {}
+	local entry = Profile.cleanIslandEntry({
+		Explorations = src.Explorations,
+		Captures = src.Captures,
+		BestRides = src.BestRides,
+		CoinsEarned = src.CoinsEarned,
+		RunMax = src.RunMax,
+	})
+	if entryIsEmpty(entry) then
+		return out
+	end
+	local jungleOpen = src.JungleUnlocked == true
+		or (type(src.UnlockedIslands) == "table" and table.find(src.UnlockedIslands, "Jungle") ~= nil)
+	for i, island in ipairs(Profile.LEGACY_ISLANDS) do
+		if i == 1 or jungleOpen then
+			out[island] = Profile.cleanIslandEntry(entry)
+		end
+	end
+	return out
+end
+
+-- Compteurs par ile : { [ile] = entree }, 16 iles au plus (ordre alphabetique, stable). `src` = profil complet, utilise
+-- seulement pour migrer un profil qui n'a pas encore le champ.
+function Profile.cleanIslandStats(value, src)
+	if type(value) ~= "table" then
+		return legacyIslandStats(type(src) == "table" and src or {})
+	end
+	local names = {}
+	for k in pairs(value) do
+		if type(k) == "string" and #k > 0 and #k <= Profile.MAX_NAME_LENGTH then
+			table.insert(names, k)
+		end
+	end
+	table.sort(names)
+	local out = {}
+	for i = 1, math.min(#names, Profile.MAX_ISLANDS) do
+		out[names[i]] = Profile.cleanIslandEntry(value[names[i]])
+	end
+	return out
+end
+
+-- Especes rencontrees. Un profil sans le champ (ancien) demarre avec ses especes decouvertes et capturees : rien n'est perdu.
+function Profile.cleanSeen(value, src)
+	if type(value) == "table" then
+		return cleanNames(value, Profile.STARTER_ANIMAL)
+	end
+	local legacy = {}
+	for _, field in ipairs({ "Discovered", "CapturedSpecies" }) do
+		for _, name in ipairs(cleanNames(type(src) == "table" and src[field] or nil, nil)) do
+			table.insert(legacy, name)
+		end
+	end
+	return cleanNames(legacy, Profile.STARTER_ANIMAL)
 end
 
 -- Album de photos : entrees { Species, Distance, At }, 50 au plus (les plus recentes gardees).
@@ -418,6 +519,8 @@ function Profile.sanitize(data)
 		BestRides = boundedInt(src.BestRides, 1000, 0),
 		CoinsEarned = boundedInt(src.CoinsEarned, Profile.MAX_COINS, 0),
 		CapturedSpecies = cleanNames(src.CapturedSpecies, nil, Profile.MAX_LIST),
+		Seen = Profile.cleanSeen(src.Seen, src),
+		IslandStats = Profile.cleanIslandStats(src.IslandStats, src),
 		XP = boundedInt(src.XP, 1e12, 0),
 		RunMissions = cleanCounts(src.RunMissions),
 		ZonesReached = cleanNames(src.ZonesReached, nil, 64),
@@ -552,6 +655,7 @@ function Profile.validateTransition(old, new)
 		"ExclusiveAnimals",
 		"Skins",
 		"UnlockedIslands",
+		"Seen",
 	}) do
 		local have = {}
 		for _, v in ipairs(type(new[field]) == "table" and new[field] or {}) do

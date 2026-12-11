@@ -648,7 +648,7 @@ local STATE_COLOR = {
 }
 local KIND_NAME = {
 	Explorations = "Explorations",
-	SpeciesDiscovered = "Espèces découvertes",
+	SpeciesDiscovered = "Espèces rencontrées",
 	SpeciesCaptured = "Espèces capturées",
 	VariantsDiscovered = "Variétés",
 	CoinsEarned = "Pièces gagnées",

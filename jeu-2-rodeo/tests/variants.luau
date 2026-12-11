@@ -76,8 +76,8 @@ end
 local base0, base1 = share("Buffalo", "Common", 0), share("Buffalo", "Common", 1)
 check("depart : la variante commune domine (> 40 %)", base0 > 0.4)
 check("progression : part des communes baisse", base1 < base0)
-check("progression : part des legendaires augmente", share("Buffalo", "Legendary", 1) > share("Buffalo", "Legendary", 0) * 5)
-check("progression : part des epiques augmente", share("Buffalo", "Epic", 1) > share("Buffalo", "Epic", 0) * 3)
+check("progression : part des legendaires augmente (x2 au moins, gains V2)", share("Buffalo", "Legendary", 1) > share("Buffalo", "Legendary", 0) * 2)
+check("progression : part des epiques augmente (x1,5 au moins, gains V2)", share("Buffalo", "Epic", 1) > share("Buffalo", "Epic", 0) * 1.5)
 local total = 0
 for _, p in pairs(Variants.odds("Zebra", 0.5, nil, cfg)) do
 	total += p
@@ -90,7 +90,7 @@ check("progression : le record compte pour une part", Variants.progress(0, 4000,
 local owned = { Buffalo_Dore = true }
 local without = Variants.odds("Buffalo", 0.3, nil, cfg).Buffalo_Dore
 local with = Variants.odds("Buffalo", 0.3, owned, cfg).Buffalo_Dore
-check("variante possedee : plus frequente", with > without * 1.5)
+check("variante possedee : jamais sur-proposee (OwnedBoost = 1, V2)", with >= without and with <= without * 1.01)
 
 -- tirage : deterministe, couvre les extremes, frequences conformes aux probabilites
 check("tirage : roll 0 = premiere variante, roll ~1 = derniere", Variants.pick("Tiger", 0, 0, nil, cfg).Key == "Base" and Variants.pick("Tiger", 0.9999999, 0, nil, cfg) ~= nil)

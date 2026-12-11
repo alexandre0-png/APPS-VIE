@@ -10,10 +10,12 @@ local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Rules = require(WildRush:WaitForChild("Rules"))
+local Economy = require(WildRush:WaitForChild("Economy"))
 local Segments = require(WildRush:WaitForChild("Segments"))
 local Profile = require(WildRush:WaitForChild("Profile"))
 local LionBoss = require(WildRush:WaitForChild("LionBoss"))
 local Access = require(WildRush:WaitForChild("Access"))
+local IslandProgress = require(WildRush:WaitForChild("IslandProgress"))
 local Flight = require(WildRush:WaitForChild("Flight"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Zones = require(WildRush:WaitForChild("Zones"))
@@ -1137,13 +1139,22 @@ local function endRun(run, reason, declined)
 		grantPerkCoins(run, PerkRuntime.rideBonus(run.Perks[name]))
 	end
 	local bonus = 0
+	-- gain de fin de course : distance payee par tronçon au multiplicateur de l'ile traversee (Economy.runReward)
+	local legs = {}
+	for i, leg in ipairs(run.ZoneLog or {}) do
+		local nextFrom = run.ZoneLog[i + 1] and run.ZoneLog[i + 1].From or distance
+		table.insert(legs, { Zone = leg.Zone, Meters = math.max(0, nextFrom - leg.From) })
+	end
+	local reward = Economy.runReward(distance, {}, legs)
 	if not run.Tutorial then
 		bonus = Progress.onRunEnd(player, {
+			Reward = reward,
 			Distance = distance,
 			DistanceReported = run.DistReported,
 			CoinsRun = run.CoinsRun,
 			Animal = run.Animal,
 			DistinctAnimals = distinctMounts,
+			Island = run.ProgIsland, -- ile courante au depart : les compteurs de progression vont a cette ile
 			Swaps = run.Swaps or 0,
 			Captures = run.Captures or 0,
 			NewSpecies = run.NewSpecies or 0,
@@ -1158,7 +1169,7 @@ local function endRun(run, reason, declined)
 	end
 	if data and not run.Tutorial then
 		data.BestDistance = math.max(data.BestDistance, math.min(distance, Profile.MAX_DISTANCE))
-		Progress.addExploration(player)
+		Progress.addExploration(player, run.ProgIsland)
 		DataService.markDirty(player)
 	end
 
@@ -1178,6 +1189,18 @@ local function endRun(run, reason, declined)
 		CoinsRun = run.CoinsRun,
 		PerkCoins = run.Ledger.Granted, -- pieces bonus des habitats gagnees pendant cette course (deja ajoutees au solde)
 		Bonus = bonus,
+		-- detail reel calcule par le serveur (pieces creditees pendant la course + bonus de fin)
+		Breakdown = {
+			Zone = run.Zone,
+			Mult = Economy.zoneMult(run.Zone),
+			Distance = distance,
+			DistanceCoins = run.Tutorial and 0 or reward.distanceCoins,
+			DistanceBonus = bonus,
+			PickupCoins = run.PickupCoins or 0,
+			CaptureCoins = run.CaptureCoins or 0,
+			PerkCoins = run.Ledger.Granted,
+			Total = (run.Tutorial and 0 or bonus) + (run.PickupCoins or 0) + (run.CaptureCoins or 0) + run.Ledger.Granted,
+		},
 		Captures = run.Captures,
 		Best = data and data.BestDistance or distance,
 		Reason = reason,
@@ -1228,7 +1251,9 @@ local function finishCapture(run, spec)
 		local knownVariant = table.find(data.Variants, variant.Id) ~= nil
 		isNew = not knownVariant
 		local mult = GameConfig.Variants.RewardMult[variant.Rarity] or 1
-		reward = Rules.captureReward(animal, knownVariant, GameConfig, mult)
+		-- V2 : base par rarete d'espece x variante x multiplicateur de l'ile de l'animal (zone de la capture)
+		reward = Economy.captureReward(animal.Rarity or "Common", mult, knownVariant, animal.Zone or run.Zone)
+		run.CaptureCoins = (run.CaptureCoins or 0) + reward
 		data.Coins = math.min(data.Coins + reward, Profile.MAX_COINS)
 		if not knownSpecies and #data.Discovered < Profile.MAX_LIST then
 			table.insert(data.Discovered, name)
@@ -1246,7 +1271,7 @@ local function finishCapture(run, spec)
 		for _ in pairs(run.RideSet) do
 			rides += 1
 		end
-		Progress.addCapture(player, rides, name, reward)
+		Progress.addCapture(player, rides, name, reward, run.ProgIsland)
 		markHubDirty(player)
 		task.spawn(DataService.save, player)
 	end
@@ -1525,6 +1550,33 @@ local function stepEat(run)
 	end
 end
 
+-- Especes RENCONTREES (objectifs « decouvrir », decision D7) : toutes les 0,25 s, un animal vivant a moins de
+-- IslandProgress.SEEN_RANGE m du cavalier est marque dans le profil, une fois par espece et par course (Progress.markSeen
+-- re-verifie : espece connue, une seule inscription, liste bornee). Jamais pendant le tutoriel ni l'entrainement.
+local function stepSeen(run, dt)
+	if run.Tutorial or run.Practice then
+		return
+	end
+	run.SeenT = (run.SeenT or 0) + dt
+	if run.SeenT < 0.25 then
+		return
+	end
+	run.SeenT = 0
+	run.SeenRun = run.SeenRun or {}
+	for _, seg in ipairs(run.Track:LiveSegments()) do
+		for _, spec in ipairs(seg.Animals) do
+			if
+				not spec.Taken
+				and not run.SeenRun[spec.Name]
+				and IslandProgress.inSeenRange(run.X, run.Z, spec)
+			then
+				run.SeenRun[spec.Name] = true
+				Progress.markSeen(run.Player, spec.Name)
+			end
+		end
+	end
+end
+
 local function stepRun(run, dt)
 	local player = run.Player
 	if run.Fall then
@@ -1608,6 +1660,7 @@ local function stepRun(run, dt)
 	run.Track:Animate(os.clock(), run.X, run.Z, dt)
 	run.Track:Update(run.Z)
 	stepEat(run)
+	stepSeen(run, dt)
 	local bossCtx = { X = run.X, Mount = run.Animal, Category = LionBoss.category(Animals[run.Animal]) }
 	local bossEventsNow = LionBoss.step(run.Boss, run.Distance, dt, bossCtx, GameConfig)
 	bossEvents(run, bossEventsNow)
@@ -1663,9 +1716,12 @@ local function stepRun(run, dt)
 				run.CoinsRun += 1
 				if data and not run.Practice then
 					local coinMult = Capacity.coinMultiplier(animal)
-					run.CoinFrac = (run.CoinFrac or 0) + coinMult
+					-- V2 : piece ramassee = capacite de la monture x multiplicateur de l'ile ; cumul borne par le garde-fou de course
+					run.CoinFrac = (run.CoinFrac or 0) + Economy.pickupValue(coinMult, run.Zone)
 					local gain = math.floor(run.CoinFrac)
 					run.CoinFrac -= gain
+					gain = math.max(0, math.min(gain, Economy.maxCoinsPerRun(run.Zone) - (run.PickupCoins or 0)))
+					run.PickupCoins = (run.PickupCoins or 0) + gain
 					data.Coins = math.min(data.Coins + gain, Profile.MAX_COINS)
 					DataService.markDirty(player)
 					-- CrateMult (habitat) : pieces en plus, plafonnees par course avec les autres pieces bonus
@@ -1689,6 +1745,7 @@ local function stepRun(run, dt)
 	local zone = Segments.zoneAt(run.Z, run.Cfg or GameConfig)
 	if zone ~= run.Zone then
 		run.Zone = zone
+		table.insert(run.ZoneLog, { Zone = zone, From = run.Distance }) -- tronçons payes au multiplicateur de leur ile
 		if data and not table.find(data.ZoneUnlocked, zone) and #data.ZoneUnlocked < Profile.MAX_LIST then
 			table.insert(data.ZoneUnlocked, zone)
 			DataService.markDirty(player)
@@ -1791,6 +1848,7 @@ local function startRun(player, mode)
 	local bossMission = bossId ~= nil
 	run.BossMission = bossMission
 	run.Cfg = Access.config(GameConfig, data)
+	run.ProgIsland, run.SeenRun, run.SeenT = Progress.activeIsland(data), {}, 0
 	-- avantages d'habitat : relus de l'etat serveur du zoo a CHAQUE depart (une amelioration faite au zoo compte des la course
 	-- suivante) ; ils portent sur la frequence des especes, les variantes, la colere, les pouvoirs et les pieces de la course.
 	run.Perks = run.Tutorial and {} or ZooService.runPerks(player) -- entrainement : aucun avantage d'habitat
@@ -1818,6 +1876,7 @@ local function startRun(player, mode)
 	run.MountSet, run.Swaps = {}, 0
 	run.NewSpecies, run.StartedAt = 0, os.clock()
 	run.CoinFrac = 0
+	run.PickupCoins, run.CaptureCoins = 0, 0
 	run.RideSet = {}
 	run.JumpT = nil
 	cancelFlight(run)
@@ -1828,6 +1887,7 @@ local function startRun(player, mode)
 	run.FreezeStart, run.FrozenTotal = nil, 0
 	run.LastLand = -math.huge
 	run.Zone = Segments.zoneAt(0, run.Cfg)
+	run.ZoneLog = { { Zone = run.Zone, From = 0 } }
 	run.HudT = 0
 	run.Boss = LionBoss.newState(
 		os.time() + player.UserId + run.Runs * 31,
@@ -2068,6 +2128,9 @@ local function newRun(player, slot)
 		LastLand = -math.huge,
 		Switch = nil,
 		Zone = "Savanna",
+		ZoneLog = { { Zone = "Savanna", From = 0 } },
+		PickupCoins = 0,
+		CaptureCoins = 0,
 		CoinsRun = 0,
 		Captures = 0,
 		Runs = 0,

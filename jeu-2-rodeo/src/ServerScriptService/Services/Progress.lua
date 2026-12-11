@@ -20,6 +20,7 @@ local ProgressionTables = require(WildRush:WaitForChild("ProgressionTables"))
 local BossRoster = require(WildRush:WaitForChild("BossRoster"))
 local LionBoss = require(WildRush:WaitForChild("LionBoss"))
 local Dex = require(WildRush:WaitForChild("Dex"))
+local IslandProgress = require(WildRush:WaitForChild("IslandProgress"))
 local Access = require(WildRush:WaitForChild("Access"))
 local RunMissions = require(WildRush:WaitForChild("RunMissions"))
 local Skins = require(WildRush:WaitForChild("Skins"))
@@ -184,6 +185,7 @@ function Progress.view(player)
 		JungleUnlocked = data.JungleUnlocked == true,
 		UnlockedIslands = data.UnlockedIslands or {},
 		Island = Progress.activeIsland(data),
+		IslandStats = Progress.islandSummary(data),
 		Trophies = data.Trophies or {},
 		ExclusiveAnimals = data.ExclusiveAnimals or {},
 	}
@@ -251,7 +253,8 @@ function Progress.onRunEnd(player, info)
 	if not data or not st then
 		return 0
 	end
-	local reward = Economy.runReward(info.Distance, {}) -- les captures sont deja payees a la capture
+	-- les captures sont deja payees a la capture ; le serveur de course fournit info.Reward (distance par tronçon d'ile)
+	local reward = info.Reward or Economy.runReward(info.Distance, {})
 	local wallet = walletOf(data)
 	local ent = info.Entitlements or {}
 	Economy.addCoins(wallet, math.floor(reward.coins * (ent.CoinsMult or 1)))
@@ -299,6 +302,15 @@ function Progress.onRunEnd(player, info)
 		rm.CleanRuns = math.min((rm.CleanRuns or 0) + 1, 1000000)
 	end
 	data.RunMax = rm
+	-- Compteurs de l'ILE de la course (progression par ile) : pieces gagnees et meilleurs resultats par exploration.
+	IslandProgress.recordRunEnd(data, info.Island or Progress.activeIsland(data), {
+		Distance = info.Distance,
+		DistinctAnimals = info.DistinctAnimals,
+		Swaps = info.Swaps,
+		Duration = info.Duration,
+		Revived = info.Revived,
+		Coins = math.max(0, info.CoinsRun or 0) + reward.coins,
+	})
 	DataService.markDirty(player)
 	return reward.coins
 end
@@ -437,23 +449,36 @@ end
 -- Ouverture d'une zone du zoo-bateau. Retourne true si ouverte (le serveur reconstruit alors le bateau).
 -- Une visite du zoo (ouverture du bateau par le bouton ZOO) compte pour l'objectif Visits.
 -- Compteurs V2 : une exploration terminee, une capture, et le meilleur nombre d'especes montees dans une exploration.
-function Progress.addExploration(player)
+function Progress.addExploration(player, island)
 	local data = DataService.data(player)
 	if data then
 		data.Explorations = math.min((data.Explorations or 0) + 1, 1000000)
+		IslandProgress.recordExploration(data, island or Progress.activeIsland(data))
 		DataService.markDirty(player)
 	end
 end
 
-function Progress.addCapture(player, rideCount, name, reward)
+-- Espece RENCONTREE (a portee de vue, decidee par le serveur) : une fois par espece. Retourne true si nouvelle.
+function Progress.markSeen(player, name)
+	local data = DataService.data(player)
+	if data and IslandProgress.markSeen(data, name) then
+		DataService.markDirty(player)
+		Progress.push(player)
+		return true
+	end
+	return false
+end
+
+function Progress.addCapture(player, rideCount, name, reward, island)
 	local data = DataService.data(player)
 	if data then
+		IslandProgress.recordCapture(data, island or Progress.activeIsland(data), name, rideCount, reward)
 		data.Captures = math.min((data.Captures or 0) + 1, 1000000)
 		data.BestRides = math.max(data.BestRides or 0, math.min(rideCount or 0, 1000))
 		if
 			type(name) == "string"
 			and not table.find(data.CapturedSpecies or {}, name)
-			and #(data.CapturedSpecies or {}) < 64
+			and #(data.CapturedSpecies or {}) < Profile.MAX_LIST
 		then
 			table.insert(data.CapturedSpecies, name)
 		end
@@ -469,11 +494,6 @@ end
 -- Lion ancestral n'est pas vaincu. Compteurs : especes decouvertes / capturees et variantes PAR ILE (Dex) ; explorations,
 -- pieces gagnees et meilleurs resultats par exploration sont globaux au profil.
 local ORDER = ProgressionTables.Order
-
-local function islandOf(name)
-	local sp = Dex.speciesById(name)
-	return sp and sp.Island or nil
-end
 
 local function finalTrophy(island)
 	local boss = LionBoss.BOSSES[BossRoster.final(island)]
@@ -502,32 +522,31 @@ end
 
 local function levelStats(data, island)
 	island = island or Progress.activeIsland(data)
-	local discovered, captured, variants = 0, 0, 0
-	for _, name in ipairs(data.Discovered or {}) do
-		if islandOf(name) == island then
-			discovered += 1
+	return IslandProgress.state(data, island, islandCleared(data, island))
+end
+
+-- Niveau termine ? Une ile dont le boss final est vaincu est terminee : ses niveaux restent valides meme sans compteurs.
+local function levelStatus(level, st, cleared)
+	local status = Objectives.levelStatus(level, st)
+	if cleared and not status.Done then
+		for _, item in ipairs(status.Items) do
+			item.Have, item.Done, item.Stars = item.Target, true, 3
+		end
+		status.Done = true
+	end
+	return status
+end
+
+-- Resume des compteurs de l'ile courante pour l'interface (valeurs du serveur).
+function Progress.islandSummary(data)
+	local island = Progress.activeIsland(data)
+	local total = 0
+	for _, sp in ipairs(Dex.Species) do
+		if sp.Island == island then
+			total += 1
 		end
 	end
-	for _, name in ipairs(data.CapturedSpecies or {}) do
-		if islandOf(name) == island then
-			captured += 1
-		end
-	end
-	for _, id in ipairs(data.Variants or {}) do
-		local sp = string.match(id, "^(.-)_")
-		if sp and islandOf(sp) == island and not string.find(id, "_Base$") then
-			variants += 1
-		end
-	end
-	return {
-		Explorations = data.Explorations or 0,
-		SpeciesDiscovered = discovered,
-		SpeciesCaptured = captured,
-		VariantsDiscovered = variants,
-		CoinsEarned = data.CoinsEarned or 0,
-		BossDefeated = islandCleared(data, island), -- dernier boss de l'ile
-		RunMax = data.RunMax or { DistinctAnimals = 0, Distance = 0, Swaps = 0 },
-	}
+	return IslandProgress.summary(data, island, total)
 end
 
 -- Boss propose dans une ile : chaque boss (BossRoster) apparait quand les objectifs de son niveau sont remplis hors
@@ -535,6 +554,12 @@ end
 local function bossOf(data, island)
 	local st = levelStats(data, island)
 	return BossRoster.next(island, function(level)
+		for _, entry in ipairs(BossRoster.list(island)) do
+			local boss = entry.Level == level and LionBoss.BOSSES[entry.Boss] or nil
+			if boss and table.find(data.Trophies or {}, boss.Reward.Trophy) then
+				return true -- boss deja vaincu : son niveau reste valide meme sans compteurs d'ile
+			end
+		end
 		local def = ProgressionTables.Islands[island].Levels[level]
 		return def ~= nil and Objectives.doneExcept(def, st, "BossDefeated")
 	end, function(bossId)
@@ -566,7 +591,11 @@ end
 
 -- Niveau courant de l'ile courante (table) et ile terminee.
 function Progress.currentLevel(data)
-	local island = ProgressionTables.Islands[Progress.activeIsland(data)]
+	local id = Progress.activeIsland(data)
+	local island = ProgressionTables.Islands[id]
+	if islandCleared(data, id) then
+		return island.Levels[#island.Levels], true -- ile terminee (boss final vaincu) : tous ses niveaux sont valides
+	end
 	local status = Objectives.islandStatus(island, levelStats(data))
 	return island.Levels[status.Current], status.Complete
 end
@@ -597,7 +626,7 @@ function Progress.levelPath(player)
 	local island = Progress.activeIsland(data)
 	local out, currentSet = {}, false
 	for _, level in ipairs(ProgressionTables.Islands[island].Levels) do
-		local status = Objectives.levelStatus(level, st)
+		local status = levelStatus(level, st, islandCleared(data, island))
 		local state = "locked"
 		if status.Done then
 			state = "done"
@@ -623,7 +652,7 @@ function Progress.levelInfo(player)
 		return nil
 	end
 	local level, complete = Progress.currentLevel(data)
-	local status = Objectives.levelStatus(level, levelStats(data))
+	local status = levelStatus(level, levelStats(data), complete)
 	return {
 		Id = level.Id,
 		Name = levelName(level),

@@ -76,6 +76,25 @@ function QuestModel.title(level: any, zoneNames: any): string
 	return text
 end
 
+-- Ligne de progression PAR ILE (Progress.view.IslandStats, valeurs du serveur) :
+-- « 7 explorations · 5/10 rencontrées · 3/10 capturées ». « Rencontrées » = vues, distinct de « capturées ».
+function QuestModel.islandSummary(stats: any): string
+	if type(stats) ~= "table" then
+		return ""
+	end
+	local expl = stats.Explorations or 0
+	local total = stats.SpeciesTotal or 0
+	return string.format(
+		"%d exploration%s · %d/%d rencontrées · %d/%d capturées",
+		expl,
+		expl > 1 and "s" or "",
+		stats.Seen or 0,
+		total,
+		stats.Captured or 0,
+		total
+	)
+end
+
 -- Nom d'ile pour l'en-tete de la carte (repli : Savane, ile de depart).
 function QuestModel.islandName(island: any, zoneNames: any): string
 	return QuestModel.upper(zoneNames and zoneNames[island or ""] or (zoneNames and zoneNames.Savanna) or "Savane")
