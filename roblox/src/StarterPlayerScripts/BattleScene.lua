@@ -1148,9 +1148,13 @@ function BattleScene.create(o)
 	-- Ordre du tour : 3 pastilles (emoji du pet qui agit) sous la carte adverse ; la première est mise en avant.
 	function scene.setQueue(sides, mu, fu)
 		-- thème icônes : PNG de l'espèce qui agit ; sans PNG, la pastille reste vide (jamais d'emoji)
-		local IconKeys = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("IconKeys"))
+		-- pcall : hors Roblox (tests du runtime factice, service absent) la PNG est simplement absente
 		local function iconUrl(u)
-			return IconKeys.urlOf(game:GetService("ReplicatedStorage"):FindFirstChild("Icons"), Config.ICONS, IconKeys.species(Config.BESTIARY, u and u.p))
+			local ok, url = pcall(function()
+				local IconKeys = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("IconKeys"))
+				return IconKeys.urlOf(game:GetService("ReplicatedStorage"):FindFirstChild("Icons"), Config.ICONS, IconKeys.species(Config.BESTIARY, u and u.p))
+			end)
+			return ok and url or nil
 		end
 		for i, q in ipairs(S.queue) do
 			local side = sides[i]

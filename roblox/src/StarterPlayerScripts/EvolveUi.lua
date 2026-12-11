@@ -249,8 +249,11 @@ function EvolveUi.start(ctx)
 			make("UICorner", { CornerRadius = UDim.new(1, 0) }, halo)
 			local pet = make("TextLabel", { Name = "Pet", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(120, 100), BackgroundTransparency = 1, Font = FONT, TextSize = 72, Text = "", ZIndex = 42 }, S.fx)
 			-- thème icônes : PNG de l'espèce ; sans PNG, rien à l'écran
-			local IconKeys = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("IconKeys"))
-			local petUrl = IconKeys.urlOf(game:GetService("ReplicatedStorage"):FindFirstChild("Icons"), Config.ICONS, def and IconKeys.species(Config.BESTIARY, msg.p) or nil)
+			local okUrl, petUrl = pcall(function()
+				local IconKeys = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("IconKeys"))
+				return IconKeys.urlOf(game:GetService("ReplicatedStorage"):FindFirstChild("Icons"), Config.ICONS, def and IconKeys.species(Config.BESTIARY, msg.p) or nil)
+			end)
+			petUrl = okUrl and petUrl or nil
 			if petUrl then
 				make("ImageLabel", { Name = "PetIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = petUrl, ScaleType = Enum.ScaleType.Fit, ZIndex = 42 }, pet)
 			end
