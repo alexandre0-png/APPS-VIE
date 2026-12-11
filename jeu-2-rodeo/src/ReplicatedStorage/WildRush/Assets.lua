@@ -49,7 +49,18 @@ Assets.Maps = {
 
 -- Animaux approuves (aspect seulement) : identifiant par espece. Une espece absente garde sa forme procedurale.
 Assets.Animals = {
-	Lion = 105771904895118, -- approuve (commit ecaf75c)
+	-- Savane v4 (approuves 2026-12-07, Assets-crees.md « Rodéo modèles v4 ») : Buffle, Zebre, Elephant, Girafe, Lion.
+	-- Le lion v1 (105771904895118) reste approuve mais n'est plus utilise.
+	Buffalo = 101316280094946,
+	Zebra = 92995114132111,
+	Elephant = 78255550485357,
+	Giraffe = 120857279711131,
+	Lion = 119021357725206,
+	-- Jungle R1 (v1, approuves ; pas de v4) : Gorille, Crocodile, Tigre, Rhinoceros.
+	Gorilla = 88803706146227,
+	Crocodile = 83937925629139,
+	Tiger = 84937855671378,
+	Rhino = 127529494743406,
 	-- Savane v4 (approuves 2026-12-07, note Assets-crees.md « Rodéo modèles v4 »). Inertes tant que l'espèce n'est pas au catalogue.
 	-- Lion ancestral (boss) : modele v4 approuve (note Rodeo modeles v4, 2026-12-07).
 	LionAncestral = 81309476923403,
@@ -82,6 +93,21 @@ Assets.Animals = {
 -- Hauteur = RideHeight x 1.14 (rapport du Lion : 5.6 -> 6.4). Anaconda et Varan sont plus longs que hauts : hauteur plus basse.
 Assets.AnimalHeight = {
 	Lion = 6.4,
+	-- Savane v4 : buffle ramene a 4.6 (audit V2 : la bosse faisait 1.2x le cavalier) ; les autres suivent RideHeight x 1.14,
+	-- plafonnes pour que la longueur reste <= ~12 studs (enclos 10.4, couloir 10). Le vautour est dimensionne sur son envergure.
+	Buffalo = 4.6,
+	Zebra = 5.9,
+	Elephant = 6.8,
+	Giraffe = 9.1,
+	Ostrich = 5.9,
+	Vulture = 3.0, -- envergure ~7 pour 3 de haut (ailes deployees : 2.4x la hauteur)
+	Leopard = 4.8,
+	Hyena = 5.0,
+	Cheetah = 4.8,
+	Gorilla = 8.0,
+	Crocodile = 2.0,
+	Tiger = 5.2,
+	Rhino = 5.9,
 	Hippo = 5.7,
 	Jaguar = 5.7,
 	Parrot = 4.3,

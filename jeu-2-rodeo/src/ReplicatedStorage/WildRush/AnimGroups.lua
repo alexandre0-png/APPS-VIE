@@ -1,0 +1,159 @@
+-- AnimGroups : regroupe les pieces d'un modele Blender par membre animable, a partir du nom (+ position locale).
+-- Convention : les noms des scripts Blender (blender/make_*.py) restent en francais sans accent (Corps, PatteAvG, Queue, Tete...).
+-- Cote : gauche = +X (convention des scripts Blender). Avant = -Z (Roblox).
+-- Module pur (aucune dependance) : classify(nom, x, z, espece) -> nom de groupe.
+local AnimGroups = {}
+
+AnimGroups.Groups = {
+	"Body",
+	"Neck",
+	"Head",
+	"Jaw",
+	"EarL",
+	"EarR",
+	"Tail",
+	"Trunk",
+	"LegFL",
+	"LegFR",
+	"LegBL",
+	"LegBR",
+	"LegL",
+	"LegR",
+	"ArmL",
+	"ArmR",
+	"WingL",
+	"WingR",
+}
+
+-- Parent articulaire de chaque groupe (le parent est present dans le modele, sinon on remonte : voir AnimGroups.parentOf).
+AnimGroups.Parent = {
+	Neck = "Body",
+	Head = "Neck",
+	Jaw = "Head",
+	EarL = "Head",
+	EarR = "Head",
+	Tail = "Body",
+	Trunk = "Head",
+	LegFL = "Body",
+	LegFR = "Body",
+	LegBL = "Body",
+	LegBR = "Body",
+	LegL = "Body",
+	LegR = "Body",
+	ArmL = "Body",
+	ArmR = "Body",
+	WingL = "Body",
+	WingR = "Body",
+}
+
+-- Especes bipedes : jambes sans avant/arriere.
+local BIPED = { Ostrich = true, Vulture = true, Gorilla = true }
+-- Especes dont la crinieres suit le cou.
+local NECK_MANE = { Giraffe = true, Zebra = true }
+
+local function has(s: string, ...: string): boolean
+	for _, p in ipairs({ ... }) do
+		if string.find(s, p, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+-- name : nom de la piece (avec ou sans __RRGGBB) ; x, z : position locale du centre (X gauche, -Z avant) ; species : Id de l'espece.
+-- Nom sans « __RRGGBB » ni doublon Blender « .001 » (meme regle que PartColor.baseName).
+local function baseName(name: string): string
+	local base = string.match(name, "^(.-)__%x%x%x%x%x%x") or name
+	return (string.gsub(base, "%.%d+$", ""))
+end
+
+function AnimGroups.classify(name: string, x: number?, z: number?, species: string?): string
+	local n = string.lower(baseName(name))
+	local side = (x or 0) >= 0 and "L" or "R"
+	-- Marquages peints (taches, rayures) : suivent le corps, sauf ceux du cou et des pattes.
+	if (has(n, "tache", "rayure")) and not has(n, "cou", "patte") then
+		return "Body"
+	end
+	if has(n, "patte", "pied", "sabot", "cuisse", "jambe", "orteil", "serre", "patin", "ongle") then
+		if species and BIPED[species] then
+			return "Leg" .. side
+		end
+		local front
+		if string.find(n, "av", 1, true) then
+			front = true
+		elseif string.find(n, "ar", 1, true) then
+			front = false
+		else
+			front = (z or 0) < 0
+		end
+		return "Leg" .. (front and "F" or "B") .. side
+	end
+	if has(n, "bras", "poing") then
+		return "Arm" .. side
+	end
+	if has(n, "queue") then
+		return "Tail"
+	end
+	if has(n, "trompe") then
+		return "Trunk"
+	end
+	if has(n, "machoire") then
+		return "Jaw"
+	end
+	if has(n, "oreille") then
+		return "Ear" .. side
+	end
+	if has(n, "aile", "penne") then
+		return "Wing" .. side
+	end
+	if has(n, "cou") and not has(n, "couvert") then
+		return "Neck"
+	end
+	if has(n, "crin") then
+		return (species and NECK_MANE[species]) and "Neck" or "Head"
+	end
+	if
+		has(
+			n,
+			"tete",
+			"museau",
+			"oeil",
+			"pupille",
+			"sourcil",
+			"corne",
+			"ossicone",
+			"narine",
+			"front",
+			"nez",
+			"menton",
+			"joue",
+			"bec",
+			"barbe",
+			"meche",
+			"larme",
+			"cicatrice",
+			"dent",
+			"arcade",
+			"toupet",
+			"defense",
+			"crete",
+			"visage",
+			"levre",
+			"casque"
+		)
+	then
+		return "Head"
+	end
+	return "Body"
+end
+
+-- Groupe parent effectif : remonte la chaine jusqu'a un groupe present (sinon Body).
+function AnimGroups.parentOf(group: string, present: { [string]: boolean }): string
+	local p = AnimGroups.Parent[group]
+	while p and p ~= "Body" and not present[p] do
+		p = AnimGroups.Parent[p]
+	end
+	return p or "Body"
+end
+
+return AnimGroups
