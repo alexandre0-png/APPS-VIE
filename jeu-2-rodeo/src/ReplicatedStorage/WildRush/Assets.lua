@@ -88,6 +88,42 @@ Assets.Animals = {
 	Mouflon = 99626585355652,
 	Marmot = 138146680210782,
 	Ptarmigan = 89284005527026,
+	-- Iles 3 a 5 (v1 voxel, tools/blender/make_islands_v1.py ; approuves, ids rendus par l API Assets, art/out/assets_ids_iles.json) : Montagnes glacees, Terrains polaires, Antique.
+	-- Glacier
+	Goat = 126993938591908,
+	Llama = 109083155443548,
+	Fox = 106573952282449,
+	Wolf = 127038441476579,
+	Yak = 78574293699581,
+	Moose = 78946154882591,
+	Bear = 109527575288192,
+	Lynx = 89026006325884,
+	Eagle = 90970523099310,
+	-- Polar
+	Seal = 97025866398528,
+	ArcticFox = 92128058801497,
+	Reindeer = 74000867972828,
+	Hare = 100978779104502,
+	KingPenguin = 121878912989404,
+	Walrus = 89467067279770,
+	MuskOx = 136854814907345,
+	EmperorPenguin = 113948571556953,
+	SnowOwl = 138206515746150,
+	PolarBear = 86417728852156,
+	-- Olympus
+	Deer = 103525296951786,
+	Tortoise = 135736287001187,
+	Minotaur = 102011923703645,
+	Hydra = 91964031044054,
+	-- GreatWall
+	Horse = 83460920256366,
+	Monkey = 94325547241168,
+	Rooster = 116476451136015,
+	Crane = 139010578344213,
+	Pangolin = 122406465250587,
+	Panda = 88514789987135,
+	Kirin = 76737660469660,
+	ChineseDragon = 75620082139914,
 }
 -- Hauteur visee (studs) des modeles approuves a l'echelle de jeu (modeles normalises a 1 au depart).
 -- Hauteur = RideHeight x 1.14 (rapport du Lion : 5.6 -> 6.4). Anaconda et Varan sont plus longs que hauts : hauteur plus basse.
@@ -125,6 +161,42 @@ Assets.AnimalHeight = {
 	Mouflon = 4.1,
 	Marmot = 2.7,
 	Ptarmigan = 3.4,
+	-- Iles 3 a 5 : RideHeight x 1.14, plafonne pour que la longueur reste <= ~11.5 studs.
+	-- Glacier
+	Goat = 4.3,
+	Llama = 5.7,
+	Fox = 3.4,
+	Wolf = 5.0,
+	Yak = 6.3, -- plafonne : longueur ~11.5 studs
+	Moose = 7.3,
+	Bear = 6.4,
+	Lynx = 4.8,
+	Eagle = 5.0,
+	-- Polar
+	Seal = 2.7,
+	ArcticFox = 3.4,
+	Reindeer = 6.2,
+	Hare = 3.0,
+	KingPenguin = 3.6,
+	Walrus = 4.6,
+	MuskOx = 5.9,
+	EmperorPenguin = 4.1,
+	SnowOwl = 4.1,
+	PolarBear = 5.5, -- plafonne : longueur ~11.5 studs
+	-- Olympus
+	Deer = 5.2,
+	Tortoise = 3.4,
+	Minotaur = 7.5,
+	Hydra = 4.7, -- plafonne : longueur ~11.5 studs
+	-- GreatWall
+	Horse = 6.2,
+	Monkey = 3.9,
+	Rooster = 3.0,
+	Crane = 5.2,
+	Pangolin = 2.7,
+	Panda = 5.7,
+	Kirin = 6.4,
+	ChineseDragon = 3.5, -- plafonne : longueur ~11.5 studs
 }
 
 return Assets
