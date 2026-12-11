@@ -15,3 +15,13 @@
 - Pas de pay-to-win : privilégier cosmétique et confort ; éviter l'écart de progression en combat.
 - Serveur : ProcessReceipt, un crédit par reçu, vérifier que la créature livrée = celle choisie avant paiement, sélection stockée côté serveur avant l'invite d'achat, jamais confiance au client.
 - Interface mobile, PC et console.
+
+## Décisions du 11 décembre (utilisateur)
+
+- **Minimap** : pas de minimap, définitivement. Supprimer le montage client et tout repère minimap.
+- **Protections de base achetables** : achat en pièces (quantité limitée) ET en Robux (quantité limitée), prix équilibrés entre les deux et rentables pour le créateur : ni prix bas, ni prix excessif. Économie en pièces du jeu : celle déjà fixée.
+- **Choix de créatures** (œufs garantis, choix de 3) : l'agent choisit les créatures proposées ; il faut donc plus de créatures (bestiaire de 91 espèces, extension continue par mises à jour hebdomadaires).
+- **Tapis** : tous supprimés ; carrousel d'offres fixes (contenu garanti, aucun tirage payant) ; Mythique et Cosmique achetables en pièces et en Robux.
+- **Animation d'éclosion** : plancher par joueur, Rare puis Épique ; seule l'éclosion réellement vue compte.
+- **Musique** : aucune.
+- **Autonomie** : l'agent décide du reste, documente ses choix par défaut.
