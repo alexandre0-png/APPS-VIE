@@ -515,7 +515,7 @@ Config.START_COINS = 50
 Config.FIRST_EGG_SECONDS = 12 -- lot 9 : l'œuf de départ (gratuit) éclot en 12 s (cible : première éclosion entre 10 et 15 s)
 Config.EGG_PRICE = { 45, 99, 220, 26000, 7500000, 609975778, 42933105815, 75000000000, 0, 1800000000000 } -- lot 9 : 10 raretés recalibrées (tests/Economy.lua, tools/sim_economy.py) ; Exclusif (9) jamais en pièces ; lot 16 : Mythique et Ultra Rare réajustés (RYTHME_NOTES.md)
 -- Lot 8A (B.3) : la boutique vend les raretés 1 à SHOP_MAX_TIER ; Mythique et Cosmique ne s'achètent qu'au tapis du marché (rareté visible, prix x 0,6).
-Config.SHOP_MAX_TIER = 6 -- lot 9 : la boutique vend jusqu'au Mythique (sans lui, la maison stagnait entre 1 et 3 jours de jeu) ; Ultra Rare et au-delà : tapis seulement
+Config.SHOP_MAX_TIER = 10 -- mission Monde : plus AUCUN tapis, la boutique d'œufs vend toutes les raretés payables en pièces (prix 0 = jamais en pièces : Exclusif) ; avant : 6 -- lot 9 : la boutique vend jusqu'au Mythique (sans lui, la maison stagnait entre 1 et 3 jours de jeu) ; Ultra Rare et au-delà : tapis seulement
 Config.HATCH = { 18, 20, 30, 106.14, 450, 527, 560, 600, 600, 900 } -- secondes (lot 9 : recalibrées ; l'œuf de départ éclot en Config.FIRST_EGG_SECONDS ; lot 16 : Épique, Mythique, Ultra Rare)
 
 -- tier, emoji (UI), nom, revenu/s, couleur du modèle 3D, oreilles, extra
@@ -667,7 +667,7 @@ end
 Config.UPGRADES = {
 	{ key = "slots", name = "Emplacements", emoji = "🏠", max = 8, cost = function(l) return 500 * 6 ^ l end,
 		desc = function(l) return (4 + l) .. " → " .. (5 + l) .. " emplacements" end },
-	{ key = "tm", name = "Tapis puissant", emoji = "🏃", max = 15, cost = function(l) return 100 * 2.4 ^ l end,
+	{ key = "tm", name = "Entraînement renforcé", emoji = "🏃", max = 15, cost = function(l) return 100 * 2.4 ^ l end,
 		desc = function(l) return string.format("Entraînement x%.2f → x%.2f", 1 + 0.35 * l, 1 + 0.35 * (l + 1)) end },
 	{ key = "fing", name = "Doigts agiles", emoji = "🧤", max = 8, cost = function(l) return 200 * 3 ^ l end,
 		desc = function(l) return string.format("Vol en %.2fs → %.2fs", Config.stealTime(l), Config.stealTime(l + 1)) end },
@@ -1027,7 +1027,7 @@ function Config.questText(t, n)
 	elseif t == "earn" then
 		return "Gagner " .. Config.fmt(n) .. " pièces"
 	elseif t == "train" then
-		return "Courir " .. n .. "s sur le tapis"
+		return "Courir " .. n .. "s sur le terrain d'entraînement"
 	elseif t == "pvp" then
 		return "Voler " .. n .. " œuf(s) à d'autres joueurs"
 	elseif t == "discover" then
@@ -1183,7 +1183,7 @@ Config.Assets = {
 	decorFallbackParts = 240, -- Parts procédurales de repli de ce décor (modèle absent, refusé ou trop lourd)
 	hubShopBudgetParts = 240, -- lot modèles texturés : boutique d'œufs, présentoirs, panneaux, caisses et étals de la place : coût MESURÉ (209 Parts), budget séparé, contrôlé à la pose (HubShop.build)
 	groveBudgetParts = 800, -- lot modèles texturés : bosquets (grove_*, clairière, lisière) posés d'un bloc, coût MESURÉ, budget SÉPARÉ (DecorData pool « groves »)
-	decorOff = {}, -- { famille = true } désactive une famille de DecorData (ex. { conveyor_belt = true, hub_dome = true })
+	decorOff = { conveyor_belt = true }, -- mission Monde : plus aucun tapis (le carrousel d'œufs prend sa place) ; -- { famille = true } désactive une famille de DecorData (ex. { conveyor_belt = true, hub_dome = true })
 	reliefBudgetParts = 700, -- falaises, cascades, îlots Blender : budget séparé, posé après la carte
 	-- Arbres Blender (6 variantes) : hauteur cible de chacun (studs) ; variante choisie selon la zone (Placement.treeVariant), échelle ±15 %, rotation libre.
 	treeHeights = { tree_oak_a = 10, tree_oak_b = 10, tree_birch = 10, tree_pine = 11, tree_sakura = 10, tree_round = 8 },
@@ -1654,7 +1654,7 @@ end
 function Config.carouselDefault(coins)
 	local best = 1
 	for i, price in ipairs(Config.EGG_PRICE) do
-		if i <= Config.SHOP_MAX_TIER and Config.tierLive(i) and coins >= price then
+		if i <= Config.SHOP_MAX_TIER and price > 0 and Config.tierLive(i) and coins >= price then
 			best = i
 		end
 	end
@@ -1665,7 +1665,7 @@ end
 function Config.shopTiers()
 	local out = {}
 	for t = 1, math.min(Config.SHOP_MAX_TIER, Config.TIER_COUNT) do
-		if Config.tierLive(t) then
+		if Config.tierLive(t) and (Config.EGG_PRICE[t] or 0) > 0 then
 			out[#out + 1] = t
 		end
 	end
@@ -2378,7 +2378,8 @@ function Config.contactLines()
 end
 
 -- Mini-carte (coin droit) : activable par le bouton 🗺 ; `radius` studs du centre au bord, `size` pixels, `hz` mises à jour par seconde (faible : mobile).
-Config.MINIMAP = { enabled = true, radius = 260, size = 112, sizeSmall = 84, hz = 4, guardRange = 90, maxDots = 24 }
+Config.MINIMAP = { enabled = false, -- décision utilisateur : pas de minimap
+	 radius = 260, size = 112, sizeSmall = 84, hz = 4, guardRange = 90, maxDots = 24 }
 
 Config.HUD = {
 	debugStats = false, -- compteur FPS / ping / Parts affiché en haut (F3 l'affiche ou le masque en jeu)
@@ -2720,8 +2721,14 @@ Config.TERR = {
 Config.TERR_ORDER = { "wild", "gusNW", "gusSW", "mara", "zed" }
 Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +15 % vue et ouïe par vol réussi dans les 60 s, plafond +45 %, retour à la normale 30 s après le dernier vol
 
--- B.3 Tapis roulant central.
+-- Carrousel d'œufs (mission Monde, décision utilisateur : plus AUCUN tapis) : un anneau d'œufs de TOUTES les raretés tourne au centre de la place, à l'ancien
+-- emplacement du tapis. Chaque œuf est une OFFRE FIXE (jamais un tirage : le prix et la rareté sont affichés, la rotation est purement visuelle et le serveur ne lit
+-- jamais la position de l'œuf, seulement sa rareté et la distance au centre). Pièces : achat direct de la rareté choisie ; Exclusif (jamais en pièces) et achats
+-- en Robux : l'invite ouvre l'onglet des œufs de la boutique (produits garantis existants).
+Config.CAROUSEL = { x = 10, z = 0, ringR = 8, platformR = 12.5, degPerSec = 16, range = 24, eggY = 4.2 }
+-- B.3 Tapis roulant central (désactivé : voir Config.BELT.enabled)
 Config.BELT = {
+	enabled = false, -- mission Monde (décision utilisateur) : AUCUN tapis (central, doré, privé) ; le code reste inerte tant que ce drapeau est faux. Achats d'œufs rares : boutique d'œufs ; bienvenue : œuf donné directement
 	speed = 3, length = 60, maxEggs = 12, interval = 5, priceRatio = 0.6, buyCooldown = 3, legendaryDelay = 2, legendaryPerMinute = 1,
 	-- BESTIAIRE V2 : baisse des raretés de base ESSAYÉE puis annulée (casse les bandes de rythme des lots 9/16) : voir roblox/BESTIAIRE_V2_NOTES.md §3.
 	weights = { normal = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 }, golden = { 29.3205, 14.55, 31.5, 15.75, 6.5, 1.9, 0.469925, 0.009, 0, 0.000575 } }, -- lot 9 : doré = x2 à x2,5 du standard sur les raretés >= Rare (mesuré : +15 à +35 % de progression)
@@ -2932,7 +2939,7 @@ Config.HEN = {
 -- Textes du HUD (onboarding et chapitres) : tous < 110 octets.
 Config.ONBOARD2 = {
 	"🥚 Touche ton œuf pour le faire éclore",
-	"🛤️ Prends l'œuf de bienvenue sur le tapis",
+	"🎁 Ton œuf de bienvenue est dans ta base",
 	"🏠 Pose-le dans ta base",
 	"🧺 Chipe un œuf dans l'enclos sauvage",
 }
@@ -3249,13 +3256,13 @@ do
 	S.EggDivine = P(3736452072, 6999, "eggs", { eggTier = 10, guaranteed = true })
 	S.LuckPotionMini = P(3736703579, 29, "luck")
 	S.LuckPotion = P(3734229337, 99, "luck")
-	S.GoldenBelt = P(3736121227, 99, "luck")
+	S.GoldenBelt = P(3736121227, 99, "luck", { retired = true }) -- plus de tapis : retiré de la vente
 	S.ServerLuck = P(3736121217, 129, "luck")
 	S.DoubleLuck = P(3736703673, 149, "luck")
 	S.Lucky = G(2093447290, 149, "luck")
 	S.Fast = G(2097173053, 149, "luck")
 	S.Speed = G(2092253306, 149, "luck")
-	S.PrivateBelt = G(2098265697, 299, "luck")
+	S.PrivateBelt = G(2098265697, 299, "luck", { retired = true }) -- plus de tapis : retiré de la vente
 	S.Lucky2 = G(2102045961, 349, "luck")
 	S.CoinPackS = P(3736703557, 19, "coins")
 	S.CoinPack = P(3734229339, 99, "coins")
@@ -3286,7 +3293,7 @@ do
 		local bag = e.kind == "pass" and Config.PASSES or Config.PRODUCTS
 		local def = bag[key] or { name = key, emoji = "🛒", desc = "" }
 		bag[key] = def
-		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed" }) do
+		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed", "retired" }) do
 			def[f] = e[f]
 		end
 	end
@@ -14052,13 +14059,13 @@ D.ENTRIES = {
 	-- Confort & boosts (lot 18 : avantages fixes, plus aucune chance)
 	LuckPotionMini = P(3736703579, 29, "luck"),
 	LuckPotion = P(3734229337, 99, "luck"),
-	GoldenBelt = P(3736121227, 99, "luck"),
+	GoldenBelt = P(3736121227, 99, "luck", { retired = true }), -- plus de tapis : retiré de la vente
 	ServerLuck = P(3736121217, 129, "luck"),
 	DoubleLuck = P(3736703673, 149, "luck"),
 	Lucky = G(2093447290, 149, "luck"),
 	Fast = G(2097173053, 149, "luck"),
 	Speed = G(2092253306, 149, "luck"),
-	PrivateBelt = G(2098265697, 299, "luck"),
+	PrivateBelt = G(2098265697, 299, "luck", { retired = true }), -- plus de tapis : retiré de la vente (propriétaires : œuf quotidien du calendrier)
 	Lucky2 = G(2102045961, 349, "luck"),
 	-- Pièces
 	CoinPackS = P(3736703557, 19, "coins"),
@@ -14103,7 +14110,7 @@ function D.merge(config, info)
 		local bag = e.kind == "pass" and config.PASSES or config.PRODUCTS
 		local def = bag[key] or {}
 		bag[key] = def
-		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed" }) do
+		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed", "retired" }) do
 			def[f] = e[f]
 		end
 		if info and info[key] then
@@ -14231,7 +14238,7 @@ function Shop.catalog(config)
 		local bag = type(config) == "table" and config[bagName]
 		if type(bag) == "table" then
 			for key, def in pairs(bag) do
-				if type(def) == "table" and CAT_INDEX[def.cat] then
+				if type(def) == "table" and CAT_INDEX[def.cat] and def.retired ~= true then -- retired : produit retiré de la vente (plus de tapis), reçus anciens encore honorés ailleurs
 					list[#list + 1] = {
 						key = key, kind = bagName == "PASSES" and "pass" or "product", id = def.id, price = def.robux, cat = def.cat,
 						random = def.random == true, once = def.once == true, perSeason = def.season == true, eggTier = def.eggTier,
@@ -25442,6 +25449,20 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		beltBuy(player, prompt)
 		return
 	end
+	if CollectionService:HasTag(prompt, "EggCarousel") then
+		-- mission Monde : carrousel d'œufs. Offre FIXE : seule la rareté de l'œuf (attribut posé par le serveur) et la distance au centre comptent, jamais sa position visuelle.
+		local ss, rr = sessions[player], getRoot(player)
+		local tier = prompt:GetAttribute("Tier")
+		local C = Config.CAROUSEL
+		if ss and rr and alive(player) and ss.stun <= 0 and type(tier) == "number" and Config.TIERS[tier] and math.sqrt((rr.Position.X - C.x) ^ 2 + (rr.Position.Z - C.z) ^ 2) <= C.range then
+			if (Config.EGG_PRICE[tier] or 0) > 0 then
+				Lot7.carouselBuy(ss, tier)
+			else
+				K8.remote:FireClient(player, { panel = "shop", tab = "eggs", vendor = "eggs" }) -- Exclusif : onglet des œufs en Robux (produit garanti)
+			end
+		end
+		return
+	end
 	if CollectionService:HasTag(prompt, "SecBuy") then
 		local ss, rr = sessions[player], getRoot(player)
 		if ss and rr and alive(player) then
@@ -25715,7 +25736,8 @@ local function hitPlayer(s, g)
 	end
 	-- lot 8A (B.4 « prise par un gardien ») : le gardien qui CHARGE après l'alarme du nid reprend les œufs de SON territoire (ils regagnent leur nid)
 	local back = false
-	if g.charge == s.player then
+	local TA = Config.TERR[g.terr]
+	if g.charge == s.player or (TA ~= nil and TA.nestAlarm ~= nil and g.st.state == "chase") then -- mission Monde : dans un territoire à alarme (Mara, Zed), tout gardien qui rattrape le porteur reprend l'œuf (interception : ce n'est plus toujours le gardien réveillé qui frappe)
 		g.charge = nil
 		for i = #s.carry, 1, -1 do
 			local e = s.carry[i]
@@ -26008,6 +26030,11 @@ local function guardsStep(dt)
 			if percept.sees or percept.hears then
 				g.last = Vector3.new(troot.Position.X, g.pos.Y, troot.Position.Z)
 			end
+		end
+		if troot and g.charge ~= nil and g.charge == target and g.st.state == "chase" then
+			percept.sees = true -- alarme du nid : le gardien réveillé connaît la position du voleur et le poursuit sans le « voir » (sinon lostChase dès le premier pas, charge annulée)
+			percept.dist = math.min(percept.dist, ((Vector3.new(troot.Position.X, 0, troot.Position.Z) - Vector3.new(g.pos.X, 0, g.pos.Z))).Magnitude)
+			g.last = Vector3.new(troot.Position.X, g.pos.Y, troot.Position.Z)
 		end
 		local hx, hz = AI.home(g.pos.X, g.pos.Z, g.cx, g.patrolZ, g.patrolHalf, g.depth or 0)
 		local home = Vector3.new(hx, g.pos.Y, hz)
@@ -27089,6 +27116,9 @@ local function beltPanelUpdate(now)
 end
 
 local function beltStep()
+	if Config.BELT.enabled ~= true then
+		return -- mission Monde : plus aucun tapis (aucun œuf, aucun visuel, aucune vente)
+	end
 	local now = os.clock()
 	BC.interval = L15.Rewards.activeEvents(Config, os.time()).beltSeconds -- lot 15 : week-end chanceux (4 s au lieu de 5)
 	local spawned, removed = Belt.step(Config, beltSt, now)
@@ -27156,6 +27186,30 @@ end }
 
 -- Œuf de bienvenue : une fois par joueur, 20 s après l'arrivée, si hatched < 5 ; gratuit, étiqueté à son nom, achetable par lui seul.
 local function beltWelcome(player, s, again)
+	if Config.BELT.enabled ~= true then -- mission Monde : plus de tapis, l'œuf de bienvenue est DONNÉ directement (une fois par profil, tant que hatched < maxHatched)
+		for _ = 1, 8 do
+			if not (player.Parent and sessions[player] == s) then
+				return
+			end
+			if s.data.wg == true or s.data.hatched >= BC.welcome.maxHatched then
+				s.welcome = "none"
+				return
+			end
+			local i = freeSlot(s)
+			if i then
+				s.data.wg = true
+				s.data.slots[i] = { k = "e", t = 1, ends = os.time() + Config.FIRST_EGG_SECONDS, shield = os.time() + shieldTime(s), og = "g", rv = true }
+				refreshPad(s, i)
+				s.welcome = "offered"
+				notify(player, "🎁 Un œuf de bienvenue t'attend dans ta base : il est gratuit, et il est à toi !", "event")
+				sync(s)
+				return
+			end
+			task.wait(1.5) -- base pleine : on réessaie
+		end
+		s.welcome = "none"
+		return
+	end
 	for _ = 1, 8 do
 		if not (player.Parent and sessions[player] == s) then
 			return
@@ -27350,8 +27404,8 @@ function actions.buyEgg(s, tier)
 	if not Config.tierLive(tier) then -- lot 9 : rareté sans espèce publiée (Peu commun tant que le lot 11 n'est pas livré)
 		return notify(s.player, "🥚 Les œufs " .. Config.TIERS[tier].name .. " arrivent bientôt !", "refuse")
 	end
-	if tier > Config.SHOP_MAX_TIER then -- lot 8A (B.3) : Mythique et Cosmique seulement au tapis du marché
-		return notify(s.player, "🎪 Les œufs " .. Config.TIERS[tier].name .. " ne se trouvent qu'au tapis du marché !", "refuse")
+	if tier > Config.SHOP_MAX_TIER or (Config.EGG_PRICE[tier] or 0) <= 0 then -- mission Monde : plus de tapis ; un prix nul = jamais vendu en pièces (Exclusif)
+		return notify(s.player, "🥚 Les œufs " .. Config.TIERS[tier].name .. " ne se vendent pas en pièces.", "refuse")
 	end
 	local d = s.data
 	local price = Config.EGG_PRICE[tier]
@@ -27368,6 +27422,10 @@ function actions.buyEgg(s, tier)
 	refreshPad(s, i)
 	notify(s.player, "", "buy")
 	sync(s)
+end
+
+function Lot7.carouselBuy(s, tier)
+	actions.buyEgg(s, tier) -- mission Monde : même validation serveur que la boutique (pièces, base pleine, rareté publiée, prix > 0)
 end
 
 function actions.buyUp(s, key)
@@ -30146,7 +30204,7 @@ do
 
 	---------------------------------------------------------------- Tapis privé (pass PrivateBelt)
 	function Lot7.privRefresh(s)
-		if passOn(s, "PrivateBelt") and s.plot and not s.leaving then
+		if Config.BELT.enabled == true and passOn(s, "PrivateBelt") and s.plot and not s.leaving then
 			Builder.privateBelt(s.plot, s.player.UserId, s.data.pb)
 		elseif s.plot then
 			Builder.clearPrivateBelt(s.plot)
@@ -30154,7 +30212,7 @@ do
 	end
 	-- Un pas par seconde et par joueur (slowTick) : `active` = le joueur a agi ou bougé dans Config.IDLE.seconds. Joueur hors ligne = jamais appelé : aucune production hors ligne.
 	function Lot7.privStep(s, dt, active)
-		if not passOn(s, "PrivateBelt") then
+		if Config.BELT.enabled ~= true or not passOn(s, "PrivateBelt") then
 			return
 		end
 		s.priv = s.priv or { acc = 0 }
@@ -31644,6 +31702,7 @@ function Data.default()
 		ach = {}, -- id de succès -> palier déjà réclamé
 		cine = {}, -- id de cinématique -> true une fois vue ou passée (mission vol/gardiens : + ZoneIntro.IDS, première entrée dans chaque zone, sans changement de version)
 		heist = { cd = {}, day = 0, cl = 0 }, -- mission vol/gardiens : fin des délais de vol par territoire (os.time), jour UTC et nombre d'œufs Légendaire du Château (Heist.sanitize), sans changement de version
+		wg = false, -- mission Monde : œuf de bienvenue déjà donné (sans changement de version)
 		sec = {}, -- mission Monde : modules de sécurité possédés { alarm = true, ... } (Security.sanitize), sans changement de version
 		baseScore = 0, -- progression de la base
 		titles = { oldCosmic = false, cal10 = false, cal25 = false, cal30 = false }, -- lot 9 : titre permanent « Ancien Cosmique » ; lot 9b : titres du calendrier
@@ -31924,6 +31983,7 @@ local function merge(saved)
 		end
 	end
 	d.heist = Heist.sanitize(Config, saved.heist, os.time()) -- mission vol/gardiens : champ facultatif (absent = aucun délai en cours)
+	d.wg = saved.wg == true
 	d.sec = Security.sanitize(Config, saved.sec) -- mission Monde : champ facultatif (absent = aucun module)
 	if type(saved.ach) == "table" then
 		for _, a in ipairs(Config.ACHIEVEMENTS) do
@@ -35304,28 +35364,29 @@ function Builder.build()
 		end
 	end
 
-	-- Piste d'entraînement (ancien « Treadmill » ; clé `train` inchangée) : les rayures sont animées côté client (tag BeltStripe) -----
+	-- Terrain d'entraînement (ancienne piste ; clé `train` inchangée ; mission Monde : plus aucun tapis, plus de piste mobile ni de rayures) : une dalle de pierre
+	-- immobile, quatre bornes aux coins et un panneau ; on s'entraîne en COURANT dessus (même gain qu'avant : Main.fastTick).
 	do
 		local T = M2.track
-		local belt = part({ Name = "TrainingTrack", Size = Vector3.new(T.w, 1, T.d), Position = Vector3.new(T.x, 0.6, T.z), Color = Color3.fromRGB(45, 48, 56), Material = Enum.Material.Metal }, world)
-		belt.AssemblyLinearVelocity = Vector3.new(0, 0, -14) -- la piste pousse vers -Z : il faut courir vers +Z
-		for k = 0, 7 do
-			local stripe = part({ Name = "Stripe", Size = Vector3.new(T.w - 2, 0.1, 1.2), Position = Vector3.new(T.x, 1.16, T.z - 17.5 + k * 5), Color = Color3.fromRGB(255, 210, 63), Material = Enum.Material.Neon, CanCollide = false }, belt)
-			stripe:SetAttribute("Z0", -17.5 + k * 5)
-			stripe:SetAttribute("CenterZ", T.z)
-			CollectionService:AddTag(stripe, "BeltStripe")
-		end
-		for _, sx in ipairs({ -T.w / 2 - 0.6, T.w / 2 + 0.6 }) do
-			part({ Name = "Rail", Size = Vector3.new(0.8, 1.6, T.d), Position = Vector3.new(T.x + sx, 1.1, T.z), Color = Color3.fromRGB(255, 210, 63), Material = Enum.Material.Neon }, world)
+		local belt = part({ Name = "TrainingTrack", Size = Vector3.new(T.w, 1, T.d), Position = Vector3.new(T.x, 0.6, T.z), Color = Color3.fromRGB(150, 146, 134), Material = Enum.Material.Cobblestone }, world)
+		for _, cx in ipairs({ -T.w / 2, T.w / 2 }) do
+			for _, cz in ipairs({ -T.d / 2, T.d / 2 }) do
+				part({ Name = "TrainingPost", Size = Vector3.new(1.2, 2.4, 1.2), Position = Vector3.new(T.x + cx, 1.7, T.z + cz), Color = Color3.fromRGB(255, 210, 63), Material = Enum.Material.Neon }, world)
+			end
 		end
 		local pole = part({ Name = "TreadSign", Size = Vector3.new(1, 8, 1), Position = Vector3.new(T.x + T.w / 2 + 3, 4, T.z + T.d / 2 - 2), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, world)
-		sign(pole, "🏃 PISTE D'ENTRAÎNEMENT\nCours dessus pour gagner en vitesse !", Color3.fromRGB(255, 220, 90), 6, 300)
+		sign(pole, "🏃 TERRAIN D'ENTRAÎNEMENT\nCours dessus pour gagner en vitesse !", Color3.fromRGB(255, 220, 90), 6, 300)
 		result.treadmill = { cf = belt.CFrame, size = belt.Size }
+	end
+
+	-- Carrousel d'œufs (mission Monde) : remplace le tapis central. Décor + sélection ; la rotation est faite côté client (tag EggCarouselEgg, voir Animations).
+	if Config.BELT.enabled ~= true then
+		Builder.carousel(world)
 	end
 
 	-- Tapis roulant central du marché (lot 3) : sort de la halle, avance vers +X, finit dans le bac. AUCUN effet de vitesse sur les joueurs :
 	-- rien n'y est solide (on le traverse comme un décor), les œufs y sont posés par le serveur (Main, section « Tapis roulant central »). ---
-	do
+	if Config.BELT.enabled == true then -- mission Monde : plus aucun tapis roulant central (désactivé par défaut)
 		local B = M2.belt
 		local len = B.x1 - B.x0
 		local mx = (B.x0 + B.x1) / 2
@@ -35993,6 +36054,55 @@ function Builder.clearPrivateBelt(plot)
 			f:Destroy()
 		end)
 	end
+end
+
+-- Carrousel d'œufs de la place (Config.CAROUSEL) : socle de pierre, pilier central avec panneau, un œuf par rareté (10) sur un anneau ; chaque œuf porte une invite
+-- (tag EggCarousel, attribut Tier) et un panneau « nom · prix ». Rien d'aléatoire. Les œufs sont posés à leur place de départ ; le client les fait tourner.
+function Builder.carousel(world)
+	local C = Config.CAROUSEL
+	local folder = Instance.new("Folder")
+	folder.Name = "EggCarousel"
+	folder.Parent = world
+	local function p(props)
+		return part(props, folder)
+	end
+	local base = p({ Name = "CarouselBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, C.platformR * 2, C.platformR * 2), CFrame = CFrame.new(C.x, 0.4, C.z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(176, 166, 148), Material = Enum.Material.Cobblestone })
+	p({ Name = "CarouselRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, C.platformR * 2 - 1.5, C.platformR * 2 - 1.5), CFrame = CFrame.new(C.x, 0.9, C.z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 214, 90), Material = Enum.Material.SmoothPlastic, CanCollide = false })
+	local pillar = p({ Name = "CarouselPillar", Size = Vector3.new(2.2, 7, 2.2), Position = Vector3.new(C.x, 4.3, C.z), Color = Color3.fromRGB(120, 96, 70), Material = Enum.Material.Wood })
+	sign(pillar, "🥚 CARROUSEL D'ŒUFS\nChoisis l'œuf que tu veux : prix fixe, jamais un tirage", Color3.fromRGB(255, 232, 160), 6.5, 330).Parent.MaxDistance = 120
+	base:SetAttribute("CenterX", C.x)
+	base:SetAttribute("CenterZ", C.z)
+	local tiers = {}
+	for t = 1, Config.TIER_COUNT do
+		if Config.tierLive(t) or (Config.EGG_PRICE[t] or 0) <= 0 then -- raretés publiées (+ Exclusif, vendu en Robux)
+			tiers[#tiers + 1] = t
+		end
+	end
+	for i, t in ipairs(tiers) do
+		local a0 = (i - 1) / #tiers * math.pi * 2
+		local look = Config.EggFx.Enabled and Config.eggLook(t) or nil -- une seule Part par œuf (budget de Parts de la carte)
+		local egg = part({ Name = "CarouselEgg" .. t, Shape = Enum.PartType.Ball, Size = Vector3.new(3, 3.6, 3), Color = look and look.color or Config.TIERS[t].color, Material = look and Enum.Material[look.material] or Enum.Material.SmoothPlastic, CanCollide = false, CanTouch = false }, folder)
+		egg.CFrame = CFrame.new(C.x + math.cos(a0) * C.ringR, C.eggY, C.z + math.sin(a0) * C.ringR)
+		egg:SetAttribute("A0", a0)
+		egg:SetAttribute("R", C.ringR)
+		egg:SetAttribute("CX", C.x)
+		egg:SetAttribute("CZ", C.z)
+		egg:SetAttribute("Y", C.eggY)
+		egg:SetAttribute("Deg", C.degPerSec)
+		CollectionService:AddTag(egg, "EggCarouselEgg")
+		local price = Config.EGG_PRICE[t] or 0
+		local pr = Instance.new("ProximityPrompt")
+		pr.ObjectText = Config.TIERS[t].name
+		pr.ActionText = price > 0 and ("Acheter : " .. Config.fmt(price) .. " 🪙") or "Voir l'offre (Robux)"
+		pr.HoldDuration = 0.4
+		pr.MaxActivationDistance = 12
+		pr.RequiresLineOfSight = false
+		pr:SetAttribute("Tier", t)
+		pr.Parent = egg
+		CollectionService:AddTag(pr, "EggCarousel")
+		sign(egg, Config.TIERS[t].name .. (price > 0 and (" · " .. Config.fmt(price) .. " 🪙") or " · Robux"), Config.TIERS[t].color, 3.2, 200)
+	end
+	return folder
 end
 
 -- Modules de sécurité d'une base (mission Monde) : dossier « Security » du modèle de la base. Un POSTE d'achat par module (devant la maison : z local Config.SECURITY.postZ,
@@ -37492,7 +37602,7 @@ function Scenery.arena(h, parent, cfg)
 	-- couloir d'entrée : la couronne des gradins s'ouvre devant l'entrée ; une dalle de pierre pave le passage du bord du sable jusqu'au rond du mur (aucun trou)
 	local ux, uz = ex / el, ez / el
 	local pl = A.r - A.sand + 2
-	h.part({ Name = "ArenaEntryPaving", Size = Vector3.new(16, 0.3, pl), CFrame = CFrame.lookAt(Vector3.new(A.x + ux * (A.sand + pl / 2 - 1), 0.17, A.z + uz * (A.sand + pl / 2 - 1)), Vector3.new(A.x, 0.17, A.z)), Color = rgb(170, 160, 142), Material = Enum.Material.Cobblestone, CanCollide = false }, parent)
+	h.part({ Name = "ArenaEntryPaving", Size = Vector3.new(16, 0.3, pl), CFrame = CFrame.lookAt(Vector3.new(A.x + ux * (A.sand + pl / 2 - 1), 0.27, A.z + uz * (A.sand + pl / 2 - 1)), Vector3.new(A.x, 0.27, A.z)), Color = rgb(170, 160, 142), Material = Enum.Material.Cobblestone, CanCollide = false }, parent)
 	n += 1
 	-- deux piliers de pierre flanquent le passage (visibles de loin, lueur néon) : la porte se lit depuis la place ; l'arche Blender (arena_gate) se pose entre eux
 	for _, side in ipairs({ -1, 1 }) do
@@ -37502,9 +37612,11 @@ function Scenery.arena(h, parent, cfg)
 		n += 2
 		if side == 1 then
 			local lbl = h.sign(pil, "⚔️ ARÈNE", rgb(255, 224, 140), 15, 340) -- grande étiquette, lisible à distance
-			lbl.TextSize = 44
-			lbl.Parent.Size = UDim2.fromOffset(340, 90)
-			lbl.Parent.MaxDistance = 450
+			if lbl then
+				lbl.TextSize = 44
+				lbl.Parent.Size = UDim2.fromOffset(340, 90)
+				lbl.Parent.MaxDistance = 450
+			end
 		end
 	end
 	local post = h.part({ Name = "ArenaSign", Size = Vector3.new(1, 8, 1), Position = Vector3.new(A.entry.x + 6, 4, A.entry.z - 6), Color = rgb(90, 60, 40), Material = Enum.Material.Wood }, parent)
@@ -45792,6 +45904,16 @@ Remotes:WaitForChild("Hatch").OnClientEvent:Connect(function(info)
 		run("reward", function()
 			uiConfetti(Easing.REWARD.rare)
 		end)
+	end
+end)
+
+-- Carrousel d'œufs de la place (mission Monde) : rotation PUREMENT visuelle côté client ; le serveur ne lit jamais la position d'un œuf (offre fixe, aucun tirage).
+RunService.RenderStepped:Connect(function()
+	local t = os.clock()
+	for _, egg in ipairs(CollectionService:GetTagged("EggCarouselEgg")) do
+		local a = (egg:GetAttribute("A0") or 0) + math.rad((egg:GetAttribute("Deg") or 16) * t)
+		local r = egg:GetAttribute("R") or 8
+		egg.CFrame = CFrame.new((egg:GetAttribute("CX") or 0) + math.cos(a) * r, (egg:GetAttribute("Y") or 4) + math.sin(t * 1.6 + a) * 0.25, (egg:GetAttribute("CZ") or 0) + math.sin(a) * r) * CFrame.Angles(0, t * 0.8, 0)
 	end
 end)
 ]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX88"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics

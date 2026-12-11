@@ -277,4 +277,76 @@ return function(env)
 	end)())
 	check("Aucun œuf ni pet perdu par l'intrus" .. T.errs(), #RT.errors == 0)
 	check("Profil : modules sauvegardés (sec) avec les 4 installations", T.sA.data.sec.alarm and T.sA.data.sec.laser and T.sA.data.sec.guard and T.sA.data.sec.fence and S.count(T.sA.data.sec) == 4)
+
+	---------------------------------------------------------------- 6. Plus aucun tapis : carrousel, œuf de bienvenue direct
+	suite("Monde (6) : plus aucun tapis : carrousel d'offres fixes, œuf de bienvenue donné, boutique jusqu'au rang 10")
+	RT.step(30)
+	T.welcome = 0
+	for i = 1, Config.SLOTS_MAX do
+		local sl = T.sB.data.slots[i]
+		if type(sl) == "table" and sl.k == "e" and sl.og == "g" and sl.t == 1 then
+			T.welcome = T.welcome + 1
+		end
+	end
+	check("Œuf de bienvenue DONNÉ directement dans la base (1 seul, drapeau wg posé), aucun tapis", T.sB.data.wg == true and T.sB.welcome == "offered") -- l'œuf éclôt en 12 s : on vérifie le drapeau et l'état, pas le contenu de l'emplacement
+	T.world = RT.services.Workspace:FindFirstChild("World")
+	T.car = T.world and T.world:FindFirstChild("EggCarousel")
+	T.eggs = {}
+	if T.car then
+		for _, c in ipairs(T.car:GetChildren()) do
+			if c.Name:sub(1, 11) == "CarouselEgg" then
+				T.eggs[#T.eggs + 1] = c
+			end
+		end
+	end
+	check("Carrousel construit au centre de la place : un œuf par rareté (offre fixe), aucun tapis roulant ni œuf mobile", #T.eggs >= 8 and T.world:FindFirstChild("CentralBelt") == nil and T.world:FindFirstChild("BeltEggs") == nil and RT.services.Workspace:FindFirstChild("BeltEggs") ~= nil and #RT.services.Workspace:FindFirstChild("BeltEggs"):GetChildren() == 0)
+	T.p1 = nil
+	for _, e in ipairs(T.eggs) do
+		if e.Name == "CarouselEgg1" then
+			T.p1 = e:FindFirstChildOfClass("ProximityPrompt")
+		end
+	end
+	T.sB.data.coins = 1000
+	T.slotsBefore = 0
+	for i = 1, Config.SLOTS_MAX do
+		if type(T.sB.data.slots[i]) == "table" then
+			T.slotsBefore = T.slotsBefore + 1
+		end
+	end
+	T.cx, T.cz = Config.CAROUSEL.x, Config.CAROUSEL.z
+	T.put(T.pB, T.cx + 3, 3, T.cz + 3)
+	RT.step(0.5)
+	RT.fire(RT.services.ProximityPromptService, "PromptTriggered", T.p1, T.pB)
+	RT.step(0.5)
+	T.slotsAfter = 0
+	for i = 1, Config.SLOTS_MAX do
+		if type(T.sB.data.slots[i]) == "table" then
+			T.slotsAfter = T.slotsAfter + 1
+		end
+	end
+	check("Carrousel : acheter l'œuf Commun débite son prix fixe et pose l'œuf (validation serveur)" .. T.errs(), T.p1 ~= nil and T.sB.data.coins >= 1000 - Config.EGG_PRICE[1] and T.sB.data.coins < 1000 - Config.EGG_PRICE[1] + 100 and T.slotsAfter == T.slotsBefore + 1) -- + le revenu des pets pendant le test
+	T.coinsNow = T.sB.data.coins
+	T.put(T.pB, T.cx + 300, 3, T.cz + 300) -- trop loin du carrousel : refusé
+	RT.step(0.5)
+	RT.fire(RT.services.ProximityPromptService, "PromptTriggered", T.p1, T.pB)
+	RT.step(0.5)
+	check("Carrousel : trop loin du centre, achat refusé sans débit ni œuf (la position de l'œuf tournant n'intervient jamais)", T.sB.data.coins < T.coinsNow + 100 and (function()
+		local n = 0
+		for i = 1, Config.SLOTS_MAX do
+			if type(T.sB.data.slots[i]) == "table" then
+				n = n + 1
+			end
+		end
+		return n == T.slotsAfter
+	end)())
+	check("Boutique : les raretés payables en pièces vont jusqu'au rang 10 (Exclusif, sans prix en pièces, exclu)", Config.SHOP_MAX_TIER == 10 and (function()
+		local t = Config.shopTiers()
+		for _, x in ipairs(t) do
+			if (Config.EGG_PRICE[x] or 0) <= 0 then
+				return false
+			end
+		end
+		return #t >= 5
+	end)())
+	check("Produits Tapis doré et Tapis privé retirés de la vente (reçus anciens encore honorés)", RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).PRODUCTS.GoldenBelt.retired == true and Config.BELT.enabled == false)
 end

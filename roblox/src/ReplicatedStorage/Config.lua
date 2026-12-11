@@ -2906,13 +2906,13 @@ do
 	S.EggDivine = P(3736452072, 6999, "eggs", { eggTier = 10, guaranteed = true })
 	S.LuckPotionMini = P(3736703579, 29, "luck")
 	S.LuckPotion = P(3734229337, 99, "luck")
-	S.GoldenBelt = P(3736121227, 99, "luck")
+	S.GoldenBelt = P(3736121227, 99, "luck", { retired = true }) -- plus de tapis : retiré de la vente
 	S.ServerLuck = P(3736121217, 129, "luck")
 	S.DoubleLuck = P(3736703673, 149, "luck")
 	S.Lucky = G(2093447290, 149, "luck")
 	S.Fast = G(2097173053, 149, "luck")
 	S.Speed = G(2092253306, 149, "luck")
-	S.PrivateBelt = G(2098265697, 299, "luck")
+	S.PrivateBelt = G(2098265697, 299, "luck", { retired = true }) -- plus de tapis : retiré de la vente
 	S.Lucky2 = G(2102045961, 349, "luck")
 	S.CoinPackS = P(3736703557, 19, "coins")
 	S.CoinPack = P(3734229339, 99, "coins")
@@ -2943,7 +2943,7 @@ do
 		local bag = e.kind == "pass" and Config.PASSES or Config.PRODUCTS
 		local def = bag[key] or { name = key, emoji = "🛒", desc = "" }
 		bag[key] = def
-		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed" }) do
+		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed", "retired" }) do
 			def[f] = e[f]
 		end
 	end

@@ -515,7 +515,7 @@ Config.START_COINS = 50
 Config.FIRST_EGG_SECONDS = 12 -- lot 9 : l'œuf de départ (gratuit) éclot en 12 s (cible : première éclosion entre 10 et 15 s)
 Config.EGG_PRICE = { 45, 99, 220, 26000, 7500000, 609975778, 42933105815, 75000000000, 0, 1800000000000 } -- lot 9 : 10 raretés recalibrées (tests/Economy.lua, tools/sim_economy.py) ; Exclusif (9) jamais en pièces ; lot 16 : Mythique et Ultra Rare réajustés (RYTHME_NOTES.md)
 -- Lot 8A (B.3) : la boutique vend les raretés 1 à SHOP_MAX_TIER ; Mythique et Cosmique ne s'achètent qu'au tapis du marché (rareté visible, prix x 0,6).
-Config.SHOP_MAX_TIER = 6 -- lot 9 : la boutique vend jusqu'au Mythique (sans lui, la maison stagnait entre 1 et 3 jours de jeu) ; Ultra Rare et au-delà : tapis seulement
+Config.SHOP_MAX_TIER = 10 -- mission Monde : plus AUCUN tapis, la boutique d'œufs vend toutes les raretés payables en pièces (prix 0 = jamais en pièces : Exclusif) ; avant : 6 -- lot 9 : la boutique vend jusqu'au Mythique (sans lui, la maison stagnait entre 1 et 3 jours de jeu) ; Ultra Rare et au-delà : tapis seulement
 Config.HATCH = { 18, 20, 30, 106.14, 450, 527, 560, 600, 600, 900 } -- secondes (lot 9 : recalibrées ; l'œuf de départ éclot en Config.FIRST_EGG_SECONDS ; lot 16 : Épique, Mythique, Ultra Rare)
 
 -- tier, emoji (UI), nom, revenu/s, couleur du modèle 3D, oreilles, extra
@@ -667,7 +667,7 @@ end
 Config.UPGRADES = {
 	{ key = "slots", name = "Emplacements", emoji = "🏠", max = 8, cost = function(l) return 500 * 6 ^ l end,
 		desc = function(l) return (4 + l) .. " → " .. (5 + l) .. " emplacements" end },
-	{ key = "tm", name = "Tapis puissant", emoji = "🏃", max = 15, cost = function(l) return 100 * 2.4 ^ l end,
+	{ key = "tm", name = "Entraînement renforcé", emoji = "🏃", max = 15, cost = function(l) return 100 * 2.4 ^ l end,
 		desc = function(l) return string.format("Entraînement x%.2f → x%.2f", 1 + 0.35 * l, 1 + 0.35 * (l + 1)) end },
 	{ key = "fing", name = "Doigts agiles", emoji = "🧤", max = 8, cost = function(l) return 200 * 3 ^ l end,
 		desc = function(l) return string.format("Vol en %.2fs → %.2fs", Config.stealTime(l), Config.stealTime(l + 1)) end },
@@ -1027,7 +1027,7 @@ function Config.questText(t, n)
 	elseif t == "earn" then
 		return "Gagner " .. Config.fmt(n) .. " pièces"
 	elseif t == "train" then
-		return "Courir " .. n .. "s sur le tapis"
+		return "Courir " .. n .. "s sur le terrain d'entraînement"
 	elseif t == "pvp" then
 		return "Voler " .. n .. " œuf(s) à d'autres joueurs"
 	elseif t == "discover" then
@@ -1183,7 +1183,7 @@ Config.Assets = {
 	decorFallbackParts = 240, -- Parts procédurales de repli de ce décor (modèle absent, refusé ou trop lourd)
 	hubShopBudgetParts = 240, -- lot modèles texturés : boutique d'œufs, présentoirs, panneaux, caisses et étals de la place : coût MESURÉ (209 Parts), budget séparé, contrôlé à la pose (HubShop.build)
 	groveBudgetParts = 800, -- lot modèles texturés : bosquets (grove_*, clairière, lisière) posés d'un bloc, coût MESURÉ, budget SÉPARÉ (DecorData pool « groves »)
-	decorOff = {}, -- { famille = true } désactive une famille de DecorData (ex. { conveyor_belt = true, hub_dome = true })
+	decorOff = { conveyor_belt = true }, -- mission Monde : plus aucun tapis (le carrousel d'œufs prend sa place) ; -- { famille = true } désactive une famille de DecorData (ex. { conveyor_belt = true, hub_dome = true })
 	reliefBudgetParts = 700, -- falaises, cascades, îlots Blender : budget séparé, posé après la carte
 	-- Arbres Blender (6 variantes) : hauteur cible de chacun (studs) ; variante choisie selon la zone (Placement.treeVariant), échelle ±15 %, rotation libre.
 	treeHeights = { tree_oak_a = 10, tree_oak_b = 10, tree_birch = 10, tree_pine = 11, tree_sakura = 10, tree_round = 8 },
@@ -1654,7 +1654,7 @@ end
 function Config.carouselDefault(coins)
 	local best = 1
 	for i, price in ipairs(Config.EGG_PRICE) do
-		if i <= Config.SHOP_MAX_TIER and Config.tierLive(i) and coins >= price then
+		if i <= Config.SHOP_MAX_TIER and price > 0 and Config.tierLive(i) and coins >= price then
 			best = i
 		end
 	end
@@ -1665,7 +1665,7 @@ end
 function Config.shopTiers()
 	local out = {}
 	for t = 1, math.min(Config.SHOP_MAX_TIER, Config.TIER_COUNT) do
-		if Config.tierLive(t) then
+		if Config.tierLive(t) and (Config.EGG_PRICE[t] or 0) > 0 then
 			out[#out + 1] = t
 		end
 	end
@@ -2378,7 +2378,8 @@ function Config.contactLines()
 end
 
 -- Mini-carte (coin droit) : activable par le bouton 🗺 ; `radius` studs du centre au bord, `size` pixels, `hz` mises à jour par seconde (faible : mobile).
-Config.MINIMAP = { enabled = true, radius = 260, size = 112, sizeSmall = 84, hz = 4, guardRange = 90, maxDots = 24 }
+Config.MINIMAP = { enabled = false, -- décision utilisateur : pas de minimap
+	 radius = 260, size = 112, sizeSmall = 84, hz = 4, guardRange = 90, maxDots = 24 }
 
 Config.HUD = {
 	debugStats = false, -- compteur FPS / ping / Parts affiché en haut (F3 l'affiche ou le masque en jeu)
@@ -2720,8 +2721,14 @@ Config.TERR = {
 Config.TERR_ORDER = { "wild", "gusNW", "gusSW", "mara", "zed" }
 Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +15 % vue et ouïe par vol réussi dans les 60 s, plafond +45 %, retour à la normale 30 s après le dernier vol
 
--- B.3 Tapis roulant central.
+-- Carrousel d'œufs (mission Monde, décision utilisateur : plus AUCUN tapis) : un anneau d'œufs de TOUTES les raretés tourne au centre de la place, à l'ancien
+-- emplacement du tapis. Chaque œuf est une OFFRE FIXE (jamais un tirage : le prix et la rareté sont affichés, la rotation est purement visuelle et le serveur ne lit
+-- jamais la position de l'œuf, seulement sa rareté et la distance au centre). Pièces : achat direct de la rareté choisie ; Exclusif (jamais en pièces) et achats
+-- en Robux : l'invite ouvre l'onglet des œufs de la boutique (produits garantis existants).
+Config.CAROUSEL = { x = 10, z = 0, ringR = 8, platformR = 12.5, degPerSec = 16, range = 24, eggY = 4.2 }
+-- B.3 Tapis roulant central (désactivé : voir Config.BELT.enabled)
 Config.BELT = {
+	enabled = false, -- mission Monde (décision utilisateur) : AUCUN tapis (central, doré, privé) ; le code reste inerte tant que ce drapeau est faux. Achats d'œufs rares : boutique d'œufs ; bienvenue : œuf donné directement
 	speed = 3, length = 60, maxEggs = 12, interval = 5, priceRatio = 0.6, buyCooldown = 3, legendaryDelay = 2, legendaryPerMinute = 1,
 	-- BESTIAIRE V2 : baisse des raretés de base ESSAYÉE puis annulée (casse les bandes de rythme des lots 9/16) : voir roblox/BESTIAIRE_V2_NOTES.md §3.
 	weights = { normal = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 }, golden = { 29.3205, 14.55, 31.5, 15.75, 6.5, 1.9, 0.469925, 0.009, 0, 0.000575 } }, -- lot 9 : doré = x2 à x2,5 du standard sur les raretés >= Rare (mesuré : +15 à +35 % de progression)
@@ -2932,7 +2939,7 @@ Config.HEN = {
 -- Textes du HUD (onboarding et chapitres) : tous < 110 octets.
 Config.ONBOARD2 = {
 	"🥚 Touche ton œuf pour le faire éclore",
-	"🛤️ Prends l'œuf de bienvenue sur le tapis",
+	"🎁 Ton œuf de bienvenue est dans ta base",
 	"🏠 Pose-le dans ta base",
 	"🧺 Chipe un œuf dans l'enclos sauvage",
 }
@@ -3249,13 +3256,13 @@ do
 	S.EggDivine = P(3736452072, 6999, "eggs", { eggTier = 10, guaranteed = true })
 	S.LuckPotionMini = P(3736703579, 29, "luck")
 	S.LuckPotion = P(3734229337, 99, "luck")
-	S.GoldenBelt = P(3736121227, 99, "luck")
+	S.GoldenBelt = P(3736121227, 99, "luck", { retired = true }) -- plus de tapis : retiré de la vente
 	S.ServerLuck = P(3736121217, 129, "luck")
 	S.DoubleLuck = P(3736703673, 149, "luck")
 	S.Lucky = G(2093447290, 149, "luck")
 	S.Fast = G(2097173053, 149, "luck")
 	S.Speed = G(2092253306, 149, "luck")
-	S.PrivateBelt = G(2098265697, 299, "luck")
+	S.PrivateBelt = G(2098265697, 299, "luck", { retired = true }) -- plus de tapis : retiré de la vente
 	S.Lucky2 = G(2102045961, 349, "luck")
 	S.CoinPackS = P(3736703557, 19, "coins")
 	S.CoinPack = P(3734229339, 99, "coins")
@@ -3286,7 +3293,7 @@ do
 		local bag = e.kind == "pass" and Config.PASSES or Config.PRODUCTS
 		local def = bag[key] or { name = key, emoji = "🛒", desc = "" }
 		bag[key] = def
-		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed" }) do
+		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed", "retired" }) do
 			def[f] = e[f]
 		end
 	end
@@ -14052,13 +14059,13 @@ D.ENTRIES = {
 	-- Confort & boosts (lot 18 : avantages fixes, plus aucune chance)
 	LuckPotionMini = P(3736703579, 29, "luck"),
 	LuckPotion = P(3734229337, 99, "luck"),
-	GoldenBelt = P(3736121227, 99, "luck"),
+	GoldenBelt = P(3736121227, 99, "luck", { retired = true }), -- plus de tapis : retiré de la vente
 	ServerLuck = P(3736121217, 129, "luck"),
 	DoubleLuck = P(3736703673, 149, "luck"),
 	Lucky = G(2093447290, 149, "luck"),
 	Fast = G(2097173053, 149, "luck"),
 	Speed = G(2092253306, 149, "luck"),
-	PrivateBelt = G(2098265697, 299, "luck"),
+	PrivateBelt = G(2098265697, 299, "luck", { retired = true }), -- plus de tapis : retiré de la vente (propriétaires : œuf quotidien du calendrier)
 	Lucky2 = G(2102045961, 349, "luck"),
 	-- Pièces
 	CoinPackS = P(3736703557, 19, "coins"),
@@ -14103,7 +14110,7 @@ function D.merge(config, info)
 		local bag = e.kind == "pass" and config.PASSES or config.PRODUCTS
 		local def = bag[key] or {}
 		bag[key] = def
-		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed" }) do
+		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed", "retired" }) do
 			def[f] = e[f]
 		end
 		if info and info[key] then
@@ -14231,7 +14238,7 @@ function Shop.catalog(config)
 		local bag = type(config) == "table" and config[bagName]
 		if type(bag) == "table" then
 			for key, def in pairs(bag) do
-				if type(def) == "table" and CAT_INDEX[def.cat] then
+				if type(def) == "table" and CAT_INDEX[def.cat] and def.retired ~= true then -- retired : produit retiré de la vente (plus de tapis), reçus anciens encore honorés ailleurs
 					list[#list + 1] = {
 						key = key, kind = bagName == "PASSES" and "pass" or "product", id = def.id, price = def.robux, cat = def.cat,
 						random = def.random == true, once = def.once == true, perSeason = def.season == true, eggTier = def.eggTier,
