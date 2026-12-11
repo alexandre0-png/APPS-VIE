@@ -579,7 +579,8 @@ function Profile.sanitize(data)
 	return {
 		Version = Profile.VERSION,
 		Coins = math.min(
-			boundedInt(src.Coins, Profile.MAX_COINS, 0) + boundedInt(src.Gems, Profile.MAX_GEMS, 0) * Profile.GEM_TO_COINS,
+			boundedInt(src.Coins, Profile.MAX_COINS, 0)
+				+ boundedInt(src.Gems, Profile.MAX_GEMS, 0) * Profile.GEM_TO_COINS,
 			Profile.MAX_COINS
 		),
 		Discovered = discovered,

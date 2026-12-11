@@ -93,8 +93,7 @@ end
 
 -- deps = { onClaim = fn(id), onRefresh = fn(), onClose = fn(), getCoins = fn() -> number }
 function MissionsUI.new(gui, deps)
-	local self =
-		setmetatable({ deps = deps, tab = "daily", open = false, progress = nil, receivedAt = 0 }, MissionsUI)
+	local self = setmetatable({ deps = deps, tab = "daily", open = false, progress = nil, receivedAt = 0 }, MissionsUI)
 
 	local pad = Instance.new("Frame")
 	pad.Name = "MissionsPad"

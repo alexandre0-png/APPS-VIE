@@ -530,9 +530,17 @@ ZooData.CalendarDays = 30
 -- Les « caisses » et « boosts » du doc (section 14.1) n'existent pas encore : montants fixes de remplacement.
 ZooData.CalendarRewardBase = 100
 ZooData.CalendarRewards = {
-	[3] = 200, [9] = 200, [15] = 200, [21] = 200, [27] = 200, -- caisse Amelioree
-	[5] = 300, [10] = 300, [20] = 300, [25] = 300, -- caisse Rare
-	[7] = 250, [22] = 250, -- boost de zoo
+	[3] = 200,
+	[9] = 200,
+	[15] = 200,
+	[21] = 200,
+	[27] = 200, -- caisse Amelioree
+	[5] = 300,
+	[10] = 300,
+	[20] = 300,
+	[25] = 300, -- caisse Rare
+	[7] = 250,
+	[22] = 250, -- boost de zoo
 	[14] = 600, -- caisse Epique
 	[30] = 1500, -- caisse Legendaire
 }

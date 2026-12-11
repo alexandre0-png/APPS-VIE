@@ -1012,17 +1012,13 @@ local function reviveRun(run, data, free, reason, byCoins)
 		end
 	end
 	DataService.markDirty(run.Player)
-	UpdateRemote:FireClient(
-		run.Player,
-		"Revived",
-		{
-			Remaining = data and data.Revives or 0,
-			Free = free == true,
-			Reason = reason,
-			ByCoins = byCoins == true,
-			Coins = data and data.Coins or 0,
-		}
-	)
+	UpdateRemote:FireClient(run.Player, "Revived", {
+		Remaining = data and data.Revives or 0,
+		Free = free == true,
+		Reason = reason,
+		ByCoins = byCoins == true,
+		Coins = data and data.Coins or 0,
+	})
 end
 
 -- TUTORIEL : une chute, un choc ou un lasso rate ne terminent jamais la course d'entrainement : on reprend un peu avant

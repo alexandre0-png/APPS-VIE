@@ -82,7 +82,8 @@ function MissionBoard.claim(board, id, now, muleUntil, rank)
 	if not ok then
 		return false, reward
 	end
-	return true, { coins = math.min(reward.coins or 0, MissionBoard.MAX_CLAIM_COINS), gems = reward.gems or 0, mult = 1 }
+	return true,
+		{ coins = math.min(reward.coins or 0, MissionBoard.MAX_CLAIM_COINS), gems = reward.gems or 0, mult = 1 }
 end
 
 -- Vue pour l'interface (le client recoit des durees restantes, jamais une horloge a croire).

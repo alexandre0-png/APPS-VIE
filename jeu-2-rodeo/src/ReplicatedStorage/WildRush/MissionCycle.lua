@@ -41,21 +41,54 @@ MissionCycle.EVENT_CAP = { distance = 1000, coins = 7000, capture = 1, crate = 1
 MissionCycle.DailyDefs = {
 	{ id = "d_capture", event = "capture", targets = { 6, 8, 10, 12, 14 }, label = "Capturer %d animaux" },
 	{ id = "d_explore", event = "finish_run", targets = { 4, 4, 4, 4, 4 }, label = "Terminer %d explorations" },
-	{ id = "d_distance", event = "distance", targets = { 3000, 4000, 5000, 6000, 7000 }, label = "Parcourir %d m au total" },
+	{
+		id = "d_distance",
+		event = "distance",
+		targets = { 3000, 4000, 5000, 6000, 7000 },
+		label = "Parcourir %d m au total",
+	},
 	{ id = "d_crate", event = "crate", targets = { 6, 6, 6, 6, 6 }, label = "Ramasser %d caisses d'argent" },
 	-- ~3 courses moyennes de l'ile (doc 5.2 : 146 / 508 / 630 / 1 547 / 1 849 pieces la course)
-	{ id = "d_coins", event = "coins", targets = { 400, 1500, 1800, 4500, 5400 }, label = "Récolter %d pièces en course" },
-	{ id = "d_species", event = "capture", islandSpecies = true, targets = { 1, 1, 1, 1, 1 }, label = "Capturer %d animal de l'île" },
+	{
+		id = "d_coins",
+		event = "coins",
+		targets = { 400, 1500, 1800, 4500, 5400 },
+		label = "Récolter %d pièces en course",
+	},
+	{
+		id = "d_species",
+		event = "capture",
+		islandSpecies = true,
+		targets = { 1, 1, 1, 1, 1 },
+		label = "Capturer %d animal de l'île",
+	},
 }
 -- Rotation : trois familles par jour, decalage de {0, 1, 3} : 6 combinaisons, une famille de chaque jour differente.
 local DAILY_OFFSETS = { 0, 1, 3 }
 
 MissionCycle.WeeklyDefs = {
-	{ id = "w_species", event = "capture", distinct = true, targets = { 8, 8, 8, 8, 8 }, label = "Capturer %d espèces différentes" },
+	{
+		id = "w_species",
+		event = "capture",
+		distinct = true,
+		targets = { 8, 8, 8, 8, 8 },
+		label = "Capturer %d espèces différentes",
+	},
 	{ id = "w_explore", event = "finish_run", targets = { 25, 25, 25, 25, 25 }, label = "Terminer %d explorations" },
-	{ id = "w_distance", event = "distance", targets = { 30000, 30000, 30000, 30000, 30000 }, label = "Parcourir %d m" },
+	{
+		id = "w_distance",
+		event = "distance",
+		targets = { 30000, 30000, 30000, 30000, 30000 },
+		label = "Parcourir %d m",
+	},
 	{ id = "w_upgrade", event = "habitat_upgrade", targets = { 2, 2, 2, 2, 2 }, label = "Améliorer %d habitats" },
-	{ id = "w_rare", event = "capture", filter = { rare = true }, targets = { 1, 1, 1, 1, 1 }, label = "Obtenir %d variante rare ou mieux" },
+	{
+		id = "w_rare",
+		event = "capture",
+		filter = { rare = true },
+		targets = { 1, 1, 1, 1, 1 },
+		label = "Obtenir %d variante rare ou mieux",
+	},
 	{ id = "w_dailies", dailies = true, targets = { 12, 12, 12, 12, 12 }, label = "Terminer %d quotidiennes" },
 }
 

@@ -786,7 +786,8 @@ function Progress.levelInfo(player)
 		return nil
 	end
 	local level, complete = Progress.currentLevel(data)
-	local status = levelStatus(level, levelStats(data), complete or forcedDone(data, Progress.activeIsland(data), level))
+	local status =
+		levelStatus(level, levelStats(data), complete or forcedDone(data, Progress.activeIsland(data), level))
 	return {
 		Id = level.Id,
 		Name = levelName(level),
