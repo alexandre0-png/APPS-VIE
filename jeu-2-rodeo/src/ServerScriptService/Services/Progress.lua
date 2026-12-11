@@ -246,22 +246,23 @@ function Progress.onCapture(player, name, animal, variant, knownVariant)
 	Progress.push(player)
 end
 
--- Fin de course : bonus de distance (Economy.runReward) et evenements. Retourne le bonus en pieces.
+-- Fin de course : missions en partie, compteurs de progression et evenements. L'argent de course (caisses d'argent, D11) est
+-- deja credite pendant la course : info.CoinsRun = pieces de caisses encaissees. Ni distance ni capture ne rapportent de
+-- pieces. Retourne les pieces creditees ici (missions en partie).
 function Progress.onRunEnd(player, info)
 	local data = DataService.data(player)
 	local st = states[player]
 	if not data or not st then
 		return 0
 	end
-	-- les captures sont deja payees a la capture ; le serveur de course fournit info.Reward (distance par tronçon d'ile)
-	local reward = info.Reward or Economy.runReward(info.Distance, {})
 	local wallet = walletOf(data)
 	local ent = info.Entitlements or {}
-	Economy.addCoins(wallet, math.floor(reward.coins * (ent.CoinsMult or 1)))
+	local missionCoins = 0
 	-- Missions en partie : pieces + XP par mission, une fois par partie. Ne debloquent aucun niveau.
 	for _, id in ipairs(RunMissions.evaluate(info)) do
 		local mission = RunMissions.find(id)
 		Economy.addCoins(wallet, RunMissions.DEFAULT_REWARD.Coins)
+		missionCoins += RunMissions.DEFAULT_REWARD.Coins
 		data.XP = math.min((data.XP or 0) + RunMissions.DEFAULT_REWARD.XP, 1e12)
 		data.RunMissions = data.RunMissions or {}
 		data.RunMissions[id] = math.min((data.RunMissions[id] or 0) + 1, 1000000)
@@ -284,8 +285,8 @@ function Progress.onRunEnd(player, info)
 	if info.Distance >= 1 then
 		Progress.event(player, { type = "finish_run", animal = info.Animal })
 	end
-	-- Progression savane : pieces gagnees (ramassees + bonus de fin) et meilleurs resultats par exploration.
-	data.CoinsEarned = math.min((data.CoinsEarned or 0) + math.max(0, info.CoinsRun or 0) + reward.coins, 1e12)
+	-- Progression savane : pieces gagnees en course (caisses d'argent) et meilleurs resultats par exploration.
+	data.CoinsEarned = math.min((data.CoinsEarned or 0) + math.max(0, info.CoinsRun or 0), 1e12)
 	-- XP (defaut D4) : 10 points par 100 m parcourus dans l'exploration.
 	data.XP = math.min(
 		(data.XP or 0) + math.floor(10 * math.floor(math.max(0, info.Distance or 0) / 100) * (ent.XPMult or 1)),
@@ -309,10 +310,10 @@ function Progress.onRunEnd(player, info)
 		Swaps = info.Swaps,
 		Duration = info.Duration,
 		Revived = info.Revived,
-		Coins = math.max(0, info.CoinsRun or 0) + reward.coins,
+		Coins = math.max(0, info.CoinsRun or 0),
 	})
 	DataService.markDirty(player)
-	return reward.coins
+	return missionCoins
 end
 
 -- Limite de cadence par joueur : evite le spam de requetes.

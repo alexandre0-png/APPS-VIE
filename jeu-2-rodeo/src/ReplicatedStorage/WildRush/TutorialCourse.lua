@@ -1,6 +1,6 @@
 -- TutorialCourse : course d'entrainement du tutoriel (logique PURE, testable sous Lune).
 -- Piste scriptee de ~300 m avec les VRAIES mecaniques : monture de depart, une barriere sautable tres tot, un animal
--- sauvage immobile a lasser, quelques pieces, une seconde barriere, ligne d'arrivee. Aucun hasard, aucune colere.
+-- sauvage immobile a lasser, quelques caisses d'argent (non bloquantes), une seconde barriere, ligne d'arrivee. Aucun hasard, aucune colere.
 -- Le serveur lit ces constantes (vitesse reduite, plafonds d'allure par etape) et le generateur ci-dessous remplace
 -- celui de Segments pour la piste du joueur (Track:Reset, 4e parametre).
 local Segments
@@ -94,10 +94,8 @@ local function obstacle(cfg, kind, lane, z, index)
 	}
 end
 
-local function coinGroup(cfg, coins, x, dist, count)
-	for i = 0, count - 1 do
-		table.insert(coins, { X = x, Z = -(dist + i * cfg.CoinSpacing), Y = cfg.CoinY })
-	end
+local function crate(cfg, crates, x, dist)
+	table.insert(crates, { X = x, Z = -dist, Y = cfg.CrateY, Zone = "Savanna" })
 end
 
 -- Segment scripte d'index 0, 1 (contenu) ou >= 2 (vide : terrain seulement). Meme forme que Segments (Generator:Next).
@@ -112,14 +110,15 @@ function Course.segment(cfg, index: number)
 		EndZ = -(start + L),
 		Rows = {},
 		Obstacles = {},
-		Coins = {},
+		Crates = {},
 		Animals = {},
 		Tutorial = true,
 	}
 	if index == 0 then
-		-- pieces a droite puis a gauche : elles invitent a se decaler (etape « commandes »)
-		coinGroup(cfg, seg.Coins, Segments.laneX(5, cfg), 28, 4)
-		coinGroup(cfg, seg.Coins, Segments.laneX(2, cfg), 62, 4)
+		-- caisses d'argent a droite puis a gauche : elles invitent a se decaler (etape « commandes ») ; la course ne
+		-- s'arrete pas quand on les touche
+		crate(cfg, seg.Crates, Segments.laneX(5, cfg), 28)
+		crate(cfg, seg.Crates, Segments.laneX(2, cfg), 62)
 		-- barriere pleine largeur : seul le saut la franchit (jamais bloquante : elle est sautable)
 		local z = -Course.BARRIER_DIST
 		table.insert(seg.Rows, { Z = z, Dist = Course.BARRIER_DIST, PathLane = 3 })
@@ -127,7 +126,7 @@ function Course.segment(cfg, index: number)
 			table.insert(seg.Obstacles, obstacle(cfg, Course.BARRIER_KIND, lane, z, 1))
 		end
 	elseif index == 1 then
-		coinGroup(cfg, seg.Coins, Segments.laneX(4, cfg), L + 20, 4)
+		crate(cfg, seg.Crates, Segments.laneX(4, cfg), L + 20)
 		-- seconde barriere : deux couloirs centraux restent libres (on peut l'esquiver ou la sauter)
 		local d2 = Course.BARRIER2_DIST
 		local z = -d2
@@ -137,7 +136,7 @@ function Course.segment(cfg, index: number)
 				table.insert(seg.Obstacles, obstacle(cfg, Course.BARRIER_KIND, lane, z, 2))
 			end
 		end
-		coinGroup(cfg, seg.Coins, Segments.laneX(3, cfg), d2 + 25, 4)
+		crate(cfg, seg.Crates, Segments.laneX(3, cfg), d2 + 25)
 	end
 	return seg
 end

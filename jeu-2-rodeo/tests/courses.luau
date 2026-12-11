@@ -1,12 +1,14 @@
--- Tests Lune du lot 5 « Gains de course et variantes » (economie V2, sections 5, 10 et 11).
--- Les gains moyens d'un debutant / intermediaire / avance sont recalcules avec les vrais modules du jeu (Economy,
--- Variants, GameConfig) et compares aux valeurs de tools/economy_sim.py (--section runs, graine 20261211).
+-- Tests Lune du lot 5 « Gains de course et variantes » (economie V2, sections 5, 10 et 11) et du lot 5B « Caisses d'argent »
+-- (decision D11 : l'argent de course vient uniquement des caisses). Les gains moyens d'un debutant / intermediaire / avance
+-- sont recalcules avec les vrais modules du jeu (Economy, Segments, GameConfig) et compares aux valeurs de
+-- tools/economy_sim.py (--section runs, graine 20261211) : le total des caisses redistribue le revenu moyen d'avant D11.
 local Economy = require("../src/ReplicatedStorage/WildRush/Economy")
 local GameConfig = require("../src/ReplicatedStorage/WildRush/GameConfig")
 local Variants = require("../src/ReplicatedStorage/WildRush/Variants")
 local Spawner = require("../src/ReplicatedStorage/WildRush/Spawner")
 local AnimalConfig = require("../src/ReplicatedStorage/WildRush/AnimalConfig")
 local Catalog = require("../src/ReplicatedStorage/WildRush/Catalog")
+local Segments = require("../src/ReplicatedStorage/WildRush/Segments")
 
 local passed, failed = 0, 0
 local function check(name: string, cond: boolean)
@@ -39,30 +41,31 @@ for i = 2, #ISLANDS do
 	check(ISLANDS[i][1] .. " > " .. ISLANDS[i - 1][1], Economy.zoneMult(ISLANDS[i][1]) > Economy.zoneMult(ISLANDS[i - 1][1]))
 	check(ISLANDS[i][1] .. " : plafond de course plus haut", Economy.maxCoinsPerRun(ISLANDS[i][1]) > Economy.maxCoinsPerRun(ISLANDS[i - 1][1]))
 end
--- bonus de distance : 0,08 x mult, distance plafonnee a 5 000 m (tableau 5.2 : 500 m, 1 500 m, 3 000 m, 5 000 m)
+-- D11 : valeur d'une caisse = base x ile x facteur de distance (tableau du document, section 5)
+local CFG = Economy.CONFIG
+check("base 30, facteur 1 -> 2,5 sur 1 500 m, 6 caisses par 1 000 m", CFG.CrateBase == 30 and CFG.CrateDistanceMax == 2.5 and CFG.CrateDistanceRamp == 1500 and CFG.CratesPerKm == 6)
 for _, entry in ipairs(ISLANDS) do
-	for _, d in ipairs({ 500, 1500, 3000, 5000, 9000 }) do
-		local expect = math.floor(math.min(d, 5000) * 0.08 * entry[2])
-		check(entry[1] .. " " .. d .. " m : bonus de distance", Economy.runReward(d, {}, entry[1]).distanceCoins == expect)
+	check(entry[1] .. " : caisse de depart = 30 x " .. entry[2], Economy.crateValue(0, entry[1]) == math.floor(30 * entry[2] + 1e-6))
+	check(entry[1] .. " : caisse a 1 500 m = 75 x " .. entry[2], Economy.crateValue(1500, entry[1]) == math.floor(75 * entry[2] + 1e-6))
+	check(entry[1] .. " : caisse bornee au-dela de 1 500 m", Economy.crateValue(9000, entry[1]) == Economy.crateValue(1500, entry[1]))
+	local previous = -1
+	local grows = true
+	for d = 0, 1600, 100 do
+		local v = Economy.crateValue(d, entry[1])
+		grows = grows and v >= previous
+		previous = v
+	end
+	check(entry[1] .. " : la valeur ne decroit jamais avec la distance", grows)
+	check(entry[1] .. " : la valeur croit avec la distance (0 m < 750 m < 1 500 m)", Economy.crateValue(0, entry[1]) < Economy.crateValue(750, entry[1]) and Economy.crateValue(750, entry[1]) < Economy.crateValue(1500, entry[1]))
+end
+for _, d in ipairs({ 0, 400, 1000, 1500, 4000 }) do
+	for i = 2, #ISLANDS do
+		check("a " .. d .. " m : " .. ISLANDS[i][1] .. " > " .. ISLANDS[i - 1][1], Economy.crateValue(d, ISLANDS[i][1]) > Economy.crateValue(d, ISLANDS[i - 1][1]))
 	end
 end
--- course traversant plusieurs iles : chaque troncon est paye a son multiplicateur ; plafond de distance sur le total
-local legs = Economy.runReward(2000, {}, { { Zone = "Savanna", Meters = 1000 }, { Zone = "Jungle", Meters = 1000 } })
-check("troncons : 1000 m Savane + 1000 m Jungle", legs.distanceCoins == math.floor(80 + 80 * 1.4) and legs.mult == 1.4)
-local capped = Economy.runReward(6000, {}, { { Zone = "Savanna", Meters = 4000 }, { Zone = "Jungle", Meters = 2000 } })
-check("troncons : 5 000 m maximum payes", capped.distanceCoins == math.floor(4000 * 0.08 + 1000 * 0.08 * 1.4))
-check("troncons invalides ignores", Economy.runReward(1000, {}, { { Zone = "Jungle", Meters = -5 }, { Zone = "Jungle", Meters = 0 / 0 }, "x" :: any }).distanceCoins == 0)
--- captures par rarete (x variante x ile) ; variante connue = 25 %
+-- captures : 0 piece (elles gardent XP, collection et progression)
+check("captures : 0 piece (Economy.CAPTURE_COINS)", Economy.CAPTURE_COINS == 0 and Economy.captureReward == nil)
 local V = GameConfig.Variants
-for rarity, base in pairs({ Common = 25, Uncommon = 40, Rare = 60, Epic = 100, Legendary = 200 }) do
-	check("capture " .. rarity .. " = " .. base, Economy.captureReward(rarity, 1, false, "Savanna") == base)
-	check("capture " .. rarity .. " en Jungle x1,4", Economy.captureReward(rarity, 1, false, "Jungle") == math.floor(base * 1.4))
-	check("capture " .. rarity .. " deja connue = 25 %", Economy.captureReward(rarity, 1, true, "Savanna") == math.floor(base * 0.25))
-end
-check("capture : Mythique de Legendaire en Antique", Economy.captureReward("Legendary", V.RewardMult.Legendary, false, "Snow") == math.floor(200 * 10 * 3.2))
-check("capture : rarete inconnue = 0, variante invalide = x1", Economy.captureReward("Divin", 1, false, "Savanna") == 0 and Economy.captureReward("Common", 0 / 0, false, "Savanna") == 25)
--- le repli ne depasse jamais la capture neuve ; pieces ramassees
-check("piece ramassee = capacite x ile", Economy.pickupValue(1, "Jungle") == 1.4 and Economy.pickupValue(1.5, "Savanna") == 1.5)
 
 -- ====================================================================================================================
 -- 2. Gains moyens realistes par profil (debutant / intermediaire / avance) : comparaison avec le document
@@ -159,20 +162,56 @@ check("la Mythique n'est jamais 9 fois plus probable qu'au depart", o6.Legendary
 check("multiplicateurs de capture 1 / 1,5 / 2 / 4 / 10", V.RewardMult.Common == 1 and V.RewardMult.Uncommon == 1.5 and V.RewardMult.Rare == 2 and V.RewardMult.Epic == 4 and V.RewardMult.Legendary == 10)
 check("bonus d'habitat 0 / 3 / 6 / 10 / 20 % (plafond 50 %)", V.ZooBonus.Uncommon == 0.03 and V.ZooBonus.Rare == 0.06 and V.ZooBonus.Epic == 0.10 and V.ZooBonus.Legendary == 0.20 and V.ZooBonusCap == 0.5)
 -- cumul : les multiplicateurs de variante ne s'additionnent pas a ceux d'ile, ils se multiplient une seule fois
-check("cumul variante x ile : un seul passage de chaque", Economy.captureReward("Rare", V.RewardMult.Epic, false, "Jungle") == math.floor(60 * 4 * 1.4))
 check("noms des paliers de variante", V.RarityNames.Common == "Normale" and V.RarityNames.Uncommon == "Insolite" and V.RarityNames.Epic == "Précieuse" and V.RarityNames.Legendary == "Mythique")
 -- une variante ne multiplie pas les especes : Dex et Variants gardent 31 especes de course
 check("variante possedee non sur-proposee", V.OwnedBoost == 1)
 
--- Modele d'une course (identique a tools/economy_sim.py, _avg_breakdown) calcule avec les modules du jeu.
+-- ====================================================================================================================
+-- 3. Caisses d'argent (D11) : generation, densite et revenu moyen par course
+-- ====================================================================================================================
+-- Densite des caisses generees : ~6 par 1 000 m (Economy.CratesPerKm), sur toutes les iles, jamais dans un obstacle.
+do
+	local animals = AnimalConfig.Animals
+	local totalCrates, totalMeters = 0, 0
+	local perZone, metersZone = {}, {}
+	local valid = true
+	for seed = 1, 40 do
+		local gen = Segments.newGenerator(seed * 7919, animals, GameConfig)
+		local chain = {}
+		for _ = 1, 50 do -- 5 iles x 10 segments de 150 m
+			table.insert(chain, gen:Next())
+		end
+		local okChain = Segments.validateChain(chain, GameConfig)
+		valid = valid and okChain
+		for _, seg in ipairs(chain) do
+			totalCrates += #seg.Crates
+			totalMeters += GameConfig.SegmentLength
+			perZone[seg.Zone] = (perZone[seg.Zone] or 0) + #seg.Crates
+			metersZone[seg.Zone] = (metersZone[seg.Zone] or 0) + GameConfig.SegmentLength
+			check("aucune piece au sol dans un segment (plus de CoinChance)", (seg :: any).Coins == nil)
+			for _, c in ipairs(seg.Crates) do
+				valid = valid and c.Z <= seg.StartZ and c.Z > seg.EndZ and c.Zone == seg.Zone and c.Y == GameConfig.CrateY and math.abs(c.X) <= GameConfig.GroundWidth / 2
+			end
+		end
+	end
+	local density = totalCrates / (totalMeters / 1000)
+	check("generation : pistes valides, caisses dans leur segment et sur le terrain", valid)
+	check("generation : ~6 caisses par 1 000 m (mesure " .. string.format("%.2f", density) .. ")", math.abs(density - CFG.CratesPerKm) <= 0.5 and GameConfig.CratesPerKm == CFG.CratesPerKm)
+	for zone, n in pairs(perZone) do
+		local d = n / (metersZone[zone] / 1000)
+		check("generation : " .. zone .. " entre 5 et 7 caisses par 1 000 m (mesure " .. string.format("%.2f", d) .. ")", d >= 5 and d <= 7)
+	end
+	check("GameConfig : plus de reglages de pieces au sol", (GameConfig :: any).CoinChance == nil and (GameConfig :: any).CoinGroupMin == nil and (GameConfig :: any).CoinRadius == nil)
+end
+
+-- Modele d'une course (identique a tools/economy_sim.py, _avg_breakdown) calcule avec les modules du jeu : revenu moyen des
+-- caisses = densite nominale x taux de ramassage x valeur de la caisse integree sur la distance (vrai Economy.crateValue).
 local PROFILES = {
-	Debutant = { dist = 1000, fail = 0.30, pick = 0.45, swap = 450 },
-	Intermediaire = { dist = 2000, fail = 0.15, pick = 0.60, swap = 350 },
-	Avance = { dist = 3400, fail = 0.08, pick = 0.75, swap = 280 },
+	Debutant = { dist = 1000, fail = 0.30 },
+	Intermediaire = { dist = 2000, fail = 0.15 },
+	Avance = { dist = 3400, fail = 0.08 },
 }
 local DIFFICULTY = { Savanna = 1.0, Jungle = 0.92, Desert = 0.85, PurpleCanyon = 0.80, Snow = 0.75 }
-local TRACK_COINS_PER_KM = 35 -- pieces posees par 1 000 m (CoinChance 0,4, groupes de 3 a 5)
-local REPEAT_SHARE = 0.85 -- part des captures dont la variante est deja connue (hypothese du document)
 
 -- quantiles de la loi d'Erlang(3, mu/3) (somme de 3 exponentielles) : distance d'une course reussie
 local function erlangQuantile(u: number, mu: number): number
@@ -191,69 +230,62 @@ local function erlangQuantile(u: number, mu: number): number
 	return (lo + hi) / 2
 end
 
-local function averageRun(profile, island: string)
-	local odds = encounterOdds(island)
-	local acc = { distance = 0, pickups = 0, captures = 0, meters = 0 }
+-- pieces de caisses attendues sur une course de d metres : integrale numerique (pas de 10 m), garde-fou compris
+local function crateIncome(d: number, island: string): number
+	local total = 0
+	local step = 10
+	local x = 0
+	while x < d do
+		local len = math.min(step, d - x)
+		total += CFG.CratesPerKm / 1000 * len * CFG.CrateCollectRate * Economy.crateValue(x + len / 2, island)
+		x += len
+	end
+	return math.min(total, Economy.maxCoinsPerRun(island))
+end
+
+local function averageRun(profile, island: string): number
 	local N = 400
 	local success = 1 - profile.fail
 	local mu = profile.dist * DIFFICULTY[island]
-	local function addRun(d: number, weight: number)
-		-- bonus de distance : Economy.runReward (vrai code)
-		acc.distance += Economy.runReward(d, {}, island).distanceCoins * weight
-		-- pieces ramassees : fraction cumulee de pieces, valeur x ile
-		acc.pickups += TRACK_COINS_PER_KM * d / 1000 * profile.pick * Economy.pickupValue(1, island) * weight
-		-- captures : 1 + d / swap ; valeur moyenne selon rencontres et variantes (probabilites reelles)
-		local ncap = 1 + d / profile.swap
-		local tier = tierOdds(math.min(1, d / GameConfig.Variants.RampDistance))
-		local perCapture = 0
-		for i, code in ipairs(SPECIES[island]) do
-			for rar, p in pairs(tier) do
-				local known = Economy.captureReward(R[code], V.RewardMult[rar], true, island)
-				local fresh = Economy.captureReward(R[code], V.RewardMult[rar], false, island)
-				perCapture += odds[i] * p * (REPEAT_SHARE * known + (1 - REPEAT_SHARE) * fresh)
-			end
-		end
-		acc.captures += ncap * perCapture * weight
-		acc.meters += d * weight
-	end
+	local sum = 0
 	for k = 1, N do
-		addRun(erlangQuantile((k - 0.5) / N, mu), success / N)
-		addRun(100 + 300 * (k - 0.5) / N, profile.fail / N) -- course ratee : 100 a 400 m
+		sum += success / N * crateIncome(erlangQuantile((k - 0.5) / N, mu), island)
+		sum += profile.fail / N * crateIncome(100 + 300 * (k - 0.5) / N, island) -- course ratee : 100 a 400 m
 	end
-	return acc
+	return sum
 end
 
--- valeurs du document (tools/economy_sim.py, expected_run) : bonus de distance / ramassees / captures
+-- revenu moyen d'avant D11 (distance + pieces ramassees + captures + caisses de piste, hors missions) : valeurs de
+-- tools/economy_sim.py, legacy_income ; les caisses d'argent redistribuent ce total
 local DOC = {
-	{ "Savanna", "Debutant", 62.4, 12.3, 55.2 },
-	{ "Savanna", "Intermediaire", 138.6, 36.7, 125.2 },
-	{ "Savanna", "Avance", 231.7, 82.8, 264.8 },
-	{ "Jungle", "Debutant", 81.1, 16.0, 67.9 },
-	{ "Jungle", "Intermediaire", 179.5, 47.3, 150.6 },
-	{ "Jungle", "Avance", 305.5, 107.0, 316.6 },
-	{ "Desert", "Debutant", 102.6, 20.2, 95.5 },
-	{ "Desert", "Intermediaire", 226.0, 59.5, 207.0 },
-	{ "Desert", "Avance", 390.2, 134.4, 432.0 },
-	{ "PurpleCanyon", "Debutant", 127.9, 25.2, 121.5 },
-	{ "PurpleCanyon", "Intermediaire", 280.5, 73.7, 259.0 },
-	{ "PurpleCanyon", "Avance", 488.8, 166.7, 536.8 },
-	{ "Snow", "Debutant", 154.7, 30.5, 157.2 },
-	{ "Snow", "Intermediaire", 337.4, 88.7, 329.0 },
-	{ "Snow", "Avance", 592.6, 200.2, 676.7 },
+	{ "Savanna", "Debutant", 141, true },
+	{ "Savanna", "Intermediaire", 358 },
+	{ "Savanna", "Avance", 731 },
+	{ "Jungle", "Debutant", 178 },
+	{ "Jungle", "Intermediaire", 447, true },
+	{ "Jungle", "Avance", 918 },
+	{ "Desert", "Debutant", 234 },
+	{ "Desert", "Intermediaire", 574, true },
+	{ "Desert", "Avance", 1186 },
+	{ "PurpleCanyon", "Debutant", 293 },
+	{ "PurpleCanyon", "Intermediaire", 709 },
+	{ "PurpleCanyon", "Avance", 1469, true },
+	{ "Snow", "Debutant", 363 },
+	{ "Snow", "Intermediaire", 864 },
+	{ "Snow", "Avance", 1790, true },
 }
-local TOL_PART, TOL_TOTAL = 0.10, 0.07 -- tolerance : 10 % par composante, 7 % sur la somme
+local TOL_MAIN, TOL_ALL, TOL_MEAN = 0.08, 0.20, 0.06 -- joueur du chemin principal / tous les profils / ecart moyen
 local results = {}
+local errSum = 0
 for _, row in ipairs(DOC) do
-	local island, name = row[1], row[2]
+	local island, name, target = row[1], row[2], row[3]
 	local got = averageRun(PROFILES[name], island)
 	local label = island .. " / " .. name
-	check(label .. " : bonus de distance ~ " .. row[3] .. " (+-10 %)", near(got.distance, row[3], TOL_PART))
-	check(label .. " : pieces ramassees ~ " .. row[4] .. " (+-10 %)", near(got.pickups, row[4], TOL_PART))
-	check(label .. " : captures ~ " .. row[5] .. " (+-10 %)", near(got.captures, row[5], TOL_PART))
-	local docTotal = row[3] + row[4] + row[5]
-	check(label .. " : total course ~ " .. math.floor(docTotal + 0.5) .. " (+-7 %)", near(got.distance + got.pickups + got.captures, docTotal, TOL_TOTAL))
-	results[label] = got.distance + got.pickups + got.captures
+	check(label .. " : caisses ~ " .. target .. " (+-" .. (row[4] and "8" or "20") .. " %, mesure " .. string.format("%.0f", got) .. ")", near(got, target, row[4] and TOL_MAIN or TOL_ALL))
+	errSum += math.abs(got / target - 1)
+	results[label] = got
 end
+check("revenu moyen conserve : ecart moyen des 15 combinaisons <= 6 % (mesure " .. string.format("%.1f", 100 * errSum / #DOC) .. " %)", errSum / #DOC <= TOL_MEAN)
 -- gains moyens : plus on est fort, plus on gagne ; plus on avance d'ile, plus on gagne a profil egal
 for _, entry in ipairs(ISLANDS) do
 	local island = entry[1]
@@ -263,21 +295,21 @@ for i = 2, #ISLANDS do
 	check(ISLANDS[i][1] .. " rapporte plus que " .. ISLANDS[i - 1][1] .. " (debutant)", results[ISLANDS[i][1] .. " / Debutant"] > results[ISLANDS[i - 1][1] .. " / Debutant"])
 end
 check("Jungle > Savane (avance)", results["Jungle / Avance"] > results["Savanna / Avance"])
+-- plus on fait de metres, plus une caisse rapporte : le gain par metre augmente avec la distance de course
+for _, entry in ipairs(ISLANDS) do
+	local island = entry[1]
+	local short, long = crateIncome(500, island) / 500, crateIncome(1500, island) / 1500
+	check(island .. " : gain par metre croissant avec la distance (500 m < 1 500 m)", short < long)
+end
 
 -- Plafonds respectes : le gain moyen reste tres inferieur au garde-fou, et le garde-fou borne bien l'abus
 for _, entry in ipairs(ISLANDS) do
 	local island = entry[1]
-	local worst = Economy.runReward(1e9, { "Legendary", "Legendary", "Legendary", "Legendary", "Legendary", "Legendary", "Legendary", "Legendary", "Legendary", "Legendary", "Legendary" }, island)
-	check(island .. " : abus borne au plafond de course", worst.coins == Economy.maxCoinsPerRun(island) and worst.coins <= Economy.CONFIG.MaxCoinsPerRunBase * entry[2])
 	check(island .. " : un avance moyen gagne < 60 % du plafond", results[island .. " / Avance"] < 0.6 * Economy.maxCoinsPerRun(island))
-	-- course de 5 000 m d'un intermediaire (tableau 5.2) : sous le plafond
-	local long = Economy.runReward(5000, {}, island).coins + math.floor(TRACK_COINS_PER_KM * 5 * 0.6 * entry[2])
-	check(island .. " : course tres longue sous le plafond", long < Economy.maxCoinsPerRun(island))
+	-- course de 5 000 m d'un intermediaire (6 caisses par km, 60 % ramassees) : sous le plafond
+	check(island .. " : course tres longue sous le plafond (" .. string.format("%.0f", crateIncome(5000, island)) .. ")", crateIncome(5000, island) < Economy.maxCoinsPerRun(island))
+	check(island .. " : abus borne au plafond de course", crateIncome(1e6, island) == Economy.maxCoinsPerRun(island) and Economy.maxCoinsPerRun(island) <= Economy.CONFIG.MaxCoinsPerRunBase * entry[2])
 end
-
--- Course a plusieurs iles : meme cumul que le serveur (tronçons) et jamais au-dessus du plafond de l'ile la plus haute
-local multi = Economy.runReward(5000, { "Epic", "Epic" }, { { Zone = "Savanna", Meters = 2500 }, { Zone = "Jungle", Meters = 2500 } })
-check("course Savane puis Jungle : sous le plafond Jungle", multi.coins <= Economy.maxCoinsPerRun("Jungle") and multi.cap == Economy.maxCoinsPerRun("Jungle"))
 
 print(string.format("courses : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then

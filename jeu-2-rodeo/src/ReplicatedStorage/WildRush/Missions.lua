@@ -41,9 +41,9 @@ local CONFIG = {
 			id = "d_coins",
 			kind = "daily",
 			event = "coins",
-			target = 100,
+			target = 400, -- D11 : pieces reellement gagnees en course (caisses d'argent), ~3 explorations de debutant
 			reward = { coins = 80 },
-			label = "Récolter 100 pièces",
+			label = "Récolter 400 pièces",
 		},
 		{
 			id = "d_obstacles",

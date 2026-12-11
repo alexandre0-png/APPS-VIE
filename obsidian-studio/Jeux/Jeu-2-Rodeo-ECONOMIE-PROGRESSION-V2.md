@@ -274,20 +274,36 @@ Comparaison avec l'actuel (`Habitats.lua`) : BaseUpgrade 150 à 1 800, UpgradeFa
 
 ## §5. Économie des courses
 
-### 5.1 Formule proposée (serveur, `Economy.runReward` + capture + pièces ramassées)
+### 5.1 Formule (D11 appliquée, lot 5B) : l'argent de course vient UNIQUEMENT des caisses d'argent
 
-| Source | Actuel (code) | Proposé |
-|---|---|---|
-| Bonus de distance | 0,2 pièce/m, plafond 500 pièces (`Economy.CONFIG`) | **0,08 pièce/m × mult. de course**, distance plafonnée à 5 000 m |
-| Pièces ramassées | 1 pièce × capacité (`CoinFrac`) | 1 × **mult. de course** (fraction cumulée, comme aujourd'hui) |
-| Capture | `AnimalConfig.Reward` (25 à 110) × variante (1 / 1,5 / 3 / 6 / 15), 25 % si la variante est déjà connue | **par rareté** : Commun 25, Peu commun 40, Rare 60, Épique 100, Légendaire 200 ; × variante (1 / 1,5 / 2 / 4 / 10) ; × mult. de course ; 25 % si déjà connue |
-| Missions de course | 50 pièces + 20 XP chacune, sans limite (8 missions) | 40 × mult. de course, 3 emplacements (§2.A) |
-| Caisses | aucune (CrateMult = multiplicateur de pièces) | §6 |
-| Mult. de course par île | aucun | Savane 1 ; Jungle 1,4 ; Montagne 1,9 ; Neige 2,5 ; Antique 3,2 |
+> D11 REMPLACE l'ancienne formule (0,08 pièce/m, captures payées, pièces au sol). Plus de paiement au mètre, plus de pièces au sol : elles sont remplacées par des **caisses d'argent** posées sur le parcours. Les captures rapportent **0 pièce** (XP, collection, progression). Ancienne formule conservée dans `tools/economy_sim.py` (`legacy_income`) comme référence de calibrage seulement.
 
-Justification : la Jungle et les îles suivantes doivent rapporter plus et être plus difficiles. Le multiplicateur compense la distance plus courte, à niveau égal (distance relative 1 ; 0,92 ; 0,85 ; 0,8 ; 0,75).
+| Élément | Valeur retenue |
+|---|---|
+| Valeur d'une caisse | **base 30 × mult. d'île × facteur de distance** (entier) |
+| Mult. d'île | Savane 1 ; Jungle 1,4 ; Montagne 1,9 ; Neige 2,5 ; Antique 3,2 |
+| Facteur de distance | 1 au départ, linéaire jusqu'à **2,5 à 1 500 m** de course, puis borné |
+| Densité | **6 caisses par 1 000 m** (`GameConfig.CratesPerKm`, une caisse au plus par intervalle entre rangées) |
+| Taux de ramassage supposé | 60 % des caisses posées, identique pour tous les profils (hypothèse de calibrage) |
+| Contact | proximité serveur (rayon 4), `CanCollide = false` : la course ne s'arrête jamais ; caisse consommée une seule fois |
+| Garde-fou par course | inchangé : 2 000 × mult. d'île, sur le total des caisses encaissées |
+| Monture / Game Pass | capacité `CoinBonus` et VIP (+5 %) multiplient la valeur ; « Collecteur » (`CrateMult`) ajoute (CrateMult - 1) × 10 % de la caisse, sous le plafond de 500 pièces bonus d'habitat |
+| Missions de course | inchangées (40 × mult. dans la simulation, 50 pièces en jeu) |
+
+Valeur d'une caisse selon la distance de course (pièces) :
+
+| Distance | Savane | Jungle | Montagne | Neige | Antique |
+|---|---|---|---|---|---|
+| 0 m | 30 | 42 | 57 | 75 | 96 |
+| 500 m | 45 | 63 | 85 | 112 | 144 |
+| 1 000 m | 60 | 84 | 114 | 150 | 192 |
+| 1 500 m et plus | 75 | 105 | 142 | 187 | 240 |
+
+Calibrage : les caisses redistribuent le revenu moyen d'avant D11 (distance + ramassées + captures + caisses de piste, hors missions). Écart mesuré sur le joueur du chemin principal : Savane/Débutant -5 %, Jungle/Intermédiaire +5 %, Montagne/Intermédiaire 0 %, Neige/Avancé -2 %, Antique/Avancé -5 % ; sur les 15 combinaisons, écart moyen environ 4 % (pire cas : Débutant en Antique -17 %, hors chemin principal). Les durées de progression du Monte-Carlo (§17) restent identiques à l'heure près.
 
 ### 5.2 Gain moyen RÉALISTE d'une course (courses ratées comprises)
+
+> Chiffres d'avant D11 (référence). Avec les caisses, le total est conservé à quelques pour cent près : chemin principal 146 / 508 / 630 / 1 547 / 1 849 (missions comprises) ; tableau complet : `python3 tools/economy_sim.py --section runs`.
 
 | Île | Débutant | Intermédiaire | Avancé |
 |---|---|---|---|
@@ -335,7 +351,9 @@ Course courte / moyenne / longue (intermédiaire) :
 
 ---
 
-## §6. Caisses (gratuites, intégrées aux courses)
+## §6. Caisses (D11 : caisses d'argent en course ; caisses à contenu pour le reste)
+
+> **D11 appliquée.** Les caisses posées sur la piste sont des **caisses d'argent** (§5.1) : pièces seulement, non bloquantes, animation de pièces côté client (`CrateHit`). Les tirages à contenu aléatoire ci-dessous (boosts, décorations, points de saison) ne sont plus posés sur la piste ; ils restent prévus pour les paliers, missions et calendrier (hors lot 5B, non implémentés). Le tableau §5.2 « Caisses » est donc fusionné dans le total des caisses d'argent.
 
 **Règles fermes.** Aucune caisse n'est vendue. Aucune caisse n'est indispensable. Leur contenu est aléatoire, **avec des probabilités publiées dans le jeu** (bouton « i » de la caisse). Les montants s'ajustent à l'île où la caisse est obtenue (× mult. de course). Une caisse ne donne jamais d'espèce, de niveau d'habitat ni de progression d'île.
 

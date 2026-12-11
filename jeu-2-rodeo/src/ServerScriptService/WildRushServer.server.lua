@@ -1145,17 +1145,9 @@ local function endRun(run, reason, declined)
 	for name in pairs(run.MountSet or {}) do
 		grantPerkCoins(run, PerkRuntime.rideBonus(run.Perks[name]))
 	end
-	local bonus = 0
-	-- gain de fin de course : distance payee par tronçon au multiplicateur de l'ile traversee (Economy.runReward)
-	local legs = {}
-	for i, leg in ipairs(run.ZoneLog or {}) do
-		local nextFrom = run.ZoneLog[i + 1] and run.ZoneLog[i + 1].From or distance
-		table.insert(legs, { Zone = leg.Zone, Meters = math.max(0, nextFrom - leg.From) })
-	end
-	local reward = Economy.runReward(distance, {}, legs)
+	local bonus = 0 -- pieces creditees a la fin (missions en partie) ; l'argent de course = caisses, deja credite en course
 	if not run.Tutorial then
 		bonus = Progress.onRunEnd(player, {
-			Reward = reward,
 			Distance = distance,
 			DistanceReported = run.DistReported,
 			CoinsRun = run.CoinsRun,
@@ -1201,15 +1193,12 @@ local function endRun(run, reason, declined)
 			Zone = run.Zone,
 			Mult = Economy.zoneMult(run.Zone),
 			Distance = distance,
-			DistanceCoins = run.Tutorial and 0 or reward.distanceCoins,
-			DistanceBonus = bonus,
-			PickupCoins = run.PickupCoins or 0,
-			CaptureCoins = run.CaptureCoins or 0,
+			-- ligne « Caisses » (D11) : caisses d'argent touchees et pieces encaissees ; plus de ligne distance ni captures
+			Crates = run.CratesHit or 0,
+			CrateCoins = run.CrateCoins or 0,
+			MissionCoins = run.Tutorial and 0 or bonus,
 			PerkCoins = run.Ledger.Granted,
-			Total = (run.Tutorial and 0 or bonus)
-				+ (run.PickupCoins or 0)
-				+ (run.CaptureCoins or 0)
-				+ run.Ledger.Granted,
+			Total = (run.CrateCoins or 0) + (run.Tutorial and 0 or bonus) + run.Ledger.Granted,
 		},
 		Captures = run.Captures,
 		Best = data and data.BestDistance or distance,
@@ -1260,11 +1249,8 @@ local function finishCapture(run, spec)
 		newSpecies = not knownSpecies
 		local knownVariant = table.find(data.Variants, variant.Id) ~= nil
 		isNew = not knownVariant
-		local mult = GameConfig.Variants.RewardMult[variant.Rarity] or 1
-		-- V2 : base par rarete d'espece x variante x multiplicateur de l'ile de l'animal (zone de la capture)
-		reward = Economy.captureReward(animal.Rarity or "Common", mult, knownVariant, animal.Zone or run.Zone)
-		run.CaptureCoins = (run.CaptureCoins or 0) + reward
-		data.Coins = math.min(data.Coins + reward, Profile.MAX_COINS)
+		-- D11 : une capture ne rapporte AUCUNE piece (elle garde XP, collection et progression) ; l'argent vient des caisses
+		reward = Economy.CAPTURE_COINS
 		if not knownSpecies and #data.Discovered < Profile.MAX_LIST then
 			table.insert(data.Discovered, name)
 			data.XP = math.min((data.XP or 0) + 10, 1e12) -- XP (defaut D4) : 10 points par decouverte d'espece
@@ -1583,6 +1569,46 @@ local function stepSeen(run, dt)
 	end
 end
 
+-- CAISSE D'ARGENT (D11) : l'animal monte et le joueur touchent la caisse -> elle est consommee (une seule fois), le serveur
+-- credite les pieces (base x ile de la caisse x facteur de distance de la course en cours, sous le garde-fou de course) et
+-- previent le client (animation : pieces qui jaillissent, compteur flottant). Aucun arret, aucun degat : la course continue.
+local function crateHit(run, c, animal)
+	run.Track:TakeCrate(c) -- consommee tout de suite : un seul encaissement meme si le joueur reste dans le rayon
+	run.CratesHit = (run.CratesHit or 0) + 1
+	local player = run.Player
+	local data = DataService.data(player)
+	local zone = c.Zone or run.Zone
+	local gain = 0
+	if data and not run.Practice then -- l'entrainement libre ne touche jamais aux pieces
+		local entitlements = passesOf[player]
+		local mult = Capacity.coinMultiplier(animal) * ((entitlements and entitlements.CoinsMult) or 1)
+		local value = Economy.crateValue(run.Distance, zone, mult)
+		gain = Economy.crateGain(value, run.CrateCoins or 0, zone)
+		if gain > 0 then
+			run.CrateCoins = (run.CrateCoins or 0) + gain
+			run.CoinsRun = (run.CoinsRun or 0) + gain
+			data.Coins = math.min(data.Coins + gain, Profile.MAX_COINS)
+			DataService.markDirty(player)
+			-- CrateMult (habitat, « Collecteur ») : pieces en plus = (CrateMult - 1) x CrateMultShare x caisse (avant D11 il
+			-- multipliait les pieces ramassees, environ 10 % du revenu de course), plafonnees par course avec les autres
+			-- pieces bonus d'habitat (PerkRuntime.MAX_COINS_PER_RUN)
+			local extra = PerkRuntime.crateExtra(run.Perks[run.Animal], Economy.CONFIG.CrateMultShare)
+			if extra > 0 then
+				run.CrateFrac = (run.CrateFrac or 0) + extra * gain
+				local extraGain = math.floor(run.CrateFrac)
+				run.CrateFrac -= extraGain
+				grantPerkCoins(run, extraGain)
+			end
+		end
+	end
+	UpdateRemote:FireClient(player, "CrateHit", {
+		Pos = run.Track:WorldPosition(c.X, c.Y or 1.6, c.Z),
+		Amount = gain,
+		Total = run.CrateCoins or 0,
+		Coins = data and data.Coins or 0,
+	})
+end
+
 local function stepRun(run, dt)
 	local player = run.Player
 	if run.Fall then
@@ -1712,33 +1738,14 @@ local function stepRun(run, dt)
 				end
 			end
 		end
-		for _, c in ipairs(seg.Coins) do
+		-- Caisses d'argent (D11) : contact par proximite, jamais bloquant (la course continue), consommees une seule fois.
+		for _, c in ipairs(seg.Crates or {}) do
 			if
 				not c.Taken
-				and math.abs(c.Z - run.Z) < GameConfig.CoinRadius + 1
-				and Rules.coinCollected(run.X, run.Z, c, GameConfig)
+				and math.abs(c.Z - run.Z) < GameConfig.CrateRadius + 1
+				and Rules.crateTouched(run.X, run.Z, c, GameConfig)
 			then
-				run.Track:TakeCoin(c)
-				run.CoinsRun += 1
-				if data and not run.Practice then
-					local coinMult = Capacity.coinMultiplier(animal)
-					-- V2 : piece ramassee = capacite de la monture x multiplicateur de l'ile ; cumul borne par le garde-fou de course
-					run.CoinFrac = (run.CoinFrac or 0) + Economy.pickupValue(coinMult, run.Zone)
-					local gain = math.floor(run.CoinFrac)
-					run.CoinFrac -= gain
-					gain = math.max(0, math.min(gain, Economy.maxCoinsPerRun(run.Zone) - (run.PickupCoins or 0)))
-					run.PickupCoins = (run.PickupCoins or 0) + gain
-					data.Coins = math.min(data.Coins + gain, Profile.MAX_COINS)
-					DataService.markDirty(player)
-					-- CrateMult (habitat) : pieces en plus, plafonnees par course avec les autres pieces bonus
-					local extra = PerkRuntime.crateExtra(run.Perks[run.Animal], coinMult)
-					if extra > 0 then
-						run.CrateFrac = (run.CrateFrac or 0) + extra
-						local extraGain = math.floor(run.CrateFrac)
-						run.CrateFrac -= extraGain
-						grantPerkCoins(run, extraGain)
-					end
-				end
+				crateHit(run, c, animal)
 			end
 		end
 	end
@@ -1881,8 +1888,7 @@ local function startRun(player, mode)
 	run.Distance, run.CoinsRun, run.Captures, run.DistReported = 0, 0, 0, 0
 	run.MountSet, run.Swaps = {}, 0
 	run.NewSpecies, run.StartedAt = 0, os.clock()
-	run.CoinFrac = 0
-	run.PickupCoins, run.CaptureCoins = 0, 0
+	run.CrateCoins, run.CratesHit = 0, 0
 	run.RideSet = {}
 	run.JumpT = nil
 	cancelFlight(run)
@@ -2135,8 +2141,8 @@ local function newRun(player, slot)
 		Switch = nil,
 		Zone = "Savanna",
 		ZoneLog = { { Zone = "Savanna", From = 0 } },
-		PickupCoins = 0,
-		CaptureCoins = 0,
+		CrateCoins = 0,
+		CratesHit = 0,
 		CoinsRun = 0,
 		Captures = 0,
 		Runs = 0,

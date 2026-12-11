@@ -1522,7 +1522,14 @@ local function onRunEnded(data)
 	end
 	endTitle.Text = why
 	endDistance.Text = string.format("DISTANCE : %dm   RECORD : %d", data.Distance or 0, data.Best or 0)
-	endCoins.Text = string.format("+%d PIÈCES   (TOTAL %d)", data.CoinsRun or 0, data.Coins or 0)
+	-- ligne « Caisses » (D11) : nombre de caisses touchees et pieces encaissees (plus de ligne distance ni captures)
+	local breakdown = data.Breakdown or {}
+	endCoins.Text = string.format(
+		"CAISSES : %d   +%d PIÈCES   (TOTAL %d)",
+		breakdown.Crates or 0,
+		breakdown.CrateCoins or data.CoinsRun or 0,
+		data.Coins or 0
+	)
 	endZoo.Text = zooEnabled and "ZOO" or "ZOO (PAUSE)"
 	endZoo.BackgroundColor3 = zooEnabled and Color3.fromRGB(60, 120, 80) or Color3.fromRGB(80, 80, 80)
 	endScreen.Visible = true
@@ -1732,16 +1739,24 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		showMountName(string.upper(data.VariantName or data.DisplayName))
 		setCoins(data.Coins)
 		setAnger(0)
+		-- D11 : une capture ne rapporte plus de pieces (l'argent vient des caisses)
 		messageLabel.Text = string.format(
-			"%s%s [%s] (+%d)",
+			"%s%s [%s]",
 			data.New and "NOUVELLE VARIANTE : " or "MONTURE : ",
 			string.upper(data.VariantName or data.DisplayName),
-			string.upper(data.RarityName or ""),
-			data.Reward or 0
+			string.upper(data.RarityName or "")
 		)
 		mountName = data.DisplayName or mountName
 		if data.NewSpecies == true then
 			startDiscovery(data) -- apres le message de variante : le message d'espece l'emporte
+		end
+	elseif action == "CrateHit" then
+		-- caisse d'argent touchee : la course continue ; pieces qui jaillissent et compteur flottant (effet local)
+		if data.Pos then
+			fx:CrateHit(data.Pos, data.Amount)
+		end
+		if data.Coins then
+			setCoins(data.Coins)
 		end
 	elseif action == "Message" then
 		messageLabel.Text = tostring(data)

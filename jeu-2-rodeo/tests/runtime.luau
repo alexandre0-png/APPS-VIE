@@ -897,6 +897,13 @@ local runsBefore = #events(alice, "RunEnded")
 bot(alice, 150)
 local captured = #events(alice, "Captured")
 check("le bot capture au moins un animal en 150 s", captured >= 1)
+do
+	local allZero = true
+	for _, e in ipairs(events(alice, "Captured")) do
+		allZero = allZero and e[3].Reward == 0 -- D11 : une capture ne rapporte aucune piece
+	end
+	check("captures : 0 piece de recompense (D11)", captured >= 1 and allZero)
+end
 check(
 	"Leap puis Rope emis avant chaque capture",
 	#events(alice, "Leap") >= captured and #events(alice, "Rope") >= captured
@@ -1661,6 +1668,28 @@ do
 				end
 			end
 			check("client : effets retires apres la capture", leftover == 0)
+			-- caisse d'argent touchee : pieces qui jaillissent + compteur flottant, puis tout est retire (course non interrompue)
+			local pos = wild:GetPivot().Position
+			UpdateRemote.OnClientEvent:Fire("CrateHit", { Pos = pos, Amount = 42, Total = 42, Coins = 142 })
+			advance(0.1)
+			local crateCoins, counter = 0, false
+			for _, c in ipairs(fxFolder:GetChildren()) do
+				if c.Name == "CrateCoin" then
+					crateCoins += 1
+				elseif c.Name == "CrateCounter" then
+					counter = true
+				end
+			end
+			check("client : caisse d'argent : pieces et compteur affiches", crateCoins >= 6 and counter)
+			UpdateRemote.OnClientEvent:Fire("CrateHit", { Pos = pos, Amount = 0, Total = 0, Coins = 142 }) -- entrainement libre : sans compteur
+			advance(1.2)
+			local rest = 0
+			for _, c in ipairs(fxFolder:GetChildren()) do
+				if c.Name == "CrateCoin" or c.Name == "CrateCounter" then
+					rest += 1
+				end
+			end
+			check("client : caisse d'argent : effets retires apres l'animation", rest == 0)
 			UpdateRemote.OnClientEvent:Fire("Leap", { Speed = 38, Duration = 1.05, Radius = 22, Peak = 8 })
 			advance(0.1)
 			UpdateRemote.OnClientEvent:Fire("Missed", {})
@@ -3045,7 +3074,7 @@ do
 					table.insert(keep, spec)
 				end
 			end
-			table.insert(out, { Animals = keep, Obstacles = {}, Coins = seg.Coins }) -- pas d'obstacle : le joueur ne pilote pas
+			table.insert(out, { Animals = keep, Obstacles = {}, Crates = seg.Crates }) -- pas d'obstacle : le joueur ne pilote pas
 		end
 		local pos = lastPos[self]
 		if armed and pos then
@@ -3057,7 +3086,7 @@ do
 			if not spec.Taken then
 				spec.X, spec.Z = pos[1], pos[2] - 2
 			end
-			table.insert(out, { Animals = { spec }, Obstacles = {}, Coins = {} })
+			table.insert(out, { Animals = { spec }, Obstacles = {}, Crates = {} })
 		end
 		return out
 	end
@@ -3171,6 +3200,150 @@ do
 	leave(r)
 	leave(p)
 	leave(q)
+	advance(0.5)
+end
+
+-- SCENARIO 6l : caisses d'argent (D11) : non bloquantes, consommees une seule fois, valeur croissante, garde-fou -------------
+
+do
+	local PROFILE_STORE = "WildRush_PlayerData_V2"
+	dsData[PROFILE_STORE] = dsData[PROFILE_STORE] or {}
+	for _, id in ipairs({ 7600, 7601 }) do
+		dsData[PROFILE_STORE]["Player_" .. id] = {
+			Version = 2,
+			Coins = 0,
+			Discovered = { "Buffalo" },
+			BestDistance = 0,
+			ZoneUnlocked = { "Savanna" },
+			Variants = { "Buffalo_Base" },
+		}
+	end
+	local EconomyModule = fakeRequire(WildRushFolder:FindFirstChild("Economy"))
+	local TrackModule = fakeRequire(ServerScriptService:FindFirstChild("Services"):FindFirstChild("Track"))
+	local pA = join(7600, "CrateA")
+	local pB = join(7601, "CrateB")
+	advance(1.5)
+	-- les caisses injectees suivent la position du cavalier : il les touche des qu'elles sont « armees ». Plus aucun animal,
+	-- obstacle ni caisse reel : seules les caisses du test existent.
+	local lastPos = setmetatable({}, { __mode = "k" })
+	local pending = setmetatable({}, { __mode = "k" }) -- [track] = liste de caisses injectees encore en jeu
+	local origAnimate, origLive = TrackModule.Animate, TrackModule.LiveSegments
+	TrackModule.Animate = function(self, t, px, pz, dt)
+		lastPos[self] = { px, pz }
+		return origAnimate(self, t, px, pz, dt)
+	end
+	TrackModule.LiveSegments = function(self)
+		local out = {}
+		for _, seg in ipairs(origLive(self)) do
+			local keep = {}
+			for _, spec in ipairs(seg.Animals) do
+				if spec.Starter then
+					table.insert(keep, spec)
+				end
+			end
+			table.insert(out, { Animals = keep, Obstacles = {}, Crates = {} })
+		end
+		local pos, list = lastPos[self], pending[self]
+		if pos and list then
+			for _, crate in ipairs(list) do
+				if not crate.Taken then
+					crate.X, crate.Z = pos[1], pos[2] - 2
+				end
+			end
+			table.insert(out, { Animals = {}, Obstacles = {}, Crates = list })
+		end
+		return out
+	end
+	local function trackOf(p)
+		for self_, _ in pairs(lastPos) do
+			if self_.Player == p then
+				return self_
+			end
+		end
+		return nil
+	end
+	local function inject(p, zones)
+		local track = trackOf(p)
+		local list = pending[track] or {}
+		for _, zone in ipairs(zones) do
+			table.insert(list, { X = 0, Z = 0, Y = 1.6, Zone = zone, Taken = false })
+		end
+		pending[track] = list
+		return list
+	end
+	local function hits(p)
+		return events(p, "CrateHit")
+	end
+	local function lastHudOf(p)
+		local all = events(p, "Hud")
+		return all[#all] and all[#all][3]
+	end
+	local warningsBefore = #warnings
+	fire(RunRemote, pA)
+	fire(RunRemote, pB)
+	advance(1.5)
+	local endsBefore = #events(pA, "RunEnded")
+	check("caisses : aucune caisse touchee sans caisse", #hits(pA) == 0 and #hits(pB) == 0)
+	local dist0 = lastHudOf(pA) and lastHudOf(pA).Distance or 0
+
+	-- 1. une caisse touchee : encaissee, la course continue (non bloquante), annoncee au client
+	local first = inject(pA, { "Savanna" })
+	advance(0.5)
+	local h1 = hits(pA)
+	check("caisse : touchee = un evenement CrateHit", #h1 == 1)
+	local a1 = h1[1] and h1[1][3]
+	check("caisse : montant, position et total annonces", a1 ~= nil and a1.Amount >= EconomyModule.crateValue(0, "Savanna") and a1.Total == a1.Amount and a1.Coins == a1.Amount and a1.Pos ~= nil)
+	check("caisse : valeur = Economy.crateValue a la distance de course (borne 30 a 75)", a1 ~= nil and a1.Amount >= 30 and a1.Amount <= 75)
+	check("caisse : consommee (Taken)", first[1].Taken == true)
+	check("caisse non bloquante : la course n'est pas terminee", #events(pA, "RunEnded") == endsBefore)
+	advance(1.5)
+	local hudAfter = lastHudOf(pA)
+	check("caisse non bloquante : la course continue (la distance augmente)", hudAfter ~= nil and hudAfter.Distance > dist0 and #events(pA, "RunEnded") == endsBefore)
+	check("caisse : consommee une seule fois (aucun nouvel evenement en restant dessus)", #hits(pA) == 1)
+	check("caisse : pieces creditees au profil", hudAfter ~= nil and hudAfter.Coins == a1.Amount)
+
+	-- 2. la valeur croit avec la distance de course et avec l'ile (Neige x 3,2 contre Savane, meme instant)
+	advance(6)
+	local later = inject(pA, { "Savanna", "Snow" })
+	advance(0.5)
+	local h2 = hits(pA)
+	local a2, a3 = h2[2] and h2[2][3], h2[3] and h2[3][3]
+	check("caisses : deux caisses simultanees = deux evenements", #h2 == 3 and a2 ~= nil and a3 ~= nil)
+	check("caisse : la valeur croit avec les metres de la course", a2 ~= nil and a1 ~= nil and a2.Amount > a1.Amount)
+	check("caisse : la valeur croit avec l'ile (Neige >= 3 x Savane)", a2 ~= nil and a3 ~= nil and a3.Amount >= 3 * a2.Amount)
+	check("caisse : total cumule de la course", a3 ~= nil and a3.Total == a1.Amount + a2.Amount + a3.Amount)
+
+	-- 3. garde-fou : 120 caisses d'un coup ne depassent jamais le plafond de la course (joueur B)
+	local zones = {}
+	for i = 1, 120 do
+		zones[i] = "Savanna"
+	end
+	inject(pB, zones)
+	advance(0.5)
+	local totalB, nB, maxTotal = 0, 0, 0
+	for _, e in ipairs(hits(pB)) do
+		nB += 1
+		totalB += e[3].Amount
+		maxTotal = math.max(maxTotal, e[3].Total)
+	end
+	local capSav = EconomyModule.maxCoinsPerRun("Savanna")
+	check("garde-fou : 120 caisses touchees", nB == 120)
+	check("garde-fou : le total encaisse s'arrete au plafond de course", totalB == capSav and maxTotal == capSav)
+	check("garde-fou : les caisses suivantes valent 0 piece", hits(pB)[120][3].Amount == 0)
+
+	-- 4. fin de course : ligne « Caisses » (plus de distance ni de captures)
+	advance(120)
+	local endA, endB = events(pA, "RunEnded")[#events(pA, "RunEnded")], events(pB, "RunEnded")[#events(pB, "RunEnded")]
+	local bA, bB = endA and endA[3].Breakdown, endB and endB[3].Breakdown
+	check("fin de course : Breakdown sans distance ni captures", bA ~= nil and bA.DistanceCoins == nil and bA.CaptureCoins == nil and bA.PickupCoins == nil and bA.DistanceBonus == nil)
+	check("fin de course : ligne Caisses (nombre et pieces)", bA ~= nil and bA.Crates == 3 and bA.CrateCoins == a1.Amount + a2.Amount + a3.Amount)
+	check("fin de course : total = caisses + missions + bonus d'habitat", bA ~= nil and bA.Total == bA.CrateCoins + bA.MissionCoins + bA.PerkCoins)
+	check("fin de course : CoinsRun = pieces de caisses", endA ~= nil and endA[3].CoinsRun == bA.CrateCoins)
+	check("fin de course : garde-fou dans le detail (joueur B)", bB ~= nil and bB.Crates == 120 and bB.CrateCoins == capSav)
+	check("caisses : aucune erreur serveur", #warnings == warningsBefore)
+	TrackModule.Animate, TrackModule.LiveSegments = origAnimate, origLive
+	leave(pA)
+	leave(pB)
 	advance(0.5)
 end
 

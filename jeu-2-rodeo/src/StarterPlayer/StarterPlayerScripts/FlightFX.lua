@@ -123,6 +123,62 @@ function FlightFX:Burst(pos)
 	end
 end
 
+-- Caisse d'argent touchee (D11) : des pieces jaillissent de la caisse puis retombent, et un petit compteur « +N » flotte
+-- et monte. Purement cosmetique : le serveur a deja credite les pieces, la course ne s'arrete pas. amount = 0 (entrainement
+-- libre) : pieces seulement, sans compteur.
+function FlightFX:CrateHit(pos, amount)
+	local COINS = 9
+	for i = 1, COINS do
+		local angle = (i / COINS) * math.pi * 2
+		local coin = neonPart("CrateCoin", Vector3.new(0.3, 1.4, 1.4), YELLOW)
+		coin.Shape = Enum.PartType.Cylinder
+		coin.Position = pos
+		coin.Parent = self.Folder
+		local reach = 2.5 + (i % 3)
+		local peak = pos + Vector3.new(math.cos(angle) * reach * 0.6, 5 + (i % 4), math.sin(angle) * reach * 0.6)
+		local ground = pos + Vector3.new(math.cos(angle) * reach, -0.6, math.sin(angle) * reach)
+		TweenService:Create(coin, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = peak,
+		}):Play()
+		task.delay(0.25, function()
+			TweenService:Create(coin, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = ground,
+				Transparency = 1,
+			}):Play()
+		end)
+		task.delay(0.8, function()
+			coin:Destroy()
+		end)
+	end
+	if type(amount) ~= "number" or amount <= 0 then
+		return
+	end
+	local anchor = neonPart("CrateCounter", Vector3.new(0.5, 0.5, 0.5), YELLOW)
+	anchor.Transparency = 1
+	anchor.Position = pos + Vector3.new(0, 3, 0)
+	anchor.Parent = self.Folder
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.new(0, 110, 0, 34)
+	billboard.AlwaysOnTop = true
+	billboard.Adornee = anchor
+	billboard.Parent = anchor
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.new(1, 0, 1, 0)
+	text.BackgroundTransparency = 1
+	text.TextScaled = true
+	text.Font = Enum.Font.GothamBold
+	text.TextColor3 = YELLOW
+	text.TextStrokeTransparency = 0
+	text.Text = string.format("+%d", math.floor(amount))
+	text.Parent = billboard
+	TweenService:Create(anchor, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Position = anchor.Position + Vector3.new(0, 5, 0),
+	}):Play()
+	task.delay(1, function()
+		anchor:Destroy()
+	end)
+end
+
 -- Cache des modeles de la piste du joueur : rempli une fois par GetDescendants, puis tenu a jour par
 -- DescendantAdded / DescendantRemoving (les segments recycles retirent et remettent leurs modeles).
 -- Evite de parcourir toute la piste 12 fois par seconde ; les cibles trouvees restent les memes.

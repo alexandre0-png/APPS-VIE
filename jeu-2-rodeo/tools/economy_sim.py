@@ -84,9 +84,18 @@ VAR_CARRY = 0.25
 # --------------------------------------------------------------------------------------------------------------------
 # 5. COURSE
 # --------------------------------------------------------------------------------------------------------------------
-COIN_PER_M = 0.08  # bonus de distance (x RUN_MULT), remplace 0.2 ; plafond 5 000 m
-DIST_CAP = 5000
-TRACK_COINS_PER_KM = 35  # pieces posees sur la piste (CoinChance 0.4, groupes de 3 a 5)
+# --- Gains de course AVANT la decision D11 : reference de calibrage uniquement (le total moyen des caisses d'argent
+# doit rester celui-ci, voir legacy_income). Plus aucun paiement au metre, aux captures ni de pieces au sol dans le jeu.
+LEGACY_COIN_PER_M = 0.08  # bonus de distance (x RUN_MULT) ; plafond 5 000 m
+LEGACY_DIST_CAP = 5000
+LEGACY_TRACK_COINS_PER_KM = 35  # pieces posees sur la piste (groupes de 3 a 5)
+# --- D11 : gains de course = CAISSES D'ARGENT (Economy.CONFIG, GameConfig.CrateChance) ---
+CRATE_BASE = 30  # pieces d'une caisse en Savane au depart (facteur de distance 1)
+CRATES_PER_KM = 6  # caisses posees par 1 000 m (densite nominale ; la generation vise cette valeur)
+CRATE_COLLECT = 0.6  # part des caisses posees traversees en moyenne (hypothese : meme taux pour tous les profils)
+CRATE_FACTOR_MAX = 2.5  # facteur de distance : 1 au depart, lineaire jusqu'a 2,5 a CRATE_RAMP metres, puis borne
+CRATE_RAMP = 1500
+RUN_CAP_BASE = 2000  # garde-fou serveur par course (x multiplicateur d'ile), Economy.MaxCoinsPerRunBase
 MISSION_REWARD = 40  # mission en partie (x RUN_MULT)
 REACH_PER_KM = 6  # animaux atteignables (candidats au lasso) par 1 000 m
 # CAPTURE_EVERY_M : remplace par PROFILES[...]["swap_m"] (la colere impose ~1 changement / 500 m ; les bons joueurs changent plus souvent)
@@ -94,7 +103,7 @@ CRATE_CLASSIC_PER_KM = 1.5  # caisses classiques posees sur la piste par 1 000 m
 
 PROFILES = {
     # dist : distance moyenne d'une course reussie sur la Savane ; fail : part des courses ratees (< 400 m) ;
-    # pick : part des pieces/caisses ramassees ; skill : bonus de reussite du lasso ; missions : missions en partie / course
+    # pick : part des pieces/caisses ramassees (ancien modele, reference de calibrage) ; skill : bonus de reussite du lasso ; missions : missions en partie / course
     "Debutant": {"dist": 1000, "fail": 0.30, "pick": 0.45, "skill": 0.00, "missions": 0.4, "boss": 0.35, "swap_m": 450},
     "Intermediaire": {"dist": 2000, "fail": 0.15, "pick": 0.60, "skill": 0.10, "missions": 0.8, "boss": 0.50, "swap_m": 350},
     "Avance": {"dist": 3400, "fail": 0.08, "pick": 0.75, "skill": 0.20, "missions": 1.2, "boss": 0.65, "swap_m": 280},
@@ -313,33 +322,57 @@ def expected_run(profile, island, dist=None, repeat_share=0.85):
     return _avg_breakdown([dist], profile, island, repeat_share)
 
 
-def _avg_breakdown(samples, profile, island, repeat_share):
+def crate_factor(d):
+    return 1 + (CRATE_FACTOR_MAX - 1) * min(max(d, 0.0), CRATE_RAMP) / CRATE_RAMP
+
+
+def money_crate_value(d, island):
+    """Valeur (pieces, entier) d'une caisse d'argent touchee a d metres de course dans l'ile."""
+    return math.floor(CRATE_BASE * RUN_MULT[island] * crate_factor(d) + 1e-6)
+
+
+def _crate_integral(d):
+    """Integrale de crate_factor sur [0, d] (metres equivalents)."""
+    if d <= CRATE_RAMP:
+        return d + (CRATE_FACTOR_MAX - 1) * d * d / (2 * CRATE_RAMP)
+    return CRATE_FACTOR_MAX * d - (CRATE_FACTOR_MAX - 1) * CRATE_RAMP / 2
+
+
+def crate_income(d, island, collect=CRATE_COLLECT):
+    """Pieces de caisses gagnees en moyenne sur une course de d metres (densite nominale x taux de ramassage), sous le garde-fou."""
+    raw = CRATES_PER_KM / 1000 * collect * CRATE_BASE * RUN_MULT[island] * _crate_integral(d)
+    return min(raw, RUN_CAP_BASE * RUN_MULT[island])
+
+
+def legacy_income(d, profile, island, repeat_share=0.85):
+    """Revenu moyen de course AVANT D11 (distance + pieces ramassees + captures + caisses de piste), sans les missions."""
     p = PROFILES[profile]
     m = RUN_MULT[island]
     odds = island_rarity_odds(island)
-    avg_reward = 0.0
-    # cible de capture moyenne : surtout des communs, un peu plus de rares quand on progresse
-    for name, r, _ in SPECIES[island]:
-        avg_reward += odds[name] * CAPTURE_REWARD[r]
-    acc = {"distance": 0, "ramassees": 0, "captures": 0, "missions": 0, "caisses": 0}
+    avg_reward = sum(odds[name] * CAPTURE_REWARD[r] for name, r, _ in SPECIES[island])
+    dd = min(d, LEGACY_DIST_CAP)
+    total = LEGACY_COIN_PER_M * dd * m + LEGACY_TRACK_COINS_PER_KM * d / 1000 * p["pick"] * m
+    ncap = 1 + d / p["swap_m"]
+    vo = var_odds(min(1.0, d / VAR_RAMP))
+    vm = sum(vo[t] * VAR_REWARD[t] for t in VAR_TIERS)
+    total += ncap * avg_reward * vm * m * (repeat_share * REPEAT_FACTOR + (1 - repeat_share))
+    crates = CRATE_CLASSIC_PER_KM * d / 1000 * p["pick"] * crate_coins("Classique", island)
+    crates += math.floor(d / 1500) * crate_coins("Amelioree", island)
+    crates += (1 if d >= 3000 else 0) * crate_coins("Rare", island) + (1 if d >= 6000 else 0) * crate_coins("Rare", island)
+    return total + crates
+
+
+def _avg_breakdown(samples, profile, island, repeat_share):
+    p = PROFILES[profile]
+    m = RUN_MULT[island]
+    acc = {"caisses": 0, "missions": 0, "ancien": 0}
     for d in samples:
-        dd = min(d, DIST_CAP)
-        acc["distance"] += COIN_PER_M * dd * m
-        acc["ramassees"] += TRACK_COINS_PER_KM * d / 1000 * p["pick"] * m
-        ncap = 1 + d / p["swap_m"]
-        vo = var_odds(min(1.0, d / VAR_RAMP))
-        vm = sum(vo[t] * VAR_REWARD[t] for t in VAR_TIERS)
-        per = avg_reward * vm * m * (repeat_share * REPEAT_FACTOR + (1 - repeat_share))
-        acc["captures"] += ncap * per
+        acc["caisses"] += crate_income(d, island)
         acc["missions"] += p["missions"] * MISSION_REWARD * m * (0.4 if d < 400 else 1.0)
-        crates = CRATE_CLASSIC_PER_KM * d / 1000 * p["pick"] * crate_coins("Classique", island)
-        crates += math.floor(d / 1500) * crate_coins("Amelioree", island)  # palier tous les 1 500 m
-        crates += (1 if d >= 3000 else 0) * crate_coins("Rare", island) + (1 if d >= 6000 else 0) * crate_coins(
-            "Rare", island)
-        acc["caisses"] += crates
+        acc["ancien"] += legacy_income(d, profile, island, repeat_share)
     n = len(samples)
     out = {k: v / n for k, v in acc.items()}
-    out["total"] = sum(out.values())
+    out["total"] = out["caisses"] + out["missions"]
     out["distance_m"] = sum(samples) / n
     return out
 
@@ -435,7 +468,12 @@ def simulate_run(rng, st, profile):
     pool = rng.choices(names, weights=weights, k=encounters)
     st.seen.update(pool)
     ncap = min(len(pool), 1 + int(d / p["swap_m"]))
-    coins = COIN_PER_M * min(d, DIST_CAP) * m + TRACK_COINS_PER_KM * d / 1000 * p["pick"] * m
+    # D11 : l'argent de course vient des caisses d'argent (nombre de caisses touchees ~ Poisson, valeur croissante avec la distance)
+    coins = 0.0
+    crates_hit = poisson(rng, CRATES_PER_KM / 1000 * CRATE_COLLECT * d)
+    for _ in range(crates_hit):
+        coins += money_crate_value(rng.uniform(0, d), island)
+    coins = min(coins, RUN_CAP_BASE * m)
     rides = set()
     prog = min(1.0, (d + VAR_CARRY * st.best_dist) / VAR_RAMP)
     vo = var_odds(prog)
@@ -448,17 +486,12 @@ def simulate_run(rng, st, profile):
             target = min(window, key=lambda n: RARITIES.index(rarity[n]))  # repli sur l'animal le plus facile
         tier = rng.choices(VAR_TIERS, weights=[vo[t] for t in VAR_TIERS])[0]
         vid = (target, tier, rng.randrange(VAR_COUNT[tier]))
-        known = vid in st.variants or (tier == "Normale" and target in st.capt)
-        coins += CAPTURE_REWARD[rarity[target]] * VAR_REWARD[tier] * m * (REPEAT_FACTOR if known else 1)
-        st.capt.add(target)
+        st.capt.add(target)  # les captures ne rapportent aucune piece (D11)
         if tier != "Normale":
             st.variants.add(vid)
         rides.add(target)
     missions = poisson(rng, p["missions"] * (0.4 if d < 400 else 1.0))
     coins += missions * MISSION_REWARD * m
-    coins += poisson(rng, CRATE_CLASSIC_PER_KM * d / 1000 * p["pick"]) * crate_coins("Classique", island)
-    coins += math.floor(d / 1500) * crate_coins("Amelioree", island)
-    coins += ((d >= 3000) + (d >= 6000)) * crate_coins("Rare", island)
     st.expl += 1
     st.coins += coins
     st.best_dist = max(st.best_dist, d)
@@ -556,17 +589,33 @@ def section_runs():
         rows.append(row)
     print(table(["Ile", "Debutant", "Intermediaire", "Avance"], rows))
     print()
-    print("### Decomposition (joueur du chemin principal sur chaque ile)\n")
+    print("### Decomposition (joueur du chemin principal sur chaque ile) : caisses d'argent contre revenu d'avant D11\n")
     rows = []
     for island in ISLANDS:
         e = expected_run(MAIN_PATH[island], island)
-        rows.append([island, MAIN_PATH[island], fmt(e["distance_m"]), fmt(e["distance"]), fmt(e["ramassees"]),
-                     fmt(e["captures"]), fmt(e["missions"]), fmt(e["caisses"]), fmt(e["total"]),
-                     f"{100 * e['caisses'] / e['total']:.0f} %"])
-    print(table(["Ile", "Profil", "Distance moy. (m)", "Bonus distance", "Pieces ramassees", "Captures",
-                 "Missions en partie", "Caisses", "Total", "Part caisses"], rows))
+        rows.append([island, MAIN_PATH[island], fmt(e["distance_m"]), fmt(e["ancien"]), fmt(e["caisses"]),
+                     f"{100 * (e['caisses'] / e['ancien'] - 1):+.1f} %".replace(".", ","), fmt(e["missions"]),
+                     fmt(e["total"])])
+    print(table(["Ile", "Profil", "Distance moy. (m)", "Revenu d'avant D11 (hors missions)", "Caisses d'argent",
+                 "Ecart", "Missions en partie", "Total"], rows))
     print()
-    print("### Course courte / moyenne / longue (intermediaire, 85 % de captures deja connues)\n")
+    print("### Ecart caisses / ancien revenu, tous les profils\n")
+    rows = []
+    for island in ISLANDS:
+        row = [island]
+        for prof in PROFILES:
+            e = expected_run(prof, island)
+            row.append(f"{fmt(e['caisses'])} contre {fmt(e['ancien'])} ({100 * (e['caisses'] / e['ancien'] - 1):+.0f} %)")
+        rows.append(row)
+    print(table(["Ile", "Debutant", "Intermediaire", "Avance"], rows))
+    print()
+    print("### Valeur d'une caisse selon la distance de course (pieces, par ile)\n")
+    rows = []
+    for d in (0, 500, 1000, 1500, 3000):
+        rows.append([f"{d} m"] + [fmt(money_crate_value(d, island)) for island in ISLANDS])
+    print(table(["Distance de course"] + ISLANDS, rows))
+    print()
+    print("### Course courte / moyenne / longue (intermediaire)\n")
     rows = []
     for island in ISLANDS:
         row = [island]
@@ -916,7 +965,7 @@ def section_global():
                      fmt(sum(level_reward(island, li) for li in range(5))), fmt(run["total"]), fmt(run["caisses"]),
                      fmt(rate), fmt(offline_gain(rate, 99)), fmt(caps), f"{rarest[0]} ({rarest[1]})",
                      fmt(3 * DAILY_REWARD * RUN_MULT[island]), fmt(5 * WEEKLY_REWARD * RUN_MULT[island])])
-    print(table(["Ile", "Especes", "Explorations", "Heures", "Recompenses niveaux", "Course moy.", "dont caisses",
+    print(table(["Ile", "Especes", "Explorations", "Heures", "Recompenses niveaux", "Course moy.", "dont caisses d'argent",
                  "Zoo /h", "Hors ligne max", "Habitats de l'ile au plafond", "Plus rare", "Quotidiennes /j",
                  "Hebdo /sem"], rows))
     print()

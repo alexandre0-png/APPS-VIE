@@ -217,8 +217,8 @@ do
 		"elephant ne detruit pas barriere non destructible",
 		Rules.resolveObstacle(fence, animals.Elephant) == "crash"
 	)
-	check("piece ramassee a portee", Rules.coinCollected(0, -10, { X = 1, Z = -11 }, cfg))
-	check("piece ignoree loin", not Rules.coinCollected(0, -10, { X = 10, Z = -10 }, cfg))
+	check("caisse touchee a portee", Rules.crateTouched(0, -10, { X = 1, Z = -11 }, cfg))
+	check("caisse ignoree loin", not Rules.crateTouched(0, -10, { X = 10, Z = -10 }, cfg))
 	check("fin: choc", Rules.endReason(true, false) == "Obstacle")
 	check("fin: colere", Rules.endReason(false, true) == "AnimalAngry")
 	check("fin: aucune", Rules.endReason(false, false) == nil)
@@ -266,7 +266,7 @@ do
 	local c1, c2 = build(42, 60), build(42, 60) -- 60 segments : couvre les 5 zones de course (ZoneSegments = 10)
 	local same = true
 	for i = 1, 30 do
-		if #c1[i].Obstacles ~= #c2[i].Obstacles or #c1[i].Coins ~= #c2[i].Coins or #c1[i].Animals ~= #c2[i].Animals then
+		if #c1[i].Obstacles ~= #c2[i].Obstacles or #c1[i].Crates ~= #c2[i].Crates or #c1[i].Animals ~= #c2[i].Animals then
 			same = false
 		end
 	end

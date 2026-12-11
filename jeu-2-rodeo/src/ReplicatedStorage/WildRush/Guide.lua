@@ -63,7 +63,7 @@ Guide.STEPS = {
 		Place = "Hub",
 		Title = "Les pièces",
 		Text = "Les visiteurs paient en pièces. Touche ENCAISSER pour les récolter.",
-		Done = "Les pièces viennent des visiteurs, des courses et des missions. Elles servent à améliorer le zoo.",
+		Done = "Les pièces viennent des visiteurs, des caisses d'argent des courses et des missions. Elles servent à améliorer le zoo.",
 		Skip = "free",
 	},
 	{
@@ -88,7 +88,7 @@ Guide.STEPS = {
 			"Ta monture avance seule. Glisse le doigt à gauche ou à droite pour te décaler.",
 			"Ta monture avance seule. Pousse le stick à gauche ou à droite."
 		),
-		Done = "Bien dirigé !",
+		Done = "Bien dirigé ! Traverse les caisses d'argent : elles font tomber des pièces sans t'arrêter.",
 		Accept = function(_, info)
 			return type(info.Offset) == "number" and info.Offset >= TutorialCourse.STEER_MIN
 		end,
@@ -144,9 +144,9 @@ Guide.STEPS = {
 		Place = "Run",
 		Title = "Première course",
 		Text = pcText(
-			"Continue jusqu'à l'arrivée (300 m) : saute, esquive, ramasse des pièces.",
-			"Continue jusqu'à l'arrivée (300 m) : saute, esquive, ramasse des pièces.",
-			"Continue jusqu'à l'arrivée (300 m) : saute, esquive, ramasse des pièces."
+			"Continue jusqu'à l'arrivée (300 m) : saute, esquive, traverse les caisses d'argent.",
+			"Continue jusqu'à l'arrivée (300 m) : saute, esquive, traverse les caisses d'argent.",
+			"Continue jusqu'à l'arrivée (300 m) : saute, esquive, traverse les caisses d'argent."
 		),
 		Done = "Course terminée !",
 		Accept = function(_, info)
