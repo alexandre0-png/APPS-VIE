@@ -142,7 +142,14 @@ ZooActionRemote.OnServerEvent:Connect(function(player, request)
 		if request.action == "upgrade" then
 			Progress.event(player, { type = "habitat_upgrade" })
 		end
-		if request.action == "upgrade" or request.action == "autoPlace" or request.action == "place" or request.action == "move" or request.action == "remove" or request.action == "rotate" then
+		if
+			request.action == "upgrade"
+			or request.action == "autoPlace"
+			or request.action == "place"
+			or request.action == "move"
+			or request.action == "remove"
+			or request.action == "rotate"
+		then
 			markHubDirty(player)
 		end
 		Progress.push(player)
@@ -1199,7 +1206,10 @@ local function endRun(run, reason, declined)
 			PickupCoins = run.PickupCoins or 0,
 			CaptureCoins = run.CaptureCoins or 0,
 			PerkCoins = run.Ledger.Granted,
-			Total = (run.Tutorial and 0 or bonus) + (run.PickupCoins or 0) + (run.CaptureCoins or 0) + run.Ledger.Granted,
+			Total = (run.Tutorial and 0 or bonus)
+				+ (run.PickupCoins or 0)
+				+ (run.CaptureCoins or 0)
+				+ run.Ledger.Granted,
 		},
 		Captures = run.Captures,
 		Best = data and data.BestDistance or distance,
@@ -1565,11 +1575,7 @@ local function stepSeen(run, dt)
 	run.SeenRun = run.SeenRun or {}
 	for _, seg in ipairs(run.Track:LiveSegments()) do
 		for _, spec in ipairs(seg.Animals) do
-			if
-				not spec.Taken
-				and not run.SeenRun[spec.Name]
-				and IslandProgress.inSeenRange(run.X, run.Z, spec)
-			then
+			if not spec.Taken and not run.SeenRun[spec.Name] and IslandProgress.inSeenRange(run.X, run.Z, spec) then
 				run.SeenRun[spec.Name] = true
 				Progress.markSeen(run.Player, spec.Name)
 			end
