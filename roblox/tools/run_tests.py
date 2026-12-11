@@ -68,13 +68,18 @@ return function(src)
 	return exit_code
 end
 '''
-import signal
+import signal, time
+# Garde-fou global contre un test BLOQUÉ (pas un chronomètre de performance) : 600 s. La suite complète prend environ 390 s de calcul sur une machine
+# calme (2026-12-11 : ~5 700 assertions, simulations d'économie de 300 h sur 5 graines, 100 000 combats, dizaines de runtimes factices), ce qui laissait
+# moins de 10 % de marge sous l'ancien 420 s : une machine chargée déclenchait un faux « bloqué ». Les vrais blocages restent attrapés plus tôt par les
+# garde-fous du runtime factice (45 s de temps réel et 300 000 reprises de coroutines par runtime, garde d'instructions des boucles sans wait).
+_t0 = time.time()
 def _timeout(signum, frame):
-    print("TIMEOUT global (420 s) : un test est bloqué (voir la dernière ligne « ▶ » ci-dessus)")
+    print("TIMEOUT global (600 s) : un test est bloqué (voir la dernière ligne « ▶ » ci-dessus)")
     sys.stdout.flush()
     os._exit(3)
 signal.signal(signal.SIGALRM, _timeout)
-signal.alarm(420)
+signal.alarm(600)
 runner = lua.execute(prelude)
 try:
     code = runner(read_file("roblox/tests/run.luau"))
@@ -82,5 +87,6 @@ except Exception as e:  # erreur d'exécution Lua (ex. index sur nil dans un tes
     print("ERREUR D'EXÉCUTION dans les tests :", str(e).split("\n")[0][:300])
     print("code de sortie : 1")
     sys.exit(1)
+print(f"durée totale : {time.time() - _t0:.0f} s")
 print("code de sortie :", code)
 sys.exit(int(code or 0))

@@ -31,7 +31,7 @@ local MapGeoMod = luau.load(fs.readFile("roblox/src/ReplicatedStorage/MapGeo.lua
 local SpawnPresets = luau.load(fs.readFile("roblox/src/ReplicatedStorage/Spawn.lua"), { debugName = "Spawn" })().PRESETS
 
 local passed, failed = 0, 0
--- Garde-fous : nom de la suite en cours affiché, délai global de 240 s (sous Lune, `task.delay` réel : plus jamais de blocage silencieux),
+-- Garde-fous : nom de la suite en cours affiché, délai global de 600 s (suite complète ≈ 390 s de calcul, voir tools/run_tests.py) (sous Lune, `task.delay` réel : plus jamais de blocage silencieux),
 -- sortie explicite en fin de run (aucune tâche de fond ne peut retenir le processus).
 local currentSuite = "initialisation"
 local suiteStart = os.clock()
@@ -45,8 +45,8 @@ local function suite(name)
 	print("  ▶ " .. name)
 end
 if task and task.delay then
-	task.delay(420, function()
-		print("TIMEOUT global (420 s) : le test est bloqué dans la suite « " .. currentSuite .. " »")
+	task.delay(600, function()
+		print("TIMEOUT global (600 s) : le test est bloqué dans la suite « " .. currentSuite .. " »")
 		process.exit(2)
 	end)
 end
@@ -8586,10 +8586,24 @@ do
 				-- voleur déjà à l'abri (place du marché) quand l'alarme sonne : aucune charge, l'œuf reste dans le sac
 				standAt(z, 0, 40)
 				RT.step(122) -- mission vol/gardiens : délai par joueur chez Zed (120 s) écoulé
+				RT.step(8) -- invulnérabilité et délais passés
 				local nestPr2
+				-- nid le plus éloigné des ours de Zed : depuis que l'ours vient au contact (approche finale), un voleur téléporté au nid où un ours
+				-- se tient encore est mordu (étourdi : vol refusé) ; ce cas-ci teste l'abri AVANT la charge, pas une morsure au nid
+				local function guardGap(o)
+					local np = rawget(o.Parent, "__props").CFrame.Position
+					local best = math.huge
+					for _, m in ipairs(RT.all) do
+						if m.ClassName == "Model" and m:GetAttribute("Territory") == "zed" and inWorkspace(m) and rawget(m, "__pivot") then
+							local gp = rawget(m, "__pivot").Position
+							best = math.min(best, math.sqrt((gp.X - np.X) ^ 2 + (gp.Z - np.Z) ^ 2))
+						end
+					end
+					return best
+				end
 				for _ = 1, 40 do
 					for _, o in ipairs(liveNests()) do
-						if not nestPr2 and o:GetAttribute("Terr") == "zed" and inWorkspace(o) and tostring(rawget(o, "__props").ObjectText):find("Œuf", 1, true) then
+						if o:GetAttribute("Terr") == "zed" and inWorkspace(o) and tostring(rawget(o, "__props").ObjectText):find("Œuf", 1, true) and (not nestPr2 or guardGap(o) > guardGap(nestPr2)) then
 							nestPr2 = o
 						end
 					end
@@ -8600,14 +8614,20 @@ do
 				end
 				if nestPr2 then
 					local p2 = rawget(nestPr2.Parent, "__props").CFrame.Position
-					RT.step(8) -- invulnérabilité et délais passés
 					standAt(z, p2.X, p2.Z)
 					RT.step(0.3)
 					local sm2 = #RT.fired
 					trigger(z, nestPr2)
 					standAt(z, 0, 40)
 					RT.step(3)
-					checkv("Alarme du nid (e2e) : voleur à l'abri avant la charge : l'œuf reste dans le sac, aucune reprise", carryOf(z) == 1 and not notified(z, "a repris l'œuf", sm2))
+					local seen2 = ""
+					for i = sm2, #RT.fired do
+						local f = RT.fired[i]
+						if f[1] == "Notify" and f[2] == z and type(f[3]) == "string" and f[3] ~= "" then
+							seen2 = seen2 .. " | " .. f[3]
+						end
+					end
+					checkv("Alarme du nid (e2e) : voleur à l'abri avant la charge : l'œuf reste dans le sac (" .. tostring(carryOf(z)) .. "), aucune reprise ; messages :" .. seen2, carryOf(z) == 1 and not notified(z, "a repris l'œuf", sm2))
 				end
 			else
 				checkv("Alarme du nid (e2e) : un œuf est disponible chez Zed", false)

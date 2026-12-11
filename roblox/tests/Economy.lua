@@ -104,12 +104,23 @@ function Economy.run(Config, Rules, minutes, opts)
 			end
 		end
 	end
+	-- revenu d'un pet mémorisé par table d'emplacement (une table neuve à chaque éclosion ; seule la forme `f` change sur place, à l'évolution) :
+	-- même valeur que Config.petIncome, calculée une fois au lieu de 20 fois par arrivée du tapis
+	local incV, incF = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+	local function slotIncome(sl)
+		local v = incV[sl]
+		if v == nil or incF[sl] ~= (sl.f or 0) then
+			v = Config.petIncome(sl.p, sl.s, sl.m, sl.f)
+			incV[sl], incF[sl] = v, sl.f or 0
+		end
+		return v
+	end
 	local function weakest()
 		local wi, wv
 		for i = 1, cap() do
 			local sl = slots[i]
 			if sl and sl.k == "p" then
-				local v = Config.petIncome(sl.p, sl.s, sl.m, sl.f) -- idée 2 : forme 2 (f absent sans opts.evolve : identique)
+				local v = slotIncome(sl) -- idée 2 : forme 2 (f absent sans opts.evolve : identique)
 				if not wv or v < wv then
 					wi, wv = i, v
 				end
