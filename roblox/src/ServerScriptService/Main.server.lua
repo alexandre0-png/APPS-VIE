@@ -1770,7 +1770,6 @@ local function hitPlayer(s, g)
 		return true
 	end
 	local hp, hit, inv = Guard.applyDamage(s.hp, r.damage, s.iframes, GC)
-	Builder.dbg = Builder.dbg or {}; table.insert(Builder.dbg, string.format("hitPlayer terr=%s hit=%s hp=%s iframes=%s AW=%s st=%s charge=%s", tostring(g.terr), tostring(hit), tostring(s.hp), tostring(s.iframes), tostring(Lot7.alarmWin and Lot7.alarmWin[g.terr] ~= nil), tostring(g.st.state), tostring(g.charge ~= nil)))
 	if not hit then
 		return false
 	end
@@ -2213,7 +2212,6 @@ local function guardsStep(dt)
 					g.pos += look * math.min(dv.Magnitude, (state == "chase" and fast or r.guardSpeed) * dt)
 				end
 				local flat = troot and Vector3.new(troot.Position.X - g.pos.X, 0, troot.Position.Z - g.pos.Z) or nil
-				if Lot7.alarmWin and Lot7.alarmWin[g.terr] and Lot7.alarmWin[g.terr].untilT > os.clock() then g.dbgT = (g.dbgT or 0) - dt; if g.dbgT <= 0 then g.dbgT = 0.5; Builder.dbg = Builder.dbg or {}; table.insert(Builder.dbg, string.format("g%s st=%s flat=%s cd=%.2f atk=%s safe=%s stun=%s tgt=%s", tostring(g.index or g.rival), state, tostring(flat and flat.Magnitude), g.cd, tostring(GC.attackRange), tostring(ts and safeSpot(ts, troot, g)), tostring(ts and ts.stun), tostring(g.target ~= nil))) end end
 				if state == "chase" and ts and flat and flat.Magnitude < GC.attackRange and g.cd <= 0 and not safeSpot(ts, troot, g) then -- jamais de coup dans la zone sûre (A.5, comme la simulation)
 					if hitPlayer(ts, g) then
 						g.cd = GC.attackCd
@@ -2233,7 +2231,12 @@ local function guardsStep(dt)
 		end
 		-- le gardien reste dans le disque de SON territoire (Config.TERR), avec une courte laisse en poursuite ou en interception (Config.INTERCEPT.leash)
 		do
-			local nx, nz = Guard.clampToDisc(g.pos.X, g.pos.Z, g.tx, g.tz, AI.leashRadius(g.clampR, state, AI.pick(IC.leash, g.rival, 0)))
+			local leash = AI.pick(IC.leash, g.rival, 0)
+			local AWg = Lot7.alarmWin and Lot7.alarmWin[g.terr]
+			if (g.charge ~= nil or (AWg ~= nil and AWg.player == g.target and os.clock() < AWg.untilT)) and state == "chase" then
+				leash = math.max(leash, IC.chargeLeash or 16) -- alarme du nid : le gardien réveillé peut sortir de son disque pour rattraper le voleur qui reste au nid
+			end
+			local nx, nz = Guard.clampToDisc(g.pos.X, g.pos.Z, g.tx, g.tz, AI.leashRadius(g.clampR, state, leash))
 			g.pos = Vector3.new(nx, g.pos.Y, nz)
 		end
 		-- blocage : devrait bouger mais n'avance pas depuis plus de 4 s -> retour doux à son poste, état remis à zéro
