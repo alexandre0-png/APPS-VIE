@@ -36,11 +36,26 @@ end
 -- (SaveMerge.baseOf, prise apres conversion) et le stocke relu (Profile.migrate) portent la meme conversion : pas de recomptage.
 local SPENDABLE = { "Coins", "Revives", "ZooNameCredits" }
 local CAPS = { Coins = 1e12, Revives = 1000, ZooNameCredits = 1000 } -- memes plafonds que Profile.sanitize
+-- Caisses de niveau (lot 6) : meme principe par DELTA, cle par cle ({ ["Palier@Ile"] = nombre }), car une ouverture les
+-- decremente : le maximum ressusciterait une caisse ouverte.
+local function copyCounts(src)
+	local out = {}
+	if type(src) == "table" then
+		for k, v in pairs(src) do
+			if type(k) == "string" and type(v) == "number" and v > 0 then
+				out[k] = math.floor(v)
+			end
+		end
+	end
+	return out
+end
+
 function SaveMerge.baseOf(data)
 	local base = {}
 	for _, f in ipairs(SPENDABLE) do
 		base[f] = math.max(0, math.floor(tonumber(data[f]) or 0))
 	end
+	base.LevelCrates = copyCounts(data.LevelCrates)
 	return base
 end
 
@@ -51,6 +66,22 @@ function SaveMerge.rebase(data, snapshot, merged)
 		local sinceSnapshot = (tonumber(data[f]) or 0) - (tonumber(snapshot[f]) or 0)
 		data[f] = math.max(0, (merged[f] or 0) + sinceSnapshot)
 	end
+	local live, snap, stored =
+		copyCounts(data.LevelCrates), copyCounts(snapshot.LevelCrates), copyCounts(merged.LevelCrates)
+	local keys = {}
+	for _, source in ipairs({ live, snap, stored }) do
+		for k in pairs(source) do
+			keys[k] = true
+		end
+	end
+	local rebased = {}
+	for k in pairs(keys) do
+		local n = math.max(0, (stored[k] or 0) + (live[k] or 0) - (snap[k] or 0))
+		if n > 0 then
+			rebased[k] = math.min(n, 100000)
+		end
+	end
+	data.LevelCrates = rebased
 	data._Base = SaveMerge.baseOf(merged)
 end
 
@@ -118,10 +149,24 @@ local function mergeLevelClaimed(Profile, mine, stored)
 	return Profile.cleanLevelClaimed(out)
 end
 
--- Caisses de niveau en attente : maximum par palier (comme les compteurs). Un futur module d'ouverture devra passer par un
--- delta (SPENDABLE) : tant qu'aucun code ne les ouvre, le maximum est exact.
-local function mergeLevelCrates(Profile, mine, stored)
+-- Caisses de niveau en attente. Avec une base (session chargee par DataService) : DELTA par cle, comme SPENDABLE
+-- (stocke + gagne - ouvert depuis le chargement), pour qu'une caisse ouverte ne revienne pas. Sans base (profil non charge
+-- par DataService) : maximum par cle, exact tant qu'aucune ouverture n'a eu lieu.
+local function mergeLevelCrates(Profile, mine, stored, base)
 	local out = {}
+	if type(base) == "table" then
+		local m, s, b = copyCounts(mine), copyCounts(stored), copyCounts(base)
+		local keys = {}
+		for _, source in ipairs({ m, s, b }) do
+			for k in pairs(source) do
+				keys[k] = true
+			end
+		end
+		for k in pairs(keys) do
+			out[k] = math.max(0, (s[k] or 0) + (m[k] or 0) - (b[k] or 0))
+		end
+		return Profile.cleanLevelCrates(out)
+	end
 	for _, source in ipairs({ type(mine) == "table" and mine or {}, type(stored) == "table" and stored or {} }) do
 		for tier, n in pairs(source) do
 			if type(n) == "number" then
@@ -276,7 +321,8 @@ function SaveMerge.merge(Profile, mine, stored)
 	snapshot.Seen = union(Profile, snapshot.Seen or {}, current.Seen or {})
 	snapshot.IslandStats = mergeIslandStats(Profile, snapshot.IslandStats or {}, current.IslandStats or {})
 	snapshot.LevelClaimed = mergeLevelClaimed(Profile, snapshot.LevelClaimed, current.LevelClaimed)
-	snapshot.LevelCrates = mergeLevelCrates(Profile, snapshot.LevelCrates, current.LevelCrates)
+	snapshot.LevelCrates =
+		mergeLevelCrates(Profile, snapshot.LevelCrates, current.LevelCrates, base and base.LevelCrates)
 	snapshot.RunMax = snapshot.RunMax or {}
 	for _, field in ipairs({ "DistinctAnimals", "Distance", "Swaps", "Survival", "CleanRuns" }) do
 		local a = (snapshot.RunMax and snapshot.RunMax[field]) or 0

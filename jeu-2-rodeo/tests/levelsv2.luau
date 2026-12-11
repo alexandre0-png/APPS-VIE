@@ -183,7 +183,7 @@ do
 	local r = LevelRewards.claim(data, "Jungle", 2)
 	check(
 		"claim : verse une fois",
-		r ~= nil and r.Coins == 350 and data.Coins == 360 and data.LevelCrates.Amelioree == 1
+		r ~= nil and r.Coins == 350 and data.Coins == 360 and data.LevelCrates["Amelioree@Jungle"] == 1
 	)
 	check(
 		"claim : drapeau LevelClaimed[ile][niveau]",
@@ -193,7 +193,7 @@ do
 	)
 	check(
 		"claim : deuxieme appel = rien",
-		LevelRewards.claim(data, "Jungle", 2) == nil and data.Coins == 360 and data.LevelCrates.Amelioree == 1
+		LevelRewards.claim(data, "Jungle", 2) == nil and data.Coins == 360 and data.LevelCrates["Amelioree@Jungle"] == 1
 	)
 	for _ = 1, 20 do
 		LevelRewards.claim(data, "Jungle", 2)
@@ -248,7 +248,7 @@ do
 	g = LevelRewards.process(data, ctx())
 	check(
 		"process : niveau 2 verse (250 + caisse Amelioree)",
-		#g == 1 and g[1].Level == 2 and data.Coins == 400 and data.LevelCrates.Amelioree == 1
+		#g == 1 and g[1].Level == 2 and data.Coins == 400 and data.LevelCrates["Amelioree@Savanna"] == 1
 	)
 	-- niveaux enchaines : tout est valide d'un coup, dans l'ordre, une fois chacun
 	st.Explorations, st.SpeciesCaptured, st.SpeciesDiscovered = 20, 8, 10
@@ -263,7 +263,11 @@ do
 	g = LevelRewards.process(data, ctx())
 	check(
 		"process : boss vaincu = niveau 5 (1500 + caisse Legendaire), puis Jungle non commencee",
-		#g == 1 and g[1].Level == 5 and g[1].Final and data.Coins == 2900 and data.LevelCrates.Legendaire == 1
+		#g == 1
+			and g[1].Level == 5
+			and g[1].Final
+			and data.Coins == 2900
+			and data.LevelCrates["Legendaire@Savanna"] == 1
 	)
 	check("process : plus rien ensuite", #LevelRewards.process(data, ctx()) == 0 and data.Coins == 2900)
 	-- un niveau ne se paie pas si un precedent n'est pas valide (ordre)
@@ -456,7 +460,7 @@ do
 			and hostile.LevelClaimed.Savanna["x"] == nil
 			and hostile.LevelClaimed.Savanna["3"] == nil
 			and hostile.LevelClaimed.Bad == nil
-			and hostile.LevelCrates.Rare == 0
+			and hostile.LevelCrates.Rare == nil
 	)
 	local stored = Profile.sanitize({
 		LevelClaimed = { Savanna = { ["1"] = true, ["3"] = true }, Polar = { ["1"] = true } },

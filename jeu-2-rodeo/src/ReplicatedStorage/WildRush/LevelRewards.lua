@@ -4,21 +4,24 @@
 --   Caisse : aucune (niveau 1), Amelioree (2), Rare (3 et 4), Legendaire (5). Le niveau 5 s'accompagne du trophee et de la
 --   monture exclusive du boss final (versés par LionBoss.applyVictory, une fois).
 --   Aucun niveau ne coute de pieces ; aucune recompense n'est achetable ni aleatoire : montant et palier de caisse sont FIXES
---   (le contenu tire au sort dans une caisse reste a la charge du module de caisses, jamais paye en Robux).
+--   (la caisse s'ouvre via LevelCrates : contenu fixe en pieces, aucun tirage, jamais vendu).
 -- Etat serveur : data.LevelClaimed[ile][tostring(niveau)] = true (profil, SERVER_ONLY, fusion par union dans SaveMerge).
 -- Le drapeau est ecrit AVANT le credit dans la meme etape synchrone : une recompense ne peut etre versee qu'une fois.
 local Economy
 local Islands
+local LevelCrates
 local Objectives
 local Profile
 if script and script.Parent then
 	Economy = require(script.Parent:WaitForChild("Economy"))
 	Islands = require(script.Parent:WaitForChild("Islands"))
+	LevelCrates = require(script.Parent:WaitForChild("LevelCrates"))
 	Objectives = require(script.Parent:WaitForChild("Objectives"))
 	Profile = require(script.Parent:WaitForChild("Profile"))
 else
 	Economy = require("./Economy")
 	Islands = require("./Islands")
+	LevelCrates = require("./LevelCrates")
 	Objectives = require("./Objectives")
 	Profile = require("./Profile")
 end
@@ -83,7 +86,7 @@ local function setFlag(data: any, island: string, level: number): boolean
 end
 
 -- Verse la recompense d'UN niveau au profil, une seule fois. Retourne la recompense, ou nil si le niveau est invalide ou
--- deja reclame (aucun effet dans ce cas). Pieces plafonnees (Profile.MAX_COINS) ; caisse ajoutee a data.LevelCrates.
+-- deja reclame (aucun effet dans ce cas). Pieces plafonnees (Profile.MAX_COINS) ; caisse ajoutee a data.LevelCrates["Palier@Ile"].
 function LevelRewards.claim(data: any, island: any, level: any): any
 	if type(data) ~= "table" then
 		return nil
@@ -97,12 +100,38 @@ function LevelRewards.claim(data: any, island: any, level: any): any
 	end
 	data.Coins = math.min((data.Coins or 0) + reward.Coins, Profile.MAX_COINS)
 	if reward.Crate then
-		if type(data.LevelCrates) ~= "table" then
-			data.LevelCrates = {}
-		end
-		data.LevelCrates[reward.Crate] = math.min((data.LevelCrates[reward.Crate] or 0) + 1, 100000)
+		LevelCrates.add(data, reward.Crate, island) -- compteur "Palier@Ile" ; ouverture : LevelCrates.open (lot 6)
 	end
 	return reward
+end
+
+-- Liste PERSISTANTE des niveaux valides et de leur recompense (ecran « Recompenses », lecture seule, calculee a partir des
+-- drapeaux LevelClaimed : ne depend d'aucun message). { Island, IslandName, Level, Coins, Crate (palier ou nil) } dans l'ordre
+-- des iles puis des niveaux. Limite connue : un niveau marque par la migration (sans versement) y figure aussi, le drapeau
+-- ne distinguant pas les deux cas ; l'ecran l'intitule « Niveaux validés ».
+function LevelRewards.history(data: any): { any }
+	local out = {}
+	local claimed = type(data) == "table" and data.LevelClaimed or nil
+	if type(claimed) ~= "table" then
+		return out
+	end
+	for _, island in ipairs(Islands.Order) do
+		for level = 1, LevelRewards.LEVELS_PER_ISLAND do
+			if LevelRewards.isClaimed(data, island, level) then
+				local r = LevelRewards.reward(island, level)
+				if r then
+					table.insert(out, {
+						Island = island,
+						IslandName = Islands.name(island),
+						Level = level,
+						Coins = r.Coins,
+						Crate = r.Crate,
+					})
+				end
+			end
+		end
+	end
+	return out
 end
 
 -- Marque un niveau comme valide SANS rien verser (migration, ile terminee).

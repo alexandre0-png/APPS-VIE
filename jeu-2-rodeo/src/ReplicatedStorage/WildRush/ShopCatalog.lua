@@ -237,10 +237,15 @@ ShopCatalog.Products = {
 		Kind = "DeveloperProduct",
 		Name = "Pack Premier Rodéo",
 		PriceHint = 349,
-		-- D6 : 10 000 pieces (etait 100 000) + 7 jours de Mule. La « decoration exclusive » prevue n'existe pas encore : elle
-		-- n'est ni promise ni livree (a ajouter avec une vraie decoration du zoo, lot decor).
-		Grant = { MuleDays = 7, Coins = 10000 },
-		Perks = { "10 000 pièces", "7 jours de Mule de mission", "achat unique, 7 premiers jours du compte" },
+		-- D6 : 10 000 pieces (etait 100 000) + 7 jours de Mule + decor exclusif du zoo (cosmetique pur, ZooData.BonusDecor :
+		-- livre une seule fois par le zoo, au recu et, au besoin, a la connexion suivante).
+		Grant = { MuleDays = 7, Coins = 10000, BonusDecor = "FirstRodeoPack" },
+		Perks = {
+			"10 000 pièces",
+			"7 jours de Mule de mission",
+			"décoration exclusive du zoo : Totem du premier rodéo (cosmétique)",
+			"achat unique, 7 premiers jours du compte",
+		},
 		OncePerPlayer = true,
 		NewPlayerDays = 7,
 		Id = 3741273029,

@@ -23,6 +23,7 @@ local LionBoss = require(WildRush:WaitForChild("LionBoss"))
 local Dex = require(WildRush:WaitForChild("Dex"))
 local IslandProgress = require(WildRush:WaitForChild("IslandProgress"))
 local LevelRewards = require(WildRush:WaitForChild("LevelRewards"))
+local LevelCrates = require(WildRush:WaitForChild("LevelCrates"))
 local Islands = require(WildRush:WaitForChild("Islands"))
 local Access = require(WildRush:WaitForChild("Access"))
 local RunMissions = require(WildRush:WaitForChild("RunMissions"))
@@ -237,6 +238,8 @@ function Progress.view(player)
 		IslandStats = Progress.islandSummary(data),
 		Trophies = data.Trophies or {},
 		ExclusiveAnimals = data.ExclusiveAnimals or {},
+		Crates = LevelCrates.view(data), -- caisses de niveau a ouvrir (lot 6)
+		LevelHistory = LevelRewards.history(data), -- niveaux valides et recompenses (liste persistante)
 	}
 end
 
@@ -483,6 +486,34 @@ function Progress.claim(player, id)
 	Progress.push(player)
 end
 
+-- Ouverture d'une caisse de niveau (lot 6). Le client n'envoie que la cle (« Palier@Ile ») ; le contenu est fixe cote
+-- serveur (LevelCrates : pieces seulement). Le compteur est decremente avant le credit, puis la sauvegarde est lancee.
+-- Retourne { Ok, Key, Tier, Island, Coins } ou { Ok = false, Reason }.
+function Progress.openCrate(player, key)
+	local st, data = states[player], DataService.data(player)
+	if not st or not data then
+		return { Ok = false, Reason = "profil_absent" }
+	end
+	local opened, reason = LevelCrates.open(data, key)
+	if opened == nil then
+		return { Ok = false, Reason = reason }
+	end
+	DataService.markDirty(player)
+	task.spawn(DataService.save, player)
+	notify(
+		player,
+		"Message",
+		string.format(
+			"CAISSE %s (%s) : +%d pièces",
+			LevelCrates.Names[opened.Tier],
+			Islands.name(opened.Island),
+			opened.Coins
+		)
+	)
+	Progress.push(player)
+	return { Ok = true, Key = opened.Key, Tier = opened.Tier, Island = opened.Island, Coins = opened.Coins }
+end
+
 -- Equipement d'un skin POSSEDE (droit ecrit par ProcessReceipt). Le client n'envoie que (espece, identifiant) ;
 -- skinId = nil retire le skin. Renvoie (ok, raison).
 local lastEquip = setmetatable({}, { __mode = "k" })
@@ -659,15 +690,12 @@ function Progress.checkLevels(player)
 		DataService.markDirty(player)
 		task.spawn(DataService.save, player)
 		for _, r in ipairs(granted) do
+			-- une caisse gagnee s'ouvre sur la carte (lot 6) : elle est annoncee, avec son contenu fixe
+			local crate = r.Crate and (" + caisse " .. LevelCrates.Names[r.Crate] .. " (à ouvrir sur la carte)") or ""
 			notify(
 				player,
 				"Message",
-				string.format(
-					"NIVEAU %d VALIDÉ (%s) : +%d pièces", -- aucune mention de caisse : LevelCrates sans consommateur (lot 6)
-					r.Level,
-					Islands.name(r.Island),
-					r.Coins
-				)
+				string.format("NIVEAU %d VALIDÉ (%s) : +%d pièces%s", r.Level, Islands.name(r.Island), r.Coins, crate)
 			)
 		end
 		Progress.push(player)
@@ -779,7 +807,8 @@ function Progress.levelReward(island, level)
 	if reward == nil then
 		return { Coins = RunMissions.DEFAULT_REWARD.Coins, XP = RunMissions.DEFAULT_REWARD.XP, PerMission = true }
 	end
-	local out = { Level = level.Id, Coins = reward.Coins } -- la caisse (LevelCrates) n'est pas affichee tant que le lot 6 n'existe pas
+	local out =
+		{ Level = level.Id, Coins = reward.Coins, Crate = reward.Crate and LevelCrates.Names[reward.Crate] or nil }
 	if reward.Final then
 		local boss = LionBoss.BOSSES[BossRoster.final(island) or ""]
 		if boss then

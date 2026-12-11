@@ -244,7 +244,10 @@ do
 		"Pack Premier Rodeo : 10 000 pieces + 7 jours de Mule, achat unique",
 		pack.Grant.Coins == 10000 and pack.Grant.MuleDays == 7 and pack.OncePerPlayer == true
 	)
-	check("Pack Premier Rodeo : contenu liste, rien d'aleatoire", pack.Perks ~= nil and #pack.Perks == 3)
+	check(
+		"Pack Premier Rodeo : contenu liste (dont le decor exclusif), rien d'aleatoire",
+		pack.Perks ~= nil and #pack.Perks == 4 and pack.Grant.BonusDecor == "FirstRodeoPack"
+	)
 	for _, key in ipairs({ "MountSlot", "DailyBonus", "CustomPack", "SeasonPremium" }) do
 		local p = ShopCatalog.byKey(key)
 		check(
@@ -253,7 +256,15 @@ do
 		)
 	end
 	-- aucun contenu paye aleatoire : un produit ne declare que des octrois a contenu fixe
-	local KNOWN = { Coins = true, Revive = true, Skins = true, Zoo = true, ZooNameCredit = true, MuleDays = true }
+	local KNOWN = {
+		Coins = true,
+		Revive = true,
+		Skins = true,
+		Zoo = true,
+		ZooNameCredit = true,
+		MuleDays = true,
+		BonusDecor = true,
+	}
 	local fixed = true
 	for _, p in ipairs(ShopCatalog.Products) do
 		for k in pairs(p.Grant or {}) do

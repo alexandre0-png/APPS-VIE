@@ -20,7 +20,7 @@ Shop.MAX_RECEIPT_ID = 128
 function Shop.catalog(state)
 	local out = {}
 	for _, d in ipairs(ZooData.Decorations) do
-		if not d.Unlimited then
+		if not d.Unlimited and not d.Exclusive then -- decors exclusifs : jamais en boutique
 			table.insert(out, {
 				Id = d.Id,
 				Name = d.Name,
@@ -44,7 +44,7 @@ function Shop.buy(state, itemId, qty, coins)
 	if d.Robux then
 		return { ok = false, reason = "robux_only", coins = coins }
 	end
-	if d.Price <= 0 then
+	if d.Price <= 0 or d.Exclusive then
 		return { ok = false, reason = "not_for_sale", coins = coins }
 	end
 	if not ZooState.isNumber(qty) or qty ~= math.floor(qty) or qty < 1 or qty > Shop.MAX_QTY then
@@ -75,6 +75,20 @@ function Shop.itemForProductKey(key)
 		end
 	end
 	return nil
+end
+
+-- Rattrapage des decors exclusifs lies a un achat unique (profil.OneTimePacks) : livre ceux qui manquent (aucun effet si le
+-- drapeau est deja pose). Retourne le nombre de decors livres. Sert a la connexion (zoo indisponible au moment du recu).
+function Shop.reconcilePacks(state, oneTimePacks)
+	local n = 0
+	if type(oneTimePacks) == "table" then
+		for _, key in ipairs(oneTimePacks) do
+			if ZooData.BonusFromPack[key] and ZooState.grantBonus(state, key) then
+				n += 1
+			end
+		end
+	end
+	return n
 end
 
 -- Ramene la table de recus a `max` entrees (ordre alphabetique des identifiants : deterministe).

@@ -1423,6 +1423,7 @@ do
 	-- modules d'ecran du client (carte et bloc-notes des missions) et leurs modeles purs
 	for _, name in ipairs({
 		"MapModel",
+		"CrateUI",
 		"MapUI",
 		"MissionsModel",
 		"MissionsUI",
@@ -2195,6 +2196,128 @@ do
 		mapScreen:FindFirstChild("Back", true).Activated:Fire()
 		advance(0.01)
 		check("client : RETOUR ferme la carte", mapScreen.Visible == false and panel.Visible == false)
+		-- CAISSES DE NIVEAU (lot 6) : bouton Recompenses, bouton OUVRIR, animation, resultat et liste persistants
+		do
+			local OpenCrate, CrateResult = Remotes.OpenCrate, Remotes.CrateResult
+			local crateView = {
+				Coins = 1000,
+				Zoo = {},
+				Missions = {},
+				Island = "Savanna",
+				Map = {
+					{
+						Id = 1,
+						Name = "Découverte",
+						State = "current",
+						Objectives = {},
+						Reward = { Level = 1, Coins = 150 },
+					},
+					{
+						Id = 2,
+						Name = "Exploration",
+						State = "locked",
+						Objectives = {},
+						Reward = { Level = 2, Coins = 250, Crate = "Améliorée" },
+					},
+				},
+				Crates = {
+					{
+						Key = "Rare@Jungle",
+						Tier = "Rare",
+						Name = "Rare",
+						Island = "Jungle",
+						IslandName = "Jungle",
+						Count = 2,
+						Coins = 300,
+					},
+				},
+				LevelHistory = { { Island = "Jungle", IslandName = "Jungle", Level = 3, Coins = 800, Crate = "Rare" } },
+			}
+			UpdateRemote.OnClientEvent:Fire("Progress", crateView)
+			gui:FindFirstChild("MapButton").Activated:Fire()
+			advance(0.01)
+			local function labelWith(root, needle)
+				for _, d in ipairs(root:GetDescendants()) do
+					if (d.ClassName == "TextLabel" or d.ClassName == "TextButton") and d.Text:find(needle, 1, true) then
+						return d
+					end
+				end
+				return nil
+			end
+			local rewardsBtn = mapScreen:FindFirstChild("RewardsButton", true)
+			local rewardsPanel = mapScreen:FindFirstChild("RewardsPanel", true)
+			check(
+				"client : bouton RECOMPENSES avec le nombre de caisses, panneau ferme",
+				rewardsBtn ~= nil
+					and rewardsBtn.Text == "RÉCOMPENSES (2)"
+					and rewardsPanel ~= nil
+					and rewardsPanel.Visible == false
+			)
+			check(
+				"client : la carte annonce la caisse du niveau",
+				labelWith(mapScreen, "Récompense du niveau : +150 pièces") ~= nil
+			)
+			rewardsBtn.Activated:Fire()
+			advance(0.01)
+			check(
+				"client : panneau Recompenses : caisse, contenu fixe et niveaux valides",
+				rewardsPanel.Visible == true
+					and labelWith(rewardsPanel, "Caisse Rare · Jungle · x2 : 300 pièces") ~= nil
+					and labelWith(rewardsPanel, "Jungle · Niveau 3 : +800 pièces + caisse Rare") ~= nil
+			)
+			local openBtn = rewardsPanel:FindFirstChild("Open_Rare@Jungle", true)
+			check("client : bouton OUVRIR present", openBtn ~= nil and openBtn.Text == "OUVRIR")
+			local sent = #rawget(OpenCrate, "_firedServer")
+			openBtn.Activated:Fire()
+			openBtn.Activated:Fire()
+			local fired = rawget(OpenCrate, "_firedServer")
+			check(
+				"client : OUVRIR envoie la cle une seule fois (double clic ignore), rien d'autre",
+				#fired == sent + 1 and fired[#fired][1] == "Rare@Jungle" and #fired[#fired] == 1
+			)
+			CrateResult.OnClientEvent:Fire({
+				Ok = true,
+				Key = "Rare@Jungle",
+				Tier = "Rare",
+				Island = "Jungle",
+				Coins = 300,
+			})
+			advance(0.3)
+			local gain = rewardsPanel:FindFirstChild("Gain", true)
+			check("client : animation en cours, gain pas encore montre", gain ~= nil and gain.Text == "")
+			advance(2)
+			check(
+				"client : fin d'animation : gain affiche, couvercle ouvert",
+				gain.Text == "+300 pièces" and rewardsPanel:FindFirstChild("Lid", true).Rotation < -40
+			)
+			local resultLine = rewardsPanel:FindFirstChild("ResultLine", true)
+			check("client : resultat persistant", resultLine.Text == "Caisse Rare ouverte : +300 pièces")
+			-- le serveur renvoie l'etat a jour (une caisse de moins) et d'autres messages arrivent : le resultat et la liste restent
+			crateView.Crates[1].Count = 1
+			UpdateRemote.OnClientEvent:Fire("Progress", crateView)
+			UpdateRemote.OnClientEvent:Fire("Message", "Zoo : +10 pièces")
+			advance(0.1)
+			check(
+				"client : resultat conserve apres un autre message et un nouvel etat",
+				resultLine.Text == "Caisse Rare ouverte : +300 pièces"
+					and labelWith(rewardsPanel, "x1 : 300 pièces") ~= nil
+					and rewardsBtn.Text == "RÉCOMPENSES (1)"
+			)
+			CrateResult.OnClientEvent:Fire({ Ok = false, Reason = "aucune_caisse" })
+			check("client : refus du serveur annonce", resultLine.Text == "Plus aucune caisse de ce type.")
+			crateView.Crates = {}
+			UpdateRemote.OnClientEvent:Fire("Progress", crateView)
+			check(
+				"client : plus de caisse : message vide, bouton sans compteur, liste des niveaux gardee",
+				labelWith(rewardsPanel, "Aucune caisse en attente.") ~= nil
+					and rewardsBtn.Text == "RÉCOMPENSES"
+					and labelWith(rewardsPanel, "Niveau 3") ~= nil
+			)
+			rewardsPanel:FindFirstChild("RewardsClose", true).Activated:Fire()
+			check("client : FERMER ferme le panneau", rewardsPanel.Visible == false)
+			mapScreen:FindFirstChild("Back", true).Activated:Fire()
+			advance(0.01)
+		end
 		-- INTERFACE DU ZOO EVOLUTIF : la vraie interface du client rejoue une vraie vue construite par les modules purs
 		do
 			local ZState = require("../src/ReplicatedStorage/WildRush/ZooState")
@@ -4531,6 +4654,138 @@ do
 		ended == false and #events(capped, "RunEnded") == 1
 	)
 	check("limite : aucun debit supplementaire", #events(capped, "Revived") == 3)
+end
+
+-- SCENARIO 13 (fin de fichier) : ouverture des caisses de niveau (lot 6), remote valide, anti double ouverture, sauvegarde ------------
+
+do
+	local DS = "WildRush_PlayerData_V2"
+	dsData[DS] = dsData[DS] or {}
+	-- ancienne sauvegarde : une caisse Rare sans ile (lot 4) et une Legendaire Jungle
+	dsData[DS]["Player_9571"] = {
+		Version = 2,
+		Coins = 100,
+		BestDistance = 0,
+		ZoneUnlocked = { "Savanna" },
+		LevelClaimed = {},
+		LevelCrates = { Rare = 1, ["Legendaire@Jungle"] = 1 },
+	}
+	local OpenCrate, CrateResult = Remotes.OpenCrate, Remotes.CrateResult
+	check("caisses : remotes OpenCrate et CrateResult crees", OpenCrate ~= nil and CrateResult ~= nil)
+	local function results(p)
+		local out = {}
+		for _, e in ipairs(rawget(CrateResult, "_fired")) do
+			if e[1] == p then
+				table.insert(out, e[2])
+			end
+		end
+		return out
+	end
+	local p = join(9571, "Crates")
+	advance(1.5)
+	fire(Remotes.ProgressRequest, p)
+	advance(0.5)
+	local v = lastProgress(p)
+	check(
+		"caisses : la vue annonce les caisses (ancienne cle comptee sur la Savane) avec leur contenu fixe",
+		v ~= nil
+			and v.Crates ~= nil
+			and #v.Crates == 2
+			and v.Crates[1].Island == "Savanna"
+			and v.Crates[1].Count == 1
+			and v.Crates[1].Coins == 150
+			and v.Crates[2].Key == "Legendaire@Jungle"
+			and v.Crates[2].Coins > 1000
+	)
+	local coins0 = v.Coins
+	-- arguments hostiles : aucun effet, aucune erreur
+	local warnBefore = #warnings
+	for _, bad in ipairs({ 5, true, {}, "", "Rare@Atlantis", "Mythique@Jungle", string.rep("x", 300), "Rare@Jungle" }) do
+		fire(OpenCrate, p, bad)
+	end
+	fire(OpenCrate, p)
+	advance(1.5)
+	check(
+		"caisses : arguments hostiles sans erreur ni versement",
+		#warnings == warnBefore and lastProgress(p).Coins == coins0
+	)
+	-- ouverture valide (cle neuve de l'ile de depart : consomme l'ancienne cle)
+	fire(OpenCrate, p, "Rare@Savanna")
+	advance(0.5)
+	local r = results(p)
+	local last = r[#r]
+	check(
+		"caisses : ouverture acceptee, 150 pieces fixes",
+		last ~= nil
+			and last.Ok == true
+			and last.Tier == "Rare"
+			and last.Coins == 150
+			and lastProgress(p).Coins == coins0 + 150
+	)
+	local msgs = events(p, "Message")
+	check(
+		"caisses : message de caisse ouverte",
+		(function()
+			for _, m in ipairs(msgs) do
+				if tostring(m[3]):find("CAISSE Rare", 1, true) then
+					return true
+				end
+			end
+			return false
+		end)()
+	)
+	-- anti double ouverture : la meme caisse demandee a nouveau (apres la fenetre de cadence)
+	advance(1.2)
+	fire(OpenCrate, p, "Rare@Savanna")
+	fire(OpenCrate, p, "Rare")
+	advance(0.5)
+	r = results(p)
+	last = r[#r]
+	check(
+		"caisses : seconde ouverture refusee, aucun versement",
+		last ~= nil and last.Ok == false and last.Reason == "aucune_caisse" and lastProgress(p).Coins == coins0 + 150
+	)
+	-- cadence : plus de 5 demandes dans la seconde, les suivantes sont ignorees sans reponse
+	advance(1.2)
+	local before = #results(p)
+	for _ = 1, 20 do
+		fire(OpenCrate, p, "Legendaire@Savanna")
+	end
+	advance(0.2)
+	check("caisses : cadence limitee (5 reponses au plus par seconde)", #results(p) - before == 5)
+	-- l'autre caisse (Legendaire Jungle) s'ouvre normalement et la sauvegarde porte les deux ouvertures
+	advance(1.2)
+	fire(OpenCrate, p, "Legendaire@Jungle")
+	advance(0.5)
+	r = results(p)
+	last = r[#r]
+	check(
+		"caisses : Legendaire Jungle ouverte (pieces fixes selon l'ile)",
+		last.Ok == true
+			and last.Coins > 1000
+			and lastProgress(p).Coins == coins0 + 150 + last.Coins
+			and #lastProgress(p).Crates == 0
+	)
+	advance(2)
+	local stored = dsData[DS]["Player_9571"]
+	local left = 0
+	for _, n in pairs(stored.LevelCrates or {}) do
+		left += n
+	end
+	check(
+		"caisses : la sauvegarde reflete les ouvertures (plus aucune caisse, pieces creditees)",
+		left == 0 and stored.Coins == coins0 + 150 + last.Coins
+	)
+	leave(p)
+	advance(1)
+	local again = join(9571, "Crates")
+	advance(1.5)
+	fire(Remotes.ProgressRequest, again)
+	advance(0.5)
+	check(
+		"caisses : a la reconnexion, aucune caisse ressuscitee, pieces conservees",
+		#lastProgress(again).Crates == 0 and lastProgress(again).Coins == coins0 + 150 + last.Coins
+	)
 end
 
 for _, fn in ipairs(closeFns) do

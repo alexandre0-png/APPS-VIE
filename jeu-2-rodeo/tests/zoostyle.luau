@@ -70,7 +70,7 @@ do
 		if d.Robux then
 			allValid = allValid and type(d.ProductKey) == "string" and d.Price == 0
 		else
-			allValid = allValid and (d.Unlimited == true or d.Price > 0)
+			allValid = allValid and (d.Unlimited == true or d.Price > 0 or (d.Exclusive ~= nil and d.Price == 0 and d.Attract == 0))
 		end
 	end
 	check("identifiants uniques, styles connus, prix coherents", allValid)

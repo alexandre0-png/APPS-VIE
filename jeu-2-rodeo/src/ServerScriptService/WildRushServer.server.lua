@@ -107,6 +107,8 @@ local AlbumRemote = createRemote("Album")
 local GuideRemote = createRemote("Guide")
 local EquipSkinRemote = createRemote("EquipSkin")
 local StartMountRemote = createRemote("StartMount")
+local OpenCrateRemote = createRemote("OpenCrate") -- client -> serveur : cle de caisse de niveau a ouvrir (lot 6)
+local CrateResultRemote = createRemote("CrateResult") -- serveur -> client : resultat de l'ouverture (animation, message)
 
 Progress.init(function(player, action, payload)
 	UpdateRemote:FireClient(player, action, payload)
@@ -918,6 +920,15 @@ HubEnterRemote.OnServerEvent:Connect(function(player)
 	Progress.addVisit(player)
 	markHubDirty(player)
 	enterHub(player)
+end)
+
+-- Caisse de niveau (lot 6) : le client envoie seulement la cle (« Palier@Ile », texte court) ; le serveur valide la cle, le
+-- compteur et le contenu (fixe : pieces). Cadence limitee comme les autres remotes peu frequents.
+OpenCrateRemote.OnServerEvent:Connect(function(player, key)
+	if type(key) ~= "string" or #key > 24 or not remoteAllowed(player, "OpenCrate") then
+		return
+	end
+	CrateResultRemote:FireClient(player, Progress.openCrate(player, key))
 end)
 
 -- Album : le serveur prend l'espece et la distance de la course EN COURS (jamais du client).

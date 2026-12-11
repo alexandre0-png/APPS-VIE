@@ -72,9 +72,11 @@ function MapModel.rewardLine(reward)
 		return nil
 	end
 	local parts = {}
-	if reward.Level then -- recompense de niveau (lot 4) : pieces (+ boss final)
+	if reward.Level then -- recompense de niveau (lot 4) : pieces + caisse (lot 6, a ouvrir) (+ boss final)
 		local line = string.format("Récompense du niveau : +%d pièces", reward.Coins or 0)
-		-- pas de mention de caisse tant que les caisses de niveau (lot 6) n'ont aucun consommateur
+		if reward.Crate then
+			line ..= string.format(" + caisse %s (à ouvrir)", tostring(reward.Crate))
+		end
 		if reward.Trophy then
 			line ..= " · " .. tostring(reward.Trophy)
 		end
@@ -116,6 +118,89 @@ function MapModel.stepGlyph(state, id)
 		return ""
 	end
 	return tostring(id)
+end
+
+-- CAISSES DE NIVEAU (lot 6) : textes et animation, purs. Les donnees viennent de Progress.view (Crates, LevelHistory) ; le
+-- serveur reste seul juge du contenu (pieces fixes, aucun hasard).
+
+-- Total de caisses a ouvrir.
+function MapModel.crateTotal(crates)
+	local n = 0
+	for _, c in ipairs(crates or {}) do
+		n += math.max(0, tonumber(c.Count) or 0)
+	end
+	return n
+end
+
+-- Libelle du bouton d'acces : « RÉCOMPENSES » ou « RÉCOMPENSES (3) » quand des caisses attendent.
+function MapModel.rewardsButtonText(crates)
+	local n = MapModel.crateTotal(crates)
+	return n > 0 and string.format("RÉCOMPENSES (%d)", n) or "RÉCOMPENSES"
+end
+
+-- Ligne d'une caisse : « Caisse Rare · Jungle · x2 : 300 pièces ». Le contenu est annonce avant l'ouverture.
+function MapModel.crateRow(crate)
+	return string.format(
+		"Caisse %s · %s · x%d : %d pièces",
+		tostring(crate.Name or crate.Tier),
+		tostring(crate.IslandName or crate.Island),
+		crate.Count or 0,
+		crate.Coins or 0
+	)
+end
+
+-- Ligne de la liste persistante : « Jungle · Niveau 2 : +250 pièces + caisse Améliorée ».
+function MapModel.historyLine(entry, crateNames)
+	local line = string.format(
+		"%s · Niveau %d : +%d pièces",
+		tostring(entry.IslandName or entry.Island),
+		entry.Level or 0,
+		entry.Coins or 0
+	)
+	if entry.Crate then
+		line ..= " + caisse " .. tostring((crateNames or {})[entry.Crate] or entry.Crate)
+	end
+	return line
+end
+
+local REFUSALS = {
+	aucune_caisse = "Plus aucune caisse de ce type.",
+	caisse_inconnue = "Caisse inconnue.",
+	profil_absent = "Profil non chargé, réessaie dans un instant.",
+}
+
+-- Resultat du serveur (CrateResult) -> texte affiche et conserve : « Caisse Rare ouverte : +300 pièces ».
+function MapModel.openResultText(result, crateNames)
+	if type(result) ~= "table" then
+		return nil
+	end
+	if result.Ok then
+		return string.format(
+			"Caisse %s ouverte : +%d pièces",
+			tostring((crateNames or {})[result.Tier] or result.Tier),
+			result.Coins or 0
+		)
+	end
+	return REFUSALS[result.Reason] or "Ouverture impossible."
+end
+
+-- Animation d'ouverture : suite d'images fixes { t (secondes depuis le debut), angle (degres), scale, lid (0 a 1 : ouverture
+-- du couvercle), glow (0 a 1) }. Determinee par le palier seulement (aucune valeur aleatoire) ; une caisse plus haute secoue
+-- plus longtemps. Le dernier cadre montre la caisse ouverte.
+function MapModel.openingFrames(tier)
+	local shakes = tier == "Legendaire" and 8 or (tier == "Rare" and 6 or 4)
+	local frames = {}
+	for i = 1, shakes do
+		table.insert(
+			frames,
+			{ t = (i - 1) * 0.1, angle = (i % 2 == 0) and 8 or -8, scale = 1 + i * 0.02, lid = 0, glow = 0 }
+		)
+	end
+	local t = shakes * 0.1
+	table.insert(frames, { t = t, angle = 0, scale = 1.2, lid = 0.4, glow = 0.5 })
+	table.insert(frames, { t = t + 0.15, angle = 0, scale = 1.3, lid = 1, glow = 1 })
+	table.insert(frames, { t = t + 0.4, angle = 0, scale = 1.15, lid = 1, glow = 0.6 })
+	return frames
 end
 
 return MapModel

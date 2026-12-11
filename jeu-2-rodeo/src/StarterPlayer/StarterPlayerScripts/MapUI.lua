@@ -11,6 +11,7 @@ local Theme = require(WildRush:WaitForChild("Theme"))
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local MapModel = require(script.Parent:WaitForChild("MapModel"))
 local QuestModel = require(script.Parent:WaitForChild("QuestModel"))
+local CrateUI = require(script.Parent:WaitForChild("CrateUI"))
 
 local MapUI = {}
 MapUI.__index = MapUI
@@ -227,6 +228,8 @@ function MapUI.new(gui, deps)
 	sea:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		self:Layout()
 	end)
+	-- ecran « Recompenses » (lot 6) : caisses de niveau a ouvrir et liste persistante des niveaux valides
+	self.rewards = CrateUI.new(screen)
 	return self
 end
 
@@ -236,6 +239,7 @@ end
 
 function MapUI:Hide()
 	self.open = false
+	self.rewards:Close()
 	self.screen.Visible = false
 end
 
@@ -417,6 +421,7 @@ function MapUI:Render(show, progress)
 	self.title.Text =
 		MapModel.upper(GameConfig.ZoneNames[progress.Island or ""] or GameConfig.ZoneNames.Savanna or "Savane")
 	self.islandStats.Text = QuestModel.islandSummary(progress.IslandStats)
+	self.rewards:Update(progress)
 	self:Rebuild(map)
 	local current = MapModel.currentStep(map)
 	self.nextStop.Text = MapModel.nextStopTitle(map)

@@ -262,11 +262,11 @@ do
 	)
 end
 
--- 7 et 8. Messages : plus de caisse de niveau, points de saison ---------------------------------------------------------------
+-- 7 et 8. Messages : caisse de niveau (lot 6 : elle s'ouvre, donc elle est annoncee), points de saison ---------------------------------------------------------------
 do
 	check(
-		"carte : recompense de niveau sans mention de caisse",
-		MapModel.rewardLine({ Level = 2, Coins = 250, Crate = "Rare" }) == "Récompense du niveau : +250 pièces"
+		"carte : recompense de niveau avec mention de la caisse (lot 6)",
+		MapModel.rewardLine({ Level = 2, Coins = 250, Crate = "Rare" }) == "Récompense du niveau : +250 pièces + caisse Rare (à ouvrir)"
 	)
 	check(
 		"carte : points de saison au lieu d'XP",
@@ -275,12 +275,12 @@ do
 	)
 	local prog = fs.readFile("src/ServerScriptService/Services/Progress.lua")
 	check(
-		"message de niveau : aucune mention de caisse",
-		string.find(prog, '(" + caisse "', 1, true) == nil and string.find(prog, "+ caisse", 1, true) == nil
+		"message de niveau : la caisse est annoncee ET le serveur sait l'ouvrir (lot 6)",
+		string.find(prog, "+ caisse ", 1, true) ~= nil and string.find(prog, "function Progress.openCrate", 1, true) ~= nil
 	)
 	local g = { Coins = 0, LevelCrates = {}, LevelClaimed = {} }
 	LevelRewards.claim(g, "Savanna", 2)
-	check("compteur de caisses conserve en donnees", g.LevelCrates.Amelioree == 1)
+	check("compteur de caisses conserve en donnees", g.LevelCrates["Amelioree@Savanna"] == 1)
 	check(
 		"client : libelle seasonLabel",
 		string.find(
