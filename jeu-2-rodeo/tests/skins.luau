@@ -132,11 +132,11 @@ check(
 	end)()
 )
 
--- Echec de sauvegarde : annulation complete
+-- Echec de sauvegarde : droit et recu gardes en memoire, achat non confirme
 local d6 = Profile.default()
 check(
-	"sauvegarde en echec : droit et recu annules, achat en attente",
-	buy(d6, "SkinNeon", "x-1", false) == "NotProcessedYet" and #d6.Skins == 0 and #d6.Receipts == 0
+	"sauvegarde en echec : droit et recu gardes en memoire, achat en attente",
+	buy(d6, "SkinNeon", "x-1", false) == "NotProcessedYet" and #d6.Skins == 1 and #d6.Receipts == 1
 )
 check(
 	"reessai apres echec : droit accorde une fois",

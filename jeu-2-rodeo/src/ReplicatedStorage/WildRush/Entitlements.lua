@@ -5,7 +5,7 @@ local Entitlements = {}
 -- Effet de chaque Game Pass (cle = ShopCatalog.Key).
 Entitlements.EFFECTS = {
 	VIP = { CoinsMult = 1.05 }, -- bonus modere de pieces : +5 % (DEFAUT)
-	DoubleXP = { XPMult = 2 }, -- x2 XP en exploration
+	DoubleXP = { XPMult = 2 }, -- x2 points de saison en exploration
 	DoubleZoo = { ZooMult = 2 }, -- x2 revenus eligibles du zoo (branchement zoo a faire cote session zoo)
 	MountSlot = { ExtraMounts = 1 }, -- +1 emplacement de monture
 	DailyBonus = { DailyMult = 1.10 }, -- +10 % recompenses quotidiennes (DEFAUT)

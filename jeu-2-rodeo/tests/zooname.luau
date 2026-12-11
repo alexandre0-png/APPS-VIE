@@ -149,7 +149,8 @@ do
 	check("recu rejoue : pas de second credit ni de rappel", Purchases.process(receipt, deps(data, true, granted)) == "PurchaseGranted" and data.ZooNameCredits == 1 and #granted == 1)
 	local d2, g2 = Profile.default(), {}
 	check("sauvegarde en echec : achat en attente", Purchases.process({ PurchaseId = "zn-2", ProductId = 3740428310, PlayerId = 5 }, deps(d2, false, g2)) == "NotProcessedYet")
-	check("sauvegarde en echec : aucun credit, aucun recu, aucun rappel", d2.ZooNameCredits == 0 and #d2.Receipts == 0 and #g2 == 0)
+	check("sauvegarde en echec : credit et recu gardes en memoire, aucun rappel", d2.ZooNameCredits == 1 and #d2.Receipts == 1 and #g2 == 0)
+	check("rejeu apres echec : accorde, un seul credit, rappel une seule fois", Purchases.process({ PurchaseId = "zn-2", ProductId = 3740428310, PlayerId = 5 }, deps(d2, true, g2)) == "PurchaseGranted" and d2.ZooNameCredits == 1 and #g2 == 1)
 	local d3, g3 = Profile.default(), {}
 	local boom = deps(d3, true, g3)
 	boom.onGranted = function()
@@ -177,7 +178,7 @@ do
 			return false
 		end
 		Purchases.process({ PurchaseId = "zn-6", ProductId = 3740428310, PlayerId = 5 }, dp)
-		check("annulation par delta : pas de credit fantome, recu retire", dd.ZooNameCredits == 0 and #dd.Receipts == 0)
+		check("credit consomme pendant l'ecriture : pas de credit fantome, recu garde", dd.ZooNameCredits == 0 and #dd.Receipts == 1)
 	end
 	-- plafond
 	local d4 = Profile.default()

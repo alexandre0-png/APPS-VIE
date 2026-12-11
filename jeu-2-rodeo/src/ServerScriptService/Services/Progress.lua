@@ -103,13 +103,23 @@ function Progress.attach(player)
 		LastRequest = -math.huge,
 	}
 	playerOfData[data] = player
-	-- Lot 4 : migration unique des niveaux deja valides (aucune recompense), puis rattrapage des niveaux deja remplis.
+	-- La migration des niveaux (lot 4) n'a PAS lieu ici : le zoo evolutif n'est pas encore attache, donc les niveaux
+	-- d'habitats seraient sous-evalues puis payes apres coup (paiement retroactif). Voir Progress.finishAttach.
+	DataService.markDirty(player)
+	return true
+end
+
+-- A appeler APRES ZooService.attach (reussi ou non) : migration unique des niveaux deja valides (aucune recompense) avec
+-- les vrais niveaux d'habitats du zoo evolutif, puis rattrapage des niveaux deja remplis.
+function Progress.finishAttach(player)
+	local data = DataService.data(player)
+	if not data or not states[player] then
+		return
+	end
 	if LevelRewards.migrate(data, Progress.levelContext(data, true)) then
 		DataService.markDirty(player)
 	end
 	Progress.checkLevels(player)
-	DataService.markDirty(player)
-	return true
 end
 
 function Progress.release(player)
@@ -310,7 +320,8 @@ function Progress.onRunEnd(player, info)
 	if info.CoinsRun > 0 then
 		Progress.event(player, { type = "coins", amount = info.CoinsRun })
 	end
-	if info.Distance >= 1 then
+	if MissionCycle.countsAsExploration(info.Distance) then
+		-- exploration d'au moins MIN_EXPLORE_DISTANCE m : une course quittee aussitot ne valide aucune mission
 		Progress.event(player, { type = "finish_run", animal = info.Animal })
 	end
 	-- Progression savane : pieces gagnees en course (caisses d'argent) et meilleurs resultats par exploration.
@@ -622,11 +633,10 @@ function Progress.checkLevels(player)
 				player,
 				"Message",
 				string.format(
-					"NIVEAU %d VALIDÉ (%s) : +%d pièces%s",
+					"NIVEAU %d VALIDÉ (%s) : +%d pièces", -- aucune mention de caisse : LevelCrates sans consommateur (lot 6)
 					r.Level,
 					Islands.name(r.Island),
-					r.Coins,
-					r.Crate and (" + caisse " .. r.Crate) or ""
+					r.Coins
 				)
 			)
 		end
@@ -739,7 +749,7 @@ function Progress.levelReward(island, level)
 	if reward == nil then
 		return { Coins = RunMissions.DEFAULT_REWARD.Coins, XP = RunMissions.DEFAULT_REWARD.XP, PerMission = true }
 	end
-	local out = { Level = level.Id, Coins = reward.Coins, Crate = reward.Crate }
+	local out = { Level = level.Id, Coins = reward.Coins } -- la caisse (LevelCrates) n'est pas affichee tant que le lot 6 n'existe pas
 	if reward.Final then
 		local boss = LionBoss.BOSSES[BossRoster.final(island) or ""]
 		if boss then

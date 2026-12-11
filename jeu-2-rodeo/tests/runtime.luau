@@ -333,6 +333,7 @@ ServerScriptService.Name = "ServerScriptService"
 -- DataStore en memoire (peut etre mis en panne pour tester l'echec de sauvegarde)
 local dsData = {}
 local dsFail = false
+local dsFailName = nil -- panne limitee a un seul store (profil seul en echec, zoo lisible)
 local dsWrites = 0
 local DataStoreService = Inst.new("DataStoreService")
 rawset(DataStoreService, "_ext", {
@@ -341,7 +342,7 @@ rawset(DataStoreService, "_ext", {
 		local t = dsData[name]
 		return {
 			GetAsync = function(_, key)
-				if dsFail then
+				if dsFail or dsFailName == name then
 					error("DataStore panne simulee")
 				end
 				return t[key] and table.clone(t[key]) or nil
@@ -2859,6 +2860,46 @@ do
 	advance(3)
 	check("zoo en echec : aucune ecriture du zoo", dsData[ZOO_STORE]["Zoo_9961"] == nil)
 	local _ = writes0
+	-- PROFIL seul en echec (zoo lisible) : le zoo n'est pas attache utilisable, aucun encaissement ni credit, rien d'ecrit
+	dsData[PROFILE_STORE]["Player_9963"] = {
+		Version = 2,
+		Coins = 321,
+		Discovered = { "Buffalo" },
+		BestDistance = 0,
+		ZoneUnlocked = { "Savanna" },
+		Variants = { "Buffalo_Base" },
+		HubZones = { "Savanna" },
+	}
+	dsData[ZOO_STORE]["Zoo_9963"] = {
+		version = 1,
+		habitats = { Zebra = { level = 2, decor = {}, style = "safari" } },
+		inventory = {},
+		cash = 500,
+		lastTick = 1700000000,
+		ticket = 1,
+	}
+	local zooBefore = dsData[ZOO_STORE]["Zoo_9963"]
+	dsFailName = PROFILE_STORE
+	local pf = join(9963, "Pia")
+	advance(60)
+	dsFailName = nil
+	advance(0.5)
+	local pfCoins = coinsOf(pf)
+	fire(Remotes.ZooAction, pf, { action = "collect" })
+	advance(0.4)
+	local pfRes = zresult(pf)
+	check(
+		"profil en echec (zoo lisible) : encaissement refuse (save_unavailable)",
+		pfRes ~= nil and pfRes.Ok == false and pfRes.Reason == "save_unavailable"
+	)
+	check("profil en echec (zoo lisible) : aucune piece creditee", coinsOf(pf) == pfCoins)
+	fire(Remotes.ZooAction, pf, { action = "calendarClaim", day = 1 })
+	advance(0.4)
+	pfRes = zresult(pf)
+	check("profil en echec : calendrier refuse", pfRes ~= nil and pfRes.Ok == false and pfRes.Reason == "save_unavailable")
+	leave(pf)
+	advance(3)
+	check("profil en echec : zoo jamais reecrit", dsData[ZOO_STORE]["Zoo_9963"] == zooBefore)
 	-- zoo de version future : jamais reecrit
 	dsData[PROFILE_STORE]["Player_9962"] = {
 		Version = 2,

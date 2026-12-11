@@ -385,7 +385,7 @@ local function renderBossInfo()
 	bossInfo.Text = text
 	bossInfo.Visible = true
 end
-local gemsLabel = createLabel("Gems", "SAISON : 0", UDim2.new(0.02, 0, 0.11, 0), UDim2.new(0.2, 0, 0.05, 0))
+local seasonLabel = createLabel("Gems", "SAISON : 0", UDim2.new(0.02, 0, 0.11, 0), UDim2.new(0.2, 0, 0.05, 0))
 local zooButton =
 	createButton("ZooButton", "ZOO", UDim2.new(0.02, 0, 0.18, 0), UDim2.new(0.09, 0, 0.07, 0), rgb(Theme.Button.Green))
 local shopButton = createButton(
@@ -1641,7 +1641,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		lastProgress = data
 		updateMountPicker()
 		setCoins(data.Coins)
-		gemsLabel.Text = "SAISON : " .. tostring(data.SeasonPoints or 0) -- points de saison (ex-XP), non depensables
+		seasonLabel.Text = "SAISON : " .. tostring(data.SeasonPoints or 0) -- points de saison (ex-XP), non depensables
 		if data.BossUnlocked then
 			bossButton.Text = "MISSION BOSS : " .. string.upper(tostring(data.BossName or "LION ANCESTRAL"))
 			bossButton.BackgroundColor3 = Color3.fromRGB(190, 60, 45)

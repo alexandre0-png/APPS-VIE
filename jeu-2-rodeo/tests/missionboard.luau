@@ -145,7 +145,7 @@ local map = {
 	{ Id = 3, Name = "Expert", State = "locked", Objectives = {}, Reward = { Coins = 400, Trophy = "Lion ancestral" } },
 }
 check("prochain arret : etape courante", MapModel.nextStopTitle(map) == "Prochain arrêt : Exploration 2" and MapModel.nextStopTitle({ { State = "done", Id = 1, Name = "x" } }) == "Île terminée")
-check("recompense d'exploration (pieces + XP par mission)", MapModel.rewardLine(map[2].Reward) == "Récompense d'exploration : +50 pièces · +20 XP par mission en partie")
+check("recompense d'exploration (pieces + points de saison par mission)", MapModel.rewardLine(map[2].Reward) == "Récompense d'exploration : +50 pièces · +20 points de saison par mission en partie")
 check("recompense de boss (pieces + animal)", MapModel.rewardLine(map[3].Reward) == "Récompense du boss : +400 pièces · Lion ancestral" and MapModel.rewardLine(nil) == nil)
 local list = MapModel.checklist(map[2].Objectives, function(o) return o.Kind end)
 check("checklist : « (Terminé) » seulement pour les objectifs faits", list[1].text == "A (Terminé)" and list[1].done and list[2].text == "B" and not list[2].done)

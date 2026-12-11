@@ -50,10 +50,10 @@ check("meme recu rejoue : accorde, sans nouvelle recompense", (function()
 	return r == "PurchaseGranted" and d.Coins == 510 and #d.Receipts == 1
 end)())
 
-check("sauvegarde en echec : pieces et recu annules, achat en attente", (function()
+check("sauvegarde en echec : octroi et recu gardes en memoire, achat en attente", (function()
 	local d = { Coins = 10, Receipts = { "old" } }
 	local r = Purchases.process({ PurchaseId = "c-3", ProductId = 990001, PlayerId = 7 }, deps(d, false))
-	return r == "NotProcessedYet" and d.Coins == 10 and #d.Receipts == 1 and d.Receipts[1] == "old"
+	return r == "NotProcessedYet" and d.Coins == 510 and #d.Receipts == 2 and d.Receipts[2] == "c-3"
 end)())
 
 check("apres echec de sauvegarde, le recu est traite au reessai (une seule fois)", (function()
@@ -91,7 +91,7 @@ do
 	check("revive : recu rejoue = pas de second credit", again == "PurchaseGranted" and d.Revives == 1)
 	local d2 = { Coins = 0, Receipts = {}, Revives = 0 }
 	Purchases.process({ PurchaseId = "rv-2", ProductId = 990002, PlayerId = 7 }, deps(d2, false))
-	check("revive : sauvegarde en echec = aucun credit", d2.Revives == 0)
+	check("revive : sauvegarde en echec = credit garde en memoire, achat en attente", d2.Revives == 1)
 	check("revive : limite par exploration (3), un credit par reapparition", Revive.canUse(d, 0) and Revive.canUse(d, 2) and not Revive.canUse(d, 3))
 	check("revive : consomme", Revive.consume(d, 0) and d.Revives == 0 and not Revive.consume(d, 0))
 	for i, p in ipairs(ShopCatalog.Products) do
@@ -168,13 +168,13 @@ do
 	local d6 = mk({ MuleUntil = T0 + 3 * DAY, Coins = 50 })
 	local r6 = Purchases.process({ PurchaseId = "p-5", ProductId = 990102, PlayerId = 7 }, dp(d6, false, T0 + DAY))
 	check("rollback : sauvegarde en echec = NotProcessedYet", r6 == "NotProcessedYet")
-	check("rollback : MuleUntil, pieces, drapeau unique et recu restaures", d6.MuleUntil == T0 + 3 * DAY and d6.Coins == 50 and #d6.OneTimePacks == 0 and #d6.Receipts == 0)
+	check("sauvegarde en echec : octroi (mule, pieces, drapeau unique) et recu gardes en memoire", d6.MuleUntil == T0 + 3 * DAY + 7 * DAY and d6.Coins == 50 + 100000 and #d6.OneTimePacks == 1 and #d6.Receipts == 1)
 	local d7 = mk()
 	Purchases.process({ PurchaseId = "p-6", ProductId = 990102, PlayerId = 7 }, dp(d7, false, T0 + DAY))
-	check("rollback : MuleUntil absent reste absent", d7.MuleUntil == nil)
-	-- apres un rollback, le rejeu du meme recu est accorde une seule fois
+	check("sauvegarde en echec : MuleUntil octroye en memoire", d7.MuleUntil == T0 + DAY + 7 * DAY)
+	-- apres un echec de sauvegarde, le rejeu du meme recu est accorde une seule fois
 	local r7 = Purchases.process({ PurchaseId = "p-6", ProductId = 990102, PlayerId = 7 }, dp(d7, true, T0 + DAY))
-	check("rollback : rejeu du recu accorde une seule fois", r7 == "PurchaseGranted" and d7.Coins == 100000 and d7.MuleUntil == T0 + 8 * DAY and #d7.OneTimePacks == 1)
+	check("rejeu apres echec de sauvegarde : accorde une seule fois", r7 == "PurchaseGranted" and d7.Coins == 100000 and d7.MuleUntil == T0 + 8 * DAY and #d7.OneTimePacks == 1)
 	-- apply/undo direct : annulation par delta (MuleUntil modifie entre-temps)
 	local d8 = mk({ MuleUntil = T0 + DAY })
 	local dec = Purchases.decide({ PurchaseId = "x", ProductId = 990101 }, {}, d8, T0)

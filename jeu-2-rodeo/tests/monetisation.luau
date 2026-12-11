@@ -113,7 +113,7 @@ do
 		end
 	end
 	check("aucun refus ne debite (achat sans livraison impossible)", untouched)
-	-- Le revive Robux : recu non confirme (sauvegarde en echec) = credit annule, jamais livre sans paiement valide.
+	-- Le revive Robux : sauvegarde en echec = on ne confirme pas (NotProcessedYet) ; le credit reste en memoire avec son recu.
 	local product = ShopCatalog.byKey("Revive")
 	local d = { Coins = 0, Revives = 0, Receipts = {} }
 	local deps = {
@@ -121,7 +121,10 @@ do
 		save = function() return false end,
 	}
 	local r = Purchases.process({ PurchaseId = "rv-1", ProductId = product.Id, PlayerId = 5 }, deps)
-	check("revive Robux : sauvegarde en echec = achat en attente, aucun credit livre", r == "NotProcessedYet" and d.Revives == 0 and #d.Receipts == 0)
+	check("revive Robux : sauvegarde en echec = achat en attente, credit et recu gardes en memoire (jamais defaits)", r == "NotProcessedYet" and d.Revives == 1 and #d.Receipts == 1)
+	deps.save = function() return true end
+	local again = Purchases.process({ PurchaseId = "rv-1", ProductId = product.Id, PlayerId = 5 }, deps)
+	check("revive Robux : rejeu apres echec = accorde apres ecriture, sans second credit", again == "PurchaseGranted" and d.Revives == 1 and #d.Receipts == 1)
 end
 
 -- DOUBLE RECU --------------------------------------------------------------------------------------------------------

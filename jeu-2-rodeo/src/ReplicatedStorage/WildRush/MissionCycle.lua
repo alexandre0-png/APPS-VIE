@@ -34,6 +34,13 @@ MissionCycle.BONUS = {
 	bonus_week4 = 400, -- 4 hebdomadaires sur 5 (doc : caisse Epique)
 	bonus_week5 = 1000, -- 5 hebdomadaires sur 5 (doc : caisse Legendaire)
 }
+-- Distance minimale (m) d'une exploration pour compter dans « Terminer N explorations » (d_explore, w_explore et les
+-- bonus qui en dependent) : une course lancee puis quittee aussitot ne valide rien.
+MissionCycle.MIN_EXPLORE_DISTANCE = 300
+-- L'exploration terminee compte-t-elle pour les missions ? (distance parcourue, mesuree par le serveur)
+function MissionCycle.countsAsExploration(distance: number?): boolean
+	return type(distance) == "number" and distance >= MissionCycle.MIN_EXPLORE_DISTANCE
+end
 -- Plafond d'un seul evenement (anti-exploit). « coins » = total de caisses d'une course (garde-fou Economy x 3,2).
 MissionCycle.EVENT_CAP = { distance = 1000, coins = 7000, capture = 1, crate = 1, finish_run = 1, habitat_upgrade = 1 }
 

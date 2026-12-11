@@ -70,4 +70,25 @@ function Revive.buyWithCoins(data, usedThisRun: number, coinUsedThisRun: number,
 	return true, costOrReason
 end
 
+-- Debit PUIS reapparition : si la reapparition (reviveFn) leve une erreur, le debit est rembourse par le delta inverse
+-- (data.Coins + cout, jamais une valeur absolue). Retourne ok, cout|raison. Aucune erreur ne remonte a l'appelant.
+function Revive.buyAndRevive(
+	data,
+	usedThisRun: number,
+	coinUsedThisRun: number,
+	zone: any,
+	reviveFn: () -> ()
+): (boolean, any)
+	local ok, cost = Revive.buyWithCoins(data, usedThisRun, coinUsedThisRun, zone)
+	if not ok then
+		return false, cost
+	end
+	local revived, err = pcall(reviveFn)
+	if not revived then
+		data.Coins = (data.Coins or 0) + cost -- remboursement : delta inverse du debit
+		return false, "error"
+	end
+	return true, cost
+end
+
 return Revive

@@ -121,6 +121,9 @@ end
 -- Retourne la liste des recompenses versees (peut etre vide).
 function LevelRewards.process(data: any, ctx: any): { any }
 	local granted = {}
+	if type(data) ~= "table" or data.LevelClaimed == nil then
+		return granted -- ancienne sauvegarde pas encore migree : aucun versement (sinon paiement retroactif de tout l'acquis)
+	end
 	for _, island in ipairs(ctx.islands) do
 		local tbl = ctx.tables[island]
 		if tbl then

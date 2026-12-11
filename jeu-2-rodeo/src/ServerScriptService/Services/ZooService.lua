@@ -127,9 +127,10 @@ local function ownsDoubleZoo(player)
 	return nil
 end
 
--- Achat du Game Pass en jeu : PromptGamePassPurchaseFinished peut etre forge par un client. Le bonus est accorde
--- PROVISOIREMENT puis verifie par UserOwnsGamePassAsync (+3 s puis toutes les 10 s, ~60 s) ; toujours faux a la fin :
--- retire. Une possession confirmee par la lecture de connexion (rec.DoubleZooConfirmed) n'est jamais retiree ici.
+-- Achat du Game Pass en jeu : PromptGamePassPurchaseFinished peut etre forge par un client. RIEN n'est accorde sur
+-- l'evenement : le bonus n'est donne qu'apres UserOwnsGamePassAsync == true. Si la lecture echoue (reseau), rien n'est
+-- accorde maintenant et la verification est reessayee plus tard. Un delai minimal separe deux declenchements par joueur.
+-- Une possession confirmee par la lecture de connexion (rec.DoubleZooConfirmed) court-circuite la verification.
 do
 	local ok, Market = pcall(function()
 		return game:GetService("MarketplaceService")
@@ -144,10 +145,14 @@ do
 			if player.Parent ~= Players or rec.DoubleZooConfirmed or rec.DoubleZooVerifying then
 				return
 			end
-			rec.DoubleZoo = true
+			local clock = os.clock()
+			if not PassVerify.allowTrigger(rec.DoubleZooLastTrigger, clock) then
+				return -- declenchement trop rapproche : ignore
+			end
+			rec.DoubleZooLastTrigger = clock
 			rec.DoubleZooVerifying = true
 			task.spawn(function()
-				local outcome = PassVerify.run({
+				local outcome = PassVerify.runRetrying({
 					wait = task.wait,
 					check = function()
 						return pcall(function()
@@ -162,16 +167,16 @@ do
 					end,
 					onConfirm = function()
 						rec.DoubleZooConfirmed = true
+						rec.DoubleZoo = true -- accorde seulement ici, apres la reponse « vrai » du serveur Roblox
 					end,
 					onRevoke = function()
-						warn(("[WildRush] Game Pass DoubleZoo non confirme pour %s : bonus retire"):format(player.Name))
-						rec.DoubleZoo = false
+						warn(("[WildRush] Game Pass DoubleZoo non possede par %s : rien accorde"):format(player.Name))
 					end,
 				})
 				rec.DoubleZooVerifying = false
 				if outcome == "unknown" then
 					warn(
-						("[WildRush] DoubleZoo : verification impossible pour %s, bonus provisoire conserve"):format(
+						("[WildRush] DoubleZoo : verification impossible pour %s, rien accorde (relue a la connexion)"):format(
 							player.Name
 						)
 					)
@@ -199,10 +204,44 @@ local function seedFor(player, rec)
 	return os.time() * 1000 + player.UserId + rec.Counter
 end
 
+local function failedRecord()
+	return {
+		State = ZooState.new(os.time()),
+		Status = "new",
+		Failed = true,
+		Dirty = false,
+		Saving = false,
+		LastRequest = -math.huge,
+		Active = 0,
+		Counter = 0,
+	}
+end
+
+-- Donnees du profil UTILISABLES : DataService.data renvoie aussi les donnees d'un profil dont le chargement a echoue
+-- (jamais sauvegarde). Dans ce cas le zoo est marque en echec et rien n'est credite ni debite.
+local function liveData(player)
+	local profile = DataService.get(player)
+	if profile and profile.Failed then
+		local rec = records[player]
+		if rec then
+			rec.Failed = true
+			rec.Loading = false
+		end
+		return nil
+	end
+	return DataService.data(player)
+end
+
 -- Charge le zoo (bloquant : a appeler dans un thread, APRES DataService.load). Retourne true si utilisable.
 function ZooService.attach(player)
 	local data = DataService.data(player)
 	if not data then
+		return false
+	end
+	local profile = DataService.get(player)
+	if profile and (profile.Failed or profile.LockBusy) then
+		-- profil non sauvegardable : aucun zoo utilisable (jamais de credit dans un profil qui ne sera pas ecrit)
+		records[player] = failedRecord()
 		return false
 	end
 	local now = os.time()
@@ -295,6 +334,9 @@ function ZooService.markFailed(player)
 	if rec then
 		rec.Failed = true
 		rec.Loading = false
+	elseif DataService.get(player) then
+		-- aucun zoo attache (profil en echec / session ailleurs) : enregistrement en echec, jamais ecrit
+		records[player] = failedRecord()
 	end
 end
 
@@ -374,8 +416,19 @@ end
 -- Demande du client : { action = "...", ... }. Seuls les identifiants et cases sont lus.
 function ZooService.handle(player, request)
 	local rec = records[player]
-	local data = DataService.data(player)
-	if not rec or not data then
+	local data = liveData(player)
+	if not rec then
+		return
+	end
+	if not data then
+		if rec.Failed and type(request) == "table" then
+			if request.action == "view" then
+				ZooService.push(player)
+				return nil
+			end
+			notify(player, "ZooResult", { Action = request.action, Ok = false, Reason = "save_unavailable" })
+			return { ok = false, reason = "save_unavailable" }
+		end
 		return
 	end
 	local t = os.clock()
@@ -571,7 +624,7 @@ end
 -- Demande du client : valide le texte, puis applique (credit disponible) ou ouvre l'achat (produit en vente).
 function ZooService.rename(player, rawName)
 	local rec = records[player]
-	local data = DataService.data(player)
+	local data = liveData(player)
 	if not rec or not data or rec.Failed or rec.Loading then
 		return { ok = false, reason = "save_unavailable" }
 	end
@@ -606,7 +659,7 @@ function ZooService.onReceiptGranted(userId, decision)
 	end
 	local player = Players:GetPlayerByUserId(userId)
 	local rec = player and records[player]
-	local data = player and DataService.data(player)
+	local data = player and liveData(player)
 	if not rec or not data or rec.Failed or rec.Loading then
 		return
 	end
@@ -622,6 +675,7 @@ end
 -- Achat Robux CONFIRME par le gestionnaire de recu (a brancher cote Studio : aucun identifiant ici). Retourne ok, raison.
 function ZooService.grantPurchase(player, productKey, receiptId)
 	local rec = records[player]
+	liveData(player) -- profil en echec : zoo marque en echec, l'achat est represente plus tard
 	if not rec or (rec.Failed or rec.Loading) then
 		return false, "zoo_unavailable"
 	end

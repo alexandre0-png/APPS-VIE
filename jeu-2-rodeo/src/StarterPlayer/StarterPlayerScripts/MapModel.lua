@@ -65,18 +65,16 @@ function MapModel.nextStopTitle(map)
 	return string.format("Prochain arrêt : %s %d", node.Name, node.Id)
 end
 
--- « Récompense d'exploration : +50 pièces · +20 XP par mission en partie » ou, pour un niveau de boss,
+-- « Récompense d'exploration : +50 pièces · +20 points de saison par mission en partie » ou, pour un niveau de boss,
 -- « Récompense du boss : +400 pièces · Lion ancestral ».
 function MapModel.rewardLine(reward)
 	if type(reward) ~= "table" then
 		return nil
 	end
 	local parts = {}
-	if reward.Level then -- recompense de niveau (lot 4) : pieces + caisse (+ boss final)
+	if reward.Level then -- recompense de niveau (lot 4) : pieces (+ boss final)
 		local line = string.format("Récompense du niveau : +%d pièces", reward.Coins or 0)
-		if reward.Crate then
-			line ..= " · caisse " .. tostring(reward.Crate)
-		end
+		-- pas de mention de caisse tant que les caisses de niveau (lot 6) n'ont aucun consommateur
 		if reward.Trophy then
 			line ..= " · " .. tostring(reward.Trophy)
 		end
@@ -86,7 +84,7 @@ function MapModel.rewardLine(reward)
 		table.insert(parts, string.format("+%d pièces", reward.Coins))
 	end
 	if (reward.XP or 0) > 0 then
-		table.insert(parts, string.format("+%d XP", reward.XP))
+		table.insert(parts, string.format("+%d points de saison", reward.XP))
 	end
 	local text = table.concat(parts, " · ")
 	if reward.Trophy then

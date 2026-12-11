@@ -186,6 +186,7 @@ end
 -- recu rejoue) ; une erreur dedans ne remet pas l'achat en cause (le credit est deja ecrit et sauvegarde).
 -- Renvoie "PurchaseGranted" ou "NotProcessedYet" (valeurs a mapper sur Enum.ProductPurchaseDecision cote serveur).
 local inFlight = {}
+local unsaved = {} -- [PurchaseId] = decision : accorde en memoire, ecriture pas encore confirmee (onGranted en attente)
 
 function Purchases.process(receipt, deps)
 	local id = type(receipt) == "table" and receipt.PurchaseId or nil
@@ -226,12 +227,30 @@ function Purchases.processOnce(receipt, deps)
 		return deps.grantZoo(receipt.PlayerId, decision.Grant.Zoo, receipt.PurchaseId) and "PurchaseGranted"
 			or "NotProcessedYet"
 	end
+	-- Sauvegarde : une erreur est AMBIGUE (l'ecriture a pu aboutir). On ne defait jamais l'octroi : credit et recu restent
+	-- en memoire (donc un achat n'est jamais perdu et le meme recu rejoue n'est jamais credite deux fois) ; Roblox rejoue
+	-- le recu (NotProcessedYet) et le chemin « deja traite » ci-dessous ecrit AVANT de repondre PurchaseGranted.
+	local function saved(userId)
+		local ok, res = pcall(deps.save, userId)
+		return ok and res == true
+	end
+	local id = receipt.PurchaseId
 	if decision.Duplicate then
+		if not saved(receipt.PlayerId) then
+			return "NotProcessedYet" -- recu present en memoire mais pas prouve ecrit : on ne confirme pas
+		end
+		local pending = unsaved[id]
+		if pending then
+			unsaved[id] = nil
+			if deps.onGranted then
+				pcall(deps.onGranted, receipt.PlayerId, pending)
+			end
+		end
 		return "PurchaseGranted"
 	end
-	local undo = Purchases.apply(data, receipt, decision, now)
-	if not deps.save(receipt.PlayerId) then
-		undo()
+	Purchases.apply(data, receipt, decision, now) -- l'annulation retournee n'est volontairement pas utilisee ici
+	if not saved(receipt.PlayerId) then
+		unsaved[id] = decision
 		return "NotProcessedYet"
 	end
 	if deps.onGranted then

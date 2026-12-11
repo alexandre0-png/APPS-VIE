@@ -1127,14 +1127,19 @@ local function buyCoinRevive(run)
 	if not data then
 		return false
 	end
-	local ok, cost = Revive.buyWithCoins(data, run.ReviveUsed or 0, run.CoinReviveUsed or 0, run.Zone)
+	-- debit puis reapparition ; une erreur de reapparition rembourse le debit (delta inverse), l'offre reste ouverte
+	run.PendingRevive = nil -- offre consommee d'abord : un second message identique est ignore
+	local usedBefore = run.ReviveUsed
+	local ok, cost = Revive.buyAndRevive(data, run.ReviveUsed or 0, run.CoinReviveUsed or 0, run.Zone, function()
+		reviveRun(run, data, false, pending.Reason, true)
+	end)
 	if not ok then
+		run.PendingRevive = pending
+		run.ReviveUsed = usedBefore -- reviveRun l'a peut-etre deja incremente avant son erreur
 		UpdateRemote:FireClient(run.Player, "Message", "Seconde chance impossible : " .. tostring(cost))
 		return false
 	end
-	run.PendingRevive = nil
 	run.CoinReviveUsed = (run.CoinReviveUsed or 0) + 1
-	reviveRun(run, data, false, pending.Reason, true)
 	task.spawn(DataService.save, run.Player)
 	return true
 end
@@ -2298,8 +2303,9 @@ local function onPlayerAdded(player)
 		if profile and runs[player] then
 			Progress.attach(player)
 			local attached, attachErr
-			if profile.LockBusy then
-				-- session active ailleurs : aucun zoo attache, aucune collecte avant la deconnexion
+			if profile.LockBusy or profile.Failed then
+				-- session active ailleurs ou profil non charge (donc non sauvegardable) : aucun zoo attache, aucune
+				-- action zoo/calendrier/encaissement, aucun credit avant la deconnexion
 				attached = true
 				ZooService.markFailed(player)
 			else
@@ -2315,6 +2321,7 @@ local function onPlayerAdded(player)
 				ZooService.release(player)
 				return
 			end
+			Progress.finishAttach(player) -- migration des niveaux APRES le zoo evolutif (pas de paiement retroactif)
 			markHubDirty(player)
 			if runs[player] and runs[player].InHub and not GameConfig.Pause.Zoo then
 				enterHub(player)
