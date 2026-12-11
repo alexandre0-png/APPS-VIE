@@ -396,6 +396,7 @@ local function rollPet(s, eggTier, guaranteed, fixed)
 	local open = Config.debugForceTier(RunService:IsStudio()) and Config.allEventTags() or Lot7.L16.openEv(os.time()) -- A5 : espèces d'événement / de saison seulement dans leur fenêtre (A9 : toutes, Studio seulement)
 	local pet = Rules.rollPet(eggTier, up, alien, rnd, guaranteed, open)
 	pet.p = L15.Rewards.featuredPick(Config, L15.Rewards.rotation(Config, L15.Rewards.weekOf(os.time() // 86400)), pet.p, rnd) -- lot 15 : espèce vedette de la semaine (poids x2)
+	pet.m = Rules.fitMut(pet.p, pet.m) -- lot B : la vedette change l'espèce : la variante est ramenée à une variante compatible avec la nouvelle espèce
 	return pet, up, alien, open
 end
 
@@ -1322,7 +1323,7 @@ function hatch(s, i, quiet)
 		sync(s)
 		return
 	end
-	local big = Config.tierAtLeast(def.tier, "announce") or p.m > 1 or p.s >= 4
+	local big = Config.tierAtLeast(def.tier, "announce") or p.m > 1 or (Config.sizeRank(p.s) or 0) >= 4
 	local col = Config.MUTS[p.m].color or Config.TIERS[def.tier].color
 	Builder.burst(s.plot.pads[i].part.Position + Vector3.new(0, 3, 0), col, big and 90 or 25, big)
 	-- Rareté élevée ou tirage secret : cercle runique au sol, particules, pilier de lumière et contour lumineux du pet (Config.AURA)
