@@ -42123,7 +42123,12 @@ local function revealCard(info, viaFx)
 	local tier = Config.TIERS[def.tier]
 	popToken += 1
 	local token = popToken
-	popEmoji.Text = def.emoji
+	-- thème icônes : l'animal s'affiche en PNG ; sans PNG, rien (jamais d'emoji à l'apparition)
+	local popUrl = L10.iconUrl(L10.IconKeys.species(Config.BESTIARY, info.p))
+	popEmoji.Text = ""
+	local popImg = popEmoji:FindFirstChild("PopIcon") or make("ImageLabel", { Name = "PopIcon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(104, 104) }, popEmoji)
+	popImg.Image = popUrl or ""
+	popImg.Visible = popUrl ~= nil
 	popEmoji.Rotation = -14
 	TweenService:Create(popEmoji, TweenInfo.new(0.5, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
 	popRarity.Text = Config.tierAtLeast(def.tier, "announce") and ("★ " .. string.upper(tier.name) .. " ★") or string.upper(tier.name)
@@ -42349,7 +42354,8 @@ local function addRow(o)
 	L10.shadow(f, "card")
 	-- thème icônes : PNG uploadée si le serveur l'a publiée (o.iconKey), sinon l'emoji de repli o.icon
 	local iconUrl = o.iconKey and L10.iconUrl(o.iconKey) or nil
-	local ic = text(f, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 0.7, BackgroundColor3 = Color3.new(0, 0, 0), Text = iconUrl and "" or (o.icon or ""), TextSize = 28 })
+	-- une créature sans PNG n'affiche rien (pas d'emoji) ; les autres lignes gardent leur emoji de repli
+	local ic = text(f, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 0.7, BackgroundColor3 = Color3.new(0, 0, 0), Text = (iconUrl or o.iconKey) and "" or (o.icon or ""), TextSize = 28 })
 	if iconUrl then
 		make("ImageLabel", { Name = "RowIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(0.9, 0.9), Position = UDim2.fromScale(0.05, 0.05), Image = iconUrl, ScaleType = Enum.ScaleType.Fit }, ic)
 	end
