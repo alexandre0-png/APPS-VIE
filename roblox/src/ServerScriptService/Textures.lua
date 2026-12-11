@@ -220,6 +220,11 @@ function Textures.new(Config, deps)
 			return "skip" -- pas de clé : couleur seule (Assets.colorize), rien à marquer
 		end
 		local key = info.key
+		-- lot 20 : clé de repli (Config.TEXTURE_FALLBACK, ex. pierre_clair -> pierre) quand la clé n'a pas d'id ou que son image ne s'est pas résolue
+		local fbKey = type(Config.TEXTURE_FALLBACK) == "table" and Config.TEXTURE_FALLBACK[key] or nil
+		if type(fbKey) == "string" and ids[fbKey] ~= nil and (ids[key] == nil or (T.ready and T.urls[key] == nil)) then
+			key = fbKey
+		end
 		if ids[key] == nil then
 			pcall(function()
 				p:SetAttribute(Textures.ATTR, "?")

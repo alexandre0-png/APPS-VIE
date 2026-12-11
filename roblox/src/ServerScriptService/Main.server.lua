@@ -1028,13 +1028,14 @@ local function rebuildFollowers(s)
 end
 
 ---------------------------------------------------------------- Annonces (ce serveur + tous les serveurs)
-local function announce(text)
+-- Lot 20 : iconKey (facultatif) = icône PNG de la créature citée (le texte ne contient plus d'emoji de créature) ; transmise aussi aux autres serveurs.
+local function announce(text, iconKey)
 	for _, pl in ipairs(Players:GetPlayers()) do
-		notify(pl, text)
+		notify(pl, text, nil, iconKey)
 	end
 	task.spawn(function()
 		pcall(function()
-			MessagingService:PublishAsync("ChipeAnnounce", { sid = Data.SERVER_ID, text = text })
+			MessagingService:PublishAsync("ChipeAnnounce", { sid = Data.SERVER_ID, text = text, ik = type(iconKey) == "string" and iconKey or nil })
 		end)
 	end)
 end
@@ -1043,8 +1044,9 @@ task.spawn(function() -- SubscribeAsync attend le réseau : ne pas bloquer le d�
 		MessagingService:SubscribeAsync("ChipeAnnounce", function(msg)
 			local m = msg.Data
 			if type(m) == "table" and m.sid ~= Data.SERVER_ID and type(m.text) == "string" then
+				local ik = (type(m.ik) == "string" and Config.ICONS[m.ik] ~= nil) and m.ik or nil -- clé inconnue d'un autre serveur : ignorée
 				for _, pl in ipairs(Players:GetPlayers()) do
-					notify(pl, m.text)
+					notify(pl, m.text, nil, ik)
 				end
 			end
 		end)
@@ -1173,12 +1175,14 @@ end
 -- Lot 10 : annonces d'un tirage d'après Odds.fx. Monde (N >= 1 000 000 ou rareté >= Secret) et ancienne règle (bandeau serveur, mutation >= Alien, Colossal) :
 -- tous les serveurs ; serveur seul : N >= 10 000 ou Ultra Rare ; panneau « 1 sur N » au-dessus du pad pendant quelques secondes dès N >= 1 000 (visible de tous).
 function Lot7.oddsAnnounce(s, i, def, p, odds, fx)
-	local text = "🌟 " .. s.player.DisplayName .. " vient d'obtenir " .. def.emoji .. " " .. Config.petName(p.p, p.s, p.m) .. " !" .. (odds and (" (" .. Lot7.Odds.label(odds) .. ")") or "")
+	-- lot 20 : texte sans emoji de créature ; l'interface affiche l'icône PNG de l'espèce (iconKey) si elle est publiée
+	local text = "🌟 " .. s.player.DisplayName .. " vient d'obtenir " .. Config.petName(p.p, p.s, p.m) .. " !" .. (odds and (" (" .. Lot7.Odds.label(odds) .. ")") or "")
+	local ik = Lot7.IconKeys.species(Config.BESTIARY, p.p)
 	if Config.tierAtLeast(def.tier, "serverBanner") or p.m >= 5 or p.s == 5 or fx.announceWorld then
-		announce(text)
+		announce(text, ik)
 	elseif fx.announceServer then
 		for _, pl in ipairs(Players:GetPlayers()) do
-			notify(pl, text)
+			notify(pl, text, nil, ik)
 		end
 	end
 	local pad = s.plot and s.plot.pads[i]
@@ -5163,7 +5167,7 @@ do
 		local names = {}
 		for _, e in ipairs(o.team or {}) do
 			local def = Config.PETS[e.p]
-			names[#names + 1] = def and (def.emoji .. " " .. def.name) or "?"
+			names[#names + 1] = def and def.name or "?" -- lot 20 : sans emoji de créature
 		end
 		return "Équipe adverse : " .. table.concat(names, ", ") .. (o.kind == "champion" and " · victoire = Œuf " .. tierName(o.guaranteedEgg) .. " garanti" or "")
 	end
@@ -5275,7 +5279,7 @@ do
 				end
 				d.dex[key].n = d.dex[key].n + 1
 				d.dex[key].b = math.max(d.dex[key].b, Config.SIZES[sp.s].mult * Config.MUTS[sp.m].mult)
-				got[#got + 1] = Config.PETS[sp.p].emoji .. " " .. Config.PETS[sp.p].name
+				got[#got + 1] = Config.PETS[sp.p].name -- lot 20 : sans emoji de créature
 			end
 			for _, i in ipairs(eff.take) do
 				refreshPad(s, i)
@@ -6946,14 +6950,14 @@ do
 					return false, "🥚 Aucune créature de cet œuf n'est disponible en ce moment : ton achat sera livré plus tard (rien n'est perdu)."
 				end
 				local where, at = L16.storeEgg(s, Config.PETS[sp].tier, nil, sp)
-				bits[#bits + 1] = "🥚 " .. Config.PETS[sp].emoji .. " " .. Config.PETS[sp].name .. " garanti (" .. Config.TIERS[Config.PETS[sp].tier].name .. ") : " .. L16.whereText(where, at)
+				bits[#bits + 1] = "🥚 " .. Config.PETS[sp].name .. " garanti (" .. Config.TIERS[Config.PETS[sp].tier].name .. ") : " .. L16.whereText(where, at)
 					.. (how == "fallback" and " (aucun choix enregistré : premier choix de l'offre du jour)" or "")
 			else
 				for _, e in ipairs(eggs) do
 					for i = 1, e.n do
 						local sp = e.species and e.species[i] or nil -- lot 18 : packs = créatures PRÉCISES (Shop.EFFECTS[...].eggs[k][3])
 						local where, at = L16.storeEgg(s, e.tier, nil, sp or true)
-						bits[#bits + 1] = "🥚 " .. (sp and (Config.PETS[sp].emoji .. " " .. Config.PETS[sp].name .. " garanti") or ("Œuf " .. Config.TIERS[e.tier].name)) .. " (" .. Config.TIERS[e.tier].name .. ") : " .. L16.whereText(where, at)
+						bits[#bits + 1] = "🥚 " .. (sp and (Config.PETS[sp].name .. " garanti") or ("Œuf " .. Config.TIERS[e.tier].name)) .. " (" .. Config.TIERS[e.tier].name .. ") : " .. L16.whereText(where, at)
 					end
 				end
 			end

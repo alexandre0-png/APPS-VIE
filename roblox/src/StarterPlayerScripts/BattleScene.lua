@@ -1155,6 +1155,9 @@ function BattleScene.create(o)
 						local u = sd and sd.units and sd.units[sd.active]
 						if S.alive and pz and not pz.fainted and u and (u.hp == nil or u.hp > 0) and S.playAnim(pz, "Happy") then
 							pz.animLive = true
+						elseif S.alive and pz and pz.fainted and pz.anim and pz.anim.state == "Faint" and S.playAnim(pz, "Idle") then
+							-- lot 20 : la créature K.O. se relève doucement à la fin du combat (Faint -> Getup -> Idle ; sans PetAnimMotion : retour direct au repos)
+							pz.animLive = true
 						end
 					end
 				end)
@@ -1310,7 +1313,15 @@ function BattleScene.create(o)
 								pz.fainted = true
 								pz.animLive = true
 							end
-						elseif cue.anim == "heal" or cue.anim == "guard" then
+						elseif cue.anim == "guard" then
+							-- lot 20 : posture de défense de l'espèce (PetAnimMotion : garde, esquive ou bouclier) ; sans module ni animateur : le petit saut d'origine
+							if not S.playAnim(S.puppets[cue.actor], "Defend") then
+								hop(cue.actor)
+							end
+							if cue.popup then
+								popup(cue.popup.side, cue.popup.text, cue.popup.rgb, 22, 36, 14)
+							end
+						elseif cue.anim == "heal" then
 							hop(cue.actor)
 							if cue.popup then
 								popup(cue.popup.side, cue.popup.text, cue.popup.rgb, 22, 36, 14)

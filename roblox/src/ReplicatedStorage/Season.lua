@@ -266,7 +266,7 @@ function Season.new(Config, SD)
 			local sp = pool[((n * 7 + t + i - 1) % #pool) + 1]
 			list[i] = sp
 			local p = Config.PETS[sp]
-			names[#names + 1] = (p.emoji or "") .. " " .. p.name
+			names[#names + 1] = p.name -- lot 20 : sans emoji de créature (icône PNG côté interface)
 		end
 		g.species = list
 		g.label = tostring(g.name) .. " : " .. table.concat(names, ", ") -- g.name reste le nom de la rareté (compatibilité)

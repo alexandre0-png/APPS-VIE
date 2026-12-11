@@ -5,6 +5,10 @@
 -- sinon Idle). Compatible avec la respiration « Bob » de Client.client.lua (déplacement rigide du modèle entier : la pose reste relative à la racine).
 -- Budget : pets à moins de RADIUS studs de la caméra, au plus MAX_PETS (les plus proches), choix refait toutes les 0,5 s ; au-delà de HALF_RATE studs,
 -- une image sur deux. Interrupteur : Config.Animations.petAnim3D. Une erreur coupe l'animation pour la session (poses de repos restituées).
+-- LOT 20 : les pets SUIVEURS (balise « Follower ») sont aussi animés : Run / Fly / Swim selon leur famille quand ils se déplacent (PetAnimMotion, interrupteur
+-- petMove ; sinon Walk), arrêt doux (fondu) puis repos. Au repos, respiration / regard / tic (AutoIdle, interrupteur petIdle) pour les IDLE_MAX pets les plus
+-- proches seulement : coût borné (aucune boucle de plus, une gigue toutes les 6 à 12 s). Espèce lue dans l'attribut Species (Builder.pet) ; mouvement global
+-- (envol, inclinaison) NON appliqué (partsOnly : le suivi et la respiration « Bob » du client déplacent déjà le modèle entier ; seules les pièces s'animent). Une seule boucle (RenderStepped) pour tous les pets ; pilotes libérés hors du rayon.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
@@ -17,6 +21,7 @@ local PetAnim = require(Shared:WaitForChild("PetAnim"))
 local RADIUS = 90
 local MAX_PETS = 30
 local HALF_RATE = 45
+local IDLE_MAX = 12 -- lot 20 : pets au plus avec gigues d'Idle (les plus proches)
 local POP_WAIT = 0.75 -- s : on laisse finir l'apparition (mise à l'échelle « PopIn ») avant de mesurer la pose de repos
 
 local drivers = {} -- modèle -> { anim, last = Vector3, speed, skip }
@@ -46,11 +51,13 @@ end
 -- Choix des pets animés : les plus proches de la caméra, dans le rayon.
 local function pick(camPos)
 	local list = {}
-	for _, m in ipairs(CollectionService:GetTagged("Bob")) do
-		if m:IsA("Model") and m.Parent and m.PrimaryPart and not CollectionService:HasTag(m, "PetFace") then
-			local dist = (m.PrimaryPart.Position - camPos).Magnitude
-			if dist < RADIUS then
-				list[#list + 1] = { m = m, dist = dist }
+	for _, tag in ipairs({ "Bob", "Follower" }) do -- lot 20 : suiveurs aussi
+		for _, m in ipairs(CollectionService:GetTagged(tag)) do
+			if m:IsA("Model") and m.Parent and m.PrimaryPart and not CollectionService:HasTag(m, "PetFace") then
+				local dist = (m.PrimaryPart.Position - camPos).Magnitude
+				if dist < RADIUS then
+					list[#list + 1] = { m = m, dist = dist, follower = tag == "Follower" }
+				end
 			end
 		end
 	end
@@ -61,6 +68,7 @@ local function pick(camPos)
 	local out = {}
 	for i = 1, math.min(MAX_PETS, #list) do
 		keep[list[i].m] = true
+		list[i].idle = i <= IDLE_MAX
 		out[#out + 1] = list[i]
 	end
 	for m in pairs(drivers) do
@@ -90,7 +98,12 @@ local function stepAll(dt)
 			if not (ago and ago < POP_WAIT) then
 				local d = drivers[m]
 				if not d then
-					d = { anim = PetAnim.new(m, { mode = "cframe", manual = true }), last = root.Position, speed = 0, acc = 0, flip = false }
+					local sp = m:GetAttribute("Species")
+					local h = 2
+					pcall(function()
+						h = m:GetExtentsSize().Y
+					end)
+					d = { anim = PetAnim.new(m, { mode = "cframe", manual = true, species = type(sp) == "string" and sp or nil, scale = h, partsOnly = true }), last = root.Position, speed = 0, acc = 0, flip = false }
 					drivers[m] = d
 				elseif d.anim.rootSize ~= root.Size then -- remis à l'échelle (forme 2, apparition) : nouvelle pose de repos
 					d.anim:Recapture()
@@ -99,7 +112,9 @@ local function stepAll(dt)
 				local flat = Vector3.new(pos.X - d.last.X, 0, pos.Z - d.last.Z).Magnitude
 				d.last = pos
 				d.speed = d.speed * 0.8 + (dt > 0 and flat / dt or 0) * 0.2
-				d.anim:Play(PetAnim.worldState({ speed = d.speed, bornAgo = ago, night = night }))
+				d.anim.AutoIdle = e.idle == true and Config.animEnabled("petIdle")
+				local prof = d.anim.profile
+				d.anim:Want(PetAnim.worldWant({ speed = d.speed, bornAgo = ago, night = night, follower = e.follower, move = prof and prof.move or nil, moveOn = Config.animEnabled("petMove") }))
 				d.acc = d.acc + dt
 				d.flip = not d.flip
 				if e.dist < HALF_RATE or d.flip then

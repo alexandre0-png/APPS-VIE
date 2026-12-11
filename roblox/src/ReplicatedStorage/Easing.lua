@@ -293,4 +293,21 @@ function Easing.guard(isEnabled, failed, name, fn, onError)
 	return ok
 end
 
+-- Lot 20 : transparence de la rune `idx` (1..count) du Grand Œuf au temps t (s) : une seule rune s'allume à la fois, en tournant (tour complet = period s).
+-- Pic sinusoïdal (trMin au sommet), trMax au repos. Pur, jamais d'erreur ; valeurs hors bornes ramenées à [trMin, trMax].
+function Easing.runePulse(idx, count, t, period, trMin, trMax)
+	count = (type(count) == "number" and count >= 1) and math.floor(count) or 6
+	period = (type(period) == "number" and period > 0) and period or 4.8
+	trMin = type(trMin) == "number" and trMin or 0
+	trMax = type(trMax) == "number" and trMax or 0.55
+	local i = (type(idx) == "number" and idx == idx) and idx or 1
+	local tt = (type(t) == "number" and t == t) and t or 0
+	local ph = (tt / period * count - (i - 1)) % count
+	local k = 0
+	if ph < 1 then
+		k = math.sin(math.pi * ph)
+	end
+	return trMax - (trMax - trMin) * k
+end
+
 return Easing

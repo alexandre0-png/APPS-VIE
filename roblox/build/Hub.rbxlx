@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
 <Meta name="ExplicitAutoJoints">true</Meta>
-<Item class="Workspace" referent="RBX125"><Properties><string name="Name">Workspace</string><bool name="StreamingEnabled">false</bool></Properties></Item>
-<Item class="ReplicatedFirst" referent="RBX128"><Properties><string name="Name">ReplicatedFirst</string></Properties><Item class="LocalScript" referent="RBX126"><Properties><string name="Name">LoadingScreen</string><ProtectedString name="Source"><![CDATA[-- LocalScript : ReplicatedFirst/LoadingScreen
+<Item class="Workspace" referent="RBX127"><Properties><string name="Name">Workspace</string><bool name="StreamingEnabled">false</bool></Properties></Item>
+<Item class="ReplicatedFirst" referent="RBX130"><Properties><string name="Name">ReplicatedFirst</string></Properties><Item class="LocalScript" referent="RBX128"><Properties><string name="Name">LoadingScreen</string><ProtectedString name="Source"><![CDATA[-- LocalScript : ReplicatedFirst/LoadingScreen
 -- Écran de chargement : image d'accroche plein écran (Decal 140180423430231) sur fond bleu nuit, barre de progression lissée, « Chargement des œufs… ».
 -- Ne bloque jamais le jeu : tout est sous pcall, délai maximal (LoadingPlan.CFG.maxShow), garde-fou indépendant de la boucle. Fondu au premier personnage
 -- ET après 2 s au moins, puis Destroy et déconnexions (aucune instance ni connexion restante). Aucune donnée du joueur, aucun remote.
@@ -191,7 +191,7 @@ end
 
 -- Garde-fou indépendant de la boucle : l'écran disparaît au plus tard à maxShow + 3 s, même si Heartbeat ne tourne plus
 task.delay(CFG.maxShow + 3, close)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX127"><Properties><string name="Name">LoadingPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedFirst/LoadingPlan
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX129"><Properties><string name="Name">LoadingPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedFirst/LoadingPlan
 -- Écran de chargement : logique PURE (aucun service, aucune instance), testée hors Roblox. Le script LoadingScreen.client.lua l'appelle à chaque image.
 -- Vit dans ReplicatedFirst (et non ReplicatedStorage) : ce dossier est répliqué en premier, ReplicatedStorage peut arriver après l'écran.
 -- L'identifiant de l'image est donc répété ici ; Config.LOADING.image (ReplicatedStorage) doit rester identique (test « tests/loading.luau »).
@@ -348,7 +348,7 @@ end
 
 return LoadingPlan
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="ReplicatedStorage" referent="RBX207"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX206"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX129"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
+<Item class="ReplicatedStorage" referent="RBX211"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX210"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
 -- Toutes les données d'équilibrage du jeu. Modifie ici, rien d'autre à toucher.
 local Config = {}
 
@@ -2108,6 +2108,9 @@ Config.PET_STATES = { abilityMinTier = 4, abilityInterval = 9 }
 Config.Animations = {
 	enabled = true, -- interrupteur général
 	gates = true, -- lot 19 : portillons Blender qui s'ouvrent à l'approche (Animations.client, balise FenceGate)
+	runes = true, -- lot 20 : runes du nouveau Grand Œuf qui pulsent une par une (Animations.client, balise RunePulse ; Config.LOT20.runes)
+	petIdle = true, -- lot 20 : respiration / regard / tic au repos des pets de la base et des suiveurs (PetAnimWorld, AutoIdle de PetAnim)
+	petMove = true, -- lot 20 : pets suiveurs en Run / Fly / Swim selon leur famille quand le propriétaire se déplace (PetAnimWorld)
 	eggShake = true, -- l'œuf tremble puis blanchit juste avant d'éclore
 	eggBounce = true, -- les œufs (nids, bases, portés) rebondissent légèrement
 	hatchSquash = true, -- squash & stretch de l'œuf avant l'éclosion et du pet à son apparition
@@ -2390,7 +2393,7 @@ Config.RANKS = {
 	{ chapter = 3, name = "Chipeur", emoji = "🧤" },
 	{ chapter = 6, name = "Maître Chipeur", emoji = "🥷" },
 	{ chapter = 9, name = "Seigneur des Couvées", emoji = "👑" },
-	{ chapter = 12, name = "Roi des Couvées", emoji = "🐉" },
+	{ chapter = 12, name = "Roi des Couvées", emoji = "🔱" }, -- lot 20 : plus d'emoji de créature dans les notifications
 }
 
 -- Histoire : suite de chapitres. type = hatch | steal | train (secondes) | species (espèces découvertes) | tier (pet de rareté >= `tier` obtenu)
@@ -3313,7 +3316,7 @@ Config.NPCS = {
 	nora = { name = "Nora la Collectionneuse", role = "trade", model = "npc.nora", emoji = "📒" },
 	lina = { name = "Lina la Dresseuse", role = "fight", model = "npc.lina", emoji = "🌿", types = { "Plante", "Eau", "Glace" }, signature = "Koala" },
 	bruno = { name = "Bruno le Costaud", role = "fight", model = "npc.bruno", emoji = "🔨", types = { "Terre", "Feu" }, signature = "Ours brun" },
-	kai = { name = "Maître Kaï", role = "champion", model = "npc.kai", emoji = "🦊", types = { "Feu", "Eau", "Plante", "Glace", "Foudre", "Terre", "Ciel", "Ombre", "Lumière" }, signature = "Renard à neuf queues" },
+	kai = { name = "Maître Kaï", role = "champion", model = "npc.kai", emoji = "🥋", types = { "Feu", "Eau", "Plante", "Glace", "Foudre", "Terre", "Ciel", "Ombre", "Lumière" }, signature = "Renard à neuf queues" },
 }
 
 -- F.2 (valeurs exactes de la spécification).
@@ -3691,8 +3694,52 @@ for key, e in pairs({ ui_taille_minuscule = "🔹", ui_taille_mini = "🔹", ui_
 	Config.ICON_FALLBACK[key] = e
 end
 
+-- LOT 20 (lot FINAL Blender : roblox/blender/uploaded_ids_final_blender.json, tous Approved). Rien n'est vu dans Studio.
+-- Chaîne de repli : nouveau modèle -> ancien modèle (gardiens : modèle d'origine de Config.Assets.models.guards ; méduse : modèle du lot 19 ; grand œuf et colisée :
+-- prevId de DecorData) -> repli procédural. Les ids du lot 19 des gardiens sont REMPLACÉS (plus chargés). Tapis (conveyor_belt_wide, conveyor_end) livrés mais NON
+-- branchés : les tapis sont supprimés du jeu (decorOff.conveyor_belt). ui_mutation_celeste (FBX) non utilisé : l'icône PNG (décal) suffit à l'interface.
+Config.LOT20 = {
+	enabled = true,
+	guards = { dog = 114770034176211, wolf = 75213017939108, bear = 105153856623240 }, -- guards_dog_gus, guards_wolf_mara, guards_bear_zed (retouchés)
+	mobsV2 = { meduse_brumeuse = 93157278836485 }, -- mob_meduse_brumeuse refaite (l'id du lot 19 reste le repli : Config.Assets.models.mobs)
+	fx = { aura_celeste = 126051712128435 }, -- aura des pets Céleste (mutation 6) à l'éclosion 3D (Hatch3DPlan.fxKeys)
+	decor = { grand_oeuf = 105937533403248, arena_colosseum = 82892534145235 }, -- DecorData (ancien id en prevId)
+	pierreClair = 107000059120476, -- texture `pierre_clair` (décal) : repli sur `pierre` si elle ne se résout pas (Config.TEXTURE_FALLBACK)
+	unused = { conveyor_belt_wide = 106219607473512, conveyor_end = 97551560077039, ui_mutation_celeste_fbx = 116931381356548 },
+	-- Runes du Grand Œuf (pièces Runes_G1..Runes_G6 du nouveau modèle, au hub) : le CLIENT les fait pulser une par une (Animations.client, balise « RunePulse »).
+	-- Repli : ancien modèle ou monument procédural = aucune rune balisée, rien ne pulse. period = tour complet des 6 runes (s) ; trMin / trMax = transparence.
+	runes = { prefix = "Runes_G", count = 6, period = 4.8, trMin = 0, trMax = 0.55, range = 140 },
+}
+Config.TEXTURE_FALLBACK = Config.TEXTURE_FALLBACK or {}
+do
+	local L20, A = Config.LOT20, Config.Assets
+	if L20.enabled then
+		A.modelsV2.guards = A.modelsV2.guards or {}
+		A.modelsV2.guards.dog, A.modelsV2.guards.wolf, A.modelsV2.guards.bear = L20.guards.dog, L20.guards.wolf, L20.guards.bear
+		A.modelsV2.mobs = A.modelsV2.mobs or {}
+		for k, id in pairs(L20.mobsV2) do
+			A.modelsV2.mobs[k] = id
+		end
+		A.modelsV2Alias.mobs = true -- plafond de la méduse v2 = modelsMaxParts["mobs.meduse_brumeuse"] (44)
+		A.models.fx = A.models.fx or {}
+		for k, id in pairs(L20.fx) do
+			A.models.fx[k] = id
+			A.modelsMaxParts["fx." .. k] = (Config.LOT19 and Config.LOT19.fxMaxParts) or 24
+		end
+		Config.TEXTURES.pierre_clair = L20.pierreClair
+		Config.TEXTURE_FALLBACK.pierre_clair = "pierre"
+	end
+end
+-- Icônes PNG du lot 20 (DÉCALS) : gardiens, méduse, aura et mutation Céleste (IconKeys.MUTATION["Céleste"]).
+for key, id in pairs({ guards_dog_gus = 75563523342704, guards_wolf_mara = 86744764269293, guards_bear_zed = 102830431407341, mob_meduse_brumeuse = 120210927717542,
+	fx_aura_celeste = 137704705181037, ui_mutation_celeste = 107371310056508 }) do
+	Config.ICONS[key] = id
+end
+-- Repli emoji seulement pour l'icône d'interface ui_* ; gardiens, méduse et aura : PNG seule (règle des icônes de créature).
+Config.ICON_FALLBACK.ui_mutation_celeste = "✨"
+
 return Config
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">Easing</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Easing
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">Easing</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Easing
 -- Fonctions d'animation PURES (aucun service Roblox, aucun Instance) : courbes, squash & stretch, rebonds, clignements, regards,
 -- paramètres de confettis et garde-fou d'exécution. Testées hors de Roblox (tests/run.luau). Le client (Animations.client.lua)
 -- ne fait qu'appliquer ces valeurs aux objets.
@@ -3987,8 +4034,25 @@ function Easing.guard(isEnabled, failed, name, fn, onError)
 	return ok
 end
 
+-- Lot 20 : transparence de la rune `idx` (1..count) du Grand Œuf au temps t (s) : une seule rune s'allume à la fois, en tournant (tour complet = period s).
+-- Pic sinusoïdal (trMin au sommet), trMax au repos. Pur, jamais d'erreur ; valeurs hors bornes ramenées à [trMin, trMax].
+function Easing.runePulse(idx, count, t, period, trMin, trMax)
+	count = (type(count) == "number" and count >= 1) and math.floor(count) or 6
+	period = (type(period) == "number" and period > 0) and period or 4.8
+	trMin = type(trMin) == "number" and trMin or 0
+	trMax = type(trMax) == "number" and trMax or 0.55
+	local i = (type(idx) == "number" and idx == idx) and idx or 1
+	local tt = (type(t) == "number" and t == t) and t or 0
+	local ph = (tt / period * count - (i - 1)) % count
+	local k = 0
+	if ph < 1 then
+		k = math.sin(math.pi * ph)
+	end
+	return trMax - (trMax - trMin) * k
+end
+
 return Easing
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">Cinema</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Cinema
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">Cinema</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Cinema
 -- Logique PURE des cinématiques (aucun service Roblox, aucune Instance) : séquences de plans, lecteur à états (lecture, skip, abandon,
 -- reprise), interpolation de caméra, directeur qui enchaîne une file. Easing est injecté : require(Cinema).new(Easing).
 -- Le client (Cinematics.client.lua) ne fait qu'appliquer ces valeurs à la caméra.
@@ -4168,7 +4232,7 @@ function Cinema.new(Easing)
 end
 
 return Cinema
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">VfxKit</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/VfxKit
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX134"><Properties><string name="Name">VfxKit</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/VfxKit
 -- Effets visuels 3D : DONNÉES PURES (préréglages nommés = séquences de pièces Blender, émetteurs de particules, faisceau, surbrillance) et
 -- fonctions de planification testées hors de Roblox (qualité Élevé / Moyen / Bas, plafonds mobiles, effets par rareté), puis EXÉCUTION côté
 -- client (VfxKit.play) : chaque pièce est un modèle Blender blanc (`Nom__FFFFFF`, Neon) cloné depuis ReplicatedStorage.VfxTemplates, recoloré
@@ -4514,7 +4578,7 @@ function VfxKit.new(Config, Easing)
 end
 
 return VfxKit
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">CinematicKit</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/CinematicKit
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX135"><Properties><string name="Name">CinematicKit</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/CinematicKit
 -- Caméras de cinématique : LOGIQUE PURE (aucun service Roblox) testée hors de Roblox. Un « plan » est une liste de prises { dur, pos, look, toPos, toLook,
 -- fov, toFov, path, ease, shake, slow, text, title, fx, anchor } dans le repère de son ancre ; trajectoires : travelling (linéaire), orbite autour du
 -- point visé, plongée (de haut en bas), zoom dolly (la caméra avance et le champ de vision se resserre). Bandes noires, cartons de titre, tremblement,
@@ -4815,7 +4879,7 @@ function CinematicKit.new(Easing, Cinema)
 end
 
 return CinematicKit
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX134"><Properties><string name="Name">Placement</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Placement
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX136"><Properties><string name="Name">Placement</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Placement
 -- Pose PLANIFIÉE du décor Blender (arbres, rochers, buissons, cabanes, barrières, ponts) : logique PURE, déterministe, testée hors de Roblox.
 -- Principes : une grille de cellules parcourue dans un ordre fixe (aucun tirage libre), chaque objet a une empreinte circulaire ; il n'est posé que si son
 -- empreinte ne touche NI l'eau (lacs, rivières, fontaine, douve), NI un chemin, NI la place, l'arène, un territoire, une base, un secret ou une plume
@@ -5464,7 +5528,7 @@ function Placement.new(Config, MapGeo)
 end
 
 return Placement
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX135"><Properties><string name="Name">MapGeo</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/MapGeo
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX137"><Properties><string name="Name">MapGeo</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/MapGeo
 -- REFONTE (lot 2) : géométrie PURE de la carte 700 x 500 (Config.Map2 et Config.TERR), testée hors de Roblox. Source unique pour Builder, Scenery,
 -- Placement, la mini-carte et les tests : bases orientées vers la place (spawn devant), territoires, chemins, eau (lacs, rivières en polylignes,
 -- fontaine, douve), murs invisibles de la rivière du Nord coupés aux ponts, hauteur du sol (plateau du château, collines), accessibilité d'un point.
@@ -6097,7 +6161,7 @@ function MapGeo.new(Config, fresh)
 end
 
 return MapGeo
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX136"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Culling
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX138"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Culling
 -- Masquage des zones éloignées, côté client, SANS toucher à StreamingEnabled : logique PURE testée hors de Roblox. Une zone (domaine : plateau et contenu) plus
 -- loin que `cullAt` du joueur est masquée (transparence locale, lumières, particules et étiquettes coupées) ; elle réapparaît en dessous de `showAt`
 -- (hystérésis : pas de clignotement à la limite). Le travail est découpé en lots (`chunks`) pour ne jamais bloquer une image.
@@ -6135,7 +6199,7 @@ function Culling.chunks(list, size)
 end
 
 return Culling
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX137"><Properties><string name="Name">AssetReportUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/AssetReportUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX139"><Properties><string name="Name">AssetReportUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/AssetReportUi
 -- Diagnostic visible des modèles Blender (Config.Debug.AssetReport) : petite étiquette « Blender N/M » en bas à gauche (hub et partie) ; un clic ou F4 ouvre le
 -- rapport complet (catégories et échecs : nom, ID, message). Le rapport vient du serveur (StringValue « AssetReport » dans ReplicatedStorage), imprimé aussi
 -- dans la console client par lignes « [Assets] ». Tout sous pcall, jamais d'erreur.
@@ -6223,7 +6287,7 @@ function AssetReportUi.start(Config, player, ReplicatedStorage, UserInputService
 end
 
 return AssetReportUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX138"><Properties><string name="Name">MiniMap</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/MiniMap
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX140"><Properties><string name="Name">MiniMap</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/MiniMap
 -- Mini-carte : projection PURE (testée) d'un point du monde vers un disque centré sur le joueur, nord en haut (axe -Z vers le haut de l'écran).
 -- `radius` = studs représentés du centre au bord, `half` = demi-taille du disque en pixels. Les repères importants (base, zones, portails) sont ramenés
 -- au bord quand ils sont trop loin (`clamp`), les autres (gardiens) disparaissent hors du disque.
@@ -6286,7 +6350,7 @@ function MiniMap.featherMarks(spots, px, pz, range)
 end
 
 return MiniMap
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX139"><Properties><string name="Name">Battle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Battle   (LOT 12 partie A : moteur refait, D.1 à D.4 et D.6 de LOTS_9_PLUS.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX141"><Properties><string name="Name">Battle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Battle   (LOT 12 partie A : moteur refait, D.1 à D.4 et D.6 de LOTS_9_PLUS.md)
 -- Moteur de combat PUR (aucun service Roblox) de l'Arène des pets : équipes de 3 pets, tour par tour, résolution DÉTERMINISTE d'après une graine.
 -- Le serveur est la seule autorité : le client n'envoie qu'une intention (attaque, spécial, changer de pet) et rejoue les événements reçus.
 -- Types (9) : 3 triangles primaires (BEATS, x1,5 / x0,67) : Feu > Nature > Eau > Feu, Lumière > Ombre > Ciel > Lumière, Terre > Foudre > Glace > Terre ;
@@ -6814,7 +6878,7 @@ function Battle.view(st)
 end
 
 return Battle
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX140"><Properties><string name="Name">Layout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Layout
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX142"><Properties><string name="Name">Layout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Layout
 -- Disposition PURE de l'interface fixe (HUD) : tout est ancré aux bords (compteurs et objectif à gauche, bannière et notifications en haut
 -- à droite, conseils en bas à gauche, boutons de menu en colonne en bas à droite) ; la zone centrale reste libre pour voir le personnage.
 -- Testée avec une matrice d'appareils (tests/run.luau). Unités : pixels « de conception » ; le HUD est mis à l'échelle par `scale`.
@@ -6878,7 +6942,7 @@ function Layout.centerRect(vw, vh)
 end
 
 return Layout
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX141"><Properties><string name="Name">Party</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Party
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX143"><Properties><string name="Name">Party</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Party
 -- Logique PURE du hub : file d'attente des zones de lancement (1 à 5 joueurs), création de partie, registre des parties ouvertes
 -- (visibles des amis), rejoindre en cours de partie, repli de téléportation. Toutes les dépendances Roblox sont injectées pour pouvoir
 -- tester avec un faux TeleportService (tests/run.luau). Aucune erreur ne sort de ce module : les échecs sont des valeurs de retour.
@@ -7219,7 +7283,7 @@ function Party.new(Config, deps)
 end
 
 return Party
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX142"><Properties><string name="Name">Spawn</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Spawn
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX144"><Properties><string name="Name">Spawn</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Spawn
 -- Décisions PURES du filet anti-chute et de la garantie de personnage (testées hors Roblox). Le module SpawnGuard les applique.
 local Spawn = {}
 
@@ -7305,7 +7369,7 @@ function Spawn.newTally()
 end
 
 return Spawn
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX143"><Properties><string name="Name">SpawnGuard</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SpawnGuard
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX145"><Properties><string name="Name">SpawnGuard</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SpawnGuard
 -- Garantit qu'un joueur a toujours un personnage dans la zone de jeu : (1) si aucun personnage n'apparaît dans les `noCharTimeout`
 -- secondes (script d'arrivée planté, CharacterAutoLoads coupé), il est chargé ici ; (2) un joueur sous le sol, hors zone, trop haut ou en
 -- chute libre est replacé au point de départ ; (3) chaque événement est tracé dans la console serveur avec le préfixe [Spawn] ; (4) VAGUE 1 (rôle
@@ -7469,7 +7533,7 @@ function SpawnGuard.attach(opts)
 end
 
 return SpawnGuard
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX144"><Properties><string name="Name">Belt</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Belt
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX146"><Properties><string name="Name">Belt</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Belt
 -- Tapis roulant central du marché : logique PURE (aucun service Roblox), testée. Le serveur appelle step() à 10 Hz et tryBuy() à chaque demande d'achat ;
 -- le client ne fait qu'afficher. La rareté d'un œuf est tirée à son apparition et reste VISIBLE avant l'achat. Un œuf n'a qu'un acheteur (réservation atomique).
 local Belt = {}
@@ -7714,7 +7778,7 @@ function Belt.tryBuy(Config, st, userId, eggId, coins, now)
 end
 
 return Belt
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX145"><Properties><string name="Name">Raven</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Raven
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX147"><Properties><string name="Name">Raven</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Raven
 -- Règles PURES du vol à distance « Corbeau chipeur » (aucun service Roblox), testées une par une. Le serveur fournit des « contextes » (tables simples) et applique
 -- la décision ; le client n'envoie qu'une intention. Jamais d'anonymat, jamais de protection payante : les protections sont gratuites.
 local Raven = {}
@@ -7940,7 +8004,7 @@ function Raven.birdPos(from, to, t, orbit)
 end
 
 return Raven
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX146"><Properties><string name="Name">Assets</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Assets (utilisé côté SERVEUR seulement : jeu et hub)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX148"><Properties><string name="Name">Assets</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Assets (utilisé côté SERVEUR seulement : jeu et hub)
 -- Chargement SÛR des modèles Roblox qui servent d'apparence aux œufs. Rien ici ne touche au gameplay : en cas d'échec quel qu'il soit,
 -- cloneEgg retourne nil et l'appelant garde l'apparence par défaut. Les dépendances Roblox sont injectées (Assets.new(Config, deps)) pour
 -- tester tous les cas d'échec avec un chargeur factice (tests/run.luau).
@@ -9100,7 +9164,7 @@ function Assets.new(Config, deps)
 end
 
 return Assets
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX147"><Properties><string name="Name">Reveal</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Reveal
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX149"><Properties><string name="Name">Reveal</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Reveal
 -- Probabilité EXACTE d'un tirage et texte « 1 sur N » de la révélation d'œuf. Pur (Rules est injecté) et testé : la probabilité affichée
 -- est celle que Rules.rollPet applique réellement (même poids de rareté, d'espèce, de taille, de mutation ; tirage de pitié inclus).
 local Reveal = {}
@@ -9228,7 +9292,7 @@ function Reveal.slotIndex(col, pos)
 end
 
 return Reveal
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX148"><Properties><string name="Name">Guard</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Guard
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX150"><Properties><string name="Name">Guard</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Guard
 -- Perception et état des gardiens (chien de Gus, loup de Mara, ours de Zed) : champ de vision (cône + distance), ouïe (le bruit dépend de la
 -- vitesse du joueur), machine à états Patrouille / Alerte / Poursuite / Perte de cible / Retour, dégâts avec invulnérabilité courte et régénération.
 -- PUR (aucun service Roblox, positions = tables { x, z }) : testé hors de Roblox. Main n'applique que ces décisions au monde.
@@ -9514,7 +9578,7 @@ function Guard.regen(hp, sinceHit, dt, atBase, cfg)
 end
 
 return Guard
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX149"><Properties><string name="Name">Traps</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Traps
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX151"><Properties><string name="Name">Traps</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Traps
 -- Pièges des territoires (REFONTE lot 4) : fils à clochettes et flaques de boue de Mara, herse, dalles d'alarme et lanternes tournantes de Zed, plus la
 -- fraîcheur des œufs de Zed. PUR (aucun service Roblox, positions = nombres x, z) : testé hors de Roblox. Les positions sont DÉRIVÉES de Config.TERR
 -- (centre, rayon, entrée) : rien n'est écrit en dur. Le serveur (Main) applique les décisions, le Builder construit les Parts d'après `layout`.
@@ -9715,7 +9779,7 @@ function Traps.expired(egg, now)
 end
 
 return Traps
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX150"><Properties><string name="Name">Riddle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Riddle
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX152"><Properties><string name="Name">Riddle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Riddle
 -- REFONTE lot 6 : énigme de la Mère Poule en 3 étapes GUIDÉES (plumes, runes, berceuse). Module PUR : aucune dépendance à Roblox, testé avec Lune/lupa.
 -- Le serveur tient l'état (profil `puzzle`), le client ne fait qu'afficher ; ce module décide de tout ce qui est « règle » :
 --   plumes du jour, berceuse du jour, transitions d'étape (refusées si invalides), indices, compte à rebours, répliques, guidage, effet collectif.
@@ -10148,7 +10212,7 @@ function Riddle.collectiveAdd(Config, c, day)
 end
 
 return Riddle
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX151"><Properties><string name="Name">Castle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Castle
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX153"><Properties><string name="Name">Castle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Castle
 -- Mode « Château » : donjon de salles successives avec pièges à éviter (pics, lames tournantes, boulets, porte à timing) et coffre final.
 -- Logique PURE (aucun service Roblox) : géométrie des salles, états des pièges en fonction du temps, détection des touches, difficulté croissante,
 -- classement des temps et récompense. Coordonnées d'une salle : lx (travers, -20..20) et lz (profondeur depuis l'entrée, 0..roomLength).
@@ -10377,7 +10441,7 @@ function Castle.reward(timeSeconds, income, deaths)
 end
 
 return Castle
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX152"><Properties><string name="Name">Upgrade</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Upgrade
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX154"><Properties><string name="Name">Upgrade</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Upgrade
 -- Montée de niveau de la maison (REFONTE lot 5, D.4) : LOGIQUE PURE (aucun service Roblox), testée hors de Roblox. Calcule, pour un temps t (secondes),
 -- l'état de chaque phase de l'animation ; le client (BaseUpgradeFx) l'applique aux objets. Ne lève jamais d'erreur (valeurs invalides = début).
 -- Phases (Config.UPGRADE_FX) : ① échafaudage 0,8 s ② poussière + onde 0,4 s ③ l'ancienne maison s'enfonce, la nouvelle monte (squash & stretch) 1,5 s
@@ -10441,7 +10505,7 @@ function Upgrade.new(Config, Easing)
 end
 
 return Upgrade
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX153"><Properties><string name="Name">Odds</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Odds   (lot 10, B.1 et B.2)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX155"><Properties><string name="Name">Odds</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Odds   (lot 10, B.1 et B.2)
 -- Compteur de rareté « 1 sur N » : module PUR (aucun service Roblox, aucun require). Les tables viennent de la table `Config` PASSÉE en paramètre :
 --   Config.SIZES[i].weight, Config.MUTS[i].weight, Config.PETS[i].tier (espèces par rareté), Config.ODDS.REF[r] (poids de référence, en %).
 -- Le compteur est la rareté de RÉFÉRENCE d'une combinaison (espèce, taille, mutation) : identique pour tous les joueurs, quel que soit l'œuf ou les
@@ -10816,7 +10880,7 @@ function Odds.validate(Config)
 end
 
 return Odds
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX154"><Properties><string name="Name">HatchPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/HatchPlan   (lot 10, B.3)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX156"><Properties><string name="Name">HatchPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/HatchPlan   (lot 10, B.3)
 -- PLAN PUR des 10 animations d'éclosion (une par rareté) : aucune dépendance, aucun service Roblox, déterministe (mêmes entrées -> même plan), jamais d'erreur.
 -- Remplace `CinematicKit.hatchPlan` pour le nouvel écran d'éclosion (HatchFx exécute le plan). Le plan est une liste de « prises » (beats) :
 --   { t = début (s), d = durée (s), kind = "...", n = nombre d'objets d'effet créés (0 si aucun), color = "main"|"second"|"white"|"black"|"gold"|"red"|"rainbow", ... }
@@ -11182,7 +11246,7 @@ function HatchPlan.check(plan)
 end
 
 return HatchPlan
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX155"><Properties><string name="Name">IntroPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/IntroPlan   (lot 10, B.4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX157"><Properties><string name="Name">IntroPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/IntroPlan   (lot 10, B.4)
 -- PLAN PUR de l'intro de combat (aucun service Roblox, aucun require, déterministe, jamais d'erreur) : deux bandeaux (joueur à gauche, adversaire à droite) avec
 -- nom, ligue, trophées, ratio « 124 V / 37 D (77 %) » et 3 vignettes de pets (type + compteur de rareté), « VS » qui frappe, flèche d'avantage de type, décompte 3-2-1.
 -- DÉCISION : durée totale 3,0 s au maximum (la spec disait 3,5 s ; plafond demandé 3 s) ; passable après 1,0 s ; sans décompte l'intro dure 2,2 s.
@@ -11340,7 +11404,7 @@ function IntroPlan.check(plan)
 end
 
 return IntroPlan
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX156"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/TypeFx   (lot 10, B.6)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX158"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/TypeFx   (lot 10, B.6)
 -- DONNÉES PURES des effets d'attaque par type (9 types de la matrice D.2) : couleur, attaque de base (0,5 s) et spécial (1,2 s). Aucune dépendance.
 -- Sera exposé plus tard comme `Config.TYPE_FX = TypeFx.DATA` ; le client StarterPlayerScripts/TypeFx.lua lit ces données (passées en paramètre, pas de require).
 -- Forme : DATA[type] = { hex = "FF6A1A", rgb = {r, g, b}, basic = Effet, special = Effet }
@@ -11462,7 +11526,7 @@ function TypeFx.efficacy(mult)
 end
 
 return TypeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX157"><Properties><string name="Name">Calendar</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Calendar
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX159"><Properties><string name="Name">Calendar</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Calendar
 -- LOT 9b : règles PURES du calendrier des œufs sur 30 jours (aucun service Roblox, testées une par une). Le serveur fournit le jour UTC et décide ; le client ne reçoit
 -- que `Calendar.view` (affichage). Style : pas de `+=`, pas de `continue`, valeurs d'origine incertaine gardées par type avant toute comparaison numérique.
 -- État d'un profil (`cal`) : start = jour UTC du jour 1 du cycle (0 = pas démarré), cycle = numéro du cycle, days = 30 caractères « 0 » / « 1 » (jour réclamé),
@@ -11848,7 +11912,7 @@ function Calendar.view(Config, cal, today, eligible, reason)
 end
 
 return Calendar
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX158"><Properties><string name="Name">Npc</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Npc
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX160"><Properties><string name="Name">Npc</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Npc
 -- LOT 15 (F) : logique PURE des PNJ qui interpellent le joueur (aucun service Roblox). Le SERVEUR génère l'offre, la range dans un carnet (`book`), la lie au userId, la fait
 -- expirer après 60 s et ne l'accepte qu'une fois ; le client ne renvoie que l'identifiant et « accepter ». Jamais de Robux, jamais d'échange entre joueurs.
 -- Config attendu : TIERS, EGG_PRICE, PETS, SIZES, MUTS (existants) + NPCS, NPC_ENCOUNTER, NPC_RULES, DIALOGUES, TYPE_WEAK (bloc « LOT 15 » de Config.lua). Toute rareté passe par Config.TIERS (noms).
@@ -12731,7 +12795,7 @@ function Npc.violations(Config, o, inv, userId)
 end
 
 return Npc
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX159"><Properties><string name="Name">Rewards</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Rewards
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX161"><Properties><string name="Name">Rewards</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Rewards
 -- LOT 15 (G) : récompenses PURES (aucun service Roblox) : série de 7 jours (G.1), grâce et sauvetage (G.2), enveloppe du calendrier de 30 jours (Calendar.lua, lot 9b),
 -- quêtes bonus et hebdomadaires (G.4), sac d'œufs (10 places, jamais de perte), rotation hebdomadaire de 9 semaines, événements (week-end chanceux, heure dorée, événements limités),
 -- plumes d'événement avec plafonds par jour. Le SERVEUR fournit le jour UTC (os.time() // 86400) ; le client ne reçoit que des vues.
@@ -13535,7 +13599,7 @@ function Rewards.plumeBuyExclusive(Config, ev, active, store, open)
 end
 
 return Rewards
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX160"><Properties><string name="Name">KioskData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/KioskData
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX162"><Properties><string name="Name">KioskData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/KioskData
 -- LOT 8B-kiosque : DONNEES PURES du kiosque central de la place (aucun service Roblox, aucune instance ; testé hors de Roblox). Source unique pour
 -- ServerScriptService/Kiosk (construction, prompts, validation serveur) et pour le client (libellés des 4 panneaux).
 -- Repères : Nord = -Z, Est = +X. Le « devant » du kiosque (comptoir, PanneauBoutique) regarde la halle (Config.Map2.hall).
@@ -13713,7 +13777,7 @@ function KioskData.overlap(Map2, cx, cz, r, margin)
 end
 
 return KioskData
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX161"><Properties><string name="Name">DecorData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/DecorData
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX163"><Properties><string name="Name">DecorData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/DecorData
 -- Lot 8B-décor : DONNÉES PURES des modèles Blender de décor de carte (lots 15, 16 et 17 de Assets-crees). Aucune logique, aucun service Roblox :
 -- la logique est dans ServerScriptService/Decor (placement, budgets, repli procédural) et les tests dans tests/decor.luau.
 -- Une « famille » = un modèle Blender + sa règle de pose RELATIVE à la carte (zone), sa taille cible, son empreinte, son quota et son repli procédural.
@@ -13790,12 +13854,14 @@ DecorData.families = F
 -- Lot 19 : nouveau dôme au bon gabarit (36 x 36 x 14,9, pivot = origine) ; l'ancien (60 x 60 x 24,4) reste le repli (prevId). Même règle de pose (largeur du hall + 2).
 F.hub_dome = { id = 97705602902379, prevId = 106786001814640, lot = 15, cap = 250, zone = "hall", y0 = 15, spanPad = 2, share = 0.25, hide = { "HallDome", "HallDomeTop" }, dims = { 60, 24.4, 60 } }
 -- Grand Œuf : 13,6 x 15,7 ; hauteur du Grand Œuf de la carte (Map2.bigEgg.h), posé sur la marche du monument (y 2,1) ; masque la Part GrandNid (lumière et étincelles restent).
-F.grand_oeuf = { id = 140225439366673, lot = 15, cap = 150, zone = "bigEgg", y0 = 2.1, share = 0.15, hide = { "GrandNid" }, dims = { 13.6, 15.7, 13.6 } }
+-- Lot 20 : nouveau Grand Œuf (socle à deux gradins, œuf de pierre claire, 6 runes séparées Runes_G1..G6 qui pulsent côté client : pulse) ; ancien en repli (prevId).
+F.grand_oeuf = { id = 105937533403248, prevId = 140225439366673, pulse = "Runes_G", lot = 15, cap = 150, zone = "bigEgg", y0 = 2.1, share = 0.15, hide = { "GrandNid" }, dims = { 13.6, 15.7, 13.6 } }
 -- Colisée : 70,8 x 21 ramené au diamètre de l'arène (2 r), devant tourné vers l'entrée ; masque ArenaWall et ArenaSteps (les murs procéduraux gardent la collision).
 -- VAGUE 1 : y0 = 0,3 : le disque de sable procédural ArenaSand (opaque, dessus à 0,27, rayon 28) recouvrait les 0,27 premiers studs du modèle
 -- (sol, inscription, pied de drapeau au ras du sol) : « inscription Arène sous le sol ». Le bas du modèle est maintenant au-dessus du sable.
 -- Lot 19 : nouveau colisée, ouverture (arc triomphal) sur -Z : le code tourne déjà -Z vers l'entrée de l'arène ; ancien modèle en repli (prevId).
-F.arena_colosseum = { id = 88938422442726, prevId = 105443469311651, lot = 15, cap = 300, zone = "arena", y0 = 0.3, share = 0.30, hide = { "ArenaWall", "ArenaSteps" }, dims = { 70.8, 21, 70.8 } }
+-- Lot 20 : colisée refait (3 pièces Murs / Gradins / Sable, pierre claire, ouverture sur -Z) ; le colisée du lot 19 devient le repli (prevId).
+F.arena_colosseum = { id = 82892534145235, prevId = 88938422442726, lot = 15, cap = 300, zone = "arena", y0 = 0.3, share = 0.30, hide = { "ArenaWall", "ArenaSteps" }, dims = { 70.8, 21, 70.8 } }
 -- Tapis roulant : tuiles de 12 x 4,1 x 1,5 (long axe X) posées en `lanes` rangées sur la longueur du tapis, + conveyor_end à l'extrémité (côté bac). Hauteur du dessus
 -- <= topY (sous le centre des œufs : Main.BELT_Y = 3, œuf de 3 de haut -> dessous à 1,5). TOUT OU RIEN : si le coût total dépasse la part, le tapis procédural reste.
 -- Masque CentralBelt, BeltRail, BeltMark. Les dimensions de conveyor_end ne sont pas données par la spec : mêmes que la tuile (à vérifier dans Studio).
@@ -13860,7 +13926,7 @@ F.arena_gate = { id = 138412124783112, lot = 18, cap = 60, tex = true, zone = "a
 -- scn_ile_sakura (lot 12, déjà dans Config.Assets.models.scenery mais jamais posé par Placement.VILLAGE) : island_sakura le remplace sur les lacs.
 
 return DecorData
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX162"><Properties><string name="Name">HouseDecorData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HouseDecorData   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX164"><Properties><string name="Name">HouseDecorData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HouseDecorData   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
 -- Données PURES du décor intérieur des maisons (aucun service Roblox, aucun require). Les 23 modèles Blender (le tapis rond a été supprimé : décision utilisateur) des lots 18 (petits objets)
 -- et 19 (gros meubles) sont répartis sur les 8 niveaux de Config.BASE_LEVELS2 : le niveau N AJOUTE du décor, il n'en retire jamais.
 --
@@ -13962,7 +14028,7 @@ function HouseDecorData.budget(level)
 end
 
 return HouseDecorData
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX163"><Properties><string name="Name">HouseLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HouseLayout (PUR : aucun service Roblox, testé hors de Roblox par tests/modeles.luau)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX165"><Properties><string name="Name">HouseLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HouseLayout (PUR : aucun service Roblox, testé hors de Roblox par tests/modeles.luau)
 -- Lot « modèles texturés », ÉTAPE 5 : disposition des maisons et bases Blender r2 dans le repère d'une base (plot.cf) :
 --   * sens : la façade (côté de la `Porte`) doit regarder -Z ; si elle est du côté +Z dans le modèle livré, il est retourné (demi-tour) ;
 --   * échelle UNIFORME vers l'emprise de Config.BASE_LEVELS (plus grande arête = size - 4 ; niveau 1 : 52 ; maison : profondeur <= 26) ;
@@ -14191,7 +14257,7 @@ function HouseLayout.openAngle(hingeX, doorCX)
 end
 
 return HouseLayout
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX164"><Properties><string name="Name">ShopInfo</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopInfo (LOT 16, boutique pure : DONNÉES seulement, aucun service Roblox)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX166"><Properties><string name="Name">ShopInfo</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopInfo (LOT 16, boutique pure : DONNÉES seulement, aucun service Roblox)
 -- Une fiche par achat, clé = clé de Config.PRODUCTS / Config.PASSES. Source : Assets/ACHATS_DEFINITIONS.md (titre <= 28 caractères, définition <= 90).
 -- Champs : cat (catégorie, voir Shop.CATEGORIES), icon (clé de Config.ICONS), title, def (définition courte), detail (durée, ce qui est aléatoire ou fixe, prérequis),
 --   notDo (« ce que l'achat ne fait PAS »), chance (texte « hasard / fixe »), limit ("achat unique" | "aucune limite" | "achat unique par saison"), also (autres catégories à renvoyer, « voir aussi »).
@@ -14437,7 +14503,7 @@ for n = 1, 6 do
 end
 
 return I
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX165"><Properties><string name="Name">ShopData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopData (LOT 16, boutique pure : DONNÉES, aucun service Roblox)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX167"><Properties><string name="Name">ShopData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopData (LOT 16, boutique pure : DONNÉES, aucun service Roblox)
 -- Ids, prix (R$), catégories et drapeaux de TOUS les achats de la boutique. L'intégrateur appelle `ShopData.merge(Config)` à la fin de Config.lua (ou copie ces champs
 -- dans Config.PRODUCTS / Config.PASSES) : les champs existants (name, emoji, desc, eggTier...) sont conservés, id / robux / cat / random / once / season / eggTier sont posés ici.
 -- Drapeaux : random = achat masqué et refusé si PolicyService restreint ; once = achat unique à vie ; season = achat unique PAR saison (season.premium = n) ;
@@ -14540,7 +14606,7 @@ for _, e in pairs(D.ENTRIES) do
 end
 
 return D
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX166"><Properties><string name="Name">Shop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Shop (LOT 16, boutique PURE : aucune dépendance Roblox, Config / ShopInfo injectés par paramètre)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX168"><Properties><string name="Name">Shop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Shop (LOT 16, boutique PURE : aucune dépendance Roblox, Config / ShopInfo injectés par paramètre)
 -- Catégories, tri, état « Possédé », règle de mise à niveau (palier inférieur déjà possédé -> seul le complément est visible), prix effectif, visibilité
 -- (id renseigné, PolicyService, espèces publiées), contrôle de place AVANT paiement, débordement, texte des probabilités et reçus (un crédit par reçu).
 -- Décision utilisateur : PLUS DE PLAFOND D'ACHAT. Seuls les achats uniques (`once`, passes, poses) et le passe de saison (une fois par saison) sont limités.
@@ -14911,7 +14977,7 @@ function Shop.eggContentText(config, key, upPoints, open)
 				local names = {}
 				for _, sp in ipairs(e.species) do
 					local p = config.PETS[sp]
-					names[#names + 1] = p and ((p.emoji or "") .. " " .. p.name) or "?"
+					names[#names + 1] = p and p.name or "?" -- lot 20 : sans emoji de créature
 				end
 				lines[#lines + 1] = string.format("%s, rareté fixe %s : %s", head, t.name, table.concat(names, ", "))
 			else
@@ -15128,7 +15194,7 @@ function Shop.grantPass(profil, key)
 end
 
 return Shop
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX167"><Properties><string name="Name">Season</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Season
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX169"><Properties><string name="Name">Season</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Season
 -- LOT 16 (G.5 + addendum B) : logique PURE de la Passe de combat (aucun service Roblox, aucun os.time : le SERVEUR passe `nowUtc` en secondes).
 -- Usage : local S = Season.new(Config, SeasonData). Config fournit TIERS (rareté par NOM) et PETS (espèce Exclusif de la saison).
 -- Champs de profil (profil.season) : { n, xp, day, dayXp, claimedFree, claimedPrem, premium, plus, prev }
@@ -15396,7 +15462,7 @@ function Season.new(Config, SD)
 			local sp = pool[((n * 7 + t + i - 1) % #pool) + 1]
 			list[i] = sp
 			local p = Config.PETS[sp]
-			names[#names + 1] = (p.emoji or "") .. " " .. p.name
+			names[#names + 1] = p.name -- lot 20 : sans emoji de créature (icône PNG côté interface)
 		end
 		g.species = list
 		g.label = tostring(g.name) .. " : " .. table.concat(names, ", ") -- g.name reste le nom de la rareté (compatibilité)
@@ -15660,7 +15726,7 @@ function Season.new(Config, SD)
 end
 
 return Season
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX168"><Properties><string name="Name">SeasonData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SeasonData
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX170"><Properties><string name="Name">SeasonData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SeasonData
 -- LOT 16 (G.5 + addendum B) : DONNÉES de la Passe de combat (aucune logique, aucun service Roblox). Les raretés sont des NOMS résolus par Config.TIERS (jamais de rang en dur).
 -- Modifiable sans toucher Season.lua : durée, date de début, XP par source, plafond/jour, XP par palier, récompenses des deux pistes, thèmes et espèces de saison.
 local D = {}
@@ -15801,7 +15867,7 @@ D.PREMIUM_TRACK = {
 }
 
 return D
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX169"><Properties><string name="Name">Offers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Offers
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX171"><Properties><string name="Name">Offers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Offers
 -- LOT 16 : OFFRES CONTEXTUELLES à l'écran, logique PURE (aucun service Roblox, aucune instance, aucun hasard). Une offre à la fois, 3 par session, 300 s d'écart,
 -- jamais pendant une action, jamais juste après un achat, jamais ce que le joueur possède ou ce qui est indisponible. Le client affiche la carte (bouton Fermer toujours
 -- visible) et ouvre la MEME fiche que le kiosque ; le serveur reste seul juge de l'achat. Style : pas de `+=`, pas de `continue`, gardes de type partout.
@@ -16034,7 +16100,7 @@ function Offers.expired(state, now, ctx)
 end
 
 return Offers
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX170"><Properties><string name="Name">OffersData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/OffersData
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX172"><Properties><string name="Name">OffersData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/OffersData
 -- LOT 16 : DONNEES PURES des offres contextuelles à l'écran (une carte à la fois, fermable d'un geste). Aucune instance, aucun service Roblox.
 -- Règles (décisions utilisateur, ACHATS_DEFINITIONS « Règles communes ») : jamais de fausse urgence, aucun minuteur affiché, aucune promesse de gain,
 -- 3 offres par session, 300 s entre deux, aucune offre juste après un achat, jamais ce que le joueur possède, jamais un achat sans id ou masqué (PolicyService),
@@ -16073,7 +16139,7 @@ OffersData.EGG_TEXT = "Un œuf %s garanti : tu choisis la créature exacte avant
 OffersData.FORBIDDEN_WORDS = { "dernière chance", "dépêche", "vite", "limité", "limitée", "stock", "expire", "plus que", "maintenant ou jamais", "offre spéciale", "promo", "-50", "gratuit à vie", "tu vas obtenir", "garanti !" }
 
 return OffersData
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX171"><Properties><string name="Name">SellersData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SellersData
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX173"><Properties><string name="Name">SellersData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/SellersData
 -- LOT 16 : DONNEES PURES des 8 vendeurs PNJ du hub (un par catégorie de la boutique du kiosque). Aucun service Roblox, aucune instance : testé hors de Roblox
 -- (tests/sellers.luau). Source unique pour ServerScriptService/Sellers (construction, prompts, validation serveur) et pour le client (onglet à ouvrir).
 -- Repères : Nord = -Z, Est = +X. Le « devant » d'un vendeur (étiquette, comptoir) regarde le kiosque central.
@@ -16358,7 +16424,7 @@ function SellersData.footprints(layout)
 end
 
 return SellersData
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX172"><Properties><string name="Name">EggChoice</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EggChoice (LOT 18 « monétisation transparente » : œufs GARANTIS, module PUR, aucun service Roblox)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX174"><Properties><string name="Name">EggChoice</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EggChoice (LOT 18 « monétisation transparente » : œufs GARANTIS, module PUR, aucun service Roblox)
 -- Décision de l'utilisateur (audit/D_DECISIONS_UTILISATEUR.md §2) : plus AUCUN hasard payant. Les 9 œufs payants (EggR2..EggDivine) deviennent des PALIERS
 -- DE PRIX (même id, même prix) : le joueur choisit AVANT paiement la créature exacte qu'il reçoit.
 --   Système A « œuf garanti » : n'importe quelle créature de la rareté du palier (liste complète, espèces ouvertes maintenant).
@@ -16584,7 +16650,7 @@ function E.receiveText(Config, idx)
 	if not c then
 		return "Tu reçois : ?"
 	end
-	return string.format("Tu reçois : %s %s (%s), dans un œuf garanti. Taille %s, sans mutation, niveau 1.", tostring(c.emoji or ""), c.name, c.tierName, c.size)
+	return string.format("Tu reçois : %s (%s), dans un œuf garanti. Taille %s, sans mutation, niveau 1.", c.name, c.tierName, c.size) -- lot 20 : sans emoji de créature
 end
 -- Ligne de fiche (stats et capacité), pour l'écran de choix.
 function E.statsText(c)
@@ -16602,7 +16668,7 @@ function E.statsText(c)
 end
 
 return E
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX173"><Properties><string name="Name">ShopView</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopView (LOT 18 « boutique transparente » : logique d'AFFICHAGE pure, aucun service Roblox, testée par tests/lot18.luau)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX175"><Properties><string name="Name">ShopView</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopView (LOT 18 « boutique transparente » : logique d'AFFICHAGE pure, aucun service Roblox, testée par tests/lot18.luau)
 -- Le client (Client.client.lua, L15.renderRobux / L15.renderEggChoice) ne fait que dessiner ce que ce module décide : textes des lignes, notes de la fiche,
 -- écran des trois cartes (sélection, « Tu reçois : … », bouton « Confirmer · prix »). Aucun mot de hasard ni probabilité dans les textes produits (V.clean).
 -- Tailles : toute cible tactile >= V.MIN_TARGET px (mobile), boutons sélectionnables à la manette (SelectionGroup sur la liste, côté client).
@@ -16741,7 +16807,7 @@ function V.texts(m)
 end
 
 return V
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX174"><Properties><string name="Name">Bestiary</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Bestiary (LOT 11, C.1 et C.2 de obsidian-studio/Jeux/LOTS_9_PLUS.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX176"><Properties><string name="Name">Bestiary</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Bestiary (LOT 11, C.1 et C.2 de obsidian-studio/Jeux/LOTS_9_PLUS.md)
 -- Les 91 espèces de Chipe-Œufs (78 du lot 11 + 13 du bestiaire v2, indices 79 à 91). MODULE DE DONNÉES PUR : aucun service Roblox, seulement `Color3.fromRGB` (global Roblox ; simulé par les tests).
 -- Config.PETS = Bestiary.PETS (voir README « Brancher »). L'INDICE D'ESPÈCE EST STABLE POUR TOUJOURS : il est stocké dans les profils (dex, pets, défenses PvP).
 -- Les indices 1 à 18 sont les 18 espèces historiques, identiques octet pour octet à l'ancien Config.PETS (nom, revenu, couleur, repli) : ne jamais les modifier.
@@ -18330,7 +18396,7 @@ function Bestiary.fallback(idx)
 end
 
 return Bestiary
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX175"><Properties><string name="Name">PetXp</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetXp   (LOT 12 partie B, D.6)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX177"><Properties><string name="Name">PetXp</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetXp   (LOT 12 partie B, D.6)
 -- Expérience et niveaux des pets : module PUR (aucun service Roblox, aucun require). L'XP est stockée sur l'emplacement du pet : `slot.x` = XP CUMULÉE (entier, champ déjà
 -- créé à 0 par la migration v11 et assaini par Data.merge). Niveau 1 à 20 ; chaque niveau donne +1,5 % de pv et d'attaque (Battle.unit : stat x PetXp.statMul(niveau)).
 -- RÈGLE FERME : l'XP de pet ne s'obtient QU'EN JOUANT (combat PvE/PvP/PNJ, carte Expérience D.5). Aucun produit, aucun pass, aucun reçu ne donne d'XP de pet
@@ -18525,7 +18591,7 @@ function PetXp.trainerAdd(trainer, amount)
 end
 
 return PetXp
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX176"><Properties><string name="Name">BattleRewards</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/BattleRewards   (LOT 12 partie B, D.5)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX178"><Properties><string name="Name">BattleRewards</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/BattleRewards   (LOT 12 partie B, D.5)
 -- Récompense AU CHOIX après une victoire PvE (tour des Dresseurs, combats de PNJ) : module PUR (aucun service Roblox). Ne remplace pas Rewards.lua (série / calendrier du lot 15).
 -- Le SERVEUR tire 3 cartes de 3 catégories DIFFÉRENTES (poids : Pièces 30, Expérience 25, Œuf 15, Vitesse 15, Effet 15 ; aux boss, une des 3 est toujours l'Œuf), les enregistre dans
 -- `data.battle.pendingPick = { id, cards, expires, floor, mode }` puis les envoie au client ; le joueur en choisit une en 15 s, sinon la première. Se déconnecter ou relancer ne
@@ -18891,7 +18957,7 @@ function BattleRewards.view(Config, pick, now)
 end
 
 return BattleRewards
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX177"><Properties><string name="Name">Duel</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Duel   (lot 13, E.1 E.2 E.4, B.4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX179"><Properties><string name="Name">Duel</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Duel   (lot 13, E.1 E.2 E.4, B.4)
 -- Règles PURES du duel local et des ligues (aucun service Roblox, aucun require, horloge injectée, jamais d'erreur sur entrée invalide). Pas de += ni de continue (lanceur lupa).
 -- Le serveur (Main.server.lua) fait les effets (placement sur le sable, Battle.turn, notifications) ; ce module décide.
 --   Duel.canChallenge(ctx, cfg)        -> ok, raison, côté ("a" défieur | "b" défié)   [6 refus de E.2 + soi-même + occupé]
@@ -19363,7 +19429,7 @@ function Duel.outcomes(m)
 end
 
 return Duel
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX178"><Properties><string name="Name">Ranked</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Ranked
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX180"><Properties><string name="Name">Ranked</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Ranked
 -- LOT 14 : classé EN DIRECT (file MemoryStore, serveur réservé « ranked »). Logique PURE : aucune API Roblox, aucun yield, aucune erreur levée
 -- sur une entrée invalide (valeurs de retour). Testé par tests/lot14.luau (Lune ou lupa). Le transport (MemoryStore, TeleportService) est dans
 -- ServerScriptService/PvpLive.lua, qui n'appelle ces règles qu'à travers des fonctions de transformation (UpdateAsync) et des décisions.
@@ -19995,7 +20061,7 @@ function Ranked.quotaLimit(players)
 end
 
 return Ranked
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX179"><Properties><string name="Name">Heist</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Heist
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX181"><Properties><string name="Name">Heist</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Heist
 -- Règles PURES du vol d'œufs dans les nids (audit C, décisions utilisateur du 2026-12-10 : vol plus dur, rareté verrouillée selon la progression,
 -- délai par joueur, réapparition réglée, accélérateurs plafonnés). Aucun service Roblox : Main applique ces décisions, les tests les vérifient.
 --   * zone sûre : aucun vol à moins de Config.GUARD.safeRadius de l'entrée d'un territoire gardé ; le porteur d'un œuf de ce territoire n'y est plus à l'abri ;
@@ -20176,7 +20242,7 @@ function Heist.refusal(Config, code, info)
 end
 
 return Heist
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX180"><Properties><string name="Name">GuardAI</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/GuardAI
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX182"><Properties><string name="Name">GuardAI</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/GuardAI
 -- IA des gardiens par états (mission vol/gardiens, audit C §B, décision utilisateur : « ils suivent et poursuivent les joueurs, pas seulement l'axe X ») :
 --   patrol (points de passage en 2D, pauses, regard qui balaie) -> alert (s'arrête, se tourne, enquête) -> chase (poursuite avec avance sur le voleur)
 --   -> intercept (les AUTRES gardiens du territoire coupent la route du voleur poursuivi : Config.INTERCEPT) -> lostChase (recherche : va à la dernière
@@ -20423,7 +20489,7 @@ function GuardAI.sweep(t, period)
 end
 
 return GuardAI
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX181"><Properties><string name="Name">ZoneIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ZoneIntro
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX183"><Properties><string name="Name">ZoneIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ZoneIntro
 -- Cinématique de PREMIÈRE ENTRÉE dans chaque zone (mission vol/gardiens, point 4) : une fois par joueur, mémorisée dans le profil (d.cine[id], liste
 -- blanche ZoneIntro.IDS : aucun changement de version, un ancien profil n'a simplement rien vu), caméras DÉFINIES EN CODE (positions relatives au
 -- centre de la zone, pas de pièce posée dans Studio), passable (bouton « Passer », Entrée, manette B : Cinematics.client), jamais bloquante (le joueur
@@ -20594,7 +20660,7 @@ function ZoneIntro.title(id)
 end
 
 return ZoneIntro
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX182"><Properties><string name="Name">CastleHall</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/CastleHall
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX184"><Properties><string name="Name">CastleHall</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/CastleHall
 -- Salon du Château (mission vol/gardiens, point 3) : le modèle Blender `castle_interior_r2` (Config.Assets.models.castle.interior : 9 pièces SlotPet,
 -- une pièce PorteArene) est posé HORS de la carte jouable (ORIGIN), sur une dalle de sécurité ; l'invite du Château (porte du donjon) y téléporte,
 -- la Porte de l'Arène lance les salles à pièges, la Sortie ramène devant la porte du donjon. Sans modèle : salon procédural de même plan.
@@ -20730,7 +20796,7 @@ function CastleHall.gallery(Config, n)
 end
 
 return CastleHall
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX183"><Properties><string name="Name">Security</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Security
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX185"><Properties><string name="Name">Security</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Security
 -- Modules de sécurité OPTIONNELS d'une base (mission Monde : les maisons n'ont plus aucune sécurité intégrée). Ils s'achètent en PIÈCES (économie interne,
 -- jamais en Robux : aucune protection payante en Robux, règle du lot 7b), un poste d'achat par module dans la base du joueur. Un module n'agit que sur un VISITEUR
 -- (jamais sur le propriétaire) et ne fait JAMAIS perdre un œuf ni un pet : il alerte l'hôte, ralentit, repousse ou reconduit dehors.
@@ -20901,7 +20967,7 @@ function Security.fencePosts(Config, level)
 end
 
 return Security
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX184"><Properties><string name="Name">BattleLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/BattleLayout   (refonte de la présentation du combat, vue face à face)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX186"><Properties><string name="Name">BattleLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/BattleLayout   (refonte de la présentation du combat, vue face à face)
 -- Module PUR (aucune instance Roblox, aucun require) : calcule la disposition de l'écran de combat à partir de la taille de la fenêtre et de la zone sûre :
 --   * rectangles en pixels (et en échelle) de la carte de l'adversaire (haut à droite), de la carte du joueur (bas à gauche), du bandeau de journal (bas),
 --     des 4 boutons d'action (bas à droite : Attaque, Spécial, Changer, Fuir), tous >= 44 px, jamais en dehors de la zone sûre, jamais superposés ;
@@ -22001,7 +22067,7 @@ function BattleLayout.mobSpot(sc)
 end
 
 return BattleLayout
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX185"><Properties><string name="Name">Graphics</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Graphics
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX187"><Properties><string name="Name">Graphics</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Graphics
 -- Lot GRAPHISMES (monde) : logique PURE, déterministe, testée hors de Roblox. Aucun Instance, aucun tirage libre (Park-Miller 48271).
 --   Graphics.checkLighting(L)                 : cohérence des palettes de lumière entre zones (teinte, saturation, valeur, heure, densité, brume).
 --   Graphics.assignStyles(items, poolOf, d)   : style de chaque arbre, jamais deux styles identiques à moins de `d` studs si le choix le permet.
@@ -22518,7 +22584,7 @@ function Graphics.auditGround(Config, P, plan)
 end
 
 return Graphics
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX186"><Properties><string name="Name">Onboarding</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Onboarding
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX188"><Properties><string name="Name">Onboarding</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Onboarding
 -- TUTORIEL UNIFIÉ (v2, remplace la séquence en 5 étapes du lot 17 et les anciennes chaînes d'astuces Config.TUTORIAL / Config.nextHint côté HUD) : logique PURE
 -- (aucun service Roblox, aucun os.time : le SERVEUR passe `now` en secondes).
 -- Usage : local O = Onboarding.new(Config.ONBOARDING)   (cfg facultative : les valeurs absentes ou invalides prennent Onboarding.DEFAULTS)
@@ -22835,7 +22901,7 @@ function Onboarding.new(cfgIn)
 end
 
 return Onboarding
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX187"><Properties><string name="Name">Agenda</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Agenda
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX189"><Properties><string name="Name">Agenda</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Agenda
 -- AGENDA : liste triée des événements et récompenses en cours ou à venir, calculée à partir de la logique EXISTANTE (aucune règle nouvelle) :
 --   Config.TIMED_EVENTS (week-end chanceux, heure dorée), Config.EVENTS_CAL (événements limités annuels), SeasonData.SEASON (passe de combat),
 --   Config.WEEKLY_ROTATION (type de la semaine, via Rewards.rotation), Config.CALENDAR (récompenses des prochains jours, via Calendar.rewardText).
@@ -23100,7 +23166,7 @@ function Agenda.status(e)
 end
 
 return Agenda
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX188"><Properties><string name="Name">Showcase</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Showcase (idée 3 « Vitrine pet du jour »). Logique PURE, sans service Roblox : le DataStore est injecté.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX190"><Properties><string name="Name">Showcase</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Showcase (idée 3 « Vitrine pet du jour »). Logique PURE, sans service Roblox : le DataStore est injecté.
 -- Chaque jour UTC, une espèce de rareté >= minTier (publiée dans Config.PETS) est mise en vitrine, de façon déterministe (même jour = même espèce partout).
 -- Le premier joueur qui fait ÉCLORE cette espèce ce jour-là la « possède » : enregistrement DEDIE par jour (UpdateAsync, premier écrit gagne), puis +5 % de
 -- revenus pendant 24 h. Garde-fous : un seul bonus actif (jamais cumulé ni prolongé), une vitrine par jour, une par semaine et par joueur, bonus perdu si le
@@ -23390,7 +23456,7 @@ function Showcase.new(Config)
 end
 
 return Showcase
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX189"><Properties><string name="Name">UiStyle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/UiStyle (graphismes 6 : style d'interface commun). Données et calculs PURS, sans service Roblox ni Color3 :
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX191"><Properties><string name="Name">UiStyle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/UiStyle (graphismes 6 : style d'interface commun). Données et calculs PURS, sans service Roblox ni Color3 :
 -- rayons des coins, ombre légère, polices, tailles de texte, espacements, palette (triplets RGB 0-255) et couples texte / fond dont le contraste WCAG
 -- doit rester >= 4,5:1 (vérifié par les tests). Les panneaux (boutique, calendrier, bestiaire, bonus, kiosque, menu : tous dans le même cadre de
 -- Client.client.lua) lisent ces constantes ; leur logique et leurs remotes ne changent pas. Icônes : une seule famille, celle du lot 27 (Config.ICONS).
@@ -23520,7 +23586,7 @@ function UiStyle.shadowStrips(kind)
 end
 
 return UiStyle
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX190"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Music (graphismes 9 : musique par zone). Logique PURE, sans service Roblox.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX192"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Music (graphismes 9 : musique par zone). Logique PURE, sans service Roblox.
 -- Une piste par zone (hub = village et parcelles, arène, château), volume bas, coupée pendant un combat (interface de combat ouverte), fondus enchaînés,
 -- respect de Config.SOUNDS_ENABLED et du volume général du menu Plus (0 = muet). Les identifiants de Config.MUSIC sont VIDES tant qu'aucune piste approuvée
 -- n'existe : le système est prêt mais muet (aucun Sound créé). On n'invente aucun identifiant : une piste doit être de la forme « rbxassetid://<chiffres> ».
@@ -23609,7 +23675,7 @@ function Music.step(current, target, dt, fade)
 end
 
 return Music
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX191"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection). Logique PURE, sans service Roblox.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX193"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection). Logique PURE, sans service Roblox.
 -- Un halo lumineux par rareté (couleur = Config.TIERS[tier].color, pulsation lente, plus visible quand la rareté monte) sur les œufs du tapis, portés et posés,
 -- et une bulle transparente sur les œufs protégés (bouclier d'une base, nid surveillé par un gardien). AUCUNE PointLight : une Part néon (halo) ou champ de
 -- force (bulle) par œuf retenu, au plus `maxHalos` / `maxBubbles` (plafonds réduits sur mobile), les plus proches de la caméra à moins de `range` studs.
@@ -23874,7 +23940,7 @@ function EggAura.newManager(factory, poolMax)
 end
 
 return EggAura
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX192"><Properties><string name="Name">EvolveLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EvolveLayout   (interface « ✨ Évoluer » : logique PURE, testée par tests/evolveui.luau)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX194"><Properties><string name="Name">EvolveLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EvolveLayout   (interface « ✨ Évoluer » : logique PURE, testée par tests/evolveui.luau)
 -- Module pur (aucune instance Roblox, aucun require ; `Evolution` est INJECTÉ en argument) : liste des pets évoluables, aperçu des gains, doublons
 -- sacrifiés, machine d'états de la confirmation en DEUX étapes, retour visuel court (<= 1,2 s), états refusés, disposition (cibles >= 44 px), contrastes.
 -- Le client N'ENVOIE QUE l'emplacement (evoPreview) puis { i, maxCost } (evolve) : doublons, coût et interdits restent décidés par le SERVEUR
@@ -24387,7 +24453,7 @@ function EvolveLayout.textPairs()
 end
 
 return EvolveLayout
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX193"><Properties><string name="Name">Evolution</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Evolution
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX195"><Properties><string name="Name">Evolution</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Evolution
 -- IDÉE 2 (coffre IDEES_CHIPE_OEUFS) : évolution d'un pet en « forme 2 ». Logique PURE : aucune API Roblox, aucun yield, aucune erreur levée sur une
 -- entrée invalide (valeurs de retour). Testé par tests/evolution.luau (Lune ou lupa). Le serveur (Main) n'appelle que plan / stage / stillValid / apply.
 --
@@ -24747,7 +24813,7 @@ Evolution.REFUSE = {
 }
 
 return Evolution
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX194"><Properties><string name="Name">LabelFocus</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/LabelFocus (thème ICÔNES + ÉTIQUETTES : « un seul panneau à la fois »)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX196"><Properties><string name="Name">LabelFocus</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/LabelFocus (thème ICÔNES + ÉTIQUETTES : « un seul panneau à la fois »)
 -- MODULE PUR : aucun service Roblox. Décide, pour chaque étiquette (BillboardGui) selon sa distance au joueur :
 --   « full »    : l'étiquette la plus proche, si elle est à moins de NEAR studs : nom, rareté, icône, détail ;
 --   « reduced » : les autres étiquettes à moins de FAR studs : nom seul, sans icône ;
@@ -24793,7 +24859,7 @@ function LabelFocus.firstLine(text)
 end
 
 return LabelFocus
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX195"><Properties><string name="Name">IconKeys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/IconKeys (thème ICÔNES + ÉTIQUETTES, Jeu 1 / Chipe-Œufs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX197"><Properties><string name="Name">IconKeys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/IconKeys (thème ICÔNES + ÉTIQUETTES, Jeu 1 / Chipe-Œufs)
 -- MODULE DE DONNÉES PUR : aucun service Roblox. Fait correspondre chaque créature, chaque œuf et chaque PNJ à la clé de son icône PNG uploadée
 -- (roblox/blender/uploaded_ids_icons_eclosion.json, 105 icônes approuvées : 91 pets, 10 œufs, 4 PNJ). Les identifiants sont dans Config.ICONS
 -- (famille d'icônes unique, lot 27) ; le serveur les charge et publie leur URL, le client les affiche. Pas de clé connue = emoji de repli.
@@ -24844,7 +24910,7 @@ end
 
 -- Lot 19 : icônes PNG des tailles, mutations et états de combat (Config.ICONS ui_taille_*, ui_mutation_*, ui_statut_*). Clés par NOM (stable), pas par indice.
 IconKeys.SIZE = { Minuscule = "ui_taille_minuscule", Mini = "ui_taille_mini", Normal = "ui_taille_normal", Grand = "ui_taille_grand", ["Géant"] = "ui_taille_geant", Colossal = "ui_taille_colossal" }
-IconKeys.MUTATION = { ["Doré"] = "ui_mutation_dore", ["Néon"] = "ui_mutation_neon", ["Arc-en-ciel"] = "ui_mutation_arc_en_ciel", Alien = "ui_mutation_alien" } -- Céleste : pas d'icône (texte seul)
+IconKeys.MUTATION = { ["Doré"] = "ui_mutation_dore", ["Néon"] = "ui_mutation_neon", ["Arc-en-ciel"] = "ui_mutation_arc_en_ciel", Alien = "ui_mutation_alien", ["Céleste"] = "ui_mutation_celeste" } -- lot 20 : icône Céleste livrée
 -- États du moteur de combat (BattleLayout.STATUS_ORDER) et repères d'affichage (K.O., soin, gel du spécial) ; brûlure / poison livrés mais AUCUN état du moteur ne les produit.
 IconKeys.STATUS = { stun = "ui_statut_etourdi", guard = "ui_statut_garde", focus = "ui_statut_concentration", ko = "ui_statut_ko", heal = "ui_statut_soin", freeze = "ui_statut_gel", burn = "ui_statut_brulure", poison = "ui_statut_poison" }
 
@@ -24854,7 +24920,7 @@ function IconKeys.size(Config, s)
 	return z and IconKeys.SIZE[z.name] or nil
 end
 
--- Clé de l'icône de la mutation d'indice `m` (Config.MUTS) ; nil pour « aucune » (m = 1), Céleste ou un indice inconnu.
+-- Clé de l'icône de la mutation d'indice `m` (Config.MUTS) ; nil pour « aucune » (m = 1) ou un indice inconnu.
 function IconKeys.mutation(Config, m)
 	local z = type(Config) == "table" and type(Config.MUTS) == "table" and Config.MUTS[m] or nil
 	return z and IconKeys.MUTATION[z.name] or nil
@@ -24890,7 +24956,7 @@ function IconKeys.known(icons, key)
 end
 
 return IconKeys
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX196"><Properties><string name="Name">CastleHall</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/CastleHall
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX198"><Properties><string name="Name">CastleHall</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/CastleHall
 -- Salon du Château (mission vol/gardiens, point 3) : le modèle Blender `castle_interior_r2` (Config.Assets.models.castle.interior : 9 pièces SlotPet,
 -- une pièce PorteArene) est posé HORS de la carte jouable (ORIGIN), sur une dalle de sécurité ; l'invite du Château (porte du donjon) y téléporte,
 -- la Porte de l'Arène lance les salles à pièges, la Sortie ramène devant la porte du donjon. Sans modèle : salon procédural de même plan.
@@ -25026,7 +25092,7 @@ function CastleHall.gallery(Config, n)
 end
 
 return CastleHall
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX197"><Properties><string name="Name">GuardAI</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/GuardAI
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX199"><Properties><string name="Name">GuardAI</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/GuardAI
 -- IA des gardiens par états (mission vol/gardiens, audit C §B, décision utilisateur : « ils suivent et poursuivent les joueurs, pas seulement l'axe X ») :
 --   patrol (points de passage en 2D, pauses, regard qui balaie) -> alert (s'arrête, se tourne, enquête) -> chase (poursuite avec avance sur le voleur)
 --   -> intercept (les AUTRES gardiens du territoire coupent la route du voleur poursuivi : Config.INTERCEPT) -> lostChase (recherche : va à la dernière
@@ -25273,7 +25339,7 @@ function GuardAI.sweep(t, period)
 end
 
 return GuardAI
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX198"><Properties><string name="Name">Heist</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Heist
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX200"><Properties><string name="Name">Heist</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Heist
 -- Règles PURES du vol d'œufs dans les nids (audit C, décisions utilisateur du 2026-12-10 : vol plus dur, rareté verrouillée selon la progression,
 -- délai par joueur, réapparition réglée, accélérateurs plafonnés). Aucun service Roblox : Main applique ces décisions, les tests les vérifient.
 --   * zone sûre : aucun vol à moins de Config.GUARD.safeRadius de l'entrée d'un territoire gardé ; le porteur d'un œuf de ce territoire n'y est plus à l'abri ;
@@ -25454,7 +25520,7 @@ function Heist.refusal(Config, code, info)
 end
 
 return Heist
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX199"><Properties><string name="Name">ZoneIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ZoneIntro
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX201"><Properties><string name="Name">ZoneIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ZoneIntro
 -- Cinématique de PREMIÈRE ENTRÉE dans chaque zone (mission vol/gardiens, point 4) : une fois par joueur, mémorisée dans le profil (d.cine[id], liste
 -- blanche ZoneIntro.IDS : aucun changement de version, un ancien profil n'a simplement rien vu), caméras DÉFINIES EN CODE (positions relatives au
 -- centre de la zone, pas de pièce posée dans Studio), passable (bouton « Passer », Entrée, manette B : Cinematics.client), jamais bloquante (le joueur
@@ -25625,7 +25691,7 @@ function ZoneIntro.title(id)
 end
 
 return ZoneIntro
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX200"><Properties><string name="Name">PetAnim</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnim   (éclosion 3D + animations, d'après roblox/blender/animations/PetAnim.lua)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX202"><Properties><string name="Name">PetAnim</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnim   (éclosion 3D + animations, d'après roblox/blender/animations/PetAnim.lua)
 -- Animation PROCÉDURALE des pets Blender par NOM DE PIÈCE : aucune animation à téléverser, aucun rig. États : Idle (respiration, tête, queue, oreilles),
 -- Walk (pattes en diagonale, balancement), Happy (saut + queue), Sleep (tête baissée), Hatch (sortie d'œuf : squash & stretch, 0,9 s).
 -- Pièces reconnues (préfixe du nom avant « _ » ou « . ») : Corps, Tete, Queue*, Aile*, Ala*, Oreilles, Patte*, Pata*, Pierna*, Brazo*, Tentaculo*, Seg1..Seg9,
@@ -25644,17 +25710,65 @@ return ZoneIntro
 -- LOT 19 : états de combat Attack1 (mêlée), Attack2 (spécial), Hurt (coup reçu) = 0,4 à 1,2 s puis retour seul à Idle (pose de repos garantie, OnFinished(état)),
 -- Faint (K.O., pose tenue jusqu'au prochain Play non-combat). Courbes pures : PetAnimCurves (roblox/blender/animations, commit 1d9f557) ; espèce -> famille :
 -- PetAnimMap. SIGNES DE ROTATION NON VÉRIFIÉS dans Studio (convention des courbes : rx > 0 = tête vers le bas ; devant -Z).
+-- LOT 20 : états hors combat de PetAnimMotion (roblox/blender/animations, commit ccfb68d) : IdleBreath / IdleLook / IdleTic (gigues d'Idle one-shot ;
+-- a.AutoIdle = true ou opts.autoIdle les déclenche seules toutes les 6 à 12 s), Defend (guard / dodge / shield), Run / Fly / Swim (boucles ; a:Stop() = fondu
+-- de sortie puis Idle ; a:PlayMove() = déplacement naturel de l'espèce), Jump, Land, Getup (relevé progressif : Play("Idle") depuis Faint passe par Getup).
+-- Sans PetAnimMotion (module absent) : ces états sont refusés (Play renvoie false), PlayMove retombe sur Walk, et Faint -> Idle reste immédiat (comportement du lot 19).
 -- Lua 5.x compatible (pas de +=, pas de continue, pas d'annotation de type) : la partie pure tourne aussi sous lupa (tools/run_tests.py).
 local PetAnim = {}
 
 PetAnim.HATCH_SECONDS = 0.9
 PetAnim.STATES = { Idle = true, Walk = true, Happy = true, Sleep = true, Hatch = true, Attack1 = true, Attack2 = true, Hurt = true, Faint = true }
 PetAnim.COMBAT = { Attack1 = true, Attack2 = true, Hurt = true, Faint = true }
+-- Lot 20 : états de PetAnimMotion (courbes pures) ; refusés pendant Faint / Getup : combat + Defend ; gigues d'Idle tirées par AutoIdle.
+PetAnim.MOTION = { IdleBreath = true, IdleLook = true, IdleTic = true, Defend = true, Run = true, Fly = true, Swim = true, Jump = true, Land = true, Getup = true }
+PetAnim.LOOPS = { Run = true, Fly = true, Swim = true }
+PetAnim.REFUSED_DOWN = { Attack1 = true, Attack2 = true, Hurt = true, Defend = true, Faint = true }
+PetAnim.FIDGETS = { "IdleBreath", "IdleLook", "IdleTic" }
+PetAnim.IDLE_LIKE = { Idle = true, IdleBreath = true, IdleLook = true, IdleTic = true, Getup = true }
+for k in pairs(PetAnim.MOTION) do
+	PetAnim.STATES[k] = true
+end
 -- Modules de courbes (frères dans ReplicatedStorage.Shared) ; absents hors Roblox : les tests les injectent (PetAnim.Curves, PetAnim.Map).
 pcall(function()
 	PetAnim.Curves = require(script.Parent:WaitForChild("PetAnimCurves"))
 	PetAnim.Map = require(script.Parent:WaitForChild("PetAnimMap"))
 end)
+pcall(function()
+	PetAnim.Motion = require(script.Parent:WaitForChild("PetAnimMotion"))
+end)
+-- Module Motion lié aux courbes de combat (Getup part de la pose finale de Faint) ; nil si absent. Les tests injectent PetAnim.Motion.
+function PetAnim.motion()
+	local M = PetAnim.Motion
+	if type(M) ~= "table" or type(M.part) ~= "function" then
+		return nil
+	end
+	if M.__boundTo ~= PetAnim.Curves and type(M.bind) == "function" and type(PetAnim.Curves) == "table" then
+		M.bind(PetAnim.Curves)
+		M.__boundTo = PetAnim.Curves
+	end
+	return M
+end
+
+-- DÉCISION PURE d'un pilote du monde (PetAnimWorld) : état courant `cur` (avec `stopping` = fondu de sortie d'une boucle en cours) et état voulu `want`.
+-- Retourne "keep" (ne rien faire : la gigue d'Idle, le relevé ou le fondu continuent), "stop" (arrêt doux d'une boucle) ou "play" (jouer `want`).
+function PetAnim.decide(cur, stopping, want)
+	if want == nil or want == cur then
+		if PetAnim.LOOPS[cur] and stopping then
+			return "play" -- boucle voulue de nouveau pendant son fondu de sortie : on la relance
+		end
+		return "keep"
+	end
+	if want == "Idle" then
+		if PetAnim.LOOPS[cur] then
+			return stopping and "keep" or "stop"
+		end
+		if PetAnim.IDLE_LIKE[cur] then
+			return "keep"
+		end
+	end
+	return "play"
+end
 PetAnim.WALK_SPEED = 1.5 -- studs/s horizontaux au-delà desquels un pet du monde « marche »
 PetAnim.HAPPY_AFTER_BORN = 2.4 -- s : un pet qui vient d'éclore dans le monde joue Hatch puis Happy pendant ce temps
 
@@ -25829,6 +25943,23 @@ function PetAnim.worldState(info)
 	return "Idle"
 end
 
+-- Lot 20 : état VOULU d'un pet du monde (pur). info = worldState + { follower = true (pet suiveur), move = "Run" | "Fly" | "Swim" (profil de l'espèce),
+-- moveOn = false (déplacements Motion coupés : Walk) }. Suiveur : déplacement de sa famille au-delà de WALK_SPEED, sinon Idle (jamais Sleep : il suit
+-- son propriétaire). Pet de la base : PetAnim.worldState.
+function PetAnim.worldWant(info)
+	info = type(info) == "table" and info or {}
+	if info.follower == true then
+		if type(info.speed) == "number" and info.speed > PetAnim.WALK_SPEED then
+			if info.moveOn ~= false and PetAnim.LOOPS[info.move] then
+				return info.move
+			end
+			return "Walk"
+		end
+		return "Idle"
+	end
+	return PetAnim.worldState(info)
+end
+
 -- Famille d'animation de combat d'un nom de modèle (« PetChat_v2 » -> quad, « pet_aigle_v2 » -> bird) : { family, a1, a2 } ; inconnu -> Map.FALLBACK (quad).
 -- Pur ; `Map` facultatif (défaut : PetAnim.Map). Jamais nil si une table de correspondance est disponible.
 function PetAnim.familyOf(name, Map)
@@ -25892,8 +26023,19 @@ function PetAnim.new(model, opts)
 	self.parts = {}
 	self.scale = (type(opts.scale) == "number" and opts.scale == opts.scale and opts.scale > 0) and opts.scale or 1
 	self.moveRoot = opts.moveRoot == true and self.mode == "cframe"
+	self.partsOnly = opts.partsOnly == true -- lot 20 : états Motion sans mouvement global (pets du monde : le suivi et la respiration du client déplacent déjà le modèle)
 	local entry = PetAnim.familyOf(opts.species)
 	self.family, self.variants, self.variant = entry.family, { Attack1 = entry.a1, Attack2 = entry.a2 }, nil
+	self.stopAt, self.after = nil, nil
+	self.AutoIdle = opts.autoIdle == true
+	self.random = type(opts.random) == "function" and opts.random or math.random
+	self.idleTimer = (type(opts.idleDelay) == "number" and opts.idleDelay >= 0) and opts.idleDelay or 6
+	local M = PetAnim.motion()
+	self.profile = nil
+	if M and type(M.profile) == "function" then
+		local okP, prof = pcall(M.profile, self.family, type(opts.species) == "string" and opts.species or nil)
+		self.profile = okP and prof or nil
+	end
 	if self.root == nil then
 		return self -- modèle vide : objet inerte (Step ne fait rien)
 	end
@@ -25909,6 +26051,12 @@ end
 
 -- (Re)mesure la pose de repos de chaque pièce animée par rapport à la racine (à appeler si le modèle a été remis à l'échelle).
 function PetAnim:Recapture()
+	if self.lastG and self.root then -- racine déplacée par le mouvement global (moveRoot) : retour à sa base avant de remesurer
+		pcall(function()
+			self.root.CFrame = self.root.CFrame * self.lastG:Inverse()
+		end)
+		self.lastG = nil
+	end
 	for _, d in ipairs(self.parts) do
 		if d.m then
 			pcall(function()
@@ -25948,32 +26096,92 @@ function PetAnim:Recapture()
 	self.rootSize = root.Size
 end
 
--- Joue un état. Combat : rejoue même si l'état est déjà en cours ; `variant` (Attack1 / Attack2) force une variante de PetAnimCurves. Retourne false si refusé
--- (état inconnu, ou pet K.O. à qui l'on demande Attack / Hurt : seul un état non-combat le réveille).
+-- Joue un état. Combat : rejoue même si l'état est déjà en cours ; `variant` (Attack1 / Attack2) force une variante de PetAnimCurves, (états Motion) une
+-- variante de PetAnimMotion (Defend : "guard" | "dodge" | "shield"). Retourne false si refusé (état inconnu, état Motion sans module, pet K.O. ou en train
+-- de se relever à qui l'on demande Attack / Hurt / Defend / Faint). Lot 20 : depuis Faint, tout autre état passe d'abord par Getup (si Motion est là).
 function PetAnim:Play(state, variant)
 	if not PetAnim.STATES[state] then
 		return false
 	end
-	if self.state == "Faint" and PetAnim.COMBAT[state] then
+	local M = PetAnim.motion()
+	if PetAnim.MOTION[state] and not M then
 		return false
 	end
+	if self.state == "Faint" or self.state == "Getup" then
+		if PetAnim.REFUSED_DOWN[state] then
+			return false
+		end
+		if self.state == "Getup" then
+			if state ~= "Getup" then
+				self.after = state -- joué à la fin du relevé
+			end
+			return true
+		end
+		if M then
+			self.after = (state == "Getup") and "Idle" or state
+			state = "Getup"
+		end
+	end
 	if PetAnim.COMBAT[state] then
-		self.state, self.t = state, 0
+		self.state, self.t, self.stopAt = state, 0, nil
 		self.variant = (state == "Attack1" or state == "Attack2") and (variant or self.variants[state]) or nil
+		return true
+	end
+	if PetAnim.MOTION[state] then
+		if self.state == state and PetAnim.LOOPS[state] and not self.stopAt and variant == self.variant then
+			return true
+		end
+		self.state, self.t, self.stopAt, self.variant = state, 0, nil, variant
 		return true
 	end
 	if state ~= self.state then
 		self.state = state
 		self.t = 0
 		self.variant = nil
+		self.stopAt = nil
 	end
 	return true
+end
+
+-- Lot 20 : déplacement naturel de l'espèce (Run, Fly ou Swim : PetAnimMotion.profile) ; sans Motion : Walk.
+function PetAnim:PlayMove()
+	local p = self.profile
+	if p and type(p.move) == "string" and PetAnim.motion() then
+		return self:Play(p.move)
+	end
+	return self:Play("Walk")
+end
+
+-- Lot 20 : arrêt doux d'une boucle Run / Fly / Swim (fondu de sortie Motion.FADE_OUT puis Idle). Sans effet sur les autres états.
+function PetAnim:Stop()
+	if PetAnim.LOOPS[self.state] and not self.stopAt then
+		self.stopAt = self.t
+	end
+end
+
+-- Lot 20 : pilote du monde : applique PetAnim.decide (ne coupe jamais une gigue d'Idle, un relevé ou un fondu en cours). Retourne la décision.
+function PetAnim:Want(state)
+	local act = PetAnim.decide(self.state, self.stopAt ~= nil, state)
+	if act == "stop" then
+		self:Stop()
+	elseif act == "play" then
+		if PetAnim.LOOPS[state] and self.state == state then
+			self.stopAt = nil -- relance pendant le fondu de sortie, sans saut
+		else
+			self:Play(state)
+		end
+	end
+	return act
 end
 
 -- Durée (s, vitesse 1) d'un état de combat (défaut : l'état courant) ; nil pour un état en boucle ou sans courbes.
 function PetAnim:GetDuration(state, variant)
 	local C = PetAnim.Curves
 	local st = state or self.state
+	local M = PetAnim.motion()
+	if M and PetAnim.MOTION[st] then
+		return M.duration(self.family, st, variant or self.variant)
+	end
 	if not (C and PetAnim.COMBAT[st]) then
 		return nil
 	end
@@ -25981,7 +26189,7 @@ function PetAnim:GetDuration(state, variant)
 end
 
 function PetAnim:IsBusy()
-	return self.state == "Attack1" or self.state == "Attack2" or self.state == "Hurt"
+	return self.state == "Attack1" or self.state == "Attack2" or self.state == "Hurt" or self.state == "Defend" or self.state == "Getup"
 end
 
 function PetAnim:SetSpeed(s)
@@ -25999,6 +26207,9 @@ function PetAnim:Step(dt)
 	local rootCf = self.root.CFrame
 	local C = PetAnim.Curves
 	local combat = PetAnim.COMBAT[st] and C ~= nil
+	local M = PetAnim.motion()
+	local mot = (not combat) and M ~= nil and PetAnim.MOTION[st] == true
+	local stopAt = self.stopAt
 	local G = nil
 	if self.lastG then -- mode cframe + moveRoot : la racine porte encore le mouvement global du pas précédent ; on retrouve sa base
 		rootCf = rootCf * self.lastG:Inverse()
@@ -26006,11 +26217,19 @@ function PetAnim:Step(dt)
 	if combat then
 		local gx, gy, gz, grx, gry, grz = PetAnim.combatRoot(C, self.family, st, self.variant, t, self.scale)
 		G = CFrame.new(gx, gy, gz) * CFrame.Angles(grx, gry, grz)
+	elseif mot and not self.partsOnly then
+		local k = self.scale
+		local gx, gy, gz, grx, gry, grz = M.root(self.family, st, self.variant, t, stopAt)
+		G = CFrame.new(gx * k, gy * k, gz * k) * CFrame.Angles(grx, gry, grz)
 	end
 	for _, d in ipairs(self.parts) do
 		local px, py, pz, rx, ry, rz
 		if combat then
 			px, py, pz, rx, ry, rz = PetAnim.combatPose(C, self.family, st, self.variant, d.role, t, d, self.scale)
+		elseif mot then
+			local k = self.scale
+			px, py, pz, rx, ry, rz = M.part(self.family, st, self.variant, d.role, t, d.x or 0, d.z or 0, d.phase or 0, d.idx or 0, stopAt)
+			px, py, pz = px * k, py * k, pz * k
 		else
 			px, py, pz, rx, ry, rz = PetAnim.pose(st, d.role, t, d)
 		end
@@ -26040,12 +26259,41 @@ function PetAnim:Step(dt)
 				pcall(cb, st)
 			end
 		end
+	elseif mot then
+		-- lot 20 : fin d'un état Motion (one-shot à durée, ou boucle après son fondu de sortie) : retour à Idle ; après Getup, l'état mis en attente
+		local done
+		if PetAnim.LOOPS[st] then
+			done = stopAt ~= nil and t >= stopAt + (M.FADE_OUT or 0.25)
+		else
+			local D = M.duration(self.family, st, self.variant)
+			done = (not D) or t >= D
+		end
+		if done then
+			local nxt = (st == "Getup") and self.after or nil
+			self.after, self.stopAt, self.state, self.t, self.variant = nil, nil, "Idle", 0, nil
+			if nxt and nxt ~= "Idle" then
+				self:Play(nxt)
+			end
+			local cb = self.OnFinished
+			if type(cb) == "function" then
+				pcall(cb, st)
+			end
+		end
+	elseif st == "Idle" and self.AutoIdle and M then
+		-- lot 20 : gigue d'Idle occasionnelle (respiration, regard, tic de la famille) toutes les 6 à 12 s ; aucun coût de plus que le pas d'Idle
+		self.idleTimer = self.idleTimer - (dt or 0) * self.speed
+		if self.idleTimer <= 0 then
+			local r = self.random
+			self.idleTimer = 6 + r() * 6
+			self:Play(PetAnim.FIDGETS[r(1, #PetAnim.FIDGETS)])
+		end
 	end
 end
 
 -- Repos immédiat (toutes les pièces à leur pose de repos, racine comprise) et état Idle.
 function PetAnim:Reset()
 	self.state, self.t, self.variant = "Idle", 0, nil
+	self.stopAt, self.after = nil, nil
 	if self.root == nil then
 		return
 	end
@@ -26096,7 +26344,7 @@ function PetAnim:Destroy()
 end
 
 return PetAnim
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX201"><Properties><string name="Name">PetAnimCurves</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnimCurves (lot 19 : copie de roblox/blender/animations/PetAnimCurves.lua, branche claude/blender-chipe-oeufs, commit 1d9f557).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX203"><Properties><string name="Name">PetAnimCurves</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnimCurves (lot 19 : copie de roblox/blender/animations/PetAnimCurves.lua, branche claude/blender-chipe-oeufs, commit 1d9f557).
 -- Adaptée pour Lua 5.x (annotations de type, expressions if et itération généralisée de Luau retirées : tools/run_tests.py / lupa) ; courbes INCHANGÉES.
 -- PetAnimCurves : courbes PURES des animations de combat de PetAnim (aucune dependance Roblox : ni game, ni Instance, ni CFrame).
 -- Testable hors Studio (Lune / lupa). Toutes les fonctions renvoient des nombres : px, py, pz (translation, ~ taille du pet = 1),
@@ -26792,7 +27040,7 @@ function C.root(family, state, variant, t)
 end
 
 return C
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX202"><Properties><string name="Name">PetAnimMap</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnimMap (lot 19 : copie de roblox/blender/animations/PetAnimMap.lua, commit 1d9f557, adaptée pour Lua 5.x).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX204"><Properties><string name="Name">PetAnimMap</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnimMap (lot 19 : copie de roblox/blender/animations/PetAnimMap.lua, commit 1d9f557, adaptée pour Lua 5.x).
 -- Les noms de modèles du jeu (« PetChat_v2 », « pet_loup_gris_v2 ») se résolvent par PetAnim.familyOf (suffixe _v2 retiré).
 -- PetAnimMap : table de correspondance espece -> famille morphologique -> variantes d'attaque (Attack1 melee / Attack2 special).
 -- Pur (aucune dependance Roblox). Les 91 especes viennent de pets_v2/bestiary_spec.txt + bestiary_spec_mythique.txt ; les noms de clips viennent de
@@ -26937,7 +27185,677 @@ end
 M.FALLBACK = { family = "quad", a1 = "pounce", a2 = "howl" }
 
 return M
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX203"><Properties><string name="Name">Hatch3DPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Hatch3DPlan   (éclosion 3D)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX205"><Properties><string name="Name">PetAnimMotion</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnimMotion (lot 20 : copie de roblox/blender/animations/PetAnimMotion.lua, branche claude/blender-chipe-oeufs, commit ccfb68d).
+-- Adaptée pour Lua 5.x (annotations de type, expressions if, affectations composées et itération généralisée de Luau retirées : tools/run_tests.py / lupa) ; courbes INCHANGÉES.
+-- PetAnimMotion : courbes PURES (aucune dependance Roblox) des etats hors combat de PetAnim : variantes d'Idle, Defend, deplacements (Run, Fly, Swim, Jump, Land)
+-- et transition Faint -> Idle (Getup). Meme contrat que PetAnimCurves : (famille, etat, variante, role, t, x, z, phase, idx) -> px,py,pz,rx,ry,rz ; devant = -Z ; rx > 0 = tete vers le bas.
+-- Etats ONE-SHOT (IdleBreath, IdleLook, IdleTic, Defend, Jump, Land) : duree D bornee [0,3 ; 2,4] ; pose nulle pour t <= 0 et t >= D.
+-- Etats EN BOUCLE (Run, Fly, Swim) : periode T dans [0,3 ; 1,6] ; fondu d'entree (FADE_IN) depuis la pose nulle ; fondu de sortie (FADE_OUT) quand `stop` (date de l'arret) est donne :
+--   pose nulle pour t <= 0 et pour t >= stop + FADE_OUT.
+-- Getup (relevement apres Faint) : demarre sur la pose finale de Faint (continuite, t <= 0 compris) et revient progressivement a zero ; nul pour t >= D.
+-- Dependance injectee : Motion.bind(PetAnimCurves) (donne la pose finale de Faint a Getup) ; sans bind, Getup renvoie des zeros.
+local M = {}
+
+M.FAMILIES = { "quad", "bird", "serpent", "squid", "bug", "shell", "swim", "frog", "biped", "arachn" }
+M.STATES = { "IdleBreath", "IdleLook", "IdleTic", "Defend", "Run", "Fly", "Swim", "Jump", "Land", "Getup" }
+M.LOOPS = { Run = true, Fly = true, Swim = true }
+M.MIN_DURATION = 0.3
+M.MAX_DURATION = 2.4
+M.MIN_PERIOD = 0.3
+M.MAX_PERIOD = 1.6
+M.FADE_IN = 0.2
+M.FADE_OUT = 0.25
+
+local pi, sin, max, min, abs = math.pi, math.sin, math.max, math.min, math.abs
+local function clamp01(x)
+	return max(0, min(1, x))
+end
+local function smooth(x)
+	local u = clamp01(x)
+	return u * u * (3 - 2 * u)
+end
+local function bell(k) -- 0 -> 1 -> 0
+	local s = sin(pi * clamp01(k))
+	return s * s
+end
+local function plateau(k) -- monte en [0,.25], tient, redescend en [.75,1] ; 0 hors ]0,1[
+	if k <= 0 or k >= 1 then
+		return 0
+	end
+	return smooth(k / 0.25) * (1 - smooth((k - 0.75) / 0.25))
+end
+local function osc(k, n)
+	return sin(2 * pi * n * k) * bell(k)
+end
+local function side(x)
+	if x >= 0 then
+		return 1
+	end
+	return -1
+end
+
+local Curves = nil
+-- Injecte PetAnimCurves (pur) : requis pour Getup.
+function M.bind(curves)
+	Curves = curves
+end
+
+-- ---------------------------------------------------------------- parametres
+-- Deplacements en boucle : T* = periode (s) ; leg = amplitude pattes ; flap = battement d'ailes ; und = ondulation queue/segments ; rise = hauteur de vol ; bob = rebond ; lean = inclinaison avant.
+local MOVE = {
+	quad = { TRun = 0.5, TFly = 0.7, TSwim = 0.9, leg = 0.7, flap = 0.5, und = 0.25, rise = 0.25, bob = 0.05, lean = 0.08 },
+	bird = { TRun = 0.4, TFly = 0.45, TSwim = 0.9, leg = 0.5, flap = 1.0, und = 0.2, rise = 0.35, bob = 0.06, lean = 0.1 },
+	serpent = { TRun = 0.6, TFly = 0.8, TSwim = 0.8, leg = 0.3, flap = 0.6, und = 0.55, rise = 0.3, bob = 0.03, lean = 0.05 },
+	squid = { TRun = 0.7, TFly = 0.9, TSwim = 0.8, leg = 0.3, flap = 0.3, und = 0.45, rise = 0.2, bob = 0.04, lean = 0.08 },
+	bug = { TRun = 0.35, TFly = 0.3, TSwim = 0.7, leg = 0.6, flap = 1.0, und = 0.2, rise = 0.3, bob = 0.04, lean = 0.1 },
+	shell = { TRun = 1.0, TFly = 1.2, TSwim = 1.1, leg = 0.3, flap = 0.3, und = 0.15, rise = 0.15, bob = 0.02, lean = 0.03 },
+	swim = { TRun = 0.6, TFly = 0.9, TSwim = 0.7, leg = 0.4, flap = 0.5, und = 0.5, rise = 0.2, bob = 0.03, lean = 0.06 },
+	frog = { TRun = 0.6, TFly = 1.0, TSwim = 0.8, leg = 0.8, flap = 0.3, und = 0.2, rise = 0.15, bob = 0.07, lean = 0.1 },
+	biped = { TRun = 0.55, TFly = 0.9, TSwim = 1.0, leg = 0.8, flap = 0.4, und = 0.2, rise = 0.2, bob = 0.05, lean = 0.1 },
+	arachn = { TRun = 0.35, TFly = 0.8, TSwim = 0.7, leg = 0.7, flap = 0.3, und = 0.3, rise = 0.15, bob = 0.03, lean = 0.05 },
+}
+-- Jump : D, H = hauteur, R = avance, c = accroupissement, flap = battement d'ailes en l'air.
+local JUMP = {
+	quad = { D = 0.7, H = 0.3, R = 0.3, c = 0.08, flap = 0.3 },
+	bird = { D = 0.7, H = 0.35, R = 0.15, c = 0.04, flap = 0.9 },
+	serpent = { D = 0.8, H = 0.15, R = 0.4, c = 0.05, flap = 0.3 },
+	squid = { D = 0.8, H = 0.2, R = 0.2, c = 0.06, flap = 0.2 },
+	bug = { D = 0.6, H = 0.25, R = 0.2, c = 0.03, flap = 1.0 },
+	shell = { D = 0.8, H = 0.08, R = 0.1, c = 0.04, flap = 0.1 },
+	swim = { D = 0.8, H = 0.25, R = 0.2, c = 0.05, flap = 0.5 },
+	frog = { D = 0.8, H = 0.5, R = 0.4, c = 0.1, flap = 0.1 },
+	biped = { D = 0.75, H = 0.3, R = 0.25, c = 0.08, flap = 0.3 },
+	arachn = { D = 0.6, H = 0.2, R = 0.3, c = 0.05, flap = 0.1 },
+}
+-- Land : D, dip = ecrasement, flap = froissement d'ailes. Variante "flutter" : ailes plus larges et rebond (oiseaux, insectes).
+local LAND = {
+	quad = { D = 0.4, dip = 0.06, flap = 0.1 },
+	bird = { D = 0.5, dip = 0.04, flap = 0.8 },
+	serpent = { D = 0.5, dip = 0.04, flap = 0.2 },
+	squid = { D = 0.5, dip = 0.06, flap = 0.1 },
+	bug = { D = 0.4, dip = 0.03, flap = 0.8 },
+	shell = { D = 0.5, dip = 0.03, flap = 0.1 },
+	swim = { D = 0.5, dip = 0.05, flap = 0.2 },
+	frog = { D = 0.5, dip = 0.09, flap = 0.1 },
+	biped = { D = 0.5, dip = 0.08, flap = 0.1 },
+	arachn = { D = 0.4, dip = 0.04, flap = 0.1 },
+}
+-- Getup : duree du relevement progressif.
+local GETUP_D = { quad = 1.0, bird = 0.9, serpent = 1.1, squid = 1.0, bug = 0.9, shell = 1.2, swim = 1.1, frog = 1.0, biped = 1.2, arachn = 1.0 }
+local BREATH_AMP = { quad = 0.02, bird = 0.025, serpent = 0.015, squid = 0.02, bug = 0.012, shell = 0.01, swim = 0.02, frog = 0.03, biped = 0.02, arachn = 0.012 }
+-- Defend : guard (accroupi), dodge (esquive laterale), shield (garde avec ailes / bras / tentacules / carapace). depth, slide, fold = amplitudes.
+local DEF_SLIDE = { quad = 0.3, bird = 0.35, serpent = 0.3, squid = 0.25, bug = 0.4, shell = 0.1, swim = 0.25, frog = 0.35, biped = 0.25, arachn = 0.4 }
+local DEF_DEPTH = { quad = 0.07, bird = 0.05, serpent = 0.05, squid = 0.06, bug = 0.04, shell = 0.12, swim = 0.05, frog = 0.09, biped = 0.08, arachn = 0.05 }
+
+-- VARIANTS[famille][etat][variante] = parametres ; DEFAULT[famille][etat] = variante par defaut ; PROFILE[famille] = choix naturels de la famille.
+local VARIANTS = {}
+local DEFAULT = {}
+local PROFILE = {}
+local DEF_DEFAULT = { quad = "guard", bird = "shield", serpent = "dodge", squid = "shield", bug = "dodge", shell = "shield", swim = "dodge", frog = "dodge", biped = "guard", arachn = "dodge" }
+local TIC_SET = {
+	quad = { "shake", "flick" },
+	bird = { "shake", "hop" },
+	serpent = { "flick", "peek" },
+	squid = { "flick", "stretch" },
+	bug = { "shake", "tap" },
+	shell = { "peek", "flick" },
+	swim = { "flick", "hop" },
+	frog = { "hop", "peek" },
+	biped = { "stretch", "shake" },
+	arachn = { "tap", "flick" },
+}
+local TIC_D = { shake = 0.8, flick = 0.6, hop = 0.6, stretch = 1.0, tap = 0.8, peek = 1.0 }
+local MOVE_NATURAL = { quad = "Run", bird = "Fly", serpent = "Swim", squid = "Swim", bug = "Fly", shell = "Run", swim = "Swim", frog = "Run", biped = "Run", arachn = "Run" }
+for _, fam in ipairs(M.FAMILIES) do
+	local tics = {}
+	for _, kind in ipairs(TIC_SET[fam]) do
+		tics[kind] = { D = TIC_D[kind], amp = 1 }
+	end
+	VARIANTS[fam] = {
+		IdleBreath = { breathe = { D = 2.4, amp = BREATH_AMP[fam], n = 2 }, slow = { D = 2.4, amp = BREATH_AMP[fam] * 1.5, n = 1 } },
+		IdleLook = { glance = { D = 1.6, turn = 0.45, n = 1 }, scan = { D = 1.6, turn = 0.4, n = 2 } },
+		IdleTic = tics,
+		Defend = {
+			guard = { D = 0.5, depth = DEF_DEPTH[fam] },
+			dodge = { D = 0.4, slide = DEF_SLIDE[fam] },
+			shield = { D = 0.7, fold = 1.0, depth = DEF_DEPTH[fam] * 0.5 },
+		},
+		Run = { run = { T = MOVE[fam].TRun } },
+		Fly = { fly = { T = MOVE[fam].TFly } },
+		Swim = { swim = { T = MOVE[fam].TSwim } },
+		Jump = { jump = JUMP[fam] },
+		Land = {
+			soft = { D = LAND[fam].D, dip = LAND[fam].dip, flap = LAND[fam].flap * 0.5, bounce = 0.3 },
+			flutter = { D = LAND[fam].D + 0.1, dip = LAND[fam].dip, flap = LAND[fam].flap, bounce = 0.6 },
+		},
+		Getup = { getup = { D = GETUP_D[fam] } },
+	}
+	local landDefault = "soft"
+	if LAND[fam].flap >= 0.8 then
+		landDefault = "flutter"
+	end
+	DEFAULT[fam] = {
+		IdleBreath = "breathe",
+		IdleLook = "glance",
+		IdleTic = TIC_SET[fam][1],
+		Defend = DEF_DEFAULT[fam],
+		Run = "run",
+		Fly = "fly",
+		Swim = "swim",
+		Jump = "jump",
+		Land = landDefault,
+		Getup = "getup",
+	}
+	PROFILE[fam] = { move = MOVE_NATURAL[fam], defend = DEF_DEFAULT[fam], tic = TIC_SET[fam][1] }
+end
+M.VARIANTS = VARIANTS
+M.DEFAULT = DEFAULT
+M.PROFILE = PROFILE
+
+-- Famille + nom d'espece -> choix naturels { move = "Run" | "Fly" | "Swim", defend, tic } ; les especes volantes de familles non volantes (dragons, wyrm, serpent-foudre) passent a Fly.
+function M.profile(family, name)
+	local base = PROFILE[family]
+	if not base then
+		return nil
+	end
+	local move = base.move
+	if name then
+		local n = string.lower(name)
+		if family == "serpent" and (string.find(n, "dragon", 1, true) or string.find(n, "wyrm", 1, true)) then
+			move = "Fly"
+		end
+	end
+	return { move = move, defend = base.defend, tic = base.tic }
+end
+
+-- Clips du panel de 50 (PLAN_MISES_A_JOUR.md section 5) couverts par ce module : clip -> "etat/variante" (famille entre parentheses si specifique).
+M.PLAN_CLIP = {
+	idle_breathe = "IdleBreath/breathe",
+	idle_look = "IdleLook/glance",
+	idle_blink_hop = "IdleTic/hop (bird, swim, frog)",
+	guard_brace = "Defend/guard",
+	dodge_sidestep = "Defend/dodge",
+	o_wing_shield = "Defend/shield (bird)",
+	o_swoop_dodge = "Defend/dodge (bird)",
+	o_hover = "Fly (bird)",
+	o_land_flutter = "Land/flutter (bird)",
+	q_shake_off = "IdleTic/shake (quad)",
+	q_tail_wag = "IdleTic/flick (quad)",
+	r_slither = "Swim (serpent)",
+	a_swim_wave = "Swim (swim, squid)",
+	i_skitter = "Run (arachn, bug)",
+	m_float_drift = "Fly",
+	faint_recovery = "Getup",
+}
+
+-- ---------------------------------------------------------------- API de resolution
+function M.resolve(family, state, variant)
+	local fam = VARIANTS[family]
+	if not fam or not fam[state] then
+		return nil, nil
+	end
+	local v = variant
+	if not v or not fam[state][v] then
+		v = DEFAULT[family][state]
+	end
+	return v, fam[state][v]
+end
+function M.has(state)
+	for _, s in ipairs(M.STATES) do
+		if s == state then
+			return true
+		end
+	end
+	return false
+end
+function M.isLoop(state)
+	return M.LOOPS[state] == true
+end
+-- Duree (s) d'un one-shot ; nil pour une boucle ou un couple inconnu.
+function M.duration(family, state, variant)
+	if M.LOOPS[state] then
+		return nil
+	end
+	local _, p = M.resolve(family, state, variant)
+	if not p then
+		return nil
+	end
+	return p.D
+end
+-- Periode (s) d'une boucle ; nil pour un one-shot ou un couple inconnu.
+function M.period(family, state, variant)
+	if not M.LOOPS[state] then
+		return nil
+	end
+	local _, p = M.resolve(family, state, variant)
+	if not p then
+		return nil
+	end
+	return p.T
+end
+
+-- ---------------------------------------------------------------- boucles
+-- Enveloppe d'une boucle : 0 en t <= 0, monte en FADE_IN, redescend en FADE_OUT apres `stop`, 0 a partir de stop + FADE_OUT.
+local function loopEnv(t, stop)
+	if t <= 0 then
+		return 0
+	end
+	local e = smooth(t / M.FADE_IN)
+	if stop then
+		if t >= stop + M.FADE_OUT then
+			return 0
+		end
+		e = e * (1 - smooth((t - stop) / M.FADE_OUT))
+	end
+	return e
+end
+
+local function runPart(m, role, w, x, z, ph, idx)
+	local alt = (x >= 0) and (0) or (pi)
+	local front = (z < 0) and (1) or (0.6)
+	if role == "body" then
+		return 0, m.bob * abs(sin(w)), 0, 0, 0, 0.04 * sin(w)
+	elseif role == "head" or role == "neck" then
+		return 0, 0, 0, 0.06 * sin(2 * w) + 0.05, 0, 0
+	elseif role == "leg" or role == "arm" then
+		return 0, 0, 0, m.leg * sin(w + alt) * front, 0, 0
+	elseif role == "tail" or role == "seg" then
+		local n = (role == "tail") and (3) or (min(idx, 8))
+		return 0, 0, 0, 0, m.und * sin(w - 0.6 * n), 0
+	elseif role == "wing" then
+		return 0, 0, 0, 0, 0, side(x) * 0.2 * sin(2 * w)
+	elseif role == "ear" then
+		return 0, 0, 0, 0.2 * max(0, sin(2 * w + ph)), 0, 0
+	elseif role == "tentacle" then
+		return 0, 0, 0, 0.35 * sin(w + ph), 0, 0
+	end
+	return 0, 0, 0, 0, 0, 0
+end
+local function flyPart(m, role, w, x, z, ph, idx)
+	local alt = (x >= 0) and (0) or (pi)
+	if role == "body" then
+		return 0, m.bob * sin(w - 1), 0, 0, 0, 0
+	elseif role == "head" or role == "neck" then
+		return 0, 0, 0, -0.1 + 0.05 * sin(w), 0, 0
+	elseif role == "wing" then
+		return 0, 0, 0, 0, 0, side(x) * m.flap * sin(w)
+	elseif role == "leg" or role == "arm" then
+		local front = (z < 0) and (1) or (0.6)
+		return 0, 0, 0, (-0.45 + 0.1 * sin(w + alt)) * front, 0, 0
+	elseif role == "tail" or role == "seg" then
+		local n = (role == "tail") and (3) or (min(idx, 8))
+		return 0, 0, 0, -0.15, m.und * sin(w - 0.5 * n), 0
+	elseif role == "ear" then
+		return 0, 0, 0, 0.3 * max(0, sin(w + ph)), 0, 0
+	elseif role == "tentacle" then
+		return 0, 0, 0, -0.2 + 0.4 * sin(w + ph), 0, 0
+	end
+	return 0, 0, 0, 0, 0, 0
+end
+local function swimPart(m, role, w, x, z, ph, idx)
+	local alt = (x >= 0) and (0) or (pi)
+	if role == "body" then
+		return 0, 0, 0, 0, 0.06 * sin(w), 0
+	elseif role == "head" or role == "neck" then
+		return 0, 0, 0, 0, -0.08 * sin(w - 0.5), 0
+	elseif role == "tail" or role == "seg" then
+		local n = (role == "tail") and (4) or (min(idx, 8))
+		return 0, 0, 0, 0, m.und * (0.5 + 0.1 * n) * sin(w - 0.7 * n), 0
+	elseif role == "leg" or role == "arm" then
+		local front = (z < 0) and (1) or (0.6)
+		return 0, 0, 0, 0.5 * sin(w + alt) * front, 0, 0
+	elseif role == "wing" then
+		return 0, 0, 0, 0, 0, side(x) * 0.35 * sin(w)
+	elseif role == "tentacle" then
+		return 0, 0, 0, 0.5 * sin(w - ph), 0, 0.2 * sin(w + ph)
+	end
+	return 0, 0, 0, 0, 0, 0
+end
+local function scale6(e, a, b, c, d, f, g)
+	return a * e, b * e, c * e, d * e, f * e, g * e
+end
+
+-- ---------------------------------------------------------------- one-shots
+local function breathPart(role, k, p, x)
+	local s = osc(k, p.n)
+	local a = p.amp
+	if role == "body" then
+		return 0, a * s, 0, 0, 0, 0
+	elseif role == "head" or role == "neck" then
+		return 0, 0, 0, -2.5 * a * s, 0, 0
+	elseif role == "wing" then
+		return 0, 0, 0, 0, 0, side(x) * 4 * a * s
+	elseif role == "tail" or role == "seg" then
+		return 0, 0, 0, 0, 6 * a * s, 0
+	elseif role == "ear" then
+		return 0, 0, 0, 4 * a * s, 0, 0
+	elseif role == "tentacle" then
+		return 0, 0, 0, 5 * a * s, 0, 0
+	elseif role == "leg" or role == "arm" then
+		return 0, 0, 0, 1.5 * a * s, 0, 0
+	end
+	return 0, 0, 0, 0, 0, 0
+end
+local function lookPart(role, k, p)
+	local s = osc(k, p.n)
+	local b = bell(k)
+	if role == "head" or role == "neck" then
+		return 0, 0, 0, 0.05 * b, p.turn * s, 0
+	elseif role == "body" then
+		return 0, 0, 0, 0, 0.25 * p.turn * s, 0
+	elseif role == "ear" then
+		return 0, 0, 0, 0.2 * b, 0, 0
+	elseif role == "tail" or role == "seg" then
+		return 0, 0, 0, 0, -0.3 * p.turn * s, 0
+	elseif role == "tentacle" then
+		return 0, 0, 0, 0, 0.2 * s, 0
+	end
+	return 0, 0, 0, 0, 0, 0
+end
+local function ticPart(kind, role, k, x, z, ph)
+	local b, pl = bell(k), plateau(k)
+	if kind == "shake" then
+		if role == "body" then
+			return 0, 0, 0, 0, 0, 0.03 * sin(k * 50) * b
+		elseif role == "tail" or role == "seg" then
+			return 0, 0, 0, 0, 0.4 * sin(k * 40) * b, 0
+		elseif role == "wing" then
+			return 0, 0, 0, 0, 0, side(x) * 0.4 * b * (0.6 + 0.4 * sin(k * 45))
+		elseif role == "ear" then
+			return 0, 0, 0, 0.3 * b, 0, 0
+		elseif role == "head" or role == "neck" then
+			return 0, 0, 0, 0, 0.12 * sin(k * 45) * b, 0
+		end
+	elseif kind == "flick" then
+		if role == "tail" or role == "seg" then
+			return 0, 0, 0, 0, 0.8 * osc(k, 3), 0
+		elseif role == "ear" then
+			return 0, 0, 0, 0.5 * max(0, sin(2 * pi * 3 * k + ph)) * b, 0, 0
+		elseif role == "tentacle" then
+			return 0, 0, 0, 0.5 * sin(2 * pi * 2 * k + ph) * b, 0, 0
+		elseif role == "wing" then
+			return 0, 0, 0, 0, 0, side(x) * 0.2 * osc(k, 3)
+		elseif role == "head" or role == "neck" then
+			return 0, 0, 0, 0, 0.1 * osc(k, 3), 0
+		end
+	elseif kind == "hop" then
+		if role == "body" then
+			return 0, 0.08 * b, 0, 0, 0, 0
+		elseif role == "leg" or role == "arm" then
+			return 0, 0, 0, -0.3 * b, 0, 0
+		elseif role == "ear" then
+			return 0, 0, 0, 0.3 * b, 0, 0
+		elseif role == "wing" then
+			return 0, 0, 0, 0, 0, side(x) * 0.3 * b
+		elseif role == "tail" or role == "seg" then
+			return 0, 0, 0, -0.2 * b, 0, 0
+		end
+	elseif kind == "stretch" then
+		if role == "arm" then
+			return 0, 0, 0, -1.0 * pl, 0, 0
+		elseif role == "head" or role == "neck" then
+			return 0, 0, 0, -0.35 * pl, 0, 0
+		elseif role == "body" then
+			return 0, 0, 0, -0.06 * pl, 0, 0
+		elseif role == "tentacle" then
+			return 0, 0, 0, -0.6 * pl, 0, 0
+		elseif role == "wing" then
+			return 0, 0, 0, 0, 0, side(x) * 0.5 * pl
+		elseif role == "leg" then
+			return 0, 0, 0, 0.1 * pl, 0, 0
+		end
+	elseif kind == "tap" then
+		if role == "leg" or role == "arm" then
+			local alt = (x >= 0) and (0) or (pi)
+			local front = (z < 0) and (1) or (0.4)
+			return 0, 0, 0, 0.5 * max(0, sin(2 * pi * 3 * k + alt)) * b * front, 0, 0
+		elseif role == "body" then
+			return 0, 0, 0, 0, 0, 0.03 * osc(k, 3)
+		end
+	elseif kind == "peek" then
+		if role == "head" or role == "neck" then
+			return 0, 0, -0.12 * pl, 0, 0.2 * osc(k, 2), 0
+		elseif role == "body" then
+			return 0, 0, -0.02 * pl, 0, 0, 0
+		end
+	end
+	return 0, 0, 0, 0, 0, 0
+end
+local function defendPart(kind, role, k, p, x, z)
+	local pl, b = plateau(k), bell(k)
+	if kind == "guard" then
+		if role == "body" then
+			return 0, -p.depth * pl, 0, 0, 0, 0.012 * sin(k * 60) * pl
+		elseif role == "head" or role == "neck" then
+			return 0, 0, 0, 0.15 * pl, 0, 0
+		elseif role == "leg" or role == "arm" then
+			local front = (z < 0) and (1) or (0.6)
+			return 0, 0, 0, 0.3 * pl * front, 0, 0
+		elseif role == "ear" then
+			return 0, 0, 0, 0.3 * pl, 0, 0
+		elseif role == "tail" or role == "seg" then
+			return 0, 0, 0, 0.3 * pl, 0, 0
+		elseif role == "wing" then
+			return 0, 0, 0, 0, 0, side(x) * 0.2 * pl
+		elseif role == "tentacle" then
+			return 0, 0, 0, 0.3 * pl, 0, 0
+		end
+	elseif kind == "dodge" then
+		if role == "leg" or role == "arm" then
+			return 0, 0, 0, 0.4 * osc(k, 2), 0, 0
+		elseif role == "head" or role == "neck" then
+			return 0, 0, 0, 0, 0, 0.1 * b
+		elseif role == "tail" or role == "seg" then
+			return 0, 0, 0, 0, 0.3 * b, 0
+		elseif role == "wing" then
+			return 0, 0, 0, 0, 0, side(x) * 0.3 * b
+		end
+	else -- shield
+		local f = p.fold * pl
+		if role == "wing" then
+			return 0, 0, 0, 0, -side(x) * 0.9 * f, side(x) * 0.5 * f
+		elseif role == "arm" then
+			return 0, 0, 0, -1.2 * f, 0, 0
+		elseif role == "tentacle" then
+			return 0, 0, 0, -0.8 * f, 0, -side(x) * 0.4 * f
+		elseif role == "head" or role == "neck" then
+			return 0, 0, 0, 0.3 * f, 0, 0
+		elseif role == "leg" then
+			return 0, 0, 0, 0.5 * f, 0, 0
+		elseif role == "seg" or role == "tail" then
+			return 0, 0, 0, 0, 0.5 * f, 0
+		elseif role == "body" then
+			return 0, -p.depth * pl, 0, 0.05 * f, 0, 0
+		elseif role == "ear" then
+			return 0, 0, 0, 0.3 * f, 0, 0
+		end
+	end
+	return 0, 0, 0, 0, 0, 0
+end
+local function jumpPart(role, k, p, x, z, ph)
+	local u = clamp01((k - 0.2) / 0.6)
+	local air = sin(pi * u) -- 0 -> 1 -> 0 pendant la phase aerienne, 0 ailleurs
+	local cr = bell(k / 0.2) * ((k < 0.2) and (1) or (0))
+	if role == "body" then
+		return 0, -0.3 * p.c * cr, 0, 0, 0, 0
+	elseif role == "head" or role == "neck" then
+		return 0, 0, 0, 0.2 * cr - 0.2 * sin(2 * pi * u), 0, 0
+	elseif role == "leg" or role == "arm" then
+		local front = (z < 0) and (1) or (0.6)
+		return 0, 0, 0, (0.3 * cr - 0.6 * air) * front, 0, 0
+	elseif role == "wing" then
+		return 0, 0, 0, 0, 0, side(x) * (p.flap * sin(2 * pi * 2 * u) + 0.2 * air) * air
+	elseif role == "tail" or role == "seg" then
+		return 0, 0, 0, 0.2 * cr - 0.3 * air, 0.3 * sin(2 * pi * u + ph) * air, 0
+	elseif role == "ear" then
+		return 0, 0, 0, 0.4 * air, 0, 0
+	elseif role == "tentacle" then
+		return 0, 0, 0, -0.4 * air, 0, 0.2 * sin(2 * pi * u + ph) * air
+	end
+	return 0, 0, 0, 0, 0, 0
+end
+local function landPart(role, k, p, x, z)
+	local d = sin(2 * pi * k) * (1 - k) -- creux puis rebond, amorti, nul en 0 et 1
+	if role == "body" then
+		return 0, -p.dip * 0.4 * d, 0, 0, 0, 0
+	elseif role == "head" or role == "neck" then
+		return 0, 0, 0, 0.15 * d, 0, 0
+	elseif role == "leg" or role == "arm" then
+		local front = (z < 0) and (1) or (0.6)
+		return 0, 0, 0, 0.25 * d * front, 0, 0
+	elseif role == "wing" then
+		return 0, 0, 0, 0, 0, side(x) * p.flap * sin(2 * pi * 2 * k) * (1 - k)
+	elseif role == "tail" or role == "seg" then
+		return 0, 0, 0, 0.2 * d, 0, 0
+	elseif role == "ear" then
+		return 0, 0, 0, 0.3 * d, 0, 0
+	elseif role == "tentacle" then
+		return 0, 0, 0, 0.3 * d, 0, 0
+	end
+	return 0, 0, 0, 0, 0, 0
+end
+
+-- ---------------------------------------------------------------- API
+-- Pose locale d'une piece. `stop` : date (s) d'arret demande pour les boucles Run/Fly/Swim (fondu de sortie) ; ignore pour les one-shots.
+function M.part(
+	family,
+	state,
+	variant,
+	role,
+	t,
+	x,
+	z,
+	ph,
+	idx,
+	stop
+)
+	local v, p = M.resolve(family, state, variant)
+	if not p or not v then
+		return 0, 0, 0, 0, 0, 0
+	end
+	local px, pz, pph, pidx = x or 0, z or 0, ph or 0, idx or 0
+	if M.LOOPS[state] then
+		local e = loopEnv(t, stop)
+		if e <= 0 then
+			return 0, 0, 0, 0, 0, 0
+		end
+		local w = 2 * pi * t / p.T
+		local m = MOVE[family]
+		if state == "Run" then
+			local a, b, c, d, f, g = runPart(m, role, w, px, pz, pph, pidx)
+			return scale6(e, a, b, c, d, f, g)
+		elseif state == "Fly" then
+			local a, b, c, d, f, g = flyPart(m, role, w, px, pz, pph, pidx)
+			return scale6(e, a, b, c, d, f, g)
+		end
+		local a, b, c, d, f, g = swimPart(m, role, w, px, pz, pph, pidx)
+		return scale6(e, a, b, c, d, f, g)
+	end
+	if state == "Getup" then
+		if not Curves or t >= p.D then
+			return 0, 0, 0, 0, 0, 0
+		end
+		local k = clamp01(t / p.D)
+		local w = 1 - smooth((k - 0.12) / 0.88) -- tient la pose K.O. un instant, puis se releve progressivement
+		local fx, fy, fz, frx, fry, frz = Curves.part(family, "Faint", nil, role, 1e9, px, pz, pph, pidx)
+		local b = bell(k)
+		local wob = 0
+		local lift = 0
+		if role == "head" or role == "neck" then
+			lift = -0.2 * b
+		elseif role == "leg" or role == "arm" then
+			wob = 0.25 * sin(2 * pi * 2 * k + pph) * b
+		end
+		return fx * w, fy * w, fz * w, frx * w + lift + wob, fry * w, frz * w
+	end
+	if t <= 0 or t >= p.D then
+		return 0, 0, 0, 0, 0, 0
+	end
+	local k = t / p.D
+	if state == "IdleBreath" then
+		return breathPart(role, k, p, px)
+	elseif state == "IdleLook" then
+		return lookPart(role, k, p)
+	elseif state == "IdleTic" then
+		return ticPart(v, role, k, px, pz, pph)
+	elseif state == "Defend" then
+		return defendPart(v, role, k, p, px, pz)
+	elseif state == "Jump" then
+		return jumpPart(role, k, p, px, pz, pph)
+	end
+	return landPart(role, k, p, px, pz)
+end
+
+-- Mouvement du modele entier (autour du PrimaryPart).
+function M.root(family, state, variant, t, stop)
+	local v, p = M.resolve(family, state, variant)
+	if not p or not v then
+		return 0, 0, 0, 0, 0, 0
+	end
+	if M.LOOPS[state] then
+		local e = loopEnv(t, stop)
+		if e <= 0 then
+			return 0, 0, 0, 0, 0, 0
+		end
+		local w = 2 * pi * t / p.T
+		local m = MOVE[family]
+		if state == "Run" then
+			return scale6(e, 0, 0, 0, m.lean, 0, 0.03 * sin(w))
+		elseif state == "Fly" then
+			return scale6(e, 0, m.rise + 0.03 * sin(w), 0, 0.6 * m.lean, 0, 0.03 * sin(w))
+		end
+		return scale6(e, 0, 0.1 + 0.03 * sin(2 * w), 0, 0.08 * sin(w), 0, 0.05 * sin(w))
+	end
+	if state == "Getup" then
+		if not Curves or t >= p.D then
+			return 0, 0, 0, 0, 0, 0
+		end
+		local k = clamp01(t / p.D)
+		local w = 1 - smooth((k - 0.12) / 0.88)
+		local fx, fy, fz, frx, fry, frz = Curves.root(family, "Faint", nil, 1e9)
+		local wob = 0.05 * sin(2 * pi * 3 * k) * bell(k)
+		return fx * w, fy * w, fz * w, frx * w, fry * w, frz * w + wob
+	end
+	if t <= 0 or t >= p.D then
+		return 0, 0, 0, 0, 0, 0
+	end
+	local k = t / p.D
+	if state == "IdleBreath" then
+		return 0, 0.5 * p.amp * osc(k, p.n), 0, 0, 0, 0
+	elseif state == "IdleLook" then
+		return 0, 0, 0, 0, 0.2 * p.turn * osc(k, p.n), 0
+	elseif state == "IdleTic" then
+		if v == "shake" then
+			return 0, 0, 0, 0, 0.15 * sin(k * 50) * bell(k), 0
+		elseif v == "hop" then
+			return 0, 0.08 * bell(k), 0, 0, 0, 0
+		elseif v == "stretch" then
+			return 0, 0, 0, -0.08 * plateau(k), 0, 0
+		elseif v == "peek" then
+			return 0, 0, -0.02 * plateau(k), 0, 0, 0
+		end
+		return 0, 0, 0, 0, 0, 0.02 * osc(k, 3)
+	elseif state == "Defend" then
+		local pl, b = plateau(k), bell(k)
+		if v == "guard" then
+			return 0, -p.depth * pl, 0, 0.04 * pl, 0, 0.012 * sin(k * 60) * pl
+		elseif v == "dodge" then
+			return p.slide * b, 0, 0, 0, 0, -0.21 * b -- 0,21 rad = 12 degres
+		end
+		return 0, -p.depth * pl, 0, 0.05 * pl, 0, 0
+	elseif state == "Jump" then
+		local u = clamp01((k - 0.2) / 0.6)
+		local air = sin(pi * u)
+		local cr = bell(k / 0.2) * ((k < 0.2) and (1) or (0))
+		local cl = bell((k - 0.8) / 0.2) * ((k > 0.8) and (1) or (0))
+		return 0, p.H * air - p.c * cr - 0.6 * p.c * cl, -p.R * air, -0.3 * sin(2 * pi * u), 0, 0
+	end
+	local d = sin(2 * pi * k) * (1 - k)
+	return 0, -p.dip * d, 0, 0.05 * d, 0, 0
+end
+
+return M
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX206"><Properties><string name="Name">Hatch3DPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Hatch3DPlan   (éclosion 3D)
 -- PLAN PUR de l'éclosion 3D (exécuté par StarterPlayerScripts/Hatch3D) : aucune dépendance, aucun service Roblox, déterministe (mêmes entrées -> même plan),
 -- jamais d'erreur. Testé hors Roblox (tests/hatch3d.luau). Lua 5.x compatible (pas de +=, pas de continue).
 --
@@ -27249,7 +28167,7 @@ function Hatch3DPlan.continueLabel(pending)
 end
 
 -- Lot 19 : effets 3D livrés (ReplicatedStorage.FxModels) d'une éclosion. Rareté 1..10 -> éclat eclat_1..6 (plus de rayons aux raretés hautes ; secret -> 6),
--- poussière à la séparation, aura autour du pet révélé : Doré (mutation 2) -> aura_doree, Néon (3) -> aura_neon, sinon aucune. Pur, jamais d'erreur.
+-- poussière à la séparation, aura autour du pet révélé : Doré (mutation 2) -> aura_doree, Néon (3) -> aura_neon, Céleste (6) -> aura_celeste (lot 20), sinon aucune. Pur, jamais d'erreur.
 Hatch3DPlan.FX_FADE = 0.9 -- s : durée de vie de l'éclat et de la poussière (grossissent puis s'effacent)
 function Hatch3DPlan.fxKeys(r, secret, mut)
 	local n = type(r) == "number" and r == r and math.floor(r) or 1
@@ -27262,6 +28180,8 @@ function Hatch3DPlan.fxKeys(r, secret, mut)
 		aura = "aura_doree"
 	elseif mut == 3 then
 		aura = "aura_neon"
+	elseif mut == 6 then
+		aura = "aura_celeste" -- lot 20 : fx_aura_celeste (mutation Céleste)
 	end
 	return { burst = "eclat_" .. idx, dust = "poussiere_eclosion", aura = aura }
 end
@@ -27276,7 +28196,140 @@ function Hatch3DPlan.fxAt(a)
 end
 
 return Hatch3DPlan
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX204"><Properties><string name="Name">Trade</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Trade   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX207"><Properties><string name="Name">PetRank</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetRank   (lot 20 : écran « Classement de mes pets », ouvert depuis la Collection)
+-- Logique PURE (aucun service Roblox, testée hors Roblox : tests/lot20.luau) : une ligne par pet de la base (emplacements k = "p"), avec rareté, puissance
+-- de combat (Battle.power : pv + 3 x attaque + 2 x vitesse, stats réelles de Battle.unit : taille, mutation, niveau d'XP), PV / ATQ / VIT, type, compétence,
+-- clé d'icône PNG de l'espèce (IconKeys.species) et de son type (Config.TYPE_ICON). AUCUN emoji de créature : le client affiche l'icône PNG, sinon rien.
+-- Tri stable (égalités départagées par le numéro d'emplacement) sur une des clés de PetRank.SORTS ; affichage seulement (le serveur n'est jamais appelé).
+-- Lua 5.x compatible (pas de +=, pas de continue).
+local PetRank = {}
+
+-- Clés de tri (ordre des pastilles) : libellé court (lisible sur téléphone) et sens (true = décroissant).
+PetRank.SORTS = {
+	{ key = "power", label = "Puissance", desc = true },
+	{ key = "rarity", label = "Rareté", desc = true },
+	{ key = "hp", label = "PV", desc = true },
+	{ key = "atk", label = "ATQ", desc = true },
+	{ key = "spd", label = "VIT", desc = true },
+	{ key = "type", label = "Type", desc = false },
+}
+PetRank.DEFAULT = "power"
+PetRank.MAX_ROWS = 60 -- au-delà : lignes suivantes résumées (mobile : défilement raisonnable)
+
+local function sortDef(key)
+	for _, s in ipairs(PetRank.SORTS) do
+		if s.key == key then
+			return s
+		end
+	end
+	return PetRank.SORTS[1]
+end
+PetRank.sortDef = sortDef
+
+-- Pastille suivante / précédente (manette : gâchettes) ; dir = 1 ou -1.
+function PetRank.step(key, dir)
+	local n = #PetRank.SORTS
+	local idx = 1
+	for i, s in ipairs(PetRank.SORTS) do
+		if s.key == key then
+			idx = i
+		end
+	end
+	idx = ((idx - 1 + (dir or 1)) % n) + 1
+	return PetRank.SORTS[idx].key
+end
+
+-- Lignes du classement. deps = { Config, Battle, IconKeys } ; slots = state.slots ; cap = state.cap (défaut : #slots). Jamais d'erreur (pet inconnu ignoré).
+function PetRank.rows(deps, slots, cap)
+	local Config, Battle, IK = deps.Config, deps.Battle, deps.IconKeys
+	local out = {}
+	if type(Config) ~= "table" or type(Config.PETS) ~= "table" or type(slots) ~= "table" then
+		return out
+	end
+	local n = type(cap) == "number" and cap or #slots
+	for i = 1, n do
+		local sl = slots[i]
+		local def = type(sl) == "table" and sl.k == "p" and Config.PETS[sl.p] or nil
+		if def then
+			local u = nil
+			if type(Battle) == "table" and type(Battle.unit) == "function" then
+				local ok, res = pcall(Battle.unit, Config, { p = sl.p, s = sl.s or 2, m = sl.m or 1, x = sl.x }, 1)
+				u = ok and res or nil
+			end
+			local hp, atk, spd = u and u.maxHp or 0, u and u.atk or 0, u and u.spd or 0
+			local ty = u and u.type or (Battle and Battle.SPECIES_TYPE and Battle.SPECIES_TYPE[sl.p]) or nil
+			local skill = u and u.skill or nil
+			local tier = Config.TIERS and Config.TIERS[def.tier] or nil
+			local name = def.name
+			if type(Config.petName) == "function" then
+				local okN, nm = pcall(Config.petName, sl.p, sl.s or 2, sl.m or 1)
+				if okN and type(nm) == "string" then
+					name = nm
+				end
+			end
+			local typeLabel = ty and Battle and Battle.TYPE_LABEL and Battle.TYPE_LABEL[ty] or ty
+			local skillName = skill and Battle and Battle.SKILLS and Battle.SKILLS[skill] and Battle.SKILLS[skill].name or nil
+			if skillName == nil and Battle and type(Battle.specialName) == "function" and (ty or skill) then
+				local okS, sn = pcall(Battle.specialName, ty, skill)
+				skillName = okS and sn or nil
+			end
+			out[#out + 1] = {
+				slot = i, p = sl.p, s = sl.s or 2, m = sl.m or 1, level = u and u.level or 1,
+				name = name, tier = def.tier, tierName = tier and tier.name or "", tierColor = tier and tier.color or nil,
+				hp = hp, atk = atk, spd = spd, power = (u and Battle.power) and Battle.power({ hp = hp, atk = atk, spd = spd }) or 0,
+				type = ty, typeLabel = typeLabel or "?", typeIcon = ty and Config.TYPE_ICON and Config.TYPE_ICON[ty] or nil,
+				skill = skill, skillName = skillName or "?",
+				iconKey = (IK and type(IK.species) == "function") and IK.species(Config.BESTIARY, sl.p) or nil,
+				badges = (IK and type(IK.badges) == "function") and IK.badges(Config, sl.s or 2, sl.m or 1) or {},
+			}
+		end
+	end
+	return out
+end
+
+-- Valeur de tri d'une ligne pour une clé.
+local function value(r, key)
+	if key == "rarity" then
+		return (r.tier or 0) * 1e9 + (r.power or 0) -- à rareté égale : la plus puissante d'abord
+	elseif key == "type" then
+		return r.typeLabel or ""
+	end
+	return r[key] or 0
+end
+
+-- Trie `rows` en place (tri STABLE : égalité -> numéro d'emplacement croissant) et numérote les rangs (r.rank). Retourne rows.
+function PetRank.sort(rows, key)
+	local def = sortDef(key)
+	local k = def.key
+	table.sort(rows, function(a, b)
+		local va, vb = value(a, k), value(b, k)
+		if va ~= vb then
+			if def.desc then
+				return va > vb
+			end
+			return va < vb
+		end
+		if k == "type" and a.power ~= b.power then
+			return a.power > b.power
+		end
+		return a.slot < b.slot
+	end)
+	for i, r in ipairs(rows) do
+		r.rank = i
+	end
+	return rows
+end
+
+-- Texte de la ligne (2 lignes courtes, lisibles sur téléphone) : rareté et puissance, puis PV / ATQ / VIT, type et compétence. Sans emoji de créature.
+function PetRank.lines(r, fmt)
+	local f = type(fmt) == "function" and fmt or tostring
+	local l1 = r.tierName .. " · niv. " .. r.level .. " · Puissance " .. f(math.floor(r.power + 0.5))
+	local l2 = "PV " .. f(r.hp) .. " · ATQ " .. f(r.atk) .. " · VIT " .. f(r.spd) .. " · " .. r.typeLabel .. " · " .. r.skillName
+	return l1, l2
+end
+
+return PetRank
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX208"><Properties><string name="Name">Trade</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Trade   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
 -- MODULE PUR : aucun service Roblox, aucun hasard, jamais d'erreur sur une entrée invalide. Utilisé par le serveur (ServerScriptService/TradeSys, qui décide de
 -- tout) et par le client (TradeUi : textes et états d'affichage seulement). Lua 5.x compatible (pas de +=, pas de continue) pour le lanceur lupa.
 -- Règles :
@@ -27924,7 +28977,7 @@ function Trade.confirmLabel(v, elapsed)
 end
 
 return Trade
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX205"><Properties><string name="Name">HatchFloor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HatchFloor   (éclosion 3D : plancher d'animation par joueur, décision utilisateur du 2026-12-11)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX209"><Properties><string name="Name">HatchFloor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HatchFloor   (éclosion 3D : plancher d'animation par joueur, décision utilisateur du 2026-12-11)
 -- RÈGLE : chaque joueur a un plancher (rareté) mémorisé dans son profil (champ `hf`, sans changement de version : absent ou invalide = START).
 --   rareté >= plancher : scène 3D complète ; rareté < plancher : révélation rapide (carte seule, sans scène 3D ni machine à sous).
 --   Quand le joueur a VU la scène complète d'un œuf réellement éclos dont la rareté = plancher (jouée jusqu'à la carte SANS « Passer »), le plancher
@@ -28025,7 +29078,7 @@ end
 
 return HatchFloor
 ]]></ProtectedString></Properties></Item></Item></Item>
-<Item class="ServerScriptService" referent="RBX210"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX208"><Properties><string name="Name">Hub</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Hub (lieu HUB uniquement)
+<Item class="ServerScriptService" referent="RBX214"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX212"><Properties><string name="Name">Hub</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Hub (lieu HUB uniquement)
 -- Zones de lancement (1 à 5 joueurs), file d'attente visible, téléportation vers le lieu de jeu, liste des parties d'amis (registre
 -- MemoryStore) et bouton Rejoindre. Toute la logique de décision est dans Party (testée) ; ici : Roblox (joueurs, zones, services).
 local Players = game:GetService("Players")
@@ -28407,7 +29460,7 @@ Players.PlayerRemoving:Connect(function(player)
 	lastReq[player] = nil
 	friendCache[player.UserId] = nil
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX209"><Properties><string name="Name">HubWorld</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubWorld (lieu HUB uniquement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX213"><Properties><string name="Name">HubWorld</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubWorld (lieu HUB uniquement)
 -- Construit le hub : place pavée avec fontaine, 5 portails de lancement (solo, 2, 3, 4, 5 joueurs) en arc, panneau des parties d'amis,
 -- décor et ambiance. Tout en Parts, matériaux et lumières de base Roblox. Léger (une centaine de Parts) : pensé pour les téléphones.
 local CollectionService = game:GetService("CollectionService")
@@ -28834,7 +29887,7 @@ end
 
 return HubWorld
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="StarterPlayer" referent="RBX213"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX212"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX211"><Properties><string name="Name">HubClient</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/HubClient (lieu HUB uniquement)
+<Item class="StarterPlayer" referent="RBX217"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX216"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX215"><Properties><string name="Name">HubClient</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/HubClient (lieu HUB uniquement)
 -- Interface du hub : bouton « Amis » en haut à droite qui ouvre la liste des parties ouvertes de tes amis (bouton Rejoindre), messages en
 -- haut à droite. Tout est ancré aux bords, la zone centrale reste libre (voir Layout.lua).
 local Players = game:GetService("Players")

@@ -13,6 +13,16 @@ Les cases sont à cocher au fur et à mesure.
 - [ ] **Téléphone et manette** : taille des cartes, défilement de l'inventaire, saisie des pièces, bouton B = annuler, sélection au stick.
 - [ ] **PolicyService** : les échanges ne s'ouvrent que si Roblox autorise l'échange d'objets payants pour le compte (`IsPaidItemTradingAllowed`) ; un compte de moins de 7 jours ou avec moins de 15 min de jeu ne peut pas échanger. Si tu veux d'autres seuils (limite 10 échanges / jour, 30 s entre deux échanges, 25 000 pièces au plus) : dis-le, ce sont des réglages (`Shared/Trade`, `Trade.CONFIG`).
 - [ ] **Décision** : les œufs sont échangeables (rareté visible, créature garantie affichée s'il y en a une) ; les œufs payés en Robux SANS créature garantie ne le sont jamais. Les pets reçus ne comptent pas dans la collection (anti-triche par aller-retour). À confirmer ou changer.
+## 0nonies. Lot 20 : lot final Blender, animations, classement (2026-12-11) : rien n'a été vu dans Studio
+
+- [ ] **Sortie serveur** : lignes `[Assets]` guards, mobs, fx et décor (`grand_oeuf`, `arena_colosseum`) sans `ÉCHEC` ; si le nouvel id échoue, l'ancien modèle doit apparaître.
+- [ ] **Grand Œuf** : les 6 runes (`Runes_G1..G6`) s'allument en vague (néon qui pulse) quand tu es proche ; aucune autre pièce ne clignote.
+- [ ] **Colisée** refait : ouverture vers l'entrée, gradins et sable bien posés ; texture **pierre_clair** visible (sinon la pierre normale).
+- [ ] **Gardiens** retouchés et **méduse brumeuse** (étages 16-20 de la Tour) : taille, regard, ni flottants ni enfoncés.
+- [ ] **Éclosion d'un pet Céleste** (rare : 0,1) : aura céleste autour du pet, badge Céleste en icône.
+- [ ] **Animations des pets** : un pet qui te suit court / vole / nage selon sa famille quand tu marches vite, respire et regarde autour au repos ; pets de la base qui respirent ; en combat, posture de garde (Defend) et relevé (Getup) du pet K.O. en fin de combat. Signale toute pièce qui se détache ou un pet qui tourne sur lui-même.
+- [ ] **Classement des pets** (Collection > « Classement de mes pets ») : lisible sur téléphone, puces de tri utilisables à la manette, icônes des espèces (approuvées par la modération).
+- [ ] **Annonces** (œuf rare, œufs garantis) : texte sans emoji de créature, icône PNG si l'image est approuvée.
 
 ## 0octies. Lot 19 : livraisons Blender branchées (2026-12-11) : rien n'a été vu dans Studio
 

@@ -372,7 +372,7 @@ for tier = 2, 4 do
 end
 
 -- Animations : configuration et garde-fou ---------------------------------------------------------------
-local animKeys = { "enabled", "vfx3d", "uiFx", "pulse", "eggShake", "eggBounce", "hatchSquash", "popIn", "shockwave", "harvest", "petBlink", "petLook", "petMouth", "menuTransitions", "reward", "zones", "characterPop", "hen", "eggHalo", "zoneAmbience", "interactMarkers", "zoneBanner", "petStates", "petAnim3D", "gates" }
+local animKeys = { "enabled", "vfx3d", "uiFx", "pulse", "eggShake", "eggBounce", "hatchSquash", "popIn", "shockwave", "harvest", "petBlink", "petLook", "petMouth", "menuTransitions", "reward", "zones", "characterPop", "hen", "eggHalo", "zoneAmbience", "interactMarkers", "zoneBanner", "petStates", "petAnim3D", "gates", "runes", "petIdle", "petMove" }
 for _, k in ipairs(animKeys) do
 	check("Config.Animations." .. k .. " défini (booléen)", type(Config.Animations[k]) == "boolean")
 end
@@ -11664,8 +11664,8 @@ end)()
 			pngOk = pngOk and idOk and Config.iconFallback(k) == ""
 		end
 	end
-	check("Icônes du lot 27 (42) et du lot 19 (18 ui_*) : " .. nIcons .. " IDs de Decal, chacune avec un emoji de repli", nIcons == 60 and iconsOk)
-	check("Icônes PNG (créatures, œufs, PNJ) : " .. nPng .. " IDs de Decal, aucun emoji de créature en repli (PNG seule)", nPng == 105 and pngOk)
+	check("Icônes du lot 27 (42) et du lot 19 (18 ui_*) + lot 20 (ui_mutation_celeste) : " .. nIcons .. " IDs de Decal, chacune avec un emoji de repli", nIcons == 61 and iconsOk)
+	check("Icônes PNG (créatures, œufs, PNJ) : " .. nPng .. " IDs de Decal, aucun emoji de créature en repli (PNG seule)", nPng == 110 and pngOk) -- 105 + lot 20 (3 gardiens, méduse, aura céleste)
 	-- non-régression du profil : vrai Main.server.lua + Data.lua
 	local RT = newRuntime({ fs = fs, luau = luau, placeId = Config.Game.Places.game, hook = loopGuard })
 	if not RT then
@@ -11920,7 +11920,7 @@ end)()
 	end }
 	luau.load(fs.readFile("roblox/tests/graphics.luau"), { debugName = "graphics" })()(env)
 	-- Graphismes 4 à 6 (halos d'œufs, effets d'éclosion, style d'interface) : aussi lançables seuls (run_eggaura.py, ...).
-	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "music", "loading", "monde", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
+	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "music", "loading", "monde", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

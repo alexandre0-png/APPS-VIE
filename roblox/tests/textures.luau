@@ -101,12 +101,13 @@ return function(env)
 		oeuf_r1 = 139083065508048, oeuf_r2 = 111041468550422, oeuf_r3 = 126872849259393, oeuf_r4 = 73905498237405, oeuf_r5 = 137535993940093,
 		oeuf_r6 = 123981712616870, oeuf_r7 = 111406206599013, oeuf_r8 = 121329842203849, oeuf_r9 = 139656184516692, oeuf_r10 = 133380601162538,
 		fourrure = 86791749182450, laine = 136403113666452, ecailles = 93820642860204,
+		pierre_clair = 107000059120476, -- lot 20 : pierre claire du Grand Œuf et du colisée (uploaded_ids_final_blender.json)
 	}
 	local nKeys = 0
 	for _ in pairs(Config.TEXTURES) do
 		nKeys = nKeys + 1
 	end
-	check("25 clés exactement (+ fourrure, laine, écailles des pets v2), chacune = l'identifiant de UPLOADED_IDS.md", nKeys == 25 and (function()
+	check("26 clés exactement (+ fourrure, laine, écailles des pets v2, pierre_clair du lot 20), chacune = l'identifiant de UPLOADED_IDS.md", nKeys == 26 and (function()
 		for k, id in pairs(EXPECT) do
 			if Config.TEXTURES[k] ~= id then
 				return false
@@ -114,7 +115,7 @@ return function(env)
 		end
 		return true
 	end)())
-	check("Coût : textures distinctes (25) <= plafond 64 (mutualisées : une image par clé)", nKeys <= Config.TEXTURE_OPT.maxDistinct and Config.TEXTURE_OPT.maxDistinct <= 64)
+	check("Coût : textures distinctes (26) <= plafond 64 (mutualisées : une image par clé)", nKeys <= Config.TEXTURE_OPT.maxDistinct and Config.TEXTURE_OPT.maxDistinct <= 64)
 	check("Les 12 clés de STYLE.md (tuile, pierre, crepi, bois, herbe, terre, metal, tissu, coquille, rocher, ecorce, feuille) sont présentes", (function()
 		for _, k in ipairs({ "tuile", "pierre", "crepi", "bois", "herbe", "terre", "metal", "tissu", "coquille", "rocher", "ecorce", "feuille" }) do
 			if not Config.TEXTURES[k] then
@@ -145,9 +146,9 @@ return function(env)
 	suite("Textures : résolution décal -> image (parallèle, cache, échecs)")
 	local T, calls = newT()
 	local n = T.resolveAll()
-	check("25 textures résolues, une URL d'image par clé (Decal.Texture)", n == 25 and T.urls.bois == "rbxassetid://img" .. Config.TEXTURES.bois and T.ready)
+	check("26 textures résolues, une URL d'image par clé (Decal.Texture)", n == 26 and T.urls.bois == "rbxassetid://img" .. Config.TEXTURES.bois and T.ready)
 	T.resolveAll()
-	check("Cache : un seul chargement par décal même après deux appels", calls[Config.TEXTURES.bois] == 1 and T.stats().calls == 25)
+	check("Cache : un seul chargement par décal même après deux appels", calls[Config.TEXTURES.bois] == 1 and T.stats().calls == 26)
 	local Tf = newT({ fail = { [Config.TEXTURES.crepi] = true }, empty = { [Config.TEXTURES.tuile] = true } })
 	Tf.resolveAll()
 	check("Échec de chargement ou modèle sans décal : clé absente, statut expliqué, les autres résolues", Tf.urls.crepi == nil and Tf.urls.tuile == nil and Tf.status.crepi.ok == false and Tf.status.tuile.ok == false and Tf.urls.bois ~= nil)

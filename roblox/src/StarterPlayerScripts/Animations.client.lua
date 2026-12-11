@@ -618,6 +618,29 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
+-- Lot 20 : runes du nouveau Grand Œuf (balise « RunePulse », attribut RuneIdx, posées par Decor.tagPulse) : elles s'allument une par une en tournant
+-- (Easing.runePulse, Config.LOT20.runes). 15 pas par seconde, seulement si la caméra est à moins de `range` studs ; au plus 6 pièces. Purement visuel et local.
+task.spawn(function()
+	local R = (Config.LOT20 and Config.LOT20.runes) or {}
+	while true do
+		task.wait(1 / 15)
+		run("runes", function()
+			local list = CollectionService:GetTagged("RunePulse")
+			if #list == 0 then
+				return
+			end
+			local cam = workspace.CurrentCamera
+			if cam and (cam.CFrame.Position - list[1].Position).Magnitude > (R.range or 140) then
+				return
+			end
+			local t = os.clock()
+			for _, p in ipairs(list) do
+				p.Transparency = Easing.runePulse(p:GetAttribute("RuneIdx") or 1, R.count or 6, t, R.period, R.trMin, R.trMax)
+			end
+		end)
+	end
+end)
+
 -- Lot 19 : portillons Blender (balise « FenceGate », posée par Builder.tagGate) : le vantail s'ouvre à 80° autour de sa charnière quand le joueur approche
 -- (moins de 9 studs) et se referme quand il s'éloigne. Purement visuel et local ; 5 vérifications par seconde, au plus quelques portillons sur la carte.
 task.spawn(function()

@@ -782,6 +782,27 @@ local function defaultEnv()
 		end)
 		return found
 	end
+	-- Lot 20 : balise « RunePulse » (+ attribut RuneIdx = numéro final du nom, matière Neon) sur chaque pièce dont le nom de base commence par `prefix`
+	-- (Runes_G1..Runes_G6). Le client les fait pulser (Animations.client). Retourne le nombre de pièces balisées.
+	function E.tagPulse(model, prefix)
+		local n = 0
+		pcall(function()
+			local CS = game:GetService("CollectionService")
+			for _, d in ipairs(model:GetDescendants()) do
+				local base = d:IsA("BasePart") and (d.Name:gsub("%.%d+$", ""):gsub("__%x%x%x%x%x%x__[%a][%w_]*$", ""):gsub("__%x%x%x%x%x%x$", "")) or nil
+				if base and string.sub(base, 1, #prefix) == prefix then
+					local idx = tonumber(string.match(base, "(%d+)$"))
+					if idx then
+						d:SetAttribute("RuneIdx", idx)
+						d.Material = Enum.Material.Neon
+						CS:AddTag(d, "RunePulse")
+						n = n + 1
+					end
+				end
+			end
+		end)
+		return n
+	end
 	function E.label(model, text)
 		pcall(function()
 			local anchor = nil
@@ -1192,6 +1213,9 @@ function Decor.build(parent, G, config, deps)
 			local plaqued = false
 			if label and fam and fam.plaqueV2 and st and st.v2 == true and env.plaque then -- lot 19 : libellé collé sur la planche plane du nouveau panneau
 				plaqued = env.plaque(clone, fam.plaqueV2, label) == true
+			end
+			if fam and type(fam.pulse) == "string" and st and st.v2 == true and env.tagPulse then -- lot 20 : runes du nouveau Grand Œuf (pulsées par le client)
+				handle.pulsed = (handle.pulsed or 0) + (tonumber(env.tagPulse(clone, fam.pulse)) or 0)
 			end
 			if label and not plaqued and env.label then -- planche introuvable : étiquette flottante d'origine
 				env.label(clone, label)

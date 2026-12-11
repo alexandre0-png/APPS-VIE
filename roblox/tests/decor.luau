@@ -42,7 +42,7 @@ return function(env)
 	---------------------------------------------------------------- DecorData : intégrité
 	suite("DecorData : identifiants, familles, budgets")
 	local EXPECT = {
-		hub_dome = 97705602902379, conveyor_belt = 110718997928428, conveyor_end = 107430030694559, grand_oeuf = 140225439366673, arena_colosseum = 88938422442726,
+		hub_dome = 97705602902379, conveyor_belt = 110718997928428, conveyor_end = 107430030694559, grand_oeuf = 105937533403248, arena_colosseum = 82892534145235, -- lot 20 : Grand Œuf et colisée refaits (anciens ids en prevId)
 		-- lot « modèles texturés » : identifiants des versions TEXTURÉES (uploaded_ids_decor.json, uploaded_ids_trees_groves.json) ; les 4 arbres isolés du lot 17
 		-- (tree_dead, tree_autumn, tree_fork, tree_pine_tier) sont remplacés par des bosquets
 		stall_a = 121243958605530, stall_b = 94658977878853, crate_stack = 106748682704762, barrel_pair = 107428155557673, hay_bale = 128082340241032, reeds = 83409451845816,
@@ -1208,5 +1208,38 @@ return function(env)
 			end
 		end
 		check("clear final : 0 dossier vivant, transparences d'origine", alive2 == 0 and world.procedural[1].Transparency == 0 and world.procedural[4].Transparency == 0.1)
+	end
+	---------------------------------------------------------------- Lot 20 : runes du nouveau Grand Œuf (balisées seulement si le NOUVEAU modèle est posé)
+	suite("Lot 20 : Grand Œuf refait (runes pulsables) et colisée refait, repli prevId")
+	do
+		local cfg = derived(nil, kioskAway)
+		local function run(failNew)
+			local world = newWorld()
+			local calls = {}
+			world.env.tagPulse = function(model, prefix)
+				calls[#calls + 1] = { fam = model.fam, prefix = prefix }
+				return 6
+			end
+			local assets = fakeAssets({ parts = function()
+				return 8
+			end })
+			local base = assets.loadMany
+			assets.loadMany = function(entries)
+				base(entries)
+				for _, e in ipairs(entries) do
+					if failNew and (e.id == Data.families.grand_oeuf.id or e.id == Data.families.arena_colosseum.id) then
+						assets.status[e.key] = { ok = false, reason = "refusé", id = e.id }
+					end
+				end
+			end
+			local h = runBuild(cfg, assets, world)
+			local st = assets.status["m:decor.grand_oeuf"]
+			return h, calls, st, assets.status["m:decor.arena_colosseum"]
+		end
+		local h, calls, st, stC = run(false)
+		check("nouveau Grand Œuf posé (v2) : runes balisées une fois (préfixe Runes_G), 6 pièces comptées", h.error == nil and st and st.v2 == true and #calls == 1 and calls[1].fam == "grand_oeuf" and calls[1].prefix == "Runes_G" and h.pulsed == 6)
+		check("nouveau colisée posé (v2, id du lot 20)", stC and stC.ok and stC.v2 == true and stC.id == 82892534145235)
+		local h2, calls2, st2, stC2 = run(true)
+		check("nouveaux modèles refusés : anciens Grand Œuf et colisée (prevId) posés, aucune rune balisée", h2.error == nil and st2 and st2.ok and st2.prev == true and st2.id == 140225439366673 and #calls2 == 0 and (h2.pulsed or 0) == 0 and stC2 and stC2.ok and stC2.id == 88938422442726)
 	end
 end
