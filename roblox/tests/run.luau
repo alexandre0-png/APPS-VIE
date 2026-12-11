@@ -6852,6 +6852,8 @@ do
 		rawget(root, "__props").Position = RT.vec(0, 3, 0)
 		root.Parent = char
 		rawget(plr, "__props").Character = char
+		local savedMM = Config.MINIMAP.enabled
+		Config.MINIMAP.enabled = true -- mission Monde : la minimap est désactivée en production (décision utilisateur) ; ce test couvre son code
 		local objs = UI.start(Config, MM, plr, gui, function()
 			return { story = { ch = 0 } }
 		end, RT.services.UserInputService, RT.services.RunService)
@@ -6866,6 +6868,8 @@ do
 			end
 		end
 		check("Mini-carte : l'interface démarre, " .. visible .. " pastilles visibles au Grand Nid, " .. atStart .. " objets créés au départ (<= 60) et AUCUN de plus pendant 10 s de jeu" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), objs ~= nil and visible >= 4 and atStart <= 60 and created == atStart and #RT.errors == 0)
+		Config.MINIMAP.enabled = savedMM
+		check("Mini-carte : désactivée en production (décision utilisateur : pas de minimap)", Config.MINIMAP.enabled == false)
 	end
 end
 
