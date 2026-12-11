@@ -254,12 +254,50 @@ def arachn(sp, scorpion=False, k=None):
         if sp.e1 == "crystals":
             for i in range(3): CN("Cristaux", lighten(a, .2), (0, .2 + i * .15, .64 - i * .05), .05, .004, .16, None, v=5)
     finish_pet(sp, .8)
+def raven(sp, bw=.17, bh=.15, hs=.1):
+    """Corbeau : corps horizontal et mince, bec long et épais, ailes repliées longues, longue queue, couronne dorée."""
+    c = "1C1E2A"; sh = "3A3F66"; k = sp.tex; legh = .2; zb = legh + bh
+    sp.e1 = "" if sp.e1 in ("wings", "wings2") else sp.e1
+    ell("Corps", c, k, (0, .02, zb), (bw, bw * 2.3, bh), rot=(.22, 0, 0)); ell("Pecho", sh, k, (0, -bw * 1.2, zb + .01), (bw * .85, bw * 1.1, bh * .9), rot=(.1, 0, 0))
+    hc = (0, -bw * 2.35, zb + bh * 1.05); seg((0, -bw * 1.6, zb + bh * .2), (0, hc[1] + hs * .3, hc[2] - hs * .3), bw * 1.1, hs * 1.3, c, k, "Cuello")
+    ell("Tete", c, k, hc, (hs, hs * 1.15, hs * .95))
+    CN("Pico", "26262E", (0, hc[1] - hs * 1.45, hc[2] - hs * .15), hs * .55, hs * .07, hs * 2.7, None, v=7, rot=(math.pi / 2 + .12, 0, 0))
+    eyes(hc, hs, hs * 1.15, hs * .95, "E8E8F0", .2, spread=.62, up=.3, fwd=.72)
+    for i in range(5): CN("Corona", "FFD23F", (hc[0] + (i - 2) * hs * .3, hc[1] + hs * .1, hc[2] + hs * .95), hs * .13, .004, hs * (.55 + .25 * (i % 2 == 0)), None, v=5)
+    torus("Corona", "FFD23F", (hc[0], hc[1] + hs * .1, hc[2] + hs * .85), hs * .62, hs * .08)
+    for sx in (-1, 1):
+        ell("Ala", sh, k, (sx * bw * .92, bw * .8, zb + bh * .1), (bw * .2, bw * 3.0, bh * .6), rot=(.1, 0, 0))
+        ell("Ala", c, k, (sx * bw * .98, bw * 1.5, zb - bh * .05), (bw * .18, bw * 2.8, bh * .45), rot=(.2, 0, 0))
+        seg((sx * bw * .45, 0, zb - bh * .5), (sx * bw * .45, -.02, .04), .035, .025, "2A2A30", None, "Pata"); ell("Pie", "2A2A30", None, (sx * bw * .45, -.06, .02), (.04, .09, .02))
+    for i in range(5): ell("Cola", c if i % 2 == 0 else sh, k, ((i - 2) * .035, bw * 4.2, zb - bh * .5 - abs(i - 2) * .01), (.035, .3, .015), rot=(-.28, 0, (i - 2) * .1))
+    finish_pet(sp, .9)
+def phoenix(sp, bw=.2, bh=.2, hs=.11):
+    """Phénix : cou long, crête de plumes, ailes déployées en éventail, longue queue de plumes et de flammes (Lueur)."""
+    c, a, k = sp.c, sp.a, sp.tex; legh = .28; zb = legh + bh
+    sp.e1 = "" if sp.e1 in ("wings", "wings2") else sp.e1; sp.e2 = "" if sp.e2 in ("beak",) else sp.e2
+    ell("Corps", c, k, (0, .05, zb), (bw, bw * 1.5, bh), rot=(.35, 0, 0)); ell("Pecho", lighten(c, .45), k, (0, -bw * .7, zb + bh * .15), (bw * .8, bw * .85, bh * .95), rot=(.3, 0, 0))
+    hc = (0, -bw * 1.35, zb + bh * 2.1); seg((0, -bw * .8, zb + bh * .3), (0, hc[1] + hs * .2, hc[2] - hs * .4), bw * .9, hs * 1.1, c, k, "Cuello")
+    ell("Tete", c, k, hc, (hs, hs * 1.1, hs)); CN("Pico", "F0A030", (0, hc[1] - hs * 1.2, hc[2] - hs * .15), hs * .38, hs * .04, hs * 1.7, None, v=6, rot=(math.pi / 2, 0, 0))
+    eyes(hc, hs, hs * 1.1, hs, "FFE680", .2, spread=.6, up=.3, fwd=.72)
+    for i, (dx, ln, rz) in enumerate([(-.5, .9, -.35), (0, 1.3, 0), (.5, .9, .35)]): CN("Cresta", a if i != 1 else c, (hc[0] + dx * hs * .6, hc[1] + hs * .6, hc[2] + hs * (.9 + ln * .35)), hs * .25, .004, hs * ln * 1.3, None, v=5, rot=(.55, 0, rz))
+    for sx in (-1, 1):
+        for i, (phi, ln, wd) in enumerate([(12, .62, .07), (32, .68, .07), (52, .62, .065), (72, .5, .06)]):
+            r = math.radians(phi); bx, bz = sx * bw * .75, zb + bh * .55
+            ell("Aile", a if i % 2 == 0 else c, k, (bx + sx * math.cos(r) * ln * .5, .05 - i * .03, bz + math.sin(r) * ln * .5), (ln * .5, .012, wd), rot=(0, -sx * r, 0))
+        seg((sx * bw * .45, 0.04, zb - bh * .5), (sx * bw * .45, .0, .04), .035, .025, "E8A030", None, "Pata"); ell("Pie", "E8A030", None, (sx * bw * .45, -.04, .02), (.045, .08, .02))
+    for i in range(5):
+        d = i - 2; col = c if i % 2 else a
+        p0 = (d * .02, bw * 1.5, zb - bh * .2); pm = (d * .09, bw * 1.5 + .45, zb + .14 - abs(d) * .05); p1 = (d * .22, bw * 1.5 + .95, zb - .02 - abs(d) * .1)
+        seg(p0, pm, .07, .09, col, k, "Cola"); seg(pm, p1, .09, .012, a if i % 2 else col, k, "Cola")
+        if i % 2 == 0: ell("Lueur", a, None, p1, (.035, .06, .035))
+    extras(sp, hc, hs, zb, bw * 1.2, bw, bh, k)
+    finish_pet(sp, 1.0)
 PLAN = {}
 def P(plan, names, **kw):
     for n in names.split(","): PLAN[n.strip()] = (plan, kw)
 P("bird", "Poussin", bw=.28, bh=.28, hs=.2, legh=.1, tl=False); P("bird", "Hibou", bw=.26, bh=.32, hs=.2, legh=.08, upright=.0); P("bird", "Manchot", bw=.26, bh=.4, hs=.16, legh=.08, upright=0, tl=False)
 P("bird", "Canard", bw=.24, bh=.22, hs=.13, legh=.08, neck=.08); P("bird", "Perroquet", bw=.2, bh=.3, hs=.14, legh=.08, upright=.0); P("bird", "Flamant rose", bw=.2, bh=.2, hs=.1, legh=.5, neck=.35, beak="long")
-P("bird", "Aigle", bw=.22, bh=.3, hs=.13, legh=.12, upright=.0); P("bird", "Corbeau couronné", bw=.2, bh=.26, hs=.13, legh=.12); P("bird", "Phénix de feu", bw=.22, bh=.3, hs=.13, legh=.15, neck=.05); P("bird", "Phénix solaire", bw=.22, bh=.3, hs=.13, legh=.15, neck=.05); P("bird", "Oiseau-tonnerre", bw=.24, bh=.32, hs=.14, legh=.15)
+P("bird", "Aigle", bw=.22, bh=.3, hs=.13, legh=.12, upright=.0); P("raven", "Corbeau couronné"); P("phoenix", "Phénix de feu"); P("phoenix", "Phénix solaire"); P("bird", "Oiseau-tonnerre", bw=.24, bh=.32, hs=.14, legh=.15)
 P("serpent", "Wyrm astral,Serpent foudre,Léviathan,Dragon céleste,Anguille électrique", n=9)
 P("squid", "Kraken,Calmar stellaire"); P("arachn", "Araignée géante"); P("arachn", "Scorpion des abysses", scorpion=True); P("bug", "Abeille"); P("bug", "Coccinelle", shell=True)
 P("shell", "Tortue", kind="tortue"); P("shell", "Escargot", kind="escargot"); P("shell", "Hérisson", kind="herisson")
@@ -285,6 +323,8 @@ for line in SPEC + (open(os.path.join(os.path.dirname(os.path.abspath(__file__))
     try:
         if plan == "quad": quad(sp, **kw)
         elif plan == "bird": bird(sp, **kw)
+        elif plan == "raven": raven(sp)
+        elif plan == "phoenix": phoenix(sp)
         elif plan == "serpent": serpent(sp, **kw)
         elif plan == "squid": squid(sp)
         elif plan == "arachn": arachn(sp, **kw)
