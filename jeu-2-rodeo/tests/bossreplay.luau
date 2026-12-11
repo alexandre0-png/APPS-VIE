@@ -25,16 +25,19 @@ local data = winData()
 for i = 1, LionBoss.MAX_REPLAYS_PER_DAY do
 	LionBoss.applyVictory(data, nil, "LionAncestral", DAY)
 end
-check("5 rejouees remunerees dans la journee", data.Coins == rewardCoins * LionBoss.MAX_REPLAYS_PER_DAY and data.BossReplay.Count == 5)
+check("3 rejouees remunerees dans la journee (lot 4)", LionBoss.MAX_REPLAYS_PER_DAY == 3 and data.Coins == rewardCoins * 3 and data.BossReplay.Count == 3)
 local before = data.Coins
 LionBoss.applyVictory(data, nil, "LionAncestral", DAY)
-check("6e rejouee du jour : pas de pieces", data.Coins == before and data.BossReplay.Count == 5)
+check("4e rejouee du jour : pas de pieces", data.Coins == before and data.BossReplay.Count == 3)
 LionBoss.applyVictory(data, nil, "LionAncestral", DAY + 1)
 check("lendemain : compteur remis a zero et remunere", data.Coins == before + rewardCoins and data.BossReplay.Day == DAY + 1 and data.BossReplay.Count == 1)
 
 local fresh = { Coins = 0 }
 LionBoss.applyVictory(fresh, nil, "LionAncestral", DAY)
-check("premiere victoire : toujours remuneree et non comptee", fresh.Coins > 0 and fresh.BossReplay.Count == 0)
+check("premiere victoire du boss final : non comptee (recompense = niveau 5)", fresh.Coins == 0 and fresh.BossReplay.Count == 0)
+local mini = { Coins = 0 }
+LionBoss.applyVictory(mini, nil, "BuffleAlpha", DAY)
+check("premiere victoire d'un defi facultatif : remuneree et non comptee", mini.Coins == 300 and mini.BossReplay.Count == 0)
 
 local clean = Profile.sanitize({ Coins = 0, BossReplay = { Day = 19000.7, Count = 999999 } })
 check("profil : compteur nettoye (entier, borne)", clean.BossReplay.Day == 19000 and clean.BossReplay.Count == 1000)

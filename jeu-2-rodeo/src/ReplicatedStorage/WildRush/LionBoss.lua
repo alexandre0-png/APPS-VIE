@@ -33,8 +33,8 @@ LionBoss.CONFIG = {
 	Height = 9,
 	StageColors = { { 190, 40, 30 }, { 130, 50, 190 }, { 245, 245, 235 } },
 	Reward = {
-		Coins = 400,
-		FirstBonus = 1500,
+		Coins = 200, -- rejeu : 200 x mult. d'ile (Savane = 1)
+		FirstBonus = 0, -- premiere victoire : recompense du niveau 5 (LevelRewards), pas de bonus de boss en plus
 		Trophy = "LionAncestral", -- identifiant du trophee (Profile.Trophies)
 		Animal = "LionAncestral", -- identifiant de l'animal exclusif (Profile.ExclusiveAnimals)
 		AnimalName = "Lion ancestral",
@@ -98,8 +98,8 @@ LionBoss.BOSSES.BuffleAlpha = {
 	PhaseBreak = 3,
 	Gap = 1.0,
 	Reward = {
-		Coins = 200,
-		FirstBonus = 600,
+		Coins = 100, -- rejeu de defi facultatif : 100 x mult. d'ile
+		FirstBonus = 300, -- niveau 3 : 300 x mult. d'ile
 		Trophy = "BuffleAlpha",
 		Animal = "BuffleAlpha",
 		AnimalName = "Buffle alpha",
@@ -140,8 +140,8 @@ LionBoss.BOSSES.ElephantAncestral = {
 	PhaseBreak = 3,
 	Gap = 0.9,
 	Reward = {
-		Coins = 300,
-		FirstBonus = 1000,
+		Coins = 100,
+		FirstBonus = 500, -- niveau 4 : 500 x mult. d'ile
 		Trophy = "ElephantAncestral",
 		Animal = "ElephantAncestral",
 		AnimalName = "Éléphant ancestral",
@@ -519,7 +519,7 @@ end
 -- Les compteurs de boss (Bosses) restent a Progress.addBoss.
 -- D4 : au-dela de MAX_REPLAYS_PER_DAY victoires rejouees remunerees dans la journee (jour UTC, `day`), la victoire
 -- ne rapporte plus de pieces. Le compteur est dans data.BossReplay. Le trophee et l'animal ne changent pas.
-LionBoss.MAX_REPLAYS_PER_DAY = 5
+LionBoss.MAX_REPLAYS_PER_DAY = 3 -- lot 4 : 3 rejeux payes par jour
 function LionBoss.applyVictory(data: any, cfg: any, bossId: string?, day: number?)
 	local boss = LionBoss.BOSSES[bossId or "LionAncestral"] or LionBoss.CONFIG
 	local R = boss.Reward
@@ -538,7 +538,9 @@ function LionBoss.applyVictory(data: any, cfg: any, bossId: string?, day: number
 		end
 	end
 	data.BossReplay = replay
-	local gained = (paid and R.Coins or 0) + (first and R.FirstBonus or 0)
+	-- Lot 4 : premiere victoire = FirstBonus seul (defis facultatifs 300 / 500 x mult. d'ile ; boss final 0 : c'est la
+	-- recompense du niveau 5, versee par LevelRewards). Rejeu paye (3 par jour) = Coins (200 x mult. final, 100 x mult. defi).
+	local gained = first and (R.FirstBonus or 0) or (paid and R.Coins or 0)
 	data.Coins = math.min((data.Coins or 0) + gained, LionBoss.MAX_COINS)
 	data.Trophies = data.Trophies or {}
 	data.ExclusiveAnimals = data.ExclusiveAnimals or {}

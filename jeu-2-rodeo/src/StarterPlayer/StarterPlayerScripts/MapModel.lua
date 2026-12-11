@@ -72,6 +72,16 @@ function MapModel.rewardLine(reward)
 		return nil
 	end
 	local parts = {}
+	if reward.Level then -- recompense de niveau (lot 4) : pieces + caisse (+ boss final)
+		local line = string.format("Récompense du niveau : +%d pièces", reward.Coins or 0)
+		if reward.Crate then
+			line ..= " · caisse " .. tostring(reward.Crate)
+		end
+		if reward.Trophy then
+			line ..= " · " .. tostring(reward.Trophy)
+		end
+		return line
+	end
 	if (reward.Coins or 0) > 0 then
 		table.insert(parts, string.format("+%d pièces", reward.Coins))
 	end

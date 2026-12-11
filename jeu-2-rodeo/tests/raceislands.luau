@@ -345,7 +345,7 @@ local function maxState(island: string, bossDone: boolean)
 end
 check("Antique : 12 especes (Olympe + Grande Muraille), modelisees", #speciesOfIsland("Antique") == 12 and Tables.modeledSpecies("Antique") == 12)
 for _, island in ipairs(ISLANDS) do
-	local t = Tables.Islands[island]
+	local t = Tables.Legacy[island]
 	check(island .. " : table presente, valide, 5 niveaux", t ~= nil and t.Id == island and #t.Levels == 5 and #Objectives.validateIsland(t) == 0)
 	if t then
 		local last, bossOnlyAtEnd = t.Levels[5], true
@@ -394,7 +394,7 @@ do
 		end
 		return table.concat(out, ",")
 	end
-	local G, P, A = Tables.Glacier, Tables.Polar, Tables.Antique
+	local G, P, A = Tables.Legacy.Glacier, Tables.Legacy.Polar, Tables.Legacy.Antique
 	for i = 1, 5 do
 		check("Antique niveau " .. i .. " : memes quotas que Glacier (rang 5 = ancienne Neige = ancien Desert)", kinds(A.Levels[i]) == kinds(G.Levels[i]))
 	end

@@ -50,6 +50,14 @@ function BossRoster.next(
 	for _, t in ipairs(trophies or {}) do
 		owned[t] = true
 	end
+	-- Les boss des niveaux 3 et 4 sont des DEFIS FACULTATIFS (lot 4) : le boss final ne les exige plus. Quand le niveau du
+	-- boss final est rempli et que ce boss n'est pas encore vaincu, il est propose en priorite ; les defis facultatifs
+	-- restent proposes ensuite (premiere victoire, puis rejeu), dans l'ordre.
+	local list = BossRoster.list(island)
+	local final = list[#list]
+	if final and levelDone(final.Level) and not owned[trophyOf(final.Boss)] then
+		return final.Boss, "new"
+	end
 	local lastUnlocked = nil
 	for _, entry in ipairs(BossRoster.list(island)) do
 		if not levelDone(entry.Level) then

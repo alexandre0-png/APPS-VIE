@@ -1,4 +1,9 @@
--- Tables de progression V6 (donnees seulement). Source : Jeu-2-Rodeo-PROGRESSION-V6.md.
+-- Tables de progression (donnees seulement).
+-- LOT 4 : les 25 niveaux V2 (Jeu-2-Rodeo-ECONOMIE-PROGRESSION-V2.md, section 3, calibres par tools/economy_sim.py) sont
+-- Tables.Savanna / Jungle / Glacier / Polar / Antique (et Tables.Islands). Les anciennes tables (V6 + conversion par rang du
+-- lot 3) restent en Tables.Legacy : elles ne servent qu'a la MIGRATION des sauvegardes (LevelRewards.migrate : un niveau deja
+-- valide sous l'ancienne regle le reste, sans recompense). Les anciens constructeurs (buildSavanna, buildJungle, buildIsland)
+-- construisent ces anciennes tables.
 -- Iles 1 (Savane), 2 (Jungle), 3 Montagnes glacees (Glacier), 4 Terrains polaires (Polar), 5 Antique (Olympus + GreatWall) :
 -- voir Tables.Order (= Islands.Order) / Tables.Islands.
 -- Decision utilisateur : la Jungle compte 10 especes (Anaconda inclus). Les 5 cibles « 9 especes » ont ete passees a 10.
@@ -115,7 +120,7 @@ Tables.CapJungleToModeled = true
 -- Un objectif par exploration ne peut donc valoir que 1 : avec ce drapeau, les cibles (Target) des objectifs
 -- RunDistinctAnimals / RunDistinctSpecies / RunDistance / RunSwaps / RunSurvival sont plafonnees a 1 pour la Jungle.
 -- Mettre false quand le profil gardera l'historique des explorations (Runs). CleanRuns n'est pas concerne.
-Tables.CapRunTargetsToLatentState = true
+Tables.LegacyCapRuns = true
 
 -- Nombre d'especes modelisees (catalogue) d'une ile : especes de toutes ses zones (l'Antique = Olympe + Grande Muraille).
 function Tables.modeledSpecies(islandId: string): number
@@ -244,7 +249,7 @@ function Tables.buildJungle(capSpecies: boolean, capRuns: boolean, limit: number
 	return capIsland(island, capSpecies, capRuns, limit or Tables.modeledSpecies("Jungle"))
 end
 
-Tables.Jungle = Tables.buildJungle(Tables.CapJungleToModeled, Tables.CapRunTargetsToLatentState)
+Tables.Jungle = Tables.buildJungle(Tables.CapJungleToModeled, Tables.LegacyCapRuns)
 
 -- Iles 3 a 5 (Montagnes glacees, Terrains polaires, Antique), lot 3 « iles » : CONVERSION PAR RANG des anciennes tables
 -- validees (Jeu-2-Rodeo-PROPOSITION-BIOMES.md) : Glacier reprend les quotas de l'ancienne ile 3 (Desert), Polar ceux de
@@ -387,9 +392,283 @@ function Tables.buildIsland(islandId: string, capSpecies: boolean, capRuns: bool
 	return capIsland(make(), capSpecies, capRuns, limit or Tables.modeledSpecies(islandId))
 end
 
-Tables.Glacier = Tables.buildIsland("Glacier", true, Tables.CapRunTargetsToLatentState)
-Tables.Polar = Tables.buildIsland("Polar", true, Tables.CapRunTargetsToLatentState)
-Tables.Antique = Tables.buildIsland("Antique", true, Tables.CapRunTargetsToLatentState)
+Tables.Glacier = Tables.buildIsland("Glacier", true, Tables.LegacyCapRuns)
+Tables.Polar = Tables.buildIsland("Polar", true, Tables.LegacyCapRuns)
+Tables.Antique = Tables.buildIsland("Antique", true, Tables.LegacyCapRuns)
+
+-- Anciennes tables (migration des sauvegardes uniquement, voir l'en-tete).
+Tables.Legacy = {
+	Savanna = Tables.Savanna,
+	Jungle = Tables.Jungle,
+	Glacier = Tables.Glacier,
+	Polar = Tables.Polar,
+	Antique = Tables.Antique,
+}
+
+-- ====================================================================================================================
+-- LOT 4 : LES 25 NIVEAUX V2 (5 par ile). Objectifs OBLIGATOIRES de chaque niveau (tous valides pour finir le niveau).
+-- Compteurs par ILE. Le bloc entre les deux reperes est genere depuis tools/economy_sim.py (LEVELS) :
+-- `python3 tools/economy_sim.py --section luasync` verifie qu'il est identique (jamais edite a la main).
+--   Explorations / SpeciesDiscovered (= rencontrees) / SpeciesCaptured / VariantsDiscovered / CoinsEarned : cumuls de l'ile ;
+--   RunDistinctAnimals Min = N animaux montes dans UNE exploration ; RunDistance Min = m, Target = N explorations ;
+--   RunSwaps Min = K changements, Target = N explorations ; RunSurvival Min = s ; CleanRuns : sans seconde chance ;
+--   HabitatsAtLevel Min = niveau, Target = N habitats de l'ile ; BossDefeated : boss final (niveau 5).
+-- Jamais d'espece Legendaire obligatoire (regle de rarete) ; les cibles d'especes restent atteignables (tests).
+-- ====================================================================================================================
+-- BEGIN V2 DATA
+local V2_OBJECTIVES = {
+	Savanna = {
+		{
+			{ Kind = "Explorations", Target = 4 },
+			{ Kind = "SpeciesCaptured", Target = 3 },
+		},
+		{
+			{ Kind = "SpeciesDiscovered", Target = 6 },
+			{ Kind = "Explorations", Target = 7 },
+			{ Kind = "HabitatsAtLevel", Min = 2, Target = 1 },
+		},
+		{
+			{ Kind = "Explorations", Target = 10 },
+			{ Kind = "SpeciesCaptured", Target = 6 },
+		},
+		{
+			{ Kind = "SpeciesDiscovered", Target = 9 },
+			{ Kind = "RunDistinctAnimals", Min = 5, Target = 1 },
+			{ Kind = "Explorations", Target = 15 },
+		},
+		{
+			{ Kind = "SpeciesDiscovered", Target = 10 },
+			{ Kind = "SpeciesCaptured", Target = 8 },
+			{ Kind = "Explorations", Target = 20 },
+			{ Kind = "BossDefeated", Target = 1 },
+		},
+	},
+	Jungle = {
+		{
+			{ Kind = "Explorations", Target = 5 },
+			{ Kind = "SpeciesDiscovered", Target = 4 },
+			{ Kind = "SpeciesCaptured", Target = 3 },
+			{ Kind = "RunDistinctAnimals", Min = 4, Target = 1 },
+			{ Kind = "CoinsEarned", Target = 750 },
+		},
+		{
+			{ Kind = "Explorations", Target = 10 },
+			{ Kind = "SpeciesDiscovered", Target = 6 },
+			{ Kind = "SpeciesCaptured", Target = 5 },
+			{ Kind = "RunDistinctAnimals", Min = 5, Target = 1 },
+			{ Kind = "CoinsEarned", Target = 2000 },
+			{ Kind = "RunDistance", Min = 1000, Target = 2 },
+			{ Kind = "HabitatsAtLevel", Min = 2, Target = 1 },
+		},
+		{
+			{ Kind = "Explorations", Target = 15 },
+			{ Kind = "SpeciesDiscovered", Target = 10 },
+			{ Kind = "SpeciesCaptured", Target = 7 },
+			{ Kind = "RunDistinctAnimals", Min = 6, Target = 1 },
+			{ Kind = "CoinsEarned", Target = 4000 },
+			{ Kind = "RunDistance", Min = 1500, Target = 3 },
+			{ Kind = "RunSurvival", Min = 45, Target = 1 },
+		},
+		{
+			{ Kind = "Explorations", Target = 25 },
+			{ Kind = "SpeciesCaptured", Target = 9 },
+			{ Kind = "RunSwaps", Min = 7, Target = 5 },
+			{ Kind = "RunDistinctAnimals", Min = 7, Target = 1 },
+			{ Kind = "CoinsEarned", Target = 7500 },
+			{ Kind = "RunDistance", Min = 2000, Target = 5 },
+			{ Kind = "CleanRuns", Target = 3 },
+			{ Kind = "VariantsDiscovered", Target = 3 },
+			{ Kind = "HabitatsAtLevel", Min = 3, Target = 2 },
+		},
+		{
+			{ Kind = "Explorations", Target = 40 },
+			{ Kind = "SpeciesDiscovered", Target = 10 },
+			{ Kind = "SpeciesCaptured", Target = 10 },
+			{ Kind = "RunDistinctAnimals", Min = 8, Target = 1 },
+			{ Kind = "CoinsEarned", Target = 12000 },
+			{ Kind = "RunDistance", Min = 3000, Target = 5 },
+			{ Kind = "RunSwaps", Min = 10, Target = 3 },
+			{ Kind = "VariantsDiscovered", Target = 5 },
+			{ Kind = "BossDefeated", Target = 1 },
+		},
+	},
+	Glacier = {
+		{
+			{ Kind = "Explorations", Target = 5 },
+			{ Kind = "SpeciesDiscovered", Target = 4 },
+			{ Kind = "SpeciesCaptured", Target = 3 },
+			{ Kind = "CoinsEarned", Target = 1500 },
+		},
+		{
+			{ Kind = "Explorations", Target = 12 },
+			{ Kind = "SpeciesDiscovered", Target = 6 },
+			{ Kind = "SpeciesCaptured", Target = 5 },
+			{ Kind = "RunDistinctAnimals", Min = 5, Target = 1 },
+			{ Kind = "RunDistance", Min = 1500, Target = 2 },
+			{ Kind = "CoinsEarned", Target = 4500 },
+			{ Kind = "HabitatsAtLevel", Min = 3, Target = 1 },
+		},
+		{
+			{ Kind = "Explorations", Target = 20 },
+			{ Kind = "SpeciesDiscovered", Target = 8 },
+			{ Kind = "SpeciesCaptured", Target = 6 },
+			{ Kind = "RunDistinctAnimals", Min = 6, Target = 1 },
+			{ Kind = "RunDistance", Min = 2000, Target = 3 },
+			{ Kind = "RunSurvival", Min = 60, Target = 1 },
+			{ Kind = "CoinsEarned", Target = 9000 },
+		},
+		{
+			{ Kind = "Explorations", Target = 32 },
+			{ Kind = "SpeciesCaptured", Target = 8 },
+			{ Kind = "RunSwaps", Min = 7, Target = 5 },
+			{ Kind = "RunDistance", Min = 2000, Target = 5 },
+			{ Kind = "VariantsDiscovered", Target = 4 },
+			{ Kind = "CoinsEarned", Target = 16000 },
+			{ Kind = "HabitatsAtLevel", Min = 3, Target = 3 },
+		},
+		{
+			{ Kind = "Explorations", Target = 45 },
+			{ Kind = "SpeciesDiscovered", Target = 9 },
+			{ Kind = "SpeciesCaptured", Target = 8 },
+			{ Kind = "RunDistinctAnimals", Min = 7, Target = 1 },
+			{ Kind = "RunDistance", Min = 2500, Target = 5 },
+			{ Kind = "VariantsDiscovered", Target = 6 },
+			{ Kind = "CoinsEarned", Target = 24000 },
+			{ Kind = "BossDefeated", Target = 1 },
+		},
+	},
+	Polar = {
+		{
+			{ Kind = "Explorations", Target = 6 },
+			{ Kind = "SpeciesDiscovered", Target = 4 },
+			{ Kind = "SpeciesCaptured", Target = 4 },
+			{ Kind = "CoinsEarned", Target = 5000 },
+		},
+		{
+			{ Kind = "Explorations", Target = 14 },
+			{ Kind = "SpeciesDiscovered", Target = 7 },
+			{ Kind = "SpeciesCaptured", Target = 6 },
+			{ Kind = "RunDistinctAnimals", Min = 6, Target = 1 },
+			{ Kind = "RunDistance", Min = 2000, Target = 2 },
+			{ Kind = "CoinsEarned", Target = 12000 },
+			{ Kind = "HabitatsAtLevel", Min = 3, Target = 2 },
+		},
+		{
+			{ Kind = "Explorations", Target = 25 },
+			{ Kind = "SpeciesDiscovered", Target = 9 },
+			{ Kind = "SpeciesCaptured", Target = 7 },
+			{ Kind = "RunDistinctAnimals", Min = 7, Target = 1 },
+			{ Kind = "RunDistance", Min = 2500, Target = 3 },
+			{ Kind = "RunSurvival", Min = 75, Target = 1 },
+			{ Kind = "CoinsEarned", Target = 25000 },
+		},
+		{
+			{ Kind = "Explorations", Target = 38 },
+			{ Kind = "SpeciesCaptured", Target = 9 },
+			{ Kind = "RunSwaps", Min = 8, Target = 5 },
+			{ Kind = "RunDistance", Min = 3000, Target = 5 },
+			{ Kind = "VariantsDiscovered", Target = 5 },
+			{ Kind = "CleanRuns", Target = 5 },
+			{ Kind = "CoinsEarned", Target = 40000 },
+			{ Kind = "HabitatsAtLevel", Min = 4, Target = 3 },
+		},
+		{
+			{ Kind = "Explorations", Target = 55 },
+			{ Kind = "SpeciesDiscovered", Target = 10 },
+			{ Kind = "SpeciesCaptured", Target = 9 },
+			{ Kind = "RunDistinctAnimals", Min = 8, Target = 1 },
+			{ Kind = "RunDistance", Min = 3500, Target = 5 },
+			{ Kind = "VariantsDiscovered", Target = 7 },
+			{ Kind = "CoinsEarned", Target = 60000 },
+			{ Kind = "BossDefeated", Target = 1 },
+		},
+	},
+	Antique = {
+		{
+			{ Kind = "Explorations", Target = 6 },
+			{ Kind = "SpeciesDiscovered", Target = 4 },
+			{ Kind = "SpeciesCaptured", Target = 4 },
+			{ Kind = "CoinsEarned", Target = 7000 },
+		},
+		{
+			{ Kind = "Explorations", Target = 16 },
+			{ Kind = "SpeciesDiscovered", Target = 7 },
+			{ Kind = "SpeciesCaptured", Target = 6 },
+			{ Kind = "RunDistinctAnimals", Min = 6, Target = 1 },
+			{ Kind = "RunDistance", Min = 2500, Target = 2 },
+			{ Kind = "CoinsEarned", Target = 18000 },
+			{ Kind = "HabitatsAtLevel", Min = 3, Target = 2 },
+		},
+		{
+			{ Kind = "Explorations", Target = 30 },
+			{ Kind = "SpeciesDiscovered", Target = 9 },
+			{ Kind = "SpeciesCaptured", Target = 8 },
+			{ Kind = "RunDistinctAnimals", Min = 7, Target = 1 },
+			{ Kind = "RunDistance", Min = 3000, Target = 3 },
+			{ Kind = "RunSurvival", Min = 90, Target = 1 },
+			{ Kind = "CoinsEarned", Target = 35000 },
+		},
+		{
+			{ Kind = "Explorations", Target = 45 },
+			{ Kind = "SpeciesCaptured", Target = 9 },
+			{ Kind = "RunSwaps", Min = 9, Target = 5 },
+			{ Kind = "RunDistance", Min = 3500, Target = 5 },
+			{ Kind = "VariantsDiscovered", Target = 6 },
+			{ Kind = "CoinsEarned", Target = 55000 },
+			{ Kind = "HabitatsAtLevel", Min = 4, Target = 4 },
+		},
+		{
+			{ Kind = "Explorations", Target = 65 },
+			{ Kind = "SpeciesDiscovered", Target = 11 },
+			{ Kind = "SpeciesCaptured", Target = 10 },
+			{ Kind = "RunDistinctAnimals", Min = 8, Target = 1 },
+			{ Kind = "RunDistance", Min = 4000, Target = 5 },
+			{ Kind = "VariantsDiscovered", Target = 8 },
+			{ Kind = "CoinsEarned", Target = 85000 },
+			{ Kind = "BossDefeated", Target = 1 },
+		},
+	},
+}
+-- END V2 DATA
+
+Tables.V2Names = {
+	Savanna = { "Découverte", "Exploration", "Aventurier", "Expert", "Maître de la savane" },
+	Jungle = Tables.JungleLevelNames,
+	Glacier = Tables.LevelNames.Glacier,
+	Polar = Tables.LevelNames.Polar,
+	Antique = Tables.LevelNames.Antique,
+}
+
+-- Seuils d'une exploration pris en charge par les compteurs du profil (Profile.RUN_DISTANCES / RUN_SWAPS).
+local function build25(id: string)
+	local island = { Id = id, Levels = {} }
+	for i, objectives in ipairs(V2_OBJECTIVES[id]) do
+		local list = {}
+		for _, o in ipairs(objectives) do
+			local copy = {}
+			for k, v in pairs(o) do
+				copy[k] = v
+			end
+			table.insert(list, copy)
+		end
+		table.insert(island.Levels, { Id = i, Name = Tables.V2Names[id][i], Objectives = list })
+	end
+	-- les cibles d'especes restent atteignables si le catalogue modelise moins d'especes que la table (aucun effet aujourd'hui)
+	return capIsland(island, true, false, Tables.modeledSpecies(id))
+end
+
+-- Table V2 d'une ile (copie neuve a chaque appel).
+function Tables.buildV2(islandId: string)
+	return V2_OBJECTIVES[islandId] and build25(islandId) or nil
+end
+
+-- L'ancien drapeau « cible par exploration plafonnee a 1 » ne s'applique plus aux tables V2 (compteurs par ile).
+Tables.CapRunTargetsToLatentState = false
+Tables.Savanna = Tables.buildV2("Savanna")
+Tables.Jungle = Tables.buildV2("Jungle")
+Tables.Glacier = Tables.buildV2("Glacier")
+Tables.Polar = Tables.buildV2("Polar")
+Tables.Antique = Tables.buildV2("Antique")
 
 -- Iles de progression dans l'ordre (Islands.Order) et leur table. Progress ne lit que ces deux champs.
 -- Desert, Canyon violet et Neige (en sommeil) n'ont plus de table : hors de la chaine de progression.

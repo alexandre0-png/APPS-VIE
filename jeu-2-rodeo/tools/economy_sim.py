@@ -7,12 +7,15 @@ Python 3 standard, aucune dependance. Reproductible : graine fixe (SEED).
 Usage :
     python3 tools/economy_sim.py            # toutes les sections
     python3 tools/economy_sim.py --section levels
-Sections : constants, runs, crates, zoo, offline, balance, rarity, levels, sims, global, all
+Sections : constants, runs, crates, zoo, offline, balance, rarity, levels, sims, global, luasync, all
+(luasync : verifie que le bloc V2 de src/ReplicatedStorage/WildRush/ProgressionTables.lua = LEVELS ci-dessous ; code retour 1 sinon ;
+ `--section luasync --write` reecrit le bloc)
 
 Conventions : 1 metre affiche = 1 stud (comme le jeu). Une exploration = cycle complet de 3 min (lancement, course,
 resultats, retour), donc 20 explorations par heure de jeu actif (hypothese du cahier PROGRESSION V2).
 """
 import math
+import os
 import random
 import sys
 
@@ -990,11 +993,65 @@ def section_global():
     print()
 
 
+# ---------------------------------------------------------------- SYNCHRO AVEC LE CODE (lot 4) -----------------------
+LUA_ISLAND = {"Savane": "Savanna", "Jungle": "Jungle", "Montagne": "Glacier", "Neige": "Polar", "Antique": "Antique"}
+
+
+def _lua_obj(o):
+    k = o[0]
+    forms = {
+        "EXPL": lambda: f'{{ Kind = "Explorations", Target = {o[1]} }}',
+        "SEEN": lambda: f'{{ Kind = "SpeciesDiscovered", Target = {o[1]} }}',
+        "CAPT": lambda: f'{{ Kind = "SpeciesCaptured", Target = {o[1]} }}',
+        "RIDE": lambda: f'{{ Kind = "RunDistinctAnimals", Min = {o[2]}, Target = 1 }}',
+        "DISTRUNS": lambda: f'{{ Kind = "RunDistance", Min = {o[2]}, Target = {o[1]} }}',
+        "SWAPRUNS": lambda: f'{{ Kind = "RunSwaps", Min = {o[2]}, Target = {o[1]} }}',
+        "SURV": lambda: f'{{ Kind = "RunSurvival", Min = {o[2]}, Target = 1 }}',
+        "CLEAN": lambda: f'{{ Kind = "CleanRuns", Target = {o[1]} }}',
+        "VAR": lambda: f'{{ Kind = "VariantsDiscovered", Target = {o[1]} }}',
+        "COINS": lambda: f'{{ Kind = "CoinsEarned", Target = {o[1]} }}',
+        "HAB": lambda: f'{{ Kind = "HabitatsAtLevel", Min = {o[2]}, Target = {o[1]} }}',
+        "BOSS": lambda: '{ Kind = "BossDefeated", Target = 1 }',
+    }
+    return forms[k]()
+
+
+def lua_levels_block():
+    out = ["local V2_OBJECTIVES = {"]
+    for s in ("Savane", "Jungle", "Montagne", "Neige", "Antique"):
+        out.append(f"\t{LUA_ISLAND[s]} = {{")
+        for _name, objs in LEVELS[s]:
+            out.append("\t\t{")
+            out.extend("\t\t\t" + _lua_obj(o) + "," for o in objs)
+            out.append("\t\t},")
+        out.append("\t},")
+    out.append("}")
+    return "\n".join(out) + "\n"
+
+
+def section_luasync():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "ReplicatedStorage", "WildRush",
+                        "ProgressionTables.lua")
+    text = open(path, encoding="utf-8").read()
+    a, b = text.index("-- BEGIN V2 DATA\n") + len("-- BEGIN V2 DATA\n"), text.index("-- END V2 DATA")
+    block = lua_levels_block()
+    if "--write" in sys.argv:
+        open(path, "w", encoding="utf-8").write(text[:a] + block + text[b:])
+        print("bloc V2 reecrit")
+        return
+    if text[a:b] == block:
+        print("luasync : OK (ProgressionTables.lua = economy_sim.LEVELS)")
+    else:
+        print("luasync : ECART entre ProgressionTables.lua et economy_sim.LEVELS (relancer avec --write)")
+        sys.exit(1)
+
+
 SECTIONS = {
     "constants": section_constants, "runs": section_runs, "secondchance": section_secondchance, "crates": section_crates, "zoo": section_zoo,
     "offline": section_offline, "balance": section_balance, "rarity": section_rarity, "levels": section_levels,
     "sims": section_sims, "global": section_global,
 }
+OPTIONAL = {"luasync": section_luasync}  # hors « all » (lit le code)
 
 if __name__ == "__main__":
     wanted = "all"
@@ -1003,3 +1060,5 @@ if __name__ == "__main__":
     for name, fn in SECTIONS.items():
         if wanted in ("all", name):
             fn()
+    if wanted in OPTIONAL:
+        OPTIONAL[wanted]()
