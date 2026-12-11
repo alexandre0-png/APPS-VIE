@@ -19,14 +19,7 @@ ShopCatalog.Products = {
 		Kind = "GamePass",
 		Name = "VIP permanent",
 		PriceHint = 399,
-		Perks = {
-			"badge VIP",
-			"zone VIP au zoo",
-			"tenues",
-			"effets",
-			"bonus modéré de pièces",
-			"animations exclusives",
-		},
+		Perks = { "+5 % de pièces gagnées en course" }, -- seul avantage livre (Entitlements.VIP)
 		Id = 2108156743,
 	},
 	{
@@ -48,6 +41,7 @@ ShopCatalog.Products = {
 	{
 		Key = "MountSlot",
 		Kind = "GamePass",
+		Sale = false, -- sans effet livre : retire de la vente tant que l'avantage n'existe pas
 		Name = "Emplacement de monture supplémentaire",
 		PriceHint = 149,
 		Perks = { "1 emplacement de monture de plus" },
@@ -56,6 +50,7 @@ ShopCatalog.Products = {
 	{
 		Key = "CustomPack",
 		Kind = "GamePass",
+		Sale = false, -- sans effet livre : retire de la vente tant que l'avantage n'existe pas
 		Name = "Pack de personnalisation",
 		PriceHint = 149,
 		Perks = { "accessoires et cosmétiques" },
@@ -64,6 +59,7 @@ ShopCatalog.Products = {
 	{
 		Key = "DailyBonus",
 		Kind = "GamePass",
+		Sale = false, -- sans effet livre : retire de la vente tant que l\'avantage n\'existe pas
 		Name = "Bonus de récompenses quotidiennes",
 		PriceHint = 99,
 		Perks = { "bonus cosmétique et récompenses" },
@@ -72,6 +68,7 @@ ShopCatalog.Products = {
 	{
 		Key = "SeasonPremium",
 		Kind = "GamePass",
+		Sale = false, -- sans effet livre : retire de la vente tant que l\'avantage n\'existe pas
 		Name = "Pass saisonnier premium",
 		PriceHint = 499,
 		Id = 2110436759,
@@ -247,9 +244,26 @@ ShopCatalog.Products = {
 	},
 }
 
+-- Contenu exact affiche avant achat : un produit de skins liste ses skins (fixe, aucun hasard).
+for _, p in ipairs(ShopCatalog.Products) do
+	if p.Grant and p.Grant.Skins and p.Perks == nil then
+		local names = {}
+		for _, id in ipairs(p.Grant.Skins) do
+			local skin = Skins.find(id)
+			table.insert(names, skin and skin.Name or id)
+		end
+		p.Perks = { "contient : " .. table.concat(names, ", "), "cosmétique, aucun effet de progression" }
+	end
+end
+
 ShopCatalog.MAX_MULE_DAYS = 36500 -- 100 ans : borne de MuleDays (permanent = 36500)
 ShopCatalog.MAX_GRANT_COINS = 1000000 -- borne d'un octroi de pieces par produit
 ShopCatalog.Kinds = { GamePass = true, DeveloperProduct = true }
+
+-- Un produit est achetable seulement si la boutique est ouverte, s'il est branche (Id) et s'il livre un effet (Sale ~= false).
+function ShopCatalog.onSale(product): boolean
+	return ShopCatalog.ForSale == true and product ~= nil and product.Id ~= nil and product.Sale ~= false
+end
 
 -- Categories de la boutique (partie 3 de la spec). ForSale = true depuis « publie en live » (utilisateur) :
 -- le bouton d'achat est actif pour les produits ayant un Id.

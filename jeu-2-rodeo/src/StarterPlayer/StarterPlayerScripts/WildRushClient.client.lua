@@ -935,12 +935,21 @@ local function renderPanel()
 		for _, key in ipairs(lastProgress.OwnedPasses or {}) do
 			owned[key] = true
 		end
+		local function onSaleProducts()
+			local list = {}
+			for _, q in ipairs(ShopCatalog.Products) do
+				if ShopCatalog.onSale(q) then
+					table.insert(list, q)
+				end
+			end
+			return list
+		end
 		local nowSec = os.time()
 		local dayKey = ShopRotation.dayKey(nowSec)
 		local hoursLeft = math.ceil((ShopRotation.PERIOD - (nowSec % ShopRotation.PERIOD)) / 3600)
 		row += 1
 		addRow(row, "OFFRES DU JOUR (renouvellement dans " .. hoursLeft .. " h)")
-		for _, offer in ipairs(ShopRotation.pick(ShopCatalog.Products, dayKey, 3)) do
+		for _, offer in ipairs(ShopRotation.pick(onSaleProducts(), dayKey, 3)) do
 			row += 1
 			addRow(row, offer.Name .. "  " .. tostring(offer.PriceHint or "—") .. " R$", "VOIR", function()
 				shopCategory = table.find(ShopCatalog.Categories, ShopCatalog.categoryOf(offer)) or shopCategory
@@ -961,7 +970,8 @@ local function renderPanel()
 						end
 					end
 				end
-				local buttonText = alreadyOwned and "POSSÉDÉ" or (ShopCatalog.ForSale and "ACHETER" or "BIENTÔT")
+				local buttonText = alreadyOwned and "POSSÉDÉ"
+					or (ShopCatalog.onSale(p) and "ACHETER" or (p.Sale == false and "INDISPONIBLE" or "BIENTÔT"))
 				addRow(
 					row,
 					p.Name
@@ -993,7 +1003,7 @@ local function renderPanel()
 							end
 						end
 					end,
-					ShopCatalog.ForSale and p.Id ~= nil and not alreadyOwned
+					ShopCatalog.onSale(p) and not alreadyOwned
 				)
 			end
 		end

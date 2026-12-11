@@ -647,6 +647,11 @@ local function updateBossVisuals(run)
 	local skin = run.BossModel:FindFirstChild("BossSkin")
 	if skin then
 		skin.FillColor = bossStageColor(state.Config, state.Stage)
+		-- Skin de boss equipe (droit verifie cote serveur) : contour a sa couleur.
+		local owned = equippedSkin(run, "Lion")
+		if owned and owned.Kind == "boss" then
+			skin.OutlineColor = Color3.fromRGB(owned.Color[1], owned.Color[2], owned.Color[3])
+		end
 	end
 	if lanesShown then
 		local progress = charging and (1 - math.max(state.Timer, 0) / math.max(attack.Active, 0.01)) or 0

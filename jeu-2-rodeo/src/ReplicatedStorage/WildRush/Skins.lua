@@ -19,15 +19,31 @@ Skins.List = {
 		Kind = "boss",
 		Species = "Lion",
 		BossSkin = "classique",
+		Color = { 205, 205, 205 },
 	},
-	{ Id = "boss_rare", Name = "Lion ancestral rare", Kind = "boss", Species = "Lion", BossSkin = "rare" },
-	{ Id = "boss_epique", Name = "Lion ancestral épique", Kind = "boss", Species = "Lion", BossSkin = "epique" },
+	{
+		Id = "boss_rare",
+		Name = "Lion ancestral rare",
+		Kind = "boss",
+		Species = "Lion",
+		BossSkin = "rare",
+		Color = { 70, 140, 255 },
+	},
+	{
+		Id = "boss_epique",
+		Name = "Lion ancestral épique",
+		Kind = "boss",
+		Species = "Lion",
+		BossSkin = "epique",
+		Color = { 180, 90, 255 },
+	},
 	{
 		Id = "boss_legendaire",
 		Name = "Lion ancestral légendaire",
 		Kind = "boss",
 		Species = "Lion",
 		BossSkin = "legendaire",
+		Color = { 255, 150, 30 },
 	},
 }
 
