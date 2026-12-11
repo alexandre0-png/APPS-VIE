@@ -164,3 +164,6 @@ Ids dans `uploaded_ids_pnj.json` : enfant 128855965774598, fermier 9077660050493
 
 ## Icônes (105 Decal), éclosion (10 FBX), 4 oiseaux corrigés
 Ids dans `uploaded_ids_icons_eclosion.json`. Les icônes sont des Decal : résoudre l image via InsertService:LoadAsset côté serveur. Les 4 oiseaux remplacent leurs entrées dans `uploaded_ids_bestiaire.json`.
+
+## Combat FX, mobs, gardiens, décor 8B (62 FBX + 47 icônes Decal)
+Ids dans `uploaded_ids_combatfx_decor8b.json` (clé = nom du fichier).
