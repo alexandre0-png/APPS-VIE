@@ -111,6 +111,9 @@ function Actions.handle(state, req, ctx)
 		if cost == nil then
 			return fail("max_level", coins)
 		end
+		if not Visitors.chestUnlocked(state, level + 1) then
+			return fail("locked_island", coins)
+		end
 		if coins < cost then
 			return fail("not_enough_coins", coins)
 		end
@@ -226,6 +229,9 @@ function Actions.view(state, ctx)
 		Ticket = state.ticket,
 		Chest = state.chest or 0,
 		ChestNextCost = Visitors.CHEST_COSTS[(state.chest or 0) + 1],
+		ChestLocked = Visitors.CHEST_COSTS[(state.chest or 0) + 1] ~= nil
+			and not Visitors.chestUnlocked(state, (state.chest or 0) + 1),
+		ChestIsland = Visitors.CHEST_ISLAND_NAMES[Visitors.CHEST_ISLANDS[(state.chest or 0) + 1] or ""],
 		OfflineCapMinutes = Visitors.offlineCapMinutes(state),
 		Offline = ctx.offline,
 		Clean = state.clean,

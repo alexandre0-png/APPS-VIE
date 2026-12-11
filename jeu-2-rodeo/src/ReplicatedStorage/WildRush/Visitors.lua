@@ -217,6 +217,26 @@ Visitors.OFFLINE_RATE = 0.5
 Visitors.OFFLINE_CAP_MINUTES = { 240, 300, 360 } -- indexe par niveau de coffre + 1
 Visitors.CHEST_COSTS = { 6000, 20000 } -- cout (pieces) du coffre niveau 1 puis 2
 
+-- Verrou par ile (doc V2 : coffre 1 = Montagne, coffre 2 = Neige) : il faut posseder au moins un habitat de l'ile
+-- (donc l'avoir atteinte et y avoir decouvert une espece). Calcule cote serveur depuis l'etat du zoo.
+Visitors.CHEST_ISLANDS = { "Glacier", "Polar" }
+Visitors.CHEST_ISLAND_NAMES = { Glacier = "Montagnes glacées", Polar = "Terrains polaires" }
+
+-- true si le niveau de coffre `nextLevel` (1 ou 2) peut etre achete.
+function Visitors.chestUnlocked(state, nextLevel)
+	local island = Visitors.CHEST_ISLANDS[nextLevel]
+	if island == nil then
+		return false
+	end
+	for id in pairs(state.habitats) do
+		local sp = ZooData.SpeciesById[id]
+		if sp and sp.Island == island then
+			return true
+		end
+	end
+	return false
+end
+
 function Visitors.offlineCapMinutes(state)
 	local level = ZooState.clamp(math.floor(state.chest or 0), 0, #Visitors.OFFLINE_CAP_MINUTES - 1)
 	return Visitors.OFFLINE_CAP_MINUTES[level + 1]

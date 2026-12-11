@@ -199,6 +199,19 @@ do
 	local ZooSave = require("../src/ReplicatedStorage/WildRush/ZooSave")
 	local z = zooWith({ "Buffalo" }, 1)
 	local ctx = { coins = 5999, now = 2000, rng = ZooState.rng(1) }
+	local glacier, polar = ZooData.SpeciesByIsland.Glacier[1], ZooData.SpeciesByIsland.Polar[1]
+	local locked = ZooActions.handle(z, { action = "chestUpgrade" }, { coins = 1e6, now = 2000, rng = ZooState.rng(1) })
+	check(
+		"coffre 1 : verrouille tant qu'aucun habitat des Montagnes glacees",
+		locked.ok == false and locked.reason == "locked_island" and z.chest == 0
+	)
+	check(
+		"vue : coffre verrouille, ile indiquee",
+		ZooActions.view(z, { now = 2000 }).ChestLocked == true
+			and ZooActions.view(z, { now = 2000 }).ChestIsland == "Montagnes glacées"
+	)
+	Habitats.unlock(z, glacier)
+	check("vue : coffre 1 deverrouille", ZooActions.view(z, { now = 2000 }).ChestLocked == false)
 	check(
 		"coffre 1 : refuse sans 6 000 pieces",
 		ZooActions.handle(z, { action = "chestUpgrade" }, ctx).ok == false and z.chest == 0
@@ -210,6 +223,16 @@ do
 		r1.ok and r1.coins == 20000 and z.chest == 1 and Visitors.offlineCapMinutes(z) == 300
 	)
 	ctx.coins = r1.coins
+	local lockedTwo = ZooActions.handle(
+		z,
+		{ action = "chestUpgrade" },
+		{ coins = 1e6, now = 2000, rng = ZooState.rng(1) }
+	)
+	check(
+		"coffre 2 : verrouille tant qu'aucun habitat des Terrains polaires",
+		lockedTwo.ok == false and lockedTwo.reason == "locked_island" and z.chest == 1
+	)
+	Habitats.unlock(z, polar)
 	local r2 = ZooActions.handle(z, { action = "chestUpgrade" }, ctx)
 	check(
 		"coffre 2 : paye 20 000, plafond 6 h",
@@ -255,6 +278,58 @@ do
 		"message de retour : absent sans gain = rien",
 		Model.returnMessage({}) == nil and Model.returnMessage({ Offline = { earned = 0 } }) == nil
 	)
+end
+
+-- EQUILIBRE ZOO / COURSES (doc V2 §7.4 et §9) : le zoo complete les courses, il ne les remplace pas
+do
+	-- { ile d'arrivee, habitats, niveau moyen, services, decor, pieces d'une heure de courses (§9) }
+	local order = { "Savanna", "Jungle", "Glacier", "Polar" }
+	local profiles = {
+		{ 1, 5, 1.4, 0, 0.01, 3071 },
+		{ 2, 16, 2.3, 0.05, 0.03, 9742 },
+		{ 3, 26, 3.2, 0.13, 0.062, 12574 },
+		{ 4, 36, 3.9, 0.21, 0.10, 31646 },
+		{ 5, 46, 4.4, 0.27, 0.138, 38705 },
+	}
+	local previous, allBelow, allShare = 0, true, true
+	local shares = {}
+	for _, p in ipairs(profiles) do
+		local islands = {}
+		for i = 1, math.min(p[1], 4) do
+			table.insert(islands, order[i])
+		end
+		if p[1] == 5 then
+			table.insert(islands, "Olympus")
+			table.insert(islands, "GreatWall")
+		end
+		local list = {}
+		for _, island in ipairs(islands) do
+			for _, id in ipairs(ZooData.SpeciesByIsland[island]) do
+				table.insert(list, id)
+			end
+		end
+		local base = 0
+		for k = 1, math.min(p[2], #list) do
+			local lvl = math.floor(p[3])
+			local f = p[3] - lvl
+			base += ZooIncome.habitatPerHour(list[k], lvl) * (1 - f) + ZooIncome.habitatPerHour(list[k], lvl + 1) * f
+		end
+		local zoo = base * (1 + p[4] + p[5])
+		local share = zoo / (zoo + p[6])
+		table.insert(shares, share)
+		if zoo >= p[6] then
+			allBelow = false
+		end
+		if share > 0.30 then
+			allShare = false
+		end
+		if zoo <= previous then
+			allBelow = false -- le revenu du zoo doit croitre avec l'avancement
+		end
+		previous = zoo
+	end
+	check("zoo < courses a chaque palier et croissant avec l'avancement", allBelow)
+	check("part passive en session <= 30 % a chaque palier", allShare)
 end
 
 print(("zooincome : %d OK, %d echec(s)"):format(passed, failed))

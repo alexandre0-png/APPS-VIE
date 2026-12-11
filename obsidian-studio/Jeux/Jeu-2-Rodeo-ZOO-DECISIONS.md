@@ -93,3 +93,10 @@ Source : `Jeu-2-Rodeo-ECONOMIE-PROGRESSION-V2.md` §7, §4.1 et décisions valid
 
 - **D9** : `Hub.StarterSpecies = { "Buffalo" }`. `Hub.starterSpeciesFor(data, hasZooSave)` renvoie les 4 habitats d'origine (`Hub.LegacyStarterSpecies`) pour un joueur existant (zoo déjà écrit, ancien zoo du profil, explorations, captures ou pièces gagnées) et le Buffle seul pour un joueur qui n'a jamais joué. Appliqué dans `ZooService.attach` et `Progress.attach`.
 - **Interface** : le réglage du prix du billet, « Dépenses du jour » et « Bénéfice du jour » sont retirés du menu Zoo (sans effet sur le revenu, formule V2) ; les cumuls 7 et 30 jours affichent les revenus. L'action serveur `setTicket` reste acceptée (compatibilité). Aucun « personnel » n'existait dans l'interface.
+
+## Décisions utilisateur (via l'orchestrateur) : courbes, coffre, équilibrage
+
+- **Courbes validées** : `BASE_H` 24/36/60/96/156, `LEVEL_MULT`, multiplicateurs d'île et paliers de services inchangés. Le revenu du zoo croît avec l'avancement (test de croissance entre paliers).
+- **Coffre verrouillé par île** (doc V2 : Montagne / Neige) : coffre 1 exige un habitat des Montagnes glacées (Glacier), coffre 2 un habitat des Terrains polaires (Polar). Contrôle serveur (`Visitors.chestUnlocked`, refus `locked_island`), pur et sans donnée client ; l'interface affiche « Verrouillé : <île> ».
+- **Plafond de frais 10** (`STOP_FEE_CAP`, niveau 5+) conservé.
+- **Équilibre face aux courses** (aucune retouche de courbe nécessaire) : sur les profils du doc §7.4 avec l'heure de courses du §9, la formule donne : Savane 290 pièces/h (9 % des courses, part passive 8,6 %), Jungle 1 428 (15 % ; 12,8 %), Montagne 3 414 (27 % ; 21 %), Neige 6 771 (21 % ; 17,6 %), Antique 13 080 (34 % ; 25,3 %). Le zoo reste sous les courses à chaque palier et sa part passive ne dépasse jamais 30 % (garde dans `tests/zooincome.luau`). Écart au doc : Savane +50 % (290 contre 193) et Antique +5 % (13 080 contre 12 465), dus au choix des espèces du profil ; à revoir seulement si les parties réelles le justifient.

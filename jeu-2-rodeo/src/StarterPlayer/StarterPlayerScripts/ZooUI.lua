@@ -450,8 +450,9 @@ function ZooUI:RenderMenu()
 		m.ChestNextCost
 				and {
 					{
-						text = "AMÉLIORER " .. Model.number(m.ChestNextCost),
-						enabled = true,
+						text = m.ChestLocked and ("Verrouillé : " .. (m.ChestIsland or ""))
+							or ("AMÉLIORER " .. Model.number(m.ChestNextCost)),
+						enabled = not m.ChestLocked,
 						onClick = function()
 							self:Send({ action = "chestUpgrade" })
 						end,
