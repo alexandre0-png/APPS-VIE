@@ -394,12 +394,8 @@ local function refreshSegments(z)
 	end
 	for index = lo, hi do
 		if not state.Segs[index] then
-			local plan = Scenery.segmentPlan(
-				state.Seed,
-				index,
-				GameConfig,
-				{ Quality = state.Quality, Zones = state.Zones }
-			)
+			local plan =
+				Scenery.segmentPlan(state.Seed, index, GameConfig, { Quality = state.Quality, Zones = state.Zones })
 			local seg = { Items = {} }
 			for _, item in ipairs(plan) do
 				table.insert(seg.Items, { Item = item, Parts = {}, Built = false, Queued = false, Cost = 0 })

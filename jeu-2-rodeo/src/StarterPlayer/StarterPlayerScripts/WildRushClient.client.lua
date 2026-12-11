@@ -18,7 +18,6 @@ local Variants = require(WildRush:WaitForChild("Variants"))
 local Rules = require(WildRush:WaitForChild("Rules"))
 local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 local ShopRotation = require(WildRush:WaitForChild("ShopRotation"))
-local Guide = require(WildRush:WaitForChild("Guide"))
 local Skins = require(WildRush:WaitForChild("Skins"))
 local Theme = require(WildRush:WaitForChild("Theme"))
 local EquipSkinRemote = Remotes:WaitForChild("EquipSkin")
@@ -73,6 +72,7 @@ local ZooActionRemote = Remotes:WaitForChild("ZooAction")
 local ZooUI = require(script.Parent:WaitForChild("ZooUI"))
 local MapUI = require(script.Parent:WaitForChild("MapUI"))
 local MissionsUI = require(script.Parent:WaitForChild("MissionsUI"))
+local TutorialUI = require(script.Parent:WaitForChild("TutorialUI"))
 local AlbumRemote = Remotes:WaitForChild("Album")
 local hubMode, hubCenter, hubTop = false, nil, false
 local zooEnabled = true -- faux pendant la pause du zoo (cahier de progression)
@@ -204,26 +204,6 @@ local function showMountName(text)
 end
 local messageLabel =
 	createLabel("Message", "BIENVENUE DANS WILD RUSH", UDim2.new(0.25, 0, 0.115, 0), UDim2.new(0.5, 0, 0.05, 0))
-
--- Bulle du guide (direction artistique) : violet, texte jaune, une etape a la fois.
-local guideBubble = Instance.new("TextLabel")
-guideBubble.Name = "GuideBubble"
-guideBubble.AnchorPoint = Vector2.new(0.5, 0)
-guideBubble.Position = UDim2.new(0.5, 0, 0.22, 0)
-guideBubble.Size = UDim2.new(0.8, 0, 0.09, 0)
-guideBubble.BackgroundColor3 = rgb(Theme.Palette.GuidePurple)
-guideBubble.TextColor3 = rgb(Theme.Palette.GuideYellow)
-guideBubble.TextScaled = true
-guideBubble.Visible = false
-guideBubble.Parent = gui
-styleText(guideBubble)
-local guideCorner = Instance.new("UICorner")
-guideCorner.CornerRadius = UDim.new(0.25, 0)
-guideCorner.Parent = guideBubble
-local function showGuide(text)
-	guideBubble.Text = text or ""
-	guideBubble.Visible = text ~= nil
-end
 
 local angerBar, angerFill, angerText =
 	createBar("Anger", UDim2.new(0.7, 0, 0.11, 0), UDim2.new(0.28, 0, 0.035, 0), Color3.fromRGB(80, 190, 80))
@@ -415,6 +395,18 @@ local missionsButton = createButton(
 
 local mapButton =
 	createButton("MapButton", "CARTE", UDim2.new(0.38, 0, 0.18, 0), UDim2.new(0.1, 0, 0.07, 0), rgb(Theme.Button.Blue))
+
+-- Tutoriel (bulle du guide, aide, recapitulatif) : le serveur valide les etapes ; ici, affichage seulement.
+local tutorialUI = TutorialUI.new({
+	GuideRemote = GuideRemote,
+	Targets = { Play = playButton, Zoo = zooButton },
+	OnRecapDone = function()
+		HubEnterRemote:FireServer() -- retour au bateau apres l'entrainement libre
+	end,
+	SetMessageVisible = function(visible)
+		messageLabel.Visible = visible
+	end,
+})
 
 -- Bouton PHOTO (visible seulement pendant la course) : fige la vue, cache le HUD, flash, rend le HUD.
 local photoButton = createButton(
@@ -1150,7 +1142,12 @@ closePanel = function()
 end
 zooButton.Activated:Connect(function()
 	HubEnterRemote:FireServer()
-	openPanel("zoo")
+	if tutorialUI:WantsZooUI() then
+		-- etapes du tutoriel au zoo : on ouvre directement le zoo evolutif (c'est lui qui envoie les actions de zoo)
+		zooUI:Open()
+	else
+		openPanel("zoo")
+	end
 end)
 endZoo.Activated:Connect(function()
 	if zooEnabled then
@@ -1238,30 +1235,13 @@ end
 
 -- Commande unique : en selle, appuyer = sauter de la monture ; en l'air, maintenir = lancer le lasso sur la cible.
 -- PHOTO : fige la vue, cache le HUD, flash blanc, rend le HUD. La photo est demandee au serveur (album sauvegarde).
--- Guide de la premiere session : etapes faites (session en cours), affichees une par une dans le message.
-local guideDone = {}
-local function guideEvent(eventId)
-	local updated, finishedStep = Guide.complete(guideDone, eventId)
-	guideDone = updated
-	if finishedStep then
-		GuideRemote:FireServer(eventId)
-		local nextStep = Guide.nextStep(guideDone)
-		showGuide(nextStep and nextStep.Text or "Bien joué : tu connais les bases.")
-		if not nextStep then
-			task.delay(6, function()
-				guideBubble.Visible = false
-			end)
-		end
-	end
-end
-
 local function takePhoto()
 	if photoMode or not active then
 		return
 	end
-	guideEvent("Photo") -- etape validee seulement quand le mode photo demarre
 	photoMode = true
 	gui.Enabled = false
+	tutorialUI:SetHidden(true)
 	playSound("Photo")
 	flash.BackgroundTransparency = 0
 	TweenService:Create(flash, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
@@ -1271,6 +1251,7 @@ local function takePhoto()
 	task.delay(0.45, function()
 		photoMode = false
 		gui.Enabled = true
+		tutorialUI:SetHidden(false)
 		messageLabel.Text = "PHOTO PRISE"
 		if panelMode then
 			renderPanel()
@@ -1287,9 +1268,6 @@ local function setHold(value)
 	holding = value
 	if active or not value then
 		TameRemote:FireServer(value)
-	end
-	if value and active then
-		guideEvent("Lasso")
 	end
 end
 
@@ -1516,6 +1494,17 @@ local function onRunEnded(data)
 	mapButton.Visible = true
 	collectionButton.Visible = true
 	bossButton.Visible = true
+	tutorialUI:SetRunning(false)
+	if data.Tutorial and data.Reason == "TutorialDone" then
+		-- arrivee de la course d'entrainement : recapitulatif guide (ni ecran de fin classique ni bouton de course)
+		playButton.Visible, zooButton.Visible, missionsButton.Visible, shopButton.Visible = false, false, false, false
+		mapButton.Visible, collectionButton.Visible, bossButton.Visible = false, false, false
+		playSound("Capture")
+		setCoins(data.Coins)
+		distanceLabel.Text = "DISTANCE : " .. tostring(data.Distance or 0)
+		tutorialUI:ShowRecap(data)
+		return
+	end
 	playSound("Crash")
 	questShown = true
 	ProgressRequestRemote:FireServer()
@@ -1612,13 +1601,6 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 	elseif action == "Progress" then
 		lastProgress = data
 		updateMountPicker()
-		if type(data.GuideDone) == "table" then
-			for _, id in ipairs(data.GuideDone) do
-				guideDone[id] = true
-			end
-			local pending = Guide.nextStep(guideDone)
-			showGuide(pending and pending.Text or nil)
-		end
 		setCoins(data.Coins)
 		gemsLabel.Text = "GEMMES : " .. tostring(data.Gems or 0)
 		if data.BossUnlocked then
@@ -1635,6 +1617,8 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			zooUI:Render()
 		end
 		renderQuests()
+	elseif action == "Tutorial" then
+		tutorialUI:OnState(data)
 	elseif action == "ZooView" then
 		zooUI:OnView(data)
 	elseif action == "ZooResult" then
@@ -1653,6 +1637,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		hubViewButton.Visible = hubMode
 		playButton.Visible = hubMode
 		playButton.Text = "JOUER"
+		if hubMode then
+			tutorialUI:SetRunning(false)
+		end
 		zooButton.Visible = zooEnabled and not active
 		missionsButton.Visible = not active
 		shopButton.Visible = not active
@@ -1687,7 +1674,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		playButton.Visible = false
 		playSound("Start")
 		photoButton.Visible = true
-		guideEvent("Ride")
+		tutorialUI:SetRunning(true)
 		mountName = data.DisplayName
 		showMountName(string.upper(data.DisplayName))
 		setCoins(data.Coins)
@@ -1735,7 +1722,6 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		messageLabel.Text = "RATÉ ! TU TOMBES…"
 	elseif action == "Captured" then
 		playSound("Capture")
-		guideEvent("Tamed")
 		if ANNOUNCE_MIN[data.Rarity] and data.Pos then
 			announceCapture(data)
 		end
@@ -1772,7 +1758,8 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		if data.Coins then
 			setCoins(data.Coins)
 		end
-		messageLabel.Text = "RÉAPPARITION ! (" .. tostring(data.Remaining or 0) .. " restante(s))"
+		messageLabel.Text = data.Free and "ON RÉESSAIE : TU REPRENDS UN PEU AVANT !"
+			or ("RÉAPPARITION ! (" .. tostring(data.Remaining or 0) .. " restante(s))")
 	elseif action == "TrackZone" then
 		messageLabel.Text = "ZONE : " .. string.upper(tostring(data.Name or ""))
 	elseif action == "Zone" then

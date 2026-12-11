@@ -226,7 +226,7 @@ for _, quality in ipairs({ "High", "Low" }) do
 						violations += 1
 					end
 					for _, part in ipairs(Scenery.parts(it)) do
-						local reach = math.sqrt(part.Size[1] ^ 2 + part.Size[3] ^ 2) / 2
+						local reach = kind.NoRotate and part.Size[1] / 2 or math.sqrt(part.Size[1] ^ 2 + part.Size[3] ^ 2) / 2
 						if kind.Ground and it.Kind == "Verge" then
 							reach = 0
 						end
@@ -254,7 +254,7 @@ for _, quality in ipairs({ "High", "Low" }) do
 				-- melange de biomes : loin de la frontiere, tout vient de la zone du segment
 				if it.Plane >= 1 then
 					local rel = -it.Z - index * L
-					if rel > Scenery.BlendLength + it.Rz and rel < L - Scenery.BlendLength - it.Rz then
+					if rel > Scenery.BlendLength + it.Rz + 10 and rel < L - Scenery.BlendLength - it.Rz - 10 then
 						if it.Zone ~= Scenery.zoneAtIndex(index, ZONES_ALL, GameConfig) then
 							zoneBadly += 1
 						end

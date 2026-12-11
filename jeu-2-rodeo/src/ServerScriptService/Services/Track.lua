@@ -234,7 +234,8 @@ local function populate(self, slot, seg)
 	slot.Seg = seg
 
 	-- sol propre au biome : couleur de base et materiau par zone (le decor, les patches et le chemin sont poses cote client)
-	slot.Ground.Color = rgb(Scenery.Biomes[seg.Zone] and Scenery.Biomes[seg.Zone].Ground.Base or GameConfig.ZoneColors[seg.Zone])
+	slot.Ground.Color =
+		rgb(Scenery.Biomes[seg.Zone] and Scenery.Biomes[seg.Zone].Ground.Base or GameConfig.ZoneColors[seg.Zone])
 	local okMaterial, material = pcall(function()
 		return Enum.Material[GameConfig.ZoneMaterials[seg.Zone] or "Grass"]
 	end)

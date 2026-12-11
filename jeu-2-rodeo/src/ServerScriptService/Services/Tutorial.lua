@@ -269,6 +269,17 @@ function Tutorial.lesson(player, persist): string
 	return species
 end
 
+-- JOUER pressee pendant la visite du zoo (etapes 1 a 3) : ces etapes d'explication sont passees, on arrive a la zone de rodeo.
+function Tutorial.enterRodeo(player)
+	local state = Tutorial.state(player)
+	if state and state.Step < 4 then
+		local nextState = Guide.skipZooSteps(state)
+		store(player, nextState)
+		saveNow(player)
+		Tutorial.push(player)
+	end
+end
+
 function Tutorial.countReplay(player)
 	local state = Tutorial.state(player)
 	if state then

@@ -139,7 +139,13 @@ Scenery.Biomes = {
 		},
 		Plane3 = { { "Hill", 3 }, { "Mesa", 1 }, { "TreeGroup", 2 } },
 		River = 0.12,
-		Assets = { AcaciaA = "acacia_a", AcaciaB = "acacia_b", RockBig = "rock_a", RockSmall = "rock_b", TermiteMound = "termite_mound" },
+		Assets = {
+			AcaciaA = "acacia_a",
+			AcaciaB = "acacia_b",
+			RockBig = "rock_a",
+			RockSmall = "rock_b",
+			TermiteMound = "termite_mound",
+		},
 	},
 	Jungle = {
 		Ground = ground("Jungle", { 36, 84, 46 }, { 78, 138, 70 }, { 44, 96, 48 }),
@@ -276,7 +282,8 @@ K.Bush = {
 		P("Block", { -0.3, 2.3, 0.2 }, { 2.4, 1.6, 2.4 }, { 0, 15, 0 }, "Leaf2"),
 	},
 }
-K.RockSmall = { Plane = 1, Parts = { P("Block", { 0, 0.8, 0 }, { 2.6, 1.8, 2.2 }, { 8, 30, 12 }, "Rock") }, Asset = true }
+K.RockSmall =
+	{ Plane = 1, Parts = { P("Block", { 0, 0.8, 0 }, { 2.6, 1.8, 2.2 }, { 8, 30, 12 }, "Rock") }, Asset = true }
 K.Stump = { Plane = 1, Parts = { P("Cyl", { 0, 1.1, 0 }, { 2.2, 1.8, 1.8 }, { 0, 0, 90 }, "Trunk") } }
 K.Bones = {
 	Plane = 1,
@@ -495,8 +502,10 @@ K.MountainLow = {
 
 -- sol (plan 0) : une piece plate ; taille et couleur viennent de l'objet
 K.Verge = { Plane = 0, Ground = true, Parts = { P("Block", { 0, 0, 0 }, { 1, 1, 1 }, { 0, 0, 0 }, "Verge") } }
-K.PathStrip = { Plane = 0, Ground = true, Inside = true, Parts = { P("Block", { 0, 0, 0 }, { 1, 1, 1 }, { 0, 0, 0 }, "Path") } }
-K.Patch = { Plane = 0, Ground = true, Inside = true, Parts = { P("Block", { 0, 0, 0 }, { 1, 1, 1 }, { 0, 0, 0 }, "Dark") } }
+K.PathStrip =
+	{ Plane = 0, Ground = true, Inside = true, Parts = { P("Block", { 0, 0, 0 }, { 1, 1, 1 }, { 0, 0, 0 }, "Path") } }
+K.Patch =
+	{ Plane = 0, Ground = true, Inside = true, Parts = { P("Block", { 0, 0, 0 }, { 1, 1, 1 }, { 0, 0, 0 }, "Dark") } }
 
 -- Rayon d'emprise (cercle englobant, invariant par rotation) et hauteur calcules sur la recette.
 for name, kind in pairs(K) do
@@ -887,7 +896,8 @@ function Scenery.segmentPlan(seed: number, index: number, cfg, opts)
 					-- arete interieure >= Corridor + marge ; le centre est donc a edge + rayon
 					local x = side * (math.max(ex, Scenery.Corridor + Scenery.EdgeMargin) + rx)
 					local zlo, zhi = rz, L - rz
-					local off = zhi > zlo and (zlo + rng:NextNumber() * (zhi - zlo)) or L / 2
+					-- reste pres de la position tiree (off0) : la zone choisie plus haut correspond a l'endroit reel
+					local off = zhi > zlo and math.clamp(off0 + (rng:NextNumber() - 0.5) * 20, zlo, zhi) or L / 2
 					local z = zpos(off)
 					if not overlaps(placed, side, x, z, rx, rz, factor) then
 						obj = {

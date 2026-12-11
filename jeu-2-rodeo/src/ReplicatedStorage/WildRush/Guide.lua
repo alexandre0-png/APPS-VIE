@@ -175,10 +175,7 @@ Guide.STEPS = {
 		Done = "Ton animal a son habitat : les visiteurs peuvent le voir.",
 		Hint = "Zoo",
 		Accept = function(state, info)
-			return info.Species == nil
-				or state.Species == nil
-				or state.Species == ""
-				or info.Species == state.Species
+			return info.Species == nil or state.Species == nil or state.Species == "" or info.Species == state.Species
 		end,
 		Skip = "timed",
 	},
@@ -235,7 +232,10 @@ function Guide.normalize(raw, legacy: boolean?)
 	else
 		step = legacy and Guide.FINISHED or 1
 	end
-	local replays = type(raw) == "table" and type(raw.Replays) == "number" and raw.Replays == raw.Replays and raw.Replays
+	local replays = type(raw) == "table"
+			and type(raw.Replays) == "number"
+			and raw.Replays == raw.Replays
+			and raw.Replays
 		or 0
 	local species = type(raw) == "table" and type(raw.Species) == "string" and #raw.Species <= 32 and raw.Species or ""
 	return {
@@ -440,7 +440,10 @@ end
 function Guide.helpEntries(device: string?)
 	local out = {}
 	for _, step in ipairs(Guide.STEPS) do
-		table.insert(out, { Number = step.Number, Title = step.Title, Text = Guide.text(step, device), Place = step.Place })
+		table.insert(
+			out,
+			{ Number = step.Number, Title = step.Title, Text = Guide.text(step, device), Place = step.Place }
+		)
 	end
 	return out
 end
