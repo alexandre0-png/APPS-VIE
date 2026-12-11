@@ -353,11 +353,12 @@ return function(env)
 		end
 		return n == 8 * 5
 	end)())
-	check("Billboard : 60 studs, taille fixe lisible mobile, icône + nom + prix + 2 exemples", (function()
+	-- Thème ICÔNES (Jeu 1) : les panneaux des vendeurs passent en AlwaysOnTop (lisibles derrière le décor), toujours limités à 60 studs.
+	check("Billboard : 60 studs, au premier plan, taille fixe lisible mobile, icône + nom + prix + 2 exemples", (function()
 		for _, id in ipairs(wanted) do
 			local v = D.vendor(id)
 			local g = info.vendors[id].billboard
-			if g == nil or g.MaxDistance ~= 60 or g.AlwaysOnTop ~= false or g.Size == nil or D.BILLBOARD.width < 240 or D.BILLBOARD.height < 100 then
+			if g == nil or g.MaxDistance ~= 60 or g.AlwaysOnTop ~= true or g.Size == nil or D.BILLBOARD.width < 240 or D.BILLBOARD.height < 100 then
 				return false
 			end
 			local fond = g:FindFirstChild("Fond")

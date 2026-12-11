@@ -34,8 +34,14 @@ local passed, failed = 0, 0
 -- Garde-fous : nom de la suite en cours affiché, délai global de 240 s (sous Lune, `task.delay` réel : plus jamais de blocage silencieux),
 -- sortie explicite en fin de run (aucune tâche de fond ne peut retenir le processus).
 local currentSuite = "initialisation"
+local suiteStart = os.clock()
 local function suite(name)
+	local spent = os.clock() - suiteStart
+	if spent >= 2 then -- suites lentes signalées (temps CPU) : repère pour garder la suite complète sous le délai global
+		print(string.format("    (%.1f s pour « %s »)", spent, currentSuite))
+	end
 	currentSuite = name
+	suiteStart = os.clock()
 	print("  ▶ " .. name)
 end
 if task and task.delay then
@@ -11602,12 +11608,21 @@ end)()
 		aliasOk = aliasOk and Config.SOUNDS[k] ~= nil and Config.SOUNDS[v] ~= nil
 	end
 	check("Sons : alias vers des clés existantes ; hatch_r1..r10 par rareté (bornée) ; son d'attaque des 9 types + alias Nature", aliasOk and Config.hatchSoundR(1) == "hatch_r1" and Config.hatchSoundR(10) == "hatch_r10" and Config.hatchSoundR(99) == "hatch_r10" and Config.hatchSoundR("x") == "hatch_r1" and Config.ATK_SOUND.Nature == "atk_plante" and Config.ATK_SOUND["Lumière"] == "atk_lumiere")
-	local nIcons, iconsOk = 0, true
+	-- Lot 27 : 42 icônes d'interface (egg_r*, r_*, type_*, ui_*) avec emoji de repli. Thème ICÔNES (Jeu 1) : icônes PNG des créatures, œufs et PNJ
+	-- (Pet*, pet_*, oeuf_r*, npc_*) affichées en image seule, SANS emoji de créature en repli (décision utilisateur « PNG seule »).
+	local nIcons, iconsOk, nPng, pngOk = 0, true, 0, true
 	for k, id in pairs(Config.ICONS) do
-		nIcons = nIcons + 1
-		iconsOk = iconsOk and type(id) == "number" and id > 0 and id % 1 == 0 and Config.iconFallback(k) ~= ""
+		local idOk = type(id) == "number" and id > 0 and id % 1 == 0
+		if k:match("^egg_r%d+$") or k:match("^r_") or k:match("^type_") or k:match("^ui_") then
+			nIcons = nIcons + 1
+			iconsOk = iconsOk and idOk and Config.iconFallback(k) ~= ""
+		else
+			nPng = nPng + 1
+			pngOk = pngOk and idOk and Config.iconFallback(k) == ""
+		end
 	end
 	check("Icônes du lot 27 : 42 IDs de Decal, chacune avec un emoji de repli", nIcons == 42 and iconsOk)
+	check("Icônes PNG (créatures, œufs, PNJ) : " .. nPng .. " IDs de Decal, aucun emoji de créature en repli (PNG seule)", nPng == 105 and pngOk)
 	-- non-régression du profil : vrai Main.server.lua + Data.lua
 	local RT = newRuntime({ fs = fs, luau = luau, placeId = Config.Game.Places.game, hook = loopGuard })
 	if not RT then
