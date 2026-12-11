@@ -426,7 +426,7 @@ local function customPet(petIdx, size)
 		if not clone:IsA("Model") then
 			error("pas un Model")
 		end
-		local height = Config.petTargetHeight(Config.PETS[petIdx].tier, size.scale)
+		local height = Config.petTargetHeight(Config.PETS[petIdx].tier, size.scale, petIdx) -- lot B : plafond de hauteur de l'espèce
 		local fitted, why = AssetsMod.fitHeight(clone, height) -- mesure, mise à l'échelle sur la hauteur cible, vérification ±10 % (sinon pet procédural)
 		if not fitted then
 			error(why)
@@ -479,12 +479,12 @@ end
 
 -- Idée 2 : forme 2 (f = 2) = même modèle, agrandi de Config.EVOLUTION.visualScale, avec un anneau lumineux (tag EggHalo : tourné par le client).
 -- Aucune nouvelle ressource ; 1 Part de plus. Retourne (lift, labelY) mis à l'échelle. Sans effet pour la forme 1.
-local function evolveLook(model, f, lift, labelY)
+local function evolveLook(model, f, lift, labelY, petIdx, size)
 	local evo = Config.EVOLUTION
 	if f ~= 2 or not evo or not model.PrimaryPart then
 		return lift, labelY
 	end
-	local k = evo.visualScale or 1
+	local k = (petIdx and size) and Config.petEvolvedScale(petIdx, size.scale) or (evo.visualScale or 1) -- lot B : jamais au-dessus du plafond de l'espèce
 	pcall(function()
 		model:ScaleTo(model:GetScale() * k)
 	end)
@@ -556,10 +556,12 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	if custom then
 		custom:SetAttribute("Tier", def.tier)
 		Builder.mutateModel(custom, mut)
-		customLift, customLabel = evolveLook(custom, form, customLift, customLabel) -- idée 2 : forme 2
+		customLift, customLabel = evolveLook(custom, form, customLift, customLabel, petIdx, size) -- idée 2 : forme 2
 		return custom, customLift, customLabel
 	end
-	local R = 0.9 * math.min(size.scale, 1.6) * math.min(math.max(def.scale or 1, 0.7), 1.3) -- pet procédural : même échelle réduite que les modèles Blender ; lot 11 : taille propre de l'espèce (def.scale, 1 par défaut)
+	-- lot B : échelle du pet procédural = rapport des hauteurs cibles (taille / Normal) de Config.petTargetHeight : mêmes proportions et même plafond
+	-- par espèce que les modèles Blender (avant : min(scale, 1,6), Géant et Colossal presque identiques)
+	local R = 0.9 * (Config.petTargetHeight(def.tier, size.scale, petIdx) / Config.petTargetHeight(def.tier, 1, petIdx)) * math.min(math.max(def.scale or 1, 0.7), 1.3) -- pet procédural : même échelle réduite que les modèles Blender ; lot 11 : taille propre de l'espèce (def.scale, 1 par défaut)
 	local model = Instance.new("Model")
 	model.Name = "Pet"
 
@@ -707,7 +709,7 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	model:SetAttribute("Height", lift)
 	CollectionService:AddTag(model, "PetFace") -- visage animé côté client (clignement, regard, bouche)
 	model:SetAttribute("Tier", def.tier) -- états des pets (capacité des raretés élevées)
-	local evoLift, evoLabel = evolveLook(model, form, lift, 2.3 * R + 1.5) -- idée 2 : forme 2 (agrandie, anneau lumineux)
+	local evoLift, evoLabel = evolveLook(model, form, lift, 2.3 * R + 1.5, petIdx, size) -- idée 2 : forme 2 (agrandie, anneau lumineux)
 	model:SetAttribute("Height", evoLift)
 	return model, evoLift, evoLabel
 end

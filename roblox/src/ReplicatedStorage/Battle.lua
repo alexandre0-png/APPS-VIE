@@ -111,7 +111,7 @@ function Battle.seedState(seed)
 	return s
 end
 
-local SIZE_BONUS = { 0.95, 1, 1.05, 1.10, 1.15 }
+local SIZE_BONUS = { 0.95, 1, 1.05, 1.10, 1.15, 0.92 } -- indices de Config.SIZES (stables) : 6 = Minuscule (lot B), la plus petite
 local MUT_BONUS = { 1, 1.03, 1.05, 1.08, 1.10, 1.12 }
 Battle.SIZE_BONUS, Battle.MUT_BONUS = SIZE_BONUS, MUT_BONUS
 
