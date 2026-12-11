@@ -12,11 +12,22 @@
 --                 ancrés par le serveur, sans toucher à la réplication : seul le client voit l'animation).
 --      opts.manual = true : pas de connexion Heartbeat, l'appelant appelle :Step(dt) (un seul pilote pour tous les pets du monde).
 --      opts.root = BasePart racine (défaut : model.PrimaryPart, sinon la plus grosse pièce).
+--      opts.species = nom du modèle (« PetChat_v2 », « pet_loup_gris_v2 ») : famille et variantes d'attaque (PetAnimMap) ; opts.scale = studs par unité
+--      des courbes de combat (hauteur du pet) ; opts.moveRoot = true (mode cframe) : le mouvement global des attaques (charge, saut, roulis) déplace AUSSI la racine.
+-- LOT 19 : états de combat Attack1 (mêlée), Attack2 (spécial), Hurt (coup reçu) = 0,4 à 1,2 s puis retour seul à Idle (pose de repos garantie, OnFinished(état)),
+-- Faint (K.O., pose tenue jusqu'au prochain Play non-combat). Courbes pures : PetAnimCurves (roblox/blender/animations, commit 1d9f557) ; espèce -> famille :
+-- PetAnimMap. SIGNES DE ROTATION NON VÉRIFIÉS dans Studio (convention des courbes : rx > 0 = tête vers le bas ; devant -Z).
 -- Lua 5.x compatible (pas de +=, pas de continue, pas d'annotation de type) : la partie pure tourne aussi sous lupa (tools/run_tests.py).
 local PetAnim = {}
 
 PetAnim.HATCH_SECONDS = 0.9
-PetAnim.STATES = { Idle = true, Walk = true, Happy = true, Sleep = true, Hatch = true }
+PetAnim.STATES = { Idle = true, Walk = true, Happy = true, Sleep = true, Hatch = true, Attack1 = true, Attack2 = true, Hurt = true, Faint = true }
+PetAnim.COMBAT = { Attack1 = true, Attack2 = true, Hurt = true, Faint = true }
+-- Modules de courbes (frères dans ReplicatedStorage.Shared) ; absents hors Roblox : les tests les injectent (PetAnim.Curves, PetAnim.Map).
+pcall(function()
+	PetAnim.Curves = require(script.Parent:WaitForChild("PetAnimCurves"))
+	PetAnim.Map = require(script.Parent:WaitForChild("PetAnimMap"))
+end)
 PetAnim.WALK_SPEED = 1.5 -- studs/s horizontaux au-delà desquels un pet du monde « marche »
 PetAnim.HAPPY_AFTER_BORN = 2.4 -- s : un pet qui vient d'éclore dans le monde joue Hatch puis Happy pendant ce temps
 
@@ -191,6 +202,36 @@ function PetAnim.worldState(info)
 	return "Idle"
 end
 
+-- Famille d'animation de combat d'un nom de modèle (« PetChat_v2 » -> quad, « pet_aigle_v2 » -> bird) : { family, a1, a2 } ; inconnu -> Map.FALLBACK (quad).
+-- Pur ; `Map` facultatif (défaut : PetAnim.Map). Jamais nil si une table de correspondance est disponible.
+function PetAnim.familyOf(name, Map)
+	Map = Map or PetAnim.Map
+	if type(Map) ~= "table" then
+		return { family = "quad", a1 = "pounce", a2 = "howl" }
+	end
+	local n = type(name) == "string" and string.gsub(name, "_[vV]2$", "") or nil
+	return (n and Map.lookup and Map.lookup(n)) or Map.FALLBACK or { family = "quad", a1 = "pounce", a2 = "howl" }
+end
+
+-- Pose de combat PURE d'une pièce (px, py, pz, rx, ry, rz ; translations multipliées par `scale`) et du mouvement global (root), via PetAnimCurves.
+function PetAnim.combatPose(Curves, family, state, variant, role, t, d, scale)
+	if type(Curves) ~= "table" then
+		return 0, 0, 0, 0, 0, 0
+	end
+	d = type(d) == "table" and d or {}
+	local k = scale or 1
+	local px, py, pz, rx, ry, rz = Curves.part(family, state, variant, role, t, d.x or 0, d.z or 0, d.phase or 0, d.idx or 0)
+	return px * k, py * k, pz * k, rx, ry, rz
+end
+function PetAnim.combatRoot(Curves, family, state, variant, t, scale)
+	if type(Curves) ~= "table" then
+		return 0, 0, 0, 0, 0, 0
+	end
+	local k = scale or 1
+	local px, py, pz, rx, ry, rz = Curves.root(family, state, variant, t)
+	return px * k, py * k, pz * k, rx, ry, rz
+end
+
 -- Nuit d'après l'heure de Lighting (ClockTime) : avant 6 h ou après 19 h 30.
 function PetAnim.isNight(clock)
 	return type(clock) == "number" and (clock < 6 or clock >= 19.5)
@@ -222,6 +263,10 @@ function PetAnim.new(model, opts)
 	self.t = 0
 	self.speed = 1
 	self.parts = {}
+	self.scale = (type(opts.scale) == "number" and opts.scale == opts.scale and opts.scale > 0) and opts.scale or 1
+	self.moveRoot = opts.moveRoot == true and self.mode == "cframe"
+	local entry = PetAnim.familyOf(opts.species)
+	self.family, self.variants, self.variant = entry.family, { Attack1 = entry.a1, Attack2 = entry.a2 }, nil
 	if self.root == nil then
 		return self -- modèle vide : objet inerte (Step ne fait rien)
 	end
@@ -276,11 +321,40 @@ function PetAnim:Recapture()
 	self.rootSize = root.Size
 end
 
-function PetAnim:Play(state)
-	if PetAnim.STATES[state] and state ~= self.state then
+-- Joue un état. Combat : rejoue même si l'état est déjà en cours ; `variant` (Attack1 / Attack2) force une variante de PetAnimCurves. Retourne false si refusé
+-- (état inconnu, ou pet K.O. à qui l'on demande Attack / Hurt : seul un état non-combat le réveille).
+function PetAnim:Play(state, variant)
+	if not PetAnim.STATES[state] then
+		return false
+	end
+	if self.state == "Faint" and PetAnim.COMBAT[state] then
+		return false
+	end
+	if PetAnim.COMBAT[state] then
+		self.state, self.t = state, 0
+		self.variant = (state == "Attack1" or state == "Attack2") and (variant or self.variants[state]) or nil
+		return true
+	end
+	if state ~= self.state then
 		self.state = state
 		self.t = 0
+		self.variant = nil
 	end
+	return true
+end
+
+-- Durée (s, vitesse 1) d'un état de combat (défaut : l'état courant) ; nil pour un état en boucle ou sans courbes.
+function PetAnim:GetDuration(state, variant)
+	local C = PetAnim.Curves
+	local st = state or self.state
+	if not (C and PetAnim.COMBAT[st]) then
+		return nil
+	end
+	return C.duration(self.family, st, variant or self.variants[st])
+end
+
+function PetAnim:IsBusy()
+	return self.state == "Attack1" or self.state == "Attack2" or self.state == "Hurt"
 end
 
 function PetAnim:SetSpeed(s)
@@ -296,13 +370,69 @@ function PetAnim:Step(dt)
 	self.t = self.t + (dt or 0) * self.speed
 	local t, st = self.t, self.state
 	local rootCf = self.root.CFrame
+	local C = PetAnim.Curves
+	local combat = PetAnim.COMBAT[st] and C ~= nil
+	local G = nil
+	if self.lastG then -- mode cframe + moveRoot : la racine porte encore le mouvement global du pas précédent ; on retrouve sa base
+		rootCf = rootCf * self.lastG:Inverse()
+	end
+	if combat then
+		local gx, gy, gz, grx, gry, grz = PetAnim.combatRoot(C, self.family, st, self.variant, t, self.scale)
+		G = CFrame.new(gx, gy, gz) * CFrame.Angles(grx, gry, grz)
+	end
 	for _, d in ipairs(self.parts) do
-		local px, py, pz, rx, ry, rz = PetAnim.pose(st, d.role, t, d)
+		local px, py, pz, rx, ry, rz
+		if combat then
+			px, py, pz, rx, ry, rz = PetAnim.combatPose(C, self.family, st, self.variant, d.role, t, d, self.scale)
+		else
+			px, py, pz, rx, ry, rz = PetAnim.pose(st, d.role, t, d)
+		end
 		local cf = CFrame.new(px, py, pz) * CFrame.Angles(rx, ry, rz)
 		if d.m then
-			d.m.Transform = cf
+			d.m.Transform = G and (d.rest:Inverse() * G * d.rest * cf) or cf -- Transform = C0^-1 * G * C0 * L (module Blender)
 		elseif d.p.Parent then
-			d.p.CFrame = rootCf * d.rest * cf
+			d.p.CFrame = G and (rootCf * G * d.rest * cf) or (rootCf * d.rest * cf)
+		end
+	end
+	if self.moveRoot then
+		if G then
+			self.root.CFrame = rootCf * G
+			self.lastG = G
+		elseif self.lastG then
+			self.root.CFrame = rootCf
+			self.lastG = nil
+		end
+	end
+	-- fin d'un état de combat à durée (Attack1 / Attack2 / Hurt) : retour à Idle (la pose écrite ci-dessus est déjà le repos) ; Faint reste tenu
+	if combat and not C.holds(st) then
+		local D = C.duration(self.family, st, self.variant)
+		if not D or t >= D then
+			self.state, self.t, self.variant = "Idle", 0, nil
+			local cb = self.OnFinished
+			if type(cb) == "function" then
+				pcall(cb, st)
+			end
+		end
+	end
+end
+
+-- Repos immédiat (toutes les pièces à leur pose de repos, racine comprise) et état Idle.
+function PetAnim:Reset()
+	self.state, self.t, self.variant = "Idle", 0, nil
+	if self.root == nil then
+		return
+	end
+	local rootCf = self.root.CFrame
+	if self.lastG then
+		rootCf = rootCf * self.lastG:Inverse()
+		self.root.CFrame = rootCf
+		self.lastG = nil
+	end
+	for _, d in ipairs(self.parts) do
+		if d.m then
+			d.m.Transform = CFrame.new()
+		elseif d.p.Parent then
+			d.p.CFrame = rootCf * d.rest
 		end
 	end
 end
@@ -312,6 +442,13 @@ function PetAnim:Destroy()
 	if self.dead then
 		return
 	end
+	self.OnFinished = nil
+	if self.lastG and self.root and self.root.Parent then -- la racine revient à sa base
+		pcall(function()
+			self.root.CFrame = self.root.CFrame * self.lastG:Inverse()
+		end)
+	end
+	self.lastG = nil
 	self.dead = true
 	if self.conn then
 		self.conn:Disconnect()

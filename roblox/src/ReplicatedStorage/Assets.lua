@@ -620,7 +620,7 @@ function Assets.new(Config, deps)
 	end
 
 	-- Catégorie d'une clé de statut (pour le rapport) : arbres, chemins, protections d'œufs, base, village, pets, œufs, gardiens, décor...
-	local CATEGORY = { trees = "arbres", paths = "chemins", eggguard = "protections d'œufs", base = "base", scenery = "village", guards = "gardiens", traps = "pièges", castle = "château", ground = "sol", deco = "décor", terrain = "relief", vfx = "effets", props = "accessoires", decor = "décor de carte", hub = "kiosque" }
+	local CATEGORY = { trees = "arbres", paths = "chemins", eggguard = "protections d'œufs", base = "base", scenery = "village", guards = "gardiens", traps = "pièges", castle = "château", ground = "sol", deco = "décor", terrain = "relief", vfx = "effets", props = "accessoires", decor = "décor de carte", hub = "kiosque", mobs = "mobs de combat", fx = "effets d'éclosion", npc = "PNJ" }
 	function A.categoryOf(key)
 		local grp = key:match("^m:(%a+)%.")
 		if grp then
@@ -1007,7 +1007,9 @@ function Assets.new(Config, deps)
 				local id = v2g[key]
 				local vkey = "m:" .. group .. "." .. key .. ".v2"
 				if type(id) == "number" and id > 0 and id % 1 == 0 then
-					ventries[#ventries + 1] = { key = vkey, id = id, cap = cfg.modelsV2MaxParts or cfg.decorMaxParts or cfg.maxParts }
+					-- lot 19 : un v2 qui REMPLACE un modèle existant garde le plafond de cette clé (budgets de la carte inchangés)
+					local keyCap = cfg.modelsV2MaxPartsByKey and cfg.modelsMaxParts and cfg.modelsMaxParts[group .. "." .. key] or nil
+					ventries[#ventries + 1] = { key = vkey, id = id, cap = keyCap or cfg.modelsV2MaxParts or cfg.decorMaxParts or cfg.maxParts }
 				else
 					A.status[vkey] = { ok = false, reason = "ID invalide" }
 				end

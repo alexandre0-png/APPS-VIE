@@ -758,7 +758,7 @@ end
 -- Pièce d'un modèle Blender par son nom de base : « Pics » et « Pics__C0C0C0 » (suffixe de couleur) désignent la même pièce.
 local function findNamed(model, base)
 	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("BasePart") and (d.Name == base or d.Name:match("^(.-)__%x%x%x%x%x%x$") == base) then
+		if d:IsA("BasePart") and (d.Name == base or d.Name:match("^(.-)__%x%x%x%x%x%x$") == base or AssetsMod.baseName(d.Name) == base) then -- lot 19 : aussi `Nom__RRGGBB__cle`
 			return d
 		end
 	end
@@ -1062,7 +1062,9 @@ function Builder.dressArena(assets)
 		local mill = put("props", "mill", cx - 24, Config.rivalHeight(1), cz + 22, nil, Config.Assets.targetHeights.mill, math.pi / 6, "ArenaMill")
 		if mill then
 			local p1, p2 = findNamed(mill, "Pales"), findNamed(mill, "Pales2")
-			if p1 then
+			if p1 and mill:GetAttribute("ModelV2") == true then -- lot 19 : nouveau moulin, TOUTES les pièces « Pales » tournent ensemble autour du moyeu
+				millVis = Builder.millHub(mill, p1)
+			elseif p1 then
 				millVis = { p1 = p1, b1 = p1.CFrame, p2 = p2, b2 = p2 and p2.CFrame }
 			end
 		end
@@ -1075,12 +1077,108 @@ end
 -- Fait tourner les pales du moulin (appelé 10 fois par seconde ; tournent en sens contraires autour de leur axe avant).
 function Builder.animProps(t)
 	local m = millVis
+	if m and m.hub then -- lot 19 : rotation de toutes les pales autour de l'axe du moyeu (Builder.millHub)
+		local rot = m.hub * CFrame.Angles(0, 0, t * 0.5) * m.hubInv
+		for i, p in ipairs(m.blades) do
+			if p.Parent then
+				p.CFrame = rot * m.rest[i]
+			end
+		end
+		return
+	end
 	if m and m.p1.Parent then
 		m.p1.CFrame = m.b1 * CFrame.Angles(0, 0, t * 0.5)
 		if m.p2 then
 			m.p2.CFrame = m.b2 * CFrame.Angles(0, 0, -t * 0.35)
 		end
 	end
+end
+
+-- Lot 19 : vantail du NOUVEAU portillon (props.fence_gate v2) : la pièce `Porte` reçoit la balise « FenceGate » et sa charnière (attribut HingeCF : point
+-- x = gateHingeX unités du modèle, à l'échelle, axe vertical du modèle) ; le CLIENT l'ouvre à l'approche du joueur (Animations.client), le serveur ne bouge rien.
+function Builder.tagGate(clone)
+	if not (clone and clone:GetAttribute("ModelV2") == true) then
+		return false
+	end
+	local door = findNamed(clone, "Porte")
+	if not door then
+		return false
+	end
+	local s = 1
+	pcall(function()
+		s = clone:GetScale()
+	end)
+	local hinge = clone:GetPivot() * CFrame.new((Config.LOT19 and Config.LOT19.gateHingeX or -1.8) * s, 0, 0)
+	door:SetAttribute("HingeCF", hinge)
+	door:SetAttribute("RestCF", hinge:ToObjectSpace(door.CFrame))
+	CollectionService:AddTag(door, "FenceGate")
+	return true
+end
+
+-- Lot 19 : repère du moyeu du NOUVEAU moulin (props.mill v2). Pivot du modèle = origine Blender (pied de la tour) ; moyeu à millHubY unités du modèle
+-- au-dessus (mis à l'échelle par GetScale), dans le plan des pales (profondeur de la première pièce « Pales ») ; axe = Z local du modèle (façade -Z).
+-- Retourne { hub, hubInv, blades, rest } ou nil (pales non trouvées : le moulin reste immobile). Pur Roblox, testé avec le runtime factice.
+function Builder.millHub(mill, p1)
+	local ok, res = pcall(function()
+		local blades, rest = {}, {}
+		for _, d in ipairs(mill:GetDescendants()) do
+			if d:IsA("BasePart") and AssetsMod.baseName(d.Name) == "Pales" then
+				blades[#blades + 1] = d
+				rest[#rest + 1] = d.CFrame
+			end
+		end
+		if #blades == 0 then
+			return nil
+		end
+		local pivot = mill:GetPivot()
+		local s = 1
+		pcall(function()
+			s = mill:GetScale()
+		end)
+		local localZ = pivot:PointToObjectSpace(p1.Position).Z
+		local hub = pivot * CFrame.new(0, (Config.LOT19 and Config.LOT19.millHubY or 11) * s, localZ)
+		return { hub = hub, hubInv = hub:Inverse(), blades = blades, rest = rest }
+	end)
+	return ok and res or nil
+end
+
+-- Lot 19 : publie une copie légère (Builder.lightPetCopy) de chaque modèle chargé d'un groupe (mobs de combat, effets d'éclosion) dans
+-- ReplicatedStorage[folderName] (nom = clé) pour les clients ; plafond de Parts `maxParts`. Retourne (publiés, refusés). Ne lève jamais d'erreur.
+function Builder.exportGroup(assets, group, folderName, maxParts)
+	local n, refused = 0, 0
+	pcall(function()
+		local RS = game:GetService("ReplicatedStorage")
+		local folder = RS:FindFirstChild(folderName) or Instance.new("Folder")
+		folder.Name = folderName
+		local list = Config.Assets.models[group] or {}
+		local keys = {}
+		for k in pairs(list) do
+			keys[#keys + 1] = k
+		end
+		table.sort(keys)
+		for _, key in ipairs(keys) do
+			local clone = assets.cloneModel and assets.cloneModel(group, key)
+			if clone then
+				local ok = clone:IsA("Model") and Builder.lightPetCopy(clone, maxParts)
+				if ok then
+					local old = folder:FindFirstChild(key)
+					if old then
+						old:Destroy()
+					end
+					clone.Name = key
+					clone.Parent = folder
+					n = n + 1
+				else
+					refused = refused + 1
+					pcall(function()
+						clone:Destroy()
+					end)
+				end
+			end
+		end
+		folder.Parent = RS
+	end)
+	return n, refused
 end
 
 -- Dallage du sol (ground.path : chemins du Grand Nid vers les domaines ; ground.grass : pelouses autour de chaque base). Le coût d'une tuile est
@@ -3404,6 +3502,9 @@ function Builder.dressWorld(assets)
 				total = total + count
 				placed = placed + 1
 				AssetsMod.addCollider(key, clone, x, z, gy or 0, rot, colliders, Builder.colliderCounts, Builder.decorColliderCounts)
+				if key == "fence" then
+					pcall(Builder.tagGate, clone)
+				end
 			end
 		end
 		for _, it in ipairs(plan.items) do
@@ -3453,7 +3554,26 @@ function Builder.raven(parent)
 			clone:Destroy()
 			return nil
 		end
-		clone.PrimaryPart = clone.PrimaryPart or first
+		local fitted = AssetsMod.fitHeight(clone, (Config.LOT19 and Config.LOT19.ravenHeight) or 2.4) -- lot 19 : npc_raven normalisé à 1,2 stud
+		if not fitted then
+			clone:Destroy()
+			return nil
+		end
+		local body = nil
+		for _, d in ipairs(clone:GetDescendants()) do
+			if d:IsA("BasePart") and AssetsMod.baseName(d.Name) == "Corps" then
+				body = d
+			end
+		end
+		clone.PrimaryPart = body or clone.PrimaryPart or first
+		local root = clone.PrimaryPart
+		for _, d in ipairs(clone:GetDescendants()) do -- ailes Aile_G / Aile_D : position de repos relative au corps (battement par Builder.ravenFlap)
+			local b = d:IsA("BasePart") and AssetsMod.baseName(d.Name) or ""
+			if b == "Aile_G" or b == "Aile_D" then
+				d:SetAttribute("FlapRest", root.CFrame:ToObjectSpace(d.CFrame))
+				d:SetAttribute("FlapSide", b == "Aile_G" and -1 or 1)
+			end
+		end
 		clone.Name = "Raven"
 		return clone
 	end)
@@ -3485,6 +3605,13 @@ function Builder.ravenFlap(model, up)
 		return
 	end
 	local dy = up and 0.55 or -0.2
+	for _, w in ipairs(model:GetDescendants()) do -- lot 19 : ailes du modèle Blender (rotation autour de l'épaule, pose de repos FlapRest)
+		local restCf = w:IsA("BasePart") and w:GetAttribute("FlapRest")
+		if restCf ~= nil and restCf ~= false and type(restCf) ~= "number" and type(restCf) ~= "string" then
+			local sd = w:GetAttribute("FlapSide") or 1
+			w.CFrame = body.CFrame * restCf * CFrame.Angles(0, 0, sd * (up and 0.45 or -0.25))
+		end
+	end
 	for name, dx in pairs({ WingL = -2, WingR = 2 }) do
 		local w = model:FindFirstChild(name)
 		if w then

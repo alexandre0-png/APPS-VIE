@@ -72,13 +72,15 @@ DecorData.families = F
 
 ---------------------------------------------------------------- Lot 15 : ancres (superpositions d'éléments procéduraux, repli = l'élément procédural reste)
 -- Dôme du hall : 60 x 60 x 24,4 ramené à la largeur du hall (2 r + 2) et posé sur les 8 piliers (haut 15). Masque les gradins procéduraux HallDome / HallDomeTop.
-F.hub_dome = { id = 106786001814640, lot = 15, cap = 250, zone = "hall", y0 = 15, spanPad = 2, share = 0.25, hide = { "HallDome", "HallDomeTop" }, dims = { 60, 24.4, 60 } }
+-- Lot 19 : nouveau dôme au bon gabarit (36 x 36 x 14,9, pivot = origine) ; l'ancien (60 x 60 x 24,4) reste le repli (prevId). Même règle de pose (largeur du hall + 2).
+F.hub_dome = { id = 97705602902379, prevId = 106786001814640, lot = 15, cap = 250, zone = "hall", y0 = 15, spanPad = 2, share = 0.25, hide = { "HallDome", "HallDomeTop" }, dims = { 60, 24.4, 60 } }
 -- Grand Œuf : 13,6 x 15,7 ; hauteur du Grand Œuf de la carte (Map2.bigEgg.h), posé sur la marche du monument (y 2,1) ; masque la Part GrandNid (lumière et étincelles restent).
 F.grand_oeuf = { id = 140225439366673, lot = 15, cap = 150, zone = "bigEgg", y0 = 2.1, share = 0.15, hide = { "GrandNid" }, dims = { 13.6, 15.7, 13.6 } }
 -- Colisée : 70,8 x 21 ramené au diamètre de l'arène (2 r), devant tourné vers l'entrée ; masque ArenaWall et ArenaSteps (les murs procéduraux gardent la collision).
 -- VAGUE 1 : y0 = 0,3 : le disque de sable procédural ArenaSand (opaque, dessus à 0,27, rayon 28) recouvrait les 0,27 premiers studs du modèle
 -- (sol, inscription, pied de drapeau au ras du sol) : « inscription Arène sous le sol ». Le bas du modèle est maintenant au-dessus du sable.
-F.arena_colosseum = { id = 105443469311651, lot = 15, cap = 300, zone = "arena", y0 = 0.3, share = 0.30, hide = { "ArenaWall", "ArenaSteps" }, dims = { 70.8, 21, 70.8 } }
+-- Lot 19 : nouveau colisée, ouverture (arc triomphal) sur -Z : le code tourne déjà -Z vers l'entrée de l'arène ; ancien modèle en repli (prevId).
+F.arena_colosseum = { id = 88938422442726, prevId = 105443469311651, lot = 15, cap = 300, zone = "arena", y0 = 0.3, share = 0.30, hide = { "ArenaWall", "ArenaSteps" }, dims = { 70.8, 21, 70.8 } }
 -- Tapis roulant : tuiles de 12 x 4,1 x 1,5 (long axe X) posées en `lanes` rangées sur la longueur du tapis, + conveyor_end à l'extrémité (côté bac). Hauteur du dessus
 -- <= topY (sous le centre des œufs : Main.BELT_Y = 3, œuf de 3 de haut -> dessous à 1,5). TOUT OU RIEN : si le coût total dépasse la part, le tapis procédural reste.
 -- Masque CentralBelt, BeltRail, BeltMark. Les dimensions de conveyor_end ne sont pas données par la spec : mêmes que la tuile (à vérifier dans Studio).
@@ -99,7 +101,8 @@ F.well_small = { id = 140033477297106, lot = 16, cap = 60, zone = "plazaRim", ri
 -- lot 8B (intégration) : 3 buissons (et non 4) : avec le kiosque réel (14, 22, r 12) et le tapis Blender, la couronne n'offre que 3 places libres.
 F.bush_round = { id = 75626376381000, lot = 16, cap = 12, tex = true, zone = "plazaRim", ring = { 28, 57 }, count = 3, height = 2.4, r = 1.8, gap = 3, share = 0.04, fb = { name = "bush" }, fbMax = 4 }
 -- Panneaux (livrés sans lettrage) : au premier point de chaque chemin hors de la place ; le libellé vient de `signLabels` (BillboardGui ajouté par le code).
-F.sign_base = { id = 94092682688830, lot = 16, cap = 30, tex = true, zone = "pathSign", signAfter = 66, count = 8, height = 4.5, r = 1.5, gap = 3, share = 0.04, fb = { name = "sign" }, fbMax = 8 }
+-- Lot 19 : nouveau panneau avec face plane `Planche` : libellé en SurfaceGui collé au bois (plaqueV2) ; ancien modèle sans lettrage en repli (BillboardGui).
+F.sign_base = { id = 132753655795882, prevId = 94092682688830, plaqueV2 = "Planche", lot = 16, cap = 30, tex = true, zone = "pathSign", signAfter = 66, count = 8, height = 4.5, r = 1.5, gap = 3, share = 0.04, fb = { name = "sign" }, fbMax = 8 }
 -- Îlot de sakura au centre de chaque lac, à l'opposé du ponton ; nénuphars sur l'eau, roseaux sur la rive de sable.
 F.island_sakura = { id = 77134124755209, lot = 17, cap = 220, zone = "lakeIsle", length = 16, r = 9, gap = 1, count = 2, y0 = 0.3, share = 0.12, fb = { name = "isle" }, fbMax = 2 }
 F.lily_pad = { id = 108143670859973, lot = 16, cap = 12, zone = "lakeWater", length = 1.6, r = 1.2, gap = 1.5, count = 14, y0 = 0.94, share = 0.04, fb = { name = "lily" }, fbMax = 14 }

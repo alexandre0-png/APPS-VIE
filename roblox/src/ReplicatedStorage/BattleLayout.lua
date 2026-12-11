@@ -593,9 +593,9 @@ end
 -- seulement de la charge), ni autre état : AUCUN n'est inventé ici. Chaque pastille porte une icône et un chiffre, jamais la couleur seule ; la durée est lue au toucher.
 BattleLayout.STATUS_ORDER = { "stun", "guard", "focus" }
 BattleLayout.STATUS_UI = {
-	stun = { icon = "💫", label = "Étourdi", bg = { 255, 226, 140 }, fg = { 30, 24, 0 } },
-	guard = { icon = "🛡", label = "Garde", bg = { 120, 190, 255 }, fg = { 8, 20, 38 } },
-	focus = { icon = "⚡", label = "Concentration", bg = { 255, 170, 70 }, fg = { 38, 20, 0 } },
+	stun = { iconKey = "ui_statut_etourdi", icon = "💫", label = "Étourdi", bg = { 255, 226, 140 }, fg = { 30, 24, 0 } },
+	guard = { iconKey = "ui_statut_garde", icon = "🛡", label = "Garde", bg = { 120, 190, 255 }, fg = { 8, 20, 38 } },
+	focus = { iconKey = "ui_statut_concentration", icon = "⚡", label = "Concentration", bg = { 255, 170, 70 }, fg = { 38, 20, 0 } },
 }
 BattleLayout.PILL_W, BattleLayout.PILL_H = 46, 44 -- chaque pastille est aussi sa zone tactile (44 px de haut)
 BattleLayout.STATUS_MORE = { bg = { 230, 230, 238 }, fg = { 20, 20, 30 } } -- pastille « +n » (états regroupés faute de place)
@@ -612,7 +612,8 @@ function BattleLayout.statusPills(u)
 	local U = BattleLayout.STATUS_UI
 	local function add(key, turns)
 		local d = U[key]
-		out[#out + 1] = { key = key, icon = d.icon, label = d.label, turns = turns, text = d.icon .. (turns and (" " .. turns) or ""), bg = d.bg, fg = d.fg }
+		out[#out + 1] = { key = key, icon = d.icon, label = d.label, turns = turns, text = d.icon .. (turns and (" " .. turns) or ""), bg = d.bg, fg = d.fg,
+			iconKey = d.iconKey, num = turns and tostring(turns) or "" } -- lot 19 : icône PNG (BattleScene : image + chiffre seul ; emoji si l'image manque)
 	end
 	if isNum(u.stun) and u.stun > 0 then
 		add("stun", clamp(math.floor(u.stun), 1, 99))
@@ -1045,6 +1046,55 @@ function BattleLayout.decorSpots(n)
 		spots[i] = { x = math.floor(math.cos(ang) * R * 100 + 0.5) / 100, z = math.floor(math.sin(ang) * R * 100 + 0.5) / 100 - 4, h = 7 + (i % 3) * 1.5 }
 	end
 	return spots
+end
+
+---------------------------------------------------------------- lot 19 : animations d'attaque par famille, figure du mob de la Tour, icônes d'état
+
+-- Élan et recul propres à la famille d'animation (PetAnimMap) : reach = avancée de l'élan (studs), hop = hauteur du saut d'élan, recoil = amplitude du recul
+-- reçu, shake = nombre d'oscillations du recul. Famille inconnue -> valeurs d'origine (3,2 / 0,6 / 0,4).
+BattleLayout.FAMILY_MOTION = {
+	quad = { reach = 3.2, hop = 0.6, recoil = 0.4, shake = 28 },
+	bird = { reach = 2.4, hop = 1.5, recoil = 0.5, shake = 32 },
+	serpent = { reach = 2.8, hop = 0.2, recoil = 0.3, shake = 24 },
+	squid = { reach = 1.6, hop = 0.5, recoil = 0.35, shake = 20 },
+	bug = { reach = 2.8, hop = 0.9, recoil = 0.5, shake = 36 },
+	shell = { reach = 1.4, hop = 0.1, recoil = 0.2, shake = 18 },
+	swim = { reach = 2.2, hop = 0.8, recoil = 0.4, shake = 26 },
+	frog = { reach = 3.6, hop = 1.6, recoil = 0.45, shake = 28 },
+	biped = { reach = 2.6, hop = 0.3, recoil = 0.3, shake = 22 },
+	arachn = { reach = 2.6, hop = 0.4, recoil = 0.4, shake = 30 },
+}
+BattleLayout.DEFAULT_MOTION = { reach = 3.2, hop = 0.6, recoil = 0.4, shake = 28 }
+function BattleLayout.familyMotion(family)
+	return BattleLayout.FAMILY_MOTION[family] or BattleLayout.DEFAULT_MOTION
+end
+
+-- Mob de la Tour (Config.LOT19) montré derrière le socle adverse : seulement en mode « tower » (étage > 0) ; étage de boss (multiple de 5) -> gargouille ;
+-- sinon une créature par tranche de 5 étages (towerBands). nil ailleurs (duel, classé, PNJ) ou si le lot 19 est coupé.
+function BattleLayout.mobFor(Config, payload)
+	local L19 = type(Config) == "table" and Config.LOT19 or nil
+	if not (L19 and L19.enabled and type(L19.towerBands) == "table") or BattleLayout.mode(payload) ~= "tower" then
+		return nil
+	end
+	local floor = type(payload) == "table" and payload.floor or nil
+	if not isNum(floor) or floor < 1 then
+		return nil
+	end
+	floor = math.floor(floor)
+	if floor % 5 == 0 then
+		return "gargouille_boss"
+	end
+	local band = clamp(math.floor((floor - 1) / 5) + 1, 1, #L19.towerBands)
+	return L19.towerBands[band]
+end
+
+-- Place de la figure : derrière le socle adverse (plus loin de la caméra) et un peu vers le centre, regard vers le socle du joueur. Retourne { x, z, lookX, lookZ }.
+function BattleLayout.mobSpot(sc)
+	if type(sc) ~= "table" or type(sc.foe) ~= "table" or type(sc.me) ~= "table" then
+		return nil
+	end
+	local p = isNum(sc.pedestal) and sc.pedestal or 3.2
+	return { x = sc.foe.x - p * 0.9, z = sc.foe.z - p * 2.6, lookX = sc.me.x, lookZ = sc.me.z }
 end
 
 return BattleLayout

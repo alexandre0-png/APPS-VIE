@@ -1757,6 +1757,7 @@ Config.PET_STATES = { abilityMinTier = 4, abilityInterval = 9 }
 -- automatiquement pour la session (voir Easing.guard). Aucune n'est nécessaire au gameplay.
 Config.Animations = {
 	enabled = true, -- interrupteur général
+	gates = true, -- lot 19 : portillons Blender qui s'ouvrent à l'approche (Animations.client, balise FenceGate)
 	eggShake = true, -- l'œuf tremble puis blanchit juste avant d'éclore
 	eggBounce = true, -- les œufs (nids, bases, portés) rebondissent légèrement
 	hatchSquash = true, -- squash & stretch de l'œuf avant l'éclosion et du pet à son apparition
@@ -3265,6 +3266,71 @@ for key, id in pairs({ vendor_eggs = 138633300069014, vendor_luck = 137414127061
 	vendor_combat = 105059296701916, vendor_pass = 72959276245033, vendor_packs = 80912619819088, vendor_cosmetics = 82243751363820 }) do
 	Config.Assets.models.hub[key] = id
 	Config.Assets.modelsMaxParts["hub." .. key] = 80
+end
+
+-- LOT 19 (livraison Blender « combat FX, mobs, gardiens, décor 8B » : roblox/blender/uploaded_ids_combatfx_decor8b.json, 62 FBX + 47 icônes, tous Approved).
+-- Chaîne de repli de chaque modèle : NOUVEAU modèle (modelsV2, chargé d'abord) -> ancien modèle déjà branché -> repli procédural. Plafond de Parts d'un v2 :
+-- modelsMaxParts de la même clé (budgets de la carte INCHANGÉS : pire cas mobile 7000 non dépassé), sinon modelsV2MaxParts. Rien n'est vu dans Studio.
+Config.LOT19 = {
+	enabled = true,
+	ids = {
+		guards = { dog = 133426349940029, wolf = 83988310559697, bear = 82351889702595 }, -- guards_dog_gus, guards_wolf_mara, guards_bear_zed
+		raven = 97211187344260, -- npc_raven (Corbeau chipeur)
+		props = { mill = 122431092334783, bridge_rail = 138018517172583, fence_corner = 139817723214075, fence_gate = 136400671167586, hut_small = 77294431113778, hut_big = 140572412409672 },
+		deco = { flower_a = 118898622856521, flower_b = 78513468344090, flower_c = 84261823942925, tuft = 97005230309061, stone_flat = 116580228761194, stone_round = 91249760081824,
+			lantern = 138463313758467, sign_stars = 107809422502153 }, -- lantern = lantern_ground
+		terrain = { cliff_a = 76239424478530, cliff_b = 106605021053164, cliff_corner = 91485574725719, stairs = 76274604979951, waterfall = 73110450635064, islet = 81512376357794 },
+		decor = { hub_dome = 97705602902379, arena_colosseum = 88938422442726, sign_base = 132753655795882 }, -- familles de DecorData (ancien id gardé en repli : prevId)
+	},
+	-- Mobs de combat (8 FBX, devant -Z, pivot au sol, pièces Nom__RRGGBB) : publiés aux clients (ReplicatedStorage.MobModels) ; figure du « dresseur » de l'étage
+	-- de la Tour derrière le socle adverse (BattleScene) ; sans modèle (absent, trop lourd, hors budget d'instances) : rien n'est ajouté (repli = scène actuelle).
+	mobs = { golem_mousse = 129324346067927, lutin_braises = 76604601779607, meduse_brumeuse = 97677072804310, chevalier_armoire = 123373996992717,
+		corneille_tempete = 84840864469060, champignon_sonneur = 111920782291975, ver_cristal = 99806884754116, gargouille_boss = 92976121199351 },
+	mobNames = { golem_mousse = "Golem moussu", lutin_braises = "Lutin des braises", meduse_brumeuse = "Méduse brumeuse", chevalier_armoire = "Chevalier-armoire",
+		corneille_tempete = "Corneille de tempête", champignon_sonneur = "Champignon sonneur", ver_cristal = "Ver de cristal", gargouille_boss = "Gargouille" },
+	-- Tour : un mob par tranche de 5 étages (Config.TOWER.tiers : 9 tranches) ; les étages de boss (multiples de 5) montrent la gargouille couronnée.
+	towerBands = { "golem_mousse", "champignon_sonneur", "lutin_braises", "meduse_brumeuse", "corneille_tempete", "ver_cristal", "chevalier_armoire", "ver_cristal", "chevalier_armoire" },
+	mobMaxParts = 44, -- au-delà : non publié (BattleLayout.MODEL_MAX_INSTANCES = 48 avec le Model et les maillages)
+	mobHeight = { default = 4.2, gargouille_boss = 5.4 }, -- hauteur de la figure dans la scène de combat (studs ; socle de 3 de rayon)
+	-- Effets d'éclosion (publiés dans ReplicatedStorage.FxModels) : éclat de coquille par rareté, poussière, auras des pets Doré / Néon (Hatch3D).
+	fx = { fx_eclat_1_commun = 100597635968839, fx_eclat_2_rare = 109012754796206, fx_eclat_3_epique = 115420338629188, fx_eclat_4_legendaire = 71929379660800,
+		fx_eclat_5_mythique = 107134651601275, fx_eclat_6_secret = 84636639604499, fx_poussiere_eclosion = 123486371538383, fx_aura_neon = 105391569233134, fx_aura_doree = 92414414372786 },
+	fxMaxParts = 24,
+	ravenHeight = 2.4, -- hauteur du corbeau Blender (studs ; le repli procédural mesure ~2)
+	guardHeights = { dog = 2.5, wolf = 3, bear = 5 }, -- gardiens longs : mise à l'échelle sur la HAUTEUR (comme avant), devant -Z
+	millHubY = 11, -- moyeu des pales du nouveau moulin (unités du modèle avant mise à l'échelle) : axe de rotation horizontal, perpendiculaire à la façade (-Z)
+	gateHingeX = -1.8, -- charnière du vantail `Porte` du nouveau portillon (unités du modèle) : le client l'ouvre quand le joueur approche
+}
+do
+	local L19, A = Config.LOT19, Config.Assets
+	if L19.enabled then
+		A.modelsV2.guards.dog, A.modelsV2.guards.wolf, A.modelsV2.guards.bear = L19.ids.guards.dog, L19.ids.guards.wolf, L19.ids.guards.bear
+		for g, list in pairs({ props = L19.ids.props, deco = L19.ids.deco, terrain = L19.ids.terrain }) do
+			A.modelsV2[g] = A.modelsV2[g] or {}
+			for k, id in pairs(list) do
+				A.modelsV2[g][k] = id
+			end
+		end
+		A.models.npc.raven = L19.ids.raven
+		A.modelsMaxParts["npc.raven"] = 30
+		A.models.mobs = L19.mobs
+		A.models.fx = L19.fx
+		for k in pairs(L19.mobs) do
+			A.modelsMaxParts["mobs." .. k] = L19.mobMaxParts
+		end
+		for k in pairs(L19.fx) do
+			A.modelsMaxParts["fx." .. k] = L19.fxMaxParts
+		end
+	end
+	A.modelsV2MaxPartsByKey = true -- un v2 est plafonné par modelsMaxParts["groupe.clé"] s'il existe (Assets.loadGroup)
+end
+-- Icônes PNG du lot 19 (DÉCALS, même chargement que Config.ICONS) : tailles, mutations, états de combat (IconKeys.size / mutation / status).
+for key, id in pairs({ ui_taille_minuscule = 103818365740963, ui_taille_mini = 107186534612430, ui_taille_normal = 130964523897142, ui_taille_grand = 126157591435191,
+	ui_taille_geant = 87261896507985, ui_taille_colossal = 116881390671540, ui_mutation_dore = 90752567395989, ui_mutation_neon = 84271549750416,
+	ui_mutation_arc_en_ciel = 133172696217851, ui_mutation_alien = 81347594754764, ui_statut_etourdi = 107399524414986, ui_statut_garde = 84453267732735,
+	ui_statut_concentration = 92380638173281, ui_statut_ko = 114314375603812, ui_statut_gel = 110458964388176, ui_statut_soin = 98831237522127,
+	ui_statut_brulure = 93210570111544, ui_statut_poison = 136423707194571 }) do
+	Config.ICONS[key] = id
 end
 
 return Config

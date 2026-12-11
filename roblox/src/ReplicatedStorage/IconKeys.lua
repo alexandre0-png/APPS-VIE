@@ -47,6 +47,45 @@ function IconKeys.urlOf(folder, icons, key)
 	return nil
 end
 
+-- Lot 19 : icônes PNG des tailles, mutations et états de combat (Config.ICONS ui_taille_*, ui_mutation_*, ui_statut_*). Clés par NOM (stable), pas par indice.
+IconKeys.SIZE = { Minuscule = "ui_taille_minuscule", Mini = "ui_taille_mini", Normal = "ui_taille_normal", Grand = "ui_taille_grand", ["Géant"] = "ui_taille_geant", Colossal = "ui_taille_colossal" }
+IconKeys.MUTATION = { ["Doré"] = "ui_mutation_dore", ["Néon"] = "ui_mutation_neon", ["Arc-en-ciel"] = "ui_mutation_arc_en_ciel", Alien = "ui_mutation_alien" } -- Céleste : pas d'icône (texte seul)
+-- États du moteur de combat (BattleLayout.STATUS_ORDER) et repères d'affichage (K.O., soin, gel du spécial) ; brûlure / poison livrés mais AUCUN état du moteur ne les produit.
+IconKeys.STATUS = { stun = "ui_statut_etourdi", guard = "ui_statut_garde", focus = "ui_statut_concentration", ko = "ui_statut_ko", heal = "ui_statut_soin", freeze = "ui_statut_gel", burn = "ui_statut_brulure", poison = "ui_statut_poison" }
+
+-- Clé de l'icône de la taille d'indice `s` (Config.SIZES) ; nil si inconnue.
+function IconKeys.size(Config, s)
+	local z = type(Config) == "table" and type(Config.SIZES) == "table" and Config.SIZES[s] or nil
+	return z and IconKeys.SIZE[z.name] or nil
+end
+
+-- Clé de l'icône de la mutation d'indice `m` (Config.MUTS) ; nil pour « aucune » (m = 1), Céleste ou un indice inconnu.
+function IconKeys.mutation(Config, m)
+	local z = type(Config) == "table" and type(Config.MUTS) == "table" and Config.MUTS[m] or nil
+	return z and IconKeys.MUTATION[z.name] or nil
+end
+
+-- Clé de l'icône d'un état de combat (« stun », « guard », « focus », « ko »...) ; nil si inconnu.
+function IconKeys.status(key)
+	return type(key) == "string" and IconKeys.STATUS[key] or nil
+end
+
+-- Badges d'un pet (taille non normale puis mutation) : liste de clés d'icônes connues de `icons` (Config.ICONS), 0 à 2 éléments.
+function IconKeys.badges(Config, s, m)
+	local out = {}
+	if s ~= 2 then
+		local k = IconKeys.known(Config and Config.ICONS, IconKeys.size(Config, s))
+		if k then
+			out[#out + 1] = k
+		end
+	end
+	local km = IconKeys.known(Config and Config.ICONS, IconKeys.mutation(Config, m))
+	if km then
+		out[#out + 1] = km
+	end
+	return out
+end
+
 -- La clé n'est retenue que si elle appartient à la famille d'icônes (Config.ICONS) : sinon nil, et l'appelant garde son emoji.
 function IconKeys.known(icons, key)
 	if type(key) == "string" and type(icons) == "table" and icons[key] ~= nil then

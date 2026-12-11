@@ -161,6 +161,10 @@ task.spawn(function()
 	end)
 	assets.loadGroup("hatch") -- éclosion 3D : œufs coupés publiés pour les clients (ReplicatedStorage.HatchModels)
 	print("[Assets] éclosion 3D : " .. Builder.exportHatch(assets) .. " œuf(s) coupé(s) publiés")
+	if Config.LOT19 and Config.LOT19.enabled then -- lot 19 : éclats, poussière et auras d'éclosion publiés pour les clients (ReplicatedStorage.FxModels ; sans modèle : effets 2D actuels)
+		assets.loadGroup("fx")
+		print("[Assets] effets d'éclosion 3D : " .. Builder.exportGroup(assets, "fx", "FxModels", Config.LOT19.fxMaxParts) .. " publiés")
+	end
 	local propParts, propCount = Builder.dressWorld(assets)
 	print("[Assets] accessoires Blender : " .. propCount .. " posés (" .. propParts .. " Parts)")
 	assets.loadGroup("guards")
@@ -209,6 +213,10 @@ task.spawn(function()
 	end)
 	assets.loadGroup("npc") -- lot 15 : PNJ (publiés aux clients, repli procédural côté client) ; décors d'événement ; calendrier mural près du kiosque
 	assets.loadGroup("event")
+	if Config.LOT19 and Config.LOT19.enabled then -- lot 19 : mobs de combat publiés pour la scène de combat (ReplicatedStorage.MobModels ; sans modèle : aucune figure)
+		assets.loadGroup("mobs")
+		print("[Assets] mobs de combat : " .. Builder.exportGroup(assets, "mobs", "MobModels", Config.LOT19.mobMaxParts) .. " publiés")
+	end
 	L15.assets = assets
 	if L15.publishNpc then -- (fonctions du bloc « Lot 15 », définies au chargement du script)
 		print("[Assets] PNJ publiés aux clients : " .. L15.publishNpc(assets) .. "/5 ; calendrier mural : " .. (L15.placeCalendar(assets) and "modèle Blender" or "absent (le kiosque garde son prompt)"))
@@ -5536,7 +5544,7 @@ do
 			local folder = ReplicatedStorage:FindFirstChild("NpcTemplates") or Instance.new("Folder")
 			folder.Name = "NpcTemplates"
 			for key in pairs(Config.Assets.models.npc) do
-				local clone = assets.cloneModel("npc", key)
+				local clone = key ~= "raven" and assets.cloneModel("npc", key) or nil -- lot 19 : le corbeau (serveur seul) n'est pas un PNJ publié
 				if clone then
 					local old = folder:FindFirstChild(key)
 					if old then

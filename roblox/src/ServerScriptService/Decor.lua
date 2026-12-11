@@ -1038,6 +1038,32 @@ function Decor.load(assets, data, config, planned)
 	if #entries > 0 then
 		pcall(assets.loadMany, entries)
 	end
+	-- lot 19 : nouveau modèle refusé ou en échec -> ancien modèle de la famille (prevId), puis repli procédural comme avant
+	local retry = {}
+	for famName in pairs(seen) do
+		local f = data.families[famName]
+		local k = key(data, famName)
+		local st = assets.status and assets.status[k]
+		if f and validId(f.prevId) and not (st and st.ok) and (not st or st.id == f.id or st.reason == "ID invalide") then
+			assets.status[k] = nil
+			retry[#retry + 1] = { key = k, id = f.prevId, cap = f.cap }
+		elseif st and st.ok and f and validId(f.prevId) then
+			st.v2 = st.id == f.id
+		end
+	end
+	if #retry > 0 then
+		table.sort(retry, function(a, b)
+			return a.key < b.key
+		end)
+		pcall(assets.loadMany, retry)
+		for _, e in ipairs(retry) do
+			local st = assets.status and assets.status[e.key]
+			if st then
+				st.v2 = false
+				st.prev = true
+			end
+		end
+	end
 	for famName in pairs(seen) do
 		local st = assets.status and assets.status[key(data, famName)]
 		if st and st.ok then
@@ -1158,7 +1184,11 @@ function Decor.build(parent, G, config, deps)
 			if deps.collide then -- VAGUE 1 : collider invisible (tronc, rocher, puits, étal) ; compteurs propres à cette construction
 				pcall(deps.collide, famName, clone, x, z, y, rot, folder, handle.colliders)
 			end
-			if label and env.label then
+			local fam = data.families[famName]
+			local st = assets.status and assets.status[key(data, famName)]
+			if label and fam and fam.plaqueV2 and st and st.v2 == true and env.plaque then -- lot 19 : libellé collé sur la planche plane du nouveau panneau
+				env.plaque(clone, fam.plaqueV2, label)
+			elseif label and env.label then
 				env.label(clone, label)
 			end
 			return num(count, 0), clone

@@ -617,3 +617,29 @@ RunService.RenderStepped:Connect(function()
 		egg.CFrame = CFrame.new((egg:GetAttribute("CX") or 0) + math.cos(a) * r, (egg:GetAttribute("Y") or 4) + math.sin(t * 1.6 + a) * 0.25, (egg:GetAttribute("CZ") or 0) + math.sin(a) * r) * CFrame.Angles(0, t * 0.8, 0)
 	end
 end)
+
+-- Lot 19 : portillons Blender (balise « FenceGate », posée par Builder.tagGate) : le vantail s'ouvre à 80° autour de sa charnière quand le joueur approche
+-- (moins de 9 studs) et se referme quand il s'éloigne. Purement visuel et local ; 5 vérifications par seconde, au plus quelques portillons sur la carte.
+task.spawn(function()
+	local open = setmetatable({}, { __mode = "k" })
+	while true do
+		task.wait(0.2)
+		run("gates", function()
+			local char = player.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			for _, door in ipairs(CollectionService:GetTagged("FenceGate")) do
+				local hinge, rest = door:GetAttribute("HingeCF"), door:GetAttribute("RestCF")
+				if hinge and rest then
+					local near = hrp ~= nil and (hrp.Position - hinge.Position).Magnitude < 9
+					local cur = open[door] or 0
+					local goal = near and 1 or 0
+					if cur ~= goal then
+						cur = goal > cur and math.min(1, cur + 0.5) or math.max(0, cur - 0.34)
+						open[door] = cur
+						door.CFrame = hinge * CFrame.Angles(0, -math.rad(80) * Easing.outQuad(cur), 0) * rest
+					end
+				end
+			end
+		end)
+	end
+end)
