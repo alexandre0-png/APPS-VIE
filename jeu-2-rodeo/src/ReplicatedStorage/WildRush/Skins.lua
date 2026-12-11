@@ -12,6 +12,39 @@ Skins.List = {
 	{ Id = "gold", Name = "Skin doré", Kind = "tier", Species = "*", Color = { 255, 205, 60 } },
 	{ Id = "neon", Name = "Skin néon", Kind = "tier", Species = "*", Color = { 60, 255, 190 } },
 	{ Id = "crystal", Name = "Skin cristallin", Kind = "tier", Species = "*", Color = { 150, 225, 255 } },
+	-- Teintes offertes par un Game Pass (calculees depuis la possession du passe, jamais stockees) : confort cosmetique.
+	{
+		Id = "pass_mountslot",
+		Name = "Teinte Écurie (pass)",
+		Kind = "tier",
+		Species = "*",
+		Color = { 205, 140, 80 },
+		PassKey = "MountSlot",
+	},
+	{
+		Id = "pass_dailybonus",
+		Name = "Teinte Aube (pass)",
+		Kind = "tier",
+		Species = "*",
+		Color = { 255, 170, 90 },
+		PassKey = "DailyBonus",
+	},
+	{
+		Id = "pass_custompack",
+		Name = "Teinte Aurore (pass)",
+		Kind = "tier",
+		Species = "*",
+		Color = { 235, 120, 220 },
+		PassKey = "CustomPack",
+	},
+	{
+		Id = "pass_season",
+		Name = "Teinte Saison (pass)",
+		Kind = "tier",
+		Species = "*",
+		Color = { 255, 90, 90 },
+		PassKey = "SeasonPremium",
+	},
 	{ Id = "mythic_animal", Name = "Teinte mythique", Kind = "tier", Species = "*", Color = { 255, 70, 200 } },
 	{
 		Id = "boss_classique",
@@ -46,6 +79,24 @@ Skins.List = {
 		Color = { 255, 150, 30 },
 	},
 }
+
+-- Droits effectifs = droits achetes + teintes des Game Passes possedes (passKeys : liste de cles ShopCatalog).
+function Skins.withPasses(owned, passKeys)
+	local out = {}
+	for _, id in ipairs(owned or {}) do
+		table.insert(out, id)
+	end
+	local have = {}
+	for _, key in ipairs(passKeys or {}) do
+		have[key] = true
+	end
+	for _, s in ipairs(Skins.List) do
+		if s.PassKey and have[s.PassKey] and not Skins.owns(out, s.Id) then
+			table.insert(out, s.Id)
+		end
+	end
+	return out
+end
 
 -- Contenu du pack de 3 skins.
 Skins.PACK3 = { "gold", "neon", "crystal" }

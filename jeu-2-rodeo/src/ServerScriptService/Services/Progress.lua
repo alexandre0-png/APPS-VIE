@@ -173,8 +173,11 @@ function Progress.view(player)
 		},
 		Variants = data.Variants,
 		StartMount = data.StartMount,
-		Skins = Skins.clean(data.Skins),
-		EquippedSkins = Skins.cleanEquipped(data.EquippedSkins, data.Skins),
+		Skins = Skins.withPasses(Skins.clean(data.Skins), ownedPassesOf[player]),
+		EquippedSkins = Skins.cleanEquipped(
+			data.EquippedSkins,
+			Skins.withPasses(Skins.clean(data.Skins), ownedPassesOf[player])
+		),
 		BossUnlocked = Progress.bossUnlocked(data),
 		BossId = nextBossId,
 		BossName = nextBossId and LionBoss.BOSSES[nextBossId].Name or nil,
@@ -418,8 +421,9 @@ function Progress.equipSkin(player, species, skinId)
 		return false, "profil absent"
 	end
 	data.Skins = Skins.clean(data.Skins)
-	data.EquippedSkins = Skins.cleanEquipped(data.EquippedSkins, data.Skins)
-	local ok, reason = Skins.equip(data.EquippedSkins, data.Skins, species, skinId)
+	local effective = Skins.withPasses(data.Skins, ownedPassesOf[player])
+	data.EquippedSkins = Skins.cleanEquipped(data.EquippedSkins, effective)
+	local ok, reason = Skins.equip(data.EquippedSkins, effective, species, skinId)
 	if ok then
 		DataService.markDirty(player)
 		Progress.push(player)
@@ -651,6 +655,12 @@ end
 -- Game Passes possedes (verifies par le serveur) : cles ShopCatalog, envoyees au client dans la vue.
 function Progress.setOwnedPasses(player, keys)
 	ownedPassesOf[player] = keys or {}
+end
+
+-- Droits de skins effectifs du joueur (achetes + teintes de ses Game Passes).
+function Progress.effectiveSkins(player)
+	local data = DataService.data(player)
+	return Skins.withPasses(data and Skins.clean(data.Skins) or {}, ownedPassesOf[player])
 end
 
 function Progress.clearOwnedPasses(player)

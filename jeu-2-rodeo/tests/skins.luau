@@ -332,6 +332,63 @@ check(
 	end)()
 )
 
+-- Teintes offertes par les 4 Game Passes (effet reel et modeste, cosmetique)
+for key, id in pairs({
+	MountSlot = "pass_mountslot",
+	DailyBonus = "pass_dailybonus",
+	CustomPack = "pass_custompack",
+	SeasonPremium = "pass_season",
+}) do
+	check(
+		key .. " : possession du passe = teinte equipable",
+		(function()
+			local eff = Skins.withPasses({}, { key })
+			local eq = {}
+			return Skins.owns(eff, id) and Skins.equip(eq, eff, "Zebra", id) and eq.Zebra == id
+		end)()
+	)
+	check(key .. " : sans le passe, pas de teinte", not Skins.owns(Skins.withPasses({}, {}), id))
+end
+check(
+	"passes : droits achetes conserves, sans doublon, teintes non stockees",
+	(function()
+		local owned = { "gold" }
+		local eff = Skins.withPasses(owned, { "MountSlot", "MountSlot" })
+		return #owned == 1 and #eff == 2 and Skins.owns(eff, "gold") and Skins.owns(eff, "pass_mountslot")
+	end)()
+)
+check(
+	"teinte de passe perdue : equipement purge a la lecture",
+	(function()
+		local eq = Skins.cleanEquipped({ Zebra = "pass_season" }, Skins.withPasses({}, {}))
+		return eq.Zebra == nil
+	end)()
+)
+check(
+	"un achat ne peut pas accorder une teinte de passe (catalogue)",
+	(function()
+		for _, p in ipairs(ShopCatalog.Products) do
+			for _, id in ipairs(p.Grant and p.Grant.Skins or {}) do
+				if Skins.find(id).PassKey then
+					return false
+				end
+			end
+		end
+		return true
+	end)()
+)
+check(
+	"4 passes : perks annoncent seulement le cosmetique",
+	(function()
+		for _, key in ipairs({ "MountSlot", "DailyBonus", "CustomPack", "SeasonPremium" }) do
+			if string.find(table.concat(ShopCatalog.byKey(key).Perks, " "), "teinte") == nil then
+				return false
+			end
+		end
+		return true
+	end)()
+)
+
 print(string.format("skins : %d verifications, %d echec(s)", passed + failed, failed))
 if failed > 0 then
 	process.exit(1)

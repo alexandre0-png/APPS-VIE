@@ -44,7 +44,7 @@ ShopCatalog.Products = {
 		Sale = false, -- sans effet livre : retire de la vente tant que l'avantage n'existe pas
 		Name = "Emplacement de monture supplémentaire",
 		PriceHint = 149,
-		Perks = { "1 emplacement de monture de plus" },
+		Perks = { "teinte exclusive « Écurie » pour toutes les montures", "cosmétique, aucun avantage en course" },
 		Id = 2111012680,
 	},
 	{
@@ -53,7 +53,7 @@ ShopCatalog.Products = {
 		Sale = false, -- sans effet livre : retire de la vente tant que l'avantage n'existe pas
 		Name = "Pack de personnalisation",
 		PriceHint = 149,
-		Perks = { "accessoires et cosmétiques" },
+		Perks = { "teinte exclusive « Aurore » pour toutes les montures", "cosmétique, aucun avantage en course" },
 		Id = 2109445720,
 	},
 	{
@@ -62,7 +62,7 @@ ShopCatalog.Products = {
 		Sale = false, -- sans effet livre : retire de la vente tant que l\'avantage n\'existe pas
 		Name = "Bonus de récompenses quotidiennes",
 		PriceHint = 99,
-		Perks = { "bonus cosmétique et récompenses" },
+		Perks = { "teinte exclusive « Aube » pour toutes les montures", "cosmétique, aucun avantage en course" },
 		Id = 2109943625,
 	},
 	{
@@ -72,7 +72,7 @@ ShopCatalog.Products = {
 		Name = "Pass saisonnier premium",
 		PriceHint = 499,
 		Id = 2110436759,
-		Perks = { "skins rares", "animations", "effets de lasso", "decorations de zoo", "titres" },
+		Perks = { "teinte exclusive « Saison » pour toutes les montures", "cosmétique, aucun avantage en course" },
 	},
 	{
 		Key = "CoinsStarter",

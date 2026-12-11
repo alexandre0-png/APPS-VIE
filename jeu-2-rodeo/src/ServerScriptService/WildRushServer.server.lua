@@ -369,7 +369,7 @@ local function equippedSkin(run, name)
 	if not data then
 		return nil
 	end
-	local skin = Skins.equippedFor(data.EquippedSkins, data.Skins, name)
+	local skin = Skins.equippedFor(data.EquippedSkins, Progress.effectiveSkins(run.Player), name)
 	return skin and skin.Color and skin or nil
 end
 
