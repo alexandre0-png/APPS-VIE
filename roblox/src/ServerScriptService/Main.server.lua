@@ -1793,8 +1793,8 @@ local function hitPlayer(s, g)
 	end
 	-- lot 8A (B.4 « prise par un gardien ») : le gardien qui CHARGE après l'alarme du nid reprend les œufs de SON territoire (ils regagnent leur nid)
 	local back = false
-	local TA = Config.TERR[g.terr]
-	if g.charge == s.player or (TA ~= nil and TA.nestAlarm ~= nil and g.st.state == "chase") then -- mission Monde : dans un territoire à alarme (Mara, Zed), tout gardien qui rattrape le porteur reprend l'œuf (interception : ce n'est plus toujours le gardien réveillé qui frappe)
+	local AW = Lot7.alarmWin and Lot7.alarmWin[g.terr]
+	if g.charge == s.player or (AW ~= nil and AW.player == s.player and os.clock() < AW.untilT and g.st.state == "chase") then -- mission Monde : dans un territoire à alarme (Mara, Zed), tout gardien qui rattrape le porteur reprend l'œuf (interception : ce n'est plus toujours le gardien réveillé qui frappe)
 		g.charge = nil
 		for i = #s.carry, 1, -1 do
 			local e = s.carry[i]
@@ -2020,6 +2020,8 @@ local function guardsStep(dt)
 					end
 				end
 				if best and not safeSpot(ps, proot, best) then -- déjà à l'abri (place, base) : aucune charge
+					Lot7.alarmWin = Lot7.alarmWin or {}
+					Lot7.alarmWin[pc.terr] = { player = pc.player, untilT = nowc + 10 } -- 10 s : tout gardien du territoire qui rattrape CE voleur reprend l'œuf (interception)
 					best.st = Guard.charge(best.st)
 					best.target, best.charge, best.wps = pc.player, pc.player, nil
 					best.last = Vector3.new(proot.Position.X, best.pos.Y, proot.Position.Z)
