@@ -97,8 +97,8 @@ check("resultat : nil sans erreur", Model.resultText(nil) == "")
 -- menu
 local menu = Model.menu(view)
 check(
-	"menu : 11 lignes dont visiteurs, revenus, depenses, benefices, satisfaction, populaire",
-	#menu.Lines == 11 and menu.Lines[1][1] == "Visiteurs actuels" and menu.Lines[1][2] == "5"
+	"menu : 9 lignes (visiteurs, revenus, satisfaction, populaire ; plus de depenses ni de benefices, formule V2)",
+	#menu.Lines == 9 and menu.Lines[1][1] == "Visiteurs actuels" and menu.Lines[1][2] == "5"
 )
 local labels = {}
 for _, l in ipairs(menu.Lines) do
@@ -107,8 +107,8 @@ end
 check(
 	"menu : libelles demandes",
 	labels["Revenus du jour"] ~= nil
-		and labels["Dépenses du jour"] ~= nil
-		and labels["Bénéfice du jour"] ~= nil
+		and labels["Dépenses du jour"] == nil
+		and labels["Bénéfice du jour"] == nil
 		and labels["Satisfaction"] ~= nil
 		and labels["Habitat le plus populaire"] ~= nil
 )
@@ -126,7 +126,7 @@ check("menu : 7 barres normalisees 0..1", #menu.Bars == 7 and (function()
 end)())
 check("menu : caisse et encaissement", menu.Cash > 0 and menu.CanCollect == true)
 local emptyView = Actions.view(ZooState.new(T0), { now = T0 })
-check("menu : zoo vide sans erreur", #Model.menu(emptyView).Lines == 11 and Model.menu(emptyView).CanCollect == false)
+check("menu : zoo vide sans erreur", #Model.menu(emptyView).Lines == 9 and Model.menu(emptyView).CanCollect == false)
 
 -- habitats
 local rows = Model.habitats(view, 100000)

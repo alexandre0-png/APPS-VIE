@@ -558,10 +558,12 @@ end
 
 -- Resume des objets de zoo par type (pour la satisfaction et l'attractivite).
 function Layout.summary(state)
-	local s = { shops = {}, shopCount = 0, decorAttract = 0, clean = 0, comfort = 0, count = #state.layout.items }
+	local s =
+		{ shops = {}, ids = {}, shopCount = 0, decorAttract = 0, clean = 0, comfort = 0, count = #state.layout.items }
 	for _, item in ipairs(state.layout.items) do
 		local d = ZooData.DecorationById[item.id]
 		if d then
+			s.ids[d.Id] = (s.ids[d.Id] or 0) + 1
 			s.decorAttract += d.Attract or 0
 			s.clean += d.Clean or 0
 			s.comfort += d.Comfort or 0

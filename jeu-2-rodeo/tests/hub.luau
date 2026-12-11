@@ -22,15 +22,38 @@ for i = 2, #Hub.Zones do
 	end
 end
 check("couts et ameliorations croissants", monotone)
-check("4 animaux de base ouverts au depart", #Hub.StarterSpecies == 4)
-check("animaux de base dans la zone Savane", (function()
-	for _, s in ipairs(Hub.StarterSpecies) do
-		if not table.find(Hub.Zones[1].Species, s) then
-			return false
+check("D9 : un seul habitat au depart, le Buffle", #Hub.StarterSpecies == 1 and Hub.StarterSpecies[1] == "Buffalo")
+check("anciens joueurs : les 4 animaux de base conserves", #Hub.LegacyStarterSpecies == 4)
+check(
+	"nouveau joueur : Buffle seul",
+	Hub.starterSpeciesFor({ Explorations = 0, Captures = 0, CoinsEarned = 0 }, false) == Hub.StarterSpecies
+)
+check("nouveau joueur sans donnees : Buffle seul", Hub.starterSpeciesFor(nil, false) == Hub.StarterSpecies)
+check(
+	"joueur ayant deja joue : 4 habitats",
+	Hub.starterSpeciesFor({ Explorations = 1 }, false) == Hub.LegacyStarterSpecies
+)
+check(
+	"capture ou pieces gagnees : 4 habitats",
+	Hub.starterSpeciesFor({ Captures = 2 }, false) == Hub.LegacyStarterSpecies
+		and Hub.starterSpeciesFor({ CoinsEarned = 5 }, false) == Hub.LegacyStarterSpecies
+)
+check(
+	"zoo deja sauvegarde ou ancien zoo du profil : 4 habitats",
+	Hub.starterSpeciesFor({}, true) == Hub.LegacyStarterSpecies
+		and Hub.starterSpeciesFor({ Zoo = { Buffalo = {} } }, false) == Hub.LegacyStarterSpecies
+)
+check(
+	"animaux de base dans la zone Savane",
+	(function()
+		for _, s in ipairs(Hub.LegacyStarterSpecies) do
+			if not table.find(Hub.Zones[1].Species, s) then
+				return false
+			end
 		end
-	end
-	return true
-end)())
+		return true
+	end)()
+)
 
 -- statut
 local s = Hub.status("Savanna", { "Savanna" }, 0, 0)
@@ -71,15 +94,24 @@ check("cout total exact (400+1200+1900+2400+3000+7000)", bank == 20000 - 15900)
 -- rang et echelle du bateau
 check("rang = zones ouvertes", Hub.tier({ "Savanna" }) == 1 and Hub.tier(owned) == 7)
 check("rang minimum 1 (liste vide)", Hub.tier(nil) == 1 and Hub.tier({}) == 1)
-check("echelle croissante et bornee", Hub.boatScale(1) == 1 and Hub.boatScale(5) > Hub.boatScale(3) and Hub.boatScale(99) == Hub.boatScale(#Hub.Zones))
+check(
+	"echelle croissante et bornee",
+	Hub.boatScale(1) == 1 and Hub.boatScale(5) > Hub.boatScale(3) and Hub.boatScale(99) == Hub.boatScale(#Hub.Zones)
+)
 
 -- especes affichees
 check("especes : Savane seule = 4", #Hub.speciesOf({ "Savanna" }) == 4)
 check("especes : Savane + Jungle = 8", #Hub.speciesOf({ "Savanna", "Jungle" }) == 8)
 
 -- ameliorations : niveaux au-dela du 1
-check("ameliorations : habitats niveau 3 + niveau 1 = 2", Hub.upgradeCount({ habitats = { A = { level = 3 }, B = { level = 1 } } }) == 2)
-check("ameliorations : donnees invalides tolerees", Hub.upgradeCount(nil) == 0 and Hub.upgradeCount({ habitats = { X = "x" } }) == 0)
+check(
+	"ameliorations : habitats niveau 3 + niveau 1 = 2",
+	Hub.upgradeCount({ habitats = { A = { level = 3 }, B = { level = 1 } } }) == 2
+)
+check(
+	"ameliorations : donnees invalides tolerees",
+	Hub.upgradeCount(nil) == 0 and Hub.upgradeCount({ habitats = { X = "x" } }) == 0
+)
 
 -- grille d'enclos : 24 emplacements, les 12 premiers inchanges, tous distincts, tous les enclos des zones tiennent
 local oldXS, oldZS = { -25.5, -8.5, 8.5, 25.5 }, { -12, 0, 12 }
@@ -106,7 +138,14 @@ for _, zone in ipairs(Hub.Zones) do
 	total += math.max(#zone.Species, 1)
 end
 check("tous les enclos possibles (zones vides comprises) <= MaxPens", total == 21 and total <= Hub.MaxPens)
-check("annexe : aucune jusqu'a 12 enclos, 3 rangees pour 24", Hub.annexRows(11) == 0 and Hub.annexRows(12) == 0 and Hub.annexRows(13) == 1 and Hub.annexRows(21) == 3 and Hub.annexRows(99) == 3)
+check(
+	"annexe : aucune jusqu'a 12 enclos, 3 rangees pour 24",
+	Hub.annexRows(11) == 0
+		and Hub.annexRows(12) == 0
+		and Hub.annexRows(13) == 1
+		and Hub.annexRows(21) == 3
+		and Hub.annexRows(99) == 3
+)
 
 print(string.format("hub : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then

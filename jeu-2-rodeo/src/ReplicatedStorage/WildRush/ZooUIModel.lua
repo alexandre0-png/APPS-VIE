@@ -46,6 +46,7 @@ Model.REASONS = {
 	not_found = "Objet introuvable.",
 	no_space = "Plus de place : ouvre une nouvelle île pour agrandir le zoo.",
 	no_gate = "Le zoo n'a pas d'entrée.",
+	locked_island = "Atteins d'abord l'île requise pour ce coffre.",
 	bad_price = "Prix du billet invalide (0 à 50).",
 	already_clean = "Le zoo est déjà propre.",
 	bad_day = "Jour invalide.",
@@ -177,6 +178,35 @@ end
 
 -- ONGLET ZOO (menu) --------------------------------------------------------------------------------------
 
+-- Duree « 6 h 12 » / « 45 min ».
+function Model.duration(minutes)
+	minutes = math.max(0, math.floor(minutes or 0))
+	if minutes < 60 then
+		return string.format("%d min", minutes)
+	end
+	return string.format("%d h %02d", minutes // 60, minutes % 60)
+end
+
+-- Message de retour apres une absence (D12) ; nil sans gain. Disparait a l'encaissement.
+function Model.returnMessage(view)
+	local o = view.Offline
+	if type(o) ~= "table" or (o.earned or 0) < 1 then
+		return nil
+	end
+	local text = string.format(
+		"Absent %s. Ton zoo a généré %s pièces (50 %% du rythme en ligne).",
+		Model.duration(o.absentMinutes),
+		Model.number(o.earned)
+	)
+	if o.capped then
+		text ..= string.format(
+			" Plafond de %s atteint : au-delà, rien n'est récupéré.",
+			Model.duration(o.capMinutes)
+		)
+	end
+	return text
+end
+
 -- Lignes { label, value } + 7 derniers jours normalises pour un mini-graphique (0..1).
 function Model.menu(view)
 	local m = view.Menu or {}
@@ -184,12 +214,10 @@ function Model.menu(view)
 		{ "Visiteurs actuels", Model.number(m.VisitorsNow or 0) },
 		{ "Visiteurs aujourd'hui", Model.number(m.VisitorsToday or 0) },
 		{ "Revenus du jour", Model.number(m.RevenueToday or 0) .. " pièces" },
-		{ "Dépenses du jour", Model.number(m.ExpensesToday or 0) .. " pièces" },
-		{ "Bénéfice du jour", Model.number(m.ProfitToday or 0) .. " pièces" },
 		{ "Satisfaction", string.format("%d / 100", math.floor((m.Satisfaction or 0) + 0.5)) },
 		{ "Habitat le plus populaire", m.MostPopular and Model.speciesName(m.MostPopular) or "—" },
-		{ "7 jours : bénéfice", Model.number(m.Week and m.Week.Profit or 0) .. " pièces" },
-		{ "30 jours : bénéfice", Model.number(m.Month and m.Month.Profit or 0) .. " pièces" },
+		{ "7 jours : revenus", Model.number(m.Week and m.Week.Revenue or 0) .. " pièces" },
+		{ "30 jours : revenus", Model.number(m.Month and m.Month.Revenue or 0) .. " pièces" },
 		{ "Accessibilité des allées", Model.percent(view.Accessibility or 0) },
 		{ "Propreté", Model.percent(view.Clean or 0) },
 	}
@@ -205,6 +233,12 @@ function Model.menu(view)
 		Bars = bars,
 		Cash = math.floor(m.Cash or 0),
 		CanCollect = (m.Cash or 0) >= 1,
+		ReturnMessage = Model.returnMessage(view),
+		Chest = view.Chest or 0,
+		ChestNextCost = view.ChestNextCost,
+		ChestLocked = view.ChestLocked == true,
+		ChestIsland = view.ChestIsland,
+		OfflineCap = view.OfflineCapMinutes or 240,
 		Ticket = view.Ticket or 0,
 		Name = (view.Name and view.Name ~= "") and view.Name or "Mon zoo",
 		CleanCost = view.CleanCost or 0,

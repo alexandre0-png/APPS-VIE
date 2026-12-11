@@ -49,8 +49,20 @@ Hub.Zones = {
 	{ Id = "Aquatic", Name = "Zone aquatique", Cost = 7000, Upgrades = 14, Species = {} },
 }
 
--- 4 animaux de base : habitats ouverts dès le premier lancement (zone Savane).
-Hub.StarterSpecies = { "Buffalo", "Zebra", "Elephant", "Giraffe" }
+-- D9 : un seul habitat ouvert au premier lancement (le Buffle, monture de départ) ; les autres s'ouvrent à la capture.
+Hub.StarterSpecies = { "Buffalo" }
+-- Joueurs existants : ils gardent les 4 habitats d'origine (zone Savane), jamais retirés.
+Hub.LegacyStarterSpecies = { "Buffalo", "Zebra", "Elephant", "Giraffe" }
+
+-- Habitats d'office selon l'ancienneté : `data` = profil (Explorations, Captures, CoinsEarned, Zoo), `hasZooSave` = zoo déjà écrit.
+function Hub.starterSpeciesFor(data, hasZooSave)
+	local d = type(data) == "table" and data or {}
+	local played = (d.Explorations or 0) > 0 or (d.Captures or 0) > 0 or (d.CoinsEarned or 0) > 0
+	if hasZooSave == true or played or type(d.Zoo) == "table" and next(d.Zoo) ~= nil then
+		return Hub.LegacyStarterSpecies
+	end
+	return Hub.StarterSpecies
+end
 
 -- Enclos visibles : 24 = 12 sur le pont d'origine (4 colonnes x 3 rangees) + 12 sur l'annexe procedurale (3 rangees de plus,
 -- sans nouvel asset). Les 21 enclos possibles (19 especes + 2 zones vides) tiennent donc tous. Les 12 premiers gardent

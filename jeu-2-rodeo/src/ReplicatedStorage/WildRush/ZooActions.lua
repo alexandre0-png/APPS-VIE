@@ -74,6 +74,7 @@ Actions.Known = {
 	"setStyle",
 	"setTheme",
 	"rename",
+	"chestUpgrade",
 }
 
 local known = {}
@@ -104,6 +105,20 @@ function Actions.handle(state, req, ctx)
 	elseif a == "upgrade" then
 		local r = Habitats.upgrade(state, req.species, coins)
 		return r.ok and ok(r.coins, { level = r.level, cost = r.cost }) or fail(r.reason, coins)
+	elseif a == "chestUpgrade" then
+		local level = state.chest or 0
+		local cost = Visitors.CHEST_COSTS[level + 1]
+		if cost == nil then
+			return fail("max_level", coins)
+		end
+		if not Visitors.chestUnlocked(state, level + 1) then
+			return fail("locked_island", coins)
+		end
+		if coins < cost then
+			return fail("not_enough_coins", coins)
+		end
+		state.chest = level + 1
+		return ok(coins - cost, { cost = cost, chest = state.chest })
 	elseif a == "buy" then
 		local r = Shop.buy(state, req.item, req.qty or 1, coins)
 		return r.ok and ok(r.coins, { cost = r.cost }) or fail(r.reason, coins)
@@ -212,6 +227,13 @@ function Actions.view(state, ctx)
 		Themes = Layout.themes(state),
 		NameCredits = ZooState.isNumber(ctx.nameCredits) and ctx.nameCredits or 0,
 		Ticket = state.ticket,
+		Chest = state.chest or 0,
+		ChestNextCost = Visitors.CHEST_COSTS[(state.chest or 0) + 1],
+		ChestLocked = Visitors.CHEST_COSTS[(state.chest or 0) + 1] ~= nil
+			and not Visitors.chestUnlocked(state, (state.chest or 0) + 1),
+		ChestIsland = Visitors.CHEST_ISLAND_NAMES[Visitors.CHEST_ISLANDS[(state.chest or 0) + 1] or ""],
+		OfflineCapMinutes = Visitors.offlineCapMinutes(state),
+		Offline = ctx.offline,
 		Clean = state.clean,
 		CleanCost = Actions.cleanCost(state),
 		Accessibility = Layout.accessibility(state),
