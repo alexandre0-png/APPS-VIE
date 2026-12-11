@@ -321,9 +321,10 @@ local function validSlot(i)
 	return type(i) == "number" and i % 1 == 0 and i >= 1 and i <= Config.SLOTS_MAX
 end
 -- sfx (optionnel) : clé de Config.SOUNDS jouée par le client avec le message
-local function notify(player, msg, sfx)
+-- iconKey (facultatif) : clé d'icône PNG d'une créature citée ; le client l'affiche à la place de l'emoji (thème icônes).
+local function notify(player, msg, sfx, iconKey)
 	if player and player.Parent then
-		RNotify:FireClient(player, msg, sfx)
+		RNotify:FireClient(player, msg, sfx, iconKey)
 	end
 end
 
@@ -3533,7 +3534,7 @@ function actions.evolve(s, arg)
 		refreshPad(s, plan.i, true)
 		rebuildFollowers(s)
 		local def = Config.PETS[plan.p]
-		notify(player, "✨ " .. def.emoji .. " " .. def.name .. " évolue en forme 2 ! Revenu +" .. math.floor((Config.EVOLUTION.incomeMul - 1) * 100 + 0.5) .. " %, force +" .. math.floor((Config.EVOLUTION.powerMul - 1) * 100 + 0.5) .. " %.", "claim")
+		notify(player, "✨ " .. def.name .. " évolue en forme 2 ! Revenu +" .. math.floor((Config.EVOLUTION.incomeMul - 1) * 100 + 0.5) .. " %, force +" .. math.floor((Config.EVOLUTION.powerMul - 1) * 100 + 0.5) .. " %.", "claim", Lot7.IconKeys.species(Config.BESTIARY, plan.p))
 		Lot7.REvo:FireClient(player, { k = "done", i = plan.i, p = plan.p, n = d.evo[tostring(plan.p)] })
 	end)
 	s.evoBusy = nil
@@ -6165,7 +6166,7 @@ do
 		if tier then
 			Lot7.privRefresh(s)
 			local sp = Lot7.L18.dailyCreature(tier)
-			notify(s.player, "🛤️ Un œuf " .. Config.TIERS[tier].name .. " t'attend sur ton tapis privé" .. (sp and (" : " .. Config.PETS[sp].emoji .. " " .. Config.PETS[sp].name .. " garanti") or "") .. ".", "claim")
+			notify(s.player, "🛤️ Un œuf " .. Config.TIERS[tier].name .. " t'attend sur ton tapis privé" .. (sp and (" : " .. Config.PETS[sp].name .. " garanti") or "") .. ".", "claim", Lot7.IconKeys.species(Config.BESTIARY, sp))
 			sync(s)
 		end
 	end

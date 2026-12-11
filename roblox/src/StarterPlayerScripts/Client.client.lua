@@ -311,7 +311,7 @@ make("UIListLayout", { Padding = UDim.new(0, 4), HorizontalAlignment = Enum.Hori
 local hint = text(hudRoot, { Size = UDim2.fromOffset(260, 44), TextSize = 14, TextColor3 = COL.dark, BackgroundColor3 = COL.yellow, BackgroundTransparency = 0, TextWrapped = true, Text = "", Visible = false })
 corner(hint, 12)
 
-local function toast(msg)
+local function toast(msg, iconKey)
 	for _, c in ipairs(toasts:GetChildren()) do
 		if c:IsA("TextLabel") and #toasts:GetChildren() > 3 then
 			c:Destroy()
@@ -326,10 +326,14 @@ local function toast(msg)
 	elseif msg:find("^🎯") or msg:find("^🎁") or msg:find("^🌅") or msg:find("^⭐") then
 		accent = COL.green
 	end
+	local iconUrl = iconKey and L10.iconUrl(iconKey) or nil -- thème icônes : PNG de la créature citée (le message n'a pas d'emoji dans ce cas)
 	local t = text(toasts, { Size = UDim2.new(1, 0, 0, 30), TextSize = 14, Text = msg, BackgroundColor3 = COL.pill, BackgroundTransparency = 0.08, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y })
 	corner(t, 10)
 	make("UIStroke", { Color = accent, Thickness = 1.5 }, t)
-	make("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, t)
+	make("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, iconUrl and 40 or 8), PaddingRight = UDim.new(0, 8) }, t)
+	if iconUrl then
+		make("ImageLabel", { Name = "ToastIcon", BackgroundTransparency = 1, Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(4, 4), Image = iconUrl, ScaleType = Enum.ScaleType.Fit }, t)
+	end
 	local sc = make("UIScale", { Scale = 0.6 }, t)
 	TweenService:Create(sc, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	Debris:AddItem(t, 3.2)
@@ -2392,7 +2396,15 @@ do
 			return
 		end
 		L15.stage = stage
-		L15.title.Text = tostring(o.emoji or "") .. " " .. tostring(o.name or "")
+		-- thème icônes : PNG du PNJ (pip, bruno, lina, garde) à gauche du titre ; l'emoji reste le repli
+		local npcKey = L10.IconKeys.NPC[o.npc or ""]
+		local npcUrl = npcKey and L10.iconUrl(npcKey) or nil
+		L15.title.Text = (npcUrl and "" or (tostring(o.emoji or "") .. " ")) .. tostring(o.name or "")
+		local titlePad = L15.title:FindFirstChildOfClass("UIPadding") or make("UIPadding", {}, L15.title)
+		titlePad.PaddingLeft = UDim.new(0, npcUrl and 36 or 0)
+		local npcIcon = L15.title:FindFirstChild("NpcIcon") or make("ImageLabel", { Name = "NpcIcon", BackgroundTransparency = 1, Size = UDim2.fromOffset(30, 30), Position = UDim2.new(0, 0, 0.5, -15) }, L15.title)
+		npcIcon.Image = npcUrl or ""
+		npcIcon.Visible = npcUrl ~= nil
 		local btn = type(o.buttons) == "table" and o.buttons or { "Voir l'offre", "Pas maintenant" }
 		if stage == "approach" then
 			L15.body.Text = tostring(o.approach or "")
@@ -2596,9 +2608,9 @@ do
 		end
 	end
 end
-RNotify.OnClientEvent:Connect(function(msg, sfx)
+RNotify.OnClientEvent:Connect(function(msg, sfx, iconKey)
 	if type(msg) == "string" and msg ~= "" then
-		toast(msg)
+		toast(msg, type(iconKey) == "string" and iconKey or nil)
 	end
 	if sfx == "fanfare" or sfx == "levelup" then -- victoire du château ou montée de niveau de la maison : pluie d'étincelles autour du joueur
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
