@@ -8478,7 +8478,6 @@ do
 						home = o
 					end
 				end
-				print("DBGALARME", tostring(took), tostring(notified(z, "a repris l'œuf", sm)), tostring(carryOf(z)), tostring(home))
 				checkv("Alarme du nid (e2e) : œuf chipé chez Zed avec l'avertissement, puis l'ours qui charge frappe le voleur resté au nid : « a repris l'œuf », sac vide, l'œuf est de retour dans SON nid (" .. tostring(home and rawget(home, "__props").ObjectText) .. ")", took and notified(z, "a repris l'œuf", sm) and carryOf(z) == 0 and home ~= nil and tostring(rawget(home, "__props").ObjectText):find("Œuf", 1, true) ~= nil)
 				-- voleur déjà à l'abri (place du marché) quand l'alarme sonne : aucune charge, l'œuf reste dans le sac
 				standAt(z, 0, 40)

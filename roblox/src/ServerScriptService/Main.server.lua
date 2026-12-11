@@ -2087,6 +2087,11 @@ local function guardsStep(dt)
 				g.last = Vector3.new(troot.Position.X, g.pos.Y, troot.Position.Z)
 			end
 		end
+		if troot and g.charge ~= nil and g.charge == target and g.st.state == "chase" then
+			percept.sees = true -- alarme du nid : le gardien réveillé connaît la position du voleur et le poursuit sans le « voir » (sinon lostChase dès le premier pas, charge annulée)
+			percept.dist = math.min(percept.dist, ((Vector3.new(troot.Position.X, 0, troot.Position.Z) - Vector3.new(g.pos.X, 0, g.pos.Z))).Magnitude)
+			g.last = Vector3.new(troot.Position.X, g.pos.Y, troot.Position.Z)
+		end
 		local hx, hz = AI.home(g.pos.X, g.pos.Z, g.cx, g.patrolZ, g.patrolHalf, g.depth or 0)
 		local home = Vector3.new(hx, g.pos.Y, hz)
 		percept.atHome = (home - g.pos).Magnitude < 1
