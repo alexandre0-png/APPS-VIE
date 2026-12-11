@@ -2,7 +2,13 @@
 -- Garantit qu'une ecriture tardive ou concurrente (autre serveur, sauvegarde en retard) ne fait jamais perdre :
 -- un record de distance, une espece decouverte ou une zone debloquee. Les pieces viennent du serveur courant.
 
--- Profile est injecte (aucun require : testable sous Lune comme sous Roblox).
+-- Profile est injecte. MissionCycle (logique pure) est requis pour fusionner les missions du jour et de la semaine.
+local MissionCycle
+if script and script.Parent then
+	MissionCycle = require(script.Parent:WaitForChild("MissionCycle"))
+else
+	MissionCycle = require("./MissionCycle")
+end
 
 local SaveMerge = {}
 
@@ -147,6 +153,24 @@ function SaveMerge.merge(Profile, mine, stored)
 		snapshot.FirstSeen = firstStored
 	end
 	snapshot.OneTimePacks = union(Profile, snapshot.OneTimePacks or {}, current.OneTimePacks or {}, 8)
+	-- Missions (lot 7) : succes reclames = union, progression = maximum ; quotidiennes / hebdomadaires : la cle de jour ou de
+	-- semaine la plus recente l'emporte, a cle egale reclamations en union (jamais deux versements).
+	local msMine, msStored = snapshot.Missions, current.Missions
+	if type(msMine) == "table" and type(msStored) == "table" then
+		for id, v in pairs(type(msStored.progress) == "table" and msStored.progress or {}) do
+			if type(msMine.progress) == "table" and type(v) == "number" then
+				msMine.progress[id] = math.max(msMine.progress[id] or 0, v)
+			end
+		end
+		for id, v in pairs(type(msStored.claimed) == "table" and msStored.claimed or {}) do
+			if type(msMine.claimed) == "table" and v == true then
+				msMine.claimed[id] = true
+			end
+		end
+		if type(msMine.cycle) == "table" and type(msStored.cycle) == "table" then
+			pcall(MissionCycle.merge, msMine.cycle, msStored.cycle)
+		end
+	end
 	snapshot.MissionsRefreshAt = math.max(snapshot.MissionsRefreshAt or 0, current.MissionsRefreshAt or 0)
 	-- Defis quotidiens : meme jour -> meilleure progression et reclamations cumulees ; sinon le jour le plus recent.
 	local chMine, chStored = snapshot.Challenges or { Day = 0, Progress = {}, Claimed = {} }, current.Challenges

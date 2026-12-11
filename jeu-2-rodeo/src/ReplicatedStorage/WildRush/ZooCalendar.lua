@@ -30,6 +30,7 @@ function Calendar.renew(state, now)
 		cal.cycle = math.min(cal.cycle + cycles, 1e6)
 		cal.claimed = {}
 		cal.bought = {}
+		cal.rewarded = {}
 	end
 	return cycles
 end
@@ -58,6 +59,8 @@ function Calendar.view(state, now)
 			Robux = e.Robux == true, -- clairement indique : achat payant en Robux
 			Unlocked = e.Day <= today,
 			Done = cal.claimed[tostring(e.Day)] == true or cal.bought[tostring(e.Day)] == true,
+			Reward = e.Reward, -- pieces de base ; la vue du serveur les multiplie (RewardCoins)
+			RewardDone = cal.rewarded[tostring(e.Day)] == true,
 			Owned = state.inventory[e.Item] or 0,
 		})
 	end
@@ -75,6 +78,25 @@ local function entryFor(day)
 		return nil
 	end
 	return ZooData.Calendar[day]
+end
+
+-- Recompense gratuite garantie d'un jour ouvert (pieces, aucun hasard). Retourne (ok, base | raison). Une seule fois par
+-- jour et par cycle (drapeau `rewarded`, ecrit AVANT que le serveur ne credite les pieces).
+function Calendar.reward(state, day, now)
+	Calendar.renew(state, now)
+	local e = entryFor(day)
+	if not e then
+		return false, "bad_day"
+	end
+	if day > Calendar.today(state, now) then
+		return false, "not_yet"
+	end
+	local key = tostring(day)
+	if state.calendar.rewarded[key] then
+		return false, "already_rewarded"
+	end
+	state.calendar.rewarded[key] = true
+	return true, e.Reward
 end
 
 local function giveItem(state, id)

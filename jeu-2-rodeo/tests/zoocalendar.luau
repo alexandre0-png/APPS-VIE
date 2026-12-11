@@ -3,6 +3,9 @@ local process = require("@lune/process")
 local ZooData = require("../src/ReplicatedStorage/WildRush/ZooData")
 local ZooState = require("../src/ReplicatedStorage/WildRush/ZooState")
 local Calendar = require("../src/ReplicatedStorage/WildRush/ZooCalendar")
+local ZooSave = require("../src/ReplicatedStorage/WildRush/ZooSave")
+local Actions = require("../src/ReplicatedStorage/WildRush/ZooActions")
+local Model = require("../src/ReplicatedStorage/WildRush/ZooUIModel")
 local Shop = require("../src/ReplicatedStorage/WildRush/ZooShop")
 
 local passed, failed = 0, 0
@@ -215,6 +218,70 @@ check(
 		return true
 	end)()
 )
+
+
+-- LOT 7 : recompense gratuite garantie de chaque jour (pieces fixes, aucun hasard, une fois par jour et par cycle)
+check("30 jours ont une recompense fixe (100 par defaut, jamais de hasard)", (function()
+	for _, e in ipairs(ZooData.Calendar) do
+		if type(e.Reward) ~= "number" or e.Reward < 100 or e.Reward ~= math.floor(e.Reward) then
+			return false
+		end
+	end
+	return ZooData.Calendar[1].Reward == 100 and ZooData.Calendar[3].Reward == 200 and ZooData.Calendar[5].Reward == 300 and ZooData.Calendar[7].Reward == 250 and ZooData.Calendar[14].Reward == 600 and ZooData.Calendar[30].Reward == 1500
+end)())
+do
+	local r = fresh()
+	check("recompense : jour a venir refuse", select(2, Calendar.reward(r, 5, T0)) == "not_yet")
+	check("recompense : jour invalide refuse", select(2, Calendar.reward(r, 0, T0)) == "bad_day" and select(2, Calendar.reward(r, 1.5, T0)) == "bad_day")
+	local ok, base = Calendar.reward(r, 1, T0 + 10)
+	check("recompense du jour 1 : 100", ok and base == 100)
+	check("recompense : une seule fois", select(2, Calendar.reward(r, 1, T0 + 20)) == "already_rewarded")
+	check("recompense : horloge en arriere = toujours refusee", select(2, Calendar.reward(r, 1, T0 - 5 * DAY)) == "already_rewarded")
+	check("recompense sur un jour PAYANT : possible, sans decoration", (function()
+		local ok2, b2 = Calendar.reward(r, 2, T0 + DAY)
+		return ok2 and b2 == 100 and r.inventory[ZooData.Calendar[2].Item] == nil
+	end)())
+	-- cycle suivant : de nouveau reclamable
+	local later = T0 + ZooData.CalendarSeconds + 5
+	check("nouveau cycle : la recompense du jour 1 est de nouveau disponible", select(1, Calendar.reward(r, 1, later)) == true)
+	-- persistance
+	local saved = ZooSave.deserialize(ZooSave.serialize(r), later)
+	check("sauvegarde : le drapeau de recompense survit au rechargement (pas de double versement)", select(2, Calendar.reward(saved, 1, later)) == "already_rewarded")
+end
+
+-- ZooActions : montants serveur, multiplicateur d'ile, anti-doublon
+do
+	local function ctxm(coins, now, mult)
+		return { coins = coins, now = now, rng = ZooState.rng(3), rewardMult = mult }
+	end
+	local r = fresh()
+	local res = Actions.handle(r, { action = "calendarClaim", day = 1, gained = 1e9, coins = 1e9 }, ctxm(10, T0 + 5, 1.4))
+	check("calendarClaim : decoration + 140 pieces (100 x 1,4), montant client ignore", res.ok and res.gained == 140 and res.coins == 150 and r.inventory.fence_wood == 1)
+	local again = Actions.handle(r, { action = "calendarClaim", day = 1 }, ctxm(150, T0 + 6, 1.4))
+	check("calendarClaim deux fois : refuse, aucune piece", not again.ok and again.reason == "already_claimed" and again.coins == 150)
+	local paid = Actions.handle(r, { action = "calendarReward", day = 2 }, ctxm(150, T0 + DAY + 5, 1.4))
+	check("calendarReward jour payant : +140", paid.ok and paid.gained == 140 and paid.coins == 290)
+	check("calendarReward deux fois : une seule recompense", Actions.handle(r, { action = "calendarReward", day = 2 }, ctxm(290, T0 + DAY + 9, 1.4)).reason == "already_rewarded")
+	check("calendarReward : jour a venir, hors bornes, texte", Actions.handle(r, { action = "calendarReward", day = 9 }, ctxm(0, T0 + DAY, 1)).reason == "not_yet" and Actions.handle(r, { action = "calendarReward", day = 99 }, ctxm(0, T0, 1)).reason == "bad_day" and not Actions.handle(r, { action = "calendarReward", day = "1" :: any }, ctxm(0, T0, 1)).ok)
+	local x = fresh()
+	check("multiplicateur hostile borne a 10 ; NaN / absent = 1", Actions.handle(x, { action = "calendarReward", day = 1 }, ctxm(0, T0, 1e9)).gained == 1000 and Actions.handle(fresh(), { action = "calendarReward", day = 1 }, ctxm(0, T0, 0 / 0)).gained == 100 and Actions.handle(fresh(), { action = "calendarReward", day = 1 }, ctxm(0, T0, nil)).gained == 100)
+	check("jour 30 en Antique : 1 500 x 3,2 = 4 800", Actions.handle(fresh(), { action = "calendarReward", day = 30 }, ctxm(0, T0 + 29 * DAY + 5, 3.2)).gained == 4800)
+	check("solde plafonne (ZooState.MAX_COINS)", Actions.handle(fresh(), { action = "calendarReward", day = 1 }, ctxm(ZooState.MAX_COINS, T0, 1)).coins == ZooState.MAX_COINS)
+	-- reconnexion immediate : etat serialise puis recharge
+	local back = ZooSave.deserialize(ZooSave.serialize(r), T0 + DAY + 20)
+	check("reconnexion immediate : aucune recompense rejouee", Actions.handle(back, { action = "calendarReward", day = 1 }, ctxm(0, T0 + DAY + 20, 1)).reason == "already_rewarded" and Actions.handle(back, { action = "calendarReward", day = 2 }, ctxm(0, T0 + DAY + 20, 1)).reason == "already_rewarded")
+	-- vue et modele : montants affiches = montants du serveur
+	local view = Actions.view(fresh(), { now = T0 + 2 * DAY, rewardMult = 1.9 })
+	check("vue : RewardCoins = base x mult. serveur", view.Calendar.Entries[1].RewardCoins == 190 and view.Calendar.Entries[3].RewardCoins == 380)
+	local m = Model.calendar(view, 1000)
+	check("modele : jour gratuit = un seul bouton avec les pieces ; jour payant = bouton de recompense separe", m.Rows[1].Button == "GRATUIT +190" and m.Rows[1].RewardAction == nil and m.Rows[2].RewardAction == "calendarReward" and m.Rows[2].RewardButton == "+190 pièces" and m.Rows[2].Action == "calendarBuy")
+	check("modele : jour a venir sans recompense", m.Rows[5].RewardAction == nil)
+	local known = {}
+	for _, a in ipairs(Actions.Known) do
+		known[a] = true
+	end
+	check("action calendarReward connue du serveur", known.calendarReward == true)
+end
 
 print(("zoocalendar : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then

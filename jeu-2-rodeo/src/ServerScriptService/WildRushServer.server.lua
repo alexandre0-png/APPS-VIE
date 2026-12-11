@@ -1601,6 +1601,9 @@ local function crateHit(run, c, animal)
 			end
 		end
 	end
+	if data and not run.Practice then
+		Progress.event(player, { type = "crate" }) -- missions « ramasser des caisses » (serveur seulement)
+	end
 	UpdateRemote:FireClient(player, "CrateHit", {
 		Pos = run.Track:WorldPosition(c.X, c.Y or 1.6, c.Z),
 		Amount = gain,

@@ -544,6 +544,8 @@ Chaque bonus s'affiche sous la forme « actuel → suivant » (`Habitats.preview
 
 Elles se renouvellent seules, à l'heure serveur UTC (`Missions.dayKey`). **Seules les quotidiennes se renouvellent** : correction de B6, aujourd'hui les permanentes repartent chaque heure. Les permanentes deviennent des succès à paliers, réclamables une seule fois. Le pool est filtré selon les îles ouvertes (correction de B7 : « tigre » impossible avant la Jungle). Les défis quotidiens (`MissionBoard.ChallengeDefs`) et les quotidiennes de `Missions.lua` sont **fusionnés** en un seul tableau de 3 quotidiennes.
 
+> **LOT 7 IMPLÉMENTÉ** (`MissionCycle.lua`, détail dans `Jeu-2-Rodeo-IMPL-LOT7-MISSIONS.md`). Écarts assumés avec le tableau ci-dessous : « Encaisser N pièces au zoo » est remplacée par « Récolter N pièces en course » (cohérente avec D11 : cible ≈ 3 courses moyennes, soit 400 / 1 500 / 1 800 / 4 500 / 5 400) ; « Ouvrir une caisse » devient « Ramasser 6 caisses d'argent » ; les caisses à contenu (Rare, Épique, Légendaire) n'existent pas (lot 6 fusionné dans D11) : les bonus sont des **montants fixes de pièces** (150 / 400 / 1 000 × mult. d'île). Aucun hasard nulle part. Clés UTC : jour = `floor(t/86400)`, semaine = lundi 00:00 UTC.
+
 | Quotidienne (3 par jour, une par famille) | Cible (× par île : Sav / Jun / Mon / Nei / Ant) | Récompense |
 |---|---|---|
 | Capturer N animaux | 6 / 8 / 10 / 12 / 14 | 100 × mult. de course |
@@ -584,6 +586,8 @@ Il y a un seul calendrier, pour ne pas multiplier les systèmes. Les 30 entrées
 | 7 et 22 | boost de zoo (+25 %, 1 h) |
 | 14 | caisse Épique |
 | 30 | caisse Légendaire + décoration exclusive du cycle (thème du mois) |
+
+> **LOT 7 IMPLÉMENTÉ.** Chaque jour ouvert donne une récompense gratuite en pièces, fixe et sans hasard (`ZooData.CalendarRewards`, × mult. d'île du serveur) : 100 les jours ordinaires, 200 (jours 3, 9, 15, 21, 27), 300 (5, 10, 20, 25), 250 (7, 22, boost de zoo remplacé par des pièces), 600 (14), 1 500 (30). Drapeau `calendar.rewarded` par jour et par cycle, écrit AVANT le crédit. La décoration exclusive du jour 30 n'est pas ajoutée (pas de contenu défini).
 
 Les jours déjà ouverts restent réclamables jusqu'à la fin du cycle (règle actuelle, aucune perte). Les jours « en pièces » (−20 %) et « en Robux » restent des offres facultatives, affichées à côté de la récompense gratuite, jamais à sa place.
 

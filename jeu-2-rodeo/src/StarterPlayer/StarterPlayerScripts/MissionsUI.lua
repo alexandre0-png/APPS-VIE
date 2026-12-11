@@ -1,6 +1,6 @@
--- MissionsUI : ecran Missions « bloc-notes » (bleu a pince, onglets en bas : Missions / Defis quotidiens, croix rose).
--- Bandeau orange « Mule de mission » avec le prix en R$ ; carte « Compte a rebours des nouvelles missions » ; puis les
--- missions (ou les defis du jour). Dessine uniquement ce que le serveur envoie (Progress.view) : le client n'envoie que
+-- MissionsUI : ecran Missions « bloc-notes » (bleu a pince, onglets en bas : Quotidiennes / Hebdomadaires / Succes, croix rose).
+-- Bandeau orange « Mule de mission » avec le prix en R$ ; carte de compte a rebours (minuit UTC / lundi UTC) ; puis les
+-- missions du jour, de la semaine ou les succes. Dessine uniquement ce que le serveur envoie (Progress.view) : le client n'envoie que
 -- l'identifiant a reclamer ; les durees affichees sont des durees restantes decomptees localement (jamais une date).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -94,7 +94,7 @@ end
 -- deps = { onClaim = fn(id), onRefresh = fn(), onClose = fn(), getCoins = fn() -> number }
 function MissionsUI.new(gui, deps)
 	local self =
-		setmetatable({ deps = deps, tab = "missions", open = false, progress = nil, receivedAt = 0 }, MissionsUI)
+		setmetatable({ deps = deps, tab = "daily", open = false, progress = nil, receivedAt = 0 }, MissionsUI)
 
 	local pad = Instance.new("Frame")
 	pad.Name = "MissionsPad"
@@ -228,12 +228,12 @@ function MissionsUI:Tick()
 		return
 	end
 	if self.countdownLabel then
-		local textValue = self.tab == "challenges" and Model.dayCountdown(board, self:Elapsed())
-			or Model.countdown(board, self:Elapsed())
+		local textValue, left = Model.countdown(board, self:Elapsed(), self.tab)
 		if textValue then
 			self.countdownLabel.Text = textValue
-		elseif self.tab == "missions" and (board.RefreshIn or 0) > 0 then
-			self.receivedAt = os.clock() -- le delai est ecoule : on redemande la vue (renouvellement cote serveur)
+		end
+		if left and left <= 0 then
+			self.receivedAt = os.clock() -- le jour / la semaine a change : on redemande la vue (renouvellement cote serveur)
 			if self.deps.onRefresh then
 				self.deps.onRefresh()
 			end
@@ -330,7 +330,7 @@ function MissionsUI:Render()
 	end
 	local board = progress.Board or {}
 	local order = 0
-	if self.tab == "missions" then
+	if self.tab == "daily" then
 		order += 1
 		self:Banner(order, Model.muleBanner(board))
 		local offer = Model.firstRodeoOffer(board, self:Elapsed())
@@ -348,8 +348,7 @@ function MissionsUI:Render()
 		end
 	end
 	-- carte de compte a rebours (missions : delai de renouvellement ; defis : minuit UTC)
-	local countdown = self.tab == "challenges" and Model.dayCountdown(board, self:Elapsed())
-		or Model.countdown(board, self:Elapsed())
+	local countdown = Model.countdown(board, self:Elapsed(), self.tab)
 	if countdown then
 		order += 1
 		local c = card(scroll, order, 44, rgb(Theme.Palette.SlateBlue))

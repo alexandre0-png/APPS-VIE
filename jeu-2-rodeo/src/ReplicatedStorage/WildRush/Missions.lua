@@ -1,17 +1,17 @@
 --!strict
--- Missions : logique pure (aucun service Roblox). Le serveur appelle applyEvent / claim ;
--- le client ne peut jamais modifier la progression. Récompense renvoyée, appliquée par Economy.
+-- Missions : SUCCES permanents (logique pure, aucun service Roblox). Chaque succes se reclame UNE SEULE FOIS, pour toujours
+-- (lot 7 : plus de renouvellement horaire, B6). Les missions quotidiennes et hebdomadaires sont dans MissionCycle.
+-- Le serveur appelle applyEvent / claim ; le client ne peut jamais modifier la progression.
 
 local Missions = {}
 
 local CONFIG = {
 	StateVersion = 1,
-	SecondsPerDay = 86400, -- jour UTC, horodatage serveur (os.time / DateTime)
-	DailyCount = 3, -- missions quotidiennes actives par jour
 	-- plafond d'un seul événement (anti-exploit : un événement ne peut pas tout valider d'un coup)
 	MaxAmountPerEvent = {
 		distance = 1000,
-		coins = 500,
+		coins = 7000, -- D11 : total de caisses d'une course (garde-fou 2 000 x 3,2)
+		crate = 1,
 		capture = 1,
 		obstacle = 1,
 		discover = 1,
@@ -21,47 +21,6 @@ local CONFIG = {
 	},
 	-- event : type d'événement serveur ; filter : champs de l'événement à égaliser (optionnel)
 	Defs = {
-		{
-			id = "d_distance",
-			kind = "daily",
-			event = "distance",
-			target = 500,
-			reward = { coins = 100 },
-			label = "Parcourir 500 m",
-		},
-		{
-			id = "d_capture",
-			kind = "daily",
-			event = "capture",
-			target = 3,
-			reward = { coins = 120 },
-			label = "Capturer 3 animaux",
-		},
-		{
-			id = "d_coins",
-			kind = "daily",
-			event = "coins",
-			target = 400, -- D11 : pieces reellement gagnees en course (caisses d'argent), ~3 explorations de debutant
-			reward = { coins = 80 },
-			label = "Récolter 400 pièces",
-		},
-		{
-			id = "d_obstacles",
-			kind = "daily",
-			event = "obstacle",
-			target = 5,
-			reward = { coins = 100 },
-			label = "Détruire 5 obstacles",
-		},
-		{
-			id = "d_tiger_run",
-			kind = "daily",
-			event = "finish_run",
-			filter = { animal = "Tiger" },
-			target = 1,
-			reward = { coins = 150 },
-			label = "Terminer une course avec un tigre",
-		},
 		{
 			id = "p_discover",
 			kind = "permanent",
@@ -102,8 +61,6 @@ Missions.CONFIG = CONFIG
 
 export type State = {
 	version: number,
-	dayKey: number,
-	daily: { string },
 	progress: { [string]: number },
 	claimed: { [string]: boolean },
 }
@@ -113,58 +70,12 @@ for _, def in CONFIG.Defs do
 	defsById[def.id] = def
 end
 
-function Missions.dayKey(now: number): number
-	return math.floor(now / CONFIG.SecondsPerDay)
+function Missions.newState(_now: number?): State
+	return { version = CONFIG.StateVersion, progress = {}, claimed = {} }
 end
 
-local function pickDaily(dayKey: number): { string }
-	local pool = {}
-	for _, def in CONFIG.Defs do
-		if def.kind == "daily" then
-			table.insert(pool, def.id)
-		end
-	end
-	local picked = {}
-	local count = math.min(CONFIG.DailyCount, #pool)
-	for i = 0, count - 1 do
-		table.insert(picked, pool[(dayKey + i) % #pool + 1]) -- rotation déterministe
-	end
-	return picked
-end
-
-local function resetDaily(state: State, key: number)
-	for _, id in state.daily do
-		state.progress[id] = nil
-		state.claimed[id] = nil
-	end
-	state.dayKey = key
-	state.daily = pickDaily(key)
-end
-
-function Missions.newState(now: number): State
-	local key = Missions.dayKey(now)
-	return { version = CONFIG.StateVersion, dayKey = key, daily = pickDaily(key), progress = {}, claimed = {} }
-end
-
--- Appelé avant toute lecture/écriture. Renvoie true si un reset quotidien a eu lieu.
-function Missions.rollover(state: State, now: number): boolean
-	local key = Missions.dayKey(now)
-	if key > state.dayKey then -- jamais de retour en arrière (horloge incohérente ignorée)
-		resetDaily(state, key)
-		return true
-	end
-	return false
-end
-
-local function isActive(state: State, id: string): boolean
-	local def = defsById[id]
-	if not def then
-		return false
-	end
-	if def.kind == "permanent" then
-		return true
-	end
-	return table.find(state.daily, id) ~= nil
+local function isActive(_state: State, id: string): boolean
+	return defsById[id] ~= nil
 end
 
 local function matches(def: any, event: any): boolean
@@ -189,8 +100,7 @@ end
 -- event = { type = "capture", amount = 1 (optionnel, défaut 1), animal = "Tiger", rarity = "Rare" }
 -- Evenement boss : { type = "boss", boss = "LionAncestral" } (boss optionnel).
 -- Renvoie la liste des ids de missions nouvellement terminées.
-function Missions.applyEvent(state: State, event: any, now: number): { string }
-	Missions.rollover(state, now)
+function Missions.applyEvent(state: State, event: any, _now: number?): { string }
 	local completed = {}
 	if type(event) ~= "table" or type(event.type) ~= "string" then
 		return completed
@@ -220,8 +130,7 @@ function Missions.applyEvent(state: State, event: any, now: number): { string }
 end
 
 -- Renvoie ok, reward|raison. Réclamer deux fois = une seule récompense.
-function Missions.claim(state: State, id: string, now: number): (boolean, any)
-	Missions.rollover(state, now)
+function Missions.claim(state: State, id: string, _now: number?): (boolean, any)
 	if type(id) ~= "string" or not isActive(state, id) then
 		return false, "inconnue"
 	end
@@ -236,35 +145,8 @@ function Missions.claim(state: State, id: string, now: number): (boolean, any)
 	return true, { coins = def.reward.coins or 0, gems = def.reward.gems or 0 }
 end
 
--- Renouvellement (MissionBoard) : une mission reclamee redevient disponible, progression remise a zero.
-function Missions.renewOne(state: State, id: string): boolean
-	if state.claimed[id] then
-		state.claimed[id] = nil
-		state.progress[id] = nil
-		return true
-	end
-	return false
-end
-
-function Missions.anyClaimed(state: State): boolean
-	return next(state.claimed) ~= nil
-end
-
--- Renouvelle toutes les missions reclamees ; renvoie leur nombre.
-function Missions.renewClaimed(state: State): number
-	local ids = {}
-	for id in pairs(state.claimed) do
-		table.insert(ids, id)
-	end
-	for _, id in ids do
-		Missions.renewOne(state, id)
-	end
-	return #ids
-end
-
 -- Vue pour l'interface : objectif, progression, récompense, statut.
-function Missions.view(state: State, now: number): { any }
-	Missions.rollover(state, now)
+function Missions.view(state: State, _now: number?): { any }
 	local out = {}
 	for _, def in CONFIG.Defs do
 		if isActive(state, def.id) then
@@ -284,18 +166,12 @@ function Missions.view(state: State, now: number): { any }
 	return out
 end
 
--- Migration/lecture rétrocompatible d'un état sauvegardé.
-function Missions.fromSaved(saved: any, now: number): State
+-- Migration/lecture rétrocompatible d'un état sauvegardé (les anciennes données quotidiennes sont ignorées).
+function Missions.fromSaved(saved: any, now: number?): State
 	local state = Missions.newState(now)
 	if type(saved) == "table" then
-		if type(saved.dayKey) == "number" then
-			state.dayKey = saved.dayKey
-		end
-		if type(saved.daily) == "table" then
-			state.daily = saved.daily
-		end
 		for id, v in pairs(type(saved.progress) == "table" and saved.progress or {}) do
-			if defsById[id] and type(v) == "number" and v >= 0 then
+			if defsById[id] and type(v) == "number" and v >= 0 and v == v then
 				state.progress[id] = math.min(v, defsById[id].target)
 			end
 		end
@@ -305,7 +181,6 @@ function Missions.fromSaved(saved: any, now: number): State
 			end
 		end
 	end
-	Missions.rollover(state, now)
 	return state
 end
 

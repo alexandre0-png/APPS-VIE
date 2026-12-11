@@ -234,7 +234,7 @@ function ZooSave.deserialize(data, now)
 	local cal = type(data.calendar) == "table" and data.calendar or {}
 	state.calendar.start = math.min(num(cal.start, 0, 1e12, now), now)
 	state.calendar.cycle = int(cal.cycle, 1, 1e6, 1)
-	for _, field in ipairs({ "claimed", "bought" }) do
+	for _, field in ipairs({ "claimed", "bought", "rewarded" }) do
 		if type(cal[field]) == "table" then
 			for k, v in pairs(cal[field]) do
 				local day = tonumber(k)
@@ -362,7 +362,7 @@ function ZooSave.merge(mine, storedData, now)
 	if stored.calendar.cycle > merged.calendar.cycle then
 		merged.calendar = ZooState.deepCopy(stored.calendar)
 	elseif stored.calendar.cycle == merged.calendar.cycle then
-		for _, field in ipairs({ "claimed", "bought" }) do
+		for _, field in ipairs({ "claimed", "bought", "rewarded" }) do
 			for day in pairs(stored.calendar[field]) do
 				merged.calendar[field][day] = true
 			end

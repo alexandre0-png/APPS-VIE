@@ -70,6 +70,7 @@ Actions.Known = {
 	"setTicket",
 	"clean",
 	"calendarClaim",
+	"calendarReward",
 	"calendarBuy",
 	"setStyle",
 	"setTheme",
@@ -80,6 +81,12 @@ Actions.Known = {
 local known = {}
 for _, name in ipairs(Actions.Known) do
 	known[name] = true
+end
+
+-- Pieces d'une recompense de calendrier : base x multiplicateur d'ile fourni par le SERVEUR (ctx.rewardMult, 1 a 10).
+function Actions.calendarCoins(base, ctx)
+	local mult = ZooState.isNumber(ctx.rewardMult) and ZooState.clamp(ctx.rewardMult, 1, 10) or 1
+	return math.floor(base * mult + 1e-6)
 end
 
 function Actions.handle(state, req, ctx)
@@ -188,8 +195,21 @@ function Actions.handle(state, req, ctx)
 		state.name = name
 		return ok(coins, { name = name, nameCreditUsed = true })
 	elseif a == "calendarClaim" then
+		-- Decoration gratuite du jour ; la recompense en pieces du jour part avec elle si elle n'a pas ete prise.
 		local good, reason = Calendar.claim(state, req.day, ctx.now)
-		return good and ok(coins) or fail(reason, coins)
+		if not good then
+			return fail(reason, coins)
+		end
+		local paid, base = Calendar.reward(state, req.day, ctx.now)
+		local gained = paid and Actions.calendarCoins(base, ctx) or 0
+		return ok(math.min(coins + gained, ZooState.MAX_COINS), { gained = gained })
+	elseif a == "calendarReward" then
+		local good, base = Calendar.reward(state, req.day, ctx.now)
+		if not good then
+			return fail(base, coins)
+		end
+		local gained = Actions.calendarCoins(base, ctx)
+		return ok(math.min(coins + gained, ZooState.MAX_COINS), { gained = gained })
 	elseif a == "calendarBuy" then
 		local r = Calendar.buy(state, req.day, coins, ctx.now)
 		return r.ok and ok(r.coins, { cost = r.price }) or fail(r.reason, coins)
@@ -221,7 +241,13 @@ function Actions.view(state, ctx)
 		Habitats = habitats,
 		Layout = { Size = Layout.gridSize(state), Items = items },
 		Inventory = ZooState.deepCopy(state.inventory),
-		Calendar = Calendar.view(state, ctx.now),
+		Calendar = (function()
+			local cal = Calendar.view(state, ctx.now)
+			for _, e in ipairs(cal.Entries) do
+				e.RewardCoins = Actions.calendarCoins(e.Reward, ctx)
+			end
+			return cal
+		end)(),
 		Name = state.name,
 		Theme = state.theme,
 		Themes = Layout.themes(state),

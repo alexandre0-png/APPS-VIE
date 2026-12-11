@@ -1001,7 +1001,7 @@ function ZooUI:RenderCalendar()
 		if r.Note then
 			text ..= "\n" .. r.Note
 		end
-		self:Row(r.Day, text, {
+		local buttons = {
 			{
 				text = r.Button,
 				enabled = r.Enabled,
@@ -1010,7 +1010,18 @@ function ZooUI:RenderCalendar()
 					self:Send({ action = r.Action, day = r.Day })
 				end,
 			},
-		}, 60)
+		}
+		if r.RewardAction then
+			table.insert(buttons, 1, {
+				text = r.RewardButton,
+				enabled = true,
+				color = GREEN,
+				onClick = function()
+					self:Send({ action = r.RewardAction, day = r.Day })
+				end,
+			})
+		end
+		self:Row(r.Day, text, buttons, 60)
 	end
 end
 

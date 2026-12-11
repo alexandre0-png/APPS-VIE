@@ -14,9 +14,12 @@ end
 
 local MissionsModel = {}
 
+-- Lot 7 : quotidiennes (3 + bonus), hebdomadaires (5 + bonus) et succes (reclames une seule fois). Le client n'affiche
+-- que ce que le serveur envoie (Progress.view : Daily, Weekly, Bonuses, Missions).
 MissionsModel.TABS = {
-	{ Id = "missions", Label = "Missions" },
-	{ Id = "challenges", Label = "Défis quotidiens" },
+	{ Id = "daily", Label = "Quotidiennes" },
+	{ Id = "weekly", Label = "Hebdomadaires" },
+	{ Id = "missions", Label = "Succès" },
 }
 
 local STATUS_BUTTON = { claimable = "RÉCLAMER", claimed = "FAIT", active = "EN COURS" }
@@ -41,16 +44,35 @@ function MissionsModel.rows(progress, tabId)
 	if type(progress) ~= "table" then
 		return out
 	end
-	local source = tabId == "challenges" and progress.Challenges or progress.Missions
-	local mult = progress.Board and progress.Board.Mult or 1
+	local source = progress.Missions
+	local bonuses = progress.Bonuses or {}
+	local function bonusOf(id)
+		for _, b in ipairs(bonuses) do
+			if b.id == id then
+				return b
+			end
+		end
+		return nil
+	end
+	if tabId == "daily" then
+		source = { table.unpack(progress.Daily or {}) }
+		table.insert(source, bonusOf("bonus_day"))
+	elseif tabId == "weekly" then
+		source = { table.unpack(progress.Weekly or {}) }
+		table.insert(source, bonusOf("bonus_week4"))
+		table.insert(source, bonusOf("bonus_week5"))
+	end
+	-- la Mule double les pieces des quotidiennes / hebdomadaires seulement (pas les succes ni les bonus)
+	local mult = (tabId == "daily" or tabId == "weekly") and progress.Board and progress.Board.Mult or 1
 	for _, m in ipairs(source or {}) do
+		local rowMult = m.kind == "bonus" and 1 or mult
 		local target = math.max(1, m.target or 1)
 		table.insert(out, {
 			id = m.id,
 			label = m.label,
 			progressText = string.format("%d/%d", math.min(m.progress or 0, target), target),
 			fraction = math.clamp((m.progress or 0) / target, 0, 1),
-			rewardText = MissionsModel.rewardText(m.reward, mult),
+			rewardText = MissionsModel.rewardText(m.reward, rowMult),
 			status = m.status,
 			buttonText = STATUS_BUTTON[m.status] or "",
 			canClaim = m.status == "claimable",
@@ -59,23 +81,17 @@ function MissionsModel.rows(progress, tabId)
 	return out
 end
 
--- Compte a rebours des nouvelles missions : `elapsed` = secondes ecoulees depuis la reception de la vue (horloge locale
--- de DUREE seulement, jamais de date). Renvoie nil quand il n'y a rien a attendre.
-function MissionsModel.countdown(board, elapsed)
-	if type(board) ~= "table" or board.MuleActive then
+-- Compte a rebours : `elapsed` = secondes ecoulees depuis la reception de la vue (horloge locale de DUREE seulement, jamais
+-- de date). Quotidiennes : minuit UTC ; hebdomadaires : lundi 00:00 UTC. Succes : rien a attendre (nil).
+-- Renvoie (texte, secondes restantes) ; secondes <= 0 : la vue est a redemander au serveur.
+function MissionsModel.countdown(board, elapsed, tabId)
+	if type(board) ~= "table" or (tabId ~= "daily" and tabId ~= "weekly") then
 		return nil
 	end
-	local left = (board.RefreshIn or 0) - (elapsed or 0)
-	if left <= 0 then
-		return nil
-	end
-	return "Compte à rebours des nouvelles missions " .. MissionBoard.formatDuration(left), left
-end
-
--- Compte a rebours des defis (renouvellement a minuit UTC).
-function MissionsModel.dayCountdown(board, elapsed)
-	local left = ((board and board.DayLeft) or 0) - (elapsed or 0)
-	return "Nouveaux défis dans " .. MissionBoard.formatDuration(math.max(0, left))
+	local base = tabId == "weekly" and board.WeekLeft or board.DayLeft
+	local left = (base or 0) - (elapsed or 0)
+	local label = tabId == "weekly" and "Nouvelles hebdomadaires dans " or "Nouvelles quotidiennes dans "
+	return label .. MissionBoard.formatDuration(math.max(0, left)), left
 end
 
 local function priceText(product)
@@ -88,7 +104,7 @@ function MissionsModel.muleBanner(board)
 	local active = board and board.MuleActive == true
 	local out = {
 		Title = "Mule de mission",
-		Subtitle = "Missions illimitées. Complétions aléatoires x" .. MissionBoard.MULE_MULT,
+		Subtitle = "Pièces des quotidiennes et hebdomadaires x" .. MissionBoard.MULE_MULT,
 		Badge = "x" .. MissionBoard.MULE_MULT,
 		PriceText = product and priceText(product) or "—",
 		ButtonText = "BIENTÔT",
