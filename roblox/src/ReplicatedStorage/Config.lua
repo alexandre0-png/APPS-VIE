@@ -833,7 +833,7 @@ Config.Assets = {
 	decorFallbackParts = 240, -- Parts procédurales de repli de ce décor (modèle absent, refusé ou trop lourd)
 	hubShopBudgetParts = 240, -- lot modèles texturés : boutique d'œufs, présentoirs, panneaux, caisses et étals de la place : coût MESURÉ (209 Parts), budget séparé, contrôlé à la pose (HubShop.build)
 	groveBudgetParts = 800, -- lot modèles texturés : bosquets (grove_*, clairière, lisière) posés d'un bloc, coût MESURÉ, budget SÉPARÉ (DecorData pool « groves »)
-	decorOff = {}, -- { famille = true } désactive une famille de DecorData (ex. { conveyor_belt = true, hub_dome = true })
+	decorOff = { conveyor_belt = true }, -- mission Monde : plus aucun tapis (le carrousel d'œufs prend sa place) ; -- { famille = true } désactive une famille de DecorData (ex. { conveyor_belt = true, hub_dome = true })
 	reliefBudgetParts = 700, -- falaises, cascades, îlots Blender : budget séparé, posé après la carte
 	-- Arbres Blender (6 variantes) : hauteur cible de chacun (studs) ; variante choisie selon la zone (Placement.treeVariant), échelle ±15 %, rotation libre.
 	treeHeights = { tree_oak_a = 10, tree_oak_b = 10, tree_birch = 10, tree_pine = 11, tree_sakura = 10, tree_round = 8 },
@@ -2370,7 +2370,12 @@ Config.TERR = {
 Config.TERR_ORDER = { "wild", "gusNW", "gusSW", "mara", "zed" }
 Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +15 % vue et ouïe par vol réussi dans les 60 s, plafond +45 %, retour à la normale 30 s après le dernier vol
 
--- B.3 Tapis roulant central.
+-- Carrousel d'œufs (mission Monde, décision utilisateur : plus AUCUN tapis) : un anneau d'œufs de TOUTES les raretés tourne au centre de la place, à l'ancien
+-- emplacement du tapis. Chaque œuf est une OFFRE FIXE (jamais un tirage : le prix et la rareté sont affichés, la rotation est purement visuelle et le serveur ne lit
+-- jamais la position de l'œuf, seulement sa rareté et la distance au centre). Pièces : achat direct de la rareté choisie ; Exclusif (jamais en pièces) et achats
+-- en Robux : l'invite ouvre l'onglet des œufs de la boutique (produits garantis existants).
+Config.CAROUSEL = { x = 10, z = 0, ringR = 8, platformR = 12.5, degPerSec = 16, range = 24, eggY = 4.2 }
+-- B.3 Tapis roulant central (désactivé : voir Config.BELT.enabled)
 Config.BELT = {
 	enabled = false, -- mission Monde (décision utilisateur) : AUCUN tapis (central, doré, privé) ; le code reste inerte tant que ce drapeau est faux. Achats d'œufs rares : boutique d'œufs ; bienvenue : œuf donné directement
 	speed = 3, length = 60, maxEggs = 12, interval = 5, priceRatio = 0.6, buyCooldown = 3, legendaryDelay = 2, legendaryPerMinute = 1,

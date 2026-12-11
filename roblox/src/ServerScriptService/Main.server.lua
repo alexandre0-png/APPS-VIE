@@ -1506,6 +1506,20 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		beltBuy(player, prompt)
 		return
 	end
+	if CollectionService:HasTag(prompt, "EggCarousel") then
+		-- mission Monde : carrousel d'œufs. Offre FIXE : seule la rareté de l'œuf (attribut posé par le serveur) et la distance au centre comptent, jamais sa position visuelle.
+		local ss, rr = sessions[player], getRoot(player)
+		local tier = prompt:GetAttribute("Tier")
+		local C = Config.CAROUSEL
+		if ss and rr and alive(player) and ss.stun <= 0 and type(tier) == "number" and Config.TIERS[tier] and math.sqrt((rr.Position.X - C.x) ^ 2 + (rr.Position.Z - C.z) ^ 2) <= C.range then
+			if (Config.EGG_PRICE[tier] or 0) > 0 then
+				Lot7.carouselBuy(ss, tier)
+			else
+				K8.remote:FireClient(player, { panel = "shop", tab = "eggs", vendor = "eggs" }) -- Exclusif : onglet des œufs en Robux (produit garanti)
+			end
+		end
+		return
+	end
 	if CollectionService:HasTag(prompt, "SecBuy") then
 		local ss, rr = sessions[player], getRoot(player)
 		if ss and rr and alive(player) then
@@ -3459,6 +3473,10 @@ function actions.buyEgg(s, tier)
 	refreshPad(s, i)
 	notify(s.player, "", "buy")
 	sync(s)
+end
+
+function Lot7.carouselBuy(s, tier)
+	actions.buyEgg(s, tier) -- mission Monde : même validation serveur que la boutique (pièces, base pleine, rareté publiée, prix > 0)
 end
 
 function actions.buyUp(s, key)

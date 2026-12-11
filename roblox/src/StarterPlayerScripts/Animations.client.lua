@@ -607,3 +607,13 @@ Remotes:WaitForChild("Hatch").OnClientEvent:Connect(function(info)
 		end)
 	end
 end)
+
+-- Carrousel d'œufs de la place (mission Monde) : rotation PUREMENT visuelle côté client ; le serveur ne lit jamais la position d'un œuf (offre fixe, aucun tirage).
+RunService.RenderStepped:Connect(function()
+	local t = os.clock()
+	for _, egg in ipairs(CollectionService:GetTagged("EggCarouselEgg")) do
+		local a = (egg:GetAttribute("A0") or 0) + math.rad((egg:GetAttribute("Deg") or 16) * t)
+		local r = egg:GetAttribute("R") or 8
+		egg.CFrame = CFrame.new((egg:GetAttribute("CX") or 0) + math.cos(a) * r, (egg:GetAttribute("Y") or 4) + math.sin(t * 1.6 + a) * 0.25, (egg:GetAttribute("CZ") or 0) + math.sin(a) * r) * CFrame.Angles(0, t * 0.8, 0)
+	end
+end)

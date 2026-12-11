@@ -2806,6 +2806,11 @@ function Builder.build()
 		result.treadmill = { cf = belt.CFrame, size = belt.Size }
 	end
 
+	-- Carrousel d'œufs (mission Monde) : remplace le tapis central. Décor + sélection ; la rotation est faite côté client (tag EggCarouselEgg, voir Animations).
+	if Config.BELT.enabled ~= true then
+		Builder.carousel(world)
+	end
+
 	-- Tapis roulant central du marché (lot 3) : sort de la halle, avance vers +X, finit dans le bac. AUCUN effet de vitesse sur les joueurs :
 	-- rien n'y est solide (on le traverse comme un décor), les œufs y sont posés par le serveur (Main, section « Tapis roulant central »). ---
 	if Config.BELT.enabled == true then -- mission Monde : plus aucun tapis roulant central (désactivé par défaut)
@@ -3476,6 +3481,57 @@ function Builder.clearPrivateBelt(plot)
 			f:Destroy()
 		end)
 	end
+end
+
+-- Carrousel d'œufs de la place (Config.CAROUSEL) : socle de pierre, pilier central avec panneau, un œuf par rareté (10) sur un anneau ; chaque œuf porte une invite
+-- (tag EggCarousel, attribut Tier) et un panneau « nom · prix ». Rien d'aléatoire. Les œufs sont posés à leur place de départ ; le client les fait tourner.
+function Builder.carousel(world)
+	local C = Config.CAROUSEL
+	local folder = Instance.new("Folder")
+	folder.Name = "EggCarousel"
+	folder.Parent = world
+	local function p(props)
+		return part(props, folder)
+	end
+	local base = p({ Name = "CarouselBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, C.platformR * 2, C.platformR * 2), CFrame = CFrame.new(C.x, 0.4, C.z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(176, 166, 148), Material = Enum.Material.Cobblestone })
+	p({ Name = "CarouselRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, C.platformR * 2 - 1.5, C.platformR * 2 - 1.5), CFrame = CFrame.new(C.x, 0.9, C.z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 214, 90), Material = Enum.Material.Neon, CanCollide = false })
+	local pillar = p({ Name = "CarouselPillar", Size = Vector3.new(2.2, 7, 2.2), Position = Vector3.new(C.x, 4.3, C.z), Color = Color3.fromRGB(120, 96, 70), Material = Enum.Material.Wood })
+	sign(pillar, "🥚 CARROUSEL D'ŒUFS\nChoisis l'œuf que tu veux : prix fixe, jamais un tirage", Color3.fromRGB(255, 232, 160), 6.5, 330).Parent.MaxDistance = 120
+	base:SetAttribute("CenterX", C.x)
+	base:SetAttribute("CenterZ", C.z)
+	local tiers = {}
+	for t = 1, Config.TIER_COUNT do
+		if Config.tierLive(t) or (Config.EGG_PRICE[t] or 0) <= 0 then -- raretés publiées (+ Exclusif, vendu en Robux)
+			tiers[#tiers + 1] = t
+		end
+	end
+	for i, t in ipairs(tiers) do
+		local a0 = (i - 1) / #tiers * math.pi * 2
+		local egg = Builder.egg(t, true)
+		egg.Name = "CarouselEgg" .. t
+		egg.CanCollide = false
+		egg.CFrame = CFrame.new(C.x + math.cos(a0) * C.ringR, C.eggY, C.z + math.sin(a0) * C.ringR)
+		egg:SetAttribute("A0", a0)
+		egg:SetAttribute("R", C.ringR)
+		egg:SetAttribute("CX", C.x)
+		egg:SetAttribute("CZ", C.z)
+		egg:SetAttribute("Y", C.eggY)
+		egg:SetAttribute("Deg", C.degPerSec)
+		egg.Parent = folder
+		CollectionService:AddTag(egg, "EggCarouselEgg")
+		local price = Config.EGG_PRICE[t] or 0
+		local pr = Instance.new("ProximityPrompt")
+		pr.ObjectText = Config.TIERS[t].name
+		pr.ActionText = price > 0 and ("Acheter : " .. Config.fmt(price) .. " 🪙") or "Voir l'offre (Robux)"
+		pr.HoldDuration = 0.4
+		pr.MaxActivationDistance = 12
+		pr.RequiresLineOfSight = false
+		pr:SetAttribute("Tier", t)
+		pr.Parent = egg
+		CollectionService:AddTag(pr, "EggCarousel")
+		sign(egg, Config.TIERS[t].name .. (price > 0 and (" · " .. Config.fmt(price) .. " 🪙") or " · Robux"), Config.TIERS[t].color, 3.2, 200)
+	end
+	return folder
 end
 
 -- Modules de sécurité d'une base (mission Monde) : dossier « Security » du modèle de la base. Un POSTE d'achat par module (devant la maison : z local Config.SECURITY.postZ,
