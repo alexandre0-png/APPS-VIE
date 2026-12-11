@@ -2118,7 +2118,12 @@ function Builder.dressKnights(assets)
 				local clone = assets.cloneModel("guards", "knight")
 				if clone then
 					clone.Name = "CastleKnightModel"
-					if setModel(clone, v.part.Position.X, 0, v.wz, nil, Config.Assets.guardHeights.knight, parent, 0) then
+					-- PNJ v2 : le garde (Config.Assets.modelsV2.guards.knight) remplace le chevalier à sa hauteur propre (attribut TargetHeight, 5 studs)
+					local okH, th = pcall(function()
+						return clone:GetAttribute("TargetHeight")
+					end)
+					local kh = (okH and type(th) == "number" and th > 0) and th or Config.Assets.guardHeights.knight
+					if setModel(clone, v.part.Position.X, 0, v.wz, nil, kh, parent, 0) then
 						local old = v.vis
 						v.vis = { model = clone, off = CFrame.new(v.part.Position.X, 0, v.wz):ToObjectSpace(clone:GetPivot()) }
 						if old and old.fallback and old.model then -- le modèle Blender remplace la silhouette de repli

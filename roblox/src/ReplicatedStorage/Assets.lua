@@ -629,6 +629,8 @@ function Assets.new(Config, deps)
 		local prefix = key:match("^(%a+):")
 		if prefix == "p" then
 			return "pets"
+		elseif prefix == "pv" then
+			return "pets v2"
 		elseif prefix == "r" then
 			return "œufs"
 		elseif prefix == "d" then
@@ -792,33 +794,75 @@ function Assets.new(Config, deps)
 		table.sort(idxs, function(a, b)
 			return tostring(a) < tostring(b)
 		end)
+		-- BESTIAIRE V2 (drapeau cfg.petsV2Enabled) : modèles v2 d'abord (clés « pv:<indice> », plafond cfg.petsV2MaxParts) ; une espèce dont le v2 est
+		-- chargé ne recharge pas son ancien modèle. Un v2 absent ou en échec : l'ancien modèle (ci-dessous) puis le repli procédural.
+		local v2ok = {}
+		if A.petsV2On() then
+			local v2idx = {}
+			for idx in pairs(cfg.petsV2) do
+				v2idx[#v2idx + 1] = idx
+			end
+			table.sort(v2idx, function(a, b)
+				return tostring(a) < tostring(b)
+			end)
+			local v2entries = {}
+			for _, idx in ipairs(v2idx) do
+				local id = cfg.petsV2[idx]
+				if type(idx) == "number" and Config.PETS[idx] and type(id) == "number" and id > 0 and id % 1 == 0 then
+					v2entries[#v2entries + 1] = { key = "pv:" .. idx, id = id, cap = cfg.petsV2MaxParts or cfg.petsMaxPartsNew or cfg.maxParts }
+				else
+					A.status["pv:" .. tostring(idx)] = { ok = false, reason = "entrée invalide" }
+				end
+			end
+			loaded = A.loadMany(v2entries)
+			for _, e in ipairs(v2entries) do
+				if A.status[e.key] and A.status[e.key].ok then
+					v2ok[e.key:sub(4)] = true
+				end
+			end
+		end
 		local entries = {}
 		for _, idx in ipairs(idxs) do
 			local isNew = cfg.pets[idx] == nil
 			local id = cfg.pets[idx] or newIds[idx]
-			if type(idx) == "number" and Config.PETS[idx] and type(id) == "number" and id > 0 and id % 1 == 0 then
+			if v2ok[tostring(idx)] then
+				-- modèle v2 chargé : l'ancien n'est pas demandé (un seul modèle par espèce)
+			elseif type(idx) == "number" and Config.PETS[idx] and type(id) == "number" and id > 0 and id % 1 == 0 then
 				entries[#entries + 1] = { key = "p:" .. idx, id = id, cap = isNew and (cfg.petsMaxPartsNew or cfg.petsMaxParts or cfg.maxParts) or (cfg.petsMaxParts or cfg.maxParts) }
 			else
 				A.status["p:" .. tostring(idx)] = { ok = false, reason = "entrée invalide" }
 			end
 		end
-		loaded = A.loadMany(entries)
+		loaded = loaded + A.loadMany(entries)
 		return loaded
 	end
 
-	-- Copie du modèle du pet d'espèce `petIdx`, ou nil (repli : pet procédural).
+	-- Bestiaire v2 actif (drapeau Config.Assets.petsV2Enabled et table petsV2).
+	function A.petsV2On()
+		return cfg.petsV2Enabled == true and type(cfg.petsV2) == "table"
+	end
+
+	-- Copie du modèle du pet d'espèce `petIdx`, ou nil (repli : pet procédural). Bestiaire v2 actif : le modèle v2 s'il est chargé, sinon l'ancien.
+	-- Attribut ModelV2 = true sur une copie v2 (diagnostic, tests).
 	function A.clonePet(petIdx)
 		if cfg.Enabled ~= true then
 			return nil
 		end
-		local template = A.templates["p:" .. tostring(petIdx)]
+		local template = A.petsV2On() and A.templates["pv:" .. tostring(petIdx)] or nil
+		local v2 = template ~= nil
+		template = template or A.templates["p:" .. tostring(petIdx)]
 		if not template then
 			return nil
 		end
 		local ok, clone = pcall(function()
 			return template:Clone()
 		end)
-		if ok then
+		if ok and clone ~= nil then
+			if v2 then
+				pcall(function()
+					clone:SetAttribute("ModelV2", true)
+				end)
+			end
 			return clone
 		end
 		return nil
@@ -946,6 +990,35 @@ function Assets.new(Config, deps)
 		if cfg.Enabled ~= true or type(g) ~= "table" then
 			return 0
 		end
+		-- PNJ V2 (cfg.modelsV2[groupe], drapeau cfg.modelsV2Enabled) : chargés d'abord (clés « m:groupe.clé.v2 ») ; une clé dont le v2 est chargé ne charge
+		-- pas son ancien modèle ; un v2 en échec garde l'ancien modèle (chargé ensuite, comme avant), puis le repli procédural.
+		local v2loaded, v2done = 0, {}
+		local v2g = A.modelsV2On() and cfg.modelsV2[group] or nil
+		if type(v2g) == "table" then
+			local vkeys = {}
+			for key in pairs(v2g) do
+				if g[key] ~= nil and (not only or only[key]) then
+					vkeys[#vkeys + 1] = key
+				end
+			end
+			table.sort(vkeys)
+			local ventries = {}
+			for _, key in ipairs(vkeys) do
+				local id = v2g[key]
+				local vkey = "m:" .. group .. "." .. key .. ".v2"
+				if type(id) == "number" and id > 0 and id % 1 == 0 then
+					ventries[#ventries + 1] = { key = vkey, id = id, cap = cfg.modelsV2MaxParts or cfg.decorMaxParts or cfg.maxParts }
+				else
+					A.status[vkey] = { ok = false, reason = "ID invalide" }
+				end
+			end
+			v2loaded = A.loadMany(ventries)
+			for _, e in ipairs(ventries) do
+				if A.status[e.key] and A.status[e.key].ok then
+					v2done[e.key:sub(3 + #group + 1, -4)] = true
+				end
+			end
+		end
 		local keys = {}
 		for key in pairs(g) do
 			keys[#keys + 1] = key
@@ -953,7 +1026,7 @@ function Assets.new(Config, deps)
 		table.sort(keys)
 		local entries = {}
 		for _, key in ipairs(keys) do
-			local id = (not only or only[key]) and g[key] or nil
+			local id = (not only or only[key]) and not v2done[key] and g[key] or nil
 			local full = group .. "." .. key
 			local cap = (cfg.modelsMaxParts and cfg.modelsMaxParts[full]) or (group == "vfx" and cfg.vfxMaxParts) or cfg.decorMaxParts or cfg.maxParts
 			if not id then
@@ -964,22 +1037,43 @@ function Assets.new(Config, deps)
 				A.status["m:" .. full] = { ok = false, reason = "ID invalide" }
 			end
 		end
-		return A.loadMany(entries)
+		return v2loaded + A.loadMany(entries)
 	end
 
-	-- Copie d'un modèle d'un groupe (ou nil : repli procédural).
+	-- PNJ v2 actifs (drapeau Config.Assets.modelsV2Enabled et table modelsV2).
+	function A.modelsV2On()
+		return cfg.modelsV2Enabled == true and type(cfg.modelsV2) == "table"
+	end
+
+	-- Copie d'un modèle d'un groupe (ou nil : repli procédural). PNJ v2 chargé pour cette clé : la copie v2 (attributs ModelV2 = true et TargetHeight =
+	-- cfg.modelsV2Height["groupe.clé"]), sinon l'ancien modèle.
 	function A.cloneModel(group, key)
 		if cfg.Enabled ~= true then
 			return nil
 		end
-		local template = A.templates["m:" .. tostring(group) .. "." .. tostring(key)]
+		local full = tostring(group) .. "." .. tostring(key)
+		local template = A.modelsV2On() and A.templates["m:" .. full .. ".v2"] or nil
+		local v2 = template ~= nil
+		template = template or A.templates["m:" .. full]
 		if not template then
 			return nil
 		end
 		local ok, clone = pcall(function()
 			return template:Clone()
 		end)
-		return ok and clone or nil
+		if not ok or clone == nil then
+			return nil
+		end
+		if v2 then
+			local h = type(cfg.modelsV2Height) == "table" and cfg.modelsV2Height[full] or nil
+			pcall(function()
+				clone:SetAttribute("ModelV2", true)
+				if type(h) == "number" then
+					clone:SetAttribute("TargetHeight", h)
+				end
+			end)
+		end
+		return clone
 	end
 
 	-- Copie d'un accessoire (clone du modèle chargé une seule fois : jamais de LoadAsset répété), ou nil.

@@ -911,10 +911,13 @@ Config.Assets = {
 	},
 	-- Lot 9 : modèles des 60 nouvelles espèces (numéro C.2 -> identifiant), branchés au lot 11 ; plafond de Parts propre.
 	petsNew = {},
-	-- Lot modèles texturés : 3 pets PILOTES texturés (fourrure, laine, écailles), NON branchés : ils ne remplacent pas les pets actuels tant que
-	-- petsV2Enabled est faux (activation prévue dans un lot suivant, après vérification dans Studio). Clé = nom d'espèce, valeur = id du modèle.
+	-- BESTIAIRE V2 (91 modèles « semi-réalistes texturés », fourrure / laine / écailles posées par Textures.lua) : indice d'espèce -> id, rempli plus bas
+	-- depuis Bestiary.ASSET_IDS_V2 (source unique). petsV2Enabled = false tant que le rendu n'a pas été vérifié dans Studio : les pets actuels restent.
+	-- Vrai : Assets.loadPets charge d'abord les modèles v2 (plafond petsV2MaxParts) ; une espèce dont le v2 échoue (refusé, trop lourd, délai) recharge son
+	-- modèle actuel (pets / petsNew), puis le repli procédural. Les 3 pilotes du lot précédent (mouton, loup, dragon) sont remplacés par cette table.
 	petsV2Enabled = false,
-	petsV2 = { mouton = 138371932629510, loup = 115861238371635, dragon = 135049940261751 },
+	petsV2 = {},
+	petsV2MaxParts = 40,
 	petsMaxPartsNew = 40,
 	combatMaxParts = 40, -- mobs étape 1 : plafond de Parts de la copie publiée pour le combat (ReplicatedStorage.PetModels) ; au-delà, repli procédural du combat
 	petsMaxParts = 120, -- plafond de Parts d'un modèle de pet (cloné pour chaque pet affiché)
@@ -931,6 +934,9 @@ if Config.BESTIARY then
 	for idx, id in pairs(Config.BESTIARY.ASSET_IDS) do
 		Config.Assets.petsNew[idx] = id
 	end
+	for idx, id in pairs(Config.BESTIARY.ASSET_IDS_V2 or {}) do -- bestiaire v2 (drapeau Config.Assets.petsV2Enabled)
+		Config.Assets.petsV2[idx] = id
+	end
 end
 
 ---------------------------------------------------------------- Lot « modèles texturés » (pipeline DA « Stylized Semi-Realistic »)
@@ -942,7 +948,7 @@ Config.TEXTURES = {
 	tuile = 84956760814466, pierre = 139087657363856, crepi = 84877902628183, bois = 86073055670526, herbe = 106137902707112, terre = 108780952429433,
 	metal = 124258798760604, tissu = 109007345333819, coquille = 100917487332735, rocher = 136294181330000, ecorce = 75447102408261,
 	feuille = 123886749424942, -- feuille v2 (tex_feuille, table des arbres v3)
-	fourrure = 86791749182450, laine = 136403113666452, ecailles = 93820642860204, -- pets v2 (pilotes : Config.Assets.petsV2, désactivés)
+	fourrure = 86791749182450, laine = 136403113666452, ecailles = 93820642860204, -- bestiaire v2 (Config.Assets.petsV2, drapeau petsV2Enabled)
 	oeuf_r1 = 139083065508048, oeuf_r2 = 111041468550422, oeuf_r3 = 126872849259393, oeuf_r4 = 73905498237405, oeuf_r5 = 137535993940093,
 	oeuf_r6 = 123981712616870, oeuf_r7 = 111406206599013, oeuf_r8 = 121329842203849, oeuf_r9 = 139656184516692, oeuf_r10 = 133380601162538,
 }
@@ -2364,7 +2370,11 @@ Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +
 -- B.3 Tapis roulant central.
 Config.BELT = {
 	speed = 3, length = 60, maxEggs = 12, interval = 5, priceRatio = 0.6, buyCooldown = 3, legendaryDelay = 2, legendaryPerMinute = 1,
-	weights = { normal = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 }, golden = { 29.3205, 14.55, 31.5, 15.75, 6.5, 1.9, 0.469925, 0.009, 0, 0.000575 } }, -- lot 9 : doré = x2 à x2,5 du standard sur les raretés >= Rare (mesuré : +15 à +35 % de progression)
+	-- BESTIAIRE V2 (91 espèces) : les raretés de base (Commun, Peu commun, Rare) cèdent 10 % de leur poids aux raretés Épique à Ultra Rare, où vivent les
+	-- nouvelles espèces (Secret et Divin INCHANGÉS : rythme « Divin ≈ 2 mois » du lot 16). Doré = x2,25 du standard sur Rare..Ultra Rare (règle du lot 9).
+	-- Avant : normal { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 } ; doré { 29.3205, 14.55, 31.5, 15.75, 6.5, 1.9, 0.469925, 0.009, 0, 0.000575 }.
+	-- Table complète et mesures : roblox/BESTIAIRE_V2_NOTES.md.
+	weights = { normal = { 45.033, 22.5, 12.6, 11, 6.3, 2.05, 0.51275, 0.004, 0, 0.00025 }, golden = { 18.0113, 8.9379375, 28.35, 24.75, 14.175, 4.6125, 1.1536875, 0.009, 0, 0.000575 } }, -- lot 9 : doré = x2 à x2,5 du standard sur les raretés >= Rare (mesuré : +15 à +35 % de progression)
 	golden = { interval = 4, seconds = 600, maxSeconds = 2592000 }, welcome = { delay = 20, maxHatched = 5, speed = 1.5, retry = 6, retries = 5 }, -- vague 1 (A2-A5) : œuf de bienvenue plus lent (40 s de traversée), reposé 6 s après chaque passage manqué jusqu'à ce qu'il soit pris (5 nouvelles chances par session au plus : pas de rappel sans fin pour un joueur absent) ; -- lot 9 : doré 3 s -> 4 s (trop fort : -34 % de temps au premier Mythique)
 	private = { interval = 180, pending = 3, width = 10, depth = 3, x = -17, z = -19 }, -- tapis privé : coin avant-gauche de la base (vague 1, audit A2-D : hors du trajet spawn -> emplacements, loin des invites des pads), x et z locaux de son centre
 }
@@ -2605,7 +2615,7 @@ Config.CALENDAR = {
 -- r1..r8 et r10 (décision : la valeur du brief r8 = 0,04, r10 = 0,01 sous-estimait la rareté réelle du lot 9 d'un facteur 2 à 5) ; r9 Exclusif ne sort jamais du tapis
 -- (poids 0, achat seulement) : référence 0,006 (plus rare que Secret 0,008, moins que Divin 0,005), car le compteur exige un poids > 0. N figé dans le slot à l'éclosion
 -- (slot.o, slot.ov = version) : changer REF plus tard ne réécrit jamais un ancien chiffre ; un slot sans `o` (pet éclos avant le lot 10) affiche « — ».
-Config.ODDS = { version = 1, billboardMin = 1000, REF = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0.001, 0.00025 } }
+Config.ODDS = { version = 1, billboardMin = 1000, REF = { 45.033, 22.5, 12.6, 11, 6.3, 2.05, 0.51275, 0.004, 0.001, 0.00025 } } -- bestiaire v2 : = tapis standard (avant 50.037, 25, 14, 7, 2.9, 0.85, 0.20875)
 -- LOT 10 : effets d'éclosion (HatchPlan + HatchFx) et de combat (IntroPlan + BattleIntro, TypeFx). replaceCine : la cinématique 3D d'éclosion (CinematicKit.hatchPlan)
 -- n'est plus jouée (HatchFx gère lui-même le zoom). Mobile : reduced (particules / 2), plafonds 220 / 120 / 80 instances (dans les modules), 30 FPS visés.
 Config.HATCH_FX = { Enabled = true, replaceCine = true, billboardSeconds = 6 }
@@ -2815,6 +2825,19 @@ Config.Assets.models.hub.calendar = 134196650002859 -- calendrier mural de 30 ca
 for _, k in ipairs({ "npc.pip", "npc.lina", "npc.bruno", "npc.kai", "npc.nora", "event.pumpkin", "event.xmasTree", "event.springArch", "hub.calendar" }) do
 	Config.Assets.modelsMaxParts[k] = 220
 end
+-- PNJ V2 (roblox/blender/uploaded_ids_pnj.json, 4 FBX Approved : 5 studs de haut, enfant 3,75 ; devant -Z, pivot au sol, statiques). Chaque archétype
+-- REMPLACE le modèle d'un PNJ actuel équivalent (Assets.cloneModel rend le v2 s'il est chargé, sinon l'ancien modèle, sinon le repli procédural) :
+--   marchand -> Pip le Colporteur (marchand ambulant) ; fermier -> Bruno le Costaud (Terre / Feu, marteau) ; enfant -> Lina la Dresseuse (jeune
+--   dresseuse) ; garde -> chevaliers du château (guards.knight, gardes qui patrouillent). Nora et Maître Kaï gardent leur modèle (aucun archétype proche).
+-- `modelsV2[groupe][clé]` = id ; `modelsV2Height["groupe.clé"]` = hauteur visée (attribut TargetHeight de la copie). Drapeau : modelsV2Enabled.
+Config.Assets.npcV2 = { fermier = 90776600504932, marchand = 80445008196571, garde = 82147975925970, enfant = 128855965774598 }
+Config.Assets.modelsV2Enabled = true
+Config.Assets.modelsV2 = {
+	npc = { pip = Config.Assets.npcV2.marchand, bruno = Config.Assets.npcV2.fermier, lina = Config.Assets.npcV2.enfant },
+	guards = { knight = Config.Assets.npcV2.garde },
+}
+Config.Assets.modelsV2Height = { ["npc.pip"] = 5, ["npc.bruno"] = 5, ["npc.lina"] = 3.75, ["guards.knight"] = 5 }
+Config.Assets.modelsV2MaxParts = 60 -- PNJ v2 : statiques, quelques maillages texturés ; au-delà : refusé (ancien modèle)
 -- Affichage des PNJ (client) : hauteur visée, largeur de Pip avec sa charrette, distance d'arrêt devant le joueur, durée de la marche d'approche.
 Config.NPC_VIEW = { height = 6, pipWidth = 9, stopAt = 7, walkSeconds = 3.5 }
 -- Décor d'un événement limité : clé `decor` de EVENTS_CAL -> modèle du groupe `event` (sans modèle : repli procédural). Calendrier mural : décalage depuis le kiosque.

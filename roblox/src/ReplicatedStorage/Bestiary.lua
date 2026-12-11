@@ -1,5 +1,5 @@
 -- ModuleScript : ReplicatedStorage/Bestiary (LOT 11, C.1 et C.2 de obsidian-studio/Jeux/LOTS_9_PLUS.md)
--- Les 78 espèces de Chipe-Œufs. MODULE DE DONNÉES PUR : aucun service Roblox, seulement `Color3.fromRGB` (global Roblox ; simulé par les tests).
+-- Les 91 espèces de Chipe-Œufs (78 du lot 11 + 13 du bestiaire v2, indices 79 à 91). MODULE DE DONNÉES PUR : aucun service Roblox, seulement `Color3.fromRGB` (global Roblox ; simulé par les tests).
 -- Config.PETS = Bestiary.PETS (voir README « Brancher »). L'INDICE D'ESPÈCE EST STABLE POUR TOUJOURS : il est stocké dans les profils (dex, pets, défenses PvP).
 -- Les indices 1 à 18 sont les 18 espèces historiques, identiques octet pour octet à l'ancien Config.PETS (nom, revenu, couleur, repli) : ne jamais les modifier.
 --
@@ -13,7 +13,7 @@
 local Bestiary = {}
 
 Bestiary.VERSION = 1
-Bestiary.COUNT = 78
+Bestiary.COUNT = 91
 Bestiary.LEGACY_COUNT = 18
 
 Bestiary.PETS = {
@@ -644,6 +644,182 @@ Bestiary.PETS = {
 		scale = 1.3,
 		model = "pet_baleine_des_etoiles",
 	},
+	-- BESTIAIRE V2 (indices 79 à 91, ajoutés EN FIN : les indices 1 à 78 ne bougent jamais). Modèle = FBX v2 (seul modèle de ces espèces).
+	{
+		tier = 5,
+		emoji = "🕷",
+		name = "Araignée géante",
+		inc = 230,
+		color = Color3.fromRGB(46, 36, 52),
+		ears = "none",
+		extra = "tentacles",
+		accent = Color3.fromRGB(214, 58, 58),
+		scale = 1.05,
+		model = "pet_araignee_geante_v2",
+	},
+	{
+		tier = 5,
+		emoji = "🦍",
+		name = "Yéti",
+		inc = 390,
+		color = Color3.fromRGB(236, 242, 250),
+		ears = "round",
+		extra = "mane",
+		accent = Color3.fromRGB(140, 196, 230),
+		scale = 1.2,
+		model = "pet_yeti_v2",
+	},
+	{
+		tier = 6,
+		emoji = "🦂",
+		name = "Scorpion des abysses",
+		inc = 1650,
+		color = Color3.fromRGB(36, 58, 110),
+		ears = "none",
+		extra = "tail",
+		extra2 = "shell",
+		accent = Color3.fromRGB(90, 230, 255),
+		glow = true,
+		scale = 1.1,
+		model = "pet_scorpion_abysses_v2",
+	},
+	{
+		tier = 6,
+		emoji = "🐂",
+		name = "Minotaure",
+		inc = 2300,
+		color = Color3.fromRGB(112, 72, 42),
+		ears = "round",
+		extra = "horn",
+		accent = Color3.fromRGB(232, 220, 190),
+		scale = 1.2,
+		model = "pet_minotaure_v2",
+	},
+	{
+		tier = 6,
+		emoji = "🌊",
+		name = "Kelpie",
+		inc = 2800,
+		color = Color3.fromRGB(36, 118, 128),
+		ears = "point",
+		extra = "mane",
+		extra2 = "tail",
+		accent = Color3.fromRGB(120, 240, 200),
+		glow = true,
+		scale = 1.1,
+		model = "pet_kelpie_v2",
+	},
+	{
+		tier = 7,
+		emoji = "🐍",
+		name = "Basilic",
+		inc = 16000,
+		color = Color3.fromRGB(70, 120, 50),
+		ears = "none",
+		extra = "tail",
+		extra2 = "crystals",
+		accent = Color3.fromRGB(232, 210, 60),
+		glow = true,
+		scale = 1.1,
+		model = "pet_basilic_v2",
+	},
+	{
+		tier = 7,
+		emoji = "🐕",
+		name = "Cerbère",
+		inc = 21000,
+		color = Color3.fromRGB(52, 32, 32),
+		ears = "point",
+		extra = "heads3",
+		extra2 = "tail",
+		accent = Color3.fromRGB(255, 96, 30),
+		glow = true,
+		scale = 1.15,
+		model = "pet_cerbere_v2",
+	},
+	{
+		tier = 7,
+		emoji = "🦁",
+		name = "Manticore",
+		inc = 24000,
+		color = Color3.fromRGB(200, 112, 52),
+		ears = "round",
+		extra = "mane",
+		extra2 = "wings",
+		accent = Color3.fromRGB(122, 40, 40),
+		scale = 1.15,
+		model = "pet_manticore_v2",
+	},
+	{
+		tier = 8,
+		emoji = "🏺",
+		name = "Sphinx",
+		inc = 95000,
+		color = Color3.fromRGB(230, 190, 110),
+		ears = "round",
+		extra = "wings",
+		extra2 = "halo",
+		accent = Color3.fromRGB(70, 110, 200),
+		glow = true,
+		scale = 1.15,
+		model = "pet_sphinx_v2",
+	},
+	{
+		tier = 8,
+		emoji = "🦌",
+		name = "Wendigo",
+		inc = 105000,
+		color = Color3.fromRGB(92, 82, 72),
+		ears = "point",
+		extra = "horn",
+		extra2 = "crystals",
+		accent = Color3.fromRGB(150, 230, 255),
+		glow = true,
+		scale = 1.2,
+		model = "pet_wendigo_v2",
+	},
+	{
+		tier = 8,
+		emoji = "🐺",
+		name = "Fenrir",
+		inc = 115000,
+		color = Color3.fromRGB(60, 60, 82),
+		ears = "point",
+		extra = "chains",
+		extra2 = "tail",
+		accent = Color3.fromRGB(255, 230, 80),
+		glow = true,
+		scale = 1.25,
+		model = "pet_fenrir_v2",
+	},
+	{
+		tier = 10,
+		emoji = "💀",
+		name = "Dragon squelette",
+		inc = 600000,
+		color = Color3.fromRGB(226, 220, 206),
+		ears = "none",
+		extra = "wings2",
+		extra2 = "tail",
+		accent = Color3.fromRGB(120, 255, 140),
+		glow = true,
+		scale = 1.3,
+		model = "pet_dragon_squelette_v2",
+	},
+	{
+		tier = 10,
+		emoji = "⚰",
+		name = "Faucheur",
+		inc = 800000,
+		color = Color3.fromRGB(30, 26, 42),
+		ears = "none",
+		extra = "halo",
+		extra2 = "chains",
+		accent = Color3.fromRGB(176, 77, 255),
+		glow = true,
+		scale = 1.2,
+		model = "pet_faucheur_v2",
+	},
 }
 
 -- Type et compétence FINAUX de chacune des 78 espèces (C.1 avec les 6 changements de type, puis C.2). Vocabulaire du lot 12 (9 types, compétences
@@ -728,6 +904,19 @@ Bestiary.SPECIES_TYPE = {
 	"Ciel",
 	"Foudre",
 	"Eau",
+	"Ombre",
+	"Glace",
+	"Eau",
+	"Terre",
+	"Eau",
+	"Plante",
+	"Feu",
+	"Foudre",
+	"Lumière",
+	"Glace",
+	"Foudre",
+	"Ombre",
+	"Ombre",
 }
 Bestiary.SPECIES_SKILL = {
 	"focus",
@@ -808,6 +997,19 @@ Bestiary.SPECIES_SKILL = {
 	"focus",
 	"chain",
 	"heal",
+	"drain",
+	"freeze",
+	"stun",
+	"bulwark",
+	"heal",
+	"freeze",
+	"chain",
+	"strike",
+	"focus",
+	"drain",
+	"chain",
+	"chain",
+	"drain",
 }
 
 -- Vocabulaire ACTUEL de Battle.lua (6 types Feu/Eau/Nature/Ciel/Ombre/Lumière, 6 compétences) : à brancher dès le lot 11. Les 18 premières valeurs sont
@@ -891,6 +1093,19 @@ Bestiary.SPECIES_TYPE6 = {
 	"Ciel",
 	"Ciel",
 	"Eau",
+	"Ombre",
+	"Eau",
+	"Eau",
+	"Nature",
+	"Eau",
+	"Nature",
+	"Feu",
+	"Ciel",
+	"Lumière",
+	"Eau",
+	"Ciel",
+	"Ombre",
+	"Ombre",
 }
 Bestiary.SPECIES_SKILL6 = {
 	"focus",
@@ -971,6 +1186,19 @@ Bestiary.SPECIES_SKILL6 = {
 	"focus",
 	"strike",
 	"heal",
+	"drain",
+	"stun",
+	"stun",
+	"guard",
+	"heal",
+	"stun",
+	"strike",
+	"strike",
+	"focus",
+	"drain",
+	"strike",
+	"strike",
+	"drain",
 }
 
 Bestiary.TYPES9 = { "Feu", "Eau", "Plante", "Glace", "Foudre", "Terre", "Ciel", "Ombre", "Lumière" }
@@ -1056,6 +1284,19 @@ Bestiary.ASSET_IDS = {
 	[76] = 106663728573110, -- pet_dragon_celeste
 	[77] = 119496911538130, -- pet_qilin_sacre
 	[78] = 122467490138604, -- pet_baleine_des_etoiles
+	[79] = 121250905572798, -- pet_araignee_geante_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[80] = 84005353304038, -- pet_yeti_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[81] = 101180888313305, -- pet_scorpion_abysses_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[82] = 126181003537534, -- pet_minotaure_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[83] = 139232787333601, -- pet_kelpie_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[84] = 124225344975045, -- pet_basilic_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[85] = 127499199840975, -- pet_cerbere_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[86] = 72986122695527, -- pet_manticore_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[87] = 85196715930254, -- pet_sphinx_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[88] = 89473973017456, -- pet_wendigo_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[89] = 120336586242392, -- pet_fenrir_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[90] = 114905361421986, -- pet_dragon_squelette_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[91] = 103992753521184, -- pet_faucheur_v2 (bestiaire v2 : seul modèle de l'espèce)
 }
 -- Correspondance inverse : nom du modèle Blender -> indice d'espèce.
 Bestiary.ASSET_SPECIES = {
@@ -1119,6 +1360,210 @@ Bestiary.ASSET_SPECIES = {
 	pet_dragon_celeste = 76,
 	pet_qilin_sacre = 77,
 	pet_baleine_des_etoiles = 78,
+	pet_araignee_geante_v2 = 79,
+	pet_yeti_v2 = 80,
+	pet_scorpion_abysses_v2 = 81,
+	pet_minotaure_v2 = 82,
+	pet_kelpie_v2 = 83,
+	pet_basilic_v2 = 84,
+	pet_cerbere_v2 = 85,
+	pet_manticore_v2 = 86,
+	pet_sphinx_v2 = 87,
+	pet_wendigo_v2 = 88,
+	pet_fenrir_v2 = 89,
+	pet_dragon_squelette_v2 = 90,
+	pet_faucheur_v2 = 91,
+}
+
+
+-- BESTIAIRE V2 : modèles « semi-réalistes texturés » des 91 espèces (roblox/blender/uploaded_ids_bestiaire.json, clé = nom FBX sans extension).
+-- Indice d'espèce -> nom FBX v2 ; ASSET_IDS_V2 : indice -> identifiant (tous Approved). Branchés par Config.Assets.petsV2 (drapeau petsV2Enabled) ;
+-- une espèce dont le modèle v2 échoue garde son modèle actuel (Config.Assets.pets / petsNew), puis le repli procédural.
+Bestiary.MODEL_V2 = {
+	[1] = "PetPoussin_v2",
+	[2] = "PetHamster_v2",
+	[3] = "PetLapin_v2",
+	[4] = "PetChat_v2",
+	[5] = "PetChien_v2",
+	[6] = "PetRenard_v2",
+	[7] = "PetPanda_v2",
+	[8] = "PetHibou_v2",
+	[9] = "PetManchot_v2",
+	[10] = "PetLion_v2",
+	[11] = "PetTigre_v2",
+	[12] = "PetLicorne_v2",
+	[13] = "PetDragon_v2",
+	[14] = "PetTRex_v2",
+	[15] = "PetKraken_v2",
+	[16] = "PetAlien_v2",
+	[17] = "PetCalmar_v2",
+	[18] = "PetWyrm_v2",
+	[19] = "pet_souris_v2",
+	[20] = "pet_grenouille_v2",
+	[21] = "pet_canard_v2",
+	[22] = "pet_escargot_v2",
+	[23] = "pet_bebe_phoque_v2",
+	[24] = "pet_abeille_v2",
+	[25] = "pet_coccinelle_v2",
+	[26] = "pet_tortue_v2",
+	[27] = "pet_cochon_v2",
+	[28] = "pet_mouton_v2",
+	[29] = "pet_herisson_v2",
+	[30] = "pet_chauve_souris_v2",
+	[31] = "pet_perroquet_v2",
+	[32] = "pet_salamandre_v2",
+	[33] = "pet_lievre_arctique_v2",
+	[34] = "pet_ecureuil_etincelle_v2",
+	[35] = "pet_castor_v2",
+	[36] = "pet_crocodile_v2",
+	[37] = "pet_cheval_v2",
+	[38] = "pet_loup_gris_v2",
+	[39] = "pet_koala_v2",
+	[40] = "pet_morse_v2",
+	[41] = "pet_aigle_v2",
+	[42] = "pet_anguille_electrique_v2",
+	[43] = "pet_ours_brun_v2",
+	[44] = "pet_requin_v2",
+	[45] = "pet_cameleon_v2",
+	[46] = "pet_renne_v2",
+	[47] = "pet_belier_ardent_v2",
+	[48] = "pet_lynx_tonnerre_v2",
+	[49] = "pet_flamant_rose_v2",
+	[50] = "pet_leopard_des_neiges_v2",
+	[51] = "pet_requin_eclair_v2",
+	[52] = "pet_griffon_v2",
+	[53] = "pet_mammouth_v2",
+	[54] = "pet_pegase_v2",
+	[55] = "pet_panthere_d_ombre_v2",
+	[56] = "pet_phenix_de_feu_v2",
+	[57] = "pet_loup_de_glace_v2",
+	[58] = "pet_hydre_des_marais_v2",
+	[59] = "pet_golem_de_pierre_v2",
+	[60] = "pet_tigre_aile_a_runes_v2",
+	[61] = "pet_serpent_foudre_v2",
+	[62] = "pet_loup_de_cristaux_v2",
+	[63] = "pet_renard_a_neuf_queues_v2",
+	[64] = "pet_dragon_de_lave_v2",
+	[65] = "pet_oiseau_tonnerre_v2",
+	[66] = "pet_chimere_d_ombre_v2",
+	[67] = "pet_demon_enchaine_v2",
+	[68] = "pet_phenix_solaire_v2",
+	[69] = "pet_leviathan_v2",
+	[70] = "pet_dragon_de_cristal_v2",
+	[71] = "pet_titan_de_l_orage_v2",
+	[72] = "pet_loup_garou_citrouille_v2",
+	[73] = "pet_renne_etoile_v2",
+	[74] = "pet_corbeau_couronne_v2",
+	[75] = "pet_seraphin_lion_v2",
+	[76] = "pet_dragon_celeste_v2",
+	[77] = "pet_qilin_sacre_v2",
+	[78] = "pet_baleine_des_etoiles_v2",
+	[79] = "pet_araignee_geante_v2",
+	[80] = "pet_yeti_v2",
+	[81] = "pet_scorpion_abysses_v2",
+	[82] = "pet_minotaure_v2",
+	[83] = "pet_kelpie_v2",
+	[84] = "pet_basilic_v2",
+	[85] = "pet_cerbere_v2",
+	[86] = "pet_manticore_v2",
+	[87] = "pet_sphinx_v2",
+	[88] = "pet_wendigo_v2",
+	[89] = "pet_fenrir_v2",
+	[90] = "pet_dragon_squelette_v2",
+	[91] = "pet_faucheur_v2",
+}
+Bestiary.ASSET_IDS_V2 = {
+	[1] = 91419191578360, -- PetPoussin_v2
+	[2] = 88357569117742, -- PetHamster_v2
+	[3] = 95451982992398, -- PetLapin_v2
+	[4] = 122958894108664, -- PetChat_v2
+	[5] = 125801611059857, -- PetChien_v2
+	[6] = 113998997996220, -- PetRenard_v2
+	[7] = 79072674869480, -- PetPanda_v2
+	[8] = 80614843922237, -- PetHibou_v2
+	[9] = 121098338520412, -- PetManchot_v2
+	[10] = 133903328088238, -- PetLion_v2
+	[11] = 93711809180751, -- PetTigre_v2
+	[12] = 137783886802359, -- PetLicorne_v2
+	[13] = 125918652469406, -- PetDragon_v2
+	[14] = 101959765391423, -- PetTRex_v2
+	[15] = 111806335258383, -- PetKraken_v2
+	[16] = 97287774672024, -- PetAlien_v2
+	[17] = 76114745024245, -- PetCalmar_v2
+	[18] = 77132333256288, -- PetWyrm_v2
+	[19] = 82118767251216, -- pet_souris_v2
+	[20] = 121258647026586, -- pet_grenouille_v2
+	[21] = 102154620629001, -- pet_canard_v2
+	[22] = 94937774463292, -- pet_escargot_v2
+	[23] = 99069760391088, -- pet_bebe_phoque_v2
+	[24] = 104513070184758, -- pet_abeille_v2
+	[25] = 113733350855989, -- pet_coccinelle_v2
+	[26] = 133834011626534, -- pet_tortue_v2
+	[27] = 136757416358126, -- pet_cochon_v2
+	[28] = 77803717029376, -- pet_mouton_v2
+	[29] = 77338718289188, -- pet_herisson_v2
+	[30] = 128838310702974, -- pet_chauve_souris_v2
+	[31] = 122830948127510, -- pet_perroquet_v2
+	[32] = 88978671773589, -- pet_salamandre_v2
+	[33] = 71416080957137, -- pet_lievre_arctique_v2
+	[34] = 94561530599867, -- pet_ecureuil_etincelle_v2
+	[35] = 140020436972913, -- pet_castor_v2
+	[36] = 111015975287894, -- pet_crocodile_v2
+	[37] = 114912780169143, -- pet_cheval_v2
+	[38] = 100129073441219, -- pet_loup_gris_v2
+	[39] = 95812522392328, -- pet_koala_v2
+	[40] = 81537871865715, -- pet_morse_v2
+	[41] = 110507767024231, -- pet_aigle_v2
+	[42] = 85366981427374, -- pet_anguille_electrique_v2
+	[43] = 86297039001136, -- pet_ours_brun_v2
+	[44] = 105134093058323, -- pet_requin_v2
+	[45] = 83310784744660, -- pet_cameleon_v2
+	[46] = 109721101947618, -- pet_renne_v2
+	[47] = 129042606290005, -- pet_belier_ardent_v2
+	[48] = 112519773158740, -- pet_lynx_tonnerre_v2
+	[49] = 99199093626654, -- pet_flamant_rose_v2
+	[50] = 98415743316315, -- pet_leopard_des_neiges_v2
+	[51] = 103414928443985, -- pet_requin_eclair_v2
+	[52] = 131093644852371, -- pet_griffon_v2
+	[53] = 102505650853205, -- pet_mammouth_v2
+	[54] = 71925730195681, -- pet_pegase_v2
+	[55] = 101632120710120, -- pet_panthere_d_ombre_v2
+	[56] = 100794397033007, -- pet_phenix_de_feu_v2
+	[57] = 124724770045274, -- pet_loup_de_glace_v2
+	[58] = 114829259441632, -- pet_hydre_des_marais_v2
+	[59] = 114726081683887, -- pet_golem_de_pierre_v2
+	[60] = 79330732904994, -- pet_tigre_aile_a_runes_v2
+	[61] = 83982531373073, -- pet_serpent_foudre_v2
+	[62] = 73821833946461, -- pet_loup_de_cristaux_v2
+	[63] = 92718360218235, -- pet_renard_a_neuf_queues_v2
+	[64] = 102790798928382, -- pet_dragon_de_lave_v2
+	[65] = 103581110541351, -- pet_oiseau_tonnerre_v2
+	[66] = 111714314842462, -- pet_chimere_d_ombre_v2
+	[67] = 90801416220381, -- pet_demon_enchaine_v2
+	[68] = 91030847625581, -- pet_phenix_solaire_v2
+	[69] = 106365967488352, -- pet_leviathan_v2
+	[70] = 138580242174583, -- pet_dragon_de_cristal_v2
+	[71] = 112760853223685, -- pet_titan_de_l_orage_v2
+	[72] = 115756284110584, -- pet_loup_garou_citrouille_v2
+	[73] = 134802431967401, -- pet_renne_etoile_v2
+	[74] = 128916821755482, -- pet_corbeau_couronne_v2
+	[75] = 74010319169858, -- pet_seraphin_lion_v2
+	[76] = 82819274196106, -- pet_dragon_celeste_v2
+	[77] = 120964044866610, -- pet_qilin_sacre_v2
+	[78] = 98581308070896, -- pet_baleine_des_etoiles_v2
+	[79] = 121250905572798, -- pet_araignee_geante_v2
+	[80] = 84005353304038, -- pet_yeti_v2
+	[81] = 101180888313305, -- pet_scorpion_abysses_v2
+	[82] = 126181003537534, -- pet_minotaure_v2
+	[83] = 139232787333601, -- pet_kelpie_v2
+	[84] = 124225344975045, -- pet_basilic_v2
+	[85] = 127499199840975, -- pet_cerbere_v2
+	[86] = 72986122695527, -- pet_manticore_v2
+	[87] = 85196715930254, -- pet_sphinx_v2
+	[88] = 89473973017456, -- pet_wendigo_v2
+	[89] = 120336586242392, -- pet_fenrir_v2
+	[90] = 114905361421986, -- pet_dragon_squelette_v2
+	[91] = 103992753521184, -- pet_faucheur_v2
 }
 
 -- Rend la liste des indices d'espèces d'une rareté (ordre croissant d'indice).
