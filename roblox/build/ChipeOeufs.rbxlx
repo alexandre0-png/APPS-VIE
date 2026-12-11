@@ -348,7 +348,7 @@ end
 
 return LoadingPlan
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="ReplicatedStorage" referent="RBX81"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX80"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
+<Item class="ReplicatedStorage" referent="RBX82"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX81"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
 -- Toutes les données d'équilibrage du jeu. Modifie ici, rien d'autre à toucher.
 local Config = {}
 
@@ -27276,7 +27276,655 @@ function Hatch3DPlan.fxAt(a)
 end
 
 return Hatch3DPlan
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX79"><Properties><string name="Name">HatchFloor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HatchFloor   (éclosion 3D : plancher d'animation par joueur, décision utilisateur du 2026-12-11)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX79"><Properties><string name="Name">Trade</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Trade   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
+-- MODULE PUR : aucun service Roblox, aucun hasard, jamais d'erreur sur une entrée invalide. Utilisé par le serveur (ServerScriptService/TradeSys, qui décide de
+-- tout) et par le client (TradeUi : textes et états d'affichage seulement). Lua 5.x compatible (pas de +=, pas de continue) pour le lanceur lupa.
+-- Règles :
+--   * un échange = deux côtés ; chaque côté propose de 0 à CONFIG.maxItems emplacements de SA base (pets ou œufs) et, en option, des pièces (plafonnées) ;
+--     au moins un objet au total (jamais de simple virement de pièces) ;
+--   * interdits : rareté >= 9 (Exclusif, Divin), pet en forme 2 (évolution), pet de l'équipe de combat ou qui suit le joueur, œuf payé sans créature garantie
+--     (contenu aléatoire acheté), œuf qui éclot dans moins de CONFIG.minEggSeconds secondes ;
+--   * toute modification d'une offre (d'un côté ou de l'autre) incrémente la version et annule les DEUX confirmations ; on ne peut confirmer qu'une version
+--     précise, CONFIG.confirmDelay secondes au moins après la dernière modification (anti « bait and switch ») ;
+--   * au moment de l'échange : chaque emplacement offert doit contenir EXACTEMENT la même table (référence) et la même empreinte qu'à l'offre, être encore
+--     autorisé, et chaque base doit pouvoir recevoir ; les placements sont calculés AVANT toute écriture, puis appliqués sans aucun appel qui puisse échouer ;
+--   * les objets déplacés sont des COPIES neuves (champs en liste blanche) : aucune référence partagée entre deux profils (un corbeau qui visait l'ancien
+--     œuf voit « œuf parti »).
+local Trade = {}
+
+Trade.CONFIG = {
+	enabled = true,
+	range = 24, -- studs entre les deux joueurs (demande, acceptation, échange)
+	farRange = 40, -- au-delà, un échange ouvert est annulé (le joueur s'est éloigné)
+	maxItems = 4, -- objets au plus par côté
+	maxCoins = 25000, -- pièces au plus par côté (facultatives)
+	maxTier = 8, -- rareté maximale échangeable : jamais Exclusif (9) ni Divin (10)
+	confirmDelay = 4, -- secondes après la dernière modification avant de pouvoir confirmer
+	inviteTtl = 30, -- une demande expire après 30 s
+	idleTtl = 180, -- un échange sans action pendant 3 min est annulé
+	dailyMax = 10, -- échanges conclus par jour UTC et par joueur
+	cooldown = 30, -- secondes entre deux échanges conclus (par joueur)
+	requestCooldown = 6, -- secondes entre deux demandes envoyées
+	targetCooldown = 20, -- secondes avant de redemander au même joueur après un refus ou une expiration
+	minAccountAgeDays = 7, -- âge minimal du compte Roblox
+	minPlayMinutes = 15, -- temps de jeu cumulé minimal
+	minEggSeconds = 10, -- un œuf qui éclot dans moins de 10 s ne s'échange pas
+	bucket = { cap = 12, rate = 3 }, -- anti-rafale : 12 messages d'avance, 3 par seconde ensuite
+	logMax = 500, -- entrées au plus par clé journalière du journal d'audit
+}
+
+-- Messages (français) des refus et des fins d'échange. Aucun emoji de créature.
+Trade.MSG = {
+	disabled = "Les échanges sont fermés pour l'instant.",
+	self = "Tu ne peux pas échanger avec toi-même.",
+	gone = "Ce joueur n'est plus là.",
+	far = "Approche-toi de ce joueur pour échanger (moins de %d studs).",
+	busy = "Termine d'abord ce que tu fais (combat, vol, Château, éclosion).",
+	otherBusy = "Ce joueur est occupé (combat, vol, Château, éclosion).",
+	policy = "Les échanges ne sont pas disponibles pour ton compte.",
+	otherPolicy = "Les échanges ne sont pas disponibles pour ce joueur.",
+	pending = "Vérification du compte en cours : réessaie dans un instant.",
+	age = "Les échanges demandent un compte Roblox de %d jours au moins.",
+	otherAge = "Ce joueur ne peut pas encore échanger (compte trop récent).",
+	play = "Joue encore un peu avant d'échanger (%d min de jeu au total).",
+	otherPlay = "Ce joueur ne peut pas encore échanger (pas assez de temps de jeu).",
+	daily = "Limite atteinte : %d échanges par jour. Reviens demain !",
+	otherDaily = "Ce joueur a atteint sa limite d'échanges du jour.",
+	cooldown = "Patiente encore %d s avant un nouvel échange.",
+	otherCooldown = "Ce joueur vient d'échanger : réessaie dans quelques secondes.",
+	trading = "Tu as déjà un échange en cours.",
+	otherTrading = "Ce joueur est déjà en train d'échanger.",
+	requestCd = "Patiente un peu avant une nouvelle demande.",
+	targetCd = "Ce joueur a déjà reçu ta demande : patiente un moment.",
+	save = "Échange impossible ici : la sauvegarde de l'un de vous est désactivée.",
+	noInvite = "Cette demande a expiré.",
+	sent = "Demande d'échange envoyée à %s.",
+	declined = "%s a refusé l'échange.",
+	expired = "Ta demande d'échange à %s a expiré.",
+	-- fin d'un échange ouvert
+	cancel = "Échange annulé.",
+	left = "L'autre joueur est parti : échange annulé, rien n'a bougé.",
+	movedAway = "Vous vous êtes éloignés : échange annulé, rien n'a bougé.",
+	idle = "Échange annulé (trop longtemps sans action).",
+	busyStop = "Échange annulé : l'un de vous a commencé une autre activité (combat, vol, Château, éclosion).",
+	invalid = "Offre refusée : un de ces objets ne peut pas être échangé.",
+	changed = "Une offre a changé : vérifie puis confirme de nouveau.",
+	space = "Pas assez de place dans une des deux bases.",
+	coins = "Pas assez de pièces pour cette offre.",
+	empty = "Ajoute au moins un pet ou un œuf.",
+	wait = "Vérifie l'offre : confirmation possible dans %d s.",
+	stale = "L'offre a changé : vérifie avant de confirmer.",
+	done = "Échange réussi ! Reçu : %s.",
+	doneNothing = "Échange réussi.",
+}
+
+-- Raisons pour lesquelles un emplacement ne peut pas être proposé (texte court, affiché en grisé dans l'inventaire).
+Trade.WHY = {
+	empty = "Vide",
+	tier = "Trop rare pour l'échange",
+	evolved = "Forme 2 : non échangeable",
+	team = "Dans ton équipe de combat",
+	follow = "Te suit : range-le d'abord",
+	paidRandom = "Œuf payé au contenu aléatoire",
+	hatching = "Éclot dans un instant",
+	invalid = "Indisponible",
+	policy = "Achat Robux : non échangeable",
+}
+
+local function isNum(v)
+	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+local function isInt(v)
+	return isNum(v) and v % 1 == 0
+end
+Trade.isInt = isInt
+
+---------------------------------------------------------------- Objets
+-- Rareté d'un contenu d'emplacement (pet : rareté de l'espèce ; œuf : sa rareté) ; nil si inconnu.
+function Trade.tierOf(Config, sl)
+	if type(sl) ~= "table" then
+		return nil
+	end
+	if sl.k == "p" then
+		local def = Config.PETS and Config.PETS[sl.p]
+		return def and def.tier or nil
+	elseif sl.k == "e" then
+		return isInt(sl.t) and sl.t or nil
+	end
+	return nil
+end
+
+-- Empreinte stable d'un contenu d'emplacement (tout champ qui compte) : une modification en place se voit.
+function Trade.fingerprint(sl)
+	if type(sl) ~= "table" then
+		return "-"
+	end
+	if sl.k == "p" then
+		return table.concat({ "p", tostring(sl.p), tostring(sl.s), tostring(sl.m), tostring(sl.x or 0), tostring(sl.f or 1), tostring(sl.o or "") }, ":")
+	elseif sl.k == "e" then
+		return table.concat({ "e", tostring(sl.t), tostring(sl.ends), tostring(sl.fx or ""), tostring(sl.og or ""), tostring(sl.nst or ""), tostring(sl.rv or "") }, ":")
+	end
+	return "?"
+end
+
+-- Copie NEUVE d'un contenu (champs en liste blanche) : c'est elle qui arrive chez l'autre joueur.
+function Trade.copyItem(sl)
+	if type(sl) ~= "table" then
+		return nil
+	end
+	if sl.k == "p" then
+		return { k = "p", p = sl.p, s = sl.s, m = sl.m, x = sl.x, o = sl.o, ov = sl.ov }
+	elseif sl.k == "e" then
+		return { k = "e", t = sl.t, ends = sl.ends, shield = sl.shield, rv = sl.rv, rvAt = sl.rvAt, og = sl.og, nst = sl.nst, fx = sl.fx }
+	end
+	return nil
+end
+
+-- Ensembles des emplacements de l'équipe de combat et des suiveurs d'un profil.
+function Trade.locks(d)
+	local team, equip = {}, {}
+	if type(d) == "table" then
+		if type(d.battle) == "table" and type(d.battle.team) == "table" then
+			for _, i in ipairs(d.battle.team) do
+				team[i] = true
+			end
+		end
+		if type(d.equip) == "table" then
+			for _, i in ipairs(d.equip) do
+				equip[i] = true
+			end
+		end
+	end
+	return team, equip
+end
+
+-- L'emplacement i (contenu sl) peut-il être proposé ? ctx = { team, equip, now = os.time(), paidOk = true|false }. Retourne ok, code (Trade.WHY).
+function Trade.eligible(Config, sl, i, ctx)
+	local C = Trade.CONFIG
+	ctx = type(ctx) == "table" and ctx or {}
+	if type(sl) ~= "table" then
+		return false, "empty"
+	end
+	local tier = Trade.tierOf(Config, sl)
+	if not tier then
+		return false, "invalid"
+	end
+	if tier > C.maxTier then
+		return false, "tier"
+	end
+	if sl.k == "p" then
+		if sl.f == 2 then
+			return false, "evolved"
+		end
+		if ctx.team and ctx.team[i] then
+			return false, "team"
+		end
+		if ctx.equip and ctx.equip[i] then
+			return false, "follow"
+		end
+		return true, nil
+	end
+	-- œuf
+	if sl.og == "r" and not isInt(sl.fx) then
+		return false, "paidRandom" -- acheté en Robux sans créature garantie : contenu aléatoire payé, jamais échangé
+	end
+	if sl.og == "r" and ctx.paidOk == false then
+		return false, "policy"
+	end
+	if not isNum(sl.ends) or (isNum(ctx.now) and sl.ends - ctx.now < C.minEggSeconds) then
+		return false, "hatching"
+	end
+	return true, nil
+end
+
+-- Description affichable d'un contenu (envoyée au client) : { k, p, s, m, x, tier } ou { k, t, fx, left, tier }.
+function Trade.describe(Config, sl, now)
+	if type(sl) ~= "table" then
+		return nil
+	end
+	local tier = Trade.tierOf(Config, sl)
+	if sl.k == "p" then
+		return { k = "p", p = sl.p, s = sl.s, m = sl.m, x = sl.x or 0, tier = tier }
+	elseif sl.k == "e" then
+		return { k = "e", t = sl.t, fx = isInt(sl.fx) and sl.fx or nil, left = isNum(sl.ends) and isNum(now) and math.max(0, math.floor(sl.ends - now)) or 0, tier = tier }
+	end
+	return nil
+end
+
+-- Titre lisible d'une description (client) : « Lion Doré Géant » ou « Œuf Rare (Lion garanti) ».
+function Trade.itemTitle(Config, it)
+	if type(it) ~= "table" then
+		return "?"
+	end
+	if it.k == "p" and Config.PETS and Config.PETS[it.p] then
+		local ok, name = pcall(Config.petName, it.p, it.s, it.m)
+		return ok and name or Config.PETS[it.p].name
+	elseif it.k == "e" then
+		local tn = Config.TIERS and Config.TIERS[it.t] and Config.TIERS[it.t].name or "?"
+		local fx = it.fx and Config.PETS and Config.PETS[it.fx]
+		return "Œuf " .. tn .. (fx and (" (" .. fx.name .. " garanti)") or "")
+	end
+	return "?"
+end
+
+---------------------------------------------------------------- Compteurs du profil (d.trade)
+-- { day = jour UTC, n = échanges conclus ce jour, last = os.time() du dernier échange conclu }. Absent ou corrompu = neuf. Idempotent.
+function Trade.sanitize(v)
+	local out = { day = 0, n = 0, last = 0 }
+	if type(v) == "table" then
+		if isNum(v.day) and v.day >= 0 then
+			out.day = math.min(1e6, math.floor(v.day))
+		end
+		if isNum(v.n) and v.n >= 0 then
+			out.n = math.min(1000, math.floor(v.n))
+		end
+		if isNum(v.last) and v.last >= 0 then
+			out.last = math.min(4e9, math.floor(v.last))
+		end
+	end
+	return out
+end
+
+-- Échanges conclus aujourd'hui (sans modifier l'état).
+function Trade.todayCount(st, now)
+	if type(st) ~= "table" or not isNum(now) then
+		return 0
+	end
+	if st.day ~= math.floor(now / 86400) then
+		return 0
+	end
+	return st.n or 0
+end
+
+-- Enregistre un échange conclu (jour UTC, compteur, horodatage).
+function Trade.markDone(st, now)
+	local day = math.floor(now / 86400)
+	if st.day ~= day then
+		st.day, st.n = day, 0
+	end
+	st.n = st.n + 1
+	st.last = math.floor(now)
+end
+
+---------------------------------------------------------------- Conditions de départ
+-- who = { accountAge, playMinutes, policy = true|false|nil, busy = code|nil, st = d.trade, noSave, trading } ; renvoie nil (permis) ou un code et un nombre éventuel.
+function Trade.personCheck(who, now)
+	local C = Trade.CONFIG
+	if C.enabled ~= true then
+		return "disabled"
+	end
+	if type(who) ~= "table" then
+		return "gone"
+	end
+	if who.busy then
+		return "busy"
+	end
+	if who.policy == nil then
+		return "pending"
+	end
+	if who.policy ~= true then
+		return "policy"
+	end
+	if not isNum(who.accountAge) or who.accountAge < C.minAccountAgeDays then
+		return "age", C.minAccountAgeDays
+	end
+	if not isNum(who.playMinutes) or who.playMinutes < C.minPlayMinutes then
+		return "play", C.minPlayMinutes
+	end
+	if Trade.todayCount(who.st, now) >= C.dailyMax then
+		return "daily", C.dailyMax
+	end
+	local last = type(who.st) == "table" and who.st.last or 0
+	if isNum(last) and now - last < C.cooldown then
+		return "cooldown", math.ceil(C.cooldown - (now - last))
+	end
+	return nil
+end
+
+-- Les deux côtés : contrôle de chacun, puis de la paire (distance, sauvegarde). Retourne nil ou (code, nombre) ; les codes de l'autre côté sont préfixés « other ».
+function Trade.pairCheck(a, b, dist, now)
+	local C = Trade.CONFIG
+	if type(a) ~= "table" or type(b) ~= "table" then
+		return "gone"
+	end
+	if a.uid ~= nil and a.uid == b.uid then
+		return "self"
+	end
+	local code, n = Trade.personCheck(a, now)
+	if code then
+		return code, n
+	end
+	local codeB = Trade.personCheck(b, now)
+	if codeB then
+		if codeB == "disabled" or codeB == "gone" or codeB == "pending" then
+			return codeB
+		end
+		return "other" .. string.upper(string.sub(codeB, 1, 1)) .. string.sub(codeB, 2)
+	end
+	if (a.noSave == true) ~= (b.noSave == true) then
+		return "save"
+	end
+	if not isNum(dist) or dist > C.range then
+		return "far", C.range
+	end
+	return nil
+end
+
+-- Texte d'un code (avec son nombre éventuel ou un nom).
+function Trade.message(code, n)
+	local m = Trade.MSG[code] or Trade.MSG.cancel
+	if n ~= nil and string.find(m, "%%") then
+		local ok, s = pcall(string.format, m, n)
+		if ok then
+			return s
+		end
+	end
+	return (string.gsub(m, " ?%(?%%[ds]%)?", ""))
+end
+
+---------------------------------------------------------------- Anti-rafale (seau à jetons)
+function Trade.take(b, now)
+	local cfg = Trade.CONFIG.bucket
+	if type(b) ~= "table" or not isNum(now) then
+		return false
+	end
+	if not isNum(b.tokens) then
+		b.tokens, b.at = cfg.cap, now
+	end
+	b.tokens = math.min(cfg.cap, b.tokens + math.max(0, now - (b.at or now)) * cfg.rate)
+	b.at = now
+	if b.tokens < 1 then
+		return false
+	end
+	b.tokens = b.tokens - 1
+	return true
+end
+
+---------------------------------------------------------------- Échange (machine à états)
+local function newSide(uid)
+	return { uid = uid, items = {}, refs = {}, fps = {}, coins = 0, ok = false }
+end
+function Trade.new(id, uidA, uidB, now)
+	return { id = id, ver = 1, state = "open", changedAt = now, lastAct = now, side = { newSide(uidA), newSide(uidB) } }
+end
+function Trade.sideOf(t, uid)
+	if type(t) ~= "table" then
+		return nil
+	end
+	if t.side[1].uid == uid then
+		return 1
+	elseif t.side[2].uid == uid then
+		return 2
+	end
+	return nil
+end
+
+local function bump(t, now)
+	t.ver = t.ver + 1
+	t.changedAt = now
+	t.side[1].ok, t.side[2].ok = false, false
+end
+
+-- Nouvelle offre COMPLÈTE du côté k (liste d'emplacements + pièces) contre le profil d du joueur. ctx = contexte d'éligibilité (Trade.eligible).
+-- Retourne ok, code ; « same » = rien n'a changé (les confirmations restent).
+function Trade.setOffer(Config, t, k, d, list, coins, ctx, cap, now)
+	local C = Trade.CONFIG
+	if type(t) ~= "table" or t.state ~= "open" or (k ~= 1 and k ~= 2) or type(d) ~= "table" or type(d.slots) ~= "table" then
+		return false, "cancel"
+	end
+	if type(list) ~= "table" then
+		return false, "invalid"
+	end
+	coins = coins == nil and 0 or coins
+	if not isInt(coins) or coins < 0 or coins > C.maxCoins then
+		return false, "coins"
+	end
+	if coins > (isNum(d.coins) and d.coins or 0) then
+		return false, "coins"
+	end
+	local items, seen, n = {}, {}, 0
+	for key, i in pairs(list) do
+		n = n + 1
+		if not isInt(key) or n > C.maxItems or not isInt(i) or i < 1 or i > (cap or 20) or seen[i] then
+			return false, "invalid"
+		end
+		seen[i] = true
+		local ok = Trade.eligible(Config, d.slots[i], i, ctx)
+		if not ok then
+			return false, "invalid"
+		end
+		items[#items + 1] = i
+	end
+	table.sort(items)
+	local sd = t.side[k]
+	local same = sd.coins == coins and #sd.items == #items
+	if same then
+		for j, i in ipairs(items) do
+			if sd.items[j] ~= i or sd.refs[i] ~= d.slots[i] or sd.fps[i] ~= Trade.fingerprint(d.slots[i]) then
+				same = false
+			end
+		end
+	end
+	t.lastAct = now
+	if same then
+		return true, "same"
+	end
+	sd.items, sd.refs, sd.fps, sd.coins = items, {}, {}, coins
+	for _, i in ipairs(items) do
+		sd.refs[i] = d.slots[i]
+		sd.fps[i] = Trade.fingerprint(d.slots[i])
+	end
+	bump(t, now)
+	return true, nil
+end
+
+-- Retire de chaque offre les emplacements dont le contenu a changé (vendu, volé, éclos, évolué...) ou n'est plus autorisé, et les pièces devenues
+-- insuffisantes. Un retrait = nouvelle version (confirmations annulées). Retourne true si quelque chose a changé.
+function Trade.revalidate(Config, t, dA, dB, ctxA, ctxB, now)
+	if type(t) ~= "table" or t.state ~= "open" then
+		return false
+	end
+	local D, X = { dA, dB }, { ctxA, ctxB }
+	local changed = false
+	for k = 1, 2 do
+		local sd, d = t.side[k], D[k]
+		local keep = {}
+		for _, i in ipairs(sd.items) do
+			local sl = d and d.slots and d.slots[i]
+			if sl ~= nil and sl == sd.refs[i] and Trade.fingerprint(sl) == sd.fps[i] and Trade.eligible(Config, sl, i, X[k]) then
+				keep[#keep + 1] = i
+			else
+				sd.refs[i], sd.fps[i] = nil, nil
+				changed = true
+			end
+		end
+		sd.items = keep
+		if sd.coins > 0 and (not d or not isNum(d.coins) or d.coins < sd.coins) then
+			sd.coins = 0
+			changed = true
+		end
+	end
+	if changed then
+		bump(t, now)
+	end
+	return changed
+end
+
+-- Confirmation du côté k pour la version ver. Retourne ok, code, lesDeux.
+function Trade.confirm(t, k, ver, now)
+	local C = Trade.CONFIG
+	if type(t) ~= "table" or t.state ~= "open" or (k ~= 1 and k ~= 2) then
+		return false, "cancel"
+	end
+	t.lastAct = now
+	if ver ~= t.ver then
+		return false, "stale"
+	end
+	if #t.side[1].items + #t.side[2].items < 1 then
+		return false, "empty"
+	end
+	local left = C.confirmDelay - (now - t.changedAt)
+	if left > 0 then
+		return false, "wait", math.ceil(left)
+	end
+	t.side[k].ok = true
+	return true, nil, t.side[1].ok and t.side[2].ok
+end
+
+function Trade.unconfirm(t, k, now)
+	if type(t) ~= "table" or t.state ~= "open" or (k ~= 1 and k ~= 2) then
+		return false
+	end
+	t.lastAct = now
+	t.side[k].ok = false
+	return true
+end
+
+-- Emplacements libres d'une base de capacité cap une fois les emplacements `leaving` vidés (ordre croissant).
+local function freeAfter(d, cap, leaving)
+	local out, gone = {}, {}
+	for _, i in ipairs(leaving) do
+		gone[i] = true
+	end
+	for i = 1, cap do
+		if not d.slots[i] or gone[i] then
+			out[#out + 1] = i
+		end
+	end
+	return out
+end
+
+-- Plan de l'échange (AUCUNE écriture) : revérifie tout contre les deux profils vivants. Retourne plan ou nil, code.
+-- plan = { give = { {i...}, {i...} }, put = { {j...}, {j...} } (emplacements d'arrivée chez chacun), coins = { cA, cB } }
+function Trade.plan(Config, t, dA, dB, capA, capB, ctxA, ctxB)
+	if type(t) ~= "table" or t.state ~= "open" then
+		return nil, "cancel"
+	end
+	local D, X, CAP = { dA, dB }, { ctxA, ctxB }, { capA, capB }
+	if not t.side[1].ok or not t.side[2].ok then
+		return nil, "changed"
+	end
+	if #t.side[1].items + #t.side[2].items < 1 then
+		return nil, "empty"
+	end
+	for k = 1, 2 do
+		local sd, d = t.side[k], D[k]
+		if type(d) ~= "table" or type(d.slots) ~= "table" or not isInt(CAP[k]) then
+			return nil, "cancel"
+		end
+		for _, i in ipairs(sd.items) do
+			local sl = d.slots[i]
+			if sl == nil or sl == false or sl ~= sd.refs[i] or Trade.fingerprint(sl) ~= sd.fps[i] or i > CAP[k] or not Trade.eligible(Config, sl, i, X[k]) then
+				return nil, "changed"
+			end
+		end
+		if not isInt(sd.coins) or sd.coins < 0 or sd.coins > Trade.CONFIG.maxCoins or not isNum(d.coins) or d.coins < sd.coins then
+			return nil, "coins"
+		end
+	end
+	local plan = { give = { t.side[1].items, t.side[2].items }, put = { {}, {} }, coins = { t.side[1].coins, t.side[2].coins } }
+	for k = 1, 2 do
+		local free = freeAfter(D[k], CAP[k], plan.give[k])
+		local incoming = #plan.give[3 - k]
+		if #free < incoming then
+			return nil, "space"
+		end
+		for j = 1, incoming do
+			plan.put[k][j] = free[j]
+		end
+	end
+	return plan, nil
+end
+
+-- Applique un plan (opérations de table uniquement : rien ne peut échouer à mi-chemin). Retire d'abord TOUT ce qui part des deux côtés, puis pose les copies.
+-- Retourne { got = { {descriptions reçues par A}, {par B} }, changed = { {indices touchés chez A}, {chez B} } }.
+function Trade.apply(Config, plan, dA, dB, now)
+	local D = { dA, dB }
+	local moving = { {}, {} }
+	local changed = { {}, {} }
+	for k = 1, 2 do
+		for _, i in ipairs(plan.give[k]) do
+			moving[k][#moving[k] + 1] = Trade.copyItem(D[k].slots[i])
+			D[k].slots[i] = false
+			changed[k][#changed[k] + 1] = i
+		end
+	end
+	local got = { {}, {} }
+	for k = 1, 2 do
+		local from = moving[3 - k]
+		for j, item in ipairs(from) do
+			local dst = plan.put[k][j]
+			D[k].slots[dst] = item
+			changed[k][#changed[k] + 1] = dst
+			got[k][#got[k] + 1] = Trade.describe(Config, item, now)
+		end
+	end
+	local cA, cB = plan.coins[1], plan.coins[2]
+	dA.coins = dA.coins - cA + cB
+	dB.coins = dB.coins - cB + cA
+	return { got = got, changed = changed }
+end
+
+-- Résumé texte d'une liste de descriptions (« Lion Doré, Œuf Rare »), pièces comprises.
+function Trade.summary(Config, list, coins)
+	local parts = {}
+	for _, it in ipairs(list or {}) do
+		parts[#parts + 1] = Trade.itemTitle(Config, it)
+	end
+	if isNum(coins) and coins > 0 then
+		parts[#parts + 1] = tostring(math.floor(coins)) .. " pièces"
+	end
+	return table.concat(parts, ", ")
+end
+
+---------------------------------------------------------------- Vues pour le client
+-- Vue du côté k : { id, ver, me = { items, coins, ok }, them = { items, coins, ok, name }, wait, inv = { { i, item, ok, why, offered } } }.
+function Trade.view(Config, t, k, dSelf, dOther, ctxSelf, cap, now, otherName)
+	local C = Trade.CONFIG
+	local function sideView(sd, d)
+		local items = {}
+		for _, i in ipairs(sd.items) do
+			items[#items + 1] = Trade.describe(Config, d and d.slots and d.slots[i], now)
+		end
+		return { items = items, coins = sd.coins, ok = sd.ok == true }
+	end
+	local me, them = t.side[k], t.side[3 - k]
+	local v = { id = t.id, ver = t.ver, me = sideView(me, dSelf), them = sideView(them, dOther), wait = math.max(0, math.ceil(C.confirmDelay - (now - t.changedAt))), inv = {}, maxItems = C.maxItems, maxCoins = math.min(C.maxCoins, math.floor(isNum(dSelf and dSelf.coins) and dSelf.coins or 0)) }
+	v.them.name = otherName
+	local offered = {}
+	for _, i in ipairs(me.items) do
+		offered[i] = true
+	end
+	for i = 1, cap or 0 do
+		local sl = dSelf and dSelf.slots and dSelf.slots[i]
+		if sl then
+			local ok, why = Trade.eligible(Config, sl, i, ctxSelf)
+			v.inv[#v.inv + 1] = { i = i, item = Trade.describe(Config, sl, now), ok = ok, why = why, offered = offered[i] == true }
+		end
+	end
+	return v
+end
+
+-- Bouton principal du client : libellé et activité selon la vue reçue et le temps écoulé depuis sa réception.
+function Trade.confirmLabel(v, elapsed)
+	if type(v) ~= "table" then
+		return "Confirmer", false
+	end
+	if v.me and v.me.ok then
+		return v.them and v.them.ok and "Échange en cours..." or "En attente de l'autre", false
+	end
+	if #(v.me and v.me.items or {}) + #(v.them and v.them.items or {}) < 1 then
+		return "Ajoute un objet", false
+	end
+	local left = math.ceil((v.wait or 0) - (isNum(elapsed) and elapsed or 0))
+	if left > 0 then
+		return "Vérifie l'offre (" .. left .. " s)", false
+	end
+	return "Confirmer", true
+end
+
+return Trade
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX80"><Properties><string name="Name">HatchFloor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HatchFloor   (éclosion 3D : plancher d'animation par joueur, décision utilisateur du 2026-12-11)
 -- RÈGLE : chaque joueur a un plancher (rareté) mémorisé dans son profil (champ `hf`, sans changement de version : absent ou invalide = START).
 --   rareté >= plancher : scène 3D complète ; rareté < plancher : révélation rapide (carte seule, sans scène 3D ni machine à sous).
 --   Quand le joueur a VU la scène complète d'un œuf réellement éclos dont la rareté = plancher (jouée jusqu'à la carte SANS « Passer »), le plancher
@@ -27377,7 +28025,7 @@ end
 
 return HatchFloor
 ]]></ProtectedString></Properties></Item></Item></Item>
-<Item class="ServerScriptService" referent="RBX97"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX82"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
+<Item class="ServerScriptService" referent="RBX99"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX83"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
 -- Logique serveur complète de Chipe-Œufs (le serveur décide de tout, le client ne fait qu'afficher).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31463,6 +32111,36 @@ function actions.calClaim(s, arg)
 	end
 end
 
+-- >>> TRADE (lot 21) : échanges entre joueurs. Toute la logique est dans ServerScriptService/TradeSys (serveur) et Shared/Trade (règles pures) ; ici : branchement seulement.
+Lot7.Trade = require(script.Parent:WaitForChild("TradeSys")).new({
+	Config = Config, Trade = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Trade")), sessions = sessions, remote = newRemote("Trade"), notify = notify, cap = cap,
+	refreshPad = refreshPad, sync = sync, getRoot = getRoot, alive = alive, Players = Players, PolicyService = game:GetService("PolicyService"), DataStoreService = game:GetService("DataStoreService"),
+	save = function(ss)
+		return ss.noSave == true or Data.save(ss.player, ss.data, ss.leaving == true)
+	end,
+	busy = function(ss) -- combat, vol (œufs portés), Château, évolution, calendrier, départ, scène d'éclosion récente (8 s)
+		if ss.battle or ss.pvpPending then
+			return "combat"
+		elseif ss.castle or ss.hall then
+			return "castle"
+		elseif ss.carry and #ss.carry > 0 then
+			return "steal"
+		elseif ss.evoBusy or ss.calBusy or ss.leaving then
+			return "busy"
+		end
+		for _, e in pairs(ss.hatchPend or {}) do
+			if type(e) == "table" and type(e.at) == "number" and os.clock() - e.at < 8 then
+				return "hatch"
+			end
+		end
+		return nil
+	end,
+}).start()
+function actions.trade(s, arg)
+	Lot7.Trade.action(s, arg)
+end
+-- <<< TRADE
+
 RAction.OnServerEvent:Connect(function(player, action, arg)
 	local s = sessions[player]
 	if not s or type(action) ~= "string" then
@@ -35022,7 +35700,7 @@ task.spawn(function()
 end)
 
 print("[Chipe-Œufs] serveur prêt")
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX83"><Properties><string name="Name">Data</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Data
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX84"><Properties><string name="Name">Data</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Data
 -- Sauvegarde DataStore avec VERROU DE SESSION (un joueur ne peut pas être chargé sur 2 serveurs à la fois :
 -- empêche les pertes et duplications quand on change de serveur vite) + classement global.
 -- Les emplacements vides valent `false` (un tableau JSON ne supporte pas les trous).
@@ -35049,6 +35727,7 @@ local Heist = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"
 local Security = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Security")) -- mission Monde : modules de sécurité de la base achetés en pièces (champ sec)
 local HatchFloor = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HatchFloor")) -- éclosion 3D : plancher d'animation (champ hf)
 local ZoneIntro = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ZoneIntro")) -- mission vol/gardiens : identifiants des cinématiques de zone (d.cine)
+local TradeMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Trade")) -- lot 21 : compteurs des échanges entre joueurs (champ trade)
 
 local STORE_NAME = "ChipeOeufs_v1"
 local CASTLE_NAME = "ChipeOeufs_Castle_v1"
@@ -35276,6 +35955,7 @@ function Data.default()
 		starter = false, -- pack de départ déjà acheté (achat unique)
 		secrets = {}, -- id de secret -> jour (os.time() // 86400) de la dernière fouille
 		evo = {}, -- idée 2 (v14) : évolutions faites par espèce { ["indice"] = n }
+		trade = TradeMod.sanitize(nil), -- lot 21 : échanges entre joueurs conclus { day, n, last } (limite par jour, délai), sans changement de version
 	}
 	for _, u in ipairs(Config.UPGRADES) do
 		d.up[u.key] = 0
@@ -35620,6 +36300,7 @@ local function merge(saved)
 	d.firstSeen = math.min(1e6, math.floor(sane(saved.firstSeen, 0)))
 	d.lastSeen = math.min(1e6, math.floor(sane(saved.lastSeen, 0)))
 	d.newbieOff = saved.newbieOff == true
+	d.trade = TradeMod.sanitize(saved.trade) -- lot 21 : facultatif (absent ou corrompu = neuf), idempotent
 	d.evo = Evolution.sanitizeCounts(Config, saved.evo) -- idée 2 : compteur d'évolutions par espèce (absent ou corrompu = {}, idempotent)
 	d.pendingAway = math.max(0, sane(saved.pendingAway, 0))
 	if type(saved.battle) == "table" then
@@ -36100,7 +36781,7 @@ function Data.pvpTop(season, count)
 end
 
 return Data
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX84"><Properties><string name="Name">Builder</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Builder
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX85"><Properties><string name="Name">Builder</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Builder
 -- Construit TOUT le visuel avec des Parts, matériaux et particules de base Roblox (aucun asset externe).
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -39905,7 +40586,7 @@ function Builder.clearSecurity(plot)
 end
 
 return Builder
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX85"><Properties><string name="Name">Rules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Rules
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX86"><Properties><string name="Name">Rules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Rules
 -- Règles de jeu PURES (aucun service Roblox) : tirages, revenus, durées, capacités.
 -- Config est injectée (Rules.new(Config)) pour que ces règles se testent hors de Roblox (Lune, voir tests/run.luau).
 local Rules = {}
@@ -40166,7 +40847,7 @@ function Rules.new(Config)
 end
 
 return Rules
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX86"><Properties><string name="Name">Diag</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Diag
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX87"><Properties><string name="Name">Diag</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Diag
 -- Classement pur des erreurs de services Roblox (testé hors Roblox). Aucune dépendance.
 local Diag = {}
 
@@ -40179,7 +40860,7 @@ function Diag.isStudioApiError(err)
 end
 
 return Diag
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX87"><Properties><string name="Name">HenQuest</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HenQuest
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX88"><Properties><string name="Name">HenQuest</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HenQuest
 -- REFONTE lot 6 : énigme de la Mère Poule côté SERVEUR (étapes guidées : plumes, runes, berceuse). Toutes les règles sont dans ReplicatedStorage/Riddle (pur,
 -- testé) ; ici : l'état par joueur, les prompts, les 4 plumes du jour, la récompense, l'effet collectif et le journal.
 -- Principe : le client n'envoie que des INTENTIONS (« Parler », « Ramasser », toucher une pierre, 4 boutons du dialogue) ; chaque distance, chaque étape,
@@ -40698,7 +41379,7 @@ function HenQuest.new(ctx)
 end
 
 return HenQuest
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX88"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Scenery
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX89"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Scenery
 -- Décor de la carte (REFONTE lot 2 : carte 700 x 500, géométrie de MapGeo) : place du marché, territoires, chemins, eau, château, arène, relief,
 -- secrets. Tout en Parts de base ; les outils de construction de Builder sont injectés (h.part, h.ball, h.tree, h.torch, h.sign). Chaque fonction
 -- retourne le nombre de Parts créées (budget mobile).
@@ -41511,7 +42192,7 @@ function Scenery.secrets(h, parent, cfg)
 end
 
 return Scenery
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX89"><Properties><string name="Name">Kiosk</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Kiosk
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX90"><Properties><string name="Name">Kiosk</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Kiosk
 -- LOT 8B-kiosque : KIOSQUE CENTRAL de la place (comptoir face à la halle). Modèle Blender hub.kiosk (id 90238570290603) avec REPLI PROCEDURAL obligatoire :
 -- si le chargement échoue (Assets désactivé, délai, modèle vide, trop lourd, mal dimensionné), un kiosque en Parts de base est construit à la place, avec les
 -- mêmes noms de panneaux, donc les mêmes prompts. 4 interactions par ProximityPrompt (étiquetés « KioskPrompt », attribut KioskAction) :
@@ -42189,7 +42870,7 @@ function Kiosk.handle(player, action, ctx)
 end
 
 return Kiosk
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX90"><Properties><string name="Name">Textures</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Textures (serveur seulement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX91"><Properties><string name="Name">Textures</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Textures (serveur seulement)
 -- Lot « modèles texturés » (pipeline DA « Stylized Semi-Realistic ») : textures des pièces Blender nommées `Nom__RRGGBB__cle`.
 --   cle    = nom du PNG tuilable (tuile, pierre, crepi, bois, herbe, terre, metal, tissu, coquille, rocher, ecorce, feuille) ou oeuf_rN (œufs) ;
 --   RRGGBB = teinte (Color, posée par Assets.colorize) ; les UV sont déjà en studs (une tuile = TILE[cle] studs) : rien n'est re-tuilé ici.
@@ -42511,7 +43192,7 @@ function Textures.new(Config, deps)
 end
 
 return Textures
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX91"><Properties><string name="Name">HubShop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubShop (serveur seulement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX92"><Properties><string name="Name">HubShop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubShop (serveur seulement)
 -- Lot « modèles texturés », ÉTAPE 3 : boutique d'œufs de la halle (egg_shop + présentoirs egg_display par rareté + panneaux price_sign + caisses
 -- egg_crate) et 3 étals de la place (stall_E65050, stall_5AAAF0, stall_FFBE3C). Les modèles REMPLACENT la planche `EggCounter` et les étals
 -- procéduraux de Scenery (détruits seulement quand le modèle est posé : sans modèle, le procédural reste). Le tapis central et la boule de cristal
@@ -42850,7 +43531,7 @@ function HubShop.build(world, Config, deps)
 end
 
 return HubShop
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX92"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX93"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
 -- LOT 16 : 8 VENDEURS PNJ du hub, un par catégorie de la boutique du kiosque. Modèle Blender par vendeur (SellersData.VENDORS[i].asset) avec REPLI
 -- PROCEDURAL obligatoire (étal simple + silhouette + enseigne), mêmes noms de pièces (Etiquette, Lueur), donc mêmes prompts. Ils ne bougent pas, n'interpellent
 -- jamais. Chaque vendeur porte une étiquette flottante (BillboardGui, 60 studs) et un ProximityPrompt « Parler » qui ouvre la boutique du kiosque sur son onglet.
@@ -43354,7 +44035,7 @@ function Sellers.handle(player, action, ctx)
 end
 
 return Sellers
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX93"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX94"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
 -- LOT 14 : transport du classé en direct. Toutes les décisions sont dans ReplicatedStorage/Shared/Ranked (pur) ; ce module ne fait que
 -- les appliquer avec un RUNTIME INJECTÉ (tests : faux runtime de tests/lot14.luau ; jeu : PvpLive.robloxRuntime, MemoryStore + TeleportService).
 -- Aucun yield ici en dehors des appels au runtime ; chaque appel réseau est dans un pcall (une panne MemoryStore = un tour sans effet,
@@ -44050,7 +44731,7 @@ function PvpLive.robloxRuntime(Config, hooks)
 end
 
 return PvpLive
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX94"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
 -- Lot 8B-décor : pose des modèles Blender de DÉCOR DE CARTE (lots 15, 16, 17) avec repli procédural. Données : ReplicatedStorage/Shared/DecorData.
 --   Decor.plan(G, config, data, deps)          : plan PUR (aucun Instance) : positions, rotations, empreintes ; déterministe ; testé hors de Roblox.
 --   Decor.build(parent, G, config, deps)       : charge les modèles manquants (Assets.loadMany : lots parallèles, délai, un nouvel essai), pose chaque exemplaire
@@ -45387,7 +46068,7 @@ function Decor.refresh(handle)
 end
 
 return Decor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX96"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
 -- Place le décor intérieur d'une maison selon son niveau (données : ReplicatedStorage/Shared/HouseDecorData).
 --   HouseDecor.apply(houseModel, level, config) -> rapport { placed, kept, removed, loaded, fallback, parts }
 --   * idempotent : rappeler apply avec le même niveau ne crée rien ; monter de niveau ajoute seulement le nouveau décor ;
@@ -45616,7 +46297,525 @@ function HouseDecor.resetCache()
 end
 
 return HouseDecor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX96"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX97"><Properties><string name="Name">TradeSys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/TradeSys   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
+-- Partie SERVEUR des échanges : demandes, fenêtre à deux côtés, confirmations, transaction, journal d'audit. Les règles pures sont dans Shared/Trade (testées).
+-- Tout passe par UNE action client (« trade », table { op = ... }) que Main enregistre ; le serveur répond sur le RemoteEvent « Trade » (serveur -> client).
+-- Le client n'envoie que des intentions : userId visé, liste d'emplacements, pièces, version vue. Tout est revalidé ici (anti-rafale par joueur compris).
+-- Transaction : contrôles + plan + application SANS AUCUN appel qui rende la main (aucun task.wait, aucun DataStore) entre la vérification et l'écriture :
+-- aucune autre action, aucun vol ni aucune éclosion ne peut s'intercaler. Les deux profils sont ensuite sauvegardés aussitôt (en parallèle).
+-- Limite connue (documentée) : un arrêt brutal du serveur ENTRE les deux écritures DataStore laisserait un profil à jour et l'autre à sa dernière sauvegarde
+-- (fenêtre de quelques millisecondes à quelques secondes) ; le journal d'audit (TradeLog_v1) garde l'identifiant et les empreintes pour réparer à la main.
+-- Dépendances injectées (testable avec le runtime factice) : voir TradeSys.new.
+local TradeSys = {}
+
+-- deps = { Config, Trade, sessions, remote, notify(player, msg, sfx), cap(s), refreshPad(s, i), sync(s), save(s) -> bool, getRoot(player), alive(player),
+--          busy(s) -> code|nil, Players, PolicyService (facultatif), DataStoreService (facultatif), now = os.time, clock = os.clock, warn }
+function TradeSys.new(deps)
+	local Config, T = deps.Config, deps.Trade
+	local C = T.CONFIG
+	local now = deps.now or os.time
+	local clock = deps.clock or os.clock
+	local warnf = deps.warn or warn
+	local S = {
+		trades = {}, -- [Player] = échange ouvert (le même objet pour les deux joueurs)
+		invites = {}, -- [Player cible] = { [Player demandeur] = horloge de la demande }
+		buckets = {}, -- [Player] = seau à jetons
+		policy = {}, -- [Player] = true (échanges permis) | false | nil (pas encore connu)
+		asking = {}, -- [Player] = true pendant la demande à PolicyService
+		lastReq = {}, -- [Player] = horloge de la dernière demande envoyée
+		targetCd = {}, -- [Player demandeur] = { [userId cible] = horloge de fin }
+		names = {}, -- [Player] = nom affiché (pour les messages après le départ)
+		seq = 0,
+		log = {}, -- 200 dernières entrées du journal (mémoire, tests)
+		logQueue = {}, -- entrées à écrire dans le DataStore TradeLog_v1
+		lastFlush = -1e9,
+		spamMsg = {},
+	}
+
+	local function say(player, code, n, sfx)
+		if player and player.Parent then
+			deps.notify(player, T.message(code, n), sfx or "refuse")
+		end
+	end
+	local function send(player, msg)
+		if player and player.Parent then
+			pcall(function()
+				deps.remote:FireClient(player, msg)
+			end)
+		end
+	end
+	local function sess(player)
+		local s = player and deps.sessions[player]
+		if s and not s.leaving then
+			return s
+		end
+		return nil
+	end
+	local function dist(pa, pb)
+		local ra, rb = deps.getRoot(pa), deps.getRoot(pb)
+		if not ra or not rb or not deps.alive(pa) or not deps.alive(pb) then
+			return math.huge
+		end
+		local a, b = ra.Position, rb.Position
+		local dx, dy, dz = a.X - b.X, a.Y - b.Y, a.Z - b.Z
+		return math.sqrt(dx * dx + dy * dy + dz * dz)
+	end
+	local function ctxOf(s)
+		local team, equip = T.locks(s.data)
+		return { team = team, equip = equip, now = now(), paidOk = S.policy[s.player] == true }
+	end
+	local function who(s)
+		if not s then
+			return nil
+		end
+		local okAge, age = pcall(function()
+			return s.player.AccountAge
+		end)
+		return {
+			uid = s.player.UserId, accountAge = okAge and age or 0, playMinutes = (tonumber(s.data.played) or 0) / 60, policy = S.policy[s.player],
+			busy = deps.busy(s) or (S.trades[s.player] and "trading") or nil, st = s.data.trade, noSave = s.noSave == true,
+		}
+	end
+	-- Contrôle complet d'une paire ; « trading » est remplacé par le bon message.
+	local function check(sa, sb, ignoreTrade)
+		local a, b = who(sa), who(sb)
+		if not a or not b then
+			return "gone"
+		end
+		if ignoreTrade then
+			a.busy = a.busy ~= "trading" and a.busy or nil
+			b.busy = b.busy ~= "trading" and b.busy or nil
+		else
+			if a.busy == "trading" then
+				return "trading"
+			end
+			if b.busy == "trading" then
+				return "otherTrading"
+			end
+		end
+		return T.pairCheck(a, b, dist(sa.player, sb.player), now())
+	end
+
+	---------------------------------------------------------------- PolicyService
+	-- IsPaidItemTradingAllowed doit valoir true (sinon : échanges fermés pour ce compte). Échec ou réponse absente = fermé (repli prudent).
+	local function fetchPolicy(player)
+		if S.policy[player] ~= nil or S.asking[player] or not deps.PolicyService then
+			if not deps.PolicyService then
+				S.policy[player] = true -- aucun service (hors Roblox) : rien à restreindre
+			end
+			return
+		end
+		S.asking[player] = true -- une seule demande en cours par joueur
+		task.spawn(function()
+			local ok, info = pcall(function()
+				return deps.PolicyService:GetPolicyInfoForPlayerAsync(player)
+			end)
+			S.asking[player] = nil
+			if not player.Parent then
+				return
+			end
+			S.policy[player] = ok and type(info) == "table" and info.IsPaidItemTradingAllowed == true
+			if not ok then
+				warnf("[Trade] PolicyService indisponible pour " .. tostring(player.Name) .. " : échanges fermés pour ce joueur (repli prudent)")
+			end
+		end)
+	end
+
+	---------------------------------------------------------------- Journal d'audit
+	local function logEntry(e)
+		e.at = now()
+		S.log[#S.log + 1] = e
+		while #S.log > 200 do
+			table.remove(S.log, 1)
+		end
+		S.logQueue[#S.logQueue + 1] = e
+	end
+	local function flushLog(force)
+		if #S.logQueue == 0 or not deps.DataStoreService or (not force and clock() - S.lastFlush < 20) then
+			return
+		end
+		S.lastFlush = clock()
+		local batch = S.logQueue
+		S.logQueue = {}
+		task.spawn(function()
+			local okS, store = pcall(function()
+				return deps.DataStoreService:GetDataStore("TradeLog_v1")
+			end)
+			if not okS then
+				return
+			end
+			local ok, err = pcall(function()
+				store:UpdateAsync("D" .. tostring(math.floor(now() / 86400)), function(old)
+					local list = type(old) == "table" and old or {}
+					for _, e in ipairs(batch) do
+						list[#list + 1] = e
+					end
+					while #list > C.logMax do
+						table.remove(list, 1)
+					end
+					return list
+				end)
+			end)
+			if not ok then
+				warnf("[Trade] journal d'audit non écrit (" .. #batch .. " entrées) : " .. tostring(err))
+			end
+		end)
+	end
+
+	---------------------------------------------------------------- Vues et fin d'échange
+	local function players(t)
+		return t.pa, t.pb
+	end
+	local function push(t)
+		local pa, pb = players(t)
+		local sa, sb = sess(pa), sess(pb)
+		if not sa or not sb then
+			return
+		end
+		local tnow = now()
+		send(pa, { k = "view", view = T.view(Config, t, 1, sa.data, sb.data, ctxOf(sa), deps.cap(sa), tnow, S.names[pb]) })
+		send(pb, { k = "view", view = T.view(Config, t, 2, sb.data, sa.data, ctxOf(sb), deps.cap(sb), tnow, S.names[pa]) })
+	end
+	local function close(t, code, byPlayer)
+		if t.state ~= "open" then
+			return
+		end
+		t.state = "closed"
+		local pa, pb = players(t)
+		if S.trades[pa] == t then
+			S.trades[pa] = nil
+		end
+		if S.trades[pb] == t then
+			S.trades[pb] = nil
+		end
+		for _, p in ipairs({ pa, pb }) do
+			send(p, { k = "closed", reason = code })
+			if p ~= byPlayer then
+				say(p, code)
+			end
+		end
+	end
+
+	---------------------------------------------------------------- Transaction
+	local function commit(t)
+		if t.state ~= "open" then
+			return
+		end
+		local pa, pb = players(t)
+		local sa, sb = sess(pa), sess(pb)
+		if not sa or not sb then
+			return close(t, "left")
+		end
+		-- ===== section atomique : AUCUN appel qui rende la main jusqu'à la fin de T.apply =====
+		local code = check(sa, sb, true)
+		if code then
+			if code == "far" or code == "gone" then
+				return close(t, "movedAway")
+			end
+			t.side[1].ok, t.side[2].ok = false, false
+			say(pa, code, nil)
+			say(pb, code, nil)
+			return push(t)
+		end
+		local ca, cb = ctxOf(sa), ctxOf(sb)
+		if T.revalidate(Config, t, sa.data, sb.data, ca, cb, now()) then
+			say(pa, "changed")
+			say(pb, "changed")
+			logEntry({ id = t.id, a = pa.UserId, b = pb.UserId, r = "changed" })
+			return push(t)
+		end
+		local plan, why = T.plan(Config, t, sa.data, sb.data, deps.cap(sa), deps.cap(sb), ca, cb)
+		if not plan then
+			t.side[1].ok, t.side[2].ok = false, false
+			say(pa, why)
+			say(pb, why)
+			return push(t)
+		end
+		local fps = { {}, {} }
+		for k = 1, 2 do
+			for _, i in ipairs(plan.give[k]) do
+				fps[k][#fps[k] + 1] = t.side[k].fps[i]
+			end
+		end
+		t.state = "done"
+		S.trades[pa], S.trades[pb] = nil, nil
+		local tnow = now()
+		local res = T.apply(Config, plan, sa.data, sb.data, tnow)
+		sa.data.trade = T.sanitize(sa.data.trade)
+		sb.data.trade = T.sanitize(sb.data.trade)
+		T.markDone(sa.data.trade, tnow)
+		T.markDone(sb.data.trade, tnow)
+		-- ===== fin de la section atomique =====
+		local entry = { id = t.id, a = pa.UserId, b = pb.UserId, ga = fps[1], gb = fps[2], ca = plan.coins[1], cb = plan.coins[2], r = "ok" }
+		logEntry(entry)
+		pcall(function()
+			for _, i in ipairs(res.changed[1]) do
+				deps.refreshPad(sa, i)
+			end
+			for _, i in ipairs(res.changed[2]) do
+				deps.refreshPad(sb, i)
+			end
+		end)
+		local gotA, gotB = T.summary(Config, res.got[1], plan.coins[2]), T.summary(Config, res.got[2], plan.coins[1])
+		send(pa, { k = "done", got = res.got[1], coins = plan.coins[2] })
+		send(pb, { k = "done", got = res.got[2], coins = plan.coins[1] })
+		deps.notify(pa, gotA ~= "" and T.message("done", gotA) or T.message("doneNothing"), "claim")
+		deps.notify(pb, gotB ~= "" and T.message("done", gotB) or T.message("doneNothing"), "claim")
+		pcall(deps.sync, sa)
+		pcall(deps.sync, sb)
+		-- double sauvegarde aussitôt (en parallèle) ; un échec est rattrapé par la sauvegarde automatique ou de départ (le profil vivant fait foi)
+		for _, s in ipairs({ sa, sb }) do
+			task.spawn(function()
+				local ok, saved = pcall(deps.save, s)
+				if not ok or saved ~= true then
+					entry.saveFail = true
+					warnf("[Trade] sauvegarde après l'échange " .. tostring(t.id) .. " échouée pour " .. tostring(s.player.Name) .. " : reprise par la sauvegarde automatique")
+				end
+			end)
+		end
+		flushLog(true)
+	end
+
+	---------------------------------------------------------------- Opérations du client
+	local ops = {}
+	function ops.request(s, arg)
+		local target = type(arg.u) == "number" and deps.Players:GetPlayerByUserId(arg.u) or nil
+		local ts = sess(target)
+		if not ts then
+			return say(s.player, "gone")
+		end
+		local c = clock()
+		if c - (S.lastReq[s.player] or -1e9) < C.requestCooldown then
+			return say(s.player, "requestCd")
+		end
+		local cds = S.targetCd[s.player]
+		if cds and (cds[target.UserId] or -1e9) > c then
+			return say(s.player, "targetCd")
+		end
+		fetchPolicy(s.player)
+		fetchPolicy(target)
+		local code, n = check(s, ts, false)
+		if code then
+			return say(s.player, code, n)
+		end
+		S.lastReq[s.player] = c
+		S.invites[target] = S.invites[target] or {}
+		S.invites[target][s.player] = c
+		send(target, { k = "invite", u = s.player.UserId, name = S.names[s.player], ttl = C.inviteTtl })
+		deps.notify(s.player, T.message("sent", S.names[target] or "?"), "click")
+	end
+	function ops.accept(s, arg)
+		local from = type(arg.u) == "number" and deps.Players:GetPlayerByUserId(arg.u) or nil
+		local list = S.invites[s.player]
+		local at = from and list and list[from]
+		if not at or clock() - at > C.inviteTtl then
+			if list and from then
+				list[from] = nil
+			end
+			return say(s.player, "noInvite")
+		end
+		list[from] = nil
+		local fs = sess(from)
+		if not fs then
+			return say(s.player, "gone")
+		end
+		local code, n = check(s, fs, false)
+		if code then
+			say(s.player, code, n)
+			if code ~= "far" then
+				say(from, code == "trading" and "otherTrading" or "cancel")
+			end
+			return
+		end
+		S.seq = S.seq + 1
+		local t = T.new(tostring(game and game.JobId or "srv"):sub(1, 8) .. "-" .. S.seq, from.UserId, s.player.UserId, now())
+		t.pa, t.pb = from, s.player
+		S.trades[from], S.trades[s.player] = t, t
+		push(t)
+	end
+	function ops.decline(s, arg)
+		local from = type(arg.u) == "number" and deps.Players:GetPlayerByUserId(arg.u) or nil
+		local list = S.invites[s.player]
+		if from and list and list[from] then
+			list[from] = nil
+			S.targetCd[from] = S.targetCd[from] or {}
+			S.targetCd[from][s.player.UserId] = clock() + C.targetCooldown
+			say(from, "declined", S.names[s.player] or "?")
+		end
+	end
+	function ops.offer(s, arg)
+		local t = S.trades[s.player]
+		local k = t and T.sideOf(t, s.player.UserId)
+		if not k then
+			return
+		end
+		local coins = arg.coins
+		if coins ~= nil and type(coins) ~= "number" then
+			return
+		end
+		local ok, code = T.setOffer(Config, t, k, s.data, arg.items, coins and math.floor(coins) or 0, ctxOf(s), deps.cap(s), now())
+		if not ok then
+			say(s.player, code == "coins" and "coins" or "invalid")
+		end
+		push(t)
+	end
+	function ops.confirm(s, arg)
+		local t = S.trades[s.player]
+		local k = t and T.sideOf(t, s.player.UserId)
+		if not k then
+			return
+		end
+		local sa, sb = sess(t.pa), sess(t.pb)
+		if sa and sb and T.revalidate(Config, t, sa.data, sb.data, ctxOf(sa), ctxOf(sb), now()) then
+			say(t.pa, "changed")
+			say(t.pb, "changed")
+			return push(t)
+		end
+		local ok, code, both = T.confirm(t, k, arg.v, now())
+		if not ok then
+			say(s.player, code, code == "wait" and both or nil)
+			return push(t)
+		end
+		if both then
+			return commit(t)
+		end
+		push(t)
+	end
+	function ops.unconfirm(s)
+		local t = S.trades[s.player]
+		local k = t and T.sideOf(t, s.player.UserId)
+		if k and T.unconfirm(t, k, now()) then
+			push(t)
+		end
+	end
+	function ops.cancel(s)
+		local t = S.trades[s.player]
+		if t then
+			close(t, "cancel", s.player)
+		end
+	end
+	-- Liste des joueurs proches (le client l'affiche ; chaque ligne dit si l'échange est possible). Tout est recalculé à la demande.
+	function ops.near(s)
+		fetchPolicy(s.player)
+		local out = {}
+		for _, p in ipairs(deps.Players:GetPlayers()) do
+			local ps = p ~= s.player and sess(p)
+			if ps then
+				fetchPolicy(p)
+				local d = dist(s.player, p)
+				if d <= C.range * 2 then
+					local code, n = check(s, ps, false)
+					out[#out + 1] = { u = p.UserId, name = S.names[p] or p.Name, d = math.floor(d), ok = code == nil, why = code and T.message(code, n) or nil }
+				end
+			end
+		end
+		table.sort(out, function(a, b)
+			return a.d < b.d
+		end)
+		send(s.player, { k = "near", list = out, today = T.todayCount(s.data.trade, now()), dailyMax = C.dailyMax })
+	end
+
+	---------------------------------------------------------------- API
+	local api = { S = S }
+	-- Point d'entrée de l'action « trade » (déjà filtrée par l'anti-rafale global de Main).
+	function api.action(s, arg)
+		if type(s) ~= "table" or not s.player or s.leaving or type(arg) ~= "table" or type(arg.op) ~= "string" then
+			return
+		end
+		S.buckets[s.player] = S.buckets[s.player] or {}
+		if not T.take(S.buckets[s.player], clock()) then
+			if clock() - (S.spamMsg[s.player] or -1e9) > 5 then
+				S.spamMsg[s.player] = clock()
+				deps.notify(s.player, "Doucement : trop de demandes d'échange d'un coup.", "refuse")
+			end
+			return
+		end
+		local fn = ops[arg.op]
+		if not fn then
+			return
+		end
+		S.names[s.player] = S.names[s.player] or s.player.DisplayName or s.player.Name
+		local ok, err = pcall(fn, s, arg)
+		if not ok then
+			warnf("[Trade] " .. tostring(arg.op) .. " : " .. tostring(err))
+		end
+	end
+	-- Départ d'un joueur : échange ouvert annulé (rien n'a bougé), demandes effacées, états libérés (aucune fuite).
+	function api.leave(player)
+		local t = S.trades[player]
+		if t then
+			close(t, "left", player)
+		end
+		S.invites[player] = nil
+		for _, list in pairs(S.invites) do
+			list[player] = nil
+		end
+		S.buckets[player], S.policy[player], S.lastReq[player], S.targetCd[player], S.names[player], S.spamMsg[player], S.asking[player] = nil, nil, nil, nil, nil, nil, nil
+	end
+	-- Pas d'une seconde : demandes expirées, échanges inactifs, joueurs éloignés ou occupés, offres périmées (objet vendu, volé, éclos).
+	function api.tick()
+		local c, tnow = clock(), now()
+		for target, list in pairs(S.invites) do
+			for from, at in pairs(list) do
+				if c - at > C.inviteTtl then
+					list[from] = nil
+					S.targetCd[from] = S.targetCd[from] or {}
+					S.targetCd[from][target.UserId] = c + C.targetCooldown
+					say(from, "expired", S.names[target] or "?", "click")
+					send(target, { k = "inviteGone", u = from.UserId })
+				end
+			end
+			if next(list) == nil then
+				S.invites[target] = nil
+			end
+		end
+		local seen = {}
+		for _, t in pairs(S.trades) do
+			if not seen[t] then
+				seen[t] = true
+				local sa, sb = sess(t.pa), sess(t.pb)
+				if not sa or not sb then
+					close(t, "left")
+				elseif tnow - t.lastAct > C.idleTtl then
+					close(t, "idle")
+				elseif dist(t.pa, t.pb) > C.farRange then
+					close(t, "movedAway")
+				elseif deps.busy(sa) or deps.busy(sb) then
+					close(t, "busyStop")
+				elseif T.revalidate(Config, t, sa.data, sb.data, ctxOf(sa), ctxOf(sb), tnow) then
+					say(t.pa, "changed")
+					say(t.pb, "changed")
+					push(t)
+				end
+			end
+		end
+		flushLog(false)
+	end
+	function api.start()
+		if deps.Players then
+			deps.Players.PlayerRemoving:Connect(api.leave)
+			deps.Players.PlayerAdded:Connect(fetchPolicy)
+			for _, p in ipairs(deps.Players:GetPlayers()) do
+				fetchPolicy(p)
+			end
+		end
+		task.spawn(function()
+			while true do
+				task.wait(1)
+				local ok, err = pcall(api.tick)
+				if not ok then
+					warnf("[Trade] tick : " .. tostring(err))
+				end
+			end
+		end)
+		return api
+	end
+	api.flush = flushLog
+	return api
+end
+
+return TradeSys
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX98"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
 -- LOT 9 : 12 métriques de rythme envoyées à AnalyticsService (Creator Hub > Analytics), SANS donnée personnelle (aucun nom, aucun identifiant
 -- en champ : AnalyticsService rattache lui-même l'événement au joueur). Tout appel est sous pcall ; service indisponible (Studio, panne) = rien.
 -- Débit : au plus 1 événement par seconde et par joueur (file de 16 par joueur, la plus ancienne jetée au-delà), vidée par Telemetry.step.
@@ -45842,7 +47041,7 @@ end
 
 return Telemetry
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="StarterPlayer" referent="RBX121"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX120"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX98"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
+<Item class="StarterPlayer" referent="RBX124"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX123"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX100"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
 -- Interface 100 % générée par code (aucune image à importer).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -47660,6 +48859,13 @@ function render()
 				RAction:FireServer("duelOff", not duelOff)
 			end })
 		end
+		-- >>> TRADE (lot 21) : échanges entre joueurs (fenêtre dans TradeUi ; le serveur revalide tout)
+		addRow({ icon = "🤝", title = "Échanger avec un joueur", desc = "Pets et œufs, face à face, confirmation des deux côtés. Aucun hasard : tu vois ce que tu reçois.", btn = "Ouvrir", btnColor = COL.green, onClick = function()
+			if L15.TradeUi then
+				L15.TradeUi.openPicker()
+			end
+		end })
+		-- <<< TRADE
 		do -- lot 7 : réglage du corbeau et journal « Qui m'a volé ? »
 			local blockOn = state.settings and state.settings.blockFriendRavens == true
 			addRow({ icon = "🐦‍⬛", title = "Refuser les corbeaux de mes amis", desc = blockOn and "Activé : tes amis ne peuvent pas t'envoyer de corbeau." or "Désactivé : touche pour refuser les corbeaux de tes amis.", btn = blockOn and "Activé" or "Désactivé", btnColor = blockOn and COL.green or COL.dis, onClick = function()
@@ -49216,6 +50422,12 @@ pcall(function()
 	require(script.Parent:WaitForChild("EvolveUi")).start({ Config = Config, Evolution = require(Shared:WaitForChild("Evolution")), Layout = require(Shared:WaitForChild("EvolveLayout")), player = player, gui = gui, FONT = FONT, RAction = RAction, REvo = L15.REvo, playSound = playSound, getState = function() return state end, reduced = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled })
 end)
 
+-- >>> TRADE (lot 21) : interface des échanges entre joueurs (StarterPlayerScripts/TradeUi, textes et états : Shared/Trade)
+pcall(function()
+	L15.TradeUi = require(script.Parent:WaitForChild("TradeUi")).start({ Config = Config, Trade = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Trade")), IconKeys = L10.IconKeys, iconUrl = L10.iconUrl, player = player, gui = gui, FONT = FONT, RAction = RAction, RTrade = Remotes:WaitForChild("Trade"), playSound = playSound })
+end)
+-- <<< TRADE
+
 -- LOT 13 : invite « Défier » (touche G) au-dessus des autres joueurs, créée LOCALEMENT (visible de ce client seul) ; elle n'envoie qu'un userId : le serveur
 -- revalide distance, états, cooldown et réglage. Touche distincte de E : ne masque jamais les invites des œufs et des nids.
 pcall(function()
@@ -49342,7 +50554,7 @@ do
 		end
 	end)
 end
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX99"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX101"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
 -- Animations locales (aucun coût réseau). Chaque animation est activable dans Config.Animations et exécutée par Easing.guard :
 -- sous pcall, et désactivée pour la session si elle lève une erreur. Les valeurs (courbes, phases, confettis) viennent du module
 -- pur Easing, testé hors de Roblox. Aucune animation n'est nécessaire au gameplay.
@@ -49987,7 +51199,7 @@ task.spawn(function()
 		end)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX100"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX102"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
 -- Cinématiques courtes, aux moments clés seulement : intro (la ferme, Mère Poule, les œufs, le but) et mini tutoriel au premier lancement,
 -- première zone débloquée, premier pet rare. Toutes skippables (bouton, Entrée, manette B), réglables dans Config.Cinematics, exécutées
 -- sous pcall (Easing.guard), et JAMAIS bloquantes : le joueur garde le contrôle de son personnage, le jeu continue, la caméra est
@@ -50699,7 +51911,7 @@ replay.Event:Connect(function(kind)
 		begin("tutorial", Config.CINE.tutorial, {}, false)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX101"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX103"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
 -- Ambiance propre à chaque zone : en entrant dans un domaine (ou en revenant à l'arène), l'éclairage, l'atmosphère et la teinte de l'image
 -- glissent doucement vers les réglages de Config.LIGHTING (zone de lumière : Config.lightingZoneAt ; modification locale : n'affecte que ce joueur). Coupable avec
 -- Config.Animations.zoneAmbience. Une erreur désactive l'ambiance pour la session sans gêner le jeu.
@@ -50845,7 +52057,7 @@ task.spawn(function()
 		task.wait(0.5)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX102"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX104"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
 -- Masque les zones (territoires) éloignées du joueur : au-delà de Config.Culling.cullAt studs du bord d'une zone, ses Parts passent en transparence locale totale
 -- (LocalTransparencyModifier = 1) et ses lumières, particules, faisceaux, feux et étiquettes sont coupés ; en dessous de showAt, tout revient. Rien n'est détruit ni
 -- déplacé : les collisions et la réplication serveur ne changent pas. Découpé en lots par image, coupé par Config.Culling.enabled = false.
@@ -50928,7 +52140,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX103"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX105"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
 -- Niveau de détail des effets (lot graphismes, budget mobile) : au plus Config.GRAPHICS.perf.maxPointLights PointLight de la carte sont allumées (les plus proches de la
 -- caméra, à moins de lightRange studs, choix de Graphics.selectLights) ; les émetteurs de particules, faisceaux, feux, fumées et étincelles au-delà de fxCullAt studs sont
 -- coupés et rallumés sous fxShowAt (hystérésis de Culling.decide). Rien n'est détruit ni déplacé ; seules les propriétés Enabled changent, et SEULEMENT pour les objets que ce
@@ -51040,7 +52252,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX104"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX106"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
 -- Applique ReplicatedStorage/EggAura (pur, testé) : chaque œuf taggé « EggAura » par Builder.egg (tapis, portés, posés, nids) reçoit, s'il est parmi les plus
 -- proches de la caméra, un halo néon de la couleur de sa rareté (pulsation lente) ; un œuf protégé (attribut ShieldUntil dans le futur : bouclier de base ;
 -- attribut Guarded : nid surveillé par un gardien) reçoit en plus une bulle translucide. AUCUNE PointLight (budget de LightLod : <= 4 allumées).
@@ -51215,7 +52427,7 @@ conn = RunService.RenderStepped:Connect(function()
 		folder:Destroy()
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX105"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Music (graphismes 9 : musique par zone). Applique ReplicatedStorage/Music (pur, testé).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX107"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Music (graphismes 9 : musique par zone). Applique ReplicatedStorage/Music (pur, testé).
 -- Une piste par zone (hub, arène, château) d'après Config.lightingZoneAt, volume bas (Config.MUSIC.volume, plafond 0,3), fondus enchaînés, coupée pendant un combat
 -- (panneau ArenaPanel de BattleGui visible : lu, jamais modifié), respect de Config.SOUNDS_ENABLED et du volume général du menu Plus (attribut local MasterVolume
 -- posé par Client.client.lua ; 0 = muet). Sans aucune piste approuvée (ids vides), le script s'arrête aussitôt : prêt mais muet, aucun Sound créé.
@@ -51290,7 +52502,7 @@ while true do
 		break
 	end
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX106"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX108"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
 -- Effet de révélation d'un œuf, 100 % dessiné par le code (Frames, UIGradient, UIStroke, UICorner, TweenService) : étoile lumineuse centrale
 -- colorée selon la rareté, halo, rayons qui tournent, anneaux qui s'étendent, étincelles, libellé « ŒUF SECRET ». Aucun asset externe.
 -- Le style (nombre de rayons, d'anneaux, de particules) vient de Reveal.style : l'option mobile le réduit. Aucune erreur ne sort d'ici.
@@ -51405,7 +52617,7 @@ function RevealFx.play(parent, style, center)
 end
 
 return RevealFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX107"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX109"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
 -- Écran de tirage « machine à sous » (rareté / taille / mutation) avant la révélation d'un œuf : 3 colonnes qui défilent comme des rouleaux, ralentissent et
 -- s'arrêtent une à une (secousse et étincelles à chaque arrêt), bannière « SECRET ! » sur un tirage secret, phénix lumineux avec cercle runique dès le
 -- palier Légendaire. 100 % dessiné par le code ; le plan (positions, arrêts) vient de Reveal.slotPlan et le résultat affiché est TOUJOURS le tirage réel.
@@ -51594,7 +52806,7 @@ function SlotFx.play(parent, plan, cell, opts)
 end
 
 return SlotFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX108"><Properties><string name="Name">MiniMapUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/MiniMapUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX110"><Properties><string name="Name">MiniMapUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/MiniMapUi
 -- Mini-carte ronde dessinée par le code : un cadre, des pastilles réutilisées (au plus Config.MINIMAP.maxDots, jamais créées en cours de route), mise à jour
 -- Config.MINIMAP.hz fois par seconde. Points : toi (centre), ta base, les zones (grisées si verrouillées), les portails de voyage rapide, les gardiens proches.
 -- Bouton 🗺 pour l'afficher ou la masquer. Tout sous pcall.
@@ -51750,7 +52962,7 @@ function MiniMapUi.start(Config, MiniMap, player, gui, getState, UserInputServic
 end
 
 return MiniMapUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX109"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX111"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
 -- Arène des pets (PvE) : écran d'équipe (3 pets de la collection, type affiché), choix de l'étage de la tour, écran de combat (barres de PV, icônes de type,
 -- flèche d'avantage, journal court, minuteur de tour), écran de résultat avec récompenses. 100 % code. Le client N'ENVOIE QU'UNE INTENTION par tour
 -- (« attack », « skill », « swapN ») : tout le résultat vient du serveur (événements rejoués ici). Aucune erreur ne sort d'ici.
@@ -52641,7 +53853,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 end
 
 return BattleUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX110"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX112"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
 -- Intro de combat, 3 s au maximum, passable (tap après 1 s) : deux bandeaux glissent depuis les bords (joueur à gauche, adversaire à droite) avec portrait, nom, ligue,
 -- trophées, ratio « 124 V / 37 D (77 %) » et 3 vignettes de pets (type + compteur de rareté) ; « VS » qui frappe (échelle 2 -> 1, secousse 0,3 s, son « fanfare » à 0,5) ;
 -- flèche d'avantage de type ; décompte 3-2-1 si demandé. 100 % code. Le plan vient de ReplicatedStorage/IntroPlan (pur). Rien ne s'exécute à l'import, aucun require.
@@ -52866,7 +54078,7 @@ function BattleIntro.play(parent, plan, opts)
 end
 
 return BattleIntro
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX111"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX113"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
 -- Construit l'écran de combat : une scène 3D dans un ViewportFrame (fond de ciel, sol de sable ou d'herbe, décor en arc, deux socles circulaires lumineux, une créature
 -- par camp : copie du modèle Blender du pet publiée par le serveur dans ReplicatedStorage.PetModels si elle tient dans le budget, sinon créature procédurale ;
 -- caméra fixe en léger angle), la carte de l'adversaire (haut à droite : nom, niveau, barre de PV verte, points d'état de l'équipe), la carte du
@@ -54452,7 +55664,7 @@ function BattleScene.create(o)
 end
 
 return BattleScene
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX112"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX114"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
 -- Exécute le plan d'éclosion calculé par ReplicatedStorage/HatchPlan (10 animations, une par rareté). 100 % dessiné par le code : Frames, TextLabels, UICorner,
 -- UIGradient, UIStroke, TweenService, plus un ColorCorrectionEffect temporaire (teinte / désaturation) et le champ de vision de la caméra (zoom). Aucun asset.
 -- Tout est sous pcall ; durée <= 8 s ; l'œuf, la caméra et l'interface sont TOUJOURS restitués (fin normale, passage par un tap, erreur, ou chien de garde à durée + 0,6 s).
@@ -55212,7 +56424,7 @@ function HatchFx.play(parent, plan, opts)
 end
 
 return HatchFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX113"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX115"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
 -- Scène d'éclosion 3D INDÉPENDANTE du monde : un ViewportFrame plein écran (sa propre caméra, son propre éclairage Ambient / LightColor / LightDirection),
 -- un socle 3D, un fond en dégradé aux couleurs de la rareté. Rien n'est posé dans workspace : ni brouillard, ni streaming, ni décor ne peuvent la gêner.
 -- Déroulé et nombres : ReplicatedStorage/Shared/Hatch3DPlan (pur, testé) ; animation du pet : ReplicatedStorage/Shared/PetAnim (Hatch puis Happy).
@@ -56118,7 +57330,7 @@ function Hatch3D.new(deps)
 end
 
 return Hatch3D
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX114"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX116"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
 -- Anime PAR PIÈCE les pets Blender posés dans le monde (tag « Bob », hors pets procéduraux « PetFace » qui ont déjà leur visage animé) avec
 -- ReplicatedStorage/Shared/PetAnim en mode « cframe » : les pièces ancrées par le serveur sont déplacées localement (racine.CFrame * repos * pose),
 -- rien n'est répliqué, aucun coût réseau. État par pet : PetAnim.worldState (Hatch puis Happy juste après l'éclosion, Walk s'il se déplace, Sleep la nuit,
@@ -56255,7 +57467,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX115"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX117"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
 -- Effets d'attaque par type (Feu, Eau, Plante, Glace, Foudre, Terre, Ciel, Ombre, Lumière) pour l'écran de combat : attaque de base (0,5 s) et spécial (1,2 s, cercle runique sous
 -- l'attaquant + secousse 0,4 s), plus le texte d'efficacité flottant. 100 % dessiné par le code (Frames, TextLabels, UICorner, UIGradient, UIStroke, TweenService), aucun asset.
 -- Les DONNÉES viennent de ReplicatedStorage/TypeFx (table DATA, exposée plus tard comme Config.TYPE_FX) et sont PASSÉES en paramètre : ce module n'a aucun require et
@@ -56655,7 +57867,7 @@ function TypeFx.floatText(parent, text, rgb, x, y)
 end
 
 return TypeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX116"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX118"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
 -- Montée de niveau de la maison (REFONTE lot 5, D.4), côté client : échafaudage de bois (Parts temporaires locales), nuage de poussière + onde (VfxKit),
 -- l'ancienne maison s'enfonce, la nouvelle monte avec squash & stretch. Le calendrier vient du module pur Upgrade (4,5 s) ; la bannière, la fanfare et les
 -- confettis viennent de la notification serveur « levelup » (au début de la fête). Le serveur garde la nouvelle maison sous le sol puis la remet en place
@@ -56938,7 +58150,7 @@ function BaseUpgradeFx.start(env)
 end
 
 return BaseUpgradeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX117"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX119"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
 -- REFONTE lot 6 : interface de l'énigme de la Mère Poule. Tout est local au joueur et sous pcall ; le serveur reste autoritaire (le client n'envoie que
 -- des intentions : « henGo », « henExplain », « henHint », « henReplay »).
 --  - bulle de dialogue en bas (texte écrit à Config.HEN.bubbleCps caractères/s, « Suivant », boutons selon le contexte, passable) ;
@@ -57400,7 +58612,7 @@ function HenUi.start(ctx)
 end
 
 return HenUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX118"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX120"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
 -- Construit l'écran d'évolution : bouton ✨ à droite, panneau avec la liste des pets de la base (prêt / doublons manquants / interdit / forme 2), détail du pet choisi
 -- (gains de revenu et de force, les 3 doublons que le SERVEUR sacrifiera), confirmation en DEUX appuis (« Évoluer » puis « Confirmer », la 2e étape expire en 4 s),
 -- retour visuel de 1 s au plus. TOUTE la logique (états, textes, disposition) vient du module pur EvolveLayout (testé) ; ici : uniquement des instances.
@@ -57809,7 +59021,440 @@ function EvolveUi.start(ctx)
 end
 
 return EvolveUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX119"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX121"><Properties><string name="Name">TradeUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TradeUi   (lot 21 : échanges entre joueurs)
+-- Interface client des échanges : liste des joueurs proches (bouton du menu Plus), invitation reçue (Accepter / Refuser), fenêtre à deux côtés « Ton offre » /
+-- « Son offre » avec ton inventaire (touche un pet ou un œuf pour l'ajouter ou le retirer), pièces facultatives, bouton Confirmer bloqué quelques secondes après
+-- chaque modification (anti « bait and switch »), état « Prêt » des deux côtés. Icônes PNG (IconKeys) ; sans icône publiée : pastille de couleur de rareté
+-- (jamais d'emoji de créature). Mobile (tailles en échelle, gros boutons), manette (objets sélectionnables, B = annuler).
+-- Le client n'envoie que des intentions sur l'action « trade » ({ op = "near" | "request" | "accept" | "decline" | "offer" | "confirm" | "unconfirm" | "cancel" }) ;
+-- le SERVEUR décide de tout et répond sur le RemoteEvent « Trade ». Textes et états : module pur Shared/Trade. Aucune erreur ne sort d'ici.
+local TradeUi = {}
+
+local GuiService = game:GetService("GuiService")
+local UserInputService = game:GetService("UserInputService")
+
+local COL = {
+	panel = Color3.fromRGB(34, 38, 52), card = Color3.fromRGB(52, 58, 78), stroke = Color3.fromRGB(90, 100, 130), text = Color3.fromRGB(240, 240, 245),
+	muted = Color3.fromRGB(170, 175, 190), ok = Color3.fromRGB(70, 200, 110), off = Color3.fromRGB(80, 84, 96), cancel = Color3.fromRGB(200, 70, 70),
+	pick = Color3.fromRGB(255, 205, 60), dark = Color3.fromRGB(20, 22, 30),
+}
+
+-- ctx = { Config, Trade, IconKeys, iconUrl(key) -> url|nil, player, gui, FONT, RAction, RTrade, playSound, Players }
+function TradeUi.start(ctx)
+	if type(ctx) ~= "table" or type(ctx.Trade) ~= "table" or ctx.gui == nil or ctx.RAction == nil or ctx.RTrade == nil then
+		return nil
+	end
+	local Config, T, FONT = ctx.Config, ctx.Trade, ctx.FONT or Enum.Font.GothamBold
+	local S = { view = nil, viewAt = 0, invites = {}, sel = {}, coins = 0, sendAt = 0, pendingSend = false, open = false }
+
+	local function make(class, props, parent)
+		local o = Instance.new(class)
+		for k, v in pairs(props) do
+			o[k] = v
+		end
+		o.Parent = parent
+		return o
+	end
+	local function corner(o, r)
+		make("UICorner", { CornerRadius = UDim.new(0, r or 10) }, o)
+	end
+	local function snd(key)
+		if type(ctx.playSound) == "function" then
+			pcall(ctx.playSound, key)
+		end
+	end
+	local function fire(arg)
+		pcall(function()
+			ctx.RAction:FireServer("trade", arg)
+		end)
+	end
+	local function button(parent, text, color, props)
+		local b = make("TextButton", { Font = FONT, TextSize = 16, TextWrapped = true, Text = text, BackgroundColor3 = color, TextColor3 = COL.text, AutoButtonColor = true, Selectable = true, ZIndex = 52 }, parent)
+		for k, v in pairs(props or {}) do
+			b[k] = v
+		end
+		corner(b, 10)
+		return b
+	end
+	local function label(parent, text, size, props)
+		local l = make("TextLabel", { BackgroundTransparency = 1, Font = FONT, TextSize = size or 14, Text = text, TextColor3 = COL.text, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, parent)
+		for k, v in pairs(props or {}) do
+			l[k] = v
+		end
+		return l
+	end
+	local function tierColor(t)
+		local def = Config.TIERS and Config.TIERS[t]
+		return def and def.color or COL.stroke
+	end
+	local function iconOf(it)
+		if type(it) ~= "table" then
+			return nil
+		end
+		local key
+		if it.k == "p" then
+			key = ctx.IconKeys and ctx.IconKeys.species(Config.BESTIARY, it.p)
+		else
+			key = ctx.IconKeys and ctx.IconKeys.egg(it.t)
+		end
+		local ok, url = pcall(ctx.iconUrl, key)
+		return ok and url or nil
+	end
+	-- Carte d'objet : icône PNG (ou pastille de rareté), nom, sous-titre.
+	local function card(parent, it, sub, order)
+		local f = make("Frame", { BackgroundColor3 = COL.card, LayoutOrder = order or 0, ZIndex = 52 }, parent)
+		corner(f, 10)
+		make("UIStroke", { Color = tierColor(it and it.tier), Thickness = 2 }, f)
+		local url = iconOf(it)
+		if url then
+			make("ImageLabel", { BackgroundTransparency = 1, Image = url, Size = UDim2.new(0.42, 0, 0.62, 0), Position = UDim2.new(0.29, 0, 0.04, 0), ScaleType = Enum.ScaleType.Fit, ZIndex = 53 }, f)
+		else
+			local dot = make("Frame", { BackgroundColor3 = tierColor(it and it.tier), Size = UDim2.new(0.3, 0, 0.42, 0), Position = UDim2.new(0.35, 0, 0.12, 0), ZIndex = 53 }, f)
+			make("UIAspectRatioConstraint", { AspectRatio = 1 }, dot)
+			corner(dot, 999)
+		end
+		label(f, T.itemTitle(Config, it), 11, { Size = UDim2.new(0.94, 0, 0.26, 0), Position = UDim2.new(0.03, 0, 0.64, 0), TextXAlignment = Enum.TextXAlignment.Center, TextScaled = true })
+		if sub then
+			label(f, sub, 10, { Size = UDim2.new(0.94, 0, 0.12, 0), Position = UDim2.new(0.03, 0, 0.88, 0), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = COL.muted, TextScaled = true })
+		end
+		return f
+	end
+
+	---------------------------------------------------------------- construction
+	local okBuild = pcall(function()
+		S.root = make("ScreenGui", { Name = "TradeUi", ResetOnSpawn = false, DisplayOrder = 40, IgnoreGuiInset = false }, ctx.gui.Parent or ctx.gui)
+		-- invitation reçue
+		S.invite = make("Frame", { Name = "Invite", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 70), Size = UDim2.new(0.9, 0, 0, 96), BackgroundColor3 = COL.panel, Visible = false, ZIndex = 50 }, S.root)
+		make("UISizeConstraint", { MaxSize = Vector2.new(420, 96) }, S.invite)
+		corner(S.invite, 14)
+		make("UIStroke", { Color = COL.pick, Thickness = 2 }, S.invite)
+		S.inviteText = label(S.invite, "", 16, { Size = UDim2.new(1, -20, 0, 40), Position = UDim2.new(0, 10, 0, 6) })
+		S.inviteYes = button(S.invite, "Accepter", COL.ok, { Size = UDim2.new(0.5, -15, 0, 40), Position = UDim2.new(0, 10, 1, -48) })
+		S.inviteNo = button(S.invite, "Refuser", COL.cancel, { Size = UDim2.new(0.5, -15, 0, 40), Position = UDim2.new(0.5, 5, 1, -48) })
+		-- liste des joueurs proches
+		S.picker = make("Frame", { Name = "Picker", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.9, 0, 0.6, 0), BackgroundColor3 = COL.panel, Visible = false, ZIndex = 50, Active = true }, S.root)
+		make("UISizeConstraint", { MaxSize = Vector2.new(440, 420) }, S.picker)
+		corner(S.picker, 16)
+		make("UIStroke", { Color = COL.stroke, Thickness = 3 }, S.picker)
+		label(S.picker, "Échanger avec un joueur", 20, { Size = UDim2.new(1, -70, 0, 34), Position = UDim2.new(0, 14, 0, 8) })
+		S.pickerSub = label(S.picker, "", 13, { Size = UDim2.new(1, -28, 0, 34), Position = UDim2.new(0, 14, 0, 40), TextColor3 = COL.muted, TextYAlignment = Enum.TextYAlignment.Top })
+		S.pickerClose = button(S.picker, "X", COL.cancel, { Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -50, 0, 8) })
+		S.pickerList = make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, -28, 1, -90), Position = UDim2.new(0, 14, 0, 80), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6, ZIndex = 51 }, S.picker)
+		make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, S.pickerList)
+		-- fenêtre d'échange
+		S.win = make("Frame", { Name = "TradeWindow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.96, 0, 0.9, 0), BackgroundColor3 = COL.panel, Visible = false, ZIndex = 50, Active = true }, S.root)
+		make("UISizeConstraint", { MaxSize = Vector2.new(760, 620) }, S.win)
+		corner(S.win, 16)
+		make("UIStroke", { Color = COL.stroke, Thickness = 3 }, S.win)
+		S.title = label(S.win, "Échange", 20, { Size = UDim2.new(1, -24, 0, 30), Position = UDim2.new(0, 12, 0, 6) })
+		local cols = {}
+		for k = 1, 2 do
+			local col = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0.5, -18, 0.36, 0), Position = UDim2.new(k == 1 and 0 or 0.5, 12, 0, 40), ZIndex = 51 }, S.win)
+			local head = label(col, k == 1 and "Ton offre" or "Son offre", 15, { Size = UDim2.new(1, 0, 0, 22) })
+			local status = label(col, "", 13, { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.new(0, 0, 1, -18), TextColor3 = COL.muted })
+			local grid = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -44), Position = UDim2.new(0, 0, 0, 24), ZIndex = 51 }, col)
+			make("UIGridLayout", { CellSize = UDim2.new(0.25, -5, 1, 0), CellPadding = UDim2.fromOffset(5, 0), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+			cols[k] = { frame = col, head = head, status = status, grid = grid }
+		end
+		S.cols = cols
+		label(S.win, "Ton inventaire : touche un pet ou un œuf pour l'ajouter ou le retirer (" .. T.CONFIG.maxItems .. " au plus).", 13, { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.new(0, 12, 0.36, 46), TextColor3 = COL.muted })
+		S.inv = make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, -24, 0.64, -150), Position = UDim2.new(0, 12, 0.36, 68), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6, ZIndex = 51, Selectable = false }, S.win)
+		make("UIGridLayout", { CellSize = UDim2.fromOffset(92, 104), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, S.inv)
+		S.coinsBox = make("TextBox", { Font = FONT, TextSize = 16, Text = "", PlaceholderText = "Pièces (facultatif)", ClearTextOnFocus = false, BackgroundColor3 = COL.card, TextColor3 = COL.text, Size = UDim2.new(0.3, -10, 0, 44), Position = UDim2.new(0, 12, 1, -54), ZIndex = 52, Selectable = true }, S.win)
+		corner(S.coinsBox, 10)
+		S.confirm = button(S.win, "Confirmer", COL.off, { Size = UDim2.new(0.42, -10, 0, 44), Position = UDim2.new(0.3, 4, 1, -54) })
+		S.cancelBtn = button(S.win, "Annuler", COL.cancel, { Size = UDim2.new(0.28, -14, 0, 44), Position = UDim2.new(0.72, 2, 1, -54) })
+	end)
+	if not okBuild then
+		pcall(function()
+			S.root:Destroy()
+		end)
+		return nil
+	end
+
+	---------------------------------------------------------------- envoi de l'offre (regroupé : au plus un envoi toutes les 0,3 s)
+	local function currentList()
+		local list = {}
+		for i in pairs(S.sel) do
+			list[#list + 1] = i
+		end
+		table.sort(list)
+		return list
+	end
+	local function sendOffer()
+		if S.pendingSend then
+			return
+		end
+		S.pendingSend = true
+		task.delay(math.max(0, 0.3 - (os.clock() - S.sendAt)), function()
+			S.pendingSend = false
+			S.sendAt = os.clock()
+			if S.view then
+				fire({ op = "offer", items = currentList(), coins = S.coins })
+			end
+		end)
+	end
+
+	---------------------------------------------------------------- rendu
+	local function clear(frame)
+		for _, c in ipairs(frame:GetChildren()) do
+			if c:IsA("GuiObject") then
+				c:Destroy()
+			end
+		end
+	end
+	local function renderConfirm()
+		local v = S.view
+		if not v then
+			return
+		end
+		local text, on = T.confirmLabel(v, os.clock() - S.viewAt)
+		if v.me.ok then
+			text, on = "Retirer ma confirmation", true
+			if v.them.ok then
+				text, on = "Échange en cours...", false
+			end
+		end
+		S.confirm.Text = text
+		S.confirm.BackgroundColor3 = on and COL.ok or COL.off
+		S.confirm.Active = on
+		S.confirm.AutoButtonColor = on
+	end
+	local function render()
+		local v = S.view
+		if not v then
+			return
+		end
+		S.title.Text = "Échange avec " .. tostring(v.them.name or "?")
+		for k, side in ipairs({ v.me, v.them }) do
+			local col = S.cols[k]
+			clear(col.grid)
+			for n, it in ipairs(side.items) do
+				card(col.grid, it, nil, n)
+			end
+			col.status.Text = (side.coins > 0 and (tostring(side.coins) .. " pièces · ") or "") .. (side.ok and "Prêt" or "En attente")
+			col.status.TextColor3 = side.ok and COL.ok or COL.muted
+		end
+		clear(S.inv)
+		for n, row in ipairs(v.inv) do
+			local sub = row.ok and (row.offered and "Proposé" or "") or (T.WHY[row.why] or T.WHY.invalid)
+			local f = card(S.inv, row.item, sub, n)
+			if not row.ok then
+				f.BackgroundTransparency = 0.5
+			end
+			if row.offered then
+				make("UIStroke", { Color = COL.pick, Thickness = 3 }, f)
+			end
+			if row.ok then
+				local b = make("TextButton", { BackgroundTransparency = 1, Text = "", Size = UDim2.fromScale(1, 1), ZIndex = 55, Selectable = true }, f)
+				b.Activated:Connect(function()
+					if S.sel[row.i] then
+						S.sel[row.i] = nil
+					else
+						local count = 0
+						for _ in pairs(S.sel) do
+							count = count + 1
+						end
+						if count >= (v.maxItems or 4) then
+							snd("refuse")
+							return
+						end
+						S.sel[row.i] = true
+					end
+					snd("click")
+					sendOffer()
+				end)
+			end
+		end
+		renderConfirm()
+	end
+	local function showWindow(on)
+		S.open = on
+		S.win.Visible = on
+		if on then
+			S.picker.Visible = false
+			pcall(function()
+				if UserInputService.GamepadEnabled then
+					GuiService.SelectedObject = S.confirm
+				end
+			end)
+		else
+			S.view = nil
+			S.sel = {}
+			S.coins = 0
+			S.coinsBox.Text = ""
+		end
+	end
+	local function showInvite()
+		local inv = S.invites[#S.invites]
+		S.invite.Visible = inv ~= nil and not S.open
+		if inv then
+			S.inviteText.Text = tostring(inv.name or "Un joueur") .. " te propose un échange."
+			pcall(function()
+				if UserInputService.GamepadEnabled then
+					GuiService.SelectedObject = S.inviteYes
+				end
+			end)
+		end
+	end
+	local function dropInvite(u)
+		for n = #S.invites, 1, -1 do
+			if S.invites[n].u == u then
+				table.remove(S.invites, n)
+			end
+		end
+		showInvite()
+	end
+	local function renderNear(msg)
+		clear(S.pickerList)
+		S.pickerSub.Text = "Échanges aujourd'hui : " .. tostring(msg.today or 0) .. " / " .. tostring(msg.dailyMax or T.CONFIG.dailyMax) .. ". Aucun hasard : tu vois exactement ce que tu reçois avant de confirmer."
+		if #msg.list == 0 then
+			label(S.pickerList, "Personne à proximité. Approche-toi d'un joueur (moins de " .. T.CONFIG.range .. " studs).", 14, { Size = UDim2.new(1, 0, 0, 40), TextColor3 = COL.muted })
+			return
+		end
+		for n, row in ipairs(msg.list) do
+			local f = make("Frame", { BackgroundColor3 = COL.card, Size = UDim2.new(1, -8, 0, 58), LayoutOrder = n, ZIndex = 52 }, S.pickerList)
+			corner(f, 10)
+			label(f, tostring(row.name) .. " · " .. tostring(row.d) .. " studs", 15, { Size = UDim2.new(0.62, 0, 0, 24), Position = UDim2.new(0, 10, 0, 4) })
+			label(f, row.ok and "Prêt à échanger" or tostring(row.why or ""), 12, { Size = UDim2.new(0.62, 0, 0, 28), Position = UDim2.new(0, 10, 0, 28), TextColor3 = COL.muted })
+			local b = button(f, row.ok and "Proposer" or "Indisponible", row.ok and COL.ok or COL.off, { Size = UDim2.new(0.34, -10, 0, 44), Position = UDim2.new(0.66, 0, 0, 7) })
+			b.Active = row.ok
+			b.Activated:Connect(function()
+				if row.ok then
+					snd("click")
+					fire({ op = "request", u = row.u })
+					S.picker.Visible = false
+				end
+			end)
+		end
+	end
+
+	---------------------------------------------------------------- événements
+	S.inviteYes.Activated:Connect(function()
+		local inv = table.remove(S.invites)
+		if inv then
+			fire({ op = "accept", u = inv.u })
+		end
+		showInvite()
+	end)
+	S.inviteNo.Activated:Connect(function()
+		local inv = table.remove(S.invites)
+		if inv then
+			fire({ op = "decline", u = inv.u })
+		end
+		showInvite()
+	end)
+	S.pickerClose.Activated:Connect(function()
+		S.picker.Visible = false
+	end)
+	S.confirm.Activated:Connect(function()
+		local v = S.view
+		if not v then
+			return
+		end
+		if v.me.ok then
+			if not v.them.ok then
+				fire({ op = "unconfirm" })
+			end
+			return
+		end
+		local _, on = T.confirmLabel(v, os.clock() - S.viewAt)
+		if on then
+			snd("click")
+			fire({ op = "confirm", v = v.ver })
+		else
+			snd("refuse")
+		end
+	end)
+	S.cancelBtn.Activated:Connect(function()
+		fire({ op = "cancel" })
+		showWindow(false)
+		showInvite()
+	end)
+	S.coinsBox.FocusLost:Connect(function()
+		local n = tonumber((S.coinsBox.Text:gsub("[^%d]", ""))) or 0
+		local maxC = S.view and S.view.maxCoins or 0
+		n = math.max(0, math.min(math.floor(n), maxC))
+		S.coinsBox.Text = n > 0 and tostring(n) or ""
+		if n ~= S.coins then
+			S.coins = n
+			sendOffer()
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not processed and S.open and input.KeyCode == Enum.KeyCode.ButtonB then
+			fire({ op = "cancel" })
+			showWindow(false)
+			showInvite()
+		end
+	end)
+	ctx.RTrade.OnClientEvent:Connect(function(msg)
+		if type(msg) ~= "table" then
+			return
+		end
+		pcall(function()
+			if msg.k == "invite" then
+				dropInvite(msg.u)
+				S.invites[#S.invites + 1] = { u = msg.u, name = msg.name }
+				snd("menu")
+				showInvite()
+			elseif msg.k == "inviteGone" then
+				dropInvite(msg.u)
+			elseif msg.k == "view" and type(msg.view) == "table" then
+				local first = S.view == nil
+				S.view, S.viewAt = msg.view, os.clock()
+				S.sel = {}
+				for _, row in ipairs(msg.view.inv or {}) do
+					if row.offered then
+						S.sel[row.i] = true
+					end
+				end
+				S.coins = msg.view.me and msg.view.me.coins or 0
+				if first then
+					S.invites = {}
+					S.invite.Visible = false
+					showWindow(true)
+				end
+				render()
+			elseif msg.k == "closed" then
+				showWindow(false)
+				showInvite()
+			elseif msg.k == "done" then
+				snd("claim")
+				showWindow(false)
+				showInvite()
+			elseif msg.k == "near" and type(msg.list) == "table" then
+				renderNear(msg)
+			end
+		end)
+	end)
+	-- compte à rebours du bouton Confirmer (4 fois par seconde, seulement fenêtre ouverte)
+	task.spawn(function()
+		while S.root and S.root.Parent do
+			task.wait(0.25)
+			if S.open then
+				pcall(renderConfirm)
+			end
+		end
+	end)
+
+	local api = {}
+	function api.openPicker()
+		S.picker.Visible = true
+		S.pickerSub.Text = "Recherche des joueurs proches..."
+		clear(S.pickerList)
+		fire({ op = "near" })
+		pcall(function()
+			if UserInputService.GamepadEnabled then
+				GuiService.SelectedObject = S.pickerClose
+			end
+		end)
+	end
+	return api
+end
+
+return TradeUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX122"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
 -- Icônes de richesse dessinées par le code (Frames, UICorner, UIStroke, UIGradient) : 1 pièce, petite pile, grosse pile, coffre.
 -- Aucune image ni identifiant. Retourne le conteneur ; aucune erreur ne sort d'ici (pcall) : nil si la construction échoue.
 local CoinIcon = {}

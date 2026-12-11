@@ -25,6 +25,7 @@ local Heist = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"
 local Security = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Security")) -- mission Monde : modules de sécurité de la base achetés en pièces (champ sec)
 local HatchFloor = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HatchFloor")) -- éclosion 3D : plancher d'animation (champ hf)
 local ZoneIntro = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ZoneIntro")) -- mission vol/gardiens : identifiants des cinématiques de zone (d.cine)
+local TradeMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Trade")) -- lot 21 : compteurs des échanges entre joueurs (champ trade)
 
 local STORE_NAME = "ChipeOeufs_v1"
 local CASTLE_NAME = "ChipeOeufs_Castle_v1"
@@ -252,6 +253,7 @@ function Data.default()
 		starter = false, -- pack de départ déjà acheté (achat unique)
 		secrets = {}, -- id de secret -> jour (os.time() // 86400) de la dernière fouille
 		evo = {}, -- idée 2 (v14) : évolutions faites par espèce { ["indice"] = n }
+		trade = TradeMod.sanitize(nil), -- lot 21 : échanges entre joueurs conclus { day, n, last } (limite par jour, délai), sans changement de version
 	}
 	for _, u in ipairs(Config.UPGRADES) do
 		d.up[u.key] = 0
@@ -596,6 +598,7 @@ local function merge(saved)
 	d.firstSeen = math.min(1e6, math.floor(sane(saved.firstSeen, 0)))
 	d.lastSeen = math.min(1e6, math.floor(sane(saved.lastSeen, 0)))
 	d.newbieOff = saved.newbieOff == true
+	d.trade = TradeMod.sanitize(saved.trade) -- lot 21 : facultatif (absent ou corrompu = neuf), idempotent
 	d.evo = Evolution.sanitizeCounts(Config, saved.evo) -- idée 2 : compteur d'évolutions par espèce (absent ou corrompu = {}, idempotent)
 	d.pendingAway = math.max(0, sane(saved.pendingAway, 0))
 	if type(saved.battle) == "table" then

@@ -5,6 +5,15 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0nonies. Lot 21 : échanges entre joueurs (2026-12-11) : rien n'a été joué dans Studio
+
+- [ ] **Test à 2 joueurs** (Studio, onglet Test > Clients et serveurs > 2 joueurs, ou 2 comptes sur la place publiée) : menu **Plus > Échanger avec un joueur** ; approche-toi de l'autre (moins de 24 studs), « Proposer » ; l'autre voit « … te propose un échange » (Accepter / Refuser).
+- [ ] **Fenêtre** : chaque côté ajoute des pets / œufs depuis son inventaire ; un pet Exclusif / Divin, en forme 2, dans l'équipe de combat ou qui te suit apparaît grisé avec la raison ; le bouton Confirmer reste bloqué 4 s après chaque modification ; si l'un modifie, la confirmation de l'autre saute ; échange conclu = objets échangés, message « Échange réussi ».
+- [ ] **Déconnexion** : quitter pendant un échange ouvert = rien ne bouge (vérifier les deux bases après reconnexion).
+- [ ] **Téléphone et manette** : taille des cartes, défilement de l'inventaire, saisie des pièces, bouton B = annuler, sélection au stick.
+- [ ] **PolicyService** : les échanges ne s'ouvrent que si Roblox autorise l'échange d'objets payants pour le compte (`IsPaidItemTradingAllowed`) ; un compte de moins de 7 jours ou avec moins de 15 min de jeu ne peut pas échanger. Si tu veux d'autres seuils (limite 10 échanges / jour, 30 s entre deux échanges, 25 000 pièces au plus) : dis-le, ce sont des réglages (`Shared/Trade`, `Trade.CONFIG`).
+- [ ] **Décision** : les œufs sont échangeables (rareté visible, créature garantie affichée s'il y en a une) ; les œufs payés en Robux SANS créature garantie ne le sont jamais. Les pets reçus ne comptent pas dans la collection (anti-triche par aller-retour). À confirmer ou changer.
+
 ## 0octies. Lot 19 : livraisons Blender branchées (2026-12-11) : rien n'a été vu dans Studio
 
 - [ ] **Sortie serveur** : lignes `[Assets]` des groupes guards, props, deco, terrain, npc, mobs, fx (note les `ÉCHEC m:...`) ; « mobs de combat » et « effets d'éclosion » publiés (MobModels, FxModels).

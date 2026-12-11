@@ -45,6 +45,7 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("PetAnim", "PetAnim.lua"),  # éclosion 3D : animation procédurale des pets par pièce (partie pure + pilote)
           ("PetAnimCurves", "PetAnimCurves.lua"), ("PetAnimMap", "PetAnimMap.lua"),  # lot 19 : courbes de combat et espèce -> famille
           ("Hatch3DPlan", "Hatch3DPlan.lua"),
+          ("Trade", "Trade.lua"),  # lot 21 : échanges entre joueurs (règles pures)
           ("HatchFloor", "HatchFloor.lua")]  # éclosion 3D : plancher d'animation par joueur (règle pure, validée par le serveur)  # lot 17 (idée 2) : évolution des pets (règles pures)  # lot 17 (idée 3) : vitrine du pet du jour (règles pures, DataStore injecté)  # lot 17 : onboarding des 5 premières minutes (règles pures)  # lot graphismes : lumière unifiée, styles d'arbres, sol, LOD (planificateur pur)  # lot 13 : duel local, ligues, remise de saison ; lot 14 : classé en direct (règles pures)
 
 def shared():
@@ -83,6 +84,7 @@ game_tree = [
         item("ModuleScript", "PvpLive", read("ServerScriptService/PvpLive.lua")),  # lot 14 : transport du classé en direct (désactivé par défaut)
         item("ModuleScript", "Decor", read("ServerScriptService/Decor.lua")),  # lot 8B : décor de carte (lots 15 à 17)
         item("ModuleScript", "HouseDecor", read("ServerScriptService/HouseDecor.lua")),  # lot 8B : meubles des maisons (lots 18 et 19)
+        item("ModuleScript", "TradeSys", read("ServerScriptService/TradeSys.lua")),  # lot 21 : échanges entre joueurs (serveur)
         item("ModuleScript", "Telemetry", read("ServerScriptService/Telemetry.lua"))]),  # lot 9 : mesures AnalyticsService
     item("StarterPlayer", "StarterPlayer", children=[
         item("StarterPlayerScripts", "StarterPlayerScripts", children=[
@@ -107,6 +109,7 @@ game_tree = [
             item("ModuleScript", "BaseUpgradeFx", read("StarterPlayerScripts/BaseUpgradeFx.lua")),
             item("ModuleScript", "HenUi", read("StarterPlayerScripts/HenUi.lua")),
             item("ModuleScript", "EvolveUi", read("StarterPlayerScripts/EvolveUi.lua")),  # lot 17 (idée 2) : écran Évoluer
+            item("ModuleScript", "TradeUi", read("StarterPlayerScripts/TradeUi.lua")),  # lot 21 : interface des échanges
             item("ModuleScript", "CoinIcon", read("StarterPlayerScripts/CoinIcon.lua"))])]),
 ]
 

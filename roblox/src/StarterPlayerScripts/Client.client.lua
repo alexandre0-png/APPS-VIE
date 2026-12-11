@@ -1816,6 +1816,13 @@ function render()
 				RAction:FireServer("duelOff", not duelOff)
 			end })
 		end
+		-- >>> TRADE (lot 21) : échanges entre joueurs (fenêtre dans TradeUi ; le serveur revalide tout)
+		addRow({ icon = "🤝", title = "Échanger avec un joueur", desc = "Pets et œufs, face à face, confirmation des deux côtés. Aucun hasard : tu vois ce que tu reçois.", btn = "Ouvrir", btnColor = COL.green, onClick = function()
+			if L15.TradeUi then
+				L15.TradeUi.openPicker()
+			end
+		end })
+		-- <<< TRADE
 		do -- lot 7 : réglage du corbeau et journal « Qui m'a volé ? »
 			local blockOn = state.settings and state.settings.blockFriendRavens == true
 			addRow({ icon = "🐦‍⬛", title = "Refuser les corbeaux de mes amis", desc = blockOn and "Activé : tes amis ne peuvent pas t'envoyer de corbeau." or "Désactivé : touche pour refuser les corbeaux de tes amis.", btn = blockOn and "Activé" or "Désactivé", btnColor = blockOn and COL.green or COL.dis, onClick = function()
@@ -3371,6 +3378,12 @@ pcall(function()
 	local Shared = ReplicatedStorage:WaitForChild("Shared")
 	require(script.Parent:WaitForChild("EvolveUi")).start({ Config = Config, Evolution = require(Shared:WaitForChild("Evolution")), Layout = require(Shared:WaitForChild("EvolveLayout")), player = player, gui = gui, FONT = FONT, RAction = RAction, REvo = L15.REvo, playSound = playSound, getState = function() return state end, reduced = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled })
 end)
+
+-- >>> TRADE (lot 21) : interface des échanges entre joueurs (StarterPlayerScripts/TradeUi, textes et états : Shared/Trade)
+pcall(function()
+	L15.TradeUi = require(script.Parent:WaitForChild("TradeUi")).start({ Config = Config, Trade = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Trade")), IconKeys = L10.IconKeys, iconUrl = L10.iconUrl, player = player, gui = gui, FONT = FONT, RAction = RAction, RTrade = Remotes:WaitForChild("Trade"), playSound = playSound })
+end)
+-- <<< TRADE
 
 -- LOT 13 : invite « Défier » (touche G) au-dessus des autres joueurs, créée LOCALEMENT (visible de ce client seul) ; elle n'envoie qu'un userId : le serveur
 -- revalide distance, états, cooldown et réglage. Touche distincte de E : ne masque jamais les invites des œufs et des nids.

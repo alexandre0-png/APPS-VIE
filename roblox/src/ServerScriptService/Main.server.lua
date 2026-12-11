@@ -4084,6 +4084,36 @@ function actions.calClaim(s, arg)
 	end
 end
 
+-- >>> TRADE (lot 21) : échanges entre joueurs. Toute la logique est dans ServerScriptService/TradeSys (serveur) et Shared/Trade (règles pures) ; ici : branchement seulement.
+Lot7.Trade = require(script.Parent:WaitForChild("TradeSys")).new({
+	Config = Config, Trade = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Trade")), sessions = sessions, remote = newRemote("Trade"), notify = notify, cap = cap,
+	refreshPad = refreshPad, sync = sync, getRoot = getRoot, alive = alive, Players = Players, PolicyService = game:GetService("PolicyService"), DataStoreService = game:GetService("DataStoreService"),
+	save = function(ss)
+		return ss.noSave == true or Data.save(ss.player, ss.data, ss.leaving == true)
+	end,
+	busy = function(ss) -- combat, vol (œufs portés), Château, évolution, calendrier, départ, scène d'éclosion récente (8 s)
+		if ss.battle or ss.pvpPending then
+			return "combat"
+		elseif ss.castle or ss.hall then
+			return "castle"
+		elseif ss.carry and #ss.carry > 0 then
+			return "steal"
+		elseif ss.evoBusy or ss.calBusy or ss.leaving then
+			return "busy"
+		end
+		for _, e in pairs(ss.hatchPend or {}) do
+			if type(e) == "table" and type(e.at) == "number" and os.clock() - e.at < 8 then
+				return "hatch"
+			end
+		end
+		return nil
+	end,
+}).start()
+function actions.trade(s, arg)
+	Lot7.Trade.action(s, arg)
+end
+-- <<< TRADE
+
 RAction.OnServerEvent:Connect(function(player, action, arg)
 	local s = sessions[player]
 	if not s or type(action) ~= "string" then
