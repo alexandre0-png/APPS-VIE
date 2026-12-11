@@ -4,7 +4,7 @@ Usage : python3 roblox/tools/sim_economy.py [mode] [heures]
   rythme [300]  : jalons des 5 graines (premier pet par rareté, niveaux de maison, première éclosion) avec les espèces actuelles
   proj [720]    : même chose avec la projection du lot 11 (espèces virtuelles pour Peu commun, Secret, Exclusif, Divin)
   tapis         : gains de progression (premier Légendaire / Mythique) du tapis doré, du tapis privé et du cumul des bonus (BOOST_CAP)
-  vol [240]     : canal de vol (mission vol/gardiens) : jalons avec Gus, Mara, Zed (délais par joueur, réussite, verrou de rareté Heist),
+  vol [240] [proj] : canal de vol (mission vol/gardiens) : jalons avec Gus, Mara, Zed (délais par joueur, réussite, verrou de rareté Heist),
                   premier œuf Légendaire / Mythique OBTENU PAR LE VOL, et variante « œufs volés tous revendus » (plafond Heist.sellValue)
   prix          : REGLE (3) : temps de gain en pièces de chaque article de Config.PRICING pour 3 profils (débutant, milieu = après 10 h,
                   avancé = après 100 h), rapport au « temps Robux » et bloc Lua à recopier dans Config.PRICING
@@ -91,8 +91,8 @@ elif mode == "vol":
         { terr = "zed", unlock = function(t, log) return log.firstPetTier[4] ~= nil and t >= 600 end, cycle = math.max(60, H.CFG.cooldown.zed), p = 0.35, heist = H, sell = sellFn },
       }
     end
-    function runVol(hours, seed, kind)
-      local o = { seed = seed }
+    function runVol(hours, seed, kind, proj)
+      local o = { seed = seed, projected = proj }
       if kind == "vol" then o.theft = theftSpec(false) elseif kind == "vend" then o.theft = theftSpec(true) end
       return E.simulate(Config, Rules, hours * 60, o)
     end
@@ -100,8 +100,10 @@ elif mode == "vol":
     def med(v):
         v = [x for x in v if x]
         return fmt(statistics.median(v)) if v else "-"
+    proj = len(sys.argv) > 3 and sys.argv[3] == "proj" # projection du bestiaire complet (10 raretés publiées, comme en jeu avec Bestiary.lua)
+    print("bestiaire : " + ("projection 10 raretés (Economy.projectedPets)" if proj else "Config seul (18 espèces historiques, 6 raretés publiées)"))
     for kind, label in (("base", "économie pure (sans vol)"), ("vol", "avec vol (œufs éclos)"), ("vend", "avec vol, œufs volés revendus")):
-        rows = [G.runVol(hours, sd, kind) for sd in range(1, 6)]
+        rows = [G.runVol(hours, sd, kind, proj) for sd in range(1, 6)]
         pt = lambda i: med([L.firstPetTier[i] for L in rows])
         th = lambda i: med([(L.firstTheftTier[i] if L.firstTheftTier else None) for L in rows])
         hs = lambda i: med([L.baseLevelAt[i] for L in rows])

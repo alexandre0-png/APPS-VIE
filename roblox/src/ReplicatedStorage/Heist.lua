@@ -161,7 +161,7 @@ function Heist.sanitize(Config, saved, nowUnix)
 		end
 	end
 	out.day = math.max(0, math.floor(num(saved.day, 0)))
-	out.cl = math.max(0, math.min(99, math.floor(num(saved.cl, 0))))
+	out.cl = math.max(0, math.min(Heist.CFG.castleLegendPerDay, math.floor(num(saved.cl, 0))))
 	return out
 end
 

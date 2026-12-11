@@ -2424,7 +2424,7 @@ function Lot7.Hall.ensure()
 	return Lot7.Hall.L
 end
 
-local function hallPut(s, x, y, z)
+function Lot7.Hall.put(s, x, y, z)
 	local root = getRoot(s.player)
 	if root then
 		root.CFrame = CFrame.new(x, y, z)
@@ -2440,7 +2440,7 @@ function Lot7.Hall.enter(s)
 		return notify(s.player, "🥚 Rapporte d'abord tes œufs à ta base avant d'entrer au Château.")
 	end
 	s.hall = true
-	hallPut(s, L.spawn.x, L.spawn.y, L.spawn.z)
+	Lot7.Hall.put(s, L.spawn.x, L.spawn.y, L.spawn.z)
 	notify(s.player, "🏰 Le salon du Château : la Porte de l'Arène mène aux salles à pièges, la dalle bleue te ramène dehors.", "event")
 end
 
@@ -2449,9 +2449,9 @@ function Lot7.Hall.exit(s)
 	local e = castleWorld and castleWorld.entry
 	if e then
 		local x, z = Lot7.Hall.M.outside(e.Position.X, e.Position.Z, 12)
-		hallPut(s, x, e.Position.Y + 4, z)
+		Lot7.Hall.put(s, x, e.Position.Y + 4, z)
 	elseif s.plot then
-		hallPut(s, s.plot.spawn.Position.X, s.plot.spawn.Position.Y + 4, s.plot.spawn.Position.Z)
+		Lot7.Hall.put(s, s.plot.spawn.Position.X, s.plot.spawn.Position.Y + 4, s.plot.spawn.Position.Z)
 	end
 end
 
@@ -2466,10 +2466,10 @@ function Lot7.Hall.step()
 			local root = getRoot(player)
 			if root then
 				local p = root.Position
-				if not Lot7.Hall.M.inside(L, p.X, p.Y, p.Z, 300) and p.Y > L.floorY - 200 then
-					s.hall = nil -- réapparu ailleurs (mort, base) : plus au salon
+				if math.abs(p.X - L.box.cx) > L.box.sx / 2 + 150 or math.abs(p.Z - L.box.cz) > L.box.sz / 2 + 150 then
+					s.hall = nil -- loin à l'horizontale (réapparu à sa base, téléporté ailleurs) : plus au salon ; tombé SOUS le salon : replacé ci-dessous
 				elseif Lot7.Hall.M.needsRescue(L, p.X, p.Y, p.Z) then
-					hallPut(s, L.spawn.x, L.spawn.y, L.spawn.z)
+					Lot7.Hall.put(s, L.spawn.x, L.spawn.y, L.spawn.z)
 					notify(player, "🏰 Replacé dans le salon du Château.")
 				end
 			end
@@ -6182,7 +6182,9 @@ do
 		return sessions[p]
 	end, guards = function() -- vague 1 : gardiens du monde (tests de bout en bout seulement)
 		return world.guards
-	end, logEnqueue = Lot7.logEnqueue, logPending = Lot7.logPending, logDropped = function()
+	end, nests = function() -- vol/gardiens : nids du monde et salon du Château (tests de bout en bout seulement)
+		return world.nests
+	end, hall = Lot7.Hall, logEnqueue = Lot7.logEnqueue, logPending = Lot7.logPending, logDropped = function()
 		return Lot7.logDropped
 	end, luckPoints = luckPoints, passOn = passOn, income = income, hatchTime = hatchTime, flights = Lot7.flightCount, serverBuffs = Lot7.serverBuffs, compPaid = function() -- lot 18 : income, hatchTime (avantages fixes)
 		return Lot7.compPaid
@@ -7290,6 +7292,10 @@ require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SpawnGuard")).att
 		end
 		local pa = Config.Map2.plazaArrival
 		return CFrame.new(pa.x, 8, pa.z) -- sur la place du marché, près de la rose des portails : toujours au sol
+	end,
+	exempt = function(p) -- mission vol/gardiens : le salon du Château est hors de la zone (anti-coincé propre : Lot7.Hall.step)
+		local ss = sessions[p]
+		return ss ~= nil and ss.hall == true
 	end,
 })
 for _, p in ipairs(Players:GetPlayers()) do

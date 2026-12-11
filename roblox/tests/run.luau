@@ -4215,7 +4215,7 @@ do
 	check("Gus clément : vue et ouïe plus courtes que Mara et Zed", gus.viewDist < mara.viewDist and gus.hearRadius < mara.hearRadius and gus.viewDist < zed.viewDist)
 	check("Gus clément : jamais de mort en moins de 3 contacts si les dégâts s'appliquaient", math.ceil(Config.GUARD.maxHp / gus.damage) >= 3 and gus.gentle == true)
 	check("Difficulté : Gus 1 étoile, Mara 3, Zed 5", gus.stars == 1 and mara.stars == 3 and zed.stars == 5)
-	check("Zone de sécurité : rayon d'entrée >= 12 studs, répit >= 6 s", Config.GUARD.safeRadius >= 12 and Config.GUARD.gentleRecover >= 6)
+	check("Zone de sécurité : rayon d'entrée 8 à 12 studs (vol plus dur, décision 2026-12-10), répit >= 6 s", Config.GUARD.safeRadius >= 8 and Config.GUARD.safeRadius <= 12 and Config.GUARD.gentleRecover >= 6)
 	RT.removePlayer(p6)
 	RT.step(1)
 	-- mode Château : entrée par le prompt, chrono, pièges non mortels, coffre final (récompense + classement)
@@ -11674,7 +11674,7 @@ end)()
 		opts.hook = opts.hook or loopGuard
 		return newRuntime(opts)
 	end }
-	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1", "lot18" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
+	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1", "lot18", "volgardes" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

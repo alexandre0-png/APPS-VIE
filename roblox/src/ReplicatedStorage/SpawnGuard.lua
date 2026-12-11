@@ -12,7 +12,8 @@ local Spawn = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Spa
 
 local SpawnGuard = {}
 
--- opts = { role = "game" | "hub", safeCFrame = function(player) -> CFrame, interval = 0.5 }
+-- opts = { role = "game" | "hub", safeCFrame = function(player) -> CFrame, interval = 0.5, exempt = function(player) -> boolean (facultatif) }
+-- exempt : joueur volontairement hors de la zone (salon du Château, hors carte) : ce filet l'ignore, son propre anti-coincé le surveille.
 function SpawnGuard.attach(opts)
 	local cfg = Spawn.PRESETS[opts.role] or Spawn.PRESETS.game
 	local tally = Spawn.newTally()
@@ -123,6 +124,9 @@ function SpawnGuard.attach(opts)
 						end
 					end
 					local reason = Spawn.rescueReason(st, cfg)
+					if reason and reason ~= "nochar" and opts.exempt and opts.exempt(player) == true then
+						reason = nil
+					end
 					if reason == "nochar" then
 						if not loading[player] and player.Parent then
 							loading[player] = true
