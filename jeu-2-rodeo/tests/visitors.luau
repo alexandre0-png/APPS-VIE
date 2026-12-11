@@ -146,11 +146,11 @@ local broke = Visitors.visit(
 check("budget < billet : repart sans payer", broke.enteredZoo == false and broke.ticket == 0 and (broke.paid or 0) == 0)
 local poor = Visitors.visit(
 	z,
-	{ type = "student", budget = 6, duration = 30 },
+	{ type = "student", budget = z.ticket + 0.4, duration = 30 },
 	{ reachable = reach, load = {}, satisfaction = 60, shops = {} },
 	rng
 )
-check("budget epuise : arret du parcours, satisfaction en baisse", poor.ranOut == true and poor.paid <= 6)
+check("budget epuise : arret du parcours, satisfaction en baisse", poor.ranOut == true and poor.paid <= z.ticket + 0.4)
 -- un enclos plein bloque
 local fullLoad = {}
 for id in pairs(reach) do
@@ -199,14 +199,20 @@ end)())
 
 -- AVANCE DANS LE TEMPS ----------------------------------------------------------------------------------------
 local g = starter()
-local r1 = Visitors.advance(g, T0 + 3600, ZooState.rng(7))
+local r1 = Visitors.advance(g, T0 + 600, ZooState.rng(7))
+local total, totalVisitors = r1.revenue, r1.visitors
+for i = 2, 6 do
+	local ri = Visitors.advance(g, T0 + 600 * i, ZooState.rng(7 + i))
+	total += ri.revenue
+	totalVisitors += ri.visitors
+end
 check(
-	"1 h : des visiteurs, des revenus, des depenses",
-	r1.minutes == 60 and r1.visitors > 0 and r1.revenue > 0 and r1.expenses > 0
+	"1 h (6 pas de 10 min) : des visiteurs, des revenus, aucune depense (formule V2)",
+	r1.minutes == 10 and totalVisitors > 0 and total > 0 and r1.expenses == 0
 )
-check("1 h : zoo rentable (benefice > 0)", r1.revenue > r1.expenses)
+check("1 h : revenu = revenu horaire de la formule", math.abs(total - r1.perHour) < 1e-6 and r1.perHour == 144)
 check("lastTick avance de minutes entieres", g.lastTick == T0 + 3600)
-check("caisse cree par les visiteurs", g.cash > 0 and g.cash <= r1.revenue)
+check("caisse alimentee par la formule", math.abs(g.cash - total) < 1e-6)
 check(
 	"echantillons de parcours pour l'animation",
 	#r1.samples > 0 and #r1.samples <= Visitors.SAMPLE_VISITS and r1.samples[1].path ~= nil
@@ -229,10 +235,10 @@ check("horloge NaN ignoree", Visitors.advance(starter(), 0 / 0, ZooState.rng(1))
 local off = starter()
 local ro = Visitors.advance(off, T0 + 86400 * 30, ZooState.rng(3))
 check(
-	"absence de 30 jours : rattrapage plafonne a 240 minutes",
-	ro.minutes == Visitors.MAX_OFFLINE_MINUTES and off.lastTick == T0 + 86400 * 30
+	"absence de 30 jours : rattrapage plafonne a 10 minutes (jamais de gain hors ligne)",
+	ro.minutes == Visitors.MAX_CATCHUP_MINUTES and off.lastTick == T0 + 86400 * 30
 )
-check("plafond : revenus bornes", ro.revenue < 240 * 8 * 600)
+check("plafond : revenus bornes a 10 minutes de revenu", ro.revenue <= ro.perHour / 6 + 1e-6)
 -- caisse
 local c = starter()
 Visitors.advance(c, T0 + 3600, ZooState.rng(11))
@@ -250,7 +256,7 @@ Layout.place(decorated, "fountain", 15, 12, 0)
 Layout.place(decorated, "statue_dragon", 17, 12, 0)
 local rp = Visitors.advance(plain, T0 + 7200, ZooState.rng(21))
 local rd = Visitors.advance(decorated, T0 + 7200, ZooState.rng(21))
-check("zoo decore : plus de visiteurs", rd.visitors > rp.visitors)
+check("zoo decore : revenu superieur (bonus de decor)", rd.revenue > rp.revenue)
 -- proprete : les visiteurs salissent, une poubelle compense
 local dirty = starter()
 Visitors.advance(dirty, T0 + 7200, ZooState.rng(2))
@@ -264,7 +270,7 @@ local rfree = Visitors.advance(free, T0 + 3600, ZooState.rng(8))
 local pricey = starter()
 pricey.ticket = 50
 local rp2 = Visitors.advance(pricey, T0 + 3600, ZooState.rng(8))
-check("billet gratuit : plus de visiteurs que billet a 50", rfree.visitors > rp2.visitors)
+check("le prix du billet ne change pas le revenu (formule V2)", math.abs(rfree.revenue - rp2.revenue) < 1e-9)
 
 -- STATS : historique 7 / 30 jours et menu -----------------------------------------------------------------------
 local st = ZooState.new(T0)

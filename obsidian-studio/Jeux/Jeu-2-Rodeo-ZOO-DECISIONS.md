@@ -77,3 +77,14 @@ Partie 5 : calendrier de 30 jours renouvelable, objets conserves : FAIT. Ecart :
 - B2 : apres chaque action `ZooAction` reussie : `Progress.push` (solde a jour), evenement `habitat_upgrade` (mission « Ameliorer un habitat ») sur `upgrade`, bateau marque a reconstruire apres amelioration ou changement du plan.
 - B3 : prix d'un arret plafonne (`Visitors.STOP_FEE_CAP = 10`, niveau de calcul plafonne a 5). Resultat mesure : le revenu net ne baisse plus quand le niveau monte (zoo de depart : 1 345, 3 320, 6 785, 11 671, 12 639, 15 486 ... 21 515 pieces/h aux niveaux 1 a 9). C'est un NERF des niveaux 5+ pour les especes rares ; a valider par l'utilisateur.
 - NON FAIT dans ce lot (decision ou travail restant) : B4 (zoo remplace les courses : diviser les arrivees, plafond par heure : decision d'equilibrage), E2/B12 (bouton ZOO unique, retour automatique, resume de fin), B5 (enclos du bateau depuis les habitats), doublon Zoo.lua / Habitats.
+
+## Economie V2 du zoo (branche claude/jeu2-zoo-eco)
+
+Source : `Jeu-2-Rodeo-ECONOMIE-PROGRESSION-V2.md` §7, §4.1 et décisions validées D2, D3, D9, D10.
+
+- **Formule unique serveur** (`ZooIncome.lua`) : revenu/h = somme sur les habitats installés (enclos posé et relié) de `BASE_H[rareté] × île × LEVEL_MULT[niveau] × (1 + variantes ≤ 50 %) × perk billets`, puis × (1 + services ≤ 30 % + décor ≤ 15 %). Strictement croissante du niveau 1 au niveau 9 (corrige les niveaux 6-9) et avec le nombre d'animaux (D2).
+- **Coûts §4.1** : `UPGRADE_BASE[rareté] × COST_ISLAND[île] × COST_FACTOR[niveau]`, arrondi à 10 (Savane Commun : 80, 160, 280, 480, 800, 1280, 2000, 3200). Pas de plafond d'habitats par île (D3), 9 niveaux.
+- **Aucun gain hors ligne (D10)** : `ZooService` remet `lastTick` à la connexion ; `Visitors.advance` plafonne le rattrapage à 10 minutes (raté serveur) ; plus de `MAX_STORED_MINUTES` ni de gain hors ligne dans le modèle.
+- **Visiteurs** : affichage et statistiques seulement (1 par tranche de 60 pièces/h, 40 au plus). Billet et boutiques n'influencent plus le montant ; les dépenses sont à 0. Le levier de rentabilité passe par niveaux, animaux, variantes, services, décor.
+- **Choix pris sans validation** : valeurs de `BASE_H`, `LEVEL_MULT`, multiplicateurs d'île, paliers de services et plafonds de variantes/décor (le document V2 fixe les coûts, pas toutes les courbes) ; à rééquilibrer dans `ZooIncome.lua` seul.
+- **Reste** : D9 (un seul habitat au départ), interface (billet, dépenses, personnel encore affichés), équilibrage face aux courses.

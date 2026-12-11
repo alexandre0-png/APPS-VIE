@@ -27,6 +27,8 @@ local ZooSave = require(WildRush:WaitForChild("ZooSave"))
 local ZooShop = require(WildRush:WaitForChild("ZooShop"))
 local ZooName = require(WildRush:WaitForChild("ZooName"))
 local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
+local ZooIncome = require(WildRush:WaitForChild("ZooIncome"))
+local Variants = require(WildRush:WaitForChild("Variants"))
 local Hub = require(WildRush:WaitForChild("Hub"))
 local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 
@@ -167,6 +169,19 @@ do
 	end
 end
 
+-- Bonus de variantes possedees par espece (+3 / +6 / +10 / +20 %, plafonne a +50 %) : lu dans le profil, jamais du client.
+local function variantBonusFor(player)
+	local data = DataService.data(player)
+	return ZooIncome.variantBonuses(data and data.Variants or {}, function(id)
+		local v = Variants.get(id)
+		return v and v.Species, v and v.Rarity
+	end)
+end
+
+local function advanceOpts(player)
+	return { variantBonus = variantBonusFor(player) }
+end
+
 local function seedFor(player, rec)
 	rec.Counter += 1
 	return os.time() * 1000 + player.UserId + rec.Counter
@@ -235,7 +250,8 @@ function ZooService.attach(player)
 		end
 		Layout.ensureDefault(state)
 		Layout.autoPlaceAll(state)
-		Visitors.advance(state, now, ZooState.rng(seedFor(player, rec))) -- rattrapage hors ligne (plafonne)
+		-- D10 : AUCUN gain hors ligne. Le temps connecte seul rapporte : lastTick repart de la connexion.
+		state.lastTick = now
 	end)
 	if not built then
 		rec.Failed = true
@@ -372,7 +388,7 @@ function ZooService.handle(player, request)
 	end
 	local now = os.time()
 	local rng = ZooState.rng(seedFor(player, rec))
-	Visitors.advance(rec.State, now, rng) -- les revenus sont a jour avant toute action
+	Visitors.advance(rec.State, now, rng, advanceOpts(player)) -- les revenus sont a jour avant toute action
 	local called, result = pcall(ZooActions.handle, rec.State, request, {
 		coins = data.Coins,
 		now = now,
@@ -589,7 +605,8 @@ end
 local function tickAll()
 	for player, rec in pairs(records) do
 		if not (rec.Failed or rec.Loading) and rec.State and player.Parent == Players then
-			local summary = Visitors.advance(rec.State, os.time(), ZooState.rng(seedFor(player, rec)))
+			local summary =
+				Visitors.advance(rec.State, os.time(), ZooState.rng(seedFor(player, rec)), advanceOpts(player))
 			rec.Active = summary.active
 			if summary.minutes > 0 then
 				rec.Dirty = true

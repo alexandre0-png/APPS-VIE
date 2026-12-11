@@ -3,6 +3,7 @@ local process = require("@lune/process")
 local ZooData = require("../src/ReplicatedStorage/WildRush/ZooData")
 local ZooState = require("../src/ReplicatedStorage/WildRush/ZooState")
 local Habitats = require("../src/ReplicatedStorage/WildRush/Habitats")
+local ZooIncome = require("../src/ReplicatedStorage/WildRush/ZooIncome")
 local Catalog = require("../src/ReplicatedStorage/WildRush/Catalog")
 
 local passed, failed = 0, 0
@@ -287,28 +288,39 @@ check(
 	"9 niveaux, 9 noms, tables completes",
 	Habitats.MAX_LEVEL == 9
 		and #Habitats.LevelNames == 9
-		and #Habitats.LevelMultiplier == 9
+		and #ZooIncome.LEVEL_MULT == 9
 		and #Habitats.Capacity == 9
 		and #Habitats.RarityBonusByLevel == 9
 )
 check(
-	"niveaux 1 a 5 inchanges (multiplicateurs, capacites, bonus, facteurs de cout)",
-	table.concat(Habitats.LevelMultiplier, ",", 1, 5) == "1,2,3.4,5.5,9"
+	"niveaux 1 a 5 : multiplicateurs V2, capacites, bonus",
+	table.concat(ZooIncome.LEVEL_MULT, ",", 1, 5) == "1,1.5,2,2.6,3.2"
 		and table.concat(Habitats.Capacity, ",", 1, 5) == "4,8,14,22,32"
 		and Habitats.rarityBonus(5) == 0.05
-		and Habitats.UpgradeFactor[5] == 28
 )
 check(
-	"revenu Buffalo niv. 1..5 inchange (6, 12, 20.4, 33, 54)",
-	Habitats.income("Buffalo", 1) == 6
-		and Habitats.income("Buffalo", 2) == 12
-		and Habitats.income("Buffalo", 3) == 20.4
-		and Habitats.income("Buffalo", 4) == 33
-		and Habitats.income("Buffalo", 5) == 54
+	"revenu Buffalo niv. 1..5 (formule V2 : 24/h x multiplicateur)",
+	Habitats.income("Buffalo", 1) == 0.4
+		and Habitats.income("Buffalo", 2) == 0.6
+		and Habitats.income("Buffalo", 3) == 0.8
+		and Habitats.income("Buffalo", 4) == 1.04
+		and Habitats.income("Buffalo", 5) == 1.28
 )
 check(
-	"cout Buffalo niv. 2..5 inchange",
-	Habitats.upgradeCost("Buffalo", 2) == 150 and Habitats.upgradeCost("Buffalo", 5) == 4200
+	"cout Buffalo niv. 2..9 = tableau 4.1 (Savane, Commun)",
+	table.concat(
+		{
+			Habitats.upgradeCost("Buffalo", 2),
+			Habitats.upgradeCost("Buffalo", 3),
+			Habitats.upgradeCost("Buffalo", 4),
+			Habitats.upgradeCost("Buffalo", 5),
+			Habitats.upgradeCost("Buffalo", 6),
+			Habitats.upgradeCost("Buffalo", 7),
+			Habitats.upgradeCost("Buffalo", 8),
+			Habitats.upgradeCost("Buffalo", 9),
+		},
+		","
+	) == "80,160,280,480,800,1280,2000,3200"
 )
 do
 	local good = true
@@ -339,7 +351,7 @@ check(
 )
 check(
 	"revenu avec perks niv. 4 = 1,5 x revenu",
-	Habitats.incomeWithPerks("Buffalo", 4) == 49.5
+	Habitats.incomeWithPerks("Buffalo", 4) == 1.56
 		and Habitats.incomeWithPerks("Buffalo", 3) == Habitats.income("Buffalo", 3)
 )
 local pd = Habitats.describe("Buffalo", { level = 3, decor = {} })

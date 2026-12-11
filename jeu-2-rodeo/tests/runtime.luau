@@ -973,12 +973,12 @@ local coinsBefore = lastProgress(alice).Coins
 fire(Remotes.ZooUpgrade, alice, "Buffalo")
 advance(0.5)
 local afterFail = lastProgress(alice)
-local BUFFALO_L2 = 150 -- Habitats.upgradeCost("Buffalo", 2) : classe Common x ile 1 x niveau 2
+local BUFFALO_L2 = 80 -- Habitats.upgradeCost("Buffalo", 2) : classe Common x ile 1 x niveau 2
 if coinsBefore < BUFFALO_L2 then
 	check("amelioration refusee faute de pieces", afterFail.Coins == coinsBefore and afterFail.Zoo.Buffalo.Level == 1)
 else
 	check(
-		"amelioration payee : -150 pieces, niveau 2",
+		"amelioration payee : -80 pieces, niveau 2",
 		afterFail.Coins == coinsBefore - BUFFALO_L2 and afterFail.Zoo.Buffalo.Level == 2
 	)
 	local habitatMission
@@ -2517,8 +2517,8 @@ do
 			v.Accessibility == 1 and v.Habitats.Lion.Placed == true and v.Habitats.Lion.Reachable == true
 		)
 		check(
-			"zoo : rattrapage hors ligne (visiteurs deja passes, historique)",
-			v.Menu.Totals.Visitors > 0 and v.Menu.Cash >= 100
+			"zoo : aucun gain hors ligne (caisse inchangee, D10)",
+			v.Menu.Cash == 100
 		)
 		check("zoo : billet et inventaire repris", v.Ticket == 7 and v.Inventory.lamp == 2)
 		check("zoo : menu complet", v.Menu.Series7 ~= nil and #v.Menu.Series30 == 30 and v.Menu.Satisfaction ~= nil)
@@ -2533,8 +2533,8 @@ do
 	check("zoo : ZooAction envoie un Progress au client apres une amelioration (solde a jour, B2)", #events(zed, "Progress") > progressBefore)
 	local r = zresult(zed)
 	check(
-		"zoo : amelioration acceptee (prix serveur 900)",
-		r ~= nil and r.Ok == true and r.Cost == 900 and coinsOf(zed) == coins0 - 900
+		"zoo : amelioration acceptee (prix serveur 320)",
+		r ~= nil and r.Ok == true and r.Cost == 320 and coinsOf(zed) == coins0 - 320
 	)
 	check("zoo : habitat Lion niveau 2 dans la vue", zview(zed).Habitats.Lion.Niveau == 2)
 	-- ancien remote ZooUpgrade redirige vers le zoo evolutif
@@ -2544,7 +2544,7 @@ do
 	advance(0.4)
 	check(
 		"zoo : ZooUpgrade (ancienne interface) passe par le zoo evolutif",
-		zview(zed).Habitats.Buffalo.Niveau == 2 and coinsOf(zed) == coins1 - 150
+		zview(zed).Habitats.Buffalo.Niveau == 2 and coinsOf(zed) == coins1 - 80
 	)
 
 	-- construction : poser, deplacer, tourner, supprimer
@@ -3601,7 +3601,7 @@ do
 	fire(Remotes.ProgressRequest, tim)
 	advance(0.5)
 	local coinsBefore = lastProgress(tim).Coins
-	check("tutoriel : assez de pieces pour la premiere amelioration (>= 150)", coinsBefore >= 150)
+	check("tutoriel : assez de pieces pour la premiere amelioration (>= 80)", coinsBefore >= 80)
 	-- etape 12 : la vraie amelioration, via ZooAction (interface du zoo evolutif)
 	fire(Remotes.ZooAction, tim, { action = "upgrade", species = "Buffalo" })
 	advance(0.6)

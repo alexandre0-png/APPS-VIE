@@ -2,7 +2,7 @@
 -- Cycle d'un visiteur : arrivee -> billet -> parcours des allees -> arrets devant les habitats atteignables (duree
 -- variable selon l'attractivite, budget, preferences) -> boutiques -> depart avec une satisfaction.
 -- Les revenus sont calcules automatiquement : billets + arrets (habitats visites) + boutiques.
-local ZooData, ZooState, Habitats, Layout, Satisfaction, ZooStats
+local ZooData, ZooState, Habitats, Layout, Satisfaction, ZooStats, ZooIncome
 if script and script.Parent then
 	ZooData = require(script.Parent:WaitForChild("ZooData"))
 	ZooState = require(script.Parent:WaitForChild("ZooState"))
@@ -10,6 +10,7 @@ if script and script.Parent then
 	Layout = require(script.Parent:WaitForChild("ZooLayout"))
 	Satisfaction = require(script.Parent:WaitForChild("Satisfaction"))
 	ZooStats = require(script.Parent:WaitForChild("ZooStats"))
+	ZooIncome = require(script.Parent:WaitForChild("ZooIncome"))
 else
 	ZooData = require("./ZooData")
 	ZooState = require("./ZooState")
@@ -17,12 +18,13 @@ else
 	Layout = require("./ZooLayout")
 	Satisfaction = require("./Satisfaction")
 	ZooStats = require("./ZooStats")
+	ZooIncome = require("./ZooIncome")
 end
 
 local Visitors = {}
 
 Visitors.MAX_RATE = 8 -- visiteurs par minute au maximum
-Visitors.MAX_OFFLINE_MINUTES = 240 -- rattrapage maximal a la reconnexion
+Visitors.MAX_CATCHUP_MINUTES = 10 -- rattrapage maximal d'un raté du serveur (JAMAIS d'une absence : D10, aucun gain hors ligne)
 Visitors.STOP_MINUTES = 1.5 -- duree moyenne d'un arret
 -- Le prix d'un arret cesse de croitre au-dela de ce niveau (B3) : au-dela, il depasserait le budget des visiteurs et le
 -- revenu REEL baisserait. Les niveaux suivants augmentent l'attractivite (arrivees, duree de visite), pas le prix.
@@ -210,10 +212,14 @@ function Visitors.upkeepPerMinute(state)
 	return Habitats.upkeepPerMinute(state) + Visitors.DECOR_UPKEEP_PER_ITEM * #state.layout.items
 end
 
--- Fait avancer le zoo jusqu'a `now` (horloge serveur). Traite des minutes entieres, au plus MAX_OFFLINE_MINUTES.
--- Retourne un resume { minutes, visitors, revenue, expenses, samples = { visites pour l'animation client }, active }.
-function Visitors.advance(state, now, rng)
-	local summary = { minutes = 0, visitors = 0, revenue = 0, expenses = 0, samples = {}, active = 0 }
+-- Fait avancer le zoo jusqu'a `now` (horloge serveur) : minutes ENTIERES, au plus MAX_CATCHUP_MINUTES (rattrapage d'un
+-- raté du serveur, jamais d'une absence : decision D10, aucun gain hors ligne ; ZooService remet lastTick a la connexion).
+-- Le MONTANT vient de la formule unique ZooIncome (somme sur les habitats installes) ; les visiteurs sont un affichage
+-- (1 par tranche de 60 pieces/h, 40 au plus) qui nourrit la satisfaction, l'historique et les parcours d'animation.
+-- opts : { variantBonus = { [espece] = bonus } } (variantes possedees, calcule par le serveur).
+-- Retourne { minutes, visitors, revenue, expenses, perHour, samples, active }.
+function Visitors.advance(state, now, rng, opts)
+	local summary = { minutes = 0, visitors = 0, revenue = 0, expenses = 0, perHour = 0, samples = {}, active = 0 }
 	if not ZooState.isNumber(now) then
 		return summary
 	end
@@ -221,28 +227,51 @@ function Visitors.advance(state, now, rng)
 		state.lastTick = now -- horloge qui recule : on recale sans rien creer
 		return summary
 	end
-	local minutes = math.min(math.floor((now - state.lastTick) / 60), Visitors.MAX_OFFLINE_MINUTES)
-	if (now - state.lastTick) / 60 > Visitors.MAX_OFFLINE_MINUTES then
-		state.lastTick = now - Visitors.MAX_OFFLINE_MINUTES * 60 -- le surplus d'absence ne rapporte rien
+	local minutes = math.min(math.floor((now - state.lastTick) / 60), Visitors.MAX_CATCHUP_MINUTES)
+	if (now - state.lastTick) / 60 > Visitors.MAX_CATCHUP_MINUTES then
+		state.lastTick = now - Visitors.MAX_CATCHUP_MINUTES * 60 -- le surplus ne rapporte rien
 	end
 	if minutes < 1 then
 		return summary
 	end
+	opts = opts or {}
 	local reachable = Layout.reachablePens(state)
 	local layoutSummary = Layout.summary(state)
 	local activeAt = {}
 	local sat = Satisfaction.compute(state)
+	-- revenu horaire : seuls les habitats INSTALLES (enclos pose et relie a l'entree) comptent
+	local installed = { habitats = {} }
+	local decorPoints = 0
+	for id, h in pairs(state.habitats) do
+		if reachable[id] then
+			installed.habitats[id] = h
+			decorPoints += Habitats.decorAttract(h.decor)
+		end
+	end
+	local perHour =
+		ZooIncome.zooPerHour(installed, layoutSummary, opts.variantBonus, Habitats.perkIncomeMult, decorPoints)
+	summary.perHour = perHour
+	local visible = ZooIncome.visibleVisitors(perHour)
+	local attract = Visitors.attractiveness(state, reachable)
 	for step = 1, minutes do
 		local t = state.lastTick + step * 60
-		local attract = Visitors.attractiveness(state, reachable)
-		local rate = Visitors.arrivalRate(state, attract)
+		local rate = visible / math.max(Visitors.baseDuration(attract), 4) -- visiteurs presents / duree moyenne = arrivees par minute
 		local arrivals = math.floor(rate)
 		if rng() < rate - arrivals then
 			arrivals += 1
 		end
 		local load = {}
-		local delta =
-			{ visitors = 0, revenue = 0, tickets = 0, stops = 0, shops = 0, satSum = 0, satN = 0, visits = {} }
+		local revenue = perHour / 60
+		local delta = {
+			visitors = 0,
+			revenue = revenue,
+			tickets = 0,
+			stops = revenue,
+			shops = 0,
+			satSum = 0,
+			satN = 0,
+			visits = {},
+		}
 		for _ = 1, arrivals do
 			local v = Visitors.spawn(state, attract, rng)
 			local rec = Visitors.visit(
@@ -253,10 +282,6 @@ function Visitors.advance(state, now, rng)
 			)
 			if rec.enteredZoo then
 				delta.visitors += 1
-				delta.tickets += rec.ticket
-				delta.stops += rec.stopRevenue
-				delta.shops += rec.shopRevenue
-				delta.revenue += rec.paid
 				delta.satSum += rec.satisfaction
 				delta.satN += 1
 				for _, stop in ipairs(rec.stops) do
@@ -272,23 +297,18 @@ function Visitors.advance(state, now, rng)
 						satisfaction = rec.satisfaction,
 					})
 				end
-				-- proprete : salissure par visiteur
-				state.clean = ZooState.clamp(state.clean - Visitors.DIRT_PER_VISITOR, 0, 1)
+				state.clean = ZooState.clamp(state.clean - Visitors.DIRT_PER_VISITOR, 0, 1) -- salissure par visiteur
 			end
 		end
-		-- depenses du pas : entretien + personnel
-		local expenses = Visitors.upkeepPerMinute(state) + Visitors.STAFF_COST_PER_VISITOR * delta.visitors
-		delta.expenses = expenses
 		state.clean = ZooState.clamp(state.clean + Visitors.CLEAN_REGEN_PER_POINT * layoutSummary.clean, 0, 1)
-		state.cash = ZooState.clamp(state.cash + delta.revenue - expenses, 0, ZooState.MAX_CASH)
+		state.cash = ZooState.clamp(state.cash + revenue, 0, ZooState.MAX_CASH)
 		if delta.satN > 0 then
 			state.reputation =
 				ZooState.clamp(state.reputation + (delta.satSum / delta.satN - state.reputation) * 0.05, 0, 100)
 		end
 		ZooStats.record(state, ZooState.dayKey(t), delta)
 		summary.visitors += delta.visitors
-		summary.revenue += delta.revenue
-		summary.expenses += expenses
+		summary.revenue += revenue
 	end
 	summary.minutes = minutes
 	state.lastTick += minutes * 60
