@@ -245,8 +245,8 @@ Config.EVOLUTION = {
 -- (le joueur démarre à 16 : il doit s'entraîner sur le tapis pour battre Mara puis Zed)
 Config.RIVALS = {
 	{ name = "Gus", emoji = "🤠", stars = 1, guards = 1, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, guardSpeed = 9.5, patrolSpeed = 4.5, viewDist = 16, viewAngle = 80, hearRadius = 7, damage = 10, alertDelay = 1.6, gentle = true, color = Color3.fromRGB(111, 191, 115) },
-	{ name = "Mara", emoji = "🧛", stars = 3, guards = 2, weights = { 0, 10, 35, 37, 18, 0, 0, 0, 0, 0 }, guardSpeed = 19, patrolSpeed = 10, viewDist = 28, viewAngle = 110, hearRadius = 14, damage = 20, color = Color3.fromRGB(224, 164, 59) },
-	{ name = "Zed", emoji = "🤖", stars = 5, guards = 3, weights = { 0, 0, 0, 30, 45, 22, 2.4, 0.5, 0, 0.1 }, guardSpeed = 26, patrolSpeed = 13, viewDist = 32, viewAngle = 120, hearRadius = 16, damage = 28, color = Color3.fromRGB(224, 87, 90) },
+	{ name = "Mara", emoji = "🧛", stars = 3, guards = 2, weights = { 0, 20, 45, 33.2, 1.8, 0, 0, 0, 0, 0 }, guardSpeed = 19, patrolSpeed = 10, viewDist = 28, viewAngle = 110, hearRadius = 14, damage = 20, color = Color3.fromRGB(224, 164, 59) },
+	{ name = "Zed", emoji = "🤖", stars = 5, guards = 3, weights = { 0, 0, 0, 97.3, 1.5, 1.15, 0.05, 0, 0, 0 }, guardSpeed = 26, patrolSpeed = 13, viewDist = 32, viewAngle = 120, hearRadius = 16, damage = 28, color = Color3.fromRGB(224, 87, 90) },
 }
 
 -- Gardiens : jamais de coup mortel d'un seul coup. Barre de vie, invulnérabilité courte après un coup, recul, régénération ; perception (vue + ouïe)
@@ -254,7 +254,7 @@ Config.RIVALS = {
 Config.GUARD = {
 	maxHp = 100, iframes = 1.6, regenDelay = 6, regenPerSec = 5, baseRegen = 25, knockback = 28, stun = 0.35, attackRange = 4.5, attackCd = 1.2,
 	stillSpeed = 2, sneakSpeed = 12, sneakNoise = 0.4, -- bruit : immobile = 0, lent = 0,4, course = 1
-	alertDelay = 0.6, alertMax = 3, gentleRecover = 6, safeRadius = 16, -- Gus (clément) : 6 s de répit après une prise, aucun gardien ne vise un joueur à moins de 16 studs de l'entrée du plateau ou dans sa base
+	alertDelay = 0.6, alertMax = 3, gentleRecover = 6, safeRadius = 8, -- Gus (clément) : 6 s de répit après une prise ; mission vol/gardiens (audit C, V1) : zone sûre de l'entrée 16 -> 8 studs, aucun vol dedans, le porteur d'un œuf du territoire n'y est plus à l'abri (Heist)
 	 loseDelay = 2.5, giveUpDist = 45, pathInterval = 0.8, respawnIframes = 3,
 	stuckSeconds = 4, stuckSpeed = 0.3, territoryMargin = 14, -- gardien immobile alors qu'il devrait bouger plus de 4 s : retour doux à son poste ; jamais hors du plateau (rayon - 14)
 	-- vague 1 (A2-F) : demi-tour progressif (degrés/s ; x chaseTurn en poursuite), patrouille à points de passage avec pauses, pas de calcul à 30 Hz au plus
@@ -779,7 +779,7 @@ Config.Assets = {
 		props = { bridge_rail = 114934420086785, fence_corner = 140408442856138, fence_gate = 133979831256339, -- pont, clôture et portillon TEXTURÉS (lot modèles texturés)
 			 hut_small = 93190979240574, hut_big = 128414703286969, mill = 108678125939354, castle = 85826335560323, chest = 81643274706684, torch = 89605986322384, flag = 110279682395149, sign = 74276869239897, pen = 117636221218047, lamp = 137473402121117, bench = 123958905099505 },
 		guards = { dog = 103939852527807, wolf = 97774277975586, bear = 70929301247964, knight = 79935066561502 },
-		castle = { wall = 136500159645250, tower = 120194370584366, door = 81799010490650, floor = 87526275066787 },
+		castle = { wall = 136500159645250, tower = 120194370584366, door = 81799010490650, floor = 87526275066787, interior = 110242432541818 }, -- interior = castle_interior_r2 (9 SlotPet, PorteArene) : salon du Château hors carte (CastleHall)
 		traps = { spikes = 109204482572726, blade = 83758069602274, ball = 97316525004480 },
 		ground = { grass = 108336655087221, path = 129255762203803, plaza = 129476241883133 },
 		deco = { flower_a = 77356084419297, flower_b = 75380956155225, flower_c = 111315415429762, tuft = 87978041093798, stone_flat = 136754104457535, stone_round = 87559674928022, lantern = 104138982529608, sign_stars = 123744671851193 },
@@ -797,7 +797,7 @@ Config.Assets = {
 		pets = { Chat = 81991111371408, Chien = 90815266946917, Hamster = 130387777043821, Hibou = 95489512823854, Licorne = 119358850090330, Lion = 73493068085290, Manchot = 73235151647339, TRex = 113312935651236 },
 	},
 	modelsMaxParts = { ["hub.kiosk"] = 150, ["hub.egg_shop"] = 90, ["hub.egg_display"] = 14, ["hub.price_sign"] = 8, ["hub.egg_crate"] = 12, ["hub.stall_E65050"] = 70, ["hub.stall_5AAAF0"] = 70, ["hub.stall_FFBE3C"] = 70, ["guards.dog"] = 80, ["guards.wolf"] = 80, ["guards.bear"] = 90, ["guards.knight"] = 100, ["traps.spikes"] = 60, ["traps.blade"] = 40, ["traps.ball"] = 30,
-		["castle.wall"] = 30, ["castle.tower"] = 80, ["castle.door"] = 50, ["castle.floor"] = 20, ["props.chest"] = 40, ["props.torch"] = 20, ["props.flag"] = 20, ["props.castle"] = 220, ["props.mill"] = 120, ["props.pen"] = 40, ["props.lamp"] = 25, ["props.bench"] = 30, ["props.sign"] = 20, ["props.bridge_rail"] = 30, ["props.fence_corner"] = 10, ["props.fence_gate"] = 12, ["props.hut_small"] = 60, ["props.hut_big"] = 90,
+		["castle.wall"] = 30, ["castle.tower"] = 80, ["castle.door"] = 50, ["castle.floor"] = 20, ["castle.interior"] = 600, ["props.chest"] = 40, ["props.torch"] = 20, ["props.flag"] = 20, ["props.castle"] = 220, ["props.mill"] = 120, ["props.pen"] = 40, ["props.lamp"] = 25, ["props.bench"] = 30, ["props.sign"] = 20, ["props.bridge_rail"] = 30, ["props.fence_corner"] = 10, ["props.fence_gate"] = 12, ["props.hut_small"] = 60, ["props.hut_big"] = 90,
 		["deco.flower_a"] = 6, ["deco.flower_b"] = 6, ["deco.flower_c"] = 6, ["deco.tuft"] = 4, ["deco.stone_flat"] = 4, ["deco.stone_round"] = 4, ["deco.lantern"] = 6, ["deco.sign_stars"] = 14,
 		["terrain.cliff_a"] = 14, ["terrain.cliff_b"] = 14, ["terrain.cliff_corner"] = 14, ["terrain.stairs"] = 12, ["terrain.waterfall"] = 10, ["terrain.islet"] = 12,
 		["base.level1"] = 80, ["base.level2"] = 80, ["base.level3"] = 80, ["base.level4"] = 80, ["base.level5"] = 80, ["base.level6"] = 80, ["base.level7"] = 80, ["base.level8"] = 80,
@@ -2357,13 +2357,13 @@ Config.GRAPHICS = {
 -- voleur, qui le CHARGE `delay` s plus tard ; si CE gardien le frappe pendant qu'il porte un œuf du territoire, l'œuf retourne à son nid (B.4 « prise
 -- par un gardien »). La vitesse de fuite décide : simulation tests/SimSteal.lua, Zed 23 % sans amélioration, 97 % à vitesse 30 ; Mara 59 à 64 % (vitesses 0 à 30) ; Gus 88 à 100 %.
 Config.TERR = {
-	wild = { x = 75, z = -105, r = 12, rival = 0, guards = 0, hold = 0.8, respawn = { 12, 12 }, weights = { 100, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, nests = { { 70, -105 }, { 75, -105 }, { 80, -105 } } },
-	gusNW = { x = -95, z = -80, r = 40, rival = 1, guards = 1, hold = 1.3, respawn = { 9, 16 }, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, nests = { { -75, -100 }, { -120, -95 }, { -95, -55 } }, posts = { { -95, -80 } } },
-	gusSW = { x = -120, z = 75, r = 40, rival = 1, guards = 1, hold = 1.3, respawn = { 9, 16 }, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, nests = { { -145, 55 }, { -115, 105 }, { -90, 60 } }, posts = { { -120, 75 } } },
-	mara = { x = 85, z = 80, r = 42, rival = 2, guards = 2, hold = 2.2, respawn = { 12, 21 }, weights = { 0, 10, 35, 37, 18, 0, 0, 0, 0, 0 }, nests = { { 65, 70 }, { 105, 65 }, { 90, 110 } }, posts = { { 72, 82 }, { 100, 82 } },
+	wild = { x = 75, z = -105, r = 12, rival = 0, guards = 0, hold = 0.8, respawn = { 20, 30 }, weights = { 100, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, nests = { { 70, -105 }, { 75, -105 }, { 80, -105 } } },
+	gusNW = { x = -95, z = -80, r = 40, rival = 1, guards = 1, hold = 1.3, respawn = { 20, 32 }, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, nests = { { -75, -100 }, { -120, -95 }, { -95, -55 } }, posts = { { -95, -80 } } },
+	gusSW = { x = -120, z = 75, r = 40, rival = 1, guards = 1, hold = 1.3, respawn = { 20, 32 }, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, nests = { { -145, 55 }, { -115, 105 }, { -90, 60 } }, posts = { { -120, 75 } } },
+	mara = { x = 85, z = 80, r = 42, rival = 2, guards = 2, hold = 2.2, respawn = { 40, 70 }, weights = { 0, 20, 45, 33.2, 1.8, 0, 0, 0, 0, 0 }, nests = { { 65, 70 }, { 105, 65 }, { 90, 110 } }, posts = { { 72, 82 }, { 100, 82 } },
 		traps = { bells = 3, mud = 2 }, speed = { chase = 19, patrol = 10 }, view = { 28, 110, 14 }, hit = 25,
 		nestAlarm = { delay = 0.9 } }, -- lot 8A : coup du loup 20 -> 25 pv (Mara 61 à 64 % aux vitesses 0 à 30 au lieu de 66 à 70 %)
-	zed = { x = 265, z = -170, r = 38, rival = 3, guards = 3, hold = 3.5, respawn = { 18, 32 }, weights = { 0, 0, 0, 30, 45, 22, 2.4, 0.5, 0, 0.1 }, nests = { { 240, -160 }, { 265, -185 }, { 290, -160 } }, posts = { { 240, -165 }, { 265, -180 }, { 290, -165 } },
+	zed = { x = 265, z = -170, r = 38, rival = 3, guards = 3, hold = 3.5, respawn = { 60, 100 }, weights = { 0, 0, 0, 97.3, 1.5, 1.15, 0.05, 0, 0, 0 }, nests = { { 240, -160 }, { 265, -185 }, { 290, -160 } }, posts = { { 240, -165 }, { 265, -180 }, { 290, -165 } },
 		traps = { gate = { x = 240, z = -138, open = 3, closed = 3 }, plates = 4, searchlights = 2, searchlightRev = 0.5 }, speed = { chase = 26, patrol = 13 }, view = { 32, 120, 16 }, hit = 28, freshness = 75,
 		nestAlarm = { delay = 1.2 } },
 }
@@ -2456,7 +2456,12 @@ function Config.offerVisible(def, restricted)
 	end
 	return not (def.random == true and restricted ~= false)
 end
-Config.INTERCEPT = { enabled = false } -- interception d'un porteur : coupée par défaut (à tester en playtest)
+-- Mission vol/gardiens : IA des gardiens par états (GuardAI) : patrouille 2D -> alerte -> poursuite -> interception -> recherche -> retour.
+-- enabled : les autres gardiens du territoire coupent la route du voleur poursuivi (point de sortie prédit, `lead` s d'avance) ; `near` = flair à 360° (aucun angle
+-- mort : un joueur à moins de near studs est repéré dans toutes les directions, immobile compris) ; `leash` = studs de poursuite au-delà du disque de patrouille ;
+-- `speed` = vitesse adaptée au voleur (max(base, min(cap, k x vitesse de marche du voleur))) ; `depth` = profondeur de la patrouille 2D (studs, axe Z) ; `searchTime` = durée de la recherche.
+Config.INTERCEPT = { enabled = true, lead = 0.6, maxHelpers = 2, near = { 6, 9, 11 }, leash = { 0, 10, 4 }, depth = { 10, 9, 6 }, searchTime = { 3, 4.5, 6 },
+	speed = { { k = 0, cap = 0 }, { k = 0.9, cap = 26 }, { k = 1.0, cap = 34 } }, scanAll = 0.25 } -- rival 1 Gus, 2 Mara, 3 Zed ; scanAll = cadence (s) du balayage des cibles dans TOUS les états sans cible
 
 -- D. Maison évolutive : poids par rareté (migration au lot 5) et table des 8 niveaux. `model` = clé de Config.Assets.models.house ; `slots` = emplacements bonus ;
 -- `income` = bonus de revenu ; `lock` = durée de la porte de base (s) ; `needTier` = rareté qu'il faut avoir découverte.

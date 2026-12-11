@@ -600,8 +600,8 @@ return function(env)
 	check("Patrouille (10 min) : " .. #T.goals .. " points de passage, " .. T.nd .. " positions distinctes (pas de va-et-vient fixe), " .. T.idles .. " pauses de " .. T.GC.patrol.idleMin .. " à " .. T.GC.patrol.idleMax .. " s, tous dans la zone, étapes >= " .. (T.GC.patrol.minLeg * 2) .. " x demi-longueur",
 		#T.goals >= 40 and T.nd >= 20 and T.idles >= 40 and T.inRange and T.legOk and T.idleOk)
 	T.mainG = T.src("ServerScriptService/Main.server.lua")
-	check("Serveur : guardsStep appelé à " .. T.GC.stepHz .. " Hz au plus (accumulateur), rotation par Guard.turn, patrouille par Guard.patrolStep, enquête au bruit",
-		T.mainG:find("K8.guardAcc >= 1 / (GC.stepHz or 30)", 1, true) ~= nil and T.mainG:find("Guard.turn(g.look.X", 1, true) ~= nil and T.mainG:find("Guard.patrolStep(g.pt", 1, true) ~= nil and T.mainG:find('g.sub = "investigate"', 1, true) ~= nil
+	check("Serveur : guardsStep appelé à " .. T.GC.stepHz .. " Hz au plus (accumulateur), rotation par Guard.turn, patrouille 2D par GuardAI.patrol2D, enquête au bruit",
+		T.mainG:find("K8.guardAcc >= 1 / (GC.stepHz or 30)", 1, true) ~= nil and T.mainG:find("Guard.turn(g.look.X", 1, true) ~= nil and T.mainG:find("AI.patrol2D(g.pt", 1, true) ~= nil and T.mainG:find('g.sub = "investigate"', 1, true) ~= nil
 		and not T.mainG:find("RunService.Heartbeat:Connect(function(dt)\n\tguardsStep(dt)", 1, true))
 	-- bout en bout : 60 s de vrai Main, gardiens qui bougent, restent dans leur territoire, ne pivotent jamais d'un coup
 	T.guards = T.hooks.guards and T.hooks.guards() or nil

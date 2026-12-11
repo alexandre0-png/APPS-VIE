@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Heist = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Heist")) -- mission vol/gardiens : verrou de rareté des nids (affichage de l'invite)
 local Layout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Layout"))
 local Reveal = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Reveal"))
 local Easing = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Easing"))
@@ -2833,11 +2834,17 @@ end)
 task.spawn(function()
 	while true do
 		local lvl = state and state.up.fing or 0
+		local best = state and Heist.bestTier(Config, state.dex) or 0 -- mission vol/gardiens : verrou de rareté des nids (affichage seulement, le serveur décide)
 		for _, pr in ipairs(CollectionService:GetTagged("StealPrompt")) do
 			pr.HoldDuration = Config.stealTime(lvl, pr:GetAttribute("Terr")) -- temps de base du territoire (le serveur mesure lui-même)
 			local rival = pr:GetAttribute("Rival")
 			local open = rival == nil or (state ~= nil and Config.zoneUnlocked(state.story.ch, rival))
 			pr.Enabled = pr:GetAttribute("Owner") ~= player.UserId and open
+			local tier, terr = pr:GetAttribute("Tier"), pr:GetAttribute("Terr")
+			if type(tier) == "number" and type(terr) == "string" and Config.TIERS[tier] then
+				local cap = Heist.capFor(Config, best, terr)
+				pr.ObjectText = (tier > cap and ("🔒 Œuf " .. Config.TIERS[tier].name .. " (maximum : " .. Config.TIERS[cap].name .. ")")) or ("Œuf " .. Config.TIERS[tier].name)
+			end
 		end
 		-- (les barrières de zone sont gérées par Animations.client.lua)
 		task.wait(0.5)

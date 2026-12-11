@@ -10,6 +10,16 @@ Citation : « Plus les pets sont rares, plus ils rapportent de pièces, plus ils
 2. **Force en combat** : `Battle.STATS[r]`, puissance pv + 3 x attaque + 2 x vitesse strictement croissante, x1,25 au moins ; profils tank / attaquant / rapide / équilibré, écart de 8 à 15 % dans une rareté, le plus fort d'une rareté sous le plus faible de la suivante. Tests « Règle (2) ». Rien d'achetable ne touche ces stats.
 3. **Pièces contre Robux** : tout article payable aux deux est plus cher et plus long en pièces : pour le débutant, temps de gain en pièces entre 4 et 12 fois le « temps Robux » (prix en R$ x `Config.PRICING_REF.secondsPerRobux`, taux du Sac de pièces : 20 min de revenu pour 99 R$ = 12,1 s par R$) ; jamais inatteignable. Les œufs Secret (1 499 R$), Exclusif (3 499 R$) et Divin (6 999 R$) sont vendus en Robux à prix fixe et rareté FIXE ; depuis le lot 18 ils sont GARANTIS (créature choisie avant paiement, `random = false`) ; aucun avantage de combat acheté. Tests « Règle (3) ».
 
+## VOL ET GARDIENS : vol plus dur, gardiens qui poursuivent, salon du Château, cinématiques de zone (2026-12-11)
+
+Décisions utilisateur du 2026-12-10 (audit C/D). Résultats et temps mesurés : `audit/F_VOL_GARDES_RESULTATS.md`. Rien n'a été joué dans Studio.
+- Module pur `Heist` : zone sûre 8 studs sans vol, verrou de rareté (1 rareté publiée au-dessus du meilleur pet), délai par joueur (Mara 60 s, Zed 120 s, profil `heist`), réapparition `TERR.respawn` enfin lue, revente d'un œuf volé plafonnée (min 25 %, 3 min de revenu), 3 œufs Légendaire+ du Château par jour. Poids des nids Mara/Zed recalibrés.
+- Module pur `GuardAI` : états patrol/alert/chase/intercept/lostChase/return, patrouille 2D, sens proche à 360°, interception par 2 aides (`Config.INTERCEPT`), vitesse adaptée plafonnée, plus d'état aveugle.
+- Module pur `CastleHall` + `Lot7.Hall` : salon `castle_interior_r2` hors carte (téléportation aller/retour, Porte de l'Arène, anti-coincé, dalle de sécurité, repli procédural) ; `SpawnGuard` gagne une option `exempt`.
+- Module pur `ZoneIntro` : cinématique de première entrée par zone (6 zones), passable, mémorisée dans `cine`.
+- Arène : 4 bannières. Aucun repère de minimap.
+- Tests : `tests/volgardes.luau` (53 assertions, purs + bout en bout) ; `run.luau` et `vague1.luau` mis à jour.
+
 ## LOT 18 « MONÉTISATION TRANSPARENTE » : plus aucun hasard payant (2026-12-11)
 
 Demande de l'utilisateur (principes du commerce islamique) : rien de ce qui s'achète ne dépend du hasard. Les mécaniques GRATUITES sont inchangées (vol, tapis du marché, œufs gagnés, récompenses, événements, missions, calendrier). Profil v14 inchangé (champs optionnels `eggSel`, `fixSp` assainis au chargement). Rien n'a été testé dans Studio ni avec un vrai achat.

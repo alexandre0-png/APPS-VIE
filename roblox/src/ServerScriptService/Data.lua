@@ -21,6 +21,8 @@ local EggChoice = require(game:GetService("ReplicatedStorage"):WaitForChild("Sha
 local Evolution = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Evolution")) -- idée 2 : forme des pets (slot.f) et compteur evo
 local Diag = require(script.Parent:WaitForChild("Diag"))
 local ShowcaseMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Showcase")).new(Config) -- idée 3 : assainissement du champ showcase
+local Heist = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Heist")) -- mission vol/gardiens : champ heist (délais par territoire, œufs Légendaire du Château du jour)
+local ZoneIntro = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ZoneIntro")) -- mission vol/gardiens : identifiants des cinématiques de zone (d.cine)
 
 local STORE_NAME = "ChipeOeufs_v1"
 local CASTLE_NAME = "ChipeOeufs_Castle_v1"
@@ -199,7 +201,8 @@ function Data.default()
 		pity = 0,
 		puzzle = { day = 0, solved = 0, step = 0, feathers = 0, hints = 0, fragments = 0, pday = 0, met = false }, -- day = dernier jour résolu ; step 0..3 ; feathers = masque de bits des 4 plumes ; hints du jour ; fragments cumulés
 		ach = {}, -- id de succès -> palier déjà réclamé
-		cine = {}, -- id de cinématique -> true une fois vue ou passée
+		cine = {}, -- id de cinématique -> true une fois vue ou passée (mission vol/gardiens : + ZoneIntro.IDS, première entrée dans chaque zone, sans changement de version)
+		heist = { cd = {}, day = 0, cl = 0 }, -- mission vol/gardiens : fin des délais de vol par territoire (os.time), jour UTC et nombre d'œufs Légendaire du Château (Heist.sanitize), sans changement de version
 		baseScore = 0, -- progression de la base
 		titles = { oldCosmic = false, cal10 = false, cal25 = false, cal30 = false }, -- lot 9 : titre permanent « Ancien Cosmique » ; lot 9b : titres du calendrier
 		cal = Calendar.newState(Config), -- lot 9b : calendrier de 30 jours (voir Calendar.lua)
@@ -474,7 +477,11 @@ local function merge(saved)
 		for _, id in ipairs(Config.CINE_IDS) do
 			d.cine[id] = saved.cine[id] == true
 		end
+		for _, id in ipairs(ZoneIntro.IDS) do -- mission vol/gardiens : cinématiques de première entrée (liste blanche ; absentes = pas encore vues)
+			d.cine[id] = saved.cine[id] == true or nil
+		end
 	end
+	d.heist = Heist.sanitize(Config, saved.heist, os.time()) -- mission vol/gardiens : champ facultatif (absent = aucun délai en cours)
 	if type(saved.ach) == "table" then
 		for _, a in ipairs(Config.ACHIEVEMENTS) do
 			d.ach[a.id] = math.min(#a.goals, math.floor(sane(saved.ach[a.id], 0)))
@@ -668,6 +675,7 @@ local function merge(saved)
 				-- vitrine (décision utilisateur 2026-11-28) : og = origine figée d'un œuf ("g" gagné, "c" pièces, "r" payé). Absente ou invalide = inconnue (exclue) ;
 				-- retirée d'un pet. Idempotent, sans changement de version (un ancien slot reste « inconnu », jamais promu).
 				sl.og = (sl.k == "e" and (sl.og == "g" or sl.og == "c" or sl.og == "r")) and sl.og or nil
+				sl.nst = (sl.k == "e" and sl.nst == true) or nil -- mission vol/gardiens : œuf pris dans un nid (revente plafonnée, Heist.sellValue), sans changement de version
 				-- vague 1 : fx = true, œuf acheté à rareté fixe (aucune amélioration) ; lot 18 : fx = indice d'espèce GARANTIE (de la rareté de l'œuf) ; retiré d'un pet
 				local gsp = sl.k == "e" and type(sl.fx) == "number" and sl.fx == sl.fx and sl.fx % 1 == 0 and Config.PETS[sl.fx] and Config.PETS[sl.fx].tier == sl.t and sl.fx or nil
 				sl.fx = gsp or (sl.k == "e" and sl.fx == true) or nil

@@ -707,6 +707,16 @@ function Scenery.arena(h, parent, cfg)
 	local post = h.part({ Name = "ArenaSign", Size = Vector3.new(1, 8, 1), Position = Vector3.new(A.entry.x + 6, 4, A.entry.z - 6), Color = rgb(90, 60, 40), Material = Enum.Material.Wood }, parent)
 	n += 1
 	h.sign(post, "⚔️ ARÈNE DES PETS\nDéfie la tour des Dresseurs", rgb(255, 220, 140), 6, 280)
+	-- mission vol/gardiens (point 5) : arène garnie à petit coût (8 Parts décoratives, sans collision, aucune lumière). L'arche lisible existe déjà :
+	-- modèle arena_gate (DecorData, pancarte « ⚔️ ARÈNE »), pas de doublon procédural.
+	for k = 0, 3 do -- quatre bannières aux couleurs des rivaux et du joueur, sur le bord du sable
+		local a = k / 4 * math.pi * 2 + math.pi / 4
+		local bx, bz = A.x + math.cos(a) * (A.sand + 1), A.z + math.sin(a) * (A.sand + 1)
+		local col = ({ rgb(240, 196, 80), rgb(150, 110, 210), rgb(220, 90, 70), rgb(90, 170, 230) })[k + 1]
+		h.part({ Name = "ArenaBannerPole", Size = Vector3.new(0.6, 10, 0.6), Position = Vector3.new(bx, 5, bz), Color = rgb(90, 64, 44), Material = Enum.Material.Wood, CanCollide = false }, parent)
+		h.part({ Name = "ArenaBanner", Size = Vector3.new(0.2, 4, 2.6), CFrame = CFrame.lookAt(Vector3.new(bx, 7.6, bz), Vector3.new(A.x, 7.6, A.z)) * CFrame.new(0, 0, 1.4) * CFrame.Angles(0, math.pi / 2, 0), Color = col, Material = Enum.Material.Fabric, CanCollide = false }, parent)
+		n += 2
+	end
 	return n
 end
 

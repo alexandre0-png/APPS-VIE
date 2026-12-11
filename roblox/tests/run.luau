@@ -4215,7 +4215,7 @@ do
 	check("Gus clément : vue et ouïe plus courtes que Mara et Zed", gus.viewDist < mara.viewDist and gus.hearRadius < mara.hearRadius and gus.viewDist < zed.viewDist)
 	check("Gus clément : jamais de mort en moins de 3 contacts si les dégâts s'appliquaient", math.ceil(Config.GUARD.maxHp / gus.damage) >= 3 and gus.gentle == true)
 	check("Difficulté : Gus 1 étoile, Mara 3, Zed 5", gus.stars == 1 and mara.stars == 3 and zed.stars == 5)
-	check("Zone de sécurité : rayon d'entrée >= 12 studs, répit >= 6 s", Config.GUARD.safeRadius >= 12 and Config.GUARD.gentleRecover >= 6)
+	check("Zone de sécurité : rayon d'entrée 8 à 12 studs (vol plus dur, décision 2026-12-10), répit >= 6 s", Config.GUARD.safeRadius >= 8 and Config.GUARD.safeRadius <= 12 and Config.GUARD.gentleRecover >= 6)
 	RT.removePlayer(p6)
 	RT.step(1)
 	-- mode Château : entrée par le prompt, chrono, pièges non mortels, coffre final (récompense + classement)
@@ -4244,8 +4244,22 @@ do
 		local ep = entryPrompt.Parent.Position
 		rawget(root7, "__props").Position = RT.vec(ep.X, 3, ep.Z)
 		RT.fire(RT.services.ProximityPromptService, "PromptTriggered", entryPrompt, p7)
+		do -- le runtime factice ne recopie pas CFrame dans Position après une téléportation du serveur (le moteur Roblox, si)
+			local c = rawget(root7, "__props").CFrame.Position
+			rawget(root7, "__props").Position = RT.vec(c.X, c.Y, c.Z)
+		end
 		RT.step(0.5)
-		check("Château : l'entrée téléporte dans le donjon avec les consignes", notified(p7, "Le Château"))
+		do -- mission vol/gardiens : la porte du donjon mène au salon du Château ; sa Porte de l'Arène lance les salles à pièges
+			local arena = tagged("HallArena")
+			check("Château : la porte du donjon mène au salon (message, invite « Porte de l'Arène »)", notified(p7, "salon du Château") and arena ~= nil)
+			if arena then
+				local ap = arena.Parent.Position
+				rawget(root7, "__props").Position = RT.vec(ap.X, ap.Y, ap.Z)
+				RT.fire(RT.services.ProximityPromptService, "PromptTriggered", arena, p7)
+				RT.step(0.5)
+			end
+		end
+		check("Château : l'entrée téléporte dans le donjon avec les consignes", notified(p7, "Le Château :"))
 	do
 		local spikesVis, bladesVis, ballsVis, hidden = 0, 0, 0, 0
 		for _, d in ipairs(RT.services.Workspace:GetDescendants()) do
@@ -8122,7 +8136,7 @@ do
 			return RT.addPlayer(name, id, { from = "hub", partyId = "LOT4", size = 4, late = false })
 		end
 		-- vétéran : profil préparé (chapitre 6 réussi, 20 min de jeu, deux œufs posés dans sa base), puis reconnexion
-		local function veteran(name, id, withEggs)
+		local function veteran(name, id, withEggs, rich) -- rich : pokédex avec l'espèce la plus rare (mission vol/gardiens : lève le verrou de rareté des nids)
 			local p = join(name, id)
 			RT.step(2)
 			RT.removePlayer(p)
@@ -8132,6 +8146,15 @@ do
 				rec.lock = nil
 				rec.v.story = { ch = 6, prog = 0 }
 				rec.v.played = 20 * 60
+				if rich then
+					local top, tt = nil, 0
+					for i, pp in ipairs(Config.PETS) do
+						if pp.event == nil and type(pp.tier) == "number" and pp.tier > tt then
+							top, tt = i, pp.tier
+						end
+					end
+					rec.v.dex = { [tostring(top)] = { n = 1, b = 0 } }
+				end
 				if withEggs then
 					rec.v.slots[2] = { k = "e", t = 3, ends = RT.env.os.time() + 100000, shield = 0 }
 					rec.v.slots[3] = { k = "e", t = 3, ends = RT.env.os.time() + 100000, shield = 0 }
@@ -8199,6 +8222,15 @@ do
 			end
 		end
 		checkv("Prompts de nids : temps de vol propre au territoire (sauvage " .. tostring(holdSeen.wild) .. " s, Gus " .. tostring(holdSeen.gusNW) .. ", Mara " .. tostring(holdSeen.mara) .. ", Zed " .. tostring(holdSeen.zed) .. ")", holdOk and holdSeen.wild == 0.8 and holdSeen.gusNW == 1.3 and holdSeen.mara == 2.2 and holdSeen.zed == 3.5 and #nestPrompts == 15)
+		local function liveNests() -- mission vol/gardiens : un œuf de nid intact est retiré au sort (Heist.CFG.staleSeconds) : les invites sont relues
+			local out = {}
+			for _, o in ipairs(RT.all) do
+				if o.ClassName == "ProximityPrompt" and o:GetAttribute("Kind") == "Nest" and inWorkspace(o) then
+					out[#out + 1] = o
+				end
+			end
+			return out
+		end
 
 		-- protection débutant, porte de base ------------------------------------------------------------------------------------------------
 		local vetB = veteran("Bruno", 9802, true) -- le premier arrivé (les suivants ont 90 s de protection d'arrivée tardive : sans effet pour un voleur)
@@ -8296,18 +8328,18 @@ do
 			local bot = join("Robot", 9810)
 			RT.step(2)
 			local t0 = RT.now
-			local gusNests = {}
-			for _, o in ipairs(nestPrompts) do
-				if o:GetAttribute("Terr") == "gusNW" then
-					gusNests[#gusNests + 1] = o
-				end
-			end
 			local firstSteal, hpMin = nil, 100
 			local k = 0
 			while RT.now - t0 < 185 do
 				k = k + 1
-				local pr = gusNests[(k % #gusNests) + 1]
-				if not firstSteal and inWorkspace(pr) and pr.Parent ~= nil then
+				local gusNests = {}
+				for _, o in ipairs(liveNests()) do
+					if o:GetAttribute("Terr") == "gusNW" then
+						gusNests[#gusNests + 1] = o
+					end
+				end
+				local pr = gusNests[(k % math.max(1, #gusNests)) + 1]
+				if not firstSteal and pr and inWorkspace(pr) and pr.Parent ~= nil then
 					local pos = rawget(pr.Parent, "__props").CFrame.Position
 					standAt(bot, pos.X, pos.Z)
 					RT.step(0.5)
@@ -8329,11 +8361,11 @@ do
 
 		-- fraîcheur : œuf Légendaire+ pris chez Zed, 75 s pour atteindre la base --------------------------------------------------------
 		do
-			local z = veteran("Zara", 9820, false)
+			local z = veteran("Zara", 9820, false, true)
 			RT.step(2)
 			local nestOfTier
 			local function pickLegend()
-				for _, o in ipairs(nestPrompts) do
+				for _, o in ipairs(liveNests()) do
 					if o:GetAttribute("Terr") == "zed" and inWorkspace(o) then
 						for t = Config.CARRY.beamTier, #Config.TIERS do
 							if rawget(o, "__props").ObjectText == "Œuf " .. Config.TIERS[t].name then
@@ -8345,12 +8377,21 @@ do
 				return nil
 			end
 			local nestPr, tier = pickLegend()
-			for _ = 1, 40 do
+			for _ = 1, 10 do
 				if nestPr then
 					break
 				end
 				RT.step(2)
 				nestPr, tier = pickLegend()
+			end
+			if not nestPr then -- mission vol/gardiens : Légendaire+ devenu rare chez Zed (2,7 % par œuf) : on pose un œuf Légendaire dans un nid de Zed (crochet de test)
+				local nests = RT.require(RT.services.ServerScriptService:FindFirstChild("Builder")).lot7Hooks.nests()
+				for _, o in ipairs(liveNests()) do
+					if not nestPr and o:GetAttribute("Terr") == "zed" and nests[o:GetAttribute("Nest")] then
+						nestPr, tier = o, Config.CARRY.beamTier
+						nests[o:GetAttribute("Nest")].egg = tier
+					end
+				end
 			end
 			if nestPr then
 				local nestIdx = nestPr:GetAttribute("Nest")
@@ -8392,11 +8433,11 @@ do
 
 		-- lot 8A : alarme du nid chez Zed (l'ours le plus proche charge ; s'il frappe le porteur, l'œuf retourne à son nid) ---------------
 		;(function()
-			local z = veteran("Zoltan", 9824, false)
+			local z = veteran("Zoltan", 9824, false, true)
 			RT.step(2)
 			local nestPr
 			for _ = 1, 40 do
-				for _, o in ipairs(nestPrompts) do
+				for _, o in ipairs(liveNests()) do
 					if not nestPr and o:GetAttribute("Terr") == "zed" and inWorkspace(o) and rawget(o, "__props").Enabled ~= false and tostring(rawget(o, "__props").ObjectText):find("Œuf", 1, true) then
 						nestPr = o
 					end
@@ -8426,9 +8467,11 @@ do
 				end
 				checkv("Alarme du nid (e2e) : œuf chipé chez Zed avec l'avertissement, puis l'ours qui charge frappe le voleur resté au nid : « a repris l'œuf », sac vide, l'œuf est de retour dans SON nid (" .. tostring(home and rawget(home, "__props").ObjectText) .. ")", took and notified(z, "a repris l'œuf", sm) and carryOf(z) == 0 and home ~= nil and tostring(rawget(home, "__props").ObjectText):find("Œuf", 1, true) ~= nil)
 				-- voleur déjà à l'abri (place du marché) quand l'alarme sonne : aucune charge, l'œuf reste dans le sac
+				standAt(z, 0, 40)
+				RT.step(122) -- mission vol/gardiens : délai par joueur chez Zed (120 s) écoulé
 				local nestPr2
 				for _ = 1, 40 do
-					for _, o in ipairs(nestPrompts) do
+					for _, o in ipairs(liveNests()) do
 						if not nestPr2 and o:GetAttribute("Terr") == "zed" and inWorkspace(o) and tostring(rawget(o, "__props").ObjectText):find("Œuf", 1, true) then
 							nestPr2 = o
 						end
@@ -11679,7 +11722,7 @@ end)()
 		opts.hook = opts.hook or loopGuard
 		return newRuntime(opts)
 	end }
-	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1", "lot18" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
+	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1", "lot18", "volgardes" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()
