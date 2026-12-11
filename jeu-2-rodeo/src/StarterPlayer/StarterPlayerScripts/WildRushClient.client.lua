@@ -220,7 +220,8 @@ local bossButton = createButton(
 	UDim2.new(0.3, 0, 0.08, 0),
 	Color3.fromRGB(90, 90, 90)
 )
--- OFFRE DE REVIVE (produit Robux) : apparait a chaque defaite, sans limite ; l'achat est valide par le serveur (recu).
+-- OFFRE DE REVIVE : apparait a chaque defaite (3 revives par course au plus). Deux voies : produit Robux (valide par recu)
+-- et seconde chance en PIECES (une par course ; le serveur decide : solde, limites, debit et reapparition ensemble).
 local reviveFrame = Instance.new("Frame")
 reviveFrame.Name = "ReviveOffer"
 reviveFrame.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -237,20 +238,28 @@ local reviveLimit = Instance.new("UISizeConstraint")
 reviveLimit.MinSize = Vector2.new(260, 190)
 reviveLimit.Parent = reviveFrame
 local reviveTitle = createLabel("ReviveTitle", "PERDU !", UDim2.new(0.05, 0, 0.05, 0), UDim2.new(0.9, 0, 0.28, 0))
-local reviveBuy = createButton("ReviveBuy", "REVIVRE", UDim2.new(0.05, 0, 0.38, 0), UDim2.new(0.9, 0, 0.32, 0))
+local reviveBuy = createButton("ReviveBuy", "REVIVRE", UDim2.new(0.05, 0, 0.3, 0), UDim2.new(0.9, 0, 0.22, 0))
+local reviveCoins = createButton(
+	"ReviveCoins",
+	"SECONDE CHANCE",
+	UDim2.new(0.05, 0, 0.54, 0),
+	UDim2.new(0.9, 0, 0.22, 0),
+	Color3.fromRGB(150, 110, 30)
+)
 local reviveSkip = createButton(
 	"ReviveSkip",
 	"NON MERCI",
-	UDim2.new(0.25, 0, 0.76, 0),
-	UDim2.new(0.5, 0, 0.18, 0),
+	UDim2.new(0.25, 0, 0.8, 0),
+	UDim2.new(0.5, 0, 0.16, 0),
 	Color3.fromRGB(90, 90, 90)
 )
-for _, obj in ipairs({ reviveTitle, reviveBuy, reviveSkip }) do
+for _, obj in ipairs({ reviveTitle, reviveBuy, reviveCoins, reviveSkip }) do
 	obj.Parent = reviveFrame
 	obj.ZIndex = 21
 	obj.TextWrapped = true
 end
 reviveBuy.Active = true
+reviveCoins.Active = true
 reviveSkip.Active = true
 local reviveProductId, reviveToken = nil, 0
 
@@ -261,8 +270,13 @@ end
 
 local function showReviveOffer(info)
 	reviveProductId = info.ProductId
+	reviveBuy.Visible = info.ProductId ~= nil
 	reviveBuy.Text = (type(info.Price) == "number" and info.Price > 0) and string.format("REVIVRE : %d R$", info.Price)
 		or "REVIVRE"
+	-- prix en pieces affiche AVANT confirmation ; grise (et refusee par le serveur) si le solde ou les limites l'interdisent
+	reviveCoins.Visible = type(info.CoinCost) == "number"
+	reviveCoins.Text = string.format("SECONDE CHANCE : %d PIÈCES", info.CoinCost or 0)
+	reviveCoins.BackgroundColor3 = info.CoinAvailable and Color3.fromRGB(150, 110, 30) or Color3.fromRGB(90, 90, 90)
 	reviveFrame.Visible = true
 	reviveToken += 1
 	local token = reviveToken
@@ -289,6 +303,9 @@ reviveBuy.Activated:Connect(function()
 		game:GetService("MarketplaceService")
 			:PromptProductPurchase(game:GetService("Players").LocalPlayer, reviveProductId)
 	end
+end)
+reviveCoins.Activated:Connect(function()
+	RunRemote:FireServer("ReviveCoins") -- demande seulement : le serveur controle et debite
 end)
 reviveSkip.Activated:Connect(function()
 	hideReviveOffer()
@@ -368,7 +385,7 @@ local function renderBossInfo()
 	bossInfo.Text = text
 	bossInfo.Visible = true
 end
-local gemsLabel = createLabel("Gems", "GEMMES : 0", UDim2.new(0.02, 0, 0.11, 0), UDim2.new(0.2, 0, 0.05, 0))
+local gemsLabel = createLabel("Gems", "SAISON : 0", UDim2.new(0.02, 0, 0.11, 0), UDim2.new(0.2, 0, 0.05, 0))
 local zooButton =
 	createButton("ZooButton", "ZOO", UDim2.new(0.02, 0, 0.18, 0), UDim2.new(0.09, 0, 0.07, 0), rgb(Theme.Button.Green))
 local shopButton = createButton(
@@ -1613,7 +1630,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		lastProgress = data
 		updateMountPicker()
 		setCoins(data.Coins)
-		gemsLabel.Text = "GEMMES : " .. tostring(data.Gems or 0)
+		gemsLabel.Text = "SAISON : " .. tostring(data.SeasonPoints or 0) -- points de saison (ex-XP), non depensables
 		if data.BossUnlocked then
 			bossButton.Text = "MISSION BOSS : " .. string.upper(tostring(data.BossName or "LION ANCESTRAL"))
 			bossButton.BackgroundColor3 = Color3.fromRGB(190, 60, 45)

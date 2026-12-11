@@ -1,12 +1,12 @@
 --!strict
--- Économie : logique pure. Pièces = monnaie de progression (gratuite). Gemmes = cosmétiques et
--- accélérations uniquement, jamais gagnées en course ; seulement via récompenses de mission ou achat.
+-- Économie : logique pure. UNE SEULE monnaie : les pièces (lot 8, D5). Les gemmes sont supprimées : tout ancien solde et
+-- toute récompense en gemmes sont convertis à 1 gemme = 100 pièces (GEM_TO_COINS). L'XP n'est plus une monnaie : ce sont
+-- des « points de saison » non dépensables (SeasonPass.points), aucun achat n'en consomme.
 
 local Economy = {}
 
 local CONFIG = {
 	MaxCoins = 1000000000000, -- aligne sur Profile.MAX_COINS (1e12)
-	MaxGems = 100000,
 	-- Gains de course (decision D11, lot 5B) : l'argent de course vient UNIQUEMENT des CAISSES D'ARGENT posees sur la piste.
 	-- Ni paiement au metre, ni paiement des captures (0 piece ; elles gardent XP, collection et progression), ni pieces au sol.
 	-- Valeur d'une caisse = CrateBase x multiplicateur d'ile x facteur de distance (croissant avec les metres de la course
@@ -38,24 +38,24 @@ local CONFIG = {
 	MaxCoinsPerRunBase = 2000,
 	-- Plafond des pieces BONUS d'habitat par course (PerkRuntime.newLedger) : inchange, independant de l'ile.
 	MaxCoinsPerRun = 500,
-	-- prix : currency = "coins" | "gems"
-	Prices = {
-		habitat_1 = { currency = "coins", price = 500 },
-		habitat_2 = { currency = "coins", price = 2000 },
-		habitat_3 = { currency = "coins", price = 8000 }, -- élément de fin de progression
-		animal_zebra = { currency = "coins", price = 300 },
-		animal_elephant = { currency = "coins", price = 1500 },
-		skin_saddle_red = { currency = "gems", price = 20 }, -- cosmétique
-		boost_revive = { currency = "gems", price = 10 }, -- accélération
-	},
-	GemSources = { mission = true, purchase = true },
 }
 Economy.CONFIG = CONFIG
 
-export type Wallet = { coins: number, gems: number }
+export type Wallet = { coins: number }
+
+-- Conversion unique des gemmes (D5) : 1 gemme = 100 pièces.
+Economy.GEM_TO_COINS = 100
 
 function Economy.newWallet(): Wallet
-	return { coins = 0, gems = 0 }
+	return { coins = 0 }
+end
+
+-- Pièces équivalentes à un nombre de gemmes (entier >= 0 ; toute valeur invalide donne 0).
+function Economy.gemsToCoins(gems: any): number
+	if type(gems) ~= "number" or gems ~= gems or gems <= 0 or gems == math.huge then
+		return 0
+	end
+	return math.floor(gems) * Economy.GEM_TO_COINS
 end
 
 local function validAmount(n: any): boolean
@@ -68,17 +68,6 @@ function Economy.addCoins(wallet: Wallet, amount: number): (boolean, string?)
 		return false, "montant_invalide"
 	end
 	wallet.coins = math.min(CONFIG.MaxCoins, wallet.coins + amount)
-	return true, nil
-end
-
-function Economy.addGems(wallet: Wallet, amount: number, source: string): (boolean, string?)
-	if not validAmount(amount) then
-		return false, "montant_invalide"
-	end
-	if not CONFIG.GemSources[source] then
-		return false, "source_refusee" -- pas de gemmes en course
-	end
-	wallet.gems = math.min(CONFIG.MaxGems, wallet.gems + amount)
 	return true, nil
 end
 
@@ -126,31 +115,11 @@ end
 -- Les captures ne rapportent aucune piece (D11) : XP, collection et progression seulement.
 Economy.CAPTURE_COINS = 0
 
-function Economy.canAfford(wallet: Wallet, itemId: string): boolean
-	local item = CONFIG.Prices[itemId]
-	return item ~= nil and wallet[item.currency] >= item.price
-end
-
--- Dépense validée : article connu, fonds suffisants, rien n'est débité en cas d'échec.
-function Economy.spend(wallet: Wallet, itemId: string): (boolean, string?)
-	local item = CONFIG.Prices[itemId]
-	if type(itemId) ~= "string" or not item then
-		return false, "article_inconnu"
-	end
-	if wallet[item.currency] < item.price then
-		return false, "fonds_insuffisants"
-	end
-	wallet[item.currency] -= item.price
-	return true, nil
-end
-
--- Applique une récompense de mission { coins, gems }.
+-- Applique une récompense de mission { coins, gems } : les gemmes d'une ancienne définition sont converties en pièces.
 function Economy.applyMissionReward(wallet: Wallet, reward: { coins: number?, gems: number? })
-	if (reward.coins or 0) > 0 then
-		Economy.addCoins(wallet, reward.coins :: number)
-	end
-	if (reward.gems or 0) > 0 then
-		Economy.addGems(wallet, reward.gems :: number, "mission")
+	local total = math.max(0, math.floor(reward.coins or 0)) + Economy.gemsToCoins(reward.gems)
+	if total > 0 then
+		Economy.addCoins(wallet, total)
 	end
 end
 

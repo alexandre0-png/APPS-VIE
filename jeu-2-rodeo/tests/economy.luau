@@ -20,23 +20,11 @@ check("gain infini refuse", not (Economy.addCoins(w, math.huge)))
 check("gain fractionnaire refuse", not (Economy.addCoins(w, 1.5)))
 check("gain non numerique refuse", not (Economy.addCoins(w, "10" :: any)))
 
--- dépenses
-ok, reason = Economy.spend(w, "habitat_1")
-check("depense sans fonds refusee", not ok and reason == "fonds_insuffisants" and w.coins == 100)
-ok, reason = Economy.spend(w, "inconnu")
-check("article inconnu refuse", not ok and reason == "article_inconnu")
-Economy.addCoins(w, 400)
-check("depense avec fonds", (Economy.spend(w, "habitat_1")) and w.coins == 0)
-check("pas de solde negatif", not (Economy.spend(w, "habitat_1")) and w.coins == 0)
-
--- gemmes
-check("gemmes en course refusees", not (Economy.addGems(w, 5, "run")))
-check("gemmes mission ok", (Economy.addGems(w, 5, "mission")) and w.gems == 5)
-check("gemmes negatives refusees", not (Economy.addGems(w, -1, "purchase")))
-check("cosmetique en gemmes", not (Economy.spend(w, "skin_saddle_red")) and w.gems == 5)
-Economy.addGems(w, 20, "purchase")
-check("cosmetique achete", (Economy.spend(w, "skin_saddle_red")) and w.gems == 5)
-check("pieces ne paient pas les gemmes", Economy.canAfford({ coins = 99999, gems = 0 }, "boost_revive") == false)
+-- gemmes supprimees (lot 8, D5) : plus de monnaie secondaire, conversion 1 gemme = 100 pieces
+check("plus d'API gemmes ni de catalogue de prix en gemmes", Economy.addGems == nil and Economy.spend == nil and Economy.canAfford == nil and Economy.CONFIG.Prices == nil)
+check("portefeuille : une seule monnaie", Economy.newWallet().gems == nil and Economy.newWallet().coins == 0)
+check("conversion : 1 gemme = 100 pieces", Economy.GEM_TO_COINS == 100 and Economy.gemsToCoins(1) == 100 and Economy.gemsToCoins(7) == 700)
+check("conversion : valeurs invalides = 0", Economy.gemsToCoins(-3) == 0 and Economy.gemsToCoins(0 / 0) == 0 and Economy.gemsToCoins(math.huge) == 0 and Economy.gemsToCoins("5" :: any) == 0 and Economy.gemsToCoins(nil) == 0)
 
 -- gains de course (D11) : l'argent de course vient UNIQUEMENT des caisses d'argent
 check("plus de paiement au metre, aux captures ni de pieces au sol", Economy.runReward == nil and Economy.captureReward == nil and Economy.pickupValue == nil and Economy.CONFIG.CoinsPerMeter == nil and Economy.CONFIG.CaptureReward == nil)
@@ -79,24 +67,15 @@ do
 	check("abus (caisses a l'infini) : le total s'arrete exactement au garde-fou", total == capSav and n < 10000)
 end
 
--- cohérence prix / progression : une course ne suffit pas pour la fin de progression (plafond de course le plus bas = Savane)
-local maxRun = Economy.maxCoinsPerRun("Savanna")
-local endgame = 0
-for _, item in Economy.CONFIG.Prices do
-	if item.currency == "coins" and item.price > endgame then
-		endgame = item.price
-	end
-end
-check("une course n'achete pas la fin de progression", maxRun < endgame)
--- le garde-fou (2 000 en Savane) est un plafond d'abus : un debutant gagne environ 135 par course (tests/courses.luau)
-check("au moins 3 courses plafonnees pour la fin", endgame / maxRun >= 3)
-check("premier achat accessible en peu de courses", Economy.CONFIG.Prices.habitat_1.price <= maxRun * 2)
 check("plafond des pieces bonus d'habitat inchange", Economy.CONFIG.MaxCoinsPerRun == 500)
 
 -- récompense de mission
 local w2 = Economy.newWallet()
 Economy.applyMissionReward(w2, { coins = 300, gems = 2 })
-check("recompense mission appliquee", w2.coins == 300 and w2.gems == 2)
+check("recompense mission : gemmes converties en pieces (300 + 2 x 100)", w2.coins == 500 and w2.gems == nil)
+local w3 = Economy.newWallet()
+Economy.applyMissionReward(w3, { coins = 100 })
+check("recompense mission en pieces seules", w3.coins == 100)
 
 print(string.format("economy : %d reussis, %d echecs", passed, failed))
 if failed > 0 then

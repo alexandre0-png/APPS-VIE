@@ -31,7 +31,10 @@ RUN_MULT = {"Savane": 1.0, "Jungle": 1.4, "Montagne": 1.9, "Neige": 2.5, "Antiqu
 ZOO_ISLAND = {"Savane": 1.0, "Jungle": 1.2, "Montagne": 1.45, "Neige": 1.7, "Antique": 2.0}  # revenu d'habitat
 COST_ISLAND = {"Savane": 1.0, "Jungle": 1.5, "Montagne": 2.2, "Neige": 3.0, "Antique": 4.0}  # cout d'amelioration
 DIFFICULTY = {"Savane": 1.0, "Jungle": 0.92, "Montagne": 0.85, "Neige": 0.80, "Antique": 0.75}  # distance a niveau egal
-SECOND_CHANCE_COST = {"Savane": 100, "Jungle": 150, "Montagne": 220, "Neige": 300, "Antique": 400}
+# Seconde chance EN PIECES (lot 8, D4 validee) : une par course, compte dans la limite de 3 revives. Proposition de
+# l'utilisateur 1 000 / 3 000 / 8 000 / 20 000 / 50 000 ; valeur retenue apres `--section secondchance` (SecondChance.COSTS).
+SECOND_CHANCE_PROPOSED = {"Savane": 1000, "Jungle": 3000, "Montagne": 8000, "Neige": 20000, "Antique": 50000}
+SECOND_CHANCE_COST = {"Savane": 1000, "Jungle": 3500, "Montagne": 6000, "Neige": 12000, "Antique": 20000}
 
 # --------------------------------------------------------------------------------------------------------------------
 # 2. RARETES D'ESPECE
@@ -577,6 +580,22 @@ def section_constants():
     print()
 
 
+def section_secondchance():
+    print("## Seconde chance en pieces (1 par course, comptee dans les 3 revives)\n")
+    print("Cout rapporte au gain moyen d'une course du joueur du chemin principal et au revenu horaire de son zoo.\n")
+    rows = []
+    for island in ISLANDS:
+        run = expected_run(MAIN_PATH[island], island)["total"]
+        zoo_h = ZOO_SNAPSHOT_RATE(island)
+        for label, table_ in (("proposition", SECOND_CHANCE_PROPOSED), ("retenu", SECOND_CHANCE_COST)):
+            c = table_[island]
+            rows.append([island, label, fmt(c), fmt(run), f"{c / run:.1f}".replace(".", ","), fmt(zoo_h),
+                         f"{60 * c / zoo_h:.0f} min".replace(".", ",")])
+    print(table(["Ile", "Valeur", "Cout", "Gain moyen d'une course", "Cout en courses", "Zoo (pieces/h)",
+                 "Cout en minutes de zoo"], rows))
+    print()
+
+
 def section_runs():
     print("## Economie de course\n")
     print("### Gain moyen realiste d'une course (courses ratees incluses), par ile et par profil\n")
@@ -972,7 +991,7 @@ def section_global():
 
 
 SECTIONS = {
-    "constants": section_constants, "runs": section_runs, "crates": section_crates, "zoo": section_zoo,
+    "constants": section_constants, "runs": section_runs, "secondchance": section_secondchance, "crates": section_crates, "zoo": section_zoo,
     "offline": section_offline, "balance": section_balance, "rarity": section_rarity, "levels": section_levels,
     "sims": section_sims, "global": section_global,
 }

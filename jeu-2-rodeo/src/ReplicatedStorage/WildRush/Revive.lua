@@ -1,8 +1,31 @@
 -- Revive : regles pures de la resurrection. Un credit = un reçu confirme (jamais accorde par le client).
 -- Limite par exploration (cahier de monetisation : le revive ne contourne pas la difficulte). Un credit = un recu Robux ; un credit consomme n'est jamais rendu.
+-- Lot 8 (D4 validee) : en plus du revive Robux (45 R$), UNE seconde chance en PIECES par course, au cout eleve selon l'ile.
+-- Elle compte dans la meme limite de 3 revives par course (credits Robux + seconde chance en pieces).
 local Revive = {}
 
 Revive.LIMIT_PER_RUN = 3
+Revive.COIN_LIMIT_PER_RUN = 1
+
+-- Cout en pieces de la seconde chance, par ile (zones de course, ids courants et ids cibles : meme rang que Economy.IslandMult).
+-- Valeurs recalibrees avec tools/economy_sim.py --section secondchance : 6 a 11 courses du joueur du chemin principal,
+-- 100 a 150 minutes de revenu du zoo. Zone inconnue = cout de la Savane.
+Revive.COIN_COSTS = {
+	Savanna = 1000,
+	Jungle = 3000,
+	Desert = 6000,
+	Glacier = 6000,
+	PurpleCanyon = 12000,
+	Polar = 12000,
+	Snow = 20000,
+	Olympus = 20000,
+	GreatWall = 20000,
+}
+Revive.COIN_COST_DEFAULT = 1000
+
+function Revive.coinCost(zone: any): number
+	return Revive.COIN_COSTS[zone] or Revive.COIN_COST_DEFAULT
+end
 
 -- Peut-on ressusciter dans cette exploration ? data.Revives = credits confirmes disponibles, usedThisRun = deja utilises.
 function Revive.canUse(data, usedThisRun: number): boolean
@@ -16,6 +39,35 @@ function Revive.consume(data, usedThisRun: number): boolean
 	end
 	data.Revives = (data.Revives or 0) - 1
 	return true
+end
+
+-- Seconde chance en pieces : controle seul (ne modifie rien). Renvoie (true, cout) ou (false, raison) avec raison dans
+-- "limite_course" (3 revives deja utilises), "deja_utilisee" (la seconde chance en pieces de cette course l'est deja),
+-- "solde_insuffisant".
+function Revive.canBuyWithCoins(data, usedThisRun: number, coinUsedThisRun: number, zone: any): (boolean, any)
+	if (usedThisRun or 0) >= Revive.LIMIT_PER_RUN then
+		return false, "limite_course"
+	end
+	if (coinUsedThisRun or 0) >= Revive.COIN_LIMIT_PER_RUN then
+		return false, "deja_utilisee"
+	end
+	local cost = Revive.coinCost(zone)
+	if (tonumber(data.Coins) or 0) < cost then
+		return false, "solde_insuffisant"
+	end
+	return true, cost
+end
+
+-- Debit de la seconde chance : controle ET debit en un seul pas (rien n'est debite en cas de refus). Le DEBIT passe par
+-- data.Coins, donc par le delta de SaveMerge (Coins depensables) : aucune ecriture absolue. L'appelant marque ensuite la
+-- course (ReviveUsed + 1, CoinReviveUsed + 1) dans le meme pas, sans attente entre le debit et la reapparition.
+function Revive.buyWithCoins(data, usedThisRun: number, coinUsedThisRun: number, zone: any): (boolean, any)
+	local ok, costOrReason = Revive.canBuyWithCoins(data, usedThisRun, coinUsedThisRun, zone)
+	if not ok then
+		return false, costOrReason
+	end
+	data.Coins = (data.Coins or 0) - costOrReason
+	return true, costOrReason
 end
 
 return Revive

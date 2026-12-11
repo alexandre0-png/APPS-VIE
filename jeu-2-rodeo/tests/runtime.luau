@@ -998,12 +998,12 @@ else
 	fire(Remotes.MissionClaim, alice, "p_habitat")
 	advance(0.5)
 	local claimed = lastProgress(alice)
-	check("mission reclamee : +250 pieces, +1 gemme", claimed.Coins == afterFail.Coins + 250 and claimed.Gems == 1)
+	check("mission reclamee : +250 pieces + 1 ancienne gemme convertie (100), plus de gemmes", claimed.Coins == afterFail.Coins + 350 and claimed.Gems == nil)
 	fire(Remotes.MissionClaim, alice, "p_habitat")
 	advance(0.5)
 	check(
 		"mission reclamee deux fois : une seule recompense",
-		lastProgress(alice).Coins == claimed.Coins and lastProgress(alice).Gems == 1
+		lastProgress(alice).Coins == claimed.Coins and lastProgress(alice).Gems == nil
 	)
 	afterFail = lastProgress(alice)
 end
@@ -3959,6 +3959,97 @@ do
 	check("tutoriel : aucune erreur serveur pendant le scenario", #warnings == warningsBefore)
 	GameConfigModule.Pause.Zoo, GameConfigModule.Tutorial.Enabled = savedPause, savedEnabled
 	GameConfigModule.Boss.FirstDistance = savedFirstBoss
+end
+
+-- SCENARIO 12 (fin de fichier) : seconde chance EN PIECES (lot 8, D4) : controle serveur, debit unique, limite de 3 revives -------------
+
+do
+	local DS = "WildRush_PlayerData_V2"
+	local function seed(userId, extra)
+		dsData[DS] = dsData[DS] or {}
+		local profile = { Version = 2, Coins = 0, BestDistance = 0, ZoneUnlocked = { "Savanna" } }
+		for k, v in pairs(extra or {}) do
+			profile[k] = v
+		end
+		dsData[DS]["Player_" .. userId] = profile
+	end
+	-- avance jusqu'a ce que le joueur ait recu `n` offres (la course est alors gelee sur l'offre) ; renvoie vrai si atteint
+	local function untilOffers(p, n, maxSeconds)
+		local t = 0
+		while #events(p, "ReviveOffer") < n and #events(p, "RunEnded") == 0 and t < maxSeconds do
+			fire(Tame, p, true)
+			fire(Tame, p, false)
+			advance(0.25)
+			t += 0.25
+		end
+		return #events(p, "ReviveOffer") >= n
+	end
+
+	-- 1. solde suffisant : debit unique, reapparition, seconde demande ignoree
+	seed(9561, { Coins = 2500 })
+	local rich = join(9561, "Rich")
+	advance(1.5)
+	fire(RunRemote, rich)
+	advance(2.5)
+	check("seconde chance : premiere offre recue", untilOffers(rich, 1, 120))
+	local offer = events(rich, "ReviveOffer")[1]
+	check(
+		"seconde chance : l'offre affiche le prix en pieces (Savane 1 000) et l'achat possible",
+		offer ~= nil and offer[3].CoinCost == 1000 and offer[3].CoinAvailable == true
+	)
+	fire(RunRemote, rich, "ReviveCoins")
+	advance(0.2)
+	local revived = events(rich, "Revived")
+	local hits = events(rich, "CrateHit")
+	local before = hits[#hits] and hits[#hits][3].Coins or 2500 -- solde juste avant l'achat (caisses ramassees pendant la course)
+	check(
+		"seconde chance : reapparition ET debit de 1 000 pieces ensemble",
+		#revived == 1 and revived[1][3].ByCoins == true and revived[1][3].Free == false and revived[1][3].Coins == before - 1000
+	)
+	fire(RunRemote, rich, "ReviveCoins")
+	advance(0.2)
+	check("seconde chance : double message ignore (pas de second debit, pas de seconde reapparition)", #events(rich, "Revived") == 1)
+	-- 2. deuxieme defaite de la meme course : la seconde chance en pieces est deja utilisee (1 par course), meme avec 1 500 pieces
+	check("seconde chance : deuxieme offre dans la meme course", untilOffers(rich, 2, 120))
+	local offer2 = events(rich, "ReviveOffer")[2]
+	check("seconde chance : une seule par course (deuxieme offre : pieces non proposees)", offer2 ~= nil and offer2[3].CoinAvailable == false)
+	fire(RunRemote, rich, "ReviveCoins")
+	advance(0.2)
+	check("seconde chance : deuxieme achat refuse, rien de debite", #events(rich, "Revived") == 1)
+	fire(RunRemote, rich, "DeclineRevive")
+	advance(0.5)
+	check("seconde chance : refus = fin de course normale", #events(rich, "RunEnded") == 1)
+
+	-- 3. solde insuffisant : rien n'est debite, aucune reapparition
+	seed(9562, { Coins = 999 })
+	local poor = join(9562, "Poor")
+	advance(1.5)
+	fire(RunRemote, poor)
+	advance(2.5)
+	check("solde insuffisant : offre recue (voie Robux)", untilOffers(poor, 1, 120))
+	check("solde insuffisant : pieces non proposees", events(poor, "ReviveOffer")[1][3].CoinAvailable == false)
+	fire(RunRemote, poor, "ReviveCoins")
+	advance(0.2)
+	check("solde insuffisant : aucune reapparition, aucun debit", #events(poor, "Revived") == 0)
+	local msgs = events(poor, "Message")
+	check("solde insuffisant : motif annonce au joueur", msgs[#msgs] ~= nil and tostring(msgs[#msgs][3]):find("solde_insuffisant") ~= nil)
+	fire(RunRemote, poor, "DeclineRevive")
+	advance(0.5)
+
+	-- 4. limite de 3 revives par course : 2 credits Robux + 1 seconde chance en pieces, puis plus aucune offre
+	seed(9563, { Coins = 5000, Revives = 2 })
+	local capped = join(9563, "Capped")
+	advance(1.5)
+	fire(RunRemote, capped)
+	advance(2.5)
+	check("limite : les 2 credits sont consommes d'abord, puis offre", untilOffers(capped, 1, 240) and #events(capped, "Revived") == 2)
+	fire(RunRemote, capped, "ReviveCoins")
+	advance(0.2)
+	local rv = events(capped, "Revived")
+	check("limite : la seconde chance en pieces est le 3e revive", #rv == 3 and rv[3][3].ByCoins == true and rv[3][3].Coins >= 4000 and rv[3][3].Coins < 5000)
+	local ended = untilOffers(capped, 2, 240)
+	check("limite : 3 revives utilises = plus d'offre, la course se termine", ended == false and #events(capped, "RunEnded") == 1)
+	check("limite : aucun debit supplementaire", #events(capped, "Revived") == 3)
 end
 
 for _, fn in ipairs(closeFns) do

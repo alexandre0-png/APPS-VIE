@@ -27,7 +27,7 @@ ShopCatalog.Products = {
 		Kind = "GamePass",
 		Name = "Double XP",
 		PriceHint = 199,
-		Perks = { "double XP en exploration" },
+		Perks = { "points de saison x2 (piste de saison cosmétique)" }, -- D5 : l'XP est devenue des points de saison
 		Id = 2111070690,
 	},
 	{
@@ -133,7 +133,7 @@ ShopCatalog.Products = {
 	{
 		Key = "Revive",
 		Kind = "DeveloperProduct",
-		Name = "Revive",
+		Name = "Revive", -- D4 : reste a 45 R$, 3 par course au maximum (seconde chance en pieces comprise)
 		PriceHint = 45,
 		Grant = { Revive = true },
 		Id = 3740428299,
@@ -237,7 +237,10 @@ ShopCatalog.Products = {
 		Kind = "DeveloperProduct",
 		Name = "Pack Premier Rodéo",
 		PriceHint = 349,
-		Grant = { MuleDays = 7, Coins = 100000 },
+		-- D6 : 10 000 pieces (etait 100 000) + 7 jours de Mule. La « decoration exclusive » prevue n'existe pas encore : elle
+		-- n'est ni promise ni livree (a ajouter avec une vraie decoration du zoo, lot decor).
+		Grant = { MuleDays = 7, Coins = 10000 },
+		Perks = { "10 000 pièces", "7 jours de Mule de mission", "achat unique, 7 premiers jours du compte" },
 		OncePerPlayer = true,
 		NewPlayerDays = 7,
 		Id = 3741273029,

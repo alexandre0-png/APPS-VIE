@@ -25,6 +25,7 @@ local Islands = require(WildRush:WaitForChild("Islands"))
 local Access = require(WildRush:WaitForChild("Access"))
 local RunMissions = require(WildRush:WaitForChild("RunMissions"))
 local Skins = require(WildRush:WaitForChild("Skins"))
+local SeasonPass = require(WildRush:WaitForChild("SeasonPass"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ZooService = require(script.Parent:WaitForChild("ZooService"))
@@ -57,12 +58,11 @@ local function zooOf(player, st)
 end
 
 local function walletOf(data)
-	return { coins = data.Coins, gems = data.Gems or 0 }
+	return { coins = data.Coins }
 end
 
 local function storeWallet(data, wallet)
 	data.Coins = math.min(wallet.coins, Profile.MAX_COINS)
-	data.Gems = math.min(wallet.gems, Profile.MAX_GEMS)
 end
 
 -- A appeler une fois le profil charge : reconstruit les etats depuis les donnees sauvegardees.
@@ -156,7 +156,7 @@ function Progress.view(player)
 		Tier = Hub.tier(data.HubZones),
 		Upgrades = upgrades,
 		Coins = data.Coins,
-		Gems = data.Gems or 0,
+		SeasonPoints = SeasonPass.points(data), -- ex-XP : non depensable, alimente la piste de saison cosmetique (D5)
 		Album = data.Album or {},
 		GuideDone = data.GuideDone or {},
 		OwnedPasses = ownedPassesOf[player] or {},
@@ -405,7 +405,7 @@ function Progress.claim(player, id)
 			player,
 			"Message",
 			(MissionBoard.isChallenge(id) and "Défi réclamé : +" or "Mission réclamée : +")
-				.. result.coins
+				.. (result.coins + Economy.gemsToCoins(result.gems)) -- anciennes gemmes converties en pieces (D5)
 				.. " pièces"
 				.. (result.mult > 1 and " (Mule x" .. result.mult .. ")" or "")
 		)

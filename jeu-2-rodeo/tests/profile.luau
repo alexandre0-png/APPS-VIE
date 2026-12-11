@@ -127,11 +127,13 @@ local withBlobs = Profile.sanitize({
 	Zoo = { version = 1, habitats = { Buffalo = { level = 2, stored = 3, lastTick = 100 } } },
 	Missions = { version = 1, dayKey = 5, daily = { "d_distance" }, progress = { d_distance = 10 }, claimed = {} },
 })
-check("Gems entier borné", withBlobs.Gems == 7)
+check("Gems : converti en pieces (D5, 1 gemme = 100 pieces), solde remis a 0", withBlobs.Gems == 0 and withBlobs.Coins == 5 + 7 * 100)
 check("Zoo conservé", withBlobs.Zoo ~= nil and withBlobs.Zoo.habitats.Buffalo.level == 2)
 check("Missions conservées", withBlobs.Missions ~= nil and withBlobs.Missions.progress.d_distance == 10)
 check("Gems négatifs/NaN => 0", Profile.sanitize({ Gems = -5 }).Gems == 0 and Profile.sanitize({ Gems = 0 / 0 }).Gems == 0)
-check("Gems +inf => plafond", Profile.sanitize({ Gems = math.huge }).Gems == Profile.MAX_GEMS)
+check("Gems +inf => plafond converti, jamais au-dela de MAX_COINS", Profile.sanitize({ Gems = math.huge }).Coins == Profile.MAX_GEMS * 100 and Profile.sanitize({ Coins = Profile.MAX_COINS, Gems = 5 }).Coins == Profile.MAX_COINS)
+check("conversion idempotente (deux assainissements = un seul credit)", Profile.sanitize(Profile.sanitize({ Coins = 1, Gems = 3 })).Coins == 301)
+check("nouveau profil : GemsConverted et 0 gemme", Profile.default().GemsConverted == true and Profile.default().Gems == 0)
 check("Zoo non table ignoré", Profile.sanitize({ Zoo = "x", Missions = 5 }).Zoo == nil)
 local hostile = Profile.sanitize({ Zoo = { a = 0 / 0, b = math.huge, c = function() end, d = { { { { { 1 } } } } } } })
 check("blob : NaN/inf/fonction retirés, profondeur bornée", hostile.Zoo.a == nil and hostile.Zoo.b == nil and hostile.Zoo.c == nil and hostile.Zoo.d[1][1] == nil)

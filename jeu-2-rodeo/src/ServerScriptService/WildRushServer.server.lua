@@ -973,13 +973,16 @@ local REVIVE_CLEAR_MARGIN = 12 -- marge libre autour du point de reapparition
 local REVIVE_OFFER_SECONDS = 25 -- duree de l'offre d'achat apres une defaite
 -- free : reprise GRATUITE du tutoriel (aucun credit consomme, recul plus grand, vitesse remise a zero pour reprendre calmement).
 local TUTORIAL_BACK = 45
-local function reviveRun(run, data, free, reason)
+-- byCoins : seconde chance achetee en pieces (debit deja fait par Revive.buyWithCoins) : aucun credit Robux consomme.
+local function reviveRun(run, data, free, reason, byCoins)
 	if run.FreezeStart then
 		run.FrozenTotal = (run.FrozenTotal or 0) + (os.clock() - run.FreezeStart) -- offre achetee : le gel est deduit de la duree
 		run.FreezeStart = nil
 	end
 	if not free then
-		Revive.consume(data, run.ReviveUsed or 0)
+		if not byCoins then
+			Revive.consume(data, run.ReviveUsed or 0)
+		end
 		run.ReviveUsed = (run.ReviveUsed or 0) + 1
 	end
 	cancelFlight(run)
@@ -1011,7 +1014,13 @@ local function reviveRun(run, data, free, reason)
 	UpdateRemote:FireClient(
 		run.Player,
 		"Revived",
-		{ Remaining = data and data.Revives or 0, Free = free == true, Reason = reason }
+		{
+			Remaining = data and data.Revives or 0,
+			Free = free == true,
+			Reason = reason,
+			ByCoins = byCoins == true,
+			Coins = data and data.Coins or 0,
+		}
 	)
 end
 
@@ -1069,8 +1078,9 @@ local function tutorialStep(run, dt)
 	end
 end
 
--- Offre de revive en Robux apres une defaite : la course est figee jusqu'a l'achat, au refus ou a la fin du delai.
--- Retourne false si le produit n'est pas disponible (boutique fermee ou produit non branche).
+-- Offre de revive apres une defaite : la course est figee jusqu'a l'achat, au refus ou a la fin du delai. Deux voies :
+-- le revive Robux (si le produit est en vente) et la seconde chance en pieces (une par course, comptee dans la limite de 3).
+-- Retourne false si aucune des deux n'est disponible (boutique fermee, limite atteinte, pieces insuffisantes et pas de Robux).
 local function offerRevive(run, reason)
 	local product
 	for _, p in ipairs(ShopCatalog.Products) do
@@ -1078,11 +1088,17 @@ local function offerRevive(run, reason)
 			product = p
 		end
 	end
-	if not (ShopCatalog.ForSale and product and product.Id) then
-		return false
-	end
 	if (run.ReviveUsed or 0) >= Revive.LIMIT_PER_RUN then
 		return false -- limite de revives atteinte pour cette course : plus d'offre
+	end
+	local robuxOk = ShopCatalog.onSale(product)
+	local data = DataService.data(run.Player)
+	local coinOk, coinCost = false, Revive.coinCost(run.Zone)
+	if data then
+		coinOk = Revive.canBuyWithCoins(data, run.ReviveUsed or 0, run.CoinReviveUsed or 0, run.Zone)
+	end
+	if not (robuxOk or coinOk) then
+		return false
 	end
 	cancelFlight(run)
 	setLassoPose(run, false)
@@ -1092,11 +1108,37 @@ local function offerRevive(run, reason)
 	run.PendingRevive = { Reason = reason, Deadline = os.clock() + REVIVE_OFFER_SECONDS }
 	UpdateRemote:FireClient(run.Player, "ReviveOffer", {
 		Seconds = REVIVE_OFFER_SECONDS,
-		ProductId = product.Id,
-		Price = product.PriceHint,
+		ProductId = robuxOk and product.Id or nil,
+		Price = robuxOk and product.PriceHint or nil,
+		CoinCost = coinCost, -- prix de la seconde chance en pieces (affiche avant confirmation)
+		CoinAvailable = coinOk, -- vrai si la seconde chance en pieces est achetable maintenant (solde, limites)
 		Left = Revive.LIMIT_PER_RUN - (run.ReviveUsed or 0), -- revives encore possibles dans cette course
 		Max = Revive.LIMIT_PER_RUN,
 	})
+	return true
+end
+
+-- Seconde chance en pieces, demandee par le client pendant l'offre. TOUT est decide ici : offre en cours, delai, limites,
+-- solde. Le debit et la reapparition se font dans le meme pas (aucune attente entre les deux) : pas de debit sans
+-- reapparition, pas de reapparition sans debit. L'offre est consommee d'abord : un second message identique est ignore.
+local function buyCoinRevive(run)
+	local pending = run.PendingRevive
+	if not (run.Active and pending) or os.clock() > pending.Deadline then
+		return false
+	end
+	local data = DataService.data(run.Player)
+	if not data then
+		return false
+	end
+	local ok, cost = Revive.buyWithCoins(data, run.ReviveUsed or 0, run.CoinReviveUsed or 0, run.Zone)
+	if not ok then
+		UpdateRemote:FireClient(run.Player, "Message", "Seconde chance impossible : " .. tostring(cost))
+		return false
+	end
+	run.PendingRevive = nil
+	run.CoinReviveUsed = (run.CoinReviveUsed or 0) + 1
+	reviveRun(run, data, false, pending.Reason, true)
+	task.spawn(DataService.save, run.Player)
 	return true
 end
 
@@ -1895,6 +1937,7 @@ local function startRun(player, mode)
 	run.Fall = nil
 	run.Held = false
 	run.ReviveUsed = 0
+	run.CoinReviveUsed = 0
 	run.PendingRevive = nil
 	run.FreezeStart, run.FrozenTotal = nil, 0
 	run.LastLand = -math.huge
@@ -1961,6 +2004,13 @@ StartMountRemote.OnServerEvent:Connect(function(player, variantId)
 end)
 
 RunRemote.OnServerEvent:Connect(function(player, mode)
+	if mode == "ReviveCoins" then
+		local run = runs[player]
+		if run then
+			buyCoinRevive(run)
+		end
+		return
+	end
 	if mode == "DeclineRevive" then
 		local run = runs[player]
 		if run and run.Active and run.PendingRevive then
@@ -2178,6 +2228,7 @@ local function onCharacter(player, character)
 	)
 	run.X, run.Z, run.Distance = 0, 0, 0
 	run.ReviveUsed = 0
+	run.CoinReviveUsed = 0
 	run.ZoneMark = 0
 	run.JumpT = nil
 	run.Active = false
@@ -2375,7 +2426,7 @@ do
 						and buyerRun.Active
 						and buyerRun.PendingRevive
 						and buyerData
-						and Revive.canUse(buyerData, 0)
+						and Revive.canUse(buyerData, buyerRun.ReviveUsed or 0)
 					then
 						buyerRun.PendingRevive = nil
 						reviveRun(buyerRun, buyerData) -- achat pendant l'offre : reapparition immediate

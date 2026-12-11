@@ -34,14 +34,11 @@ local m5 = SaveMerge.merge(Profile, { ZooNameCredits = 2, Coins = 7, _Base = { C
 check("credit de renommage : delta applique", m5 ~= nil and m5.ZooNameCredits == 2)
 check("pieces inchangees ici : delta nul", m5 ~= nil and m5.Coins == 999)
 
--- Gemmes : delta depense ici (-30), +100 gagnees ailleurs : 500 + 100 - 30 = 570 ; plafond Profile.MAX_GEMS.
-local g1 = SaveMerge.merge(Profile, { Gems = 20, _Base = { Coins = 0, Revives = 0, ZooNameCredits = 0, Gems = 50 } }, { Gems = 600 })
-check("gemmes : depense deduite du stocke", g1 ~= nil and g1.Gems == 570)
-local g2 = SaveMerge.merge(Profile, { Gems = 90, _Base = { Gems = 50 } }, { Gems = Profile.MAX_GEMS })
-check("gemmes : plafond MAX_GEMS", g2 ~= nil and g2.Gems == Profile.MAX_GEMS)
-local g3 = SaveMerge.merge(Profile, { Gems = 0, _Base = { Gems = 80 } }, { Gems = 10 })
-check("gemmes : plancher a zero", g3 ~= nil and g3.Gems == 0)
-check("baseOf contient Gems", SaveMerge.baseOf({ Gems = 7.9 }).Gems == 7)
+-- Lot 8 (D5) : gemmes supprimees. Un stocke ancien (Gems = 6) est converti a la lecture (1 gemme = 100 pieces) : la session
+-- chargee apres conversion (base 600 + 5) et le stocke relu (500 + 600) donnent 500 + 600 + 5 = 1105, sans recomptage.
+local g1 = SaveMerge.merge(Profile, { Coins = 605, _Base = { Coins = 600, Revives = 0, ZooNameCredits = 0 } }, { Coins = 500, Gems = 6 })
+check("ancien stocke en gemmes : converti en pieces, delta de session conserve", g1 ~= nil and g1.Coins == 1105 and g1.Gems == 0)
+check("baseOf ne suit plus les gemmes", SaveMerge.baseOf({ Gems = 7.9 }).Gems == nil)
 
 local base = SaveMerge.baseOf({ Coins = 12.7, Revives = -3, ZooNameCredits = 2 })
 check("baseOf : entiers bornes", base.Coins == 12 and base.Revives == 0 and base.ZooNameCredits == 2)

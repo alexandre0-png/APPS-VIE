@@ -69,19 +69,6 @@ for i = 1, 3 do
 end
 check("resurrections stockees = 1 apres 3 sauvegardes", stored.value.Revives == 1)
 
--- Gemmes : depense ici, gain ailleurs, sauvegardes repetees sans recomptage.
-stored.value.Gems = 200
-s.Data.Gems = 200
-s.Data._Base.Gems = 200
-s.Data.Gems -= 50
-for i = 1, 3 do
-	save()
-end
-check("gemmes stockees = 150 apres 3 sauvegardes", stored.value.Gems == 150)
-stored.value.Gems += 40 -- autre serveur
-save()
-check("gemmes : autre serveur +40 conserve", stored.value.Gems == 190 and s.Data.Gems == 190)
-
 -- Gain d'un autre serveur entre deux sauvegardes : conserve, et la session le reprend.
 stored.value.Coins += 1000
 s.Data.Coins += 10

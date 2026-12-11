@@ -19,7 +19,8 @@ Profile.MAX_DISTANCE = 1e7
 Profile.MAX_LIST = 128 -- >= nombre d'especes du Dex (104)
 Profile.MAX_VARIANTS = 128
 Profile.MAX_NAME_LENGTH = 32
-Profile.MAX_GEMS = 1e5
+Profile.MAX_GEMS = 1e5 -- champ historique : borne de lecture d'un ancien solde de gemmes avant conversion
+Profile.GEM_TO_COINS = 100 -- D5 : 1 gemme = 100 pieces (identique a Economy.GEM_TO_COINS)
 Profile.MAX_WRITE_ID = 64
 Profile.MAX_ISLANDS = 16 -- iles suivies dans IslandStats (iles de progression d'Islands, anciennes iles en archives)
 Profile.LEGACY_ISLANDS = { "Savanna", "Jungle" } -- iles dont la progression globale ancienne est conservee a la migration
@@ -208,7 +209,8 @@ function Profile.default()
 		Discovered = { Profile.STARTER_ANIMAL },
 		BestDistance = 0,
 		ZoneUnlocked = { Profile.STARTER_ZONE },
-		Gems = 0,
+		Gems = 0, -- champ historique, toujours 0 (D5)
+		GemsConverted = true,
 		Variants = { Profile.STARTER_ANIMAL .. "_Base" },
 		HubZones = { Profile.STARTER_ZONE },
 		Visits = 0,
@@ -501,11 +503,17 @@ function Profile.sanitize(data)
 	end
 	return {
 		Version = Profile.VERSION,
-		Coins = boundedInt(src.Coins, Profile.MAX_COINS, 0),
+		Coins = math.min(
+			boundedInt(src.Coins, Profile.MAX_COINS, 0) + boundedInt(src.Gems, Profile.MAX_GEMS, 0) * Profile.GEM_TO_COINS,
+			Profile.MAX_COINS
+		),
 		Discovered = discovered,
 		BestDistance = boundedInt(src.BestDistance, Profile.MAX_DISTANCE, 0),
 		ZoneUnlocked = cleanNames(src.ZoneUnlocked, Profile.STARTER_ZONE),
-		Gems = boundedInt(src.Gems, Profile.MAX_GEMS, 0),
+		-- D5 (lot 8) : les gemmes n'existent plus. Tout solde restant est converti en pieces (1 gemme = 100 pieces) a chaque
+		-- assainissement (idempotent : le solde est remis a 0), y compris une ecriture tardive d'un ancien serveur.
+		Gems = 0,
+		GemsConverted = true,
 		Variants = variants,
 		HubZones = Islands.convertList(cleanNames(src.HubZones, Profile.STARTER_ZONE, 16), 16),
 		Visits = boundedInt(src.Visits, 1000000, 0),

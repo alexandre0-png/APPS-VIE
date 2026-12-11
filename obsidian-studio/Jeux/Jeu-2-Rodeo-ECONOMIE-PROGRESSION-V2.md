@@ -256,7 +256,7 @@ Comparaison avec l'actuel (`Habitats.lua`) : BaseUpgrade 150 à 1 800, UpgradeFa
 | **Plafond services** | | **+30 % au total** | |
 | Coffre du zoo 1 / 2 | 6 000 / 20 000 | plafond hors ligne 4 h → 5 h → 6 h | Montagne / Neige |
 | Décorations (existantes, `ZooData.Decorations`) | 25 à 1 500 | +0,25 % de revenu par point d'attractivité, plafond +15 % (60 points) ; certaines sont purement esthétiques (allées, sols) | aucune |
-| Seconde chance (une par course) | 100 / 150 / 220 / 300 / 400 selon l'île | reprendre la course après une éjection | facultative |
+| Seconde chance en pièces (une par course, comptée dans les 3 revives) | **1 000 / 3 000 / 6 000 / 12 000 / 20 000** selon l'île (lot 8, recalibré ; proposition D4 : 1 000 / 3 000 / 8 000 / 20 000 / 50 000) | reprendre la course après une éjection, 25 m en arrière | facultative ; 6 à 11 courses du profil de l'île, 100 à 150 min de zoo (`economy_sim.py --section secondchance`) |
 
 ### 4.3 Ordres de grandeur
 
@@ -602,10 +602,10 @@ Principe : le jeu est entièrement jouable sans payer, tout contenu payant est c
 
 | Produit (code) | Aujourd'hui | Position | Raison |
 |---|---|---|---|
-| **Revive** 49 R$, 3 par course | vendu, avantage de course | **retiré de la vente**, remplacé par une **seconde chance en pièces** (1 par course, 100 à 400 selon l'île). Les crédits déjà achetés restent utilisables, dans la limite de 1 par course | cahier V2 §11 : « rien qui déséquilibre les courses » ; 3 revives payés contournent la difficulté. Une seconde chance en pièces garde le confort et devient un puits utile (D4) |
+| **Revive** 45 R$, 3 par course | vendu, avantage de course | **[D4 validée, lot 8] CONSERVÉ à 45 R$, 3 par course maximum**, plus une **seconde chance en pièces** (1 par course, 1 000 à 20 000 selon l'île, comptée dans les 3). _Texte d'origine, remplacé par D4 :_ « retiré de la vente, remplacé par une seconde chance en pièces (100 à 400) » | cahier V2 §11 : « rien qui déséquilibre les courses » ; 3 revives payés contournent la difficulté. Une seconde chance en pièces garde le confort et devient un puits utile (D4) |
 | Pièces 500 / 2 500 / 10 000 / 30 000 (29 / 99 / 299 / 699 R$) | vendues | **gardées** | contenu fixe ; le plafond d'habitat par île empêche d'acheter la progression ; 2 500 pièces = environ 50 min de Savane, 1,3 course d'Antique |
 | CoinsStarter / CoinsExplorer | doublons exacts de Coins2500 / 10000 | **transformés** en Pack Débutant (2 500 pièces + tenue d'explorateur + décoration exclusive) et Pack Explorateur (10 000 + skin de monture + décoration) | cahier de monétisation §4 |
-| **Pack Premier Rodéo** 349 R$ | 100 000 pièces + 7 jours de Mule (6,7 fois le meilleur taux) | **10 000 pièces + 7 jours de Mule + décoration exclusive**, une fois par joueur, éligibilité vérifiée avant l'invite d'achat | 100 000 pièces = tous les habitats Savane + Jungle au plafond d'un coup (D6) |
+| **Pack Premier Rodéo** 349 R$ | 100 000 pièces + 7 jours de Mule (6,7 fois le meilleur taux) | **[lot 8 fait : 10 000 pièces + 7 jours de Mule ; la décoration exclusive reste à ajouter avec le lot décor, elle n'est ni promise ni livrée]** **10 000 pièces + 7 jours de Mule + décoration exclusive**, une fois par joueur, éligibilité vérifiée avant l'invite d'achat | 100 000 pièces = tous les habitats Savane + Jungle au plafond d'un coup (D6) |
 | **Mission Mule** 799 R$ | missions sans délai, pièces ×2 | **recentrée** : +1 quotidienne par jour (4 au lieu de 3), 1 relance de quotidienne par jour, pièces des quotidiennes ×2. Plus de « renouvellement immédiat » | sans délai, les quotidiennes deviennent infinies et la ×2 n'a plus de borne (D6) |
 | Double zoo 249 R$ | encaissement ×2 | **gardé** (×2 sur le revenu du zoo) | autorisé par le cahier de monétisation §5 ; le zoo plafonne à 30 % du revenu et le plafond d'habitat tient |
 | VIP 399 R$ | +5 % de pièces de course + cosmétiques | gardé (+5 % affiché) | bonus annoncé, modéré |
@@ -613,6 +613,7 @@ Principe : le jeu est entièrement jouable sans payer, tout contenu payant est c
 | Skins de monture, de boss, Teinte mythique, Pack zoo premium, Renommage | contenu fixe | gardés | cosmétique et confort |
 | Pass saisonnier premium 499 R$ | inerte, hors vente | remis en vente une fois `SeasonPass` câblé, **sans pièces** dans la piste premium | cosmétique |
 | MountSlot, DailyBonus, CustomPack | hors vente (inertes) | restent hors vente ; CustomPack devient le futur Pack de personnalisation (tenue, lasso, traînée) | — |
+| **Les 4 passes sans effet (lot 8 : recommandation, rien n'est vendu)** | `Sale=false` | **MountSlot : retirer** (aucun système de monture multiple, et « +1 emplacement » toucherait la progression). **DailyBonus : retirer**, ou définir l'effet « +10 % sur la récompense du calendrier de connexion » (`Entitlements.DailyMult` existe, non câblé) lors du lot calendrier. **CustomPack : retirer** (le Pack de 3 skins couvre le besoin ; un futur pack cosmétique sera un produit développeur à contenu fixe). **SeasonPremium : garder hors vente** jusqu'à ce que la piste de saison cosmétique existe ; effet = piste premium 100 % cosmétique (aujourd'hui `SeasonPass.PREMIUM_COINS` donne des pièces : à supprimer). Un test garde les 4 hors vente. | un pass vendu doit livrer un effet connu |
 | Capacité hors ligne en Robux (cahier de monétisation §5) | — | **non proposée** : le coffre du zoo s'achète en pièces | le plafond hors ligne est un réglage d'équilibre |
 | Caisses | — | **jamais vendues** | règle absolue |
 
@@ -734,9 +735,9 @@ Ce document, le script `jeu-2-rodeo/tools/economy_sim.py` (source unique des chi
 | 11 | Caisses | nouveau module pur `Crates.lua` (tables, probabilités, tirage) ; `Segments`/`Spawner` (pose de la caisse Classique) ; `endRun` (paliers) ; `Profile.Boosts` ; client (ouverture + probabilités) | aucun |
 | 12 | Missions de course à 3 emplacements | `RunMissions` (pool, emplacements, seuils par île) ; `Progress.onRunEnd` ; `Profile.RunMissions` (devient les 3 emplacements) | l'ancien compteur est conservé pour les statistiques |
 | 13 | Quotidiennes et hebdomadaires ; succès | `Missions.CONFIG.Defs`, `pickDaily` (filtre d'île) ; `MissionBoard` (fusion avec `ChallengeDefs`, `renewClaimed` limité aux quotidiennes, hebdomadaires) | les permanentes déjà réclamées sont marquées « succès obtenu » |
-| 14 | Gemmes supprimées ; XP → points de saison | `Economy` (supprimer `addGems`, `Prices`, `spend`, `canAfford`) ; `Profile.Gems` ; `Missions` (récompenses `gems`) ; `SeasonPass` (lit les points de saison) ; client (libellé) | **conversion unique : 1 gemme = 100 pièces** (drapeau `GemsConverted`) ; XP conservée = points de saison de la saison 1 |
+| 14 | **[lot 8 fait]** Gemmes supprimées ; XP → points de saison | `Economy` (supprimer `addGems`, `Prices`, `spend`, `canAfford`) ; `Profile.Gems` ; `Missions` (récompenses `gems`) ; `SeasonPass` (lit les points de saison) ; client (libellé) | **conversion unique : 1 gemme = 100 pièces** (drapeau `GemsConverted`) ; XP conservée = points de saison de la saison 1 |
 | 15 | Calendrier enrichi | `ZooData.Calendar` (champ `Reward`), `ZooCalendar.claim` | cycle en cours conservé ; jours déjà réclamés non payés de nouveau |
-| 16 | Monétisation | `ShopCatalog` (Revive `Sale=false`, FirstRodeoPack 10 000, packs Débutant / Explorateur) ; `Revive.LIMIT_PER_RUN = 1` + coût en pièces ; `MissionBoard` (Mule) ; `Entitlements` | crédits de revive conservés (1 par course) ; Mule possédée conservée sous ses nouveaux effets ; achats passés jamais repris |
+| 16 | Monétisation **[lot 8 fait, voir `Jeu-2-Rodeo-IMPL-LOT8-MONETISATION.md` ; D4 : Revive Robux conservé]** | `ShopCatalog` (Revive `Sale=false`, FirstRodeoPack 10 000, packs Débutant / Explorateur) ; `Revive.LIMIT_PER_RUN = 1` + coût en pièces ; `MissionBoard` (Mule) ; `Entitlements` | crédits de revive conservés (1 par course) ; Mule possédée conservée sous ses nouveaux effets ; achats passés jamais repris |
 | 17 | Boss : rejeux 3 par jour, 200 × mult. | `LionBoss.MAX_REPLAYS_PER_DAY`, `CONFIG.Reward`, `BossDefs` (formule des pièces) | trophées conservés |
 | 18 | Nettoyage | supprimer le repli `Progress.zooOf` → `Zoo.lua` (B9), `Levels.lua` sauf `penSlots`, `Economy.Prices`, `ZoneUnlocked`/`ZonesReached` | aucun |
 
@@ -751,7 +752,7 @@ Ce document, le script `jeu-2-rodeo/tools/economy_sim.py` (source unique des chi
 | 5 | **Gains de course et variantes** | progression | 9, 10 | — | Sonnet |
 | 6 | **Caisses et boosts** | caisses | 11 | lot 5 (mult. d'île) | Sonnet |
 | 7 | **Missions** (course, quotidiennes, hebdomadaires, succès, calendrier) | missions | 12, 13, 15 | lot 6 (caisses en récompense ; sinon pièces seules en attendant) | Sonnet ; Haiku pour les tables de données |
-| 8 | **Monétisation et monnaie unique** | monétisation | 14, 16, 18 | lot 7 (Mule) | Haiku (ShopCatalog, Revive), Sonnet (gemmes, saison) |
+| 8 | **Monétisation et monnaie unique** [FAIT, branche `claude/jeu2-lot8`] | monétisation | 14, 16, 18 | lot 7 (Mule) | Haiku (ShopCatalog, Revive), Sonnet (gemmes, saison) |
 
 Les lots 1, 2 et 5 peuvent partir en parallèle. Après chaque lot : tests Lune (`tests/*.luau`), puis QA et revue de sécurité (économie, Remotes, DataStore), selon `CLAUDE.md`. À mesurer en Studio après le lot 5 : durée réelle d'une exploration, distance moyenne, pièces ramassées. On recopie ces mesures dans `PROFILES` du script, puis on relance pour recalibrer les multiplicateurs.
 

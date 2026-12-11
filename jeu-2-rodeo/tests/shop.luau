@@ -25,7 +25,7 @@ end)())
 check("Mule de mission et Pack Premier Rodeo : produits crees (Id), prix indicatifs 799 et 349", (function()
 	local mule, pack = ShopCatalog.byKey("MissionMule"), ShopCatalog.byKey("FirstRodeoPack")
 	return mule ~= nil and pack ~= nil and mule.Id == 3741273028 and pack.Id == 3741273029 and mule.PriceHint == 799 and pack.PriceHint == 349
-		and mule.Grant.MuleDays == 36500 and pack.Grant.MuleDays == 7 and pack.Grant.Coins == 100000
+		and mule.Grant.MuleDays == 36500 and pack.Grant.MuleDays == 7 and pack.Grant.Coins == 10000
 		and pack.OncePerPlayer == true and pack.NewPlayerDays == 7
 end)())
 check("validation : MuleDays hors bornes, NewPlayerDays sans achat unique, pieces hors bornes refuses", (function()

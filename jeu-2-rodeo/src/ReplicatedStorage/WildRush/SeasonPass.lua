@@ -1,4 +1,6 @@
--- SeasonPass : pass saisonnier (logique pure). Paliers debloques par l'XP gagnee pendant la saison.
+-- SeasonPass : pass saisonnier (logique pure). Paliers debloques par les POINTS DE SAISON gagnes pendant la saison.
+-- D5 (lot 8) : l'XP n'est plus une monnaie. Le champ `XP` du profil (nom conserve pour les sauvegardes) EST le total de points
+-- de saison : non depensable, aucun achat n'en consomme, il ne sert qu'a la piste de saison cosmetique.
 -- Gratuit et Premium (499 R$ : produit a brancher). Valeurs = DEFAUT (spec : paliers par XP, renouvellement ~30 jours).
 local SeasonPass = {}
 
@@ -7,6 +9,11 @@ SeasonPass.XP_PER_TIER = 200 -- DEFAUT
 SeasonPass.SEASON_SECONDS = 30 * 86400 -- DEFAUT : ~30 jours
 SeasonPass.FREE_COINS = 50 -- DEFAUT par palier
 SeasonPass.PREMIUM_COINS = 150 -- DEFAUT par palier
+
+-- Points de saison d'un profil (ex-XP). Lecture seule : rien ne les depense.
+function SeasonPass.points(data): number
+	return math.max(0, math.floor(tonumber(data and data.XP) or 0))
+end
 
 -- Palier atteint pour un total d'XP de saison (0 au depart, plafonne a TIERS).
 function SeasonPass.tierOf(seasonXP: number): number
