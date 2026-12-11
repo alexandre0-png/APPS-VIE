@@ -24,6 +24,12 @@ local Visitors = {}
 Visitors.MAX_RATE = 8 -- visiteurs par minute au maximum
 Visitors.MAX_OFFLINE_MINUTES = 240 -- rattrapage maximal a la reconnexion
 Visitors.STOP_MINUTES = 1.5 -- duree moyenne d'un arret
+-- Le prix d'un arret cesse de croitre au-dela de ce niveau (B3) : au-dela, il depasserait le budget des visiteurs et le
+-- revenu REEL baisserait. Les niveaux suivants augmentent l'attractivite (arrivees, duree de visite), pas le prix.
+Visitors.STOP_FEE_MAX_LEVEL = 5
+-- Plafond absolu du prix d'un arret : sous le plus petit budget de visiteur (30) divise par ~3, pour que chacun puisse
+-- payer plusieurs arrets ; sinon les especes rares ruinent les visiteurs et le revenu baisse quand le niveau monte (B3).
+Visitors.STOP_FEE_CAP = 10
 Visitors.STOP_FEE_SHARE = 0.5 -- part du revenu/min de l'habitat payee a chaque arret
 Visitors.STAFF_COST_PER_VISITOR = 0.3
 Visitors.DECOR_UPKEEP_PER_ITEM = 0.02 -- par minute
@@ -134,7 +140,13 @@ function Visitors.visit(state, visitor, ctx, rng)
 		end
 		local c = table.remove(candidates, idx)
 		local h = state.habitats[c.id]
-		local fee = math.floor(Habitats.incomeWithPerks(c.id, h.level) * Visitors.STOP_FEE_SHARE + 0.5)
+		local fee = math.min(
+			Visitors.STOP_FEE_CAP,
+			math.floor(
+				Habitats.incomeWithPerks(c.id, math.min(h.level, Visitors.STOP_FEE_MAX_LEVEL)) * Visitors.STOP_FEE_SHARE
+					+ 0.5
+			)
+		)
 		local cap = Habitats.capacity(h.level)
 		table.insert(rec.path, c.id)
 		if (ctx.load[c.id] or 0) >= cap then

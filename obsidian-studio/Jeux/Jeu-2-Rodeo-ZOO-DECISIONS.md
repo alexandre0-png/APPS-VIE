@@ -71,3 +71,9 @@ Partie 5 : calendrier de 30 jours renouvelable, objets conserves : FAIT. Ecart :
 - Double pieces du zoo (Game Pass 2108198771) : possession verifiee par le serveur a l'attache ; encaissement x2 (borne a 2), aucune verification cote client.
 - Les recus passent par `Purchases.process` : le zoo est ecrit AVANT de confirmer le recu ; idempotent par identifiant de recu.
 - Aucun produit n'est en vente. L'interface les signale « payant (Robux), pas encore en vente ».
+
+## Theme Zoo (branche claude/jeu2-zoo, 2026-12-11) : lot P1
+- B1 : `refreshHub` reconstruit le bateau tant que le plan change pendant la construction (au plus 4 passes) ; `HubEnter` reconstruit meme si le joueur est deja au hub quand le bateau est en retard.
+- B2 : apres chaque action `ZooAction` reussie : `Progress.push` (solde a jour), evenement `habitat_upgrade` (mission « Ameliorer un habitat ») sur `upgrade`, bateau marque a reconstruire apres amelioration ou changement du plan.
+- B3 : prix d'un arret plafonne (`Visitors.STOP_FEE_CAP = 10`, niveau de calcul plafonne a 5). Resultat mesure : le revenu net ne baisse plus quand le niveau monte (zoo de depart : 1 345, 3 320, 6 785, 11 671, 12 639, 15 486 ... 21 515 pieces/h aux niveaux 1 a 9). C'est un NERF des niveaux 5+ pour les especes rares ; a valider par l'utilisateur.
+- NON FAIT dans ce lot (decision ou travail restant) : B4 (zoo remplace les courses : diviser les arrivees, plafond par heure : decision d'equilibrage), E2/B12 (bouton ZOO unique, retour automatique, resume de fin), B5 (enclos du bateau depuis les habitats), doublon Zoo.lua / Habitats.

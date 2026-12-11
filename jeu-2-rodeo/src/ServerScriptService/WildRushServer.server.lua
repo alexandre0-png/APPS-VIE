@@ -96,10 +96,23 @@ ZooService.init(function(player, action, payload)
 end)
 
 -- Zoo evolutif : un seul point d'entree ; le client envoie { action, identifiants, cases }, jamais un montant ni un temps.
+local markHubDirty -- declaree ici (definie avec le bateau plus bas) : le handler du zoo en a besoin
 local ZooActionRemote = createRemote("ZooAction")
 ZooActionRemote.OnServerEvent:Connect(function(player, request)
-	if type(request) == "table" then
-		ZooService.handle(player, request)
+	if type(request) ~= "table" then
+		return
+	end
+	local result = ZooService.handle(player, request)
+	-- Effets de bord communs a toutes les actions du zoo (B2) : solde a jour cote client, mission « Ameliorer un habitat »,
+	-- bateau reconstruit (niveaux et enclos visibles). Rien ne vient du client : seul le resultat du serveur compte.
+	if result and result.ok and request.action ~= "view" then
+		if request.action == "upgrade" then
+			Progress.event(player, { type = "habitat_upgrade" })
+		end
+		if request.action == "upgrade" or request.action == "autoPlace" or request.action == "place" or request.action == "move" or request.action == "remove" or request.action == "rotate" then
+			markHubDirty(player)
+		end
+		Progress.push(player)
 	end
 end)
 
@@ -768,7 +781,11 @@ local function refreshHub(player, run)
 	while hub.Building do
 		task.wait() -- BoatFactory.build peut yielder : un seul bateau a la fois par joueur
 	end
-	if hub.Dirty then
+	-- Boucle tant que le plan a change pendant la construction (B1 : profil charge PENDANT le chargement du modele, sinon
+	-- le bateau restait sans enclos). Au plus 4 passes : la derniere reflete l'etat le plus recent.
+	local passes = 0
+	while hub.Dirty and passes < 4 do
+		passes += 1
 		hub.Building = true
 		hub.Dirty = false
 		local layout = Progress.hubLayout(player)
@@ -793,7 +810,7 @@ local function refreshHub(player, run)
 	return hub
 end
 
-local function markHubDirty(player)
+function markHubDirty(player)
 	if hubs[player] then
 		hubs[player].Dirty = true
 	end
@@ -843,7 +860,11 @@ HubEnterRemote.OnServerEvent:Connect(function(player)
 	end
 	local current = runs[player]
 	if current and current.InHub then
-		return -- deja au hub : ni visite supplementaire ni reconstruction
+		-- deja au hub : pas de visite supplementaire ; mais un bateau en retard (plan change depuis) est reconstruit (B1)
+		if hubs[player] and hubs[player].Dirty then
+			enterHub(player)
+		end
+		return
 	end
 	Progress.addVisit(player)
 	markHubDirty(player)

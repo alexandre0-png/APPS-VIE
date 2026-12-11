@@ -2421,8 +2421,10 @@ do
 	-- amelioration : prix serveur ; champs client ignores
 	local coins0 = coinsOf(zed)
 	advance(0.3)
+	local progressBefore = #events(zed, "Progress")
 	fire(Remotes.ZooAction, zed, { action = "upgrade", species = "Lion", cost = 1, coins = 1e9, level = 5 })
 	advance(0.3)
+	check("zoo : ZooAction envoie un Progress au client apres une amelioration (solde a jour, B2)", #events(zed, "Progress") > progressBefore)
 	local r = zresult(zed)
 	check(
 		"zoo : amelioration acceptee (prix serveur 900)",
