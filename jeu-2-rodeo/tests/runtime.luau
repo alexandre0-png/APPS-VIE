@@ -1408,7 +1408,7 @@ do
 	sources[zooUiInst] = ROOT .. "StarterPlayer/StarterPlayerScripts/ZooUI.lua"
 	contents[sources[zooUiInst]] = fs.readFile(sources[zooUiInst])
 	-- modules d'ecran du client (carte et bloc-notes des missions) et leurs modeles purs
-	for _, name in ipairs({ "MapModel", "MapUI", "MissionsModel", "MissionsUI", "SceneryClient", "BiomeLighting", "TutorialUI" }) do
+	for _, name in ipairs({ "MapModel", "MapUI", "MissionsModel", "MissionsUI", "SceneryClient", "BiomeLighting", "TutorialUI", "RideFX" }) do
 		local inst = Inst.new("ModuleScript")
 		inst.Name = name
 		inst.Parent = scriptsFolder
@@ -1596,6 +1596,306 @@ do
 			end
 		end
 		check("client : un animal sauvage existe sur la piste", wild ~= nil)
+		-- LASSO EXPLICITE : appui long strict, zone morte, annulation au swipe, jamais en selle sans cible
+		if wild then
+			local tameLog = function()
+				return rawget(Remotes.Tame, "_firedServer")
+			end
+			local function animalsAway()
+				for _, segment in ipairs(mine:GetChildren()) do
+					if segment.Name == "Segment" then
+						for _, m in ipairs(segment:GetChildren()) do
+							if m.ClassName == "Model" and rawget(m, "_attrs").AnimalName then
+								m:PivotTo(roblox.CFrame.new(9000, 0, 9000))
+							end
+						end
+					end
+				end
+			end
+			local function wildAhead()
+				local rp = alice.Character.HumanoidRootPart.Position
+				wild:PivotTo(roblox.CFrame.new(rp + roblox.Vector3.new(0, -5, -30)))
+			end
+			local warnLasso = #warnings
+			local uisL = services.UserInputService
+			local mouseDown = { UserInputType = roblox.Enum.UserInputType.MouseButton1, Position = { X = 100, Y = 100 } }
+			local mouseMove = { UserInputType = roblox.Enum.UserInputType.MouseMovement, Position = { X = 100, Y = 100 } }
+			local finger = { Position = { X = 300, Y = 600 } }
+			-- sans cible : pouce pose 1.2 s, clic maintenu 1 s, touche E = aucun lasso
+			animalsAway()
+			advance(0.3)
+			local n0 = #tameLog()
+			uisL.TouchStarted:Fire(finger, false)
+			advance(1.2)
+			uisL.TouchEnded:Fire(finger, false)
+			uisL.InputBegan:Fire(mouseDown, false)
+			advance(1)
+			uisL.InputEnded:Fire(mouseDown, false)
+			uisL.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.E }, false)
+			uisL.InputEnded:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.E }, false)
+			advance(0.1)
+			check("lasso : en selle sans cible, ni pouce pose ni clic maintenu ni touche E ne lancent rien", #tameLog() == n0)
+			-- avec cible : pouce pose 0.3 s (ancien seuil 0.28 s) = rien ; appui long 0.7 s = lasso ; lever = relache
+			wildAhead()
+			advance(0.2)
+			n0 = #tameLog()
+			uisL.TouchStarted:Fire(finger, false)
+			advance(0.3)
+			check("lasso : pouce pose 0.3 s avec cible = rien (appui long strict)", #tameLog() == n0)
+			advance(0.4)
+			check("lasso : appui long 0.7 s immobile avec cible = lasso", #tameLog() == n0 + 1 and tameLog()[n0 + 1][1] == true)
+			uisL.TouchEnded:Fire(finger, false)
+			advance(0.05)
+			check("lasso : lever le doigt relache", #tameLog() == n0 + 2 and tameLog()[n0 + 2][1] == false)
+			-- tremblement du pouce (8 px) tolere ; glissement de 40 px = swipe : annulation, jamais de lasso
+			wildAhead()
+			n0 = #tameLog()
+			uisL.TouchStarted:Fire(finger, false)
+			finger.Position = { X = 308, Y = 596 }
+			uisL.TouchMoved:Fire(finger, false)
+			advance(0.7)
+			check("lasso : tremblement de 8 px dans la zone morte : le lasso part", #tameLog() > n0 and tameLog()[n0 + 1][1] == true)
+			uisL.TouchEnded:Fire(finger, false)
+			advance(0.05)
+			finger.Position = { X = 300, Y = 600 }
+			wildAhead()
+			n0 = #tameLog()
+			uisL.TouchStarted:Fire(finger, false)
+			advance(0.2)
+			finger.Position = { X = 345, Y = 600 }
+			uisL.TouchMoved:Fire(finger, false)
+			advance(0.9)
+			check("lasso : un swipe annule l'appui long (jamais de lasso)", #tameLog() == n0)
+			uisL.TouchEnded:Fire(finger, false)
+			advance(0.05)
+			-- souris : clic court = rien ; clic maintenu 0.6 s immobile avec cible = lasso ; mouvement = annulation
+			wildAhead()
+			n0 = #tameLog()
+			uisL.InputBegan:Fire(mouseDown, false)
+			advance(0.15)
+			uisL.InputEnded:Fire(mouseDown, false)
+			advance(0.6)
+			check("lasso : clic court de souris = rien", #tameLog() == n0)
+			uisL.InputBegan:Fire(mouseDown, false)
+			advance(0.6)
+			check("lasso : clic maintenu 0.6 s avec cible = lasso", #tameLog() == n0 + 1 and tameLog()[n0 + 1][1] == true)
+			uisL.InputEnded:Fire(mouseDown, false)
+			advance(0.05)
+			check("lasso : relacher le clic relache", #tameLog() == n0 + 2 and tameLog()[n0 + 2][1] == false)
+			n0 = #tameLog()
+			uisL.InputBegan:Fire(mouseDown, false)
+			advance(0.2)
+			uisL.InputChanged:Fire({ UserInputType = roblox.Enum.UserInputType.MouseMovement, Position = { X = 140, Y = 100 } }, false)
+			advance(0.8)
+			uisL.InputEnded:Fire(mouseDown, false)
+			advance(0.05)
+			check("lasso : souris deplacee pendant l'appui = annulation", #tameLog() == n0)
+			-- touche E avec cible : immediat
+			wildAhead()
+			advance(0.3)
+			n0 = #tameLog()
+			uisL.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.E }, false)
+			uisL.InputEnded:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.E }, false)
+			advance(0.05)
+			check("lasso : touche E avec cible = lasso immediat", #tameLog() == n0 + 2 and tameLog()[n0 + 1][1] == true)
+			check("lasso : aucune erreur", #warnings == warnLasso)
+		end
+		-- CAVALIER : lissage, selle, balancement et pose assise (faux joints R15) ; sans joints : degradation gracieuse
+		do
+			local warnRide = #warnings
+			local character = alice.Character
+			local rideMount
+			for _, m in ipairs(mine:GetChildren()) do
+				if m.ClassName == "Model" and rawget(m, "_attrs").WRMount == true then
+					rideMount = m
+				end
+			end
+			check("monture : repere WRMount et hauteur de selle (SeatY) poses par le serveur", rideMount ~= nil and type(rawget(rideMount, "_attrs").SeatY) == "number")
+			check("monture : etat d'animation ecrit par le serveur (AnimState / AnimSpeed)", rideMount ~= nil and type(rawget(rideMount, "_attrs").AnimState) == "string" and type(rawget(rideMount, "_attrs").AnimSpeed) == "number")
+			local saddle = 0
+			for _, c in ipairs(rideMount and rawget(rideMount, "_children") or {}) do
+				if string.sub(c.Name, 1, 6) == "Saddle" then
+					saddle += 1
+				end
+			end
+			check("monture : selle visible (couverture, assise, pommeau, troussequin)", saddle == 4)
+			local RideAnimMod = fakeRequire(WildRushFolder:FindFirstChild("RideAnim"))
+			local motors = {}
+			for key, info in pairs(RideAnimMod.R15Joints) do
+				local part = character:FindFirstChild(info[2])
+				if not part then
+					part = Inst.new("Part")
+					part.Name = info[2]
+					part.Parent = character
+				end
+				local motor = Inst.new("Motor6D")
+				motor.Name = info[1]
+				motor.Parent = part
+				motors[key] = motor
+			end
+			-- le serveur de ce banc a deja fini la course : on simule SA replication (nouvelle pose toutes les 3 images = 20 Hz)
+			local root = character.HumanoidRootPart
+			root.Anchored = true
+			local AnimalCfg = fakeRequire(WildRushFolder:FindFirstChild("AnimalConfig"))
+			local seatServer = AnimalCfg.Animals[rawget(rideMount, "_attrs").AnimalName].RideHeight + GameConfigModule.SeatHeight
+			local visualSeat = rawget(rideMount, "_attrs").SeatY
+			local x0, z0 = 40, -500
+			root.CFrame = roblox.CFrame.new(x0, seatServer, z0)
+			rideMount:PivotTo(roblox.CFrame.new(x0, 0, z0))
+			renderSteps.WildRushRide(1 / 60)
+			local t0, lastNow = now, now
+			local lastZ, rawLast, maxStep, rawMax, maxY, minY = nil, nil, 0, 0, -1e9, 1e9
+			local nextReplication = now
+			local replicatedZ = z0
+			for frame = 1, 120 do
+				now += 1 / 60 -- horloge virtuelle seule : le serveur du banc ne reecrit pas la pose
+				if now >= nextReplication then
+					nextReplication += 1 / 20
+					local z = z0 - 30 * (now - t0)
+					root.CFrame = roblox.CFrame.new(x0, seatServer, z)
+					rideMount:PivotTo(roblox.CFrame.new(x0, 0, z))
+					replicatedZ = z
+				end
+				local rawZ = replicatedZ -- ce que le moteur montrerait sans lissage
+				renderSteps.WildRushRide(now - lastNow)
+				local p = root.Position
+				if lastZ and frame > 20 then
+					local expected = 30 * (now - lastNow)
+					maxStep = math.max(maxStep, math.abs(math.abs(p.Z - lastZ) - expected))
+					rawMax = math.max(rawMax, math.abs(math.abs(rawZ - rawLast) - expected))
+					maxY, minY = math.max(maxY, p.Y), math.min(minY, p.Y)
+				end
+				lastZ, rawLast, lastNow = p.Z, rawZ, now
+			end
+			check("cavalier : la pose repliquee a 20 Hz saute (brut > 0.9 stud d'ecart par image)", rawMax > 0.9)
+			check("cavalier : apres lissage, pas par image regulier (ecart < 0.3 stud)", maxStep < 0.3)
+			local mp = rideMount:GetPivot().Position
+			check("cavalier : reste sur sa monture (ecart lateral < 1.5 stud, en avant ou en arriere < 4)", math.abs(root.Position.X - mp.X) < 1.5 and math.abs(root.Position.Z - mp.Z) < 4)
+			check("cavalier : assis dans la selle (hauteur = dos de la monture - enfoncement, +/- 1.5)", math.abs((minY + maxY) / 2 - (visualSeat - 1)) < 1.5)
+			local hip = motors.RightHip.Transform
+			check("cavalier : pose assise appliquee aux Motor6D (cuisses en avant)", hip ~= nil and hip ~= roblox.CFrame.new())
+			-- sans joints R15 (R6) : aucune erreur, la pose n'est tout simplement pas appliquee
+			for _, motor in pairs(motors) do
+				motor.Parent = nil
+			end
+			for _ = 1, 30 do
+				advance(1 / 60)
+				renderSteps.WildRushRide(1 / 60)
+			end
+			check("cavalier : sans joints R15, aucune erreur (degradation gracieuse)", #warnings == warnRide)
+			check("cavalier : aucune erreur de rendu", #warnings == warnRide)
+		end
+		-- ECRAN DE FIN : donnees reelles de RunEnded.Breakdown, compte a rebours, saison et objectifs avances, boutons
+		do
+			local warnEnd = #warnings
+			local lastView
+			for _, e in ipairs(rawget(UpdateRemote, "_fired")) do
+				if e[1] == alice and e[2] == "Progress" then
+					lastView = e[3]
+				end
+			end
+			local function copyLevel(level, mutate)
+				local out = {}
+				for k, v in pairs(level) do
+					out[k] = v
+				end
+				out.Objectives = {}
+				for i, o in ipairs(level.Objectives or {}) do
+					local c = {}
+					for k, v in pairs(o) do
+						c[k] = v
+					end
+					out.Objectives[i] = c
+				end
+				if mutate then
+					mutate(out)
+				end
+				return out
+			end
+			local baseLevel = copyLevel(lastView.Level)
+			if #baseLevel.Objectives == 0 then
+				table.insert(baseLevel.Objectives, { Kind = "RunDistance", Have = 100, Target = 1500, Stars = 0, Done = false })
+			end
+			local kind = baseLevel.Objectives[1].Kind
+			local startHave = baseLevel.Objectives[1].Have or 0
+			local function progressView(points, have)
+				local view = {}
+				for k, v in pairs(lastView) do
+					view[k] = v
+				end
+				view.SeasonPoints = points
+				view.Level = copyLevel(baseLevel, function(l)
+					l.Objectives[1].Have = have
+				end)
+				return view
+			end
+			UpdateRemote.OnClientEvent:Fire("Progress", progressView(100, startHave))
+			UpdateRemote.OnClientEvent:Fire("RunStarted", { DisplayName = "Buffle", Coins = 0, Best = 700, Zone = "Savane" })
+			advance(0.1)
+			local runSent, hubSent = #rawget(Remotes.Run, "_firedServer"), #rawget(Remotes.HubEnter, "_firedServer")
+			UpdateRemote.OnClientEvent:Fire("RunEnded", {
+				Distance = 812,
+				Best = 812,
+				Coins = 1500,
+				CoinsRun = 120,
+				PerkCoins = 10,
+				Bonus = 40,
+				Captures = 2,
+				Reason = "Obstacle",
+				Breakdown = { Zone = "Savane", Mult = 1, Distance = 812, Crates = 6, CrateCoins = 120, MissionCoins = 40, PerkCoins = 10, Total = 170 },
+			})
+			advance(0.05)
+			local es = gui:FindFirstChild("EndScreen")
+			local function rowsText()
+				local out = {}
+				for _, row in ipairs(es.Stats:GetChildren()) do
+					if row.ClassName == "Frame" then
+						out[row.Label.Text] = row.Value.Text
+					end
+				end
+				return out
+			end
+			check("fin : ecran visible, titre selon la raison", es ~= nil and es.Visible == true and es.Title.Text == "CHOC CONTRE UN OBSTACLE !")
+			check("fin : record annonce (812 > 700)", es.Distance.Text:find("NOUVEAU RECORD") ~= nil and es.Distance.Text:find("812") ~= nil)
+			check("fin : total de pieces du Breakdown", es.Coins.Text:find("%+170") ~= nil and es.Coins.Text:find("1500") ~= nil)
+			advance(0.4)
+			local mid = es.Stats:GetChildren()
+			local midDistance = nil
+			for _, row in ipairs(mid) do
+				if row.ClassName == "Frame" and row.Label.Text == "DISTANCE" then
+					midDistance = tonumber(string.match(row.Value.Text, "%d+"))
+				end
+			end
+			check("fin : compte a rebours en cours (distance entre 0 et 812)", midDistance ~= nil and midDistance > 0 and midDistance < 812)
+			advance(1.5)
+			local rows = rowsText()
+			check("fin : valeurs finales (distance, caisses, total, captures)", rows["DISTANCE"] == "812 m" and rows["CAISSES"] == "6  ·  +120" and rows["TOTAL PIÈCES"] == "+170" and rows["CAPTURES"] == "2")
+			check("fin : missions et habitats", rows["MISSIONS"] == "+40" and rows["HABITATS"] == "+10")
+			UpdateRemote.OnClientEvent:Fire("Progress", progressView(180, startHave + 412))
+			advance(0.1)
+			rows = rowsText()
+			check("fin : points de saison gagnes apres la vue Progress (+80)", rows["POINTS DE SAISON"] == "+80")
+			local board = es.QuestBoard
+			local marked = false
+			for _, d in ipairs(board:GetDescendants()) do
+				if d.ClassName == "TextLabel" and d.Text:find("▲ %+412") then
+					marked = true
+				end
+			end
+			check("fin : objectif avance marque (+412) dans le tableau de niveau", board.Visible == true and marked)
+			check("fin : trois boutons REJOUER / HUB / MONTURE + ZOO", es.EndRetry.Text == "REJOUER" and es.EndHub.Text == "HUB" and es.EndMount.Text == "MONTURE" and es.EndZoo ~= nil)
+			es.EndRetry.Activated:Fire()
+			es.EndHub.Activated:Fire()
+			advance(0.05)
+			check("fin : REJOUER demande une course, HUB retourne au bateau", #rawget(Remotes.Run, "_firedServer") == runSent + 1 and #rawget(Remotes.HubEnter, "_firedServer") == hubSent + 1 and es.Visible == false)
+			UpdateRemote.OnClientEvent:Fire("RunEnded", { Distance = 5, Best = 800, Coins = 10, CoinsRun = 0, Reason = "AnimalAngry" })
+			advance(0.1)
+			es.EndMount.Activated:Fire()
+			check("fin : sans Breakdown ni Progress, aucune erreur ; MONTURE masque l'ecran", es.Visible == false and #warnings == warnEnd)
+			UpdateRemote.OnClientEvent:Fire("RunStarted", { DisplayName = "Buffle", Coins = 0, Best = 800, Zone = "Savane" })
+			advance(0.1)
+			check("fin : nouvelle course = ecran de fin masque", es.Visible == false)
+		end
 		local variantIds, labeled, total = {}, 0, 0
 		for _, m in ipairs(mine:GetDescendants()) do
 			if

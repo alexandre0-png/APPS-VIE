@@ -115,8 +115,8 @@ Guide.STEPS = {
 		Place = "Run",
 		Title = "Lasso",
 		Text = pcText(
-			"Un animal sauvage ! Maintiens E (ou le clic gauche) : tu bondis. Garde appuyé quand il est dans le cercle jaune.",
-			"Un animal sauvage ! Pose le doigt sans bouger : tu bondis. Garde-le posé quand l'animal est dans le cercle jaune.",
+			"Un animal sauvage ! Appuie sur E (ou maintiens le clic gauche 0,4 s sans bouger la souris) : tu bondis. Garde appuyé quand il est dans le cercle jaune.",
+			"Un animal sauvage ! Appuie longuement (0,5 s) sans bouger le doigt : tu bondis. Garde-le posé quand l'animal est dans le cercle jaune.",
 			"Un animal sauvage ! Maintiens X : tu bondis. Garde appuyé quand il est dans le cercle jaune."
 		),
 		Done = "Lasso lancé !",

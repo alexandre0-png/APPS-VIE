@@ -27,6 +27,7 @@ local Entitlements = require(WildRush:WaitForChild("Entitlements"))
 local Skins = require(WildRush:WaitForChild("Skins"))
 
 local Services = script.Parent:WaitForChild("Services")
+local AnimalRig = require(Services:WaitForChild("AnimalRig"))
 local AssetLoader = require(Services:WaitForChild("AssetLoader"))
 local Assets = require(WildRush:WaitForChild("Assets"))
 for _, id in pairs(Assets.Animals) do
@@ -426,12 +427,60 @@ local function equippedSkin(run, name)
 	return skin and skin.Color and skin or nil
 end
 
+-- Monture en modele approuve : echelle de jeu (Assets.AnimalHeight), rig articule, teinte de variante. nil = repli procedural.
+local function buildApprovedMount(name, variant)
+	local id = Assets.Animals[name]
+	local approved = id and AssetLoader.clone(id)
+	if not approved then
+		return nil
+	end
+	local height = Assets.AnimalHeight[name] or Animals[name].RideHeight
+	local ok = pcall(function()
+		local ext = approved:GetExtentsSize()
+		if ext.Y > 0 then
+			approved:ScaleTo(height / ext.Y)
+		end
+	end)
+	if not ok then
+		approved:Destroy()
+		return nil
+	end
+	approved.Name = name
+	pcall(AnimalRig.build, approved, name) -- echec = modele rigide, comme avant
+	approved:SetAttribute("AnimalName", name)
+	approved:SetAttribute("SeatY", height + GameConfig.SeatHeight) -- selle sur le vrai dos du modele
+	if variant then
+		approved:SetAttribute("VariantId", variant.Id)
+		-- le FBX garde ses couleurs : la variante se lit par une teinte legere
+		pcall(function()
+			local tint = Instance.new("Highlight")
+			tint.Name = "VariantTint"
+			tint.FillColor = Color3.fromRGB(variant.Colors.Main[1], variant.Colors.Main[2], variant.Colors.Main[3])
+			tint.OutlineTransparency = 1
+			tint.FillTransparency = 0.82
+			tint.Parent = approved
+		end)
+	end
+	return approved
+end
+
 local function getMount(run, name, variant)
 	local skin = equippedSkin(run, name)
 	local key = (variant and variant.Id or name) .. (skin and ("|" .. skin.Id) or "")
 	local model = run.Mounts[key]
 	if not model then
-		model = ModelFactory.buildAnimal(name, Animals[name], variant)
+		-- FBX approuve + rig Motor6D (comme les sauvages, voir Track.addAnimal) ; sinon forme procedurale (repli sans rig)
+		model = buildApprovedMount(name, variant)
+		if not model then
+			model = ModelFactory.buildAnimal(name, Animals[name], variant)
+			if model then
+				model:SetAttribute("SeatY", Animals[name].RideHeight + GameConfig.SeatHeight)
+			end
+		end
+		if model then
+			ModelFactory.addSaddle(model, model:GetAttribute("SeatY") - GameConfig.SeatHeight)
+			model:SetAttribute("WRMount", true) -- repere pour le client (RideFX : lissage, balancement, pose du cavalier)
+		end
 		if model and skin then
 			local tint = Instance.new("Highlight")
 			tint.Name = "SkinTint"
@@ -514,6 +563,18 @@ local function applyVisuals(run)
 	end
 	local base = run.Track:WorldPosition(x, y + bob + lift, z)
 	run.Mount:PivotTo(CFrame.new(base) * CFrame.Angles(pitch, 0, roll))
+	-- etat d'animation (rig Motor6D : AnimalAnimator ; sinon seul le balancement procedural du client s'en sert)
+	local state = "run"
+	if y > 0 then
+		state = "jump"
+	elseif run.Switch then
+		state = "buck" -- changement de monture : la nouvelle monture se cabre
+	elseif ratio > 0.7 then
+		state = "angry"
+	elseif run.Speed < 1 then
+		state = "idle"
+	end
+	AnimalRig.setState(run.Mount, state, run.Speed / GameConfig.MaxSpeed)
 
 	if root and run.Active then
 		root.CFrame =

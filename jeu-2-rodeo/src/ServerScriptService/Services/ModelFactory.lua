@@ -217,6 +217,38 @@ function ModelFactory.buildAnimal(name, data, variant, labelColor)
 	return model
 end
 
+-- Selle visible sur le dos de la monture du joueur (couverture, assise, pommeau, etriers). `top` = hauteur du dos.
+-- Pieces ancrees sans collision : PivotTo du modele les emporte avec le reste (modele rigide ou articule).
+function ModelFactory.addSaddle(model, top)
+	if not model or type(top) ~= "number" then
+		return
+	end
+	local pivot = model:GetPivot()
+	local function piece(name, size, y, z, color, material)
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Size = size
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Color = color
+		part.Material = material or Enum.Material.Fabric
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		part.CFrame = pivot * CFrame.new(0, y, z)
+		part.Parent = model
+		return part
+	end
+	local red = Color3.fromRGB(176, 52, 46)
+	local leather = Color3.fromRGB(110, 70, 40)
+	piece("SaddleBlanket", Vector3.new(3.4, 0.3, 3.6), top - 0.05, 0, red)
+	piece("SaddleSeat", Vector3.new(2, 0.45, 2.2), top + 0.2, 0.2, leather, Enum.Material.Leather)
+	piece("SaddlePommel", Vector3.new(0.8, 0.7, 0.5), top + 0.5, -1.1, leather, Enum.Material.Leather)
+	piece("SaddleCantle", Vector3.new(1.8, 0.6, 0.4), top + 0.45, 1.3, leather, Enum.Material.Leather)
+end
+
 function ModelFactory.hasSpecies(name)
 	return Species[name] ~= nil
 end

@@ -21,6 +21,8 @@ local ShopRotation = require(WildRush:WaitForChild("ShopRotation"))
 local Skins = require(WildRush:WaitForChild("Skins"))
 local Theme = require(WildRush:WaitForChild("Theme"))
 local EquipSkinRemote = Remotes:WaitForChild("EquipSkin")
+local TouchGesture = require(WildRush:WaitForChild("TouchGesture"))
+local RunSummary = require(WildRush:WaitForChild("RunSummary"))
 local QuestModel = require(script.Parent:WaitForChild("QuestModel"))
 
 -- Environnement (decor et eclairage par biome) : modules facultatifs, jamais bloquants pour le jeu.
@@ -87,6 +89,37 @@ task.spawn(function()
 		warn("AnimalAnimator : " .. tostring(err))
 	end
 end)
+-- cavalier et monture : lissage de la pose repliquee (~20 Hz), selle, balancement, pose assise (RideFX, cosmetique et local).
+-- Module facultatif : s'il echoue au chargement, le jeu reste jouable avec la pose brute du serveur.
+local rideFX = nil
+local rideActive = false -- course en cours (pose cavalier appliquee)
+do
+	local okRide, RideFXModule = pcall(function()
+		return require(script.Parent:WaitForChild("RideFX", 10))
+	end)
+	if okRide and RideFXModule then
+		rideFX = RideFXModule.new(Players.LocalPlayer, {
+			IsActive = function()
+				return rideActive
+			end,
+			IsFlying = function()
+				return fx.Active == true
+			end,
+		})
+		RunService:BindToRenderStep("WildRushRide", Enum.RenderPriority.Camera.Value - 2, function(dt)
+			local okStep, err = pcall(rideFX.Step, rideFX, dt)
+			if not okStep then
+				rideFX = nil -- une erreur de rendu desactive l'effet, jamais le jeu
+				pcall(function()
+					RunService:UnbindFromRenderStep("WildRushRide")
+				end)
+				warn("RideFX : " .. tostring(err))
+			end
+		end)
+	else
+		warn("RideFX indisponible : " .. tostring(RideFXModule))
+	end
+end
 local fovTarget = 70
 local shakeUntil = 0
 local discovery = nil -- { Pos, Until } : ralenti de decouverte en cours (cosmetique ; la course continue cote serveur)
@@ -448,11 +481,13 @@ flash.BackgroundTransparency = 1
 flash.BorderSizePixel = 0
 flash.Parent = flashGui
 
--- Ecran de fin de course : distance, record, gains (+N), quetes, boutons ZOO et RETRY.
+-- Ecran de fin de course : distance, record, caisses, captures, points de saison, objectifs avances, boutons REJOUER / HUB /
+-- MONTURE / ZOO. Tout vient du message serveur « RunEnded » (Breakdown reel) et de la vue « Progress » ; les nombres comptent
+-- jusqu'a leur valeur finale (RunSummary.COUNT_TIME).
 local endScreen = Instance.new("Frame")
 endScreen.Name = "EndScreen"
-endScreen.Position = UDim2.new(0.2, 0, 0.06, 0)
-endScreen.Size = UDim2.new(0.6, 0, 0.7, 0)
+endScreen.Position = UDim2.new(0.15, 0, 0.04, 0)
+endScreen.Size = UDim2.new(0.7, 0, 0.9, 0)
 endScreen.BackgroundColor3 = rgb(Theme.Palette.Outline)
 endScreen.BackgroundTransparency = 0.05
 endScreen.Visible = false
@@ -472,16 +507,27 @@ local function endLabel(name, position, size, color, font)
 	label.Parent = endScreen
 	return label
 end
-local endTitle = endLabel("Title", UDim2.new(0.03, 0, 0.02, 0), UDim2.new(0.94, 0, 0.1, 0))
-local endDistance = endLabel("Distance", UDim2.new(0.03, 0, 0.13, 0), UDim2.new(0.94, 0, 0.09, 0), nil)
+local endTitle = endLabel("Title", UDim2.new(0.03, 0, 0.01, 0), UDim2.new(0.94, 0, 0.08, 0))
+local endDistance = endLabel("Distance", UDim2.new(0.03, 0, 0.09, 0), UDim2.new(0.94, 0, 0.07, 0), nil)
 local endCoins =
-	endLabel("Coins", UDim2.new(0.03, 0, 0.23, 0), UDim2.new(0.94, 0, 0.1, 0), Color3.fromRGB(255, 215, 90))
+	endLabel("Coins", UDim2.new(0.03, 0, 0.16, 0), UDim2.new(0.94, 0, 0.07, 0), Color3.fromRGB(255, 215, 90))
+local endStats = Instance.new("Frame")
+endStats.Name = "Stats"
+endStats.Position = UDim2.new(0.05, 0, 0.24, 0)
+endStats.Size = UDim2.new(0.9, 0, 0.3, 0)
+endStats.BackgroundTransparency = 1
+endStats.Parent = endScreen
+do
+	local rowsLayout = Instance.new("UIListLayout")
+	rowsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	rowsLayout.Parent = endStats
+end
 
 local function endButton(name, x, color)
 	local button = Instance.new("TextButton")
 	button.Name = name
-	button.Position = UDim2.new(x, 0, 0.8, 0)
-	button.Size = UDim2.new(0.4, 0, 0.12, 0)
+	button.Position = UDim2.new(x, 0, 0.89, 0)
+	button.Size = UDim2.new(0.225, 0, 0.09, 0)
 	button.BackgroundColor3 = color
 	button.TextColor3 = Color3.new(1, 1, 1)
 	button.TextScaled = true
@@ -490,9 +536,13 @@ local function endButton(name, x, color)
 	round(button, 12)
 	return button
 end
-local endZoo = endButton("EndZoo", 0.05, rgb(Theme.Button.Green))
-local endRetry = endButton("EndRetry", 0.55, rgb(Theme.Button.Blue))
-endRetry.Text = "RETRY"
+local endRetry = endButton("EndRetry", 0.02, rgb(Theme.Button.Blue))
+endRetry.Text = "REJOUER"
+local endHub = endButton("EndHub", 0.265, rgb(Theme.Button.Green))
+endHub.Text = "HUB"
+local endMount = endButton("EndMount", 0.51, rgb(Theme.Button.Blue))
+endMount.Text = "MONTURE"
+local endZoo = endButton("EndZoo", 0.755, rgb(Theme.Button.Green))
 endRetry.Activated:Connect(function()
 	RunRemote:FireServer()
 end)
@@ -500,8 +550,8 @@ end)
 local questShown = false
 local questBoard = Instance.new("Frame")
 questBoard.Name = "QuestBoard"
-questBoard.Position = UDim2.new(0.05, 0, 0.36, 0)
-questBoard.Size = UDim2.new(0.9, 0, 0.36, 0)
+questBoard.Position = UDim2.new(0.05, 0, 0.55, 0)
+questBoard.Size = UDim2.new(0.9, 0, 0.32, 0)
 questBoard.BackgroundColor3 = rgb(Theme.Palette.Outline)
 questBoard.BackgroundTransparency = 0
 questBoard.Visible = false
@@ -568,6 +618,8 @@ layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = list
 
 local lastProgress = nil
+-- ecran de fin : Before = vue Progress au depart, Ended = message RunEnded, Summary = RunSummary.build, Anim = debut du compte
+local endState = { Before = nil, PrevBest = nil, Ended = nil, Summary = nil, Anim = nil }
 
 -- CHOIX DE LA MONTURE avant le canon : petit selecteur au-dessus de JOUER (variantes possedees). Le serveur revalide.
 local StartMountRemote = Remotes:WaitForChild("StartMount")
@@ -755,7 +807,14 @@ local function renderQuests()
 	styleText(title)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.Text = QuestModel.title(level, GameConfig.ZoneNames)
+	if endState.Summary and endState.Summary.LevelUp then
+		title.Text = "NIVEAU SUIVANT DÉBLOQUÉ !  " .. title.Text
+	end
 	title.Parent = questBoard
+	local gains = {}
+	for _, g in ipairs(endState.Summary and endState.Summary.Objectives or {}) do
+		gains[g.Kind] = g.Gain
+	end
 	-- liste defilante : quel que soit le nombre d'objectifs (jusqu'a 9 en Jungle), chaque ligne garde une hauteur lisible
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = "QuestList"
@@ -777,10 +836,16 @@ local function renderQuests()
 		line.Size = UDim2.new(1, -12, 0, 34)
 		line.BackgroundTransparency = 1
 		line.TextColor3 = o.Done and Color3.fromRGB(120, 220, 130) or Color3.fromRGB(230, 230, 230)
+		if gains[o.Kind] and gains[o.Kind] > 0 then
+			line.TextColor3 = Color3.fromRGB(255, 215, 90) -- objectif qui a avance pendant cette course
+		end
 		line.TextScaled = true
 		styleText(line)
 		line.TextXAlignment = Enum.TextXAlignment.Left
 		line.Text = string.format("%s   %s   %s", KIND_NAME[o.Kind] or o.Kind, starText(o.Stars or 0), progText(o))
+		if gains[o.Kind] and gains[o.Kind] > 0 then
+			line.Text ..= string.format("   ▲ +%d", gains[o.Kind])
+		end
 		local limit = Instance.new("UITextSizeConstraint")
 		limit.MinTextSize = 14
 		limit.MaxTextSize = 24
@@ -788,6 +853,96 @@ local function renderQuests()
 		line.Parent = scroll
 	end
 end
+
+-- Lignes de l'ecran de fin (RunSummary.rows) : etiquettes creees une fois, textes mis a jour pendant le compte.
+local END_COLORS = {
+	White = Color3.fromRGB(255, 255, 255),
+	Gold = Color3.fromRGB(255, 215, 90),
+	Green = Color3.fromRGB(120, 220, 130),
+}
+local endRowLabels = {}
+local function renderEndRows(t)
+	local summary = endState.Summary
+	if not summary then
+		return
+	end
+	local rows = RunSummary.rows(summary, t)
+	if #endRowLabels ~= #rows then
+		for _, child in ipairs(endStats:GetChildren()) do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		endRowLabels = {}
+		for i = 1, #rows do
+			local row = Instance.new("Frame")
+			row.Name = "Row" .. i
+			row.LayoutOrder = i
+			row.Size = UDim2.new(1, 0, 0.12, 0)
+			row.BackgroundTransparency = 1
+			row.Parent = endStats
+			local name = Instance.new("TextLabel")
+			name.Name = "Label"
+			name.Size = UDim2.new(0.6, 0, 1, 0)
+			name.BackgroundTransparency = 1
+			name.TextScaled = true
+			name.TextXAlignment = Enum.TextXAlignment.Left
+			styleText(name)
+			name.Parent = row
+			local value = Instance.new("TextLabel")
+			value.Name = "Value"
+			value.Position = UDim2.new(0.6, 0, 0, 0)
+			value.Size = UDim2.new(0.4, 0, 1, 0)
+			value.BackgroundTransparency = 1
+			value.TextScaled = true
+			value.TextXAlignment = Enum.TextXAlignment.Right
+			styleText(value)
+			value.Parent = row
+			endRowLabels[i] = { Label = name, Value = value }
+		end
+	end
+	for i, row in ipairs(rows) do
+		local color = END_COLORS[row.Color] or END_COLORS.White
+		local labels = endRowLabels[i]
+		labels.Label.Text, labels.Label.TextColor3 = row.Label, color
+		labels.Value.Text, labels.Value.TextColor3 = row.Value, color
+	end
+end
+
+-- Construit le resume depuis RunEnded + les vues Progress (avant / apres) et l'affiche ; rappele quand « Progress » arrive.
+local function refreshEndSummary()
+	local ended = endState.Ended
+	if not ended then
+		return
+	end
+	endState.Summary = RunSummary.build(ended, endState.Before, lastProgress, endState.PrevBest)
+	local summary = endState.Summary
+	endTitle.Text = summary.Title
+	endDistance.Text = string.format(
+		"DISTANCE : %d m   %s : %d m",
+		summary.Distance,
+		summary.NewRecord and "NOUVEAU RECORD" or "RECORD",
+		summary.Best
+	)
+	endCoins.Text = string.format("+%d PIÈCES   (TOTAL %d)", summary.Total, summary.Wallet)
+	endDistance.TextColor3 = summary.NewRecord and END_COLORS.Gold or END_COLORS.White
+	local t = 1
+	if endState.Anim then
+		t = math.clamp((os.clock() - endState.Anim) / RunSummary.COUNT_TIME, 0, 1)
+	end
+	renderEndRows(t)
+end
+
+-- Compte a rebours des chiffres : mis a jour a chaque image tant que l'ecran de fin s'anime.
+RunService.Heartbeat:Connect(function()
+	if endState.Anim and endState.Summary and endScreen.Visible then
+		local t = (os.clock() - endState.Anim) / RunSummary.COUNT_TIME
+		renderEndRows(math.clamp(t, 0, 1))
+		if t >= 1 then
+			endState.Anim = nil
+		end
+	end
+end)
 
 local STATE_TEXT = { done = "FINI", current = "EN COURS", locked = "VERROUILLÉ" }
 
@@ -1181,6 +1336,15 @@ zooButton.Activated:Connect(function()
 		openPanel("zoo")
 	end
 end)
+endHub.Activated:Connect(function()
+	endScreen.Visible = false
+	HubEnterRemote:FireServer()
+end)
+endMount.Activated:Connect(function()
+	-- le selecteur de monture (MountPicker) est visible avec le bouton JOUER : on degage l'ecran de fin pour le montrer
+	endScreen.Visible = false
+	messageLabel.Text = "CHOISIS TA MONTURE ◀ ▶ PUIS REJOUER"
+end)
 endZoo.Activated:Connect(function()
 	if zooEnabled then
 		endScreen.Visible = false
@@ -1307,11 +1471,73 @@ playButton.MouseButton1Click:Connect(function()
 	RunRemote:FireServer()
 end)
 
--- COMMANDES TACTILES (aucun bouton a l'ecran) : un doigt posé = joystick relatif ; glisser vers la gauche / la droite =
+-- COMMANDES TACTILES (aucun bouton a l'ecran) : un doigt pose = joystick relatif ; glisser vers la gauche / la droite =
 -- deplacement lateral (la direction suit le doigt : on change de sens en reculant de quelques pixels) ; glisser vers le
--- haut = saut ; doigt immobile (maintenir) = sauter de la monture puis lasso. Le serveur valide tout.
-local SWIPE_X, SWIPE_UP, HOLD_TIME, JUMP_REPEAT = 22, 60, 0.28, 0.35
+-- haut = saut. LASSO = geste explicite : appui long strict (0.5 s tactile, 0.4 s souris) sans bouger le doigt (zone morte),
+-- et seulement s'il y a une cible a portee devant la monture (ou si le saut-lasso est deja en cours). Un doigt qui glisse
+-- annule l'appui long ; un clic court ou un pouce qui repose en selle sans cible ne lance jamais rien. Le serveur valide tout.
+local SWIPE_X, SWIPE_UP, JUMP_REPEAT = TouchGesture.Config.SwipeX, TouchGesture.Config.SwipeUp, 0.35
+
+-- cible a portee : animaux sauvages des segments de MA piste, devant le cavalier (balayage ralenti a 6 Hz)
+local targetState = { Has = false, Next = 0 }
+local function refreshTarget(now)
+	if now < targetState.Next then
+		return targetState.Has
+	end
+	targetState.Next = now + 0.16
+	local has = false
+	pcall(function()
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local folder = rideFX and rideFX:TrackFolder()
+		if not folder then
+			local world = workspace:FindFirstChild("WildRushWorld")
+			local tracks = world and world:FindFirstChild("Tracks")
+			folder = tracks and tracks:FindFirstChild(tostring(player.UserId))
+		end
+		if not (root and folder) then
+			return
+		end
+		local animals = {}
+		for _, segment in ipairs(folder:GetChildren()) do
+			if segment.Name == "Segment" then
+				for _, model in ipairs(segment:GetChildren()) do
+					if model:IsA("Model") and model:GetAttribute("AnimalName") then
+						local pos = model:GetPivot().Position
+						table.insert(animals, { x = pos.X, z = pos.Z })
+					end
+				end
+			end
+		end
+		local rp = root.Position
+		has = TouchGesture.hasTarget({ x = rp.X, y = rp.Y, z = rp.Z }, animals)
+	end)
+	targetState.Has = has
+	return has
+end
+local function gestureContext(now)
+	local flying = fx.Active == true
+	return { Flying = flying, HasTarget = flying or refreshTarget(now) }
+end
+
 local touch = nil
+local mouseGesture = nil
+-- lance le lasso quand un geste (tactile ou souris) a tenu assez longtemps, immobile, avec une cible
+RunService.Heartbeat:Connect(function()
+	if not active then
+		return
+	end
+	local now = os.clock()
+	for _, g in ipairs({ touch and touch.Gesture or false, mouseGesture or false }) do
+		if g and not g.Fired and not g.Moved and now - g.T0 >= TouchGesture.holdTime(g.Kind) then
+			if TouchGesture.ready(g, now, gestureContext(now)) then
+				TouchGesture.fire(g)
+				setHold(true)
+			end
+		end
+	end
+end)
+
 UserInputService.TouchStarted:Connect(function(input, processed)
 	if processed or touch then
 		return
@@ -1321,16 +1547,9 @@ UserInputService.TouchStarted:Connect(function(input, processed)
 		X0 = input.Position.X,
 		Y0 = input.Position.Y,
 		Moved = false,
-		Held = false,
 		JumpAt = -math.huge,
+		Gesture = TouchGesture.new("Touch", input.Position.X, input.Position.Y, os.clock()),
 	}
-	local mine = touch
-	task.delay(HOLD_TIME, function()
-		if touch == mine and not mine.Moved then
-			mine.Held = true
-			setHold(true)
-		end
-	end)
 end)
 UserInputService.TouchMoved:Connect(function(input)
 	if not touch or touch.Input ~= input then
@@ -1338,10 +1557,14 @@ UserInputService.TouchMoved:Connect(function(input)
 	end
 	local x, y = input.Position.X, input.Position.Y
 	local dx, dy = x - touch.X0, y - touch.Y0
+	-- zone morte de l'appui long : sortir de la zone annule le lasso de ce toucher (et le relache s'il etait parti)
+	if TouchGesture.move(touch.Gesture, x, y) and touch.Gesture.Fired then
+		setHold(false)
+	end
 	if math.abs(dx) > SWIPE_X or -dy > SWIPE_X then
 		touch.Moved = true
-		if touch.Held then
-			touch.Held = false
+		touch.Gesture.Moved = true -- un swipe n'est jamais un appui long
+		if touch.Gesture.Fired then
 			setHold(false)
 		end
 	end
@@ -1361,7 +1584,7 @@ UserInputService.TouchEnded:Connect(function(input)
 	if not touch or touch.Input ~= input then
 		return
 	end
-	if touch.Held then
+	if touch.Gesture.Fired then
 		setHold(false)
 	end
 	touch = nil
@@ -1385,19 +1608,36 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	elseif key == Enum.KeyCode.ButtonR2 or key == Enum.KeyCode.ButtonA then
 		jump() -- manette : R2 / RT (ou A) = saut
 	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX then
-		setHold(true)
+		-- touche explicite : pas de duree, mais jamais en selle sans cible a portee
+		if TouchGesture.keyAllowed(gestureContext(os.clock())) then
+			setHold(true)
+		elseif active then
+			messageLabel.Text = "AUCUNE CIBLE À PORTÉE"
+		end
 	end
 end)
 
--- PC : clic gauche maintenu = sauter de la monture puis lasso (comme E)
+-- PC : clic gauche MAINTENU 0.4 s sans bouger la souris = lasso (un clic court ne fait rien)
 UserInputService.InputBegan:Connect(function(input, processed)
 	if not processed and input.UserInputType == Enum.UserInputType.MouseButton1 then
-		setHold(true)
+		local pos = input.Position
+		mouseGesture = TouchGesture.new("Mouse", pos and pos.X or 0, pos and pos.Y or 0, os.clock())
+	end
+end)
+UserInputService.InputChanged:Connect(function(input)
+	if mouseGesture and input.UserInputType == Enum.UserInputType.MouseMovement then
+		local pos = input.Position
+		if pos and TouchGesture.move(mouseGesture, pos.X, pos.Y) and mouseGesture.Fired then
+			setHold(false)
+		end
 	end
 end)
 UserInputService.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
-		setHold(false)
+		if mouseGesture and mouseGesture.Fired then
+			setHold(false)
+		end
+		mouseGesture = nil
 	end
 end)
 
@@ -1507,6 +1747,7 @@ local function onRunEnded(data)
 	bossInfo.Visible = false
 	bossState.Trial = nil
 	active = false
+	rideActive = false
 	clearLanes()
 	holding = false
 	fx:End()
@@ -1542,26 +1783,10 @@ local function onRunEnded(data)
 	ProgressRequestRemote:FireServer()
 	renderQuests()
 	playButton.Text = "REJOUER"
-	local why = "FIN DE COURSE"
-	if data.Reason == "AnimalAngry" then
-		why = "TA MONTURE T'A ÉJECTÉ !"
-	elseif data.Reason == "Boss" then
-		why = "LE LION ANCESTRAL T'A ÉCRASÉ !"
-	elseif data.Reason == "Missed" then
-		why = "LASSO RATÉ : TU TOMBES !"
-	elseif data.Reason == "Obstacle" then
-		why = "CHOC CONTRE UN OBSTACLE !"
-	end
-	endTitle.Text = why
-	endDistance.Text = string.format("DISTANCE : %dm   RECORD : %d", data.Distance or 0, data.Best or 0)
-	-- ligne « Caisses » (D11) : nombre de caisses touchees et pieces encaissees (plus de ligne distance ni captures)
-	local breakdown = data.Breakdown or {}
-	endCoins.Text = string.format(
-		"CAISSES : %d   +%d PIÈCES   (TOTAL %d)",
-		breakdown.Crates or 0,
-		breakdown.CrateCoins or data.CoinsRun or 0,
-		data.Coins or 0
-	)
+	endState.Ended = data
+	endState.Anim = os.clock()
+	refreshEndSummary()
+	local why = endState.Summary.Title
 	endZoo.Text = zooEnabled and "ZOO" or "ZOO (PAUSE)"
 	endZoo.BackgroundColor3 = zooEnabled and Color3.fromRGB(60, 120, 80) or Color3.fromRGB(80, 80, 80)
 	endScreen.Visible = true
@@ -1571,7 +1796,7 @@ local function onRunEnded(data)
 		"%s  %dm  (+%d pièces)  RECORD : %d",
 		why,
 		data.Distance or 0,
-		data.CoinsRun or 0,
+		endState.Summary.Total,
 		data.Best or 0
 	)
 end
@@ -1656,6 +1881,10 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			zooUI:Render()
 		end
 		renderQuests()
+		if endState.Ended and endScreen.Visible then
+			refreshEndSummary() -- points de saison et objectifs avances : connus quand la vue Progress arrive apres la course
+			renderQuests()
+		end
 	elseif action == "Tutorial" then
 		tutorialUI:OnState(data)
 	elseif action == "ZooView" then
@@ -1699,9 +1928,13 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		hubMode = false
 		hubViewButton.Visible = false
 		active = true
+		rideActive = true
 		questShown = false
 		questBoard.Visible = false
 		endScreen.Visible = false
+		endState.Ended, endState.Summary, endState.Anim = nil, nil, nil
+		endState.Before = lastProgress -- vue Progress avant la course : points de saison et objectifs de depart
+		endState.PrevBest = tonumber(data.Best)
 		hideReviveOffer() -- une offre restee ouverte ne doit pas survivre au depart d'une nouvelle course
 		closePanel()
 		zooButton.Visible = false
@@ -1718,8 +1951,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		showMountName(string.upper(data.DisplayName))
 		setCoins(data.Coins)
 		setAnger(0)
-		messageLabel.Text = UserInputService.TouchEnabled and "GLISSE ← → · HAUT = SAUT · MAINTIENS = LASSO"
-			or "A/D · ESPACE = SAUT · E OU CLIC MAINTENU = LASSO"
+		messageLabel.Text = UserInputService.TouchEnabled
+				and "GLISSE ← → · HAUT = SAUT · APPUI LONG SUR UNE CIBLE = LASSO"
+			or "A/D · ESPACE = SAUT · E OU CLIC MAINTENU (0,4 s) SUR UNE CIBLE = LASSO"
 	elseif action == "Hud" then
 		distanceLabel.Text = "DISTANCE : " .. tostring(data.Distance)
 		setCoins(data.Coins)
