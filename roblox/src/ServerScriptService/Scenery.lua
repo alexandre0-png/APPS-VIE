@@ -709,7 +709,7 @@ function Scenery.arena(h, parent, cfg)
 	-- couloir d'entrée : la couronne des gradins s'ouvre devant l'entrée ; une dalle de pierre pave le passage du bord du sable jusqu'au rond du mur (aucun trou)
 	local ux, uz = ex / el, ez / el
 	local pl = A.r - A.sand + 2
-	h.part({ Name = "ArenaEntryPaving", Size = Vector3.new(16, 0.3, pl), CFrame = CFrame.lookAt(Vector3.new(A.x + ux * (A.sand + pl / 2 - 1), 0.17, A.z + uz * (A.sand + pl / 2 - 1)), Vector3.new(A.x, 0.17, A.z)), Color = rgb(170, 160, 142), Material = Enum.Material.Cobblestone, CanCollide = false }, parent)
+	h.part({ Name = "ArenaEntryPaving", Size = Vector3.new(16, 0.3, pl), CFrame = CFrame.lookAt(Vector3.new(A.x + ux * (A.sand + pl / 2 - 1), 0.27, A.z + uz * (A.sand + pl / 2 - 1)), Vector3.new(A.x, 0.27, A.z)), Color = rgb(170, 160, 142), Material = Enum.Material.Cobblestone, CanCollide = false }, parent)
 	n += 1
 	-- deux piliers de pierre flanquent le passage (visibles de loin, lueur néon) : la porte se lit depuis la place ; l'arche Blender (arena_gate) se pose entre eux
 	for _, side in ipairs({ -1, 1 }) do
@@ -719,9 +719,11 @@ function Scenery.arena(h, parent, cfg)
 		n += 2
 		if side == 1 then
 			local lbl = h.sign(pil, "⚔️ ARÈNE", rgb(255, 224, 140), 15, 340) -- grande étiquette, lisible à distance
-			lbl.TextSize = 44
-			lbl.Parent.Size = UDim2.fromOffset(340, 90)
-			lbl.Parent.MaxDistance = 450
+			if lbl then
+				lbl.TextSize = 44
+				lbl.Parent.Size = UDim2.fromOffset(340, 90)
+				lbl.Parent.MaxDistance = 450
+			end
 		end
 	end
 	local post = h.part({ Name = "ArenaSign", Size = Vector3.new(1, 8, 1), Position = Vector3.new(A.entry.x + 6, 4, A.entry.z - 6), Color = rgb(90, 60, 40), Material = Enum.Material.Wood }, parent)

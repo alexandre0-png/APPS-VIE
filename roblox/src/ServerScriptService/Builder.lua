@@ -3494,7 +3494,7 @@ function Builder.carousel(world)
 		return part(props, folder)
 	end
 	local base = p({ Name = "CarouselBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, C.platformR * 2, C.platformR * 2), CFrame = CFrame.new(C.x, 0.4, C.z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(176, 166, 148), Material = Enum.Material.Cobblestone })
-	p({ Name = "CarouselRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, C.platformR * 2 - 1.5, C.platformR * 2 - 1.5), CFrame = CFrame.new(C.x, 0.9, C.z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 214, 90), Material = Enum.Material.Neon, CanCollide = false })
+	p({ Name = "CarouselRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, C.platformR * 2 - 1.5, C.platformR * 2 - 1.5), CFrame = CFrame.new(C.x, 0.9, C.z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 214, 90), Material = Enum.Material.SmoothPlastic, CanCollide = false })
 	local pillar = p({ Name = "CarouselPillar", Size = Vector3.new(2.2, 7, 2.2), Position = Vector3.new(C.x, 4.3, C.z), Color = Color3.fromRGB(120, 96, 70), Material = Enum.Material.Wood })
 	sign(pillar, "🥚 CARROUSEL D'ŒUFS\nChoisis l'œuf que tu veux : prix fixe, jamais un tirage", Color3.fromRGB(255, 232, 160), 6.5, 330).Parent.MaxDistance = 120
 	base:SetAttribute("CenterX", C.x)
@@ -3507,9 +3507,8 @@ function Builder.carousel(world)
 	end
 	for i, t in ipairs(tiers) do
 		local a0 = (i - 1) / #tiers * math.pi * 2
-		local egg = Builder.egg(t, true)
-		egg.Name = "CarouselEgg" .. t
-		egg.CanCollide = false
+		local look = Config.EggFx.Enabled and Config.eggLook(t) or nil -- une seule Part par œuf (budget de Parts de la carte)
+		local egg = part({ Name = "CarouselEgg" .. t, Shape = Enum.PartType.Ball, Size = Vector3.new(3, 3.6, 3), Color = look and look.color or Config.TIERS[t].color, Material = look and Enum.Material[look.material] or Enum.Material.SmoothPlastic, CanCollide = false, CanTouch = false }, folder)
 		egg.CFrame = CFrame.new(C.x + math.cos(a0) * C.ringR, C.eggY, C.z + math.sin(a0) * C.ringR)
 		egg:SetAttribute("A0", a0)
 		egg:SetAttribute("R", C.ringR)
@@ -3517,7 +3516,6 @@ function Builder.carousel(world)
 		egg:SetAttribute("CZ", C.z)
 		egg:SetAttribute("Y", C.eggY)
 		egg:SetAttribute("Deg", C.degPerSec)
-		egg.Parent = folder
 		CollectionService:AddTag(egg, "EggCarouselEgg")
 		local price = Config.EGG_PRICE[t] or 0
 		local pr = Instance.new("ProximityPrompt")

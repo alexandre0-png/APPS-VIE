@@ -2303,8 +2303,8 @@ do
 	check("Richesse : valeurs invalides sans erreur", Config.wealthTier(-5) == 1 and Config.wealthTier(0 / 0) == 1 and Config.wealthTier(nil) == 1 and Config.wealthTier("x") == 1)
 	check("Richesse : seuils croissants, alignés sur les prix des œufs", Config.WEALTH[2].min == Config.EGG_PRICE[3] and Config.WEALTH[3].min == Config.EGG_PRICE[4] and Config.WEALTH[4].min == Config.EGG_PRICE[5])
 	-- carrousel
-	check("Carrousel : œuf présélectionné = le plus rare payable (au moins Commun)", Config.carouselDefault(0) == 1 and Config.carouselDefault(Config.EGG_PRICE[1] - 1) == 1 and Config.carouselDefault(Config.EGG_PRICE[3]) == 3 and Config.carouselDefault(Config.EGG_PRICE[4] + 1) == 4 and Config.carouselDefault(1e15) == Config.SHOP_MAX_TIER) -- lot 9 : Peu commun (2) sans espèce, jamais présélectionné -- lot 8A : la boutique s'arrête au Légendaire
-	check("Carrousel : défilement circulaire dans les deux sens", Config.carouselStep(1, 1) == 2 and Config.carouselStep(6, 1, 6) == 1 and Config.carouselStep(1, -1, 6) == 6 and Config.carouselStep(3, -1) == 2 and Config.carouselStep(2, 0) == 3 and Config.shopStep(1, 1) == 3 and Config.shopStep(1, -1) == Config.SHOP_MAX_TIER and Config.shopStep(Config.SHOP_MAX_TIER, 1) == 1)
+	check("Carrousel : œuf présélectionné = le plus rare payable (au moins Commun)", Config.carouselDefault(0) == 1 and Config.carouselDefault(Config.EGG_PRICE[1] - 1) == 1 and Config.carouselDefault(Config.EGG_PRICE[3]) == 3 and Config.carouselDefault(Config.EGG_PRICE[4] + 1) == 4 and Config.carouselDefault(1e15) == Config.shopTiers()[#Config.shopTiers()]) -- lot 9 : Peu commun (2) sans espèce, jamais présélectionné -- lot 8A : la boutique s'arrête au Légendaire
+	check("Carrousel : défilement circulaire dans les deux sens", Config.carouselStep(1, 1) == 2 and Config.carouselStep(6, 1, 6) == 1 and Config.carouselStep(1, -1, 6) == 6 and Config.carouselStep(3, -1) == 2 and Config.carouselStep(2, 0) == 3 and Config.shopStep(1, 1) == 3 and Config.shopStep(1, -1) == Config.shopTiers()[#Config.shopTiers()] and Config.shopStep(Config.shopTiers()[#Config.shopTiers()], 1) == 1)
 	check("Carrousel : 6 ppas dans un sens ramènent à la case de départ", (function()
 		local sel = 4
 		for _ = 1, #Config.TIERS do
@@ -4646,6 +4646,13 @@ do
 				rawget(rt, "__props").Position = RT.vec(ep.X, 3, ep.Z)
 				RT.fire(RT.services.ProximityPromptService, "PromptTriggered", entryP, p)
 				RT.step(1)
+				for obj in pairs(RT.tags["HallArena"] or {}) do -- mission vol/gardiens : la porte du donjon mène au salon ; la Porte de l'Arène lance les salles à pièges
+					local hp = obj.Parent.Position
+					rawget(rt, "__props").Position = RT.vec(hp.X, hp.Y + 3, hp.Z)
+					rawget(rt, "__props").CFrame = RT.cf(hp.X, hp.Y + 3, hp.Z)
+					RT.fire(RT.services.ProximityPromptService, "PromptTriggered", obj, p)
+					RT.step(1)
+				end
 				return rt
 			end
 			local sp = Cs.spikes(Cs.room(1))[1]
@@ -4680,7 +4687,7 @@ do
 			RT.step(2)
 			local rt = enterCastle(q)
 			local died = dieOnSpikes(q, rt)
-			check("Relance : après une défaite au château, l'offre est ouverte (attribut ReviveUntil)", died)
+			check("Relance : après une défaite au château, l'offre est ouverte (attribut ReviveUntil)" .. (#RT.errors == 0 and "" or (" : " .. tostring(RT.errors[1]))), died)
 			local backAtStart = rt.CFrame.Position
 			local deathsOk = q:GetAttribute("Hp") == Config.GUARD.maxHp -- retour gratuit : pv rétablis
 			local r = receipt({ PlayerId = 5801, PurchaseId = "RV-1", ProductId = 8803 }, 1)
