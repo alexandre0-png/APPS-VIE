@@ -161,3 +161,6 @@ Ids dans `uploaded_ids_bestiaire.json` (clé = nom FBX sans extension).
 
 ## PNJ v2 (4 FBX, Approved)
 Ids dans `uploaded_ids_pnj.json` : enfant 128855965774598, fermier 90776600504932, garde 82147975925970, marchand 80445008196571.
+
+## Icônes (105 Decal), éclosion (10 FBX), 4 oiseaux corrigés
+Ids dans `uploaded_ids_icons_eclosion.json`. Les icônes sont des Decal : résoudre l image via InsertService:LoadAsset côté serveur. Les 4 oiseaux remplacent leurs entrées dans `uploaded_ids_bestiaire.json`.
