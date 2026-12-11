@@ -15,6 +15,8 @@ local Assets = require(WildRush:WaitForChild("Assets"))
 local Behaviour = require(WildRush:WaitForChild("Behaviour"))
 local AssetLoader = require(script.Parent:WaitForChild("AssetLoader"))
 local ModelFactory = require(script.Parent:WaitForChild("ModelFactory"))
+local AnimalRig = require(script.Parent:WaitForChild("AnimalRig"))
+local AnimProfiles = require(WildRush:WaitForChild("AnimProfiles"))
 
 local L = GameConfig.SegmentLength
 
@@ -200,6 +202,8 @@ local function addAnimal(self, slot, seg, a, i)
 				approved:ScaleTo(height / ext.Y)
 			end
 			approved.Name = a.Name
+			-- membres articules (Motor6D) : en cas d'echec le modele reste rigide, comme avant
+			pcall(AnimalRig.build, approved, a.Name)
 			approved:SetAttribute("AnimalName", a.Name)
 			approved:SetAttribute("VariantId", variant.Id)
 			approved:SetAttribute("Rarity", variant.Rarity)
@@ -389,7 +393,15 @@ function Track:Animate(t, px, pz, dt)
 						a.BState = nst
 						a.X = nst.x
 					end
-					a.Model:PivotTo(CFrame.new(self.Origin + Vector3.new(a.X, 0, a.Z)))
+					-- orientation douce vers le sens de deplacement (max ~35 deg) au lieu d'un glissement de face
+					local cur = a.BState
+					local targetYaw = -math.clamp((cur.vx or 0) * 0.04, -0.6, 0.6)
+					a.Yaw = (a.Yaw or 0) + (targetYaw - (a.Yaw or 0)) * math.min(1, step * 6)
+					a.Model:PivotTo(CFrame.new(self.Origin + Vector3.new(a.X, 0, a.Z)) * CFrame.Angles(0, a.Yaw, 0))
+					if a.Model:GetAttribute("AnimSpecies") then
+						local sp = math.clamp(math.abs(cur.vx or 0) / 12, 0, 1)
+						AnimalRig.setState(a.Model, AnimProfiles.stateFromBehaviour(cur.mode, cur.vx), sp)
+					end
 				end
 			end
 		end

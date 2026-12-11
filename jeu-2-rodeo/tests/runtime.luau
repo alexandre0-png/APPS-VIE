@@ -423,6 +423,19 @@ services = {
 		rawset(d, "_ext", { AddItem = function() end }) -- le faux ne nettoie rien : les tests n'en dependent pas
 		return d
 	end)(),
+	CollectionService = (function()
+		local c = Inst.new("CollectionService")
+		rawset(c, "_ext", {
+			AddTag = function() end,
+			HasTag = function()
+				return false
+			end,
+			GetTagged = function()
+				return {}
+			end,
+		})
+		return c
+	end)(),
 	TweenService = (function()
 		local t = Inst.new("TweenService")
 		rawset(t, "_ext", {
@@ -1364,6 +1377,13 @@ do
 	fxInst.Parent = scriptsFolder
 	sources[fxInst] = ROOT .. "StarterPlayer/StarterPlayerScripts/FlightFX.lua"
 	contents[sources[fxInst]] = fs.readFile(sources[fxInst])
+	-- AnimalAnimator : module purement visuel (RenderStepped + Motor6D) ; remplace par un module vide dans le faux runtime.
+	-- Sa syntaxe est verifiee par tests/syntax.luau, sa logique de pose par tests/animrig.luau.
+	local animInst = Inst.new("ModuleScript")
+	animInst.Name = "AnimalAnimator"
+	animInst.Parent = scriptsFolder
+	sources[animInst] = "stub/AnimalAnimator.lua"
+	contents[sources[animInst]] = "return { start = function() end }"
 	local questModelInst = Inst.new("ModuleScript")
 	questModelInst.Name = "QuestModel"
 	questModelInst.Parent = scriptsFolder

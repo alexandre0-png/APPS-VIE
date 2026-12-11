@@ -61,6 +61,15 @@ local hubMode, hubCenter, hubTop = false, nil, false
 local zooEnabled = true -- faux pendant la pause du zoo (cahier de progression)
 local FlightFX = require(script.Parent:WaitForChild("FlightFX"))
 local fx = FlightFX.new(Players.LocalPlayer)
+-- animation procedurale des animaux riggues (cosmetique, local) : une erreur ici ne doit jamais bloquer le client
+task.spawn(function()
+	local ok, err = pcall(function()
+		require(script.Parent:WaitForChild("AnimalAnimator")).start()
+	end)
+	if not ok then
+		warn("AnimalAnimator : " .. tostring(err))
+	end
+end)
 local fovTarget = 70
 local shakeUntil = 0
 local discovery = nil -- { Pos, Until } : ralenti de decouverte en cours (cosmetique ; la course continue cote serveur)
