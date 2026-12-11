@@ -165,7 +165,7 @@ Config.START_COINS = 50
 Config.FIRST_EGG_SECONDS = 12 -- lot 9 : l'œuf de départ (gratuit) éclot en 12 s (cible : première éclosion entre 10 et 15 s)
 Config.EGG_PRICE = { 45, 99, 220, 26000, 7500000, 609975778, 42933105815, 75000000000, 0, 1800000000000 } -- lot 9 : 10 raretés recalibrées (tests/Economy.lua, tools/sim_economy.py) ; Exclusif (9) jamais en pièces ; lot 16 : Mythique et Ultra Rare réajustés (RYTHME_NOTES.md)
 -- Lot 8A (B.3) : la boutique vend les raretés 1 à SHOP_MAX_TIER ; Mythique et Cosmique ne s'achètent qu'au tapis du marché (rareté visible, prix x 0,6).
-Config.SHOP_MAX_TIER = 6 -- lot 9 : la boutique vend jusqu'au Mythique (sans lui, la maison stagnait entre 1 et 3 jours de jeu) ; Ultra Rare et au-delà : tapis seulement
+Config.SHOP_MAX_TIER = 10 -- mission Monde : plus AUCUN tapis, la boutique d'œufs vend toutes les raretés payables en pièces (prix 0 = jamais en pièces : Exclusif) ; avant : 6 -- lot 9 : la boutique vend jusqu'au Mythique (sans lui, la maison stagnait entre 1 et 3 jours de jeu) ; Ultra Rare et au-delà : tapis seulement
 Config.HATCH = { 18, 20, 30, 106.14, 450, 527, 560, 600, 600, 900 } -- secondes (lot 9 : recalibrées ; l'œuf de départ éclot en Config.FIRST_EGG_SECONDS ; lot 16 : Épique, Mythique, Ultra Rare)
 
 -- tier, emoji (UI), nom, revenu/s, couleur du modèle 3D, oreilles, extra
@@ -317,7 +317,7 @@ end
 Config.UPGRADES = {
 	{ key = "slots", name = "Emplacements", emoji = "🏠", max = 8, cost = function(l) return 500 * 6 ^ l end,
 		desc = function(l) return (4 + l) .. " → " .. (5 + l) .. " emplacements" end },
-	{ key = "tm", name = "Tapis puissant", emoji = "🏃", max = 15, cost = function(l) return 100 * 2.4 ^ l end,
+	{ key = "tm", name = "Entraînement renforcé", emoji = "🏃", max = 15, cost = function(l) return 100 * 2.4 ^ l end,
 		desc = function(l) return string.format("Entraînement x%.2f → x%.2f", 1 + 0.35 * l, 1 + 0.35 * (l + 1)) end },
 	{ key = "fing", name = "Doigts agiles", emoji = "🧤", max = 8, cost = function(l) return 200 * 3 ^ l end,
 		desc = function(l) return string.format("Vol en %.2fs → %.2fs", Config.stealTime(l), Config.stealTime(l + 1)) end },
@@ -677,7 +677,7 @@ function Config.questText(t, n)
 	elseif t == "earn" then
 		return "Gagner " .. Config.fmt(n) .. " pièces"
 	elseif t == "train" then
-		return "Courir " .. n .. "s sur le tapis"
+		return "Courir " .. n .. "s sur le terrain d'entraînement"
 	elseif t == "pvp" then
 		return "Voler " .. n .. " œuf(s) à d'autres joueurs"
 	elseif t == "discover" then
@@ -1304,7 +1304,7 @@ end
 function Config.carouselDefault(coins)
 	local best = 1
 	for i, price in ipairs(Config.EGG_PRICE) do
-		if i <= Config.SHOP_MAX_TIER and Config.tierLive(i) and coins >= price then
+		if i <= Config.SHOP_MAX_TIER and price > 0 and Config.tierLive(i) and coins >= price then
 			best = i
 		end
 	end
@@ -1315,7 +1315,7 @@ end
 function Config.shopTiers()
 	local out = {}
 	for t = 1, math.min(Config.SHOP_MAX_TIER, Config.TIER_COUNT) do
-		if Config.tierLive(t) then
+		if Config.tierLive(t) and (Config.EGG_PRICE[t] or 0) > 0 then
 			out[#out + 1] = t
 		end
 	end
@@ -2372,6 +2372,7 @@ Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +
 
 -- B.3 Tapis roulant central.
 Config.BELT = {
+	enabled = false, -- mission Monde (décision utilisateur) : AUCUN tapis (central, doré, privé) ; le code reste inerte tant que ce drapeau est faux. Achats d'œufs rares : boutique d'œufs ; bienvenue : œuf donné directement
 	speed = 3, length = 60, maxEggs = 12, interval = 5, priceRatio = 0.6, buyCooldown = 3, legendaryDelay = 2, legendaryPerMinute = 1,
 	-- BESTIAIRE V2 : baisse des raretés de base ESSAYÉE puis annulée (casse les bandes de rythme des lots 9/16) : voir roblox/BESTIAIRE_V2_NOTES.md §3.
 	weights = { normal = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 }, golden = { 29.3205, 14.55, 31.5, 15.75, 6.5, 1.9, 0.469925, 0.009, 0, 0.000575 } }, -- lot 9 : doré = x2 à x2,5 du standard sur les raretés >= Rare (mesuré : +15 à +35 % de progression)
@@ -2582,7 +2583,7 @@ Config.HEN = {
 -- Textes du HUD (onboarding et chapitres) : tous < 110 octets.
 Config.ONBOARD2 = {
 	"🥚 Touche ton œuf pour le faire éclore",
-	"🛤️ Prends l'œuf de bienvenue sur le tapis",
+	"🎁 Ton œuf de bienvenue est dans ta base",
 	"🏠 Pose-le dans ta base",
 	"🧺 Chipe un œuf dans l'enclos sauvage",
 }

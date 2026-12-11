@@ -2791,28 +2791,24 @@ function Builder.build()
 		end
 	end
 
-	-- Piste d'entraînement (ancien « Treadmill » ; clé `train` inchangée) : les rayures sont animées côté client (tag BeltStripe) -----
+	-- Terrain d'entraînement (ancienne piste ; clé `train` inchangée ; mission Monde : plus aucun tapis, plus de piste mobile ni de rayures) : une dalle de pierre
+	-- immobile, quatre bornes aux coins et un panneau ; on s'entraîne en COURANT dessus (même gain qu'avant : Main.fastTick).
 	do
 		local T = M2.track
-		local belt = part({ Name = "TrainingTrack", Size = Vector3.new(T.w, 1, T.d), Position = Vector3.new(T.x, 0.6, T.z), Color = Color3.fromRGB(45, 48, 56), Material = Enum.Material.Metal }, world)
-		belt.AssemblyLinearVelocity = Vector3.new(0, 0, -14) -- la piste pousse vers -Z : il faut courir vers +Z
-		for k = 0, 7 do
-			local stripe = part({ Name = "Stripe", Size = Vector3.new(T.w - 2, 0.1, 1.2), Position = Vector3.new(T.x, 1.16, T.z - 17.5 + k * 5), Color = Color3.fromRGB(255, 210, 63), Material = Enum.Material.Neon, CanCollide = false }, belt)
-			stripe:SetAttribute("Z0", -17.5 + k * 5)
-			stripe:SetAttribute("CenterZ", T.z)
-			CollectionService:AddTag(stripe, "BeltStripe")
-		end
-		for _, sx in ipairs({ -T.w / 2 - 0.6, T.w / 2 + 0.6 }) do
-			part({ Name = "Rail", Size = Vector3.new(0.8, 1.6, T.d), Position = Vector3.new(T.x + sx, 1.1, T.z), Color = Color3.fromRGB(255, 210, 63), Material = Enum.Material.Neon }, world)
+		local belt = part({ Name = "TrainingTrack", Size = Vector3.new(T.w, 1, T.d), Position = Vector3.new(T.x, 0.6, T.z), Color = Color3.fromRGB(150, 146, 134), Material = Enum.Material.Cobblestone }, world)
+		for _, cx in ipairs({ -T.w / 2, T.w / 2 }) do
+			for _, cz in ipairs({ -T.d / 2, T.d / 2 }) do
+				part({ Name = "TrainingPost", Size = Vector3.new(1.2, 2.4, 1.2), Position = Vector3.new(T.x + cx, 1.7, T.z + cz), Color = Color3.fromRGB(255, 210, 63), Material = Enum.Material.Neon }, world)
+			end
 		end
 		local pole = part({ Name = "TreadSign", Size = Vector3.new(1, 8, 1), Position = Vector3.new(T.x + T.w / 2 + 3, 4, T.z + T.d / 2 - 2), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, world)
-		sign(pole, "🏃 PISTE D'ENTRAÎNEMENT\nCours dessus pour gagner en vitesse !", Color3.fromRGB(255, 220, 90), 6, 300)
+		sign(pole, "🏃 TERRAIN D'ENTRAÎNEMENT\nCours dessus pour gagner en vitesse !", Color3.fromRGB(255, 220, 90), 6, 300)
 		result.treadmill = { cf = belt.CFrame, size = belt.Size }
 	end
 
 	-- Tapis roulant central du marché (lot 3) : sort de la halle, avance vers +X, finit dans le bac. AUCUN effet de vitesse sur les joueurs :
 	-- rien n'y est solide (on le traverse comme un décor), les œufs y sont posés par le serveur (Main, section « Tapis roulant central »). ---
-	do
+	if Config.BELT.enabled == true then -- mission Monde : plus aucun tapis roulant central (désactivé par défaut)
 		local B = M2.belt
 		local len = B.x1 - B.x0
 		local mx = (B.x0 + B.x1) / 2

@@ -3153,6 +3153,9 @@ local function beltPanelUpdate(now)
 end
 
 local function beltStep()
+	if Config.BELT.enabled ~= true then
+		return -- mission Monde : plus aucun tapis (aucun œuf, aucun visuel, aucune vente)
+	end
 	local now = os.clock()
 	BC.interval = L15.Rewards.activeEvents(Config, os.time()).beltSeconds -- lot 15 : week-end chanceux (4 s au lieu de 5)
 	local spawned, removed = Belt.step(Config, beltSt, now)
@@ -3220,6 +3223,30 @@ end }
 
 -- Œuf de bienvenue : une fois par joueur, 20 s après l'arrivée, si hatched < 5 ; gratuit, étiqueté à son nom, achetable par lui seul.
 local function beltWelcome(player, s, again)
+	if Config.BELT.enabled ~= true then -- mission Monde : plus de tapis, l'œuf de bienvenue est DONNÉ directement (une fois par profil, tant que hatched < maxHatched)
+		for _ = 1, 8 do
+			if not (player.Parent and sessions[player] == s) then
+				return
+			end
+			if s.data.wg == true or s.data.hatched >= BC.welcome.maxHatched then
+				s.welcome = "none"
+				return
+			end
+			local i = freeSlot(s)
+			if i then
+				s.data.wg = true
+				s.data.slots[i] = { k = "e", t = 1, ends = os.time() + Config.FIRST_EGG_SECONDS, shield = os.time() + shieldTime(s), og = "g", rv = true }
+				refreshPad(s, i)
+				s.welcome = "offered"
+				notify(player, "🎁 Un œuf de bienvenue t'attend dans ta base : il est gratuit, et il est à toi !", "event")
+				sync(s)
+				return
+			end
+			task.wait(1.5) -- base pleine : on réessaie
+		end
+		s.welcome = "none"
+		return
+	end
 	for _ = 1, 8 do
 		if not (player.Parent and sessions[player] == s) then
 			return
@@ -3414,8 +3441,8 @@ function actions.buyEgg(s, tier)
 	if not Config.tierLive(tier) then -- lot 9 : rareté sans espèce publiée (Peu commun tant que le lot 11 n'est pas livré)
 		return notify(s.player, "🥚 Les œufs " .. Config.TIERS[tier].name .. " arrivent bientôt !", "refuse")
 	end
-	if tier > Config.SHOP_MAX_TIER then -- lot 8A (B.3) : Mythique et Cosmique seulement au tapis du marché
-		return notify(s.player, "🎪 Les œufs " .. Config.TIERS[tier].name .. " ne se trouvent qu'au tapis du marché !", "refuse")
+	if tier > Config.SHOP_MAX_TIER or (Config.EGG_PRICE[tier] or 0) <= 0 then -- mission Monde : plus de tapis ; un prix nul = jamais vendu en pièces (Exclusif)
+		return notify(s.player, "🥚 Les œufs " .. Config.TIERS[tier].name .. " ne se vendent pas en pièces.", "refuse")
 	end
 	local d = s.data
 	local price = Config.EGG_PRICE[tier]
@@ -6210,7 +6237,7 @@ do
 
 	---------------------------------------------------------------- Tapis privé (pass PrivateBelt)
 	function Lot7.privRefresh(s)
-		if passOn(s, "PrivateBelt") and s.plot and not s.leaving then
+		if Config.BELT.enabled == true and passOn(s, "PrivateBelt") and s.plot and not s.leaving then
 			Builder.privateBelt(s.plot, s.player.UserId, s.data.pb)
 		elseif s.plot then
 			Builder.clearPrivateBelt(s.plot)
@@ -6218,7 +6245,7 @@ do
 	end
 	-- Un pas par seconde et par joueur (slowTick) : `active` = le joueur a agi ou bougé dans Config.IDLE.seconds. Joueur hors ligne = jamais appelé : aucune production hors ligne.
 	function Lot7.privStep(s, dt, active)
-		if not passOn(s, "PrivateBelt") then
+		if Config.BELT.enabled ~= true or not passOn(s, "PrivateBelt") then
 			return
 		end
 		s.priv = s.priv or { acc = 0 }
