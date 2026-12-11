@@ -12,7 +12,7 @@ local Heist = {}
 
 Heist.CFG = {
 	cooldown = { wild = 0, gusNW = 0, gusSW = 0, mara = 60, zed = 120 }, -- secondes entre deux vols d'un MÊME joueur dans ce territoire
-	lockSteps = { wild = 1, gusNW = 1, gusSW = 1, mara = 1, zed = 1 }, -- raretés publiées au-dessus de la meilleure rareté de pet obtenue
+	lockSteps = { wild = 2, gusNW = 2, gusSW = 2, mara = 1, zed = 1 }, -- raretés publiées au-dessus de la meilleure rareté de pet obtenue (Gus : un débutant prend Commun et Peu commun)
 	staleSeconds = 150, -- œuf de nid intact depuis 150 s : remplacé par un nouveau tirage
 	sellRatio = 0.25, sellMinutes = 3, -- revente d'un œuf volé dans un nid : min(25 % du prix, 3 min de revenu)
 	castleLegendPerDay = 3, castleFallbackTier = 4, -- œufs Légendaire (et plus) du coffre du Château par jour UTC ; au-delà : Épique

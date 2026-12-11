@@ -926,7 +926,7 @@ local function returnEgg(e)
 		if vs then
 			local i = freeSlot(vs)
 			if i then
-				vs.data.slots[i] = { k = "e", t = e.t, ends = os.time() + e.rem, shield = os.time() + shieldTime(vs), rv = e.rv, rvAt = e.rvAt, og = e.og, fx = e.fx, nst = e.nst } -- vitrine : l'origine suit l'œuf ; lot 18 : la créature garantie aussi
+				vs.data.slots[i] = { k = "e", t = e.t, ends = os.time() + e.rem, shield = os.time() + shieldTime(vs), nst = e.nst, rv = e.rv, rvAt = e.rvAt, og = e.og, fx = e.fx } -- vitrine : l'origine suit l'œuf ; lot 18 : la créature garantie aussi
 				refreshPad(vs, i)
 				notify(vs.player, "🥚 Ton œuf t'a été rendu !")
 				sync(vs)
@@ -1635,7 +1635,7 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		Builder.burst(n.pos, Config.TIERS[t].color, 14, false)
 		n.rt = Lot7.Heist.respawn(Config, n.terr, rng:NextNumber()) -- Config.TERR[terr].respawn (enfin lu : sauvage 20-30 s, Gus 20-32, Mara 40-70, Zed 60-100)
 		Lot7.Heist.startCooldown(s.data.heist.cd, n.terr, os.time())
-		s.carry[#s.carry + 1] = { t = t, rem = hatchTime(s, t), rival = n.rival, terr = n.terr, nest = n.index, fresh = Traps.freshDeadline(Config, t, n.terr, os.clock()), og = "g", nst = true } -- vitrine : œuf de nid = gagné en jouant ; nst = pris dans un nid (revente plafonnée)
+		s.carry[#s.carry + 1] = { t = t, rem = hatchTime(s, t), rival = n.rival, terr = n.terr, nest = n.index, nst = true, fresh = Traps.freshDeadline(Config, t, n.terr, os.clock()), og = "g" } -- vitrine : œuf de nid = gagné en jouant ; nst = pris dans un nid (revente plafonnée)
 		recordSteal(n.terr) -- vigilance : les gardiens de ce territoire voient et entendent plus loin pendant un moment
 		s.data.stolen += 1
 		qp(s, "steal", 1)
@@ -1683,7 +1683,7 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		vs.data.slots[i] = false
 		refreshPad(vs, i)
 		Builder.flyEgg(sl.t, pad.Position + Vector3.new(0, 2, 0), player.UserId)
-		s.carry[#s.carry + 1] = { t = sl.t, rem = math.max(0, sl.ends - os.time()), from = vp.UserId, rv = sl.rv, rvAt = sl.rvAt, og = sl.og, fx = sl.fx, nst = sl.nst } -- lot 18 : fx (créature garantie) ; rv/rvAt suivent l'œuf (lot 7b) ; og aussi (vitrine : un œuf payé volé reste payé)
+		s.carry[#s.carry + 1] = { t = sl.t, rem = math.max(0, sl.ends - os.time()), from = vp.UserId, nst = sl.nst, rv = sl.rv, rvAt = sl.rvAt, og = sl.og, fx = sl.fx } -- lot 18 : fx (créature garantie) ; rv/rvAt suivent l'œuf (lot 7b) ; og aussi (vitrine : un œuf payé volé reste payé)
 		s.data.stolen += 1
 		qp(s, "steal", 1)
 		qp(s, "pvp", 1)
@@ -2781,7 +2781,7 @@ local function fastTick(dt)
 					end
 				else
 					local e = table.remove(s.carry, 1)
-					d.slots[i] = { k = "e", t = e.t, ends = os.time() + e.rem, shield = os.time() + shieldTime(s), rv = (e.rv == true or (e.belt == true and e.paid == 0)) or nil, rvAt = e.rvAt, og = e.og, fx = e.fx, nst = e.nst } -- lot 18 : fx (créature garantie) suit l'œuf ; vitrine : origine figée portée par l'œuf ; lot 7b : un œuf gratuit (bienvenue) ou volé par corbeau reste non indemnisable
+					d.slots[i] = { k = "e", t = e.t, ends = os.time() + e.rem, shield = os.time() + shieldTime(s), rv = (e.rv == true or (e.belt == true and e.paid == 0)) or nil, nst = e.nst, rvAt = e.rvAt, og = e.og, fx = e.fx } -- lot 18 : fx (créature garantie) suit l'œuf ; vitrine : origine figée portée par l'œuf ; lot 7b : un œuf gratuit (bienvenue) ou volé par corbeau reste non indemnisable
 					refreshPad(s, i)
 					Builder.burst(s.plot.pads[i].part.Position + Vector3.new(0, 2, 0), Config.TIERS[e.t].color, 12, false)
 					rebuildCarry(s)
@@ -5679,7 +5679,7 @@ do
 			rvv.icDay, rvv.ic = Raven.rollDaily(rvv.icDay, rvv.ic, now) -- indemnités reçues aujourd'hui (jour UTC)
 			local comp = Raven.indemnity(Config, f.tier, f.ref.rv == true, rvv.ic) -- 0 si l'œuf est non indemnisable ; plafonné par jour et par victime (lot 7b)
 			-- 1. données (opérations de table seulement : rien ne peut échouer à mi-chemin)
-			s.data.slots[ti] = { k = "e", t = f.tier, ends = now + rem, shield = now + shieldTime(s), rv = true, rvAt = now, og = f.ref.og, fx = f.ref.fx } -- lot 18 : fx suit l'œuf ; temps restant conservé, bouclier d'œuf normal ; marqué : plus jamais indemnisé, pas de revol avant 20 min
+			s.data.slots[ti] = { k = "e", t = f.tier, ends = now + rem, shield = now + shieldTime(s), nst = f.ref.nst, rv = true, rvAt = now, og = f.ref.og, fx = f.ref.fx } -- lot 18 : fx suit l'œuf ; temps restant conservé, bouclier d'œuf normal ; marqué : plus jamais indemnisé, pas de revol avant 20 min
 			vs.data.slots[f.slot] = false
 			vs.data.coins += comp
 			rvv.ic += comp
