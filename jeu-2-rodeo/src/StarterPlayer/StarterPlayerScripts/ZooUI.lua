@@ -428,6 +428,10 @@ function ZooUI:RenderMenu()
 		bar.BackgroundColor3 = GREEN
 		bar.Parent = chart
 	end
+	if m.ReturnMessage then
+		order += 1
+		self:Row(order, m.ReturnMessage, {})
+	end
 	order += 1
 	self:Row(order, string.format("Caisse du zoo : %s pièces", Model.number(m.Cash)), {
 		{
@@ -439,6 +443,23 @@ function ZooUI:RenderMenu()
 			color = GREEN,
 		},
 	})
+	order += 1
+	self:Row(
+		order,
+		string.format("Coffre du zoo niveau %d : plafond hors ligne %s", m.Chest, Model.duration(m.OfflineCap)),
+		m.ChestNextCost
+				and {
+					{
+						text = "AMÉLIORER " .. Model.number(m.ChestNextCost),
+						enabled = true,
+						onClick = function()
+							self:Send({ action = "chestUpgrade" })
+						end,
+						color = GREEN,
+					},
+				}
+			or {}
+	)
 	order += 1
 	self:Row(order, string.format("Prix du billet : %d pièces", m.Ticket), {
 		{

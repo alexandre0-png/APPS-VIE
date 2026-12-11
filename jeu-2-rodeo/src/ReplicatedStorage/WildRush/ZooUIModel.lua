@@ -177,6 +177,35 @@ end
 
 -- ONGLET ZOO (menu) --------------------------------------------------------------------------------------
 
+-- Duree « 6 h 12 » / « 45 min ».
+function Model.duration(minutes)
+	minutes = math.max(0, math.floor(minutes or 0))
+	if minutes < 60 then
+		return string.format("%d min", minutes)
+	end
+	return string.format("%d h %02d", minutes // 60, minutes % 60)
+end
+
+-- Message de retour apres une absence (D12) ; nil sans gain. Disparait a l'encaissement.
+function Model.returnMessage(view)
+	local o = view.Offline
+	if type(o) ~= "table" or (o.earned or 0) < 1 then
+		return nil
+	end
+	local text = string.format(
+		"Absent %s. Ton zoo a généré %s pièces (50 %% du rythme en ligne).",
+		Model.duration(o.absentMinutes),
+		Model.number(o.earned)
+	)
+	if o.capped then
+		text ..= string.format(
+			" Plafond de %s atteint : au-delà, rien n'est récupéré.",
+			Model.duration(o.capMinutes)
+		)
+	end
+	return text
+end
+
 -- Lignes { label, value } + 7 derniers jours normalises pour un mini-graphique (0..1).
 function Model.menu(view)
 	local m = view.Menu or {}
@@ -205,6 +234,10 @@ function Model.menu(view)
 		Bars = bars,
 		Cash = math.floor(m.Cash or 0),
 		CanCollect = (m.Cash or 0) >= 1,
+		ReturnMessage = Model.returnMessage(view),
+		Chest = view.Chest or 0,
+		ChestNextCost = view.ChestNextCost,
+		OfflineCap = view.OfflineCapMinutes or 240,
 		Ticket = view.Ticket or 0,
 		Name = (view.Name and view.Name ~= "") and view.Name or "Mon zoo",
 		CleanCost = view.CleanCost or 0,

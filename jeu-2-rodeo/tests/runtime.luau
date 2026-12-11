@@ -2517,8 +2517,8 @@ do
 			v.Accessibility == 1 and v.Habitats.Lion.Placed == true and v.Habitats.Lion.Reachable == true
 		)
 		check(
-			"zoo : aucun gain hors ligne (caisse inchangee, D10)",
-			v.Menu.Cash == 100
+			"zoo : gain hors ligne 50 % verse dans la caisse, message de retour (D12)",
+			v.Menu.Cash > 100 and v.Offline ~= nil and v.Offline.earned > 0 and v.Offline.capped == false
 		)
 		check("zoo : billet et inventaire repris", v.Ticket == 7 and v.Inventory.lamp == 2)
 		check("zoo : menu complet", v.Menu.Series7 ~= nil and #v.Menu.Series30 == 30 and v.Menu.Satisfaction ~= nil)

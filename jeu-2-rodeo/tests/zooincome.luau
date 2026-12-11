@@ -150,15 +150,81 @@ check(
 	ZooIncome.visibleVisitors(0) == 0 and ZooIncome.visibleVisitors(1e9) == ZooIncome.VISITOR_MAX
 )
 
--- AUCUN GAIN HORS LIGNE (D10) : une longue absence ne rapporte pas plus que 10 minutes de revenu
+-- HORS LIGNE (D12) : 50 % du rythme, plafond 4 h (5 h / 6 h avec le coffre), verse dans la caisse, lastTick avance avant le credit
 do
 	local s = zooWith({ "Buffalo", "Zebra", "Giraffe", "Elephant" }, 3)
-	local r = Visitors.advance(s, s.lastTick + 86400 * 30, ZooState.rng(1))
+	local t0 = s.lastTick
+	local ph = perHour(s)
+	local r = Visitors.offline(s, t0 + 3600)
 	check(
-		"30 jours d'absence : au plus 10 minutes de revenu",
-		r.minutes <= 10 and r.revenue <= r.perHour * 10 / 60 + 1e-6
+		"1 h absent : gain = 50 % d'1 h de revenu, dans state.cash",
+		r ~= nil and math.abs(s.cash - ph * 0.5) < 1e-6 and r.capped == false
 	)
-	check("aucun cout d'entretien (depenses = 0)", r.expenses == 0)
+	check("lastTick avance a la connexion", s.lastTick == t0 + 3600)
+	check("reconnexion immediate : 0", Visitors.offline(s, t0 + 3600) == nil and Visitors.offline(s, t0 + 3610) == nil)
+	local cashAfter = s.cash
+	Visitors.offline(s, t0 + 3000)
+	check("horloge qui recule : recalage sans rien creer", s.cash == cashAfter and s.lastTick == t0 + 3000)
+
+	local function capped(chest)
+		local z = zooWith({ "Buffalo", "Zebra", "Giraffe", "Elephant" }, 3)
+		z.chest = chest
+		local res = Visitors.offline(z, z.lastTick + 86400 * 30)
+		return res, perHour(z)
+	end
+	for chest, hours in ipairs({ 4, 5, 6 }) do
+		local res, p = capped(chest - 1)
+		check(
+			("30 jours absent, coffre %d : plafond %d h, gain = %d h x 50 %%"):format(chest - 1, hours, hours),
+			res ~= nil
+				and res.capped
+				and res.minutes == hours * 60
+				and math.abs(res.earned - math.floor(p * hours * 0.5)) <= 1
+		)
+	end
+	check(
+		"coffre hors bornes ignore (plafond 4 h)",
+		(function()
+			local z = zooWith({ "Buffalo" }, 1)
+			z.chest = 99
+			return Visitors.offlineCapMinutes(z) == 360 and Visitors.offlineCapMinutes(ZooState.new(0)) == 240
+		end)()
+	)
+	check("moins d'une minute : rien", Visitors.offline(zooWith({ "Buffalo" }, 1), 1030) == nil)
+end
+
+-- COFFRE DU ZOO : achat en pieces, 2 niveaux, serveur seul
+do
+	local ZooActions = require("../src/ReplicatedStorage/WildRush/ZooActions")
+	local ZooSave = require("../src/ReplicatedStorage/WildRush/ZooSave")
+	local z = zooWith({ "Buffalo" }, 1)
+	local ctx = { coins = 5999, now = 2000, rng = ZooState.rng(1) }
+	check(
+		"coffre 1 : refuse sans 6 000 pieces",
+		ZooActions.handle(z, { action = "chestUpgrade" }, ctx).ok == false and z.chest == 0
+	)
+	ctx.coins = 26000
+	local r1 = ZooActions.handle(z, { action = "chestUpgrade", cost = 1 }, ctx)
+	check(
+		"coffre 1 : paye 6 000, plafond 5 h",
+		r1.ok and r1.coins == 20000 and z.chest == 1 and Visitors.offlineCapMinutes(z) == 300
+	)
+	ctx.coins = r1.coins
+	local r2 = ZooActions.handle(z, { action = "chestUpgrade" }, ctx)
+	check(
+		"coffre 2 : paye 20 000, plafond 6 h",
+		r2.ok and r2.coins == 0 and z.chest == 2 and Visitors.offlineCapMinutes(z) == 360
+	)
+	check(
+		"coffre 3 : refuse (niveau max)",
+		ZooActions.handle(z, { action = "chestUpgrade" }, { coins = 1e6, now = 2000, rng = ZooState.rng(1) }).ok
+			== false
+	)
+	local back = ZooSave.deserialize(ZooSave.serialize(z), 3000)
+	check("coffre : sauvegarde et relecture", back.chest == 2)
+	local forged = ZooSave.serialize(z)
+	forged.chest = 99
+	check("coffre falsifie dans la sauvegarde : plafonne a 2", ZooSave.deserialize(forged, 3000).chest == 2)
 end
 
 -- REVENU = formule : advance ne depasse jamais perHour/60 par minute et reste monotone selon le niveau
@@ -175,6 +241,20 @@ do
 		end
 	end
 	check("Visitors.advance : gain sur 10 min strictement croissant du niveau 1 au niveau 9", ok)
+end
+
+do
+	local Model = require("../src/ReplicatedStorage/WildRush/ZooUIModel")
+	local msg =
+		Model.returnMessage({ Offline = { absentMinutes = 372, earned = 1234, capped = true, capMinutes = 240 } })
+	check(
+		"message de retour : duree, gain, plafond",
+		msg ~= nil and msg:find("6 h 12") ~= nil and msg:find("Plafond de 4 h") ~= nil
+	)
+	check(
+		"message de retour : absent sans gain = rien",
+		Model.returnMessage({}) == nil and Model.returnMessage({ Offline = { earned = 0 } }) == nil
+	)
 end
 
 print(("zooincome : %d OK, %d echec(s)"):format(passed, failed))

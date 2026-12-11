@@ -250,8 +250,8 @@ function ZooService.attach(player)
 		end
 		Layout.ensureDefault(state)
 		Layout.autoPlaceAll(state)
-		-- D10 : AUCUN gain hors ligne. Le temps connecte seul rapporte : lastTick repart de la connexion.
-		state.lastTick = now
+		-- D12 : hors ligne a 50 %, plafond 4 h (coffre 5 h / 6 h), verse dans la caisse ; lastTick avance avant le credit.
+		rec.Offline = Visitors.offline(state, now, advanceOpts(player))
 	end)
 	if not built then
 		rec.Failed = true
@@ -306,6 +306,7 @@ function ZooService.view(player)
 	local view = ZooActions.view(rec.State, {
 		now = os.time(),
 		active = rec.Active,
+		offline = rec.Offline,
 		nameCredits = data and data.ZooNameCredits or 0,
 	})
 	view.Failed = rec.Failed
@@ -418,6 +419,7 @@ function ZooService.handle(player, request)
 		end
 	end
 	if result.ok and request.action == "collect" then
+		rec.Offline = nil -- message de retour acquitte par l'encaissement
 		-- le solde a pu changer pendant l'ecriture (autre action, fin de course) : on ajoute le gain au solde ACTUEL
 		result.coins = data.Coins + (result.gained or 0)
 	end

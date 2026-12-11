@@ -212,6 +212,58 @@ function Visitors.upkeepPerMinute(state)
 	return Habitats.upkeepPerMinute(state) + Visitors.DECOR_UPKEEP_PER_ITEM * #state.layout.items
 end
 
+-- HORS LIGNE (D12) : 50 % du rythme en ligne, plafond 4 h (5 h / 6 h avec le coffre du zoo, achete en pieces).
+Visitors.OFFLINE_RATE = 0.5
+Visitors.OFFLINE_CAP_MINUTES = { 240, 300, 360 } -- indexe par niveau de coffre + 1
+Visitors.CHEST_COSTS = { 6000, 20000 } -- cout (pieces) du coffre niveau 1 puis 2
+
+function Visitors.offlineCapMinutes(state)
+	local level = ZooState.clamp(math.floor(state.chest or 0), 0, #Visitors.OFFLINE_CAP_MINUTES - 1)
+	return Visitors.OFFLINE_CAP_MINUTES[level + 1]
+end
+
+-- Gain hors ligne a la connexion : lastTick est AVANCE avant le credit (anti-rejeu : une reconnexion immediate = 0,
+-- une horloge qui recule recale sans rien creer). Le gain va dans state.cash, jamais dans le solde.
+-- Retourne { absentMinutes, minutes, earned, capped, capMinutes, perHour } ou nil si rien.
+function Visitors.offline(state, now, opts)
+	if not ZooState.isNumber(now) then
+		return nil
+	end
+	if now <= state.lastTick then
+		state.lastTick = math.min(state.lastTick, now) -- horloge qui recule : recalage, rien de cree
+		return nil
+	end
+	local absent = (now - state.lastTick) / 60
+	state.lastTick = now -- avance AVANT le credit
+	local cap = Visitors.offlineCapMinutes(state)
+	local minutes = math.floor(math.min(absent, cap))
+	if minutes < 1 then
+		return nil
+	end
+	opts = opts or {}
+	local reachable = Layout.reachablePens(state)
+	local installed = { habitats = {} }
+	local decorPoints = 0
+	for id, h in pairs(state.habitats) do
+		if reachable[id] then
+			installed.habitats[id] = h
+			decorPoints += Habitats.decorAttract(h.decor)
+		end
+	end
+	local perHour =
+		ZooIncome.zooPerHour(installed, Layout.summary(state), opts.variantBonus, Habitats.perkIncomeMult, decorPoints)
+	local earned = perHour / 60 * minutes * Visitors.OFFLINE_RATE
+	state.cash = math.min(state.cash + earned, ZooState.MAX_CASH)
+	return {
+		absentMinutes = math.floor(absent),
+		minutes = minutes,
+		earned = math.floor(earned),
+		capped = absent > cap,
+		capMinutes = cap,
+		perHour = perHour,
+	}
+end
+
 -- Fait avancer le zoo jusqu'a `now` (horloge serveur) : minutes ENTIERES, au plus MAX_CATCHUP_MINUTES (rattrapage d'un
 -- raté du serveur, jamais d'une absence : decision D10, aucun gain hors ligne ; ZooService remet lastTick a la connexion).
 -- Le MONTANT vient de la formule unique ZooIncome (somme sur les habitats installes) ; les visiteurs sont un affichage

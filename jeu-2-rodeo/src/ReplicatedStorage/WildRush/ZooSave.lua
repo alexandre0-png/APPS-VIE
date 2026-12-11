@@ -56,6 +56,7 @@ function ZooSave.serialize(state)
 		ticket = state.ticket,
 		name = state.name,
 		lastTick = state.lastTick,
+		chest = state.chest,
 		stats = ZooState.deepCopy(state.stats),
 		calendar = ZooState.deepCopy(state.calendar),
 		robuxGrants = ZooState.deepCopy(state.robuxGrants),
@@ -227,6 +228,7 @@ function ZooSave.deserialize(data, now)
 	state.reputation = num(data.reputation, 0, 100, 50)
 	state.ticket = int(data.ticket, ZooState.TICKET_MIN, ZooState.TICKET_MAX, ZooState.TICKET_DEFAULT)
 	state.lastTick = math.min(num(data.lastTick, 0, 1e12, now), now) -- jamais dans le futur
+	state.chest = int(data.chest, 0, 2, 0)
 	loadStats(data.stats, state)
 
 	local cal = type(data.calendar) == "table" and data.calendar or {}
