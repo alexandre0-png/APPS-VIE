@@ -118,7 +118,7 @@ function EvolveUi.start(ctx)
 
 	local function rowText(r)
 		local form = r.form == 2 and " ★2" or ""
-		return r.emoji .. " " .. r.name .. form .. "\n" .. r.tierName .. " · " .. r.tag
+		return r.name .. form .. "\n" .. r.tierName .. " · " .. r.tag
 	end
 	local function rowColor(status)
 		if status == "ready" then
@@ -218,10 +218,10 @@ function EvolveUi.start(ctx)
 			if on and d then
 				local chips = {}
 				for _, c in ipairs(d.chips) do
-					chips[#chips + 1] = c.emoji .. " #" .. c.i
+					chips[#chips + 1] = "#" .. c.i
 				end
 				local sac = #chips > 0 and ("Sacrifiés : " .. table.concat(chips, "  ")) or ""
-				S.detailText.Text = d.emoji .. " " .. d.name .. " → forme 2\n" .. table.concat(d.lines, "\n") .. (sac ~= "" and ("\n" .. sac) or "")
+				S.detailText.Text = d.name .. " → forme 2\n" .. table.concat(d.lines, "\n") .. (sac ~= "" and ("\n" .. sac) or "")
 			elseif head.soon then
 				S.detailText.Text = "Revenu +" .. EL.pct(Config.EVOLUTION and Config.EVOLUTION.incomeMul) .. " %, force +" .. EL.pct(Config.EVOLUTION and Config.EVOLUTION.powerMul) .. " % : bientôt disponible.\nAucune forme payante : seulement des doublons et des pièces gagnées en jouant."
 			else
@@ -247,7 +247,16 @@ function EvolveUi.start(ctx)
 			end
 			local halo = make("Frame", { Name = "Halo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(150, 150), BackgroundColor3 = Color3.fromRGB(255, 236, 140), BorderSizePixel = 0, ZIndex = 41 }, S.fx)
 			make("UICorner", { CornerRadius = UDim.new(1, 0) }, halo)
-			local pet = make("TextLabel", { Name = "Pet", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(120, 100), BackgroundTransparency = 1, Font = FONT, TextSize = 72, Text = def and tostring(def.emoji) or "✨", ZIndex = 42 }, S.fx)
+			local pet = make("TextLabel", { Name = "Pet", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(120, 100), BackgroundTransparency = 1, Font = FONT, TextSize = 72, Text = "", ZIndex = 42 }, S.fx)
+			-- thème icônes : PNG de l'espèce ; sans PNG, rien à l'écran
+			local okUrl, petUrl = pcall(function()
+				local IconKeys = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("IconKeys"))
+				return IconKeys.urlOf(game:GetService("ReplicatedStorage"):FindFirstChild("Icons"), Config.ICONS, def and IconKeys.species(Config.BESTIARY, msg.p) or nil)
+			end)
+			petUrl = okUrl and petUrl or nil
+			if petUrl then
+				make("ImageLabel", { Name = "PetIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = petUrl, ScaleType = Enum.ScaleType.Fit, ZIndex = 42 }, pet)
+			end
 			local star = make("TextLabel", { Name = "Star", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 40), Size = UDim2.fromOffset(160, 36), BackgroundTransparency = 1, Font = FONT, TextSize = 28, Text = "★2", TextColor3 = Color3.fromRGB(255, 236, 140), TextStrokeTransparency = 0.3, ZIndex = 42 }, S.fx)
 			local sc = make("UIScale", { Scale = 1 }, pet)
 			S.fx.Visible = true

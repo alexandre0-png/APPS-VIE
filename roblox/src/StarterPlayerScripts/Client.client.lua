@@ -31,6 +31,7 @@ local L10 = {
 	HatchFx = require(script.Parent:WaitForChild("HatchFx")),
 	seenTier = {}, -- raretés déjà vues dans cette session (écran non passable seulement la toute première fois, r >= 8)
 	UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle")), -- graphismes 6 : style commun des panneaux (rayons, ombres, polices, palette contrastée)
+	IconKeys = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("IconKeys")), -- thème icônes : clé PNG d'une espèce, d'un œuf, d'un PNJ
 }
 -- « 1 sur N » figé par le serveur, ou « — » (pet éclos avant le lot 10, jamais recalculé).
 function L10.oddsText(o)
@@ -310,7 +311,7 @@ make("UIListLayout", { Padding = UDim.new(0, 4), HorizontalAlignment = Enum.Hori
 local hint = text(hudRoot, { Size = UDim2.fromOffset(260, 44), TextSize = 14, TextColor3 = COL.dark, BackgroundColor3 = COL.yellow, BackgroundTransparency = 0, TextWrapped = true, Text = "", Visible = false })
 corner(hint, 12)
 
-local function toast(msg)
+local function toast(msg, iconKey)
 	for _, c in ipairs(toasts:GetChildren()) do
 		if c:IsA("TextLabel") and #toasts:GetChildren() > 3 then
 			c:Destroy()
@@ -325,10 +326,14 @@ local function toast(msg)
 	elseif msg:find("^🎯") or msg:find("^🎁") or msg:find("^🌅") or msg:find("^⭐") then
 		accent = COL.green
 	end
+	local iconUrl = iconKey and L10.iconUrl(iconKey) or nil -- thème icônes : PNG de la créature citée (le message n'a pas d'emoji dans ce cas)
 	local t = text(toasts, { Size = UDim2.new(1, 0, 0, 30), TextSize = 14, Text = msg, BackgroundColor3 = COL.pill, BackgroundTransparency = 0.08, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y })
 	corner(t, 10)
 	make("UIStroke", { Color = accent, Thickness = 1.5 }, t)
-	make("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, t)
+	make("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, iconUrl and 40 or 8), PaddingRight = UDim.new(0, 8) }, t)
+	if iconUrl then
+		make("ImageLabel", { Name = "ToastIcon", BackgroundTransparency = 1, Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(4, 4), Image = iconUrl, ScaleType = Enum.ScaleType.Fit }, t)
+	end
 	local sc = make("UIScale", { Scale = 0.6 }, t)
 	TweenService:Create(sc, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	Debris:AddItem(t, 3.2)
@@ -500,7 +505,12 @@ local function revealCard(info, viaFx)
 	local tier = Config.TIERS[def.tier]
 	popToken += 1
 	local token = popToken
-	popEmoji.Text = def.emoji
+	-- thème icônes : l'animal s'affiche en PNG ; sans PNG, rien (jamais d'emoji à l'apparition)
+	local popUrl = L10.iconUrl(L10.IconKeys.species(Config.BESTIARY, info.p))
+	popEmoji.Text = ""
+	local popImg = popEmoji:FindFirstChild("PopIcon") or make("ImageLabel", { Name = "PopIcon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(104, 104) }, popEmoji)
+	popImg.Image = popUrl or ""
+	popImg.Visible = popUrl ~= nil
 	popEmoji.Rotation = -14
 	TweenService:Create(popEmoji, TweenInfo.new(0.5, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
 	popRarity.Text = Config.tierAtLeast(def.tier, "announce") and ("★ " .. string.upper(tier.name) .. " ★") or string.upper(tier.name)
@@ -724,7 +734,13 @@ local function addRow(o)
 	local f = make("Frame", { Size = UDim2.new(1, -8, 0, 64), BackgroundColor3 = COL.panel }, scroll)
 	corner(f, L10.UiStyle.RADIUS.card)
 	L10.shadow(f, "card")
-	local ic = text(f, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 0.7, BackgroundColor3 = Color3.new(0, 0, 0), Text = o.icon or "", TextSize = 28 })
+	-- thème icônes : PNG uploadée si le serveur l'a publiée (o.iconKey), sinon l'emoji de repli o.icon
+	local iconUrl = o.iconKey and L10.iconUrl(o.iconKey) or nil
+	-- une créature sans PNG n'affiche rien (pas d'emoji) ; les autres lignes gardent leur emoji de repli
+	local ic = text(f, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 0.7, BackgroundColor3 = Color3.new(0, 0, 0), Text = (iconUrl or o.iconKey) and "" or (o.icon or ""), TextSize = 28 })
+	if iconUrl then
+		make("ImageLabel", { Name = "RowIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(0.9, 0.9), Position = UDim2.fromScale(0.05, 0.05), Image = iconUrl, ScaleType = Enum.ScaleType.Fit }, ic)
+	end
 	corner(ic, L10.UiStyle.RADIUS.icon)
 	if o.iconColor then
 		make("UIStroke", { Color = o.iconColor, Thickness = 2 }, ic)
@@ -913,7 +929,7 @@ function L15.renderEggChoice(c)
 		end })
 	end
 	for _, x in ipairs(m.cards) do
-		addRow({ icon = x.emoji, iconColor = Config.TIERS[x.tier] and Config.TIERS[x.tier].color or nil, title = x.title, desc = x.desc, btn = x.btn, btnColor = x.picked and COL.green or COL.panel, btnText = x.picked and COL.dark or COL.text, titleColor = x.picked and COL.yellow or nil, onClick = function()
+		addRow({ icon = x.emoji, iconKey = L10.IconKeys.species(Config.BESTIARY, x.sp), iconColor = Config.TIERS[x.tier] and Config.TIERS[x.tier].color or nil, title = x.title, desc = x.desc, btn = x.btn, btnColor = x.picked and COL.green or COL.panel, btnText = x.picked and COL.dark or COL.text, titleColor = x.picked and COL.yellow or nil, onClick = function()
 			panel.eggPick = x.sp
 			render()
 		end })
@@ -1222,7 +1238,7 @@ function render()
 			local d = state.dex[tostring(i)]
 			local tier = Config.TIERS[p.tier]
 			addRow({
-				icon = d and p.emoji or "❓", iconColor = d and tier.color or nil,
+				icon = d and p.emoji or "❓", iconKey = d and L10.IconKeys.species(Config.BESTIARY, i) or nil, iconColor = d and tier.color or nil,
 				title = d and p.name or ((state.passes and state.passes.Collector) and ("🔍 " .. string.sub(p.name, 1, 1) .. "… (" .. #p.name .. " lettres)") or "???"), titleColor = d and tier.color or COL.muted, -- lot 16 : indice de silhouette (passe Collectionneur)
 				desc = tier.name .. (d and (" · obtenu x" .. d.n .. " · record x" .. fmt(d.b)) or ""),
 			})
@@ -1339,7 +1355,7 @@ function render()
 					end
 				end
 				addRow({
-					icon = p.emoji, iconColor = Config.TIERS[p.tier].color, title = Config.petName(sl.p, sl.s, sl.m),
+					icon = p.emoji, iconKey = L10.IconKeys.species(Config.BESTIARY, sl.p), iconColor = Config.TIERS[p.tier].color, title = Config.petName(sl.p, sl.s, sl.m),
 					desc = "+" .. fmt(Config.petIncome(sl.p, sl.s, sl.m) * state.mult) .. "/s · 🎲 " .. L10.oddsText(sl.o) .. (equipped and " · te suit 🐾" or ""), -- lot 10 : « — » pour un pet éclos avant le compteur
 					btn2 = "🐾", btn2Color = equipped and COL.green or COL.dis,
 					onClick2 = function()
@@ -2386,7 +2402,15 @@ do
 			return
 		end
 		L15.stage = stage
-		L15.title.Text = tostring(o.emoji or "") .. " " .. tostring(o.name or "")
+		-- thème icônes : PNG du PNJ (pip, bruno, lina, garde) à gauche du titre ; l'emoji reste le repli
+		local npcKey = L10.IconKeys.NPC[o.npc or ""]
+		local npcUrl = npcKey and L10.iconUrl(npcKey) or nil
+		L15.title.Text = (npcUrl and "" or (tostring(o.emoji or "") .. " ")) .. tostring(o.name or "")
+		local titlePad = L15.title:FindFirstChildOfClass("UIPadding") or make("UIPadding", {}, L15.title)
+		titlePad.PaddingLeft = UDim.new(0, npcUrl and 36 or 0)
+		local npcIcon = L15.title:FindFirstChild("NpcIcon") or make("ImageLabel", { Name = "NpcIcon", BackgroundTransparency = 1, Size = UDim2.fromOffset(30, 30), Position = UDim2.new(0, 0, 0.5, -15) }, L15.title)
+		npcIcon.Image = npcUrl or ""
+		npcIcon.Visible = npcUrl ~= nil
 		local btn = type(o.buttons) == "table" and o.buttons or { "Voir l'offre", "Pas maintenant" }
 		if stage == "approach" then
 			L15.body.Text = tostring(o.approach or "")
@@ -2590,9 +2614,9 @@ do
 		end
 	end
 end
-RNotify.OnClientEvent:Connect(function(msg, sfx)
+RNotify.OnClientEvent:Connect(function(msg, sfx, iconKey)
 	if type(msg) == "string" and msg ~= "" then
-		toast(msg)
+		toast(msg, type(iconKey) == "string" and iconKey or nil)
 	end
 	if sfx == "fanfare" or sfx == "levelup" then -- victoire du château ou montée de niveau de la maison : pluie d'étincelles autour du joueur
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -3123,6 +3147,8 @@ pcall(function()
 end)
 
 -- Mini-carte (coin droit, bouton 🗺 ou touche M) : toi, ta base, les zones, les portails de voyage rapide et les gardiens proches.
+-- Supprimée (décision utilisateur) : Config.MINIMAP.enabled = false, rien n'est monté.
+if Config.MINIMAP and Config.MINIMAP.enabled == true then
 pcall(function()
 	local MiniMapMod = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MiniMap"))
 	local MiniMapUi = require(script.Parent:WaitForChild("MiniMapUi"))
@@ -3134,6 +3160,40 @@ pcall(function()
 	MiniMapUi.start(Config, MiniMapMod, player, mg, function()
 		return state
 	end, UserInputService, RunService)
+end)
+end
+
+-- Un seul panneau à la fois (LabelFocus) : toutes les 0,25 s, l'étiquette la plus proche reste en grand (icône, détail) ; les autres
+-- sont estompées sans icône à moins de 60 studs, masquées au-delà. Pas de réécriture du texte : le serveur le met à jour.
+task.spawn(function()
+	local LF = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LabelFocus"))
+	local CS = game:GetService("CollectionService")
+	while true do
+		task.wait(LF.PERIOD)
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if root then
+			local items = {}
+			for _, g in ipairs(CS:GetTagged("FocusLabel")) do
+				local a = g:IsA("BillboardGui") and g.Adornee or nil
+				local d = a and a:IsA("BasePart") and (a.Position - root.Position).Magnitude or nil
+				items[#items + 1] = { id = g, dist = d }
+			end
+			local modes = LF.modes(items)
+			for _, it in ipairs(items) do
+				local g, mode = it.id, modes[it.id]
+				g.Enabled = mode ~= "hidden"
+				local icon = g:FindFirstChild("Icon")
+				if icon then
+					icon.Visible = mode == "full"
+				end
+				local txt = g:FindFirstChild("Text")
+				if txt then
+					txt.TextTransparency = mode == "reduced" and 0.35 or 0
+				end
+			end
+		end
+	end
 end)
 
 -- Arène des pets (PvE) : bouton ⚔️ (écran d'équipe, tour des Dresseurs, combat tour par tour résolu par le serveur).

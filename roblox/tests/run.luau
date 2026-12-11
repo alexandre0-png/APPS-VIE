@@ -6833,6 +6833,7 @@ do
 	end
 	-- REFONTE (lot 2) : repères = ta base, les 4 autres bases, les 5 territoires (enclos sauvage compris), les 4 portails de la rose
 	check("Mini-carte : repères = 1 base, " .. kinds.plot .. " autres bases, " .. kinds.zone .. " territoires (" .. lockedZones .. " verrouillés au chapitre 0 : Mara et Zed), " .. kinds.portal .. " portails", kinds.base == 1 and kinds.plot == Config.PLOT_COUNT - 1 and kinds.zone == #Config.TERR_ORDER and kinds.portal == #Config.TRAVEL2.portals and lockedZones == 2 and #pts <= Config.MINIMAP.maxDots - 7)
+	check("Mini-carte supprimée (décision utilisateur) : Config.MINIMAP.enabled = false, rien n'est monté côté client", Config.MINIMAP.enabled == false)
 	local RT = newRuntime({ fs = fs, luau = luau, placeId = 0, hook = loopGuard })
 	if RT then
 		local created = 0
@@ -11790,7 +11791,7 @@ end)()
 	end }
 	luau.load(fs.readFile("roblox/tests/graphics.luau"), { debugName = "graphics" })()(env)
 	-- Graphismes 4 à 6 (halos d'œufs, effets d'éclosion, style d'interface) : aussi lançables seuls (run_eggaura.py, ...).
-	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "music", "loading", "monde", "textures", "modeles", "bestiaire_v2" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
+	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "music", "loading", "monde", "textures", "modeles", "bestiaire_v2", "icons" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

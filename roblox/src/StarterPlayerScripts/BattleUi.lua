@@ -140,7 +140,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 
 	local function unitText(u)
 		local def = Config.PETS[u.p]
-		return (Battle.TYPE_EMOJI[u.type] or "") .. " " .. def.emoji .. " " .. def.name
+		return (Battle.TYPE_EMOJI[u.type] or "") .. " " .. def.name
 	end
 
 	-- Lot 10 : intro de combat (plan pur IntroPlan, exécuté par BattleIntro) ; sans module : son de début seulement.
@@ -259,7 +259,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 					end
 				end
 				local def = Config.PETS[sl.p]
-				local btn = add(button(ui.body, { Position = UDim2.new(col * 0.5, col * 4, 0, row * 28), Size = UDim2.new(0.5, -4, 0, 26), Text = (selected and "✅ " or "") .. Battle.TYPE_EMOJI[Battle.SPECIES_TYPE[sl.p]] .. " " .. def.emoji .. " " .. def.name, TextSize = 14, BackgroundColor3 = selected and Color3.fromRGB(255, 210, 63) or Color3.fromRGB(70, 74, 110), TextColor3 = selected and Color3.fromRGB(40, 30, 0) or Color3.new(1, 1, 1), ZIndex = 32 }))
+				local btn = add(button(ui.body, { Position = UDim2.new(col * 0.5, col * 4, 0, row * 28), Size = UDim2.new(0.5, -4, 0, 26), Text = (selected and "✅ " or "") .. Battle.TYPE_EMOJI[Battle.SPECIES_TYPE[sl.p]] .. " " .. def.name, TextSize = 14, BackgroundColor3 = selected and Color3.fromRGB(255, 210, 63) or Color3.fromRGB(70, 74, 110), TextColor3 = selected and Color3.fromRGB(40, 30, 0) or Color3.new(1, 1, 1), ZIndex = 32 }))
 				btn.Activated:Connect(function()
 					local at
 					for k, v in ipairs(team) do
@@ -387,7 +387,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 			if i ~= me.active then
 				k = k + 1
 				local alive = u.hp > 0
-				local sb = add(button(ui.body, { Position = UDim2.new((k - 1) * 0.34, 0, 1, -34), Size = UDim2.new(0.33, -2, 0, 28), Text = alive and ("🔁 " .. Config.PETS[u.p].emoji .. " " .. u.hp) or ("💀 " .. Config.PETS[u.p].emoji), BackgroundColor3 = alive and Color3.fromRGB(255, 159, 28) or Color3.fromRGB(70, 70, 80), ZIndex = 32 }))
+				local sb = add(button(ui.body, { Position = UDim2.new((k - 1) * 0.34, 0, 1, -34), Size = UDim2.new(0.33, -2, 0, 28), Text = alive and ("🔁 " .. u.hp) or "💀", BackgroundColor3 = alive and Color3.fromRGB(255, 159, 28) or Color3.fromRGB(70, 70, 80), ZIndex = 32 }))
 				sb.Activated:Connect(function()
 					if alive then
 						fire("battleAct", "swap" .. i)

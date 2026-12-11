@@ -635,7 +635,7 @@ function BattleScene.create(o)
 	end
 	local function unitName(u)
 		local def = u and Config.PETS[u.p]
-		return def and (def.emoji .. " " .. def.name) or "?"
+		return def and def.name or "?"
 	end
 	local function updateCard(c, side, animateIt, hpDelay)
 		local u = side.units[side.active]
@@ -858,7 +858,7 @@ function BattleScene.create(o)
 				local bg = row.state == "ready" and U.swap or (row.state == "active" and U.rowActive or U.specialOff)
 				local fg = row.state == "ready" and U.swapText or (row.state == "active" and U.text or U.offText)
 				local b = make("TextButton", { Name = "SwapRow" .. row.index, Font = FONT, TextSize = 13, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, AutoButtonColor = row.clickable, Active = row.clickable, BackgroundColor3 = rgb(bg), TextColor3 = rgb(fg), ZIndex = 15,
-					Text = " " .. (def and (def.emoji .. " " .. def.name) or "?") .. " · " .. row.level .. " · " .. row.tag .. "\n " .. row.hpText .. " PV · " .. row.chargeText .. " " .. row.pipsText }, frame)
+					Text = " " .. (def and def.name or "?") .. " · " .. row.level .. " · " .. row.tag .. "\n " .. row.hpText .. " PV · " .. row.chargeText .. " " .. row.pipsText }, frame)
 				make("UICorner", { CornerRadius = UDim.new(0, 10) }, b)
 				local rr = rel(Rs.rows[i])
 				place(b, rr)
@@ -1147,16 +1147,30 @@ function BattleScene.create(o)
 
 	-- Ordre du tour : 3 pastilles (emoji du pet qui agit) sous la carte adverse ; la première est mise en avant.
 	function scene.setQueue(sides, mu, fu)
-		local function emoji(u)
-			local def = u and Config.PETS[u.p]
-			return def and def.emoji or "?"
+		-- thème icônes : PNG de l'espèce qui agit ; sans PNG, la pastille reste vide (jamais d'emoji)
+		-- pcall : hors Roblox (tests du runtime factice, service absent) la PNG est simplement absente
+		local function iconUrl(u)
+			local ok, url = pcall(function()
+				local IconKeys = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("IconKeys"))
+				return IconKeys.urlOf(game:GetService("ReplicatedStorage"):FindFirstChild("Icons"), Config.ICONS, IconKeys.species(Config.BESTIARY, u and u.p))
+			end)
+			return ok and url or nil
 		end
 		for i, q in ipairs(S.queue) do
 			local side = sides[i]
 			q.frame.Visible = side ~= nil
 			if side then
 				q.frame.BackgroundColor3 = rgb(side == 1 and U.meChip or U.foeChip)
-				q.emoji.Text = emoji(side == 1 and mu or fu)
+				local u = side == 1 and mu or fu
+				local url = iconUrl(u)
+				q.emoji.Text = ""
+				if url then
+					q.img = q.img or make("ImageLabel", { Name = "QueueIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 9 }, q.emoji)
+					q.img.Image = url
+					q.img.Visible = true
+				elseif q.img then
+					q.img.Visible = false
+				end
 				q.frame.BackgroundTransparency = i == 1 and 0 or 0.35
 			end
 		end
