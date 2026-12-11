@@ -69,6 +69,15 @@ function Economy.run(Config, Rules, minutes, opts)
 		seed2 = (seed2 * 48271) % 2147483647
 		return seed2 / 2147483647
 	end
+	-- Mission vol/gardiens : troisième flux, réservé au canal de vol (opts.theft). Sans canal, il n'est jamais consommé : mesures identiques au bit près.
+	local seed3 = ((opts.seed or 12345) * 104729 + 7) % 2147483647
+	if seed3 == 0 then
+		seed3 = 1
+	end
+	local function rnd3()
+		seed3 = (seed3 * 48271) % 2147483647
+		return seed3 / 2147483647
+	end
 	local up = {}
 	for _, u in ipairs(Config.UPGRADES) do
 		up[u.key] = 0
@@ -323,6 +332,73 @@ function Economy.run(Config, Rules, minutes, opts)
 					log.beltLost = log.beltLost + 1
 				end
 				carrying = nil
+			end
+		end
+		-- Mission vol/gardiens (audit C, D.3) : canal de vol FACULTATIF. opts.theft = liste de canaux
+		-- { terr, unlock = fn(t, log) -> bool, cycle (s entre deux tentatives, >= délai par joueur), p (réussite), weights (facultatif : Config.TERR[terr].weights),
+		--   heist (module Heist : verrou de rareté selon la meilleure rareté de pet ; nil = aucun verrou), sell = fn(tier) -> bool (revendu au lieu d'éclore) }.
+		-- Verrou : un œuf au-dessus de la rareté prenable est refusé ; le robot vise un autre œuf du territoire (tirage renormalisé sous le plafond).
+		-- log.firstTheftTier[rareté] = premier œuf de cette rareté obtenu par le vol ; log.theftCount = vols réussis.
+		if opts.theft then
+			log.firstTheftTier = log.firstTheftTier or {}
+			for _, TH in ipairs(opts.theft) do
+				if not TH.w then
+					TH.w = Config.foldWeights(TH.weights or Config.TERR[TH.terr].weights)
+				end
+				if TH.unlock(t, log) then
+					TH.nextAt = TH.nextAt or (t + TH.cycle)
+					while t >= TH.nextAt do
+						local ta = TH.nextAt
+						TH.nextAt = TH.nextAt + TH.cycle * (0.8 + 0.4 * rnd3())
+						if rnd3() < TH.p then
+							local capT = Config.TIER_COUNT
+							if TH.heist then
+								local best = 0
+								for ti = 1, Config.TIER_COUNT do
+									if log.firstPetTier[ti] then
+										best = ti
+									end
+								end
+								capT = TH.heist.capFor(Config, best, TH.terr)
+							end
+							local tot = 0
+							for ti, x in ipairs(TH.w) do
+								if ti <= capT then
+									tot = tot + x
+								end
+							end
+							local tier = nil
+							if tot > 0 then
+								local r = rnd3() * tot
+								for ti, x in ipairs(TH.w) do
+									if ti <= capT and x > 0 then
+										tier = ti
+										r = r - x
+										if r < 0 then
+											break
+										end
+									end
+								end
+							end
+							if tier then
+								log.theftCount = (log.theftCount or 0) + 1
+								log.firstTheftTier[tier] = log.firstTheftTier[tier] or ta
+								if TH.sell and TH.sell(tier) then
+									local v = TH.heist and TH.heist.sellValue(Config, tier, income(), true) or Config.eggSellValue(tier)
+									coins = coins + v
+									earned = earned + v
+									log.theftSold = (log.theftSold or 0) + v
+								else
+									local i = makeRoom(tier, true)
+									if i then
+										slots[i] = { k = "e", t = tier, ends = ta + Rules.hatchTime(tier, up.inc, false) }
+										log.firstEggTier[tier] = log.firstEggTier[tier] or ta
+									end
+								end
+							end
+						end
+					end
+				end
 			end
 		end
 		-- éclosions

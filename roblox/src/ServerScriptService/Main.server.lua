@@ -168,6 +168,14 @@ task.spawn(function()
 	print("[Assets] pièges Blender : " .. Builder.dressTraps(assets) .. " habillé(s)")
 	print("[Assets] chevaliers Blender : " .. Builder.dressKnights(assets) .. " habillé(s)")
 	assets.loadGroup("castle")
+	pcall(function() -- mission vol/gardiens : salon du Château (castle_interior_r2, repli procédural) ; une erreur ici ne bloque jamais le chargement
+		local waited = 0
+		while not Lot7.Hall.build and waited < 30 do -- défini plus bas dans le script (le chargement tourne en tâche de fond)
+			task.wait(0.25)
+			waited += 0.25
+		end
+		print("[Assets] salon du Château : " .. (Lot7.Hall.build(assets) and "modèle Blender" or "repli procédural"))
+	end)
 	assets.loadGroup("props") -- coffre, torche, drapeau, château en fond, moulin, enclos, lampadaire, banc, panneau
 	assets.loadGroup("ground")
 	print("[Assets] arène Blender : " .. Builder.dressArena(assets) .. " modèle(s) posé(s)")
@@ -244,6 +252,7 @@ local beltBuy -- définie avec le tapis roulant central (section dédiée) ; dé
 -- lot 9b : Calendar (règles pures du calendrier de 30 jours) et Cal (fonctions du bloc « Lot 9b » plus bas) logent dans Lot7 : AUCUNE variable locale de plus (limite de 200 atteinte)
 local Lot7 = { Calendar = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Calendar")), Odds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Odds")), Cal = {}, luckUntil = 0, luckBy = nil, compPaid = 0, L16 = {}, L18 = {} } -- lot 7 : Corbeau, tapis privé, bonus serveur, PolicyService (fonctions ajoutées dans le bloc « Lot 7 » plus bas)
 Lot7.Evolution, Lot7.REvo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Evolution")), newRemote("Evo") -- idée 2 : évolution des pets (règles pures) ; Evo = serveur -> client (aperçu, résultat)
+Lot7.Heist, Lot7.GuardAI, Lot7.ZoneIntro, Lot7.Hall = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Heist")), require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GuardAI")), require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ZoneIntro")), { L = nil, M = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CastleHall")) } -- mission vol/gardiens : règles du vol (zone sûre, délai, verrou de rareté, plafonds) et IA par états
 -- Lot 10 : 42 icônes d'interface (Config.ICONS = IDs de DÉCAL). Chargées une fois en arrière-plan (InsertService:LoadAsset sous pcall, une seule tentative par
 -- icône), URL d'image (Decal.Texture) publiée en attribut du dossier ReplicatedStorage.Icons ; échec = attribut absent, le client garde l'emoji de repli.
 task.spawn(function()
@@ -758,6 +767,7 @@ end
 ---------------------------------------------------------------- Nids des rivaux
 local function setNestEgg(n, tier)
 	n.egg = tier
+	n.born = os.clock() -- mission vol/gardiens : un œuf intact depuis Heist.CFG.staleSeconds est remplacé (slowTick)
 	if n.eggPart then
 		n.eggPart:Destroy()
 		n.eggPart = nil
@@ -781,6 +791,7 @@ local function setNestEgg(n, tier)
 	pr:SetAttribute("Kind", "Nest")
 	pr:SetAttribute("Nest", n.index)
 	pr:SetAttribute("Rival", n.rival) -- le client masque le prompt tant que la zone est verrouillée
+	pr:SetAttribute("Tier", tier) -- mission vol/gardiens : le client affiche le verrou de rareté (Heist) ; le serveur décide
 	pr.Parent = egg
 	CollectionService:AddTag(pr, "StealPrompt")
 	Builder.sign(egg, Config.TIERS[tier].name, Config.TIERS[tier].color, 3, 160)
@@ -915,7 +926,7 @@ local function returnEgg(e)
 		if vs then
 			local i = freeSlot(vs)
 			if i then
-				vs.data.slots[i] = { k = "e", t = e.t, ends = os.time() + e.rem, shield = os.time() + shieldTime(vs), rv = e.rv, rvAt = e.rvAt, og = e.og, fx = e.fx } -- vitrine : l'origine suit l'œuf ; lot 18 : la créature garantie aussi
+				vs.data.slots[i] = { k = "e", t = e.t, ends = os.time() + e.rem, shield = os.time() + shieldTime(vs), rv = e.rv, rvAt = e.rvAt, og = e.og, fx = e.fx, nst = e.nst } -- vitrine : l'origine suit l'œuf ; lot 18 : la créature garantie aussi
 				refreshPad(vs, i)
 				notify(vs.player, "🥚 Ton œuf t'a été rendu !")
 				sync(vs)
@@ -1529,7 +1540,18 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 	if CollectionService:HasTag(prompt, "CastleEntry") then
 		local ss, rr = sessions[player], getRoot(player)
 		if ss and rr and alive(player) and ss.stun <= 0 and (rr.Position - prompt.Parent.Position).Magnitude <= 20 then
-			castleEnter(ss)
+			Lot7.Hall.enter(ss) -- mission vol/gardiens : la porte du donjon mène au salon du Château (la Porte de l'Arène lance les salles à pièges)
+		end
+		return
+	elseif CollectionService:HasTag(prompt, "HallArena") or CollectionService:HasTag(prompt, "HallExit") then
+		local ss, rr = sessions[player], getRoot(player)
+		if ss and rr and alive(player) and ss.hall and ss.stun <= 0 and (rr.Position - prompt.Parent.Position).Magnitude <= 20 then
+			if CollectionService:HasTag(prompt, "HallExit") then
+				Lot7.Hall.exit(ss)
+			else
+				ss.hall = nil
+				castleEnter(ss)
+			end
 		end
 		return
 	elseif CollectionService:HasTag(prompt, "CastleChest") then
@@ -1600,12 +1622,20 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 			notify(player, "🔒 " .. zone.name .. " : termine d'abord le chapitre " .. zone.chapter .. " de l'histoire.", "caught")
 			return
 		end
+		do -- mission vol/gardiens (audit C, V2/V4/V5) : zone sûre de l'entrée, délai par joueur et par territoire, verrou de rareté selon la progression
+			local code, info = Lot7.Heist.decide(Config, { terr = n.terr, tier = n.egg, best = Lot7.Heist.bestTier(Config, s.data.dex), x = root.Position.X, z = root.Position.Z, now = os.time(), cd = s.data.heist.cd })
+			if code ~= "ok" then
+				notify(player, Lot7.Heist.refusal(Config, code, info), "refuse")
+				return
+			end
+		end
 		local t = n.egg
 		setNestEgg(n, nil)
 		Builder.flyEgg(t, n.pos, player.UserId)
 		Builder.burst(n.pos, Config.TIERS[t].color, 14, false)
-		n.rt = rng:NextNumber(9, 16) * (1 + (n.rival - 1) * 0.3)
-		s.carry[#s.carry + 1] = { t = t, rem = hatchTime(s, t), rival = n.rival, terr = n.terr, nest = n.index, fresh = Traps.freshDeadline(Config, t, n.terr, os.clock()), og = "g" } -- vitrine : œuf de nid = gagné en jouant
+		n.rt = Lot7.Heist.respawn(Config, n.terr, rng:NextNumber()) -- Config.TERR[terr].respawn (enfin lu : sauvage 20-30 s, Gus 20-32, Mara 40-70, Zed 60-100)
+		Lot7.Heist.startCooldown(s.data.heist.cd, n.terr, os.time())
+		s.carry[#s.carry + 1] = { t = t, rem = hatchTime(s, t), rival = n.rival, terr = n.terr, nest = n.index, fresh = Traps.freshDeadline(Config, t, n.terr, os.clock()), og = "g", nst = true } -- vitrine : œuf de nid = gagné en jouant ; nst = pris dans un nid (revente plafonnée)
 		recordSteal(n.terr) -- vigilance : les gardiens de ce territoire voient et entendent plus loin pendant un moment
 		s.data.stolen += 1
 		qp(s, "steal", 1)
@@ -1653,7 +1683,7 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		vs.data.slots[i] = false
 		refreshPad(vs, i)
 		Builder.flyEgg(sl.t, pad.Position + Vector3.new(0, 2, 0), player.UserId)
-		s.carry[#s.carry + 1] = { t = sl.t, rem = math.max(0, sl.ends - os.time()), from = vp.UserId, rv = sl.rv, rvAt = sl.rvAt, og = sl.og, fx = sl.fx } -- lot 18 : fx (créature garantie) ; rv/rvAt suivent l'œuf (lot 7b) ; og aussi (vitrine : un œuf payé volé reste payé)
+		s.carry[#s.carry + 1] = { t = sl.t, rem = math.max(0, sl.ends - os.time()), from = vp.UserId, rv = sl.rv, rvAt = sl.rvAt, og = sl.og, fx = sl.fx, nst = sl.nst } -- lot 18 : fx (créature garantie) ; rv/rvAt suivent l'œuf (lot 7b) ; og aussi (vitrine : un œuf payé volé reste payé)
 		s.data.stolen += 1
 		qp(s, "steal", 1)
 		qp(s, "pvp", 1)
@@ -1673,7 +1703,7 @@ local gcCache = {}
 local function gcFor(rival)
 	local c = gcCache[rival]
 	if not c then
-		c = setmetatable({ alertDelay = Config.RIVALS[rival].alertDelay or GC.alertDelay }, { __index = GC })
+		c = setmetatable({ alertDelay = Config.RIVALS[rival].alertDelay or GC.alertDelay, searchTime = Lot7.GuardAI.pick(Config.INTERCEPT.searchTime, rival, GC.loseDelay), interceptMax = 4 }, { __index = GC }) -- mission vol/gardiens : durée de la recherche, de l'interception
 		gcCache[rival] = c
 	end
 	return c
@@ -1803,6 +1833,11 @@ local function safeSpot(s, root, g)
 	if math.sqrt((p.X - PLAZA.x) ^ 2 + (p.Z - PLAZA.z) ^ 2) < PLAZA.r then
 		return true
 	end
+	for _, e in ipairs(s.carry) do -- mission vol/gardiens (audit C, V2) : le porteur d'un œuf de CE territoire n'est plus à l'abri à l'entrée (place et base le restent)
+		if e.rival and e.terr == g.terr then
+			return false
+		end
+	end
 	local ex, ez = Config.territoryEntry(g.terr)
 	return math.sqrt((p.X - ex) ^ 2 + (p.Z - ez) ^ 2) < GC.safeRadius
 end
@@ -1858,7 +1893,7 @@ local function aimPoint(g, goal, dt)
 	return goal
 end
 
-local MARKS = { patrol = "", alert = "❓", chase = "❗", lostChase = "❓", ["return"] = "" }
+local MARKS = { patrol = "", alert = "❓", chase = "❗", intercept = "❗", lostChase = "❓", ["return"] = "" }
 
 for _, g in ipairs(world.guards) do -- marque d'état au-dessus de chaque gardien (❓ alerte, ❗ poursuite)
 	local ok, label = pcall(Builder.sign, g.model.PrimaryPart, "", Color3.fromRGB(255, 230, 90), 7, 80)
@@ -1869,8 +1904,34 @@ for _, g in ipairs(world.guards) do -- marque d'état au-dessus de chaque gardie
 end
 
 -- Réglages de chaque gardien d'après SON territoire (Config.guardStats : vitesses, vue, ouïe, coup de Config.TERR ; Gus = son rival, clément).
+-- Mission vol/gardiens : profondeur de la patrouille 2D (Config.INTERCEPT.depth, réduite pour que le rectangle de patrouille reste dans le disque).
 for _, g in ipairs(world.guards) do
 	g.stats = Config.guardStats(g.terr)
+	g.depth = Lot7.GuardAI.fitDepth(g.cx, g.patrolZ, g.patrolHalf, Lot7.GuardAI.pick(Config.INTERCEPT.depth, g.rival, 0), g.tx, g.tz, g.clampR - 0.5)
+end
+
+-- Mission vol/gardiens (audit C §B, Config.INTERCEPT) : quand un gardien se met à poursuivre un voleur, les autres gardiens du MÊME territoire
+-- (maxHelpers au plus, les plus proches du voleur) passent en interception : ils courent au point de sortie prédit du voleur.
+function Lot7.guardHelp(chaser, target, troot)
+	local IC = Config.INTERCEPT
+	if not (IC and IC.enabled == true) or not troot then
+		return
+	end
+	local list, me = {}, 0
+	for i, g in ipairs(world.guards) do
+		list[#list + 1] = { id = i, terr = g.terr, state = g.st and g.st.state or "patrol", x = g.pos.X, z = g.pos.Z }
+		if g == chaser then
+			me = i
+		end
+	end
+	for _, i in ipairs(Lot7.GuardAI.helpers(list, chaser.terr, me, troot.Position.X, troot.Position.Z, IC.maxHelpers or 2)) do
+		local g = world.guards[i]
+		g.st = Lot7.GuardAI.intercept(g.st)
+		g.target, g.wps, g.pt, g.igoal = target, nil, nil, nil
+		if g.mark then
+			g.mark.Text = MARKS.intercept
+		end
+	end
 end
 
 local function guardsStep(dt)
@@ -1878,6 +1939,7 @@ local function guardsStep(dt)
 		s.iframes = math.max(0, (s.iframes or 0) - dt)
 		s.sinceHit = (s.sinceHit or 99) + dt
 	end
+	local AI, IC = Lot7.GuardAI, Config.INTERCEPT
 	local nowc = os.clock()
 	for i = #pendingCharges, 1, -1 do -- alarmes de nid échues (lot 8A) : le gardien du territoire le plus proche du voleur le charge
 		local pc = pendingCharges[i]
@@ -1895,7 +1957,7 @@ local function guardsStep(dt)
 						end
 					end
 				end
-				if best and not safeSpot(ps, proot, best) then -- déjà à l'abri (entrée, place, base) : aucune charge
+				if best and not safeSpot(ps, proot, best) then -- déjà à l'abri (place, base) : aucune charge
 					best.st = Guard.charge(best.st)
 					best.target, best.charge, best.wps = pc.player, pc.player, nil
 					best.last = Vector3.new(proot.Position.X, best.pos.Y, proot.Position.Z)
@@ -1908,6 +1970,7 @@ local function guardsStep(dt)
 					if best.mark then
 						best.mark.Text = "❗"
 					end
+					Lot7.guardHelp(best, pc.player, proot) -- mission vol/gardiens : les autres gardiens du territoire coupent la route
 					local key = Config.guardSoundKey(Config.Assets.guardKinds[best.rival])
 					for pl in pairs(sessions) do
 						local pr = getRoot(pl)
@@ -1929,41 +1992,48 @@ local function guardsStep(dt)
 		g.cd -= dt
 		g.st = g.st or { state = "patrol", timer = 0, lost = 0 }
 		g.look = g.look or Vector3.new(g.dir, 0, 0)
-		-- perception de la cible (poursuivie ou la plus proche)
+		-- perception de la cible (poursuivie, interceptée, ou la plus proche) ; une cible à l'abri (place, base) est lâchée
 		local target = g.target
 		local ts = target and sessions[target]
-		if not (ts and alive(target) and getRoot(target) and Config.zoneUnlocked(ts.data.story.ch, g.rival)) then
-			target, ts = nil, nil
+		local troot = ts and alive(target) and getRoot(target) or nil
+		if not (ts and troot and Config.zoneUnlocked(ts.data.story.ch, g.rival)) or safeSpot(ts, troot, g) then
+			target, ts, troot = nil, nil, nil
 		end
-		if not target and (g.st.state == "patrol" or g.st.state == "alert" or g.st.state == "return") then
+		-- mission vol/gardiens : AUCUN état aveugle : sans cible, le gardien cherche des joueurs dans tous les états (sauf poursuite, qui a sa cible)
+		if not target and g.st.state ~= "chase" then
 			g.scan = (g.scan or 0) - dt
 			if g.scan <= 0 then
-				g.scan = 0.15
+				g.scan = (g.st.state == "patrol") and 0.15 or (IC.scanAll or 0.25)
 				target = candidate(g, rv)
 				ts = target and sessions[target]
-			else
-				target, ts = nil, nil
+				troot = target and getRoot(target) or nil
 			end
 		end
 		local percept = { sees = false, hears = false, dist = math.huge, atHome = false }
-		local troot = target and getRoot(target)
+		local tvx, tvz, twalk = 0, 0, 16
 		if troot then
 			local v = troot.AssemblyLinearVelocity
+			tvx, tvz = v.X, v.Z
 			local speed = math.sqrt(v.X * v.X + v.Z * v.Z)
-			percept = Guard.perceive(
+			local hum = getHum(target)
+			twalk = hum and hum.WalkSpeed or 16
+			percept = AI.perceive(Guard,
 				{ x = g.pos.X, z = g.pos.Z, fx = g.look.X, fz = g.look.Z },
 				{ x = troot.Position.X, z = troot.Position.Z, speed = speed },
-				rv, GC
+				rv, GC, AI.pick(IC.near, g.rival, 0)
 			)
 			if percept.sees or percept.hears then
 				g.last = Vector3.new(troot.Position.X, g.pos.Y, troot.Position.Z)
 			end
 		end
-		local home = Vector3.new(math.clamp(g.pos.X, g.cx - g.patrolHalf, g.cx + g.patrolHalf), g.pos.Y, g.patrolZ)
+		local hx, hz = AI.home(g.pos.X, g.pos.Z, g.cx, g.patrolZ, g.patrolHalf, g.depth or 0)
+		local home = Vector3.new(hx, g.pos.Y, hz)
 		percept.atHome = (home - g.pos).Magnitude < 1
+		percept.atGoal = g.igoal ~= nil and ((g.igoal - g.pos) * Vector3.new(1, 0, 1)).Magnitude < 2
 		local prev = g.st.state
 		local ev
-		g.st, ev = Guard.nextState(g.st, dt, percept, gcFor(g.rival))
+		local cfg = gcFor(g.rival)
+		g.st, ev = AI.nextState(g.st, dt, percept, cfg)
 		local state = g.st.state
 		if state ~= prev then
 			if state == "alert" or state == "chase" then -- aboiement ou grognement pour les joueurs proches (une fois par changement d'état)
@@ -1979,17 +2049,22 @@ local function guardsStep(dt)
 			if mark then
 				mark.Text = MARKS[state] or ""
 			end
-			if state == "chase" or state == "patrol" or state == "return" then
-				g.target = (state == "chase") and target or nil
-			end
 			if state ~= "chase" then
 				g.charge = nil -- l'alarme du nid s'arrête avec la poursuite
 			end
+			if state ~= "intercept" then
+				g.igoal = nil
+			end
 			if state == "chase" then
 				g.target = target or g.target
+				if prev ~= "intercept" and troot then
+					Lot7.guardHelp(g, g.target, troot) -- mission vol/gardiens : il voit le voleur et se lance : les autres coupent la route
+				end
 			elseif state == "return" or state == "patrol" then
 				g.target = nil
 				g.wps = nil
+			elseif state == "alert" then
+				g.target = target
 			end
 		end
 		local look = nil
@@ -1998,20 +2073,26 @@ local function guardsStep(dt)
 		if state ~= "patrol" then
 			g.pt = nil -- vague 1 : la patrouille repart d'un point neuf au retour
 		end
+		local fast = AI.chaseSpeed(r.guardSpeed, twalk, AI.pick(IC.speed, g.rival, { k = 0 }).k, AI.pick(IC.speed, g.rival, { cap = 0 }).cap)
 		if state == "patrol" then
-			-- vague 1 (A2-F1) : points de passage tirés au hasard dans la zone de patrouille, pause de 1,5 à 3 s à chaque point (regard qui balaie)
+			-- mission vol/gardiens : patrouille en 2D (x ET z) dans le rectangle du poste, pauses avec un regard qui fait le tour (aucun angle mort durable)
 			g.pt = g.pt or {}
-			local mode, goalX = Guard.patrolStep(g.pt, dt, g.pos.X, g.cx, g.patrolHalf, rng:NextNumber(), GC.patrol)
+			local mode, gx, gz = AI.patrol2D(g.pt, dt, g.pos.X, g.pos.Z, g.cx, g.patrolZ, g.patrolHalf, g.depth or 0, rng:NextNumber(), rng:NextNumber(), GC.patrol)
 			g.sub = mode
-			if mode == "walk" and goalX then
-				want = true
-				local dx = goalX - g.pos.X
-				g.dir = dx >= 0 and 1 or -1
-				g.pos += Vector3.new(g.dir * math.min(math.abs(dx), r.patrolSpeed * dt), 0, 0)
-				look = Vector3.new(g.dir, 0, 0)
+			if mode == "walk" and gx then
+				local dv = Vector3.new(gx - g.pos.X, 0, gz - g.pos.Z)
+				if dv.Magnitude > 0.01 then
+					want = true
+					look = dv.Unit
+					g.dir = dv.X >= 0 and 1 or -1
+					g.pos += look * math.min(dv.Magnitude, r.patrolSpeed * dt)
+				end
+				g.idleBase = nil
 			else
-				local sx, sz = Guard.scanLook(g.dir, 0, g.pt.scan or 0, math.rad(40))
-				look = Vector3.new(sx, 0, sz)
+				g.idleBase = g.idleBase or g.look
+				local a = (g.pt.scan or 0) * math.pi * 2 / 5 -- un tour complet en 5 s pendant la pause
+				local c, sn = math.cos(a), math.sin(a)
+				look = Vector3.new(g.idleBase.X * c - g.idleBase.Z * sn, 0, g.idleBase.X * sn + g.idleBase.Z * c)
 			end
 		elseif state == "alert" then
 			local to = g.last and (g.last - g.pos) or g.look -- s'arrête et se tourne vers le bruit ou la dernière position vue
@@ -2023,22 +2104,53 @@ local function guardsStep(dt)
 				local step = Vector3.new(to.X, 0, to.Z)
 				g.pos += step.Unit * math.min(step.Magnitude - 3, r.patrolSpeed * 0.7 * dt)
 			end
+		elseif state == "intercept" then
+			-- mission vol/gardiens : court au point de sortie prédit du voleur (position + vitesse x lead, dans la laisse du territoire)
+			local R = AI.leashRadius(g.clampR, state, AI.pick(IC.leash, g.rival, 0))
+			local ix, iz
+			if troot then
+				ix, iz = AI.interceptPoint(troot.Position.X, troot.Position.Z, tvx, tvz, IC.lead or 0.6, g.tx, g.tz, R)
+			elseif g.last then
+				ix, iz = g.last.X, g.last.Z
+			end
+			if ix then
+				g.igoal = Vector3.new(ix, g.pos.Y, iz)
+				local dv = Vector3.new(ix - g.pos.X, 0, iz - g.pos.Z)
+				want = dv.Magnitude > 2
+				if dv.Magnitude > 0.01 then
+					look = dv.Unit
+					g.pos += look * math.min(dv.Magnitude, fast * dt)
+				end
+			end
 		elseif state == "chase" or state == "lostChase" then
-			local goal = (state == "chase" and troot) and Vector3.new(troot.Position.X, g.pos.Y, troot.Position.Z) or g.last
+			local goal = nil
+			if state == "chase" and troot then -- visée avec avance : plus de poursuite en ligne droite derrière un joueur rapide
+				local ld = (IC.lead or 0.6) * 0.5
+				goal = Vector3.new(troot.Position.X + tvx * ld, g.pos.Y, troot.Position.Z + tvz * ld)
+			else
+				goal = g.last
+			end
 			if goal then
 				local aim = aimPoint(g, goal, dt)
 				local dv = Vector3.new(aim.X - g.pos.X, 0, aim.Z - g.pos.Z)
 				want = (goal - g.pos).Magnitude > GC.attackRange
-				if dv.Magnitude > 0.01 then
+				if state == "lostChase" and (goal - g.pos).Magnitude <= 2.5 then
+					want = false
+					local fx, fz = AI.sweep(g.st.lost or 0, 3) -- arrivé à la dernière position : tour complet du regard (recherche)
+					look = Vector3.new(fx, 0, fz)
+				elseif dv.Magnitude > 0.01 then
 					look = dv.Unit
-					g.pos += look * math.min(dv.Magnitude, r.guardSpeed * dt)
+					g.pos += look * math.min(dv.Magnitude, (state == "chase" and fast or r.guardSpeed) * dt)
 				end
-				local flat = Vector3.new(goal.X - g.pos.X, 0, goal.Z - g.pos.Z)
-				if state == "chase" and ts and flat.Magnitude < GC.attackRange and g.cd <= 0 and troot ~= nil and not safeSpot(ts, troot, g) then -- jamais de coup dans la zone sûre (A.5, comme la simulation)
+				local flat = troot and Vector3.new(troot.Position.X - g.pos.X, 0, troot.Position.Z - g.pos.Z) or nil
+				if state == "chase" and ts and flat and flat.Magnitude < GC.attackRange and g.cd <= 0 and not safeSpot(ts, troot, g) then -- jamais de coup dans la zone sûre (A.5, comme la simulation)
 					if hitPlayer(ts, g) then
 						g.cd = GC.attackCd
 					end
 				end
+			else
+				local fx, fz = AI.sweep(g.st.lost or 0, 3)
+				look = Vector3.new(fx, 0, fz)
 			end
 		else -- retour
 			local dv = home - g.pos
@@ -2048,9 +2160,9 @@ local function guardsStep(dt)
 				g.pos += look * math.min(dv.Magnitude, r.patrolSpeed * 1.6 * dt)
 			end
 		end
-		-- le gardien reste dans le disque de SON territoire (Config.TERR), même en poursuite
+		-- le gardien reste dans le disque de SON territoire (Config.TERR), avec une courte laisse en poursuite ou en interception (Config.INTERCEPT.leash)
 		do
-			local nx, nz = Guard.clampToDisc(g.pos.X, g.pos.Z, g.tx, g.tz, g.clampR)
+			local nx, nz = Guard.clampToDisc(g.pos.X, g.pos.Z, g.tx, g.tz, AI.leashRadius(g.clampR, state, AI.pick(IC.leash, g.rival, 0)))
 			g.pos = Vector3.new(nx, g.pos.Y, nz)
 		end
 		-- blocage : devrait bouger mais n'avance pas depuis plus de 4 s -> retour doux à son poste, état remis à zéro
@@ -2058,7 +2170,7 @@ local function guardsStep(dt)
 		local moved = (g.pos - prevPos).Magnitude
 		if Guard.stuckStep(g.stuck, dt, moved, want, GC) then
 			g.pos = Vector3.new(g.cx, g.pos.Y, g.patrolZ)
-			g.wps, g.target, g.last = nil, nil, nil
+			g.wps, g.target, g.last, g.igoal = nil, nil, nil, nil
 			g.st = { state = "patrol", timer = 0, lost = 0 }
 			g.pt = nil
 			g.stuckFixes = (g.stuckFixes or 0) + 1
@@ -2070,7 +2182,7 @@ local function guardsStep(dt)
 		if look and look.Magnitude > 0.01 then
 			-- vague 1 (A2-F2) : demi-tour progressif (turnRate degrés/s, plus vif en poursuite) : le cône de vue suit le visuel, plus de pivot de 180 degrés en une image
 			local lu = look.Unit
-			local rate = math.rad(GC.turnRate or 270) * ((state == "chase" or state == "lostChase") and (GC.chaseTurn or 2.5) or 1)
+			local rate = math.rad(GC.turnRate or 270) * ((state == "chase" or state == "lostChase" or state == "intercept") and (GC.chaseTurn or 2.5) or 1)
 			local nx, nz = Guard.turn(g.look.X, g.look.Z, lu.X, lu.Z, rate * dt)
 			g.look = Vector3.new(nx, 0, nz)
 		end
@@ -2090,9 +2202,9 @@ local ALARM_TEXT = { bell = "🔔 Un fil à clochettes a sonné : les gardiens a
 local function alarmGuards(terr, x, z)
 	for _, g in ipairs(world.guards) do
 		if g.terr == terr and g.st and g.st.state ~= "chase" then
-			g.st = { state = "lostChase", timer = 0, lost = 0 }
+			g.st = Lot7.GuardAI.search(g.st) -- mission vol/gardiens : recherche ACTIVE (va voir, balaie à 360°, cherche des cibles) : l'alarme ne rend plus aveugle
 			g.last = Vector3.new(x, g.pos.Y, z)
-			g.target, g.wps = nil, nil
+			g.target, g.wps, g.scan = nil, nil, 0
 			if g.mark then
 				g.mark.Text = "❗"
 			end
@@ -2180,6 +2292,189 @@ function castleEnter(s)
 	s.castle = { deaths = 0, maxRoom = 1, t0 = nil, finished = false }
 	castleTeleport(s, 1, -4)
 	notify(s.player, "🏰 Le Château : traverse 5 salles à pièges (pics, lames, boulets, portes). Le chrono démarre à la première salle. Coffre final : œuf rare !", "event")
+end
+
+---------------------------------------------------------------- Mission vol/gardiens : salon du Château (castle_interior_r2) hors de la carte
+-- L'invite du Château (porte du donjon) téléporte au salon (Lot7.Hall.enter) ; la Porte de l'Arène lance les salles à pièges (castleEnter) ; la Sortie
+-- ramène devant la porte du donjon. Plan, points et anti-coincé : module pur CastleHall. Tout est décidé par le serveur (invites + distance).
+function Lot7.Hall.build(assets)
+	local H, M = Lot7.Hall, Lot7.Hall.M
+	if H.folder then
+		H.folder:Destroy()
+		H.folder = nil
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "CastleHall"
+	folder.Parent = workspace
+	H.folder = folder
+	local model = assets and assets.cloneModel and assets.cloneModel("castle", "interior") or nil
+	local L, porteRef = nil, nil
+	if model then
+		local ok = pcall(function()
+			model.Name = "CastleInterior"
+			model.Parent = folder
+			local cf, size = model:GetBoundingBox()
+			local O = M.ORIGIN
+			model:PivotTo(model:GetPivot() + (Vector3.new(O.x, O.y + size.Y / 2, O.z) - cf.Position)) -- bas de la boîte sur le plancher du salon
+			local cf2, size2 = model:GetBoundingBox()
+			local slotParts = {}
+			for _, d in ipairs(model:GetDescendants()) do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+					if d.Name:sub(1, 7) == "SlotPet" then
+						d.CanCollide = false
+						slotParts[#slotParts + 1] = d
+					elseif d.Name:sub(1, 10) == "PorteArene" then
+						d.CanCollide = false -- la porte est un passage (invite), jamais un mur qui coince
+						porteRef = d
+					end
+				end
+			end
+			table.sort(slotParts, function(a, b)
+				return a.Name < b.Name
+			end)
+			local sl = {}
+			for i, p in ipairs(slotParts) do
+				sl[i] = { x = p.Position.X, y = p.Position.Y + p.Size.Y / 2, z = p.Position.Z }
+			end
+			L = M.layout({ cx = cf2.Position.X, cy = cf2.Position.Y, cz = cf2.Position.Z, sx = size2.X, sy = size2.Y, sz = size2.Z }, sl, porteRef and { x = porteRef.Position.X, y = porteRef.Position.Y, z = porteRef.Position.Z } or nil)
+		end)
+		if not ok then
+			pcall(function()
+				model:Destroy()
+			end)
+			model, L, porteRef = nil, nil, nil
+		end
+	end
+	L = L or M.fallback()
+	local b = L.box
+	local function part(props)
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		for k, v in pairs(props) do
+			p[k] = v
+		end
+		p.Parent = folder
+		return p
+	end
+	-- dalle de sécurité (fond sûr) sous tout le salon, avec une marge
+	part({ Name = "HallSafeFloor", Size = Vector3.new(b.sx + M.MARGIN * 2, 2, b.sz + M.MARGIN * 2), Position = Vector3.new(b.cx, L.floorY - 1, b.cz), Color = Color3.fromRGB(120, 112, 104), Material = Enum.Material.Slate })
+	if not model then -- salon procédural : murs, plafond, lumière
+		local F = M.FALLBACK
+		for _, w in ipairs({ { 0, -F.d / 2, F.w, 1.5 }, { 0, F.d / 2, F.w, 1.5 }, { -F.w / 2, 0, 1.5, F.d }, { F.w / 2, 0, 1.5, F.d } }) do
+			part({ Name = "HallWall", Size = Vector3.new(w[3], F.h, w[4]), Position = Vector3.new(b.cx + w[1], L.floorY + F.h / 2, b.cz + w[2]), Color = Color3.fromRGB(150, 142, 132), Material = Enum.Material.Slate })
+		end
+		local roof = part({ Name = "HallRoof", Size = Vector3.new(F.w, 1.5, F.d), Position = Vector3.new(b.cx, L.floorY + F.h, b.cz), Color = Color3.fromRGB(96, 70, 52), Material = Enum.Material.Wood })
+		local lamp = Instance.new("PointLight")
+		lamp.Range, lamp.Brightness, lamp.Color = 60, 1.4, Color3.fromRGB(255, 214, 160)
+		lamp.Parent = roof
+	end
+	-- socles (procédural) et galerie : les 9 créatures les plus rares du bestiaire, une par SlotPet
+	local gallery = M.gallery(Config, M.SLOTS)
+	for i, sp in ipairs(L.slots) do
+		if not model then
+			part({ Name = "HallPedestal", Size = Vector3.new(4, 1, 4), Position = Vector3.new(sp.x, sp.y - 0.5, sp.z), Color = Color3.fromRGB(210, 196, 170), Material = Enum.Material.Marble })
+		end
+		local idx = gallery[i]
+		if idx then
+			pcall(function()
+				local pm, lift = Builder.pet(idx, 1, 1)
+				pm.Parent = folder
+				pm:PivotTo(CFrame.new(sp.x, sp.y + (lift or 1.5), sp.z))
+				for _, d in ipairs(pm:GetDescendants()) do
+					if d:IsA("BasePart") then
+						d.Anchored = true
+						d.CanCollide = false
+					end
+				end
+			end)
+		end
+	end
+	-- Porte de l'Arène (invite) : sur la pièce PorteArene du modèle, sinon une arche procédurale
+	local porte = porteRef
+	if not porte then
+		local P = L.porte
+		porte = part({ Name = "PorteArene", Size = Vector3.new(10, 8, 1), Position = Vector3.new(P.x, L.floorY + 4, P.z), Color = Color3.fromRGB(255, 120, 60), Material = Enum.Material.Neon, Transparency = 0.35, CanCollide = false })
+		part({ Name = "PorteAreneTop", Size = Vector3.new(14, 2, 2), Position = Vector3.new(P.x, L.floorY + 9, P.z), Color = Color3.fromRGB(96, 92, 104), Material = Enum.Material.Slate })
+	end
+	local pr = Instance.new("ProximityPrompt")
+	pr.ActionText, pr.ObjectText = "Entrer", "⚔️ Porte de l'Arène (salles à pièges)"
+	pr.HoldDuration, pr.MaxActivationDistance, pr.RequiresLineOfSight = 0.6, 12, false
+	CollectionService:AddTag(pr, "HallArena")
+	pr.Parent = porte
+	-- Sortie : dalle lumineuse près du point d'arrivée
+	local ex = part({ Name = "HallExit", Size = Vector3.new(6, 0.4, 6), Position = Vector3.new(L.exit.x, L.floorY + 0.2, L.exit.z), Color = Color3.fromRGB(110, 210, 255), Material = Enum.Material.Neon, Transparency = 0.3, CanCollide = false })
+	local px = Instance.new("ProximityPrompt")
+	px.ActionText, px.ObjectText = "Sortir", "🚪 Retour devant le donjon"
+	px.HoldDuration, px.MaxActivationDistance, px.RequiresLineOfSight = 0.4, 10, false
+	CollectionService:AddTag(px, "HallExit")
+	px.Parent = ex
+	H.L = L
+	workspace:SetAttribute("HallCenter", Vector3.new(b.cx, L.floorY, b.cz)) -- client : cinématique de première entrée (ZoneIntro « hall »)
+	workspace:SetAttribute("HallBox", Vector3.new(b.sx, b.sy, b.sz))
+	return model ~= nil
+end
+
+function Lot7.Hall.ensure()
+	if not Lot7.Hall.L then
+		Lot7.Hall.build(nil)
+	end
+	return Lot7.Hall.L
+end
+
+local function hallPut(s, x, y, z)
+	local root = getRoot(s.player)
+	if root then
+		root.CFrame = CFrame.new(x, y, z)
+		root.AssemblyLinearVelocity = Vector3.zero
+		s.noCheckUntil = os.clock() + 2 -- téléportation voulue : pas de faux positif du contrôle de vitesse
+		s.lastPos = nil
+	end
+end
+
+function Lot7.Hall.enter(s)
+	local L = Lot7.Hall.ensure()
+	if #s.carry > 0 then
+		return notify(s.player, "🥚 Rapporte d'abord tes œufs à ta base avant d'entrer au Château.")
+	end
+	s.hall = true
+	hallPut(s, L.spawn.x, L.spawn.y, L.spawn.z)
+	notify(s.player, "🏰 Le salon du Château : la Porte de l'Arène mène aux salles à pièges, la dalle bleue te ramène dehors.", "event")
+end
+
+function Lot7.Hall.exit(s)
+	s.hall = nil
+	local e = castleWorld and castleWorld.entry
+	if e then
+		local x, z = Lot7.Hall.M.outside(e.Position.X, e.Position.Z, 12)
+		hallPut(s, x, e.Position.Y + 4, z)
+	elseif s.plot then
+		hallPut(s, s.plot.spawn.Position.X, s.plot.spawn.Position.Y + 4, s.plot.spawn.Position.Z)
+	end
+end
+
+-- Anti-coincé (4 fois par seconde, boucle fastTick) : un joueur du salon tombé sous la dalle ou sorti de la boîte est replacé ; très loin (réapparu à sa base) : n'est plus « au salon ».
+function Lot7.Hall.step()
+	local L = Lot7.Hall.L
+	if not L then
+		return
+	end
+	for player, s in pairs(sessions) do
+		if s.hall then
+			local root = getRoot(player)
+			if root then
+				local p = root.Position
+				if not Lot7.Hall.M.inside(L, p.X, p.Y, p.Z, 300) and p.Y > L.floorY - 200 then
+					s.hall = nil -- réapparu ailleurs (mort, base) : plus au salon
+				elseif Lot7.Hall.M.needsRescue(L, p.X, p.Y, p.Z) then
+					hallPut(s, L.spawn.x, L.spawn.y, L.spawn.z)
+					notify(player, "🏰 Replacé dans le salon du Château.")
+				end
+			end
+		end
+	end
 end
 
 -- Donne un œuf dans un emplacement libre (protégé quelques secondes) ; base pleine : l'équivalent de la moitié du prix en pièces. Retourne true si l'œuf est placé.
@@ -2334,6 +2629,7 @@ function castleFinish(s, root, prompt)
 	Builder.openChest()
 	local seconds = os.clock() - c.t0
 	local reward = Castle.reward(seconds, income(s), c.deaths)
+	reward.eggTier = Lot7.Heist.castleEgg(Config, s.data.heist, reward.eggTier, os.time()) -- mission vol/gardiens (audit C, V8) : 3 œufs Légendaire du Château par jour UTC, au-delà Épique
 	s.data.coins += reward.coins
 	local placed = giveEgg(s, reward.eggTier, "g") -- vitrine : coffre du Château = gagné en jouant
 	qp(s, "castle", 1)
@@ -2485,7 +2781,7 @@ local function fastTick(dt)
 					end
 				else
 					local e = table.remove(s.carry, 1)
-					d.slots[i] = { k = "e", t = e.t, ends = os.time() + e.rem, shield = os.time() + shieldTime(s), rv = (e.rv == true or (e.belt == true and e.paid == 0)) or nil, rvAt = e.rvAt, og = e.og, fx = e.fx } -- lot 18 : fx (créature garantie) suit l'œuf ; vitrine : origine figée portée par l'œuf ; lot 7b : un œuf gratuit (bienvenue) ou volé par corbeau reste non indemnisable
+					d.slots[i] = { k = "e", t = e.t, ends = os.time() + e.rem, shield = os.time() + shieldTime(s), rv = (e.rv == true or (e.belt == true and e.paid == 0)) or nil, rvAt = e.rvAt, og = e.og, fx = e.fx, nst = e.nst } -- lot 18 : fx (créature garantie) suit l'œuf ; vitrine : origine figée portée par l'œuf ; lot 7b : un œuf gratuit (bienvenue) ou volé par corbeau reste non indemnisable
 					refreshPad(s, i)
 					Builder.burst(s.plot.pads[i].part.Position + Vector3.new(0, 2, 0), Config.TIERS[e.t].color, 12, false)
 					rebuildCarry(s)
@@ -2540,6 +2836,16 @@ local function slowTick(dt)
 		if not n.egg then
 			n.rt -= dt
 			if n.rt <= 0 then
+				setNestEgg(n, wpick(Config.foldWeights(n.weights or Config.RIVALS[n.rival].weights)))
+			end
+		elseif os.clock() - (n.born or 0) > Lot7.Heist.CFG.staleSeconds then -- mission vol/gardiens : œuf intact trop longtemps (verrouillé pour les présents) : nouveau tirage
+			local held = false
+			for _, h in pairs(holds) do
+				if n.eggPart and h.prompt and h.prompt.Parent == n.eggPart then
+					held = true
+				end
+			end
+			if not held then
 				setNestEgg(n, wpick(Config.foldWeights(n.weights or Config.RIVALS[n.rival].weights)))
 			end
 		end
@@ -2641,6 +2947,12 @@ RunService.Heartbeat:Connect(function(dt)
 		local d2 = acc2
 		acc2 = 0
 		fastTick(d2)
+		if Lot7.Hall.L then
+			local okH, errH = pcall(Lot7.Hall.step) -- mission vol/gardiens : anti-coincé du salon du Château (4 fois par seconde)
+			if not okH then
+				warn("[salon] " .. tostring(errH))
+			end
+		end
 	end
 	acc1 += dt
 	if acc1 >= 1 then
@@ -3122,7 +3434,7 @@ function actions.sellEgg(s, i)
 	if not sl or sl.k ~= "e" then
 		return
 	end
-	local gain = Config.eggSellValue(sl.t)
+	local gain = Lot7.Heist.sellValue(Config, sl.t, income(s), sl.nst == true) -- mission vol/gardiens (audit C, V7) : œuf pris dans un nid = min(25 % du prix, 3 min de revenu)
 	s.data.coins += gain
 	s.data.slots[i] = false
 	refreshPad(s, i)
@@ -3344,6 +3656,10 @@ function actions.cineSeen(s, id)
 			end
 			return
 		end
+	end
+	if Lot7.ZoneIntro.isId(id) and not s.data.cine[id] then -- mission vol/gardiens : cinématique de première entrée dans une zone (liste blanche ZoneIntro.IDS)
+		s.data.cine[id] = true
+		sync(s)
 	end
 end
 
@@ -6925,6 +7241,7 @@ local function onJoin(player)
 		s.carry = {}
 		s.carryParts = {}
 		s.lastPos = nil
+		s.hall = nil -- mission vol/gardiens : réapparition = plus au salon du Château
 		s.followers = {}
 		applySpeed(s)
 		task.spawn(function()

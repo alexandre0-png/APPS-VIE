@@ -20,6 +20,7 @@ local Cinema = require(Shared:WaitForChild("Cinema")).new(Easing)
 local CinematicKitMod = require(Shared:WaitForChild("CinematicKit"))
 local Kit = CinematicKitMod.new(Easing, Cinema)
 local Castle = require(Shared:WaitForChild("Castle"))
+local ZoneIntro = require(Shared:WaitForChild("ZoneIntro")) -- mission vol/gardiens : cinématique de première entrée dans chaque zone
 local UpgradeMod = require(Shared:WaitForChild("Upgrade")).new(Config, Easing)
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RAction = Remotes:WaitForChild("Action")
@@ -268,7 +269,7 @@ local function onShot(id, index)
 	caption.Text = shot.text
 	caption.TextTransparency = 1
 	TweenService:Create(caption, TweenInfo.new(0.3), { TextTransparency = 0 }):Play()
-	header.Text = (TITLES[id] or "🎬") .. "   " .. index .. "/" .. #plan.seq.shots
+	header.Text = (TITLES[id] or ZoneIntro.title(id) or "🎬") .. "   " .. index .. "/" .. #plan.seq.shots
 	if shot.title then
 		titleCard.Text = shot.title
 		titleCard.TextTransparency = 1
@@ -363,7 +364,17 @@ end
 
 -- Retourne true si la cinématique a démarré ou été mise en file. Ne lève jamais d'erreur.
 local function begin(id, def, ctx, chain, kit)
-	if failed[id] or not (kit and Config.Cinematics.enabled == true or Config.cineEnabled(id)) then
+	local zone = ZoneIntro.isId(id) -- mission vol/gardiens : les cinématiques de zone ont leur propre interrupteur (ZoneIntro.enabled)
+	local function gate()
+		if zone then
+			return Config.Cinematics.enabled == true and ZoneIntro.enabled == true
+		end
+		if kit then
+			return Config.Cinematics.enabled == true
+		end
+		return Config.cineEnabled(id)
+	end
+	if failed[id] or not gate() then
 		return false
 	end
 	if kit then
@@ -389,9 +400,9 @@ local function begin(id, def, ctx, chain, kit)
 		resolved[i] = cf
 	end
 	local started = false
-	Easing.guard(kit and function()
-		return Config.Cinematics.enabled == true
-	end or Config.cineEnabled, failed, id, function()
+	Easing.guard(function()
+		return gate()
+	end, failed, id, function()
 		local result = director.request(id, seq, os.clock(), chain)
 		if result == "refused" then
 			return
@@ -639,6 +650,49 @@ do
 	player:GetAttributeChangedSignal("BaseLevel"):Connect(onLevel)
 	onLevel()
 end
+
+-- Mission vol/gardiens : cinématique de PREMIÈRE ENTRÉE dans chaque zone (ZoneIntro), une fois par joueur (d.cine, mémorisé dès le début : un départ
+-- en cours de route ne la rejoue pas), seulement au calme (ni œuf porté, ni poursuite, ni coup récent, ni autre cinématique). Vérifié 2 fois par seconde.
+task.spawn(function()
+	local lastZoneAt, playedNow = -1000, {}
+	while true do
+		task.wait(0.5)
+		local ok, err = pcall(function()
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if not (state and root) or director.isActive() then
+				return
+			end
+			local p = root.Position
+			local hc, hb = workspace:GetAttribute("HallCenter"), workspace:GetAttribute("HallBox")
+			local inHall = typeof(hc) == "Vector3" and typeof(hb) == "Vector3" and math.abs(p.X - hc.X) <= hb.X / 2 + 4 and math.abs(p.Z - hc.Z) <= hb.Z / 2 + 4 and math.abs(p.Y - hc.Y) <= hb.Y + 20
+			local key = ZoneIntro.zoneAt(Config, p.X, p.Z, inHall)
+			if not key then
+				return
+			end
+			local dctx = dangerCtx(true)
+			local seen = {}
+			for k, v in pairs(state.cine or {}) do
+				seen[k] = v
+			end
+			for k in pairs(playedNow) do
+				seen[k] = true
+			end
+			if not ZoneIntro.shouldPlay(key, { seen = seen, carrying = (state.carry or 0) > 0, chased = dctx.chased, hurtRecently = dctx.sinceHit < 6, busy = dctx.dead, lastAt = lastZoneAt, now = os.clock() }) then
+				return
+			end
+			local def = ZoneIntro.def(key)
+			local cx, cy, cz = ZoneIntro.center(Config, key, p.X, p.Z, inHall and { x = hc.X, y = hc.Y, z = hc.Z } or nil)
+			if def and cx and begin(def.id, def, { cf = CFrame.new(cx, cy, cz) }, false) then
+				playedNow[def.id] = true
+				lastZoneAt = os.clock()
+				markSeen(def.id)
+			end
+		end)
+		if not ok then
+			warn("[Cinematics] zones : " .. tostring(err))
+		end
+	end
+end)
 
 -- Revoir (menu Plus) : événement local déclenché par l'interface.
 local replay = Instance.new("BindableEvent")
