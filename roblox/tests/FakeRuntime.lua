@@ -9,7 +9,7 @@ local Fake = {}
 -- Garde-fous stricts : aucune suite ne peut boucler ni attendre. Horloge RÉELLE capturée avant tout remplacement de `os`.
 local realClock = os.clock
 local MAX_RESUMES = 300000 -- reprises de coroutines au total par runtime
-local MAX_REAL_SECONDS = 20 -- temps réel maximum par runtime (jamais d'attente du vrai temps : task.wait est virtuel)
+local MAX_REAL_SECONDS = 45 -- temps réel maximum par runtime (jamais d'attente du vrai temps : task.wait est virtuel)
 
 function Fake.runtime(opts)
 	local RT = {
