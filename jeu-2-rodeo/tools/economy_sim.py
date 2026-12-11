@@ -198,26 +198,26 @@ LEVELS = {
                                ("VAR", 6), ("COINS", 24000), ("BOSS", 1)]),
     ],
     "Neige": [
-        ("Premieres neiges", [("EXPL", 6), ("SEEN", 4), ("CAPT", 4), ("COINS", 2500)]),
+        ("Premieres neiges", [("EXPL", 6), ("SEEN", 4), ("CAPT", 4), ("COINS", 5000)]),
         ("La banquise", [("EXPL", 14), ("SEEN", 7), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 2, 2000),
-                         ("COINS", 7500), ("HAB", 2, 3)]),
+                         ("COINS", 12000), ("HAB", 2, 3)]),
         ("Aurores", [("EXPL", 25), ("SEEN", 9), ("CAPT", 7), ("RIDE", 1, 7), ("DISTRUNS", 3, 2500),
-                     ("SURV", 1, 75), ("COINS", 15000)]),
+                     ("SURV", 1, 75), ("COINS", 25000)]),
         ("Blizzard", [("EXPL", 38), ("CAPT", 9), ("SWAPRUNS", 5, 8), ("DISTRUNS", 5, 3000), ("VAR", 5),
-                      ("CLEAN", 5), ("COINS", 26000), ("HAB", 3, 4)]),
+                      ("CLEAN", 5), ("COINS", 40000), ("HAB", 3, 4)]),
         ("L'ours polaire ancestral", [("EXPL", 55), ("SEEN", 10), ("CAPT", 9), ("RIDE", 1, 8), ("DISTRUNS", 5, 3500),
-                                      ("VAR", 7), ("COINS", 40000), ("BOSS", 1)]),
+                                      ("VAR", 7), ("COINS", 60000), ("BOSS", 1)]),
     ],
     "Antique": [
-        ("Les ruines", [("EXPL", 6), ("SEEN", 4), ("CAPT", 4), ("COINS", 3500)]),
+        ("Les ruines", [("EXPL", 6), ("SEEN", 4), ("CAPT", 4), ("COINS", 7000)]),
         ("La Grande Muraille", [("EXPL", 16), ("SEEN", 7), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 2, 2500),
-                                ("COINS", 11000), ("HAB", 2, 3)]),
+                                ("COINS", 18000), ("HAB", 2, 3)]),
         ("Le temple", [("EXPL", 30), ("SEEN", 9), ("CAPT", 8), ("RIDE", 1, 7), ("DISTRUNS", 3, 3000),
-                       ("SURV", 1, 90), ("COINS", 22000)]),
+                       ("SURV", 1, 90), ("COINS", 35000)]),
         ("Le labyrinthe", [("EXPL", 45), ("CAPT", 9), ("SWAPRUNS", 5, 9), ("DISTRUNS", 5, 3500), ("VAR", 6),
-                           ("COINS", 38000), ("HAB", 4, 4)]),
+                           ("COINS", 55000), ("HAB", 4, 4)]),
         ("L'hydre ancestrale", [("EXPL", 65), ("SEEN", 11), ("CAPT", 10), ("RIDE", 1, 8), ("DISTRUNS", 5, 4000),
-                                ("VAR", 8), ("COINS", 58000), ("BOSS", 1)]),
+                                ("VAR", 8), ("COINS", 85000), ("BOSS", 1)]),
     ],
 }
 
@@ -227,7 +227,7 @@ LEVELS = {
 # ====================================================================================================================
 def fmt(n):
     if isinstance(n, float) and abs(n) < 10 and n != int(n):
-        return f"{n:.1f}".replace(".", ",")
+        return f"{n:.2f}".rstrip("0").rstrip(".").replace(".", ",")
     return f"{int(round(n)):,}".replace(",", " ")
 
 
