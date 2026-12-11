@@ -86,4 +86,14 @@ return function(env)
 	check("known : clé absente, nil ou non texte -> nil (l'appelant garde l'emoji)", IconKeys.known(icons, "pet_inconnu") == nil and IconKeys.known(icons, nil) == nil and IconKeys.known(icons, 4) == nil and IconKeys.known(nil, "PetChat_v2") == nil)
 	check("species sans table de modèles -> nil (repli emoji)", IconKeys.species({}, 1) == nil and IconKeys.species(nil, 1) == nil)
 	check("Emoji de repli d'un œuf : Config.iconFallback garde 🥚 pour les œufs", Config.iconFallback("egg_r3") == "🥚")
+
+	suite("Icônes : URL publiée")
+	local folder = { GetAttribute = function(_, k)
+		if k == "PetChat_v2" then
+			return "rbxassetid://1"
+		end
+		return nil
+	end }
+	check("urlOf : clé connue et publiée -> son URL", IconKeys.urlOf(folder, icons, "PetChat_v2") == "rbxassetid://1")
+	check("urlOf : clé connue non publiée, clé inconnue, dossier absent -> nil (rien à l'écran)", IconKeys.urlOf(folder, icons, "oeuf_r1") == nil and IconKeys.urlOf(folder, icons, "pet_inconnu") == nil and IconKeys.urlOf(nil, icons, "PetChat_v2") == nil)
 end

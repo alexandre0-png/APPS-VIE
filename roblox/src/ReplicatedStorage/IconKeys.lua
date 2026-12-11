@@ -35,6 +35,18 @@ function IconKeys.egg(tier)
 	return "oeuf_r" .. tostring(tier)
 end
 
+-- URL de l'icône publiée par le serveur (attribut du dossier Icons, clé = nom) ; nil si la clé est inconnue ou pas encore publiée.
+function IconKeys.urlOf(folder, icons, key)
+	if folder == nil or IconKeys.known(icons, key) == nil then
+		return nil
+	end
+	local url = folder:GetAttribute(key)
+	if type(url) == "string" and url ~= "" then
+		return url
+	end
+	return nil
+end
+
 -- La clé n'est retenue que si elle appartient à la famille d'icônes (Config.ICONS) : sinon nil, et l'appelant garde son emoji.
 function IconKeys.known(icons, key)
 	if type(key) == "string" and type(icons) == "table" and icons[key] ~= nil then
