@@ -17,6 +17,14 @@ Résultats : `audit/G_MONDE_RESULTATS.md`. Rien n'a été joué dans Studio.
 - Arène : gradins du milieu, segments sans fente, dalle d'entrée, piliers lumineux, arche agrandie 24 x 18. Pas de minimap.
 - Salon du Château : pièce `Teleport` du modèle = arrivée (si présente). Tapis rond de maison supprimé (23 meubles).
 - Tests : `tests/securite.luau` (46 assertions) ; `housedecor.luau`, `modeles.luau`, `run.luau` mis à jour.
+## TUTORIEL UNIFIÉ ET AGENDA (2026-12-11)
+
+Rien n'a été joué dans Studio (voir `A_FAIRE_UTILISATEUR.md` §0sexies et `TUTO_CALENDRIER_NOTES.md`).
+- **Un seul tutoriel** : `Onboarding` passe en v2, 7 étapes (chiper, œuf à la base, éclosion, Collection, maison, économie, Arène), toujours décidées par le serveur. Le client ne fournit que « Passer » (`onbSkip`), « Rejouer » (`onbReplay`, seulement si terminé ou passé, 1 demande / 5 s) et l'accusé d'ouverture de la Collection (`onbSeen`, liste blanche `Onboarding.SEEN`, éclosion revérifiée par le serveur). Champ de profil `onb` : `done` (nombre de fins ou de passages) ajouté, migration idempotente d'un `onb` v1 par identifiant d'étape (gift -> œuf, income -> économie), aucun changement de version du profil. Télémétrie : `tut_step6`, `tut_step7`, `tut_replay`.
+- Les anciennes guidances parallèles ne sont plus affichées par le HUD (`Config.tutorial` / `Config.TUTORIAL`, `Config.nextHint`, rangée « Revoir le tutoriel » en cinématique) ; les fonctions restent dans `Config` (testées, sans appelant côté client).
+- **Agenda** : module pur `Agenda` (ReplicatedStorage) + onglet « 📆 Agenda » du panneau Bonus, calculé côté client sur `workspace:GetServerTimeNow()` à partir de la logique existante (`Rewards`, `Config.TIMED_EVENTS` / `EVENTS_CAL` / `WEEKLY_ROTATION`, `SeasonData`, `Calendar.rewardText`). Aucune règle, aucun remote ni état de profil nouveau.
+- **Cinématiques de zone** : déjà en place (mission vol/gardiens : `ZoneIntro`, 6 zones, mémorisées par joueur, caméras en code) ; aucun changement.
+- Tests : `tests/onboarding.luau` réécrit (75 assertions), `tests/agenda.luau` (43 assertions, branché dans `run.luau`), `python3 roblox/tests/run_agenda.py`.
 
 ## VOL ET GARDIENS : vol plus dur, gardiens qui poursuivent, salon du Château, cinématiques de zone (2026-12-11)
 

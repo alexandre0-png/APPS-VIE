@@ -5,6 +5,13 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0sexies. Tutoriel unifié et Agenda (2026-12-11) : rien n'a été joué dans Studio (détails : `TUTO_CALENDRIER_NOTES.md`)
+
+- [ ] **Tutoriel (nouveau joueur, compte neuf ou profil vidé)** : la carte d'objectif en haut affiche « Étape 1/7 … 7/7 » dans l'ordre chiper un œuf (flèche vers l'enclos sauvage), le ramener à la base, éclosion, ouvrir la Collection (bouton Pets), maison (niveau 2), économie (10 pièces tombées), Arène. Aucune autre carte ni conseil isolé ne s'ajoute en même temps. « Passer › » l'arrête pour de bon, même après reconnexion.
+- [ ] **Rejouer** : menu Plus (⚙️) > « Rejouer le tutoriel » repart de l'étape 1 (bouton grisé « En cours » pendant le tutoriel). Après reconnexion, un tutoriel terminé ou passé ne repart pas tout seul.
+- [ ] **Agenda** : Bonus (🎁) > onglet « 📆 Agenda » : trois groupes (En cours / Bientôt / Plus tard) avec heure dorée, week-end chanceux, semaine du type, Noël / Printemps / Été / Halloween, passe de combat (fin de saison), prochains jours du calendrier. Vérifie : lisible sur téléphone (360 px), compte à rebours qui avance toutes les 20 s, bouton « Réclamer » sur la ligne du jour (même résultat que l'onglet Calendrier), heure alignée sur l'heure serveur (UTC), pas sur ton fuseau.
+- [ ] **Cinématiques de zone** : déjà livrées avec la mission vol/gardiens (voir §0quinquies « Vol, gardiens… ») ; rien de nouveau ici, sauf qu'elles ne se déclenchent pas pendant une étape du tutoriel d'un joueur qui est en train de chiper (comportement existant : jamais avec un œuf en main).
+
 ## 0. Écran de chargement (nouveau, jamais vu dans Studio)
 
 - [ ] **À vérifier dans Studio / sur téléphone** : (1) l'image d'accroche s'affiche (le Decal 140180423430231 doit être approuvé et chargeable par la place ; sinon seul le fond bleu nuit et la barre s'affichent, sans erreur) ; (2) téléphone en portrait (titre entier, bandes bleu nuit autour) et en paysage (plein écran) ; (3) texte « Chargement des œufs… » lisible à 360 px de large ; (4) durée : au moins 2 s, jamais plus de 25 s ; (5) disparition en fondu au premier spawn du personnage, rien ne reste à l'écran ; (6) même chose dans le hub et dans la partie. Dis-moi si l'image est rognée de façon gênante sur un écran donné.

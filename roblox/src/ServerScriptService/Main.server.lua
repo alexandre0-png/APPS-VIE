@@ -1223,7 +1223,7 @@ function Lot7.dropSlot(s, i)
 end
 Lot7.PASSIVE = {
 
- sync = true, shopEv = true, seasonView = true, top = true, ravenList = true, cineSeen = true, evoPreview = true, onbSkip = true }
+ sync = true, shopEv = true, seasonView = true, top = true, ravenList = true, cineSeen = true, evoPreview = true, onbSkip = true, onbSeen = true, onbReplay = true }
 
 function hatch(s, i, quiet)
 	local d = s.data
@@ -3439,18 +3439,18 @@ function actions.newbieOff(s)
 end
 
 -- Lot 17 : onboarding. Le serveur décide de tout (Onboarding.lua) : le client ne fournit AUCUN fait, seul « Passer » (onbSkip) existe et ne fait que terminer le tutoriel.
-function L15.onb(s, kind, arg)
+function L15.onb(s, kind, arg, facts)
 	local d = s.data
 	if not L15.Onb.active(d.onb) then
 		return
 	end
-	local advanced, info = L15.Onb.event(d.onb, kind, arg, os.time())
+	local advanced, info = L15.Onb.event(d.onb, kind, arg, os.time(), facts)
 	if advanced then
 		if info == "done" then
 			notify(s.player, "🎉 Tutoriel terminé : à toi de jouer !", "buy")
 			tele.event(s.player, "onboarding", "tut_done")
 		else
-			tele.event(s.player, "onboarding", "tut_step" .. tostring(d.onb.step)) -- étape atteinte (2 à 5) ; noms fermés dans Telemetry.ONBOARDING
+			tele.event(s.player, "onboarding", "tut_step" .. tostring(d.onb.step)) -- étape atteinte (2 à 7) ; noms fermés dans Telemetry.ONBOARDING
 		end
 		RState:FireClient(s.player, snapshot(s))
 	end
@@ -3466,12 +3466,35 @@ function L15.onbTick(s, dt)
 	end
 	s.onbT = 0
 	local root = getRoot(s.player)
-	L15.onb(s, "tick", { near = root ~= nil and s.plot ~= nil and alive(s.player) and inPlot(s, root), hatched = s.data.hatched, level = s.baseLevel or 1 })
+	L15.onb(s, "tick", { near = root ~= nil and s.plot ~= nil and alive(s.player) and inPlot(s, root), hatched = s.data.hatched, level = s.baseLevel or 1, stolen = s.data.stolen })
 end
 
 function actions.onbSkip(s)
 	if L15.Onb.skip(s.data.onb) then
 		tele.event(s.player, "onboarding", "tut_skip")
+		RState:FireClient(s.player, snapshot(s))
+	end
+end
+
+-- Tutoriel unifié : accusé d'ouverture d'un écran (liste blanche Onboarding.SEEN). Le client ne fournit AUCUN fait : le serveur revérifie lui-même l'éclosion.
+function actions.onbSeen(s, id)
+	if type(id) ~= "string" or #id > 16 then
+		return
+	end
+	L15.onb(s, "seen", id, { hatched = s.data.hatched })
+end
+
+-- Tutoriel unifié : « Rejouer le tutoriel » (bouton du menu Plus). Seulement si la séquence est terminée ou passée ; une demande toutes les 5 s au plus.
+function actions.onbReplay(s)
+	local t = os.clock()
+	if s.onbReplayAt and t - s.onbReplayAt < 5 then
+		return
+	end
+	s.onbReplayAt = t
+	if L15.Onb.replay(s.data.onb) then
+		L15.Onb.resume(s.data.onb, os.time())
+		tele.event(s.player, "onboarding", "tut_replay")
+		notify(s.player, "🎓 Tutoriel relancé : suis la carte d'objectif en haut de l'écran.")
 		RState:FireClient(s.player, snapshot(s))
 	end
 end
