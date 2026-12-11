@@ -2469,12 +2469,12 @@ Config.BASE_WEIGHTS2 = { 1, 2, 4, 15, 50, 180, 700, 2500, 2500, 9000 } -- lot 9 
 Config.BASE_LEVELS2 = {
 	{ score = 0, name = "Enclos de bois", emoji = "🪵", model = "level1", size = 52, slots = 0, income = 0, lock = 0 },
 	{ score = 18, name = "Chalet du Couvoir", emoji = "🛖", model = "l2", size = 56, slots = 1, income = 0.05, lock = 20 },
-	{ score = 337, name = "Maison-Tour", emoji = "🏡", model = "l3", size = 58, slots = 1, income = 0.10, lock = 25, alarm = true },
+	{ score = 337, name = "Maison-Tour", emoji = "🏡", model = "l3", size = 58, slots = 1, income = 0.10, lock = 25 },
 	{ score = 1092, name = "Maison à l'auvent", emoji = "🏠", model = "l4", size = 60, slots = 2, income = 0.15, lock = 30 },
-	{ score = 1866, name = "Maison au garage", emoji = "🏘️", model = "l5", size = 64, slots = 2, income = 0.20, lock = 35, guardDog = true },
+	{ score = 1866, name = "Maison au garage", emoji = "🏘️", model = "l5", size = 64, slots = 2, income = 0.20, lock = 35 },
 	{ score = 4695, name = "Villa moderne", emoji = "🏢", model = "l6", size = 66, slots = 3, income = 0.30, lock = 40 },
 	{ score = 17754, name = "Grande villa", emoji = "🏰", model = "l7", size = 68, slots = 3, income = 0.40, lock = 50, needTier = 5 },
-	{ score = 64000, name = "Château doré", emoji = "👑", model = "l8", size = 72, slots = 4, income = 0.50, lock = 60, needTier = 6, shieldBonus = 10 },
+	{ score = 64000, name = "Château doré", emoji = "👑", model = "l8", size = 72, slots = 4, income = 0.50, lock = 60, needTier = 6 },
 }
 -- Montée de niveau de la maison (D.4) : durée totale 4,5 s, phases ① échafaudage 0,8 s ② poussière + onde 0,4 s ③ échange ancienne/nouvelle maison 1,5 s ④ fête 1,8 s.
 -- `hide` = profondeur (studs) où la nouvelle maison attend sous le sol ; `announceFrom` = niveau à partir duquel tout le serveur est prévenu.
@@ -2493,8 +2493,24 @@ function Config.upgradeBanner(level)
 	parts[#parts + 1] = "revenus +" .. math.floor((lv.income or 0) * 100 + 0.5) .. " %"
 	return "🏠 Niveau " .. level .. " : " .. lv.name .. " ! " .. table.concat(parts, ", ")
 end
--- Alarme d'intrusion (niveau 3), chien de garde (niveau 5, intrus ralenti x0,7 pendant 3 s à l'entrée), bouclier d'œuf du niveau 8 (+10 s).
-Config.INTRUDER = { alarmCooldown = 12, dogMul = 0.7, dogSeconds = 3, dogCooldown = 20, margin = 1 }
+-- Sécurité de la base (mission Monde) : AUCUNE sécurité n'est intégrée aux maisons (ni alarme, ni chien, ni bonus de bouclier de niveau). Cinq modules OPTIONNELS
+-- s'achètent en PIÈCES (jamais en Robux) sur les postes du devant de la base ; règles pures dans Security.lua. `level` = niveau de maison minimal, `cooldown` = secondes
+-- entre deux déclenchements (par visiteur, sauf l'alarme : par hôte). Prix indicatifs, à régler après un playtest (aucune simulation d'économie dessus).
+Config.SECURITY = {
+	modules = {
+		alarm = { name = "Alarme", emoji = "🔔", cost = 1500, level = 1, cooldown = 12, desc = "Te prévient (sans nom) quand un visiteur entre dans ta base." },
+		camera = { name = "Caméra", emoji = "📹", cost = 25000, level = 2, cooldown = 15, desc = "Te prévient avec le nom du visiteur et garde un journal des 5 derniers." },
+		laser = { name = "Lasers", emoji = "🔴", cost = 400000, level = 3, cooldown = 15, mul = 0.5, seconds = 2.5, desc = "Un visiteur qui franchit le faisceau est ralenti de moitié 2,5 s." },
+		guard = { name = "Garde", emoji = "💂", cost = 8000000, level = 4, cooldown = 25, after = 2, desc = "Reconduit un visiteur hors de ta base après 2 s (jamais un ami)." },
+		fence = { name = "Clôture électrique", emoji = "⚡", cost = 60000000, level = 5, cooldown = 10, mul = 0.35, seconds = 1.2, push = 38, desc = "Décharge et repousse un visiteur qui passe la clôture." },
+	},
+	postZ = -12, postStep = 8, -- postes d'achat : alignés sur z local -12, un tous les 8 studs, centrés sur x = 0
+	fenceSpacing = 8, fenceGap = 9, fenceMaxPosts = 60, -- poteaux de la clôture : espacement, demi-ouverture de la porte, plafond de Parts
+	laserZ = -24.5, laserHalf = 12, -- faisceaux : devant la base (z local), demi-largeur
+	ravenUnaffected = true, -- le corbeau chipeur n'est PAS concerné : aucune protection payante (lot 7b), seulement des alertes
+}
+-- Visiteur ralenti par un module : multiplicateur posé par `Security` (x0,5 lasers, x0,35 clôture) ; le chien intégré (x0,7) n'existe plus.
+Config.INTRUDER = { margin = 1 }
 -- Texte du cadenas d'un emplacement non débloqué : le prochain affiche son coût (amélioration en pièces, niveau de maison ou pass).
 function Config.slotHint(idx, capacity, upSlots, level, hasPassExtra)
 	if idx ~= capacity + 1 then

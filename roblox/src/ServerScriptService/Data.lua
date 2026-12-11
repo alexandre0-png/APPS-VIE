@@ -22,6 +22,7 @@ local Evolution = require(game:GetService("ReplicatedStorage"):WaitForChild("Sha
 local Diag = require(script.Parent:WaitForChild("Diag"))
 local ShowcaseMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Showcase")).new(Config) -- idée 3 : assainissement du champ showcase
 local Heist = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Heist")) -- mission vol/gardiens : champ heist (délais par territoire, œufs Légendaire du Château du jour)
+local Security = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Security")) -- mission Monde : modules de sécurité de la base achetés en pièces (champ sec)
 local ZoneIntro = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ZoneIntro")) -- mission vol/gardiens : identifiants des cinématiques de zone (d.cine)
 
 local STORE_NAME = "ChipeOeufs_v1"
@@ -203,6 +204,7 @@ function Data.default()
 		ach = {}, -- id de succès -> palier déjà réclamé
 		cine = {}, -- id de cinématique -> true une fois vue ou passée (mission vol/gardiens : + ZoneIntro.IDS, première entrée dans chaque zone, sans changement de version)
 		heist = { cd = {}, day = 0, cl = 0 }, -- mission vol/gardiens : fin des délais de vol par territoire (os.time), jour UTC et nombre d'œufs Légendaire du Château (Heist.sanitize), sans changement de version
+		sec = {}, -- mission Monde : modules de sécurité possédés { alarm = true, ... } (Security.sanitize), sans changement de version
 		baseScore = 0, -- progression de la base
 		titles = { oldCosmic = false, cal10 = false, cal25 = false, cal30 = false }, -- lot 9 : titre permanent « Ancien Cosmique » ; lot 9b : titres du calendrier
 		cal = Calendar.newState(Config), -- lot 9b : calendrier de 30 jours (voir Calendar.lua)
@@ -482,6 +484,7 @@ local function merge(saved)
 		end
 	end
 	d.heist = Heist.sanitize(Config, saved.heist, os.time()) -- mission vol/gardiens : champ facultatif (absent = aucun délai en cours)
+	d.sec = Security.sanitize(Config, saved.sec) -- mission Monde : champ facultatif (absent = aucun module)
 	if type(saved.ach) == "table" then
 		for _, a in ipairs(Config.ACHIEVEMENTS) do
 			d.ach[a.id] = math.min(#a.goals, math.floor(sane(saved.ach[a.id], 0)))

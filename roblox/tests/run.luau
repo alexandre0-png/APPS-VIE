@@ -8675,7 +8675,7 @@ do
 	check("Plancher : le niveau affiché vaut max(niveau calculé, plancher), jamais en baisse ; plancher invalide ignoré", Config.baseLevel(0, dexC, 8) == 8 and Config.baseLevel(99999, dexC, 3) == 6 and Config.baseLevel(0, nil, 0 / 0) == 1 and Config.baseLevel(0, nil, 99) == 8)
 	check("Revenu de niveau : multiplicateur 1 + bonus (niveau 1 x1, niveau 5 x1,20, niveau 8 x1,50) appliqué par Rules.levelMul", math.abs(Rules.levelMul(1) - 1) < 1e-9 and math.abs(Rules.levelMul(5) - 1.2) < 1e-9 and math.abs(Rules.levelMul(8) - 1.5) < 1e-9)
 	check("Porte de base par niveau : 15 s (niveau 1, défaut), 20, 25, 30, 35, 40, 50, 60 s au niveau 8", Config.lockSeconds(1) == 15 and Config.lockSeconds(2) == 20 and Config.lockSeconds(3) == 25 and Config.lockSeconds(4) == 30 and Config.lockSeconds(5) == 35 and Config.lockSeconds(6) == 40 and Config.lockSeconds(7) == 50 and Config.lockSeconds(8) == 60)
-	check("Effets de niveau : alarme dès le niveau 3, chien de garde (x0,7 pendant 3 s) dès le niveau 5, bouclier +10 s au niveau 8 seulement", Config.BASE_LEVELS2[3].alarm and not Config.BASE_LEVELS2[2].alarm and Config.BASE_LEVELS2[5].guardDog and not Config.BASE_LEVELS2[4].guardDog and Config.BASE_LEVELS2[8].shieldBonus == 10 and Config.INTRUDER.dogMul == 0.7 and Config.INTRUDER.dogSeconds == 3)
+	check("Effets de niveau : AUCUNE sécurité intégrée (ni alarme, ni chien de garde, ni bonus de bouclier) : tout passe par les modules achetés (Config.SECURITY)", Config.BASE_LEVELS2[3].alarm == nil and Config.BASE_LEVELS2[5].guardDog == nil and Config.BASE_LEVELS2[8].shieldBonus == nil and Config.INTRUDER.dogMul == nil and Config.SECURITY.modules.alarm ~= nil)
 	check("Cadenas : le prochain emplacement affiche son coût en pièces, puis le niveau de maison, puis le pass ; les autres un simple cadenas", Config.slotHint(6, 5, 1, 1, false):find("🪙", 1, true) ~= nil and Config.slotHint(7, 5, 1, 1, false) == "🔒" and Config.slotHint(13, 12, 8, 1, false) == "🔒 Maison niv. 2" and Config.slotHint(17, 16, 8, 8, false) == "🔒 Pass +4" and Config.slotHint(17, 16, 8, 8, true) == "🔒")
 	local okExt = true
 	for level = 1, 8 do
@@ -11722,7 +11722,7 @@ end)()
 		opts.hook = opts.hook or loopGuard
 		return newRuntime(opts)
 	end }
-	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1", "lot18", "volgardes" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
+	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1", "lot18", "volgardes", "securite" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

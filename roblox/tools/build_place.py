@@ -29,6 +29,7 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("Offers", "Offers.lua"), ("OffersData", "OffersData.lua"), ("SellersData", "SellersData.lua"), ("EggChoice", "EggChoice.lua"), ("ShopView", "ShopView.lua"),  # lot 18 : œufs garantis ; lot 16 : offres à l'écran, vendeurs PNJ
           ("Bestiary", "Bestiary.lua"), ("PetXp", "PetXp.lua"), ("BattleRewards", "BattleRewards.lua"),  # lots 11 et 12 : bestiaire, XP de pet, cartes de récompense
           ("Duel", "Duel.lua"), ("Ranked", "Ranked.lua"),
+          ("Heist", "Heist.lua"), ("GuardAI", "GuardAI.lua"), ("ZoneIntro", "ZoneIntro.lua"), ("CastleHall", "CastleHall.lua"), ("Security", "Security.lua"),  # missions vol/gardiens et Monde (purs)
           ("BattleLayout", "BattleLayout.lua"),  # refonte du combat : disposition pure de la scène face à face
           ("Graphics", "Graphics.lua"),  # lot graphismes
           ("Onboarding", "Onboarding.lua"),  # lot 17 : onboarding

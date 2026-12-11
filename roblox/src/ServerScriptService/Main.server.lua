@@ -253,6 +253,7 @@ local beltBuy -- définie avec le tapis roulant central (section dédiée) ; dé
 local Lot7 = { Calendar = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Calendar")), Odds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Odds")), Cal = {}, luckUntil = 0, luckBy = nil, compPaid = 0, L16 = {}, L18 = {} } -- lot 7 : Corbeau, tapis privé, bonus serveur, PolicyService (fonctions ajoutées dans le bloc « Lot 7 » plus bas)
 Lot7.Evolution, Lot7.REvo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Evolution")), newRemote("Evo") -- idée 2 : évolution des pets (règles pures) ; Evo = serveur -> client (aperçu, résultat)
 Lot7.Heist, Lot7.GuardAI, Lot7.ZoneIntro, Lot7.Hall = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Heist")), require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GuardAI")), require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ZoneIntro")), { L = nil, M = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CastleHall")) } -- mission vol/gardiens : règles du vol (zone sûre, délai, verrou de rareté, plafonds) et IA par états
+Lot7.Security = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Security")) -- mission Monde : modules de sécurité de la base (achetés en pièces, règles pures)
 -- Lot 10 : 42 icônes d'interface (Config.ICONS = IDs de DÉCAL). Chargées une fois en arrière-plan (InsertService:LoadAsset sous pcall, une seule tentative par
 -- icône), URL d'image (Decal.Texture) publiée en attribut du dossier ReplicatedStorage.Icons ; échec = attribut absent, le client garde l'emoji de repli.
 task.spawn(function()
@@ -337,8 +338,7 @@ local function hatchTime(s, tier)
 	return Rules.hatchTime(tier, s.data.up.inc, s.passes.Fast == true) * (s.passes.Lucky2 == true and Config.TRANSPARENT.lucky2Hatch or 1) -- lot 18 : pass Confort+ (-10 % fixe)
 end
 local function shieldTime(s)
-	local lv = Config.BASE_LEVELS[s.baseLevel or 1]
-	return Rules.shieldTime(s.data.up.lock) * (s.passes.VipBase == true and Config.VIP_SHIELD_MUL or 1) + (lv and lv.shieldBonus or 0) -- château doré : +10 s
+	return Rules.shieldTime(s.data.up.lock) * (s.passes.VipBase == true and Config.VIP_SHIELD_MUL or 1) -- mission Monde : plus aucun bonus de bouclier lié à la maison (sécurité = modules achetés)
 end
 -- Multiplicateur de vitesse de marche (pass « Vitesse+ »), appliqué aussi à la tolérance anti-triche.
 local function speedMul(s)
@@ -638,7 +638,7 @@ end
 local function applySpeed(s)
 	local hum = getHum(s.player)
 	if hum and s.stun <= 0 then
-		local ws = Config.walkSpeed(s.data.speed) * speedMul(s) * Config.carryMul(carryTiers(s)) * mudMulOf(s) * ((s.slowUntil or 0) > os.clock() and Config.INTRUDER.dogMul or 1)
+		local ws = Config.walkSpeed(s.data.speed) * speedMul(s) * Config.carryMul(carryTiers(s)) * mudMulOf(s) * ((s.slowUntil or 0) > os.clock() and (s.slowMul or 1) or 1)
 		if math.abs(hum.WalkSpeed - ws) > 0.05 then
 			hum.WalkSpeed = ws
 		end
@@ -1098,6 +1098,7 @@ local function applyBase(s, celebrate, force)
 			s.plot.padsChanged = nil
 			refreshAllPads(s)
 		end
+		Lot7.secRefresh(s) -- mission Monde : postes et appareils de sécurité reposés (la clôture suit la taille de la base)
 		K8.houseDecor(s.plot, level) -- lot 8B-meubles : décor intérieur cumulé du niveau, posé sur la nouvelle maison (hors du thread courant : LoadAsset cède la main)
 		if rose then
 			local plot = s.plot
@@ -1505,6 +1506,13 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		beltBuy(player, prompt)
 		return
 	end
+	if CollectionService:HasTag(prompt, "SecBuy") then
+		local ss, rr = sessions[player], getRoot(player)
+		if ss and rr and alive(player) then
+			Lot7.secBuy(ss, rr, prompt) -- mission Monde : poste d'achat d'un module de sécurité (tout est revalidé côté serveur)
+		end
+		return
+	end
 	if CollectionService:HasTag(prompt, "FastTravel") then
 		local ss = sessions[player]
 		if ss then
@@ -1797,29 +1805,68 @@ local function inPlot(s, root)
 	return Config.inBase(s.baseLevel or 1, rel.X, rel.Z, rel.Y) -- la plateforme grandit avec le niveau de la maison
 end
 
--- Intrusion dans la base de `host` par `visitor` (D.2) : alarme (niveau 3, notification à l'hôte) et chien de garde (niveau 5, intrus ralenti x0,7 pendant 3 s).
--- Chaque effet a un délai de récupération ; aucun des deux ne bloque le vol (la porte de base et la protection débutant restent les règles de protection).
+-- Intrusion dans la base de `host` par `visitor` (mission Monde) : AUCUNE sécurité intégrée, seuls les modules achetés par l'hôte (alarme, caméra, lasers, garde,
+-- clôture électrique : Security.onEntry) agissent. Jamais d'effet sur un ami de l'hôte ni sur l'hôte ; jamais d'œuf ni de pet perdu. L'amitié est un appel
+-- réseau (cache 5 min) : tout se passe dans une tâche à part, la boucle des joueurs ne cède jamais.
 local function onIntrusion(host, visitor)
-	local lv = Config.BASE_LEVELS[host.baseLevel or 1]
-	if not lv then
+	if type(host.data.sec) ~= "table" or next(host.data.sec) == nil or not host.plot then -- aucun module acheté : rien ne se passe
 		return
 	end
-	local now = os.clock()
-	if lv.alarm and now - (host.lastAlarm or -99) >= Config.INTRUDER.alarmCooldown then
-		host.lastAlarm = now
-		notify(host.player, "🔔 Alarme : " .. visitor.player.DisplayName .. " est entré dans ta base !")
-	end
-	if lv.guardDog and now - (visitor.lastDog or -99) >= Config.INTRUDER.dogCooldown then
-		visitor.lastDog = now
-		visitor.slowUntil = now + Config.INTRUDER.dogSeconds
-		applySpeed(visitor)
-		notify(visitor.player, "🐕 Le chien de garde de " .. host.player.DisplayName .. " te ralentit !")
-		task.delay(Config.INTRUDER.dogSeconds + 0.1, function()
-			if visitor.player.Parent then
+	task.spawn(function()
+		host.secFriend = host.secFriend or {}
+		local uid = visitor.player.UserId
+		local c = host.secFriend[uid]
+		local friend
+		if c and os.clock() - c.t < 300 then
+			friend = c.v
+		else
+			local ok, res = pcall(function()
+				return host.player:IsFriendsWith(uid)
+			end)
+			friend = (not ok) or res == true -- échec réseau : traité en ami (aucun effet, repli prudent)
+			host.secFriend[uid] = { v = friend, t = os.clock() }
+		end
+		if not (host.player.Parent and visitor.player.Parent and visitor.intruderIn == host) then
+			return
+		end
+		host.secState = host.secState or Lot7.Security.newState()
+		local now = os.clock()
+		local acts = Lot7.Security.onEntry(Config, host.data.sec, host.secState, { id = uid, name = visitor.player.DisplayName, friend = friend, hostName = host.player.DisplayName }, now)
+		for _, a in ipairs(acts) do
+			if a.kind == "notifyHost" then
+				notify(host.player, a.text)
+			elseif a.kind == "slow" or a.kind == "shock" then
+				visitor.slowUntil, visitor.slowMul = now + a.seconds, a.mul
 				applySpeed(visitor)
+				if a.kind == "shock" then
+					local root = getRoot(visitor.player)
+					if root and host.plot then
+						local out = (root.Position - host.plot.cf.Position) * Vector3.new(1, 0, 1)
+						out = out.Magnitude > 0.01 and out.Unit or host.plot.cf.LookVector
+						visitor.noCheckUntil = os.clock() + 1.5 -- recul : l'anti-triche ne le prend pas pour un déplacement anormal
+						root.AssemblyLinearVelocity = out * a.push + Vector3.new(0, 14, 0)
+					end
+				end
+				notify(visitor.player, a.text, "hurt")
+				task.delay(a.seconds + 0.1, function()
+					if visitor.player.Parent then
+						applySpeed(visitor)
+					end
+				end)
+			elseif a.kind == "escort" then
+				notify(visitor.player, a.text)
+				task.delay(a.after, function()
+					local root = getRoot(visitor.player)
+					if root and visitor.player.Parent and host.plot and visitor.intruderIn == host and alive(visitor.player) then
+						local ex, ez = Lot7.Security.escortPoint(Config)
+						visitor.noCheckUntil = os.clock() + 2
+						root.CFrame = host.plot.cf * CFrame.new(ex, 4, ez)
+						root.AssemblyLinearVelocity = Vector3.zero
+					end
+				end)
 			end
-		end)
-	end
+		end
+	end)
 end
 
 -- Zone de sécurité (A.5) : la base du joueur, toute la place du marché et les safeRadius studs autour de l'entrée du territoire du gardien ne sont
@@ -2308,7 +2355,7 @@ function Lot7.Hall.build(assets)
 	folder.Parent = workspace
 	H.folder = folder
 	local model = assets and assets.cloneModel and assets.cloneModel("castle", "interior") or nil
-	local L, porteRef = nil, nil
+	local L, porteRef, teleRef = nil, nil, nil
 	if model then
 		local ok = pcall(function()
 			model.Name = "CastleInterior"
@@ -2324,6 +2371,10 @@ function Lot7.Hall.build(assets)
 					if d.Name:sub(1, 7) == "SlotPet" then
 						d.CanCollide = false
 						slotParts[#slotParts + 1] = d
+					elseif d.Name:sub(1, 8) == "Teleport" then
+						d.CanCollide = false
+						d.Transparency = 1 -- repère d'arrivée du modeleur (invisible, sans collision)
+						teleRef = d
 					elseif d.Name:sub(1, 10) == "PorteArene" then
 						d.CanCollide = false -- la porte est un passage (invite), jamais un mur qui coince
 						porteRef = d
@@ -2337,7 +2388,7 @@ function Lot7.Hall.build(assets)
 			for i, p in ipairs(slotParts) do
 				sl[i] = { x = p.Position.X, y = p.Position.Y + p.Size.Y / 2, z = p.Position.Z }
 			end
-			L = M.layout({ cx = cf2.Position.X, cy = cf2.Position.Y, cz = cf2.Position.Z, sx = size2.X, sy = size2.Y, sz = size2.Z }, sl, porteRef and { x = porteRef.Position.X, y = porteRef.Position.Y, z = porteRef.Position.Z } or nil)
+			L = M.layout({ cx = cf2.Position.X, cy = cf2.Position.Y, cz = cf2.Position.Z, sx = size2.X, sy = size2.Y, sz = size2.Z }, sl, porteRef and { x = porteRef.Position.X, y = porteRef.Position.Y, z = porteRef.Position.Z } or nil, teleRef and { x = teleRef.Position.X, z = teleRef.Position.Z } or nil)
 		end)
 		if not ok then
 			pcall(function()
@@ -6123,6 +6174,40 @@ do
 		return s.restricted ~= false
 	end
 
+	---------------------------------------------------------------- Modules de sécurité de la base (mission Monde)
+	function Lot7.secRefresh(s)
+		if s.plot and not s.leaving then
+			Builder.security(s.plot, s.data.sec, levelOf(s), s.player.UserId)
+		end
+	end
+	Lot7.SEC_MSG = { unknown = "Module inconnu.", owned = "Déjà installé.", level = "Ta maison est trop petite pour ce module (niveau %d requis).", coins = "Pas assez de pièces !" } -- table dans Lot7 : la limite de 200 locales est atteinte
+	function Lot7.secBuy(s, root, prompt)
+		local now = os.clock()
+		if now - (s.lastSec or -10) < 0.3 then
+			return
+		end
+		s.lastSec = now
+		local key = prompt:GetAttribute("Module")
+		if prompt:GetAttribute("Owner") ~= s.player.UserId then
+			return notify(s.player, "🛡️ Ce poste n'est pas à toi.", "refuse")
+		end
+		local post = s.plot and s.plot.security and type(key) == "string" and s.plot.security:FindFirstChild("SecPost_" .. key)
+		if not post or prompt.Parent ~= post or (root.Position - post.Position).Magnitude > 16 then
+			return
+		end
+		local ok, res = Lot7.Security.canBuy(Config, s.data.sec, key, s.data.coins, levelOf(s))
+		if not ok then
+			local def = Config.SECURITY.modules[key]
+			return notify(s.player, "🛡️ " .. string.format(Lot7.SEC_MSG[res] or "Achat impossible.", def and def.level or 1), "refuse")
+		end
+		s.data.coins = res
+		s.data.sec[key] = true
+		local def = Config.SECURITY.modules[key]
+		notify(s.player, "🛡️ " .. def.emoji .. " " .. def.name .. " installé(e) : " .. def.desc, "buy")
+		Lot7.secRefresh(s)
+		sync(s)
+	end
+
 	---------------------------------------------------------------- Tapis privé (pass PrivateBelt)
 	function Lot7.privRefresh(s)
 		if passOn(s, "PrivateBelt") and s.plot and not s.leaving then
@@ -7051,6 +7136,7 @@ end
 local function releasePlot(s)
 	setDoorBarrier(s, false)
 	Builder.clearPrivateBelt(s.plot)
+	Builder.clearSecurity(s.plot)
 	if s.badge then
 		s.badge:Destroy()
 		s.badge = nil

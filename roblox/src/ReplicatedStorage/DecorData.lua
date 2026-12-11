@@ -133,9 +133,9 @@ F.grove_sakura = { id = 105141433628253, lot = 18, cap = 110, tex = true, pool =
 F.clearing = { id = 75260537370268, lot = 18, cap = 100, tex = true, pool = "groves", zone = "region", region = rect(-320, 320, -205, 205), minPlaza = 110, count = 1, length = 21.6, r = 11.5, gap = 8, share = 0.13, fb = { name = "tree", trunk = { 96, 68, 44 }, leaf = { 96, 160, 84 }, shape = "ball" }, fbMax = 1, dims = { 20, 10.26, 21.54 } }
 F.forest_border = { id = 131458531065484, lot = 18, cap = 170, tex = true, pool = "groves", zone = "region", region = rect(-300, 300, -200, 200), minPlaza = 120, count = 1, length = 45, r = 23, gap = 8, share = 0.22, fb = { name = "tree", trunk = { 92, 64, 40 }, leaf = { 62, 142, 68 }, shape = "ball" }, fbMax = 2, dims = { 45.05, 11.29, 14.98 } }
 
--- arche d'entrée de l'arène (16 x 12) : porte lisible posée sur le bord de l'arène côté entrée, décorative (aucun collider : accès inchangé) ;
+-- arche d'entrée de l'arène (agrandie à 24 x 18 : mission Monde, porte beaucoup plus lisible ; modèle de 16 x 12) : porte lisible posée sur le bord de l'arène côté entrée, décorative (aucun collider : accès inchangé) ;
 -- `Lanterne` en Neon (Config.Assets.neonParts) ; texte « ⚔️ ARÈNE » sur la pièce plane `Pancarte`
-F.arena_gate = { id = 138412124783112, lot = 18, cap = 60, tex = true, zone = "arenaGate", height = 12, r = 8, y0 = 0.3, share = 0.06, plaque = { part = "Pancarte", text = "⚔️ ARÈNE" }, dims = { 16, 12, 3 } }
+F.arena_gate = { id = 138412124783112, lot = 18, cap = 60, tex = true, zone = "arenaGate", height = 18, r = 12, y0 = 0.3, share = 0.06, plaque = { part = "Pancarte", text = "⚔️ ARÈNE" }, dims = { 16, 12, 3 } }
 
 ---------------------------------------------------------------- Modèles inutilisés ici (documentés)
 -- lots 18 et 19 (petits objets et gros meubles de maison) : intérieurs de maison, pas du décor de carte (autre mission).
