@@ -8472,7 +8472,7 @@ do
 				local sm = #RT.fired
 				trigger(z, nestPr)
 				local took = carryOf(z) == 1 and notified(z, "a senti le nid se vider", sm)
-				for _ = 1, 40 do -- reste au nid (sans fuir) pendant 4 s
+				for _ = 1, 100 do -- reste au nid (sans fuir) pendant 10 s (mission vol/gardiens : alarme, interception, invulnérabilité puis coup)
 					standAt(z, pos.X, pos.Z)
 					RT.step(0.1)
 				end
