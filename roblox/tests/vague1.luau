@@ -68,6 +68,7 @@ return function(env)
 	end
 	local RT = T.RT
 	T.mainScript = RT.buildTree("roblox/src", false)
+	RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).BELT.enabled = true -- mission Monde : ces tests couvrent l'ancien code des tapis (inerte en production)
 	RT.task.spawn(function()
 		RT.runScript(T.mainScript)
 	end)
