@@ -5628,6 +5628,30 @@ do
 			end
 			RT.step(0.2)
 			check("Éclosion 3D : « Continuer » ferme la scène, aucune erreur" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), g3 ~= nil and rawget(g3, "__props").Enabled == false and #RT.errors == 0)
+			-- plancher d'animation (HatchFloor) : un Commun passe en révélation rapide (la scène 3D reste fermée) ; des signalements « vu » forgés
+			-- (hid de l'éclosion Commun, hid inventé, texte) sont refusés par le serveur : le plancher envoyé dans l'état reste Rare (3)
+			RT.fire(hatchRemote, "OnClientEvent", { p = 1, s = 2, m = 1, slot = 3, inc = 1, oneIn = 2, egg = 1 })
+			RT.step(1)
+			check("Plancher d'animation : un Commun ne rouvre pas la scène 3D (révélation rapide), aucune erreur" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), rawget(g3, "__props").Enabled == false and #RT.errors == 0)
+			local actRemote
+			for _, d in ipairs(RT.services.ReplicatedStorage:GetDescendants()) do
+				if rawget(d, "__props").Name == "Action" then
+					actRemote = d
+				end
+			end
+			for _, forged in ipairs({ 1, 2, 999, "1", -1 }) do
+				RT.fire(actRemote, "OnServerEvent", me, "hatchSeen", forged)
+				RT.step(0.2)
+			end
+			RT.fire(actRemote, "OnServerEvent", me, "sync")
+			RT.step(1)
+			local hfSeen = nil
+			for _, f in ipairs(RT.fired) do
+				if f[1] == "State" and f[2] == me and type(f[3]) == "table" then
+					hfSeen = f[3].hf
+				end
+			end
+			check("Plancher d'animation : état envoyé avec hf = 3 (Rare) ; « vu » forgés refusés par le serveur [" .. tostring(hfSeen) .. "]" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), hfSeen == 3 and #RT.errors == 0)
 		end
 		-- culling : le joueur est au Grand Nid, les trois domaines (à plus de 200 studs de leur bord) sont masqués ; près de Mara, elle réapparaît
 		do

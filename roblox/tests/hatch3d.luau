@@ -313,6 +313,60 @@ do
 	check("10 éclosions d'affilée sans toucher : moins de 30 s (" .. string.format("%.1f", total) .. " s)", total < 30)
 end
 
+---------------------------------------------------------------- 2bis. Plancher d'animation (HatchFloor, pur, validé côté serveur)
+local HF = load("src/ReplicatedStorage/HatchFloor.lua")
+suite("Plancher d'animation : règle, montée, validation serveur")
+check("plancher initial = Rare (3), maximum = Épique (4)", HF.START == 3 and HF.MAX == 4)
+check("profil sans champ ou invalide -> Rare", HF.sanitize(nil) == 3 and HF.sanitize("x") == 3 and HF.sanitize(0 / 0) == 3 and HF.sanitize(1) == 3)
+check("profil hors bornes -> ramené (9 -> 4, 3,7 -> 3), idempotent", HF.sanitize(9) == 4 and HF.sanitize(3.7) == 3 and HF.sanitize(HF.sanitize(4)) == 4)
+check("plancher Rare : Commun et Peu commun rapides, Rare et plus en scène complète", not HF.full(3, 1) and not HF.full(3, 2) and HF.full(3, 3) and HF.full(3, 10))
+check("plancher Épique : Rare repasse en rapide, Épique et plus toujours en scène", not HF.full(4, 3) and HF.full(4, 4) and HF.full(4, 7))
+check(
+	"montée : Rare vue -> Épique ; Épique vue -> reste Épique (max) ; autre rareté -> rien",
+	HF.afterSeen(3, 3) == 4 and HF.afterSeen(4, 4) == 4 and HF.afterSeen(3, 5) == 3 and HF.afterSeen(3, 1) == 3
+)
+do
+	local mw = function()
+		return 1
+	end
+	local pend = {}
+	check("envoi Commun non suivi (ne peut rien débloquer)", HF.track(pend, 1, 1, 3, 0) == false and pend[1] == nil)
+	check("envoi Légendaire non suivi (pas la rareté du plancher)", HF.track(pend, 2, 5, 3, 0) == false)
+	check("envoi Rare suivi avec plancher Rare", HF.track(pend, 3, 3, 3, 10) == true and pend[3] ~= nil)
+	local okF, fF = HF.consume(pend, 77, 3, 20, mw)
+	check("« vu » avec un hid inventé : refusé, plancher inchangé", okF == false and fF == 3)
+	HF.track(pend, 4, 3, 3, 10)
+	local okE, fE = HF.consume(pend, 4, 3, 10.5, mw)
+	check("« vu » trop rapide (scène impossible à voir en entier) : refusé", okE == false and fE == 3)
+	local okR2 = HF.consume(pend, 4, 3, 30, mw)
+	check("« vu » refusé une fois : le hid est consommé (pas de nouvel essai)", okR2 == false)
+	local okV, fV = HF.consume(pend, 3, 3, 12, mw)
+	check("« vu » valide : plancher Rare -> Épique", okV == true and fV == 4)
+	local okRe, fRe = HF.consume(pend, 3, 4, 40, mw)
+	check("rejeu du même hid : refusé", okRe == false and fRe == 4)
+	local p2 = {}
+	HF.track(p2, 10, 3, 3, 0)
+	HF.track(p2, 11, 3, 3, 0)
+	HF.track(p2, 12, 3, 3, 0)
+	local okA, floor = HF.consume(p2, 11, 3, 5, mw)
+	local okB, fB = HF.consume(p2, 10, floor, 5, mw)
+	local okC, fC = HF.consume(p2, 12, floor, 5, mw)
+	check("3 Rares de suite : une seule montée (Rare -> Épique), les autres refusées", okA and floor == 4 and not okB and fB == 4 and not okC and fC == 4)
+	check("plancher au maximum : plus rien n'est suivi", HF.track(p2, 13, 4, 4, 0) == false)
+	local p3 = {}
+	for i = 1, 20 do
+		HF.track(p3, i, 3, 3, i)
+	end
+	local n = 0
+	for _ in pairs(p3) do
+		n = n + 1
+	end
+	check("attente plafonnée à " .. HF.PENDING_MAX .. " envois (les plus anciens oubliés)", n == HF.PENDING_MAX and p3[1] == nil and p3[20] ~= nil)
+	check("entrées absurdes : jamais d'erreur", HF.consume(nil, 1, 3, 1, mw) == false and HF.track(nil, 1, 3, 3, 1) == false and HF.consume({}, 0 / 0, 3, 1, nil) == false)
+	local minBurst = Plan.plan(3, { mode = "burst" }).t.card
+	check("délai minimal serveur = scène la plus courte (" .. string.format("%.2f", minBurst) .. " s) < scène normale", minBurst > 0.3 and minBurst < Plan.plan(3).t.card)
+end
+
 ---------------------------------------------------------------- 3. Hatch3D dans un faux Roblox minimal
 suite("Hatch3D : contrôleur (faux Roblox minimal, translations seules)")
 local V3mt
@@ -699,7 +753,11 @@ local function newWorld(opts)
 	return H, pg, log
 end
 local function mkItem(name, r, counter)
+	counter.seen = counter.seen or {}
 	return {
+		onSeen = function()
+			counter.seen[name] = (counter.seen[name] or 0) + 1
+		end,
 		name = name,
 		r = r,
 		petIdx = 1,
@@ -758,6 +816,8 @@ do -- une éclosion de bout en bout
 	check("sons : tremblement puis fissure puis révélation, une fois chacun", table.concat(log.sounds, ",") == "shake:A,crack:A,reveal:A")
 	check("pet de repli cloné dans la scène (pas de PetModels)", find(pg, "PetRepli") ~= nil)
 	run(p.total + 20)
+	check("scène jouée jusqu'à la carte sans passer : onSeen une fois", cnt.seen.A == 1)
+	check("bouton « Passer » caché sur la carte", find(pg, "Passer").Visible == false)
 	check("carte affichée et attente du joueur (pas d'enchaînement seul)", find(pg, "Continuer").Text == "Continuer" and cnt.done.A == nil and H.busy())
 	find(pg, "Continuer").Activated:Fire()
 	check("Continuer : onDone une fois, scène fermée et vidée", cnt.done.A == 1 and cnt.rev.A == 1 and not H.busy() and pg:FindFirstChild("Hatch3D").Enabled == false and find(pg, "r3") == nil)
@@ -775,6 +835,7 @@ do -- éclosions multiples, passage, « Tout passer », débordement
 	run(0.3)
 	find(pg, "Fond").Activated:Fire() -- passe vers la révélation
 	check("tap : révélation immédiate", cnt.rev.A == 1)
+	check("bouton « Passer » visible pendant l'animation", find(pg, "Passer").Visible == true)
 	find(pg, "Fond").Activated:Fire() -- vers la carte
 	check("deuxième tap : carte avec « Suivant (2) » et « Tout passer »", find(pg, "Continuer").Text == "Suivant (2)" and find(pg, "ToutPasser").Visible == true)
 	find(pg, "Fond").Activated:Fire() -- ferme
@@ -784,6 +845,7 @@ do -- éclosions multiples, passage, « Tout passer », débordement
 	check("Tout passer : B et C révélés une fois, C résumée sur la carte", cnt.rev.B == 1 and cnt.rev.C == 1 and cnt.done.C == 1 and H.pending() == 0)
 	check("résumé « Et aussi » sur la carte", string.find(find(pg, "Aussi").Text, "C", 1, true) ~= nil)
 	find(pg, "Continuer").Activated:Fire()
+	check("passée (tap, Tout passer) ou résumée : jamais comptée comme vue", cnt.seen.A == nil and cnt.seen.B == nil and cnt.seen.C == nil)
 	check("fin de file : tout terminé une seule fois, scène fermée", cnt.done.A == 1 and cnt.done.B == 1 and cnt.done.C == 1 and not H.busy())
 	-- débordement : 1 en cours + 30 demandés -> 24 gardés, 6 résumés sans animation
 	local c2 = { rev = {}, done = {} }
@@ -806,6 +868,24 @@ do -- éclosions multiples, passage, « Tout passer », débordement
 		end
 	end
 	check("31 éclosions : chacune révélée et terminée exactement une fois", all and not H.busy())
+	H.destroy()
+end
+
+do -- bouton « Passer » ; une éclosion en attente jouée jusqu'au bout compte comme vue
+	local cnt = { rev = {}, done = {} }
+	local H, pg = newWorld()
+	H.enqueue(mkItem("P", 3, cnt))
+	H.enqueue(mkItem("Q", 3, cnt))
+	run(0.3)
+	find(pg, "Passer").Activated:Fire()
+	check("bouton Passer : révélation immédiate", cnt.rev.P == 1)
+	run(10)
+	check("P passée : pas de onSeen", cnt.seen.P == nil)
+	find(pg, "Continuer").Activated:Fire()
+	run(10)
+	check("Q jouée sans passer : onSeen une fois", cnt.seen.Q == 1 and cnt.rev.Q == 1)
+	find(pg, "Continuer").Activated:Fire()
+	check("fin : P et Q terminées une fois", cnt.done.P == 1 and cnt.done.Q == 1 and not H.busy())
 	H.destroy()
 end
 
@@ -840,6 +920,18 @@ do
 	check("Config.Assets.models.hatch r1..r10 = uploaded_ids_icons_eclosion.json (" .. n .. "/10)", okIds and n == 10)
 	check("Config.HATCH_3D déclaré", string.find(cfg, "Config.HATCH_3D = {", 1, true) ~= nil)
 	local main = read("src/ServerScriptService/Main.server.lua")
+	local data = read("src/ServerScriptService/Data.lua")
+	check(
+		"profil : champ hf par défaut et assaini (migration sans changement de version)",
+		string.find(data, "hf = HatchFloor.START", 1, true) ~= nil and string.find(data, "d.hf = HatchFloor.sanitize(saved.hf)", 1, true) ~= nil
+	)
+	check(
+		"serveur : envoi numéroté (hid), suivi HatchFloor.track, action hatchSeen validée par HatchFloor.consume",
+		string.find(main, "hid = s.hatchSeq", 1, true) ~= nil
+			and string.find(main, "HatchFloor.track(s.hatchPend", 1, true) ~= nil
+			and string.find(main, "function actions.hatchSeen", 1, true) ~= nil
+			and string.find(main, "HF.consume(s.hatchPend", 1, true) ~= nil
+	)
 	check("serveur : groupe « hatch » chargé et publié", string.find(main, 'assets.loadGroup("hatch")', 1, true) ~= nil and string.find(main, "Builder.exportHatch(assets)", 1, true) ~= nil)
 end
 

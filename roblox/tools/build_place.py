@@ -39,7 +39,8 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("EvolveLayout", "EvolveLayout.lua"),  # lot 17 (idée 2) : interface Évoluer, logique pure
           ("Evolution", "Evolution.lua"),
           ("PetAnim", "PetAnim.lua"),  # éclosion 3D : animation procédurale des pets par pièce (partie pure + pilote)
-          ("Hatch3DPlan", "Hatch3DPlan.lua")]  # lot 17 (idée 2) : évolution des pets (règles pures)  # lot 17 (idée 3) : vitrine du pet du jour (règles pures, DataStore injecté)  # lot 17 : onboarding des 5 premières minutes (règles pures)  # lot graphismes : lumière unifiée, styles d'arbres, sol, LOD (planificateur pur)  # lot 13 : duel local, ligues, remise de saison ; lot 14 : classé en direct (règles pures)
+          ("Hatch3DPlan", "Hatch3DPlan.lua"),
+          ("HatchFloor", "HatchFloor.lua")]  # éclosion 3D : plancher d'animation par joueur (règle pure, validée par le serveur)  # lot 17 (idée 2) : évolution des pets (règles pures)  # lot 17 (idée 3) : vitrine du pet du jour (règles pures, DataStore injecté)  # lot 17 : onboarding des 5 premières minutes (règles pures)  # lot graphismes : lumière unifiée, styles d'arbres, sol, LOD (planificateur pur)  # lot 13 : duel local, ligues, remise de saison ; lot 14 : classé en direct (règles pures)
 
 def shared():
     return item("ReplicatedStorage", "ReplicatedStorage", children=[

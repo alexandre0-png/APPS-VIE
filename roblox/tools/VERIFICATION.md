@@ -17,8 +17,8 @@
 ## Passe « éclosion 3D + animations » (2026-12-11, branche claude/jeu1-eclosion-3d)
 
 Outils installés par `scripts/setup-roblox-toolchain.sh` (branche main) dans `~/.roblox-tools/bin`, réellement lancés :
-- `lune run tests/hatch3d.luau` (depuis roblox/) : 105 réussis, 0 échoué ; `python3 roblox/tests/run_hatch3d.py` (lupa) : idem.
-- `lune run roblox/tests/run.luau` (depuis la racine) et `python3 roblox/tools/run_tests.py` : 5530 réussis, 3 échoués, tous antérieurs et hors thème (Relance ×2, Alarme du nid).
+- `lune run tests/hatch3d.luau` (depuis roblox/) : 134 réussis, 0 échoué (plancher d'animation inclus) ; `python3 roblox/tests/run_hatch3d.py` (lupa) : idem.
+- `lune run roblox/tests/run.luau` (depuis la racine) et `python3 roblox/tools/run_tests.py` : 5532 réussis, 3 échoués (une passe lupa sur trois a touché le garde-fou « 20 s de temps réel » du scénario territoires, lot 4, relancée sans erreur : lenteur machine), tous antérieurs et hors thème (Relance ×2, Alarme du nid).
 - `python3 roblox/tools/check.py` : 9 problèmes, tous antérieurs : 4 modules (CastleHall, GuardAI, Heist, ZoneIntro) absents du manifeste de `build_place.py` (× 2 places) et le test Alarme du nid.
 - `rojo build default.project.json` : OK. `stylua --check` : OK sur les fichiers nouveaux ; écarts antérieurs dans des dizaines de fichiers du dépôt (non reformatés pour ne pas noyer le diff). `selene` : non exécutable (std roblox : API dump non téléchargeable ici).
 

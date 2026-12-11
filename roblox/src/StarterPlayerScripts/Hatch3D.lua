@@ -13,7 +13,9 @@
 -- API : local H = Hatch3D.new(deps) ; H.enqueue(item) ; H.skip() ; H.skipAll() ; H.busy() ; H.pending() ; H.destroy()
 --   deps = { Plan, PetAnim, playerGui, RS = ReplicatedStorage, RunService, UserInputService, TweenService, reduced = bool, orient = function(petIdx) -> pitch, yaw, roll,
 --            sound = function(event, item) (event : "shake" | "crack" | "reveal"), fallback = function(item) }
---   item = { r, petIdx, name, rarityText, color, color2, sub, emoji, sizeScale, onReveal, onDone }
+--   item = { r, petIdx, name, rarityText, color, color2, sub, emoji, sizeScale, onReveal, onDone, onSeen }
+--   onSeen : appelé une fois si la scène a été jouée jusqu'à la carte SANS « Passer » (ni tap, ni bouton, ni « Tout passer ») ; jamais pour un élément résumé.
+-- Bouton « Passer » toujours visible pendant l'animation (en plus du tap n'importe où).
 -- Pas de += ni de continue.
 local Hatch3D = {}
 
@@ -32,6 +34,7 @@ function Hatch3D.new(deps)
 	local cur = nil -- éclosion en cours : { item, plan, t, egg = {...}, pet = {...}, revealed, sounds = {}, cardShown, extra = {} }
 	local disabled = false
 	local conns = {}
+	local btnSkip
 	local gui, bg, glow, vp, cam, scene, flash, sparksF, hint, card, lblRarity, lblName, lblSub, lblExtra, btnNext, btnAll
 
 	local function safe(fn, ...)
@@ -83,201 +86,174 @@ function Hatch3D.new(deps)
 		gui = make("ScreenGui", { Name = "Hatch3D", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 60, Enabled = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, deps.playerGui)
 		bg = make("TextButton", { Name = "Fond", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, AutoButtonColor = false, Text = "", ZIndex = 1 }, gui)
 		make("UIGradient", { Name = "Degrade", Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(40, 50, 80), Color3.fromRGB(8, 10, 20)) }, bg)
-		glow = make(
-			"Frame",
-			{
-				Name = "Halo",
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.46),
-				Size = UDim2.fromScale(0.55, 0.55),
-				BackgroundColor3 = Color3.new(1, 1, 1),
-				BackgroundTransparency = 0.82,
-				BorderSizePixel = 0,
-				ZIndex = 2,
-			},
-			gui
-		)
+		glow = make("Frame", {
+			Name = "Halo",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.46),
+			Size = UDim2.fromScale(0.55, 0.55),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.82,
+			BorderSizePixel = 0,
+			ZIndex = 2,
+		}, gui)
 		make("UIAspectRatioConstraint", { AspectRatio = 1 }, glow)
 		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, glow)
 		make("UIGradient", { Name = "Fondu", Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(1, 1) }) }, glow)
-		vp = make(
-			"ViewportFrame",
-			{
-				Name = "Scene3D",
-				Size = UDim2.fromScale(1, 1),
-				BackgroundTransparency = 1,
-				ZIndex = 3,
-				Ambient = Color3.fromRGB(150, 150, 165),
-				LightColor = Color3.fromRGB(255, 250, 240),
-				LightDirection = Vector3.new(0.45, -1, 0.7),
-			},
-			gui
-		)
+		vp = make("ViewportFrame", {
+			Name = "Scene3D",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			ZIndex = 3,
+			Ambient = Color3.fromRGB(150, 150, 165),
+			LightColor = Color3.fromRGB(255, 250, 240),
+			LightDirection = Vector3.new(0.45, -1, 0.7),
+		}, gui)
 		cam = make("Camera", { Name = "CameraEclosion", FieldOfView = 40 }, vp)
 		vp.CurrentCamera = cam
 		scene = make("Model", { Name = "Scene" }, vp)
 		-- socle : disque sombre et liseré à la couleur de la rareté
-		make(
-			"Part",
-			{
-				Name = "Socle",
-				Shape = Enum.PartType.Cylinder,
-				Size = Vector3.new(0.4, 9, 9),
-				CFrame = CFrame.new(0, -0.2, 0) * CFrame.Angles(0, 0, math.pi / 2),
-				Anchored = true,
-				Color = Color3.fromRGB(45, 50, 70),
-				Material = Enum.Material.SmoothPlastic,
-			},
-			scene
-		)
-		make(
-			"Part",
-			{
-				Name = "Lisere",
-				Shape = Enum.PartType.Cylinder,
-				Size = Vector3.new(0.3, 9.8, 9.8),
-				CFrame = CFrame.new(0, -0.3, 0) * CFrame.Angles(0, 0, math.pi / 2),
-				Anchored = true,
-				Color = Color3.fromRGB(255, 220, 120),
-				Material = Enum.Material.Neon,
-			},
-			scene
-		)
+		make("Part", {
+			Name = "Socle",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.4, 9, 9),
+			CFrame = CFrame.new(0, -0.2, 0) * CFrame.Angles(0, 0, math.pi / 2),
+			Anchored = true,
+			Color = Color3.fromRGB(45, 50, 70),
+			Material = Enum.Material.SmoothPlastic,
+		}, scene)
+		make("Part", {
+			Name = "Lisere",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.3, 9.8, 9.8),
+			CFrame = CFrame.new(0, -0.3, 0) * CFrame.Angles(0, 0, math.pi / 2),
+			Anchored = true,
+			Color = Color3.fromRGB(255, 220, 120),
+			Material = Enum.Material.Neon,
+		}, scene)
 		flash = make("Frame", { Name = "Eclair", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 6 }, gui)
 		sparksF = make("Frame", { Name = "Etincelles", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 5 }, gui)
-		hint = make(
-			"TextLabel",
+		hint = make("TextLabel", {
+			Name = "Astuce",
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -18),
+			Size = UDim2.fromOffset(320, 24),
+			BackgroundTransparency = 1,
+			Text = "Touchez pour passer",
+			Font = FONT_LIGHT,
+			TextSize = 16,
+			TextColor3 = Color3.fromRGB(220, 225, 240),
+			TextTransparency = 0.35,
+			ZIndex = 7,
+		}, gui)
+		btnSkip = make(
+			"TextButton",
 			{
 				Name = "Passer",
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, -18),
-				Size = UDim2.fromOffset(320, 24),
-				BackgroundTransparency = 1,
-				Text = "Touchez pour passer",
-				Font = FONT_LIGHT,
-				TextSize = 16,
-				TextColor3 = Color3.fromRGB(220, 225, 240),
-				TextTransparency = 0.35,
-				ZIndex = 7,
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, -16, 0, 56),
+				Size = UDim2.fromOffset(120, 40),
+				BackgroundColor3 = Color3.fromRGB(30, 34, 52),
+				BackgroundTransparency = 0.2,
+				Text = "Passer ⏭",
+				Font = FONT,
+				TextSize = 18,
+				TextColor3 = Color3.new(1, 1, 1),
+				ZIndex = 10,
 			},
 			gui
 		)
-		card = make(
-			"Frame",
-			{
-				Name = "Carte",
-				Active = true,
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1.5, 0),
-				Size = UDim2.new(0.9, 0, 0, 190),
-				BackgroundColor3 = Color3.fromRGB(18, 22, 36),
-				BackgroundTransparency = 0.08,
-				ZIndex = 8,
-			},
-			gui
-		)
+		make("UICorner", { CornerRadius = UDim.new(0, 12) }, btnSkip)
+		card = make("Frame", {
+			Name = "Carte",
+			Active = true,
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1.5, 0),
+			Size = UDim2.new(0.9, 0, 0, 190),
+			BackgroundColor3 = Color3.fromRGB(18, 22, 36),
+			BackgroundTransparency = 0.08,
+			ZIndex = 8,
+		}, gui)
 		make("UISizeConstraint", { MaxSize = Vector2.new(460, 190) }, card)
 		make("UICorner", { CornerRadius = UDim.new(0, 18) }, card)
 		make("UIStroke", { Name = "Bord", Color = Color3.fromRGB(255, 220, 120), Thickness = 3 }, card)
-		lblRarity = make(
-			"TextLabel",
-			{
-				Name = "Rarete",
-				Position = UDim2.fromOffset(12, 10),
-				Size = UDim2.new(1, -24, 0, 28),
-				BackgroundTransparency = 1,
-				Font = FONT,
-				TextSize = 24,
-				TextColor3 = Color3.new(1, 1, 1),
-				TextStrokeTransparency = 0.4,
-				Text = "",
-				ZIndex = 9,
-			},
-			card
-		)
-		lblName = make(
-			"TextLabel",
-			{
-				Name = "Nom",
-				Position = UDim2.fromOffset(12, 40),
-				Size = UDim2.new(1, -24, 0, 34),
-				BackgroundTransparency = 1,
-				Font = FONT,
-				TextScaled = true,
-				TextColor3 = Color3.new(1, 1, 1),
-				Text = "",
-				ZIndex = 9,
-			},
-			card
-		)
-		lblSub = make(
-			"TextLabel",
-			{
-				Name = "Infos",
-				Position = UDim2.fromOffset(12, 76),
-				Size = UDim2.new(1, -24, 0, 20),
-				BackgroundTransparency = 1,
-				Font = FONT_LIGHT,
-				TextSize = 16,
-				TextColor3 = Color3.fromRGB(200, 210, 230),
-				Text = "",
-				ZIndex = 9,
-			},
-			card
-		)
-		lblExtra = make(
-			"TextLabel",
-			{
-				Name = "Aussi",
-				Position = UDim2.fromOffset(12, 98),
-				Size = UDim2.new(1, -24, 0, 30),
-				BackgroundTransparency = 1,
-				Font = FONT_LIGHT,
-				TextSize = 13,
-				TextWrapped = true,
-				TextColor3 = Color3.fromRGB(170, 180, 205),
-				Text = "",
-				ZIndex = 9,
-			},
-			card
-		)
-		btnNext = make(
-			"TextButton",
-			{
-				Name = "Continuer",
-				AnchorPoint = Vector2.new(1, 1),
-				Position = UDim2.new(1, -12, 1, -12),
-				Size = UDim2.fromOffset(170, 44),
-				BackgroundColor3 = Color3.fromRGB(70, 200, 110),
-				Text = "Continuer",
-				Font = FONT,
-				TextSize = 20,
-				TextColor3 = Color3.fromRGB(10, 30, 15),
-				ZIndex = 10,
-			},
-			card
-		)
+		lblRarity = make("TextLabel", {
+			Name = "Rarete",
+			Position = UDim2.fromOffset(12, 10),
+			Size = UDim2.new(1, -24, 0, 28),
+			BackgroundTransparency = 1,
+			Font = FONT,
+			TextSize = 24,
+			TextColor3 = Color3.new(1, 1, 1),
+			TextStrokeTransparency = 0.4,
+			Text = "",
+			ZIndex = 9,
+		}, card)
+		lblName = make("TextLabel", {
+			Name = "Nom",
+			Position = UDim2.fromOffset(12, 40),
+			Size = UDim2.new(1, -24, 0, 34),
+			BackgroundTransparency = 1,
+			Font = FONT,
+			TextScaled = true,
+			TextColor3 = Color3.new(1, 1, 1),
+			Text = "",
+			ZIndex = 9,
+		}, card)
+		lblSub = make("TextLabel", {
+			Name = "Infos",
+			Position = UDim2.fromOffset(12, 76),
+			Size = UDim2.new(1, -24, 0, 20),
+			BackgroundTransparency = 1,
+			Font = FONT_LIGHT,
+			TextSize = 16,
+			TextColor3 = Color3.fromRGB(200, 210, 230),
+			Text = "",
+			ZIndex = 9,
+		}, card)
+		lblExtra = make("TextLabel", {
+			Name = "Aussi",
+			Position = UDim2.fromOffset(12, 98),
+			Size = UDim2.new(1, -24, 0, 30),
+			BackgroundTransparency = 1,
+			Font = FONT_LIGHT,
+			TextSize = 13,
+			TextWrapped = true,
+			TextColor3 = Color3.fromRGB(170, 180, 205),
+			Text = "",
+			ZIndex = 9,
+		}, card)
+		btnNext = make("TextButton", {
+			Name = "Continuer",
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -12, 1, -12),
+			Size = UDim2.fromOffset(170, 44),
+			BackgroundColor3 = Color3.fromRGB(70, 200, 110),
+			Text = "Continuer",
+			Font = FONT,
+			TextSize = 20,
+			TextColor3 = Color3.fromRGB(10, 30, 15),
+			ZIndex = 10,
+		}, card)
 		make("UICorner", { CornerRadius = UDim.new(0, 12) }, btnNext)
-		btnAll = make(
-			"TextButton",
-			{
-				Name = "ToutPasser",
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0, 12, 1, -12),
-				Size = UDim2.fromOffset(150, 44),
-				BackgroundColor3 = Color3.fromRGB(60, 66, 90),
-				Text = "Tout passer",
-				Font = FONT,
-				TextSize = 16,
-				TextColor3 = Color3.new(1, 1, 1),
-				ZIndex = 10,
-				Visible = false,
-			},
-			card
-		)
+		btnAll = make("TextButton", {
+			Name = "ToutPasser",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 12, 1, -12),
+			Size = UDim2.fromOffset(150, 44),
+			BackgroundColor3 = Color3.fromRGB(60, 66, 90),
+			Text = "Tout passer",
+			Font = FONT,
+			TextSize = 16,
+			TextColor3 = Color3.new(1, 1, 1),
+			ZIndex = 10,
+			Visible = false,
+		}, card)
 		make("UICorner", { CornerRadius = UDim.new(0, 12) }, btnAll)
 
 		conns[#conns + 1] = bg.Activated:Connect(function()
+			H.skip()
+		end)
+		conns[#conns + 1] = btnSkip.Activated:Connect(function()
 			H.skip()
 		end)
 		conns[#conns + 1] = btnNext.Activated:Connect(function()
@@ -327,17 +303,13 @@ function Hatch3D.new(deps)
 		ellipsoid("Coquille_haut", Vector3.new(2.2, 2.0, 2.2), CFrame.new(0, 2.0, 0), c:Lerp(Color3.new(1, 1, 1), 0.15), m)
 		for i = 1, Plan.SHARDS do
 			local a = (i - 1) / Plan.SHARDS * 2 * math.pi
-			make(
-				"WedgePart",
-				{
-					Name = "Eclat",
-					Size = Vector3.new(0.1, 0.45, 0.4),
-					CFrame = CFrame.new(math.cos(a) * 0.9, 1.6, math.sin(a) * 0.9) * CFrame.Angles(a, a * 2, 0),
-					Color = c,
-					Material = Enum.Material.SmoothPlastic,
-				},
-				m
-			)
+			make("WedgePart", {
+				Name = "Eclat",
+				Size = Vector3.new(0.1, 0.45, 0.4),
+				CFrame = CFrame.new(math.cos(a) * 0.9, 1.6, math.sin(a) * 0.9) * CFrame.Angles(a, a * 2, 0),
+				Color = c,
+				Material = Enum.Material.SmoothPlastic,
+			}, m)
 		end
 		return m
 	end
@@ -430,19 +402,15 @@ function Hatch3D.new(deps)
 		for i = 1, n do
 			local a = (i / n) * 2 * math.pi + math.random() * 0.4
 			local sz = math.random(10, 18)
-			local s = make(
-				"Frame",
-				{
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.fromScale(0.5, 0.45),
-					Size = UDim2.fromOffset(sz, sz),
-					Rotation = 45,
-					BackgroundColor3 = (i % 3 == 0) and Color3.new(1, 1, 1) or color,
-					BorderSizePixel = 0,
-					ZIndex = 5,
-				},
-				sparksF
-			)
+			local s = make("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.45),
+				Size = UDim2.fromOffset(sz, sz),
+				Rotation = 45,
+				BackgroundColor3 = (i % 3 == 0) and Color3.new(1, 1, 1) or color,
+				BorderSizePixel = 0,
+				ZIndex = 5,
+			}, sparksF)
 			local r = 0.22 + math.random() * 0.14
 			tween(s, 0.7 + math.random() * 0.3, { Position = UDim2.fromScale(0.5 + math.cos(a) * r, 0.45 + math.sin(a) * r * 0.9), BackgroundTransparency = 1, Rotation = 45 + math.random(-180, 180) })
 			task.delay(1.2, function()
@@ -497,6 +465,11 @@ function Hatch3D.new(deps)
 			stroke.Color = item.color or stroke.Color
 		end
 		hint.Visible = false
+		btnSkip.Visible = false
+		if not cur.skipped and not cur.seenSent then -- scène vue en entier (aucun « Passer ») : plancher d'animation (HatchFloor, validé par le serveur)
+			cur.seenSent = true
+			safe(item.onSeen)
+		end
 		card.Position = UDim2.new(0.5, 0, 1.5, 0)
 		tween(card, plan.mode == "burst" and 0.15 or 0.35, { Position = UDim2.new(0.5, 0, 1, -16) }, Enum.EasingStyle.Back)
 	end
@@ -693,6 +666,7 @@ function Hatch3D.new(deps)
 			flash.BackgroundTransparency = 1
 			card.Position = UDim2.new(0.5, 0, 1.5, 0)
 			hint.Visible = true
+			btnSkip.Visible = true
 			cur.egg = setupEgg(item)
 			cur.pet = setupPet(item)
 			gui.Enabled = true
@@ -757,6 +731,7 @@ function Hatch3D.new(deps)
 		if to == "close" then
 			H.next()
 		elseif type(to) == "number" and to > cur.t then
+			cur.skipped = true -- « Passer » : la scène ne compte pas comme vue (plancher d'animation)
 			local ok, err = pcall(step, to - cur.t)
 			if not ok then
 				fail(err)
@@ -776,6 +751,7 @@ function Hatch3D.new(deps)
 			cur.extra[#cur.extra + 1] = it
 		end
 		if cur.t < cur.plan.t.card then
+			cur.skipped = true
 			local ok, err = pcall(step, cur.plan.t.card - cur.t)
 			if not ok then
 				fail(err)

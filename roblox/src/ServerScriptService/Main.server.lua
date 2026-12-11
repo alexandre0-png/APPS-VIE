@@ -253,6 +253,7 @@ local pendingSaves, saveLater = {}, nil -- profils à sauvegarder en arrière-pl
 local beltBuy -- définie avec le tapis roulant central (section dédiée) ; déclarée ici car le gestionnaire de prompts l'utilise
 -- lot 9b : Calendar (règles pures du calendrier de 30 jours) et Cal (fonctions du bloc « Lot 9b » plus bas) logent dans Lot7 : AUCUNE variable locale de plus (limite de 200 atteinte)
 local Lot7 = { Calendar = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Calendar")), Odds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Odds")), Cal = {}, luckUntil = 0, luckBy = nil, compPaid = 0, L16 = {}, L18 = {} } -- lot 7 : Corbeau, tapis privé, bonus serveur, PolicyService (fonctions ajoutées dans le bloc « Lot 7 » plus bas)
+Lot7.HatchFloor, Lot7.Hatch3DPlan = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HatchFloor")), require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Hatch3DPlan")) -- éclosion 3D : plancher d'animation validé ici
 Lot7.Evolution, Lot7.REvo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Evolution")), newRemote("Evo") -- idée 2 : évolution des pets (règles pures) ; Evo = serveur -> client (aperçu, résultat)
 Lot7.Heist, Lot7.GuardAI, Lot7.ZoneIntro, Lot7.Hall = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Heist")), require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GuardAI")), require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ZoneIntro")), { L = nil, M = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CastleHall")) } -- mission vol/gardiens : règles du vol (zone sûre, délai, verrou de rareté, plafonds) et IA par états
 -- Lot 10 : 42 icônes d'interface (Config.ICONS = IDs de DÉCAL). Chargées une fois en arrière-plan (InsertService:LoadAsset sous pcall, une seule tentative par
@@ -552,6 +553,7 @@ local function snapshot(s)
 		stolen = d.stolen,
 		hatched = d.hatched,
 		cine = d.cine,
+		hf = Lot7.HatchFloor.sanitize(d.hf), -- éclosion 3D : plancher d'animation
 		quests = d.quests,
 		equip = d.equip,
 		luckLeft = math.max(0, d.luckUntil - os.time()),
@@ -1211,7 +1213,7 @@ function Lot7.dropSlot(s, i)
 end
 Lot7.PASSIVE = {
 
- sync = true, shopEv = true, seasonView = true, top = true, ravenList = true, cineSeen = true, evoPreview = true, onbSkip = true }
+ sync = true, shopEv = true, seasonView = true, top = true, ravenList = true, cineSeen = true, evoPreview = true, onbSkip = true, hatchSeen = true }
 
 function hatch(s, i, quiet)
 	local d = s.data
@@ -1325,7 +1327,11 @@ function hatch(s, i, quiet)
 			game:GetService("Debris"):AddItem(hl, Config.AURA.seconds)
 		end
 	end
-	RHatch:FireClient(s.player, { p = p.p, s = p.s, m = p.m, slot = i, inc = Config.petIncome(p.p, p.s, p.m) * gmult(s), oneIn = oneIn < math.huge and oneIn or 0, egg = eggT, upgraded = p.tier > eggT, o = odds, first = firstOfTier })
+	-- éclosion 3D : envoi numéroté ; s'il peut faire monter le plancher (rareté = plancher), il attend le signalement « vu » du client (actions.hatchSeen)
+	s.hatchSeq = (s.hatchSeq or 0) + 1
+	s.hatchPend = s.hatchPend or {}
+	Lot7.HatchFloor.track(s.hatchPend, s.hatchSeq, def.tier, s.data.hf, os.clock())
+	RHatch:FireClient(s.player, { hid = s.hatchSeq, p = p.p, s = p.s, m = p.m, slot = i, inc = Config.petIncome(p.p, p.s, p.m) * gmult(s), oneIn = oneIn < math.huge and oneIn or 0, egg = eggT, upgraded = p.tier > eggT, o = odds, first = firstOfTier })
 	Lot7.oddsAnnounce(s, i, def, p, odds, oddsFx)
 	sync(s)
 end
@@ -3254,6 +3260,19 @@ end
 local actions = {}
 
 -- Retour au hub : la progression est sauvegardée d'abord ; si la téléportation échoue, le joueur reste en jeu avec un message clair.
+-- Éclosion 3D : le client a vu la scène complète (jusqu'à la carte, sans « Passer ») de l'envoi hid. Validé par HatchFloor.consume : envoi réel en attente,
+-- rareté = plancher actuel, délai au moins égal à la scène la plus courte (version éclair) ; un hid inventé, rejoué ou trop rapide ne change rien.
+function actions.hatchSeen(s, hid)
+	local HF = Lot7.HatchFloor
+	local ok, nf = HF.consume(s.hatchPend, hid, s.data.hf, os.clock(), function(r)
+		return Lot7.Hatch3DPlan.plan(r, { mode = "burst" }).t.card
+	end)
+	if ok then
+		s.data.hf = nf
+		sync(s)
+	end
+end
+
 function actions.toHub(s)
 	local now = os.clock()
 	if s.leaving or now - (s.toHubAt or -100) < 15 then

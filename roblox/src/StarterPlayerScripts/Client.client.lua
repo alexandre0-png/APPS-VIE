@@ -29,6 +29,7 @@ local L10 = {
 	Odds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Odds")),
 	HatchPlan = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HatchPlan")),
 	HatchFx = require(script.Parent:WaitForChild("HatchFx")),
+	HatchFloor = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HatchFloor")), -- éclosion 3D : plancher d'animation par joueur (state.hf)
 	seenTier = {}, -- raretés déjà vues dans cette session (écran non passable seulement la toute première fois, r >= 8)
 	UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle")), -- graphismes 6 : style commun des panneaux (rayons, ombres, polices, palette contrastée)
 }
@@ -598,6 +599,9 @@ function L10.hatch(info, def)
 	if not (Config.HATCH_FX.Enabled and Config.REVEAL.Enabled) then
 		return false
 	end
+	if L10.quick(def.tier) then -- sous le plancher d'animation : révélation rapide (carte seule)
+		return false
+	end
 	local r = def.tier
 	local o = (type(info.o) == "number" and info.o == info.o and info.o >= 1) and info.o or nil
 	local reduced = Config.REVEAL.forceReduced or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled) -- mobile : particules / 2
@@ -640,6 +644,10 @@ function L10.hatch(info, def)
 		end,
 	})
 	return true
+end
+-- Plancher d'animation (décision utilisateur, Shared/HatchFloor) : vrai si cette rareté passe en révélation rapide (sous le plancher du joueur, 3D active).
+function L10.quick(r)
+	return Config.HATCH_3D ~= nil and Config.HATCH_3D.Enabled == true and not L10.h3dOff and not L10.HatchFloor.full(state and state.hf, r)
 end
 -- Éclosion 3D (Hatch3D + Hatch3DPlan + PetAnim) : contrôleur créé au premier usage (require sous pcall : une erreur ne casse jamais ce script).
 -- Retourne vrai si l'éclosion a été confiée à la scène 3D. Ses sons reprennent ceux de l'écran 2D (egg_shake, hatch_rN, jackpot dès r8 ou tirage secret).
@@ -709,6 +717,11 @@ function L10.hatch3d(info, def, r, o)
 		jackpot = r >= 8 or (oneIn ~= nil and oneIn >= 1000000),
 		onReveal = function()
 			revealCard(info, true, true)
+		end,
+		onSeen = function() -- scène vue jusqu'à la carte sans « Passer » : le serveur vérifie puis monte le plancher si c'était sa rareté
+			if type(info.hid) == "number" and L10.HatchFloor.eligible(state and state.hf, r) then
+				RAction:FireServer("hatchSeen", info.hid)
+			end
 		end,
 	}) == true
 end
@@ -2689,6 +2702,9 @@ end)
 local slotActive = nil
 local function hatchPop(info)
 	local def = Config.PETS[info.p]
+	if def and L10.quick(def.tier) then -- éclosion 3D : sous le plancher d'animation, révélation rapide (ni machine à sous ni scène)
+		return revealCard(info, false)
+	end
 	if not (Config.REVEAL.Enabled and Config.REVEAL.slot.enabled and def and Config.SIZES[info.s] and Config.MUTS[info.m]) then
 		return revealPop(info)
 	end
