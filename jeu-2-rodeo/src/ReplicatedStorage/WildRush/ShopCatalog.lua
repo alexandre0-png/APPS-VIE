@@ -134,7 +134,7 @@ ShopCatalog.Products = {
 		Key = "Revive",
 		Kind = "DeveloperProduct",
 		Name = "Revive",
-		PriceHint = 49,
+		PriceHint = 45,
 		Grant = { Revive = true },
 		Id = 3740428299,
 	},

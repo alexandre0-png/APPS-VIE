@@ -19,7 +19,7 @@ Les prix > 300 R$ demandent une confirmation avant mise en vente.
 | 2 500 pièces | Developer Product | 99 | 3740428286 | non |  |
 | 10 000 pièces | Developer Product | 299 | 3740428289 | non |  |
 | 30 000 pièces | Developer Product | 699 | 3740428295 | non | > 300 R$ : prix CONFIRMÉ (accepté) |
-| Revivre | Developer Product | 49 | 3740428299 | non | Revive : crédit confirmé par reçu, réapparition en course |
+| Revivre | Developer Product | 45 | 3740428299 | non | Revive : crédit confirmé par reçu, réapparition en course |
 | Personnalisation du personnage | Developer Product | 79 | 3740428306 | non |  |
 | Changement de nom du zoo | Developer Product | 49 | 3740428310 | non |  |
 | Pack d'animations | Developer Product | 99 | 3740428312 | non |  |
