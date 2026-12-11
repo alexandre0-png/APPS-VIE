@@ -182,7 +182,7 @@ function Purchases.apply(data, receipt, decision, now)
 end
 
 -- Traitement complet d'un recu. deps = { dataOf(userId) -> data|nil, save(userId) -> boolean,
--- onGranted(userId, decision)? }. onGranted est appele apres la sauvegarde reussie d'un NOUVEL accord (jamais sur un
+-- onGranted(userId, decision)?, canCredit(userId)? -> boolean (faux : credits geles, recu mis en attente) }. onGranted est appele apres la sauvegarde reussie d'un NOUVEL accord (jamais sur un
 -- recu rejoue) ; une erreur dedans ne remet pas l'achat en cause (le credit est deja ecrit et sauvegarde).
 -- Renvoie "PurchaseGranted" ou "NotProcessedYet" (valeurs a mapper sur Enum.ProductPurchaseDecision cote serveur).
 local inFlight = {}
@@ -205,9 +205,23 @@ function Purchases.process(receipt, deps)
 	return Purchases.processOnce(receipt, deps)
 end
 
+-- Recus mis en attente pendant un gel des credits (verrou de session perdu ou non confirme) : [PurchaseId] = recu.
+-- Rien n'est ecrit ni credite ; Roblox rejouera le recu (NotProcessedYet) et le serveur le rejoue lui-meme des que
+-- le verrou est repris (Purchases.replayDeferred). Un achat paye n'est donc jamais perdu ni credite deux fois.
+local deferred = {}
+Purchases.MAX_DEFERRED = 200
+
 function Purchases.processOnce(receipt, deps)
 	local data = deps.dataOf(receipt.PlayerId)
 	if data == nil then
+		return "NotProcessedYet"
+	end
+	if deps.canCredit and not deps.canCredit(receipt.PlayerId) then
+		-- credits geles : aucun octroi, aucune ecriture (meme pour un recu deja en memoire : rien n'est confirme)
+		local id = receipt.PurchaseId
+		if type(id) == "string" and (deferred[id] or Purchases.deferredCount() < Purchases.MAX_DEFERRED) then
+			deferred[id] = { PurchaseId = id, ProductId = receipt.ProductId, PlayerId = receipt.PlayerId }
+		end
 		return "NotProcessedYet"
 	end
 	local processed = {}
@@ -257,6 +271,49 @@ function Purchases.processOnce(receipt, deps)
 		pcall(deps.onGranted, receipt.PlayerId, decision)
 	end
 	return "PurchaseGranted"
+end
+
+function Purchases.deferredCount(userId)
+	local n = 0
+	for _, r in pairs(deferred) do
+		if userId == nil or r.PlayerId == userId then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Rejoue les recus mis en attente pour ce joueur (appele quand le verrou est repris). Renvoie le nombre accordes.
+-- Un recu accorde ici sera confirme a Roblox au prochain rejeu (chemin « deja traite », sans nouvelle recompense).
+function Purchases.replayDeferred(userId, deps)
+	local list = {}
+	for id, r in pairs(deferred) do
+		if r.PlayerId == userId then
+			table.insert(list, id)
+		end
+	end
+	table.sort(list)
+	local granted = 0
+	for _, id in ipairs(list) do
+		local r = deferred[id]
+		if r then
+			deferred[id] = nil
+			local ok, res = pcall(Purchases.process, r, deps)
+			if ok and res == "PurchaseGranted" then
+				granted += 1
+			end -- gel revenu : processOnce l'a remis en attente ; echec d'ecriture : Roblox le rejouera
+		end
+	end
+	return granted
+end
+
+-- Oublie les recus en attente d'un joueur parti (Roblox les rejouera sur son prochain serveur).
+function Purchases.forgetDeferred(userId)
+	for id, r in pairs(deferred) do
+		if r.PlayerId == userId then
+			deferred[id] = nil
+		end
+	end
 end
 
 return Purchases

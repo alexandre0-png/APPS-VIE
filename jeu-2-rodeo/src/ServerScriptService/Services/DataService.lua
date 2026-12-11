@@ -13,6 +13,7 @@ local Profile = require(WildRush:WaitForChild("Profile"))
 local SaveRetry = require(WildRush:WaitForChild("SaveRetry"))
 local SaveMerge = require(WildRush:WaitForChild("SaveMerge"))
 local SessionLock = require(WildRush:WaitForChild("SessionLock"))
+local LockGuard = require(WildRush:WaitForChild("LockGuard"))
 local TestUnlock = require(WildRush:WaitForChild("TestUnlock"))
 local Dex = require(WildRush:WaitForChild("Dex"))
 local Variants = require(WildRush:WaitForChild("Variants"))
@@ -25,6 +26,7 @@ local SaveCfg = GameConfig.Save
 local DataService = {}
 
 local beforeSave = nil -- hook : ecrit les etats de session (Zoo, Missions) dans le profil avant l'instantane
+local onLockRecovered = nil -- hook : verrou repris apres un gel (recus en attente, niveaux a verser)
 
 local profiles = {} -- [player] = { Data, Status, Loaded, Failed, Dirty, Saving, Reason }
 
@@ -43,7 +45,9 @@ do
 end
 
 -- Verrou de session (MemoryStore) : un joueur n'est actif que sur un serveur a la fois (anti double depense).
--- Si MemoryStore est indisponible on ne bloque jamais le joueur : la fusion par delta protege deja les soldes.
+-- Le verrou est APPLIQUE par LockGuard : sans verrou detenu et confirme, credits et recompenses sont geles
+-- (DataService.canCredit). MemoryStore en panne : mode degrade (gel + reessais, jamais d'expulsion de masse).
+-- Verrou pris par un autre serveur : gel, reprise avec backoff, puis derniere sauvegarde (delta) et expulsion.
 -- Un verrou par profil (jeton JobId:sessionId) : la liberation asynchrone d'une ancienne session ne peut pas supprimer
 -- le verrou d'une nouvelle session du meme joueur sur le meme serveur (reconnexion en moins d'une seconde).
 local lockAdapter = nil
@@ -79,6 +83,10 @@ end
 
 -- Libere le verrou de ce joueur (une seule fois) ; sans effet si le verrou n'etait pas pris par ce profil.
 local function releaseLock(userId, profile)
+	if profile and profile.Guard then
+		profile.LockReleased = true -- la surveillance ne reprend plus jamais ce verrou
+		profile.Guard:stop()
+	end
 	if lockAdapter and profile and profile.LockHeld and profile.Lock then
 		profile.LockHeld = false
 		local ok = profile.Lock:release(tostring(userId))
@@ -149,9 +157,15 @@ function DataService.load(player)
 
 	local key = keyFor(player.UserId)
 	local userId = player.UserId
+	if not lockAdapter then
+		profile.Guard = LockGuard.new(nil, tostring(userId), { now = os.time })
+		profile.Guard:start("error") -- sans MemoryStore : credits geles, jamais d'expulsion
+	end
 	if lockAdapter then
 		profile.Lock = newLock()
+		profile.Guard = LockGuard.new(profile.Lock, tostring(userId), { now = os.time })
 		local status, info = profile.Lock:acquire(tostring(userId))
+		profile.Guard:start(status)
 		if status == "ok" then
 			profile.LockHeld = true
 			if profiles[player] ~= profile then
@@ -174,7 +188,12 @@ function DataService.load(player)
 			end)
 			return profile
 		else
-			warn("[WildRush] verrou de session indisponible (" .. tostring(info) .. ") : on continue sans verrou")
+			profile.LockHeld = true -- verrou peut-etre ecrit malgre l'erreur : libere a la sortie s'il est a nous
+			warn(
+				"[WildRush] verrou de session indisponible ("
+					.. tostring(info)
+					.. ") : mode degrade, credits geles jusqu'a la reprise du verrou"
+			)
 		end
 	end
 	local result = SaveRetry.load(readerFor(store), key, retryOptions())
@@ -234,6 +253,25 @@ end
 
 function DataService.get(player)
 	return profiles[player]
+end
+
+-- Hook appele (dans un thread) quand le verrou est repris apres un gel : fn(player).
+function DataService.setOnLockRecovered(fn)
+	onLockRecovered = fn
+end
+
+-- Credits et recompenses permis ? A verifier AVANT tout credit (missions, niveaux, calendrier, encaissement, recus).
+-- Profil en echec ou de test : jamais ecrit, donc aucun risque de double paiement entre serveurs (comportement inchange).
+-- Profil sauvegardable : seulement avec un verrou de session detenu et confirme recemment (LockGuard).
+function DataService.canCredit(player)
+	local p = profiles[player]
+	if not p or not p.Loaded then
+		return false
+	end
+	if p.Failed or p.NoSave then
+		return true
+	end
+	return p.Guard ~= nil and p.Guard:canCredit()
 end
 
 -- Donnees utilisables : profil charge, sans echec.
@@ -351,22 +389,77 @@ function DataService.flushAll()
 	end
 end
 
--- Rafraichissement des verrous de session tant que le joueur est present.
+-- Surveillance des verrous de session tant que le joueur est present (LockGuard : rafraichissement, reprise, expulsion).
+local KICK_MESSAGE = "Ta partie est ouverte sur un autre serveur. Ta progression a ete sauvegardee : "
+	.. "reconnecte-toi dans une minute pour continuer."
+local LOG_INTERVAL = 60
+
+local function logThrottled(p, text)
+	local t = os.clock()
+	if not p.LastLockLog or t - p.LastLockLog >= LOG_INTERVAL then
+		p.LastLockLog = t
+		warn(text)
+	end
+end
+
+local function onGuardEvent(player, p, event)
+	local g = p.Guard
+	if event == "lost" then
+		warn(
+			("[WildRush] verrou de %s pris par %s : credits geles, reprise en cours"):format(
+				player.Name,
+				tostring(g.holder)
+			)
+		)
+	elseif event == "degraded" then
+		warn(("[WildRush] verrou de %s non confirme (MemoryStore) : credits geles, mode degrade"):format(player.Name))
+	elseif event == "error" then
+		logThrottled(
+			p,
+			("[WildRush] verrou de %s : essai en echec (%s, %d), nouvel essai avec delai"):format(
+				player.Name,
+				g.state,
+				g.failures
+			)
+		)
+	elseif event == "recovered" then
+		if p.LockReleased or profiles[player] ~= p then
+			pcall(function()
+				p.Lock:release(tostring(player.UserId)) -- repris apres le depart : on le rend aussitot
+			end)
+			return
+		end
+		p.LockHeld = true
+		print(("[WildRush] verrou de %s repris : credits de nouveau permis"):format(player.Name))
+		if onLockRecovered then
+			local ok, err = pcall(onLockRecovered, player)
+			if not ok then
+				warn("[WildRush] reprise apres gel en erreur :", err)
+			end
+		end
+	elseif event == "kick" then
+		warn(("[WildRush] verrou de %s non repris : derniere sauvegarde puis expulsion"):format(player.Name))
+		p.LockKicked = true
+		DataService.flush(player) -- delta : les depenses de ce serveur s'ajoutent, les credits etaient geles
+		pcall(function()
+			player:Kick(KICK_MESSAGE)
+		end)
+	end
+end
+
 task.spawn(function()
 	while true do
-		task.wait(SessionLock.REFRESH_INTERVAL)
-		if lockAdapter then
-			for player, p in pairs(profiles) do
-				if p.LockHeld and p.Lock and player.Parent == Players then
-					task.spawn(function()
-						local status, info = p.Lock:refresh(tostring(player.UserId))
-						if status == "lost" then
-							warn(("[WildRush] verrou de %s pris par le serveur %s"):format(player.Name, tostring(info)))
-						elseif status == "error" then
-							warn("[WildRush] rafraichissement du verrou impossible :", tostring(info))
-						end
-					end)
-				end
+		task.wait(LockGuard.CHECK_INTERVAL)
+		for player, p in pairs(profiles) do
+			if p.Guard and p.Loaded and not p.LockReleased and not p.Failed and player.Parent == Players then
+				task.spawn(function()
+					local ok, event = pcall(p.Guard.step, p.Guard)
+					if not ok then
+						warn("[WildRush] surveillance du verrou en erreur :", tostring(event))
+					elseif event then
+						onGuardEvent(player, p, event)
+					end
+				end)
 			end
 		end
 	end

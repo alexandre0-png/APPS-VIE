@@ -413,6 +413,9 @@ function ZooService.spawnWeights(player, perks)
 	return PerkRuntime.spawnWeights(rec.State, perks or PerkRuntime.fromState(rec.State))
 end
 
+-- Actions qui creditent des pieces : refusees tant que DataService.canCredit est faux (verrou de session).
+local CREDIT_ACTIONS = { collect = true, calendarClaim = true, calendarReward = true }
+
 -- Demande du client : { action = "...", ... }. Seuls les identifiants et cases sont lus.
 function ZooService.handle(player, request)
 	local rec = records[player]
@@ -452,6 +455,11 @@ function ZooService.handle(player, request)
 	end
 	if request.action == "rename" then
 		return ZooService.rename(player, request.name)
+	end
+	if CREDIT_ACTIONS[request.action] and not DataService.canCredit(player) then
+		-- verrou de session non confirme : aucun encaissement ni recompense (la caisse et le jour restent intacts)
+		notify(player, "ZooResult", { Action = request.action, Ok = false, Reason = "credits_paused" })
+		return { ok = false, reason = "credits_paused" }
 	end
 	local now = os.time()
 	local rng = ZooState.rng(seedFor(player, rec))
