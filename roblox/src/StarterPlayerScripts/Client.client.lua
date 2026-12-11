@@ -924,7 +924,7 @@ local function offerShown_(def, owned) -- une offre payante est-elle montrée ? 
 end
 
 local render
-local openPanel -- lot 16 : déclarée ici (les fiches de la boutique ouvrent le panneau)
+local openPanel, hidePanel -- lot 16 : déclarées ici (les fiches de la boutique ouvrent le panneau ; lot 22 : hidePanel est appelée par des lignes du menu définies avant elle)
 ---------------------------------------------------------------- Lot 16 : boutique R$ (8 catégories), fiches, passe de combat, coffre de débordement, poses
 -- Profil vu par Shop côté client (affichage seulement : le serveur refait toutes les vérifications avant l'invite d'achat).
 function L15.shopProfile()
@@ -1927,6 +1927,16 @@ function render()
 				desc = gain .. "\n" .. (nxt and (math.floor(progress * 100) .. " % vers " .. nxt.emoji .. " " .. nxt.name .. " (encore " .. fmt(left) .. " pt)" .. (need and (" · découvre un pet " .. Config.TIERS[need].name) or "") .. " · " .. weights) or "Niveau maximum : ton château est en or !"),
 			})
 		end
+		-- lot 22 : boutique des protections (ProtectionsUi.client.lua, ouverte par l'événement local OpenProtections ; le serveur valide chaque achat)
+		addRow({ icon = "🛡️", title = "Protections de la base", desc = "Clôture, porte renforcée, alarme, caméra, portique laser, clôture électrique, poste de garde : en pièces ou en Robux. Elles retardent les voleurs sans rendre le vol impossible.", btn = "Ouvrir", btnColor = COL.green, onClick = function()
+			local ev = ReplicatedStorage:FindFirstChild("OpenProtections")
+			if ev then
+				hidePanel()
+				ev:Fire()
+			else
+				toast("🛡️ La boutique des protections se charge : réessaie dans un instant.")
+			end
+		end })
 		addRow({
 			icon = volumeIdx == #Config.VOLUME_STEPS and "🔇" or "🔊", title = "Son : " .. Config.volumeLabel(volumeIdx), desc = "Volume général (effets et ambiances). Touche pour changer.",
 			btn = "Changer", btnColor = COL.green,
@@ -1994,7 +2004,7 @@ local function showPanel()
 		end)
 	end
 end
-local function hidePanel()
+function hidePanel()
 	panel = nil
 	if Config.animEnabled("menuTransitions") then
 		local ok = pcall(function()

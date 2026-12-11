@@ -23,6 +23,12 @@ Les cases sont à cocher au fur et à mesure.
 - [ ] **Animations des pets** : un pet qui te suit court / vole / nage selon sa famille quand tu marches vite, respire et regarde autour au repos ; pets de la base qui respirent ; en combat, posture de garde (Defend) et relevé (Getup) du pet K.O. en fin de combat. Signale toute pièce qui se détache ou un pet qui tourne sur lui-même.
 - [ ] **Classement des pets** (Collection > « Classement de mes pets ») : lisible sur téléphone, puces de tri utilisables à la manette, icônes des espèces (approuvées par la modération).
 - [ ] **Annonces** (œuf rare, œufs garantis) : texte sans emoji de créature, icône PNG si l'image est approuvée.
+## 0nonies. Lot 22 : protections de base achetables (2026-12-11) : rien n'a été joué dans Studio
+
+- [ ] **Créer les 7 produits Robux** des protections (noms, descriptions et prix prêts dans `audit/E_PRODUITS_PROTECTIONS.md` : 19 à 129 R$), puis me donner les 7 ids (ou les recopier dans `Config.PROTECTION_IDS`). Tant que l'id vaut 0, le bouton affiche « Robux : bientôt » ; les achats en pièces marchent déjà.
+- [ ] **Boutique** : menu ⚙️ > « Protections de la base » > Ouvrir (ou invite « Protections » sur le panneau devant ta base) : 7 lignes avec aperçu 3D, niveau, effet, barre d'usure, boutons Pièces / Robux / Entretien ; lisible sur téléphone (portrait), manette (sélection automatique, B pour fermer).
+- [ ] **Dans la base** : clôture en bois (1 à 3 rails), portail à l'entrée (métal au niveau 2, blason au niveau 3), guérite + garde posés sur l'emplacement de garde rouge `SlotMob` de la maison (sinon à gauche de l'entrée), panneau récapitulatif ; rien ne doit gêner la marche ni cacher les œufs.
+- [ ] **Vol à 2 comptes** : avec une clôture / porte, la barre « Voler l'œuf » est plus longue chez l'hôte protégé ; avec garde / alarme / caméra, une tentative peut être repoussée (message des deux côtés, nom donné par la caméra) mais la suivante passe toujours. Dis-moi si c'est trop facile ou trop dur (réglages : `Config.PROTECTIONS`).
 
 ## 0octies. Lot 19 : livraisons Blender branchées (2026-12-11) : rien n'a été vu dans Studio
 

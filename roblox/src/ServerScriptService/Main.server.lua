@@ -7189,6 +7189,29 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passI
 	sync(s)
 end)
 
+-- >>> PROTECTIONS (lot 22) : protections de base achetables en pièces et en Robux (logique : Shared/Defense, ServerScriptService/Protections). Aucune locale ajoutée.
+Lot7.Prot = require(script.Parent:WaitForChild("Protections")).init({ Config = Config, sessions = sessions, holds = holds, notify = notify, sync = sync, levelOf = levelOf, income = income, secRefresh = Lot7.secRefresh, prompt = function(s, key, def)
+	Lot7.L16.prompt(s, key, def, false) -- invite Roblox après validation serveur (rien n'est débité en cas d'erreur)
+end })
+Lot7.Prot.prevGrant = Lot7.grant
+function Lot7.grant(s, name) -- reçus des produits « Prot* » livrés par Protections.grant (true, ou compensé en pièces) ; les autres produits inchangés
+	local ok, msg = Lot7.Prot.grant(s, name)
+	if ok ~= nil then
+		return ok, msg
+	end
+	return Lot7.Prot.prevGrant(s, name)
+end
+function actions.protBuy(s, arg)
+	Lot7.Prot.buy(s, arg)
+end
+function actions.protRobux(s, arg)
+	Lot7.Prot.buyRobux(s, arg)
+end
+function actions.protRepair(s, arg)
+	Lot7.Prot.repair(s, arg)
+end
+-- <<< PROTECTIONS
+
 ---------------------------------------------------------------- Produits développeur (achats Robux ponctuels)
 MarketplaceService.ProcessReceipt = function(info)
 	local player = Players:GetPlayerByUserId(info.PlayerId)

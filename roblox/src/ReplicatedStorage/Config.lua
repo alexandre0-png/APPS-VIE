@@ -2732,7 +2732,7 @@ function Config.upgradeBanner(level)
 	return "🏠 Niveau " .. level .. " : " .. lv.name .. " ! " .. table.concat(parts, ", ")
 end
 -- Sécurité de la base (mission Monde) : AUCUNE sécurité n'est intégrée aux maisons (ni alarme, ni chien, ni bonus de bouclier de niveau). Cinq modules OPTIONNELS
--- s'achètent en PIÈCES (jamais en Robux) sur les postes du devant de la base ; règles pures dans Security.lua. `level` = niveau de maison minimal, `cooldown` = secondes
+-- s'achètent en PIÈCES sur les postes du devant de la base (lot 22 : aussi par la boutique des protections, en pièces ou en Robux, voir Config.PROTECTIONS) ; règles pures dans Security.lua. `level` = niveau de maison minimal, `cooldown` = secondes
 -- entre deux déclenchements (par visiteur, sauf l'alarme : par hôte). Prix indicatifs, à régler après un playtest (aucune simulation d'économie dessus).
 Config.SECURITY = {
 	modules = {
@@ -2749,6 +2749,50 @@ Config.SECURITY = {
 }
 -- Visiteur ralenti par un module : multiplicateur posé par `Security` (x0,5 lasers, x0,35 clôture) ; le chien intégré (x0,7) n'existe plus.
 Config.INTRUDER = { margin = 1 }
+-- LOT 22 : PROTECTIONS DE BASE ACHETABLES (décision utilisateur : en PIÈCES et en ROBUX, quantités limitées). Règles pures : Shared/Defense.lua ; serveur :
+-- ServerScriptService/Protections.lua ; interface : StarterPlayerScripts/ProtectionsUi.client.lua. 7 protections à 3 niveaux. Une protection RETARDE ou DISSUADE
+-- un vol à pied dans la base (oeuf posé sur un emplacement) sans jamais le rendre impossible : `hold` = secondes ajoutées au maintien du bouton « Voler l'œuf »,
+-- `fail` = probabilité qu'une tentative soit repoussée (jamais deux échecs de suite pour le même voleur dans la même base). Plafonds du cumul : holdMax, failMax.
+-- `legacy` = module de Config.SECURITY équivalent (niveau 1 de cette protection = ce module : alerte, ralentissement, reconduite appliqués par Security.onEntry).
+-- Prix en pièces (coins[n]) : niveau 1 identique au module legacy quand il existe ; niveau 2 = environ 6 x le « temps Robux » du produit au palier de maison où il
+-- s'ouvre (revenu médian mesuré par tests/Economy.lua, projection 10 raretés : maison 2-3 ≈ 10-120/s, 4 ≈ 1 600/s, 5 ≈ 10 600/s, 6 ≈ 50 000/s, 7 ≈ 460 000/s),
+-- donc en pièces PLUS CHER et PLUS LONG qu'en Robux (règle de design 3) ; niveau 3 = PIÈCES SEULEMENT (x10). house[n] = niveau de maison minimal du niveau n.
+-- Robux (`robux`, produit Config.PRODUCTS[product], catégorie « protections », id 0 = indisponible tant que l'utilisateur ne l'a pas créé) : +1 niveau, jusqu'au
+-- niveau robuxMaxLevel seulement, au plus robuxPerDay achats Robux de protection par jour UTC et par joueur ; mêmes plafonds de maison que les pièces.
+-- Quantité : somme des niveaux installés <= points[niveau de maison]. Usure : chaque niveau donne `wearPerLevel` charges ; une tentative de vol subie (au plus une par
+-- voleur et par wearGap s) use une charge de chaque protection installée ; à 0 la protection agit à moitié (wornMul) jusqu'à l'entretien (repairPct du prix en pièces
+-- du niveau installé, en pièces). Le corbeau chipeur n'est pas concerné (vol à distance, déjà plafonné par ses propres règles).
+Config.PROTECTIONS = {
+	kinds = {
+		fence = { name = "Clôture", desc = "Une clôture en bois autour de la base : le voleur met plus longtemps à atteindre tes œufs.", house = { 1, 2, 3 }, coins = { 800, 18000, 180000 }, hold = { 0.2, 0.35, 0.5 }, fail = { 0, 0, 0 }, robux = 19, product = "ProtFence", icon = "ui_bouclier" },
+		door = { name = "Porte renforcée", desc = "Un portail renforcé à l'entrée : maintien du vol plus long.", house = { 2, 3, 4 }, coins = { 6000, 200000, 2000000 }, hold = { 0.3, 0.5, 0.7 }, fail = { 0, 0, 0 }, robux = 29, product = "ProtDoor", icon = "ui_cadenas" },
+		alarm = { name = "Alarme", desc = "Sonne à chaque tentative de vol et peut faire fuir le voleur.", house = { 1, 2, 3 }, coins = { 1500, 20000, 200000 }, hold = { 0, 0, 0 }, fail = { 0.05, 0.08, 0.11 }, robux = 25, product = "ProtAlarm", legacy = "alarm", icon = "ui_pastille_rouge" },
+		camera = { name = "Caméra", desc = "Te donne le nom du voleur et peut le décourager.", house = { 2, 3, 4 }, coins = { 25000, 300000, 3000000 }, hold = { 0, 0, 0 }, fail = { 0.04, 0.06, 0.08 }, robux = 39, product = "ProtCamera", legacy = "camera", icon = "ui_etoile" },
+		laser = { name = "Portique laser", desc = "Des faisceaux devant la base : maintien plus long et risque d'échec.", house = { 3, 4, 5 }, coins = { 400000, 6000000, 60000000 }, hold = { 0.25, 0.4, 0.55 }, fail = { 0.04, 0.06, 0.08 }, robux = 59, product = "ProtLaser", legacy = "laser", icon = "ui_epee" },
+		efence = { name = "Clôture électrique", desc = "Une décharge au passage : maintien plus long et risque d'échec.", house = { 5, 6, 7 }, coins = { 60000000, 500000000, 5000000000 }, hold = { 0.3, 0.5, 0.7 }, fail = { 0.03, 0.05, 0.07 }, robux = 129, product = "ProtEFence", legacy = "fence", icon = "ui_victoire_defaite" },
+		guard = { name = "Poste de garde", desc = "Un garde posté chez toi (emplacement de garde de la maison) : il repousse une partie des tentatives.", house = { 4, 5, 6 }, coins = { 8000000, 80000000, 800000000 }, hold = { 0, 0, 0 }, fail = { 0.08, 0.12, 0.16 }, robux = 99, product = "ProtGuard", legacy = "guard", icon = "ui_trophee" },
+	},
+	maxLevel = 3, robuxMaxLevel = 2, robuxPerDay = 3,
+	points = { 2, 5, 8, 11, 13, 15, 17, 18 }, -- somme des niveaux installables par niveau de maison (max théorique 21 : il faut choisir)
+	holdMax = 2.0, failMax = 0.40, -- plafonds du cumul (le vol reste toujours possible)
+	holdServerShare = 0.9, -- part du temps ajouté exigée par le serveur (marge de latence, comme le facteur 0,7 du temps de base)
+	wearPerLevel = 25, wornMul = 0.5, repairPct = 0.1, wearGap = 30,
+	retryAfterFail = true, -- après une tentative repoussée, la suivante du même voleur n'est jamais repoussée
+	buyGap = 0.4, -- secondes entre deux achats du même joueur (double clic)
+}
+-- Produits Robux des protections (catégorie « protections ») : id 0 = INDISPONIBLE (aucun id inventé) ; l'utilisateur les crée dans le Creator Hub
+-- (audit/E_PRODUITS_PROTECTIONS.md) puis renseigne l'id dans PROTECTION_IDS. Un produit n'entre dans Config.PRODUCTS (donc dans ProcessReceipt et dans les tests
+-- de catalogue, qui exigent un id réel, une fiche et un vendeur) qu'une fois son id renseigné.
+Config.PROTECTION_IDS = { ProtFence = 0, ProtDoor = 0, ProtAlarm = 0, ProtCamera = 0, ProtLaser = 0, ProtEFence = 0, ProtGuard = 0 }
+Config.PROTECTION_PRODUCTS = {}
+for key, k in pairs(Config.PROTECTIONS.kinds) do
+	local desc = k.desc .. " Ajoute 1 niveau (jusqu'au niveau " .. Config.PROTECTIONS.robuxMaxLevel .. " en Robux ; niveau 3 en pièces seulement). Limité par le niveau de ta maison, au plus " .. Config.PROTECTIONS.robuxPerDay .. " achats par jour. Ne rend jamais un vol impossible."
+	local def = { id = Config.PROTECTION_IDS[k.product] or 0, robux = k.robux, cat = "protections", prot = key, name = "Protection : " .. k.name .. " (+1 niveau)", emoji = "🛡️", desc = desc, contents = desc, random = false }
+	Config.PROTECTION_PRODUCTS[k.product] = def
+	if Config.purchasable(def) then
+		Config.PRODUCTS[k.product] = def
+	end
+end
 -- Texte du cadenas d'un emplacement non débloqué : le prochain affiche son coût (amélioration en pièces, niveau de maison ou pass).
 function Config.slotHint(idx, capacity, upSlots, level, hasPassExtra)
 	if idx ~= capacity + 1 then
