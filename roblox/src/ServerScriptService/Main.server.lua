@@ -1770,6 +1770,7 @@ local function hitPlayer(s, g)
 		return true
 	end
 	local hp, hit, inv = Guard.applyDamage(s.hp, r.damage, s.iframes, GC)
+	Builder.dbg = Builder.dbg or {}; table.insert(Builder.dbg, string.format("hitPlayer terr=%s hit=%s hp=%s iframes=%s AW=%s st=%s charge=%s", tostring(g.terr), tostring(hit), tostring(s.hp), tostring(s.iframes), tostring(Lot7.alarmWin and Lot7.alarmWin[g.terr] ~= nil), tostring(g.st.state), tostring(g.charge ~= nil)))
 	if not hit then
 		return false
 	end
