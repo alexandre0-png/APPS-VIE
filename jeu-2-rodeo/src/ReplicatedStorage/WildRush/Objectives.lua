@@ -12,6 +12,7 @@ Objectives.CUMULATIVE = {
 	VariantsDiscovered = true,
 	CoinsEarned = true, -- pieces gagnees depuis le debut (jamais diminuees par les depenses)
 	BossDefeated = true, -- 0 ou 1
+	HabitatsAtLevel = true, -- habitats de l'ile au niveau >= Min (etat : HabitatLevels = niveaux des habitats de l'ile)
 }
 -- Par exploration : Min = seuil dans UNE exploration, Target = nombre d'explorations requises.
 Objectives.PER_RUN = {
@@ -50,6 +51,13 @@ end
 -- cumule (RunMax.CleanRuns), il compte donc les explorations meme sans historique.
 local function matchingRuns(objective, state)
 	local field = Objectives.PER_RUN[objective.Kind]
+	-- Compteurs par ile « explorations ayant atteint le seuil » (lot 4) : seuils fixes (Profile.RUN_DISTANCES / RUN_SWAPS).
+	if (state.Runs == nil or #state.Runs == 0) and state.RunCounts ~= nil and state.RunCounts[field] ~= nil then
+		local n = state.RunCounts[field][tostring(objective.Min or 0)]
+		if type(n) == "number" then
+			return math.max(0, math.floor(n))
+		end
+	end
 	if (state.Runs == nil or #state.Runs == 0) and state.RunMax ~= nil then
 		if objective.Kind == "CleanRuns" then
 			-- compteur d'explorations terminees sans seconde chance (RunMax.CleanRuns), 0 si le profil ne le fournit pas
@@ -87,6 +95,12 @@ function Objectives.progress(objective, state)
 	if Objectives.CUMULATIVE[objective.Kind] then
 		if objective.Kind == "BossDefeated" then
 			have = state.BossDefeated and 1 or 0
+		elseif objective.Kind == "HabitatsAtLevel" then
+			for _, level in ipairs(state.HabitatLevels or {}) do
+				if level >= (objective.Min or 1) then
+					have += 1
+				end
+			end
 		else
 			have = state[objective.Kind] or 0
 		end
@@ -102,10 +116,14 @@ function Objectives.levelStatus(level, state)
 	local items, allDone = {}, true
 	for _, objective in ipairs(level.Objectives) do
 		local have, target, done = Objectives.progress(objective, state)
-		table.insert(
-			items,
-			{ Kind = objective.Kind, Have = have, Target = target, Done = done, Stars = Objectives.stars(have, target) }
-		)
+		table.insert(items, {
+			Kind = objective.Kind,
+			Have = have,
+			Target = target,
+			Done = done,
+			Stars = Objectives.stars(have, target),
+			Min = objective.Min, -- seuil par exploration (m, secondes, animaux, changements) ou niveau d'habitat, pour l'affichage
+		})
 		if not done then
 			allDone = false
 		end
@@ -151,6 +169,9 @@ function Objectives.validateIsland(island): { string }
 			end
 			if type(o.Target) ~= "number" or o.Target <= 0 then
 				table.insert(errors, string.format("niveau %d : cible invalide pour %s", i, tostring(o.Kind)))
+			end
+			if o.Kind == "HabitatsAtLevel" and (type(o.Min) ~= "number" or o.Min < 1) then
+				table.insert(errors, string.format("niveau %d : niveau d'habitat manquant", i))
 			end
 			if Objectives.PER_RUN[o.Kind] and o.Kind ~= "CleanRuns" and (type(o.Min) ~= "number" or o.Min < 0) then
 				table.insert(errors, string.format("niveau %d : seuil Min manquant pour %s", i, tostring(o.Kind)))

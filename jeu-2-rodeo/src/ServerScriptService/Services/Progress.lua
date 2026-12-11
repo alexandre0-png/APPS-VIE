@@ -21,6 +21,7 @@ local BossRoster = require(WildRush:WaitForChild("BossRoster"))
 local LionBoss = require(WildRush:WaitForChild("LionBoss"))
 local Dex = require(WildRush:WaitForChild("Dex"))
 local IslandProgress = require(WildRush:WaitForChild("IslandProgress"))
+local LevelRewards = require(WildRush:WaitForChild("LevelRewards"))
 local Islands = require(WildRush:WaitForChild("Islands"))
 local Access = require(WildRush:WaitForChild("Access"))
 local RunMissions = require(WildRush:WaitForChild("RunMissions"))
@@ -33,6 +34,7 @@ local Habitats = require(WildRush:WaitForChild("Habitats"))
 local Progress = {}
 
 local states = {} -- [player] = { Zoo, Board (MissionBoard), LastRequest }
+local playerOfData = setmetatable({}, { __mode = "k" }) -- [profil] = joueur (niveaux : habitats du zoo vivant)
 local ownedPassesOf = {}
 local notify = function() end
 
@@ -90,6 +92,12 @@ function Progress.attach(player)
 		Board = MissionBoard.fromSaved(data.Missions, data.MissionsRefreshAt, data.Challenges, t),
 		LastRequest = -math.huge,
 	}
+	playerOfData[data] = player
+	-- Lot 4 : migration unique des niveaux deja valides (aucune recompense), puis rattrapage des niveaux deja remplis.
+	if LevelRewards.migrate(data, Progress.levelContext(data, true)) then
+		DataService.markDirty(player)
+	end
+	Progress.checkLevels(player)
 	DataService.markDirty(player)
 	return true
 end
@@ -314,6 +322,7 @@ function Progress.onRunEnd(player, info)
 		Coins = math.max(0, info.CoinsRun or 0),
 	})
 	DataService.markDirty(player)
+	Progress.checkLevels(player)
 	return missionCoins
 end
 
@@ -336,6 +345,7 @@ function Progress.upgrade(player, species)
 		local r = ZooService.handle(player, { action = "upgrade", species = species })
 		if r and r.ok then
 			Progress.event(player, { type = "habitat_upgrade" })
+			Progress.checkLevels(player)
 			task.spawn(DataService.save, player)
 			notify(player, "Message", "Habitat amélioré !")
 		elseif r then
@@ -349,6 +359,7 @@ function Progress.upgrade(player, species)
 		data.Coins = result.coins
 		DataService.markDirty(player)
 		Progress.event(player, { type = "habitat_upgrade" })
+		Progress.checkLevels(player)
 		task.spawn(DataService.save, player)
 		notify(player, "Message", "Habitat amélioré !")
 	else
@@ -457,6 +468,7 @@ function Progress.addExploration(player, island)
 		data.Explorations = math.min((data.Explorations or 0) + 1, 1000000)
 		IslandProgress.recordExploration(data, island or Progress.activeIsland(data))
 		DataService.markDirty(player)
+		Progress.checkLevels(player)
 	end
 end
 
@@ -465,6 +477,7 @@ function Progress.markSeen(player, name)
 	local data = DataService.data(player)
 	if data and IslandProgress.markSeen(data, name) then
 		DataService.markDirty(player)
+		Progress.checkLevels(player)
 		Progress.push(player)
 		return true
 	end
@@ -487,6 +500,7 @@ function Progress.addCapture(player, rideCount, name, reward, island)
 		data.CoinsEarned = math.min((data.CoinsEarned or 0) + math.max(0, reward or 0), 1e12)
 		data.XP = math.min((data.XP or 0) + 5, 1e12) -- XP (defaut D4) : 5 points par capture
 		DataService.markDirty(player)
+		Progress.checkLevels(player)
 	end
 end
 
@@ -525,12 +539,85 @@ function Progress.activeIsland(data)
 	return active
 end
 
-local function levelStats(data, island)
-	island = island or Progress.activeIsland(data)
-	return IslandProgress.state(data, island, islandCleared(data, island))
+-- Niveaux des habitats du zoo vivant { espece = niveau } (objectif « N habitats au niveau L »).
+local function habitatLevels(data)
+	local player = playerOfData[data]
+	local st = player and states[player]
+	if not st then
+		return {}
+	end
+	local out = {}
+	for species, h in pairs(zooOf(player, st).habitats) do
+		out[species] = h.level
+	end
+	return out
 end
 
--- Niveau termine ? Une ile dont le boss final est vaincu est terminee : ses niveaux restent valides meme sans compteurs.
+-- bossReal = true : boss final vaincu pour de bon (trophee du boss), sans la conversion par rang (versement des recompenses).
+local function levelStats(data, island, bossReal)
+	island = island or Progress.activeIsland(data)
+	local defeated
+	if bossReal then
+		local trophy = finalTrophy(island)
+		defeated = trophy ~= nil and table.find(data.Trophies or {}, trophy) ~= nil
+	else
+		defeated = islandCleared(data, island)
+	end
+	return IslandProgress.state(data, island, defeated, habitatLevels(data))
+end
+
+-- Contexte du module LevelRewards. all = true : toutes les iles (migration) ; sinon seulement les iles ouvertes.
+function Progress.levelContext(data, all)
+	local islands = {}
+	for _, island in ipairs(ORDER) do
+		if all or Access.isOpen(island, data) then
+			table.insert(islands, island)
+		end
+	end
+	return {
+		islands = islands,
+		tables = ProgressionTables.Islands,
+		legacy = ProgressionTables.Legacy,
+		state = function(island)
+			return levelStats(data, island, not all)
+		end,
+		cleared = function(island)
+			return islandCleared(data, island)
+		end,
+	}
+end
+
+-- Verse les recompenses des niveaux valides (serveur seul, une fois par niveau : drapeau LevelClaimed). Appelee apres tout
+-- evenement qui change un compteur (exploration, capture, rencontre, amelioration d'habitat, boss) et a la connexion.
+function Progress.checkLevels(player)
+	local data = DataService.data(player)
+	if not data or not states[player] then
+		return {}
+	end
+	local granted = LevelRewards.process(data, Progress.levelContext(data, false))
+	if #granted > 0 then
+		DataService.markDirty(player)
+		task.spawn(DataService.save, player)
+		for _, r in ipairs(granted) do
+			notify(
+				player,
+				"Message",
+				string.format(
+					"NIVEAU %d VALIDÉ (%s) : +%d pièces%s",
+					r.Level,
+					Islands.name(r.Island),
+					r.Coins,
+					r.Crate and (" + caisse " .. r.Crate) or ""
+				)
+			)
+		end
+		Progress.push(player)
+	end
+	return granted
+end
+
+-- Niveau termine ? Un niveau deja valide (drapeau LevelClaimed) ou d'une ile terminee (boss final vaincu) reste valide :
+-- la progression ne recule jamais, meme si les quotas changent.
 local function levelStatus(level, st, cleared)
 	local status = Objectives.levelStatus(level, st)
 	if cleared and not status.Done then
@@ -540,6 +627,11 @@ local function levelStatus(level, st, cleared)
 		status.Done = true
 	end
 	return status
+end
+
+-- Niveau valide pour la progression (affichage, boss, niveau courant) : drapeau, ile terminee ou objectifs remplis.
+local function forcedDone(data, island, level)
+	return islandCleared(data, island) or LevelRewards.isClaimed(data, island, level.Id)
 end
 
 -- Resume des compteurs de l'ile courante pour l'interface (valeurs du serveur).
@@ -568,6 +660,9 @@ local function bossOf(data, island)
 			if boss and table.find(data.Trophies or {}, boss.Reward.Trophy) then
 				return true -- boss deja vaincu : son niveau reste valide meme sans compteurs d'ile
 			end
+		end
+		if LevelRewards.isClaimed(data, island, level) then
+			return true -- niveau deja valide (recompense versee ou migree)
 		end
 		local def = ProgressionTables.Islands[island].Levels[level]
 		return def ~= nil and Objectives.doneExcept(def, st, "BossDefeated")
@@ -605,24 +700,35 @@ function Progress.currentLevel(data)
 	if islandCleared(data, id) then
 		return island.Levels[#island.Levels], true -- ile terminee (boss final vaincu) : tous ses niveaux sont valides
 	end
-	local status = Objectives.islandStatus(island, levelStats(data))
-	return island.Levels[status.Current], status.Complete
+	local st = levelStats(data)
+	for _, level in ipairs(island.Levels) do
+		if not (forcedDone(data, id, level) or Objectives.levelStatus(level, st).Done) then
+			return level, false
+		end
+	end
+	return island.Levels[#island.Levels], true
 end
 
 local function levelName(level)
 	return level.Name or ("Niveau " .. tostring(level.Id))
 end
 
--- Recompense affichee sur la carte pour un niveau (donnees des tables, rien d'invente) : le boss de ce niveau (pieces,
--- animal exclusif) s'il y en a un ; sinon les pieces et l'XP d'une mission en partie (RunMissions.DEFAULT_REWARD).
+-- Recompense affichee sur la carte pour un niveau (lot 4) : pieces et caisse de LevelRewards (memes valeurs que le
+-- versement) ; au niveau du boss final, le nom du boss et de la monture exclusive.
 function Progress.levelReward(island, level)
-	for _, entry in ipairs(BossRoster.list(island)) do
-		local boss = entry.Level == level.Id and LionBoss.BOSSES[entry.Boss] or nil
+	local reward = LevelRewards.reward(island, level.Id)
+	if reward == nil then
+		return { Coins = RunMissions.DEFAULT_REWARD.Coins, XP = RunMissions.DEFAULT_REWARD.XP, PerMission = true }
+	end
+	local out = { Level = level.Id, Coins = reward.Coins, Crate = reward.Crate }
+	if reward.Final then
+		local boss = LionBoss.BOSSES[BossRoster.final(island) or ""]
 		if boss then
-			return { Coins = boss.Reward.Coins, Trophy = boss.Reward.AnimalName or boss.Reward.Trophy, Boss = boss.Name }
+			out.Boss = boss.Name
+			out.Trophy = boss.Reward.AnimalName or boss.Reward.Trophy
 		end
 	end
-	return { Coins = RunMissions.DEFAULT_REWARD.Coins, XP = RunMissions.DEFAULT_REWARD.XP, PerMission = true }
+	return out
 end
 
 -- Chemin de niveaux pour la carte : etat done / current / locked et objectifs avec etoiles.
@@ -635,7 +741,7 @@ function Progress.levelPath(player)
 	local island = Progress.activeIsland(data)
 	local out, currentSet = {}, false
 	for _, level in ipairs(ProgressionTables.Islands[island].Levels) do
-		local status = levelStatus(level, st, islandCleared(data, island))
+		local status = levelStatus(level, st, forcedDone(data, island, level))
 		local state = "locked"
 		if status.Done then
 			state = "done"
@@ -661,7 +767,7 @@ function Progress.levelInfo(player)
 		return nil
 	end
 	local level, complete = Progress.currentLevel(data)
-	local status = levelStatus(level, levelStats(data), complete)
+	local status = levelStatus(level, levelStats(data), complete or forcedDone(data, Progress.activeIsland(data), level))
 	return {
 		Id = level.Id,
 		Name = levelName(level),

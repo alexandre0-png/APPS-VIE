@@ -13,7 +13,7 @@ local function check(name: string, cond: boolean)
 	end
 end
 
-local J = Tables.Jungle
+local J = Tables.Legacy.Jungle
 local function state(t)
 	local s = { Explorations = 0, SpeciesDiscovered = 0, SpeciesCaptured = 0, VariantsDiscovered = 0, CoinsEarned = 0, BossDefeated = false, Runs = {} }
 	for k, v in pairs(t) do
@@ -27,7 +27,7 @@ check("table Jungle valide", #Objectives.validateIsland(J) == 0)
 check("Jungle : 5 niveaux", #J.Levels == 5)
 check("noms de niveaux pour les 5 iles de course", (function()
 	for _, id in ipairs(Tables.Order) do
-		for _, level in ipairs(Tables.Islands[id].Levels) do
+		for _, level in ipairs(Tables.Legacy[id].Levels) do
 			if type(level.Name) ~= "string" or level.Name == "" then
 				return false
 			end
@@ -179,7 +179,7 @@ end
 
 -- Savane (table D1/D2/D3) et etat latent RunMax (meilleur resultat par exploration)
 do
-	local S = Tables.Savanna
+	local S = Tables.Legacy.Savanna
 	check("savane : table valide", #Objectives.validateIsland(S) == 0)
 	check("savane : 5 niveaux", #S.Levels == 5)
 	check("savane niveau 1 : 3 explorations et 2 especes", S.Levels[1].Objectives[1].Target == 3 and S.Levels[1].Objectives[2].Target == 2)

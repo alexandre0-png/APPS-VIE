@@ -293,22 +293,23 @@ do
 	check("premiere victoire detectee", LionBoss.firstClear(data))
 	local r = LionBoss.applyVictory(data, cfg)
 	local R = LionBoss.REWARD
-	check("premiere victoire : pieces de base + bonus", r.First and r.Coins == cfg.Boss.Reward + R.FirstBonus and data.Coins == 100 + r.Coins)
+	-- lot 4 : la premiere victoire du boss final ne paie rien ici (c'est la recompense du niveau 5, LevelRewards)
+	check("premiere victoire : aucun bonus de boss (recompense du niveau 5)", r.First and R.FirstBonus == 0 and r.Coins == 0 and data.Coins == 100)
 	check("premiere victoire : trophee", table.find(data.Trophies, R.Trophy) ~= nil and r.Trophy == R.Trophy)
 	check("premiere victoire : animal exclusif", table.find(data.ExclusiveAnimals, R.Animal) ~= nil and r.Animal == R.Animal)
 	check("premiere victoire : jungle debloquee", data.JungleUnlocked == true and r.JungleUnlocked)
 	check("victoire effectuee : plus de premiere victoire", not LionBoss.firstClear(data))
 	local coinsBefore = data.Coins
 	local r2 = LionBoss.applyVictory(data, cfg)
-	check("victoire suivante : pieces seulement", not r2.First and r2.Coins == cfg.Boss.Reward and data.Coins == coinsBefore + cfg.Boss.Reward)
+	check("victoire suivante : pieces seulement", not r2.First and r2.Coins == 200 and data.Coins == coinsBefore + 200)
 	check("victoire suivante : ni doublon de trophee ni d'animal", #data.Trophies == 1 and #data.ExclusiveAnimals == 1)
 	check("victoire suivante : jungle reste ouverte", data.JungleUnlocked == true)
-	local rich = { Coins = 1e12 - 1 }
+	local rich = { Coins = 1e12 - 1, Trophies = { "LionAncestral" } }
 	LionBoss.applyVictory(rich, cfg)
 	check("pieces plafonnees", rich.Coins == LionBoss.MAX_COINS)
 	local bare = {}
 	local rb = LionBoss.applyVictory(bare, nil)
-	check("profil minimal : recompenses sans erreur", rb.First and bare.Coins == LionBoss.REWARD.Coins + LionBoss.REWARD.FirstBonus and bare.JungleUnlocked)
+	check("profil minimal : recompenses sans erreur", rb.First and bare.Coins == LionBoss.REWARD.FirstBonus and bare.JungleUnlocked)
 end
 
 -- le profil sait stocker les recompenses ---------------------------------------------------------------------------------------------
@@ -368,7 +369,7 @@ end
 do
 	local Objectives = require("../src/ReplicatedStorage/WildRush/Objectives")
 	local Tables = require("../src/ReplicatedStorage/WildRush/ProgressionTables")
-	local level5 = Tables.Savanna.Levels[5]
+	local level5 = Tables.Legacy.Savanna.Levels[5]
 	local stats = { Explorations = 10, SpeciesCaptured = 10, SpeciesDiscovered = 10, BossDefeated = false, RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 } }
 	check("niveau 5 complet impossible sans boss vaincu", not Objectives.levelStatus(level5, stats).Done)
 	check("boss debloque : niveau 5 rempli hors boss", Objectives.doneExcept(level5, stats, "BossDefeated"))
@@ -444,10 +445,10 @@ do
 	-- recompenses par boss : trophee propre ; la jungle seulement avec le Lion
 	local data = Profile.default()
 	local r1 = LionBoss.applyVictory(data, cfg, "BuffleAlpha")
-	check("Buffle alpha : pieces + trophee + animal, pas de jungle", r1.First and r1.Boss == "BuffleAlpha" and r1.Coins == 200 + 600 and not data.JungleUnlocked and table.find(data.Trophies, "BuffleAlpha") ~= nil and table.find(data.ExclusiveAnimals, "BuffleAlpha") ~= nil)
+	check("Buffle alpha : pieces + trophee + animal, pas de jungle", r1.First and r1.Boss == "BuffleAlpha" and r1.Coins == 300 and not data.JungleUnlocked and table.find(data.Trophies, "BuffleAlpha") ~= nil and table.find(data.ExclusiveAnimals, "BuffleAlpha") ~= nil)
 	check("Buffle alpha vaincu : le Lion reste a faire", LionBoss.firstClear(data, "LionAncestral") and not LionBoss.firstClear(data, "BuffleAlpha"))
 	local r2 = LionBoss.applyVictory(data, cfg, "BuffleAlpha")
-	check("Buffle alpha rejoue : pieces seulement", not r2.First and r2.Coins == 200 and #data.Trophies == 1)
+	check("Buffle alpha rejoue : pieces seulement (defi facultatif, 100)", not r2.First and r2.Coins == 100 and #data.Trophies == 1)
 	LionBoss.applyVictory(data, cfg, "ElephantAncestral")
 	check("Eléphant ancestral : trophee, pas de jungle", table.find(data.Trophies, "ElephantAncestral") ~= nil and not data.JungleUnlocked)
 	local r3 = LionBoss.applyVictory(data, cfg, "LionAncestral")
@@ -474,7 +475,9 @@ do
 	local b3, s3 = Roster.next("Savanna", doneUpTo(5), trophyOf, { "BuffleAlpha", "ElephantAncestral" })
 	check("niveau 5 : Lion ancestral (nouveau)", b3 == "LionAncestral" and s3 == "new")
 	local b3b = Roster.next("Savanna", doneUpTo(5), trophyOf, { "ElephantAncestral" })
-	check("niveau 5 sans trophee du Buffle : le Buffle d'abord", b3b == "BuffleAlpha")
+	check("niveau 5 sans trophee du Buffle : le boss final ne l'exige plus (defis facultatifs)", b3b == "LionAncestral")
+	local b3c, s3c = Roster.next("Savanna", doneUpTo(5), trophyOf, { "LionAncestral" })
+	check("boss final vaincu : le defi facultatif reste propose", b3c == "BuffleAlpha" and s3c == "new")
 	local b4, s4 = Roster.next("Savanna", doneUpTo(5), trophyOf, { "BuffleAlpha", "ElephantAncestral", "LionAncestral" })
 	check("tous vaincus : rejeu du Lion", b4 == "LionAncestral" and s4 == "replay")
 	check("ile inconnue : rien", Roster.next("Atlantis", doneUpTo(5), trophyOf, {}) == nil and Roster.final("Atlantis") == nil)
@@ -523,7 +526,7 @@ do
 				check(entry.Boss .. " : espece du Dex rattachee a l'ile", Dex.speciesById(b.Species) ~= nil and Islands.ofZone(Dex.speciesById(b.Species).Island) == island)
 				check(entry.Boss .. " : trophee et animal exclusifs uniques", not trophies[b.Reward.Trophy] and not animalsOwned[b.Reward.Animal])
 				trophies[b.Reward.Trophy], animalsOwned[b.Reward.Animal] = true, true
-				check(entry.Boss .. " : au moins 2 phases, 3 coeurs, pieces", #b.Phases >= 2 and b.Hearts >= 3 and b.Reward.Coins > 0 and b.Reward.FirstBonus > 0)
+				check(entry.Boss .. " : au moins 2 phases, 3 coeurs, pieces", #b.Phases >= 2 and b.Hearts >= 3 and b.Reward.Coins > 0 and b.Reward.FirstBonus >= 0 and (b.Reward.FirstBonus == 0) == (entry.Level == 5 or entry.Boss == "LionAncestral"))
 				check(entry.Boss .. " : couleurs de phase", type(b.StageColors) == "table" and #b.StageColors >= 2)
 				local isFinal = position == #list
 				check(entry.Boss .. " : seul le dernier boss ouvre l'ile suivante", (b.Reward.Unlocks ~= nil) == (isFinal and nextIsland ~= nil) and (not isFinal or b.Reward.Unlocks == nextIsland))

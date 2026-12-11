@@ -659,6 +659,7 @@ local KIND_NAME = {
 	RunSwaps = "Changements de monture",
 	RunSurvival = "Survie",
 	CleanRuns = "Sans seconde chance",
+	HabitatsAtLevel = "Habitats",
 	IslandSpecies = "Espèces de l'île",
 	Captures = "Captures",
 	Species = "Espèces",
@@ -678,8 +679,18 @@ end
 
 -- Ecrans dedies (modules MapUI et MissionsUI) : la carte (trajet jaune, checklist) et le bloc-notes des missions.
 local closePanel -- defini plus bas (les ecrans l'appellent via leurs boutons Retour / croix)
+-- Seuil par exploration (lot 4) : « Distance ≥ 1500 m », « Survie ≥ 45 s », « Animaux montés (1 partie) ≥ 6 »…
+local KIND_UNIT = { RunDistance = " m", RunSurvival = " s" }
 local function formatObjective(o)
-	return string.format("%s %s %s", KIND_NAME[o.Kind] or o.Kind, starText(o.Stars or 0), progText(o))
+	local name = KIND_NAME[o.Kind] or o.Kind
+	if o.Min and o.Min > 0 and o.Kind ~= "CleanRuns" then
+		if o.Kind == "HabitatsAtLevel" then
+			name = string.format("%s niv. %d", name, o.Min)
+		else
+			name = string.format("%s ≥ %d%s", name, o.Min, KIND_UNIT[o.Kind] or "")
+		end
+	end
+	return string.format("%s %s %s", name, starText(o.Stars or 0), progText(o))
 end
 local mapUI = MapUI.new(gui, {
 	formatObjective = formatObjective,

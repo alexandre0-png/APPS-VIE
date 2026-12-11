@@ -53,6 +53,8 @@ Profile.SERVER_ONLY = {
 	CapturedSpecies = true,
 	Seen = true,
 	IslandStats = true,
+	LevelClaimed = true,
+	LevelCrates = true,
 	RunMax = true,
 	XP = true,
 	RunMissions = true,
@@ -232,6 +234,8 @@ function Profile.default()
 		CapturedSpecies = {},
 		Seen = { Profile.STARTER_ANIMAL }, -- especes RENCONTREES (distinct de Discovered/CapturedSpecies = captures)
 		IslandStats = {}, -- compteurs de progression PAR ILE (voir Profile.cleanIslandEntry)
+		LevelClaimed = {}, -- niveaux valides ET recompenses : LevelClaimed[ile]["1".."5"] = true (jamais deux fois)
+		LevelCrates = {}, -- caisses de niveau gagnees, en attente d'ouverture : { [palier] = nombre }
 		RunMax = { DistinctAnimals = 0, Distance = 0, Swaps = 0, Survival = 0, CleanRuns = 0 },
 		XP = 0,
 		RunMissions = {},
@@ -273,16 +277,37 @@ local function cleanRunMax(value)
 	}
 end
 
+-- Compteurs « N explorations d'au moins X m / K changements de monture » (lot 4) : seuils FIXES (cles texte, JSON sur), nombre
+-- d'explorations qui ont atteint chaque seuil. Un profil sans ces compteurs (ancien) part du meilleur resultat connu : si son
+-- meilleur depasse un seuil, au moins 1 exploration l'a atteint (aucun recul, aucun gain).
+Profile.RUN_DISTANCES = { 1000, 1500, 2000, 2500, 3000, 3500, 4000 }
+Profile.RUN_SWAPS = { 7, 8, 9, 10 }
+function Profile.cleanRunCounts(value, thresholds, best)
+	local raw = type(value) == "table" and value or {}
+	local out = {}
+	for _, t in ipairs(thresholds) do
+		local n = boundedInt(raw[tostring(t)], 1000000, 0)
+		if n == 0 and type(best) == "number" and best >= t then
+			n = 1
+		end
+		out[tostring(t)] = n
+	end
+	return out
+end
+
 -- Compteurs d'UNE ile : explorations terminees, captures, pieces gagnees, meilleur nombre d'especes montees apres une
 -- capture, et meilleurs resultats par exploration. Entiers bornes, jamais negatifs.
 function Profile.cleanIslandEntry(value)
 	local raw = type(value) == "table" and value or {}
+	local runMax = cleanRunMax(raw.RunMax)
 	return {
 		Explorations = boundedInt(raw.Explorations, 1000000, 0),
 		Captures = boundedInt(raw.Captures, 1000000, 0),
 		BestRides = boundedInt(raw.BestRides, 1000, 0),
 		CoinsEarned = boundedInt(raw.CoinsEarned, Profile.MAX_COINS, 0),
-		RunMax = cleanRunMax(raw.RunMax),
+		RunMax = runMax,
+		DistRuns = Profile.cleanRunCounts(raw.DistRuns, Profile.RUN_DISTANCES, runMax.Distance),
+		SwapRuns = Profile.cleanRunCounts(raw.SwapRuns, Profile.RUN_SWAPS, runMax.Swaps),
 	}
 end
 
@@ -338,6 +363,56 @@ function Profile.cleanIslandStats(value, src)
 	local out = {}
 	for i = 1, math.min(#names, Profile.MAX_ISLANDS) do
 		out[names[i]] = Profile.cleanIslandEntry(value[names[i]])
+	end
+	return out
+end
+
+-- Niveaux de progression valides et recompenses versees (lot 4) : LevelClaimed[ile]["1".."5"] = true. Cles texte (JSON sur) ;
+-- 16 iles au plus, niveaux 1 a 9. nil si le champ est absent (ancien profil : migre une fois par LevelRewards.migrate, qui
+-- n'a aucune recompense a verser pour les niveaux deja valides). Jamais retire : SaveMerge fait l'union.
+Profile.MAX_LEVEL = 9
+function Profile.cleanLevelClaimed(value)
+	if type(value) ~= "table" then
+		return nil
+	end
+	local names = {}
+	for k, v in pairs(value) do
+		if type(k) == "string" and #k > 0 and #k <= Profile.MAX_NAME_LENGTH and type(v) == "table" then
+			table.insert(names, k)
+		end
+	end
+	table.sort(names)
+	local out = {}
+	for i = 1, math.min(#names, Profile.MAX_ISLANDS) do
+		local levels = {}
+		for lk, lv in pairs(value[names[i]]) do
+			local n = tonumber(lk)
+			if lv == true and n and n == math.floor(n) and n >= 1 and n <= Profile.MAX_LEVEL then
+				levels[tostring(n)] = true
+			end
+		end
+		out[names[i]] = levels
+	end
+	return out
+end
+
+-- Caisses de niveau gagnees, pas encore ouvertes : { [palier] = nombre } (paliers texte courts, 8 au plus).
+function Profile.cleanLevelCrates(value)
+	local out, n = {}, 0
+	if type(value) == "table" then
+		local names = {}
+		for k in pairs(value) do
+			if type(k) == "string" and #k > 0 and #k <= 16 then
+				table.insert(names, k)
+			end
+		end
+		table.sort(names)
+		for _, k in ipairs(names) do
+			if n < 8 then
+				out[k] = boundedInt(value[k], 100000, 0)
+				n += 1
+			end
+		end
 	end
 	return out
 end
@@ -530,6 +605,8 @@ function Profile.sanitize(data)
 		CapturedSpecies = cleanNames(src.CapturedSpecies, nil, Profile.MAX_LIST),
 		Seen = Profile.cleanSeen(src.Seen, src),
 		IslandStats = Profile.cleanIslandStats(Islands.convertStats(src.IslandStats), src),
+		LevelClaimed = Profile.cleanLevelClaimed(src.LevelClaimed),
+		LevelCrates = Profile.cleanLevelCrates(src.LevelCrates),
 		XP = boundedInt(src.XP, 1e12, 0),
 		RunMissions = cleanCounts(src.RunMissions),
 		ZonesReached = cleanNames(src.ZonesReached, nil, 64),
@@ -673,6 +750,17 @@ function Profile.validateTransition(old, new)
 		for _, v in ipairs(type(old[field]) == "table" and old[field] or {}) do
 			if not have[v] then
 				table.insert(reasons, field .. " a perdu " .. tostring(v))
+			end
+		end
+	end
+	-- niveaux deja valides : jamais retires (le drapeau est aussi la garantie « jamais deux fois »)
+	if type(old.LevelClaimed) == "table" then
+		for island, levels in pairs(old.LevelClaimed) do
+			for level in pairs(type(levels) == "table" and levels or {}) do
+				local have = type(new.LevelClaimed) == "table" and new.LevelClaimed[island]
+				if type(have) ~= "table" or have[level] ~= true then
+					table.insert(reasons, "LevelClaimed a perdu " .. tostring(island) .. " " .. tostring(level))
+				end
 			end
 		end
 	end

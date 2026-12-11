@@ -59,6 +59,10 @@ local function writable(data: any, island: any): any?
 		entry = Profile.cleanIslandEntry(nil)
 		data.IslandStats[island] = entry
 	end
+	if type(entry.DistRuns) ~= "table" or type(entry.SwapRuns) ~= "table" then
+		local clean = Profile.cleanIslandEntry(entry) -- entree creee avant le lot 4 : compteurs derives du meilleur resultat
+		entry.DistRuns, entry.SwapRuns = clean.DistRuns, clean.SwapRuns
+	end
 	return entry
 end
 
@@ -109,6 +113,18 @@ function IslandProgress.recordRunEnd(data: any, island: string, info: any): bool
 	if clampInt(info.Distance, Profile.MAX_DISTANCE) >= 1 and not info.Revived then
 		rm.CleanRuns = math.min(rm.CleanRuns + 1, 1000000)
 	end
+	-- « N explorations d'au moins X m / K changements » (lot 4) : une exploration compte pour chaque seuil qu'elle atteint.
+	local distance, swaps = clampInt(info.Distance, Profile.MAX_DISTANCE), clampInt(info.Swaps, 1000)
+	for _, t in ipairs(Profile.RUN_DISTANCES) do
+		if distance >= t then
+			e.DistRuns[tostring(t)] = math.min((e.DistRuns[tostring(t)] or 0) + 1, 1000000)
+		end
+	end
+	for _, t in ipairs(Profile.RUN_SWAPS) do
+		if swaps >= t then
+			e.SwapRuns[tostring(t)] = math.min((e.SwapRuns[tostring(t)] or 0) + 1, 1000000)
+		end
+	end
 	return true
 end
 
@@ -144,7 +160,9 @@ function IslandProgress.recordCapture(data: any, island: string, name: any, ride
 end
 
 -- Etat lu par Objectives pour l'ile `island` : seulement les compteurs de CETTE ile (rien n'est herite d'une autre ile).
-function IslandProgress.state(data: any, island: string, bossDefeated: boolean): any
+-- habitatLevels (optionnel) : niveaux des habitats du zoo (toutes iles : { espece = niveau }) ; seuls ceux des especes de
+-- CETTE ile servent a l'objectif « N habitats au niveau L ».
+function IslandProgress.state(data: any, island: string, bossDefeated: boolean, habitatLevels: any?): any
 	local seen, captured, variants = 0, 0, 0
 	for _, name in ipairs(data.Seen or {}) do
 		if IslandProgress.islandOfSpecies(name) == island then
@@ -162,6 +180,12 @@ function IslandProgress.state(data: any, island: string, bossDefeated: boolean):
 			variants += 1
 		end
 	end
+	local habitats = {}
+	for species, level in pairs(type(habitatLevels) == "table" and habitatLevels or {}) do
+		if type(level) == "number" and IslandProgress.islandOfSpecies(species) == island then
+			table.insert(habitats, level)
+		end
+	end
 	local e = IslandProgress.read(data, island)
 	return {
 		Explorations = e.Explorations,
@@ -172,6 +196,8 @@ function IslandProgress.state(data: any, island: string, bossDefeated: boolean):
 		CoinsEarned = e.CoinsEarned,
 		BossDefeated = bossDefeated == true,
 		RunMax = e.RunMax,
+		RunCounts = { Distance = e.DistRuns, Swaps = e.SwapRuns },
+		HabitatLevels = habitats,
 	}
 end
 

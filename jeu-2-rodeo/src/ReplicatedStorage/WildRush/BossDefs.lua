@@ -8,10 +8,13 @@
 -- du jeu). Desert, Canyon violet et Neige sont EN SOMMEIL : leurs boss restent definis (trophees et animaux exclusifs deja
 -- gagnes, rejeu de BossRoster.list) mais n'ouvrent plus aucune ile. Les autres iles restent des DONNEES.
 local Islands
+local Economy
 if script and script.Parent then
 	Islands = require(script.Parent:WaitForChild("Islands"))
+	Economy = require(script.Parent:WaitForChild("Economy"))
 else
 	Islands = require("./Islands")
+	Economy = require("./Economy")
 end
 
 local BossDefs = {}
@@ -393,6 +396,12 @@ function BossDefs.build(island: string, def)
 		})
 	end
 	local isFinal = def.Level == 5
+	local zone = Islands.zonesOf(island)[1] or island -- l'Antique : multiplicateur de sa premiere zone
+	local mult = Economy.zoneMult(zone)
+	local future = table.find(BossDefs.Future, island)
+	if future then
+		mult = 3.2 + 0.4 * future -- iles futures (donnees seulement) : apres l'Antique (3,2)
+	end
 	return {
 		Id = def.Id,
 		Name = def.Name,
@@ -406,8 +415,10 @@ function BossDefs.build(island: string, def)
 		PhaseBreak = 3,
 		Gap = 0.9,
 		Reward = {
-			Coins = 100 * tier * (def.Rank + 1),
-			FirstBonus = 300 * tier * (def.Rank + 1),
+			-- Lot 4 (V2 section 3.6) : rejeu 200 x mult. d'ile (boss final) ou 100 x mult. (defi facultatif) ; premiere victoire
+			-- d'un defi 300 (niveau 3) / 500 (niveau 4) x mult. ; boss final : 0 (recompense du niveau 5, LevelRewards).
+			Coins = math.floor((isFinal and 200 or 100) * mult + 1e-6),
+			FirstBonus = isFinal and 0 or math.floor((def.Level == 3 and 300 or 500) * mult + 1e-6),
 			Trophy = def.Id,
 			Animal = def.Id,
 			AnimalName = def.Name,

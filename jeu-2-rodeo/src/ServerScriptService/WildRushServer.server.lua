@@ -795,6 +795,7 @@ local function bossEvents(run, events)
 			if data then
 				rewards = LionBoss.applyVictory(data, GameConfig, run.Boss.BossId)
 				DataService.markDirty(player)
+				Progress.checkLevels(player) -- niveau 5 : le boss final est vaincu, recompense de niveau versee une fois
 				task.spawn(DataService.save, player) -- apres addBoss : le compteur Bosses est dans la sauvegarde immediate
 			end
 			run.BossWins += 1

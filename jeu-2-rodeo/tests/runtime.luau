@@ -1151,7 +1151,7 @@ local function unlockBoss(userId, extra)
 		Coins = 0,
 		Discovered = { table.unpack(SAVANNA_TEN) },
 		CapturedSpecies = { table.unpack(SAVANNA_TEN) },
-		Explorations = 10,
+		Explorations = 20,
 		RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 },
 		BestDistance = 0,
 		ZoneUnlocked = { "Savanna" },
@@ -1260,8 +1260,8 @@ if (phases.Defeated or 0) >= 1 then
 			and defeated.Rewards.Trophy == "LionAncestral"
 	)
 	check(
-		"boss : pieces versees (base + premiere victoire)",
-		defeated.Reward == GameConfigModule.Boss.Reward + LionBossModule.REWARD.FirstBonus
+		"boss : premiere victoire du boss final = aucun bonus de boss (la recompense du niveau 5 est versee a part)",
+		defeated.Reward == LionBossModule.REWARD.FirstBonus and LionBossModule.REWARD.FirstBonus == 0
 			and defeated.Coins >= defeated.Reward
 	)
 	check(
@@ -1324,7 +1324,7 @@ do
 end
 -- premier boss propose a un joueur sans trophee : le Buffle alpha (le Lion n'arrive qu'apres les deux autres)
 do
-	unlockBoss(6201)
+	unlockBoss(6201, { Explorations = 10 }) -- niveau 3 valide (migration), niveau 5 non rempli : defi facultatif propose
 	-- decale le germe de piste (derive de l'heure simulee) : l'offre de revive plus longue decalait l'horloge, puis la fusion
 	-- des caisses d'argent (D11) l'a decalee encore ; avec advance(1) la piste tuait Hal avant le boss (offre de revive =
 	-- course gelee, jamais de phase 1) : advance(3) donne une piste qui laisse atteindre la phase 1.
@@ -2479,7 +2479,7 @@ do
 			and lp.Level ~= nil
 			and lp.Level.Id == 1
 			and lp.Level.Objectives[1].Kind == "Explorations"
-			and lp.Level.Objectives[1].Target == 3
+			and lp.Level.Objectives[1].Target == 4
 	)
 end
 
@@ -3441,7 +3441,7 @@ do
 			Coins = 0,
 			Discovered = { table.unpack(SAVANNA_TEN) },
 			CapturedSpecies = { table.unpack(SAVANNA_TEN) },
-			Explorations = 10,
+			Explorations = 20, -- lot 4 : le niveau 5 de la Savane demande 20 explorations
 			RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 },
 			BestDistance = 0,
 			ZoneUnlocked = { "Savanna" },
@@ -3577,8 +3577,8 @@ do
 		v4 ~= nil and v4.Island == "Antique" and v4.Level.Done == true
 	)
 	check(
-		"iles : les boss de l'Antique restent a gagner (Minotaure alpha propose en premiere victoire)",
-		v4 ~= nil and v4.BossId == "MinotaurAlpha" and v4.BossStatus == "new"
+		"iles : les boss de l'Antique restent a gagner (Hydre ancestrale proposee en premiere victoire : defis facultatifs)",
+		v4 ~= nil and v4.BossId == "HydraAncestral" and v4.BossStatus == "new"
 	)
 
 	-- boss de la Jungle : propose quand les objectifs du niveau 5 (hors boss) sont remplis, apres les deux premiers boss
@@ -3623,6 +3623,16 @@ do
 			Explorations = 40,
 			CoinsEarned = 12000,
 			RunMax = { DistinctAnimals = 10, Distance = 3000, Swaps = 10, Survival = 60, CleanRuns = 3 },
+			-- lot 4 : compteurs par ile de la Jungle (niveau 5 : 5 explorations de 3000 m, 3 avec 10 changements, 40 explorations)
+			IslandStats = {
+				Jungle = {
+					Explorations = 40,
+					CoinsEarned = 12000,
+					RunMax = { DistinctAnimals = 10, Distance = 3000, Swaps = 10, Survival = 60, CleanRuns = 3 },
+					DistRuns = { ["3000"] = 5 },
+					SwapRuns = { ["10"] = 3 },
+				},
+			},
 		})
 	)
 	local p5 = join(7105, "Ixa")

@@ -82,7 +82,7 @@ check("migration : Jungle fermee reste a zero (aucune avance gratuite)", early.I
 check("migration : version 1 aussi", Profile.migrate({ Coins = 3, Explorations = 2 }).IslandStats.Savanna.Explorations == 2)
 
 -- 3. Pas de progression gratuite sur l'ile suivante ------------------------------------------------------------------------
-local desertTable = Tables.Islands.Glacier
+local desertTable = Tables.Legacy.Glacier
 local stDesert = IslandProgress.state(m, "Glacier", false)
 check("ile suivante : compteurs a zero malgre une Jungle terminee", stDesert.Explorations == 0 and stDesert.CoinsEarned == 0
 	and stDesert.SpeciesDiscovered == 0 and stDesert.SpeciesCaptured == 0 and stDesert.RunMax.Distance == 0)
@@ -167,7 +167,7 @@ local ok = Profile.validateTransition(oldT, shrink)
 check("transition : Seen ne rapetisse pas", ok == false)
 
 -- 7. Objectifs lus sur l'ile courante --------------------------------------------------------------------------------------------
-local jungle = Tables.Islands.Jungle
+local jungle = Tables.Legacy.Jungle
 local pj = Profile.sanitize({})
 for _, id in ipairs(JUN) do
 	IslandProgress.markSeen(pj, id)

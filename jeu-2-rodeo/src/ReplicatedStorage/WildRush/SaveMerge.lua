@@ -76,8 +76,52 @@ local function mergeIslandStats(Profile, mine, stored)
 		for _, field in ipairs(ISLAND_RUNMAX) do
 			e.RunMax[field] = math.max((a.RunMax and a.RunMax[field]) or 0, (b.RunMax and b.RunMax[field]) or 0)
 		end
+		for _, t in ipairs(Profile.RUN_DISTANCES) do
+			local k = tostring(t)
+			e.DistRuns[k] = math.max((a.DistRuns and a.DistRuns[k]) or 0, (b.DistRuns and b.DistRuns[k]) or 0)
+		end
+		for _, t in ipairs(Profile.RUN_SWAPS) do
+			local k = tostring(t)
+			e.SwapRuns[k] = math.max((a.SwapRuns and a.SwapRuns[k]) or 0, (b.SwapRuns and b.SwapRuns[k]) or 0)
+		end
 	end
 	return out
+end
+
+-- Niveaux valides : union (OU) par ile et par niveau. Un drapeau n'est jamais retire : une session en retard (ou un autre
+-- serveur) ne peut ni faire reverser une recompense deja versee, ni en perdre la trace. nil + nil = nil (profil non migre).
+local function mergeLevelClaimed(Profile, mine, stored)
+	if type(mine) ~= "table" and type(stored) ~= "table" then
+		return nil
+	end
+	local out = {}
+	for _, source in ipairs({ type(mine) == "table" and mine or {}, type(stored) == "table" and stored or {} }) do
+		for island, levels in pairs(source) do
+			if type(levels) == "table" then
+				out[island] = out[island] or {}
+				for level, v in pairs(levels) do
+					if v == true then
+						out[island][level] = true
+					end
+				end
+			end
+		end
+	end
+	return Profile.cleanLevelClaimed(out)
+end
+
+-- Caisses de niveau en attente : maximum par palier (comme les compteurs). Un futur module d'ouverture devra passer par un
+-- delta (SPENDABLE) : tant qu'aucun code ne les ouvre, le maximum est exact.
+local function mergeLevelCrates(Profile, mine, stored)
+	local out = {}
+	for _, source in ipairs({ type(mine) == "table" and mine or {}, type(stored) == "table" and stored or {} }) do
+		for tier, n in pairs(source) do
+			if type(n) == "number" then
+				out[tier] = math.max(out[tier] or 0, n)
+			end
+		end
+	end
+	return Profile.cleanLevelCrates(out)
 end
 
 function SaveMerge.merge(Profile, mine, stored)
@@ -206,6 +250,8 @@ function SaveMerge.merge(Profile, mine, stored)
 	-- Especes rencontrees (Seen) : union ; compteurs par ile : maximum par champ (fusion monotone entre serveurs).
 	snapshot.Seen = union(Profile, snapshot.Seen or {}, current.Seen or {})
 	snapshot.IslandStats = mergeIslandStats(Profile, snapshot.IslandStats or {}, current.IslandStats or {})
+	snapshot.LevelClaimed = mergeLevelClaimed(Profile, snapshot.LevelClaimed, current.LevelClaimed)
+	snapshot.LevelCrates = mergeLevelCrates(Profile, snapshot.LevelCrates, current.LevelCrates)
 	snapshot.RunMax = snapshot.RunMax or {}
 	for _, field in ipairs({ "DistinctAnimals", "Distance", "Swaps", "Survival", "CleanRuns" }) do
 		local a = (snapshot.RunMax and snapshot.RunMax[field]) or 0
