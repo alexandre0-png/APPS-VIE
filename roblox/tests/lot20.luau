@@ -49,11 +49,12 @@ return function(env)
 	check("Texture pierre_clair = décal du JSON, repli « pierre » déclaré", Config.TEXTURES.pierre_clair == jsonId("decal", "pierre_clair") and Config.TEXTURE_FALLBACK.pierre_clair == "pierre" and Config.TEXTURES.pierre ~= nil)
 	T.icOk = true
 	for _, k in ipairs({ "guards_dog_gus", "guards_wolf_mara", "guards_bear_zed", "mob_meduse_brumeuse", "fx_aura_celeste", "ui_mutation_celeste" }) do
-		if Config.ICONS[k] ~= jsonId("decal", k) or Config.iconFallback(k) == "" then
+		local wantFb = string.sub(k, 1, 3) == "ui_" -- règle « PNG seule » : repli emoji pour ui_* seulement
+		if Config.ICONS[k] ~= jsonId("decal", k) or (Config.iconFallback(k) ~= "") ~= wantFb then
 			T.icOk = false
 		end
 	end
-	check("6 icônes PNG du lot 20 (décals du JSON) dans Config.ICONS, avec repli non vide", T.icOk)
+	check("6 icônes PNG du lot 20 (décals du JSON) dans Config.ICONS ; repli emoji pour ui_mutation_celeste seulement (gardiens, méduse, aura : PNG seule)", T.icOk)
 	check("Mutation Céleste : existe déjà (Config.MUTS[6], x20, 0,1 %) : rien n'est ajouté à l'économie", #Config.MUTS == 6 and Config.MUTS[6].name == "Céleste" and Config.MUTS[6].mult == 20 and Config.MUTS[6].weight == 0.1)
 	check("IconKeys : Céleste -> ui_mutation_celeste (badge PNG), Doré inchangé", IK.mutation(Config, 6) == "ui_mutation_celeste" and IK.mutation(Config, 2) == "ui_mutation_dore" and IK.mutation(Config, 1) == nil)
 	local HP = load("roblox/src/ReplicatedStorage/Hatch3DPlan.lua", "Hatch3DPlan")

@@ -11664,8 +11664,8 @@ end)()
 			pngOk = pngOk and idOk and Config.iconFallback(k) == ""
 		end
 	end
-	check("Icônes du lot 27 (42) et du lot 19 (18 ui_*) : " .. nIcons .. " IDs de Decal, chacune avec un emoji de repli", nIcons == 60 and iconsOk)
-	check("Icônes PNG (créatures, œufs, PNJ) : " .. nPng .. " IDs de Decal, aucun emoji de créature en repli (PNG seule)", nPng == 105 and pngOk)
+	check("Icônes du lot 27 (42) et du lot 19 (18 ui_*) + lot 20 (ui_mutation_celeste) : " .. nIcons .. " IDs de Decal, chacune avec un emoji de repli", nIcons == 61 and iconsOk)
+	check("Icônes PNG (créatures, œufs, PNJ) : " .. nPng .. " IDs de Decal, aucun emoji de créature en repli (PNG seule)", nPng == 110 and pngOk) -- 105 + lot 20 (3 gardiens, méduse, aura céleste)
 	-- non-régression du profil : vrai Main.server.lua + Data.lua
 	local RT = newRuntime({ fs = fs, luau = luau, placeId = Config.Game.Places.game, hook = loopGuard })
 	if not RT then

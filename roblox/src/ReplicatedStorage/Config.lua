@@ -3385,8 +3385,7 @@ for key, id in pairs({ guards_dog_gus = 75563523342704, guards_wolf_mara = 86744
 	fx_aura_celeste = 137704705181037, ui_mutation_celeste = 107371310056508 }) do
 	Config.ICONS[key] = id
 end
-for key, e in pairs({ guards_dog_gus = "🛡", guards_wolf_mara = "🛡", guards_bear_zed = "🛡", mob_meduse_brumeuse = "⚔️", fx_aura_celeste = "✨", ui_mutation_celeste = "✨" }) do
-	Config.ICON_FALLBACK[key] = e
-end
+-- Repli emoji seulement pour l'icône d'interface ui_* ; gardiens, méduse et aura : PNG seule (règle des icônes de créature).
+Config.ICON_FALLBACK.ui_mutation_celeste = "✨"
 
 return Config

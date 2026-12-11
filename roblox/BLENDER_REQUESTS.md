@@ -151,3 +151,9 @@ Règles communes à demander pour chaque mob :
 - Branché : 8 mobs (figure derrière le socle adverse de la Tour, correspondance dans `CHANGELOG.md` lot 19 et `Config.LOT19.towerBands`), gardes dog_gus / wolf_mara / bear_zed, npc_raven, 9 FX d'éclosion, 18 icônes ui_*, décor 8B (sauf tapis), animations Attack1 / Attack2 / Hurt / Faint (91 espèces).
 - **À valider dans Studio, puis à corriger ici si faux** : signes de rotation des courbes de combat (rx > 0 = tête vers le bas, devant -Z) ; moyeu du moulin à y = 11 unités du pivot ; charnière du portillon à x = -1,8 ; colisée ouvert vers -Z ; ailes du corbeau nommées `Aile_G` / `Aile_D` et corps `Corps`.
 - Demande : figure des mobs **sans socle** et posée sur l'origine (pied à y = 0) pour un placement sans calcul ; si possible ≤ 40 pièces (plafond actuel 44).
+
+## Lot 20 : lot final branché (2026-12-11, rien vu dans Studio)
+
+- Branché : grand_oeuf (runes `Runes_G1..G6` pulsées), arena_colosseum refait, gardiens dog_gus / wolf_mara / bear_zed retouchés, mob_meduse_brumeuse refaite, fx_aura_celeste (éclosion Céleste), texture pierre_clair (repli pierre), icônes PNG associées ; anciens ids gardés en repli.
+- Non branché : `conveyor_belt_wide`, `conveyor_end` (tapis supprimés du jeu) ; FBX `ui_mutation_celeste` (l'icône PNG est utilisée).
+- **À valider dans Studio** : noms exacts des runes (préfixe `Runes_G` suivi d'un chiffre, sinon rien ne pulse) ; orientation du colisée (ouverture vers -Z) ; échelle de l'aura céleste autour d'un pet ; rendu de `pierre_clair`.

@@ -5,6 +5,17 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0nonies. Lot 20 : lot final Blender, animations, classement (2026-12-11) : rien n'a été vu dans Studio
+
+- [ ] **Sortie serveur** : lignes `[Assets]` guards, mobs, fx et décor (`grand_oeuf`, `arena_colosseum`) sans `ÉCHEC` ; si le nouvel id échoue, l'ancien modèle doit apparaître.
+- [ ] **Grand Œuf** : les 6 runes (`Runes_G1..G6`) s'allument en vague (néon qui pulse) quand tu es proche ; aucune autre pièce ne clignote.
+- [ ] **Colisée** refait : ouverture vers l'entrée, gradins et sable bien posés ; texture **pierre_clair** visible (sinon la pierre normale).
+- [ ] **Gardiens** retouchés et **méduse brumeuse** (étages 16-20 de la Tour) : taille, regard, ni flottants ni enfoncés.
+- [ ] **Éclosion d'un pet Céleste** (rare : 0,1) : aura céleste autour du pet, badge Céleste en icône.
+- [ ] **Animations des pets** : un pet qui te suit court / vole / nage selon sa famille quand tu marches vite, respire et regarde autour au repos ; pets de la base qui respirent ; en combat, posture de garde (Defend) et relevé (Getup) du pet K.O. en fin de combat. Signale toute pièce qui se détache ou un pet qui tourne sur lui-même.
+- [ ] **Classement des pets** (Collection > « Classement de mes pets ») : lisible sur téléphone, puces de tri utilisables à la manette, icônes des espèces (approuvées par la modération).
+- [ ] **Annonces** (œuf rare, œufs garantis) : texte sans emoji de créature, icône PNG si l'image est approuvée.
+
 ## 0octies. Lot 19 : livraisons Blender branchées (2026-12-11) : rien n'a été vu dans Studio
 
 - [ ] **Sortie serveur** : lignes `[Assets]` des groupes guards, props, deco, terrain, npc, mobs, fx (note les `ÉCHEC m:...`) ; « mobs de combat » et « effets d'éclosion » publiés (MobModels, FxModels).
