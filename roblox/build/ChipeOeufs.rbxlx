@@ -1206,7 +1206,7 @@ Config.Assets = {
 	targetHeights = { player = 5, petMin = 1.7, petMax = 2.5, petHard = 3.4, eggMin = 1.8, eggMax = 2.9, lamp = 8, bench = 2.5, fountain = 7, hut = 11, mill = 20, dog = 2.5, wolf = 3, bear = 5, knight = 4.5, tower = 24, chest = 4, torch = 3, flag = 7 },
 	-- Seules ces pièces (nom de base, sans suffixe de couleur) gardent un matériau Metal ; Neon seulement pour les flammes ; tout le reste en plastique lisse.
 	metalParts = { Anneau = true, Tige = true, Serrure = true, Poignee = true, Fer = true, Cercles = true, Pics = true, Lame = true, Herse = true },
-	neonParts = { Flamme = true, Aureole = true, Fissure = true },
+	neonParts = { Flamme = true, Aureole = true, Fissure = true, Lanterne = true }, -- Lanterne : arche de l'arène (arena_gate)
 	metalNeedsGrey = { Tige = true }, -- « Tige » n'est en Metal que si elle est grise (tige de fleur verte = plastique), voir Assets.metalAllowed
 	guardKinds = { "dog", "wolf", "bear" }, -- gardien de chaque domaine (Config.RIVALS) -> modèle de models.guards
 	guardHeights = { dog = 2.5, wolf = 3, bear = 5, knight = 4.5 }, -- hauteur en studs (= targetHeights)
@@ -1261,6 +1261,10 @@ Config.Assets = {
 	},
 	-- Lot 9 : modèles des 60 nouvelles espèces (numéro C.2 -> identifiant), branchés au lot 11 ; plafond de Parts propre.
 	petsNew = {},
+	-- Lot modèles texturés : 3 pets PILOTES texturés (fourrure, laine, écailles), NON branchés : ils ne remplacent pas les pets actuels tant que
+	-- petsV2Enabled est faux (activation prévue dans un lot suivant, après vérification dans Studio). Clé = nom d'espèce, valeur = id du modèle.
+	petsV2Enabled = false,
+	petsV2 = { mouton = 138371932629510, loup = 115861238371635, dragon = 135049940261751 },
 	petsMaxPartsNew = 40,
 	combatMaxParts = 40, -- mobs étape 1 : plafond de Parts de la copie publiée pour le combat (ReplicatedStorage.PetModels) ; au-delà, repli procédural du combat
 	petsMaxParts = 120, -- plafond de Parts d'un modèle de pet (cloné pour chaque pet affiché)
@@ -1288,6 +1292,7 @@ Config.TEXTURES = {
 	tuile = 84956760814466, pierre = 139087657363856, crepi = 84877902628183, bois = 86073055670526, herbe = 106137902707112, terre = 108780952429433,
 	metal = 124258798760604, tissu = 109007345333819, coquille = 100917487332735, rocher = 136294181330000, ecorce = 75447102408261,
 	feuille = 123886749424942, -- feuille v2 (tex_feuille, table des arbres v3)
+	fourrure = 86791749182450, laine = 136403113666452, ecailles = 93820642860204, -- pets v2 (pilotes : Config.Assets.petsV2, désactivés)
 	oeuf_r1 = 139083065508048, oeuf_r2 = 111041468550422, oeuf_r3 = 126872849259393, oeuf_r4 = 73905498237405, oeuf_r5 = 137535993940093,
 	oeuf_r6 = 123981712616870, oeuf_r7 = 111406206599013, oeuf_r8 = 121329842203849, oeuf_r9 = 139656184516692, oeuf_r10 = 133380601162538,
 }
@@ -3242,6 +3247,17 @@ do
 		bag[key] = def
 		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed" }) do
 			def[f] = e[f]
+		end
+	end
+end
+-- LOT 18 : chaque achat déclare son contenu EXACT (`contents`, affiché avant l'achat) et `random = false` : plus aucun hasard payant (tests/lot18.luau).
+for _, bag in ipairs({ Config.PRODUCTS, Config.PASSES }) do
+	for _, def in pairs(bag) do
+		if type(def) == "table" then
+			def.random = false
+			if type(def.contents) ~= "string" or def.contents == "" then
+				def.contents = def.desc
+			end
 		end
 	end
 end
@@ -13197,7 +13213,7 @@ DecorData.signPaths = { "B1", "B2", "B3", "B4", "B5", "Castle", "Arena", "MillLa
 
 -- Ordre de pose = priorité sur le budget (les ancres d'abord : elles remplacent des éléments déjà là).
 DecorData.order = {
-	"hub_dome", "grand_oeuf", "arena_colosseum", "conveyor_belt",
+	"hub_dome", "grand_oeuf", "arena_colosseum", "arena_gate", "conveyor_belt",
 	"stall_a", "stall_b", "flag_banner", "lantern_post", "crate_stack", "barrel_pair", "hay_bale", "well_small", "bush_round", "sign_base",
 	"island_sakura", "lily_pad", "reeds",
 	"bench_park", "flowerbed", "well_roofed", "boulder_cluster", "rock_cluster_a", "rock_small",
@@ -13275,6 +13291,10 @@ F.grove_pine = { id = 119877418923038, lot = 18, cap = 80, tex = true, pool = "g
 F.grove_sakura = { id = 105141433628253, lot = 18, cap = 110, tex = true, pool = "groves", zone = "region", region = rect(-320, 320, -205, 205), minPlaza = 100, count = 1, length = 24, r = 13, gap = 8, share = 0.14, fb = { name = "tree", trunk = { 100, 70, 44 }, leaf = { 245, 169, 192 }, shape = "ball" }, fbMax = 1, dims = { 24, 9.25, 24 } }
 F.clearing = { id = 75260537370268, lot = 18, cap = 100, tex = true, pool = "groves", zone = "region", region = rect(-320, 320, -205, 205), minPlaza = 110, count = 1, length = 21.6, r = 11.5, gap = 8, share = 0.13, fb = { name = "tree", trunk = { 96, 68, 44 }, leaf = { 96, 160, 84 }, shape = "ball" }, fbMax = 1, dims = { 20, 10.26, 21.54 } }
 F.forest_border = { id = 131458531065484, lot = 18, cap = 170, tex = true, pool = "groves", zone = "region", region = rect(-300, 300, -200, 200), minPlaza = 120, count = 1, length = 45, r = 23, gap = 8, share = 0.22, fb = { name = "tree", trunk = { 92, 64, 40 }, leaf = { 62, 142, 68 }, shape = "ball" }, fbMax = 2, dims = { 45.05, 11.29, 14.98 } }
+
+-- arche d'entrée de l'arène (16 x 12) : porte lisible posée sur le bord de l'arène côté entrée, décorative (aucun collider : accès inchangé) ;
+-- `Lanterne` en Neon (Config.Assets.neonParts) ; texte « ⚔️ ARÈNE » sur la pièce plane `Pancarte`
+F.arena_gate = { id = 138412124783112, lot = 18, cap = 60, tex = true, zone = "arenaGate", height = 12, r = 8, y0 = 0.3, share = 0.06, plaque = { part = "Pancarte", text = "⚔️ ARÈNE" }, dims = { 16, 12, 3 } }
 
 ---------------------------------------------------------------- Modèles inutilisés ici (documentés)
 -- lots 18 et 19 (petits objets et gros meubles de maison) : intérieurs de maison, pas du décor de carte (autre mission).
@@ -13954,6 +13974,11 @@ function D.merge(config, info)
 		end
 	end
 	return config
+end
+
+-- LOT 18 : plus aucun hasard payant : chaque entrée porte random = false (identique à Config.PRODUCTS / PASSES).
+for _, e in pairs(D.ENTRIES) do
+	e.random = false
 end
 
 return D
@@ -32115,16 +32140,28 @@ function Builder.baseUpgrade(plot, level, opts)
 					-- (porte devant, -Z), échelle uniforme (plus grande arête = size - 4, maison <= 26 de profondeur), position, pièces solides, porte, SlotPet, pads
 					local list = {}
 					local wx0, wy0, wz0, wx1, wz1 = math.huge, math.huge, math.huge, -math.huge, -math.huge
-					for _, d in ipairs(clone:GetDescendants()) do
-						if d:IsA("BasePart") then
-							local c, sz = d.CFrame, d.Size
-							local hx = math.abs(c.RightVector.X) * sz.X / 2 + math.abs(c.UpVector.X) * sz.Y / 2 + math.abs(c.LookVector.X) * sz.Z / 2
-							local hy = math.abs(c.RightVector.Y) * sz.X / 2 + math.abs(c.UpVector.Y) * sz.Y / 2 + math.abs(c.LookVector.Y) * sz.Z / 2
-							local hz = math.abs(c.RightVector.Z) * sz.X / 2 + math.abs(c.UpVector.Z) * sz.Y / 2 + math.abs(c.LookVector.Z) * sz.Z / 2
-							local p = c.Position
-							list[#list + 1] = { d.Name, p.X - hx, p.Y - hy, p.Z - hz, p.X + hx, p.Y + hy, p.Z + hz }
-							wx0, wy0, wz0, wx1, wz1 = math.min(wx0, p.X - hx), math.min(wy0, p.Y - hy), math.min(wz0, p.Z - hz), math.max(wx1, p.X + hx), math.max(wz1, p.Z + hz)
+					local okList = pcall(function()
+						for _, d in ipairs(clone:GetDescendants()) do
+							if d:IsA("BasePart") then
+								local c, sz = d.CFrame, d.Size
+								local hx = math.abs(c.RightVector.X) * sz.X / 2 + math.abs(c.UpVector.X) * sz.Y / 2 + math.abs(c.LookVector.X) * sz.Z / 2
+								local hy = math.abs(c.RightVector.Y) * sz.X / 2 + math.abs(c.UpVector.Y) * sz.Y / 2 + math.abs(c.LookVector.Y) * sz.Z / 2
+								local hz = math.abs(c.RightVector.Z) * sz.X / 2 + math.abs(c.UpVector.Z) * sz.Y / 2 + math.abs(c.LookVector.Z) * sz.Z / 2
+								local p = c.Position
+								if type(hx) ~= "number" or type(p.X) ~= "number" then
+									error("pièce illisible")
+								end
+								list[#list + 1] = { d.Name, p.X - hx, p.Y - hy, p.Z - hz, p.X + hx, p.Y + hy, p.Z + hz }
+								wx0, wy0, wz0, wx1, wz1 = math.min(wx0, p.X - hx), math.min(wy0, p.Y - hy), math.min(wz0, p.Z - hz), math.max(wx1, p.X + hx), math.max(wz1, p.Z + hz)
+							end
 						end
+					end)
+					if not okList or #list == 0 then
+						-- pièces illisibles : boîte du modèle entier (ni porte ni pièce solide repérées : maison posée comme avant, non entrable)
+						local bcf, bsz = clone:GetBoundingBox()
+						local bp = bcf.Position
+						list = { { "Modele", bp.X - bsz.X / 2, bp.Y - bsz.Y / 2, bp.Z - bsz.Z / 2, bp.X + bsz.X / 2, bp.Y + bsz.Y / 2, bp.Z + bsz.Z / 2 } }
+						wx0, wy0, wz0, wx1, wz1 = list[1][2], list[1][3], list[1][4], list[1][5], list[1][7]
 					end
 					local L, why = HouseLayoutMod.compute(list, level, { size = def.size, halfX = halfX, backZ = backZ, padLocal = Config.padLocal, slots = Config.SLOTS_MAX })
 					if not L then
@@ -33482,15 +33519,27 @@ function Builder.build()
 			pads[idx] = { part = pad, lock = lockText.Parent, frame = frame, content = nil }
 			if Config.Map.pedestals then
 				sceneryParts += Scenery.pedestal(sceneryHelpers, (cf * CFrame.new(lx, 0.62, lz)).Position, model, nil, 8.6, true)
-				pcall(function() -- lot modèles texturés : dalle du piédestal rattachée à son pad (masquée si le pad est déplacé dans une maison)
-					for _, c in ipairs(model:GetChildren()) do
-						if c.Name == "PedestalSlab" and c:GetAttribute("Pad") == nil then
-							c:SetAttribute("Pad", idx)
-							pads[idx].slab = c
+			end
+		end
+		if Config.Map.pedestals then
+			pcall(function() -- lot modèles texturés : chaque dalle de piédestal rattachée au pad le plus proche (masquée si le pad est déplacé dans une maison)
+				for _, c in ipairs(model:GetChildren()) do
+					if c.Name == "PedestalSlab" then
+						local lp = cf:PointToObjectSpace(c.Position)
+						local best, bd = nil, 2
+						for idx = 1, Config.SLOTS_MAX do
+							local lx, lz = Config.padLocal(idx)
+							local dd = math.abs(lp.X - lx) + math.abs(lp.Z - lz)
+							if dd < bd then
+								best, bd = idx, dd
+							end
+						end
+						if best and pads[best] then
+							pads[best].slab = c
 						end
 					end
-				end)
-			end
+				end
+			end)
 		end
 
 		local board = part({ Name = "Board", Size = Vector3.new(1, 7, 1), CFrame = cf * CFrame.new(17, 4.5, -25), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, model) -- lot 5 : le panneau passe devant (les emplacements occupent désormais tout le centre)
@@ -38627,6 +38676,23 @@ function Decor.plan(G, config, data, deps)
 		slots[#slots + 1] = s
 		byFam[famName] = { s }
 	end
+	-- Lot modèles texturés : arche d'entrée de l'arène (arena_gate) sur le bord de l'arène, du côté de son entrée (Map2.arena.entry), tournée vers
+	-- l'extérieur comme le colisée ; décorative (aucun collider) : l'accès existant ne change pas. Texte sur la pièce plane `Pancarte` (f.plaque).
+	local function anchorArenaGate(famName, f)
+		local A = M2.arena
+		if not (A and A.entry) then
+			return
+		end
+		local ex, ez = A.entry.x - A.x, A.entry.z - A.z
+		local d = math.sqrt(ex * ex + ez * ez)
+		if d < 1e-6 then
+			return
+		end
+		local rr = num(f.rimOffset, 0) + A.r
+		local s = { fam = famName, x = A.x + ex / d * rr, z = A.z + ez / d * rr, y = num(f.y0, 0), rot = facing(ex, ez), r = f.r or 8, anchor = true, height = f.height, plaque = f.plaque }
+		slots[#slots + 1] = s
+		byFam[famName] = { s }
+	end
 	-- Tapis : tuiles en `lanes` rangées + pièce de bout ; ignoré si le disque du kiosque touche le rectangle du tapis.
 	local function anchorBelt(famName, f)
 		local B = M2.belt
@@ -38669,6 +38735,8 @@ function Decor.plan(G, config, data, deps)
 				anchorEgg(famName, f)
 			elseif z == "arena" then
 				anchorArena(famName, f)
+			elseif z == "arenaGate" then
+				anchorArenaGate(famName, f)
 			elseif z == "belt" then
 				anchorBelt(famName, f)
 			elseif z == "plazaRim" then
@@ -38777,6 +38845,42 @@ local function defaultEnv()
 	function E.setTransparency(part, v)
 		pcall(function()
 			part.Transparency = v
+		end)
+	end
+	-- Lot modèles texturés : texte sur une pièce PLANE du modèle (`partName`, ex. « Pancarte »), sur ses deux grandes faces (lisible des deux côtés).
+	function E.plaque(model, partName, text)
+		pcall(function()
+			local target = nil
+			for _, d in ipairs(model:GetDescendants()) do
+				if target == nil and d:IsA("BasePart") and (d.Name:gsub("%.%d+$", ""):gsub("__%x%x%x%x%x%x__[%a][%w_]*$", ""):gsub("__%x%x%x%x%x%x$", "")) == partName then
+					target = d
+				end
+			end
+			if not target then
+				return
+			end
+			local sz = target.Size
+			local faces = sz.X <= sz.Z and { "Right", "Left" } or { "Front", "Back" } -- les deux faces perpendiculaires à l'axe le plus mince (X ou Z)
+			if sz.Y < math.min(sz.X, sz.Z) then
+				faces = { "Top" }
+			end
+			for _, face in ipairs(faces) do
+				local g = Instance.new("SurfaceGui")
+				g.Name = "Plaque" .. face
+				g.Face = Enum.NormalId[face]
+				g.LightInfluence = 0
+				g.PixelsPerStud = 30
+				local t = Instance.new("TextLabel")
+				t.BackgroundTransparency = 1
+				t.Size = UDim2.fromScale(1, 1)
+				t.Font = Enum.Font.GothamBold
+				t.TextScaled = true
+				t.TextColor3 = Color3.fromRGB(255, 230, 160)
+				t.TextStrokeTransparency = 0.3
+				t.Text = text
+				t.Parent = g
+				g.Parent = target
+			end
 		end)
 	end
 	function E.label(model, text)
@@ -39196,6 +39300,9 @@ function Decor.build(parent, G, config, deps)
 								if count then
 									spent = spent + count
 									clones[#clones + 1] = clone
+									if s.plaque and env.plaque then
+										env.plaque(clone, s.plaque.part, s.plaque.text)
+									end
 								else
 									allOk = false
 									break

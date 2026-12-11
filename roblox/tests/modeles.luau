@@ -361,6 +361,20 @@ return function(env)
 		return x == 0 and math.abs(z - 7.1) < 1e-9 and x2 == 0 and z2 == -10
 	end)())
 
+	---------------------------------------------------------------- Ajouts du coordinateur : arche de l'arène, pets v2 pilotes (désactivés)
+	suite("Modèles texturés : arche de l'arène (porte lisible, accès inchangé) et pets v2 pilotes non branchés")
+	T.gate = Data.families.arena_gate
+	check("arena_gate 138412124783112 : ancre « arenaGate », 12 de haut, Pancarte texte, aucun collider (accès inchangé), Lanterne en Neon", T.gate and T.gate.id == 138412124783112
+		and T.gate.zone == "arenaGate" and T.gate.height == 12 and T.gate.plaque.part == "Pancarte" and AM.COLLIDER_KIND.arena_gate == nil and Config.Assets.neonParts.Lanterne == true)
+	T.gs = T.plan.byFam.arena_gate and T.plan.byFam.arena_gate[1]
+	T.AR = Config.Map2.arena
+	check("Arche posée sur le bord de l'arène, du côté de l'entrée (à moins de 2 studs du rayon, plus proche de l'entrée que du centre)", T.gs ~= nil
+		and math.abs(math.sqrt((T.gs.x - T.AR.x) ^ 2 + (T.gs.z - T.AR.z) ^ 2) - T.AR.r) < 2
+		and math.sqrt((T.gs.x - T.AR.entry.x) ^ 2 + (T.gs.z - T.AR.entry.z) ^ 2) < math.sqrt((T.gs.x - T.AR.x) ^ 2 + (T.gs.z - T.AR.z) ^ 2))
+	check("Pets v2 pilotes : ids rangés dans Config.Assets.petsV2, désactivés, sans toucher aux pets actuels", Config.Assets.petsV2Enabled == false and Config.Assets.petsV2.mouton == 138371932629510
+		and Config.Assets.petsV2.loup == 115861238371635 and Config.Assets.petsV2.dragon == 135049940261751 and Config.Assets.pets[1] == 122665615732907)
+	check("Textures fourrure, laine, écailles déclarées", Config.TEXTURES.fourrure == 86791749182450 and Config.TEXTURES.laine == 136403113666452 and Config.TEXTURES.ecailles == 93820642860204)
+
 	T.check, T.suite = check, suite
 	env.T = T
 	return T

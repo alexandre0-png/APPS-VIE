@@ -27,6 +27,8 @@ Les cases sont à cocher au fur et à mesure.
 - [ ] **Emplacements dans la maison** : tes premiers pets sont posés sur les disques `SlotPet` de la maison (sur le plancher, pas dessous ni dans un meuble) ; aucun pad dans un mur ; les meubles de l'ancien décor intérieur n'apparaissent plus en double.
 - [ ] **Enclos (niveau 1) et château (niveau 8)** : posés à plat, dans la dalle (l'enclos est un peu plus petit qu'avant : 48 au lieu de 52).
 
+- [ ] **Arche de l'arène** : à l'entrée de l'arène, l'arche se dresse au sol, l'inscription « ⚔️ ARÈNE » est lisible sur la pancarte (des deux côtés), les lanternes brillent ; on passe dessous sans être bloqué et l'entrée de l'arène fonctionne comme avant.
+
 ## 0ter. Vague 1 « monde » (2026-12-09) : rien n'a été vu dans Studio
 
 - [ ] **Pont du château (Zed)** : saute et cours contre les garde-corps du pont de pierre et des deux ponts de bois : tu ne dois plus pouvoir tomber. Puis descends dans la rivière à pied (elle se passe maintenant à gué, plus de mur invisible) sous le pont du château, côté est : tu dois pouvoir ressortir au sud sans aide. Si tu restes coincé plus de 3 s quelque part, la sortie serveur affiche `[Spawn] (game) ... replacé (pocket)` ou `(water)` : note l'endroit.

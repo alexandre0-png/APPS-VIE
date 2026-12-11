@@ -95,4 +95,9 @@ function D.merge(config, info)
 	return config
 end
 
+-- LOT 18 : plus aucun hasard payant : chaque entrée porte random = false (identique à Config.PRODUCTS / PASSES).
+for _, e in pairs(D.ENTRIES) do
+	e.random = false
+end
+
 return D

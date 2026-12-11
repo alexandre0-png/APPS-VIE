@@ -572,6 +572,23 @@ function Decor.plan(G, config, data, deps)
 		slots[#slots + 1] = s
 		byFam[famName] = { s }
 	end
+	-- Lot modèles texturés : arche d'entrée de l'arène (arena_gate) sur le bord de l'arène, du côté de son entrée (Map2.arena.entry), tournée vers
+	-- l'extérieur comme le colisée ; décorative (aucun collider) : l'accès existant ne change pas. Texte sur la pièce plane `Pancarte` (f.plaque).
+	local function anchorArenaGate(famName, f)
+		local A = M2.arena
+		if not (A and A.entry) then
+			return
+		end
+		local ex, ez = A.entry.x - A.x, A.entry.z - A.z
+		local d = math.sqrt(ex * ex + ez * ez)
+		if d < 1e-6 then
+			return
+		end
+		local rr = num(f.rimOffset, 0) + A.r
+		local s = { fam = famName, x = A.x + ex / d * rr, z = A.z + ez / d * rr, y = num(f.y0, 0), rot = facing(ex, ez), r = f.r or 8, anchor = true, height = f.height, plaque = f.plaque }
+		slots[#slots + 1] = s
+		byFam[famName] = { s }
+	end
 	-- Tapis : tuiles en `lanes` rangées + pièce de bout ; ignoré si le disque du kiosque touche le rectangle du tapis.
 	local function anchorBelt(famName, f)
 		local B = M2.belt
@@ -614,6 +631,8 @@ function Decor.plan(G, config, data, deps)
 				anchorEgg(famName, f)
 			elseif z == "arena" then
 				anchorArena(famName, f)
+			elseif z == "arenaGate" then
+				anchorArenaGate(famName, f)
 			elseif z == "belt" then
 				anchorBelt(famName, f)
 			elseif z == "plazaRim" then
@@ -722,6 +741,42 @@ local function defaultEnv()
 	function E.setTransparency(part, v)
 		pcall(function()
 			part.Transparency = v
+		end)
+	end
+	-- Lot modèles texturés : texte sur une pièce PLANE du modèle (`partName`, ex. « Pancarte »), sur ses deux grandes faces (lisible des deux côtés).
+	function E.plaque(model, partName, text)
+		pcall(function()
+			local target = nil
+			for _, d in ipairs(model:GetDescendants()) do
+				if target == nil and d:IsA("BasePart") and (d.Name:gsub("%.%d+$", ""):gsub("__%x%x%x%x%x%x__[%a][%w_]*$", ""):gsub("__%x%x%x%x%x%x$", "")) == partName then
+					target = d
+				end
+			end
+			if not target then
+				return
+			end
+			local sz = target.Size
+			local faces = sz.X <= sz.Z and { "Right", "Left" } or { "Front", "Back" } -- les deux faces perpendiculaires à l'axe le plus mince (X ou Z)
+			if sz.Y < math.min(sz.X, sz.Z) then
+				faces = { "Top" }
+			end
+			for _, face in ipairs(faces) do
+				local g = Instance.new("SurfaceGui")
+				g.Name = "Plaque" .. face
+				g.Face = Enum.NormalId[face]
+				g.LightInfluence = 0
+				g.PixelsPerStud = 30
+				local t = Instance.new("TextLabel")
+				t.BackgroundTransparency = 1
+				t.Size = UDim2.fromScale(1, 1)
+				t.Font = Enum.Font.GothamBold
+				t.TextScaled = true
+				t.TextColor3 = Color3.fromRGB(255, 230, 160)
+				t.TextStrokeTransparency = 0.3
+				t.Text = text
+				t.Parent = g
+				g.Parent = target
+			end
 		end)
 	end
 	function E.label(model, text)
@@ -1141,6 +1196,9 @@ function Decor.build(parent, G, config, deps)
 								if count then
 									spent = spent + count
 									clones[#clones + 1] = clone
+									if s.plaque and env.plaque then
+										env.plaque(clone, s.plaque.part, s.plaque.text)
+									end
 								else
 									allOk = false
 									break
