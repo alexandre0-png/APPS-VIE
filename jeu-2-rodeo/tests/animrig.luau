@@ -1,5 +1,7 @@
 -- Tests Lune des modules d'animation purs : couleur du suffixe, regroupement des pieces, pivots, poses, couverture des especes.
 local process = require("@lune/process")
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
 local PartColor = require("../src/ReplicatedStorage/WildRush/PartColor")
 local AnimGroups = require("../src/ReplicatedStorage/WildRush/AnimGroups")
 local AnimPivots = require("../src/ReplicatedStorage/WildRush/AnimPivots")
@@ -308,6 +310,165 @@ check(
 	"hydre : Cou -> Neck, Tete -> Head",
 	C("Cou__2A5A3A", 0, -0.3, "Hydra") == "Neck" and C("Tete__2A5A3A", 0, -0.5, "Hydra") == "Head"
 )
+
+-- Modeles voxel v1 des iles 1 et 2 : profils verifies contre les NOMS DE PIECES REELS (blender/make_*_v1.py, extraits sans Blender
+-- par tools/blender/dump_voxel_parts.py vers tests/data/voxel_v1_parts.json). Pieces classees par AnimGroups, groupes comparés
+-- a l'archetype du profil : toute jambe/aile/bras produit doit etre pilote par l'archetype, rien ne reste fige a tort.
+local VOXEL_V1 = {
+	"Hippo",
+	"Jaguar",
+	"Parrot",
+	"Boar",
+	"Toucan",
+	"Anaconda",
+	"Fennec",
+	"Jackal",
+	"Falcon",
+	"Oryx",
+	"Puma",
+	"Bat",
+	"Monitor",
+	"SnowPanther",
+	"Mouflon",
+	"Marmot",
+	"Ptarmigan",
+}
+local okRead, raw = pcall(fs.readFile, "tests/data/voxel_v1_parts.json")
+if not okRead then
+	print(
+		"animrig : tests/data/voxel_v1_parts.json illisible (tools/blender/dump_voxel_parts.py) : noms de pieces NON verifies"
+	)
+else
+	local parts = serde.decode("json", raw)
+	local function groupsOf(species)
+		local g = {}
+		for _, p in ipairs(parts[species] or {}) do
+			local group = AnimGroups.classify(p[1], p[2], p[3], species)
+			g[group] = g[group] or {}
+			table.insert(g[group], p[1])
+		end
+		return g
+	end
+	local problems = {}
+	for _, species in ipairs(VOXEL_V1) do
+		local prof = AnimProfiles.Species[species]
+		local arch = prof and AnimProfiles.Archetypes[prof.Arch]
+		local g = groupsOf(species)
+		if not parts[species] or not arch then
+			table.insert(problems, species .. ":source-ou-profil")
+			continue
+		end
+		-- toute jambe presente doit etre une jambe de l'archetype (bipede : LegL/LegR ; quadrupede : LegFL..LegBR)
+		for group in pairs(g) do
+			if string.sub(group, 1, 3) == "Leg" and arch.offs[group] == nil then
+				table.insert(problems, species .. ":jambe-hors-archetype:" .. group)
+			end
+		end
+		-- une espece a pattes doit avoir toutes les jambes de son archetype (sauf serpent : aucune patte)
+		if species ~= "Anaconda" then
+			for group in pairs(arch.offs) do
+				if string.sub(group, 1, 3) == "Leg" and not g[group] then
+					table.insert(problems, species .. ":jambe-absente:" .. group)
+				end
+			end
+		end
+		if g.Head == nil then
+			table.insert(problems, species .. ":tete")
+		end
+		-- ailes : exigees pour un oiseau/chauve-souris avec reglage d'aile, interdites sinon
+		local wings = (g.WingL ~= nil) or (g.WingR ~= nil)
+		if ((prof.wing or 0) > 0) ~= wings then
+			table.insert(problems, species .. ":ailes")
+		end
+		if (g.WingL ~= nil) ~= (g.WingR ~= nil) then
+			table.insert(problems, species .. ":ailes-asymetriques")
+		end
+		-- bras : seul l'archetype Primate en anime
+		if (g.ArmL or g.ArmR) and prof.Arch ~= "Primate" then
+			table.insert(problems, species .. ":bras-fige")
+		end
+		-- reglage de cou : exige une piece de cou
+		if (prof.neck or 0) > 0 and not g.Neck then
+			table.insert(problems, species .. ":cou-absent")
+		end
+		-- reglage de queue : exige une piece de queue (sauf serpent)
+		if (prof.tail or 0) > 0 and not g.Tail and species ~= "Anaconda" then
+			table.insert(problems, species .. ":queue-absente")
+		end
+		-- bipede <=> pas de jambes avant/arriere
+		if AnimGroups.Biped[species] and (g.LegFL or g.LegBL) then
+			table.insert(problems, species .. ":biped-jambes")
+		end
+		-- aucune piece d'oeil/bec/museau/langue/calotte/huppe/groin/masque ne reste sur le corps
+		for _, name in ipairs(g.Body or {}) do
+			local n = string.lower(name)
+			for _, bad in ipairs({
+				"oeil",
+				"pupille",
+				"sourcil",
+				"bec",
+				"museau",
+				"langue",
+				"calotte",
+				"huppe",
+				"groin",
+				"masque",
+				"nez",
+			}) do
+				if string.find(n, bad, 1, true) then
+					table.insert(problems, species .. ":corps:" .. name)
+				end
+			end
+		end
+	end
+	check(
+		"voxel v1 : profils coherents avec les pieces reelles (" .. table.concat(problems, ",") .. ")",
+		#problems == 0
+	)
+	local C2 = AnimGroups.classify
+	local function find(species, name)
+		for _, p in ipairs(parts[species] or {}) do
+			if p[1] == name then
+				return p
+			end
+		end
+	end
+	local function groupOfPart(species, name)
+		local p = find(species, name)
+		return p and C2(p[1], p[2], p[3], species) or "absent"
+	end
+	check(
+		"sanglier : criniere sur le dos (Body), groin sur la tete",
+		groupOfPart("Boar", "Crinière") == "Body" and groupOfPart("Boar", "Groin") == "Head"
+	)
+	check(
+		"chauve-souris : os d'aile (Bras) suit l'aile, crocs sur la tete",
+		groupOfPart("Bat", "BrasG") == "WingL"
+			and groupOfPart("Bat", "BrasD") == "WingR"
+			and groupOfPart("Bat", "CrocG") == "Head"
+	)
+	check(
+		"faucon : calotte et moustache sur la tete",
+		groupOfPart("Falcon", "Calotte") == "Head" and groupOfPart("Falcon", "MoustacheG") == "Head"
+	)
+	check("perroquet : huppe sur la tete", groupOfPart("Parrot", "Huppe") == "Head")
+	check(
+		"lagopede : griffes avec les pattes",
+		groupOfPart("Ptarmigan", "GriffesG") == "LegL" and groupOfPart("Ptarmigan", "GriffesD") == "LegR"
+	)
+	check(
+		"varan : langue et gorge sur la tete, cou a part",
+		groupOfPart("Monitor", "Langue") == "Head"
+			and groupOfPart("Monitor", "Gorge") == "Head"
+			and groupOfPart("Monitor", "Cou") == "Neck"
+	)
+	check("puma : masque sur la tete", groupOfPart("Puma", "Masque") == "Head")
+	check(
+		"hippo : machoire = Jaw, bosses d'yeux sur la tete",
+		groupOfPart("Hippo", "Machoire") == "Jaw" and groupOfPart("Hippo", "Bosse") == "Head"
+	)
+	check("marmotte : calotte sur la tete", groupOfPart("Marmot", "Calotte") == "Head")
+end
 
 print(string.format("animrig : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then

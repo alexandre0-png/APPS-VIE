@@ -74,6 +74,7 @@ local reasons = {
 	"already_bought",
 	"save_unavailable",
 	"save_failed",
+	"credits_paused",
 }
 local allText = true
 for _, r in ipairs(reasons) do
@@ -83,6 +84,13 @@ for _, r in ipairs(reasons) do
 	end
 end
 check("tous les motifs ont un texte", allText)
+check(
+	"credits_paused : texte francais clair, pas le motif brut",
+	(function()
+		local t = Model.resultText({ Ok = false, Action = "collect", Reason = "credits_paused" })
+		return t:find("Reconnexion") ~= nil and t:find("credits_paused") == nil
+	end)()
+)
 check(
 	"resultat : refus connu",
 	Model.resultText({ Ok = false, Reason = "not_enough_coins" }) == "Pièces insuffisantes."

@@ -57,6 +57,7 @@ Model.REASONS = {
 	already_bought = "Déjà acheté.",
 	save_unavailable = "Sauvegarde du zoo indisponible : actions désactivées.",
 	save_failed = "Sauvegarde impossible, réessaie dans un instant.",
+	credits_paused = "Reconnexion en cours, réessaie dans quelques secondes.",
 	server_error = "Erreur du serveur, réessaie.",
 	left = "Joueur parti.",
 	bad_style = "Style inconnu.",

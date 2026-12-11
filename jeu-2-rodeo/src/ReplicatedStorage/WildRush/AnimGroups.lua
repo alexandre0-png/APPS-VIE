@@ -71,6 +71,15 @@ local BIPED = {
 AnimGroups.Biped = BIPED
 -- Especes dont la crinieres suit le cou.
 local NECK_MANE = { Giraffe = true, Zebra = true, Horse = true }
+-- Exceptions par espece (noms reels des modeles voxel v1, verifies contre blender/make_*_v1.py par tests/animrig.luau) :
+-- sous-chaine du nom -> groupe ; « Wing » recoit le cote. Boar : crinieres sur le dos, pas sur la tete ; Hippo : bosses des
+-- yeux ; Falcon : moustaches sur la face ; Bat : « Bras » est l'os de l'aile (sinon un bras fige sous l'aile qui bat).
+AnimGroups.Override = {
+	Boar = { crin = "Body" },
+	Hippo = { bosse = "Head" },
+	Falcon = { moustache = "Head" },
+	Bat = { bras = "Wing" },
+}
 
 local function has(s: string, ...: string): boolean
 	for _, p in ipairs({ ... }) do
@@ -91,11 +100,21 @@ end
 function AnimGroups.classify(name: string, x: number?, z: number?, species: string?): string
 	local n = string.lower(baseName(name))
 	local side = (x or 0) >= 0 and "L" or "R"
+	local over = species and AnimGroups.Override[species]
+	if over then
+		for key, group in pairs(over) do
+			if string.find(n, key, 1, true) then
+				return group == "Wing" and ("Wing" .. side) or group
+			end
+		end
+	end
 	-- Marquages peints (taches, rayures) : suivent le corps, sauf ceux du cou et des pattes.
 	if (has(n, "tache", "rayure")) and not has(n, "cou", "patte") then
 		return "Body"
 	end
-	if has(n, "patte", "pied", "sabot", "cuisse", "jambe", "orteil", "serre", "patin", "ongle", "nageoire") then
+	if
+		has(n, "patte", "pied", "sabot", "cuisse", "jambe", "orteil", "serre", "patin", "ongle", "nageoire", "griffe")
+	then
 		if species and BIPED[species] then
 			return "Leg" .. side
 		end
@@ -160,7 +179,14 @@ function AnimGroups.classify(name: string, x: number?, z: number?, species: stri
 			"crete",
 			"visage",
 			"levre",
-			"casque"
+			"casque",
+			"calotte",
+			"huppe",
+			"groin",
+			"langue",
+			"gorge",
+			"masque",
+			"croc"
 		)
 	then
 		return "Head"

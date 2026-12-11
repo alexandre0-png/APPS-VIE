@@ -343,6 +343,20 @@ check(
 		and find(none, "Revive").Preview.Kind == "revive"
 		and find(none, "VIP").Preview.Kind == "pass"
 )
+check(
+	"apercu : names() = especes des skins, tri alphabetique, borne, sans doublon",
+	(function()
+		local n = ShopPreview.names()
+		local seen = {}
+		for i, v in ipairs(n) do
+			if seen[v] or (i > 1 and n[i - 1] > v) then
+				return false
+			end
+			seen[v] = true
+		end
+		return seen.Lion == true and #n <= ShopPreview.MAX_MODELS and find(none, "SkinGold").Preview.Species == "Lion"
+	end)()
+)
 check("apercu : produit nul tolere", ShopPreview.describe(nil) == nil and ShopPreview.skinColors("inconnu") == nil)
 
 print(("shopmodel : %d OK, %d echec(s)"):format(passed, failed))

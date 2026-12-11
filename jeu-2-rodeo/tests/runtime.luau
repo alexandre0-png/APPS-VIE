@@ -691,6 +691,35 @@ do
 end
 advance(0.2)
 check("serveur demarre sans erreur", #warnings == 0)
+do
+	-- apercus boutique : dossier cree au demarrage, noms = especes de ShopPreview.names(), repli procedural (assets indisponibles)
+	local ShopPreviewMod = require("../src/ReplicatedStorage/WildRush/ShopPreview")
+	local folder = ReplicatedStorage:FindFirstChild(ShopPreviewMod.FOLDER)
+	check("apercus boutique : dossier cree", folder ~= nil)
+	local names = ShopPreviewMod.names()
+	local allThere, allAnchored = folder ~= nil, folder ~= nil
+	for _, n in ipairs(names) do
+		local m = folder and folder:FindFirstChild(n)
+		if not m then
+			allThere = false
+		else
+			for _, d in ipairs(m:GetDescendants()) do
+				if d:IsA("BasePart") and not d.Anchored then
+					allAnchored = false
+				end
+				if d:IsA("Script") or d:IsA("LocalScript") then
+					allAnchored = false
+				end
+			end
+		end
+	end
+	check("apercus boutique : un modele par espece (repli procedural sans asset)", allThere and #names >= 1)
+	check("apercus boutique : modeles ancres et sans script", allAnchored)
+	check(
+		"apercus boutique : espece inconnue absente (client = repli)",
+		folder ~= nil and folder:FindFirstChild("Inconnu") == nil
+	)
+end
 
 local Remotes = WildRushFolder:FindFirstChild("Remotes")
 check("Remotes crees", Remotes ~= nil and Remotes:FindFirstChild("Update") ~= nil)

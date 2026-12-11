@@ -13,6 +13,10 @@ local ShopPreview = {}
 
 ShopPreview.FOLDER = "WildRushShopPreview" -- dossier de ReplicatedStorage ou le serveur peut deposer les vrais modeles
 ShopPreview.DEFAULT_COLOR = { 200, 200, 200 }
+-- Espece montree (et recoloree par ShopUI) pour un skin applicable a toute espece (Species "*").
+ShopPreview.TIER_SPECIES = "Lion"
+-- Borne du dossier d'apercus rempli par le serveur (jamais plus de modeles que cela).
+ShopPreview.MAX_MODELS = 16
 
 local COIN = { 255, 205, 60 }
 local PASS = { 110, 190, 235 }
@@ -123,7 +127,7 @@ function ShopPreview.describe(product)
 	local species
 	if skin then
 		kind = "mount"
-		species = skin.Species ~= "*" and skin.Species or nil
+		species = skin.Species ~= "*" and skin.Species or ShopPreview.TIER_SPECIES
 	end
 	kind = kind or "pack"
 	local skinIds = {}
@@ -140,6 +144,24 @@ function ShopPreview.describe(product)
 		Parts = ShopPreview.Fallbacks[kind],
 		Skins = skinIds,
 	}
+end
+
+-- Noms (especes) des modeles d'apercu que le serveur depose dans le dossier FOLDER : une entree par espece de skin
+-- vendu ou possible (skins d'espece + espece montree pour les skins « toutes especes »). Ordre alphabetique, borne.
+function ShopPreview.names()
+	local seen, out = {}, {}
+	for _, skin in ipairs(Skins.List) do
+		local sp = skin.Species ~= "*" and skin.Species or ShopPreview.TIER_SPECIES
+		if type(sp) == "string" and not seen[sp] then
+			seen[sp] = true
+			table.insert(out, sp)
+		end
+	end
+	table.sort(out)
+	while #out > ShopPreview.MAX_MODELS do
+		table.remove(out)
+	end
+	return out
 end
 
 -- Couleurs d'un skin donne (pour un pack : une pastille par skin). nil si inconnu.

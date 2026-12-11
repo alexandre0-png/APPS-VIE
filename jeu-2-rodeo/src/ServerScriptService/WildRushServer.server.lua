@@ -49,6 +49,26 @@ do
 		end)
 	end
 end
+-- Apercus de la boutique 3D : modeles legers deposes dans ReplicatedStorage.WildRushShopPreview (lus par ShopUI),
+-- remplis en tache de fond ; un modele manquant = forme de repli cote client.
+do
+	local ShopPreview = require(WildRush:WaitForChild("ShopPreview"))
+	local okPreview, errPreview = pcall(function()
+		require(Services:WaitForChild("ShopPreviewService")).populate({
+			Parent = ReplicatedStorage,
+			Folder = ShopPreview.FOLDER,
+			Names = ShopPreview.names(),
+			Max = ShopPreview.MAX_MODELS,
+			Assets = Assets,
+			AssetLoader = AssetLoader,
+			ModelFactory = require(Services:WaitForChild("ModelFactory")),
+			Animals = require(WildRush:WaitForChild("AnimalConfig")).Animals,
+		})
+	end)
+	if not okPreview then
+		warn("[WildRush] apercus boutique indisponibles : " .. tostring(errPreview))
+	end
+end
 local DataService = require(Services:WaitForChild("DataService"))
 local ModelFactory = require(Services:WaitForChild("ModelFactory"))
 local PassVerify = require(Services:WaitForChild("PassVerify"))
