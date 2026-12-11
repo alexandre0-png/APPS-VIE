@@ -310,7 +310,7 @@ function Hatch3DPlan.continueLabel(pending)
 end
 
 -- Lot 19 : effets 3D livrés (ReplicatedStorage.FxModels) d'une éclosion. Rareté 1..10 -> éclat eclat_1..6 (plus de rayons aux raretés hautes ; secret -> 6),
--- poussière à la séparation, aura autour du pet révélé : Doré (mutation 2) -> aura_doree, Néon (3) -> aura_neon, sinon aucune. Pur, jamais d'erreur.
+-- poussière à la séparation, aura autour du pet révélé : Doré (mutation 2) -> aura_doree, Néon (3) -> aura_neon, Céleste (6) -> aura_celeste (lot 20), sinon aucune. Pur, jamais d'erreur.
 Hatch3DPlan.FX_FADE = 0.9 -- s : durée de vie de l'éclat et de la poussière (grossissent puis s'effacent)
 function Hatch3DPlan.fxKeys(r, secret, mut)
 	local n = type(r) == "number" and r == r and math.floor(r) or 1
@@ -323,6 +323,8 @@ function Hatch3DPlan.fxKeys(r, secret, mut)
 		aura = "aura_doree"
 	elseif mut == 3 then
 		aura = "aura_neon"
+	elseif mut == 6 then
+		aura = "aura_celeste" -- lot 20 : fx_aura_celeste (mutation Céleste)
 	end
 	return { burst = "eclat_" .. idx, dust = "poussiere_eclosion", aura = aura }
 end

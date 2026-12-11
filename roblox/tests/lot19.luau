@@ -312,7 +312,7 @@ return function(env)
 	check("Serveur : groupes « mobs » et « fx » chargés et publiés (MobModels, FxModels)", string.find(main, 'loadGroup("mobs")', 1, true) ~= nil and string.find(main, '"MobModels"', 1, true) ~= nil and string.find(main, '"FxModels"', 1, true) ~= nil)
 	local ddSrc = fs.readFile("roblox/src/ReplicatedStorage/DecorData.lua")
 	T.prevOk = 0
-	for _, pair in ipairs({ { "97705602902379", "106786001814640" }, { "88938422442726", "105443469311651" }, { "132753655795882", "94092682688830" } }) do
+	for _, pair in ipairs({ { "97705602902379", "106786001814640" }, { "82892534145235", "88938422442726" }, { "132753655795882", "94092682688830" } }) do
 		if string.find(ddSrc, "id = " .. pair[1] .. ", prevId = " .. pair[2], 1, true) then
 			T.prevOk = T.prevOk + 1
 		end

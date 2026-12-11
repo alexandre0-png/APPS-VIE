@@ -93,6 +93,7 @@ L15.season, L15.recap, L15.shopOffer = nil, nil, nil
 L15.EggChoice = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggChoice"))
 L15.BattleData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Battle"))
 L15.ShopView = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ShopView")) -- lot 18 : affichage pur de la boutique (testé)
+L15.PetRank = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PetRank")) -- lot 20 : classement des pets (logique pure, testée)
 -- Agenda (événements et récompenses à venir) : règles pures, heure du SERVEUR (workspace:GetServerTimeNow), tout rangé dans L15 (limite de 200 variables locales).
 L15.Agenda = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Agenda"))
 L15.Rewards = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Rewards"))
@@ -829,7 +830,7 @@ local function paintCost(btn, cost)
 end
 
 local function addRow(o)
-	local f = make("Frame", { Size = UDim2.new(1, -8, 0, 64), BackgroundColor3 = COL.panel }, scroll)
+	local f = make("Frame", { Size = UDim2.new(1, -8, 0, o.tall and 80 or 64), BackgroundColor3 = COL.panel }, scroll) -- lot 20 : o.tall = ligne de 80 px (3 lignes de texte)
 	corner(f, L10.UiStyle.RADIUS.card)
 	L10.shadow(f, "card")
 	-- thème icônes : PNG uploadée si le serveur l'a publiée (o.iconKey), sinon l'emoji de repli o.icon
@@ -850,9 +851,16 @@ local function addRow(o)
 	if o.iconColor then
 		make("UIStroke", { Color = o.iconColor, Thickness = 2 }, ic)
 	end
-	local rightPad = (o.btn and 130 or 20) + (o.btn2 and 50 or 0)
+	local rightPad = (o.btn and 130 or 20) + (o.btn2 and 50 or 0) + (o.sideIcon and 34 or 0)
+	if o.sideIcon then -- lot 20 : petite icône PNG à droite (type de combat) ; repli : emoji d'interface (jamais une créature)
+		local su = L10.iconUrl(o.sideIcon)
+		local sl = text(f, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(28, 28), BackgroundTransparency = 1, Text = su and "" or Config.iconFallback(o.sideIcon), TextSize = 20 })
+		if su then
+			make("ImageLabel", { Name = "SideIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = su, ScaleType = Enum.ScaleType.Fit }, sl)
+		end
+	end
 	text(f, { Position = UDim2.fromOffset(62, 5), Size = UDim2.new(1, -62 - rightPad, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.rowTitle, Text = o.title or "", TextColor3 = o.titleColor or COL.text, TextTruncate = Enum.TextTruncate.AtEnd })
-	text(f, { Position = UDim2.fromOffset(62, 29), Size = UDim2.new(1, -62 - rightPad, 0, 30), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = L10.UiStyle.TEXT.desc, Text = o.desc or "", TextColor3 = COL.muted, TextWrapped = true, Font = L10.UiStyle.font(Enum, "desc") })
+	text(f, { Position = UDim2.fromOffset(62, 29), Size = UDim2.new(1, -62 - rightPad, 0, o.tall and 46 or 30), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = L10.UiStyle.TEXT.desc, Text = o.desc or "", TextColor3 = COL.muted, TextWrapped = true, Font = L10.UiStyle.font(Enum, "desc") })
 	if o.btn2 then
 		local b2 = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -126, 0.5, 0), Size = UDim2.fromOffset(L15.ShopView.SMALL.w, L15.ShopView.SMALL.h), Selectable = true, Text = o.btn2, Font = FONT, TextSize = 18, BackgroundColor3 = o.btn2Color or COL.dis, TextColor3 = COL.dark }, f)
 		corner(b2, L10.UiStyle.RADIUS.button)
@@ -945,6 +953,42 @@ function L15.openCard(key)
 	RAction:FireServer("shopEv", { k = "card", key = key })
 	render()
 	scroll.CanvasPosition = Vector2.new(0, 0)
+end
+-- Lot 20 : écran « Classement de mes pets » (Collection) : rareté, puissance, PV / ATQ / VIT, type (icône PNG), compétence, tri par pastilles (boutons
+-- sélectionnables à la manette, 44 px de haut), icône PNG de l'espèce sans emoji de créature. Affichage seulement : aucun appel au serveur.
+function L15.renderPetRank()
+	local PR = L15.PetRank
+	panel.rankSort = panel.rankSort or PR.DEFAULT
+	addRow({ icon = "◀", title = "Retour à mes pets", desc = "", btn = "Retour", btnColor = COL.panel, btnText = COL.text, onClick = function()
+		panel.tab = "pets"
+		render()
+	end })
+	local chips = make("Frame", { Size = UDim2.new(1, -8, 0, 2 * 44 + 6), BackgroundTransparency = 1 }, scroll)
+	make("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, 44), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, chips)
+	for i, so in ipairs(PR.SORTS) do
+		local on = panel.rankSort == so.key
+		local b = make("TextButton", { LayoutOrder = i, Selectable = true, BackgroundColor3 = on and COL.yellow or COL.panel, Text = so.label .. (on and (so.desc and " ▼" or " ▲") or ""), Font = FONT, TextSize = 16, TextColor3 = on and COL.dark or COL.text }, chips)
+		corner(b, 12)
+		pressFx(b)
+		b.Activated:Connect(function()
+			panel.rankSort = so.key
+			render()
+		end)
+	end
+	local rows = PR.sort(PR.rows({ Config = Config, Battle = L15.BattleData, IconKeys = L10.IconKeys }, state.slots, state.cap), panel.rankSort)
+	if #rows == 0 then
+		addNote("Aucun pet pour l'instant. Fais éclore des œufs !")
+		return
+	end
+	addNote("Trié par " .. PR.sortDef(panel.rankSort).label .. " · " .. #rows .. " pet(s). Puissance = PV + 3 x ATQ + 2 x VIT (taille, mutation et niveau compris).")
+	for i, r in ipairs(rows) do
+		if i > PR.MAX_ROWS then
+			addNote("… et " .. (#rows - PR.MAX_ROWS) .. " autre(s) pet(s).")
+			break
+		end
+		local l1, l2 = PR.lines(r, fmt)
+		addRow({ tall = true, iconKey = r.iconKey or "", badges = r.badges, iconColor = r.tierColor, title = "#" .. r.rank .. "  " .. r.name, titleColor = r.tierColor, desc = l1 .. "\n" .. l2, sideIcon = r.typeIcon })
+	end
 end
 function L15.renderRobux()
 	local Shop = L15.Shop
@@ -1338,6 +1382,11 @@ function render()
 			got += 1
 		end
 		addNote("📖 INDEX " .. got .. "/" .. #Config.PETS .. " · les espèces non obtenues restent grisées (❓).")
+		addRow({ icon = "🏆", title = "Classement de mes pets", desc = "Tes pets classés par puissance, rareté, PV, ATQ, VIT ou type.", btn = "Voir", btnColor = COL.green, onClick = function()
+			panel.tab = "rank" -- lot 20
+			render()
+			scroll.CanvasPosition = Vector2.new(0, 0)
+		end })
 		addNote("📚 Bonus de collection : +" .. math.floor((state.collection - 1) * 100 + 0.5) .. "% de revenus définitifs (" .. got .. "/" .. #Config.PETS .. " espèces ; +" .. math.floor(Config.COLLECTION_BONUS * 100 + 0.5) .. "% tous les " .. Config.COLLECTION_STEP .. " espèces jusqu'à " .. Config.COLLECTION_BASE_COUNT .. ", puis +" .. math.floor(Config.COLLECTION_BONUS * 100 + 0.5) .. "% tous les " .. Config.COLLECTION_STEP2 .. " espèces, maximum +" .. math.floor(Config.COLLECTION_MAX * 100 + 0.5) .. "%). Tailles et mutations rares multiplient aussi les revenus.")
 		for i, p in ipairs(Config.PETS) do
 			local d = state.dex[tostring(i)]
@@ -1435,8 +1484,15 @@ function render()
 		if n == 0 then
 			addNote("Aucun œuf dans ta base. Achète-en dans la boutique ou chipe-en chez un rival !")
 		end
+	elseif panel.name == "dex" and panel.tab == "rank" then
+		L15.renderPetRank() -- lot 20 : classement des pets
 	elseif panel.name == "dex" then
 		local n = 0
+		addRow({ icon = "🏆", title = "Classement de mes pets", desc = "Rareté, puissance, PV / ATQ / VIT, type et compétence, avec tri.", btn = "Voir", btnColor = COL.green, onClick = function()
+			panel.tab = "rank" -- lot 20
+			render()
+			scroll.CanvasPosition = Vector2.new(0, 0)
+		end })
 		addNote("💡 « Vendre » un pet : tu récupères des pièces et tu libères un emplacement (🐾 = il te suit).") -- vague 1 : vente expliquée
 		local dupes, dupeTotal = Config.dupesToSell(state.slots, state.cap)
 		if #dupes > 0 then

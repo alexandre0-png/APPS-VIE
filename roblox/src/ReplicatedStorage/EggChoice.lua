@@ -224,7 +224,7 @@ function E.receiveText(Config, idx)
 	if not c then
 		return "Tu reçois : ?"
 	end
-	return string.format("Tu reçois : %s %s (%s), dans un œuf garanti. Taille %s, sans mutation, niveau 1.", tostring(c.emoji or ""), c.name, c.tierName, c.size)
+	return string.format("Tu reçois : %s (%s), dans un œuf garanti. Taille %s, sans mutation, niveau 1.", c.name, c.tierName, c.size) -- lot 20 : sans emoji de créature
 end
 -- Ligne de fiche (stats et capacité), pour l'écran de choix.
 function E.statsText(c)

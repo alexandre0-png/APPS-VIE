@@ -43,8 +43,8 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("IconKeys", "IconKeys.lua"),  # thème icônes : clé PNG par espèce, œuf, PNJ (pur)
           ("CastleHall", "CastleHall.lua"), ("GuardAI", "GuardAI.lua"), ("Heist", "Heist.lua"), ("ZoneIntro", "ZoneIntro.lua"),  # modules requis par Main (Lot7) : absents de la place avant cette passe  # lot 17 (idée 2) : évolution des pets (règles pures)  # lot 17 (idée 3) : vitrine du pet du jour (règles pures, DataStore injecté)  # lot 17 : onboarding des 5 premières minutes (règles pures)  # lot graphismes : lumière unifiée, styles d'arbres, sol, LOD (planificateur pur)  # lot 13 : duel local, ligues, remise de saison ; lot 14 : classé en direct (règles pures)
           ("PetAnim", "PetAnim.lua"),  # éclosion 3D : animation procédurale des pets par pièce (partie pure + pilote)
-          ("PetAnimCurves", "PetAnimCurves.lua"), ("PetAnimMap", "PetAnimMap.lua"),  # lot 19 : courbes de combat et espèce -> famille
-          ("Hatch3DPlan", "Hatch3DPlan.lua"),
+          ("PetAnimCurves", "PetAnimCurves.lua"), ("PetAnimMap", "PetAnimMap.lua"), ("PetAnimMotion", "PetAnimMotion.lua"),  # lot 19 (+ lot 20 : PetAnimMotion) : courbes de combat et espèce -> famille
+          ("Hatch3DPlan", "Hatch3DPlan.lua"), ("PetRank", "PetRank.lua"),  # lot 20 : classement des pets (pur)
           ("HatchFloor", "HatchFloor.lua")]  # éclosion 3D : plancher d'animation par joueur (règle pure, validée par le serveur)  # lot 17 (idée 2) : évolution des pets (règles pures)  # lot 17 (idée 3) : vitrine du pet du jour (règles pures, DataStore injecté)  # lot 17 : onboarding des 5 premières minutes (règles pures)  # lot graphismes : lumière unifiée, styles d'arbres, sol, LOD (planificateur pur)  # lot 13 : duel local, ligues, remise de saison ; lot 14 : classé en direct (règles pures)
 
 def shared():

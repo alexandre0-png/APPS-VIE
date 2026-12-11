@@ -369,7 +369,7 @@ function Shop.eggContentText(config, key, upPoints, open)
 				local names = {}
 				for _, sp in ipairs(e.species) do
 					local p = config.PETS[sp]
-					names[#names + 1] = p and ((p.emoji or "") .. " " .. p.name) or "?"
+					names[#names + 1] = p and p.name or "?" -- lot 20 : sans emoji de créature
 				end
 				lines[#lines + 1] = string.format("%s, rareté fixe %s : %s", head, t.name, table.concat(names, ", "))
 			else

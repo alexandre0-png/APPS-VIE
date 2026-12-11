@@ -1758,6 +1758,9 @@ Config.PET_STATES = { abilityMinTier = 4, abilityInterval = 9 }
 Config.Animations = {
 	enabled = true, -- interrupteur général
 	gates = true, -- lot 19 : portillons Blender qui s'ouvrent à l'approche (Animations.client, balise FenceGate)
+	runes = true, -- lot 20 : runes du nouveau Grand Œuf qui pulsent une par une (Animations.client, balise RunePulse ; Config.LOT20.runes)
+	petIdle = true, -- lot 20 : respiration / regard / tic au repos des pets de la base et des suiveurs (PetAnimWorld, AutoIdle de PetAnim)
+	petMove = true, -- lot 20 : pets suiveurs en Run / Fly / Swim selon leur famille quand le propriétaire se déplace (PetAnimWorld)
 	eggShake = true, -- l'œuf tremble puis blanchit juste avant d'éclore
 	eggBounce = true, -- les œufs (nids, bases, portés) rebondissent légèrement
 	hatchSquash = true, -- squash & stretch de l'œuf avant l'éclosion et du pet à son apparition
@@ -2040,7 +2043,7 @@ Config.RANKS = {
 	{ chapter = 3, name = "Chipeur", emoji = "🧤" },
 	{ chapter = 6, name = "Maître Chipeur", emoji = "🥷" },
 	{ chapter = 9, name = "Seigneur des Couvées", emoji = "👑" },
-	{ chapter = 12, name = "Roi des Couvées", emoji = "🐉" },
+	{ chapter = 12, name = "Roi des Couvées", emoji = "🔱" }, -- lot 20 : plus d'emoji de créature dans les notifications
 }
 
 -- Histoire : suite de chapitres. type = hatch | steal | train (secondes) | species (espèces découvertes) | tier (pet de rareté >= `tier` obtenu)
@@ -2963,7 +2966,7 @@ Config.NPCS = {
 	nora = { name = "Nora la Collectionneuse", role = "trade", model = "npc.nora", emoji = "📒" },
 	lina = { name = "Lina la Dresseuse", role = "fight", model = "npc.lina", emoji = "🌿", types = { "Plante", "Eau", "Glace" }, signature = "Koala" },
 	bruno = { name = "Bruno le Costaud", role = "fight", model = "npc.bruno", emoji = "🔨", types = { "Terre", "Feu" }, signature = "Ours brun" },
-	kai = { name = "Maître Kaï", role = "champion", model = "npc.kai", emoji = "🦊", types = { "Feu", "Eau", "Plante", "Glace", "Foudre", "Terre", "Ciel", "Ombre", "Lumière" }, signature = "Renard à neuf queues" },
+	kai = { name = "Maître Kaï", role = "champion", model = "npc.kai", emoji = "🥋", types = { "Feu", "Eau", "Plante", "Glace", "Foudre", "Terre", "Ciel", "Ombre", "Lumière" }, signature = "Renard à neuf queues" },
 }
 
 -- F.2 (valeurs exactes de la spécification).
@@ -3338,6 +3341,51 @@ end
 for key, e in pairs({ ui_taille_minuscule = "🔹", ui_taille_mini = "🔹", ui_taille_normal = "▫️", ui_taille_grand = "🔸", ui_taille_geant = "🔶", ui_taille_colossal = "⛰️",
 	ui_mutation_dore = "🌟", ui_mutation_neon = "💠", ui_mutation_arc_en_ciel = "🌈", ui_mutation_alien = "👽", ui_statut_etourdi = "💫", ui_statut_garde = "🛡",
 	ui_statut_concentration = "⚡", ui_statut_ko = "💀", ui_statut_gel = "❄️", ui_statut_soin = "💚", ui_statut_brulure = "🔥", ui_statut_poison = "☠️" }) do
+	Config.ICON_FALLBACK[key] = e
+end
+
+-- LOT 20 (lot FINAL Blender : roblox/blender/uploaded_ids_final_blender.json, tous Approved). Rien n'est vu dans Studio.
+-- Chaîne de repli : nouveau modèle -> ancien modèle (gardiens : modèle d'origine de Config.Assets.models.guards ; méduse : modèle du lot 19 ; grand œuf et colisée :
+-- prevId de DecorData) -> repli procédural. Les ids du lot 19 des gardiens sont REMPLACÉS (plus chargés). Tapis (conveyor_belt_wide, conveyor_end) livrés mais NON
+-- branchés : les tapis sont supprimés du jeu (decorOff.conveyor_belt). ui_mutation_celeste (FBX) non utilisé : l'icône PNG (décal) suffit à l'interface.
+Config.LOT20 = {
+	enabled = true,
+	guards = { dog = 114770034176211, wolf = 75213017939108, bear = 105153856623240 }, -- guards_dog_gus, guards_wolf_mara, guards_bear_zed (retouchés)
+	mobsV2 = { meduse_brumeuse = 93157278836485 }, -- mob_meduse_brumeuse refaite (l'id du lot 19 reste le repli : Config.Assets.models.mobs)
+	fx = { aura_celeste = 126051712128435 }, -- aura des pets Céleste (mutation 6) à l'éclosion 3D (Hatch3DPlan.fxKeys)
+	decor = { grand_oeuf = 105937533403248, arena_colosseum = 82892534145235 }, -- DecorData (ancien id en prevId)
+	pierreClair = 107000059120476, -- texture `pierre_clair` (décal) : repli sur `pierre` si elle ne se résout pas (Config.TEXTURE_FALLBACK)
+	unused = { conveyor_belt_wide = 106219607473512, conveyor_end = 97551560077039, ui_mutation_celeste_fbx = 116931381356548 },
+	-- Runes du Grand Œuf (pièces Runes_G1..Runes_G6 du nouveau modèle, au hub) : le CLIENT les fait pulser une par une (Animations.client, balise « RunePulse »).
+	-- Repli : ancien modèle ou monument procédural = aucune rune balisée, rien ne pulse. period = tour complet des 6 runes (s) ; trMin / trMax = transparence.
+	runes = { prefix = "Runes_G", count = 6, period = 4.8, trMin = 0, trMax = 0.55, range = 140 },
+}
+Config.TEXTURE_FALLBACK = Config.TEXTURE_FALLBACK or {}
+do
+	local L20, A = Config.LOT20, Config.Assets
+	if L20.enabled then
+		A.modelsV2.guards = A.modelsV2.guards or {}
+		A.modelsV2.guards.dog, A.modelsV2.guards.wolf, A.modelsV2.guards.bear = L20.guards.dog, L20.guards.wolf, L20.guards.bear
+		A.modelsV2.mobs = A.modelsV2.mobs or {}
+		for k, id in pairs(L20.mobsV2) do
+			A.modelsV2.mobs[k] = id
+		end
+		A.modelsV2Alias.mobs = true -- plafond de la méduse v2 = modelsMaxParts["mobs.meduse_brumeuse"] (44)
+		A.models.fx = A.models.fx or {}
+		for k, id in pairs(L20.fx) do
+			A.models.fx[k] = id
+			A.modelsMaxParts["fx." .. k] = (Config.LOT19 and Config.LOT19.fxMaxParts) or 24
+		end
+		Config.TEXTURES.pierre_clair = L20.pierreClair
+		Config.TEXTURE_FALLBACK.pierre_clair = "pierre"
+	end
+end
+-- Icônes PNG du lot 20 (DÉCALS) : gardiens, méduse, aura et mutation Céleste (IconKeys.MUTATION["Céleste"]).
+for key, id in pairs({ guards_dog_gus = 75563523342704, guards_wolf_mara = 86744764269293, guards_bear_zed = 102830431407341, mob_meduse_brumeuse = 120210927717542,
+	fx_aura_celeste = 137704705181037, ui_mutation_celeste = 107371310056508 }) do
+	Config.ICONS[key] = id
+end
+for key, e in pairs({ guards_dog_gus = "🛡", guards_wolf_mara = "🛡", guards_bear_zed = "🛡", mob_meduse_brumeuse = "⚔️", fx_aura_celeste = "✨", ui_mutation_celeste = "✨" }) do
 	Config.ICON_FALLBACK[key] = e
 end
 
