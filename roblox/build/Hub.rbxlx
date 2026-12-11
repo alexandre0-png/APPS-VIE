@@ -1261,10 +1261,13 @@ Config.Assets = {
 	},
 	-- Lot 9 : modèles des 60 nouvelles espèces (numéro C.2 -> identifiant), branchés au lot 11 ; plafond de Parts propre.
 	petsNew = {},
-	-- Lot modèles texturés : 3 pets PILOTES texturés (fourrure, laine, écailles), NON branchés : ils ne remplacent pas les pets actuels tant que
-	-- petsV2Enabled est faux (activation prévue dans un lot suivant, après vérification dans Studio). Clé = nom d'espèce, valeur = id du modèle.
+	-- BESTIAIRE V2 (91 modèles « semi-réalistes texturés », fourrure / laine / écailles posées par Textures.lua) : indice d'espèce -> id, rempli plus bas
+	-- depuis Bestiary.ASSET_IDS_V2 (source unique). petsV2Enabled = false tant que le rendu n'a pas été vérifié dans Studio : les pets actuels restent.
+	-- Vrai : Assets.loadPets charge d'abord les modèles v2 (plafond petsV2MaxParts) ; une espèce dont le v2 échoue (refusé, trop lourd, délai) recharge son
+	-- modèle actuel (pets / petsNew), puis le repli procédural. Les 3 pilotes du lot précédent (mouton, loup, dragon) sont remplacés par cette table.
 	petsV2Enabled = false,
-	petsV2 = { mouton = 138371932629510, loup = 115861238371635, dragon = 135049940261751 },
+	petsV2 = {},
+	petsV2MaxParts = 40,
 	petsMaxPartsNew = 40,
 	combatMaxParts = 40, -- mobs étape 1 : plafond de Parts de la copie publiée pour le combat (ReplicatedStorage.PetModels) ; au-delà, repli procédural du combat
 	petsMaxParts = 120, -- plafond de Parts d'un modèle de pet (cloné pour chaque pet affiché)
@@ -1281,6 +1284,9 @@ if Config.BESTIARY then
 	for idx, id in pairs(Config.BESTIARY.ASSET_IDS) do
 		Config.Assets.petsNew[idx] = id
 	end
+	for idx, id in pairs(Config.BESTIARY.ASSET_IDS_V2 or {}) do -- bestiaire v2 (drapeau Config.Assets.petsV2Enabled)
+		Config.Assets.petsV2[idx] = id
+	end
 end
 
 ---------------------------------------------------------------- Lot « modèles texturés » (pipeline DA « Stylized Semi-Realistic »)
@@ -1292,7 +1298,7 @@ Config.TEXTURES = {
 	tuile = 84956760814466, pierre = 139087657363856, crepi = 84877902628183, bois = 86073055670526, herbe = 106137902707112, terre = 108780952429433,
 	metal = 124258798760604, tissu = 109007345333819, coquille = 100917487332735, rocher = 136294181330000, ecorce = 75447102408261,
 	feuille = 123886749424942, -- feuille v2 (tex_feuille, table des arbres v3)
-	fourrure = 86791749182450, laine = 136403113666452, ecailles = 93820642860204, -- pets v2 (pilotes : Config.Assets.petsV2, désactivés)
+	fourrure = 86791749182450, laine = 136403113666452, ecailles = 93820642860204, -- bestiaire v2 (Config.Assets.petsV2, drapeau petsV2Enabled)
 	oeuf_r1 = 139083065508048, oeuf_r2 = 111041468550422, oeuf_r3 = 126872849259393, oeuf_r4 = 73905498237405, oeuf_r5 = 137535993940093,
 	oeuf_r6 = 123981712616870, oeuf_r7 = 111406206599013, oeuf_r8 = 121329842203849, oeuf_r9 = 139656184516692, oeuf_r10 = 133380601162538,
 }
@@ -2714,6 +2720,7 @@ Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +
 -- B.3 Tapis roulant central.
 Config.BELT = {
 	speed = 3, length = 60, maxEggs = 12, interval = 5, priceRatio = 0.6, buyCooldown = 3, legendaryDelay = 2, legendaryPerMinute = 1,
+	-- BESTIAIRE V2 : baisse des raretés de base ESSAYÉE puis annulée (casse les bandes de rythme des lots 9/16) : voir roblox/BESTIAIRE_V2_NOTES.md §3.
 	weights = { normal = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 }, golden = { 29.3205, 14.55, 31.5, 15.75, 6.5, 1.9, 0.469925, 0.009, 0, 0.000575 } }, -- lot 9 : doré = x2 à x2,5 du standard sur les raretés >= Rare (mesuré : +15 à +35 % de progression)
 	golden = { interval = 4, seconds = 600, maxSeconds = 2592000 }, welcome = { delay = 20, maxHatched = 5, speed = 1.5, retry = 6, retries = 5 }, -- vague 1 (A2-A5) : œuf de bienvenue plus lent (40 s de traversée), reposé 6 s après chaque passage manqué jusqu'à ce qu'il soit pris (5 nouvelles chances par session au plus : pas de rappel sans fin pour un joueur absent) ; -- lot 9 : doré 3 s -> 4 s (trop fort : -34 % de temps au premier Mythique)
 	private = { interval = 180, pending = 3, width = 10, depth = 3, x = -17, z = -19 }, -- tapis privé : coin avant-gauche de la base (vague 1, audit A2-D : hors du trajet spawn -> emplacements, loin des invites des pads), x et z locaux de son centre
@@ -3165,6 +3172,19 @@ Config.Assets.models.hub.calendar = 134196650002859 -- calendrier mural de 30 ca
 for _, k in ipairs({ "npc.pip", "npc.lina", "npc.bruno", "npc.kai", "npc.nora", "event.pumpkin", "event.xmasTree", "event.springArch", "hub.calendar" }) do
 	Config.Assets.modelsMaxParts[k] = 220
 end
+-- PNJ V2 (roblox/blender/uploaded_ids_pnj.json, 4 FBX Approved : 5 studs de haut, enfant 3,75 ; devant -Z, pivot au sol, statiques). Chaque archétype
+-- REMPLACE le modèle d'un PNJ actuel équivalent (Assets.cloneModel rend le v2 s'il est chargé, sinon l'ancien modèle, sinon le repli procédural) :
+--   marchand -> Pip le Colporteur (marchand ambulant) ; fermier -> Bruno le Costaud (Terre / Feu, marteau) ; enfant -> Lina la Dresseuse (jeune
+--   dresseuse) ; garde -> chevaliers du château (guards.knight, gardes qui patrouillent). Nora et Maître Kaï gardent leur modèle (aucun archétype proche).
+-- `modelsV2[groupe][clé]` = id ; `modelsV2Height["groupe.clé"]` = hauteur visée (attribut TargetHeight de la copie). Drapeau : modelsV2Enabled.
+Config.Assets.npcV2 = { fermier = 90776600504932, marchand = 80445008196571, garde = 82147975925970, enfant = 128855965774598 }
+Config.Assets.modelsV2Enabled = true
+Config.Assets.modelsV2 = {
+	npc = { pip = Config.Assets.npcV2.marchand, bruno = Config.Assets.npcV2.fermier, lina = Config.Assets.npcV2.enfant },
+	guards = { knight = Config.Assets.npcV2.garde },
+}
+Config.Assets.modelsV2Height = { ["npc.pip"] = 5, ["npc.bruno"] = 5, ["npc.lina"] = 3.75, ["guards.knight"] = 5 }
+Config.Assets.modelsV2MaxParts = 60 -- PNJ v2 : statiques, quelques maillages texturés ; au-delà : refusé (ancien modèle)
 -- Affichage des PNJ (client) : hauteur visée, largeur de Pip avec sa charrette, distance d'arrêt devant le joueur, durée de la marche d'approche.
 Config.NPC_VIEW = { height = 6, pipWidth = 9, stopAt = 7, walkSeconds = 3.5 }
 -- Décor d'un événement limité : clé `decor` de EVENTS_CAL -> modèle du groupe `event` (sans modèle : repli procédural). Calendrier mural : décalage depuis le kiosque.
@@ -8167,6 +8187,8 @@ function Assets.new(Config, deps)
 		local prefix = key:match("^(%a+):")
 		if prefix == "p" then
 			return "pets"
+		elseif prefix == "pv" then
+			return "pets v2"
 		elseif prefix == "r" then
 			return "œufs"
 		elseif prefix == "d" then
@@ -8330,33 +8352,75 @@ function Assets.new(Config, deps)
 		table.sort(idxs, function(a, b)
 			return tostring(a) < tostring(b)
 		end)
+		-- BESTIAIRE V2 (drapeau cfg.petsV2Enabled) : modèles v2 d'abord (clés « pv:<indice> », plafond cfg.petsV2MaxParts) ; une espèce dont le v2 est
+		-- chargé ne recharge pas son ancien modèle. Un v2 absent ou en échec : l'ancien modèle (ci-dessous) puis le repli procédural.
+		local v2ok = {}
+		if A.petsV2On() then
+			local v2idx = {}
+			for idx in pairs(cfg.petsV2) do
+				v2idx[#v2idx + 1] = idx
+			end
+			table.sort(v2idx, function(a, b)
+				return tostring(a) < tostring(b)
+			end)
+			local v2entries = {}
+			for _, idx in ipairs(v2idx) do
+				local id = cfg.petsV2[idx]
+				if type(idx) == "number" and Config.PETS[idx] and type(id) == "number" and id > 0 and id % 1 == 0 then
+					v2entries[#v2entries + 1] = { key = "pv:" .. idx, id = id, cap = cfg.petsV2MaxParts or cfg.petsMaxPartsNew or cfg.maxParts }
+				else
+					A.status["pv:" .. tostring(idx)] = { ok = false, reason = "entrée invalide" }
+				end
+			end
+			loaded = A.loadMany(v2entries)
+			for _, e in ipairs(v2entries) do
+				if A.status[e.key] and A.status[e.key].ok then
+					v2ok[e.key:sub(4)] = true
+				end
+			end
+		end
 		local entries = {}
 		for _, idx in ipairs(idxs) do
 			local isNew = cfg.pets[idx] == nil
 			local id = cfg.pets[idx] or newIds[idx]
-			if type(idx) == "number" and Config.PETS[idx] and type(id) == "number" and id > 0 and id % 1 == 0 then
+			if v2ok[tostring(idx)] then
+				-- modèle v2 chargé : l'ancien n'est pas demandé (un seul modèle par espèce)
+			elseif type(idx) == "number" and Config.PETS[idx] and type(id) == "number" and id > 0 and id % 1 == 0 then
 				entries[#entries + 1] = { key = "p:" .. idx, id = id, cap = isNew and (cfg.petsMaxPartsNew or cfg.petsMaxParts or cfg.maxParts) or (cfg.petsMaxParts or cfg.maxParts) }
 			else
 				A.status["p:" .. tostring(idx)] = { ok = false, reason = "entrée invalide" }
 			end
 		end
-		loaded = A.loadMany(entries)
+		loaded = loaded + A.loadMany(entries)
 		return loaded
 	end
 
-	-- Copie du modèle du pet d'espèce `petIdx`, ou nil (repli : pet procédural).
+	-- Bestiaire v2 actif (drapeau Config.Assets.petsV2Enabled et table petsV2).
+	function A.petsV2On()
+		return cfg.petsV2Enabled == true and type(cfg.petsV2) == "table"
+	end
+
+	-- Copie du modèle du pet d'espèce `petIdx`, ou nil (repli : pet procédural). Bestiaire v2 actif : le modèle v2 s'il est chargé, sinon l'ancien.
+	-- Attribut ModelV2 = true sur une copie v2 (diagnostic, tests).
 	function A.clonePet(petIdx)
 		if cfg.Enabled ~= true then
 			return nil
 		end
-		local template = A.templates["p:" .. tostring(petIdx)]
+		local template = A.petsV2On() and A.templates["pv:" .. tostring(petIdx)] or nil
+		local v2 = template ~= nil
+		template = template or A.templates["p:" .. tostring(petIdx)]
 		if not template then
 			return nil
 		end
 		local ok, clone = pcall(function()
 			return template:Clone()
 		end)
-		if ok then
+		if ok and clone ~= nil then
+			if v2 then
+				pcall(function()
+					clone:SetAttribute("ModelV2", true)
+				end)
+			end
 			return clone
 		end
 		return nil
@@ -8484,6 +8548,35 @@ function Assets.new(Config, deps)
 		if cfg.Enabled ~= true or type(g) ~= "table" then
 			return 0
 		end
+		-- PNJ V2 (cfg.modelsV2[groupe], drapeau cfg.modelsV2Enabled) : chargés d'abord (clés « m:groupe.clé.v2 ») ; une clé dont le v2 est chargé ne charge
+		-- pas son ancien modèle ; un v2 en échec garde l'ancien modèle (chargé ensuite, comme avant), puis le repli procédural.
+		local v2loaded, v2done = 0, {}
+		local v2g = A.modelsV2On() and cfg.modelsV2[group] or nil
+		if type(v2g) == "table" then
+			local vkeys = {}
+			for key in pairs(v2g) do
+				if g[key] ~= nil and (not only or only[key]) then
+					vkeys[#vkeys + 1] = key
+				end
+			end
+			table.sort(vkeys)
+			local ventries = {}
+			for _, key in ipairs(vkeys) do
+				local id = v2g[key]
+				local vkey = "m:" .. group .. "." .. key .. ".v2"
+				if type(id) == "number" and id > 0 and id % 1 == 0 then
+					ventries[#ventries + 1] = { key = vkey, id = id, cap = cfg.modelsV2MaxParts or cfg.decorMaxParts or cfg.maxParts }
+				else
+					A.status[vkey] = { ok = false, reason = "ID invalide" }
+				end
+			end
+			v2loaded = A.loadMany(ventries)
+			for _, e in ipairs(ventries) do
+				if A.status[e.key] and A.status[e.key].ok then
+					v2done[e.key:sub(3 + #group + 1, -4)] = true
+				end
+			end
+		end
 		local keys = {}
 		for key in pairs(g) do
 			keys[#keys + 1] = key
@@ -8491,7 +8584,7 @@ function Assets.new(Config, deps)
 		table.sort(keys)
 		local entries = {}
 		for _, key in ipairs(keys) do
-			local id = (not only or only[key]) and g[key] or nil
+			local id = (not only or only[key]) and not v2done[key] and g[key] or nil
 			local full = group .. "." .. key
 			local cap = (cfg.modelsMaxParts and cfg.modelsMaxParts[full]) or (group == "vfx" and cfg.vfxMaxParts) or cfg.decorMaxParts or cfg.maxParts
 			if not id then
@@ -8502,22 +8595,43 @@ function Assets.new(Config, deps)
 				A.status["m:" .. full] = { ok = false, reason = "ID invalide" }
 			end
 		end
-		return A.loadMany(entries)
+		return v2loaded + A.loadMany(entries)
 	end
 
-	-- Copie d'un modèle d'un groupe (ou nil : repli procédural).
+	-- PNJ v2 actifs (drapeau Config.Assets.modelsV2Enabled et table modelsV2).
+	function A.modelsV2On()
+		return cfg.modelsV2Enabled == true and type(cfg.modelsV2) == "table"
+	end
+
+	-- Copie d'un modèle d'un groupe (ou nil : repli procédural). PNJ v2 chargé pour cette clé : la copie v2 (attributs ModelV2 = true et TargetHeight =
+	-- cfg.modelsV2Height["groupe.clé"]), sinon l'ancien modèle.
 	function A.cloneModel(group, key)
 		if cfg.Enabled ~= true then
 			return nil
 		end
-		local template = A.templates["m:" .. tostring(group) .. "." .. tostring(key)]
+		local full = tostring(group) .. "." .. tostring(key)
+		local template = A.modelsV2On() and A.templates["m:" .. full .. ".v2"] or nil
+		local v2 = template ~= nil
+		template = template or A.templates["m:" .. full]
 		if not template then
 			return nil
 		end
 		local ok, clone = pcall(function()
 			return template:Clone()
 		end)
-		return ok and clone or nil
+		if not ok or clone == nil then
+			return nil
+		end
+		if v2 then
+			local h = type(cfg.modelsV2Height) == "table" and cfg.modelsV2Height[full] or nil
+			pcall(function()
+				clone:SetAttribute("ModelV2", true)
+				if type(h) == "number" then
+					clone:SetAttribute("TargetHeight", h)
+				end
+			end)
+		end
+		return clone
 	end
 
 	-- Copie d'un accessoire (clone du modèle chargé une seule fois : jamais de LoadAsset répété), ou nil.
@@ -15748,7 +15862,7 @@ end
 
 return SellersData
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX148"><Properties><string name="Name">Bestiary</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Bestiary (LOT 11, C.1 et C.2 de obsidian-studio/Jeux/LOTS_9_PLUS.md)
--- Les 78 espèces de Chipe-Œufs. MODULE DE DONNÉES PUR : aucun service Roblox, seulement `Color3.fromRGB` (global Roblox ; simulé par les tests).
+-- Les 91 espèces de Chipe-Œufs (78 du lot 11 + 13 du bestiaire v2, indices 79 à 91). MODULE DE DONNÉES PUR : aucun service Roblox, seulement `Color3.fromRGB` (global Roblox ; simulé par les tests).
 -- Config.PETS = Bestiary.PETS (voir README « Brancher »). L'INDICE D'ESPÈCE EST STABLE POUR TOUJOURS : il est stocké dans les profils (dex, pets, défenses PvP).
 -- Les indices 1 à 18 sont les 18 espèces historiques, identiques octet pour octet à l'ancien Config.PETS (nom, revenu, couleur, repli) : ne jamais les modifier.
 --
@@ -15762,7 +15876,7 @@ return SellersData
 local Bestiary = {}
 
 Bestiary.VERSION = 1
-Bestiary.COUNT = 78
+Bestiary.COUNT = 91
 Bestiary.LEGACY_COUNT = 18
 
 Bestiary.PETS = {
@@ -16393,6 +16507,182 @@ Bestiary.PETS = {
 		scale = 1.3,
 		model = "pet_baleine_des_etoiles",
 	},
+	-- BESTIAIRE V2 (indices 79 à 91, ajoutés EN FIN : les indices 1 à 78 ne bougent jamais). Modèle = FBX v2 (seul modèle de ces espèces).
+	{
+		tier = 5,
+		emoji = "🕷",
+		name = "Araignée géante",
+		inc = 230,
+		color = Color3.fromRGB(46, 36, 52),
+		ears = "none",
+		extra = "tentacles",
+		accent = Color3.fromRGB(214, 58, 58),
+		scale = 1.05,
+		model = "pet_araignee_geante_v2",
+	},
+	{
+		tier = 5,
+		emoji = "🦍",
+		name = "Yéti",
+		inc = 390,
+		color = Color3.fromRGB(236, 242, 250),
+		ears = "round",
+		extra = "mane",
+		accent = Color3.fromRGB(140, 196, 230),
+		scale = 1.2,
+		model = "pet_yeti_v2",
+	},
+	{
+		tier = 6,
+		emoji = "🦂",
+		name = "Scorpion des abysses",
+		inc = 1650,
+		color = Color3.fromRGB(36, 58, 110),
+		ears = "none",
+		extra = "tail",
+		extra2 = "shell",
+		accent = Color3.fromRGB(90, 230, 255),
+		glow = true,
+		scale = 1.1,
+		model = "pet_scorpion_abysses_v2",
+	},
+	{
+		tier = 6,
+		emoji = "🐂",
+		name = "Minotaure",
+		inc = 2300,
+		color = Color3.fromRGB(112, 72, 42),
+		ears = "round",
+		extra = "horn",
+		accent = Color3.fromRGB(232, 220, 190),
+		scale = 1.2,
+		model = "pet_minotaure_v2",
+	},
+	{
+		tier = 6,
+		emoji = "🌊",
+		name = "Kelpie",
+		inc = 2800,
+		color = Color3.fromRGB(36, 118, 128),
+		ears = "point",
+		extra = "mane",
+		extra2 = "tail",
+		accent = Color3.fromRGB(120, 240, 200),
+		glow = true,
+		scale = 1.1,
+		model = "pet_kelpie_v2",
+	},
+	{
+		tier = 7,
+		emoji = "🐍",
+		name = "Basilic",
+		inc = 16000,
+		color = Color3.fromRGB(70, 120, 50),
+		ears = "none",
+		extra = "tail",
+		extra2 = "crystals",
+		accent = Color3.fromRGB(232, 210, 60),
+		glow = true,
+		scale = 1.1,
+		model = "pet_basilic_v2",
+	},
+	{
+		tier = 7,
+		emoji = "🐕",
+		name = "Cerbère",
+		inc = 21000,
+		color = Color3.fromRGB(52, 32, 32),
+		ears = "point",
+		extra = "heads3",
+		extra2 = "tail",
+		accent = Color3.fromRGB(255, 96, 30),
+		glow = true,
+		scale = 1.15,
+		model = "pet_cerbere_v2",
+	},
+	{
+		tier = 7,
+		emoji = "🦁",
+		name = "Manticore",
+		inc = 24000,
+		color = Color3.fromRGB(200, 112, 52),
+		ears = "round",
+		extra = "mane",
+		extra2 = "wings",
+		accent = Color3.fromRGB(122, 40, 40),
+		scale = 1.15,
+		model = "pet_manticore_v2",
+	},
+	{
+		tier = 8,
+		emoji = "🏺",
+		name = "Sphinx",
+		inc = 95000,
+		color = Color3.fromRGB(230, 190, 110),
+		ears = "round",
+		extra = "wings",
+		extra2 = "halo",
+		accent = Color3.fromRGB(70, 110, 200),
+		glow = true,
+		scale = 1.15,
+		model = "pet_sphinx_v2",
+	},
+	{
+		tier = 8,
+		emoji = "🦌",
+		name = "Wendigo",
+		inc = 105000,
+		color = Color3.fromRGB(92, 82, 72),
+		ears = "point",
+		extra = "horn",
+		extra2 = "crystals",
+		accent = Color3.fromRGB(150, 230, 255),
+		glow = true,
+		scale = 1.2,
+		model = "pet_wendigo_v2",
+	},
+	{
+		tier = 8,
+		emoji = "🐺",
+		name = "Fenrir",
+		inc = 115000,
+		color = Color3.fromRGB(60, 60, 82),
+		ears = "point",
+		extra = "chains",
+		extra2 = "tail",
+		accent = Color3.fromRGB(255, 230, 80),
+		glow = true,
+		scale = 1.25,
+		model = "pet_fenrir_v2",
+	},
+	{
+		tier = 10,
+		emoji = "💀",
+		name = "Dragon squelette",
+		inc = 600000,
+		color = Color3.fromRGB(226, 220, 206),
+		ears = "none",
+		extra = "wings2",
+		extra2 = "tail",
+		accent = Color3.fromRGB(120, 255, 140),
+		glow = true,
+		scale = 1.3,
+		model = "pet_dragon_squelette_v2",
+	},
+	{
+		tier = 10,
+		emoji = "⚰",
+		name = "Faucheur",
+		inc = 800000,
+		color = Color3.fromRGB(30, 26, 42),
+		ears = "none",
+		extra = "halo",
+		extra2 = "chains",
+		accent = Color3.fromRGB(176, 77, 255),
+		glow = true,
+		scale = 1.2,
+		model = "pet_faucheur_v2",
+	},
 }
 
 -- Type et compétence FINAUX de chacune des 78 espèces (C.1 avec les 6 changements de type, puis C.2). Vocabulaire du lot 12 (9 types, compétences
@@ -16477,6 +16767,19 @@ Bestiary.SPECIES_TYPE = {
 	"Ciel",
 	"Foudre",
 	"Eau",
+	"Ombre",
+	"Glace",
+	"Eau",
+	"Terre",
+	"Eau",
+	"Plante",
+	"Ombre",
+	"Terre",
+	"Lumière",
+	"Glace",
+	"Foudre",
+	"Ombre",
+	"Ombre",
 }
 Bestiary.SPECIES_SKILL = {
 	"focus",
@@ -16557,6 +16860,19 @@ Bestiary.SPECIES_SKILL = {
 	"focus",
 	"chain",
 	"heal",
+	"drain",
+	"freeze",
+	"stun",
+	"bulwark",
+	"heal",
+	"freeze",
+	"chain",
+	"strike",
+	"focus",
+	"drain",
+	"chain",
+	"chain",
+	"drain",
 }
 
 -- Vocabulaire ACTUEL de Battle.lua (6 types Feu/Eau/Nature/Ciel/Ombre/Lumière, 6 compétences) : à brancher dès le lot 11. Les 18 premières valeurs sont
@@ -16640,6 +16956,19 @@ Bestiary.SPECIES_TYPE6 = {
 	"Ciel",
 	"Ciel",
 	"Eau",
+	"Ombre",
+	"Eau",
+	"Eau",
+	"Nature",
+	"Eau",
+	"Nature",
+	"Ombre",
+	"Nature",
+	"Lumière",
+	"Eau",
+	"Ciel",
+	"Ombre",
+	"Ombre",
 }
 Bestiary.SPECIES_SKILL6 = {
 	"focus",
@@ -16720,6 +17049,19 @@ Bestiary.SPECIES_SKILL6 = {
 	"focus",
 	"strike",
 	"heal",
+	"drain",
+	"stun",
+	"stun",
+	"guard",
+	"heal",
+	"stun",
+	"strike",
+	"strike",
+	"focus",
+	"drain",
+	"strike",
+	"strike",
+	"drain",
 }
 
 Bestiary.TYPES9 = { "Feu", "Eau", "Plante", "Glace", "Foudre", "Terre", "Ciel", "Ombre", "Lumière" }
@@ -16805,6 +17147,19 @@ Bestiary.ASSET_IDS = {
 	[76] = 106663728573110, -- pet_dragon_celeste
 	[77] = 119496911538130, -- pet_qilin_sacre
 	[78] = 122467490138604, -- pet_baleine_des_etoiles
+	[79] = 121250905572798, -- pet_araignee_geante_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[80] = 84005353304038, -- pet_yeti_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[81] = 101180888313305, -- pet_scorpion_abysses_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[82] = 126181003537534, -- pet_minotaure_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[83] = 139232787333601, -- pet_kelpie_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[84] = 124225344975045, -- pet_basilic_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[85] = 127499199840975, -- pet_cerbere_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[86] = 72986122695527, -- pet_manticore_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[87] = 85196715930254, -- pet_sphinx_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[88] = 89473973017456, -- pet_wendigo_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[89] = 120336586242392, -- pet_fenrir_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[90] = 114905361421986, -- pet_dragon_squelette_v2 (bestiaire v2 : seul modèle de l'espèce)
+	[91] = 103992753521184, -- pet_faucheur_v2 (bestiaire v2 : seul modèle de l'espèce)
 }
 -- Correspondance inverse : nom du modèle Blender -> indice d'espèce.
 Bestiary.ASSET_SPECIES = {
@@ -16868,6 +17223,210 @@ Bestiary.ASSET_SPECIES = {
 	pet_dragon_celeste = 76,
 	pet_qilin_sacre = 77,
 	pet_baleine_des_etoiles = 78,
+	pet_araignee_geante_v2 = 79,
+	pet_yeti_v2 = 80,
+	pet_scorpion_abysses_v2 = 81,
+	pet_minotaure_v2 = 82,
+	pet_kelpie_v2 = 83,
+	pet_basilic_v2 = 84,
+	pet_cerbere_v2 = 85,
+	pet_manticore_v2 = 86,
+	pet_sphinx_v2 = 87,
+	pet_wendigo_v2 = 88,
+	pet_fenrir_v2 = 89,
+	pet_dragon_squelette_v2 = 90,
+	pet_faucheur_v2 = 91,
+}
+
+
+-- BESTIAIRE V2 : modèles « semi-réalistes texturés » des 91 espèces (roblox/blender/uploaded_ids_bestiaire.json, clé = nom FBX sans extension).
+-- Indice d'espèce -> nom FBX v2 ; ASSET_IDS_V2 : indice -> identifiant (tous Approved). Branchés par Config.Assets.petsV2 (drapeau petsV2Enabled) ;
+-- une espèce dont le modèle v2 échoue garde son modèle actuel (Config.Assets.pets / petsNew), puis le repli procédural.
+Bestiary.MODEL_V2 = {
+	[1] = "PetPoussin_v2",
+	[2] = "PetHamster_v2",
+	[3] = "PetLapin_v2",
+	[4] = "PetChat_v2",
+	[5] = "PetChien_v2",
+	[6] = "PetRenard_v2",
+	[7] = "PetPanda_v2",
+	[8] = "PetHibou_v2",
+	[9] = "PetManchot_v2",
+	[10] = "PetLion_v2",
+	[11] = "PetTigre_v2",
+	[12] = "PetLicorne_v2",
+	[13] = "PetDragon_v2",
+	[14] = "PetTRex_v2",
+	[15] = "PetKraken_v2",
+	[16] = "PetAlien_v2",
+	[17] = "PetCalmar_v2",
+	[18] = "PetWyrm_v2",
+	[19] = "pet_souris_v2",
+	[20] = "pet_grenouille_v2",
+	[21] = "pet_canard_v2",
+	[22] = "pet_escargot_v2",
+	[23] = "pet_bebe_phoque_v2",
+	[24] = "pet_abeille_v2",
+	[25] = "pet_coccinelle_v2",
+	[26] = "pet_tortue_v2",
+	[27] = "pet_cochon_v2",
+	[28] = "pet_mouton_v2",
+	[29] = "pet_herisson_v2",
+	[30] = "pet_chauve_souris_v2",
+	[31] = "pet_perroquet_v2",
+	[32] = "pet_salamandre_v2",
+	[33] = "pet_lievre_arctique_v2",
+	[34] = "pet_ecureuil_etincelle_v2",
+	[35] = "pet_castor_v2",
+	[36] = "pet_crocodile_v2",
+	[37] = "pet_cheval_v2",
+	[38] = "pet_loup_gris_v2",
+	[39] = "pet_koala_v2",
+	[40] = "pet_morse_v2",
+	[41] = "pet_aigle_v2",
+	[42] = "pet_anguille_electrique_v2",
+	[43] = "pet_ours_brun_v2",
+	[44] = "pet_requin_v2",
+	[45] = "pet_cameleon_v2",
+	[46] = "pet_renne_v2",
+	[47] = "pet_belier_ardent_v2",
+	[48] = "pet_lynx_tonnerre_v2",
+	[49] = "pet_flamant_rose_v2",
+	[50] = "pet_leopard_des_neiges_v2",
+	[51] = "pet_requin_eclair_v2",
+	[52] = "pet_griffon_v2",
+	[53] = "pet_mammouth_v2",
+	[54] = "pet_pegase_v2",
+	[55] = "pet_panthere_d_ombre_v2",
+	[56] = "pet_phenix_de_feu_v2",
+	[57] = "pet_loup_de_glace_v2",
+	[58] = "pet_hydre_des_marais_v2",
+	[59] = "pet_golem_de_pierre_v2",
+	[60] = "pet_tigre_aile_a_runes_v2",
+	[61] = "pet_serpent_foudre_v2",
+	[62] = "pet_loup_de_cristaux_v2",
+	[63] = "pet_renard_a_neuf_queues_v2",
+	[64] = "pet_dragon_de_lave_v2",
+	[65] = "pet_oiseau_tonnerre_v2",
+	[66] = "pet_chimere_d_ombre_v2",
+	[67] = "pet_demon_enchaine_v2",
+	[68] = "pet_phenix_solaire_v2",
+	[69] = "pet_leviathan_v2",
+	[70] = "pet_dragon_de_cristal_v2",
+	[71] = "pet_titan_de_l_orage_v2",
+	[72] = "pet_loup_garou_citrouille_v2",
+	[73] = "pet_renne_etoile_v2",
+	[74] = "pet_corbeau_couronne_v2",
+	[75] = "pet_seraphin_lion_v2",
+	[76] = "pet_dragon_celeste_v2",
+	[77] = "pet_qilin_sacre_v2",
+	[78] = "pet_baleine_des_etoiles_v2",
+	[79] = "pet_araignee_geante_v2",
+	[80] = "pet_yeti_v2",
+	[81] = "pet_scorpion_abysses_v2",
+	[82] = "pet_minotaure_v2",
+	[83] = "pet_kelpie_v2",
+	[84] = "pet_basilic_v2",
+	[85] = "pet_cerbere_v2",
+	[86] = "pet_manticore_v2",
+	[87] = "pet_sphinx_v2",
+	[88] = "pet_wendigo_v2",
+	[89] = "pet_fenrir_v2",
+	[90] = "pet_dragon_squelette_v2",
+	[91] = "pet_faucheur_v2",
+}
+Bestiary.ASSET_IDS_V2 = {
+	[1] = 91419191578360, -- PetPoussin_v2
+	[2] = 88357569117742, -- PetHamster_v2
+	[3] = 95451982992398, -- PetLapin_v2
+	[4] = 122958894108664, -- PetChat_v2
+	[5] = 125801611059857, -- PetChien_v2
+	[6] = 113998997996220, -- PetRenard_v2
+	[7] = 79072674869480, -- PetPanda_v2
+	[8] = 80614843922237, -- PetHibou_v2
+	[9] = 121098338520412, -- PetManchot_v2
+	[10] = 133903328088238, -- PetLion_v2
+	[11] = 93711809180751, -- PetTigre_v2
+	[12] = 137783886802359, -- PetLicorne_v2
+	[13] = 125918652469406, -- PetDragon_v2
+	[14] = 101959765391423, -- PetTRex_v2
+	[15] = 111806335258383, -- PetKraken_v2
+	[16] = 97287774672024, -- PetAlien_v2
+	[17] = 76114745024245, -- PetCalmar_v2
+	[18] = 77132333256288, -- PetWyrm_v2
+	[19] = 82118767251216, -- pet_souris_v2
+	[20] = 121258647026586, -- pet_grenouille_v2
+	[21] = 102154620629001, -- pet_canard_v2
+	[22] = 94937774463292, -- pet_escargot_v2
+	[23] = 99069760391088, -- pet_bebe_phoque_v2
+	[24] = 104513070184758, -- pet_abeille_v2
+	[25] = 113733350855989, -- pet_coccinelle_v2
+	[26] = 133834011626534, -- pet_tortue_v2
+	[27] = 136757416358126, -- pet_cochon_v2
+	[28] = 77803717029376, -- pet_mouton_v2
+	[29] = 77338718289188, -- pet_herisson_v2
+	[30] = 128838310702974, -- pet_chauve_souris_v2
+	[31] = 122830948127510, -- pet_perroquet_v2
+	[32] = 88978671773589, -- pet_salamandre_v2
+	[33] = 71416080957137, -- pet_lievre_arctique_v2
+	[34] = 94561530599867, -- pet_ecureuil_etincelle_v2
+	[35] = 140020436972913, -- pet_castor_v2
+	[36] = 111015975287894, -- pet_crocodile_v2
+	[37] = 114912780169143, -- pet_cheval_v2
+	[38] = 100129073441219, -- pet_loup_gris_v2
+	[39] = 95812522392328, -- pet_koala_v2
+	[40] = 81537871865715, -- pet_morse_v2
+	[41] = 110507767024231, -- pet_aigle_v2
+	[42] = 85366981427374, -- pet_anguille_electrique_v2
+	[43] = 86297039001136, -- pet_ours_brun_v2
+	[44] = 105134093058323, -- pet_requin_v2
+	[45] = 83310784744660, -- pet_cameleon_v2
+	[46] = 109721101947618, -- pet_renne_v2
+	[47] = 129042606290005, -- pet_belier_ardent_v2
+	[48] = 112519773158740, -- pet_lynx_tonnerre_v2
+	[49] = 99199093626654, -- pet_flamant_rose_v2
+	[50] = 98415743316315, -- pet_leopard_des_neiges_v2
+	[51] = 103414928443985, -- pet_requin_eclair_v2
+	[52] = 131093644852371, -- pet_griffon_v2
+	[53] = 102505650853205, -- pet_mammouth_v2
+	[54] = 71925730195681, -- pet_pegase_v2
+	[55] = 101632120710120, -- pet_panthere_d_ombre_v2
+	[56] = 100794397033007, -- pet_phenix_de_feu_v2
+	[57] = 124724770045274, -- pet_loup_de_glace_v2
+	[58] = 114829259441632, -- pet_hydre_des_marais_v2
+	[59] = 114726081683887, -- pet_golem_de_pierre_v2
+	[60] = 79330732904994, -- pet_tigre_aile_a_runes_v2
+	[61] = 83982531373073, -- pet_serpent_foudre_v2
+	[62] = 73821833946461, -- pet_loup_de_cristaux_v2
+	[63] = 92718360218235, -- pet_renard_a_neuf_queues_v2
+	[64] = 102790798928382, -- pet_dragon_de_lave_v2
+	[65] = 103581110541351, -- pet_oiseau_tonnerre_v2
+	[66] = 111714314842462, -- pet_chimere_d_ombre_v2
+	[67] = 90801416220381, -- pet_demon_enchaine_v2
+	[68] = 91030847625581, -- pet_phenix_solaire_v2
+	[69] = 106365967488352, -- pet_leviathan_v2
+	[70] = 138580242174583, -- pet_dragon_de_cristal_v2
+	[71] = 112760853223685, -- pet_titan_de_l_orage_v2
+	[72] = 115756284110584, -- pet_loup_garou_citrouille_v2
+	[73] = 134802431967401, -- pet_renne_etoile_v2
+	[74] = 128916821755482, -- pet_corbeau_couronne_v2
+	[75] = 74010319169858, -- pet_seraphin_lion_v2
+	[76] = 82819274196106, -- pet_dragon_celeste_v2
+	[77] = 120964044866610, -- pet_qilin_sacre_v2
+	[78] = 98581308070896, -- pet_baleine_des_etoiles_v2
+	[79] = 121250905572798, -- pet_araignee_geante_v2
+	[80] = 84005353304038, -- pet_yeti_v2
+	[81] = 101180888313305, -- pet_scorpion_abysses_v2
+	[82] = 126181003537534, -- pet_minotaure_v2
+	[83] = 139232787333601, -- pet_kelpie_v2
+	[84] = 124225344975045, -- pet_basilic_v2
+	[85] = 127499199840975, -- pet_cerbere_v2
+	[86] = 72986122695527, -- pet_manticore_v2
+	[87] = 85196715930254, -- pet_sphinx_v2
+	[88] = 89473973017456, -- pet_wendigo_v2
+	[89] = 120336586242392, -- pet_fenrir_v2
+	[90] = 114905361421986, -- pet_dragon_squelette_v2
+	[91] = 103992753521184, -- pet_faucheur_v2
 }
 
 -- Rend la liste des indices d'espèces d'une rareté (ordre croissant d'indice).

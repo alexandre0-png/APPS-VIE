@@ -306,7 +306,7 @@ return function(env)
 		T.bsrc:find('GetAttribute("TargetHeight")', 1, true) ~= nil and T.csrc:find('GetAttribute("TargetHeight")', 1, true) ~= nil and T.csrc:find('GetAttribute("ModelV2")', 1, true) ~= nil)
 
 	---------------------------------------------------------------- 5. Tirages et poids
-	suite("Bestiaire v2 : poids du tapis (raretés de base -10 %), distribution des tirages, consommateurs")
+	suite("Bestiaire v2 : poids du tapis (inchangés), distribution des tirages, consommateurs")
 	local W0 = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 }
 	local nw, gw = full.BELT.weights.normal, full.BELT.weights.golden
 	local function sum(t)
@@ -317,18 +317,13 @@ return function(env)
 		return s
 	end
 	T.ok = math.abs(sum(nw) - 100) < 1e-6 and math.abs(sum(gw) - 100) < 1e-6
-	for r = 1, 3 do
-		if math.abs(nw[r] - 0.9 * W0[r]) > 0.001 then
+	for r = 1, 10 do
+		if nw[r] ~= W0[r] then
 			T.ok = false
 		end
 	end
-	for r = 4, 7 do
-		if not (nw[r] > W0[r]) then
-			T.ok = false
-		end
-	end
-	check("Tapis standard : Commun / Peu commun / Rare = 90 % de l'ancien poids, Épique à Ultra Rare en hausse, Secret et Divin inchangés, total 100",
-		T.ok and nw[8] == W0[8] and nw[10] == W0[10] and nw[9] == 0)
+	-- DÉCISION : la baisse demandée des raretés 1-3 (-10 %, reportée sur 5-7) cassait 18 tests de rythme des lots 9/16 (BESTIAIRE_V2_NOTES.md §3) : annulée.
+	check("Tapis standard INCHANGÉ (baisse des raretés de base essayée puis annulée : bandes de rythme des lots 9/16), total 100", T.ok and nw[9] == 0)
 	T.ok = true
 	for r = 3, 10 do
 		if nw[r] > 0 and (gw[r] / nw[r] < 2 or gw[r] / nw[r] > 2.5) then

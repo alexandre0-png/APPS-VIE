@@ -2370,11 +2370,8 @@ Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +
 -- B.3 Tapis roulant central.
 Config.BELT = {
 	speed = 3, length = 60, maxEggs = 12, interval = 5, priceRatio = 0.6, buyCooldown = 3, legendaryDelay = 2, legendaryPerMinute = 1,
-	-- BESTIAIRE V2 (91 espèces) : les raretés de base (Commun, Peu commun, Rare) cèdent 10 % de leur poids aux raretés Épique à Ultra Rare, où vivent les
-	-- nouvelles espèces (Secret et Divin INCHANGÉS : rythme « Divin ≈ 2 mois » du lot 16). Doré = x2,25 du standard sur Rare..Ultra Rare (règle du lot 9).
-	-- Avant : normal { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 } ; doré { 29.3205, 14.55, 31.5, 15.75, 6.5, 1.9, 0.469925, 0.009, 0, 0.000575 }.
-	-- Table complète et mesures : roblox/BESTIAIRE_V2_NOTES.md.
-	weights = { normal = { 45.033, 22.5, 12.6, 11, 6.3, 2.05, 0.51275, 0.004, 0, 0.00025 }, golden = { 18.0113, 8.9379375, 28.35, 24.75, 14.175, 4.6125, 1.1536875, 0.009, 0, 0.000575 } }, -- lot 9 : doré = x2 à x2,5 du standard sur les raretés >= Rare (mesuré : +15 à +35 % de progression)
+	-- BESTIAIRE V2 : baisse des raretés de base ESSAYÉE puis annulée (casse les bandes de rythme des lots 9/16) : voir roblox/BESTIAIRE_V2_NOTES.md §3.
+	weights = { normal = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 }, golden = { 29.3205, 14.55, 31.5, 15.75, 6.5, 1.9, 0.469925, 0.009, 0, 0.000575 } }, -- lot 9 : doré = x2 à x2,5 du standard sur les raretés >= Rare (mesuré : +15 à +35 % de progression)
 	golden = { interval = 4, seconds = 600, maxSeconds = 2592000 }, welcome = { delay = 20, maxHatched = 5, speed = 1.5, retry = 6, retries = 5 }, -- vague 1 (A2-A5) : œuf de bienvenue plus lent (40 s de traversée), reposé 6 s après chaque passage manqué jusqu'à ce qu'il soit pris (5 nouvelles chances par session au plus : pas de rappel sans fin pour un joueur absent) ; -- lot 9 : doré 3 s -> 4 s (trop fort : -34 % de temps au premier Mythique)
 	private = { interval = 180, pending = 3, width = 10, depth = 3, x = -17, z = -19 }, -- tapis privé : coin avant-gauche de la base (vague 1, audit A2-D : hors du trajet spawn -> emplacements, loin des invites des pads), x et z locaux de son centre
 }
@@ -2615,7 +2612,7 @@ Config.CALENDAR = {
 -- r1..r8 et r10 (décision : la valeur du brief r8 = 0,04, r10 = 0,01 sous-estimait la rareté réelle du lot 9 d'un facteur 2 à 5) ; r9 Exclusif ne sort jamais du tapis
 -- (poids 0, achat seulement) : référence 0,006 (plus rare que Secret 0,008, moins que Divin 0,005), car le compteur exige un poids > 0. N figé dans le slot à l'éclosion
 -- (slot.o, slot.ov = version) : changer REF plus tard ne réécrit jamais un ancien chiffre ; un slot sans `o` (pet éclos avant le lot 10) affiche « — ».
-Config.ODDS = { version = 1, billboardMin = 1000, REF = { 45.033, 22.5, 12.6, 11, 6.3, 2.05, 0.51275, 0.004, 0.001, 0.00025 } } -- bestiaire v2 : = tapis standard (avant 50.037, 25, 14, 7, 2.9, 0.85, 0.20875)
+Config.ODDS = { version = 1, billboardMin = 1000, REF = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0.001, 0.00025 } }
 -- LOT 10 : effets d'éclosion (HatchPlan + HatchFx) et de combat (IntroPlan + BattleIntro, TypeFx). replaceCine : la cinématique 3D d'éclosion (CinematicKit.hatchPlan)
 -- n'est plus jouée (HatchFx gère lui-même le zoom). Mobile : reduced (particules / 2), plafonds 220 / 120 / 80 instances (dans les modules), 30 FPS visés.
 Config.HATCH_FX = { Enabled = true, replaceCine = true, billboardSeconds = 6 }

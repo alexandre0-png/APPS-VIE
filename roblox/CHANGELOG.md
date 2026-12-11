@@ -10,6 +10,14 @@ Citation : « Plus les pets sont rares, plus ils rapportent de pièces, plus ils
 2. **Force en combat** : `Battle.STATS[r]`, puissance pv + 3 x attaque + 2 x vitesse strictement croissante, x1,25 au moins ; profils tank / attaquant / rapide / équilibré, écart de 8 à 15 % dans une rareté, le plus fort d'une rareté sous le plus faible de la suivante. Tests « Règle (2) ». Rien d'achetable ne touche ces stats.
 3. **Pièces contre Robux** : tout article payable aux deux est plus cher et plus long en pièces : pour le débutant, temps de gain en pièces entre 4 et 12 fois le « temps Robux » (prix en R$ x `Config.PRICING_REF.secondsPerRobux`, taux du Sac de pièces : 20 min de revenu pour 99 R$ = 12,1 s par R$) ; jamais inatteignable. Les œufs Secret (1 499 R$), Exclusif (3 499 R$) et Divin (6 999 R$) sont vendus en Robux à prix fixe et rareté FIXE, contenu affiché, `random = true`, masqués et refusés si PolicyService restreint ; aucun avantage de combat acheté. Tests « Règle (3) ».
 
+
+## 2026-12-11 : bestiaire v2 (91 modèles, 13 espèces), PNJ v2
+- **13 espèces** ajoutées EN FIN de `Bestiary.PETS` (indices 79 à 91, indices 1 à 78 intouchés) : Araignée géante, Yéti (Légendaire) ; Scorpion des abysses, Minotaure, Kelpie (Mythique) ; Basilic, Cerbère, Manticore (Ultra Rare) ; Sphinx, Wendigo, Fenrir (Secret) ; Dragon squelette, Faucheur (Divin). Rareté 9 (Exclusif, espèces d'événement) évitée. Types / compétences dans les 4 tables, revenus dans `INCOME_RANGE`, modèle = `pet_<nom>_v2` (seul modèle, `ASSET_IDS[79..91]`).
+- **Bestiaire v2** : `Bestiary.MODEL_V2` / `ASSET_IDS_V2` (91), `Config.Assets.petsV2` (indice -> id, remplace les 3 pilotes), `petsV2MaxParts` 40, drapeau `petsV2Enabled = false`. `Assets.loadPets` : v2 d'abord (`pv:`), ancien modèle seulement en repli ; `clonePet` marque `ModelV2`.
+- **PNJ v2** : `Config.Assets.npcV2`, `modelsV2` (Pip <- marchand, Bruno <- fermier, Lina <- enfant, chevaliers <- garde), `modelsV2Height`, `modelsV2Enabled = true`. `Assets.loadGroup` / `cloneModel` : v2 d'abord, ancien modèle en repli (Main inchangé). Client `L15.buildModel` et `Builder.dressKnights` lisent `TargetHeight`.
+- **Tapis : INCHANGÉ.** Baisse de Commun / Peu commun / Rare (-5 à -10 %, 4 variantes) essayée puis annulée : 18 tests de rythme des lots 9/16 en échec (table et mesures : `BESTIAIRE_V2_NOTES.md` §3). Types de Cerbère (Ombre) et Manticore (Terre) choisis pour garder l'équilibrage des 100 000 combats (Loup de cristaux tombait à 35,7 % avec Feu / Foudre).
+- Tests : `tests/bestiaire_v2.luau` (+ `run_bestiaire_v2.py`, branché dans `run.luau`) ; `lot11`, `evolution`, `modeles` mis à jour (91 espèces, pilotes remplacés).
+
 ## MODÈLES TEXTURÉS (pipeline DA « Stylized Semi-Realistic ») branchés dans le jeu (2026-12-10)
 
 Aucun rendu vu : tout est vérifié par des propriétés mesurables (tests `tests/textures.luau`, `tests/modeles.luau`) ; le jugement visuel est listé dans `A_FAIRE_UTILISATEUR.md` §0quater.

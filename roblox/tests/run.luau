@@ -4357,14 +4357,19 @@ do
 				end
 			end
 		end
+		local guardIds = {}
+		for _, gid in pairs(Config.Assets.models.guards) do
+			guardIds[gid] = true
+		end
+		for _, gid in pairs(Config.Assets.modelsV2 and Config.Assets.modelsV2.guards or {}) do -- PNJ v2 : le garde remplace le chevalier (ancien non chargé)
+			guardIds[gid] = true
+		end
 		for _, id in ipairs(RT.loadedIds) do
-			for _, gid in pairs(Config.Assets.models.guards) do
-				if id == gid then
-					loadedGuards += 1
-				end
+			if guardIds[id] then
+				loadedGuards += 1
 			end
 		end
-		check("Gardiens : un LoadAsset par modèle (chien, loup, ours, chevalier) [" .. loadedGuards .. "]", loadedGuards == 4)
+		check("Gardiens : un LoadAsset par modèle (chien, loup, ours, chevalier ou son garde v2) [" .. loadedGuards .. "]", loadedGuards == 4)
 		local allGuards = 0 -- REFONTE (lot 2) : un gardien par poste de Config.TERR (Gus 1 + 1, Mara 2, Zed 3)
 		for _, key in ipairs(Config.TERR_ORDER) do
 			allGuards += #(Config.TERR[key].posts or {})
@@ -6869,14 +6874,14 @@ do
 	end
 	-- FUSION 11 + 12 : types FINAUX du bestiaire (C.1 : 9 types, 6 changements) : plus de « 3 par type » ni de triangle par rareté sur les 18 historiques ; l'équilibre est mesuré
 	-- sur les 78 espèces (test d'équilibrage ci-dessous et tests/lot12a.luau)
-	local finalOk = #B.SPECIES_TYPE == 78 and #Config.PETS == 18
+	local finalOk = #B.SPECIES_TYPE == 91 and #Config.PETS == 18 -- bestiaire v2 : 91 espèces
 	for i = 1, 18 do
 		local want = BestiaryMod.SPECIES_TYPE[i] == "Plante" and "Nature" or BestiaryMod.SPECIES_TYPE[i]
 		if B.SPECIES_TYPE[i] ~= want or B.typeMul(want, want) == nil then
 			finalOk = false
 		end
 	end
-	check("Types : Battle.SPECIES_TYPE = types finaux du Bestiary (78 espèces, 9 types), les 18 premières incluses", finalOk)
+	check("Types : Battle.SPECIES_TYPE = types finaux du Bestiary (91 espèces, 9 types), les 18 premières incluses", finalOk)
 	check("Types : avantage x1,5, désavantage x0,67, neutre x1", B.typeMul("Feu", "Nature") == 1.5 and B.typeMul("Nature", "Feu") == 0.67 and B.typeMul("Feu", "Ciel") == 1 and B.typeMul("Lumière", "Ombre") == 1.5 and B.typeMul("Ciel", "Ombre") == 0.67)
 	local function team(tier, off)
 		tier = Config.TIER_MIGRATE[tier] -- lot 9 : `tier` garde l'ancien indice (1..6) des tests du lot 8
@@ -11721,7 +11726,7 @@ end)()
 	end }
 	luau.load(fs.readFile("roblox/tests/graphics.luau"), { debugName = "graphics" })()(env)
 	-- Graphismes 4 à 6 (halos d'œufs, effets d'éclosion, style d'interface) : aussi lançables seuls (run_eggaura.py, ...).
-	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "music", "loading", "monde", "textures", "modeles" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
+	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "music", "loading", "monde", "textures", "modeles", "bestiaire_v2" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

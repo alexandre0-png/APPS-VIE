@@ -199,8 +199,8 @@ return function(env)
 			end
 		end
 		check(
-			string.format("78 espèces : forme 2 (Battle.unit + Evolution.powerScale) < toute espèce de rareté supérieure à taille, mutation et niveau égaux (%d comparaisons)", n),
-			ok and #Bestiary.PETS == 78 and n > 1000
+			string.format("91 espèces : forme 2 (Battle.unit + Evolution.powerScale) < toute espèce de rareté supérieure à taille, mutation et niveau égaux (%d comparaisons)", n),
+			ok and #Bestiary.PETS == 91 and n > 1000
 		)
 		check(
 			"La forme 2 renforce bien pv et attaque (vitesse inchangée, comme les bonus de taille et de niveau) ; forme 1 : échelle nil (aucun changement)",
