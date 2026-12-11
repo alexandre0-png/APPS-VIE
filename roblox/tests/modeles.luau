@@ -371,8 +371,9 @@ return function(env)
 	check("Arche posée sur le bord de l'arène, du côté de l'entrée (à moins de 2 studs du rayon, plus proche de l'entrée que du centre)", T.gs ~= nil
 		and math.abs(math.sqrt((T.gs.x - T.AR.x) ^ 2 + (T.gs.z - T.AR.z) ^ 2) - T.AR.r) < 2
 		and math.sqrt((T.gs.x - T.AR.entry.x) ^ 2 + (T.gs.z - T.AR.entry.z) ^ 2) < math.sqrt((T.gs.x - T.AR.x) ^ 2 + (T.gs.z - T.AR.z) ^ 2))
-	check("Pets v2 pilotes : ids rangés dans Config.Assets.petsV2, désactivés, sans toucher aux pets actuels", Config.Assets.petsV2Enabled == false and Config.Assets.petsV2.mouton == 138371932629510
-		and Config.Assets.petsV2.loup == 115861238371635 and Config.Assets.petsV2.dragon == 135049940261751 and Config.Assets.pets[1] == 122665615732907)
+	-- bestiaire v2 : les 3 pilotes sont remplacés par les 91 modèles (Bestiary.ASSET_IDS_V2, testés dans tests/bestiaire_v2.luau) ; Config seul : table vide
+	check("Pets v2 : Config.Assets.petsV2 désactivé (petsV2Enabled = false), pilotes remplacés par le bestiaire v2, pets actuels inchangés", Config.Assets.petsV2Enabled == false
+		and type(Config.Assets.petsV2) == "table" and Config.Assets.petsV2.mouton == nil and Config.Assets.pets[1] == 122665615732907)
 	check("Textures fourrure, laine, écailles déclarées", Config.TEXTURES.fourrure == 86791749182450 and Config.TEXTURES.laine == 136403113666452 and Config.TEXTURES.ecailles == 93820642860204)
 
 	T.check, T.suite = check, suite

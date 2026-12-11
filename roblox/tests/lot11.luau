@@ -56,9 +56,9 @@ return function(env)
 
 	---------------------------------------------------------------- 1. Données : 78 espèces, indices 1 à 18 inchangés
 	suite("Lot 11 : Bestiary, 78 espèces, indices 1-18 inchangés, branchement dans Config.PETS")
-	check("Bestiary : 78 espèces (COUNT = 78), 18 historiques", #P == 78 and Bestiary.COUNT == 78 and Bestiary.LEGACY_COUNT == 18)
+	check("Bestiary : 91 espèces (COUNT = 91 : 78 du lot 11 + 13 du bestiaire v2), 18 historiques", #P == 91 and Bestiary.COUNT == 91 and Bestiary.LEGACY_COUNT == 18)
 	check("Config seul (sans module Bestiary) : repli sur les 18 espèces historiques, Config.BESTIARY vide", #plain.PETS == 18 and plain.BESTIARY == nil)
-	check("Config avec Bestiary : Config.PETS = les 78 espèces, Config.BESTIARY branché", #full.PETS == 78 and full.PETS == P and full.BESTIARY == Bestiary)
+	check("Config avec Bestiary : Config.PETS = les 91 espèces, Config.BESTIARY branché", #full.PETS == 91 and full.PETS == P and full.BESTIARY == Bestiary)
 	local legacyOk, why = true, ""
 	for i = 1, 18 do
 		local a, b = plain.PETS[i], P[i]
@@ -78,7 +78,7 @@ return function(env)
 	local short = { PETS = { P[1], P[2] } }
 	check("Garde-fou : un Bestiary trop court est refusé", #loadConfig(short).PETS == 18)
 
-	local wantCounts = { 10, 10, 10, 10, 9, 9, 8, 5, 3, 4 }
+	local wantCounts = { 10, 10, 10, 10, 11, 12, 11, 8, 3, 6 } -- bestiaire v2 : +2 r5, +3 r6, +3 r7, +3 r8, +2 r10
 	local perTier = {}
 	for t = 1, 10 do
 		perTier[t] = {}
@@ -92,7 +92,7 @@ return function(env)
 			countsOk = false
 		end
 	end
-	check("Répartition par rareté : 10, 10, 10, 10, 9, 9, 8, 5, 3, 4 (C.2)", countsOk)
+	check("Répartition par rareté : 10, 10, 10, 10, 11, 12, 11, 8, 3, 6 (C.2 + bestiaire v2)", countsOk)
 	local liveOk, minOk = true, true
 	for t = 1, 10 do
 		liveOk = liveOk and full.tierLive(t) and full.liveEggTier(t) == t
@@ -104,7 +104,7 @@ return function(env)
 		not plain.tierLive(2) and not plain.tierLive(8) and not plain.tierLive(9) and not plain.tierLive(10)
 	)
 	local newSorted = true
-	for i = 20, #P do
+	for i = 20, 78 do
 		if P[i].tier < P[i - 1].tier then
 			newSorted = false
 		end
@@ -150,7 +150,7 @@ return function(env)
 				distinctOk = false
 			end
 			seen[P[i].inc] = true
-			if i > 18 then
+			if i > 18 and i <= 78 then -- ordre de la table C.2 (lot 11) ; 79-91 : tests/bestiaire_v2.luau
 				if P[i].inc <= prev then
 					incOrderOk = false
 				end
@@ -238,7 +238,7 @@ return function(env)
 			fbOk, fbWhy = false, fbWhy .. " " .. i
 		end
 	end
-	check("Chaque espèce a un repli valide (couleur, oreilles et extras connus du Builder, échelle 0,7 à 1,3)" .. fbWhy, fbOk and Bestiary.fallback(79) == nil and Bestiary.fallback(0) == nil)
+	check("Chaque espèce a un repli valide (couleur, oreilles et extras connus du Builder, échelle 0,7 à 1,3)" .. fbWhy, fbOk and Bestiary.fallback(92) == nil and Bestiary.fallback(0) == nil)
 	local newExtras = { shell = false, wings2 = false, heads3 = false, segments = false, crystals = false, chains = false, halo = false }
 	for i = 19, 78 do
 		for _, e in ipairs({ P[i].extra, P[i].extra2 or "none" }) do
@@ -254,7 +254,7 @@ return function(env)
 	check("Les 7 nouveaux extras du repli (shell, wings2, heads3, segments, crystals, chains, halo) sont tous utilisés par au moins une espèce", allNew)
 	check(
 		"Espèces d'une rareté donnée : speciesOfTier rend les bons indices",
-		#Bestiary.speciesOfTier(8) == 5 and Bestiary.speciesOfTier(8)[1] == 67 and Bestiary.speciesOfTier(10)[4] == 78 and #Bestiary.speciesOfTier(11) == 0
+		#Bestiary.speciesOfTier(8) == 8 and Bestiary.speciesOfTier(8)[1] == 67 and Bestiary.speciesOfTier(10)[4] == 78 and Bestiary.speciesOfTier(10)[6] == 91 and #Bestiary.speciesOfTier(11) == 0
 	)
 
 	---------------------------------------------------------------- 3. Types et compétences
@@ -266,7 +266,7 @@ return function(env)
 	for _, s in ipairs(Bestiary.SKILLS9) do
 		isSkill[s] = true
 	end
-	local tOk, perType = #Bestiary.SPECIES_TYPE == 78 and #Bestiary.SPECIES_SKILL == 78, {}
+	local tOk, perType = #Bestiary.SPECIES_TYPE == 91 and #Bestiary.SPECIES_SKILL == 91, {} -- comptes par type : 78 espèces du lot 11
 	for i = 1, 78 do
 		local t, s = Bestiary.SPECIES_TYPE[i], Bestiary.SPECIES_SKILL[i]
 		if not isType[t] or not isSkill[s] then
@@ -311,7 +311,7 @@ return function(env)
 			and Bestiary.SPECIES_TYPE[29] == "Plante"
 			and Bestiary.SPECIES_SKILL[29] == "drain"
 	)
-	local battleOk, battleWhy = #Battle.SPECIES_TYPE == 78 and #Battle.SPECIES_SKILL == 78, ""
+	local battleOk, battleWhy = #Battle.SPECIES_TYPE == 91 and #Battle.SPECIES_SKILL == 91, ""
 	local known9, knownSkill = {}, {}
 	for _, t in ipairs(Battle.TYPES) do
 		known9[t] = true
@@ -388,7 +388,7 @@ return function(env)
 	---------------------------------------------------------------- 4. Modèles Blender
 	suite("Lot 11 : modèles Blender des 60 créatures (lots 22 à 26) : Bestiary.ASSET_IDS, Config.Assets.petsNew, Assets.loadPets")
 	local ids, idsOk, byId = Bestiary.ASSET_IDS, true, {}
-	for i = 1, 78 do
+	for i = 1, 91 do
 		local id = ids[i]
 		if i <= 18 then
 			idsOk = idsOk and id == nil
@@ -397,9 +397,9 @@ return function(env)
 			byId[id] = true
 		end
 	end
-	check("ASSET_IDS : exactement 60 identifiants entiers positifs uniques, pour les indices 19 à 78 (aucun pour les 18 historiques)", idsOk and count(ids) == 60)
-	local invOk = count(Bestiary.ASSET_SPECIES) == 60
-	for i = 19, 78 do
+	check("ASSET_IDS : exactement 73 identifiants entiers positifs uniques, pour les indices 19 à 91 (79-91 : modèle v2, seul modèle ; aucun pour les 18 historiques)", idsOk and count(ids) == 73)
+	local invOk = count(Bestiary.ASSET_SPECIES) == 73
+	for i = 19, 91 do
 		local nm = P[i].model
 		if type(nm) ~= "string" or nm:sub(1, 4) ~= "pet_" or Bestiary.ASSET_SPECIES[nm] ~= i then
 			invOk = false
@@ -410,7 +410,7 @@ return function(env)
 			invOk = false
 		end
 	end
-	check("Correspondance asset -> espèce : 60 noms de modèle (pet_*) uniques, chacun rend l'indice de son espèce", invOk)
+	check("Correspondance asset -> espèce : 73 noms de modèle (pet_*) uniques, chacun rend l'indice de son espèce", invOk)
 	local spot = Bestiary.ASSET_SPECIES.pet_loup_de_glace == 57
 		and ids[57] == 85636324524964
 		and Bestiary.ASSET_SPECIES.pet_cochon == 27
@@ -426,7 +426,7 @@ return function(env)
 	check("Assets-crees.md : identifiants de contrôle (Loup de glace #57, Cochon #27, Baleine #78, Démon #67, Requin #44, Souris #19)", spot)
 	check(
 		"Config avec Bestiary : Config.Assets.petsNew = les 60 identifiants, plafond petsMaxPartsNew = 40, anciens Assets.pets (18) inchangés",
-		count(full.Assets.petsNew) == 60
+		count(full.Assets.petsNew) == 73
 			and full.Assets.petsNew[57] == 85636324524964
 			and full.Assets.petsMaxPartsNew == 40
 			and count(full.Assets.pets) == count(plain.Assets.pets)
@@ -492,10 +492,10 @@ return function(env)
 		end)
 	)
 	local loaded = A1.loadPets()
-	check("Assets.loadPets : les anciens pets ET les 60 nouveaux sont chargés (" .. loaded .. ")", loaded == count(full.Assets.pets) + 60)
+	check("Assets.loadPets : les anciens pets ET les 73 nouveaux (60 + 13 v2) sont chargés (" .. loaded .. ")", loaded == count(full.Assets.pets) + 73)
 	check(
-		"Assets.clonePet : un nouveau pet (Cochon #27, Baleine #78) est cloné avec le bon identifiant, un indice hors bestiaire (79) rend nil",
-		A1.clonePet(27) ~= nil and A1.clonePet(78) ~= nil and A1.clonePet(27).id == 120209362861524 and A1.clonePet(79) == nil
+		"Assets.clonePet : un nouveau pet (Cochon #27, Baleine #78) est cloné avec le bon identifiant, un indice hors bestiaire (92) rend nil",
+		A1.clonePet(27) ~= nil and A1.clonePet(78) ~= nil and A1.clonePet(27).id == 120209362861524 and A1.clonePet(92) == nil
 	)
 	local A2 = AssetsMod.new(
 		full,
@@ -624,8 +624,8 @@ return function(env)
 	local rcfg = RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config"))
 	local Builder = RT.require(RT.services.ServerScriptService:FindFirstChild("Builder"))
 	check(
-		"Runtime factice : Config.PETS compte 78 espèces dans l'arborescence (Bestiary rangé sous Shared), aucune erreur au démarrage",
-		#rcfg.PETS == 78 and rcfg.BESTIARY ~= nil and #RT.errors == 0
+		"Runtime factice : Config.PETS compte 91 espèces dans l'arborescence (Bestiary rangé sous Shared), aucune erreur au démarrage",
+		#rcfg.PETS == 91 and rcfg.BESTIARY ~= nil and #RT.errors == 0
 	)
 	local assetsWere = rcfg.Assets.Enabled
 	rcfg.Assets.Enabled = false -- repli procédural : aucun modèle Blender (le Builder fabrique le pet avec ses Parts)

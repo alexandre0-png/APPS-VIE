@@ -2263,9 +2263,15 @@ do
 			pcall(function()
 				local size = model:GetExtentsSize()
 				local V = Config.NPC_VIEW
-				local f = key == "pip" and (V.pipWidth / math.max(size.X, size.Z, 0.1)) or (V.height / math.max(size.Y, 0.1))
+				local th = model:GetAttribute("TargetHeight") -- PNJ v2 (marchand, fermier, enfant) : hauteur propre, jamais la largeur de la charrette de Pip
+				local f = (type(th) == "number" and th > 0) and (th / math.max(size.Y, 0.1)) or (key == "pip" and (V.pipWidth / math.max(size.X, size.Z, 0.1)) or (V.height / math.max(size.Y, 0.1)))
 				if f > 0.05 and f < 50 then
-					model:ScaleTo(f)
+					model:ScaleTo(model:GetScale() * f)
+				end
+				if model:GetAttribute("ModelV2") == true then -- pivot au sol du FBX v2 : recentré sur la boîte (la pose ci-dessous suppose un pivot au centre)
+					local box = model:GetBoundingBox()
+					model.PrimaryPart = nil
+					model.WorldPivot = CFrame.new(box.Position)
 				end
 			end)
 		else
