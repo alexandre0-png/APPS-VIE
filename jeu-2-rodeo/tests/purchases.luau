@@ -92,7 +92,7 @@ do
 	local d2 = { Coins = 0, Receipts = {}, Revives = 0 }
 	Purchases.process({ PurchaseId = "rv-2", ProductId = 990002, PlayerId = 7 }, deps(d2, false))
 	check("revive : sauvegarde en echec = aucun credit", d2.Revives == 0)
-	check("revive : sans limite par exploration (un credit par reapparition)", Revive.canUse(d, 0) and Revive.canUse(d, 7))
+	check("revive : limite par exploration (3), un credit par reapparition", Revive.canUse(d, 0) and Revive.canUse(d, 2) and not Revive.canUse(d, 3))
 	check("revive : consomme", Revive.consume(d, 0) and d.Revives == 0 and not Revive.consume(d, 0))
 	for i, p in ipairs(ShopCatalog.Products) do
 		if p == reviveProduct then

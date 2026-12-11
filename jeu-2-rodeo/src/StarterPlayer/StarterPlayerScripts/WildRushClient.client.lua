@@ -264,7 +264,12 @@ local function showReviveOffer(info)
 	task.spawn(function()
 		while reviveToken == token and reviveFrame.Visible do
 			local left = math.max(0, math.ceil(deadline - os.clock()))
-			reviveTitle.Text = string.format("PERDU ! (%d)", left)
+			reviveTitle.Text = string.format(
+				"PERDU ! (%d s) · repars 25 m en arrière · revive %d/%d",
+				left,
+				(info.Max or 3) - (info.Left or 1) + 1,
+				info.Max or 3
+			)
 			if left <= 0 then
 				break
 			end

@@ -970,6 +970,9 @@ local function offerRevive(run, reason)
 	if not (ShopCatalog.ForSale and product and product.Id) then
 		return false
 	end
+	if (run.ReviveUsed or 0) >= Revive.LIMIT_PER_RUN then
+		return false -- limite de revives atteinte pour cette course : plus d'offre
+	end
 	cancelFlight(run)
 	setLassoPose(run, false)
 	run.Fall = nil
@@ -980,6 +983,8 @@ local function offerRevive(run, reason)
 		Seconds = REVIVE_OFFER_SECONDS,
 		ProductId = product.Id,
 		Price = product.PriceHint,
+		Left = Revive.LIMIT_PER_RUN - (run.ReviveUsed or 0), -- revives encore possibles dans cette course
+		Max = Revive.LIMIT_PER_RUN,
 	})
 	return true
 end
