@@ -7157,7 +7157,7 @@ do
 		act("battleAct", "skill")
 		check("Arène serveur : après la fin, plus aucune action n'est acceptée (aucun second paiement)", (p:GetAttribute("Coins") or 0) - coinsBefore < 5000 and #battleEvents("end") == 1)
 		if won then
-			check("Arène serveur : première victoire de l'étage 1 = pièces versées une seule fois (+" .. tostring(ends[1].rewards.coins) .. ")", ends[1].rewards.first == true and ends[1].rewards.coins >= 600 and ends[1].best == 1)
+			check("Arène serveur : première victoire de l'étage 1 = récompense offerte une seule fois (3 cartes à choisir : rewards.pick)", ends[1].rewards.first == true and ends[1].rewards.pick == true and ends[1].best == 1) -- lot 12 B : plus de pièces directes, le client reçoit { k = "pick" }
 			-- répétition : récompense limitée par jour
 			local repeats = 0
 			for n = 1, Config.TOWER.dailyRepeats + 2 do
@@ -7170,7 +7170,7 @@ do
 						g = g + 1
 					end
 					local e = battleEvents("end")[before + 1]
-					if e and e.win and e.rewards.coins then
+					if e and e.win and e.rewards.pick then
 						repeats = repeats + 1
 					end
 				end
