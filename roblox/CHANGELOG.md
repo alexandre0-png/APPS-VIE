@@ -111,6 +111,16 @@ Demande de l'utilisateur (principes du commerce islamique) : rien de ce qui s'ac
 - **Audit final** : chaque entrée de `Config.PRODUCTS` / `PASSES` porte `contents` et `random = false` (test d'énumération de `tests/lot18.luau`) ; nouveaux noms à recopier sur le Creator Hub : `audit/E_PRODUITS_A_RENOMMER.md`.
 
 
+## 2026-12-11 : lot 23, activités secondaires (coffres, boss collectif, couveuse, onglet Activités)
+
+- **Architecture** : logique serveur dans `ServerScriptService/Activities.lua` (remote dédié `Act`, dossier `World/Activities`), règles pures testées dans `ReplicatedStorage/ActivitiesRules.lua`, paramètres dans `ActivitiesData.lua`, interface dans `StarterPlayerScripts/ActivitiesUi.lua`. `Main.server.lua` : un seul bloc `-- >>> ACTIVITES (lot 23)` sans nouvelle variable locale (API rangée dans `Lot7.Act`, action `act`).
+- **Coffres** : 12 emplacements fixes vérifiés (MapGeo : ni mur, ni eau, atteignables), 3 actifs, durée 10 min, réapparition 3 min (1 min 30 pendant l'heure du trésor 19 h-20 h UTC), contenu FIXE affiché avant ouverture (cycle pièces/parchemin/œuf garanti, rareté de l'œuf déterminée par le jour et l'emplacement, aucun hasard payant), un seul passage par joueur et par coffre, 6 par jour.
+- **Boss « Gardien du Grand Nid »** : toutes les 30 min (annonce 1 min, combat 3 min), PV = 400 x joueurs présents (max 8), coup validé serveur (distance 28, cooldown 2,5 s, joueur vivant, hors château/combat), récompense proportionnelle à la contribution (min 5 coups), moitié en cas d'échec, 3 par jour ; contributeur déconnecté payé à son retour.
+- **Couveuse** : une par base (emplacement libre calculé), accélère l'œuf le plus long (x0,6, au plus 6 min gagnées), 4 par jour, +1 parchemin.
+- **Équilibre** : déblocage après 20 min de jeu ; au plus 12 minutes de revenu par jour via les activités ; test de rythme (5 graines) : avance maximale 18 % sur le premier Légendaire (fenêtre 1,5-2,5 h respectée).
+- **Sauvegarde** : champ `act` ajouté au profil (Data.merge, nettoyage complet, compteurs remis à zéro au changement de jour UTC), pas de changement de version.
+- **Tests** : `tests/activities.luau` (83 assertions : règles pures, rythme, bout en bout FakeRuntime à 2 joueurs, plafonds, boss, reconnexion), `tests/run_activities.py`, ajouté à `run.luau`. Rien n'a été joué dans Studio.
+
 ## 2026-12-11 : bestiaire v2 (91 modèles, 13 espèces), PNJ v2
 - **13 espèces** ajoutées EN FIN de `Bestiary.PETS` (indices 79 à 91, indices 1 à 78 intouchés) : Araignée géante, Yéti (Légendaire) ; Scorpion des abysses, Minotaure, Kelpie (Mythique) ; Basilic, Cerbère, Manticore (Ultra Rare) ; Sphinx, Wendigo, Fenrir (Secret) ; Dragon squelette, Faucheur (Divin). Rareté 9 (Exclusif, espèces d'événement) évitée. Types / compétences dans les 4 tables, revenus dans `INCOME_RANGE`, modèle = `pet_<nom>_v2` (seul modèle, `ASSET_IDS[79..91]`).
 - **Bestiaire v2** : `Bestiary.MODEL_V2` / `ASSET_IDS_V2` (91), `Config.Assets.petsV2` (indice -> id, remplace les 3 pilotes), `petsV2MaxParts` 40, drapeau `petsV2Enabled = false`. `Assets.loadPets` : v2 d'abord (`pv:`), ancien modèle seulement en repli ; `clonePet` marque `ModelV2`.

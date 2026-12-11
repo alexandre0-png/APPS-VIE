@@ -906,7 +906,7 @@ local tabsDef = {
 	shop = { { "eggs", "🥚 Œufs" }, { "up", "⬆️ Améliorations" }, { "robux", "💎 Boutique" }, { "pass", "🏅 Passe de combat" } }, -- lot 16 : boutique R$ (8 catégories) et vrai passe de combat
 	dex = { { "eggs", "🥚 Œufs" }, { "pets", "🐾 Pets" }, { "boosts", "⚡ Boosts" }, { "titles", "🏷 Titres" }, { "col", "📖 Index" }, { "ach", "🏅 Succès" } },
 	quests = { { "story", "📜 Histoire" }, { "puzzle", "🔮 Énigme" }, { "daily", "🎯 Quotidiennes" } },
-	bonus = { { "daily", "🎁 Bonus" }, { "cal", "📅 Calendrier" }, { "agenda", "📆 Agenda" } }, -- lot 9b : calendrier des œufs sur 30 jours ; agenda : événements et récompenses à venir
+	bonus = { { "daily", "🎁 Bonus" }, { "cal", "📅 Calendrier" }, { "agenda", "📆 Agenda" }, { "act", "🗺️ Activités" } }, -- lot 23 : activités (coffres, boss, couveuse) ; -- lot 9b : calendrier des œufs sur 30 jours ; agenda : événements et récompenses à venir
 }
 local titles = { shop = "Boutique", dex = "Collection", quests = "Missions", bonus = "Bonus", top = "Classement", more = "Plus", raven = "🐦‍⬛ Corbeau", kiosk = "Kiosque" }
 local ravenData = nil -- dernière liste de cibles reçue du serveur (lot 7)
@@ -1646,6 +1646,12 @@ function render()
 				addNote(row)
 			end
 		end
+	elseif panel.name == "bonus" and panel.tab == "act" then -- >>> ACTIVITES (lot 23) : contenu construit par ActivitiesUi (instantané du serveur)
+		if L15.actUi then
+			L15.actUi.render({ addRow = addRow, addNote = addNote })
+		else
+			addNote("🗺️ Activités : chargement…")
+		end -- <<< ACTIVITES
 	elseif panel.name == "bonus" and panel.tab == "agenda" then
 		-- Agenda : événements en cours et à venir (heure du serveur, UTC), récompenses du calendrier et passe de combat. Calcul local pur (Agenda.lua) : le serveur
 		-- ne reçoit rien et aucune décision n'en dépend ; le rendu est rafraîchi toutes les 20 s tant que l'onglet est ouvert.
@@ -3450,6 +3456,40 @@ pcall(function()
 	L15.TradeUi = require(script.Parent:WaitForChild("TradeUi")).start({ Config = Config, Trade = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Trade")), IconKeys = L10.IconKeys, iconUrl = L10.iconUrl, player = player, gui = gui, FONT = FONT, RAction = RAction, RTrade = Remotes:WaitForChild("Trade"), playSound = playSound })
 end)
 -- <<< TRADE
+-- >>> ACTIVITES (lot 23) : onglet Bonus > Activités, barre du boss, étiquettes locales des coffres (StarterPlayerScripts/ActivitiesUi). Rangé dans L15 (limite de 200).
+task.spawn(function()
+	pcall(function()
+		local Shared = ReplicatedStorage:WaitForChild("Shared")
+		L15.actUi = require(script.Parent:WaitForChild("ActivitiesUi")).start({ Config = Config, R = require(Shared:WaitForChild("ActivitiesRules")), player = player, gui = gui, make = make, corner = corner,
+			COL = COL, FONT = FONT, RAction = RAction, RAct = Remotes:WaitForChild("Act"), playSound = playSound,
+			isOpen = function()
+				return panel ~= nil and panel.name == "bonus" and panel.tab == "act"
+			end,
+			rerender = function()
+				renderSoon()
+			end,
+			openTab = function()
+				if not (panel and panel.name == "bonus") then
+					openPanel("bonus")
+				end
+				if panel then
+					panel.tab = "act"
+					render()
+				end
+			end,
+			events = function()
+				local rows = {}
+				for _, e in ipairs(L15.Agenda.build(Config, L15.Rewards, L15.SeasonData, workspace:GetServerTimeNow(), { cal = state and state.cal, Calendar = Calendar })) do
+					if e.kind ~= "reward" then
+						rows[#rows + 1] = { icon = e.icon, title = e.title .. " · " .. L15.Agenda.status(e), desc = e.desc, active = e.active }
+					end
+				end
+				return rows
+			end,
+		})
+	end)
+end)
+-- <<< ACTIVITES
 
 -- LOT 13 : invite « Défier » (touche G) au-dessus des autres joueurs, créée LOCALEMENT (visible de ce client seul) ; elle n'envoie qu'un userId : le serveur
 -- revalide distance, états, cooldown et réglage. Touche distincte de E : ne masque jamais les invites des œufs et des nids.

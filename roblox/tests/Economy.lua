@@ -276,6 +276,12 @@ function Economy.run(Config, Rules, minutes, opts)
 			coins = coins + gift
 			log.coinPacks = (log.coinPacks or 0) + 1
 		end
+		-- lot 23 : canal FACULTATIF des activités (tests/activities.luau) : opts.activityMinutesAt = { [t] = minutes de revenu } versées à l'instant t
+		-- (coffres, boss : pire cas des plafonds du jour). Sans ce canal, rien ne change (mesures identiques au bit près).
+		if opts.activityMinutesAt and opts.activityMinutesAt[t] then
+			coins = coins + income() * 60 * opts.activityMinutesAt[t]
+			log.activityGifts = (log.activityGifts or 0) + 1
+		end
 		-- tapis privé (pass) : un œuf gratuit toutes les `interval` s d'activité, `pending` en attente au plus, table standard ; le robot le prend
 		-- dès qu'il a une place (aller-retour négligé : le tapis est dans sa base)
 		if opts.private then
