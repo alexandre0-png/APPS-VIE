@@ -67,6 +67,18 @@ function ZooService.setHooks(newHooks)
 	hooks = type(newHooks) == "table" and newHooks or {}
 end
 
+-- Multiplicateur d'ile des recompenses gratuites du calendrier (lot 7), fourni par Progress (ordre des require) : serveur seulement.
+local rewardMultFn = nil
+function ZooService.setRewardMult(fn)
+	rewardMultFn = fn
+end
+function ZooService.rewardMult(player)
+	local ok, v = pcall(function()
+		return rewardMultFn and rewardMultFn(player) or 1
+	end)
+	return (ok and type(v) == "number" and v == v and v >= 1 and v <= 10) and v or 1
+end
+
 local function keyFor(userId)
 	return "Zoo_" .. userId
 end
@@ -308,6 +320,7 @@ function ZooService.view(player)
 		active = rec.Active,
 		offline = rec.Offline,
 		nameCredits = data and data.ZooNameCredits or 0,
+		rewardMult = ZooService.rewardMult(player),
 	})
 	view.Failed = rec.Failed
 	return view
@@ -395,6 +408,7 @@ function ZooService.handle(player, request)
 		now = now,
 		rng = rng,
 		collectMultiplier = rec.DoubleZoo and 2 or 1,
+		rewardMult = ZooService.rewardMult(player),
 	})
 	if not called then
 		warn("[WildRush] erreur d'action du zoo : " .. tostring(result))
@@ -416,6 +430,29 @@ function ZooService.handle(player, request)
 		if not saved then
 			rec.State.cash = math.min(rec.State.cash + result.gained / (rec.DoubleZoo and 2 or 1), ZooState.MAX_CASH)
 			result = { ok = false, reason = "save_failed", coins = data.Coins }
+		end
+	end
+	local calendarPay = result.ok
+		and (request.action == "calendarClaim" or request.action == "calendarReward")
+		and (result.gained or 0) > 0
+	if calendarPay then
+		-- recompense du calendrier : le drapeau `rewarded` doit etre ECRIT avant le credit des pieces (meme regle que
+		-- l'encaissement) ; sinon un plantage entre les deux permettrait de la reclamer deux fois.
+		rec.Collecting = true
+		local waitUntil = os.clock() + 10
+		while rec.Saving and os.clock() < waitUntil do
+			task.wait(0.1)
+		end
+		local saved = ZooService.save(player)
+		if saved and records[player] ~= rec then
+			rec.Collecting = false
+			return { ok = false, reason = "left" }
+		end
+		if not saved then
+			rec.State.calendar.rewarded[tostring(request.day)] = nil
+			result = { ok = false, reason = "save_failed", coins = data.Coins }
+		else
+			result.coins = data.Coins + result.gained -- solde ACTUEL + gain (il a pu changer pendant l'ecriture)
 		end
 	end
 	if result.ok and request.action == "collect" then

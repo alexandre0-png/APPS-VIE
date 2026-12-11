@@ -965,7 +965,7 @@ if view then
 		end
 		return n >= 1 + math.min(captured, 1)
 	end)())
-	check("missions : 3 quotidiennes + 4 permanentes visibles", #view.Missions == 7)
+	check("missions : 3 quotidiennes, 5 hebdomadaires, 3 bonus et 4 succes visibles", #view.Daily == 3 and #view.Weekly == 5 and #view.Bonuses == 3 and #view.Missions == 4 and view.Challenges == nil)
 end
 check(
 	"fin de course : bonus de distance verse",
@@ -1070,7 +1070,7 @@ if saved then
 		)
 	end
 	check("sauvegarde : Zoo present", type(saved.Zoo) == "table" and saved.Zoo.habitats.Buffalo ~= nil)
-	check("sauvegarde : Missions presentes", type(saved.Missions) == "table" and saved.Missions.dayKey ~= nil)
+	check("sauvegarde : Missions presentes (succes + cycle jour / semaine)", type(saved.Missions) == "table" and saved.Missions.cycle ~= nil and saved.Missions.cycle.dDay ~= nil and saved.Missions.cycle.wWeek ~= nil)
 end
 
 -- SCENARIO 4 : rejouer 3 fois (reset de piste, recyclage, pas de fuite d'instances) ---------------------------------
@@ -1447,7 +1447,8 @@ do
 			check(
 				"serveur : la vue Progress porte 3 defis du jour, le tableau (Mule inactive, offres) et la recompense des etapes",
 				lastView ~= nil
-					and #(lastView.Challenges or {}) == 3
+					and #(lastView.Daily or {}) == 3
+					and #(lastView.Weekly or {}) == 5
 					and lastView.Board ~= nil
 					and lastView.Board.MuleActive == false
 					and lastView.Board.Mult == 1
@@ -1791,14 +1792,6 @@ do
 			},
 			Missions = {
 				{
-					id = "d_distance",
-					label = "Parcourir 500 m",
-					target = 500,
-					progress = 500,
-					reward = { coins = 100 },
-					status = "claimable",
-				},
-				{
 					id = "p_boss",
 					label = "Vaincre",
 					target = 1,
@@ -1815,6 +1808,13 @@ do
 					status = "claimed",
 				},
 			},
+			Daily = {
+				{ id = "d_distance", label = "Parcourir 3000 m au total", target = 3000, progress = 3000, reward = { coins = 100 }, status = "claimable" },
+			},
+			Weekly = {
+				{ id = "w_explore", label = "Terminer 25 explorations", target = 25, progress = 25, reward = { coins = 400 }, status = "claimable" },
+			},
+			Bonuses = {},
 		}
 		UpdateRemote.OnClientEvent:Fire("Progress", view)
 		advance(0.1)
@@ -1911,41 +1911,42 @@ do
 			end
 			return nil
 		end
-		check("client : onglets Missions et Defis quotidiens", padButton("Missions") ~= nil and padButton("Défis quotidiens") ~= nil)
+		check("client : 3 onglets Quotidiennes, Hebdomadaires, Succes", padButton("Quotidiennes") ~= nil and padButton("Hebdomadaires") ~= nil and padButton("Succès") ~= nil)
 		check("client : bandeau Mule : produit cree = ACHETER", padButton("ACHETER") ~= nil)
 		local claimBtn = padButton("RÉCLAMER")
-		check("client : bouton RECLAMER pour la mission terminee", claimBtn ~= nil)
+		check("client : bouton RECLAMER pour la quotidienne terminee", claimBtn ~= nil)
 		if claimBtn then
 			claimBtn.Activated:Fire()
 		end
 		advance(0.01)
 		local claims = rawget(Remotes.MissionClaim, "_firedServer")
 		check("client : MissionClaim(d_distance) envoye", #claims >= 1 and claims[#claims][1] == "d_distance")
-		-- onglet des defis : la vue du serveur fournit 3 defis, la reclamation envoie l'identifiant du defi
-		view.Challenges = {
-			{ id = "c_dist_a", label = "Parcourir 1 000 m", target = 1000, progress = 1000, reward = { coins = 300 }, status = "claimable" },
-			{ id = "c_cap_a", label = "Capturer 3 animaux", target = 3, progress = 1, reward = { coins = 300 }, status = "active" },
-		}
-		view.Board = { RefreshIn = 3600, MuleActive = false, Mult = 1, DayLeft = 7200 }
+		view.Board = { MuleActive = false, Mult = 1, DayLeft = 7200, WeekLeft = 90000 }
 		UpdateRemote.OnClientEvent:Fire("Progress", view)
 		advance(0.01)
-		local countdownShown = false
-		for _, d in ipairs(pad:GetDescendants()) do
-			if d.ClassName == "TextLabel" and d.Text:find("Compte à rebours des nouvelles missions", 1, true) then
-				countdownShown = true
+		local function labelShown(fragment)
+			for _, d in ipairs(pad:GetDescendants()) do
+				if d.ClassName == "TextLabel" and d.Text:find(fragment, 1, true) then
+					return true
+				end
 			end
+			return false
 		end
-		check("client : compte a rebours des nouvelles missions affiche", countdownShown)
-		padButton("Défis quotidiens").Activated:Fire()
+		check("client : compte a rebours des quotidiennes affiche", labelShown("Nouvelles quotidiennes dans"))
+		padButton("Hebdomadaires").Activated:Fire()
 		advance(0.01)
-		local challengeBtn = padButton("RÉCLAMER")
-		check("client : defis du jour listes avec bouton RECLAMER", challengeBtn ~= nil)
-		if challengeBtn then
-			challengeBtn.Activated:Fire()
+		check("client : compte a rebours des hebdomadaires affiche", labelShown("Nouvelles hebdomadaires dans"))
+		local weeklyBtn = padButton("RÉCLAMER")
+		check("client : hebdomadaires listees avec bouton RECLAMER", weeklyBtn ~= nil)
+		if weeklyBtn then
+			weeklyBtn.Activated:Fire()
 		end
 		advance(0.01)
 		claims = rawget(Remotes.MissionClaim, "_firedServer")
-		check("client : MissionClaim(c_dist_a) envoye pour le defi", claims[#claims][1] == "c_dist_a")
+		check("client : MissionClaim(w_explore) envoye pour l'hebdomadaire", claims[#claims][1] == "w_explore")
+		padButton("Succès").Activated:Fire()
+		advance(0.01)
+		check("client : onglet Succes sans compte a rebours", not labelShown("Nouvelles "))
 		pad:FindFirstChild("Close").Activated:Fire()
 		advance(0.01)
 		check("client : fermeture du bloc-notes", pad.Visible == false and panel.Visible == false)
@@ -2650,6 +2651,18 @@ do
 		end)()
 	)
 	check("zoo : requetes hostiles, pieces inchangees", coinsOf(zed) == coins2)
+	-- LOT 7 : recompense gratuite du calendrier versee UNE fois (montant serveur, jamais celui du client)
+	do
+		local c0 = coinsOf(zed)
+		advance(0.3)
+		fire(Remotes.ZooAction, zed, { action = "calendarReward", day = 1, gained = 1e9, amount = 1e9 })
+		advance(0.5)
+		local c1 = coinsOf(zed)
+		advance(0.3)
+		fire(Remotes.ZooAction, zed, { action = "calendarReward", day = 1 })
+		advance(0.5)
+		check("calendrier : recompense du jour 1 = montant serveur (100 x mult. d'ile), une seule fois", c1 - c0 >= 100 and c1 - c0 <= 320 and coinsOf(zed) == c1)
+	end
 	-- spam : cadence limitee
 	local before = #events(zed, "ZooResult")
 	for _ = 1, 30 do
@@ -4021,7 +4034,7 @@ do
 	check("seconde chance : refus = fin de course normale", #events(rich, "RunEnded") == 1)
 
 	-- 3. solde insuffisant : rien n'est debite, aucune reapparition
-	seed(9562, { Coins = 999 })
+	seed(9562, { Coins = 0 }) -- 0 : apres la fusion lot 7, 999 pieces depassaient le seuil de 1 000 avant la defaite (gain de connexion ou caisses)
 	local poor = join(9562, "Poor")
 	advance(1.5)
 	fire(RunRemote, poor)

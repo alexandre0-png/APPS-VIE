@@ -526,12 +526,28 @@ local DAY_ITEMS = {
 	"statue_dragon",
 }
 ZooData.CalendarDays = 30
+-- Recompense GRATUITE garantie de chaque jour (lot 7, pieces de base avant le multiplicateur d'ile) : aucun hasard.
+-- Les « caisses » et « boosts » du doc (section 14.1) n'existent pas encore : montants fixes de remplacement.
+ZooData.CalendarRewardBase = 100
+ZooData.CalendarRewards = {
+	[3] = 200, [9] = 200, [15] = 200, [21] = 200, [27] = 200, -- caisse Amelioree
+	[5] = 300, [10] = 300, [20] = 300, [25] = 300, -- caisse Rare
+	[7] = 250, [22] = 250, -- boost de zoo
+	[14] = 600, -- caisse Epique
+	[30] = 1500, -- caisse Legendaire
+}
 ZooData.Calendar = {}
 for day = 1, ZooData.CalendarDays do
 	local item = DAY_ITEMS[day]
 	local deco = ZooData.DecorationById[item]
 	local free = not deco.Robux and (day % 3 == 1 or deco.Price == 0)
-	local entry = { Day = day, Theme = THEMES[(day - 1) % #THEMES + 1], Item = item, Free = free }
+	local entry = {
+		Day = day,
+		Theme = THEMES[(day - 1) % #THEMES + 1],
+		Item = item,
+		Free = free,
+		Reward = ZooData.CalendarRewards[day] or ZooData.CalendarRewardBase,
+	}
 	if not free then
 		if deco.Robux then
 			entry.Robux = true

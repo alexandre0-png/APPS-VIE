@@ -43,11 +43,11 @@ Missions.applyEvent(s, { type = "n_importe_quoi", amount = 50 }, t0)
 Missions.applyEvent(s, { type = "distance", amount = -5 }, t0)
 Missions.applyEvent(s, { type = "distance", amount = 0 / 0 }, t0)
 Missions.applyEvent(s, "x", t0)
-check("hors mission ignore", s.progress.p_habitat == before and (s.progress.d_distance or 0) == 0)
+check("hors mission ignore", s.progress.p_habitat == before)
 
--- plafond par événement
+-- plafond par événement (aucun succes ne depend de la distance : rien ne bouge)
 Missions.applyEvent(s, { type = "distance", amount = 999999 }, t0)
-check("plafond par evenement", (s.progress.d_distance or 0) <= 1000)
+check("plafond par evenement", Missions.CONFIG.MaxAmountPerEvent.distance == 1000)
 
 -- réclamation
 local ok, reason = Missions.claim(s, "p_habitat", t0)
@@ -59,49 +59,27 @@ check("double claim refuse", not ok and reason == "deja_reclamee")
 ok = Missions.claim(s, "inexistante", t0)
 check("claim inconnue refusee", not ok)
 
--- reset au changement de jour UTC
-Missions.applyEvent(s, { type = "distance", amount = 500 }, t0)
-local rolled = Missions.rollover(s, t0 + 3600)
-check("meme jour : pas de reset", not rolled)
-local nextDay = DAY * 20001 + 5
-rolled = Missions.rollover(s, nextDay)
-check("jour suivant : reset", rolled and s.dayKey == 20001)
-check("progression quotidienne remise a zero", (s.progress.d_distance or 0) == 0)
-check("permanentes conservees", s.progress.p_rare == 1 and s.claimed.p_rare == true)
-check("claim permanente toujours refusee apres reset", not (Missions.claim(s, "p_rare", nextDay)))
-check("horloge en arriere ignoree", not Missions.rollover(s, t0) and s.dayKey == 20001)
-check("trois quotidiennes actives", #s.daily == 3)
-
--- reclamation quotidienne reset : re-réclamable le lendemain
-local s2 = Missions.newState(t0)
-local id = s2.daily[1]
-local target
-for _, v in Missions.view(s2, t0) do
-	if v.id == id then
-		target = v
+-- succes : jamais renouveles (ni au changement de jour, ni avec le temps) ; l'etat ne porte plus de quotidiennes
+check("etat sans champs quotidiens", s.dayKey == nil and s.daily == nil and Missions.rollover == nil)
+check("succes reclame : toujours refuse des jours plus tard", not (Missions.claim(s, "p_rare", t0 + 40 * DAY)))
+check("progression conservee", s.progress.p_rare == 1 and s.claimed.p_rare == true)
+check("aucune quotidienne dans les succes", (function()
+	for _, v in Missions.view(s, t0) do
+		if v.kind ~= "permanent" then
+			return false
+		end
 	end
-end
-local ev = ({
-	d_distance = "distance",
-	d_capture = "capture",
-	d_coins = "coins",
-	d_obstacles = "obstacle",
-	d_tiger_run = "finish_run",
-})[id]
-Missions.applyEvent(s2, { type = ev, amount = target.target, animal = "Tiger" }, t0)
-for _ = 1, target.target do
-	Missions.applyEvent(s2, { type = ev, animal = "Tiger" }, t0)
-end
-check("quotidienne reclamable", (Missions.claim(s2, id, t0)))
-check("quotidienne double refusee", not (Missions.claim(s2, id, t0)))
+	return #Missions.view(s, t0) == 4
+end)())
 
 -- fromSaved
 local loaded = Missions.fromSaved(
-	{ dayKey = 20000, progress = { p_rare = 1, faux = 9, d_coins = -4 }, claimed = { p_rare = true } },
+	{ dayKey = 20000, daily = { "d_x" }, progress = { p_rare = 1, faux = 9, d_coins = -4 }, claimed = { p_rare = true } },
 	t0
 )
 check("fromSaved filtre", loaded.progress.faux == nil and loaded.progress.d_coins == nil and loaded.claimed.p_rare)
 check("fromSaved nil ok", Missions.fromSaved(nil, t0).version == 1)
+check("fromSaved ignore les anciennes quotidiennes", loaded.daily == nil and loaded.dayKey == nil)
 
 print(string.format("missions : %d reussis, %d echecs", passed, failed))
 if failed > 0 then

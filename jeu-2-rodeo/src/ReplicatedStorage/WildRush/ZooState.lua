@@ -71,7 +71,7 @@ function ZooState.new(now)
 		lastTick = now or 0,
 		chest = 0, -- niveau du coffre du zoo (0..2) : plafond hors ligne 4 h -> 5 h -> 6 h, achete en pieces
 		stats = { days = {}, totals = { visitors = 0, revenue = 0, expenses = 0 } },
-		calendar = { start = now or 0, cycle = 1, claimed = {}, bought = {} },
+		calendar = { start = now or 0, cycle = 1, claimed = {}, bought = {}, rewarded = {} },
 		robuxGrants = {}, -- [idRecu] = cleProduit : achats Robux confirmes cote serveur (aucun identifiant Roblox ici)
 	}
 end

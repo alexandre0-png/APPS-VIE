@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local Economy = require(WildRush:WaitForChild("Economy"))
 local MissionBoard = require(WildRush:WaitForChild("MissionBoard"))
+local MissionCycle = require(WildRush:WaitForChild("MissionCycle"))
 local Purchases = require(WildRush:WaitForChild("Purchases"))
 local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 local Profile = require(WildRush:WaitForChild("Profile"))
@@ -39,10 +40,19 @@ local notify = function() end
 
 local REQUEST_INTERVAL = 0.25
 
+-- Rang (1 a 5) de l'ile courante du joueur : cibles et recompenses des quotidiennes / hebdomadaires (lot 7). Serveur seulement.
+local function rankOf(data)
+	return Islands.rank(Progress.activeIsland(data)) or 1
+end
+
 -- notify(player, action, payload) : envoi au client (injecte par le serveur).
 function Progress.init(sender)
 	notify = sender
 	DataService.setBeforeSave(Progress.sync)
+	ZooService.setRewardMult(function(player)
+		local data = DataService.data(player)
+		return data and MissionCycle.mult(rankOf(data)) or 1
+	end)
 end
 
 local function clock()
@@ -87,7 +97,7 @@ function Progress.attach(player)
 	end
 	states[player] = {
 		Zoo = zoo,
-		Board = MissionBoard.fromSaved(data.Missions, data.MissionsRefreshAt, data.Challenges, t),
+		Board = MissionBoard.fromSaved(data.Missions, t, rankOf(data)),
 		LastRequest = -math.huge,
 	}
 	DataService.markDirty(player)
@@ -106,7 +116,7 @@ function Progress.sync(player)
 		return
 	end
 	data.Zoo = Zoo.serialize(st.Zoo)
-	data.Missions, data.MissionsRefreshAt, data.Challenges = MissionBoard.toSaved(st.Board)
+	data.Missions = MissionBoard.toSaved(st.Board)
 end
 
 -- Vue complete pour l'interface.
@@ -145,7 +155,7 @@ function Progress.view(player)
 			}
 		end
 	end
-	local board = MissionBoard.view(st.Board, t, data.MuleUntil)
+	local board = MissionBoard.view(st.Board, t, data.MuleUntil, rankOf(data))
 	local owned, total = Variants.ownedCount(data.Variants, "Buffalo")
 	local nextBossId, nextBossStatus = Progress.nextBoss(data)
 	local upgrades = Hub.upgradeCount(zoo)
@@ -162,10 +172,11 @@ function Progress.view(player)
 		OwnedPasses = ownedPassesOf[player] or {},
 		Zoo = habitats,
 		Missions = board.Missions,
-		Challenges = board.Challenges,
+		Daily = board.Daily,
+		Weekly = board.Weekly,
+		Bonuses = board.Bonuses,
 		Board = {
-			RefreshIn = board.RefreshIn,
-			RefreshDelay = board.RefreshDelay,
+			WeekLeft = board.WeekLeft,
 			MuleActive = board.MuleActive,
 			MuleLeft = board.MuleLeft,
 			MuleForever = board.MuleForever,
@@ -223,10 +234,12 @@ function Progress.event(player, event)
 		return
 	end
 	local data = DataService.data(player)
-	local done, doneChallenges = MissionBoard.applyEvent(st.Board, event, clock(), data and data.MuleUntil or 0)
-	if #done > 0 or #doneChallenges > 0 then
+	if not data then
+		return
+	end
+	local done = MissionBoard.applyEvent(st.Board, event, clock(), rankOf(data))
+	if #done > 0 then
 		DataService.markDirty(player)
-		table.move(doneChallenges, 1, #doneChallenges, #done + 1, done)
 		notify(player, "MissionsDone", done)
 	end
 end
@@ -240,7 +253,13 @@ function Progress.onCapture(player, name, animal, variant, knownVariant)
 	Zoo.unlock(st.Zoo, name, clock())
 	ZooService.onCapture(player, name)
 	local rare = Variants.rarityIndex(variant.Rarity, GameConfig) >= 3
-	Progress.event(player, { type = "capture", animal = name, rarity = variant.Rarity, rare = rare })
+	Progress.event(player, {
+		type = "capture",
+		animal = name,
+		rarity = variant.Rarity,
+		rare = rare,
+		island = IslandProgress.islandOfSpecies(name),
+	})
 	if not knownVariant then
 		Progress.event(player, { type = "discover" })
 	end
@@ -394,7 +413,7 @@ function Progress.claim(player, id)
 	if not st or not data or throttled(st) then
 		return
 	end
-	local ok, result = MissionBoard.claim(st.Board, id, clock(), data.MuleUntil or 0)
+	local ok, result = MissionBoard.claim(st.Board, id, clock(), data.MuleUntil or 0, rankOf(data))
 	if ok then
 		local wallet = walletOf(data)
 		Economy.applyMissionReward(wallet, result)
@@ -404,7 +423,7 @@ function Progress.claim(player, id)
 		notify(
 			player,
 			"Message",
-			(MissionBoard.isChallenge(id) and "Défi réclamé : +" or "Mission réclamée : +")
+			(MissionBoard.isCycle(id) and "Récompense du jour : +" or "Succès réclamé : +")
 				.. (result.coins + Economy.gemsToCoins(result.gems)) -- anciennes gemmes converties en pieces (D5)
 				.. " pièces"
 				.. (result.mult > 1 and " (Mule x" .. result.mult .. ")" or "")

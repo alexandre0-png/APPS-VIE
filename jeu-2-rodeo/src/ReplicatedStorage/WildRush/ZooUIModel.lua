@@ -163,7 +163,12 @@ function Model.resultText(res)
 		elseif res.Action == "clean" then
 			return "Zoo nettoyé !"
 		elseif res.Action == "calendarClaim" then
+			if (res.Gained or 0) > 0 then
+				return string.format("Décoration du jour obtenue ! +%s pièces", Model.number(res.Gained))
+			end
 			return "Décoration du jour obtenue !"
+		elseif res.Action == "calendarReward" then
+			return string.format("Récompense du jour : +%s pièces", Model.number(res.Gained or 0))
 		elseif res.Action == "place" then
 			return "Objet posé"
 		elseif res.Action == "rename" then
@@ -608,6 +613,17 @@ function Model.calendar(view, coins)
 		else
 			row.Action, row.Button = "calendarBuy", Model.number(e.Price) .. " pièces"
 			row.Enabled = type(coins) == "number" and coins >= e.Price
+		end
+		-- Recompense gratuite en pieces : garantie chaque jour ouvert. Jour a decoration gratuite : elle part avec le bouton
+		-- principal ; sinon bouton separe (l'achat en pieces / Robux reste une offre facultative a cote, jamais a sa place).
+		row.RewardCoins = e.RewardCoins or e.Reward or 0
+		row.RewardDone = e.RewardDone == true
+		if e.Unlocked and not e.RewardDone and not (e.Free and not e.Done) then
+			row.RewardAction = "calendarReward"
+			row.RewardButton = "+" .. Model.number(row.RewardCoins) .. " pièces"
+		end
+		if e.Unlocked and e.Free and not e.Done and not e.RewardDone then
+			row.Button = "GRATUIT +" .. Model.number(row.RewardCoins)
 		end
 		table.insert(rows, row)
 	end
