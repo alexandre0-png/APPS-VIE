@@ -59,6 +59,22 @@ def mut_alien():
     ring("Aureole", "9CFF6A", (0, 0, .02), 1.0, .035)
     return fin("ui_mutation_alien", 3.0, SUB)
 
+def mut_celeste():
+    """Mutation Celeste : poussin bleu-blanc, ailes d'ange, halo or, etoiles (Lueur) et Aureole en neon."""
+    new(); plate(1.3); GOLD, WHITE, BLUE = "FFD770", "FFFFFF", "5AA8FF"
+    chick(1.5, body="BFDCFF", belly="FFFFFF", beak="FFCD46", k=None)
+    for sx in (-1, 1):
+        for j, (ang, L) in enumerate([(1.0, .62), (.65, .72), (.3, .62)]):
+            d = V(sx * math.cos(ang), 0, math.sin(ang)); cc = V(sx * .62, .3, .95) + d * (L / 2)
+            ell("Ala", WHITE if j != 1 else "E4F0FF", None, tuple(cc), (L / 2, .07, .14), rot=(0, -sx * ang, 0))
+    ring("Aureole", GOLD, (0, -.28, 2.15), .42, .045, rot=(.2, 0, 0))
+    cols = [GOLD, WHITE, BLUE]
+    for i, (x, z, s) in enumerate([(-1.0, 1.9, .24), (1.0, 2.1, .2), (.8, .5, .16), (-.75, .45, .14), (0, 2.75, .2), (-.3, 2.5, .1), (.45, 2.55, .1)]):
+        poly("Lueur", cols[i % 3], None, star_pts(4, s, s * .32), .05, (x, -.45, z), (1.5708, 0, 0), .008)
+    for c in cols: join_col("Lueur", c)
+    ring("Aureole", BLUE, (0, 0, .03), 1.15, .035)
+    return fin("ui_mutation_celeste", 3.0, SUB)
+
 # ----- statuts : pastille (piece de monnaie debout) + emblème
 def coin(c, rim="F5EBD7"):
     C("Pastilla", c, (0, 0, 0), 1.0, .3, None, v=28, rot=(1.5708, 0, 0)); ring("Borde", rim, (0, -.12, 0), .97, .09, rot=(1.5708, 0, 0))
@@ -115,5 +131,6 @@ if not ONLY or "tailles" in ONLY:
     for n, s in TAILLES: print(n, taille(n, s))
 if not ONLY or "mutations" in ONLY:
     for f in (mut_dore, mut_neon, mut_arc, mut_alien): print(f.__name__, f())
+if not ONLY or "mutations" in ONLY or "celeste" in ONLY: print("mut_celeste", mut_celeste())
 if not ONLY or "statuts" in ONLY:
     for n, c, f in STAT: print(n, stat(n, c, f))

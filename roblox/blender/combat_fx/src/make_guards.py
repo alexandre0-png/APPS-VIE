@@ -22,7 +22,7 @@ def dog():
     ell("Collier", "E0574F", None, (0, -1.05, 1.95), (.7, .5, .78)); ell("Placa", "FFCD46", "metal", (0, -1.5, 1.75), (.17, .06, .17))
     for i in range(3): ell("Queue", c if i < 2 else bl, k, (0, 1.95 + i * .2, 2.0 + i * .17), (.3, .34, .3), rot=(.6, 0, 0))
     join_all("Corps", "Queue", "Patte_AvG", "Patte_AvD", "Patte_ArG", "Patte_ArD")
-    return fin("guards_dog_gus", 3.0, "guards")
+    return fin("guards_dog_gus", 2.6, "guards")  # longueur <= 5
 
 def wolf():
     new(); c = "8C8C99"; bl = "D6D6DE"; k = "fourrure"; dk = "5E5E6C"
@@ -42,7 +42,7 @@ def wolf():
         t = i / 6 * 6.283; spike("Collier", "C8CCD6", "metal", (math.cos(t) * .74, -1.55 + math.sin(t) * .74 * .94, 2.95 + math.sin(t) * .26), (math.cos(t) * .98, -1.55 + math.sin(t) * .98 * .94, 2.95 + math.sin(t) * .35), .09, v=5)
     for i, (y, z, r) in enumerate([(2.7, 2.6, .5), (3.25, 2.35, .56), (3.85, 1.95, .5), (4.3, 1.5, .34)]): ell("Queue", c if i % 2 == 0 else bl, k, (0, y, z), (.6, .8, .6), rot=(.6, 0, 0))
     join_all("Corps", "Queue", "Collier", "Patte_AvG", "Patte_AvD", "Patte_ArG", "Patte_ArD")
-    return fin("guards_wolf_mara", 4.0, "guards")
+    return fin("guards_wolf_mara", 3.35, "guards")  # longueur <= 7
 
 def bear():
     new(); c = "5A3C28"; bl = "8A6A48"; ar = "6E7280"; k = "fourrure"; ar2 = "8E93A0"
@@ -67,7 +67,7 @@ def bear():
     ell("Armure", ar, "metal", (0, -.95, 3.8), (1.35, .55, 1.05)); ell("Armure", ar2, "metal", (0, -1.4, 3.8), (.6, .18, .6))
     ring("Armure", "3A3A42", (0, 0, 2.45), 1.6, .22)
     join("Armure")
-    return fin("guards_bear_zed", 6.0, "guards")
+    return fin("guards_bear_zed", 5.3, "guards")  # largeur <= 6
 
 def raven():
     new(); d = "1C1C24"; m = "2E2E3C"; bk = "3A3A44"; k = "fourrure"

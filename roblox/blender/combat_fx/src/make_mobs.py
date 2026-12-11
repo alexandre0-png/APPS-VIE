@@ -45,20 +45,22 @@ def lutin():
     return fin("mob_lutin_braises", .9, "mobs")
 
 def meduse():
+    # v2 : plus volumineuse (cloche large, tentacules epais, hauteur 1,35)
     new(); b = "8FB8E8"; l = "D8F0FF"; dp = "5A78C0"
-    ell("Cloche", b, None, (0, 0, .78), (.36, .36, .26)); ell("Cloche", l, None, (0, -.04, .84), (.26, .26, .17)); ell("Anneau", dp, None, (0, 0, .62), (.37, .37, .05))
-    ell("Lueur", "7FE0FF", None, (0, 0, .76), (.15, .15, .1))
-    for sx in (-1, 1): ell("Yeux", "B070FF", None, (sx * .12, -.345, .74), (.055, .03, .07)); ell("Ceja", dp, None, (sx * .12, -.335, .83), (.08, .02, .022), rot=(0, sx * -.5, 0))
+    ell("Cloche", b, None, (0, 0, .85), (.62, .62, .42)); ell("Cloche", l, None, (0, -.05, .93), (.46, .46, .29)); ell("Anneau", dp, None, (0, 0, .6), (.64, .64, .08))
+    ell("Lueur", "7FE0FF", None, (0, 0, .82), (.26, .26, .17))
+    for sx in (-1, 1): ell("Yeux", "B070FF", None, (sx * .2, -.585, .78), (.09, .05, .115)); ell("Ceja", dp, None, (sx * .2, -.57, .93), (.13, .03, .035), rot=(0, sx * -.5, 0))
     import random; rnd = random.Random(7)
     for i in range(8):
-        t = i / 8 * 6.283; x, y = math.cos(t) * .27, math.sin(t) * .27; L = .5
-        seg((x, y, .6), (x * 1.15, y * 1.15, .3), .07, .055, dp if i % 2 else b, None, "Tentacule")
-        seg((x * 1.15, y * 1.15, .3), (x * 1.25 + rnd.uniform(-.05, .05), y * 1.25, .04), .055, .03, dp if i % 2 else b, None, "Tentacule")
+        t = i / 8 * 6.283; x, y = math.cos(t) * .45, math.sin(t) * .45
+        seg((x, y, .6), (x * 1.15, y * 1.15, .3), .14, .11, dp if i % 2 else b, None, "Tentacule")
+        seg((x * 1.15, y * 1.15, .3), (x * 1.25 + rnd.uniform(-.05, .05), y * 1.25, .04), .11, .06, dp if i % 2 else b, None, "Tentacule")
     for i, sx in enumerate((-1, 0, 1)):
-        seg((sx * .1, -.08 + (i % 2) * .15, .62), (sx * .14, -.12, .35), .11, .08, l, None, "Brazo"); seg((sx * .14, -.12, .35), (sx * .12, -.18, .06), .08, .05, l, None, "Brazo")
-        ell("Lueur", "B070FF", None, (sx * .12, -.18, .04), (.04, .04, .04))
-    for i in range(3): ell("Niebla", "E8F2FF", None, ((i - 1) * .25, .1 * (i % 2) - .2, .06), (.15, .13, .06))
-    return fin("mob_meduse_brumeuse", 1.0, "mobs")
+        seg((sx * .17, -.12 + (i % 2) * .2, .6), (sx * .24, -.2, .33), .2, .15, l, None, "Brazo"); seg((sx * .24, -.2, .33), (sx * .2, -.3, .06), .15, .09, l, None, "Brazo")
+        ell("Lueur", "B070FF", None, (sx * .2, -.3, .05), (.07, .07, .07))
+    for i in range(3): ell("Niebla", "E8F2FF", None, ((i - 1) * .4, .15 * (i % 2) - .3, .07), (.25, .22, .08))
+    join_all("Tentacule", "Brazo")
+    return fin("mob_meduse_brumeuse", 1.35, "mobs")
 
 def chevalier():
     new(); w = "7A4E2C"; w2 = "96622C"; st = "8A8FA0"; vi = "3A2A5A"; gd = "E8B923"

@@ -46,68 +46,54 @@ def hub_dome():
     join(rib, "Nervures", "FFD678"); 
     S("Finial", "FFD678", (0, 0, H - 0.85), 0.55, (1, 1, 1.3))
     C("Lanterneau", "FFD678", (0, 0, H - 1.7), 0.55, 0.9, v=12)
+def _rotz(o, ang):
+    """tourne l'objet autour de l'origine monde (Z) : applique d'abord la position, puis la rotation."""
+    bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    o.rotation_euler = (0, 0, ang); bpy.ops.object.transform_apply(rotation=True); return o
+def _bool(o, cut, op="DIFFERENCE"):
+    m = o.modifiers.new("b", "BOOLEAN"); m.operation = op; m.object = cut; m.solver = "EXACT"; m.use_self = True
+    bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier="b")
 def colosseum():
-    N = 24; Ro = 34.9; T = 4.2; Ri = Ro - T; Hh = 20.1; da = 2 * math.pi / N
-    def arch(cz0, aw, ah, zt, cutlen):
-        """decoupe : boite + demi-cylindre (axe radial X), ouverture aw large de cz0 a cz0+ah"""
-        cb = B("cut", "FFFFFF", (Ro - T / 2, 0, cz0 + (ah - aw / 2) / 2), (cutlen, aw, ah - aw / 2)); 
-        cc = C("cut", "FFFFFF", (Ro - T / 2, 0, cz0 + ah - aw / 2), aw / 2, cutlen, v=16, rot=(0, math.pi / 2, 0))
-        return cb, cc
-    def bay(k, portal):
-        a0 = -da / 2 * 1.012; a1 = da / 2 * 1.012
-        pts = [(Ri * math.cos(a0), Ri * math.sin(a0)), (Ro * math.cos(a0), Ro * math.sin(a0)), (Ro * math.cos(a1), Ro * math.sin(a1)), (Ri * math.cos(a1), Ri * math.sin(a1))]
-        o = poly("Murs", "D2C1A0", "pierre", pts, 0, Hh)
-        cuts = []
-        cuts += arch(0.0, 7.4 if portal else 4.6, 9.6 if portal else 6.8, 0, T * 3)
-        cuts += arch(9.2, 4.2, 6.2, 0, T * 3)
-        for c in cuts:
-            m = o.modifiers.new("b", "BOOLEAN"); m.operation = "DIFFERENCE"; m.object = c; m.solver = "EXACT"
-            bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier="b")
-        for c in cuts: bpy.data.objects.remove(c, do_unlink=True)
-        # arc de pierre en relief (archivolt) autour de chaque ouverture haute et basse : tores partiels fins -> bandeau
-        o.rotation_euler = (0, 0, k * da); bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action="DESELECT"); o.select_set(True)
-        bpy.ops.object.transform_apply(rotation=True); return o
-    # entree : baie centree sur -Y (angle -90 deg) => k = -6 (N=24) ; ouverture sur -Y Blender = -Z Roblox
-    ent = -6
-    bays = [bay(k, k == ent) for k in range(N)]
-    # fusion par 6 secteurs (4 baies) pour limiter les pieces ; secteur de l'entree isole
-    groups = {}
-    for k, o in zip(range(N), bays):
-        g = 0 if k == ent else 1 + ((k - ent - 1) % N) // 6
-        groups.setdefault(g, []).append(o)
-    for g, lst in groups.items(): join(lst, "Murs", "D2C1A0", "pierre")
-    # corniches (anneaux) : entre etages, sous attique, couronnement
-    ring = lambda z, h, r0, r1, col, key, nm_: lathe(nm_, col, key, [(r0, z), (r1, z), (r1, z + h), (r0, z + h)], seg=96)
-    ring(8.2, 1.0, Ri + 0.2, Ro + 0.5, "B8A884", "pierre", "Arcs")
-    ring(15.4, 0.9, Ri + 0.2, Ro + 0.5, "B8A884", "pierre", "Arcs")
-    ring(Hh, 0.9, Ri - 0.2, Ro + 0.5, "B8A884", "pierre", "Arcs")
-    # piliers en demi-colonnes sur l'attique : creneaux decoratifs
+    """v2 : murs d'un seul tenant (anneau + decoupes d'arcades booleennes), corniches et arc d'entree SOUDES au mur (union),
+    aucune piece flottante ; pierre claire (texture pierre_clair, tint plus clair)."""
+    lib_tex2.TILE["pierre_clair"] = 6; PK = "pierre_clair"
+    N = 24; Ro = 34.9; T = 4.2; Ri = Ro - T; Hh = 20.1; da = 2 * math.pi / N; ent = -6
+    WALL, CORN, GRAD = "E6D8B8", "D2C29C", "F0E4C4"
+    # anneau de mur plein
+    wall = lathe("Murs", WALL, PK, [(Ri, 0), (Ro, 0), (Ro, Hh), (Ri, Hh)], seg=96)
+    def cutters(cz0, aw, ah, portal_only=None):
+        objs = []
+        for k in range(N):
+            w, h = (aw, ah)
+            if portal_only is not None: w, h = (portal_only if k == ent else (aw, ah))
+            cb = B("cut", "FFFFFF", (Ro - T / 2, 0, cz0 + (h - w / 2) / 2), (T * 3, w, h - w / 2)); cc = C("cut", "FFFFFF", (Ro - T / 2, 0, cz0 + h - w / 2), w / 2, T * 3, v=16, rot=(0, math.pi / 2, 0))
+            objs += [_rotz(cb, k * da), _rotz(cc, k * da)]
+        return objs
+    # arcades basses (portail d'entree sur -Y plus grand), puis fenetres hautes
+    low = join(cutters(0.0, 4.6, 6.8, portal_only=(7.4, 9.6)), "cutL", "FFFFFF"); _bool(wall, low); bpy.data.objects.remove(low, do_unlink=True)
+    up = join(cutters(9.2, 4.2, 6.2), "cutU", "FFFFFF"); _bool(wall, up); bpy.data.objects.remove(up, do_unlink=True)
+    # corniches, couronnement, arc d'entree : union avec le mur
+    parts = []
+    ring = lambda z, h, r0, r1, nm_: lathe(nm_, CORN, PK, [(r0, z), (r1, z), (r1, z + h), (r0, z + h)], seg=96)
+    parts += [ring(8.2, 1.0, Ri + 0.2, Ro + 0.5, "Arcs"), ring(15.4, 0.9, Ri + 0.2, Ro + 0.5, "Arcs"), ring(Hh - 0.2, 1.1, Ri - 0.2, Ro + 0.5, "Arcs")]
+    for sx in (-1, 1): parts.append(B("Arcs", CORN, (sx * 5.3, -(Ro - 0.1), 5.0), (1.6, 2.2, 10.4), PK))
+    parts.append(B("Arcs", CORN, (0, -(Ro - 0.1), 10.6), (12.2, 2.2, 1.4), PK))
+    for p in parts: _bool(wall, p, "UNION")
+    for p in parts: bpy.data.objects.remove(p, do_unlink=True)
+    wall.name = "Murs__%s__%s" % (WALL, PK); wall.data.name = wall.name
+    bpy.context.view_layer.objects.active = wall; bpy.ops.object.shade_smooth(); T_ = lib_tex2.T; T_(wall, PK)
     # gradins : escalier circulaire, coupure sur l'entree (+/- 7 deg autour de -90 deg)
     gap = math.radians(14); a0 = -math.pi / 2 + gap / 2; a1 = a0 + 2 * math.pi - gap
-    prof = [(17.5, 0)]
-    r = 17.5; z = 0.0
-    prof = [(16.5, 0.0), (Ri - 0.1, 0.0)]
-    steps = 9; rr = 16.5; sw = (Ri - 0.1 - 17.5) / steps
-    prof = [(Ri - 0.1, 0.0), (Ri - 0.1, 1.2 * steps + 1.0)]
-    for i in range(steps, 0, -1):
-        rr0 = 17.5 + sw * (i - 1)
-        prof += [(rr0 + sw, 1.2 * i + 1.0 - 0.0), (rr0, 1.2 * i + 1.0), (rr0, 1.2 * (i - 1) + 1.0)] if False else []
-    prof = [(Ri - 0.1, 0.0), (Ri - 0.1, 1.2 * steps + 0.8)]
-    for i in range(steps, 0, -1):
-        rout = 17.5 + sw * i; rin = 17.5 + sw * (i - 1); top = 0.8 + 1.2 * (i - 1) + 0.0
-        top = 1.2 * i - 0.4
-        prof += [(rin, top)] if False else []
-    # profil explicite (r, z) de l'exterieur vers l'interieur : chaque marche monte de 1,2
+    steps = 9; sw = (Ri - 0.1 - 17.5) / steps
     prof = [(Ri - 0.1, 0.0), (Ri - 0.1, 1.2 * steps)]
     for i in range(steps, 0, -1):
-        rin = 17.5 + sw * (i - 1)
-        prof.append((rin, 1.2 * i)); prof.append((rin, 1.2 * (i - 1)))
-    prof.append((17.5, 0.0))
-    lathe("Gradins", "E0D2B0", "pierre", prof[:-1] + [(17.5, 0.0)], seg=72, a0=a0, a1=a1)
-    # sable de l'arene
+        rin = 17.5 + sw * (i - 1); prof.append((rin, 1.2 * i)); prof.append((rin, 1.2 * (i - 1)))
+    lathe("Gradins", GRAD, PK, prof, seg=72, a0=a0, a1=a1)
     lathe("Sable", "E8D8A8", "terre", [(0, 0.0), (17.6, 0.0), (17.6, 0.15), (0, 0.15)], seg=48)
-    # arc triomphal en saillie sur l'entree (-Y) : deux pilastres + linteau
-    for sx in (-1, 1): B("Arcs", "B8A884", (sx * 5.3, -(Ro + 0.2), 5.0), (1.6, 1.4, 10.4), "pierre")
-    B("Arcs", "B8A884", (0, -(Ro + 0.2), 10.6), (12.2, 1.4, 1.4), "pierre")
+
+import os as _os
+_only = _os.environ.get("ONLY", "").split(",")
 for n, f in [("hub_dome", hub_dome), ("arena_colosseum", colosseum)]:
+    if _only != [""] and n not in _only: continue
     item(n, f)

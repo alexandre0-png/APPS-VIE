@@ -74,3 +74,15 @@ def poly(n, h, k, pts, th, loc=(0, 0, 0), rot=(0, 0, 0), bevel=.012):
     return T(o, k)
 def star_pts(n, R, r, rot=math.pi / 2):
     return [((R if i % 2 == 0 else r) * math.cos(rot + i * math.pi / n), (R if i % 2 == 0 else r) * math.sin(rot + i * math.pi / n)) for i in range(2 * n)]
+
+def join_col(base, hexc):
+    """Fusionne les pieces `base` de couleur `hexc` (la couleur est portee par le nom)."""
+    objs = [o for o in bpy.context.scene.objects if o.type == "MESH" and base_of(o) == base and o.name.split("__")[1].split(".")[0] == hexc]
+    if len(objs) < 2: return objs[0] if objs else None
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs: o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join()
+    return bpy.context.active_object
+def star_plate(n, h, c, R, r, rot_out, loc, th=.03, pts=4, bevel=.006):
+    """Etoile plate (pts branches) dont la face regarde vers l'exterieur (angle rot_out autour de Z)."""
+    return poly(n, h, None, star_pts(pts, R, r), th, loc, (1.5708, 0, rot_out + 1.5708), bevel)

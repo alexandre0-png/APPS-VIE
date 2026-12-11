@@ -45,7 +45,21 @@ def aura_doree():
     for i in range(10):
         t = i / 10 * 6.283 + .3; ell("Lueur", "FFCD46", None, (math.cos(t) * .7, math.sin(t) * .7, .15 + (i % 5) * .2), (.04, .04, .04), seg=8, rings=5)
     return fin("fx_aura_doree", 1.2, "fx")
+def aura_celeste():
+    """Mutation Celeste : bleu-blanc-or. Aureole (3 anneaux), Lueur (etoiles plates + points en spirale), tout fusionne par couleur."""
+    new(); GOLD, WHITE, BLUE = "FFD770", "FFFFFF", "5AA8FF"
+    ring("Aureole", GOLD, (0, 0, .08), 1.0, .06); ring("Aureole", WHITE, (0, 0, .62), .82, .045); ring("Aureole", BLUE, (0, 0, 1.0), .58, .04)
+    cols = [GOLD, WHITE, BLUE]
+    for i in range(9):
+        t = i / 9 * 6.283 + .2; z = .22 + (i * 5 % 9) * .1; R = .98 - z * .12; big = i % 3 == 0
+        star_plate("Lueur", cols[i % 3], None, .17 if big else .11, .05 if big else .033, t, (math.cos(t) * R, math.sin(t) * R, z))
+    for i in range(18):
+        t = i / 18 * 6.283 * 1.75; z = .12 + i / 18 * .95; R = .92 - i / 18 * .32
+        ell("Lueur", cols[(i + 1) % 3], None, (math.cos(t) * R, math.sin(t) * R, z), (.04, .04, .04), seg=8, rings=5)
+    for c in cols: join_col("Lueur", c)
+    return fin("fx_aura_celeste", 1.2, "fx")
 for i, (n, c, c2) in enumerate(SHARDS):
     if not ONLY or "eclats" in ONLY: print(n, eclats(i, n, c, c2))
 if not ONLY or "poussiere" in ONLY: print("dust", poussiere())
 if not ONLY or "aura" in ONLY: print("aura", aura_neon(), aura_doree())
+if not ONLY or "celeste" in ONLY: print("celeste", aura_celeste())

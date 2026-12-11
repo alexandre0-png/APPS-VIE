@@ -18,7 +18,7 @@ def shot(fbx, path, yaw, elev):
             mix.inputs[7].default_value = (r ** 2.2, g ** 2.2, b ** 2.2, 1)
             m.node_tree.links.new(im.outputs[0], mix.inputs[6]); m.node_tree.links.new(mix.outputs[2], bs.inputs["Base Color"])
         else: bs.inputs["Base Color"].default_value = (r ** 2.2, g ** 2.2, b ** 2.2, 1)
-        if parts[0].startswith(("Ecume", "Flamme")): bs.inputs["Emission Color"].default_value = (r, g, b, 1); bs.inputs["Emission Strength"].default_value = 0.6
+        if parts[0].startswith(("Ecume", "Flamme", "Runes", "Lueur", "Aureole", "Yeux")): bs.inputs["Emission Color"].default_value = (r, g, b, 1); bs.inputs["Emission Strength"].default_value = 0.6
         if parts[0] in ("Vitre",): bs.inputs["Roughness"].default_value = .2
         o.data.materials.clear(); o.data.materials.append(m)
     lo = Vector((1e9,) * 3); hi = Vector((-1e9,) * 3)
