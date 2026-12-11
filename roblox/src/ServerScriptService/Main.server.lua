@@ -2252,7 +2252,12 @@ local function guardsStep(dt)
 		end
 		-- le gardien reste dans le disque de SON territoire (Config.TERR), avec une courte laisse en poursuite ou en interception (Config.INTERCEPT.leash)
 		do
-			local nx, nz = Guard.clampToDisc(g.pos.X, g.pos.Z, g.tx, g.tz, AI.leashRadius(g.clampR, state, AI.pick(IC.leash, g.rival, 0)))
+			local leash = AI.pick(IC.leash, g.rival, 0)
+			local AWg = Lot7.alarmWin and Lot7.alarmWin[g.terr]
+			if (g.charge ~= nil or (AWg ~= nil and AWg.player == g.target and os.clock() < AWg.untilT)) and state == "chase" then
+				leash = math.max(leash, IC.chargeLeash or 16) -- alarme du nid : le gardien réveillé peut sortir de son disque pour rattraper le voleur qui reste au nid
+			end
+			local nx, nz = Guard.clampToDisc(g.pos.X, g.pos.Z, g.tx, g.tz, AI.leashRadius(g.clampR, state, leash))
 			g.pos = Vector3.new(nx, g.pos.Y, nz)
 		end
 		-- blocage : devrait bouger mais n'avance pas depuis plus de 4 s -> retour doux à son poste, état remis à zéro
