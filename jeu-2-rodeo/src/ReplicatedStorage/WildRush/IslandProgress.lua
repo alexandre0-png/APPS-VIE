@@ -9,12 +9,15 @@
 -- tutoriel, achats) mais ne servent plus aux objectifs.
 local Profile
 local Dex
+local Islands
 if script and script.Parent then
 	Profile = require(script.Parent:WaitForChild("Profile"))
 	Dex = require(script.Parent:WaitForChild("Dex"))
+	Islands = require(script.Parent:WaitForChild("Islands"))
 else
 	Profile = require("./Profile")
 	Dex = require("./Dex")
+	Islands = require("./Islands")
 end
 
 local IslandProgress = {}
@@ -22,10 +25,11 @@ local IslandProgress = {}
 -- Distance (studs = metres) en dessous de laquelle une espece apparue est « rencontree » (regle 3 du cahier : 40 m).
 IslandProgress.SEEN_RANGE = 40
 
--- Ile d'une espece (Dex), nil si inconnue.
+-- Ile de PROGRESSION d'une espece (region du Dex convertie par Islands.ofZone : Olympe et Grande Muraille -> Antique ;
+-- une region en sommeil ou future garde son id et ne compte pour aucune ile active), nil si inconnue.
 function IslandProgress.islandOfSpecies(name: string): string?
 	local sp = Dex.speciesById(name)
-	return sp and sp.Island or nil
+	return sp and Islands.ofZone(sp.Island) or nil
 end
 
 -- Entree d'une ile en LECTURE (valeurs a zero si l'ile n'a pas de compteurs) : ne cree rien.

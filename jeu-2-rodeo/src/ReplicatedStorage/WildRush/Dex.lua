@@ -5,21 +5,24 @@
 -- Regles : une espece = une ile ; une variante ne change jamais son espece ; une creature speciale n'est pas une espece.
 local Dex = {}
 
+-- Ordre des regions : d'abord les zones de course des 5 iles de progression (Islands.Order : Savane, Jungle, Montagnes
+-- glacees, Terrains polaires, Antique = Olympe + Grande Muraille), puis les regions EN SOMMEIL (Desert, Canyon violet,
+-- Montagnes enneigees : especes conservees, hors course), puis les iles futures (donnees seulement).
 Dex.IslandOrder = {
 	"Savanna",
 	"Jungle",
+	"Glacier",
+	"Polar",
+	"Olympus",
+	"GreatWall",
 	"Desert",
 	"PurpleCanyon",
 	"Snow",
-	"Glacier",
 	"Outback",
-	"Polar",
 	"Jurassic",
 	"Fantasy",
 	"Ocean",
-	"Olympus",
 	"Garden",
-	"GreatWall",
 }
 Dex.Islands = {
 	Savanna = { Name = "Savane africaine" },

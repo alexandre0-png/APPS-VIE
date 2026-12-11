@@ -1,5 +1,13 @@
 -- GameConfig : constantes de jeu WILD RUSH (aucun nombre magique ailleurs). Valeurs par espece : voir AnimalConfig.
 -- Module pur (nombres, chaines, tables) : utilisable par le serveur, le client et les tests Lune.
+-- La liste des iles de progression vient d'Islands (source unique) ; Zones en est deduite.
+local Islands
+if script and script.Parent then
+	Islands = require(script.Parent:WaitForChild("Islands"))
+else
+	Islands = require("./Islands")
+end
+
 local GameConfig = {
 	-- Terrain : 6 couloirs de 10 studs, joueur limite a +-FieldHalf.
 	LaneCount = 6,
@@ -59,16 +67,35 @@ local GameConfig = {
 	CoinEdgeMargin = 8,
 
 	-- Obstacles par zone : Mesh = forme provisoire ; Jumpable = franchissable par un saut ; Breakable = detruit par Breaks.
-	-- Ordre des iles de course : Savane, Jungle, Desert (canyon rouge), Canyon violet, Neige. Chaque ile apres la Savane
-	-- s'ouvre par la victoire sur le dernier boss de l'ile precedente (Access, LionBoss.applyVictory).
-	Zones = { "Savanna", "Jungle", "Desert", "PurpleCanyon", "Snow" },
+	-- Iles de progression (Islands.Order) : Savane, Jungle, Montagnes glacees (Glacier), Terrains polaires (Polar), Antique
+	-- (deux zones de piste : Olympus, GreatWall). Chaque ile apres la Savane s'ouvre par la victoire sur le boss final de l'ile
+	-- precedente (Access, LionBoss.applyVictory). Zones = zones de course actives (deduites d'Islands, dans l'ordre).
+	-- Desert, PurpleCanyon et Snow sont EN SOMMEIL : hors de Zones (plus de course), leurs reglages restent (decor, archives).
+	Islands = Islands.Order,
+	Zones = Islands.allZones(),
+	DormantZones = Islands.Dormant,
 	-- Reglages propres a une ile (espacement des rangees, blocages). Vide = valeurs de base. Un seul generateur.
-	IslandOverrides = { Savanna = {}, Jungle = {}, Desert = {}, PurpleCanyon = {}, Snow = {} },
-	-- Sol de chaque zone (palette de la direction artistique). Desert = ocre/brique ; Canyon violet = lavande/amethyste
-	-- (distinct de Theme.Palette.GuidePurple, reserve aux bulles du guide) ; Neige = blanc bleute.
+	IslandOverrides = {
+		Savanna = {},
+		Jungle = {},
+		Glacier = {},
+		Polar = {},
+		Olympus = {},
+		GreatWall = {},
+		Desert = {},
+		PurpleCanyon = {},
+		Snow = {},
+	},
+	-- Sol de chaque zone (palette de la direction artistique). Glacier = granit bleu-gris et glace ; Polar = blanc bleute
+	-- (reprend le biome Neige) ; Olympus = marbre creme ; GreatWall = pierre grise et herbe jade. Desert = ocre/brique ;
+	-- Canyon violet = lavande/amethyste (distinct de Theme.Palette.GuidePurple, reserve aux bulles du guide).
 	ZoneColors = {
 		Savanna = { 190, 160, 85 },
 		Jungle = { 55, 110, 55 },
+		Glacier = { 168, 188, 204 },
+		Polar = { 196, 220, 244 }, -- banquise bleutee, distincte du blanc de l'ancienne Neige
+		Olympus = { 222, 210, 178 },
+		GreatWall = { 150, 146, 128 },
 		Desert = { 196, 120, 70 },
 		PurpleCanyon = { 176, 150, 214 },
 		Snow = { 226, 236, 246 },
@@ -77,13 +104,23 @@ local GameConfig = {
 	ZoneMaterials = {
 		Savanna = "Ground",
 		Jungle = "LeafyGrass",
+		Glacier = "Glacier",
+		Polar = "Snow",
+		Olympus = "Limestone",
+		GreatWall = "Cobblestone",
 		Desert = "Sand",
 		PurpleCanyon = "Slate",
 		Snow = "Snow",
 	},
+	-- Noms affiches des zones de course ET des iles de progression (Antique = ile a deux zones).
 	ZoneNames = {
 		Savanna = "Savane",
 		Jungle = "Jungle",
+		Glacier = "Montagnes glacées",
+		Polar = "Terrains polaires",
+		Antique = "Antique",
+		Olympus = "Antique : Olympe",
+		GreatWall = "Antique : Grande Muraille",
 		Desert = "Canyon désertique",
 		PurpleCanyon = "Canyon violet",
 		Snow = "Montagnes enneigées",
@@ -129,7 +166,91 @@ local GameConfig = {
 				Color = { 40, 85, 40 },
 			},
 		},
-		-- Canyon rouge : bloc de roche bas (saute), mesa de brique (casse).
+		-- Montagnes glacees : eboulis bas (saute), seracs de glace (casse).
+		Glacier = {
+			Scree = {
+				W = 8,
+				D = 3,
+				H = 2.5,
+				Jumpable = true,
+				Breakable = false,
+				Mesh = "Brick",
+				Color = { 128, 138, 150 },
+			},
+			Serac = {
+				W = 7,
+				D = 5,
+				H = 12,
+				Jumpable = false,
+				Breakable = true,
+				Mesh = "Brick",
+				Color = { 150, 200, 232 },
+			},
+		},
+		-- Terrains polaires : banc de neige (saute), bloc de banquise (casse). Biome visuel de l'ancienne Neige.
+		Polar = {
+			SnowBank = {
+				W = 8,
+				D = 3,
+				H = 2.5,
+				Jumpable = true,
+				Breakable = false,
+				Mesh = "Sphere",
+				Color = { 245, 250, 255 },
+			},
+			IceFloe = {
+				W = 7,
+				D = 5,
+				H = 12,
+				Jumpable = false,
+				Breakable = true,
+				Mesh = "Brick",
+				Color = { 176, 214, 240 },
+			},
+		},
+		-- Olympe : colonne tombee (saute), statue de marbre (casse).
+		Olympus = {
+			FallenColumn = {
+				W = 8,
+				D = 3,
+				H = 2.5,
+				Jumpable = true,
+				Breakable = false,
+				Mesh = "CylinderX",
+				Color = { 236, 228, 210 },
+			},
+			Statue = {
+				W = 7,
+				D = 5,
+				H = 12,
+				Jumpable = false,
+				Breakable = true,
+				Mesh = "Brick",
+				Color = { 214, 200, 170 },
+			},
+		},
+		-- Grande Muraille : marche de pierre (saute), tour de garde laquee (casse).
+		GreatWall = {
+			StoneStep = {
+				W = 8,
+				D = 3,
+				H = 2.5,
+				Jumpable = true,
+				Breakable = false,
+				Mesh = "Brick",
+				Color = { 140, 136, 122 },
+			},
+			Watchtower = {
+				W = 7,
+				D = 5,
+				H = 12,
+				Jumpable = false,
+				Breakable = true,
+				Mesh = "Brick",
+				Color = { 178, 62, 48 },
+			},
+		},
+		-- EN SOMMEIL (plus en course, donnees conservees). Canyon rouge : bloc de roche bas (saute), mesa de brique (casse).
 		Desert = {
 			LowRock = {
 				W = 8,

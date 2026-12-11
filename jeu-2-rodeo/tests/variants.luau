@@ -22,6 +22,10 @@ for _, id in ipairs({
 	"Fennec", "Jackal", "Falcon", "Oryx",
 	"Puma", "Bat", "Monitor",
 	"SnowPanther", "Mouflon", "Marmot", "Ptarmigan",
+	-- lot 3 « iles » : les 31 especes originelles des iles 3 a 5 entrent avec leur seule entree de base
+	"Goat", "Llama", "Fox", "Wolf", "Yak", "Moose", "Bear", "Lynx", "Eagle",
+	"Seal", "ArcticFox", "Reindeer", "Hare", "KingPenguin", "Walrus", "MuskOx", "EmperorPenguin", "SnowOwl", "PolarBear",
+	"Deer", "Tortoise", "Minotaur", "Hydra", "Horse", "Monkey", "Rooster", "Crane", "Pangolin", "Panda", "Kirin", "ChineseDragon",
 }) do
 	BASE_ONLY[id] = true
 end
@@ -59,7 +63,7 @@ for species in pairs(AnimalConfig.Animals) do
 	end
 end
 check("9 especes x 9 variantes, noms et ids uniques, couleurs valides", ok)
-check("Variants.Species couvre AnimalConfig (31 especes)", #Variants.Species == 31)
+check("Variants.Species couvre AnimalConfig (62 especes : 31 + 31 des iles 3 a 5)", #Variants.Species == 62)
 check("get : id inconnu / non texte", Variants.get("Dragon_Base") == nil and Variants.get(42) == nil and Variants.get("Buffalo_Dore").Name == "Buffle Doré")
 
 -- poids : au depart les communes dominent ; la progression favorise les rares ; plafonnee

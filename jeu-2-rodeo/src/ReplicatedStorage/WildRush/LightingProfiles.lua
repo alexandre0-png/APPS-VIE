@@ -58,7 +58,75 @@ LightingProfiles.Zones = {
 		ColorCorrection = { Tint = { 225, 255, 225 }, Saturation = 0.22, Contrast = 0.05 },
 		Bloom = { Intensity = 0.25, Size = 20, Threshold = 1.2 },
 	}),
-	-- Canyon rouge (Desert) : plein soleil, poussiere chaude
+	-- Montagnes glacees : matin d'altitude, air froid et limpide, glace qui brille
+	Glacier = profile({
+		ClockTime = 9.0,
+		Brightness = 3.0,
+		Ambient = { 105, 120, 145 },
+		OutdoorAmbient = { 145, 160, 190 },
+		Atmosphere = {
+			Density = 0.32,
+			Offset = 0.15,
+			Color = { 205, 222, 240 },
+			Decay = { 150, 175, 215 },
+			Haze = 1.6,
+			Glare = 0.35,
+		},
+		ColorCorrection = { Tint = { 230, 240, 255 }, Saturation = 0.10, Contrast = 0.08 },
+		Bloom = { Intensity = 0.35, Size = 24, Threshold = 1.0 },
+	}),
+	-- Terrains polaires : soleil bas, lumiere rasante et blanche (biome Neige repris)
+	Polar = profile({
+		ClockTime = 8.0,
+		Brightness = 2.7,
+		Ambient = { 125, 140, 168 },
+		OutdoorAmbient = { 168, 182, 210 },
+		Atmosphere = {
+			Density = 0.48,
+			Offset = 0.0,
+			Color = { 240, 230, 250 }, -- aube polaire legerement rosee (distincte de la Neige)
+			Decay = { 190, 205, 240 },
+			Haze = 3.0,
+			Glare = 0.1,
+		},
+		ColorCorrection = { Tint = { 228, 240, 255 }, Saturation = 0.04, Contrast = 0.04 },
+		Bloom = { Intensity = 0.38, Size = 26, Threshold = 1.0 },
+	}),
+	-- Olympe : plein midi mediterraneen, marbre lumineux
+	Olympus = profile({
+		ClockTime = 13.0,
+		Brightness = 3.1,
+		Ambient = { 125, 115, 95 },
+		OutdoorAmbient = { 170, 160, 135 },
+		Atmosphere = {
+			Density = 0.24,
+			Offset = 0.25,
+			Color = { 235, 228, 215 },
+			Decay = { 200, 190, 160 },
+			Haze = 1.2,
+			Glare = 0.4,
+		},
+		ColorCorrection = { Tint = { 255, 248, 230 }, Saturation = 0.14, Contrast = 0.07 },
+		Bloom = { Intensity = 0.32, Size = 22, Threshold = 1.05 },
+	}),
+	-- Grande Muraille : fin d'apres-midi brumeuse, collines jade
+	GreatWall = profile({
+		ClockTime = 17.0,
+		Brightness = 2.4,
+		Ambient = { 100, 105, 90 },
+		OutdoorAmbient = { 140, 145, 125 },
+		Atmosphere = {
+			Density = 0.40,
+			Offset = 0.15,
+			Color = { 210, 215, 200 },
+			Decay = { 220, 160, 120 },
+			Haze = 2.4,
+			Glare = 0.15,
+		},
+		ColorCorrection = { Tint = { 250, 240, 225 }, Saturation = 0.16, Contrast = 0.06 },
+		Bloom = { Intensity = 0.30, Size = 24, Threshold = 1.1 },
+	}),
+	-- EN SOMMEIL (profils gardes). Canyon rouge (Desert) : plein soleil, poussiere chaude
 	Desert = profile({
 		ClockTime = 14.5,
 		Brightness = 3.0,

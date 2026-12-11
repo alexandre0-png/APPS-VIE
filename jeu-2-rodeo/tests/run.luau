@@ -28,13 +28,14 @@ for name, a in pairs(animals) do
 	check(name .. " champs numeriques", a.Speed > 0 and a.AngerTime > 0 and a.TameTime > 0 and a.Reward > 0)
 	check(
 		name .. " zone/rarete",
-		(a.Zone == "Savanna" or a.Zone == "Jungle" or a.Zone == "Desert" or a.Zone == "PurpleCanyon" or a.Zone == "Snow") and (a.Rarity == "Common" or a.Rarity == "Uncommon" or a.Rarity == "Rare" or a.Rarity == "Epic" or a.Rarity == "Legendary")
+		-- lot 3 : zones de course actives (Islands) ou regions en sommeil (especes conservees)
+		(table.find(cfg.Zones, a.Zone) ~= nil or table.find(cfg.DormantZones, a.Zone) ~= nil) and (a.Rarity == "Common" or a.Rarity == "Uncommon" or a.Rarity == "Rare" or a.Rarity == "Epic" or a.Rarity == "Legendary")
 	)
 	check(name .. " couleur RGB", type(a.Color) == "table" and #a.Color == 3)
 	check(name .. " pouvoir", type(a.Power) == "string" and #a.Power > 0)
 	check(name .. " vitesse <= MaxSpeed apres croissance", Rules.speed(a.Speed, 1e6, cfg) <= cfg.MaxSpeed)
 end
-check("31 especes (14 + 17 des iles de course)", count == 31)
+check("62 especes (31 + 31 originelles des iles 3 a 5)", count == 62)
 for name, a in pairs(animals) do
 	check(name .. " hauteur de selle", type(a.RideHeight) == "number" and a.RideHeight >= 2 and a.RideHeight < 12)
 end
@@ -263,7 +264,7 @@ local function build(seed: number, n: number)
 end
 
 do
-	local c1, c2 = build(42, 60), build(42, 60) -- 60 segments : couvre les 5 zones de course (ZoneSegments = 10)
+	local c1, c2 = build(42, 70), build(42, 70) -- 70 segments : couvre les 6 zones de course (ZoneSegments = 10)
 	local same = true
 	for i = 1, 30 do
 		if #c1[i].Obstacles ~= #c2[i].Obstacles or #c1[i].Coins ~= #c2[i].Coins or #c1[i].Animals ~= #c2[i].Animals then
@@ -276,13 +277,14 @@ do
 		c1[1].StartZ == 0 and c1[1].EndZ == -cfg.SegmentLength and c1[5].StartZ == -4 * cfg.SegmentLength
 	)
 	check(
-		"zones: savane, jungle, desert, canyon violet, neige puis retour a la savane",
+		"zones: savane, jungle, glacier, polaire, olympe, grande muraille puis retour a la savane",
 		c1[1].Zone == "Savanna"
 			and c1[cfg.ZoneSegments + 1].Zone == "Jungle"
-			and c1[2 * cfg.ZoneSegments + 1].Zone == "Desert"
-			and c1[3 * cfg.ZoneSegments + 1].Zone == "PurpleCanyon"
-			and c1[4 * cfg.ZoneSegments + 1].Zone == "Snow"
-			and c1[5 * cfg.ZoneSegments + 1].Zone == "Savanna"
+			and c1[2 * cfg.ZoneSegments + 1].Zone == "Glacier"
+			and c1[3 * cfg.ZoneSegments + 1].Zone == "Polar"
+			and c1[4 * cfg.ZoneSegments + 1].Zone == "Olympus"
+			and c1[5 * cfg.ZoneSegments + 1].Zone == "GreatWall"
+			and c1[6 * cfg.ZoneSegments + 1].Zone == "Savanna"
 	)
 	check(
 		"zoneAt coherent",

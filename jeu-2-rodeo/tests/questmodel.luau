@@ -41,17 +41,25 @@ check("titre : sans ile connue", Q.title({ Id = 1, Done = true }, GameConfig.Zon
 check("nom d'ile : Desert / repli Savane", Q.islandName("Desert", GameConfig.ZoneNames) == "CANYON DÉSERTIQUE" and Q.islandName(nil, GameConfig.ZoneNames) == "SAVANE")
 
 -- annonce d'ouverture
-check("Unlocks Jungle", Q.unlockText("Jungle", GameConfig.ZoneNames, GameConfig.Zones) == "JUNGLE DÉBLOQUÉE !")
-check("Unlocks Desert", Q.unlockText("Desert", GameConfig.ZoneNames, GameConfig.Zones) == "CANYON DÉSERTIQUE DÉBLOQUÉE !")
-check("Unlocks Canyon violet", Q.unlockText("PurpleCanyon", GameConfig.ZoneNames, GameConfig.Zones) == "CANYON VIOLET DÉBLOQUÉE !")
-check("Unlocks Neige", Q.unlockText("Snow", GameConfig.ZoneNames, GameConfig.Zones) == "MONTAGNES ENNEIGÉES DÉBLOQUÉE !")
-check("Unlocks Glacier : pas une ile de course", Q.unlockText("Glacier", GameConfig.ZoneNames, GameConfig.Zones) == nil)
-check("pas d'Unlocks : aucune annonce", Q.unlockText(nil, GameConfig.ZoneNames, GameConfig.Zones) == nil)
+-- lot 3 « iles » : le client passe la liste des iles de progression (GameConfig.Islands) ; les iles 3 a 5 sont Glacier,
+-- Polar et Antique ; une ile en sommeil (Desert...) n'est plus annoncee.
+local ISL = GameConfig.Islands
+check("Unlocks Jungle", Q.unlockText("Jungle", GameConfig.ZoneNames, ISL) == "JUNGLE DÉBLOQUÉE !")
+check("Unlocks Glacier", Q.unlockText("Glacier", GameConfig.ZoneNames, ISL) == "MONTAGNES GLACÉES DÉBLOQUÉE !")
+check("Unlocks Polar", Q.unlockText("Polar", GameConfig.ZoneNames, ISL) == "TERRAINS POLAIRES DÉBLOQUÉE !")
+check("Unlocks Antique", Q.unlockText("Antique", GameConfig.ZoneNames, ISL) == "ANTIQUE DÉBLOQUÉE !")
+check("Unlocks Desert : ile en sommeil, pas d'annonce", Q.unlockText("Desert", GameConfig.ZoneNames, ISL) == nil)
+check("pas d'Unlocks : aucune annonce", Q.unlockText(nil, GameConfig.ZoneNames, ISL) == nil)
 
--- selecteur de skins : chaque espece apparait dans exactement une ile de course
+-- selecteur de skins : chaque espece apparait dans exactement une zone (zones actives puis regions en sommeil, comme le
+-- client : les especes deja capturees des regions en sommeil restent equipables)
 local covered = {}
 local biggest = 0
-for _, island in ipairs(GameConfig.Zones) do
+local pickerZones = table.clone(GameConfig.Zones)
+for _, z in ipairs(GameConfig.DormantZones) do
+	table.insert(pickerZones, z)
+end
+for _, island in ipairs(pickerZones) do
 	local list = Q.speciesOfIsland(Variants.Species, AnimalConfig.Animals, island)
 	biggest = math.max(biggest, #list)
 	for _, s in ipairs(list) do

@@ -168,6 +168,102 @@ Scenery.Biomes = {
 		River = 0.5,
 		Assets = { RockBig = "rock_a", RockSmall = "rock_b" },
 	},
+	-- Montagnes glacees (ile 3) : granit bleu-gris, glace de glacier, epiceas sombres, falaises.
+	Glacier = {
+		Ground = ground("Glacier", { 132, 150, 166 }, { 214, 228, 238 }, { 150, 166, 178 }),
+		Palette = palette({
+			Leaf = { 48, 88, 74 }, -- epicea
+			Leaf2 = { 70, 112, 92 },
+			Trunk = { 86, 66, 52 },
+			Rock = { 118, 128, 142 }, -- granit
+			Rock2 = { 150, 160, 174 },
+			Crystal = { 150, 204, 236 }, -- glace de glacier
+			Crystal2 = { 196, 228, 248 },
+			Cap = { 240, 246, 252 },
+			Sand = { 206, 214, 222 },
+			Water = { 96, 160, 210 },
+			Hill = { 120, 134, 140 },
+			Far = { 108, 120, 140 },
+			Far2 = { 140, 152, 172 },
+		}),
+		Plane1 = { { "RockSmall", 4 }, { "PineSmall", 3 }, { "Snowdrift", 2 }, { "GrassTuft", 1 } },
+		Plane2 = { { "Pine", 4 }, { "RockBig", 3 }, { "IceSpike", 2 } },
+		Plane3 = { { "Mesa", 3 }, { "Hill", 2 }, { "TreeGroup", 1 } },
+		River = 0.08,
+		Assets = { RockBig = "rock_a", RockSmall = "rock_b" },
+	},
+	-- Terrains polaires (ile 4) : reprend le biome visuel Neige (blanc bleute), toundra plus ouverte et banquise.
+	Polar = {
+		Ground = ground("Polar", { 200, 218, 240 }, { 248, 252, 255 }, { 218, 232, 246 }),
+		Palette = palette({
+			Leaf = { 70, 110, 96 },
+			Leaf2 = { 96, 136, 118 },
+			Trunk = { 92, 70, 56 },
+			Rock = { 176, 190, 208 },
+			Rock2 = { 206, 220, 236 },
+			Crystal = { 170, 216, 244 },
+			Crystal2 = { 214, 238, 252 },
+			Cap = { 248, 251, 255 },
+			Sand = { 238, 244, 252 },
+			Water = { 120, 176, 220 },
+			Hill = { 230, 240, 250 },
+			Far = { 176, 196, 220 },
+			Far2 = { 206, 220, 238 },
+		}),
+		Plane1 = { { "Snowdrift", 4 }, { "RockSmall", 3 }, { "Crystal", 1 } },
+		Plane2 = { { "IceSpike", 4 }, { "RockBig", 2 }, { "Pine", 1 } },
+		Plane3 = { { "Hill", 3 }, { "Dune", 2 } },
+		River = 0,
+		Assets = {},
+	},
+	-- Antique, Olympe (ile 5) : marbre creme, colonnes, portiques, oliviers, collines seches.
+	Olympus = {
+		Ground = ground("Olympus", { 196, 176, 132 }, { 240, 232, 214 }, { 186, 170, 124 }),
+		Palette = palette({
+			Leaf = { 112, 132, 72 }, -- olivier
+			Leaf2 = { 140, 156, 92 },
+			Trunk = { 104, 86, 64 },
+			Rock = { 232, 226, 212 }, -- marbre
+			Rock2 = { 246, 242, 230 },
+			Crystal = { 222, 186, 92 }, -- chapiteaux dores
+			Crystal2 = { 240, 214, 130 },
+			Cap = { 196, 104, 70 }, -- terre cuite
+			Sand = { 226, 210, 170 },
+			Water = { 70, 150, 200 },
+			Hill = { 168, 160, 104 },
+			Far = { 150, 140, 120 },
+			Far2 = { 180, 170, 150 },
+		}),
+		Plane1 = { { "GrassTuft", 3 }, { "RockSmall", 3 }, { "DryBush", 2 } },
+		Plane2 = { { "Pillar", 4 }, { "AcaciaSmall", 3 }, { "Arch", 2 }, { "RockBig", 1 } },
+		Plane3 = { { "Hill", 3 }, { "Mesa", 1 }, { "TreeGroup", 1 } },
+		River = 0.05,
+		Assets = {},
+	},
+	-- Antique, Grande Muraille (ile 5) : collines jade, pierre grise de la muraille (mesas en gradins), portes laquees,
+	-- bambous (arbres hauts) et pins.
+	GreatWall = {
+		Ground = ground("GreatWall", { 110, 140, 96 }, { 196, 192, 176 }, { 104, 136, 88 }),
+		Palette = palette({
+			Leaf = { 70, 128, 82 }, -- jade
+			Leaf2 = { 104, 156, 96 },
+			Trunk = { 120, 140, 70 }, -- bambou
+			Rock = { 136, 132, 120 }, -- pierre de la muraille
+			Rock2 = { 164, 158, 144 },
+			Cap = { 172, 58, 44 }, -- laque rouge
+			Sand = { 190, 180, 150 },
+			Water = { 76, 148, 168 },
+			Hill = { 92, 136, 84 },
+			Far = { 96, 120, 108 },
+			Far2 = { 124, 148, 128 },
+		}),
+		Plane1 = { { "Bush", 3 }, { "GrassTuft", 3 }, { "RockSmall", 2 } },
+		Plane2 = { { "JungleTreeTall", 3 }, { "Pine", 3 }, { "Arch", 2 }, { "RockBig", 1 } },
+		Plane3 = { { "Mesa", 3 }, { "Hill", 3 } },
+		River = 0.1,
+		Assets = { RockBig = "rock_a", RockSmall = "rock_b" },
+	},
+	-- EN SOMMEIL (plus en course ; biomes gardes pour les archives et une eventuelle reprise).
 	Desert = {
 		Ground = ground("Desert", { 170, 98, 58 }, { 224, 160, 104 }, { 188, 108, 64 }),
 		Palette = palette({

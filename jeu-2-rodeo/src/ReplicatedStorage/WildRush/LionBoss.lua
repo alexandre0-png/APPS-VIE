@@ -180,7 +180,7 @@ LionBoss.BOSSES.ElephantAncestral = {
 	},
 }
 -- Boss des autres iles (BossDefs) : meme machine, donnees generees.
-for _, island in ipairs(BossDefs.IslandOrder) do
+for _, island in ipairs(BossDefs.AllIslands) do
 	for _, def in ipairs(BossDefs.Islands[island] or {}) do
 		LionBoss.BOSSES[def.Id] = BossDefs.build(island, def)
 	end

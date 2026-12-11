@@ -2319,7 +2319,7 @@ do
 	local size1 = envelope1 and envelope1.Size.X
 	-- zone sautee : refusee
 	local ZoneUnlockRemote, HubEnterRemote = Remotes.ZoneUnlock, Remotes.HubEnter
-	fire(ZoneUnlockRemote, hal2, "Desert")
+	fire(ZoneUnlockRemote, hal2, "Glacier") -- lot 3 : zone 3 du bateau (ancien Desert, renommee par rang)
 	advance(0.3)
 	check(
 		"zone : saut de zone refuse (message)",
@@ -3174,7 +3174,8 @@ do
 	advance(0.5)
 end
 
--- SCENARIO 9 : iles de course 2 a 5 (progression generalisee, zones Desert / Canyon violet / Neige, modeles de repli) --------
+-- SCENARIO 9 : iles 2 a 5 (lot 3 : Glacier, Polar, Antique = Olympe + Grande Muraille ; conversion par rang des anciennes
+-- sauvegardes Desert / Canyon violet / Neige, regions en sommeil ; modeles de repli) ----------------------------------------
 -- Place en dernier : il fait avancer le temps virtuel, ce qui change les graines des scenarios sensibles a l'horloge (canon).
 
 do
@@ -3202,8 +3203,18 @@ do
 		"Marmot",
 		"Ptarmigan",
 	}
+	-- lot 3 : les 31 especes originelles des iles 3 a 5, sans modele approuve (repli procedural)
+	local ORIGINALS = {
+		"Goat", "Llama", "Fox", "Wolf", "Yak", "Moose", "Bear", "Lynx", "Eagle",
+		"Seal", "ArcticFox", "Reindeer", "Hare", "KingPenguin", "Walrus", "MuskOx", "EmperorPenguin", "SnowOwl", "PolarBear",
+		"Deer", "Tortoise", "Minotaur", "Hydra", "Horse", "Monkey", "Rooster", "Crane", "Pangolin", "Panda", "Kirin", "ChineseDragon",
+	}
+	for _, id in ipairs(ORIGINALS) do
+		table.insert(NEW_SPECIES, id)
+	end
+	local DORMANT_SPECIES = { Fennec = true, Jackal = true, Falcon = true, Oryx = true, Puma = true, Bat = true, Monitor = true, SnowPanther = true, Mouflon = true, Marmot = true, Ptarmigan = true }
 
-	-- repli procedural (forme Tigre, aucun modele approuve) : les 17 especes se construisent sans erreur
+	-- repli procedural (forme Tigre, aucun modele approuve) : les 48 especes se construisent sans erreur
 	local fallbackOk = true
 	for _, id in ipairs(NEW_SPECIES) do
 		local okBuild, model = pcall(
@@ -3227,7 +3238,7 @@ do
 			fallbackOk = false -- aucune forme propre : repli Tigre
 		end
 	end
-	check("modeles de repli : 17 especes construites sans erreur (forme Tigre, nom conserve)", fallbackOk)
+	check("modeles de repli : 48 especes construites sans erreur (forme Tigre, nom conserve)", fallbackOk)
 
 	local function profileOf(extra)
 		local profile = {
@@ -3299,7 +3310,7 @@ do
 		profileOf({
 			Trophies = with(savannaDone, table.unpack(junglePath)),
 			JungleUnlocked = true,
-			UnlockedIslands = { "Jungle", "Desert" },
+			UnlockedIslands = { "Jungle", "Desert" }, -- ancienne sauvegarde : Desert = rang 3
 		})
 	)
 	local p3 = join(7103, "Ida")
@@ -3307,8 +3318,27 @@ do
 	fire(Remotes.ProgressRequest, p3)
 	local v3 = lastProgress(p3)
 	check(
-		"iles : Anaconda vaincu = Desert courant (4 especes, boss Oryx au niveau 5)",
-		v3 ~= nil and v3.Island == "Desert" and #v3.Map == 5
+		"iles : Anaconda vaincu (ancien Desert ouvert) = Montagnes glacees courantes, niveau 1 « Contreforts »",
+		v3 ~= nil and v3.Island == "Glacier" and #v3.Map == 5 and v3.Map[1].Name == "Contreforts" and v3.Map[1].State == "current"
+	)
+	check("iles : conversion par rang enregistree (Glacier ajoute, Desert garde)", v3 ~= nil and table.find(v3.UnlockedIslands, "Glacier") ~= nil and table.find(v3.UnlockedIslands, "Desert") ~= nil and table.find(v3.UnlockedIslands, "Polar") == nil)
+
+	-- ancien joueur : Oryx vaincu (ile 3 terminee sous l'ancien nom) => l'ile 4 (Polar) est courante, sans recompense donnee
+	store(
+		7107,
+		profileOf({
+			Trophies = with(savannaDone, "AnacondaAncestral", "OryxAncestral"),
+			JungleUnlocked = true,
+			UnlockedIslands = { "Jungle", "Desert", "PurpleCanyon" },
+		})
+	)
+	local p7 = join(7107, "Ina")
+	advance(1.5)
+	fire(Remotes.ProgressRequest, p7)
+	local v7 = lastProgress(p7)
+	check(
+		"iles : Oryx vaincu (ancienne ile 3) = Terrains polaires courants, aucun trophee de la Montagne donne",
+		v7 ~= nil and v7.Island == "Polar" and v7.Map[1].State == "current" and table.find(v7.Trophies, "EagleAncestral") == nil
 	)
 
 	store(
@@ -3348,8 +3378,12 @@ do
 	fire(Remotes.ProgressRequest, p4)
 	local v4 = lastProgress(p4)
 	check(
-		"iles : tout vaincu = derniere ile (Neige), niveaux termines affiches",
-		v4 ~= nil and v4.Island == "Snow" and v4.Level.Done == true
+		"iles : anciennes iles toutes terminees = derniere ile (Antique), niveaux termines affiches",
+		v4 ~= nil and v4.Island == "Antique" and v4.Level.Done == true
+	)
+	check(
+		"iles : les boss de l'Antique restent a gagner (Minotaure alpha propose en premiere victoire)",
+		v4 ~= nil and v4.BossId == "MinotaurAlpha" and v4.BossStatus == "new"
 	)
 
 	-- boss de la Jungle : propose quand les objectifs du niveau 5 (hors boss) sont remplis, apres les deux premiers boss
@@ -3436,13 +3470,18 @@ do
 		zoneNames[tostring(e[3])] = true
 	end
 	check(
-		"iles : les zones Jungle, Canyon desertique, Canyon violet et Montagnes enneigees sont annoncees",
+		"iles : ancienne sauvegarde (3 anciennes iles) = Jungle, Montagnes glacees, Terrains polaires, Olympe, Grande Muraille annoncees",
 		zoneNames["Jungle"]
-			and zoneNames["Canyon désertique"]
-			and zoneNames["Canyon violet"]
-			and zoneNames["Montagnes enneigées"]
+			and zoneNames["Montagnes glacées"]
+			and zoneNames["Terrains polaires"]
+			and zoneNames["Antique : Olympe"]
+			and zoneNames["Antique : Grande Muraille"]
 	)
-	local seenNew, seenAny = {}, 0
+	check(
+		"iles : aucune zone en sommeil annoncee",
+		not zoneNames["Canyon désertique"] and not zoneNames["Canyon violet"] and not zoneNames["Montagnes enneigées"]
+	)
+	local seenNew, seenAny, seenDormant = {}, 0, false
 	local isNew = {}
 	for _, id in ipairs(NEW_SPECIES) do
 		isNew[id] = true
@@ -3454,12 +3493,16 @@ do
 			if isNew[rawget(m, "_attrs").AnimalName] then
 				seenNew[rawget(m, "_attrs").AnimalName] = true
 			end
+			if DORMANT_SPECIES[rawget(m, "_attrs").AnimalName] then
+				seenDormant = true
+			end
 		end
 	end
 	check(
 		"iles : des animaux des nouvelles iles apparaissent sur la piste (modele de repli, variante de base)",
 		seenAny > 0 and next(seenNew) ~= nil
 	)
+	check("iles : aucune espece des regions en sommeil sur la piste", not seenDormant)
 	GameConfigModule.ZoneSegments, SpawnerModule.CONFIG.DensityStart = savedZoneSegments, savedDensity
 	GameConfigModule.BlockChanceEasy, GameConfigModule.BlockChanceHard = savedEasy, savedHard
 	check("iles : aucune erreur serveur pendant la course multi-zones", #warnings == warningsBefore)

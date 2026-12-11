@@ -53,12 +53,16 @@ for i, id in ipairs(Dex.IslandOrder) do
 end
 check("iles ZooData = Dex.IslandOrder (meme ordre)", islandsOk)
 local bossOk = true
-for _, id in ipairs(BossDefs.IslandOrder) do
-	if ZooData.islandIndex(id) == nil then
-		bossOk = false
+-- lot 3 : une ile de progression peut avoir plusieurs regions (Antique = Olympus + GreatWall) : ses regions sont dans ZooData
+local Islands = require("../src/ReplicatedStorage/WildRush/Islands")
+for _, id in ipairs(BossDefs.AllIslands) do
+	for _, region in ipairs(Islands.isActive(id) and Islands.zonesOf(id) or { id }) do
+		if ZooData.islandIndex(region) == nil then
+			bossOk = false
+		end
 	end
 end
-check("iles de BossDefs presentes dans ZooData", bossOk)
+check("iles de BossDefs presentes dans ZooData (par region)", bossOk)
 for _, old in ipairs({ "SnowyOwl", "SkyWolf", "GreatWhite" }) do
 	check("ancien id absent : " .. old, ZooData.SpeciesById[old] == nil)
 end

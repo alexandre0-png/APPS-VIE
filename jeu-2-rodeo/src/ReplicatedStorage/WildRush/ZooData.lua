@@ -25,24 +25,26 @@ ZooData.Groups = {
 }
 
 -- Iles dans l'ordre de progression. Mult : multiplicateur de revenu et de cout (donnees de conception).
+-- Ordre = Dex.IslandOrder (zones des 5 iles de progression, puis regions en sommeil, puis iles futures). Les
+-- multiplicateurs ne changent pas avec l'ordre (aucun effet sur l'economie du zoo) ; ils croissent le long des iles actives.
 ZooData.Islands = {
 	{ Id = "Savanna", Name = "Savane africaine", Income = 1.0, Cost = 1.0 },
 	{ Id = "Jungle", Name = "Jungle tropicale", Income = 1.4, Cost = 1.5 },
-	-- Iles de course ajoutees entre la Jungle et les Montagnes glacees (ordre de course : Savane, Jungle, Desert, Canyon violet, Neige).
+	{ Id = "Glacier", Name = "Montagnes glacées", Income = 1.9, Cost = 2.2 },
+	{ Id = "Polar", Name = "Terrains polaires", Income = 3.2, Cost = 4.6 },
+	-- Revenu max (Legendaire, niveau 5) : 45 x 9 x Income, doit rester sous Habitats.MAX_INCOME (3000) donc Income <= 7.4.
+	{ Id = "Olympus", Name = "Olympe", Income = 6.4, Cost = 14.0 },
+	{ Id = "GreatWall", Name = "Grande Muraille", Income = 7.2, Cost = 18.0 },
+	-- Regions en sommeil (anciennes iles de course 3 a 5) : habitats et revenus conserves.
 	{ Id = "Desert", Name = "Canyon désertique", Income = 1.55, Cost = 1.7 },
 	{ Id = "PurpleCanyon", Name = "Canyon violet", Income = 1.65, Cost = 1.85 },
 	{ Id = "Snow", Name = "Montagnes enneigées", Income = 1.75, Cost = 2.0 },
-	{ Id = "Glacier", Name = "Montagnes glacées", Income = 1.9, Cost = 2.2 },
+	-- Iles futures
 	{ Id = "Outback", Name = "Outback australien", Income = 2.5, Cost = 3.2 },
-	{ Id = "Polar", Name = "Terrains polaires", Income = 3.2, Cost = 4.6 },
 	{ Id = "Jurassic", Name = "Monde jurassique", Income = 4.0, Cost = 6.5 },
 	{ Id = "Fantasy", Name = "Royaume fantastique", Income = 5.0, Cost = 9.0 },
 	{ Id = "Ocean", Name = "Océan mystérieux", Income = 6.0, Cost = 12.0 },
-	-- Iles ajoutees pour l'alignement sur le Dex. Revenu max (Legendaire, niveau 5) : 45 x 9 x Income, doit rester
-	-- sous Habitats.MAX_INCOME (3000) donc Income <= 7.4 ; progression douce apres l'Ocean, jamais au-dela.
-	{ Id = "Olympus", Name = "Olympe", Income = 6.4, Cost = 14.0 },
 	{ Id = "Garden", Name = "Jardin", Income = 6.8, Cost = 16.0 },
-	{ Id = "GreatWall", Name = "Grande Muraille", Income = 7.2, Cost = 18.0 },
 }
 
 -- { Id, Nom, Ile, Classe, Groupe }
@@ -87,7 +89,7 @@ local S = {
 	{ "Bear", "Ours", "Glacier", "Rare", "Predator" },
 	{ "Wolf", "Loup", "Glacier", "Uncommon", "Predator" },
 	{ "Yak", "Yak", "Glacier", "Uncommon", "Herbivore" },
-	{ "Eagle", "Aigle", "Glacier", "Rare", "Flying" },
+	{ "Eagle", "Aigle", "Glacier", "Epic", "Flying" }, -- Epique (boss final de l'ile, economie V2 section 10.2)
 	{ "Moose", "Élan", "Glacier", "Uncommon", "Herbivore" },
 	{ "Fox", "Renard", "Glacier", "Common", "Predator" },
 	{ "Lynx", "Lynx", "Glacier", "Rare", "BigCat" },

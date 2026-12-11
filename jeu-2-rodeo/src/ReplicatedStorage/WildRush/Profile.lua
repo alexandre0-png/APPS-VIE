@@ -1,6 +1,15 @@
 -- Profile : schéma versionné des données joueur WILD RUSH (logique pure, sans Roblox).
 -- Version 2 = schéma actuel. Version 1 = prototype (Coins, Discovered, BestDistance, ZoneUnlocked, sans champ Version).
 -- Toutes les valeurs sont décidées par le serveur : aucun champ n'est modifiable par le client.
+-- Iles (lot 3) : UnlockedIslands, HubZones et les cles d'IslandStats sont convertis PAR RANG vers le nouvel ordre
+-- (Desert -> Glacier, PurpleCanyon -> Polar, Snow -> Antique ; voir Islands). Les anciens identifiants restent (archives,
+-- les listes ne retrecissent jamais) ; la conversion est idempotente.
+local Islands
+if script and script.Parent then
+	Islands = require(script.Parent:WaitForChild("Islands"))
+else
+	Islands = require("./Islands")
+end
 
 local Profile = {}
 
@@ -12,7 +21,7 @@ Profile.MAX_VARIANTS = 128
 Profile.MAX_NAME_LENGTH = 32
 Profile.MAX_GEMS = 1e5
 Profile.MAX_WRITE_ID = 64
-Profile.MAX_ISLANDS = 16 -- iles suivies dans IslandStats (identifiants de Dex.IslandOrder)
+Profile.MAX_ISLANDS = 16 -- iles suivies dans IslandStats (iles de progression d'Islands, anciennes iles en archives)
 Profile.LEGACY_ISLANDS = { "Savanna", "Jungle" } -- iles dont la progression globale ancienne est conservee a la migration
 Profile.BLOB_MAX_DEPTH = 4
 Profile.BLOB_MAX_KEYS = 64
@@ -498,13 +507,13 @@ function Profile.sanitize(data)
 		ZoneUnlocked = cleanNames(src.ZoneUnlocked, Profile.STARTER_ZONE),
 		Gems = boundedInt(src.Gems, Profile.MAX_GEMS, 0),
 		Variants = variants,
-		HubZones = cleanNames(src.HubZones, Profile.STARTER_ZONE, 16),
+		HubZones = Islands.convertList(cleanNames(src.HubZones, Profile.STARTER_ZONE, 16), 16),
 		Visits = boundedInt(src.Visits, 1000000, 0),
 		Bosses = boundedInt(src.Bosses, 1000000, 0),
 		JungleUnlocked = src.JungleUnlocked == true,
 		Trophies = cleanNames(src.Trophies, nil, 32),
 		ExclusiveAnimals = cleanNames(src.ExclusiveAnimals, nil, 32),
-		UnlockedIslands = cleanNames(src.UnlockedIslands, nil, 16),
+		UnlockedIslands = Islands.convertList(cleanNames(src.UnlockedIslands, nil, 16), 16),
 		GuideDone = cleanNames(src.GuideDone, nil, 8),
 		Tutorial = Profile.cleanTutorial(src.Tutorial, src),
 		BossReplay = cleanReplay(src.BossReplay),
@@ -520,7 +529,7 @@ function Profile.sanitize(data)
 		CoinsEarned = boundedInt(src.CoinsEarned, Profile.MAX_COINS, 0),
 		CapturedSpecies = cleanNames(src.CapturedSpecies, nil, Profile.MAX_LIST),
 		Seen = Profile.cleanSeen(src.Seen, src),
-		IslandStats = Profile.cleanIslandStats(src.IslandStats, src),
+		IslandStats = Profile.cleanIslandStats(Islands.convertStats(src.IslandStats), src),
 		XP = boundedInt(src.XP, 1e12, 0),
 		RunMissions = cleanCounts(src.RunMissions),
 		ZonesReached = cleanNames(src.ZonesReached, nil, 64),

@@ -126,12 +126,31 @@ do
 end
 check("Spawner reel (Savane) : communs ~ 60 % (+-8 pts)", totalSeen > 1000 and math.abs(counts.Common / totalSeen - 0.60) < 0.08)
 check("Spawner reel (Savane) : epiques rares (< 8 %)", counts.Epic / math.max(1, totalSeen) < 0.08 and counts.Legendary == 0)
--- aucune espece ajoutee : le catalogue reste a 31 especes de course
+-- lot 3 « iles » : les 31 especes ORIGINELLES des iles 3 a 5 (Glacier 9, Polar 10, Antique 12, section 10.2) entrent au
+-- catalogue (31 -> 62) ; aucune espece hors du Dex n'est creee. Raretes reelles = tableau 10.2 (verifie ci-dessous).
 local nCatalog = 0
 for _ in pairs(AnimalConfig.Animals) do
 	nCatalog += 1
 end
-check("aucune espece ajoutee (AnimalConfig = 31)", nCatalog == 31 and #Variants.Species == 31)
+check("especes de course : 31 + 31 originelles des iles 3 a 5 (AnimalConfig = 62)", nCatalog == 62 and #Variants.Species == 62)
+do
+	local code = { Common = "C", Uncommon = "U", Rare = "R", Epic = "E", Legendary = "L" }
+	local function raritiesOf(zones: { string }): string
+		local out = {}
+		for _, z in ipairs(zones) do
+			for _, s in ipairs(Catalog.byIsland(z)) do
+				table.insert(out, code[s.Rarity])
+			end
+		end
+		table.sort(out, function(x, y)
+			return string.find("CURELX", x, 1, true) < string.find("CURELX", y, 1, true)
+		end)
+		return table.concat(out, "")
+	end
+	check("raretes reelles Montagne (Glacier) = tableau 10.2", raritiesOf({ "Glacier" }) == table.concat(DOC_SPECIES.Desert, ""))
+	check("raretes reelles Neige (Polar) = tableau 10.2", raritiesOf({ "Polar" }) == table.concat(DOC_SPECIES.PurpleCanyon, ""))
+	check("raretes reelles Antique (Olympe + Grande Muraille) = tableau 10.2", raritiesOf({ "Olympus", "GreatWall" }) == table.concat(DOC_SPECIES.Snow, ""))
+end
 check("Catalog : libelle « Peu commun »", Catalog.Rarities.Uncommon.DisplayName == "Peu commun")
 
 -- Variantes : 9 par espece, 5 paliers 1 / 2 / 3 / 2 / 1, probabilites et recompenses (section 11)

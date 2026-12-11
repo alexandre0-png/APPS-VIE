@@ -2,6 +2,16 @@
 -- l'ile precedente n'a pas ete vaincu (Lion ancestral pour la Jungle, puis boss ancestral de chaque ile) : la victoire
 -- l'ajoute a data.UnlockedIslands (LionBoss.applyVictory), jamais retire (la sauvegarde fusionne la liste par union).
 -- La Jungle garde en plus le drapeau historique JungleUnlocked (sauvegardes existantes).
+-- Iles de progression (Islands) et zones de course : l'Antique ouvre ses deux zones (Olympus, GreatWall). Une ile EN SOMMEIL
+-- (Desert, PurpleCanyon, Snow) n'est jamais ouverte en course ; un ancien deblocage vaut l'ile de meme rang (conversion par
+-- rang, faite aussi a l'assainissement du profil : Islands.convertList).
+local Islands
+if script and script.Parent then
+	Islands = require(script.Parent:WaitForChild("Islands"))
+else
+	Islands = require("./Islands")
+end
+
 local Access = {}
 
 Access.FIRST = "Savanna" -- toujours ouverte
@@ -11,17 +21,22 @@ function Access.jungleUnlocked(data: any): boolean
 	return type(data) == "table" and data.JungleUnlocked == true
 end
 
--- Une zone de course est-elle ouverte pour ce joueur ?
+-- Une ile de progression (ou une de ses zones de course) est-elle ouverte pour ce joueur ?
 function Access.isOpen(zone: string, data: any): boolean
-	if zone == Access.FIRST then
+	local island = Islands.ofZone(zone)
+	if not Islands.isActive(island) then
+		return false -- sommeil ou ile future : jamais en course
+	end
+	if island == Access.FIRST then
 		return true
 	end
-	if zone == Access.JUNGLE and Access.jungleUnlocked(data) then
+	if island == Access.JUNGLE and Access.jungleUnlocked(data) then
 		return true
 	end
-	return type(data) == "table"
-		and type(data.UnlockedIslands) == "table"
-		and table.find(data.UnlockedIslands, zone) ~= nil
+	if type(data) ~= "table" or type(data.UnlockedIslands) ~= "table" then
+		return false
+	end
+	return table.find(Islands.convertList(data.UnlockedIslands), island) ~= nil
 end
 
 -- Zones de course ouvertes pour ce joueur, dans l'ordre de GameConfig.Zones ; la premiere zone reste toujours ouverte.

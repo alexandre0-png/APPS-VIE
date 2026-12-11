@@ -163,11 +163,14 @@ check(
 		and eff("Kangaroo", 3).CrateMult == 2
 		and eff("Kangaroo", 5).CrateMult == 3
 )
+-- lot 3 « iles » : l'Aigle est entre au catalogue de course (capacite HighJump) : son action suit sa capacite (Jump) ;
+-- le repli par groupe (Flying -> Dive) est verifie sur une espece volante encore hors catalogue (Pteranodon).
 check(
 	"Lv7 action par capacite / groupe",
 	eff("Giraffe", 7).CoinBonusAction == "Jump"
 		and eff("Kangaroo", 7).CoinBonusAction == "Hop"
-		and eff("Eagle", 7).CoinBonusAction == "Dive"
+		and eff("Eagle", 7).CoinBonusAction == "Jump"
+		and eff("Pteranodon", 7).CoinBonusAction == "Dive"
 )
 check(
 	"Lv9 espece a variante unique : pieces a la place",

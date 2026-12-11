@@ -31,37 +31,38 @@ Levels.Islands = {
 			{ Id = 5, Name = "L'anaconda ancestral", Objectives = { { Kind = "IslandSpecies" } } },
 		},
 	},
+	-- Iles 3 a 5 (lot 3) : Montagnes glacees, Terrains polaires, Antique (noms de niveau : ProgressionTables.LevelNames).
 	{
-		Id = "Desert",
-		Name = "Canyon désertique",
+		Id = "Glacier",
+		Name = "Montagnes glacées",
 		Levels = {
-			{ Id = 1, Name = "Aux portes du canyon", Objectives = { { Kind = "IslandSpecies" } } },
-			{ Id = 2, Name = "Pistes rouges", Objectives = { { Kind = "IslandSpecies" } } },
-			{ Id = 3, Name = "Arches de grès", Objectives = { { Kind = "IslandSpecies" } } },
-			{ Id = 4, Name = "Vent de sable", Objectives = { { Kind = "IslandSpecies" } } },
-			{ Id = 5, Name = "L'oryx ancestral", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 1, Name = "Contreforts", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 2, Name = "Cols venteux", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 3, Name = "Glaciers suspendus", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 4, Name = "Crête des aigles", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 5, Name = "L'aigle ancestral", Objectives = { { Kind = "IslandSpecies" } } },
 		},
 	},
 	{
-		Id = "PurpleCanyon",
-		Name = "Canyon violet",
-		Levels = {
-			{ Id = 1, Name = "Lueur d'améthyste", Objectives = { { Kind = "IslandSpecies" } } },
-			{ Id = 2, Name = "Parois fissurées", Objectives = { { Kind = "IslandSpecies" } } },
-			{ Id = 3, Name = "Cristaux chantants", Objectives = { { Kind = "IslandSpecies" } } },
-			{ Id = 4, Name = "Gouffre lavande", Objectives = { { Kind = "IslandSpecies" } } },
-			{ Id = 5, Name = "Le puma ancestral", Objectives = { { Kind = "IslandSpecies" } } },
-		},
-	},
-	{
-		Id = "Snow",
-		Name = "Montagnes enneigées",
+		Id = "Polar",
+		Name = "Terrains polaires",
 		Levels = {
 			{ Id = 1, Name = "Premières neiges", Objectives = { { Kind = "IslandSpecies" } } },
-			{ Id = 2, Name = "La toundra", Objectives = { { Kind = "IslandSpecies" } } },
-			{ Id = 3, Name = "Congères", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 2, Name = "La banquise", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 3, Name = "Aurores", Objectives = { { Kind = "IslandSpecies" } } },
 			{ Id = 4, Name = "Blizzard", Objectives = { { Kind = "IslandSpecies" } } },
-			{ Id = 5, Name = "La panthère des neiges", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 5, Name = "L'ours polaire ancestral", Objectives = { { Kind = "IslandSpecies" } } },
+		},
+	},
+	{
+		Id = "Antique",
+		Name = "Antique",
+		Levels = {
+			{ Id = 1, Name = "Les ruines", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 2, Name = "La Grande Muraille", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 3, Name = "Le temple", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 4, Name = "Le labyrinthe", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 5, Name = "L'hydre ancestrale", Objectives = { { Kind = "IslandSpecies" } } },
 		},
 	},
 }
@@ -72,9 +73,9 @@ Levels.UnlockOrder = {
 	Savanna = { "Buffalo", "Zebra", "Giraffe", "Elephant", "Lion" },
 	-- Iles de course suivantes : l'espece la plus accessible d'abord, la plus rare au niveau 5 (au plus 5 par ile).
 	Jungle = { "Gorilla", "Crocodile", "Boar", "Tiger", "Jaguar" },
-	Desert = { "Fennec", "Jackal", "Falcon", "Oryx" },
-	PurpleCanyon = { "Bat", "Monitor", "Puma" },
-	Snow = { "Marmot", "Ptarmigan", "Mouflon", "SnowPanther" },
+	Glacier = { "Goat", "Llama", "Wolf", "Lynx", "Eagle" },
+	Polar = { "Seal", "Reindeer", "Walrus", "SnowOwl", "PolarBear" },
+	Antique = { "Deer", "Horse", "Crane", "Panda", "Hydra" },
 }
 
 -- Nombre de niveaux termines dans l'ile (un niveau fini = fini en tous ses objectifs).

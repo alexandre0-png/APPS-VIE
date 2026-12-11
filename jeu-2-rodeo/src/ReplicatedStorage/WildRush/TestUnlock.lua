@@ -1,5 +1,12 @@
 -- TestUnlock : mode test (GameConfig.TestUnlockAll). Logique pure : ouvre tout le contenu d'un profil charge.
 -- Appele au chargement de la sauvegarde, puis sauvegarde normalement (le mode reste reversible via GameConfig).
+local Islands
+if script and script.Parent then
+	Islands = require(script.Parent:WaitForChild("Islands"))
+else
+	Islands = require("./Islands")
+end
+
 local TestUnlock = {}
 
 local BIG_COINS = 1e9
@@ -28,8 +35,13 @@ function TestUnlock.apply(data, sources)
 	data.HubZones = table.clone(zones)
 	data.JungleUnlocked = true
 	local islands = {}
-	for _, id in ipairs(sources.Dex.IslandOrder) do
+	for _, id in ipairs(Islands.Order) do -- iles de progression (l'Antique n'est pas une region du Dex)
 		table.insert(islands, id)
+	end
+	for _, id in ipairs(sources.Dex.IslandOrder) do
+		if not table.find(islands, id) then
+			table.insert(islands, id)
+		end
 	end
 	data.UnlockedIslands = islands
 	data.Trophies = bosses

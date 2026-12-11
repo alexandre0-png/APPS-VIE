@@ -20,7 +20,8 @@ local function check(name: string, cond: boolean)
 	end
 end
 
-local RACE = { "Savanna", "Jungle", "Desert", "PurpleCanyon", "Snow" }
+-- lot 3 « iles » : zones de course actives (Antique = Olympus + GreatWall) + regions en sommeil (biomes conserves)
+local RACE = { "Savanna", "Jungle", "Glacier", "Polar", "Olympus", "GreatWall", "Desert", "PurpleCanyon", "Snow" }
 local L = GameConfig.SegmentLength
 
 local function dist3(a, b)
@@ -50,7 +51,7 @@ end
 
 -- ZONES ET PALETTES -------------------------------------------------------------------------------------------------
 
-check("GameConfig.Zones : les 5 iles de course", #GameConfig.Zones == 5)
+check("GameConfig.Zones : les 6 zones des 5 iles de course (Antique = 2 zones)", #GameConfig.Zones == 6)
 for _, zone in ipairs(RACE) do
 	local b = Scenery.Biomes[zone]
 	check(zone .. " : biome defini (sol, palette, 3 plans)", b ~= nil and b.Ground ~= nil and b.Palette ~= nil)
@@ -101,7 +102,7 @@ end
 check("Canyon violet : aucune couleur de decor proche du violet du guide", not guideClose)
 
 check("parseZones : liste connue filtree", table.concat(Scenery.parseZones("Savanna,Foo,Snow"), ",") == "Savanna,Snow")
-check("parseZones : nil et vide => zones par defaut", #Scenery.parseZones(nil) == 5 and #Scenery.parseZones("") == 5)
+check("parseZones : nil et vide => zones par defaut (6 zones actives)", #Scenery.parseZones(nil) == 6 and #Scenery.parseZones("") == 6)
 check("isMobile : tactile sans clavier", Scenery.isMobile(true, false) and not Scenery.isMobile(true, true) and not Scenery.isMobile(false, false))
 check("qualite : mobile = Low, sinon High", Scenery.qualityFor(true) == "Low" and Scenery.qualityFor(false) == "High")
 check("groundY : 0 dans le couloir, croissant au-dela, continu", Scenery.groundY(35) == 0 and Scenery.groundY(-20) == 0 and Scenery.groundY(60) > Scenery.groundY(40) and math.abs(Scenery.groundY(35.01)) < 0.001)
@@ -206,7 +207,10 @@ end)())
 local corridor = Scenery.Corridor
 check("couloir de jeu = moitie du sol (35)", corridor == GameConfig.GroundWidth / 2)
 local violations, flatTall, outOfSeg, partViolations, zoneBadly = 0, 0, 0, 0, 0
-local planesSeen = { Savanna = {}, Jungle = {}, Desert = {}, PurpleCanyon = {}, Snow = {} }
+local planesSeen = {}
+for _, zone in ipairs(RACE) do
+	planesSeen[zone] = {}
+end
 local kindsSeen = {}
 for _, quality in ipairs({ "High", "Low" }) do
 	for seed = 1, 25 do
@@ -269,6 +273,16 @@ check("zero piece de decor dans le couloir (emprise des pieces)", partViolations
 check("dalles de sol plates (<= 12 cm dans le couloir)", flatTall == 0)
 check("l'emprise de chaque objet reste dans son segment", outOfSeg == 0)
 check("melange de biomes limite a 30 studs de la frontiere", zoneBadly == 0)
+-- regions en sommeil (hors GameConfig.Zones) : biome conserve, plans verifies avec leur propre liste de zones
+for _, zone in ipairs(GameConfig.DormantZones) do
+	for seed = 1, 6 do
+		for index = 0, 9 do
+			for _, it in ipairs(Scenery.segmentPlan(seed * 31337, index, GameConfig, { Quality = "High", Zones = { zone } })) do
+				planesSeen[zone][it.Plane] = true
+			end
+		end
+	end
+end
 for _, zone in ipairs(RACE) do
 	local seen = planesSeen[zone]
 	-- une zone visible dans la fenetre (segments 0..59) = 6 blocs de 10 segments par ile : toujours rencontree

@@ -21,6 +21,7 @@ local BossRoster = require(WildRush:WaitForChild("BossRoster"))
 local LionBoss = require(WildRush:WaitForChild("LionBoss"))
 local Dex = require(WildRush:WaitForChild("Dex"))
 local IslandProgress = require(WildRush:WaitForChild("IslandProgress"))
+local Islands = require(WildRush:WaitForChild("Islands"))
 local Access = require(WildRush:WaitForChild("Access"))
 local RunMissions = require(WildRush:WaitForChild("RunMissions"))
 local Skins = require(WildRush:WaitForChild("Skins"))
@@ -489,7 +490,9 @@ function Progress.addCapture(player, rideCount, name, reward, island)
 end
 
 -- Progression des iles de course (V6) : moteur Objectives, table ProgressionTables.Islands[ile], etat lu dans le profil.
--- Iles dans l'ordre ProgressionTables.Order (Savane, Jungle, Desert, Canyon violet, Neige). L'ile COURANTE est la premiere
+-- Iles dans l'ordre ProgressionTables.Order = Islands.Order (Savane, Jungle, Montagnes glacees, Terrains polaires, Antique).
+-- Une ile convertie par rang est terminee si le boss final de l'ancienne ile de meme rang a ete vaincu (Islands.LegacyFinal :
+-- position conservee, aucune recompense donnee). L'ile COURANTE est la premiere
 -- ouverte dont le boss final n'est pas vaincu (sinon la derniere ouverte) ; la Savane reste donc identique tant que le
 -- Lion ancestral n'est pas vaincu. Compteurs : especes decouvertes / capturees et variantes PAR ILE (Dex) ; explorations,
 -- pieces gagnees et meilleurs resultats par exploration sont globaux au profil.
@@ -502,7 +505,8 @@ end
 
 local function islandCleared(data, island)
 	local trophy = finalTrophy(island)
-	return trophy ~= nil and table.find(data.Trophies or {}, trophy) ~= nil
+	return (trophy ~= nil and table.find(data.Trophies or {}, trophy) ~= nil)
+		or Islands.legacyCleared(island, data.Trophies)
 end
 
 -- Ile courante (identifiant).
@@ -542,7 +546,7 @@ function Progress.islandSummary(data)
 	local island = Progress.activeIsland(data)
 	local total = 0
 	for _, sp in ipairs(Dex.Species) do
-		if sp.Island == island then
+		if Islands.ofZone(sp.Island) == island then
 			total += 1
 		end
 	end
@@ -553,7 +557,11 @@ end
 -- « boss vaincu » (sinon le dernier boss ne pourrait jamais apparaitre) et que le precedent est vaincu.
 local function bossOf(data, island)
 	local st = levelStats(data, island)
+	local cleared = islandCleared(data, island)
 	return BossRoster.next(island, function(level)
+		if cleared then
+			return true -- ile terminee (ou convertie terminee) : ses boss restent proposes (premiere victoire, puis rejeu)
+		end
 		for _, entry in ipairs(BossRoster.list(island)) do
 			local boss = entry.Level == level and LionBoss.BOSSES[entry.Boss] or nil
 			if boss and table.find(data.Trophies or {}, boss.Reward.Trophy) then

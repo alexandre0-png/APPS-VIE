@@ -52,7 +52,8 @@ for id, a in pairs(AnimalConfig.Animals) do
 		check(id .. " : present dans le catalogue", false)
 	end
 end
-check("les 31 especes de AnimalConfig sont comparees (14 + 17 des iles de course)", compared == 31)
+-- lot 3 : + 31 especes originelles (Glacier 9, Polar 10, Antique 12) ; les 11 des regions en sommeil restent
+check("les 62 especes de AnimalConfig sont comparees (31 + 31 des iles 3 a 5)", compared == 62)
 
 -- Iles.
 check("ile 1 : au moins 4 especes", #Catalog.byIsland("Savanna") >= 4)
@@ -62,7 +63,10 @@ check("ile 2 : 10 especes (4 d'origine + 6 ajoutees)", #Catalog.byIsland("Jungle
 check("ile 3 Desert : 4 especes", #Catalog.byIsland("Desert") == 4)
 check("ile 4 Canyon violet : 3 especes", #Catalog.byIsland("PurpleCanyon") == 3)
 check("ile 5 Neige : 4 especes", #Catalog.byIsland("Snow") == 4)
-check("ordre des iles du catalogue = ordre de course", table.concat(Catalog.Islands, ",") == "Savanna,Jungle,Desert,PurpleCanyon,Snow")
+-- lot 3 : Catalog.Islands = zones de course actives (Islands) ; Desert, Canyon violet, Neige en sommeil (especes gardees)
+check("ordre des zones du catalogue = ordre de course", table.concat(Catalog.Islands, ",") == "Savanna,Jungle,Glacier,Polar,Olympus,GreatWall")
+check("regions en sommeil : Desert, Canyon violet, Neige", table.concat(Catalog.DormantIslands, ",") == "Desert,PurpleCanyon,Snow")
+check("ile 3 Glacier : 9 especes ; ile 4 Polar : 10 ; Antique : Olympe 4 + Grande Muraille 8", #Catalog.byIsland("Glacier") == 9 and #Catalog.byIsland("Polar") == 10 and #Catalog.byIsland("Olympus") == 4 and #Catalog.byIsland("GreatWall") == 8)
 check("ile inconnue : liste vide", #Catalog.byIsland("Nope") == 0)
 check("get inconnu : nil", Catalog.get("Dragon") == nil)
 check("get Lion", Catalog.get("Lion") ~= nil and (Catalog.get("Lion") :: any).DisplayName == "Lion")

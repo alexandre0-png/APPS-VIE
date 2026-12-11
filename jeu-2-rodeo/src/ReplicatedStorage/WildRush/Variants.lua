@@ -138,6 +138,99 @@ local DATA = {
 	Ptarmigan = {
 		{ "Base", "Lagopède alpin", "Common", { 235, 235, 240 }, { 130, 130, 140 } },
 	},
+	Goat = {
+		{ "Base", "Chèvre des montagnes", "Common", { 200, 190, 170 }, { 110, 104, 93 } },
+	},
+	Llama = {
+		{ "Base", "Lama", "Common", { 225, 210, 180 }, { 123, 115, 99 } },
+	},
+	Fox = {
+		{ "Base", "Renard roux", "Common", { 200, 100, 45 }, { 110, 55, 24 } },
+	},
+	Wolf = {
+		{ "Base", "Loup gris", "Common", { 130, 130, 135 }, { 71, 71, 74 } },
+	},
+	Yak = {
+		{ "Base", "Yak", "Common", { 70, 55, 45 }, { 38, 30, 24 } },
+	},
+	Moose = {
+		{ "Base", "Élan", "Common", { 95, 70, 50 }, { 52, 38, 27 } },
+	},
+	Bear = {
+		{ "Base", "Ours brun", "Common", { 100, 70, 45 }, { 55, 38, 24 } },
+	},
+	Lynx = {
+		{ "Base", "Lynx boréal", "Common", { 190, 160, 120 }, { 104, 88, 66 } },
+	},
+	Eagle = {
+		{ "Base", "Aigle royal", "Common", { 90, 65, 40 }, { 49, 35, 22 } },
+	},
+	Seal = {
+		{ "Base", "Phoque", "Common", { 140, 140, 150 }, { 77, 77, 82 } },
+	},
+	ArcticFox = {
+		{ "Base", "Renard arctique", "Common", { 240, 240, 245 }, { 132, 132, 134 } },
+	},
+	Reindeer = {
+		{ "Base", "Renne", "Common", { 130, 100, 75 }, { 71, 55, 41 } },
+	},
+	Hare = {
+		{ "Base", "Lièvre arctique", "Common", { 235, 235, 240 }, { 129, 129, 132 } },
+	},
+	KingPenguin = {
+		{ "Base", "Manchot royal", "Common", { 40, 40, 50 }, { 22, 22, 27 } },
+	},
+	Walrus = {
+		{ "Base", "Morse", "Common", { 140, 100, 80 }, { 77, 55, 44 } },
+	},
+	MuskOx = {
+		{ "Base", "Bœuf musqué", "Common", { 80, 60, 45 }, { 44, 33, 24 } },
+	},
+	EmperorPenguin = {
+		{ "Base", "Pingouin empereur", "Common", { 35, 35, 45 }, { 19, 19, 24 } },
+	},
+	SnowOwl = {
+		{ "Base", "Harfang des neiges", "Common", { 245, 245, 240 }, { 134, 134, 132 } },
+	},
+	PolarBear = {
+		{ "Base", "Ours polaire", "Common", { 240, 238, 228 }, { 132, 130, 125 } },
+	},
+	Deer = {
+		{ "Base", "Biche", "Common", { 170, 120, 80 }, { 93, 66, 44 } },
+	},
+	Tortoise = {
+		{ "Base", "Tortue", "Common", { 110, 120, 70 }, { 60, 66, 38 } },
+	},
+	Minotaur = {
+		{ "Base", "Minotaure", "Common", { 110, 70, 45 }, { 60, 38, 24 } },
+	},
+	Hydra = {
+		{ "Base", "Hydre", "Common", { 60, 120, 90 }, { 33, 66, 49 } },
+	},
+	Horse = {
+		{ "Base", "Cheval", "Common", { 120, 80, 50 }, { 66, 44, 27 } },
+	},
+	Monkey = {
+		{ "Base", "Singe doré", "Common", { 200, 140, 60 }, { 110, 77, 33 } },
+	},
+	Rooster = {
+		{ "Base", "Coq", "Common", { 200, 70, 40 }, { 110, 38, 22 } },
+	},
+	Crane = {
+		{ "Base", "Grue", "Common", { 240, 240, 235 }, { 132, 132, 129 } },
+	},
+	Pangolin = {
+		{ "Base", "Pangolin", "Common", { 150, 110, 70 }, { 82, 60, 38 } },
+	},
+	Panda = {
+		{ "Base", "Panda géant", "Common", { 240, 240, 235 }, { 132, 132, 129 } },
+	},
+	Kirin = {
+		{ "Base", "Kirin", "Common", { 230, 190, 90 }, { 126, 104, 49 } },
+	},
+	ChineseDragon = {
+		{ "Base", "Dragon chinois", "Common", { 200, 40, 40 }, { 110, 22, 22 } },
+	},
 	Lion = {
 		{ "Base", "Lion de savane", "Common", { 215, 165, 65 }, { 120, 90, 40 } },
 		{ "Crin", "Lion à crinière", "Uncommon", { 190, 140, 60 }, { 80, 50, 25 } },
@@ -205,6 +298,37 @@ Variants.Species = {
 	"Mouflon",
 	"Marmot",
 	"Ptarmigan",
+	"Goat",
+	"Llama",
+	"Fox",
+	"Wolf",
+	"Yak",
+	"Moose",
+	"Bear",
+	"Lynx",
+	"Eagle",
+	"Seal",
+	"ArcticFox",
+	"Reindeer",
+	"Hare",
+	"KingPenguin",
+	"Walrus",
+	"MuskOx",
+	"EmperorPenguin",
+	"SnowOwl",
+	"PolarBear",
+	"Deer",
+	"Tortoise",
+	"Minotaur",
+	"Hydra",
+	"Horse",
+	"Monkey",
+	"Rooster",
+	"Crane",
+	"Pangolin",
+	"Panda",
+	"Kirin",
+	"ChineseDragon",
 }
 Variants.List = {} -- [espece] = liste ordonnee de variantes
 Variants.ById = {} -- [id] = variante

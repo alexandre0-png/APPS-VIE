@@ -637,7 +637,7 @@ end)
 local panelMode = nil -- "zoo" | "missions" | "collection" | "map" | "shop" | nil
 local shopCategory = 1
 local skinSpeciesIndex = 1 -- espece choisie (dans l'ile choisie) pour l'equipement des skins
-local skinIslandIndex = 1 -- ile choisie dans GameConfig.Zones
+local skinIslandIndex = 1 -- zone choisie (GameConfig.Zones puis GameConfig.DormantZones)
 local armedShop = nil -- produit en attente de confirmation (au-dessus de 100 R$)
 
 -- Carte de l'ile : nœuds reliés par un chemin vertical (etat : done / current / locked).
@@ -1028,7 +1028,11 @@ local function renderPanel()
 		if ShopCatalog.Categories[shopCategory] == "Animaux et skins" then
 			-- Equipement : espece au choix, puis un bouton par skin possede et compatible.
 			-- navigation par ile (sinon la liste cycle sur les 31 especes) puis par espece de l'ile
-			local islands = GameConfig.Zones
+			-- zones de course actives puis regions en sommeil : les especes deja capturees y restent equipables
+			local islands = table.clone(GameConfig.Zones)
+			for _, zone in ipairs(GameConfig.DormantZones or {}) do
+				table.insert(islands, zone)
+			end
 			skinIslandIndex = math.clamp(skinIslandIndex, 1, #islands)
 			local island = islands[skinIslandIndex]
 			local speciesList = QuestModel.speciesOfIsland(Variants.Species, AnimalConfig.Animals, island)
@@ -1841,7 +1845,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			local r = data.Rewards
 			if r and r.First then
 				-- ouverture annoncee seulement pour l'ile de course reellement ouverte par ce boss (r.Unlocks du serveur)
-				local unlockText = QuestModel.unlockText(r.Unlocks, GameConfig.ZoneNames, GameConfig.Zones)
+				local unlockText = QuestModel.unlockText(r.Unlocks, GameConfig.ZoneNames, GameConfig.Islands)
 				messageLabel.Text = string.format(
 					"BOSS VAINCU ! +%d PIÈCES · TROPHÉE · %s" .. (unlockText and (" · " .. unlockText) or ""),
 					data.Reward or 0,

@@ -491,14 +491,20 @@ do
 	for _, id in ipairs(Dex.IslandOrder) do
 		inDex[id] = true
 	end
+	-- lot 3 « iles » : la chaine (BossDefs.IslandOrder) = les 5 iles de progression ; l'Antique n'est pas une region du Dex
+	-- (Olympe + Grande Muraille) : ses regions doivent y etre. Tous les boss enregistres : chaine + sommeil + iles futures.
+	local Islands = require("../src/ReplicatedStorage/WildRush/Islands")
 	local bossIslandsExist = true
-	for _, id in ipairs(BossDefs.IslandOrder) do
-		if not inDex[id] then
-			bossIslandsExist = false
+	for _, id in ipairs(BossDefs.AllIslands) do
+		for _, region in ipairs(Islands.isActive(id) and Islands.zonesOf(id) or { id }) do
+			if not inDex[region] then
+				bossIslandsExist = false
+			end
 		end
 	end
-	check("iles avec boss : toutes presentes dans le Dex (11 iles : 8 d'origine + Desert, Canyon violet, Neige ; Olympe, Jardin, Grande Muraille sans boss)", bossIslandsExist and #BossDefs.IslandOrder == 11)
-	for index, island in ipairs(BossDefs.IslandOrder) do
+	check("chaine des boss = iles de progression", table.concat(BossDefs.IslandOrder, ",") == "Savanna,Jungle,Glacier,Polar,Antique")
+	check("iles avec boss : regions presentes dans le Dex (5 iles de la chaine + 3 en sommeil + 4 futures)", bossIslandsExist and #BossDefs.AllIslands == 12)
+	for _, island in ipairs(BossDefs.AllIslands) do
 		local list = Roster.list(island)
 		-- Desert, Canyon violet et Neige : un seul boss, le boss ancestral final de niveau 5 (decision de design)
 		if SINGLE_BOSS[island] then
@@ -506,7 +512,7 @@ do
 		else
 			check(island .. " : 3 boss aux niveaux 3, 4, 5", #list == 3 and list[1].Level == 3 and list[2].Level == 4 and list[3].Level == 5)
 		end
-		local nextIsland = BossDefs.IslandOrder[index + 1]
+		local nextIsland = BossDefs.nextIsland(island) -- nil hors chaine (sommeil, futures) et pour l'Antique
 		for position, entry in ipairs(list) do
 			total += 1
 			local b = LionBoss.BOSSES[entry.Boss]
@@ -514,7 +520,7 @@ do
 			ids[entry.Boss] = true
 			if b then
 				check(entry.Boss .. " : ile", b.Island == island)
-				check(entry.Boss .. " : espece du Dex rattachee a l'ile", Dex.speciesById(b.Species) ~= nil and Dex.speciesById(b.Species).Island == island)
+				check(entry.Boss .. " : espece du Dex rattachee a l'ile", Dex.speciesById(b.Species) ~= nil and Islands.ofZone(Dex.speciesById(b.Species).Island) == island)
 				check(entry.Boss .. " : trophee et animal exclusifs uniques", not trophies[b.Reward.Trophy] and not animalsOwned[b.Reward.Animal])
 				trophies[b.Reward.Trophy], animalsOwned[b.Reward.Animal] = true, true
 				check(entry.Boss .. " : au moins 2 phases, 3 coeurs, pieces", #b.Phases >= 2 and b.Hearts >= 3 and b.Reward.Coins > 0 and b.Reward.FirstBonus > 0)
@@ -549,8 +555,10 @@ do
 			end
 		end
 	end
-	check("27 boss au total (3 par ile pour 8 iles, 1 pour Desert, Canyon violet et Neige)", total == 27)
-	check("27 trophees + 3 de la savane tiennent dans le profil (32)", total + 3 <= 32)
+	-- lot 3 : 5 iles de la chaine x 3 (Antique : Minotaure alpha, Kirin ancestral, Hydre ancestrale crees) + 3 en sommeil
+	-- (un boss chacune, conserves) + 4 iles futures x 3 = 30 (avant : 27 sur 8 iles + 3)
+	check("30 boss au total (5 iles x 3, 3 en sommeil x 1, 4 futures x 3)", total == 30)
+	check("les 30 trophees tiennent dans le profil (32)", total <= 32)
 	-- difficulte croissante : pieces et preavis
 	local junglePhase = LionBoss.BOSSES.GorillaAlpha.Phases[1].Pattern[1].Telegraph
 	local oceanPhase = LionBoss.BOSSES.HammerheadAlpha.Phases[1].Pattern[1].Telegraph
@@ -559,18 +567,21 @@ do
 	-- victoire sur le dernier boss d'une ile : ile suivante enregistree
 	local d = Profile.default()
 	local r = LionBoss.applyVictory(d, cfg, "AnacondaAncestral")
-	check("dernier boss de jungle : Desert ouvert (ordre de course)", r.Unlocks == "Desert" and table.find(d.UnlockedIslands, "Desert") ~= nil and not d.JungleUnlocked)
+	-- lot 3 : l'ile 3 est Glacier (Montagnes glacees), plus Desert
+	check("dernier boss de jungle : Glacier ouvert (ordre de course)", r.Unlocks == "Glacier" and table.find(d.UnlockedIslands, "Glacier") ~= nil and not d.JungleUnlocked)
 	LionBoss.applyVictory(d, cfg, "AnacondaAncestral")
 	check("victoire rejouee : pas de doublon d'ile", #d.UnlockedIslands == 1)
 	local d2 = Profile.default()
 	local rl = LionBoss.applyVictory(d2, cfg, "LionAncestral")
 	check("Lion : jungle (drapeau) et liste des iles", d2.JungleUnlocked and table.find(d2.UnlockedIslands, "Jungle") ~= nil and rl.Unlocks == "Jungle")
 	local rOcean = LionBoss.applyVictory(Profile.default(), cfg, "GiantSquidAncestral")
-	check("dernier boss de la derniere ile : aucune ile a ouvrir", rOcean.Unlocks == nil)
+	check("dernier boss d'une ile future : aucune ile a ouvrir", rOcean.Unlocks == nil)
+	check("Hydre ancestrale (boss final du jeu) : aucune ile a ouvrir", LionBoss.applyVictory(Profile.default(), cfg, "HydraAncestral").Unlocks == nil)
+	check("boss d'une ile en sommeil (Oryx) : n'ouvre plus rien", LionBoss.applyVictory(Profile.default(), cfg, "OryxAncestral").Unlocks == nil)
 	check("profil : UnlockedIslands assaini et fusionne", #Profile.sanitize(d).UnlockedIslands == 1 and Profile.SERVER_ONLY.UnlockedIslands and not (Profile.validateTransition(d, Profile.default())))
 	local SaveMerge = require("../src/ReplicatedStorage/WildRush/SaveMerge")
 	local merged = SaveMerge.merge(Profile, Profile.default(), d)
-	check("fusion : les iles ouvertes ne reculent jamais", merged ~= nil and table.find(merged.UnlockedIslands, "Desert") ~= nil)
+	check("fusion : les iles ouvertes ne reculent jamais", merged ~= nil and table.find(merged.UnlockedIslands, "Glacier") ~= nil)
 end
 
 print(string.format("lionboss : %d OK, %d echec(s)", passed, failed))

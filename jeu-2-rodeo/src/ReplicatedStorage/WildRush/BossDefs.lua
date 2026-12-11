@@ -3,29 +3,34 @@
 -- Rang 1 = 2 phases, rang 2 et 3 = 3 phases ; la difficulte monte avec l'ile (preavis des charges plus court, pieces plus
 -- elevees). Chaque phase suit le meme principe que le Lion : charges (hasard, visees, feinte) puis une epreuve de monture
 -- (Heavy / High / Swift). Toutes les valeurs sont des DEFAUTS a regler au playtest. Les especes des boss viennent du Dex.
--- Iles de course branchees au jeu (Progress, BossRoster) : Jungle (3 boss), Desert, Canyon violet et Neige (un seul boss
--- chacun, le boss final ancestral de niveau 5). Les autres iles restent des DONNEES, pas encore jouables.
+-- Iles branchees au jeu (Progress, BossRoster) : Jungle, Montagnes glacees (Glacier), Terrains polaires (Polar) et Antique
+-- (3 boss chacune : niveaux 3, 4 et 5 ; le boss de niveau 5 est le boss final de l'ile, celui de l'Antique est le boss final
+-- du jeu). Desert, Canyon violet et Neige sont EN SOMMEIL : leurs boss restent definis (trophees et animaux exclusifs deja
+-- gagnes, rejeu de BossRoster.list) mais n'ouvrent plus aucune ile. Les autres iles restent des DONNEES.
+local Islands
+if script and script.Parent then
+	Islands = require(script.Parent:WaitForChild("Islands"))
+else
+	Islands = require("./Islands")
+end
+
 local BossDefs = {}
 
--- Ordre des iles (Dex.IslandOrder). L'ile suivante est ouverte par la victoire sur le dernier boss de l'ile.
--- Les 5 premieres sont les iles de course : Savane, Jungle, Desert, Canyon violet, Neige.
-BossDefs.IslandOrder = {
-	"Savanna",
-	"Jungle",
-	"Desert",
-	"PurpleCanyon",
-	"Snow",
-	"Glacier",
-	"Outback",
-	"Polar",
-	"Jurassic",
-	"Fantasy",
-	"Ocean",
-}
+-- Chaine de progression (Islands.Order) : l'ile suivante est ouverte par la victoire sur le dernier boss de l'ile.
+BossDefs.IslandOrder = Islands.Order
+-- Toutes les iles dont les boss sont enregistres (LionBoss.BOSSES) : chaine, puis sommeil, puis iles futures.
+BossDefs.Future = { "Outback", "Jurassic", "Fantasy", "Ocean" }
+BossDefs.AllIslands = {}
+for _, list in ipairs({ Islands.Order, Islands.Dormant, BossDefs.Future }) do
+	for _, id in ipairs(list) do
+		table.insert(BossDefs.AllIslands, id)
+	end
+end
 
 -- Couleurs du contour par phase (3 teintes) pour chaque ile.
 BossDefs.Colors = {
 	Jungle = { { 60, 160, 60 }, { 20, 110, 70 }, { 200, 240, 90 } },
+	Antique = { { 236, 228, 210 }, { 212, 170, 70 }, { 70, 170, 130 } }, -- marbre, or, jade
 	Desert = { { 176, 71, 44 }, { 214, 150, 90 }, { 255, 210, 90 } },
 	PurpleCanyon = { { 176, 150, 214 }, { 150, 125, 200 }, { 232, 220, 250 } },
 	Snow = { { 226, 236, 246 }, { 150, 195, 230 }, { 255, 255, 255 } },
@@ -40,6 +45,40 @@ BossDefs.Colors = {
 -- Boss par ile : Id, Name, Species (Dex), Level, Rank (1 a 3), Needs = etapes d'epreuve de chaque phase, Moves = nom de
 -- l'epreuve de chaque phase, Height (studs).
 BossDefs.Islands = {
+	-- Antique (Olympe + Grande Muraille) : Minotaure alpha et Kirin ancestral (defis des niveaux 3 et 4), Hydre ancestrale
+	-- (boss final du jeu, niveau 5). Especes du Dex : Minotaur, Hydra (Olympus), Kirin (GreatWall).
+	Antique = {
+		{
+			Id = "MinotaurAlpha",
+			Name = "Minotaure alpha",
+			Species = "Minotaur",
+			Level = 3,
+			Rank = 1,
+			Height = 9,
+			Needs = { { "Heavy" }, { "Swift" } },
+			Moves = { "Coup de cornes", "Labyrinthe" },
+		},
+		{
+			Id = "KirinAncestral",
+			Name = "Kirin ancestral",
+			Species = "Kirin",
+			Level = 4,
+			Rank = 2,
+			Height = 9,
+			Needs = { { "Swift" }, { "High", "Swift" }, { "Heavy", "High" } },
+			Moves = { "Galop céleste", "Nuage de jade", "Tonnerre impérial" },
+		},
+		{
+			Id = "HydraAncestral",
+			Name = "Hydre ancestrale",
+			Species = "Hydra",
+			Level = 5,
+			Rank = 3,
+			Height = 11,
+			Needs = { { "High" }, { "Heavy", "Swift" }, { "Swift", "High", "Heavy" } },
+			Moves = { "Sept têtes", "Marée venimeuse", "Renaissance de l'hydre" },
+		},
+	},
 	Jungle = {
 		{
 			Id = "GorillaAlpha",
@@ -307,13 +346,21 @@ local AIMS = { "random", "aimed", "feint" }
 local HP = { { 2, 3 }, { 2, 3, 3 }, { 3, 3, 4 } } -- points de vie par phase, selon le rang
 local HEARTS = { 4, 3, 3 }
 
+-- Palier de difficulte et de pieces : rang dans la chaine ; une ile en sommeil garde son ancien rang (Islands.LegacyOrder :
+-- memes pieces qu'avant pour ses rejeux) ; une ile future vient apres l'Antique.
 local function islandIndex(island: string): number
-	return table.find(BossDefs.IslandOrder, island) or 1
+	local r = Islands.rank(island) or table.find(Islands.LegacyOrder, island)
+	if r then
+		return r
+	end
+	local f = table.find(BossDefs.Future, island)
+	return f and (#Islands.Order + f) or 1
 end
+BossDefs.tier = islandIndex
 
--- Ile ouverte par la victoire sur le dernier boss de l'ile (nil pour la derniere ile).
+-- Ile ouverte par la victoire sur le dernier boss de l'ile (nil pour l'Antique, ile finale, et hors chaine).
 function BossDefs.nextIsland(island: string): string?
-	return BossDefs.IslandOrder[islandIndex(island) + 1]
+	return Islands.next(island)
 end
 
 -- Configuration de combat d'un boss (meme forme que LionBoss.CONFIG).

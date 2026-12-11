@@ -1,5 +1,5 @@
 -- Hub : zones du zoo-bateau (logique PURE, aucun service Roblox).
--- Les zones Desert, Canyon violet et Neige correspondent aux iles de course (GameConfig.Zones) ; le bateau et la course
+-- Les zones Glacier, Polar et Antique correspondent aux iles de progression 3 a 5 (Islands) ; le bateau et la course
 -- s'ouvrent par deux chemins differents (pieces ici, boss de l'ile precedente en course).
 -- Zones ouvertes dans l'ordre, avec un cout en pieces et un nombre d'ameliorations d'habitats a atteindre.
 -- Le bateau gagne une enveloppe plus grande et un drapeau par zone ouverte (Hub.tier).
@@ -21,20 +21,29 @@ Hub.Zones = {
 		Upgrades = 2,
 		Species = { "Gorilla", "Crocodile", "Tiger", "Rhino" },
 	},
+	-- Zones 3 a 5 = iles 3 a 5 (Islands) : renommees PAR RANG au lot 3 (Desert -> Glacier, PurpleCanyon -> Polar,
+	-- Snow -> Antique) ; cout, ameliorations et nombre d'enclos inchanges. Une zone deja achetee sous l'ancien nom reste
+	-- achetee (Profile convertit HubZones par rang). Enclos du bateau : un echantillon des especes de l'ile.
 	{
-		Id = "Desert",
-		Name = "Canyon désertique",
+		Id = "Glacier",
+		Name = "Montagnes glacées",
 		Cost = 1200,
 		Upgrades = 5,
-		Species = { "Fennec", "Jackal", "Falcon", "Oryx" },
+		Species = { "Goat", "Llama", "Fox", "Bear" },
 	},
-	{ Id = "PurpleCanyon", Name = "Canyon violet", Cost = 1900, Upgrades = 7, Species = { "Puma", "Bat", "Monitor" } },
 	{
-		Id = "Snow",
-		Name = "Montagnes enneigées",
+		Id = "Polar",
+		Name = "Terrains polaires",
+		Cost = 1900,
+		Upgrades = 7,
+		Species = { "Seal", "ArcticFox", "Walrus" },
+	},
+	{
+		Id = "Antique",
+		Name = "Antique",
 		Cost = 2400,
 		Upgrades = 8,
-		Species = { "SnowPanther", "Mouflon", "Marmot", "Ptarmigan" },
+		Species = { "Deer", "Horse", "Monkey", "Panda" },
 	},
 	{ Id = "Arctic", Name = "Toundra arctique", Cost = 3000, Upgrades = 9, Species = {} },
 	{ Id = "Aquatic", Name = "Zone aquatique", Cost = 7000, Upgrades = 14, Species = {} },

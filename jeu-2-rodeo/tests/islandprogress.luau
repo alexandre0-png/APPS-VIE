@@ -26,7 +26,8 @@ local function speciesOf(island: string): { string }
 	end
 	return out
 end
-local SAV, JUN, DES = speciesOf("Savanna"), speciesOf("Jungle"), speciesOf("Desert")
+-- lot 3 « iles » : l'ile suivant la Jungle est Glacier (Montagnes glacees ; Desert est en sommeil)
+local SAV, JUN, DES = speciesOf("Savanna"), speciesOf("Jungle"), speciesOf("Glacier")
 
 -- 1. Defaut et assainissement --------------------------------------------------------------------------------------------
 local d = Profile.default()
@@ -68,12 +69,12 @@ local legacy = {
 	Discovered = { "Buffalo", "Zebra", JUN[1] },
 	CapturedSpecies = { "Zebra" },
 	JungleUnlocked = true,
-	UnlockedIslands = { "Jungle", "Desert" },
+	UnlockedIslands = { "Jungle", "Glacier" },
 }
 local m = Profile.sanitize(legacy)
 check("migration : Savane garde les compteurs globaux", m.IslandStats.Savanna.Explorations == 40 and m.IslandStats.Savanna.CoinsEarned == 12000 and m.IslandStats.Savanna.RunMax.Distance == 3000)
 check("migration : Jungle (ouverte) garde la progression", m.IslandStats.Jungle ~= nil and m.IslandStats.Jungle.Explorations == 40 and m.IslandStats.Jungle.RunMax.CleanRuns == 3)
-check("migration : ile suivante (ouverte) a zero", m.IslandStats.Desert == nil and IslandProgress.read(m, "Desert").Explorations == 0)
+check("migration : ile suivante (ouverte) a zero", m.IslandStats.Glacier == nil and IslandProgress.read(m, "Glacier").Explorations == 0)
 check("migration : Seen demarre avec Discovered et CapturedSpecies", table.find(m.Seen, "Zebra") ~= nil and table.find(m.Seen, JUN[1]) ~= nil)
 check("migration : globaux inchanges", m.Explorations == 40 and m.CoinsEarned == 12000)
 local early = Profile.sanitize({ Version = 2, Explorations = 5, JungleUnlocked = false })
@@ -81,8 +82,8 @@ check("migration : Jungle fermee reste a zero (aucune avance gratuite)", early.I
 check("migration : version 1 aussi", Profile.migrate({ Coins = 3, Explorations = 2 }).IslandStats.Savanna.Explorations == 2)
 
 -- 3. Pas de progression gratuite sur l'ile suivante ------------------------------------------------------------------------
-local desertTable = Tables.Islands.Desert
-local stDesert = IslandProgress.state(m, "Desert", false)
+local desertTable = Tables.Islands.Glacier
+local stDesert = IslandProgress.state(m, "Glacier", false)
 check("ile suivante : compteurs a zero malgre une Jungle terminee", stDesert.Explorations == 0 and stDesert.CoinsEarned == 0
 	and stDesert.SpeciesDiscovered == 0 and stDesert.SpeciesCaptured == 0 and stDesert.RunMax.Distance == 0)
 check("ile suivante : niveau 1 non termine, aucun objectif coche", Objectives.islandStatus(desertTable, stDesert).Current == 1
@@ -147,13 +148,13 @@ local stored = Profile.sanitize({
 	Seen = { "Buffalo", JUN[2], DES[1] },
 	IslandStats = {
 		Jungle = { Explorations = 3, CoinsEarned = 400, RunMax = { Distance = 1500, CleanRuns = 2 } },
-		Desert = { Explorations = 9 },
+		Glacier = { Explorations = 9 },
 	},
 })
 local merged = SaveMerge.merge(Profile, mine, stored)
 check("fusion : maximum par champ et par ile", merged.IslandStats.Jungle.Explorations == 5 and merged.IslandStats.Jungle.CoinsEarned == 400
 	and merged.IslandStats.Jungle.RunMax.Distance == 1500 and merged.IslandStats.Jungle.RunMax.CleanRuns == 2)
-check("fusion : l'ile de l'autre serveur est conservee", merged.IslandStats.Desert ~= nil and merged.IslandStats.Desert.Explorations == 9)
+check("fusion : l'ile de l'autre serveur est conservee", merged.IslandStats.Glacier ~= nil and merged.IslandStats.Glacier.Explorations == 9)
 check("fusion : Seen = union", table.find(merged.Seen, JUN[1]) and table.find(merged.Seen, JUN[2]) and table.find(merged.Seen, DES[1]))
 check("fusion : rien ne recule (session en retard)", SaveMerge.merge(Profile, stored, mine).IslandStats.Jungle.Explorations == 5)
 local storedLegacy = { Version = 2, Explorations = 12, JungleUnlocked = true }
