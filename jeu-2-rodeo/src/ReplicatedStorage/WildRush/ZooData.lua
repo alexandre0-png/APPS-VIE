@@ -422,7 +422,38 @@ ZooData.Decorations = {
 		Attract = 1,
 		Size = { 1, 1 },
 	},
+	-- Decors EXCLUSIFS (lot 6, D6) : cosmetiques purs (Attract = 0 : aucun revenu), jamais vendus (Price = 0, hors boutique et
+	-- catalogue), livres une seule fois par drapeau serveur (ZooState.grantBonus, cle de ZooData.BonusDecor). Aucun modele 3D :
+	-- la grille du zoo les dessine comme les autres objets.
+	{
+		Id = "deco_rodeo_first",
+		Name = "Totem du premier rodéo",
+		Kind = "zoo",
+		Style = "safari",
+		Price = 0,
+		Exclusive = "FirstRodeoPack",
+		Attract = 0,
+		Size = { 1, 2 },
+	},
+	{
+		Id = "deco_cycle_day30",
+		Name = "Arche du grand rodéo",
+		Kind = "zoo",
+		Style = "luxury",
+		Price = 0,
+		Exclusive = "CalendarDay30",
+		Attract = 0,
+		Size = { 2, 1 },
+	},
 }
+-- Cle de livraison -> decor exclusif. FirstRodeoPack : achat du Pack Premier Rodeo (profil.OneTimePacks) ; CalendarDay30 :
+-- recompense du jour 30 du calendrier (premier cycle, jamais plus d'un exemplaire).
+ZooData.BonusDecor = {
+	FirstRodeoPack = "deco_rodeo_first",
+	CalendarDay30 = "deco_cycle_day30",
+}
+-- Cles de ZooData.BonusDecor qui se deduisent d'un achat enregistre au profil (OneTimePacks) : rattrapage a la connexion.
+ZooData.BonusFromPack = { FirstRodeoPack = true }
 ZooData.DecorationById = {}
 for _, d in ipairs(ZooData.Decorations) do
 	ZooData.DecorationById[d.Id] = d

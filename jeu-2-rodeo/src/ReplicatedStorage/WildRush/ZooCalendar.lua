@@ -96,6 +96,10 @@ function Calendar.reward(state, day, now)
 		return false, "already_rewarded"
 	end
 	state.calendar.rewarded[key] = true
+	if day == ZooData.CalendarDays then
+		-- jour 30 : decor exclusif du calendrier, livre une seule fois (drapeau serveur), avec les pieces du jour
+		ZooState.grantBonus(state, "CalendarDay30")
+	end
 	return true, e.Reward
 end
 

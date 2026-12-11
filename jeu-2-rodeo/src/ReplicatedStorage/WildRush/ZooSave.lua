@@ -60,6 +60,7 @@ function ZooSave.serialize(state)
 		stats = ZooState.deepCopy(state.stats),
 		calendar = ZooState.deepCopy(state.calendar),
 		robuxGrants = ZooState.deepCopy(state.robuxGrants),
+		bonusGrants = ZooState.deepCopy(state.bonusGrants),
 	}
 	for id, h in pairs(state.habitats) do
 		out.habitats[id] = { level = h.level, decor = ZooState.deepCopy(h.decor), style = h.style }
@@ -244,6 +245,13 @@ function ZooSave.deserialize(data, now)
 			end
 		end
 	end
+	if type(data.bonusGrants) == "table" then
+		for key, v in pairs(data.bonusGrants) do
+			if v == true and type(key) == "string" and ZooData.BonusDecor[key] ~= nil then
+				state.bonusGrants[key] = true
+			end
+		end
+	end
 	if type(data.robuxGrants) == "table" then
 		for receipt, key in pairs(data.robuxGrants) do
 			if
@@ -341,6 +349,10 @@ function ZooSave.merge(mine, storedData, now)
 		end
 	end
 	Shop.pruneReceipts(merged.robuxGrants, Shop.MAX_RECEIPTS)
+	-- decors exclusifs : un drapeau pose n'est jamais retire (union) ; l'inventaire est deja complete ci-dessus
+	for key in pairs(stored.bonusGrants) do
+		merged.bonusGrants[key] = true
+	end
 	-- historique : maximum par jour et par champ
 	for day, d in pairs(stored.stats.days) do
 		local cur = merged.stats.days[day]

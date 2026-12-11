@@ -1,6 +1,13 @@
 -- ZooState : etat du zoo evolutif et utilitaires communs (logique PURE, aucun service Roblox).
 -- Tout est decide par le serveur : le client n'envoie que des identifiants et des cases, jamais un montant ni un temps.
 
+local ZooData
+if script and script.Parent then
+	ZooData = require(script.Parent:WaitForChild("ZooData"))
+else
+	ZooData = require("./ZooData")
+end
+
 local ZooState = {}
 
 ZooState.VERSION = 1
@@ -53,6 +60,22 @@ function ZooState.rng(seed)
 	end
 end
 
+-- Livre UN decor exclusif (ZooData.BonusDecor[key]), une seule fois : le drapeau est ecrit AVANT l'ajout a l'inventaire.
+-- Retourne true si le decor vient d'etre livre, false (aucun effet) si la cle est inconnue ou le decor deja livre.
+function ZooState.grantBonus(state, key)
+	local id = type(key) == "string" and ZooData.BonusDecor[key] or nil
+	if id == nil or type(state) ~= "table" then
+		return false
+	end
+	state.bonusGrants = state.bonusGrants or {}
+	if state.bonusGrants[key] then
+		return false
+	end
+	state.bonusGrants[key] = true
+	state.inventory[id] = math.min((state.inventory[id] or 0) + 1, ZooState.MAX_COUNT)
+	return true
+end
+
 function ZooState.new(now)
 	return {
 		version = ZooState.VERSION,
@@ -72,6 +95,7 @@ function ZooState.new(now)
 		chest = 0, -- niveau du coffre du zoo (0..2) : plafond hors ligne 4 h -> 5 h -> 6 h, achete en pieces
 		stats = { days = {}, totals = { visitors = 0, revenue = 0, expenses = 0 } },
 		calendar = { start = now or 0, cycle = 1, claimed = {}, bought = {}, rewarded = {} },
+		bonusGrants = {}, -- [cleDeLivraison] = true : decors exclusifs deja livres (ZooData.BonusDecor), jamais retire
 		robuxGrants = {}, -- [idRecu] = cleProduit : achats Robux confirmes cote serveur (aucun identifiant Roblox ici)
 	}
 end

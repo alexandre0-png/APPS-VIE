@@ -1,4 +1,33 @@
-# Jeu 2 : Rodéo / WILD RUSH — état du projet (2026-12-04)
+# Jeu 2 : Rodéo / WILD RUSH — état du projet (mis à jour le 2026-12-11)
+
+Mise à jour d'après le code de la branche `claude/jeu2-lot6` (base `claude/jolly-cannon-w2wx5h`). Les décisions D1 à D13 du doc `obsidian-studio/Jeux/Jeu-2-Rodeo-ECONOMIE-PROGRESSION-V2.md` priment sur tout ancien texte. Tout est vérifié par les tests Lune et le faux runtime (`tests/runtime.luau`), jamais dans Studio : les rendus, la mise en page et le ressenti restent à voir en jeu.
+
+## État actuel (résumé)
+- **Structure** : 5 îles de progression (Savane, Jungle, Montagne = Glacier, Neige = Polar, Antique = Olympe + Grande Muraille), 5 niveaux par île, 25 niveaux (`ProgressionTables`, lot 4). Désert, Canyon violet et Montagnes enneigées sont en sommeil. Le Dex compte 115 espèces ; 62 sont jouables en course (`AnimalConfig`).
+- **Une seule monnaie : les pièces** (lot 8, D5). Les gemmes n'existent plus : tout ancien solde est converti à chaque lecture (1 gemme = 100 pièces) ; une récompense de mission écrite en gemmes (`Missions.lua`) est convertie à l'encaissement. L'ancien champ `XP` est lu comme **points de saison** (cosmétiques, jamais dépensés).
+- **Argent de course = caisses d'argent uniquement** (lot 5B, D11). Plus de bonus de distance (`Economy.runReward` supprimé), plus de pièces au sol, captures à 0 pièce. Valeur d'une caisse = 30 × multiplicateur d'île (1 / 1,4 / 1,9 / 2,5 / 3,2) × facteur de distance ; 6 caisses par 1 000 m ; garde-fou 2 000 × île par course. Les missions en partie versent 50 pièces + 20 points de saison.
+- **Récompense de niveau** (lot 4) : 150 / 250 / 400 / 600 / 1 500 × multiplicateur d'île, versée automatiquement une fois (`LevelClaimed`, drapeau écrit avant le crédit) ; niveau 1 sans caisse, Améliorée au niveau 2, Rare aux niveaux 3 et 4, Légendaire au niveau 5 (+ trophée et monture exclusive du boss final).
+- **Caisses de niveau (lot 6)** : compteur `LevelCrates["Palier@Ile"]`, ouverture par le remote `OpenCrate` (validé, 5 appels/s au plus), contenu **fixe en pièces** (Améliorée 50, Rare 150, Légendaire 1 000, × multiplicateur de l'île), aucun tirage, rien de vendu. Détail : `obsidian-studio/Jeux/Jeu-2-Rodeo-IMPL-LOT6-CAISSES.md`.
+- **Missions** (lot 7) : 3 quotidiennes, 5 hebdomadaires sur 6, bonus 3/5, 4/5, 5/5 en pièces fixes ; clés UTC (jour, semaine lundi) ; succès permanents (`Missions.lua`) ; calendrier de 30 jours avec récompense en pièces par jour (`ZooData.CalendarRewards`).
+- **Zoo évolutif** (`ZooService` + modules `Zoo*`, `Habitats`, `Visitors`) : revenu issu des visites, hors ligne à 50 % plafonné à 4 h (5 h / 6 h avec le coffre), versé dans la caisse du zoo. Zoo en service (`GameConfig.Pause.Zoo = false`). 7 styles, plan de zoo, nom du zoo par crédit acheté. 44 décorations, dont 2 décors exclusifs cosmétiques (voir ci-dessous).
+- **Décors exclusifs (lot 6, D6)** : « Totem du premier rodéo » (Pack Premier Rodéo) et « Arche du grand rodéo » (jour 30 du calendrier). Cosmétiques purs (attractivité 0), jamais vendus, livrés une seule fois par drapeau serveur `bonusGrants` du zoo.
+- **Monétisation** (lot 8) : Revive Robux 45 R$ (3 par course au plus) + seconde chance en pièces, une par course : 1 000 / 3 000 / 6 000 / 12 000 / 20 000 pièces selon l'île. Pack Premier Rodéo : 10 000 pièces + 7 jours de Mule + décor exclusif, achat unique, 7 premiers jours du compte. Quatre passes sans effet livré (`MountSlot`, `DailyBonus`, `CustomPack`, `SeasonPremium`) sont `Sale = false`. `ShopCatalog.ForSale` vaut `true` dans le code (mise en vente décidée par l'utilisateur, hors de ces lots) ; aucun produit, prix ni état de vente n'a été créé ou modifié depuis le code.
+- **Boss** : 3 par île (niveaux 3, 4, 5), Lion ancestral en 3 phases avec épreuves de monture ; première victoire du boss final = récompense du niveau 5 ; 3 rejeux payés par jour ; récompense : trophée, animal exclusif (profil seulement, pas de modèle), île suivante débloquée.
+- **Sauvegarde** : `WildRush_PlayerData_V2` + zoo séparé, `SaveMerge` (monotone ; delta pour `Coins`, `Revives`, `ZooNameCredits` et, depuis le lot 6, `LevelCrates`), jeton d'écriture, verrou de session, aucune écriture si le chargement a échoué.
+- **Tests** : `tools/run_tests.sh` (71 fichiers Lune, dont `runtime.luau`, le faux serveur et faux client) ; `stylua --check src` ; `tools/economy_sim.py` recalcule les tableaux du doc économie.
+
+## Reste à valider dans Studio (jamais vu en vrai)
+Sensation du saut et du lasso, lisibilité des caisses d'argent (placement, rayon de contact, animation de pièces), carte et écrans (mise en page mobile), écran « Récompenses » et animation d'ouverture des caisses, rendu des animaux FBX (rig, pivots, orientation), sons (`GameConfig.Sounds` vide), bateau et zoo 3D, ProcessReceipt et DataStore réels.
+
+## Limites et dettes connues
+- Piste d'événements temporaires (§14.2 du doc) : non faite. `SeasonPass.FREE_COINS/PREMIUM_COINS` donnent encore des pièces (D5 : cosmétique seulement), non câblé.
+- Produits Roblox des 4 passes sans effet : toujours créés côté plateforme (à retirer ou à rendre utiles par l'utilisateur) ; le 5e skin de boss (mythique) et 4 skins de boss n'ont pas de rendu livré.
+- Anciens champs `MissionsRefreshAt` et `Challenges` : inutilisés. `TestUnlock` donne 10 revives en mode test.
+- Boss des îles autres que la Savane : données testées par simulation, comportement en jeu à vérifier.
+- La liste « Niveaux validés » de l'écran Récompenses inclut aussi les niveaux marqués par la migration sans versement (le drapeau ne distingue pas les deux cas).
+
+## Historique détaillé (plus ancien, conservé pour mémoire)
+Les sections suivantes décrivent des étapes passées. Quand elles contredisent la section « État actuel », c'est cette dernière qui fait foi (gemmes, bonus de distance et « 2 gemmes » de l'ancienne mission boss n'existent plus : récompense de boss en pièces et trophée).
 
 ## Boss Lion ancestral (2026-12-06) — code fait, non testé dans Studio
 3 phases, épreuves de monture, récompenses (pièces, trophée, animal exclusif dans le profil), jungle débloquée pour toujours. Tests Lune : `tests/lionboss.luau` ; scénario serveur : `tests/runtime.luau` (6b). Reste : modèle et monture jouable de l'animal exclusif, interface du trophée, réglage en Studio, et les 5 espèces de savane manquantes (le niveau 5 exige 10 espèces, 5 sont modélisées). Détails : `obsidian-studio/Jeux/Jeu-2-Rodeo-BOSS-LION.md`.
@@ -15,7 +44,7 @@ Module Behaviour (errance, fuite, charge, stable) branché sur les animaux sauva
 ## Étape 1 du cahier de progression : course et lasso — fermeture
 Vérifié par les tests (Lune et banc d'essai) : saut-lasso (trajectoire, ciblage, maintien, grâce, chute), canon de départ, collisions, obstacles, boss, coffres et capacités, sauvegarde et fusion, reprise après déconnexion.
 À valider dans Studio avant de fermer : sensation du saut et du tir, lisibilité du cercle et de la corde, distance de saut, durée du maintien, chute après un lasso raté.
-Zoo-bateau mis en pause (`GameConfig.Pause.Zoo = true`) : le joueur reste sur la piste, pas de bouton ZOO, pas de zones payantes, code conservé.
+Zoo-bateau : mis en pause à l'époque ; aujourd'hui `GameConfig.Pause.Zoo = false` (zoo en service).
 
 ## Modèles approuvés (v1) — branchés, à vérifier dans Studio
 Bateau (3 étapes), enclos (3 niveaux), canon, visiteurs : branchés avec repli. Étape du bateau par niveau : à définir par l'utilisateur. Enclos provisoires non alignés sur les emplacements du modèle.
@@ -67,17 +96,17 @@ Remplace l'ancien lasso « depuis la selle avec laisse » (Rules.lassoCheck / ta
 
 
 ## Étape 4 (interface) — faite côté code, sons en attente
-- Client : boutons ZOO et MISSIONS (hors course), panneau défilant (encaisser, améliorer un habitat, réclamer une mission), affichage des gemmes, messages du boss. Mobile et PC (boutons tactiles + clavier A/D/Espace/E déjà là). Le client rejoue sans erreur tous les messages serveur dans le banc de test.
+- Client : boutons ZOO et MISSIONS (hors course), panneau défilant (encaisser, améliorer un habitat, réclamer une mission), messages du boss (l'affichage des gemmes a été retiré au lot 8). Mobile et PC (boutons tactiles + clavier A/D/Espace/E déjà là). Le client rejoue sans erreur tous les messages serveur dans le banc de test.
 - Sons : `GameConfig.Sounds` (Start, Capture, Crash, Mission, BossCharge, BossDefeated) vides ; le client ne joue rien tant qu'un id n'est pas renseigné. Les sons restent à synthétiser, téléverser et faire modérer (aucun téléversement fait ici).
 - Non vérifié : mise en page réelle (tailles, lisibilité mobile), à voir dans Studio.
 
 ## Étape 3 (boss Buffle Alpha) — faite
 - `Boss.lua` (pur) : machine à états idle → intro → 8 × (annonce 1,4 s → charge 0,45 s → pause 0,8 s) → vaincu ; boss à 1000 m puis tous les 2000 m. Charges sur 2 à 4 couloirs (jamais 3 consécutifs, ≥ 2 libres) ; un saut n'esquive pas ; esquive prouvée par simulation (22 080 cas avec la vraie physique latérale et 0,35 s de réaction).
-- Serveur : couloirs rouges au sol, modèle du boss agrandi, récompense 400 pièces + mission `p_boss` (300 pièces, 2 gemmes), course terminée avec la raison `Boss` si écrasé. Colère suspendue pendant le combat (sinon la monture de départ, 12 s, ne tient pas les ~23 s du combat).
+- Serveur : couloirs rouges au sol, modèle du boss agrandi, récompense en pièces + mission `p_boss` (ancienne version : 300 pièces et 2 gemmes ; aujourd'hui pièces seulement, gemmes converties), course terminée avec la raison `Boss` si écrasé. Colère suspendue pendant le combat (sinon la monture de départ, 12 s, ne tient pas les ~23 s du combat).
 - Limites : visuels provisoires (réutilise le modèle du buffle) ; pas d'animation ni de son ; équilibrage non testé en vrai.
 
 ## Étape 2 (branchement serveur) — faite
-- `Services/Progress.lua` branche `Zoo`, `Missions`, `Economy` sur le profil : habitat à chaque capture/découverte, événements de mission (distance, pièces, capture, obstacle, découverte, fin de course, habitat), bonus de distance de fin de course (`Economy.runReward`), gemmes uniquement par mission.
+- `Services/Progress.lua` branche `Zoo`, `Missions`, `Economy` sur le profil : habitat à chaque capture/découverte, événements de mission (distance, pièces, capture, obstacle, découverte, fin de course, habitat), (ancienne version : bonus de distance `Economy.runReward` et gemmes, supprimés aux lots 5B et 8 : argent de course par caisses d'argent, monnaie unique).
 - Remotes (arguments validés, cadence limitée, rien d'autre que l'identifiant ne vient du client) : `ZooUpgrade(espèce)`, `ZooCollect`, `MissionClaim(id)`, `ProgressRequest` ; le serveur répond par `Update("Progress", vue)`.
 - `Profile` : champs `Gems`, `Zoo`, `Missions` (blobs bornés) ; `SaveMerge` conserve les habitats déjà stockés ; `DataService.setBeforeSave` sérialise les états avant chaque écriture.
 - `tests/runtime.luau` : banc « faux runtime Roblox » qui exécute le vrai serveur (bot qui esquive et lasse, rejouer, DataStore en panne, déconnexion en course, arguments hostiles, zoo/missions). Ne remplace pas Studio (pas de physique, rendu ni réplication).
@@ -100,7 +129,7 @@ Remplace l'ancien lasso « depuis la selle avec laisse » (Rules.lassoCheck / ta
 - Le personnage et les montures sont déplacés côté serveur (pièces ancrées) : un léger saccadé est possible sous latence. Prédiction client à envisager.
 - Pouvoir « Water » du crocodile et « Sprint » (zèbre, tigre) : seulement via la vitesse de base, pas de mécanique dédiée.
 - `selene` local sans std Roblox (réseau restreint) : lint impossible, remplacé par `tests/syntax.luau` (compilation) + relecture.
-- `Economy.CONFIG.Prices` (habitat_*, animal_*, skins, boosts) n'est pas utilisé : les coûts d'habitat viennent de `Zoo.CONFIG.UpgradeCost`. Pas de boutique pour l'instant.
+- `Economy.CONFIG.Prices` a été supprimé (lot 8) ; les coûts d'habitat viennent de `Habitats`/`Zoo`. La boutique Robux existe (`ShopCatalog`).
 
 ## Reste à faire
 Lobby minimal, interface zoo/missions, boss Buffle Alpha, modèles Blender importés, sons/effets, animations de pattes, boutiques optionnelles, tests Studio mobile.

@@ -237,7 +237,7 @@ function Profile.default()
 		Seen = { Profile.STARTER_ANIMAL }, -- especes RENCONTREES (distinct de Discovered/CapturedSpecies = captures)
 		IslandStats = {}, -- compteurs de progression PAR ILE (voir Profile.cleanIslandEntry)
 		LevelClaimed = {}, -- niveaux valides ET recompenses : LevelClaimed[ile]["1".."5"] = true (jamais deux fois)
-		LevelCrates = {}, -- caisses de niveau gagnees, en attente d'ouverture : { [palier] = nombre }
+		LevelCrates = {}, -- caisses de niveau gagnees, en attente d'ouverture : { ["Palier@Ile"] = nombre } (lot 6)
 		RunMax = { DistinctAnimals = 0, Distance = 0, Swaps = 0, Survival = 0, CleanRuns = 0 },
 		XP = 0,
 		RunMissions = {},
@@ -398,20 +398,22 @@ function Profile.cleanLevelClaimed(value)
 	return out
 end
 
--- Caisses de niveau gagnees, pas encore ouvertes : { [palier] = nombre } (paliers texte courts, 8 au plus).
+-- Caisses de niveau gagnees, pas encore ouvertes : { [cle] = nombre }. Cle = "Palier@Ile" (LevelCrates.key) ou, pour une
+-- ancienne sauvegarde (lot 4), le palier seul. Cles texte de 24 caracteres au plus, 16 au plus (3 paliers x 5 iles).
 function Profile.cleanLevelCrates(value)
 	local out, n = {}, 0
 	if type(value) == "table" then
 		local names = {}
 		for k in pairs(value) do
-			if type(k) == "string" and #k > 0 and #k <= 16 then
+			if type(k) == "string" and #k > 0 and #k <= 24 then
 				table.insert(names, k)
 			end
 		end
 		table.sort(names)
 		for _, k in ipairs(names) do
-			if n < 8 then
-				out[k] = boundedInt(value[k], 100000, 0)
+			local count = boundedInt(value[k], 100000, 0)
+			if count > 0 and n < 16 then -- un compteur a zero n'est pas conserve (absent = 0)
+				out[k] = count
 				n += 1
 			end
 		end

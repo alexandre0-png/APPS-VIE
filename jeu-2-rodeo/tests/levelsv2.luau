@@ -143,9 +143,9 @@ check("recompense : niveau ou ile invalide = nil", LevelRewards.reward("Atlantis
 do
 	local data = { Coins = 10 }
 	local r = LevelRewards.claim(data, "Jungle", 2)
-	check("claim : verse une fois", r ~= nil and r.Coins == 350 and data.Coins == 360 and data.LevelCrates.Amelioree == 1)
+	check("claim : verse une fois", r ~= nil and r.Coins == 350 and data.Coins == 360 and data.LevelCrates["Amelioree@Jungle"] == 1)
 	check("claim : drapeau LevelClaimed[ile][niveau]", LevelRewards.isClaimed(data, "Jungle", 2) and data.LevelClaimed.Jungle["2"] == true and not LevelRewards.isClaimed(data, "Jungle", 3))
-	check("claim : deuxieme appel = rien", LevelRewards.claim(data, "Jungle", 2) == nil and data.Coins == 360 and data.LevelCrates.Amelioree == 1)
+	check("claim : deuxieme appel = rien", LevelRewards.claim(data, "Jungle", 2) == nil and data.Coins == 360 and data.LevelCrates["Amelioree@Jungle"] == 1)
 	for _ = 1, 20 do
 		LevelRewards.claim(data, "Jungle", 2)
 	end
@@ -191,7 +191,7 @@ do
 	check("process : niveau 2 refuse sans habitat niveau 2", #g == 0 and data.Coins == 150)
 	st.HabitatLevels = { 2 }
 	g = LevelRewards.process(data, ctx())
-	check("process : niveau 2 verse (250 + caisse Amelioree)", #g == 1 and g[1].Level == 2 and data.Coins == 400 and data.LevelCrates.Amelioree == 1)
+	check("process : niveau 2 verse (250 + caisse Amelioree)", #g == 1 and g[1].Level == 2 and data.Coins == 400 and data.LevelCrates["Amelioree@Savanna"] == 1)
 	-- niveaux enchaines : tout est valide d'un coup, dans l'ordre, une fois chacun
 	st.Explorations, st.SpeciesCaptured, st.SpeciesDiscovered = 20, 8, 10
 	st.RunMax = { DistinctAnimals = 5 }
@@ -200,7 +200,7 @@ do
 	check("process : niveaux 3 et 4 verses d'un coup, le 5 attend le boss", #g == 2 and g[1].Level == 3 and g[2].Level == 4 and data.Coins == 400 + 400 + 600)
 	st.BossDefeated = true
 	g = LevelRewards.process(data, ctx())
-	check("process : boss vaincu = niveau 5 (1500 + caisse Legendaire), puis Jungle non commencee", #g == 1 and g[1].Level == 5 and g[1].Final and data.Coins == 2900 and data.LevelCrates.Legendaire == 1)
+	check("process : boss vaincu = niveau 5 (1500 + caisse Legendaire), puis Jungle non commencee", #g == 1 and g[1].Level == 5 and g[1].Final and data.Coins == 2900 and data.LevelCrates["Legendaire@Savanna"] == 1)
 	check("process : plus rien ensuite", #LevelRewards.process(data, ctx()) == 0 and data.Coins == 2900)
 	-- un niveau ne se paie pas si un precedent n'est pas valide (ordre)
 	local d2 = { Coins = 0, LevelClaimed = {} }
@@ -296,7 +296,7 @@ do
 	local mine = Profile.sanitize({ LevelClaimed = { Savanna = { ["1"] = true, ["2"] = true }, Jungle = { ["1"] = true } }, LevelCrates = { Rare = 2 } })
 	check("profil : LevelClaimed conserve", mine.LevelClaimed.Savanna["2"] == true and mine.LevelClaimed.Jungle["1"] == true and mine.LevelCrates.Rare == 2)
 	local hostile = Profile.sanitize({ LevelClaimed = { Savanna = { ["1"] = true, ["99"] = true, ["x"] = true, ["3"] = "oui" }, [""] = {}, Bad = 5 }, LevelCrates = { Rare = -4, [""] = 1 } })
-	check("profil : donnees hostiles assainies", hostile.LevelClaimed.Savanna["1"] == true and hostile.LevelClaimed.Savanna["99"] == nil and hostile.LevelClaimed.Savanna["x"] == nil and hostile.LevelClaimed.Savanna["3"] == nil and hostile.LevelClaimed.Bad == nil and hostile.LevelCrates.Rare == 0)
+	check("profil : donnees hostiles assainies", hostile.LevelClaimed.Savanna["1"] == true and hostile.LevelClaimed.Savanna["99"] == nil and hostile.LevelClaimed.Savanna["x"] == nil and hostile.LevelClaimed.Savanna["3"] == nil and hostile.LevelClaimed.Bad == nil and hostile.LevelCrates.Rare == nil)
 	local stored = Profile.sanitize({ LevelClaimed = { Savanna = { ["1"] = true, ["3"] = true }, Polar = { ["1"] = true } }, LevelCrates = { Rare = 1, Legendaire = 1 } })
 	local merged = SaveMerge.merge(Profile, mine, stored)
 	check("fusion : union des niveaux valides (jamais retires)", merged.LevelClaimed.Savanna["1"] and merged.LevelClaimed.Savanna["2"] and merged.LevelClaimed.Savanna["3"] and merged.LevelClaimed.Jungle["1"] and merged.LevelClaimed.Polar["1"])

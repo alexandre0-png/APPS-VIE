@@ -320,6 +320,8 @@ function ZooService.attach(player)
 	end)
 	rec.Loading = false
 	rec.Dirty = true
+	-- decor exclusif du Pack Premier Rodeo : livre au recu ; ici, rattrapage si le zoo n'etait pas disponible a ce moment
+	ZooShop.reconcilePacks(rec.State, data.OneTimePacks)
 	return true
 end
 
@@ -654,13 +656,22 @@ end
 
 -- Appele par le gestionnaire de recu APRES la sauvegarde du credit : applique tout de suite le nom attendu.
 function ZooService.onReceiptGranted(userId, decision)
-	if not (decision and decision.Grant and decision.Grant.ZooNameCredit) then
+	local grant = decision and decision.Grant
+	if not (grant and (grant.ZooNameCredit or grant.BonusDecor)) then
 		return
 	end
 	local player = Players:GetPlayerByUserId(userId)
 	local rec = player and records[player]
 	local data = player and liveData(player)
 	if not rec or not data or rec.Failed or rec.Loading then
+		return -- zoo indisponible : le decor sera livre a la connexion (ZooShop.reconcilePacks, d'apres OneTimePacks)
+	end
+	if grant.BonusDecor and ZooState.grantBonus(rec.State, grant.BonusDecor) then
+		rec.Dirty = true
+		task.spawn(ZooService.save, player)
+	end
+	if not grant.ZooNameCredit then
+		ZooService.push(player)
 		return
 	end
 	local pending = rec.PendingName
