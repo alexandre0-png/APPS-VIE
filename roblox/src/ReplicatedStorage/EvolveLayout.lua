@@ -90,10 +90,14 @@ local function dataOf(state)
 	return { slots = type(st.slots) == "table" and st.slots or {}, equip = type(st.equip) == "table" and st.equip or {}, battle = { team = team } }
 end
 
-local function capOf(state)
+-- Capacité lue dans l'état client, bornée : jamais plus que max(Config.SLOTS_MAX, MAX_ROWS, nombre de cases du tableau) (un état reçu avec cap = 1e9
+-- faisait parcourir 1e9 cases à Evolution.pickSacrifices : interface figée). Les cases au-delà n'existent pas, le verdict est inchangé.
+local function capOf(state, Config)
 	local c = type(state) == "table" and state.cap
 	if isNum(c) and c >= 1 then
-		return math.floor(c)
+		local slots = type(state.slots) == "table" and state.slots or {}
+		local maxSlots = type(Config) == "table" and isNum(Config.SLOTS_MAX) and Config.SLOTS_MAX or 0
+		return math.min(math.floor(c), math.max(maxSlots, EvolveLayout.MAX_ROWS, #slots))
 	end
 	return 0
 end
@@ -105,7 +109,7 @@ function EvolveLayout.estimate(Config, E, state, i)
 	if type(E) ~= "table" or not cfg then
 		return { ok = false, code = "disabled", need = need }
 	end
-	local d, cap = dataOf(state), capOf(state)
+	local d, cap = dataOf(state), capOf(state, Config)
 	local ok, code = E.targetCheck(Config, d, i, cap)
 	if not ok then
 		return { ok = false, code = code, need = need }
@@ -124,7 +128,7 @@ function EvolveLayout.list(Config, E, state)
 	local rows = {}
 	local st = type(state) == "table" and state or {}
 	local slots = type(st.slots) == "table" and st.slots or {}
-	local cap = capOf(st)
+	local cap = capOf(st, Config)
 	for i = 1, math.min(cap, EvolveLayout.MAX_ROWS) do
 		local sl = slots[i]
 		if type(sl) == "table" and sl.k == "p" and type(Config.PETS) == "table" and Config.PETS[sl.p] ~= nil then

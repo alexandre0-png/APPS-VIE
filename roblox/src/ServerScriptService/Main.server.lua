@@ -2217,6 +2217,12 @@ local function guardsStep(dt)
 			if state == "chase" and troot then -- visée avec avance : plus de poursuite en ligne droite derrière un joueur rapide
 				local ld = (IC.lead or 0.6) * 0.5
 				goal = Vector3.new(troot.Position.X + tvx * ld, g.pos.Y, troot.Position.Z + tvz * ld)
+				-- approche finale : voleur à portée de l'avance + frappe -> on vise le voleur lui-même. Sinon, un voleur immobile dont la vitesse lue reste
+				-- celle d'un recul (coup précédent) ou d'une poussée contre un mur fait viser un point AU-DELÀ de lui : l'ours s'y arrête, hors de portée de frappe.
+				local lead = math.sqrt((tvx * ld) ^ 2 + (tvz * ld) ^ 2)
+				if ((troot.Position - g.pos) * Vector3.new(1, 0, 1)).Magnitude <= lead + GC.attackRange then
+					goal = Vector3.new(troot.Position.X, g.pos.Y, troot.Position.Z)
+				end
 			else
 				goal = g.last
 			end

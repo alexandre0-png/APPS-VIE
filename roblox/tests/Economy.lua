@@ -185,9 +185,15 @@ function Economy.run(Config, Rules, minutes, opts)
 	for t, v in pairs(avgInc) do
 		avgInc[t] = v / nInc[t]
 	end
+	local sellBelowMemo = {} -- Config.PETS et avgInc sont fixes pendant une simulation : seuil calculé une fois par rareté (Config.tierRank parcourt tout le bestiaire)
 	local function sellBelow(tier)
-		local rk = Config.tierRank(tier) -- rang parmi les raretés publiées (= ancien indice pour les 18 espèces historiques)
-		return math.max(Config.PETS[1].inc * 6 * (rk ^ 2), SELL_AVG * (avgInc[tier] or 0))
+		local v = sellBelowMemo[tier]
+		if v == nil then
+			local rk = Config.tierRank(tier) -- rang parmi les raretés publiées (= ancien indice pour les 18 espèces historiques)
+			v = math.max(Config.PETS[1].inc * 6 * (rk ^ 2), SELL_AVG * (avgInc[tier] or 0))
+			sellBelowMemo[tier] = v
+		end
+		return v
 	end
 	local function makeRoom(tier, doSell, price)
 		local i = freeSlot()
