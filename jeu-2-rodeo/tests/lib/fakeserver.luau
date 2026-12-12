@@ -706,6 +706,14 @@ function FakeServer.new(opts)
 		end
 		return p
 	end
+	rawget(Players, "_ext").GetPlayerByUserId = function(_, userId)
+		for _, p in ipairs(playerList) do
+			if p.UserId == userId then
+				return p
+			end
+		end
+		return nil
+	end
 	local Marketplace = Inst.new("MarketplaceService")
 	services.MarketplaceService = Marketplace
 

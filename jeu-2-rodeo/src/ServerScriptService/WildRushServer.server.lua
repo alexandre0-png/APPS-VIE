@@ -1041,8 +1041,8 @@ end
 
 local function enterHub(player)
 	local run = runs[player]
-	if not run or run.Active then
-		return
+	if not run or run.Active or run.Starting then
+		return -- course en cours ou en demarrage (JOUER puis ZOO) : transition refusee (audit D8)
 	end
 	local hub = refreshHub(player, run)
 	if run.Active or runs[player] ~= run then
@@ -1070,7 +1070,14 @@ end
 
 -- Entree au hub protegee (audit D3) : une erreur est journalisee, l'appelant continue (Loaded, Progress, tutoriel).
 local function safeEnterHub(player)
+	local run = runs[player]
+	if run then
+		run.HubEntering = (run.HubEntering or 0) + 1 -- construction du bateau en cours (audit D7)
+	end
 	local ok, err = pcall(enterHub, player)
+	if run then
+		run.HubEntering -= 1
+	end
 	if not ok then
 		warn("[WildRush] entree au hub en erreur :", err)
 	end
@@ -1084,6 +1091,9 @@ HubEnterRemote.OnServerEvent:Connect(function(player)
 		return
 	end
 	local current = runs[player]
+	if current and (current.Active or current.Starting or (current.HubEntering or 0) > 0) then
+		return -- audit D7 : ni visite comptee pendant une course, ni bateau reconstruit en double pendant sa construction
+	end
 	if current and current.InHub then
 		-- deja au hub : pas de visite supplementaire ; mais un bateau en retard (plan change depuis) est reconstruit (B1)
 		if hubs[player] and hubs[player].Dirty then
@@ -1860,25 +1870,6 @@ end)
 
 -- BOUCLE DE COURSE
 
--- CHUTE apres un lasso rate : le cavalier retombe en roulant (FallTime) avant l'ecran de fin, au lieu d'une fin sechee.
-local function stepFall(run, dt)
-	local fall = run.Fall
-	fall.T += dt
-	local u = math.clamp(fall.T / GameConfig.Flight.FallTime, 0, 1)
-	run.Z -= fall.Speed * (1 - u) * dt
-	run.Distance = math.max(run.Distance, -run.Z)
-	checkZones(run)
-	local y = 1 + (fall.StartY - 1) * (1 - u * u)
-	local character = run.Player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if root then
-		root.CFrame = CFrame.new(run.Track:WorldPosition(run.X, y, run.Z)) * CFrame.Angles(u * math.pi * 3, 0, 0)
-	end
-	if fall.T >= GameConfig.Flight.FallTime then
-		endRun(run, "Missed")
-	end
-end
-
 -- MANGER (Lion, habitat >= 3) : au contact d'un animal sauvage eligible (PerkRuntime.eatContact), l'animal est retire comme un
 -- animal capture mais SANS collection ni decouverte ; pieces bonus (plafond de course) et colere reculee. Au plus 1 repas par
 -- 0,5 s et 40 par course (PerkRuntime.tryEat) ; jamais pendant un vol (lasso), ni contre le boss. Aucun input client.
@@ -1974,10 +1965,6 @@ end
 
 local function stepRun(run, dt)
 	local player = run.Player
-	if run.Fall then
-		stepFall(run, dt)
-		return
-	end
 	local data = DataService.data(player)
 	run.PerkClock += dt
 	local animal = animalOf(run, run.Animal)
@@ -2207,6 +2194,7 @@ local function startRun(player, mode)
 	end
 	run.LastRun = now
 	run.Runs += 1
+	run.Starting = true -- demarrage en cours : l'entree au hub est refusee jusqu'a Active (audit D8)
 	-- Tutoriel : « Tutorial » tant qu'il n'est pas termine, sinon course normale.
 	-- Le mode est decide ICI par l'etat serveur : la demande du client ne peut pas forcer l'entrainement.
 	local tutorialMode = Tutorial.runMode(player, mode)
@@ -2274,8 +2262,10 @@ local function startRun(player, mode)
 	)
 	hideBoss(run)
 	chooseStartMount(run, data) -- monture choisie avant le depart
+	setTrackShown(run, true) -- chargement d'asset possible ci-dessus : la piste est remise juste avant le depart (audit D8)
 	placeAtStart(run, true)
 	run.Active = true
+	run.Starting = nil
 	if run.Tutorial then
 		run.TutSpecies = Tutorial.lesson(player, true) -- premier animal NOUVEAU : un seul animal facile a lasser
 		run.TutSpec, run.TutSeen, run.TutReward, run.TutCaptured, run.TutFails = nil, 0, 0, {}, 0
@@ -2333,7 +2323,14 @@ RunRemote.OnServerEvent:Connect(function(player, mode)
 		end
 		return
 	end
-	startRun(player, mode == "Boss" and mode or nil)
+	local ok, err = pcall(startRun, player, mode == "Boss" and mode or nil)
+	if not ok then
+		local run = runs[player]
+		if run then
+			run.Starting = nil -- jamais de hub bloque apres un depart rate
+		end
+		warn("[WildRush] depart de course en erreur :", err)
+	end
 end)
 
 -- Guide : le client ne peut valider AUCUNE etape. Ses seules demandes : « Skip » (PASSER, toujours accepte tant que le
@@ -2754,7 +2751,15 @@ do
 			-- verrou de session non confirme : recu mis en attente (NotProcessedYet), rejoue a la reprise du verrou
 			canCredit = function(userId)
 				local p = Players:GetPlayerByUserId(userId)
-				return p ~= nil and not DataService.isEphemeral(p) and DataService.canCredit(p) -- mode test Studio : aucun achat reel
+				-- audit D9 : un profil en echec (ou jamais ecrit) ne recoit aucun achat en memoire : le recu attend
+				-- (NotProcessedYet) et Roblox le rejoue sur un serveur ou le profil se charge
+				local profile = p and DataService.get(p)
+				return p ~= nil
+					and profile ~= nil
+					and not profile.Failed
+					and not profile.NoSave
+					and not DataService.isEphemeral(p)
+					and DataService.canCredit(p) -- mode test Studio : aucun achat reel
 			end,
 			dataOf = function(userId)
 				local p = Players:GetPlayerByUserId(userId)

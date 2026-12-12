@@ -186,7 +186,7 @@ end
 -- recu rejoue) ; une erreur dedans ne remet pas l'achat en cause (le credit est deja ecrit et sauvegarde).
 -- Renvoie "PurchaseGranted" ou "NotProcessedYet" (valeurs a mapper sur Enum.ProductPurchaseDecision cote serveur).
 local inFlight = {}
-local unsaved = {} -- [PurchaseId] = decision : accorde en memoire, ecriture pas encore confirmee (onGranted en attente)
+local unsaved = {} -- [PurchaseId] = { Decision, PlayerId } : accorde en memoire, ecriture pas encore confirmee (onGranted en attente)
 
 function Purchases.process(receipt, deps)
 	local id = type(receipt) == "table" and receipt.PurchaseId or nil
@@ -257,14 +257,14 @@ function Purchases.processOnce(receipt, deps)
 		if pending then
 			unsaved[id] = nil
 			if deps.onGranted then
-				pcall(deps.onGranted, receipt.PlayerId, pending)
+				pcall(deps.onGranted, receipt.PlayerId, pending.Decision)
 			end
 		end
 		return "PurchaseGranted"
 	end
 	Purchases.apply(data, receipt, decision, now) -- l'annulation retournee n'est volontairement pas utilisee ici
 	if not saved(receipt.PlayerId) then
-		unsaved[id] = decision
+		unsaved[id] = { Decision = decision, PlayerId = receipt.PlayerId }
 		return "NotProcessedYet"
 	end
 	if deps.onGranted then
@@ -319,6 +319,23 @@ function Purchases.forgetDeferred(userId)
 			deferred[id] = nil
 		end
 	end
+	-- accords en memoire jamais confirmes ecrits (audit D12) : oublies aussi, Roblox rejouera le recu ailleurs
+	for id, u in pairs(unsaved) do
+		if u.PlayerId == userId then
+			unsaved[id] = nil
+		end
+	end
+end
+
+-- Accords en memoire dont l'ecriture n'est pas confirmee (userId nil = tous).
+function Purchases.unsavedCount(userId)
+	local n = 0
+	for _, u in pairs(unsaved) do
+		if userId == nil or u.PlayerId == userId then
+			n += 1
+		end
+	end
+	return n
 end
 
 return Purchases

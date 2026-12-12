@@ -368,6 +368,150 @@ do
 	check("6 : liste toujours bornee", #Profile.sanitize({ Variants = many }).Variants <= Profile.MAX_VARIANTS)
 end
 
+-- 7a. HubEnter pendant une course : aucune visite ; pendant la construction du bateau : une seule reconstruction
+do
+	local w = FakeServer.new({ zooPaused = false })
+	local DataService = w.module("Services/DataService")
+	local BoatFactory = w.module("Services/BoatFactory")
+	local h = w.join(5501, "Hal")
+	w.advance(2)
+	check("7a : course demarree", startRun(w, h) == 1)
+	local visits = DataService.data(h).Visits or 0
+	for _ = 1, 4 do
+		w.fire(w.Remotes.HubEnter, h)
+		w.advance(0.25)
+	end
+	check("7a : aucune visite comptee pendant la course", (DataService.data(h).Visits or 0) == visits)
+	-- fin de course puis spam de HubEnter pendant une construction lente du bateau
+	w.respawn(h)
+	w.advance(1.5)
+	local realBuild = BoatFactory.build
+	local builds = 0
+	BoatFactory.build = function(...)
+		builds += 1
+		w.task.wait(0.6)
+		return realBuild(...)
+	end
+	w.advance(0.3)
+	builds = 0
+	local visits2 = DataService.data(h).Visits or 0
+	-- sortie du hub simulee : course puis fin, pour que HubEnter compte une vraie entree
+	check("7a : seconde course", startRun(w, h) == 2)
+	local ZooService = w.module("Services/ZooService")
+	local realHandle = ZooService.handle
+	ZooService.handle = function()
+		return { ok = true } -- amelioration acceptee : le bateau est a reconstruire
+	end
+	w.fire(w.Remotes.ZooAction, h, { action = "upgrade" })
+	ZooService.handle = realHandle
+	builds = 0
+	w.respawn(h) -- reapparition : retour au hub (une construction lente)
+	w.advance(0.1)
+	for _ = 1, 4 do
+		w.fire(w.Remotes.HubEnter, h)
+		w.advance(0.21)
+	end
+	w.advance(2)
+	check("7a : une seule reconstruction pendant la construction (" .. builds .. ")", builds <= 1)
+	check("7a : au plus une visite pour ce retour", (DataService.data(h).Visits or 0) - visits2 <= 1)
+	BoatFactory.build = realBuild
+	check("7a : aucune erreur", w.threadErrors() == 0)
+end
+
+-- 7b. JOUER puis ZOO tout de suite : la course ne part jamais sur une piste retiree de la scene
+do
+	local w = FakeServer.new({ zooPaused = false })
+	local Track = w.module("Services/Track")
+	local ZooService = w.module("Services/ZooService")
+	local i = w.join(5502, "Ivy")
+	w.advance(2)
+	local realReset = Track.Reset
+	Track.Reset = function(self, ...)
+		w.task.wait(0.5) -- premier chargement d'un modele (AssetLoader) pendant le depart
+		return realReset(self, ...)
+	end
+	local realHandle = ZooService.handle
+	ZooService.handle = function()
+		return { ok = true } -- amelioration acceptee : le bateau est a reconstruire
+	end
+	w.advance(1.1)
+	w.fire(w.Remotes.Run, i)
+	w.advance(0.1)
+	w.fire(w.Remotes.ZooAction, i, { action = "upgrade" })
+	w.fire(w.Remotes.HubEnter, i)
+	w.advance(2)
+	Track.Reset = realReset
+	ZooService.handle = realHandle
+	local started = w.events(i, "RunStarted")
+	check("7b : course demarree", #started == 1)
+	check("7b : piste dans la scene pendant la course", w.trackFolder(i) ~= nil)
+	local lastHub = w.events(i, "Hub")
+	check("7b : dernier etat = hors hub", lastHub[#lastHub] ~= nil and lastHub[#lastHub][3].Enabled == false)
+	-- apres la course, le hub refonctionne
+	w.respawn(i)
+	w.advance(1.5)
+	lastHub = w.events(i, "Hub")
+	check("7b : retour au hub ensuite", lastHub[#lastHub][3].Enabled == true)
+	check("7b : aucune erreur", w.threadErrors() == 0)
+end
+
+-- 7c. accords Robux non confirmes ecrits : oublies au depart du joueur (Purchases.forgetDeferred)
+do
+	local Purchases = require("../src/ReplicatedStorage/WildRush/Purchases")
+	local ShopCatalog = require("../src/ReplicatedStorage/WildRush/ShopCatalog")
+	local revive
+	for _, p in ipairs(ShopCatalog.Products) do
+		if p.Key == "Revive" then
+			revive = p
+		end
+	end
+	local data = { Coins = 0, Revives = 0, Receipts = {} }
+	local deps = {
+		dataOf = function()
+			return data
+		end,
+		save = function()
+			return false -- ecriture en echec
+		end,
+	}
+	local r = Purchases.process({ PlayerId = 77, ProductId = revive.Id, PurchaseId = "rb-1" }, deps)
+	check("7c : ecriture en echec -> NotProcessedYet", r == "NotProcessedYet")
+	check("7c : accord en memoire suivi", Purchases.unsavedCount(77) == 1)
+	Purchases.forgetDeferred(77)
+	check("7c : oublie au depart", Purchases.unsavedCount(77) == 0)
+end
+
+-- 7d. profil en echec (lecture DataStore ratee) : aucun achat Robux accorde en memoire
+do
+	local w = FakeServer.new()
+	w.setDsFailName("WildRush_PlayerData_V2")
+	local DataService = w.module("Services/DataService")
+	local ShopCatalog = w.module("WildRush/ShopCatalog")
+	local j = w.join(5503, "Jo")
+	w.advance(60) -- tous les essais de lecture echouent
+	w.setDsFailName(nil)
+	w.advance(0.5)
+	local prof = DataService.get(j)
+	check("7d : profil en echec", prof ~= nil and prof.Failed == true)
+	local revive
+	for _, p in ipairs(ShopCatalog.Products) do
+		if p.Key == "Revive" then
+			revive = p
+		end
+	end
+	local before = prof and prof.Data.Revives or 0
+	local decision = w.Marketplace.ProcessReceipt({ PlayerId = 5503, ProductId = revive.Id, PurchaseId = "rb-fail-1" })
+	check("7d : recu non confirme", tostring(decision):find("NotProcessedYet", 1, true) ~= nil)
+	check("7d : rien accorde en memoire", (prof and prof.Data.Revives or 0) == before)
+end
+
+-- 7e. code mort retire : stepFall (run.Fall n'est jamais renseigne)
+do
+	local fs = require("@lune/fs")
+	local src = fs.readFile("src/ServerScriptService/WildRushServer.server.lua")
+	check("7e : stepFall supprime", src:find("stepFall", 1, true) == nil)
+end
+
 print(string.format("robustesse : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)
