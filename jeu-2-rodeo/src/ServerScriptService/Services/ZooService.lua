@@ -91,13 +91,16 @@ local function retryOptions()
 	}
 end
 
+-- Cles dont l'ecriture en cours a lieu pendant un gel du verrou de session (voir ZooSave.merge, `frozen`).
+local frozenKeys = {}
 local writer = {
 	save = function(_, key, snapshot)
 		local rejected = false
+		local frozen = frozenKeys[key] == true
 		store:UpdateAsync(key, function(old)
 			local now = os.time()
 			local mine = ZooSave.deserialize(snapshot, now)
-			local merged = ZooSave.merge(mine, old, now)
+			local merged = ZooSave.merge(mine, old, now, frozen)
 			if merged == nil then
 				rejected = true
 			end
@@ -739,7 +742,11 @@ function ZooService.save(player)
 	end
 	rec.Saving = true
 	rec.Dirty = false
-	local result = SaveRetry.save(writer, keyFor(player.UserId), ZooSave.serialize(rec.State), retryOptions())
+	local key = keyFor(player.UserId)
+	-- gel du verrou : ecriture permise (achats conserves) mais la caisse ne peut pas etre recreee (ZooSave.merge, frozen)
+	frozenKeys[key] = (not DataService.canCredit(player)) or nil
+	local result = SaveRetry.save(writer, key, ZooSave.serialize(rec.State), retryOptions())
+	frozenKeys[key] = nil
 	rec.Saving = false
 	if not result.ok then
 		rec.Dirty = true

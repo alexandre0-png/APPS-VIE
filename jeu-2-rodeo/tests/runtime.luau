@@ -3096,11 +3096,15 @@ end
 -- SCENARIO 6e : zoo-bateau (hub) -------------------------------------------------------------------------------------
 
 do
-	local function seedHub(userId, coins, level)
+	local function seedHub(userId, coins, level, jungleDone)
 		dsData["WildRush_PlayerData_V2"] = dsData["WildRush_PlayerData_V2"] or {}
 		dsData["WildRush_PlayerData_V2"]["Player_" .. userId] = {
 			Version = 2,
 			Coins = coins,
+			-- regle des zones : l'ile de la Jungle doit avoir ses 5 niveaux valides pour ouvrir la zone Jungle
+			LevelClaimed = jungleDone and {
+				Jungle = { ["1"] = true, ["2"] = true, ["3"] = true, ["4"] = true, ["5"] = true },
+			} or {},
 			Discovered = { "Buffalo" },
 			BestDistance = 0,
 			ZoneUnlocked = { "Savanna" },
@@ -3114,7 +3118,55 @@ do
 		return all[#all] and all[#all][3]
 	end
 	GameConfigModule.Pause.Zoo = false -- les scenarios herites tournent sans bateau ; celui-ci teste le zoo-bateau actif
-	seedHub(9009, 500, 3)
+	-- joueur sans objectifs termines : meme riche et ameliore, la Jungle est refusee « objectifs de l'ile non termines »
+	seedHub(9008, 5000, 3, false)
+	local noObj = join(9008, "Nora")
+	advance(1.5)
+	fire(Remotes.ZoneUnlock, noObj, "Jungle")
+	advance(0.3)
+	local refusal = events(noObj, "Message")
+	check(
+		"zone : Jungle refusee sans les 5 niveaux de la Jungle (message objectifs, solde intact)",
+		refusal[#refusal][3]:find("objectifs de l'île non terminés", 1, true) ~= nil
+			and refusal[#refusal][3]:find("Jungle", 1, true) ~= nil
+			and (function()
+				local pv = events(noObj, "Progress")
+				return pv[#pv][3].Coins == 5000 and pv[#pv][3].Zones[2].Reason == "objectives_missing"
+			end)()
+	)
+	fire(Remotes.ZoneUnlock, noObj, "Arctic")
+	advance(0.3)
+	check(
+		"zone : Arctic refusee (bientot) meme riche",
+		(function()
+			local pv = events(noObj, "Progress")
+			local last = pv[#pv][3]
+			return last.Coins == 5000 and last.Zones[6].Reason == "coming_soon" and last.Tier == 1
+		end)()
+	)
+	-- recompense de boss gelee a la session precedente (BossPending du profil) : versee une fois a la connexion
+	seedHub(9007, 10, 1, false)
+	dsData["WildRush_PlayerData_V2"]["Player_9007"].BossPending = 300
+	local pend = join(9007, "Pia")
+	advance(1.5)
+	local pendView = events(pend, "Progress")
+	check("boss en attente persistee : versee a la connexion (10 + 300)", pendView[#pendView][3].Coins == 310)
+	local pendMsgs = events(pend, "Message")
+	local paidMsg = 0
+	for _, e in ipairs(pendMsgs) do
+		if tostring(e[3]):find("Récompense du boss versée : +300", 1, true) then
+			paidMsg += 1
+		end
+	end
+	check("boss en attente : message unique", paidMsg == 1)
+	leave(pend)
+	-- reconnexion : l'attente est soldee, pas de second versement
+	local pend2 = join(9007, "Pia")
+	advance(1.5)
+	local pendView2 = events(pend2, "Progress")
+	check("boss en attente : aucun second versement a la reconnexion", pendView2[#pendView2][3].Coins == 310)
+	leave(pend2)
+	seedHub(9009, 500, 3, true)
 	local hal2 = join(9009, "Ivo")
 	advance(1.5)
 	local h = lastHub(hal2)

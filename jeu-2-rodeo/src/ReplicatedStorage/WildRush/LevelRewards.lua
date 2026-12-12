@@ -65,6 +65,26 @@ function LevelRewards.isClaimed(data: any, island: any, level: any): boolean
 	return type(levels) == "table" and type(level) == "number" and levels[tostring(level)] == true
 end
 
+-- L'ile a-t-elle ses 5 niveaux valides (drapeaux LevelClaimed) ? Sert a la regle des zones du bateau (Hub).
+function LevelRewards.islandDone(data: any, island: any): boolean
+	if not Islands.isActive(island) then
+		return false
+	end
+	for level = 1, LevelRewards.LEVELS_PER_ISLAND do
+		if not LevelRewards.isClaimed(data, island, level) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Ce niveau a-t-il ete marque par la migration (valide, mais AUCUNE recompense versee) ?
+function LevelRewards.isMigrated(data: any, island: any, level: any): boolean
+	local m = type(data) == "table" and data.LevelMigrated or nil
+	local levels = type(m) == "table" and type(island) == "string" and m[island] or nil
+	return type(levels) == "table" and type(level) == "number" and levels[tostring(level)] == true
+end
+
 local function setFlag(data: any, island: string, level: number): boolean
 	if type(data.LevelClaimed) ~= "table" then
 		data.LevelClaimed = {}
@@ -107,8 +127,9 @@ end
 
 -- Liste PERSISTANTE des niveaux valides et de leur recompense (ecran « Recompenses », lecture seule, calculee a partir des
 -- drapeaux LevelClaimed : ne depend d'aucun message). { Island, IslandName, Level, Coins, Crate (palier ou nil) } dans l'ordre
--- des iles puis des niveaux. Limite connue : un niveau marque par la migration (sans versement) y figure aussi, le drapeau
--- ne distinguant pas les deux cas ; l'ecran l'intitule « Niveaux validés ».
+-- des iles puis des niveaux. Un niveau marque par la migration SANS versement (data.LevelMigrated) y figure avec
+-- Migrated = true, Coins = 0 et AUCUNE caisse : l'ecran ne promet rien. (Une sauvegarde migree avant l'existence de
+-- LevelMigrated ne peut pas etre distinguee : ses niveaux restent affiches comme verses.)
 function LevelRewards.history(data: any): { any }
 	local out = {}
 	local claimed = type(data) == "table" and data.LevelClaimed or nil
@@ -119,7 +140,16 @@ function LevelRewards.history(data: any): { any }
 		for level = 1, LevelRewards.LEVELS_PER_ISLAND do
 			if LevelRewards.isClaimed(data, island, level) then
 				local r = LevelRewards.reward(island, level)
-				if r then
+				if r and LevelRewards.isMigrated(data, island, level) then
+					table.insert(out, {
+						Island = island,
+						IslandName = Islands.name(island),
+						Level = level,
+						Coins = 0,
+						Crate = nil,
+						Migrated = true,
+					})
+				elseif r then
 					table.insert(out, {
 						Island = island,
 						IslandName = Islands.name(island),
@@ -134,12 +164,24 @@ function LevelRewards.history(data: any): { any }
 	return out
 end
 
--- Marque un niveau comme valide SANS rien verser (migration, ile terminee).
+-- Marque un niveau comme valide SANS rien verser (migration, ile terminee). Le niveau est aussi note dans LevelMigrated
+-- (sauf s'il etait deja valide et paye) pour que la liste « Niveaux validés » ne promette ni pieces ni caisse.
 function LevelRewards.mark(data: any, island: any, level: any): boolean
 	if type(data) ~= "table" or not Islands.isActive(island) or LevelRewards.BASE_COINS[level] == nil then
 		return false
 	end
-	return setFlag(data, island, level)
+	local already = LevelRewards.isClaimed(data, island, level)
+	if not setFlag(data, island, level) then
+		return false
+	end
+	if not already then
+		if type(data.LevelMigrated) ~= "table" then
+			data.LevelMigrated = {}
+		end
+		data.LevelMigrated[island] = data.LevelMigrated[island] or {}
+		data.LevelMigrated[island][tostring(level)] = true
+	end
+	return true
 end
 
 -- ctx :

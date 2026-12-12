@@ -1087,7 +1087,10 @@ local function renderPanel()
 					addRow(200 + i, text, "OUVRIR", function()
 						ZoneUnlockRemote:FireServer(zone.Id)
 					end, true)
+				elseif zone.Soon then
+					addRow(200 + i, zone.Name .. "  " .. tostring(zone.Label)) -- « bientôt » : ni coût ni achat
 				else
+					-- le serveur donne la raison ; « objectifs de l'île non terminés : <île> » quand l'île n'est pas finie
 					addRow(200 + i, text .. "  " .. tostring(zone.Label))
 				end
 			end

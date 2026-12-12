@@ -130,6 +130,7 @@ function Progress.finishAttach(player)
 	if LevelRewards.migrate(data, Progress.levelContext(data, true)) then
 		DataService.markDirty(player)
 	end
+	Progress.settleBossPending(player) -- recompense de boss gelee a la session precedente (jamais deux fois)
 	Progress.checkLevels(player)
 end
 
@@ -137,11 +138,30 @@ function Progress.release(player)
 	states[player] = nil
 end
 
--- Recompenses de boss (FirstBonus, rejeu paye) gagnees PENDANT un gel du verrou de session : en attente en memoire, versees
--- une seule fois a la reprise. Le boss, lui, reste battu tout de suite (trophee, animal, ile) : seules les pieces attendent.
-local pendingBossCoins = setmetatable({}, { __mode = "k" })
+-- Recompenses de boss (FirstBonus, rejeu paye) gagnees PENDANT un gel du verrou de session : mises en attente dans le PROFIL
+-- (data.BossPending, borne, fusion par delta) et versees une seule fois a la reprise du verrou ou a la prochaine connexion,
+-- meme si le joueur est parti entre-temps. Le boss, lui, reste battu tout de suite (trophee, animal, ile).
 function Progress.holdBossCoins(player, coins)
-	LionBoss.hold(pendingBossCoins, player, coins)
+	local data = DataService.data(player)
+	if data and LionBoss.holdSaved(data, coins) > 0 then
+		DataService.markDirty(player)
+		task.spawn(DataService.save, player) -- ecrit sans attendre : le gel ne bloque pas l'ecriture du champ (ce n'est pas un credit)
+	end
+end
+
+-- Verse la recompense de boss en attente (une fois ; seulement si les credits sont permis). Retourne les pieces versees.
+function Progress.settleBossPending(player)
+	local data = DataService.data(player)
+	if not data or (data.BossPending or 0) <= 0 or not DataService.canCredit(player) then
+		return 0
+	end
+	local paid = LionBoss.releaseSaved(data)
+	DataService.markDirty(player)
+	task.spawn(DataService.save, player)
+	if paid > 0 then
+		notify(player, "Message", "Récompense du boss versée : +" .. paid .. " pièces")
+	end
+	return paid
 end
 
 -- Verrou de session repris apres un gel : verse les niveaux remplis pendant le gel et rafraichit l'interface.
@@ -149,15 +169,7 @@ function Progress.onLockRecovered(player)
 	if not states[player] then
 		return
 	end
-	local data = DataService.data(player)
-	if data and DataService.canCredit(player) then
-		local paid = LionBoss.release(pendingBossCoins, player, data)
-		if paid > 0 then
-			DataService.markDirty(player)
-			task.spawn(DataService.save, player)
-			notify(player, "Message", "Récompense du boss versée : +" .. paid .. " pièces")
-		end
-	end
+	Progress.settleBossPending(player)
 	Progress.checkLevels(player)
 	Progress.push(player)
 end
@@ -216,7 +228,7 @@ function Progress.view(player)
 	return {
 		Level = Progress.levelInfo(player),
 		Map = Progress.levelPath(player),
-		Zones = Hub.statusList(data.HubZones, data.Coins, upgrades),
+		Zones = Hub.statusList(data.HubZones, data.Coins, upgrades, Progress.islandsDone(data)),
 		Tier = Hub.tier(data.HubZones),
 		Upgrades = upgrades,
 		Coins = data.Coins,
@@ -930,14 +942,30 @@ function Progress.addBoss(player)
 	end
 end
 
+-- Iles dont les 5 niveaux sont valides (drapeaux LevelClaimed, migration comprise) : { [ile] = true }. Regle des zones du bateau.
+function Progress.islandsDone(data)
+	local done = {}
+	for _, island in ipairs(Islands.Order) do
+		if LevelRewards.islandDone(data, island) then
+			done[island] = true
+		end
+	end
+	return done
+end
+
 function Progress.unlockZone(player, id)
 	local st, data = states[player], DataService.data(player)
 	if not st or not data or throttled(st) then
 		return false
 	end
-	local ok, reason, coins, list = Hub.unlock(data.HubZones, id, data.Coins, Hub.upgradeCount(zooOf(player, st)))
+	local upgrades, done = Hub.upgradeCount(zooOf(player, st)), Progress.islandsDone(data)
+	local ok, reason, coins, list = Hub.unlock(data.HubZones, id, data.Coins, upgrades, done)
 	if not ok then
-		notify(player, "Message", "Zone impossible : " .. tostring(Hub.Reasons[reason] or reason))
+		notify(
+			player,
+			"Message",
+			"Zone impossible : " .. tostring(Hub.status(id, data.HubZones, data.Coins, upgrades, done).Label or reason)
+		)
 		Progress.push(player)
 		return false
 	end

@@ -55,6 +55,8 @@ Profile.SERVER_ONLY = {
 	Seen = true,
 	IslandStats = true,
 	LevelClaimed = true,
+	LevelMigrated = true,
+	BossPending = true,
 	LevelCrates = true,
 	RunMax = true,
 	XP = true,
@@ -237,6 +239,8 @@ function Profile.default()
 		Seen = { Profile.STARTER_ANIMAL }, -- especes RENCONTREES (distinct de Discovered/CapturedSpecies = captures)
 		IslandStats = {}, -- compteurs de progression PAR ILE (voir Profile.cleanIslandEntry)
 		LevelClaimed = {}, -- niveaux valides ET recompenses : LevelClaimed[ile]["1".."5"] = true (jamais deux fois)
+		LevelMigrated = {}, -- niveaux marques par la migration SANS versement (sous-ensemble de LevelClaimed) : jamais de caisse promise
+		BossPending = 0, -- pieces de boss gagnees pendant un gel du verrou, versees a la reprise ou a la prochaine connexion (delta, jamais deux fois)
 		LevelCrates = {}, -- caisses de niveau gagnees, en attente d'ouverture : { ["Palier@Ile"] = nombre } (lot 6)
 		RunMax = { DistinctAnimals = 0, Distance = 0, Swaps = 0, Survival = 0, CleanRuns = 0 },
 		XP = 0,
@@ -617,6 +621,8 @@ function Profile.sanitize(data)
 		Seen = Profile.cleanSeen(src.Seen, src),
 		IslandStats = Profile.cleanIslandStats(Islands.convertStats(src.IslandStats), src),
 		LevelClaimed = Profile.cleanLevelClaimed(src.LevelClaimed),
+		LevelMigrated = Profile.cleanLevelClaimed(src.LevelMigrated) or {},
+		BossPending = boundedInt(src.BossPending, Profile.MAX_COINS, 0),
 		LevelCrates = Profile.cleanLevelCrates(src.LevelCrates),
 		XP = boundedInt(src.XP, 1e12, 0),
 		RunMissions = cleanCounts(src.RunMissions),

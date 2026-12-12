@@ -317,7 +317,10 @@ end
 -- Fusionne la session (`mine`, etat) avec la valeur stockee (`storedData`, brute). Une ecriture en retard ou concurrente
 -- ne fait jamais perdre : habitat, niveau, objet possede, achat Robux confirme, historique. La session courante
 -- reste maitre du plan, de la caisse et des reglages. Retourne (donnees a ecrire) ou (nil, raison).
-function ZooSave.merge(mine, storedData, now)
+-- frozen (verrou de session non confirme, DataService.canCredit faux) : on ecrit quand meme le zoo (les achats faits pendant
+-- le gel ne sont pas perdus), mais sans pouvoir RECREER d'argent : caisse = minimum(session, stocke) et lastTick = maximum
+-- (un autre serveur a pu encaisser entre-temps ; une caisse perimee ou un lastTick ancien rejoueraient le revenu).
+function ZooSave.merge(mine, storedData, now, frozen)
 	if storedData == nil then
 		return ZooSave.serialize(mine), nil
 	end
@@ -326,6 +329,10 @@ function ZooSave.merge(mine, storedData, now)
 		return nil, "version_superieure"
 	end
 	local merged = ZooSave.deserialize(ZooSave.serialize(mine), now)
+	if frozen == true then
+		merged.cash = math.min(merged.cash, stored.cash)
+		merged.lastTick = math.max(merged.lastTick, stored.lastTick)
+	end
 	for id, h in pairs(stored.habitats) do
 		local cur = merged.habitats[id]
 		if cur == nil then

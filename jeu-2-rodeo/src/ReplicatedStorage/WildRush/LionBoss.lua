@@ -599,4 +599,30 @@ function LionBoss.release(pending: any, key: any, data: any): number
 	return data.Coins - before
 end
 
+-- Version PERSISTANTE (profil, champ borne data.BossPending, fusionne par delta dans SaveMerge) : la recompense gelee survit
+-- a un depart du joueur et est versee a la reprise du verrou ou a sa prochaine connexion. holdSaved ajoute ; releaseSaved
+-- verse tout en UN pas synchrone (pieces + remise a zero ensemble, donc une seule ecriture) et renvoie le montant verse.
+function LionBoss.holdSaved(data: any, coins: number): number
+	if type(data) ~= "table" or type(coins) ~= "number" or coins ~= coins or coins <= 0 then
+		return 0
+	end
+	local before = data.BossPending or 0
+	data.BossPending = math.min(before + math.floor(coins), LionBoss.MAX_COINS)
+	return data.BossPending - before
+end
+
+function LionBoss.releaseSaved(data: any): number
+	if type(data) ~= "table" then
+		return 0
+	end
+	local owed = data.BossPending or 0
+	data.BossPending = 0
+	if owed <= 0 then
+		return 0
+	end
+	local before = data.Coins or 0
+	data.Coins = math.min(before + owed, LionBoss.MAX_COINS)
+	return data.Coins - before
+end
+
 return LionBoss

@@ -2,6 +2,9 @@
 -- Les zones Glacier, Polar et Antique correspondent aux iles de progression 3 a 5 (Islands) ; le bateau et la course
 -- s'ouvrent par deux chemins differents (pieces ici, boss de l'ile precedente en course).
 -- Zones ouvertes dans l'ordre, avec un cout en pieces et un nombre d'ameliorations d'habitats a atteindre.
+-- REGLE DES OBJECTIFS : une zone ne s'ouvre que si l'ile de course correspondante (Zone.Island) a ses 5 niveaux valides
+-- (LevelClaimed), EN PLUS du cout et des ameliorations. Savane : ouverte d'office. Arctic et Aquatic (aucune espece, aucune
+-- ile) sont « bientot » (Soon) : non achetables ; une sauvegarde qui les a deja ouvertes les garde (liste inchangee).
 -- Le bateau gagne une enveloppe plus grande et un drapeau par zone ouverte (Hub.tier).
 
 local Hub = {}
@@ -9,6 +12,7 @@ local Hub = {}
 Hub.Zones = {
 	{
 		Id = "Savanna",
+		Island = "Savanna",
 		Name = "Savane",
 		Cost = 0,
 		Upgrades = 0,
@@ -16,6 +20,7 @@ Hub.Zones = {
 	},
 	{
 		Id = "Jungle",
+		Island = "Jungle",
 		Name = "Jungle",
 		Cost = 400,
 		Upgrades = 2,
@@ -26,6 +31,7 @@ Hub.Zones = {
 	-- achetee (Profile convertit HubZones par rang). Enclos du bateau : un echantillon des especes de l'ile.
 	{
 		Id = "Glacier",
+		Island = "Glacier",
 		Name = "Montagnes glacées",
 		Cost = 1200,
 		Upgrades = 5,
@@ -33,6 +39,7 @@ Hub.Zones = {
 	},
 	{
 		Id = "Polar",
+		Island = "Polar",
 		Name = "Terrains polaires",
 		Cost = 1900,
 		Upgrades = 7,
@@ -40,13 +47,14 @@ Hub.Zones = {
 	},
 	{
 		Id = "Antique",
+		Island = "Antique",
 		Name = "Antique",
 		Cost = 2400,
 		Upgrades = 8,
 		Species = { "Deer", "Horse", "Monkey", "Panda" },
 	},
-	{ Id = "Arctic", Name = "Toundra arctique", Cost = 3000, Upgrades = 9, Species = {} },
-	{ Id = "Aquatic", Name = "Zone aquatique", Cost = 7000, Upgrades = 14, Species = {} },
+	{ Id = "Arctic", Name = "Toundra arctique", Cost = 3000, Upgrades = 9, Species = {}, Soon = true },
+	{ Id = "Aquatic", Name = "Zone aquatique", Cost = 7000, Upgrades = 14, Species = {}, Soon = true },
 }
 
 -- D9 : un seul habitat ouvert au premier lancement (le Buffle, monture de départ) ; les autres s'ouvrent à la capture.
@@ -90,6 +98,8 @@ Hub.Reasons = {
 	previous_locked = "zone précédente fermée",
 	not_enough_coins = "pièces insuffisantes",
 	upgrades_missing = "améliorations insuffisantes",
+	objectives_missing = "objectifs de l'île non terminés",
+	coming_soon = "bientôt",
 	unknown_zone = "zone inconnue",
 }
 
@@ -119,8 +129,18 @@ function Hub.upgradeCount(zoo: any): number
 	return n
 end
 
--- Etat d'une zone pour l'interface : CanUnlock et Label (texte francais de la raison).
-function Hub.status(id: any, list: any, coins: number, upgrades: number)
+-- Les 5 niveaux de l'ile sont-ils valides ? `done` = { [ile] = true } (fourni par le serveur : drapeaux LevelClaimed).
+-- La Savane (ile de depart) compte toujours comme terminee : sa zone est ouverte d'office.
+local function islandDone(zone: any, done: any): boolean
+	if zone.Island == nil or zone.Island == "Savanna" then
+		return true
+	end
+	return type(done) == "table" and done[zone.Island] == true
+end
+
+-- Etat d'une zone pour l'interface : CanUnlock et Label (texte francais de la raison). `done` : iles aux 5 niveaux valides
+-- (voir islandDone) ; absent = aucune ile terminee (jamais d'ouverture par defaut).
+function Hub.status(id: any, list: any, coins: number, upgrades: number, done: any?)
 	local zone, index = Hub.zoneById(id)
 	if not zone then
 		return {
@@ -134,15 +154,21 @@ function Hub.status(id: any, list: any, coins: number, upgrades: number)
 	local out = {
 		Id = zone.Id,
 		Name = zone.Name,
+		Island = zone.Island,
 		Cost = zone.Cost,
 		Need = zone.Upgrades,
+		Soon = zone.Soon == true,
 		Unlocked = Hub.isUnlocked(list, zone.Id),
 		CanUnlock = false,
 	}
 	if out.Unlocked then
 		out.Reason = "unlocked"
+	elseif zone.Soon then
+		out.Reason = "coming_soon"
 	elseif index > 1 and not Hub.isUnlocked(list, Hub.Zones[index - 1].Id) then
 		out.Reason = "previous_locked"
+	elseif not islandDone(zone, done) then
+		out.Reason = "objectives_missing"
 	elseif coins < zone.Cost then
 		out.Reason = "not_enough_coins"
 	elseif upgrades < zone.Upgrades then
@@ -152,20 +178,23 @@ function Hub.status(id: any, list: any, coins: number, upgrades: number)
 		out.Reason = "ok"
 	end
 	out.Label = Hub.Reasons[out.Reason]
+	if out.Reason == "objectives_missing" then
+		out.Label = out.Label .. " : " .. zone.Name -- l'ile concernee
+	end
 	return out
 end
 
-function Hub.statusList(list: any, coins: number, upgrades: number)
+function Hub.statusList(list: any, coins: number, upgrades: number, done: any?)
 	local out = {}
 	for _, zone in ipairs(Hub.Zones) do
-		table.insert(out, Hub.status(zone.Id, list, coins, upgrades))
+		table.insert(out, Hub.status(zone.Id, list, coins, upgrades, done))
 	end
 	return out
 end
 
 -- Ouverture : retourne ok, raison, nouveau solde, nouvelle liste (l'entree n'est jamais modifiee).
-function Hub.unlock(list: any, id: any, coins: number, upgrades: number)
-	local s = Hub.status(id, list, coins, upgrades)
+function Hub.unlock(list: any, id: any, coins: number, upgrades: number, done: any?)
+	local s = Hub.status(id, list, coins, upgrades, done)
 	if not s.CanUnlock then
 		return false, s.Reason, coins, list
 	end

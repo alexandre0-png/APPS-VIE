@@ -34,8 +34,10 @@ end
 -- depuis ce chargement, au lieu d'ecraser le stocke par la valeur de la session.
 -- Lot 8 (D5) : plus de gemmes. Un ancien solde est converti en pieces par Profile.sanitize a chaque lecture, donc la base
 -- (SaveMerge.baseOf, prise apres conversion) et le stocke relu (Profile.migrate) portent la meme conversion : pas de recomptage.
-local SPENDABLE = { "Coins", "Revives", "ZooNameCredits" }
-local CAPS = { Coins = 1e12, Revives = 1000, ZooNameCredits = 1000 } -- memes plafonds que Profile.sanitize
+-- BossPending (pieces de boss gagnees pendant un gel du verrou) : meme delta (+ a la mise en attente, - au versement), ecrit
+-- dans la MEME ecriture que le credit de Coins : la reprise ne peut donc pas payer deux fois.
+local SPENDABLE = { "Coins", "Revives", "ZooNameCredits", "BossPending" }
+local CAPS = { Coins = 1e12, Revives = 1000, ZooNameCredits = 1000, BossPending = 1e12 } -- memes plafonds que Profile.sanitize
 -- Caisses de niveau (lot 6) : meme principe par DELTA, cle par cle ({ ["Palier@Ile"] = nombre }), car une ouverture les
 -- decremente : le maximum ressusciterait une caisse ouverte.
 local function copyCounts(src)
@@ -321,6 +323,7 @@ function SaveMerge.merge(Profile, mine, stored)
 	snapshot.Seen = union(Profile, snapshot.Seen or {}, current.Seen or {})
 	snapshot.IslandStats = mergeIslandStats(Profile, snapshot.IslandStats or {}, current.IslandStats or {})
 	snapshot.LevelClaimed = mergeLevelClaimed(Profile, snapshot.LevelClaimed, current.LevelClaimed)
+	snapshot.LevelMigrated = mergeLevelClaimed(Profile, snapshot.LevelMigrated, current.LevelMigrated) or {}
 	snapshot.LevelCrates =
 		mergeLevelCrates(Profile, snapshot.LevelCrates, current.LevelCrates, base and base.LevelCrates)
 	snapshot.RunMax = snapshot.RunMax or {}

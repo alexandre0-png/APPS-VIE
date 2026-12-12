@@ -151,6 +151,14 @@ end
 
 -- Ligne de la liste persistante : « Jungle · Niveau 2 : +250 pièces + caisse Améliorée ».
 function MapModel.historyLine(entry, crateNames)
+	if entry.Migrated then
+		-- niveau marque par la migration d'une ancienne sauvegarde : validé, mais aucune pièce ni caisse n'est promise
+		return string.format(
+			"%s · Niveau %d : validé (ancienne sauvegarde)",
+			tostring(entry.IslandName or entry.Island),
+			entry.Level or 0
+		)
+	end
 	local line = string.format(
 		"%s · Niveau %d : +%d pièces",
 		tostring(entry.IslandName or entry.Island),
