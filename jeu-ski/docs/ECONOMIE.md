@@ -48,7 +48,7 @@ Clés Locale à fournir : `mission.<id>.title`, `rank.*`, `sponsor.*`.
 1. Tutoriel : +150 pièces, +60 XP (`Economy.Onboarding`). Adopté. Médiane du 1er achat débutant : 11 min.
 2. Missions : CDC conservé (200-400, 3 quotidiennes). Part du revenu à 2 h/jour : débutant 29,5 %, moyen 26,9 %, expert 21,0 % (seuil de révision : 40 %).
 3. Inflation : droit d'inscription pro (`Economy.ProEntry`, 5 % du gain moyen = 7 pièces, licence pro, course et slalom) et collections saisonnières en pièces (`Prices.Cosmetics`). Pièces uniquement, jamais de Robux, aucun avantage de performance.
-   Mesure : les droits pro ne retirent que 4 800 à 10 200 pièces en 90 jours (2 % du revenu) ; l'expert garde encore ~73 h de revenu non dépensé. Les droits seuls ne suffisent pas ; le puits dominant sera la collection saisonnière. À réviser sur données réelles (montant et nombre d'articles).
+   Mesure : les droits pro ne retirent que 4 800 à 10 200 pièces en 90 jours (2 % du revenu) ; l'expert garde encore ~73 h de revenu non dépensé. Les droits seuls ne suffisent pas ; le puits dominant sera la collection saisonnière (24 articles). Décision centrale : 24 articles par saison de 30 jours (800-6000 pièces, cosmétique pur, aucun avantage de performance, droits pro inchangés). Effet mesuré : revenu non dépensé de l'expert 73 h -> 51,5 h, moyen 31 h -> 19 h. À réviser sur données réelles.
 4. Écart expert/débutant ×2,9 par heure d'activité ; borne testée ×3,2.
 5. `Prices.Tiers[].power` (0-4) est transmis à Glisse ; le plafond d'effet (jamais la vitesse maximale) appartient à Glisse.
 

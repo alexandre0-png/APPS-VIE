@@ -30,7 +30,7 @@ Prices.SlotWeights = {
 Prices.SlotOrder = { "helmet", "goggles", "gloves", "boots", "jacket", "vehicle" }
 
 -- Puits récurrent : collection cosmétique saisonnière achetable en pièces.
-Prices.Cosmetics = { itemsPerSeason = 12, min = 800, max = 6000, seasonDays = 30 }
+Prices.Cosmetics = { itemsPerSeason = 24, min = 800, max = 6000, seasonDays = 30 }
 
 function Prices.priceOf(tier: string, slot: string): number
 	local t = Prices.Tiers[tier]
