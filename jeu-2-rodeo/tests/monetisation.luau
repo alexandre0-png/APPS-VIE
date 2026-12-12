@@ -8,6 +8,7 @@ local Profile = require("../src/ReplicatedStorage/WildRush/Profile")
 local SaveMerge = require("../src/ReplicatedStorage/WildRush/SaveMerge")
 local SeasonPass = require("../src/ReplicatedStorage/WildRush/SeasonPass")
 local Economy = require("../src/ReplicatedStorage/WildRush/Economy")
+local Launch = require("../src/ReplicatedStorage/WildRush/Launch")
 
 local passed, failed = 0, 0
 local function check(name: string, cond: boolean)
@@ -245,8 +246,10 @@ do
 		pack.Grant.Coins == 10000 and pack.Grant.MuleDays == 7 and pack.OncePerPlayer == true
 	)
 	check(
-		"Pack Premier Rodeo : contenu liste (dont le decor exclusif), rien d'aleatoire",
-		pack.Perks ~= nil and #pack.Perks == 4 and pack.Grant.BonusDecor == "FirstRodeoPack"
+		"Pack Premier Rodeo : contenu liste (decor annonce seulement si visible : ZOO_TABS_ADVANCED), rien d'aleatoire",
+		pack.Perks ~= nil
+			and #pack.Perks == (Launch.on("ZOO_TABS_ADVANCED") and 4 or 3)
+			and pack.Grant.BonusDecor == "FirstRodeoPack"
 	)
 	for _, key in ipairs({ "MountSlot", "DailyBonus", "CustomPack", "SeasonPremium" }) do
 		local p = ShopCatalog.byKey(key)
