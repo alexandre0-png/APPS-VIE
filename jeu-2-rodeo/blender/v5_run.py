@@ -13,9 +13,14 @@ for i in range(n):
 codes = [p.wait() for p in procs]
 mp = os.path.join(out, "manifest_%s.json" % lot)
 man = json.load(open(mp)) if os.path.exists(mp) else {}
+man.pop("kinds", None)
 for f in glob.glob(os.path.join(out, ".shard_%s_*.json" % lot)):
     man.update(json.load(open(f))); os.remove(f)
-json.dump(dict(sorted(man.items())), open(mp, "w"), indent=1)
+man = dict(sorted(man.items()))
+kinds = {v["kind"]: {"model": k, "target_h": v.get("target_h"), "biome": v.get("biome"), "height": v["height"]}
+         for k, v in man.items() if k.startswith("decor_") and v.get("kind")}
+if kinds: man["kinds"] = dict(sorted(kinds.items()))  # table des decors de course (Scenery.Kinds -> modele)
+json.dump(man, open(mp, "w"), indent=1)
 for f in glob.glob(os.path.join(out, ".log_%s_*.txt" % lot)):
     for line in open(f):
         if "parts=" in line or "Error" in line or "Traceback" in line or "rror:" in line: print(line.rstrip())

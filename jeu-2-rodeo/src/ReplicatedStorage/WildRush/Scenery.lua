@@ -199,6 +199,10 @@ Scenery.Biomes = {
 			RockBig = "rock_a",
 			RockSmall = "rock_b",
 			TermiteMound = "termite_mound",
+			-- Art V3 (decor Blender, lot decor) : modeles approuves, repli procedural conserve
+			Baobab = "baobab",
+			GrassTuft = "grass_tuft",
+			Pebble = "pebbles",
 		},
 	},
 	-- Jungle : parois vertes et vegetales, lianes, arbres denses.
@@ -228,7 +232,7 @@ Scenery.Biomes = {
 		Plane3 = { { "JungleTree", 3 }, { "Bush", 2 } },
 		Dense = 1.6,
 		Vines = true,
-		Assets = { RockBig = "rock_a", RockSmall = "rock_b" },
+		Assets = { RockBig = "rock_a", RockSmall = "rock_b", JungleTreeTall = "palm", Bush = "bush" },
 	},
 	-- Montagnes glacees : roche grise bleutee en strates, neige au sommet, epiceas, pics de glace.
 	Glacier = {
@@ -265,7 +269,7 @@ Scenery.Biomes = {
 		Plane3 = { { "Pine", 3 }, { "RockBig", 1 } },
 		Dense = 1,
 		TopMaterial = "Snow",
-		Assets = { RockBig = "rock_a", RockSmall = "rock_b" },
+		Assets = { RockBig = "rock_a", RockSmall = "rock_b", Pine = "pine_snow" },
 	},
 	-- Terrains polaires : banquise blanche et bleu clair, congeres, pics de glace.
 	Polar = {
@@ -303,7 +307,7 @@ Scenery.Biomes = {
 		Dense = 1,
 		WallMaterial = "Glacier",
 		TopMaterial = "Snow",
-		Assets = {},
+		Assets = { Pine = "pine_snow" },
 	},
 	-- Antique, Olympe : marbre beige en strates, colonnes et portiques, oliviers.
 	Olympus = {
@@ -359,7 +363,7 @@ Scenery.Biomes = {
 		Plane2 = { { "JungleTreeTall", 3 }, { "Pine", 3 }, { "Arch", 2 }, { "RockBig", 1 } },
 		Plane3 = { { "Mesa", 2 }, { "Pine", 3 } },
 		Dense = 1,
-		Assets = { RockBig = "rock_a", RockSmall = "rock_b" },
+		Assets = { RockBig = "rock_a", RockSmall = "rock_b", Pine = "pine" },
 	},
 	-- EN SOMMEIL (plus en course ; biomes gardes pour les archives et une eventuelle reprise).
 	Desert = {
@@ -385,7 +389,7 @@ Scenery.Biomes = {
 		Plane2 = { { "Cactus", 3 }, { "RockBig", 3 }, { "Arch", 1 }, { "CactusSmall", 2 } },
 		Plane3 = { { "Cactus", 2 }, { "RockBig", 2 } },
 		Dense = 1,
-		Assets = { RockBig = "rock_b" },
+		Assets = { RockBig = "rock_b", Cactus = "cactus", CactusSmall = "cactus_small" },
 	},
 	PurpleCanyon = {
 		-- lavande / amethyste : distinct du violet saturé du guide (Theme.Palette.GuidePurple)
@@ -448,7 +452,7 @@ Scenery.Biomes = {
 		Plane3 = { { "Pine", 3 }, { "Snowdrift", 2 } },
 		Dense = 1,
 		TopMaterial = "Snow",
-		Assets = {},
+		Assets = { Pine = "pine_snow" },
 	},
 }
 
@@ -476,7 +480,12 @@ end
 local K = {}
 
 -- plan 1 : details minuscules (Tiny : autorises dans les couloirs, sans collision)
-K.Pebble = { Plane = 1, Scale = { 0.6, 1.3 }, Parts = { P("Block", { 0, 0.35, 0 }, { 0.7, 0.7, 0.7 }, nil, "Pebble") } }
+K.Pebble = {
+	Plane = 1,
+	Asset = true,
+	Scale = { 0.6, 1.3 },
+	Parts = { P("Block", { 0, 0.35, 0 }, { 0.7, 0.7, 0.7 }, nil, "Pebble") },
+}
 K.IceChip =
 	{ Plane = 1, Scale = { 0.7, 1.3 }, Parts = { P("Block", { 0, 0.45, 0 }, { 0.9, 0.9, 0.9 }, nil, "Crystal") } }
 K.Tuft = {
@@ -487,6 +496,7 @@ K.Tuft = {
 	},
 }
 K.GrassTuft = {
+	Asset = true, -- modele Art V3 (Assets.Decor) si le biome le mappe, sinon cette recette (repli)
 	Plane = 1,
 	Parts = {
 		P("Block", { 0, 0.9, 0 }, { 0.5, 1.8, 0.5 }, { 12, 0, 10 }, "Leaf"),
@@ -510,6 +520,7 @@ K.DryBush = {
 	},
 }
 K.Bush = {
+	Asset = true, -- modele Art V3 (Assets.Decor) si le biome le mappe, sinon cette recette (repli)
 	Plane = 2,
 	Parts = {
 		P("Block", { 0, 1.1, 0 }, { 3.4, 2.2, 3.4 }, nil, "Leaf"),
@@ -527,6 +538,7 @@ K.Bones = {
 }
 K.FallenLog = { Plane = 2, Parts = { P("Cyl", { 0, 0.9, 0 }, { 7, 1.8, 1.8 }, nil, "Trunk") } }
 K.CactusSmall = {
+	Asset = true, -- modele Art V3 (Assets.Decor) si le biome le mappe, sinon cette recette (repli)
 	Plane = 2,
 	Parts = {
 		P("Block", { 0, 1.8, 0 }, { 1, 3.6, 1 }, nil, "Leaf"),
@@ -580,6 +592,7 @@ K.AcaciaSmall = {
 }
 -- baobab voxel : tronc massif, petit houppier
 K.Baobab = {
+	Asset = true, -- modele Art V3 (Assets.Decor) si le biome le mappe, sinon cette recette (repli)
 	Plane = 2,
 	Scale = { 0.8, 1.2 },
 	Parts = {
@@ -616,6 +629,7 @@ K.JungleTree = {
 	},
 }
 K.JungleTreeTall = {
+	Asset = true, -- modele Art V3 (Assets.Decor) si le biome le mappe, sinon cette recette (repli)
 	Plane = 2,
 	Parts = {
 		P("Block", { 0, 9, 0 }, { 1.8, 18, 1.8 }, nil, "Trunk"),
@@ -624,6 +638,7 @@ K.JungleTreeTall = {
 	},
 }
 K.Cactus = {
+	Asset = true, -- modele Art V3 (Assets.Decor) si le biome le mappe, sinon cette recette (repli)
 	Plane = 2,
 	Parts = {
 		P("Block", { 0, 3, 0 }, { 1.1, 6, 1.1 }, nil, "Leaf"),
@@ -665,6 +680,7 @@ K.Mushroom = {
 	},
 }
 K.Pine = {
+	Asset = true, -- modele Art V3 (Assets.Decor) si le biome le mappe, sinon cette recette (repli)
 	Plane = 2,
 	Parts = {
 		P("Block", { 0, 1.5, 0 }, { 1.2, 3, 1.2 }, nil, "Trunk"),

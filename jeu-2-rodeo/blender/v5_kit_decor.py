@@ -437,6 +437,10 @@ def model(mid, family="Decor", kind=None, biome=None, target=None, level=None, m
         if target: e["target_h"] = target
         if level: e["level"] = level
         if meta: e.update(meta)
+        if kind == "Pen":
+            # place libre pour l'animal : aucun sommet a plus de 0,3 stud au-dessus du plancher (et sous 4,5) dans le disque central de rayon 2,6
+            e["center_blocked"] = sum(1 for o in objs for v in o.data.vertices
+                                      if v.co.x * v.co.x + v.co.y * v.co.y < 2.6 * 2.6 and 1.8 < v.co.z < 4.5)
         M[mid] = e
         lim = {"Decor": 8, "Structure": 2000, "Icon": 60}.get(family, 2000)
         flag = "  !!! TROP DE PIECES" if e["parts"] > lim else ""
@@ -454,7 +458,12 @@ def finish(lot):
         try: old = json.load(open(p))
         except Exception: old = {}
     old.update(M)
-    json.dump(dict(sorted(old.items())), open(p, "w"), indent=1)
+    old.pop("kinds", None)
+    out = dict(sorted(old.items()))
+    kinds = {v["kind"]: {"model": k, "target_h": v.get("target_h"), "biome": v.get("biome"), "height": v["height"]}
+             for k, v in out.items() if k.startswith("decor_") and v.get("kind")}
+    if kinds: out["kinds"] = dict(sorted(kinds.items()))  # table des decors de course (Scenery.Kinds -> modele)
+    json.dump(out, open(p, "w"), indent=1)
     print("manifest", p, len(old), "modeles")
 
 

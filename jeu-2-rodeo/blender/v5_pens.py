@@ -68,8 +68,8 @@ def arctic(lv):
     pine(-3.4, 3.4, 0.6, snow=True, z=Z); ice_block(4.0, -3.9, 1.6, 1.4, 1.1, z=Z, rot=0.2)
     rock("Neige", SNOW, (-4.0, -4.0, Z), (1.5, 1.2, 0.7), seed=9)
     if lv >= 2:
-        shelter(3.4, 3.6, SH, z=Z, wall="C9D9E6"); pond(-3.6, -1.4, 1.0, 1.5, z=Z, c=ICE_D, rim=SNOW, seed=3)
-        pine(-1.3, 4.2, 0.45, snow=True, z=Z)
+        shelter(3.4, 3.6, SH, z=Z, wall="C9D9E6"); pond(-3.9, -1.7, 0.95, 1.4, z=Z, c=ICE_D, rim=SNOW, seed=3)
+        pine(-1.2, 4.0, 0.4, snow=True, z=Z)
     if lv >= 3:
         ice_block(4.2, -0.6, 1.4, 2.0, 2.2, z=Z, rot=0.1); ice_block(4.3, 1.4, 1.0, 1.0, 1.3, z=Z)
         pine(-4.0, 1.2, 0.42, snow=True, z=Z); ice_block(1.4, -4.3, 1.2, 0.9, 0.7, z=Z, rot=-0.2)
@@ -80,7 +80,7 @@ def jungle(lv):
     palm(-3.7, 3.7, 0.72, lean=0.32, ang=-0.785, z=Z); bush(4.0, -3.9, 1.1, z=Z); tuft(-4.0, -3.9, 0.8, z=Z, c1=LEAF_D, c2=LEAF)
     bush(-4.2, 1.0, 0.9, z=Z, c1=LEAF_D, c2=LEAF)
     if lv >= 2:
-        shelter(3.4, 3.6, SH, z=Z, wall=WOOD); pond(-3.7, -1.9, 1.0, 1.4, z=Z, seed=5)
+        shelter(3.4, 3.6, SH, z=Z, wall=WOOD); pond(-3.95, -2.1, 0.9, 1.3, z=Z, seed=5)
         bush(-0.6, 4.3, 1.0, z=Z, c1=LEAF_D, c2=LEAF); tuft(4.3, -1.2, 0.7, z=Z, c1=LEAF_D, c2=LEAF_L)
     if lv >= 3:
         palm(3.9, -3.7, 0.6, lean=0.3, ang=2.36, z=Z); palm(-1.6, 3.9, 0.55, lean=0.22, ang=-1.9, z=Z)
@@ -103,18 +103,18 @@ def mountain(lv):
     base("79AE48", "93C45B", ROCK_D, "5E5F69", patches=[(-1.0, 1.5, 0.9), (2.0, -1.5, 0.8)])
     pine(-3.4, 3.4, 0.6, z=Z); boulder(3.9, -3.9, 0.55, z=Z); tuft(-4.1, -3.9, 0.6, z=Z)
     if lv >= 2:
-        shelter(3.4, 3.6, SH, z=Z); pine(-4.0, 0.8, 0.46, z=Z); pebbles(1.2, -4.3, 0.8, z=Z, seed=12)
+        shelter(3.4, 3.6, SH, z=Z); pine(-4.15, 0.8, 0.43, z=Z); pebbles(1.2, -4.3, 0.8, z=Z, seed=12)
     if lv >= 3:
         rock("Rocher", ROCK, (-1.0, 4.1, Z), (3.0, 2.4, 3.6), seed=31, jit=0.1)
         rock("RocherSombre", ROCK_D, (0.8, 4.2, Z), (1.8, 1.8, 2.2), seed=32, jit=0.1)
         rock("Neige", SNOW, (-1.0, 4.1, Z + 3.0), (1.6, 1.3, 0.8), seed=33, jit=0.08)
-        pine(3.9, -0.6, 0.46, z=Z); pine(-4.0, -2.0, 0.4, z=Z, c1=PINE_D, c2=PINE); tuft(4.3, 1.4, 0.6, z=Z)
+        pine(4.15, -0.6, 0.43, z=Z); pine(-4.0, -2.0, 0.4, z=Z, c1=PINE_D, c2=PINE); tuft(4.3, 1.4, 0.6, z=Z)
 
 def farm(lv):
     base("86BE4C", "A3D166", DIRT, DIRT_D, patches=[(-1.5, -1.0, 0.8), (1.8, 1.6, 0.9)])
     haybale(-4.0, -3.9, 0.9, z=Z, rot=0.2); broadleaf(-3.7, 3.7, 0.85, z=Z); tuft(4.1, -4.0, 0.6, z=Z)
     if lv >= 2:
-        barn(2.9, 3.6, 0.5, z=Z); haybale(-4.1, -2.7, 0.9, z=Z, rot=-0.1); haybale(-4.0, -3.3, 0.9, z=Z + 0.81, rot=0.05)
+        barn(3.4, 3.8, 0.45, z=Z); haybale(-4.1, -2.7, 0.9, z=Z, rot=-0.1); haybale(-4.0, -3.3, 0.9, z=Z + 0.81, rot=0.05)
         boxb("Auge", WOOD, 4.2, -0.8, Z, 1.0, 2.2, 0.6, bev=0.2); boxb("EauAuge", WATER, 4.2, -0.8, Z + 0.45, 0.7, 1.9, 0.18, bev=0.0)
     if lv >= 3:
         windmill(-1.0, 4.2, 0.48, z=Z); crate(4.2, -3.9, 0.9, z=Z); flowers(-1.6, -4.3, 1.0, z=Z, c=YELLOW)
@@ -122,7 +122,7 @@ def farm(lv):
 
 def lake(lv):
     base("6FAE45", "86BF55", DIRT, DIRT_D, patches=[(2.0, -1.6, 0.8)])
-    pond(-2.6, 2.4, 2.0, 1.7, z=Z, seed=8, stones=5); tuft(4.1, -3.9, 0.7, z=Z); pebbles(-4.1, -3.9, 0.8, z=Z, seed=15)
+    pond(-3.3, 3.1, 1.5, 1.3, z=Z, seed=8, stones=5); tuft(4.1, -3.9, 0.7, z=Z); pebbles(-4.1, -3.9, 0.8, z=Z, seed=15)
     tuft(-4.5, -0.4, 0.6, z=Z)
     if lv >= 2:
         shelter(3.4, 3.6, SH, z=Z); boulder(4.2, -0.6, 0.45, z=Z); tuft(0.4, 4.4, 0.6, z=Z)
@@ -132,30 +132,30 @@ def lake(lv):
 
 def taiga(lv):
     base("5E8E46", "73A557", DIRT, DIRT_D, patches=[(-1.2, 1.2, 0.9), (1.6, -1.6, 0.8)])
-    pine(-3.3, 3.3, 0.64, z=Z); pine(-1.0, 4.2, 0.5, z=Z, c1=PINE_D, c2=PINE); tuft(4.1, -4.0, 0.6, z=Z)
+    pine(-3.55, 3.55, 0.6, z=Z); pine(-1.2, 4.0, 0.42, z=Z, c1=PINE_D, c2=PINE); tuft(4.1, -4.0, 0.6, z=Z)
     if lv >= 2:
-        shelter(3.4, 3.6, SH, z=Z, wall=TRUNK); pine(-3.8, 0.4, 0.5, z=Z)
+        shelter(3.4, 3.6, SH, z=Z, wall=TRUNK); pine(-4.2, 0.4, 0.42, z=Z)
         beam("Buche", TRUNK, (2.8, -4.2, Z + 0.32), (4.4, -3.6, Z + 0.32), 0.62); pebbles(-4.0, -4.0, 0.8, z=Z, seed=18)
     if lv >= 3:
-        pine(3.6, -0.4, 0.55, z=Z); pine(-3.9, -2.8, 0.44, z=Z, c1=PINE_D, c2=PINE); pine(1.5, 4.3, 0.42, z=Z)
+        pine(4.15, -0.4, 0.42, z=Z); pine(-3.9, -2.8, 0.44, z=Z, c1=PINE_D, c2=PINE); pine(1.5, 4.3, 0.42, z=Z)
         cyl("Souche", TRUNK, (1.0, -4.3, Z + 0.35), 0.5, 0.7, sides=8); bush(4.3, -2.6, 0.7, z=Z, c1=PINE, c2=LEAF)
 
 def plains(lv):
     base("C9B56A", "9DB84E", "A7683F", "86502F", patches=[(-1.0, -1.0, 1.0), (2.2, 1.6, 0.8), (-3.4, 1.8, 0.7)])
-    acacia(-2.7, 2.9, 0.5, 1, z=Z); tuft(4.0, -3.9, 0.7, z=Z); tuft(-4.2, -3.8, 0.6, z=Z)
+    acacia(-3.1, 3.3, 0.46, 1, z=Z); tuft(4.0, -3.9, 0.7, z=Z); tuft(-4.2, -3.8, 0.6, z=Z)
     if lv >= 2:
-        shelter(3.4, 3.6, SH, z=Z); pond(-3.7, -1.6, 1.0, 1.5, z=Z, c="8C6A45", rim="7A5A3A", seed=6)
+        shelter(3.4, 3.6, SH, z=Z); pond(-3.95, -1.9, 0.9, 1.4, z=Z, c="8C6A45", rim="7A5A3A", seed=6)
         tuft(1.0, 4.3, 0.6, z=Z)
     if lv >= 3:
-        acacia(3.1, -2.9, 0.42, 0, z=Z); baobab(-0.6, 4.2, 0.36, z=Z); boulder(4.2, 0.6, 0.42, z=Z)
+        acacia(3.4, -3.3, 0.38, 0, z=Z); baobab(-0.6, 4.45, 0.34, z=Z); boulder(4.2, 0.6, 0.42, z=Z)
         tuft(1.6, -4.3, 0.6, z=Z); pebbles(-1.8, -4.2, 0.7, z=Z, c1=RROCK_D, c2=RROCK, seed=9)
 
 def cherry_pen(lv):
     base("7FBC52", "9ACD6A", DIRT, DIRT_D, patches=[(-1.2, -1.2, 0.8), (1.6, 1.2, 0.8)])
-    cherry(-3.2, 3.5, 0.8, z=Z); rock("Pierre", ROCK_L, (4.0, -3.9, Z), (1.2, 1.0, 0.7), seed=40)
+    cherry(-3.6, 3.8, 0.72, z=Z); rock("Pierre", ROCK_L, (4.0, -3.9, Z), (1.2, 1.0, 0.7), seed=40)
     for x, y in ((-1.0, 3.0), (-3.0, 1.2)): boxb("Petale", CHERRY, x, y, Z, 0.8, 0.6, 0.06, bev=0.0)
     if lv >= 2:
-        shelter(3.4, 3.6, SH, z=Z, wall=CREAM); pond(-3.6, -2.0, 1.1, 1.4, z=Z, seed=2)
+        shelter(3.4, 3.6, SH, z=Z, wall=CREAM); pond(-3.9, -2.3, 0.95, 1.3, z=Z, seed=2)
         tuft(4.3, -1.4, 0.6, z=Z)
     if lv >= 3:
         cherry(3.6, -3.5, 0.62, z=Z); cherry(-0.4, 4.3, 0.55, z=Z); stone_lantern(-4.3, 0.6, 1.1, z=Z)
