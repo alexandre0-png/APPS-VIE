@@ -15,7 +15,7 @@ Mise à jour d'après le code de la branche `claude/jeu2-lot6` (base `claude/jol
 - **Boss** : 3 par île (niveaux 3, 4, 5), Lion ancestral en 3 phases avec épreuves de monture ; première victoire du boss final = récompense du niveau 5 ; 3 rejeux payés par jour ; récompense : trophée, animal exclusif (profil seulement, pas de modèle), île suivante débloquée.
 - **Sauvegarde** : `WildRush_PlayerData_V2` + zoo séparé, `SaveMerge` (monotone ; delta pour `Coins`, `Revives`, `ZooNameCredits` et, depuis le lot 6, `LevelCrates`), jeton d'écriture, verrou de session, aucune écriture si le chargement a échoué.
 - **Zones du bateau (2026-12-12)** : Jungle, Glacier, Polar, Antique ne s'ouvrent qu'une fois les 5 niveaux de l'île correspondante validés (`LevelClaimed`), en plus des pièces et améliorations de zoo ; raison de refus « objectifs de l'île non terminés : <île> ». Savane d'office. Arctic et Aquatic (aucune espèce ni île) : « bientôt », non achetables ; les zones déjà ouvertes et le rang de bateau restent. Doc économie, décision 11.
-- **Tests** : `tools/run_tests.sh` (78 fichiers Lune, dont `runtime.luau`, le faux serveur et faux client) ; `stylua --check src` ; `tools/economy_sim.py` recalcule les tableaux du doc économie.
+- **Tests** : `tools/run_tests.sh` (85 fichiers Lune, dont `runtime.luau`, le faux serveur et faux client) ; `stylua --check src` ; `tools/economy_sim.py` recalcule les tableaux du doc économie.
 
 ## Reste à valider dans Studio (jamais vu en vrai)
 Sensation du saut et du lasso, lisibilité des caisses d'argent (placement, rayon de contact, animation de pièces), carte et écrans (mise en page mobile), écran « Récompenses » et animation d'ouverture des caisses, rendu des animaux FBX (rig, pivots, orientation), sons (`GameConfig.Sounds` vide), bateau et zoo 3D, ProcessReceipt et DataStore réels.
@@ -23,7 +23,7 @@ Sensation du saut et du lasso, lisibilité des caisses d'argent (placement, rayo
 ## Limites et dettes connues
 - Piste d'événements temporaires (§14.2 du doc) : non faite. `SeasonPass.FREE_COINS/PREMIUM_COINS` donnent encore des pièces (D5 : cosmétique seulement), non câblé.
 - Produits Roblox des 4 passes sans effet : toujours créés côté plateforme (à retirer ou à rendre utiles par l'utilisateur) ; le 5e skin de boss (mythique) et 4 skins de boss n'ont pas de rendu livré.
-- Anciens champs `MissionsRefreshAt` et `Challenges` : inutilisés. `TestUnlock` donne 10 revives en mode test.
+- Ancien champ `MissionsRefreshAt` : retiré du profil (ignoré à la lecture des anciennes sauvegardes) ; `Challenges` : inutilisé, conservé. `TestUnlock` donne 10 revives en mode test.
 - Boss des îles autres que la Savane : données testées par simulation, comportement en jeu à vérifier.
 - Verrou de session : les pièces de course (caisses d'argent, missions de course, pièces d'habitat) ne sont **pas** gelées (« pièces de course = jeu local ») ; FirstBonus et rejeux payés d'un boss, caisses de niveau, zoo et achats le sont. Les pièces de boss en attente sont désormais PERSISTÉES (`BossPending`, delta dans `SaveMerge`) et versées à la reprise du verrou ou à la prochaine connexion, une seule fois. Zoo : l'écriture du zoo (store séparé, fusion monotone) reste permise pendant un gel pour ne pas perdre les achats, mais la caisse ne peut plus être recréée (`ZooSave.merge` en mode `frozen` : caisse = minimum, `lastTick` = maximum). Risque résiduel : une caisse du zoo accumulée pendant un gel peut être réduite à la valeur stockée (perte d'un peu de revenu, jamais de gain en double) ; le zoo n'est pas sous `canCredit` pour les écritures de structure (achats, placements), volontairement.
 - Limite Roblox de 31 `Highlight` : les montures portent un `Highlight` de teinte (`VariantTint`, `SkinTint`) ; le fantôme « Runaway » du saut n'en garde aucun. Les sauvages cerclés, les montures d'une même piste et les autres joueurs comptent encore : à surveiller en Studio.
@@ -69,8 +69,7 @@ Bateau volant par joueur (`Services/BoatFactory.lua`), zones ouvertes par pièce
 Délai de grace et jauge de maintien dégressive (`Flight.Grace`, `HoldDecay`), chute visible après un lasso raté (`FallTime`), bandeau des couloirs du boss, bras levé pendant le vol. Détails dans `CHANGELOG.md`.
 
 ## Départ au canon — code fait, non testé dans Studio
-- Chaque course commence au canon : modèle de canon derrière la ligne de départ, cavalier tiré à 46 studs/s (`Flight.CannonSpeed`), sans monture. Un animal est **garanti** à 70 % de la portée du tir (`Track:PlaceStarter`), dans l'axe (±12 studs).
-- Premier vol assisté : le lasso part tout seul (`CannonAutoHold = true`) pour qu'un nouveau joueur ne perde pas sa partie en une seconde ; passer à `false` pour exiger le maintien dès le tir. Le joueur atterrit sur la variante tirée de cet animal, puis enchaîne avec saut en selle + maintien.
+- Départ au canon : abandonné. Les réglages `CannonSpeed`, `CannonAutoHold`, `StarterFactor` et `Track:PlaceStarter` (animal garanti devant le canon) ont été supprimés (jamais lus par le jeu) ; le départ actuel et le saut libre sont décrits dans la section gameplay saut.
 - Client : secousse de caméra, éclat de cubes au canon, message d'accueil. Son `Cannon` (vide) à ajouter dans `GameConfig.Sounds`.
 - Correction liée : deux animaux de même variante dans un segment n'utilisent plus le même modèle.
 - À régler en jeu : puissance du tir, position/orientation du canon (modèle provisoire), difficulté du premier lasso.
@@ -88,9 +87,9 @@ Délai de grace et jauge de maintien dégressive (`Flight.Grace`, `HoldDecay`), 
 Version 9 (avec variantes, commit 53e5554) publiée le 2026-12-04 ; la version 8 (build du commit beb7b84, sans variantes) la précède. Lieu 92973490999349 (univers 10776615016, PRIVÉ), build conservé conservé dans `jeu-2-rodeo/build/WildRush.rbxl` (retour arrière : republier un build précédent). Ancien contenu du lieu écrasé sur confirmation de l'utilisateur. Rien de public.
 
 ## Priorité absolue : saut-lasso en pleine course — code fait, non testé dans Studio
-Remplace l'ancien lasso « depuis la selle avec laisse » (Rules.lassoCheck / tameStep restent dans Rules mais ne sont plus utilisés).
+Remplace l'ancien lasso « depuis la selle avec laisse » (Rules.lassoCheck, tameStep et le reste de l'ancien apprivoisement ont été supprimés).
 - Commande unique « maintien » (E / ButtonX / R2 / bouton SAUT-LASSO, souris et tactile). **En selle : appuyer** projette le cavalier vers l'avant ; la vitesse de la monture fixe durée, hauteur et distance du saut (`Flight.airTime/peak`, 38 studs/s ⇒ ~1,05 s, ~40 studs). L'ancienne monture continue sa course (copie) puis disparaît. **En l'air : maintenir** avec une cible dans le cercle lance la corde ; le maintien requis dépend de l'espèce (`TameTime` × 0,1, 0,12 à 0,5 s).
-- Cercle jaune de ciblage (rayon `LassoRange` 22, rétrécit avec la distance jusqu'à 14), animaux du cercle surlignés (le plus proche en vert), indicateur « CIBLE VERROUILLÉE ». Pilotage latéral en l'air (18 studs/s).
+- Cercle jaune de ciblage (rayon `Flight.CatchRadius`, rétrécit avec la distance jusqu'à 14), animaux du cercle surlignés (le plus proche en vert), indicateur « CIBLE VERROUILLÉE ». Pilotage latéral en l'air (18 studs/s).
 - Corde animée (14 segments qui se déploient, ondulent puis se tendent), boucle de corde qui tourne avant le lancer, cavalier tiré le long d'un arc jusqu'à l'animal (0,22 à 0,55 s), rebond d'atterrissage sur la nouvelle monture, éclat de cubes, FOV de caméra qui s'élargit pendant le saut. Course sans interruption (aucun écran de chargement).
 - Raté : retombée sans animal = défaite (`Missed`, offre de revive habituelle), sauf dans le tutoriel où le cavalier est remis en selle. Le saut reste libre (sans cible), c'est donc une prise de risque.
 - Tout est décidé par le serveur (`Flight.lua` pur, `stepFlight`) ; le client n'envoie que true/false et dessine cercle, corde et effets (`FlightFX.lua`).
