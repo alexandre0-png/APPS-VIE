@@ -1,6 +1,7 @@
 -- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
 -- Masque les zones (territoires) éloignées du joueur : au-delà de Config.Culling.cullAt studs du bord d'une zone, ses Parts passent en transparence locale totale
--- (LocalTransparencyModifier = 1) et ses lumières, particules, faisceaux, feux et étiquettes sont coupés ; en dessous de showAt, tout revient. Rien n'est détruit ni
+-- (LocalTransparencyModifier = 1) et ses lumières, particules, faisceaux, feux et étiquettes allumés sont coupés (retenus dans Culling.held) ; en dessous de showAt,
+-- seuls ceux-là sont rallumés (un effet éteint par le jeu ou par LightLod reste éteint). Rien n'est détruit ni
 -- déplacé : les collisions et la réplication serveur ne changent pas. Découpé en lots par image, coupé par Config.Culling.enabled = false.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -47,8 +48,14 @@ local function apply(zone, hide)
 			pcall(function()
 				if d:IsA("BasePart") then
 					d.LocalTransparencyModifier = hide and 1 or 0
-				else
-					d.Enabled = not hide
+				elseif hide then
+					if d.Enabled then -- audit perf (#14) : on ne retient (et ne rallumera) que ce que CE script éteint
+						Culling.held[d] = true
+						d.Enabled = false
+					end
+				elseif Culling.held[d] then
+					Culling.held[d] = nil
+					d.Enabled = true
 				end
 			end)
 		end

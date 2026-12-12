@@ -246,34 +246,41 @@ local function statusText(size, mode)
 end
 
 local lastStatus = {}
+-- Audit perf (#6) : le corps de la boucle de file d'attente (4 Hz) est sous pcall ; une erreur (joueur parti pendant le tour, zone détruite) est signalée via
+-- LogLine (anti-spam) et la boucle continue au tour suivant, au lieu d'arrêter le matchmaking pour tout le serveur.
 task.spawn(function()
 	while true do
-		for _, player in ipairs(Players:GetPlayers()) do
-			if not launching[player.UserId] then
-				local root = rootOf(player)
-				local zone = root and zoneAt(root.Position) or nil
-				local size = zone and P.key(zone.size, zone.mode) or nil
-				local cur = P.where[player.UserId]
-				if size ~= cur then
-					if size then
-						if not P.enter(player.UserId, zone.size, zone.mode) then
-							say(player, "Cette zone est pleine, choisis-en une autre.", "info")
+		local ok, err = pcall(function()
+			for _, player in ipairs(Players:GetPlayers()) do
+				if not launching[player.UserId] then
+					local root = rootOf(player)
+					local zone = root and zoneAt(root.Position) or nil
+					local size = zone and P.key(zone.size, zone.mode) or nil
+					local cur = P.where[player.UserId]
+					if size ~= cur then
+						if size then
+							if not P.enter(player.UserId, zone.size, zone.mode) then
+								say(player, "Cette zone est pleine, choisis-en une autre.", "info")
+							end
+						else
+							P.leave(player.UserId)
 						end
-					else
-						P.leave(player.UserId)
 					end
 				end
 			end
-		end
-		for _, group in ipairs(P.collectLaunches()) do
-			task.spawn(doLaunch, group)
-		end
-		for key, z in pairs(world.zones) do
-			local txt = statusText(z.size, z.mode)
-			if lastStatus[key] ~= txt then
-				lastStatus[key] = txt
-				z.status.Text = txt
+			for _, group in ipairs(P.collectLaunches()) do
+				task.spawn(doLaunch, group)
 			end
+			for key, z in pairs(world.zones) do
+				local txt = statusText(z.size, z.mode)
+				if lastStatus[key] ~= txt then
+					lastStatus[key] = txt
+					z.status.Text = txt
+				end
+			end
+		end)
+		if not ok then
+			LogLine.warn("Hub", "file d'attente : " .. tostring(err))
 		end
 		task.wait(0.25)
 	end
