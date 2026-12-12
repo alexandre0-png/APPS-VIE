@@ -131,6 +131,20 @@ check(
 check("Neige : blanc bleute", sn[1] > 200 and sn[2] > 215 and sn[3] >= sn[2] and sn[3] >= sn[1])
 check("Jungle : verts denses", jg[2] > jg[1] and jg[2] > jg[3] and jg[2] < 140)
 check("Savane : olive/ocre", sv[1] > sv[3] and sv[2] > sv[3] and sv[1] >= sv[2] - 10)
+-- heures d'eclairage de TOUTES les iles (RenderDiag / LightingProfiles) : un changement d'heure doit etre voulu
+for zone, hour in pairs({
+	Savanna = 14,
+	Jungle = 11,
+	Glacier = 9,
+	Polar = 8,
+	Olympus = 13,
+	GreatWall = 17,
+	Desert = 14.5,
+	PurpleCanyon = 18.8,
+	Snow = 10,
+}) do
+	check(zone .. " : heure d'eclairage " .. hour, LightingProfiles.Zones[zone].ClockTime == hour)
+end
 for i = 1, #RACE do
 	for j = i + 1, #RACE do
 		check(

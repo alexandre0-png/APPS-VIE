@@ -334,11 +334,8 @@ local VOXEL_V1 = {
 	"Ptarmigan",
 }
 local okRead, raw = pcall(fs.readFile, "tests/data/voxel_v1_parts.json")
-if not okRead then
-	print(
-		"animrig : tests/data/voxel_v1_parts.json illisible (tools/blender/dump_voxel_parts.py) : noms de pieces NON verifies"
-	)
-else
+check("fixture tests/data/voxel_v1_parts.json lisible (tools/blender/dump_voxel_parts.py)", okRead)
+if okRead then
 	local parts = serde.decode("json", raw)
 	local function groupsOf(species)
 		local g = {}

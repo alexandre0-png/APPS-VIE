@@ -4,6 +4,7 @@ local process = require("@lune/process")
 local cfg = require("../src/ReplicatedStorage/WildRush/GameConfig")
 local AnimalConfig = require("../src/ReplicatedStorage/WildRush/AnimalConfig")
 local LionBoss = require("../src/ReplicatedStorage/WildRush/LionBoss")
+local Rules = require("../src/ReplicatedStorage/WildRush/Rules")
 local Access = require("../src/ReplicatedStorage/WildRush/Access")
 local Profile = require("../src/ReplicatedStorage/WildRush/Profile")
 
@@ -106,6 +107,76 @@ local function lanesText(seed)
 	return table.concat(out, "|")
 end
 check("meme graine, memes couloirs", lanesText(7) == lanesText(7) and lanesText(7) ~= lanesText(8))
+
+-- ESQUIVE TOUJOURS POSSIBLE (physique laterale reelle Rules.stepLateral) : pour chaque boss, chaque charge, des graines et
+-- toutes les positions de depart, un joueur qui reagit apres 0,35 s et file vers le couloir libre le plus proche (arrive
+-- dans sa zone sure) n'est pas touche a la fin de l'annonce. Recupere de l'ancien test Boss supprime.
+do
+	local reaction = 0.35
+	local function dodgeWorks(lanes, startX, telegraph): boolean
+		local function hit(x)
+			for _, lane in ipairs(lanes) do
+				if math.abs(x - LionBoss.laneCenter(lane, cfg)) <= cfg.LaneWidth / 2 then
+					return true
+				end
+			end
+			return false
+		end
+		local best, bestDist = startX, math.huge
+		for cx = -cfg.FieldHalf, cfg.FieldHalf, 0.25 do
+			if not hit(cx) and math.abs(cx - startX) < bestDist then
+				best, bestDist = cx, math.abs(cx - startX)
+			end
+		end
+		best = math.clamp(best + (best > startX and 0.5 or -0.5), -cfg.FieldHalf, cfg.FieldHalf)
+		local x, vel, t = startX, 0, 0
+		while t < telegraph do
+			local dir = 0
+			if t >= reaction then
+				dir = best > x + 0.5 and 1 or (best < x - 0.5 and -1 or 0)
+			end
+			x, vel = Rules.stepLateral(x, vel, dir, dt, cfg)
+			t += dt
+		end
+		return not hit(x)
+	end
+	local tested, bad, firstBad = 0, 0, nil
+	for bossId, boss in pairs(LionBoss.BOSSES) do
+		for _, phase in ipairs(boss.Phases) do
+			for _, spec in ipairs(phase.Pattern) do
+				if spec.Kind == "charge" then
+					for seed = 1, 40 do
+						local st = LionBoss.newState(seed, 0, bossId)
+						for count = 1, 3 do
+							local lanes = LionBoss.pickLanes(st, spec.Lanes, cfg)
+							for startX = -cfg.FieldHalf, cfg.FieldHalf, 2.3 do
+								tested += 1
+								if not dodgeWorks(lanes, startX, spec.Telegraph) then
+									bad += 1
+									firstBad = firstBad
+										or ("%s seed %d lanes=%s x=%.1f tel=%.1f"):format(
+											bossId,
+											seed,
+											table.concat(lanes, ","),
+											startX,
+											spec.Telegraph
+										)
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	if firstBad then
+		print("  non esquivable : " .. firstBad)
+	end
+	check(
+		"esquive possible avec la vraie physique laterale (" .. tested .. " cas, " .. bad .. " echec)",
+		bad == 0 and tested > 0
+	)
+end
 
 -- simulateur : un « joueur » pilote par une politique ---------------------------------------------------------------
 -- policy = { dodge = bool (va sur un couloir libre), swap = bool (prend la categorie demandee), mount = categorie de depart }

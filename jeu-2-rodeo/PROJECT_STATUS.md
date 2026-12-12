@@ -1,6 +1,6 @@
 # Jeu 2 : Rodéo / WILD RUSH — état du projet (mis à jour le 2026-12-12)
 
-Mise à jour d'après le code de la branche `claude/jeu2-lot6` (base `claude/jolly-cannon-w2wx5h`). Les décisions D1 à D13 du doc `obsidian-studio/Jeux/Jeu-2-Rodeo-ECONOMIE-PROGRESSION-V2.md` priment sur tout ancien texte. Tout est vérifié par les tests Lune et le faux runtime (`tests/runtime.luau`), jamais dans Studio : les rendus, la mise en page et le ressenti restent à voir en jeu.
+Mise à jour d'après la branche `claude/jolly-cannon-w2wx5h` (HEAD 7df01f6). Les décisions D1 à D13 du doc `obsidian-studio/Jeux/Jeu-2-Rodeo-ECONOMIE-PROGRESSION-V2.md` priment sur tout ancien texte. Tout est vérifié par les tests Lune et le faux runtime (`tests/runtime.luau`), jamais dans Studio : les rendus, la mise en page et le ressenti restent à voir en jeu.
 
 ## État actuel (résumé)
 - **Structure** : 5 îles de progression (Savane, Jungle, Montagne = Glacier, Neige = Polar, Antique = Olympe + Grande Muraille), 5 niveaux par île, 25 niveaux (`ProgressionTables`, lot 4). Désert, Canyon violet et Montagnes enneigées sont en sommeil. Le Dex compte 115 espèces ; 62 sont jouables en course (`AnimalConfig`).
@@ -15,10 +15,14 @@ Mise à jour d'après le code de la branche `claude/jeu2-lot6` (base `claude/jol
 - **Boss** : 3 par île (niveaux 3, 4, 5), Lion ancestral en 3 phases avec épreuves de monture ; première victoire du boss final = récompense du niveau 5 ; 3 rejeux payés par jour ; récompense : trophée, animal exclusif (profil seulement, pas de modèle), île suivante débloquée.
 - **Sauvegarde** : `WildRush_PlayerData_V2` + zoo séparé, `SaveMerge` (monotone ; delta pour `Coins`, `Revives`, `ZooNameCredits` et, depuis le lot 6, `LevelCrates`), jeton d'écriture, verrou de session, aucune écriture si le chargement a échoué.
 - **Zones du bateau (2026-12-12)** : Jungle, Glacier, Polar, Antique ne s'ouvrent qu'une fois les 5 niveaux de l'île correspondante validés (`LevelClaimed`), en plus des pièces et améliorations de zoo ; raison de refus « objectifs de l'île non terminés : <île> ». Savane d'office. Arctic et Aquatic (aucune espèce ni île) : « bientôt », non achetables ; les zones déjà ouvertes et le rang de bateau restent. Doc économie, décision 11.
-- **Tests** : `tools/run_tests.sh` (85 fichiers Lune, dont `runtime.luau`, le faux serveur et faux client) ; `stylua --check src` ; `tools/economy_sim.py` recalcule les tableaux du doc économie.
+- **Interface de sortie (nettoyage client)** : `Launch.lua` regroupe 12 drapeaux d'interface à `false` (PHOTO, ANGER_BAR, SEASON_COUNTER, NO_TARGET_BANNER, DISCOVERY_ZOOM, ZOO_TABS_ADVANCED, MISSIONS_WEEKLY, ACHIEVEMENTS, END_BUTTONS_EXTRA, BOSS_LINE_PERMANENT, SOON_ITEMS, PURCHASE_BANNERS_IN_MISSIONS) et `DIAGNOSTICS = true` (lignes `[RenderDiag]`, `[HubDiag]`, `[AssetGauge]` dans Output ; **à passer à false pour la version finale**). Masquage côté client seulement. `tests/launchflags.luau` vérifie que chaque nom lu existe et que chaque drapeau est lu.
+- **Tutoriel minimal** : 3 étapes (esquiver, sauter puis lasso en l'air, course de 200 m), départ direct en course sur le buffle, bulle unique, PASSER, anciens états migrés comme terminés (`Guide.lua`, `TutorialCourse.lua`).
+- **Hub = zoo visible** : au retour de course, bateau et enclos à l'échelle, piste, canon et cavalier masqués (`HubZoo`, `HubDiag` signale TRACK_VISIBLE / CANNON_VISIBLE / RIDER_VISIBLE). **Modèles importés** : garde-fou unique `AssetGauge` (taille, facteur d'échelle, pivot, face avant ; refus = forme procédurale, une ligne `[AssetGauge]` par id) ; animaux animés par `AnimLod` (30 rigs max, seuils 90/120/160), cavalier lissé (`RideSmooth`).
+- **Règle de jeu** : rater un animal = perdre (hors tutoriel), avec l'offre « Continuer ? » de 10 s ; une capture ne fait jamais perdre.
+- **Tests** : `tools/run_tests.sh` (93 fichiers Lune (dont `launchflags.luau`), dont `runtime.luau`, le faux serveur et faux client) ; `stylua --check src` ; `tools/economy_sim.py` recalcule les tableaux du doc économie.
 
 ## Reste à valider dans Studio (jamais vu en vrai)
-Sensation du saut et du lasso, lisibilité des caisses d'argent (placement, rayon de contact, animation de pièces), carte et écrans (mise en page mobile), écran « Récompenses » et animation d'ouverture des caisses, rendu des animaux FBX (rig, pivots, orientation), sons (`GameConfig.Sounds` vide), bateau et zoo 3D, ProcessReceipt et DataStore réels.
+Sensation du saut et du plongeon-lasso, lisibilité des caisses d'argent (placement, rayon de contact, animation de pièces), carte et écrans (mise en page mobile), écran « Récompenses » et animation d'ouverture des caisses, rendu des animaux FBX (rig, pivots, orientation), sons (`GameConfig.Sounds` vide), bateau et zoo 3D, ProcessReceipt et DataStore réels.
 
 ## Limites et dettes connues
 - Piste d'événements temporaires (§14.2 du doc) : non faite. `SeasonPass.FREE_COINS/PREMIUM_COINS` donnent encore des pièces (D5 : cosmétique seulement), non câblé.
@@ -45,7 +49,7 @@ Module Behaviour (errance, fuite, charge, stable) branché sur les animaux sauva
 Étape 2 : saut entre animaux existant, inchangé. Étape 3 : comportements Flee (zèbre), Charge (rhinocéros), capacités appliquées. Étape 4 : catalogue dans AnimalConfig (8 espèces), valeurs de la proposition. Lion et revenu zoo par espèce en attente.
 
 ## Étape 1 du cahier de progression : course et lasso — fermeture
-Vérifié par les tests (Lune et banc d'essai) : saut-lasso (trajectoire, ciblage, maintien, grâce, chute), canon de départ, collisions, obstacles, boss, coffres et capacités, sauvegarde et fusion, reprise après déconnexion.
+Vérifié par les tests (Lune et banc d'essai) : saut libre et plongeon-lasso en vol (`Flight.lua`), collisions, obstacles, boss, coffres et capacités, sauvegarde et fusion, reprise après déconnexion.
 À valider dans Studio avant de fermer : sensation du saut et du tir, lisibilité du cercle et de la corde, distance de saut, durée du maintien, chute après un lasso raté.
 Zoo-bateau : mis en pause à l'époque ; aujourd'hui `GameConfig.Pause.Zoo = false` (zoo en service).
 
@@ -63,7 +67,7 @@ Niveau 1 de l'île Savane : 3 visites du zoo + 3 espèces. Enclos du bateau selo
 Capacité par espèce (`Capacity.lua`), errance sinusoïdale des animaux sauvages, stats propres à chaque espèce. Fuite et charge réactives et îles/niveaux : pas encore faits. Modèles Blender : non produits (Blender absent).
 
 ## Zoo-bateau (hub) — code fait, testé en runtime factice, non testé dans Studio
-Bateau volant par joueur (`Services/BoatFactory.lua`), zones ouvertes par pièces + améliorations (`Hub.lua`, tests `hub.luau`), enclos par espèce, vue 3D ou du haut, départ de course depuis le bateau, retour au zoo depuis les fins de course. Détails dans `CHANGELOG.md`.
+Bateau volant par joueur (`Services/BoatFactory.lua`), zones ouvertes par pièces + améliorations (`Hub.lua`, tests `hub.luau`), enclos par espèce, zoo visible au hub, départ de course par JOUER, retour au zoo depuis les fins de course. Détails dans `CHANGELOG.md`.
 
 ## Réglages de sensation (v11) — code fait, non testé dans Studio
 Délai de grace et jauge de maintien dégressive (`Flight.Grace`, `HoldDecay`), chute visible après un lasso raté (`FallTime`), bandeau des couloirs du boss, bras levé pendant le vol. Détails dans `CHANGELOG.md`.

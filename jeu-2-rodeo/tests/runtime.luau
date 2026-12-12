@@ -2142,7 +2142,10 @@ do
 			advance(0.8)
 			check("pouce immobile : avec cible en selle, 0.8 s = rien", #tameLog() == n0)
 			-- le doigt est encore pose au decollage : il ne plonge pas tout seul
-			UpdateRemote.OnClientEvent:Fire("Leap", { Speed = 38, Duration = 1.05, Radius = 9, DiveRange = 16, Peak = 8 })
+			UpdateRemote.OnClientEvent:Fire(
+				"Leap",
+				{ Speed = 38, Duration = 1.05, Radius = 9, DiveRange = 16, Peak = 8 }
+			)
 			advance(0.4)
 			check("pouce pose AVANT le saut : jamais de plongeon tout seul", #tameLog() == n0)
 			-- en l'air : un SECOND doigt bref = plongeon, sans lever le premier ; le lever relache
@@ -2771,10 +2774,7 @@ do
 			"hub : fermeture du zoo = controles du bateau restaures",
 			zrootQuick.Visible == false and gui.Play.Visible == true and gui.ZooButton.Visible == true
 		)
-		check(
-			"hub : retour d'action visible au-dessus des panneaux (ZIndex du message)",
-			gui.Message.ZIndex >= 50
-		)
+		check("hub : retour d'action visible au-dessus des panneaux (ZIndex du message)", gui.Message.ZIndex >= 50)
 		-- fournit une vue et verifie les lignes
 		local view = {
 			Coins = 1000,
@@ -2904,10 +2904,7 @@ do
 				and padButton("ACHETER") == nil
 				and padButton("RÉCLAMER") ~= nil
 		)
-		check(
-			"missions : croix de fermeture >= 44 px",
-			pad.Close.Size.X.Offset >= 44 and pad.Close.Size.Y.Offset >= 44
-		)
+		check("missions : croix de fermeture >= 44 px", pad.Close.Size.X.Offset >= 44 and pad.Close.Size.Y.Offset >= 44)
 		-- fonctions rallumees par les seuls drapeaux Launch : le comportement complet reste teste
 		local LaunchMs = fakeRequire(WildRushFolder:FindFirstChild("Launch"))
 		LaunchMs.Flags.MISSIONS_WEEKLY, LaunchMs.Flags.ACHIEVEMENTS = true, true
@@ -2915,7 +2912,9 @@ do
 		pad.Tab_daily.Activated:Fire()
 		check(
 			"client : 3 onglets Quotidiennes, Hebdomadaires, Succes",
-			padButton("Quotidiennes") ~= nil and padButton("Hebdomadaires") ~= nil and padButton("Succès") ~= nil
+			padButton("Quotidiennes") ~= nil
+				and padButton("Hebdomadaires") ~= nil
+				and padButton("Succès") ~= nil
 				and pad.Tab_weekly.Visible == true
 		)
 		check("client : bandeau Mule : produit cree = ACHETER", padButton("ACHETER") ~= nil)
@@ -3192,8 +3191,21 @@ do
 				Zones = {
 					{ Id = "Savanna", Name = "Savane", Cost = 0, Need = 0, Unlocked = true },
 					{ Id = "Jungle", Name = "Jungle", Cost = 400, Need = 2, CanUnlock = true },
-					{ Id = "Glacier", Name = "Montagnes glacées", Cost = 1200, Need = 5, Label = "pièces insuffisantes" },
-					{ Id = "Arctic", Name = "Toundra arctique", Cost = 3000, Need = 9, Soon = true, Label = "bientôt" },
+					{
+						Id = "Glacier",
+						Name = "Montagnes glacées",
+						Cost = 1200,
+						Need = 5,
+						Label = "pièces insuffisantes",
+					},
+					{
+						Id = "Arctic",
+						Name = "Toundra arctique",
+						Cost = 3000,
+						Need = 9,
+						Soon = true,
+						Label = "bientôt",
+					},
 				},
 			})
 			advance(0.1)
@@ -3594,6 +3606,11 @@ do
 			break
 		end
 	end
+	-- STRICT : un joueur passif doit perdre dans les 240 s ; sinon la piste est trop clemente (vrai signal) et on echoue
+	check(
+		"defaite observee en 240 s (joueur passif : offre Continuer puis fin de course)",
+		offerAt ~= nil and endedAt ~= nil
+	)
 	if offerAt and endedAt then
 		check("defaite : raison = Obstacle (joueur passif)", events(ned, "RunEnded")[1][3].Reason == "Obstacle")
 		local offers = events(ned, "ReviveOffer")
@@ -3606,8 +3623,6 @@ do
 			endedAt - offerAt >= 9.5 and endedAt - offerAt <= 12
 		)
 		check("revive : l'offre annonce 10 s au client", offers[1][3].Seconds == 10)
-	else
-		print("  defaite : pas de fin de course observee en 240 s : controle ignore")
 	end
 end
 
