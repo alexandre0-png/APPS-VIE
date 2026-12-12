@@ -41,13 +41,14 @@ function EndScreenUI.new(gui, deps)
 	local self = setmetatable({ deps = deps, gui = gui, rows = {}, state = {} }, EndScreenUI)
 	local frame = Instance.new("Frame")
 	frame.Name = "EndScreen"
-	frame.BackgroundColor3 = UiKit.DARK
-	frame.BackgroundTransparency = 0.05
+	frame.BackgroundColor3 = UiKit.UI.Panel -- style unique des menus (refonte C2)
+	frame.BackgroundTransparency = 0.04
 	frame.Visible = false
 	frame.ZIndex = 5
 	frame.Active = true -- les touches sur l'ecran de fin ne traversent pas vers le jeu
 	frame.Parent = gui
-	UiKit.round(frame, 16)
+	UiKit.round(frame, Theme.Radius.Panel)
+	UiKit.stroke(frame, Theme.Stroke.Panel, UiKit.UI.PanelEdge)
 	self.frame = frame
 	self.title = textLabel(frame, "Title", UDim2.new(0.04, 0, 0.02, 0), UDim2.new(0.92, 0, 0.09, 0))
 	self.distance = textLabel(frame, "Distance", UDim2.new(0.04, 0, 0.12, 0), UDim2.new(0.92, 0, 0.07, 0))
@@ -71,7 +72,7 @@ function EndScreenUI.new(gui, deps)
 	board.Name = "QuestBoard"
 	board.Position = UDim2.new(0.05, 0, 0.59, 0)
 	board.Size = UDim2.new(0.9, 0, 0.24, 0)
-	board.BackgroundColor3 = UiKit.DARK
+	board.BackgroundColor3 = UiKit.UI.PanelDeep
 	board.Visible = false
 	board.Parent = frame
 	UiKit.round(board, 14)
@@ -80,10 +81,11 @@ function EndScreenUI.new(gui, deps)
 	local function endButton(name, label, color)
 		local b = UiKit.button(frame, name, label, UDim2.new(0, 0, 0, 0), UDim2.new(0, 10, 0, 10), color)
 		b.TextScaled = false
+		UiKit.stroke(b, 2, UiKit.UI.PanelEdge)
 		return b
 	end
-	self.retry = endButton("EndRetry", "REJOUER", UiKit.rgb(Theme.Button.Green))
-	self.hub = endButton("EndHub", "RETOUR AU ZOO", UiKit.rgb(Theme.Button.Blue)) -- meme mot que le voile d'attente
+	self.retry = endButton("EndRetry", "REJOUER", UiKit.rgb(Theme.Buttons.Play.Face))
+	self.hub = endButton("EndHub", "RETOUR AU ZOO", UiKit.rgb(Theme.Buttons.Back.Face)) -- meme mot que le voile d'attente
 	self.extra = Launch.on("END_BUTTONS_EXTRA")
 	self.mount = endButton("EndMount", "MONTURE", UiKit.rgb(Theme.Button.Blue))
 	self.zoo = endButton("EndZoo", "MON ZOO", UiKit.rgb(Theme.Button.Green))

@@ -4,6 +4,11 @@
 -- Un seul « MON ZOO ». Sortie basique (drapeau Launch ZOO_TABS_ADVANCED = false) : deux onglets, ZOO (recette a
 -- encaisser, coffre, nettoyage, zones du bateau a ouvrir) et HABITATS (ameliorer). Avec le drapeau : renommage, style,
 -- statistiques, decoration, CONSTRUIRE, BOUTIQUE et CALENDRIER reviennent (code inchange, seulement masque).
+-- REFONTE C2 (references zoo_ref_habitat.jpg / zoo_ref_avantages.jpg ; contre-exemple zoo_notre_ecran_v80.jpg) : le zoo
+-- 3D est la scene, le panneau est POSE EN BAS (HudLayout.bottomSheet) et ne la cache pas ; style unique (Theme.UI) :
+-- recette a encaisser en gros, habitats en cartes, ecran « Habitat des X » (◀ ▶ dessines, « n/m domptés », revenu,
+-- « Niveau n » + 9 segments hexagonaux, AMÉLIORER ou « Niveau max », Avantages, Retour brun, Jouer vert) et ecran
+-- « Avantages » (Lv 9 -> Lv 1 en cartes cyan, textes de HabitatPerks).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -12,6 +17,10 @@ local ZooData = require(WildRush:WaitForChild("ZooData"))
 local Model = require(WildRush:WaitForChild("ZooUIModel"))
 local Theme = require(WildRush:WaitForChild("Theme"))
 local Launch = require(WildRush:WaitForChild("Launch"))
+local HudLayout = require(WildRush:WaitForChild("HudLayout"))
+local MenuModel = require(WildRush:WaitForChild("MenuModel"))
+local Variants = require(WildRush:WaitForChild("Variants"))
+local HabitatPerks = require(WildRush:WaitForChild("HabitatPerks"))
 
 local ZooUI = {}
 ZooUI.__index = ZooUI
@@ -48,20 +57,31 @@ local function styleText(obj)
 end
 
 local WHITE = rgb(Theme.Palette.White)
-local BG = rgb(Theme.Palette.Outline) -- fond des panneaux (contour sombre)
-local ROW = BG:Lerp(WHITE, 0.08) -- lignes : contour sombre un peu eclairci
-local BLUE = rgb(Theme.Button.Blue)
-local GREEN = rgb(Theme.Button.Green)
-local RED = rgb(Theme.Button.Red)
-local GREY = Color3.fromRGB(80, 80, 80) -- etat desactive (hors palette)
-local GOLD = rgb(Theme.Palette.GuideYellow) -- pieces, selection, curseur
+local UI = Theme.UI
+local BG = rgb(UI.Panel) -- fond du panneau (bleu-gris, style unique des menus)
+local EDGE = rgb(UI.PanelEdge) -- bord sombre
+local ROW = rgb(UI.PanelDeep) -- lignes et cartes sombres
+local BLUE = rgb(Theme.Buttons.Blue.Face)
+local GREEN = rgb(Theme.Buttons.Play.Face)
+local RED = rgb(Theme.Buttons.Red.Face)
+local GREY = rgb(Theme.Buttons.Off.Face) -- etat desactive
+local GOLD = rgb(UI.Coin) -- pieces, selection, curseur
 local MESSAGE = rgb(Theme.Palette.GuideYellow) -- messages de retour
 local GRASS = rgb(Theme.Palette.Olive) -- fond du plan du zoo
-local CYAN = rgb(Theme.Palette.Cyan) -- ligne d'avantage atteinte
-local CYAN_DULL = rgb(Theme.Palette.CyanDull) -- ligne d'avantage future
-local SLATE = rgb(Theme.Palette.SlateBlue) -- panneau de l'ecran d'habitat
-local BRICK = rgb(Theme.Palette.Brick) -- bouton Retour
-local DARK = rgb(Theme.Palette.Outline) -- texte sombre sur fond clair
+local CYAN = rgb(UI.Card) -- carte d'avantage atteinte
+local CYAN_DULL = rgb(UI.CardDull) -- carte d'avantage future
+local SLATE = rgb(UI.PanelDeep) -- bloc d'information de l'ecran d'habitat
+local BRICK = rgb(Theme.Buttons.Back.Face) -- bouton Retour (brun)
+local DARK = rgb(UI.CardText) -- texte sombre sur carte claire
+local TITLE = rgb(UI.TitleText) -- titre cyan sur bandeau sombre
+-- levre sombre (relief deux tons) de chaque couleur de bouton
+local EDGE_OF = {
+	[BLUE] = rgb(Theme.Buttons.Blue.Edge),
+	[GREEN] = rgb(Theme.Buttons.Play.Edge),
+	[RED] = rgb(Theme.Buttons.Red.Edge),
+	[GREY] = rgb(Theme.Buttons.Off.Edge),
+	[BRICK] = rgb(Theme.Buttons.Back.Edge),
+}
 
 local function round(instance, radius)
 	local corner = Instance.new("UICorner")
@@ -80,8 +100,8 @@ local function label(parent, text, position, size, opts)
 	l.TextScaled = true
 	l.TextWrapped = true
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MinTextSize = 14
-	limit.MaxTextSize = 24
+	limit.MinTextSize = opts.min or Theme.MinText
+	limit.MaxTextSize = opts.max or 24
 	limit.Parent = l
 	styleText(l)
 	if opts.plain then
@@ -92,6 +112,7 @@ local function label(parent, text, position, size, opts)
 	return l
 end
 
+-- Bouton a relief deux tons (face + levre sombre + bord), style unique des menus ; desactive = gris.
 local function button(parent, text, position, size, color, enabled, onClick)
 	local b = Instance.new("TextButton")
 	b.Position = position
@@ -99,19 +120,101 @@ local function button(parent, text, position, size, color, enabled, onClick)
 	b.Text = text
 	b.TextScaled = true
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MinTextSize = 14
-	limit.MaxTextSize = 24
+	limit.MinTextSize = Theme.MinText
+	limit.MaxTextSize = 26
 	limit.Parent = b
 	styleText(b)
 	b.TextColor3 = WHITE
-	b.BackgroundColor3 = enabled and color or GREY
+	local face = enabled and color or GREY
+	b.BackgroundColor3 = face
+	b.BorderSizePixel = 0
 	b.AutoButtonColor = enabled
 	b.Parent = parent
-	round(b, 8)
+	round(b, Theme.Radius.Button)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2
+	stroke.Color = EDGE_OF[face] or EDGE
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = b
+	local lip = Instance.new("Frame")
+	lip.Name = "Lip"
+	lip.BackgroundColor3 = EDGE_OF[face] or EDGE
+	lip.BorderSizePixel = 0
+	lip.Active = false
+	lip.AnchorPoint = Vector2.new(0, 1)
+	lip.Position = UDim2.new(0, 0, 1, 0)
+	lip.Size = UDim2.new(1, 0, 0, 5)
+	lip.Parent = b
+	round(lip, Theme.Radius.Button)
 	if enabled and onClick then
 		b.Activated:Connect(onClick)
 	end
 	return b
+end
+
+-- Carte (fond, bord sombre, arrondi) posee dans la liste du contenu.
+local function card(parent, name, order, height, color)
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.LayoutOrder = order
+	f.Size = UDim2.new(1, -12, 0, height)
+	f.BackgroundColor3 = color or ROW
+	f.BorderSizePixel = 0
+	f.Parent = parent
+	round(f, Theme.Radius.Card)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = Theme.Stroke.Card
+	stroke.Color = EDGE
+	stroke.Parent = f
+	return f
+end
+
+-- Chevron dessine (deux barres) dans un bouton : aucune police requise (◀ ▶ de la reference).
+local function chevron(parent, dir)
+	for i, rot in ipairs({ dir < 0 and -45 or 45, dir < 0 and 45 or -45 }) do
+		local bar = Instance.new("Frame")
+		bar.Name = "Chevron" .. i
+		bar.BackgroundColor3 = WHITE
+		bar.BorderSizePixel = 0
+		bar.Active = false
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Position = UDim2.fromScale(dir < 0 and 0.46 or 0.54, i == 1 and 0.36 or 0.6)
+		bar.Size = UDim2.fromScale(0.5, 0.12)
+		bar.Rotation = rot
+		bar.Parent = parent
+		round(bar, 3)
+	end
+end
+
+-- Barre de niveau en segments hexagonaux (MenuModel.segments) : rectangle + deux losanges aux extremites.
+local function segmentBar(parent, level, max)
+	local bar = Instance.new("Frame")
+	bar.Name = "LevelBar"
+	bar.BackgroundTransparency = 1
+	bar.Parent = parent
+	for _, sg in ipairs(MenuModel.segments(level, max)) do
+		local color = sg.Filled and rgb(UI.Segment) or rgb(UI.SegmentOff)
+		local seg = Instance.new("Frame")
+		seg.Name = "Seg" .. sg.Index
+		seg.BackgroundColor3 = color
+		seg.BorderSizePixel = 0
+		seg.Position = UDim2.new(sg.X + sg.W * 0.12, 0, 0.12, 0)
+		seg.Size = UDim2.new(sg.W * 0.76, 0, 0.76, 0)
+		seg.Parent = bar
+		for k, x in ipairs({ 0, 1 }) do
+			local tip = Instance.new("Frame")
+			tip.Name = k == 1 and "TipL" or "TipR"
+			tip.BackgroundColor3 = color
+			tip.BorderSizePixel = 0
+			tip.AnchorPoint = Vector2.new(0.5, 0.5)
+			tip.Position = UDim2.fromScale(x, 0.5)
+			tip.Size = UDim2.fromScale(0.7071, 0.7071)
+			tip.SizeConstraint = Enum.SizeConstraint.RelativeYY
+			tip.Rotation = 45
+			tip.Parent = seg
+		end
+	end
+	return bar
 end
 
 -- gui : ScreenGui ; remote : RemoteEvent ZooAction ; getCoins : () -> nombre (solde affiche, fourni par Progress).
@@ -127,7 +230,7 @@ function ZooUI.new(gui, remote, getCoins, opts)
 	self.view = nil
 	self.open = false
 	self.detail = nil -- espece dont on affiche l'ecran « Habitat des X »
-	self.detailMode = "perks" -- "perks" (9 niveaux) ou "decor" (decoration)
+	self.detailMode = "habitat" -- "habitat" (ecran Habitat des X), "perks" (Avantages Lv 9 -> 1) ou "decor"
 	self.selectedUid = nil
 	self.selectedItem = nil -- objet de zoo choisi pour la pose
 	self.cursor = { x = 4, z = 6 }
@@ -135,16 +238,21 @@ function ZooUI.new(gui, remote, getCoins, opts)
 
 	local root = Instance.new("Frame")
 	root.Name = "ZooRoot"
-	root.Position = UDim2.new(0.04, 0, 0.05, 0)
-	root.Size = UDim2.new(0.92, 0, 0.9, 0)
+	root.Position = UDim2.new(0.02, 0, 0.46, 0) -- recalcule par Layout (panneau du bas, HudLayout.bottomSheet)
+	root.Size = UDim2.new(0.96, 0, 0.52, 0)
 	root.BackgroundColor3 = BG
-	root.BackgroundTransparency = 0.1 -- sombre mais jamais opaque : le decor reste devine derriere
+	root.BackgroundTransparency = 0.06 -- presque opaque : lisible ; la scene 3D reste visible AU-DESSUS du panneau
 	root.Visible = false
 	root.Active = true -- un toucher sur le panneau ne traverse jamais vers JOUER
 	root.ZIndex = ZooUI.BASE_Z
 	root.Parent = gui
-	round(root, 16)
+	round(root, Theme.Radius.Panel)
+	local rootStroke = Instance.new("UIStroke")
+	rootStroke.Thickness = Theme.Stroke.Panel
+	rootStroke.Color = EDGE
+	rootStroke.Parent = root
 	self.root = root
+	self.gui = gui
 	-- Empilement : sous un ScreenGui en ZIndexBehavior Global, un enfant a ZIndex 1 passe DERRIERE le panneau (ZIndex 20)
 	-- et le joueur ne voit qu'un rectangle noir. Chaque descendant recoit donc BASE_Z + sa profondeur (sans effet en Sibling).
 	root.DescendantAdded:Connect(function(d)
@@ -153,25 +261,38 @@ function ZooUI.new(gui, remote, getCoins, opts)
 		end
 	end)
 
-	self.title = label(root, "MON ZOO", UDim2.new(0.03, 0, 0.012, 0), UDim2.new(0.4, 0, 0.065, 0))
+	self.title =
+		label(root, "MON ZOO", UDim2.fromOffset(14, 8), UDim2.new(0.42, -14, 0, 40), { color = TITLE, max = 28 })
 	self.title.Name = "Title"
 	self.coinsLabel = label(
 		root,
 		"",
-		UDim2.new(0.45, 0, 0.012, 0),
-		UDim2.new(0.55, -64, 0.065, 0),
-		{ color = GOLD, align = Enum.TextXAlignment.Right }
+		UDim2.new(0.42, 0, 0, 8),
+		UDim2.new(0.58, -70, 0, 40),
+		{ color = GOLD, align = Enum.TextXAlignment.Right, max = 24 }
 	)
 	self.coinsLabel.Name = "Coins"
-	local close = button(root, "X", UDim2.new(1, -56, 0, 6), UDim2.fromOffset(48, 48), RED, true, function()
+	local close = button(root, "", UDim2.new(1, -58, 0, 6), UDim2.fromOffset(50, 46), RED, true, function()
 		self:Close()
 	end)
 	close.Name = "Close"
+	for i, rot in ipairs({ 45, -45 }) do
+		local bar = Instance.new("Frame")
+		bar.Name = "Cross" .. i
+		bar.BackgroundColor3 = WHITE
+		bar.BorderSizePixel = 0
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Position = UDim2.fromScale(0.5, 0.45)
+		bar.Size = UDim2.fromScale(0.56, 0.13)
+		bar.Rotation = rot
+		bar.Parent = close
+		round(bar, 3)
+	end
 
 	self.tabBar = Instance.new("Frame")
 	self.tabBar.Name = "Tabs"
-	self.tabBar.Position = UDim2.new(0.02, 0, 0.085, 0)
-	self.tabBar.Size = UDim2.new(0.96, 0, 0.065, 0)
+	self.tabBar.Position = UDim2.fromOffset(10, 56)
+	self.tabBar.Size = UDim2.new(1, -20, 0, 46)
 	self.tabBar.BackgroundTransparency = 1
 	self.tabBar.Parent = root
 	self.tabButtons = {}
@@ -193,8 +314,8 @@ function ZooUI.new(gui, remote, getCoins, opts)
 
 	self.content = Instance.new("ScrollingFrame")
 	self.content.Name = "Content"
-	self.content.Position = UDim2.new(0.02, 0, 0.16, 0)
-	self.content.Size = UDim2.new(0.96, 0, 0.72, 0)
+	self.content.Position = UDim2.fromOffset(10, 110)
+	self.content.Size = UDim2.new(1, -20, 1, -150)
 	self.content.BackgroundTransparency = 1
 	self.content.BorderSizePixel = 0
 	self.content.ScrollBarThickness = 8
@@ -203,11 +324,21 @@ function ZooUI.new(gui, remote, getCoins, opts)
 	self.content.Parent = root
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, 8)
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.Parent = self.content
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 4)
+	pad.PaddingBottom = UDim.new(0, 8)
+	pad.Parent = self.content
 
-	self.message = label(root, "", UDim2.new(0.03, 0, 0.9, 0), UDim2.new(0.94, 0, 0.08, 0), { color = MESSAGE })
+	self.message = label(root, "", UDim2.new(0, 14, 1, -38), UDim2.new(1, -28, 0, 32), { color = MESSAGE })
 	self.message.Name = "Message"
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if self.open then
+			self:Layout()
+		end
+	end)
 
 	-- Panneau d'etat (chargement / indisponible) : texte lisible et bouton « Réessayer », jamais un cadre vide.
 	local stateFrame = Instance.new("Frame")
@@ -245,6 +376,17 @@ end
 
 function ZooUI:IsOpen()
 	return self.open
+end
+
+-- Panneau du bas (HudLayout.bottomSheet, pur) : la scene 3D du zoo reste visible au-dessus.
+function ZooUI:Layout()
+	local size = self.gui and self.gui.AbsoluteSize
+	if not size then
+		return
+	end
+	local r = HudLayout.bottomSheet(size.X, size.Y, { top = 58 }, self.detail and 0.62 or 0.5)
+	self.root.Position = UDim2.fromOffset(r.x, r.y)
+	self.root.Size = UDim2.fromOffset(r.w, r.h)
 end
 
 -- Envoi d'une intention (le serveur valide tout).
@@ -286,6 +428,7 @@ end
 
 function ZooUI:Open()
 	self.open = true
+	self:Layout()
 	self.openedAt = os.clock()
 	self:SetMessage("")
 	self.root.Visible = true
@@ -313,7 +456,7 @@ end
 function ZooUI:SetTab(id)
 	self.tab = id
 	self.detail = nil
-	self.detailMode = "perks"
+	self.detailMode = "habitat"
 	self.selectedItem = nil
 	self:SetMessage("")
 	self:Render()
@@ -379,8 +522,13 @@ function ZooUI:Row(order, text, buttons, height)
 	row.LayoutOrder = order
 	row.Size = UDim2.new(1, -12, 0, height or 56)
 	row.BackgroundColor3 = ROW
+	row.BorderSizePixel = 0
 	row.Parent = self.content
-	round(row, 10)
+	round(row, Theme.Radius.Card)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = Theme.Stroke.Card
+	stroke.Color = EDGE
+	stroke.Parent = row
 	local count = buttons and #buttons or 0
 	local per = count == 1 and 0.34 or 0.22 -- un seul bouton : plus large (texte lisible sur telephone)
 	local textWidth = count == 0 and 0.96 or (0.96 - per * count)
@@ -438,8 +586,14 @@ function ZooUI:RenderNow()
 	end
 	for id, b in pairs(self.tabButtons) do
 		b.Visible = shown[id] == true
-		b.BackgroundColor3 = id == self.tab and GREEN or BLUE
+		local color = id == self.tab and GOLD or BLUE
+		b.BackgroundColor3 = color
+		local lip = b:FindFirstChild("Lip")
+		if lip then
+			lip.BackgroundColor3 = id == self.tab and rgb(Theme.Buttons.Gold.Edge) or EDGE_OF[BLUE]
+		end
 	end
+	self:Layout()
 	self:Clear()
 	local state = Model.panelState(self.view, self:Waited())
 	local ready = state.Kind == "ready"
@@ -460,8 +614,10 @@ function ZooUI:RenderNow()
 	elseif self.tab == "habitats" then
 		if self.detail and self.detailMode == "decor" and Launch.on("ZOO_TABS_ADVANCED") then
 			self:RenderDecor()
-		elseif self.detail then
+		elseif self.detail and self.detailMode == "perks" then
 			self:RenderPerks()
+		elseif self.detail then
+			self:RenderHabitat()
 		else
 			self:RenderHabitats()
 		end
@@ -486,17 +642,45 @@ function ZooUI:RenderMenu()
 		order += 1
 		self:Row(order, m.ReturnMessage, {})
 	end
+	-- recette a encaisser EN GROS (piece dessinee, montant, gros bouton vert)
 	order += 1
-	self:Row(order, string.format("Recette du zoo : %s pièces", Model.number(m.Cash)), {
-		{
-			text = "ENCAISSER",
-			enabled = m.CanCollect,
-			onClick = function()
-				self:Send({ action = "collect" })
-			end,
-			color = GREEN,
-		},
-	})
+	local cash = card(self.content, "Cash", order, 92, ROW)
+	local coin = Instance.new("Frame")
+	coin.Name = "CoinIcon"
+	coin.BackgroundColor3 = GOLD
+	coin.BorderSizePixel = 0
+	coin.AnchorPoint = Vector2.new(0, 0.5)
+	coin.Position = UDim2.new(0, 12, 0.5, 0)
+	coin.Size = UDim2.fromOffset(44, 44)
+	coin.Parent = cash
+	round(coin, 22)
+	local cs = Instance.new("UIStroke")
+	cs.Thickness = 3
+	cs.Color = EDGE
+	cs.Parent = coin
+	label(cash, "Recette du zoo", UDim2.fromOffset(66, 6), UDim2.new(0.56, -66, 0, 26), { color = TITLE, max = 20 })
+	local amount = label(
+		cash,
+		Model.number(m.Cash) .. " pièces",
+		UDim2.fromOffset(66, 32),
+		UDim2.new(0.56, -66, 0, 52),
+		{ color = GOLD, max = 44, min = 22 }
+	)
+	amount.Name = "CashAmount"
+	local collect = button(
+		cash,
+		"ENCAISSER",
+		UDim2.new(0.58, 0, 0.14, 0),
+		UDim2.new(0.4, -6, 0.72, 0),
+		GREEN,
+		m.CanCollect,
+		function()
+			self:Send({ action = "collect" })
+		end
+	)
+	collect.Name = "Collect"
+	-- habitats en cartes (toucher = ecran « Habitat des X »)
+	order = self:RenderHabitatCards(order, false)
 	order = self:RenderZones(order)
 	if not advanced then
 		return
@@ -638,93 +822,302 @@ end
 
 function ZooUI:RenderHabitats()
 	self.title.Text = "HABITATS"
+	self:RenderHabitatCards(0, true)
+end
+
+-- Cartes d'habitat : nom, « Niveau n » + 9 segments, revenu ; withUpgrade = bouton AMÉLIORER sur la carte.
+-- Toucher la carte ouvre l'ecran « Habitat des X ». Retourne le dernier LayoutOrder utilise.
+function ZooUI:RenderHabitatCards(order, withUpgrade)
 	local rows = Model.habitats(self.view, self.getCoins())
 	if #rows == 0 then
-		self:Row(0, "Aucun habitat : capture une espèce pour ouvrir son enclos.")
-		return
+		order += 1
+		self:Row(order, "Aucun habitat : capture une espèce pour ouvrir son enclos.")
+		return order
 	end
-	for i, h in ipairs(rows) do
-		local advanced = Launch.on("ZOO_TABS_ADVANCED")
-		local text = string.format("%s : %s", h.Name, h.Summary)
-		if advanced then
-			text ..= "\nStyle : " .. h.StyleName
-		end
-		if h.Upgrade then
-			text ..= "\n" .. h.Upgrade
-		end
+	local advanced = Launch.on("ZOO_TABS_ADVANCED")
+	for _, h in ipairs(rows) do
+		order += 1
+		local height = (h.Warning or advanced) and 118 or 96
+		local c = card(self.content, "Habitat_" .. h.Id, order, height, CYAN)
+		local right = withUpgrade and 0.4 or 0.04
+		local name =
+			label(c, h.Name, UDim2.fromOffset(12, 6), UDim2.new(1 - right, -16, 0, 28), { color = DARK, plain = true })
+		name.Name = "HabitatName"
+		local lv = label(
+			c,
+			string.format("Niveau %d", h.Level or 1),
+			UDim2.fromOffset(12, 36),
+			UDim2.new(0.3, -12, 0, 24),
+			{ color = DARK, plain = true, max = 20 }
+		)
+		lv.Name = "Level"
+		local bar = segmentBar(c, h.Level or 1, 9)
+		bar.Position = UDim2.new(0.3, 0, 0, 36)
+		bar.Size = UDim2.new(0.66 - right, 0, 0, 24)
+		local income = label(
+			c,
+			string.format("+%s pièces/min", Model.number(h.IncomeWithPerks or h.Income or 0)),
+			UDim2.fromOffset(12, 64),
+			UDim2.new(1 - right, -16, 0, 26),
+			{ color = DARK, plain = true, max = 20 }
+		)
+		income.Name = "Income"
 		if h.Warning then
-			text ..= "\nAttention : " .. h.Warning
+			label(
+				c,
+				h.Warning,
+				UDim2.fromOffset(12, 90),
+				UDim2.new(1 - right, -16, 0, 24),
+				{ color = rgb(UI.Badge), plain = true, max = 18 }
+			)
 		end
-		local buttons = not advanced and {}
-			or {
-				{
-					text = "STYLE",
-					enabled = h.NextStyle ~= nil,
-					onClick = function()
-						self:Send({ action = "setStyle", species = h.Id, style = h.NextStyle })
-					end,
-				},
-				{
-					text = "DÉCORER",
-					enabled = true,
-					onClick = function()
-						self.detail = h.Id
-						self.detailMode = "decor"
-						self:Render()
-					end,
-				},
-			}
-		if h.NextCost then
-			table.insert(buttons, 1, {
-				text = "AMÉLIORER " .. Model.number(h.NextCost),
-				enabled = h.CanUpgrade,
-				onClick = function()
-					self:Send({ action = "upgrade", species = h.Id })
-				end,
-				color = GREEN,
-			})
-		else
-			text ..= "\n(niveau maximum)"
-		end
-		local row = self:Row(i, text, buttons, 92)
-		-- toucher l'habitat (zone du texte) ouvre l'ecran « Habitat des X » ; les boutons gardent leur zone
 		local open = Instance.new("TextButton")
 		open.Name = "Open_" .. h.Id
 		open.BackgroundTransparency = 1
 		open.Text = ""
-		open.Position = UDim2.new(0, 0, 0, 0)
-		open.Size = UDim2.new(0.96 - (#buttons == 1 and 0.34 or 0.22) * #buttons, 0, 1, 0)
-		open.Parent = row
+		open.Size = UDim2.new(1 - right, 0, 1, 0)
+		open.Parent = c
 		open.Activated:Connect(function()
 			self.detail = h.Id
+			self.detailMode = "habitat"
+			self:Render()
+		end)
+		if withUpgrade then
+			if h.NextCost then
+				local up = button(
+					c,
+					"AMÉLIORER " .. Model.number(h.NextCost),
+					UDim2.new(1 - right + 0.01, 0, 0, 10),
+					UDim2.new(right - 0.03, 0, 0, 50),
+					GREEN,
+					h.CanUpgrade,
+					function()
+						self:Send({ action = "upgrade", species = h.Id })
+					end
+				)
+				up.Name = "Upgrade"
+			else
+				label(
+					c,
+					"Niveau max",
+					UDim2.new(1 - right + 0.01, 0, 0, 10),
+					UDim2.new(right - 0.03, 0, 0, 50),
+					{ color = DARK, plain = true, align = Enum.TextXAlignment.Center }
+				)
+			end
+			if advanced then
+				button(
+					c,
+					"STYLE",
+					UDim2.new(1 - right + 0.01, 0, 0, 64),
+					UDim2.new(right / 2 - 0.02, 0, 0, 44),
+					BLUE,
+					h.NextStyle ~= nil,
+					function()
+						self:Send({ action = "setStyle", species = h.Id, style = h.NextStyle })
+					end
+				)
+				button(
+					c,
+					"DÉCORER",
+					UDim2.new(1 - right / 2, 0, 0, 64),
+					UDim2.new(right / 2 - 0.02, 0, 0, 44),
+					BLUE,
+					true,
+					function()
+						self.detail = h.Id
+						self.detailMode = "decor"
+						self:Render()
+					end
+				)
+			end
+		end
+	end
+	return order
+end
+
+-- Bandeau de titre « Habitat des X » avec chevrons dessines ◀ ▶ (habitat precedent / suivant, en boucle).
+function ZooUI:HabitatBanner(order, d)
+	local banner = card(self.content, "HabitatBanner", order, 58, ROW)
+	local bt = label(
+		banner,
+		d.Title,
+		UDim2.new(0, 60, 0, 4),
+		UDim2.new(1, -120, 1, -8),
+		{ color = TITLE, align = Enum.TextXAlignment.Center, max = 30 }
+	)
+	bt.Name = "HabitatTitle"
+	local rows = Model.habitats(self.view, self.getCoins())
+	if #rows > 1 then
+		local index = 1
+		for i, h in ipairs(rows) do
+			if h.Id == d.Id then
+				index = i
+			end
+		end
+		for _, dir in ipairs({ -1, 1 }) do
+			local b = button(
+				banner,
+				"",
+				dir < 0 and UDim2.fromOffset(4, 4) or UDim2.new(1, -54, 0, 4),
+				UDim2.fromOffset(50, 50),
+				BLUE,
+				true,
+				function()
+					self.detail = rows[(index - 1 + dir) % #rows + 1].Id
+					self:Render()
+				end
+			)
+			b.Name = dir < 0 and "PrevHabitat" or "NextHabitat"
+			chevron(b, dir)
+		end
+	end
+	return banner
+end
+
+-- ECRAN « HABITAT DES X » (reference zoo_ref_habitat.jpg) : titre ◀ ▶, « n/m domptés » et revenu, « Niveau n » + 9
+-- segments hexagonaux, AMÉLIORER (prix) ou « Niveau max », Avantages, puis Retour (brun) et Jouer (vert).
+function ZooUI:RenderHabitat()
+	local d = Model.habitatDetail(self.view, self.detail, self.getCoins())
+	if not d then
+		self.detail = nil
+		self:RenderHabitats()
+		return
+	end
+	self.title.Text = "HABITATS"
+	local order = 0
+	self:HabitatBanner(order, d)
+
+	-- ligne d'info : « 3/9 buffles domptés » a gauche, revenu a droite
+	order += 1
+	local info = card(self.content, "HabitatInfo", order, 46, SLATE)
+	local owned, total = Variants.ownedCount(self.opts.getVariants and self.opts.getVariants() or {}, d.Id)
+	local forms = HabitatPerks.nameForms(d.Id)
+	local tamed = label(
+		info,
+		MenuModel.tamedText(math.max(owned, 1), total, forms and forms.Singular or d.Name, forms and forms.Plural),
+		UDim2.fromOffset(12, 4),
+		UDim2.new(0.55, -12, 1, -8),
+		{ max = 20 }
+	)
+	tamed.Name = "Tamed"
+	local inc = label(
+		info,
+		d.IncomeText,
+		UDim2.new(0.55, 0, 0, 4),
+		UDim2.new(0.45, -12, 1, -8),
+		{ color = GOLD, align = Enum.TextXAlignment.Right, max = 20 }
+	)
+	inc.Name = "IncomeText"
+
+	-- niveau : pastille « Niveau n » et barre de 9 segments hexagonaux
+	order += 1
+	local levelBox = card(self.content, "HabitatLevel", order, 96, SLATE)
+	local pill = label(
+		levelBox,
+		string.format("Niveau %d", d.Level),
+		UDim2.new(0.5, -70, 0, 6),
+		UDim2.fromOffset(140, 32),
+		{ align = Enum.TextXAlignment.Center, max = 22 }
+	)
+	pill.Name = "LevelText"
+	pill.BackgroundTransparency = 0
+	pill.BackgroundColor3 = ROW
+	round(pill, 10)
+	local bar = segmentBar(levelBox, d.Level, d.MaxLevel)
+	bar.Position = UDim2.new(0, 8, 0, 44)
+	bar.Size = UDim2.new(1, -16, 0, 44)
+
+	-- amelioration (prix) ou « Niveau max »
+	order += 1
+	if d.UpgradeText then
+		local up = button(
+			self.content,
+			d.UpgradeText,
+			UDim2.new(),
+			UDim2.new(1, -12, 0, 60),
+			GREEN,
+			d.CanUpgrade,
+			function()
+				self:Send({ action = "upgrade", species = d.Id })
+			end
+		)
+		up.Name = "UpgradeTop"
+		up.LayoutOrder = order
+		if not d.CanUpgrade and d.Missing > 0 then
+			order += 1
+			local miss = label(
+				self.content,
+				string.format("Il manque %s pièces.", Model.number(d.Missing)),
+				UDim2.new(),
+				UDim2.new(1, -12, 0, 26),
+				{ color = GOLD, align = Enum.TextXAlignment.Center, max = 20 }
+			)
+			miss.LayoutOrder = order
+		end
+	else
+		local maxBox = card(self.content, "MaxLevel", order, 60, SLATE)
+		label(maxBox, "Niveau max", UDim2.new(), UDim2.fromScale(1, 1), {
+			color = TITLE,
+			align = Enum.TextXAlignment.Center,
+			max = 34,
+		})
+	end
+
+	-- Avantages (liste Lv 9 -> Lv 1) ; DECORER seulement avec la partie avancee du zoo
+	order += 1
+	local modes = Instance.new("Frame")
+	modes.Name = "HabitatModes"
+	modes.LayoutOrder = order
+	modes.Size = UDim2.new(1, -12, 0, 50)
+	modes.BackgroundTransparency = 1
+	modes.Parent = self.content
+	local advanced = Launch.on("ZOO_TABS_ADVANCED")
+	local perks = button(
+		modes,
+		"Avantages",
+		UDim2.new(),
+		UDim2.new(advanced and 0.49 or 1, 0, 1, 0),
+		BLUE,
+		true,
+		function()
 			self.detailMode = "perks"
+			self:Render()
+		end
+	)
+	perks.Name = "PerksButton"
+	if advanced then
+		button(modes, "DÉCORER", UDim2.new(0.51, 0, 0, 0), UDim2.new(0.49, 0, 1, 0), BLUE, true, function()
+			self.detailMode = "decor"
 			self:Render()
 		end)
 	end
-end
 
--- Pastille coloree arrondie portant un texte (numero de niveau, coche).
-local function badge(parent, name, text, position, size, color, textColor)
-	local f = Instance.new("Frame")
-	f.Name = name
-	f.Position = position
-	f.Size = size
-	f.BackgroundColor3 = color
-	f.Parent = parent
-	round(f, 10)
-	label(
-		f,
-		text,
-		UDim2.new(0, 0, 0, 0),
-		UDim2.new(1, 0, 1, 0),
-		{ color = textColor, align = Enum.TextXAlignment.Center }
-	)
-	return f
+	-- Retour (brun) et Jouer (vert), larges et epais (reference)
+	order += 1
+	local nav = Instance.new("Frame")
+	nav.Name = "HabitatNav"
+	nav.LayoutOrder = order
+	nav.Size = UDim2.new(1, -12, 0, 66)
+	nav.BackgroundTransparency = 1
+	nav.Parent = self.content
+	local back = button(nav, "Retour", UDim2.new(), UDim2.new(0.34, 0, 1, 0), BRICK, true, function()
+		self.detail = nil
+		self:Render()
+	end)
+	back.Name = "Back"
+	local play = button(nav, "Jouer", UDim2.new(0.37, 0, 0, 0), UDim2.new(0.63, 0, 1, 0), GREEN, true, function()
+		if self.opts.onPlay then
+			self.opts.onPlay()
+		end
+	end)
+	play.Name = "PlayButton"
 end
 
 local PERK_FILL = { current = Color3.fromRGB(255, 240, 170), reached = CYAN, next = CYAN, locked = CYAN_DULL }
 
--- ECRAN « HABITAT DES X » : bandeau titre, niveau et revenu, 9 lignes Lv 9 -> Lv 1, bouton Retour brique.
+-- ECRAN « AVANTAGES » (reference zoo_ref_avantages.jpg) : titre, 9 cartes cyan Lv 9 -> Lv 1 (texte de chaque avantage,
+-- HabitatPerks), bouton Retour brun vers l'ecran d'habitat.
 function ZooUI:RenderPerks()
 	local d = Model.habitatDetail(self.view, self.detail, self.getCoins())
 	if not d then
@@ -734,136 +1127,53 @@ function ZooUI:RenderPerks()
 	end
 	self.title.Text = "HABITATS"
 	local order = 0
-	local function upgrade()
-		self:Send({ action = "upgrade", species = d.Id })
-	end
-
-	-- bandeau titre sombre (texte blanc gras a contour sombre)
-	local banner = Instance.new("Frame")
-	banner.Name = "HabitatBanner"
-	banner.LayoutOrder = order
-	banner.Size = UDim2.new(1, -12, 0, 56)
-	banner.BackgroundColor3 = DARK
-	banner.Parent = self.content
-	round(banner, 12)
-	local bt = label(
-		banner,
-		d.Title,
-		UDim2.new(0.03, 0, 0.08, 0),
-		UDim2.new(0.94, 0, 0.84, 0),
-		{ align = Enum.TextXAlignment.Center }
-	)
-	bt.Name = "HabitatTitle"
-
-	-- panneau gris-bleu : niveau, revenu, amelioration
-	order += 1
-	local info = Instance.new("Frame")
-	info.Name = "HabitatInfo"
-	info.LayoutOrder = order
-	info.Size = UDim2.new(1, -12, 0, 84)
-	info.BackgroundColor3 = SLATE
-	info.Parent = self.content
-	round(info, 12)
-	local lv = label(info, d.LevelText, UDim2.new(0.03, 0, 0.06, 0), UDim2.new(0.3, 0, 0.46, 0), { color = GOLD })
-	lv.Name = "LevelText"
-	local inc = label(info, d.IncomeText, UDim2.new(0.03, 0, 0.52, 0), UDim2.new(0.55, 0, 0.42, 0))
-	inc.Name = "IncomeText"
-	local up
-	if d.UpgradeText then
-		up = button(
-			info,
-			d.UpgradeText,
-			UDim2.new(0.6, 0, 0.14, 0),
-			UDim2.new(0.38, 0, 0.72, 0),
-			GREEN,
-			d.CanUpgrade,
-			upgrade
-		)
-	else
-		up = button(info, "NIVEAU MAX", UDim2.new(0.6, 0, 0.14, 0), UDim2.new(0.38, 0, 0.72, 0), GREY, false)
-	end
-	up.Name = "UpgradeTop"
-
-	-- bascule NIVEAUX / DECORER : seulement avec la partie avancee du zoo (la decoration renvoie a la BOUTIQUE et au
-	-- CALENDRIER, masques par ZOO_TABS_ADVANCED = false)
-	if Launch.on("ZOO_TABS_ADVANCED") then
-		order += 1
-		local modes = Instance.new("Frame")
-		modes.Name = "HabitatModes"
-		modes.LayoutOrder = order
-		modes.Size = UDim2.new(1, -12, 0, 44)
-		modes.BackgroundTransparency = 1
-		modes.Parent = self.content
-		button(modes, "NIVEAUX", UDim2.new(0, 0, 0, 0), UDim2.new(0.49, 0, 1, 0), GREEN, false)
-		button(modes, "DÉCORER", UDim2.new(0.51, 0, 0, 0), UDim2.new(0.49, 0, 1, 0), BLUE, true, function()
-			self.detailMode = "decor"
-			self:Render()
-		end)
-	end
-
-	-- les 9 lignes, Lv 9 en haut
+	self:HabitatBanner(order, d)
 	for _, r in ipairs(d.Rows) do
 		order += 1
-		local row = Instance.new("Frame")
-		row.Name = "Perk_Lv" .. r.Level
-		row.LayoutOrder = order
-		row.Size = UDim2.new(1, -12, 0, 76)
-		row.BackgroundColor3 = PERK_FILL[r.State]
-		row.Parent = self.content
-		round(row, 14)
-		local stroke = Instance.new("UIStroke")
-		stroke.Thickness = r.State == "current" and 4 or 2
-		stroke.Color = r.State == "current" and GOLD or DARK
-		stroke.Transparency = r.State == "locked" and 0.5 or 0
-		stroke.Parent = row
-		local pastille = r.State == "locked" and GREY or ((r.State == "next") and BLUE or GREEN)
-		badge(row, "Level", r.Label, UDim2.new(0.02, 0, 0.14, 0), UDim2.new(0.17, 0, 0.72, 0), pastille, WHITE)
-		local right = r.ButtonText and 0.34 or 0.1 -- place reservee a droite : bouton ou coche
+		local row = card(self.content, "Perk_Lv" .. r.Level, order, 74, PERK_FILL[r.State])
+		local stroke = row:FindFirstChildOfClass("UIStroke")
+		if stroke then
+			stroke.Thickness = r.State == "current" and 4 or 2
+			stroke.Color = r.State == "current" and GOLD or EDGE
+			stroke.Transparency = r.State == "locked" and 0.4 or 0
+		end
+		local lv = label(row, r.Label, UDim2.fromOffset(8, 6), UDim2.new(0.16, -8, 1, -12), {
+			color = DARK,
+			plain = true,
+			align = Enum.TextXAlignment.Center,
+			max = 24,
+		})
+		lv.Name = "Level"
+		local right = r.ButtonText and 0.34 or 0.02
 		local tx = label(
 			row,
 			r.Text,
-			UDim2.new(0.22, 0, 0.06, 0),
-			UDim2.new(0.76 - right, 0, 0.88, 0),
-			{ color = DARK, plain = true }
+			UDim2.new(0.17, 0, 0, 4),
+			UDim2.new(0.81 - right, 0, 1, -8),
+			{ color = DARK, plain = true, max = 20 }
 		)
 		tx.Name = "PerkText"
+		if r.Locked then
+			tx.TextTransparency = 0.25
+		end
 		if r.ButtonText then
 			local b = button(
 				row,
 				r.ButtonText,
-				UDim2.new(0.64, 0, 0.16, 0),
-				UDim2.new(0.34, 0, 0.68, 0),
+				UDim2.new(0.65, 0, 0.14, 0),
+				UDim2.new(0.33, 0, 0.72, 0),
 				GREEN,
 				r.ButtonEnabled,
-				upgrade
+				function()
+					self:Send({ action = "upgrade", species = d.Id })
+				end
 			)
 			b.Name = "UpgradeRow"
-		elseif r.State == "reached" or r.State == "current" then
-			local ck = label(
-				row,
-				"OK",
-				UDim2.new(0.88, 0, 0.1, 0),
-				UDim2.new(0.1, 0, 0.8, 0),
-				{ color = GREEN, align = Enum.TextXAlignment.Center }
-			)
-			ck.Name = "Check"
-		elseif r.Locked then
-			local lock = label(
-				row,
-				"FERMÉ",
-				UDim2.new(0.88, 0, 0.1, 0),
-				UDim2.new(0.1, 0, 0.8, 0),
-				{ color = DARK, align = Enum.TextXAlignment.Center }
-			)
-			lock.Name = "Lock"
-			lock.TextTransparency = 0.4
 		end
 	end
-
-	-- grand bouton Retour brique
 	order += 1
-	local back = button(self.content, "RETOUR", UDim2.new(0, 0, 0, 0), UDim2.new(1, -12, 0, 64), BRICK, true, function()
-		self.detail = nil
+	local back = button(self.content, "Retour", UDim2.new(), UDim2.new(1, -12, 0, 64), BRICK, true, function()
+		self.detailMode = "habitat"
 		self:Render()
 	end)
 	back.Name = "Back"
@@ -884,7 +1194,7 @@ function ZooUI:RenderDecor()
 			text = "NIVEAUX",
 			enabled = true,
 			onClick = function()
-				self.detailMode = "perks"
+				self.detailMode = "habitat"
 				self:Render()
 			end,
 		},
@@ -893,7 +1203,7 @@ function ZooUI:RenderDecor()
 			enabled = true,
 			onClick = function()
 				self.detail = nil
-				self.detailMode = "perks"
+				self.detailMode = "habitat"
 				self:Render()
 			end,
 		},

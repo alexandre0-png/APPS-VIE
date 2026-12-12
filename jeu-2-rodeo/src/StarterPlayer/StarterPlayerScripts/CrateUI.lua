@@ -27,9 +27,9 @@ local WHITE = rgb(Theme.Palette.White)
 local DARK = rgb(Theme.Palette.Outline)
 local YELLOW = rgb(Theme.Palette.GuideYellow)
 local BRICK = rgb(Theme.Palette.Brick)
-local GREEN = rgb(Theme.Button.Green)
+local GREEN = rgb(Theme.Buttons.Play.Face)
 local OCHRE = rgb(Theme.Palette.Ochre)
-local PANEL = rgb(Theme.Palette.SlateBlue)
+local PANEL = rgb(Theme.UI.Panel) -- style unique des menus (refonte C2)
 
 local function styleText(obj)
 	obj.Font = FONT
@@ -54,8 +54,8 @@ local function text(parent, props)
 	l.ZIndex = props.z or 21
 	styleText(l)
 	local c = Instance.new("UITextSizeConstraint")
-	c.MinTextSize = 14
-	c.MaxTextSize = props.max or 22
+	c.MinTextSize = Theme.MinText
+	c.MaxTextSize = math.max(props.max or 22, Theme.MinText)
 	c.Parent = l
 	l.Parent = parent
 	return l
@@ -71,11 +71,16 @@ local function button(parent, label, color, position, size)
 	b.ZIndex = 22
 	styleText(b)
 	local c = Instance.new("UITextSizeConstraint")
-	c.MinTextSize = 14
+	c.MinTextSize = Theme.MinText
 	c.MaxTextSize = 24
 	c.Parent = b
 	b.Parent = parent
-	round(b, 10)
+	round(b, Theme.Radius.Button)
+	local edge = Instance.new("UIStroke")
+	edge.Color = rgb(Theme.UI.PanelEdge)
+	edge.Thickness = 2
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Parent = b
 	return b
 end
 local function scroller(parent, name, position, size)

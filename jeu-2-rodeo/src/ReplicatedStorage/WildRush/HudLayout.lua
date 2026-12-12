@@ -74,28 +74,29 @@ function HudLayout.compute(viewW: number, viewH: number, insets: any)
 	return out
 end
 
--- HUB (bateau) : mise en page PURE de l'ecran du bateau, en pixels. Retour joueur v76 : « trop de trucs, illisible ».
--- Au bateau on n'affiche QUE : compteurs pieces / saison (petits, sous la barre Roblox), une pastille « sauvegarde
--- indisponible » (une ligne, seulement si besoin), un message court (temporaire), le selecteur de monture ◀ ▶, un grand
--- bouton JOUER, l'objectif du boss en petit sous JOUER et une rangee de 5 boutons-icones (Zoo, Missions, Collection,
--- Carte, Boutique) avec un libelle court sous chaque icone. Aucun rectangle ne chevauche un autre (tests/hublisible.luau).
---  * Portrait : rangee d'icones en bas sur toute la largeur, pile JOUER centree au-dessus.
---  * Paysage / PC : rangee d'icones en bas a gauche, pile JOUER centree (decalee a droite de la rangee si besoin).
---  * Tactile (opts.touch) : le bouton de saut Roblox (JumpZone, zone recalculee comme le module tactile Roblox :
---    70 px si le petit cote <= 500 px, 120 px sinon) n'est recouvert par rien.
--- insets = { top, left, right, bottom } (bottom : zone sure basse, ex. barre d'accueil iOS). Le bouton d'aide « ? » du
--- tutoriel occupe le rectangle Help (= Pause de HudLayout.compute, haut droite) : rien d'autre n'y est pose.
--- NON VERIFIE hors Studio : la hauteur reelle de la barre Roblox sur telephone et la place reelle du bouton de saut.
+-- HUB (bateau) : mise en page PURE de l'ecran du bateau, en pixels (refonte C2, references zoo_ref_habitat.jpg).
+-- Au bateau on n'affiche QUE : la barre du haut (pieces + petit bouton « + » vers la boutique ; compteur de saison
+-- masque par le drapeau Launch SEASON_COUNTER, sa place reste reservee), une pastille « sauvegarde indisponible » (une
+-- ligne, seulement si besoin), un message court (temporaire), une COLONNE de 5 boutons-icones a gauche (Zoo, Missions,
+-- Album, Carte, Boutique ; icone dessinee + libelle dessous, pastille rouge quand il y a quelque chose a recuperer), le
+-- selecteur de monture, un grand bouton JOUER et l'objectif du boss en petit sous JOUER. La scene 3D du zoo occupe le
+-- centre. Aucun rectangle ne chevauche un autre (tests/hublisible.luau, tests/hudsizes.luau, tests/menus.luau).
+--  * La colonne tient d'un bloc sous la barre du haut ; sinon elle passe sur deux colonnes cote a cote (3 + 2).
+--  * La pile JOUER est centree en bas (decalee a droite des colonnes si besoin) ; en tactile, le bouton de saut Roblox
+--    (JumpZone, 70 px si le petit cote <= 500 px, 120 px sinon) n'est recouvert par rien.
+-- insets = { top, left, right, bottom }. Le rectangle Help (= Pause de HudLayout.compute, haut droite) reste reserve au
+-- bouton « ? » du tutoriel. NON VERIFIE hors Studio : la hauteur reelle de la barre Roblox et du bouton de saut.
 HudLayout.HubButtons = {
-	-- libelle seul, dans le bouton : aucun emoji (rendu incertain selon l'appareil, risque de carre)
-	{ Id = "Zoo", Label = "ZOO" },
-	{ Id = "Missions", Label = "MISSIONS" },
-	{ Id = "Collection", Label = "ALBUM" },
-	{ Id = "Map", Label = "CARTE" },
-	{ Id = "Shop", Label = "BOUTIQUE" },
+	-- libelle seul (casse mixte, comme la reference) ; l'icone est DESSINEE par le client (UiKit.icon), aucun emoji
+	{ Id = "Zoo", Label = "Zoo" },
+	{ Id = "Missions", Label = "Missions" },
+	{ Id = "Collection", Label = "Album" },
+	{ Id = "Map", Label = "Carte" },
+	{ Id = "Shop", Label = "Boutique" },
 }
 HudLayout.SaveUnavailableText = "Sauvegarde indisponible : cette partie ne sera pas enregistrée"
 HudLayout.MinTouch = 44 -- taille tactile minimale (px)
+HudLayout.LabelText = 16 -- police des libelles sous les icones (px, jamais moins)
 
 -- Zone du bouton de saut tactile Roblox (TouchJump) : taille 70 si le petit cote <= 500 px, 120 sinon ;
 -- position (1, -(1.5 * taille - 10)) en x, (1, -taille - 20) (petit) ou (1, -1.75 * taille) (grand) en y.
@@ -126,95 +127,137 @@ function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 	local out: any = { Margin = m, Top = top, Portrait = portrait, View = { w = w, h = h } }
 	out.Help = base.Pause -- bouton « ? » du tutoriel au bateau (TutorialUI:PlaceHelp)
 
-	-- compteurs : texte seul, petit, en haut a gauche SOUS la barre Roblox, jamais sous le bouton d'aide
+	-- barre du haut : pieces (texte) + bouton « + » (>= 44 px) ; saison dessous (masquee en sortie)
 	local small = base.SmallSize
 	out.SmallSize = small
-	local cw = math.max(math.min(math.floor(small * 9), out.Help.x - 8 - left), 60)
-	out.Coins = rect(left, top, cw, math.floor(small * 1.3))
+	local barH = HudLayout.MinTouch
+	local plus = HudLayout.MinTouch
+	local cw = math.max(math.min(math.floor(small * 8), out.Help.x - 8 - left - plus - 4), 60)
+	out.Coins = rect(left, top, cw, barH)
+	out.CoinsPlus = rect(out.Coins.right + 4, top, plus, barH)
 	out.Season = rect(left, out.Coins.bottom, cw, math.floor(small * 1.3))
 
-	-- pastille de sauvegarde : une ligne, centree, sous les compteurs ET sous le bouton d'aide
-	local pillSize = math.max(small - 3, 12)
-	out.PillTextSize = pillSize
-	local pw = math.min(w - 2 * m - insetLeft - insetRight, 560)
-	local pillTop = math.max(out.Season.bottom, out.Help.bottom) + 6
-	out.SavePill = rect(math.floor((w - pw) / 2), pillTop, pw, math.floor(pillSize * 1.6))
-	-- paysage : la pastille tient sur la ligne des compteurs (entre eux et l'aide), la hauteur reste a la vue 3D
-	local rowRoom = out.Help.x - 8 - (out.Coins.right + m)
-	if not portrait and rowRoom >= 240 then
-		local pw2 = math.min(rowRoom, 560)
-		out.SavePill = rect(out.Coins.right + m + math.floor((rowRoom - pw2) / 2), top, pw2, math.floor(pillSize * 1.6))
-	end
-
-	-- bas d'ecran : rangee d'icones
+	-- colonne(s) de boutons-icones a gauche, sous la barre du haut
 	local gap = math.clamp(math.floor(m * 0.7), 6, 12)
 	local n = #HudLayout.HubButtons
-	local icon
-	if portrait then
-		icon = math.floor((w - insetLeft - insetRight - 2 * m - (n - 1) * gap) / n)
-		icon = math.clamp(icon, HudLayout.MinTouch, 72)
-	else
-		icon = math.clamp(math.floor(h * 0.13), HudLayout.MinTouch, 64)
-	end
-	local labelH = math.clamp(math.floor(icon * 0.26), 12, 18)
-	out.IconSize = icon
-	out.LabelSize = labelH
-	local cellH = icon + labelH + 2
+	local icon = math.clamp(math.floor(math.min(w, h) * 0.14), HudLayout.MinTouch, 72)
+	local labelH = HudLayout.LabelText + 2
+	local colTop = out.Season.bottom + gap
 	local bottom = h - insetBottom - m
-	local jump = opts.touch == true and HudLayout.jumpZone(w, h) or nil
-	out.JumpZone = jump
-	local rowW = n * icon + (n - 1) * gap
-	local rowX
-	local rowBottom = bottom
-	if portrait then
-		rowX = math.floor((w - rowW) / 2)
-		if jump then
-			-- la rangee prend toute la largeur : elle passe au-dessus du bouton de saut
-			rowBottom = math.min(rowBottom, jump.y - 6)
-		end
-	else
-		rowX = left
-	end
-	local rowY = rowBottom - cellH
-	out.Buttons = {}
-	for i, def in ipairs(HudLayout.HubButtons) do
-		local x = rowX + (i - 1) * (icon + gap)
-		out.Buttons[def.Id] = rect(x, rowY, icon, cellH)
-	end
-	out.Row = rect(rowX, rowY, rowW, cellH)
-
-	-- pile JOUER : monture ◀ ▶, JOUER, objectif du boss (petit)
+	-- pile JOUER (calculee d'abord : la colonne ne doit pas la toucher)
 	local jw = portrait and math.min(math.floor(w * 0.66), 320) or math.clamp(math.floor(w * 0.3), 200, 340)
 	local jh = math.clamp(math.floor(h * 0.075), 52, 76)
 	local bossH = math.max(math.floor(small * 1.5), 20)
 	local pickH = HudLayout.MinTouch
-	local cx
-	local stackBottom
+	local stackH = pickH + 6 + jh + 4 + bossH
+	local jump = opts.touch == true and HudLayout.jumpZone(w, h) or nil
+	out.JumpZone = jump
+	local function columns(size, cols)
+		local cell = size + labelH + 2
+		local rows = math.ceil(n / cols)
+		return cell, rows, rows * cell + (rows - 1) * gap
+	end
+	local cols = 1
+	local cell, rows, colH = columns(icon, 1)
+	local limit = bottom
 	if portrait then
-		cx = math.floor(w / 2)
-		stackBottom = rowY - 8
-	else
-		cx = math.max(math.floor(w / 2), out.Row.right + m + math.ceil(jw / 2))
-		stackBottom = bottom
+		-- en portrait la colonne longe la pile JOUER : elle s'arrete au-dessus d'elle
+		limit = bottom - stackH - 8
+	end
+	if colTop + colH > limit then
+		cols = 2
+		cell, rows, colH = columns(icon, 2)
+		while colTop + colH > limit and icon > HudLayout.MinTouch do
+			icon -= 2
+			cell, rows, colH = columns(icon, 2)
+		end
+	end
+	out.IconSize = icon
+	out.LabelSize = HudLayout.LabelText
+	out.Columns = cols
+	out.Buttons = {}
+	for i, def in ipairs(HudLayout.HubButtons) do
+		local c = cols == 1 and 0 or math.floor((i - 1) / rows)
+		local r = cols == 1 and (i - 1) or ((i - 1) % rows)
+		out.Buttons[def.Id] = rect(left + c * (icon + gap), colTop + r * (cell + gap), icon, cell)
+	end
+	local colW = cols * icon + (cols - 1) * gap
+	out.Column = rect(left, colTop, colW, colH)
+	out.Row = out.Column -- (compatibilite : ancien nom de la rangee)
+	local contentX = out.Column.right + m -- tout ce qui suit reste a droite des colonnes
+
+	-- pile JOUER : monture, JOUER, objectif du boss (petit), centree en bas, a droite des colonnes
+	local cx = math.max(math.floor(w / 2), contentX + math.ceil(jw / 2))
+	local maxRight = w - insetRight - m
+	if cx + math.ceil(jw / 2) > maxRight then
+		jw = math.max(200, math.min(jw, maxRight - contentX))
+		cx = math.max(math.floor(w / 2), contentX + math.ceil(jw / 2))
+		cx = math.min(cx, maxRight - math.ceil(jw / 2))
+	end
+	local stackBottom = bottom
+	if jump and portrait and cx + math.ceil(jw / 2) > jump.x then
+		stackBottom = math.min(stackBottom, jump.y - 6)
 	end
 	out.BossLine = rect(cx - math.floor(jw / 2), stackBottom - bossH, jw, bossH)
 	out.Play = rect(cx - math.floor(jw / 2), out.BossLine.y - 4 - jh, jw, jh)
 	out.MountPicker = rect(cx - math.floor(jw / 2), out.Play.y - 6 - pickH, jw, pickH)
 	out.BossTextSize = math.max(small - 2, 13)
 
-	-- message court (notifications du bateau) : entre la pastille et la pile JOUER, dans l'espace libre
+	-- pastille de sauvegarde : une ligne, a droite des colonnes, sous la barre du haut ET sous le bouton d'aide
+	local pillSize = math.max(small - 3, 12)
+	out.PillTextSize = pillSize
+	local areaW = math.max(maxRight - contentX, 80)
+	local pw = math.min(areaW, 560)
+	local pillTop = math.max(out.Season.bottom, out.Help.bottom) + 6
+	out.SavePill = rect(contentX + math.floor((areaW - pw) / 2), pillTop, pw, math.floor(pillSize * 1.6))
+	-- paysage : la pastille tient sur la ligne de la barre du haut (entre le « + » et l'aide)
+	local rowRoom = out.Help.x - 8 - (out.CoinsPlus.right + m)
+	if not portrait and rowRoom >= 240 then
+		local pw2 = math.min(rowRoom, 560)
+		out.SavePill =
+			rect(out.CoinsPlus.right + m + math.floor((rowRoom - pw2) / 2), top, pw2, math.floor(pillSize * 1.6))
+	end
+
+	-- message court (notifications du bateau) : a droite des colonnes, sous la pastille, au-dessus de la pile JOUER
 	local msgTop = math.max(out.SavePill.bottom, out.Season.bottom, out.Help.bottom) + 6
-	local mw = math.min(w - 2 * m, 520)
-	local mh = math.clamp(math.floor(small * 2.2), 28, 54) -- petit ecran : 28 px (texte 14 px), la vue 3D garde sa place
+	local msgX = contentX
+	if not portrait then
+		-- paysage : le message passe a droite du compteur de saison, juste sous la barre du haut (hauteur rare)
+		msgX = math.max(contentX, out.Season.right + m)
+		msgTop = math.max(out.SavePill.bottom, out.CoinsPlus.bottom, out.Help.bottom) + 6
+		areaW = math.max(maxRight - msgX, 80)
+	end
+	local mw = math.min(areaW, 520)
+	local mh = math.clamp(math.floor(small * 2.2), 28, 54) -- petit ecran : 28 px, la vue 3D garde sa place
 	if msgTop + mh > out.MountPicker.y - 6 then
 		mh = math.max(out.MountPicker.y - 6 - msgTop, 0)
 	end
-	out.Message = rect(math.floor((w - mw) / 2), msgTop, mw, mh)
-	-- haut de la pile du bas : la bulle du tutoriel au bateau devrait s'arreter au-dessus (information pour TutorialUI)
-	out.ControlsTop = math.min(out.MountPicker.y, out.Row.y)
-	-- espace libre pour la vue 3D (entre le haut et la pile du bas)
+	out.Message = rect(msgX + math.floor((areaW - mw) / 2), msgTop, mw, mh)
+	-- haut de la pile du bas : la bulle du tutoriel au bateau s'arrete au-dessus (information pour TutorialUI)
+	out.ControlsTop = out.MountPicker.y
+	-- espace libre pour la vue 3D (entre le message et la pile JOUER)
 	out.FreeTop, out.FreeBottom = out.Message.bottom, out.ControlsTop
 	return out
+end
+
+-- Panneau du bas des menus (zoo / habitat) : rectangle pose en bas de l'ecran, la scene 3D reste visible au-dessus.
+-- Portrait : toute la largeur (marges), au plus 56 % de la hauteur ; paysage : centre, 640 px de large au plus, 62 %.
+-- Le haut (barre Roblox) n'est jamais recouvert. ratio : part de la hauteur voulue (defaut 0.5).
+function HudLayout.bottomSheet(viewW: number, viewH: number, insets: any, ratio: number?)
+	local w, h = finite(viewW, 800), finite(viewH, 600)
+	if w < 100 or h < 100 then
+		w, h = 800, 600
+	end
+	insets = type(insets) == "table" and insets or {}
+	local insetTop = math.max(finite(insets.top, 0), 0)
+	local insetBottom = math.max(finite(insets.bottom, 0), 0)
+	local portrait = w < h
+	local m = math.clamp(math.floor(math.min(w, h) * 0.02), 6, 16)
+	local sw = portrait and (w - 2 * m) or math.min(w - 2 * m, 640)
+	local want = math.floor(h * math.clamp(finite(ratio, 0.5), 0.3, portrait and 0.56 or 0.62))
+	local maxH = h - insetTop - 8 - m - insetBottom
+	local sh = math.max(math.min(want, maxH), math.min(280, maxH))
+	return rect(math.floor((w - sw) / 2), h - insetBottom - m - sh, sw, sh)
 end
 
 -- Bouton PASSER du tutoriel : sous la pause et sous le gain de pieces (jamais sur le total), >= 44 px de haut.

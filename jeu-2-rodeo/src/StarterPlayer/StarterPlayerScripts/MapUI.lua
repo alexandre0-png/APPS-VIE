@@ -1,13 +1,12 @@
--- MapUI : ecran Carte. Retour joueur v76 : « la carte, on voit rien » (ancienne version : mer + ile grise + trajet dessine
--- sur une petite vue, textes mis a l'echelle, illisible sur telephone). Nouvelle version, une seule colonne scrollable :
---   en-tete : titre « CARTE DES ÎLES » + grand bouton fermer ✕ (>= 48 px) ;
---   bouton RÉCOMPENSES (caisses de niveau, CrateUI) ;
---   5 cartes d'ile dans l'ordre (Savane, Jungle, Montagnes glacees, Terrains polaires, Antique) : nom, etat
---   VERROUILLÉE / OUVERTE / TERMINÉE (pastille de couleur + texte), « Niveau n/5 », « Boss : ... » ;
---   sous l'ile active : les 5 niveaux en pastilles (✔ / numero / gris), « Prochain arrêt », recompense, checklist, JOUER.
--- Police >= 18 px (MapModel.layout), texte blanc sur fond sombre opaque (contraste fort). Dessine seulement la vue du
--- serveur (Progress) ; n'envoie rien (Jouer et fermer sont des rappels).
--- NON VERIFIE hors Studio : le rendu reel (jamais vu) ; la structure et les textes sont testes sous Lune (runtime.luau).
+-- MapUI : ecran Carte (refonte C2, regle R43 « carte visuelle et lisible, plus de page de texte »). Retour v91 : « la
+-- carte est moche, on ne comprend rien, il manque trop de visuel ». Un seul ecran scrollable, style unique (Theme.UI) :
+--   en-tete : bandeau « Carte des îles » + grand ✕ dessine (>= 48 px) ; bouton Récompenses (caisses, pastille rouge) ;
+--   5 grandes cartes d'ile ILLUSTREES (MapModel.Biomes : herbe et acacias, jungle, montagnes enneigees, banquise,
+--   colonnes de marbre ; formes en Frame, aucun asset), reliees par un chemin : nom, etat (verrouillee avec cadenas
+--   dessine / ouverte / terminee), « Niveau n/5 » + barre de 5 segments, boss final, pastille de recompense ;
+--   sous l'ile active : les 5 niveaux en pastilles reliees, « Prochain arrêt », recompense, checklist et Jouer.
+-- Polices fixes >= 16 px (MapModel.layout). Dessine seulement la vue du serveur (Progress) ; n'envoie rien.
+-- NON VERIFIE hors Studio : le rendu reel ; structure et textes testes sous Lune (runtime.luau, menus.luau ; mocks).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,6 +16,7 @@ local Islands = require(WildRush:WaitForChild("Islands"))
 local MapModel = require(script.Parent:WaitForChild("MapModel"))
 local QuestModel = require(script.Parent:WaitForChild("QuestModel"))
 local CrateUI = require(script.Parent:WaitForChild("CrateUI"))
+local UiKit = require(script.Parent:WaitForChild("UiKit"))
 
 -- noms des boss finaux (facultatif : un echec de chargement laisse « Boss : ? »)
 local BOSS_NAMES = {}
@@ -33,93 +33,60 @@ end)
 local MapUI = {}
 MapUI.__index = MapUI
 
-local FONT = (function()
-	local ok, font = pcall(function()
-		return Enum.Font[Theme.Font]
-	end)
-	return ok and font or Enum.Font.GothamBold
-end)()
-local function rgb(c)
-	return Color3.fromRGB(c[1], c[2], c[3])
-end
-local function round(instance, radius)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, radius)
-	corner.Parent = instance
-end
-
-local DARK = rgb(Theme.Palette.Outline)
-local CARD = Color3.fromRGB(58, 46, 36)
-local CARD_ACTIVE = Color3.fromRGB(70, 60, 30)
-local WHITE = rgb(Theme.Palette.White)
-local YELLOW = rgb(Theme.Palette.GuideYellow)
+local rgb = UiKit.rgb
+local UI = UiKit.UI
+local WHITE = UiKit.WHITE
 local GREEN = rgb(Theme.Palette.CheckGreen)
 local PATH = rgb(Theme.Palette.PathYellow)
 local LOCK = rgb(Theme.Palette.LockGrey)
-local BRICK = rgb(Theme.Palette.Brick)
-local BUTTON_GREEN = rgb(Theme.Button.Green)
+local Z = 10
 
--- Texte a taille FIXE (jamais mis a l'echelle sous 18 px) ; contour sombre leger.
+-- Texte a taille FIXE (>= 16 px) avec contour sombre ; props = { name, text, size, color, align, order, dim, position }.
 local function text(parent, props)
-	local l = Instance.new("TextLabel")
-	l.Name = props.name or "Text"
-	l.BackgroundTransparency = 1
-	l.TextColor3 = props.color or WHITE
-	l.TextScaled = false
-	l.TextSize = props.size or 18
-	l.TextWrapped = true
-	l.TextXAlignment = props.align or Enum.TextXAlignment.Left
-	l.TextYAlignment = Enum.TextYAlignment.Center
-	l.Text = props.text or ""
-	l.Font = FONT
-	l.TextStrokeColor3 = DARK
-	l.TextStrokeTransparency = 0.4
+	local l = UiKit.text(parent, props.name or "Text", props.text or "", props.size or 18, props.color, props.align)
 	l.Position = props.position or UDim2.new(0, 0, 0, 0)
 	l.Size = props.dim or UDim2.new(1, 0, 0, (props.size or 18) + 8)
 	l.LayoutOrder = props.order or 0
-	l.Parent = parent
+	l.ZIndex = (parent.ZIndex or Z) + 1
 	return l
 end
 
-local function button(parent, name, label, color, size)
-	local b = Instance.new("TextButton")
-	b.Name = name
-	b.Text = label
-	b.BackgroundColor3 = color
-	b.TextColor3 = WHITE
-	b.TextScaled = false
-	b.TextSize = size
-	b.Font = FONT
-	b.TextStrokeColor3 = DARK
-	b.TextStrokeTransparency = 0.3
-	b.AutoButtonColor = true
-	b.Parent = parent
-	round(b, 12)
-	return b
+-- Pose les ZIndex d'un sous-arbre (parent + profondeur, <= 18) : en mode Global, rien ne passe derriere le panneau.
+-- L'ecran des recompenses (CrateUI, ZIndex 20 a 22) garde les siens : il reste au-dessus des cartes d'ile.
+local function stack(root, base)
+	root.ZIndex = base
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			local depth, node, own = 0, d, true
+			while node and node ~= root do
+				own = own and node.Name ~= "RewardsPanel"
+				depth += 1
+				node = node.Parent
+			end
+			if own then
+				d.ZIndex = base + depth
+			end
+		end
+	end
 end
 
 -- deps = { onClose = fn, onPlay = fn, formatObjective = fn(o) -> texte }
 function MapUI.new(gui, deps)
 	local self = setmetatable({ deps = deps, open = false, progress = nil, gui = gui }, MapUI)
 
-	local screen = Instance.new("Frame")
-	screen.Name = "MapScreen"
-	screen.BackgroundColor3 = DARK
-	screen.BackgroundTransparency = 0
+	local screen = UiKit.panel(gui, "MapScreen")
 	screen.Visible = false
-	screen.ZIndex = 10
-	screen.Parent = gui
-	round(screen, 16)
-	local edge = Instance.new("UIStroke")
-	edge.Color = YELLOW
-	edge.Thickness = 3
-	edge.Parent = screen
+	screen.ZIndex = Z
 	self.screen = screen
 
-	self.title = text(screen, { name = "Title", text = "CARTE DES ÎLES", size = 28, color = YELLOW })
-	self.title.ZIndex = 11
-	local close = button(screen, "Back", "X", BRICK, 30)
-	close.ZIndex = 12
+	local bar, title = UiKit.titleBar(screen, "TitleBar", "Carte des îles", 26)
+	title.Name = "Title"
+	self.titleBar, self.title = bar, title
+	-- grand ✕ dessine (deux barres croisees) ; nom « Back » (manette : B ferme)
+	local close = UiKit.bigButton(screen, "Back", "", "Red", true, 20)
+	for i, rot in ipairs({ 45, -45 }) do
+		UiKit.shape(close, "Cross" .. i, WHITE, UDim2.fromScale(0.5, 0.46), UDim2.fromScale(0.62, 0.14), rot, 3)
+	end
 	close.Activated:Connect(function()
 		if self.deps.onClose then
 			self.deps.onClose()
@@ -135,28 +102,27 @@ function MapUI.new(gui, deps)
 	scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
-	scroll.ZIndex = 11
 	scroll.Parent = screen
 	local rows = Instance.new("UIListLayout")
-	rows.Padding = UDim.new(0, 10)
+	rows.Padding = UDim.new(0, 0)
 	rows.SortOrder = Enum.SortOrder.LayoutOrder
 	rows.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	rows.Parent = scroll
 	self.scroll = scroll
 
-	-- ecran « Recompenses » (lot 6) : caisses de niveau a ouvrir et liste persistante ; son bouton d'acces est range
-	-- en tete de la colonne (plus pose par-dessus le titre).
+	-- ecran « Recompenses » (lot 6) : caisses de niveau a ouvrir et liste persistante ; bouton d'acces en tete de
+	-- colonne, style unique (gros bouton dore) avec pastille rouge quand une caisse attend.
 	self.rewards = CrateUI.new(screen)
 	local rewardsButton = self.rewards.openButton
 	if rewardsButton then
 		rewardsButton.Parent = scroll
 		rewardsButton.LayoutOrder = -1
-		rewardsButton.ZIndex = 12
+		self.rewardsBadge = UiKit.badge(rewardsButton, 20)
 	end
 
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		if self.open then
-			self:Layout()
+			self:Render(true, self.progress)
 		end
 	end)
 	return self
@@ -181,18 +147,18 @@ function MapUI:Layout()
 	screen.Position = UDim2.fromOffset(L.PanelX, L.PanelY)
 	screen.Size = UDim2.fromOffset(L.PanelW, L.PanelH)
 	self.title.TextSize = L.TitleSize
-	self.title.Position = UDim2.fromOffset(L.Margin, 4)
-	self.title.Size = UDim2.new(1, -(L.Close + 3 * L.Margin), 0, L.HeaderH)
-	self.close.TextSize = math.floor(L.Close * 0.55)
-	self.close.Position = UDim2.new(1, -(L.Close + L.Margin), 0, 4)
+	self.titleBar.Position = UDim2.fromOffset(L.Margin, 6)
+	self.titleBar.Size = UDim2.new(1, -(L.Close + 3 * L.Margin), 0, L.Close)
+	self.close.Position = UDim2.new(1, -(L.Close + L.Margin), 0, 6)
 	self.close.Size = UDim2.fromOffset(L.Close, L.Close)
 	self.scroll.Position = UDim2.fromOffset(L.Margin, L.HeaderH + 8)
 	self.scroll.Size = UDim2.new(1, -2 * L.Margin, 1, -(L.HeaderH + 8 + L.Margin))
 	local rb = self.rewards.openButton
 	if rb then
-		rb.Size = UDim2.new(1, -10, 0, math.max(48, L.BodySize * 2))
+		rb.Size = UDim2.new(1, -10, 0, math.max(52, L.BodySize * 2 + 8))
 		rb.TextScaled = false
-		rb.TextSize = L.BodySize
+		rb.TextSize = L.BodySize + 2
+		rb.BackgroundColor3 = rgb(Theme.Buttons.Gold.Face)
 	end
 	return L
 end
@@ -210,7 +176,7 @@ local function levelStrip(parent, map, body, order)
 	local strip = Instance.new("Frame")
 	strip.Name = "Levels"
 	strip.BackgroundTransparency = 1
-	strip.Size = UDim2.new(1, 0, 0, 48)
+	strip.Size = UDim2.new(1, 0, 0, 52)
 	strip.LayoutOrder = order
 	strip.Parent = parent
 	local n = #map
@@ -225,139 +191,264 @@ local function levelStrip(parent, map, body, order)
 			path.BackgroundColor3 = PATH
 			path.BackgroundTransparency = map[i + 1].State == "locked" and 0.55 or 0
 			path.BorderSizePixel = 0
-			path.ZIndex = 12
 			path.Parent = strip
 		end
 		local current = node.State == "current"
-		local step = Instance.new("TextLabel")
-		step.Name = "Step" .. tostring(node.Id or i)
+		local step = UiKit.text(strip, "Step" .. tostring(node.Id or i), "", body, WHITE, Enum.TextXAlignment.Center)
 		step.AnchorPoint = Vector2.new(0.5, 0.5)
 		step.Position = UDim2.new(0.08 + 0.84 * t, 0, 0.5, 0)
-		step.Size = UDim2.fromOffset(current and 46 or 40, current and 46 or 40)
+		step.Size = UDim2.fromOffset(current and 48 or 42, current and 48 or 42)
+		step.BackgroundTransparency = 0
 		step.BackgroundColor3 = node.State == "done" and GREEN or (current and PATH or LOCK)
-		step.TextColor3 = WHITE
-		step.TextScaled = false
-		step.TextSize = body
-		step.Font = FONT
-		step.TextStrokeColor3 = DARK
-		step.TextStrokeTransparency = 0.2
 		step.Text = MapModel.stepGlyph(node.State, node.Id or i)
-		step.ZIndex = 13
-		step.Parent = strip
-		round(step, 10)
-		local ring = Instance.new("UIStroke")
-		ring.Color = current and WHITE or DARK
-		ring.Thickness = current and 4 or 2
-		ring.Parent = step
+		UiKit.round(step, 999)
+		UiKit.stroke(step, current and 4 or 2, current and WHITE or UI.PanelEdge)
 	end
 	return strip
 end
 
--- Carte d'une ile ; pour l'ile active, ajoute le detail du niveau courant.
+-- Illustration d'une ile (MapModel.Biomes) dans `art` : ciel, sol, formes du biome.
+local function drawBiome(art, id)
+	local biome = MapModel.Biomes[id]
+	if not biome then
+		return
+	end
+	art.BackgroundColor3 = rgb(biome.Sky)
+	local ground = Instance.new("Frame")
+	ground.Name = "Art_Ground"
+	ground.BackgroundColor3 = rgb(biome.Ground)
+	ground.BorderSizePixel = 0
+	ground.Position = UDim2.fromScale(0, 0.55)
+	ground.Size = UDim2.fromScale(1, 0.45)
+	ground.Parent = art
+	for i, sh in ipairs(biome.Shapes) do
+		UiKit.shape(
+			art,
+			"Art_" .. sh.Kind .. i,
+			rgb(sh.Color),
+			UDim2.fromScale(sh.X, sh.Y),
+			UDim2.fromScale(sh.W, sh.H),
+			sh.Rot,
+			sh.Round > 0 and sh.Round or nil
+		)
+	end
+end
+
+-- Cadenas dessine (anse en anneau + corps) sur un voile sombre : ile verrouillee.
+local function lockOverlay(art)
+	local veil = Instance.new("Frame")
+	veil.Name = "LockVeil"
+	veil.BackgroundColor3 = UI.Veil
+	veil.BackgroundTransparency = 0.45
+	veil.BorderSizePixel = 0
+	veil.Size = UDim2.fromScale(1, 1)
+	veil.Parent = art
+	local shackle = UiKit.shape(veil, "Shackle", UI.Veil, UDim2.fromScale(0.5, 0.4), UDim2.fromOffset(34, 34), 0, 999)
+	shackle.BackgroundTransparency = 1
+	UiKit.stroke(shackle, 6, Color3.fromRGB(220, 224, 232))
+	UiKit.shape(
+		veil,
+		"LockBody",
+		Color3.fromRGB(220, 224, 232),
+		UDim2.fromScale(0.5, 0.56),
+		UDim2.fromOffset(48, 38),
+		0,
+		8
+	)
+end
+
+-- Grande carte illustree d'une ile ; pour l'ile active, ajoute le detail du niveau courant.
 function MapUI:IslandCard(row, L, map)
-	local card = Instance.new("Frame")
-	card.Name = "Island_" .. row.Id
-	card.BackgroundColor3 = row.Active and CARD_ACTIVE or CARD
+	-- chemin vers l'ile precedente (trait epais, jaune si l'ile est atteinte)
+	if row.Index > 1 then
+		local link = Instance.new("Frame")
+		link.Name = "Link_" .. row.Id
+		link.BackgroundTransparency = 1
+		link.Size = UDim2.new(1, -10, 0, 30)
+		link.LayoutOrder = row.Index * 10 - 1
+		link.Parent = self.scroll
+		for k = 0, 2 do
+			local dash = Instance.new("Frame")
+			dash.Name = "Dash" .. k
+			dash.AnchorPoint = Vector2.new(0.5, 0)
+			dash.Position = UDim2.new(row.Index % 2 == 0 and 0.35 or 0.65, 0, 0, 2 + k * 10)
+			dash.Size = UDim2.fromOffset(10, 7)
+			dash.BackgroundColor3 = row.State == "locked" and LOCK or PATH
+			dash.BorderSizePixel = 0
+			dash.Parent = link
+			UiKit.round(dash, 3)
+		end
+	end
+	local card = UiKit.card(self.scroll, "Island_" .. row.Id, row.Active and UI.Card or UI.PanelDeep)
 	card.Size = UDim2.new(1, -10, 0, 0)
 	card.AutomaticSize = Enum.AutomaticSize.Y
-	card.LayoutOrder = row.Index
-	card.ZIndex = 11
-	card.Parent = self.scroll
-	round(card, 12)
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = rgb(MapModel.StateColor[row.State])
-	stroke.Thickness = row.Active and 4 or 2
-	stroke.Parent = card
+	card.LayoutOrder = row.Index * 10
+	local stroke = card:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Color = row.Active and rgb(Theme.Palette.PathYellow) or UI.PanelEdge
+		stroke.Thickness = row.Active and 4 or 2
+	end
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 12)
-	pad.PaddingRight = UDim.new(0, 12)
+	pad.PaddingLeft = UDim.new(0, 8)
+	pad.PaddingRight = UDim.new(0, 8)
 	pad.PaddingTop = UDim.new(0, 8)
 	pad.PaddingBottom = UDim.new(0, 10)
 	pad.Parent = card
 	local list = Instance.new("UIListLayout")
-	list.Padding = UDim.new(0, 4)
+	list.Padding = UDim.new(0, 6)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = card
 
-	-- ligne 1 : « 1. SAVANE » + pastille d'etat
-	local head = Instance.new("Frame")
-	head.Name = "Head"
-	head.BackgroundTransparency = 1
-	head.Size = UDim2.new(1, 0, 0, L.BodySize + 14)
-	head.LayoutOrder = 1
-	head.Parent = card
-	local name = text(head, {
+	-- illustration du biome + bandeau du nom + pastille d'etat + pastille de recompense
+	local artH = math.floor(math.clamp(L.CardW * 0.42, 130, 210))
+	local art = Instance.new("Frame")
+	art.Name = "Art"
+	art.BorderSizePixel = 0
+	art.ClipsDescendants = true
+	art.Size = UDim2.new(1, 0, 0, artH)
+	art.LayoutOrder = 1
+	art.Parent = card
+	UiKit.round(art, Theme.Radius.Card)
+	drawBiome(art, row.Id)
+	if row.State == "locked" then
+		lockOverlay(art)
+	end
+	local name = text(art, {
 		name = "IslandName",
-		text = string.format("%d. %s", row.Index, MapModel.upper(row.Name)),
-		size = L.BodySize + 2,
-		dim = UDim2.new(0.6, 0, 1, 0),
+		text = string.format("%d. %s", row.Index, row.Name),
+		size = L.BodySize + 4,
+		position = UDim2.fromOffset(10, 6),
+		dim = UDim2.new(0.62, 0, 0, L.BodySize + 14),
 	})
-	name.ZIndex = 12
-	local badge = text(head, {
+	name.BackgroundTransparency = 0.25
+	name.BackgroundColor3 = UI.PanelEdge
+	name.TextXAlignment = Enum.TextXAlignment.Center
+	UiKit.round(name, 10)
+	local badge = text(art, {
 		name = "State",
 		text = row.StateText,
-		size = L.BodySize - 2 >= 18 and L.BodySize - 2 or 18,
+		size = math.max(16, L.BodySize - 2),
 		align = Enum.TextXAlignment.Center,
-		position = UDim2.new(0.6, 0, 0, 0),
-		dim = UDim2.new(0.4, 0, 1, 0),
+		position = UDim2.new(1, -10, 0, 6),
+		dim = UDim2.new(0.34, 0, 0, L.BodySize + 10),
 	})
+	badge.AnchorPoint = Vector2.new(1, 0)
 	badge.BackgroundTransparency = 0
 	badge.BackgroundColor3 = rgb(MapModel.StateColor[row.State])
-	badge.ZIndex = 12
-	round(badge, 10)
-	-- ligne 2 : niveau et boss
-	local info = text(card, {
-		name = "LevelBoss",
-		text = row.LevelText .. "   ·   " .. row.BossText,
+	badge.TextColor3 = row.State == "open" and UI.CardText or WHITE -- contraste (audit M5)
+	badge.TextStrokeTransparency = row.State == "open" and 1 or 0
+	UiKit.round(badge, 10)
+	local reward = row.Active and MapModel.rewardBadge(map) or nil
+	if reward then
+		local coin = text(art, {
+			name = "RewardBadge",
+			text = reward,
+			size = L.BodySize,
+			align = Enum.TextXAlignment.Center,
+			position = UDim2.new(1, -10, 1, -8),
+			dim = UDim2.fromOffset(96, L.BodySize + 14),
+		})
+		coin.AnchorPoint = Vector2.new(1, 1)
+		coin.BackgroundTransparency = 0
+		coin.BackgroundColor3 = UI.Badge
+		UiKit.round(coin, 999)
+		UiKit.stroke(coin, 2, WHITE)
+	end
+
+	-- niveau n/5 + barre de 5 segments, boss final
+	local info = Instance.new("Frame")
+	info.Name = "Info"
+	info.BackgroundTransparency = 1
+	info.Size = UDim2.new(1, 0, 0, L.BodySize + 12)
+	info.LayoutOrder = 2
+	info.Parent = card
+	local ink = row.Active and UI.CardText or WHITE
+	local level = text(info, {
+		name = "LevelText",
+		text = row.LevelText,
 		size = L.BodySize,
-		color = row.State == "locked" and Color3.fromRGB(200, 200, 200) or WHITE,
-		order = 2,
+		color = ink,
+		dim = UDim2.new(0.36, 0, 1, 0),
+	})
+	level.TextStrokeTransparency = row.Active and 1 or 0
+	local segs = Instance.new("Frame")
+	segs.Name = "LevelBar"
+	segs.BackgroundTransparency = 1
+	segs.Position = UDim2.new(0.38, 0, 0.2, 0)
+	segs.Size = UDim2.new(0.62, 0, 0.6, 0)
+	segs.Parent = info
+	local parts = MapModel.levelSegments(row.Done, 5)
+	for i, sg in ipairs(parts) do
+		UiKit.hexSegment(
+			segs,
+			"Seg" .. i,
+			sg.Filled,
+			UDim2.new((i - 1) / #parts + 0.02, 0, 0, 0),
+			UDim2.new(1 / #parts - 0.05, 0, 1, 0)
+		)
+	end
+	local boss = text(card, {
+		name = "LevelBoss",
+		text = row.BossText,
+		size = L.BodySize,
+		color = ink,
+		order = 3,
 		dim = UDim2.new(1, 0, 0, 0),
 	})
-	info.AutomaticSize = Enum.AutomaticSize.Y
-	info.ZIndex = 12
+	boss.TextStrokeTransparency = row.Active and 1 or 0
+	boss.AutomaticSize = Enum.AutomaticSize.Y
 
 	if row.Active and type(map) == "table" and #map > 0 then
-		levelStrip(card, map, L.BodySize, 3)
+		local detail = UiKit.panel(card, "Detail", UI.Panel)
+		detail.Size = UDim2.new(1, 0, 0, 0)
+		detail.AutomaticSize = Enum.AutomaticSize.Y
+		detail.LayoutOrder = 4
+		local dpad = Instance.new("UIPadding")
+		dpad.PaddingLeft = UDim.new(0, 10)
+		dpad.PaddingRight = UDim.new(0, 10)
+		dpad.PaddingTop = UDim.new(0, 8)
+		dpad.PaddingBottom = UDim.new(0, 10)
+		dpad.Parent = detail
+		local dl = Instance.new("UIListLayout")
+		dl.Padding = UDim.new(0, 4)
+		dl.SortOrder = Enum.SortOrder.LayoutOrder
+		dl.Parent = detail
+		levelStrip(detail, map, L.BodySize, 1)
 		local current = MapModel.currentStep(map)
-		local nextStop = text(card, {
+		text(detail, {
 			name = "NextStop",
 			text = MapModel.nextStopTitle(map),
-			size = L.BodySize,
-			color = YELLOW,
-			order = 4,
+			size = L.BodySize + 2,
+			color = UI.Coin,
+			order = 2,
 		})
-		nextStop.ZIndex = 12
-		local reward = current and MapModel.rewardLine(current.Reward) or nil
-		if reward then
-			local r = text(card, {
+		local rewardLine = current and MapModel.rewardLine(current.Reward) or nil
+		if rewardLine then
+			local r = text(detail, {
 				name = "Reward",
-				text = reward,
+				text = rewardLine,
 				size = L.BodySize,
-				color = YELLOW,
-				order = 5,
+				color = UI.Coin,
+				order = 3,
 				dim = UDim2.new(1, 0, 0, 0),
 			})
 			r.AutomaticSize = Enum.AutomaticSize.Y
-			r.ZIndex = 12
 		end
 		local items = MapModel.checklist(current and current.Objectives or {}, self.deps.formatObjective)
 		for i, item in ipairs(items) do
-			local line = text(card, {
+			local line = text(detail, {
 				name = "Check" .. i,
 				text = (item.done and "OK - " or "- ") .. item.text,
 				size = L.BodySize,
 				color = item.done and GREEN or WHITE,
-				order = 5 + i,
+				order = 3 + i,
 				dim = UDim2.new(1, 0, 0, 0),
 			})
 			line.AutomaticSize = Enum.AutomaticSize.Y
-			line.ZIndex = 12
 		end
-		local play = button(card, "Play", "JOUER", BUTTON_GREEN, L.BodySize + 6)
-		play.Size = UDim2.new(1, 0, 0, math.max(52, L.BodySize * 2 + 8))
+		local play = UiKit.bigButton(detail, "Play", "Jouer", "Play", true, L.BodySize + 8)
+		play.Size = UDim2.new(1, 0, 0, math.max(56, L.BodySize * 2 + 12))
 		play.LayoutOrder = 100
-		play.ZIndex = 12
 		play.Activated:Connect(function()
 			if self.deps.onPlay then
 				self.deps.onPlay()
@@ -376,10 +467,14 @@ function MapUI:Render(show, progress)
 		self:Hide()
 		return false
 	end
+	local wasOpen = self.open
 	self.open = true
 	self.screen.Visible = true
 	local L = self:Layout()
 	self.rewards:Update(progress)
+	if self.rewardsBadge then
+		self.rewardsBadge.Visible = MapModel.crateTotal(progress.Crates) > 0
+	end
 	clearRows(self.scroll)
 	local stats = QuestModel.islandSummary(progress.IslandStats)
 	if stats and stats ~= "" then
@@ -387,12 +482,11 @@ function MapUI:Render(show, progress)
 			name = "IslandStats",
 			text = stats,
 			size = L.BodySize,
-			color = YELLOW,
+			color = UI.Coin,
 			order = 0,
 			dim = UDim2.new(1, -10, 0, 0),
 		})
 		s.AutomaticSize = Enum.AutomaticSize.Y
-		s.ZIndex = 12
 	end
 	local rows = MapModel.islandRows(progress, {
 		order = Islands.Order,
@@ -402,6 +496,10 @@ function MapUI:Render(show, progress)
 	})
 	for _, row in ipairs(rows) do
 		self:IslandCard(row, L, map)
+	end
+	stack(self.screen, Z)
+	if not wasOpen then
+		UiKit.popIn(self.screen)
 	end
 	return true
 end

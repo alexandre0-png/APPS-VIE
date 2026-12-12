@@ -42,16 +42,16 @@ local function limit(obj, minSize, maxSize)
 	c.Parent = obj
 end
 
-local PAD = rgb(Theme.Palette.PadBlue)
-local PAPER = rgb(Theme.Palette.PadPaper)
+local PAD = rgb(Theme.UI.Panel) -- style unique des menus (refonte C2)
+local PAPER = rgb(Theme.UI.Card)
 local CLIP = rgb(Theme.Palette.PadClip)
-local INK = rgb(Theme.Palette.PadInk)
-local TAB_ON = rgb(Theme.Palette.TabYellow)
-local TAB_OFF = rgb(Theme.Palette.TabBlue)
+local INK = rgb(Theme.UI.CardText)
+local TAB_ON = rgb(Theme.Buttons.Gold.Face)
+local TAB_OFF = rgb(Theme.Buttons.Blue.Face)
 local PINK = rgb(Theme.Palette.Pink)
 local ORANGE = rgb(Theme.Palette.Orange)
-local GREEN = rgb(Theme.Button.Green)
-local GREY = Color3.fromRGB(120, 120, 120)
+local GREEN = rgb(Theme.Buttons.Play.Face)
+local GREY = rgb(Theme.Buttons.Off.Face)
 local WHITE = rgb(Theme.Palette.White)
 local DARK = rgb(Theme.Palette.Outline)
 
@@ -70,7 +70,7 @@ local function text(parent, props)
 	else
 		l.Font = FONT
 	end
-	limit(l, 11, props.max or 22)
+	limit(l, Theme.MinText, math.max(props.max or 22, Theme.MinText))
 	l.Parent = parent
 	return l
 end
@@ -84,9 +84,14 @@ local function button(parent, label, color, position, size, onClick)
 	b.TextColor3 = WHITE
 	b.TextScaled = true
 	styleText(b)
-	limit(b, 11, 24)
+	limit(b, Theme.MinText, 24)
 	b.Parent = parent
-	round(b, 10)
+	round(b, Theme.Radius.Button)
+	local edge = Instance.new("UIStroke")
+	edge.Color = rgb(Theme.UI.PanelEdge)
+	edge.Thickness = 2
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Parent = b
 	if onClick then
 		b.Activated:Connect(onClick)
 	end
@@ -105,7 +110,11 @@ function MissionsUI.new(gui, deps)
 	pad.BackgroundColor3 = PAD
 	pad.Visible = false
 	pad.Parent = gui
-	round(pad, 18)
+	round(pad, Theme.Radius.Panel)
+	local padEdge = Instance.new("UIStroke")
+	padEdge.Color = rgb(Theme.UI.PanelEdge)
+	padEdge.Thickness = Theme.Stroke.Panel
+	padEdge.Parent = pad
 	local constraint = Instance.new("UISizeConstraint")
 	constraint.MaxSize = Vector2.new(780, 700)
 	constraint.MinSize = Vector2.new(320, 260)
