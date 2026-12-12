@@ -3,7 +3,7 @@
 Chaque session remplit sa section dès qu'un système est exposé : nom, objectif, fonctions/événements, paramètres, retours, dépendances, permissions, état des tests, problèmes connus.
 
 ## PlayerData (Technique) — code écrit, testé sous Lune (cœur), colle Roblox non testée en Studio
-Objectif : seul accès au DataStore des joueurs. Fichiers : `src/server/PlayerData/` (`init.luau` = service, `PlayerDataCore.luau` = logique pure testée, `Schema.luau` = forme + migrations, `MockDataStore.luau`, `DataStoreAdapter.luau`).
+Objectif : seul accès au DataStore des joueurs. Fichiers : `src/ServerScriptService/PlayerData/` (`init.luau` = service, `PlayerDataCore.luau` = logique pure testée, `Schema.luau` = forme + migrations, `MockDataStore.luau`, `DataStoreAdapter.luau`).
 Stockage : DataStore `SkiPlayerData`, portée `v1`, clé `u_<UserId>`, enregistrement `{ version, data, lock = { job, session, at }, savedAt }`. Verrou de session dans l'enregistrement (UpdateAsync atomique), périmé après 180 s sans rafraîchissement ; sauvegarde auto toutes les 60 s (rafraîchit le verrou) ; 5 tentatives avec attente 1/2/4/8 s ; libération au départ et à la fermeture (BindToClose, 25 s max).
 Sections de `data` : `wallet` (protégée), `economy` (protégée), `inventory`, `equipped`, `progression`, `stats`, `settings`, `receipts`, `meta`. Ajouter une section = modifier `Schema.default` (+ migration si la forme d'une section existante change) : demande à la session Technique.
 
@@ -25,7 +25,7 @@ Tests : `tests/playerdata.luau` (23 cas : réessais, verrou, déconnexion brutal
 Problèmes connus : un échec de la sauvegarde finale (DataStore en panne > 3 × 5 tentatives) perd les modifications depuis la dernière sauvegarde auto (≤ 60 s).
 
 ## Economy (Technique pour le socle ; valeurs : Économie) — code écrit, testé sous Lune (cœur)
-Objectif : SEUL point de modification des pièces (`coins`), jetons (`tokens`) et XP (`xp`). Fichiers : `src/server/Economy/` (`init.luau`, `EconomyCore.luau`, `ReasonTable.luau`). Valeurs : `src/config/Economy.luau`, `Rewards.luau`, `Products.luau`.
+Objectif : SEUL point de modification des pièces (`coins`), jetons (`tokens`) et XP (`xp`). Fichiers : `src/ServerScriptService/Economy/` (`init.luau`, `EconomyCore.luau`, `ReasonTable.luau`). Valeurs : `src/ReplicatedStorage/Config/Economy.luau`, `Rewards.luau`, `Products.luau`.
 
 | Fonction (serveur) | Retour | Notes |
 |---|---|---|
@@ -42,7 +42,7 @@ Tests : `tests/economy.luau` (18 cas), `tests/config.luau` (cohérence des valeu
 Problèmes connus : la vérification de possession des passes (UserOwnsGamePassAsync) n'est pas dans Economy (session Boutique).
 
 ## Remotes (Technique) — code écrit, validation testée sous Lune
-Déclaration unique : `src/remotes/Definitions.luau` (`Names` + `Definitions` : kind, direction c2s/s2c, `rate = { max, per }`, schéma `args`). Instances créées par le serveur sous `ReplicatedStorage.Remotes`. Client : `require(ReplicatedStorage.Remotes.Client).get(Names.X)`.
+Déclaration unique : `src/ReplicatedStorage/Remotes/Definitions.luau` (`Names` + `Definitions` : kind, direction c2s/s2c, `rate = { max, per }`, schéma `args`). Instances créées par le serveur sous `ReplicatedStorage.Remotes`. Client : `require(ReplicatedStorage.Remotes.Client).get(Names.X)`.
 Serveur (`ServerScriptService.RemoteRouter`) : `on(name, fn(player, ...))` (RemoteEvent c2s), `onInvoke(name, fn)` (RemoteFunction c2s), `fire(name, player, ...)`, `fireAll(name, ...)`, `stats()`. Chaque appel client passe par : limiteur à jetons (par joueur × remote) → validation stricte (types, bornes, NaN/infini, longueur, UTF-8, liste autorisée, argument en trop refusé) → gestionnaire isolé par `pcall`. Une remote s2c appelée par un client est vidée et comptée comme infraction. Infractions → `AntiExploit.flag`.
 Remotes actuelles : `DataReady`, `WalletChanged`, `Notify` (s2c) ; `RequestProfile` (Function), `ClientPerfReport`, `SetLanguage` (c2s). Ajouter une remote : proposer la définition à l'agent central ; la session Technique l'intègre. Jamais de montant ni de résultat décidé par le client.
 

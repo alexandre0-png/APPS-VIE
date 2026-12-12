@@ -1,6 +1,6 @@
 -- Contrôles statiques sur src/ :
 --  1. chaque require(...) se résout dans l'arbre Rojo réel (cf. Pieges n°1 : script serveur mort au démarrage) ;
---  2. aucune valeur économique en dur hors src/config (montant littéral de pièces/jetons/XP/robux) ;
+--  2. aucune valeur économique en dur hors src/ReplicatedStorage/Config (montant littéral de pièces/jetons/XP/robux) ;
 --  3. aucune API dépréciée (wait/spawn/delay globaux) ;
 --  4. le client ne référence jamais Economy/PlayerData serveur.
 local fs = require("@lune/fs")
@@ -10,12 +10,9 @@ local ROOT = if fs.isDir("src") then "src" else "jeu-ski/src"
 
 -- Correspondance dossier -> chemin d'instance (doit refléter default.project.json).
 local MOUNTS = {
-	{ dir = "shared", inst = { "ReplicatedStorage", "Shared" } },
-	{ dir = "config", inst = { "ReplicatedStorage", "Config" } },
-	{ dir = "remotes", inst = { "ReplicatedStorage", "Remotes" } },
-	{ dir = "modules", inst = { "ReplicatedStorage", "Modules" } },
-	{ dir = "server", inst = { "ServerScriptService" } },
-	{ dir = "client", inst = { "StarterPlayer", "StarterPlayerScripts" } },
+	{ dir = "ReplicatedStorage", inst = { "ReplicatedStorage" } },
+	{ dir = "ServerScriptService", inst = { "ServerScriptService" } },
+	{ dir = "StarterPlayer/StarterPlayerScripts", inst = { "StarterPlayer", "StarterPlayerScripts" } },
 }
 
 local instances = {} -- [chemin "A.B.C"] = true
@@ -122,7 +119,7 @@ H.test("chaque require se résout dans l'arbre Rojo", function()
 	H.ok(#unresolved == 0, "non résolus :\n" .. table.concat(unresolved, "\n"))
 end)
 
-H.test("aucune valeur économique en dur hors src/config", function()
+H.test("aucune valeur économique en dur hors src/ReplicatedStorage/Config", function()
 	local offenders = {}
 	local patterns = {
 		"coins%s*=%s*%d+",
@@ -132,7 +129,7 @@ H.test("aucune valeur économique en dur hors src/config", function()
 		"[Pp]rice%s*=%s*%d+",
 	}
 	for _, file in files do
-		if not string.find(file.path, "/config/") then
+		if not string.find(file.path, "/Config/") then
 			for _, line in string.split(file.source, "\n") do
 				local code = string.gsub(line, "%-%-.*$", "")
 				for _, pat in patterns do

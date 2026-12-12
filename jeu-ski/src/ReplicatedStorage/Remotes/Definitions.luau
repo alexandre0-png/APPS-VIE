@@ -20,6 +20,8 @@ local Names = {
 	DataReady = "DataReady", -- (snapshot public) profil chargé
 	WalletChanged = "WalletChanged", -- (wallet, delta, reason) soldes mis à jour
 	Notify = "Notify", -- (localeKey) message système
+	LiftRide = "LiftRide", -- ({ liftId, boardT, arrivalT, seat, carrier }) début de trajet en remontée (session Montagne)
+	LiftEnd = "LiftEnd", -- (liftId, reason : "arrived" | "desync" | "left" | "closed") fin de trajet
 	-- c2s
 	RequestProfile = "RequestProfile", -- Function () -> snapshot public
 	ClientPerfReport = "ClientPerfReport", -- (fps, pingMs, memoryMb, qualityLevel)
@@ -30,6 +32,9 @@ local Definitions = {
 	[Names.DataReady] = { kind = "Event", direction = "s2c" },
 	[Names.WalletChanged] = { kind = "Event", direction = "s2c" },
 	[Names.Notify] = { kind = "Event", direction = "s2c" },
+	-- Remontées : l'embarquement passe par un ProximityPrompt serveur, aucune requête client nécessaire.
+	[Names.LiftRide] = { kind = "Event", direction = "s2c" },
+	[Names.LiftEnd] = { kind = "Event", direction = "s2c" },
 
 	[Names.RequestProfile] = {
 		kind = "Function",

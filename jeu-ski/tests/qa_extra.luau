@@ -2,14 +2,14 @@
 -- déconnexion brutale / serveur zombie, données anciennes ou corrompues, plafonds, idempotence txId.
 -- Un test en échec ici signale un défaut du code de production (src/ non modifié par la QA).
 local H = require("./lib/harness")
-local Core = require("../src/server/PlayerData/PlayerDataCore")
-local Schema = require("../src/server/PlayerData/Schema")
-local Mock = require("../src/server/PlayerData/MockDataStore")
-local EconomyCore = require("../src/server/Economy/EconomyCore")
-local ReasonTable = require("../src/server/Economy/ReasonTable")
-local EconomyConfig = require("../src/config/Economy")
-local Rewards = require("../src/config/Rewards")
-local Products = require("../src/config/Products")
+local Core = require("../src/ServerScriptService/PlayerData/PlayerDataCore")
+local Schema = require("../src/ServerScriptService/PlayerData/Schema")
+local Mock = require("../src/ServerScriptService/PlayerData/MockDataStore")
+local EconomyCore = require("../src/ServerScriptService/Economy/EconomyCore")
+local ReasonTable = require("../src/ServerScriptService/Economy/ReasonTable")
+local EconomyConfig = require("../src/ReplicatedStorage/Config/Economy")
+local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
+local Products = require("../src/ReplicatedStorage/Config/Products")
 
 local S = Core.Status
 local E = EconomyCore.Errors

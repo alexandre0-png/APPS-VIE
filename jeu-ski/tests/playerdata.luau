@@ -1,10 +1,10 @@
 -- Tests PlayerDataCore : chargement, réessais, verrou de session, déconnexion brutale, doubles écritures,
 -- migration, version future, sections protégées, taille, sauvegarde auto, fermeture.
 local H = require("./lib/harness")
-local Core = require("../src/server/PlayerData/PlayerDataCore")
-local Schema = require("../src/server/PlayerData/Schema")
-local Mock = require("../src/server/PlayerData/MockDataStore")
-local EconomyConfig = require("../src/config/Economy")
+local Core = require("../src/ServerScriptService/PlayerData/PlayerDataCore")
+local Schema = require("../src/ServerScriptService/PlayerData/Schema")
+local Mock = require("../src/ServerScriptService/PlayerData/MockDataStore")
+local EconomyConfig = require("../src/ReplicatedStorage/Config/Economy")
 
 local S = Core.Status
 
