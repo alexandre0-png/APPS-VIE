@@ -25,7 +25,14 @@ SeatPose.SeatFraction = {
 	Bird = 0.55, -- autruche, pingouins : long cou
 	Flyer = 0.70, -- rapaces : ailes repliees au-dessus du dos
 	-- par espece (prioritaire)
-	Giraffe = 0.62,
+	-- V5 « animaux de base » : dos MESURE sur les modeles Blender (haut de la piece Corps / hauteur totale,
+	-- art/out/animaux_base/manifest_animaux_base.json ; verifie par tests/art_animaux_base.luau)
+	Giraffe = 0.51,
+	Zebra = 0.55,
+	Lion = 0.64,
+	Rhino = 0.89,
+	Hippo = 0.9, -- mesure 0,97 (dos presque au sommet), plafonne a 0,9
+	Crocodile = 0.8,
 	Moose = 0.62,
 	Llama = 0.62,
 	Kirin = 0.62,
@@ -35,8 +42,8 @@ SeatPose.SeatFraction = {
 	Oryx = 0.65,
 	Horse = 0.68,
 	Buffalo = 0.80, -- bosse : le dos est haut, la tete basse
-	Elephant = 0.78,
-	Ostrich = 0.55,
+	Elephant = 0.87,
+	Ostrich = 0.6,
 	Crane = 0.50,
 }
 

@@ -184,9 +184,9 @@ def animal_zebra():
     m = Vector(off(hc, hr, (0, -0.47, 0.0)))
     nostrils("1A1715", 0, m.y, m.z, r=0.04, gap=0.09)
     for k in (1, -1):
-        e = off(hc, hr, (k * 0.15, 0.24, 0.3))
-        box("Oreille" + G(k), c, e, (0.13, 0.08, 0.34), taper=(0.6, 0.6), rot=(0.0, k * 0.3, 0), piv=(0, 0, -0.5), bevel=0.6, seg=1)
-        box("Oreille_Bout" + G(k), dk, off(e, (0, k * 0.3, 0), (0, 0, 0.15)), (0.085, 0.09, 0.09), rot=(0, k * 0.3, 0), bevel=0.6, seg=1)
+        e = off(hc, hr, (k * 0.16, 0.24, 0.3))
+        ear = box("Oreille" + G(k), c, e, (0.19, 0.1, 0.34), taper=(0.45, 0.6), btaper=(0.8, 0.9), rot=(0.0, k * 0.3, 0), piv=(0, 0, -0.5), bevel=0.6, seg=2)
+        shell(ear, "Oreille_Bout" + G(k), dk, [((0, 0, e[2] + 0.07), (0, 0, -1))], d=0.01, origin=tuple(ear.location))
     ec = Vector(off(hc, hr, (0, -0.1, 0.14)))
     eye_pair(0, ec.y, ec.z, 0.23, r=0.065, look=(0.75, -0.65, 0))
     # rayures collees au corps (le ventre reste blanc), au cou et sur le chanfrein
@@ -254,7 +254,7 @@ def animal_giraffe():
         p = Vector(cb) + ax * (t * L)
         nk.append(shell(cou, "s", dk, patch_planes(tuple(p), (k, 0, 0), 0.075 * (1 - 0.3 * t), rot=t * 7, depth=0.0)))
     join("Tache_Cou", dk, nk, origin=cb)
-    legs4(c, g["hoof"], 0.25, -0.28, 0.58, 1.5, 0.11, 0.21, 0.22, hoof_h=0.12, fy=0.01, taper=0.78)
+    legs4(c, g["hoof"], 0.25, -0.28, 0.58, 1.5, 0.11, 0.25, 0.26, hoof_h=0.12, fy=0.01, taper=0.78)
     tail(c, dk, [(0, 0.74, 1.95), (0, 0.9, 1.68), (0, 0.92, 1.38)], 0.04, 0.03, tuft_r=(0.07, 0.07, 0.13))
 
 
@@ -305,10 +305,12 @@ def animal_lion():
     box("Poitrail", c, (0, -0.32, 1.0), (0.84, 0.6, 0.8), btaper=(0.85, 0.9), bevel=0.85, seg=2)
     hy, hz = -0.78, 1.38
     # criniere : grosse collerette arrondie autour de la tete (le visage depasse devant)
-    box("Criniere", dk, (0, hy + 0.12, hz - 0.04), (1.2, 0.56, 1.16), taper=(0.84, 0.9), btaper=(0.8, 0.9), bevel=0.95, seg=3)
-    box("Criniere_Bas", l["mane2"], (0, hy + 0.08, hz - 0.5), (0.74, 0.5, 0.5), btaper=(0.7, 0.8), bevel=0.85, seg=2)
+    ell("Criniere", dk, (0, hy + 0.1, hz - 0.04), (0.64, 0.42, 0.62), seg=14, rings=9)
+    join("Criniere_Meches", l["mane2"], [ell("m", l["mane2"], (math.sin(a) * 0.56, hy - 0.06, hz - 0.04 + math.cos(a) * 0.54), (0.2, 0.18, 0.2), seg=8, rings=5)
+                                         for a in [i * math.pi / 4 for i in range(8)]], origin=(0, hy + 0.1, hz))
+    box("Criniere_Bas", l["mane2"], (0, hy + 0.1, hz - 0.55), (0.7, 0.5, 0.45), btaper=(0.7, 0.8), bevel=0.85, seg=2)
     for k in (1, -1):
-        box("Oreille" + G(k), c, (k * 0.32, hy - 0.08, hz + 0.36), (0.18, 0.1, 0.16), taper=(0.7, 0.8), piv=(0, 0, -0.5), bevel=0.8, seg=1)
+        box("Oreille" + G(k), c, (k * 0.3, hy - 0.16, hz + 0.33), (0.18, 0.1, 0.16), taper=(0.7, 0.8), piv=(0, 0, -0.5), bevel=0.8, seg=1)
     box("Tete", c, (0, hy - 0.2, hz), (0.64, 0.5, 0.58), taper=(0.9, 0.86), bevel=0.8, seg=3, piv=(0, 0.5, 0))
     box("Museau", l["light"], (0, hy - 0.47, hz - 0.13), (0.44, 0.22, 0.3), bevel=0.85, seg=2)
     box("Nez", l["nose"], (0, hy - 0.585, hz - 0.03), (0.16, 0.06, 0.1), taper=(1.2, 1), btaper=(0.5, 1), bevel=0.6, seg=1)
@@ -359,7 +361,7 @@ def animal_tiger():
 
 # =====================================================================================================================
 # RHINOCEROS
-RHI = dict(main="8E9197", dark="777A80", horn="D8CDB4", hoof="4A4C52", inner="C9989C")
+RHI = dict(main="8E9197", dark="6A6D74", horn="D8CDB4", hoof="4A4C52", inner="C9989C")
 
 
 def pal_rhino():
@@ -474,24 +476,24 @@ def animal_crocodile():
     corps = box("Corps", c, (0, 0.0, 0.42), (0.92, 1.55, 0.5), taper=(0.84, 0.92), btaper=(0.94, 0.96), bevel=0.8, seg=3)
     shell(corps, "Ventre", k_["light"], [((0, 0, 0.3), (0, 0, 1))], d=0.01)
     join("Plaque_Dos", dk, [ell("p", dk, (x, y, 0.66), (0.09, 0.1, 0.06), seg=6, rings=4) for y in (-0.5, -0.2, 0.1, 0.4) for x in (-0.18, 0.18)])
-    tpts = spline([(0, 0.6, 0.42), (0, 1.15, 0.38), (0.12, 1.65, 0.3), (0.05, 2.1, 0.22)], 3)
-    rad = [0.3 * (1 - 0.85 * i / (len(tpts) - 1)) for i in range(len(tpts))]
+    tpts = spline([(0, 0.6, 0.42), (0, 1.0, 0.38), (0.1, 1.35, 0.3), (0.04, 1.68, 0.22)], 3)
+    rad = [0.3 * (1 - 0.8 * i / (len(tpts) - 1)) for i in range(len(tpts))]
     sweep("Queue", c, tpts, rad, verts=8, squash=0.85)
     join("Queue_Crete", dk, [ell("p", dk, (tpts[i][0], tpts[i][1], tpts[i][2] + rad[i] * 0.92), (0.05, 0.07, 0.05), seg=6, rings=4)
                              for i in range(1, len(tpts) - 1, 2)], origin=tpts[0])
     hy, hz = -0.85, 0.46
     box("Tete", c, (0, hy, hz), (0.7, 0.52, 0.42), taper=(0.9, 0.9), bevel=0.8, seg=2, piv=(0, 0.5, 0))
-    box("Museau", c, (0, hy - 0.58, hz - 0.03), (0.52, 0.8, 0.22), taper=(0.92, 0.95), bevel=0.75, seg=2)
-    box("Machoire", k_["light"], (0, hy - 0.5, hz - 0.2), (0.48, 0.84, 0.12), bevel=0.6, seg=1, piv=(0, 0.5, 0.5))
-    box("Gorge", k_["mouth"], (0, hy - 0.4, hz - 0.13), (0.42, 0.66, 0.04), bevel=0.3, seg=1)
+    box("Museau", c, (0, hy - 0.52, hz - 0.03), (0.52, 0.68, 0.22), taper=(0.92, 0.95), bevel=0.75, seg=2)
+    box("Machoire", k_["light"], (0, hy - 0.46, hz - 0.2), (0.48, 0.72, 0.12), bevel=0.6, seg=1, piv=(0, 0.5, 0.5))
+    box("Gorge", k_["mouth"], (0, hy - 0.38, hz - 0.13), (0.42, 0.56, 0.04), bevel=0.3, seg=1)
     teeth = []
     for k in (1, -1):
         for j in range(4):
-            teeth.append(box("d", k_["tooth"], (k * 0.22, hy - 0.3 - j * 0.16, hz - 0.15), (0.05, 0.05, 0.08), taper=(0.4, 0.4), rot=(math.pi, 0, 0), bevel=0.3, seg=1))
+            teeth.append(box("d", k_["tooth"], (k * 0.22, hy - 0.3 - j * 0.13, hz - 0.15), (0.05, 0.05, 0.08), taper=(0.4, 0.4), rot=(math.pi, 0, 0), bevel=0.3, seg=1))
     join("Dent", k_["tooth"], teeth)
     for k in (1, -1):
         box("Arcade" + G(k), c, (k * 0.18, hy - 0.05, hz + 0.25), (0.22, 0.24, 0.17), bevel=0.85, seg=2)
-        ell("Narine" + G(k), dk, (k * 0.08, hy - 0.92, hz + 0.09), (0.04, 0.04, 0.03), seg=6, rings=4)
+        ell("Narine" + G(k), dk, (k * 0.08, hy - 0.8, hz + 0.09), (0.04, 0.04, 0.03), seg=6, rings=4)
     eye_pair(0, hy - 0.15, hz + 0.29, 0.18, r=0.065, look=(0.5, -0.86, 0), white=k_["eye"])
     for k in (1, -1):
         for av, y in (("Av", -0.45), ("Ar", 0.45)):
@@ -506,7 +508,9 @@ GOR = dict(main="3C3C42", dark="232327", light="9A9AA4", face="5C4C46", eye="FFF
 
 def pal_gorilla():
     g = GOR
-    return palettes_for("Gorilla", {g["main"]: "main", g["dark"]: "dark", g["light"]: "light", g["face"]: "keep"})
+    # variantes Epic/Legendary : le dos argente prend la couleur vive de la variante (neon, magma, spectral)
+    return palettes_for("Gorilla", {g["main"]: "main", g["dark"]: "dark", g["light"]: "light", g["face"]: "keep"},
+                        override={"Neon": {"light": (80, 240, 120)}, "Magma": {"light": (250, 110, 30)}, "Spectral": {"light": (255, 255, 255)}})
 
 
 @animal(pal_gorilla)

@@ -74,7 +74,7 @@ AnimProfiles.Species = {
 	Tiger = { Arch = "Feline" },
 	Leopard = { Arch = "Feline", freq = 1.05, headBias = -0.08 },
 	Cheetah = { Arch = "Feline", freq = 1.35, leg = 1.15, spine = 1.6 },
-	Ostrich = { Arch = "Bird", neck = 0.28 },
+	Ostrich = { Arch = "Bird", neck = 0.28, wing = 0.35 }, -- V5 : ailes Aile_G/D battent un peu en course
 	Vulture = { Arch = "Flyer", wing = 0.9 },
 	Crocodile = { Arch = "Reptile", tail = 1.4 },
 	Gorilla = { Arch = "Primate" },

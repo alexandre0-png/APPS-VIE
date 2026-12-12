@@ -49,29 +49,30 @@ Assets.Maps = {
 
 -- Animaux approuves (aspect seulement) : identifiant par espece. Une espece absente garde sa forme procedurale.
 Assets.Animals = {
-	-- Savane v4 (approuves 2026-12-07, Assets-crees.md « Rodéo modèles v4 ») : Buffle, Zebre, Elephant, Girafe, Lion.
-	-- Le lion v1 (105771904895118) reste approuve mais n'est plus utilise.
-	Buffalo = 101316280094946,
-	Zebra = 92995114132111,
-	Elephant = 78255550485357,
-	Giraffe = 120857279711131,
-	Lion = 119021357725206,
-	-- Jungle R1 (v1, approuves ; pas de v4) : Gorille, Crocodile, Tigre, Rhinoceros.
-	Gorilla = 88803706146227,
-	Crocodile = 83937925629139,
-	Tiger = 84937855671378,
-	Rhino = 127529494743406,
+	-- V5 « animaux de base » (Blender, ART BIBLE V3, approuves 2026-12-12 ; art/out/animaux_base/ids_animaux_base.json) :
+	-- Buffalo, Zebra, Elephant, Giraffe, Lion, Gorilla, Crocodile, Tiger, Rhino, Ostrich, Hippo. Anciens ids : Assets.Legacy.
+	-- (remplacent la Savane v4 du 2026-12-07 ; le lion v1 105771904895118 reste approuve mais n'est plus utilise)
+	Buffalo = 107430572957931,
+	Zebra = 104706111714056,
+	Elephant = 108746094882280,
+	Giraffe = 85669288184605,
+	Lion = 82063978318038,
+	-- (remplacent la Jungle R1 v1 : Gorille, Crocodile, Tigre, Rhinoceros)
+	Gorilla = 124925721339745,
+	Crocodile = 117556655556882,
+	Tiger = 71627154889007,
+	Rhino = 78583234349177,
 	-- Savane v4 (approuves 2026-12-07, note Assets-crees.md « Rodéo modèles v4 »). Inertes tant que l'espèce n'est pas au catalogue.
 	-- Lion ancestral (boss) : modele v4 approuve (note Rodeo modeles v4, 2026-12-07).
 	LionAncestral = 81309476923403,
-	Ostrich = 105306996316867,
+	Ostrich = 115897946343576,
 	Vulture = 109664361974312,
 	Leopard = 75188764422265,
 	Hyena = 111730150294349,
 	Cheetah = 112290992955780,
 	-- Jungle, Desert, Canyon violet et Neige : modeles v1 style voxel approuves (note Assets-crees.md, 2026-12-07).
 	-- Les cles sont les Id du Dex (Hippo = Hippopotame).
-	Hippo = 120167606261918,
+	Hippo = 112674560670293,
 	Jaguar = 75397904212601,
 	Parrot = 125563956562713,
 	Boar = 120678990911284,
@@ -125,6 +126,21 @@ Assets.Animals = {
 	Kirin = 76737660469660,
 	ChineseDragon = 75620082139914,
 }
+-- Anciens modeles approuves remplaces par le lot V5 « animaux de base » (retour arriere : recopier l'id dans Assets.Animals).
+Assets.Legacy = {
+	Buffalo = 101316280094946,
+	Zebra = 92995114132111,
+	Elephant = 78255550485357,
+	Giraffe = 120857279711131,
+	Lion = 119021357725206,
+	Gorilla = 88803706146227,
+	Crocodile = 83937925629139,
+	Tiger = 84937855671378,
+	Rhino = 127529494743406,
+	Ostrich = 105306996316867,
+	Hippo = 120167606261918,
+}
+
 -- Hauteur visee (studs) des modeles approuves a l'echelle de jeu (modeles normalises a 1 au depart).
 -- Hauteur TOTALE du modele (boite englobante) ; point de depart historique : RideHeight x 1.14 (Lion 5.6 -> 6.4), avec des
 -- exceptions (buffle, elephant, vautour...). La coherence avec RideHeight passe par le DOS (SeatPose) : RideHeight - dos
