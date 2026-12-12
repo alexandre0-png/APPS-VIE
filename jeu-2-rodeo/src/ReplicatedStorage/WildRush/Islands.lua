@@ -62,10 +62,6 @@ function Islands.isActive(id: any): boolean
 	return rankOf[id] ~= nil
 end
 
-function Islands.isDormant(id: any): boolean
-	return table.find(Islands.Dormant, id) ~= nil
-end
-
 -- Ile suivante dans la chaine (nil apres l'Antique, et pour une ile hors chaine).
 function Islands.next(id: any): string?
 	local r = rankOf[id]

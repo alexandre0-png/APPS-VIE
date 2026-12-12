@@ -47,7 +47,7 @@ end
 -- state.Runs (historique, une entree par exploration) fait foi quand il n'est pas vide : il permet les cibles > 1.
 -- Sinon state.RunMax (etat latent du profil : MEILLEUR resultat par exploration, champs DistinctAnimals, Distance,
 -- Swaps, Survival ; DistinctSpecies repli sur DistinctAnimals) : il ne vaut que pour une cible de 1, d'ou le
--- plafonnement des cibles dans ProgressionTables (CapRunTargetsToLatentState). Exception : CleanRuns est un compteur
+-- plafonnement des cibles dans ProgressionTables. Exception : CleanRuns est un compteur
 -- cumule (RunMax.CleanRuns), il compte donc les explorations meme sans historique.
 local function matchingRuns(objective, state)
 	local field = Objectives.PER_RUN[objective.Kind]

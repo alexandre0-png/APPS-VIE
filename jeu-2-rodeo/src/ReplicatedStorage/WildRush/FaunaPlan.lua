@@ -15,7 +15,6 @@ local function hash(seed: number, k: number): number
 	local v = math.sin(seed * 12.9898 + k * 78.233) * 43758.5453
 	return v - math.floor(v)
 end
-FaunaPlan.hash = hash
 
 -- Troupeau n° seed, devant le cavalier a riderZ : { Side, X (relatif a l'origine), Z, Count, Speed, Members = {{dx,dz}} }.
 function FaunaPlan.herd(seed: number, riderZ: number, aliveBuffalo: number)

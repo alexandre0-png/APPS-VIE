@@ -2,6 +2,7 @@
 
 Décisions de développement prises sans demander (modifiables dans `GameConfig`).
 
+- 2026-12-12 Nettoyage du code mort (audit A) : suppression de Boss.lua (remplacé par LionBoss) et de ses tests ; de l'ancien apprivoisement (Rules.lassoCheck/tameDuration/tameStep/captureReward, constantes Lasso*/TameTimeScale/MinTameTime/RepeatRewardFactor) ; des constantes GameConfig jamais lues (AnimalChance, RareWeight*, Cannon*, StarterFactor, MoveMinInterval, ZooBonus*, champs morts de Boss) ; du champ `Reward` des 63 animaux d'AnimalConfig ; de fonctions sans appelant (Visitors/Habitats.upkeepPerMinute, Tutorial.paceLimit, Track:PlaceStarter/DetachAnimal, ZooService.setHooks, Islands.isDormant, PerkRuntime.WIRED_ACTIONS...) ; de 3 ids d'assets et 2 couleurs de thème non référencés ; de tools/check_art.sh (docs d'art corrigées) ; du champ de profil `MissionsRefreshAt` (ignoré à la lecture). Aucun changement de comportement ; tests : 85 fichiers.
 - 2026-12-12 Retour Studio v87 (gameplay saut, `Jeu-2-Rodeo-IMPL-GAMEPLAY-SAUT.md`) : le saut est libre (sans cible) ; en l'air, le bouton lasso plonge vers l'animal le plus proche devant ou en dessous (16 studs) ; zone d'accroche de 9 studs ; freinage x0,35/0,2 s au-dessus d'un animal puis pose ; une retombée sans animal remet en selle (plus de défaite `Missed`) ; animaux x2,5 à x3,8, en petits troupeaux répartis ; caisses du tutoriel sorties des zones de ralentissement des étapes.
 
 - 2026-12-04 Saut-lasso : commande unique « maintien » (appui en selle = saut, maintien en l'air = lasso). Raté = chute et fin de partie.

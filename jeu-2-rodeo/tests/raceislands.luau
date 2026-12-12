@@ -182,8 +182,8 @@ local function allSpeciesOk(id: string, zone: string)
 			Capacity.valid(a) and (Capacity.BREAK_KINDS[c.CapacityId] == true) == (a.Breaks == true)
 		)
 		check(
-			id .. " : plafonds (Reward 25-110, ZooPerMin <= 14, vitesse <= 58)",
-			a.Reward >= 25 and a.Reward <= 110 and a.ZooPerMin <= 14 and a.Speed <= 58
+			id .. " : plafonds (ZooPerMin <= 14, vitesse <= 58)",
+			a.ZooPerMin <= 14 and a.Speed <= 58
 		)
 		check(id .. " : Rare et au-dela => capture >= 4", Catalog.Rarities[c.Rarity].Order < 3 or c.Capture >= 4)
 	end

@@ -263,7 +263,6 @@ function SaveMerge.merge(Profile, mine, stored)
 			pcall(MissionCycle.merge, msMine.cycle, msStored.cycle)
 		end
 	end
-	snapshot.MissionsRefreshAt = math.max(snapshot.MissionsRefreshAt or 0, current.MissionsRefreshAt or 0)
 	-- Defis quotidiens : meme jour -> meilleure progression et reclamations cumulees ; sinon le jour le plus recent.
 	local chMine, chStored = snapshot.Challenges or { Day = 0, Progress = {}, Claimed = {} }, current.Challenges
 	if chStored and chStored.Day == chMine.Day then

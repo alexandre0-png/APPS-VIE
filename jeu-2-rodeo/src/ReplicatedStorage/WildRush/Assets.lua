@@ -16,8 +16,6 @@ Assets.Decor = {
 	rock_a = 129844434780610,
 	rock_b = 138889005115791,
 	termite_mound = 75306880059404,
-	grass_tuft = 125636567799440,
-	water_hole = 113898378366338,
 }
 
 -- Bateau : 3 etapes (2, 4, 6 emplacements). L'etape a utiliser pour chaque niveau sera definie par l'utilisateur ;
@@ -46,7 +44,6 @@ function Assets.boatStageFor(penCount: number): number
 end
 
 Assets.Maps = {
-	island1_savanna = 92770163847056, -- tuile 150x150 studs (pas encore branchee : le zoo est un bateau)
 	island1_diamond = 81419587477730, -- carte de l'ile 1 : losange 60x60, 5 socles (approuvee, commit ecaf75c)
 }
 

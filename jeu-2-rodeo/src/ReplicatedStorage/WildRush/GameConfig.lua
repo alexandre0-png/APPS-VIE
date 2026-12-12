@@ -37,14 +37,6 @@ local GameConfig = {
 	SpeedAccel = 40,
 	SwitchTime = 0.35,
 
-	-- Lasso (cible hors selle, Rules.lassoCheck) : portee ramenee de 22 a 10 studs (retour Studio v87 « zone trop grande »)
-	LassoRange = 10,
-	LassoLeash = 30,
-	LassoCooldown = 0.6,
-	TameTimeScale = 1,
-	MinTameTime = 1,
-	RepeatRewardFactor = 0.25,
-
 	-- Generation par segments
 	SegmentLength = 150,
 	SegmentsAhead = 3,
@@ -61,10 +53,7 @@ local GameConfig = {
 	MinFreeLanes = 2,
 	BlockChanceEasy = 0.25,
 	BlockChanceHard = 0.7,
-	AnimalChance = 0.55,
 	AnimalClearance = 14,
-	RareWeightEasy = 1,
-	RareWeightHard = 3,
 	CratesPerKm = 6, -- densite des caisses d'argent (D11) : une caisse au plus par intervalle entre rangees, chance proportionnelle a sa longueur ; = Economy.CONFIG.CratesPerKm
 	CrateY = 1.6, -- hauteur du centre de la caisse (posee au sol)
 	CrateEdgeMargin = 8,
@@ -348,9 +337,6 @@ local GameConfig = {
 		PullMinTime = 0.18,
 		PullMaxTime = 0.3,
 		PullArc = 2.5,
-		CannonSpeed = 46, -- vitesse de tir du canon de depart
-		CannonAutoHold = true, -- le premier vol (canon) lance le lasso tout seul : pas de partie perdue en 1 seconde
-		StarterFactor = 0.7, -- l'animal garanti est place a cette fraction de la portee du tir
 		Cooldown = 0.5, -- entre un atterrissage et le saut suivant
 		CatchRadius = 9, -- zone d'accroche au sol sous le cavalier (v87 : 9 au lieu de ~21,7)
 		RangeMin = 8, -- la zone d'accroche ne descend jamais sous cette valeur
@@ -399,31 +385,15 @@ local GameConfig = {
 		-- pas 9 fois) ; recompense de capture x1 / 1,5 / 2 / 4 / 10.
 		RarityGain = { Common = 0, Uncommon = 0.5, Rare = 1, Epic = 1.5, Legendary = 2 },
 		RewardMult = { Common = 1, Uncommon = 1.5, Rare = 2, Epic = 4, Legendary = 10 },
-		-- Bonus d'habitat par variante possedee (donnee pour le lot zoo) : s'additionnent par espece, plafond ZooBonusCap
-		-- par habitat ; ne se cumulent ni entre especes ni entre iles. Une variante ne compte jamais comme une espece.
-		ZooBonus = { Common = 0, Uncommon = 0.03, Rare = 0.06, Epic = 0.10, Legendary = 0.20 },
-		ZooBonusCap = 0.5,
 		RampDistance = 6000,
 		ProgressCarry = 0.25,
 		OwnedBoost = 1, -- V2 : plus de sur-proposition d'une variante deja possedee (elle ralentissait la collection)
 		BossUnlockRatio = 0.7, -- 7 variantes sur 9 (regle : 7 variétés d'une même espèce) : la mission boss devient disponible
 	},
 
-	-- Boss Lion ancestral : apres FirstDistance, puis tous les Interval ; Waves charges annoncees (TelegraphTime) sur
-	-- des couloirs (MinLanes a MaxLanes, au moins LaneCount - MaxLanes libres). Un saut n'evite pas la charge.
+	-- Boss Lion ancestral : seule la distance de la mission boss est lue (le combat est decrit par LionBoss / BossDefs).
 	Boss = {
-		Name = "Lion ancestral",
-		FirstDistance = 1000,
 		MissionDistance = 500, -- boss lance depuis la mission boss (variantes debloquees)
-		Interval = 2000,
-		Waves = 8,
-		IntroTime = 2.5,
-		TelegraphTime = 1.4,
-		ChargeTime = 0.45,
-		GapTime = 0.8,
-		MinLanes = 2,
-		MaxLanes = 4,
-		Reward = 400,
 	},
 
 	-- Decouverte d'espece (premiere capture d'une espece, pas une nouvelle variante) : ralenti visuel court cote client
@@ -453,7 +423,6 @@ local GameConfig = {
 	-- Serveur : une piste privee par joueur, decalee en X.
 	TrackSpacingX = 400,
 	MaxStep = 0.1,
-	MoveMinInterval = 0.03,
 	RunStartCooldown = 1,
 	HudInterval = 0.1,
 
