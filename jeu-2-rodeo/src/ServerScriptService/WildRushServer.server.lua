@@ -1546,7 +1546,7 @@ local function tryLeap(run, now)
 	return true
 end
 
--- Retombee sans animal (plongeon rate ou saut libre) : PAS de defaite. Le cavalier retombe en selle de sa monture, qui
+-- Retombee sans animal DANS LE TUTORIEL (plongeon rate ou saut libre) : pas de defaite. Le cavalier retombe en selle de sa monture, qui
 -- revient sous lui (depuis la position du fantome qui courait encore) ; la course continue a la vitesse du saut.
 local function remountAfterMiss(run, flight)
 	local runaway = run.Runaway
@@ -1674,7 +1674,7 @@ local function stepFlight(run, dt)
 		elseif e.type == "Captured" then
 			finishCapture(run, e.Spec)
 		elseif e.type == "Missed" then
-			reason = "Missed" -- retombee sans animal : stepRun remet le cavalier en selle (remountAfterMiss)
+			reason = "Missed" -- retombee sans animal : defaite (stepRun ; tutoriel : remountAfterMiss)
 		end
 	end
 	return reason
@@ -2010,7 +2010,13 @@ local function stepRun(run, dt)
 
 	local reason = Rules.endReason(crashed)
 	if flightEnd == "Missed" and not reason and not run.Fall then
-		remountAfterMiss(run, run.Flight) -- v87 : un lasso rate n'est plus une defaite
+		-- Regle du jeu (utilisateur) : rater un animal fait PERDRE, c'est l'objectif principal. Le saut reste libre (aucune
+		-- cible requise), mais une retombee sans animal = defaite (offre de revive habituelle). remountAfterMiss : tutoriel seulement.
+		if run.Tutorial then
+			remountAfterMiss(run, run.Flight) -- entrainement : on ne perd jamais, le joueur apprend (remis en selle)
+		else
+			reason = "Missed"
+		end
 	end
 	if bossHit then
 		reason = "Boss"

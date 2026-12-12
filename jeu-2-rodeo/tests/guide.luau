@@ -100,9 +100,9 @@ do
 	)
 	check(
 		"bulle 2 (v87) : sauter puis lasso en l'air (geste vers le haut, Espace + E, A + X)",
-		Guide.text(Guide.STEPS[2], "Touch") == "Glisse vers le haut, puis touche : lasso"
-			and Guide.text(Guide.STEPS[2], "Pc") == "Espace pour sauter, E pour le lasso"
-			and Guide.text(Guide.STEPS[2], "Pad") == "A pour sauter, X pour le lasso"
+		Guide.text(Guide.STEPS[2], "Touch") == "Glisse en haut, lasso. Retombe SUR un animal"
+			and Guide.text(Guide.STEPS[2], "Pc") == "Espace saute, E lasso. Retombe SUR un animal"
+			and Guide.text(Guide.STEPS[2], "Pad") == "A saute, X lasso. Retombe SUR un animal"
 	)
 	check("etape 3 : silencieuse jusqu'a l'arrivee", Guide.text(Guide.STEPS[3], "Pc") == nil)
 	check("fin : « Bravo ! »", Guide.BRAVO == "Bravo !")

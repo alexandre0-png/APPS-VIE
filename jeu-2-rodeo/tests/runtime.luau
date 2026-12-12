@@ -3387,10 +3387,14 @@ do
 	)
 end
 
--- SCENARIO 6d (v87) : saut LIBRE sans cible puis retombee EN SELLE (plus de defaite pour un lasso rate) ; une vraie defaite
--- (obstacle) garde l'offre de seconde chance et l'attente de l'ecran de fin. --------------------------------------------
+-- SCENARIO 6d (regle du jeu) : rater un animal = PERDRE (objectif principal). Le saut reste LIBRE (aucune cible requise) mais
+-- une retombee sans animal est une defaite « Missed » : offre de seconde chance habituelle, course gelee tant que l'offre
+-- n'est pas resolue, revive 25 m en arriere. Une vraie defaite (obstacle) garde l'attente de l'ecran de fin. ---------------
 
 do
+	local DS = "WildRush_PlayerData_V2"
+	dsData[DS] = dsData[DS] or {}
+	dsData[DS]["Player_8008"] = { Version = 2, Coins = 2500, BestDistance = 0, ZoneUnlocked = { "Savanna" } }
 	local hal = join(8008, "Hal")
 	advance(1.5)
 	-- phase 1 : piste VIDE pour ce joueur (ni obstacle ni animal) : chaque saut se termine forcement par une retombee
@@ -3406,73 +3410,105 @@ do
 		end
 		return out
 	end
+	local function jumpUntilOffer(p, n)
+		local tries = 0
+		while tries < 40 and #events(p, "ReviveOffer") < n and #events(p, "RunEnded") == 0 do
+			tries += 1
+			fire(Jump, p) -- Espace : saut sans cible et sans maintien
+			for _ = 1, 150 do
+				advance(1 / 60)
+				if #events(p, "ReviveOffer") >= n then
+					break
+				end
+			end
+		end
+		return #events(p, "ReviveOffer") >= n
+	end
 	fire(RunRemote, hal)
 	advance(2.5) -- tir de canon
-	local remountAt, leaps0 = nil, #events(hal, "Leap")
-	local tries = 0
-	while tries < 40 and not remountAt and #events(hal, "RunEnded") == 0 do
-		tries += 1
-		fire(Jump, hal) -- Espace : saut sans cible et sans maintien
-		for _ = 1, 30 do
-			advance(1 / 60)
-			if not remountAt and #events(hal, "Remount") > 0 then
-				remountAt = now
-			end
-		end
-	end
+	local leaps0 = #events(hal, "Leap")
+	local remounts0 = #events(hal, "Remount")
+	-- (a) saut libre hors tutoriel : le saut part sans cible ; retombee sans animal = defaite + offre de revive
+	check("saut libre : retombee sans animal -> offre de revive (defaite)", jumpUntilOffer(hal, 1))
 	check("saut libre : la touche de saut fait toujours sauter (Leap), sans cible", #events(hal, "Leap") > leaps0)
-	if remountAt then
-		local hud0 = events(hal, "Hud")
-		local d0 = hud0[#hud0] and hud0[#hud0][3].Distance or 0
-		advance(1)
-		local hud1 = events(hal, "Hud")
-		local last = hud1[#hud1] and hud1[#hud1][3]
-		local mounted = false
-		for _, m in ipairs(trackFolder(hal):GetChildren()) do
-			if m.ClassName == "Model" and rawget(m, "_attrs").WRMount then
-				mounted = true
-			end
-		end
-		check(
-			"retombee sans animal : pas de fin de course Missed (retour en selle)",
-			#events(hal, "RunEnded") == 0 or events(hal, "RunEnded")[1][3].Reason ~= "Missed"
-		)
-		check("retombee sans animal : la monture est de retour sur la piste", mounted)
-		check(
-			"retombee sans animal : la course continue (distance et vitesse)",
-			last ~= nil and last.Distance > d0 and last.Speed > 0
-		)
-		check("retombee sans animal : plus d'evenement Missed (chute) envoye", #events(hal, "Missed") == 0)
-	else
-		check("saut libre : retombee en selle observee sur piste vide", false)
+	check("retombee sans animal : jamais remis en selle hors tutoriel", #events(hal, "Remount") == remounts0)
+	check("retombee sans animal : pas encore de fin de course (offre ouverte)", #events(hal, "RunEnded") == 0)
+	local offer1 = events(hal, "ReviveOffer")[1]
+	check(
+		"revive : offre d'achat envoyee apres un animal rate (produit Revive)",
+		offer1 ~= nil and offer1[3].ProductId == 3740428299 and offer1[3].CoinAvailable == true
+	)
+	-- la course ne continue pas tant que l'offre n'est pas resolue
+	local function rootZ(p)
+		return p.Character.HumanoidRootPart.CFrame.Position.Z
 	end
-	-- deux sauts de suite (apres Flight.Cooldown) : toujours permis, toujours en selle
-	local r0 = #events(hal, "Remount")
-	for _ = 1, 2 do
-		advance(0.6)
-		fire(Jump, hal)
-		advance(2.2)
+	local zOffer = rootZ(hal)
+	advance(3)
+	check(
+		"offre Missed : la course reste gelee (position inchangee, aucune fin)",
+		math.abs(rootZ(hal) - zOffer) < 1 and #events(hal, "RunEnded") == 0 and #events(hal, "Remount") == remounts0
+	)
+	-- (e) revive en pieces apres Missed : meme recul de 25 m que pour les autres defaites
+	fire(RunRemote, hal, "ReviveCoins")
+	advance(1 / 60)
+	local rv = events(hal, "Revived")
+	check(
+		"revive apres Missed : reapparition (raison Missed, par les pieces)",
+		#rv == 1 and rv[1][3].Reason == "Missed" and rv[1][3].ByCoins == true
+	)
+	local back = rootZ(hal) - zOffer -- le joueur court vers -Z : reculer = Z plus grand
+	check(
+		"revive apres Missed : cavalier remis en selle 25 m en arriere (" .. tostring(back) .. " m)",
+		back > 20 and back < 28
+	)
+	check("revive apres Missed : la course reprend", #events(hal, "RunEnded") == 0)
+	-- (d) deuxieme animal rate : la raison de fin est bien Missed (seconde chance en pieces deja utilisee)
+	check("saut libre : second animal rate -> nouvelle offre", jumpUntilOffer(hal, 2))
+	fire(RunRemote, hal, "DeclineRevive")
+	advance(0.5)
+	local endM = events(hal, "RunEnded")
+	check("defaite : la raison peut etre Missed (animal rate)", #endM == 1 and endM[1][3].Reason == "Missed")
+	TrackM.LiveSegments = origLiveHal
+
+	-- (c) plongeon vers un animal a portee = capture, jamais de defaite
+	local ida = join(8010, "Ida")
+	advance(1.5)
+	fire(RunRemote, ida)
+	advance(2.5)
+	local t = 0
+	while
+		t < 90
+		and #events(ida, "Captured") == 0
+		and #events(ida, "ReviveOffer") == 0
+		and #events(ida, "RunEnded") == 0
+	do
+		bot(ida, 1)
+		t += 1
 	end
 	check(
-		"saut libre : enchainement de sauts sans cible, chaque fois de retour en selle",
-		#events(hal, "Remount") >= r0 + 2 and #events(hal, "RunEnded") == 0
+		"plongeon vers un animal a portee : capture, pas de defaite",
+		#events(ida, "Captured") >= 1 and #events(ida, "ReviveOffer") == 0 and #events(ida, "RunEnded") == 0
 	)
-	TrackM.LiveSegments = origLiveHal
-	-- vraie defaite : le joueur ne pilote plus et finit par heurter un obstacle
+
+	-- vraie defaite : un joueur qui ne pilote plus finit par heurter un obstacle (offre, puis attente de l'ecran de fin)
+	local ned = join(8009, "Ned")
+	advance(1.5)
+	fire(RunRemote, ned)
+	advance(2.5)
 	local offerAt, endedAt = nil, nil
 	for _ = 1, 240 * 4 do
 		advance(0.25)
-		if not offerAt and #events(hal, "ReviveOffer") > 0 then
+		if not offerAt and #events(ned, "ReviveOffer") > 0 then
 			offerAt = now
 		end
-		if #events(hal, "RunEnded") > 0 then
+		if #events(ned, "RunEnded") > 0 then
 			endedAt = now
 			break
 		end
 	end
 	if offerAt and endedAt then
-		check("defaite : raison = Obstacle (jamais Missed)", events(hal, "RunEnded")[1][3].Reason == "Obstacle")
-		local offers = events(hal, "ReviveOffer")
+		check("defaite : raison = Obstacle (joueur passif)", events(ned, "RunEnded")[1][3].Reason == "Obstacle")
+		local offers = events(ned, "ReviveOffer")
 		check(
 			"revive : offre d'achat envoyee a la defaite (produit Revive)",
 			#offers == 1 and offers[1][3].ProductId == 3740428299
@@ -5372,6 +5408,31 @@ do
 	fire(Move, tim, 0)
 	advance(0.3)
 	check("tutoriel : decalage lateral reel -> etape 2", tut(tim).Step == 2 and has(doneSteps(tim), 1))
+
+	-- animal rate DANS le tutoriel : jamais de defaite, le joueur est remis en selle (piste vide pour ce joueur)
+	do
+		local TrackM = fakeRequire(ServerScriptService:FindFirstChild("Services"):FindFirstChild("Track"))
+		local origLive = TrackM.LiveSegments
+		TrackM.LiveSegments = function(self)
+			if self.Player ~= tim then
+				return origLive(self)
+			end
+			local out = {}
+			for _ in ipairs(origLive(self)) do
+				table.insert(out, { Animals = {}, Obstacles = {}, Crates = {} })
+			end
+			return out
+		end
+		local leaps0, rem0 = #events(tim, "Leap"), #events(tim, "Remount")
+		fire(Jump, tim)
+		advance(2.5)
+		TrackM.LiveSegments = origLive
+		check("tutoriel : saut libre sans cible : le saut part", #events(tim, "Leap") > leaps0)
+		check(
+			"tutoriel : retombee sans animal : remis en selle (Remount), aucune fin ni offre",
+			#events(tim, "Remount") > rem0 and #events(tim, "RunEnded") == 0 and #events(tim, "ReviveOffer") == 0
+		)
+	end
 
 	-- etapes 2 et 3 : un bot joue la course (lasso, arrivee)
 	for _ = 1, 24 do
