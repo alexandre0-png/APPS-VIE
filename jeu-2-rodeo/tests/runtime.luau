@@ -877,7 +877,7 @@ local function bot(player, seconds, noLeap)
 		end
 		local target = x
 		if not free(x) and not inAir then
-			for off = 5, 25, 5 do
+			for off = 5, 50, 5 do -- couloirs de 14 studs (decor v3) : on cherche jusqu'a ~3,5 couloirs
 				if free(x + off) then
 					target = x + off
 					break
@@ -1848,8 +1848,8 @@ do
 			)
 			advance(7)
 			check(
-				"environnement : transition douce vers l'heure doree de la savane",
-				math.abs(lighting.ClockTime - 16.2) < 0.05 and math.abs(lighting.Brightness - 2.6) < 0.05
+				"environnement : transition douce vers l'apres-midi pastel de la savane",
+				math.abs(lighting.ClockTime - 14) < 0.05 and math.abs(lighting.Brightness - 2.5) < 0.05
 			)
 			-- hub : le decor est retire et l'eclairage d'origine revient
 			UpdateRemote.OnClientEvent:Fire("Hub", { Enabled = true, Center = roblox.Vector3.new(0, 160, 0) })

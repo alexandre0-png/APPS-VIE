@@ -92,6 +92,19 @@ local function newObstaclePart()
 	local mesh = Instance.new("SpecialMesh")
 	mesh.Name = "Shape"
 	mesh.Parent = part
+	-- etages voxel (obstacles Voxel = true : termitiere en escalier) ; invisibles pour les autres obstacles
+	for _, name in ipairs({ "Tier1", "Tier2" }) do
+		local tier = Instance.new("Part")
+		tier.Name = name
+		tier.Anchored = true
+		tier.CanCollide = false
+		tier.CanQuery = false
+		tier.CanTouch = false
+		tier.Material = Enum.Material.SmoothPlastic
+		tier.Transparency = 1
+		tier.Size = Vector3.new(1, 1, 1)
+		tier.Parent = part
+	end
 	return part
 end
 
@@ -179,7 +192,29 @@ local function styleObstacle(part, o, origin)
 	mesh.MeshType = MESHES[kind.Mesh] or Enum.MeshType.Brick
 	part.Color = rgb(kind.Color)
 	local base = CFrame.new(origin + Vector3.new(o.X, o.H / 2, o.Z))
-	if kind.Mesh == "CylinderX" then
+	local tier1, tier2 = part:FindFirstChild("Tier1"), part:FindFirstChild("Tier2")
+	if tier1 and tier2 then
+		tier1.Transparency, tier2.Transparency = 1, 1
+	end
+	if kind.Voxel and tier1 and tier2 then
+		-- termitiere voxel : base (45 % de la hauteur) puis deux etages plus etroits et decales ; la collision reste
+		-- celle des donnees (W x D x H), pas celle des pieces
+		local h1, h2, h3 = o.H * 0.45, o.H * 0.33, o.H * 0.22
+		local floorY = origin.Y
+		part.Size = Vector3.new(o.W, h1, o.D)
+		part.CFrame = CFrame.new(origin + Vector3.new(o.X, h1 / 2, o.Z))
+		tier1.Size = Vector3.new(o.W * 0.62, h2, o.D * 0.75)
+		tier1.CFrame = CFrame.new(origin.X + o.X + o.W * 0.1, floorY + h1 + h2 / 2, origin.Z + o.Z + o.D * 0.05)
+		tier2.Size = Vector3.new(o.W * 0.32, h3, o.D * 0.5)
+		tier2.CFrame = CFrame.new(origin.X + o.X + o.W * 0.2, floorY + h1 + h2 + h3 / 2, origin.Z + o.Z + o.D * 0.1)
+		local shade = Color3.fromRGB(
+			math.floor(kind.Color[1] * 0.92),
+			math.floor(kind.Color[2] * 0.92),
+			math.floor(kind.Color[3] * 0.92)
+		)
+		tier1.Color, tier2.Color = shade, part.Color
+		tier1.Transparency, tier2.Transparency = 0, 0
+	elseif kind.Mesh == "CylinderX" then
 		part.Size = Vector3.new(o.H, o.W, o.H)
 		part.CFrame = base * CFrame.Angles(0, 0, math.pi / 2)
 	else
@@ -370,6 +405,8 @@ end
 function Track:Reset(seed, weights, cfg, generator)
 	self.Seed = seed
 	self.Generator = generator or Segments.newGenerator(seed, AnimalConfig.Animals, cfg or GameConfig, weights)
+	-- decor client : mur transversal qui ferme la plaine apres l'arrivee d'une course scriptee (tutoriel) ; 0 = aucun
+	self.Player:SetAttribute("RunCourseEnd", generator and generator.CourseEnd or 0)
 	self.Player:SetAttribute("RunSeed", seed)
 	self.Player:SetAttribute("RunZones", table.concat((cfg or GameConfig).Zones, ","))
 	for _, slot in ipairs(self.Slots) do

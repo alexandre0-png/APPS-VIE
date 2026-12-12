@@ -64,7 +64,7 @@ check("seed 0 corrigée (jamais bloquée)", rz() > 0)
 
 -- Bornes de couloirs sur 10 000 pas, toutes espèces, avec menace/cible pour fuite/charge
 local lo, hi = B.bounds()
-check("bornes dans la piste (6 x 10)", lo == -28 and hi == 28 and hi < 30)
+check("bornes dans la piste (6 x 14), en deça des falaises", lo == -40 and hi == 40 and hi < 41)
 for sp in pairs(Animals) do
 	local rng = B.newRng(B.seedFor("run1", 7, sp))
 	local s = B.newState(sp, 0, rng)

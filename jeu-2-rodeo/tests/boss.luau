@@ -16,10 +16,10 @@ end
 
 local dt = 1 / 60
 
--- couloirs : 6 centres de -25 a 25
+-- couloirs : 6 centres de -35 a 35 (couloirs de 14 studs, decor v3)
 check(
 	"centres des couloirs",
-	Boss.laneCenter(1, cfg) == -25 and Boss.laneCenter(6, cfg) == 25 and Boss.laneCenter(3, cfg) == -5
+	Boss.laneCenter(1, cfg) == -35 and Boss.laneCenter(6, cfg) == 35 and Boss.laneCenter(3, cfg) == -7
 )
 
 -- inactif avant FirstDistance

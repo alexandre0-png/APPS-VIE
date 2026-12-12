@@ -64,6 +64,16 @@ for _, zone in ipairs(RACE) do
 				and b.Ground.Light ~= nil
 				and b.Ground.Accent ~= nil
 				and b.Ground.Verge ~= nil
+				and b.Ground.Patch ~= nil
+				and b.Ground.Crack ~= nil
+		)
+		check(
+			zone .. " : falaises en strates (3 couleurs de strate + terrasse)",
+			b.Palette.Wall1 ~= nil
+				and b.Palette.Wall2 ~= nil
+				and b.Palette.Wall3 ~= nil
+				and b.Palette.WallTop ~= nil
+				and dist3(b.Palette.Wall1, b.Palette.Wall2) > 10
 		)
 		check(zone .. " : le sol suit GameConfig.ZoneColors", dist3(b.Ground.Base, GameConfig.ZoneColors[zone]) == 0)
 		check(
@@ -79,9 +89,11 @@ for _, zone in ipairs(RACE) do
 				list ~= nil and #list >= (plane == 3 and 2 or 3)
 			)
 			for _, e in ipairs(list or {}) do
+				-- plan 1 = details minuscules (Tiny) ; plans 2 (plaine) et 3 (sommet) = objets de plaine
+				local k = Scenery.Kinds[e[1]]
 				check(
-					zone .. " : type " .. e[1] .. " existe et appartient au plan " .. plane,
-					Scenery.Kinds[e[1]] ~= nil and Scenery.Kinds[e[1]].Plane == plane and e[2] > 0
+					zone .. " : type " .. e[1] .. " existe et convient au plan " .. plane,
+					k ~= nil and e[2] > 0 and (plane == 1 and k.Plane == 1 and k.Tiny or plane > 1 and k.Plane == 2)
 				)
 			end
 		end
@@ -147,11 +159,9 @@ check(
 )
 check("qualite : mobile = Low, sinon High", Scenery.qualityFor(true) == "Low" and Scenery.qualityFor(false) == "High")
 check(
-	"groundY : 0 dans le couloir, croissant au-dela, continu",
-	Scenery.groundY(35) == 0
-		and Scenery.groundY(-20) == 0
-		and Scenery.groundY(60) > Scenery.groundY(40)
-		and math.abs(Scenery.groundY(35.01)) < 0.001
+	"zone de jeu du decor = borne du joueur + son rayon + 1 (44) ; falaises au-dela",
+	Scenery.Field == GameConfig.FieldHalf + GameConfig.PlayerRadius + 1
+		and Scenery.Canyon.CONFIG.WallMin > Scenery.Field
 )
 
 -- LIMITES DE PIECES PAR TYPE (audit 3.2) -----------------------------------------------------------------------------------------
@@ -168,13 +178,17 @@ for _, n in ipairs({
 	"Pine",
 	"PineSmall",
 	"Cactus",
+	"Baobab",
 }) do
 	if #Scenery.Kinds[n].Parts > 4 then
 		treesOk = false
 	end
 end
 check("arbres <= 4 pieces", treesOk)
-check("colline <= 2 pieces", #Scenery.Kinds.Hill.Parts <= 2)
+check(
+	"termitiere voxel <= 3 pieces, touffe en croix <= 2",
+	#Scenery.Kinds.TermiteMound.Parts <= 3 and #Scenery.Kinds.Tuft.Parts <= 2
+)
 
 -- DETERMINISME --------------------------------------------------------------------------------------------------------------------
 local ZONES_ALL = GameConfig.Zones
@@ -212,7 +226,16 @@ do
 end
 
 -- BUDGETS --------------------------------------------------------------------------------------------------------------------------------
-local ring = Segments.ringSize(GameConfig)
+local ring = Scenery.ringSize()
+check("fenetre du decor : 1 segment derriere, 2 devant (4 vivants)", ring == 4)
+check(
+	"liveRange coherent avec la fenetre",
+	(function()
+		local lo, hi = Scenery.liveRange(5)
+		local lo0 = Scenery.liveRange(0)
+		return lo == 4 and hi == 7 and lo0 == 0
+	end)()
+)
 for _, quality in ipairs({ "High", "Low" }) do
 	local budget = Scenery.Budgets[quality]
 	local hParts, hTris = Scenery.horizonCost(quality)
@@ -285,10 +308,9 @@ check(
 	end)()
 )
 
--- COULOIR DE JEU, PLANS ET SEGMENTS ----------------------------------------------------------------------------------------------
-local corridor = Scenery.Corridor
-check("couloir de jeu = moitie du sol (35)", corridor == GameConfig.GroundWidth / 2)
-local violations, flatTall, outOfSeg, partViolations, zoneBadly = 0, 0, 0, 0, 0
+-- ZONE DE JEU, PLANS ET SEGMENTS ---------------------------------------------------------------------------------------------
+local field = Scenery.Field
+local violations, flatTall, outOfSeg, partViolations, zoneBadly, tinyBad = 0, 0, 0, 0, 0, 0
 local planesSeen = {}
 for _, zone in ipairs(RACE) do
 	planesSeen[zone] = {}
@@ -304,43 +326,37 @@ for _, quality in ipairs({ "High", "Low" }) do
 					planesSeen[Scenery.zoneAtIndex(index, ZONES_ALL, GameConfig)][it.Plane] = true
 					kindsSeen[it.Kind] = true
 				end
-				if not kind.Inside then
-					-- aucun objet (hors sol plat du chemin) dans le couloir : arete interieure au-dela de 35 (+ marge pour les objets)
-					local edge = math.abs(it.X) - it.Rx
-					local need = (kind.Ground and corridor or corridor + Scenery.EdgeMargin) - 1e-6
-					if edge < need then
+				if it.Plane >= 2 then
+					-- plaine hors couloirs, sommet et falaises : aucune emprise dans la zone de jeu
+					if math.abs(it.X) - it.Rx < field - 1e-6 then
 						violations += 1
 					end
 					for _, part in ipairs(Scenery.parts(it)) do
-						local reach = kind.NoRotate and part.Size[1] / 2
+						local reach = kind.Box and part.Size[1] / 2
 							or math.sqrt(part.Size[1] ^ 2 + part.Size[3] ^ 2) / 2
-						if kind.Ground and it.Kind == "Verge" then
-							reach = 0
-						end
-						if not kind.Ground and math.abs(part.Pos[1]) - reach < corridor then
+						if math.abs(part.Pos[1]) - reach < field - 1e-6 then
 							partViolations += 1
 						end
 					end
-				else
-					local far = math.abs(it.X) + math.max(it.W, it.D) / 2
-					-- dalles plates : <= 12 cm de haut tant qu'elles sont dans le couloir (pas de changement de hauteur de jeu)
-					if far <= corridor and it.Top > 0.12 then
-						flatTall += 1
+				elseif it.Plane == 0 then
+					-- dalles plates : dessus <= 12 cm (aucune marche dans la zone de jeu)
+					for _, part in ipairs(Scenery.parts(it)) do
+						if part.Pos[2] + part.Size[2] / 2 > Scenery.FlatTop + 1e-6 then
+							flatTall += 1
+						end
 					end
-					if it.Top - Scenery.groundY(far) > 0.2 then
-						flatTall += 1
+				elseif it.Plane == 1 then
+					if not kind.Tiny or it.Rx > Scenery.TinyReach + 1e-6 then
+						tinyBad += 1
 					end
 				end
 				-- l'emprise reste dans le segment (aucun chevauchement entre segments)
-				if it.Plane >= 1 then
-					local rel = -it.Z - index * L
-					if rel - it.Rz < -1e-6 or rel + it.Rz > L + 1e-6 then
-						outOfSeg += 1
-					end
+				local rel = -it.Z - index * L
+				if rel - it.Rz < -1e-6 or rel + it.Rz > L + 1e-6 then
+					outOfSeg += 1
 				end
 				-- melange de biomes : loin de la frontiere, tout vient de la zone du segment
-				if it.Plane >= 1 then
-					local rel = -it.Z - index * L
+				if it.Plane >= 1 and it.Plane <= 3 then
 					if rel > Scenery.BlendLength + it.Rz + 10 and rel < L - Scenery.BlendLength - it.Rz - 10 then
 						if it.Zone ~= Scenery.zoneAtIndex(index, ZONES_ALL, GameConfig) then
 							zoneBadly += 1
@@ -351,9 +367,10 @@ for _, quality in ipairs({ "High", "Low" }) do
 		end
 	end
 end
-check("zero decor dans le couloir de jeu (aretes a 36+ studs du centre)", violations == 0)
-check("zero piece de decor dans le couloir (emprise des pieces)", partViolations == 0)
-check("dalles de sol plates (<= 12 cm dans le couloir)", flatTall == 0)
+check("zero objet de plaine, de sommet ou de falaise dans la zone de jeu (|x| >= 44)", violations == 0)
+check("zero piece de decor non plate dans la zone de jeu (emprise des pieces)", partViolations == 0)
+check("dalles de sol plates (<= 12 cm)", flatTall == 0)
+check("details du plan 1 minuscules (<= 2,5 studs)", tinyBad == 0)
 check("l'emprise de chaque objet reste dans son segment", outOfSeg == 0)
 check("melange de biomes limite a 30 studs de la frontiere", zoneBadly == 0)
 -- regions en sommeil (hors GameConfig.Zones) : biome conserve, plans verifies avec leur propre liste de zones
@@ -372,8 +389,8 @@ for _, zone in ipairs(RACE) do
 	local seen = planesSeen[zone]
 	-- une zone visible dans la fenetre (segments 0..59) = 6 blocs de 10 segments par ile : toujours rencontree
 	check(
-		zone .. " : 4 plans de profondeur (sol, bord, milieu, lointain) presents",
-		seen[0] and seen[1] and seen[2] and seen[3]
+		zone .. " : plans presents (sol plat, details, plaine, sommet, falaises)",
+		seen[0] and seen[1] and seen[2] and seen[3] and seen[5]
 	)
 end
 check(
@@ -387,17 +404,20 @@ check(
 	end)()
 )
 check(
-	"variete : acacias A et B, buissons, rochers, touffes, point d'eau, termitiere, riviere, collines presents",
+	"variete (reference) : acacias, baobab, termitiere, rochers, touffes, cailloux, taches d'herbe, fissures, falaises, terrasses, lianes, colonnes",
 	kindsSeen.AcaciaA
 		and kindsSeen.AcaciaB
-		and kindsSeen.DryBush
-		and kindsSeen.RockSmall
-		and kindsSeen.RockBig
-		and kindsSeen.GrassTuft
-		and kindsSeen.WaterHole
+		and kindsSeen.Baobab
 		and kindsSeen.TermiteMound
-		and kindsSeen.River
-		and kindsSeen.Hill
+		and kindsSeen.RockBig
+		and kindsSeen.Tuft
+		and kindsSeen.Pebble
+		and kindsSeen.GrassPatch
+		and kindsSeen.Crack
+		and kindsSeen.WallBlock
+		and kindsSeen.WallTop
+		and kindsSeen.Vine
+		and kindsSeen.Pillar
 )
 
 -- les objets du plan ne se chevauchent pas entre eux (meme cote, meme segment, hors lointain)
@@ -409,7 +429,7 @@ do
 			for i = 1, #plan do
 				for j = i + 1, #plan do
 					local a, b = plan[i], plan[j]
-					if a.Plane >= 1 and a.Plane <= 2 and b.Plane >= 1 and b.Plane <= 2 and a.Side == b.Side then
+					if a.Plane == 2 and b.Plane == 2 and a.Side == b.Side then
 						if
 							math.abs(a.X - b.X) < (a.Rx + b.Rx) - 1e-6
 							and math.abs(a.Z - b.Z) < (a.Rz + b.Rz) - 1e-6
@@ -421,7 +441,7 @@ do
 			end
 		end
 	end
-	check("plans 1 et 2 : aucun chevauchement entre objets", overlapCount == 0)
+	check("plaine : aucun chevauchement entre objets", overlapCount == 0)
 end
 
 -- SANS COLLISION AVEC LA PISTE (obstacles, pieces, animaux generes par Segments) ----------------------------------------------------
@@ -440,7 +460,7 @@ do
 		for _, o in ipairs(seg.Obstacles) do
 			stuffMax = math.max(stuffMax, math.abs(o.X) + o.W / 2)
 			for _, it in ipairs(plan) do
-				if not Scenery.Kinds[it.Kind].Inside and hitsBox(it, o.X, o.Z, o.W / 2, o.D / 2) then
+				if it.Plane >= 2 and hitsBox(it, o.X, o.Z, o.W / 2, o.D / 2) then
 					clash += 1
 				end
 			end
@@ -448,10 +468,7 @@ do
 		for _, c in ipairs(seg.Crates) do
 			stuffMax = math.max(stuffMax, math.abs(c.X) + GameConfig.CrateRadius)
 			for _, it in ipairs(plan) do
-				if
-					not Scenery.Kinds[it.Kind].Inside
-					and hitsBox(it, c.X, c.Z, GameConfig.CrateRadius, GameConfig.CrateRadius)
-				then
+				if it.Plane >= 2 and hitsBox(it, c.X, c.Z, GameConfig.CrateRadius, GameConfig.CrateRadius) then
 					clash += 1
 				end
 			end
@@ -459,14 +476,14 @@ do
 		for _, a in ipairs(seg.Animals) do
 			stuffMax = math.max(stuffMax, math.abs(a.X) + 6)
 			for _, it in ipairs(plan) do
-				if not Scenery.Kinds[it.Kind].Inside and hitsBox(it, a.X, a.Z, 6, 6) then
+				if it.Plane >= 2 and hitsBox(it, a.X, a.Z, 6, 6) then
 					clash += 1
 				end
 			end
 		end
 	end
 	check("decor : aucune collision avec obstacles, pieces et animaux generes (40 segments)", clash == 0)
-	check("le gameplay reste dans le couloir de decor (obstacles, pieces, animaux <= 35)", stuffMax <= corridor)
+	check("le gameplay reste dans la zone de jeu du decor (obstacles, caisses, animaux <= 44)", stuffMax <= field)
 end
 
 -- ECLAIRAGE PAR BIOME ---------------------------------------------------------------------------------------------------------------------
@@ -485,7 +502,7 @@ for _, zone in ipairs(RACE) do
 		)
 		check(
 			zone .. " : ombres douces et reflets subtils",
-			p.ShadowSoftness == 0.4 and p.EnvSpecular <= 0.3 and p.EnvDiffuse == 0.7
+			p.ShadowSoftness == 0.65 and p.EnvSpecular <= 0.3 and p.EnvDiffuse == 0.7
 		)
 		check(
 			zone .. " : Atmosphere complete et sans excès",
@@ -517,8 +534,8 @@ for _, zone in ipairs(RACE) do
 	end
 end
 check(
-	"savane = heure doree (16.2), canyon violet = crepuscule (18.8), neige = 10.0",
-	LightingProfiles.Zones.Savanna.ClockTime == 16.2
+	"savane = debut d'apres-midi doux (14.0), canyon violet = crepuscule (18.8), neige = 10.0",
+	LightingProfiles.Zones.Savanna.ClockTime == 14
 		and LightingProfiles.Zones.PurpleCanyon.ClockTime == 18.8
 		and LightingProfiles.Zones.Snow.ClockTime == 10
 )
@@ -555,7 +572,7 @@ do
 	)
 	local first = LightingProfiles.step(LightingProfiles.deepCopy(a), b, 1 / 60)
 	check("transition douce : pas de saut brusque a la premiere image", math.abs(first.ClockTime - a.ClockTime) < 0.1)
-	check("profils non modifies par le melange", a.ClockTime == 16.2 and b.ClockTime == 10)
+	check("profils non modifies par le melange", a.ClockTime == 14 and b.ClockTime == 10)
 end
 
 print(string.format("environment : %d OK, %d echec(s)", passed, failed))
