@@ -635,12 +635,28 @@ local function setLassoPose(run, raised)
 	if not motor then
 		return
 	end
+	-- pcall : en Studio la propriete C0 peut etre refusee (« Property is read only ») ; une pose cosmetique ne doit jamais
+	-- faire echouer la course (erreur constatee au premier lasso, la course se terminait en erreur).
 	if raised then
-		run.PoseBase = run.PoseBase or motor.C0
-		motor.C0 = run.PoseBase * CFrame.Angles(0, 0, math.rad(165))
+		local ok, base = pcall(function()
+			return run.PoseBase or motor.C0
+		end)
+		if not ok then
+			return
+		end
+		run.PoseBase = base
+		local set = pcall(function()
+			motor.C0 = base * CFrame.Angles(0, 0, math.rad(165))
+		end)
+		if not set then
+			run.PoseBase = nil
+		end
 	elseif run.PoseBase then
-		motor.C0 = run.PoseBase
+		local base = run.PoseBase
 		run.PoseBase = nil
+		pcall(function()
+			motor.C0 = base
+		end)
 	end
 end
 
