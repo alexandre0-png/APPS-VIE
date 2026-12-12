@@ -1641,7 +1641,14 @@ end
 -- Saut demande (Espace / glisser vers le haut / R2-A, ou bouton lasso en selle) : TOUJOURS permis en selle, sans
 -- condition de cible (retour v87) ; seuls comptent la course active, l'absence de vol/chute et le delai apres atterrissage.
 local function tryLeap(run, now)
-	if not run.Active or run.Fall or run.Flight or now - run.LastLand < GameConfig.Flight.Cooldown then
+	-- audit D4 : jamais pendant l'offre de seconde chance (course gelee)
+	if
+		not run.Active
+		or run.PendingRevive
+		or run.Fall
+		or run.Flight
+		or now - run.LastLand < GameConfig.Flight.Cooldown
+	then
 		return false
 	end
 	startLeap(run)
@@ -1788,8 +1795,8 @@ TameRemote.OnServerEvent:Connect(function(player, held)
 		return
 	end
 	local run = runs[player]
-	if not run or not run.Active or run.Fall then
-		return
+	if not run or not run.Active or run.Fall or run.PendingRevive then
+		return -- offre de seconde chance : course gelee, aucun geste (audit D4)
 	end
 	local now = os.clock()
 	if now - run.HoldWindow >= 1 then
@@ -1810,7 +1817,7 @@ end)
 
 MoveRemote.OnServerEvent:Connect(function(player, direction)
 	local run = runs[player]
-	if not run or not run.Active then
+	if not run or not run.Active or run.PendingRevive then
 		return
 	end
 	if type(direction) ~= "number" or direction ~= direction then
@@ -1831,7 +1838,7 @@ end)
 -- en selle. Cadence : un saut au plus par vol, puis Flight.Cooldown apres l'atterrissage (tryLeap).
 JumpRemote.OnServerEvent:Connect(function(player)
 	local run = runs[player]
-	if not run or not run.Active or run.JumpT or run.Flight then
+	if not run or not run.Active or run.PendingRevive or run.JumpT or run.Flight then
 		return
 	end
 	if tryLeap(run, os.clock()) then

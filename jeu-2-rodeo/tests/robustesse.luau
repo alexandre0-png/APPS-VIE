@@ -154,6 +154,56 @@ do
 	check("3 : la course reste lancable", startRun(w, d) == 1)
 end
 
+-- 4. aucun geste de course pendant l'offre de seconde chance (course gelee)
+do
+	local w = FakeServer.new()
+	local DS = "WildRush_PlayerData_V2"
+	w.dsData[DS] = w.dsData[DS] or {}
+	w.dsData[DS]["Player_5301"] = { Version = 2, Coins = 2500, BestDistance = 0, ZoneUnlocked = { "Savanna" } }
+	local e = w.join(5301, "Eve")
+	w.advance(1.5)
+	-- piste vide pour ce joueur : le saut libre se termine par une retombee sans animal (defaite Missed -> offre)
+	local Track = w.module("Services/Track")
+	local realLive = Track.LiveSegments
+	Track.LiveSegments = function(self)
+		if self.Player ~= e then
+			return realLive(self)
+		end
+		local out = {}
+		for _ in ipairs(realLive(self)) do
+			table.insert(out, { Animals = {}, Obstacles = {}, Crates = {} })
+		end
+		return out
+	end
+	check("4 : course demarree", startRun(w, e) == 1)
+	w.advance(2)
+	local tries = 0
+	while tries < 40 and #w.events(e, "ReviveOffer") == 0 and #w.events(e, "RunEnded") == 0 do
+		tries += 1
+		w.fire(w.Remotes.Jump, e)
+		w.advance(2.5)
+	end
+	check("4 : offre de seconde chance affichee", #w.events(e, "ReviveOffer") == 1)
+	w.advance(1) -- delai apres atterrissage ecoule, offre toujours ouverte
+	local leaps = #w.events(e, "Leap")
+	w.fire(w.Remotes.Jump, e)
+	w.fire(w.Remotes.Tame, e, true)
+	w.fire(w.Remotes.Tame, e, false)
+	w.fire(w.Remotes.Tame, e, true)
+	w.fire(w.Remotes.Move, e, 1)
+	w.advance(0.2)
+	check("4 : ni Espace ni lasso ne font sauter pendant l'offre", #w.events(e, "Leap") == leaps)
+	check("4 : offre toujours ouverte, pas de fin", #w.events(e, "RunEnded") == 0)
+	-- seconde chance en pieces : la course reprend, le saut redevient possible
+	w.fire(w.Remotes.Tame, e, false)
+	w.fire(w.Remotes.Run, e, "ReviveCoins")
+	w.advance(1.5)
+	w.fire(w.Remotes.Jump, e)
+	w.advance(0.1)
+	check("4 : apres la seconde chance, le saut refonctionne", #w.events(e, "Leap") > leaps)
+	Track.LiveSegments = realLive
+end
+
 print(string.format("robustesse : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)
