@@ -5,6 +5,15 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0decies. Lot 24 : visite guidée des 10 lieux et infobulles (2026-12-12) : rien n'a été vu dans Studio
+
+- [ ] **Visite de départ** (nouveau compte ou profil effacé en Studio) : à la première arrivée, bandes noires, caméra qui passe par ta base, ta maison, les emplacements (vendre), les protections, la halle, le carrousel, le kiosque, l'enclos sauvage, le domaine de Gus et l'arène (~34 s). Dis-moi si un plan est mal cadré (mur devant, caméra dans un toit) : les positions viennent de la carte (`Shared/TourPlan`), je les corrige.
+- [ ] **Sous-titres** lisibles en bas de l'écran sur téléphone (portrait et paysage) ; bouton **Passer ▶** facile à toucher ; Entrée et bouton B de la manette passent aussi.
+- [ ] **Caméra rendue** : après « Passer », à la fin, si tu meurs ou si un combat démarre pendant la visite, la caméra doit revenir derrière ton personnage normalement (zoom, rotation).
+- [ ] **Une seule fois** : reconnecte-toi, la visite ne doit pas se rejouer ; menu ⚙️ Plus > « Revoir la visite des lieux » la relance (refusée avec un message en combat, au château ou avec un œuf porté).
+- [ ] **Enchaînement** : la carte d'objectif du tutoriel (étape 1/7) est cachée pendant la visite et réapparaît juste après.
+- [ ] **Infobulles** : souris posée ~0,5 s sur un bouton de la colonne gauche (Boutique, Pets...) ou sur « Vendre », « Agrandir », « Installer », « Ouvrir », « Combattre » : petite bulle d'explication avec icône. Sur téléphone : **appui long** (0,5 s) = bulle, et l'action ne doit PAS se déclencher au relâchement (à vérifier : repose sur `GuiObject.Interactable`). Manette : la bulle apparaît quand le bouton est sélectionné.
+
 ## 0nonies. Lot 21 : échanges entre joueurs (2026-12-11) : rien n'a été joué dans Studio
 
 - [ ] **Test à 2 joueurs** (Studio, onglet Test > Clients et serveurs > 2 joueurs, ou 2 comptes sur la place publiée) : menu **Plus > Échanger avec un joueur** ; approche-toi de l'autre (moins de 24 studs), « Proposer » ; l'autre voit « … te propose un échange » (Accepter / Refuser).
