@@ -1556,12 +1556,33 @@ do
 	if gui then
 		-- rejoue tous les messages serveur recus par ce joueur
 		local replayed = 0
+		local firstReal = nil -- audit G7 : etat de l'ecran juste apres la premiere vraie course (hors tutoriel)
 		for _, e in ipairs(rawget(UpdateRemote, "_fired")) do
 			if e[1] == alice then
 				UpdateRemote.OnClientEvent:Fire(e[2], e[3])
 				replayed += 1
+				if not firstReal and e[2] == "RunStarted" and not (type(e[3]) == "table" and e[3].Tutorial) then
+					local h, m = gui:FindFirstChild("ControlsHelp"), gui:FindFirstChild("Message")
+					firstReal = {
+						HelpVisible = h and h.Visible,
+						HelpText = h and h.Text or "",
+						MsgVisible = m and m.Visible,
+						MsgText = m and m.Text or "",
+					}
+				end
 			end
 		end
+		check(
+			"client : premiere vraie course : aide en deux lignes avec la regle (retombe sur un animal)",
+			firstReal ~= nil
+				and firstReal.HelpVisible == true
+				and firstReal.HelpText:find("\n", 1, true) ~= nil
+				and firstReal.HelpText:find("Retombe sur un animal", 1, true) ~= nil
+		)
+		check(
+			"client : premiere vraie course : rappel « Retombe sur un animal ! »",
+			firstReal ~= nil and firstReal.MsgVisible == true and firstReal.MsgText == "Retombe sur un animal !"
+		)
 		advance(0.3)
 		check("client : " .. replayed .. " messages serveur rejoues sans erreur", #warnings == before)
 		-- vue serveur : tableau des missions (defis du jour, compte a rebours, Mule, offres) et recompense par etape de carte
@@ -1660,9 +1681,9 @@ do
 				advance(0.1)
 				local t2 = bubble:FindFirstChild("Text").Text
 				check(
-					"client : tutoriel : bulle 2, une seule a la fois (animal sauvage, lasso)",
+					"client : tutoriel : bulle 2, une seule a la fois (animal sauvage, plonger)",
 					bubble.Visible == true
-						and t2:find("lasso", 1, true) ~= nil
+						and t2:find("plonge", 1, true) ~= nil
 						and t2 ~= t1
 						and Guide.wordCount(t2) <= 8
 				)
@@ -1740,6 +1761,10 @@ do
 		local uis = services.UserInputService
 		UpdateRemote.OnClientEvent:Fire("RunStarted", { DisplayName = "Buffle", Coins = 0, Best = 0, Zone = "Savane" })
 		advance(0.1)
+		check(
+			"client : rappel « Retombe sur un animal ! » unique (pas aux courses suivantes)",
+			gui:FindFirstChild("Message").Text ~= "Retombe sur un animal !"
+		)
 		check(
 			"client : plus de gros boutons de commande a l'ecran",
 			gui:FindFirstChild("Left") == nil
@@ -2485,10 +2510,12 @@ do
 			end
 			check("fin : objectif avance marque (+412) dans le tableau de niveau", board.Visible == true and marked)
 			check(
-				"fin : seulement REJOUER et HUB (MONTURE / MON ZOO : drapeau END_BUTTONS_EXTRA)",
+				"fin : seulement REJOUER et RETOUR AU ZOO (MONTURE / MON ZOO : drapeau END_BUTTONS_EXTRA)",
 				es.EndRetry.Text == "REJOUER"
 					and es.EndRetry.Visible ~= false
-					and es.EndHub.Text == "HUB"
+					and es.EndHub.Text == "RETOUR AU ZOO"
+					and es.EndHub.TextSize >= 14
+					and es.EndHub.TextSize * 0.62 * 13 <= es.EndHub.AbsoluteSize.X + 1
 					and es.EndMount.Visible == false
 					and es.EndZoo.Visible == false
 			)

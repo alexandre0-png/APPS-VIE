@@ -7,7 +7,7 @@ local RunSummary = {}
 -- Pas de raison « colere » : la colere pleine fait seulement se secouer la monture (la course continue).
 RunSummary.Reasons = {
 	Boss = "LE BOSS T'A ÉCRASÉ !", -- nom reel du boss ajoute par title() quand le serveur le donne
-	Missed = "LASSO RATÉ : TU TOMBES !",
+	Missed = "PLONGEON RATÉ : TU TOMBES !",
 	Obstacle = "CHOC CONTRE UN OBSTACLE !",
 }
 RunSummary.COUNT_TIME = 1.2 -- s : duree du compte a rebours des chiffres

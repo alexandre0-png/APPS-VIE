@@ -1,6 +1,6 @@
 -- Controls : commandes de course du client (clavier, manette, tactile, souris). N'envoie que des intentions au serveur
 -- (Move, Jump, Tame), qui valide tout. Regles (TouchGesture, pur) :
---   PC      : A / D ou fleches = esquiver ; Espace = sauter ; Espace en l'air = plonger (lasso). E : alias silencieux.
+--   PC      : A / D ou fleches = esquiver ; Espace = sauter ; Espace en l'air = plonger. E : alias silencieux.
 --   Tactile : glisser a gauche / droite = esquiver ; glisser vers le HAUT = sauter ; toucher en l'air = plonger.
 --             Un pouce pose immobile ne fait JAMAIS sauter (cause de morts involontaires).
 --   Manette : stick gauche ou croix = esquiver ; A (ou R2) = sauter ; X (ou A) en l'air = plonger.
@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TouchGesture = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("TouchGesture"))
+local Guide = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("Guide"))
 
 local Controls = {}
 Controls.__index = Controls
@@ -27,12 +28,12 @@ local function isLassoKey(key)
 	return key == K.E or key == K.ButtonX
 end
 
--- Texte d'aide EXACT par plateforme (ce que le code gere reellement). kind = "Pc" | "Touch" | "Pad".
-Controls.HELP = {
-	Pc = "A / D : esquiver · Espace : sauter · Espace en l'air : plonger",
-	Touch = "Glisse : esquiver · Glisse en haut : sauter · Touche en l'air : plonger",
-	Pad = "Stick : esquiver · A : sauter · X : plonger",
-}
+-- Texte d'aide EXACT par plateforme (ce que le code gere reellement, regle de defaite comprise), deux lignes.
+-- Source unique : Guide.HELP (pur, teste sous Lune). kind = "Pc" | "Touch" | "Pad".
+Controls.HELP = Guide.HELP
+-- Rappel unique « Retombe sur un animal ! » (Guide.ruleReminder, pur) : relaye ici pour ne pas ajouter de require au client.
+Controls.ruleReminder = Guide.ruleReminder
+Controls.RULE_REMINDER_SECONDS = Guide.RULE_REMINDER_SECONDS
 
 -- Plateforme utilisee EN CE MOMENT (dernier type d'entree) ; repli sur les capacites de l'appareil.
 function Controls.inputKind(): string

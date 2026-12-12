@@ -26,6 +26,28 @@ Guide.MAX_WORDS = 8 -- une bulle ne depasse jamais ce nombre de mots
 Guide.LESSON_SPECIES = { "Ostrich", "Hyena", "Vulture", "Leopard", "Cheetah", "Lion" }
 Guide.LESSON_FALLBACK = "Hyena"
 
+-- Aide des commandes (premieres courses hors tutoriel) : texte EXACT par plateforme, DEUX lignes de 60 caracteres au
+-- plus. Dit la regle reelle d'une course normale : sauter, puis RETOMBER SUR UN ANIMAL, sinon c'est perdu (audit G7).
+-- Lu par Controls.HELP. kind = "Pc" | "Touch" | "Pad".
+Guide.HELP = {
+	Pc = "Espace : sauter. Retombe sur un animal : sinon tu perds.\nEspace en l'air : plonger · A / D : esquiver",
+	Touch = "Glisse en haut : sauter. Retombe sur un animal, sinon perdu.\nTouche en l'air : plonger · Glisse : esquiver",
+	Pad = "A : sauter. Retombe sur un animal : sinon tu perds.\nX en l'air : plonger · Stick : esquiver",
+}
+Guide.HELP_MAX_LINE = 60
+-- Rappel unique (3 s) a la premiere vraie course de la session (hors tutoriel, ou un saut libre fait perdre).
+Guide.RULE_REMINDER = "Retombe sur un animal !"
+Guide.RULE_REMINDER_SECONDS = 3
+
+-- Texte du rappel a montrer au depart d'une course, ou nil. memo (table du client) retient qu'il a deja ete montre.
+function Guide.ruleReminder(memo, tutorialRun: boolean?): string?
+	if tutorialRun or type(memo) ~= "table" or memo.RuleReminded then
+		return nil
+	end
+	memo.RuleReminded = true
+	return Guide.RULE_REMINDER
+end
+
 local FLAG_COIN_GRANT = "CoinGrant"
 Guide.FLAG_COIN_GRANT = FLAG_COIN_GRANT -- dotation de depart existante : une seule fois, jamais deux
 
@@ -54,10 +76,11 @@ Guide.STEPS = {
 		Id = "Lasso",
 		Event = "RopeThrown",
 		Text = pcText(
-			-- textes EXACTS des commandes reelles (Controls) : saut au geste explicite, lasso = plongeon en l'air
-			"Espace : saute. En l'air, Espace : lasso",
-			"Saute (glisse en haut), puis touche : lasso",
-			"A : saute. En l'air, X : lasso"
+			-- textes EXACTS des commandes reelles (Controls) : saut au geste explicite, plongeon en l'air (vocabulaire
+			-- unique « plonger » pour l'action de vol, audit G7)
+			"Espace : saute. En l'air, Espace : plonge",
+			"Saute (glisse en haut), puis touche : plonge",
+			"A : saute. En l'air, X : plonge"
 		),
 	},
 	{

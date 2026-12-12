@@ -83,7 +83,7 @@ function EndScreenUI.new(gui, deps)
 		return b
 	end
 	self.retry = endButton("EndRetry", "REJOUER", UiKit.rgb(Theme.Button.Green))
-	self.hub = endButton("EndHub", "HUB", UiKit.rgb(Theme.Button.Blue))
+	self.hub = endButton("EndHub", "RETOUR AU ZOO", UiKit.rgb(Theme.Button.Blue)) -- meme mot que le voile d'attente
 	self.extra = Launch.on("END_BUTTONS_EXTRA")
 	self.mount = endButton("EndMount", "MONTURE", UiKit.rgb(Theme.Button.Blue))
 	self.zoo = endButton("EndZoo", "MON ZOO", UiKit.rgb(Theme.Button.Green))
@@ -140,7 +140,10 @@ function EndScreenUI:Layout(tutorialH)
 	for i, b in ipairs(buttons) do
 		b.Position = UDim2.new(0.04 + (i - 1) * (w + gap), 0, 1, -(h + 12))
 		b.Size = UDim2.new(w, 0, 0, h)
-		b.TextSize = math.clamp(math.floor(h * 0.42), 18, 32)
+		-- taille bornee aussi par la largeur : « RETOUR AU ZOO » tient sur un telephone en portrait
+		local bw = w * (frame.Size.X.Scale * size.X + frame.Size.X.Offset)
+		local len = math.max(utf8.len(b.Text) or #b.Text, 1)
+		b.TextSize = math.clamp(math.min(math.floor(h * 0.42), math.floor(bw / (len * 0.62))), 14, 32)
 	end
 end
 

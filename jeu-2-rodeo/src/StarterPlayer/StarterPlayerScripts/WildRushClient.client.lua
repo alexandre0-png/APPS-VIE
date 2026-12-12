@@ -632,7 +632,7 @@ local function layoutHud()
 	bossButton.TextScaled = false
 	bossButton.TextSize = math.max(H.BossTextSize, 16)
 	hubState.mount.layout(H)
-	applyRect(helpLine, { x = L.Margin, y = size.Y - L.Margin - 34, w = size.X - 2 * L.Margin, h = 30 })
+	applyRect(helpLine, { x = L.Margin, y = size.Y - L.Margin - 56, w = size.X - 2 * L.Margin, h = 52 }) -- 2 lignes
 	L.HubControlsTop = H.ControlsTop -- haut de la pile du bas au bateau : la bulle du tutoriel doit rester au-dessus
 	tutorialUI:SetHud(L)
 	reviveUI:Layout()
@@ -1379,7 +1379,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		hubState.runs += 1
 		-- aide des commandes : deux premieres courses de la session, hors tutoriel (la bulle s'en charge), 4 s
 		if data.Tutorial ~= true and hubState.runs <= 2 then
-			helpLine.Text = Controls.HELP[Controls.inputKind()] or Controls.HELP.Pc
+			helpLine.Text = Controls.HELP[Controls.inputKind()] or Controls.HELP.Pc -- deux lignes (Guide.HELP)
 			helpLine.Visible = true
 			local runStamp = hubState.runs
 			task.delay(4, function()
@@ -1387,6 +1387,11 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 					helpLine.Visible = false
 				end
 			end)
+		end
+		-- rappel unique de la regle (3 s) a la premiere vraie course de la session : un saut libre fait perdre (audit G7)
+		local reminder = Controls.ruleReminder(hubState, data.Tutorial == true)
+		if reminder then
+			toast.Show(reminder, Controls.RULE_REMINDER_SECONDS)
 		end
 		hubState.sync()
 	elseif action == "Hud" then
