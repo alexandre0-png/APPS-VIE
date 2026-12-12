@@ -44,10 +44,13 @@ end
 local function billboard(adornee, text, offsetY, width, height, opts)
 	local bb = Instance.new("BillboardGui")
 	bb.Adornee = adornee
+	if not opts then -- panneaux d'information : plus petits (le texte était énorme et se chevauchait au point d'apparition)
+		width, height = math.floor(width * 0.55), math.floor(height * 0.55)
+	end
 	bb.Size = UDim2.fromOffset(width, height)
 	bb.StudsOffset = Vector3.new(0, offsetY, 0)
 	bb.AlwaysOnTop = false
-	bb.MaxDistance = opts and opts.maxDist or 40 -- étiquettes de panneaux : lisibles de près seulement (140 studs : tous les textes du hub se chevauchaient au point d'apparition)
+	bb.MaxDistance = opts and opts.maxDist or 14 -- étiquettes de panneaux : lisibles de près seulement (140 studs : tous les textes du hub se chevauchaient au point d'apparition)
 	if opts then
 		bb.Name = "PortalLabel_" .. opts.kind
 		bb:SetAttribute("PortalKey", opts.key)
