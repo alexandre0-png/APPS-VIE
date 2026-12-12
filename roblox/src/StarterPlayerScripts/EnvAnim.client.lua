@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
+local CollectionService = game:GetService("CollectionService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local EnvAnim = require(Shared:WaitForChild("EnvAnim"))
@@ -314,8 +315,29 @@ local function under(inst, root) -- inst est-il dans root ? (remontée bornée d
 	return false
 end
 
+-- Lot 26 : une pièce d'un PET (base « Bob », suiveur, visage procédural) n'est jamais animée ici, même si son nom ressemble à du décor
+-- (« Leaves » d'un pet plante...) : le modèle entier est déjà déplacé par la respiration / le suivi / le regard, et ses pièces par PetAnimWorld.
+local PET_TAGS = { "Bob", "Follower", "PetFace" }
+local function inPet(inst)
+	local p = inst.Parent
+	for _ = 1, 12 do
+		if p == nil or p == workspace then
+			return false
+		end
+		if p:IsA("Model") then
+			for _, tag in ipairs(PET_TAGS) do
+				if CollectionService:HasTag(p, tag) then
+					return true
+				end
+			end
+		end
+		p = p.Parent
+	end
+	return false
+end
+
 local function consider(inst)
-	if not inst.Parent or under(inst, folder) or (followers and under(inst, followers)) then
+	if not inst.Parent or under(inst, folder) or (followers and under(inst, followers)) or inPet(inst) then
 		return
 	end
 	local n, pos, size = inst.Name, inst.Position, inst.Size

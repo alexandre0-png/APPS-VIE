@@ -13,6 +13,8 @@ local player = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Easing = require(Shared:WaitForChild("Easing"))
+local PetGaze = require(Shared:WaitForChild("PetGaze")) -- lot 26 (P3-5) : yeux des pets procéduraux vers la caméra
+local gazeCfg = PetGaze.cfg(Config, false)
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local failed = {}
@@ -402,8 +404,12 @@ RunService.RenderStepped:Connect(function()
 			local c = faceOf(m)
 			if c then
 				local dx, dy = Easing.look(t, c.seed)
-				local off = CFrame.new(dx * 0.06 * c.R, dy * 0.05 * c.R, 0)
 				local base = c.body.CFrame
+				if gazeCfg.eyes then -- lot 26 : regard mêlé vers la caméra quand elle est devant le visage et proche (sinon errance seule, comme avant)
+					local rel = base:PointToObjectSpace(camPos)
+					dx, dy = PetGaze.eyeLook(rel.X, rel.Y, rel.Z, dx, dy, gazeCfg.eyeWeight, rel.Magnitude > gazeCfg.eyeRange)
+				end
+				local off = CFrame.new(dx * 0.06 * c.R, dy * 0.05 * c.R, 0)
 				for _, key in ipairs({ "eyeL", "eyeR", "shineL", "shineR" }) do
 					local e = c[key]
 					if e then

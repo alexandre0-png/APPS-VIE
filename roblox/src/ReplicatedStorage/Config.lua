@@ -3466,4 +3466,20 @@ Config.ENV_ANIM = {
 }
 -- <<< ENV (lot 25)
 
+-- >>> LOT 26 : regard des pets (P3-5), CLIENT seulement (ReplicatedStorage/PetGaze pur + StarterPlayerScripts/PetGaze.client.lua).
+-- Les pets posés dans la base (balise Bob) et les suiveurs À L'ARRÊT tournent doucement la tête (le modèle entier, en lacet seulement) vers le joueur local
+-- proche ; les yeux des pets procéduraux (PetFace) regardent la caméra. Une seule boucle à hz (<= 10), au plus maxObjects pets (mobile : maxObjectsLow),
+-- remise exacte à l'orientation d'origine quand le joueur s'éloigne. enabled = false : aucune boucle, aucun attribut, rendu identique à avant le lot 26.
+Config.PET_GAZE = {
+	enabled = true,
+	hz = 10, -- sélection des pets qui regardent (plafond dur 10 Hz) ; le lissage, lui, suit l'image dans les boucles existantes (respiration, suivi)
+	radius = 25, keep = 1.15, -- rayon (studs) ; un pet qui regarde déjà continue jusqu'à radius * keep (pas de clignotement à la limite)
+	maxObjects = 12, maxObjectsLow = 6, -- low = mobile ou qualité graphique <= 3
+	maxAngle = math.rad(70), -- rotation au plus de +-70 degrés autour de l'orientation du pad (ou du propriétaire pour un suiveur)
+	rate = 3, -- lissage exponentiel (1/s) : environ 1 s pour se tourner, sans à-coup
+	followers = true, -- suiveurs à l'arrêt aussi (jamais en marche : ils regardent alors où ils vont)
+	eyes = true, eyeWeight = 0.75, eyeRange = 30, -- yeux des pets procéduraux vers la caméra (part du regard, le reste garde l'errance naturelle)
+}
+-- <<< LOT 26
+
 return Config

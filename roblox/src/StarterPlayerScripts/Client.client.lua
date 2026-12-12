@@ -3113,9 +3113,30 @@ task.spawn(function()
 	end
 end)
 
+---------------------------------------------------------------- Lot 26 (P3-5) : regard des pets vers le joueur proche
+-- PetGaze.client.lua (une boucle à 10 Hz au plus) pose l'attribut local « GazeAt » sur les pets choisis ; ici, dans le PivotTo existant (respiration,
+-- suivi), on ajoute un lacet LISSÉ vers cette cible. Sans attribut, le lacet revient à 0 puis vaut exactement 0 : la CFrame d'origine est intacte.
+local Gaze = { M = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PetGaze")), yaw = setmetatable({}, { __mode = "k" }) }
+Gaze.cfg = Gaze.M.cfg(Config, false)
+function Gaze.step(m, baseCF, dt)
+	local at = m:GetAttribute("GazeAt")
+	local cur = Gaze.yaw[m] or 0
+	if at == nil and cur == 0 then
+		return 0
+	end
+	local target = 0
+	if typeof(at) == "Vector3" then
+		local lv, p = baseCF.LookVector, baseCF.Position
+		target = Gaze.M.yawOffset(lv.X, lv.Z, p.X, p.Z, at.X, at.Z, Gaze.cfg.maxAngle)
+	end
+	local nxt = Gaze.M.smooth(cur, target, dt, Gaze.cfg.rate)
+	Gaze.yaw[m] = nxt ~= 0 and nxt or nil
+	return nxt
+end
+
 ---------------------------------------------------------------- Pets qui "respirent" (animation locale)
 local bobBase = setmetatable({}, { __mode = "k" })
-RunService.RenderStepped:Connect(function()
+RunService.RenderStepped:Connect(function(dt)
 	local t = os.clock()
 	for _, m in ipairs(CollectionService:GetTagged("Bob")) do
 		local base = bobBase[m]
@@ -3124,6 +3145,10 @@ RunService.RenderStepped:Connect(function()
 			bobBase[m] = base
 		end
 		if base then
+			local gz = Gaze.step(m, base, dt) -- lot 26 : 0 sans regard (base inchangée)
+			if gz ~= 0 then
+				base = base * CFrame.Angles(0, gz, 0)
+			end
 			if Config.animEnabled("petStates") then
 				-- états des pets : respiration (idle) ; capacité (saut en vrille) pour les raretés élevées, périodique
 				local seed = base.X + base.Z
@@ -3279,6 +3304,10 @@ RunService.RenderStepped:Connect(function(dt)
 		if root and m.PrimaryPart then
 			local n = m:GetAttribute("Idx") or 1
 			local target = CFrame.new(root.Position) * root.CFrame.Rotation * CFrame.new((n - 2) * 3, -2.2 + math.sin(os.clock() * 4 + n) * 0.15, 4)
+			local gz = Gaze.step(m, target, dt) -- lot 26 : à l'arrêt, regard vers le joueur proche (0 en marche ou loin)
+			if gz ~= 0 then
+				target = target * CFrame.Angles(0, gz, 0)
+			end
 			if Config.animEnabled("petStates") then
 				-- état « move » : bonds penchés vers l'avant quand le propriétaire se déplace, sinon respiration
 				local hum = char and char:FindFirstChildOfClass("Humanoid")
