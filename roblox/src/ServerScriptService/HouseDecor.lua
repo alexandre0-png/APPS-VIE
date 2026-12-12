@@ -221,9 +221,4 @@ function HouseDecor.clear(houseModel)
 	end
 end
 
--- Exposé pour les tests : vide le cache des modèles chargés.
-function HouseDecor.resetCache()
-	sharedCache = {}
-end
-
 return HouseDecor

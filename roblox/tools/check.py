@@ -61,7 +61,6 @@ MEMBER_CHECKS = {
     "TeleportService": ["TeleportAsync", "ReserveServerAsync"],
     "MemoryStoreHashMap": ["GetAsync", "UpdateAsync", "RemoveAsync", "ListItemsAsync"],
     "MemoryStoreService": ["GetHashMap"],
-    "ScreenGui": ["ScreenInsets"],
     "InsertService": ["LoadAsset"],
     "Lighting": ["ClockTime", "Brightness", "Ambient", "OutdoorAmbient", "ColorShift_Top", "EnvironmentDiffuseScale", "EnvironmentSpecularScale", "ShadowSoftness", "GlobalShadows"],
     "Atmosphere": ["Density", "Offset", "Color", "Decay", "Glare", "Haze"],
@@ -103,7 +102,7 @@ MEMBER_CHECKS = {
     "BindableEvent": ["Fire", "Event"],
     "Instance": ["SetAttribute", "GetAttribute", "GetAttributeChangedSignal", "FindFirstChildOfClass", "FindFirstChild", "Destroy"],
     "Camera": ["FieldOfView", "CFrame", "ViewportSize"],
-    "ScreenGui": ["DisplayOrder", "IgnoreGuiInset", "ResetOnSpawn", "ZIndexBehavior"],
+    "ScreenGui": ["ScreenInsets", "DisplayOrder", "IgnoreGuiInset", "ResetOnSpawn", "ZIndexBehavior"],  # une seule clé : un doublon de clé écrasait la première liste
     "SpecialMesh": ["Scale", "MeshType"],
     "Weld": ["Part0", "Part1", "C0"],
     "Frame": ["Rotation", "AnchorPoint", "BorderSizePixel", "BackgroundTransparency"],
@@ -111,7 +110,6 @@ MEMBER_CHECKS = {
     "Highlight": ["Adornee", "FillColor", "FillTransparency", "OutlineColor", "OutlineTransparency", "Enabled"],
     "BasePart": ["CFrame", "Size", "Transparency", "CanCollide", "Position"],
     "Model": ["ScaleTo", "PivotTo", "GetPivot", "PrimaryPart", "GetBoundingBox", "ModelStreamingMode", "GetScale", "GetExtentsSize"],
-    "SurfaceGui": ["Face", "CanvasSize", "LightInfluence", "Adornee"],
 }
 
 # Lot 25 (EnvAnim.client.lua) : eau vivante, décor qui bouge, émetteurs sur Attachments du Terrain, anneaux locaux. Fusionné (sans écraser les listes ci-dessus).

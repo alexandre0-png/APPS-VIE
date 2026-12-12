@@ -5975,7 +5975,8 @@ do
 			elseif reason == "shutdown" then
 				notify(s.player, "🐦‍⬛ Le serveur ferme : ton corbeau rentre. Jeton rendu.")
 			else
-				notify(s.player, "🐦‍⬛ Le vol a échoué (" .. tostring(reason) .. "). Jeton rendu.", "refuse")
+				warn("[Raven] vol interrompu : " .. tostring(reason)) -- code technique dans la Sortie seulement, jamais affiché au joueur
+				notify(s.player, "🐦‍⬛ Le vol a échoué. Jeton rendu.", "refuse")
 			end
 		end
 		RRaven:FireClient(vs.player, "end", { slot = f.slot, result = result })

@@ -10,6 +10,15 @@ Citation : « Plus les pets sont rares, plus ils rapportent de pièces, plus ils
 2. **Force en combat** : `Battle.STATS[r]`, puissance pv + 3 x attaque + 2 x vitesse strictement croissante, x1,25 au moins ; profils tank / attaquant / rapide / équilibré, écart de 8 à 15 % dans une rareté, le plus fort d'une rareté sous le plus faible de la suivante. Tests « Règle (2) ». Rien d'achetable ne touche ces stats.
 3. **Pièces contre Robux** : tout article payable aux deux est plus cher et plus long en pièces : pour le débutant, temps de gain en pièces entre 4 et 12 fois le « temps Robux » (prix en R$ x `Config.PRICING_REF.secondsPerRobux`, taux du Sac de pièces : 20 min de revenu pour 99 R$ = 12,1 s par R$) ; jamais inatteignable. Les œufs Secret (1 499 R$), Exclusif (3 499 R$) et Divin (6 999 R$) sont vendus en Robux à prix fixe et rareté FIXE ; depuis le lot 18 ils sont GARANTIS (créature choisie avant paiement, `random = false`) ; aucun avantage de combat acheté. Tests « Règle (3) ».
 
+## Nettoyage du code mort (2026-12-12) : aucun gameplay nouveau, rien n'a été vu dans Studio
+
+- **Supprimé** (décisions utilisateur, plus activable) : mini-carte (`MiniMap.lua`, `MiniMapUi.lua`, `Config.MINIMAP`, infobulle, emplacements `Layout.SIDE`), musique par zone (`Music.lua`, `Music.client.lua`, `Config.MUSIC`, attribut `MasterVolume`, `tests/music.luau`), boucles d'ambiance côté client (prairie, château, kiosque) et `Config.ambienceKey`.
+- **Bogue corrigé** : la boucle sonore du tapis (`belt_loop`) jouait encore près de l'ancien tapis, donc au carrousel, alors qu'il n'y a plus de tapis.
+- **Gardé derrière `Config.BELT.enabled = false`** : le tapis (central, doré, privé). Ses tables de poids servent encore de table standard (cotes du kiosque, `Config.ODDS.REF`, simulations) et ~200 tests couvrent son code ; le retirer est trop risqué. L'onboarding n'envoie plus la flèche vers un tapis absent (étape 2 : flèche vers la base).
+- **Textes joueur** : plus aucune mention du tapis (week-end chanceux, panneau des probabilités, cotes du kiosque, « Comment jouer », panneau du hub) ; plus d'emoji de créature dans les descriptions des packs ; le code technique d'un vol de corbeau interrompu ne s'affiche plus (warn dans la Sortie) ; le print « personnage apparu » à chaque réapparition est retiré.
+- **Fonctions jamais appelées retirées** : `Config.guardTerritory`, `Config.EXCLUSIVE_EGG_TIER`, `Evolution.incomeMulOf`, `MapGeo crossesRiverWall`, `PetAnim:GetDuration`, `Guard.scanLook`, `Builder.houseColliders`, `Data.logRaven`, `HouseDecor.resetCache`, `scene.setCanSkip`.
+- **Outils** : `build_place.py` créait 4 ModuleScript en double (CastleHall, GuardAI, Heist, ZoneIntro) ; garde-fou ajouté (doublon ou module absent = arrêt). `check.py` : clés `ScreenGui` / `SurfaceGui` en double dans `MEMBER_CHECKS` (la première liste était écrasée), fusionnées.
+
 ## LOT 26 : regard des pets, cibles tactiles de 44 px, infobulles (2026-12-12) : client seulement, rien n'a été vu dans Studio
 
 Demandes P3-5, P4-5 et P4-6 de `audit/G_SUIVI_DEMANDES.md`. Aucune modification de `Main.server.lua` ni du serveur, aucune Part ajoutée, rien de répliqué.

@@ -549,10 +549,10 @@ function Kiosk.oddsData(Config)
 		local golden = gTot > 0 and wg / gTot * 100 or 0
 		local name = type(tiers[i]) == "table" and tostring(tiers[i].name) or ("Rareté " .. i)
 		rows[#rows + 1] = { tier = i, name = name, normal = normal, golden = golden, ref = isNum(refs[i]) and refs[i] or nil }
-		if normal > 0 or golden > 0 then
-			lines[#lines + 1] = name .. " : " .. pctText(normal) .. " % (tapis doré " .. pctText(golden) .. " %)"
+		if normal > 0 then
+			lines[#lines + 1] = name .. " : " .. pctText(normal) .. " %"
 		else
-			lines[#lines + 1] = name .. " : hors tapis"
+			lines[#lines + 1] = name .. " : jamais en tirage"
 		end
 	end
 	if type(Config.PRICING) == "table" then

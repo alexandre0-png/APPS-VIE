@@ -61,15 +61,15 @@ function Layout.centerRect(vw, vh)
 	return { x = c.x0 * vw / s, y = c.y0 * vh / s, w = (c.x1 - c.x0) * vw / s, h = (c.y1 - c.y0) * vh / s }
 end
 
--- Lot 26 (P4-6) : colonne de boutons ronds de droite (✨ évolution, ⚔️ arène, 🗺 carte), à 30 % de la hauteur, boutons de 44 px RÉELS (ces boutons sont
+-- Lot 26 (P4-6) : colonne de boutons ronds de droite (✨ évolution, ⚔️ arène), à 30 % de la hauteur, boutons de 44 px RÉELS (ces boutons sont
 -- dans des ScreenGui non mis à l'échelle). Positions verticales fixes (décalage en px depuis 30 % de la hauteur) ; position horizontale `right` (px depuis
 -- le bord droit) : 8 px, ou juste à gauche de la colonne de menu quand elle la chevaucherait (téléphone en paysage : le menu monte jusqu'en haut).
-Layout.SIDE = { size = 44, gap = 4, scaleY = 0.3, y = { EvolveButton = -96, ArenaButton = -48, MiniMapToggle = 0, MiniMap = 48 } }
+Layout.SIDE = { size = 44, gap = 4, scaleY = 0.3, y = { EvolveButton = -96, ArenaButton = -48 } }
 function Layout.side(vw, vh, navCount)
 	local r, s, dw = Layout.rects(vw, vh, navCount)
 	local S = Layout.SIDE
 	local y0 = S.scaleY * vh
-	local top, bottom = y0 + S.y.EvolveButton, y0 + S.y.MiniMapToggle + S.size
+	local top, bottom = y0 + S.y.EvolveButton, y0 + S.y.ArenaButton + S.size
 	local right = Layout.EDGE
 	if bottom + S.gap > r.nav.y * s then
 		right = (dw - r.nav.x) * s + Layout.EDGE

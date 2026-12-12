@@ -1375,10 +1375,6 @@ function BattleScene.create(o)
 	function scene.skip() -- termine immédiatement les animations en cours (le jeu et le serveur ne sont pas concernés)
 		S.skipGen = S.skipGen + 1
 	end
-	function scene.setCanSkip(v)
-		S.canSkip = v == true
-		S.btn.skip.Visible = S.canSkip and not S.dimmed
-	end
 	S.canSkip = o.canSkip == true
 
 	function scene.setDim(on)

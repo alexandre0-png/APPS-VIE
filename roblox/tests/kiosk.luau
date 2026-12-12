@@ -483,9 +483,9 @@ return function(env)
 	end
 	check("odds : les pourcentages du tapis normal et doré font 100 %", near(sumN, 100, 1e-6) and near(sumG, 100, 1e-6))
 	check("odds : Commun en tête (~50 %), Exclusif hors tapis (0)", ro.payload.rows[1].name == "Commun" and ro.payload.rows[1].normal > 49 and ro.payload.rows[1].normal < 51 and ro.payload.rows[9].normal == 0 and ro.payload.rows[9].golden == 0)
-	check("odds : lignes de texte lisibles (virgule décimale, « hors tapis »)", (function()
+	check("odds : lignes de texte lisibles (virgule décimale, « jamais en tirage », plus de mention du tapis)", (function()
 		local l1, l9 = ro.payload.lines[1], ro.payload.lines[9]
-		return string.find(l1, "Commun : 50,0", 1, true) ~= nil and string.find(l1, "%.") == nil and l9 == "Exclusif : hors tapis"
+		return string.find(l1, "Commun : 50,0", 1, true) ~= nil and string.find(l1, "%.") == nil and l9 == "Exclusif : jamais en tirage" and not string.find(l1, "tapis", 1, true)
 	end)())
 	check("odds : prix = les 4 entrées de Config.PRICING, triées par rareté", #ro.payload.prices == 4 and ro.payload.prices[1].tier <= ro.payload.prices[2].tier and ro.payload.prices[2].tier <= ro.payload.prices[3].tier and ro.payload.prices[3].tier <= ro.payload.prices[4].tier)
 	check("odds : prix Robux et pièces exacts, Exclusif « jamais en pièces »", (function()

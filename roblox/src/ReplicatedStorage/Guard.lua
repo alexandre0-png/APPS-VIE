@@ -183,13 +183,6 @@ function Guard.patrolStep(pt, dt, x, cx, half, r, cfg)
 	return pt.mode, pt.goal
 end
 
--- Regard d'un gardien à l'arrêt (pause de patrouille ou enquête) : balaie ±`amp` radians autour de la direction (fx, fz), période ~3 s.
-function Guard.scanLook(fx, fz, t, amp)
-	local a = math.sin(t * 2.1) * (amp or 0.7)
-	local c, s = math.cos(a), math.sin(a)
-	return fx * c - fz * s, fx * s + fz * c
-end
-
 -- Alarme du nid (cour de Zed, lot 8A) : l'ours réveillé passe directement en poursuite du voleur (nouvelle table d'état).
 
 function Guard.charge(_st)

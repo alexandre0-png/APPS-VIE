@@ -327,16 +327,15 @@ return function(env)
 			T.sideOk, T.sideWhy = false, vw .. "x" .. vh
 		end
 	end
-	check("colonne de droite (évolution, arène, carte) sur 10 écrans : 44 px, dans l'écran, jamais sur le menu ni au centre " .. T.sideWhy, T.sideOk)
+	check("colonne de droite (évolution, arène) sur 10 écrans : 44 px, dans l'écran, jamais sur le menu ni au centre " .. T.sideWhy, T.sideOk)
 	T.ys = Layout.SIDE.y
-	check("colonne : 3 boutons de 44 px espacés de 4 px (aucun chevauchement entre eux), mini-carte dessous",
-		T.ys.ArenaButton - T.ys.EvolveButton == 48 and T.ys.MiniMapToggle - T.ys.ArenaButton == 48 and T.ys.MiniMap - T.ys.MiniMapToggle == 48)
+	check("colonne : 2 boutons de 44 px espacés de 4 px (aucun chevauchement entre eux), plus de mini-carte (décision utilisateur)",
+		T.ys.ArenaButton - T.ys.EvolveButton == 48 and T.ys.MiniMapToggle == nil and T.ys.MiniMap == nil)
 	check("téléphone paysage 844x390 : colonne déplacée à gauche du menu ; PC 1920x1080 : au bord (8 px)", Layout.side(844, 390, 6).right > 50 and Layout.side(1920, 1080, 6).right == 8)
 	T.bu = fs.readFile("roblox/src/StarterPlayerScripts/BattleUi.lua")
 	T.ev = fs.readFile("roblox/src/StarterPlayerScripts/EvolveUi.lua")
-	T.mm = fs.readFile("roblox/src/StarterPlayerScripts/MiniMapUi.lua")
-	check("ArenaButton, EvolveButton, MiniMapToggle : 44 x 44 (étaient 34)", has(T.bu, 'Name = "ArenaButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0.3, -48), Size = UDim2.fromOffset(44, 44)')
-		and has(T.ev, "Position = UDim2.new(1, -8, 0.3, -96), Size = UDim2.fromOffset(44, 44)") and has(T.mm, "btn.Size = UDim2.fromOffset(44, 44)") and not has(T.bu .. T.ev .. T.mm, "fromOffset(34, 34)"))
+	check("ArenaButton, EvolveButton : 44 x 44 (étaient 34)", has(T.bu, 'Name = "ArenaButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0.3, -48), Size = UDim2.fromOffset(44, 44)')
+		and has(T.ev, "Position = UDim2.new(1, -8, 0.3, -96), Size = UDim2.fromOffset(44, 44)") and not has(T.bu .. T.ev, "fromOffset(34, 34)"))
 	check("Client : colonne replacée au changement de taille d'écran (Layout.side)", has(T.cli, "Layout.side(vs.X, vs.Y, #navDefs)") and has(T.cli, 'GetPropertyChangedSignal("ViewportSize"):Connect(placeSide)'))
 	check("« Passer › » : zone d'appui 72 x 44 (était 18 px de haut), pastille conservée ; ✕ de l'offre 44 x 44 ; ✕ des panneaux 44 x 44",
 		has(T.cli, 'Name = "SkipHit", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(72, 44)') and not has(T.cli, "Size = UDim2.fromOffset(62, 18), BackgroundColor3 = COL.panel, Text = \"Passer ›\", Font = FONT, TextSize = 12, TextColor3 = COL.text, Visible = false")
@@ -375,7 +374,7 @@ return function(env)
 	check("Échanges : Échanger, Proposer, Accepter, Refuser, Confirmer", title(nil, "Échanger ") == "Échanger" and title(nil, "Proposer") == "Proposer" and title(nil, "✅ Accepter") == "Accepter"
 		and title(nil, "✖ Refuser") == "Refuser" and title(nil, "Confirmer") == "Confirmer")
 	check("Protections : achat en pièces, en Robux", title(nil, "Pièces : 800") == "Protection en pièces" and title(nil, "Robux : R$ 45") == "Achat en Robux" and title(nil, "Robux : bientôt") == "Achat en Robux")
-	check("boutons du lot 26 : Évolution, Carte, Passer le tutoriel", title("EvolveButton", "✨") == "Évolution" and title("MiniMapToggle", "🗺") == "Carte" and title("SkipHit", "") == "Passer le tutoriel")
+	check("boutons du lot 26 : Évolution, Passer le tutoriel", title("EvolveButton", "✨") == "Évolution" and title("SkipHit", "") == "Passer le tutoriel")
 	check("pas de faux positif : « Bonusé », « Agendas », « Recouver », « Indisponible »", TD.resolve(nil, "Bonusé") == nil and TD.resolve(nil, "Agendas") == nil and TD.resolve(nil, "Recouver") == nil and TD.resolve(nil, "Indisponible") == nil)
 	check("règles anciennes intactes (Vendre, Combattre, Ouvrir)", title(nil, "Vendre 25") == "Vendre" and title(nil, "Combattre !") == "Combattre" and title(nil, "Ouvrir") == "Ouvrir")
 

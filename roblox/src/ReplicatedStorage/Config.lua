@@ -616,7 +616,7 @@ end
 
 -- Sons : par défaut, sons intégrés au client Roblox (non vérifiés ici : si l'un manque, il reste simplement silencieux).
 -- Remplace "id" par un ID du Creator Store ("rbxassetid://123456") pour de vrais sons ; id = "" désactive le son. speed = hauteur, vol = volume.
--- Sons synthétiques du jeu (approuvés, rbxassetid://). Effets : volume 0,5 à 0,7 ; ambiances en boucle (loop = true) : 0,25 à 0,4.
+-- Sons synthétiques du jeu (approuvés, rbxassetid://). Effets : volume 0,5 à 0,7 ; boucles (loop = true) : 0,25 à 0,5. Ambiances (ambCastle, ambMeadow) gardées dans la liste approuvée mais plus jouées.
 Config.SOUNDS = {
 	hatch = { id = "rbxassetid://84390525214058", speed = 1.0, vol = 0.55 }, -- éclosion commune (pop)
 	rare = { id = "rbxassetid://111600385012831", speed = 1.0, vol = 0.6 },
@@ -634,8 +634,8 @@ Config.SOUNDS = {
 	ball = { id = "rbxassetid://93517357278251", speed = 1.0, vol = 0.5, loop = true }, -- près d'un boulet qui roule
 	fanfare = { id = "rbxassetid://126605194205875", speed = 1.0, vol = 0.7 },
 	levelup = { id = "rbxassetid://126605194205875", speed = 1.15, vol = 0.7 }, -- montée de niveau de la maison (même son que la fanfare, sans déclencher la cinématique du château)
-	ambCastle = { id = "rbxassetid://123273835786709", speed = 1.0, vol = 0.3, loop = true },
-	ambMeadow = { id = "rbxassetid://89353143614427", speed = 1.0, vol = 0.3, loop = true },
+	ambCastle = { id = "rbxassetid://123273835786709", speed = 1.0, vol = 0.3, loop = true }, -- approuvé, plus joué (ambiances coupées : Config.AMBIENT_LOOPS)
+	ambMeadow = { id = "rbxassetid://89353143614427", speed = 1.0, vol = 0.3, loop = true }, -- approuvé, plus joué (ambiances coupées : Config.AMBIENT_LOOPS)
 	steal = { id = "rbxasset://sounds/action_jump.mp3", speed = 1.5, vol = 0.5 },
 	caught = { id = "rbxasset://sounds/uuhhh.mp3", speed = 1.0, vol = 0.6 },
 	claim = { id = "rbxassetid://110088134711268", speed = 1.15, vol = 0.55 },
@@ -739,14 +739,7 @@ function Config.guardSoundKey(guardKind)
 	return guardKind == "dog" and "bark" or "growl"
 end
 
--- Ambiance en boucle : château ou prairie (dehors). Aucune avant que la carte soit prête (ready = false).
-Config.AMBIENT_LOOPS = false -- décision utilisateur : plus aucun son d'ambiance en boucle (oiseaux de la prairie, kiosque, château)
-function Config.ambienceKey(ready, inCastle)
-	if not ready or Config.AMBIENT_LOOPS == false then
-		return nil
-	end
-	return inCastle and "ambCastle" or "ambMeadow"
-end
+Config.AMBIENT_LOOPS = false -- décision utilisateur : plus aucun son d'ambiance en boucle (oiseaux de la prairie, kiosque, château) ; lu par Kiosk.build
 
 -- Volume d'une boucle localisée (lame, boulet) : plein près de la source, nul au-delà de maxDist (décroissance linéaire).
 function Config.loopFade(dist, maxDist)
@@ -762,7 +755,7 @@ end
 Config.PRODUCTS = {
 	InstantHatch = { id = 3734229329, robux = 49, name = "Éclosion instantanée", emoji = "⚡", desc = "Fait éclore tous tes œufs tout de suite." },
 	LuckPotion = { id = 3734229337, robux = 99, name = "Potion de pièces", emoji = "🧪", desc = "Revenus de pièces x2 pendant 15 min. Les durées s'ajoutent." },
-	StarterPack = { id = 3734229313, robux = 99, once = true, name = "Pack de départ", emoji = "🎁", desc = "Une seule fois : 20 000 pièces, 3 œufs Rares garantis (🐱 Chat, 🐶 Chien, 🦊 Renard) et 15 min de Double pièces." },
+	StarterPack = { id = 3734229313, robux = 99, once = true, name = "Pack de départ", emoji = "🎁", desc = "Une seule fois : 20 000 pièces, 3 œufs Rares garantis (Chat, Chien, Renard) et 15 min de Double pièces." },
 	ExclusiveEgg = { id = 3734229320, robux = 249, name = "Œuf Mythique", emoji = "🥚", eggTier = 6, desc = "Œuf Mythique GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu)." },
 	-- Lot 9 : œufs de rareté FIXE à très haut prix (décision de l'utilisateur). Achat refusé (NotProcessedYet, rien n'est débité) si la base est
 	-- pleine, si le compte est restreint (PolicyService) ou tant que la rareté n'a aucune espèce publiée (Config.tierLive) : l'offre reste alors masquée.
@@ -791,15 +784,14 @@ Config.PRODUCTS = {
 	SeasonPremium = { name = "Passe de combat premium", emoji = "🏅", desc = "La piste premium de la saison en cours (paliers déjà atteints crédités une fois ; chaque œuf de la piste contient une créature précise, affichée sur son palier)." },
 	SeasonPremiumPlus = { name = "Passe de combat + 10 paliers", emoji = "🏅", desc = "Le passe premium de la saison et 10 paliers tout de suite." },
 	SeasonUpgradePlus = { name = "Passe de combat + (suite)", emoji = "🏅", desc = "Pour qui a déjà le premium de la saison : 10 paliers tout de suite." },
-	BundleLegend = { name = "Pack Légende", emoji = "🧰", desc = "🐉 Wyrm astral (Ultra Rare), 🦁 Lion, 🐯 Tigre et 🦄 Licorne (Légendaires) garantis, et 60 min de Double pièces." },
-	BundleRoyal = { name = "Coffre royal", emoji = "👑", desc = "👽 Alien, 🦑 Calmar stellaire (Ultra Rares), 🐲 Dragon, 🦖 T-Rex, 🐙 Kraken (Mythiques) garantis et le passe de combat premium de la saison." },
-	BundleRoyalNoPass = { name = "Coffre royal sans passe", emoji = "👑", desc = "Pour qui a déjà le passe premium : 👽 Alien, 🦑 Calmar stellaire, 🐲 Dragon, 🦖 T-Rex et 🐙 Kraken garantis." },
+	BundleLegend = { name = "Pack Légende", emoji = "🧰", desc = "Wyrm astral (Ultra Rare), Lion, Tigre et Licorne (Légendaires) garantis, et 60 min de Double pièces." },
+	BundleRoyal = { name = "Coffre royal", emoji = "👑", desc = "Alien, Calmar stellaire (Ultra Rares), Dragon, T-Rex, Kraken (Mythiques) garantis et le passe de combat premium de la saison." },
+	BundleRoyalNoPass = { name = "Coffre royal sans passe", emoji = "👑", desc = "Pour qui a déjà le passe premium : Alien, Calmar stellaire, Dragon, T-Rex et Kraken garantis." },
 }
 for n = 1, 6 do
 	Config.PRODUCTS["EmoteVictory" .. n] = { name = "Pose de victoire " .. n, emoji = ({ "🎉", "✌️", "💃", "🏆", "⭐", "🔥" })[n], desc = "Une pose jouée par ton personnage après une victoire. Purement visuelle." }
 end
 Config.STARTER_PACK = { coins = 20000, eggTier = 3, eggs = 3 }
-Config.EXCLUSIVE_EGG_TIER = 6
 Config.REVIVE = { offerSeconds = 20, iframes = 4 } -- offre de relance après une défaite au château (non bloquante), invulnérabilité après la relance
 Config.COIN_PACK_MINUTES = 20 -- lot 9 : sert aussi de taux de référence du Robux (20 min de revenu pour le prix du Sac de pièces, voir Config.PRICING)
 Config.COIN_PACK_MIN = 5000
@@ -1590,8 +1582,8 @@ Config.TUTORIAL = {
 	{ id = "hatch3", stat = "hatched", goal = 4, text = "Fais éclore 4 œufs" },
 	{ id = "species3", stat = "species", goal = 3, text = "Découvre 3 espèces de pets" },
 }
--- Onboarding en 4 étapes (Config.ONBOARD2), chacune passable : 1 toucher son œuf (aller vers lui, le toucher, le voir éclore), 2 prendre l'œuf de bienvenue sur le
--- tapis (flèche vers (10, 0)), 3 le poser dans sa base, 4 chiper un œuf dans l'enclos sauvage (flèche vers (75, -105)). `nearEgg` : le joueur est près de sa base ;
+-- Onboarding en 4 étapes (Config.ONBOARD2), chacune passable : 1 toucher son œuf (aller vers lui, le toucher, le voir éclore), 2 l'œuf de bienvenue (posé dans
+-- la base : flèche vers la base ; flèche vers le tapis seulement si Config.BELT.enabled), 3 le poser dans sa base, 4 chiper un œuf dans l'enclos sauvage (flèche vers (75, -105)). `nearEgg` : le joueur est près de sa base ;
 -- `remaining` : secondes avant l'éclosion ; `extra` = { stolen, carry, welcome } (état du serveur : welcome = wait / offered / taken / gone / none).
 -- Retourne { index, total, text, target } (target : home / belt / wild) ou nil quand tout est fait.
 function Config.onboarding(hatched, nearEgg, remaining, extra)
@@ -1615,7 +1607,7 @@ function Config.onboarding(hatched, nearEgg, remaining, extra)
 		return { index = 3, total = #T, text = T[3], target = "home" }
 	end
 	if extra.welcome == "wait" or extra.welcome == "offered" then
-		return { index = 2, total = #T, text = T[2], target = "belt" }
+		return { index = 2, total = #T, text = T[2], target = Config.BELT.enabled == true and "belt" or "home" } -- sans tapis : l'œuf de bienvenue est posé dans la base
 	end
 	return { index = 4, total = #T, text = T[4], target = "wild" }
 end
@@ -1903,20 +1895,6 @@ function Config.rivalHeight(i)
 		return c.h
 	end
 	return 0
-end
-
--- Poste (x, z) du gardien j sur `count` du rival i : les postes de tous ses territoires, dans l'ordre (Gus : NO puis SO).
-function Config.guardTerritory(i, j, count)
-	local k = 0
-	for _, t in ipairs(Config.rivalTerritories(i)) do
-		for _, p in ipairs(t.data.posts or {}) do
-			k = k + 1
-			if k == j then
-				return p[1], p[2]
-			end
-		end
-	end
-	return Config.rivalCenter(i)
 end
 
 -- Nom du dossier d'un territoire dans World : « Rival_<nom> » pour le premier territoire d'un rival, « Rival_<nom>_<clé> » pour les suivants,
@@ -2261,10 +2239,6 @@ function Config.contactLines()
 	return { Config.CONTACT.line, Config.CONTACT.hint, Config.CONTACT.note }
 end
 
--- Mini-carte (coin droit) : activable par le bouton 🗺 ; `radius` studs du centre au bord, `size` pixels, `hz` mises à jour par seconde (faible : mobile).
-Config.MINIMAP = { enabled = false, -- décision utilisateur : pas de minimap
-	 radius = 260, size = 112, sizeSmall = 84, hz = 4, guardRange = 90, maxDots = 24 }
-
 Config.HUD = {
 	debugStats = false, -- compteur FPS / ping / Parts affiché en haut (F3 l'affiche ou le masque en jeu)
 	objective = true, -- carte « objectif en cours » (chapitre de l'histoire) sous les compteurs
@@ -2442,7 +2416,7 @@ function Config.oddsText()
 		end
 		return table.concat(out, " · ")
 	end
-	return "🎲 Probabilités de base. L'œuf annoncé fixe la rareté du pet. Seule exception : " .. Config.UPGRADE.base .. "% de chances d'une amélioration d'un cran, signalée « AMÉLIORÉ ! » (Trèfle, événements, Pass Chance et Potion augmentent cette part, plafonnée à 70%). Jamais de rareté inférieure. Par œuf : " .. Config.eggOddsText() .. " Rareté des œufs du tapis du marché (standard) : " .. Config.beltOddsText("normal") .. " Mutations : "
+	return "🎲 Probabilités de base. L'œuf annoncé fixe la rareté du pet. Seule exception : " .. Config.UPGRADE.base .. "% de chances d'une amélioration d'un cran, signalée « AMÉLIORÉ ! » (Trèfle, événements, Pass Chance et Potion augmentent cette part, plafonnée à 70%). Jamais de rareté inférieure. Par œuf : " .. Config.eggOddsText() .. " Rareté de base (table standard) : " .. Config.beltOddsText("normal") .. " Mutations : "
 		.. pct(Config.MUTS, "Aucune") .. " (le Biome Alien multiplie la mutation Alien par 5). Chaque espèce n'a que les variantes qui existent pour elle (créatures mythiques : normal ou doré) : la part totale de mutation reste la même, répartie sur ses variantes. Tailles : " .. pct(Config.SIZES, "Normal") .. "."
 end
 
@@ -2862,7 +2836,7 @@ Config.FEATHER_SPOTS = {
 Config.HEN = {
 	fragmentsForEgg = 7, hintsPerDay = 2, hintAfterSeconds = 300, lullabyLength = 5, lullabyNote = 0.8, lullabyGap = 0.3, tapMinGap = 0.25, collectiveSolves = 3, collectiveSeconds = 300,
 	-- lot 6 : distances (studs) et cadences. pickupDistance : le serveur refuse une plume plus loin (11 studs = refusé) ; pickupGap : 1 ramassage / s.
-	talkDistance = 14, pickupDistance = 10, pickupGap = 1, singDistance = 16, failsForHint = 3, sparkleDistance = 40, quarterReach = 70, markerRange = 90, bubbleCps = 40, alertRange = 150,
+	talkDistance = 14, pickupDistance = 10, pickupGap = 1, singDistance = 16, failsForHint = 3, sparkleDistance = 40, quarterReach = 70, bubbleCps = 40, alertRange = 150,
 }
 -- Textes du HUD (onboarding et chapitres) : tous < 110 octets.
 Config.ONBOARD2 = {
@@ -3306,9 +3280,6 @@ Config.SHOWCASE = { enabled = false, origins = { g = true, c = true }, minTier =
 -- Lot graphismes 4 : halos d'œufs (couleur de la rareté, pulsation lente) et bulles de protection, côté client (ReplicatedStorage/EggAura, StarterPlayerScripts/EggAura).
 -- AUCUNE PointLight ; au plus maxHalos / maxBubbles objets (réduits sur mobile), les plus proches à moins de range studs. Valeurs par défaut dans EggAura.DEFAULTS.
 Config.EGG_AURA = { enabled = true, range = 110, maxHalos = 24, maxHalosMobile = 10, maxBubbles = 12, maxBubblesMobile = 6 }
--- Graphismes 9 : musique par zone (ReplicatedStorage/Music, StarterPlayerScripts/Music). Pistes VIDES tant qu'aucune musique approuvée n'existe : système prêt
--- mais muet. Format attendu : "rbxassetid://<chiffres>" (piste en boucle, libre de droits, voir A_FAIRE_UTILISATEUR.md « pistes à fournir »). Volume plafonné à 0,3.
-Config.MUSIC = { enabled = true, volume = 0.15, fade = 2.5, interval = 0.5, tracks = { hub = "", arena = "", castle = "" } }
 -- Version publiée (étiquette des événements AnalyticsService « version », I.2) : à changer à chaque publication.
 Config.BUILD = "1.16.0"
 -- Vendeurs PNJ du hub (modèles Blender du lot 30 de la gestion ; repli procédural si le chargement échoue). Écart accepté : 2 vendeurs à 14-22 studs, 6 plus loin.
