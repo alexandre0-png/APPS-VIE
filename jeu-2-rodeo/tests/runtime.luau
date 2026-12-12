@@ -705,10 +705,11 @@ end
 
 local GameConfigModule = fakeRequire(WildRushFolder:FindFirstChild("GameConfig"))
 -- refonte A : percuter un animal sauvage tue desormais (cause b). Les bots de ce banc ne savent pas esquiver les animaux
--- (ils testent le saut, le lasso, le boss, les iles...) : collisions animales neutralisees (tolerance de hitbox enorme)
--- jusqu'au test dedie en fin de fichier, qui les retablit et verifie la regle sur le vrai serveur.
-local savedHitboxTolerance = GameConfigModule.Hitbox.Tolerance
-GameConfigModule.Hitbox.Tolerance = 1e6
+-- (ils testent le saut, le lasso, le boss, les iles...) : collisions ANIMALES neutralisees (corps d'animal de largeur
+-- negative ; les obstacles tuent toujours) jusqu'au test dedie en fin de fichier, qui les retablit et verifie la regle
+-- sur le vrai serveur.
+local savedAnimalHalfWidth = GameConfigModule.Hitbox.AnimalHalfWidth
+GameConfigModule.Hitbox.AnimalHalfWidth = -1e6
 GameConfigModule.TestUnlockAll = false -- scenarios de progression : profil vierge (mode test desactive)
 GameConfigModule.Tutorial.Enabled = false -- tutoriel desactive pour les scenarios herites ; les scenarios « tutoriel » (fin du fichier) l'activent
 local SHIPPED_ZOO_PAUSE = GameConfigModule.Pause.Zoo
@@ -6307,7 +6308,7 @@ end
 
 -- REFONTE A, cause (b) sur le VRAI serveur : un animal sauvage droit devant tue (raison « Animal ») ; pendant les 3 s de
 -- protection du depart, le meme contact ne tue pas.
-GameConfigModule.Hitbox.Tolerance = savedHitboxTolerance
+GameConfigModule.Hitbox.AnimalHalfWidth = savedAnimalHalfWidth
 do
 	local DS = "WildRush_PlayerData_V2"
 	dsData[DS] = dsData[DS] or {}

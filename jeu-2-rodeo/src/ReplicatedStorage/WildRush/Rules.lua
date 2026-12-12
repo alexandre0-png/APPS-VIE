@@ -111,10 +111,17 @@ function Rules.discoveryDuration(newSpecies: boolean, firstInSession: boolean, c
 	return if firstInSession then cfg.Discovery.FirstSeconds else cfg.Discovery.NextSeconds
 end
 
--- Collision joueur / obstacle (boite). py = hauteur du saut : franchi si au-dessus de H.
-function Rules.obstacleHit(px: number, pz: number, py: number, o, cfg): boolean
-	return math.abs(px - o.X) < o.W / 2 + cfg.PlayerRadius
-		and math.abs(pz - o.Z) < o.D / 2 + cfg.PlayerRadius
+-- Collision joueur / obstacle : HITBOX HONNETE (R14) = corps reel de la monture (cfg.Hitbox, a l'echelle de l'espece
+-- mountDef ; sans espece : buffle de reference) contre la boite de l'obstacle, moins Tolerance. py = hauteur du saut :
+-- franchi si au-dessus de H. Entrees non finies : pas de choc.
+function Rules.obstacleHit(px: number, pz: number, py: number, o, cfg, mountDef: any?): boolean
+	if not (type(px) == "number" and px == px and type(pz) == "number" and pz == pz and type(py) == "number") then
+		return false
+	end
+	local h = cfg.Hitbox
+	local s = mountDef and Rules.bodyScale(mountDef, cfg) or 1
+	return math.abs(px - o.X) < o.W / 2 + h.BodyHalfWidth * s - h.Tolerance
+		and math.abs(pz - o.Z) < o.D / 2 + h.BodyHalfLength * s - h.Tolerance
 		and py < o.H
 end
 

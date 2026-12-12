@@ -2091,7 +2091,11 @@ local function stepRun(run, dt)
 
 	for _, seg in ipairs(run.Track:LiveSegments()) do
 		for _, o in ipairs(seg.Obstacles) do
-			if not o.Destroyed and math.abs(o.Z - run.Z) < 12 and Rules.obstacleHit(run.X, run.Z, y, o, GameConfig) then
+			if
+				not o.Destroyed
+				and math.abs(o.Z - run.Z) < 12
+				and Rules.obstacleHit(run.X, run.Z, y, o, GameConfig, animal)
+			then
 				local roll = Variants.roll(run.Runs * 1000 + math.floor(o.X), math.floor(o.Z), 5)
 				if not flying and run.ChargeT and run.ChargeT > 0 then
 					-- charge du Buffle (habitat) : tout ce qui est sur le passage est pulverise
@@ -2114,7 +2118,7 @@ local function stepRun(run, dt)
 				and y > 0
 				and o.PerkJumped ~= run.Runs
 				and math.abs(o.Z - run.Z) < 12
-				and Rules.obstacleHit(run.X, run.Z, 0, o, GameConfig)
+				and Rules.obstacleHit(run.X, run.Z, 0, o, GameConfig, animal)
 			then
 				-- obstacle franchi en sautant (au-dessus de sa hauteur) : une seule fois par obstacle et par course
 				o.PerkJumped = run.Runs

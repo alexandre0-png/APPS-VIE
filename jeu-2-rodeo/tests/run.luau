@@ -187,9 +187,11 @@ do
 	check("saut au-dessus de la barriere", not Rules.obstacleHit(0, -100, 3, fence, cfg))
 	check("saut insuffisant", Rules.obstacleHit(0, -100, 2, fence, cfg))
 	check("rocher trop haut meme en saut", Rules.obstacleHit(0, -100, 7, rock, cfg))
+	-- refonte A (R14, hitbox honnete) : le seuil lateral n'est plus W/2 + PlayerRadius (5) mais W/2 + demi-largeur du
+	-- corps reel (1,3) - tolerance (0,15) = 5,15 : 5,5 ne touche plus (c'etait une mort sans contact)
 	check(
-		"effleurement lateral (rayon joueur)",
-		Rules.obstacleHit(5.5, -100, 0, fence, cfg) and not Rules.obstacleHit(6.1, -100, 0, fence, cfg)
+		"effleurement lateral (corps reel)",
+		Rules.obstacleHit(5.0, -100, 0, fence, cfg) and not Rules.obstacleHit(5.5, -100, 0, fence, cfg)
 	)
 	check("elephant detruit rocher", Rules.resolveObstacle(rock, animals.Elephant) == "break")
 	check("zebre s'ecrase sur rocher", Rules.resolveObstacle(rock, animals.Zebra) == "crash")
