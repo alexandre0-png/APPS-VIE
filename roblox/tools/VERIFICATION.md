@@ -30,6 +30,14 @@ Réellement lancés (lupa installé dans la session ; stylua, selene, rojo, Lune
 - `python3 roblox/tools/check.py` et `python3 roblox/tools/build_place.py` : voir le rapport de la mission (relancés après la dernière modification).
 - Non testé : rendu et fluidité dans Studio, sens réel du défilement de la Texture d'eau (hypothèse U = X local, V = Z local).
 
+## Passe « lot 26 : regard des pets, cibles tactiles, infobulles » (2026-12-12)
+
+Réellement lancés (lupa ; stylua, selene, rojo, Lune absents : **non exécutés**) :
+- `python3 roblox/tests/run_lot26.py` : 73 réussis, 0 échec. Mutants faits à la main (copie de travail) : remise exacte (EPS = 0), plafond retiré, flag coupé ignoré, premier appui de « Passer » ignoré : tous détectés.
+- `python3 roblox/tools/run_tests.py` (suite complète, 269 s) : 6279 réussis, 0 échoué (un premier passage avait trouvé une régression `BattleUi` / lot12b, corrigée puis tout relancé).
+- `python3 roblox/tools/check.py` : aucun problème ; `python3 roblox/tools/build_place.py` relancé après la dernière modification de code.
+- Non testé : rendu dans Studio (rotation des pets, sens du lacet sur les modèles Blender, taille réelle des boutons au doigt, infobulles à l'écran).
+
 ## Relu seulement (à confirmer dans Studio)
 - Lot graphismes (lumière unifiée, sol, arbres, LOD) : `python3 roblox/tests/run_graphics.py` (54 assertions : palettes, styles d'arbres, plan du sol, budgets, bout en bout dans le vrai Main) **exécuté avec lupa** ; aucun rendu vu. Le LOD client (`LightLod.client.lua`) n'est pas exécuté par le runtime factice.
 
