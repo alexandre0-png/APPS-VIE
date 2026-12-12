@@ -29,16 +29,18 @@ function TerrainPlan.extent(prep: any): (number, number, number, number)
 		minZ, maxZ = math.min(minZ, sm.z), math.max(maxZ, sm.z)
 	end
 	local v = TerrainPlan.VOXEL
-	return math.floor((minX - pad) / v),
-		math.ceil((maxX + pad) / v),
-		math.floor((minZ - pad) / v),
-		math.ceil((maxZ + pad) / v)
+	return math.floor((minX - pad) / v), math.ceil((maxX + pad) / v), math.floor((minZ - pad) / v), math.ceil((maxZ + pad) / v)
 end
 
--- Appelle `onChunk(chunk)` pour chaque bloc ; `onChunk` peut yield (task.wait) entre deux blocs. Retourne le nombre de blocs.
-function TerrainPlan.run(prep: any, TrackKit: any, onChunk: (Chunk) -> ()): number
+-- Étendue en voxels d'un rectangle monde (studs) élargi de `pad`.
+function TerrainPlan.extentFromRect(minX: number, maxX: number, minZ: number, maxZ: number, pad: number): (number, number, number, number)
+	local v = TerrainPlan.VOXEL
+	return math.floor((minX - pad) / v), math.ceil((maxX + pad) / v), math.floor((minZ - pad) / v), math.ceil((maxZ + pad) / v)
+end
+
+-- Cœur : parcourt l'étendue [vx0,vx1]×[vz0,vz1] par blocs et appelle `onChunk(chunk)` (peut yield). `heightFn(x,z)` → (hauteur, matériau).
+function TerrainPlan.runField(vx0: number, vx1: number, vz0: number, vz1: number, heightFn: (number, number) -> (number, string), onChunk: (Chunk) -> ()): number
 	local V, C = TerrainPlan.VOXEL, TerrainPlan.CHUNK
-	local vx0, vx1, vz0, vz1 = TerrainPlan.extent(prep)
 	local count = 0
 	for cx = vx0, vx1, C do
 		for cz = vz0, vz1, C do
@@ -50,7 +52,7 @@ function TerrainPlan.run(prep: any, TrackKit: any, onChunk: (Chunk) -> ()): numb
 			for i = 1, nx do
 				heights[i], mats[i] = {}, {}
 				for k = 1, nz do
-					local h, m = TrackKit.heightAt(prep, (cx + i - 0.5) * V, (cz + k - 0.5) * V)
+					local h, m = heightFn((cx + i - 0.5) * V, (cz + k - 0.5) * V)
 					heights[i][k], mats[i][k] = h, m
 					hMin, hMax = math.min(hMin, h), math.max(hMax, h)
 				end
@@ -66,29 +68,25 @@ function TerrainPlan.run(prep: any, TrackKit: any, onChunk: (Chunk) -> ()): numb
 					local yBottom = (vy0 + j - 1) * V
 					for k = 1, nz do
 						local h = heights[i][k]
-						local occ = TrackKit.clamp((h - yBottom) / V, 0, 1)
+						local occ = math.clamp((h - yBottom) / V, 0, 1)
 						occupancy[i][j][k] = occ
-						materials[i][j][k] = if occ <= 0
-							then "Air"
-							elseif h - yBottom < V * 2 then mats[i][k]
-							else "Rock"
+						materials[i][j][k] = if occ <= 0 then "Air" elseif h - yBottom < V * 2 then mats[i][k] else "Rock"
 					end
 				end
 			end
 			count += 1
-			onChunk({
-				vx = cx,
-				vy = vy0,
-				vz = cz,
-				nx = nx,
-				ny = ny,
-				nz = nz,
-				materials = materials,
-				occupancy = occupancy,
-			})
+			onChunk({ vx = cx, vy = vy0, vz = cz, nx = nx, ny = ny, nz = nz, materials = materials, occupancy = occupancy })
 		end
 	end
 	return count
+end
+
+-- Terrain d'une piste (TrackKit.heightAt).
+function TerrainPlan.run(prep: any, TrackKit: any, onChunk: (Chunk) -> ()): number
+	local vx0, vx1, vz0, vz1 = TerrainPlan.extent(prep)
+	return TerrainPlan.runField(vx0, vx1, vz0, vz1, function(x, z)
+		return TrackKit.heightAt(prep, x, z)
+	end, onChunk)
 end
 
 return TerrainPlan

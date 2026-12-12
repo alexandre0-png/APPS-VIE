@@ -1,6 +1,6 @@
 # Plan général du domaine skiable — Ski & Snow Battle
 
-Statut : **proposition, à valider par l'agent central** (Phase B bloquée jusque-là). Auteur : session Montagne, village & remontées (`claude/ski-montagne`).
+Statut : **validé par l'agent central** (échelle réduite incluse). Phase B en cours : village, LiftService et signalétique écrits ; secteurs/pistes suivantes selon l'ordre qualité (village + piste d'essai, puis ~10 pistes excellentes couvrant vert/bleu/rouge/noir/snowpark, le reste planifié sans pièce vide). Auteur : session Montagne, village & remontées (`claude/ski-montagne`).
 Tout ce qui est chiffré ici est un point de départ ; les temps seront recalés après le prototype de glisse.
 
 ## 1. Repères et échelle
@@ -55,7 +55,7 @@ Vitesse en studs/s (6 m/s ≈ 21), durée = longueur / vitesse + 10 s d'embarque
 | `tapis_petitpas` | Le Petit Pas | tapis | (2 750, 125, 3 500) | (2 750, 150, 3 380) | 123 | 7 | 18 s | 12 | B |
 | `tapis_flocon` | Le Flocon | tapis | (2 900, 135, 3 350) | (2 900, 165, 3 200) | 153 | 7 | 22 s | 12 | B |
 | `teleski_ecureuils` | Les Écureuils | téléski | (2 600, 150, 3 300) | (2 650, 270, 2 800) | 517 | 11 | 47 s | 1 par plateau, intervalle 6 s | B |
-| `telecabine_village` | Express du Village | télécabine 8 | (3 150, 125, 3 500) | (3 300, 480, 1 900) | 1 645 | 21 | 78 s | 8/cabine, 1 cabine/10 s | B |
+| `telecabine_village` | Express du Village | télécabine 8 | (3 150, 120, 3 500) | (3 300, 480, 1 900) | 1 645 | 21 | 78 s | 8/cabine, 1 cabine/10 s | B |
 | `telesiege_melezes` | Les Mélèzes | télésiège 4 | (3 300, 480, 1 900) | (3 500, 820, 1 200) | 804 | 18 | 45 s | 4/siège, 1 siège/6 s | B |
 | `telesiege_park` | Le Park | télésiège 3 | (2 500, 330, 2 900) | (2 650, 430, 2 450) | 485 | 14 | 35 s | 3/siège | B |
 | `telesiege_crete` | Crête Blanche | télésiège 6 | (3 500, 820, 1 200) | (3 650, 1 250, 500) | 835 | 18 | 46 s | 6/siège | B |
@@ -115,7 +115,10 @@ En attendant, la génération utilise des **repères de remplacement** (arbres e
 - [ ] Impossible de quitter la zone jouable en skiant (crête), les piquets orange marquent la limite.
 - [ ] Temps de génération < 20 s, pas de perte de tick serveur ; mémoire raisonnable ; streaming actif sans pop visible.
 - [ ] Mobile : `StreamingEnabled` actif, FPS stables sur le tronçon de départ.
-- [ ] Phase B : remontées — embarquement/débarquement à 1, 10, 40 joueurs ; déconnexion en trajet ; rejoindre un serveur pendant que les sièges bougent (positions identiques pour tous).
+- [ ] Village : plateau plat, cuvette infranchissable, apparition sur la place, panneaux lisibles, bâtiments sans chevauchement.
+- [ ] `teleski_test` (dev) : bouton « Monter » à la gare, attente < 15 s, trajet fluide (pas de saccade du personnage), arrivée à la sortie haute ; la ligne ne traverse pas le terrain (régler `arch`) ; pylônes posés au sol.
+- [ ] Remontées : embarquement/débarquement à 1, 10, 40 joueurs ; déconnexion en trajet (siège libre aussitôt) ; mort en trajet ; rejoindre un serveur pendant que les porteurs bougent (mêmes positions pour tous) ; mobile/manette (ProximityPrompt accessible).
+- [ ] Signalétique : panneaux orientés vers l'amont, texte lisible à 60 studs, aucun panneau sur le ruban de piste.
 
 ## 9. Risques
 - Terrain par voxels de 4 studs : bosses de moins de 2 studs approximées (occupation partielle) ; la physique de glisse doit lire la hauteur réelle (raycast), pas `heightAt`.
