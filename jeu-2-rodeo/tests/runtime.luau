@@ -711,26 +711,100 @@ GameConfigModule.Pause.Zoo = true -- scenarios de course herites : sans bateau (
 
 -- GERMES DETERMINISTES -------------------------------------------------------------------------------------
 -- Le serveur seme la piste et le boss avec os.time() + UserId + Runs * k ; l'horloge simulee (os.time = base + now)
--- fait donc dependre chaque scenario du temps consomme avant lui. On retire ici la partie « temps simule » de la graine
--- (seed - floor(now)) : la graine ne depend plus que de UserId et du nombre de courses. Aucun changement cote production.
--- Les graines litterales des tests (< base) passent inchangees.
+-- faisait dependre chaque scenario du temps consomme avant lui. Ici la part « temps » de la graine devient
+-- PINNED_FIRST[UserId] + (now - instant du premier tirage de ce joueur) : les valeurs epinglees sont celles sur lesquelles
+-- les scenarios ont ete regles ; les ecarts internes a un scenario sont conserves. Ajouter du temps avant un scenario ne
+-- change donc plus ses pistes. Joueur inconnu (nouveau test) : epingle a 0. Aucun changement cote production.
 do
 	local BASE_TIME = 1700000000
-	local function anchored(seed)
-		if type(seed) == "number" and seed >= BASE_TIME then
-			return seed - math.floor(now)
-		end
-		return seed
-	end
+	local PINNED_FIRST = {
+		[1001] = 0,
+		[2002] = 224,
+		[3003] = 255,
+		[4999] = 261,
+		[5006] = 283,
+		[5007] = 445,
+		[5008] = 606,
+		[5009] = 768,
+		[5010] = 930,
+		[6101] = 1091,
+		[6201] = 1256,
+		[6006] = 1265,
+		[7007] = 1406,
+		[8008] = 1411,
+		[8010] = 1421,
+		[8009] = 1429,
+		[9008] = 1443,
+		[9007] = 1445,
+		[9009] = 1448,
+		[9911] = 1467,
+		[9950] = 1471,
+		[9960] = 1473,
+		[9975] = 1476,
+		[9962] = 2531,
+		[9961] = 2543,
+		[9963] = 2608,
+		[4004] = 2679,
+		[9981] = 2682,
+		[9982] = 2682,
+		[9983] = 2729,
+		[9984] = 2729,
+		[9990] = 2751,
+		[7500] = 2791,
+		[7501] = 2793,
+		[7502] = 2795,
+		[7600] = 2800,
+		[7601] = 2800,
+		[7101] = 2826,
+		[7102] = 2827,
+		[7103] = 2829,
+		[7107] = 2830,
+		[7104] = 2832,
+		[7105] = 2833,
+		[7106] = 2835,
+		[9100] = 2866,
+		[9104] = 2891,
+		[9101] = 2894,
+		[9110] = 2898,
+		[9111] = 2901,
+		[9112] = 2904,
+		[9113] = 2908,
+		[9114] = 2911,
+		[9115] = 2914,
+		[9102] = 2918,
+		[9103] = 2921,
+		[9561] = 2924,
+		[9562] = 2932,
+		[9563] = 2937,
+		[9571] = 2949,
+		[9581] = 2963,
+		[7001] = 2998,
+		[7002] = 3143,
+		[7003] = 3208,
+		[7004] = 3273,
+	}
+	local firstAt = {}
+	local lastShift = 0 -- (temps epingle) - floor(now) du dernier Track:Reset : reutilise pour la graine du boss (meme instant)
 	local TrackSeed = fakeRequire(ServerScriptService:FindFirstChild("Services"):FindFirstChild("Track"))
 	local origReset = TrackSeed.Reset
 	TrackSeed.Reset = function(self, seed, ...)
-		return origReset(self, anchored(seed), ...)
+		if type(seed) == "number" and seed >= BASE_TIME then
+			local uid = self.Player.UserId
+			local t = math.floor(now)
+			firstAt[uid] = firstAt[uid] or t
+			local pinned = (PINNED_FIRST[uid] or 0) + (t - firstAt[uid])
+			lastShift = pinned - t
+			seed += lastShift
+		end
+		return origReset(self, seed, ...)
 	end
 	local BossSeed = fakeRequire(WildRushFolder:FindFirstChild("LionBoss"))
 	local origNewBoss = BossSeed.newState
 	BossSeed.newState = function(seed, ...)
-		return origNewBoss(anchored(seed), ...)
+		if type(seed) == "number" and seed >= BASE_TIME then
+			seed += lastShift
+		end
+		return origNewBoss(seed, ...)
 	end
 end
 
@@ -1727,10 +1801,7 @@ do
 					bubble.Visible == true and bubble:FindFirstChild("Text").Text:find("RATÉ", 1, true) ~= nil
 				)
 				advance(1.7)
-				check(
-					"client : tutoriel : la consigne revient apres le rate",
-					bubble:FindFirstChild("Text").Text == t2
-				)
+				check("client : tutoriel : la consigne revient apres le rate", bubble:FindFirstChild("Text").Text == t2)
 				UpdateRemote.OnClientEvent:Fire("Tutorial", view(3, { Done = 2 }))
 				advance(0.1)
 				check("client : tutoriel : etape 3 silencieuse (rien a l'ecran)", bubble.Visible == false)
@@ -1745,7 +1816,10 @@ do
 				-- fin : etat termine + RunEnded -> « Bravo ! » puis retour au hub
 				local hubBefore = #rawget(Remotes.HubEnter, "_firedServer")
 				-- ordre reel du serveur : bonus de depart (Tutorial.ensureGrant), puis etat termine, puis RunEnded
-				UpdateRemote.OnClientEvent:Fire("Message", "BONUS DE DÉPART : TU PEUX PAYER TA PREMIÈRE AMÉLIORATION")
+				UpdateRemote.OnClientEvent:Fire(
+					"Message",
+					"BONUS DE DÉPART : TU PEUX PAYER TA PREMIÈRE AMÉLIORATION"
+				)
 				UpdateRemote.OnClientEvent:Fire("Tutorial", view(14, { Done = 3 }))
 				UpdateRemote.OnClientEvent:Fire("RunEnded", {
 					Distance = 200,
