@@ -2418,11 +2418,11 @@ end)
 
 -- JOUEURS
 
-local function newRun(player, slot)
+local function newRunState(player, slot, track)
 	local run = {
 		Player = player,
 		Slot = slot,
-		Track = Track.new(player, slot, TracksFolder),
+		Track = track,
 		Active = false,
 		X = 0,
 		Z = 0,
@@ -2471,6 +2471,17 @@ local function newRun(player, slot)
 		MoveCount = 0,
 		HudT = 0,
 	}
+	return run
+end
+
+-- Piste privee + etat de course. Une erreur apres la creation de la piste la detruit (aucun dossier orphelin).
+local function newRun(player, slot)
+	local track = Track.new(player, slot, TracksFolder)
+	local ok, run = pcall(newRunState, player, slot, track)
+	if not ok then
+		pcall(track.Destroy, track)
+		error(run, 0)
+	end
 	return run
 end
 
@@ -2523,6 +2534,8 @@ local function onCharacter(player, character)
 	end
 end
 
+local NEW_RUN_RETRY_DELAY = 1 -- s avant la seconde tentative de creation de la piste
+local NEW_RUN_KICK_MESSAGE = "Erreur de chargement de ta piste. Reconnecte-toi pour rejouer."
 local creating = {} -- [player] = true : onPlayerAdded deja en cours (evenement + boucle GetPlayers = une seule piste)
 
 -- Detruit la piste d'un joueur et libere son slot (depart ou echec de creation).
@@ -2539,12 +2552,35 @@ local function onPlayerAdded(player)
 		return
 	end
 	creating[player] = true
-	local slot = firstFreeSlot()
-	local okRun, newRunResult = pcall(newRun, player, slot)
+	local function tryCreate()
+		local slot = firstFreeSlot()
+		local ok, result = pcall(newRun, player, slot)
+		if not ok then
+			usedSlots[slot] = nil
+		end
+		return ok, result
+	end
+	-- Audit D2 : un echec de creation ne laisse jamais le joueur bloque. Seconde tentative apres 1 s, puis expulsion
+	-- avec un message clair (le joueur se reconnecte sur une piste neuve) ; jamais d'ecran de chargement fige.
+	local okRun, newRunResult = tryCreate()
 	if not okRun then
-		usedSlots[slot] = nil
+		warn("[WildRush] creation de la piste impossible (1er essai) : " .. tostring(newRunResult))
+		task.wait(NEW_RUN_RETRY_DELAY)
+		if player.Parent ~= Players or creating[player] ~= true then
+			creating[player] = nil
+			return -- parti pendant l'attente
+		end
+		okRun, newRunResult = tryCreate()
+	end
+	if not okRun then
 		creating[player] = nil
-		warn("[WildRush] creation de la piste impossible : " .. tostring(newRunResult))
+		warn("[WildRush] creation de la piste impossible (2e essai) : " .. tostring(newRunResult))
+		local okKick, kickErr = pcall(function()
+			player:Kick(NEW_RUN_KICK_MESSAGE)
+		end)
+		if not okKick then
+			warn("[WildRush] expulsion impossible : " .. tostring(kickErr))
+		end
 		return
 	end
 	local run = newRunResult

@@ -150,6 +150,8 @@ local function newGroundPart()
 	return ground
 end
 
+local initTrack
+
 function Track.new(player, slotIndex, parentFolder)
 	local self = setmetatable({}, Track)
 	self.Player = player
@@ -157,6 +159,18 @@ function Track.new(player, slotIndex, parentFolder)
 	self.Folder = Instance.new("Folder")
 	self.Folder.Name = tostring(player.UserId)
 	self.Folder.Parent = parentFolder
+	-- Audit D2 : une erreur pendant la construction (canon, premiers segments) ne laisse aucun dossier orphelin.
+	local ok, err = pcall(initTrack, self, player)
+	if not ok then
+		pcall(function()
+			self.Folder:Destroy()
+		end)
+		error(err, 0)
+	end
+	return self
+end
+
+initTrack = function(self, player)
 	self.Slots = {}
 	self.Generator = nil
 	local approved = AssetLoader.clone(Assets.Cannon)
@@ -191,7 +205,6 @@ function Track.new(player, slotIndex, parentFolder)
 	self.Best = 0 -- meilleur record (fait monter la rarete des apparitions)
 	self.Seed = player.UserId
 	self:Reset(os.time() + player.UserId)
-	return self
 end
 
 local function hideSlot(slot)

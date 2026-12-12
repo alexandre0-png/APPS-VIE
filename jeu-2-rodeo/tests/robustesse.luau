@@ -68,6 +68,63 @@ do
 	check("1c : slot libere (piste recreee)", w.trackFolder(a2) ~= nil)
 end
 
+-- 2. echec de creation de la piste (newRun) : seconde tentative apres 1 s, puis expulsion avec un message clair
+local function countTracks(w, p)
+	local n = 0
+	for _, c in ipairs(w.workspace.WildRushWorld.Tracks:GetChildren()) do
+		if c.Name == tostring(p.UserId) then
+			n += 1
+		end
+	end
+	return n
+end
+do
+	-- (a) echoue une fois puis reussit
+	local w = FakeServer.new()
+	local Track = w.module("Services/Track")
+	local realReset = Track.Reset
+	local calls = 0
+	-- panne APRES la creation du dossier de piste et du canon (comme un modele importe non conforme dans addAnimal)
+	Track.Reset = function(self, ...)
+		calls += 1
+		if calls == 1 then
+			error("panne injectee dans Track.new (Reset)")
+		end
+		return realReset(self, ...)
+	end
+	local b = w.join(5101, "Bea")
+	w.advance(0.5)
+	check("2a : rien de charge pendant l'attente", #w.events(b, "Loaded") == 0)
+	w.advance(2)
+	check("2a : seconde tentative faite", calls >= 2)
+	check("2a : profil charge (Loaded)", #w.events(b, "Loaded") >= 1)
+	check("2a : une seule piste", countTracks(w, b) == 1)
+	check("2a : pas d'expulsion", #w.kicks == 0)
+	check("2a : une course demarre", startRun(w, b) == 1)
+	check("2a : aucune erreur non rattrapee", w.threadErrors() == 0)
+	Track.Reset = realReset
+end
+do
+	-- (b) echoue toujours : expulsion avec message, aucune piste ni slot laisse
+	local w = FakeServer.new()
+	local Track = w.module("Services/Track")
+	local calls = 0
+	Track.new = function()
+		calls += 1
+		error("panne injectee permanente")
+	end
+	local c = w.join(5102, "Cid")
+	w.advance(3)
+	check("2b : deux tentatives seulement", calls == 2)
+	check("2b : joueur expulse", #w.kicks == 1 and w.kicks[1].Player == c)
+	check(
+		"2b : message clair",
+		w.kicks[1] ~= nil and type(w.kicks[1].Message) == "string" and w.kicks[1].Message:find("eco", 1, true) ~= nil
+	)
+	check("2b : aucune piste", countTracks(w, c) == 0)
+	check("2b : aucune erreur non rattrapee", w.threadErrors() == 0)
+end
+
 print(string.format("robustesse : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)
