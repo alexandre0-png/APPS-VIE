@@ -22,6 +22,14 @@ Outils installés par `scripts/setup-roblox-toolchain.sh` (branche main) dans `~
 - `python3 roblox/tools/check.py` : 9 problèmes, tous antérieurs : 4 modules (CastleHall, GuardAI, Heist, ZoneIntro) absents du manifeste de `build_place.py` (× 2 places) et le test Alarme du nid.
 - `rojo build default.project.json` : OK. `stylua --check` : OK sur les fichiers nouveaux ; écarts antérieurs dans des dizaines de fichiers du dépôt (non reformatés pour ne pas noyer le diff). `selene` : non exécutable (std roblox : API dump non téléchargeable ici).
 
+## Passe « lot 25 ENV : environnement vivant » (2026-12-12)
+
+Réellement lancés (lupa installé dans la session ; stylua, selene, rojo, Lune absents : **non exécutés**) :
+- `python3 roblox/tests/run_envanim.py` : 58 réussis, 0 échec. `python3 roblox/tests/run_envanim.py --mutants` : 6 mutants sur 6 tués (remise en place, plafonds objets / anneaux / émetteurs, drapeau `enabled`, pause `EnvAnimOff`).
+- `python3 roblox/tools/run_tests.py` (suite complète, 5 min 8 s) : 6149 réussis, 0 échoué.
+- `python3 roblox/tools/check.py` et `python3 roblox/tools/build_place.py` : voir le rapport de la mission (relancés après la dernière modification).
+- Non testé : rendu et fluidité dans Studio, sens réel du défilement de la Texture d'eau (hypothèse U = X local, V = Z local).
+
 ## Relu seulement (à confirmer dans Studio)
 - Lot graphismes (lumière unifiée, sol, arbres, LOD) : `python3 roblox/tests/run_graphics.py` (54 assertions : palettes, styles d'arbres, plan du sol, budgets, bout en bout dans le vrai Main) **exécuté avec lupa** ; aucun rendu vu. Le LOD client (`LightLod.client.lua`) n'est pas exécuté par le runtime factice.
 

@@ -56659,7 +56659,6 @@ end
 
 -- Joueurs et pets suiveurs (vitesse horizontale estimée d'une image à l'autre pour les pets).
 local lastPos = setmetatable({}, { __mode = "k" })
-local halfH = setmetatable({}, { __mode = "k" })
 local followers = workspace:FindFirstChild("Followers")
 local function rootOf(p)
 	local ch = p.Character
@@ -56683,10 +56682,8 @@ function host.entities()
 		local now = os.clock()
 		for _, m in ipairs(followers:GetChildren()) do
 			if m:IsA("Model") then
-				local pos = m:GetPivot().Position
-				if halfH[m] == nil then
-					halfH[m] = m:GetExtentsSize().Y / 2
-				end
+				local box, ext = m:GetBoundingBox() -- bas réel du modèle (pivot au bas + FOLLOW_LIFT pour les modèles Blender, au centre sinon)
+				local pos = box.Position
 				local lp = lastPos[m]
 				local sp, dx, dz = 0, 0, 0
 				if lp and now > lp.t then
@@ -56697,7 +56694,7 @@ function host.entities()
 					end
 				end
 				lastPos[m] = { x = pos.X, z = pos.Z, t = now }
-				out[#out + 1] = { key = m, x = pos.X, z = pos.Z, footY = pos.Y - halfH[m], speed = sp, dx = dx, dz = dz }
+				out[#out + 1] = { key = m, x = pos.X, z = pos.Z, footY = pos.Y - ext.Y / 2, speed = sp, dx = dx, dz = dz }
 			end
 		end
 	end
