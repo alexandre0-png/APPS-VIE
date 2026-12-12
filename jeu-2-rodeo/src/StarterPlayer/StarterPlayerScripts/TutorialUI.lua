@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local Theme = require(WildRush:WaitForChild("Theme"))
 local Guide = require(WildRush:WaitForChild("Guide"))
+local HudLayout = require(WildRush:WaitForChild("HudLayout"))
 
 local TutorialUI = {}
 TutorialUI.__index = TutorialUI
@@ -366,31 +367,73 @@ end
 
 -- BULLE -------------------------------------------------------------------------------------------------------------
 
-local function viewportHeight()
-	local ok, h = pcall(function()
-		return workspace.CurrentCamera.ViewportSize.Y
+-- Taille de l'ecran en pixels (ScreenGui plein ecran) ; repli prudent si inconnue.
+local function viewportSize(gui)
+	local ok, w, h = pcall(function()
+		local size = gui.AbsoluteSize
+		return size.X, size.Y
 	end)
-	return ok and type(h) == "number" and h > 100 and h or 600
+	if ok and type(w) == "number" and type(h) == "number" and w > 100 and h > 100 then
+		return w, h
+	end
+	return 800, 600
 end
 
+-- Mise en page du HUD (HudLayout.compute) fournie par le client : bouton d'aide place a cote de la pause, bulle sous les compteurs.
+function TutorialUI:SetHud(layout)
+	self.hud = layout
+	if self.strip.Visible then
+		self:Layout()
+	end
+	self:PlaceHelp()
+end
+
+function TutorialUI:PlaceHelp()
+	local L = self.hud
+	local help = self.helpButton
+	if not L then
+		return
+	end
+	-- en course : a gauche du bouton pause ; au bateau (pas de pause) : a la place de la pause
+	local r = self.running and L.Help or L.Pause
+	help.AnchorPoint = Vector2.new(0, 0)
+	help.Position = UDim2.new(0, r.x, 0, r.y)
+	help.Size = UDim2.new(0, r.w, 0, r.h)
+end
+
+-- Bulle compacte : largeur bornee a l'ecran (jamais coupee en portrait), taille du texte reduite si la consigne est longue.
 function TutorialUI:Layout()
 	local strip = self.strip
-	local h = viewportHeight()
-	local size = math.max(13, math.min(22, math.floor(h * 0.032)))
+	local vw, vh = viewportSize(self.gui)
+	local L = self.hud or HudLayout.compute(vw, vh, nil)
+	local margin = L.Margin
+	local hasButton = self.ackButton.Visible or self.skipButton.Visible
+	local textLen = utf8.len(self.text.Text) or #self.text.Text
+	local avail = math.min(vw - 2 * margin, self.running and 560 or 640)
+	local box = HudLayout.bubble(vh, avail, textLen, hasButton)
 	self.text.TextScaled = false
-	self.text.TextSize = size
+	self.text.TextSize = box.textSize
+	self.text.TextYAlignment = Enum.TextYAlignment.Top
+	self.text.TextXAlignment = Enum.TextXAlignment.Left
 	self.step.TextScaled = false
-	self.step.TextSize = math.max(10, size - 5)
+	self.step.TextSize = math.max(10, box.textSize - 5)
+	self.step.Size = UDim2.new(0.5, 0, 0, 16)
+	self.step.Position = UDim2.new(0.03, 0, 0, 4)
+	self.text.Position = UDim2.new(0.03, 0, 0, 20)
+	self.text.Size = UDim2.new(hasButton and 0.66 or 0.94, 0, 1, -24)
+	strip.Size = UDim2.new(0, box.w, 0, box.h)
 	if self.running then
-		-- en course : en haut, sous les compteurs, a gauche de la barre de colere ; le parcours reste visible
+		-- en course : en haut, sous les compteurs et la colere ; le parcours reste visible
 		strip.AnchorPoint = Vector2.new(0.5, 0)
-		strip.Position = UDim2.new(0.45, 0, 0.115, 0)
-		strip.Size = UDim2.new(0.52, 0, 0.14, 0)
+		strip.Position = UDim2.new(0.5, 0, 0, L.TutorialTop)
 	else
 		strip.AnchorPoint = Vector2.new(0.5, 1)
 		strip.Position = UDim2.new(0.5, 0, 0.975, 0)
-		strip.Size = UDim2.new(0.62, 0, 0.13, 0)
 	end
+	-- panneaux d'aide et de recapitulatif : presque toute la largeur en portrait
+	local portrait = vw < vh
+	self.helpPanel.Size = UDim2.new(portrait and 0.94 or 0.62, 0, 0.78, 0)
+	self.recapPanel.Size = UDim2.new(portrait and 0.94 or 0.5, 0, 0.62, 0)
 end
 
 -- Texte de l'instant : message de reussite pendant quelques secondes, puis consigne de l'etape courante.
@@ -451,11 +494,11 @@ function TutorialUI:Refresh()
 			not (self.running and self.state ~= nil and not self.state.Finished and self.state.Place == "Run")
 		)
 	end
+	self:PlaceHelp()
 	if not show then
 		self:SetHalo(nil)
 		return
 	end
-	self:Layout()
 	local state = self.state
 	self.text.Text = text
 	self.step.Text = isDone and "BIEN JOUÉ !" or string.format("ÉTAPE %d/%d", state.Step, state.Count or Guide.COUNT)
@@ -463,7 +506,7 @@ function TutorialUI:Refresh()
 	local skip = (not isDone) and not ack and state.CanSkip == true
 	self.ackButton.Visible = ack
 	self.skipButton.Visible = skip
-	self.text.Size = (ack or skip) and UDim2.new(0.7, 0, 0.68, 0) or UDim2.new(0.94, 0, 0.68, 0)
+	self:Layout()
 	local target = (not isDone) and state.Hint and self.deps.Targets[state.Hint] or nil
 	if target and not target.Visible then
 		target = nil

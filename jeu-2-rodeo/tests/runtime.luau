@@ -1658,6 +1658,93 @@ do
 				and gui:FindFirstChild("Jump") == nil
 				and gui:FindFirstChild("Tame") == nil
 		)
+		-- VUE V3 (rendu JAMAIS vu : mocks) : HUD sous la barre Roblox, pause, camera de dessus, panneau « Continuer ? »
+		do
+			local warn0 = #warnings
+			local dist = gui:FindFirstChild("Distance")
+			check(
+				"vue v3 : distance « 0m » visible en course, sous la barre Roblox (y >= 58 px)",
+				dist.Visible == true and dist.Text == "0m" and dist.Position.Y.Offset >= 58
+			)
+			UpdateRemote.OnClientEvent:Fire("Hud", { Distance = 447, Coins = 12, Anger = 0 })
+			advance(0.05)
+			local coinsLbl, seasonLbl = gui:FindFirstChild("Coins"), gui:FindFirstChild("Gems")
+			check(
+				"vue v3 : « 447m » en gros ; pieces et saison discretes dessous, sans cadre",
+				dist.Text == "447m"
+					and dist.TextSize >= 26
+					and coinsLbl.TextSize <= 22
+					and coinsLbl.BackgroundTransparency == 1
+					and coinsLbl.Position.Y.Offset >= dist.Position.Y.Offset + dist.Size.Y.Offset
+					and seasonLbl.Position.Y.Offset >= coinsLbl.Position.Y.Offset + coinsLbl.Size.Y.Offset
+			)
+			local pauseBtn = gui:FindFirstChild("PauseButton")
+			check(
+				"vue v3 : bouton pause « II » en haut a droite, sous la barre",
+				pauseBtn ~= nil
+					and pauseBtn.Visible == true
+					and pauseBtn.Text == "II"
+					and pauseBtn.Position.X.Offset > 600
+					and pauseBtn.Position.X.Offset + pauseBtn.Size.X.Offset <= 800
+					and pauseBtn.Position.Y.Offset >= 58
+			)
+			-- camera : derriere (+Z), tres au-dessus, regard vers l'avant (-Z) et vers le bas
+			renderSteps.WildRushCamera(1 / 60)
+			local rootPos = alice.Character.HumanoidRootPart.Position
+			local camCF = workspace.CurrentCamera.CFrame
+			local look = camCF.LookVector
+			check(
+				"vue v3 : camera derriere et au-dessus du cavalier (elevation > 50 degres), cap -Z",
+				camCF.Position.Z > rootPos.Z
+					and camCF.Position.Y > rootPos.Y + 40
+					and look.Z < -0.3
+					and look.Y < -0.75
+					and math.abs(camCF.Position.X - rootPos.X) < 4
+			)
+			check(
+				"vue v3 : champ de vision de la vue de course = 50 degres",
+				math.abs(workspace.CurrentCamera.FieldOfView - 50) < 0.01
+			)
+			-- panneau « Continuer ? »
+			UpdateRemote.OnClientEvent:Fire(
+				"ReviveOffer",
+				{ ProductId = 123, Price = 45, CoinCost = 900, CoinAvailable = true, Seconds = 7, Max = 3, Left = 3 }
+			)
+			advance(0.1)
+			local offer = gui:FindFirstChild("ReviveOffer")
+			local buyBtn, coinBtn = offer:FindFirstChild("ReviveBuy"), offer:FindFirstChild("ReviveCoins")
+			check(
+				"vue v3 : « Continuer ? », compte a rebours 7, revive 45 R$ a gauche, pieces 900 a droite, croix",
+				offer.Visible == true
+					and offer:FindFirstChild("ReviveTitle").Text == "Continuer ?"
+					and offer:FindFirstChild("ReviveCount").Text == "7"
+					and buyBtn.Text == "45 R$"
+					and buyBtn.Position.X.Scale < coinBtn.Position.X.Scale
+					and coinBtn.Text:find("900") ~= nil
+					and offer:FindFirstChild("ReviveSkip").Text == "X"
+			)
+			local runLog = rawget(Remotes.Run, "_firedServer")
+			local n0 = #runLog
+			coinBtn.Activated:Fire()
+			advance(0.05)
+			check(
+				"vue v3 : bouton pieces = seule demande « ReviveCoins » (le serveur debite)",
+				#runLog == n0 + 1 and runLog[#runLog][1] == "ReviveCoins"
+			)
+			UpdateRemote.OnClientEvent:Fire(
+				"ReviveOffer",
+				{ ProductId = 123, Price = 45, CoinCost = 900, CoinAvailable = false, Seconds = 7, Max = 3, Left = 3 }
+			)
+			advance(0.05)
+			check("vue v3 : pieces insuffisantes = bouton grise", coinBtn.BackgroundColor3.R < 0.4)
+			offer:FindFirstChild("ReviveSkip").Activated:Fire()
+			advance(0.05)
+			check(
+				"vue v3 : la croix refuse (« DeclineRevive ») et ferme le panneau",
+				offer.Visible == false and runLog[#runLog][1] == "DeclineRevive"
+			)
+			check("vue v3 : aucune erreur client", #warnings == warn0)
+		end
 		local sent = #rawget(Remotes.Tame, "_firedServer")
 		uis.InputBegan:Fire(
 			{ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.E },
@@ -2253,7 +2340,19 @@ do
 				return false
 			end)())
 			check("client : indicateur de cible valide", gui:FindFirstChild("Target").Text:find("VERROUILL") ~= nil)
-			check("client : camera accelere (FOV > 70)", workspace.CurrentCamera.FieldOfView > 70.5)
+			check(
+				"client : camera accelere (FOV > FOV de base 50 de la vue du dessus)",
+				workspace.CurrentCamera.FieldOfView > 50.5 and workspace.CurrentCamera.FieldOfView < 70
+			)
+			do
+				local highlights = 0
+				for _, d in ipairs(workspace:GetDescendants()) do
+					if d.ClassName == "Highlight" then
+						highlights += 1
+					end
+				end
+				check("client : un seul Highlight (limite Roblox : 31), jaune", highlights == 1)
+			end
 			UpdateRemote.OnClientEvent:Fire(
 				"Rope",
 				{ Animal = "Zebra", TargetPos = wild:GetPivot().Position, RopeTime = 0.18 }

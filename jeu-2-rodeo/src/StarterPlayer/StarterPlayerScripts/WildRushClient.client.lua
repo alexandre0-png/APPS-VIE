@@ -23,6 +23,16 @@ local Theme = require(WildRush:WaitForChild("Theme"))
 local EquipSkinRemote = Remotes:WaitForChild("EquipSkin")
 local TouchGesture = require(WildRush:WaitForChild("TouchGesture"))
 local RunSummary = require(WildRush:WaitForChild("RunSummary"))
+local CameraRig = require(WildRush:WaitForChild("CameraRig"))
+local HudLayout = require(WildRush:WaitForChild("HudLayout"))
+local ReviveView = require(WildRush:WaitForChild("ReviveView"))
+-- GuiService : facultatif (insets de l'ecran, menu Roblox) ; absent du banc d'essai
+local GuiService = (function()
+	local ok, service = pcall(function()
+		return game:GetService("GuiService")
+	end)
+	return ok and service or nil
+end)()
 local QuestModel = require(script.Parent:WaitForChild("QuestModel"))
 
 -- Environnement (decor et eclairage par biome) : modules facultatifs, jamais bloquants pour le jeu.
@@ -121,7 +131,8 @@ do
 		warn("RideFX indisponible : " .. tostring(RideFXModule))
 	end
 end
-local fovTarget = 70
+local BASE_FOV = CameraRig.BaseFov
+local fovTarget = BASE_FOV
 local shakeUntil = 0
 local discovery = nil -- { Pos, Until } : ralenti de decouverte en cours (cosmetique ; la course continue cote serveur)
 local discoveriesThisSession = 0 -- decouvertes d'especes vues par ce client : la premiere a le ralenti long
@@ -219,8 +230,27 @@ local function createBar(name, position, size, color)
 	return back, fill, text
 end
 
-local coinsLabel = createLabel("Coins", "PIÈCES : 0", UDim2.new(0.02, 0, 0, 58), UDim2.new(0.15, 0, 0.045, 0)) -- sous la barre Roblox (IgnoreGuiInset)
-local distanceLabel = createLabel("Distance", "DISTANCE : 0", UDim2.new(0.42, 0, 0.02, 0), UDim2.new(0.16, 0, 0.045, 0))
+-- HUD minimal (reference mobile) : distance en gros texte blanc a contour sombre, compteurs discrets dessous, sans cadre.
+-- Les positions viennent de HudLayout (pixels, sous la barre Roblox) : voir layoutHud plus bas.
+local coinsLabel = createLabel("Coins", "PIÈCES : 0", UDim2.new(0, 12, 0, 110), UDim2.new(0, 180, 0, 24))
+local distanceLabel = createLabel("Distance", "0m", UDim2.new(0, 12, 0, 60), UDim2.new(0, 200, 0, 50))
+local function plainHudText(label, align)
+	label.BackgroundTransparency = 1
+	label.TextScaled = false
+	label.TextXAlignment = align or Enum.TextXAlignment.Left
+	label.TextStrokeTransparency = 1
+	local corner = label:FindFirstChildOfClass("UICorner")
+	if corner then
+		corner:Destroy()
+	end
+	local stroke = Instance.new("UIStroke") -- contour noir de 2 px
+	stroke.Color = rgb(Theme.Palette.Outline)
+	stroke.Thickness = 2
+	stroke.Parent = label
+end
+plainHudText(coinsLabel)
+plainHudText(distanceLabel)
+distanceLabel.Visible = false -- visible seulement en course et sur l'ecran de fin
 local animalLabel = createLabel("Animal", "", UDim2.new(0.38, 0, 0.075, 0), UDim2.new(0.24, 0, 0.04, 0))
 animalLabel.Visible = false
 local mountNameToken = 0
@@ -256,46 +286,119 @@ local bossButton = createButton(
 )
 -- OFFRE DE REVIVE : apparait a chaque defaite (3 revives par course au plus). Deux voies : produit Robux (valide par recu)
 -- et seconde chance en PIECES (une par course ; le serveur decide : solde, limites, debit et reapparition ensemble).
+-- Presentation comme la reference : panneau violet « Continuer ? », compte a rebours en grand chiffre, deux boutons
+-- (revive Robux a gauche, seconde chance en PIECES a droite avec son prix), croix pour refuser. Contenu : ReviveView (pur).
 local reviveFrame = Instance.new("Frame")
 reviveFrame.Name = "ReviveOffer"
 reviveFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-reviveFrame.Position = UDim2.new(0.5, 0, 0.45, 0)
-reviveFrame.Size = UDim2.new(0.5, 0, 0.4, 0)
-reviveFrame.BackgroundColor3 = rgb(Theme.Palette.Outline)
-reviveFrame.BackgroundTransparency = 0.1
+reviveFrame.Position = UDim2.new(0.5, 0, 0.62, 0)
+reviveFrame.Size = UDim2.new(0, 400, 0, 260)
+reviveFrame.BackgroundColor3 = rgb(Theme.Palette.GuidePurple)
+reviveFrame.BackgroundTransparency = 0.08
 reviveFrame.Visible = false
 reviveFrame.ZIndex = 20
 reviveFrame.Parent = gui
 round(reviveFrame, 16)
--- petit ecran : largeur et hauteur minimales pour garder texte et boutons lisibles et faciles a toucher
-local reviveLimit = Instance.new("UISizeConstraint")
-reviveLimit.MinSize = Vector2.new(260, 190)
-reviveLimit.Parent = reviveFrame
-local reviveTitle = createLabel("ReviveTitle", "PERDU !", UDim2.new(0.05, 0, 0.05, 0), UDim2.new(0.9, 0, 0.28, 0))
-local reviveBuy = createButton("ReviveBuy", "REVIVRE", UDim2.new(0.05, 0, 0.3, 0), UDim2.new(0.9, 0, 0.22, 0))
-local reviveCoins = createButton(
-	"ReviveCoins",
-	"SECONDE CHANCE",
-	UDim2.new(0.05, 0, 0.54, 0),
-	UDim2.new(0.9, 0, 0.22, 0),
-	Color3.fromRGB(150, 110, 30)
-)
-local reviveSkip = createButton(
-	"ReviveSkip",
-	"NON MERCI",
-	UDim2.new(0.25, 0, 0.8, 0),
-	UDim2.new(0.5, 0, 0.16, 0),
-	Color3.fromRGB(90, 90, 90)
-)
-for _, obj in ipairs({ reviveTitle, reviveBuy, reviveCoins, reviveSkip }) do
-	obj.Parent = reviveFrame
-	obj.ZIndex = 21
-	obj.TextWrapped = true
+do
+	local frameStroke = Instance.new("UIStroke")
+	frameStroke.Color = rgb(Theme.Palette.Outline)
+	frameStroke.Thickness = 3
+	frameStroke.Parent = reviveFrame
 end
-reviveBuy.Active = true
-reviveCoins.Active = true
+local function reviveText(name, position, size, textColor)
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.BackgroundTransparency = 1
+	label.Position = position
+	label.Size = size
+	label.TextColor3 = textColor or rgb(Theme.Palette.White)
+	label.TextScaled = false
+	label.TextWrapped = true
+	label.TextStrokeTransparency = 1
+	label.Font = FONT
+	label.ZIndex = 21
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = rgb(Theme.Palette.Outline)
+	stroke.Thickness = 2
+	stroke.Parent = label
+	label.Parent = reviveFrame
+	return label
+end
+local reviveTitle = reviveText("ReviveTitle", UDim2.new(0.1, 0, 0.02, 0), UDim2.new(0.8, 0, 0.2, 0))
+local reviveCount = reviveText("ReviveCount", UDim2.new(0.3, 0, 0.2, 0), UDim2.new(0.4, 0, 0.28, 0))
+local reviveSub = reviveText("ReviveSub", UDim2.new(0.05, 0, 0.48, 0), UDim2.new(0.9, 0, 0.1, 0))
+local function reviveButton(name, color)
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.BackgroundColor3 = color
+	b.TextColor3 = rgb(Theme.Palette.White)
+	b.TextScaled = false
+	b.TextYAlignment = Enum.TextYAlignment.Bottom
+	b.Font = FONT
+	b.AutoButtonColor = true
+	b.Active = true
+	b.ZIndex = 21
+	b.Parent = reviveFrame
+	round(b, 12)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = rgb(Theme.Palette.Outline)
+	stroke.Thickness = 2
+	stroke.Parent = b
+	local caption = Instance.new("TextLabel")
+	caption.Name = "Caption"
+	caption.BackgroundTransparency = 1
+	caption.Position = UDim2.new(0, 4, 0, 3)
+	caption.Size = UDim2.new(1, -8, 0.4, 0)
+	caption.TextColor3 = rgb(Theme.Palette.White)
+	caption.TextScaled = false
+	caption.TextSize = 13
+	caption.Font = FONT
+	caption.TextWrapped = true
+	caption.ZIndex = 22
+	caption.Parent = b
+	return b, caption
+end
+local reviveBuy, reviveBuyCaption = reviveButton("ReviveBuy", Color3.fromRGB(150, 95, 215))
+local reviveCoins, reviveCoinsCaption = reviveButton("ReviveCoins", Color3.fromRGB(70, 130, 210))
+local reviveSkip = Instance.new("TextButton") -- croix rouge dans le coin : refuser
+reviveSkip.Name = "ReviveSkip"
+reviveSkip.Text = "X"
+reviveSkip.AnchorPoint = Vector2.new(0.5, 0.5)
+reviveSkip.Position = UDim2.new(1, -8, 0, 8)
+reviveSkip.Size = UDim2.new(0, 44, 0, 44)
+reviveSkip.BackgroundColor3 = rgb(Theme.Button.Red)
+reviveSkip.TextColor3 = rgb(Theme.Palette.White)
+reviveSkip.TextScaled = true
+reviveSkip.Font = FONT
 reviveSkip.Active = true
+reviveSkip.ZIndex = 23
+reviveSkip.Parent = reviveFrame
+round(reviveSkip, 22)
+do
+	local skipStroke = Instance.new("UIStroke")
+	skipStroke.Color = rgb(Theme.Palette.Outline)
+	skipStroke.Thickness = 2
+	skipStroke.Parent = reviveSkip
+end
 local reviveProductId, reviveToken = nil, 0
+
+-- Tailles en pixels selon l'ecran (portrait : presque toute la largeur) ; appele aussi a chaque changement de taille.
+local function layoutRevive()
+	local size = gui.AbsoluteSize
+	local view = ReviveView.layout(size.X, size.Y)
+	reviveFrame.Size = UDim2.new(0, view.Panel.w, 0, view.Panel.h)
+	reviveTitle.TextSize = view.TitleSize
+	reviveCount.TextSize = view.CountSize
+	reviveSub.TextSize = math.max(12, math.floor(view.Panel.h * 0.06))
+	local bh = view.ButtonH
+	reviveBuy.Position = UDim2.new(0.04, 0, 1, -(bh + 12))
+	reviveBuy.Size = UDim2.new(0.44, 0, 0, bh)
+	reviveCoins.Position = UDim2.new(0.52, 0, 1, -(bh + 12))
+	reviveCoins.Size = UDim2.new(0.44, 0, 0, bh)
+	local label = math.clamp(math.floor(bh * 0.46), 18, 30)
+	reviveBuy.TextSize = label
+	reviveCoins.TextSize = label
+end
 
 local function hideReviveOffer()
 	reviveToken += 1
@@ -303,28 +406,42 @@ local function hideReviveOffer()
 end
 
 local function showReviveOffer(info)
+	layoutRevive()
 	reviveProductId = info.ProductId
-	reviveBuy.Visible = info.ProductId ~= nil
-	reviveBuy.Text = (type(info.Price) == "number" and info.Price > 0) and string.format("REVIVRE : %d R$", info.Price)
-		or "REVIVRE"
-	-- prix en pieces affiche AVANT confirmation ; grise (et refusee par le serveur) si le solde ou les limites l'interdisent
-	reviveCoins.Visible = type(info.CoinCost) == "number"
-	reviveCoins.Text = string.format("SECONDE CHANCE : %d PIÈCES", info.CoinCost or 0)
-	reviveCoins.BackgroundColor3 = info.CoinAvailable and Color3.fromRGB(150, 110, 30) or Color3.fromRGB(90, 90, 90)
+	local deadline = os.clock() + (info.Seconds or 25)
+	local function render()
+		local view = ReviveView.model(info, ReviveView.remaining(deadline, os.clock()))
+		reviveTitle.Text = view.Title
+		reviveCount.Text = view.CountText
+		reviveCount.TextColor3 = view.Urgent and Color3.fromRGB(255, 120, 100) or rgb(Theme.Palette.White)
+		reviveSub.Text = view.Sub
+		reviveBuy.Visible = view.Buy.Visible
+		reviveBuy.Text = view.Buy.Text
+		reviveBuyCaption.Text = view.Buy.Caption
+		-- prix en pieces affiche AVANT confirmation ; grise (et refusee par le serveur) si le solde ou les limites l'interdisent
+		reviveCoins.Visible = view.Coins.Visible
+		reviveCoins.Text = view.Coins.Text .. " PIÈCES"
+		reviveCoinsCaption.Text = view.Coins.Caption
+		reviveCoins.BackgroundColor3 = view.Coins.Enabled and Color3.fromRGB(205, 150, 40) or Color3.fromRGB(90, 90, 90)
+		-- le texte du bouton ne deborde jamais : taille bornee par la largeur du bouton (44 % du panneau)
+		local buttonW = reviveFrame.Size.X.Offset * 0.44 - 12
+		for _, b in ipairs({ reviveBuy, reviveCoins }) do
+			local chars = math.max(utf8.len(b.Text) or #b.Text, 1)
+			b.TextSize = math.clamp(
+				math.floor(buttonW / (chars * 0.62)),
+				14,
+				math.clamp(math.floor(reviveFrame.Size.Y.Offset * 0.14), 18, 30)
+			)
+		end
+		return view.Count
+	end
+	render()
 	reviveFrame.Visible = true
 	reviveToken += 1
 	local token = reviveToken
-	local deadline = os.clock() + (info.Seconds or 25)
 	task.spawn(function()
 		while reviveToken == token and reviveFrame.Visible do
-			local left = math.max(0, math.ceil(deadline - os.clock()))
-			reviveTitle.Text = string.format(
-				"PERDU ! (%d s) · repars 25 m en arrière · revive %d/%d",
-				left,
-				(info.Max or 3) - (info.Left or 1) + 1,
-				info.Max or 3
-			)
-			if left <= 0 then
+			if render() <= 0 then
 				break
 			end
 			task.wait(0.25)
@@ -419,7 +536,8 @@ local function renderBossInfo()
 	bossInfo.Text = text
 	bossInfo.Visible = true
 end
-local seasonLabel = createLabel("Gems", "SAISON : 0", UDim2.new(0.02, 0, 0, 100), UDim2.new(0.2, 0, 0.05, 0))
+local seasonLabel = createLabel("Gems", "SAISON : 0", UDim2.new(0, 12, 0, 134), UDim2.new(0, 180, 0, 24))
+plainHudText(seasonLabel)
 local zooButton =
 	createButton("ZooButton", "ZOO", UDim2.new(0.02, 0, 0.18, 0), UDim2.new(0.09, 0, 0.07, 0), rgb(Theme.Button.Green))
 local shopButton = createButton(
@@ -468,6 +586,86 @@ local photoButton = createButton(
 	rgb(Theme.Button.Red)
 )
 photoButton.Visible = false
+
+-- Bouton pause « II » (haut a droite). Le serveur n'a pas de pause de course : il ouvre le menu Roblox (la course continue).
+local pauseButton = Instance.new("TextButton")
+pauseButton.Name = "PauseButton"
+pauseButton.Text = "II"
+pauseButton.BackgroundTransparency = 1
+pauseButton.TextColor3 = rgb(Theme.Palette.White)
+pauseButton.TextScaled = true
+styleText(pauseButton)
+pauseButton.TextStrokeTransparency = 1
+pauseButton.Visible = false
+pauseButton.Parent = gui
+do
+	local pauseStroke = Instance.new("UIStroke")
+	pauseStroke.Color = rgb(Theme.Palette.Outline)
+	pauseStroke.Thickness = 2
+	pauseStroke.Parent = pauseButton
+end
+pauseButton.Activated:Connect(function()
+	if GuiService then
+		pcall(function()
+			GuiService:SetMenuIsOpen(true)
+		end)
+	end
+end)
+
+-- MISE EN PAGE DU HUD : tout est calcule par HudLayout (pixels, sous la barre Roblox), relu quand la taille change.
+local function readInsets()
+	local top, left, right = 0, 0, 0
+	if GuiService then
+		pcall(function()
+			local topLeft, bottomRight = GuiService:GetGuiInset()
+			top, left, right = topLeft.Y, topLeft.X, bottomRight.X
+		end)
+		pcall(function()
+			local safe = GuiService:GetSafeZoneOffsets()
+			if type(safe) == "table" then
+				top = math.max(top, tonumber(safe.top) or 0)
+				left = math.max(left, tonumber(safe.left) or 0)
+				right = math.max(right, tonumber(safe.right) or 0)
+			end
+		end)
+	end
+	if top <= 0 then
+		top = 58 -- barre Roblox par defaut
+	end
+	return { top = top, left = left, right = right }
+end
+local hudLayout = nil
+local function applyRect(obj, r)
+	obj.Position = UDim2.new(0, r.x, 0, r.y)
+	obj.Size = UDim2.new(0, r.w, 0, r.h)
+end
+local function layoutHud()
+	local size = gui.AbsoluteSize
+	local L = HudLayout.compute(size.X, size.Y, readInsets())
+	hudLayout = L
+	applyRect(distanceLabel, L.Distance)
+	distanceLabel.TextSize = L.DistanceSize
+	applyRect(coinsLabel, L.Coins)
+	coinsLabel.TextSize = L.SmallSize
+	applyRect(seasonLabel, L.Season)
+	seasonLabel.TextSize = L.SmallSize
+	applyRect(pauseButton, L.Pause)
+	applyRect(angerBar, L.Anger)
+	applyRect(photoButton, L.Photo)
+	applyRect(messageLabel, L.Message)
+	messageLabel.TextWrapped = true
+	applyRect(animalLabel, L.Animal)
+	applyRect(bossInfo, L.Boss)
+	applyRect(laneStrip, L.Lanes)
+	-- rangee de boutons du bateau : jamais sous les compteurs
+	for _, button in ipairs({ zooButton, missionsButton, collectionButton, mapButton, shopButton }) do
+		button.Position = UDim2.new(button.Position.X.Scale, 0, 0, L.HubRowY)
+	end
+	tutorialUI:SetHud(L)
+	layoutRevive()
+end
+layoutHud()
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutHud)
 -- Flash blanc : ScreenGui separe, pour rester visible pendant que le HUD est cache.
 local flashGui = Instance.new("ScreenGui")
 flashGui.Name = "WildRushFlash"
@@ -1680,10 +1878,14 @@ UserInputService.InputChanged:Connect(function(input)
 	end
 end)
 
--- CAMERA : poursuite derriere et au-dessus du cavalier
+-- CAMERA : vue du dessus inclinee (~60 degres), derriere et au-dessus du cavalier, cap fixe vers l'avant (CameraRig, pur).
+-- Le cavalier reste dans le tiers inferieur de l'ecran ; la distance s'adapte au portrait mobile comme au paysage PC.
 
 local camera = workspace.CurrentCamera
 local cameraSnap = true -- recalage immediat de la camera aux transitions (bateau <-> course) : jamais de plongeon de 160 studs
+local cameraState = CameraRig.newState()
+local cameraRigCfg, cameraRigFor = nil, nil
+local cameraRecoverUntil = 0 -- apres le ralenti de decouverte : retour progressif vers la vue de course
 RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	camera = workspace.CurrentCamera
 	local character = player.Character
@@ -1707,12 +1909,34 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 		camera.FieldOfView = 70
 		return
 	end
-	local focus = root.Position
-	local desired = CFrame.lookAt(focus + Vector3.new(0, 13, 24), focus + Vector3.new(0, 3, -28))
+	-- reglages selon la taille de l'ecran (recalcules seulement quand elle change)
+	local vs = camera.ViewportSize
+	local vw, vh = 0, 0
+	if vs and vs.X > 50 and vs.Y > 50 then
+		vw, vh = vs.X, vs.Y
+	else
+		local abs = gui.AbsoluteSize
+		vw, vh = abs.X, abs.Y
+	end
+	local key = vw * 10007 + vh
+	if cameraRigFor ~= key then
+		cameraRigCfg, cameraRigFor = CameraRig.rig(vw, vh), key
+	end
+	if cameraSnap then
+		CameraRig.snap(cameraState)
+	end
+	local rp = root.Position
+	local pose = CameraRig.step(cameraState, { x = rp.X, y = rp.Y, z = rp.Z }, dt, cameraRigCfg)
+	local desired = CFrame.lookAt(
+		Vector3.new(pose.Position.x, pose.Position.y, pose.Position.z),
+		Vector3.new(pose.Look.x, pose.Look.y, pose.Look.z)
+	)
 	local targetFov = fovTarget
+	local blend = false
 	if discovery then
 		if os.clock() >= discovery.Until then
 			discovery = nil
+			cameraRecoverUntil = os.clock() + 0.8
 			letterTop.Visible = false
 			letterBottom.Visible = false
 		else
@@ -1720,9 +1944,18 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 			local animalPos = discovery.Pos
 			desired = CFrame.lookAt(animalPos + Vector3.new(0, 4, 12), animalPos + Vector3.new(0, 1.5, 0))
 			targetFov = GameConfig.Discovery.ZoomFov
+			blend = true
 		end
 	end
-	camera.CFrame = cameraSnap and desired or camera.CFrame:Lerp(desired, math.clamp(dt * 10, 0, 1))
+	blend = blend or os.clock() < cameraRecoverUntil
+	if cameraSnap then
+		camera.CFrame = desired
+		camera.FieldOfView = targetFov
+	elseif blend then
+		camera.CFrame = camera.CFrame:Lerp(desired, math.clamp(dt * 8, 0, 1))
+	else
+		camera.CFrame = desired -- le lissage est deja fait par CameraRig
+	end
 	cameraSnap = false
 	if os.clock() < shakeUntil then
 		camera.CFrame = camera.CFrame * CFrame.new((math.random() - 0.5) * 1.2, (math.random() - 0.5) * 1.2, 0)
@@ -1740,6 +1973,7 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 			end
 		end
 	end
+	fx:Ambient(root, dt, rideActive and not hubMode)
 	local valid, changed = fx:Update(root)
 	if changed then
 		targetLabel.Text = valid and "CIBLE VERROUILLÉE : MAINTIENS !" or "AUCUNE CIBLE"
@@ -1767,11 +2001,12 @@ local function onRunEnded(data)
 	clearLanes()
 	holding = false
 	fx:End()
-	fovTarget = 70
+	fovTarget = BASE_FOV
 	discovery = nil
 	letterTop.Visible = false
 	letterBottom.Visible = false
 	photoButton.Visible = false
+	pauseButton.Visible = false
 	targetLabel.Visible = false
 	keyLeft, keyRight, touchLeft, touchRight = false, false, false, false
 	direction = 0
@@ -1790,7 +2025,7 @@ local function onRunEnded(data)
 		mapButton.Visible, collectionButton.Visible, bossButton.Visible = false, false, false
 		playSound("Capture")
 		setCoins(data.Coins)
-		distanceLabel.Text = "DISTANCE : " .. tostring(data.Distance or 0)
+		distanceLabel.Text = HudLayout.distanceText(data.Distance)
 		tutorialUI:ShowRecap(data)
 		return
 	end
@@ -1806,7 +2041,7 @@ local function onRunEnded(data)
 	endZoo.Text = zooEnabled and "ZOO" or "ZOO (PAUSE)"
 	endZoo.BackgroundColor3 = zooEnabled and Color3.fromRGB(60, 120, 80) or Color3.fromRGB(80, 80, 80)
 	endScreen.Visible = true
-	distanceLabel.Text = "DISTANCE : " .. tostring(data.Distance or 0)
+	distanceLabel.Text = HudLayout.distanceText(data.Distance)
 	setCoins(data.Coins)
 	messageLabel.Text = string.format(
 		"%s  %dm  (+%d pièces)  RECORD : %d",
@@ -1917,6 +2152,8 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		end
 		hubCenter = data.Center
 		cameraSnap = true
+		pauseButton.Visible = false
+		distanceLabel.Visible = false
 		setDefaultControls(hubMode)
 		hubViewButton.Visible = hubMode
 		playButton.Visible = hubMode
@@ -1937,6 +2174,10 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 	elseif action == "RunStarted" then
 		setEnvironment("run")
 		cameraSnap = true
+		layoutHud()
+		pauseButton.Visible = true
+		distanceLabel.Visible = true
+		distanceLabel.Text = HudLayout.distanceText(0)
 		setDefaultControls(false)
 		if zooUI:IsOpen() then
 			zooUI:Close() -- pas de zoo ouvert pendant une course
@@ -1971,7 +2212,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 				and "GLISSE ← → · HAUT = SAUT · APPUI LONG SUR UNE CIBLE = LASSO"
 			or "A/D · ESPACE = SAUT · E OU CLIC MAINTENU (0,4 s) SUR UNE CIBLE = LASSO"
 	elseif action == "Hud" then
-		distanceLabel.Text = "DISTANCE : " .. tostring(data.Distance)
+		distanceLabel.Text = HudLayout.distanceText(data.Distance)
 		setCoins(data.Coins)
 		setAnger(data.Anger)
 		if data.Tame then
@@ -1988,7 +2229,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 	elseif action == "Leap" then
 		playSound("Leap")
 		fx:Begin(data.Radius)
-		fovTarget = 70 + math.clamp((data.Speed or 38) * 0.3, 8, 22)
+		fovTarget = BASE_FOV + math.clamp((data.Speed or 38) * 0.3, 8, 22) * 0.4
 		targetLabel.Visible = true
 		targetLabel.Text = "AUCUNE CIBLE"
 		targetLabel.BackgroundColor3 = Color3.fromRGB(30, 35, 30)
@@ -2006,7 +2247,14 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 	elseif action == "Missed" then
 		playSound("Crash")
 		fx:End()
-		fovTarget = 70
+		do
+			local missChar = player.Character
+			local missRoot = missChar and missChar:FindFirstChild("HumanoidRootPart")
+			if missRoot then
+				fx:Impact(missRoot.Position - Vector3.new(0, 2, 0)) -- eclats d'herbe a l'impact
+			end
+		end
+		fovTarget = BASE_FOV
 		targetLabel.Visible = false
 		messageLabel.Text = "RATÉ ! TU TOMBES…"
 	elseif action == "Captured" then
@@ -2015,7 +2263,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			announceCapture(data)
 		end
 		fx:End(data.Pos)
-		fovTarget = 70
+		fovTarget = BASE_FOV
 		targetLabel.Visible = false
 		tameBar.Visible = false
 		showMountName(string.upper(data.VariantName or data.DisplayName))
@@ -2048,7 +2296,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		hideReviveOffer()
 		playSound("Capture")
 		fx:End()
-		fovTarget = 70
+		fovTarget = BASE_FOV
 		targetLabel.Visible = false
 		tameBar.Visible = false
 		setAnger(0)
