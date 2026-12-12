@@ -211,6 +211,25 @@ function Economy.run(Config, Rules, minutes, opts)
 		end
 		return v
 	end
+	-- Anti-boucle (jeu réel seulement, opts.stream = false) : quand la rareté publiée suivante coûte au plus SAVE_RATIO fois l'œuf visé et n'a encore
+	-- jamais été achetée, le robot ne revend plus un pet de la MÊME rareté (ou plus haute) pour racheter un œuf de cette rareté : il épargne. Sans ça,
+	-- en projection (Peu commun publié à 99 pièces, Rare à 132), il revendait et rachetait ses Peu communs en boucle et n'atteignait jamais 70 % de
+	-- pièces pour le Rare (premier Rare instable : 11 à 28 min). Écarts de prix habituels (Commun 45 -> Rare 132, Rare -> Épique...) et raretés
+	-- >= TIER_GATE.pillar (Ultra Rare 42,9 Md -> Secret 45 Md : premier Secret inchangé) : règle inactive, mesures identiques au bit près. Flux de référence (stream vrai) : comportement d'origine. opts.churn = true rétablit l'ancien robot (comparaison).
+	-- Modèle du robot seulement : le jeu n'est pas touché.
+	local noChurn = not useBelt and opts.churn ~= true
+	local SAVE_RATIO = 2
+	local function saveFor(tier)
+		if tier >= Config.TIER_GATE.pillar then
+			return false -- dès Mythique, règle « joueur riche » ci-dessous : le robot continue d'éclore la même rareté (inchangé)
+		end
+		for u = tier + 1, shopMax do
+			if Config.tierLive(u) and (Config.EGG_PRICE[u] or 0) > 0 then
+				return log.firstEggTier[u] == nil and Config.EGG_PRICE[u] <= SAVE_RATIO * Config.EGG_PRICE[tier]
+			end
+		end
+		return false
+	end
 	local function makeRoom(tier, doSell, price)
 		local i = freeSlot()
 		if not i and sellPets then
@@ -218,7 +237,7 @@ function Economy.run(Config, Rules, minutes, opts)
 			-- lot 9 : le robot continue d'éclore (comme un joueur réel qui fait grandir sa maison) : il revend son pet le plus faible si ce pet rapporte
 			-- moins que le seuil, OU s'il est d'une rareté inférieure à celle de l'œuf, OU (dès Mythique) de la même rareté quand l'œuf coûte moins de 0,5 % de ses pièces
 			-- (le joueur riche continue d'éclore pour une meilleure taille ou mutation ; opts.hatchHappy, vrai par défaut)
-			if wi and (wv < sellBelow(tier) or (hatchHappy and (Config.PETS[slots[wi].p].tier < tier or (Config.PETS[slots[wi].p].tier == tier and tier >= Config.TIER_GATE.pillar and (price or math.huge) <= 0.005 * coins)))) then
+			if wi and ((wv < sellBelow(tier) and not (noChurn and Config.PETS[slots[wi].p].tier >= tier and saveFor(tier))) or (hatchHappy and (Config.PETS[slots[wi].p].tier < tier or (Config.PETS[slots[wi].p].tier == tier and tier >= Config.TIER_GATE.pillar and (price or math.huge) <= 0.005 * coins)))) then
 				if doSell then
 					local v = Config.sellValue(slots[wi].p, slots[wi].s, slots[wi].m)
 					coins = coins + v

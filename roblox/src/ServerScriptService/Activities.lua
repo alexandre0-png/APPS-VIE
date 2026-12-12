@@ -16,6 +16,22 @@ local CollectionService = game:GetService("CollectionService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 
 local Activities = {}
+-- Avertissement court « [Module] message » sans spam (Shared/LogLine, fenêtre partagée par tout le serveur) ; non bloquant (FindFirstChild) ;
+-- repli : warn brut au même format si le module est introuvable (tests hors Roblox).
+local logLine = nil
+local function logWarn(tag, msg)
+	if not logLine then
+		local ok, m = pcall(function()
+			return require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("LogLine"))
+		end)
+		logLine = (ok and type(m) == "table" and type(m.warn) == "function") and m or nil
+	end
+	if logLine then
+		logLine.warn(tag, msg)
+	else
+		warn("[" .. tostring(tag) .. "] " .. tostring(msg))
+	end
+end
 
 
 local function destroy(inst)
@@ -713,7 +729,7 @@ function Activities.start(ctx)
 			end
 		end)
 		if not ok then
-			warn("[Activities] " .. tostring(err))
+			logWarn("Activities", tostring(err))
 		end
 	end)
 
@@ -775,7 +791,7 @@ function Activities.start(ctx)
 		while true do
 			local ok, err = pcall(api.step, clock())
 			if not ok then
-				warn("[Activities] " .. tostring(err))
+				logWarn("Activities", tostring(err))
 			end
 			task.wait(1)
 		end

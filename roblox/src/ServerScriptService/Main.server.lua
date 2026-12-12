@@ -63,26 +63,9 @@ local K8 = {
 	Sellers = require(script.Parent:WaitForChild("Sellers")), DecorData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DecorData")), sellers = nil, -- lot 16 : 8 vendeurs PNJ autour du kiosque
 }
 K8.log = K8.DebugLog.print
--- Avertissement court « [Module] message », TOUJOURS affiché (vrai problème, pas du journal). Anti-spam : une ligne identique n'est réécrite qu'au plus une
--- fois par K8.WARN.window secondes, avec le nombre de répétitions tues entre-temps (aucune information perdue). Mémoire bornée (K8.WARN.max lignes distinctes).
-K8.WARN = { window = 60, max = 200, seen = {}, count = 0 }
-function K8.warn(tag, msg)
-	local line = "[" .. tostring(tag) .. "] " .. tostring(msg)
-	local W, now = K8.WARN, os.clock()
-	local s = W.seen[line]
-	if s and now - s.at < W.window then
-		s.muted = s.muted + 1
-		return
-	end
-	if not s then
-		if W.count >= W.max then
-			W.seen, W.count = {}, 0
-		end
-		W.count = W.count + 1
-	end
-	W.seen[line] = { at = now, muted = 0 }
-	warn(line .. ((s and s.muted > 0) and (" (+" .. s.muted .. " répétition(s) tue(s) en " .. W.window .. " s)") or ""))
-end
+-- Avertissement court « [Module] message », TOUJOURS affiché (vrai problème, pas du journal) : module partagé Shared/LogLine (anti-spam : une ligne
+-- identique au plus une fois par minute, avec le nombre de répétitions tues ; 200 lignes distinctes au plus). Même fenêtre que Hub et les modules serveur.
+K8.warn = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LogLine")).warn
 -- Lot 15 : PNJ, série de 7 jours, quêtes bonus et hebdomadaires, sac d'œufs, rotation, événements. UNE seule variable locale (limite de 200) : modules,
 -- remote serveur -> client « Npc » (les demandes du client passent par Action : npcAnswer, npcOff, daily, bagPlace, bonusClaim, weeklyClaim, plumeBuy),
 -- carnets d'offres par joueur (mémoire, vidés au départ) et fonctions (bloc « Lot 15 » plus bas).

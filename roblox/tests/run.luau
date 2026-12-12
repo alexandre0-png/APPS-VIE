@@ -1278,6 +1278,32 @@ do
 		-- LOT 16 : écart du lot 9 corrigé (pire cas 4,5 jours) : apparition Secret 0,008 -> 0,004 %, prix du tapis 48 -> 45 Md (règle 3), tirage rare sur le
 		-- second flux de tests/Economy.lua (RYTHME_NOTES.md). Borne : chaque graine entre 0,75 x 1 semaine et 1,25 x 2 semaines.
 		check("Rythme (sans tapis, jeu réel, projection du lot 11) : premier Secret acheté en boutique entre 5,25 et 17,5 jours de jeu actif sur chaque graine (cible 1 à 2 semaines) : " .. sTxt, sOk)
+		-- Joueur-robot sans boucle revente / rachat (tests/Economy.lua, `noChurn`) : en projection (Peu commun publié à 99 pièces, Rare à 132), l'ancien
+		-- robot (opts.churn = true) revendait et rachetait ses Peu communs et ne gardait jamais 70 % du prix du Rare (premier Rare vers 11 à 28 min).
+		-- Le nouveau épargne tant que le premier Rare n'est pas acheté. Jeu réel sans projection : mesures identiques au bit près (règle inactive).
+		local rareTxt, rareOk, oldTxt, oldOk = "", true, "", true
+		for seed = 1, 5 do
+			local v = Economy.simulate(Config, Rules, 30, { seed = seed, projected = true, stream = false }).firstPetTier[3]
+			local o = Economy.simulate(Config, Rules, 30, { seed = seed, projected = true, stream = false, churn = true }).firstPetTier[3]
+			rareTxt = rareTxt .. (seed > 1 and " / " or "") .. (v and string.format("%dm%02d", math.floor(v / 60), math.floor(v % 60)) or "-")
+			oldTxt = oldTxt .. (seed > 1 and " / " or "") .. (o and string.format("%dm%02d", math.floor(o / 60), math.floor(o % 60)) or "> 30m")
+			rareOk = rareOk and v ~= nil and v <= 12 * 60
+			oldOk = oldOk and (o == nil or o > (v or 0))
+		end
+		check("Robot sans boucle revente / rachat (projection, jeu réel) : premier Rare en 12 min au plus sur chaque graine : " .. rareTxt .. " (ancien robot : " .. oldTxt .. ")", rareOk and oldOk)
+		local same = true
+		for seed = 1, 2 do
+			local a = Economy.simulate(Config, Rules, 180, { seed = seed, stream = false })
+			local b = Economy.simulate(Config, Rules, 180, { seed = seed, stream = false, churn = true })
+			for tier = 1, 6 do
+				same = same and a.firstPetTier[tier] == b.firstPetTier[tier]
+			end
+			for lv = 2, 8 do
+				same = same and a.baseLevelAt[lv] == b.baseLevelAt[lv]
+			end
+			same = same and a.final.earned == b.final.earned and a.final.hatched == b.final.hatched
+		end
+		check("Robot sans boucle : jeu réel sans projection (Commun 45 -> Rare 132) identique à l'ancien robot au bit près (3 h, graines 1 et 2)", same)
 		-- LOT 16 : espérance du premier Secret / Divin = premier passage du tapis où le robot peut payer l'œuf (simulation) + attente moyenne d'une
 		-- apparition achetée (intervalle du tapis / (poids standard x part de 50 %)). Le Divin reste un tirage : sur une graine, l'instant réel varie
 		-- de quelques jours à plusieurs mois (information affichée) ; c'est l'espérance qui vise « environ 2 mois ».

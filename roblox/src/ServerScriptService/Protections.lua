@@ -15,6 +15,22 @@ local CollectionService = game:GetService("CollectionService")
 local Defense = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Defense"))
 
 local Protections = {}
+-- Avertissement court « [Module] message » sans spam (Shared/LogLine, fenêtre partagée par tout le serveur) ; non bloquant (FindFirstChild) ;
+-- repli : warn brut au même format si le module est introuvable (tests hors Roblox).
+local logLine = nil
+local function logWarn(tag, msg)
+	if not logLine then
+		local ok, m = pcall(function()
+			return require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("LogLine"))
+		end)
+		logLine = (ok and type(m) == "table" and type(m.warn) == "function") and m or nil
+	end
+	if logLine then
+		logLine.warn(tag, msg)
+	else
+		warn("[" .. tostring(tag) .. "] " .. tostring(msg))
+	end
+end
 
 local function utcDay()
 	return os.time() // 86400
@@ -214,7 +230,7 @@ function Protections.init(deps)
 		task.defer(function()
 			local ok, err = pcall(M.onHold, prompt, player)
 			if not ok then
-				warn("[Protections] " .. tostring(err))
+				logWarn("Protections", tostring(err))
 			end
 		end)
 	end)
@@ -424,7 +440,7 @@ function Protections.init(deps)
 				if type(s.data) == "table" and s.player and s.player.Parent then
 					local ok, err = pcall(M.refresh, s, false)
 					if not ok then
-						warn("[Protections] " .. tostring(err))
+						logWarn("Protections", tostring(err))
 					end
 				end
 			end

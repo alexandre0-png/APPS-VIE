@@ -9,6 +9,7 @@ local MemoryStoreService = game:GetService("MemoryStoreService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local DebugLog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DebugLog")) -- journal de démarrage : Studio ou Config.DEBUG_LOG (warn toujours)
+local LogLine = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LogLine")) -- warn court « [Module] message » sans spam (toujours affiché)
 if Config.Game.roleFor(game.PlaceId) == "game" then
 	return -- lieu de jeu : le code de la partie (Main) s'en charge
 end
@@ -133,7 +134,7 @@ do
 	if ok then
 		map = m
 	else
-		warn("[Hub] MemoryStore indisponible : pas de liste de parties d'amis (" .. tostring(m) .. ")")
+		LogLine.warn("Hub", "MemoryStore indisponible : pas de liste de parties d'amis (" .. tostring(m) .. ")")
 	end
 end
 
@@ -359,7 +360,7 @@ Players.PlayerAdded:Connect(function(player)
 			end
 		end)
 		if not okSeen then
-			warn("[Hub] mémoire du survol indisponible (pas de survol) : " .. tostring(err))
+			LogLine.warn("Hub", "mémoire du survol indisponible (pas de survol) : " .. tostring(err))
 		end
 		if player.Parent and player:GetAttribute("HubFirst") ~= true then
 			player:SetAttribute("HubFirst", false) -- réponse donnée : le client ne joue rien

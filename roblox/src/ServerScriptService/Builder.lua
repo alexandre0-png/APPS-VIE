@@ -16,6 +16,22 @@ local TrapsMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shar
 local DecorMod = require(script.Parent:WaitForChild("Decor")) -- lot 8B-décor : modèles Blender des lots 15 à 17 (repli procédural)
 local HouseLayoutMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HouseLayout")) -- lot modèles texturés : maisons r2 entrables
 local SecurityMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Security")) -- mission Monde : modules de sécurité de la base (règles pures)
+-- Avertissement court « [Module] message » sans spam (Shared/LogLine, fenêtre partagée par tout le serveur) ; non bloquant (FindFirstChild) ;
+-- repli : warn brut au même format si le module est introuvable (tests hors Roblox).
+local logLine = nil
+local function logWarn(tag, msg)
+	if not logLine then
+		local ok, m = pcall(function()
+			return require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("LogLine"))
+		end)
+		logLine = (ok and type(m) == "table" and type(m.warn) == "function") and m or nil
+	end
+	if logLine then
+		logLine.warn(tag, msg)
+	else
+		warn("[" .. tostring(tag) .. "] " .. tostring(msg))
+	end
+end
 PlacementMod.MapGeo = MapGeoMod
 PlacementMod.yield = function()
 	task.wait()
@@ -1943,7 +1959,7 @@ function Builder.dressGraphics(_assets)
 			return GraphicsMod.groundPlan(Config, P, blockers)
 		end)
 		if not okP then
-			warn("[Builder] sol : plan impossible : " .. tostring(plan))
+			logWarn("Builder", "sol : plan impossible : " .. tostring(plan))
 			return
 		end
 		local cap = Config.GRAPHICS.budgetParts
@@ -2833,7 +2849,7 @@ function Builder.build()
 		if okS then
 			sceneryParts += countS or 0
 		else
-			warn("[Builder] décor « " .. name .. " » : " .. tostring(countS))
+			logWarn("Builder", "décor « " .. name .. " » : " .. tostring(countS))
 		end
 	end
 	deco("relief", function()
@@ -2894,7 +2910,7 @@ function Builder.build()
 				if okS then
 					sceneryParts += countS
 				else
-					warn("[Builder] décor du territoire " .. t.key .. " : " .. tostring(countS))
+					logWarn("Builder", "décor du territoire " .. t.key .. " : " .. tostring(countS))
 				end
 			end
 			local zone = Config.ZONES[t.rival]
@@ -3197,7 +3213,7 @@ function Builder.build()
 	result.partCount = total
 	result.sceneryParts = sceneryParts
 	if total > Config.Map.budgetParts then
-		warn("[Builder] budget mobile dépassé : " .. total .. " Parts (budget " .. Config.Map.budgetParts .. "). Réduis le décor (Scenery) ou Config.Map.budgetParts.")
+		logWarn("Builder", "budget mobile dépassé : " .. total .. " Parts (budget " .. Config.Map.budgetParts .. "). Réduis le décor (Scenery) ou Config.Map.budgetParts.")
 	else
 		DebugLog.print("[Builder] carte construite : " .. total .. " Parts (budget " .. Config.Map.budgetParts .. ")")
 	end

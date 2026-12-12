@@ -28,6 +28,22 @@ local HatchFloor = require(game:GetService("ReplicatedStorage"):WaitForChild("Sh
 local ZoneIntro = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ZoneIntro")) -- mission vol/gardiens : identifiants des cinématiques de zone (d.cine)
 local TradeMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Trade")) -- lot 21 : compteurs des échanges entre joueurs (champ trade)
 local Act = { R = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ActivitiesRules")), D = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ActivitiesData")) } -- lot 23 : activités (champ act : compteurs du jour, œuf de la couveuse)
+-- Avertissement court « [Module] message » sans spam (Shared/LogLine, fenêtre partagée par tout le serveur) ; non bloquant (FindFirstChild) ;
+-- repli : warn brut au même format si le module est introuvable (tests hors Roblox).
+local logLine = nil
+local function logWarn(tag, msg)
+	if not logLine then
+		local ok, m = pcall(function()
+			return require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("LogLine"))
+		end)
+		logLine = (ok and type(m) == "table" and type(m.warn) == "function") and m or nil
+	end
+	if logLine then
+		logLine.warn(tag, msg)
+	else
+		warn("[" .. tostring(tag) .. "] " .. tostring(msg))
+	end
+end
 
 local STORE_NAME = "ChipeOeufs_v1"
 local CASTLE_NAME = "ChipeOeufs_Castle_v1"
@@ -145,7 +161,7 @@ local function markApiBlocked(err)
 	if Diag.isStudioApiError(err) then
 		if not apiBlocked then
 			apiBlocked = true
-			warn("[Data] Studio sans accès aux API : mode mémoire (rien n'est sauvegardé, pas de classement). Pour tester les sauvegardes : Game Settings > Security > Enable Studio Access to API Services.")
+			logWarn("Data", "Studio sans accès aux API : mode mémoire (rien n'est sauvegardé, pas de classement). Pour tester les sauvegardes : Game Settings > Security > Enable Studio Access to API Services.")
 		end
 		return true
 	end
@@ -745,17 +761,17 @@ function Data.load(player)
 		if ok and not lockedElsewhere then
 			local d, newer = merge(unwrap(result))
 			if newer then
-				warn("[Data] " .. player.Name .. " : données d'une version plus récente du jeu, sauvegarde désactivée pour ne rien écraser")
+				logWarn("Data", player.Name .. " : données d'une version plus récente du jeu, sauvegarde désactivée pour ne rien écraser")
 			end
 			return d, newer
 		end
 		if ok then
-			warn("[Data] " .. player.Name .. " est encore verrouillé sur un autre serveur (" .. attempt .. "/8)")
+			logWarn("Data", player.Name .. " est encore verrouillé sur un autre serveur (" .. attempt .. "/8)")
 			task.wait(4)
 		elseif markApiBlocked(result) then
 			return Data.default(), true
 		else
-			warn("[Data] Chargement échoué (" .. attempt .. "/8) : " .. tostring(result))
+			logWarn("Data", "Chargement échoué pour " .. player.Name .. " (" .. attempt .. "/8) : " .. tostring(result))
 			task.wait(1.5)
 		end
 	end
@@ -812,13 +828,13 @@ function Data.save(player, d, release)
 			break
 		end
 		if abort then
-			warn("[Data] " .. player.Name .. " : verrou pris par un autre serveur, sauvegarde annulée")
+			logWarn("Data", player.Name .. " : verrou pris par un autre serveur, sauvegarde annulée")
 			break
 		end
 		if markApiBlocked(err) then
 			break
 		end
-		warn("[Data] Sauvegarde échouée pour " .. player.Name .. " (" .. attempt .. "/" .. SAVE_RETRIES .. ") : " .. tostring(err))
+		logWarn("Data", "Sauvegarde échouée pour " .. player.Name .. " (" .. attempt .. "/" .. SAVE_RETRIES .. ") : " .. tostring(err))
 		task.wait(1.5 * attempt)
 	end
 	saving[k] = nil
@@ -867,7 +883,7 @@ function Data.logRavenBatch(entries)
 		if markApiBlocked(err) then
 			return false
 		end
-		warn("[RavenLog] écriture échouée (" .. attempt .. "/" .. Config.REMOTE_STEAL.logTries .. ") : " .. tostring(err))
+		logWarn("RavenLog", "écriture échouée (" .. attempt .. "/" .. Config.REMOTE_STEAL.logTries .. ") : " .. tostring(err))
 		if attempt < Config.REMOTE_STEAL.logTries then
 			task.wait(2 * attempt)
 		end
@@ -884,7 +900,7 @@ function Data.logRavenBatch(entries)
 		if okP then
 			ravenPruned = day
 		else
-			warn("[RavenLog] nettoyage des vieilles clés échoué (retenté plus tard, l'écriture est conservée) : " .. tostring(errP))
+			logWarn("RavenLog", "nettoyage des vieilles clés échoué (retenté plus tard, l'écriture est conservée) : " .. tostring(errP))
 		end
 	end
 	return true

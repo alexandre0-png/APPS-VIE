@@ -65,6 +65,14 @@ Réellement lancés (lupa ; stylua, selene, rojo, Lune absents : **non exécuté
 - Sauvegarde : verrou de session, migration de version, nouvelles tentatives, libération du verrou à la sortie.
 - Anti-triche : `PromptButtonHoldBegan` côté serveur, contrôle de vitesse.
 
+## Passe « suivis : LogLine, client hors Studio, robot sans boucle » (2026-12-12, branche claude/followups-3e0d3f)
+
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : ✅ aucun problème (code de sortie 0).
+- `python3 roblox/tools/run_tests.py` : 6276 réussis, 0 échoué (280 s ; base 6261 + 15).
+- `python3 roblox/tests/run_debuglog.py` : 29 réussis ; `python3 roblox/tools/sim_economy.py rythme 480 15` et `proj 48 10` lancés (mesures dans CHANGELOG).
+- stylua, selene, rojo, Lune : non lancés dans cette passe.
+- Non vu dans Studio : warn `[Module]` et anti-répétition dans la Sortie, absence de l'étiquette chez un vrai joueur.
+
 ## Passe « sortie allégée (DebugLog) + catalogue unique ShopData » (2026-12-12)
 
 Réellement lancés (lupa ; stylua, selene, rojo, Lune non lancés dans cette passe) :

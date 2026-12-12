@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Spawn = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Spawn"))
 local DebugLog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DebugLog"))
+local LogLine = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LogLine")) -- warn court « [Module] message » sans spam (toujours affiché)
 
 local SpawnGuard = {}
 
@@ -76,7 +77,7 @@ function SpawnGuard.attach(opts)
 		end)
 		log(player.Name .. " replacé (" .. reason .. ") vers " .. string.format("%.0f, %.0f, %.0f", cf.X, cf.Y, cf.Z) .. " [" .. tally.total .. " au total]")
 		if n > 6 then
-			warn("[Spawn] (" .. opts.role .. ") plus de 6 sauvetages en une minute : un joueur retombe en boucle, vérifie le point de départ")
+			LogLine.warn("Spawn", "(" .. opts.role .. ") plus de 6 sauvetages en une minute : un joueur retombe en boucle, vérifie le point de départ")
 		end
 	end
 
@@ -133,13 +134,13 @@ function SpawnGuard.attach(opts)
 							loading[player] = true
 							noChar[player] = 0
 							tally.add("nochar", os.clock())
-							warn("[Spawn] (" .. opts.role .. ") " .. player.Name .. " sans personnage depuis " .. cfg.noCharTimeout .. " s : chargement forcé") -- anomalie : toujours affichée
+							LogLine.warn("Spawn", "(" .. opts.role .. ") " .. player.Name .. " sans personnage depuis " .. cfg.noCharTimeout .. " s : chargement forcé") -- anomalie : toujours affichée
 							task.spawn(function()
 								local ok, err = pcall(function()
 									player:LoadCharacterAsync()
 								end)
 								if not ok then
-									warn("[Spawn] (" .. opts.role .. ") LoadCharacterAsync a échoué pour " .. player.Name .. " : " .. tostring(err))
+									LogLine.warn("Spawn", "(" .. opts.role .. ") LoadCharacterAsync a échoué pour " .. player.Name .. " : " .. tostring(err))
 								end
 								loading[player] = nil
 							end)
