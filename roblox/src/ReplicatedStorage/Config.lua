@@ -163,10 +163,10 @@ Config.INCOME_GROWTH_MIN = 1.8
 -- Épique vers 5-8 min, Légendaire vers 15-20 min, Mythique après ~1 h, Cosmique après plusieurs heures ; première renaissance vers 1 h.
 Config.START_COINS = 50
 Config.FIRST_EGG_SECONDS = 12 -- lot 9 : l'œuf de départ (gratuit) éclot en 12 s (cible : première éclosion entre 10 et 15 s)
-Config.EGG_PRICE = { 45, 99, 220, 26000, 7500000, 609975778, 42933105815, 75000000000, 0, 1800000000000 } -- lot 9 : 10 raretés recalibrées (tests/Economy.lua, tools/sim_economy.py) ; Exclusif (9) jamais en pièces ; lot 16 : Mythique et Ultra Rare réajustés (RYTHME_NOTES.md)
+Config.EGG_PRICE = { 45, 99, 132, 26000, 7500000, 609975778, 42933105815, 45000000000, 0, 1080000000000 } -- lot 9 : 10 raretés recalibrées (tests/Economy.lua, tools/sim_economy.py) ; Exclusif (9) jamais en pièces ; lot 16 : Mythique et Ultra Rare réajustés (RYTHME_NOTES.md) ; sans tapis : Rare 220 -> 132, Secret 75 Md -> 45 Md, Divin 1,8 T -> 1,08 T (anciens prix effectifs du tapis, x 0,6 ; prix validés par la règle (3), affichés par le kiosque)
 -- La boutique d'œufs vend les raretés 1 à SHOP_MAX_TIER (offres fixes : rareté et prix affichés, aucun tirage payant).
 Config.SHOP_MAX_TIER = 10 -- mission Monde : la boutique d'œufs vend toutes les raretés payables en pièces (prix 0 = jamais en pièces : Exclusif)
-Config.HATCH = { 18, 20, 30, 106.14, 450, 527, 560, 600, 600, 900 } -- secondes (lot 9 : recalibrées ; l'œuf de départ éclot en Config.FIRST_EGG_SECONDS ; lot 16 : Épique, Mythique, Ultra Rare)
+Config.HATCH = { 18, 20, 20, 106.14, 450, 527, 560, 600, 600, 900 } -- secondes (lot 9 : recalibrées ; l'œuf de départ éclot en Config.FIRST_EGG_SECONDS ; lot 16 : Épique, Mythique, Ultra Rare ; sans tapis : Rare 30 -> 20 s)
 
 -- tier, emoji (UI), nom, revenu/s, couleur du modèle 3D, oreilles, extra
 Config.PETS = {
@@ -798,12 +798,13 @@ Config.COIN_PACK_MIN = 5000
 -- par R$). `timeToAffordCoin` = temps de jeu actif pour GAGNER `coinCost` pièces, mesuré par tests/Economy.lua (médiane de 5 graines, roster projeté du
 -- lot 11) pour 3 profils : débutant (profil neuf), milieu (après 10 h de jeu), avancé (après 100 h) ; recalculé par tools/sim_economy.py prix et
 -- vérifié par tests/run.luau : pour le débutant, 4 x timeRobux <= timeToAffordCoin <= 12 x timeRobux (chaque graine). L'Exclusif n'a pas de
--- prix en pièces (jamais vendu en pièces) : hors règle, documenté. coinCost : prix de référence de la règle (3) (ancien calibrage du lot 16, voir CHANGELOG).
+-- prix en pièces (jamais vendu en pièces) : hors règle, documenté. coinCost = Config.EGG_PRICE de la rareté (recalibrage sans tapis : UNE seule source
+-- de vérité, le kiosque affiche exactement le prix de la boutique ; testé par tests/run.luau).
 Config.PRICING_REF = { secondsPerRobux = Config.COIN_PACK_MINUTES * 60 / Config.PRODUCTS.CoinPack.robux, minRatio = 4, maxRatio = 12 }
 Config.PRICING = {
-	ExclusiveEgg = { tier = 6, coinCost = 609975778, robuxCost = 249, where = "boutique", timeToAffordCoin = { beginner = 22750, mid = 6420, advanced = 420 } },
-	EggSecret = { tier = 8, coinCost = 45000000000, robuxCost = 1499, where = "boutique", timeToAffordCoin = { beginner = 179220, mid = 146340, advanced = 26220 } },
-	EggDivine = { tier = 10, coinCost = 1080000000000, robuxCost = 6999, where = "boutique", timeToAffordCoin = { beginner = 625440, mid = 589620, advanced = 293700 } },
+	ExclusiveEgg = { tier = 6, coinCost = Config.EGG_PRICE[6], robuxCost = 249, where = "boutique", timeToAffordCoin = { beginner = 24420, mid = 5190, advanced = 540 } },
+	EggSecret = { tier = 8, coinCost = Config.EGG_PRICE[8], robuxCost = 1499, where = "boutique", timeToAffordCoin = { beginner = 171870, mid = 138600, advanced = 35580 } },
+	EggDivine = { tier = 10, coinCost = Config.EGG_PRICE[10], robuxCost = 6999, where = "boutique", timeToAffordCoin = { beginner = 638100, mid = 602460, advanced = 313740 } },
 	EggExclusive = { tier = 9, coinCost = nil, robuxCost = 3499, where = "jamais en pièces", timeToAffordCoin = nil },
 }
 function Config.timeRobux(robux)
@@ -2200,7 +2201,8 @@ Config.VFX = { quality = nil }
 -- Masquage des zones éloignées (client, sans StreamingEnabled) : masquées au-delà de cullAt studs du bord d'un domaine, réaffichées sous showAt.
 Config.Culling = { enabled = true, cullAt = 170, showAt = 140, interval = 1, batch = 150, refresh = 20 }
 
--- Diagnostic des modèles Blender : petit « Blender N/M » en bas à gauche (hub et partie) et rapport complet par F3. À repasser à false après le test.
+-- Diagnostic des modèles Blender : petit « Blender N/M » en bas à gauche (hub et partie) et rapport complet par F4, affichés SEULEMENT en Studio ou avec DEBUG_LOG = true
+-- (AssetReportUi.shouldShow + DebugLog.enabled) : les vrais joueurs ne voient jamais l'étiquette, même avec AssetReport = true.
 -- A9 : forceHatch = rareté (1 à 10) imposée à CHAQUE éclosion, pour voir les 10 animations et les espèces Secret / Exclusif / Divin dans Studio
 -- (acceptation du lot 10, test 3 du lot 11). DÉSACTIVÉ par défaut (false) et SANS EFFET en production : le serveur ne le lit qu'avec
 -- RunService:IsStudio() (Config.debugForceTier). Avec lui, toutes les fenêtres d'espèces d'événement sont ouvertes (A5) pour tester l'Exclusif.
@@ -2679,7 +2681,7 @@ Config.BASE_LEVELS2 = {
 	{ score = 1866, name = "Maison au garage", emoji = "🏘️", model = "l5", size = 64, slots = 2, income = 0.20, lock = 35 },
 	{ score = 4695, name = "Villa moderne", emoji = "🏢", model = "l6", size = 66, slots = 3, income = 0.30, lock = 40 },
 	{ score = 17754, name = "Grande villa", emoji = "🏰", model = "l7", size = 68, slots = 3, income = 0.40, lock = 50, needTier = 5 },
-	{ score = 64000, name = "Château doré", emoji = "👑", model = "l8", size = 72, slots = 4, income = 0.50, lock = 60, needTier = 6 },
+	{ score = 54000, name = "Château doré", emoji = "👑", model = "l8", size = 72, slots = 4, income = 0.50, lock = 60, needTier = 6 },
 }
 -- Montée de niveau de la maison (D.4) : durée totale 4,5 s, phases ① échafaudage 0,8 s ② poussière + onde 0,4 s ③ échange ancienne/nouvelle maison 1,5 s ④ fête 1,8 s.
 -- `hide` = profondeur (studs) où la nouvelle maison attend sous le sol ; `announceFrom` = niveau à partir duquel tout le serveur est prévenu.
@@ -3158,6 +3160,8 @@ Config.PRODUCTS.StreakRestore = { name = "Sauver ma série", emoji = "🔥", des
 -- même table (ShopData requiert Config ; Config ne requiert jamais ShopData). Décision utilisateur : PLUS AUCUN PLAFOND D'ACHAT ; seuls `once` (achat unique à vie : passes,
 -- Pack de départ, chaque pose) et `season` (une fois par saison : season.premium = n) limitent. random = masqué et refusé sans PolicyService « non restreint ».
 Config.SHOP = {}
+-- Champs de catalogue recopiés de Config.SHOP dans PRODUCTS / PASSES : LISTE UNIQUE (ShopData.FIELDS EST cette table, ShopData.merge l'utilise aussi).
+Config.SHOP_FIELDS = { "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed", "retired" }
 do
 	local function P(id, robux, cat, extra)
 		local e = { kind = "product", id = id, robux = robux, cat = cat }
@@ -3220,7 +3224,7 @@ do
 		local bag = e.kind == "pass" and Config.PASSES or Config.PRODUCTS
 		local def = bag[key] or { name = key, emoji = "🛒", desc = "" }
 		bag[key] = def
-		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed", "retired" }) do
+		for _, f in ipairs(Config.SHOP_FIELDS) do
 			def[f] = e[f]
 		end
 	end

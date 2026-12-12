@@ -189,8 +189,8 @@ return function(env)
 	end
 	T.rows, T.worst = {}, 0
 	for seed = 1, 5 do
-		local base = T.Eco.simulate(T.Cfg, T.Rules, 180, { seed = seed })
-		local boosted = T.Eco.simulate(T.Cfg, T.Rules, 180, { seed = seed, activityMinutesAt = T.gifts })
+		local base = T.Eco.simulate(T.Cfg, T.Rules, 180, { seed = seed, stream = false }) -- recalibrage sans tapis : jeu réel
+		local boosted = T.Eco.simulate(T.Cfg, T.Rules, 180, { seed = seed, activityMinutesAt = T.gifts, stream = false })
 		local lb, la = base.firstPetTier[5], boosted.firstPetTier[5]
 		local eb, ea = base.firstPetTier[4], boosted.firstPetTier[4]
 		T.rows[#T.rows + 1] = string.format("graine %d : Épique %s -> %s, Légendaire %s -> %s", seed, tostring(eb), tostring(ea), tostring(lb), tostring(la))

@@ -33,7 +33,7 @@ return function(env)
 		if type(def) ~= "table" then
 			T.bad[#T.bad + 1] = key .. " absent"
 		else
-			for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier" }) do
+			for _, f in ipairs(ShopData.FIELDS) do
 				if def[f] ~= e[f] then
 					T.bad[#T.bad + 1] = key .. "." .. f
 				end
@@ -49,6 +49,14 @@ return function(env)
 	end
 	check("Config.SHOP / PRODUCTS / PASSES = ShopData.ENTRIES (mêmes clés, ids, prix, catégories, drapeaux) " .. table.concat(T.bad, ","), #T.bad == 0 and T.n == 46)
 	check("ShopData.ENTRIES EST Config.SHOP (même table : un seul catalogue à tenir à jour, aucune copie)", ShopData.ENTRIES == Config.SHOP)
+	check("ShopData.FIELDS EST Config.SHOP_FIELDS (une seule liste de champs : id, robux, cat, drapeaux)", ShopData.FIELDS == Config.SHOP_FIELDS and #ShopData.FIELDS == 9)
+	T.cfgSrc = fs.readFile("roblox/src/ReplicatedStorage/Config.lua")
+	T.lit = '"eggTier", "guaranteed", "retired"'
+	T.first = T.cfgSrc:find(T.lit, 1, true)
+	check(
+		"Liste de champs écrite une seule fois (Config.SHOP_FIELDS ; ni recopiée dans Config ni dans ShopData)",
+		T.first ~= nil and T.cfgSrc:find(T.lit, T.first + 1, true) == nil and fs.readFile("roblox/src/ReplicatedStorage/ShopData.lua"):find(T.lit, 1, true) == nil
+	)
 	T.src = fs.readFile("roblox/src/ReplicatedStorage/ShopData.lua")
 	check("ShopData ne contient plus aucun id ni prix en dur (source unique : Config.SHOP)", T.src:find("3736703563", 1, true) == nil and T.src:find("2093447290", 1, true) == nil and T.src:find("script.Parent:WaitForChild(\"Config\"", 1, true) ~= nil)
 	T.zero = {}

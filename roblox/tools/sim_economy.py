@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Simulation d'économie (tests/Economy.lua, joueur-robot, temps de jeu ACTIF), lot 9.
 Usage : python3 roblox/tools/sim_economy.py [mode] [heures]
-  rythme [300]  : jalons des 5 graines (premier pet par rareté, niveaux de maison, première éclosion) avec les espèces actuelles
-  proj [720]    : même chose avec la projection du lot 11 (espèces virtuelles pour Peu commun, Secret, Exclusif, Divin)
+  rythme [300] [N] : jalons des graines 1 à N (5 par défaut ; premier pet par rareté, niveaux de maison, première éclosion), jeu réel
+                  (boutique seule, aucune vente aléatoire), espèces actuelles ; graines 1 à 5 = tests/run.luau, au-delà = contrôle de robustesse
+  reel [300] [N] : alias de rythme (jeu réel)
+  proj [720] [N] : même chose avec la projection du lot 11 (espèces virtuelles pour Peu commun, Secret, Exclusif, Divin)
+  ref [300] [N]  : ancien calibrage AVEC le flux de référence (lots 8A à 16, tapis retiré du jeu), pour comparaison seulement
   bonus         : gains de progression (premier Légendaire / Mythique) de la potion et du pass Chance cumulés (BOOST_CAP)
-  reel [300]    : jalons des 5 graines SANS le flux de référence (rythme du jeu réel, aucune vente aléatoire)
   vol [240] [proj] : canal de vol (mission vol/gardiens) : jalons avec Gus, Mara, Zed (délais par joueur, réussite, verrou de rareté Heist),
                   premier œuf Légendaire / Mythique OBTENU PAR LE VOL, et variante « œufs volés tous revendus » (plafond Heist.sellValue)
   prix          : REGLE (3) : temps de gain en pièces de chaque article de Config.PRICING pour 3 profils (débutant, milieu = après 10 h,
@@ -56,10 +58,11 @@ def fmt(s):
 
 
 mode = sys.argv[1] if len(sys.argv) > 1 else "rythme"
-if mode in ("rythme", "proj", "reel"):
+if mode in ("rythme", "proj", "reel", "ref"):
     hours = float(sys.argv[2]) if len(sys.argv) > 2 else (720 if mode == "proj" else 300)
-    for seed in range(1, 6):
-        L = sim(hours, seed=seed, projected=(mode == "proj"), stream=(mode != "reel"))
+    nseeds = int(sys.argv[3]) if len(sys.argv) > 3 else 5
+    for seed in range(1, nseeds + 1):
+        L = sim(hours, seed=seed, projected=(mode == "proj"), stream=(mode == "ref"))
         pets = " ".join(f"r{i}:{fmt(L.firstPetTier[i])}" for i in range(1, 11) if L.firstPetTier[i])
         house = " ".join(f"{i}:{fmt(L.baseLevelAt[i])}" for i in range(2, 9) if L.baseLevelAt[i])
         print(f"graine {seed} : 1re éclosion {fmt(L.firstHatch)} | pets {pets} | maison {house} | revenu final {L.final.income:,.0f}/s")

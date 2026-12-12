@@ -11,6 +11,13 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0quaterdecies. Recalibrage de l'économie sans tapis (2026-12-12) : rien n'a été joué dans Studio
+
+- [ ] **À jouer dans Studio** (nouveau compte) : le premier œuf Rare du carrousel coûte **132** pièces (au lieu de 220) et éclot en **20 s** ; le kiosque « Raretés et prix » affiche pour Secret et Divin **les mêmes prix que la boutique** (45 Md et 1,08 T).
+- [ ] **Décision : premier Mythique** : la simulation donne encore 11 à 17 h de jeu actif (cible 6 à 10 h). Pour l'atteindre, il faudrait baisser l'œuf Mythique (vers 450 M), augmenter les revenus Légendaires (environ x1,27) et revoir les seuils de maison, mais ce réglage n'est pas stable sur 15 graines. Dis-moi si tu acceptes 11 à 17 h ou si tu veux ce lot (il change aussi les maisons 5 à 8).
+- [ ] **Décision : Divin** : vendu en boutique à prix fixe, il arrive vers 2 à 3 semaines de jeu, et non vers 2 mois : la règle (3) (pièces au plus 12 fois plus longues que les Robux) plafonne son prix. Choisis : garder 2 à 3 semaines, retirer le Divin de la vente en pièces, ou assouplir la règle (3).
+- [ ] **Creator Hub** : rien à changer (les prix en Robux ne bougent pas).
+
 ## 0terdecies. Sortie allégée et catalogue unique de la boutique (2026-12-12) : rien n'a été vu dans Studio
 
 - [ ] **Sortie dans Studio** : lance la partie puis le hub dans Studio : les lignes `[Assets]`, `[Textures]`, `[Spawn]`, `[Hub]`, `[HubShop]`, `[Builder]`, `[Riddle]` s'affichent comme avant (en Studio, le journal reste actif : toutes les vérifications de cette liste qui citent ces lignes restent valables). Un modèle qui échoue donne toujours une ligne jaune `[Assets] « clé » (id) : raison`.
@@ -20,7 +27,7 @@ Les cases sont à cocher au fur et à mesure.
 
 - [ ] **À jouer dans Studio** : (1) nouveau compte : environ 20 s après l'arrivée, un **œuf Commun apparaît directement dans ta base** (message « œuf de bienvenue »), une seule fois ; (2) le **carrousel** au centre de la place : aucun reste de tapis (ni bande, ni bac, ni panneau), la boutique d'œufs et le kiosque « Raretés et prix » affichent les mêmes pourcentages qu'avant ; (3) un ancien compte qui avait des œufs en attente du pass Tapis privé : ils arrivent dans la base ou le sac d'œufs avec le message « œuf(s) en attente d'une ancienne offre ».
 - [ ] **Creator Hub (facultatif)** : le produit « Ancienne pluie de pièces » (`GoldenBelt`, 3736121227) et le pass « Ancien passe (retiré) » (`PrivateBelt`, 2098265697) ne sont plus proposés en jeu. Tu peux les mettre hors vente côté Creator Hub. Un reçu tardif de `GoldenBelt` est livré sous forme de **pluie de pièces** (10 min, x1,5) ; le pass ne donne plus rien (compensation à décider, voir 0sexies).
-- [ ] **Décision : rythme sans tapis** : sans le flux d'œufs du tapis, la simulation d'un joueur réel (`python3 roblox/tools/sim_economy.py reel 300`) progresse plus lentement que les cibles (premier Rare environ 4 à 5 min au lieu de 3, maison 5 environ 2,2 à 3,4 h au lieu de 2 h, premier Mythique 11 à 15 h au lieu de 6 à 10 h). Les tests gardent le tapis comme flux de référence de calibrage. Dis-moi si tu veux un lot qui recalibre (prix du carrousel, éclosions, nids) pour le jeu sans tapis.
+- [x] ~~Décision : rythme sans tapis~~ : recalibrage fait (voir §0quaterdecies).
 
 ## 0duodecies. Audit des modèles mal dimensionnés (2026-12-12) : rien n'a été vu dans Studio
 - [ ] **Grenouille géante** : fais éclore / équipe la Grenouille (et 2-3 autres pets à modèle Blender) et fais-la te SUIVRE : le suiveur doit mesurer environ la moitié du pet posé sur la base (avant : `ScaleTo(0.45)` absolu remettait un modèle livré trop grand à 45 % de sa taille BRUTE, ex. 13,5 studs pour un FBX de 30). Sur la base, aucun pet ne doit dépasser ~3,4 studs de haut ni ~6,8 de large (joueur = 5). Si la grenouille reste énorme, envoie une capture et la ligne `[Assets]` de la sortie (cause alors différente de celle corrigée).
