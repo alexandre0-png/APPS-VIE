@@ -25,7 +25,7 @@ local animals = AnimalConfig.Animals
 local count = 0
 for name, a in pairs(animals) do
 	count += 1
-	check(name .. " champs numeriques", a.Speed > 0 and a.AngerTime > 0 and a.TameTime > 0 and a.Reward > 0)
+	check(name .. " champs numeriques", a.Speed > 0 and a.AngerTime > 0 and a.TameTime > 0)
 	check(
 		name .. " zone/rarete",
 		-- lot 3 : zones de course actives (Islands) ou regions en sommeil (especes conservees)
@@ -52,10 +52,6 @@ check(
 	animals.Elephant.Breaks and animals.Rhino.Breaks and animals.Gorilla.Breaks
 )
 check("girafe saute plus haut", Rules.jumpPeak(animals.Giraffe, cfg) > Rules.jumpPeak(animals.Zebra, cfg))
-check(
-	"rares : recompense > communs de leur zone",
-	animals.Elephant.Reward > animals.Buffalo.Reward and animals.Tiger.Reward > animals.Crocodile.Reward
-)
 
 -- Vitesse
 check("vitesse initiale = base", near(Rules.speed(40, 0, cfg), 40))
@@ -173,76 +169,11 @@ do
 	end
 end
 
--- Lasso : portee, etat, cooldown
+-- Colere : la jauge laisse toujours le temps de capturer (TameTime = difficulte de capture, voir Flight)
 do
-	local st = { Active = true, Taming = false, LastTame = -100 }
-	local ok, why, dist = Rules.lassoCheck(st, 0, 0, 0, -10, 0, cfg)
-	check("capture a portee acceptee", ok and why == nil and near(dist, 10))
-	ok, why = Rules.lassoCheck(st, 0, 0, 0, -(cfg.LassoRange + 0.5), 0, cfg)
-	check("capture hors portee refusee", not ok and why == "out_of_range")
-	ok = Rules.lassoCheck(st, 0, 0, 0, -cfg.LassoRange, 0, cfg)
-	check("capture pile a la portee acceptee", ok)
-	ok, why = Rules.lassoCheck(st, 0, 0, 20, -20, 0, cfg)
-	check("portee en 2D (lateral compte)", not ok and why == "out_of_range")
-	ok, why = Rules.lassoCheck({ Active = false }, 0, 0, 0, -5, 0, cfg)
-	check("capture refusee hors course", not ok and why == "not_active")
-	ok, why = Rules.lassoCheck({ Active = true, Taming = true }, 0, 0, 0, -5, 0, cfg)
-	check("capture refusee pendant un apprivoisement", not ok and why == "busy")
-	ok, why = Rules.lassoCheck({ Active = true, LastTame = 10 }, 0, 0, 0, -5, 10.1, cfg)
-	check("capture refusee en cooldown", not ok and why == "cooldown")
-	ok = Rules.lassoCheck({ Active = true, LastTame = 10 }, 0, 0, 0, -5, 10 + cfg.LassoCooldown + 0.01, cfg)
-	check("capture acceptee apres cooldown", ok)
-	ok, why = Rules.lassoCheck({ Active = true }, 0, 0, 0 / 0, 0, 0, cfg)
-	check("coordonnee NaN refusee", not ok and why == "invalid")
-end
-
--- Apprivoisement : duree selon TameTime, progression, rupture
-do
-	check("duree = TameTime de l'espece", near(Rules.tameDuration(animals.Elephant, cfg), animals.Elephant.TameTime))
-	check("rare plus long que commun", Rules.tameDuration(animals.Tiger, cfg) > Rules.tameDuration(animals.Zebra, cfg))
-	check("duree minimale", Rules.tameDuration({ TameTime = 0.1 }, cfg) == cfg.MinTameTime)
-	check("tame en cours", Rules.tameStep(1, 3, 10, cfg) == "progress")
-	check("tame termine", Rules.tameStep(3, 3, 10, cfg) == "done")
-	check("pas termine trop tot (anti-instantane)", Rules.tameStep(0, 3, 10, cfg) == "progress")
-	check("lasso rompu si trop tendu", Rules.tameStep(1, 3, cfg.LassoLeash + 1, cfg) == "broken")
-	check("rupture prioritaire sur la fin", Rules.tameStep(5, 3, cfg.LassoLeash + 1, cfg) == "broken")
-	check("recompense premiere decouverte", Rules.captureReward(animals.Zebra, false, cfg) == animals.Zebra.Reward)
-	check(
-		"recompense reduite ensuite",
-		Rules.captureReward(animals.Zebra, true, cfg) == math.floor(animals.Zebra.Reward * cfg.RepeatRewardFactor)
-	)
-	check("recompense entiere", Rules.captureReward(animals.Zebra, true, cfg) % 1 == 0)
-end
-
--- Scenario complet de lasso : lancer, tenir la duree, rupture si le joueur s'ecarte
-do
-	local animal = animals.Tiger
-	local duration = Rules.tameDuration(animal, cfg)
-	local ax, offsetZ = 8, -10
-	local x, z, elapsed, result = 0, 0, 0, "progress"
-	local steps = 0
-	while result == "progress" and steps < 10000 do
-		steps += 1
-		elapsed += 1 / 60
-		z -= 70 / 60 -- le joueur avance ; l'animal suit (laisse) : decalage constant
-		result = Rules.tameStep(elapsed, duration, Rules.planarDistance(x, z, ax, z + offsetZ), cfg)
-	end
-	check("lasso tenu : capture apres TameTime", result == "done" and math.abs(elapsed - duration) < 0.05)
-	elapsed, x, result = 0, 0, "progress"
-	steps = 0
-	while result == "progress" and steps < 10000 do
-		steps += 1
-		elapsed += 1 / 60
-		x = x - 30 / 60 -- le joueur s'ecarte sur le cote
-		result = Rules.tameStep(elapsed, duration, Rules.planarDistance(x, z, ax, z + offsetZ), cfg)
-	end
-	check("lasso rompu si le joueur s'ecarte", result == "broken" and elapsed < duration)
-	check(
-		"la jauge de colere laisse le temps de capturer",
-		animals.Tiger.AngerTime > Rules.tameDuration(animals.Tiger, cfg)
-	)
+	check("la jauge de colere laisse le temps de capturer", animals.Tiger.AngerTime > animals.Tiger.TameTime)
 	for name, a in pairs(animals) do
-		check(name .. " : colere > duree d'apprivoisement", a.AngerTime > Rules.tameDuration(a, cfg) + 2)
+		check(name .. " : colere > duree de capture + 2", a.AngerTime > a.TameTime + 2)
 	end
 end
 

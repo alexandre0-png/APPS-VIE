@@ -48,7 +48,6 @@ Skins.List = {
 }
 
 -- Contenu du pack de 3 skins.
-Skins.PACK3 = { "gold", "neon", "crystal" }
 
 function Skins.find(id)
 	if type(id) ~= "string" then

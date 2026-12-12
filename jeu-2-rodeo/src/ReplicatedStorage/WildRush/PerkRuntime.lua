@@ -398,17 +398,4 @@ function PerkRuntime.angerAfterEat(anger, perk)
 	return math.max(0, finiteOr(anger, 0) - cut)
 end
 
--- Actions de pieces reellement branchees en course (les autres sont ignorees proprement).
-PerkRuntime.WIRED_ACTIONS = {
-	Jump = true, -- franchir un obstacle en sautant
-	Hop = true, -- sauter (touche de saut)
-	Strafe = true, -- changer de couloir
-	TopSpeed = true, -- vitesse max de l'espece
-	Smash = true, -- obstacle brise
-	Punch = true, -- obstacle brise (les « coups »)
-	Sprint = true, -- atterrir sur l'espece (bond + sprint)
-	Pounce = true, -- atterrir sur l'espece (bondir)
-	Eat = true, -- manger un animal sauvage (Lion niveau >= 3 ; pieces versees par le serveur a chaque repas)
-}
-
 return PerkRuntime

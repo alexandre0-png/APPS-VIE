@@ -257,7 +257,7 @@ Tables.Jungle = Tables.buildJungle(Tables.CapJungleToModeled, Tables.LegacyCapRu
 -- sauvegardes sont convertis par le meme rang (Islands.convertStats) : un niveau atteint reste atteint. Les noms de niveau
 -- sont ceux du document economie V2 (section 3) ; ses nouveaux quotas sont l'objet du lot 4 (tables des 25 niveaux).
 -- Ecarts imposes par l'etat disponible dans le profil :
---   * « N explorations de X m » (cible N > 1) : plafonne a 1 comme la Jungle (CapRunTargetsToLatentState) ;
+--   * « N explorations de X m » (cible N > 1) : plafonne a 1 comme la Jungle ;
 --   * « 3 explorations sans chute » : CleanRuns (exploration terminee sans seconde chance), seul compteur existant.
 local function rank3Quotas(id: string, names: { string })
 	local island = {
@@ -662,8 +662,6 @@ function Tables.buildV2(islandId: string)
 	return V2_OBJECTIVES[islandId] and build25(islandId) or nil
 end
 
--- L'ancien drapeau « cible par exploration plafonnee a 1 » ne s'applique plus aux tables V2 (compteurs par ile).
-Tables.CapRunTargetsToLatentState = false
 Tables.Savanna = Tables.buildV2("Savanna")
 Tables.Jungle = Tables.buildV2("Jungle")
 Tables.Glacier = Tables.buildV2("Glacier")

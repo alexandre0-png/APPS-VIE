@@ -270,14 +270,14 @@ do
 		Version = 2,
 		MuleUntil = 1e15,
 		FirstSeen = -5,
-		MissionsRefreshAt = "x",
+		MissionsRefreshAt = 123, -- ancien champ : ignore par sanitize
 		OneTimePacks = { "A", "A", 3 },
 	})
 	check(
-		"profil : MuleUntil borne, FirstSeen/MissionsRefreshAt invalides = 0, packs dedoublonnes",
+		"profil : MuleUntil borne, FirstSeen invalide = 0, ancien MissionsRefreshAt supprime, packs dedoublonnes",
 		clean.MuleUntil == Profile.MAX_TIME
 			and clean.FirstSeen == 0
-			and clean.MissionsRefreshAt == 0
+			and clean.MissionsRefreshAt == nil
 			and #clean.OneTimePacks == 1
 	)
 	local m = SaveMerge.merge(

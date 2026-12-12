@@ -705,7 +705,6 @@ end
 
 local GameConfigModule = fakeRequire(WildRushFolder:FindFirstChild("GameConfig"))
 GameConfigModule.TestUnlockAll = false -- scenarios de progression : profil vierge (mode test desactive)
-GameConfigModule.Boss.FirstDistance = 1e9 -- boss desactive par defaut ; un scenario dedie l'active
 GameConfigModule.Tutorial.Enabled = false -- tutoriel desactive pour les scenarios herites ; les scenarios « tutoriel » (fin du fichier) l'activent
 local SHIPPED_ZOO_PAUSE = GameConfigModule.Pause.Zoo
 GameConfigModule.Pause.Zoo = true -- scenarios de course herites : sans bateau (le zoo-bateau est teste aux scenarios 6e et 6h)
@@ -5315,7 +5314,6 @@ do
 	local PROFILE_STORE = "WildRush_PlayerData_V2"
 	dsData[PROFILE_STORE] = dsData[PROFILE_STORE] or {}
 	local savedPause, savedEnabled = GameConfigModule.Pause.Zoo, GameConfigModule.Tutorial.Enabled
-	local savedFirstBoss = GameConfigModule.Boss.FirstDistance
 	GameConfigModule.Pause.Zoo = false
 	GameConfigModule.Tutorial.Enabled = true
 	local warningsBefore = #warnings
@@ -5654,7 +5652,6 @@ do
 
 	check("tutoriel : aucune erreur serveur pendant le scenario", #warnings == warningsBefore)
 	GameConfigModule.Pause.Zoo, GameConfigModule.Tutorial.Enabled = savedPause, savedEnabled
-	GameConfigModule.Boss.FirstDistance = savedFirstBoss
 end
 
 -- SCENARIO 12 (fin de fichier) : seconde chance EN PIECES (lot 8, D4) : controle serveur, debit unique, limite de 3 revives -------------

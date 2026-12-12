@@ -23,7 +23,6 @@ local MissionCycle = {}
 
 MissionCycle.VERSION = 1
 MissionCycle.DAY = 86400
-MissionCycle.DAILY_COUNT = 3
 MissionCycle.WEEKLY_COUNT = 5
 MissionCycle.MAX_KEY = 1e7
 -- Recompenses fixes (pieces, avant multiplicateur d'ile).
@@ -129,7 +128,6 @@ local function clampRank(rank)
 	end
 	return math.clamp(math.floor(rank), 1, #Islands.Order)
 end
-MissionCycle.clampRank = clampRank
 
 -- Multiplicateur de course de l'ile de rang `rank` (les memes valeurs que les caisses d'argent).
 function MissionCycle.mult(rank)
