@@ -12,4 +12,6 @@ Test en privé, solo puis 2 joueurs (Test > Local Server). Garde la fenêtre Sor
 8. **Boss** : lance un boss (niveau 3, 4 ou 5). OK si bandeau des couloirs, phases du Lion, récompense versée une seule fois.
 9. **Verrou de session** : rejoins avec le même compte dans 2 serveurs. OK si l'un est expulsé/gelé avec message, aucune pièce dupliquée ; reviens : le solde est cohérent.
 
+10. **Tutoriel minimal** : profil neuf (ou efface la sauvegarde). OK si tu es mis directement au départ de la plaine sur le buffle, sans hub : bulle « esquiver » (A / D), puis « Animal sauvage : maintiens pour le lasso » une seule fois, course d'environ 200 m, « Bravo ! » puis hub. Une seule bulle à la fois, texte lisible, jamais coupée en portrait (émulateur téléphone). PASSER, petit en haut à droite, termine tout de suite. Reconnecte-toi : le tutoriel ne revient pas ; un ancien profil à mi-tutoriel arrive au hub normal. Échec : bulle coupée, deux messages ensemble, bloqué sans pouvoir avancer.
+
 Noter pour chaque point : OK / à corriger + capture d'écran de la Sortie.
