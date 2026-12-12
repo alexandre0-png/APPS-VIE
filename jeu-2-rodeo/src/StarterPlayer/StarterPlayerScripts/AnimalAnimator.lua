@@ -1,35 +1,97 @@
 -- AnimalAnimator (client) : pilote les articulations « J_<Groupe> » des animaux riggues (AnimalRig, tag « WRAnimal »)
 -- en ecrivant Motor6D.Transform a partir de AnimProfiles.pose. Cosmetique et local : aucune replication, aucun effet sur le jeu.
--- Budget (audit V2 §2.4) : <= 16 rigs animes a pleine cadence (8 sur mobile) ; < 70 studs 60 Hz, 70-140 studs 20 Hz, au-dela pose figee.
+-- Niveaux de detail : AnimLod (pur, teste). Distance mesuree depuis le CAVALIER (audit final E1 : depuis la camera, a
+-- ~150 studs en portrait, tout restait fige) ; < 90 studs 60 Hz (16 rigs, 8 sur mobile), 90-120 20 Hz, 120-160 8 Hz sans
+-- ombre, au-dela pose figee sans ombre ; au plus 30 rigs animes (les plus proches). Le plan est recalcule 4 fois par seconde.
+-- Streaming (audit E6) : un rig recu sans ses articulations est recense a nouveau (au plus une fois par seconde).
+-- Surbrillances : HighlightBudget (limite Roblox de 31) demarre ici, sans nouvelle locale dans le script client.
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local AnimProfiles = require(WildRush:WaitForChild("AnimProfiles"))
+local AnimLod = require(WildRush:WaitForChild("AnimLod"))
 
 local AnimalAnimator = {}
 local TAG = "WRAnimal"
-local NEAR, FAR = 70, 140
+local PLAN_EVERY = 0.25
+local RESCAN_EVERY = 1
 
-local rigs = {} -- [model] = { Joints = { [groupe] = Motor6D }, Next = prochaine mise a jour }
+local rigs = {} -- [model] = { Joints, Parts, Count, Next, Interval, Shadow, ScanT }
+
+local function scan(model: Instance, rig)
+	local joints, parts, count = {}, {}, 0
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("Motor6D") and string.sub(d.Name, 1, 2) == "J_" then
+			joints[string.sub(d.Name, 3)] = d
+			count += 1
+		elseif d:IsA("BasePart") then
+			table.insert(parts, d)
+		end
+	end
+	rig.Joints, rig.Parts, rig.Count = joints, parts, count
+end
 
 local function register(model: Instance)
 	if rigs[model] or not model:IsA("Model") then
 		return
 	end
-	local joints = {}
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("Motor6D") and string.sub(d.Name, 1, 2) == "J_" then
-			joints[string.sub(d.Name, 3)] = d
-		end
-	end
-	rigs[model] = { Joints = joints, Next = 0 }
+	local rig = { Next = 0, Interval = nil, Shadow = true, ScanT = 0 }
+	scan(model, rig)
+	rigs[model] = rig
 end
 
 local function unregister(model: Instance)
 	rigs[model] = nil
+end
+
+local function setShadow(rig, on: boolean)
+	if rig.Shadow == on then
+		return
+	end
+	rig.Shadow = on
+	for _, p in ipairs(rig.Parts) do
+		pcall(function()
+			p.CastShadow = on
+		end)
+	end
+end
+
+local function riderPosition(): Vector3?
+	local player = Players.LocalPlayer
+	local character = player and player.Character
+	local root = character and (character:FindFirstChild("HumanoidRootPart") or character.PrimaryPart)
+	return root and root.Position or nil
+end
+
+local function replan(t: number, maxFull: number)
+	local cam = workspace.CurrentCamera
+	local focus = AnimLod.focus(riderPosition(), cam and cam.Focus.Position, cam and cam.CFrame.Position)
+	if not focus then
+		return
+	end
+	local models, dists = {}, {}
+	for model, rig in pairs(rigs) do
+		if model.Parent == nil then
+			rigs[model] = nil
+		else
+			if rig.Count == 0 and t >= rig.ScanT then
+				rig.ScanT = t + RESCAN_EVERY
+				scan(model, rig) -- rig livre incomplet par le streaming : on recense a nouveau
+			end
+			table.insert(models, model)
+			table.insert(dists, (model:GetPivot().Position - focus).Magnitude)
+		end
+	end
+	local plan = AnimLod.plan(dists, maxFull, AnimLod.MaxActive)
+	for i, model in ipairs(models) do
+		local rig, p = rigs[model], plan[i]
+		rig.Interval = p.Interval
+		setShadow(rig, p.Shadow)
+	end
 end
 
 function AnimalAnimator.start()
@@ -38,45 +100,32 @@ function AnimalAnimator.start()
 	end
 	CollectionService:GetInstanceAddedSignal(TAG):Connect(register)
 	CollectionService:GetInstanceRemovedSignal(TAG):Connect(unregister)
-	local maxFull = (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled) and 8 or 16
+	pcall(function()
+		require(WildRush:WaitForChild("HighlightBudget")).start()
+	end)
+	local maxFull = AnimLod.maxFull(UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
+	local planT = 0
 	RunService.RenderStepped:Connect(function()
-		local cam = workspace.CurrentCamera
-		if not cam then
-			return
-		end
-		local camPos = cam.CFrame.Position
 		local t = os.clock()
-		local full = 0
+		if t >= planT then
+			planT = t + PLAN_EVERY
+			replan(t, maxFull)
+		end
 		for model, rig in pairs(rigs) do
-			if model.Parent == nil then
-				rigs[model] = nil
-			elseif t >= rig.Next then
-				local pivotPos = model:GetPivot().Position
-				local dist = (pivotPos - camPos).Magnitude
-				if dist < FAR then
-					local rate = 1 / 60
-					if dist >= NEAR or full >= maxFull then
-						rate = 1 / 20
-					else
-						full += 1
+			if rig.Interval and t >= rig.Next and model.Parent ~= nil then
+				rig.Next = t + rig.Interval
+				local pose = AnimProfiles.pose(
+					model:GetAttribute("AnimSpecies") or "Buffalo",
+					model:GetAttribute("AnimState") or "idle",
+					t,
+					model:GetAttribute("AnimSpeed") or 0,
+					model:GetAttribute("AnimSeed") or 0
+				)
+				for group, joint in pairs(rig.Joints) do
+					local p = pose[group]
+					if p then
+						joint.Transform = CFrame.Angles(p.rx, p.ry, p.rz)
 					end
-					rig.Next = t + rate
-					local species = model:GetAttribute("AnimSpecies")
-					local pose = AnimProfiles.pose(
-						species or "Buffalo",
-						model:GetAttribute("AnimState") or "idle",
-						t,
-						model:GetAttribute("AnimSpeed") or 0,
-						model:GetAttribute("AnimSeed") or 0
-					)
-					for group, joint in pairs(rig.Joints) do
-						local p = pose[group]
-						if p then
-							joint.Transform = CFrame.Angles(p.rx, p.ry, p.rz)
-						end
-					end
-				else
-					rig.Next = t + 0.25 -- hors portee : pose figee, on ne reverifie que 4 fois par seconde
 				end
 			end
 		end
