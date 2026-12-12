@@ -1,5 +1,6 @@
---!strict
--- Récompenses par activité. UNE seule définition : Economy.grant et le simulateur lisent ce module.
+-- Récompenses par activité. UNE seule définition : Economy (ReasonTable), les services et le simulateur lisent ce module.
+-- Rewards.Model = modèle détaillé (Économie). Rewards.Activities = fourchettes {min,max} par monnaie au format Technique,
+-- DÉRIVÉES du modèle en fin de fichier (jamais éditées à la main). Les dépenses de paliers : Config/Prices.
 -- Récompense = base(d) + bonus(p), d = difficulté du contenu [0,1], p = performance [0,1].
 -- base(d) = min + (max - min) * d ; bonus = round(bonusMax * facteur de performance).
 -- Valeurs de départ tirées de docs/CDC-SYNTHESE.md, à ajuster sur données (docs/ECONOMIE.md).
@@ -17,9 +18,9 @@ export type Activity = {
 	oneTimePerContent: boolean?, -- exploration : récompense versée une seule fois par point d'intérêt
 }
 
-local Rewards = {}
+local Rewards: any = {}
 
-Rewards.Activities = {
+Rewards.Model = {
 	descent = {
 		family = "secondary",
 		min = 40,
@@ -96,18 +97,18 @@ Rewards.PodiumMaxPlace = 3
 Rewards.WinPlace = 1
 
 function Rewards.average(id: string): number
-	local a = Rewards.Activities[id]
+	local a = Rewards.Model[id]
 	return (a.min + a.max) / 2
 end
 
 function Rewards.maxPayout(id: string): number
-	local a = Rewards.Activities[id]
+	local a = Rewards.Model[id]
 	return a.max + a.bonusMax
 end
 
 -- Pièces d'une participation (avant anti-farm). difficulty et factor dans [0,1].
 function Rewards.payout(id: string, difficulty: number, factor: number): number
-	local a = Rewards.Activities[id]
+	local a = Rewards.Model[id]
 	local d = math.clamp(difficulty, 0, 1)
 	local f = math.clamp(factor, 0, 1)
 	return math.floor(a.min + (a.max - a.min) * d + a.bonusMax * f + 0.5)
@@ -121,5 +122,64 @@ end
 function Rewards.placeFactor(place: number): number
 	return Rewards.PlaceFactor[place] or 0
 end
+
+-- XP accordée = pièces versées de l'activité * XPRatio (hors missions, qui ont une XP explicite).
+Rewards.XPRatio = 0.6
+
+-- Récompense unique de fin de tutoriel (raison "onboarding"). Décision agent central : adoptée.
+-- Sans elle, un débutant met plus de 15 min à s'acheter le 1er équipement standard.
+Rewards.Onboarding = { tutorialCoins = 150, tutorialXp = 60 }
+
+-- Budgets de pièces par type de mission (validés par tools/lib/validate_missions.luau).
+Rewards.MissionBudget = {
+	daily = { min = 200, max = 400, xpMax = 250, tokensMax = 3 },
+	weekly = { min = 800, max = 1500, xpMax = 1200, tokensMax = 12 },
+	career = { min = 150, max = 9000, xpMax = 5000, tokensMax = 25 },
+	sponsor = { min = 300, max = 3000, xpMax = 2500, tokensMax = 10 },
+}
+-- Une mission ne doit pas rapporter plus par minute estimée que la moyenne d'une course.
+Rewards.MissionMaxCoinsPerMinuteFactor = 1.0
+
+-- Pièces versées aux jalons de maîtrise (niveau -> pièces). Les titres/emotes sont dans Config/Progression.
+Rewards.MasteryMilestoneCoins = { [5] = 300, [10] = 800, [15] = 1500, [20] = 3000 }
+
+-- Fourchettes au format Config.Rewards.Activities (lu par Economy.ReasonTable / rewardFor).
+-- Les raisons de la ligne "exempt" ne comptent pas dans les plafonds journaliers : un versement unique et
+-- important (rang de carrière, jalon, tutoriel) ne doit jamais être tronqué.
+local function build()
+	local activities: { [string]: any } = {}
+	for id, a in Rewards.Model do
+		local entry: any = {
+			coins = { a.min, a.max + a.bonusMax },
+			xp = { math.floor(a.min * Rewards.XPRatio + 0.5), math.floor((a.max + a.bonusMax) * Rewards.XPRatio + 0.5) },
+		}
+		if a.tokens then
+			local top = 0
+			for _, n in a.tokens do
+				top = math.max(top, n)
+			end
+			entry.tokens = { 0, top }
+		end
+		activities[id] = entry
+	end
+	activities.descent_small = activities.descent -- alias historique (tests Technique)
+	for kind in { daily = true, weekly = true } do
+		local b = Rewards.MissionBudget[kind]
+		activities["mission_" .. kind] = { coins = { b.min, b.max }, tokens = { 0, b.tokensMax }, xp = { 0, b.xpMax } }
+	end
+	local exempt: { [string]: any } = {}
+	for _, kind in { "career", "sponsor" } do
+		local b = Rewards.MissionBudget[kind]
+		exempt["mission_" .. kind] = { coins = { b.min, b.max }, tokens = { 0, b.tokensMax }, xp = { 0, b.xpMax } }
+	end
+	local topMastery = 0
+	for _, coins in Rewards.MasteryMilestoneCoins do
+		topMastery = math.max(topMastery, coins)
+	end
+	exempt.mastery = { coins = { 0, topMastery } }
+	exempt.onboarding = { coins = { 0, Rewards.Onboarding.tutorialCoins }, xp = { 0, Rewards.Onboarding.tutorialXp } }
+	return activities, exempt
+end
+Rewards.Activities, Rewards.ExemptActivities = build()
 
 return Rewards

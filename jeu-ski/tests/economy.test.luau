@@ -4,11 +4,11 @@
 
 local Sim = require("../tools/lib/simcore")
 local Validate = require("../tools/lib/validate_missions")
-local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
-local Economy = require("../src/ReplicatedStorage/Config/Economy")
-local Progression = require("../src/ReplicatedStorage/Config/Progression")
-local Prices = require("../src/ReplicatedStorage/Config/Prices")
-local Missions = require("../src/ReplicatedStorage/Config/Missions")
+local Rewards = require("../src/config/Rewards")
+local Economy = require("../src/config/Economy")
+local Progression = require("../src/config/Progression")
+local Prices = require("../src/config/Prices")
+local Missions = require("../src/config/Missions")
 
 local passed, failed = 0, 0
 local function check(name: string, ok: boolean, detail: string?)
@@ -36,7 +36,7 @@ do
 	check("xp négative", Progression.levelFromXp(-50) == 1)
 	check("xpToNext au niveau max infini", Progression.xpToNext(Progression.Levels.max) == math.huge)
 	-- niveau 2 rapide (1 descente), niveau 10 sous ~2000 XP cumulés
-	check("niveau 2 en moins d'une descente", Progression.xpToNext(1) <= Rewards.Activities.descent.min * Economy.XPRatio)
+	check("niveau 2 en moins d'une descente", Progression.xpToNext(1) <= Rewards.Model.descent.min * Rewards.XPRatio)
 	local total = Progression.totalXpForLevel(Progression.Levels.max)
 	check("XP totale dans 100k-250k", total >= 100000 and total <= 250000, tostring(total))
 end
@@ -49,7 +49,10 @@ do
 		last = rank.minLevel
 	end
 	check("premier rang niveau 1", Progression.Ranks[1].minLevel == 1)
-	check("rang débutant -> élite", Progression.rankForLevel(1) == "beginner" and Progression.rankForLevel(60) == "elite")
+	check(
+		"rang débutant -> élite",
+		Progression.rankForLevel(1) == "beginner" and Progression.rankForLevel(60) == "elite"
+	)
 	check("dernier rang atteignable", last <= Progression.Levels.max)
 	check("licence verte dès le niveau 1", Progression.licenseUnlocked("green", 1))
 	check("licence noire verrouillée au niveau 1", not Progression.licenseUnlocked("black", 1))
@@ -66,17 +69,26 @@ do
 		check("palier réputation croissant " .. t.id, t.minPoints > lastTier)
 		lastTier = t.minPoints
 	end
-	check("réputation sans lien avec les pièces", Economy.Currencies[1] == "coins" and #Economy.Currencies == 2)
+	check(
+		"réputation sans lien avec les pièces",
+		Economy.Currencies[1] == "coins" and Economy.Currencies[2] == "tokens"
+	)
 end
 
 -- Fourchettes de récompenses conformes au cahier des charges.
 do
-	local a = Rewards.Activities
+	local a = Rewards.Model
 	check("descente 40-70", a.descent.min == 40 and a.descent.max == 70)
 	check("course 100-180, max 250", a.race.min == 100 and a.race.max == 180 and Rewards.maxPayout("race") == 250)
 	check("slalom 70-130", a.slalom.min == 70 and a.slalom.max == 130)
-	check("freestyle 80-180, max 250", a.freestyle.min == 80 and a.freestyle.max == 180 and Rewards.maxPayout("freestyle") == 250)
-	check("bataille 80-160, victoire max 250", a.battle.min == 80 and a.battle.max == 160 and Rewards.maxPayout("battle") == 250)
+	check(
+		"freestyle 80-180, max 250",
+		a.freestyle.min == 80 and a.freestyle.max == 180 and Rewards.maxPayout("freestyle") == 250
+	)
+	check(
+		"bataille 80-160, victoire max 250",
+		a.battle.min == 80 and a.battle.max == 160 and Rewards.maxPayout("battle") == 250
+	)
 	check("exploration 100-300", a.exploration.min == 100 and a.exploration.max == 300)
 	check("payout bornes", Rewards.payout("race", 5, 5) == 250 and Rewards.payout("race", -1, -1) == 100)
 	check(
@@ -87,7 +99,10 @@ do
 			and Rewards.payout("race", 0, Rewards.placeFactor(4)) - 100 == 15
 			and Rewards.payout("race", 0, Rewards.placeFactor(5)) - 100 == 0
 	)
-	check("course bien classée 180-250", Rewards.payout("race", 0.5, 0.43) >= 150 and Rewards.payout("race", 1, 1) <= 250)
+	check(
+		"course bien classée 180-250",
+		Rewards.payout("race", 0.5, 0.43) >= 150 and Rewards.payout("race", 1, 1) <= 250
+	)
 	for id, act in a do
 		check("cycle positif " .. id, act.cycleMinutes > 0)
 		check("famille valide " .. id, act.family == "competition" or act.family == "secondary")
@@ -102,7 +117,7 @@ end
 -- Aucune activité secondaire plus rentable par minute que la course (moyenne et maximum).
 do
 	local raceAvg, raceMax = Sim.perMinute("race")
-	for id, act in Rewards.Activities do
+	for id, act in Rewards.Model do
 		if id ~= "race" then
 			local avg, mx = Sim.perMinute(id)
 			check(id .. " moyenne/min <= course", avg <= raceAvg, string.format("%.1f > %.1f", avg, raceAvg))
@@ -114,7 +129,7 @@ do
 	end
 	-- Même résultat en simulation : joueur expert, une seule activité, sans missions.
 	local pure: { [string]: number } = {}
-	for id in Rewards.Activities do
+	for id in Rewards.Model do
 		local p = table.clone(Sim.Profiles.grinder_race)
 		p.name = "only_" .. id
 		p.mix = { [id] = 1 }
@@ -123,7 +138,11 @@ do
 	end
 	for id, rate in pure do
 		if id ~= "race" and id ~= "exploration" then
-			check("simulation : " .. id .. " seul <= course seule", rate <= pure.race, string.format("%.0f > %.0f", rate, pure.race))
+			check(
+				"simulation : " .. id .. " seul <= course seule",
+				rate <= pure.race,
+				string.format("%.0f > %.0f", rate, pure.race)
+			)
 		end
 	end
 	check("simulation : exploration seule <= course seule", pure.exploration <= pure.race)
@@ -144,7 +163,11 @@ do
 		maxDay = math.max(maxDay, c)
 	end
 	-- un dernier cycle peut dépasser le plafond dur d'au plus un paiement maximal
-	check("plafond dur respecté (20 h/jour)", maxDay <= Economy.AntiFarm.dailyCoinHardCap + Rewards.maxPayout("race"), tostring(maxDay))
+	check(
+		"plafond dur respecté (20 h/jour)",
+		maxDay <= Economy.AntiFarm.dailyCoinHardCap + Rewards.maxPayout("race"),
+		tostring(maxDay)
+	)
 	check("plafond souple atteint au moins un jour", g.capHitDays > 0)
 	check("jetons par jour bornés", g.tokens <= Economy.AntiFarm.dailyTokenCap * 30)
 	check("réputation par jour bornée", g.reputation <= Economy.AntiFarm.dailyReputationCap * 30)
@@ -161,21 +184,27 @@ do
 	}
 	local prevCost = 0
 	for _, tier in Prices.TierOrder do
-		if tier ~= "starter" then
+		if tier ~= "beginner" then
 			for _, slot in Prices.SlotOrder do
 				local p = Prices.priceOf(tier, slot)
-				check("prix " .. tier .. "." .. slot .. " dans la fourchette", p >= bands[tier][1] and p <= bands[tier][2], tostring(p))
+				check(
+					"prix " .. tier .. "." .. slot .. " dans la fourchette",
+					p >= bands[tier][1] and p <= bands[tier][2],
+					tostring(p)
+				)
 			end
 			local kit = Prices.kitCost(tier)
 			check("kit croissant " .. tier, kit > prevCost)
 			prevCost = kit
 		end
 	end
-	check("débutant gratuit", Prices.priceOf("starter", "vehicle") == 0)
+	check("débutant gratuit", Prices.priceOf("beginner", "vehicle") == 0)
 	check("prestige cosmétique", Prices.Tiers.prestige.cosmeticOnly and Prices.Tiers.prestige.power == 0)
 	check(
 		"puissance croissante standard -> expert",
-		Prices.Tiers.standard.power < Prices.Tiers.intermediate.power and Prices.Tiers.intermediate.power < Prices.Tiers.advanced.power and Prices.Tiers.advanced.power < Prices.Tiers.expert.power
+		Prices.Tiers.standard.power < Prices.Tiers.intermediate.power
+			and Prices.Tiers.intermediate.power < Prices.Tiers.advanced.power
+			and Prices.Tiers.advanced.power < Prices.Tiers.expert.power
 	)
 	check("le moins cher des standards dans 500-1500", Prices.priceOf("standard", "helmet") == 500)
 end
@@ -185,7 +214,10 @@ do
 	local opts = { days = 60, hoursPerDay = 2, seed = 20261212 }
 	local a1 = Sim.simulate(Sim.Profiles.average, opts)
 	local a2 = Sim.simulate(Sim.Profiles.average, opts)
-	check("simulation reproductible (pièces)", a1.coinsEarned == a2.coinsEarned and a1.xp == a2.xp and #a1.purchases == #a2.purchases)
+	check(
+		"simulation reproductible (pièces)",
+		a1.coinsEarned == a2.coinsEarned and a1.xp == a2.xp and #a1.purchases == #a2.purchases
+	)
 	local a3 = Sim.simulate(Sim.Profiles.average, { days = 60, hoursPerDay = 2, seed = 99 })
 	check("graine différente -> résultat différent", a3.coinsEarned ~= a1.coinsEarned)
 
@@ -198,7 +230,11 @@ do
 			table.insert(mins, if r.purchases[1] then r.purchases[1].hour * 60 else 999)
 		end
 		table.sort(mins)
-		check("premier achat " .. name .. " : médiane <= " .. limit .. " min", mins[8] <= limit, string.format("médiane %.1f", mins[8]))
+		check(
+			"premier achat " .. name .. " : médiane <= " .. limit .. " min",
+			mins[8] <= limit,
+			string.format("médiane %.1f", mins[8])
+		)
 	end
 
 	local n = Sim.simulate(Sim.Profiles.novice, { days = 60, hoursPerDay = 2, seed = 5 })
@@ -209,9 +245,17 @@ do
 	-- progression longue : niveau 30 pas avant 8 h, niveau max pas avant 60 h, même pour l'expert
 	local long = Sim.simulate(Sim.Profiles.expert, { days = 120, hoursPerDay = 2, seed = 5 })
 	check("niveau 30 pas avant 8 h (expert)", (long.levelHour[30] or 0) >= 8, tostring(long.levelHour[30]))
-	check("niveau max pas avant 50 h (expert)", (long.levelHour[Progression.Levels.max] or 1e9) >= 50, tostring(long.levelHour[Progression.Levels.max]))
+	check(
+		"niveau max pas avant 50 h (expert)",
+		(long.levelHour[Progression.Levels.max] or 1e9) >= 50,
+		tostring(long.levelHour[Progression.Levels.max])
+	)
 	local avg = Sim.simulate(Sim.Profiles.average, { days = 120, hoursPerDay = 2, seed = 5 })
-	check("niveau max atteint avant 200 h (moyen)", (avg.levelHour[Progression.Levels.max] or 1e9) <= 200, tostring(avg.levelHour[Progression.Levels.max]))
+	check(
+		"niveau max atteint avant 200 h (moyen)",
+		(avg.levelHour[Progression.Levels.max] or 1e9) <= 200,
+		tostring(avg.levelHour[Progression.Levels.max])
+	)
 	check("achats effectués", #avg.purchases > 0)
 	check("aucune monnaie négative", a1.balance >= 0 and n.balance >= 0 and e.balance >= 0)
 	check("conservation : gagné - dépensé = solde", math.abs((e.coinsEarned - e.coinsSpent) - e.balance) < 1e-6)

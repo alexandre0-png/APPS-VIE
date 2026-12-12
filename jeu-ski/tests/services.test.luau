@@ -1,13 +1,14 @@
 --!strict
 -- Tests Lune des services Progression et Missions (logique pure, config injectée, grant simulé).
 
-local ProgressionService = require("../src/ServerScriptService/Progression/Progression")
-local MissionsService = require("../src/ServerScriptService/Missions/Missions")
+local ProgressionService = require("../src/server/Progression/ProgressionCore")
+local Payout = require("../src/server/Progression/Payout")
+local MissionsService = require("../src/server/Missions/MissionsCore")
 local cfg = {
-	Missions = require("../src/ReplicatedStorage/Config/Missions"),
-	Economy = require("../src/ReplicatedStorage/Config/Economy"),
-	Progression = require("../src/ReplicatedStorage/Config/Progression"),
-	Rewards = require("../src/ReplicatedStorage/Config/Rewards"),
+	Missions = require("../src/config/Missions"),
+	Economy = require("../src/config/Economy"),
+	Progression = require("../src/config/Progression"),
+	Rewards = require("../src/config/Rewards"),
 }
 
 local passed, failed = 0, 0
@@ -32,7 +33,10 @@ do
 	svc:addXp(rec, math.huge)
 	check("XP invalide ignorée", rec.level == 2 and rec.xp == 14)
 	local ev2 = svc:addXp(rec, cfg.Progression.totalXpForLevel(8) - rec.xp)
-	check("rang Amateur au niveau 8", rec.level == 8 and ev2.ranksReached[1] == "amateur" and svc:rank(rec) == "amateur")
+	check(
+		"rang Amateur au niveau 8",
+		rec.level == 8 and ev2.ranksReached[1] == "amateur" and svc:rank(rec) == "amateur"
+	)
 	check("licences au niveau 8", svc:canAccess(rec, "blue") and not svc:canAccess(rec, "red"))
 	svc:addXp(rec, 1e9)
 	check("niveau plafonné à 60", rec.level == 60)
@@ -45,13 +49,200 @@ do
 		total += cfg.Progression.masteryToNext(l)
 	end
 	local ev3 = svc:addMasteryXp(rec2, "ski", total / cfg.Progression.Mastery.xpRatio + 2)
-	check("jalon maîtrise 5", rec2.mastery.ski.level == 5 and #ev3.masteryMilestones == 1 and ev3.masteryMilestones[1].coins == 300)
+	check(
+		"jalon maîtrise 5",
+		rec2.mastery.ski.level == 5 and #ev3.masteryMilestones == 1 and ev3.masteryMilestones[1].coins == 300
+	)
 	local ev4 = svc:addMasteryXp(rec2, "ski", 2)
 	check("jalon non repayé", #ev4.masteryMilestones == 0)
 	check("discipline inconnue ignorée", #svc:addMasteryXp(rec2, "luge", 1e6).masteryMilestones == 0)
 	local rec3 = svc:newRecord()
 	local res = svc:applyActivityResult(rec3, "snowboard", { xp = 100, reputation = 10 })
-	check("résultat d'activité appliqué", rec3.xp == 100 and rec3.reputation == 10 and rec3.mastery.snowboard.xp == 50 and #res.levelsGained > 0)
+	check(
+		"résultat d'activité appliqué",
+		rec3.xp == 100 and rec3.reputation == 10 and rec3.mastery.snowboard.xp == 50 and #res.levelsGained > 0
+	)
+end
+
+-- Payout : anti-farm, plafonds, premières fois, validation
+do
+	local pcfg = { Rewards = cfg.Rewards, Economy = cfg.Economy }
+	local AF = cfg.Economy.AntiFarm
+	local st = Payout.newState()
+	local req = {
+		activity = "race",
+		difficulty = 0,
+		factor = 0,
+		result = "finish",
+		content = "race:green:1",
+		durationSec = 120,
+	}
+	local t0 = 1000000
+	local first = Payout.compute(pcfg, st, req, t0, { coins = 0, tokens = 0 })
+	check("1re course : base + 1re fois", first ~= nil and first.baseCoins == 100 and first.firstTime == 200 + 25)
+	check("jetons de fin de course", first ~= nil and first.amounts.tokens == 1)
+	local second = Payout.compute(pcfg, st, req, t0 + 60, { coins = 100, tokens = 1 })
+	check(
+		"2e fois même piste : x0,8, plus de bonus",
+		second ~= nil and second.baseCoins == 80 and second.firstTime == 0
+	)
+	local other = Payout.compute(pcfg, st, {
+		activity = "race",
+		difficulty = 0,
+		factor = 0,
+		result = "finish",
+		content = "race:green:2",
+		durationSec = 120,
+	}, t0 + 120, { coins = 180, tokens = 2 })
+	check(
+		"autre piste : plein tarif, bonus de piste seulement",
+		other ~= nil and other.baseCoins == 100 and other.firstTime == 25
+	)
+	local later = Payout.compute(pcfg, st, req, t0 + AF.windowSeconds + 500, { coins = 0, tokens = 0 })
+	check("hors fenêtre : plein tarif", later ~= nil and later.baseCoins == 100)
+	check(
+		"durée trop courte refusée",
+		select(
+			2,
+			Payout.compute(
+				pcfg,
+				Payout.newState(),
+				{ activity = "race", content = "c", durationSec = 5 },
+				t0,
+				{ coins = 0, tokens = 0 }
+			)
+		) == "too_short"
+	)
+	check(
+		"activité inconnue refusée",
+		select(
+			2,
+			Payout.compute(
+				pcfg,
+				Payout.newState(),
+				{ activity = "hack", content = "c", durationSec = 60 },
+				t0,
+				{ coins = 0, tokens = 0 }
+			)
+		) == "unknown_activity"
+	)
+	check(
+		"contenu invalide refusé",
+		select(
+			2,
+			Payout.compute(
+				pcfg,
+				Payout.newState(),
+				{ activity = "race", content = 5, durationSec = 60 },
+				t0,
+				{ coins = 0, tokens = 0 }
+			)
+		) == "invalid_content"
+	)
+	check(
+		"NaN neutralisé",
+		Payout.compute(
+			pcfg,
+			Payout.newState(),
+			{ activity = "race", difficulty = 0 / 0, factor = 0 / 0, content = "c", durationSec = 60 },
+			t0,
+			{ coins = 0, tokens = 0 }
+		).baseCoins == 100
+	)
+	local soft = Payout.compute(
+		pcfg,
+		Payout.newState(),
+		{ activity = "race", difficulty = 1, factor = 1, result = "win", content = "s", durationSec = 60 },
+		t0,
+		{ coins = AF.dailyCoinSoftCap, tokens = 0 }
+	)
+	check(
+		"plafond souple x0,3",
+		soft ~= nil and soft.softCapped and soft.baseCoins == math.floor(250 * AF.softCapMultiplier + 0.5)
+	)
+	local hard = Payout.compute(
+		pcfg,
+		Payout.newState(),
+		{ activity = "race", difficulty = 1, factor = 1, result = "win", content = "h", durationSec = 60 },
+		t0,
+		{ coins = AF.dailyCoinHardCap, tokens = 0 }
+	)
+	check("plafond dur : 0 pièce d'activité", hard ~= nil and hard.hardCapped and hard.baseCoins == 0)
+	local tok = Payout.compute(
+		pcfg,
+		Payout.newState(),
+		{ activity = "race", difficulty = 1, factor = 1, result = "win", content = "t", durationSec = 60 },
+		t0,
+		{ coins = 0, tokens = AF.dailyTokenCap - 2 }
+	)
+	check("jetons bornés au plafond quotidien", tok ~= nil and tok.amounts.tokens == 2)
+	-- exploration : une seule fois par point
+	local ex = Payout.newState()
+	local e1 = Payout.compute(pcfg, ex, {
+		activity = "exploration",
+		difficulty = 0.5,
+		factor = 0,
+		result = "finish",
+		content = "poi1",
+		durationSec = 60,
+	}, t0, { coins = 0, tokens = 0 })
+	local e2 = Payout.compute(pcfg, ex, {
+		activity = "exploration",
+		difficulty = 0.5,
+		factor = 0,
+		result = "finish",
+		content = "poi1",
+		durationSec = 60,
+	}, t0 + 7200, { coins = 0, tokens = 0 })
+	check(
+		"exploration payée une seule fois",
+		e1 ~= nil and e1.baseCoins == 200 and e2 ~= nil and e2.baseCoins == 0 and e2.amounts.coins == 0
+	)
+	-- réputation plafonnée par jour
+	local rs = Payout.newState()
+	local total = 0
+	for i = 1, 40 do
+		local r = Payout.compute(
+			pcfg,
+			rs,
+			{ activity = "race", difficulty = 0, factor = 1, result = "win", content = "r" .. i, durationSec = 60 },
+			t0 + i,
+			{ coins = 0, tokens = 0 }
+		)
+		total += r.reputation
+	end
+	check("réputation quotidienne plafonnée", total == AF.dailyReputationCap, tostring(total))
+	-- les montants d'un versement légitime passent toujours le plafond par raison d'Economy
+	local ReasonTable = require("../src/server/Economy/ReasonTable")
+	local reasons = ReasonTable.build(cfg.Economy, cfg.Rewards, require("../src/config/Products"))
+	local worst = Payout.compute(
+		pcfg,
+		Payout.newState(),
+		{ activity = "race", difficulty = 1, factor = 1, result = "win", content = "w", durationSec = 60 },
+		t0,
+		{ coins = 0, tokens = 0 }
+	)
+	check(
+		"versement maximal sous le plafond par raison",
+		worst ~= nil
+			and worst.amounts.coins <= reasons.race.maxPerGrant.coins
+			and worst.amounts.xp <= reasons.race.maxPerGrant.xp
+			and worst.amounts.tokens <= reasons.race.maxPerGrant.tokens
+	)
+	check(
+		"raisons exemptées présentes",
+		reasons.mission_career.exemptDailyCap
+			and reasons.mastery.exemptDailyCap
+			and reasons.onboarding.exemptDailyCap
+			and not reasons.mission_daily.exemptDailyCap
+	)
+	for kind in cfg.Rewards.MissionBudget do
+		check("raison de mission " .. kind, reasons["mission_" .. kind] ~= nil)
+	end
+	check(
+		"plafond dur dérivé de AntiFarm",
+		cfg.Economy.DailyCaps.coins == AF.dailyCoinHardCap and cfg.Economy.DailyCaps.tokens == AF.dailyTokenCap
+	)
 end
 
 -- Missions
@@ -73,7 +264,10 @@ do
 		end
 	end
 	check("hebdomadaires actives", weeklyCount >= 2)
-	check("carrière sans accès non active", state.active["career.black_clear"] == nil and state.active["sponsor.aurore.intro"] == nil)
+	check(
+		"carrière sans accès non active",
+		state.active["career.black_clear"] == nil and state.active["sponsor.aurore.intro"] == nil
+	)
 
 	local granted: { { reason: string, amounts: { [string]: number } } } = {}
 	local function grant(reason: string, amounts: { [string]: number })
@@ -84,7 +278,10 @@ do
 	-- progression par événements serveur uniquement
 	local easy = daily[1]
 	local ev = easy.steps[1].event
-	check("réclamation avant achèvement refusée", select(1, svc:claim(state, easy.id, grant)) == false and #granted == 0)
+	check(
+		"réclamation avant achèvement refusée",
+		select(1, svc:claim(state, easy.id, grant)) == false and #granted == 0
+	)
 	check("événement inconnu ignoré", #svc:onEvent(state, "give_me_coins", { amount = 1e9 }) == 0)
 	local completed: { string } = {}
 	for _ = 1, easy.steps[1].target do
@@ -96,8 +293,14 @@ do
 	local ok1 = svc:claim(state, easy.id, grant)
 	local ok2, why2 = svc:claim(state, easy.id, grant)
 	check("réclamation idempotente", ok1 == true and ok2 == false and why2 == "already_claimed" and #granted == 1)
-	check("récompense lue dans la config", granted[1].reason == "mission:" .. easy.id and granted[1].amounts.coins == easy.reward.coins)
-	check("types invalides refusés", select(1, svc:claim(state, 12345, grant)) == false and select(1, svc:claim(state, "nope", grant)) == false)
+	check(
+		"récompense lue dans la config",
+		granted[1].reason == "mission_daily" and granted[1].amounts.coins == easy.reward.coins
+	)
+	check(
+		"types invalides refusés",
+		select(1, svc:claim(state, 12345, grant)) == false and select(1, svc:claim(state, "nope", grant)) == false
+	)
 
 	-- grant qui échoue : pas de perte, réclamation rejouable
 	local med = daily[2]
@@ -107,7 +310,10 @@ do
 	local okBad, whyBad = svc:claim(state, med.id, function()
 		error("DataStore indisponible")
 	end)
-	check("échec du versement annulé proprement", okBad == false and whyBad == "grant_failed" and state.ready[med.id] == true and not state.claimed[med.id])
+	check(
+		"échec du versement annulé proprement",
+		okBad == false and whyBad == "grant_failed" and state.ready[med.id] == true and not state.claimed[med.id]
+	)
 	check("réclamation rejouée après échec", svc:claim(state, med.id, grant) == true)
 
 	-- conditions : place trop mauvaise ne compte pas
@@ -125,7 +331,10 @@ do
 	state2.active[weekly.id] = { step = 1, progress = 0 }
 	svc:onEvent(state2, "descent_finished", { distance = -5000 })
 	svc:onEvent(state2, "descent_finished", { distance = 1e12 })
-	check("distance négative ou absurde ignorée", state2.active[weekly.id] ~= nil and state2.active[weekly.id].progress == 0)
+	check(
+		"distance négative ou absurde ignorée",
+		state2.active[weekly.id] ~= nil and state2.active[weekly.id].progress == 0
+	)
 	svc:onEvent(state2, "descent_finished", { distance = 20000 })
 	check("distance cumulée atteint la cible", state2.ready[weekly.id] == true)
 
@@ -165,7 +374,7 @@ end
 do
 	local fee = cfg.Rewards.entryFee("race", cfg.Economy.ProEntry.feeRate)
 	check("droit d'inscription ~5 % du gain moyen", fee == 7)
-	check("droit pro < gain minimal", fee < cfg.Rewards.Activities.race.min)
+	check("droit pro < gain minimal", fee < cfg.Rewards.Model.race.min)
 end
 
 print(string.format("%d tests réussis, %d échecs", passed, failed))

@@ -3,10 +3,10 @@
 -- Reproductible : graine fixe, aucune dépendance au temps. Lit uniquement src/ReplicatedStorage/Config.
 
 local Sim = require("./lib/simcore")
-local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
-local Economy = require("../src/ReplicatedStorage/Config/Economy")
-local Progression = require("../src/ReplicatedStorage/Config/Progression")
-local Prices = require("../src/ReplicatedStorage/Config/Prices")
+local Rewards = require("../src/config/Rewards")
+local Economy = require("../src/config/Economy")
+local Progression = require("../src/config/Progression")
+local Prices = require("../src/config/Prices")
 
 local SEED = 20261212
 local DAYS, HOURS_PER_DAY = 90, 2
@@ -17,14 +17,23 @@ local function pad(s: any, n: number): string
 end
 
 print("== 1. Revenus de référence par activité (théorique, avant anti-farm) ==")
-print(pad("activité", 12) .. pad("moy.", 7) .. pad("max", 7) .. pad("cycle", 7) .. pad("/min moy", 10) .. pad("/min max", 10) .. pad("/h moy", 8) .. "famille")
+print(
+	pad("activité", 12)
+		.. pad("moy.", 7)
+		.. pad("max", 7)
+		.. pad("cycle", 7)
+		.. pad("/min moy", 10)
+		.. pad("/min max", 10)
+		.. pad("/h moy", 8)
+		.. "famille"
+)
 local ids = {}
-for id in Rewards.Activities do
+for id in Rewards.Model do
 	table.insert(ids, id)
 end
 table.sort(ids)
 for _, id in ids do
-	local a = Rewards.Activities[id]
+	local a = Rewards.Model[id]
 	local avgPm, maxPm = Sim.perMinute(id)
 	print(
 		pad(id, 12)
@@ -41,13 +50,21 @@ end
 print("")
 print("== 2. Courbe de niveaux ==")
 for _, l in { 2, 5, 10, 20, 30, 45, 60 } do
-	print(string.format("niveau %2d : XP suivante %6s, XP cumulée %7d, rang %s", l, tostring(Progression.xpToNext(l)), Progression.totalXpForLevel(l), Progression.rankForLevel(l)))
+	print(
+		string.format(
+			"niveau %2d : XP suivante %6s, XP cumulée %7d, rang %s",
+			l,
+			tostring(Progression.xpToNext(l)),
+			Progression.totalXpForLevel(l),
+			Progression.rankForLevel(l)
+		)
+	)
 end
 
 print("")
 print("== 3. Prix par palier (pièces) ==")
 for _, tier in Prices.TierOrder do
-	if tier ~= "starter" then
+	if tier ~= "beginner" then
 		local parts = {}
 		for _, slot in Prices.SlotOrder do
 			table.insert(parts, slot .. "=" .. Prices.priceOf(tier, slot))
@@ -76,17 +93,39 @@ for _, name in { "novice", "average", "expert" } do
 			r.balance
 		)
 	)
-	print(string.format("   pièces/h (activités seules) = %.0f ; tout compris = %.0f ; jours plafond souple = %d", r.hourlyRate, r.coinsEarned / r.playHours, r.capHitDays))
+	print(
+		string.format(
+			"   pièces/h (activités seules) = %.0f ; tout compris = %.0f ; jours plafond souple = %d",
+			r.hourlyRate,
+			r.coinsEarned / r.playHours,
+			r.capHitDays
+		)
+	)
 	local firstStd = r.purchases[1]
 	if firstStd then
-		print(string.format("   1er achat (%s, %d pièces) à %.2f h de jeu (%.0f min)", firstStd.label, firstStd.price, firstStd.hour, firstStd.hour * 60))
+		print(
+			string.format(
+				"   1er achat (%s, %d pièces) à %.2f h de jeu (%.0f min)",
+				firstStd.label,
+				firstStd.price,
+				firstStd.hour,
+				firstStd.hour * 60
+			)
+		)
 	end
 	local firstTier: { [string]: boolean } = {}
 	for _, p in r.purchases do
 		local tier = string.match(p.label, "^(%a+)") :: string
 		if not firstTier[tier] then
 			firstTier[tier] = true
-			print(string.format("   premier objet %-13s %-18s à %6.1f h", tier, p.label .. " (" .. p.price .. ")", p.hour))
+			print(
+				string.format(
+					"   premier objet %-13s %-18s à %6.1f h",
+					tier,
+					p.label .. " (" .. p.price .. ")",
+					p.hour
+				)
+			)
 		end
 	end
 	local kitDone: { [string]: number } = {}
@@ -107,7 +146,11 @@ for _, name in { "novice", "average", "expert" } do
 	for _, l in { 5, 10, 20, 30, 45, 60 } do
 		table.insert(lv, string.format("N%d=%s", l, r.levelHour[l] and string.format("%.1fh", r.levelHour[l]) or "—"))
 	end
-	print("   niveaux : " .. table.concat(lv, " ") .. string.format(" ; niveau final %d (%s)", r.level, Progression.rankForLevel(r.level)))
+	print(
+		"   niveaux : "
+			.. table.concat(lv, " ")
+			.. string.format(" ; niveau final %d (%s)", r.level, Progression.rankForLevel(r.level))
+	)
 	local per = {}
 	for _, id in ids do
 		local pa = r.perActivity[id]
@@ -116,13 +159,27 @@ for _, name in { "novice", "average", "expert" } do
 		end
 	end
 	print("   rendement réel : " .. table.concat(per, ", "))
-	print(string.format("   jetons %d, réputation %d (%s)", r.tokens, r.reputation, Progression.reputationTier(r.reputation)))
+	print(
+		string.format(
+			"   jetons %d, réputation %d (%s)",
+			r.tokens,
+			r.reputation,
+			Progression.reputationTier(r.reputation)
+		)
+	)
 end
 
 print("")
 print("== 5. Écart débutant / expert (même temps de jeu, mêmes missions) ==")
 local n, e = results.novice, results.expert
-print(string.format("pièces/h activités : novice %.0f, expert %.0f, ratio %.2f", n.hourlyRate, e.hourlyRate, e.hourlyRate / n.hourlyRate))
+print(
+	string.format(
+		"pièces/h activités : novice %.0f, expert %.0f, ratio %.2f",
+		n.hourlyRate,
+		e.hourlyRate,
+		e.hourlyRate / n.hourlyRate
+	)
+)
 print(
 	string.format(
 		"pièces/h tout compris : novice %.0f, expert %.0f, ratio %.2f",
@@ -138,8 +195,15 @@ for _, name in { "novice", "average", "expert" } do
 	local r = results[name]
 	local rate = r.coinsEarned / r.playHours
 	print(
-		string.format("%-8s solde %8d = %.1f h de revenu ; dépensé %d sur %d gagné (%.0f %%)", name, r.balance, r.balance / rate, r.coinsSpent, r.coinsEarned, 100 * r.coinsSpent / r.coinsEarned)
-			.. string.format(" ; droits pro %d", r.coinsFromFees)
+		string.format(
+			"%-8s solde %8d = %.1f h de revenu ; dépensé %d sur %d gagné (%.0f %%)",
+			name,
+			r.balance,
+			r.balance / rate,
+			r.coinsSpent,
+			r.coinsEarned,
+			100 * r.coinsSpent / r.coinsEarned
+		) .. string.format(" ; droits pro %d", r.coinsFromFees)
 	)
 end
 local g = Sim.simulate(Sim.Profiles.grinder_race, { days = 30, hoursPerDay = 6, seed = SEED, missions = false })

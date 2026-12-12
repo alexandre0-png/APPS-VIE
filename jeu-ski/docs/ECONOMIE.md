@@ -1,6 +1,6 @@
 # Économie, progression et missions — Ski & Snow Battle (session Économie, Phase A)
 
-Source de vérité des valeurs : `src/ReplicatedStorage/Config/{Rewards,Economy,Progression,Prices,Missions}.luau`. Ce document explique, il ne définit pas. Régénérer les chiffres : `lune run tools/simulate_economy` (graine fixe, sortie jointe : `docs/SIMULATION-ECONOMIE.txt`). Tests : `lune run tests/economy.test`.
+Source de vérité des valeurs : `src/config/{Rewards,Economy,Progression,Prices,Missions}.luau`. Ce document explique, il ne définit pas. Régénérer les chiffres : `lune run tools/simulate_economy` (graine fixe, sortie jointe : `docs/SIMULATION-ECONOMIE.txt`). Tests : `lune run tests/economy.test`.
 Monnaies : pièces + jetons de compétition. La réputation est un compteur à part (jamais dépensée, jamais achetée). Aucun Robux ici.
 
 ## 1. Revenus par activité (avant anti-farm)
@@ -52,9 +52,9 @@ Clés Locale à fournir : `mission.<id>.title`, `rank.*`, `sponsor.*`.
 4. Écart expert/débutant ×2,9 par heure d'activité ; borne testée ×3,2.
 5. `Prices.Tiers[].power` (0-4) est transmis à Glisse ; le plafond d'effet (jamais la vitesse maximale) appartient à Glisse.
 
-## 7. Phase B : services (`src/ServerScriptService/{Progression,Missions}`)
-Logique pure, sans API Roblox : config et fonction `grant` injectées, stockage laissé à PlayerData. La branche `claude/ski-integration` n'existe pas encore, donc l'interface Economy.grant est minimale et documentée dans INTERFACES.md ; le branchement réel se fait en passant `Economy.grant` liée au joueur.
-- Progression : `addXp`, `addReputation`, `addMasteryXp`, `applyActivityResult(rec, discipline, granted)` (reçoit ce qu'Economy.grant a réellement versé), `licenses`, `canAccess`, `rank`. Jalons de maîtrise payés une seule fois.
-- Missions : `refresh` (jour/semaine UTC), `onEvent` (événements serveur seulement, conditions en liste blanche, sommes bornées), `claim(state, id, grant)` (idempotent, annulé proprement si `grant` échoue), `view`.
-- Limite : les missions quotidiennes ou hebdomadaires prêtes mais non réclamées sont perdues au changement de jour ou de semaine.
-- Non fait : câblage Roblox (Players, Remotes, PlayerData), qui dépend de la session Technique.
+## 7. Phase B : services branchés sur le socle Technique
+Intégration de `claude/ski-integration` faite. `Rewards.Model` est la définition ; `Rewards.Activities` (format Technique) en est dérivé, et le plafond dur `Economy.DailyCaps` dérive d'`Economy.AntiFarm`. Les tests de Technique qui recopiaient 180/12000 lisent maintenant la config.
+- `Payout` (pur) : récompense d'une participation (anti-répétition, plafond souple, premières fois, exploration unique, jetons/réputation bornés). Le simulateur appelle ce même module, sans logique dupliquée.
+- `Progression` : `reportActivity`, `completeTutorial`, `payProEntry`, `summary`, `hasLicense` (niveau dérivé de `wallet.xp`).
+- `Missions` : `report`, `ClaimMission`, `RequestMissions` ; versement par `Economy.grant` idempotent, réputation et déblocages dans `progression`.
+Détail des interfaces : `docs/INTERFACES.md`. Limites : missions prêtes non réclamées perdues au changement de jour ; aucune UI ; glue Roblox non testée en Studio.

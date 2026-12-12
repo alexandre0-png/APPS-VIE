@@ -1,8 +1,6 @@
-# Formatage Luau (stylua). Lancer : stylua roblox/src roblox/tests
-column_width = 200
+column_width = 120
 line_endings = "Unix"
 indent_type = "Tabs"
 indent_width = 4
 quote_style = "AutoPreferDouble"
 call_parentheses = "Always"
-collapse_simple_statement = "Never"

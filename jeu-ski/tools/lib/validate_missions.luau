@@ -2,10 +2,10 @@
 -- Validation statique de Config/Missions : renvoie la liste des défauts (vide = valide).
 -- Réutilisable par le futur service Missions au démarrage serveur (même module, aucune règle dupliquée).
 
-local Missions = require("../../src/ReplicatedStorage/Config/Missions")
-local Economy = require("../../src/ReplicatedStorage/Config/Economy")
-local Rewards = require("../../src/ReplicatedStorage/Config/Rewards")
-local Progression = require("../../src/ReplicatedStorage/Config/Progression")
+local Missions = require("../../src/config/Missions")
+local Economy = require("../../src/config/Economy")
+local Rewards = require("../../src/config/Rewards")
+local Progression = require("../../src/config/Progression")
 
 local Validate = {}
 
@@ -34,7 +34,7 @@ function Validate.all(): { string }
 		end
 	end
 
-	local raceAvgPerMin = Rewards.average("race") / Rewards.Activities.race.cycleMinutes
+	local raceAvgPerMin = Rewards.average("race") / Rewards.Model.race.cycleMinutes
 	local seen: { [string]: boolean } = {}
 	local byId: { [string]: any } = {}
 	for _, m in all do
@@ -97,7 +97,7 @@ function Validate.all(): { string }
 		end
 		-- récompenses : budget par type
 		local r = m.reward
-		local budget = Economy.MissionBudget[m.kind]
+		local budget = Rewards.MissionBudget[m.kind]
 		local coins = r.coins or 0
 		if coins < budget.min or coins > budget.max then
 			err(id, string.format("pièces %d hors budget %d-%d", coins, budget.min, budget.max))
@@ -117,8 +117,14 @@ function Validate.all(): { string }
 		-- rentabilité : pas plus de pièces par minute estimée qu'une course moyenne
 		if type(m.estimatedMinutes) ~= "number" or m.estimatedMinutes <= 0 then
 			err(id, "estimatedMinutes manquant")
-		elseif coins / m.estimatedMinutes > raceAvgPerMin * Economy.MissionMaxCoinsPerMinuteFactor and m.kind ~= "career" then
-			err(id, string.format("%.1f pièces/min dépasse la course (%.1f)", coins / m.estimatedMinutes, raceAvgPerMin))
+		elseif
+			coins / m.estimatedMinutes > raceAvgPerMin * Rewards.MissionMaxCoinsPerMinuteFactor
+			and m.kind ~= "career"
+		then
+			err(
+				id,
+				string.format("%.1f pièces/min dépasse la course (%.1f)", coins / m.estimatedMinutes, raceAvgPerMin)
+			)
 		end
 		-- accès
 		local req = m.requires

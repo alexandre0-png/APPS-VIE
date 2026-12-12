@@ -1,20 +1,19 @@
---!strict
--- Prix en pièces de l'équipement. Prix en Robux : session Boutique (hors périmètre).
--- price = round50(tier.min + (tier.max - tier.min) * slotWeight). Le prestige reste cosmétique (power = 0).
+-- Config/Prices : prix en pièces de l'équipement (VALEURS DE TEST, CDC-SYNTHESE). Prix en Robux : Config/Products.
+-- price = round50(tier.min + (tier.max - tier.min) * slotWeight). Prestige = purement visuel (power = 0).
 
 local Prices = {}
 
-Prices.TierOrder = { "starter", "standard", "intermediate", "advanced", "expert", "prestige" }
-
--- power : rang de performance 0..4 consommé par Glisse (0 = purement visuel). Plafond de bonus décidé par Glisse.
+-- power : rang de performance 0..4 transmis à Glisse (0 = purement visuel). Le plafond d'effet appartient à Glisse.
 Prices.Tiers = {
-	starter = { min = 0, max = 0, power = 0, cosmeticOnly = false },
-	standard = { min = 500, max = 1500, power = 1, cosmeticOnly = false },
-	intermediate = { min = 2000, max = 4000, power = 2, cosmeticOnly = false },
-	advanced = { min = 5000, max = 9000, power = 3, cosmeticOnly = false },
-	expert = { min = 10000, max = 18000, power = 4, cosmeticOnly = false },
+	beginner = { min = 0, max = 0, power = 0 },
+	standard = { min = 500, max = 1500, power = 1 },
+	intermediate = { min = 2000, max = 4000, power = 2 },
+	advanced = { min = 5000, max = 9000, power = 3 },
+	expert = { min = 10000, max = 18000, power = 4 },
 	prestige = { min = 20000, max = 35000, power = 0, cosmeticOnly = true },
 }
+
+Prices.TierOrder = { "beginner", "standard", "intermediate", "advanced", "expert", "prestige" }
 
 -- Poids des emplacements dans la fourchette du palier (0 = prix minimal, 1 = prix maximal).
 Prices.SlotWeights = {
@@ -29,7 +28,7 @@ Prices.SlotWeights = {
 -- Ordre d'achat suivi par le simulateur : du moins cher au plus cher dans chaque palier.
 Prices.SlotOrder = { "helmet", "goggles", "gloves", "boots", "jacket", "vehicle" }
 
--- Puits récurrent : collection cosmétique saisonnière achetable en pièces.
+-- Puits récurrent : collection cosmétique saisonnière achetable en pièces (cosmétique pur, aucun avantage de performance).
 Prices.Cosmetics = { itemsPerSeason = 24, min = 800, max = 6000, seasonDays = 30 }
 
 function Prices.priceOf(tier: string, slot: string): number

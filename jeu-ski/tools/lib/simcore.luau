@@ -2,11 +2,12 @@
 -- Noyau du simulateur d'économie : déterministe (graine fixe), sans dépendance Roblox, lit uniquement Config/.
 -- Utilisé par tools/simulate_economy.luau (rapport) et tests/economy.test.luau (invariants).
 
-local Rewards = require("../../src/ReplicatedStorage/Config/Rewards")
-local Economy = require("../../src/ReplicatedStorage/Config/Economy")
-local Progression = require("../../src/ReplicatedStorage/Config/Progression")
-local Prices = require("../../src/ReplicatedStorage/Config/Prices")
-local Missions = require("../../src/ReplicatedStorage/Config/Missions")
+local Rewards = require("../../src/config/Rewards")
+local Economy = require("../../src/config/Economy")
+local Progression = require("../../src/config/Progression")
+local Prices = require("../../src/config/Prices")
+local Payout = require("../../src/server/Progression/Payout")
+local Missions = require("../../src/config/Missions")
 
 local Sim = {}
 
@@ -124,7 +125,6 @@ export type Result = {
 -- Pièces d'une participation avant anti-farm et état du résultat (place, victoire...).
 local function runOutcome(activityId: string, d: number, skill: number, rnd: () -> number)
 	local q = clamp01(skill + (rnd() + rnd() - 1) * 0.3)
-	local act = Rewards.Activities[activityId]
 	local factor, base_d, result = 0, d, "finish"
 	if activityId == "race" or activityId == "slalom" then
 		local place = 1 + math.floor((1 - q) * LOBBY_SIZE)
@@ -148,13 +148,13 @@ local function runOutcome(activityId: string, d: number, skill: number, rnd: () 
 	elseif activityId == "exploration" then
 		base_d = rnd()
 	end
-	return Rewards.payout(activityId, base_d, factor), result, act
+	return base_d, factor, result
 end
 
 local function ladder(): { { tier: string, slot: string, price: number } }
 	local list = {}
 	for _, tier in Prices.TierOrder do
-		if tier ~= "starter" then
+		if tier ~= "beginner" then
 			for _, slot in Prices.SlotOrder do
 				table.insert(list, { tier = tier, slot = slot, price = Prices.priceOf(tier, slot) })
 			end
@@ -163,7 +163,10 @@ local function ladder(): { { tier: string, slot: string, price: number } }
 	return list
 end
 
-function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: number, seed: number, missions: boolean? }): Result
+function Sim.simulate(
+	profile: Profile,
+	opts: { days: number, hoursPerDay: number, seed: number, missions: boolean? }
+): Result
 	local rnd = newRng(opts.seed)
 	local missionsOn = opts.missions ~= false
 	local minutesPerDay = opts.hoursPerDay * 60
@@ -194,14 +197,13 @@ function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: numbe
 		dayCoins = {},
 		hourlyRate = 0,
 	}
-	local seenActivity: { [string]: boolean } = {}
-	local seenContent: { [string]: boolean } = {}
-	local history: { [string]: { number } } = {} -- contenu -> instants (minutes) des participations
+	local afState = Payout.newState()
+	local cfg = { Rewards = Rewards, Economy = Economy }
 	local poiDone = 0
 	local totalXp = 0
-	res.balance = Economy.Onboarding.tutorialCoins
-	res.coinsEarned = Economy.Onboarding.tutorialCoins
-	res.coinsFromFirstTimes = Economy.Onboarding.tutorialCoins
+	res.balance = Rewards.Onboarding.tutorialCoins
+	res.coinsEarned = Rewards.Onboarding.tutorialCoins
+	res.coinsFromFirstTimes = Rewards.Onboarding.tutorialCoins
 
 	local function gainXp(amount: number, hour: number)
 		totalXp += amount
@@ -212,7 +214,7 @@ function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: numbe
 		end
 	end
 
-	gainXp(Economy.Onboarding.tutorialXp, 0)
+	gainXp(Rewards.Onboarding.tutorialXp, 0)
 
 	local function tryBuy(hour: number)
 		while nextStep <= #steps and res.balance >= steps[nextStep].price do
@@ -249,7 +251,7 @@ function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: numbe
 	for day = 0, opts.days - 1 do
 		local clock = day * 1440
 		local played = 0
-		local coinsToday, tokensToday, repToday = 0, 0, 0
+		local coinsToday, tokensToday = 0, 0
 		local hitCap = false
 
 		while played < minutesPerDay do
@@ -265,68 +267,42 @@ function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: numbe
 			if pick == "exploration" and poiDone >= POI_COUNT then
 				pick = "race"
 			end
-			local act = Rewards.Activities[pick]
+			local act = Rewards.Model[pick]
 			local tierCap = highestTier(res.level)
 			local d = clamp01(math.min(profile.prefDifficulty, TIER_MAX_DIFFICULTY[tierCap]) + (rnd() - 0.5) * 0.15)
 			local tier = tierForDifficulty(d)
 			tier = math.min(tier, tierCap)
 			local trackIndex = 1 + math.floor(rnd() * TRACKS_PER_TIER[tier])
-			local content = if pick == "exploration" then "poi" .. (poiDone + 1) else pick .. ":" .. tier .. ":" .. trackIndex
+			local content = if pick == "exploration"
+				then "poi" .. (poiDone + 1)
+				else pick .. ":" .. tier .. ":" .. trackIndex
 
-			local nowMin = clock + played
-			local payout, result = runOutcome(pick, d, profile.skill, rnd)
-			-- anti-farm : répétition sur le même contenu dans la fenêtre
-			local list = history[content] or {}
-			history[content] = list
-			local windowMin = Economy.AntiFarm.windowSeconds / 60
-			local recent = 0
-			for _, t in list do
-				if nowMin - t < windowMin then
-					recent += 1
-				end
-			end
-			table.insert(list, nowMin)
-			local mults = Economy.AntiFarm.repeatMultiplier
-			local mult = mults[math.min(recent + 1, #mults)]
-			local coins = payout * mult
-			-- plafonds quotidiens
-			if coinsToday >= Economy.AntiFarm.dailyCoinHardCap then
-				coins = 0
-				hitCap = true
-			elseif coinsToday >= Economy.AntiFarm.dailyCoinSoftCap then
-				coins *= Economy.AntiFarm.softCapMultiplier
-				hitCap = true
-			end
-			coins = math.floor(coins + 0.5)
+			local baseD, factor, result = runOutcome(pick, d, profile.skill, rnd)
+			local cycle = act.cycleMinutes / profile.idle
+			local paid = Payout.compute(cfg, afState, {
+				activity = pick,
+				difficulty = baseD,
+				factor = factor,
+				result = result,
+				content = content,
+				durationSec = cycle * 60,
+			}, (clock + played) * 60, { coins = coinsToday, tokens = tokensToday })
+			local coins, bonus = paid.baseCoins, paid.firstTime
 			coinsToday += coins
-
-			-- premières fois (hors plafonds)
-			local bonus = 0
-			if not seenActivity[pick] then
-				seenActivity[pick] = true
-				bonus += act.firstTime
+			tokensToday += paid.amounts.tokens
+			if paid.softCapped or paid.hardCapped then
+				hitCap = true
 			end
-			if not seenContent[content] then
-				seenContent[content] = true
-				bonus += math.floor(act.min * act.firstOnContent)
-			end
-
-			local tokens = 0
-			if act.tokens and act.tokens[result] then
-				tokens = math.min(act.tokens[result], Economy.AntiFarm.dailyTokenCap - tokensToday)
-				tokensToday += tokens
-			end
-			local rep = 0
-			if act.reputation[result] then
-				rep = math.min(act.reputation[result], Economy.AntiFarm.dailyReputationCap - repToday)
-				repToday += rep
-			end
+			local tokens, rep = paid.amounts.tokens, paid.reputation
 			if pick == "exploration" then
 				poiDone += 1
 			end
 
 			local fee = 0
-			if Progression.licenseUnlocked(Economy.ProEntry.license, res.level) and table.find(Economy.ProEntry.activities, pick) then
+			if
+				Progression.licenseUnlocked(Economy.ProEntry.license, res.level)
+				and table.find(Economy.ProEntry.activities, pick)
+			then
 				fee = Rewards.entryFee(pick, Economy.ProEntry.feeRate)
 				if res.balance < fee then
 					fee = 0
@@ -335,7 +311,6 @@ function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: numbe
 			res.balance -= fee
 			res.coinsSpent += fee
 			res.coinsFromFees += fee
-			local cycle = act.cycleMinutes / profile.idle
 			played += cycle
 			local hour = (day * opts.hoursPerDay) + played / 60
 			res.balance += coins + bonus
@@ -344,7 +319,7 @@ function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: numbe
 			res.coinsFromFirstTimes += bonus
 			res.tokens += tokens
 			res.reputation += rep
-			gainXp(math.floor(coins * Economy.XPRatio + 0.5), hour)
+			gainXp(math.floor(coins * Rewards.XPRatio + 0.5), hour)
 			local pa = res.perActivity[pick] or { coins = 0, minutes = 0, runs = 0 }
 			res.perActivity[pick] = pa
 			pa.coins += coins
@@ -386,7 +361,7 @@ end
 
 -- Pièces/minute moyenne et maximale d'une activité (référence théorique, sans anti-farm).
 function Sim.perMinute(activityId: string): (number, number)
-	local a = Rewards.Activities[activityId]
+	local a = Rewards.Model[activityId]
 	return Rewards.average(activityId) / a.cycleMinutes, Rewards.maxPayout(activityId) / a.cycleMinutes
 end
 
