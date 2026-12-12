@@ -1301,19 +1301,16 @@ local function buyCoinRevive(run)
 	return true
 end
 
--- declined : l'offre est refusee ou expiree, la course se termine sans nouvelle offre.
-local function endRun(run, reason, declined)
-	if not run.Active then
-		return
-	end
+-- Avant la fin : seconde chance (credit, offre) et tutoriel. Renvoie vrai si la course continue (pas de fin maintenant).
+local function endRunIntercepted(run, reason, declined)
 	local deadReason = reason == "Obstacle" or reason == "Boss" or reason == "Missed" -- colere pleine : jamais (secousse)
 	if run.Tutorial and deadReason then
 		tutorialRetry(run, reason) -- jamais de fin de course ni d'offre Robux pendant l'entrainement
-		return
+		return true
 	end
 	if run.PendingRevive then
 		if deadReason and not declined then
-			return -- offre deja affichee
+			return true -- offre deja affichee
 		end
 		run.PendingRevive = nil
 	end
@@ -1322,22 +1319,19 @@ local function endRun(run, reason, declined)
 	if deadReason and reason ~= "Boss" and not declined then
 		if reviveData and Revive.canUse(reviveData, run.ReviveUsed or 0) then
 			reviveRun(run, reviveData)
-			return
+			return true
 		end
 		if offerRevive(run, reason) then
-			return
+			return true
 		end
 	end
-	run.Active = false
-	cancelFlight(run)
-	setLassoPose(run, false)
-	run.Fall = nil
-	hideBoss(run)
-	run.Dir = 0
+	return false
+end
 
+-- Recompenses de fin (pieces bonus d'habitat, missions, record, exploration). Renvoie le bonus de fin.
+local function endRunRewards(run, reason, distance)
 	local player = run.Player
 	local data = DataService.data(player)
-	local distance = math.floor(run.Distance)
 	local distinctMounts = 0
 	for _ in pairs(run.MountSet or {}) do
 		distinctMounts += 1
@@ -1373,22 +1367,18 @@ local function endRun(run, reason, declined)
 		Progress.addExploration(player, run.ProgIsland)
 		DataService.markDirty(player)
 	end
+	return tonumber(bonus) or 0
+end
 
-	-- Ejection : le cavalier est projete (sauf deconnexion/respawn). Jamais pour la colere : elle ne termine pas la course.
-	if reason == "Obstacle" or reason == "Boss" or reason == "Missed" then
-		local root, humanoid = getRoot(player)
-		if root and humanoid then
-			humanoid.PlatformStand = true
-			root.Anchored = false
-			root.AssemblyLinearVelocity = Vector3.new(0, 45, -25)
-		end
-	end
-
-	UpdateRemote:FireClient(player, "RunEnded", {
+-- Contenu de l'ecran de fin (detail reel calcule par le serveur).
+local function runEndedPayload(run, reason, distance, bonus)
+	local data = DataService.data(run.Player)
+	local perkCoins = run.Ledger and run.Ledger.Granted or 0
+	return {
 		Distance = distance,
 		Coins = data and data.Coins or 0,
-		CoinsRun = run.CoinsRun,
-		PerkCoins = run.Ledger.Granted, -- pieces bonus des habitats gagnees pendant cette course (deja ajoutees au solde)
+		CoinsRun = run.CoinsRun or 0,
+		PerkCoins = perkCoins, -- pieces bonus des habitats gagnees pendant cette course (deja ajoutees au solde)
 		Bonus = bonus,
 		-- detail reel calcule par le serveur (pieces creditees pendant la course + bonus de fin)
 		Breakdown = {
@@ -1399,14 +1389,106 @@ local function endRun(run, reason, declined)
 			Crates = run.CratesHit or 0,
 			CrateCoins = run.CrateCoins or 0,
 			MissionCoins = run.Tutorial and 0 or bonus,
-			PerkCoins = run.Ledger.Granted,
-			Total = (run.CrateCoins or 0) + (run.Tutorial and 0 or bonus) + run.Ledger.Granted,
+			PerkCoins = perkCoins,
+			Total = (run.CrateCoins or 0) + (run.Tutorial and 0 or bonus) + perkCoins,
 		},
-		Captures = run.Captures,
+		Captures = run.Captures or 0,
 		Best = data and data.BestDistance or distance,
 		Reason = reason,
 		Tutorial = run.Tutorial == true,
-	})
+	}
+end
+
+-- Ecran de fin minimal (une etape de la fin a echoue) : toujours lisible par le client, aucune valeur inventee.
+local function runEndedFallback(run, reason, distance)
+	local data = DataService.data(run.Player)
+	return {
+		Distance = distance,
+		Coins = data and tonumber(data.Coins) or 0,
+		CoinsRun = 0,
+		PerkCoins = 0,
+		Bonus = 0,
+		Breakdown = {
+			Zone = run.Zone,
+			Mult = 1,
+			Distance = distance,
+			Crates = 0,
+			CrateCoins = 0,
+			MissionCoins = 0,
+			PerkCoins = 0,
+			Total = 0,
+		},
+		Captures = 0,
+		Best = data and tonumber(data.BestDistance) or distance,
+		Reason = reason,
+		Tutorial = run.Tutorial == true,
+	}
+end
+
+-- declined : l'offre est refusee ou expiree, la course se termine sans nouvelle offre.
+-- Robustesse (audit D1) : apres `Active = false`, chaque etape est protegee. Une erreur (recompense, boss, ejection) est
+-- signalee par warn mais RunEnded part TOUJOURS (valeurs de repli au besoin) et la sauvegarde est TOUJOURS lancee.
+local function endRun(run, reason, declined)
+	if not run.Active then
+		return
+	end
+	local okIntercept, intercepted = pcall(endRunIntercepted, run, reason, declined)
+	if not okIntercept then
+		warn("[WildRush] fin de course : seconde chance en erreur :", intercepted)
+		run.PendingRevive = nil
+	elseif intercepted then
+		return
+	end
+	if not run.Active then
+		return
+	end
+	run.Active = false
+	local player = run.Player
+	local okStop, stopErr = pcall(function()
+		cancelFlight(run)
+		setLassoPose(run, false)
+		run.Fall = nil
+		hideBoss(run)
+		run.Dir = 0
+	end)
+	if not okStop then
+		warn("[WildRush] fin de course : arret en erreur :", stopErr)
+	end
+	local distance = math.floor(tonumber(run.Distance) or 0)
+	local okRewards, bonus = pcall(endRunRewards, run, reason, distance)
+	if not okRewards then
+		warn("[WildRush] fin de course : recompenses en erreur :", bonus)
+		bonus = 0
+	end
+
+	-- Ejection : le cavalier est projete (sauf deconnexion/respawn). Jamais pour la colere : elle ne termine pas la course.
+	if reason == "Obstacle" or reason == "Boss" or reason == "Missed" then
+		pcall(function()
+			local root, humanoid = getRoot(player)
+			if root and humanoid then
+				humanoid.PlatformStand = true
+				root.Anchored = false
+				root.AssemblyLinearVelocity = Vector3.new(0, 45, -25)
+			end
+		end)
+	end
+
+	local okPayload, payload = pcall(runEndedPayload, run, reason, distance, bonus)
+	if not (okRewards and okPayload) then
+		if not okPayload then
+			warn("[WildRush] fin de course : ecran de fin en erreur :", payload)
+		end
+		local okFallback, fallback = pcall(runEndedFallback, run, reason, distance)
+		payload = okFallback and fallback
+			or { Distance = distance, Coins = 0, Bonus = 0, Captures = 0, Reason = reason, Breakdown = {} }
+		payload.Degraded = true -- detail partiel : une etape de la fin a echoue (journal serveur)
+	end
+	local okFire, fireErr = pcall(function()
+		UpdateRemote:FireClient(player, "RunEnded", payload)
+	end)
+	if not okFire then
+		warn("[WildRush] fin de course : envoi de RunEnded impossible :", fireErr)
+	end
 	task.spawn(DataService.save, player)
 end
 
@@ -2541,21 +2623,31 @@ Players.PlayerRemoving:Connect(function(player)
 	confirmedOf[player] = nil
 	remoteWindows[player] = nil
 	creating[player] = nil
-	Progress.clearOwnedPasses(player)
+	-- Audit D1 : chaque etape est protegee ; une erreur (fin de course, piste) n'empeche jamais l'ecriture finale, la
+	-- liberation du verrou, du slot et de la piste.
+	local function step(label, fn, ...)
+		local ok, err = pcall(fn, ...)
+		if not ok then
+			warn("[WildRush] depart de " .. player.Name .. " : " .. label .. " en erreur :", err)
+		end
+	end
+	step("passes", Progress.clearOwnedPasses, player)
 	local run = runs[player]
 	if run then
-		endRun(run, "Left")
-		cancelFlight(run)
+		step("fin de course", endRun, run, "Left")
+		run.Active = false
+		step("vol", cancelFlight, run)
 		runs[player] = nil
-		disposeRun(run)
+		usedSlots[run.Slot] = nil -- slot rendu meme si la destruction de la piste echoue
+		step("piste", disposeRun, run)
 	end
-	ZooService.flush(player) -- zoo d'abord : un encaissement en cours credite le profil avant son ecriture
-	DataService.flush(player)
-	DataService.releaseLock(player) -- verrou rendu des l'ecriture finale : un autre serveur peut reprendre le joueur
-	Progress.release(player)
-	ZooService.release(player)
-	destroyHub(player)
-	DataService.release(player)
+	step("zoo (ecriture)", ZooService.flush, player) -- zoo d'abord : un encaissement en cours credite le profil avant son ecriture
+	step("profil (ecriture)", DataService.flush, player)
+	step("verrou", DataService.releaseLock, player) -- verrou rendu des l'ecriture finale : un autre serveur peut reprendre le joueur
+	step("progression", Progress.release, player)
+	step("zoo", ZooService.release, player)
+	step("bateau", destroyHub, player)
+	step("profil", DataService.release, player)
 end)
 
 game:BindToClose(function()
