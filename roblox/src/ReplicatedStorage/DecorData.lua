@@ -9,7 +9,7 @@
 --   id        identifiant InsertService du modèle (entier > 0) ; lot = lot de Assets-crees ; cap = plafond de Parts accepté au chargement
 --   zone      règle de pose : "plazaRim" (couronne de la place du marché), "stallSide" (autour des étals), "region" (rectangle de la carte),
 --             "pathSide" (le long des chemins pavés), "pathSign" (premier point d'un chemin hors de la place, avec libellé), "lakeShore",
---             "lakeWater", "lakeIsle", et les ANCRES "hall", "bigEgg", "arena", "belt" (superpositions d'un élément procédural existant)
+--             "lakeWater", "lakeIsle", et les ANCRES "hall", "bigEgg", "arena", "arenaGate" (superpositions d'un élément procédural existant)
 --   count     nombre d'exemplaires voulus ; height | length = taille cible en studs (length = plus grande arête horizontale) ; r = rayon d'empreinte
 --   share     part maximale du budget Blender (0..1) que la famille peut consommer ; fb = repli procédural { name, ... } ou nil (ancres : le procédural existe déjà)
 --   fbMax     nombre maximal d'exemplaires de repli procédural pour la famille
@@ -32,11 +32,11 @@ DecorData.existing = {
 	{ 30, -22, 2.5 }, { -12, -42, 2.5 }, { -52, 22, 2.5 }, { 54, 8, 2.5 }, -- props.lamp
 }
 
--- Fixtures de la place du marché (rayons d'exclusion, studs) ajoutés à ceux lus dans Config.Map2 (fontaine, halle, étals, tapis, bac, piste, portails, arrivée,
+-- Fixtures de la place du marché (rayons d'exclusion, studs) ajoutés à ceux lus dans Config.Map2 (fontaine, halle, étals, emprise centrale Map2.belt, piste, portails, arrivée,
 -- enclos de la poule, Grand Œuf, arches des bases, secrets). Marge de circulation autour de chaque élément.
 DecorData.plaza = {
 	fountainMargin = 4, hallMargin = 4, stallRadius = 8.5, portalPad = 8, arrivalRadius = 7, henRadius = 6, runeRadius = 5, archRadius = 8, secretRadius = 14,
-	beltPad = { x0 = 3, x1 = 8, z0 = 14, z1 = 8 }, -- rectangle du tapis : x0 - x0pad .. bin.x + x1pad ; z : -(width/2 + z0) .. width/2 + z1 (panneau du tapis au nord)
+	beltPad = { x0 = 3, x1 = 8, z0 = 14, z1 = 8 }, -- rectangle de l'emprise centrale (Config.Map2.belt, carrousel) : x0 - x0pad .. bin.x + x1pad ; z : -(width/2 + z0) .. width/2 + z1
 	trackPad = 5,
 }
 
@@ -54,7 +54,7 @@ DecorData.signPaths = { "B1", "B2", "B3", "B4", "B5", "Castle", "Arena", "MillLa
 
 -- Ordre de pose = priorité sur le budget (les ancres d'abord : elles remplacent des éléments déjà là).
 DecorData.order = {
-	"hub_dome", "grand_oeuf", "arena_colosseum", "arena_gate", "conveyor_belt",
+	"hub_dome", "grand_oeuf", "arena_colosseum", "arena_gate",
 	"stall_a", "stall_b", "flag_banner", "lantern_post", "crate_stack", "barrel_pair", "hay_bale", "well_small", "bush_round", "sign_base",
 	"island_sakura", "lily_pad", "reeds",
 	"bench_park", "flowerbed", "well_roofed", "boulder_cluster", "rock_cluster_a", "rock_small",
@@ -83,11 +83,6 @@ F.grand_oeuf = { id = 105937533403248, prevId = 140225439366673, pulse = "Runes_
 -- Lot 19 : nouveau colisée, ouverture (arc triomphal) sur -Z : le code tourne déjà -Z vers l'entrée de l'arène ; ancien modèle en repli (prevId).
 -- Lot 20 : colisée refait (3 pièces Murs / Gradins / Sable, pierre claire, ouverture sur -Z) ; le colisée du lot 19 devient le repli (prevId).
 F.arena_colosseum = { id = 82892534145235, prevId = 88938422442726, lot = 15, cap = 300, zone = "arena", y0 = 0.3, share = 0.30, hide = { "ArenaWall", "ArenaSteps" }, dims = { 70.8, 21, 70.8 } }
--- Tapis roulant : tuiles de 12 x 4,1 x 1,5 (long axe X) posées en `lanes` rangées sur la longueur du tapis, + conveyor_end à l'extrémité (côté bac). Hauteur du dessus
--- <= topY (sous le centre des œufs : Main.BELT_Y = 3, œuf de 3 de haut -> dessous à 1,5). TOUT OU RIEN : si le coût total dépasse la part, le tapis procédural reste.
--- Masque CentralBelt, BeltRail, BeltMark. Les dimensions de conveyor_end ne sont pas données par la spec : mêmes que la tuile (à vérifier dans Studio).
-F.conveyor_belt = { id = 110718997928428, lot = 15, cap = 60, zone = "belt", topY = 1.3, share = 0.25, hide = { "CentralBelt", "BeltRail", "BeltMark" }, dims = { 12, 1.5, 4.1 }, endKey = "conveyor_end" }
-F.conveyor_end = { id = 107430030694559, lot = 15, cap = 60, zone = "beltEnd", share = 0, dims = { 12, 1.5, 4.1 } }
 
 ---------------------------------------------------------------- Lot 16 : accessoires de marché
 -- Étals décoratifs (sans fonction de jeu) en couronne de la place, de face vers le centre ; les 3 étals interactifs procéduraux restent intacts.

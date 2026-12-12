@@ -62,12 +62,12 @@ Shop.EFFECTS = {
 	SeasonUpgradePlus = { plus = true, needsPremium = true },
 	SeasonPremiumPlus = { premium = true, plus = true },
 	-- lot 18 : avantages FIXES (aucune probabilité) : express = temps d'incubation restant x 0,5 ; coinBoost = secondes de revenus x2 (timers.double) ;
-	-- server.coinMul = revenus x1,5 pour tout le serveur ; server.beltSeconds = tapis doré (cadence seulement)
+	-- server.coinMul = revenus x1,5 pour tout le serveur (GoldenBelt : ancienne offre retirée, un reçu tardif livre la même pluie de pièces)
 	LuckPotionMini = { express = 0.5 },
 	LuckPotion = { coinBoost = 900 },
 	DoubleLuck = { coinBoost = 1800 },
 	ServerLuck = { server = { coinMul = 1.5, seconds = 600 } },
-	GoldenBelt = { server = { beltSeconds = 600 } },
+	GoldenBelt = { server = { coinMul = 1.5, seconds = 600 } },
 	CoinPackS = { coinPack = { minutes = 5, min = 1000 } },
 	CoinPack = { coinPack = { minutes = 20, min = 5000 } },
 	ArenaTickets = { tokens = { arena = 5 } },
@@ -109,7 +109,7 @@ function Shop.catalog(config)
 		local bag = type(config) == "table" and config[bagName]
 		if type(bag) == "table" then
 			for key, def in pairs(bag) do
-				if type(def) == "table" and CAT_INDEX[def.cat] and def.retired ~= true then -- retired : produit retiré de la vente (plus de tapis), reçus anciens encore honorés ailleurs
+				if type(def) == "table" and CAT_INDEX[def.cat] and def.retired ~= true then -- retired : produit retiré de la vente, reçus anciens encore honorés ailleurs
 					list[#list + 1] = {
 						key = key, kind = bagName == "PASSES" and "pass" or "product", id = def.id, price = def.robux, cat = def.cat,
 						random = def.random == true, once = def.once == true, perSeason = def.season == true, eggTier = def.eggTier,

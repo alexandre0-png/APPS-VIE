@@ -196,7 +196,7 @@ local function decorHit(Map2, decor, x, z, r, margin)
 	local b = Map2.belt
 	if type(pad) == "table" and type(b) == "table" then
 		if rectDist(x, z, b.x0 - pad.x0, b.bin.x + pad.x1, -(b.width / 2 + pad.z0), b.width / 2 + pad.z1) < r + margin then
-			return true, "emprise du tapis"
+			return true, "emprise centrale (carrousel)"
 		end
 	end
 	return false

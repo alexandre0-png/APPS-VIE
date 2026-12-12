@@ -18,7 +18,6 @@ local Party = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Par
 local Reveal = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Reveal"))
 local Guard = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Guard"))
 local Castle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Castle"))
-local Belt = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Belt"))
 local Traps = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Traps")) -- pièges des territoires (lot 4)
 local Riddle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Riddle")) -- énigme de la Mère Poule : règles pures (lot 6)
 local Raven = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Raven")) -- vol à distance « Corbeau chipeur » : règles pures (lot 7)
@@ -261,9 +260,8 @@ local rng = Random.new()
 local sessions = {} -- [Player] = session
 local leavingSave = {} -- userId -> true tant que la sauvegarde de départ de ce joueur est en cours (une reconnexion attend)
 local pendingSaves, saveLater = {}, nil -- profils à sauvegarder en arrière-plan (voir saveLater)
-local beltBuy -- définie avec le tapis roulant central (section dédiée) ; déclarée ici car le gestionnaire de prompts l'utilise
 -- lot 9b : Calendar (règles pures du calendrier de 30 jours) et Cal (fonctions du bloc « Lot 9b » plus bas) logent dans Lot7 : AUCUNE variable locale de plus (limite de 200 atteinte)
-local Lot7 = { Calendar = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Calendar")), Odds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Odds")), Cal = {}, luckUntil = 0, luckBy = nil, compPaid = 0, L16 = {}, L18 = {} } -- lot 7 : Corbeau, tapis privé, bonus serveur, PolicyService (fonctions ajoutées dans le bloc « Lot 7 » plus bas)
+local Lot7 = { Calendar = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Calendar")), Odds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Odds")), Cal = {}, luckUntil = 0, luckBy = nil, compPaid = 0, L16 = {}, L18 = {} } -- lot 7 : Corbeau, bonus serveur, PolicyService (fonctions ajoutées dans le bloc « Lot 7 » plus bas)
 -- Thème icônes : clé PNG d'une espèce (IconKeys, pur) et URL publiée par le chargement d'icônes au démarrage ; nil tant qu'elle n'est pas prête (emoji de repli).
 Lot7.IconKeys = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("IconKeys"))
 function Lot7.iconUrl(key)
@@ -381,7 +379,7 @@ local function freeSlot(s)
 	return nil
 end
 
--- Une passe est-elle ACTIVE ? Les passes à hasard (Lucky, Tapis privé) exigent que PolicyService ait confirmé « non restreint » (restricted == false) : restreint ou inconnu = inactive,
+-- Une passe est-elle ACTIVE ? Les passes à hasard (aucune depuis le lot 18) exigent que PolicyService ait confirmé « non restreint » (restricted == false) : restreint ou inconnu = inactive,
 -- même si le joueur la possède (lot 7b : sinon une reconnexion la réactivait). Toute lecture d'une passe à hasard passe par ici.
 local function passOn(s, name)
 	if s.passes[name] ~= true then
@@ -598,15 +596,14 @@ local function snapshot(s)
 		battle = { pvp = { trophies = d.battle.pvp.trophies, season = d.battle.pvp.season, wins = d.battle.pvp.wins, losses = d.battle.pvp.losses, hasDefense = #d.battle.pvp.defense > 0, fightsLeft = math.max(0, Config.PVP.dailyFights - (d.battle.pvp.day == os.time() // 86400 and d.battle.pvp.fights or 0)) }, team = d.battle.team, best = d.battle.best, fightsLeft = math.max(0, Config.TOWER.dailyFights + Lot7.L16.arenaExtra(s) - (d.battle.day == os.time() // 86400 and d.battle.fights or 0)), repeatsLeft = math.max(0, Config.TOWER.dailyRepeats + Lot7.L16.arenaExtra(s) - (d.battle.day == os.time() // 86400 and d.battle.repeats or 0)),
 			duel = { w = d.battle.duel and d.battle.duel.w or 0, l = d.battle.duel and d.battle.duel.l or 0 }, pve = { w = d.battle.pve and d.battle.pve.w or 0, l = d.battle.pve and d.battle.pve.l or 0 }, league = L15.Duel.leagueText(Config.LEAGUES, d.battle.pvp.trophies) }, -- lot 13 : ratios duel / PvE, ligue
 		baseLevel = s.baseLevel,
-		welcome = s.welcome, -- œuf de bienvenue du tapis : wait / offered / taken / gone / none (onboarding)
+		welcome = s.welcome, -- œuf de bienvenue : wait / offered / none (onboarding)
 		newbie = s.newbie == true, -- protection débutant active (lot 4)
-		tokens = d.tokens.remoteSteal, -- lot 7 : jetons du Corbeau, réglage, journal « Qui m'a volé ? », offres masquées (PolicyService), bonus serveur, œufs du tapis privé
+		tokens = d.tokens.remoteSteal, -- lot 7 : jetons du Corbeau, réglage, journal « Qui m'a volé ? », offres masquées (PolicyService), bonus serveur
 		ravenLeft = Lot7.ravenLeft and Lot7.ravenLeft(s) or 0,
 		settings = { blockFriendRavens = d.settings.blockFriendRavens == true, duelOff = d.settings.duelOff == true },
 		stealLog = d.stealLog,
 		restricted = s.restricted ~= false, -- vrai tant que PolicyService n'a pas confirmé « non restreint » (repli prudent : offres à hasard masquées)
-		srv = Lot7.serverBuffs and Lot7.serverBuffs() or { golden = 0, luck = 0 },
-		pbCount = #d.pb,
+		srv = Lot7.serverBuffs and Lot7.serverBuffs() or { luck = 0 },
 		cal = Lot7.Cal.snapshot and Lot7.Cal.snapshot(s) or nil, -- lot 9b : vue du calendrier (le jour est décidé ICI, jamais par le client)
 		l16 = Lot7.L16.view and Lot7.L16.view(s) or nil, -- lot 16 : achats uniques, saison (résumé), débordement, Double chance, pose, tickets d'arène
 		onb = L15.Onb.view(s.data.onb, os.time()), -- lot 17 : étape de l'onboarding { index, total, text, target, prog, goal } ; nil = terminé, passé ou coupé
@@ -975,10 +972,6 @@ local function dropCarry(s)
 		return
 	end
 	for _, e in ipairs(s.carry) do
-		if e.belt and (e.paid or 0) > 0 then
-			s.data.coins += e.paid -- œuf du tapis perdu en route : les pièces sont rendues (il n'a pas de nid d'origine)
-			notify(s.player, "🪙 Œuf du tapis perdu : " .. Config.fmt(e.paid) .. " 🪙 rendues.")
-		end
 		returnEgg(e)
 	end
 	s.carry = {}
@@ -1548,10 +1541,6 @@ end)
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 	Lot7.endQuiet(sessions[player]) -- vague 1 (A4-02) : une invite utilisée = le joueur a commencé
-	if CollectionService:HasTag(prompt, "BeltEgg") then
-		beltBuy(player, prompt)
-		return
-	end
 	if CollectionService:HasTag(prompt, "EggCarousel") then
 		-- mission Monde : carrousel d'œufs. Offre FIXE : seule la rareté de l'œuf (attribut posé par le serveur) et la distance au centre comptent, jamais sa position visuelle.
 		local ss, rr = sessions[player], getRoot(player)
@@ -1637,16 +1626,12 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		return
 	end
 	local kind = prompt:GetAttribute("Kind")
-	if kind ~= "Nest" and kind ~= "Pad" and kind ~= "Rune" and kind ~= "RuneConfirm" and kind ~= "HenTalk" and kind ~= "Feather" and kind ~= "PrivBelt" then
+	if kind ~= "Nest" and kind ~= "Pad" and kind ~= "Rune" and kind ~= "RuneConfirm" and kind ~= "HenTalk" and kind ~= "Feather" then
 		return
 	end
 	local s = sessions[player]
 	local root = getRoot(player)
 	if not s or not root or not alive(player) or s.stun > 0 then
-		return
-	end
-	if kind == "PrivBelt" then
-		Lot7.privTake(s, root, prompt) -- tapis privé : seul le propriétaire prend l'œuf (validé dans privTake)
 		return
 	end
 	if kind == "Rune" or kind == "RuneConfirm" or kind == "HenTalk" or kind == "Feather" then
@@ -2847,7 +2832,7 @@ local function fastTick(dt)
 			if not (root and hum and hum.Health > 0) then
 				return
 			end
-			-- piste d'entraînement (ancien tapis roulant) : il faut courir dessus
+			-- terrain d'entraînement : il faut courir dessus
 			if s.stun <= 0 and world.treadmillContains(root.Position) and hum.MoveDirection.Magnitude > 0.1 then
 				local rate = 0.8 * (1 + 0.35 * d.up.tm) * (evKey() == "run" and 3 or 1)
 				d.speed += rate * dt
@@ -2911,7 +2896,7 @@ local function fastTick(dt)
 					end
 				else
 					local e = table.remove(s.carry, 1)
-					d.slots[i] = { k = "e", t = e.t, ends = os.time() + e.rem, shield = os.time() + shieldTime(s), rv = (e.rv == true or (e.belt == true and e.paid == 0)) or nil, nst = e.nst, rvAt = e.rvAt, og = e.og, fx = e.fx } -- lot 18 : fx (créature garantie) suit l'œuf ; vitrine : origine figée portée par l'œuf ; lot 7b : un œuf gratuit (bienvenue) ou volé par corbeau reste non indemnisable
+					d.slots[i] = { k = "e", t = e.t, ends = os.time() + e.rem, shield = os.time() + shieldTime(s), rv = e.rv == true or nil, nst = e.nst, rvAt = e.rvAt, og = e.og, fx = e.fx } -- lot 18 : fx (créature garantie) suit l'œuf ; vitrine : origine figée portée par l'œuf ; lot 7b : un œuf gratuit (bienvenue) ou volé par corbeau reste non indemnisable
 					refreshPad(s, i)
 					Builder.burst(s.plot.pads[i].part.Position + Vector3.new(0, 2, 0), Config.TIERS[e.t].color, 12, false)
 					rebuildCarry(s)
@@ -3001,7 +2986,6 @@ local function slowTick(dt)
 				L15.onb(s, "earn", inc * dt) -- lot 17 : étape « premier revenu » (revenu réellement versé)
 			end
 			L15.onbTick(s, dt) -- lot 17 : faits lus côté serveur (base, éclosion, niveau de maison), 1 fois par seconde
-			Lot7.privStep(s, dt, active) -- tapis privé : un œuf gratuit toutes les 120 s d'activité
 			ensureQuests(s)
 			storyRefresh(s)
 			s.syncT += dt
@@ -3099,317 +3083,31 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
----------------------------------------------------------------- Tapis roulant central (lot 3 de la refonte)
--- Le serveur fait tout : Belt.step à 10 Hz (apparitions et sorties), un œuf visible par œuf du tapis (rareté et prix lisibles AVANT l'achat), un prompt
--- par œuf, achat par réservation atomique (Belt.tryBuy) après validation de la distance, des pièces et du sac. L'œuf acheté passe dans les bras du joueur
--- (s.carry, comme un œuf chipé) et doit être rapporté à la base. Tout œuf visuel est détruit à sa sortie (bac) ou à son achat : aucun objet ne fuit.
-local BC = Config.BELT
-local beltSt = Belt.new(rng:NextInteger(1, 2147483000), os.clock() + 2)
-local beltFolder = Instance.new("Folder")
-beltFolder.Name = "BeltEggs"
-beltFolder.Parent = workspace
-local beltEggs = {} -- [id] = { egg = œuf logique (Belt), part, prompt }
-K8.beltPanelAt, K8.beltPanelKey = 0, "" -- panneau du tapis (lot 8B : dans K8, limite de 200 variables locales)
-local BELT_Y = 3.0 -- hauteur du centre d'un œuf posé sur le tapis
-local BELT_REACH = 14 -- distance serveur maximale joueur -> œuf (le prompt s'active à 10 ; marge pour la latence et le défilement)
-
-local function beltRemoveVisual(id)
-	local v = beltEggs[id]
-	if v then
-		beltEggs[id] = nil
-		if v.egg.forUser and not v.egg.claimedBy then
-			local op = Players:GetPlayerByUserId(v.egg.forUser)
-			local os_ = op and sessions[op]
-			if os_ and os_.welcome == "offered" then
-				-- vague 1 (A2-A5) : l'œuf de bienvenue est tombé dans le bac sans être pris : il revient (un seul à la fois) jusqu'à ce que le joueur le prenne
-				os_.welcomeRetries = (os_.welcomeRetries or 0) + 1
-				if os_.welcomeRetries <= (BC.welcome.retries or 5) and Belt.welcomeMissed(beltSt, v.egg) and K8.beltWelcome then
-					os_.welcome = "wait"
-
-					notify(op, "🎁 Ton œuf de bienvenue revient sur le tapis du marché dans quelques secondes !")
-					task.delay(BC.welcome.retry or 6, function()
-						local okW, errW = pcall(K8.beltWelcome, op, os_, true)
-						if not okW then
-							warn("[belt] œuf de bienvenue : " .. tostring(errW))
-						end
-					end)
-				else
-					os_.welcome = "gone"
-				end
-				sync(os_)
-			end
-		end
-		if v.part then
-			v.part:Destroy() -- détruit aussi le prompt, l'étiquette, la lumière et le halo
-		end
-	end
-end
-
-local function beltAnnounce(tier)
-	local t = Config.TIERS[tier]
-	for _, p in ipairs(Players:GetPlayers()) do
-		notify(p, "✨ Un œuf " .. t.name .. " arrive sur le tapis du marché !", Config.hatchSoundKey(tier, false))
-	end
-end
-
--- Vague 1 (A2-B) : texte de l'action d'achat d'un œuf du tapis (prix en pièces, lisible et sans ambiguïté).
-function Lot7.beltBuyText(price)
-	return "Acheter : " .. Config.fmt(price) .. " pièces"
-end
-
-local function beltAddVisual(egg, ownerName)
-
-	local t = Config.TIERS[egg.tier]
-	local part = Builder.egg(egg.tier, true)
-	local x = Belt.positionX(Config, egg, os.clock()) or Config.Map2.belt.x0
-	part.CFrame = CFrame.new(x, BELT_Y, Config.Map2.belt.z)
-	part:SetAttribute("EggId", egg.id)
-	part:SetAttribute("Tier", egg.tier)
-	part:SetAttribute("Price", egg.price)
-	if egg.forUser then
-		part:SetAttribute("ForUser", egg.forUser)
-	end
-	-- vague 1 (A2-A1) : PAS de tag EggShake (il figeait l'œuf à sa position de première vue côté client). Le client calcule x(t) depuis ces attributs
-	-- (Belt.visualX, temps serveur) ; le serveur garde sa propre position (10 Hz) pour valider l'achat.
-	local okT, serverNow = pcall(function()
-		return workspace:GetServerTimeNow()
-	end)
-	if okT and type(serverNow) == "number" then
-		part:SetAttribute("BeltBorn", serverNow - (os.clock() - egg.born))
-		part:SetAttribute("BeltSpeed", Belt.speedOf(Config, egg))
-		part:SetAttribute("BeltX0", Config.Map2.belt.x0)
-		part:SetAttribute("BeltX1", Config.Map2.belt.x1)
-		part:SetAttribute("BeltY", BELT_Y)
-		part:SetAttribute("BeltZ", Config.Map2.belt.z)
-		CollectionService:AddTag(part, "BeltMover")
-	end
-	local rare = Config.tierAtLeast(egg.tier, "announce")
-	if rare then
-		CollectionService:AddTag(part, "BeltRare") -- annonce visuelle côté client
-	end
-	local pr = Instance.new("ProximityPrompt")
-	if egg.forUser then
-		pr.ActionText = "Prendre (gratuit)"
-		pr.ObjectText = "Œuf de bienvenue"
-	else
-		pr.ActionText = Lot7.beltBuyText(egg.price) -- vague 1 (A2-B, tapis du marché) : prix lisible dans l'action
-		pr.ObjectText = "Œuf " .. t.name .. " · tapis du marché"
-	end
-	pr.HoldDuration = 0.3
-	pr.MaxActivationDistance = 10
-	pr.RequiresLineOfSight = false
-	pr.Enabled = not rare -- Légendaire et plus : le prompt s'active après Config.BELT.legendaryDelay (voir beltStep)
-	pr:SetAttribute("EggId", egg.id)
-	if egg.forUser then
-		pr:SetAttribute("ForUser", egg.forUser)
-	end
-	pr.Parent = part
-	CollectionService:AddTag(pr, "BeltEgg")
-	local label
-	if egg.forUser then
-		label = "🎁 Œuf de bienvenue de " .. tostring(ownerName or "?") .. "\nGratuit"
-	else
-		label = t.name .. "\n" .. Config.fmt(egg.price) .. " pièces 🪙"
-	end
-	Builder.sign(part, label, t.color, 3, 200)
-	part.Parent = beltFolder
-	beltEggs[egg.id] = { egg = egg, part = part, prompt = pr }
-	if rare then
-		beltAnnounce(egg.tier)
-	end
-end
-
-local function beltPanelUpdate(now)
-	local b = world.belt
-	if not b then
-		return
-	end
-	local info = Belt.panel(Config, beltSt, now)
-	local key = info.active .. "|" .. info.status
-	if key == K8.beltPanelKey then
-		return
-	end
-	K8.beltPanelKey = key
-	local mark = "▶ "
-	b.panel.normal.Text = (info.active == "normal" and mark or "") .. "Standard : " .. info.normal
-	b.panel.golden.Text = (info.active == "golden" and mark or "") .. "Doré : " .. info.golden
-	b.panel.normal.TextColor3 = info.active == "normal" and Color3.fromRGB(255, 220, 90) or Color3.fromRGB(190, 190, 205)
-	b.panel.golden.TextColor3 = info.active == "golden" and Color3.fromRGB(255, 220, 90) or Color3.fromRGB(190, 190, 205)
-	b.panel.status.Text = info.status
-end
-
-local function beltStep()
-	if Config.BELT.enabled ~= true then
-		return -- mission Monde : plus aucun tapis (aucun œuf, aucun visuel, aucune vente)
-	end
-	local now = os.clock()
-	BC.interval = L15.Rewards.activeEvents(Config, os.time()).beltSeconds -- lot 15 : week-end chanceux (4 s au lieu de 5)
-	local spawned, removed = Belt.step(Config, beltSt, now)
-	for _, e in ipairs(removed) do
-		beltRemoveVisual(e.id)
-	end
-	for _, e in ipairs(spawned) do
-		local owner = e.forUser and Players:GetPlayerByUserId(e.forUser)
-		beltAddVisual(e, owner and owner.DisplayName)
-	end
-	local alive_ = {}
-	for _, e in ipairs(beltSt.eggs) do
-		alive_[e.id] = true
-	end
-	local stale = {}
-	for id in pairs(beltEggs) do
-		if not alive_[id] then
-			stale[#stale + 1] = id -- vendu, parti ou jamais revu dans la liste du tapis : plus aucun objet orphelin
-		end
-	end
-	for _, id in ipairs(stale) do
-		beltRemoveVisual(id)
-	end
-	for _, e in ipairs(beltSt.eggs) do
-		local v = beltEggs[e.id]
-		if v then
-			local x = Belt.positionX(Config, e, now)
-			if x then
-				v.part.CFrame = CFrame.new(x, BELT_Y, Config.Map2.belt.z)
-			end
-			if not v.prompt.Enabled and now - e.born >= BC.legendaryDelay then
-				v.prompt.Enabled = true
-			end
-		end
-	end
-	if now - K8.beltPanelAt >= 1 then
-		K8.beltPanelAt = now
-		beltPanelUpdate(now)
-	end
-end
-
-task.spawn(function()
-	while true do
-		task.wait(0.1)
-		local ok, err = pcall(beltStep)
-		if not ok then
-			warn("[belt] " .. tostring(err))
-		end
-	end
-end)
-
--- Action serveur INTERNE : ajoute des secondes de tapis doré (cumulables, plafonnées). Le produit Robux la branchera plus tard (lot 7) ; aucun ProcessReceipt ici.
-local function goldenBeltAdd(seconds, byName)
-	local left = Belt.addGolden(Config, beltSt, os.clock(), seconds, byName)
-	K8.beltPanelKey = ""
-	return left
-end
-Builder.beltHooks = { goldenAdd = goldenBeltAdd, stats = function() -- crochet interne (tests, lot 7) : jamais exposé aux clients
-	local n = 0
-	for _ in pairs(beltEggs) do
-		n += 1
-	end
-	return { eggs = #beltSt.eggs, visuals = n, children = #beltFolder:GetChildren(), sold = beltSt.sold, goldenLeft = Belt.goldenLeft(beltSt, os.clock()) }
-end }
-
--- Œuf de bienvenue : une fois par joueur, 20 s après l'arrivée, si hatched < 5 ; gratuit, étiqueté à son nom, achetable par lui seul.
-local function beltWelcome(player, s, again)
-	if Config.BELT.enabled ~= true then -- mission Monde : plus de tapis, l'œuf de bienvenue est DONNÉ directement (une fois par profil, tant que hatched < maxHatched)
-		for _ = 1, 8 do
-			if not (player.Parent and sessions[player] == s) then
-				return
-			end
-			if s.data.wg == true or s.data.hatched >= BC.welcome.maxHatched then
-				s.welcome = "none"
-				return
-			end
-			local i = freeSlot(s)
-			if i then
-				s.data.wg = true
-				s.data.slots[i] = { k = "e", t = 1, ends = os.time() + Config.FIRST_EGG_SECONDS, shield = os.time() + shieldTime(s), og = "g", rv = true }
-				refreshPad(s, i)
-				s.welcome = "offered"
-				notify(player, "🎁 Un œuf de bienvenue t'attend dans ta base : il est gratuit, et il est à toi !", "event")
-				sync(s)
-				return
-			end
-			task.wait(1.5) -- base pleine : on réessaie
-		end
-		s.welcome = "none"
-		return
-	end
+---------------------------------------------------------------- Œuf de bienvenue
+-- Donné directement dans la base, une fois par profil (champ wg), Config.WELCOME.delay secondes après l'arrivée, tant que hatched < Config.WELCOME.maxHatched.
+-- Base pleine : nouvel essai toutes les 1,5 s (8 essais au plus), puis abandon silencieux (welcome = none). Aucun objet du monde, aucune invite.
+local function giveWelcome(player, s)
 	for _ = 1, 8 do
 		if not (player.Parent and sessions[player] == s) then
 			return
 		end
-		local egg = Belt.welcome(Config, beltSt, player.UserId, s.data.hatched, os.clock())
-		if egg then
-			s.welcome = "offered"
-			beltAddVisual(egg, player.DisplayName)
-			if not again then
-				notify(player, "🎁 Un œuf de bienvenue t'attend sur le tapis du marché : il est gratuit, et il est à toi !", "event")
-			end
-			sync(s)
-			return
-		end
-		if s.data.hatched >= BC.welcome.maxHatched or beltSt.welcomed[player.UserId] then
+		if s.data.wg == true or s.data.hatched >= Config.WELCOME.maxHatched then
 			s.welcome = "none"
+			return
+		end
+		local i = freeSlot(s)
+		if i then
+			s.data.wg = true
+			s.data.slots[i] = { k = "e", t = 1, ends = os.time() + Config.FIRST_EGG_SECONDS, shield = os.time() + shieldTime(s), og = "g", rv = true }
+			refreshPad(s, i)
+			s.welcome = "offered"
+			notify(player, "🎁 Un œuf de bienvenue t'attend dans ta base : il est gratuit, et il est à toi !", "event")
 			sync(s)
 			return
 		end
-		task.wait(1.5) -- tapis plein : on réessaie
+		task.wait(1.5) -- base pleine : on réessaie
 	end
 	s.welcome = "none"
-end
-K8.beltWelcome = beltWelcome -- vague 1 : appelé aussi par beltRemoveVisual (définie plus haut) quand l'œuf de bienvenue est manqué
-
-local BELT_MSG = {
-
-	late = "Trop tard ! Quelqu'un a pris cet œuf.",
-	gone = "Trop tard ! Cet œuf n'est plus sur le tapis.",
-	cooldown = "Attends un peu avant d'acheter un autre œuf.",
-	wait = "Attends un instant : cet œuf rare vient d'arriver.",
-	reserved = "Cet œuf de bienvenue est réservé à un autre joueur.",
-	legendaryLimit = "Un seul œuf Légendaire ou plus par minute et par joueur.",
-}
-
-function beltBuy(player, prompt)
-	local s, root = sessions[player], getRoot(player)
-	if not s or not root or not alive(player) or s.stun > 0 then
-		return
-	end
-	local now = os.clock()
-	if now - (s.lastBeltTry or -10) < 0.25 then
-		return -- anti-rafale
-	end
-	s.lastBeltTry = now
-	local id = prompt:GetAttribute("EggId")
-	local v = type(id) == "number" and beltEggs[id] or nil
-	if not v or prompt.Parent ~= v.part then
-		notify(player, BELT_MSG.late, "refuse") -- l'œuf a déjà été pris (ou est tombé dans le bac) pendant que la demande voyageait
-		return
-	end
-	if (root.Position - v.part.CFrame.Position).Magnitude > BELT_REACH then
-		notify(player, "Approche-toi de l'œuf pour le prendre.", "refuse") -- vague 1 : plus de refus silencieux
-		return
-	end
-	if #s.carry >= carryCap(s.data) then
-		notify(player, "Tes mains sont pleines : rapporte d'abord ton œuf à ta base.", "refuse") -- vague 1 : « mains » (portage), pas le sac d'œufs
-		return
-	end
-	local ok, res = Belt.tryBuy(Config, beltSt, player.UserId, id, s.data.coins, now)
-	if not ok then
-		if res == "poor" then
-			notify(player, "Pas assez de pièces : cet œuf coûte " .. Config.fmt(v.egg.price) .. " 🪙, il t'en manque " .. Config.fmt(math.max(0, math.ceil(v.egg.price - s.data.coins))) .. ".", "refuse")
-		else
-			notify(player, BELT_MSG[res] or "Achat impossible.", "refuse")
-		end
-		return
-	end
-	local egg = res
-	s.data.coins -= egg.price
-	beltRemoveVisual(egg.id)
-	Builder.burst(v.part.CFrame.Position, Config.TIERS[egg.tier].color, 10, false)
-	s.carry[#s.carry + 1] = { t = egg.tier, rem = hatchTime(s, egg.tier), belt = true, paid = egg.price, og = "g" } -- vitrine : œuf du tapis = gagné en jouant
-	if egg.forUser then
-		s.welcome = "taken"
-	end
-	afterTake(s, "🥚 Œuf " .. Config.TIERS[egg.tier].name .. (egg.price > 0 and (" acheté (-" .. Config.fmt(egg.price) .. " 🪙)") or " pris") .. " ! Porte-le vite dans ta base.", egg.price > 0 and "belt_buy" or "claim") -- lot 10 : son approuvé du tapis
 end
 
 ---------------------------------------------------------------- Actions du client
@@ -3580,7 +3278,7 @@ function actions.buyEgg(s, tier)
 	if not Config.tierLive(tier) then -- lot 9 : rareté sans espèce publiée (Peu commun tant que le lot 11 n'est pas livré)
 		return notify(s.player, "🥚 Les œufs " .. Config.TIERS[tier].name .. " arrivent bientôt !", "refuse")
 	end
-	if tier > Config.SHOP_MAX_TIER or (Config.EGG_PRICE[tier] or 0) <= 0 then -- mission Monde : plus de tapis ; un prix nul = jamais vendu en pièces (Exclusif)
+	if tier > Config.SHOP_MAX_TIER or (Config.EGG_PRICE[tier] or 0) <= 0 then -- un prix nul = jamais vendu en pièces (Exclusif)
 		return notify(s.player, "🥚 Les œufs " .. Config.TIERS[tier].name .. " ne se vendent pas en pièces.", "refuse")
 	end
 	local d = s.data
@@ -3766,7 +3464,7 @@ function actions.rebirth(s)
 	-- et œufs posés ; l'œuf de départ gratuit revient), suiveurs, gains hors ligne non récupérés, horodatage des revenus. TOUT le reste survit : achats uniques
 	-- (once, starter), passe de combat (season), calendrier et séries (cal, calStreak, calLast, grace, streak), quêtes (jour, semaine, bonus), plumes d'événement,
 	-- sac d'œufs et coffre de débordement, PNJ, réglages, combat / ligues / duels (battle), jetons, parchemins, plumes, titres, cosmétiques, pose, boosts
-	-- payés ou gagnés, XP de dresseur, tickets d'arène, temps de jeu (protection débutant), reçus, succès, index, journal de vol, Corbeau, tapis privé.
+	-- payés ou gagnés, XP de dresseur, tickets d'arène, temps de jeu (protection débutant), reçus, succès, index, journal de vol, Corbeau.
 	-- Lot 17 : onb (onboarding), showcase (vitrine : bonus daté et recharge d'une semaine) et evo (compteur d'évolutions par espèce) ne sont PAS dans la liste :
 	-- ils survivent. Les formes 2 (slot.f) partent avec les pets posés (slots), comme l'XP des pets.
 	local fresh = Data.default()
@@ -5732,7 +5430,7 @@ function actions.setBlockRavens(s, v)
 	return Lot7.setBlockRavens(s, v)
 end
 
----------------------------------------------------------------- Lot 7 : Corbeau chipeur, tapis privé, bonus serveur, PolicyService
+---------------------------------------------------------------- Lot 7 : Corbeau chipeur, bonus serveur, PolicyService
 -- Tout est décidé ICI, par le serveur : le client n'envoie que des intentions (ravenList, ravenGo { u, i }, setBlockRavens), jamais un contexte. Les règles pures sont dans
 -- Raven.lua (canLaunch, settle, compensation...), testées une par une ; ce bloc construit les contextes d'après les sessions et applique les décisions.
 do
@@ -5767,7 +5465,7 @@ do
 		return math.max(0, RV.dailyMax - n)
 	end
 	function Lot7.serverBuffs()
-		return { golden = math.floor(Belt.goldenLeft(beltSt, os.clock())), luck = math.max(0, math.floor(Lot7.luckUntil - os.time())), luckBy = Lot7.luckBy, goldenBy = beltSt.goldenBy }
+		return { luck = math.max(0, math.floor(Lot7.luckUntil - os.time())), luckBy = Lot7.luckBy }
 	end
 
 	-- Journal serveur : print + DataStore RavenLog (en arrière-plan, jamais bloquant). File BORNÉE (Config.REMOTE_STEAL.logQueueMax : au-delà, la plus ancienne entrée est jetée avec un
@@ -6267,7 +5965,7 @@ do
 		sync(s)
 	end
 
-	---------------------------------------------------------------- Achats : jetons, tapis doré, pluie de chance
+	---------------------------------------------------------------- Achats : jetons, pluie de pièces
 	-- Retourne true (livré), (false, message) = reçu NON traité (Roblox le rappellera : rien n'est perdu), ou nil si ce n'est pas un produit du lot 7.
 	function Lot7.grant(s, name)
 		local n = Raven.tokensFor(Config, name)
@@ -6279,17 +5977,7 @@ do
 			s.data.tokens.remoteSteal = Raven.addTokens(Config, s.data.tokens.remoteSteal, n)
 			notify(s.player, "🐦 +" .. n .. " jeton(s) de corbeau (" .. s.data.tokens.remoteSteal .. "/" .. RV.tokenMax .. ").", "buy")
 			return true
-		elseif name == "GoldenBelt" then
-			local G = Config.BELT.golden
-			local left, ok = Raven.stack(Belt.goldenLeft(beltSt, os.clock()), G.seconds, G.maxSeconds)
-			if not ok then
-				return false, "🌟 Le tapis doré est déjà presque au maximum (" .. Belt.clock(left) .. "). Ton achat sera livré dès qu'il y aura de la place, rien n'est perdu."
-			end
-			goldenBeltAdd(G.seconds, s.player.DisplayName)
-			Lot7.goldenById = s.player.UserId
-			announce("🌟 " .. s.player.DisplayName .. " offre le tapis doré à tout le serveur !")
-			return true
-		elseif name == "ServerLuck" then
+		elseif name == "ServerLuck" or name == "GoldenBelt" then -- GoldenBelt : ancienne offre retirée de la vente ; un reçu tardif est livré en pluie de pièces (même durée, 10 min)
 			local L = Config.SERVER_LUCK
 			local left, ok = Raven.stack(math.max(0, Lot7.luckUntil - os.time()), L.seconds, L.maxSeconds)
 			if not ok then
@@ -6302,17 +5990,13 @@ do
 		return nil
 	end
 
-	-- Bonus serveur et fermeture du serveur : la fin du tapis doré / de la pluie de chance est écrite (os.time) dans le profil du DERNIER donateur encore présent à la fermeture
+	-- Bonus serveur et fermeture du serveur : la fin de la pluie de pièces est écrite (os.time) dans le profil du DERNIER donateur encore présent à la fermeture
 	-- (BindToClose), puis rendue UNE fois (et effacée) à son arrivée sur un autre serveur. Un donateur déjà parti avant la fermeture n'a rien à restituer : limite documentée (CHANGELOG 7b).
 	function Lot7.persistBuffs()
 		local now = os.time()
-		local gl = math.floor(Belt.goldenLeft(beltSt, os.clock()))
 		local ll = math.floor(Lot7.luckUntil - now)
 		for player, s in pairs(sessions) do
 			if not s.noSave then
-				if gl > 30 and Lot7.goldenById == player.UserId then
-					s.data.srvBuff.g = now + gl
-				end
 				if ll > 30 and Lot7.luckById == player.UserId then
 					s.data.srvBuff.l = now + ll
 				end
@@ -6324,18 +6008,11 @@ do
 		if type(b) ~= "table" then
 			return
 		end
-		local G, L = Config.BELT.golden, Config.SERVER_LUCK
+		local L = Config.SERVER_LUCK
 		local name, uid = s.player.DisplayName, s.player.UserId
-		local gLeft, lLeft = (b.g or 0) - now, (b.l or 0) - now
+		-- b.g : champ HÉRITÉ (ancien bonus serveur retiré) : un reste encore valable est rendu en pluie de pièces (le plus long des deux, jamais cumulé)
+		local lLeft = math.max((b.l or 0) - now, (b.g or 0) - now)
 		b.g, b.l = 0, 0 -- restitué une seule fois (jamais de duplication d'un serveur à l'autre)
-		if gLeft > 30 then
-			local add = math.min(gLeft, G.maxSeconds) - Belt.goldenLeft(beltSt, os.clock()) -- on ne cumule pas : le plus long des deux
-			if add > 0 then
-				goldenBeltAdd(add, name)
-				Lot7.goldenById = uid
-				announce("🌟 Le tapis doré de " .. name .. " est de retour : " .. Belt.clock(math.min(gLeft, G.maxSeconds)) .. " restantes pour tout le serveur !")
-			end
-		end
 		if lLeft > 30 then
 			local target = now + math.min(lLeft, L.maxSeconds)
 			if target > Lot7.luckUntil then
@@ -6353,7 +6030,6 @@ do
 				s.passes[name] = s.restricted == false and s.ownedRandom[name] == true
 			end
 		end
-		Lot7.privRefresh(s)
 		sync(s)
 	end
 	function Lot7.fetchPolicy(s)
@@ -6418,60 +6094,6 @@ do
 		local def = Config.SECURITY.modules[key]
 		notify(s.player, "🛡️ " .. def.emoji .. " " .. def.name .. " installé(e) : " .. def.desc, "buy")
 		Lot7.secRefresh(s)
-		sync(s)
-	end
-
-	---------------------------------------------------------------- Tapis privé (pass PrivateBelt)
-	function Lot7.privRefresh(s)
-		if Config.BELT.enabled == true and passOn(s, "PrivateBelt") and s.plot and not s.leaving then
-			Builder.privateBelt(s.plot, s.player.UserId, s.data.pb)
-		elseif s.plot then
-			Builder.clearPrivateBelt(s.plot)
-		end
-	end
-	-- Un pas par seconde et par joueur (slowTick) : `active` = le joueur a agi ou bougé dans Config.IDLE.seconds. Joueur hors ligne = jamais appelé : aucune production hors ligne.
-	function Lot7.privStep(s, dt, active)
-		if Config.BELT.enabled ~= true or not passOn(s, "PrivateBelt") then
-			return
-		end
-		s.priv = s.priv or { acc = 0 }
-		s.priv.pending = s.data.pb
-		local tier = Belt.privateStep(Config, s.priv, dt, active, rnd(), Config.TRANSPARENT.privateBeltTier) -- lot 18 : rareté FIXE (aucun tirage)
-		if tier then
-			Lot7.privRefresh(s)
-			local sp = Lot7.L18.dailyCreature(tier)
-			notify(s.player, "🛤️ Un œuf " .. Config.TIERS[tier].name .. " t'attend sur ton tapis privé" .. (sp and (" : " .. Config.PETS[sp].name .. " garanti") or "") .. ".", "claim", Lot7.IconKeys.species(Config.BESTIARY, sp))
-			sync(s)
-		end
-	end
-	function Lot7.privTake(s, root, prompt)
-		local now = os.clock()
-		if now - (s.lastPriv or -10) < 0.25 then
-			return
-		end
-		s.lastPriv = now
-		if not passOn(s, "PrivateBelt") or prompt:GetAttribute("Owner") ~= s.player.UserId then
-			return notify(s.player, "🛤️ Ce tapis n'est pas à toi.", "refuse")
-		end
-		local belt = s.plot and s.plot.privateBelt
-		local strip = belt and belt:FindFirstChild("PrivateBeltStrip")
-		if not strip or prompt.Parent ~= strip or (root.Position - strip.Position).Magnitude > 16 then
-			return
-		end
-		local tier = s.data.pb[1]
-		if not tier then
-			return
-		end
-		local i = freeSlot(s)
-		if not i then
-			return notify(s.player, "Base pleine ! Libère un emplacement pour prendre l'œuf du tapis privé.", "refuse")
-		end
-		table.remove(s.data.pb, 1)
-		local gsp = Lot7.L18.dailyCreature(tier) -- lot 18 : créature GARANTIE du jour (passe payant : aucun tirage)
-		s.data.slots[i] = { k = "e", t = tier, ends = os.time() + hatchTime(s, tier), shield = os.time() + shieldTime(s), rv = true, og = "r", fx = gsp } -- gratuit : non indemnisable (lot 7b) ; vitrine : tapis privé = passe payant ("r")
-		refreshPad(s, i)
-		Lot7.privRefresh(s)
-		notify(s.player, "🥚 Œuf " .. Config.TIERS[tier].name .. (gsp and (" (" .. Config.PETS[gsp].name .. " garanti)") or "") .. " pris sur ton tapis privé !", "claim")
 		sync(s)
 	end
 
@@ -6893,14 +6515,6 @@ do
 		end
 		return m
 	end
-	-- Créature garantie du jour d'une rareté (tapis privé, repli) : premier choix de l'offre B du jour, sinon première espèce de la rareté.
-	function L18.dailyCreature(tier)
-		local key = EggChoice.keyOfTier(tier)
-		if key then
-			return (EggChoice.resolve(Config, {}, key, L18.day(), os.time(), L16.openEv(os.time())))
-		end
-		return Config.speciesPool(tier, nil)[1]
-	end
 	function L18.fixedPet(sp)
 		return { p = sp, s = EggChoice.SIZE, m = EggChoice.MUT, tier = Config.PETS[sp].tier }
 	end
@@ -7215,9 +6829,6 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passI
 				if def.random == true then
 					s.ownedRandom[name] = true
 				end
-				if name == "PrivateBelt" then
-					Lot7.privRefresh(s)
-				end
 			end
 		end
 	end
@@ -7298,7 +6909,7 @@ MarketplaceService.ProcessReceipt = function(info)
 				notify(player, l7msg)
 				return Enum.ProductPurchaseDecision.NotProcessedYet
 			elseif l7ok == true then
-				-- livré par le lot 7 (jetons, tapis doré, pluie de chance) ; le reçu est enregistré plus bas
+				-- livré par le lot 7 (jetons, pluie de pièces) ; le reçu est enregistré plus bas
 			elseif name == "CalendarCatchup" then
 				-- lot 9b : un jeton de rattrapage du calendrier (plafond Config.CALENDAR.catchupMax : au-delà, rien n'est débité, le reçu sera rejoué)
 				if not Lot7.Calendar.addCatch(Config, s.data.cal) then
@@ -7372,7 +6983,6 @@ end
 
 local function releasePlot(s)
 	setDoorBarrier(s, false)
-	Builder.clearPrivateBelt(s.plot)
 	Builder.clearSecurity(s.plot)
 	if s.badge then
 		s.badge:Destroy()
@@ -7526,7 +7136,7 @@ local function onJoin(player)
 		end
 	end
 
-	Lot7.restoreBuffs(s) -- tapis doré / pluie de chance offerts par ce joueur sur un serveur fermé depuis : le temps restant est rendu une fois
+	Lot7.restoreBuffs(s) -- pluie de pièces offerte par ce joueur sur un serveur fermé depuis : le temps restant est rendu une fois
 	Lot7.fetchPolicy(s) -- offres à hasard : masquées et refusées tant que PolicyService n'a pas confirmé qu'elles sont permises
 	Lot7.L16.join(s) -- lot 16 : passe de combat (saison à jour, récapitulatif), offres contextuelles, version publiée (télémétrie)
 	s.baseLevel = levelOf(s) -- le revenu (gains hors ligne compris) dépend du niveau de maison ; la base est construite plus bas par applyBase
@@ -7548,15 +7158,23 @@ local function onJoin(player)
 	applyBase(s, false)
 	updateSign(s)
 	refreshAllPads(s)
-	Lot7.privRefresh(s) -- tapis privé (pass) : œufs en attente sauvegardés
+	if #d.pb > 0 then -- champ HÉRITÉ (ancien passe retiré) : ses œufs en attente sont rangés (base, sac ou coffre : jamais perdus), puis le champ est vidé
+		local n = #d.pb
+		for _, t in ipairs(d.pb) do
+			Lot7.L16.storeEgg(s, t, "r")
+		end
+		d.pb = {}
+		refreshAllPads(s)
+		notify(player, "🥚 " .. n .. " œuf(s) en attente d'une ancienne offre ont été rangés dans ta base ou ton sac d'œufs.", "claim")
+	end
 	s.welcome = "wait"
 	task.delay(5, function() -- lot 12 B : reconnexion avec un tirage de cartes en attente : mêmes cartes, temps restant (échu : première carte d'office)
 		if player.Parent and sessions[player] == s and not s.battle then
 			L15.sendPick(s)
 		end
 	end)
-	task.delay(Config.BELT.welcome.delay, function()
-		beltWelcome(player, s) -- œuf de bienvenue du tapis (une fois, 20 s après l'arrivée)
+	task.delay(Config.WELCOME.delay, function()
+		giveWelcome(player, s) -- œuf de bienvenue (une fois par profil, 20 s après l'arrivée)
 	end)
 	player:SetAttribute("PlotCF", plot.cf) -- position de la base : sert aux caméras des cinématiques (réplication sûre)
 	player.RespawnLocation = plot.spawn
@@ -7703,7 +7321,7 @@ end)
 
 game:BindToClose(function()
 	pcall(Lot7.abortAll) -- d'abord : tout vol de corbeau en cours est annulé et son jeton rendu dans le profil, AVANT les sauvegardes ci-dessous
-	pcall(Lot7.persistBuffs) -- fin du tapis doré / de la pluie de chance écrite dans le profil du donateur présent
+	pcall(Lot7.persistBuffs) -- fin de la pluie de pièces écrite dans le profil du donateur présent
 	local pending = 0
 	for uid, d in pairs(pendingSaves) do -- profils de joueurs déjà partis dont la sauvegarde a échoué
 		pending += 1

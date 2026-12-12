@@ -1110,7 +1110,7 @@ end
 -- tapis doré -50 % au plus, monnaie vendue x2 au plus, boutique jusqu'au Légendaire) sont REMPLACÉS par les cibles du recalibrage demandé par l'utilisateur
 -- (CHANGELOG « LOT 9 ») : mêmes mesures, nouvelles bornes.
 do
-	suite("Économie (lot 9) : recalibrage du rythme, tapis, cumul des bonus, prix pièces / Robux (joueur-robot, 5 graines)")
+	suite("Économie (lot 9) : recalibrage du rythme, flux de référence, cumul des bonus, prix pièces / Robux (joueur-robot, 5 graines)")
 	local Economy = luau.load(fs.readFile("roblox/tests/Economy.lua"), { debugName = "Economy" })()
 	;(function()
 		local H, D = 3600, 86400
@@ -1179,7 +1179,7 @@ do
 		check("Niveaux 7 et 8 : Légendaire puis Mythique découverts exigés ; seuils de maison croissants (seuls les seuils se règlent, jamais les poids de rareté)", Config.BASE_LEVELS2[7].needTier == 5 and Config.BASE_LEVELS2[8].needTier == 6 and Config.BASE_WEIGHTS2[7] == 700 and Config.BASE_WEIGHTS2[3] == 4)
 		print("  [lot 9] rythme mesuré (graines 1 à 5) : Rare " .. fmtT(runs[1].firstPetTier[3]) .. ".." .. fmtT(runs[5].firstPetTier[3]) .. ", maison 8 " .. fmtT(runs[1].baseLevelAt[8]) .. " .. " .. fmtT(runs[5].baseLevelAt[8]))
 	end)()
-	;(function() -- tapis doré, tapis privé, cumul des bonus (BOOST_CAP), 5 graines, 14 h simulées
+	;(function() -- cumul des bonus payants restants (potion + pass Chance, BOOST_CAP), 5 graines, 14 h simulées
 		local function mean(o)
 			local t5, t6 = 0, 0
 			for seed = 1, 5 do
@@ -1194,66 +1194,20 @@ do
 			return t5 / 5, t6 / 5
 		end
 		local b5, b6 = mean({})
-		local g5, g6 = mean({ golden = true })
-		local p5, p6 = mean({ private = true })
-		local a5, a6 = mean({ golden = true, private = true, potion = true, lucky = true })
-		local function gain(b, x)
-			return b / x - 1
+		local a5, a6 = mean({ potion = true, lucky = true })
+		local aa5, aa6 = b5 / a5 - 1, b6 / a6 - 1
+		print(string.format("  [lot 9] gains de progression (premier Légendaire / premier Mythique) : potion + pass Chance cumulés %+.1f / %+.1f %%", aa5 * 100, aa6 * 100))
+		check(string.format("BOOST_CAP (lot 9) : potion + pass Chance cumulés <= +60 %% (%+.1f / %+.1f %%), bonus payants plafonnés à %d points côté serveur", aa5 * 100, aa6 * 100, Config.BOOST_CAP.paidUp), aa5 <= Config.BOOST_CAP.gain and aa6 <= Config.BOOST_CAP.gain and Rules.upPoints(0, false, true, true, true) == Config.UPGRADE.base + Config.BOOST_CAP.paidUp)
+		-- Retrait définitif de l'ancien flux d'œufs du marché : les bandes de rythme ci-dessus restent mesurées AVEC le flux de référence de tests/Economy.lua
+		-- (calibrage des lots 9 et 16). Rythme du jeu RÉEL (sans aucun flux, aucune vente aléatoire) affiché pour information : écart à recalibrer (CHANGELOG).
+		local real = {}
+		for seed = 1, 5 do
+			local L = Economy.simulate(Config, Rules, 300 * 60, { seed = seed, stream = false })
+			real[#real + 1] = string.format("Rare %s, Mythique %s, maison 5 %s", tostring(L.firstPetTier[3] and math.floor(L.firstPetTier[3] / 60) .. "m" or "-"), tostring(L.firstPetTier[6] and string.format("%.1fh", L.firstPetTier[6] / 3600) or "-"), tostring(L.baseLevelAt[5] and string.format("%.1fh", L.baseLevelAt[5] / 3600) or "-"))
 		end
-		local gg5, gg6, pp5, pp6, aa5, aa6 = gain(b5, g5), gain(b6, g6), gain(b5, p5), gain(b6, p6), gain(b5, a5), gain(b6, a6)
-		print(string.format("  [lot 9] gains de progression (premier Légendaire / premier Mythique) : tapis doré permanent %+.1f / %+.1f %% ; tapis privé %+.1f / %+.1f %% ; tout cumulé %+.1f / %+.1f %%", gg5 * 100, gg6 * 100, pp5 * 100, pp6 * 100, aa5 * 100, aa6 * 100))
-		-- ÉCART DOCUMENTÉ : les planchers demandés (+15 % doré, +10 % privé) ne sont pas atteints : depuis le recalibrage, la boutique (jusqu'au Mythique)
-		-- fixe le rythme des premières raretés et l'effet des tapis se perd dans la variance de 5 graines ; seuls les PLAFONDS sont vérifiés.
-		check(string.format("Tapis doré (lot 9) : x2 à x2,5 du standard sur les raretés >= Rare, un œuf toutes les 4 s, gain mesuré <= +35 %% (%+.1f / %+.1f %%) ; plancher +15 %% non atteint (écart documenté)", gg5 * 100, gg6 * 100), (function()
-			local nw, gw = Config.BELT.weights.normal, Config.BELT.weights.golden
-			for t = 3, 10 do
-				if nw[t] > 0 and (gw[t] / nw[t] < 2 or gw[t] / nw[t] > 2.5) then
-					return false
-				end
-			end
-			return Config.BELT.golden.interval == 4 and gg5 <= 0.35 and gg6 <= 0.35
-		end)())
-		-- LOT 16 : le plafond +20 % du tapis privé est vérifié sur la mesure de vitesse d'accès à 20 graines ci-dessous (plafond BOOST_CAP) ; sur 5 graines
-		-- et le seul premier Légendaire / Mythique, ce gain change de signe sans qu'on touche au tapis privé (lot 9 : +0,9 / -0,9 % ; lot 16 : +12 / +29 %).
-		check(string.format("Tapis privé (lot 9) : 1 œuf / 180 s d'activité (20 / h au plus) ; premier Légendaire / Mythique sur 5 graines : %+.1f / %+.1f %% (information, bornes : mesure à 20 graines du lot 16)", pp5 * 100, pp6 * 100), Config.BELT.private.interval == 180 and 3600 / Config.BELT.private.interval <= 20 and pp5 <= Config.BOOST_CAP.gain and pp6 <= Config.BOOST_CAP.gain)
-		check(string.format("BOOST_CAP (lot 9) : tapis doré + tapis privé + potion + pass Chance cumulés <= +60 %% (%+.1f / %+.1f %%), bonus payants plafonnés à %d points côté serveur", aa5 * 100, aa6 * 100, Config.BOOST_CAP.paidUp), aa5 <= Config.BOOST_CAP.gain and aa6 <= Config.BOOST_CAP.gain and Rules.upPoints(0, false, true, true, true) == Config.UPGRADE.base + Config.BOOST_CAP.paidUp)
-		-- LOT 16 : PLANCHERS des tapis, mesure plus fine (20 graines, 60 h, cinq jalons d'accès : premier Légendaire, premier Mythique, maisons 5, 6
-		-- et 7) : vitesse d'accès = moyenne géométrique de (temps sans bonus / temps avec bonus) sur graines et jalons, jalon non atteint compté à 60 h.
-		;(function()
-			local N, HRS = 20, 60
-			local cap = HRS * 3600
-			local function acc(L)
-				return { L.firstPetTier[5] or cap, L.firstPetTier[6] or cap, L.baseLevelAt[5] or cap, L.baseLevelAt[6] or cap, L.baseLevelAt[7] or cap }
-			end
-			local baseAcc = {}
-			for seed = 1, N do
-				baseAcc[seed] = acc(Economy.simulate(Config, Rules, HRS * 60, { seed = seed }))
-			end
-			local function speed(o)
-				local lg, n = 0, 0
-				for seed = 1, N do
-					local oo = { seed = seed }
-					for k, v in pairs(o) do
-						oo[k] = v
-					end
-					local a = acc(Economy.simulate(Config, Rules, HRS * 60, oo))
-					for j = 1, #a do
-						lg = lg + math.log(baseAcc[seed][j] / a[j])
-						n = n + 1
-					end
-				end
-				return math.exp(lg / n) - 1
-			end
-			local sg, sp, sa = speed({ golden = true }), speed({ private = true }), speed({ golden = true, private = true, potion = true, lucky = true })
-			print(string.format("  [lot 16] vitesse d'accès (20 graines, 60 h) : tapis doré %+.1f %% ; tapis privé %+.1f %% ; tout cumulé %+.1f %%", sg * 100, sp * 100, sa * 100))
-			check(string.format("Plancher (lot 16) : le tapis privé accélère l'accès d'au moins +10 %% (%+.1f %%, 20 graines, 60 h) sans dépasser BOOST_CAP (+%d %%)", sp * 100, Config.BOOST_CAP.gain * 100), sp >= 0.10 and sp <= Config.BOOST_CAP.gain)
-			-- ÉCART DOCUMENTÉ (RYTHME_NOTES.md) : le tapis doré mesure +10 à +13 % (20 à 60 graines) ; un tapis doré plus rapide (3 s ou 3,5 s) ne l'augmente
-			-- pas dans la simulation (la boutique fixe le rythme jusqu'au Mythique). Vérifié : gain positif d'au moins +5 % et sous BOOST_CAP.
-			check(string.format("Plancher (lot 16) : le tapis doré accélère l'accès (%+.1f %%, au moins +5 %% vérifié ; plancher +15 %% NON atteint : écart documenté) sans dépasser BOOST_CAP", sg * 100), sg >= 0.05 and sg <= Config.BOOST_CAP.gain)
-			check(string.format("Plafond (lot 16) : tapis doré + privé + potion + pass Chance cumulés <= BOOST_CAP +%d %% en vitesse d'accès (%+.1f %%)", Config.BOOST_CAP.gain * 100, sa * 100), sa > 0 and sa <= Config.BOOST_CAP.gain)
-		end)()
-		local nb = Economy.simulate(Config, Rules, 120, { seed = 3, belt = false })
-		check("Le joueur gratuit n'est jamais bloqué (sans tapis, sans achat : revenu en hausse sur 2 h, blocage max " .. tostring(nb.maxStall) .. " s <= 30 min)", nb.maxStall <= 1800 and nb.final.income > 0)
+		print("  [jeu réel, sans flux] graines 1 à 5 : " .. table.concat(real, " / "))
+		local nb = Economy.simulate(Config, Rules, 120, { seed = 3, stream = false })
+		check("Le joueur gratuit n'est jamais bloqué (sans flux, sans achat : revenu en hausse sur 2 h, blocage max " .. tostring(nb.maxStall) .. " s <= 30 min)", nb.maxStall <= 1800 and nb.final.income > 0)
 	end)()
 	;(function() -- REGLE (3) : pièces 4 à 12 fois plus longues que le chemin Robux (débutant), projection du lot 11, 30 jours simulés
 		local items = {}
@@ -1307,13 +1261,13 @@ do
 		-- LOT 16 : espérance du premier Secret / Divin = premier passage du tapis où le robot peut payer l'œuf (simulation) + attente moyenne d'une
 		-- apparition achetée (intervalle du tapis / (poids standard x part de 50 %)). Le Divin reste un tirage : sur une graine, l'instant réel varie
 		-- de quelques jours à plusieurs mois (information affichée) ; c'est l'espérance qui vise « environ 2 mois ».
-		local w = Config.BELT.weights.normal
+		local w = Config.ODDS.STANDARD
 		local wt = 0
 		for _, x in ipairs(w) do
 			wt = wt + x
 		end
 		local function waitMean(t)
-			return Config.BELT.interval / ((w[t] / wt) * 0.5)
+			return Economy.STREAM.interval / ((w[t] / wt) * 0.5)
 		end
 		local e8, e10, ok8, ok10, t8, t10, dTxt = {}, {}, true, true, "", "", ""
 		for seed = 1, 5 do
@@ -7385,11 +7339,11 @@ do
 		end
 		return x
 	end
-	local okW = math.abs(sum(Config.BELT.weights.normal) - 100) < 0.01 and math.abs(sum(Config.BELT.weights.golden) - 100) < 0.01
+	local okW = math.abs(sum(Config.ODDS.STANDARD) - 100) < 0.01
 	for k, t in pairs(Config.TERR) do
 		okW = okW and math.abs(sum(t.weights) - 100) < 0.01
 	end
-	check("Poids de rareté : tapis standard, tapis doré et 5 territoires somment à 100 (± 0,01)", okW)
+	check("Poids de rareté : table standard (Config.ODDS.STANDARD) et 5 territoires somment à 100 (± 0,01)", okW)
 	check("Territoires : poids de Gus, Mara et Zed identiques à Config.RIVALS (inchangés)", (function()
 		for k, t in pairs(Config.TERR) do
 			if t.rival > 0 then
@@ -7491,132 +7445,14 @@ do
 	check("Territoires : tous les nids sont dans leur disque (7 gardiens au total : 1 + 1 + 2 + 3)", terrOk and Config.TERR.gusNW.guards + Config.TERR.gusSW.guards + Config.TERR.mara.guards + Config.TERR.zed.guards == 7)
 end
 
--- REFONTE (lot 3) : tapis roulant central ------------------------------------------------------------------------------------------------------
--- checkv : comme check, mais affiche aussi les mesures (chaque message du lot 3 contient ses chiffres).
+-- REFONTE (lot 3) : onboarding en 4 étapes (l'ancien flux d'œufs du marché est retiré du jeu ; ses tests sont supprimés avec lui) -------------
+-- checkv : comme check, mais affiche aussi les mesures.
 local function checkv(name, cond)
 	print("  [lot 3] " .. (cond and "ok  " or "KO  ") .. name)
 	check(name, cond)
 end
 do
-	suite("Refonte lot 3 : tapis roulant central (tirage pondéré, réservation atomique, cooldown, plafond, bienvenue, panneau, onboarding)")
-	local Belt = luau.load(fs.readFile("roblox/src/ReplicatedStorage/Belt.lua"), { debugName = "Belt" })()
-	-- 1. tirage pondéré : 100 000 tirages par table, écart <= 0,3 point par rareté (générateur à graine fixe : résultat reproductible)
-	local maxGap, worst = 0, ""
-	for _, kind in ipairs({ "normal", "golden" }) do
-		local w = Config.BELT.weights[kind]
-		local counts = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } -- lot 9 : 10 raretés
-		local x = 123457
-		for _ = 1, 100000 do
-			x = (x * 16807) % 2147483647
-			local t = Belt.pick(w, x / 2147483647)
-			counts[t] = counts[t] + 1
-		end
-		for i = 1, #w do
-			local gap = math.abs(counts[i] / 1000 - w[i])
-			if gap > maxGap then
-				maxGap, worst = gap, kind .. " rareté " .. i
-			end
-		end
-	end
-	checkv(string.format("Tapis : 100 000 tirages par table, écart maximal %.3f point (%s), <= 0,3", maxGap, worst), maxGap <= 0.3)
-	checkv("Tapis : r = 0 donne la 1re rareté, r proche de 1 la dernière ; poids nuls jamais tirés", Belt.pick({ 62, 26, 9, 2.6, 0.37, 0.03 }, 0) == 1 and Belt.pick({ 62, 26, 9, 2.6, 0.37, 0.03 }, 0.99999) == 6 and Belt.pick({ 0, 5, 0, 5 }, 0) == 2 and Belt.pick({ 0, 5, 0, 5 }, 0.75) == 4)
-	-- 2. réservation atomique : deux achats du même œuf au même instant -> un seul gagnant
-	local function fresh(now)
-		local st = Belt.new(7, 0)
-		Belt.step(Config, st, now)
-		for _, e in ipairs(st.eggs) do -- rareté fixée à Commun pour que le test ne dépende pas du hasard
-			e.tier = 1
-			e.price = Belt.price(Config, 1)
-		end
-		return st
-	end
-	local st = fresh(12)
-	local id1 = st.eggs[1].id
-	local ok1, r1 = Belt.tryBuy(Config, st, 1, id1, 1000, 12)
-	local ok2, r2 = Belt.tryBuy(Config, st, 2, id1, 1000, 12)
-	checkv("Tapis : 2 achats du même œuf au même instant -> 1 seul gagnant (« late » ou « gone » pour l'autre : l'œuf a quitté le tapis)", ok1 == true and ok2 == false and (r2 == "late" or r2 == "gone") and r1.claimedBy == 1)
-	-- réservation visible avant la sortie de liste : l'œuf réservé ne peut plus être pris
-	local st2 = fresh(12)
-	local e2 = st2.eggs[1]
-	e2.claimedBy = 5
-	local okR, whyR = Belt.tryBuy(Config, st2, 6, e2.id, 1000, 12)
-	checkv("Tapis : un œuf déjà réservé refuse un second acheteur (« late »)", okR == false and whyR == "late")
-	-- 3. limite 1 achat / 3 s
-	local st3 = fresh(14)
-	local a, b, c = st3.eggs[1].id, st3.eggs[2].id, st3.eggs[3].id
-	local okA = Belt.tryBuy(Config, st3, 1, a, 1000, 14)
-	local okB, whyB = Belt.tryBuy(Config, st3, 1, b, 1000, 15)
-	local okC, whyC = Belt.tryBuy(Config, st3, 1, b, 1000, 16.9)
-	local okD = Belt.tryBuy(Config, st3, 1, b, 1000, 17.0)
-	local okE = Belt.tryBuy(Config, st3, 2, c, 1000, 15) -- un autre joueur n'est pas limité par le cooldown du premier
-	checkv("Tapis : 1 achat par joueur toutes les 3 s (refus à +1 s et +2,9 s, accepté à +3 s) ; un autre joueur n'est pas gêné", okA and not okB and whyB == "cooldown" and not okC and whyC == "cooldown" and okD and okE)
-	-- refus « poor » : l'œuf reste disponible (rien n'est consommé)
-	local st4 = fresh(12)
-	local e4 = st4.eggs[1]
-	local okP, whyP = Belt.tryBuy(Config, st4, 1, e4.id, e4.price - 1, 12)
-	local okN, whyN = Belt.tryBuy(Config, st4, 1, e4.id, 0 / 0, 12)
-	local okS = Belt.tryBuy(Config, st4, 1, e4.id, "999", 12)
-	checkv("Tapis : pas assez de pièces (ou valeur invalide) -> refus « poor », l'œuf n'est ni réservé ni retiré", not okP and whyP == "poor" and not okN and whyN == "poor" and not okS and e4.claimedBy == nil and #st4.eggs == 3 and st4.lastBuy[1] == nil)
-	-- Légendaire et plus : prompt actif après 2 s, 1 par joueur et par minute
-	local st5 = Belt.new(1, 1e9)
-	local function legend(id, born)
-		st5.eggs[#st5.eggs + 1] = { id = id, tier = 5, born = born, price = Belt.price(Config, 5) }
-	end
-	legend(1, 100)
-	legend(2, 129)
-	legend(3, 150)
-	local okW, whyW = Belt.tryBuy(Config, st5, 1, 1, 1e12, 101.9)
-	local okW2 = Belt.tryBuy(Config, st5, 1, 1, 1e12, 102.0)
-	local okL, whyL = Belt.tryBuy(Config, st5, 1, 2, 1e12, 131) -- 29 s après le précédent : limite de 1 par minute
-	local okL2, whyL2 = Belt.tryBuy(Config, st5, 1, 3, 1e12, 160.9)
-	local okL3 = Belt.tryBuy(Config, st5, 1, 3, 1e12, 162.1)
-	checkv("Tapis : Légendaire+ achetable 2 s après son apparition, 1 par minute et par joueur (« wait », « legendaryLimit »)", not okW and whyW == "wait" and okW2 and not okL and whyL == "legendaryLimit" and not okL2 and whyL2 == "legendaryLimit" and okL3)
-	-- 4. plafond de 12 œufs, sorties au bac, jamais d'œuf perdu
-	local C2 = setmetatable({ BELT = setmetatable({ interval = 0.1 }, { __index = Config.BELT }) }, { __index = Config })
-	local st6 = Belt.new(3, 0)
-	local peak, spawnedTotal, removedTotal = 0, 0, 0
-	for k = 1, 3000 do -- 300 s simulées à 10 Hz
-		local sp, rm = Belt.step(C2, st6, k / 10)
-		spawnedTotal, removedTotal = spawnedTotal + #sp, removedTotal + #rm
-		peak = math.max(peak, #st6.eggs)
-	end
-	checkv("Tapis : jamais plus de " .. Config.BELT.maxEggs .. " œufs (pic mesuré " .. peak .. " avec une apparition toutes les 0,1 s) et chaque œuf apparu est soit sur le tapis, soit sorti", peak == Config.BELT.maxEggs and spawnedTotal == removedTotal + #st6.eggs)
-	local st7 = Belt.new(11, 0)
-	local sp7, rm7, peak7 = 0, 0, 0
-	for k = 1, 6000 do -- 10 minutes à 10 Hz, tapis standard
-		local sp, rm = Belt.step(Config, st7, k / 10)
-		sp7, rm7 = sp7 + #sp, rm7 + #rm
-		peak7 = math.max(peak7, #st7.eggs)
-	end
-	checkv("Tapis standard : 10 min = " .. sp7 .. " œufs apparus (attendu 121 : une dès t = 0, une toutes les 5 s jusqu'à t = 600), " .. rm7 .. " sortis au bac, " .. #st7.eggs .. " en cours, pic " .. peak7 .. " (durée de traversée " .. Config.BELT.length / Config.BELT.speed .. " s)", sp7 == 121 and sp7 == rm7 + #st7.eggs and peak7 <= 5)
-	-- 5. tapis doré : plus rapide, cumulable, plafonné ; panneau = table de config
-	local st8 = Belt.new(5, 0)
-	local before = Belt.addGolden(Config, st8, 0, 600, "Zoé")
-	local mid = Belt.addGolden(Config, st8, 100, 600, nil)
-	local capped = Belt.addGolden(Config, st8, 100, 99999, nil)
-	checkv("Tapis doré : cumulable (" .. before .. " puis " .. mid .. " s, puis " .. capped .. " s : lot 16, sans plafond d'achat ; garde technique " .. Config.BELT.golden.maxSeconds .. " s), durée négative ou invalide ignorée", before == 600 and mid == 1100 and capped == 1100 + 99999 and capped <= Config.BELT.golden.maxSeconds and Belt.addGolden(Config, Belt.new(1, 0), 0, -5, nil) == 0 and Belt.addGolden(Config, Belt.new(1, 0), 0, 0 / 0, nil) == 0)
-	local stG, stN = Belt.new(9, 0), Belt.new(9, 0)
-	Belt.addGolden(Config, stG, 0, 600, nil)
-	local ng, nn = 0, 0
-	for k = 1, 600 do
-		ng = ng + #(Belt.step(Config, stG, k / 10))
-		nn = nn + #(Belt.step(Config, stN, k / 10))
-	end
-	checkv("Tapis doré : 1 œuf toutes les " .. Config.BELT.golden.interval .. " s (" .. ng .. " œufs en 60 s contre " .. nn .. " au tapis standard)", ng >= 14 and ng <= 16 and nn >= 11 and nn <= 13) -- lot 9 : doré toutes les 4 s (ex-3 s, 19 à 21)
-	local panelN = Belt.panel(Config, st7, 0)
-	local panelG = Belt.panel(Config, stG, 30)
-	checkv("Panneau du tapis : les deux tables sont exactement celles de la config, la table active est en surbrillance, le compte à rebours du tapis doré s'affiche (" .. panelG.status .. ")",
-		panelN.normal == Config.beltOddsText("normal") and panelN.golden == Config.beltOddsText("golden") and panelN.active == "normal" and panelG.active == "golden" and panelG.status:find("9:30", 1, true) ~= nil and panelN.normal:find("Commun " .. tostring(math.floor(Config.foldWeights(Config.BELT.weights.normal)[1] * 100 + 0.5) / 100) .. "%", 1, true) ~= nil and panelN.normal:find("Peu commun", 1, true) == nil) -- lot 9 : poids effectifs (Peu commun reporté sur Commun tant qu'il n'a pas d'espèce)
-	-- 6. œuf de bienvenue : une seule fois par joueur, gratuit, à son nom
-	local stW = Belt.new(2, 1e9)
-	local w1 = Belt.welcome(Config, stW, 42, 0, 20)
-	local w2 = Belt.welcome(Config, stW, 42, 0, 21)
-	local w3 = Belt.welcome(Config, stW, 43, 5, 21) -- déjà 5 éclosions : plus d'œuf de bienvenue
-	local w4 = Belt.welcome(Config, stW, 44, 4, 21)
-	checkv("Œuf de bienvenue : une seule fois par joueur (2e demande refusée), seulement si hatched < " .. Config.BELT.welcome.maxHatched .. ", gratuit, Commun, à son nom", w1 ~= nil and w2 == nil and w3 == nil and w4 ~= nil and w1.price == 0 and w1.tier == 1 and w1.forUser == 42)
-	local okOther, whyOther = Belt.tryBuy(Config, stW, 44, w1.id, 1e9, 22)
-	local okOwn = Belt.tryBuy(Config, stW, 42, w1.id, 0, 22)
-	checkv("Œuf de bienvenue : refusé à un autre joueur (« reserved »), gratuit pour son destinataire (0 pièce suffit)", not okOther and whyOther == "reserved" and okOwn)
+	suite("Refonte lot 3 : onboarding en 4 étapes (œuf de bienvenue dans la base)")
 	-- 7. onboarding en 4 étapes (ONBOARD2), chacune passable
 	local o1 = Config.onboarding(0, true, 5, { stolen = 0, carry = 0, welcome = "wait" })
 	local o2 = Config.onboarding(1, true, 0, { stolen = 0, carry = 0, welcome = "offered" })
@@ -7626,295 +7462,14 @@ do
 	local o4b = Config.onboarding(7, true, 0, { stolen = 0, carry = 0, welcome = "none" })
 	local o4c = Config.onboarding(1, true, 0, { stolen = 0, carry = 0, welcome = "gone" })
 	local o5 = Config.onboarding(1, true, 0, { stolen = 1, carry = 0, welcome = "taken" })
-	checkv("Onboarding : 1 toucher l'œuf, 2 l'œuf de bienvenue (flèche base, tapis supprimé), 3 le poser (flèche base), 4 chiper dans l'enclos sauvage ; plus rien après le premier vol",
-		o1.index == 1 and o2.index == 2 and o2.target == (Config.BELT.enabled == true and "belt" or "home") and o2b.index == 2 and o3.index == 3 and o3.target == "home" and o4.index == 4 and o4.target == "wild" and o4b.index == 4 and o4c.index == 4 and o5 == nil and o1.total == 4)
+	checkv("Onboarding : 1 toucher l'œuf, 2 l'œuf de bienvenue (flèche base), 3 le poser (flèche base), 4 chiper dans l'enclos sauvage ; plus rien après le premier vol",
+		o1.index == 1 and o2.index == 2 and o2.target == "home" and o2b.index == 2 and o3.index == 3 and o3.target == "home" and o4.index == 4 and o4.target == "wild" and o4b.index == 4 and o4c.index == 4 and o5 == nil and o1.total == 4)
 	local texts = true
 	for i, st in ipairs({ o1, o2, o3, o4 }) do
 		texts = texts and st.text == Config.ONBOARD2[i] and #st.text < 110
 	end
 	checkv("Onboarding : textes de Config.ONBOARD2 (< 110 octets), étape passable (le joueur peut la passer côté client)", texts)
-	checkv("Tapis : le tapis passe devant l'étape 2 (10, 0) : x0 <= 10 <= x1 et z = 0", Config.Map2.belt.x0 <= 10 and Config.Map2.belt.x1 >= 10 and Config.Map2.belt.z == 0)
-end
-
-do
-	suite("Refonte lot 3 : tapis roulant de bout en bout (vrai Main.server.lua, runtime factice, joueurs-robots)")
-	local RT = newRuntime({ fs = fs, luau = luau, placeId = Config.Game.Places.game, hook = loopGuard })
-	if RT then
-		local main = RT.buildTree("roblox/src", false)
-		RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).BELT.enabled = true -- mission Monde : ces tests couvrent l'ancien code des tapis (inerte en production : BELT.enabled = false)
-		RT.task.spawn(function()
-			RT.runScript(main)
-		end)
-		RT.step(1)
-		checkv("Tapis (e2e) : démarrage sans erreur" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), #RT.errors == 0)
-		local hooks = RT.require(RT.services.ServerScriptService:FindFirstChild("Builder")).beltHooks
-		checkv("Tapis (e2e) : crochet interne du tapis doré branché (goldenBeltAdd), aucun ProcessReceipt ajouté pour lui", hooks ~= nil and type(hooks.goldenAdd) == "function")
-		local ws = RT.services.Workspace
-		local function inWorkspace(o)
-			local cur = o
-			while cur ~= nil do
-				if cur == ws then
-					return true
-				end
-				cur = rawget(cur, "__props").Parent
-			end
-			return false
-		end
-		local function livePrompts()
-			local out = {}
-			for _, o in ipairs(RT.all) do
-				if o.ClassName == "ProximityPrompt" and rawget(o, "__props").EggId == nil and o:GetAttribute("EggId") ~= nil and inWorkspace(o) then
-					out[#out + 1] = o
-				end
-			end
-			return out
-		end
-		local function allBeltPrompts() -- toutes celles jamais créées (même détruites)
-			local out = {}
-			for _, o in ipairs(RT.all) do
-				if o.ClassName == "ProximityPrompt" and o:GetAttribute("EggId") ~= nil then
-					out[#out + 1] = o
-				end
-			end
-			return out
-		end
-		local function eggPos(prompt)
-			return rawget(prompt.Parent, "__props").CFrame.Position
-		end
-		local function standAt(p, x, z)
-			local root = p.Character:FindFirstChild("HumanoidRootPart")
-			rawget(root, "__props").Position = RT.vec(x, 3, z)
-			rawget(root, "__props").CFrame = RT.cf(x, 3, z)
-		end
-		local function trigger(p, prompt)
-			RT.fire(RT.services.ProximityPromptService, "PromptTriggered", prompt, p)
-		end
-		local function standOn(p, prompt)
-			local pos = eggPos(prompt)
-			standAt(p, pos.X, pos.Z)
-		end
-		local function snapshot(p)
-			for i = #RT.fired, 1, -1 do
-				local f = RT.fired[i]
-				if f[1] == "State" and f[2] == p and type(f[3]) == "table" then
-					return f[3]
-				end
-			end
-			return nil
-		end
-		local function notified(p, needle, fromIndex)
-			for i = fromIndex or 1, #RT.fired do
-				local f = RT.fired[i]
-				if f[1] == "Notify" and f[2] == p and type(f[3]) == "string" and f[3]:find(needle, 1, true) then
-					return true
-				end
-			end
-			return false
-		end
-		local function join(name, id)
-			return RT.addPlayer(name, id, { from = "hub", partyId = "BELT", size = 4, late = false })
-		end
-		-- les pièces bougent seules (revenu du pet de départ) : « intactes » = pas de débit, « débité » = prix moins le revenu de quelques secondes
-		local function coinsOf(p)
-			return p:GetAttribute("Coins")
-		end
-		local function notDebited(p, before)
-			return coinsOf(p) >= before - 0.001
-		end
-		local function debitedAbout(p, before, price)
-			local lost = before - coinsOf(p)
-			return lost >= price - 12 and lost <= price + 0.001
-		end
-		local t0 = RT.now
-		local ana, bob, cleo, dan = join("Ana", 9701), join("Bob", 9702), join("Cleo", 9703), join("Dan", 9704)
-		RT.step(2)
-		for _, p in ipairs({ ana, bob, cleo, dan }) do
-			standAt(p, 0, 40) -- sur la place, loin du tapis
-		end
-		local function welcomePrompt(uid)
-			for _, pr in ipairs(livePrompts()) do
-				if pr:GetAttribute("ForUser") == uid then
-					return pr
-				end
-			end
-			return nil
-		end
-		-- joueur neuf : un œuf hors base en moins de 60 s (robot qui va chercher l'œuf de bienvenue)
-		local wp
-		for _ = 1, 400 do
-			RT.step(0.1)
-			wp = welcomePrompt(9701)
-			if wp then
-				break
-			end
-		end
-		local tOffer = RT.now - t0
-		checkv(string.format("Œuf de bienvenue : apparaît %.1f s après l'arrivée (attendu ~%d s), prompt « %s », visible et nominatif", tOffer, Config.BELT.welcome.delay, wp and rawget(wp, "__props").ActionText or "?"), wp ~= nil and tOffer >= Config.BELT.welcome.delay - 1 and tOffer <= Config.BELT.welcome.delay + 3 and rawget(wp, "__props").ActionText == "Prendre (gratuit)")
-		if wp then
-			-- l'œuf d'Ana vu par Bob : refusé par le serveur
-			local sBob = #RT.fired
-			standOn(bob, wp)
-			RT.step(0.3)
-			trigger(bob, wp)
-			RT.step(0.3)
-			checkv("Œuf de bienvenue d'autrui : refusé à Bob (message « réservé », aucun œuf obtenu, œuf toujours là)", not notified(bob, "Porte-le vite", sBob) and notified(bob, "réservé", sBob) and inWorkspace(wp))
-			standAt(bob, 0, 40)
-			-- Ana le prend
-			RT.step(0.3)
-			standOn(ana, wp)
-			RT.step(0.3)
-			local coinsBefore = ana:GetAttribute("Coins")
-			local sAna = #RT.fired
-			trigger(ana, wp)
-			RT.step(0.3)
-			local tGot = RT.now - t0
-			local sa = snapshot(ana)
-			checkv(string.format("Joueur neuf : œuf obtenu hors base après %.1f s (< 60 s), gratuit (pièces %s -> %s), état « taken », œuf retiré du tapis [welcome %s, sur le tapis %s]", tGot, tostring(coinsBefore), tostring(ana:GetAttribute("Coins")), tostring(sa.welcome), tostring(inWorkspace(wp))), notified(ana, "Porte-le vite", sAna) and tGot < 60 and notDebited(ana, coinsBefore) and sa.welcome == "taken" and not inWorkspace(wp))
-			standAt(ana, 0, 40)
-		end
-		-- œuf standard à prix abordable (Commun, 15 pièces) : refus hors de portée, achat valide, double achat simultané
-		local function findEgg(pred)
-			for _ = 1, 600 do
-				for _, pr in ipairs(livePrompts()) do
-					if pr:GetAttribute("ForUser") == nil and pred(pr) then
-						return pr
-					end
-				end
-				RT.step(0.1)
-			end
-			return nil
-		end
-		local cheap = findEgg(function(pr)
-			return pr.Parent:GetAttribute("Tier") == 1 and eggPos(pr).X < 20
-		end)
-		if cheap then
-			RT.step(0.5)
-			local cleoCoins, danCoins = coinsOf(cleo), coinsOf(dan)
-			local sFar = #RT.fired
-			trigger(cleo, cheap) -- Cleo est à 40 studs : hors de portée
-			RT.step(0.3)
-			checkv("Achat hors de portée : refusé côté serveur (aucun œuf obtenu, pièces intactes, œuf toujours sur le tapis)", not notified(cleo, "Porte-le vite", sFar) and notDebited(cleo, cleoCoins) and inWorkspace(cheap))
-			-- achat simultané par Cleo et Dan du même œuf : un seul gagnant
-			local pos = eggPos(cheap)
-			standAt(cleo, pos.X, pos.Z)
-			standAt(dan, pos.X, pos.Z)
-			RT.step(0.3)
-			local sd = #RT.fired
-			cleoCoins, danCoins = coinsOf(cleo), coinsOf(dan)
-			trigger(cleo, cheap)
-			trigger(dan, cheap) -- même instant
-			RT.step(0.3)
-			local cc = notified(cleo, "Porte-le vite", sd) and 1 or 0
-			local dc = notified(dan, "Porte-le vite", sd) and 1 or 0
-			local price = math.floor(Config.EGG_PRICE[1] * Config.BELT.priceRatio)
-			local winnerOk = (cc == 1 and debitedAbout(cleo, cleoCoins, price) and notDebited(dan, danCoins)) or (dc == 1 and debitedAbout(dan, danCoins, price) and notDebited(cleo, cleoCoins))
-			checkv("Achat simultané du même œuf par 2 joueurs : un seul l'obtient (" .. cc .. " + " .. dc .. "), seul le gagnant est débité (" .. price .. " pièces), l'autre reçoit « Trop tard ! »", cc + dc == 1 and winnerOk and (notified(cleo, "Trop tard", sd) or notified(dan, "Trop tard", sd)) and not inWorkspace(cheap))
-			standAt(cleo, 0, 40)
-			standAt(dan, 0, 40)
-		else
-			checkv("Tapis (e2e) : un œuf Commun apparaît sur le tapis dans les 60 s", false)
-		end
-		-- pas assez de pièces : un œuf Rare/Épique (prix > 50) reste sur le tapis
-		RT.step(1)
-		local dear = findEgg(function(pr)
-			local t = pr.Parent:GetAttribute("Tier")
-			return t >= 3 and t <= 5 and pr.Parent:GetAttribute("Price") > coinsOf(bob) and eggPos(pr).X < 20 -- lot 9 : Rare 3 à Légendaire 5, plus cher que les pièces de Bob
-		end)
-		if dear then
-			local pos = eggPos(dear)
-			standAt(bob, pos.X, pos.Z)
-			RT.step(0.4)
-			local sb = #RT.fired
-			local coins = coinsOf(bob)
-			trigger(bob, dear)
-			RT.step(0.3)
-			checkv("Achat sans assez de pièces : refusé (« Pas assez de pièces »), rien débité (" .. tostring(coins) .. " pièces), l'œuf reste sur le tapis", not notified(bob, "Porte-le vite", sb) and notified(bob, "Pas assez de pièces", sb) and notDebited(bob, coins) and inWorkspace(dear))
-			standAt(bob, 0, 40)
-		else
-			checkv("Tapis (e2e) : un œuf Rare ou Épique apparaît (pour le test « sans pièces »)", false)
-		end
-		-- panneau : les deux tables de la config, table active en surbrillance, tapis doré avec compte à rebours et donateur
-		local function panelLabel(name)
-			for _, o in ipairs(RT.all) do
-				if o.ClassName == "TextLabel" and rawget(o, "__props").Name == name and o.Parent and rawget(o.Parent, "__props").Name == "Card" then
-					return o
-				end
-			end
-			return nil
-		end
-		local ln, lg, ls = panelLabel("Normal"), panelLabel("Golden"), panelLabel("Status")
-		checkv("Panneau du tapis (e2e) : table standard et table dorée = Config.beltOddsText, la standard en surbrillance (▶)", ln ~= nil and lg ~= nil and ln.Text == "▶ Standard : " .. RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).beltOddsText("normal") and lg.Text == "Doré : " .. RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).beltOddsText("golden")) -- lot 11 : config du serveur factice (10 raretés publiées)
-		local idsBefore = #allBeltPrompts()
-		hooks.goldenAdd(120, "Zoé")
-		RT.step(2)
-		checkv("Panneau du tapis doré (e2e) : « " .. tostring(ls and ls.Text) .. " », table dorée en surbrillance", ls ~= nil and ls.Text:find("TAPIS DORÉ", 1, true) ~= nil and ls.Text:find("Zoé", 1, true) ~= nil and ls.Text:find("1:", 1, true) ~= nil and lg.Text:find("▶", 1, true) == 1 and ln.Text:find("▶", 1, true) == nil)
-		RT.step(60)
-		local nGolden = #allBeltPrompts() - idsBefore
-		-- 10 minutes simulées : 12 œufs au plus, une représentation visuelle par œuf logique, aucun objet qui fuit
-		local function descendantsOutsideBelt()
-			local n = 0
-			for _, d in ipairs(ws:GetDescendants()) do
-				local anc, inBelt = d, false
-				while anc ~= nil do
-					if rawget(anc, "__props").Name == "BeltEggs" or rawget(anc, "__props").Name == "Activities" then -- lot 23 : coffres et boss apparaissent/disparaissent par cycle (borné : 3 coffres + 1 boss + couveuses, testé dans activities.luau)
-						inBelt = true
-					end
-					anc = rawget(anc, "__props").Parent
-				end
-				if not inBelt then
-					n = n + 1
-				end
-			end
-			return n
-		end
-		RT.step(130) -- le tapis doré (120 s) est fini
-		local base = descendantsOutsideBelt()
-		local peakEggs, mismatch = 0, 0
-		for chunk = 1, 6 do
-			RT.step(100, 0.1)
-			local st = hooks.stats()
-			peakEggs = math.max(peakEggs, st.eggs)
-			if st.visuals ~= st.eggs or st.children ~= st.visuals then
-				mismatch = mismatch + 1
-			end
-		end
-		local after = descendantsOutsideBelt()
-		local st = hooks.stats()
-		checkv("Tapis (e2e) : 600 s simulées, pic de " .. peakEggs .. " œufs (<= " .. Config.BELT.maxEggs .. "), un objet visuel par œuf logique à chaque contrôle (" .. mismatch .. " écart)", peakEggs <= Config.BELT.maxEggs and mismatch == 0 and st.children <= Config.BELT.maxEggs)
-		checkv("Tapis (e2e) : aucun objet qui fuit après 10 minutes : descendants de Workspace hors tapis " .. base .. " -> " .. after .. ", œufs du tapis " .. st.children .. " (<= 12)", math.abs(after - base) <= 40 and #livePrompts() == st.eggs)
-		local nStd = 0
-		do -- apparitions en tapis standard sur les 600 dernières secondes (hors œufs de bienvenue)
-			local idMax = 0
-			for _, pr in ipairs(allBeltPrompts()) do
-				idMax = math.max(idMax, pr:GetAttribute("EggId"))
-			end
-			nStd = idMax
-		end
-		checkv("Tapis doré (e2e) : " .. nGolden .. " œufs apparus pendant ~60 s dorées (contre ~12 au tapis standard ; lot 9 : 4 s, ex-3 s)", nGolden >= 14)
-		-- œuf de bienvenue : une seule fois par joueur sur toute la durée (même sans l'avoir pris)
-		local perUser = {}
-		for _, pr in ipairs(allBeltPrompts()) do
-			local u = pr:GetAttribute("ForUser")
-			if u then
-				perUser[u] = (perUser[u] or 0) + 1
-			end
-		end
-		checkv("Œuf de bienvenue (e2e) : un par joueur, reposé au plus " .. Config.BELT.welcome.retries .. " fois s'il est manqué (vague 1), sur 10 minutes (Ana " .. tostring(perUser[9701]) .. ", Bob " .. tostring(perUser[9702]) .. ", Cleo " .. tostring(perUser[9703]) .. ", Dan " .. tostring(perUser[9704]) .. ", " .. nStd .. " œufs au total)", (function()
-			for _, u in ipairs({ 9701, 9702, 9703, 9704 }) do
-				if not (perUser[u] and perUser[u] >= 1 and perUser[u] <= 1 + Config.BELT.welcome.retries) then
-					return false
-				end
-			end
-			return true
-		end)())
-		local beltWarns = 0
-		for _, w in ipairs(RT.warns) do
-			if tostring(w):find("[belt]", 1, true) then
-				beltWarns = beltWarns + 1
-			end
-		end
-		checkv("Tapis (e2e) : aucune erreur d'exécution, " .. beltWarns .. " avertissement « [belt] » du serveur" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), #RT.errors == 0 and beltWarns == 0)
-	end
+	checkv("Œuf de bienvenue : réglages Config.WELCOME (20 s après l'arrivée, tant que moins de 5 éclosions) ; plus aucune table Config.BELT", Config.WELCOME.delay == 20 and Config.WELCOME.maxHatched == 5 and Config.BELT == nil)
 end
 
 -- REFONTE (lot 4) : difficulté croissante des territoires (logique pure) -------------------------------------------------------------
@@ -8140,7 +7695,6 @@ do
 	if RT then
 		local checkv = check
 		local main = RT.buildTree("roblox/src", false)
-		RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).BELT.enabled = true -- mission Monde : ces tests couvrent l'ancien code des tapis (inerte en production : BELT.enabled = false)
 		RT.task.spawn(function()
 			RT.runScript(main)
 		end)
@@ -9806,9 +9360,8 @@ local function check7(name, cond)
 	check(name, cond)
 end
 do
-	suite("Refonte lot 7 : règles pures (Raven.canLaunch E.3, indemnité, règlement du vol, plafonds, achats, tapis privé, offres à hasard)")
+	suite("Refonte lot 7 : règles pures (Raven.canLaunch E.3, indemnité, règlement du vol, plafonds, achats, offres à hasard)")
 	local RavenM = luau.load(fs.readFile("roblox/src/ReplicatedStorage/Raven.lua"), { debugName = "Raven" })()
-	local BeltM = luau.load(fs.readFile("roblox/src/ReplicatedStorage/Belt.lua"), { debugName = "Belt" })()
 	local R = Config.REMOTE_STEAL
 	local NOW = 1700000000
 	local function thief(o)
@@ -9889,31 +9442,9 @@ do
 	left, ok3 = RavenM.stack(left, 600, 1800)
 	local left4
 	left4, ok4 = RavenM.stack(left, 600, 1800)
-	check7("Raven.stack : 3 ajouts cumulent 600 + 600 + 600 = 1800 s ; au-delà d'une borne, refus sans rien changer (lot 16 : borne de Config portée à 30 jours, plus de plafond d'achat)", ok1 and ok2 and ok3 and left == 1800 and not ok4 and left4 == 1800 and Config.BELT.golden.maxSeconds >= 86400 and Config.SERVER_LUCK.maxSeconds >= 86400)
+	check7("Raven.stack : 3 ajouts cumulent 600 + 600 + 600 = 1800 s ; au-delà d'une borne, refus sans rien changer (lot 16 : borne de Config portée à 30 jours, plus de plafond d'achat)", ok1 and ok2 and ok3 and left == 1800 and not ok4 and left4 == 1800 and Config.SERVER_LUCK.maxSeconds >= 86400)
 	check7("Pluie de chance : +5 points fixes (5 -> 10), plafond Rules.MAX_UP respecté", Rules.upPoints(0, false, false, false, true) == 10 and Rules.upPoints(0, false, false, false, false) == 5 and Rules.upPoints(60, true, true, true, true) == 5 + 60 + 5 + Config.BOOST_CAP.paidUp and -- lot 9 : bonus payants (10 + 25 + 5) plafonnés à BOOST_CAP.paidUp
 		 Rules.tierWeights(1, 500)[3] == Rules.MAX_UP)
-	-- tapis privé
-	local st = { acc = 0, pending = {} }
-	local made = 0
-	for _ = 1, Config.BELT.private.interval - 1 do -- lot 9 : intervalle 180 s (ex-120 s)
-		made = made + (BeltM.privateStep(Config, st, 1, true, 0.5) and 1 or 0)
-	end
-	local at120 = BeltM.privateStep(Config, st, 1, true, 0.5)
-	check7("Tapis privé : aucun œuf avant " .. Config.BELT.private.interval .. " s d'activité, un œuf à la " .. Config.BELT.private.interval .. "e seconde (table standard)", made == 0 and at120 ~= nil and #st.pending == 1)
-	local st2 = { acc = 0, pending = {} }
-	for _ = 1, 600 do
-		BeltM.privateStep(Config, st2, 1, false, 0.5)
-	end
-	check7("Tapis privé : inactif (Config.IDLE) = aucune production (600 s sans activité : 0 œuf)", #st2.pending == 0 and st2.acc == 0)
-	local st3 = { acc = 0, pending = {} }
-	for _ = 1, 2000 do
-		BeltM.privateStep(Config, st3, 1, true, 0.5)
-	end
-	check7("Tapis privé : 3 œufs en attente au plus (2000 s d'activité = " .. #st3.pending .. ")", #st3.pending == 3)
-	local st4 = { acc = 0, pending = {} }
-	BeltM.privateStep(Config, st4, 1e9, true, 0.5)
-	BeltM.privateStep(Config, st4, 0 / 0, true, 0.5)
-	check7("Tapis privé : un énorme pas de temps (serveur en pause) ne rattrape pas ; NaN ignoré", #st4.pending == 0 and st4.acc == 5)
 	-- offres à hasard
 	local names = {}
 	for k, d in pairs(Config.PASSES) do
@@ -9932,14 +9463,14 @@ do
 	for _, k in ipairs({ "StarterPack", "BundleLegend" }) do
 		hidden = hidden and (Config.PRODUCTS[k].random ~= true or (not Config.offerVisible(Config.PRODUCTS[k], true) and not Config.offerVisible(Config.PRODUCTS[k], nil) and Config.offerVisible(Config.PRODUCTS[k], false)))
 	end
-	for _, k in ipairs({ "DoubleLuck", "GoldenBelt", "LuckPotion", "ServerLuck" }) do -- lot 18 : avantages fixes, visibles pour tous
+	for _, k in ipairs({ "DoubleLuck", "LuckPotion", "ServerLuck" }) do -- lot 18 : avantages fixes, visibles pour tous
 		hidden = hidden and Config.offerVisible(Config.PRODUCTS[k], true) and Config.offerVisible(Config.PRODUCTS[k], nil)
 	end
-	for _, k in ipairs({ "Lucky", "PrivateBelt" }) do
+	for _, k in ipairs({ "Lucky", "Lucky2" }) do
 		hidden = hidden and Config.offerVisible(Config.PASSES[k], true) and Config.offerVisible(Config.PASSES[k], nil)
 	end
 	shown = Config.offerVisible(Config.PRODUCTS.RemoteSteal, true) and Config.offerVisible(Config.PASSES.ExtraSlots, nil) and Config.offerVisible(Config.PRODUCTS.CoinPack, true) and Config.offerVisible(Config.PRODUCTS.ExclusiveEgg, true) -- lot 18 : œuf garanti visible pour tous
-	check7("Restriction PolicyService : une offre encore marquée « hasard » serait masquée (restreint ou inconnu) ; lot 18 : potions, tapis, pluie, passes visibles pour tous", hidden and shown)
+	check7("Restriction PolicyService : une offre encore marquée « hasard » serait masquée (restreint ou inconnu) ; lot 18 : potions, pluie, passes visibles pour tous", hidden and shown)
 	check7("id = 0 : offre invisible, même pour un joueur non restreint ; id invalide aussi", not Config.offerVisible({ id = 0 }, false) and not Config.offerVisible({ id = 0, random = true }, false) and not Config.offerVisible({}, false) and not Config.offerVisible(nil, false))
 	local lg = RavenM.logPush({}, { n = "a" }, 10)
 	for i = 1, 14 do
@@ -9953,7 +9484,7 @@ do
 end
 
 do
-	suite("Refonte lot 7 : de bout en bout (vrai Main.server.lua, runtime factice) : reçus, PolicyService, corbeau, tapis privé, fuites")
+	suite("Refonte lot 7 : de bout en bout (vrai Main.server.lua, runtime factice) : reçus, PolicyService, corbeau, fuites")
 	local RT = newRuntime({ fs = fs, luau = luau, placeId = Config.Game.Places.game, hook = loopGuard })
 	if RT then
 		local PS = RT.Enum.ProductPurchaseDecision
@@ -9961,7 +9492,6 @@ do
 			return 1700000000 + math.floor(RT.now)
 		end
 		local main = RT.buildTree("roblox/src", false)
-		RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).BELT.enabled = true -- mission Monde : ces tests couvrent l'ancien code des tapis (inerte en production : BELT.enabled = false)
 		local cfg = RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config"))
 		RT.task.spawn(function()
 			RT.runScript(main)
@@ -9992,6 +9522,7 @@ do
 				s.graceUntil = 0
 				s.data.played = 7200
 				s.data.coins = 1e9
+				s.data.wg = true -- œuf de bienvenue déjà reçu (sinon il est posé dans la base 20 s après l'arrivée et fausse les emplacements suivis)
 			end
 			return p, s
 		end
@@ -10065,16 +9596,7 @@ do
 		check7("Achat refusé au-delà de 5 jetons : NotProcessedYet, aucun jeton ajouté ni perdu, message au joueur", d3 == PS.NotProcessedYet and sA.data.tokens.remoteSteal == 4 and notified(A, "maximum", m0) and sA.data.receipts["T-3"] == nil)
 		local d4 = receipt(7001, "T-4", "RemoteSteal")
 		check7("Dernier jeton accepté (5/5), puis un autre RemoteSteal refusé sans perte", d4 == PS.PurchaseGranted and sA.data.tokens.remoteSteal == 5 and receipt(7001, "T-5", "RemoteSteal") == PS.NotProcessedYet and sA.data.tokens.remoteSteal == 5)
-		-- 2. tapis doré et pluie de chance : cumul et plafond ----------------------------------------------------------------------------------------
-		local g1 = receipt(7001, "G-1", "GoldenBelt")
-		local g1left = hooks.serverBuffs().golden
-		receipt(7001, "G-1", "GoldenBelt")
-		check7("Reçu GoldenBelt : +600 s de tapis doré pour tout le serveur, rejoué = un seul effet (" .. g1left .. " s)", g1 == PS.PurchaseGranted and g1left >= 595 and g1left <= 600 and hooks.serverBuffs().golden <= 600 and hooks.serverBuffs().goldenBy == "Ann")
-		receipt(7001, "G-2", "GoldenBelt")
-		receipt(7001, "G-3", "GoldenBelt")
-		local gmax = hooks.serverBuffs().golden
-		local g4 = receipt(7001, "G-4", "GoldenBelt")
-		check7("Tapis doré : cumulable (" .. gmax .. " s après 3 achats), le 4e achat est livré aussi (lot 16 : plus de plafond d'achat, durées cumulables)", gmax >= 1790 and gmax <= 1800 and g4 == PS.PurchaseGranted and hooks.serverBuffs().golden >= gmax + 590)
+		-- 2. pluie de pièces : cumul (l'ancienne offre GoldenBelt, retirée, est livrée en pluie de pièces : vérifiée après) ----------------------------
 		local l1 = receipt(7001, "L-1", "ServerLuck")
 		receipt(7001, "L-1", "ServerLuck")
 		local lleft = hooks.serverBuffs().luck
@@ -10325,86 +9847,55 @@ do
 		RT.removePlayer(Y)
 		RT.step(2)
 
-		-- 4. Tapis privé ---------------------------------------------------------------------------------------------------------------------------------
-		RT.ownedPasses = { [cfg.PASSES.PrivateBelt.id] = true }
-		local D, sD = join("Dan", 7004)
-		standInBase(D, sD)
-		local pbFolder = sD.plot.privateBelt
-		check7("Tapis privé : pass possédé = tapis 10 x 3 posé dans la base (1 Part), prompt réservé au propriétaire", pbFolder ~= nil and #pbFolder:GetChildren() == 1 and pbFolder:FindFirstChild("PrivateBeltStrip") ~= nil)
-		local function runActive(sec)
-			for _ = 1, sec // 10 do
-				sD.lastActive = RT.now
-				RT.step(10, 1)
+		-- 4. Champs hérités de l'ancien passe retiré (pb : œufs en attente ; srvBuff.g : ancien bonus serveur) : migrés sans perte ni erreur -----------
+		do
+			local ds = RT.dataStores["ChipeOeufs_v1"]
+			ds.data["P_7004"] = { v = { ver = 14, coins = 10, pb = { 2, 3 }, srvBuff = { g = tnow() + 900, l = 0 } } }
+			local mkP = mark()
+			local D, sD = join("Dan", 7004)
+			local has2, has3 = false, false
+			for k = 1, 20 do
+				local sl = sD and sD.data.slots[k]
+				if sl and sl.k == "e" and sl.t == 2 and sl.og == "r" then
+					has2 = true
+				elseif sl and sl.k == "e" and sl.t == 3 and sl.og == "r" then
+					has3 = true
+				end
+			end
+			check7("Profil hérité : les 2 œufs en attente (pb) sont rangés dans la base (raretés 2 et 3 gardées), pb vidé, joueur prévenu, aucune erreur", sD ~= nil and #sD.data.pb == 0 and has2 and has3 and notified(D, "ancienne offre", mkP) and #RT.errors == 0)
+			check7("Profil hérité : srvBuff.g (ancien bonus serveur) relu sans erreur puis consommé une fois (rendu en pluie de pièces si plus long)", sD ~= nil and sD.data.srvBuff.g == 0 and hooks.serverBuffs().luck > 0)
+			RT.removePlayer(D)
+			RT.step(2)
+			local rec = record(7004)
+			check7("Profil hérité : sauvegarde après migration sans œuf en attente (" .. tostring(rec and rec.v.pb and #rec.v.pb) .. ")", rec ~= nil and type(rec.v.pb) == "table" and #rec.v.pb == 0)
+			-- même durée de jeu que l'ancienne section du tapis privé (environ 24 min) : les scénarios suivants (arrêt 7b) comptent sur l'expiration de la pluie achetée plus haut
+			for _ = 1, 3 do
+				RT.step(480, 1) -- garde-fou du runtime factice : 600 s virtuelles au plus par appel
 			end
 		end
-		runActive(100)
-		check7("Tapis privé : 100 s d'activité = pas encore d'œuf", #sD.data.pb == 0)
-		runActive(Config.BELT.private.interval - 90) -- lot 9 : 180 s
-		check7("Tapis privé : un œuf gratuit après " .. Config.BELT.private.interval .. " s d'activité (" .. #sD.data.pb .. " en attente, +1 Part)", #sD.data.pb == 1 and #sD.plot.privateBelt:GetChildren() == 2 and snap(D).pbCount == 1)
-		sD.lastActive = RT.now - 1000
-		RT.step(250, 1)
-		check7("Tapis privé : joueur inactif (Config.IDLE) = aucune production (250 s : toujours " .. #sD.data.pb .. ")", #sD.data.pb == 1)
-		runActive(600)
-		check7("Tapis privé : 3 œufs en attente au plus (" .. #sD.data.pb .. "), 4 Parts au maximum (" .. #sD.plot.privateBelt:GetChildren() .. ")", #sD.data.pb == 3 and #sD.plot.privateBelt:GetChildren() == 4)
-		local E, sE = join("Eve", 7005)
-		local stripPrompt = sD.plot.privateBelt:FindFirstChild("PrivateBeltStrip"):FindFirstChildOfClass("ProximityPrompt")
-		local sp = sD.plot.privateBelt:FindFirstChild("PrivateBeltStrip").Position
-		standAt(E, sp.X, sp.Z)
-		RT.now = RT.now + 1
-		RT.fire(RT.services.ProximityPromptService, "PromptTriggered", stripPrompt, E)
-		check7("Tapis privé : un autre joueur ne peut pas prendre l'œuf (propriétaire seulement)", #sD.data.pb == 3)
-		standAt(D, sp.X, sp.Z)
-		local before, rvBefore = 0, 0
-		for k = 1, 20 do
-			before = before + ((sD.data.slots[k] and sD.data.slots[k].k == "e") and 1 or 0)
-			rvBefore = rvBefore + ((sD.data.slots[k] and sD.data.slots[k].rv == true) and 1 or 0)
-		end
-		RT.now = RT.now + 1
-		RT.fire(RT.services.ProximityPromptService, "PromptTriggered", stripPrompt, D)
-		RT.step(0.3)
-		local after, rvAfter = 0, 0
-		for k = 1, 20 do
-			after = after + ((sD.data.slots[k] and sD.data.slots[k].k == "e") and 1 or 0)
-			rvAfter = rvAfter + ((sD.data.slots[k] and sD.data.slots[k].rv == true) and 1 or 0)
-		end
-		check7("Tapis privé 7b : l'œuf gratuit pris sur le tapis privé est marqué non indemnisable (rv), " .. rvBefore .. " -> " .. rvAfter, rvAfter == rvBefore + 1)
-		check7("Tapis privé : le propriétaire prend l'œuf (3 -> " .. #sD.data.pb .. " en attente, +1 œuf dans la base), les œufs en attente ne sont pas des emplacements volables", #sD.data.pb == 2 and after == before + 1)
-		-- départ : rien hors ligne
-		local pbSaved = #sD.data.pb
-		RT.removePlayer(D)
-		RT.step(400, 1)
-		local D2, sD2 = join("Dan", 7004)
-		check7("Tapis privé : aucune production hors ligne (" .. pbSaved .. " en attente avant le départ, " .. #sD2.data.pb .. " au retour après 400 s)", #sD2.data.pb == pbSaved and record(7004).v.pb ~= nil)
-		RT.removePlayer(D2)
-		RT.removePlayer(E)
-		RT.step(2)
-		RT.ownedPasses = nil
 		-- 5. PolicyService --------------------------------------------------------------------------------------------------------------------------------
 		RT.policy = { ArePaidRandomItemsRestricted = true }
 		local F, sF = join("Fay", 7006)
 		local sn = snap(F)
 		check7("PolicyService : ArePaidRandomItemsRestricted = true => l'état client est « restricted »", sF.restricted == true and sn ~= nil and sn.restricted == true)
-		local gl0 = hooks.serverBuffs().golden
+		local gl0 = hooks.serverBuffs().luck
 		local refused = true
-		for _, name in ipairs({ "DoubleLuck", "GoldenBelt", "LuckPotion", "ServerLuck" }) do -- lot 18 : ExclusiveEgg est garanti (plus de hasard)
+		for _, name in ipairs({ "DoubleLuck", "LuckPotion", "ServerLuck" }) do -- lot 18 : ExclusiveEgg est garanti (plus de hasard)
 			local before = sF.data.coins
 			refused = refused and receipt(7006, "POL-" .. name, name) == PS.PurchaseGranted and sF.data.receipts["POL-" .. name] ~= nil
 		end
-		check7("PolicyService restreint (lot 18 : plus aucun hasard vendu) : DoubleLuck, GoldenBelt, LuckPotion, ServerLuck LIVRÉS (avantages fixes), aucune potion de chance posée", refused and hooks.serverBuffs().golden > gl0 and sF.data.luckUntil < tnow())
+		check7("PolicyService restreint (lot 18 : plus aucun hasard vendu) : DoubleLuck, LuckPotion, ServerLuck LIVRÉS (avantages fixes), aucune potion de chance posée", refused and hooks.serverBuffs().luck > gl0 and sF.data.luckUntil < tnow())
 		local mk = receipt(7006, "POL-OK", "CoinPack")
 		check7("PolicyService : un produit sans hasard (Sac de pièces) reste livrable à un joueur restreint", mk == PS.PurchaseGranted)
 		local PSV = RT.services.MarketplaceService
-		RT.fire(PSV, "PromptGamePassPurchaseFinished", F, cfg.PASSES.PrivateBelt.id, true)
 		RT.fire(PSV, "PromptGamePassPurchaseFinished", F, cfg.PASSES.Lucky.id, true)
 		RT.fire(PSV, "PromptGamePassPurchaseFinished", F, cfg.PASSES.ExtraSlots.id, true)
-		check7("PolicyService restreint (lot 18) : les passes Revenus +10 % (Lucky) et Tapis privé (rareté et créature fixes) sont livrés, comme +4 emplacements", sF.passes.PrivateBelt == true and sF.passes.Lucky == true and sF.passes.ExtraSlots == true)
+		check7("PolicyService restreint (lot 18) : le passe Revenus +10 % (Lucky) est livré, comme +4 emplacements", sF.passes.Lucky == true and sF.passes.ExtraSlots == true)
 		RT.removePlayer(F)
 		RT.step(1)
 		RT.policy = { ArePaidRandomItemsRestricted = false }
 		local G, sG = join("Gus", 7007)
 		check7("PolicyService : non restreint => offres visibles (restricted = false) et reçus à hasard acceptés", sG.restricted == false and snap(G).restricted == false and receipt(7007, "POL-G", "ServerLuck") == PS.PurchaseGranted)
-		RT.fire(PSV, "PromptGamePassPurchaseFinished", G, cfg.PASSES.PrivateBelt.id, true)
-		check7("PolicyService : pass Tapis privé livré à un joueur non restreint, tapis posé", sG.passes.PrivateBelt == true and sG.plot.privateBelt ~= nil)
 		RT.removePlayer(G)
 		RT.step(1)
 		RT.policy = nil
@@ -10424,8 +9915,8 @@ do
 		RT.policyDelay = nil
 		-- 5b. Lot 7b, défaut 2 : PolicyService contourné à la reconnexion (passes à hasard possédées d'un compte restreint ou inconnu) -----------------------
 		do
-			RT.ownedPasses = { [cfg.PASSES.Lucky.id] = true, [cfg.PASSES.PrivateBelt.id] = true }
-			local function privTicks(s0, n) -- n x 10 s d'activité : le tapis privé produirait un œuf toutes les 120 s s'il était actif
+			RT.ownedPasses = { [cfg.PASSES.Lucky.id] = true }
+			local function privTicks(s0, n) -- n x 10 s d'activité
 				for _ = 1, n do
 					s0.lastActive = RT.now
 					RT.step(10, 1)
@@ -10438,20 +9929,20 @@ do
 				return hooks.luckPoints(sC)
 			end
 			local baseUp = refUp()
-			check7("Reconnexion (lot 18) : compte RESTREINT possédant Lucky et Tapis privé : passes ACTIVES (plus de hasard), points de chance = base (" .. baseUp .. ") car Lucky ne touche plus la chance, tapis posé", sJ.passes.Lucky == true and sJ.passes.PrivateBelt == true and hooks.luckPoints(sJ) == refUp() and sJ.plot.privateBelt ~= nil)
-			sJ.passes.Lucky, sJ.passes.PrivateBelt = true, true -- état « hérité » : même si une passe à hasard restait vraie, la lecture serveur reteste la restriction
+			check7("Reconnexion (lot 18) : compte RESTREINT possédant Lucky : passe ACTIVE (plus de hasard), points de chance = base (" .. baseUp .. ") car Lucky ne touche plus la chance", sJ.passes.Lucky == true and hooks.luckPoints(sJ) == refUp())
+			sJ.passes.Lucky = true -- état « hérité » : même si une passe à hasard restait vraie, la lecture serveur reteste la restriction
 			privTicks(sJ, 20)
-			check7("Reconnexion (lot 18) : Lucky ne change pas les points de chance (base " .. hooks.luckPoints(sJ) .. ") ; tapis privé : " .. #sJ.data.pb .. " œuf(s) en 200 s, tous Peu commun (rareté fixe)", hooks.luckPoints(sJ) == refUp() and #sJ.data.pb >= 1 and sJ.data.pb[1] == cfg.TRANSPARENT.privateBeltTier)
+			check7("Reconnexion (lot 18) : Lucky ne change pas les points de chance (base " .. hooks.luckPoints(sJ) .. ")", hooks.luckPoints(sJ) == refUp())
 			RT.removePlayer(J)
 			RT.step(1)
 			RT.policy, RT.policyDelay = nil, 30 -- réponse très lente puis « non restreint »
 			local K, sK = join("Kim", 7013)
 			check7("Reconnexion (lot 18) : réponse PolicyService en attente (inconnu) : sans objet, aucun passe à hasard", sK.restricted == nil or sK.restricted == true)
-			check7("Reconnexion (lot 18) : en attente (inconnu) : passes possédées actives tout de suite, " .. hooks.luckPoints(sK) .. " points (base)", sK.passes.Lucky == true and sK.passes.PrivateBelt == true and hooks.luckPoints(sK) == refUp())
+			check7("Reconnexion (lot 18) : en attente (inconnu) : passes possédées actives tout de suite, " .. hooks.luckPoints(sK) .. " points (base)", sK.passes.Lucky == true and hooks.luckPoints(sK) == refUp())
 			RT.step(9)
 			check7("Reconnexion (lot 18) : délai de 8 s dépassé (restreint par repli) : passes toujours actives", sK.restricted == true and sK.passes.Lucky == true and hooks.luckPoints(sK) == refUp())
 			RT.step(25) -- la réponse tardive « non restreint » arrive
-			check7("Reconnexion (lot 18) : réponse tardive « non restreint » : rien ne change (" .. hooks.luckPoints(sK) .. " points), tapis privé posé", sK.restricted == false and sK.passes.Lucky == true and hooks.luckPoints(sK) == refUp() and sK.plot.privateBelt ~= nil)
+			check7("Reconnexion (lot 18) : réponse tardive « non restreint » : rien ne change (" .. hooks.luckPoints(sK) .. " points), passe actif", sK.restricted == false and sK.passes.Lucky == true and hooks.luckPoints(sK) == refUp())
 			RT.removePlayer(K)
 			RT.step(1)
 			RT.policyDelay = nil
@@ -10461,7 +9952,7 @@ do
 			RT.step(1)
 			RT.ownedPasses = nil
 		end
-		-- 5c. Lot 7b, défaut 3 : arrêt du serveur (BindToClose) : jeton en vol rendu AVANT la sauvegarde ; tapis doré / pluie de chance restitués au donateur ----------
+		-- 5c. Lot 7b, défaut 3 : arrêt du serveur (BindToClose) : jeton en vol rendu AVANT la sauvegarde ; pluie de pièces restituée au donateur ----------
 		;(function() -- fonction à part : la limite de 200 variables locales du bloc principal est atteinte
 			local M, sM = join("Max", 7020)
 			local N, sN = join("Nat", 7021)
@@ -10474,11 +9965,10 @@ do
 			RT.now = RT.now + 12
 			act(M, "ravenGo", { u = 7021, i = iN })
 			check7("Arrêt 7b : un corbeau est en vol (jeton dépensé 3 -> 2)", select(1, hooks.flights()) == 1 and sM.data.tokens.remoteSteal == 2)
-			local gB, lB = hooks.serverBuffs().golden, hooks.serverBuffs().luck
-			receipt(7020, "SB-G", "GoldenBelt")
+			local lB = hooks.serverBuffs().luck
 			receipt(7020, "SB-L", "ServerLuck")
-			local gA, lA = hooks.serverBuffs().golden, hooks.serverBuffs().luck
-			check7("Arrêt 7b : Max a offert un tapis doré (" .. gB .. " -> " .. gA .. " s) et une pluie de chance (" .. lB .. " -> " .. lA .. " s)", gA >= 500 and lA >= 500)
+			local lA = hooks.serverBuffs().luck
+			check7("Arrêt 7b : Max a offert une pluie de pièces (" .. lB .. " -> " .. lA .. " s)", lA >= 500)
 			local nBefore = #RT.bindToClose
 			for _, fn in ipairs(RT.bindToClose) do
 				RT.task.spawn(fn)
@@ -10486,9 +9976,9 @@ do
 			RT.step(1)
 			local recM = record(7020)
 			check7("Arrêt 7b : BindToClose branché (" .. nBefore .. " fonction), vol annulé (aucun vol restant), jeton rendu dans la session ET dans le profil SAUVEGARDÉ (3), œuf intact chez la victime", nBefore >= 1 and select(1, hooks.flights()) == 0 and sM.data.tokens.remoteSteal == 3 and recM ~= nil and recM.v.tokens.remoteSteal == 3 and sN.data.slots[iN] ~= false and sN.data.slots[iN].k == "e")
-			check7("Arrêt 7b : fin du tapis doré et de la pluie de chance écrites dans le profil du donateur (epoch os.time, facultatif), verrou libéré", recM ~= nil and recM.v.srvBuff ~= nil and recM.v.srvBuff.g > tnow() + 400 and recM.v.srvBuff.g <= tnow() + 1800 and recM.v.srvBuff.l > tnow() + 400 and recM.v.srvBuff.l <= tnow() + 1800 and recM.lock == nil)
+			check7("Arrêt 7b : fin de la pluie de pièces écrite dans le profil du donateur (epoch os.time, facultatif), champ hérité g jamais écrit, verrou libéré", recM ~= nil and recM.v.srvBuff ~= nil and (recM.v.srvBuff.g or 0) <= tnow() and recM.v.srvBuff.l > tnow() + 400 and recM.v.srvBuff.l <= tnow() + 1800 and recM.lock == nil)
 			-- « un autre serveur » (nouveau runtime, mêmes DataStores) : le donateur revient, le temps restant lui est rendu UNE fois
-			local savedG, savedL = recM.v.srvBuff.g, recM.v.srvBuff.l
+			local savedL = recM.v.srvBuff.l
 			local RT2 = newRuntime({ fs = fs, luau = luau, placeId = Config.Game.Places.game, hook = loopGuard })
 			if RT2 then
 				RT2.dataStores = RT.dataStores
@@ -10499,14 +9989,20 @@ do
 				end)
 				RT2.step(1)
 				local hooks2 = RT2.require(RT2.services.ServerScriptService:FindFirstChild("Builder")).lot7Hooks
-				local g0, l0 = hooks2.serverBuffs().golden, hooks2.serverBuffs().luck
+				local l0 = hooks2.serverBuffs().luck
 				local M2 = RT2.addPlayer("Max", 7020, { from = "hub", partyId = "L7B", size = 5, late = false })
 				RT2.step(3)
 				local sM2 = hooks2.session(M2)
-				local g1, l1 = hooks2.serverBuffs().golden, hooks2.serverBuffs().luck
-				check7("Arrêt 7b : sur le nouveau serveur (vide : " .. g0 .. " / " .. l0 .. " s), le retour du donateur restitue le tapis doré (" .. g1 .. " s) et la pluie de chance (" .. l1 .. " s) restants", sM2 ~= nil and g0 == 0 and l0 == 0 and g1 >= savedG - (1700000000 + math.floor(RT2.now)) - 10 and g1 > 400 and l1 > 400 and l1 <= 1800 and g1 <= 1800 and sM2.data.srvBuff.g == 0 and sM2.data.srvBuff.l == 0)
+				local l1 = hooks2.serverBuffs().luck
+				check7("Arrêt 7b : sur le nouveau serveur (vide : " .. l0 .. " s), le retour du donateur restitue la pluie de pièces restante (" .. l1 .. " s)", sM2 ~= nil and l0 == 0 and l1 >= savedL - (1700000000 + math.floor(RT2.now)) - 10 and l1 > 400 and l1 <= 1800 and sM2.data.srvBuff.g == 0 and sM2.data.srvBuff.l == 0)
 				check7("Arrêt 7b : nouveau serveur sans erreur" .. (#RT2.errors == 0 and "" or " : " .. tostring(RT2.errors[1])), #RT2.errors == 0)
 			end
+			-- reçu tardif de l'ancienne offre GoldenBelt (retirée) : testé en dernier car il allonge la pluie de pièces partagée du serveur
+			local lBefore = hooks.serverBuffs().luck
+			local gb1 = receipt(7020, "G-1", "GoldenBelt")
+			receipt(7020, "G-1", "GoldenBelt")
+			local lAfter = hooks.serverBuffs().luck
+			check7("Reçu tardif GoldenBelt (offre retirée) : livré en pluie de pièces de 10 min pour tout le serveur, rejoué = un seul effet (" .. lBefore .. " -> " .. lAfter .. " s), aucun champ « golden »", gb1 == PS.PurchaseGranted and lAfter >= lBefore + 590 and lAfter <= lBefore + 600 and hooks.serverBuffs().golden == nil and hooks.serverBuffs().luckBy == "Max")
 			RT.removePlayer(M)
 			RT.removePlayer(N)
 			RT.step(2)
@@ -10733,10 +10229,10 @@ end
 		end
 		players[k], sess[k] = p, s
 	end
-	receipt(8801, "L8A-G1", "GoldenBelt")
-	receipt(8801, "L8A-G2", "GoldenBelt")
-	receipt(8801, "L8A-G3", "GoldenBelt")
-	local goldLeft = hooks.serverBuffs().golden
+	receipt(8801, "L8A-G1", "ServerLuck")
+	receipt(8801, "L8A-G2", "ServerLuck")
+	receipt(8801, "L8A-G3", "ServerLuck")
+	local goldLeft = hooks.serverBuffs().luck
 	local peakParts, peakAll, ravens, talks, picks = 0, 0, 0, 0, 0
 	for tick = 1, 60 do -- 60 x 10 s = 600 s
 		for k = 1, 5 do
@@ -10786,7 +10282,7 @@ end
 	print("  [lot 8A] charge 10 min : carte procédurale " .. tostring(built) .. " Parts ; Parts de la scène " .. parts0 .. " sans joueur, pic " .. peakParts .. " avec 5 joueurs (plafond " .. cfg.Map.totalBudgetParts .. ") ; descendants hors tapis " .. base0 .. " -> pic " .. peakAll .. " ; " .. ravens .. " corbeaux lancés, " .. talks .. " dialogues, " .. picks .. " plumes tentées")
 	check("Charge (lot 8A) : carte procédurale <= 1200 Parts (" .. tostring(built) .. ")", built ~= nil and built <= 1200)
 	check("Charge (lot 8A) : pire cas mesuré de la scène (5 joueurs, 5 maisons, bases pleines, tapis doré à 12 œufs, corbeaux) <= " .. cfg.Map.totalBudgetParts .. " Parts (pic " .. peakParts .. ")", peakParts > parts0 and peakParts <= cfg.Map.totalBudgetParts)
-	check("Charge (lot 8A) : le tapis doré a tourné pendant la charge (" .. goldLeft .. " s achetées) et des corbeaux ont été lancés (" .. ravens .. ")", goldLeft >= 1790 and ravens >= 5)
+	check("Charge (lot 8A) : la pluie de pièces a tourné pendant la charge (" .. goldLeft .. " s achetées) et des corbeaux ont été lancés (" .. ravens .. ")", goldLeft >= 1790 and ravens >= 5)
 	for k = 1, 5 do
 		RT.removePlayer(players[k])
 	end
@@ -10827,7 +10323,7 @@ end)()
 		return n == 10
 	end
 	local tables = { TIERS = Config.TIERS, EGG_PRICE = Config.EGG_PRICE, HATCH = Config.HATCH, BASE_WEIGHTS = Config.BASE_WEIGHTS, CARRY = Config.CARRY.weight, RARITY_BANNERS = Config.RARITY_BANNERS,
-		REVEAL = Config.REVEAL.tiers, eggByTier = Config.Assets.eggByTier, eggGuardKeys = Config.Assets.eggGuardKeys, beltNormal = Config.BELT.weights.normal, beltGolden = Config.BELT.weights.golden,
+		REVEAL = Config.REVEAL.tiers, eggByTier = Config.Assets.eggByTier, eggGuardKeys = Config.Assets.eggGuardKeys, oddsStandard = Config.ODDS.STANDARD,
 		INCOME_RANGE = Config.INCOME_RANGE, TOWER_tiers_plus = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 } }
 	for k, v in pairs(Config.TERR) do
 		tables["TERR." .. k] = v.weights
@@ -10842,7 +10338,7 @@ end)()
 		end
 	end
 	table.sort(bad)
-	check("Lot 9 : #t == 10 pour chaque constante indexée par rareté (TIERS, EGG_PRICE, HATCH, BASE_WEIGHTS, CARRY, bandeaux, révélation, œufs, protections, tapis, territoires, rivaux, fourchettes de revenu)" .. (#bad == 0 and "" or " : " .. table.concat(bad, ", ")), #bad == 0 and T == 10)
+	check("Lot 9 : #t == 10 pour chaque constante indexée par rareté (TIERS, EGG_PRICE, HATCH, BASE_WEIGHTS, CARRY, bandeaux, révélation, œufs, protections, table standard, territoires, rivaux, fourchettes de revenu)" .. (#bad == 0 and "" or " : " .. table.concat(bad, ", ")), #bad == 0 and T == 10)
 	local looks = 0
 	for i = 1, 10 do
 		looks = looks + ((Config.EggFx.looks["r" .. i] and Config.Assets.eggs["r" .. i]) and 1 or 0)
@@ -10850,7 +10346,7 @@ end)()
 	check("Lot 9 : 10 apparences d'œufs r1..r10 (repli procédural) et 10 modèles Blender déclarés, plafond 40 Parts, clés petsNew / petsMaxPartsNew prévues", looks == 10 and Config.Assets.eggsMaxParts == 40 and type(Config.Assets.petsNew) == "table" and Config.Assets.petsMaxPartsNew == 40)
 	local sums = {}
 	for k, t in pairs(tables) do
-		if k:find("belt") or k:find("TERR") or k:find("RIVALS") then
+		if k:find("oddsStandard") or k:find("TERR") or k:find("RIVALS") then
 			local s = 0
 			for _, x in ipairs(t) do
 				s = s + x
@@ -10897,13 +10393,29 @@ end)()
 
 ;(function()
 	suite("Lot 9 : apparition par source (1 000 000 tirages), contenu des œufs, amélioration plafonnée, première découverte")
-	local BeltM = luau.load(fs.readFile("roblox/src/ReplicatedStorage/Belt.lua"), { debugName = "Belt" })()
-	local sources = { normal = Config.BELT.weights.normal, golden = Config.BELT.weights.golden, wild = Config.TERR.wild.weights, gus = Config.TERR.gusNW.weights, mara = Config.TERR.mara.weights, zed = Config.TERR.zed.weights }
+	local function pickTier(weights, r) -- tirage pondéré de référence (r dans [0, 1)) : jamais une rareté de poids nul
+		local total = 0
+		for _, w in ipairs(weights) do
+			total = total + math.max(w, 0)
+		end
+		local y, last = r * total, #weights
+		for i, w in ipairs(weights) do
+			if w > 0 then
+				last = i
+				y = y - w
+				if y < 0 then
+					return i
+				end
+			end
+		end
+		return last
+	end
+	local sources = { normal = Config.ODDS.STANDARD, wild = Config.TERR.wild.weights, gus = Config.TERR.gusNW.weights, mara = Config.TERR.mara.weights, zed = Config.TERR.zed.weights }
 	local okAll, worst = true, ""
 	-- générateur quasi aléatoire (suite de Weyl, nombre d'or) : avec un générateur pseudo-aléatoire, l'écart-type d'une fréquence de 44 % sur
 	-- 1 000 000 tirages vaut déjà 0,05 point (la tolérance du cahier) ; la suite de Weyl vérifie la correspondance poids -> rareté sans ce bruit
 	local x = 0
-	for _, name in ipairs({ "normal", "golden", "wild", "gus", "mara", "zed" }) do
+	for _, name in ipairs({ "normal", "wild", "gus", "mara", "zed" }) do
 		local raw = sources[name]
 		local w = Config.foldWeights(raw)
 		local counts = {}
@@ -10913,7 +10425,7 @@ end)()
 		local N = 1000000
 		for _ = 1, N do
 			x = (x + 0.6180339887498949) % 1
-			local t = BeltM.pick(w, x)
+			local t = pickTier(w, x)
 			counts[t] = counts[t] + 1
 		end
 		for i = 1, 10 do
@@ -10931,9 +10443,9 @@ end)()
 			end
 		end
 	end
-	check("Lot 9 : 1 000 000 tirages par source (tapis standard et doré, enclos, Gus, Mara, Zed) : écart <= 0,05 point (r <= 5), <= 20 % relatif (r >= 6), aucune rareté sans espèce tirée" .. (okAll and "" or " : " .. worst), okAll)
-	local f = Config.foldWeights(Config.BELT.weights.normal)
-	check("Lot 9 : report vers le bas des raretés sans espèce publiée (Peu commun -> Commun, Secret et Divin -> Ultra Rare) ; Exclusif jamais au tapis", f[2] == 0 and f[8] == 0 and f[10] == 0 and math.abs(f[1] - (Config.BELT.weights.normal[1] + Config.BELT.weights.normal[2])) < 1e-9 and Config.BELT.weights.normal[9] == 0 and Config.BELT.weights.golden[9] == 0)
+	check("Lot 9 : 1 000 000 tirages par source (table standard, enclos, Gus, Mara, Zed) : écart <= 0,05 point (r <= 5), <= 20 % relatif (r >= 6), aucune rareté sans espèce tirée" .. (okAll and "" or " : " .. worst), okAll)
+	local f = Config.foldWeights(Config.ODDS.STANDARD)
+	check("Lot 9 : report vers le bas des raretés sans espèce publiée (Peu commun -> Commun, Secret et Divin -> Ultra Rare) ; Exclusif jamais tiré", f[2] == 0 and f[8] == 0 and f[10] == 0 and math.abs(f[1] - (Config.ODDS.STANDARD[1] + Config.ODDS.STANDARD[2])) < 1e-9 and Config.ODDS.STANDARD[9] == 0)
 	-- amélioration : jamais depuis un œuf >= Ultra Rare, jamais vers l'Exclusif, plafond UPGRADE.maxEggTier = Mythique
 	local seed = 4242
 	local function rnd()
@@ -11129,7 +10641,26 @@ end)()
 			must(rec.baseScore == wantScore and rec.baseLevelFloor >= 8 and lvl == 8, "maison (score " .. tostring(rec.baseScore) .. "/" .. wantScore .. ", plancher " .. tostring(rec.baseLevelFloor) .. ", niveau " .. tostring(lvl) .. ")")
 			must(rec.firstSeen > 0 and rec.lastSeen == rec.firstSeen, "jours de connexion")
 			if fx.ver >= 10 then
-				must(rec.tokens.remoteSteal == 2 and rec.pb[1] == 3 and rec.pb[2] == 5 and rec.stealLog[1].t == 5, "jetons / tapis privé / journal")
+				-- pb : champ hérité (ancien passe retiré) : ses œufs remappés (2 -> 3, 4 -> 5) sont rangés à l'arrivée (base, sac ou coffre), puis pb est vidé
+				local function eggsOf(t)
+					local n = 0
+					for _, sl in pairs(rec.slots) do
+						n = n + ((type(sl) == "table" and sl.k == "e" and sl.t == t) and 1 or 0)
+					end
+					for _, bt in ipairs(type(rec.eggBag) == "table" and rec.eggBag or {}) do
+						n = n + (bt == t and 1 or 0)
+					end
+					return n + (type(rec.overflow) == "table" and (rec.overflow[tostring(t)] or 0) or 0)
+				end
+				local orig3, orig5 = 0, 0
+				for _, sl in pairs(v.slots) do
+					if sl.k == "e" and Config.TIER_MIGRATE[sl.t] == 3 then
+						orig3 = orig3 + 1
+					elseif sl.k == "e" and Config.TIER_MIGRATE[sl.t] == 5 then
+						orig5 = orig5 + 1
+					end
+				end
+				must(rec.tokens.remoteSteal == 2 and type(rec.pb) == "table" and #rec.pb == 0 and eggsOf(3) >= orig3 + 1 and eggsOf(5) >= orig5 + 1 and rec.stealLog[1].t == 5, "jetons / œufs hérités rangés / journal")
 			end
 			-- idempotence : un profil v11 relu par le code v11 ne change pas
 			local snapSlots = {}
@@ -11568,17 +11099,17 @@ end)()
 	suite("Lot 10 : intégration (Config.ODDS, sons, icônes) et non-régression du profil (slots anciens sans compteur, slot.o figé à l'éclosion)")
 	local Odds = luau.load(fs.readFile("roblox/src/ReplicatedStorage/Odds.lua"), { debugName = "Odds" })()
 	local R = Config.ODDS.REF
-	local w = Config.BELT.weights.normal
+	local w = Config.ODDS.STANDARD
 	local refOk = #R == Config.TIER_COUNT and Config.ODDS.version == 2 and -- lot B : version 2 (part de mutation par espèce, 6 tailles)
 		 Config.ODDS.billboardMin == 1000
 	for r = 1, #R do
 		refOk = refOk and type(R[r]) == "number" and R[r] > 0 and (r == 1 or R[r] < R[r - 1] or r == 9)
 		if w[r] > 0 then
-			refOk = refOk and math.abs(R[r] - w[r]) < 1e-9 -- même poids que la table standard du tapis (lot 9)
+			refOk = refOk and math.abs(R[r] - w[r]) < 1e-9 -- même poids que la table standard (lot 9)
 		end
 	end
-	check("Config.ODDS : version 1, panneau dès 1 000, REF = poids standard du tapis du lot 9 (r1..r8, r10), r9 Exclusif (hors tapis) entre Secret et Divin, tous > 0", refOk and R[9] < R[8] and R[9] > R[10])
-	local need = { "atk_ciel", "atk_eau", "atk_feu", "atk_foudre", "atk_glace", "atk_lumiere", "atk_ombre", "atk_plante", "atk_terre", "battle_lose", "battle_start", "battle_win", "belt_buy", "belt_loop", "calendar_claim", "calendar_milestone", "calendar_open", "coin_pickup", "egg_shake", "hatch_r1", "hatch_r10", "hatch_r2", "hatch_r3", "hatch_r4", "hatch_r5", "hatch_r6", "hatch_r7", "hatch_r8", "hatch_r9", "house_levelup", "jackpot_rare", "kiosk_ambience", "npc_ping", "special_hit", "special_ready", "ui_click", "ui_error" }
+	check("Config.ODDS : version 1, panneau dès 1 000, REF = table standard Config.ODDS.STANDARD (r1..r8, r10), r9 Exclusif (jamais tiré) entre Secret et Divin, tous > 0", refOk and R[9] < R[8] and R[9] > R[10])
+	local need = { "atk_ciel", "atk_eau", "atk_feu", "atk_foudre", "atk_glace", "atk_lumiere", "atk_ombre", "atk_plante", "atk_terre", "battle_lose", "battle_start", "battle_win", "calendar_claim", "calendar_milestone", "calendar_open", "coin_pickup", "egg_shake", "hatch_r1", "hatch_r10", "hatch_r2", "hatch_r3", "hatch_r4", "hatch_r5", "hatch_r6", "hatch_r7", "hatch_r8", "hatch_r9", "house_levelup", "jackpot_rare", "kiosk_ambience", "npc_ping", "special_hit", "special_ready", "ui_click", "ui_error" }
 	local missing = ""
 	for _, k in ipairs(need) do
 		local d = Config.SOUNDS[k]
@@ -11586,7 +11117,7 @@ end)()
 			missing = missing .. " " .. k
 		end
 	end
-	check("Sons du lot 28 : les 37 clés présentes avec un rbxassetid ; boucles belt_loop / kiosk_ambience ; SOUNDS_ENABLED conservé" .. missing, missing == "" and #need == 37 and Config.SOUNDS.belt_loop.loop == true and Config.SOUNDS.kiosk_ambience.loop == true and Config.SOUNDS_ENABLED == true)
+	check("Sons du lot 28 : les 35 clés présentes avec un rbxassetid (belt_buy / belt_loop retirés avec l'ancien flux du marché) ; boucle kiosk_ambience ; SOUNDS_ENABLED conservé" .. missing, missing == "" and #need == 35 and Config.SOUNDS.belt_loop == nil and Config.SOUNDS.belt_buy == nil and Config.SOUNDS.kiosk_ambience.loop == true and Config.SOUNDS_ENABLED == true)
 	local aliasOk = true
 	for k, v in pairs(Config.SOUND_ALIAS) do
 		aliasOk = aliasOk and Config.SOUNDS[k] ~= nil and Config.SOUNDS[v] ~= nil

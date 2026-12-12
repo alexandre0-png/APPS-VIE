@@ -299,7 +299,7 @@ return function(env)
 			end
 		end
 	end
-	check("Carrousel construit au centre de la place : un œuf par rareté (offre fixe), aucun tapis roulant ni œuf mobile", #T.eggs >= 8 and T.world:FindFirstChild("CentralBelt") == nil and T.world:FindFirstChild("BeltEggs") == nil and RT.services.Workspace:FindFirstChild("BeltEggs") ~= nil and #RT.services.Workspace:FindFirstChild("BeltEggs"):GetChildren() == 0)
+	check("Carrousel construit au centre de la place : un œuf par rareté (offre fixe), aucun tapis roulant ni œuf mobile", #T.eggs >= 8 and T.world:FindFirstChild("CentralBelt") == nil and T.world:FindFirstChild("BeltEggs") == nil and RT.services.Workspace:FindFirstChild("BeltEggs") == nil)
 	T.p1 = nil
 	for _, e in ipairs(T.eggs) do
 		if e.Name == "CarouselEgg1" then
@@ -348,5 +348,5 @@ return function(env)
 		end
 		return #t >= 5
 	end)())
-	check("Produits Tapis doré et Tapis privé retirés de la vente (reçus anciens encore honorés)", RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).PRODUCTS.GoldenBelt.retired == true and Config.BELT.enabled == false)
+	check("Anciens produits GoldenBelt et PrivateBelt retirés de la vente, Config.BELT supprimé (reçus anciens encore honorés)", RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).PRODUCTS.GoldenBelt.retired == true and RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).PASSES.PrivateBelt.retired == true and Config.BELT == nil)
 end
