@@ -201,7 +201,9 @@ do
 	check("caisse ignoree loin", not Rules.crateTouched(0, -10, { X = 10, Z = -10 }, cfg))
 	check("fin: choc", Rules.endReason(true) == "Obstacle")
 	check("fin: aucune", Rules.endReason(false) == nil)
-	check("fin: la colere pleine n'est pas une raison de fin (secousse)", (Rules.endReason :: any)(false, true) == nil)
+	-- refonte A : le 2e parametre de endReason est desormais le choc avec un animal (cause b) ; la colere n est plus un
+	-- parametre du tout (elle ne peut pas terminer la course) : controle par Rules.isDeath
+	check("fin: la colere pleine n est pas une raison de fin (secousse)", not Rules.isDeath("Anger"))
 end
 
 -- PRNG

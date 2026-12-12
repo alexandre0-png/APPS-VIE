@@ -704,6 +704,11 @@ local function advance(seconds, onStep)
 end
 
 local GameConfigModule = fakeRequire(WildRushFolder:FindFirstChild("GameConfig"))
+-- refonte A : percuter un animal sauvage tue desormais (cause b). Les bots de ce banc ne savent pas esquiver les animaux
+-- (ils testent le saut, le lasso, le boss, les iles...) : collisions animales neutralisees (tolerance de hitbox enorme)
+-- jusqu'au test dedie en fin de fichier, qui les retablit et verifie la regle sur le vrai serveur.
+local savedHitboxTolerance = GameConfigModule.Hitbox.Tolerance
+GameConfigModule.Hitbox.Tolerance = 1e6
 GameConfigModule.TestUnlockAll = false -- scenarios de progression : profil vierge (mode test desactive)
 GameConfigModule.Tutorial.Enabled = false -- tutoriel desactive pour les scenarios herites ; les scenarios « tutoriel » (fin du fichier) l'activent
 local SHIPPED_ZOO_PAUSE = GameConfigModule.Pause.Zoo
@@ -837,10 +842,12 @@ local function bot(player, seconds, noLeap)
 	local folder = trackFolder(player)
 	local lastDir, lastJump = 0, -1
 	local holding, leapT, capturedAtLeap = false, -1, 0
+	local leapsAtLeap, endsAtLeap = 0, 0
 	local function step()
 		local pos = r.CFrame.Position
 		local x, z = pos.X - originX, pos.Z
-		local inAir = holding
+		-- refonte A : « en l'air » seulement si le serveur a vraiment fait sauter (Leap) et que la course n'est pas finie
+		local inAir = holding and #events(player, "Leap") > leapsAtLeap and #events(player, "RunEnded") == endsAtLeap
 		if holding then
 			local prev = flightStats.prev
 			if prev then
@@ -949,6 +956,7 @@ local function bot(player, seconds, noLeap)
 			and now - leapT > 1.2
 		then
 			holding, leapT, capturedAtLeap = true, now, #events(player, "Captured")
+			leapsAtLeap, endsAtLeap = #events(player, "Leap"), #events(player, "RunEnded")
 			fire(Tame, player, true)
 		end
 		if mustJump and not holding and now - lastJump > 1 then
@@ -1702,10 +1710,7 @@ do
 					bubble.Visible == true and bubble:FindFirstChild("Text").Text:find("RATÉ", 1, true) ~= nil
 				)
 				advance(1.7)
-				check(
-					"client : tutoriel : la consigne revient apres le rate",
-					bubble:FindFirstChild("Text").Text == t2
-				)
+				check("client : tutoriel : la consigne revient apres le rate", bubble:FindFirstChild("Text").Text == t2)
 				UpdateRemote.OnClientEvent:Fire("Tutorial", view(3, { Done = 2 }))
 				advance(0.1)
 				check("client : tutoriel : etape 3 silencieuse (rien a l'ecran)", bubble.Visible == false)
@@ -1720,7 +1725,10 @@ do
 				-- fin : etat termine + RunEnded -> « Bravo ! » puis retour au hub
 				local hubBefore = #rawget(Remotes.HubEnter, "_firedServer")
 				-- ordre reel du serveur : bonus de depart (Tutorial.ensureGrant), puis etat termine, puis RunEnded
-				UpdateRemote.OnClientEvent:Fire("Message", "BONUS DE DÉPART : TU PEUX PAYER TA PREMIÈRE AMÉLIORATION")
+				UpdateRemote.OnClientEvent:Fire(
+					"Message",
+					"BONUS DE DÉPART : TU PEUX PAYER TA PREMIÈRE AMÉLIORATION"
+				)
 				UpdateRemote.OnClientEvent:Fire("Tutorial", view(14, { Done = 3 }))
 				UpdateRemote.OnClientEvent:Fire("RunEnded", {
 					Distance = 200,
@@ -6295,6 +6303,48 @@ do
 	end
 	studioFlag = nil
 	GameConfigModule.Pause.Zoo = savedPause
+end
+
+-- REFONTE A, cause (b) sur le VRAI serveur : un animal sauvage droit devant tue (raison « Animal ») ; pendant les 3 s de
+-- protection du depart, le meme contact ne tue pas.
+GameConfigModule.Hitbox.Tolerance = savedHitboxTolerance
+do
+	local DS = "WildRush_PlayerData_V2"
+	dsData[DS] = dsData[DS] or {}
+	dsData[DS]["Player_9301"] = { Version = 2, Coins = 0, BestDistance = 0, ZoneUnlocked = { "Savanna" } }
+	local joe = join(9301, "Joe")
+	advance(1.5)
+	local root = joe.Character.HumanoidRootPart
+	local TrackM = fakeRequire(ServerScriptService:FindFirstChild("Services"):FindFirstChild("Track"))
+	local origLive = TrackM.LiveSegments
+	local originX = nil
+	TrackM.LiveSegments = function(self)
+		if self.Player ~= joe or not originX then
+			return origLive(self)
+		end
+		local pos = root.CFrame.Position
+		-- un zebre sauvage colle devant le cavalier, rien d'autre sur la piste
+		local spec = { Name = "Zebra", X = pos.X - originX, Z = pos.Z - 1 }
+		return { { Animals = { spec }, Obstacles = {}, Crates = {} } }
+	end
+	fire(RunRemote, joe)
+	advance(0.05)
+	originX = root.CFrame.Position.X
+	advance(1.5)
+	check(
+		"cause b : contact animal pendant la protection du depart : pas de defaite",
+		#events(joe, "ReviveOffer") == 0 and #events(joe, "RunEnded") == 0
+	)
+	advance(2.5)
+	local died = #events(joe, "ReviveOffer") > 0 or #events(joe, "RunEnded") > 0
+	check("cause b : apres la protection, percuter un animal sauvage tue", died)
+	if #events(joe, "RunEnded") == 0 then
+		fire(RunRemote, joe, "DeclineRevive")
+		advance(0.5)
+	end
+	local ended = events(joe, "RunEnded")
+	check("cause b : raison de fin = Animal", #ended >= 1 and ended[1][3].Reason == "Animal")
+	TrackM.LiveSegments = origLive
 end
 
 for _, fn in ipairs(closeFns) do

@@ -27,6 +27,24 @@ local GameConfig = {
 	JumpDuration = 0.7,
 	JumpHeight = 7,
 	PlayerRadius = 2,
+	-- Hitbox HONNETE (regle R14) : corps reels (monture + cavalier, animal sauvage) en boites, a l'echelle de l'espece
+	-- (RideHeight / ReferenceRideHeight, bornee), moins Tolerance (0,15 stud = 0,15 m affiche) : on ne meurt jamais sans
+	-- toucher. PlayerRadius ci-dessus ne sert plus qu'aux bornes du decor (falaises, couloirs).
+	Hitbox = {
+		BodyHalfWidth = 1.3, -- buffle de reference : 2,6 studs de large
+		BodyHalfLength = 2.0, -- ... 4 studs de long
+		AnimalHalfWidth = 1.3,
+		AnimalHalfLength = 2.0,
+		ReferenceRideHeight = 5.4,
+		ScaleMin = 0.8,
+		ScaleMax = 1.4,
+		Tolerance = 0.15,
+	},
+	-- Protection (invincibilite totale : ni obstacle ni animal ne tue) : au depart de la course (tir du canon, zone de
+	-- depart) et apres un revive.
+	Protect = {
+		StartSeconds = 3,
+	},
 	CrateRadius = 3, -- rayon de contact d'une caisse d'argent (detection serveur, non bloquante)
 	SeatHeight = 2.6, -- R15 : centre de la racine a 3 studs des pieds ; les pieds reposent sur le dos de la monture
 

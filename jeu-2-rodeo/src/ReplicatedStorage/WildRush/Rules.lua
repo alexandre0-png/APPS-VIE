@@ -135,12 +135,68 @@ function Rules.crateTouched(px: number, pz: number, c, cfg): boolean
 	return planarDistance(px, pz, c.X, c.Z) < cfg.CrateRadius
 end
 
--- Fin de course : "Obstacle" (choc) ou nil. La colere pleine n'est PAS une fin de course (voir stepAnger : secousse).
-function Rules.endReason(crashed: boolean): string?
+-- MORT (regles de base, section A) : trois causes et seulement celles-la. « Boss » = le boss (un animal) a percute le
+-- cavalier : cause (b). La colere ne tue jamais (secousse), une sortie, une erreur ou la fin du tutoriel non plus.
+Rules.DEATHS = {
+	Missed = "a", -- (a) rater un animal : retombee sans animal (hors tutoriel)
+	Animal = "b", -- (b) percuter un animal sauvage sans le chevaucher
+	Boss = "b", -- (b) le boss est un animal
+	Obstacle = "c", -- (c) percuter un obstacle (rocher, arbre, termitiere ; les falaises sont hors de portee : FieldHalf)
+}
+
+function Rules.isDeath(reason: any): boolean
+	return type(reason) == "string" and Rules.DEATHS[reason] ~= nil
+end
+
+-- Fin de course : "Obstacle" (choc), "Animal" (choc avec un animal sauvage) ou nil.
+function Rules.endReason(crashed: boolean, animalHit: boolean?): string?
 	if crashed then
 		return "Obstacle"
+	elseif animalHit then
+		return "Animal"
 	end
 	return nil
+end
+
+local function finiteNumber(v: any): boolean
+	return type(v) == "number" and v == v and v > -math.huge and v < math.huge
+end
+
+-- Echelle du corps d'une espece (hitbox) : RideHeight / reference, bornee. Buffle = 1.
+function Rules.bodyScale(def, cfg): number
+	local h = cfg.Hitbox
+	local rh = def and def.RideHeight
+	if not finiteNumber(rh) then
+		return 1
+	end
+	return math.clamp(rh / h.ReferenceRideHeight, h.ScaleMin, h.ScaleMax)
+end
+
+-- Contact monture (cavalier en selle) / animal sauvage : deux boites (corps reels), moins la tolerance.
+function Rules.animalHit(px: number, pz: number, mountDef, spec, specDef, cfg): boolean
+	if not (finiteNumber(px) and finiteNumber(pz) and spec and finiteNumber(spec.X) and finiteNumber(spec.Z)) then
+		return false
+	end
+	local h = cfg.Hitbox
+	local ms, as = Rules.bodyScale(mountDef, cfg), Rules.bodyScale(specDef, cfg)
+	local halfW = h.BodyHalfWidth * ms + h.AnimalHalfWidth * as - h.Tolerance
+	local halfL = h.BodyHalfLength * ms + h.AnimalHalfLength * as - h.Tolerance
+	return math.abs(px - spec.X) < halfW and math.abs(pz - spec.Z) < halfL
+end
+
+-- Issue d'un contact avec un animal : "kill" (cause b), "push" (charge reussie : l'animal est ecarte) ou nil (rien).
+-- ctx = { Taken, Flying, Charging, Tutorial, Scripted, Landing, Protected }.
+function Rules.animalContact(ctx): string?
+	if ctx.Taken or ctx.Flying or ctx.Scripted then
+		return nil -- deja capture / en vol (l'atterrissage decide) / animal de la lecon
+	end
+	if ctx.Charging then
+		return "push"
+	end
+	if ctx.Tutorial or ctx.Landing or ctx.Protected then
+		return nil -- tutoriel : on ne perd jamais ; atterrissage en cours ; protection apres un revive
+	end
+	return "kill"
 end
 
 return Rules

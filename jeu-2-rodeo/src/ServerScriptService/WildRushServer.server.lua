@@ -1332,7 +1332,7 @@ end
 
 -- Avant la fin : seconde chance (credit, offre) et tutoriel. Renvoie vrai si la course continue (pas de fin maintenant).
 local function endRunIntercepted(run, reason, declined)
-	local deadReason = reason == "Obstacle" or reason == "Boss" or reason == "Missed" -- colere pleine : jamais (secousse)
+	local deadReason = Rules.isDeath(reason) -- 3 causes (Rules.DEATHS) ; colere pleine : jamais (secousse)
 	if run.Tutorial and deadReason then
 		tutorialRetry(run, reason) -- jamais de fin de course ni d'offre Robux pendant l'entrainement
 		return true
@@ -1386,7 +1386,7 @@ local function endRunRewards(run, reason, distance)
 				(run.FreezeStart or os.clock()) - (run.StartedAt or os.clock()) - (run.FrozenTotal or 0)
 			),
 			Revived = (run.ReviveUsed or 0) > 0, -- seconde chance utilisee (objectif « sans seconde chance »)
-			Died = reason == "Obstacle" or reason == "Boss" or reason == "Missed",
+			Died = Rules.isDeath(reason),
 			Tantrums = run.Tantrums or 0, -- secousses de colere pleine (statistique : ni defaite ni penalite)
 			Entitlements = passesOf[player],
 		})
@@ -1491,7 +1491,7 @@ local function endRun(run, reason, declined)
 	end
 
 	-- Ejection : le cavalier est projete (sauf deconnexion/respawn). Jamais pour la colere : elle ne termine pas la course.
-	if reason == "Obstacle" or reason == "Boss" or reason == "Missed" then
+	if Rules.isDeath(reason) then
 		pcall(function()
 			local root, humanoid = getRoot(player)
 			if root and humanoid then
@@ -1714,6 +1714,7 @@ local function launchFromCannon(run)
 		run.Speed *= TutorialCourse.SPEED_FACTOR -- entrainement : allure reduite
 	end
 	run.LastLand = os.clock()
+	run.Protect = GameConfig.Protect.StartSeconds -- depart : aucune collision mortelle pendant 3 s (zone de depart)
 	setLassoPose(run, false)
 	-- avantage d'habitat « atterrir sur un buffle le fait charger » : le depart du canon pose le cavalier sur la monture
 	run.ChargeT = PerkRuntime.chargeDuration(run.Perks[run.Animal])
@@ -1956,6 +1957,39 @@ local function crateHit(run, c, animal)
 	})
 end
 
+-- ANIMAUX SAUVAGES (regle A, cause b) : percuter un animal sans le chevaucher tue. Un animal capture, le vol (l'atterrissage
+-- decide), la charge de la monture (l'animal est ecarte), le tutoriel et l'instant de l'atterrissage ne tuent pas.
+-- Retourne l'animal mortel ou nil.
+local function stepAnimalContacts(run, mountDef)
+	local charging = run.ChargeT ~= nil and run.ChargeT > 0
+	local landing = os.clock() - (run.LastLand or -math.huge) < GameConfig.SwitchTime
+	for _, seg in ipairs(run.Track:LiveSegments()) do
+		for _, spec in ipairs(seg.Animals) do
+			if
+				not spec.Taken
+				and math.abs(spec.Z - run.Z) < 12
+				and Rules.animalHit(run.X, run.Z, mountDef, spec, Animals[spec.Name], GameConfig)
+			then
+				local verdict = Rules.animalContact({
+					Taken = spec.Taken,
+					Flying = run.Flight ~= nil,
+					Charging = charging,
+					Tutorial = run.Tutorial,
+					Scripted = spec.Tutorial or spec.Still or spec.Reinforcement, -- lecon, monture de renfort (boss)
+					Landing = landing,
+					Protected = run.Protect ~= nil,
+				})
+				if verdict == "push" then
+					run.Track:TakeAnimal(spec) -- charge : l'animal est ecarte du passage
+				elseif verdict == "kill" then
+					return spec
+				end
+			end
+		end
+	end
+	return nil
+end
+
 local function stepRun(run, dt)
 	local player = run.Player
 	local data = DataService.data(player)
@@ -2010,6 +2044,12 @@ local function stepRun(run, dt)
 		end
 	end
 	stepRunaway(run, dt)
+	if run.Protect then
+		run.Protect -= dt
+		if run.Protect <= 0 then
+			run.Protect = nil
+		end
+	end
 	if run.Tutorial then
 		tutorialStep(run, dt)
 	end
@@ -2109,7 +2149,11 @@ local function stepRun(run, dt)
 		UpdateRemote:FireClient(player, "Zone", GameConfig.ZoneNames[zone] or zone)
 	end
 
-	local reason = Rules.endReason(crashed)
+	local killer = nil
+	if not crashed and not run.Flight then
+		killer = stepAnimalContacts(run, animal)
+	end
+	local reason = Rules.endReason(crashed, killer ~= nil)
 	if flightEnd == "Missed" and not reason and not run.Fall then
 		-- Regle du jeu (utilisateur) : rater un animal fait PERDRE, c'est l'objectif principal. Le saut reste libre (aucune
 		-- cible requise), mais une retombee sans animal = defaite (offre de revive habituelle). remountAfterMiss : tutoriel seulement.

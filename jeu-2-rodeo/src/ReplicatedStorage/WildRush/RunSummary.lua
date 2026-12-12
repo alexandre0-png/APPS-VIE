@@ -9,6 +9,7 @@ RunSummary.Reasons = {
 	Boss = "LE BOSS T'A ÉCRASÉ !", -- nom reel du boss ajoute par title() quand le serveur le donne
 	Missed = "PLONGEON RATÉ : TU TOMBES !",
 	Obstacle = "CHOC CONTRE UN OBSTACLE !",
+	Animal = "CHOC CONTRE UN ANIMAL !",
 }
 RunSummary.COUNT_TIME = 1.2 -- s : duree du compte a rebours des chiffres
 RunSummary.MAX_OBJECTIVES = 4
