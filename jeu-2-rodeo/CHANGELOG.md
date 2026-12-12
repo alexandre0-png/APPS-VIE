@@ -2,6 +2,8 @@
 
 Décisions de développement prises sans demander (modifiables dans `GameConfig`).
 
+- 2026-12-12 Retour Studio v87 (gameplay saut, `Jeu-2-Rodeo-IMPL-GAMEPLAY-SAUT.md`) : le saut est libre (sans cible) ; en l'air, le bouton lasso plonge vers l'animal le plus proche devant ou en dessous (16 studs) ; zone d'accroche de 9 studs ; freinage x0,35/0,2 s au-dessus d'un animal puis pose ; une retombée sans animal remet en selle (plus de défaite `Missed`) ; animaux x2,5 à x3,8, en petits troupeaux répartis ; caisses du tutoriel sorties des zones de ralentissement des étapes.
+
 - 2026-12-04 Saut-lasso : commande unique « maintien » (appui en selle = saut, maintien en l'air = lasso). Raté = chute et fin de partie.
 - 2026-12-04 Boss : colère suspendue pendant le combat ; boss uniquement via la mission boss (6 variantes de buffle sur 9) à 500 m.
 - 2026-12-04 Variantes : 9 par espèce, poids = rareté × (1 + gain × progression) ; progression = (distance + 25 % du record) / 6000 ; variantes possédées ×2.

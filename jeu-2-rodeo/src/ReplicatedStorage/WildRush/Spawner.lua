@@ -3,6 +3,10 @@
 --   { Species, Rarity, Segment (0-based), Lane (1..LaneCount), Dist (studs dans le segment), TotalDist (studs depuis le depart) }
 -- catalog : { [espece] = { Zone = "Savanna", Rarity = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary" } } (AnimalConfig.Animals convient).
 -- obstacles : liste { Segment, Lane, Dist } ; aucune apparition a moins de ObstacleClearance studs d'un obstacle du meme couloir.
+-- v87 (retour Studio « pas assez d'animaux, parfois tous regroupes ») : densite x2 a x4 (2,5 -> 6,5 par segment de 150 studs,
+-- soit un animal tous les ~23-60 m), petits troupeaux de 2 a 4 de la meme espece, et REPARTITION : chaque groupe tire sa
+-- distance dans sa propre tranche du segment (echantillonnage stratifie + jitter), change de couloir d'un groupe a l'autre,
+-- et deux animaux restent a MinSpacing studs l'un de l'autre au moins. Budget : MaxPerSegment (x 5 segments vivants).
 -- Le rng est injecte (Park-Miller 48271 mod 2^31-1) : meme graine => meme plan.
 
 local Spawner = {}
@@ -14,13 +18,19 @@ local CONFIG = {
 	HighRarities = { Epic = true, Legendary = true }, -- au plus une apparition de ces raretes par segment
 	SegmentLength = 150,
 	LaneCount = 6,
-	MaxPerSegment = 3,
-	DensityStart = 0.5, -- animaux attendus par segment au depart
-	DensityEnd = 2.5, -- animaux attendus par segment apres DensityRampSegments
+	MaxPerSegment = 8, -- budget d'instances : 8 x 5 segments vivants (GameConfig.SegmentsAhead + SegmentsBehind + 1) = 40 modeles
+	DensityStart = 2.5, -- animaux attendus par segment au depart (v87 : x5 ; 0,5 avant)
+	DensityEnd = 6.5, -- animaux attendus par segment apres DensityRampSegments (v87 : x2,6 ; 2,5 avant)
 	DensityRampSegments = 40,
 	EdgeMargin = 12, -- studs libres en debut et fin de segment
 	ObstacleClearance = 14, -- distance mini a un obstacle (ou rangee) du meme couloir : egale a GameConfig.AnimalClearance
-	AnimalSpacing = 14, -- distance mini entre deux animaux du meme couloir
+	MinSpacing = 7, -- distance planaire mini entre deux animaux d'un meme segment (couloirs voisins : 8 studs)
+	LaneWidth = 8, -- = GameConfig.LaneWidth (position X des couloirs pour MinSpacing)
+	HerdChance = 0.4, -- chance qu'un groupe soit un petit troupeau...
+	HerdMin = 2, -- ... de HerdMin a HerdMax animaux de la meme espece
+	HerdMax = 4,
+	HerdSpread = 10, -- ecart en distance d'un membre du troupeau a son chef (studs)
+	GroupSpacing = 22, -- un nouveau groupe se pose a 22 studs au moins des animaux deja places (sauf repli)
 	PlacementTries = 24,
 }
 Spawner.CONFIG = CONFIG
@@ -112,14 +122,20 @@ function Spawner.density(segment: number): number
 	return CONFIG.DensityStart + (CONFIG.DensityEnd - CONFIG.DensityStart) * t
 end
 
-local function blocked(obstacles, animals, segment, lane, dist): boolean
+local function laneX(lane: number, laneCount: number, width: number): number
+	return (lane - (laneCount + 1) / 2) * width
+end
+
+local function blocked(obstacles, animals, segment, lane, dist, laneCount, width): boolean
 	for _, o in ipairs(obstacles) do
 		if o.Segment == segment and o.Lane == lane and math.abs(o.Dist - dist) < CONFIG.ObstacleClearance then
 			return true
 		end
 	end
+	local x = laneX(lane, laneCount, width)
 	for _, a in ipairs(animals) do
-		if a.Lane == lane and math.abs(a.Dist - dist) < CONFIG.AnimalSpacing then
+		local dx, dz = laneX(a.Lane, laneCount, width) - x, a.Dist - dist
+		if dx * dx + dz * dz < CONFIG.MinSpacing * CONFIG.MinSpacing then
 			return true
 		end
 	end
@@ -186,28 +202,111 @@ function Spawner.planSegment(islandId: string, runSeed: number, seg: number, cat
 	n = math.max(n, geom.MinCount or 0)
 	n = math.min(n, CONFIG.MaxPerSegment)
 	local placed, hasHigh = {}, false
-	for _ = 1, n do
+	local width = geom.LaneWidth or CONFIG.LaneWidth
+	local obs = obstacles or {}
+	local function place(species, rarity, lane, dist, gap): boolean
+		dist = math.floor(dist * 10 + 0.5) / 10
+		if lane < 1 or lane > laneCount or dist < margin or dist > L - margin then
+			return false
+		end
+		if blocked(obs, placed, seg, lane, dist, laneCount, width) then
+			return false
+		end
+		if gap then
+			local x = laneX(lane, laneCount, width)
+			for _, a in ipairs(placed) do
+				local dx, dz = laneX(a.Lane, laneCount, width) - x, a.Dist - dist
+				if dx * dx + dz * dz < gap * gap then
+					return false
+				end
+			end
+		end
+		table.insert(placed, {
+			Species = species,
+			Rarity = rarity,
+			Segment = seg,
+			Lane = lane,
+			Dist = dist,
+			TotalDist = seg * L + dist,
+		})
+		return true
+	end
+	-- groupes (isoles ou petits troupeaux), puis une tranche de distance par groupe (stratification)
+	local groups, left = {}, n
+	while left > 0 do
+		local size = 1
+		-- un troupeau ne prend jamais TOUS les animaux du segment : au moins deux groupes, donc deux tranches distinctes
+		local cap = math.min(CONFIG.HerdMax, left - (#groups == 0 and 1 or 0))
+		if cap >= CONFIG.HerdMin and rng:NextNumber() < CONFIG.HerdChance then
+			size = rng:NextInteger(CONFIG.HerdMin, cap)
+		end
+		table.insert(groups, size)
+		left -= size
+	end
+	-- espace LIBRE du segment (distances ou au moins un couloir est loin de tout obstacle), echantillonne tous les 0,5 stud :
+	-- chaque groupe tire sa distance dans sa propre tranche de cet espace (stratification), donc jamais tous au meme endroit
+	-- meme quand les rangees d'obstacles ne laissent que des bandes etroites.
+	local free = {}
+	for k = 0, math.floor((L - 2 * margin) * 2) do
+		local d = margin + k * 0.5
+		for lane = 1, laneCount do
+			local ok = true
+			for _, o in ipairs(obs) do
+				if o.Segment == seg and o.Lane == lane and math.abs(o.Dist - d) < CONFIG.ObstacleClearance then
+					ok = false
+					break
+				end
+			end
+			if ok then
+				table.insert(free, d)
+				break
+			end
+		end
+	end
+	if #free == 0 then
+		return placed
+	end
+	local lastLane = nil
+	for gi, size in ipairs(groups) do
 		local rarity = pickRarity(rng, by, not hasHigh)
 		if rarity then
-			local list = by[rarity]
-			local species = Spawner.pickSpecies(rng, list, geom.WeightMultipliers, geom.MaxWeight)
-			for _ = 1, CONFIG.PlacementTries do
+			local species = Spawner.pickSpecies(rng, by[rarity], geom.WeightMultipliers, geom.MaxWeight)
+			if CONFIG.HighRarities[rarity] then
+				size = 1 -- une seule apparition Epic / Legendary par segment, jamais en troupeau
+			end
+			-- chef du groupe : dans sa tranche (jitter), sur un autre couloir que le groupe precedent ; repli : tout le segment
+			local anchorLane, anchorDist = nil, nil
+			for try = 1, CONFIG.PlacementTries do
 				local lane = rng:NextInteger(1, laneCount)
-				local dist = margin + rng:NextNumber() * (L - 2 * margin)
-				dist = math.floor(dist * 10 + 0.5) / 10
-				if not blocked(obstacles or {}, placed, seg, lane, dist) then
-					table.insert(placed, {
-						Species = species,
-						Rarity = rarity,
-						Segment = seg,
-						Lane = lane,
-						Dist = dist,
-						TotalDist = seg * L + dist,
-					})
-					if CONFIG.HighRarities[rarity] then
-						hasHigh = true
-					end
+				if lane == lastLane and laneCount > 1 then
+					lane = lane % laneCount + 1
+				end
+				local lo, hi, gap = 1, #free, nil
+				if try <= CONFIG.PlacementTries * 0.75 then
+					lo = math.floor((gi - 1) * #free / #groups) + 1
+					hi = math.max(lo, math.floor(gi * #free / #groups))
+					gap = CONFIG.GroupSpacing
+				end
+				local dist = free[rng:NextInteger(lo, hi)] + (rng:NextNumber() - 0.5) * 0.5
+				if place(species, rarity, lane, dist, gap) then
+					anchorLane, anchorDist = lane, placed[#placed].Dist
 					break
+				end
+			end
+			if anchorLane then
+				lastLane = anchorLane
+				if CONFIG.HighRarities[rarity] then
+					hasHigh = true
+				end
+				-- membres du troupeau : couloirs voisins, a HerdSpread studs au plus du chef
+				for _ = 2, size do
+					for _ = 1, CONFIG.PlacementTries do
+						local lane = anchorLane + rng:NextInteger(-1, 1)
+						local dist = anchorDist + (rng:NextNumber() * 2 - 1) * CONFIG.HerdSpread
+						if place(species, rarity, lane, dist) then
+							break
+						end
+					end
 				end
 			end
 		end

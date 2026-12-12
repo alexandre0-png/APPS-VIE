@@ -375,7 +375,7 @@ do
 		end
 	end
 	check("obstacles et animaux par zone", zoneOk)
-	check("segment 0 : un animal a apprivoiser", #c1[1].Animals == 1)
+	check("segment 0 : au moins un animal a apprivoiser (v87 : densite x2 a x4)", #c1[1].Animals >= 1)
 	check("segment 0 : premiere rangee apres le depart", c1[1].Rows[1].Dist >= cfg.FirstRowStart)
 
 	-- difficulte : plus d'obstacles et plus de rangees en moyenne tard qu'au debut

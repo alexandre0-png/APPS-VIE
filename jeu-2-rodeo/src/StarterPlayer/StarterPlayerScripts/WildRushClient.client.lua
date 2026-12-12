@@ -1933,15 +1933,47 @@ local function takePhoto()
 end
 photoButton.Activated:Connect(takePhoto)
 
-local holding = false
+-- Maintien du « bouton lasso » (E, X, clic, toucher, et Espace / A / R2 en l'air) : en selle, l'appui fait sauter ; en
+-- l'air, le maintien fait plonger vers l'animal choisi par le serveur. Un appui bref en l'air reste maintenu au moins
+-- TouchGesture.Config.FlightTapHold (le serveur demande 0,08 a 0,15 s) : un toucher rapide suffit.
+local hold = { On = false, Pending = false, Since = 0, Flying = false, Token = 0 } -- une table : limite de 200 locales
 local function setHold(value)
-	if value == holding then
+	if value then
+		if hold.Pending then
+			-- nouvel appui pendant une relache differee : le maintien continue (aucun message en plus)
+			hold.Pending = false
+			hold.Token += 1
+			hold.Since, hold.Flying = os.clock(), fx.Active == true
+			return
+		end
+		if hold.On then
+			return
+		end
+		hold.On = true
+		hold.Since, hold.Flying = os.clock(), fx.Active == true
+		if active then
+			TameRemote:FireServer(true)
+		end
 		return
 	end
-	holding = value
-	if active or not value then
-		TameRemote:FireServer(value)
+	if not hold.On or hold.Pending then
+		return
 	end
+	local wait = TouchGesture.releaseDelay(hold.Since, os.clock(), hold.Flying)
+	if wait <= 0 then
+		hold.On = false
+		TameRemote:FireServer(false)
+		return
+	end
+	hold.Pending = true
+	hold.Token += 1
+	local token = hold.Token
+	task.delay(wait, function()
+		if token == hold.Token and hold.Pending then
+			hold.Pending, hold.On = false, false
+			TameRemote:FireServer(false)
+		end
+	end)
 end
 
 playButton.MouseButton1Click:Connect(function()
@@ -1950,63 +1982,29 @@ end)
 
 -- COMMANDES TACTILES (aucun bouton a l'ecran) : un doigt pose = joystick relatif ; glisser vers la gauche / la droite =
 -- deplacement lateral (la direction suit le doigt : on change de sens en reculant de quelques pixels) ; glisser vers le
--- haut = saut. LASSO = geste explicite : appui long strict (0.5 s tactile, 0.4 s souris) sans bouger le doigt (zone morte),
--- et seulement s'il y a une cible a portee devant la monture (ou si le saut-lasso est deja en cours). Un doigt qui glisse
--- annule l'appui long ; un clic court ou un pouce qui repose en selle sans cible ne lance jamais rien. Le serveur valide tout.
+-- haut = saut (toujours permis, sans cible : retour v87). Appui long strict en selle (0.5 s tactile, 0.4 s souris) sans
+-- bouger le doigt = saut aussi ; EN L'AIR, un toucher / clic bref = plongeon vers l'animal le plus proche devant ou en
+-- dessous (le serveur choisit la cible et la surligne). Un doigt qui glisse annule l'appui. Le serveur valide tout.
 local SWIPE_X, SWIPE_UP, JUMP_REPEAT = TouchGesture.Config.SwipeX, TouchGesture.Config.SwipeUp, 0.35
 
--- cible a portee : animaux sauvages des segments de MA piste, devant le cavalier (balayage ralenti a 6 Hz)
-local targetState = { Has = false, Next = 0 }
-local function refreshTarget(now)
-	if now < targetState.Next then
-		return targetState.Has
+local function gestureContext(_now)
+	if not active then
+		return nil
 	end
-	targetState.Next = now + 0.16
-	local has = false
-	pcall(function()
-		local character = player.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		local folder = rideFX and rideFX:TrackFolder()
-		if not folder then
-			local world = workspace:FindFirstChild("WildRushWorld")
-			local tracks = world and world:FindFirstChild("Tracks")
-			folder = tracks and tracks:FindFirstChild(tostring(player.UserId))
-		end
-		if not (root and folder) then
-			return
-		end
-		local animals = {}
-		for _, segment in ipairs(folder:GetChildren()) do
-			if segment.Name == "Segment" then
-				for _, model in ipairs(segment:GetChildren()) do
-					if model:IsA("Model") and model:GetAttribute("AnimalName") then
-						local pos = model:GetPivot().Position
-						table.insert(animals, { x = pos.X, z = pos.Z })
-					end
-				end
-			end
-		end
-		local rp = root.Position
-		has = TouchGesture.hasTarget({ x = rp.X, y = rp.Y, z = rp.Z }, animals)
-	end)
-	targetState.Has = has
-	return has
-end
-local function gestureContext(now)
-	local flying = fx.Active == true
-	return { Flying = flying, HasTarget = flying or refreshTarget(now) }
+	return { Flying = fx.Active == true }
 end
 
 local touch = nil
 local mouseGesture = nil
--- lance le lasso quand un geste (tactile ou souris) a tenu assez longtemps, immobile, avec une cible
+-- saut (en selle) ou plongeon (en l'air) quand un geste (tactile ou souris) a tenu assez longtemps, immobile
 RunService.Heartbeat:Connect(function()
 	if not active then
 		return
 	end
 	local now = os.clock()
+	local flying = fx.Active == true
 	for _, g in ipairs({ touch and touch.Gesture or false, mouseGesture or false }) do
-		if g and not g.Fired and not g.Moved and now - g.T0 >= TouchGesture.holdTime(g.Kind) then
+		if g and not g.Fired and not g.Moved and now - g.T0 >= TouchGesture.holdTime(g.Kind, flying) then
 			if TouchGesture.ready(g, now, gestureContext(now)) then
 				TouchGesture.fire(g)
 				setHold(true)
@@ -2080,21 +2078,22 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	elseif key == Enum.KeyCode.D or key == Enum.KeyCode.Right then
 		keyRight = true
 		sendDirection()
-	elseif key == Enum.KeyCode.Space then
-		jump()
-	elseif key == Enum.KeyCode.ButtonR2 or key == Enum.KeyCode.ButtonA then
-		jump() -- manette : R2 / RT (ou A) = saut
+	elseif key == Enum.KeyCode.Space or key == Enum.KeyCode.ButtonR2 or key == Enum.KeyCode.ButtonA then
+		-- saut (manette : R2 / RT ou A) ; deja en l'air, la meme touche plonge vers l'animal vise
+		if fx.Active == true then
+			setHold(true)
+		else
+			jump()
+		end
 	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX then
-		-- touche explicite : pas de duree, mais jamais en selle sans cible a portee
+		-- bouton lasso : en selle = saut (TOUJOURS permis, sans cible, retour v87) ; en l'air = plongeon
 		if TouchGesture.keyAllowed(gestureContext(os.clock())) then
 			setHold(true)
-		elseif active then
-			messageLabel.Text = "AUCUNE CIBLE À PORTÉE"
 		end
 	end
 end)
 
--- PC : clic gauche MAINTENU 0.4 s sans bouger la souris = lasso (un clic court ne fait rien)
+-- PC : clic gauche MAINTENU 0.4 s sans bouger la souris = saut (un clic court ne fait rien) ; en l'air, un clic bref = plongeon
 UserInputService.InputBegan:Connect(function(input, processed)
 	if not processed and input.UserInputType == Enum.UserInputType.MouseButton1 then
 		local pos = input.Position
@@ -2126,7 +2125,13 @@ UserInputService.InputEnded:Connect(function(input)
 	elseif key == Enum.KeyCode.D or key == Enum.KeyCode.Right then
 		keyRight = false
 		sendDirection()
-	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX then
+	elseif
+		key == Enum.KeyCode.E
+		or key == Enum.KeyCode.ButtonX
+		or key == Enum.KeyCode.Space
+		or key == Enum.KeyCode.ButtonR2
+		or key == Enum.KeyCode.ButtonA
+	then
 		setHold(false)
 	end
 end)
@@ -2365,7 +2370,7 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 	fx:Ambient(root, dt, rideActive and not hubMode)
 	local valid, changed = fx:Update(root)
 	if changed then
-		targetLabel.Text = valid and "CIBLE VERROUILLÉE : MAINTIENS !" or "AUCUNE CIBLE"
+		targetLabel.Text = valid and "CIBLE : APPUIE POUR PLONGER !" or "AUCUNE CIBLE"
 		targetLabel.BackgroundColor3 = valid and Color3.fromRGB(60, 110, 30) or Color3.fromRGB(30, 35, 30)
 	end
 end)
@@ -2540,7 +2545,8 @@ local function onRunEnded(data)
 	active = false
 	rideActive = false
 	clearLanes()
-	holding = false
+	hold.On, hold.Pending = false, false
+	hold.Token += 1 -- annule une relache differee en attente
 	fx:End()
 	fovTarget = BASE_FOV
 	discovery = nil
@@ -2835,12 +2841,24 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		targetLabel.Text = "AUCUNE CIBLE"
 		targetLabel.BackgroundColor3 = Color3.fromRGB(30, 35, 30)
 		if not data.Cannon then
-			messageLabel.Text = "EN L'AIR ! MAINTIENS POUR LANCER LE LASSO"
+			messageLabel.Text = "EN L'AIR ! APPUIE POUR PLONGER SUR UN ANIMAL"
 		end
 	elseif action == "Target" then
+		-- cible du plongeon choisie par le serveur : surlignee en jaune (Highlight unique de FlightFX)
+		fx:SetTarget(data.Valid and typeof(data.Pos) == "Vector3" and data.Pos or nil)
 		if data.Valid then
 			playSound("Target")
 		end
+	elseif action == "Brake" then
+		if data.On then
+			messageLabel.Text = "AU-DESSUS D'UN ANIMAL : POSE-TOI !"
+		end
+	elseif action == "Remount" then
+		-- retombee sans animal : de retour en selle, la course continue (plus de defaite pour un lasso rate)
+		fx:End()
+		fovTarget = BASE_FOV
+		targetLabel.Visible = false
+		messageLabel.Text = "RATÉ ! DE RETOUR EN SELLE"
 	elseif action == "Rope" then
 		playSound("Lasso")
 		fx:ThrowRope(data.TargetPos, data.RopeTime)

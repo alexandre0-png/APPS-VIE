@@ -54,7 +54,7 @@ function FlightFX.new(player)
 	self.GroundY, self.GroundTick = 0.2, 0
 	self.LastRoot = nil
 	self.Active = false
-	self.Radius = 22
+	self.Radius = 9 -- zone d'accroche (GameConfig.Flight.CatchRadius), remplacee a chaque saut
 	self.Dashes, self.RopeParts, self.LoopParts, self.FootDashes = {}, {}, {}, {}
 	for i = 1, DASHES do
 		self.Dashes[i] = neonPart("Dash" .. i, Vector3.new(0.6, 0.25, 1), YELLOW)
@@ -87,10 +87,11 @@ local function setVisible(parts, folder, visible)
 	end
 end
 
--- Debut du saut : le cercle apparait (rayon fourni par le serveur).
+-- Debut du saut : le cercle (zone d'accroche, rayon fourni par le serveur) apparait.
 function FlightFX:Begin(radius)
 	self.Active = true
-	self.Radius = radius or 22
+	self.Radius = radius or 9
+	self.TargetPos, self.TargetModel = nil, nil
 	self.Rope = nil
 	self.Valid = nil -- force la mise a jour du libelle de cible au premier scan du saut
 	self.Refresh = 0
@@ -98,6 +99,13 @@ function FlightFX:Begin(radius)
 	setVisible(self.FootDashes, self.Folder, true)
 	setVisible(self.LoopParts, self.Folder, true)
 	setVisible(self.RopeParts, self.Folder, false)
+end
+
+-- Cible du plongeon annoncee par le SERVEUR (position monde, ou nil) : seul cet animal est surligne.
+function FlightFX:SetTarget(pos)
+	self.TargetPos = pos
+	self.TargetModel = nil
+	self.Refresh = 0 -- nouveau balayage a la prochaine image
 end
 
 -- Corde lancee : elle se deploie vers la cible pendant `duration` secondes.
@@ -118,6 +126,7 @@ end
 -- Fin du saut (capture, chute ou fin de course) ; burst = position d'un eclat de capture (optionnel).
 function FlightFX:End(burstPos)
 	self.Active = false
+	self.TargetPos, self.TargetModel = nil, nil
 	self.Rope = nil
 	self.Valid = nil
 	self.Ring.Parent = nil
@@ -299,27 +308,30 @@ local function trackModels(self, mine)
 	return models
 end
 
--- Cherche les animaux sauvages vivants de la piste du joueur dans le cercle ; surligne, le plus proche en vert.
-function FlightFX:RefreshTargets(center)
+-- Surligne l'animal sauvage vise par le SERVEUR (SetTarget) : le modele de la piste le plus proche de la position annoncee,
+-- suivi ensuite tant qu'il reste sur la piste (les animaux errent). Sans cible serveur : rien n'est surligne.
+function FlightFX:RefreshTargets(_center)
 	local tracks = workspace:FindFirstChild("WildRushWorld")
 	tracks = tracks and tracks:FindFirstChild("Tracks")
 	local mine = tracks and tracks:FindFirstChild(tostring(self.Player.UserId))
 	local best, bestDist = nil, math.huge
 	local models = trackModels(self, mine)
-	if models then
+	local aim = self.TargetPos
+	if self.TargetModel and models and models[self.TargetModel] and self.TargetModel.Parent then
+		best = self.TargetModel
+	elseif aim and models then
 		for model in pairs(models) do
 			-- l'attribut est relu a chaque scan : il peut etre pose apres l'ajout du modele
 			if model:GetAttribute("AnimalName") and model.Name ~= "Runaway" then
 				local p = model:GetPivot().Position
-				local d = math.sqrt((p.X - center.X) ^ 2 + (p.Z - center.Z) ^ 2)
-				if d <= self.Radius and d > 4 then
-					if d < bestDist then
-						best, bestDist = model, d
-					end
+				local d = math.sqrt((p.X - aim.X) ^ 2 + (p.Z - aim.Z) ^ 2)
+				if d <= 8 and d < bestDist then
+					best, bestDist = model, d
 				end
 			end
 		end
 	end
+	self.TargetModel = best
 	-- UN seul surlignage jaune, sur la cible la plus proche (limite Roblox : 31 Highlight ; ici 1)
 	if best then
 		local highlight = self.Highlight

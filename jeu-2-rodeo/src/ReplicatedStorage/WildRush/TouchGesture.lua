@@ -1,8 +1,10 @@
--- TouchGesture : logique PURE des gestes « lasso » du client (aucun service Roblox, testable avec Lune).
--- Principe : le lasso est une intention explicite. Un doigt pose ou un clic maintenu ne declenche jamais rien tout seul :
---   * appui long STRICT (tactile 0.5 s, souris 0.4 s) sans sortir de la zone morte ;
---   * un doigt qui glisse (swipe : deplacement, saut) annule definitivement l'appui long de ce toucher ;
---   * en selle, il faut une cible a portee (animal sauvage devant) ; en l'air (saut-lasso en cours), le maintien est libre.
+-- TouchGesture : logique PURE des gestes « saut / plongeon » du client (aucun service Roblox, testable avec Lune).
+-- v87 (retour Studio) : le saut n'est JAMAIS conditionne a une cible (plus de « AUCUNE CIBLE A PORTEE »).
+--   * en selle : appui long STRICT (tactile 0.5 s, souris 0.4 s) sans sortir de la zone morte = saut (un pouce pose ou un
+--     clic court ne declenche rien) ; glisser vers le haut / Espace / R2-A = saut immediat ;
+--   * en l'air : toucher / clic bref (HoldFlight) = PLONGEON vers l'animal le plus proche devant/en dessous (le serveur
+--     choisit la cible) ; le maintien envoye dure au moins FlightTapHold (un toucher rapide suffit) ;
+--   * un doigt qui glisse (swipe : deplacement) annule definitivement l'appui de ce toucher.
 -- Le serveur revalide tout : ces regles ne protegent que le joueur contre un declenchement involontaire.
 local TouchGesture = {}
 
@@ -11,14 +13,16 @@ TouchGesture.Config = {
 	SwipeUp = 60, -- px : glissement vers le haut (saut)
 	DeadZone = 14, -- px : tolerance de tremblement du doigt pendant l'appui long
 	MouseDeadZone = 10, -- px : idem souris
-	HoldTouch = 0.5, -- s : appui long tactile
-	HoldMouse = 0.4, -- s : clic maintenu (un clic court ne fait rien)
-	TargetAhead = 95, -- studs : portee de detection d'une cible devant la monture
-	TargetBehind = 12, -- studs : tolerance derriere (animal qui vient d'etre depasse)
-	TargetSide = 45, -- studs : ecart lateral maximal
+	HoldTouch = 0.5, -- s : appui long tactile (en selle)
+	HoldMouse = 0.4, -- s : clic maintenu (en selle ; un clic court ne fait rien)
+	HoldFlight = 0.06, -- s : en l'air, un toucher / clic bref suffit pour plonger
+	FlightTapHold = 0.2, -- s : duree minimale du maintien envoye en l'air (>= GameConfig.Flight.HoldMax)
 }
 
-function TouchGesture.holdTime(kind: string): number
+function TouchGesture.holdTime(kind: string, flying: boolean?): number
+	if flying then
+		return TouchGesture.Config.HoldFlight
+	end
 	if kind == "Mouse" then
 		return TouchGesture.Config.HoldMouse
 	end
@@ -44,40 +48,32 @@ function TouchGesture.move(g, x: number, y: number): boolean
 	return false
 end
 
--- ctx = { Flying : boolean, HasTarget : boolean }. Vrai une seule fois, quand le lasso doit partir.
+-- ctx = { Flying : boolean }. Vrai une seule fois, quand le saut (en selle) ou le plongeon (en l'air) doit partir.
+-- Aucune condition de cible : seul le contexte (nil = pas en course) bloque.
 function TouchGesture.ready(g, now: number, ctx): boolean
-	if g.Fired or g.Moved then
+	if g.Fired or g.Moved or ctx == nil then
 		return false
 	end
-	if now - g.T0 < TouchGesture.holdTime(g.Kind) then
-		return false
-	end
-	return ctx ~= nil and (ctx.Flying == true or ctx.HasTarget == true)
+	return now - g.T0 >= TouchGesture.holdTime(g.Kind, ctx.Flying == true)
 end
 
--- Le lasso part : le geste ne repartira pas avant d'etre releve.
+-- Le geste part : il ne repartira pas avant d'etre releve.
 function TouchGesture.fire(g)
 	g.Fired = true
 end
 
--- Touche ou bouton explicite (E, X manette) : pas de duree, mais la regle « en selle sans cible = rien » reste.
+-- Touche ou bouton explicite (E, X manette) : toujours permis en course (saut en selle, plongeon en l'air).
 function TouchGesture.keyAllowed(ctx): boolean
-	return ctx ~= nil and (ctx.Flying == true or ctx.HasTarget == true)
+	return ctx ~= nil
 end
 
--- Cible a portee : rider = {x,y,z} ; animals = liste de {x,z} (monde). L'avant de la piste est -Z.
-function TouchGesture.hasTarget(rider, animals): boolean
-	if not rider then
-		return false
+-- Relache d'un maintien en l'air : delai restant avant d'envoyer « relache » (0 = tout de suite).
+-- pressedAt : instant de l'appui ; flying : appui fait en l'air. En selle, la relache est immediate.
+function TouchGesture.releaseDelay(pressedAt: number, now: number, flying: boolean?): number
+	if not flying then
+		return 0
 	end
-	local c = TouchGesture.Config
-	for _, a in ipairs(animals or {}) do
-		local ahead = rider.z - a.z
-		if ahead >= -c.TargetBehind and ahead <= c.TargetAhead and math.abs(a.x - rider.x) <= c.TargetSide then
-			return true
-		end
-	end
-	return false
+	return math.max(0, TouchGesture.Config.FlightTapHold - (now - pressedAt))
 end
 
 return TouchGesture

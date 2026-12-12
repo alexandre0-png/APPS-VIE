@@ -1421,8 +1421,24 @@ do
 	advance(3)
 	local hal = join(6201, "Hal")
 	advance(1.5)
+	-- v87 (densite d'animaux x2-x4, nouveaux germes) : le test ne depend plus de la piste tiree. Le joueur ne pilote pas ;
+	-- les obstacles de SA piste sont retires pendant l'approche du boss (on teste l'ordre des boss, pas l'esquive).
+	local TrackB = fakeRequire(ServerScriptService:FindFirstChild("Services"):FindFirstChild("Track"))
+	local origLiveB = TrackB.LiveSegments
+	TrackB.LiveSegments = function(self)
+		local out = origLiveB(self)
+		if self.Player ~= hal then
+			return out
+		end
+		local clean = {}
+		for _, seg in ipairs(out) do
+			table.insert(clean, { Animals = seg.Animals, Obstacles = {}, Crates = seg.Crates })
+		end
+		return clean
+	end
 	fire(RunRemote, hal, "Boss")
 	advance(8)
+	TrackB.LiveSegments = origLiveB
 	local startMsg, stageMsg
 	for _, e in ipairs(events(hal, "Boss")) do
 		if e[3].Phase == "Start" and not startMsg then
@@ -2081,7 +2097,8 @@ do
 			local mouseMove =
 				{ UserInputType = roblox.Enum.UserInputType.MouseMovement, Position = { X = 100, Y = 100 } }
 			local finger = { Position = { X = 300, Y = 600 } }
-			-- sans cible : pouce pose 1.2 s, clic maintenu 1 s, touche E = aucun lasso
+			-- v87 : SANS cible, en selle : pouce pose 1.2 s, clic maintenu 1 s, touche E = SAUT (plus de barriere) ;
+			-- un pouce pose 0.3 s ou un clic court ne declenchent toujours rien
 			animalsAway()
 			advance(0.3)
 			local n0 = #tameLog()
@@ -2100,10 +2117,24 @@ do
 				false
 			)
 			advance(0.1)
+			local log = tameLog()
 			check(
-				"lasso : en selle sans cible, ni pouce pose ni clic maintenu ni touche E ne lancent rien",
-				#tameLog() == n0
+				"saut libre : en selle SANS cible, appui long / clic maintenu / touche E sautent (3 appuis, 3 relaches)",
+				#log == n0 + 6
+					and log[n0 + 1][1] == true
+					and log[n0 + 2][1] == false
+					and log[n0 + 5][1] == true
+					and log[n0 + 6][1] == false
 			)
+			n0 = #tameLog()
+			uisL.TouchStarted:Fire(finger, false)
+			advance(0.3)
+			uisL.TouchEnded:Fire(finger, false)
+			uisL.InputBegan:Fire(mouseDown, false)
+			advance(0.15)
+			uisL.InputEnded:Fire(mouseDown, false)
+			advance(0.1)
+			check("saut libre : pouce pose 0.3 s ou clic court = rien (geste involontaire)", #tameLog() == n0)
 			-- avec cible : pouce pose 0.3 s (ancien seuil 0.28 s) = rien ; appui long 0.7 s = lasso ; lever = relache
 			wildAhead()
 			advance(0.2)
@@ -2481,8 +2512,30 @@ do
 		if wild then
 			alice.Character.HumanoidRootPart.CFrame =
 				roblox.CFrame.new(wild:GetPivot().Position + roblox.Vector3.new(6, 5, 8))
-			UpdateRemote.OnClientEvent:Fire("Leap", { Speed = 38, Duration = 1.05, Radius = 22, Peak = 8 })
+			UpdateRemote.OnClientEvent:Fire(
+				"Leap",
+				{ Speed = 38, Duration = 1.05, Radius = 9, DiveRange = 16, Peak = 8 }
+			)
 			for _ = 1, 12 do
+				renderSteps.WildRushCamera(1 / 60)
+				advance(1 / 60)
+			end
+			local function highlightCount()
+				local n = 0
+				for _, d in ipairs(workspace:GetDescendants()) do
+					if d.ClassName == "Highlight" then
+						n += 1
+					end
+				end
+				return n
+			end
+			-- v87 : autorite serveur sur la cible : sans evenement Target, le client ne surligne rien de lui-meme
+			check("client : aucun surlignage sans cible annoncee par le serveur", highlightCount() == 0)
+			UpdateRemote.OnClientEvent:Fire(
+				"Target",
+				{ Valid = true, Name = "Zebre", Pos = wild:GetPivot().Position + roblox.Vector3.new(1, 0, 1) }
+			)
+			for _ = 1, 8 do
 				renderSteps.WildRushCamera(1 / 60)
 				advance(1 / 60)
 			end
@@ -2494,7 +2547,7 @@ do
 				end
 			end
 			check("client : cercle de ciblage affiche (" .. dashes .. " pointilles)", dashes >= 20)
-			check("client : animal du cercle surligne", wild:FindFirstChild("Highlight") ~= nil or (function()
+			check("client : animal vise par le serveur surligne", wild:FindFirstChild("Highlight") ~= nil or (function()
 				for _, c in ipairs(rawget(wild, "_children")) do
 					if c.ClassName == "Highlight" then
 						return true
@@ -2502,7 +2555,10 @@ do
 				end
 				return false
 			end)())
-			check("client : indicateur de cible valide", gui:FindFirstChild("Target").Text:find("VERROUILL") ~= nil)
+			check(
+				"client : indicateur de cible valide (plongeon)",
+				gui:FindFirstChild("Target").Text:find("PLONGER") ~= nil
+			)
 			check(
 				"client : camera accelere (FOV > FOV de base 50 de la vue du dessus)",
 				workspace.CurrentCamera.FieldOfView > 50.5 and workspace.CurrentCamera.FieldOfView < 70
@@ -2568,11 +2624,30 @@ do
 				end
 			end
 			check("client : caisse d'argent : effets retires apres l'animation", rest == 0)
-			UpdateRemote.OnClientEvent:Fire("Leap", { Speed = 38, Duration = 1.05, Radius = 22, Peak = 8 })
+			UpdateRemote.OnClientEvent:Fire(
+				"Leap",
+				{ Speed = 38, Duration = 1.05, Radius = 9, DiveRange = 16, Peak = 8 }
+			)
 			advance(0.1)
 			UpdateRemote.OnClientEvent:Fire("Missed", {})
 			advance(0.1)
 			check("client : effets retires apres un manque", #fxFolder:GetChildren() <= 14)
+			UpdateRemote.OnClientEvent:Fire(
+				"Leap",
+				{ Speed = 38, Duration = 1.05, Radius = 9, DiveRange = 16, Peak = 8 }
+			)
+			UpdateRemote.OnClientEvent:Fire("Target", { Valid = true, Name = "Zebre", Pos = wild:GetPivot().Position })
+			UpdateRemote.OnClientEvent:Fire("Brake", { On = true })
+			advance(0.1)
+			UpdateRemote.OnClientEvent:Fire("Remount", { Animal = "Buffalo" })
+			advance(0.1)
+			check(
+				"client : retombee en selle (Remount) : effets et surlignage retires, message",
+				#fxFolder:GetChildren() <= 14
+					and highlightCount() == 0
+					and gui:FindFirstChild("Message") ~= nil
+					and tostring(gui:FindFirstChild("Message").Text):find("SELLE") ~= nil
+			)
 		end
 		-- bandeau des couloirs du boss : cases rouges sur les couloirs vises, vertes ailleurs
 		UpdateRemote.OnClientEvent:Fire(
@@ -3312,46 +3387,99 @@ do
 	)
 end
 
--- SCENARIO 6d : chute visible apres un lasso rate ---------------------------------------------------------------------
+-- SCENARIO 6d (v87) : saut LIBRE sans cible puis retombee EN SELLE (plus de defaite pour un lasso rate) ; une vraie defaite
+-- (obstacle) garde l'offre de seconde chance et l'attente de l'ecran de fin. --------------------------------------------
 
 do
 	local hal = join(8008, "Hal")
 	advance(1.5)
-	fire(RunRemote, hal)
-	advance(2.5) -- tir de canon + capture automatique
-	local missedAt, endedAt
-	local tries = 0
-	while tries < 80 and not endedAt do
-		tries += 1
-		if not missedAt and #events(hal, "RunEnded") == 0 then
-			fire(Tame, hal, true) -- saut sans viser : on ne maintient pas
-			fire(Tame, hal, false)
+	-- phase 1 : piste VIDE pour ce joueur (ni obstacle ni animal) : chaque saut se termine forcement par une retombee
+	local TrackM = fakeRequire(ServerScriptService:FindFirstChild("Services"):FindFirstChild("Track"))
+	local origLiveHal = TrackM.LiveSegments
+	TrackM.LiveSegments = function(self)
+		if self.Player ~= hal then
+			return origLiveHal(self)
 		end
+		local out = {}
+		for _ in ipairs(origLiveHal(self)) do
+			table.insert(out, { Animals = {}, Obstacles = {}, Crates = {} })
+		end
+		return out
+	end
+	fire(RunRemote, hal)
+	advance(2.5) -- tir de canon
+	local remountAt, leaps0 = nil, #events(hal, "Leap")
+	local tries = 0
+	while tries < 40 and not remountAt and #events(hal, "RunEnded") == 0 do
+		tries += 1
+		fire(Jump, hal) -- Espace : saut sans cible et sans maintien
 		for _ = 1, 30 do
 			advance(1 / 60)
-			if not missedAt and #events(hal, "Missed") > 0 then
-				missedAt = now
-			end
-			if #events(hal, "RunEnded") > 0 then
-				endedAt = now
-				break
+			if not remountAt and #events(hal, "Remount") > 0 then
+				remountAt = now
 			end
 		end
 	end
-	if missedAt and endedAt then
+	check("saut libre : la touche de saut fait toujours sauter (Leap), sans cible", #events(hal, "Leap") > leaps0)
+	if remountAt then
+		local hud0 = events(hal, "Hud")
+		local d0 = hud0[#hud0] and hud0[#hud0][3].Distance or 0
+		advance(1)
+		local hud1 = events(hal, "Hud")
+		local last = hud1[#hud1] and hud1[#hud1][3]
+		local mounted = false
+		for _, m in ipairs(trackFolder(hal):GetChildren()) do
+			if m.ClassName == "Model" and rawget(m, "_attrs").WRMount then
+				mounted = true
+			end
+		end
 		check(
-			"chute : l'ecran de fin arrive apres la chute (" .. string.format("%.2f", endedAt - missedAt) .. " s)",
-			endedAt - missedAt >= GameConfigModule.Flight.FallTime - 0.1
+			"retombee sans animal : pas de fin de course Missed (retour en selle)",
+			#events(hal, "RunEnded") == 0 or events(hal, "RunEnded")[1][3].Reason ~= "Missed"
 		)
-		check("chute : raison de fin = Missed", events(hal, "RunEnded")[1][3].Reason == "Missed")
+		check("retombee sans animal : la monture est de retour sur la piste", mounted)
+		check(
+			"retombee sans animal : la course continue (distance et vitesse)",
+			last ~= nil and last.Distance > d0 and last.Speed > 0
+		)
+		check("retombee sans animal : plus d'evenement Missed (chute) envoye", #events(hal, "Missed") == 0)
+	else
+		check("saut libre : retombee en selle observee sur piste vide", false)
+	end
+	-- deux sauts de suite (apres Flight.Cooldown) : toujours permis, toujours en selle
+	local r0 = #events(hal, "Remount")
+	for _ = 1, 2 do
+		advance(0.6)
+		fire(Jump, hal)
+		advance(2.2)
+	end
+	check(
+		"saut libre : enchainement de sauts sans cible, chaque fois de retour en selle",
+		#events(hal, "Remount") >= r0 + 2 and #events(hal, "RunEnded") == 0
+	)
+	TrackM.LiveSegments = origLiveHal
+	-- vraie defaite : le joueur ne pilote plus et finit par heurter un obstacle
+	local offerAt, endedAt = nil, nil
+	for _ = 1, 240 * 4 do
+		advance(0.25)
+		if not offerAt and #events(hal, "ReviveOffer") > 0 then
+			offerAt = now
+		end
+		if #events(hal, "RunEnded") > 0 then
+			endedAt = now
+			break
+		end
+	end
+	if offerAt and endedAt then
+		check("defaite : raison = Obstacle (jamais Missed)", events(hal, "RunEnded")[1][3].Reason == "Obstacle")
 		local offers = events(hal, "ReviveOffer")
 		check(
 			"revive : offre d'achat envoyee a la defaite (produit Revive)",
 			#offers == 1 and offers[1][3].ProductId == 3740428299
 		)
-		check("revive : la fin de course attend la fin de l'offre (25 s)", endedAt - missedAt >= 24)
+		check("revive : la fin de course attend la fin de l'offre (25 s)", endedAt - offerAt >= 24)
 	else
-		print("  chute : pas de lasso rate observe (course terminee autrement) : controle ignore")
+		print("  defaite : pas de fin de course observee en 240 s : controle ignore")
 	end
 end
 
@@ -4611,8 +4739,21 @@ do
 	local dist0 = lastHudOf(pA) and lastHudOf(pA).Distance or 0
 
 	-- 1. une caisse touchee : encaissee, la course continue (non bloquante), annoncee au client
+	local hudBefore = #events(pA, "Hud")
+	local speed0 = lastHudOf(pA) and lastHudOf(pA).Speed or 0
 	local first = inject(pA, { "Savanna" })
 	advance(0.5)
+	do
+		-- v87 (retour Studio « ca ralentit quand on se rapproche d'une caisse ») : la vitesse ne baisse jamais au contact
+		local all, minSpeed = events(pA, "Hud"), math.huge
+		for i = hudBefore + 1, #all do
+			minSpeed = math.min(minSpeed, all[i][3].Speed)
+		end
+		check(
+			"caisse : aucune baisse de vitesse a l'approche ni au contact (" .. speed0 .. " -> min " .. minSpeed .. ")",
+			speed0 > 0 and minSpeed >= speed0 and minSpeed < math.huge
+		)
+	end
 	local h1 = hits(pA)
 	check("caisse : touchee = un evenement CrateHit", #h1 == 1)
 	local a1 = h1[1] and h1[1][3]
@@ -4658,8 +4799,20 @@ do
 	for i = 1, 120 do
 		zones[i] = "Savanna"
 	end
+	local hudB0 = #events(pB, "Hud")
+	local speedB0 = lastHudOf(pB) and lastHudOf(pB).Speed or 0
 	inject(pB, zones)
 	advance(0.5)
+	do
+		-- rangee de 120 caisses traversee : vitesse constante (jamais en baisse)
+		local all, ok = events(pB, "Hud"), true
+		local prev = speedB0
+		for i = hudB0 + 1, #all do
+			ok = ok and all[i][3].Speed >= prev
+			prev = all[i][3].Speed
+		end
+		check("caisses : vitesse constante a travers une rangee de 120 caisses", speedB0 > 0 and ok and #all > hudB0)
+	end
 	local totalB, nB, maxTotal = 0, 0, 0
 	for _, e in ipairs(hits(pB)) do
 		nB += 1
@@ -4694,10 +4847,19 @@ do
 			and bA.PickupCoins == nil
 			and bA.DistanceBonus == nil
 	)
-	check(
-		"fin de course : ligne Caisses (nombre et pieces)",
-		bA ~= nil and bA.Crates == 3 and bA.CrateCoins == a1.Amount + a2.Amount + a3.Amount
-	)
+	do
+		-- v87 : un saut sans cible ne termine plus la course (retour en selle) : les cavaliers roulent jusqu'a un obstacle et
+		-- peuvent toucher de vraies caisses de la piste en chemin ; le detail doit compter TOUTES les caisses touchees.
+		local n, sum = 0, 0
+		for _, e in ipairs(hits(pA)) do
+			n += 1
+			sum += e[3].Amount
+		end
+		check(
+			"fin de course : ligne Caisses (nombre et pieces = toutes les caisses touchees)",
+			bA ~= nil and n >= 3 and bA.Crates == n and bA.CrateCoins == sum
+		)
+	end
 	check(
 		"fin de course : total = caisses + missions + bonus d'habitat",
 		bA ~= nil and bA.Total == bA.CrateCoins + bA.MissionCoins + bA.PerkCoins
@@ -4705,7 +4867,7 @@ do
 	check("fin de course : CoinsRun = pieces de caisses", endA ~= nil and endA[3].CoinsRun == bA.CrateCoins)
 	check(
 		"fin de course : garde-fou dans le detail (joueur B)",
-		bB ~= nil and bB.Crates == 120 and bB.CrateCoins == capSav
+		bB ~= nil and bB.Crates == #hits(pB) and bB.Crates >= 120 and bB.CrateCoins == capSav
 	)
 	check("caisses : aucune erreur serveur", #warnings == warningsBefore)
 	TrackModule.Animate, TrackModule.LiveSegments = origAnimate, origLive

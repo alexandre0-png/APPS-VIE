@@ -22,8 +22,8 @@ Course.ANIMAL_FROM = 20 -- l'animal a lasser n'est pose qu'apres cette distance
 Course.ANIMAL_AHEAD = 80 -- l'animal a lasser est place a cette distance devant le cavalier (puis replace s'il est depasse)
 Course.ANIMAL_MIN_AHEAD = 8 -- jamais plus pres (il reste devant la monture et visible a l'ecran)
 -- l'animal n'est JAMAIS pose au-dela de (plafond + CAP_REACH) : arretee au plafond (vitesse ~0), la monture saute sur place
--- et seul le cercle de ciblage (Flight.radius ~ 21,7 studs a 170 m) porte. Bug v80 : pose a plafond + 26..30, il etait hors du
--- cercle depuis l'arret : E / clic maintenu ne faisait que sauter puis RATE, le tutoriel restait bloque a 169 m.
+-- et seule la portee du plongeon (Flight.diveRange = 16 studs, v87) porte. Bug v80 : pose a plafond + 26..30, il etait hors
+-- de portee depuis l'arret : le tutoriel restait bloque a 169 m.
 Course.CAP_REACH = 12
 Course.ANIMAL_PASSED = 6 -- animal derriere le cavalier de plus de n studs : il est replace devant
 Course.CLAMP_X = 12 -- l'animal reste dans les couloirs +-12 (1,5 couloir de 8 studs)
@@ -99,11 +99,13 @@ function Course.segment(cfg, index: number)
 		Tutorial = true,
 	}
 	if index == 0 then
-		-- caisses d'argent a droite puis a gauche : elles invitent a se decaler ; la course ne s'arrete pas quand on les touche
+		-- caisses d'argent a droite puis a gauche : elles invitent a se decaler ; la course ne s'arrete pas quand on les touche.
+		-- v87 : AUCUNE caisse dans une zone de ralentissement d'etape (SLOW_ZONE avant CAP_STEER / CAP_LASSO) : les anciennes
+		-- caisses a 62 et 170 m tombaient pile sur les plafonds (60 et 170 m), la monture freinait « en approchant de la caisse ».
 		crate(cfg, seg.Crates, Segments.laneX(5, cfg), 28)
-		crate(cfg, seg.Crates, Segments.laneX(2, cfg), 62)
+		crate(cfg, seg.Crates, Segments.laneX(2, cfg), 100)
 	elseif index == 1 then
-		crate(cfg, seg.Crates, Segments.laneX(4, cfg), L + 20)
+		crate(cfg, seg.Crates, Segments.laneX(4, cfg), 185)
 	end
 	return seg
 end

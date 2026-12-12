@@ -1530,9 +1530,41 @@ local function startLeap(run)
 	UpdateRemote:FireClient(run.Player, "Leap", {
 		Speed = math.floor(run.Speed),
 		Duration = run.Flight.Duration,
-		Radius = run.Flight.Radius,
+		Radius = run.Flight.Radius, -- zone d'accroche (cercle au sol)
+		DiveRange = run.Flight.DiveRange,
 		Peak = run.Flight.Peak,
 	})
+end
+
+-- Saut demande (Espace / glisser vers le haut / R2-A, ou bouton lasso en selle) : TOUJOURS permis en selle, sans
+-- condition de cible (retour v87) ; seuls comptent la course active, l'absence de vol/chute et le delai apres atterrissage.
+local function tryLeap(run, now)
+	if not run.Active or run.Fall or run.Flight or now - run.LastLand < GameConfig.Flight.Cooldown then
+		return false
+	end
+	startLeap(run)
+	return true
+end
+
+-- Retombee sans animal (plongeon rate ou saut libre) : PAS de defaite. Le cavalier retombe en selle de sa monture, qui
+-- revient sous lui (depuis la position du fantome qui courait encore) ; la course continue a la vitesse du saut.
+local function remountAfterMiss(run, flight)
+	local runaway = run.Runaway
+	local fromX, fromZ = run.X, run.Z
+	if runaway and math.abs(runaway.Z - run.Z) < 20 then
+		fromX, fromZ = runaway.X, runaway.Z
+	end
+	run.Flight = nil
+	clearRunaway(run)
+	setLassoPose(run, false)
+	run.LastLand = os.clock()
+	run.Speed = math.max(0, flight and flight.Speed or run.Speed)
+	run.Vel = 0
+	if run.Mount and run.Track and run.Track.Folder then
+		run.Mount.Parent = run.Track.Folder
+	end
+	run.Switch = { T = 0, FromX = fromX, FromZ = fromZ }
+	UpdateRemote:FireClient(run.Player, "Remount", { Animal = run.Animal })
 end
 
 -- Monture de depart : choisie AVANT le depart (remote StartMount, variante possedee), sinon le buffle de depart.
@@ -1581,7 +1613,8 @@ local function stepRunaway(run, dt)
 	runaway.Model:PivotTo(
 		CFrame.new(run.Track:WorldPosition(runaway.X, math.abs(math.sin(runaway.T * 9)) * 0.4, runaway.Z))
 	)
-	if runaway.T >= GameConfig.Flight.RunawayTime then
+	-- tant que le cavalier est en l'air, la monture reste (il peut retomber en selle si le plongeon rate)
+	if runaway.T >= GameConfig.Flight.RunawayTime and not run.Flight then
 		clearRunaway(run)
 	end
 end
@@ -1619,11 +1652,14 @@ local function stepFlight(run, dt)
 	for _, e in ipairs(events) do
 		if e.type == "Candidate" then
 			local animal = e.Spec and Animals[e.Spec.Name]
-			UpdateRemote:FireClient(
-				run.Player,
-				"Target",
-				{ Valid = e.Spec ~= nil, Name = animal and animal.DisplayName or nil }
-			)
+			UpdateRemote:FireClient(run.Player, "Target", {
+				Valid = e.Spec ~= nil,
+				Name = animal and animal.DisplayName or nil,
+				-- cible choisie par le SERVEUR : le client surligne l'animal le plus proche de ce point (Highlight unique)
+				Pos = e.Spec and run.Track:WorldPosition(e.Spec.X, 0, e.Spec.Z) or nil,
+			})
+		elseif e.type == "Brake" then
+			UpdateRemote:FireClient(run.Player, "Brake", { On = e.On == true })
 		elseif e.type == "Rope" then
 			local spec = e.Spec
 			if run.Tutorial then
@@ -1638,8 +1674,7 @@ local function stepFlight(run, dt)
 		elseif e.type == "Captured" then
 			finishCapture(run, e.Spec)
 		elseif e.type == "Missed" then
-			UpdateRemote:FireClient(run.Player, "Missed", {})
-			reason = "Missed"
+			reason = "Missed" -- retombee sans animal : stepRun remet le cavalier en selle (remountAfterMiss)
 		end
 	end
 	return reason
@@ -1664,8 +1699,8 @@ TameRemote.OnServerEvent:Connect(function(player, held)
 	end
 	local pressed = held and not run.Held
 	run.Held = held
-	if pressed and not run.Flight and now - run.LastLand >= GameConfig.Flight.Cooldown then
-		startLeap(run)
+	if pressed and not run.Flight then
+		tryLeap(run, now) -- en selle : le bouton lasso fait sauter (sans cible) ; en l'air : maintien = plongeon (Flight)
 	end
 end)
 
@@ -1690,13 +1725,16 @@ MoveRemote.OnServerEvent:Connect(function(player, direction)
 	run.Dir = direction > 0.1 and 1 or (direction < -0.1 and -1 or 0)
 end)
 
+-- Saut (Espace, glisser vers le haut, R2 / A) : v87, c'est le VRAI saut (vol, plongeon possible en l'air), toujours permis
+-- en selle. Cadence : un saut au plus par vol, puis Flight.Cooldown apres l'atterrissage (tryLeap).
 JumpRemote.OnServerEvent:Connect(function(player)
 	local run = runs[player]
 	if not run or not run.Active or run.JumpT or run.Flight then
 		return
 	end
-	run.JumpT = 0
-	perkAction(run, "Hop")
+	if tryLeap(run, os.clock()) then
+		perkAction(run, "Hop")
+	end
 end)
 
 -- BOUCLE DE COURSE
@@ -1972,12 +2010,7 @@ local function stepRun(run, dt)
 
 	local reason = Rules.endReason(crashed)
 	if flightEnd == "Missed" and not reason and not run.Fall then
-		run.Fall = { T = 0, Speed = run.Speed, StartY = run.Flight and run.Flight.Y or 4 }
-		run.Flight = nil
-		clearRunaway(run)
-		setLassoPose(run, false)
-		stepFall(run, 0)
-		return
+		remountAfterMiss(run, run.Flight) -- v87 : un lasso rate n'est plus une defaite
 	end
 	if bossHit then
 		reason = "Boss"

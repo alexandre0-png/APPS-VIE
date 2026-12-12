@@ -1,7 +1,7 @@
 -- Guide : tutoriel MINIMAL de premiere connexion (3 bulles courtes, une a la fois). Machine a etats PURE, testable sous Lune.
 -- Le joueur est place directement au depart de la plaine d'entrainement, sur le buffle : pas de hub, pas d'explication de
 -- zoo, de boutique ou de missions (ils se decouvrent via le hub). Trois etapes, toutes en course :
---   1 Steer : « esquiver » (A / D, glisser) ; 2 Lasso : un seul animal facile ; 3 Course : arrivee (~200 m) puis « Bravo ! ».
+--   1 Steer : « esquiver » (A / D, glisser) ; 2 Lasso : sauter puis plonger sur un seul animal facile ; 3 Course : arrivee (~200 m) puis « Bravo ! ».
 -- Principe inchange : une etape n'est validee que par un EVENEMENT REEL emis par le serveur (decalage lateral, corde lancee,
 -- ligne d'arrivee). Le client ne peut jamais valider une etape : sa seule demande est « Skip » (PASSER, toujours permis).
 -- Etat persiste (profil.Tutorial) : { Step = 1..3 en cours, 14 = termine, Flags = { noms }, Replays = n, Species = "Hyena" }.
@@ -54,9 +54,10 @@ Guide.STEPS = {
 		Id = "Lasso",
 		Event = "RopeThrown",
 		Text = pcText(
-			"Animal sauvage : maintiens E pour le lasso",
-			"Animal sauvage : maintiens pour le lasso",
-			"Animal sauvage : maintiens X pour le lasso"
+			-- v87 : saut libre (sans cible), puis le bouton lasso en l'air plonge sur l'animal vise
+			"Espace pour sauter, E pour le lasso",
+			"Glisse vers le haut, puis touche : lasso",
+			"A pour sauter, X pour le lasso"
 		),
 	},
 	{

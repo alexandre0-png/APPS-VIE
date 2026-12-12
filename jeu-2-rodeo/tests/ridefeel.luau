@@ -236,43 +236,58 @@ do
 	)
 end
 
--- 4. GESTES DE LASSO ----------------------------------------------------------------------------------------------------
+-- 4. GESTES DE SAUT / PLONGEON (v87 : saut libre, jamais conditionne a une cible) -----------------------------------------
 do
 	local T = TouchGesture
-	local noTarget, target, flying = { HasTarget = false, Flying = false }, { HasTarget = true }, { Flying = true }
+	local saddle, flying = { Flying = false }, { Flying = true }
 	local g = T.new("Touch", 300, 600, 0)
-	check("geste : pas de lasso avant 0.5 s", not T.ready(g, 0.3, target))
-	check("geste : pas de lasso a 0.28 s (ancien seuil)", not T.ready(g, 0.28, target))
-	check("geste : appui long strict + cible = lasso", T.ready(g, 0.55, target))
-	check("geste : appui long en selle SANS cible = rien", not T.ready(g, 5, noTarget))
-	check("geste : appui long sans contexte = rien", not T.ready(g, 5, nil))
-	check("geste : en l'air (saut-lasso) pas besoin de cible", T.ready(g, 0.55, flying))
+	check("geste : pas de saut avant 0.5 s en selle", not T.ready(g, 0.3, saddle))
+	check("geste : pas de saut a 0.28 s (ancien seuil)", not T.ready(g, 0.28, saddle))
+	check("geste : appui long strict en selle = saut, SANS cible (v87)", T.ready(g, 0.55, saddle))
+	check("geste : appui long sans contexte (hors course) = rien", not T.ready(g, 5, nil))
 	T.fire(g)
-	check("geste : ne part qu'une fois", not T.ready(g, 1, target))
+	check("geste : ne part qu'une fois", not T.ready(g, 1, saddle))
+	-- en l'air : un toucher bref suffit pour plonger
+	local tap = T.new("Touch", 300, 600, 0)
+	check(
+		"en l'air : toucher bref (HoldFlight) = plongeon",
+		not T.ready(tap, 0.02, flying) and T.ready(tap, 0.07, flying)
+	)
+	check("en l'air : seuil bref < seuil en selle", T.holdTime("Touch", true) < T.holdTime("Touch", false))
+	check(
+		"en l'air : le maintien envoye dure au moins FlightTapHold (>= HoldMax serveur)",
+		T.releaseDelay(0, 0.05, true) > 0
+			and math.abs(T.releaseDelay(0, 0.05, true) - (T.Config.FlightTapHold - 0.05)) < 1e-9
+			and T.releaseDelay(0, 1, true) == 0
+			and T.releaseDelay(0, 0.01, false) == 0
+	)
+	local GC = require("../src/ReplicatedStorage/WildRush/GameConfig")
+	check(
+		"en l'air : FlightTapHold couvre le maintien serveur le plus long",
+		T.Config.FlightTapHold >= GC.Flight.HoldMax
+	)
 	-- zone morte et swipe
 	local h = T.new("Touch", 300, 600, 0)
 	check("geste : tremblement du pouce dans la zone morte tolere", not T.move(h, 305, 596) and not h.Moved)
 	check("geste : sortie de la zone morte = annulation", T.move(h, 300, 570) and h.Moved)
-	check("geste : annule = jamais de lasso", not T.ready(h, 3, target))
+	check("geste : annule = jamais de saut ni de plongeon", not T.ready(h, 3, saddle) and not T.ready(h, 3, flying))
 	check("geste : annulation signalee une seule fois", not T.move(h, 300, 500))
 	-- souris
 	local m = T.new("Mouse", 500, 400, 0)
-	check("souris : clic court (0.15 s) = rien", not T.ready(m, 0.15, target))
-	check("souris : clic maintenu 0.45 s + cible = lasso", T.ready(m, 0.45, target))
+	check("souris : clic court (0.15 s) en selle = rien", not T.ready(m, 0.15, saddle))
+	check("souris : clic maintenu 0.45 s en selle = saut", T.ready(m, 0.45, saddle))
 	local m2 = T.new("Mouse", 500, 400, 0)
 	T.move(m2, 515, 400)
-	check("souris : mouvement de la souris annule", not T.ready(m2, 1, target))
+	check("souris : mouvement de la souris annule", not T.ready(m2, 1, saddle))
 	check("souris : tolerance plus serree que le tactile", T.Config.MouseDeadZone <= T.Config.DeadZone)
-	-- touche explicite
-	check("touche E : en selle sans cible = rien", not T.keyAllowed(noTarget))
-	check("touche E : cible ou saut en cours = ok", T.keyAllowed(target) and T.keyAllowed(flying))
-	-- detection de cible (avant = -Z)
-	local rider = { x = 0, y = 5, z = -100 }
-	check("cible : animal devant a 40 studs", T.hasTarget(rider, { { x = 5, z = -140 } }))
-	check("cible : animal trop loin devant", not T.hasTarget(rider, { { x = 0, z = -300 } }))
-	check("cible : animal derriere", not T.hasTarget(rider, { { x = 0, z = -60 } }))
-	check("cible : animal trop sur le cote", not T.hasTarget(rider, { { x = 80, z = -130 } }))
-	check("cible : aucune", not T.hasTarget(rider, {}) and not T.hasTarget(nil, { { x = 0, z = 0 } }))
+	-- touche explicite : toujours permise en course (saut en selle, plongeon en l'air), jamais hors course
+	check("touche E : en selle sans cible = saut (v87)", T.keyAllowed(saddle))
+	check("touche E : en l'air = plongeon", T.keyAllowed(flying))
+	check("touche E : hors course = rien", not T.keyAllowed(nil))
+	check(
+		"plus de detection de cible cote client (barriere supprimee)",
+		T.hasTarget == nil and T.Config.TargetAhead == nil
+	)
 end
 
 -- 5. ECRAN DE FIN -----------------------------------------------------------------------------------------------------

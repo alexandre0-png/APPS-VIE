@@ -66,6 +66,38 @@ check(
 	nCrates == 3 and first.Coins == nil and second.Coins == nil and first.Crates[1].Zone == "Savanna"
 )
 
+-- v87 (retour Studio « ca ralentit quand on se rapproche d'une caisse ») : aucune caisse dans une zone de ralentissement
+-- d'etape ; entre les plafonds, la monture garde sa vitesse en traversant chaque caisse.
+do
+	local GC = require("../src/ReplicatedStorage/WildRush/GameConfig")
+	local clear = true
+	for _, seg in ipairs(chain) do
+		for _, c in ipairs(seg.Crates) do
+			for _, cap in ipairs({ Course.CAP_STEER, Course.CAP_LASSO }) do
+				local d = -c.Z
+				if d >= cap - Course.SLOW_ZONE - GC.CrateRadius - 2 and d <= cap + GC.CrateRadius + 4 then
+					clear = false
+				end
+			end
+		end
+	end
+	check("caisses : jamais dans une zone de ralentissement d'etape (plafonds)", clear)
+	local full = true
+	for _, seg in ipairs(chain) do
+		for _, c in ipairs(seg.Crates) do
+			for _, cap in ipairs({ Course.CAP_STEER, Course.CAP_LASSO }) do
+				-- seul un plafond encore devant compte (au-dela, il est leve : l'etape est validee pour y arriver)
+				if cap > -c.Z then
+					for dd = -GC.CrateRadius - 2, GC.CrateRadius + 2 do
+						full = full and Course.paceFactor(-c.Z + dd, cap) == 1
+					end
+				end
+			end
+		end
+	end
+	check("caisses : allure pleine (paceFactor = 1) en traversant chaque caisse", full)
+end
+
 -- plafonds d'allure
 check(
 	"plafond par etape (esquiver, lasso, puis libre)",
@@ -110,13 +142,12 @@ do
 	local _, zNear = Course.animalSpot(Course.CAP_LASSO - 15, 0, Course.CAP_LASSO)
 	check(
 		"animal : pres du plafond, devant le cavalier et jamais au-dela du plafond + CAP_REACH",
-		-zNear - (Course.CAP_LASSO - 15) >= Course.ANIMAL_MIN_AHEAD
-			and -zNear <= Course.CAP_LASSO + Course.CAP_REACH
+		-zNear - (Course.CAP_LASSO - 15) >= Course.ANIMAL_MIN_AHEAD and -zNear <= Course.CAP_LASSO + Course.CAP_REACH
 	)
 	local Flight = require("../src/ReplicatedStorage/WildRush/Flight")
 	-- regression v80 : monture ARRETEE au plafond (vitesse 0, saut sur place) : l'animal doit etre dans le cercle de ciblage,
 	-- quel que soit le moment ou il a ete pose (approche lente, replacement apres depassement)
-	local radiusAtCap = Flight.radius(Course.CAP_LASSO, GameConfig)
+	local radiusAtCap = Flight.diveRange(GameConfig) -- v87 : le plongeon (bouton lasso en l'air) porte a DiveRange
 	local reachable = true
 	for d = Course.ANIMAL_FROM, Course.CAP_LASSO do
 		local _, zz = Course.animalSpot(d, 0, Course.CAP_LASSO)
@@ -125,7 +156,7 @@ do
 			reachable = reachable and stopGap <= radiusAtCap - 2 and -zz - d >= Course.ANIMAL_MIN_AHEAD
 		end
 	end
-	check("lasso : arretee au plafond, l'animal est TOUJOURS dans le cercle de ciblage (saut sur place)", reachable)
+	check("lasso : arretee au plafond, l'animal est TOUJOURS a portee du plongeon (saut sur place)", reachable)
 	check("lasso : saut a vitesse nulle = sur place (le cercle seul porte)", Flight.distance(0, GameConfig) == 0)
 	-- le lasso porte : distance d'un saut a la vitesse d'entrainement + cercle de ciblage
 	local Catalog = require("../src/ReplicatedStorage/WildRush/Catalog")
@@ -136,7 +167,7 @@ do
 		end
 	end
 	local speed = buffalo.Speed * Course.SPEED_FACTOR
-	local reach = Flight.distance(speed, GameConfig) + Flight.radius(Course.LENGTH, GameConfig)
+	local reach = Flight.distance(speed, GameConfig) + Flight.diveRange(GameConfig)
 	check(
 		"lasso : l'animal place a 80 m est atteignable en deux temps (portee du saut + cercle > 30 m)",
 		reach > Course.ANIMAL_MIN_AHEAD + 10
