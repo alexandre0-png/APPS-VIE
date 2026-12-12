@@ -119,7 +119,8 @@ check("aucun animal sur obstacle", obstacleOk)
 check("jamais deux Epic/Legendary dans un segment", highOk)
 check("au plus MaxPerSegment par segment", capOk)
 check("couloirs valides", laneOk)
-check(("densite croissante (%d tot debut < %d tot fin)"):format(early, late), late > early * 2)
+-- refonte B : densite cible 4-5 animaux / 100 m (6 -> 7,5 par segment), croissante
+check(("densite croissante (%d tot debut < %d tot fin)"):format(early, late), late > early)
 check("densite monotone", Spawner.density(0) < Spawner.density(20) and Spawner.density(20) < Spawner.density(40))
 
 -- Ile sans espece / arguments invalides : refus propre
@@ -212,7 +213,7 @@ do
 	for k, v in pairs(GameConfig) do
 		cfgJ[k] = v
 	end
-	cfgJ.IslandOverrides = { Savanna = {}, Jungle = { RowSpacingEasy = 40, RowSpacingHard = 40 } }
+	cfgJ.IslandOverrides = { Savanna = {}, Jungle = { RowSpacingEasy = 50, RowSpacingHard = 50 } }
 	local gen = Segments.newGenerator(4242, AnimalConfig.Animals, cfgJ)
 	local chain = {}
 	for _ = 1, 14 do
@@ -220,11 +221,14 @@ do
 	end
 	local jungle, savanna = chain[11], chain[2]
 	check(
-		"ile Jungle : espacement de rangees surcharge (40)",
-		jungle.Zone == "Jungle" and #jungle.Rows >= 2 and jungle.Rows[2].Dist - jungle.Rows[1].Dist == 40
+		"ile Jungle : espacement de rangees surcharge (50)",
+		jungle.Zone == "Jungle"
+			and #jungle.Rows >= 2
+			and jungle.Rows[2].Dist - jungle.Rows[1].Dist >= 50
+			and jungle.Rows[2].Dist - jungle.Rows[1].Dist <= 56 -- ecart irregulier (+0..6, refonte B)
 	)
 	check(
-		"ile Savane : espacement de base inchange (>= 36)",
+		"ile Savane : espacement de base inchange (>= MinRowSpacing)",
 		savanna.Zone == "Savanna"
 			and #savanna.Rows >= 2
 			and savanna.Rows[2].Dist - savanna.Rows[1].Dist >= GameConfig.MinRowSpacing
@@ -232,7 +236,7 @@ do
 	local pj = Segments.islandParams(cfgJ, "Jungle")
 	check(
 		"islandParams : valeur surchargee et valeur de base",
-		pj.RowSpacingEasy == 40 and pj.LaneCount == GameConfig.LaneCount
+		pj.RowSpacingEasy == 50 and pj.LaneCount == GameConfig.LaneCount
 	)
 	check(
 		"islandParams : sans surcharge = base",

@@ -314,7 +314,11 @@ for _, species in ipairs(Catalog.Species) do
 			Rarity = species.Rarity,
 			Speed = species.Speed,
 			AngerTime = species.AngerTime,
-			TameTime = species.Capture, -- difficulte de capture 1 a 5 (catalogue)
+			-- refonte B (R21) : TameTime = SECONDES a rester sur l'animal pour le capturer (Capture.lua, cercle TameRing) ;
+			-- difficulte 1 a 5 du catalogue + 1 s (Buffle/Zebre 3 s ... Legendaires 6 s). CaptureLevel = difficulte brute
+			-- (maintien du plongeon : Flight.holdTime).
+			TameTime = species.Capture + 1,
+			CaptureLevel = species.Capture,
 			ZooPerMin = species.ZooPerMin,
 			Capacity = {
 				Kind = species.CapacityId,

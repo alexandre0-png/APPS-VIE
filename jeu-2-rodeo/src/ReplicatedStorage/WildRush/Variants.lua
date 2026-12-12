@@ -10,7 +10,7 @@ local DATA = {
 		{ "Base", "Buffle africain", "Common", { 105, 78, 55 }, { 40, 30, 25 } },
 		{ "Cendre", "Buffle des Cendres", "Uncommon", { 120, 120, 125 }, { 55, 55, 60 } },
 		{ "Roux", "Buffle Roux", "Uncommon", { 160, 85, 45 }, { 70, 35, 20 } },
-		{ "Dore", "Buffle Doré", "Rare", { 235, 135, 40 }, { 245, 205, 70 } },
+		{ "Dore", "Buffle Doré", "Rare", { 226, 176, 48 }, { 255, 224, 110 } }, -- or franc + cornes or clair, eclat (VariantPalette.Glow)
 		{ "Nocturne", "Buffle Nocturne", "Rare", { 45, 55, 95 }, { 20, 25, 50 } },
 		{ "Sable", "Buffle de Sable", "Rare", { 215, 190, 140 }, { 150, 120, 80 } },
 		{ "Braise", "Buffle Braise", "Epic", { 215, 70, 35 }, { 255, 160, 40 } },

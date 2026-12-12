@@ -86,7 +86,7 @@ end
 -- Temps de maintien requis pour lancer la corde : plus long pour les especes difficiles a apprivoiser.
 function Flight.holdTime(animal, cfg): number
 	local f = cfg.Flight
-	return clamp((animal.TameTime or 1) * f.HoldScale, f.HoldMin, f.HoldMax)
+	return clamp((animal.CaptureLevel or animal.TameTime or 1) * f.HoldScale, f.HoldMin, f.HoldMax)
 end
 
 -- Duree de la traction selon la distance a parcourir.

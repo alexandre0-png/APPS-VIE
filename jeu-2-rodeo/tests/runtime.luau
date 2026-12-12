@@ -831,12 +831,28 @@ end
 
 local flightStats = { maxStep = 0, maxRise = 0, samples = 0 }
 local ghostStats = { seen = 0, bad = 0 } -- monture fantome du saut : jamais marquee WRMount, jamais de Highlight
+local botTame = {} -- [joueur] = { Seen = nombre de Mounted vus, T = instant du dernier }
 local function bot(player, seconds, noLeap)
 	local r = player.Character.HumanoidRootPart
 	local originX = r.CFrame.Position.X
 	local folder = trackFolder(player)
 	local lastDir, lastJump = 0, -1
 	local holding, leapT, capturedAtLeap = false, -1, 0
+	-- refonte B : le bot reste en selle jusqu'a la fin du cercle de capture (Captured / TameCancel), au plus TameTime + 1,5 s
+	local function taming()
+		local mounted = events(player, "Mounted")
+		local last = mounted[#mounted]
+		if not last then
+			return false
+		end
+		local st = botTame[player] or { Seen = 0, T = now }
+		botTame[player] = st
+		if #mounted > st.Seen then
+			st.Seen, st.T = #mounted, now
+		end
+		local resolved = #events(player, "Captured") + #events(player, "TameCancel") >= #mounted
+		return not resolved and now - st.T < (last[3].TameTime or 3) + 1.5
+	end
 	local function step()
 		local pos = r.CFrame.Position
 		local x, z = pos.X - originX, pos.Z
@@ -861,7 +877,8 @@ local function bot(player, seconds, noLeap)
 		end
 		flightStats.prev = pos
 		-- fin du saut : capture reussie, ou manque (la course s'arrete), ou delai depasse
-		if holding and (#events(player, "Captured") > capturedAtLeap or now - leapT > 2.6) then
+		-- refonte B : l'atterrissage MONTE (Mounted) ; la capture vient apres TameTime s en selle (Captured)
+		if holding and (#events(player, "Mounted") > capturedAtLeap or now - leapT > 2.6) then
 			holding = false
 			fire(Tame, player, false)
 		end
@@ -891,6 +908,9 @@ local function bot(player, seconds, noLeap)
 			end
 		end
 		local function free(tx)
+			if math.abs(tx) > 20.5 then
+				return false -- refonte B : obstacles decales jusqu'au bord de la plaine ; le bot ne longe pas le bord
+			end
 			for _, b in ipairs(blocked) do
 				if math.abs(tx - b.x) < b.half then
 					return false
@@ -900,7 +920,7 @@ local function bot(player, seconds, noLeap)
 		end
 		local target = x
 		if not free(x) and not inAir then
-			for off = 4, 28, 4 do -- couloirs de 8 studs (decor v3) : on cherche jusqu'a ~3,5 couloirs
+			for off = 2, 28, 2 do -- couloirs de 8 studs, obstacles decales (refonte B) : recherche fine jusqu a ~3,5 couloirs
 				if free(x + off) then
 					target = x + off
 					break
@@ -947,8 +967,9 @@ local function bot(player, seconds, noLeap)
 			and bestAhead < 40
 			and math.abs(bestDx) < 16
 			and now - leapT > 1.2
+			and not taming() -- refonte B : rester en selle jusqu'a la fin du cercle de capture
 		then
-			holding, leapT, capturedAtLeap = true, now, #events(player, "Captured")
+			holding, leapT, capturedAtLeap = true, now, #events(player, "Mounted")
 			fire(Tame, player, true)
 		end
 		if mustJump and not holding and now - lastJump > 1 then
@@ -1035,11 +1056,13 @@ check("Progress : vue envoyee", view ~= nil and view.Zoo ~= nil and view.Mission
 if view then
 	check("zoo : le buffle de depart a son habitat", view.Zoo.Buffalo ~= nil and view.Zoo.Buffalo.Level == 1)
 	check("zoo : chaque espece capturee a un habitat", captured == 0 or (function()
-		local n = 0
-		for _ in pairs(view.Zoo) do
-			n += 1
+		-- refonte B : chaque espece CAPTUREE (cercle complete) a son habitat (le buffle de depart en a deja un)
+		for _, e in ipairs(events(alice, "Captured")) do
+			if view.Zoo[e[3].Animal] == nil then
+				return false
+			end
 		end
-		return n >= 1 + math.min(captured, 1)
+		return view.Zoo.Buffalo ~= nil
 	end)())
 	check(
 		"missions : 3 quotidiennes, 5 hebdomadaires, 3 bonus et 4 succes visibles",
@@ -1535,6 +1558,7 @@ do
 		"BossHud",
 		"Controls",
 		"RaceFX",
+		"TameRing",
 	}) do
 		local inst = Inst.new("ModuleScript")
 		inst.Name = name
@@ -2666,6 +2690,11 @@ do
 				end
 			end
 			check("client : corde animee affichee (" .. ropeParts .. " segments)", ropeParts >= 10)
+			-- refonte B : l'atterrissage (Mounted) retire les effets de vol ; la capture (Captured) vient apres le cercle
+			UpdateRemote.OnClientEvent:Fire(
+				"Mounted",
+				{ Animal = "Zebra", DisplayName = "Zebre", TameTime = 3, Coins = 100, Pos = wild:GetPivot().Position }
+			)
 			UpdateRemote.OnClientEvent:Fire(
 				"Captured",
 				{ Animal = "Zebra", DisplayName = "Zebre", Reward = 25, Coins = 100, Pos = wild:GetPivot().Position }

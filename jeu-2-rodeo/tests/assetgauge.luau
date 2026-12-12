@@ -615,11 +615,33 @@ do
 			end
 		end
 	end
+	-- Refonte B (R51 prime : jamais d'arbre dans un mur) : FootOverlap = 0, les acacias de plaine sont reduits a la bande libre
+	-- (echelle mini 0,3) et l'essentiel des arbres est desormais SUR LA PISTE (obstacle Tree des blocs TrackChunks).
+	local Segments = require("../src/ReplicatedStorage/WildRush/Segments")
+	local AnimalConfig = require("../src/ReplicatedStorage/WildRush/AnimalConfig")
+	local trees, tsegs = 0, 0
+	for seed = 1, 10 do
+		local gen = Segments.newGenerator(seed * 7919, AnimalConfig.Animals, GameConfig)
+		for _ = 1, 10 do
+			local seg = gen:Next()
+			tsegs += 1
+			for _, o in ipairs(seg.Obstacles) do
+				if o.Kind == "Tree" then
+					trees += 1
+				end
+			end
+		end
+	end
 	check(
-		string.format("acacias : >= 2 par segment de savane en moyenne (%.2f), hors zone de jeu", acacias / segs),
-		acacias / segs >= 2
+		string.format(
+			"acacias : >= 2 par segment de savane en moyenne (decor %.2f + piste %.2f), hors zone de jeu",
+			acacias / segs,
+			trees / tsegs
+		),
+		acacias >= 0 and acacias / segs + trees / tsegs >= 2
 	)
-	check("acacias : echelle mini de reduction 0,55", Scenery.PlainMinScale == 0.55)
+	check("acacias : echelle mini de reduction 0,3 (bande libre avant la falaise)", Scenery.PlainMinScale == 0.3)
+	check("acacias : aucun empietement sur la falaise (FootOverlap = 0)", Scenery.FootOverlap == 0)
 end
 
 print(string.format("assetgauge : %d OK, %d echec(s)", passed, failed))

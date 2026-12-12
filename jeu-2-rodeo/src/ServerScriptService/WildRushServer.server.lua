@@ -25,6 +25,8 @@ local Revive = require(WildRush:WaitForChild("Revive"))
 local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 local Entitlements = require(WildRush:WaitForChild("Entitlements"))
 local Skins = require(WildRush:WaitForChild("Skins"))
+local Capture = require(WildRush:WaitForChild("Capture"))
+local AngerProfiles = require(WildRush:WaitForChild("AngerProfiles"))
 
 local Services = script.Parent:WaitForChild("Services")
 local AnimalRig = require(Services:WaitForChild("AnimalRig"))
@@ -464,7 +466,8 @@ local function buildApprovedMount(name, variant)
 	approved:SetAttribute("SeatY", SeatPose.seatY(name, realHeight, GameConfig.SeatHeight))
 	if variant then
 		approved:SetAttribute("VariantId", variant.Id)
-		-- le FBX garde ses couleurs : la variante se lit par une teinte legere
+		-- refonte B (R23) : couleurs de la variante piece par piece (et eclat du Buffle dore) ; teinte legere en plus
+		pcall(AssetLoader.colorizeVariant, approved, variant)
 		pcall(function()
 			local tint = Instance.new("Highlight")
 			tint.Name = "VariantTint"
@@ -537,6 +540,7 @@ local function setMount(run, name, animate, fromX, fromZ, variant)
 	run.Variant = variant
 	run.Anger = 0
 	run.Tantrum = nil
+	run.AngerFx, run.AngerWarned = nil, nil -- l'effet de colere de l'ancienne monture s'arrete avec elle
 	run.MountSet = run.MountSet or {}
 	run.MountSet[name] = true
 	if animate then
@@ -559,13 +563,23 @@ end
 local function startTantrum(run)
 	run.Tantrum = Rules.TANTRUM_TIME
 	run.Anger = 0
+	run.AngerWarned = nil
 	run.Tantrums = (run.Tantrums or 0) + 1
+	-- effet propre a l'espece (refonte B, AngerProfiles) : ruade, projection vers l'avant, sprint, oscillation, repas
+	run.AngerFx = AngerProfiles.start(run.Animal, animalOf(run, run.Animal))
+	if run.AngerFx.Effect == "throw" then
+		run.AngerThrow = run.AngerFx.DistanceMult or 1.3 -- saut force, lance par stepRun (startLeap)
+	end
 	local pos = nil
 	if run.Track then
 		local p = run.Track:WorldPosition(run.X, 0, run.Z)
 		pos = p
 	end
-	UpdateRemote:FireClient(run.Player, "Tantrum", { Duration = Rules.TANTRUM_TIME, Pos = pos })
+	UpdateRemote:FireClient(
+		run.Player,
+		"Tantrum",
+		{ Duration = Rules.TANTRUM_TIME, Pos = pos, Effect = run.AngerFx.Effect, Animal = run.Animal }
+	)
 end
 
 -- Affichage : monture (galop, agitation, secousse de colere, transition) et cavalier ; en vol, seul le cavalier est visible.
@@ -887,6 +901,15 @@ local function bossEvents(run, events)
 			UpdateRemote:FireClient(player, "Boss", { Phase = "Damage", Hp = e.Hp, Stage = e.Stage })
 		elseif e.type == "Wound" then
 			UpdateRemote:FireClient(player, "Boss", { Phase = "Wound", Hearts = e.Hearts, Cause = e.Cause })
+		elseif e.type == "CaptureStart" or e.type == "CaptureReset" then
+			-- boss a terre : cercle de capture (meme anneau que les animaux, plus long) ; sauter le remet a zero
+			UpdateRemote:FireClient(player, "Boss", {
+				Phase = e.type == "CaptureStart" and "Capture" or "CaptureReset",
+				Time = e.Time,
+			})
+			if e.type == "CaptureStart" then
+				UpdateRemote:FireClient(player, "Message", "Le boss faiblit : reste en selle pour le CAPTURER !")
+			end
 		elseif e.type == "PhaseBreak" then
 			UpdateRemote:FireClient(player, "Boss", { Phase = "PhaseBreak", Stage = e.Stage, Next = e.Next })
 		elseif e.type == "Defeated" then
@@ -1543,14 +1566,13 @@ local function liveSpecs(run)
 	return specs
 end
 
-local function finishCapture(run, spec)
-	local name = spec.Name
-	local previous = run.Animal -- monture avant l'atterrissage (etape « changer de monture »)
+-- CAPTURE (refonte B, R21) : l'atterrissage MONTE l'animal (finishCapture) ; la capture (zoo, Dex, missions, toast) n'a lieu
+-- qu'apres TameTime secondes passees dessus (Capture.lua, cercle client TameRing). Sauter, mourir ou changer de monture annule.
+local function commitCapture(run, taming)
+	local name = taming.Species
 	local animal = Animals[name]
-	local variant = spec.Variant or Variants.List[name][1]
+	local variant = taming.Variant or Variants.List[name][1]
 	local player = run.Player
-	run.Track:TakeAnimal(spec)
-
 	local data = DataService.data(player)
 	local reward = 0
 	local isNew = false
@@ -1572,33 +1594,15 @@ local function finishCapture(run, spec)
 		end
 		DataService.markDirty(player)
 		Progress.onCapture(player, name, animal, variant, knownVariant)
-		run.RideSet = run.RideSet or {}
-		run.RideSet[name] = true
 		local rides = 0
-		for _ in pairs(run.RideSet) do
+		for _ in pairs(run.RideSet or {}) do
 			rides += 1
 		end
 		Progress.addCapture(player, rides, name, reward, run.ProgIsland)
 		markHubDirty(player)
 		task.spawn(DataService.save, player)
 	end
-
 	run.Captures += 1
-	run.X, run.Z = spec.X, spec.Z
-	run.Distance = math.max(run.Distance, -run.Z)
-	checkZones(run)
-	run.JumpPeak = Rules.jumpPeak(animalOf(run, name), GameConfig)
-	run.Flight = nil
-	setLassoPose(run, false)
-	run.LastLand = os.clock()
-	setMount(run, name, true, spec.X, spec.Z, variant) -- rebond d'atterrissage (SwitchTime) sur le nouvel animal
-	-- avantages d'habitat a l'atterrissage : charge du Buffle (ChargeOnLand) et pieces des actions « bond / sprint »
-	run.ChargeT = PerkRuntime.chargeDuration(run.Perks[name])
-	if run.ChargeT then
-		UpdateRemote:FireClient(player, "Message", "CHARGE !")
-	end
-	perkAction(run, "Sprint")
-	perkAction(run, "Pounce")
 	UpdateRemote:FireClient(player, "Captured", {
 		Animal = name,
 		DisplayName = animal.DisplayName,
@@ -1609,7 +1613,7 @@ local function finishCapture(run, spec)
 		NewSpecies = newSpecies,
 		Reward = reward,
 		Coins = data and data.Coins or 0,
-		Pos = run.Track:WorldPosition(spec.X, 2, spec.Z),
+		Pos = run.Track:WorldPosition(run.X, 2, run.Z),
 	})
 	if run.Tutorial then
 		run.TutReward = (run.TutReward or 0) + reward
@@ -1618,15 +1622,89 @@ local function finishCapture(run, spec)
 	end
 end
 
+local function cancelTaming(run, reason)
+	if run.Taming and Capture.cancel(run.Taming, reason) then
+		UpdateRemote:FireClient(run.Player, "TameCancel", { Animal = run.Taming.Species, Reason = reason })
+	end
+	run.Taming = nil
+end
+
+-- Capture en cours : avance le cercle ; complete => commitCapture.
+local function stepTaming(run, dt)
+	local taming = run.Taming
+	if not taming then
+		return
+	end
+	local result = Capture.step(taming, dt, {
+		Mounted = run.Flight == nil and run.Fall == nil,
+		Serial = run.MountSerial,
+	})
+	if result == "done" then
+		run.Taming = nil
+		commitCapture(run, taming)
+	elseif result == "cancelled" then
+		UpdateRemote:FireClient(run.Player, "TameCancel", { Animal = taming.Species, Reason = taming.Reason })
+		run.Taming = nil
+	end
+end
+
+-- Atterrissage sur un animal sauvage : il devient la monture (rebond, avantages d'atterrissage) et la capture COMMENCE.
+local function finishCapture(run, spec)
+	local name = spec.Name
+	local animal = Animals[name]
+	local variant = spec.Variant or Variants.List[name][1]
+	local player = run.Player
+	run.Track:TakeAnimal(spec)
+	run.RideSet = run.RideSet or {}
+	run.RideSet[name] = true
+	run.X, run.Z = spec.X, spec.Z
+	run.Distance = math.max(run.Distance, -run.Z)
+	checkZones(run)
+	run.JumpPeak = Rules.jumpPeak(animalOf(run, name), GameConfig)
+	run.Flight = nil
+	setLassoPose(run, false)
+	run.LastLand = os.clock()
+	setMount(run, name, true, spec.X, spec.Z, variant) -- rebond d'atterrissage (SwitchTime) sur le nouvel animal
+	run.MountSerial = (run.MountSerial or 0) + 1
+	cancelTaming(run, "switched")
+	run.Taming =
+		Capture.start({ Species = name, Variant = variant, Serial = run.MountSerial }, Capture.tameTime(animal))
+	-- avantages d'habitat a l'atterrissage : charge du Buffle (ChargeOnLand) et pieces des actions « bond / sprint »
+	run.ChargeT = PerkRuntime.chargeDuration(run.Perks[name])
+	if run.ChargeT then
+		UpdateRemote:FireClient(player, "Message", "CHARGE !")
+	end
+	perkAction(run, "Sprint")
+	perkAction(run, "Pounce")
+	local data = DataService.data(player)
+	UpdateRemote:FireClient(player, "Mounted", {
+		Animal = name,
+		DisplayName = animal.DisplayName,
+		VariantName = variant.Name,
+		Rarity = variant.Rarity,
+		TameTime = run.Taming.Need,
+		Coins = data and data.Coins or 0,
+		Pos = run.Track:WorldPosition(spec.X, 2, spec.Z),
+	})
+end
+
 -- Saut : l'ancienne monture continue sa course (copie), le cavalier part avec la vitesse conservee.
-local function startLeap(run)
+local function startLeap(run, throwMult)
+	cancelTaming(run, "released") -- sauter = lacher la monture : la capture en cours est annulee
 	local animal = Animals[run.Animal]
 	local seat = animal.RideHeight + GameConfig.SeatHeight
-	run.Flight = Flight.new(
-		{ X = run.X, Z = run.Z, Y = seat, Speed = run.Speed, Distance = run.Distance },
-		GameConfig,
-		PerkRuntime.leapOpts(run.Perks[run.Animal]) -- saut plus loin / lasso agrandi selon l'habitat de la monture
-	)
+	local opts = PerkRuntime.leapOpts(run.Perks[run.Animal]) -- saut plus loin / lasso agrandi selon l'habitat de la monture
+	if throwMult then
+		-- colere « projection » (Elephant, Girafe) : saut force plus long (borne Flight.DISTANCE_MULT_MAX)
+		local o = {}
+		for k, v in pairs(opts or {}) do
+			o[k] = v
+		end
+		o.DistanceMult = math.max(o.DistanceMult or 1, throwMult)
+		opts = o
+	end
+	run.Flight =
+		Flight.new({ X = run.X, Z = run.Z, Y = seat, Speed = run.Speed, Distance = run.Distance }, GameConfig, opts)
 	run.JumpT = nil
 	run.Switch = nil
 	clearRunaway(run)
@@ -1982,6 +2060,7 @@ local function stepRun(run, dt)
 			-- entrainement : allure reduite, et la monture ralentit puis s'arrete au plafond de l'etape tant qu'elle n'est pas validee
 			target *= TutorialCourse.SPEED_FACTOR * TutorialCourse.paceFactor(-run.Z, run.TutCap)
 		end
+		target *= AngerProfiles.speedMult(run.AngerFx) -- colere : sprint (Autruche) ou ralenti (Lion)
 		run.Speed = Rules.approach(run.Speed, target, GameConfig.SpeedAccel * dt)
 
 		-- capacite LateralSpeed (zebre) : vitesse laterale augmentee
@@ -1991,6 +2070,9 @@ local function stepRun(run, dt)
 			latCfg = setmetatable({ LateralSpeed = GameConfig.LateralSpeed * (1 + lateral) }, { __index = GameConfig })
 		end
 		run.X, run.Vel = Rules.stepLateral(run.X, run.Vel, run.Dir, dt, latCfg)
+		-- colere « oscillation » (oiseaux) : la monture tangue d'un cote a l'autre, toujours dans la plaine
+		run.X =
+			math.clamp(run.X + AngerProfiles.wobbleVel(run.AngerFx) * dt, -GameConfig.FieldHalf, GameConfig.FieldHalf)
 		run.Z -= run.Speed * dt
 		run.Distance += run.Speed * dt
 		-- pieces d'action (habitat) : changement de couloir, vitesse max de l'espece
@@ -2010,6 +2092,7 @@ local function stepRun(run, dt)
 		end
 	end
 	stepRunaway(run, dt)
+	stepTaming(run, dt)
 	if run.Tutorial then
 		tutorialStep(run, dt)
 	end
@@ -2032,16 +2115,43 @@ local function stepRun(run, dt)
 	if not flying and not run.Tantrum and not LionBoss.active(run.Boss) and not run.Tutorial then
 		local tantrumNow
 		run.Anger, tantrumNow = Rules.stepAnger(run.Anger, dt, animal)
+		if not tantrumNow and not run.AngerWarned and AngerProfiles.shouldWarn(run.Anger, animal) then
+			run.AngerWarned = true -- avertissement visuel 1,5 s avant la colere (une fois par cycle)
+			local p = AngerProfiles.get(run.Animal, animal)
+			UpdateRemote:FireClient(player, "AngerWarn", { Effect = p.Effect, Lead = p.Warn, Animal = run.Animal })
+		end
 		if tantrumNow then
 			startTantrum(run)
 		end
 	end
+	local fxEvent
+	run.AngerFx, fxEvent = AngerProfiles.step(run.AngerFx, dt)
+	if fxEvent == "eat" and not run.Flight then
+		-- colere du Lion : il mange l'animal sauvage le plus proche devant (retire sans capture, comme PerkRuntime « manger »)
+		local prey = AngerProfiles.nearestPrey(liveSpecs(run), run.X, run.Z, AngerProfiles.get("Lion").Range)
+		if prey then
+			run.Track:TakeAnimal(prey)
+			UpdateRemote:FireClient(player, "Message", "MIAM !")
+		end
+	end
+	if run.AngerThrow then
+		local mult = run.AngerThrow
+		run.AngerThrow = nil
+		if not run.Flight and not run.Fall then
+			startLeap(run, mult) -- colere : le cavalier est projete vers l'avant (il doit retomber sur un animal)
+		end
+	end
 
-	run.Track:Animate(os.clock(), run.X, run.Z, dt)
+	run.Track:Animate(os.clock(), run.X, run.Z, dt, run.Flight and run.Flight.Speed or run.Speed) -- sauvages : 10-30 % de cette vitesse
 	run.Track:Update(run.Z)
 	stepEat(run)
 	stepSeen(run, dt)
-	local bossCtx = { X = run.X, Mount = run.Animal, Category = LionBoss.category(Animals[run.Animal]) }
+	local bossCtx = {
+		X = run.X,
+		Mount = run.Animal,
+		Category = LionBoss.category(Animals[run.Animal]),
+		Mounted = run.Flight == nil, -- capture du boss : rester en selle (refonte B)
+	}
 	local bossEventsNow = LionBoss.step(run.Boss, run.Distance, dt, bossCtx, GameConfig)
 	bossEvents(run, bossEventsNow)
 	local bossHit = run.Boss.State == "lost"
@@ -2130,6 +2240,7 @@ local function stepRun(run, dt)
 		return
 	end
 	if reason then
+		cancelTaming(run, "death") -- mourir annule la capture en cours
 		applyVisuals(run)
 		endRun(run, reason)
 		return
@@ -2204,8 +2315,18 @@ local function startRun(player, mode)
 		bossId = Progress.nextBoss(data)
 	end
 	local bossMission = bossId ~= nil
+	-- refonte B (R22) : hors mission, un boss NOUVEAU peut surgir a 1 500 m si l'ile est au niveau d'exploration 5
+	local roamingBoss, roamingStatus = nil, nil
+	if not bossMission and not tutorialMode then
+		roamingBoss, roamingStatus = Progress.nextBoss(data)
+		if roamingStatus ~= "new" then
+			roamingBoss = nil
+		end
+	end
+	local exploreLevel = (Progress.exploreLevels(data))[Progress.activeIsland(data)] or 1
 	run.BossMission = bossMission
 	run.Cfg = Access.config(GameConfig, data)
+	run.Cfg.ExploreLevels = Progress.exploreLevels(data) -- apparition progressive des especes (SpawnProgression)
 	run.ProgIsland, run.SeenRun, run.SeenT = Progress.activeIsland(data), {}, 0
 	-- avantages d'habitat : relus de l'etat serveur du zoo a CHAQUE depart (une amelioration faite au zoo compte des la course
 	-- suivante) ; ils portent sur la frequence des especes, les variantes, la colere, les pouvoirs et les pieces de la course.
@@ -2236,6 +2357,8 @@ local function startRun(player, mode)
 	run.NewSpecies, run.StartedAt = 0, os.clock()
 	run.CrateCoins, run.CratesHit = 0, 0
 	run.RideSet = {}
+	run.Taming, run.MountSerial = nil, (run.MountSerial or 0) + 1 -- aucune capture en cours au depart (monture possedee)
+	run.AngerFx, run.AngerThrow, run.AngerWarned = nil, nil, nil
 	run.JumpT = nil
 	cancelFlight(run)
 	run.Fall = nil
@@ -2250,8 +2373,8 @@ local function startRun(player, mode)
 	run.HudT = 0
 	run.Boss = LionBoss.newState(
 		os.time() + player.UserId + run.Runs * 31,
-		bossMission and GameConfig.Boss.MissionDistance or math.huge,
-		bossId
+		LionBoss.startDistance(GameConfig, bossMission, exploreLevel, roamingBoss ~= nil),
+		bossId or roamingBoss
 	)
 	hideBoss(run)
 	chooseStartMount(run, data) -- monture choisie avant le depart

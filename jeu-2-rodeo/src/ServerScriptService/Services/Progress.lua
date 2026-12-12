@@ -831,6 +831,27 @@ function Progress.currentLevel(data)
 	return island.Levels[#island.Levels], true
 end
 
+-- Niveaux d'exploration par ile pour l'apparition progressive des especes (SpawnProgression, refonte B) :
+-- ile terminee = 99 ; ile courante = son niveau courant (1 a 5) ; autre ile ouverte = 1 ; ile fermee absente.
+function Progress.exploreLevels(data)
+	local out = {}
+	local active = Progress.activeIsland(data)
+	for _, island in ipairs(ORDER) do
+		if islandCleared(data, island) then
+			out[island] = 99
+		elseif island == active then
+			local level = Progress.currentLevel(data)
+			out[island] = level and level.Id or 1
+		elseif Access.isOpen(island, data) then
+			out[island] = 1
+		end
+	end
+	if not out[ORDER[1]] then
+		out[ORDER[1]] = 1
+	end
+	return out
+end
+
 local function levelName(level)
 	return level.Name or ("Niveau " .. tostring(level.Id))
 end

@@ -7,10 +7,13 @@
 local Segments = {}
 
 local Spawner
+local TrackChunks
 if script and script.Parent then
 	Spawner = require(script.Parent:WaitForChild("Spawner"))
+	TrackChunks = require(script.Parent:WaitForChild("TrackChunks"))
 else
 	Spawner = require("./Spawner")
+	TrackChunks = require("./TrackChunks")
 end
 
 -- PRNG deterministe (LCG, arithmetique exacte sous 2^53) : meme graine => meme piste, Roblox comme Lune.
@@ -100,14 +103,15 @@ function Segments.newGenerator(seed: number, animals, cfg, weights)
 	self.lane = math.floor(cfg.LaneCount / 2) -- couloir central ; le depart (x = 0) est entre ce couloir et le suivant
 	self.prevDist = 0
 	self.prevX = 0
-	self.kinds = {}
+	self.kinds = {} -- [zone] = { Low = { noms sautables }, Tall = { noms non sautables } } (tries : determinisme)
 	for zone, kinds in pairs(cfg.Obstacles) do
-		local names = {}
-		for name in pairs(kinds) do
-			table.insert(names, name)
+		local low, tall = {}, {}
+		for name, k in pairs(kinds) do
+			table.insert(k.Jumpable and low or tall, name)
 		end
-		table.sort(names)
-		self.kinds[zone] = names
+		table.sort(low)
+		table.sort(tall)
+		self.kinds[zone] = { Low = low, Tall = tall }
 	end
 	return self
 end
@@ -137,7 +141,11 @@ function Generator:Next()
 		Animals = {},
 	}
 
-	-- Rangees d'obstacles
+	-- Rangees d'obstacles, style du BLOC tire dans le pool (TrackChunks) : obstacles decales en profondeur (RowJitter) et
+	-- dans leur couloir (LateralJitter), petits amas (Cluster), grands ou bas (Tall) ; le couloir du chemin reste libre.
+	local chunk = TrackChunks.pick(self.seed, index)
+	seg.Chunk = chunk.Id
+	blockChance = math.min(TrackChunks.MaxBlockChance, blockChance * chunk.Block)
 	local d = index == 0 and cfg.FirstRowStart or cfg.RowStart
 	local rowNumber = 0
 	while d <= L - cfg.RowEndMargin do
@@ -148,14 +156,21 @@ function Generator:Next()
 		table.insert(seg.Rows, row)
 		local blocked = 0
 		for l = 1, cfg.LaneCount do
-			if l ~= lane and blocked < maxBlocked and rng:Chance(blockChance) then
+			-- depart (refonte B) : la premiere rangee laisse libres les deux couloirs centraux (le cavalier part de x = 0)
+			local startLane = index == 0 and rowNumber == 1 and math.abs(Segments.laneX(l, cfg)) < cfg.LaneWidth
+			if l ~= lane and not startLane and blocked < maxBlocked and rng:Chance(blockChance) then
 				blocked += 1
-				local kindName = self.kinds[zone][rng:NextInteger(1, #self.kinds[zone])]
+				local kinds = self.kinds[zone]
+				local list = (rng:Chance(chunk.Tall) and #kinds.Tall > 0 or #kinds.Low == 0) and kinds.Tall or kinds.Low
+				local kindName = list[rng:NextInteger(1, #list)]
 				local k = cfg.Obstacles[zone][kindName]
+				local jz = (rng:NextNumber() * 2 - 1) * TrackChunks.RowJitter
+				local jx = (rng:NextNumber() * 2 - 1) * TrackChunks.LateralJitter
+				local cx = Segments.laneX(l, cfg)
 				table.insert(seg.Obstacles, {
 					Kind = kindName,
-					X = Segments.laneX(l, cfg),
-					Z = row.Z,
+					X = math.clamp(cx + jx, -(cfg.FieldHalf - k.W / 2), cfg.FieldHalf - k.W / 2),
+					Z = row.Z + jz,
 					W = k.W,
 					D = k.D,
 					H = k.H,
@@ -164,9 +179,30 @@ function Generator:Next()
 					Lane = l,
 					Row = rowNumber,
 				})
+				-- amas : petit obstacle bas colle a cote, dans le meme couloir (jamais dans le couloir du chemin)
+				if #kinds.Low > 0 and rng:Chance(chunk.Cluster) then
+					local c = TrackChunks.Companion
+					local side = jx >= 0 and -1 or 1
+					local ox = cx + side * (cfg.LaneWidth / 2 - c.W / 2)
+					local oz = row.Z + jz * 0.5 + (rng:NextNumber() * 2 - 1) * 2
+					local low = kinds.Low[rng:NextInteger(1, #kinds.Low)]
+					table.insert(seg.Obstacles, {
+						Kind = low,
+						X = math.clamp(ox, -(cfg.FieldHalf - c.W / 2), cfg.FieldHalf - c.W / 2),
+						Z = oz,
+						W = c.W,
+						D = c.D,
+						H = c.H,
+						Jumpable = true,
+						Breakable = cfg.Obstacles[zone][low].Breakable,
+						Lane = l,
+						Row = rowNumber,
+						Companion = true,
+					})
+				end
 			end
 		end
-		d += spacing
+		d += spacing + rng:NextInteger(0, 6) -- ecart irregulier entre rangees (jamais sous MinRowSpacing)
 	end
 
 	-- Points du chemin (depart = fin du segment precedent) : base des caisses d'argent et des emplacements d'animaux
@@ -181,7 +217,7 @@ function Generator:Next()
 	for i = 1, #points - 1 do
 		local a, b = points[i], points[i + 1]
 		if rng:Chance(math.min(1, cfg.CratesPerKm * (b.d - a.d) / 1000)) then
-			local from = math.max(a.d + crateEdge, 4)
+			local from = math.max(a.d + crateEdge, index == 0 and TrackChunks.StartClear or 4) -- zone de depart libre
 			local to = math.min(b.d - crateEdge, L - 4)
 			if to > from then
 				local dd = from + rng:NextNumber() * (to - from)
@@ -205,14 +241,18 @@ function Generator:Next()
 			LaneWidth = cfg.LaneWidth,
 			MinCount = index == 0 and 1 or 0, -- depart : un animal a apprivoiser devant le joueur
 			WeightMultipliers = self.weights,
+			Levels = cfg.ExploreLevels, -- apparition progressive (SpawnProgression) ; nil = aucun filtrage par niveau
+			StartDist = startDist,
 			MaxWeight = 3, -- zoo x avantages d'habitat (PerkRuntime.MAX_WEIGHT) ; sans bonus, aucun effet
 		}))
 	do
 		table.insert(seg.Animals, {
 			Name = ap.Species,
-			X = Segments.laneX(ap.Lane, cfg),
+			X = ap.X or Segments.laneX(ap.Lane, cfg),
 			Z = -(startDist + ap.Dist),
 			Lane = ap.Lane,
+			Group = ap.Group,
+			GroupSize = ap.GroupSize,
 		})
 	end
 
@@ -240,13 +280,19 @@ function Segments.validateChain(chain, cfg): (boolean, string?)
 			lastZ = row.Z
 			local blocked = {}
 			local blockedCount = 0
+			local rowIndex = table.find(seg.Rows, row)
 			for _, o in ipairs(seg.Obstacles) do
-				if o.Z == row.Z then
+				local inRow = (o.Row ~= nil and o.Row == rowIndex) or (o.Row == nil and o.Z == row.Z)
+				if inRow then
 					if o.W > cfg.LaneWidth - 2 then
 						return false, "obstacle trop large pour son couloir"
 					end
-					if o.X ~= Segments.laneX(o.Lane, cfg) then
-						return false, "obstacle hors du centre de son couloir"
+					-- l'obstacle (decale) reste DANS son couloir : les couloirs libres le restent
+					if math.abs(o.X - Segments.laneX(o.Lane, cfg)) + o.W / 2 > cfg.LaneWidth / 2 + 1e-6 then
+						return false, "obstacle hors de son couloir"
+					end
+					if math.abs(o.Z - row.Z) > TrackChunks.RowBand then
+						return false, "obstacle trop loin de sa rangee"
 					end
 					if not blocked[o.Lane] then
 						blocked[o.Lane] = true

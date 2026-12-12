@@ -37,10 +37,11 @@ Scenery.Canyon = Canyon
 -- au-dela de Field (marge d'un stud) ; les falaises au-dela de Canyon.CONFIG.WallMin.
 Scenery.Field = GameConfig.FieldHalf + GameConfig.PlayerRadius + 1 -- 26
 -- Plaine etroite (48 studs de couloirs, pied des falaises a 29..32) : la bande decor entre Field et le pied ne fait que 3 a 6
--- studs. Les decors de plan 2 peuvent donc s'adosser au pied de la falaise (leur emprise mord jusqu'a FootOverlap studs dans
--- la premiere strate, qui les cache a peine : arbre contre la paroi) ; ils restent hors de la zone de jeu (|x| >= Field).
-Scenery.FootOverlap = 6
-Scenery.PlainMinScale = 0.55 -- echelle minimale d'un objet de plaine reduit a la place disponible (audit final E10)
+-- studs. Refonte B (R13, R51 : « jamais un arbre dans un mur ») : FootOverlap = 0, l'emprise d'un decor de plan 2 s'arrete
+-- AVANT le bord interieur de la falaise (test geometrique : tests/refonteb.luau) ; les objets trop larges sont reduits
+-- (PlainMinScale) ou ne sont pas poses.
+Scenery.FootOverlap = 0
+Scenery.PlainMinScale = 0.3 -- echelle minimale d'un objet de plaine reduit a la place disponible (audit final E10)
 Scenery.BlendLength = 30 -- melange de deux biomes a la frontiere (studs)
 Scenery.TinyHeight = 2.5 -- hauteur max d'un detail du plan 1 (autorise dans les couloirs)
 Scenery.TinyReach = 2.5
@@ -127,6 +128,9 @@ local BASE_PALETTE = {
 	WallTop = { 156, 204, 96 },
 	Vine = { 52, 100, 48 },
 	Pebble = { 170, 84, 58 },
+	-- vautour perche (decor, refonte B R3) : plumage sombre, tete rose
+	Vulture = { 44, 38, 36 },
+	VultureHead = { 226, 142, 140 },
 }
 
 local function palette(overrides)
@@ -188,10 +192,11 @@ Scenery.Biomes = {
 			{ "AcaciaB", 3 },
 			{ "Baobab", 2 },
 			{ "TermiteMound", 3 },
+			{ "VultureMound", 1 },
 			{ "RockBig", 1 },
 			{ "DryBush", 2 },
 		},
-		Plane3 = { { "AcaciaSmall", 3 }, { "DryBush", 2 }, { "TermiteMound", 1 } },
+		Plane3 = { { "AcaciaSmall", 3 }, { "DryBush", 2 }, { "TermiteMound", 1 }, { "VultureMound", 1 } },
 		Dense = 1,
 		Assets = {
 			AcaciaA = "acacia_a",
@@ -597,6 +602,16 @@ K.TermiteMound = {
 		P("Block", { 0, 1.6, 0 }, { 4.6, 3.2, 4.6 }, nil, "Mound"),
 		P("Block", { 0.5, 4.4, 0.4 }, { 3, 2.6, 3 }, nil, "Mound"),
 		P("Block", { 0.9, 6.6, 0.6 }, { 1.6, 2, 1.6 }, nil, "Mound"),
+	},
+}
+-- Vautour perche sur une termitiere a gradins (refonte B, R3) : DECOR pur, jamais capturable ni dans la piste.
+K.VultureMound = {
+	Plane = 2,
+	Parts = {
+		P("Block", { 0, 1.6, 0 }, { 4.6, 3.2, 4.6 }, nil, "Mound"),
+		P("Block", { 0.5, 4.4, 0.4 }, { 3, 2.6, 3 }, nil, "Mound"),
+		P("Block", { 0.5, 6.2, 0.4 }, { 1.2, 1.1, 1.8 }, nil, "Vulture"),
+		P("Block", { 0.5, 7, -0.6 }, { 0.6, 0.6, 0.6 }, nil, "VultureHead"),
 	},
 }
 K.RockBig = {
