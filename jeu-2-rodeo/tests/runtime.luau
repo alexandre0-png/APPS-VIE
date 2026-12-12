@@ -709,6 +709,31 @@ GameConfigModule.Tutorial.Enabled = false -- tutoriel desactive pour les scenari
 local SHIPPED_ZOO_PAUSE = GameConfigModule.Pause.Zoo
 GameConfigModule.Pause.Zoo = true -- scenarios de course herites : sans bateau (le zoo-bateau est teste aux scenarios 6e et 6h)
 
+-- GERMES DETERMINISTES -------------------------------------------------------------------------------------
+-- Le serveur seme la piste et le boss avec os.time() + UserId + Runs * k ; l'horloge simulee (os.time = base + now)
+-- fait donc dependre chaque scenario du temps consomme avant lui. On retire ici la partie « temps simule » de la graine
+-- (seed - floor(now)) : la graine ne depend plus que de UserId et du nombre de courses. Aucun changement cote production.
+-- Les graines litterales des tests (< base) passent inchangees.
+do
+	local BASE_TIME = 1700000000
+	local function anchored(seed)
+		if type(seed) == "number" and seed >= BASE_TIME then
+			return seed - math.floor(now)
+		end
+		return seed
+	end
+	local TrackSeed = fakeRequire(ServerScriptService:FindFirstChild("Services"):FindFirstChild("Track"))
+	local origReset = TrackSeed.Reset
+	TrackSeed.Reset = function(self, seed, ...)
+		return origReset(self, anchored(seed), ...)
+	end
+	local BossSeed = fakeRequire(WildRushFolder:FindFirstChild("LionBoss"))
+	local origNewBoss = BossSeed.newState
+	BossSeed.newState = function(seed, ...)
+		return origNewBoss(anchored(seed), ...)
+	end
+end
+
 -- DEMARRAGE DU SERVEUR -------------------------------------------------------------------------------------
 
 local serverScript
