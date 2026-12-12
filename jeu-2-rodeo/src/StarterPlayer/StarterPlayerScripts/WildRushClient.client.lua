@@ -565,12 +565,11 @@ local missionsButton = createButton(
 local mapButton =
 	createButton("MapButton", "CARTE", UDim2.new(0.38, 0, 0.18, 0), UDim2.new(0.1, 0, 0.07, 0), rgb(Theme.Button.Blue))
 
--- Tutoriel (bulle du guide, aide, recapitulatif) : le serveur valide les etapes ; ici, affichage seulement.
+-- Tutoriel minimal (bulle courte, PASSER, « Bravo ! ») : le serveur valide les etapes ; ici, affichage seulement.
 local tutorialUI = TutorialUI.new({
 	GuideRemote = GuideRemote,
-	Targets = { Play = playButton, Zoo = zooButton },
-	OnRecapDone = function()
-		HubEnterRemote:FireServer() -- retour au bateau apres l'entrainement libre
+	OnBravoDone = function()
+		HubEnterRemote:FireServer() -- retour au hub normal apres le « Bravo ! »
 	end,
 	SetMessageVisible = function(visible)
 		messageLabel.Visible = visible
@@ -1531,12 +1530,7 @@ closePanel = function()
 end
 zooButton.Activated:Connect(function()
 	HubEnterRemote:FireServer()
-	if tutorialUI:WantsZooUI() then
-		-- etapes du tutoriel au zoo : on ouvre directement le zoo evolutif (c'est lui qui envoie les actions de zoo)
-		zooUI:Open()
-	else
-		openPanel("zoo")
-	end
+	openPanel("zoo")
 end)
 endHub.Activated:Connect(function()
 	endScreen.Visible = false
@@ -2020,13 +2014,13 @@ local function onRunEnded(data)
 	bossButton.Visible = true
 	tutorialUI:SetRunning(false)
 	if data.Tutorial and data.Reason == "TutorialDone" then
-		-- arrivee de la course d'entrainement : recapitulatif guide (ni ecran de fin classique ni bouton de course)
+		-- arrivee (ou PASSER) de la course d'entrainement : « Bravo ! » puis retour au hub (ni ecran de fin ni bouton de course)
 		playButton.Visible, zooButton.Visible, missionsButton.Visible, shopButton.Visible = false, false, false, false
 		mapButton.Visible, collectionButton.Visible, bossButton.Visible = false, false, false
 		playSound("Capture")
 		setCoins(data.Coins)
 		distanceLabel.Text = HudLayout.distanceText(data.Distance)
-		tutorialUI:ShowRecap(data)
+		tutorialUI:ShowBravo()
 		return
 	end
 	playSound("Crash")

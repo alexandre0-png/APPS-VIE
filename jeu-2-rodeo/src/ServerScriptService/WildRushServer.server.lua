@@ -140,17 +140,6 @@ end)
 Tutorial.init(function(player, action, payload)
 	UpdateRemote:FireClient(player, action, payload)
 end)
--- Tutoriel : le zoo signale les actions reellement traitees (evenements de validation) et laisse le tutoriel retenir la pose
--- automatique de l'enclos du premier animal capture (l'etape « installer un animal » la fait faire au joueur).
-ZooService.setHooks({
-	Action = function(player, request, result, zooState)
-		Tutorial.zooAction(player, request, result, zooState)
-	end,
-	AllowAutoPen = function(player, species)
-		return Tutorial.allowAutoPen(player, species)
-	end,
-})
-
 -- Zoo evolutif : un seul point d'entree ; le client envoie { action, identifiants, cases }, jamais un montant ni un temps.
 local markHubDirty -- declaree ici (definie avec le bateau plus bas) : le handler du zoo en a besoin
 local ZooActionRemote = createRemote("ZooAction")
@@ -1008,9 +997,7 @@ local function enterHub(player)
 	end
 	UpdateRemote:FireClient(player, "Hub", { Enabled = true, Center = hub.Origin + Vector3.new(0, 4, 0) })
 	Progress.push(player)
-	if not Tutorial.event(player, "HubEntered", {}) then
-		Tutorial.push(player) -- arrivee suivante : l'etape en cours est reaffichee
-	end
+	Tutorial.push(player) -- l'etat du tutoriel est reaffiche (aucune bulle au hub)
 end
 
 HubEnterRemote.OnServerEvent:Connect(function(player)
@@ -1148,9 +1135,6 @@ end
 local function tutorialRetry(run, reason)
 	reviveRun(run, DataService.data(run.Player), true, reason)
 	run.TutFails = (run.TutFails or 0) + 1
-	if not run.Practice then
-		Tutorial.fail(run.Player)
-	end
 end
 
 -- Etape courante du tutoriel relue (toutes les 0,2 s, ou tout de suite avec force) : evite de recalculer l'etat a 60 Hz.
@@ -1159,16 +1143,16 @@ local function tutorialRefresh(run, force)
 	if force or now - (run.TutClock or -1) >= 0.2 then
 		run.TutClock = now
 		run.TutStep = Tutorial.step(run.Player)
-		run.TutCap = TutorialCourse.cap(run.TutStep, run.Practice)
+		run.TutCap = TutorialCourse.cap(run.TutStep, (run.Captures or 0) > 0)
 	end
 end
 
--- Animal a lasser (aide du tutoriel) : toujours un animal immobile et attrapable devant le cavalier pendant les etapes
--- « lasso » et « changer de monture » ; replace s'il est depasse. Espece de la lecon, variante de base (aucun hasard).
+-- Animal a lasser (aide du tutoriel) : UN SEUL animal facile, immobile et attrapable devant le cavalier, de l'etape « lasso »
+-- jusqu'a la capture ; replace s'il est depasse. Espece de la lecon, variante de base (aucun hasard).
 local function tutorialAssist(run)
 	local step = run.TutStep
-	local wanted = run.Practice and (run.Captures or 0) == 0 or (not run.Practice and (step == 7 or step == 8))
-	if not wanted or -run.Z < TutorialCourse.BARRIER_DIST + 8 then
+	local wanted = (step == 2 or step == 3) and (run.Captures or 0) == 0
+	if not wanted or -run.Z < TutorialCourse.ANIMAL_FROM then
 		return
 	end
 	if not TutorialCourse.needsAnimal(run.TutSpec, run.Z) then
@@ -1185,11 +1169,11 @@ local function tutorialAssist(run)
 	end
 end
 
--- Pas de tutoriel d'une course d'entrainement : etape courante, aide, validation du deplacement lateral.
+-- Pas de tutoriel de la course d'entrainement : etape courante, aide, validation du deplacement lateral.
 local function tutorialStep(run, dt)
 	tutorialRefresh(run)
 	tutorialAssist(run)
-	if not run.Practice and run.TutStep == 5 and math.abs(run.X) >= TutorialCourse.STEER_MIN then
+	if run.TutStep == 1 and math.abs(run.X) >= TutorialCourse.STEER_MIN then
 		-- le decalage vient des commandes de direction (Move) : run.X ne bouge pas autrement
 		if Tutorial.event(run.Player, "Steered", { Offset = math.abs(run.X) }) then
 			tutorialRefresh(run, true)
@@ -1370,14 +1354,6 @@ local function endRun(run, reason, declined)
 		Best = data and data.BestDistance or distance,
 		Reason = reason,
 		Tutorial = run.Tutorial == true,
-		Practice = run.Practice == true,
-		Recap = run.Tutorial and {
-			Distance = distance,
-			Encountered = run.TutSeen or 0,
-			Captured = run.TutCaptured or {},
-			Coins = run.Practice and 0 or ((run.CoinsRun or 0) + (run.TutReward or 0)),
-			Total = data and data.Coins or 0,
-		} or nil,
 	})
 	task.spawn(DataService.save, player)
 end
@@ -1410,7 +1386,7 @@ local function finishCapture(run, spec)
 	local reward = 0
 	local isNew = false
 	local newSpecies = false
-	if data and not run.Practice then -- l'entrainement libre ne touche jamais la collection ni les pieces
+	if data then
 		local knownSpecies = table.find(data.Discovered, name) ~= nil
 		newSpecies = not knownSpecies
 		local knownVariant = table.find(data.Variants, variant.Id) ~= nil
@@ -1469,10 +1445,7 @@ local function finishCapture(run, spec)
 	if run.Tutorial then
 		run.TutReward = (run.TutReward or 0) + reward
 		table.insert(run.TutCaptured, animal.DisplayName)
-		if not run.Practice then
-			Tutorial.event(player, "MountChanged", { Species = name, Previous = previous })
-			tutorialRefresh(run, true)
-		end
+		tutorialRefresh(run, true) -- la capture leve le plafond de fin de course
 	end
 end
 
@@ -1601,7 +1574,7 @@ local function stepFlight(run, dt)
 			)
 		elseif e.type == "Rope" then
 			local spec = e.Spec
-			if run.Tutorial and not run.Practice then
+			if run.Tutorial then
 				Tutorial.event(run.Player, "RopeThrown", { Species = spec.Name })
 				tutorialRefresh(run, true)
 			end
@@ -1724,7 +1697,7 @@ end
 -- IslandProgress.SEEN_RANGE m du cavalier est marque dans le profil, une fois par espece et par course (Progress.markSeen
 -- re-verifie : espece connue, une seule inscription, liste bornee). Jamais pendant le tutoriel ni l'entrainement.
 local function stepSeen(run, dt)
-	if run.Tutorial or run.Practice then
+	if run.Tutorial then
 		return
 	end
 	run.SeenT = (run.SeenT or 0) + dt
@@ -1755,7 +1728,7 @@ local function crateHit(run, c, animal)
 	local data = DataService.data(player)
 	local zone = c.Zone or run.Zone
 	local gain = 0
-	if data and not run.Practice then -- l'entrainement libre ne touche jamais aux pieces
+	if data then
 		local entitlements = passesOf[player]
 		local mult = Capacity.coinMultiplier(animal) * ((entitlements and entitlements.CoinsMult) or 1)
 		local value = Economy.crateValue(run.Distance, zone, mult)
@@ -1777,7 +1750,7 @@ local function crateHit(run, c, animal)
 			end
 		end
 	end
-	if data and not run.Practice then
+	if data then
 		Progress.event(player, { type = "crate" }) -- missions « ramasser des caisses » (serveur seulement)
 	end
 	UpdateRemote:FireClient(player, "CrateHit", {
@@ -1910,11 +1883,6 @@ local function stepRun(run, dt)
 				-- obstacle franchi en sautant (au-dessus de sa hauteur) : une seule fois par obstacle et par course
 				o.PerkJumped = run.Runs
 				perkAction(run, "Jump")
-				if run.Tutorial and not run.Practice then
-					if Tutorial.event(player, "ObstacleJumped", { Kind = o.Kind }) then
-						tutorialRefresh(run, true)
-					end
-				end
 			end
 		end
 		-- Caisses d'argent (D11) : contact par proximite, jamais bloquant (la course continue), consommees une seule fois.
@@ -2022,13 +1990,13 @@ local function startRun(player, mode)
 	end
 	run.LastRun = now
 	run.Runs += 1
-	-- Tutoriel : « Tutorial » (etapes 1 a 9), « Practice » (entrainement apres la fin, sans recompense) ou course normale.
+	-- Tutoriel : « Tutorial » tant qu'il n'est pas termine, sinon course normale.
 	-- Le mode est decide ICI par l'etat serveur : la demande du client ne peut pas forcer l'entrainement.
 	local tutorialMode = Tutorial.runMode(player, mode)
 	if tutorialMode then
 		mode = nil -- ni boss ni autre mode pendant l'entrainement
 	end
-	run.Tutorial, run.Practice = tutorialMode ~= nil, tutorialMode == "Practice"
+	run.Tutorial = tutorialMode ~= nil
 
 	-- La mission boss n'est proposee qu'une fois le niveau 5 de la savane rempli (hors boss) ; sinon course normale.
 	-- La jungle n'est jouable qu'apres la victoire contre le Lion ancestral (Access).
@@ -2091,13 +2059,8 @@ local function startRun(player, mode)
 	placeAtStart(run, true)
 	run.Active = true
 	if run.Tutorial then
-		run.TutSpecies = Tutorial.lesson(player, not run.Practice) -- premier animal NOUVEAU : il ira dans un enclos du zoo
+		run.TutSpecies = Tutorial.lesson(player, true) -- premier animal NOUVEAU : un seul animal facile a lasser
 		run.TutSpec, run.TutSeen, run.TutReward, run.TutCaptured, run.TutFails = nil, 0, 0, {}, 0
-		if run.Practice then
-			Tutorial.countReplay(player)
-		else
-			Tutorial.enterRodeo(player) -- JOUER avant la fin de la visite du zoo : on passe directement a la zone de rodeo
-		end
 		tutorialRefresh(run, true)
 	end
 
@@ -2112,12 +2075,7 @@ local function startRun(player, mode)
 		Zone = GameConfig.ZoneNames[run.Zone],
 		SaveFailed = profile.Failed,
 		Tutorial = run.Tutorial,
-		Practice = run.Practice,
 	})
-	if run.Tutorial and not run.Practice then
-		Tutorial.event(player, "RunStarted", {}) -- etape « zone de rodeo » : la course d'entrainement a bien demarre
-		tutorialRefresh(run, true)
-	end
 	if profile.Failed then
 		UpdateRemote:FireClient(player, "Message", "Sauvegarde indisponible : cette partie ne sera pas enregistrée.")
 	end
@@ -2157,54 +2115,50 @@ RunRemote.OnServerEvent:Connect(function(player, mode)
 		end
 		return
 	end
-	startRun(player, (mode == "Boss" or mode == "Practice") and mode or nil)
+	startRun(player, mode == "Boss" and mode or nil)
 end)
 
--- Guide : le client ne peut valider AUCUNE etape. Ses seules demandes : « Ack » (bouton SUITE / COMPRIS, accepte seulement
--- sur les etapes a bouton), « Skip » (PASSER, accepte si Guide.canSkip : delai ou echecs mesures par le serveur), « Practice »
--- (revoir l'entrainement, tutoriel termine) et « Help » (renvoie l'etat). Toute autre valeur est ignoree.
+-- Guide : le client ne peut valider AUCUNE etape. Ses seules demandes : « Skip » (PASSER, toujours accepte tant que le
+-- tutoriel n'est pas termine) et « Help » (renvoie l'etat). Toute autre valeur est ignoree.
 GuideRemote.OnServerEvent:Connect(function(player, action)
 	if type(action) ~= "string" or not remoteAllowed(player, "Guide") then
 		return
 	end
-	if action == "Ack" then
-		Tutorial.ack(player)
-	elseif action == "Skip" then
+	if action == "Skip" then
 		Tutorial.skip(player)
-	elseif action == "Practice" then
-		local run = runs[player]
-		if run and not run.Active and Tutorial.runMode(player, "Practice") == "Practice" then
-			startRun(player, "Practice")
-		end
 	elseif action == "Help" then
 		Tutorial.push(player)
 	end
 end)
 
--- Evenements du tutoriel traites ici car ils pilotent la course ou le bateau.
+-- Evenements du tutoriel traites ici car ils pilotent la course.
 Tutorial.setListener(function(player, kind, step, state)
 	local run = runs[player]
 	if kind == "Coins" then
-		Progress.push(player) -- dotation de la premiere amelioration : solde affiche a jour
+		Progress.push(player) -- bonus de depart : solde affiche a jour
 		return
 	end
 	if not run or not step then
 		return
 	end
-	if step.Number == 3 and state.Step == 4 then
-		-- le zoo est vu : la course d'entrainement demarre toute seule (le joueur est conduit a la zone de rodeo)
-		task.delay(Guide.AUTO_START_DELAY, function()
-			local current = runs[player]
-			if current == run and not run.Active and run.InHub and Tutorial.step(player) == 4 then
-				startRun(player, nil)
-			end
-		end)
-	elseif state.Step >= 10 and run.Active and run.Tutorial and not run.Practice then
-		endRun(run, "TutorialDone") -- etape de course passee : la course d'entrainement s'arrete proprement
-	elseif step.Number == 10 and not run.Active then
-		enterHub(player) -- recapitulatif lu : retour au bateau pour les etapes du zoo
+	if state.Step >= Guide.FINISHED and run.Active and run.Tutorial then
+		endRun(run, "TutorialDone") -- arrivee ou PASSER : la course d'entrainement s'arrete proprement (retour au hub cote client)
 	end
 end)
+
+-- Premiere connexion : le joueur est place directement au depart de la plaine d'entrainement (aucun ecran de hub).
+-- Un tutoriel en cours repart de la meme facon (la course est courte). Delai court : le client a recu « Loaded ».
+local function tutorialLaunch(player)
+	if not Tutorial.active(player) then
+		return
+	end
+	task.delay(0.6, function()
+		local run = runs[player]
+		if run and not run.Active and player.Parent and Tutorial.active(player) then
+			startRun(player, nil)
+		end
+	end)
+end
 
 -- FILET DE SECURITE (anti-vide) : un sol de secours avec le point d'apparition par defaut, et un controle periodique.
 -- Cause traitee : a la connexion/reapparition, le bateau du hub se construit en differe (chargement d'assets) ; sans sol,
@@ -2384,6 +2338,7 @@ local function onCharacter(player, character)
 			ZooPaused = GameConfig.Pause.Zoo,
 		})
 		Tutorial.push(player)
+		tutorialLaunch(player)
 	end
 end
 
@@ -2466,6 +2421,7 @@ local function onPlayerAdded(player)
 			})
 			Progress.push(player)
 			Tutorial.push(player) -- reprise : l'etape en cours (sauvegardee) est reaffichee
+			tutorialLaunch(player)
 		end
 	end)
 	if player.Character then
@@ -2485,7 +2441,6 @@ Players.PlayerRemoving:Connect(function(player)
 	confirmedOf[player] = nil
 	remoteWindows[player] = nil
 	creating[player] = nil
-	Tutorial.release(player)
 	Progress.clearOwnedPasses(player)
 	local run = runs[player]
 	if run then

@@ -1,10 +1,12 @@
--- Guide : tutoriel de premiere connexion en 13 etapes (cahier V2 §3). Machine a etats PURE, testable sous Lune.
--- Principe : une etape n'est validee que par un EVENEMENT REEL emis par le serveur (arrivee au bateau, zoo consulte,
--- course demarree, saut franchi, corde lancee, capture, ligne d'arrivee, enclos pose, habitat ameliore...). Le client ne
--- peut jamais valider une etape : ses seules demandes sont « Ack » (bouton SUITE / COMPRIS), « Skip » (PASSER, sous
--- conditions serveur) et « Practice » (revoir l'entrainement) ; voir Guide.clientEvent.
--- Etat persiste (profil.Tutorial) : { Step = 1..14 (14 = termine), Flags = { noms }, Replays = n, Species = "Hyena" }.
--- Il ne recule jamais. L'affichage est fait par le client (TutorialUI) a partir de Guide.text / Guide.view.
+-- Guide : tutoriel MINIMAL de premiere connexion (3 bulles courtes, une a la fois). Machine a etats PURE, testable sous Lune.
+-- Le joueur est place directement au depart de la plaine d'entrainement, sur le buffle : pas de hub, pas d'explication de
+-- zoo, de boutique ou de missions (ils se decouvrent via le hub). Trois etapes, toutes en course :
+--   1 Steer : « esquiver » (A / D, glisser) ; 2 Lasso : un seul animal facile ; 3 Course : arrivee (~200 m) puis « Bravo ! ».
+-- Principe inchange : une etape n'est validee que par un EVENEMENT REEL emis par le serveur (decalage lateral, corde lancee,
+-- ligne d'arrivee). Le client ne peut jamais valider une etape : sa seule demande est « Skip » (PASSER, toujours permis).
+-- Etat persiste (profil.Tutorial) : { Step = 1..3 en cours, 14 = termine, Flags = { noms }, Replays = n, Species = "Hyena" }.
+-- Champs conserves tels quels pour compatibilite. MIGRATION : le drapeau « Mini » marque un profil du tutoriel minimal ;
+-- tout etat sans ce drapeau (ancien tutoriel en 13 etapes) ou a une etape >= 4 est considere TERMINE (jamais bloque).
 local TutorialCourse
 if script and script.Parent then
 	TutorialCourse = require(script.Parent:WaitForChild("TutorialCourse"))
@@ -14,192 +16,58 @@ end
 
 local Guide = {}
 
-Guide.COUNT = 13
+Guide.COUNT = 3
 Guide.FINISHED = 14 -- valeur de Step quand le tutoriel est termine (egale a Profile.TUTORIAL_DONE)
 Guide.MAX_FLAGS = 8
-Guide.SKIP_FAILS = 3 -- echecs sur une etape de course avant de pouvoir la passer
-Guide.SKIP_SECONDS = 20 -- delai avant de pouvoir passer une etape du zoo
-Guide.AUTO_START_DELAY = 3.5 -- apres l'etape « economie » : la course d'entrainement demarre toute seule
+Guide.MINI_FLAG = "Mini" -- profil cree pour le tutoriel minimal (voir MIGRATION ci-dessus)
+Guide.BRAVO = "Bravo !" -- message de fin (affiche par le client au retour au hub)
+Guide.MAX_WORDS = 8 -- une bulle ne depasse jamais ce nombre de mots
 -- Especes de la savane proposees comme premier animal capture (la premiere non decouverte est choisie).
 Guide.LESSON_SPECIES = { "Ostrich", "Hyena", "Vulture", "Leopard", "Cheetah", "Lion" }
 Guide.LESSON_FALLBACK = "Hyena"
 
 local FLAG_COIN_GRANT = "CoinGrant"
-Guide.FLAG_COIN_GRANT = FLAG_COIN_GRANT
+Guide.FLAG_COIN_GRANT = FLAG_COIN_GRANT -- dotation de depart existante : une seule fois, jamais deux
 
 local function pcText(pc, touch, pad)
 	return { Pc = pc, Touch = touch, Pad = pad or pc }
 end
 
--- Id : identifiant stable ; Event : evenement serveur qui valide ; Hint : element d'interface a mettre en valeur ;
--- Ack : action client acceptee (le serveur verifie l'etape) ; Skip : "free" | "timed" | "fails" | nil ;
--- Place : "Hub" (bateau, zoo) ou "Run" (course d'entrainement).
+-- Id : identifiant stable ; Event : evenement serveur qui valide ; Text : bulle (nil = rien a l'ecran) ;
+-- Last : derniere etape (valider = tutoriel termine).
 Guide.STEPS = {
 	{
 		Number = 1,
-		Id = "Arrive",
-		Event = "HubEntered",
-		Place = "Hub",
-		Title = "Arrivée au zoo",
-		Text = "Bienvenue dans ton zoo ! Commence par découvrir ton premier animal.",
-		Done = "Bienvenue dans ton zoo ! Commence par découvrir ton premier animal.",
-		Skip = "free",
-	},
-	{
-		Number = 2,
-		Id = "ZooTour",
-		Event = "ZooViewed",
-		Place = "Hub",
-		Title = "Découvrir le zoo",
-		Text = "Touche ZOO : chaque espèce a son habitat. Posséder un animal ne l'améliore pas.",
-		Done = "Un habitat par espèce : l'améliorer rapporte plus.",
-		Hint = "Zoo",
-		Skip = "free",
-	},
-	{
-		Number = 3,
-		Id = "Economy",
-		Event = "ZooCollected",
-		Place = "Hub",
-		Title = "Les pièces",
-		Text = "Les visiteurs paient en pièces. Touche ENCAISSER pour les récolter.",
-		Done = "Les pièces viennent des visiteurs, des caisses d'argent des courses et des missions. Elles servent à améliorer le zoo.",
-		Skip = "free",
-	},
-	{
-		Number = 4,
-		Id = "Rodeo",
-		Event = "RunStarted",
-		Place = "Hub",
-		Title = "Zone de rodéo",
-		Text = "Direction la zone de rodéo : touche JOUER.",
-		Done = "Zone de rodéo : chevauche, capture des espèces et ramène-les au zoo.",
-		Hint = "Play",
-		Skip = "fails",
-	},
-	{
-		Number = 5,
 		Id = "Steer",
 		Event = "Steered",
-		Place = "Run",
-		Title = "Se déplacer",
 		Text = pcText(
-			"Ta monture avance seule. Appuie sur A / D (ou ← →) pour te décaler.",
-			"Ta monture avance seule. Glisse le doigt à gauche ou à droite pour te décaler.",
-			"Ta monture avance seule. Pousse le stick à gauche ou à droite."
+			"Touches A / D pour esquiver",
+			"Glisse à gauche / droite pour esquiver",
+			"Stick gauche / droite pour esquiver"
 		),
-		Done = "Bien dirigé ! Traverse les caisses d'argent : elles font tomber des pièces sans t'arrêter.",
 		Accept = function(_, info)
 			return type(info.Offset) == "number" and info.Offset >= TutorialCourse.STEER_MIN
 		end,
-		Skip = "fails",
 	},
 	{
-		Number = 6,
-		Id = "Jump",
-		Event = "ObstacleJumped",
-		Place = "Run",
-		Title = "Sauter",
-		Text = pcText(
-			"Une barrière ! Appuie sur ESPACE pour sauter par-dessus.",
-			"Une barrière ! Glisse le doigt vers le haut pour sauter par-dessus.",
-			"Une barrière ! Appuie sur A (ou R2) pour sauter par-dessus."
-		),
-		Done = "Beau saut ! Un obstacle touché fait tomber le cavalier.",
-		Skip = "fails",
-	},
-	{
-		Number = 7,
+		Number = 2,
 		Id = "Lasso",
 		Event = "RopeThrown",
-		Place = "Run",
-		Title = "Lasso",
 		Text = pcText(
-			"Un animal sauvage ! Appuie sur E (ou maintiens le clic gauche 0,4 s sans bouger la souris) : tu bondis. Garde appuyé quand il est dans le cercle jaune.",
-			"Un animal sauvage ! Appuie longuement (0,5 s) sans bouger le doigt : tu bondis. Garde-le posé quand l'animal est dans le cercle jaune.",
-			"Un animal sauvage ! Maintiens X : tu bondis. Garde appuyé quand il est dans le cercle jaune."
+			"Animal sauvage : maintiens E pour le lasso",
+			"Animal sauvage : maintiens pour le lasso",
+			"Animal sauvage : maintiens X pour le lasso"
 		),
-		Done = "Lasso lancé !",
-		Skip = "fails",
 	},
 	{
-		Number = 8,
-		Id = "Swap",
-		Event = "MountChanged",
-		Place = "Run",
-		Title = "Changer de monture",
-		Text = "Tu atterris sur ta nouvelle monture. Chaque animal a sa vitesse et sa résistance.",
-		Done = "Nouvelle monture ! Chaque animal change ta façon de jouer.",
-		Accept = function(state, info)
-			return type(info.Species) == "string"
-				and info.Species ~= info.Previous
-				and (state.Species == nil or state.Species == "" or state.Species == info.Species)
-		end,
-		Skip = "fails",
-	},
-	{
-		Number = 9,
+		Number = 3,
 		Id = "Course",
 		Event = "CourseFinished",
-		Place = "Run",
-		Title = "Première course",
-		Text = pcText(
-			"Continue jusqu'à l'arrivée (300 m) : saute, esquive, traverse les caisses d'argent.",
-			"Continue jusqu'à l'arrivée (300 m) : saute, esquive, traverse les caisses d'argent.",
-			"Continue jusqu'à l'arrivée (300 m) : saute, esquive, traverse les caisses d'argent."
-		),
-		Done = "Course terminée !",
+		Text = nil, -- la fin de course est silencieuse jusqu'au « Bravo ! »
+		Last = true,
 		Accept = function(_, info)
 			return type(info.Length) == "number" and info.Length >= TutorialCourse.LENGTH
 		end,
-		Skip = "fails",
-	},
-	{
-		Number = 10,
-		Id = "Recap",
-		Event = "RecapAck",
-		Place = "Hub",
-		Title = "Récapitulatif",
-		Text = "Voici ton résultat. Les animaux capturés rejoignent ton zoo. Touche SUITE.",
-		Done = "Tes animaux capturés rejoignent ton zoo.",
-		Ack = "RecapAck",
-		Skip = "free",
-	},
-	{
-		Number = 11,
-		Id = "Install",
-		Event = "PenPlaced",
-		Place = "Hub",
-		Title = "Installer un animal",
-		Text = "Ouvre ZOO > CONSTRUIRE et touche POSER AUTO : ton nouvel animal s'installe dans son habitat.",
-		Done = "Ton animal a son habitat : les visiteurs peuvent le voir.",
-		Hint = "Zoo",
-		Accept = function(state, info)
-			return info.Species == nil or state.Species == nil or state.Species == "" or info.Species == state.Species
-		end,
-		Skip = "timed",
-	},
-	{
-		Number = 12,
-		Id = "Upgrade",
-		Event = "HabitatUpgraded",
-		Place = "Hub",
-		Title = "Première amélioration",
-		Text = "Investis tes pièces : ZOO > HABITATS, puis AMÉLIORER. Plus de capacité, plus de revenus.",
-		Done = "Habitat amélioré : plus de revenus et de capacités.",
-		Hint = "Zoo",
-		Skip = "timed",
-	},
-	{
-		Number = 13,
-		Id = "Finish",
-		Event = "FinishAck",
-		Place = "Hub",
-		Title = "À toi de jouer",
-		Text = "Développe ton zoo, découvre de nouvelles espèces et deviens le meilleur rodéo de la réserve !",
-		Done = "Bonne chance !",
-		Ack = "FinishAck",
-		Skip = "free",
 	},
 }
 
@@ -223,14 +91,23 @@ local function cleanFlags(value)
 	return out
 end
 
--- Etat propre (copie) a partir d'une valeur quelconque (profil, reseau...). Pas d'etat valide : tutoriel termine si
--- `legacy` (ancien profil avec progression), sinon etape 1.
+-- Etat propre (copie) a partir d'une valeur quelconque (profil, reseau...).
+-- Pas d'etat valide : tutoriel termine si `legacy` (ancien profil avec progression), sinon etape 1 (drapeau « Mini »).
+-- MIGRATION : etape 1..3 SANS le drapeau « Mini » = ancien tutoriel en cours ; etape >= 4 = ancien tutoriel avance : dans
+-- les deux cas le tutoriel est TERMINE (jamais bloque, aucune recompense reprise ni reversee).
 function Guide.normalize(raw, legacy: boolean?)
+	local flags = cleanFlags(type(raw) == "table" and raw.Flags or nil)
 	local step
 	if type(raw) == "table" and type(raw.Step) == "number" and raw.Step == raw.Step then
 		step = math.max(1, math.min(Guide.FINISHED, math.floor(raw.Step)))
+		if step < Guide.FINISHED and (step > Guide.COUNT or not table.find(flags, Guide.MINI_FLAG)) then
+			step = Guide.FINISHED
+		end
 	else
 		step = legacy and Guide.FINISHED or 1
+		if step < Guide.FINISHED and not table.find(flags, Guide.MINI_FLAG) and #flags < Guide.MAX_FLAGS then
+			table.insert(flags, Guide.MINI_FLAG)
+		end
 	end
 	local replays = type(raw) == "table"
 			and type(raw.Replays) == "number"
@@ -240,7 +117,7 @@ function Guide.normalize(raw, legacy: boolean?)
 	local species = type(raw) == "table" and type(raw.Species) == "string" and #raw.Species <= 32 and raw.Species or ""
 	return {
 		Step = step,
-		Flags = cleanFlags(type(raw) == "table" and raw.Flags or nil),
+		Flags = flags,
 		Replays = math.max(0, math.min(1000, math.floor(replays))),
 		Species = species,
 	}
@@ -288,9 +165,9 @@ function Guide.withSpecies(state, species: string)
 	return out
 end
 
-function Guide.withReplay(state)
+local function nextStep(state, step)
 	local out = copy(state)
-	out.Replays = math.min(1000, out.Replays + 1)
+	out.Step = step.Last and Guide.FINISHED or state.Step + 1
 	return out
 end
 
@@ -305,61 +182,37 @@ function Guide.advance(state, eventId, info)
 	if step.Accept and not step.Accept(state, data) then
 		return state, nil
 	end
-	local out = copy(state)
-	out.Step = state.Step + 1
-	return out, step
+	return nextStep(state, step), step
 end
 
--- Passer l'etape courante (filet anti-blocage), sans evenement. ctx = { Fails, Elapsed }. Voir Guide.canSkip.
-function Guide.skip(state, ctx)
-	local step = Guide.current(state)
-	if step == nil or not Guide.canSkip(state, ctx) then
+-- PASSER : permis a tout moment tant que le tutoriel n'est pas termine ; termine directement le tutoriel (sans dotation).
+function Guide.canSkip(state): boolean
+	return not Guide.finished(state)
+end
+
+function Guide.skip(state)
+	if not Guide.canSkip(state) then
 		return state, nil
 	end
+	local step = Guide.current(state)
 	local out = copy(state)
-	out.Step = state.Step + 1
+	out.Step = Guide.FINISHED
 	return out, step
-end
-
-function Guide.canSkip(state, ctx): boolean
-	local step = Guide.current(state)
-	if step == nil or step.Skip == nil then
-		return false
-	end
-	ctx = ctx or {}
-	if step.Skip == "free" then
-		return true
-	elseif step.Skip == "timed" then
-		return (ctx.Elapsed or 0) >= Guide.SKIP_SECONDS
-	elseif step.Skip == "fails" then
-		return (ctx.Fails or 0) >= Guide.SKIP_FAILS
-	end
-	return false
-end
-
--- Seules demandes du client : « Ack » (valide uniquement les etapes a bouton SUITE) ; tout le reste est ignore.
--- Retourne l'identifiant d'evenement a faire valider par le serveur, ou nil.
-function Guide.clientEvent(state, action)
-	local step = Guide.current(state)
-	if step ~= nil and action == "Ack" and step.Ack ~= nil then
-		return step.Ack
-	end
-	return nil
 end
 
 -- REGLES DE COURSE ------------------------------------------------------------------------------------------------
 
--- Etapes 1 a 9 : JOUER lance la course d'entrainement ; ensuite, une course normale.
+-- Tant que le tutoriel n'est pas termine, JOUER lance la course d'entrainement ; ensuite, une course normale.
 function Guide.runMode(state): string
-	if state ~= nil and state.Step < 10 then
+	if state ~= nil and not Guide.finished(state) then
 		return "Tutorial"
 	end
 	return "Normal"
 end
 
--- Plafond de progression de la course d'entrainement (voir TutorialCourse.cap).
-function Guide.paceLimit(state, practice: boolean?): number?
-	return TutorialCourse.cap(state and state.Step or Guide.FINISHED, practice)
+-- Plafond de progression de la course d'entrainement (voir TutorialCourse.cap). captured : un animal a deja ete capture.
+function Guide.paceLimit(state, captured: boolean?): number?
+	return TutorialCourse.cap(state and state.Step or Guide.FINISHED, captured)
 end
 
 -- Premiere espece de la liste que le joueur n'a pas encore decouverte.
@@ -376,58 +229,12 @@ function Guide.lessonSpecies(discovered): string
 	return Guide.LESSON_FALLBACK
 end
 
--- ZOO : actions du joueur converties en evenements de tutoriel (le serveur a deja valide l'action ; result.ok).
--- ctx = { PenPlaced = l'enclos de l'espece de la lecon est pose, Species = cette espece }.
--- Retourne une liste { Event, Info } dans l'ordre.
-function Guide.zooEvents(action, result, ctx)
-	local out = {}
-	ctx = ctx or {}
-	if action == "view" then
-		table.insert(out, { Event = "ZooViewed", Info = {} })
-		if ctx.PenPlaced then
-			table.insert(out, { Event = "PenPlaced", Info = { Species = ctx.Species } })
-		end
-		return out
-	end
-	if type(result) ~= "table" or result.ok ~= true then
-		return out
-	end
-	if action == "collect" then
-		table.insert(out, { Event = "ZooCollected", Info = { Gained = result.gained or 0 } })
-	elseif action == "place" or action == "autoPlace" then
-		if ctx.PenPlaced then
-			table.insert(out, { Event = "PenPlaced", Info = { Species = ctx.Species } })
-		end
-	elseif action == "upgrade" then
-		table.insert(out, { Event = "HabitatUpgraded", Info = {} })
-	end
-	return out
-end
-
--- Zoo en pause (GameConfig.Pause.Zoo) : les etapes du zoo sont impossibles, on les saute.
-function Guide.skipZooSteps(state)
-	local out = state
-	local function skipTo(n)
-		if out.Step < n then
-			out = copy(out)
-			out.Step = n
-		end
-	end
-	if out.Step <= 3 then
-		skipTo(4)
-	end
-	if out.Step == 11 or out.Step == 12 then
-		skipTo(13)
-	end
-	return out
-end
-
 -- AFFICHAGE -------------------------------------------------------------------------------------------------------
 
--- Texte d'une etape pour un support : "Pc", "Touch" ou "Pad".
-function Guide.text(step, device: string?): string
-	if step == nil then
-		return ""
+-- Texte d'une etape pour un support : "Pc", "Touch" ou "Pad" (nil si l'etape n'affiche rien).
+function Guide.text(step, device: string?): string?
+	if step == nil or step.Text == nil then
+		return nil
 	end
 	local t = step.Text
 	if type(t) == "table" then
@@ -436,32 +243,42 @@ function Guide.text(step, device: string?): string
 	return t
 end
 
--- Aide consultable : une entree par etape (titre + rappel), sans relancer le tutoriel.
-function Guide.helpEntries(device: string?)
-	local out = {}
-	for _, step in ipairs(Guide.STEPS) do
-		table.insert(
-			out,
-			{ Number = step.Number, Title = step.Title, Text = Guide.text(step, device), Place = step.Place }
-		)
+function Guide.wordCount(text: string): number
+	local n = 0
+	for _ in string.gmatch(text, "%S+") do
+		n += 1
 	end
-	return out
+	return n
 end
 
--- Vue envoyee au client : numero d'etape, indicateurs et accroche d'interface (le texte est resolu cote client).
--- ctx = { Fails, Elapsed, Detail }.
-function Guide.view(state, ctx)
-	ctx = ctx or {}
-	local step = Guide.current(state)
+-- Boite de la bulle (pixels) : une consigne courte, jamais coupee, jamais plus large que l'ecran (portrait compris).
+-- Retourne { w, h, textSize, lines }.
+function Guide.bubbleBox(viewW: number, viewH: number, textLen: number)
+	local vw = (type(viewW) == "number" and viewW == viewW and viewW >= 100) and viewW or 800
+	local vh = (type(viewH) == "number" and viewH == viewH and viewH >= 100) and viewH or 600
+	local margin = math.clamp(math.floor(math.min(vw, vh) * 0.04), 8, 24)
+	local w = math.max(math.min(vw - 2 * margin, 460), 160)
+	local len = math.max(math.floor(textLen or 0), 1)
+	local textSize = math.clamp(math.floor(vh * 0.04), 18, 26)
+	local maxH = math.floor(vh * 0.22)
+	while true do
+		local perLine = math.max(math.floor((w - 24) / (textSize * 0.58)), 4)
+		local lines = math.ceil(len / perLine)
+		local h = lines * math.floor(textSize * 1.25) + 20
+		if h <= maxH or textSize <= 14 then
+			return { w = w, h = math.max(h, 44), textSize = textSize, lines = lines }
+		end
+		textSize -= 1
+	end
+end
+
+-- Vue envoyee au client : numero d'etape et indicateurs (le texte est resolu cote client).
+function Guide.view(state)
 	return {
 		Step = state.Step,
 		Count = Guide.COUNT,
 		Finished = Guide.finished(state),
-		Place = step and step.Place or nil,
-		Hint = step and step.Hint or nil,
-		Ack = step and step.Ack ~= nil or false,
-		CanSkip = Guide.canSkip(state, ctx),
-		Fails = ctx.Fails or 0,
+		CanSkip = Guide.canSkip(state),
 		Species = state.Species,
 	}
 end
