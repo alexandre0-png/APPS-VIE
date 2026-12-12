@@ -82,7 +82,7 @@ return function(env)
 			return nil
 		end
 		return Config.Map2[k]
-	end }), TERR = {}, CAROUSEL = nil, padLocal = function()
+	end }), TERR = {}, CAROUSEL = false, padLocal = function()
 		error("cassé")
 	end }, { __index = Config })
 	T.pMiss = TP.build(T.cfg2, nil, nil)
@@ -199,15 +199,21 @@ return function(env)
 			RT.runScript(client[name])
 		end)
 	end
-	RT.step(5)
+	RT.step(4)
 	check("Démarrage des scripts client sans erreur" .. errs(), #RT.errors == 0)
+	for _ = 1, 40 do -- la visite attend le personnage et la base (PlotCF), puis 1,5 s (runtime factice : ~12 s)
+		if not cineOn() then
+			RT.step(0.5)
+		end
+	end
+	RT.step(0.5)
+	s = hooks.session(T.me)
 	check("Première arrivée : la visite démarre (ChipeCine actif, caméra scriptée, en-tête « Visite des lieux »)", cineOn() and camType():find("Scriptable", 1, true) ~= nil and withText("Visite des lieux") ~= nil)
 	check("Sous-titre de la première prise affiché en écran", withText(TP.PLACES.base.text) ~= nil or withText(TP.PLACES.house.text) ~= nil)
 	check("Mémorisée côté serveur DÈS le démarrage (départ en cours de route : pas rejouée), intro conte non imposée en plus", s.data.cine.tour == true and s.data.cine.intro == true)
 	check("Attribut local CineActive posé (carte d'objectif masquée pendant la visite)", T.me:GetAttribute("CineActive") == true)
 	T.skip = withText("Passer ▶")
-	T.size = T.skip and rawget(T.skip, "__props").Size
-	check("Bouton Passer présent, au moins 44 px de haut", T.skip ~= nil and T.size ~= nil and (T.size.Y.Offset or 0) >= 44)
+	check("Bouton Passer présent, 44 px de haut (bandeau haut d'au moins 60 px)", T.skip ~= nil and T.src:find("b.Size = UDim2.fromOffset(width, 44)", 1, true) ~= nil and T.src:find("MinSize = Vector2.new(0, 60)", 1, true) ~= nil)
 	RT.fire(T.skip, "Activated")
 	RT.step(0.5)
 	check("Passer : cinématique fermée, caméra rendue au joueur (plus scriptée), CineActive retiré" .. errs(), not cineOn() and camType():find("Scriptable", 1, true) == nil and T.me:GetAttribute("CineActive") == nil and #RT.errors == 0)

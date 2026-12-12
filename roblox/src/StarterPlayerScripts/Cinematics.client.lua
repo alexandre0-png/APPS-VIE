@@ -804,7 +804,8 @@ tryTour = function(auto)
 	if okPlay then
 		if startTour() then
 			markSeen(TourPlan.ID)
-			markSeen("intro") -- l'intro conte n'est pas jouée en plus (une seule cinématique de départ) ; elle reste dans le menu Plus
+			task.delay(0.2, markSeen, "intro") -- l'intro conte n'est pas jouée en plus (une seule cinématique de départ) ; elle reste dans le menu Plus.
+			-- Décalée : le serveur jette une même action répétée à moins de 0,08 s (anti-rafale par action).
 			return true
 		end
 		return false
@@ -817,7 +818,7 @@ tryTour = function(auto)
 				if again then
 					if startTour() then
 						markSeen(TourPlan.ID)
-						markSeen("intro")
+						task.delay(0.2, markSeen, "intro")
 					end
 					return
 				end
