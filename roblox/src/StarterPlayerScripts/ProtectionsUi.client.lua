@@ -179,8 +179,8 @@ corner(frame, UiStyle.RADIUS.panel)
 make("UIStroke", { Color = COL.yellow, Thickness = UiStyle.STROKE.panel }, frame)
 local scale = make("UIScale", { Scale = 1 }, frame)
 make("TextLabel", { Name = "Title", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -120, 0, 28), Font = UiStyle.font(Enum, "title"), TextSize = UiStyle.TEXT.title, TextColor3 = COL.yellow, TextXAlignment = Enum.TextXAlignment.Left, Text = "Protections de la base" }, frame)
-local sub = make("TextLabel", { Name = "Sub", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 40), Size = UDim2.new(1, -32, 0, 34), Font = UiStyle.font(Enum, "desc"), TextSize = UiStyle.TEXT.desc, TextColor3 = COL.muted, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Text = "" }, frame)
-local closeBtn = make("TextButton", { Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(92, 30), BackgroundColor3 = COL.red, TextColor3 = COL.dark, Font = UiStyle.font(Enum, "body"), TextSize = UiStyle.TEXT.button, Text = "Fermer", AutoButtonColor = true }, frame)
+local sub = make("TextLabel", { Name = "Sub", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 40), Size = UDim2.new(1, -124, 0, 34), Font = UiStyle.font(Enum, "desc"), TextSize = UiStyle.TEXT.desc, TextColor3 = COL.muted, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Text = "" }, frame)
+local closeBtn = make("TextButton", { Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 6), Size = UDim2.fromOffset(92, 44), BackgroundColor3 = COL.red, TextColor3 = COL.dark, Font = UiStyle.font(Enum, "body"), TextSize = UiStyle.TEXT.button, Text = "Fermer", AutoButtonColor = true }, frame)
 corner(closeBtn, UiStyle.RADIUS.button)
 local list = make("ScrollingFrame", { Name = "List", Position = UDim2.fromOffset(12, 80), Size = UDim2.new(1, -24, 1, -92), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Selectable = false }, frame)
 make("UIListLayout", { Padding = UDim.new(0, UiStyle.SPACING.sm), SortOrder = Enum.SortOrder.LayoutOrder }, list)
@@ -207,7 +207,8 @@ local function viewProt()
 end
 
 local function button(parent, text, color, x, w, onClick, enabled)
-	local b = make("TextButton", { Size = UDim2.fromOffset(w, 30), Position = UDim2.new(0, x, 1, -38), BackgroundColor3 = enabled and color or COL.dis, TextColor3 = enabled and COL.dark or COL.disText, Font = UiStyle.font(Enum, "body"), TextSize = UiStyle.TEXT.button, TextScaled = false, Text = text, AutoButtonColor = enabled, Selectable = true }, parent)
+	local b = make("TextButton", { Size = UDim2.fromOffset(w, 44), Position = UDim2.new(0, x, 1, -50), -- lot 26 (P4-6) : 44 px (était 30)
+ BackgroundColor3 = enabled and color or COL.dis, TextColor3 = enabled and COL.dark or COL.disText, Font = UiStyle.font(Enum, "body"), TextSize = UiStyle.TEXT.button, TextScaled = false, Text = text, AutoButtonColor = enabled, Selectable = true }, parent)
 	corner(b, UiStyle.RADIUS.button)
 	b.Activated:Connect(function()
 		onClick(enabled)
@@ -235,7 +236,7 @@ local function render()
 	for i, key in ipairs(Defense.ORDER) do
 		local k = C.kinds[key]
 		local n = p.lv[key]
-		local row = make("Frame", { Name = "Row_" .. key, LayoutOrder = i, Size = UDim2.new(1, -10, 0, 120), BackgroundColor3 = COL.panel, BorderSizePixel = 0 }, list)
+		local row = make("Frame", { Name = "Row_" .. key, LayoutOrder = i, Size = UDim2.new(1, -10, 0, 128), BackgroundColor3 = COL.panel, BorderSizePixel = 0 }, list)
 		corner(row, UiStyle.RADIUS.card)
 		UI.rows[#UI.rows + 1] = row
 		preview(row, key)

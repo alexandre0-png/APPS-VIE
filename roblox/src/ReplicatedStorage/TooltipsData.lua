@@ -23,6 +23,11 @@ TooltipsData.BY_NAME = {
 	Nav_top = { title = "Top", text = "Les meilleurs joueurs du serveur et ton classement.", icon = "ui_trophee" },
 	Nav_more = { title = "Plus", text = "Réglages, revoir la visite des lieux, rejouer le tutoriel.", icon = "ui_etoile" },
 	ArenaButton = { title = "Arène", text = "Combattre : forme une équipe de pets et affronte la tour des Dresseurs.", icon = "ui_epee" },
+	-- lot 26 (P4-5) : boutons fixes ajoutés ou agrandis au lot 26
+	EvolveButton = { title = "Évolution", text = "Sacrifie 3 doublons de même rareté pour faire évoluer un pet.", icon = "ui_etoile" },
+	MiniMapToggle = { title = "Carte", text = "Affiche ou masque la mini-carte : ta base, les zones et les portails.", icon = "ui_etoile" },
+	SkipHit = { title = "Passer le tutoriel", text = "Touche deux fois pour passer. Tu peux le rejouer depuis le menu Plus.", icon = "r_parchemin_xp" },
+	Hit = { title = "Frapper le boss", text = "Chaque coup compte : à plusieurs, le boss collectif tombe plus vite.", icon = "ui_epee" },
 }
 
 -- Ordre important : la première règle dont le préfixe correspond l'emporte.
@@ -36,6 +41,29 @@ TooltipsData.BY_TEXT = {
 	{ prefix = "combattre", title = "Combattre", text = "Tes pets affrontent l'adversaire tour par tour : le type compte !", icon = "ui_epee" },
 	{ prefix = "acheter", title = "Acheter", text = "Paie avec tes pièces : l'achat est vérifié par le serveur.", icon = "r_coins_s" },
 	{ prefix = "eclore", title = "Faire éclore", text = "L'œuf éclot et révèle un pet : sa rareté est affichée.", icon = "egg_r1" },
+	-- lot 26 (P4-5) : missions
+	{ prefix = "histoire", title = "Histoire", text = "L'aventure en chapitres : chaque étape terminée débloque la suite.", icon = "r_parchemin_xp" },
+	{ prefix = "enigme", title = "Énigme", text = "L'énigme de la Mère Poule : plumes dorées, runes, puis berceuse.", icon = "r_plume" },
+	{ prefix = "quotidiennes", title = "Quotidiennes", text = "Missions du jour : elles changent chaque jour, la récompense est à réclamer.", icon = "r_parchemin_xp" },
+	{ prefix = "reclamer", title = "Réclamer", text = "Récupère la récompense de cet objectif terminé.", icon = "r_cadeau" },
+	-- classement
+	{ prefix = "combat classe", title = "Combat classé", text = "Affronte un joueur : victoires et défaites font monter ou descendre ta ligue.", icon = "ui_trophee" },
+	-- bonus et activités
+	{ prefix = "bonus", title = "Bonus du jour", text = "Un cadeau à réclamer chaque jour : reviens demain pour le suivant.", icon = "r_cadeau" },
+	{ prefix = "calendrier", title = "Calendrier", text = "Une récompense par jour de connexion, sur 30 jours.", icon = "r_calendrier" },
+	{ prefix = "agenda", title = "Agenda", text = "Les événements et les récompenses à venir, avec leur heure.", icon = "r_calendrier" },
+	{ prefix = "activites", title = "Activités", text = "Coffres, boss collectif et couveuse : des activités en plus, seul ou à plusieurs.", icon = "r_coffre" },
+	{ prefix = "couver", title = "Couveuse", text = "Pose un œuf dans la couveuse : il sera prêt après un temps d'attente.", icon = "egg_r1" },
+	{ prefix = "recuperer", title = "Récupérer", text = "L'œuf de la couveuse est prêt : récupère-le avec son bonus.", icon = "r_cadeau" },
+	-- échanges
+	{ prefix = "echanger", title = "Échanger", text = "Propose un échange à ce joueur : chacun vérifie et confirme avant tout transfert.", icon = "r_mystere" },
+	{ prefix = "proposer", title = "Proposer", text = "Ajoute ce pet à ton offre d'échange.", icon = "r_mystere" },
+	{ prefix = "accepter", title = "Accepter", text = "Accepte l'invitation de ce joueur.", icon = "ui_coeur" },
+	{ prefix = "refuser", title = "Refuser", text = "Décline l'invitation : l'autre joueur est prévenu.", icon = "ui_cadenas" },
+	{ prefix = "confirmer", title = "Confirmer", text = "Valide ton choix. Un échange ne se fait que si les deux joueurs confirment.", icon = "ui_coeur" },
+	-- protections
+	{ prefix = "pieces", title = "Protection en pièces", text = "Achète le niveau suivant en pièces (la maison doit avoir le niveau requis).", icon = "ui_bouclier" },
+	{ prefix = "robux", title = "Achat en Robux", text = "Roblox demande ta confirmation, puis le serveur vérifie l'achat.", icon = "ui_bouclier" },
 }
 
 -- Minuscules sans accents (lettres françaises courantes), espaces de tête retirés.

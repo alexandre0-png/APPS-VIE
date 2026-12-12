@@ -115,7 +115,7 @@ function TradeUi.start(ctx)
 		make("UIStroke", { Color = COL.stroke, Thickness = 3 }, S.picker)
 		label(S.picker, "Échanger avec un joueur", 20, { Size = UDim2.new(1, -70, 0, 34), Position = UDim2.new(0, 14, 0, 8) })
 		S.pickerSub = label(S.picker, "", 13, { Size = UDim2.new(1, -28, 0, 34), Position = UDim2.new(0, 14, 0, 40), TextColor3 = COL.muted, TextYAlignment = Enum.TextYAlignment.Top })
-		S.pickerClose = button(S.picker, "X", COL.cancel, { Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -50, 0, 8) })
+		S.pickerClose = button(S.picker, "X", COL.cancel, { Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -52, 0, 6) }) -- lot 26 (P4-6) : 44 px
 		S.pickerList = make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, -28, 1, -90), Position = UDim2.new(0, 14, 0, 80), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6, ZIndex = 51 }, S.picker)
 		make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, S.pickerList)
 		-- fenêtre d'échange

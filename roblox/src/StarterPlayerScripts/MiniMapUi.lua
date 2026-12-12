@@ -18,9 +18,9 @@ function MiniMapUi.start(Config, MiniMap, player, gui, getState, UserInputServic
 		btn.Name = "MiniMapToggle"
 		btn.AnchorPoint = Vector2.new(1, 0)
 		btn.Position = UDim2.new(1, -8, 0.3, 0)
-		btn.Size = UDim2.fromOffset(34, 34)
+		btn.Size = UDim2.fromOffset(44, 44) -- lot 26 (P4-6) : 44 px, cible tactile minimale (arène et évolution au-dessus, même pas)
 		btn.Text = "🗺"
-		btn.TextSize = 18
+		btn.TextSize = 22
 		btn.Font = Enum.Font.GothamBold
 		btn.BackgroundColor3 = Color3.fromRGB(30, 36, 48)
 		btn.BackgroundTransparency = 0.2
@@ -32,7 +32,7 @@ function MiniMapUi.start(Config, MiniMap, player, gui, getState, UserInputServic
 		local frame = Instance.new("Frame")
 		frame.Name = "MiniMap"
 		frame.AnchorPoint = Vector2.new(1, 0)
-		frame.Position = UDim2.new(1, -8, 0.3, 40)
+		frame.Position = UDim2.new(1, -8, 0.3, 48)
 		frame.Size = UDim2.fromOffset(size, size)
 		frame.BackgroundColor3 = Color3.fromRGB(34, 60, 44)
 		frame.BackgroundTransparency = 0.25

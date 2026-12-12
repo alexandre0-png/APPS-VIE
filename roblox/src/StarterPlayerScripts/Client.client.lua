@@ -753,13 +753,13 @@ end
 -- Une carte compacte (titre, promesse, bouton vert « Jouer ») en haut au centre pendant Config.PROMISE.seconds ; le joueur peut agir pendant ce temps
 -- (l'œuf de départ éclot en quelques secondes). Une seule fois par session.
 local function showPromise()
-	local card = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -140), Size = UDim2.fromOffset(340, 104), BackgroundColor3 = COL.bg, ZIndex = 30 }, gui)
+	local card = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -140), Size = UDim2.fromOffset(340, 122), BackgroundColor3 = COL.bg, ZIndex = 30 }, gui) -- lot 26 : 122 px pour un bouton de 44 px
 	corner(card, 20)
 	make("UIStroke", { Color = Color3.fromRGB(14, 24, 18), Thickness = 4 }, card)
 	make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(70, 160, 110), Color3.fromRGB(20, 60, 40)), Rotation = 90 }, card)
 	text(card, { Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 0, 30), Text = "🥚 " .. Config.TITLE, TextSize = 24, TextColor3 = COL.yellow, TextStrokeTransparency = 0.3, ZIndex = 31 })
 	text(card, { Position = UDim2.fromOffset(12, 36), Size = UDim2.new(1, -24, 0, 36), Text = Config.TAGLINE, TextSize = 14, TextWrapped = true, ZIndex = 31 })
-	local play = make("TextButton", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(120, 28), Text = Config.PROMISE.button, Font = FONT, TextSize = 15, ZIndex = 32 }, card)
+	local play = make("TextButton", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(140, 44), Text = Config.PROMISE.button, Font = FONT, TextSize = 15, ZIndex = 32 }, card)
 	local st = glossy(play, "play", 12, 2)
 	if st then
 		play.TextColor3 = st.text
@@ -803,12 +803,12 @@ make("UISizeConstraint", { MaxSize = Vector2.new(560, 470) }, panelFrame)
 make("UIStroke", { Color = COL.panel, Thickness = L10.UiStyle.STROKE.panel }, panelFrame)
 L10.shadow(panelFrame, "panel") -- graphismes 6 : même cadre (coins, bordure, ombre) pour tous les panneaux : boutique, calendrier, bestiaire, bonus, kiosque, menu
 local titleLbl = text(panelFrame, { Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -70, 0, 34), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.title, Font = L10.UiStyle.font(Enum, "title"), Text = "" })
-local closeBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = COL.panel, Text = "✕", Font = FONT, TextSize = 16, TextColor3 = COL.text }, panelFrame)
+local closeBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 4), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = COL.panel, Text = "✕", Font = FONT, TextSize = 18, TextColor3 = COL.text }, panelFrame)
 local closeStyle = glossy(closeBtn, "close", 12, 3)
 if closeStyle then
 	closeBtn.TextColor3 = closeStyle.text
 end
-corner(closeBtn, 17)
+corner(closeBtn, 22) -- lot 26 (P4-6) : 44 px (était 34)
 pressFx(closeBtn)
 local tabsFrame = make("Frame", { Position = UDim2.fromOffset(12, 46), Size = UDim2.new(1, -24, 0, 34), BackgroundTransparency = 1 }, panelFrame)
 make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, L10.UiStyle.SPACING.sm) }, tabsFrame)
@@ -2126,8 +2126,11 @@ corner(objBar, 4)
 objCard.Activated:Connect(function()
 	openPanel("quests")
 end)
-local skipBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 3), Size = UDim2.fromOffset(62, 18), BackgroundColor3 = COL.panel, Text = "Passer ›", Font = FONT, TextSize = 12, TextColor3 = COL.text, Visible = false, ZIndex = 3 }, objCard)
-corner(skipBtn, 9)
+-- lot 26 (P4-6) : « Passer › » = zone d'appui de 72 x 44 px (transparente) au coin haut droit de la carte ; la pastille visible (62 x 18) est l'enfant « Pill ».
+-- La zone recouvre un coin du texte de la carte : pour qu'un appui à côté ne termine pas le tutoriel par erreur, il faut DEUX appuis (« Sûr ? › », 3 s).
+local skipBtn = make("TextButton", { Name = "SkipHit", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(72, 44), BackgroundTransparency = 1, Text = "", Visible = false, ZIndex = 3 }, objCard)
+local skipPill = make("TextLabel", { Name = "Pill", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 3), Size = UDim2.fromOffset(62, 18), BackgroundColor3 = COL.panel, Text = "Passer ›", Font = FONT, TextSize = 12, TextColor3 = COL.text, Active = false, ZIndex = 4 }, skipBtn)
+corner(skipPill, 9)
 local refreshObjective
 -- lot 24 : pendant une cinématique (visite des lieux), la carte d'objectif est masquée ; elle revient à la fin : la visite s'enchaîne sur le tutoriel
 objCard:GetPropertyChangedSignal("Visible"):Connect(function()
@@ -2142,7 +2145,25 @@ player:GetAttributeChangedSignal("CineActive"):Connect(function()
 		pcall(refreshObjective)
 	end
 end)
+local skipArm = { at = 0 } -- premier appui : armé pendant 3 s
+skipBtn:GetPropertyChangedSignal("Visible"):Connect(function()
+	skipArm.at = 0
+	skipPill.Text, skipPill.BackgroundColor3, skipPill.TextColor3 = "Passer ›", COL.panel, COL.text
+end)
 skipBtn.Activated:Connect(function()
+	if os.clock() - skipArm.at > 3 then
+		skipArm.at = os.clock()
+		skipPill.Text, skipPill.BackgroundColor3, skipPill.TextColor3 = "Sûr ? ›", COL.yellow, COL.dark
+		local armed = skipArm.at
+		task.delay(3, function()
+			if skipArm.at == armed then
+				skipArm.at = 0
+				skipPill.Text, skipPill.BackgroundColor3, skipPill.TextColor3 = "Passer ›", COL.panel, COL.text
+			end
+		end)
+		return
+	end
+	skipArm.at = 0
 	if state and type(state.onb) == "table" then
 		RAction:FireServer("onbSkip") -- lot 17 : le serveur termine le tutoriel ; l'objectif disparaît au prochain état reçu
 	end
@@ -2195,14 +2216,15 @@ end
 local offerCard = text(hudRoot, { Size = UDim2.fromOffset(260, 44), TextSize = 14, TextColor3 = COL.dark, BackgroundColor3 = COL.green, BackgroundTransparency = 0, TextWrapped = true, Text = "", Visible = false })
 offerCard.Active = true
 corner(offerCard, 12)
-local offerClose = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = COL.panel, Text = "✕", Font = FONT, TextSize = 14, TextColor3 = COL.text }, offerCard)
-corner(offerClose, 13)
+-- lot 26 (P4-6) : ✕ = zone d'appui 44 x 44 (toute la hauteur de la carte, à droite), pastille visible de 26 px conservée (enfant « Face »)
+local offerClose = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(44, 44), BackgroundTransparency = 1, Text = "", ZIndex = 3 }, offerCard)
+corner(make("TextLabel", { Name = "Face", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = COL.panel, Text = "✕", Font = FONT, TextSize = 14, TextColor3 = COL.text, Active = false, ZIndex = 4 }, offerClose), 13)
 local offerToken, offerShown, offerLast, joinedAt = 0, 0, nil, os.clock()
 local function hideOffer()
 	offerToken += 1
 	offerCard.Visible = false
 end
-local offerBtn = make("TextButton", { BackgroundTransparency = 1, Size = UDim2.new(1, -36, 1, 0), Text = "", ZIndex = 2 }, offerCard)
+local offerBtn = make("TextButton", { BackgroundTransparency = 1, Size = UDim2.new(1, -44, 1, 0), Text = "", ZIndex = 2 }, offerCard)
 local offerMode = "bonus" -- "bonus" (achat de boost) ou "revive" (relance au château)
 offerBtn.Activated:Connect(function()
 	hideOffer()
@@ -2375,18 +2397,19 @@ player:GetAttributeChangedSignal("Idle"):Connect(function()
 end)
 -- Boutons de base (lot 4) : « Fermer la porte » (durée selon le niveau, recharge 60 s) et « Je suis prêt pour le PvP » (fin de la protection débutant, 🐣) ;
 -- compte à rebours de fraîcheur de l'œuf porté (Légendaire+ chez Zed). Le client n'envoie que des intentions : le serveur décide.
-local toolsFrame = make("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 70), Size = UDim2.fromOffset(160, 124), BackgroundTransparency = 1, ZIndex = 20 }, hudRoot)
-local doorBtn = make("TextButton", { Size = UDim2.fromOffset(160, 36), BackgroundColor3 = COL.green, TextColor3 = COL.dark, Font = FONT, TextSize = 14, TextWrapped = true, Text = "🔒 Fermer la porte", ZIndex = 20 }, toolsFrame)
+local toolsFrame = make("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 70), Size = UDim2.fromOffset(160, 124), BackgroundTransparency = 1, ZIndex = 20 }, hudRoot) -- porte 0..44, PvP 50..94, fraîcheur 100..124
+local doorBtn = make("TextButton", { Size = UDim2.fromOffset(160, 44), -- lot 26 (P4-6) : 44 px (était 36)
+ BackgroundColor3 = COL.green, TextColor3 = COL.dark, Font = FONT, TextSize = 14, TextWrapped = true, Text = "🔒 Fermer la porte", ZIndex = 20 }, toolsFrame)
 corner(doorBtn, 10)
 doorBtn.Activated:Connect(function()
 	RAction:FireServer("lockDoor")
 end)
-local newbieBtn = make("TextButton", { Position = UDim2.fromOffset(0, 42), Size = UDim2.fromOffset(160, 40), BackgroundColor3 = COL.green, TextColor3 = COL.dark, Font = FONT, TextSize = 13, TextWrapped = true, Text = "🐣 Je suis prêt pour le PvP", Visible = false, ZIndex = 20 }, toolsFrame)
+local newbieBtn = make("TextButton", { Position = UDim2.fromOffset(0, 50), Size = UDim2.fromOffset(160, 44), BackgroundColor3 = COL.green, TextColor3 = COL.dark, Font = FONT, TextSize = 13, TextWrapped = true, Text = "🐣 Je suis prêt pour le PvP", Visible = false, ZIndex = 20 }, toolsFrame)
 corner(newbieBtn, 10)
 newbieBtn.Activated:Connect(function()
 	RAction:FireServer("newbieOff")
 end)
-local freshLabel = text(toolsFrame, { Position = UDim2.fromOffset(0, 88), Size = UDim2.fromOffset(160, 24), TextSize = 14, TextColor3 = Color3.fromRGB(160, 220, 255), Text = "", Visible = false })
+local freshLabel = text(toolsFrame, { Position = UDim2.fromOffset(0, 100), Size = UDim2.fromOffset(160, 24), TextSize = 14, TextColor3 = Color3.fromRGB(160, 220, 255), Text = "", Visible = false })
 task.spawn(function()
 	while true do
 		local nowRaw = workspace:GetServerTimeNow()
@@ -2488,8 +2511,8 @@ do
 	make("UIStroke", { Color = COL.yellow, Thickness = 2 }, L15.card)
 	L15.title = text(L15.card, { Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 16, TextColor3 = COL.yellow, Text = "", ZIndex = 23 })
 	L15.body = text(L15.card, { Position = UDim2.fromOffset(12, 32), Size = UDim2.new(1, -24, 0, 72), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextSize = 14, Font = Enum.Font.Gotham, Text = "", ZIndex = 23 })
-	L15.b1 = make("TextButton", { Position = UDim2.new(0, 12, 1, -46), Size = UDim2.new(0.5, -18, 0, 38), Font = FONT, TextSize = 14, Text = "", BackgroundColor3 = COL.green, TextColor3 = COL.dark, ZIndex = 23 }, L15.card)
-	L15.b2 = make("TextButton", { Position = UDim2.new(0.5, 6, 1, -46), Size = UDim2.new(0.5, -18, 0, 38), Font = FONT, TextSize = 14, Text = "", BackgroundColor3 = COL.dis, TextColor3 = COL.text, ZIndex = 23 }, L15.card)
+	L15.b1 = make("TextButton", { Position = UDim2.new(0, 12, 1, -50), Size = UDim2.new(0.5, -18, 0, 44), Font = FONT, TextSize = 14, Text = "", BackgroundColor3 = COL.green, TextColor3 = COL.dark, ZIndex = 23 }, L15.card)
+	L15.b2 = make("TextButton", { Position = UDim2.new(0.5, 6, 1, -50), Size = UDim2.new(0.5, -18, 0, 44), Font = FONT, TextSize = 14, Text = "", BackgroundColor3 = COL.dis, TextColor3 = COL.text, ZIndex = 23 }, L15.card)
 	for _, b in ipairs({ L15.b1, L15.b2 }) do
 		corner(b, 10)
 		pressFx(b)
@@ -3124,12 +3147,12 @@ function Gaze.step(m, baseCF, dt)
 	if at == nil and cur == 0 then
 		return 0
 	end
-	local target = 0
+	local ax, az = nil, nil
 	if typeof(at) == "Vector3" then
-		local lv, p = baseCF.LookVector, baseCF.Position
-		target = Gaze.M.yawOffset(lv.X, lv.Z, p.X, p.Z, at.X, at.Z, Gaze.cfg.maxAngle)
+		ax, az = at.X, at.Z
 	end
-	local nxt = Gaze.M.smooth(cur, target, dt, Gaze.cfg.rate)
+	local lv, p = baseCF.LookVector, baseCF.Position
+	local nxt = Gaze.M.track(cur, ax, az, lv.X, lv.Z, p.X, p.Z, dt, Gaze.cfg)
 	Gaze.yaw[m] = nxt ~= 0 and nxt or nil
 	return nxt
 end
@@ -3495,6 +3518,31 @@ pcall(function()
 	local Shared = ReplicatedStorage:WaitForChild("Shared")
 	require(script.Parent:WaitForChild("EvolveUi")).start({ Config = Config, Evolution = require(Shared:WaitForChild("Evolution")), Layout = require(Shared:WaitForChild("EvolveLayout")), player = player, gui = gui, FONT = FONT, RAction = RAction, REvo = L15.REvo, playSound = playSound, getState = function() return state end, reduced = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled })
 end)
+
+-- >>> LOT 26 (P4-6) : colonne de droite (✨ évolution, ⚔️ arène, 🗺 carte) à 44 px, replacée à gauche du menu quand elle le chevaucherait (Layout.side)
+pcall(function()
+	local pg = player:WaitForChild("PlayerGui")
+	local function placeSide()
+		local cam = workspace.CurrentCamera
+		local vs = cam and cam.ViewportSize
+		if not vs or vs.X < 50 or vs.Y < 50 then
+			return
+		end
+		local side = Layout.side(vs.X, vs.Y, #navDefs)
+		for _, o in ipairs(pg:GetDescendants()) do
+			local dy = side.y[o.Name]
+			if dy and o:IsA("GuiObject") then
+				o.Position = UDim2.new(1, -side.right, side.scaleY, dy)
+			end
+		end
+	end
+	placeSide()
+	task.delay(2, placeSide) -- la mini-carte et l'arène sont montées dans leurs propres ScreenGui, parfois juste après
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(placeSide)
+	end
+end)
+-- <<< LOT 26
 
 -- >>> TRADE (lot 21) : interface des échanges entre joueurs (StarterPlayerScripts/TradeUi, textes et états : Shared/Trade)
 pcall(function()

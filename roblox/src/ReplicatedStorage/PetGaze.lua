@@ -104,6 +104,20 @@ function PetGaze.smooth(cur, target, dt, rate)
 	return nxt
 end
 
+-- Une image d'une boucle de rendu : lacet courant -> lacet suivant. (ax, az) = cible GazeAt (nil : aucune cible, retour vers 0), (lx, lz) = LookVector
+-- horizontal de la base, (px, pz) = position du pet, c = PetGaze.cfg(...). Renvoie EXACTEMENT 0 une fois revenu (la base est alors réutilisée telle quelle).
+function PetGaze.track(cur, ax, az, lx, lz, px, pz, dt, c)
+	cur = num(cur, 0)
+	local target = 0
+	if c and c.enabled and num(ax, nil) and num(az, nil) then
+		target = PetGaze.yawOffset(lx, lz, px, pz, ax, az, c.maxAngle)
+	end
+	if cur == 0 and target == 0 then
+		return 0
+	end
+	return PetGaze.smooth(cur, target, dt, c and c.rate or DEFAULTS.rate)
+end
+
 -- Yeux (pets procéduraux) : (ux, uy, uz) = direction de la caméra dans le repère du corps (le visage regarde -Z), (wx, wy) = errance naturelle (-1..1).
 -- Caméra devant le visage : décalage mêlé (part eyeWeight vers la caméra) ; caméra derrière ou trop loin (far = true) : errance seule.
 function PetGaze.eyeLook(ux, uy, uz, wx, wy, weight, far)

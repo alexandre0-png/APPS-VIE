@@ -45,7 +45,8 @@ end
 local function movingOwner(m)
 	local owner = Players:GetPlayerByUserId(m:GetAttribute("OwnerId") or 0)
 	local hum = owner and owner.Character and owner.Character:FindFirstChildOfClass("Humanoid")
-	return hum == nil or hum.MoveDirection.Magnitude > 0.1
+	local md = hum and hum.MoveDirection
+	return hum == nil or (md ~= nil and md.Magnitude > 0.1)
 end
 
 function host.candidates()
