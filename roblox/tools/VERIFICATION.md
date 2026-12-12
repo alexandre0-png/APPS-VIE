@@ -72,3 +72,9 @@ Réellement lancés (lupa ; stylua, selene, rojo, Lune non lancés dans cette pa
 - `python3 roblox/tools/run_tests.py` : 6335 réussis, 0 échoué (349 s ; base 6319 + 14 DebugLog + 2 ShopData).
 - `python3 roblox/tests/run_debuglog.py` : 14 réussis ; `run_shop.py` : 120 réussis ; `run_lot16.py` : 62 réussis.
 - Non testé dans Studio : affichage réel de la Sortie en Studio (journal actif) et sur un serveur en ligne (journal muet).
+
+## Passe « polish diagnostic » (2026-12-12, branche claude/polish-debug-k7q3)
+
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : ✅ aucun problème (code de sortie 0).
+- `python3 roblox/tools/run_tests.py` (copie figée des sources) : 6260 réussis, 0 échoué (306 s).
+- Non vu dans Studio : étiquette « Blender N/M » absente en ligne, présente en Studio ; format des warn `[Module] message` et anti-répétition.

@@ -2553,7 +2553,8 @@ Config.VFX = { quality = nil }
 -- Masquage des zones éloignées (client, sans StreamingEnabled) : masquées au-delà de cullAt studs du bord d'un domaine, réaffichées sous showAt.
 Config.Culling = { enabled = true, cullAt = 170, showAt = 140, interval = 1, batch = 150, refresh = 20 }
 
--- Diagnostic des modèles Blender : petit « Blender N/M » en bas à gauche (hub et partie) et rapport complet par F3. À repasser à false après le test.
+-- Diagnostic des modèles Blender : petit « Blender N/M » en bas à gauche (hub et partie) et rapport complet par F4, affichés SEULEMENT en Studio ou avec DEBUG_LOG = true
+-- (AssetReportUi.shouldShow + DebugLog.enabled) : les vrais joueurs ne voient jamais l'étiquette, même avec AssetReport = true.
 -- A9 : forceHatch = rareté (1 à 10) imposée à CHAQUE éclosion, pour voir les 10 animations et les espèces Secret / Exclusif / Divin dans Studio
 -- (acceptation du lot 10, test 3 du lot 11). DÉSACTIVÉ par défaut (false) et SANS EFFET en production : le serveur ne le lit qu'avec
 -- RunService:IsStudio() (Config.debugForceTier). Avec lui, toutes les fenêtres d'espèces d'événement sont ouvertes (A5) pour tester l'Exclusif.
@@ -3511,6 +3512,8 @@ Config.PRODUCTS.StreakRestore = { name = "Sauver ma série", emoji = "🔥", des
 -- même table (ShopData requiert Config ; Config ne requiert jamais ShopData). Décision utilisateur : PLUS AUCUN PLAFOND D'ACHAT ; seuls `once` (achat unique à vie : passes,
 -- Pack de départ, chaque pose) et `season` (une fois par saison : season.premium = n) limitent. random = masqué et refusé sans PolicyService « non restreint ».
 Config.SHOP = {}
+-- Champs de catalogue recopiés de Config.SHOP dans PRODUCTS / PASSES : LISTE UNIQUE (ShopData.FIELDS EST cette table, ShopData.merge l'utilise aussi).
+Config.SHOP_FIELDS = { "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed", "retired" }
 do
 	local function P(id, robux, cat, extra)
 		local e = { kind = "product", id = id, robux = robux, cat = cat }
@@ -3573,7 +3576,7 @@ do
 		local bag = e.kind == "pass" and Config.PASSES or Config.PRODUCTS
 		local def = bag[key] or { name = key, emoji = "🛒", desc = "" }
 		bag[key] = def
-		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed", "retired" }) do
+		for _, f in ipairs(Config.SHOP_FIELDS) do
 			def[f] = e[f]
 		end
 	end
@@ -6260,7 +6263,13 @@ return Culling
 -- Diagnostic visible des modèles Blender (Config.Debug.AssetReport) : petite étiquette « Blender N/M » en bas à gauche (hub et partie) ; un clic ou F4 ouvre le
 -- rapport complet (catégories et échecs : nom, ID, message). Le rapport vient du serveur (StringValue « AssetReport » dans ReplicatedStorage), imprimé aussi
 -- dans la console client par lignes « [Assets] » (Studio ou Config.DEBUG_LOG seulement : DebugLog). Tout sous pcall, jamais d'erreur.
+-- L'étiquette elle-même n'apparaît QUE si DebugLog.enabled() (Studio ou Config.DEBUG_LOG) : jamais chez les vrais joueurs, même avec AssetReport = true.
 local AssetReportUi = {}
+
+-- Décision PURE : l'étiquette s'affiche si Config.Debug.AssetReport est vrai ET si le journal de diagnostic est actif (Studio ou Config.DEBUG_LOG).
+function AssetReportUi.shouldShow(Config, debugEnabled)
+	return type(Config) == "table" and type(Config.Debug) == "table" and Config.Debug.AssetReport == true and debugEnabled == true
+end
 
 -- Texte de l'étiquette : « Blender N/M » (ou « Blender … » tant que le rapport n'est pas arrivé).
 function AssetReportUi.label(loaded, requested)
@@ -6271,7 +6280,11 @@ function AssetReportUi.label(loaded, requested)
 end
 
 function AssetReportUi.start(Config, player, ReplicatedStorage, UserInputService)
-	if not (Config.Debug and Config.Debug.AssetReport) then
+	local okLog, DebugLog = pcall(function()
+		return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DebugLog", 10))
+	end)
+	local debugOn = okLog and type(DebugLog) == "table" and DebugLog.enabled() == true
+	if not AssetReportUi.shouldShow(Config, debugOn) then
 		return nil
 	end
 	local ok, gui = pcall(function()
@@ -6328,7 +6341,6 @@ function AssetReportUi.start(Config, player, ReplicatedStorage, UserInputService
 		pcall(function()
 			gui.Label.Text = AssetReportUi.label(rv:GetAttribute("Loaded"), rv:GetAttribute("Requested"))
 			gui.Details.Text = rv.Value
-			local DebugLog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DebugLog"))
 			if DebugLog.enabled() then
 				for line in rv.Value:gmatch("[^\n]+") do
 					print(line) -- rapport dans la console client (Studio ou Config.DEBUG_LOG)
@@ -14400,12 +14412,15 @@ return I
 -- saison (season.premium = n) ; eggTier = rareté FIXE de l'œuf vendu ; retired = retiré de la vente. Aucun plafond d'achat : seuls `once` et `season` limitent.
 local D = { ENTRIES = {} }
 
--- Champs de catalogue recopiés par merge() dans PRODUCTS / PASSES (mêmes champs que le bloc LOT 16 de Config.lua).
-D.FIELDS = { "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed", "retired" }
+-- Champs de catalogue recopiés par merge() dans PRODUCTS / PASSES : D.FIELDS EST Config.SHOP_FIELDS (liste unique, posée par bind ; vide avant).
+D.FIELDS = {}
 
--- Branche le catalogue de `config` (Config.SHOP). Retourne le module. Config absent ou sans SHOP : catalogue vide (jamais d'erreur).
+-- Branche le catalogue de `config` (Config.SHOP) et sa liste de champs (Config.SHOP_FIELDS). Retourne le module. Config absent ou sans SHOP :
+-- catalogue vide (jamais d'erreur).
 function D.bind(config)
-	D.ENTRIES = (type(config) == "table" and type(config.SHOP) == "table") and config.SHOP or {}
+	local ok = type(config) == "table"
+	D.ENTRIES = (ok and type(config.SHOP) == "table") and config.SHOP or {}
+	D.FIELDS = (ok and type(config.SHOP_FIELDS) == "table") and config.SHOP_FIELDS or {}
 	return D
 end
 
@@ -14415,11 +14430,12 @@ function D.merge(config, info)
 	config.PRODUCTS = config.PRODUCTS or {}
 	config.PASSES = config.PASSES or {}
 	local entries = type(config.SHOP) == "table" and config.SHOP or D.ENTRIES
+	local fields = type(config.SHOP_FIELDS) == "table" and config.SHOP_FIELDS or D.FIELDS
 	for key, e in pairs(entries) do
 		local bag = e.kind == "pass" and config.PASSES or config.PRODUCTS
 		local def = bag[key] or {}
 		bag[key] = def
-		for _, f in ipairs(D.FIELDS) do
+		for _, f in ipairs(fields) do
 			def[f] = e[f]
 		end
 		if info and info[key] then
