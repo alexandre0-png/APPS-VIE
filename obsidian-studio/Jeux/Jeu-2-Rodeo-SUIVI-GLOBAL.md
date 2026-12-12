@@ -1,6 +1,6 @@
 # Rodéo : suivi global, mis à jour le 2026-12-12
 
-Branche d'intégration : `claude/jolly-cannon-w2wx5h` (jeu-2-rodeo/, HEAD 342a65a + peaufinage). Univers PRIVÉ, rien publié ni en vente. Tout est vérifié par les tests Lune (simulation, faux serveur et faux client) ; RIEN n'est encore testé dans Studio. Source détaillée : `jeu-2-rodeo/PROJECT_STATUS.md`. Checklist manuelle : `Jeu-2-Rodeo-A-TESTER-STUDIO.md`.
+Branche d'intégration : `claude/jolly-cannon-w2wx5h` (jeu-2-rodeo/, HEAD 342a65a + peaufinage). Univers PRIVÉ (vérifié à chaque publication ; versions privées jusqu'à la v90). Aucune publication publique. Tout est vérifié par les tests Lune (simulation, faux serveur et faux client) ; RIEN n'est encore testé dans Studio. Source détaillée : `jeu-2-rodeo/PROJECT_STATUS.md`. Checklist manuelle : `Jeu-2-Rodeo-A-TESTER-STUDIO.md`.
 
 ## 1. Fait et intégré
 | Thème | État réel |
@@ -27,4 +27,4 @@ Branche d'intégration : `claude/jolly-cannon-w2wx5h` (jeu-2-rodeo/, HEAD 342a65
 Voir `Jeu-2-Rodeo-A-TESTER-STUDIO.md` (ordre : course, caisses, lasso, monture, zoo, boutique, îles, boss, verrou). Points à risque connus : rendu et orientation des modèles FBX, limite de 31 `Highlight`, mise en page mobile, ProcessReceipt et DataStore réels, saccade du cavalier.
 
 ## 4. Décisions utilisateur en attente
-Sort des 4 passes côté Roblox ; mise en vente (`ShopCatalog.ForSale`) ; revive (45 R$, 3 par course) ; produits Mule (799 R$) et Pack Premier Rodéo (349 R$) créés HORS vente.
+Sort des 4 passes : TRANCHÉ (2026-12-12) : MountSlot, CustomPack, DailyBonus et SeasonPremium sont retirées de la vente sur Roblox (isForSale=false vérifié) et `Sale=false` en code, sans effet livré. `ShopCatalog.ForSale = true` est l'interrupteur global issu de « publie en live » (v60) : les garde-fous réels sont par produit (`Sale=false`) et l'univers PRIVÉ ; « Double pièces du zoo » (249 R$) reste en vente (effet livré). Revive 45 R$ (3 par course). Produits Mule (799 R$) et Pack Premier Rodéo (349 R$) créés HORS vente sur la plateforme. Décision à venir à la sortie : liste des produits mis en vente (sur « publie en live » seulement).
