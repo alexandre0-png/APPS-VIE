@@ -1,0 +1,118 @@
+-- ModuleScript : ReplicatedStorage/Shared/TooltipsData   (lot 24, G_SUIVI_DEMANDES P4-5)
+-- DONNÉES ET RÈGLES PURES des infobulles (aucun service Roblox) : explication courte d'une fonction au survol (souris), à l'appui long (toucher)
+-- ou à la sélection (manette). Le client (Tooltips.client.lua) ne fait qu'afficher le résultat de TooltipsData.resolve.
+-- Deux façons de reconnaître un bouton :
+--   1. par NOM (boutons fixes du HUD, ex. « Nav_shop ») : TooltipsData.BY_NAME ;
+--   2. par le DÉBUT de son texte (lignes de menus créées à la volée : « Vendre 25 », « Agrandir », « Installer », « Ouvrir », « Combattre ») :
+--      TooltipsData.BY_TEXT, comparaison sans accents ni casse, en début de texte seulement (« Revendre » ne déclenche pas « vendre »).
+-- Icônes : clés PNG de Config.ICONS (jamais d'emoji de créature) ; une icône inconnue n'est simplement pas affichée.
+-- Style : pas de += ni de continue (lanceur lupa).
+local TooltipsData = {}
+
+TooltipsData.TEXT_MAX = 90 -- explication courte : 90 caractères au plus (2 lignes sur téléphone)
+TooltipsData.HOVER_DELAY = 0.45 -- secondes de survol avant l'affichage (souris) : pas d'infobulle au simple passage
+TooltipsData.LONG_PRESS = 0.5 -- secondes d'appui (toucher) avant l'affichage ; l'action du bouton n'est alors PAS déclenchée au relâchement
+TooltipsData.SHOW_MAX = 4 -- secondes d'affichage au plus après un appui long ou une sélection manette (le survol, lui, dure tant que la souris reste)
+TooltipsData.MIN_TOUCH = 44 -- taille minimale (pixels) d'une cible tactile ajoutée par ce lot
+
+TooltipsData.BY_NAME = {
+	Nav_shop = { title = "Boutique", text = "Achète des œufs, des bonus et des améliorations.", icon = "r_cadeau" },
+	Nav_dex = { title = "Pets", text = "Ta collection : regarde, équipe ou vends tes pets et tes œufs.", icon = "egg_r1" },
+	Nav_quests = { title = "Missions", text = "Tes objectifs du moment : termine-les pour gagner des récompenses.", icon = "r_parchemin_xp" },
+	Nav_bonus = { title = "Bonus", text = "Cadeaux du jour, calendrier et récompenses à réclamer.", icon = "r_calendrier" },
+	Nav_top = { title = "Top", text = "Les meilleurs joueurs du serveur et ton classement.", icon = "ui_trophee" },
+	Nav_more = { title = "Plus", text = "Réglages, revoir la visite des lieux, rejouer le tutoriel.", icon = "ui_etoile" },
+	ArenaButton = { title = "Arène", text = "Combattre : forme une équipe de pets et affronte la tour des Dresseurs.", icon = "ui_epee" },
+}
+
+-- Ordre important : la première règle dont le préfixe correspond l'emporte.
+TooltipsData.BY_TEXT = {
+	{ prefix = "vendre les doublons", title = "Vendre les doublons", text = "Vend d'un coup tes pets en double (jamais ceux qui te suivent).", icon = "r_coins_m" },
+	{ prefix = "vendre", title = "Vendre", text = "Tu récupères des pièces et tu libères un emplacement.", icon = "r_coins_s" },
+	{ prefix = "agrandir", title = "Agrandir", text = "Ta base gagne de la place : plus d'œufs et de pets en même temps.", icon = "ui_etoile" },
+	{ prefix = "ameliorer", title = "Améliorer", text = "Rend cet élément plus efficace : revenu, vitesse ou protection.", icon = "ui_etoile" },
+	{ prefix = "installer", title = "Protéger", text = "Installe une protection : les voleurs ont plus de mal à chiper tes œufs.", icon = "ui_bouclier" },
+	{ prefix = "proteger", title = "Protéger", text = "Les voleurs mettent plus longtemps à chiper, ou échouent.", icon = "ui_bouclier" },
+	{ prefix = "ouvrir", title = "Ouvrir", text = "Ouvre-le pour découvrir ce qu'il contient.", icon = "r_coffre" },
+	{ prefix = "combattre", title = "Combattre", text = "Tes pets affrontent l'adversaire tour par tour : le type compte !", icon = "ui_epee" },
+	{ prefix = "acheter", title = "Acheter", text = "Paie avec tes pièces : l'achat est vérifié par le serveur.", icon = "r_coins_s" },
+	{ prefix = "eclore", title = "Faire éclore", text = "L'œuf éclot et révèle un pet : sa rareté est affichée.", icon = "egg_r1" },
+}
+
+-- Minuscules sans accents (lettres françaises courantes), espaces de tête retirés.
+local ACCENTS = {
+	["à"] = "a", ["â"] = "a", ["ä"] = "a", ["é"] = "e", ["è"] = "e", ["ê"] = "e", ["ë"] = "e", ["î"] = "i", ["ï"] = "i",
+	["ô"] = "o", ["ö"] = "o", ["ù"] = "u", ["û"] = "u", ["ü"] = "u", ["ç"] = "c", ["œ"] = "oe",
+	["À"] = "a", ["Â"] = "a", ["É"] = "e", ["È"] = "e", ["Ê"] = "e", ["Î"] = "i", ["Ô"] = "o", ["Ù"] = "u", ["Û"] = "u", ["Ç"] = "c", ["Œ"] = "oe",
+}
+function TooltipsData.fold(s)
+	if type(s) ~= "string" then
+		return ""
+	end
+	local out = s:sub(1, 200):gsub("[%z\1-\127\194-\244][\128-\191]*", function(ch)
+		return ACCENTS[ch] or ch
+	end)
+	out = out:lower():gsub("^[^%w]+", "") -- symboles et espaces de tête (« › Vendre », « 🛒 Acheter ») ignorés
+	return out
+end
+
+-- Infobulle d'un bouton : (nom de l'objet, texte affiché) -> { title, text, icon } ou nil.
+function TooltipsData.resolve(name, text)
+	if type(name) == "string" then
+		local byName = TooltipsData.BY_NAME[name]
+		if byName then
+			return byName
+		end
+	end
+	local f = TooltipsData.fold(text)
+	if f == "" then
+		return nil
+	end
+	for _, rule in ipairs(TooltipsData.BY_TEXT) do
+		if f:sub(1, #rule.prefix) == rule.prefix then
+			local nextCh = f:sub(#rule.prefix + 1, #rule.prefix + 1)
+			if nextCh == "" or not nextCh:match("%a") then -- mot entier (« Ouvrir » oui, « Ouvrirai » non)
+				return rule
+			end
+		end
+	end
+	return nil
+end
+
+-- Contrôle de cohérence (tests) : textes courts, non vides, sans emoji de créature (aucun caractère hors du plan multilingue de base).
+function TooltipsData.check()
+	local function ok(t)
+		return type(t) == "table" and type(t.title) == "string" and t.title ~= "" and type(t.text) == "string" and t.text ~= ""
+			and utf8.len(t.text) ~= nil and utf8.len(t.text) <= TooltipsData.TEXT_MAX and not t.text:find("[\240-\244]") and not t.title:find("[\240-\244]")
+	end
+	for k, t in pairs(TooltipsData.BY_NAME) do
+		if not ok(t) then
+			return false, "BY_NAME." .. tostring(k)
+		end
+	end
+	for i, t in ipairs(TooltipsData.BY_TEXT) do
+		if not ok(t) or type(t.prefix) ~= "string" or TooltipsData.fold(t.prefix) ~= t.prefix then
+			return false, "BY_TEXT[" .. i .. "]"
+		end
+	end
+	return true, ""
+end
+
+-- Position de l'infobulle (pixels) : au-dessus de la cible si la place le permet, sinon en dessous ; toujours dans l'écran (marge 8 px).
+-- target = { x, y, w, h } (coin haut-gauche), size = { w, h } de l'infobulle, screen = { w, h }.
+function TooltipsData.place(target, size, screen)
+	local tx, ty, tw, th = target.x or 0, target.y or 0, target.w or 0, target.h or 0
+	local w, h = size.w or 0, size.h or 0
+	local sw, sh = screen.w or 0, screen.h or 0
+	local m = 8
+	local x = tx + tw / 2 - w / 2
+	local y = ty - h - 6
+	if y < m then
+		y = ty + th + 6
+	end
+	x = math.max(m, math.min(x, sw - w - m))
+	y = math.max(m, math.min(y, sh - h - m))
+	return math.floor(x), math.floor(y)
+end
+
+return TooltipsData
