@@ -342,6 +342,9 @@ local GameConfig = {
 		PeakPerSpeed = 0.1,
 		PeakMax = 11,
 		AirSteer = 14, -- vitesse laterale en l'air (studs/s), a l'echelle des couloirs de 8 studs
+		AirSteerAccel = 70, -- R6 : la vitesse laterale d'avant-saut evolue progressivement vers la commande (pas de cassure)
+		AirDrag = 0.55, -- R6 : en l'air, vitesse horizontale x0,55 par seconde (freinage progressif, jamais de poussee)
+		MountStopDecel = 120, -- R6 : la monture quittee freine jusqu'a l'arret (studs/s par s : ~0,3 s depuis 38)
 		Grace = 0.2, -- delai de grace apres la fin de l'arc : le plongeon reste possible (le cavalier glisse) avant l'atterrissage
 		HoldDecay = 2, -- le maintien redescend 2x plus vite qu'il ne monte quand on relache ou que la cible sort de la zone
 		FallTime = 0.9, -- duree de la chute montree avant l'ecran de fin (chute = defaite, n'arrive plus apres un lasso rate)

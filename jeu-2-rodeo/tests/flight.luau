@@ -83,6 +83,10 @@ check(
 )
 
 -- 6. Vol complet avec capture
+-- vitesse en l'air sans freinage au-dessus d'un animal : v0 x AirDrag^T (refonte A, R6)
+local function dragOnly(st, v0)
+	return math.abs(st.Speed - v0 * f.AirDrag ^ st.T) < 1e-6
+end
 local function newFlight(speed, x, z)
 	return Flight.new({ X = x or 0, Z = z or 0, Y = 3, Speed = speed, Distance = 0 }, cfg)
 end
@@ -119,10 +123,13 @@ do
 	local log = run(st, { Dir = 0, Held = false, Specs = { far }, Animals = animals })
 	check("sans maintien : manque", st.Result == "missed")
 	check("sans maintien : aucune corde", not table.find(log, "Rope") and table.find(log, "Missed") ~= nil)
-	local expectedZ = -38 * (Flight.airTime(38, cfg) + f.Grace)
-	check("sans maintien : distance parcourue = vitesse x duree", math.abs(st.Z - expectedZ) < 38 * dt * 1.5)
+	-- refonte A (R6) : la vitesse d'avant-saut decroit en l'air (x AirDrag par seconde) : distance = integrale, plus v x t
+	local T = Flight.airTime(38, cfg) + f.Grace
+	local expectedZ = -38 * (1 - f.AirDrag ^ T) / -math.log(f.AirDrag)
+	check("sans maintien : distance parcourue = integrale de la vitesse", math.abs(st.Z - expectedZ) < 38 * dt * 1.5)
 	check("sans maintien : retombe a la hauteur de selle", st.Y == st.BaseY and st.Height == 0)
-	check("sans animal sous soi : aucun freinage", not table.find(log, "Brake") and st.Speed == 38)
+	-- refonte A (R6) : sans freinage au-dessus d'un animal, seule la decroissance AirDrag s'applique
+	check("sans animal sous soi : aucun freinage", not table.find(log, "Brake") and dragOnly(st, 38))
 end
 
 -- 7b. v87 : au-dessus d'un animal SANS rien presser : freinage progressif puis pose dessus a la fin de l'arc
@@ -168,11 +175,14 @@ do
 	local st = newFlight(38)
 	local side = { X = f.CatchRadius + 3, Z = -20, Name = "Zebra" } -- a cote, hors zone d'accroche
 	local log = run(st, { Dir = 0, Held = false, Specs = { side }, Animals = animals })
-	check("pas de freinage si l'animal est hors de la zone d'accroche", not table.find(log, "Brake") and st.Speed == 38)
+	check(
+		"pas de freinage si l'animal est hors de la zone d'accroche",
+		not table.find(log, "Brake") and dragOnly(st, 38)
+	)
 	local st2 = newFlight(38)
 	local taken = { X = 0, Z = -20, Name = "Zebra", Taken = true }
 	run(st2, { Dir = 0, Held = false, Specs = { taken }, Animals = animals })
-	check("pas de freinage au-dessus d'un animal deja pris", st2.Speed == 38 and st2.Result == "missed")
+	check("pas de freinage au-dessus d'un animal deja pris", dragOnly(st2, 38) and st2.Result == "missed")
 end
 
 -- 7e. v87 : PLONGEON (bouton lasso en l'air) : cible devant/en dessous acquise et atteinte en 0,25-0,4 s ; hors de portee = retombe

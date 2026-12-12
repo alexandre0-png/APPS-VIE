@@ -3,6 +3,8 @@
 -- v87 : en l'air, le bouton lasso PLONGE vers l'animal le plus proche devant/en dessous (diveTarget, portee DiveRange) ;
 -- au-dessus d'un animal (zone d'accroche Radius), la vitesse horizontale freine (brakeSpeed) et le cavalier se pose dessus
 -- a la fin de l'arc sans rien presser. "missed" = DEFAITE (regle du jeu : rater un animal fait perdre) hors tutoriel ; dans le tutoriel le serveur remet le cavalier en selle.
+-- R6 (refonte A) : au saut, la monture s'arrete ; le cavalier garde sa vitesse d'avant-saut, decroissante (AirDrag), et sa
+-- vitesse laterale (pilotee progressivement, AirSteerAccel) : aucune poussee vers l'avant.
 -- Le serveur cree l'etat avec Flight.new, l'avance avec Flight.step et applique les evenements (visuels, recompenses).
 
 local Flight = {}
@@ -29,9 +31,21 @@ function Flight.peak(speed: number, cfg): number
 	return clamp(f.PeakBase + f.PeakPerSpeed * math.max(speed, 0), f.PeakBase, f.PeakMax)
 end
 
--- Distance parcourue vers l'avant pendant un saut (vitesse conservee).
+-- R6 : en l'air, la vitesse horizontale d'avant-saut DECROIT (x AirDrag par seconde, jamais d'acceleration).
+function Flight.dragSpeed(speed: number, dt: number, cfg): number
+	if not (finite(speed) and finite(dt)) or dt <= 0 then
+		return finite(speed) and math.max(speed, 0) or 0
+	end
+	return math.max(speed, 0) * cfg.Flight.AirDrag ^ dt
+end
+
+-- Distance parcourue vers l'avant pendant l'arc (vitesse decroissante, sans freinage au-dessus d'un animal).
 function Flight.distance(speed: number, cfg): number
-	return math.max(speed, 0) * Flight.airTime(speed, cfg)
+	local v, t, k = math.max(speed, 0), Flight.airTime(speed, cfg), cfg.Flight.AirDrag
+	if k >= 1 then
+		return v * t
+	end
+	return v * (1 - k ^ t) / -math.log(k)
 end
 
 -- Rayon de la zone d'accroche (cercle au sol sous le cavalier) : CatchRadius, diminue avec la distance parcourue
@@ -171,6 +185,9 @@ function Flight.new(start, cfg, opts)
 		Radius = Flight.radius(start.Distance or 0, cfg) * rangeMult, -- zone d'accroche (freinage, atterrissage)
 		DiveRange = Flight.diveRange(cfg) * rangeMult, -- portee du plongeon
 		Speed0 = speed, -- vitesse du saut (plancher du freinage)
+		-- R6 : direction coherente : la vitesse laterale d'avant-saut est conservee (bornee a AirSteer), puis pilotee
+		LateralVel = finite(start.LateralVel) and clamp(start.LateralVel, -cfg.Flight.AirSteer, cfg.Flight.AirSteer)
+			or 0,
 		BrakeT = 0, -- freinage cumule (borne BrakeMaxTime)
 		Braking = false,
 		HoldTarget = nil,
@@ -213,10 +230,21 @@ function Flight.step(state, dt: number, ctx, cfg)
 	end
 
 	if state.Phase == "air" or state.Phase == "rope" then
-		-- avance : vitesse conservee (sauf freinage), direction laterale limitee, hauteur parabolique
+		-- avance (R6) : vitesse d'avant-saut decroissante (jamais de poussee), vitesse laterale continue (pas de cassure de
+		-- direction), hauteur parabolique
+		state.Speed = Flight.dragSpeed(state.Speed, dt, cfg)
 		state.Z -= state.Speed * dt
 		local dir = finite(ctx.Dir) and clamp(ctx.Dir, -1, 1) or 0
-		state.X = clamp(state.X + dir * f.AirSteer * dt, -cfg.FieldHalf, cfg.FieldHalf)
+		local lv = state.LateralVel or 0
+		local want = dir * f.AirSteer
+		local maxDelta = f.AirSteerAccel * dt
+		lv = lv < want and math.min(want, lv + maxDelta) or math.max(want, lv - maxDelta)
+		state.LateralVel = lv
+		local nx = clamp(state.X + lv * dt, -cfg.FieldHalf, cfg.FieldHalf)
+		if nx ~= state.X + lv * dt then
+			state.LateralVel = 0 -- contre le bord : plus de glissement lateral
+		end
+		state.X = nx
 		local u = clamp(state.T / state.Duration, 0, 1)
 		state.Height = state.Peak * 4 * u * (1 - u)
 		state.Y = state.BaseY + state.Height

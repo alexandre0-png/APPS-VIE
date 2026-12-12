@@ -1618,14 +1618,19 @@ local function finishCapture(run, spec)
 	end
 end
 
--- Saut : l'ancienne monture continue sa course (copie), le cavalier part avec la vitesse conservee.
+-- Saut (R6) : l'ancienne monture (copie) s'arrete ; le cavalier part avec sa vitesse d'avant-saut, qui decroit en l'air.
 local function startLeap(run)
 	local animal = Animals[run.Animal]
 	local seat = animal.RideHeight + GameConfig.SeatHeight
+	local opts = PerkRuntime.leapOpts(run.Perks[run.Animal]) -- saut plus loin / lasso agrandi selon l'habitat de la monture
+	if run.Tutorial then
+		-- entrainement indulgent : zone d'accroche et plongeon au maximum autorise (x Flight.RANGE_MULT_MAX)
+		opts = { DistanceMult = opts and opts.DistanceMult or 1, RangeMult = Flight.RANGE_MULT_MAX }
+	end
 	run.Flight = Flight.new(
-		{ X = run.X, Z = run.Z, Y = seat, Speed = run.Speed, Distance = run.Distance },
+		{ X = run.X, Z = run.Z, Y = seat, Speed = run.Speed, LateralVel = run.Vel, Distance = run.Distance },
 		GameConfig,
-		PerkRuntime.leapOpts(run.Perks[run.Animal]) -- saut plus loin / lasso agrandi selon l'habitat de la monture
+		opts
 	)
 	run.JumpT = nil
 	run.Switch = nil
@@ -1641,6 +1646,8 @@ local function startLeap(run)
 		end
 	end
 	ghost.Parent = run.Track.Folder
+	-- R6 : la monture quittee S'ARRETE (freinage MountStopDecel, animation de repos) : plus de course ni de glissement
+	pcall(AnimalRig.setState, ghost, "idle", 0)
 	run.Runaway = { Model = ghost, X = run.X, Z = run.Z, Speed = run.Speed, T = 0 }
 	run.Mount.Parent = nil
 	setLassoPose(run, true)
@@ -1734,10 +1741,10 @@ local function stepRunaway(run, dt)
 		return
 	end
 	runaway.T += dt
+	runaway.Speed = Rules.approach(runaway.Speed, 0, GameConfig.Flight.MountStopDecel * dt) -- R6 : freine jusqu'a l'arret
 	runaway.Z -= runaway.Speed * dt
-	runaway.Model:PivotTo(
-		CFrame.new(run.Track:WorldPosition(runaway.X, math.abs(math.sin(runaway.T * 9)) * 0.4, runaway.Z))
-	)
+	local bob = runaway.Speed > 1 and math.abs(math.sin(runaway.T * 9)) * 0.4 * math.min(1, runaway.Speed / 20) or 0
+	runaway.Model:PivotTo(CFrame.new(run.Track:WorldPosition(runaway.X, bob, runaway.Z)))
 	-- tant que le cavalier est en l'air, la monture reste (il peut retomber en selle si le plongeon rate)
 	if runaway.T >= GameConfig.Flight.RunawayTime and not run.Flight then
 		clearRunaway(run)
