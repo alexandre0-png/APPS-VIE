@@ -199,6 +199,9 @@ function TutorialUI:CurrentText()
 	if self.bravoUntil and os.clock() < self.bravoUntil then
 		return Guide.BRAVO
 	end
+	if self.flashUntil and os.clock() < self.flashUntil and self.running then
+		return self.flashText
+	end
 	local state = self.state
 	if state == nil or state.Finished or not self.running then
 		return nil
@@ -247,6 +250,27 @@ function TutorialUI:ShowBravo()
 		self:Refresh()
 		self.deps.OnBravoDone()
 	end)
+end
+
+-- Message bref DANS la bulle (ex. « RATÉ : DE RETOUR EN SELLE ») pendant la course d'entrainement, a la place de la
+-- consigne. Retourne false hors entrainement (l'appelant affiche alors son message habituel).
+function TutorialUI:Flash(text, seconds)
+	local state = self.state
+	if not (self.running and state ~= nil and not state.Finished) or self.bravoUntil then
+		return false
+	end
+	self.flashText = tostring(text or "")
+	self.flashUntil = os.clock() + (seconds or 1.5)
+	self.flashToken = (self.flashToken or 0) + 1
+	local token = self.flashToken
+	self:Refresh()
+	task.delay(seconds or 1.5, function()
+		if self.flashToken == token then
+			self.flashUntil = nil
+			self:Refresh()
+		end
+	end)
+	return true
 end
 
 -- Course en cours (true) ou retour au hub (false).

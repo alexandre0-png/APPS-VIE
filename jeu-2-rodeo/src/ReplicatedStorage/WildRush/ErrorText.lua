@@ -127,7 +127,7 @@ local REWRITE = {
 	["Récompense du boss en attente (synchronisation de ta session) : elle sera versée dans un instant."] = "Récompense du boss en route : elle arrive bientôt.",
 	["Sauvegarde du zoo impossible, réessaie dans un instant."] = ErrorText.REASONS.save_failed,
 	["Sauvegarde indisponible : cette partie ne sera pas enregistrée."] = false, -- la pastille du bateau le dit deja
-	["BONUS DE DÉPART : TU PEUX PAYER TA PREMIÈRE AMÉLIORATION"] = "Bonus de départ : ta première amélioration est payée !",
+	["BONUS DE DÉPART : TU PEUX PAYER TA PREMIÈRE AMÉLIORATION"] = "Bonus de départ : des pièces pour ta 1re amélioration !",
 }
 
 local function trim(s: string): string

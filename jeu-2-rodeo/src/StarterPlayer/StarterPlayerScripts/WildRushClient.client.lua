@@ -239,6 +239,15 @@ function toast.Clear()
 	toast.Label.Text = ""
 	toast.Label.Visible = false
 end
+-- Message serveur arrive pendant la course d'entrainement (cache par la bulle, ex. « Bonus de depart ») : garde pour
+-- etre montre au retour au zoo, 4 s (audit G5 : le joueur ne le voyait jamais).
+function toast.ShowPending()
+	local text = toast.Pending
+	toast.Pending = nil
+	if text then
+		toast.Show(text, 4)
+	end
+end
 
 -- Jauge COLERE : drapeau Launch ANGER_BAR (la secousse de la monture reste toujours, seule la barre disparait).
 local anger = { Token = 0 }
@@ -1313,6 +1322,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			layoutHud()
 			tutorialUI:SetRunning(false)
 			toast.Clear() -- au bateau, l'ecran reste degage : le message n'apparait que pour une nouvelle
+			toast.ShowPending() -- sauf un message garde pendant l'entrainement (bonus de depart)
 		end
 		pauseButton.Visible = false
 		hud.Distance.Visible = false
@@ -1341,6 +1351,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			})
 		end
 		inRun = true
+		hubState.tutorialRun = data.Tutorial == true -- course d'entrainement (messages gardes pour le retour au zoo)
 		hubMode = false
 		active = true
 		rideActive = true
@@ -1409,7 +1420,10 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 	elseif action == "Remount" then
 		-- retombee sans animal (entrainement) : de retour en selle, la course continue
 		endFlight()
-		toast.Show("RATÉ : DE RETOUR EN SELLE")
+		-- pendant l'entrainement, la bulle remplace le message : le rate s'affiche DANS la bulle (audit G5)
+		if not tutorialUI:Flash("RATÉ : DE RETOUR EN SELLE", 1.6) then
+			toast.Show("RATÉ : DE RETOUR EN SELLE")
+		end
 	elseif action == "Rope" then
 		playSound("Lasso")
 		fx:ThrowRope(data.TargetPos, data.RopeTime)
@@ -1444,6 +1458,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			if reviveUI:IsVisible() then
 				reviveUI:Feedback(text)
 			else
+				if toast.HiddenByTutorial or (inRun and hubState.tutorialRun) then
+					toast.Pending = text -- cache par la bulle ou vide par la fin d'entrainement : reaffiche au retour au zoo
+				end
 				toast.Show(text)
 			end
 		end

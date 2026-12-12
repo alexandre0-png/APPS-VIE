@@ -1666,6 +1666,18 @@ do
 						and t2 ~= t1
 						and Guide.wordCount(t2) <= 8
 				)
+				-- audit G5 : un plongeon rate pendant l'entrainement s'affiche DANS la bulle (le message de course est cache)
+				UpdateRemote.OnClientEvent:Fire("Remount", { Animal = "Buffalo" })
+				advance(0.1)
+				check(
+					"client : tutoriel : « RATÉ : DE RETOUR EN SELLE » visible dans la bulle",
+					bubble.Visible == true and bubble:FindFirstChild("Text").Text:find("RATÉ", 1, true) ~= nil
+				)
+				advance(1.7)
+				check(
+					"client : tutoriel : la consigne revient apres le rate",
+					bubble:FindFirstChild("Text").Text == t2
+				)
 				UpdateRemote.OnClientEvent:Fire("Tutorial", view(3, { Done = 2 }))
 				advance(0.1)
 				check("client : tutoriel : etape 3 silencieuse (rien a l'ecran)", bubble.Visible == false)
@@ -1679,6 +1691,8 @@ do
 				)
 				-- fin : etat termine + RunEnded -> « Bravo ! » puis retour au hub
 				local hubBefore = #rawget(Remotes.HubEnter, "_firedServer")
+				-- ordre reel du serveur : bonus de depart (Tutorial.ensureGrant), puis etat termine, puis RunEnded
+				UpdateRemote.OnClientEvent:Fire("Message", "BONUS DE DÉPART : TU PEUX PAYER TA PREMIÈRE AMÉLIORATION")
 				UpdateRemote.OnClientEvent:Fire("Tutorial", view(14, { Done = 3 }))
 				UpdateRemote.OnClientEvent:Fire("RunEnded", {
 					Distance = 200,
@@ -1707,6 +1721,17 @@ do
 					"client : tutoriel termine : plus de bulle ni de PASSER",
 					bubble.Visible == false and tgui.Skip.Visible == false
 				)
+				local bonusMsg = gui:FindFirstChild("Message")
+				check(
+					"client : tutoriel : bonus de depart montre au retour au zoo (des pieces, pas « payee »)",
+					bonusMsg.Visible == true
+						and bonusMsg.Text:find("Bonus de départ", 1, true) ~= nil
+						and bonusMsg.Text:find("pièces", 1, true) ~= nil
+						and bonusMsg.Text:find("payée", 1, true) == nil
+				)
+				-- un second retour au zoo ne remontre pas le bonus (garde consomme)
+				UpdateRemote.OnClientEvent:Fire("Hub", { Enabled = true, Center = roblox.Vector3.new(0, 0, 0) })
+				check("client : tutoriel : bonus de depart montre une seule fois", bonusMsg.Visible == false)
 				check("client : tutoriel : aucune erreur d'interface", #warnings == warn0)
 			end
 		end
