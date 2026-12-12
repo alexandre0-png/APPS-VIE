@@ -1203,6 +1203,9 @@ function Lot7.oddsAnnounce(s, i, def, p, odds, fx)
 			lab.TextColor3 = Config.TIERS[def.tier].color
 			lab.TextStrokeTransparency = 0
 			lab.Parent = bb
+			local cap = Instance.new("UITextSizeConstraint") -- polish : TextScaled borné
+			cap.MaxTextSize, cap.MinTextSize = 30, 12
+			cap.Parent = lab
 			bb.Parent = pad.part
 			game:GetService("Debris"):AddItem(bb, Config.HATCH_FX.billboardSeconds)
 		end)
@@ -2941,13 +2944,9 @@ local function fastTick(dt)
 	end
 end
 
--- Texte de l'étiquette d'un pet sur son emplacement. withEmoji = false quand l'icône PNG la remplace (pas de doublon).
-local function petLabel(s, sl, withEmoji)
-	local def = Config.PETS[sl.p]
+-- Texte de l'étiquette d'un pet sur son emplacement. Polish UI : jamais d'emoji de créature (règle du thème icônes) : sans PNG, le nom seul.
+local function petLabel(s, sl)
 	local head = Config.petName(sl.p, sl.s, sl.m) .. (sl.f == 2 and " ★2" or "") -- idée 2 : forme 2
-	if withEmoji then
-		head = def.emoji .. " " .. head
-	end
 	return head .. "\n+" .. Config.fmt(Config.petIncome(sl.p, sl.s, sl.m, sl.f) * gmult(s)) .. "/s"
 end
 -- URL de l'icône PNG d'une clé (publiée par le chargement d'icônes au démarrage) ; nil tant qu'elle n'est pas prête.
@@ -3023,7 +3022,7 @@ local function slowTick(dt)
 						if img and img.Image == "" then
 							img.Image = Lot7.iconUrl(key) or "" -- l'URL peut arriver après la pose : relue à chaque passage
 						end
-						local txt = petLabel(s, sl, key == nil or img == nil or img.Image == "")
+						local txt = petLabel(s, sl)
 						if lbl.Text ~= txt then
 							lbl.Text = txt
 						end
@@ -5682,7 +5681,11 @@ do
 		bb.Parent = ball
 		local lbl = Instance.new("TextLabel")
 		lbl.Size, lbl.BackgroundTransparency, lbl.Text, lbl.TextScaled, lbl.Font, lbl.TextColor3 = UDim2.fromScale(1, 1), 1, "🎉 " .. ev.name, true, Enum.Font.GothamBold, Color3.new(1, 1, 1)
+		lbl.TextStrokeTransparency = 0.3 -- polish : blanc lisible sur le ciel clair
 		lbl.Parent = bb
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MaxTextSize, cap.MinTextSize = 24, 10
+		cap.Parent = lbl
 	end
 	L15.placeEventDecor(false)
 	task.spawn(function()
@@ -5715,16 +5718,16 @@ do
 	ravensFolder.Parent = workspace
 
 	local MSG = {
-		invalid = "🐦‍⬛ Cible invalide.", self = "🐦‍⬛ Tu ne peux pas viser ta propre base.", noToken = "🐦‍⬛ Tu n'as plus de jeton de corbeau (Bonus > Corbeau chipeur).",
-		alreadyFlying = "🐦‍⬛ Ton corbeau est déjà en vol.", dailyLimit = "🐦‍⬛ Limite atteinte : " .. RV.dailyMax .. " vols à distance réussis par jour.",
-		castle = "🐦‍⬛ Pas de corbeau dans le mode Château.", newbie = "🐣 Protection débutant : pas de corbeau pour toi, ni contre toi.",
-		tooYoung = "🐦‍⬛ Le corbeau demande " .. RV.minPlayMinutes .. " min de jeu à toi et " .. RV.victimMinMinutes .. " min à ta cible.",
-		accountAge = "🐦‍⬛ Le corbeau demande un compte Roblox de " .. RV.minAccountAgeDays .. " jours au moins, pour toi comme pour ta cible.", recentlyStolen = "🛡 Cet œuf vient d'être volé par un corbeau : il est protégé un moment.", noSlot = "🐦‍⬛ Libère un emplacement dans ta base d'abord.",
-		levelGap = "🐦‍⬛ Cette base est trop petite pour ton corbeau.", victimShield = "🛡 Cette base est protégée pour l'instant.", victimCooldown = "🛡 Cette base a déjà reçu un corbeau récemment.",
+		invalid = "🐦 Cible invalide.", self = "🐦 Tu ne peux pas viser ta propre base.", noToken = "🐦 Tu n'as plus de jeton de corbeau (Bonus > Corbeau chipeur).",
+		alreadyFlying = "🐦 Ton corbeau est déjà en vol.", dailyLimit = "🐦 Limite atteinte : " .. RV.dailyMax .. " vols à distance réussis par jour.",
+		castle = "🐦 Pas de corbeau dans le mode Château.", newbie = "🐣 Protection débutant : pas de corbeau pour toi, ni contre toi.",
+		tooYoung = "🐦 Le corbeau demande " .. RV.minPlayMinutes .. " min de jeu à toi et " .. RV.victimMinMinutes .. " min à ta cible.",
+		accountAge = "🐦 Le corbeau demande un compte Roblox de " .. RV.minAccountAgeDays .. " jours au moins, pour toi comme pour ta cible.", recentlyStolen = "🛡 Cet œuf vient d'être volé par un corbeau : il est protégé un moment.", noSlot = "🐦 Libère un emplacement dans ta base d'abord.",
+		levelGap = "🐦 Cette base est trop petite pour ton corbeau.", victimShield = "🛡 Cette base est protégée pour l'instant.", victimCooldown = "🛡 Cette base a déjà reçu un corbeau récemment.",
 		grace = "🛡 Ce joueur vient d'arriver : ses œufs sont protégés.", doorClosed = "🔒 La porte de cette base est fermée : reviens dans quelques secondes.",
- friendBlocked = "🐦‍⬛ Ce joueur refuse les corbeaux de ses amis.", notEgg = "🐦‍⬛ Il faut un œuf en incubation.",
-		tier = "🐦‍⬛ Cet œuf est trop rare pour un corbeau.", eggShield = "🛡 Cet œuf est encore protégé.", tooLate = "🐦‍⬛ Cet œuf éclôt trop bientôt.",
-		targeted = "🐦‍⬛ Un corbeau vise déjà cet œuf.", gone = "🐦‍⬛ Joueur ou œuf introuvable.", busy = "🐦‍⬛ Patiente un instant.", cooldown = "🐦‍⬛ Ton corbeau se repose : encore quelques secondes.",
+ friendBlocked = "🐦 Ce joueur refuse les corbeaux de ses amis.", notEgg = "🐦 Il faut un œuf en incubation.",
+		tier = "🐦 Cet œuf est trop rare pour un corbeau.", eggShield = "🛡 Cet œuf est encore protégé.", tooLate = "🐦 Cet œuf éclôt trop bientôt.",
+		targeted = "🐦 Un corbeau vise déjà cet œuf.", gone = "🐦 Joueur ou œuf introuvable.", busy = "🐦 Patiente un instant.", cooldown = "🐦 Ton corbeau se repose : encore quelques secondes.",
 	}
 
 	local function inCastleMode(s)
@@ -5942,8 +5945,8 @@ do
 				end)
 			end
 			local tn = Config.TIERS[f.tier].name
-			notify(vs.player, "🐦‍⬛ Le corbeau de " .. f.thiefName .. " a emporté ton œuf " .. tn .. ". " .. (comp > 0 and ("Tu reçois 🪙 " .. Config.fmt(comp)) or "Pas d'indemnité (œuf non indemnisable ou plafond du jour atteint)") .. " et " .. math.floor(RV.postStealShield / 60) .. " min à l'abri des corbeaux.", "caught")
-			notify(s.player, "🐦‍⬛ Ton corbeau rapporte un œuf " .. tn .. " de " .. f.victimName .. " ! (temps restant conservé)", "steal")
+			notify(vs.player, "🐦 Le corbeau de " .. f.thiefName .. " a emporté ton œuf " .. tn .. ". " .. (comp > 0 and ("Tu reçois 🪙 " .. Config.fmt(comp)) or "Pas d'indemnité (œuf non indemnisable ou plafond du jour atteint)") .. " et " .. math.floor(RV.postStealShield / 60) .. " min à l'abri des corbeaux.", "caught")
+			notify(s.player, "🐦 Ton corbeau rapporte un œuf " .. tn .. " de " .. f.victimName .. " ! (temps restant conservé)", "steal")
 		else
 			refund(f) -- chassé ou annulé : jeton rendu, sans remboursement Robux
 			if bird then
@@ -5956,26 +5959,26 @@ do
 				end
 			end
 			if decision == "chased" then
-				notify(s.player, "🐦‍⬛ " .. f.victimName .. " a chassé ton corbeau. Jeton rendu.", "refuse")
-				notify(vs.player, "🐦‍⬛ Tu as chassé le corbeau de " .. f.thiefName .. " !", "claim")
+				notify(s.player, "🐦 " .. f.victimName .. " a chassé ton corbeau. Jeton rendu.", "refuse")
+				notify(vs.player, "🐦 Tu as chassé le corbeau de " .. f.thiefName .. " !", "claim")
 			elseif reason == "victimGone" then
-				notify(s.player, "🐦‍⬛ " .. f.victimName .. " a quitté la partie : ton corbeau rentre. Jeton rendu.")
+				notify(s.player, "🐦 " .. f.victimName .. " a quitté la partie : ton corbeau rentre. Jeton rendu.")
 			elseif reason == "eggGone" then
-				notify(s.player, "🐦‍⬛ L'œuf n'est plus là (éclos ou volé) : ton corbeau rentre. Jeton rendu.")
+				notify(s.player, "🐦 L'œuf n'est plus là (éclos ou volé) : ton corbeau rentre. Jeton rendu.")
 			elseif reason == "thiefGone" then
-				notify(vs.player, "🐦‍⬛ Le corbeau de " .. f.thiefName .. " est reparti.")
+				notify(vs.player, "🐦 Le corbeau de " .. f.thiefName .. " est reparti.")
 			elseif reason == "castle" then
-				notify(s.player, "🐦‍⬛ Un des deux joueurs est entré au Château : ton corbeau rentre. Jeton rendu.")
-				notify(vs.player, "🐦‍⬛ Le corbeau de " .. f.thiefName .. " est reparti.")
+				notify(s.player, "🐦 Un des deux joueurs est entré au Château : ton corbeau rentre. Jeton rendu.")
+				notify(vs.player, "🐦 Le corbeau de " .. f.thiefName .. " est reparti.")
 			elseif reason == "newbie" then
 				notify(s.player, "🐣 Protection débutant : ton corbeau rentre. Jeton rendu.")
 			elseif reason == "door" then
 				notify(s.player, "🔒 " .. f.victimName .. " a fermé sa porte : ton corbeau rentre. Jeton rendu.")
 				notify(vs.player, "🔒 Ta porte fermée a arrêté le corbeau de " .. f.thiefName .. " !", "claim")
 			elseif reason == "shutdown" then
-				notify(s.player, "🐦‍⬛ Le serveur ferme : ton corbeau rentre. Jeton rendu.")
+				notify(s.player, "🐦 Le serveur ferme : ton corbeau rentre. Jeton rendu.")
 			else
-				notify(s.player, "🐦‍⬛ Le vol a échoué (" .. tostring(reason) .. "). Jeton rendu.", "refuse")
+				notify(s.player, "🐦 Le vol a échoué (" .. tostring(reason) .. "). Jeton rendu.", "refuse")
 			end
 		end
 		RRaven:FireClient(vs.player, "end", { slot = f.slot, result = result })
@@ -6091,7 +6094,7 @@ do
 		if not root or not alive(s.player) or not inPlot(s, root) then
 			if os.clock() - (s.lastChaseMsg or -10) > 2 then
 				s.lastChaseMsg = os.clock()
-				notify(s.player, "🐦‍⬛ Reviens dans ta base pour chasser le corbeau !", "refuse")
+				notify(s.player, "🐦 Reviens dans ta base pour chasser le corbeau !", "refuse")
 			end
 			return
 		end
@@ -6207,7 +6210,7 @@ do
 				end)
 			end
 			s.data.tokens.remoteSteal = math.min(RV.tokenMax, s.data.tokens.remoteSteal + 1)
-			return notify(s.player, "🐦‍⬛ Ton corbeau n'a pas pu décoller. Jeton rendu.", "refuse")
+			return notify(s.player, "🐦 Ton corbeau n'a pas pu décoller. Jeton rendu.", "refuse")
 		end
 		-- enregistrement (opérations de table seulement : ne peut pas échouer à mi-chemin)
 		s.lastRavenGo = os.clock()
@@ -6218,8 +6221,8 @@ do
 		local okN, errN = pcall(function()
 			local tn = Config.TIERS[sl.t].name
 			RRaven:FireClient(vp, "alert", { who = f.thiefName, tier = sl.t, slot = slot, secs = RV.flightSeconds })
-			notify(vp, "🐦‍⬛ Le corbeau de " .. f.thiefName .. " vise ton œuf " .. tn .. " ! Touche l'œuf pour le chasser (" .. RV.flightSeconds .. " s).", "caught")
-			notify(s.player, "🐦‍⬛ Ton corbeau s'envole vers l'œuf " .. tn .. " de " .. f.victimName .. " (" .. RV.flightSeconds .. " s).", "event")
+			notify(vp, "🐦 Le corbeau de " .. f.thiefName .. " vise ton œuf " .. tn .. " ! Touche l'œuf pour le chasser (" .. RV.flightSeconds .. " s).", "caught")
+			notify(s.player, "🐦 Ton corbeau s'envole vers l'œuf " .. tn .. " de " .. f.victimName .. " (" .. RV.flightSeconds .. " s).", "event")
 			RRaven:FireClient(s.player, "flight", { to = f.victimName, tier = sl.t, secs = RV.flightSeconds })
 		end)
 		if not okN then
@@ -6244,10 +6247,10 @@ do
 		if n > 0 then
 			local held = Raven.held(s.data.tokens.remoteSteal, flights[s.player] ~= nil)
 			if not Raven.canBuy(Config, held, n) then
-				return false, "🐦‍⬛ Tu as déjà " .. held .. " jeton(s) : le maximum est " .. RV.tokenMax .. ". Utilise-en avant de finaliser cet achat (il sera livré automatiquement, rien n'est perdu)."
+				return false, "🐦 Tu as déjà " .. held .. " jeton(s) : le maximum est " .. RV.tokenMax .. ". Utilise-en avant de finaliser cet achat (il sera livré automatiquement, rien n'est perdu)."
 			end
 			s.data.tokens.remoteSteal = Raven.addTokens(Config, s.data.tokens.remoteSteal, n)
-			notify(s.player, "🐦‍⬛ +" .. n .. " jeton(s) de corbeau (" .. s.data.tokens.remoteSteal .. "/" .. RV.tokenMax .. ").", "buy")
+			notify(s.player, "🐦 +" .. n .. " jeton(s) de corbeau (" .. s.data.tokens.remoteSteal .. "/" .. RV.tokenMax .. ").", "buy")
 			return true
 		elseif name == "GoldenBelt" then
 			local G = Config.BELT.golden
@@ -6747,7 +6750,7 @@ do
 		local d = s.data
 		local pack = Config.REMOTE_STEAL.packs[key]
 		if pack and d.tokens.remoteSteal + pack > Config.REMOTE_STEAL.tokenMax then
-			return "🐦‍⬛ Tu as déjà " .. d.tokens.remoteSteal .. " jeton(s) de corbeau (" .. Config.REMOTE_STEAL.tokenMax .. " en réserve au plus) : utilise-en d'abord. Rien n'est débité."
+			return "🐦 Tu as déjà " .. d.tokens.remoteSteal .. " jeton(s) de corbeau (" .. Config.REMOTE_STEAL.tokenMax .. " en réserve au plus) : utilise-en d'abord. Rien n'est débité."
 		end
 		if key == "CalendarCatchup" and (tonumber(d.cal.catch) or 0) >= Config.CALENDAR.catchupMax then
 			return "📅 Tu as déjà " .. Config.CALENDAR.catchupMax .. " rattrapages en réserve : utilises-en d'abord. Rien n'est débité."

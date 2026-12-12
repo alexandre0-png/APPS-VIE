@@ -311,9 +311,17 @@ local function addBillboard(et, v, D, Config)
 		}, box)
 	end
 	line("Icone", v.emoji .. " " .. v.title, 4, 36, 28, rgb(v.color))
-	line("Prix", D.priceLine(v, Config), 42, 30, 20, Color3.fromRGB(255, 255, 255))
-	line("Exemple1", v.lines[1], 74, 24, 16, Color3.fromRGB(215, 215, 225))
-	line("Exemple2", v.lines[2], 98, 24, 16, Color3.fromRGB(215, 215, 225))
+	-- polish : 8 vendeurs autour du kiosque = 8 grandes cartes superposées. Le client (LabelFocus, tag FocusLabel) ne garde la carte complète que
+	-- pour le vendeur le plus proche ; les autres se réduisent au titre (CompactH) et cachent les lignes marquées Detail.
+	for _, d in ipairs({ line("Prix", D.priceLine(v, Config), 42, 30, 20, Color3.fromRGB(255, 255, 255)), line("Exemple1", v.lines[1], 74, 24, 16, Color3.fromRGB(215, 215, 225)), line("Exemple2", v.lines[2], 98, 24, 16, Color3.fromRGB(215, 215, 225)) }) do
+		d:SetAttribute("Detail", true)
+	end
+	gui:SetAttribute("FullW", B.width)
+	gui:SetAttribute("FullH", B.height)
+	gui:SetAttribute("CompactH", 44)
+	pcall(function()
+		game:GetService("CollectionService"):AddTag(gui, "FocusLabel")
+	end)
 	return gui
 end
 

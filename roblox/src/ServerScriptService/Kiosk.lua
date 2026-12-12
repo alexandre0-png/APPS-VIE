@@ -234,6 +234,17 @@ local function mk(class, props, parent)
 	return inst
 end
 
+-- Texte d'un panneau du kiosque (SurfaceGui) : marge de 6 % pour ne pas coller au cadre, taille bornée (polish : le texte touchait les bords).
+local function panelText(gui, p)
+	local t = mk("TextLabel", {
+		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = p.emoji .. " " .. p.title .. "\n" .. p.sub, TextScaled = true, Font = Enum.Font.GothamBold,
+		TextColor3 = rgb(p.color), TextStrokeTransparency = 0.5, TextStrokeColor3 = Color3.fromRGB(0, 0, 0),
+	}, gui)
+	mk("UIPadding", { PaddingLeft = UDim.new(0.06, 0), PaddingRight = UDim.new(0.06, 0), PaddingTop = UDim.new(0.08, 0), PaddingBottom = UDim.new(0.08, 0) }, t)
+	mk("UITextSizeConstraint", { MaxTextSize = 44, MinTextSize = 10 }, t)
+	return t
+end
+
 local function part(props, parent)
 	props.Anchored = true
 	if props.Material == nil then
@@ -281,10 +292,7 @@ local function buildProcedural(model, cx, cz, theta, D)
 		P({ Name = "Comptoir_" .. p.id, Size = Vector3.new(8, 2.6, 1.6), CFrame = CFrame.new(wx, y0 + 0.8 + 1.3, wz) * CFrame.Angles(0, theta + p.ang, 0), Color = Color3.fromRGB(150, 104, 62), Material = Enum.Material.WoodPlanks })
 		local board = P({ Name = p.part, Size = Vector3.new(7, 3.4, 0.4), CFrame = CFrame.new(ix, y0 + 0.8 + 4.5, iz) * CFrame.Angles(0, theta + p.ang, 0), Color = Color3.fromRGB(58, 44, 36), Material = Enum.Material.Wood })
 		local gui = mk("SurfaceGui", { Face = Enum.NormalId.Front, LightInfluence = 0, PixelsPerStud = 40 }, board)
-		mk("TextLabel", {
-			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = p.emoji .. " " .. p.title .. "\n" .. p.sub, TextScaled = true, Font = Enum.Font.GothamBold,
-			TextColor3 = rgb(p.color), TextStrokeTransparency = 0.5, TextStrokeColor3 = Color3.fromRGB(0, 0, 0),
-		}, gui)
+		panelText(gui, p)
 	end
 	return n
 end
@@ -480,10 +488,7 @@ function Kiosk.build(parent, center, config)
 				local cf = target.CFrame
 				local face = D.outwardFace(cf.RightVector.X, cf.RightVector.Z, cf.LookVector.X, cf.LookVector.Z, target.Position.X - cx, target.Position.Z - cz)
 				local gui = mk("SurfaceGui", { Face = Enum.NormalId[face], LightInfluence = 0, PixelsPerStud = D.PANEL_PPS or 40 }, target)
-				mk("TextLabel", {
-					Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = p.emoji .. " " .. p.title .. "\n" .. p.sub, TextScaled = true, Font = Enum.Font.GothamBold,
-					TextColor3 = rgb(p.color), TextStrokeTransparency = 0.5, TextStrokeColor3 = Color3.fromRGB(0, 0, 0),
-				}, gui)
+				panelText(gui, p)
 				info.panelGuis = (info.panelGuis or 0) + 1
 			end)
 		end

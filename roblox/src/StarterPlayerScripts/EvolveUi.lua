@@ -288,9 +288,22 @@ function EvolveUi.start(ctx)
 		end)
 	end
 
+	-- polish : une seule fenêtre à la fois (ctx.UiStyle = ReplicatedStorage/UiStyle, passé par Client) : ouvrir l'évolution ferme le menu, et inversement
+	local US = type(ctx.UiStyle) == "table" and ctx.UiStyle or nil
+	if US and ctx.player then
+		US.watchModal(ctx.player, "evolve", function()
+			if S.root.Visible and S.fx.Visible ~= true then -- jamais pendant l'animation d'évolution
+				S.root.Visible = false
+				EL.reset(S.flow)
+			end
+		end)
+	end
 	conn(S.open.Activated, function()
 		snd("click")
 		S.root.Visible = not S.root.Visible
+		if S.root.Visible and US and ctx.player then
+			US.claimModal(ctx.player, "evolve")
+		end
 		if S.root.Visible then
 			pcall(relayout)
 			S.sig = nil

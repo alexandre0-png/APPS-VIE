@@ -76,6 +76,15 @@ function HenUi.start(ctx)
 		end
 	end
 	self.close = close
+	-- polish : une seule fenêtre à la fois (ctx.UiStyle passé par Client) : le dialogue se ferme si le joueur ouvre un menu, et le ferme en s'ouvrant
+	local US = type(ctx.UiStyle) == "table" and ctx.UiStyle or nil
+	if US and player then
+		US.watchModal(player, "hen", function()
+			if dlg then
+				close()
+			end
+		end)
+	end
 
 	local function controls()
 		if not dlg or not frame then
@@ -179,6 +188,9 @@ function HenUi.start(ctx)
 			btn.Activated:Connect(function()
 				onButton(b.id)
 			end)
+		end
+		if US and player then
+			US.claimModal(player, "hen")
 		end
 		frame.Visible = true
 		typePage()

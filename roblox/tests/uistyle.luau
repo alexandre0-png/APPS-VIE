@@ -72,4 +72,92 @@ return function(env)
 		check(f .. " : non modifié par le style commun (aucune référence à UiStyle)", not has(fs.readFile("roblox/src/StarterPlayerScripts/" .. f), "UiStyle"))
 	end
 	check("BattleLayout.lua : non modifié par le style commun", not has(fs.readFile("roblox/src/ReplicatedStorage/BattleLayout.lua"), "UiStyle"))
+	suite("Polish UI : texte borné (UiStyle.fit) et une seule fenêtre modale (UiStyle.claimModal / watchModal)")
+	-- faux objets minimaux (Instance.new, enfants, attributs, signaux)
+	local FakeInst = {}
+	local function fakeLabel()
+		local o = { kids = {} }
+		function o:FindFirstChildOfClass(c)
+			for _, k in ipairs(self.kids) do
+				if k.ClassName == c then
+					return k
+				end
+			end
+			return nil
+		end
+		return setmetatable(o, { __newindex = function(t, k, v)
+			rawset(t, k, v)
+		end })
+	end
+	T.lab = fakeLabel()
+	FakeInst.new = function(class)
+		local c = { ClassName = class }
+		return setmetatable(c, { __newindex = function(t, k, v)
+			rawset(t, k, v)
+			if k == "Parent" and v ~= nil then
+				v.kids[#v.kids + 1] = t
+			end
+		end })
+	end
+	U.fit(FakeInst, T.lab, 14, 9)
+	T.c1 = T.lab:FindFirstChildOfClass("UITextSizeConstraint")
+	check("fit : TextScaled + une contrainte min 9 / max 14", T.lab.TextScaled == true and T.c1 ~= nil and T.c1.MaxTextSize == 14 and T.c1.MinTextSize == 9)
+	U.fit(FakeInst, T.lab, 20, 30)
+	check("fit rappelé : même contrainte réutilisée (pas de doublon), min ramené sous max", #T.lab.kids == 1 and T.c1.MaxTextSize == 20 and T.c1.MinTextSize == 20)
+	U.fit(FakeInst, T.lab)
+	check("fit sans tailles : max = TEXT.body, min = FIT_MIN", T.c1.MaxTextSize == U.TEXT.body and T.c1.MinTextSize == U.FIT_MIN)
+	check("fit : objet absent -> aucun plantage", U.fit(FakeInst, nil, 12) == nil)
+	local function fakePlayer()
+		local p = { attrs = {}, handlers = {} }
+		function p:SetAttribute(k, v)
+			self.attrs[k] = v
+			for _, h in ipairs(self.handlers[k] or {}) do
+				h()
+			end
+		end
+		function p:GetAttribute(k)
+			return self.attrs[k]
+		end
+		function p:GetAttributeChangedSignal(k)
+			local me = self
+			return { Connect = function(_, fn)
+				me.handlers[k] = me.handlers[k] or {}
+				table.insert(me.handlers[k], fn)
+				return { Disconnect = function() end }
+			end }
+		end
+		return p
+	end
+	T.pl = fakePlayer()
+	T.closed = {}
+	for _, name in ipairs({ "panel", "protections", "trade", "evolve", "hen" }) do
+		U.watchModal(T.pl, name, function()
+			T.closed[name] = (T.closed[name] or 0) + 1
+		end)
+	end
+	U.claimModal(T.pl, "protections")
+	check("ouvrir les protections ferme le menu, les échanges, l'évolution et la Mère Poule, pas elles-mêmes", T.closed.panel == 1 and T.closed.trade == 1 and T.closed.evolve == 1 and T.closed.hen == 1 and T.closed.protections == nil)
+	U.claimModal(T.pl, "panel")
+	check("rouvrir le menu ferme les protections ; l'attribut est local (UiModal)", T.closed.protections == 1 and T.closed.panel == 1 and T.pl:GetAttribute(U.MODAL_ATTR) == "panel" and U.MODAL_ATTR == "UiModal")
+	check("entrées invalides refusées sans erreur", U.claimModal(nil, "x") == false and U.claimModal(T.pl, "") == false and U.watchModal(T.pl, "x", nil) == nil)
+
+	suite("Polish UI : application (sources)")
+	local hubc = fs.readFile("roblox/src/Hub/StarterPlayerScripts/HubClient.client.lua")
+	local prot = fs.readFile("roblox/src/StarterPlayerScripts/ProtectionsUi.client.lua")
+	local trade = fs.readFile("roblox/src/StarterPlayerScripts/TradeUi.lua")
+	local battle = fs.readFile("roblox/src/StarterPlayerScripts/BattleUi.lua")
+	local sellers = fs.readFile("roblox/src/ServerScriptService/Sellers.lua")
+	check("Client : menu principal annonce son ouverture et se ferme pour une autre fenêtre", has(cli, 'L10.UiStyle.claimModal(player, "panel")') and has(cli, 'L10.UiStyle.watchModal(player, "panel"'))
+	check("Client : onglets, libellés de navigation, carte d'objectif, bannière, offre et carte PNJ bornés (L10.fit)", count(cli, "L10.fit(") >= 10 and has(cli, "L10.fit(b, L10.UiStyle.TEXT.tab, 9)"))
+	check("Client : boussole à largeur ajustée (AutomaticSize X) sur fond sombre", has(cli, "AutomaticSize = Enum.AutomaticSize.X, TextSize = 14, TextColor3 = COL.yellow"))
+	check("Client : aucune créature en emoji à l'éclosion (petText / emoji vides)", has(cli, "petText = nil,") and not has(cli, "petText = def.emoji") and not has(cli, "emoji = def.emoji"))
+	check("Protections, échanges, évolution, Mère Poule : même mécanisme de fenêtre unique", has(prot, 'UiStyle.claimModal(player, "protections")') and has(prot, 'UiStyle.watchModal(player, "protections", close)') and has(trade, 'UiStyle.claimModal(ctx.player, "trade")') and has(fs.readFile("roblox/src/StarterPlayerScripts/EvolveUi.lua"), 'US.claimModal(ctx.player, "evolve")') and has(fs.readFile("roblox/src/StarterPlayerScripts/HenUi.lua"), 'US.claimModal(player, "hen")'))
+	check("Arène : écran d'équipe dans la fenêtre unique par l'attribut UiModal (sans dépendre de UiStyle)", has(battle, 'player:SetAttribute("UiModal", "battle")') and not has(battle, "UiStyle"))
+	check("Hub : panneau Amis avec bouton fermer de 44 px et bouton Rejoindre de 44 px, palette UiStyle", has(hubc, "local closeBtn = make(\"TextButton\"") and has(hubc, "Size = UDim2.fromOffset(104, 44)") and has(hubc, "UiStyle.palette(Color3)"))
+	check("Échanges : texte sombre sur fond vert / jaune (contraste)", has(trade, "local function textOn(color)") and has(trade, "TextColor3 = textOn(color)"))
+	check("Vendeurs : carte complète pour le plus proche seulement (FocusLabel, FullH / CompactH, lignes Detail)", has(sellers, '"FocusLabel"') and has(sellers, 'SetAttribute("CompactH", 44)') and has(cli, 'GetAttribute("CompactH")'))
+	for _, f in ipairs({ "roblox/src/Hub/ServerScriptService/HubWorld.lua", "roblox/src/ServerScriptService/Kiosk.lua", "roblox/src/ServerScriptService/Activities.lua", "roblox/src/ServerScriptService/Protections.lua", "roblox/src/ServerScriptService/HubShop.lua" }) do
+		check(f:match("[^/]+$") .. " : étiquettes TextScaled bornées (UITextSizeConstraint)", has(fs.readFile(f), "UITextSizeConstraint"))
+	end
+	check("une seule famille de polices : plus de FredokaOne", not has(fs.readFile("roblox/src/ServerScriptService/Activities.lua"), "FredokaOne"))
 end

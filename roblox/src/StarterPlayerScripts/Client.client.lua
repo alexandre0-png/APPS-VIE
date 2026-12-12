@@ -122,6 +122,10 @@ end
 local function corner(o, r)
 	make("UICorner", { CornerRadius = UDim.new(0, r or L10.UiStyle.RADIUS.icon) }, o)
 end
+-- Polish UI : texte borné à sa boîte (TextScaled + UITextSizeConstraint, UiStyle.fit) : jamais de débordement ni de texte géant.
+function L10.fit(o, maxSize, minSize)
+	return L10.UiStyle.fit(Instance, o, maxSize, minSize)
+end
 -- Graphismes 6 : ombre légère (bandes noires très transparentes, hors de la surface du cadre : bas, et droite pour le panneau). Ne capte aucun clic.
 function L10.shadow(o, kind)
 	local sh = L10.UiStyle.SHADOW
@@ -283,10 +287,13 @@ speedSmall.Text = "VITESSE"
 
 local carryLbl = text(hudRoot, { Size = UDim2.fromOffset(170, 26), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 16, Text = "", BackgroundTransparency = 0.2, BackgroundColor3 = COL.pill })
 corner(carryLbl, 13)
+make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 8) }, carryLbl) -- polish : le texte ne touche plus le bord arrondi
 carryLbl.Visible = false
 
 local banner = text(hudRoot, { Size = UDim2.fromOffset(330, 40), TextWrapped = true, TextSize = 14, TextColor3 = COL.yellow, BackgroundTransparency = 0.12, BackgroundColor3 = COL.pill, Text = "", Visible = false })
 corner(banner, 15)
+make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }, banner)
+L10.fit(banner, 14, 10) -- polish : un événement au long descriptif ne déborde plus de la bannière
 make("UIStroke", { Color = COL.yellow, Thickness = 2 }, banner)
 
 -- Barre de vie (visible seulement quand les pv sont entamés) : rouge dégradé, contour épais, texte « ❤ 86/100 ». Attributs Hp / MaxHp du joueur (serveur).
@@ -316,6 +323,8 @@ make("UIListLayout", { Padding = UDim.new(0, 4), HorizontalAlignment = Enum.Hori
 
 local hint = text(hudRoot, { Size = UDim2.fromOffset(260, 44), TextSize = 14, TextColor3 = COL.dark, BackgroundColor3 = COL.yellow, BackgroundTransparency = 0, TextWrapped = true, Text = "", Visible = false })
 corner(hint, 12)
+make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, hint)
+L10.fit(hint, 14, 10)
 
 local function toast(msg, iconKey)
 	for _, c in ipairs(toasts:GetChildren()) do
@@ -362,8 +371,11 @@ end)
 local pop = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.3, 0), Size = UDim2.fromOffset(340, 240), BackgroundTransparency = 1, Visible = false, ZIndex = 10 }, gui)
 local popScale = make("UIScale", { Scale = 1 }, pop)
 local popRarity = text(pop, { Size = UDim2.new(1, 0, 0, 30), TextSize = 22, Text = "", TextStrokeTransparency = 0 })
+L10.popRarityFit = make("UITextSizeConstraint", { MinTextSize = 12, MaxTextSize = 28 }, popRarity) -- polish : « ⬆ AMÉLIORÉ ! Légendaire → Mythique » tient dans la carte
+popRarity.TextScaled = true
 local popEmoji = text(pop, { Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 110), TextSize = 96, Text = "" })
 local popName = text(pop, { Position = UDim2.fromOffset(0, 142), Size = UDim2.new(1, 0, 0, 36), TextSize = 28, Text = "", TextStrokeTransparency = 0 })
+L10.fit(popName, 28, 14) -- polish : nom long (taille + mutation + espèce) sans débordement
 local popInfo = text(pop, { Position = UDim2.fromOffset(0, 180), Size = UDim2.new(1, 0, 0, 28), TextSize = 20, Text = "", TextStrokeTransparency = 0 })
 local popOdds = text(pop, { Position = UDim2.fromOffset(0, 208), Size = UDim2.new(1, 0, 0, 24), TextSize = 16, Text = "", TextColor3 = COL.muted, TextStrokeTransparency = 0.4 })
 local popToken = 0
@@ -527,7 +539,7 @@ local function revealCard(info, viaFx, quiet)
 	TweenService:Create(popEmoji, TweenInfo.new(0.5, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
 	popRarity.Text = Config.tierAtLeast(def.tier, "announce") and ("★ " .. string.upper(tier.name) .. " ★") or string.upper(tier.name)
 	popRarity.TextColor3 = tier.color
-	popRarity.TextSize = Config.tierAtLeast(def.tier, "announce") and 28 or 20
+	L10.popRarityFit.MaxTextSize = Config.tierAtLeast(def.tier, "announce") and 28 or 20
 	popName.Text = Config.petName(info.p, info.s, info.m)
 	popName.TextColor3 = tier.color
 	popInfo.Text = tier.name .. "  ·  +" .. fmt(info.inc) .. "/s"
@@ -541,12 +553,12 @@ local function revealCard(info, viaFx, quiet)
 	local st = Reveal.style(Config, def.tier, oneIn, reduced)
 	if info.upgraded == true and Config.TIERS[info.egg] then
 		popRarity.Text = "⬆ AMÉLIORÉ ! " .. Config.TIERS[info.egg].name .. " → " .. tier.name
-		popRarity.TextSize = 22
+		L10.popRarityFit.MaxTextSize = 22
 	end
 	if st.secret then
 		popRarity.Text = "✦ " .. st.label .. " ✦"
 		popRarity.TextColor3 = st.color
-		popRarity.TextSize = 26
+		L10.popRarityFit.MaxTextSize = 26
 	end
 	if Config.REVEAL.Enabled and not viaFx then -- lot 10 : remplacé par HatchFx quand l'écran d'éclosion a tourné
 		RevealFx.play(gui, st, UDim2.new(0.5, 0, 0.3, -35))
@@ -648,7 +660,7 @@ function L10.hatch(info, def)
 	L10.active = L10.HatchFx.play(gui, plan, {
 		colors = { main = tier.color, second = tier.color2 },
 		rarityName = tier.name,
-		petText = def.emoji,
+		petText = nil, -- polish : jamais d'emoji de créature à la révélation (la carte revealCard montre l'icône PNG)
 		fmtOdds = L10.Odds.label,
 		sound = function(key)
 			L10.hatchSound(key, r, st)
@@ -728,7 +740,7 @@ function L10.hatch3d(info, def, r, o)
 		color = tier.color,
 		color2 = tier.color2,
 		sub = "+" .. fmt(info.inc or 0) .. "/s" .. (odds ~= "" and ("  ·  " .. odds) or ""),
-		emoji = def.emoji,
+		emoji = nil, -- polish : aucune créature en emoji (la scène 3D montre le modèle)
 		sizeScale = size and size.scale or 1,
 		jackpot = r >= 8 or (oneIn ~= nil and oneIn >= 1000000),
 		onReveal = function()
@@ -797,7 +809,8 @@ local function showIntro()
 end
 
 ---------------------------------------------------------------- Panneaux
-local panelFrame = make("Frame", { Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.8), BackgroundColor3 = COL.bg, Visible = false }, gui)
+local panelFrame = make("Frame", { Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.8), BackgroundColor3 = COL.bg, Visible = false, ZIndex = 20 }, gui)
+-- polish : ZIndex 20 : le menu passe au-dessus des widgets du HUD posés dans le même ScreenGui (barre du boss 8, carte d'éclosion 10)
 corner(panelFrame, L10.UiStyle.RADIUS.panel)
 make("UISizeConstraint", { MaxSize = Vector2.new(560, 470) }, panelFrame)
 make("UIStroke", { Color = COL.panel, Thickness = L10.UiStyle.STROKE.panel }, panelFrame)
@@ -908,7 +921,7 @@ local tabsDef = {
 	quests = { { "story", "📜 Histoire" }, { "puzzle", "🔮 Énigme" }, { "daily", "🎯 Quotidiennes" } },
 	bonus = { { "daily", "🎁 Bonus" }, { "cal", "📅 Calendrier" }, { "agenda", "📆 Agenda" }, { "act", "🗺️ Activités" } }, -- lot 23 : activités (coffres, boss, couveuse) ; -- lot 9b : calendrier des œufs sur 30 jours ; agenda : événements et récompenses à venir
 }
-local titles = { shop = "Boutique", dex = "Collection", quests = "Missions", bonus = "Bonus", top = "Classement", more = "Plus", raven = "🐦‍⬛ Corbeau", kiosk = "Kiosque" }
+local titles = { shop = "Boutique", dex = "Collection", quests = "Missions", bonus = "Bonus", top = "Classement", more = "Plus", raven = "🐦 Corbeau", kiosk = "Kiosque" }
 local ravenData = nil -- dernière liste de cibles reçue du serveur (lot 7)
 local function agoText(at) -- « il y a 5 min » d'après l'heure du serveur
 	local d = math.max(0, workspace:GetServerTimeNow() - (type(at) == "number" and at or 0))
@@ -1265,7 +1278,9 @@ function render()
 	if tabs then
 		for _, t in ipairs(tabs) do
 			local on = panel.tab == t[1]
-			local b = make("TextButton", { Size = UDim2.new(1 / #tabs, -6, 1, 0), BackgroundColor3 = on and COL.yellow or COL.panel, Text = t[2], Font = FONT, TextSize = L10.UiStyle.TEXT.tab, TextScaled = #tabs > 4, TextColor3 = on and COL.dark or COL.muted }, tabsFrame)
+			local b = make("TextButton", { Size = UDim2.new(1 / #tabs, -6, 1, 0), BackgroundColor3 = on and COL.yellow or COL.panel, Text = t[2], Font = FONT, TextSize = L10.UiStyle.TEXT.tab, TextColor3 = on and COL.dark or COL.muted }, tabsFrame)
+			L10.fit(b, L10.UiStyle.TEXT.tab, 9) -- polish : 6 onglets sur téléphone sans débordement, et jamais plus gros que TEXT.tab
+			make("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }, b)
 			corner(b, 17)
 			pressFx(b)
 			if (t[1] == "puzzle" and type(state.hen) == "table" and state.hen.alert == true) or (panel.name == "bonus" and ((t[1] == "cal" and type(state.cal) == "table" and state.cal.canToday == true) or (t[1] == "daily" and state.dailyReady))) then -- pastille « 1 » : l'énigme du jour, le calendrier ou le bonus attend
@@ -1392,7 +1407,7 @@ function render()
 			local d = state.dex[tostring(i)]
 			local tier = Config.TIERS[p.tier]
 			addRow({
-				icon = d and p.emoji or "❓", iconKey = d and L10.IconKeys.species(Config.BESTIARY, i) or nil, iconColor = d and tier.color or nil,
+				icon = d and "" or "❓", iconKey = d and (L10.IconKeys.species(Config.BESTIARY, i) or "") or nil, iconColor = d and tier.color or nil, -- polish : espèce sans PNG = case vide, jamais d'emoji de créature
 				title = d and p.name or ((state.passes and state.passes.Collector) and ("🔍 " .. string.sub(p.name, 1, 1) .. "… (" .. #p.name .. " lettres)") or "???"), titleColor = d and tier.color or COL.muted, -- lot 16 : indice de silhouette (passe Collectionneur)
 				desc = tier.name .. (d and (" · obtenu x" .. d.n .. " · record x" .. fmt(d.b)) or ""),
 			})
@@ -1516,7 +1531,7 @@ function render()
 					end
 				end
 				addRow({
-					icon = p.emoji, iconKey = L10.IconKeys.species(Config.BESTIARY, sl.p), badges = L10.IconKeys.badges(Config, sl.s, sl.m), iconColor = Config.TIERS[p.tier].color, title = Config.petName(sl.p, sl.s, sl.m),
+					icon = "", iconKey = L10.IconKeys.species(Config.BESTIARY, sl.p) or "", badges = L10.IconKeys.badges(Config, sl.s, sl.m), iconColor = Config.TIERS[p.tier].color, title = Config.petName(sl.p, sl.s, sl.m),
 					desc = "+" .. fmt(Config.petIncome(sl.p, sl.s, sl.m) * state.mult) .. "/s · 🎲 " .. L10.oddsText(sl.o) .. (equipped and " · te suit 🐾" or ""), -- lot 10 : « — » pour un pet éclos avant le compteur
 					btn2 = "🐾", btn2Color = equipped and COL.green or COL.dis,
 					onClick2 = function()
@@ -1799,7 +1814,7 @@ function render()
 			L15.renderBonus()
 		end -- lot 15 : série de 7 jours (remplace l'ancien bonus quotidien), sac d'œufs, quête bonus, quêtes de la semaine, événements
 		if state.tokens and state.tokens > 0 or Config.offerVisible(Config.PRODUCTS.RemoteSteal, false) then
-			addRow({ icon = "🐦‍⬛", title = "Corbeau chipeur : " .. (state.tokens or 0) .. "/" .. Config.REMOTE_STEAL.tokenMax .. " jeton(s)", desc = "Envoie un corbeau chercher un œuf en incubation chez un joueur du serveur.", btn = "Ouvrir", btnColor = COL.green, onClick = function()
+			addRow({ icon = "🐦", title = "Corbeau chipeur : " .. (state.tokens or 0) .. "/" .. Config.REMOTE_STEAL.tokenMax .. " jeton(s)", desc = "Envoie un corbeau chercher un œuf en incubation chez un joueur du serveur.", btn = "Ouvrir", btnColor = COL.green, onClick = function()
 				panel = { name = "raven", tab = "", confirm = false }
 				RAction:FireServer("ravenList")
 				render()
@@ -1810,7 +1825,7 @@ function render()
 		end
 	elseif panel.name == "raven" then
 		local RVc = Config.REMOTE_STEAL
-		addNote("🐦‍⬛ Jetons : " .. (state.tokens or 0) .. "/" .. RVc.tokenMax .. " · Vols restants aujourd'hui : " .. (state.ravenLeft or 0) .. "/" .. RVc.dailyMax .. ". Le corbeau vole " .. RVc.flightSeconds .. " s ; la victime peut le chasser (jeton rendu). Son nom t'est toujours montré, et le tien à elle.")
+		addNote("🐦 Jetons : " .. (state.tokens or 0) .. "/" .. RVc.tokenMax .. " · Vols restants aujourd'hui : " .. (state.ravenLeft or 0) .. "/" .. RVc.dailyMax .. ". Le corbeau vole " .. RVc.flightSeconds .. " s ; la victime peut le chasser (jeton rendu). Son nom t'est toujours montré, et le tien à elle.")
 		if not ravenData then
 			addNote("Chargement…")
 		elseif ravenData.blocked then
@@ -1826,7 +1841,7 @@ function render()
 				if panel.sel == tg.u then
 					for _, e in ipairs(tg.eggs) do
 						local t = Config.TIERS[e.t]
-						addRow({ icon = "🥚", iconColor = t.color, title = "Œuf " .. t.name, desc = "Éclôt dans " .. Config.fmtTime(e.left) .. " · emplacement " .. e.i, btn = "Envoyer 🐦‍⬛", btnColor = COL.yellow, onClick = function()
+						addRow({ icon = "🥚", iconColor = t.color, title = "Œuf " .. t.name, desc = "Éclôt dans " .. Config.fmtTime(e.left) .. " · emplacement " .. e.i, btn = "Envoyer 🐦", btnColor = COL.yellow, onClick = function()
 							RAction:FireServer("ravenGo", { u = tg.u, i = e.i })
 							hidePanel()
 						end })
@@ -1887,10 +1902,10 @@ function render()
 		-- <<< TRADE
 		do -- lot 7 : réglage du corbeau et journal « Qui m'a volé ? »
 			local blockOn = state.settings and state.settings.blockFriendRavens == true
-			addRow({ icon = "🐦‍⬛", title = "Refuser les corbeaux de mes amis", desc = blockOn and "Activé : tes amis ne peuvent pas t'envoyer de corbeau." or "Désactivé : touche pour refuser les corbeaux de tes amis.", btn = blockOn and "Activé" or "Désactivé", btnColor = blockOn and COL.green or COL.dis, onClick = function()
+			addRow({ icon = "🐦", title = "Refuser les corbeaux de mes amis", desc = blockOn and "Activé : tes amis ne peuvent pas t'envoyer de corbeau." or "Désactivé : touche pour refuser les corbeaux de tes amis.", btn = blockOn and "Activé" or "Désactivé", btnColor = blockOn and COL.green or COL.dis, onClick = function()
 				RAction:FireServer("setBlockRavens", not blockOn)
 			end })
-			addRow({ icon = "🐦‍⬛", title = "Corbeau chipeur", desc = (state.tokens or 0) .. " jeton(s) · menu des cibles", btn = "Ouvrir", btnColor = COL.green, onClick = function()
+			addRow({ icon = "🐦", title = "Corbeau chipeur", desc = (state.tokens or 0) .. " jeton(s) · menu des cibles", btn = "Ouvrir", btnColor = COL.green, onClick = function()
 				panel = { name = "raven", tab = "", confirm = false }
 				RAction:FireServer("ravenList")
 				render()
@@ -1899,7 +1914,7 @@ function render()
 			addNote("🕵️ Qui m'a volé ? (10 derniers vols)" .. (#log == 0 and " : personne pour l'instant." or ""))
 			for _, e in ipairs(log) do
 				local t = Config.TIERS[e.t]
-				addRow({ icon = e.k == "r" and "🐦‍⬛" or "🥷", title = e.n, desc = "Œuf " .. (t and t.name or "?") .. " · " .. (e.k == "r" and "corbeau" or "vol à pied") .. " · " .. agoText(e.at) })
+				addRow({ icon = e.k == "r" and "🐦" or "🥷", title = e.n, desc = "Œuf " .. (t and t.name or "?") .. " · " .. (e.k == "r" and "corbeau" or "vol à pied") .. " · " .. agoText(e.at) })
 			end
 		end
 		local cost = Config.rebirthCost(state.rb)
@@ -2041,6 +2056,7 @@ function openPanel(name)
 	end
 	playSound("menu")
 	panel = { name = name, tab = tabsDef[name] and tabsDef[name][1][1] or "", confirm = false }
+	L10.UiStyle.claimModal(player, "panel") -- polish : une seule fenêtre à la fois (protections, échanges, évolution, arène se ferment)
 	showPanel()
 	if name == "dex" and state and type(state.onb) == "table" and state.onb.id == "dex" then
 		RAction:FireServer("onbSeen", "dex") -- tutoriel unifié : accusé « Collection ouverte » (le serveur revérifie l'éclosion lui-même)
@@ -2053,6 +2069,11 @@ function openPanel(name)
 	render()
 end
 closeBtn.Activated:Connect(hidePanel)
+L10.UiStyle.watchModal(player, "panel", function()
+	if panel then
+		hidePanel()
+	end
+end)
 
 -- Manette et clavier : X = boutique, Y = missions, B (ou Échap) = fermer ; clavier B / M / Q / O. Un appui sur la touche du menu ouvert le ferme.
 -- (Config.HUD.shortcuts). À la manette, le premier bouton du menu est sélectionné pour naviguer avec le stick.
@@ -2104,7 +2125,7 @@ for _, n in ipairs(navDefs) do
 	end
 	local navText = navStyle and navStyle.text or COL.text
 	text(b, { Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 2), Text = n[2], TextSize = 22, TextColor3 = navText })
-	text(b, { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 33), Text = n[3], TextSize = 11, TextColor3 = navText })
+	L10.fit(text(b, { Size = UDim2.new(1, -4, 0, 14), Position = UDim2.fromOffset(2, 33), Text = n[3], TextSize = 11, TextColor3 = navText }), 11, 8) -- polish : « Boutique » / « Missions » tenaient mal dans 52 px
 	local dot = make("Frame", { Size = UDim2.fromOffset(13, 13), Position = UDim2.new(1, -14, 0, 1), BackgroundColor3 = COL.red, Visible = false, ZIndex = 5 }, b)
 	corner(dot, 7)
 	navDots[n[1]] = dot
@@ -2118,7 +2139,8 @@ local objCard = make("TextButton", { Size = UDim2.fromOffset(196, 78), Backgroun
 corner(objCard, 14)
 local objStroke = make("UIStroke", { Color = COL.panel, Thickness = 2 }, objCard)
 local objTitle = text(objCard, { Position = UDim2.fromOffset(8, 3), Size = UDim2.new(1, -16, 0, 17), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 14, TextColor3 = COL.yellow, Text = "", TextTruncate = Enum.TextTruncate.AtEnd })
-local objText = text(objCard, { Position = UDim2.fromOffset(8, 22), Size = UDim2.new(1, -16, 0, 34), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 14, TextColor3 = COL.text, TextWrapped = true, Text = "" })
+local objText = text(objCard, { Position = UDim2.fromOffset(8, 22), Size = UDim2.new(1, -16, 0, 38), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 14, TextColor3 = COL.text, TextWrapped = true, Text = "" })
+L10.fit(objText, 14, 10) -- polish : un objectif de 3 lignes ne recouvre plus la barre de progression
 local objBarBg = make("Frame", { Position = UDim2.fromOffset(8, 63), Size = UDim2.new(1, -16, 0, 8), BackgroundColor3 = COL.bg }, objCard)
 corner(objBarBg, 4)
 local objBar = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = COL.green }, objBarBg)
@@ -2216,6 +2238,8 @@ end
 local offerCard = text(hudRoot, { Size = UDim2.fromOffset(260, 44), TextSize = 14, TextColor3 = COL.dark, BackgroundColor3 = COL.green, BackgroundTransparency = 0, TextWrapped = true, Text = "", Visible = false })
 offerCard.Active = true
 corner(offerCard, 12)
+make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 44) }, offerCard) -- polish : le texte ne passe plus sous le ✕
+L10.fit(offerCard, 14, 10)
 -- lot 26 (P4-6) : ✕ = zone d'appui 44 x 44 (toute la hauteur de la carte, à droite), pastille visible de 26 px conservée (enfant « Face »)
 local offerClose = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(44, 44), BackgroundTransparency = 1, Text = "", ZIndex = 3 }, offerCard)
 corner(make("TextLabel", { Name = "Face", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = COL.panel, Text = "✕", Font = FONT, TextSize = 14, TextColor3 = COL.text, Active = false, ZIndex = 4 }, offerClose), 13)
@@ -2481,7 +2505,7 @@ RRaven.OnClientEvent:Connect(function(kind, data)
 		ravenCard.Visible = true
 		task.spawn(function()
 			while token == ravenToken and os.clock() < ends do
-				ravenCard.Text = "🐦‍⬛ Le corbeau de " .. string.sub(data.who, 1, 24) .. " vise ton œuf " .. (tier and tier.name or "") .. " !\nTouche l'œuf pour le chasser (" .. math.ceil(ends - os.clock()) .. " s)."
+				ravenCard.Text = "🐦 Le corbeau de " .. string.sub(data.who, 1, 24) .. " vise ton œuf " .. (tier and tier.name or "") .. " !\nTouche l'œuf pour le chasser (" .. math.ceil(ends - os.clock()) .. " s)."
 				task.wait(0.2)
 			end
 			if token == ravenToken then
@@ -2506,16 +2530,20 @@ do
 	local function tierName15(t)
 		return Config.TIERS[t] and Config.TIERS[t].name or "?"
 	end
-	L15.card = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -110), Size = UDim2.fromOffset(380, 156), BackgroundColor3 = COL.bg, BackgroundTransparency = 0.04, Visible = false, ZIndex = 22 }, gui)
+	L15.card = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -110), Size = UDim2.new(0.94, 0, 0, 156), BackgroundColor3 = COL.bg, BackgroundTransparency = 0.04, Visible = false, ZIndex = 22 }, gui)
+	make("UISizeConstraint", { MaxSize = Vector2.new(380, 156) }, L15.card) -- polish : tient sur un écran étroit (était 380 px fixes)
 	corner(L15.card, 16)
 	make("UIStroke", { Color = COL.yellow, Thickness = 2 }, L15.card)
 	L15.title = text(L15.card, { Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 16, TextColor3 = COL.yellow, Text = "", ZIndex = 23 })
 	L15.body = text(L15.card, { Position = UDim2.fromOffset(12, 32), Size = UDim2.new(1, -24, 0, 72), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextSize = 14, Font = Enum.Font.Gotham, Text = "", ZIndex = 23 })
 	L15.b1 = make("TextButton", { Position = UDim2.new(0, 12, 1, -50), Size = UDim2.new(0.5, -18, 0, 44), Font = FONT, TextSize = 14, Text = "", BackgroundColor3 = COL.green, TextColor3 = COL.dark, ZIndex = 23 }, L15.card)
 	L15.b2 = make("TextButton", { Position = UDim2.new(0.5, 6, 1, -50), Size = UDim2.new(0.5, -18, 0, 44), Font = FONT, TextSize = 14, Text = "", BackgroundColor3 = COL.dis, TextColor3 = COL.text, ZIndex = 23 }, L15.card)
+	L10.fit(L15.title, 16, 11)
+	L10.fit(L15.body, 14, 10) -- polish : « Tu donnes / Tu reçois » d'un échange long ne déborde plus sur les boutons
 	for _, b in ipairs({ L15.b1, L15.b2 }) do
 		corner(b, 10)
 		pressFx(b)
+		L10.fit(b, 14, 10)
 	end
 	-- Modèle du PNJ : Blender (publié par le serveur) ou repli procédural (corps, tête, couleur du personnage).
 	local NPC_TINT = { pip = Color3.fromRGB(196, 140, 80), nora = Color3.fromRGB(120, 110, 200), lina = Color3.fromRGB(70, 170, 90), bruno = Color3.fromRGB(150, 90, 60), kai = Color3.fromRGB(235, 235, 240) }
@@ -2684,7 +2712,7 @@ do
 	end
 	local function busyNow()
 		local cam = workspace.CurrentCamera
-		return (cam and cam.CameraType == Enum.CameraType.Scriptable) or (state ~= nil and (state.carry or 0) > 0)
+		return (cam and cam.CameraType == Enum.CameraType.Scriptable) or (state ~= nil and (state.carry or 0) > 0) or panelFrame.Visible -- polish : la carte du PNJ attend la fermeture du menu (plus de superposition)
 	end
 	L15.b1.Activated:Connect(function()
 		local o = L15.offer
@@ -3080,7 +3108,7 @@ task.spawn(function()
 		if key and ends then
 			for _, e in ipairs(Config.EVENTS) do
 				if e.key == key then
-					banner.Text = e.emoji .. " " .. e.name .. " · " .. e.desc .. " · " .. math.max(0, ends - os.time()) .. "s"
+					banner.Text = e.emoji .. " " .. e.name .. " · " .. e.desc .. " · " .. Config.fmtTime(math.max(0, ends - os.time())) -- polish : « 4m05 » (format du jeu) au lieu de « 245s »
 					banner.Visible = true
 				end
 			end
@@ -3444,7 +3472,7 @@ end
 
 -- Énigme de la Mère Poule (lot 6) : dialogue, ❗, plumes, berceuse. Sous pcall : une erreur ici ne doit jamais bloquer le reste du client.
 pcall(function()
-	henUi = HenUi.start({ Config = Config, Riddle = Riddle, player = player, gui = gui, make = make, corner = corner, COL = COL, FONT = FONT, RAction = RAction, RHen = RHen, playSound = playSound })
+	henUi = HenUi.start({ Config = Config, Riddle = Riddle, UiStyle = L10.UiStyle, player = player, gui = gui, make = make, corner = corner, COL = COL, FONT = FONT, RAction = RAction, RHen = RHen, playSound = playSound })
 	if state then
 		henUi.onState(state)
 	end
@@ -3495,6 +3523,19 @@ task.spawn(function()
 				if txt then
 					txt.TextTransparency = mode == "reduced" and 0.35 or 0
 				end
+				local fullW, fullH, compactH = g:GetAttribute("FullW"), g:GetAttribute("FullH"), g:GetAttribute("CompactH")
+				if type(fullW) == "number" and type(fullH) == "number" and type(compactH) == "number" then -- polish (vendeurs) : carte complète pour le plus proche, titre seul pour les autres
+					local h = mode == "full" and fullH or compactH
+					if g:GetAttribute("FocusH") ~= h then
+						g:SetAttribute("FocusH", h)
+						g.Size = UDim2.fromOffset(fullW, h)
+						for _, d in ipairs(g:GetDescendants()) do
+							if d:GetAttribute("Detail") == true and d:IsA("GuiObject") then
+								d.Visible = mode == "full"
+							end
+						end
+					end
+				end
 			end
 		end
 	end
@@ -3530,7 +3571,7 @@ end)
 -- Lot 17 (idée 2) : écran « ✨ Évoluer » (désactivé tant que Config.EVOLUTION.enabled = false : affiche « bientôt », aucun envoi). Logique pure : Shared/EvolveLayout.
 pcall(function()
 	local Shared = ReplicatedStorage:WaitForChild("Shared")
-	require(script.Parent:WaitForChild("EvolveUi")).start({ Config = Config, Evolution = require(Shared:WaitForChild("Evolution")), Layout = require(Shared:WaitForChild("EvolveLayout")), player = player, gui = gui, FONT = FONT, RAction = RAction, REvo = L15.REvo, playSound = playSound, getState = function() return state end, reduced = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled })
+	require(script.Parent:WaitForChild("EvolveUi")).start({ Config = Config, Evolution = require(Shared:WaitForChild("Evolution")), Layout = require(Shared:WaitForChild("EvolveLayout")), player = player, gui = gui, FONT = FONT, RAction = RAction, REvo = L15.REvo, playSound = playSound, UiStyle = L10.UiStyle, getState = function() return state end, reduced = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled })
 end)
 
 -- >>> LOT 26 (P4-6) : colonne de droite (✨ évolution, ⚔️ arène, 🗺 carte) à 44 px, replacée à gauche du menu quand elle le chevaucherait (Layout.side)
@@ -3644,8 +3685,12 @@ end)
 
 -- Boussole : flèche vers la prochaine zone (la plus avancée débloquée), avec distance et temps de marche ; masquée une fois sur place.
 do
-	local arrow = text(hudRoot, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 132), Size = UDim2.fromOffset(190, 24), TextSize = 14, TextColor3 = COL.yellow, TextStrokeTransparency = 0.4, Text = "", Visible = false })
-	local pointer = text(arrow, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -2, 0.5, 0), Size = UDim2.fromOffset(26, 26), TextSize = 22, TextColor3 = COL.yellow, Text = "⬆", ZIndex = 3 })
+	-- polish : largeur ajustée au texte (« Domaine de Mara · 164 m (11 s) » débordait des 190 px), fond sombre pour rester lisible sur le ciel et l'herbe
+	local arrow = text(hudRoot, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 132), Size = UDim2.fromOffset(0, 24), AutomaticSize = Enum.AutomaticSize.X, TextSize = 14, TextColor3 = COL.yellow, TextStrokeTransparency = 0.6, BackgroundColor3 = COL.pill, BackgroundTransparency = 0.35, Text = "", Visible = false })
+	corner(arrow, 12)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, arrow)
+	make("UISizeConstraint", { MaxSize = Vector2.new(320, 24) }, arrow)
+	local pointer = text(arrow, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -12, 0.5, 0), Size = UDim2.fromOffset(26, 26), TextSize = 22, TextColor3 = COL.yellow, Text = "⬆", ZIndex = 3 }) -- -12 : hors de la marge intérieure de 10 px
 	task.spawn(function()
 		while true do
 			task.wait(0.25)

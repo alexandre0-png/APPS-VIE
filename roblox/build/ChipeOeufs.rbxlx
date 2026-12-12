@@ -115,6 +115,9 @@ local ok = pcall(function()
 	local tc = Instance.new("UICorner")
 	tc.CornerRadius = UDim.new(0, 6)
 	tc.Parent = track
+	local tmax = Instance.new("UISizeConstraint") -- polish : barre plafonnée à 520 px sur grand écran (70 % d'un écran 4K = barre interminable)
+	tmax.MaxSize = Vector2.new(520, 12)
+	tmax.Parent = track
 
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
@@ -1122,8 +1125,8 @@ Config.PRODUCTS = {
 	Revive = { id = 3734229323, robux = 49, name = "Relance immédiate", emoji = "💫", desc = "Au Château : repars aussitôt là où tu es tombé, pv rétablis, sans compter la défaite. Si l'offre a expiré : une Potion de pièces (revenus x2, 15 min) à la place." },
 	ServerLuck = { id = 3736121217, robux = 129, name = "Pluie de pièces pour tous", emoji = "🌧️", desc = "10 min : revenus de pièces x1,5 pour TOUS les joueurs du serveur. Ton nom est remercié. Durées cumulables." },
 	GoldenBelt = { id = 3736121227, robux = 99, name = "Tapis doré", emoji = "🌟", desc = "10 min : le tapis du marché livre un œuf toutes les 4 s au lieu de 5, pour tout le serveur (mêmes raretés que le tapis standard). Durées cumulables." },
-	RemoteSteal = { id = 3736121232, robux = 79, name = "Corbeau chipeur", emoji = "🐦‍⬛", desc = "1 jeton de vol à distance. Le corbeau tente de rapporter un œuf en incubation d'un joueur du serveur. La victime peut le chasser ; si ça échoue, ton jeton t'est rendu." },
-	RemoteStealPack = { id = 3736121238, robux = 199, name = "3 Corbeaux chipeurs", emoji = "🐦‍⬛", desc = "3 jetons de vol à distance." },
+	RemoteSteal = { id = 3736121232, robux = 79, name = "Corbeau chipeur", emoji = "🐦", desc = "1 jeton de vol à distance. Le corbeau tente de rapporter un œuf en incubation d'un joueur du serveur. La victime peut le chasser ; si ça échoue, ton jeton t'est rendu." },
+	RemoteStealPack = { id = 3736121238, robux = 199, name = "3 Corbeaux chipeurs", emoji = "🐦", desc = "3 jetons de vol à distance." },
 	-- Lot 9b : rattrapage d'UN jour manqué du calendrier (29 R$). ID 0 = à créer dans le Creator Hub (A_FAIRE_UTILISATEUR.md) : tant que l'ID vaut 0, l'achat est désactivé
 	-- (restent les deux rattrapages gratuits : jour de grâce et 3 missions). Livre un jeton de rattrapage (profil cal.catch), jamais un tirage au sort payant.
 	CalendarCatchup = { id = 3736695392, robux = 29, name = "Rattrapage du calendrier", emoji = "📅", desc = "Rattrape UN jour manqué du calendrier de 30 jours : tu en choisis le jour, la récompense est celle affichée sur la carte." },
@@ -24515,6 +24518,54 @@ function UiStyle.shadowStrips(kind)
 	return strips
 end
 
+-- Polish UI : texte ajusté à sa boîte (TextScaled borné). Un TextScaled seul grossit sans limite dans une grande boîte et rapetisse jusqu'à
+-- l'illisible dans une petite : on borne toujours entre MIN et la taille voulue. Instance injectée (Instance.new) : le module reste sans service.
+UiStyle.FIT_MIN = 9
+function UiStyle.fit(Instance, label, maxSize, minSize)
+	if label == nil or type(Instance) ~= "table" and type(Instance) ~= "userdata" then
+		return label
+	end
+	local maxS = (type(maxSize) == "number" and maxSize > 0) and maxSize or UiStyle.TEXT.body
+	local minS = (type(minSize) == "number" and minSize > 0) and math.min(minSize, maxS) or math.min(UiStyle.FIT_MIN, maxS)
+	label.TextScaled = true
+	local c = label:FindFirstChildOfClass("UITextSizeConstraint")
+	if c == nil then
+		c = Instance.new("UITextSizeConstraint")
+		c.Parent = label
+	end
+	c.MaxTextSize = math.floor(maxS)
+	c.MinTextSize = math.floor(minS)
+	return label
+end
+
+-- Polish UI : une seule fenêtre modale à la fois. Chaque fenêtre (menu principal, protections, échanges, évolution, arène, Mère Poule) annonce son
+-- ouverture par un attribut LOCAL du joueur (jamais répliqué au serveur) ; les autres se ferment en le voyant changer. Aucun module ne connaît les autres.
+UiStyle.MODAL_ATTR = "UiModal"
+function UiStyle.claimModal(player, name)
+	if player == nil or type(name) ~= "string" or name == "" then
+		return false
+	end
+	local ok = pcall(function()
+		player:SetAttribute(UiStyle.MODAL_ATTR, name)
+	end)
+	return ok
+end
+-- La fenêtre `name` se ferme (onOther(nouveauNom)) dès qu'une AUTRE fenêtre s'ouvre. Retourne la connexion (ou nil).
+function UiStyle.watchModal(player, name, onOther)
+	if player == nil or type(name) ~= "string" or type(onOther) ~= "function" then
+		return nil
+	end
+	local ok, conn = pcall(function()
+		return player:GetAttributeChangedSignal(UiStyle.MODAL_ATTR):Connect(function()
+			local v = player:GetAttribute(UiStyle.MODAL_ATTR)
+			if type(v) == "string" and v ~= name then
+				pcall(onOther, v)
+			end
+		end)
+	end)
+	return ok and conn or nil
+end
+
 return UiStyle
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX68"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Music (graphismes 9 : musique par zone). Logique PURE, sans service Roblox.
 -- Une piste par zone (hub = village et parcelles, arène, château), volume bas, coupée pendant un combat (interface de combat ouverte), fondus enchaînés,
@@ -32529,6 +32580,9 @@ function Lot7.oddsAnnounce(s, i, def, p, odds, fx)
 			lab.TextColor3 = Config.TIERS[def.tier].color
 			lab.TextStrokeTransparency = 0
 			lab.Parent = bb
+			local cap = Instance.new("UITextSizeConstraint") -- polish : TextScaled borné
+			cap.MaxTextSize, cap.MinTextSize = 30, 12
+			cap.Parent = lab
 			bb.Parent = pad.part
 			game:GetService("Debris"):AddItem(bb, Config.HATCH_FX.billboardSeconds)
 		end)
@@ -34267,13 +34321,9 @@ local function fastTick(dt)
 	end
 end
 
--- Texte de l'étiquette d'un pet sur son emplacement. withEmoji = false quand l'icône PNG la remplace (pas de doublon).
-local function petLabel(s, sl, withEmoji)
-	local def = Config.PETS[sl.p]
+-- Texte de l'étiquette d'un pet sur son emplacement. Polish UI : jamais d'emoji de créature (règle du thème icônes) : sans PNG, le nom seul.
+local function petLabel(s, sl)
 	local head = Config.petName(sl.p, sl.s, sl.m) .. (sl.f == 2 and " ★2" or "") -- idée 2 : forme 2
-	if withEmoji then
-		head = def.emoji .. " " .. head
-	end
 	return head .. "\n+" .. Config.fmt(Config.petIncome(sl.p, sl.s, sl.m, sl.f) * gmult(s)) .. "/s"
 end
 -- URL de l'icône PNG d'une clé (publiée par le chargement d'icônes au démarrage) ; nil tant qu'elle n'est pas prête.
@@ -34349,7 +34399,7 @@ local function slowTick(dt)
 						if img and img.Image == "" then
 							img.Image = Lot7.iconUrl(key) or "" -- l'URL peut arriver après la pose : relue à chaque passage
 						end
-						local txt = petLabel(s, sl, key == nil or img == nil or img.Image == "")
+						local txt = petLabel(s, sl)
 						if lbl.Text ~= txt then
 							lbl.Text = txt
 						end
@@ -37008,7 +37058,11 @@ do
 		bb.Parent = ball
 		local lbl = Instance.new("TextLabel")
 		lbl.Size, lbl.BackgroundTransparency, lbl.Text, lbl.TextScaled, lbl.Font, lbl.TextColor3 = UDim2.fromScale(1, 1), 1, "🎉 " .. ev.name, true, Enum.Font.GothamBold, Color3.new(1, 1, 1)
+		lbl.TextStrokeTransparency = 0.3 -- polish : blanc lisible sur le ciel clair
 		lbl.Parent = bb
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MaxTextSize, cap.MinTextSize = 24, 10
+		cap.Parent = lbl
 	end
 	L15.placeEventDecor(false)
 	task.spawn(function()
@@ -37041,16 +37095,16 @@ do
 	ravensFolder.Parent = workspace
 
 	local MSG = {
-		invalid = "🐦‍⬛ Cible invalide.", self = "🐦‍⬛ Tu ne peux pas viser ta propre base.", noToken = "🐦‍⬛ Tu n'as plus de jeton de corbeau (Bonus > Corbeau chipeur).",
-		alreadyFlying = "🐦‍⬛ Ton corbeau est déjà en vol.", dailyLimit = "🐦‍⬛ Limite atteinte : " .. RV.dailyMax .. " vols à distance réussis par jour.",
-		castle = "🐦‍⬛ Pas de corbeau dans le mode Château.", newbie = "🐣 Protection débutant : pas de corbeau pour toi, ni contre toi.",
-		tooYoung = "🐦‍⬛ Le corbeau demande " .. RV.minPlayMinutes .. " min de jeu à toi et " .. RV.victimMinMinutes .. " min à ta cible.",
-		accountAge = "🐦‍⬛ Le corbeau demande un compte Roblox de " .. RV.minAccountAgeDays .. " jours au moins, pour toi comme pour ta cible.", recentlyStolen = "🛡 Cet œuf vient d'être volé par un corbeau : il est protégé un moment.", noSlot = "🐦‍⬛ Libère un emplacement dans ta base d'abord.",
-		levelGap = "🐦‍⬛ Cette base est trop petite pour ton corbeau.", victimShield = "🛡 Cette base est protégée pour l'instant.", victimCooldown = "🛡 Cette base a déjà reçu un corbeau récemment.",
+		invalid = "🐦 Cible invalide.", self = "🐦 Tu ne peux pas viser ta propre base.", noToken = "🐦 Tu n'as plus de jeton de corbeau (Bonus > Corbeau chipeur).",
+		alreadyFlying = "🐦 Ton corbeau est déjà en vol.", dailyLimit = "🐦 Limite atteinte : " .. RV.dailyMax .. " vols à distance réussis par jour.",
+		castle = "🐦 Pas de corbeau dans le mode Château.", newbie = "🐣 Protection débutant : pas de corbeau pour toi, ni contre toi.",
+		tooYoung = "🐦 Le corbeau demande " .. RV.minPlayMinutes .. " min de jeu à toi et " .. RV.victimMinMinutes .. " min à ta cible.",
+		accountAge = "🐦 Le corbeau demande un compte Roblox de " .. RV.minAccountAgeDays .. " jours au moins, pour toi comme pour ta cible.", recentlyStolen = "🛡 Cet œuf vient d'être volé par un corbeau : il est protégé un moment.", noSlot = "🐦 Libère un emplacement dans ta base d'abord.",
+		levelGap = "🐦 Cette base est trop petite pour ton corbeau.", victimShield = "🛡 Cette base est protégée pour l'instant.", victimCooldown = "🛡 Cette base a déjà reçu un corbeau récemment.",
 		grace = "🛡 Ce joueur vient d'arriver : ses œufs sont protégés.", doorClosed = "🔒 La porte de cette base est fermée : reviens dans quelques secondes.",
- friendBlocked = "🐦‍⬛ Ce joueur refuse les corbeaux de ses amis.", notEgg = "🐦‍⬛ Il faut un œuf en incubation.",
-		tier = "🐦‍⬛ Cet œuf est trop rare pour un corbeau.", eggShield = "🛡 Cet œuf est encore protégé.", tooLate = "🐦‍⬛ Cet œuf éclôt trop bientôt.",
-		targeted = "🐦‍⬛ Un corbeau vise déjà cet œuf.", gone = "🐦‍⬛ Joueur ou œuf introuvable.", busy = "🐦‍⬛ Patiente un instant.", cooldown = "🐦‍⬛ Ton corbeau se repose : encore quelques secondes.",
+ friendBlocked = "🐦 Ce joueur refuse les corbeaux de ses amis.", notEgg = "🐦 Il faut un œuf en incubation.",
+		tier = "🐦 Cet œuf est trop rare pour un corbeau.", eggShield = "🛡 Cet œuf est encore protégé.", tooLate = "🐦 Cet œuf éclôt trop bientôt.",
+		targeted = "🐦 Un corbeau vise déjà cet œuf.", gone = "🐦 Joueur ou œuf introuvable.", busy = "🐦 Patiente un instant.", cooldown = "🐦 Ton corbeau se repose : encore quelques secondes.",
 	}
 
 	local function inCastleMode(s)
@@ -37268,8 +37322,8 @@ do
 				end)
 			end
 			local tn = Config.TIERS[f.tier].name
-			notify(vs.player, "🐦‍⬛ Le corbeau de " .. f.thiefName .. " a emporté ton œuf " .. tn .. ". " .. (comp > 0 and ("Tu reçois 🪙 " .. Config.fmt(comp)) or "Pas d'indemnité (œuf non indemnisable ou plafond du jour atteint)") .. " et " .. math.floor(RV.postStealShield / 60) .. " min à l'abri des corbeaux.", "caught")
-			notify(s.player, "🐦‍⬛ Ton corbeau rapporte un œuf " .. tn .. " de " .. f.victimName .. " ! (temps restant conservé)", "steal")
+			notify(vs.player, "🐦 Le corbeau de " .. f.thiefName .. " a emporté ton œuf " .. tn .. ". " .. (comp > 0 and ("Tu reçois 🪙 " .. Config.fmt(comp)) or "Pas d'indemnité (œuf non indemnisable ou plafond du jour atteint)") .. " et " .. math.floor(RV.postStealShield / 60) .. " min à l'abri des corbeaux.", "caught")
+			notify(s.player, "🐦 Ton corbeau rapporte un œuf " .. tn .. " de " .. f.victimName .. " ! (temps restant conservé)", "steal")
 		else
 			refund(f) -- chassé ou annulé : jeton rendu, sans remboursement Robux
 			if bird then
@@ -37282,26 +37336,26 @@ do
 				end
 			end
 			if decision == "chased" then
-				notify(s.player, "🐦‍⬛ " .. f.victimName .. " a chassé ton corbeau. Jeton rendu.", "refuse")
-				notify(vs.player, "🐦‍⬛ Tu as chassé le corbeau de " .. f.thiefName .. " !", "claim")
+				notify(s.player, "🐦 " .. f.victimName .. " a chassé ton corbeau. Jeton rendu.", "refuse")
+				notify(vs.player, "🐦 Tu as chassé le corbeau de " .. f.thiefName .. " !", "claim")
 			elseif reason == "victimGone" then
-				notify(s.player, "🐦‍⬛ " .. f.victimName .. " a quitté la partie : ton corbeau rentre. Jeton rendu.")
+				notify(s.player, "🐦 " .. f.victimName .. " a quitté la partie : ton corbeau rentre. Jeton rendu.")
 			elseif reason == "eggGone" then
-				notify(s.player, "🐦‍⬛ L'œuf n'est plus là (éclos ou volé) : ton corbeau rentre. Jeton rendu.")
+				notify(s.player, "🐦 L'œuf n'est plus là (éclos ou volé) : ton corbeau rentre. Jeton rendu.")
 			elseif reason == "thiefGone" then
-				notify(vs.player, "🐦‍⬛ Le corbeau de " .. f.thiefName .. " est reparti.")
+				notify(vs.player, "🐦 Le corbeau de " .. f.thiefName .. " est reparti.")
 			elseif reason == "castle" then
-				notify(s.player, "🐦‍⬛ Un des deux joueurs est entré au Château : ton corbeau rentre. Jeton rendu.")
-				notify(vs.player, "🐦‍⬛ Le corbeau de " .. f.thiefName .. " est reparti.")
+				notify(s.player, "🐦 Un des deux joueurs est entré au Château : ton corbeau rentre. Jeton rendu.")
+				notify(vs.player, "🐦 Le corbeau de " .. f.thiefName .. " est reparti.")
 			elseif reason == "newbie" then
 				notify(s.player, "🐣 Protection débutant : ton corbeau rentre. Jeton rendu.")
 			elseif reason == "door" then
 				notify(s.player, "🔒 " .. f.victimName .. " a fermé sa porte : ton corbeau rentre. Jeton rendu.")
 				notify(vs.player, "🔒 Ta porte fermée a arrêté le corbeau de " .. f.thiefName .. " !", "claim")
 			elseif reason == "shutdown" then
-				notify(s.player, "🐦‍⬛ Le serveur ferme : ton corbeau rentre. Jeton rendu.")
+				notify(s.player, "🐦 Le serveur ferme : ton corbeau rentre. Jeton rendu.")
 			else
-				notify(s.player, "🐦‍⬛ Le vol a échoué (" .. tostring(reason) .. "). Jeton rendu.", "refuse")
+				notify(s.player, "🐦 Le vol a échoué (" .. tostring(reason) .. "). Jeton rendu.", "refuse")
 			end
 		end
 		RRaven:FireClient(vs.player, "end", { slot = f.slot, result = result })
@@ -37417,7 +37471,7 @@ do
 		if not root or not alive(s.player) or not inPlot(s, root) then
 			if os.clock() - (s.lastChaseMsg or -10) > 2 then
 				s.lastChaseMsg = os.clock()
-				notify(s.player, "🐦‍⬛ Reviens dans ta base pour chasser le corbeau !", "refuse")
+				notify(s.player, "🐦 Reviens dans ta base pour chasser le corbeau !", "refuse")
 			end
 			return
 		end
@@ -37533,7 +37587,7 @@ do
 				end)
 			end
 			s.data.tokens.remoteSteal = math.min(RV.tokenMax, s.data.tokens.remoteSteal + 1)
-			return notify(s.player, "🐦‍⬛ Ton corbeau n'a pas pu décoller. Jeton rendu.", "refuse")
+			return notify(s.player, "🐦 Ton corbeau n'a pas pu décoller. Jeton rendu.", "refuse")
 		end
 		-- enregistrement (opérations de table seulement : ne peut pas échouer à mi-chemin)
 		s.lastRavenGo = os.clock()
@@ -37544,8 +37598,8 @@ do
 		local okN, errN = pcall(function()
 			local tn = Config.TIERS[sl.t].name
 			RRaven:FireClient(vp, "alert", { who = f.thiefName, tier = sl.t, slot = slot, secs = RV.flightSeconds })
-			notify(vp, "🐦‍⬛ Le corbeau de " .. f.thiefName .. " vise ton œuf " .. tn .. " ! Touche l'œuf pour le chasser (" .. RV.flightSeconds .. " s).", "caught")
-			notify(s.player, "🐦‍⬛ Ton corbeau s'envole vers l'œuf " .. tn .. " de " .. f.victimName .. " (" .. RV.flightSeconds .. " s).", "event")
+			notify(vp, "🐦 Le corbeau de " .. f.thiefName .. " vise ton œuf " .. tn .. " ! Touche l'œuf pour le chasser (" .. RV.flightSeconds .. " s).", "caught")
+			notify(s.player, "🐦 Ton corbeau s'envole vers l'œuf " .. tn .. " de " .. f.victimName .. " (" .. RV.flightSeconds .. " s).", "event")
 			RRaven:FireClient(s.player, "flight", { to = f.victimName, tier = sl.t, secs = RV.flightSeconds })
 		end)
 		if not okN then
@@ -37570,10 +37624,10 @@ do
 		if n > 0 then
 			local held = Raven.held(s.data.tokens.remoteSteal, flights[s.player] ~= nil)
 			if not Raven.canBuy(Config, held, n) then
-				return false, "🐦‍⬛ Tu as déjà " .. held .. " jeton(s) : le maximum est " .. RV.tokenMax .. ". Utilise-en avant de finaliser cet achat (il sera livré automatiquement, rien n'est perdu)."
+				return false, "🐦 Tu as déjà " .. held .. " jeton(s) : le maximum est " .. RV.tokenMax .. ". Utilise-en avant de finaliser cet achat (il sera livré automatiquement, rien n'est perdu)."
 			end
 			s.data.tokens.remoteSteal = Raven.addTokens(Config, s.data.tokens.remoteSteal, n)
-			notify(s.player, "🐦‍⬛ +" .. n .. " jeton(s) de corbeau (" .. s.data.tokens.remoteSteal .. "/" .. RV.tokenMax .. ").", "buy")
+			notify(s.player, "🐦 +" .. n .. " jeton(s) de corbeau (" .. s.data.tokens.remoteSteal .. "/" .. RV.tokenMax .. ").", "buy")
 			return true
 		elseif name == "GoldenBelt" then
 			local G = Config.BELT.golden
@@ -38073,7 +38127,7 @@ do
 		local d = s.data
 		local pack = Config.REMOTE_STEAL.packs[key]
 		if pack and d.tokens.remoteSteal + pack > Config.REMOTE_STEAL.tokenMax then
-			return "🐦‍⬛ Tu as déjà " .. d.tokens.remoteSteal .. " jeton(s) de corbeau (" .. Config.REMOTE_STEAL.tokenMax .. " en réserve au plus) : utilise-en d'abord. Rien n'est débité."
+			return "🐦 Tu as déjà " .. d.tokens.remoteSteal .. " jeton(s) de corbeau (" .. Config.REMOTE_STEAL.tokenMax .. " en réserve au plus) : utilise-en d'abord. Rien n'est débité."
 		end
 		if key == "CalendarCatchup" and (tonumber(d.cal.catch) or 0) >= Config.CALENDAR.catchupMax then
 			return "📅 Tu as déjà " .. Config.CALENDAR.catchupMax .. " rattrapages en réserve : utilises-en d'abord. Rien n'est débité."
@@ -45772,6 +45826,17 @@ local function mk(class, props, parent)
 	return inst
 end
 
+-- Texte d'un panneau du kiosque (SurfaceGui) : marge de 6 % pour ne pas coller au cadre, taille bornée (polish : le texte touchait les bords).
+local function panelText(gui, p)
+	local t = mk("TextLabel", {
+		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = p.emoji .. " " .. p.title .. "\n" .. p.sub, TextScaled = true, Font = Enum.Font.GothamBold,
+		TextColor3 = rgb(p.color), TextStrokeTransparency = 0.5, TextStrokeColor3 = Color3.fromRGB(0, 0, 0),
+	}, gui)
+	mk("UIPadding", { PaddingLeft = UDim.new(0.06, 0), PaddingRight = UDim.new(0.06, 0), PaddingTop = UDim.new(0.08, 0), PaddingBottom = UDim.new(0.08, 0) }, t)
+	mk("UITextSizeConstraint", { MaxTextSize = 44, MinTextSize = 10 }, t)
+	return t
+end
+
 local function part(props, parent)
 	props.Anchored = true
 	if props.Material == nil then
@@ -45819,10 +45884,7 @@ local function buildProcedural(model, cx, cz, theta, D)
 		P({ Name = "Comptoir_" .. p.id, Size = Vector3.new(8, 2.6, 1.6), CFrame = CFrame.new(wx, y0 + 0.8 + 1.3, wz) * CFrame.Angles(0, theta + p.ang, 0), Color = Color3.fromRGB(150, 104, 62), Material = Enum.Material.WoodPlanks })
 		local board = P({ Name = p.part, Size = Vector3.new(7, 3.4, 0.4), CFrame = CFrame.new(ix, y0 + 0.8 + 4.5, iz) * CFrame.Angles(0, theta + p.ang, 0), Color = Color3.fromRGB(58, 44, 36), Material = Enum.Material.Wood })
 		local gui = mk("SurfaceGui", { Face = Enum.NormalId.Front, LightInfluence = 0, PixelsPerStud = 40 }, board)
-		mk("TextLabel", {
-			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = p.emoji .. " " .. p.title .. "\n" .. p.sub, TextScaled = true, Font = Enum.Font.GothamBold,
-			TextColor3 = rgb(p.color), TextStrokeTransparency = 0.5, TextStrokeColor3 = Color3.fromRGB(0, 0, 0),
-		}, gui)
+		panelText(gui, p)
 	end
 	return n
 end
@@ -46018,10 +46080,7 @@ function Kiosk.build(parent, center, config)
 				local cf = target.CFrame
 				local face = D.outwardFace(cf.RightVector.X, cf.RightVector.Z, cf.LookVector.X, cf.LookVector.Z, target.Position.X - cx, target.Position.Z - cz)
 				local gui = mk("SurfaceGui", { Face = Enum.NormalId[face], LightInfluence = 0, PixelsPerStud = D.PANEL_PPS or 40 }, target)
-				mk("TextLabel", {
-					Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = p.emoji .. " " .. p.title .. "\n" .. p.sub, TextScaled = true, Font = Enum.Font.GothamBold,
-					TextColor3 = rgb(p.color), TextStrokeTransparency = 0.5, TextStrokeColor3 = Color3.fromRGB(0, 0, 0),
-				}, gui)
+				panelText(gui, p)
 				info.panelGuis = (info.panelGuis or 0) + 1
 			end)
 		end
@@ -46761,6 +46820,12 @@ local function planche(model, text, fx, fz, color)
 		t.TextColor3 = color or Color3.fromRGB(255, 240, 200)
 		t.TextStrokeTransparency = 0.4
 		t.Parent = gui
+		local pad = Instance.new("UIPadding") -- polish : marge et taille bornée (le texte touchait le bord de la planche)
+		pad.PaddingLeft, pad.PaddingRight = UDim.new(0.05, 0), UDim.new(0.05, 0)
+		pad.Parent = t
+		local cap = Instance.new("UITextSizeConstraint") -- polish : TextScaled borné
+		cap.MaxTextSize, cap.MinTextSize = 44, 10
+		cap.Parent = t
 	end)
 	return ok
 end
@@ -47194,9 +47259,17 @@ local function addBillboard(et, v, D, Config)
 		}, box)
 	end
 	line("Icone", v.emoji .. " " .. v.title, 4, 36, 28, rgb(v.color))
-	line("Prix", D.priceLine(v, Config), 42, 30, 20, Color3.fromRGB(255, 255, 255))
-	line("Exemple1", v.lines[1], 74, 24, 16, Color3.fromRGB(215, 215, 225))
-	line("Exemple2", v.lines[2], 98, 24, 16, Color3.fromRGB(215, 215, 225))
+	-- polish : 8 vendeurs autour du kiosque = 8 grandes cartes superposées. Le client (LabelFocus, tag FocusLabel) ne garde la carte complète que
+	-- pour le vendeur le plus proche ; les autres se réduisent au titre (CompactH) et cachent les lignes marquées Detail.
+	for _, d in ipairs({ line("Prix", D.priceLine(v, Config), 42, 30, 20, Color3.fromRGB(255, 255, 255)), line("Exemple1", v.lines[1], 74, 24, 16, Color3.fromRGB(215, 215, 225)), line("Exemple2", v.lines[2], 98, 24, 16, Color3.fromRGB(215, 215, 225)) }) do
+		d:SetAttribute("Detail", true)
+	end
+	gui:SetAttribute("FullW", B.width)
+	gui:SetAttribute("FullH", B.height)
+	gui:SetAttribute("CompactH", 44)
+	pcall(function()
+		game:GetService("CollectionService"):AddTag(gui, "FocusLabel")
+	end)
 	return gui
 end
 
@@ -47441,12 +47514,15 @@ local function label(adornee, title, sub, dist)
 	t.Name = "Title"
 	t.BackgroundTransparency = 1
 	t.Size = UDim2.new(1, 0, 0.55, 0)
-	t.Font = Enum.Font.FredokaOne
+	t.Font = Enum.Font.GothamBlack -- polish : même famille de polices (Gotham) que tout le jeu
 	t.TextScaled = true
 	t.TextColor3 = Color3.fromRGB(255, 226, 120)
 	t.TextStrokeTransparency = 0.3
 	t.Text = title
 	t.Parent = g
+	local tc = Instance.new("UITextSizeConstraint") -- polish : TextScaled borné
+	tc.MaxTextSize, tc.MinTextSize = 26, 10
+	tc.Parent = t
 	local s = Instance.new("TextLabel")
 	s.Name = "Sub"
 	s.BackgroundTransparency = 1
@@ -47458,6 +47534,9 @@ local function label(adornee, title, sub, dist)
 	s.TextStrokeTransparency = 0.4
 	s.Text = sub or ""
 	s.Parent = g
+	local sc = Instance.new("UITextSizeConstraint")
+	sc.MaxTextSize, sc.MinTextSize = 18, 9
+	sc.Parent = s
 	g.Adornee = adornee
 	g.Parent = adornee
 	return g
@@ -51299,8 +51378,17 @@ function Protections.init(deps)
 		t.TextColor3 = Color3.fromRGB(244, 255, 246)
 		t.TextScaled = true
 		t.Font = Enum.Font.GothamBold
-		t.Text = "PROTECTIONS (" .. Defense.points(lv) .. "/" .. Defense.maxPoints(Config, house(s)) .. ")\n" .. (#lines > 0 and table.concat(lines, " · ") or "aucune : menu Base")
+		t.Text = "Protections (" .. Defense.points(lv) .. "/" .. Defense.maxPoints(Config, house(s)) .. ")\n" .. (#lines > 0 and table.concat(lines, " · ") or "aucune : menu Base")
 		t.Parent = gui
+		local corner = Instance.new("UICorner") -- polish : fond arrondi, marge, taille bornée
+		corner.CornerRadius = UDim.new(0, 10)
+		corner.Parent = t
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft, pad.PaddingRight, pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 6), UDim.new(0, 6), UDim.new(0, 4), UDim.new(0, 4)
+		pad.Parent = t
+		local cap = Instance.new("UITextSizeConstraint") -- polish : TextScaled borné
+		cap.MaxTextSize, cap.MinTextSize = 20, 9
+		cap.Parent = t
 		gui.Parent = post
 	end
 
@@ -51751,6 +51839,10 @@ end
 local function corner(o, r)
 	make("UICorner", { CornerRadius = UDim.new(0, r or L10.UiStyle.RADIUS.icon) }, o)
 end
+-- Polish UI : texte borné à sa boîte (TextScaled + UITextSizeConstraint, UiStyle.fit) : jamais de débordement ni de texte géant.
+function L10.fit(o, maxSize, minSize)
+	return L10.UiStyle.fit(Instance, o, maxSize, minSize)
+end
 -- Graphismes 6 : ombre légère (bandes noires très transparentes, hors de la surface du cadre : bas, et droite pour le panneau). Ne capte aucun clic.
 function L10.shadow(o, kind)
 	local sh = L10.UiStyle.SHADOW
@@ -51912,10 +52004,13 @@ speedSmall.Text = "VITESSE"
 
 local carryLbl = text(hudRoot, { Size = UDim2.fromOffset(170, 26), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 16, Text = "", BackgroundTransparency = 0.2, BackgroundColor3 = COL.pill })
 corner(carryLbl, 13)
+make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 8) }, carryLbl) -- polish : le texte ne touche plus le bord arrondi
 carryLbl.Visible = false
 
 local banner = text(hudRoot, { Size = UDim2.fromOffset(330, 40), TextWrapped = true, TextSize = 14, TextColor3 = COL.yellow, BackgroundTransparency = 0.12, BackgroundColor3 = COL.pill, Text = "", Visible = false })
 corner(banner, 15)
+make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }, banner)
+L10.fit(banner, 14, 10) -- polish : un événement au long descriptif ne déborde plus de la bannière
 make("UIStroke", { Color = COL.yellow, Thickness = 2 }, banner)
 
 -- Barre de vie (visible seulement quand les pv sont entamés) : rouge dégradé, contour épais, texte « ❤ 86/100 ». Attributs Hp / MaxHp du joueur (serveur).
@@ -51945,6 +52040,8 @@ make("UIListLayout", { Padding = UDim.new(0, 4), HorizontalAlignment = Enum.Hori
 
 local hint = text(hudRoot, { Size = UDim2.fromOffset(260, 44), TextSize = 14, TextColor3 = COL.dark, BackgroundColor3 = COL.yellow, BackgroundTransparency = 0, TextWrapped = true, Text = "", Visible = false })
 corner(hint, 12)
+make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, hint)
+L10.fit(hint, 14, 10)
 
 local function toast(msg, iconKey)
 	for _, c in ipairs(toasts:GetChildren()) do
@@ -51991,8 +52088,11 @@ end)
 local pop = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.3, 0), Size = UDim2.fromOffset(340, 240), BackgroundTransparency = 1, Visible = false, ZIndex = 10 }, gui)
 local popScale = make("UIScale", { Scale = 1 }, pop)
 local popRarity = text(pop, { Size = UDim2.new(1, 0, 0, 30), TextSize = 22, Text = "", TextStrokeTransparency = 0 })
+L10.popRarityFit = make("UITextSizeConstraint", { MinTextSize = 12, MaxTextSize = 28 }, popRarity) -- polish : « ⬆ AMÉLIORÉ ! Légendaire → Mythique » tient dans la carte
+popRarity.TextScaled = true
 local popEmoji = text(pop, { Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 110), TextSize = 96, Text = "" })
 local popName = text(pop, { Position = UDim2.fromOffset(0, 142), Size = UDim2.new(1, 0, 0, 36), TextSize = 28, Text = "", TextStrokeTransparency = 0 })
+L10.fit(popName, 28, 14) -- polish : nom long (taille + mutation + espèce) sans débordement
 local popInfo = text(pop, { Position = UDim2.fromOffset(0, 180), Size = UDim2.new(1, 0, 0, 28), TextSize = 20, Text = "", TextStrokeTransparency = 0 })
 local popOdds = text(pop, { Position = UDim2.fromOffset(0, 208), Size = UDim2.new(1, 0, 0, 24), TextSize = 16, Text = "", TextColor3 = COL.muted, TextStrokeTransparency = 0.4 })
 local popToken = 0
@@ -52156,7 +52256,7 @@ local function revealCard(info, viaFx, quiet)
 	TweenService:Create(popEmoji, TweenInfo.new(0.5, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
 	popRarity.Text = Config.tierAtLeast(def.tier, "announce") and ("★ " .. string.upper(tier.name) .. " ★") or string.upper(tier.name)
 	popRarity.TextColor3 = tier.color
-	popRarity.TextSize = Config.tierAtLeast(def.tier, "announce") and 28 or 20
+	L10.popRarityFit.MaxTextSize = Config.tierAtLeast(def.tier, "announce") and 28 or 20
 	popName.Text = Config.petName(info.p, info.s, info.m)
 	popName.TextColor3 = tier.color
 	popInfo.Text = tier.name .. "  ·  +" .. fmt(info.inc) .. "/s"
@@ -52170,12 +52270,12 @@ local function revealCard(info, viaFx, quiet)
 	local st = Reveal.style(Config, def.tier, oneIn, reduced)
 	if info.upgraded == true and Config.TIERS[info.egg] then
 		popRarity.Text = "⬆ AMÉLIORÉ ! " .. Config.TIERS[info.egg].name .. " → " .. tier.name
-		popRarity.TextSize = 22
+		L10.popRarityFit.MaxTextSize = 22
 	end
 	if st.secret then
 		popRarity.Text = "✦ " .. st.label .. " ✦"
 		popRarity.TextColor3 = st.color
-		popRarity.TextSize = 26
+		L10.popRarityFit.MaxTextSize = 26
 	end
 	if Config.REVEAL.Enabled and not viaFx then -- lot 10 : remplacé par HatchFx quand l'écran d'éclosion a tourné
 		RevealFx.play(gui, st, UDim2.new(0.5, 0, 0.3, -35))
@@ -52277,7 +52377,7 @@ function L10.hatch(info, def)
 	L10.active = L10.HatchFx.play(gui, plan, {
 		colors = { main = tier.color, second = tier.color2 },
 		rarityName = tier.name,
-		petText = def.emoji,
+		petText = nil, -- polish : jamais d'emoji de créature à la révélation (la carte revealCard montre l'icône PNG)
 		fmtOdds = L10.Odds.label,
 		sound = function(key)
 			L10.hatchSound(key, r, st)
@@ -52357,7 +52457,7 @@ function L10.hatch3d(info, def, r, o)
 		color = tier.color,
 		color2 = tier.color2,
 		sub = "+" .. fmt(info.inc or 0) .. "/s" .. (odds ~= "" and ("  ·  " .. odds) or ""),
-		emoji = def.emoji,
+		emoji = nil, -- polish : aucune créature en emoji (la scène 3D montre le modèle)
 		sizeScale = size and size.scale or 1,
 		jackpot = r >= 8 or (oneIn ~= nil and oneIn >= 1000000),
 		onReveal = function()
@@ -52426,7 +52526,8 @@ local function showIntro()
 end
 
 ---------------------------------------------------------------- Panneaux
-local panelFrame = make("Frame", { Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.8), BackgroundColor3 = COL.bg, Visible = false }, gui)
+local panelFrame = make("Frame", { Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.8), BackgroundColor3 = COL.bg, Visible = false, ZIndex = 20 }, gui)
+-- polish : ZIndex 20 : le menu passe au-dessus des widgets du HUD posés dans le même ScreenGui (barre du boss 8, carte d'éclosion 10)
 corner(panelFrame, L10.UiStyle.RADIUS.panel)
 make("UISizeConstraint", { MaxSize = Vector2.new(560, 470) }, panelFrame)
 make("UIStroke", { Color = COL.panel, Thickness = L10.UiStyle.STROKE.panel }, panelFrame)
@@ -52537,7 +52638,7 @@ local tabsDef = {
 	quests = { { "story", "📜 Histoire" }, { "puzzle", "🔮 Énigme" }, { "daily", "🎯 Quotidiennes" } },
 	bonus = { { "daily", "🎁 Bonus" }, { "cal", "📅 Calendrier" }, { "agenda", "📆 Agenda" }, { "act", "🗺️ Activités" } }, -- lot 23 : activités (coffres, boss, couveuse) ; -- lot 9b : calendrier des œufs sur 30 jours ; agenda : événements et récompenses à venir
 }
-local titles = { shop = "Boutique", dex = "Collection", quests = "Missions", bonus = "Bonus", top = "Classement", more = "Plus", raven = "🐦‍⬛ Corbeau", kiosk = "Kiosque" }
+local titles = { shop = "Boutique", dex = "Collection", quests = "Missions", bonus = "Bonus", top = "Classement", more = "Plus", raven = "🐦 Corbeau", kiosk = "Kiosque" }
 local ravenData = nil -- dernière liste de cibles reçue du serveur (lot 7)
 local function agoText(at) -- « il y a 5 min » d'après l'heure du serveur
 	local d = math.max(0, workspace:GetServerTimeNow() - (type(at) == "number" and at or 0))
@@ -52894,7 +52995,9 @@ function render()
 	if tabs then
 		for _, t in ipairs(tabs) do
 			local on = panel.tab == t[1]
-			local b = make("TextButton", { Size = UDim2.new(1 / #tabs, -6, 1, 0), BackgroundColor3 = on and COL.yellow or COL.panel, Text = t[2], Font = FONT, TextSize = L10.UiStyle.TEXT.tab, TextScaled = #tabs > 4, TextColor3 = on and COL.dark or COL.muted }, tabsFrame)
+			local b = make("TextButton", { Size = UDim2.new(1 / #tabs, -6, 1, 0), BackgroundColor3 = on and COL.yellow or COL.panel, Text = t[2], Font = FONT, TextSize = L10.UiStyle.TEXT.tab, TextColor3 = on and COL.dark or COL.muted }, tabsFrame)
+			L10.fit(b, L10.UiStyle.TEXT.tab, 9) -- polish : 6 onglets sur téléphone sans débordement, et jamais plus gros que TEXT.tab
+			make("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }, b)
 			corner(b, 17)
 			pressFx(b)
 			if (t[1] == "puzzle" and type(state.hen) == "table" and state.hen.alert == true) or (panel.name == "bonus" and ((t[1] == "cal" and type(state.cal) == "table" and state.cal.canToday == true) or (t[1] == "daily" and state.dailyReady))) then -- pastille « 1 » : l'énigme du jour, le calendrier ou le bonus attend
@@ -53021,7 +53124,7 @@ function render()
 			local d = state.dex[tostring(i)]
 			local tier = Config.TIERS[p.tier]
 			addRow({
-				icon = d and p.emoji or "❓", iconKey = d and L10.IconKeys.species(Config.BESTIARY, i) or nil, iconColor = d and tier.color or nil,
+				icon = d and "" or "❓", iconKey = d and (L10.IconKeys.species(Config.BESTIARY, i) or "") or nil, iconColor = d and tier.color or nil, -- polish : espèce sans PNG = case vide, jamais d'emoji de créature
 				title = d and p.name or ((state.passes and state.passes.Collector) and ("🔍 " .. string.sub(p.name, 1, 1) .. "… (" .. #p.name .. " lettres)") or "???"), titleColor = d and tier.color or COL.muted, -- lot 16 : indice de silhouette (passe Collectionneur)
 				desc = tier.name .. (d and (" · obtenu x" .. d.n .. " · record x" .. fmt(d.b)) or ""),
 			})
@@ -53145,7 +53248,7 @@ function render()
 					end
 				end
 				addRow({
-					icon = p.emoji, iconKey = L10.IconKeys.species(Config.BESTIARY, sl.p), badges = L10.IconKeys.badges(Config, sl.s, sl.m), iconColor = Config.TIERS[p.tier].color, title = Config.petName(sl.p, sl.s, sl.m),
+					icon = "", iconKey = L10.IconKeys.species(Config.BESTIARY, sl.p) or "", badges = L10.IconKeys.badges(Config, sl.s, sl.m), iconColor = Config.TIERS[p.tier].color, title = Config.petName(sl.p, sl.s, sl.m),
 					desc = "+" .. fmt(Config.petIncome(sl.p, sl.s, sl.m) * state.mult) .. "/s · 🎲 " .. L10.oddsText(sl.o) .. (equipped and " · te suit 🐾" or ""), -- lot 10 : « — » pour un pet éclos avant le compteur
 					btn2 = "🐾", btn2Color = equipped and COL.green or COL.dis,
 					onClick2 = function()
@@ -53428,7 +53531,7 @@ function render()
 			L15.renderBonus()
 		end -- lot 15 : série de 7 jours (remplace l'ancien bonus quotidien), sac d'œufs, quête bonus, quêtes de la semaine, événements
 		if state.tokens and state.tokens > 0 or Config.offerVisible(Config.PRODUCTS.RemoteSteal, false) then
-			addRow({ icon = "🐦‍⬛", title = "Corbeau chipeur : " .. (state.tokens or 0) .. "/" .. Config.REMOTE_STEAL.tokenMax .. " jeton(s)", desc = "Envoie un corbeau chercher un œuf en incubation chez un joueur du serveur.", btn = "Ouvrir", btnColor = COL.green, onClick = function()
+			addRow({ icon = "🐦", title = "Corbeau chipeur : " .. (state.tokens or 0) .. "/" .. Config.REMOTE_STEAL.tokenMax .. " jeton(s)", desc = "Envoie un corbeau chercher un œuf en incubation chez un joueur du serveur.", btn = "Ouvrir", btnColor = COL.green, onClick = function()
 				panel = { name = "raven", tab = "", confirm = false }
 				RAction:FireServer("ravenList")
 				render()
@@ -53439,7 +53542,7 @@ function render()
 		end
 	elseif panel.name == "raven" then
 		local RVc = Config.REMOTE_STEAL
-		addNote("🐦‍⬛ Jetons : " .. (state.tokens or 0) .. "/" .. RVc.tokenMax .. " · Vols restants aujourd'hui : " .. (state.ravenLeft or 0) .. "/" .. RVc.dailyMax .. ". Le corbeau vole " .. RVc.flightSeconds .. " s ; la victime peut le chasser (jeton rendu). Son nom t'est toujours montré, et le tien à elle.")
+		addNote("🐦 Jetons : " .. (state.tokens or 0) .. "/" .. RVc.tokenMax .. " · Vols restants aujourd'hui : " .. (state.ravenLeft or 0) .. "/" .. RVc.dailyMax .. ". Le corbeau vole " .. RVc.flightSeconds .. " s ; la victime peut le chasser (jeton rendu). Son nom t'est toujours montré, et le tien à elle.")
 		if not ravenData then
 			addNote("Chargement…")
 		elseif ravenData.blocked then
@@ -53455,7 +53558,7 @@ function render()
 				if panel.sel == tg.u then
 					for _, e in ipairs(tg.eggs) do
 						local t = Config.TIERS[e.t]
-						addRow({ icon = "🥚", iconColor = t.color, title = "Œuf " .. t.name, desc = "Éclôt dans " .. Config.fmtTime(e.left) .. " · emplacement " .. e.i, btn = "Envoyer 🐦‍⬛", btnColor = COL.yellow, onClick = function()
+						addRow({ icon = "🥚", iconColor = t.color, title = "Œuf " .. t.name, desc = "Éclôt dans " .. Config.fmtTime(e.left) .. " · emplacement " .. e.i, btn = "Envoyer 🐦", btnColor = COL.yellow, onClick = function()
 							RAction:FireServer("ravenGo", { u = tg.u, i = e.i })
 							hidePanel()
 						end })
@@ -53516,10 +53619,10 @@ function render()
 		-- <<< TRADE
 		do -- lot 7 : réglage du corbeau et journal « Qui m'a volé ? »
 			local blockOn = state.settings and state.settings.blockFriendRavens == true
-			addRow({ icon = "🐦‍⬛", title = "Refuser les corbeaux de mes amis", desc = blockOn and "Activé : tes amis ne peuvent pas t'envoyer de corbeau." or "Désactivé : touche pour refuser les corbeaux de tes amis.", btn = blockOn and "Activé" or "Désactivé", btnColor = blockOn and COL.green or COL.dis, onClick = function()
+			addRow({ icon = "🐦", title = "Refuser les corbeaux de mes amis", desc = blockOn and "Activé : tes amis ne peuvent pas t'envoyer de corbeau." or "Désactivé : touche pour refuser les corbeaux de tes amis.", btn = blockOn and "Activé" or "Désactivé", btnColor = blockOn and COL.green or COL.dis, onClick = function()
 				RAction:FireServer("setBlockRavens", not blockOn)
 			end })
-			addRow({ icon = "🐦‍⬛", title = "Corbeau chipeur", desc = (state.tokens or 0) .. " jeton(s) · menu des cibles", btn = "Ouvrir", btnColor = COL.green, onClick = function()
+			addRow({ icon = "🐦", title = "Corbeau chipeur", desc = (state.tokens or 0) .. " jeton(s) · menu des cibles", btn = "Ouvrir", btnColor = COL.green, onClick = function()
 				panel = { name = "raven", tab = "", confirm = false }
 				RAction:FireServer("ravenList")
 				render()
@@ -53528,7 +53631,7 @@ function render()
 			addNote("🕵️ Qui m'a volé ? (10 derniers vols)" .. (#log == 0 and " : personne pour l'instant." or ""))
 			for _, e in ipairs(log) do
 				local t = Config.TIERS[e.t]
-				addRow({ icon = e.k == "r" and "🐦‍⬛" or "🥷", title = e.n, desc = "Œuf " .. (t and t.name or "?") .. " · " .. (e.k == "r" and "corbeau" or "vol à pied") .. " · " .. agoText(e.at) })
+				addRow({ icon = e.k == "r" and "🐦" or "🥷", title = e.n, desc = "Œuf " .. (t and t.name or "?") .. " · " .. (e.k == "r" and "corbeau" or "vol à pied") .. " · " .. agoText(e.at) })
 			end
 		end
 		local cost = Config.rebirthCost(state.rb)
@@ -53670,6 +53773,7 @@ function openPanel(name)
 	end
 	playSound("menu")
 	panel = { name = name, tab = tabsDef[name] and tabsDef[name][1][1] or "", confirm = false }
+	L10.UiStyle.claimModal(player, "panel") -- polish : une seule fenêtre à la fois (protections, échanges, évolution, arène se ferment)
 	showPanel()
 	if name == "dex" and state and type(state.onb) == "table" and state.onb.id == "dex" then
 		RAction:FireServer("onbSeen", "dex") -- tutoriel unifié : accusé « Collection ouverte » (le serveur revérifie l'éclosion lui-même)
@@ -53682,6 +53786,11 @@ function openPanel(name)
 	render()
 end
 closeBtn.Activated:Connect(hidePanel)
+L10.UiStyle.watchModal(player, "panel", function()
+	if panel then
+		hidePanel()
+	end
+end)
 
 -- Manette et clavier : X = boutique, Y = missions, B (ou Échap) = fermer ; clavier B / M / Q / O. Un appui sur la touche du menu ouvert le ferme.
 -- (Config.HUD.shortcuts). À la manette, le premier bouton du menu est sélectionné pour naviguer avec le stick.
@@ -53733,7 +53842,7 @@ for _, n in ipairs(navDefs) do
 	end
 	local navText = navStyle and navStyle.text or COL.text
 	text(b, { Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 2), Text = n[2], TextSize = 22, TextColor3 = navText })
-	text(b, { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 33), Text = n[3], TextSize = 11, TextColor3 = navText })
+	L10.fit(text(b, { Size = UDim2.new(1, -4, 0, 14), Position = UDim2.fromOffset(2, 33), Text = n[3], TextSize = 11, TextColor3 = navText }), 11, 8) -- polish : « Boutique » / « Missions » tenaient mal dans 52 px
 	local dot = make("Frame", { Size = UDim2.fromOffset(13, 13), Position = UDim2.new(1, -14, 0, 1), BackgroundColor3 = COL.red, Visible = false, ZIndex = 5 }, b)
 	corner(dot, 7)
 	navDots[n[1]] = dot
@@ -53747,7 +53856,8 @@ local objCard = make("TextButton", { Size = UDim2.fromOffset(196, 78), Backgroun
 corner(objCard, 14)
 local objStroke = make("UIStroke", { Color = COL.panel, Thickness = 2 }, objCard)
 local objTitle = text(objCard, { Position = UDim2.fromOffset(8, 3), Size = UDim2.new(1, -16, 0, 17), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 14, TextColor3 = COL.yellow, Text = "", TextTruncate = Enum.TextTruncate.AtEnd })
-local objText = text(objCard, { Position = UDim2.fromOffset(8, 22), Size = UDim2.new(1, -16, 0, 34), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 14, TextColor3 = COL.text, TextWrapped = true, Text = "" })
+local objText = text(objCard, { Position = UDim2.fromOffset(8, 22), Size = UDim2.new(1, -16, 0, 38), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 14, TextColor3 = COL.text, TextWrapped = true, Text = "" })
+L10.fit(objText, 14, 10) -- polish : un objectif de 3 lignes ne recouvre plus la barre de progression
 local objBarBg = make("Frame", { Position = UDim2.fromOffset(8, 63), Size = UDim2.new(1, -16, 0, 8), BackgroundColor3 = COL.bg }, objCard)
 corner(objBarBg, 4)
 local objBar = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = COL.green }, objBarBg)
@@ -53845,6 +53955,8 @@ end
 local offerCard = text(hudRoot, { Size = UDim2.fromOffset(260, 44), TextSize = 14, TextColor3 = COL.dark, BackgroundColor3 = COL.green, BackgroundTransparency = 0, TextWrapped = true, Text = "", Visible = false })
 offerCard.Active = true
 corner(offerCard, 12)
+make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 44) }, offerCard) -- polish : le texte ne passe plus sous le ✕
+L10.fit(offerCard, 14, 10)
 -- lot 26 (P4-6) : ✕ = zone d'appui 44 x 44 (toute la hauteur de la carte, à droite), pastille visible de 26 px conservée (enfant « Face »)
 local offerClose = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(44, 44), BackgroundTransparency = 1, Text = "", ZIndex = 3 }, offerCard)
 corner(make("TextLabel", { Name = "Face", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = COL.panel, Text = "✕", Font = FONT, TextSize = 14, TextColor3 = COL.text, Active = false, ZIndex = 4 }, offerClose), 13)
@@ -54110,7 +54222,7 @@ RRaven.OnClientEvent:Connect(function(kind, data)
 		ravenCard.Visible = true
 		task.spawn(function()
 			while token == ravenToken and os.clock() < ends do
-				ravenCard.Text = "🐦‍⬛ Le corbeau de " .. string.sub(data.who, 1, 24) .. " vise ton œuf " .. (tier and tier.name or "") .. " !\nTouche l'œuf pour le chasser (" .. math.ceil(ends - os.clock()) .. " s)."
+				ravenCard.Text = "🐦 Le corbeau de " .. string.sub(data.who, 1, 24) .. " vise ton œuf " .. (tier and tier.name or "") .. " !\nTouche l'œuf pour le chasser (" .. math.ceil(ends - os.clock()) .. " s)."
 				task.wait(0.2)
 			end
 			if token == ravenToken then
@@ -54135,16 +54247,20 @@ do
 	local function tierName15(t)
 		return Config.TIERS[t] and Config.TIERS[t].name or "?"
 	end
-	L15.card = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -110), Size = UDim2.fromOffset(380, 156), BackgroundColor3 = COL.bg, BackgroundTransparency = 0.04, Visible = false, ZIndex = 22 }, gui)
+	L15.card = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -110), Size = UDim2.new(0.94, 0, 0, 156), BackgroundColor3 = COL.bg, BackgroundTransparency = 0.04, Visible = false, ZIndex = 22 }, gui)
+	make("UISizeConstraint", { MaxSize = Vector2.new(380, 156) }, L15.card) -- polish : tient sur un écran étroit (était 380 px fixes)
 	corner(L15.card, 16)
 	make("UIStroke", { Color = COL.yellow, Thickness = 2 }, L15.card)
 	L15.title = text(L15.card, { Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 16, TextColor3 = COL.yellow, Text = "", ZIndex = 23 })
 	L15.body = text(L15.card, { Position = UDim2.fromOffset(12, 32), Size = UDim2.new(1, -24, 0, 72), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextSize = 14, Font = Enum.Font.Gotham, Text = "", ZIndex = 23 })
 	L15.b1 = make("TextButton", { Position = UDim2.new(0, 12, 1, -50), Size = UDim2.new(0.5, -18, 0, 44), Font = FONT, TextSize = 14, Text = "", BackgroundColor3 = COL.green, TextColor3 = COL.dark, ZIndex = 23 }, L15.card)
 	L15.b2 = make("TextButton", { Position = UDim2.new(0.5, 6, 1, -50), Size = UDim2.new(0.5, -18, 0, 44), Font = FONT, TextSize = 14, Text = "", BackgroundColor3 = COL.dis, TextColor3 = COL.text, ZIndex = 23 }, L15.card)
+	L10.fit(L15.title, 16, 11)
+	L10.fit(L15.body, 14, 10) -- polish : « Tu donnes / Tu reçois » d'un échange long ne déborde plus sur les boutons
 	for _, b in ipairs({ L15.b1, L15.b2 }) do
 		corner(b, 10)
 		pressFx(b)
+		L10.fit(b, 14, 10)
 	end
 	-- Modèle du PNJ : Blender (publié par le serveur) ou repli procédural (corps, tête, couleur du personnage).
 	local NPC_TINT = { pip = Color3.fromRGB(196, 140, 80), nora = Color3.fromRGB(120, 110, 200), lina = Color3.fromRGB(70, 170, 90), bruno = Color3.fromRGB(150, 90, 60), kai = Color3.fromRGB(235, 235, 240) }
@@ -54313,7 +54429,7 @@ do
 	end
 	local function busyNow()
 		local cam = workspace.CurrentCamera
-		return (cam and cam.CameraType == Enum.CameraType.Scriptable) or (state ~= nil and (state.carry or 0) > 0)
+		return (cam and cam.CameraType == Enum.CameraType.Scriptable) or (state ~= nil and (state.carry or 0) > 0) or panelFrame.Visible -- polish : la carte du PNJ attend la fermeture du menu (plus de superposition)
 	end
 	L15.b1.Activated:Connect(function()
 		local o = L15.offer
@@ -54709,7 +54825,7 @@ task.spawn(function()
 		if key and ends then
 			for _, e in ipairs(Config.EVENTS) do
 				if e.key == key then
-					banner.Text = e.emoji .. " " .. e.name .. " · " .. e.desc .. " · " .. math.max(0, ends - os.time()) .. "s"
+					banner.Text = e.emoji .. " " .. e.name .. " · " .. e.desc .. " · " .. Config.fmtTime(math.max(0, ends - os.time())) -- polish : « 4m05 » (format du jeu) au lieu de « 245s »
 					banner.Visible = true
 				end
 			end
@@ -55073,7 +55189,7 @@ end
 
 -- Énigme de la Mère Poule (lot 6) : dialogue, ❗, plumes, berceuse. Sous pcall : une erreur ici ne doit jamais bloquer le reste du client.
 pcall(function()
-	henUi = HenUi.start({ Config = Config, Riddle = Riddle, player = player, gui = gui, make = make, corner = corner, COL = COL, FONT = FONT, RAction = RAction, RHen = RHen, playSound = playSound })
+	henUi = HenUi.start({ Config = Config, Riddle = Riddle, UiStyle = L10.UiStyle, player = player, gui = gui, make = make, corner = corner, COL = COL, FONT = FONT, RAction = RAction, RHen = RHen, playSound = playSound })
 	if state then
 		henUi.onState(state)
 	end
@@ -55124,6 +55240,19 @@ task.spawn(function()
 				if txt then
 					txt.TextTransparency = mode == "reduced" and 0.35 or 0
 				end
+				local fullW, fullH, compactH = g:GetAttribute("FullW"), g:GetAttribute("FullH"), g:GetAttribute("CompactH")
+				if type(fullW) == "number" and type(fullH) == "number" and type(compactH) == "number" then -- polish (vendeurs) : carte complète pour le plus proche, titre seul pour les autres
+					local h = mode == "full" and fullH or compactH
+					if g:GetAttribute("FocusH") ~= h then
+						g:SetAttribute("FocusH", h)
+						g.Size = UDim2.fromOffset(fullW, h)
+						for _, d in ipairs(g:GetDescendants()) do
+							if d:GetAttribute("Detail") == true and d:IsA("GuiObject") then
+								d.Visible = mode == "full"
+							end
+						end
+					end
+				end
 			end
 		end
 	end
@@ -55159,7 +55288,7 @@ end)
 -- Lot 17 (idée 2) : écran « ✨ Évoluer » (désactivé tant que Config.EVOLUTION.enabled = false : affiche « bientôt », aucun envoi). Logique pure : Shared/EvolveLayout.
 pcall(function()
 	local Shared = ReplicatedStorage:WaitForChild("Shared")
-	require(script.Parent:WaitForChild("EvolveUi")).start({ Config = Config, Evolution = require(Shared:WaitForChild("Evolution")), Layout = require(Shared:WaitForChild("EvolveLayout")), player = player, gui = gui, FONT = FONT, RAction = RAction, REvo = L15.REvo, playSound = playSound, getState = function() return state end, reduced = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled })
+	require(script.Parent:WaitForChild("EvolveUi")).start({ Config = Config, Evolution = require(Shared:WaitForChild("Evolution")), Layout = require(Shared:WaitForChild("EvolveLayout")), player = player, gui = gui, FONT = FONT, RAction = RAction, REvo = L15.REvo, playSound = playSound, UiStyle = L10.UiStyle, getState = function() return state end, reduced = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled })
 end)
 
 -- >>> LOT 26 (P4-6) : colonne de droite (✨ évolution, ⚔️ arène, 🗺 carte) à 44 px, replacée à gauche du menu quand elle le chevaucherait (Layout.side)
@@ -55273,8 +55402,12 @@ end)
 
 -- Boussole : flèche vers la prochaine zone (la plus avancée débloquée), avec distance et temps de marche ; masquée une fois sur place.
 do
-	local arrow = text(hudRoot, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 132), Size = UDim2.fromOffset(190, 24), TextSize = 14, TextColor3 = COL.yellow, TextStrokeTransparency = 0.4, Text = "", Visible = false })
-	local pointer = text(arrow, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -2, 0.5, 0), Size = UDim2.fromOffset(26, 26), TextSize = 22, TextColor3 = COL.yellow, Text = "⬆", ZIndex = 3 })
+	-- polish : largeur ajustée au texte (« Domaine de Mara · 164 m (11 s) » débordait des 190 px), fond sombre pour rester lisible sur le ciel et l'herbe
+	local arrow = text(hudRoot, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 132), Size = UDim2.fromOffset(0, 24), AutomaticSize = Enum.AutomaticSize.X, TextSize = 14, TextColor3 = COL.yellow, TextStrokeTransparency = 0.6, BackgroundColor3 = COL.pill, BackgroundTransparency = 0.35, Text = "", Visible = false })
+	corner(arrow, 12)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, arrow)
+	make("UISizeConstraint", { MaxSize = Vector2.new(320, 24) }, arrow)
+	local pointer = text(arrow, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -12, 0.5, 0), Size = UDim2.fromOffset(26, 26), TextSize = 22, TextColor3 = COL.yellow, Text = "⬆", ZIndex = 3 }) -- -12 : hors de la marge intérieure de 10 px
 	task.spawn(function()
 		while true do
 			task.wait(0.25)
@@ -56984,6 +57117,9 @@ bTitle.Font = Enum.Font.GothamBlack
 bTitle.TextScaled = true
 bTitle.TextStrokeTransparency = 0.2
 bTitle.Parent = bannerFrame
+local bTitleCap = Instance.new("UITextSizeConstraint") -- polish : nom de zone borné (TextScaled seul : énorme pour « Arène », minuscule pour un long nom)
+bTitleCap.MaxTextSize, bTitleCap.MinTextSize = 30, 14
+bTitleCap.Parent = bTitle
 local bSub = Instance.new("TextLabel")
 bSub.BackgroundTransparency = 1
 bSub.Position = UDim2.fromOffset(10, 44)
@@ -56992,7 +57128,11 @@ bSub.Font = Enum.Font.GothamBold
 bSub.TextSize = 13
 bSub.TextWrapped = true
 bSub.TextColor3 = Color3.fromRGB(225, 240, 230)
+bSub.TextScaled = true -- polish : sous-titre sur 2 lignes sans déborder du cadre
 bSub.Parent = bannerFrame
+local bSubCap = Instance.new("UITextSizeConstraint")
+bSubCap.MaxTextSize, bSubCap.MinTextSize = 13, 9
+bSubCap.Parent = bSub
 bannerGui.Parent = player:WaitForChild("PlayerGui")
 local bannerToken = 0
 
@@ -58061,6 +58201,13 @@ body.TextColor3 = Color3.fromRGB(244, 240, 230)
 body.Active = false
 body.ZIndex = 51
 body.Parent = frame
+-- polish : titre et texte bornés à l'infobulle (un texte de 3 lignes débordait du cadre de 74 px)
+for _, pair in ipairs({ { title, 15, 11 }, { body, 14, 10 } }) do
+	pair[1].TextScaled = true
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize, cap.MinTextSize = pair[2], pair[3]
+	cap.Parent = pair[1]
+end
 
 local current = nil -- bouton dont l'infobulle est affichée
 local token = 0 -- invalide les affichages différés devenus obsolètes
@@ -58484,9 +58631,10 @@ make("UIStroke", { Color = COL.yellow, Thickness = UiStyle.STROKE.panel }, frame
 local scale = make("UIScale", { Scale = 1 }, frame)
 make("TextLabel", { Name = "Title", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -120, 0, 28), Font = UiStyle.font(Enum, "title"), TextSize = UiStyle.TEXT.title, TextColor3 = COL.yellow, TextXAlignment = Enum.TextXAlignment.Left, Text = "Protections de la base" }, frame)
 local sub = make("TextLabel", { Name = "Sub", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 40), Size = UDim2.new(1, -124, 0, 34), Font = UiStyle.font(Enum, "desc"), TextSize = UiStyle.TEXT.desc, TextColor3 = COL.muted, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Text = "" }, frame)
+UiStyle.fit(Instance, sub, UiStyle.TEXT.desc, 9) -- polish : les deux phrases d'aide débordaient sur la liste
 local closeBtn = make("TextButton", { Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 6), Size = UDim2.fromOffset(92, 44), BackgroundColor3 = COL.red, TextColor3 = COL.dark, Font = UiStyle.font(Enum, "body"), TextSize = UiStyle.TEXT.button, Text = "Fermer", AutoButtonColor = true }, frame)
 corner(closeBtn, UiStyle.RADIUS.button)
-local list = make("ScrollingFrame", { Name = "List", Position = UDim2.fromOffset(12, 80), Size = UDim2.new(1, -24, 1, -92), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Selectable = false }, frame)
+local list = make("ScrollingFrame", { Name = "List", Position = UDim2.fromOffset(12, 80), Size = UDim2.new(1, -24, 1, -102), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Selectable = false }, frame) -- polish : 10 px de plus en bas, la ligne d'aide ne recouvre plus la liste
 make("UIListLayout", { Padding = UDim.new(0, UiStyle.SPACING.sm), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 
 local function fitScreen()
@@ -58521,8 +58669,9 @@ local function button(parent, text, color, x, w, onClick, enabled)
 end
 
 local toastLabel = make("TextLabel", { Name = "Hint", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -24, 0, 0), BackgroundTransparency = 1, Font = UiStyle.font(Enum, "desc"), TextSize = UiStyle.TEXT.small, TextColor3 = COL.muted, Text = "" }, frame)
+UiStyle.fit(Instance, toastLabel, UiStyle.TEXT.small, 8)
 local function hint(t)
-	toastLabel.Size = UDim2.new(1, -24, 0, t ~= "" and 14 or 0)
+	toastLabel.Size = UDim2.new(1, -24, 0, t ~= "" and 16 or 0)
 	toastLabel.Text = t
 end
 
@@ -58609,6 +58758,7 @@ local function close()
 end
 local function open()
 	UI.open = true
+	UiStyle.claimModal(player, "protections") -- polish : une seule fenêtre à la fois (le menu principal se ferme)
 	fitScreen()
 	hint("")
 	gui.Enabled = true
@@ -58621,6 +58771,14 @@ local function open()
 	end, false, Enum.KeyCode.ButtonB, Enum.KeyCode.Escape)
 end
 closeBtn.Activated:Connect(close)
+UiStyle.watchModal(player, "protections", close) -- une autre fenêtre s'ouvre : celle-ci se ferme
+if workspace.CurrentCamera then -- polish : rotation de l'écran ou fenêtre redimensionnée : le panneau reste entier
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		if UI.open then
+			fitScreen()
+		end
+	end)
+end
 
 -- rafraîchissement quand l'état publié change (achat, usure, entretien, pièces)
 local pending = false
@@ -59962,8 +60120,23 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 			end
 		end)
 	end)
+	-- polish : une seule fenêtre à la fois (attribut local « UiModal » du joueur, partagé par le menu, les protections, les échanges, l'évolution) :
+	-- l'écran d'équipe se ferme quand une autre fenêtre s'ouvre ; un combat, un résultat ou un choix de récompense restent affichés.
+	pcall(function()
+		player:GetAttributeChangedSignal("UiModal"):Connect(function()
+			local v = player:GetAttribute("UiModal")
+			if type(v) == "string" and v ~= "battle" and mode == "team" and ui.panel.Visible then
+				ui.panel.Visible = false
+			end
+		end)
+	end)
 	ui.open.Activated:Connect(function()
 		ui.panel.Visible = not ui.panel.Visible
+		if ui.panel.Visible then
+			pcall(function()
+				player:SetAttribute("UiModal", "battle")
+			end)
+		end
 		if ui.panel.Visible and mode ~= "battle" and mode ~= "end" and mode ~= "pick" then
 			mode = "team"
 			render()
@@ -64423,6 +64596,15 @@ function HenUi.start(ctx)
 		end
 	end
 	self.close = close
+	-- polish : une seule fenêtre à la fois (ctx.UiStyle passé par Client) : le dialogue se ferme si le joueur ouvre un menu, et le ferme en s'ouvrant
+	local US = type(ctx.UiStyle) == "table" and ctx.UiStyle or nil
+	if US and player then
+		US.watchModal(player, "hen", function()
+			if dlg then
+				close()
+			end
+		end)
+	end
 
 	local function controls()
 		if not dlg or not frame then
@@ -64526,6 +64708,9 @@ function HenUi.start(ctx)
 			btn.Activated:Connect(function()
 				onButton(b.id)
 			end)
+		end
+		if US and player then
+			US.claimModal(player, "hen")
 		end
 		frame.Visible = true
 		typePage()
@@ -65097,9 +65282,22 @@ function EvolveUi.start(ctx)
 		end)
 	end
 
+	-- polish : une seule fenêtre à la fois (ctx.UiStyle = ReplicatedStorage/UiStyle, passé par Client) : ouvrir l'évolution ferme le menu, et inversement
+	local US = type(ctx.UiStyle) == "table" and ctx.UiStyle or nil
+	if US and ctx.player then
+		US.watchModal(ctx.player, "evolve", function()
+			if S.root.Visible and S.fx.Visible ~= true then -- jamais pendant l'animation d'évolution
+				S.root.Visible = false
+				EL.reset(S.flow)
+			end
+		end)
+	end
 	conn(S.open.Activated, function()
 		snd("click")
 		S.root.Visible = not S.root.Visible
+		if S.root.Visible and US and ctx.player then
+			US.claimModal(ctx.player, "evolve")
+		end
 		if S.root.Visible then
 			pcall(relayout)
 			S.sig = nil
@@ -65227,6 +65425,7 @@ local TradeUi = {}
 
 local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
+local UiStyle = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("UiStyle")) -- polish : texte borné, une seule fenêtre à la fois
 
 local COL = {
 	panel = Color3.fromRGB(34, 38, 52), card = Color3.fromRGB(52, 58, 78), stroke = Color3.fromRGB(90, 100, 130), text = Color3.fromRGB(240, 240, 245),
@@ -65263,8 +65462,12 @@ function TradeUi.start(ctx)
 			ctx.RAction:FireServer("trade", arg)
 		end)
 	end
+	-- polish : texte sombre sur les fonds clairs (vert, jaune) : le blanc sur vert était à peine lisible (contraste < 3:1)
+	local function textOn(color)
+		return (color == COL.ok or color == COL.pick) and COL.dark or COL.text
+	end
 	local function button(parent, text, color, props)
-		local b = make("TextButton", { Font = FONT, TextSize = 16, TextWrapped = true, Text = text, BackgroundColor3 = color, TextColor3 = COL.text, AutoButtonColor = true, Selectable = true, ZIndex = 52 }, parent)
+		local b = make("TextButton", { Font = FONT, TextSize = 16, TextWrapped = true, Text = text, BackgroundColor3 = color, TextColor3 = textOn(color), AutoButtonColor = true, Selectable = true, ZIndex = 52 }, parent)
 		for k, v in pairs(props or {}) do
 			b[k] = v
 		end
@@ -65333,7 +65536,7 @@ function TradeUi.start(ctx)
 		make("UIStroke", { Color = COL.stroke, Thickness = 3 }, S.picker)
 		label(S.picker, "Échanger avec un joueur", 20, { Size = UDim2.new(1, -70, 0, 34), Position = UDim2.new(0, 14, 0, 8) })
 		S.pickerSub = label(S.picker, "", 13, { Size = UDim2.new(1, -28, 0, 34), Position = UDim2.new(0, 14, 0, 40), TextColor3 = COL.muted, TextYAlignment = Enum.TextYAlignment.Top })
-		S.pickerClose = button(S.picker, "X", COL.cancel, { Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -52, 0, 6) }) -- lot 26 (P4-6) : 44 px
+		S.pickerClose = button(S.picker, "✕", COL.cancel, { Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -52, 0, 6) }) -- lot 26 (P4-6) : 44 px
 		S.pickerList = make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, -28, 1, -90), Position = UDim2.new(0, 14, 0, 80), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6, ZIndex = 51 }, S.picker)
 		make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, S.pickerList)
 		-- fenêtre d'échange
@@ -65352,7 +65555,7 @@ function TradeUi.start(ctx)
 			cols[k] = { frame = col, head = head, status = status, grid = grid }
 		end
 		S.cols = cols
-		label(S.win, "Ton inventaire : touche un pet ou un œuf pour l'ajouter ou le retirer (" .. T.CONFIG.maxItems .. " au plus).", 13, { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.new(0, 12, 0.36, 46), TextColor3 = COL.muted })
+		UiStyle.fit(Instance, label(S.win, "Ton inventaire : touche un pet ou un œuf pour l'ajouter ou le retirer (" .. T.CONFIG.maxItems .. " au plus).", 13, { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.new(0, 12, 0.36, 46), TextColor3 = COL.muted }), 13, 9) -- polish : une ligne, sans débordement sur téléphone
 		S.inv = make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, -24, 0.64, -150), Position = UDim2.new(0, 12, 0.36, 68), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6, ZIndex = 51, Selectable = false }, S.win)
 		make("UIGridLayout", { CellSize = UDim2.fromOffset(92, 104), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, S.inv)
 		S.coinsBox = make("TextBox", { Font = FONT, TextSize = 16, Text = "", PlaceholderText = "Pièces (facultatif)", ClearTextOnFocus = false, BackgroundColor3 = COL.card, TextColor3 = COL.text, Size = UDim2.new(0.3, -10, 0, 44), Position = UDim2.new(0, 12, 1, -54), ZIndex = 52, Selectable = true }, S.win)
@@ -65412,6 +65615,7 @@ function TradeUi.start(ctx)
 		end
 		S.confirm.Text = text
 		S.confirm.BackgroundColor3 = on and COL.ok or COL.off
+		S.confirm.TextColor3 = textOn(S.confirm.BackgroundColor3)
 		S.confirm.Active = on
 		S.confirm.AutoButtonColor = on
 	end
@@ -65467,6 +65671,7 @@ function TradeUi.start(ctx)
 		S.open = on
 		S.win.Visible = on
 		if on then
+			UiStyle.claimModal(ctx.player, "trade") -- polish : le menu et les autres fenêtres se ferment pendant l'échange
 			S.picker.Visible = false
 			pcall(function()
 				if UserInputService.GamepadEnabled then
@@ -65633,8 +65838,13 @@ function TradeUi.start(ctx)
 		end
 	end)
 
+	-- une autre fenêtre s'ouvre : la liste des joueurs se ferme (un échange EN COURS reste ouvert : le fermer l'annulerait sans le dire au serveur)
+	UiStyle.watchModal(ctx.player, "trade", function()
+		S.picker.Visible = false
+	end)
 	local api = {}
 	function api.openPicker()
+		UiStyle.claimModal(ctx.player, "trade")
 		S.picker.Visible = true
 		S.pickerSub.Text = "Recherche des joueurs proches..."
 		clear(S.pickerList)
@@ -65868,11 +66078,15 @@ function ActivitiesUi.start(o)
 		local bar = o.make("Frame", { Name = "BossBar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58), Size = UDim2.fromOffset(300, 58), BackgroundColor3 = COL.panel, BackgroundTransparency = 0.1, Visible = false, ZIndex = 8 }, o.gui)
 		o.corner(bar, 12)
 		local title = o.make("TextLabel", { Name = "Title", BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -78, 0, 20), Font = FONT, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = COL.yellow, Text = "", ZIndex = 9 }, bar)
+		o.make("UITextSizeConstraint", { MaxTextSize = 15, MinTextSize = 10 }, title) -- polish : nom du boss borné
+		title.TextScaled = true
 		local bg = o.make("Frame", { Name = "HpBg", Position = UDim2.fromOffset(10, 28), Size = UDim2.new(1, -78, 0, 12), BackgroundColor3 = COL.bg, ZIndex = 9 }, bar)
 		o.corner(bg, 6)
 		local hp = o.make("Frame", { Name = "Hp", Size = UDim2.fromScale(1, 1), BackgroundColor3 = COL.red, ZIndex = 10 }, bg)
 		o.corner(hp, 6)
 		local sub = o.make("TextLabel", { Name = "Sub", BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 41), Size = UDim2.new(1, -78, 0, 14), Font = Enum.Font.Gotham, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = COL.text, Text = "", ZIndex = 9 }, bar)
+		o.make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 9 }, sub)
+		sub.TextScaled = true
 		local hit = o.make("TextButton", { Name = "Hit", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(56, 52), BackgroundColor3 = COL.yellow, Text = "⚔️", TextSize = 26, Font = FONT, AutoButtonColor = true, Selectable = true, ZIndex = 10 }, bar)
 		o.corner(hit, 12)
 		hit.Activated:Connect(function()

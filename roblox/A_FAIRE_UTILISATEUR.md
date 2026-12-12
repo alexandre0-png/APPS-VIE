@@ -10,6 +10,14 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0duodecies. Polish de l'interface (2026-12-12) : rien n'a été vu dans Studio
+- [ ] **Une seule fenêtre à la fois** : ouvre la Boutique puis ✨ Évolution, ⚔️ Arène (écran d'équipe), Protections ou « Échanger » : la fenêtre précédente doit se fermer. Un échange EN COURS et un combat restent affichés. Le dialogue de la Mère Poule se ferme si tu ouvres un menu. Dis-moi si une fermeture te gêne (par exemple pendant l'énigme).
+- [ ] **Textes qui débordent** (émulateur téléphone 844 x 390 et 360 x 640) : onglets de la Collection (6 onglets), libellés « Boutique » / « Missions » sous les icônes de gauche, carte d'objectif (3 lignes), bannière d'événement, carte du PNJ (échange long), carte d'éclosion (« ⬆ AMÉLIORÉ ! … → … »), infobulles, bannière de zone, liste des protections : plus rien ne doit sortir de son cadre ni être minuscule.
+- [ ] **Boussole** (« Domaine de Mara · 164 m (11 s) ») : cadre sombre ajusté au texte, flèche à gauche du cadre, lisible sur le ciel et l'herbe.
+- [ ] **Vendeurs autour du kiosque** : seule la carte du vendeur le plus proche est complète (prix, exemples) ; les autres n'affichent que leur titre. Étiquettes 3D (portails et panneaux du hub, kiosque, étals, coffres, protections, cotes d'éclosion) : texte jamais énorme, jamais collé au bord.
+- [ ] **Hub, panneau Amis** : bouton ✕ pour fermer, bouton « Rejoindre » plus gros et grisé après un appui.
+- [ ] **Étiquettes des pets de la base** : nom et revenu seuls quand l'icône PNG n'est pas encore là (plus d'emoji de créature) ; l'icône du Corbeau est maintenant 🐦 (l'emoji composé 🐦‍⬛ risquait de s'afficher en deux morceaux).
+
 ## 0undecies. Lot 26 : regard des pets, cibles tactiles, infobulles (2026-12-12) : rien n'a été vu dans Studio
 - [ ] **Regard des pets** : approche-toi de ta base (moins de ~25 studs) : les pets posés tournent doucement la tête (tout le corps, autour de l'axe vertical) vers toi, au plus d'environ 70 degrés, puis reviennent à leur place exacte quand tu t'éloignes. Un pet qui te suit fait pareil quand tu t'arrêtes, et regarde devant lui quand tu marches. Signale un pet qui tourne dans le mauvais sens (museau qui s'éloigne de toi : c'est son orientation `Config.petOrient` qui est fausse), un pet qui « saute » ou qui tremble. Réglages : `Config.PET_GAZE` (`enabled = false` coupe tout, rendu identique à avant).
 - [ ] **Yeux** des pets procéduraux (ceux sans modèle Blender) : ils regardent la caméra quand tu es devant eux (moins de 30 studs), avec encore un peu d'errance naturelle ; jamais hors du visage.
