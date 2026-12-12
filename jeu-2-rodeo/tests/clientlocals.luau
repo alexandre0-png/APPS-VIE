@@ -50,6 +50,11 @@ for _, name in ipairs(fs.readDir(dir)) do
 	end
 end
 
+-- Serveur (audit G : 158 locales racine) : meme limite Roblox de 200 registres ; echec au-dela de 180.
+local server = countRootLocals(fs.readFile("src/ServerScriptService/WildRushServer.server.lua"))
+print("  WildRushServer : " .. server .. " locales racine")
+check("serveur : <= 180 locales racine (limite Roblox 200, marge de securite)", server <= 180)
+
 print(string.format("clientlocals : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)

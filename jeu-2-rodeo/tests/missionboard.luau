@@ -272,7 +272,7 @@ check(
 )
 check(
 	"recompense d'exploration (pieces + points de saison par mission)",
-	MapModel.rewardLine(map[2].Reward)
+	MapModel.rewardLine(map[2].Reward, { Season = true })
 		== "Récompense d'exploration : +50 pièces · +20 points de saison par mission en partie"
 )
 check(

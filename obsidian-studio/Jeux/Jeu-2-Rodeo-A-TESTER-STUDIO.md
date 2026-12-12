@@ -11,7 +11,7 @@ Avant : publier en privé, puis ouvrir le jeu dans Studio (ou le client Roblox) 
 7. **Règle « rater = perdre »** : saute sans animal à portée : tu perds (défaite, offre « Continuer ? » de 10 s, puis écran de fin). Une capture ne fait jamais perdre.
 8. **Modèles importés** : au premier affichage de chaque animal / boss / bateau, copie les lignes `[AssetGauge]` (taille, `fit=`, pivot, `front=`). Un modèle trop gros, qui regarde ailleurs ou « refusé -> forme procédurale » est à signaler avec son id.
 9. **Animaux et selle** : le cavalier est assis sur le dos de la monture, les animaux lointains restent animés, pas de saccade.
-10. **Zoo et boutique** : CONSTRUIRE un enclos, ENCAISSER ; la boutique s'ouvre avec ses aperçus 3D ; n'achète rien en vrai.
+10. **Zoo et boutique** : AMÉLIORER un habitat, ENCAISSER (CONSTRUIRE est masqué en sortie : `ZOO_TABS_ADVANCED = false`) ; la boutique s'ouvre avec ses aperçus 3D ; n'achète rien en vrai.
 11. **Carte, boss et missions** : la carte se lit, un boss (niveau 3 à 5) donne sa récompense une seule fois.
 12. **Comment savoir si ça marche** : tout est bon si, en une partie complète, tu n'as ni ligne rouge, ni code d'alerte dans `[RenderDiag]` / `[HubDiag]`, ni « refusé » dans `[AssetGauge]`. Sinon colle-moi les lignes concernées avec la version publiée.
 

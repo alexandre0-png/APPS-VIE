@@ -113,15 +113,11 @@ end
 
 -- Mise en page : plein ecran en portrait (0.94), centree en paysage ; boutons en bas, >= 48 px de haut.
 -- tutorialH : mise en page du bateau quand une etape du tutoriel attend un bouton du bateau (l'ecran se range AU-DESSUS).
-function EndScreenUI:Layout(tutorialH)
+function EndScreenUI:Layout()
 	local size = self.gui.AbsoluteSize
 	local portrait = size.X < size.Y
 	local frame = self.frame
-	if tutorialH then
-		local top = tutorialH.Message.y
-		frame.Position = UDim2.new(0.03, 0, 0, top)
-		frame.Size = UDim2.new(0.94, 0, 0, math.max(tutorialH.ControlsTop - 8 - top, 120))
-	elseif portrait then
+	if portrait then
 		frame.Position = UDim2.new(0.03, 0, 0.06, 0)
 		frame.Size = UDim2.new(0.94, 0, 0.88, 0)
 	else

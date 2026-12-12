@@ -11,7 +11,7 @@ Un seul fichier : `jeu-2-rodeo/src/ReplicatedStorage/WildRush/Launch.lua`. Pour 
 | `PHOTO` | false | Bouton PHOTO masqué en course, photos absentes de l'Album |
 | `ANGER_BAR` | false | Jauge COLÈRE masquée (la secousse de la monture reste) |
 | `SEASON_COUNTER` | false | Compteur SAISON masqué (bateau et course), ligne « points de saison » retirée de l'écran de fin |
-| `NO_TARGET_BANNER` | false | Bandeau « CIBLE / AUCUNE CIBLE » masqué (le surlignage jaune de l'animal reste) |
+| `TARGET_BANNER` | false | Bandeau « CIBLE / AUCUNE CIBLE » masqué (le surlignage jaune de l'animal reste) |
 | `DISCOVERY_ZOOM` | false | Plus de ralenti caméra à la découverte d'une espèce (un toast le remplace) |
 | `ZOO_TABS_ADVANCED` | false | Le zoo garde 2 onglets, ZOO et HABITATS. Sont masqués : Calendrier, Construire, Boutique, le renommage, le style, les statistiques et la décoration |
 | `MISSIONS_WEEKLY` | false | Onglet Hebdomadaires masqué |

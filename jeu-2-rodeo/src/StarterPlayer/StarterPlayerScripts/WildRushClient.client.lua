@@ -291,7 +291,7 @@ function anger.Tantrum(duration)
 	end)
 end
 
--- Bandeau « CIBLE » en vol : drapeau Launch NO_TARGET_BANNER (le surlignage jaune de l'animal suffit).
+-- Bandeau « CIBLE » en vol : drapeau Launch TARGET_BANNER (le surlignage jaune de l'animal suffit).
 local targetLabel = UiKit.label(gui, "Target", "", UDim2.new(0.35, 0, 0.3, 0), UDim2.new(0.3, 0, 0.06, 0))
 targetLabel.Visible = false
 -- Aide des commandes (une ligne discrete en bas, debut des premieres courses) : texte EXACT par plateforme (Controls.HELP).
@@ -639,7 +639,7 @@ local function layoutHud()
 	tutorialUI:SetHud(L)
 	reviveUI:Layout()
 	if endScreenUI then
-		endScreenUI:Layout(hubState.tutorialEndLayout and H or nil)
+		endScreenUI:Layout()
 	end
 end
 
@@ -720,7 +720,6 @@ function hubState.anyPanel()
 end
 -- Etat unique des controles du bateau : visibles seulement au bateau, sans panneau, sans ecran de fin ni retour en cours.
 function hubState.sync()
-	local tutorialEnd = endScreenUI ~= nil and endScreenUI:IsVisible() and hubState.tutorialEndLayout == true
 	-- audit G6 : tutoriel annonce par le serveur et course d'entrainement pas encore partie (~0,6 s) : hub non cliquable.
 	-- Borne a TUTORIAL_HOLD s (jamais de hub bloque si la course ne part pas ; PASSER reste disponible).
 	local tutorialHold = hubState.tutorialHold ~= nil
@@ -729,7 +728,7 @@ function hubState.sync()
 	local show = (hubMode and not inRun and not hubState.anyPanel() and hubState.returning == nil)
 		and not (endScreenUI and endScreenUI:IsVisible())
 		and not tutorialHold
-	hubState.setControls(show or tutorialEnd)
+	hubState.setControls(show)
 	if hubState.padNav then
 		hubState.padNav:Sync() -- manette : selection du bouton principal de l'ecran courant (PadNav)
 	end
@@ -1234,7 +1233,7 @@ hubState.raceHud = {
 	BossInfo = bossHud.info,
 	Target = targetLabel,
 }
-hubState.raceFlags = { Anger = "ANGER_BAR", Photo = "PHOTO", Target = "NO_TARGET_BANNER", Pause = "PAUSE_BUTTON" }
+hubState.raceFlags = { Anger = "ANGER_BAR", Photo = "PHOTO", Target = "TARGET_BANNER", Pause = "PAUSE_BUTTON" }
 function hubState.applyRaceHud(mode)
 	for name, visible in pairs(HudLayout.raceHud(mode)) do
 		local obj = hubState.raceHud[name]
@@ -1256,15 +1255,6 @@ function hubState.refreshSavePill()
 	savePill.Visible = (hubState.saveFailed or hubState.ephemeral == true) and not inRun
 end
 hubState.applyRaceHud("hub")
-
--- Ecran de fin : il a ses propres boutons, donc rien par-dessus. Exception : une etape du tutoriel attend un bouton du
--- bateau ; on garde alors la rangee et JOUER, et l'ecran de fin se range AU-DESSUS (jamais de chevauchement).
-function hubState.syncEndScreen(state)
-	local st = state or tutorialUI.state
-	hubState.tutorialEndLayout = type(st) == "table" and st.Finished ~= true and st.Place == "Hub"
-	endScreenUI:Layout(hubState.tutorialEndLayout and hubState.layout or nil)
-	hubState.sync()
-end
 
 -- INFORMATIONS SERVEUR
 
@@ -1319,7 +1309,8 @@ local function onRunEnded(data)
 	ProgressRequestRemote:FireServer()
 	playButton.Text = "REJOUER"
 	endScreenUI:Show(data)
-	hubState.syncEndScreen()
+	endScreenUI:Layout()
+	hubState.sync()
 end
 
 UpdateRemote.OnClientEvent:Connect(function(action, data)
@@ -1358,9 +1349,6 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 	elseif action == "Tutorial" then
 		if type(data) == "table" and data.Finished ~= true and not inRun then
 			hubState.holdForTutorial() -- tutoriel en cours, hors course : la course d'entrainement va partir
-		end
-		if endScreenUI:IsVisible() then
-			hubState.syncEndScreen(data) -- avant OnState : le halo du tutoriel exige un bouton visible
 		end
 		tutorialUI:OnState(data)
 	elseif action == "ZooView" then
@@ -1493,7 +1481,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		fx:Begin(data.Radius)
 		fovTarget = BASE_FOV + math.clamp((data.Speed or 38) * 0.3, 8, 22) * 0.4
 		targetLabel.Text = "AUCUNE CIBLE"
-		targetLabel.Visible = Launch.on("NO_TARGET_BANNER")
+		targetLabel.Visible = Launch.on("TARGET_BANNER")
 	elseif action == "Target" then
 		-- cible du plongeon choisie par le serveur : surlignee en jaune (Highlight unique de FlightFX)
 		fx:SetTarget(data.Valid and typeof(data.Pos) == "Vector3" and data.Pos or nil)

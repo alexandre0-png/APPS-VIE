@@ -120,7 +120,7 @@ check(
 	F.PHOTO == false
 		and F.ANGER_BAR == false
 		and F.SEASON_COUNTER == false
-		and F.NO_TARGET_BANNER == false
+		and F.TARGET_BANNER == false
 		and F.ZOO_TABS_ADVANCED == false
 		and F.MISSIONS_WEEKLY == false
 		and F.ACHIEVEMENTS == false

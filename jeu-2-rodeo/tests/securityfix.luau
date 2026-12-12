@@ -270,8 +270,18 @@ do
 	)
 	check(
 		"carte : points de saison au lieu d'XP",
-		MapModel.rewardLine({ Coins = 50, XP = 20, PerMission = true })
+		MapModel.rewardLine({ Coins = 50, XP = 20, PerMission = true }, { Season = true })
 			== "Récompense d'exploration : +50 pièces · +20 points de saison par mission en partie"
+	)
+	check(
+		"carte : points de saison masques sans SEASON_COUNTER (audit G10 : seulement les pieces)",
+		MapModel.rewardLine({ Coins = 50, XP = 20, PerMission = true }, { Season = false })
+			== "Récompense d'exploration : +50 pièces par mission en partie"
+	)
+	check(
+		"carte : par defaut, la ligne suit le drapeau SEASON_COUNTER",
+		(MapModel.rewardLine({ Coins = 50, XP = 20 }):find("saison", 1, true) ~= nil)
+			== (require("../src/ReplicatedStorage/WildRush/Launch").on("SEASON_COUNTER"))
 	)
 	local prog = fs.readFile("src/ServerScriptService/Services/Progress.lua")
 	check(

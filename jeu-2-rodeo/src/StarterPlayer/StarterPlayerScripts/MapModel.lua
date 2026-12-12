@@ -2,11 +2,13 @@
 -- Le client met en forme la vue du serveur (Progress.view.Map : { Id, Name, State, Objectives, Reward }).
 local MapModel = {}
 -- textes de refus : table unique du jeu (ErrorText), jamais de code brut
-local ErrorText
+local ErrorText, Launch
 if script and script.Parent then
 	ErrorText = require(game:GetService("ReplicatedStorage"):WaitForChild("WildRush"):WaitForChild("ErrorText"))
+	Launch = require(game:GetService("ReplicatedStorage"):WaitForChild("WildRush"):WaitForChild("Launch"))
 else
 	ErrorText = require("../../ReplicatedStorage/WildRush/ErrorText")
+	Launch = require("../../ReplicatedStorage/WildRush/Launch")
 end
 
 -- Majuscules francaises (string.upper de Luau ne touche pas aux lettres accentuees).
@@ -74,7 +76,9 @@ end
 
 -- « Récompense d'exploration : +50 pièces · +20 points de saison par mission en partie » ou, pour un niveau de boss,
 -- « Récompense du boss : +400 pièces · Lion ancestral ».
-function MapModel.rewardLine(reward)
+-- opts.Season : afficher les points de saison (defaut : drapeau Launch SEASON_COUNTER ; masques en sortie basique).
+function MapModel.rewardLine(reward, opts)
+	local season = (opts and opts.Season ~= nil) and opts.Season == true or Launch.on("SEASON_COUNTER")
 	if type(reward) ~= "table" then
 		return nil
 	end
@@ -92,7 +96,7 @@ function MapModel.rewardLine(reward)
 	if (reward.Coins or 0) > 0 then
 		table.insert(parts, string.format("+%d pièces", reward.Coins))
 	end
-	if (reward.XP or 0) > 0 then
+	if season and (reward.XP or 0) > 0 then
 		table.insert(parts, string.format("+%d points de saison", reward.XP))
 	end
 	local text = table.concat(parts, " · ")

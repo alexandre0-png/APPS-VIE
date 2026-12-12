@@ -59,6 +59,19 @@ for _, text in ipairs(sources) do
 end
 check("Launch.on d'un nom inconnu vaut false", Launch.on("N_EXISTE_PAS") == false)
 
+-- Audit G11 : nom non inverse (TARGET_BANNER = true affiche le bandeau) ; l'ancien nom ne doit plus exister nulle part
+check("drapeau TARGET_BANNER present", Launch.Flags.TARGET_BANNER ~= nil)
+check("ancien nom NO_TARGET_BANNER retire de Launch.Flags", Launch.Flags.NO_TARGET_BANNER == nil)
+do
+	local found = false
+	for _, text in ipairs(sources) do
+		if text:find("NO_TARGET_BANNER", 1, true) then
+			found = true
+		end
+	end
+	check("ancien nom NO_TARGET_BANNER absent de src/", not found)
+end
+
 -- Audit G4 : le bouton pause n'ouvre que le menu Roblox (aucun gel serveur) : masque en sortie, jamais rendu visible en dur
 do
 	local client = fs.readFile("src/StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua")

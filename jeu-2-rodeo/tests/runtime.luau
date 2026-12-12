@@ -2634,7 +2634,7 @@ do
 				return false
 			end)())
 			check(
-				"client : bandeau de cible tenu a jour mais masque (drapeau NO_TARGET_BANNER)",
+				"client : bandeau de cible tenu a jour mais masque (drapeau TARGET_BANNER)",
 				gui:FindFirstChild("Target").Text:find("PLONGER") ~= nil
 					and gui:FindFirstChild("Target").Visible == false
 			)
