@@ -3,6 +3,10 @@
 -- blanches, maison de poupe a toit sombre, dirigeables creme, nuages voxel, canon de depart sur la proue) et une parcelle
 -- cloturee par habitat (sol de la zone, abri, mare, arbres, decors selon le niveau 1-9 ; parcelles libres « LIBRE »).
 -- Les anciens FBX de bateau/enclos (blender/make_structures.py, juges laids) ne sont plus utilises ici.
+-- Lot bateau V5 (blender/v5_bateau.py) : coque d'etape, canon de depart et ciel en modeles Blender APPROUVES
+-- (Assets.Boat / Assets.Cannon / Assets.Ambient), poses sur le plan ZooDeck apres le garde-fou AssetGauge (famille
+-- Structure, taille du plan +-3 %, avant = Assets.ModelFront). Le moindre echec (chargement, gabarit) => version
+-- procedurale ci-dessous, inchangee.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
@@ -16,6 +20,7 @@ local HubScene = require(WildRush:WaitForChild("HubScene"))
 local ZooDeck = require(WildRush:WaitForChild("ZooDeck"))
 local AssetGauge = require(WildRush:WaitForChild("AssetGauge"))
 local SeatPose = require(WildRush:WaitForChild("SeatPose"))
+local PartColor = require(WildRush:WaitForChild("PartColor"))
 
 local BoatFactory = {}
 
@@ -244,6 +249,151 @@ function BoatFactory.buildPen(parent, center: Vector3, entry, slot: number)
 	return pen, meta
 end
 
+-- MODELES BLENDER APPROUVES (lot bateau V5) ---------------------------------------------------------------------------
+
+local function startsWith(name: string, prefix: string): boolean
+	return string.sub(PartColor.baseName(name), 1, #prefix) == prefix
+end
+
+-- Clone + garde-fou Structure : plus grande dimension horizontale ramenee a target (studs) a +-3 % pres, avant = -Z.
+-- Retour : modele (pivot centre-bas, fantome) et longueur mesuree, ou nil (le modele refuse est detruit).
+function BoatFactory.approvedModel(id: number?, target: number, name: string)
+	if type(id) ~= "number" or not (target > 0) then
+		return nil
+	end
+	local model = AssetLoader.guard(AssetLoader.clone(id), "Structure", {
+		Id = id,
+		Target = target,
+		Gauge = { target * (1 - ZooDeck.ModelTolerance), target * (1 + ZooDeck.ModelTolerance) },
+		FrontAxis = Assets.ModelFront,
+	})
+	if not model then
+		return nil
+	end
+	local b = AssetLoader.bounds(model)
+	if not b then
+		model:Destroy()
+		return nil
+	end
+	model.Name = name
+	return model, math.max(b.sx, b.sz)
+end
+
+-- Coque d'etape approuvee pour `rows` rangees : modele, etape (Assets.Boat[i]) et echelle (studs/m), ou nil.
+function BoatFactory.approvedHull(rows: number)
+	local stage = Assets.Boat[Assets.boatStageForRows(rows)]
+	if type(stage) ~= "table" or type(stage.Rows) ~= "number" or stage.Rows < rows then
+		return nil
+	end
+	local spm = Assets.StudsPerM
+	local model, longest = BoatFactory.approvedModel(stage.Id, ZooDeck.modelTarget(stage.Size, spm), "HullArt")
+	local scale = model and ZooDeck.modelScale(stage.Size, spm, longest)
+	if not scale then
+		if model then
+			model:Destroy()
+		end
+		return nil
+	end
+	return model, stage, scale
+end
+
+local function place(model, pos: Vector3)
+	model:PivotTo(CFrame.new(pos)) -- pivot centre-bas deja oriente (AssetGauge) : lacet nul = avant vers -Z
+end
+
+-- Coque Blender posee sur le plan : pivot (ZooDeck.boatPivot), helices marquees Spin (HubZoo), pont de collision invisible.
+local function mountHull(hull, art, stage, scale, base: Vector3, deck)
+	local p = ZooDeck.boatPivot(stage, scale)
+	place(art, base + Vector3.new(p[1], p[2], p[3]))
+	for _, d in ipairs(art:GetDescendants()) do
+		if d:IsA("BasePart") and startsWith(d.Name, "Helice") then
+			d:SetAttribute("Spin", true)
+		end
+	end
+	art.Parent = hull
+	local floor = part(
+		hull,
+		"Deck",
+		Vector3.new(2 * deck.HalfX, 1, deck.Length),
+		CFrame.new(base + Vector3.new(0, -0.5, deck.CZ)),
+		Color3.fromRGB(228, 204, 160),
+		Enum.Material.WoodPlanks,
+		nil,
+		true
+	)
+	floor.Transparency = 1
+end
+
+-- Canon de depart approuve (pieces Tube* / Bague* / Meche* reculent : LaunchCannon) ; false si repli.
+local function mountCannon(cannon, rows: number, base: Vector3): boolean
+	local info = Assets.CannonInfo
+	if type(info) ~= "table" then
+		return false
+	end
+	local spm = Assets.StudsPerM
+	local art, longest = BoatFactory.approvedModel(Assets.Cannon, ZooDeck.modelTarget(info.Size, spm), "CannonArt")
+	local scale = art and ZooDeck.modelScale(info.Size, spm, longest)
+	if not scale then
+		if art then
+			art:Destroy()
+		end
+		return false
+	end
+	local p = ZooDeck.cannonPivot(rows, info, scale)
+	place(art, base + Vector3.new(p[1], p[2], p[3]))
+	art.Parent = cannon
+	for _, d in ipairs(art:GetDescendants()) do
+		if d:IsA("BasePart") and startsWith(d.Name, "Tube") and not cannon.PrimaryPart then
+			cannon.PrimaryPart = d
+		end
+	end
+	return true
+end
+
+-- Ciel approuve : nuages et dirigeables Blender aux ancres de ZooDeck.skyAnchors ; tout ou rien (sinon skyPlan).
+local function mountSky(sky, rows: number, seed: number, base: Vector3): boolean
+	local amb = Assets.Ambient
+	if type(amb) ~= "table" or #amb.Clouds == 0 or #amb.Ships == 0 then
+		return false
+	end
+	local clouds, ships = ZooDeck.skyAnchors(rows, seed)
+	local made = {}
+	local ok = true
+	for i, c in ipairs(clouds) do
+		local v = amb.Clouds[ZooDeck.variant(i, #amb.Clouds)]
+		local m = BoatFactory.approvedModel(v.Id, c.w, "CloudArt")
+		if not m then
+			ok = false
+			break
+		end
+		place(m, base + Vector3.new(c.x, c.y - 2, c.z))
+		table.insert(made, m)
+	end
+	for i, sh in ipairs(ok and ships or {}) do
+		local v = amb.Ships[ZooDeck.variant(i, #amb.Ships)]
+		local m = BoatFactory.approvedModel(v.Id, ZooDeck.ShipLength, "FarShipArt")
+		if not m then
+			ok = false
+			break
+		end
+		place(m, base + Vector3.new(sh.x, sh.y - 3.5, sh.z))
+		table.insert(made, m)
+	end
+	for _, m in ipairs(made) do
+		if ok then
+			for _, d in ipairs(m:GetDescendants()) do
+				if d:IsA("BasePart") then
+					d.CastShadow = false
+				end
+			end
+			m.Parent = sky
+		else
+			m:Destroy()
+		end
+	end
+	return ok
+end
+
 -- origin : point de la coque (y = hauteur de vol). Entries = { {Zone, Species, Captured, Level, Empty} } (Progress.hubLayout).
 function BoatFactory.build(origin: Vector3, tier: number, entries)
 	local model = Instance.new("Model")
@@ -251,20 +401,34 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 	local list = entries or {}
 	local penCount = math.min(#list, Hub.MaxPens)
 	local rows = ZooDeck.rows(penCount)
-	local slots = ZooDeck.slots(penCount)
+	-- coque Blender d'etape (Assets.Boat) : elle porte stage.Rows rangees, les places en plus sont des parcelles libres
+	local art, stage, scale = BoatFactory.approvedHull(rows)
+	if art then
+		rows = ZooDeck.stageRows(penCount, stage.Rows)
+	end
+	local slots = rows * #ZooDeck.Columns
 	local deckY = origin.Y + BoatFactory.DeckTop
 	local base = Vector3.new(origin.X, deckY, origin.Z)
 
 	local hull = Instance.new("Model")
 	hull.Name = "BoatHull"
-	local boatSpecs, deck = ZooDeck.boatPlan(rows, tier)
-	makeAll(hull, boatSpecs, base)
+	local deck
+	if art then
+		deck = ZooDeck.deck(rows)
+		mountHull(hull, art, stage, scale, base, deck)
+	else
+		local boatSpecs
+		boatSpecs, deck = ZooDeck.boatPlan(rows, tier)
+		makeAll(hull, boatSpecs, base)
+	end
 	hull.Parent = model
 
 	local cannon = Instance.new("Model")
 	cannon.Name = "LaunchCannon" -- canon de depart (sequence JOUER, client LaunchCannon) ; pas le canon de la piste
 	local cannonSpecs, info = ZooDeck.cannonPlan(rows)
-	local cannonParts = makeAll(cannon, cannonSpecs, base)
+	local cannonArt = mountCannon(cannon, rows, base)
+	local cannonParts = cannonArt and {} or makeAll(cannon, cannonSpecs, base)
+	cannon:SetAttribute("Source", cannonArt and "blender" or "procedural")
 	cannon:SetAttribute("Pitch", ZooDeck.CannonPitch)
 	cannon:SetAttribute("Muzzle", base + Vector3.new(info.Muzzle[1], info.Muzzle[2], info.Muzzle[3]))
 	cannon:SetAttribute("Dir", Vector3.new(info.Dir[1], info.Dir[2], info.Dir[3]))
@@ -275,10 +439,15 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 
 	local sky = Instance.new("Model")
 	sky.Name = "Sky"
-	makeAll(sky, ZooDeck.skyPlan(rows, math.floor(origin.X) + 7), base)
+	local skySeed = math.floor(origin.X) + 7
+	local skyArt = mountSky(sky, rows, skySeed, base)
+	if not skyArt then
+		makeAll(sky, ZooDeck.skyPlan(rows, skySeed), base)
+	end
+	sky:SetAttribute("Source", skyArt and "blender" or "procedural")
 	sky.Parent = model
 
-	model:SetAttribute("BoatSource", "procedural")
+	model:SetAttribute("BoatSource", art and "blender" or "procedural")
 	model:SetAttribute("DeckY", deckY)
 	model:SetAttribute("PenCount", penCount)
 	model:SetAttribute("PenSlots", slots)
@@ -333,7 +502,7 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 		end
 	end
 	model:SetAttribute("PartCount", partCount)
-	model:SetAttribute("PartBudget", ZooDeck.partBudget(penCount))
+	model:SetAttribute("PartBudget", ZooDeck.partBudget(slots)) -- parcelles affichees (coque d'etape : rangees en plus)
 	return model
 end
 

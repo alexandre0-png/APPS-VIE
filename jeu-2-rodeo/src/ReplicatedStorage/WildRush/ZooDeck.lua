@@ -415,12 +415,14 @@ end
 ZooDeck.CloudCount = 10
 ZooDeck.FarShips = 3
 
--- Nuages voxel (3 blocs) et dirigeables lointains autour du zoo. Contrainte camera : la camera du zoo est au-dessus du cote
--- +Z ; un nuage au-dessus du pont reste loin sur les cotes (|x| >= 75) ; les autres flottent sous le pont.
-function ZooDeck.skyPlan(rows: number, seed: number?)
+-- Ancres du ciel (meme tirage que skyPlan) : nuages { x, y, z, w } et dirigeables lointains { x, y, z }, repere de la
+-- coque (y = pont). Servent aussi a poser les nuages et dirigeables Blender approuves (Assets.Ambient, BoatFactory).
+-- Contrainte camera : la camera du zoo est au-dessus du cote +Z ; un nuage au-dessus du pont reste loin sur les cotes
+-- (|x| >= 75) ; les autres flottent sous le pont.
+function ZooDeck.skyAnchors(rows: number, seed: number?)
 	local d = ZooDeck.deck(rows)
 	local r = rng(seed or 7)
-	local list = {}
+	local clouds, ships = {}, {}
 	for i = 1, ZooDeck.CloudCount do
 		local high = i % 3 == 0
 		local side = (i % 2 == 0) and 1 or -1
@@ -435,6 +437,24 @@ function ZooDeck.skyPlan(rows: number, seed: number?)
 			z = d.ZFront - 80 + r() * (d.Length + 120)
 		end
 		local w = 14 + r() * 16
+		table.insert(clouds, { x = x, y = y, z = z, w = w })
+	end
+	for i = 1, ZooDeck.FarShips do
+		local side = (i % 2 == 0) and 1 or -1
+		local x = side * (110 + r() * 60)
+		local z = d.ZFront - 60 + r() * (d.Length + 40)
+		local y = 15 + r() * 25
+		table.insert(ships, { x = x, y = y, z = z })
+	end
+	return clouds, ships
+end
+
+-- Nuages voxel (3 blocs) et dirigeables lointains autour du zoo (version procedurale, repli des modeles Blender).
+function ZooDeck.skyPlan(rows: number, seed: number?)
+	local clouds, ships = ZooDeck.skyAnchors(rows, seed)
+	local list = {}
+	for _, c in ipairs(clouds) do
+		local x, y, z, w = c.x, c.y, c.z, c.w
 		spec(list, "Cloud", { w, 4, w * 0.6 }, { x, y, z }, C.Cloud, { NoShadow = true, T = 0.05 })
 		spec(list, "Cloud", { w * 0.6, 3, w * 0.45 }, { x + w * 0.25, y + 3, z + 1 }, C.Cloud, {
 			NoShadow = true,
@@ -445,13 +465,67 @@ function ZooDeck.skyPlan(rows: number, seed: number?)
 			T = 0.05,
 		})
 	end
-	for i = 1, ZooDeck.FarShips do
-		local side = (i % 2 == 0) and 1 or -1
-		local x = side * (110 + r() * 60)
-		local z = d.ZFront - 60 + r() * (d.Length + 40)
-		blimp(list, x, 15 + r() * 25, z, 0.7, false)
+	for _, sh in ipairs(ships) do
+		blimp(list, sh.x, sh.y, sh.z, 0.7, false)
 	end
 	return list
+end
+
+-- MODELES BLENDER APPROUVES (lot bateau V5) ------------------------------------------------------------------------------
+-- Les modeles sont en metres (1 m = spm studs du plan) ; AssetGauge (famille Structure, mesure XZ) les ramene a la taille
+-- du plan, puis ces fonctions disent ou poser leur pivot (centre-bas de la boite englobante, avant = -Z).
+
+ZooDeck.ModelTolerance = 0.03 -- gabarit : +-3 % autour de la taille attendue, sinon repli procedural
+ZooDeck.ShipLength = 16 -- studs : longueur d'un dirigeable lointain (plan procedural : ~14 x 0,7 + nez)
+
+-- Taille attendue (studs, plus grande dimension horizontale) d'un modele de boite size = { X, Y, Z } metres.
+function ZooDeck.modelTarget(size: any, spm: number): number
+	if type(size) ~= "table" then
+		return 0
+	end
+	return math.max(finite(size[1], 0), finite(size[3], 0)) * finite(spm, 0)
+end
+
+function ZooDeck.modelGauge(size: any, spm: number)
+	local t = ZooDeck.modelTarget(size, spm)
+	return { t * (1 - ZooDeck.ModelTolerance), t * (1 + ZooDeck.ModelTolerance) }
+end
+
+-- Echelle reelle (studs par metre) d'apres la longueur mesuree apres AssetGauge ; nil si hors tolerance.
+function ZooDeck.modelScale(size: any, spm: number, measuredLongest: number): number?
+	local t = ZooDeck.modelTarget(size, spm)
+	local m = finite(measuredLongest, 0)
+	if t <= 0 or m <= 0 or math.abs(m / t - 1) > ZooDeck.ModelTolerance then
+		return nil
+	end
+	return finite(spm, 0) * m / t
+end
+
+-- Rangees affichees avec la coque d'etape (Rows) : jamais moins que ZooDeck.rows(n) ; les places en plus sont libres.
+function ZooDeck.stageRows(n: number, stageRows: any): number
+	local need = ZooDeck.rows(n)
+	local r = math.floor(finite(stageRows, need))
+	return math.clamp(math.max(need, r), ZooDeck.MinRows, ZooDeck.MaxRows)
+end
+
+-- Position du pivot (centre-bas) d'une coque d'etape, repere de la coque (y = pont) : l'origine du plan (centre de la
+-- rangee 1, dessus du pont) est a (0, DeckUp, DeckZ) metres du pivot.
+function ZooDeck.boatPivot(stage: any, scale: number)
+	local s = finite(scale, 0)
+	return { 0, -finite(stage and stage.DeckUp, 0) * s, -finite(stage and stage.DeckZ, 0) * s }
+end
+
+-- Position du pivot (centre-bas) du canon de depart : bas de la boite sur le pont, origine du plan (centre du socle)
+-- a OffZ metres du centre de la boite.
+function ZooDeck.cannonPivot(rows: number, info: any, scale: number)
+	local d = ZooDeck.deck(rows)
+	return { 0, 0, d.CannonZ - finite(info and info.OffZ, 0) * finite(scale, 0) }
+end
+
+-- Choix deterministe d'une variante (1..count) pour l'element i (nuages, dirigeables).
+function ZooDeck.variant(i: number, count: number): number
+	local c = math.max(math.floor(finite(count, 1)), 1)
+	return (math.floor(finite(i, 1)) - 1) % c + 1
 end
 
 -- Budget total de la scene du zoo pour n enclos (bateau + ciel + canon + parcelles au niveau max) : borne superieure.
