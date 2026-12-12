@@ -1859,6 +1859,73 @@ do
 				"environnement : au hub, plus de decor",
 				stats.Mode == "hub" and stats.Parts == 0 and stats.Built == 0
 			)
+			-- HUB LISIBLE (rendu JAMAIS vu : mocks) : HUD de course cache, controles du bateau sans chevauchement, camera 35 degres
+			do
+				local warnHub = #warnings
+				local hidden = true
+				for _, name in ipairs({ "Distance", "Anger", "PauseButton", "PhotoButton", "TameBar", "Target" }) do
+					local obj = gui:FindFirstChild(name)
+					hidden = hidden and obj ~= nil and obj.Visible == false
+				end
+				check("hub lisible : distance, colere, pause, photo, capture, lasso caches au bateau", hidden)
+				local shown = {}
+				for _, name in ipairs({
+					"Coins",
+					"Gems",
+					"ZooButton",
+					"MissionsButton",
+					"CollectionButton",
+					"MapButton",
+					"ShopButton",
+					"Play",
+					"BossButton",
+					"MountPicker",
+				}) do
+					local obj = gui:FindFirstChild(name)
+					if obj then
+						table.insert(shown, {
+							name = name,
+							x = obj.Position.X.Offset,
+							y = obj.Position.Y.Offset,
+							w = obj.Size.X.Offset,
+							h = obj.Size.Y.Offset,
+							scale = obj.Position.X.Scale + obj.Position.Y.Scale + obj.Size.X.Scale + obj.Size.Y.Scale,
+						})
+					end
+				end
+				local clash = nil
+				for i = 1, #shown do
+					for j = i + 1, #shown do
+						local a, b = shown[i], shown[j]
+						if a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h then
+							clash = a.name .. "/" .. b.name
+						end
+					end
+				end
+				local pixels = #shown == 10
+				for _, r in ipairs(shown) do
+					pixels = pixels and r.scale == 0 and r.w > 0 and r.h > 0
+				end
+				check("hub lisible : 10 controles du bateau poses en pixels (HudLayout.hub)", pixels)
+				check("hub lisible : aucun chevauchement des controles (" .. tostring(clash) .. ")", clash == nil)
+				check(
+					"hub lisible : compteurs sous la barre Roblox (y >= 58)",
+					gui.Coins.Position.Y.Offset >= 58 and gui.Gems.Position.Y.Offset >= 58
+				)
+				check("hub lisible : plus de bouton VUE HAUT", gui:FindFirstChild("HubView") == nil)
+				renderSteps.WildRushCamera(1 / 60)
+				local camCF = workspace.CurrentCamera.CFrame
+				local rootPos = alice.Character.HumanoidRootPart.Position
+				local rel = camCF.Position - (rootPos + roblox.Vector3.new(0, 2, 0)) -- point vise : 2 studs au-dessus de la racine
+				local elev = math.deg(math.atan2(rel.Y, math.sqrt(rel.X * rel.X + rel.Z * rel.Z)))
+				check(
+					string.format("hub lisible : camera du bateau a ~35 degres (%.1f), recul >= 60 studs, FOV 50", elev),
+					math.abs(elev - 35) < 1
+						and rel.Magnitude >= 60
+						and math.abs(workspace.CurrentCamera.FieldOfView - 50) < 0.01
+				)
+				check("hub lisible : aucune erreur client", #warnings == warnHub)
+			end
 			check(
 				"environnement : au hub, eclairage d'origine (profil Hub)",
 				math.abs(

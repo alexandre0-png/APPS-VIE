@@ -66,6 +66,173 @@ function HudLayout.compute(viewW: number, viewH: number, insets: any)
 	return out
 end
 
+-- HUB (bateau) : mise en page PURE de l'ecran du bateau, en pixels. Retour joueur v76 : « trop de trucs, illisible ».
+-- Au bateau on n'affiche QUE : compteurs pieces / saison (petits, sous la barre Roblox), une pastille « sauvegarde
+-- indisponible » (une ligne, seulement si besoin), un message court (temporaire), le selecteur de monture ◀ ▶, un grand
+-- bouton JOUER, l'objectif du boss en petit sous JOUER et une rangee de 5 boutons-icones (Zoo, Missions, Collection,
+-- Carte, Boutique) avec un libelle court sous chaque icone. Aucun rectangle ne chevauche un autre (tests/hublisible.luau).
+--  * Portrait : rangee d'icones en bas sur toute la largeur, pile JOUER centree au-dessus.
+--  * Paysage / PC : rangee d'icones en bas a gauche, pile JOUER centree (decalee a droite de la rangee si besoin).
+--  * Tactile (opts.touch) : le bouton de saut Roblox (JumpZone, zone recalculee comme le module tactile Roblox :
+--    70 px si le petit cote <= 500 px, 120 px sinon) n'est recouvert par rien.
+-- insets = { top, left, right, bottom } (bottom : zone sure basse, ex. barre d'accueil iOS). Le bouton d'aide « ? » du
+-- tutoriel occupe le rectangle Help (= Pause de HudLayout.compute, haut droite) : rien d'autre n'y est pose.
+-- NON VERIFIE hors Studio : la hauteur reelle de la barre Roblox sur telephone et la place reelle du bouton de saut.
+HudLayout.HubButtons = {
+	{ Id = "Zoo", Label = "ZOO", Icon = "🦁" },
+	{ Id = "Missions", Label = "MISSIONS", Icon = "📜" },
+	{ Id = "Collection", Label = "ALBUM", Icon = "📖" },
+	{ Id = "Map", Label = "CARTE", Icon = "🗺" },
+	{ Id = "Shop", Label = "BOUTIQUE", Icon = "🛒" },
+}
+HudLayout.SaveUnavailableText = "Sauvegarde indisponible : cette partie ne sera pas enregistrée"
+HudLayout.MinTouch = 44 -- taille tactile minimale (px)
+
+-- Zone du bouton de saut tactile Roblox (TouchJump) : taille 70 si le petit cote <= 500 px, 120 sinon ;
+-- position (1, -(1.5 * taille - 10)) en x, (1, -taille - 20) (petit) ou (1, -1.75 * taille) (grand) en y.
+function HudLayout.jumpZone(viewW: number, viewH: number)
+	local w, h = finite(viewW, 800), finite(viewH, 600)
+	local small = math.min(w, h) <= 500
+	local s = small and 70 or 120
+	local x = w - (1.5 * s - 10)
+	local y = small and (h - s - 20) or (h - 1.75 * s)
+	return rect(math.floor(x), math.floor(y), s, s)
+end
+
+function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
+	local w, h = finite(viewW, 800), finite(viewH, 600)
+	if w < 100 or h < 100 then
+		w, h = 800, 600
+	end
+	insets = type(insets) == "table" and insets or {}
+	opts = type(opts) == "table" and opts or {}
+	local base = HudLayout.compute(w, h, insets)
+	local insetLeft = math.max(finite(insets.left, 0), 0)
+	local insetRight = math.max(finite(insets.right, 0), 0)
+	local insetBottom = math.max(finite(insets.bottom, 0), 0)
+	local m = base.Margin
+	local top = base.Top
+	local left = insetLeft + m
+	local portrait = w < h
+	local out: any = { Margin = m, Top = top, Portrait = portrait, View = { w = w, h = h } }
+	out.Help = base.Pause -- bouton « ? » du tutoriel au bateau (TutorialUI:PlaceHelp)
+
+	-- compteurs : texte seul, petit, en haut a gauche SOUS la barre Roblox, jamais sous le bouton d'aide
+	local small = base.SmallSize
+	out.SmallSize = small
+	local cw = math.max(math.min(math.floor(small * 9), out.Help.x - 8 - left), 60)
+	out.Coins = rect(left, top, cw, math.floor(small * 1.3))
+	out.Season = rect(left, out.Coins.bottom, cw, math.floor(small * 1.3))
+
+	-- pastille de sauvegarde : une ligne, centree, sous les compteurs ET sous le bouton d'aide
+	local pillSize = math.max(small - 3, 12)
+	out.PillTextSize = pillSize
+	local pw = math.min(w - 2 * m - insetLeft - insetRight, 560)
+	local pillTop = math.max(out.Season.bottom, out.Help.bottom) + 6
+	out.SavePill = rect(math.floor((w - pw) / 2), pillTop, pw, math.floor(pillSize * 1.6))
+	-- paysage : la pastille tient sur la ligne des compteurs (entre eux et l'aide), la hauteur reste a la vue 3D
+	local rowRoom = out.Help.x - 8 - (out.Coins.right + m)
+	if not portrait and rowRoom >= 240 then
+		local pw2 = math.min(rowRoom, 560)
+		out.SavePill = rect(out.Coins.right + m + math.floor((rowRoom - pw2) / 2), top, pw2, math.floor(pillSize * 1.6))
+	end
+
+	-- bas d'ecran : rangee d'icones
+	local gap = math.clamp(math.floor(m * 0.7), 6, 12)
+	local n = #HudLayout.HubButtons
+	local icon
+	if portrait then
+		icon = math.floor((w - insetLeft - insetRight - 2 * m - (n - 1) * gap) / n)
+		icon = math.clamp(icon, HudLayout.MinTouch, 72)
+	else
+		icon = math.clamp(math.floor(h * 0.13), HudLayout.MinTouch, 64)
+	end
+	local labelH = math.clamp(math.floor(icon * 0.26), 12, 18)
+	out.IconSize = icon
+	out.LabelSize = labelH
+	local cellH = icon + labelH + 2
+	local bottom = h - insetBottom - m
+	local jump = opts.touch == true and HudLayout.jumpZone(w, h) or nil
+	out.JumpZone = jump
+	local rowW = n * icon + (n - 1) * gap
+	local rowX
+	local rowBottom = bottom
+	if portrait then
+		rowX = math.floor((w - rowW) / 2)
+		if jump then
+			-- la rangee prend toute la largeur : elle passe au-dessus du bouton de saut
+			rowBottom = math.min(rowBottom, jump.y - 6)
+		end
+	else
+		rowX = left
+	end
+	local rowY = rowBottom - cellH
+	out.Buttons = {}
+	for i, def in ipairs(HudLayout.HubButtons) do
+		local x = rowX + (i - 1) * (icon + gap)
+		out.Buttons[def.Id] = rect(x, rowY, icon, cellH)
+	end
+	out.Row = rect(rowX, rowY, rowW, cellH)
+
+	-- pile JOUER : monture ◀ ▶, JOUER, objectif du boss (petit)
+	local jw = portrait and math.min(math.floor(w * 0.66), 320) or math.clamp(math.floor(w * 0.3), 200, 340)
+	local jh = math.clamp(math.floor(h * 0.075), 52, 76)
+	local bossH = math.max(math.floor(small * 1.5), 20)
+	local pickH = HudLayout.MinTouch
+	local cx
+	local stackBottom
+	if portrait then
+		cx = math.floor(w / 2)
+		stackBottom = rowY - 8
+	else
+		cx = math.max(math.floor(w / 2), out.Row.right + m + math.ceil(jw / 2))
+		stackBottom = bottom
+	end
+	out.BossLine = rect(cx - math.floor(jw / 2), stackBottom - bossH, jw, bossH)
+	out.Play = rect(cx - math.floor(jw / 2), out.BossLine.y - 4 - jh, jw, jh)
+	out.MountPicker = rect(cx - math.floor(jw / 2), out.Play.y - 6 - pickH, jw, pickH)
+	out.BossTextSize = math.max(small - 2, 13)
+
+	-- message court (notifications du bateau) : entre la pastille et la pile JOUER, dans l'espace libre
+	local msgTop = math.max(out.SavePill.bottom, out.Season.bottom, out.Help.bottom) + 6
+	local mw = math.min(w - 2 * m, 520)
+	local mh = math.clamp(math.floor(small * 2.4), 34, 54)
+	if msgTop + mh > out.MountPicker.y - 6 then
+		mh = math.max(out.MountPicker.y - 6 - msgTop, 0)
+	end
+	out.Message = rect(math.floor((w - mw) / 2), msgTop, mw, mh)
+	-- haut de la pile du bas : la bulle du tutoriel au bateau devrait s'arreter au-dessus (information pour TutorialUI)
+	out.ControlsTop = math.min(out.MountPicker.y, out.Row.y)
+	-- espace libre pour la vue 3D (entre le haut et la pile du bas)
+	out.FreeTop, out.FreeBottom = out.Message.bottom, out.ControlsTop
+	return out
+end
+
+-- Rectangles qui s'intersectent (bords qui se touchent = pas de chevauchement).
+function HudLayout.overlaps(a, b): boolean
+	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
+end
+
+-- Elements du HUD de COURSE forces caches (false) ou montres (true) selon l'ecran ; nil = laisse aux evenements
+-- (ex. jauge de capture, couloirs du boss, cible du lasso : montres seulement quand le serveur les annonce).
+-- mode : "hub" (bateau), "run" (course), "end" (ecran de fin).
+local RACE_ELEMENTS = { "Distance", "Anger", "Pause", "Photo", "Tame", "Lanes", "BossInfo", "Target", "Animal" }
+HudLayout.RaceElements = RACE_ELEMENTS
+function HudLayout.raceHud(mode: string)
+	local out = {}
+	if mode == "run" then
+		out.Distance, out.Anger, out.Pause, out.Photo = true, true, true, true
+	else
+		for _, name in ipairs(RACE_ELEMENTS) do
+			out[name] = false
+		end
+		if mode == "end" then
+			out.Distance = nil -- l'ecran de fin garde la distance (texte de fin)
+		end
+	end
+	return out
+end
+
 -- Libelle de distance (« 447m ») : entier >= 0.
 function HudLayout.distanceText(distance: any): string
 	local n = finite(distance, 0)
