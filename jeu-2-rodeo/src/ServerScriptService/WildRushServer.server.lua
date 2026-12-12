@@ -1166,7 +1166,7 @@ end)
 -- a leur position de segment. Rien n'est retire au joueur (ni pieces, ni captures). Une seule par credit.
 local REVIVE_BACK = 25
 local REVIVE_CLEAR_MARGIN = 12 -- marge libre autour du point de reapparition
-local REVIVE_OFFER_SECONDS = 25 -- duree de l'offre d'achat apres une defaite
+local REVIVE_OFFER_SECONDS = 10 -- duree de l'offre « Continuer ? » apres une defaite (reference : 7 a 10 s)
 -- free : reprise GRATUITE du tutoriel (aucun credit consomme, recul plus grand, vitesse remise a zero pour reprendre calmement).
 local TUTORIAL_BACK = 45
 -- byCoins : seconde chance achetee en pieces (debit deja fait par Revive.buyWithCoins) : aucun credit Robux consomme.

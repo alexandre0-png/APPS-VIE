@@ -31,9 +31,9 @@ local view = Actions.view(state, { now = T0 + 7200, active = 5 })
 -- formats
 check(
 	"nombre : separateur de milliers",
-	Model.number(12500) == "12 500"
+	Model.number(12500) == "12\u{00A0}500"
 		and Model.number(999) == "999"
-		and Model.number(1234567) == "1 234 567"
+		and Model.number(1234567) == "1\u{00A0}234\u{00A0}567"
 		and Model.number(0) == "0"
 )
 check(
@@ -88,17 +88,20 @@ check(
 	"credits_paused : texte francais clair, pas le motif brut",
 	(function()
 		local t = Model.resultText({ Ok = false, Action = "collect", Reason = "credits_paused" })
-		return t:find("Reconnexion") ~= nil and t:find("credits_paused") == nil
+		return t:find("réessaie") ~= nil and t:find("credits_paused") == nil
 	end)()
 )
 check(
 	"resultat : refus connu",
 	Model.resultText({ Ok = false, Reason = "not_enough_coins" }) == "Pièces insuffisantes."
 )
-check("resultat : refus inconnu affiche le motif", Model.resultText({ Ok = false, Reason = "zzz" }):find("zzz") ~= nil)
+check(
+	"resultat : refus inconnu = phrase generique, jamais le motif brut",
+	Model.resultText({ Ok = false, Reason = "zzz_raw" }) == "Action refusée, réessaie."
+)
 check(
 	"resultat : encaissement",
-	Model.resultText({ Ok = true, Action = "collect", Gained = 1234 }) == "Caisse encaissée : +1 234 pièces"
+	Model.resultText({ Ok = true, Action = "collect", Gained = 1234 }) == "Recette encaissée : +1\u{00A0}234 pièces"
 )
 check("resultat : nil sans erreur", Model.resultText(nil) == "")
 

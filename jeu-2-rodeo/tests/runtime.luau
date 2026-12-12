@@ -1528,6 +1528,13 @@ do
 		"RiderGear",
 		"AmbientFauna",
 		"HubZoo",
+		"UiKit",
+		"ReviveUI",
+		"EndScreenUI",
+		"HubPanel",
+		"BossHud",
+		"Controls",
+		"RaceFX",
 	}) do
 		local inst = Inst.new("ModuleScript")
 		inst.Name = name
@@ -1721,14 +1728,14 @@ do
 			local dist = gui:FindFirstChild("Distance")
 			check(
 				"vue v3 : distance « 0m » visible en course, sous la barre Roblox (y >= 58 px)",
-				dist.Visible == true and dist.Text == "0m" and dist.Position.Y.Offset >= 58
+				dist.Visible == true and dist.Text == "0\u{00A0}m" and dist.Position.Y.Offset >= 58
 			)
 			UpdateRemote.OnClientEvent:Fire("Hud", { Distance = 447, Coins = 12, Anger = 0 })
 			advance(0.05)
 			local coinsLbl, seasonLbl = gui:FindFirstChild("Coins"), gui:FindFirstChild("Gems")
 			check(
 				"vue v3 : « 447m » en gros ; pieces et saison discretes dessous, sans cadre",
-				dist.Text == "447m"
+				dist.Text == "447\u{00A0}m"
 					and dist.TextSize >= 26
 					and coinsLbl.TextSize <= 22
 					and coinsLbl.BackgroundTransparency == 1
@@ -1826,7 +1833,7 @@ do
 				offer.Visible == true
 					and offer:FindFirstChild("ReviveTitle").Text == "Continuer ?"
 					and offer:FindFirstChild("ReviveCount").Text == "7"
-					and buyBtn.Text == "45 R$"
+					and buyBtn.Text == "45\u{00A0}R$"
 					and buyBtn.Position.X.Scale < coinBtn.Position.X.Scale
 					and coinBtn.Text:find("900") ~= nil
 					and offer:FindFirstChild("ReviveSkip").Text == "X"
@@ -1971,7 +1978,7 @@ do
 			do
 				local warnHub = #warnings
 				local hidden = true
-				for _, name in ipairs({ "Distance", "Anger", "PauseButton", "PhotoButton", "TameBar", "Target" }) do
+				for _, name in ipairs({ "Distance", "Anger", "PauseButton", "PhotoButton", "Target" }) do
 					local obj = gui:FindFirstChild(name)
 					hidden = hidden and obj ~= nil and obj.Visible == false
 				end
@@ -2096,17 +2103,23 @@ do
 			local mouseMove =
 				{ UserInputType = roblox.Enum.UserInputType.MouseMovement, Position = { X = 100, Y = 100 } }
 			local finger = { Position = { X = 300, Y = 600 } }
-			-- v87 : SANS cible, en selle : pouce pose 1.2 s, clic maintenu 1 s, touche E = SAUT (plus de barriere) ;
-			-- un pouce pose 0.3 s ou un clic court ne declenchent toujours rien
+			-- SORTIE BASIQUE : en selle, un pouce pose immobile ou un clic maintenu ne font JAMAIS rien (morts involontaires
+			-- sur mobile) ; seule la touche E (alias) ou un geste explicite (glisser vers le haut, Espace) fait sauter
 			animalsAway()
 			advance(0.3)
 			local n0 = #tameLog()
+			local jumps0 = #rawget(Remotes.Jump, "_firedServer")
 			uisL.TouchStarted:Fire(finger, false)
 			advance(1.2)
 			uisL.TouchEnded:Fire(finger, false)
 			uisL.InputBegan:Fire(mouseDown, false)
 			advance(1)
 			uisL.InputEnded:Fire(mouseDown, false)
+			advance(0.1)
+			check(
+				"pouce immobile : en selle, pouce pose 1.2 s et clic maintenu 1 s = RIEN (ni saut ni lasso)",
+				#tameLog() == n0 and #rawget(Remotes.Jump, "_firedServer") == jumps0
+			)
 			uisL.InputBegan:Fire(
 				{ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.E },
 				false
@@ -2118,89 +2131,75 @@ do
 			advance(0.1)
 			local log = tameLog()
 			check(
-				"saut libre : en selle SANS cible, appui long / clic maintenu / touche E sautent (3 appuis, 3 relaches)",
-				#log == n0 + 6
-					and log[n0 + 1][1] == true
-					and log[n0 + 2][1] == false
-					and log[n0 + 5][1] == true
-					and log[n0 + 6][1] == false
+				"saut explicite : touche E en selle = saut (1 appui, 1 relache)",
+				#log == n0 + 2 and log[n0 + 1][1] == true and log[n0 + 2][1] == false
 			)
-			n0 = #tameLog()
-			uisL.TouchStarted:Fire(finger, false)
-			advance(0.3)
-			uisL.TouchEnded:Fire(finger, false)
-			uisL.InputBegan:Fire(mouseDown, false)
-			advance(0.15)
-			uisL.InputEnded:Fire(mouseDown, false)
-			advance(0.1)
-			check("saut libre : pouce pose 0.3 s ou clic court = rien (geste involontaire)", #tameLog() == n0)
-			-- avec cible : pouce pose 0.3 s (ancien seuil 0.28 s) = rien ; appui long 0.7 s = lasso ; lever = relache
+			-- avec cible, en selle : toujours rien au pouce pose (aucun appui long)
 			wildAhead()
 			advance(0.2)
 			n0 = #tameLog()
 			uisL.TouchStarted:Fire(finger, false)
-			advance(0.3)
-			check("lasso : pouce pose 0.3 s avec cible = rien (appui long strict)", #tameLog() == n0)
+			advance(0.8)
+			check("pouce immobile : avec cible en selle, 0.8 s = rien", #tameLog() == n0)
+			-- le doigt est encore pose au decollage : il ne plonge pas tout seul
+			UpdateRemote.OnClientEvent:Fire("Leap", { Speed = 38, Duration = 1.05, Radius = 9, DiveRange = 16, Peak = 8 })
 			advance(0.4)
+			check("pouce pose AVANT le saut : jamais de plongeon tout seul", #tameLog() == n0)
+			-- en l'air : un SECOND doigt bref = plongeon, sans lever le premier ; le lever relache
+			local finger2 = { Position = { X = 200, Y = 500 } }
+			uisL.TouchStarted:Fire(finger2, false)
+			advance(0.1)
 			check(
-				"lasso : appui long 0.7 s immobile avec cible = lasso",
+				"en l'air : second doigt bref = plongeon (sans lever le premier)",
 				#tameLog() == n0 + 1 and tameLog()[n0 + 1][1] == true
 			)
+			uisL.TouchEnded:Fire(finger2, false)
+			advance(0.3)
+			check("en l'air : lever le doigt relache", #tameLog() == n0 + 2 and tameLog()[n0 + 2][1] == false)
 			uisL.TouchEnded:Fire(finger, false)
 			advance(0.05)
-			check("lasso : lever le doigt relache", #tameLog() == n0 + 2 and tameLog()[n0 + 2][1] == false)
-			-- tremblement du pouce (8 px) tolere ; glissement de 40 px = swipe : annulation, jamais de lasso
-			wildAhead()
+			-- en l'air : toucher qui tremble de 8 px = plongeon ; glisser de 45 px = annulation
 			n0 = #tameLog()
 			uisL.TouchStarted:Fire(finger, false)
 			finger.Position = { X = 308, Y = 596 }
 			uisL.TouchMoved:Fire(finger, false)
-			advance(0.7)
+			advance(0.15)
 			check(
-				"lasso : tremblement de 8 px dans la zone morte : le lasso part",
+				"en l'air : tremblement de 8 px dans la zone morte : le plongeon part",
 				#tameLog() > n0 and tameLog()[n0 + 1][1] == true
 			)
 			uisL.TouchEnded:Fire(finger, false)
-			advance(0.05)
+			advance(0.3)
 			finger.Position = { X = 300, Y = 600 }
-			wildAhead()
 			n0 = #tameLog()
 			uisL.TouchStarted:Fire(finger, false)
-			advance(0.2)
 			finger.Position = { X = 345, Y = 600 }
 			uisL.TouchMoved:Fire(finger, false)
-			advance(0.9)
-			check("lasso : un swipe annule l'appui long (jamais de lasso)", #tameLog() == n0)
+			advance(0.5)
+			check("en l'air : un glisser annule le toucher (jamais de plongeon)", #tameLog() == n0)
 			uisL.TouchEnded:Fire(finger, false)
 			advance(0.05)
-			-- souris : clic court = rien ; clic maintenu 0.6 s immobile avec cible = lasso ; mouvement = annulation
-			wildAhead()
+			finger.Position = { X = 300, Y = 600 }
+			-- souris en l'air : clic = plongeon, relacher = relache ; souris deplacee = annulation
 			n0 = #tameLog()
 			uisL.InputBegan:Fire(mouseDown, false)
-			advance(0.15)
+			advance(0.1)
+			check("en l'air : clic de souris = plongeon", #tameLog() == n0 + 1 and tameLog()[n0 + 1][1] == true)
 			uisL.InputEnded:Fire(mouseDown, false)
-			advance(0.6)
-			check("lasso : clic court de souris = rien", #tameLog() == n0)
-			uisL.InputBegan:Fire(mouseDown, false)
-			advance(0.6)
-			check(
-				"lasso : clic maintenu 0.6 s avec cible = lasso",
-				#tameLog() == n0 + 1 and tameLog()[n0 + 1][1] == true
-			)
-			uisL.InputEnded:Fire(mouseDown, false)
-			advance(0.05)
-			check("lasso : relacher le clic relache", #tameLog() == n0 + 2 and tameLog()[n0 + 2][1] == false)
+			advance(0.3)
+			check("en l'air : relacher le clic relache", #tameLog() == n0 + 2 and tameLog()[n0 + 2][1] == false)
 			n0 = #tameLog()
 			uisL.InputBegan:Fire(mouseDown, false)
-			advance(0.2)
 			uisL.InputChanged:Fire(
 				{ UserInputType = roblox.Enum.UserInputType.MouseMovement, Position = { X = 140, Y = 100 } },
 				false
 			)
-			advance(0.8)
+			advance(0.4)
 			uisL.InputEnded:Fire(mouseDown, false)
 			advance(0.05)
-			check("lasso : souris deplacee pendant l'appui = annulation", #tameLog() == n0)
+			check("en l'air : souris deplacee pendant l'appui = annulation", #tameLog() == n0)
+			UpdateRemote.OnClientEvent:Fire("Remount", { Animal = "Buffalo" })
+			advance(0.1)
 			-- touche E avec cible : immediat
 			wildAhead()
 			advance(0.3)
@@ -2214,7 +2213,7 @@ do
 				false
 			)
 			advance(0.05)
-			check("lasso : touche E avec cible = lasso immediat", #tameLog() == n0 + 2 and tameLog()[n0 + 1][1] == true)
+			check("lasso : touche E avec cible = immediat", #tameLog() == n0 + 2 and tameLog()[n0 + 1][1] == true)
 			check("lasso : aucune erreur", #warnings == warnLasso)
 		end
 		-- CAVALIER : lissage, selle, balancement et pose assise (faux joints R15) ; sans joints : degradation gracieuse
@@ -2418,7 +2417,7 @@ do
 			)
 			check(
 				"fin : total de pieces du Breakdown",
-				es.Coins.Text:find("%+170") ~= nil and es.Coins.Text:find("1500") ~= nil
+				es.Coins.Text:find("%+170") ~= nil and es.Coins.Text:find("1\u{00A0}500") ~= nil
 			)
 			advance(0.4)
 			local mid = es.Stats:GetChildren()
@@ -2436,8 +2435,8 @@ do
 			local rows = rowsText()
 			check(
 				"fin : valeurs finales (distance, caisses, total, captures)",
-				rows["DISTANCE"] == "812 m"
-					and rows["CAISSES"] == "6  ·  +120"
+				rows["DISTANCE"] == "812\u{00A0}m"
+					and rows["CAISSES D'ARGENT"] == "6 · +120"
 					and rows["TOTAL PIÈCES"] == "+170"
 					and rows["CAPTURES"] == "2"
 			)
@@ -2445,21 +2444,30 @@ do
 			UpdateRemote.OnClientEvent:Fire("Progress", progressView(180, startHave + 412))
 			advance(0.1)
 			rows = rowsText()
-			check("fin : points de saison gagnes apres la vue Progress (+80)", rows["POINTS DE SAISON"] == "+80")
+			check(
+				"fin : ligne POINTS DE SAISON masquee (drapeau Launch SEASON_COUNTER = false)",
+				rows["POINTS DE SAISON"] == nil
+			)
 			local board = es.QuestBoard
 			local marked = false
 			for _, d in ipairs(board:GetDescendants()) do
-				if d.ClassName == "TextLabel" and d.Text:find("▲ %+412") then
+				if d.ClassName == "TextLabel" and d.Text:find("%+412") then
 					marked = true
 				end
 			end
 			check("fin : objectif avance marque (+412) dans le tableau de niveau", board.Visible == true and marked)
 			check(
-				"fin : trois boutons REJOUER / HUB / MONTURE + ZOO",
+				"fin : seulement REJOUER et HUB (MONTURE / MON ZOO : drapeau END_BUTTONS_EXTRA)",
 				es.EndRetry.Text == "REJOUER"
+					and es.EndRetry.Visible ~= false
 					and es.EndHub.Text == "HUB"
-					and es.EndMount.Text == "MONTURE"
-					and es.EndZoo ~= nil
+					and es.EndMount.Visible == false
+					and es.EndZoo.Visible == false
+			)
+			check(
+				"fin : boutons >= 48 px de haut, sans chevauchement",
+				es.EndRetry.Size.Y.Offset >= 48
+					and es.EndRetry.Position.X.Scale + es.EndRetry.Size.X.Scale <= es.EndHub.Position.X.Scale
 			)
 			es.EndRetry.Activated:Fire()
 			es.EndHub.Activated:Fire()
@@ -2470,16 +2478,21 @@ do
 					and #rawget(Remotes.HubEnter, "_firedServer") == hubSent + 1
 					and es.Visible == false
 			)
+			check(
+				"fin : HUB ne laisse jamais d'ecran vide (indicateur RETOUR AU ZOO tant que le bateau n'est pas pret)",
+				gui:FindFirstChild("ReturnVeil") ~= nil and gui.ReturnVeil.Visible == true
+			)
+			advance(8.2)
+			check(
+				"fin : sans reponse du serveur, l'ecran de fin revient (jamais bloque sur un ecran vide)",
+				gui.ReturnVeil.Visible == false and es.Visible == true
+			)
 			UpdateRemote.OnClientEvent:Fire(
 				"RunEnded",
 				{ Distance = 5, Best = 800, Coins = 10, CoinsRun = 0, Reason = "Obstacle" }
 			)
 			advance(0.1)
-			es.EndMount.Activated:Fire()
-			check(
-				"fin : sans Breakdown ni Progress, aucune erreur ; MONTURE masque l'ecran",
-				es.Visible == false and #warnings == warnEnd
-			)
+			check("fin : sans Breakdown ni Progress, aucune erreur", es.Visible == true and #warnings == warnEnd)
 			UpdateRemote.OnClientEvent:Fire(
 				"RunStarted",
 				{ DisplayName = "Buffle", Coins = 0, Best = 800, Zone = "Savane" }
@@ -2555,8 +2568,9 @@ do
 				return false
 			end)())
 			check(
-				"client : indicateur de cible valide (plongeon)",
+				"client : bandeau de cible tenu a jour mais masque (drapeau NO_TARGET_BANNER)",
 				gui:FindFirstChild("Target").Text:find("PLONGER") ~= nil
+					and gui:FindFirstChild("Target").Visible == false
 			)
 			check(
 				"client : camera accelere (FOV > FOV de base 50 de la vue du dessus)",
@@ -2628,9 +2642,13 @@ do
 				{ Speed = 38, Duration = 1.05, Radius = 9, DiveRange = 16, Peak = 8 }
 			)
 			advance(0.1)
-			UpdateRemote.OnClientEvent:Fire("Missed", {})
+			UpdateRemote.OnClientEvent:Fire("Revived", { Remaining = 2 })
 			advance(0.1)
-			check("client : effets retires apres un manque", #fxFolder:GetChildren() <= 14)
+			check("client : effets retires apres une reapparition", #fxFolder:GetChildren() <= 14)
+			check(
+				"client : toast de reapparition accorde (2 restantes), bref",
+				gui.Message.Text:find("2 restantes", 1, true) ~= nil
+			)
 			UpdateRemote.OnClientEvent:Fire(
 				"Leap",
 				{ Speed = 38, Duration = 1.05, Radius = 9, DiveRange = 16, Peak = 8 }
@@ -2697,7 +2715,8 @@ do
 		renderSteps.WildRushCamera(1 / 60)
 		check(
 			"client : decouverte d'espece annoncee",
-			gui:FindFirstChild("Message").Text:find("NOUVELLE ESPECE : ZEBRE") ~= nil
+			gui:FindFirstChild("Message").Text:find("NOUVELLE ESPÈCE : ZEBRE") ~= nil
+				and gui:FindFirstChild("LetterTop").Visible == false
 		)
 		UpdateRemote.OnClientEvent:Fire("Captured", {
 			Animal = "Zebra",
@@ -2714,16 +2733,48 @@ do
 		renderSteps.WildRushCamera(1 / 60)
 		check(
 			"client : sans nouvelle espece, pas de message NOUVELLE ESPECE",
-			gui:FindFirstChild("Message").Text:find("NOUVELLE ESPECE") == nil
+			gui:FindFirstChild("Message").Text:find("NOUVELLE ESP") == nil
+				and gui:FindFirstChild("Message").Text == "ZEBRE"
 		)
 		UpdateRemote.OnClientEvent:Fire("RunStarted", { DisplayName = "CANON", Coins = 0, Best = 0, Zone = "Savane" })
 		advance(0.1)
-		-- ouvre le zoo puis les missions via les boutons
+		-- retour au bateau : un panneau ouvert masque JOUER, le selecteur de monture, la rangee et la ligne boss
+		UpdateRemote.OnClientEvent:Fire("Loaded", { Coins = 1000, ZooPaused = false })
+		UpdateRemote.OnClientEvent:Fire("Hub", { Enabled = true, Center = roblox.Vector3.new(0, 160, 0) })
+		advance(0.1)
+		check(
+			"hub : controles du bateau visibles sans panneau",
+			gui.Play.Visible == true and gui.MountPicker.Visible == true and gui.ZooButton.Visible == true
+		)
+		local requested0 = #rawget(Remotes.ProgressRequest, "_firedServer")
 		gui:FindFirstChild("ZooButton").Activated:Fire()
 		advance(0.1)
-		check("client : bouton ZOO ouvre le panneau", panel.Visible == true)
-		local requested = #rawget(Remotes.ProgressRequest, "_firedServer")
-		check("client : le panneau demande les donnees au serveur", requested >= 1)
+		local zrootQuick = gui:FindFirstChild("ZooRoot")
+		check(
+			"client : bouton ZOO ouvre directement le seul « MON ZOO » (ZooUI), pas l'ancien panneau",
+			zrootQuick ~= nil and zrootQuick.Visible == true and panel.Visible == false
+		)
+		check(
+			"hub : zoo ouvert = JOUER, monture, rangee et ligne boss masques",
+			gui.Play.Visible == false
+				and gui.MountPicker.Visible == false
+				and gui.ZooButton.Visible == false
+				and gui.BossButton.Visible == false
+		)
+		check(
+			"client : l'ouverture demande les donnees au serveur",
+			#rawget(Remotes.ProgressRequest, "_firedServer") > requested0
+		)
+		zrootQuick:FindFirstChild("Close").Activated:Fire()
+		advance(0.1)
+		check(
+			"hub : fermeture du zoo = controles du bateau restaures",
+			zrootQuick.Visible == false and gui.Play.Visible == true and gui.ZooButton.Visible == true
+		)
+		check(
+			"hub : retour d'action visible au-dessus des panneaux (ZIndex du message)",
+			gui.Message.ZIndex >= 50
+		)
 		-- fournit une vue et verifie les lignes
 		local view = {
 			Coins = 1000,
@@ -2775,27 +2826,6 @@ do
 		UpdateRemote.OnClientEvent:Fire("Progress", view)
 		advance(0.1)
 		local list = panel:FindFirstChild("List")
-		check("client : zoo = 1 ligne d'encaissement + 2 habitats", #list:GetChildren() >= 3)
-		local function clickButton(text)
-			for _, d in ipairs(list:GetDescendants()) do
-				if d.ClassName == "TextButton" and d.Text:find(text, 1, true) then
-					d.Activated:Fire()
-					return true
-				end
-			end
-			return false
-		end
-		check("client : bouton ENCAISSER", clickButton("ENCAISSER"))
-		check("client : bouton NIV+ 200", clickButton("NIV+ 200"))
-		advance(0.1)
-		check(
-			"client : ZooCollect et ZooUpgrade(Buffalo) envoyes",
-			#rawget(Remotes.ZooCollect, "_firedServer") >= 1
-				and (function()
-					local f = rawget(Remotes.ZooUpgrade, "_firedServer")
-					return #f >= 1 and f[#f][1] == "Buffalo"
-				end)()
-		)
 		-- collection et mission boss
 		UpdateRemote.OnClientEvent:Fire("Progress", {
 			Coins = 1000,
@@ -2809,7 +2839,10 @@ do
 		})
 		advance(0.1)
 		local bossButton = gui:FindFirstChild("BossButton")
-		check("client : bouton boss verrouille indique 2/6", bossButton.Text:find("2/6") ~= nil)
+		check(
+			"client : boss verrouille : ligne masquee au bateau (drapeau BOSS_LINE_PERMANENT), texte 2/6 tenu a jour",
+			bossButton.Text:find("2/6") ~= nil and bossButton.Visible == false
+		)
 		local bossSent = #rawget(Remotes.Run, "_firedServer")
 		bossButton.Activated:Fire()
 		advance(0.1)
@@ -2865,8 +2898,25 @@ do
 			return nil
 		end
 		check(
+			"missions : sortie basique : quotidiennes seules (onglets Hebdomadaires / Succes masques), sans banniere d'achat",
+			pad.Tab_weekly.Visible == false
+				and pad.Tab_missions.Visible == false
+				and padButton("ACHETER") == nil
+				and padButton("RÉCLAMER") ~= nil
+		)
+		check(
+			"missions : croix de fermeture >= 44 px",
+			pad.Close.Size.X.Offset >= 44 and pad.Close.Size.Y.Offset >= 44
+		)
+		-- fonctions rallumees par les seuls drapeaux Launch : le comportement complet reste teste
+		local LaunchMs = fakeRequire(WildRushFolder:FindFirstChild("Launch"))
+		LaunchMs.Flags.MISSIONS_WEEKLY, LaunchMs.Flags.ACHIEVEMENTS = true, true
+		LaunchMs.Flags.PURCHASE_BANNERS_IN_MISSIONS = true
+		pad.Tab_daily.Activated:Fire()
+		check(
 			"client : 3 onglets Quotidiennes, Hebdomadaires, Succes",
 			padButton("Quotidiennes") ~= nil and padButton("Hebdomadaires") ~= nil and padButton("Succès") ~= nil
+				and pad.Tab_weekly.Visible == true
 		)
 		check("client : bandeau Mule : produit cree = ACHETER", padButton("ACHETER") ~= nil)
 		local claimBtn = padButton("RÉCLAMER")
@@ -2906,6 +2956,8 @@ do
 		pad:FindFirstChild("Close").Activated:Fire()
 		advance(0.01)
 		check("client : fermeture du bloc-notes", pad.Visible == false and panel.Visible == false)
+		LaunchMs.Flags.MISSIONS_WEEKLY, LaunchMs.Flags.ACHIEVEMENTS = false, false
+		LaunchMs.Flags.PURCHASE_BANNERS_IN_MISSIONS = false
 		-- carte : trajet, etapes cochees / cadenas, panneau « Prochain arret » et checklist
 		UpdateRemote.OnClientEvent:Fire("Progress", {
 			Coins = 1000,
@@ -3137,23 +3189,20 @@ do
 				BossUnlocked = false,
 				BossOwned = 0,
 				BossNeeded = 7,
+				Zones = {
+					{ Id = "Savanna", Name = "Savane", Cost = 0, Need = 0, Unlocked = true },
+					{ Id = "Jungle", Name = "Jungle", Cost = 400, Need = 2, CanUnlock = true },
+					{ Id = "Glacier", Name = "Montagnes glacées", Cost = 1200, Need = 5, Label = "pièces insuffisantes" },
+					{ Id = "Arctic", Name = "Toundra arctique", Cost = 3000, Need = 9, Soon = true, Label = "bientôt" },
+				},
 			})
 			advance(0.1)
 			gui:FindFirstChild("ZooButton").Activated:Fire()
 			advance(0.1)
-			local openedZoo = false
-			for _, d in ipairs(panel:GetDescendants()) do
-				if d.ClassName == "TextButton" and d.Text == "OUVRIR" then
-					d.Activated:Fire()
-					openedZoo = true
-					break
-				end
-			end
-			advance(0.1)
 			local zroot = gui:FindFirstChild("ZooRoot")
 			check(
-				"zoo ui : le bouton OUVRIR ouvre l'interface du zoo",
-				openedZoo and zroot ~= nil and zroot.Visible == true and panel.Visible == false
+				"zoo ui : le bouton ZOO ouvre directement l'interface du zoo (un seul MON ZOO)",
+				zroot ~= nil and zroot.Visible == true and panel.Visible == false
 			)
 			check("zoo ui : ouverture = demande de vue au serveur", lastZoo() ~= nil and lastZoo().action == "view")
 			local function find(text, root)
@@ -3175,13 +3224,52 @@ do
 			end
 			UpdateRemote.OnClientEvent:Fire("ZooView", zview)
 			advance(0.15) -- > MIN_INTERVAL (0,2 s) depuis la demande de vue, avec marge contre l'arrondi flottant de l'horloge virtuelle
+			local tabs = zroot:FindFirstChild("Tabs")
 			check(
-				"zoo ui : onglet ZOO, 5 onglets",
+				"zoo ui : sortie basique : 2 onglets visibles (ZOO, HABITATS), Calendrier / Construire / Boutique masques",
 				find("ENCAISSER") ~= nil
-					and zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_calendar") ~= nil
-					and zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_menu") ~= nil
+					and tabs.Tab_menu.Visible == true
+					and tabs.Tab_habitats.Visible == true
+					and tabs.Tab_calendar.Visible == false
+					and tabs.Tab_build.Visible == false
+					and tabs.Tab_shop.Visible == false
 			)
-			check("zoo ui : solde affiche", zroot:FindFirstChild("Coins").Text:find("100 000") ~= nil)
+			check("zoo ui : sortie basique : pas de renommage", zroot:FindFirstChild("NameBox", true) == nil)
+			check(
+				"zoo ui : zones du bateau dans MON ZOO (ouverte, a ouvrir, fermee avec raison) ; « bientôt » masquee",
+				zroot:FindFirstChild("Zone_Savanna", true) ~= nil
+					and zroot:FindFirstChild("Zone_Glacier", true) ~= nil
+					and zroot:FindFirstChild("Zone_Arctic", true) == nil
+			)
+			do
+				local unlockLog = rawget(Remotes.ZoneUnlock, "_firedServer")
+				local before = #unlockLog
+				local b = find("OUVRIR")
+				if b then
+					b.Activated:Fire()
+				end
+				advance(0.05)
+				check(
+					"zoo ui : OUVRIR une zone envoie seulement son identifiant (ZoneUnlock)",
+					b ~= nil and #unlockLog == before + 1 and unlockLog[#unlockLog][1] == "Jungle"
+				)
+			end
+			tabs.Tab_habitats.Activated:Fire()
+			advance(0.1)
+			check(
+				"zoo ui : sortie basique : habitats avec AMELIORER, sans STYLE ni DECORER",
+				find("AMÉLIORER") ~= nil and find("DÉCORER") == nil and find("STYLE") == nil
+			)
+			-- fonctions avancees : rallumees par le seul drapeau Launch (aucune autre ligne de code)
+			local LaunchM = fakeRequire(WildRushFolder:FindFirstChild("Launch"))
+			LaunchM.Flags.ZOO_TABS_ADVANCED = true
+			tabs.Tab_menu.Activated:Fire()
+			advance(0.25)
+			check(
+				"zoo ui : drapeau ZOO_TABS_ADVANCED = 5 onglets et renommage de retour",
+				tabs.Tab_calendar.Visible == true and zroot:FindFirstChild("NameBox", true) ~= nil
+			)
+			check("zoo ui : solde affiche", zroot:FindFirstChild("Coins").Text:find("100\u{00A0}000") ~= nil)
 			check(
 				"zoo ui : ENCAISSER envoie { action = collect } sans montant",
 				click("ENCAISSER")
@@ -3342,6 +3430,7 @@ do
 			local before = #zlog
 			advance(9)
 			check("zoo ui : rafraichissement periodique de la vue", #zlog > before and lastZoo().action == "view")
+			LaunchM.Flags.ZOO_TABS_ADVANCED = false
 			zroot:FindFirstChild("Close").Activated:Fire()
 			advance(0.1)
 			local afterClose = #zlog
@@ -3512,7 +3601,11 @@ do
 			"revive : offre d'achat envoyee a la defaite (produit Revive)",
 			#offers == 1 and offers[1][3].ProductId == 3740428299
 		)
-		check("revive : la fin de course attend la fin de l'offre (25 s)", endedAt - offerAt >= 24)
+		check(
+			"revive : la fin de course attend la fin de l'offre (10 s, ni plus ni beaucoup moins)",
+			endedAt - offerAt >= 9.5 and endedAt - offerAt <= 12
+		)
+		check("revive : l'offre annonce 10 s au client", offers[1][3].Seconds == 10)
 	else
 		print("  defaite : pas de fin de course observee en 240 s : controle ignore")
 	end

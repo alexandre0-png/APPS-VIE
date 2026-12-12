@@ -1,6 +1,13 @@
 -- MapModel : logique PURE de l'ecran Carte (trajet entre les etapes, panneau du bas, checklist). Testable sous Lune.
 -- Le client met en forme la vue du serveur (Progress.view.Map : { Id, Name, State, Objectives, Reward }).
 local MapModel = {}
+-- textes de refus : table unique du jeu (ErrorText), jamais de code brut
+local ErrorText
+if script and script.Parent then
+	ErrorText = require(game:GetService("ReplicatedStorage"):WaitForChild("WildRush"):WaitForChild("ErrorText"))
+else
+	ErrorText = require("../../ReplicatedStorage/WildRush/ErrorText")
+end
 
 -- Majuscules francaises (string.upper de Luau ne touche pas aux lettres accentuees).
 local ACCENTS = {
@@ -113,7 +120,7 @@ end
 -- MapUI, sans caractere special que la police pourrait ne pas avoir).
 function MapModel.stepGlyph(state, id)
 	if state == "done" then
-		return "✔"
+		return "OK" -- texte simple : aucun symbole que la police pourrait afficher en carre
 	elseif state == "locked" then
 		return ""
 	end
@@ -290,13 +297,6 @@ function MapModel.historyLine(entry, crateNames)
 	return line
 end
 
-local REFUSALS = {
-	aucune_caisse = "Plus aucune caisse de ce type.",
-	caisse_inconnue = "Caisse inconnue.",
-	profil_absent = "Profil non chargé, réessaie dans un instant.",
-	credits_paused = "Reconnexion en cours, réessaie dans quelques secondes.", -- verrou de session non confirme : caisse conservee
-}
-
 -- Resultat du serveur (CrateResult) -> texte affiche et conserve : « Caisse Rare ouverte : +300 pièces ».
 function MapModel.openResultText(result, crateNames)
 	if type(result) ~= "table" then
@@ -309,7 +309,7 @@ function MapModel.openResultText(result, crateNames)
 			result.Coins or 0
 		)
 	end
-	return REFUSALS[result.Reason] or "Ouverture impossible."
+	return ErrorText.text(result.Reason, "Ouverture impossible.")
 end
 
 -- Animation d'ouverture : suite d'images fixes { t (secondes depuis le debut), angle (degres), scale, lid (0 a 1 : ouverture

@@ -41,8 +41,26 @@ local function round(instance, radius)
 	corner.Parent = instance
 end
 
--- Support du joueur : « Pc » (clavier), « Touch » (telephone, tablette) ou « Pad » (manette seule).
+-- Support du joueur : « Pc » (clavier), « Touch » (telephone, tablette) ou « Pad » (manette).
+-- D'abord le DERNIER type d'entree utilise (portable tactile, PC avec manette), sinon les capacites de l'appareil.
 function TutorialUI.device(): string
+	local okLast, last = pcall(function()
+		local t = UserInputService:GetLastInputType()
+		if t == Enum.UserInputType.Touch then
+			return "Touch"
+		end
+		local name = tostring(t)
+		if name:find("Gamepad") then
+			return "Pad"
+		end
+		if name:find("Keyboard") or name:find("Mouse") then
+			return "Pc"
+		end
+		return nil
+	end)
+	if okLast and last then
+		return last
+	end
 	local ok, result = pcall(function()
 		if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
 			return "Touch"
@@ -104,15 +122,15 @@ function TutorialUI.new(deps)
 	skip.Name = "Skip"
 	skip.Text = "PASSER"
 	skip.BackgroundColor3 = DARK
-	skip.BackgroundTransparency = 0.55
+	skip.BackgroundTransparency = 0.4
 	skip.TextColor3 = WHITE
 	skip.TextTransparency = 0.2
 	skip.TextScaled = true
 	skip.Visible = false
 	styleText(skip)
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MinTextSize = 10
-	limit.MaxTextSize = 16
+	limit.MinTextSize = 14
+	limit.MaxTextSize = 18
 	limit.Parent = skip
 	round(skip, 8)
 	skip.Parent = gui
@@ -120,6 +138,14 @@ function TutorialUI.new(deps)
 		deps.GuideRemote:FireServer("Skip")
 	end)
 	self.skipButton = skip
+	-- changement de support en cours de partie (manette branchee, toucher sur un portable) : bulle reecrite
+	pcall(function()
+		UserInputService.LastInputTypeChanged:Connect(function()
+			if self.strip.Visible then
+				self:Refresh()
+			end
+		end)
+	end)
 	return self
 end
 
@@ -146,12 +172,12 @@ function TutorialUI:PlaceSkip()
 	if not L then
 		return
 	end
-	local r = self.running and L.Help or L.Pause -- en course : a gauche de la pause ; au hub (pas de pause) : a sa place
-	local w = math.max(r.w * 2, 72)
+	-- sous la pause (a droite) : jamais sur le total de pieces ni sur la croix d'un panneau ; >= 44 px de haut
+	local r = HudLayout.skip(L)
 	local skip = self.skipButton
 	skip.AnchorPoint = Vector2.new(0, 0)
-	skip.Position = UDim2.new(0, r.right - w, 0, r.y)
-	skip.Size = UDim2.new(0, w, 0, r.h)
+	skip.Position = UDim2.new(0, r.x, 0, r.y)
+	skip.Size = UDim2.new(0, r.w, 0, r.h)
 end
 
 -- Bulle compacte : largeur bornee a l'ecran (jamais coupee en portrait), texte lisible, hauteur selon le nombre de lignes.

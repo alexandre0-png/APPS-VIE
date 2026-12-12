@@ -1,13 +1,15 @@
 -- ZooUIModel : modele d'affichage du zoo (logique PURE, aucun Instance). Transforme la vue envoyee par le serveur
 -- (ZooView) en lignes, libelles francais et etats de boutons ; l'interface (StarterPlayerScripts/ZooUI) ne fait que dessiner.
 -- Le client ne decide de rien : un bouton "actif" est un confort, le serveur revalide toujours (montants, prix, collisions).
-local ZooData, HabitatPerks
+local ZooData, HabitatPerks, ErrorText
 if script and script.Parent then
 	ZooData = require(script.Parent:WaitForChild("ZooData"))
 	HabitatPerks = require(script.Parent:WaitForChild("HabitatPerks"))
+	ErrorText = require(script.Parent:WaitForChild("ErrorText"))
 else
 	ZooData = require("./ZooData")
 	HabitatPerks = require("./HabitatPerks")
+	ErrorText = require("./ErrorText")
 end
 
 local Model = {}
@@ -20,59 +22,8 @@ Model.TABS = {
 	{ Id = "calendar", Name = "CALENDRIER" },
 }
 
-Model.REASONS = {
-	unknown_action = "Action inconnue.",
-	bad_time = "Horloge du serveur invalide.",
-	locked = "Habitat verrouillé : capture d'abord cette espèce.",
-	unknown_species = "Espèce inconnue.",
-	max_level = "Niveau maximum atteint.",
-	not_enough_coins = "Pièces insuffisantes.",
-	not_owned = "Tu ne possèdes pas cet objet : achète-le à la boutique.",
-	bad_item = "Objet invalide ici.",
-	bad_args = "Position invalide.",
-	bad_qty = "Quantité invalide.",
-	inventory_full = "Inventaire plein pour cet objet.",
-	robux_only = "Objet payant (Robux) : pas encore en vente.",
-	not_for_sale = "Cet objet n'est pas en vente.",
-	habitat_full = "Cet enclos ne peut plus recevoir de décoration.",
-	bad_index = "Décoration introuvable.",
-	out_of_bounds = "Hors de la grille du zoo.",
-	occupied = "Cet emplacement est occupé.",
-	too_many_items = "Trop d'objets dans le zoo.",
-	gate_exists = "Le zoo a déjà une entrée.",
-	gate_fixed = "L'entrée reste à sa place.",
-	gate_required = "L'entrée ne peut pas être supprimée.",
-	pen_exists = "Cet enclos est déjà posé.",
-	not_found = "Objet introuvable.",
-	no_space = "Plus de place : ouvre une nouvelle île pour agrandir le zoo.",
-	no_gate = "Le zoo n'a pas d'entrée.",
-	locked_island = "Atteins d'abord l'île requise pour ce coffre.",
-	bad_price = "Prix du billet invalide (0 à 50).",
-	already_clean = "Le zoo est déjà propre.",
-	bad_day = "Jour invalide.",
-	not_yet = "Ce jour n'est pas encore ouvert.",
-	not_free = "Cet objet n'est pas gratuit.",
-	free_item = "Cet objet est gratuit : réclame-le.",
-	already_claimed = "Déjà réclamé.",
-	already_bought = "Déjà acheté.",
-	save_unavailable = "Sauvegarde du zoo indisponible : actions désactivées.",
-	save_failed = "Sauvegarde impossible, réessaie dans un instant.",
-	credits_paused = "Reconnexion en cours, réessaie dans quelques secondes.",
-	server_error = "Erreur du serveur, réessaie.",
-	left = "Joueur parti.",
-	bad_style = "Style inconnu.",
-	style_locked = "Style verrouillé : pose d'abord une décoration de ce style.",
-	name_invalid = "Nom invalide.",
-	name_length = "Le nom doit faire 1 à 20 caractères.",
-	name_chars = "Caractères autorisés : lettres, chiffres, espace, - ' . !",
-	name_banned = "Ce nom n'est pas autorisé.",
-	name_filtered = "Ce nom est refusé par le filtre de Roblox.",
-	name_filter_unavailable = "Filtre de texte indisponible : réessaie dans un instant.",
-	name_same = "C'est déjà le nom de ton zoo.",
-	name_not_paid = "Le changement de nom n'est pas débloqué.",
-	purchase_started = "Termine l'achat : le nom sera appliqué dès la confirmation.",
-	busy = "Une action est déjà en cours.",
-}
+-- Textes de refus : table UNIQUE du jeu (ErrorText) ; jamais de motif brut a l'ecran.
+Model.REASONS = ErrorText.REASONS
 
 Model.STYLE_NAMES = {
 	safari = "Safari",
@@ -178,8 +129,9 @@ function Model.number(n)
 	end
 	local negative = n < 0
 	local s = tostring(math.floor(math.abs(n)))
-	local out = s:reverse():gsub("(%d%d%d)", "%1 "):reverse()
-	out = out:gsub("^ ", "")
+	-- espace INSECABLE (U+00A0) : format unique des milliers du jeu, jamais coupe en fin de ligne
+	local out = s:reverse():gsub("(%d%d%d)", "%1" .. ("\u{00A0}"):reverse()):reverse()
+	out = out:gsub("^\u{00A0}", "")
 	return (negative and "-" or "") .. out
 end
 
@@ -210,7 +162,7 @@ function Model.resultText(res)
 	end
 	if res.Ok then
 		if res.Action == "collect" then
-			return string.format("Caisse encaissée : +%s pièces", Model.number(res.Gained or 0))
+			return string.format("Recette encaissée : +%s pièces", Model.number(res.Gained or 0))
 		elseif res.Action == "upgrade" then
 			return string.format("Habitat amélioré (-%s pièces)", Model.number(res.Cost or 0))
 		elseif res.Action == "buy" or res.Action == "calendarBuy" then
@@ -233,7 +185,7 @@ function Model.resultText(res)
 		end
 		return "OK"
 	end
-	return Model.REASONS[res.Reason] or ("Refusé : " .. tostring(res.Reason))
+	return ErrorText.text(res.Reason, "Action refusée, réessaie.")
 end
 
 -- ONGLET ZOO (menu) --------------------------------------------------------------------------------------

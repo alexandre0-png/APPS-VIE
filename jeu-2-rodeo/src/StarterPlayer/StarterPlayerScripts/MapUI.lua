@@ -118,7 +118,7 @@ function MapUI.new(gui, deps)
 
 	self.title = text(screen, { name = "Title", text = "CARTE DES ÎLES", size = 28, color = YELLOW })
 	self.title.ZIndex = 11
-	local close = button(screen, "Back", "✕", BRICK, 30)
+	local close = button(screen, "Back", "X", BRICK, 30)
 	close.ZIndex = 12
 	close.Activated:Connect(function()
 		if self.deps.onClose then
@@ -345,7 +345,7 @@ function MapUI:IslandCard(row, L, map)
 		for i, item in ipairs(items) do
 			local line = text(card, {
 				name = "Check" .. i,
-				text = (item.done and "✔ " or "• ") .. item.text,
+				text = (item.done and "OK - " or "- ") .. item.text,
 				size = L.BodySize,
 				color = item.done and GREEN or WHITE,
 				order = 5 + i,

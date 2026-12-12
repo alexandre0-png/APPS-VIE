@@ -31,7 +31,7 @@ function HudLayout.compute(viewW: number, viewH: number, insets: any)
 
 	local out: any = { Margin = m, Top = top }
 	-- distance : gros texte blanc (contour fait par le client)
-	local big = math.clamp(math.floor(h * 0.05), 26, 54)
+	local big = math.clamp(math.floor(math.min(h * 0.05, w * 0.09)), 26, 54) -- telephone etroit : jamais sur le total
 	out.DistanceSize = big
 	out.Distance = rect(left, top, math.floor(big * 4.0), math.floor(big * 1.15))
 	-- compteurs discrets : texte seul, petite taille
@@ -41,21 +41,23 @@ function HudLayout.compute(viewW: number, viewH: number, insets: any)
 	out.Season = rect(left, out.Coins.bottom, math.floor(small * 9), math.floor(small * 1.3))
 	out.HudBottom = out.Season.bottom
 	-- pause en haut a droite, aide « ? » juste a gauche
-	local pz = math.clamp(math.floor(math.min(w, h) * 0.085), 38, 56)
+	local pz = math.clamp(math.floor(math.min(w, h) * 0.085), 44, 56) -- cible tactile >= 44 px
 	out.Pause = rect(w - insetRight - m - pz, top, pz, pz)
 	local hz = math.floor(pz * 0.8)
 	out.Help = rect(out.Pause.x - hz - 8, top + math.floor((pz - hz) / 2), hz, hz)
 	-- total de pieces EN COURSE (reference) : en haut a droite, a gauche de l'aide « ? » et de la pause, aligne a droite ;
 	-- gain recent « (+3) » juste dessous. (out.Coins, a gauche, reste la place du compteur du bateau.)
-	local cw = math.floor(small * 7)
-	out.CoinsTop = rect(out.Help.x - 8 - cw, top, cw, math.floor(small * 1.4))
+	local cw = math.floor(small * 6)
+	-- (aucun bouton « ? » en course : le total se cale contre la pause, jamais sur la distance des telephones etroits)
+	out.CoinsTop = rect(out.Pause.x - 8 - cw, top, cw, math.floor(small * 1.4))
 	out.CoinsGain = rect(out.CoinsTop.x, out.CoinsTop.bottom, cw, math.floor(small * 1.2))
 	-- colere : sous la pause (et sous le gain), alignee a droite
 	local aw = math.clamp(math.floor(w * 0.34), 110, 260)
 	out.Anger =
 		rect(w - insetRight - m - aw, math.max(out.Pause.bottom, out.CoinsGain.bottom) + 6, aw, math.floor(small * 1.2))
 	-- photo : sous la colere, a droite (jamais au centre, la ou passent messages et bulle du tutoriel)
-	out.Photo = rect(w - insetRight - m - pz, out.Anger.bottom + 6, pz, math.floor(pz * 0.7))
+	local photoW, photoH = math.max(pz, 64), math.max(44, math.floor(pz * 0.8))
+	out.Photo = rect(w - insetRight - m - photoW, out.Anger.bottom + 6, photoW, photoH)
 	-- message : centre, sous les compteurs, en dessous de la colere et de la photo si elles descendent plus bas
 	local msgTop = math.max(out.HudBottom, out.Photo.bottom) + 6
 	local mw = math.min(w - 2 * m, 560)
@@ -85,11 +87,12 @@ end
 -- tutoriel occupe le rectangle Help (= Pause de HudLayout.compute, haut droite) : rien d'autre n'y est pose.
 -- NON VERIFIE hors Studio : la hauteur reelle de la barre Roblox sur telephone et la place reelle du bouton de saut.
 HudLayout.HubButtons = {
-	{ Id = "Zoo", Label = "ZOO", Icon = "🦁" },
-	{ Id = "Missions", Label = "MISSIONS", Icon = "📜" },
-	{ Id = "Collection", Label = "ALBUM", Icon = "📖" },
-	{ Id = "Map", Label = "CARTE", Icon = "🗺" },
-	{ Id = "Shop", Label = "BOUTIQUE", Icon = "🛒" },
+	-- libelle seul, dans le bouton : aucun emoji (rendu incertain selon l'appareil, risque de carre)
+	{ Id = "Zoo", Label = "ZOO" },
+	{ Id = "Missions", Label = "MISSIONS" },
+	{ Id = "Collection", Label = "ALBUM" },
+	{ Id = "Map", Label = "CARTE" },
+	{ Id = "Shop", Label = "BOUTIQUE" },
 }
 HudLayout.SaveUnavailableText = "Sauvegarde indisponible : cette partie ne sera pas enregistrée"
 HudLayout.MinTouch = 44 -- taille tactile minimale (px)
@@ -202,7 +205,7 @@ function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 	-- message court (notifications du bateau) : entre la pastille et la pile JOUER, dans l'espace libre
 	local msgTop = math.max(out.SavePill.bottom, out.Season.bottom, out.Help.bottom) + 6
 	local mw = math.min(w - 2 * m, 520)
-	local mh = math.clamp(math.floor(small * 2.4), 34, 54)
+	local mh = math.clamp(math.floor(small * 2.2), 28, 54) -- petit ecran : 28 px (texte 14 px), la vue 3D garde sa place
 	if msgTop + mh > out.MountPicker.y - 6 then
 		mh = math.max(out.MountPicker.y - 6 - msgTop, 0)
 	end
@@ -212,6 +215,14 @@ function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 	-- espace libre pour la vue 3D (entre le haut et la pile du bas)
 	out.FreeTop, out.FreeBottom = out.Message.bottom, out.ControlsTop
 	return out
+end
+
+-- Bouton PASSER du tutoriel : sous la pause et sous le gain de pieces (jamais sur le total), >= 44 px de haut.
+function HudLayout.skip(L)
+	local r = L.Pause
+	local w = math.max(r.w * 2, 88)
+	local top = math.max(r.bottom, L.CoinsGain and L.CoinsGain.bottom or r.bottom) + 6
+	return rect(r.right - w, top, w, math.max(r.h, 44))
 end
 
 -- Rectangles qui s'intersectent (bords qui se touchent = pas de chevauchement).
@@ -239,10 +250,10 @@ function HudLayout.raceHud(mode: string)
 	return out
 end
 
--- Libelle de distance (« 447m ») : entier >= 0.
+-- Libelle de distance (« 447 m », espace insecable U+00A0 : format unique du jeu) : entier >= 0.
 function HudLayout.distanceText(distance: any): string
 	local n = finite(distance, 0)
-	return string.format("%dm", math.max(0, math.floor(n)))
+	return string.format("%d\u{00A0}m", math.max(0, math.floor(n)))
 end
 
 -- Dimensions de la bulle du tutoriel : texte plus petit si necessaire pour que la consigne ne soit JAMAIS coupee.

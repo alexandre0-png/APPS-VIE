@@ -1,0 +1,422 @@
+-- Controls : commandes de course du client (clavier, manette, tactile, souris). N'envoie que des intentions au serveur
+-- (Move, Jump, Tame), qui valide tout. Regles (TouchGesture, pur) :
+--   PC      : A / D ou fleches = esquiver ; Espace = sauter ; Espace en l'air = plonger (lasso). E : alias silencieux.
+--   Tactile : glisser a gauche / droite = esquiver ; glisser vers le HAUT = sauter ; toucher en l'air = plonger.
+--             Un pouce pose immobile ne fait JAMAIS sauter (cause de morts involontaires).
+--   Manette : stick gauche ou croix = esquiver ; A (ou R2) = sauter ; X (ou A) en l'air = plonger.
+-- Hygiene des entrees : perte de focus de la fenetre = tout remis a zero ; gestes remis a nil a chaque debut / fin de course ;
+-- stick et touches separes ; clic sur un element d'interface = jamais un geste ; commandes Roblox par defaut (joystick,
+-- bouton de saut) toujours coupees : le personnage est ancre au bateau et nos gestes les remplacent en course.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TouchGesture = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("TouchGesture"))
+
+local Controls = {}
+Controls.__index = Controls
+
+local JUMP_REPEAT = 0.35 -- s : deux sauts au glisser jamais plus rapproches
+local PAD_DEAD = 0.35
+local K = Enum.KeyCode
+
+local function isJumpKey(key)
+	return key == K.Space or key == K.ButtonR2 or key == K.ButtonA
+end
+local function isLassoKey(key)
+	return key == K.E or key == K.ButtonX
+end
+
+-- Texte d'aide EXACT par plateforme (ce que le code gere reellement). kind = "Pc" | "Touch" | "Pad".
+Controls.HELP = {
+	Pc = "A / D : esquiver · Espace : sauter · Espace en l'air : plonger",
+	Touch = "Glisse : esquiver · Glisse en haut : sauter · Touche en l'air : plonger",
+	Pad = "Stick : esquiver · A : sauter · X : plonger",
+}
+
+-- Plateforme utilisee EN CE MOMENT (dernier type d'entree) ; repli sur les capacites de l'appareil.
+function Controls.inputKind(): string
+	local ok, kind = pcall(function()
+		local last = UserInputService:GetLastInputType()
+		if last == Enum.UserInputType.Touch then
+			return "Touch"
+		end
+		local name = tostring(last)
+		if name:find("Gamepad") then
+			return "Pad"
+		end
+		if name:find("Keyboard") or name:find("Mouse") then
+			return "Pc"
+		end
+		return nil
+	end)
+	if ok and kind then
+		return kind
+	end
+	local ok2, fallback = pcall(function()
+		if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+			return "Touch"
+		end
+		if UserInputService.GamepadEnabled and not UserInputService.KeyboardEnabled then
+			return "Pad"
+		end
+		return "Pc"
+	end)
+	return ok2 and fallback or "Pc"
+end
+
+-- deps = { Move, Jump, Tame (RemoteEvents), isActive(), isFlying(), guis = { ScreenGui... } (clics sur l'interface) }
+function Controls.new(deps)
+	local self = setmetatable({}, Controls)
+	self.deps = deps
+	self.direction = 0
+	self.keyLeft, self.keyRight = false, false
+	self.padLeft, self.padRight, self.dpadLeft, self.dpadRight = false, false, false, false
+	self.touchLeft, self.touchRight = false, false
+	self.touch = nil -- doigt principal (direction, saut au glisser)
+	self.extra = nil -- second doigt (plongeon en l'air)
+	self.mouse = nil
+	self.flightStart = nil
+	self.hold = { On = false, Pending = false, Since = 0, Flying = false, Token = 0 }
+	self.defaultControls = nil
+	self:LoadDefaultControls()
+	self:Connect()
+	return self
+end
+
+-- Commandes Roblox par defaut : chargees en tache de fond ; la coupure est rejouee des qu'elles arrivent (audit F S1-1).
+function Controls:LoadDefaultControls()
+	task.spawn(function()
+		local ok, controls = pcall(function()
+			local scripts = Players.LocalPlayer:WaitForChild("PlayerScripts", 10)
+			local module = scripts and scripts:WaitForChild("PlayerModule", 10)
+			return module and require(module):GetControls()
+		end)
+		if ok and controls then
+			self.defaultControls = controls
+			self:DisableDefaultControls()
+		end
+	end)
+end
+
+function Controls:DisableDefaultControls()
+	local controls = self.defaultControls
+	if controls then
+		pcall(function()
+			controls:Disable()
+		end)
+	end
+end
+
+function Controls:Active()
+	return self.deps.isActive() == true
+end
+
+function Controls:Flying()
+	return self.deps.isFlying() == true
+end
+
+function Controls:SendDirection()
+	local left = self.keyLeft or self.padLeft or self.dpadLeft or self.touchLeft
+	local right = self.keyRight or self.padRight or self.dpadRight or self.touchRight
+	local dir = 0
+	if left and not right then
+		dir = -1
+	elseif right and not left then
+		dir = 1
+	end
+	if dir ~= self.direction then
+		self.direction = dir
+		self.deps.Move:FireServer(dir)
+	end
+end
+
+function Controls:Jump()
+	if self:Active() then
+		self.deps.Jump:FireServer()
+	end
+end
+
+-- Maintien du « lasso » (Tame) : en selle l'appui fait sauter (touche E) ; en l'air il fait plonger. Un appui bref en l'air
+-- reste maintenu au moins FlightTapHold (le serveur demande 0,08 a 0,15 s).
+function Controls:SetHold(value)
+	local hold = self.hold
+	if value then
+		if hold.Pending then
+			hold.Pending = false
+			hold.Token += 1
+			hold.Since, hold.Flying = os.clock(), self:Flying()
+			return
+		end
+		if hold.On then
+			return
+		end
+		hold.On = true
+		hold.Since, hold.Flying = os.clock(), self:Flying()
+		if self:Active() then
+			self.deps.Tame:FireServer(true)
+		end
+		return
+	end
+	if not hold.On or hold.Pending then
+		return
+	end
+	local wait = TouchGesture.releaseDelay(hold.Since, os.clock(), hold.Flying)
+	if wait <= 0 then
+		hold.On = false
+		self.deps.Tame:FireServer(false)
+		return
+	end
+	hold.Pending = true
+	hold.Token += 1
+	local token = hold.Token
+	task.delay(wait, function()
+		if token == hold.Token and hold.Pending then
+			hold.Pending, hold.On = false, false
+			self.deps.Tame:FireServer(false)
+		end
+	end)
+end
+
+-- Debut du vol (saut ou canon) : seuls les touchers commences APRES peuvent plonger.
+function Controls:OnLeap()
+	self.flightStart = os.clock()
+end
+
+-- Tout remettre a zero : fin / debut de course, perte de focus, menu Roblox.
+function Controls:Reset()
+	local hold = self.hold
+	if hold.On and not hold.Pending then
+		self.deps.Tame:FireServer(false)
+	end
+	hold.On, hold.Pending = false, false
+	hold.Token += 1 -- annule une relache differee en attente
+	self.keyLeft, self.keyRight = false, false
+	self.padLeft, self.padRight, self.dpadLeft, self.dpadRight = false, false, false, false
+	self.touchLeft, self.touchRight = false, false
+	self.touch, self.extra, self.mouse = nil, nil, nil
+	self.flightStart = nil
+	if self.direction ~= 0 then
+		self.direction = 0
+		self.deps.Move:FireServer(0)
+	end
+end
+
+-- Fin de course : etat local remis a zero sans rien envoyer (le serveur a deja termine la course).
+function Controls:Clear()
+	local hold = self.hold
+	hold.On, hold.Pending = false, false
+	hold.Token += 1
+	self.keyLeft, self.keyRight = false, false
+	self.padLeft, self.padRight, self.dpadLeft, self.dpadRight = false, false, false, false
+	self.touchLeft, self.touchRight = false, false
+	self.touch, self.extra, self.mouse = nil, nil, nil
+	self.flightStart = nil
+	self.direction = 0
+end
+
+-- Un clic / toucher sur un element d'interface visible (HUD, bouton, panneau) n'est jamais un geste de jeu.
+function Controls:OverGui(position)
+	if not position then
+		return false
+	end
+	local ok, over = pcall(function()
+		local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+		if not playerGui or not playerGui.GetGuiObjectsAtPosition then
+			return false
+		end
+		for _, obj in ipairs(playerGui:GetGuiObjectsAtPosition(position.X, position.Y)) do
+			if obj.Visible and (obj.BackgroundTransparency < 1 or obj:IsA("GuiButton")) then
+				return true
+			end
+		end
+		return false
+	end)
+	return ok and over == true
+end
+
+function Controls:Context()
+	if not self:Active() then
+		return nil
+	end
+	return { Flying = self:Flying(), FlightStart = self.flightStart }
+end
+
+function Controls:Connect()
+	local uis = UserInputService
+	-- plongeon en l'air : un geste (doigt ou clic) commence apres le decollage et tenu HoldFlight
+	RunService.Heartbeat:Connect(function()
+		local ctx = self:Context()
+		if not ctx then
+			return
+		end
+		local now = os.clock()
+		for _, g in ipairs({
+			self.touch and self.touch.Gesture or false,
+			self.extra and self.extra.Gesture or false,
+			self.mouse or false,
+		}) do
+			if g and TouchGesture.ready(g, now, ctx) then
+				TouchGesture.fire(g)
+				self:SetHold(true)
+			end
+		end
+	end)
+
+	uis.TouchStarted:Connect(function(input, processed)
+		if processed then
+			return
+		end
+		local x, y = input.Position.X, input.Position.Y
+		local finger = { Input = input, X0 = x, Y0 = y, XS = x, JumpAt = -math.huge }
+		finger.Gesture = TouchGesture.new("Touch", x, y, os.clock())
+		if self.touch == nil or self.touch.Input.UserInputState == Enum.UserInputState.End then
+			self.touch = finger
+		elseif self.extra == nil then
+			self.extra = finger -- second doigt : plongeon en l'air sans lever le premier
+		end
+	end)
+	uis.TouchMoved:Connect(function(input)
+		local extra = self.extra
+		if extra and extra.Input == input then
+			if TouchGesture.move(extra.Gesture, input.Position.X, input.Position.Y) and extra.Gesture.Fired then
+				self:SetHold(false)
+			end
+			return
+		end
+		local touch = self.touch
+		if not touch or touch.Input ~= input then
+			return
+		end
+		local x, y = input.Position.X, input.Position.Y
+		if TouchGesture.move(touch.Gesture, x, y) and touch.Gesture.Fired then
+			self:SetHold(false)
+		end
+		local cfg = TouchGesture.Config
+		-- saut : glisser surtout vertical depuis le debut du segment (XS, Y0)
+		local rawDx, rawDy = x - touch.XS, y - touch.Y0
+		if TouchGesture.classify(rawDx, rawDy) == "up" and os.clock() - touch.JumpAt > JUMP_REPEAT then
+			touch.JumpAt = os.clock()
+			touch.Y0, touch.XS = y, x -- permet d'enchainer plusieurs sauts sans lever le doigt
+			self:Jump()
+		end
+		-- direction : joystick relatif (le point de depart suit le doigt : un petit recul inverse la direction) ;
+		-- pendant un glisser surtout vertical, aucune voie ne change
+		touch.X0 = math.clamp(touch.X0, x - cfg.SwipeX * 1.2, x + cfg.SwipeX * 1.2)
+		local dx = x - touch.X0
+		if TouchGesture.mostlyUp(rawDx, rawDy) then
+			self.touchLeft, self.touchRight = false, false
+		else
+			self.touchLeft = dx <= -cfg.SwipeX
+			self.touchRight = dx >= cfg.SwipeX
+			if math.abs(rawDx) >= cfg.SwipeX then
+				touch.Y0, touch.XS = y, x -- un glisser lateral recommence le segment vertical
+			end
+		end
+		self:SendDirection()
+	end)
+	uis.TouchEnded:Connect(function(input)
+		local extra = self.extra
+		if extra and extra.Input == input then
+			if extra.Gesture.Fired then
+				self:SetHold(false)
+			end
+			self.extra = nil
+			return
+		end
+		local touch = self.touch
+		if not touch or touch.Input ~= input then
+			return
+		end
+		if touch.Gesture.Fired then
+			self:SetHold(false)
+		end
+		self.touch = self.extra -- le second doigt devient le principal
+		self.extra = nil
+		self.touchLeft, self.touchRight = false, false
+		self:SendDirection()
+	end)
+
+	uis.InputBegan:Connect(function(input, processed)
+		if processed then
+			return
+		end
+		local key = input.KeyCode
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			local pos = input.Position
+			if not self:OverGui(pos) then
+				self.mouse = TouchGesture.new("Mouse", pos and pos.X or 0, pos and pos.Y or 0, os.clock())
+			end
+		elseif key == K.A or key == K.Left then
+			self.keyLeft = true
+			self:SendDirection()
+		elseif key == K.D or key == K.Right then
+			self.keyRight = true
+			self:SendDirection()
+		elseif key == K.DPadLeft then
+			self.dpadLeft = true
+			self:SendDirection()
+		elseif key == K.DPadRight then
+			self.dpadRight = true
+			self:SendDirection()
+		elseif isJumpKey(key) then
+			-- saut ; deja en l'air, la meme touche plonge vers l'animal vise
+			if self:Flying() then
+				self:SetHold(true)
+			else
+				self:Jump()
+			end
+		elseif isLassoKey(key) then
+			-- alias : en selle = saut ; en l'air = plongeon
+			if TouchGesture.keyAllowed(self:Context()) then
+				self:SetHold(true)
+			end
+		end
+	end)
+	uis.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement then
+			local pos = input.Position
+			if self.mouse and pos and TouchGesture.move(self.mouse, pos.X, pos.Y) and self.mouse.Fired then
+				self:SetHold(false)
+			end
+		elseif input.KeyCode == K.Thumbstick1 then
+			local x = input.Position.X
+			self.padLeft = x < -PAD_DEAD
+			self.padRight = x > PAD_DEAD
+			if self:Active() then
+				self:SendDirection()
+			end
+		end
+	end)
+	uis.InputEnded:Connect(function(input)
+		local key = input.KeyCode
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			if self.mouse and self.mouse.Fired then
+				self:SetHold(false)
+			end
+			self.mouse = nil
+		elseif key == K.A or key == K.Left then
+			self.keyLeft = false
+			self:SendDirection()
+		elseif key == K.D or key == K.Right then
+			self.keyRight = false
+			self:SendDirection()
+		elseif key == K.DPadLeft then
+			self.dpadLeft = false
+			self:SendDirection()
+		elseif key == K.DPadRight then
+			self.dpadRight = false
+			self:SendDirection()
+		elseif isLassoKey(key) or isJumpKey(key) then
+			self:SetHold(false)
+		end
+	end)
+	-- touches coincees apres Alt-Tab / perte de focus : tout est relache (audit F S2-3)
+	pcall(function()
+		uis.WindowFocusReleased:Connect(function()
+			self:Reset()
+		end)
+	end)
+end
+
+return Controls

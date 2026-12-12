@@ -54,7 +54,7 @@ local function text(parent, props)
 	l.ZIndex = props.z or 21
 	styleText(l)
 	local c = Instance.new("UITextSizeConstraint")
-	c.MinTextSize = 12
+	c.MinTextSize = 14
 	c.MaxTextSize = props.max or 22
 	c.Parent = l
 	l.Parent = parent
@@ -71,7 +71,7 @@ local function button(parent, label, color, position, size)
 	b.ZIndex = 22
 	styleText(b)
 	local c = Instance.new("UITextSizeConstraint")
-	c.MinTextSize = 12
+	c.MinTextSize = 14
 	c.MaxTextSize = 24
 	c.Parent = b
 	b.Parent = parent
@@ -315,7 +315,7 @@ function CrateUI:Update(progress)
 	for i, crate in ipairs(self.crates) do
 		local row = Instance.new("Frame")
 		row.LayoutOrder = i
-		row.Size = UDim2.new(1, -10, 0, 40)
+		row.Size = UDim2.new(1, -10, 0, 52) -- bouton OUVRIR >= 44 px
 		row.BackgroundTransparency = 1
 		row.ZIndex = 21
 		row.Parent = self.crateList

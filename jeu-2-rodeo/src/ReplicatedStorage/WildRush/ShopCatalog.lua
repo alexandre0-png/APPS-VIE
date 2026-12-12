@@ -25,9 +25,9 @@ ShopCatalog.Products = {
 	{
 		Key = "DoubleXP",
 		Kind = "GamePass",
-		Name = "Double XP",
+		Name = "Double Saison",
 		PriceHint = 199,
-		Perks = { "points de saison x2 (piste de saison cosmétique)" }, -- D5 : l'XP est devenue des points de saison
+		Perks = { "points de saison ×2 (piste de saison cosmétique)" }, -- D5 : l'XP est devenue des points de saison
 		Id = 2111070690,
 	},
 	{
@@ -72,7 +72,7 @@ ShopCatalog.Products = {
 		Name = "Pass saisonnier premium",
 		PriceHint = 499,
 		Id = 2110436759,
-		Perks = { "skins rares", "animations", "effets de lasso", "decorations de zoo", "titres" },
+		Perks = { "skins rares", "animations", "effets de lasso", "décorations de zoo", "titres" },
 	},
 	{
 		Key = "CoinsStarter",

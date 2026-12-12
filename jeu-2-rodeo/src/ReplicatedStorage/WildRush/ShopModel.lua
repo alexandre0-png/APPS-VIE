@@ -54,12 +54,15 @@ function ShopModel.tabOf(product)
 	return tabOfCategory(ShopCatalog.categoryOf(product))
 end
 
--- Espace insecable fine entre milliers (« 2 500 »).
+-- Espace INSECABLE entre milliers (« 2 500 », U+00A0 : rendue par toutes les polices Roblox, jamais coupee en fin de ligne).
+ShopModel.NBSP = "\u{00A0}"
 function ShopModel.formatNumber(n)
 	local s = tostring(math.floor(math.abs(tonumber(n) or 0)))
-	local out = s:reverse():gsub("(%d%d%d)", "%1 "):reverse()
-	out = out:gsub("^ ", "")
-	return ((n or 0) < 0 and "-" or "") .. out
+	local out = s:reverse():gsub("(%d%d%d)", "%1" .. ShopModel.NBSP:reverse()):reverse()
+	if out:sub(1, #ShopModel.NBSP) == ShopModel.NBSP then
+		out = out:sub(#ShopModel.NBSP + 1)
+	end
+	return ((tonumber(n) or 0) < 0 and "-" or "") .. out
 end
 
 -- Prix : { Kind = "robux" | "coins" | "none", Amount, Text }. Robux et pieces ne se melangent jamais.
@@ -68,11 +71,15 @@ function ShopModel.price(product)
 		return {
 			Kind = "coins",
 			Amount = product.CoinPrice,
-			Text = ShopModel.formatNumber(product.CoinPrice) .. " pièces",
+			Text = ShopModel.formatNumber(product.CoinPrice) .. ShopModel.NBSP .. "pièces",
 		}
 	end
 	if type(product) == "table" and type(product.PriceHint) == "number" then
-		return { Kind = "robux", Amount = product.PriceHint, Text = "R$ " .. ShopModel.formatNumber(product.PriceHint) }
+		return {
+			Kind = "robux",
+			Amount = product.PriceHint,
+			Text = ShopModel.formatNumber(product.PriceHint) .. ShopModel.NBSP .. "R$", -- format unique « 99 R$ »
+		}
 	end
 	return { Kind = "none", Amount = 0, Text = "Prix sur Roblox" }
 end
@@ -92,7 +99,7 @@ function ShopModel.contents(product)
 			)
 		end
 		if g.Revive then
-			table.insert(out, "1 seconde chance en course")
+			table.insert(out, "1 Revive en course")
 		end
 	end
 	for _, perk in ipairs(product.Perks or {}) do
@@ -272,10 +279,26 @@ end
 function ShopModel.confirmText(card)
 	local lines = { card.Name, card.Price.Text }
 	for _, c in ipairs(card.Contents) do
-		table.insert(lines, "• " .. c)
+		table.insert(lines, "- " .. c)
 	end
-	table.insert(lines, "Achat facultatif. Roblox te demandera de valider ; l'article est accordé par le serveur.")
+	table.insert(lines, "Achat facultatif : Roblox te demandera de confirmer.")
 	return table.concat(lines, "\n")
+end
+
+-- Cartes affichees : les articles « Bientôt », « Hors vente » et « Indisponible » seulement si showSoon (drapeau Launch
+-- SOON_ITEMS) ; achetables, possedes et verrouilles (ile pas encore ouverte) restent toujours visibles.
+local HIDDEN_STATES = { soon = true, off_sale = true, unavailable = true }
+function ShopModel.visibleCards(cards, showSoon)
+	if showSoon then
+		return cards
+	end
+	local out = {}
+	for _, c in ipairs(cards) do
+		if not HIDDEN_STATES[c.State] then
+			table.insert(out, c)
+		end
+	end
+	return out
 end
 
 -- Demande d'achat : autorisee seulement pour une carte achetable. Le client ne fait que demander l'invite Roblox.

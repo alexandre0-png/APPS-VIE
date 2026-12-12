@@ -232,7 +232,7 @@ check(
 local banner = MissionsModel.muleBanner({ MuleActive = false })
 check(
 	"bandeau Mule : produit cree (Id) = ACHETER, achetable, prix 799 R$",
-	banner.ButtonText == "ACHETER" and banner.CanBuy == true and banner.PriceText == "799 R$"
+	banner.ButtonText == "ACHETER" and banner.CanBuy == true and banner.PriceText == "799\u{00A0}R$"
 )
 check(
 	"bandeau Mule active : duree restante / permanente",
@@ -314,7 +314,7 @@ check(
 )
 check(
 	"glyphes d'etape : coche, numero, cadenas dessine",
-	MapModel.stepGlyph("done", 1) == "✔"
+	MapModel.stepGlyph("done", 1) == "OK"
 		and MapModel.stepGlyph("current", 2) == "2"
 		and MapModel.stepGlyph("locked", 3) == ""
 )

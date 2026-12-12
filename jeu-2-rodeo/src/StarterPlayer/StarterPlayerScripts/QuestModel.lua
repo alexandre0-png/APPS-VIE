@@ -121,4 +121,58 @@ function QuestModel.speciesOfIsland(allSpecies: any, animals: any, island: strin
 	return out
 end
 
+-- Libelles des objectifs (cles envoyees par le serveur) et texte d'un objectif : « Distance 1 500 m : 600/1 500 ».
+-- Ni etoiles ni symboles speciaux (risque de carre avec la police) : texte simple seulement.
+QuestModel.KIND_NAME = {
+	Explorations = "Explorations",
+	SpeciesDiscovered = "Espèces rencontrées",
+	SpeciesCaptured = "Espèces capturées",
+	VariantsDiscovered = "Variantes",
+	CoinsEarned = "Pièces gagnées",
+	BossDefeated = "Boss",
+	RunDistinctAnimals = "Animaux montés en 1 course",
+	RunDistinctSpecies = "Espèces en 1 course",
+	RunDistance = "Distance",
+	RunSwaps = "Changements de monture",
+	RunSurvival = "Survie",
+	CleanRuns = "Courses sans seconde chance",
+	HabitatsAtLevel = "Habitats",
+	IslandSpecies = "Espèces de l'île",
+	Captures = "Captures",
+	Species = "Espèces",
+	Rides = "Chevauchées",
+	Boss = "Boss",
+}
+local KIND_UNIT = { RunDistance = "\u{00A0}m", RunSurvival = "\u{00A0}s" }
+
+local function thousands(n: number): string
+	local s = tostring(math.max(0, math.floor(n)))
+	local out = s:reverse():gsub("(%d%d%d)", "%1" .. ("\u{00A0}"):reverse()):reverse()
+	return (out:gsub("^\u{00A0}", ""))
+end
+
+function QuestModel.kindName(kind: any): string
+	return QuestModel.KIND_NAME[kind] or tostring(kind)
+end
+
+-- Progression : « n/cible », ou « n » tant que le seuil n'est pas donne.
+function QuestModel.progText(o: any): string
+	if o.Target then
+		return thousands(o.Have or 0) .. "/" .. thousands(o.Target)
+	end
+	return thousands(o.Have or 0)
+end
+
+function QuestModel.formatObjective(o: any): string
+	local name = QuestModel.kindName(o.Kind)
+	if o.Min and o.Min > 0 and o.Kind ~= "CleanRuns" then
+		if o.Kind == "HabitatsAtLevel" then
+			name = string.format("%s niveau %d", name, o.Min)
+		else
+			name = string.format("%s %s%s", name, thousands(o.Min), KIND_UNIT[o.Kind] or "")
+		end
+	end
+	return name .. " : " .. QuestModel.progText(o)
+end
+
 return QuestModel

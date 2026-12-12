@@ -157,14 +157,17 @@ for _, size in ipairs({ { 390, 844 }, { 360, 640 }, { 932, 430 }, { 1920, 1080 }
 	local L = HudLayout.compute(w, h, { top = 58, left = 12, right = 20 })
 	check(
 		label .. "total de pieces en haut a droite, loin du texte de distance",
-		L.CoinsTop.x > w / 4 and L.CoinsTop.x >= L.Distance.x + L.DistanceSize * 2.2 and L.CoinsTop.right <= L.Help.x
+		L.CoinsTop.x > w / 4 and L.CoinsTop.x >= L.Distance.x + L.DistanceSize * 2.2 and L.CoinsTop.right <= L.Pause.x - 8
 	)
 	check(label .. "total sous la barre Roblox", L.CoinsTop.y >= 58)
 	check(
 		label .. "gain juste sous le total, meme largeur",
 		L.CoinsGain.y == L.CoinsTop.bottom and L.CoinsGain.w == L.CoinsTop.w
 	)
-	check(label .. "pieces a gauche de l'aide « ? » (jamais dessus)", L.CoinsTop.right < L.Help.x)
+	check(
+		label .. "pieces a gauche de la pause, jamais sur la distance",
+		L.CoinsTop.right < L.Pause.x and not HudLayout.overlaps(L.CoinsTop, L.Distance)
+	)
 	check(
 		label .. "colere sous la pause ET sous le gain",
 		L.Anger.y >= L.Pause.bottom and L.Anger.y >= L.CoinsGain.bottom
@@ -263,7 +266,7 @@ do
 			and saddle:find("SaddleBagR", 1, true) ~= nil
 			and saddle:find("SaddleStrapL", 1, true) ~= nil
 	)
-	local client = src("StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua")
+	local client = src("StarterPlayer/StarterPlayerScripts/ReviveUI.lua") -- panneau « Continuer ? » sorti du client
 	check(
 		"continuer : flou temporaire + voile + animation d'entree",
 		client:find("BlurEffect", 1, true) ~= nil

@@ -6,7 +6,7 @@ local RunSummary = {}
 
 -- Pas de raison « colere » : la colere pleine fait seulement se secouer la monture (la course continue).
 RunSummary.Reasons = {
-	Boss = "LE LION ANCESTRAL T'A ÉCRASÉ !",
+	Boss = "LE BOSS T'A ÉCRASÉ !", -- nom reel du boss ajoute par title() quand le serveur le donne
 	Missed = "LASSO RATÉ : TU TOMBES !",
 	Obstacle = "CHOC CONTRE UN OBSTACLE !",
 }
@@ -20,8 +20,26 @@ local function int(v): number
 	return math.max(0, math.floor(v))
 end
 
-function RunSummary.title(reason: string?): string
+function RunSummary.title(reason: string?, bossName: string?): string
+	if reason == "Boss" and type(bossName) == "string" and bossName ~= "" then
+		return string.upper(bossName) .. " T'A ÉCRASÉ !"
+	end
 	return RunSummary.Reasons[reason or ""] or "FIN DE COURSE"
+end
+
+-- « 1 500 » : milliers separes par une espace insecable (U+00A0, rendue par toutes les polices Roblox).
+RunSummary.NBSP = "\u{00A0}"
+function RunSummary.number(n: number): string
+	local s = tostring(math.max(0, math.floor(n)))
+	local out = s:reverse():gsub("(%d%d%d)", "%1" .. RunSummary.NBSP:reverse()):reverse()
+	if out:sub(1, #RunSummary.NBSP) == RunSummary.NBSP then
+		out = out:sub(#RunSummary.NBSP + 1)
+	end
+	return out
+end
+-- « 447 m » : format unique des distances (espace insecable avant l'unite).
+function RunSummary.meters(n: number): string
+	return RunSummary.number(n) .. RunSummary.NBSP .. "m"
 end
 
 -- Objectifs de niveau dont la progression a avance entre deux vues « Progress ». Retourne { {Kind, Gain, Stars, Done, Have, Target} }.
@@ -71,7 +89,7 @@ function RunSummary.build(data: any, before: any, after: any, prevBest: number?)
 	local distance = int(data.Distance)
 	local best = int(data.Best)
 	local summary = {
-		Title = RunSummary.title(data.Reason),
+		Title = RunSummary.title(data.Reason, data.BossName),
 		Distance = distance,
 		Best = best,
 		NewRecord = distance > 0
@@ -96,21 +114,23 @@ function RunSummary.build(data: any, before: any, after: any, prevBest: number?)
 end
 
 -- Lignes d'affichage { {Label, Value, Color} } ; `t` (0..1) anime le compte a rebours des nombres (1 = valeurs finales).
-function RunSummary.rows(summary, t: number?)
+-- opts.Season = false : pas de ligne « POINTS DE SAISON » (drapeau Launch SEASON_COUNTER du client).
+function RunSummary.rows(summary, t: number?, opts: any?)
+	local showSeason = not (type(opts) == "table" and opts.Season == false)
 	local k = math.clamp(t or 1, 0, 1)
 	local function count(n: number): number
 		return math.floor(n * (1 - (1 - k) * (1 - k)) + 0.5) -- ralentit en fin de compte
 	end
 	local rows = {
-		{ Label = "DISTANCE", Value = string.format("%d m", count(summary.Distance)), Color = "White" },
+		{ Label = "DISTANCE", Value = RunSummary.meters(count(summary.Distance)), Color = "White" },
 		{
 			Label = summary.NewRecord and "NOUVEAU RECORD !" or "RECORD",
-			Value = string.format("%d m", summary.NewRecord and count(summary.Distance) or summary.Best),
+			Value = RunSummary.meters(summary.NewRecord and count(summary.Distance) or summary.Best),
 			Color = summary.NewRecord and "Gold" or "White",
 		},
 		{
-			Label = "CAISSES",
-			Value = string.format("%d  ·  +%d", summary.Crates, count(summary.CrateCoins)),
+			Label = "CAISSES D'ARGENT",
+			Value = string.format("%d · +%s", summary.Crates, RunSummary.number(count(summary.CrateCoins))),
 			Color = "Gold",
 		},
 	}
@@ -126,9 +146,12 @@ function RunSummary.rows(summary, t: number?)
 			{ Label = "HABITATS", Value = string.format("+%d", count(summary.PerkCoins)), Color = "Gold" }
 		)
 	end
-	table.insert(rows, { Label = "TOTAL PIÈCES", Value = string.format("+%d", count(summary.Total)), Color = "Gold" })
+	table.insert(
+		rows,
+		{ Label = "TOTAL PIÈCES", Value = "+" .. RunSummary.number(count(summary.Total)), Color = "Gold" }
+	)
 	table.insert(rows, { Label = "CAPTURES", Value = tostring(summary.Captures), Color = "White" })
-	if summary.SeasonGain ~= nil then
+	if summary.SeasonGain ~= nil and showSeason then
 		table.insert(
 			rows,
 			{ Label = "POINTS DE SAISON", Value = string.format("+%d", count(summary.SeasonGain)), Color = "Green" }
@@ -149,7 +172,7 @@ function RunSummary.objectiveLines(summary, kindName: ((string) -> string)?): { 
 		end
 		local name = kindName and kindName(o.Kind) or o.Kind
 		local prog = o.Target and string.format("%d/%d", o.Have, o.Target) or tostring(o.Have)
-		local star = o.Done and "  ✔" or ""
+		local star = o.Done and "  (FAIT)" or ""
 		table.insert(lines, string.format("%s  +%d  (%s)%s", name, o.Gain, prog, star))
 	end
 	return lines
