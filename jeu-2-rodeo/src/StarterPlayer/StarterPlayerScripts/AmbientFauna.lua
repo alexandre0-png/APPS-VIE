@@ -1,0 +1,190 @@
+-- AmbientFauna (client) : faune d'AMBIANCE strictement decorative : petits troupeaux de buffles voxel (2 a 4) qui courent
+-- dans la bande entre le terrain de jeu et les falaises (|x| 25 a 28 autour de la piste), et un oiseau perche sur certaines
+-- termitieres voxel. Aucune collision, aucune requete, aucun attribut AnimalName (jamais ciblee par le lasso, jamais
+-- comptee par le serveur). Le plan (positions, budgets) vient de FaunaPlan (pur, teste). Budgets : MaxBuffalo (9)
+-- buffles de 9 pieces, MaxBirds (2) oiseaux de 4 pieces. Tout est cree/detruit hors des images critiques et nettoye
+-- hors course. NON VERIFIE hors Studio : l'apparence et la hauteur du sol (on reprend celle du cavalier).
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local FaunaPlan = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("FaunaPlan"))
+
+local AmbientFauna = {}
+AmbientFauna.__index = AmbientFauna
+
+local function block(parent, name, size, color, cf)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.CFrame = cf
+	p.Parent = parent
+	return p
+end
+
+-- Buffle voxel de 9 pieces, tete vers -Z, pieds a y = 0 (modele centre sur l'origine).
+local function buildBuffalo()
+	local m = Instance.new("Model")
+	m.Name = "DecorBuffalo"
+	local grey, dark, horn = Color3.fromRGB(86, 90, 98), Color3.fromRGB(62, 64, 72), Color3.fromRGB(226, 220, 200)
+	local root = block(m, "Body", Vector3.new(2.6, 2.1, 4.2), grey, CFrame.new(0, 2.2, 0))
+	block(m, "Hump", Vector3.new(2, 0.8, 1.8), dark, CFrame.new(0, 3.5, -0.7))
+	block(m, "Head", Vector3.new(1.5, 1.4, 1.5), dark, CFrame.new(0, 2.0, -2.7))
+	block(m, "HornL", Vector3.new(1.3, 0.25, 0.3), horn, CFrame.new(-1.2, 2.75, -2.6))
+	block(m, "HornR", Vector3.new(1.3, 0.25, 0.3), horn, CFrame.new(1.2, 2.75, -2.6))
+	for i, off in ipairs({ { -0.8, -1.5 }, { 0.8, -1.5 }, { -0.8, 1.5 }, { 0.8, 1.5 } }) do
+		block(m, "Leg" .. i, Vector3.new(0.6, 1.2, 0.6), dark, CFrame.new(off[1], 0.6, off[2]))
+	end
+	m.PrimaryPart = root
+	return m
+end
+
+local function buildBird()
+	local m = Instance.new("Model")
+	m.Name = "DecorBird"
+	local body = block(m, "Body", Vector3.new(0.7, 0.6, 1.0), Color3.fromRGB(40, 38, 44), CFrame.new(0, 0.3, 0))
+	block(m, "Head", Vector3.new(0.45, 0.45, 0.45), Color3.fromRGB(52, 48, 56), CFrame.new(0, 0.8, -0.45))
+	block(m, "Beak", Vector3.new(0.15, 0.15, 0.35), Color3.fromRGB(240, 150, 40), CFrame.new(0, 0.78, -0.82))
+	block(m, "Tail", Vector3.new(0.3, 0.1, 0.6), Color3.fromRGB(30, 28, 34), CFrame.new(0, 0.35, 0.7))
+	m.PrimaryPart = body
+	return m
+end
+
+-- deps : { getRoot, isActive, getGroundY, getObstacles = () -> set d'Instances ou nil }
+function AmbientFauna.new(player, deps)
+	local self = setmetatable({}, AmbientFauna)
+	self.Player = player
+	self.Deps = deps
+	self.Folder = Instance.new("Folder")
+	self.Folder.Name = "WildRushFauna"
+	self.Folder.Parent = workspace
+	self.Herds = {}
+	self.Birds = {} -- obstacle -> modele
+	self.BirdCount = 0
+	self.Seed = 0
+	self.Clock = 0
+	self.NextHerd = 0
+	self.NextBirds = 0
+	return self
+end
+
+function AmbientFauna:Clear()
+	for _, herd in ipairs(self.Herds) do
+		for _, member in ipairs(herd.Members) do
+			member.Model:Destroy()
+		end
+	end
+	self.Herds = {}
+	for _, bird in pairs(self.Birds) do
+		bird:Destroy()
+	end
+	self.Birds = {}
+	self.BirdCount = 0
+end
+
+function AmbientFauna:Alive()
+	local n = 0
+	for _, herd in ipairs(self.Herds) do
+		n += #herd.Members
+	end
+	return n
+end
+
+function AmbientFauna:Update(dt)
+	local root = self.Deps.getRoot()
+	if not self.Deps.isActive() or not root then
+		if #self.Herds > 0 or self.BirdCount > 0 then
+			self:Clear()
+		end
+		return
+	end
+	dt = math.clamp(dt, 0, 0.1)
+	self.Clock += dt
+	local rz = root.Position.Z
+	local origin = self.Player:GetAttribute("TrackOriginX") or 0
+	local groundY = self.Deps.getGroundY() or 0.2
+
+	-- apparition d'un troupeau
+	if self.Clock >= self.NextHerd and #self.Herds < FaunaPlan.MaxHerds then
+		self.NextHerd = self.Clock + FaunaPlan.Interval
+		self.Seed += 1
+		local plan = FaunaPlan.herd(self.Seed + math.floor(rz), rz, self:Alive())
+		if plan then
+			local herd = { X = origin + plan.X, Z = plan.Z, Speed = plan.Speed, Members = {} }
+			for i, mem in ipairs(plan.Members) do
+				local model = buildBuffalo()
+				model.Parent = self.Folder
+				herd.Members[i] = { Model = model, Dx = mem.dx, Dz = mem.dz, Phase = i * 1.7 }
+			end
+			table.insert(self.Herds, herd)
+		end
+	end
+	-- deplacement, rebond de course, retrait
+	for h = #self.Herds, 1, -1 do
+		local herd = self.Herds[h]
+		herd.Z -= herd.Speed * dt
+		if FaunaPlan.expired(herd.Z, rz) then
+			for _, member in ipairs(herd.Members) do
+				member.Model:Destroy()
+			end
+			table.remove(self.Herds, h)
+		else
+			for _, member in ipairs(herd.Members) do
+				local bob = math.abs(math.sin(self.Clock * 9 + member.Phase)) * 0.35
+				member.Model:PivotTo(
+					CFrame.new(herd.X + member.Dx, groundY + bob + 2.2, herd.Z + member.Dz) -- pivot = centre du corps (y local 2,2)
+						* CFrame.Angles(math.sin(self.Clock * 9 + member.Phase) * 0.04, 0, 0)
+				)
+			end
+		end
+	end
+
+	-- oiseaux perches sur termitieres voxel (balayage 2 fois par seconde)
+	if self.Clock >= self.NextBirds then
+		self.NextBirds = self.Clock + 0.5
+		for obstacle, bird in pairs(self.Birds) do
+			if not obstacle.Parent or obstacle.Position.Z > rz + FaunaPlan.DespawnBehind then
+				bird:Destroy()
+				self.Birds[obstacle] = nil
+				self.BirdCount -= 1
+			end
+		end
+		local set = self.Deps.getObstacles()
+		if set and self.BirdCount < FaunaPlan.MaxBirds then
+			for obstacle in pairs(set) do
+				local tier = obstacle.Parent and obstacle:FindFirstChild("Tier2")
+				if
+					tier
+					and tier.Transparency < 1
+					and not self.Birds[obstacle]
+					and obstacle.Position.Z < rz - 20
+					and obstacle.Position.Z > rz - 90
+					and FaunaPlan.birdWanted(obstacle.Position.X, obstacle.Position.Z, self.BirdCount)
+				then
+					local bird = buildBird()
+					local top = tier.Position + Vector3.new(0, tier.Size.Y / 2 + 0.3, 0) -- pivot = centre du corps (y local 0,3)
+					bird.Parent = self.Folder
+					bird:PivotTo(CFrame.new(top) * CFrame.Angles(0, math.rad(20 + (self.Seed * 47) % 120), 0))
+					self.Birds[obstacle] = bird
+					self.BirdCount += 1
+					if self.BirdCount >= FaunaPlan.MaxBirds then
+						break
+					end
+				end
+			end
+		end
+	end
+end
+
+function AmbientFauna:Destroy()
+	self:Clear()
+	self.Folder:Destroy()
+end
+
+return AmbientFauna

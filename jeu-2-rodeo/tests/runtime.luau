@@ -1512,6 +1512,9 @@ do
 		"ShopUI",
 		"RideFX",
 		"RenderDiag",
+		"DangerFX",
+		"RiderGear",
+		"AmbientFauna",
 	}) do
 		local inst = Inst.new("ModuleScript")
 		inst.Name = name
@@ -1716,9 +1719,28 @@ do
 					and dist.TextSize >= 26
 					and coinsLbl.TextSize <= 22
 					and coinsLbl.BackgroundTransparency == 1
-					and coinsLbl.Position.Y.Offset >= dist.Position.Y.Offset + dist.Size.Y.Offset
-					and seasonLbl.Position.Y.Offset >= coinsLbl.Position.Y.Offset + coinsLbl.Size.Y.Offset
+					and coinsLbl.Text == "12"
+					and coinsLbl.Position.Y.Offset >= 58
+					and coinsLbl.Position.X.Offset > 100
+					and seasonLbl.Position.Y.Offset >= dist.Position.Y.Offset + dist.Size.Y.Offset
 			)
+			-- total en haut a droite (reference) ; gain « (+3) » sous le total apres une caisse, qui s'efface ensuite
+			UpdateRemote.OnClientEvent:Fire("Hud", { Distance = 450, Coins = 15, Anger = 0 })
+			advance(0.05)
+			local gainLbl = gui:FindFirstChild("CoinsGain")
+			check(
+				"details ref : gain « (+15) » (cumul 12 + 3, meme fenetre) visible sous le total",
+				coinsLbl.Text == "15"
+					and gainLbl ~= nil
+					and gainLbl.Visible == true
+					and gainLbl.Text == "(+15)"
+					and gainLbl.Position.Y.Offset >= coinsLbl.Position.Y.Offset + coinsLbl.Size.Y.Offset
+			)
+			UpdateRemote.OnClientEvent:Fire("Hud", { Distance = 452, Coins = 122255, Anger = 0 })
+			advance(0.05)
+			check("details ref : total « 122 255 » (espace insecable)", coinsLbl.Text == "122\u{00A0}255")
+			UpdateRemote.OnClientEvent:Fire("Hud", { Distance = 453, Coins = 12, Anger = 0 }) -- remet la base du test suivant
+			advance(0.05)
 			local pauseBtn = gui:FindFirstChild("PauseButton")
 			check(
 				"vue v3 : bouton pause « II » en haut a droite, sous la barre",
@@ -2161,7 +2183,10 @@ do
 					saddle += 1
 				end
 			end
-			check("monture : selle visible (couverture, assise, pommeau, troussequin)", saddle == 4)
+			check(
+				"monture : selle visible (couverture a bords, assise, pommeau, troussequin, sangles, sacoches)",
+				saddle == 12
+			)
 			local RideAnimMod = fakeRequire(WildRushFolder:FindFirstChild("RideAnim"))
 			local motors = {}
 			for key, info in pairs(RideAnimMod.R15Joints) do

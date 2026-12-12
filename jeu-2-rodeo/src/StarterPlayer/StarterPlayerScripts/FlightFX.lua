@@ -19,9 +19,11 @@ local PALE = Color3.fromRGB(255, 245, 205)
 local GRASS = Color3.fromRGB(140, 205, 60)
 local FOOT_DASHES = 16
 local FOOT_RADIUS = 4.2
-local DUST_POOL = 14
-local DUST_LIFE = 0.75
+local TRAIL = Color3.fromRGB(240, 232, 190) -- beige pale de la traînée de cubes
+local DUST_POOL = 24 -- traînée : cubes réutilisés (jamais créés à la volée), toujours <= MaxLive
+local DUST_LIFE = 1.2
 FlightFX.MaxLive = 90
+FlightFX.DustPool = DUST_POOL
 
 local function neonPart(name, size, color)
 	local part = Instance.new("Part")
@@ -521,20 +523,20 @@ function FlightFX:Ambient(root, dt, riding)
 	if not self.Dust then
 		self.Dust = {}
 		for i = 1, DUST_POOL do
-			local part = neonPart("Dust" .. i, Vector3.new(1, 1, 1), BEIGE)
+			local part = neonPart("Dust" .. i, Vector3.new(1, 1, 1), TRAIL)
 			part.Material = Enum.Material.SmoothPlastic
 			self.Dust[i] = { Part = part, Age = nil, Size = 1, Rise = 1 }
 		end
 	end
 	self.DustClock += dt
-	if speed > 8 and height < 1.5 and self.DustClock >= 0.06 then
+	if speed > 8 and height < 1.5 and self.DustClock >= 0.05 then
 		self.DustClock = 0
 		local d = self.Dust[self.DustNext]
 		self.DustNext = self.DustNext % DUST_POOL + 1
 		local jitter = ((self.DustNext * 37) % 11) / 11 - 0.5 -- decalage deterministe : pas d'aleatoire par image
 		d.Age = 0
-		d.Size = 0.8 + ((self.DustNext * 17) % 7) / 7 * 0.9
-		d.Rise = 1.2 + ((self.DustNext * 13) % 5) / 5
+		d.Size = 0.7 + ((self.DustNext * 17) % 7) / 7 * 1.1
+		d.Rise = 0.3 + ((self.DustNext * 13) % 5) / 5 * 0.7 -- la traînée reste au sol et se dissipe
 		d.Base = Vector3.new(pos.X - dirX * 2.6 + jitter * 2.2, groundY + 0.4, pos.Z - dirZ * 2.6 + -jitter * 2.2)
 		d.Part.Size = Vector3.new(d.Size, d.Size, d.Size)
 		d.Part.Parent = ambient
@@ -547,10 +549,10 @@ function FlightFX:Ambient(root, dt, riding)
 				d.Age = nil
 				d.Part.Parent = nil
 			else
-				local grow = d.Size * (1 + t * 0.5)
+				local grow = d.Size * (1 - t * 0.35)
 				d.Part.Size = Vector3.new(grow, grow, grow)
 				d.Part.Position = d.Base + Vector3.new(0, d.Rise * t, 0)
-				d.Part.Transparency = 0.2 + 0.8 * t
+				d.Part.Transparency = 0.25 + 0.75 * t * t
 			end
 		end
 	end

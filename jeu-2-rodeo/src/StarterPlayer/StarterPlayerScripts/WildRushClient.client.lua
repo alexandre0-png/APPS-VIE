@@ -27,6 +27,7 @@ local CameraRig = require(WildRush:WaitForChild("CameraRig"))
 local HudLayout = require(WildRush:WaitForChild("HudLayout"))
 local HubCamera = require(WildRush:WaitForChild("HubCamera"))
 local ReviveView = require(WildRush:WaitForChild("ReviveView"))
+local HudText = require(WildRush:WaitForChild("HudText"))
 -- GuiService : facultatif (insets de l'ecran, menu Roblox) ; absent du banc d'essai
 local GuiService = (function()
 	local ok, service = pcall(function()
@@ -263,6 +264,54 @@ local function plainHudText(label, align)
 end
 plainHudText(coinsLabel)
 plainHudText(distanceLabel)
+coinsLabel.TextColor3 = Color3.fromRGB(255, 214, 64)
+-- gain recent « (+3) » sous le total en course (apparait a chaque gain, quelques secondes, puis s'efface)
+local coinsHud = { Value = 0, Token = 0 } -- regroupe le total de pieces et son gain recent (limite de 200 locals)
+coinsHud.Label = createLabel("CoinsGain", "", UDim2.new(0, 0, 0, 0), UDim2.new(0, 120, 0, 20))
+plainHudText(coinsHud.Label, Enum.TextXAlignment.Right)
+coinsHud.Label.TextColor3 = Color3.fromRGB(255, 226, 110)
+coinsHud.Label.Visible = false
+coinsHud.State = HudText.newGain()
+-- en course : total seul, aligne a droite (haut droite) ; au bateau : « PIÈCES : n » a gauche
+function coinsHud.Render()
+	if inRun then
+		coinsLabel.Text = HudText.coins(coinsHud.Value)
+		coinsLabel.TextXAlignment = Enum.TextXAlignment.Right
+	else
+		coinsLabel.Text = "PIÈCES : " .. HudText.coins(coinsHud.Value)
+		coinsLabel.TextXAlignment = Enum.TextXAlignment.Left
+	end
+end
+function coinsHud.Hide()
+	coinsHud.Token += 1
+	coinsHud.Label.Visible = false
+end
+function coinsHud.Show(text)
+	coinsHud.Token += 1
+	local token = coinsHud.Token
+	coinsHud.Label.Text = text
+	coinsHud.Label.TextTransparency = 0
+	coinsHud.Label.Visible = true
+	local stroke = coinsHud.Label:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Transparency = 0
+	end
+	task.delay(HudText.GainWindow, function()
+		if coinsHud.Token ~= token then
+			return
+		end
+		local info = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		TweenService:Create(coinsHud.Label, info, { TextTransparency = 1 }):Play()
+		if stroke then
+			TweenService:Create(stroke, info, { Transparency = 1 }):Play()
+		end
+		task.delay(0.45, function()
+			if coinsHud.Token == token then
+				coinsHud.Label.Visible = false
+			end
+		end)
+	end)
+end
 distanceLabel.Visible = false -- visible seulement en course et sur l'ecran de fin
 local animalLabel = createLabel("Animal", "", UDim2.new(0.38, 0, 0.075, 0), UDim2.new(0.24, 0, 0.04, 0))
 animalLabel.Visible = false
@@ -394,6 +443,80 @@ do
 	skipStroke.Parent = reviveSkip
 end
 local reviveProductId, reviveToken = nil, 0
+-- fond de jeu assombri (voile) + flou temporaire de la camera pendant l'offre ; animation d'entree du panneau (UIScale)
+local reviveFx = {} -- voile, flou, echelle et icones de l'offre (regroupes : limite de 200 locals)
+do
+	local reviveVeil = Instance.new("Frame")
+	reviveVeil.Name = "ReviveVeil"
+	reviveVeil.Size = UDim2.new(1, 0, 1, 0)
+	reviveVeil.BackgroundColor3 = Color3.fromRGB(20, 14, 34)
+	reviveVeil.BackgroundTransparency = 1
+	reviveVeil.BorderSizePixel = 0
+	reviveVeil.Active = true -- avale les touches : le jeu derriere est fige visuellement
+	reviveVeil.Visible = false
+	reviveVeil.ZIndex = 19
+	reviveVeil.Parent = gui
+	local reviveScale = Instance.new("UIScale")
+	reviveScale.Parent = reviveFrame
+	local reviveBlur = Instance.new("BlurEffect")
+	reviveBlur.Name = "WRReviveBlur"
+	reviveBlur.Size = 0
+	reviveBlur.Enabled = false
+	reviveBlur.Parent = game:GetService("Lighting")
+	-- icones des deux boutons : disque dore (pieces) et losange vert (Robux) a gauche, sans image ni police speciale
+	local function reviveBadge(button, color, round)
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0, 30)
+		pad.Parent = button
+		local badge = Instance.new("Frame")
+		badge.Name = "Badge"
+		badge.AnchorPoint = Vector2.new(0, 0.5)
+		badge.Position = UDim2.new(0, -26, 0.62, 0)
+		badge.Size = UDim2.fromOffset(20, 20)
+		badge.BackgroundColor3 = color
+		badge.Rotation = round and 0 or 45
+		badge.ZIndex = 22
+		badge.Parent = button
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(round and 0.5 or 0, round and 0 or 4)
+		corner.Parent = badge
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = rgb(Theme.Palette.Outline)
+		stroke.Thickness = 2
+		stroke.Parent = badge
+	end
+	reviveBadge(reviveCoins, Color3.fromRGB(255, 210, 60), true)
+	reviveBadge(reviveBuy, Color3.fromRGB(90, 200, 100), false)
+	local blurToken = 0
+	function reviveFx.setBackdrop(on)
+		blurToken += 1
+		local token = blurToken
+		local info = TweenInfo.new(on and 0.35 or 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		if on then
+			reviveVeil.Visible = true
+			reviveBlur.Enabled = true
+			TweenService:Create(reviveVeil, info, { BackgroundTransparency = 0.5 }):Play()
+			TweenService:Create(reviveBlur, info, { Size = 16 }):Play()
+			reviveScale.Scale = 0.8
+			TweenService
+				:Create(
+					reviveScale,
+					TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+					{ Scale = 1 }
+				)
+				:Play()
+		else
+			TweenService:Create(reviveVeil, info, { BackgroundTransparency = 1 }):Play()
+			TweenService:Create(reviveBlur, info, { Size = 0 }):Play()
+			task.delay(0.25, function()
+				if blurToken == token then
+					reviveVeil.Visible = false
+					reviveBlur.Enabled = false
+				end
+			end)
+		end
+	end
+end
 
 -- Tailles en pixels selon l'ecran (portrait : presque toute la largeur) ; appele aussi a chaque changement de taille.
 local function layoutRevive()
@@ -415,6 +538,9 @@ end
 
 local function hideReviveOffer()
 	reviveToken += 1
+	if reviveFrame.Visible then
+		reviveFx.setBackdrop(false)
+	end
 	reviveFrame.Visible = false
 end
 
@@ -437,7 +563,7 @@ local function showReviveOffer(info)
 		reviveCoinsCaption.Text = view.Coins.Caption
 		reviveCoins.BackgroundColor3 = view.Coins.Enabled and Color3.fromRGB(205, 150, 40) or Color3.fromRGB(90, 90, 90)
 		-- le texte du bouton ne deborde jamais : taille bornee par la largeur du bouton (44 % du panneau)
-		local buttonW = reviveFrame.Size.X.Offset * 0.44 - 12
+		local buttonW = reviveFrame.Size.X.Offset * 0.44 - 12 - 30 -- moins le rembourrage de l'icone
 		for _, b in ipairs({ reviveBuy, reviveCoins }) do
 			local chars = math.max(utf8.len(b.Text) or #b.Text, 1)
 			b.TextSize = math.clamp(
@@ -449,6 +575,9 @@ local function showReviveOffer(info)
 		return view.Count
 	end
 	render()
+	if not reviveFrame.Visible then
+		reviveFx.setBackdrop(true)
+	end
 	reviveFrame.Visible = true
 	reviveToken += 1
 	local token = reviveToken
@@ -736,10 +865,17 @@ local function layoutHud()
 	hudLayout = L
 	applyRect(distanceLabel, L.Distance)
 	distanceLabel.TextSize = L.DistanceSize
-	applyRect(coinsLabel, L.Coins)
+	applyRect(coinsLabel, inRun and L.CoinsTop or L.Coins)
 	coinsLabel.TextSize = L.SmallSize
-	applyRect(seasonLabel, L.Season)
+	applyRect(coinsHud.Label, L.CoinsGain)
+	coinsHud.Label.TextSize = math.max(12, math.floor(L.SmallSize * 0.9))
+	-- en course la place du compteur (a gauche) est libre : la saison monte sous la distance
+	applyRect(
+		seasonLabel,
+		inRun and { x = L.Season.x, y = L.Distance.bottom, w = L.Season.w, h = L.Season.h } or L.Season
+	)
 	seasonLabel.TextSize = L.SmallSize
+	coinsHud.Render()
 	applyRect(pauseButton, L.Pause)
 	applyRect(angerBar, L.Anger)
 	applyRect(photoButton, L.Photo)
@@ -2219,6 +2355,89 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 	end
 end)
 
+-- DETAILS DE LA REFERENCE (tous LOCAUX et cosmetiques, modules facultatifs : un echec de chargement les desactive sans
+-- toucher au jeu) : marqueurs de danger « ! », chapeau / poncho / anneau de lasso du cavalier, faune d'ambiance.
+do
+	local function optional(name)
+		local ok, mod = pcall(function()
+			return require(script.Parent:WaitForChild(name, 10))
+		end)
+		if not ok then
+			warn(name .. " indisponible : " .. tostring(mod))
+			return nil
+		end
+		return mod
+	end
+	local function rootPart()
+		local character = player.Character
+		return character and character:FindFirstChild("HumanoidRootPart")
+	end
+	local DangerFXModule, RiderGearModule, FaunaModule =
+		optional("DangerFX"), optional("RiderGear"), optional("AmbientFauna")
+	local danger = DangerFXModule
+		and DangerFXModule.new(player, gui, {
+			getRoot = rootPart,
+			getCamera = function()
+				return workspace.CurrentCamera
+			end,
+			isBlocked = function()
+				return not rideActive or hubMode or fx.Active == true or not inRun
+			end,
+		})
+	local gear = RiderGearModule
+		and RiderGearModule.new(player, {
+			isRiding = function()
+				return rideActive and not hubMode
+			end,
+			isLassoing = function()
+				return fx.Active == true
+			end,
+			isLassable = function()
+				return fx.Active == true and fx.Valid == true
+			end,
+		})
+	local fauna = FaunaModule
+		and FaunaModule.new(player, {
+			getRoot = rootPart,
+			isActive = function()
+				return rideActive and not hubMode and inRun
+			end,
+			getGroundY = function()
+				return fx.GroundY
+			end,
+			getObstacles = function()
+				local cache = danger and danger.Cache
+				return cache and cache.Set
+			end,
+		})
+	-- apres RideFX (Camera - 2) : l'anneau suit la pose lissee, le bras leve l'emporte sur la pose assise
+	RunService:BindToRenderStep("WildRushDetails", Enum.RenderPriority.Camera.Value - 1, function(dt)
+		local now = os.clock()
+		if danger then
+			local ok, err = pcall(danger.Update, danger, dt, now)
+			if not ok then
+				danger = nil
+				warn("DangerFX : " .. tostring(err))
+			end
+		end
+		if gear then
+			local ok, err = pcall(gear.Step, gear, dt)
+			if not ok then
+				gear = nil
+				warn("RiderGear : " .. tostring(err))
+			end
+		end
+		if fauna then
+			local ok, err = pcall(fauna.Update, fauna, dt)
+			if not ok then
+				pcall(fauna.Destroy, fauna)
+				fauna = nil
+				warn("AmbientFauna : " .. tostring(err))
+			end
+		end
+	end)
+end
+
 -- VISIBILITE : HUD de course force cache au bateau et sur l'ecran de fin (HudLayout.raceHud, pur) ; boutons du bateau.
 hubState.raceHud = {
 	Distance = distanceLabel,
@@ -2281,7 +2500,17 @@ end
 -- INFORMATIONS SERVEUR
 
 local function setCoins(value)
-	coinsLabel.Text = "PIÈCES : " .. tostring(value or 0)
+	coinsHud.Value = tonumber(value) or 0
+	coinsHud.Render()
+	if inRun then
+		local text = HudText.track(coinsHud.State, coinsHud.Value, os.clock())
+		if text then
+			coinsHud.Show(text)
+		end
+	else
+		HudText.reset(coinsHud.State, coinsHud.Value)
+		coinsHud.Hide()
+	end
 end
 
 local function setAnger(ratio)
@@ -2529,6 +2758,8 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		endState.Before = lastProgress -- vue Progress avant la course : points de saison et objectifs de depart
 		endState.PrevBest = tonumber(data.Best)
 		hideReviveOffer() -- une offre restee ouverte ne doit pas survivre au depart d'une nouvelle course
+		HudText.reset(coinsHud.State) -- le total de depart est la base : aucun faux gain « (+N) »
+		coinsHud.Hide()
 		closePanel()
 		zooButton.Visible = false
 		missionsButton.Visible = false
