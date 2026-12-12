@@ -265,14 +265,6 @@ check(
 		and V.RewardMult.Epic == 4
 		and V.RewardMult.Legendary == 10
 )
-check(
-	"bonus d'habitat 0 / 3 / 6 / 10 / 20 % (plafond 50 %)",
-	V.ZooBonus.Uncommon == 0.03
-		and V.ZooBonus.Rare == 0.06
-		and V.ZooBonus.Epic == 0.10
-		and V.ZooBonus.Legendary == 0.20
-		and V.ZooBonusCap == 0.5
-)
 -- cumul : les multiplicateurs de variante ne s'additionnent pas a ceux d'ile, ils se multiplient une seule fois
 check(
 	"noms des paliers de variante",

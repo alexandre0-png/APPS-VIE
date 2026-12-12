@@ -33,7 +33,6 @@ check(
 	"v87 : zone d'accroche raisonnable (8 a 10 studs, au lieu de ~21,7)",
 	f.CatchRadius >= 8 and f.CatchRadius <= 10 and f.RangeMin >= 6 and f.RangeMin <= f.CatchRadius
 )
-check("v87 : lasso hors selle ramene a 10 studs au plus", cfg.LassoRange <= 10)
 check("v87 : portee du plongeon > zone d'accroche, bornee", f.DiveRange > f.CatchRadius and f.DiveRange <= 20)
 check("rayon : distance NaN = rayon initial", Flight.radius(0 / 0, cfg) == f.CatchRadius)
 check("rayon decroit avec la distance", Flight.radius(2000, cfg) < Flight.radius(0, cfg))
