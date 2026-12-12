@@ -45,9 +45,15 @@ function HudLayout.compute(viewW: number, viewH: number, insets: any)
 	out.Pause = rect(w - insetRight - m - pz, top, pz, pz)
 	local hz = math.floor(pz * 0.8)
 	out.Help = rect(out.Pause.x - hz - 8, top + math.floor((pz - hz) / 2), hz, hz)
-	-- colere : sous la pause, alignee a droite
+	-- total de pieces EN COURSE (reference) : en haut a droite, a gauche de l'aide « ? » et de la pause, aligne a droite ;
+	-- gain recent « (+3) » juste dessous. (out.Coins, a gauche, reste la place du compteur du bateau.)
+	local cw = math.floor(small * 7)
+	out.CoinsTop = rect(out.Help.x - 8 - cw, top, cw, math.floor(small * 1.4))
+	out.CoinsGain = rect(out.CoinsTop.x, out.CoinsTop.bottom, cw, math.floor(small * 1.2))
+	-- colere : sous la pause (et sous le gain), alignee a droite
 	local aw = math.clamp(math.floor(w * 0.34), 110, 260)
-	out.Anger = rect(w - insetRight - m - aw, out.Pause.bottom + 6, aw, math.floor(small * 1.2))
+	out.Anger =
+		rect(w - insetRight - m - aw, math.max(out.Pause.bottom, out.CoinsGain.bottom) + 6, aw, math.floor(small * 1.2))
 	-- photo : sous la colere, a droite (jamais au centre, la ou passent messages et bulle du tutoriel)
 	out.Photo = rect(w - insetRight - m - pz, out.Anger.bottom + 6, pz, math.floor(pz * 0.7))
 	-- message : centre, sous les compteurs, en dessous de la colere et de la photo si elles descendent plus bas
