@@ -318,20 +318,17 @@ end)
 
 -- ===================== Données anciennes / corrompues =====================
 
-H.test(
-	"sauvegarde sans version (pré-versionnement) : migrée, données conservées, réécrite en version courante",
-	function()
-		local clock = H.clock()
-		local shared = { u_1 = { data = { wallet = { coins = 7 }, meta = { createdAt = 5, sessions = 3 } } } }
-		local a = server(shared, clock, "A")
-		local st, p = a:load("u_1", 1)
-		H.eq(st, S.OK, "statut")
-		H.eq(p.data.wallet.coins, 7, "pièces")
-		H.eq(p.data.meta.sessions, 4, "sessions")
-		H.eq(p.data.meta.createdAt, 5, "createdAt conservé")
-		H.eq(shared.u_1.version, Schema.VERSION, "version")
-	end
-)
+H.test("sauvegarde sans version (pré-versionnement) : migrée, données conservées, réécrite en version courante", function()
+	local clock = H.clock()
+	local shared = { u_1 = { data = { wallet = { coins = 7 }, meta = { createdAt = 5, sessions = 3 } } } }
+	local a = server(shared, clock, "A")
+	local st, p = a:load("u_1", 1)
+	H.eq(st, S.OK, "statut")
+	H.eq(p.data.wallet.coins, 7, "pièces")
+	H.eq(p.data.meta.sessions, 4, "sessions")
+	H.eq(p.data.meta.createdAt, 5, "createdAt conservé")
+	H.eq(shared.u_1.version, Schema.VERSION, "version")
+end)
 
 H.test("verrou d'ancien format (booléen, sans horodatage) : ignoré, profil chargé", function()
 	local clock = H.clock()

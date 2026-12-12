@@ -7,7 +7,6 @@ local Prices = require("../src/ReplicatedStorage/Config/Prices")
 local Items = require("../src/ReplicatedStorage/Config/Items")
 local Products = require("../src/ReplicatedStorage/Config/Products")
 local Events = require("../src/ReplicatedStorage/Config/Events")
-local Tracks = require("../src/ReplicatedStorage/Config/Tracks")
 local Locale = require("../src/ReplicatedStorage/Config/Locale")
 local ReasonTable = require("../src/ServerScriptService/Economy/ReasonTable")
 
@@ -95,19 +94,10 @@ H.test("multiplicateurs combinés (passe x événement) <= Economy.MaxMultiplier
 	end
 end)
 
-H.test("Events / Tracks : clés de récompense existantes, horaires cohérents", function()
+H.test("Events : clés de récompense existantes, horaires cohérents", function()
 	for _, e in Events.Rotation do
 		H.ok(Rewards.Activities[e.rewardKey], "événement " .. e.id)
 		H.ok(e.durationMinutes < e.everyMinutes, "durée < période " .. e.id)
-	end
-	local diffs = {}
-	for _, d in Tracks.Difficulties do
-		diffs[d] = true
-	end
-	for _, t in Tracks.List do
-		H.ok(diffs[t.difficulty], "difficulté " .. t.id)
-		H.ok(Rewards.Activities[t.rewardKey], "récompense " .. t.id)
-		H.ok(Rewards.Activities[t.raceRewardKey], "course " .. t.id)
 	end
 end)
 

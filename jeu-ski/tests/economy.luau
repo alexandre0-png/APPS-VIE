@@ -222,11 +222,7 @@ H.test("versements persistés : relus par un autre serveur", function()
 	local w = pd2:get("u_1", "wallet")
 	H.eq(w.coins, 300, "pièces")
 	H.eq(w.xp, 150, "xp")
-	H.eq(
-		pd2:get("u_1", "economy").daily.coins,
-		300,
-		"compteur du jour persisté (pas de remise à zéro en changeant de serveur)"
-	)
+	H.eq(pd2:get("u_1", "economy").daily.coins, 300, "compteur du jour persisté (pas de remise à zéro en changeant de serveur)")
 end)
 
 H.test("journaux bornés (persisté et mémoire) et oubli au départ", function()
