@@ -14,11 +14,12 @@ local VariantPalette = require(WildRush:WaitForChild("VariantPalette"))
 local PerkRuntime = require(WildRush:WaitForChild("PerkRuntime"))
 local Assets = require(WildRush:WaitForChild("Assets"))
 local Behaviour = require(WildRush:WaitForChild("Behaviour"))
+local WildMotion = require(WildRush:WaitForChild("WildMotion"))
+local SpawnProgression = require(WildRush:WaitForChild("SpawnProgression"))
 local AssetLoader = require(script.Parent:WaitForChild("AssetLoader"))
 local ModelFactory = require(script.Parent:WaitForChild("ModelFactory"))
 local Scenery = require(WildRush:WaitForChild("Scenery"))
 local AnimalRig = require(script.Parent:WaitForChild("AnimalRig"))
-local AnimProfiles = require(WildRush:WaitForChild("AnimProfiles"))
 local ModelCache = require(script.Parent:WaitForChild("ModelCache"))
 local AssetGauge = require(WildRush:WaitForChild("AssetGauge"))
 local SeatPose = require(WildRush:WaitForChild("SeatPose"))
@@ -243,6 +244,21 @@ local function styleObstacle(part, o, origin)
 		)
 		tier1.Color, tier2.Color = shade, part.Color
 		tier1.Transparency, tier2.Transparency = 0, 0
+	elseif kind.Tree and tier1 and tier2 then
+		-- acacia (refonte B, R8) : couronne plate verte (piece principale, largeur = emprise W de collision) + tronc etroit ;
+		-- la collision reste celle des donnees (W x D x H)
+		local trunkH = o.H * 0.62
+		local canopy = kind.Canopy or { 96, 140, 60 }
+		local green = Color3.fromRGB(canopy[1], canopy[2], canopy[3])
+		part.Color = green
+		part.Size = Vector3.new(o.W, o.H * 0.24, o.D)
+		part.CFrame = CFrame.new(origin + Vector3.new(o.X, trunkH + o.H * 0.12, o.Z))
+		tier1.Size = Vector3.new(o.W * 0.3, trunkH, o.D * 0.3)
+		tier1.CFrame = CFrame.new(origin + Vector3.new(o.X, trunkH / 2, o.Z))
+		tier2.Size = Vector3.new(o.W * 0.7, o.H * 0.14, o.D * 0.7)
+		tier2.CFrame = CFrame.new(origin + Vector3.new(o.X + o.W * 0.1, trunkH + o.H * 0.31, o.Z - o.D * 0.1))
+		tier1.Color, tier2.Color = rgb(kind.Color), green:Lerp(Color3.new(1, 1, 1), 0.08)
+		tier1.Transparency, tier2.Transparency = 0, 0
 	elseif kind.Mesh == "CylinderX" then
 		part.Size = Vector3.new(o.H, o.W, o.H)
 		part.CFrame = base * CFrame.Angles(0, 0, math.pi / 2)
@@ -290,8 +306,13 @@ local function addAnimal(self, slot, seg, a, i)
 			approved:SetAttribute("AnimalName", a.Name)
 			approved:SetAttribute("VariantId", variant.Id)
 			approved:SetAttribute("Rarity", variant.Rarity)
-			-- variante visible : recoloration par piece (modeles V5 ; sans effet sur un ancien modele)
-			VariantPalette.apply(approved, a.Name, variant.Key, Color3.fromRGB)
+			-- variante visible : palette par piece (modeles V5) ; sinon recoloration generique (refonte B, R23)
+			if VariantPalette.matches(approved, a.Name) then
+				VariantPalette.apply(approved, a.Name, variant.Key, Color3.fromRGB)
+				pcall(AssetLoader.markVariant, approved, variant)
+			else
+				pcall(AssetLoader.colorizeVariant, approved, variant)
+			end
 			model = approved
 		else
 			-- repli : forme procedurale (une espece sans forme propre prend la forme de son archetype, nom conserve)
@@ -303,6 +324,7 @@ local function addAnimal(self, slot, seg, a, i)
 				Color3.fromRGB(color[1], color[2], color[3])
 			)
 			model:SetAttribute("AnimalName", a.Name)
+			pcall(AssetLoader.markVariant, model, variant) -- eclat dore / palette (couleurs deja celles de la variante)
 		end
 		slot.AnimalCache:put(key, model)
 	end
@@ -453,6 +475,18 @@ function Track:Reset(seed, weights, cfg, generator)
 	self:Update(0)
 end
 
+-- Un segment derriere le joueur garde son emplacement tant qu'un de ses animaux (qui courent vers l'avant, WildMotion) est
+-- encore devant ou au niveau du cavalier : un animal ne disparait jamais sous ses yeux. Il est libere des que le cavalier
+-- l'a depasse (rattrapage a >= 70 % de sa vitesse : quelques dixiemes de seconde) ; le budget reste l'anneau (40 modeles).
+local function animalsAhead(slot, z)
+	for _, a in ipairs(slot.Seg.Animals) do
+		if not a.Taken and a.Model and a.Z < z + 10 then
+			return true
+		end
+	end
+	return false
+end
+
 -- Genere/recycle les segments necessaires pour la position Z (repere piste).
 function Track:Update(z)
 	local cur = Segments.indexAt(z, GameConfig)
@@ -463,7 +497,7 @@ function Track:Update(z)
 	for _ = 1, Segments.needed(cur, gen.Index, GameConfig) do
 		local target
 		for _, slot in ipairs(self.Slots) do
-			if slot.Seg == nil or Segments.isStale(slot.Seg.Index, cur, GameConfig) then
+			if slot.Seg == nil or (Segments.isStale(slot.Seg.Index, cur, GameConfig) and not animalsAhead(slot, z)) then
 				target = slot
 				break
 			end
@@ -490,13 +524,38 @@ function Track:LiveSegments()
 	return out
 end
 
--- Comportement des animaux sauvages : module Behaviour (schema par espece dans AnimalConfig.Behaviour).
--- Chaque animal a sa graine par partie (self.Seed = identifiant de la partie).
--- px, pz : position du cavalier ; dt : temps ecoule. Fuite : threatX = position du cavalier ; charge : targetX.
-function Track:Animate(t, px, pz, dt)
-	local sense = Behaviour.CONFIG.Sense
+-- Mouvement des animaux sauvages (refonte B, R2/R3) : WildMotion. Tous courent EN PERMANENCE dans le sens du joueur a 10-30 %
+-- de sa vitesse (frac par individu), avec une derive laterale douce ; aucune reaction au joueur (ni fuite, ni esquive, ni
+-- charge) : px / pz ne sont plus lus que pour le budget (rien a animer derriere le cavalier). Les oiseaux volent (altitude
+-- 10-16, tangage, traversee en diagonale) avec une ombre au sol. Cout borne : <= 40 animaux (anneau x MaxPerSegment),
+-- separation O(n^2) sur ces 40. playerSpeed : vitesse du cavalier (studs/s).
+local SHADOW_NAME = "WRShadow"
+
+local function shadowOf(model)
+	local shadow = model:FindFirstChild(SHADOW_NAME)
+	if not shadow then
+		shadow = Instance.new("Part")
+		shadow.Name = SHADOW_NAME
+		shadow.Anchored = true
+		shadow.CanCollide = false
+		shadow.CanQuery = false
+		shadow.CanTouch = false
+		shadow.CastShadow = false
+		shadow.Material = Enum.Material.SmoothPlastic
+		shadow.Color = Color3.fromRGB(40, 36, 30)
+		shadow.Transparency = 0.55
+		shadow.Shape = Enum.PartType.Cylinder
+		shadow.Size = Vector3.new(0.1, 4.5, 4.5)
+		shadow.Parent = model
+	end
+	return shadow
+end
+
+function Track:Animate(t, px, pz, dt, playerSpeed)
 	local step = self.LastT and math.min(t - self.LastT, 0.1) or 0
 	self.LastT = t
+	local speed = playerSpeed or 0
+	local moving = {}
 	for _, slot in ipairs(self.Slots) do
 		local seg = slot.Seg
 		if seg then
@@ -505,29 +564,52 @@ function Track:Animate(t, px, pz, dt)
 					a.Model:PivotTo(CFrame.new(self.Origin + Vector3.new(a.X, 0, a.Z))) -- animal immobile (tutoriel)
 				elseif not a.Taken and a.Model then
 					if not a.BState then
-						a.Rng = Behaviour.newRng(Behaviour.seedFor(self.Seed, a.Index or 0, a.Name))
-						a.BState = Behaviour.newState(a.Name, a.X, a.Rng, AnimalConfig.Animals)
+						local def = AnimalConfig.Animals[a.Name]
+						local seed = Behaviour.seedFor(self.Seed, a.Index or 0, a.Name)
+						a.BState = WildMotion.newState(seed, a.X, a.Z, {
+							GroupSeed = a.Group and Behaviour.seedFor(self.Seed, seg.Index * 100 + a.Group, "G") or nil,
+							SpeedRatio = def and def.Speed and def.Speed / 40 or 1,
+							Flyer = SpawnProgression.isFlyer(a.Name),
+						})
 					end
-					local st = a.BState
-					local ahead = px and pz and (pz - a.Z) or nil -- > 0 : l'animal est devant le cavalier
-					st.threatX = (ahead and ahead > 0 and ahead < sense) and px or nil
-					st.targetX = (ahead and ahead > 0 and ahead < sense) and px or nil
-					local nst = Behaviour.step(st, step, a.Rng)
-					if nst then
-						a.BState = nst
-						a.X = nst.x
-					end
-					-- orientation douce vers le sens de deplacement (max ~35 deg) au lieu d'un glissement de face
-					local cur = a.BState
-					local targetYaw = -math.clamp((cur.vx or 0) * 0.04, -0.6, 0.6)
-					a.Yaw = (a.Yaw or 0) + (targetYaw - (a.Yaw or 0)) * math.min(1, step * 6)
-					a.Model:PivotTo(CFrame.new(self.Origin + Vector3.new(a.X, 0, a.Z)) * CFrame.Angles(0, a.Yaw, 0))
-					if a.Model:GetAttribute("AnimSpecies") then
-						local sp = math.clamp(math.abs(cur.vx or 0) / 12, 0, 1)
-						AnimalRig.setState(a.Model, AnimProfiles.stateFromBehaviour(cur.mode, cur.vx), sp)
+					a.BState.x, a.BState.z = a.X, a.Z -- position imposee ailleurs (aimant d'habitat, reapparition)
+					table.insert(moving, a)
+				end
+			end
+		end
+	end
+	local states = {}
+	for i, a in ipairs(moving) do
+		states[i] = a.BState
+	end
+	local caps = WildMotion.caps(states, speed)
+	for _, a in ipairs(moving) do
+		local st = a.BState
+		local near = {}
+		for _, slot in ipairs(self.Slots) do
+			local seg = slot.Seg
+			if seg and st.z <= seg.StartZ + 20 and st.z > seg.EndZ - 20 then
+				for _, o in ipairs(seg.Obstacles) do
+					if math.abs(o.Z - st.z) < 20 then
+						table.insert(near, o)
 					end
 				end
 			end
+		end
+		WildMotion.step(st, step, speed, near, caps[st])
+		a.X, a.Z = st.x, st.z
+		-- orientation douce vers le sens de deplacement (max ~35 deg)
+		local targetYaw = -math.clamp((st.vx or 0) * 0.06, -0.6, 0.6)
+		a.Yaw = (a.Yaw or 0) + (targetYaw - (a.Yaw or 0)) * math.min(1, step * 6)
+		local y = st.flyer and st.alt or 0
+		a.Model:PivotTo(CFrame.new(self.Origin + Vector3.new(a.X, y, a.Z)) * CFrame.Angles(st.pitch or 0, a.Yaw, 0))
+		if st.flyer then
+			shadowOf(a.Model).CFrame = CFrame.new(self.Origin + Vector3.new(a.X, 0.06, a.Z))
+				* CFrame.Angles(0, 0, math.pi / 2)
+		end
+		if a.Model:GetAttribute("AnimSpecies") then
+			-- cadence = vitesse reelle (mise a l'echelle des sauvages : 24 studs/s = 1) ; lent = marche, sinon course
+			AnimalRig.setState(a.Model, st.speed < 6 and "walk" or "run", math.clamp(st.speed / 24, 0, 1))
 		end
 	end
 end

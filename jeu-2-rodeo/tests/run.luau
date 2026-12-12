@@ -400,7 +400,7 @@ do
 		while z > endZ do
 			local speed = Rules.speed(base, dist, cfg)
 			-- cible : couloir libre de la prochaine rangee (en tenant compte de son epaisseur)
-			while rows[rowIdx] and z < rows[rowIdx].Z - 6 do
+			while rows[rowIdx] and z < rows[rowIdx].Z - 6 - 6 do -- refonte B : rangee epaissie (obstacles decales : TrackChunks.RowBand = 6)
 				rowIdx += 1
 			end
 			local row = rows[rowIdx]

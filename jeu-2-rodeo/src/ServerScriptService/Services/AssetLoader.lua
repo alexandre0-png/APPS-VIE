@@ -6,6 +6,7 @@ local PartColor = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChil
 local HubScene = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("HubScene"))
 local AssetGauge = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("AssetGauge"))
 local Launch = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("Launch"))
+local VariantColor = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("VariantColor"))
 
 local AssetLoader = {}
 local cache = {} -- [id] = modele (gabarit, jamais parente) ou false si echec
@@ -25,6 +26,64 @@ function AssetLoader.colorize(model: Instance): number
 			end
 		end
 	end
+	return n
+end
+
+-- Attributs de variante et eclat dore (Buffle dore, Legendaires) : modeles approuves ET formes procedurales.
+function AssetLoader.markVariant(model: Instance, variant)
+	if not variant then
+		return
+	end
+	model:SetAttribute("VariantId", variant.Id)
+	model:SetAttribute("VariantPalette", VariantColor.encode(variant))
+	local glow = VariantColor.glows(variant)
+	model:SetAttribute("VariantGlow", glow)
+	if glow and not model:FindFirstChild("VariantGlow", true) then
+		local host = model:IsA("Model") and model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+		if host then
+			local light = Instance.new("PointLight")
+			light.Name = "VariantGlow"
+			light.Color = Color3.fromRGB(255, 210, 90)
+			light.Brightness = 1.2
+			light.Range = 10
+			light.Parent = host
+		end
+	end
+end
+
+-- Recoloration PAR PIECE selon la variante (refonte B, R23) : VariantColor.colorFor sur les pieces nommees « __RRGGBB » ;
+-- modele sans piece nommee => teinte de repli visible (VariantColor.fallback). Variante qui brille (Buffle dore,
+-- Legendaires) : petite lumiere doree. Attributs repliques : VariantId, VariantPalette, VariantGlow. Renvoie le nombre de
+-- pieces recolorees.
+function AssetLoader.colorizeVariant(model: Instance, variant): number
+	if not variant or VariantColor.isBase(variant) then
+		return 0
+	end
+	local named, parts = 0, {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name ~= "WRShadow" and d.Transparency < 1 then
+			table.insert(parts, d)
+			if PartColor.parse(d.Name) then
+				named += 1
+			end
+		end
+	end
+	local n = 0
+	for _, d in ipairs(parts) do
+		local c = d.Color
+		local r, g, b = math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5)
+		local nr, ng, nb
+		if named > 0 then
+			nr, ng, nb = VariantColor.colorFor(variant, PartColor.baseName(d.Name), r, g, b)
+		else
+			nr, ng, nb = VariantColor.fallback(variant, r, g, b)
+		end
+		if nr ~= r or ng ~= g or nb ~= b then
+			d.Color = Color3.fromRGB(nr, ng, nb)
+			n += 1
+		end
+	end
+	AssetLoader.markVariant(model, variant)
 	return n
 end
 

@@ -14,7 +14,7 @@ local function num(v: any, fallback: number): number
 end
 
 function ReviveView.remaining(deadline: number, now: number): number
-	return math.max(0, math.ceil(num(deadline, 0) - num(now, 0)))
+	return math.max(0, math.ceil(num(deadline, 0) - num(now, 0) - 1e-6)) -- epsilon : 7,0000000001 s affiche 7, pas 8
 end
 
 -- info = ReviveOffer ; left = secondes restantes (entier). Retourne le contenu de chaque element.

@@ -1,0 +1,152 @@
+-- SpawnProgression : TABLE UNIQUE d'apparition progressive des especes en course (regle R1, R24 ; logique PURE, Lune).
+-- Une espece n'apparait dans la course que si :
+--   * la distance de course (studs = metres) a atteint MinDist ;
+--   * le niveau d'exploration de SON ile (Progress.currentLevel, 1 a 5 ; 99 = ile terminee) est >= MinLevel.
+-- Au debut d'une partie d'un nouveau joueur : seuls Buffles et Zebres. L'Elephant arrive vers 300 m, la Girafe et le Lion
+-- vers 1 000 m, les especes rapides ou rares plus loin ; les autres iles ont leur propre ordre (niveaux d'exploration).
+-- Bias = poids relatif de l'espece DANS sa rarete (le Buffle domine : ~85 % des animaux des videos de reference).
+-- MaxGroup = taille maxi d'un groupe de cette espece (elephants et oiseaux solitaires, gros animaux au plus par deux).
+-- Flyer = oiseau volant (WildMotion : altitude, ombre, traversee en diagonale).
+-- Dormant = region en sommeil : jamais tiree en course (donnees conservees, liste complete des especes du catalogue).
+-- Rarete croissante avec la distance (R24) : poids de rarete x (1 + RareGain[rarete] x min(1, distance / RareRamp)).
+-- Les MinLevel sont verifies par tests/spawnprogression.luau : a chaque niveau, assez d'especes disponibles pour remplir
+-- les objectifs « especes decouvertes / capturees » de ce niveau (ProgressionTables) : aucun blocage de progression.
+local SpawnProgression = {}
+
+SpawnProgression.RareRamp = 4000 -- m : distance a laquelle le bonus de rarete est plein
+SpawnProgression.RareGain = { Common = 0, Uncommon = 0.15, Rare = 0.3, Epic = 0.5, Legendary = 0.6 }
+SpawnProgression.MaxLevel = 99 -- niveau « ile terminee » (et niveau sans filtrage : outils, tests)
+
+local function e(minDist, minLevel, bias, maxGroup, flags)
+	local out = { MinDist = minDist, MinLevel = minLevel, Bias = bias or 1, MaxGroup = maxGroup or 4 }
+	for k, v in pairs(flags or {}) do
+		out[k] = v
+	end
+	return out
+end
+local FLY = { Flyer = true }
+local SLEEP = { Dormant = true }
+
+-- espece -> { MinDist (m), MinLevel (niveau d'exploration de son ile), Bias, MaxGroup, Flyer?, Dormant? }
+SpawnProgression.Table = {
+	-- Ile 1 : Savane (10)
+	Buffalo = e(0, 1, 1.6, 4),
+	Zebra = e(0, 1, 1.0, 4),
+	Elephant = e(300, 1, 1, 1),
+	Ostrich = e(500, 2, 1, 3),
+	Giraffe = e(1000, 2, 1, 2),
+	Vulture = e(600, 3, 1, 1, FLY),
+	Hyena = e(700, 2, 1, 3),
+	Lion = e(1000, 3, 1, 2),
+	Leopard = e(1500, 4, 1, 1),
+	Cheetah = e(2000, 4, 1, 1),
+	-- Ile 2 : Jungle (10) ; la zone Jungle commence a 1 500 m dans la boucle des zones
+	Gorilla = e(0, 1, 1.3, 3),
+	Crocodile = e(0, 1, 1, 2),
+	Boar = e(0, 1, 1, 4),
+	Parrot = e(0, 1, 0.8, 1, FLY),
+	Toucan = e(0, 2, 0.8, 1, FLY),
+	Hippo = e(2000, 2, 1, 2),
+	Tiger = e(2000, 3, 1, 1),
+	Rhino = e(2500, 3, 1, 1),
+	Jaguar = e(2500, 3, 1, 1),
+	Anaconda = e(3000, 3, 1, 1),
+	-- Ile 3 : Montagnes glacees (9)
+	Goat = e(0, 1, 1.3, 4),
+	Llama = e(0, 1, 1, 3),
+	Fox = e(0, 1, 1, 2),
+	Wolf = e(0, 1, 1, 3),
+	Yak = e(0, 2, 1, 3),
+	Moose = e(2000, 2, 1, 2),
+	Lynx = e(2500, 3, 1, 1),
+	Bear = e(2500, 3, 1, 1),
+	Eagle = e(3000, 3, 1, 1, FLY),
+	-- Ile 4 : Terrains polaires (10)
+	Seal = e(0, 1, 1.2, 3),
+	Reindeer = e(0, 1, 1.3, 4),
+	ArcticFox = e(0, 1, 1, 2),
+	Hare = e(0, 1, 1, 3),
+	Walrus = e(0, 2, 1, 2),
+	KingPenguin = e(0, 2, 1, 4),
+	MuskOx = e(2000, 2, 1, 3),
+	SnowOwl = e(2500, 3, 1, 1, FLY),
+	EmperorPenguin = e(2500, 3, 1, 3),
+	PolarBear = e(3000, 3, 1, 1),
+	-- Ile 5 : Antique (Olympe 4 + Grande Muraille 8)
+	Deer = e(0, 1, 1.3, 4),
+	Tortoise = e(0, 2, 1, 2),
+	Minotaur = e(2500, 3, 1, 1),
+	Hydra = e(3500, 3, 1, 1),
+	Horse = e(0, 1, 1.3, 4),
+	Monkey = e(0, 1, 1, 3),
+	Rooster = e(0, 1, 1, 2),
+	Crane = e(0, 2, 1, 1, FLY),
+	Pangolin = e(0, 2, 1, 2),
+	Panda = e(2500, 3, 1, 1),
+	Kirin = e(3000, 3, 1, 1),
+	ChineseDragon = e(3500, 3, 1, 1),
+	-- Regions EN SOMMEIL (jamais tirees en course)
+	Fennec = e(0, 1, 1, 3, SLEEP),
+	Jackal = e(0, 1, 1, 3, SLEEP),
+	Falcon = e(0, 1, 1, 1, { Dormant = true, Flyer = true }),
+	Oryx = e(0, 1, 1, 3, SLEEP),
+	Puma = e(0, 1, 1, 1, SLEEP),
+	Bat = e(0, 1, 1, 1, { Dormant = true, Flyer = true }),
+	Monitor = e(0, 1, 1, 2, SLEEP),
+	SnowPanther = e(0, 1, 1, 1, SLEEP),
+	Mouflon = e(0, 1, 1, 3, SLEEP),
+	Marmot = e(0, 1, 1, 3, SLEEP),
+	Ptarmigan = e(0, 1, 1, 3, SLEEP),
+}
+
+-- Entree par defaut d'une espece absente de la table (catalogues de test) : toujours disponible.
+local DEFAULT = { MinDist = 0, MinLevel = 1, Bias = 1, MaxGroup = 4 }
+
+function SpawnProgression.entry(species: string)
+	return SpawnProgression.Table[species] or DEFAULT
+end
+
+function SpawnProgression.isFlyer(species: string): boolean
+	local t = SpawnProgression.Table[species]
+	return t ~= nil and t.Flyer == true
+end
+
+-- Niveau d'exploration de l'ile d'une zone. levels = { [ile] = niveau } ; nil = aucun filtrage (outils, tests) ;
+-- une ile absente de la table vaut 1 (ile ouverte, premier niveau).
+function SpawnProgression.levelOf(levels, island: string?): number
+	if type(levels) ~= "table" then
+		return SpawnProgression.MaxLevel
+	end
+	local v = island and levels[island]
+	return type(v) == "number" and v == v and v or 1
+end
+
+-- Espece disponible a cette distance (m) pour ce niveau d'exploration ?
+function SpawnProgression.available(species: string, distance: number, level: number): boolean
+	local t = SpawnProgression.entry(species)
+	if t.Dormant then
+		return false
+	end
+	local d = (type(distance) == "number" and distance == distance) and distance or 0
+	return d >= t.MinDist and (level or 1) >= t.MinLevel
+end
+
+-- Multiplicateur de rarete a cette distance (>= 1, borne).
+function SpawnProgression.rareFactor(rarity: string, distance: number): number
+	local gain = SpawnProgression.RareGain[rarity] or 0
+	local d = (type(distance) == "number" and distance == distance) and math.max(distance, 0) or 0
+	return 1 + gain * math.min(1, d / SpawnProgression.RareRamp)
+end
+
+-- Especes disponibles d'une liste (triee : determinisme).
+function SpawnProgression.filter(list: { string }, distance: number, level: number): { string }
+	local out = {}
+	for _, name in ipairs(list) do
+		if SpawnProgression.available(name, distance, level) then
+			table.insert(out, name)
+		end
+	end
+	return out
+end
+
+return SpawnProgression

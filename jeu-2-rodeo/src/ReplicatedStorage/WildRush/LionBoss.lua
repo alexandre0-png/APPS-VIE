@@ -26,6 +26,12 @@ end
 
 local LionBoss = {}
 
+-- Refonte B (R22) : le boss n'est plus « vaincu en 2 secondes ». Quand ses points de vie tombent a 0, il faut le CAPTURER :
+-- rester en selle (au sol, sans sauter) CAPTURE_TIME secondes, avec le meme cercle de chargement que les animaux (client
+-- TameRing, grand anneau). Sauter ou tomber remet le cercle a zero (CaptureReset). Complete => Defeated (« BOSS CAPTURE ! »),
+-- recompenses inchangees (applyVictory). ctx.Mounted = false pendant un saut ; nil = en selle (tests historiques).
+LionBoss.CAPTURE_TIME = 10
+
 LionBoss.CONFIG = {
 	Id = "LionAncestral",
 	Name = "Lion ancestral",
@@ -284,6 +290,16 @@ function LionBoss.pickLanes(state, count: number, cfg, mustInclude: number?): { 
 	return lanes
 end
 
+-- Distance de depart du boss (R22) : jamais avant BossGate (distance >= cfg.Boss.MissionDistance, 1 500 m livre) ET
+-- (mission boss active OU niveau d'exploration de l'ile >= 5 avec un boss disponible) ; sinon jamais (math.huge).
+function LionBoss.startDistance(cfg: any, missionActive: boolean, exploreLevel: number?, bossAvailable: boolean): number
+	local d = cfg and cfg.Boss and cfg.Boss.MissionDistance or 1500
+	if missionActive or ((exploreLevel or 0) >= 5 and bossAvailable) then
+		return d
+	end
+	return math.huge
+end
+
 function LionBoss.newState(seed: number?, startAt: number?, bossId: string?)
 	local cfg = LionBoss.BOSSES[bossId or "LionAncestral"] or LionBoss.CONFIG
 	return {
@@ -411,8 +427,8 @@ local function damageBoss(state, events)
 	end
 	state.Attack = nil
 	if state.Stage >= #state.Config.Phases then
-		state.State = "won"
-		table.insert(events, { type = "Defeated", Swaps = state.Swaps, Wounds = state.Wounds, Hearts = state.Hearts })
+		state.State, state.Timer, state.CaptureT = "capture", LionBoss.CAPTURE_TIME, 0
+		table.insert(events, { type = "CaptureStart", Time = LionBoss.CAPTURE_TIME })
 	else
 		state.State, state.Timer = "phasebreak", state.Config.PhaseBreak
 		table.insert(events, { type = "PhaseBreak", Stage = state.Stage, Next = state.Stage + 1 })
@@ -441,7 +457,8 @@ local function resolveTrialStep(state, ctx, events)
 end
 
 -- Avance la machine. ctx = { X, Category, Mount }. Retourne la liste des evenements :
--- Start, StageStart, Telegraph, Feint, Charge, Trial, TrialStep, TrialResult, Damage, Wound, PhaseBreak, Defeated, PlayerDown.
+-- Start, StageStart, Telegraph, Feint, Charge, Trial, TrialStep, TrialResult, Damage, Wound, PhaseBreak, CaptureStart,
+-- CaptureReset, Defeated, PlayerDown.
 function LionBoss.step(state, distance: number, dt: number, ctx, cfg)
 	local events = {}
 	ctx = ctx or {}
@@ -466,6 +483,27 @@ function LionBoss.step(state, distance: number, dt: number, ctx, cfg)
 			state.Swaps += 1
 		end
 		state.LastMount = ctx.Mount
+	end
+	if state.State == "capture" then
+		if ctx.Mounted == false then
+			if state.CaptureT > 0 then
+				state.CaptureT = 0
+				table.insert(events, { type = "CaptureReset", Time = LionBoss.CAPTURE_TIME })
+			end
+			return events
+		end
+		state.CaptureT += dt
+		if state.CaptureT >= LionBoss.CAPTURE_TIME then
+			state.State = "won"
+			table.insert(events, {
+				type = "Defeated",
+				Swaps = state.Swaps,
+				Wounds = state.Wounds,
+				Hearts = state.Hearts,
+				Captured = true,
+			})
+		end
+		return events
 	end
 	state.Invuln = math.max(0, state.Invuln - dt)
 	state.Timer -= dt

@@ -47,8 +47,10 @@ local GameConfig = {
 	RowStart = 45,
 	RowEndMargin = 10,
 	RowSpacingEasy = 56,
-	RowSpacingHard = 36,
-	MinRowSpacing = 36,
+	-- refonte B : rangees « epaisses » (obstacles decales +-3 et amas : TrackChunks.RowBand) => ecart mini 46 pour garder
+	-- le meme temps de manoeuvre au pire cas (vitesse plafond) qu'avec des rangees droites a 36
+	RowSpacingHard = 46,
+	MinRowSpacing = 46,
 	MaxLaneShift = 1,
 	MinFreeLanes = 2,
 	BlockChanceEasy = 0.25,
@@ -118,15 +120,17 @@ local GameConfig = {
 		Snow = "Montagnes enneigées",
 	},
 	Obstacles = {
+		-- Refonte B (R8) : obstacles NATURELS de savane (plus de cloture) : rocher bas (se saute), termitiere en gradins et
+		-- acacia (grands, se cassent avec une monture Breaks). Repartition : blocs TrackChunks (decales, en amas).
 		Savanna = {
-			Fence = {
+			Boulder = {
 				W = 6,
-				D = 2,
+				D = 3,
 				H = 2.5,
 				Jumpable = true,
 				Breakable = false,
-				Mesh = "Brick",
-				Color = { 120, 85, 50 },
+				Mesh = "Sphere",
+				Color = { 150, 120, 95 },
 			},
 			-- termitiere rouge en gradins voxel (Voxel = base + deux etages decales, affichage seul : collision = W x D x H)
 			Rock = {
@@ -138,6 +142,18 @@ local GameConfig = {
 				Mesh = "Brick",
 				Voxel = true,
 				Color = { 186, 98, 64 },
+			},
+			-- acacia : tronc + couronne plate (Tree = affichage seul ; collision = W x D x H)
+			Tree = {
+				W = 5,
+				D = 5,
+				H = 10,
+				Jumpable = false,
+				Breakable = true,
+				Mesh = "Brick",
+				Tree = true,
+				Color = { 110, 78, 50 },
+				Canopy = { 96, 140, 60 },
 			},
 		},
 		Jungle = {
@@ -393,7 +409,8 @@ local GameConfig = {
 
 	-- Boss Lion ancestral : seule la distance de la mission boss est lue (le combat est decrit par LionBoss / BossDefs).
 	Boss = {
-		MissionDistance = 500, -- boss lance depuis la mission boss (variantes debloquees)
+		-- refonte B (R22) : jamais avant 1 500 m (LionBoss.startDistance : mission boss OU niveau d'exploration >= 5)
+		MissionDistance = 1500,
 	},
 
 	-- Decouverte d'espece (premiere capture d'une espece, pas une nouvelle variante) : ralenti visuel court cote client

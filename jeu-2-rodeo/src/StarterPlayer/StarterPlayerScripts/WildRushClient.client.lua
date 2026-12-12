@@ -89,6 +89,23 @@ local zooEnabled = true -- faux pendant la pause du zoo (cahier de progression)
 local lastProgress = nil
 local FlightFX = require(Scripts:WaitForChild("FlightFX"))
 local fx = FlightFX.new(player)
+-- cercle de chargement de la capture (refonte B) : ancre sur la monture (cavalier assis) ou sur le boss
+local tameRing = require(Scripts:WaitForChild("TameRing")).new({
+	GetAnchor = function(boss)
+		if boss then
+			local world = workspace:FindFirstChild("WildRushWorld")
+			local tracks = world and world:FindFirstChild("Tracks")
+			local mine = tracks and tracks:FindFirstChild(tostring(player.UserId))
+			local folder = mine and mine:FindFirstChild("Boss")
+			local model = folder and folder:FindFirstChildWhichIsA("Model")
+			if model then
+				return model:GetPivot().Position
+			end
+		end
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		return root and root.Position or nil
+	end,
+})
 -- animation procedurale des animaux riggues (cosmetique, local) : une erreur ici ne doit jamais bloquer le client
 task.spawn(function()
 	local ok, err = pcall(function()
@@ -1308,6 +1325,7 @@ local function endFlight(pos)
 end
 
 local function onRunEnded(data)
+	tameRing:Cancel()
 	active = false
 	rideActive = false
 	bossHud:Clear()
@@ -1526,12 +1544,22 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 	elseif action == "Rope" then
 		playSound("Lasso")
 		fx:ThrowRope(data.TargetPos, data.RopeTime)
-	elseif action == "Captured" then
-		playSound("Capture")
-		raceFX:Announce(data)
+	elseif action == "Mounted" then
+		-- atterrissage : l'animal est MONTE, la capture commence (cercle de chargement, TameTime s)
 		endFlight(data.Pos)
 		setCoins(data.Coins)
 		anger.Set(0)
+		tameRing:Start(data)
+	elseif action == "TameCancel" then
+		tameRing:Cancel()
+	elseif action == "AngerWarn" then
+		tameRing:Warn(data and data.Lead) -- colere dans 1,5 s : anneau rouge clignotant autour de la monture
+	elseif action == "Captured" then
+		-- cercle complete : capture (animation, son, toast) ; ajout au zoo fait par le serveur
+		tameRing:Complete()
+		playSound("Capture")
+		raceFX:Announce(data)
+		setCoins(data.Coins)
 		-- un seul toast, une seule apparition du nom : nouvelle espece > nouvelle variante > nom de la monture
 		local name = QuestModel.upper(tostring(data.VariantName or data.DisplayName or ""))
 		if data.NewSpecies == true then
@@ -1589,9 +1617,15 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		if text then
 			toast.Show(text)
 		end
+		if data.Phase == "Capture" then
+			tameRing:Start({ TameTime = data.Time, Boss = true }) -- boss a terre : rester sur sa monture pour le capturer
+		elseif data.Phase == "CaptureReset" then
+			tameRing:Start({ TameTime = data.Time, Boss = true })
+		end
 		if data.Phase == "Defeated" then
+			tameRing:Complete()
 			setCoins(data.Coins)
-			toast.Show(string.format("BOSS VAINCU ! +%s PIÈCES", HudText.coins(data.Reward or 0)), 2)
+			toast.Show(string.format("BOSS CAPTURÉ ! +%s PIÈCES", HudText.coins(data.Reward or 0)), 2)
 			local r = data.Rewards
 			-- ouverture annoncee seulement pour l'ile de course reellement ouverte par ce boss (r.Unlocks du serveur)
 			local unlockText = r

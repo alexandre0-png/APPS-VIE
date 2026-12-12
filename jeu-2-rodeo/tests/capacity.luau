@@ -50,7 +50,8 @@ for name, e in pairs(expected) do
 		a ~= nil
 			and a.Speed == e.Speed
 			and a.AngerTime == e.AngerTime
-			and a.TameTime == e.TameTime
+			and a.CaptureLevel == e.TameTime -- difficulte du catalogue (TameTime = difficulte + 1 s, refonte B)
+			and a.TameTime == e.TameTime + 1
 			and a.ZooPerMin == e.ZooPerMin
 	)
 end
