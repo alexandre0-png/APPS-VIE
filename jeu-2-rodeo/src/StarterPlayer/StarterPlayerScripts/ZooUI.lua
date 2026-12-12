@@ -458,7 +458,7 @@ function ZooUI:RenderNow()
 	if self.tab == "menu" then
 		self:RenderMenu()
 	elseif self.tab == "habitats" then
-		if self.detail and self.detailMode == "decor" then
+		if self.detail and self.detailMode == "decor" and Launch.on("ZOO_TABS_ADVANCED") then
 			self:RenderDecor()
 		elseif self.detail then
 			self:RenderPerks()
@@ -784,19 +784,22 @@ function ZooUI:RenderPerks()
 	end
 	up.Name = "UpgradeTop"
 
-	-- bascule NIVEAUX / DECORER
-	order += 1
-	local modes = Instance.new("Frame")
-	modes.Name = "HabitatModes"
-	modes.LayoutOrder = order
-	modes.Size = UDim2.new(1, -12, 0, 44)
-	modes.BackgroundTransparency = 1
-	modes.Parent = self.content
-	button(modes, "NIVEAUX", UDim2.new(0, 0, 0, 0), UDim2.new(0.49, 0, 1, 0), GREEN, false)
-	button(modes, "DÉCORER", UDim2.new(0.51, 0, 0, 0), UDim2.new(0.49, 0, 1, 0), BLUE, true, function()
-		self.detailMode = "decor"
-		self:Render()
-	end)
+	-- bascule NIVEAUX / DECORER : seulement avec la partie avancee du zoo (la decoration renvoie a la BOUTIQUE et au
+	-- CALENDRIER, masques par ZOO_TABS_ADVANCED = false)
+	if Launch.on("ZOO_TABS_ADVANCED") then
+		order += 1
+		local modes = Instance.new("Frame")
+		modes.Name = "HabitatModes"
+		modes.LayoutOrder = order
+		modes.Size = UDim2.new(1, -12, 0, 44)
+		modes.BackgroundTransparency = 1
+		modes.Parent = self.content
+		button(modes, "NIVEAUX", UDim2.new(0, 0, 0, 0), UDim2.new(0.49, 0, 1, 0), GREEN, false)
+		button(modes, "DÉCORER", UDim2.new(0.51, 0, 0, 0), UDim2.new(0.49, 0, 1, 0), BLUE, true, function()
+			self.detailMode = "decor"
+			self:Render()
+		end)
+	end
 
 	-- les 9 lignes, Lv 9 en haut
 	for _, r in ipairs(d.Rows) do

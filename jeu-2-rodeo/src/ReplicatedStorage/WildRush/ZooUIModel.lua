@@ -1,15 +1,17 @@
 -- ZooUIModel : modele d'affichage du zoo (logique PURE, aucun Instance). Transforme la vue envoyee par le serveur
 -- (ZooView) en lignes, libelles francais et etats de boutons ; l'interface (StarterPlayerScripts/ZooUI) ne fait que dessiner.
 -- Le client ne decide de rien : un bouton "actif" est un confort, le serveur revalide toujours (montants, prix, collisions).
-local ZooData, HabitatPerks, ErrorText
+local ZooData, HabitatPerks, ErrorText, Launch
 if script and script.Parent then
 	ZooData = require(script.Parent:WaitForChild("ZooData"))
 	HabitatPerks = require(script.Parent:WaitForChild("HabitatPerks"))
 	ErrorText = require(script.Parent:WaitForChild("ErrorText"))
+	Launch = require(script.Parent:WaitForChild("Launch"))
 else
 	ZooData = require("./ZooData")
 	HabitatPerks = require("./HabitatPerks")
 	ErrorText = require("./ErrorText")
+	Launch = require("./Launch")
 end
 
 local Model = {}
@@ -339,10 +341,14 @@ function Model.habitats(view, coins)
 					preview.After.Capacite
 				)
 			end
+			-- Sans CONSTRUIRE (ZOO_TABS_ADVANCED faux), aucun conseil de pose ou d'allee : le joueur ne peut pas agir.
+			local build = Launch.on("ZOO_TABS_ADVANCED")
 			if not row.Placed then
-				row.Warning = "Enclos non posé : les visiteurs ne le voient pas."
+				row.Warning = build and "Enclos non posé : les visiteurs ne le voient pas."
+					or "Enclos non posé (zoo plein) : les visiteurs ne le voient pas encore."
 			elseif not row.Reachable then
-				row.Warning = "Enclos inaccessible : relie-le à l'entrée par une allée."
+				row.Warning = build and "Enclos inaccessible : relie-le à l'entrée par une allée."
+					or "Enclos inaccessible : les visiteurs ne le voient pas encore."
 			end
 			table.insert(rows, row)
 		end

@@ -199,6 +199,28 @@ check(
 	"habitats : enclos inaccessible signale",
 	Model.habitats(Actions.view(cut, { now = T0 }), 0)[1].Warning:find("inaccessible") ~= nil
 )
+-- audit G3 : sans CONSTRUIRE (ZOO_TABS_ADVANCED faux), les avertissements ne renvoient ni aux allees ni a la pose
+do
+	local LaunchT = require("../src/ReplicatedStorage/WildRush/Launch")
+	local saved = LaunchT.Flags.ZOO_TABS_ADVANCED
+	LaunchT.Flags.ZOO_TABS_ADVANCED = false
+	local wCut = Model.habitats(Actions.view(cut, { now = T0 }), 0)[1].Warning or ""
+	local wNot = Model.habitats(viewCut, 0)[1].Warning or ""
+	check(
+		"habitats (sortie basique) : avertissements sans allee, sans CONSTRUIRE, sans onglet masque",
+		wCut:find("inaccessible") ~= nil
+			and wNot:find("non posé") ~= nil
+			and not (wCut .. wNot):lower():find("allée")
+			and not (wCut .. wNot):lower():find("construire")
+			and not (wCut .. wNot):lower():find("relie")
+	)
+	LaunchT.Flags.ZOO_TABS_ADVANCED = true
+	check(
+		"habitats (avance) : le conseil d'allee revient avec le drapeau",
+		(Model.habitats(Actions.view(cut, { now = T0 }), 0)[1].Warning or ""):find("allée") ~= nil
+	)
+	LaunchT.Flags.ZOO_TABS_ADVANCED = saved
+end
 
 -- decoration d'enclos
 local dec = Model.habitatDecor(view, "Lion")

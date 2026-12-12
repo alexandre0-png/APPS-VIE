@@ -3272,6 +3272,21 @@ do
 				"zoo ui : sortie basique : habitats avec AMELIORER, sans STYLE ni DECORER",
 				find("AMÉLIORER") ~= nil and find("DÉCORER") == nil and find("STYLE") == nil
 			)
+			do -- audit G3 : l'ecran « Habitat des X » n'offre pas non plus DECORER en sortie basique
+				local basicOpen = zroot:FindFirstChild("Open_Buffalo", true)
+				if basicOpen then
+					basicOpen.Activated:Fire()
+					advance(0.25)
+				end
+				check(
+					"zoo ui : sortie basique : ecran Habitat des X sans DECORER (ni BOUTIQUE / CALENDRIER)",
+					basicOpen ~= nil
+						and zroot:FindFirstChild("HabitatTitle", true) ~= nil
+						and find("DÉCORER") == nil
+						and zroot:FindFirstChild("HabitatModes", true) == nil
+				)
+				click("RETOUR")
+			end
 			-- fonctions avancees : rallumees par le seul drapeau Launch (aucune autre ligne de code)
 			local LaunchM = fakeRequire(WildRushFolder:FindFirstChild("Launch"))
 			LaunchM.Flags.ZOO_TABS_ADVANCED = true
