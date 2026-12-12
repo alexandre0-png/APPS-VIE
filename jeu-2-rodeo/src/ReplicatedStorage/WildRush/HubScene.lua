@@ -183,4 +183,19 @@ function HubScene.wander(t: number, seed: number, half: number?)
 	return math.clamp(dx * h, -h, h), math.clamp(dz * h, -h, h), math.atan2(-vx, -vz)
 end
 
+-- Promenade dans un RECTANGLE (refonte C1 : ZooDeck.wanderRect, enclos de 15 studs, abri exclu) : rect = { cx, cz, hx, hz }
+-- relatif au centre de l'enclos. Le centre de l'animal reste toujours dans [cx +- hx] x [cz +- hz] ; cap = sens de marche.
+function HubScene.wanderIn(t: number, seed: number, rect: any)
+	local r = type(rect) == "table" and rect or {}
+	local cx, cz = finite(r.cx, 0), finite(r.cz, 0)
+	local hx, hz = math.max(finite(r.hx, 0), 0), math.max(finite(r.hz, 0), 0)
+	local ux, uz = HubScene.wander(t, seed, 1)
+	local vx, vz = HubScene.wander(finite(t, 0) + 0.05, seed, 1)
+	local dx = math.clamp(cx + ux * hx, cx - hx, cx + hx)
+	local dz = math.clamp(cz + uz * hz, cz - hz, cz + hz)
+	local mx, mz = (vx - ux) * hx, (vz - uz) * hz
+	local heading = (math.abs(mx) + math.abs(mz) > 1e-6) and math.atan2(-mx, -mz) or 0
+	return dx, dz, heading
+end
+
 return HubScene

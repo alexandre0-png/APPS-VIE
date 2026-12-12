@@ -180,21 +180,22 @@ LightingProfiles.Zones = {
 	}),
 }
 
--- Hub (bateau du zoo) : repli utilise seulement si l'eclairage d'origine du lieu n'a pas pu etre releve.
+-- Hub (zoo volant) : ciel bleu pastel de la reference (zoo_ref_titre.jpg), brume bleutee legere qui fond les nuages voxel
+-- lointains, couleurs un peu plus saturees. Heure, luminosite et ambiance : celles du lieu si lisibles (BiomeLighting).
 LightingProfiles.Hub = profile({
 	ClockTime = 14.0,
 	Brightness = 2.4,
-	Ambient = { 120, 120, 120 },
-	OutdoorAmbient = { 140, 140, 140 },
+	Ambient = { 130, 132, 142 },
+	OutdoorAmbient = { 150, 156, 170 },
 	Atmosphere = {
-		Density = 0.25,
-		Offset = 0.2,
-		Color = { 200, 215, 230 },
-		Decay = { 190, 190, 190 },
-		Haze = 1.0,
-		Glare = 0,
+		Density = 0.22,
+		Offset = 0.25,
+		Color = { 172, 206, 240 },
+		Decay = { 214, 228, 246 },
+		Haze = 0.7,
+		Glare = 0.1,
 	},
-	ColorCorrection = { Tint = { 255, 255, 255 }, Saturation = 0.08, Contrast = 0.03 },
+	ColorCorrection = { Tint = { 255, 251, 245 }, Saturation = 0.12, Contrast = 0.03 },
 	Bloom = { Intensity = 0.2, Size = 20, Threshold = 1.2 },
 })
 

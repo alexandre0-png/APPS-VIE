@@ -150,10 +150,16 @@ local function box(cx, cy, cz, sx, sy, sz)
 	return { cx - sx / 2, cy - sy / 2, cz - sz / 2, cx + sx / 2, cy + sy / 2, cz + sz / 2 }
 end
 local ORIGIN = { x = 0, y = 160, z = 0 } -- HUB_HEIGHT = 160 (serveur)
+-- Ancienne grille 4 x 6 (bateaux FBX d'etape, abandonnes a la refonte C1) : gardee ici pour tester l'algorithme de camera.
+local function legacyPenOffset(i)
+	local idx = math.clamp(math.floor(i), 1, 24) - 1
+	return ({ -25.5, -8.5, 8.5, 25.5 })[idx % 4 + 1], ({ -12, 0, 12, 24, 36, 48 })[math.floor(idx / 4) + 1]
+end
+
 -- enclos (Hub.penOffset) : sol + 4 barrieres de 2 studs + toit de chaume (asset d'enclos, hauteur ~6)
 local function pens(list, count)
 	for i = 1, count do
-		local ox, oz = Hub.penOffset(i)
+		local ox, oz = legacyPenOffset(i)
 		local c = { x = ORIGIN.x + ox, y = ORIGIN.y + 3.5, z = ORIGIN.z + oz }
 		table.insert(list, box(c.x, c.y + 0.2, c.z, 11, 0.4, 11))
 		table.insert(list, box(c.x, c.y + 1.2, c.z - 5.5, 11, 2, 0.4))

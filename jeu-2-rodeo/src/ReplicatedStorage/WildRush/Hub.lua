@@ -72,13 +72,13 @@ function Hub.starterSpeciesFor(data, hasZooSave)
 	return Hub.StarterSpecies
 end
 
--- Enclos visibles : 24 = 12 sur le pont d'origine (4 colonnes x 3 rangees) + 12 sur l'annexe procedurale (3 rangees de plus,
--- sans nouvel asset). Les 21 enclos possibles (19 especes + 2 zones vides) tiennent donc tous. Les 12 premiers gardent
--- exactement leurs positions d'avant (joueurs existants).
+-- Enclos visibles (refonte C1, retour v91) : 24 parcelles = 3 colonnes x 8 rangees sur un pont procedural qui s'allonge
+-- avec les rangees (ZooDeck : meme grille, enclos de 15 studs). Plus d'annexe : le pont couvre toujours toutes les rangees.
+-- Les positions sont purement visuelles (rien n'est sauvegarde par position).
 Hub.MaxPens = 24
-Hub.PenColumns = { -25.5, -8.5, 8.5, 25.5 }
-Hub.PenRows = { -12, 0, 12, 24, 36, 48 }
-Hub.DeckRows = 3 -- rangees posees sur le pont d'origine (les suivantes sont sur l'annexe)
+Hub.PenColumns = { -17, 0, 17 }
+Hub.PenRows = { 0, 17, 34, 51, 68, 85, 102, 119 }
+Hub.DeckRows = 8
 
 -- Decalage (x, z) du centre de l'enclos i (1 a MaxPens) par rapport a l'origine de la coque.
 function Hub.penOffset(i: number): (number, number)
@@ -86,10 +86,9 @@ function Hub.penOffset(i: number): (number, number)
 	return Hub.PenColumns[idx % #Hub.PenColumns + 1], Hub.PenRows[math.floor(idx / #Hub.PenColumns) + 1]
 end
 
--- Rangees d'annexe necessaires pour n enclos affiches (0 si tout tient sur le pont d'origine).
-function Hub.annexRows(n: number): number
-	local rows = math.ceil(math.clamp(n, 0, Hub.MaxPens) / #Hub.PenColumns)
-	return math.max(rows - Hub.DeckRows, 0)
+-- Rangees d'annexe : toujours 0 depuis la refonte C1 (le pont procedural s'allonge ; fonction gardee pour compatibilite).
+function Hub.annexRows(_n: number): number
+	return 0
 end
 
 Hub.Reasons = {

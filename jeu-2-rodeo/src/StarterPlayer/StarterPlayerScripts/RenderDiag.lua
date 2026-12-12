@@ -507,6 +507,18 @@ function RenderDiag.hubVerdict(s): { string }
 	if s.RiderShown then
 		table.insert(out, "RIDER_VISIBLE")
 	end
+	-- refonte C1 : zoo procedural (ZooDeck) : canon de depart present, parcelles completes, budget de pieces tenu
+	if s.BoatFound and s.BoatSource == "procedural" then
+		if not s.LaunchCannon then
+			table.insert(out, "NO_LAUNCH_CANNON")
+		end
+		if type(s.Slots) == "number" and (s.Pens or 0) ~= s.Slots then
+			table.insert(out, "PENS_MISSING")
+		end
+		if type(s.PartCount) == "number" and type(s.PartBudget) == "number" and s.PartCount > s.PartBudget then
+			table.insert(out, "PARTS_OVER")
+		end
+	end
 	return out
 end
 
@@ -526,7 +538,11 @@ function RenderDiag.hubFormat(s): string
 	add("boat", s.BoatFound and tostring(s.BoatSource or "?") or "none")
 	add("boatSize", vec(s.BoatSize))
 	add("penSize", vec(s.PenSize))
-	add("pens", tostring(s.Pens or 0))
+	add("pens", tostring(s.Pens or 0) .. "/" .. tostring(s.Slots or "?"))
+	add("free", tostring(s.Free or 0))
+	add("deckLen", num(s.DeckLen, 0))
+	add("scene", tostring(s.PartCount or "?") .. "/" .. tostring(s.PartBudget or "?"))
+	add("launchCannon", s.LaunchCannon and "1" or "0")
 	add("animals", tostring(s.Animals or 0))
 	add("camDist", num(s.CamDist, 0))
 	add("boatParts", tostring(s.BoatVisible or 0) .. "/" .. tostring(s.BoatParts or 0))
@@ -570,8 +586,15 @@ function RenderDiag.hubSample(ctx)
 	s.BoatFound = boat ~= nil
 	if boat then
 		s.BoatSource = boat:GetAttribute("BoatSource")
-		local stage = boat:FindFirstChild("BoatStage")
+		-- taille du bateau : coque seule (le ciel de nuages autour fausserait la mesure)
+		local stage = boat:FindFirstChild("BoatStage") or boat:FindFirstChild("BoatHull")
 		s.BoatSize = ext(stage or boat)
+		s.Slots = boat:GetAttribute("PenSlots")
+		s.Free = boat:GetAttribute("FreePens")
+		s.DeckLen = boat:GetAttribute("DeckLength")
+		s.PartCount = boat:GetAttribute("PartCount")
+		s.PartBudget = boat:GetAttribute("PartBudget")
+		s.LaunchCannon = boat:FindFirstChild("LaunchCannon") ~= nil
 		local total, visible, pens, animals = 0, 0, 0, 0
 		for _, d in ipairs(boat:GetDescendants()) do
 			if d:IsA("BasePart") then
@@ -593,7 +616,7 @@ function RenderDiag.hubSample(ctx)
 		end
 		s.BoatParts, s.BoatVisible, s.Pens, s.Animals = total, visible, pens, animals
 		local okPos, pos = pcall(function()
-			return boat:GetBoundingBox().Position
+			return (stage or boat):GetBoundingBox().Position
 		end)
 		if okPos and pos and camera then
 			s.CamDist = (camera.CFrame.Position - pos).Magnitude

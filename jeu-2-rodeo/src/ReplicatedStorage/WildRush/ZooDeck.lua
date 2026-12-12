@@ -1,0 +1,462 @@
+-- ZooDeck : plan PUR de la scene 3D du zoo (refonte C1, retour v91 « le bateau est moche ; il n'y a meme pas d'enclos »).
+-- Reference : zoo_ref_titre.jpg (bande de parcelles cloturees sur un pont volant, petits batiments a toit sombre, mares,
+-- arbres voxel, dirigeables creme sur les flancs, nuages voxel). Aucun service Roblox : chaque fonction rend des TABLES
+-- (« specs » de pieces) que BoatFactory transforme en Parts. Testable sous Lune (tests/zoodeck.luau).
+--
+-- Repere : x, z relatifs a l'origine de la coque ; y = 0 au DESSUS du pont (BoatFactory ajoute origin + DeckTop).
+-- Le pont s'etire vers +Z (cote camera) quand les rangees d'enclos augmentent ; la proue (et le canon de depart) est a -Z,
+-- du cote de la piste (la piste avance vers -Z) : le tir part vers la course.
+--
+-- Spec d'une piece : { N = nom, S = {x,y,z}, P = {x,y,z}, C = {r,g,b}, M = materiau (nom d'Enum.Material),
+--   Sh = "Ball" | "Cylinder" (forme), Dir = {x,y,z} (axe d'un cylindre), Ry = rotation Y en degres, T = transparence,
+--   Collide = true (pont seulement), NoShadow = true, Spin = true (pale d'helice, tournee par le client) }.
+local ZooDeck = {}
+
+ZooDeck.Columns = { -17, 0, 17 } -- centres X des 3 colonnes d'enclos
+ZooDeck.RowPitch = 17 -- pas entre deux rangees (enclos 15 + allee 2)
+ZooDeck.PenSize = 15 -- cote interieur d'un enclos (clotures a +-7,5)
+ZooDeck.PenHalf = ZooDeck.PenSize / 2
+ZooDeck.MaxRows = 8
+ZooDeck.MinRows = 2 -- un nouveau joueur voit deja 6 parcelles (1 buffle + 5 parcelles libres)
+ZooDeck.MaxPens = #ZooDeck.Columns * ZooDeck.MaxRows -- 24 (= Hub.MaxPens)
+ZooDeck.HalfX = 28 -- demi-largeur du pont (colonnes +-17, demi-enclos 7,5, allee de bord 3,5)
+ZooDeck.FrontPad = 4 -- allee devant la premiere rangee (cote proue)
+ZooDeck.SternPad = 14 -- allee + maison de poupe derriere la derniere rangee
+ZooDeck.FenceMargin = 0.5 -- un animal ne s'approche jamais a moins de 0,5 stud d'une cloture
+
+-- Budgets de pieces (bornes testees) : enclos le plus riche, bateau le plus long, ciel, canon.
+ZooDeck.PenBudget = 40
+ZooDeck.BoatBudget = 150
+ZooDeck.SkyBudget = 45
+ZooDeck.CannonBudget = 8
+
+-- Palette pastel (DA V2 : low poly stylise, couleurs franches et harmonieuses).
+local C = {
+	Deck = { 228, 204, 160 },
+	HullBand = { 92, 100, 156 },
+	Hull2 = { 116, 126, 178 },
+	Hull3 = { 138, 148, 196 },
+	Keel = { 104, 112, 166 },
+	White = { 247, 246, 240 },
+	Wood = { 156, 112, 74 },
+	Gold = { 242, 198, 72 },
+	Wall = { 240, 232, 214 },
+	Roof = { 58, 60, 76 },
+	Door = { 104, 76, 60 },
+	Window = { 160, 208, 236 },
+	Blimp = { 242, 230, 172 },
+	Band = { 132, 94, 66 },
+	Cap = { 150, 152, 166 },
+	Blade = { 236, 228, 204 },
+	Water = { 112, 190, 230 },
+	Rim = { 216, 200, 160 },
+	Trunk = { 124, 90, 62 },
+	Rock = { 150, 150, 158 },
+	Hay = { 236, 206, 108 },
+	Flower = { 240, 150, 180 },
+	Cloud = { 252, 252, 255 },
+	Steel = { 92, 98, 120 },
+	Dark = { 52, 54, 64 },
+	Fuse = { 200, 70, 60 },
+	Sign = { 244, 236, 212 },
+	Free = { 186, 166, 132 },
+	Locked = { 168, 172, 160 },
+}
+ZooDeck.Colors = C
+
+-- Sol et feuillage par zone du zoo (Hub.Zones) : chaque habitat garde la couleur de son ile.
+ZooDeck.ZoneStyle = {
+	Savanna = { Ground = { 202, 190, 122 }, Leaf = { 156, 182, 86 }, M = "Grass" },
+	Jungle = { Ground = { 122, 174, 100 }, Leaf = { 84, 150, 82 }, M = "Grass" },
+	Glacier = { Ground = { 196, 210, 220 }, Leaf = { 112, 156, 128 }, M = "Snow" },
+	Polar = { Ground = { 230, 238, 246 }, Leaf = { 196, 220, 214 }, M = "Snow" },
+	Antique = { Ground = { 180, 164, 200 }, Leaf = { 164, 192, 112 }, M = "Grass" },
+	Arctic = { Ground = { 214, 228, 238 }, Leaf = { 190, 214, 210 }, M = "Snow" },
+	Aquatic = { Ground = { 146, 200, 208 }, Leaf = { 110, 170, 140 }, M = "Grass" },
+}
+local DEFAULT_STYLE = ZooDeck.ZoneStyle.Savanna
+
+local function finite(v: any, fallback: number): number
+	if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then
+		return fallback
+	end
+	return v
+end
+
+local function spec(list, n, s, p, c, extra)
+	local out = { N = n, S = s, P = p, C = c }
+	if extra then
+		for k, v in pairs(extra) do
+			out[k] = v
+		end
+	end
+	table.insert(list, out)
+	return out
+end
+
+-- GRILLE -----------------------------------------------------------------------------------------------------------------
+
+-- Rangees affichees pour n enclos (au moins MinRows, au plus MaxRows) ; les places restantes sont des parcelles libres.
+function ZooDeck.rows(n: number): number
+	local count = math.max(math.floor(finite(n, 0)), 0)
+	return math.clamp(math.ceil(count / #ZooDeck.Columns), ZooDeck.MinRows, ZooDeck.MaxRows)
+end
+
+-- Parcelles affichees (rangees completes) pour n enclos.
+function ZooDeck.slots(n: number): number
+	return ZooDeck.rows(n) * #ZooDeck.Columns
+end
+
+-- Centre (x, z) de la parcelle i (1 a MaxPens), repere de la coque.
+function ZooDeck.penCenter(i: number): (number, number)
+	local idx = math.clamp(math.floor(finite(i, 1)), 1, ZooDeck.MaxPens) - 1
+	local cols = #ZooDeck.Columns
+	return ZooDeck.Columns[idx % cols + 1], math.floor(idx / cols) * ZooDeck.RowPitch
+end
+
+-- Emprise du pont pour `rows` rangees : bornes z (proue exclue), longueur, centre.
+function ZooDeck.deck(rows: number)
+	local r = math.clamp(math.floor(finite(rows, ZooDeck.MinRows)), ZooDeck.MinRows, ZooDeck.MaxRows)
+	local zFront = -ZooDeck.PenHalf - ZooDeck.FrontPad
+	local zBack = (r - 1) * ZooDeck.RowPitch + ZooDeck.PenHalf + ZooDeck.SternPad
+	return {
+		Rows = r,
+		HalfX = ZooDeck.HalfX,
+		ZFront = zFront,
+		ZBack = zBack,
+		Length = zBack - zFront,
+		CZ = (zFront + zBack) / 2,
+		ProwTip = zFront - 20, -- bout de la proue (bec)
+		CannonZ = zFront - 11, -- canon de depart pose sur la pointe de la proue
+	}
+end
+
+ZooDeck.FrameUp = 4
+ZooDeck.DepthFill = 1.3 -- la profondeur se raccourcit a ~45 degres : un peu plus de recul pour voir toutes les rangees
+ZooDeck.SignX = -4.5 -- panneau decale a gauche de l'entree : l'axe central de l'allee reste degage
+
+-- Cadrage camera du zoo (HubCamera.frameZoo) : centre (repere de la coque, y = pont) et plus grande dimension des parcelles.
+function ZooDeck.frame(n: number)
+	local rows = ZooDeck.rows(n)
+	local zMin = -ZooDeck.PenHalf
+	local zMax = (rows - 1) * ZooDeck.RowPitch + ZooDeck.PenHalf
+	local xSpan = 2 * (ZooDeck.Columns[#ZooDeck.Columns] + ZooDeck.PenHalf)
+	-- cy : point vise 4 studs au-dessus du pont (au-dessus des clotures et des panneaux de l'allee : rien ne le masque)
+	return {
+		cx = 0,
+		cy = ZooDeck.FrameUp,
+		cz = (zMin + zMax) / 2,
+		span = math.max(xSpan, (zMax - zMin) * ZooDeck.DepthFill),
+		rows = rows,
+	}
+end
+
+-- ENCLOS ------------------------------------------------------------------------------------------------------------------
+
+-- Nature d'une parcelle : "animal" (espece capturee), "locked" (espece pas encore capturee, ???), "free" (parcelle libre).
+function ZooDeck.kindOf(entry: any): string
+	if type(entry) ~= "table" or entry.Empty or type(entry.Species) ~= "string" then
+		return "free"
+	end
+	return entry.Captured and "animal" or "locked"
+end
+
+-- Niveau d'habitat affiche (1 a 9) ; 0 pour une parcelle sans animal.
+function ZooDeck.levelOf(entry: any): number
+	if ZooDeck.kindOf(entry) ~= "animal" then
+		return 0
+	end
+	return math.clamp(math.floor(finite(entry.Level, 1)), 1, 9)
+end
+
+-- Ce qu'un niveau ajoute (Lv1 simple ; Lv2 mare ; Lv3 deuxieme arbre ; Lv4 abri + cloture blanche a deux lisses ;
+-- Lv7 decors + chapeaux dores ; Lv9 fanion). Les parcelles sans animal : sol nu, cloture bois, panneau.
+function ZooDeck.features(level: number)
+	local lv = math.clamp(math.floor(finite(level, 0)), 0, 9)
+	return {
+		Trees = lv >= 3 and 2 or (lv >= 1 and 1 or 0),
+		Pond = lv >= 2,
+		Shelter = lv >= 4,
+		WhiteFence = lv >= 4,
+		LowerRail = lv >= 4,
+		Caps = lv >= 7,
+		Decor = lv >= 7,
+		Flag = lv >= 9,
+	}
+end
+
+local function tree(list, x, z, leaf)
+	spec(list, "Trunk", { 0.8, 2.4, 0.8 }, { x, 1.8, z }, C.Trunk, { M = "Wood" })
+	spec(list, "Leaves", { 3, 2.2, 3 }, { x, 4.1, z }, leaf, { M = "Grass" })
+	spec(list, "LeavesTop", { 1.8, 1.2, 1.8 }, { x + 0.3, 5.8, z - 0.2 }, leaf, { M = "Grass" })
+end
+
+-- Plan d'une parcelle (repere : centre de la parcelle, y = 0 dessus du pont). Retour : specs, meta
+-- meta = { Kind, Level, Label, Wander = rectangle de promenade (sans l'animal : voir wanderRect) }.
+function ZooDeck.penPlan(entry: any)
+	local kind = ZooDeck.kindOf(entry)
+	local level = ZooDeck.levelOf(entry)
+	local f = ZooDeck.features(level)
+	local style = (type(entry) == "table" and ZooDeck.ZoneStyle[entry.Zone]) or DEFAULT_STYLE
+	local H = ZooDeck.PenHalf
+	local list = {}
+	local ground = kind == "animal" and style.Ground or (kind == "locked" and C.Locked or C.Free)
+	spec(list, "Ground", { ZooDeck.PenSize, 0.6, ZooDeck.PenSize }, { 0, 0.3, 0 }, ground, {
+		M = kind == "animal" and style.M or "Ground",
+	})
+	-- cloture : 4 lisses + 4 poteaux d'angle (bois), blanche a deux lisses des le niveau 4
+	local fence = f.WhiteFence and C.White or C.Wood
+	local fm = f.WhiteFence and "SmoothPlastic" or "Wood"
+	local rails = { 2.0 }
+	if f.LowerRail then
+		table.insert(rails, 1.2)
+	end
+	for _, y in ipairs(rails) do
+		spec(list, "Rail", { ZooDeck.PenSize + 0.4, 0.4, 0.4 }, { 0, y, -H }, fence, { M = fm })
+		spec(list, "Rail", { ZooDeck.PenSize + 0.4, 0.4, 0.4 }, { 0, y, H }, fence, { M = fm })
+		spec(list, "Rail", { 0.4, 0.4, ZooDeck.PenSize + 0.4 }, { -H, y, 0 }, fence, { M = fm })
+		spec(list, "Rail", { 0.4, 0.4, ZooDeck.PenSize + 0.4 }, { H, y, 0 }, fence, { M = fm })
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			spec(list, "Post", { 0.8, 1.9, 0.8 }, { sx * H, 1.55, sz * H }, fence, { M = fm })
+			if f.Caps then
+				spec(list, "Cap", { 0.9, 0.5, 0.9 }, { sx * H, 2.75, sz * H }, C.Gold, { Ry = 45 })
+			end
+		end
+	end
+	if f.Shelter then
+		-- abri : murs creme, toit sombre en gradins (voxel), porte face au centre de l'enclos
+		local x, z = -3.6, -5.2
+		spec(list, "ShelterWall", { 6, 3.4, 3.6 }, { x, 2.3, z }, C.Wall)
+		spec(list, "ShelterRoof", { 7, 0.8, 4.6 }, { x, 4.4, z }, C.Roof)
+		spec(list, "ShelterRoof", { 5, 0.8, 3.2 }, { x, 5.2, z }, C.Roof)
+		spec(list, "ShelterRoof", { 2.8, 0.6, 1.8 }, { x, 5.9, z }, C.Roof)
+		spec(list, "ShelterDoor", { 1.6, 2.2, 0.2 }, { x, 1.7, z + 1.85 }, C.Door)
+	end
+	if f.Pond then
+		spec(list, "PondRim", { 5, 0.3, 3.6 }, { 3.8, 0.75, 4.2 }, C.Rim, { M = "Sand" })
+		spec(list, "Water", { 4.2, 0.32, 2.8 }, { 3.8, 0.78, 4.2 }, C.Water, { T = 0.1 })
+	end
+	local spots = { { 5.2, -5.2 }, { -5.4, 4.8 } }
+	for t = 1, f.Trees do
+		tree(list, spots[t][1], spots[t][2], style.Leaf)
+	end
+	if f.Decor then
+		spec(list, "Hay", { 1.8, 1.2, 1.2 }, { -5.6, 1.2, 0.4 }, C.Hay, { M = "Fabric" })
+		spec(list, "Rock", { 1.6, 1.0, 1.4 }, { 5.8, 1.1, -0.8 }, C.Rock, { M = "Slate" })
+		spec(list, "Bush", { 1.6, 1.2, 1.6 }, { 1.8, 1.2, -6.2 }, C.Flower, { M = "Grass" })
+	end
+	if f.Flag then
+		spec(list, "FlagPole", { 0.3, 4, 0.3 }, { 6.6, 2.6, -6.6 }, C.White)
+		spec(list, "Flag", { 0.12, 1.2, 1.8 }, { 6.6, 4.0, -5.7 }, C.Gold, { M = "Fabric" })
+	end
+	-- panneau devant la cloture avant (cote camera) : nom + niveau, ??? ou LIBRE
+	spec(list, "SignPost", { 0.4, 1.6, 0.4 }, { ZooDeck.SignX, 1.4, H + 0.6 }, C.Wood, { M = "Wood" })
+	spec(list, "Sign", { 3.2, 1.2, 0.25 }, { ZooDeck.SignX, 2.6, H + 0.6 }, C.Sign)
+	local label
+	if kind == "animal" then
+		label = "Nv." .. tostring(level)
+	elseif kind == "locked" then
+		label = "???"
+	else
+		label = "LIBRE"
+	end
+	return list, { Kind = kind, Level = level, Label = label, Shelter = f.Shelter }
+end
+
+-- Rectangle de promenade du CENTRE d'un animal de demi-longueur halfLength (le modele tourne : plus grande demi-dimension),
+-- repere de la parcelle : { cx, cz, hx, hz }. Jamais a travers une cloture (marge FenceMargin) ni dans l'abri (niveau 4+).
+function ZooDeck.wanderRect(level: number, halfLength: number)
+	local H = ZooDeck.PenHalf
+	local h = math.max(finite(halfLength, 0), 0)
+	local m = ZooDeck.FenceMargin + h
+	local xMin, xMax = -H + m, H - m
+	local zMin, zMax = -H + m, H - m
+	if ZooDeck.features(level).Shelter then
+		zMin = math.max(zMin, -3.2 + h) -- devant l'abri (mur avant a z = -3,4)
+	end
+	local out = { cx = (xMin + xMax) / 2, cz = (zMin + zMax) / 2 }
+	out.hx = math.max((xMax - xMin) / 2, 0)
+	out.hz = math.max((zMax - zMin) / 2, 0)
+	return out
+end
+
+-- BATEAU ------------------------------------------------------------------------------------------------------------------
+
+-- Dirigeables d'appoint sur les flancs (comme la reference) : nombre par cote selon la longueur du pont.
+function ZooDeck.blimpsPerSide(length: number): number
+	return math.clamp(math.ceil(finite(length, 0) / 55), 1, 3)
+end
+
+local function blimp(list, x, y, z, scale, withStrut)
+	local s = scale or 1
+	spec(list, "BlimpBody", { 14 * s, 8 * s, 8 * s }, { x, y, z }, C.Blimp, { Sh = "Cylinder", Dir = { 0, 0, 1 } })
+	spec(list, "BlimpBand", { 1.2 * s, 8.6 * s, 8.6 * s }, { x, y, z - 3.6 * s }, C.Band, {
+		Sh = "Cylinder",
+		Dir = { 0, 0, 1 },
+	})
+	spec(list, "BlimpBand", { 1.2 * s, 8.6 * s, 8.6 * s }, { x, y, z + 3.6 * s }, C.Band, {
+		Sh = "Cylinder",
+		Dir = { 0, 0, 1 },
+	})
+	spec(list, "BlimpNose", { 7 * s, 7 * s, 7 * s }, { x, y, z - 6.6 * s }, C.Cap, { Sh = "Ball" })
+	if withStrut then
+		spec(list, "BlimpTail", { 6 * s, 6 * s, 6 * s }, { x, y, z + 6.8 * s }, C.Cap, { Sh = "Ball" })
+		spec(list, "PropHub", { 1.4, 1.4, 1.4 }, { x, y, z + 10 }, C.Band, { Sh = "Ball" })
+		spec(list, "Blade", { 0.5, 7, 0.4 }, { x, y, z + 10.4 }, C.Blade, { Spin = true })
+		spec(list, "Blade", { 7, 0.5, 0.4 }, { x, y, z + 10.4 }, C.Blade, { Spin = true })
+		local side = x > 0 and 1 or -1
+		local inner = side * ZooDeck.HalfX
+		local outer = x - side * 3.5
+		spec(list, "Strut", { math.abs(outer - inner), 0.8, 0.8 }, { (inner + outer) / 2, y - 1, z }, C.Band, {
+			M = "Wood",
+		})
+	end
+end
+
+-- Coque voxel en gradins, pont clair, proue en pointe, rambardes blanches, maison de poupe a toit sombre, fanions (un par
+-- zone ouverte, rang `tier`), dirigeables creme sur les flancs. Repere : y = 0 dessus du pont.
+function ZooDeck.boatPlan(rows: number, tier: number?)
+	local d = ZooDeck.deck(rows)
+	local list = {}
+	local W, L, cz, zF, zB = d.HalfX, d.Length, d.CZ, d.ZFront, d.ZBack
+	spec(list, "Deck", { 2 * W, 1, L }, { 0, -0.5, cz }, C.Deck, { M = "WoodPlanks", Collide = true })
+	spec(list, "HullBand", { 2 * W + 1, 1.6, L + 1 }, { 0, -1.6, cz }, C.HullBand)
+	spec(list, "Hull", { 2 * W - 4, 2.2, L - 4 }, { 0, -3.5, cz }, C.Hull2)
+	spec(list, "Hull", { 2 * W - 14, 2.2, L - 12 }, { 0, -5.6, cz }, C.Hull3)
+	spec(list, "Keel", { 2 * W - 28, 1.8, L - 24 }, { 0, -7.5, cz }, C.Keel)
+	-- proue en gradins (vue de dessus : pointe vers -Z)
+	spec(list, "ProwDeck", { 44, 1, 8 }, { 0, -0.5, zF - 4 }, C.Deck, { M = "WoodPlanks", Collide = true })
+	spec(list, "ProwHull", { 45, 1.6, 8.5 }, { 0, -1.6, zF - 4 }, C.HullBand)
+	spec(list, "ProwDeck", { 26, 1, 7 }, { 0, -0.5, zF - 11.5 }, C.Deck, { M = "WoodPlanks", Collide = true })
+	spec(list, "ProwHull", { 27, 1.6, 7.5 }, { 0, -1.6, zF - 11.5 }, C.HullBand)
+	spec(list, "ProwBeak", { 12, 1.6, 5 }, { 0, -1.6, zF - 17.5 }, C.HullBand)
+	spec(list, "ProwBeak", { 30, 2, 12 }, { 0, -3.4, zF - 7 }, C.Hull2)
+	spec(list, "ProwRail", { 0.6, 1.2, 8 }, { -21.7, 0.6, zF - 4 }, C.White)
+	spec(list, "ProwRail", { 0.6, 1.2, 8 }, { 21.7, 0.6, zF - 4 }, C.White)
+	spec(list, "ProwRail", { 0.6, 1.2, 7 }, { -12.7, 0.6, zF - 11.5 }, C.White)
+	spec(list, "ProwRail", { 0.6, 1.2, 7 }, { 12.7, 0.6, zF - 11.5 }, C.White)
+	-- rambardes blanches des flancs (muret + main courante + poteaux tous les 8 studs) et de la poupe
+	for _, sx in ipairs({ -1, 1 }) do
+		local x = sx * (W - 0.3)
+		spec(list, "RailWall", { 0.6, 1.2, L }, { x, 0.6, cz }, C.White)
+		spec(list, "RailTop", { 1, 0.4, L }, { x, 1.4, cz }, C.White)
+		local posts = math.floor(L / 8) + 1
+		for k = 0, posts - 1 do
+			local z = zF + math.min(k * 8, L)
+			spec(list, "RailPost", { 1, 1.9, 1 }, { x, 0.95, z }, C.White)
+		end
+	end
+	spec(list, "SternRail", { 2 * W, 1.2, 0.6 }, { 0, 0.6, zB - 0.3 }, C.White)
+	-- maison de poupe : murs creme, toit sombre en gradins, porte et fenetres face a la camera (+Z)
+	local hz = zB - 7
+	spec(list, "HouseWall", { 16, 6, 8 }, { 0, 3, hz }, C.Wall)
+	spec(list, "HouseRoof", { 18, 1, 10 }, { 0, 6.5, hz }, C.Roof)
+	spec(list, "HouseRoof", { 13.5, 1, 7.4 }, { 0, 7.5, hz }, C.Roof)
+	spec(list, "HouseRoof", { 8.5, 1, 4.8 }, { 0, 8.5, hz }, C.Roof)
+	spec(list, "HouseRoof", { 3.6, 0.8, 2.4 }, { 0, 9.3, hz }, C.Roof)
+	spec(list, "HouseDoor", { 2.4, 3.6, 0.2 }, { 0, 1.8, hz + 4.05 }, C.Door)
+	spec(list, "HouseWindow", { 2.2, 1.6, 0.2 }, { -4.8, 3.6, hz + 4.05 }, C.Window)
+	spec(list, "HouseWindow", { 2.2, 1.6, 0.2 }, { 4.8, 3.6, hz + 4.05 }, C.Window)
+	spec(list, "Chimney", { 1.4, 2.6, 1.4 }, { 5.2, 8.6, hz - 1.5 }, C.Wall)
+	local flags = math.clamp(math.floor(finite(tier, 1)), 1, 5)
+	local palette = { { 230, 90, 80 }, { 245, 196, 70 }, { 90, 150, 232 }, { 100, 196, 120 }, { 176, 104, 222 } }
+	for i = 1, flags do
+		local x = -7 + (i - 1) * 3.5
+		spec(list, "FlagPole", { 0.25, 4, 0.25 }, { x, 8.2, hz + 3.6 }, C.White)
+		spec(list, "Flag", { 0.12, 1.2, 1.8 }, { x, 9.5, hz + 4.5 }, palette[i], { M = "Fabric" })
+	end
+	-- dirigeables creme sur les deux flancs
+	local per = ZooDeck.blimpsPerSide(L)
+	for _, sx in ipairs({ -1, 1 }) do
+		for k = 1, per do
+			local z = zF + L * (k - 0.5) / per
+			blimp(list, sx * (W + 11), 3, z, 1, true)
+		end
+	end
+	return list, d
+end
+
+-- Canon de depart pose sur la pointe de la proue, tube incline de `ZooDeck.CannonPitch` degres vers -Z (vers la piste).
+-- Retour : specs, info { Pivot, Dir, Muzzle } (repere de la coque, y = pont).
+ZooDeck.CannonPitch = 28
+function ZooDeck.cannonPlan(rows: number)
+	local d = ZooDeck.deck(rows)
+	local z = d.CannonZ
+	local a = math.rad(ZooDeck.CannonPitch)
+	local dir = { 0, math.sin(a), -math.cos(a) }
+	local pivot = { 0, 3.0, z }
+	local function along(k, up)
+		return { pivot[1] + dir[1] * k, pivot[2] + dir[2] * k + (up or 0), pivot[3] + dir[3] * k }
+	end
+	local list = {}
+	spec(list, "CannonBase", { 5, 1.4, 6 }, { 0, 0.7, z }, C.Wood, { M = "Wood" })
+	spec(list, "Wheel", { 0.8, 3.6, 3.6 }, { -2.9, 1.8, z }, C.Dark, { Sh = "Cylinder" })
+	spec(list, "Wheel", { 0.8, 3.6, 3.6 }, { 2.9, 1.8, z }, C.Dark, { Sh = "Cylinder" })
+	spec(list, "Barrel", { 7, 2.6, 2.6 }, along(1.5), C.Steel, { Sh = "Cylinder", Dir = dir, M = "Metal" })
+	spec(list, "Muzzle", { 0.8, 3.2, 3.2 }, along(5), C.Gold, { Sh = "Cylinder", Dir = dir, M = "Metal" })
+	spec(list, "Breech", { 2.9, 2.9, 2.9 }, along(-2), C.Steel, { Sh = "Ball", M = "Metal" })
+	spec(list, "Fuse", { 0.4, 0.9, 0.4 }, along(-2.6, 1.6), C.Fuse)
+	return list, { Pivot = pivot, Dir = dir, Muzzle = along(5.6) }
+end
+
+-- CIEL ---------------------------------------------------------------------------------------------------------------------
+
+-- Generateur deterministe (LCG) : meme graine => meme ciel.
+local function rng(seed: number)
+	local s = math.floor(math.abs(finite(seed, 1))) % 2147483646 + 1
+	return function()
+		s = (s * 16807) % 2147483647
+		return s / 2147483647
+	end
+end
+
+ZooDeck.CloudCount = 10
+ZooDeck.FarShips = 3
+
+-- Nuages voxel (3 blocs) et dirigeables lointains autour du zoo. Contrainte camera : la camera du zoo est au-dessus du cote
+-- +Z ; un nuage au-dessus du pont reste loin sur les cotes (|x| >= 75) ; les autres flottent sous le pont.
+function ZooDeck.skyPlan(rows: number, seed: number?)
+	local d = ZooDeck.deck(rows)
+	local r = rng(seed or 7)
+	local list = {}
+	for i = 1, ZooDeck.CloudCount do
+		local high = i % 3 == 0
+		local side = (i % 2 == 0) and 1 or -1
+		local x, y, z
+		if high then
+			x = side * (80 + r() * 70)
+			y = 10 + r() * 25
+			z = d.ZFront - 40 + r() * (d.Length + 60)
+		else
+			x = (r() * 2 - 1) * 160
+			y = -30 - r() * 45
+			z = d.ZFront - 80 + r() * (d.Length + 120)
+		end
+		local w = 14 + r() * 16
+		spec(list, "Cloud", { w, 4, w * 0.6 }, { x, y, z }, C.Cloud, { NoShadow = true, T = 0.05 })
+		spec(list, "Cloud", { w * 0.6, 3, w * 0.45 }, { x + w * 0.25, y + 3, z + 1 }, C.Cloud, {
+			NoShadow = true,
+			T = 0.05,
+		})
+		spec(list, "Cloud", { w * 0.5, 3, w * 0.5 }, { x - w * 0.35, y - 0.5, z + w * 0.3 }, C.Cloud, {
+			NoShadow = true,
+			T = 0.05,
+		})
+	end
+	for i = 1, ZooDeck.FarShips do
+		local side = (i % 2 == 0) and 1 or -1
+		local x = side * (110 + r() * 60)
+		local z = d.ZFront - 60 + r() * (d.Length + 40)
+		blimp(list, x, 15 + r() * 25, z, 0.7, false)
+	end
+	return list
+end
+
+-- Budget total de la scene du zoo pour n enclos (bateau + ciel + canon + parcelles au niveau max) : borne superieure.
+function ZooDeck.partBudget(n: number): number
+	return ZooDeck.BoatBudget + ZooDeck.SkyBudget + ZooDeck.CannonBudget + ZooDeck.slots(n) * ZooDeck.PenBudget
+end
+
+return ZooDeck

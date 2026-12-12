@@ -556,14 +556,14 @@ do
 	)
 	local boat = src("ServerScriptService/Services/BoatFactory.lua")
 	check(
-		"BoatFactory : enclos (ancien fitLongest), bateau et visiteurs par le garde-fou",
+		"BoatFactory : animaux et visiteurs par le garde-fou (bateau et enclos proceduraux depuis la refonte C1)",
 		boat:find("fitLongest", 1, true) == nil
-			and select(2, boat:gsub("AssetLoader.guard%(", "")) >= 4
+			and select(2, boat:gsub("AssetLoader.guard%(", "")) >= 2
 			and boat:find('"Visitor"', 1, true) ~= nil
 	)
 	check(
 		"BoatFactory : zoo en modele approuve ou repli par archetype",
-		boat:find("BoatFactory.zooAnimal(e.Species)", 1, true) ~= nil
+		boat:find("BoatFactory.zooAnimal(entry.Species)", 1, true) ~= nil
 	)
 	local scenery = src("StarterPlayer/StarterPlayerScripts/SceneryClient.lua")
 	check(

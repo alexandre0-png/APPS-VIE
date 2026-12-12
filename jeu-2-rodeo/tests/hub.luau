@@ -207,16 +207,17 @@ check(
 	Hub.upgradeCount(nil) == 0 and Hub.upgradeCount({ habitats = { X = "x" } }) == 0
 )
 
--- grille d'enclos : 24 emplacements, les 12 premiers inchanges, tous distincts, tous les enclos des zones tiennent
-local oldXS, oldZS = { -25.5, -8.5, 8.5, 25.5 }, { -12, 0, 12 }
+-- grille d'enclos (refonte C1) : 3 colonnes x 8 rangees, pas de 17 studs (enclos 15 + allee 2), meme grille que ZooDeck
+local ZooDeck = require("../src/ReplicatedStorage/WildRush/ZooDeck")
 local same = true
-for i = 1, 12 do
+for i = 1, Hub.MaxPens do
 	local x, z = Hub.penOffset(i)
-	if x ~= oldXS[(i - 1) % 4 + 1] or z ~= oldZS[math.floor((i - 1) / 4) + 1] then
+	local zx, zz = ZooDeck.penCenter(i)
+	if x ~= zx or z ~= zz then
 		same = false
 	end
 end
-check("12 premiers enclos aux positions d'origine", same)
+check("grille Hub.penOffset = ZooDeck.penCenter (24 parcelles)", same and Hub.MaxPens == ZooDeck.MaxPens)
 local seen, distinct = {}, true
 for i = 1, Hub.MaxPens do
 	local x, z = Hub.penOffset(i)
@@ -232,14 +233,7 @@ for _, zone in ipairs(Hub.Zones) do
 	total += math.max(#zone.Species, 1)
 end
 check("tous les enclos possibles (zones vides comprises) <= MaxPens", total == 21 and total <= Hub.MaxPens)
-check(
-	"annexe : aucune jusqu'a 12 enclos, 3 rangees pour 24",
-	Hub.annexRows(11) == 0
-		and Hub.annexRows(12) == 0
-		and Hub.annexRows(13) == 1
-		and Hub.annexRows(21) == 3
-		and Hub.annexRows(99) == 3
-)
+check("plus d'annexe : le pont procedural couvre toutes les rangees", Hub.annexRows(13) == 0 and Hub.annexRows(99) == 0)
 
 print(string.format("hub : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then

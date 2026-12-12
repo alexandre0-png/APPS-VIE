@@ -1528,6 +1528,7 @@ do
 		"RiderGear",
 		"AmbientFauna",
 		"HubZoo",
+		"LaunchCannon",
 		"UiKit",
 		"ReviveUI",
 		"EndScreenUI",
@@ -3790,14 +3791,46 @@ do
 	local hubs = workspace.WildRushWorld:FindFirstChild("Hubs")
 	local boat = hubs and hubs:FindFirstChild("Boat9009")
 	check(
-		"bateau : modele construit (coque, pont, enveloppe, enclos)",
+		"bateau : modele construit (coque, pont, canon de depart, ciel, enclos) : refonte C1",
 		boat ~= nil
-			and boat:FindFirstChild("Hull") ~= nil
-			and boat:FindFirstChild("Envelope") ~= nil
+			and boat:FindFirstChild("BoatHull") ~= nil
+			and boat.BoatHull:FindFirstChild("Deck") ~= nil
+			and boat:FindFirstChild("LaunchCannon") ~= nil
+			and boat.LaunchCannon:FindFirstChild("Barrel") ~= nil
+			and boat:FindFirstChild("Sky") ~= nil
 			and boat:FindFirstChild("Pen") ~= nil
 	)
-	local envelope1 = boat and boat:FindFirstChild("Envelope")
-	local size1 = envelope1 and envelope1.Size.X
+	local function flagCount(b)
+		local n = 0
+		for _, c in ipairs(b and b:FindFirstChild("BoatHull") and b.BoatHull:GetChildren() or {}) do
+			if c.Name == "Flag" then
+				n += 1
+			end
+		end
+		return n
+	end
+	local size1 = flagCount(boat)
+	check(
+		"bateau (BoatFactory reel, faux moteur) : parcelles completes et budget de pieces tenu",
+		boat ~= nil
+			and (function()
+				local pens, animals, bounded = 0, 0, true
+				for _, c in ipairs(boat:GetChildren()) do
+					if c.Name == "Pen" then
+						pens += 1
+					elseif c:GetAttribute("HubPen") ~= nil then
+						animals += 1
+						bounded = bounded
+							and type(c:GetAttribute("HubWanderHX")) == "number"
+							and c:GetAttribute("HubWanderHX") >= 0
+							and c:GetAttribute("HubWanderHZ") >= 0
+					end
+				end
+				return pens == boat:GetAttribute("PenSlots")
+					and boat:GetAttribute("PartCount") <= boat:GetAttribute("PartBudget")
+					and bounded
+			end)()
+	)
 	-- zone sautee : refusee
 	local ZoneUnlockRemote, HubEnterRemote = Remotes.ZoneUnlock, Remotes.HubEnter
 	fire(ZoneUnlockRemote, hal2, "Glacier") -- lot 3 : zone 3 du bateau (ancien Desert, renommee par rang)
@@ -3815,18 +3848,22 @@ do
 	check("zone : Jungle ouverte, 100 pieces restantes", pv ~= nil and pv.Coins == 100)
 	local hubsAfter = workspace.WildRushWorld:FindFirstChild("Hubs")
 	local boat2 = hubsAfter and hubsAfter:FindFirstChild("Boat9009")
-	local size2 = boat2 and boat2:FindFirstChild("Envelope") and boat2:FindFirstChild("Envelope").Size.X
-	check("bateau : enveloppe plus grande apres ouverture", size1 ~= nil and size2 ~= nil and size2 > size1)
+	local size2 = flagCount(boat2)
+	check("bateau : un fanion de plus apres ouverture d'une zone", size1 > 0 and size2 == size1 + 1)
 	check(
-		"bateau : niveau 1 = 3 enclos seulement (pas encore 8)",
+		"bateau : niveau 1 = 3 enclos seulement (pas encore 8), parcelles libres pour completer la rangee",
 		(function()
-			local n = 0
+			local n, free = 0, 0
 			for _, c in ipairs(boat2:GetChildren()) do
 				if c.Name == "Pen" then
-					n += 1
+					if c:GetAttribute("Kind") == "free" then
+						free += 1
+					else
+						n += 1
+					end
 				end
 			end
-			return n == 3
+			return n == 3 and free == 3 and boat2:GetAttribute("PenCount") == 3
 		end)()
 	)
 	-- retour en course depuis le bateau : canon

@@ -916,7 +916,7 @@ hubButtons.Collection.Activated:Connect(function()
 end)
 bossButton.Activated:Connect(function()
 	if lastProgress and lastProgress.BossUnlocked then
-		RunRemote:FireServer("Boss")
+		hubState.launchRun("Boss")
 	else
 		toast.Show(
 			string.format(
@@ -927,8 +927,45 @@ bossButton.Activated:Connect(function()
 		)
 	end
 end)
+-- DEPART AU CANON (refonte C1, LaunchCannon) : au zoo, JOUER joue l'animation du canon de la proue puis demande le depart
+-- (remote Run inchange, le serveur decide) ; sans canon ou hors zoo : demande directe comme avant.
+hubState.launch = (function()
+	local ok, module = pcall(function()
+		local m = require(Scripts:WaitForChild("LaunchCannon", 10))
+		m.start(player, {
+			request = function(mode)
+				RunRemote:FireServer(mode)
+			end,
+			onFire = function()
+				playSound("Cannon")
+			end,
+			setUiHidden = function(hidden)
+				gui.Enabled = not hidden
+			end,
+			cover = function(alpha, time)
+				if hubState.zoo and hubState.zoo.veilTo then
+					hubState.zoo.veilTo(alpha, time)
+				end
+			end,
+		})
+		return m
+	end)
+	if not ok then
+		warn("[WildRush] LaunchCannon indisponible : " .. tostring(module))
+	end
+	return ok and module or nil
+end)()
+function hubState.launchRun(mode)
+	if hubMode and not inRun and hubState.launch then
+		local ok, played = pcall(hubState.launch.play, mode)
+		if ok and played then
+			return
+		end
+	end
+	RunRemote:FireServer(mode)
+end
 playButton.Activated:Connect(function()
-	RunRemote:FireServer()
+	hubState.launchRun(nil)
 end)
 
 -- CAMERA : vue du dessus inclinee (~60 degres), derriere et au-dessus du cavalier, cap fixe vers l'avant (CameraRig, pur).
@@ -1395,6 +1432,10 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		playButton.Text = "JOUER"
 		hubState.sync()
 	elseif action == "RunStarted" then
+		if hubState.launch then
+			pcall(hubState.launch.onRunStarted) -- fin de l'animation du canon (le serveur a lance la course)
+		end
+		gui.Enabled = true
 		Env.set("run")
 		if hubState.zoo then
 			pcall(hubState.zoo.transition) -- fondu court zoo -> course (le canon tire juste apres)
