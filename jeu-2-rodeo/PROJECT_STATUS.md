@@ -103,8 +103,8 @@ Remplace l'ancien lasso « depuis la selle avec laisse » (Rules.lassoCheck / ta
 - Sons : `GameConfig.Sounds` (Start, Capture, Crash, Mission, BossCharge, BossDefeated) vides ; le client ne joue rien tant qu'un id n'est pas renseigné. Les sons restent à synthétiser, téléverser et faire modérer (aucun téléversement fait ici).
 - Non vérifié : mise en page réelle (tailles, lisibilité mobile), à voir dans Studio.
 
-## Étape 3 (boss Buffle Alpha) — faite
-- `Boss.lua` (pur) : machine à états idle → intro → 8 × (annonce 1,4 s → charge 0,45 s → pause 0,8 s) → vaincu ; boss à 1000 m puis tous les 2000 m. Charges sur 2 à 4 couloirs (jamais 3 consécutifs, ≥ 2 libres) ; un saut n'esquive pas ; esquive prouvée par simulation (22 080 cas avec la vraie physique latérale et 0,35 s de réaction).
+## Étape 3 (boss Buffle Alpha) — faite (historique)
+- L'ancienne machine à états `Boss.lua` (8 charges) a été supprimée en décembre 2026 : les boss passent par `LionBoss.lua` / `BossRoster.lua` (voir plus haut).
 - Serveur : couloirs rouges au sol, modèle du boss agrandi, récompense en pièces + mission `p_boss` (ancienne version : 300 pièces et 2 gemmes ; aujourd'hui pièces seulement, gemmes converties), course terminée avec la raison `Boss` si écrasé. Colère suspendue pendant le combat (sinon la monture de départ, 12 s, ne tient pas les ~23 s du combat).
 - Limites : visuels provisoires (réutilise le modèle du buffle) ; pas d'animation ni de son ; équilibrage non testé en vrai.
 
