@@ -16,10 +16,25 @@ function Rules.smoothstep(t: number): number
 	return x * x * (3 - 2 * x)
 end
 
--- Vitesse cible : base de l'animal, augmentee avec la distance (plafonnee), jamais au-dela de MaxSpeed.
+-- Facteur de vitesse selon la distance (GameConfig.Difficulty.SpeedCurve, interpolation lineaire, plafond au dernier point).
+function Rules.speedFactor(distance: number, cfg): number
+	local curve = cfg.Difficulty.SpeedCurve
+	local d = (type(distance) == "number" and distance == distance) and math.max(distance, 0) or 0
+	if d <= curve[1][1] then
+		return curve[1][2]
+	end
+	for i = 2, #curve do
+		local a, b = curve[i - 1], curve[i]
+		if d <= b[1] then
+			return a[2] + (b[2] - a[2]) * (d - a[1]) / (b[1] - a[1])
+		end
+	end
+	return curve[#curve][2]
+end
+
+-- Vitesse cible : base de l'animal x facteur de distance (depart lent, plafond ~2,2x), jamais au-dela de MaxSpeed.
 function Rules.speed(baseSpeed: number, distance: number, cfg): number
-	local growth = math.min(cfg.SpeedGrowthMax, math.max(0, distance) * cfg.SpeedGrowthPerStud)
-	return math.min(cfg.MaxSpeed, baseSpeed * (1 + growth))
+	return math.min(cfg.MaxSpeed, baseSpeed * Rules.speedFactor(distance, cfg))
 end
 
 -- Colere : monte avec le temps, plus lentement pour les animaux resistants (AngerRateMult).
@@ -52,9 +67,16 @@ function Rules.angerRatio(anger: number, animal): number
 	return math.clamp(anger / animal.AngerTime, 0, 1)
 end
 
--- Deplacement lateral avec acceleration ; position bornee, vitesse annulee contre le bord.
-function Rules.stepLateral(x: number, vel: number, dir: number, dt: number, cfg): (number, number)
-	local newVel = Rules.approach(vel, dir * cfg.LateralSpeed, cfg.LateralAccel * dt)
+-- Echelle de la vitesse laterale selon la distance (Difficulty.LateralScaleMax) : racine du facteur de vitesse, bornee a
+-- [1, LateralScaleMax]. Plus on va vite, plus on se deplace vite de cote (le temps de changer de couloir reste humain).
+function Rules.lateralScale(distance: number, cfg): number
+	return math.clamp(math.sqrt(Rules.speedFactor(distance, cfg)), 1, cfg.Difficulty.LateralScaleMax)
+end
+
+-- Deplacement lateral avec acceleration ; position bornee, vitesse annulee contre le bord. scale (facultatif) : Rules.lateralScale.
+function Rules.stepLateral(x: number, vel: number, dir: number, dt: number, cfg, scale: number?): (number, number)
+	local k = scale or 1
+	local newVel = Rules.approach(vel, dir * cfg.LateralSpeed * k, cfg.LateralAccel * k * dt)
 	local newX = x + newVel * dt
 	if newX > cfg.FieldHalf then
 		return cfg.FieldHalf, 0

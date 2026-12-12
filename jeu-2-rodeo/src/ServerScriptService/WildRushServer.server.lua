@@ -2044,7 +2044,8 @@ local function stepRun(run, dt)
 		if lateral > 0 then
 			latCfg = setmetatable({ LateralSpeed = GameConfig.LateralSpeed * (1 + lateral) }, { __index = GameConfig })
 		end
-		run.X, run.Vel = Rules.stepLateral(run.X, run.Vel, run.Dir, dt, latCfg)
+		run.X, run.Vel =
+			Rules.stepLateral(run.X, run.Vel, run.Dir, dt, latCfg, Rules.lateralScale(run.Distance, GameConfig))
 		run.Z -= run.Speed * dt
 		run.Distance += run.Speed * dt
 		-- pieces d'action (habitat) : changement de couloir, vitesse max de l'espece

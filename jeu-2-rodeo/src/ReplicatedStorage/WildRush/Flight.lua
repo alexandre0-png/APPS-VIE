@@ -56,9 +56,10 @@ function Flight.radius(distance: number, cfg): number
 	return math.max(f.RangeMin, f.CatchRadius - d * f.RangeShrinkPerStud)
 end
 
--- Portee du plongeon (bouton lasso en l'air).
-function Flight.diveRange(cfg): number
-	return cfg.Flight.DiveRange
+-- Portee du plongeon (bouton lasso en l'air) : retrecit avec la distance dans la meme proportion que la zone d'accroche.
+function Flight.diveRange(cfg, distance: number?): number
+	local f = cfg.Flight
+	return f.DiveRange * Flight.radius(distance or 0, cfg) / f.CatchRadius
 end
 
 -- Cible du plongeon : animal non pris le plus proche a moins de range (x multiplicateur d'espece), devant le cavalier ou en
@@ -183,7 +184,7 @@ function Flight.new(start, cfg, opts)
 		Y = start.Y,
 		Height = 0, -- hauteur au-dessus du sol/selle (collisions)
 		Radius = Flight.radius(start.Distance or 0, cfg) * rangeMult, -- zone d'accroche (freinage, atterrissage)
-		DiveRange = Flight.diveRange(cfg) * rangeMult, -- portee du plongeon
+		DiveRange = Flight.diveRange(cfg, start.Distance or 0) * rangeMult, -- portee du plongeon
 		Speed0 = speed, -- vitesse du saut (plancher du freinage)
 		-- R6 : direction coherente : la vitesse laterale d'avant-saut est conservee (bornee a AirSteer), puis pilotee
 		LateralVel = finite(start.LateralVel) and clamp(start.LateralVel, -cfg.Flight.AirSteer, cfg.Flight.AirSteer)

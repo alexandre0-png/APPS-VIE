@@ -31,7 +31,8 @@ check("hauteur bornee", Flight.peak(1e9, cfg) == f.PeakMax)
 check("rayon initial = CatchRadius", Flight.radius(0, cfg) == f.CatchRadius)
 check(
 	"v87 : zone d'accroche raisonnable (8 a 10 studs, au lieu de ~21,7)",
-	f.CatchRadius >= 8 and f.CatchRadius <= 10 and f.RangeMin >= 6 and f.RangeMin <= f.CatchRadius
+	-- refonte A (R10) : plancher abaisse a 4 (zone d'accroche 9 -> 4,5 a 2 000 m, Difficulty) au lieu de 6..8
+	f.CatchRadius >= 8 and f.CatchRadius <= 10 and f.RangeMin >= 4 and f.RangeMin <= f.CatchRadius
 )
 check("v87 : portee du plongeon > zone d'accroche, bornee", f.DiveRange > f.CatchRadius and f.DiveRange <= 20)
 check("rayon : distance NaN = rayon initial", Flight.radius(0 / 0, cfg) == f.CatchRadius)

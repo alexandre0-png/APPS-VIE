@@ -951,8 +951,9 @@ local function bot(player, seconds, noLeap)
 			not holding
 			and not noLeap
 			and bestAhead
-			and bestAhead > 14
-			and bestAhead < 40
+			-- refonte A : depart lent (60 %) et vitesse decroissante en l'air : le saut porte moins loin, le bot vise plus pres
+			and bestAhead > 12
+			and bestAhead < 30
 			and math.abs(bestDx) < 16
 			and now - leapT > 1.2
 		then
@@ -1400,7 +1401,9 @@ for i, phase in ipairs(LionBossModule.CONFIG.Phases) do
 	end
 end
 do
-	unlockBoss(6101, { Trophies = { "BuffleAlpha", "ElephantAncestral" } })
+	-- refonte A : 3 credits de revive pour que le bot (qui garde sa monture) atteigne l'epreuve malgre un choc de conduite ;
+	-- la defaite contre le boss n'en consomme jamais
+	unlockBoss(6101, { Trophies = { "BuffleAlpha", "ElephantAncestral" }, Revives = 3 })
 	local gus = join(6101, "Gus")
 	advance(1.5)
 	fire(RunRemote, gus, "Boss")
