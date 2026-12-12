@@ -54,8 +54,9 @@ return function(env)
 		end
 		return m
 	end
+	local AmbConfig = setmetatable({ AMBIENT_LOOPS = true }, { __index = Config }) -- l'ambiance en boucle est coupée par défaut (décision utilisateur) : testée ici avec l'interrupteur activé
 	local function cfg(extra)
-		local c = { Config = Config, data = D }
+		local c = { Config = AmbConfig, data = D }
 		for k, v in pairs(extra or {}) do
 			c[k] = v
 		end

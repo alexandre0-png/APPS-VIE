@@ -309,7 +309,7 @@ end
 
 -- Son d'ambiance : boucle, volume bas, atténuation par la distance. Aucun Sound si Config.SOUNDS_ENABLED == false ou si l'id est vide.
 local function addAmbience(parent, Config, D)
-	if Config.SOUNDS_ENABLED == false then
+	if Config.SOUNDS_ENABLED == false or Config.AMBIENT_LOOPS == false then
 		return nil
 	end
 	local def = D.SOUND

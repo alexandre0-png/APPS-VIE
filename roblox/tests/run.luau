@@ -3854,7 +3854,7 @@ do
 		check("Volume (lot 8A) : un son approuvé suit le réglage général (poule_glousse x 60 %)", near(Config.soundVolume("poule_glousse", 0.6), Config.SOUNDS.poule_glousse.vol * 0.6))
 	end)()
 	check("Gardiens : aboiement pour le chien, grognement pour le loup et l'ours", Config.guardSoundKey("dog") == "bark" and Config.guardSoundKey("wolf") == "growl" and Config.guardSoundKey("bear") == "growl" and Config.guardSoundKey(nil) == "growl")
-	check("Ambiance : aucune avant la carte prête, prairie dehors, château dedans", Config.ambienceKey(false, true) == nil and Config.ambienceKey(true, false) == "ambMeadow" and Config.ambienceKey(true, true) == "ambCastle")
+	check("Ambiance : coupée par défaut (aucun son d'oiseaux ni de boucle), ni dehors ni au château", Config.ambienceKey(false, true) == nil and Config.AMBIENT_LOOPS == false and Config.ambienceKey(true, false) == nil and Config.ambienceKey(true, true) == nil)
 	check("Boucle localisée : pleine contre la source, nulle au-delà, décroissante", near(Config.loopFade(0, 30), 1) and Config.loopFade(30, 30) == 0 and Config.loopFade(45, 30) == 0 and near(Config.loopFade(15, 30), 0.5) and Config.loopFade(0 / 0, 30) == 0)
 end
 
@@ -5552,8 +5552,8 @@ do
 					names[rawget(o, "__props").Name] = rawget(o, "__props")
 				end
 			end
-			check("Sons : achat (Sfx_buy), éclosion (Sfx_hatch ou rareté) et ambiance prairie (Sfx_ambMeadow) créés, un seul Sound par type" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), names.Sfx_buy ~= nil and names.Sfx_ambMeadow ~= nil and (names.Sfx_hatch ~= nil or names.Sfx_rare ~= nil or names.Sfx_epic ~= nil or names.Sfx_egg_shake ~= nil or names.Sfx_hatch_r1 ~= nil) and #RT.errors == 0)
-			check("Sons : volumes appliqués (achat 0,55, prairie 0,3 en boucle)", names.Sfx_buy and math.abs(names.Sfx_buy.Volume - 0.55) < 1e-6 and names.Sfx_ambMeadow and math.abs(names.Sfx_ambMeadow.Volume - 0.3) < 1e-6 and names.Sfx_ambMeadow.Looped == true)
+			check("Sons : achat (Sfx_buy), éclosion (Sfx_hatch ou rareté) créés, aucune ambiance prairie (Sfx_ambMeadow), un seul Sound par type" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), names.Sfx_buy ~= nil and names.Sfx_ambMeadow == nil and (names.Sfx_hatch ~= nil or names.Sfx_rare ~= nil or names.Sfx_epic ~= nil or names.Sfx_egg_shake ~= nil or names.Sfx_hatch_r1 ~= nil) and #RT.errors == 0)
+			check("Sons : volume appliqué (achat 0,55)", names.Sfx_buy and math.abs(names.Sfx_buy.Volume - 0.55) < 1e-6)
 		end
 		-- bannière de zone : le joueur se déplace dans le domaine de Mara
 		local char = me.Character
