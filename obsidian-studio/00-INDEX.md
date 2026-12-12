@@ -32,6 +32,10 @@ Point d'entrée unique. Claude lit CE fichier d'abord, puis seulement les notes 
 - [[Inspirations/Videos-et-styles]] : ce qui a été observé dans les vidéos et images de l'utilisateur, principes de design à appliquer.
 - [[Sessions/Sessions]] : ID des sessions de chaque jeu et comment leur parler.
 
+## Capitalisation (retours d'expérience)
+- [[Capitalisation/00-LECONS-COMMUNES]] : leçons Jeu 1 + 2, socle à copier, check-list jour 1.
+- [[Capitalisation/REX-JEU-1-Chipe-Oeufs]] · [[Capitalisation/REX-JEU-2-Rodeo]] : détail par jeu.
+
 ## Suivi
 - [[A-faire-utilisateur]] : ce que seul l'utilisateur peut faire.
 - [[Journal/Decisions]] : décisions prises et pourquoi.
