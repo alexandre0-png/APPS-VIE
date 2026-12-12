@@ -1,81 +1,51 @@
 -- ModuleScript : ReplicatedStorage/Shared/Onboarding
--- TUTORIEL UNIFIÉ (v2, remplace la séquence en 5 étapes du lot 17 et les anciennes chaînes d'astuces Config.TUTORIAL / Config.nextHint côté HUD) : logique PURE
--- (aucun service Roblox, aucun os.time : le SERVEUR passe `now` en secondes).
+-- TUTORIEL UNIFIÉ (v3, refonte « début de jeu sans friction » : 5 étapes au lieu de 7) : logique PURE (aucun service Roblox, aucun os.time : le SERVEUR passe `now`).
 -- Usage : local O = Onboarding.new(Config.ONBOARDING)   (cfg facultative : les valeurs absentes ou invalides prennent Onboarding.DEFAULTS)
--- Séquence FIXE de 7 étapes, une seule action attendue par étape :
---   1 harvest : « récolter / chiper »  : validée quand le profil compte au moins 1 œuf chipé (fait `stolen`)
---   2 egg     : « l'œuf à la base »    : validée quand le SERVEUR voit le joueur dans sa base (fait `near`)
---   3 hatch   : « éclosion »           : validée quand le profil a au moins 1 éclosion (fait `hatched`)
---   4 dex     : « inventaire / dex »   : validée par l'accusé « seen:dex » (le joueur a ouvert la Collection) ET au moins 1 éclosion côté serveur
---   5 house   : « maison et accueil des pets » : validée quand la maison atteint le niveau houseLevel (fait `level`, lu côté serveur)
---   6 economy : « économie »           : validée quand le revenu réellement versé atteint earnGoal pièces (événement `earn`)
---   7 arena   : « premier pet à l'arène » : validée quand le serveur démarre un combat de tour (événement `arena`)
--- Garde-fous : une étape ne se valide QUE par le type d'événement qui lui correspond (les autres sont ignorés), avec des valeurs numériques saines ; on ne saute jamais
--- d'étape ; une étape reste affichée au moins minDwell secondes ; le client n'envoie jamais de fait : seuls « Passer » (onbSkip), « Rejouer » (onbReplay) et l'accusé
--- d'ouverture de la Collection (onbSeen, liste blanche) existent côté client, et ils ne font qu'avancer / terminer / rejouer le tutoriel (aucune récompense).
+-- Séquence FIXE de 5 étapes, une seule action attendue par étape, chacune VALIDÉE TOUTE SEULE par un fait lu côté serveur (aucun bouton « J'ai compris ») :
+--   1 harvest : « chiper un œuf »        : validée quand le profil compte au moins 1 œuf chipé (fait `stolen`)
+--   2 egg     : « l'œuf à la base »      : validée quand le SERVEUR voit le joueur dans sa base (fait `near`)
+--   3 hatch   : « éclosion »             : validée quand le profil a au moins 1 éclosion (fait `hatched`)
+--   4 economy : « premières pièces »     : validée quand le revenu réellement versé atteint earnGoal pièces (événement `earn`)
+--   5 arena   : « premier combat »       : validée quand le serveur démarre un combat de tour (événement `arena`)
+-- Les anciennes étapes « Collection » (accusé client) et « maison niveau 2 » (trop longue) sont retirées : elles bloquaient les débutants.
+-- Chaque étape est PASSABLE seule (`next`, bouton « Passer › » de la carte, un appui) ; le tutoriel entier se coupe avec `skip` (menu Plus).
+-- Garde-fous : une étape ne se valide QUE par le type d'événement qui lui correspond, avec des valeurs numériques saines ; une étape reste affichée au moins minDwell
+-- secondes ; le client n'envoie jamais de fait : seuls « Passer l'étape » (onbNext), « Arrêter » (onbSkip), « Rejouer » (onbReplay) existent côté client, et ils ne
+-- font qu'avancer / terminer / rejouer le tutoriel (aucune récompense).
 -- Après stepSeconds sans progrès, l'étape affiche son texte d'aide (jamais de validation automatique).
--- Champ de profil `onb` = { v, step, at, prog, skip, done } : step 1..7 = étape en cours, 8 = terminé ; at = début de l'étape (secondes, 0 = pas encore démarrée) ;
--- prog = pièces de revenu comptées pour l'étape 6 ; skip = passé par le joueur ; done = nombre de fois où la séquence a été menée à son terme ou passée
--- (mémorisé par joueur). Un tutoriel terminé ou passé ne repart QUE sur demande explicite du joueur (`replay`, bouton « Rejouer le tutoriel »), jamais tout seul
--- (rebirth compris : le serveur reporte `onb`).
--- Migration : `migrate(saved)` est idempotente. Profil sans `onb` (v13 actuel) : un profil neuf (0 éclosion et moins de legacyPlayedSeconds de jeu) démarre la séquence ;
--- tout autre profil existant est marqué terminé (legacy), SANS rien modifier d'autre. Un `onb` v1 (5 étapes) est converti par identifiant d'étape, un `onb` v2 est
--- seulement assaini, jamais réinitialisé.
+-- Champ de profil `onb` = { v, step, at, prog, skip, done } : step 1..5 = étape en cours, 6 = terminé ; at = début de l'étape (secondes, 0 = pas encore démarrée) ;
+-- prog = pièces de revenu comptées pour l'étape 4 ; skip = passé par le joueur ; done = nombre de fois où la séquence a été menée à son terme ou passée.
+-- Un tutoriel terminé ou passé ne repart QUE sur demande explicite du joueur (`replay`), jamais tout seul (rebirth compris : le serveur reporte `onb`).
+-- Migration : `migrate(saved)` est idempotente. Profil sans `onb` : un profil neuf (0 éclosion et moins de legacyPlayedSeconds de jeu) démarre la séquence ;
+-- tout autre profil existant est marqué terminé (legacy), SANS rien modifier d'autre. Un `onb` v1 (5 étapes) ou v2 (7 étapes) est converti par identifiant
+-- d'étape (Collection et maison -> premières pièces), un `onb` v3 est seulement assaini, jamais réinitialisé.
 -- Style : pas de `+=`, pas de `continue`, valeurs douteuses gardées par type avant toute comparaison.
 local Onboarding = {}
 
-Onboarding.VERSION = 2
+Onboarding.VERSION = 3
+Onboarding.TEXT_MAX = 52 -- caractères au plus par consigne : la carte d'objectif (196 px, 2 lignes) ne déborde jamais
 
 Onboarding.DEFAULTS = {
 	enabled = true,
 	stepSeconds = 45, -- durée visée par étape : au-delà, le texte d'aide remplace le texte normal
 	minDwell = 3, -- secondes minimales d'affichage d'une étape avant qu'elle puisse être validée (le texte est lu, pas d'enchaînement instantané)
-	earnGoal = 10, -- étape 3 : pièces de revenu à voir tomber
-	houseLevel = 2, -- étape 4 : niveau de maison à atteindre
+	earnGoal = 10, -- étape 4 : pièces de revenu à voir tomber
+	houseLevel = 2, -- (v2, gardé pour compatibilité de la configuration : plus d'étape « maison »)
 	legacyPlayedSeconds = 120, -- profil sans `onb`, 0 éclosion et moins de temps de jeu que ça : considéré neuf
 }
 
--- Étapes : kind = type d'événement accepté, text = consigne, hint = aide après stepSeconds, target = cible de la flèche du client (home / arena / wild).
--- `v1` = identifiant de l'étape équivalente de l'ancienne séquence (migration).
+-- Étapes : kind = type d'événement accepté, text = consigne, hint = aide après stepSeconds, target = cible du guidage client (wild / home / arena).
+-- `old` = identifiants équivalents des anciennes séquences (v1 et v2) pour la migration.
 Onboarding.STEPS = {
-	{
-		id = "harvest",
-		kind = "tick",
-		target = "wild",
-		text = "🥚 Récolte : maintiens le bouton devant un œuf pour le chiper (évite le gardien 🐕).",
-		hint = "🌿 L'enclos sauvage a des œufs sans gardien : approche d'un œuf et maintiens le bouton.",
-	},
-	{ id = "egg", kind = "tick", target = "home", v1 = "gift", text = "🏠 Rapporte ton œuf dans ta base : reste près de lui.", hint = "🏠 Retourne dans ta base : ton œuf t'y attend." },
-	{ id = "hatch", kind = "tick", target = "home", v1 = "hatch", text = "🐣 Touche l'œuf pour l'aider à éclore : regarde ce que tu obtiens !", hint = "🐣 Patience : l'éclosion arrive dans quelques secondes." },
-	{ id = "dex", kind = "seen", target = "home", text = "📖 Ouvre ta Collection (bouton Pets) pour voir ton nouveau pet.", hint = "📖 Touche « Pets » dans la barre du bas pour ouvrir la Collection." },
-	{
-		id = "house",
-		kind = "tick",
-		target = "home",
-		v1 = "house",
-		text = "🏠 Éclos d'autres œufs : tes pets s'installent dans ta maison et la font grandir.",
-		hint = "🛒 Achète un œuf au marché et pose-le dans ta base.",
-	},
-	{
-		id = "economy",
-		kind = "earn",
-		target = "home",
-		v1 = "income",
-		text = "🪙 Tes pets gagnent des pièces tout seuls : attends d'en voir tomber, puis dépense-les à la Boutique.",
-		hint = "💤 Bouge un peu : les pièces ne tombent que si tu es actif.",
-	},
-	{
-		id = "arena",
-		kind = "arena",
-		target = "arena",
-		v1 = "arena",
-		text = "⚔️ Envoie ton pet à l'Arène : choisis ton équipe puis lance l'étage 1.",
-		hint = "⚔️ Va au portail de l'Arène, compose une équipe et lance l'étage 1.",
-	},
+	{ id = "harvest", kind = "tick", target = "wild", old = { "harvest" }, text = "🥚 Chipe un œuf : maintiens le bouton devant lui.", hint = "🌿 Suis le rayon jaune jusqu'à l'enclos sauvage." },
+	{ id = "egg", kind = "tick", target = "home", old = { "egg", "gift" }, text = "🏠 Rapporte ton œuf dans ta base.", hint = "🏠 Suis le rayon jaune : ta base t'attend." },
+	{ id = "hatch", kind = "tick", target = "home", old = { "hatch" }, text = "🐣 Ton œuf éclot : touche-le pour l'aider !", hint = "🐣 Reste près de ton œuf : il éclot bientôt." },
+	{ id = "economy", kind = "earn", target = "home", old = { "economy", "income", "dex", "house" }, text = "🪙 Tes pets gagnent des pièces : bouge un peu.", hint = "💤 Les pièces tombent si tu es actif : bouge !" },
+	{ id = "arena", kind = "arena", target = "arena", old = { "arena" }, text = "⚔️ Touche ⚔️ à droite et lance l'étage 1.", hint = "⚔️ Bouton ⚔️ : choisis un pet puis Combattre." },
 }
 
--- Accusés acceptés pour l'événement « seen » (liste blanche : id d'écran -> id d'étape qu'il valide).
-Onboarding.SEEN = { dex = "dex" }
+-- Accusés acceptés pour l'événement « seen » (liste blanche : id d'écran -> id d'étape qu'il valide). v3 : plus aucune étape n'attend un accusé client.
+Onboarding.SEEN = {}
 
 local N = #Onboarding.STEPS
 local MAX_TIME = 4e9
@@ -138,35 +108,48 @@ function Onboarding.new(cfgIn)
 		}
 	end
 
-	-- Conversion d'un `onb` de l'ancienne séquence (v1 : gift, hatch, income, house, arena) vers la séquence unifiée : l'étape en cours est retrouvée par identifiant.
-	-- Terminé reste terminé, passé reste passé ; une étape en cours est mappée (gift -> egg, income -> economy), les faits déjà acquis la valideront aussitôt.
-	local V1 = { "gift", "hatch", "income", "house", "arena" }
-	function O.fromV1(old)
+	-- Conversion d'un `onb` d'une ancienne séquence (v1 : 5 étapes, v2 : 7 étapes) vers la séquence v3 : l'étape en cours est retrouvée par identifiant (STEPS[i].old).
+	-- Terminé reste terminé, passé reste passé ; une étape retirée (Collection, maison) devient « premières pièces » ; les faits déjà acquis valideront aussitôt.
+	local OLD = {
+		[1] = { "gift", "hatch", "income", "house", "arena" },
+		[2] = { "harvest", "egg", "hatch", "dex", "house", "economy", "arena" },
+	}
+	function O.fromOld(old, ver)
+		local list = OLD[ver] or OLD[1]
 		local raw = O.sanitize(old)
 		if not raw then
 			return O.default()
 		end
-		local oldStep = int(old.step, 1, 6, 1)
-		if oldStep > #V1 then
-			return finished(1)
+		local oldStep = int(old.step, 1, #list + 1, 1)
+		if oldStep > #list then
+			return finished(raw.done > 0 and raw.done or 1)
 		end
-		local want = V1[oldStep]
+		local want = list[oldStep]
 		local idx = 1
 		for i, st in ipairs(Onboarding.STEPS) do
-			if st.v1 == want then
-				idx = i
+			for _, id in ipairs(st.old) do
+				if id == want then
+					idx = i
+				end
 			end
 		end
-		return { v = Onboarding.VERSION, step = idx, at = raw.at, prog = raw.prog, skip = raw.skip, done = raw.skip and 1 or 0 }
+		local done = raw.done
+		if ver ~= 2 then
+			done = raw.skip and 1 or 0
+		end
+		return { v = Onboarding.VERSION, step = idx, at = raw.at, prog = idx == 4 and raw.prog or 0, skip = raw.skip, done = done }
+	end
+	O.fromV1 = function(old)
+		return O.fromOld(old, 1)
 	end
 
 	-- Migration idempotente depuis un profil sauvegardé (nil ou table). Retourne le champ `onb` à poser ; ne touche à rien d'autre.
 	function O.migrate(saved)
 		if type(saved) == "table" and type(saved.onb) == "table" then
-			if saved.onb.v == 2 then
+			if saved.onb.v == Onboarding.VERSION then
 				return O.sanitize(saved.onb)
 			end
-			return O.fromV1(saved.onb)
+			return O.fromOld(saved.onb, saved.onb.v == 2 and 2 or 1)
 		end
 		if type(saved) ~= "table" then
 			return O.default()
@@ -214,6 +197,22 @@ function Onboarding.new(cfgIn)
 		return true
 	end
 
+	-- « Passer › » : le joueur saute l'étape en cours (une seule), sans récompense. La dernière étape passée termine la séquence (done + 1).
+	-- Retourne (avancé, info) : info = "step" | "done", ou "inactive".
+	function O.next(st, now)
+		if not O.active(st) then
+			return false, "inactive"
+		end
+		st.step = int(st.step, 1, N, 1) + 1
+		st.at = isnum(now) and now >= 0 and math.floor(now) or 0
+		st.prog = 0
+		if st.step > N then
+			st.done = int(st.done, 0, 1000, 0) + 1
+			return true, "done"
+		end
+		return true, "step"
+	end
+
 	-- Rejeu demandé par le joueur (bouton « Rejouer le tutoriel ») : seulement quand la séquence est terminée ou passée ; repart de l'étape 1, `done` est conservé.
 	-- Retourne vrai si l'état a changé. `enabled = false` (interrupteur de Config) l'interdit.
 	function O.replay(st)
@@ -249,8 +248,8 @@ function Onboarding.new(cfgIn)
 		}
 	end
 
-	-- Événement serveur. kind : "tick" (arg = faits { near, hatched, level, stolen }), "earn" (arg = pièces versées), "seen" (arg = id d'écran de Onboarding.SEEN,
-	-- arg2 = faits { hatched } lus côté serveur), "arena" (arg ignoré).
+	-- Événement serveur. kind : "tick" (arg = faits { near, hatched, stolen }), "earn" (arg = pièces versées), "seen" (arg = id d'écran de Onboarding.SEEN,
+	-- facts = faits { hatched } lus côté serveur ; v3 : aucune étape ne l'attend), "arena" (arg ignoré).
 	-- Retourne (avancé, info) : info = "step" | "done" si avancé, sinon la raison ("inactive", "wrong_step", "bad_arg", "bad_now", "dwell", "unmet").
 	function O.event(st, kind, arg, now, facts)
 		if not O.active(st) then
@@ -278,8 +277,6 @@ function Onboarding.new(cfgIn)
 				met = arg.near == true
 			elseif step.id == "hatch" then
 				met = isnum(arg.hatched) and arg.hatched >= 1
-			elseif step.id == "house" then
-				met = isnum(arg.level) and arg.level >= cfg.houseLevel
 			end
 		elseif kind == "seen" then
 			if type(arg) ~= "string" or Onboarding.SEEN[arg] ~= step.id then

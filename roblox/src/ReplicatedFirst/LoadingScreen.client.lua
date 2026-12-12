@@ -111,6 +111,9 @@ local ok = pcall(function()
 	local tc = Instance.new("UICorner")
 	tc.CornerRadius = UDim.new(0, 6)
 	tc.Parent = track
+	local tmax = Instance.new("UISizeConstraint") -- polish : barre plafonnée à 520 px sur grand écran (70 % d'un écran 4K = barre interminable)
+	tmax.MaxSize = Vector2.new(520, 12)
+	tmax.Parent = track
 
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"

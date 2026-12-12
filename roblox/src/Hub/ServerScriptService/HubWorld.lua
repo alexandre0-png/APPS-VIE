@@ -44,10 +44,13 @@ end
 local function billboard(adornee, text, offsetY, width, height, opts)
 	local bb = Instance.new("BillboardGui")
 	bb.Adornee = adornee
+	if not opts then -- panneaux d'information : plus petits (le texte était énorme et se chevauchait au point d'apparition)
+		width, height = math.floor(width * 0.55), math.floor(height * 0.55)
+	end
 	bb.Size = UDim2.fromOffset(width, height)
 	bb.StudsOffset = Vector3.new(0, offsetY, 0)
 	bb.AlwaysOnTop = false
-	bb.MaxDistance = opts and opts.maxDist or 40 -- étiquettes de panneaux : lisibles de près seulement (140 studs : tous les textes du hub se chevauchaient au point d'apparition)
+	bb.MaxDistance = opts and opts.maxDist or 14 -- étiquettes de panneaux : lisibles de près seulement (140 studs : tous les textes du hub se chevauchaient au point d'apparition)
 	if opts then
 		bb.Name = "PortalLabel_" .. opts.kind
 		bb:SetAttribute("PortalKey", opts.key)
@@ -65,7 +68,12 @@ local function billboard(adornee, text, offsetY, width, height, opts)
 	l.TextStrokeTransparency = 0.3
 	l.Text = text
 	l.Parent = bb
-	return l
+	-- polish : TextScaled borné (sans borne, un texte court devenait énorme et un long illisible)
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize = opts and 28 or 20
+	cap.MinTextSize = 8
+	cap.Parent = l
+	return l, cap
 end
 
 local function tree(pos, parent, rng)
@@ -125,7 +133,7 @@ function HubWorld.placeModel(model, x, z, rotDeg, height, parent)
 		if size.Y < 0.05 then
 			error("hauteur nulle")
 		end
-		model:ScaleTo(height / size.Y)
+		model:ScaleTo(model:GetScale() * height / size.Y) -- RELATIVE (audit modèles) : jamais d'échelle absolue
 		local bbox, size2 = model:GetBoundingBox()
 		local target = CFrame.new(x, size2.Y / 2, z) * CFrame.Angles(0, math.rad(rotDeg), 0)
 		model:PivotTo(target * bbox:ToObjectSpace(model:GetPivot()))
@@ -230,7 +238,8 @@ function HubWorld.build(Config)
 	local titlePost = part({ Name = "TitlePost", Size = Vector3.new(1.2, 14, 1.2), Position = Vector3.new(0, 7, 50), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, world)
 	local titleBoard = part({ Name = "TitleBoard", Size = Vector3.new(24, 6, 0.8), Position = Vector3.new(0, 13, 49.5), Color = Color3.fromRGB(120, 84, 56), Material = Enum.Material.WoodPlanks }, world)
 	billboard(titleBoard, "🥚 " .. Config.TITLE .. " : le hub", 0, 360, 70)
-	billboard(titlePost, "Entre dans un portail pour lancer ta partie", -4, 360, 40).TextSize = 18
+	local _, postCap = billboard(titlePost, "Entre dans un portail pour lancer ta partie", -4, 360, 40)
+	postCap.MaxTextSize = 16 -- polish : l'ancien « .TextSize = 18 » était sans effet (TextScaled)
 
 	-- Panneau des parties d'amis (la liste cliquable est dans l'interface, en haut à droite)
 	local fp = part({ Name = "FriendsPost", Size = Vector3.new(1, 8, 1), Position = Vector3.new(-26, 4, 28), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, world)
@@ -335,7 +344,7 @@ function HubWorld.build(Config)
 	local G = Config.Game
 	board("BoardHow", Vector3.new(26, 0, 30), "Comment jouer", {
 		"🥚 Chipe des œufs, fais-les éclore, deviens Roi des Couvées.",
-		"🏃 Cours sur le tapis pour aller plus vite.",
+		"🏃 Cours sur le terrain d'entraînement pour aller plus vite.",
 		"🐾 Tes pets rapportent des pièces tant que tu joues ; un peu de revenu continue quand tu pars.",
 	}, Color3.fromRGB(255, 210, 63))
 	board("BoardParty", Vector3.new(-26, 0, 8), "Lancer une partie", {

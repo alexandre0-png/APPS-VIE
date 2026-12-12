@@ -81,7 +81,6 @@ function SpawnGuard.attach(opts)
 	Players.PlayerAdded:Connect(function(player)
 		log(player.Name .. " arrivé (" .. #Players:GetPlayers() .. " joueur(s), CharacterAutoLoads = " .. tostring(Players.CharacterAutoLoads) .. ")")
 		player.CharacterAdded:Connect(function(char)
-			log(player.Name .. " : personnage apparu")
 			task.defer(function()
 				local root = char:WaitForChild("HumanoidRootPart", 5)
 				if root and player.Parent then

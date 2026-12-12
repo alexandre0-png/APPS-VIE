@@ -143,7 +143,7 @@ function Agenda.build(Config, Rewards, SD, now, opts)
 	local W = Config.TIMED_EVENTS.weekend
 	local wa, wb = weekendWindow(Config, Rewards, today, now)
 	if wa then
-		out[#out + 1] = entry("weekend", "event", "🍀", "Week-end chanceux", "+" .. W.upgradePoints .. " points d'amélioration pour tous et un œuf sur le tapis toutes les " .. W.beltSeconds .. " s.", wa, wb, now)
+		out[#out + 1] = entry("weekend", "event", "🍀", "Week-end chanceux", "+" .. W.upgradePoints .. " points d'amélioration pour tous.", wa, wb, now)
 	end
 
 	-- Type en forme de la semaine (+20 % de dégâts PvE) et espèce vedette ; la semaine suivante est annoncée.

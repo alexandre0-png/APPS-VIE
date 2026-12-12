@@ -72,6 +72,13 @@ body.TextColor3 = Color3.fromRGB(244, 240, 230)
 body.Active = false
 body.ZIndex = 51
 body.Parent = frame
+-- polish : titre et texte bornés à l'infobulle (un texte de 3 lignes débordait du cadre de 74 px)
+for _, pair in ipairs({ { title, 15, 11 }, { body, 14, 10 } }) do
+	pair[1].TextScaled = true
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize, cap.MinTextSize = pair[2], pair[3]
+	cap.Parent = pair[1]
+end
 
 local current = nil -- bouton dont l'infobulle est affichée
 local token = 0 -- invalide les affichages différés devenus obsolètes

@@ -169,7 +169,7 @@ return function(env)
 			busyOk = false
 		end
 	end
-	check("Aucune offre : vol, cinématique, combat, œuf porté, poursuite, éclosion, chrono de château, menu ouvert", busyOk and #D.BUSY == 8)
+	check("Aucune offre : vol, cinématique, combat, œuf porté, poursuite, éclosion, chrono de château, menu ouvert, tutoriel en cours", busyOk and #D.BUSY == 9)
 	check("Les 5 situations interdites de la spec y sont", (function()
 		local set = {}
 		for _, f in ipairs(D.BUSY) do

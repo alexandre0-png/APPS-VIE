@@ -211,25 +211,25 @@ I.SeasonPremiumPlus = {
 I.StarterPack = {
 	cat = "packs", icon = "r_cadeau", title = "Pack de départ",
 	def = "Une seule fois : 20 000 pièces, Chat, Chien et Renard garantis, 15 min de Double pièces.",
-	detail = "Contient 20 000 pièces, 3 œufs Rares GARANTIS (🐱 Chat, 🐶 Chien, 🦊 Renard : taille Normale, sans mutation, niveau 1) et 15 min de Double pièces (revenus x2). Achat unique, à vie. " .. EGG_PLACE,
+	detail = "Contient 20 000 pièces, 3 œufs Rares GARANTIS (Chat, Chien, Renard : taille Normale, sans mutation, niveau 1) et 15 min de Double pièces (revenus x2). Achat unique, à vie. " .. EGG_PLACE,
 	notDo = NO_POWER, chance = PACK_EXACT, limit = "achat unique", also = { "eggs" },
 }
 I.BundleLegend = {
 	cat = "packs", icon = "r_coffre", title = "Pack Légende",
 	def = "Wyrm astral, Lion, Tigre et Licorne garantis, et 60 min de Double pièces.",
-	detail = "Contient 4 œufs GARANTIS : 🐉 Wyrm astral (Ultra Rare), 🦁 Lion, 🐯 Tigre et 🦄 Licorne (Légendaires), taille Normale, sans mutation, niveau 1 ; et 60 min de Double pièces (revenus x2). Moins cher que les parties achetées séparément. " .. EGG_PLACE,
+	detail = "Contient 4 œufs GARANTIS : Wyrm astral (Ultra Rare), Lion, Tigre et Licorne (Légendaires), taille Normale, sans mutation, niveau 1 ; et 60 min de Double pièces (revenus x2). Moins cher que les parties achetées séparément. " .. EGG_PLACE,
 	notDo = NO_POWER, chance = PACK_EXACT, limit = "aucune limite", also = { "eggs", "luck" },
 }
 I.BundleRoyalNoPass = {
 	cat = "packs", icon = "r_coffre", title = "Coffre royal sans passe",
 	def = "Pour qui a déjà le premium : Alien, Calmar stellaire, Dragon, T-Rex, Kraken.",
-	detail = "Complément pour qui possède déjà le passe de combat premium : mêmes œufs GARANTIS que le Coffre royal (👽 Alien, 🦑 Calmar stellaire, 🐲 Dragon, 🦖 T-Rex, 🐙 Kraken ; taille Normale, sans mutation), sans repayer le passe (1 499 - 399 = 1 100). Caché et refusé sans le passe premium. " .. EGG_PLACE,
+	detail = "Complément pour qui possède déjà le passe de combat premium : mêmes œufs GARANTIS que le Coffre royal (Alien, Calmar stellaire, Dragon, T-Rex, Kraken ; taille Normale, sans mutation), sans repayer le passe (1 499 - 399 = 1 100). Caché et refusé sans le passe premium. " .. EGG_PLACE,
 	notDo = NO_POWER, chance = PACK_EXACT, limit = "aucune limite", also = { "eggs", "season" },
 }
 I.BundleRoyal = {
 	cat = "packs", icon = "r_coffre", title = "Coffre royal",
 	def = "Alien, Calmar stellaire, Dragon, T-Rex, Kraken garantis et le passe premium.",
-	detail = "Contient 5 œufs GARANTIS : 👽 Alien et 🦑 Calmar stellaire (Ultra Rares), 🐲 Dragon, 🦖 T-Rex et 🐙 Kraken (Mythiques), taille Normale, sans mutation, niveau 1 ; et le Passe de combat premium (paliers déjà atteints crédités). Pour qui a déjà le passe premium, ce coffre est remplacé par « Coffre royal sans passe ». " .. EGG_PLACE,
+	detail = "Contient 5 œufs GARANTIS : Alien et Calmar stellaire (Ultra Rares), Dragon, T-Rex et Kraken (Mythiques), taille Normale, sans mutation, niveau 1 ; et le Passe de combat premium (paliers déjà atteints crédités). Pour qui a déjà le passe premium, ce coffre est remplacé par « Coffre royal sans passe ». " .. EGG_PLACE,
 	notDo = NO_POWER, chance = PACK_EXACT, limit = "aucune limite", also = { "eggs", "season" },
 }
 

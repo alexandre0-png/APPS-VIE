@@ -53,12 +53,15 @@ local function label(adornee, title, sub, dist)
 	t.Name = "Title"
 	t.BackgroundTransparency = 1
 	t.Size = UDim2.new(1, 0, 0.55, 0)
-	t.Font = Enum.Font.FredokaOne
+	t.Font = Enum.Font.GothamBlack -- polish : même famille de polices (Gotham) que tout le jeu
 	t.TextScaled = true
 	t.TextColor3 = Color3.fromRGB(255, 226, 120)
 	t.TextStrokeTransparency = 0.3
 	t.Text = title
 	t.Parent = g
+	local tc = Instance.new("UITextSizeConstraint") -- polish : TextScaled borné
+	tc.MaxTextSize, tc.MinTextSize = 26, 10
+	tc.Parent = t
 	local s = Instance.new("TextLabel")
 	s.Name = "Sub"
 	s.BackgroundTransparency = 1
@@ -70,6 +73,9 @@ local function label(adornee, title, sub, dist)
 	s.TextStrokeTransparency = 0.4
 	s.Text = sub or ""
 	s.Parent = g
+	local sc = Instance.new("UITextSizeConstraint")
+	sc.MaxTextSize, sc.MinTextSize = 18, 9
+	sc.Parent = s
 	g.Adornee = adornee
 	g.Parent = adornee
 	return g

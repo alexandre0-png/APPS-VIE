@@ -16,7 +16,7 @@ OffersData.EGG_MIN_HATCHED = 5 -- (proposé) l'offre d'œuf n'apparaît qu'aprè
 OffersData.TITLE_MAX, OffersData.TEXT_MAX = 28, 90
 
 -- Contexte qui interdit toute offre (et fait ranger la carte ouverte) : vol, cinématique, combat, œuf porté, poursuite, éclosion en cours, chrono de château, menu ouvert.
-OffersData.BUSY = { "flying", "cinematic", "inCombat", "carrying", "chased", "hatching", "castleTimer", "menuOpen" }
+OffersData.BUSY = { "flying", "cinematic", "inCombat", "carrying", "chased", "hatching", "castleTimer", "menuOpen", "tutorial" } -- tutorial : tutoriel en cours (le Pack de départ attend la fin)
 
 -- Offres fixes, par ordre de priorité. `when` = drapeau de ctx qui les déclenche ; `kind` = « product » (Config.PRODUCTS) ou « pass » (Config.PASSES).
 -- `calm` = n'apparaît que dans un moment calme (ctx.calm), jamais en pleine action. `random` est lu dans la définition du Config (PolicyService).

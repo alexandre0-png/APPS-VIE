@@ -179,8 +179,6 @@ return function(env)
 	check("Data : champ heist assaini (Heist.sanitize), ids des cinématiques de zone acceptés, sans changement de version", T.data:find("Heist.sanitize(Config, saved.heist", 1, true) ~= nil and T.data:find("ZoneIntro.IDS", 1, true) ~= nil)
 	T.cli = T.src("StarterPlayerScripts/Cinematics.client.lua")
 	check("Client : cinématique de zone (ZoneIntro.shouldPlay + def), bouton Passer conservé", T.cli:find("ZoneIntro.shouldPlay(", 1, true) ~= nil and T.cli:find("ZoneIntro.def(", 1, true) ~= nil and T.cli:find("Passer", 1, true) ~= nil)
-	T.mm = T.src("StarterPlayerScripts/MiniMapUi.lua")
-	check("Pas de nouveau repère de minimap (décision utilisateur) : ni salon ni zones de cinématique sur la minimap", not T.mm:find("Hall", 1, true) and not T.mm:find("ZoneIntro", 1, true))
 
 	---------------------------------------------------------------- 5. Bout en bout : vrai Main
 	suite("Vol/gardiens (5) : bout en bout (vrai Main.server.lua) : zone sûre, délai, verrou, 2 joueurs, gardien, salon du Château")

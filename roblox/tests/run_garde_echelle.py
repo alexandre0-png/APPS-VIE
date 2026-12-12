@@ -1,9 +1,6 @@
 #!/usr/bin/env python3
-"""Exécute roblox/tests/music.luau (graphismes 9 : musique par zone) SANS Lune, avec lupa (même logique que roblox/tools/run_tests.py : conversion des `+=`, simulation de
-`@lune/fs`, `@lune/luau`, `@lune/process`). Le fichier de test attend `env = { check, suite, luau, fs, newRuntime }` : fourni ici.
-À brancher ensuite dans run.luau si souhaité (`require`-like : `luau.load(fs.readFile("roblox/tests/music.luau"))()(env)`).
-Usage (depuis la racine du dépôt ou n'importe où) : python3 roblox/tests/run_music.py [chemin/vers/racine]   (racine = copie de travail, utile pour les mutations)
-Limites : Lua 5.x, pas Luau (voir run_tests.py). Ne remplace pas un playtest Studio."""
+"""Exécute roblox/tests/garde_echelle.luau SANS Lune, avec lupa (même logique que roblox/tools/run_tests.py). Suite aussi branchée dans run.luau.
+Usage : python3 roblox/tests/run_garde_echelle.py [racine]. Ne remplace pas un playtest Studio."""
 import os, re, signal, sys
 try:
     from lupa import LuaRuntime
@@ -69,8 +66,8 @@ return function()
 		if not RT.selfCheck() then check("Runtime factice : environnement appliqué", false) return nil end
 		return RT
 	end
-	local music = luau.load(fs.readFile("roblox/tests/music.luau"), { debugName = "music" })()
-	music({ check = check, suite = suite, luau = luau, fs = fs, newRuntime = newRuntime })
+	local suiteFn = luau.load(fs.readFile("roblox/tests/garde_echelle.luau"), { debugName = "garde_echelle" })()
+	suiteFn({ check = check, suite = suite, luau = luau, fs = fs, newRuntime = newRuntime })
 	print(string.format("%d assertions réussies, %d échecs", passed, failed))
 	return failed
 end

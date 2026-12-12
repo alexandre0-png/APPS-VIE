@@ -1,6 +1,6 @@
 -- ModuleScript : ReplicatedStorage/Shared/MapGeo
 -- REFONTE (lot 2) : géométrie PURE de la carte 700 x 500 (Config.Map2 et Config.TERR), testée hors de Roblox. Source unique pour Builder, Scenery,
--- Placement, la mini-carte et les tests : bases orientées vers la place (spawn devant), territoires, chemins, eau (lacs, rivières en polylignes,
+-- Placement et les tests : bases orientées vers la place (spawn devant), territoires, chemins, eau (lacs, rivières en polylignes,
 -- fontaine, douve), murs invisibles de la rivière du Nord coupés aux ponts, hauteur du sol (plateau du château, collines), accessibilité d'un point.
 -- Nord = -Z, Est = +X. Aucun service Roblox ; pas de math.atan2. Utilisation : require(MapGeo).new(Config).
 local MapGeo = {}
@@ -260,15 +260,6 @@ function MapGeo.new(Config, fresh)
 			add(from, 1)
 		end
 		return out
-	end
-	-- Le trajet [A, B] traverse-t-il un mur de la rivière du Nord ?
-	function G.crossesRiverWall(ax, az, bx, bz)
-		for _, w in ipairs(G.riverWalls(1)) do
-			if MapGeo.segmentsCross(ax, az, bx, bz, w[1], w[2], w[3], w[4]) then
-				return true
-			end
-		end
-		return false
 	end
 
 	---------------------------------------------------------------- Relief : plateau du château, collines

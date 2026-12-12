@@ -889,12 +889,6 @@ function Data.logRavenBatch(entries)
 	end
 	return true
 end
-function Data.logRaven(entry)
-	if type(entry) ~= "table" then
-		return false
-	end
-	return Data.logRavenBatch({ entry })
-end
 
 ---------------------------------------------------------------- Classement global
 -- Un pet { p, s, m } est-il valide (espèce, taille et mutation existantes, entiers) ?

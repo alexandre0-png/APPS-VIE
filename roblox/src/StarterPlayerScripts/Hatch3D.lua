@@ -280,7 +280,13 @@ function Hatch3D.new(deps)
 		model.WorldPivot = CFrame.new(model:GetPivot().Position) -- repère aligné sur les axes (modèles livrés debout, devant -Z)
 		local _, size = model:GetBoundingBox()
 		if size.Y > 0.01 then
-			model:ScaleTo(model:GetScale() * h / size.Y)
+			-- garde-fou (audit modèles) : hauteur h, mais emprise <= 3 h (un modèle plat ou couché ne remplit jamais l'écran)
+			local k = h / size.Y
+			local span = math.max(size.X, size.Z)
+			if span * k > 3 * h and span > 0 then
+				k = 3 * h / span
+			end
+			model:ScaleTo(model:GetScale() * k)
 		end
 		local cf, size2 = model:GetBoundingBox()
 		model.WorldPivot = CFrame.new(cf.Position - Vector3.new(0, size2.Y / 2, 0))

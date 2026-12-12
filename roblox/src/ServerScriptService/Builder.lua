@@ -431,6 +431,11 @@ local function customPet(petIdx, size)
 		if not fitted then
 			error(why)
 		end
+		-- garde-fou (audit modèles) : un modèle plat ou couché a la bonne hauteur mais une emprise géante ; emprise <= min(3 h, 2 x plafond de l'espèce)
+		local okG, whyG = AssetsMod.clampModel(clone, AssetsMod.petLimits(height, Config.petHeightCap(petIdx)))
+		if not okG then
+			error(whyG)
+		end
 		local parts = {}
 		for _, d in ipairs(clone:GetDescendants()) do
 			if d:IsA("BasePart") then
@@ -488,6 +493,13 @@ local function evolveLook(model, f, lift, labelY, petIdx, size)
 	pcall(function()
 		model:ScaleTo(model:GetScale() * k)
 	end)
+	if petIdx and model:GetAttribute("PivotBase") then -- modèle Blender agrandi : emprise et hauteur revérifiées sous le plafond de l'espèce
+		local cap = Config.petHeightCap(petIdx)
+		local okG, f = AssetsMod.clampModel(model, AssetsMod.petLimits(cap, cap))
+		if okG and type(f) == "number" then
+			k = k * f
+		end
+	end
 	local ext = model:GetExtentsSize()
 	addHalo(model.PrimaryPart, { color = evo.haloColor, transparency = evo.haloTransparency or 0.45, shape = "ring", scale = math.max(ext.X, ext.Z) / 3.2 * 1.15, spin = evo.haloSpin or 0 })
 	model:SetAttribute("Form", 2)
@@ -728,6 +740,10 @@ local function fitGuard(model, clone, height)
 		if not fitted then
 			error(why)
 		end
+		local okG, whyG = AssetsMod.clampModel(clone, { maxHeight = height * 1.1, maxSpan = height * 3 }) -- garde-fou : emprise d'un gardien <= 3 x sa hauteur
+		if not okG then
+			error(whyG)
+		end
 		local bbox, size2 = clone:GetBoundingBox()
 		clone:PivotTo(body.CFrame * CFrame.new(0, -2.4 + size2.Y / 2, 0) * bbox:ToObjectSpace(clone:GetPivot()))
 		for _, d in ipairs(clone:GetDescendants()) do
@@ -778,12 +794,16 @@ local function setModel(clone, x, y0, z, span, height, parent, rotY)
 		end
 		local longest = math.max(size.X, size.Z)
 		if span and longest > 0.05 then
-			clone:ScaleTo(span / longest)
+			clone:ScaleTo(clone:GetScale() * span / longest) -- RELATIVE : jamais d'échelle absolue
 		elseif height then
 			local fitted, why = AssetsMod.fitHeight(clone, height)
 			if not fitted then
 				error(why)
 			end
+		end
+		local okG, whyG = AssetsMod.clampModel(clone, AssetsMod.placeLimits(height, span)) -- garde-fou : emprise et plafond absolu vérifiés après coup
+		if not okG then
+			error(whyG)
 		end
 		local bbox, size2 = clone:GetBoundingBox()
 		clone:PivotTo(CFrame.new(x, y0 + size2.Y / 2, z) * CFrame.Angles(0, rotY or 0, 0) * bbox:ToObjectSpace(clone:GetPivot()))
@@ -1463,19 +1483,6 @@ end
 -- Maison procédurale de repli (niveaux 2 à 8) : murs, toit, porte, fenêtres, cheminée, perron ; ~14 à 30 Parts selon le niveau. Posée à l'arrière.
 -- VAGUE 1 : pièces SOLIDES de la maison procédurale (et de l'enclos du niveau 1) ; le reste (porte, fenêtres, lampes, lueur) est décoratif.
 Builder.HOUSE_SOLID = { HouseSocle = true, HouseWall = true, HouseRoof = true, HouseRoofLow = true, HouseChimney = true, HouseGarage = true, HouseStep = true, HouseTerrace = true, Rail = true, Post = true }
--- Murs invisibles d'une maison Blender (boîte englobante posée sx, sy, sz, centrée en 0 dans son repère) : fond et deux côtés, épaisseur 1, avant
--- (-Z) ouvert. Retourne { { x, z, sx, sy, sz }, ... } (positions relatives au centre). Pur, testé.
-function Builder.houseColliders(sx, sy, sz)
-	if type(sx) ~= "number" or type(sy) ~= "number" or type(sz) ~= "number" or sx <= 2 or sy <= 0 or sz <= 2 then
-		return {}
-	end
-	local h = math.min(sy, 10)
-	return {
-		{ x = 0, z = sz / 2 - 0.5, sx = sx, sy = h, sz = 1 },
-		{ x = -sx / 2 + 0.5, z = 0, sx = 1, sy = h, sz = sz },
-		{ x = sx / 2 - 0.5, z = 0, sx = 1, sy = h, sz = sz },
-	}
-end
 
 local function proceduralHouse(level, box, backZ)
 	local size = levelDef(level).size
@@ -3529,7 +3536,9 @@ end
 Builder.FOLLOW_LIFT = 0.8 -- VAGUE 1 : le client place le pivot d'un suiveur à racine - 2,2 (~0,8 au-dessus du sol) : le bas d'un modèle Blender y touche le sol
 function Builder.follower(petIdx, sizeIdx, mutIdx, form)
 	local model = Builder.pet(petIdx, sizeIdx, mutIdx, form) -- idée 2 : forme 2 (agrandie de visualScale avant la réduction à 0,45)
-	model:ScaleTo(0.45)
+	-- RELATIVE (audit modèles) : ScaleTo(0.45) ABSOLU annulait la mise à la taille d'un modèle Blender (échelle posée par fitHeight) : un FBX livré
+	-- 30 studs de haut, ramené à ~1,7 (échelle ~0,06), repassait à 0,45 x 30 = 13,5 studs (pet suiveur géant). Pet procédural : échelle 1, inchangé.
+	model:ScaleTo(model:GetScale() * 0.45)
 	if model:GetAttribute("PivotBase") and model.PrimaryPart then
 		pcall(function()
 			model.PrimaryPart.PivotOffset = model.PrimaryPart.PivotOffset * CFrame.new(0, Builder.FOLLOW_LIFT, 0)
@@ -3564,7 +3573,7 @@ function Builder.raven(parent)
 			return nil
 		end
 		local fitted = AssetsMod.fitHeight(clone, (Config.LOT19 and Config.LOT19.ravenHeight) or 2.4) -- lot 19 : npc_raven normalisé à 1,2 stud
-		if not fitted then
+		if not fitted or not AssetsMod.clampModel(clone, { maxHeight = ((Config.LOT19 and Config.LOT19.ravenHeight) or 2.4) * 1.1, maxSpan = ((Config.LOT19 and Config.LOT19.ravenHeight) or 2.4) * 5 }) then -- garde-fou : ailes <= 5 x la hauteur
 			clone:Destroy()
 			return nil
 		end

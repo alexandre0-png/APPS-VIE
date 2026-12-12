@@ -21,35 +21,40 @@ def item(cls, name, source=None, children=(), extra=""):
     kids = "".join(children)
     return f'<Item class="{cls}" referent="RBX{next(ids)}"><Properties>{props}</Properties>{kids}</Item>'
 
-SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema.lua"), ("VfxKit", "VfxKit.lua"), ("CinematicKit", "CinematicKit.lua"), ("Placement", "Placement.lua"), ("MapGeo", "MapGeo.lua"), ("Culling", "Culling.lua"), ("AssetReportUi", "AssetReportUi.lua"), ("MiniMap", "MiniMap.lua"), ("Battle", "Battle.lua"), ("Layout", "Layout.lua"), ("Party", "Party.lua"),
+SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema.lua"), ("VfxKit", "VfxKit.lua"), ("CinematicKit", "CinematicKit.lua"), ("Placement", "Placement.lua"), ("MapGeo", "MapGeo.lua"), ("Culling", "Culling.lua"), ("AssetReportUi", "AssetReportUi.lua"), ("Battle", "Battle.lua"), ("Layout", "Layout.lua"), ("Party", "Party.lua"),
           ("Spawn", "Spawn.lua"), ("SpawnGuard", "SpawnGuard.lua"), ("Belt", "Belt.lua"), ("Raven", "Raven.lua"), ("Assets", "Assets.lua"), ("Reveal", "Reveal.lua"), ("Guard", "Guard.lua"), ("Traps", "Traps.lua"), ("Riddle", "Riddle.lua"), ("Castle", "Castle.lua"), ("Upgrade", "Upgrade.lua"),
           ("Odds", "Odds.lua"), ("HatchPlan", "HatchPlan.lua"), ("IntroPlan", "IntroPlan.lua"), ("TypeFx", "TypeFx.lua"), ("Calendar", "Calendar.lua"), ("Npc", "Npc.lua"), ("Rewards", "Rewards.lua"),
           ("KioskData", "KioskData.lua"), ("DecorData", "DecorData.lua"), ("HouseDecorData", "HouseDecorData.lua"), ("HouseLayout", "HouseLayout.lua"),  # lot 8B : kiosque, décor de carte, meubles
           ("ShopInfo", "ShopInfo.lua"), ("ShopData", "ShopData.lua"), ("Shop", "Shop.lua"), ("Season", "Season.lua"), ("SeasonData", "SeasonData.lua"),  # lot 16 : boutique, passe de combat
           ("Offers", "Offers.lua"), ("OffersData", "OffersData.lua"), ("SellersData", "SellersData.lua"), ("EggChoice", "EggChoice.lua"), ("ShopView", "ShopView.lua"),  # lot 18 : œufs garantis ; lot 16 : offres à l'écran, vendeurs PNJ
           ("Bestiary", "Bestiary.lua"), ("PetXp", "PetXp.lua"), ("BattleRewards", "BattleRewards.lua"),  # lots 11 et 12 : bestiaire, XP de pet, cartes de récompense
-          ("Duel", "Duel.lua"), ("Ranked", "Ranked.lua"),
+          ("Duel", "Duel.lua"), ("Ranked", "Ranked.lua"),  # lot 13 : duel local, ligues, remise de saison ; lot 14 : classé en direct (règles pures)
           ("Heist", "Heist.lua"), ("GuardAI", "GuardAI.lua"), ("ZoneIntro", "ZoneIntro.lua"), ("CastleHall", "CastleHall.lua"), ("Security", "Security.lua"), ("Defense", "Defense.lua"),  # missions vol/gardiens et Monde (purs) ; lot 22 : protections achetables (pur)
           ("BattleLayout", "BattleLayout.lua"),  # refonte du combat : disposition pure de la scène face à face
-          ("Graphics", "Graphics.lua"),  # lot graphismes
-          ("Onboarding", "Onboarding.lua"),  # lot 17 : onboarding
+          ("Graphics", "Graphics.lua"),  # lot graphismes : lumière unifiée, styles d'arbres, sol, LOD (planificateur pur)
+          ("Onboarding", "Onboarding.lua"),  # lot 17 : onboarding des 5 premières minutes (règles pures)
           ("Agenda", "Agenda.lua"),  # agenda : événements et récompenses à venir (pur)
           ("ActivitiesData", "ActivitiesData.lua"), ("ActivitiesRules", "ActivitiesRules.lua"),  # lot 23 : activités (coffres, boss, couveuse) : données et règles pures
-          ("Showcase", "Showcase.lua"),  # lot 17 (idée 3) : vitrine du pet du jour
+          ("Showcase", "Showcase.lua"),  # lot 17 (idée 3) : vitrine du pet du jour (règles pures, DataStore injecté)
           ("UiStyle", "UiStyle.lua"),  # graphismes 6 : style d'interface commun (pur)
-          ("Music", "Music.lua"),  # graphismes 9 : musique par zone (pur)
           ("EggAura", "EggAura.lua"),  # lot graphismes 4 : halos d'œufs et bulles de protection (pur)
           ("EnvAnim", "EnvAnim.lua"),  # lot 25 : environnement vivant (eau, vent, particules), logique pure
           ("EvolveLayout", "EvolveLayout.lua"),  # lot 17 (idée 2) : interface Évoluer, logique pure
-          ("Evolution", "Evolution.lua"), ("LabelFocus", "LabelFocus.lua"),
+          ("Evolution", "Evolution.lua"), ("LabelFocus", "LabelFocus.lua"),  # lot 17 (idée 2) : évolution des pets (règles pures)
           ("IconKeys", "IconKeys.lua"),  # thème icônes : clé PNG par espèce, œuf, PNJ (pur)
-          ("CastleHall", "CastleHall.lua"), ("GuardAI", "GuardAI.lua"), ("Heist", "Heist.lua"), ("ZoneIntro", "ZoneIntro.lua"),  # modules requis par Main (Lot7) : absents de la place avant cette passe  # lot 17 (idée 2) : évolution des pets (règles pures)  # lot 17 (idée 3) : vitrine du pet du jour (règles pures, DataStore injecté)  # lot 17 : onboarding des 5 premières minutes (règles pures)  # lot graphismes : lumière unifiée, styles d'arbres, sol, LOD (planificateur pur)  # lot 13 : duel local, ligues, remise de saison ; lot 14 : classé en direct (règles pures)
           ("PetAnim", "PetAnim.lua"),  # éclosion 3D : animation procédurale des pets par pièce (partie pure + pilote)
           ("PetAnimCurves", "PetAnimCurves.lua"), ("PetAnimMap", "PetAnimMap.lua"), ("PetAnimMotion", "PetAnimMotion.lua"),  # lot 19 (+ lot 20 : PetAnimMotion) : courbes de combat et espèce -> famille
           ("Hatch3DPlan", "Hatch3DPlan.lua"), ("PetRank", "PetRank.lua"),  # lot 20 : classement des pets (pur)
           ("Trade", "Trade.lua"),  # lot 21 : échanges entre joueurs (règles pures)
           ("TourPlan", "TourPlan.lua"), ("TooltipsData", "TooltipsData.lua"), ("PetGaze", "PetGaze.lua"),  # lot 24 : visite guidée des 10 lieux, infobulles (purs)
-          ("HatchFloor", "HatchFloor.lua")]  # éclosion 3D : plancher d'animation par joueur (règle pure, validée par le serveur)  # lot 17 (idée 2) : évolution des pets (règles pures)  # lot 17 (idée 3) : vitrine du pet du jour (règles pures, DataStore injecté)  # lot 17 : onboarding des 5 premières minutes (règles pures)  # lot graphismes : lumière unifiée, styles d'arbres, sol, LOD (planificateur pur)  # lot 13 : duel local, ligues, remise de saison ; lot 14 : classé en direct (règles pures)
+          ("HatchFloor", "HatchFloor.lua")]  # éclosion 3D : plancher d'animation par joueur (règle pure, validée par le serveur)
+
+# Garde-fou : un module en double dans SHARED créait deux ModuleScript du même nom (WaitForChild prend le premier au hasard), et un module de
+# src/ReplicatedStorage absent de la liste manquerait dans la place. Les deux cas arrêtent la construction.
+_names = [n for n, _ in SHARED]
+assert len(_names) == len(set(_names)), "module en double dans SHARED : " + ", ".join(sorted({n for n in _names if _names.count(n) > 1}))
+_missing = sorted(f for f in os.listdir(os.path.join(SRC, "ReplicatedStorage")) if f.endswith(".lua") and f not in {f2 for _, f2 in SHARED})
+assert not _missing, "module(s) de src/ReplicatedStorage absent(s) de SHARED : " + ", ".join(_missing)
 
 def shared():
     return item("ReplicatedStorage", "ReplicatedStorage", children=[
@@ -81,8 +86,8 @@ game_tree = [
         item("ModuleScript", "HenQuest", read("ServerScriptService/HenQuest.lua")),
         item("ModuleScript", "Scenery", read("ServerScriptService/Scenery.lua")),
         item("ModuleScript", "Kiosk", read("ServerScriptService/Kiosk.lua")),  # lot 8B : kiosque central
-        item("ModuleScript", "Textures", read("ServerScriptService/Textures.lua")),
-        item("ModuleScript", "HubShop", read("ServerScriptService/HubShop.lua")),  # lot modèles texturés : boutique d'œufs et étals  # lot modèles texturés : résolution des décals de texture
+        item("ModuleScript", "Textures", read("ServerScriptService/Textures.lua")),  # lot modèles texturés : résolution des décals de texture
+        item("ModuleScript", "HubShop", read("ServerScriptService/HubShop.lua")),  # lot modèles texturés : boutique d'œufs et étals
         item("ModuleScript", "Sellers", read("ServerScriptService/Sellers.lua")),  # lot 16 : vendeurs PNJ
         item("ModuleScript", "Activities", read("ServerScriptService/Activities.lua")),  # lot 23 : activités secondaires (serveur)
         item("ModuleScript", "PvpLive", read("ServerScriptService/PvpLive.lua")),  # lot 14 : transport du classé en direct (désactivé par défaut)
@@ -99,15 +104,13 @@ game_tree = [
             item("LocalScript", "Ambience", read("StarterPlayerScripts/Ambience.client.lua")),
             item("LocalScript", "Culling", read("StarterPlayerScripts/Culling.client.lua")),
             item("LocalScript", "LightLod", read("StarterPlayerScripts/LightLod.client.lua")),  # lot graphismes : au plus 4 PointLight allumées, effets lointains coupés
-            item("LocalScript", "EggAura", read("StarterPlayerScripts/EggAura.client.lua")),
+            item("LocalScript", "EggAura", read("StarterPlayerScripts/EggAura.client.lua")),  # lot graphismes 4 : halos d'œufs, bulles de protection (aucune PointLight)
             item("LocalScript", "EnvAnim", read("StarterPlayerScripts/EnvAnim.client.lua")),  # lot 25 : environnement vivant (client seulement)
-            item("LocalScript", "Music", read("StarterPlayerScripts/Music.client.lua")),
             item("LocalScript", "Tooltips", read("StarterPlayerScripts/Tooltips.client.lua")),  # lot 24 : infobulles (survol, appui long, manette)
             item("LocalScript", "PetGaze", read("StarterPlayerScripts/PetGaze.client.lua")),  # lot 26 : regard des pets vers le joueur proche (client seulement)
-            item("LocalScript", "ProtectionsUi", read("StarterPlayerScripts/ProtectionsUi.client.lua")),  # lot 22 : boutique des protections (menu de la base)  # graphismes 9 : musique par zone (muette sans pistes)  # lot graphismes 4 : halos d'œufs, bulles de protection (aucune PointLight)
+            item("LocalScript", "ProtectionsUi", read("StarterPlayerScripts/ProtectionsUi.client.lua")),  # lot 22 : boutique des protections (menu de la base)
             item("ModuleScript", "RevealFx", read("StarterPlayerScripts/RevealFx.lua")),
             item("ModuleScript", "SlotFx", read("StarterPlayerScripts/SlotFx.lua")),
-            item("ModuleScript", "MiniMapUi", read("StarterPlayerScripts/MiniMapUi.lua")),
             item("ModuleScript", "BattleUi", read("StarterPlayerScripts/BattleUi.lua")),
             item("ModuleScript", "BattleIntro", read("StarterPlayerScripts/BattleIntro.lua")),  # lot 10 (branché plus tard)
             item("ModuleScript", "BattleScene", read("StarterPlayerScripts/BattleScene.lua")),  # refonte du combat : scène face à face

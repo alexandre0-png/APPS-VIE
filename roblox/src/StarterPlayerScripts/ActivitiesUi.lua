@@ -217,11 +217,15 @@ function ActivitiesUi.start(o)
 		local bar = o.make("Frame", { Name = "BossBar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58), Size = UDim2.fromOffset(300, 58), BackgroundColor3 = COL.panel, BackgroundTransparency = 0.1, Visible = false, ZIndex = 8 }, o.gui)
 		o.corner(bar, 12)
 		local title = o.make("TextLabel", { Name = "Title", BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -78, 0, 20), Font = FONT, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = COL.yellow, Text = "", ZIndex = 9 }, bar)
+		o.make("UITextSizeConstraint", { MaxTextSize = 15, MinTextSize = 10 }, title) -- polish : nom du boss borné
+		title.TextScaled = true
 		local bg = o.make("Frame", { Name = "HpBg", Position = UDim2.fromOffset(10, 28), Size = UDim2.new(1, -78, 0, 12), BackgroundColor3 = COL.bg, ZIndex = 9 }, bar)
 		o.corner(bg, 6)
 		local hp = o.make("Frame", { Name = "Hp", Size = UDim2.fromScale(1, 1), BackgroundColor3 = COL.red, ZIndex = 10 }, bg)
 		o.corner(hp, 6)
 		local sub = o.make("TextLabel", { Name = "Sub", BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 41), Size = UDim2.new(1, -78, 0, 14), Font = Enum.Font.Gotham, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = COL.text, Text = "", ZIndex = 9 }, bar)
+		o.make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 9 }, sub)
+		sub.TextScaled = true
 		local hit = o.make("TextButton", { Name = "Hit", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(56, 52), BackgroundColor3 = COL.yellow, Text = "⚔️", TextSize = 26, Font = FONT, AutoButtonColor = true, Selectable = true, ZIndex = 10 }, bar)
 		o.corner(hit, 12)
 		hit.Activated:Connect(function()

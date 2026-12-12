@@ -127,4 +127,52 @@ function UiStyle.shadowStrips(kind)
 	return strips
 end
 
+-- Polish UI : texte ajusté à sa boîte (TextScaled borné). Un TextScaled seul grossit sans limite dans une grande boîte et rapetisse jusqu'à
+-- l'illisible dans une petite : on borne toujours entre MIN et la taille voulue. Instance injectée (Instance.new) : le module reste sans service.
+UiStyle.FIT_MIN = 9
+function UiStyle.fit(Instance, label, maxSize, minSize)
+	if label == nil or type(Instance) ~= "table" and type(Instance) ~= "userdata" then
+		return label
+	end
+	local maxS = (type(maxSize) == "number" and maxSize > 0) and maxSize or UiStyle.TEXT.body
+	local minS = (type(minSize) == "number" and minSize > 0) and math.min(minSize, maxS) or math.min(UiStyle.FIT_MIN, maxS)
+	label.TextScaled = true
+	local c = label:FindFirstChildOfClass("UITextSizeConstraint")
+	if c == nil then
+		c = Instance.new("UITextSizeConstraint")
+		c.Parent = label
+	end
+	c.MaxTextSize = math.floor(maxS)
+	c.MinTextSize = math.floor(minS)
+	return label
+end
+
+-- Polish UI : une seule fenêtre modale à la fois. Chaque fenêtre (menu principal, protections, échanges, évolution, arène, Mère Poule) annonce son
+-- ouverture par un attribut LOCAL du joueur (jamais répliqué au serveur) ; les autres se ferment en le voyant changer. Aucun module ne connaît les autres.
+UiStyle.MODAL_ATTR = "UiModal"
+function UiStyle.claimModal(player, name)
+	if player == nil or type(name) ~= "string" or name == "" then
+		return false
+	end
+	local ok = pcall(function()
+		player:SetAttribute(UiStyle.MODAL_ATTR, name)
+	end)
+	return ok
+end
+-- La fenêtre `name` se ferme (onOther(nouveauNom)) dès qu'une AUTRE fenêtre s'ouvre. Retourne la connexion (ou nil).
+function UiStyle.watchModal(player, name, onOther)
+	if player == nil or type(name) ~= "string" or type(onOther) ~= "function" then
+		return nil
+	end
+	local ok, conn = pcall(function()
+		return player:GetAttributeChangedSignal(UiStyle.MODAL_ATTR):Connect(function()
+			local v = player:GetAttribute(UiStyle.MODAL_ATTR)
+			if type(v) == "string" and v ~= name then
+				pcall(onOther, v)
+			end
+		end)
+	end)
+	return ok and conn or nil
+end
+
 return UiStyle
