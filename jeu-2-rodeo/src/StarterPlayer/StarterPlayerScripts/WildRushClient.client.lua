@@ -721,11 +721,25 @@ end
 -- Etat unique des controles du bateau : visibles seulement au bateau, sans panneau, sans ecran de fin ni retour en cours.
 function hubState.sync()
 	local tutorialEnd = endScreenUI ~= nil and endScreenUI:IsVisible() and hubState.tutorialEndLayout == true
+	-- audit G6 : tutoriel annonce par le serveur et course d'entrainement pas encore partie (~0,6 s) : hub non cliquable.
+	-- Borne a TUTORIAL_HOLD s (jamais de hub bloque si la course ne part pas ; PASSER reste disponible).
+	local tutorialHold = hubState.tutorialHold ~= nil
+		and os.clock() < hubState.tutorialHold
+		and not (type(tutorialUI.state) == "table" and tutorialUI.state.Finished == true)
 	local show = (hubMode and not inRun and not hubState.anyPanel() and hubState.returning == nil)
 		and not (endScreenUI and endScreenUI:IsVisible())
+		and not tutorialHold
 	hubState.setControls(show or tutorialEnd)
 	if hubState.padNav then
 		hubState.padNav:Sync() -- manette : selection du bouton principal de l'ecran courant (PadNav)
+	end
+end
+hubState.TUTORIAL_HOLD = 5 -- s : duree maximale du masquage du hub avant le depart de l'entrainement
+function hubState.holdForTutorial()
+	local wasHolding = hubState.tutorialHold ~= nil and os.clock() < hubState.tutorialHold
+	hubState.tutorialHold = os.clock() + hubState.TUTORIAL_HOLD
+	if not wasHolding then
+		hubState.closePanels() -- un panneau ouvert juste avant est referme (closePanels resynchronise)
 	end
 end
 function hubState.renderPanels()
@@ -1342,6 +1356,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		end
 		hubState.sync()
 	elseif action == "Tutorial" then
+		if type(data) == "table" and data.Finished ~= true and not inRun then
+			hubState.holdForTutorial() -- tutoriel en cours, hors course : la course d'entrainement va partir
+		end
 		if endScreenUI:IsVisible() then
 			hubState.syncEndScreen(data) -- avant OnState : le halo du tutoriel exige un bouton visible
 		end
@@ -1355,6 +1372,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		hubButtons.MissionsDot.Visible = true -- pastille sur MISSIONS au lieu d'un bandeau en course
 	elseif action == "Hub" then
 		hubMode = data.Enabled == true
+		if data.Tutorial == true then
+			hubState.holdForTutorial() -- annonce du serveur : depart automatique de l'entrainement imminent
+		end
 		if hubMode then
 			Env.set("hub")
 			if RenderDiag then
@@ -1408,6 +1428,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			})
 		end
 		inRun = true
+		hubState.tutorialHold = nil
 		hubState.tutorialRun = data.Tutorial == true -- course d'entrainement (messages gardes pour le retour au zoo)
 		hubMode = false
 		active = true

@@ -1051,7 +1051,12 @@ local function enterHub(player)
 		root.CFrame = CFrame.new(hubStandPos(hub))
 	end
 	local center, span = hubFrameInfo(hub)
-	UpdateRemote:FireClient(player, "Hub", { Enabled = true, Center = center, Span = span })
+	-- Tutorial : depart automatique de l'entrainement imminent (tutorialLaunch) : le client masque le hub (audit G6)
+	UpdateRemote:FireClient(
+		player,
+		"Hub",
+		{ Enabled = true, Center = center, Span = span, Tutorial = Tutorial.active(player) or nil }
+	)
 	Progress.push(player)
 	Tutorial.push(player) -- l'etat du tutoriel est reaffiche (aucune bulle au hub)
 end

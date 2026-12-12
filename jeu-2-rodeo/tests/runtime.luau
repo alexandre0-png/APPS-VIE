@@ -1639,6 +1639,13 @@ do
 					"client : tutoriel : aucune bulle au hub (rien d'explique avant de courir)",
 					bubble.Visible == false and tgui.Skip.Visible == true
 				)
+				-- audit G6 : avant le depart automatique de l'entrainement, le hub n'est pas cliquable (JOUER, ZOO...)
+				check(
+					"client : tutoriel annonce : hub masque jusqu'au depart (JOUER, ZOO, MISSIONS caches)",
+					gui:FindFirstChild("Play").Visible == false
+						and gui:FindFirstChild("MissionsButton").Visible == false
+						and gui:FindFirstChild("MapButton").Visible == false
+				)
 				check(
 					"client : tutoriel : aucun halo sur les boutons du hub",
 					gui:FindFirstChild("Play") ~= nil
@@ -1741,6 +1748,10 @@ do
 				check(
 					"client : tutoriel termine : plus de bulle ni de PASSER",
 					bubble.Visible == false and tgui.Skip.Visible == false
+				)
+				check(
+					"client : tutoriel termine : hub de nouveau cliquable (JOUER, MISSIONS)",
+					gui:FindFirstChild("Play").Visible == true and gui:FindFirstChild("MissionsButton").Visible == true
 				)
 				local bonusMsg = gui:FindFirstChild("Message")
 				check(
@@ -5536,6 +5547,10 @@ do
 		#hubs >= 1 and hubs[#hubs][3].Enabled == false
 	)
 	check(
+		"tutoriel : l'entree au hub annonce le depart automatique (Hub.Tutorial = true : le client masque le hub, G6)",
+		#hubs >= 2 and hubs[1][3].Enabled == true and hubs[1][3].Tutorial == true
+	)
+	check(
 		"tutoriel : aucune etape du zoo : pas de vue du zoo, pas de halo, pas de bouton SUITE (Ack/Hint/Place absents)",
 		#events(tim, "ZooView") == 0 and v.Ack == nil and v.Hint == nil and v.Place == nil
 	)
@@ -5662,6 +5677,10 @@ do
 	check(
 		"tutoriel : retour au hub normal apres la fin",
 		events(tim, "Hub")[#events(tim, "Hub")][3].Enabled == true and tut(tim).Finished == true
+	)
+	check(
+		"tutoriel termine : le hub n'annonce plus de depart automatique (hub cliquable)",
+		events(tim, "Hub")[#events(tim, "Hub")][3].Tutorial == nil
 	)
 	local startsBefore = #events(tim, "RunStarted")
 	advance(2)
