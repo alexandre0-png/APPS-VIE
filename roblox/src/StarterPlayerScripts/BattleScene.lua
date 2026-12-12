@@ -427,7 +427,11 @@ function BattleScene.create(o)
 				local model = tpl:Clone()
 				made = model
 				local target = L.modelHeight(def.tier, sizeScale, Config.petTargetHeight, Config.TIER_COUNT)
-				local f = L.modelScale(model:GetExtentsSize().Y, target)
+				local ext = model:GetExtentsSize()
+				local f = L.modelScale(ext.Y, target)
+				if f ~= nil and type(L.modelSpanCap) == "function" then -- garde-fou : emprise <= 3 x la hauteur de combat
+					f = L.modelSpanCap(f, ext.X, ext.Z, target)
+				end
 				if f == nil then
 					return nil
 				end
@@ -648,7 +652,11 @@ function BattleScene.create(o)
 				local L19 = Config.LOT19 or {}
 				local hs = type(L19.mobHeight) == "table" and L19.mobHeight or {}
 				local h = hs[key] or hs.default or 4.2
-				local f = L.modelScale(m:GetExtentsSize().Y, h)
+				local ext = m:GetExtentsSize()
+				local f = L.modelScale(ext.Y, h)
+				if f ~= nil and type(L.modelSpanCap) == "function" then -- garde-fou : emprise <= 3 x la hauteur visée
+					f = L.modelSpanCap(f, ext.X, ext.Z, h)
+				end
 				if f == nil then
 					return
 				end

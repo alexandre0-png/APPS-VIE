@@ -15,6 +15,41 @@ HubShop.STALL_KEYS = { "stall_E65050", "stall_5AAAF0", "stall_FFBE3C" } -- coule
 HubShop.DISPLAY_TIERS = { 1, 2, 3, 4, 5 } -- raretés exposées (achetables en pièces dans la boutique)
 HubShop.MAX_PARTS = { egg_shop = 90, egg_display = 14, price_sign = 8, egg_crate = 12, stall = 70 } -- plafonds de Parts au chargement (BLENDER_REQUESTS B4/B5)
 
+-- Taille attendue de chaque modèle (audit/A5_MODELES_MARCHE.md B4/B5) : `span` = plus grande arête horizontale, `height` = hauteur. Avant l'audit
+-- « modèles mal dimensionnés », put() posait le FBX à sa taille NATIVE : livré en centimètres (100 fois trop grand, comme le kiosque et les étals
+-- vendeurs du même envoi), la boutique devenait un mur géant (planche 30 x 5 -> 3000 x 500) et une dalle unie (texture étirée 100 fois : sans détail).
+HubShop.SIZE = { egg_shop = { span = 12 }, egg_display = { height = 3.2 }, price_sign = { height = 3 }, egg_crate = { span = 2.5 }, stall = { span = 10 } }
+HubShop.SIZE_TOLERANCE = 0.25 -- à +-25 % de la taille attendue : rendu livré conservé tel quel
+HubShop.SIZE_RATIO = 200 -- au-delà de 200 fois (ou en deçà de 1/200) : dimensions absurdes, modèle refusé (le procédural reste)
+HubShop.MAX_DIM_K = 3 -- après mise à l'échelle, aucune arête au-dessus de 3 fois la taille attendue (plan de sol oublié dans le FBX...)
+
+-- Facteur d'échelle RELATIF d'un modèle mesuré (sx, sy, sz) pour la spécification `spec` ({ span } ou { height }) : 1 dans la tolérance, nil si
+-- absurde (mesure illisible, rapport > SIZE_RATIO, ou arête > MAX_DIM_K x la taille attendue une fois remis à l'échelle). Pur, testé.
+function HubShop.scaleFor(sx, sy, sz, spec)
+	local function ok(v)
+		return type(v) == "number" and v == v and v > -math.huge and v < math.huge
+	end
+	if type(spec) ~= "table" or not (ok(sx) and ok(sy) and ok(sz)) then
+		return nil
+	end
+	local target = spec.span or spec.height
+	local measured = spec.span and math.max(sx, sz) or sy
+	if not ok(target) or target <= 0 or measured < 0.01 then
+		return nil
+	end
+	local f = 1
+	if math.abs(measured - target) > HubShop.SIZE_TOLERANCE * target then
+		if measured > target * HubShop.SIZE_RATIO or measured < target / HubShop.SIZE_RATIO then
+			return nil
+		end
+		f = target / measured
+	end
+	if math.max(sx, sy, sz) * f > HubShop.MAX_DIM_K * target then
+		return nil
+	end
+	return f
+end
+
 -- Angle (radians) sans math.atan2 : même convention que KioskData.angle.
 local function angle(x, z)
 	if x == 0 then
@@ -147,7 +182,7 @@ end
 -- Pose un modèle : bas de la boîte au sol, centre en (x, z), pièce `front` (ou la boîte) tournée vers (fx, fz). Retourne (Parts posées) ou nil ;
 -- un modèle trop lourd ou illisible est détruit. Ancré, collision seulement pour les pièces de comptoir/caisse (pas pour les détails).
 local SOLID = { Comptoir = true, ComptoirDessus = true, Caisse = true, Etagere = true, Poteau = true, Support = true, Lambris = true }
-local function put(model, x, z, fx, fz, maxParts, parent, name, front)
+local function put(model, x, z, fx, fz, maxParts, parent, name, front, spec)
 	local count = 0
 	local ok = pcall(function()
 		for _, d in ipairs(model:GetDescendants()) do
@@ -157,6 +192,19 @@ local function put(model, x, z, fx, fz, maxParts, parent, name, front)
 		end
 		if count < 1 or count > maxParts then
 			error("Parts hors plafond (" .. count .. ")")
+		end
+		-- taille vérifiée (audit modèles) : remise à l'échelle RELATIVE d'un FBX livré trop grand ou trop petit, puis remesure
+		local e = model:GetExtentsSize()
+		local f = HubShop.scaleFor(e.X, e.Y, e.Z, spec)
+		if f == nil then
+			error("dimensions absurdes")
+		end
+		if f ~= 1 then
+			model:ScaleTo(model:GetScale() * f)
+			local e2 = model:GetExtentsSize()
+			if HubShop.scaleFor(e2.X, e2.Y, e2.Z, spec) ~= 1 then
+				error("dimensions hors tolérance après mise à l'échelle")
+			end
 		end
 		local pv = model:GetPivot()
 		local lx, lz = 0, -1
@@ -244,7 +292,7 @@ function HubShop.build(world, Config, deps)
 		if not m then
 			return nil
 		end
-		local c = put(m, x, z, fx, fz, maxParts, folder, name, front)
+		local c = put(m, x, z, fx, fz, maxParts, folder, name, front, HubShop.SIZE[key] or (key:sub(1, 6) == "stall_" and HubShop.SIZE.stall) or nil)
 		if c and info.parts + c > budget then
 			pcall(function()
 				m:Destroy()

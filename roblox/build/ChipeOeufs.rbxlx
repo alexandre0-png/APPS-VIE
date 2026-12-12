@@ -8217,6 +8217,133 @@ function Assets.fitByPart(model, partName, target)
 	return Assets.fitHeight(model, target / r)
 end
 
+---------------------------------------------------------------- Garde-fou d'échelle (audit « modèles mal dimensionnés »)
+-- fitHeight ne regarde que la HAUTEUR : un modèle plat (grenouille aux pattes étalées, plan de sol oublié dans le FBX) peut avoir la bonne hauteur et
+-- une emprise démesurée ; un ScaleTo ABSOLU (ScaleTo(k) au lieu de GetScale() * k) annule la mise à la taille d'un FBX livré 100 fois trop grand.
+-- Ces fonctions mesurent APRÈS coup et posent un plafond absolu : on ne pose jamais un modèle absurde.
+Assets.GUARD = {
+	absMax = 400, -- aucune arête d'un modèle posé au-dessus de 400 studs (carte 700 x 500 ; plus grand modèle légitime : colisée 70,8)
+	absurd = 1e5, -- mesure au-delà : modèle illisible
+	minFactor = 0.2, -- réduction nécessaire plus forte que x 0,2 : modèle refusé (repli procédural) plutôt que réduit à une miette
+	maxRatio = 200, -- fitSpan : on accepte de 1/200 à 200 fois la taille attendue (FBX en centimètres = x 100), puis on remet à l'échelle
+	petSpanRatio = 3, -- pet : plus grande arête horizontale <= 3 x sa hauteur cible (serpents, ailes déployées)...
+	petSpanCapK = 2, -- ... et <= 2 x le plafond de hauteur de l'espèce (Config.petHeightCap : 3,4 -> 6,8 studs au plus, joueur = 5)
+	heightModeSpan = 8, -- pose par hauteur (Assets.place, Builder.setModel) : emprise <= 8 x la hauteur visée (massif de fleurs livré : 4,2)
+	spanModeHeight = 4, -- pose par longueur : hauteur <= 4 x la longueur visée
+}
+
+local function finite(v)
+	return type(v) == "number" and v == v and v > -math.huge and v < math.huge
+end
+
+-- Facteur (<= 1) qui ramène une boîte (sx, sy, sz) sous les plafonds lim = { maxHeight, maxSpan (plus grande arête horizontale), maxDim (plus grande
+-- arête) } ; le plafond absolu GUARD.absMax s'applique toujours. 1 = rien à faire ; nil = mesure absurde (NaN, nulle, > GUARD.absurd). Pur, testé.
+function Assets.clampFactor(sx, sy, sz, lim)
+	local G = Assets.GUARD
+	if not (finite(sx) and finite(sy) and finite(sz)) or sx < 0 or sy < 0 or sz < 0 then
+		return nil
+	end
+	local span, dim = math.max(sx, sz), math.max(sx, sy, sz)
+	if dim < 0.01 or dim > G.absurd then
+		return nil
+	end
+	local l = type(lim) == "table" and lim or {}
+	local f = math.min(1, G.absMax / dim)
+	if finite(l.maxHeight) and l.maxHeight > 0 and sy > l.maxHeight then
+		f = math.min(f, l.maxHeight / sy)
+	end
+	if finite(l.maxSpan) and l.maxSpan > 0 and span > l.maxSpan then
+		f = math.min(f, l.maxSpan / span)
+	end
+	if finite(l.maxDim) and l.maxDim > 0 and dim > l.maxDim then
+		f = math.min(f, l.maxDim / dim)
+	end
+	return f
+end
+
+local function extents(model)
+	local ok, e = pcall(function()
+		return model:GetExtentsSize()
+	end)
+	if not ok or e == nil then
+		return nil
+	end
+	local ok2, x, y, z = pcall(function()
+		return e.X, e.Y, e.Z
+	end)
+	if not ok2 then
+		return nil
+	end
+	return x, y, z
+end
+
+-- Applique le garde-fou à un modèle déjà mis à l'échelle : mesure (GetExtentsSize), réduit RELATIVEMENT (GetScale() * f) si un plafond est dépassé,
+-- REMESURE et vérifie (à 2 % près). Réduction plus forte que lim.minFactor (défaut GUARD.minFactor) ou mesure absurde : refus, le modèle n'est pas
+-- touché et l'appelant le détruit (repli procédural). Retourne (true, facteur appliqué) ou (false, raison). Ne lève jamais d'erreur.
+function Assets.clampModel(model, lim)
+	local x, y, z = extents(model)
+	local f = Assets.clampFactor(x, y, z, lim)
+	if f == nil then
+		return false, "mesure absurde"
+	end
+	if f >= 0.999 then
+		return true, 1
+	end
+	local minF = (type(lim) == "table" and finite(lim.minFactor)) and lim.minFactor or Assets.GUARD.minFactor
+	if f < minF then
+		return false, ("dimensions absurdes (%.1f x %.1f x %.1f studs)"):format(x, y, z)
+	end
+	local okS = pcall(function()
+		model:ScaleTo(model:GetScale() * f)
+	end)
+	if not okS then
+		return false, "mise à l'échelle impossible"
+	end
+	local x2, y2, z2 = extents(model)
+	local f2 = Assets.clampFactor(x2, y2, z2, lim)
+	if f2 == nil or f2 < 0.98 then
+		return false, "plafond non respecté après réduction"
+	end
+	return true, f
+end
+
+-- Plafonds d'un pet de hauteur cible h (studs) et de plafond d'espèce cap : hauteur <= max(cap, h) x 1,1 ; emprise <= min(3 h, 2 cap). Pur, testé.
+function Assets.petLimits(h, cap)
+	local G = Assets.GUARD
+	local hh = (finite(h) and h > 0) and h or 2
+	local cc = (finite(cap) and cap > 0) and cap or hh
+	return { maxHeight = math.max(cc, hh) * 1.1, maxSpan = math.min(hh * G.petSpanRatio, math.max(cc, hh) * G.petSpanCapK) }
+end
+
+-- Plafonds d'une pose de décor : par hauteur (height) ou par longueur (length = plus grande arête horizontale). Pur, testé.
+function Assets.placeLimits(height, length)
+	local G = Assets.GUARD
+	if finite(length) and length > 0 then
+		return { maxSpan = length * 1.1, maxHeight = length * G.spanModeHeight }
+	end
+	if finite(height) and height > 0 then
+		return { maxHeight = height * 1.1, maxSpan = height * G.heightModeSpan }
+	end
+	return {}
+end
+
+-- Facteur RELATIF qui amène une mesure `measured` à `target`, ou nil si l'écart dépasse maxRatio (défaut GUARD.maxRatio) ou si la mesure est absurde.
+-- Dans la tolérance tol (défaut 0, fraction de target) : 1 (le rendu livré n'est pas touché). Pur, testé.
+function Assets.fitFactor(measured, target, tol, maxRatio)
+	if not (finite(measured) and finite(target)) or measured < 0.01 or target <= 0 then
+		return nil
+	end
+	local t = (finite(tol) and tol > 0) and tol or 0
+	if math.abs(measured - target) <= t * target then
+		return 1
+	end
+	local r = (finite(maxRatio) and maxRatio > 1) and maxRatio or Assets.GUARD.maxRatio
+	if measured > target * r or measured < target / r then
+		return nil
+	end
+	return target / measured
+end
+
 -- Lot « modèles texturés » : une pièce listée dans metalParts n'est en Metal que si (1) sa clé de texture, s'il y en a une, est « metal » et (2) pour les noms
 -- ambigus (needGrey, ex. « Tige » : tige métallique OU tige de fleur), sa teinte est grise (écart max-min des composantes <= 40). Pur, testé.
 function Assets.metalAllowed(name, base, needGrey)
@@ -9238,12 +9365,16 @@ function Assets.new(Config, deps)
 			end
 			local longest = math.max(size.X, size.Z)
 			if length and longest > 0.05 then
-				model:ScaleTo(length / longest) -- ponts : échelle d'après la longueur
+				model:ScaleTo(model:GetScale() * length / longest) -- ponts : échelle d'après la longueur (RELATIVE : jamais d'échelle absolue)
 			else
 				local fitted, why = Assets.fitHeight(model, height) -- mesure puis vérification à ±10 % : sinon on ne pose pas
 				if not fitted then
 					error(why)
 				end
+			end
+			local okG, whyG = Assets.clampModel(model, Assets.placeLimits(height, length)) -- garde-fou : emprise et plafond absolu vérifiés après coup
+			if not okG then
+				error(whyG)
 			end
 			local bbox, size2 = model:GetBoundingBox()
 			local target = CFrame.new(x, (groundY or 0) + size2.Y / 2, z) * CFrame.Angles(0, math.rad(rotDeg or 0), 0)
@@ -22431,6 +22562,22 @@ function BattleLayout.modelScale(measured, target)
 	local f = target / measured
 	if f < 0.02 or f > 100 then
 		return nil
+	end
+	return f
+end
+
+-- Garde-fou d'emprise (audit modèles) : modelScale ne regarde que la hauteur ; un modèle plat ou couché (grenouille aux pattes étalées) aurait la bonne
+-- hauteur et une emprise géante. Retourne le facteur f réduit pour que la plus grande arête horizontale (sx, sz mesurées AVANT mise à l'échelle) reste
+-- <= MODEL_SPAN_RATIO x target. f nil ou mesure absurde : nil (repli). Pur, testé.
+BattleLayout.MODEL_SPAN_RATIO = 3
+function BattleLayout.modelSpanCap(f, sx, sz, target)
+	if not (isNum(f) and isNum(target)) or f <= 0 or target <= 0 then
+		return nil
+	end
+	local span = math.max(isNum(sx) and sx or 0, isNum(sz) and sz or 0)
+	local maxSpan = target * BattleLayout.MODEL_SPAN_RATIO
+	if span * f > maxSpan and span > 0 then
+		f = maxSpan / span
 	end
 	return f
 end
@@ -40555,6 +40702,11 @@ local function customPet(petIdx, size)
 		if not fitted then
 			error(why)
 		end
+		-- garde-fou (audit modèles) : un modèle plat ou couché a la bonne hauteur mais une emprise géante ; emprise <= min(3 h, 2 x plafond de l'espèce)
+		local okG, whyG = AssetsMod.clampModel(clone, AssetsMod.petLimits(height, Config.petHeightCap(petIdx)))
+		if not okG then
+			error(whyG)
+		end
 		local parts = {}
 		for _, d in ipairs(clone:GetDescendants()) do
 			if d:IsA("BasePart") then
@@ -40612,6 +40764,13 @@ local function evolveLook(model, f, lift, labelY, petIdx, size)
 	pcall(function()
 		model:ScaleTo(model:GetScale() * k)
 	end)
+	if petIdx and model:GetAttribute("PivotBase") then -- modèle Blender agrandi : emprise et hauteur revérifiées sous le plafond de l'espèce
+		local cap = Config.petHeightCap(petIdx)
+		local okG, f = AssetsMod.clampModel(model, AssetsMod.petLimits(cap, cap))
+		if okG and type(f) == "number" then
+			k = k * f
+		end
+	end
 	local ext = model:GetExtentsSize()
 	addHalo(model.PrimaryPart, { color = evo.haloColor, transparency = evo.haloTransparency or 0.45, shape = "ring", scale = math.max(ext.X, ext.Z) / 3.2 * 1.15, spin = evo.haloSpin or 0 })
 	model:SetAttribute("Form", 2)
@@ -40852,6 +41011,10 @@ local function fitGuard(model, clone, height)
 		if not fitted then
 			error(why)
 		end
+		local okG, whyG = AssetsMod.clampModel(clone, { maxHeight = height * 1.1, maxSpan = height * 3 }) -- garde-fou : emprise d'un gardien <= 3 x sa hauteur
+		if not okG then
+			error(whyG)
+		end
 		local bbox, size2 = clone:GetBoundingBox()
 		clone:PivotTo(body.CFrame * CFrame.new(0, -2.4 + size2.Y / 2, 0) * bbox:ToObjectSpace(clone:GetPivot()))
 		for _, d in ipairs(clone:GetDescendants()) do
@@ -40902,12 +41065,16 @@ local function setModel(clone, x, y0, z, span, height, parent, rotY)
 		end
 		local longest = math.max(size.X, size.Z)
 		if span and longest > 0.05 then
-			clone:ScaleTo(span / longest)
+			clone:ScaleTo(clone:GetScale() * span / longest) -- RELATIVE : jamais d'échelle absolue
 		elseif height then
 			local fitted, why = AssetsMod.fitHeight(clone, height)
 			if not fitted then
 				error(why)
 			end
+		end
+		local okG, whyG = AssetsMod.clampModel(clone, AssetsMod.placeLimits(height, span)) -- garde-fou : emprise et plafond absolu vérifiés après coup
+		if not okG then
+			error(whyG)
 		end
 		local bbox, size2 = clone:GetBoundingBox()
 		clone:PivotTo(CFrame.new(x, y0 + size2.Y / 2, z) * CFrame.Angles(0, rotY or 0, 0) * bbox:ToObjectSpace(clone:GetPivot()))
@@ -43653,7 +43820,9 @@ end
 Builder.FOLLOW_LIFT = 0.8 -- VAGUE 1 : le client place le pivot d'un suiveur à racine - 2,2 (~0,8 au-dessus du sol) : le bas d'un modèle Blender y touche le sol
 function Builder.follower(petIdx, sizeIdx, mutIdx, form)
 	local model = Builder.pet(petIdx, sizeIdx, mutIdx, form) -- idée 2 : forme 2 (agrandie de visualScale avant la réduction à 0,45)
-	model:ScaleTo(0.45)
+	-- RELATIVE (audit modèles) : ScaleTo(0.45) ABSOLU annulait la mise à la taille d'un modèle Blender (échelle posée par fitHeight) : un FBX livré
+	-- 30 studs de haut, ramené à ~1,7 (échelle ~0,06), repassait à 0,45 x 30 = 13,5 studs (pet suiveur géant). Pet procédural : échelle 1, inchangé.
+	model:ScaleTo(model:GetScale() * 0.45)
 	if model:GetAttribute("PivotBase") and model.PrimaryPart then
 		pcall(function()
 			model.PrimaryPart.PivotOffset = model.PrimaryPart.PivotOffset * CFrame.new(0, Builder.FOLLOW_LIFT, 0)
@@ -43688,7 +43857,7 @@ function Builder.raven(parent)
 			return nil
 		end
 		local fitted = AssetsMod.fitHeight(clone, (Config.LOT19 and Config.LOT19.ravenHeight) or 2.4) -- lot 19 : npc_raven normalisé à 1,2 stud
-		if not fitted then
+		if not fitted or not AssetsMod.clampModel(clone, { maxHeight = ((Config.LOT19 and Config.LOT19.ravenHeight) or 2.4) * 1.1, maxSpan = ((Config.LOT19 and Config.LOT19.ravenHeight) or 2.4) * 5 }) then -- garde-fou : ailes <= 5 x la hauteur
 			clone:Destroy()
 			return nil
 		end
@@ -46559,6 +46728,41 @@ HubShop.STALL_KEYS = { "stall_E65050", "stall_5AAAF0", "stall_FFBE3C" } -- coule
 HubShop.DISPLAY_TIERS = { 1, 2, 3, 4, 5 } -- raretés exposées (achetables en pièces dans la boutique)
 HubShop.MAX_PARTS = { egg_shop = 90, egg_display = 14, price_sign = 8, egg_crate = 12, stall = 70 } -- plafonds de Parts au chargement (BLENDER_REQUESTS B4/B5)
 
+-- Taille attendue de chaque modèle (audit/A5_MODELES_MARCHE.md B4/B5) : `span` = plus grande arête horizontale, `height` = hauteur. Avant l'audit
+-- « modèles mal dimensionnés », put() posait le FBX à sa taille NATIVE : livré en centimètres (100 fois trop grand, comme le kiosque et les étals
+-- vendeurs du même envoi), la boutique devenait un mur géant (planche 30 x 5 -> 3000 x 500) et une dalle unie (texture étirée 100 fois : sans détail).
+HubShop.SIZE = { egg_shop = { span = 12 }, egg_display = { height = 3.2 }, price_sign = { height = 3 }, egg_crate = { span = 2.5 }, stall = { span = 10 } }
+HubShop.SIZE_TOLERANCE = 0.25 -- à +-25 % de la taille attendue : rendu livré conservé tel quel
+HubShop.SIZE_RATIO = 200 -- au-delà de 200 fois (ou en deçà de 1/200) : dimensions absurdes, modèle refusé (le procédural reste)
+HubShop.MAX_DIM_K = 3 -- après mise à l'échelle, aucune arête au-dessus de 3 fois la taille attendue (plan de sol oublié dans le FBX...)
+
+-- Facteur d'échelle RELATIF d'un modèle mesuré (sx, sy, sz) pour la spécification `spec` ({ span } ou { height }) : 1 dans la tolérance, nil si
+-- absurde (mesure illisible, rapport > SIZE_RATIO, ou arête > MAX_DIM_K x la taille attendue une fois remis à l'échelle). Pur, testé.
+function HubShop.scaleFor(sx, sy, sz, spec)
+	local function ok(v)
+		return type(v) == "number" and v == v and v > -math.huge and v < math.huge
+	end
+	if type(spec) ~= "table" or not (ok(sx) and ok(sy) and ok(sz)) then
+		return nil
+	end
+	local target = spec.span or spec.height
+	local measured = spec.span and math.max(sx, sz) or sy
+	if not ok(target) or target <= 0 or measured < 0.01 then
+		return nil
+	end
+	local f = 1
+	if math.abs(measured - target) > HubShop.SIZE_TOLERANCE * target then
+		if measured > target * HubShop.SIZE_RATIO or measured < target / HubShop.SIZE_RATIO then
+			return nil
+		end
+		f = target / measured
+	end
+	if math.max(sx, sy, sz) * f > HubShop.MAX_DIM_K * target then
+		return nil
+	end
+	return f
+end
+
 -- Angle (radians) sans math.atan2 : même convention que KioskData.angle.
 local function angle(x, z)
 	if x == 0 then
@@ -46691,7 +46895,7 @@ end
 -- Pose un modèle : bas de la boîte au sol, centre en (x, z), pièce `front` (ou la boîte) tournée vers (fx, fz). Retourne (Parts posées) ou nil ;
 -- un modèle trop lourd ou illisible est détruit. Ancré, collision seulement pour les pièces de comptoir/caisse (pas pour les détails).
 local SOLID = { Comptoir = true, ComptoirDessus = true, Caisse = true, Etagere = true, Poteau = true, Support = true, Lambris = true }
-local function put(model, x, z, fx, fz, maxParts, parent, name, front)
+local function put(model, x, z, fx, fz, maxParts, parent, name, front, spec)
 	local count = 0
 	local ok = pcall(function()
 		for _, d in ipairs(model:GetDescendants()) do
@@ -46701,6 +46905,19 @@ local function put(model, x, z, fx, fz, maxParts, parent, name, front)
 		end
 		if count < 1 or count > maxParts then
 			error("Parts hors plafond (" .. count .. ")")
+		end
+		-- taille vérifiée (audit modèles) : remise à l'échelle RELATIVE d'un FBX livré trop grand ou trop petit, puis remesure
+		local e = model:GetExtentsSize()
+		local f = HubShop.scaleFor(e.X, e.Y, e.Z, spec)
+		if f == nil then
+			error("dimensions absurdes")
+		end
+		if f ~= 1 then
+			model:ScaleTo(model:GetScale() * f)
+			local e2 = model:GetExtentsSize()
+			if HubShop.scaleFor(e2.X, e2.Y, e2.Z, spec) ~= 1 then
+				error("dimensions hors tolérance après mise à l'échelle")
+			end
 		end
 		local pv = model:GetPivot()
 		local lx, lz = 0, -1
@@ -46788,7 +47005,7 @@ function HubShop.build(world, Config, deps)
 		if not m then
 			return nil
 		end
-		local c = put(m, x, z, fx, fz, maxParts, folder, name, front)
+		local c = put(m, x, z, fx, fz, maxParts, folder, name, front, HubShop.SIZE[key] or (key:sub(1, 6) == "stall_" and HubShop.SIZE.stall) or nil)
 		if c and info.parts + c > budget then
 			pcall(function()
 				m:Destroy()
@@ -50329,7 +50546,10 @@ local function placeModel(template, item, cf, folder)
 	if type(ext.X) == "number" and type(ext.Y) == "number" and type(ext.Z) == "number" and ext.X > 0 and ext.Y > 0 and ext.Z > 0 then
 		local k = math.min(item.size[1] / ext.X, item.size[2] / ext.Y, item.size[3] / ext.Z)
 		if k > 0 and k < math.huge then
-			model:ScaleTo(k)
+			local okS, s0 = pcall(function()
+				return model:GetScale()
+			end)
+			model:ScaleTo(((okS and type(s0) == "number") and s0 or 1) * k) -- RELATIVE (audit modèles) : jamais d'échelle absolue (GetScale() x k)
 		end
 	end
 	local bbCF = model:GetBoundingBox()
@@ -54159,13 +54379,17 @@ do
 			model = ok and c or nil
 		end
 		if model then
+			local sized = false
 			pcall(function()
 				local size = model:GetExtentsSize()
 				local V = Config.NPC_VIEW
 				local th = model:GetAttribute("TargetHeight") -- PNJ v2 (marchand, fermier, enfant) : hauteur propre, jamais la largeur de la charrette de Pip
 				local f = (type(th) == "number" and th > 0) and (th / math.max(size.Y, 0.1)) or (key == "pip" and (V.pipWidth / math.max(size.X, size.Z, 0.1)) or (V.height / math.max(size.Y, 0.1)))
-				if f > 0.05 and f < 50 then
+				-- audit modèles : de 1/200 à 200 (FBX en centimètres = x 100 : avant, f < 0,05 laissait le PNJ 100 fois trop grand) ; hors bornes ou
+				-- arête finale > 30 studs : modèle refusé, PNJ procédural
+				if f > 0.005 and f < 200 and math.max(size.X, size.Y, size.Z) * f <= 30 then
 					model:ScaleTo(model:GetScale() * f)
+					sized = true
 				end
 				if model:GetAttribute("ModelV2") == true then -- pivot au sol du FBX v2 : recentré sur la boîte (la pose ci-dessous suppose un pivot au centre)
 					local box = model:GetBoundingBox()
@@ -54173,7 +54397,14 @@ do
 					model.WorldPivot = CFrame.new(box.Position)
 				end
 			end)
-		else
+			if not sized then
+				pcall(function()
+					model:Destroy()
+				end)
+				model = nil
+			end
+		end
+		if not model then
 			model = Instance.new("Model")
 			local body = make("Part", { Name = "Body", Size = Vector3.new(2.2, 3.2, 1.4), Color = NPC_TINT[key] or COL.panel, Material = Enum.Material.SmoothPlastic, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false }, model)
 			make("Part", { Name = "Head", Shape = Enum.PartType.Ball, Size = Vector3.new(1.8, 1.8, 1.8), Color = Color3.fromRGB(255, 220, 185), Material = Enum.Material.SmoothPlastic, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = body.CFrame * CFrame.new(0, 2.5, 0) }, model)
@@ -60676,7 +60907,11 @@ function BattleScene.create(o)
 				local model = tpl:Clone()
 				made = model
 				local target = L.modelHeight(def.tier, sizeScale, Config.petTargetHeight, Config.TIER_COUNT)
-				local f = L.modelScale(model:GetExtentsSize().Y, target)
+				local ext = model:GetExtentsSize()
+				local f = L.modelScale(ext.Y, target)
+				if f ~= nil and type(L.modelSpanCap) == "function" then -- garde-fou : emprise <= 3 x la hauteur de combat
+					f = L.modelSpanCap(f, ext.X, ext.Z, target)
+				end
 				if f == nil then
 					return nil
 				end
@@ -60897,7 +61132,11 @@ function BattleScene.create(o)
 				local L19 = Config.LOT19 or {}
 				local hs = type(L19.mobHeight) == "table" and L19.mobHeight or {}
 				local h = hs[key] or hs.default or 4.2
-				local f = L.modelScale(m:GetExtentsSize().Y, h)
+				local ext = m:GetExtentsSize()
+				local f = L.modelScale(ext.Y, h)
+				if f ~= nil and type(L.modelSpanCap) == "function" then -- garde-fou : emprise <= 3 x la hauteur visée
+					f = L.modelSpanCap(f, ext.X, ext.Z, h)
+				end
 				if f == nil then
 					return
 				end
@@ -62886,7 +63125,13 @@ function Hatch3D.new(deps)
 		model.WorldPivot = CFrame.new(model:GetPivot().Position) -- repère aligné sur les axes (modèles livrés debout, devant -Z)
 		local _, size = model:GetBoundingBox()
 		if size.Y > 0.01 then
-			model:ScaleTo(model:GetScale() * h / size.Y)
+			-- garde-fou (audit modèles) : hauteur h, mais emprise <= 3 h (un modèle plat ou couché ne remplit jamais l'écran)
+			local k = h / size.Y
+			local span = math.max(size.X, size.Z)
+			if span * k > 3 * h and span > 0 then
+				k = 3 * h / span
+			end
+			model:ScaleTo(model:GetScale() * k)
 		end
 		local cf, size2 = model:GetBoundingBox()
 		model.WorldPivot = CFrame.new(cf.Position - Vector3.new(0, size2.Y / 2, 0))

@@ -2530,13 +2530,17 @@ do
 			model = ok and c or nil
 		end
 		if model then
+			local sized = false
 			pcall(function()
 				local size = model:GetExtentsSize()
 				local V = Config.NPC_VIEW
 				local th = model:GetAttribute("TargetHeight") -- PNJ v2 (marchand, fermier, enfant) : hauteur propre, jamais la largeur de la charrette de Pip
 				local f = (type(th) == "number" and th > 0) and (th / math.max(size.Y, 0.1)) or (key == "pip" and (V.pipWidth / math.max(size.X, size.Z, 0.1)) or (V.height / math.max(size.Y, 0.1)))
-				if f > 0.05 and f < 50 then
+				-- audit modèles : de 1/200 à 200 (FBX en centimètres = x 100 : avant, f < 0,05 laissait le PNJ 100 fois trop grand) ; hors bornes ou
+				-- arête finale > 30 studs : modèle refusé, PNJ procédural
+				if f > 0.005 and f < 200 and math.max(size.X, size.Y, size.Z) * f <= 30 then
 					model:ScaleTo(model:GetScale() * f)
+					sized = true
 				end
 				if model:GetAttribute("ModelV2") == true then -- pivot au sol du FBX v2 : recentré sur la boîte (la pose ci-dessous suppose un pivot au centre)
 					local box = model:GetBoundingBox()
@@ -2544,7 +2548,14 @@ do
 					model.WorldPivot = CFrame.new(box.Position)
 				end
 			end)
-		else
+			if not sized then
+				pcall(function()
+					model:Destroy()
+				end)
+				model = nil
+			end
+		end
+		if not model then
 			model = Instance.new("Model")
 			local body = make("Part", { Name = "Body", Size = Vector3.new(2.2, 3.2, 1.4), Color = NPC_TINT[key] or COL.panel, Material = Enum.Material.SmoothPlastic, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false }, model)
 			make("Part", { Name = "Head", Shape = Enum.PartType.Ball, Size = Vector3.new(1.8, 1.8, 1.8), Color = Color3.fromRGB(255, 220, 185), Material = Enum.Material.SmoothPlastic, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = body.CFrame * CFrame.new(0, 2.5, 0) }, model)

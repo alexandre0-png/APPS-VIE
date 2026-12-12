@@ -1008,6 +1008,22 @@ function BattleLayout.modelScale(measured, target)
 	return f
 end
 
+-- Garde-fou d'emprise (audit modèles) : modelScale ne regarde que la hauteur ; un modèle plat ou couché (grenouille aux pattes étalées) aurait la bonne
+-- hauteur et une emprise géante. Retourne le facteur f réduit pour que la plus grande arête horizontale (sx, sz mesurées AVANT mise à l'échelle) reste
+-- <= MODEL_SPAN_RATIO x target. f nil ou mesure absurde : nil (repli). Pur, testé.
+BattleLayout.MODEL_SPAN_RATIO = 3
+function BattleLayout.modelSpanCap(f, sx, sz, target)
+	if not (isNum(f) and isNum(target)) or f <= 0 or target <= 0 then
+		return nil
+	end
+	local span = math.max(isNum(sx) and sx or 0, isNum(sz) and sz or 0)
+	local maxSpan = target * BattleLayout.MODEL_SPAN_RATIO
+	if span * f > maxSpan and span > 0 then
+		f = maxSpan / span
+	end
+	return f
+end
+
 -- Plan de la scène selon l'appareil : { pillars, beams, bob, decor, estimate }. `reduced` (mobile) : moitié du décor, ni faisceaux ni balancement.
 -- Le décor (piliers ou touffes) est réduit jusqu'à tenir sous MAX_INSTANCES, avec une marge de 20 instances pour les remplacements de créature.
 function BattleLayout.plan(opts)

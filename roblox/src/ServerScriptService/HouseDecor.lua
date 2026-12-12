@@ -103,7 +103,10 @@ local function placeModel(template, item, cf, folder)
 	if type(ext.X) == "number" and type(ext.Y) == "number" and type(ext.Z) == "number" and ext.X > 0 and ext.Y > 0 and ext.Z > 0 then
 		local k = math.min(item.size[1] / ext.X, item.size[2] / ext.Y, item.size[3] / ext.Z)
 		if k > 0 and k < math.huge then
-			model:ScaleTo(k)
+			local okS, s0 = pcall(function()
+				return model:GetScale()
+			end)
+			model:ScaleTo(((okS and type(s0) == "number") and s0 or 1) * k) -- RELATIVE (audit modèles) : jamais d'échelle absolue (GetScale() x k)
 		end
 	end
 	local bbCF = model:GetBoundingBox()

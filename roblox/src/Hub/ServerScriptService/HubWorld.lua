@@ -128,7 +128,7 @@ function HubWorld.placeModel(model, x, z, rotDeg, height, parent)
 		if size.Y < 0.05 then
 			error("hauteur nulle")
 		end
-		model:ScaleTo(height / size.Y)
+		model:ScaleTo(model:GetScale() * height / size.Y) -- RELATIVE (audit modèles) : jamais d'échelle absolue
 		local bbox, size2 = model:GetBoundingBox()
 		local target = CFrame.new(x, size2.Y / 2, z) * CFrame.Angles(0, math.rad(rotDeg), 0)
 		model:PivotTo(target * bbox:ToObjectSpace(model:GetPivot()))
