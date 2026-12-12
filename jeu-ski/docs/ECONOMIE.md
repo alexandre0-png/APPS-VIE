@@ -1,0 +1,51 @@
+# Économie, progression et missions — Ski & Snow Battle (session Économie, Phase A)
+
+Source de vérité des valeurs : `src/ReplicatedStorage/Config/{Rewards,Economy,Progression,Prices,Missions}.luau`. Ce document explique, il ne définit pas. Régénérer les chiffres : `lune run tools/simulate_economy` (graine fixe, sortie jointe : `docs/SIMULATION-ECONOMIE.txt`). Tests : `lune run tests/economy.test`.
+Monnaies : pièces + jetons de compétition. La réputation est un compteur à part (jamais dépensée, jamais achetée). Aucun Robux ici.
+
+## 1. Revenus par activité (avant anti-farm)
+| Activité | Base | Max (avec bonus) | Bonus de performance | Cycle | €/min moy. | €/min max | 1re participation | Jetons (fin/podium/vic.) |
+|---|---|---|---|---|---|---|---|---|
+| Course | 100-180 | 250 | place : 70/50/30/15 | 3,5 min | 40,0 | 71,4 | +200 | 1/3/5 |
+| Slalom | 70-130 | 160 | parcours propre +30 | 3 min | 33,3 | 53,3 | +120 | 1/2/3 |
+| Freestyle | 80-180 | 250 | combo +70 | 4 min | 32,5 | 62,5 | +120 | 1/2/3 |
+| Bataille | 80-160 | 250 | victoire +90 | 5 min | 24,0 | 50,0 | +120 | 1/2/3 |
+| Exploration | 100-300 | 300 | aucun, une seule fois par point | 8 min | 25,0 | 37,5 | 0 | 0 |
+| Descente | 40-70 | 80 | record perso +10 | 3,5 min | 15,7 | 22,9 | +80 | 0 |
+Première fois sur un contenu (piste) : +25 % du minimum de l'activité, une fois. Fin de tutoriel : +150 pièces, +60 XP (proposition).
+Règle testée : aucune activité n'a une moyenne ni un maximum par minute supérieurs à la course ; en simulation « une seule activité », la course seule rapporte le plus.
+
+**Anti-farm** (`Economy.AntiFarm`) : même contenu dans l'heure → ×1 / 0,8 / 0,6 / 0,4 / 0,25 ; plafond souple 10 000 pièces/jour d'activités (puis ×0,3), plafond dur 16 000 ; jetons 40/jour ; réputation 150/jour ; participation < 20 s = 0. Missions, premières fois et tutoriel hors plafonds. XP = pièces versées × 0,6 (donc décroît avec l'anti-farm).
+
+## 2. Progression
+- **Niveaux** 1-60 : XP du niveau L au suivant = round(14 × L^1,5). Niveau 2 = 14 XP (une descente), niveau 10 = 1 556 XP cumulés, niveau 30 = 26 463, niveau 60 = 152 918.
+- **Rangs** : Débutant 1, Amateur 8, Confirmé 18, Expert 30, Champion 44, Élite 56. Chaque rang correspond à une mission carrière (500 à 9 000 pièces).
+- **Licences** (niveau seul, aucun achat) : verte 1, parc 3, bleue 5, nocturne 9, rouge 12, noire 22, freeride 28, pro 35.
+- **Maîtrise** (ski, snowboard) : 20 niveaux, round(90 × m^1,3) XP de maîtrise, ratio 0,5 de l'XP gagnée dans la discipline. Jalons 5/10/15/20 : 300/800/1 500/3 000 pièces + titre ou emote (cosmétique).
+- **Réputation** : Inconnu 0, Local 300, Reconnu 1 500, Célèbre 5 000, Légende 15 000. Gagnée en compétition et sponsors, ouvre les sponsors, donne des titres. Sans lien avec les pièces.
+
+## 3. Prix des paliers (fourchette du CDC, poids par emplacement)
+prix = palier.min + (palier.max − palier.min) × poids (casque 0, lunettes 0,1, gants 0,15, chaussures 0,5, veste 0,6, ski/board 1), arrondi à 50. Prestige : `power = 0`, visuel uniquement.
+| Palier | Casque | Ski/board | Kit complet | Débutant (2 h/j) : 1er objet / kit | Moyen : 1er / kit | Expert : 1er / kit |
+|---|---|---|---|---|---|---|
+| Standard | 500 | 1 500 | 5 350 | ~10 min / ~3 h | ~9 min / ~2 h | ~8 min / ~2 h |
+| Intermédiaire | 2 000 | 4 000 | 16 700 | ~5 h / ~16 h | ~2 h / ~10 h | ~2 h / ~7 h |
+| Avancé | 5 000 | 9 000 | 39 400 | ~20 h / ~46 h | ~12 h / ~28 h | ~8 h / ~19 h |
+| Expert | 10 000 | 18 000 | 78 800 | ~54 h / ~109 h | ~32 h / ~67 h | ~22 h / ~44 h |
+| Prestige | 20 000 | 35 000 | 155 250 | ~124 h / — | ~76 h / ~142 h | ~49 h / ~90 h |
+(Valeurs exactes : `docs/SIMULATION-ECONOMIE.txt`, 90 jours × 2 h/jour, graine 20261212.)
+
+## 4. Simulateur
+`tools/simulate_economy.luau` + `tools/lib/simcore.luau`. Entrées : profils novice / moyen / expert (habileté, part de temps actif, mix d'activités, taux de missions). Il lit uniquement `Config/` (aucune valeur dupliquée). Sorties : pièces/h, temps d'achat par palier, niveaux par heure de jeu, écart novice/expert, solde non dépensé (inflation). Pas de dépendance à l'horloge : même graine = même sortie (vérifié par `cmp`).
+
+## 5. Schéma des missions (`Config/Missions.luau`, validé par `tools/lib/validate_missions.luau`)
+`id` unique `<kind>.<nom>` ; `kind` daily/weekly/career/sponsor ; `slot` easy/medium/hard (daily) ; `sponsor` ; `requires {level, license, reputationTier, missionDone}` ; `steps` ordonnées `{id, event, target, conditions, mode count|sum}` avec événements et conditions en liste blanche ; `reward {coins, tokens, xp, reputation, unlock}` ; `estimatedMinutes`.
+Règles : budget de pièces par type (`Economy.MissionBudget`, quotidienne 200-400, hebdo 800-1 500), pièces par minute estimée ≤ course moyenne (hors carrière), identifiants uniques, événements connus. Sécurité : le client n'envoie que « réclamer <id> » ; progression incrémentée par événements serveur ; récompense lue dans la config puis `Economy.grant(player, "mission:<id>", reward)`. Sélection quotidienne et hebdomadaire déterministe par jour UTC (`pickDaily`, `pickWeekly`).
+Clés Locale à fournir : `mission.<id>.title`, `rank.*`, `sponsor.*`.
+
+## 6. Points ouverts (décisions de fond, proposées à l'agent central)
+1. Tutoriel rapporte 150 pièces + 60 XP : sans cela, 1er achat à ~16 min pour un débutant (cible ≤ 12).
+2. Missions = 30-40 % du revenu à 2 h/jour (quotidiennes ≈ 900 pièces/jour pour 3 missions). Cohérent avec le CDC (200-400 par mission) ; si l'on veut ≤ 25 %, ramener à 2 quotidiennes.
+3. Inflation d'endgame : un expert garde ~75 h de revenu non dépensé à 90 jours. Puits recommandé : droit d'inscription aux tournois pro (≈ 5 % du gain moyen d'une course) et collections cosmétiques saisonnières en pièces ; non implémenté, à valider.
+4. Écart expert/débutant ×2,9 par heure d'activité : acceptable, ne pas dépasser ×3,2 (test).
+5. `Prices.Tiers[].power` (0-4) est un rang transmis à Glisse ; le plafond d'effet (jamais la vitesse maximale) appartient à Glisse.
