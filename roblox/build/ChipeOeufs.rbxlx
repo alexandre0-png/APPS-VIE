@@ -7448,7 +7448,7 @@ local LogLine = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("L
 
 local SpawnGuard = {}
 
--- opts = { role = "game" | "hub", safeCFrame = function(player) -> CFrame, interval = 0.5, exempt = function(player) -> boolean (facultatif) }
+-- opts = { role = "game" | "hub", safeCFrame = function(player) -> CFrame, interval = 0.5, exempt = function(player) -> boolean (facultatif), onPlace = function(player) (facultatif : appelé après chaque replacement) }
 -- exempt : joueur volontairement hors de la zone (salon du Château, hors carte) : ce filet l'ignore, son propre anti-coincé le surveille.
 function SpawnGuard.attach(opts)
 	local cfg = Spawn.PRESETS[opts.role] or Spawn.PRESETS.game
@@ -7508,6 +7508,9 @@ function SpawnGuard.attach(opts)
 			root.AssemblyAngularVelocity = Vector3.zero
 			root.CFrame = cf
 		end)
+		if opts.onPlace then -- le script de jeu est prévenu (son contrôle de déplacement ne doit pas recaler ce sauvetage voulu)
+			pcall(opts.onPlace, player)
+		end
 		log(player.Name .. " replacé (" .. reason .. ") vers " .. string.format("%.0f, %.0f, %.0f", cf.X, cf.Y, cf.Z) .. " [" .. tally.total .. " au total]")
 		if n > 6 then
 			LogLine.warn("Spawn", "(" .. opts.role .. ") plus de 6 sauvetages en une minute : un joueur retombe en boucle, vérifie le point de départ")
@@ -30435,7 +30438,7 @@ end
 
 return HatchFloor
 ]]></ProtectedString></Properties></Item></Item></Item>
-<Item class="ServerScriptService" referent="RBX105"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX87"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
+<Item class="ServerScriptService" referent="RBX106"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX87"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
 -- Logique serveur complète de Chipe-Œufs (le serveur décide de tout, le client ne fait qu'afficher).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30498,6 +30501,7 @@ local K8 = {
 	top = { at = -1e9, season = nil, list = {} }, -- cache du classement du kiosque (30 s : au plus 1 lecture DataStore par fenêtre)
 	DebugLog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DebugLog")), -- journal de démarrage : Studio ou Config.DEBUG_LOG seulement (warn toujours)
 	Sellers = require(script.Parent:WaitForChild("Sellers")), DecorData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DecorData")), sellers = nil, -- lot 16 : 8 vendeurs PNJ autour du kiosque
+	AntiTp = require(script.Parent:WaitForChild("AntiTeleport")), -- audit sécurité (ÉLEVÉ 1) : règles pures du contrôle de déplacement (fastTick)
 }
 K8.log = K8.DebugLog.print
 -- Avertissement court « [Module] message », TOUJOURS affiché (vrai problème, pas du journal) : module partagé Shared/LogLine (anti-spam : une ligne
@@ -31838,11 +31842,7 @@ end
 local holds = {}
 local pendingCharges = {} -- lot 8A : alarmes de nid en attente { player, terr, at } (Mara et Zed ; traitées par guardsStep)
 ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt, player)
-	holds[player] = { prompt = prompt, t = os.clock() }
-	local s = sessions[player]
-	if s then
-		s.holdSeen = true
-	end
+	holds[player] = { prompt = prompt, t = os.clock() } -- exigé par tout vol (Nest / Pad) : voir PromptTriggered
 end)
 
 -- Secrets de la carte : une récompense par jour et par secret, distance et existence vérifiées côté serveur.
@@ -32093,10 +32093,14 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		return
 	end
 	s.lastSteal = now
-	if s.holdSeen then
+	do -- audit sécurité (ÉLEVÉ 2) : maintien TOUJOURS exigé (avant : seulement après un premier PromptButtonHoldBegan vu, un client qui n'en envoyait
+		-- jamais volait instantanément et contournait Protections.onHold) ; (ÉLEVÉ 1) aucun vol juste après un recalage du contrôle de déplacement
 		local h = holds[player]
 		holds[player] = nil
-		if not h or h.prompt ~= prompt or os.clock() - h.t < Config.stealTime(s.data.up.fing, prompt:GetAttribute("Terr")) * 0.7 then
+		if not h or h.prompt ~= prompt or now - h.t < Config.stealTime(s.data.up.fing, prompt:GetAttribute("Terr")) * 0.7 then
+			return
+		end
+		if now - (s.snapAt or -1e9) < K8.AntiTp.ACTION_LOCK then
 			return
 		end
 	end
@@ -33150,7 +33154,7 @@ local function castleStep(dt)
 		if s.castle and root and alive(player) and not s.castle.finished then
 			local r, lx, lz = Castle.roomAt(root.Position.X, root.Position.Z)
 			if r then
-				s.castle.maxRoom = math.max(s.castle.maxRoom, r)
+				s.castle.maxRoom = K8.AntiTp.nextRoom(s.castle.maxRoom, r) -- audit sécurité (ÉLEVÉ 1) : salles comptées dans l'ordre (r <= maxRoom + 1), aucun saut vers la salle finale
 				if r == 1 and lz > 2 and not s.castle.t0 then
 					s.castle.t0 = T
 					notify(player, "⏱ Chrono lancé !")
@@ -33198,6 +33202,8 @@ function castleFinish(s, root, prompt)
 			local root2 = getRoot(s.player)
 			if root2 and s.plot then
 				root2.CFrame = s.plot.spawn.CFrame + Vector3.new(0, 4, 0)
+				root2.AssemblyLinearVelocity = Vector3.zero
+				s.noCheckUntil = os.clock() + 2 -- téléportation voulue (fin du Château) : pas de recalage par le contrôle de déplacement
 			end
 			castleBoardRefresh()
 		end
@@ -33282,19 +33288,22 @@ local function fastTick(dt)
 			applySpeed(s)
 			-- contrôle de vitesse : si le joueur parcourt bien plus que sa vitesse autorisée, on le remet en place
 			local pos = root.Position
+			-- audit sécurité (ÉLEVÉ 1) : une téléportation (écart > 2 x la limite, horizontal OU en montée) est recalée DÈS la première fois et ce tick ne
+			-- compte ni dépôt d'œufs ni vol (s.snapAt). Les téléportations voulues par le serveur posent noCheckUntil / vident lastPos (voir AntiTeleport).
+			local snapped = false
 			if s.lastPos and s.stun <= 0 and os.clock() > s.noCheckUntil then
-				local moved = Vector3.new(pos.X - s.lastPos.X, 0, pos.Z - s.lastPos.Z).Magnitude
-				local allowed = (Config.walkSpeed(d.speed) * speedMul(s) + 16) * dt * 1.4 + 3
-				if moved > allowed then
-					s.flags += 1
-					if s.flags >= 3 then
-						root.CFrame = CFrame.new(s.lastPos) * root.CFrame.Rotation
-						s.flags = 0
-						K8.warn("AntiCheat", player.Name .. " remis en place (vitesse anormale)")
-						pos = s.lastPos
+				local lenient = script.Parent:GetAttribute("TestHarnessLenientMove") == true -- banc de test seulement (tests/FakeRuntime) : ancien contrôle
+				local verdict, nf = K8.AntiTp.judge(s.flags, pos.X - s.lastPos.X, pos.Y - s.lastPos.Y, pos.Z - s.lastPos.Z, Config.walkSpeed(d.speed) * speedMul(s), dt, lenient)
+				s.flags = nf
+				if verdict == "snap" then
+					root.CFrame = CFrame.new(s.lastPos) * root.CFrame.Rotation
+					root.AssemblyLinearVelocity = Vector3.zero
+					K8.warn("AntiCheat", player.Name .. " remis en place (déplacement anormal)")
+					pos = s.lastPos
+					if not lenient then
+						snapped = true
+						s.snapAt = os.clock()
 					end
-				else
-					s.flags = 0
 				end
 			end
 			if s.lastPos and (pos - s.lastPos).Magnitude > 0.3 then
@@ -33327,7 +33336,7 @@ local function fastTick(dt)
 				end
 			end
 			-- dépôt des œufs dans sa base
-			if #s.carry > 0 and inPlot(s, root) then
+			if #s.carry > 0 and not snapped and inPlot(s, root) then
 				local i = freeSlot(s)
 				if not i then
 					if os.clock() - s.lastFull > 4 then
@@ -34291,8 +34300,8 @@ end
 
 RAction.OnServerEvent:Connect(function(player, action, arg)
 	local s = sessions[player]
-	if not s or type(action) ~= "string" then
-		return
+	if not s or type(action) ~= "string" or #action > 32 or actions[action] == nil then
+		return -- audit sécurité (MOYEN 7) : action inconnue rejetée AVANT toute écriture (s.lastActBy ne grossit qu'avec des noms d'actions réelles)
 	end
 	local now = os.clock()
 	-- vague 1 (« Combattre » ne marchait pas) : l'anti-rafale est PAR ACTION. Avant, il était global : le client envoie « setTeam » puis « towerStart »
@@ -37256,8 +37265,21 @@ end
 ---------------------------------------------------------------- Game Passes
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
 	local s = sessions[player]
-	if not (s and purchased) then
+	if not (s and purchased == true and type(passId) == "number") then
 		return
+	end
+	if not RunService:IsStudio() then
+		-- audit sécurité (MOYEN 8) : le booléen « purchased » n'est jamais une preuve ; la possession est confirmée auprès de Roblox (en cas d'échec réseau :
+		-- rien n'est livré ici, la vérification de l'arrivée suivante (UserOwnsGamePassAsync) rendra le passe). Studio : achats de test, non confirmables.
+		local okOwn, owns = pcall(function()
+			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, passId)
+		end)
+		if not (okOwn and owns == true) or sessions[player] ~= s then
+			if sessions[player] == s then
+				K8.warn("Pass", player.Name .. " : achat du passe " .. tostring(passId) .. " non confirmé (" .. (okOwn and "non possédé" or tostring(owns)) .. ")")
+			end
+			return
+		end
 	end
 	for name, def in pairs(Config.PASSES) do
 		if Config.purchasable(def) and def.id == passId then
@@ -37307,6 +37329,11 @@ MarketplaceService.ProcessReceipt = function(info)
 	local player = Players:GetPlayerByUserId(info.PlayerId)
 	local s = player and sessions[player]
 	if not s then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	if s.noSave and not RunService:IsStudio() then
+		-- audit sécurité (ÉLEVÉ 3) : profil en lecture seule (version plus récente du jeu, DataStore bloqué) : rien ne peut être sauvegardé, donc rien
+		-- n'est livré ; Roblox rappellera ProcessReceipt dans une session qui sauvegarde (avant : PurchaseGranted sans sauvegarde = achat perdu)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	local rid = tostring(info.PurchaseId)
@@ -37467,12 +37494,16 @@ local function onJoin(player)
 		bounceToHub(player, why == "full" and ("Cette partie est pleine (" .. Config.Game.MaxPlayers .. " joueurs maximum). Réessaie avec une autre partie.") or "Tu ne fais pas partie de cette partie.")
 		return
 	end
-	if serverPartyId == nil and okJ and type(joinData) == "table" and type(joinData.partyId) == "string" then
+	-- audit sécurité (MOYEN 6) : le TeleportData vient du client. Identifiant de partie et mode ne sont acceptés que sur un serveur RÉSERVÉ
+	-- (PrivateServerId non vide : on n'y entre que téléporté par le hub) ; sur un serveur public, le premier venu ne peut plus verrouiller le serveur
+	-- (faux partyId) ni imposer le mode Château / classé.
+	local reserved = game.PrivateServerId ~= nil and game.PrivateServerId ~= ""
+	if reserved and serverPartyId == nil and okJ and type(joinData) == "table" and type(joinData.partyId) == "string" and #joinData.partyId <= 64 then
 		serverPartyId = joinData.partyId
 	end
-	if okJ and type(joinData) == "table" and joinData.mode == "castle" and next(sessions) == nil then
+	if reserved and okJ and type(joinData) == "table" and joinData.mode == "castle" and next(sessions) == nil then
 		serverMode = "castle" -- le premier joueur détermine le mode du serveur réservé
-	elseif okJ and type(joinData) == "table" and joinData.mode == "ranked" and next(sessions) == nil then
+	elseif reserved and okJ and type(joinData) == "table" and joinData.mode == "ranked" and next(sessions) == nil then
 		serverMode = "ranked" -- lot 14 : serveur réservé d'un match classé en direct (le match est vérifié dans PvpMatch_v1, pas dans le TeleportData)
 	end
 	local late = next(sessions) ~= nil -- arrivée dans une partie déjà commencée
@@ -37481,14 +37512,20 @@ local function onJoin(player)
 		task.wait(0.25)
 		waitedLeave += 0.25
 	end
-	local d, noSave = Data.load(player)
+	local d, noSave, storedLast = Data.load(player)
 	if not d then
 		player:Kick("Impossible de charger tes données. Reconnecte-toi dans un instant.")
 		return
 	end
-	if pendingSaves[player.UserId] and not noSave then
-		d = pendingSaves[player.UserId] -- il revient avant que sa dernière sauvegarde ait réussi : ce profil (plus récent) fait foi
-		pendingSaves[player.UserId] = nil
+	do -- il revient avant que sa dernière sauvegarde ait réussi : ce profil fait foi SEULEMENT s'il est plus récent que le profil chargé (audit sécurité,
+		-- MOYEN 5 : s'il a joué et sauvegardé sur un autre serveur entre-temps, le profil chargé est le bon et l'ancien est jeté)
+		local ps = pendingSaves[player.UserId]
+		if ps and not noSave then
+			pendingSaves[player.UserId] = nil
+			if (tonumber(storedLast) or 0) <= ps.at then
+				d = ps.d
+			end
+		end
 	end
 	if not player.Parent then
 		if not noSave then
@@ -37523,7 +37560,7 @@ local function onJoin(player)
 		player = player, data = d, plot = plot, carry = {}, carryParts = {}, labels = {}, passes = {},
 
 		graceUntil = late and (os.time() + Config.Game.LateJoinGrace) or 0, hp = Config.GUARD.maxHp, iframes = 0, sinceHit = 99, stun = 0, lastAct = 0, lastActive = os.clock(), lastTap = 0, lastSteal = 0, lastFull = 0, noSave = noSave,
-		followers = {}, ownedRandom = {}, pendingReceipts = {}, holdSeen = false, flags = 0, noCheckUntil = 0, syncT = 0, leaving = false, traps = {},
+		followers = {}, ownedRandom = {}, pendingReceipts = {}, flags = 0, noCheckUntil = 0, syncT = 0, leaving = false, traps = {},
 		runes = { 1, 1, 1, 1 }, lastRune = 0, runeLock = 0,
 		lsCoins = stat("Pièces"), lsSpeed = stat("Vitesse"), lsRb = stat("Renaissances"),
 	}
@@ -37678,6 +37715,13 @@ require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SpawnGuard")).att
 		local ss = sessions[p]
 		return ss ~= nil and ss.hall == true
 	end,
+	onPlace = function(p) -- audit sécurité (ÉLEVÉ 1) : sauvetage voulu (chute, coincé) : jamais recalé par le contrôle de déplacement de fastTick
+		local ss = sessions[p]
+		if ss then
+			ss.noCheckUntil = os.clock() + 2
+			ss.lastPos = nil
+		end
+	end,
 })
 for _, p in ipairs(Players:GetPlayers()) do
 	task.spawn(onJoin, p)
@@ -37685,24 +37729,32 @@ end
 
 -- Profils dont la sauvegarde de départ a échoué : réessayée en arrière-plan (délais croissants, 10 essais), abandonnée si le joueur est revenu
 -- (sa nouvelle session reprend ce profil au chargement) ; vidée aussi à la fermeture du serveur (BindToClose).
+-- Entrée : { d = profil, at = os.time() du départ } (audit sécurité, MOYEN 5) : jamais écrite par-dessus un profil sauvegardé APRÈS « at » (Data.save notAfter),
+-- retirée à l'abandon (10 essais) ou dès que le profil stocké est plus récent ; préférée au chargement seulement si elle est plus récente que lui.
 function saveLater(player, d)
 	local uid = player.UserId
-	pendingSaves[uid] = d
+	local entry = { d = d, at = os.time() }
+	pendingSaves[uid] = entry
 	task.spawn(function()
 		local delay = 4
 		for _ = 1, 10 do
 			task.wait(delay)
 			delay = math.min(delay * 2, 60)
-			if pendingSaves[uid] ~= d then
+			if pendingSaves[uid] ~= entry then
 				return
 			end
 			if Players:GetPlayerByUserId(uid) then
 				return -- revenu : le chargement a repris pendingSaves, rien à écraser
 			end
-			if Data.save(player, d, true) then
+			local okSave, why = Data.save(player, d, true, entry.at)
+			if okSave or why == "stale" then
 				pendingSaves[uid] = nil
 				return
 			end
+		end
+		if pendingSaves[uid] == entry then
+			pendingSaves[uid] = nil -- abandon : plus aucune réécriture tardive (retour sur ce serveur, BindToClose) d'un profil devenu périmé
+			K8.warn("Data", "sauvegarde différée abandonnée pour " .. tostring(uid))
 		end
 	end)
 end
@@ -37763,11 +37815,11 @@ game:BindToClose(function()
 	pcall(Lot7.abortAll) -- d'abord : tout vol de corbeau en cours est annulé et son jeton rendu dans le profil, AVANT les sauvegardes ci-dessous
 	pcall(Lot7.persistBuffs) -- fin de la pluie de pièces écrite dans le profil du donateur présent
 	local pending = 0
-	for uid, d in pairs(pendingSaves) do -- profils de joueurs déjà partis dont la sauvegarde a échoué
+	for uid, e in pairs(pendingSaves) do -- profils de joueurs déjà partis dont la sauvegarde a échoué (jamais par-dessus un profil plus récent : notAfter)
 		pending += 1
 		task.spawn(function()
 			local ghost = Players:GetPlayerByUserId(uid) or { UserId = uid, Name = "joueur " .. uid }
-			if Data.save(ghost, d, true) then
+			if Data.save(ghost, e.d, true, e.at) then
 				pendingSaves[uid] = nil
 			end
 			pending -= 1
@@ -38541,28 +38593,38 @@ local function lockedByOther(rec)
 	return type(rec) == "table" and rec.lock ~= nil and rec.lock ~= Data.SERVER_ID and os.time() - (tonumber(rec.t) or 0) < LOCK_TTL
 end
 
--- Retourne (données, nePasSauvegarder). Données = nil si impossible de charger sans risque.
+-- Retourne (données, nePasSauvegarder, dateDeLaDernièreSauvegardeStockée). Données = nil si impossible de charger sans risque.
 function Data.load(player)
 	if not store or apiBlocked then
 		return Data.default(), true
 	end
 	for attempt = 1, 8 do
-		local lockedElsewhere = false
+		local lockedElsewhere, newerSeen, seen = false, false, nil
 		local ok, result = pcall(function()
 			return store:UpdateAsync(key(player), function(old)
+				lockedElsewhere, newerSeen, seen = false, false, old
 				if lockedByOther(old) then
 					lockedElsewhere = true
 					return nil -- annule l'écriture
 				end
-				return { v = unwrap(old), lock = Data.SERVER_ID, t = os.time() }
+				local inner = unwrap(old)
+				if type(inner) == "table" and (tonumber(inner.ver) or 1) > VERSION then
+					newerSeen = true -- audit sécurité (MOYEN 4) : profil d'une version plus récente = lecture seule : AUCUN verrou posé (il ne serait
+					return nil -- jamais libéré, la session ne sauvegarde pas, et bloquerait le joueur LOCK_TTL secondes ailleurs)
+				end
+				return { v = inner, lock = Data.SERVER_ID, t = os.time() }
 			end)
 		end)
+		if ok and newerSeen then
+			result = seen -- écriture annulée : on lit l'enregistrement vu par la transformation
+		end
 		if ok and not lockedElsewhere then
-			local d, newer = merge(unwrap(result))
+			local raw = unwrap(result)
+			local d, newer = merge(raw)
 			if newer then
 				logWarn("Data", player.Name .. " : données d'une version plus récente du jeu, sauvegarde désactivée pour ne rien écraser")
 			end
-			return d, newer
+			return d, newer, (type(raw) == "table" and tonumber(raw.last)) or 0 -- 3e valeur : date de la dernière sauvegarde stockée (0 : aucun profil)
 		end
 		if ok then
 			logWarn("Data", player.Name .. " est encore verrouillé sur un autre serveur (" .. attempt .. "/8)")
@@ -38583,8 +38645,10 @@ end
 local saving = {} -- clé -> true tant qu'une sauvegarde de cette clé est en cours (évite les écritures concurrentes)
 
 -- release = true : libère le verrou (départ du joueur). Refuse d'écrire si un autre serveur a pris le verrou.
+-- notAfter (facultatif, os.time) : profil d'un joueur PARTI (sauvegarde différée) : refuse d'écrire si le profil stocké a été sauvegardé APRÈS cet
+-- instant (le joueur a joué ailleurs depuis : on n'écrase pas un profil plus récent par un ancien). Retourne alors (false, "stale").
 -- Réessaie jusqu'à SAVE_RETRIES fois. Retourne true si la sauvegarde a réussi.
-function Data.save(player, d, release)
+function Data.save(player, d, release, notAfter)
 	if not store or not d or apiBlocked then
 		return false
 	end
@@ -38606,13 +38670,19 @@ function Data.save(player, d, release)
 			d[f] = 1e300
 		end
 	end
-	local success = false
+	local success, stale = false, false
 	for attempt = 1, SAVE_RETRIES do
 		local abort = false
 		local ok, err = pcall(function()
 			store:UpdateAsync(k, function(old)
+				abort, stale = false, false
 				if lockedByOther(old) then
 					abort = true
+					return nil
+				end
+				local cur = unwrap(old)
+				if type(notAfter) == "number" and type(cur) == "table" and (tonumber(cur.last) or 0) > notAfter then
+					stale = true -- audit sécurité (MOYEN 5) : sauvegardé ailleurs depuis : ce profil est périmé
 					return nil
 				end
 				local rec = { v = d, t = os.time() }
@@ -38622,6 +38692,10 @@ function Data.save(player, d, release)
 				return rec
 			end)
 		end)
+		if ok and stale then
+			logWarn("Data", player.Name .. " : profil sauvegardé ailleurs depuis, ancienne sauvegarde différée abandonnée")
+			break
+		end
 		if ok and not abort then
 			success = true
 			break
@@ -38637,7 +38711,7 @@ function Data.save(player, d, release)
 		task.wait(1.5 * attempt)
 	end
 	saving[k] = nil
-	return success
+	return success, (stale and "stale" or nil)
 end
 
 ---------------------------------------------------------------- Journal serveur du Corbeau (RavenLog)
@@ -50222,7 +50296,73 @@ function Protections.init(deps)
 end
 
 return Protections
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX104"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX104"><Properties><string name="Name">AntiTeleport</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/AntiTeleport
+-- Règles PURES du contrôle de déplacement (aucun service Roblox) : appelées par fastTick (Main.server.lua, 4 fois par seconde) et testées par
+-- tests/antitp.luau. Le serveur compare la position du joueur à celle du tick précédent :
+--   - écart horizontal ou MONTÉE au-delà de la limite (vitesse autorisée x dt, avec marge) = anomalie ; trois anomalies rapprochées = recalage ;
+--   - écart au-delà de HARD_MUL x la limite = téléportation : recalage IMMÉDIAT (dès la première), le tick ne compte ni dépôt ni vol.
+-- Les descentes ne sont pas contrôlées (chutes, sauts depuis un toit : la gravité accélère sans plafond). Les téléportations voulues par le serveur
+-- (retour base, portails, réapparition, Château, salon, sauvetage SpawnGuard, recul) posent s.noCheckUntil et/ou vident s.lastPos : jamais contrôlées.
+local M = {}
+
+M.MARGIN = 1.4 -- marge multiplicative sur la vitesse (latence, à-coups de réplication)
+M.SLACK_H = 3 -- studs ajoutés à la limite horizontale
+M.EXTRA_SPEED = 16 -- studs/s ajoutés à la vitesse de marche (élan, pentes)
+M.JUMP_UP = 60 -- studs/s de montée tolérés (saut standard : 50) en plus de la vitesse de marche (escaliers, rampes)
+M.SLACK_UP = 4 -- studs ajoutés à la limite verticale
+M.HARD_MUL = 2 -- au-delà de HARD_MUL x la limite : téléportation, recalage immédiat
+M.SOFT_LIMIT = 3 -- anomalies cumulées avant recalage
+M.DECAY = 0.5 -- un tick normal retire DECAY anomalie (l'ancien code remettait tout à 0 : une anomalie sur deux n'était jamais corrigée)
+M.ACTION_LOCK = 1.5 -- secondes après un recalage pendant lesquelles vols de nid ou de base sont refusés
+
+-- Limites (studs) pour un tick de dt secondes à la vitesse de marche `walk` (studs/s, multiplicateurs de passe et de boost compris).
+function M.limits(walk, dt)
+	local h = (walk + M.EXTRA_SPEED) * dt * M.MARGIN + M.SLACK_H
+	local up = (M.JUMP_UP + walk) * dt * M.MARGIN + M.SLACK_UP
+	return h, up
+end
+
+-- flags = anomalies cumulées ; dx, dy, dz = déplacement depuis le tick précédent ; lenient = ancien comportement seul (banc de test : téléportations
+-- de mise en place). Retourne (verdict, nouveaux flags) ; verdict = "ok" | "soft" (anomalie notée) | "snap" (recaler sur la position précédente).
+function M.judge(flags, dx, dy, dz, walk, dt, lenient)
+	flags = tonumber(flags) or 0
+	if type(dx) ~= "number" or type(dy) ~= "number" or type(dz) ~= "number" or dx ~= dx or dy ~= dy or dz ~= dz then
+		return "snap", 0 -- position invalide (NaN) : on recale
+	end
+	local limH, limUp = M.limits(tonumber(walk) or 16, tonumber(dt) or 0.25)
+	local moved = math.sqrt(dx * dx + dz * dz)
+	local up = dy
+	if lenient then
+		up = 0 -- ancien comportement : axe Y ignoré
+	end
+	local over = moved > limH or up > limUp
+	if not over then
+		if lenient then
+			return "ok", 0
+		end
+		return "ok", math.max(0, flags - M.DECAY)
+	end
+	if not lenient and (moved > limH * M.HARD_MUL or up > limUp * M.HARD_MUL) then
+		return "snap", 0
+	end
+	flags = flags + 1
+	if flags >= M.SOFT_LIMIT then
+		return "snap", 0
+	end
+	return "soft", flags
+end
+
+-- Château : une salle n'est comptée que si elle suit la plus avancée déjà atteinte (pas de saut de salle). Retourne le nouveau maxRoom.
+function M.nextRoom(maxRoom, r)
+	maxRoom = tonumber(maxRoom) or 1
+	if type(r) == "number" and r > maxRoom and r <= maxRoom + 1 then
+		return r
+	end
+	return maxRoom
+end
+
+return M
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX105"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
 -- LOT 9 : 12 métriques de rythme envoyées à AnalyticsService (Creator Hub > Analytics), SANS donnée personnelle (aucun nom, aucun identifiant
 -- en champ : AnalyticsService rattache lui-même l'événement au joueur). Tout appel est sous pcall ; service indisponible (Studio, panne) = rien.
 -- Débit : au plus 1 événement par seconde et par joueur (file de 16 par joueur, la plus ancienne jetée au-delà), vidée par Telemetry.step.
@@ -50448,7 +50588,7 @@ end
 
 return Telemetry
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="StarterPlayer" referent="RBX133"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX132"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX106"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
+<Item class="StarterPlayer" referent="RBX134"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX133"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX107"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
 -- Interface 100 % générée par code (aucune image à importer).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -54308,7 +54448,7 @@ do
 		end
 	end)
 end
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX107"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX108"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
 -- Animations locales (aucun coût réseau). Chaque animation est activable dans Config.Animations et exécutée par Easing.guard :
 -- sous pcall, et désactivée pour la session si elle lève une erreur. Les valeurs (courbes, phases, confettis) viennent du module
 -- pur Easing, testé hors de Roblox. Aucune animation n'est nécessaire au gameplay.
@@ -55003,7 +55143,7 @@ task.spawn(function()
 		end)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX108"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX109"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
 -- Cinématiques courtes, aux moments clés seulement : intro (la ferme, Mère Poule, les œufs, le but) et mini tutoriel au premier lancement,
 -- première zone débloquée, premier pet rare. Toutes skippables (bouton, Entrée, manette B), réglables dans Config.Cinematics, exécutées
 -- sous pcall (Easing.guard), et JAMAIS bloquantes : le joueur garde le contrôle de son personnage, le jeu continue, la caméra est
@@ -55921,7 +56061,7 @@ replay.Event:Connect(function(kind)
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX109"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX110"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
 -- Ambiance propre à chaque zone : en entrant dans un domaine (ou en revenant à l'arène), l'éclairage, l'atmosphère et la teinte de l'image
 -- glissent doucement vers les réglages de Config.LIGHTING (zone de lumière : Config.lightingZoneAt ; modification locale : n'affecte que ce joueur). Coupable avec
 -- Config.Animations.zoneAmbience. Une erreur désactive l'ambiance pour la session sans gêner le jeu.
@@ -56074,7 +56214,7 @@ task.spawn(function()
 		task.wait(0.5)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX110"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX111"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
 -- Masque les zones (territoires) éloignées du joueur : au-delà de Config.Culling.cullAt studs du bord d'une zone, ses Parts passent en transparence locale totale
 -- (LocalTransparencyModifier = 1) et ses lumières, particules, faisceaux, feux et étiquettes allumés sont coupés (retenus dans Culling.held) ; en dessous de showAt,
 -- seuls ceux-là sont rallumés (un effet éteint par le jeu ou par LightLod reste éteint). Rien n'est détruit ni
@@ -56164,7 +56304,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX111"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX112"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
 -- Niveau de détail des effets (lot graphismes, budget mobile) : au plus Config.GRAPHICS.perf.maxPointLights PointLight de la carte sont allumées (les plus proches de la
 -- caméra, à moins de lightRange studs, choix de Graphics.selectLights) ; les émetteurs de particules, faisceaux, feux, fumées et étincelles au-delà de fxCullAt studs sont
 -- coupés et rallumés sous fxShowAt (hystérésis de Culling.decide). Rien n'est détruit ni déplacé ; seules les propriétés Enabled changent, et SEULEMENT pour les objets que ce
@@ -56310,7 +56450,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX112"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX113"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
 -- Applique ReplicatedStorage/EggAura (pur, testé) : chaque œuf taggé « EggAura » par Builder.egg (tapis, portés, posés, nids) reçoit, s'il est parmi les plus
 -- proches de la caméra, un halo néon de la couleur de sa rareté (pulsation lente) ; un œuf protégé (attribut ShieldUntil dans le futur : bouclier de base ;
 -- attribut Guarded : nid surveillé par un gardien) reçoit en plus une bulle translucide. AUCUNE PointLight (budget de LightLod : <= 4 allumées).
@@ -56485,7 +56625,7 @@ conn = RunService.RenderStepped:Connect(function()
 		folder:Destroy()
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX113"><Properties><string name="Name">EnvAnim</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EnvAnim (lot 25 : environnement vivant ; P3-6 eau vivante, P3-8 animations d'environnement).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX114"><Properties><string name="Name">EnvAnim</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EnvAnim (lot 25 : environnement vivant ; P3-6 eau vivante, P3-8 animations d'environnement).
 -- Hôte Roblox de ReplicatedStorage/EnvAnim (pur, testé) : lit et écrit les objets réels, rien d'autre. CLIENT seulement, rien n'est répliqué.
 --   * Décor : CFrame d'objets EXISTANTS (herbe GfxTuft, fleurs, feuillage Leaves, drapeaux, auvents, paille), rotation autour d'un pivot ;
 --     CFrame d'origine remise EXACTEMENT hors rayon, en pause (attribut EnvAnimOff sur workspace) et à l'arrêt. Aucune Part de carte ajoutée.
@@ -56944,7 +57084,7 @@ conn = RunService.Heartbeat:Connect(function(dt)
 		shutdown(err)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX114"><Properties><string name="Name">Tooltips</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Tooltips   (lot 24, G_SUIVI_DEMANDES P4-5)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX115"><Properties><string name="Name">Tooltips</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Tooltips   (lot 24, G_SUIVI_DEMANDES P4-5)
 -- INFOBULLES courtes et non intrusives : survol de la souris (après TooltipsData.HOVER_DELAY), APPUI LONG au toucher (TooltipsData.LONG_PRESS, l'action
 -- du bouton n'est alors pas déclenchée au relâchement) et sélection à la MANETTE. Explications : vendre, agrandir, protéger, ouvrir, combattre, et les
 -- boutons fixes du HUD (Nav_*). Règles et textes : module pur TooltipsData (testé hors de Roblox) ; icônes PNG publiées par le serveur (dossier Icons),
@@ -57174,7 +57314,7 @@ player:GetAttributeChangedSignal("CineActive"):Connect(function()
 		hide(nil)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX115"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : les pets regardent le joueur proche)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX116"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : les pets regardent le joueur proche)
 -- Hôte Roblox de ReplicatedStorage/PetGaze (pur, testé) : UNE seule boucle à Config.PET_GAZE.hz (<= 10 Hz) qui choisit les pets qui regardent le joueur
 -- local (pets de la base, balise Bob ; suiveurs À L'ARRÊT, balise Follower) dans un rayon de ~25 studs, les plus proches d'abord, au plus 12 (6 sur
 -- mobile ou qualité basse), et pose sur eux l'attribut LOCAL « GazeAt » (position du joueur). Le lacet lissé est appliqué par les boucles qui déplacent
@@ -57266,7 +57406,7 @@ task.spawn(function()
 		task.wait(director.cfg.dt)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX116"><Properties><string name="Name">ProtectionsUi</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/ProtectionsUi (LOT 22 : boutique des protections de la base)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX117"><Properties><string name="Name">ProtectionsUi</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/ProtectionsUi (LOT 22 : boutique des protections de la base)
 -- Ouverture : menu de la base (ligne « Protections de la base » de Client.client.lua, via l'événement local ReplicatedStorage.OpenProtections) ou invite locale
 -- « Protections » sur le panneau récapitulatif posé devant sa propre base (tag ProtSign). AFFICHAGE SEULEMENT : l'état vient des attributs du joueur publiés
 -- par le serveur (Defense.view) ; chaque bouton envoie une intention (protBuy, protRobux, protRepair) que le serveur revalide entièrement.
@@ -57642,7 +57782,7 @@ for _, p in ipairs(CollectionService:GetTagged("ProtSign")) do
 	watchSign(p)
 end
 CollectionService:GetInstanceAddedSignal("ProtSign"):Connect(watchSign)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX117"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX118"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
 -- Effet de révélation d'un œuf, 100 % dessiné par le code (Frames, UIGradient, UIStroke, UICorner, TweenService) : étoile lumineuse centrale
 -- colorée selon la rareté, halo, rayons qui tournent, anneaux qui s'étendent, étincelles, libellé « ŒUF SECRET ». Aucun asset externe.
 -- Le style (nombre de rayons, d'anneaux, de particules) vient de Reveal.style : l'option mobile le réduit. Aucune erreur ne sort d'ici.
@@ -57757,7 +57897,7 @@ function RevealFx.play(parent, style, center)
 end
 
 return RevealFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX118"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX119"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
 -- Écran de tirage « machine à sous » (rareté / taille / mutation) avant la révélation d'un œuf : 3 colonnes qui défilent comme des rouleaux, ralentissent et
 -- s'arrêtent une à une (secousse et étincelles à chaque arrêt), bannière « SECRET ! » sur un tirage secret, phénix lumineux avec cercle runique dès le
 -- palier Légendaire. 100 % dessiné par le code ; le plan (positions, arrêts) vient de Reveal.slotPlan et le résultat affiché est TOUJOURS le tirage réel.
@@ -57946,7 +58086,7 @@ function SlotFx.play(parent, plan, cell, opts)
 end
 
 return SlotFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX119"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX120"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
 -- Arène des pets (PvE) : écran d'équipe (3 pets de la collection, type affiché), choix de l'étage de la tour, écran de combat (barres de PV, icônes de type,
 -- flèche d'avantage, journal court, minuteur de tour), écran de résultat avec récompenses. 100 % code. Le client N'ENVOIE QU'UNE INTENTION par tour
 -- (« attack », « skill », « swapN ») : tout le résultat vient du serveur (événements rejoués ici). Aucune erreur ne sort d'ici.
@@ -58856,7 +58996,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 end
 
 return BattleUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX120"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX121"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
 -- Intro de combat, 3 s au maximum, passable (tap après 1 s) : deux bandeaux glissent depuis les bords (joueur à gauche, adversaire à droite) avec portrait, nom, ligue,
 -- trophées, ratio « 124 V / 37 D (77 %) » et 3 vignettes de pets (type + compteur de rareté) ; « VS » qui frappe (échelle 2 -> 1, secousse 0,3 s, son « fanfare » à 0,5) ;
 -- flèche d'avantage de type ; décompte 3-2-1 si demandé. 100 % code. Le plan vient de ReplicatedStorage/IntroPlan (pur). Rien ne s'exécute à l'import, aucun require.
@@ -59081,7 +59221,7 @@ function BattleIntro.play(parent, plan, opts)
 end
 
 return BattleIntro
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX121"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX122"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
 -- Construit l'écran de combat : une scène 3D dans un ViewportFrame (fond de ciel, sol de sable ou d'herbe, décor en arc, deux socles circulaires lumineux, une créature
 -- par camp : copie du modèle Blender du pet publiée par le serveur dans ReplicatedStorage.PetModels si elle tient dans le budget, sinon créature procédurale ;
 -- caméra fixe en léger angle), la carte de l'adversaire (haut à droite : nom, niveau, barre de PV verte, points d'état de l'équipe), la carte du
@@ -60682,7 +60822,7 @@ function BattleScene.create(o)
 end
 
 return BattleScene
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX122"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX123"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
 -- Exécute le plan d'éclosion calculé par ReplicatedStorage/HatchPlan (10 animations, une par rareté). 100 % dessiné par le code : Frames, TextLabels, UICorner,
 -- UIGradient, UIStroke, TweenService, plus un ColorCorrectionEffect temporaire (teinte / désaturation) et le champ de vision de la caméra (zoom). Aucun asset.
 -- Tout est sous pcall ; durée <= 8 s ; l'œuf, la caméra et l'interface sont TOUJOURS restitués (fin normale, passage par un tap, erreur, ou chien de garde à durée + 0,6 s).
@@ -61442,7 +61582,7 @@ function HatchFx.play(parent, plan, opts)
 end
 
 return HatchFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX123"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX124"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
 -- Scène d'éclosion 3D INDÉPENDANTE du monde : un ViewportFrame plein écran (sa propre caméra, son propre éclairage Ambient / LightColor / LightDirection),
 -- un socle 3D, un fond en dégradé aux couleurs de la rareté. Rien n'est posé dans workspace : ni brouillard, ni streaming, ni décor ne peuvent la gêner.
 -- Déroulé et nombres : ReplicatedStorage/Shared/Hatch3DPlan (pur, testé) ; animation du pet : ReplicatedStorage/Shared/PetAnim (Hatch puis Happy).
@@ -62354,7 +62494,7 @@ function Hatch3D.new(deps)
 end
 
 return Hatch3D
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX124"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX125"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
 -- Anime PAR PIÈCE les pets Blender posés dans le monde (tag « Bob », hors pets procéduraux « PetFace » qui ont déjà leur visage animé) avec
 -- ReplicatedStorage/Shared/PetAnim en mode « cframe » : les pièces ancrées par le serveur sont déplacées localement (racine.CFrame * repos * pose),
 -- rien n'est répliqué, aucun coût réseau. État par pet : PetAnim.worldState (Hatch puis Happy juste après l'éclosion, Walk s'il se déplace, Sleep la nuit,
@@ -62506,7 +62646,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX125"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX126"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
 -- Effets d'attaque par type (Feu, Eau, Plante, Glace, Foudre, Terre, Ciel, Ombre, Lumière) pour l'écran de combat : attaque de base (0,5 s) et spécial (1,2 s, cercle runique sous
 -- l'attaquant + secousse 0,4 s), plus le texte d'efficacité flottant. 100 % dessiné par le code (Frames, TextLabels, UICorner, UIGradient, UIStroke, TweenService), aucun asset.
 -- Les DONNÉES viennent de ReplicatedStorage/TypeFx (table DATA, exposée plus tard comme Config.TYPE_FX) et sont PASSÉES en paramètre : ce module n'a aucun require et
@@ -62906,7 +63046,7 @@ function TypeFx.floatText(parent, text, rgb, x, y)
 end
 
 return TypeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX126"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX127"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
 -- Montée de niveau de la maison (REFONTE lot 5, D.4), côté client : échafaudage de bois (Parts temporaires locales), nuage de poussière + onde (VfxKit),
 -- l'ancienne maison s'enfonce, la nouvelle monte avec squash & stretch. Le calendrier vient du module pur Upgrade (4,5 s) ; la bannière, la fanfare et les
 -- confettis viennent de la notification serveur « levelup » (au début de la fête). Le serveur garde la nouvelle maison sous le sol puis la remet en place
@@ -63189,7 +63329,7 @@ function BaseUpgradeFx.start(env)
 end
 
 return BaseUpgradeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX127"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX128"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
 -- REFONTE lot 6 : interface de l'énigme de la Mère Poule. Tout est local au joueur et sous pcall ; le serveur reste autoritaire (le client n'envoie que
 -- des intentions : « henGo », « henExplain », « henHint », « henReplay »).
 --  - bulle de dialogue en bas (texte écrit à Config.HEN.bubbleCps caractères/s, « Suivant », boutons selon le contexte, passable) ;
@@ -63663,7 +63803,7 @@ function HenUi.start(ctx)
 end
 
 return HenUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX128"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX129"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
 -- Construit l'écran d'évolution : bouton ✨ à droite, panneau avec la liste des pets de la base (prêt / doublons manquants / interdit / forme 2), détail du pet choisi
 -- (gains de revenu et de force, les 3 doublons que le SERVEUR sacrifiera), confirmation en DEUX appuis (« Évoluer » puis « Confirmer », la 2e étape expire en 4 s),
 -- retour visuel de 1 s au plus. TOUTE la logique (états, textes, disposition) vient du module pur EvolveLayout (testé) ; ici : uniquement des instances.
@@ -64085,7 +64225,7 @@ function EvolveUi.start(ctx)
 end
 
 return EvolveUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX129"><Properties><string name="Name">TradeUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TradeUi   (lot 21 : échanges entre joueurs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">TradeUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TradeUi   (lot 21 : échanges entre joueurs)
 -- Interface client des échanges : liste des joueurs proches (bouton du menu Plus), invitation reçue (Accepter / Refuser), fenêtre à deux côtés « Ton offre » /
 -- « Son offre » avec ton inventaire (touche un pet ou un œuf pour l'ajouter ou le retirer), pièces facultatives, bouton Confirmer bloqué quelques secondes après
 -- chaque modification (anti « bait and switch »), état « Prêt » des deux côtés. Icônes PNG (IconKeys) ; sans icône publiée : pastille de couleur de rareté
@@ -64530,7 +64670,7 @@ function TradeUi.start(ctx)
 end
 
 return TradeUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">ActivitiesUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, étiquettes des coffres)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">ActivitiesUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, étiquettes des coffres)
 -- AFFICHAGE SEULEMENT : le serveur (ServerScriptService/Activities) envoie un instantané par le remote « Act » ; ici on le montre et on n'envoie que
 -- l'action « act » ({ k = "hit" | "inc" | "snap" }), que le serveur revalide entièrement (phase, distance, délai, plafonds). Comptes à rebours : heure du
 -- SERVEUR de l'instantané + temps écoulé depuis sa réception (jamais l'horloge locale du joueur). Montants : texte exact calculé par le serveur.
@@ -64852,7 +64992,7 @@ function ActivitiesUi.start(o)
 end
 
 return ActivitiesUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
 -- Icônes de richesse dessinées par le code (Frames, UICorner, UIStroke, UIGradient) : 1 pièce, petite pile, grosse pile, coffre.
 -- Aucune image ni identifiant. Retourne le conteneur ; aucune erreur ne sort d'ici (pcall) : nil si la construction échoue.
 local CoinIcon = {}

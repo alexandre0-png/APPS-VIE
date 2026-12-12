@@ -95,6 +95,7 @@ game_tree = [
         item("ModuleScript", "HouseDecor", read("ServerScriptService/HouseDecor.lua")),  # lot 8B : meubles des maisons (lots 18 et 19)
         item("ModuleScript", "TradeSys", read("ServerScriptService/TradeSys.lua")),  # lot 21 : échanges entre joueurs (serveur)
         item("ModuleScript", "Protections", read("ServerScriptService/Protections.lua")),  # lot 22 : protections de base achetables (pièces + Robux)
+        item("ModuleScript", "AntiTeleport", read("ServerScriptService/AntiTeleport.lua")),  # audit sécurité : règles pures du contrôle de déplacement
         item("ModuleScript", "Telemetry", read("ServerScriptService/Telemetry.lua"))]),  # lot 9 : mesures AnalyticsService
     item("StarterPlayer", "StarterPlayer", children=[
         item("StarterPlayerScripts", "StarterPlayerScripts", children=[

@@ -742,28 +742,38 @@ local function lockedByOther(rec)
 	return type(rec) == "table" and rec.lock ~= nil and rec.lock ~= Data.SERVER_ID and os.time() - (tonumber(rec.t) or 0) < LOCK_TTL
 end
 
--- Retourne (données, nePasSauvegarder). Données = nil si impossible de charger sans risque.
+-- Retourne (données, nePasSauvegarder, dateDeLaDernièreSauvegardeStockée). Données = nil si impossible de charger sans risque.
 function Data.load(player)
 	if not store or apiBlocked then
 		return Data.default(), true
 	end
 	for attempt = 1, 8 do
-		local lockedElsewhere = false
+		local lockedElsewhere, newerSeen, seen = false, false, nil
 		local ok, result = pcall(function()
 			return store:UpdateAsync(key(player), function(old)
+				lockedElsewhere, newerSeen, seen = false, false, old
 				if lockedByOther(old) then
 					lockedElsewhere = true
 					return nil -- annule l'écriture
 				end
-				return { v = unwrap(old), lock = Data.SERVER_ID, t = os.time() }
+				local inner = unwrap(old)
+				if type(inner) == "table" and (tonumber(inner.ver) or 1) > VERSION then
+					newerSeen = true -- audit sécurité (MOYEN 4) : profil d'une version plus récente = lecture seule : AUCUN verrou posé (il ne serait
+					return nil -- jamais libéré, la session ne sauvegarde pas, et bloquerait le joueur LOCK_TTL secondes ailleurs)
+				end
+				return { v = inner, lock = Data.SERVER_ID, t = os.time() }
 			end)
 		end)
+		if ok and newerSeen then
+			result = seen -- écriture annulée : on lit l'enregistrement vu par la transformation
+		end
 		if ok and not lockedElsewhere then
-			local d, newer = merge(unwrap(result))
+			local raw = unwrap(result)
+			local d, newer = merge(raw)
 			if newer then
 				logWarn("Data", player.Name .. " : données d'une version plus récente du jeu, sauvegarde désactivée pour ne rien écraser")
 			end
-			return d, newer
+			return d, newer, (type(raw) == "table" and tonumber(raw.last)) or 0 -- 3e valeur : date de la dernière sauvegarde stockée (0 : aucun profil)
 		end
 		if ok then
 			logWarn("Data", player.Name .. " est encore verrouillé sur un autre serveur (" .. attempt .. "/8)")
@@ -784,8 +794,10 @@ end
 local saving = {} -- clé -> true tant qu'une sauvegarde de cette clé est en cours (évite les écritures concurrentes)
 
 -- release = true : libère le verrou (départ du joueur). Refuse d'écrire si un autre serveur a pris le verrou.
+-- notAfter (facultatif, os.time) : profil d'un joueur PARTI (sauvegarde différée) : refuse d'écrire si le profil stocké a été sauvegardé APRÈS cet
+-- instant (le joueur a joué ailleurs depuis : on n'écrase pas un profil plus récent par un ancien). Retourne alors (false, "stale").
 -- Réessaie jusqu'à SAVE_RETRIES fois. Retourne true si la sauvegarde a réussi.
-function Data.save(player, d, release)
+function Data.save(player, d, release, notAfter)
 	if not store or not d or apiBlocked then
 		return false
 	end
@@ -807,13 +819,19 @@ function Data.save(player, d, release)
 			d[f] = 1e300
 		end
 	end
-	local success = false
+	local success, stale = false, false
 	for attempt = 1, SAVE_RETRIES do
 		local abort = false
 		local ok, err = pcall(function()
 			store:UpdateAsync(k, function(old)
+				abort, stale = false, false
 				if lockedByOther(old) then
 					abort = true
+					return nil
+				end
+				local cur = unwrap(old)
+				if type(notAfter) == "number" and type(cur) == "table" and (tonumber(cur.last) or 0) > notAfter then
+					stale = true -- audit sécurité (MOYEN 5) : sauvegardé ailleurs depuis : ce profil est périmé
 					return nil
 				end
 				local rec = { v = d, t = os.time() }
@@ -823,6 +841,10 @@ function Data.save(player, d, release)
 				return rec
 			end)
 		end)
+		if ok and stale then
+			logWarn("Data", player.Name .. " : profil sauvegardé ailleurs depuis, ancienne sauvegarde différée abandonnée")
+			break
+		end
 		if ok and not abort then
 			success = true
 			break
@@ -838,7 +860,7 @@ function Data.save(player, d, release)
 		task.wait(1.5 * attempt)
 	end
 	saving[k] = nil
-	return success
+	return success, (stale and "stale" or nil)
 end
 
 ---------------------------------------------------------------- Journal serveur du Corbeau (RavenLog)

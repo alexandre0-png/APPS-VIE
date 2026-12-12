@@ -14,6 +14,10 @@ Les cases sont à cocher au fur et à mesure.
 ## 0quindecies. Perf client et hub (2026-12-12) : rien n'a été vu dans Studio
 
 - [ ] **À regarder dans Studio** : près de ta base, les pets respirent et les œufs sautent/tremblent comme avant ; en t'éloignant (> 90 studs), ils bougent un peu moins souvent, puis se figent au-delà de 220 studs ; en revenant, tout reprend. Les barrières de zone verrouillées pulsent quand tu es proche et deviennent traversables dès le chapitre réussi. Une lumière éteinte par le jeu dans un domaine lointain ne se rallume pas en y revenant.
+## 0quindecies. Correctifs de l'audit sécurité (2026-12-12) : rien n'a été joué dans Studio
+- [ ] **Faux positifs du contrôle de déplacement** (Studio, 2 joueurs, et si possible un vrai serveur avec un téléphone) : courir longtemps avec le passe Vitesse, sauter, monter les escaliers des maisons, tomber du haut d'un toit, prendre chaque portail, sortir du Château, mourir et réapparaître, tomber hors de la carte (sauvetage) : tu ne dois JAMAIS être ramené en arrière. Toute ligne jaune `[AntiCheat] ... remis en place` sans triche = faux positif : note ce que tu faisais.
+- [ ] **Vol** : voler un œuf sur un nid et sur la base d'un ami : le maintien du bouton marche comme avant (rien ne doit être refusé si tu tiens jusqu'au bout).
+- [ ] **Achat d'un passe en jeu** (après publication, vrai achat) : le passe doit être actif tout de suite. S'il ne l'est qu'après reconnexion, dis-le-moi (confirmation `UserOwnsGamePassAsync` trop lente).
 
 ## 0quaterdecies. Recalibrage de l'économie sans tapis (2026-12-12) : rien n'a été joué dans Studio
 

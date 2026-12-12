@@ -4873,7 +4873,9 @@ do
 				rawget(p.Character:FindFirstChild("HumanoidRootPart"), "__props").Position = RT.vec(np.X, 3, np.Z)
 			end
 			RT.step(1)
+			RT.pressHold(nestPrompt, e1)
 			RT.fire(RT.services.ProximityPromptService, "PromptTriggered", nestPrompt, e1)
+			RT.pressHold(nestPrompt, e2)
 			RT.fire(RT.services.ProximityPromptService, "PromptTriggered", nestPrompt, e2) -- même instant
 			RT.step(1)
 			local s1, s2 = snapshot(e1), snapshot(e2)
@@ -6643,6 +6645,7 @@ do
 			rawget(root, "__props").Position = RT.vec(pos.X, 3, pos.Z)
 			rawget(root, "__props").CFrame = RT.cf(pos.X, 3, pos.Z)
 			RT.now = RT.now + 5
+			RT.pressHold(prompt, p)
 			RT.fire(RT.services.ProximityPromptService, "PromptTriggered", prompt, p)
 			RT.step(0.3)
 		end
@@ -6700,6 +6703,7 @@ do
 				rawget(root, "__props").CFrame = RT.cf(np.X, 3, np.Z)
 				RT.now = RT.now + 5
 				RT.step(1)
+				RT.pressHold(nestPrompt, p)
 				RT.fire(RT.services.ProximityPromptService, "PromptTriggered", nestPrompt, p)
 				RT.step(0.5)
 				local carrying = false
@@ -7820,6 +7824,7 @@ do
 			rawget(root, "__props").CFrame = RT.cf(x, 3, z)
 		end
 		local function trigger(p, prompt)
+			RT.pressHold(prompt, p)
 			RT.fire(RT.services.ProximityPromptService, "PromptTriggered", prompt, p)
 		end
 		local function snapshot(p)
@@ -8942,6 +8947,7 @@ do
 			rawget(root, "__props").CFrame = RT.cf(x, 3, z)
 		end
 		local function trigger(p, prompt)
+			RT.pressHold(prompt, p)
 			RT.fire(RT.services.ProximityPromptService, "PromptTriggered", prompt, p)
 		end
 		local function prompts(kind)
@@ -9782,6 +9788,7 @@ do
 		sC.data.played = 7200
 		local prompt = sB.plot.pads[iB2].content:FindFirstChild("Egg"):FindFirstChildOfClass("ProximityPrompt")
 		RT.now = RT.now + 1
+		RT.pressHold(prompt, C)
 		RT.fire(RT.services.ProximityPromptService, "PromptTriggered", prompt, C)
 		RT.step(0.5)
 		check7("Vol physique : branché sur le journal (entrée « p ») et le bouclier post-vol de 5 min contre les corbeaux", #sB.data.stealLog == 2 and sB.data.stealLog[1].k == "p" and sB.data.stealLog[1].n == "Cyd" and sB.data.raven.sh - tnow() > 290)
@@ -9985,8 +9992,10 @@ do
 		local mk = receipt(7006, "POL-OK", "CoinPack")
 		check7("PolicyService : un produit sans hasard (Sac de pièces) reste livrable à un joueur restreint", mk == PS.PurchaseGranted)
 		local PSV = RT.services.MarketplaceService
+		RT.ownedPasses = { [cfg.PASSES.Lucky.id] = true, [cfg.PASSES.ExtraSlots.id] = true } -- audit sécurité (MOYEN 8) : la possession est confirmée par UserOwnsGamePassAsync
 		RT.fire(PSV, "PromptGamePassPurchaseFinished", F, cfg.PASSES.Lucky.id, true)
 		RT.fire(PSV, "PromptGamePassPurchaseFinished", F, cfg.PASSES.ExtraSlots.id, true)
+		RT.ownedPasses = nil
 		check7("PolicyService restreint (lot 18) : le passe Revenus +10 % (Lucky) est livré, comme +4 emplacements", sF.passes.Lucky == true and sF.passes.ExtraSlots == true)
 		RT.removePlayer(F)
 		RT.step(1)
@@ -11439,7 +11448,7 @@ end)()
 		opts.hook = opts.hook or loopGuard
 		return newRuntime(opts)
 	end }
-	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1", "lot18", "volgardes", "securite", "agenda", "trade", "protections", "activities", "tour", "lot26" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
+	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1", "lot18", "volgardes", "securite", "agenda", "trade", "protections", "activities", "tour", "lot26", "securite_audit" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

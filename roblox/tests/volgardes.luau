@@ -224,6 +224,7 @@ return function(env)
 		rawget(root, "__props").Position = RT.vec(c.X, c.Y, c.Z)
 	end
 	T.trigger = function(pr, p)
+		RT.pressHold(pr, p)
 		RT.fire(RT.services.ProximityPromptService, "PromptTriggered", pr, p)
 		T.sync(p)
 		RT.step(0.3)
@@ -278,6 +279,7 @@ return function(env)
 		RT.step(0.4)
 		local pr = T.prompt(n)
 		if pr then
+			RT.pressHold(pr, p)
 			RT.fire(RT.services.ProximityPromptService, "PromptTriggered", pr, p)
 		end
 		RT.step(0.2)
