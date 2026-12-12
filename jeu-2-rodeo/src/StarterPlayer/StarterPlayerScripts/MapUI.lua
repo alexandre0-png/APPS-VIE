@@ -234,7 +234,7 @@ local function drawBiome(art, id)
 	end
 end
 
--- Cadenas dessine (anse en anneau + corps) sur un voile sombre : ile verrouillee.
+-- Cadenas (image Blender ou dessin anse en anneau + corps) sur un voile sombre : ile verrouillee.
 local function lockOverlay(art)
 	local veil = Instance.new("Frame")
 	veil.Name = "LockVeil"
@@ -243,6 +243,10 @@ local function lockOverlay(art)
 	veil.BorderSizePixel = 0
 	veil.Size = UDim2.fromScale(1, 1)
 	veil.Parent = art
+	-- cadenas Blender (UIImages) s'il est approuve, sinon dessin anse + corps
+	if UiKit.image(veil, "LockImage", "cadenas", UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(64, 64)) then
+		return
+	end
 	local shackle = UiKit.shape(veil, "Shackle", UI.Veil, UDim2.fromScale(0.5, 0.4), UDim2.fromOffset(34, 34), 0, 999)
 	shackle.BackgroundTransparency = 1
 	UiKit.stroke(shackle, 6, Color3.fromRGB(220, 224, 232))

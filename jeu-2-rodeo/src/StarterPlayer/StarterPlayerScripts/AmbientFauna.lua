@@ -4,8 +4,11 @@
 -- comptee par le serveur). Le plan (positions, budgets) vient de FaunaPlan (pur, teste). Budgets : MaxBuffalo (9)
 -- buffles de 9 pieces, MaxBirds (2) oiseaux de 4 pieces. Tout est cree/detruit hors des images critiques et nettoye
 -- hors course. NON VERIFIE hors Studio : l'apparence et la hauteur du sol (on reprend celle du cavalier).
+-- Oiseau : modele Blender APPROUVE (Assets.Ambient.Bird, copie « AmbientBird » dans ReplicatedStorage.WildRushDecor par
+-- le serveur) passe au garde-fou Decor (hauteur BirdHeight, <= 8 pieces) ; absent ou hors gabarit => oiseau voxel.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local FaunaPlan = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("FaunaPlan"))
+local AssetGauge = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("AssetGauge"))
 
 local AmbientFauna = {}
 AmbientFauna.__index = AmbientFauna
@@ -45,7 +48,51 @@ local function buildBuffalo()
 	return m
 end
 
+AmbientFauna.BirdHeight = 1.1 -- studs (l'oiseau voxel fait ~1 stud)
+AmbientFauna.BirdMaxLen = 1.8
+
+-- Oiseau approuve (copie du gabarit serveur), pivot centre-bas ; nil si absent ou refuse (un seul warn par gabarit).
+local birdRejected = false
+local function approvedBird()
+	local folder = not birdRejected and ReplicatedStorage:FindFirstChild("WildRushDecor")
+	local template = folder and folder:FindFirstChild("AmbientBird")
+	if not template then
+		return nil
+	end
+	local ok, copy = pcall(function()
+		return template:Clone()
+	end)
+	if not ok or not copy then
+		return nil
+	end
+	local fits = AssetGauge.guard(copy, "Decor", {
+		Id = "AmbientBird",
+		Target = AmbientFauna.BirdHeight,
+		MaxLen = AmbientFauna.BirdMaxLen,
+	}, { CFrame = CFrame, Enum = Enum, warn = warn, print = print })
+	if not fits then
+		birdRejected = true -- jamais reessaye : oiseau voxel pour toute la session
+		copy:Destroy()
+		return nil
+	end
+	for _, d in ipairs(copy:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+		end
+	end
+	copy.Name = "DecorBird"
+	return copy
+end
+
+-- Retour : modele, hauteur du pivot au-dessus du point d'appui (0 : pivot centre-bas ; 0,3 : centre du corps voxel).
 local function buildBird()
+	local art = approvedBird()
+	if art then
+		return art, 0
+	end
 	local m = Instance.new("Model")
 	m.Name = "DecorBird"
 	local body = block(m, "Body", Vector3.new(0.7, 0.6, 1.0), Color3.fromRGB(40, 38, 44), CFrame.new(0, 0.3, 0))
@@ -53,7 +100,7 @@ local function buildBird()
 	block(m, "Beak", Vector3.new(0.15, 0.15, 0.35), Color3.fromRGB(240, 150, 40), CFrame.new(0, 0.78, -0.82))
 	block(m, "Tail", Vector3.new(0.3, 0.1, 0.6), Color3.fromRGB(30, 28, 34), CFrame.new(0, 0.35, 0.7))
 	m.PrimaryPart = body
-	return m
+	return m, 0.3
 end
 
 -- deps : { getRoot, isActive, getGroundY, getObstacles = () -> set d'Instances ou nil }
@@ -167,8 +214,8 @@ function AmbientFauna:Update(dt)
 					and obstacle.Position.Z > rz - 90
 					and FaunaPlan.birdWanted(obstacle.Position.X, obstacle.Position.Z, self.BirdCount)
 				then
-					local bird = buildBird()
-					local top = tier.Position + Vector3.new(0, tier.Size.Y / 2 + 0.3, 0) -- pivot = centre du corps (y local 0,3)
+					local bird, lift = buildBird()
+					local top = tier.Position + Vector3.new(0, tier.Size.Y / 2 + lift, 0) -- pivot du modele au-dessus du sommet
 					bird.Parent = self.Folder
 					bird:PivotTo(CFrame.new(top) * CFrame.Angles(0, math.rad(20 + (self.Seed * 47) % 120), 0))
 					self.Birds[obstacle] = bird

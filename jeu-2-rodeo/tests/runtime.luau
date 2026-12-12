@@ -1729,10 +1729,7 @@ do
 					bubble.Visible == true and bubble:FindFirstChild("Text").Text:find("RATÉ", 1, true) ~= nil
 				)
 				advance(1.7)
-				check(
-					"client : tutoriel : la consigne revient apres le rate",
-					bubble:FindFirstChild("Text").Text == t2
-				)
+				check("client : tutoriel : la consigne revient apres le rate", bubble:FindFirstChild("Text").Text == t2)
 				UpdateRemote.OnClientEvent:Fire("Tutorial", view(3, { Done = 2 }))
 				advance(0.1)
 				check("client : tutoriel : etape 3 silencieuse (rien a l'ecran)", bubble.Visible == false)
@@ -1747,7 +1744,10 @@ do
 				-- fin : etat termine + RunEnded -> « Bravo ! » puis retour au hub
 				local hubBefore = #rawget(Remotes.HubEnter, "_firedServer")
 				-- ordre reel du serveur : bonus de depart (Tutorial.ensureGrant), puis etat termine, puis RunEnded
-				UpdateRemote.OnClientEvent:Fire("Message", "BONUS DE DÉPART : TU PEUX PAYER TA PREMIÈRE AMÉLIORATION")
+				UpdateRemote.OnClientEvent:Fire(
+					"Message",
+					"BONUS DE DÉPART : TU PEUX PAYER TA PREMIÈRE AMÉLIORATION"
+				)
 				UpdateRemote.OnClientEvent:Fire("Tutorial", view(14, { Done = 3 }))
 				UpdateRemote.OnClientEvent:Fire("RunEnded", {
 					Distance = 200,
@@ -2844,6 +2844,25 @@ do
 			"hub : controles du bateau visibles sans panneau",
 			gui.Play.Visible == true and gui.MountPicker.Visible == true and gui.ZooButton.Visible == true
 		)
+		do
+			-- images Blender (UIImages) branchees : icones des tuiles, piece du compteur, logo au-dessus de JOUER
+			local icons = require("../src/ReplicatedStorage/WildRush/UIImages").Icons
+			local function imageOf(root, name)
+				local d = root and root:FindFirstChild(name, true)
+				return d and d.ClassName == "ImageLabel" and d.Image or nil
+			end
+			check(
+				"hub : icone ZOO = image zoo_maison, ALBUM = image album (sinon dessin)",
+				imageOf(gui.ZooButton, "Image") == icons.zoo_maison
+					and imageOf(gui.CollectionButton, "Image") == icons.album
+			)
+			check("hub : piece du compteur = image piece", imageOf(gui, "CoinIcon") == icons.piece)
+			local logo = gui:FindFirstChild("Logo")
+			check(
+				"hub : logo WILD RUSH pose (image logo_wild_rush, non cliquable)",
+				logo ~= nil and logo.Image == icons.logo_wild_rush and logo.Active == false and logo.Visible == true
+			)
+		end
 		local requested0 = #rawget(Remotes.ProgressRequest, "_firedServer")
 		gui:FindFirstChild("ZooButton").Activated:Fire()
 		advance(0.1)
@@ -2949,7 +2968,10 @@ do
 		local album = gui:FindFirstChild("AlbumRoot")
 		local function albumText(needle)
 			for _, d in ipairs(album:GetDescendants()) do
-				if (d.ClassName == "TextLabel" or d.ClassName == "TextButton") and tostring(d.Text):find(needle, 1, true) then
+				if
+					(d.ClassName == "TextLabel" or d.ClassName == "TextButton")
+					and tostring(d.Text):find(needle, 1, true)
+				then
 					return d
 				end
 			end
@@ -2970,18 +2992,33 @@ do
 		)
 		check("album : compteur des especes capturees (Buffle + Zebre)", albumText("2/51 découvertes") ~= nil)
 		check(
-			"album : vignettes des especes (grille non vide), capturees en 3D, autres en silhouette « ? »",
+			"album : vignettes des especes (grille non vide), capturees en image Blender ou en 3D, autres en silhouette « ? »",
 			album:FindFirstChild("Cell_Buffalo", true) ~= nil
-				and album:FindFirstChild("Cell_Buffalo", true):FindFirstChild("Photo3D", true) ~= nil
+				and (album:FindFirstChild("Cell_Buffalo", true):FindFirstChild("PhotoImage", true) ~= nil or album
+					:FindFirstChild("Cell_Buffalo", true)
+					:FindFirstChild("Photo3D", true) ~= nil)
 				and album:FindFirstChild("Cell_Elephant", true) ~= nil
 				and album:FindFirstChild("Cell_Elephant", true):FindFirstChild("Unknown", true) ~= nil
 		)
+		do
+			-- vignette d'espece approuvee (UIImages.Species) a la place de l'apercu 3D ; sans image : ViewportFrame
+			local species = require("../src/ReplicatedStorage/WildRush/UIImages").Species
+			local img = album:FindFirstChild("Cell_Buffalo", true):FindFirstChild("PhotoImage", true)
+			check(
+				"album : vignette du buffle = UIImages.Species.Buffalo (sinon apercu 3D)",
+				(species.Buffalo ~= nil and img ~= nil and img.Image == species.Buffalo)
+					or (species.Buffalo == nil and img == nil)
+			)
+		end
 		check(
 			"album : badge Doré sur le buffle (variante doree possedee)",
 			album:FindFirstChild("Cell_Buffalo", true):FindFirstChild("Badge") ~= nil
 		)
 		check("album : budget <= 12 apercus 3D par page", countClass(album, "ViewportFrame") <= 12)
-		check("album : filtres par ile (Toutes + 5 iles)", albumText("Savane 2/10") ~= nil and albumText("Antique 0/12") ~= nil)
+		check(
+			"album : filtres par ile (Toutes + 5 iles)",
+			albumText("Savane 2/10") ~= nil and albumText("Antique 0/12") ~= nil
+		)
 		album:FindFirstChild("Open_Buffalo", true).Activated:Fire()
 		check(
 			"album : fiche au clic (nom, rarete, variantes, habitat)",

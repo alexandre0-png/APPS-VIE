@@ -3,6 +3,8 @@
 -- blanches, maison de poupe a toit sombre, dirigeables creme, nuages voxel, canon de depart sur la proue) et une parcelle
 -- cloturee par habitat (sol de la zone, abri, mare, arbres, decors selon le niveau 1-9 ; parcelles libres « LIBRE »).
 -- Les anciens FBX de bateau/enclos (blender/make_structures.py, juges laids) ne sont plus utilises ici.
+-- Lot art3 decor : parcelles capturees en enclos-dioramas Blender par biome (Assets.penFor, repli penPlan) et decor sobre
+-- de la poupe (etal, tour de guet sur tuile, tonneaux : Assets.Buildings / Tiles / Props, omis s'ils ne chargent pas).
 -- Lot bateau V5 (blender/v5_bateau.py) : coque d'etape, canon de depart et ciel en modeles Blender APPROUVES
 -- (Assets.Boat / Assets.Cannon / Assets.Ambient), poses sur le plan ZooDeck apres le garde-fou AssetGauge (famille
 -- Structure, taille du plan +-3 %, avant = Assets.ModelFront). Le moindre echec (chargement, gabarit) => version
@@ -218,11 +220,28 @@ local function penText(kind, entry, meta)
 end
 
 -- Une parcelle (enclos) : modele « Pen » pose au centre `center` (dessus du pont). Animal promene si capture.
+-- Parcelle capturee : enclos-diorama Blender du biome de l'habitat (BoatFactory.approvedPen) ; s'il manque ou sort du
+-- gabarit, plan procedural ZooDeck.penPlan inchange. Parcelles libres / ??? : toujours procedurales.
 function BoatFactory.buildPen(parent, center: Vector3, entry, slot: number)
-	local specs, meta = ZooDeck.penPlan(entry)
+	local art, scale, biome
+	if ZooDeck.kindOf(entry) == "animal" then
+		art, scale, biome = BoatFactory.approvedPen(entry)
+	end
+	local specs, meta
+	if art then
+		specs, meta = ZooDeck.penArtPlan(entry)
+	else
+		specs, meta = ZooDeck.penPlan(entry)
+	end
 	local pen = Instance.new("Model")
 	pen.Name = "Pen"
 	local parts = makeAll(pen, specs, center)
+	if art then
+		art:PivotTo(CFrame.new(center) * CFrame.Angles(0, ZooDeck.PenArtYaw, 0)) -- pivot centre-bas : sol sur le pont
+		art.Parent = pen
+		pen:SetAttribute("Biome", biome)
+	end
+	pen:SetAttribute("PenSource", art and "blender" or "procedural")
 	pen:SetAttribute("Kind", meta.Kind)
 	pen:SetAttribute("Level", meta.Level)
 	pen:SetAttribute("Slot", slot)
@@ -236,8 +255,15 @@ function BoatFactory.buildPen(parent, center: Vector3, entry, slot: number)
 	pen.Parent = parent
 	if meta.Kind == "animal" then
 		local animal, halfLength = BoatFactory.zooAnimal(entry.Species)
-		local rect = ZooDeck.wanderRect(meta.Level, halfLength)
-		local base = center + Vector3.new(rect.cx, 0.6, rect.cz) -- sur le sol de l'enclos (epaisseur 0,6)
+		local rect, floor
+		if art then
+			rect = ZooDeck.penArtWander(halfLength, scale)
+			floor = rect.y -- dessus du sol du diorama
+		else
+			rect = ZooDeck.wanderRect(meta.Level, halfLength)
+			floor = 0.6 -- sol procedural (epaisseur 0,6)
+		end
+		local base = center + Vector3.new(rect.cx, floor, rect.cz)
 		animal:PivotTo(CFrame.new(base))
 		-- promenade dans l'enclos (client, HubZoo : deplacement local uniquement), bornee au rectangle interieur
 		animal:SetAttribute("HubPen", base)
@@ -277,6 +303,24 @@ function BoatFactory.approvedModel(id: number?, target: number, name: string)
 	end
 	model.Name = name
 	return model, math.max(b.sx, b.sz)
+end
+
+-- Enclos-diorama approuve du biome de l'habitat (Assets.penFor : 12 biomes x 3 apparences) pour une parcelle capturee :
+-- garde-fou Structure (plus grande dimension XZ = PenSize +-3 %, avant = Assets.ModelFront). Retour : modele, echelle
+-- (studs/m, ZooDeck.penArtScale), biome ; nil si absent, non charge ou hors gabarit (l'appelant garde l'enclos procedural).
+function BoatFactory.approvedPen(entry)
+	local biome = ZooDeck.penBiome(entry)
+	local id = Assets.penFor and Assets.penFor(biome, ZooDeck.levelOf(entry))
+	local model, longest = BoatFactory.approvedModel(id, ZooDeck.PenSize, "PenArt")
+	local scale = model and ZooDeck.penArtScale(longest)
+	if not scale then
+		if model then
+			model:Destroy()
+		end
+		return nil
+	end
+	model:SetAttribute("Biome", biome)
+	return model, scale, biome
 end
 
 -- Coque d'etape approuvee pour `rows` rangees : modele, etape (Assets.Boat[i]) et echelle (studs/m), ou nil.
@@ -394,6 +438,42 @@ local function mountSky(sky, rows: number, seed: number, base: Vector3): boolean
 	return ok
 end
 
+-- Decor du pont (Assets.Buildings / Props / Tiles, lot art3) aux places de ZooDeck.deckProps : chaque modele passe le
+-- garde-fou (Structure : plus grande dimension XZ ; Decor : hauteur), facade vers la camera. Un modele absent ou hors
+-- gabarit est omis ; la tour de guet n'est posee que sur son socle (tuile du biome). Retour : nombre de modeles poses.
+function BoatFactory.mountDeckProps(props, rows: number, zone: string?, base: Vector3): number
+	local placed, plinthTop = 0, nil
+	for _, item in ipairs(ZooDeck.deckProps(rows, zone)) do
+		local group = Assets[item.Group]
+		local id = type(group) == "table" and group[item.Key] or nil
+		local model, longest
+		if type(id) == "number" and (not item.OnPlinth or plinthTop) then
+			if item.Family == "Structure" then
+				model, longest = BoatFactory.approvedModel(id, item.Target, "Prop_" .. item.Key)
+			else
+				model = AssetLoader.guard(AssetLoader.clone(id), item.Family, {
+					Id = id,
+					Target = item.Target,
+					FrontAxis = Assets.ModelFront,
+				})
+			end
+		end
+		if model then
+			model.Name = "Prop_" .. item.Key
+			local y = item.OnPlinth and plinthTop or 0
+			model:PivotTo(CFrame.new(base + Vector3.new(item.x, y, item.z)) * CFrame.Angles(0, item.Yaw or 0, 0))
+			AssetLoader.asDecor(model)
+			model.Parent = props
+			placed += 1
+			if item.Plinth then
+				plinthTop = ZooDeck.plinthTop(item.Key, longest or 0)
+			end
+		end
+	end
+	props:SetAttribute("Placed", placed)
+	return placed
+end
+
 -- origin : point de la coque (y = hauteur de vol). Entries = { {Zone, Species, Captured, Level, Empty} } (Progress.hubLayout).
 function BoatFactory.build(origin: Vector3, tier: number, entries)
 	local model = Instance.new("Model")
@@ -447,6 +527,11 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 	sky:SetAttribute("Source", skyArt and "blender" or "procedural")
 	sky.Parent = model
 
+	local props = Instance.new("Model")
+	props.Name = "DeckProps" -- etal, tour de guet, tonneaux (modeles approuves ; rien si aucun ne charge)
+	pcall(BoatFactory.mountDeckProps, props, rows, ZooDeck.mainZone(list), base)
+	props.Parent = model
+
 	model:SetAttribute("BoatSource", art and "blender" or "procedural")
 	model:SetAttribute("DeckY", deckY)
 	model:SetAttribute("PenCount", penCount)
@@ -491,7 +576,7 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 	model:SetAttribute("FreePens", free)
 	-- pieces de la scene (hors animaux et visiteurs, modeles approuves) : comparees au budget ZooDeck ([HubDiag])
 	local partCount = 0
-	local scene = { BoatHull = true, LaunchCannon = true, Sky = true, Pen = true }
+	local scene = { BoatHull = true, LaunchCannon = true, Sky = true, Pen = true, DeckProps = true }
 	for _, child in ipairs(model:GetChildren()) do
 		if scene[child.Name] then
 			for _, d in ipairs(child:GetDescendants()) do

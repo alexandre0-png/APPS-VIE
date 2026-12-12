@@ -21,6 +21,7 @@ local HudLayout = require(WildRush:WaitForChild("HudLayout"))
 local MenuModel = require(WildRush:WaitForChild("MenuModel"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local HabitatPerks = require(WildRush:WaitForChild("HabitatPerks"))
+local UIImageKit = require(WildRush:WaitForChild("UIImageKit")) -- images Blender (UIImages), repli sur le dessin
 
 local ZooUI = {}
 ZooUI.__index = ZooUI
@@ -171,6 +172,9 @@ end
 
 -- Chevron dessine (deux barres) dans un bouton : aucune police requise (◀ ▶ de la reference).
 local function chevron(parent, dir)
+	if UIImageKit.arrow(parent, dir) then
+		return
+	end
 	for i, rot in ipairs({ dir < 0 and -45 or 45, dir < 0 and 45 or -45 }) do
 		local bar = Instance.new("Frame")
 		bar.Name = "Chevron" .. i
@@ -276,7 +280,7 @@ function ZooUI.new(gui, remote, getCoins, opts)
 		self:Close()
 	end)
 	close.Name = "Close"
-	for i, rot in ipairs({ 45, -45 }) do
+	for i, rot in ipairs(UIImageKit.closeImage(close) and {} or { 45, -45 }) do
 		local bar = Instance.new("Frame")
 		bar.Name = "Cross" .. i
 		bar.BackgroundColor3 = WHITE
@@ -645,19 +649,25 @@ function ZooUI:RenderMenu()
 	-- recette a encaisser EN GROS (piece dessinee, montant, gros bouton vert)
 	order += 1
 	local cash = card(self.content, "Cash", order, 92, ROW)
-	local coin = Instance.new("Frame")
-	coin.Name = "CoinIcon"
-	coin.BackgroundColor3 = GOLD
-	coin.BorderSizePixel = 0
-	coin.AnchorPoint = Vector2.new(0, 0.5)
-	coin.Position = UDim2.new(0, 12, 0.5, 0)
-	coin.Size = UDim2.fromOffset(44, 44)
-	coin.Parent = cash
-	round(coin, 22)
-	local cs = Instance.new("UIStroke")
-	cs.Thickness = 3
-	cs.Color = EDGE
-	cs.Parent = coin
+	-- piece Blender (UIImages « piece ») si approuvee, sinon disque dore dessine
+	local coin = UIImageKit.image(cash, "CoinIcon", "piece", UDim2.new(0, 12, 0.5, 0), UDim2.fromOffset(44, 44))
+	if coin then
+		coin.AnchorPoint = Vector2.new(0, 0.5)
+	else
+		coin = Instance.new("Frame")
+		coin.Name = "CoinIcon"
+		coin.BackgroundColor3 = GOLD
+		coin.BorderSizePixel = 0
+		coin.AnchorPoint = Vector2.new(0, 0.5)
+		coin.Position = UDim2.new(0, 12, 0.5, 0)
+		coin.Size = UDim2.fromOffset(44, 44)
+		coin.Parent = cash
+		round(coin, 22)
+		local cs = Instance.new("UIStroke")
+		cs.Thickness = 3
+		cs.Color = EDGE
+		cs.Parent = coin
+	end
 	label(cash, "Recette du zoo", UDim2.fromOffset(66, 6), UDim2.new(0.56, -66, 0, 26), { color = TITLE, max = 20 })
 	local amount = label(
 		cash,

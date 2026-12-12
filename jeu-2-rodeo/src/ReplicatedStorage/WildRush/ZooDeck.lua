@@ -528,9 +528,149 @@ function ZooDeck.variant(i: number, count: number): number
 	return (math.floor(finite(i, 1)) - 1) % c + 1
 end
 
--- Budget total de la scene du zoo pour n enclos (bateau + ciel + canon + parcelles au niveau max) : borne superieure.
+-- ENCLOS-DIORAMAS BLENDER (lot art3 decor, blender/v5_pens.py ; Assets.PenBiome / Assets.penFor) ---------------------------
+-- Mesures du modele en metres : sol 11 x 11 (gabarit 11,14 avec les coulures), dessus du sol a 1,5 m, poteaux a +-5,15,
+-- centre libre (aucun decor) |x|, |y| < 3 ; avant = -Y Blender (facade de l'abri). Pose : plus grande dimension XZ ramenee
+-- a PenSize (garde-fou Structure +-3 %), lacet PenArtYaw pour que la facade et le decor bas regardent la camera (+Z) et
+-- que les grands elements (fond +Y Blender) passent du cote proue, derriere l'animal.
+ZooDeck.PenArt = { Span = 11.14, Top = 1.5, Fence = 5.15, Free = 2.6 }
+ZooDeck.PenArtYaw = math.pi
+ZooDeck.PenArtMinWander = 0.6 -- l'animal bouge toujours un peu (studs), sans jamais sortir de la cloture
+
+-- Biome d'enclos (cle de Assets.PenBiome) par zone du zoo (Hub.Zones), puis exceptions par espece (habitat naturel).
+ZooDeck.PenBiomeOfZone = {
+	Savanna = "Savanna",
+	Jungle = "Jungle",
+	Glacier = "Mountain",
+	Polar = "Arctic",
+	Antique = "Ruins",
+	Arctic = "Taiga",
+	Aquatic = "Lake",
+}
+ZooDeck.PenBiomeOfSpecies = {
+	Crocodile = "Lake",
+	Hippo = "Lake",
+	Bear = "Taiga",
+	Horse = "Farm",
+	Panda = "Cherry",
+	Deer = "Meadow",
+	Seal = "Arctic",
+}
+
+function ZooDeck.penBiome(entry: any): string
+	if type(entry) ~= "table" then
+		return "Savanna"
+	end
+	return ZooDeck.PenBiomeOfSpecies[entry.Species] or ZooDeck.PenBiomeOfZone[entry.Zone] or "Savanna"
+end
+
+-- Echelle reelle (studs par metre) d'un enclos-diorama dont la plus grande dimension XZ mesuree vaut `longest` studs ;
+-- nil si la mesure sort de +-ModelTolerance autour de PenSize (le modele n'est alors pas utilise).
+function ZooDeck.penArtScale(longest: number): number?
+	local m = finite(longest, 0)
+	if m <= 0 or math.abs(m / ZooDeck.PenSize - 1) > ZooDeck.ModelTolerance then
+		return nil
+	end
+	return m / ZooDeck.PenArt.Span
+end
+
+-- Promenade de l'animal dans un enclos-diorama (repere de la parcelle) : le centre reste dans le carre libre du modele
+-- (moins la demi-longueur quand elle tient), le CORPS ne depasse jamais la cloture (marge FenceMargin). y = dessus du sol.
+function ZooDeck.penArtWander(halfLength: number, scale: number)
+	local s = math.max(finite(scale, 0), 0)
+	local h = math.max(finite(halfLength, 0), 0)
+	local fenceIn = ZooDeck.PenArt.Fence * s - ZooDeck.FenceMargin - h -- centre : corps entier dans la cloture
+	local free = ZooDeck.PenArt.Free * s - h -- centre : corps entier dans le carre libre (si possible)
+	local half = math.max(math.min(math.max(free, ZooDeck.PenArtMinWander), fenceIn), 0)
+	return { cx = 0, cz = 0, hx = half, hz = half, y = ZooDeck.PenArt.Top * s }
+end
+
+-- Parcelle a enclos-diorama : seulement le panneau (le modele porte sol, cloture et decor). Meme meta que penPlan.
+function ZooDeck.penArtPlan(entry: any)
+	local specs, meta = ZooDeck.penPlan(entry)
+	local out = {}
+	for _, sp in ipairs(specs) do
+		if sp.N == "SignPost" or sp.N == "Sign" then
+			table.insert(out, sp)
+		end
+	end
+	return out, meta
+end
+
+-- DECOR DU PONT (Assets.Buildings / Props / Tiles, lot art3) --------------------------------------------------------------
+-- Quelques modeles sobres dans les coins de la poupe, de part et d'autre de la maison (x +-8,4) et de ses caisses
+-- (x +-12,6), derriere les visiteurs (z = derniere rangee + 9,3) : etal de marche a gauche, tour de guet sur un socle
+-- (tuile du biome de l'ile la plus avancee) a droite, tonneaux pres de l'etal. Target = plus grande dimension XZ (studs,
+-- famille Structure) ou hauteur (famille Decor). Repere de la coque (y = pont). Tout ou rien n'est requis : chaque modele
+-- absent est simplement omis (le pont reste celui du bateau).
+ZooDeck.PropsBudget = 20
+ZooDeck.TileTop = 2.1 -- dessus des tuiles (m) : socle de la tour de guet
+ZooDeck.TileSpan = { grass = 4.46, sand = 4.02, ice = 4.22, water = 4.0 } -- plus grande dimension XZ (m, manifest)
+ZooDeck.TileOfZone = {
+	Savanna = "sand",
+	Jungle = "grass",
+	Glacier = "ice",
+	Polar = "ice",
+	Antique = "grass",
+	Arctic = "ice",
+	Aquatic = "water",
+}
+
+-- Zone de l'ile la plus avancee parmi les parcelles (derniere entree avec une zone), Savanna par defaut.
+function ZooDeck.mainZone(entries: any): string
+	local zone = "Savanna"
+	if type(entries) == "table" then
+		for _, e in ipairs(entries) do
+			if type(e) == "table" and type(e.Zone) == "string" and ZooDeck.TileOfZone[e.Zone] then
+				zone = e.Zone
+			end
+		end
+	end
+	return zone
+end
+
+function ZooDeck.deckProps(rows: number, zone: string?)
+	local d = ZooDeck.deck(rows)
+	local hz = d.ZBack - 7
+	local tile = ZooDeck.TileOfZone[zone or ""] or "sand"
+	return {
+		{
+			Group = "Buildings",
+			Key = "market_stall",
+			Family = "Structure",
+			Target = 8.5,
+			x = -19,
+			z = hz,
+			Yaw = math.pi,
+		},
+		{ Group = "Props", Key = "barrels", Family = "Decor", Target = 2.6, x = -24.5, z = hz + 2.2, Yaw = 0.4 },
+		{ Group = "Tiles", Key = tile, Family = "Structure", Target = 6, x = 19.5, z = hz, Yaw = 0, Plinth = true },
+		{
+			Group = "Buildings",
+			Key = "watchtower",
+			Family = "Structure",
+			Target = 4.6,
+			x = 19.5,
+			z = hz,
+			Yaw = math.pi,
+			OnPlinth = true,
+		},
+	}
+end
+
+-- Hauteur (studs) du dessus d'une tuile-socle posee avec la plus grande dimension XZ `longest` (studs).
+function ZooDeck.plinthTop(tile: string, longest: number): number
+	local span = ZooDeck.TileSpan[tile] or 4
+	return ZooDeck.TileTop * math.max(finite(longest, 0), 0) / span
+end
+
+-- Budget total de la scene du zoo pour n enclos (bateau + ciel + canon + decor du pont + parcelles au niveau max).
 function ZooDeck.partBudget(n: number): number
-	return ZooDeck.BoatBudget + ZooDeck.SkyBudget + ZooDeck.CannonBudget + ZooDeck.slots(n) * ZooDeck.PenBudget
+	return ZooDeck.BoatBudget
+		+ ZooDeck.SkyBudget
+		+ ZooDeck.CannonBudget
+		+ ZooDeck.PropsBudget
+		+ ZooDeck.slots(n) * ZooDeck.PenBudget
 end
 
 return ZooDeck

@@ -3,6 +3,8 @@
 -- quelque chose a recuperer (MenuModel.hubBadges), plus le petit bouton « + » a cote des pieces (ouvre la boutique).
 -- Positions : HudLayout.hub (pur, sans chevauchement). Noms d'instances conserves (ZooButton, MissionsButton,
 -- CollectionButton, MapButton, ShopButton) : le client et les tests les retrouvent par leur nom.
+-- Images Blender (UIImages) : icones des tuiles (UiKit.icon), piece du compteur et logo WILD RUSH au-dessus de la pile
+-- JOUER (HudLayout.hub().Logo, seulement s'il reste assez de vue 3D) ; sans image approuvee, dessins d'origine / rien.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local HudLayout = require(WildRush:WaitForChild("HudLayout"))
@@ -63,6 +65,13 @@ function HubMenu.new(gui)
 	local plus = UiKit.bigButton(gui, "CoinsPlus", "+", "Gold", true, 26)
 	plus.Visible = false
 	self.plus = plus
+	-- logo du jeu (ecran principal = le bateau) : image seule, jamais cliquable ; absent sans image approuvee
+	local logo = UiKit.image(gui, "Logo", "logo_wild_rush")
+	if logo then
+		logo.AnchorPoint = Vector2.new(0, 0)
+		logo.Visible = false
+	end
+	self.logo = logo
 	return self
 end
 
@@ -80,6 +89,13 @@ function HubMenu:Layout(H)
 	if H.CoinsPlus then
 		applyRect(self.plus, H.CoinsPlus)
 	end
+	self.logoRoom = H.Logo ~= nil
+	if self.logo and H.Logo then
+		applyRect(self.logo, H.Logo)
+	end
+	if self.logo then
+		self.logo.Visible = self.shown == true and self.logoRoom
+	end
 end
 
 -- Visibilite des tuiles (et du « + ») ; zooEnabled = false cache le bouton Zoo (zoo en pause cote serveur).
@@ -88,6 +104,10 @@ function HubMenu:SetVisible(on, zooEnabled)
 		b.Visible = on and (id ~= "Zoo" or zooEnabled ~= false)
 	end
 	self.plus.Visible = on
+	self.shown = on
+	if self.logo then
+		self.logo.Visible = on and self.logoRoom == true
+	end
 end
 
 -- Pastilles rouges d'apres la vue Progress (MenuModel.hubBadges). missionsDone : annonce serveur depuis la vue.
@@ -104,8 +124,20 @@ end
 function HubMenu:StyleCoins(label, inHub)
 	local icon = label:FindFirstChild("CoinIcon")
 	if not icon then
-		icon = UiKit.shape(label, "CoinIcon", UiKit.UI.Coin, UDim2.new(0, -20, 0.5, 0), UDim2.fromOffset(26, 26), 0, 13) -- (dans la marge gauche de 42 px)
-		UiKit.stroke(icon, 2, UiKit.UI.PanelEdge)
+		local isImage
+		icon, isImage = UiKit.imageOr(
+			label,
+			"CoinIcon",
+			"piece",
+			UiKit.UI.Coin,
+			UDim2.new(0, -20, 0.5, 0),
+			UDim2.fromOffset(26, 26),
+			0,
+			13
+		) -- (dans la marge gauche de 42 px)
+		if not isImage then
+			UiKit.stroke(icon, 2, UiKit.UI.PanelEdge)
+		end
 		local pad = Instance.new("UIPadding")
 		pad.Name = "CoinPad"
 		pad.Parent = label

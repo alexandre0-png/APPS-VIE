@@ -44,7 +44,11 @@ do
 	local decorFolder = Instance.new("Folder")
 	decorFolder.Name = "WildRushDecor"
 	decorFolder.Parent = ReplicatedStorage
-	for key, id in pairs(Assets.Decor) do
+	local decorIds = table.clone(Assets.Decor)
+	if type(Assets.Ambient) == "table" and type(Assets.Ambient.Bird) == "number" then
+		decorIds.AmbientBird = Assets.Ambient.Bird -- oiseau perche (AmbientFauna, client) ; absent => oiseau procedural
+	end
+	for key, id in pairs(decorIds) do
 		task.spawn(function()
 			local okDecor, model = pcall(AssetLoader.clone, id)
 			if okDecor and model then

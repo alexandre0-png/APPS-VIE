@@ -109,6 +109,9 @@ function HudLayout.jumpZone(viewW: number, viewH: number)
 	return rect(math.floor(x), math.floor(y), s, s)
 end
 
+-- Part minimale de la hauteur laissee a la vue 3D du zoo quand le logo est pose (au-dessus des seuils testes 15 % / 12 %).
+HudLayout.LogoFreeShare = { Portrait = 0.2, Landscape = 0.16 }
+
 function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 	local w, h = finite(viewW, 800), finite(viewH, 600)
 	if w < 100 or h < 100 then
@@ -235,7 +238,18 @@ function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 	out.Message = rect(msgX + math.floor((areaW - mw) / 2), msgTop, mw, mh)
 	-- haut de la pile du bas : la bulle du tutoriel au bateau s'arrete au-dessus (information pour TutorialUI)
 	out.ControlsTop = out.MountPicker.y
-	-- espace libre pour la vue 3D (entre le message et la pile JOUER)
+	-- logo du jeu (image 2:1, UIImages.logo_wild_rush) juste au-dessus de la pile JOUER, centre sur elle ; seulement s'il
+	-- reste au moins LogoFreeShare de la hauteur pour la vue 3D (sinon nil : pas de logo, rien d'autre ne bouge)
+	local lh = math.clamp(math.floor(h * 0.08), 36, 80)
+	local lw = math.min(lh * 2, jw)
+	lh = math.floor(lw / 2)
+	local logoY = out.MountPicker.y - 6 - lh
+	local needFree = math.ceil(h * (portrait and HudLayout.LogoFreeShare.Portrait or HudLayout.LogoFreeShare.Landscape))
+	if logoY - out.Message.bottom >= needFree then
+		out.Logo = rect(cx - math.floor(lw / 2), logoY, lw, lh)
+		out.ControlsTop = out.Logo.y
+	end
+	-- espace libre pour la vue 3D (entre le message et la pile JOUER, logo compris)
 	out.FreeTop, out.FreeBottom = out.Message.bottom, out.ControlsTop
 	return out
 end

@@ -53,6 +53,7 @@ function HubPanel.new(gui, deps)
 	self.title = title
 	local close =
 		UiKit.button(panel, "Close", "X", UDim2.new(1, -56, 0, 8), UDim2.new(0, 48, 0, 48), UiKit.rgb(Theme.Button.Red))
+	UiKit.closeImage(close) -- croix Blender (UIImages) si approuvee, sinon « X »
 	close.Activated:Connect(function()
 		deps.onClose()
 	end)

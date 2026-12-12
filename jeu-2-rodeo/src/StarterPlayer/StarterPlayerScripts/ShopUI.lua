@@ -15,6 +15,7 @@ local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 local ShopModel = require(WildRush:WaitForChild("ShopModel"))
 local ShopPreview = require(WildRush:WaitForChild("ShopPreview"))
 local Launch = require(WildRush:WaitForChild("Launch"))
+local UIImageKit = require(WildRush:WaitForChild("UIImageKit")) -- images Blender (UIImages), repli sur le dessin
 
 local ShopUI = {}
 ShopUI.__index = ShopUI
@@ -286,9 +287,9 @@ function ShopUI:_build()
 		color = GOLD,
 		maxText = 28,
 	})
-	button(panel, "X", UDim2.new(0, 48, 0, 44), UDim2.new(1, -60, 0, 6), RED, function()
+	UIImageKit.closeImage(button(panel, "X", UDim2.new(0, 48, 0, 44), UDim2.new(1, -60, 0, 6), RED, function()
 		self:Close()
-	end)
+	end))
 
 	local tabBar = Instance.new("ScrollingFrame")
 	tabBar.Name = "Tabs"

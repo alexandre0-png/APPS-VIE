@@ -1,8 +1,11 @@
 -- UiKit : briques d'interface communes du client (police, couleurs, contour, coins arrondis, etiquettes, boutons).
 -- Habillage seul : aucune regle de jeu ici. Partage par WildRushClient et ses ecrans (ReviveUI, EndScreenUI, HubPanel...).
+-- Images Blender (UIImages, lot art4) : UiKit.image / imageOr / icon / chevron / badge / closeImage les posent quand
+-- l'id approuve existe ; sinon le dessin en Frame d'origine (repli) est garde a l'identique.
 -- Regles de lisibilite (sortie) : cibles tactiles >= 44 px (MIN_TOUCH), texte mis a l'echelle jamais sous 14 px (MIN_TEXT).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Theme = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("Theme"))
+local UIImageKit = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("UIImageKit"))
 
 local UiKit = {}
 
@@ -255,6 +258,10 @@ function UiKit.badge(parent, size)
 	dot.Active = false
 	dot.ZIndex = (parent.ZIndex or 1) + 3
 	dot.Parent = parent
+	if UiKit.image(dot, "BadgeImage", "notif_pastille") then
+		dot.BackgroundTransparency = 1 -- image de pastille (sa visibilite suit toujours celle du cadre « Badge »)
+		return dot
+	end
 	UiKit.round(dot, math.floor(s / 2))
 	UiKit.stroke(dot, 2, UiKit.WHITE)
 	return dot
@@ -280,6 +287,20 @@ local function shape(parent, name, color, pos, size, rot, radius)
 end
 UiKit.shape = shape
 
+UiKit.UIImages = UIImageKit.UIImages
+-- Image Blender approuvee (UIImageKit.image) ou nil : l'appelant garde son dessin.
+UiKit.image = UIImageKit.image
+UiKit.closeImage = UIImageKit.closeImage
+
+-- Image si elle existe, sinon forme pleine (shape) : meme nom, meme place. Retour : instance, true si c'est l'image.
+function UiKit.imageOr(parent, name, imageName, color, pos, size, rot, radius)
+	local img = UiKit.image(parent, name, imageName, pos, size)
+	if img then
+		return img, true
+	end
+	return shape(parent, name, color, pos, size, rot, radius), false
+end
+
 -- Chevron dessine (« < » ou « > ») : deux barres epaisses tournees, aucune police requise. dir = -1 (gauche) ou 1.
 function UiKit.chevron(parent, dir, color)
 	local holder = Instance.new("Frame")
@@ -291,6 +312,9 @@ function UiKit.chevron(parent, dir, color)
 	holder.Size = UDim2.fromScale(0.5, 0.6)
 	holder.ZIndex = (parent.ZIndex or 1) + 1
 	holder.Parent = parent
+	if UiKit.image(holder, "Arrow", dir < 0 and "fleche_gauche" or "fleche_droite") then
+		return holder
+	end
 	local c = color or UiKit.WHITE
 	local x = dir < 0 and 0.42 or 0.58
 	shape(holder, "Top", c, UDim2.fromScale(x, 0.3), UDim2.fromScale(0.9, 0.2), dir < 0 and -45 or 45, 3)
@@ -326,7 +350,8 @@ function UiKit.hexSegment(parent, name, filled, pos, size)
 	return seg
 end
 
--- Icones des boutons du bateau, dessinees en Frame (formes simples ; aucun emoji, aucun asset) dans un carre parent.
+-- Icones des boutons du bateau : image Blender (UiKit.IconImages) si approuvee, sinon dessin en Frame (formes simples,
+-- aucun emoji) dans un carre parent.
 local ICONS = {}
 function ICONS.Zoo(p) -- maison d'enclos : toit (losange), murs, porte
 	shape(p, "Roof", Color3.fromRGB(70, 60, 56), UDim2.fromScale(0.5, 0.36), UDim2.fromScale(0.5, 0.5), 45, 4)
@@ -360,6 +385,8 @@ function ICONS.Shop(p) -- sac : corps dore, anse, piece
 	shape(p, "Coin", Color3.fromRGB(255, 236, 140), UDim2.fromScale(0.5, 0.63), UDim2.fromScale(0.2, 0.2), 0, 999)
 end
 UiKit.IconKinds = { "Zoo", "Missions", "Collection", "Map", "Shop" }
+-- Image Blender de chaque icone du bateau (UIImages.Icons) ; le dessin ICONS reste le repli.
+UiKit.IconImages = { Zoo = "zoo_maison", Missions = "missions", Collection = "album", Map = "carte", Shop = "boutique" }
 
 -- Dessine l'icone `kind` dans parent (carre « Icon » centre). Retourne le cadre de l'icone.
 function UiKit.icon(parent, kind)
@@ -371,10 +398,16 @@ function UiKit.icon(parent, kind)
 	holder.SizeConstraint = Enum.SizeConstraint.RelativeXX
 	holder.ZIndex = (parent.ZIndex or 1) + 1
 	holder.Parent = parent
+	local imageName = UiKit.IconImages[kind] or kind
+	if UiKit.image(holder, "Image", imageName) then
+		holder:SetAttribute("IconSource", "image")
+		return holder
+	end
 	local draw = ICONS[kind]
 	if draw then
 		draw(holder)
 	end
+	holder:SetAttribute("IconSource", "drawn")
 	return holder
 end
 

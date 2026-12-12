@@ -6,6 +6,8 @@
 -- Budget : au plus AlbumModel.MAX_VIEWPORTS apercus 3D actifs (grille + fiche), tous detruits au changement de page, de
 -- filtre et a la fermeture ; une seule boucle de rotation, branchee tant que l'album est ouvert.
 -- Donnees : vue Progress (Discovered, Seen, Variants, Zoo) ; n'envoie rien au serveur.
+--   * vignette d'espece Blender (UIImages.Species, lot art4) quand elle existe : image plate « PhotoImage » a la place
+--     de l'apercu 3D (moins couteux, hors budget des ViewportFrame) ; sinon ViewportFrame comme avant.
 -- NON VERIFIE hors Studio : le rendu reel des ViewportFrame ; structure, textes et budget testes sous Lune (mocks).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -40,6 +42,10 @@ end
 local function closeButton(parent, onClick)
 	local b = UiKit.bigButton(parent, "Close", "", "Red", true, 20)
 	b.Size = UDim2.fromOffset(52, 52)
+	if UiKit.closeImage(b) then
+		b.Activated:Connect(onClick)
+		return b
+	end
 	for i, rot in ipairs({ 45, -45 }) do
 		UiKit.shape(b, "Bar" .. i, UiKit.WHITE, UDim2.fromScale(0.5, 0.46), UDim2.fromScale(0.62, 0.14), rot, 3)
 	end
@@ -179,6 +185,24 @@ local function fallbackModel(colors)
 end
 
 -- Apercu 3D d'une fiche capturee dans `parent`. Refuse au-dela du budget. Ne leve jamais d'erreur.
+-- Vignette d'espece approuvee (UIImages.Species[id]) ; nil si absente (l'appelant pose alors l'apercu 3D).
+local function speciesImage(parent, entry)
+	local id = UiKit.UIImages.Species[entry.Id]
+	if type(id) ~= "string" then
+		return nil
+	end
+	local img = Instance.new("ImageLabel")
+	img.Name = "PhotoImage"
+	img.BackgroundTransparency = 1
+	img.BorderSizePixel = 0
+	img.Active = false
+	img.Image = id
+	img.ScaleType = Enum.ScaleType.Fit
+	img.Size = UDim2.fromScale(1, 1)
+	img.Parent = parent
+	return img
+end
+
 function AlbumUI:_viewport(parent, entry)
 	if #self.viewports >= AlbumModel.MAX_VIEWPORTS then
 		return nil
@@ -314,7 +338,9 @@ function AlbumUI:_cell(entry, x, y, g)
 	photo.Parent = card
 	UiKit.round(photo, 10)
 	if captured then
-		self:_viewport(photo, entry)
+		if not speciesImage(photo, entry) then
+			self:_viewport(photo, entry)
+		end
 	else
 		silhouette(photo)
 	end
@@ -465,7 +491,9 @@ function AlbumUI:ShowDetail(entry)
 	UiKit.round(big, 14)
 	UiKit.stroke(big, 2, UiKit.UI.PanelEdge)
 	if entry.Captured then
-		self.detailVf = self:_viewport(big, entry)
+		if not speciesImage(big, entry) then
+			self.detailVf = self:_viewport(big, entry)
+		end
 	else
 		silhouette(big)
 	end
