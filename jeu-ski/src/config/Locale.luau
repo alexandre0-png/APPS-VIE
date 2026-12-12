@@ -48,6 +48,24 @@ Locale.Strings = {
 	},
 }
 
+-- Fusionne un lot de textes (sans écraser les clés existantes).
+function Locale.merge(strings: { [string]: { [string]: string } })
+	for key, entry in strings do
+		if Locale.Strings[key] == nil then
+			Locale.Strings[key] = entry
+		end
+	end
+end
+
+-- Textes de l'interface (session Interface) : fichier séparé, fusionné au chargement dans Roblox.
+-- Sous Lune (tests) `script` n'existe pas : le pcall échoue et les tests appellent Locale.merge eux-mêmes.
+local okUI, uiStrings = pcall(function()
+	return require(script.Parent.LocaleUI)
+end)
+if okUI then
+	Locale.merge(uiStrings)
+end
+
 -- Retourne le texte de `key` dans `lang`, sinon dans la langue par défaut, sinon la clé elle-même.
 function Locale.get(key: string, lang: string?): string
 	local entry = Locale.Strings[key]

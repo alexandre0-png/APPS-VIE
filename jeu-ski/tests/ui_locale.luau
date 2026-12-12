@@ -1,0 +1,195 @@
+-- Tests localisation de l'interface : toutes les clés présentes dans les 6 langues, aucune chaîne en dur dans le code UI,
+-- aucune clé utilisée mais absente, aucun dépassement de longueur, marqueurs {nom} identiques dans toutes les langues.
+local fs = require("@lune/fs")
+local H = require("./lib/harness")
+local Locale = require("../src/config/Locale")
+local LocaleUI = require("../src/config/LocaleUI")
+local UI = require("../src/config/UI")
+local Tracks = require("../src/config/Tracks")
+local MapLayout = require("../src/config/MapLayout")
+local Text = require("../src/shared/UI/Text")
+
+Locale.merge(LocaleUI)
+local text = Text.new(Locale)
+
+local function len(s: string): number
+	return utf8.len(s) or #s
+end
+
+local function entryOf(key)
+	local e = Locale.Strings[key]
+	H.ok(e ~= nil, "clé absente : " .. key)
+	return e
+end
+
+H.test("chaque clé UI a les 6 langues, non vide, sans espace parasite, différente de la clé", function()
+	local n = 0
+	for key, entry in LocaleUI do
+		n += 1
+		for _, lang in Locale.Languages do
+			local s = entry[lang]
+			H.ok(type(s) == "string" and #s > 0, key .. " " .. lang .. " manquant")
+			H.ok(s == string.match(s, "^%s*(.-)%s*$"), key .. " " .. lang .. " espaces en bord")
+			H.ok(s ~= key, key .. " " .. lang .. " = la clé")
+		end
+		for lang in entry do
+			local known = false
+			for _, l in Locale.Languages do
+				known = known or l == lang
+			end
+			H.ok(known, key .. " langue inconnue " .. lang)
+		end
+	end
+	H.ok(n > 100, "trop peu de clés : " .. n)
+end)
+
+H.test("dépassement de longueur par catégorie (suffixe de clé)", function()
+	for key, entry in LocaleUI do
+		if string.sub(key, 1, 3) == "ui." then
+			local cat = Text.category(key)
+			local limit = cat and UI.LengthLimits[cat]
+			H.ok(limit ~= nil, "suffixe de longueur inconnu : " .. key)
+			for _, lang in Locale.Languages do
+				local l = len(entry[lang])
+				H.ok(l <= limit, string.format("%s %s : %d > %d (%s)", key, lang, l, limit, entry[lang]))
+			end
+		end
+	end
+end)
+
+H.test("marqueurs {nom} identiques dans les 6 langues", function()
+	for key, entry in LocaleUI do
+		local ref = table.concat(Text.placeholders(entry.fr), ",")
+		for _, lang in Locale.Languages do
+			H.eq(table.concat(Text.placeholders(entry[lang]), ","), ref, key .. " " .. lang)
+		end
+	end
+end)
+
+H.test("clés requises par la config UI présentes (menu, tutoriel, paramètres, carte, HUD)", function()
+	for _, s in UI.Menu.Screens do
+		entryOf("ui.nav." .. s.id .. ".btn")
+	end
+	for _, step in UI.Tutorial.Steps do
+		entryOf("ui.tuto." .. step.id .. ".title")
+		entryOf("ui.tuto." .. step.id .. ".body")
+	end
+	H.eq(#UI.Tutorial.Steps, 12, "12 étapes du cahier des charges")
+	for key, spec in UI.Settings.Spec do
+		entryOf("ui.settings." .. key .. ".label")
+		if key == "assist" then
+			for _, o in spec.options do
+				entryOf("ui.settings.assist_" .. o .. ".btn")
+			end
+		end
+	end
+	for _, name in UI.Settings.QualityNames do
+		entryOf("ui.settings.quality_" .. name .. ".btn")
+	end
+	for _, g in UI.Settings.Groups do
+		entryOf("ui.settings.group_" .. g.id .. ".title")
+	end
+	entryOf("ui.settings.group_language.title")
+	for d in UI.Difficulty do
+		entryOf("ui.diff." .. d .. ".label")
+	end
+	for _, t in UI.LiftTypes do
+		entryOf("ui.lift." .. t .. ".label")
+	end
+	for _, t in UI.PoiTypes do
+		entryOf("ui.poi." .. t .. ".label")
+	end
+	for _, d in { "ski", "snowboard" } do
+		entryOf("ui.hud.discipline_" .. d .. ".label")
+		entryOf("ui.discipline." .. d .. ".btn")
+	end
+	for _, t in Tracks.List do
+		entryOf(t.nameKey)
+	end
+	for _, l in MapLayout.Lifts do
+		entryOf(l.nameKey)
+	end
+	for _, p in MapLayout.Pois do
+		entryOf(p.nameKey)
+	end
+	for _, z in MapLayout.Zones do
+		entryOf(z.nameKey)
+	end
+	for _, c in UI.Controls do
+		for _, v in c do
+			if string.sub(v, 1, 1) == "@" then
+				entryOf(string.sub(v, 2))
+			end
+		end
+	end
+	for lang in UI.LanguageNames do
+		H.ok(table.find(Locale.Languages, lang) ~= nil, "langue native sans entrée Locale : " .. lang)
+	end
+	H.eq(#Locale.Languages, 6)
+end)
+
+-- Fichiers du code d'interface à contrôler.
+local function uiSources()
+	local files = {}
+	local function walk(dir)
+		for _, name in fs.readDir(dir) do
+			local path = dir .. "/" .. name
+			if fs.isDir(path) then
+				walk(path)
+			elseif string.match(name, "%.luau$") then
+				table.insert(files, { path = path, source = fs.readFile(path) })
+			end
+		end
+	end
+	for _, dir in { "src/shared/UI", "src/client/UIController" } do
+		if fs.isDir(dir) then
+			walk(dir)
+		end
+	end
+	return files
+end
+
+H.test("toute clé « ui.* » écrite en littéral dans le code existe dans Locale", function()
+	local files = uiSources()
+	H.ok(#files >= 8, "sources UI introuvables : " .. #files)
+	local missing = {}
+	for _, f in files do
+		local code = string.gsub(f.source, "%-%-[^\n]*", "")
+		for key in string.gmatch(code, '"(ui%.[%w_%.]+)"') do
+			if string.sub(key, -1) ~= "." and string.sub(key, -1) ~= "_" and not Locale.Strings[key] then
+				table.insert(missing, f.path .. " : " .. key)
+			end
+		end
+	end
+	H.ok(#missing == 0, table.concat(missing, "\n"))
+end)
+
+H.test("aucun texte visible en dur dans le code UI (Text = « lettres »)", function()
+	local offenders = {}
+	for _, f in uiSources() do
+		local code = string.gsub(f.source, "%-%-[^\n]*", "")
+		for line in string.gmatch(code, "[^\n]+") do
+			local lit = string.match(line, 'Text%s*=%s*"([^"]*)"') or string.match(line, "Text%s*=%s*'([^']*)'")
+			if lit and string.find(lit, "%a") then
+				table.insert(offenders, f.path .. " : " .. line)
+			end
+		end
+	end
+	H.ok(#offenders == 0, table.concat(offenders, "\n"))
+end)
+
+H.test("Text : interpolation, repli de langue, choix de langue", function()
+	H.eq(text:t("ui.tuto.progress.label", "en", { n = 3, total = 12 }), "Step 3/12")
+	H.eq(text:t("ui.tuto.progress.label", "de", { n = 1, total = 12 }), "Schritt 1/12")
+	H.eq(text:t("cle.inconnue", "fr"), "cle.inconnue")
+	H.eq(text:resolve("W / ↑", "fr"), "W / ↑")
+	H.eq(text:resolve("@ui.input.touch_brake.label", "en"), "Brake button")
+	H.eq(text:pickLanguage("de", "fr-fr"), "de")
+	H.eq(text:pickLanguage("", "pt-br"), "pt")
+	H.eq(text:pickLanguage(nil, "ja-jp"), "fr")
+	H.eq(text:pickLanguage("xx", nil), "fr")
+	-- repli : langue sans traduction -> langue par défaut
+	H.eq(Locale.get("ui.nav.play.btn", "zz"), "Jouer")
+end)
+
+H.finish("ui_locale")

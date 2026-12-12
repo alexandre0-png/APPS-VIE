@@ -1,0 +1,507 @@
+-- Tests des modèles d'interface (état des menus, HUD, tutoriel, paramètres, carte, mise en page).
+local fs = require("@lune/fs")
+local H = require("./lib/harness")
+local UI = require("../src/config/UI")
+local Tracks = require("../src/config/Tracks")
+local MapLayout = require("../src/config/MapLayout")
+local Menu = require("../src/shared/UI/Menu")
+local Hud = require("../src/shared/UI/Hud")
+local Tutorial = require("../src/shared/UI/Tutorial")
+local Settings = require("../src/shared/UI/Settings")
+local MapModel = require("../src/shared/UI/MapModel")
+local Layout = require("../src/shared/UI/Layout")
+local Platform = require("../src/shared/UI/Platform")
+
+----------------------------------------------------------------------------------------------------
+-- Menu
+H.test("menu : 10 écrans du cahier des charges, ids uniques", function()
+	local want =
+		{ "play", "map", "equipment", "shop", "missions", "events", "season", "leaderboards", "profile", "settings" }
+	H.eq(#UI.Menu.Screens, #want)
+	for i, id in want do
+		H.eq(UI.Menu.Screens[i].id, id)
+	end
+end)
+
+H.test("menu : écrans sans service = « soon », jamais d'action ; intégrés = available", function()
+	local m = Menu.new(UI.Menu.Screens, {})
+	for _, id in { "play", "equipment", "shop", "missions", "events", "season", "leaderboards" } do
+		H.eq(m:status(id), "soon", id)
+		H.ok(not m:canAct(id), id .. " ne doit pas être actionnable")
+	end
+	for _, id in { "map", "profile", "settings" } do
+		H.eq(m:status(id), "available", id)
+		H.ok(m:canAct(id))
+	end
+	m:registerService("shop")
+	H.eq(m:status("shop"), "available")
+	m:unregisterService("shop")
+	H.eq(m:status("shop"), "soon")
+	H.eq(m:status("inconnu"), nil)
+end)
+
+H.test("menu : ouverture, sélection d'un écran « bientôt », retour, fermeture", function()
+	local changes = 0
+	local m = Menu.new(UI.Menu.Screens, {})
+	m.onChange = function()
+		changes += 1
+	end
+	H.ok(not m:select("map"), "select refusé menu fermé")
+	m:open()
+	H.ok(m.isOpen)
+	H.eq(m.current, "play")
+	H.ok(m:select("shop"))
+	H.eq(m.current, "shop")
+	H.ok(not m:select("nimporte"), "id inconnu refusé")
+	H.eq(m.current, "shop")
+	H.ok(m:select("settings"))
+	H.ok(m:back(), "retour vers l'écran précédent, menu ouvert")
+	H.eq(m.current, "shop")
+	H.ok(m:back())
+	H.eq(m.current, "play")
+	H.ok(not m:back(), "dernier retour ferme le menu")
+	H.ok(not m.isOpen)
+	H.ok(changes >= 5)
+	-- rouvre sur un écran précis (ex. carte depuis le tutoriel)
+	m:open("map")
+	H.eq(m.current, "map")
+	H.eq(m.focusIndex, 2)
+	m:close()
+	m:close() -- idempotent
+end)
+
+H.test("menu : focus manette cyclique et navigation L1/R1", function()
+	local m = Menu.new(UI.Menu.Screens, {})
+	m:open()
+	H.eq(m:moveFocus(-1), "settings", "retour au dernier")
+	H.eq(m:moveFocus(1), "play", "retour au premier")
+	H.eq(m:moveFocus(1), "map")
+	H.eq(m:step(1), "map")
+	H.eq(m.current, "map")
+	H.eq(m:step(-1), "play")
+	H.eq(m:step(-1), "settings")
+	m:close()
+	H.eq(m:step(1), nil, "inactif menu fermé")
+end)
+
+----------------------------------------------------------------------------------------------------
+-- HUD
+H.test("hud : modes et widgets visibles (épuré)", function()
+	local s = Hud.new(UI.Hud)
+	local v = Hud.visible(s)
+	H.ok(v.speed and v.timer and v.discipline)
+	H.ok(not v.rank and not v.score and not v.combo and not v.checkpoint)
+	H.ok(Hud.setMode(s, "race"))
+	v = Hud.visible(s)
+	H.ok(v.rank and v.checkpoint and not v.score)
+	H.ok(Hud.setMode(s, "freestyle"))
+	v = Hud.visible(s)
+	H.ok(v.score and v.combo and not v.rank)
+	H.ok(not Hud.setMode(s, "inconnu"))
+	H.eq(s.mode, "freestyle")
+end)
+
+H.test("hud : vitesse convertie (studs/s -> km/h), bornée, NaN neutralisé", function()
+	local s = Hud.new(UI.Hud)
+	Hud.setSpeed(s, 50) -- 50 * 0.28 * 3.6 = 50.4
+	H.eq(Hud.speedValue(s), 50)
+	Hud.setSpeed(s, 0 / 0)
+	H.eq(Hud.speedValue(s), 0)
+	Hud.setSpeed(s, math.huge)
+	H.eq(Hud.speedValue(s), 0)
+	Hud.setSpeed(s, -10)
+	H.eq(Hud.speedValue(s), 0)
+	Hud.setSpeed(s, 1e9)
+	H.eq(Hud.speedValue(s), UI.Hud.MaxSpeedShown)
+end)
+
+H.test("hud : chrono m:ss.cc, démarrage/arrêt, plafond, valeurs invalides", function()
+	H.eq(Hud.formatTime(UI.Hud, 0), "0:00.00")
+	H.eq(Hud.formatTime(UI.Hud, 75.256), "1:15.26")
+	H.eq(Hud.formatTime(UI.Hud, 59.999), "1:00.00")
+	H.eq(Hud.formatTime(UI.Hud, -5), "0:00.00")
+	H.eq(Hud.formatTime(UI.Hud, 0 / 0), "0:00.00")
+	H.eq(Hud.formatTime(UI.Hud, 1e9), "99:59.99")
+	local s = Hud.new(UI.Hud)
+	Hud.startTimer(s, 100)
+	H.eq(Hud.elapsed(s, 112.5), 12.5)
+	Hud.stopTimer(s, 130)
+	H.eq(Hud.elapsed(s, 999), 30, "figé à l'arrêt")
+	Hud.resetTimer(s)
+	H.eq(Hud.elapsed(s, 999), 0)
+end)
+
+H.test("hud : score, combo, rang, point de contrôle (validation)", function()
+	local s = Hud.new(UI.Hud)
+	Hud.setScore(s, 1234.9, 2.5)
+	H.eq(s.score, 1234)
+	H.eq(Hud.formatCombo(s.combo), "x2.5")
+	H.eq(Hud.formatCombo(3), "x3")
+	Hud.setScore(s, 0 / 0, -4)
+	H.eq(s.score, 0)
+	H.eq(s.combo, 0)
+	Hud.setRank(s, 2, 8)
+	H.eq(Hud.formatRank(s.rank), "2/8")
+	Hud.setRank(s, 9, 8)
+	H.eq(s.rank, nil, "position > total refusée")
+	Hud.setRank(s, 0, 8)
+	H.eq(s.rank, nil)
+	Hud.setCheckpoint(s, 3, 10, 123)
+	H.eq(Hud.formatCheckpoint(s.checkpoint), "3/10")
+	H.eq(Hud.checkpointMeters(UI.Hud, s.checkpoint), 35) -- 123 * 0.28 = 34.4 -> 35
+	Hud.setCheckpoint(s, 3, 10, nil)
+	H.eq(Hud.checkpointMeters(UI.Hud, s.checkpoint), nil)
+	Hud.setCheckpoint(s, 11, 10, 1)
+	H.eq(s.checkpoint, nil)
+	H.ok(Hud.setDiscipline(s, "snowboard"))
+	H.ok(not Hud.setDiscipline(s, "luge"))
+	H.eq(s.discipline, "snowboard")
+end)
+
+----------------------------------------------------------------------------------------------------
+-- Tutoriel
+H.test("tutoriel : 12 étapes, identifiants uniques, actions connues", function()
+	local seen = {}
+	for _, step in UI.Tutorial.Steps do
+		H.ok(not seen[step.id], "doublon " .. step.id)
+		seen[step.id] = true
+		if step.action then
+			H.ok((step.fallbackAfter or 0) > 0, step.id .. " sans délai de secours (joueur bloqué)")
+		end
+		if step.hint then
+			H.ok(UI.Controls[step.hint] ~= nil, "commande inconnue " .. step.hint)
+		end
+	end
+	H.eq(#UI.Tutorial.Steps, 12)
+end)
+
+H.test("tutoriel : proposition, démarrage, validation par action, fin", function()
+	local services = { play = true, equipment = true, competitions = true, snowbattle = true, missions = true }
+	local t = Tutorial.new(UI.Tutorial, services, nil)
+	H.eq(t.status, "offer")
+	H.ok(t:isVisible())
+	t:start()
+	H.eq(t.status, "active")
+	H.eq(t.index, 1)
+	H.ok(t:canContinue(), "étape sans action : Suivant disponible")
+	H.ok(not t:notify("accelerate"), "mauvaise action ignorée")
+	t:advance() -- discipline
+	H.eq(t:step().id, "discipline")
+	H.ok(not t:canContinue(), "étape à action : Suivant masqué au début")
+	H.ok(t:notify("choose_discipline"))
+	H.eq(t:step().id, "equipment")
+	t:advance()
+	H.eq(t:step().id, "accelerate")
+	t:tick(5)
+	H.ok(not t:canContinue())
+	t:tick(5)
+	H.ok(t:canContinue(), "secours après le délai : jamais bloqué")
+	H.ok(t:notify("accelerate"))
+	for _ = 1, 20 do
+		t:advance()
+	end
+	H.eq(t.status, "done")
+	H.ok(not t:isVisible())
+	H.ok(not t:notify("jump"))
+end)
+
+H.test("tutoriel : étape dont le service manque = informative, action impossible, Suivant immédiat", function()
+	local t = Tutorial.new(UI.Tutorial, {}, nil)
+	t:start()
+	for _ = 1, 7 do
+		t:advance()
+	end
+	H.eq(t:step().id, "first_run")
+	local v = t:view()
+	H.ok(v.info and v.canContinue and not v.waitingAction)
+	H.ok(not t:notify("start_run"), "action impossible sans service")
+	t:advance()
+	H.eq(t:step().id, "race")
+	H.ok(t:view().info)
+	-- avec le service : étape normale
+	local t2 = Tutorial.new(UI.Tutorial, { play = true }, nil)
+	t2:start()
+	for _ = 1, 7 do
+		t2:advance()
+	end
+	H.ok(not t2:view().info and t2:view().waitingAction)
+	H.ok(t2:notify("start_run"))
+end)
+
+H.test("tutoriel : passer (skip) à tout moment, état sauvegardé et restauré", function()
+	local t = Tutorial.new(UI.Tutorial, {}, nil)
+	t:skip()
+	H.eq(t.status, "skipped")
+	H.ok(not t:isVisible())
+	H.eq(t:serialize().status, "skipped")
+	H.eq(Tutorial.new(UI.Tutorial, {}, t:serialize()).status, "idle", "ne se relance pas après skip")
+	t:restart()
+	H.eq(t.status, "active")
+	H.eq(t.index, 1)
+	t:advance()
+	t:advance()
+	local saved = t:serialize()
+	H.eq(saved.status, "active")
+	local t3 = Tutorial.new(UI.Tutorial, {}, saved)
+	H.eq(t3.status, "active")
+	H.eq(t3.index, 3, "reprise à l'étape sauvegardée")
+	H.eq(Tutorial.new(UI.Tutorial, {}, { status = "active", index = 999 }).index, 12, "index borné")
+	H.eq(Tutorial.new(UI.Tutorial, {}, { status = "done" }).status, "idle")
+	H.eq(Tutorial.new(UI.Tutorial, {}, "corrompu").status, "offer")
+	H.eq(Tutorial.new(UI.Tutorial, {}, nil):serialize().status, "new")
+end)
+
+----------------------------------------------------------------------------------------------------
+-- Paramètres
+H.test(
+	"paramètres : défauts conformes (volumes séparés, 4 niveaux de qualité, sensibilité, assistance, accessibilité)",
+	function()
+		local d = Settings.defaults(UI.Settings)
+		for _, k in { "volume_music", "volume_sfx", "volume_ambience", "volume_voice", "volume_announcer" } do
+			H.ok(d[k] >= 0 and d[k] <= 1, k)
+		end
+		H.eq(#UI.Settings.Spec.graphics_quality.options, 4)
+		H.eq(#UI.Settings.QualityNames, 4)
+		H.ok(d.camera_sensitivity >= 0.25 and d.camera_sensitivity <= 2)
+		H.eq(d.reduce_effects, false)
+		H.eq(d.reduce_camera_motion, false)
+		H.eq(Settings.defaults(UI.Settings, "touch").graphics_quality, 2)
+		for _, key in UI.Settings.Order do
+			H.ok(UI.Settings.Spec[key] ~= nil, key)
+		end
+		local grouped = 0
+		for _, g in UI.Settings.Groups do
+			grouped += #g.keys
+		end
+		H.eq(grouped, #UI.Settings.Order, "chaque réglage est dans un groupe")
+		for q = 1, 4 do
+			H.ok(UI.Quality[q] ~= nil)
+		end
+	end
+)
+
+H.test("paramètres : validation (bornes, pas, types, NaN, valeurs hors liste)", function()
+	local c = UI.Settings
+	H.eq(Settings.sanitizeValue(c, "volume_music", 2), 1)
+	H.eq(Settings.sanitizeValue(c, "volume_music", -1), 0)
+	H.eq(Settings.sanitizeValue(c, "volume_music", 0 / 0), 0.6, "NaN -> défaut")
+	H.eq(Settings.sanitizeValue(c, "volume_music", "fort"), 0.6)
+	H.eq(Settings.sanitizeValue(c, "volume_music", 0.52), 0.5, "arrondi au pas")
+	H.eq(Settings.sanitizeValue(c, "camera_sensitivity", 99), 2)
+	H.eq(Settings.sanitizeValue(c, "assist", "strong"), "strong")
+	H.eq(Settings.sanitizeValue(c, "assist", "triche"), "light")
+	H.eq(Settings.sanitizeValue(c, "graphics_quality", 4), 4)
+	H.eq(Settings.sanitizeValue(c, "graphics_quality", 5), 3)
+	H.eq(Settings.sanitizeValue(c, "graphics_quality", "2"), 3)
+	H.eq(Settings.sanitizeValue(c, "reduce_effects", "oui"), false)
+	H.eq(Settings.sanitizeValue(c, "reduce_effects", true), true)
+	H.eq(Settings.sanitizeValue(c, "inconnu", 1), nil)
+	local clean = Settings.sanitize(c, { volume_sfx = 5, assist = {}, evil = 1, graphics_quality = 1 })
+	H.eq(clean.volume_sfx, 1)
+	H.eq(clean.assist, "light")
+	H.eq(clean.evil, nil)
+	H.eq(clean.graphics_quality, 1)
+	H.eq(Settings.sanitize(c, "n'importe quoi").volume_music, 0.6)
+end)
+
+H.test("paramètres : set/nudge/cycle sans modifier l'original, encodage serveur aller-retour", function()
+	local c = UI.Settings
+	local cur = Settings.defaults(c)
+	local nxt, accepted = Settings.set(c, cur, "volume_music", 0.9)
+	H.eq(accepted, 0.9)
+	H.eq(cur.volume_music, 0.6)
+	H.eq(nxt.volume_music, 0.9)
+	local n2 = Settings.nudge(c, nxt, "volume_music", 1)
+	H.eq(n2.volume_music, 0.95)
+	H.eq(Settings.nudge(c, { volume_music = 1 }, "volume_music", 1).volume_music, 1)
+	local c1 = Settings.cycle(c, cur, "assist", 1)
+	H.eq(c1.assist, "strong")
+	H.eq(Settings.cycle(c, c1, "assist", 1).assist, "off")
+	H.eq(Settings.cycle(c, cur, "assist", -2).assist, "strong")
+	for _, key in UI.Settings.Order do
+		local spec = c.Spec[key]
+		local v = spec.default
+		local enc = Settings.encode(c, key, v)
+		H.ok(type(enc) == "number", key)
+		local dec = Settings.decode(c, key, enc)
+		H.eq(dec, v, key .. " aller-retour")
+	end
+	H.eq(Settings.decode(c, "reduce_effects", 7), nil)
+	H.eq(Settings.decode(c, "assist", 9), nil)
+	H.eq(Settings.decode(c, "assist", 1.5), nil)
+	H.eq(Settings.decode(c, "volume_music", 0 / 0), nil)
+	H.eq(Settings.decode(c, "volume_music", 3), 1)
+end)
+
+H.test("paramètres : « réduire les effets » et qualité pilotent particules et post-traitement", function()
+	local base = Settings.defaults(UI.Settings)
+	base.graphics_quality = 4
+	H.eq(Settings.particleScale(UI, base), 1)
+	H.ok(Settings.postEffectsEnabled(UI, base))
+	base.reduce_effects = true
+	H.ok(Settings.particleScale(UI, base) < 0.5)
+	H.ok(not Settings.postEffectsEnabled(UI, base))
+	base.graphics_quality = 1
+	base.reduce_effects = false
+	H.ok(not Settings.postEffectsEnabled(UI, base))
+	H.ok(Settings.particleScale(UI, base) < Settings.particleScale(UI, Settings.defaults(UI.Settings)))
+end)
+
+----------------------------------------------------------------------------------------------------
+-- Carte
+H.test("carte : la config réelle est cohérente (pistes, tracés, types)", function()
+	local errs = MapModel.validate(Tracks, MapLayout, UI)
+	H.ok(#errs == 0, table.concat(errs, "; "))
+end)
+
+H.test("carte : validation détecte les erreurs de données", function()
+	local badLayout = {
+		TrackPaths = {
+			fantome = { { 0.1, 0.1 }, { 0.2, 0.2 } },
+			test_slope = { { 0.1, 0.1 } },
+			x = { { 2, 0 }, { 0, 0 } },
+		},
+		Lifts = { { id = "l", type = "rocket", from = { 0, 0 }, to = { 1, 1 } } },
+		Pois = { { id = "p", type = "village", pos = { 5, 5 } } },
+		Zones = { { id = "z", rect = { x = 0.8, y = 0, w = 0.5, h = 0.1 } } },
+	}
+	local errs = MapModel.validate(Tracks, badLayout, UI)
+	H.ok(#errs >= 6, #errs .. " erreurs")
+end)
+
+local fixtureTracks = {
+	List = {
+		{ id = "a", nameKey = "track.a", difficulty = "green" },
+		{ id = "b", nameKey = "track.b", difficulty = "red" },
+		{ id = "c", nameKey = "track.c", difficulty = "black" }, -- sans tracé
+	},
+}
+local fixtureLayout = {
+	TrackPaths = { a = { { 0.1, 0.1 }, { 0.1, 0.5 } }, b = { { 0.5, 0.1 }, { 0.9, 0.1 } } },
+	Lifts = { { id = "l1", type = "gondola", nameKey = "x", from = { 0.1, 0.5 }, to = { 0.1, 0.1 } } },
+	Pois = {
+		{ id = "p1", type = "village", nameKey = "x", pos = { 0.12, 0.9 } },
+		{ id = "p2", type = "viewpoint", nameKey = "x", pos = { 0.55, 0.55 } },
+	},
+	Zones = {
+		{ id = "z1", nameKey = "x", rect = { x = 0.4, y = 0.4, w = 0.3, h = 0.3 } },
+		{ id = "z2", nameKey = "x", rect = { x = 0, y = 0, w = 0.2, h = 0.2 } },
+	},
+}
+
+H.test("carte : build, filtre de difficultés, zones découvertes, brouillard des lieux", function()
+	local m = MapModel.build(fixtureTracks, fixtureLayout, UI, {})
+	H.eq(#m.runs, 3)
+	H.ok(not m.runs[3].drawable, "piste sans tracé listée mais non dessinée")
+	H.eq(m.zoneCount, 2)
+	H.eq(m.discoveredCount, 0)
+	H.eq(#MapModel.filterRuns(m, nil), 3)
+	H.eq(#MapModel.filterRuns(m, { red = true }), 1)
+	H.eq(#MapModel.filterRuns(m, { red = true, green = true }), 2)
+	H.eq(#MapModel.filterRuns(m, {}), 3)
+	H.eq(#MapModel.visiblePois(m), 1, "p2 masqué dans la zone inconnue z1")
+	local disc = {}
+	H.ok(MapModel.markDiscovered(disc, "z1"))
+	H.ok(not MapModel.markDiscovered(disc, "z1"))
+	local m2 = MapModel.build(fixtureTracks, fixtureLayout, UI, disc)
+	H.eq(m2.discoveredCount, 1)
+	H.eq(#MapModel.visiblePois(m2), 2)
+end)
+
+H.test("carte : sélection par pointeur (hit test)", function()
+	local disc = { z1 = true }
+	local m = MapModel.build(fixtureTracks, fixtureLayout, UI, disc)
+	H.eq(MapModel.hitTest(m, 0.7, 0.1, 0.03).id, "b")
+	H.eq(MapModel.hitTest(m, 0.55, 0.56, 0.03).id, "p2")
+	H.eq(MapModel.hitTest(m, 0.3, 0.8, 0.02), nil)
+	local hidden = MapModel.build(fixtureTracks, fixtureLayout, UI, {})
+	H.eq(MapModel.hitTest(hidden, 0.55, 0.56, 0.03), nil, "lieu masqué non sélectionnable")
+end)
+
+----------------------------------------------------------------------------------------------------
+-- Mise en page / plateformes
+local VIEWPORTS = {
+	{ "téléphone", 640, 360, "touch" },
+	{ "téléphone large", 932, 430, "touch" },
+	{ "tablette", 1024, 768, "touch" },
+	{ "PC", 1920, 1080, "kb" },
+	{ "console", 1920, 1080, "pad" },
+	{ "4K", 3840, 2160, "kb" },
+}
+
+H.test("mise en page : cibles tactiles >= minimum sur tous les appareils, polices lisibles", function()
+	for _, v in VIEWPORTS do
+		local p = Layout.profile(UI.Layout, v[2], v[3], v[4])
+		local h = Layout.navButtonHeight(UI.Layout, p)
+		local floor = if v[4] == "touch" then UI.Layout.MinTouchSize else UI.Layout.MinPointerSize
+		H.ok(h >= floor, v[1] .. " bouton " .. h)
+		H.ok(Layout.size(p, 10) >= floor, v[1] .. " petit élément relevé au plancher")
+		H.ok(Layout.font(UI.Layout, p, 18) >= UI.Layout.MinFont, v[1] .. " police")
+		H.ok(p.navWidth < v[2] * 0.5, v[1] .. " liste de navigation trop large")
+	end
+end)
+
+H.test("mise en page : compact sur téléphone, large sur PC, échelle bornée", function()
+	H.ok(Layout.profile(UI.Layout, 640, 360, "touch").compact)
+	H.ok(not Layout.profile(UI.Layout, 1920, 1080, "kb").compact)
+	for _, v in VIEWPORTS do
+		local p = Layout.profile(UI.Layout, v[2], v[3], v[4])
+		H.ok(p.scale >= UI.Layout.MinScale and p.scale <= UI.Layout.MaxScale)
+	end
+	local pad = Layout.profile(UI.Layout, 1920, 1080, "pad")
+	local kb = Layout.profile(UI.Layout, 1920, 1080, "kb")
+	H.ok(Layout.size(pad, 64) > Layout.size(kb, 64), "cibles manette plus grandes")
+end)
+
+H.test("plateforme : console = manette, dernière entrée prioritaire", function()
+	H.eq(Platform.pick({ console = true, touch = true }), "pad")
+	H.eq(Platform.pick({ touch = true, keyboard = false }), "touch")
+	H.eq(Platform.pick({ touch = true, keyboard = true }), "kb")
+	H.eq(Platform.pick({ gamepad = true, keyboard = false }), "pad")
+	H.eq(Platform.pick({ touch = true, keyboard = true, lastInput = "pad" }), "pad")
+	H.eq(Platform.pick({}), "kb")
+end)
+
+H.test("thème : contraste texte/fond >= 4.5 (texte) et >= 3 (éléments)", function()
+	local function lin(c)
+		c /= 255
+		return if c <= 0.03928 then c / 12.92 else ((c + 0.055) / 1.055) ^ 2.4
+	end
+	local function lum(rgb)
+		return 0.2126 * lin(rgb[1]) + 0.7152 * lin(rgb[2]) + 0.0722 * lin(rgb[3])
+	end
+	local function ratio(a, b)
+		local la, lb = lum(a), lum(b)
+		if la < lb then
+			la, lb = lb, la
+		end
+		return (la + 0.05) / (lb + 0.05)
+	end
+	local T = UI.Theme
+	for _, pair in
+		{
+			{ "Text/Background", T.Text, T.Background, 4.5 },
+			{ "Text/Panel", T.Text, T.Panel, 4.5 },
+			{ "Text/PanelAlt", T.Text, T.PanelAlt, 4.5 },
+			{ "TextDim/Panel", T.TextDim, T.Panel, 4.5 },
+			{ "AccentText/Accent", T.AccentText, T.Accent, 4.5 },
+			{ "DisabledText/Disabled", T.DisabledText, T.Disabled, 4.5 },
+			{ "Focus/Panel", T.Focus, T.Panel, 3 },
+			{ "Accent/Panel", T.Accent, T.Panel, 3 },
+		}
+	do
+		H.ok(ratio(pair[2], pair[3]) >= pair[4], string.format("%s : %.2f", pair[1], ratio(pair[2], pair[3])))
+	end
+end)
+
+H.test("modèles purs : aucun accès Roblox (game, Instance, script) dans src/shared/UI", function()
+	local dir = fs.isDir("src/shared/UI") and "src/shared/UI" or "jeu-ski/src/shared/UI"
+	for _, name in fs.readDir(dir) do
+		local code = string.gsub(fs.readFile(dir .. "/" .. name), "%-%-[^\n]*", "")
+		H.ok(not string.find(code, "game:") and not string.find(code, "Instance%.new"), name)
+		H.ok(not string.find(code, "[^%w_]script[^%w_]"), name .. " : script")
+		H.ok(not string.find(code, "require%("), name .. " : require entre modèles interdit (injection)")
+	end
+end)
+
+H.finish("ui_models")
