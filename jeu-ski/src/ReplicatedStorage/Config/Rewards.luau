@@ -113,6 +113,11 @@ function Rewards.payout(id: string, difficulty: number, factor: number): number
 	return math.floor(a.min + (a.max - a.min) * d + a.bonusMax * f + 0.5)
 end
 
+-- Droit d'inscription pro pour une activité, selon le taux fixé dans Economy.ProEntry.
+function Rewards.entryFee(id: string, feeRate: number): number
+	return math.floor(Rewards.average(id) * feeRate + 0.5)
+end
+
 function Rewards.placeFactor(place: number): number
 	return Rewards.PlaceFactor[place] or 0
 end

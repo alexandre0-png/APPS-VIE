@@ -36,6 +36,10 @@ Economy.MissionBudget = {
 -- Une mission ne doit pas rapporter plus par minute estimée que la moyenne d'une course (voir Rewards).
 Economy.MissionMaxCoinsPerMinuteFactor = 1.0
 
+-- Droit d'inscription aux compétitions pro (licence "pro") : puits de pièces, pièces uniquement, aucun avantage.
+-- Frais = round(feeRate * gain moyen de l'activité) ; décision agent central : ~5 %.
+Economy.ProEntry = { feeRate = 0.05, activities = { "race", "slalom" }, license = "pro" }
+
 -- Missions quotidiennes tirées par jour et par type de créneau.
 Economy.DailyMissionSlots = { "easy", "medium", "hard" }
 Economy.WeeklyMissionCount = 3

@@ -107,6 +107,7 @@ export type Result = {
 	coinsFromMissions: number,
 	coinsFromFirstTimes: number,
 	coinsSpent: number,
+	coinsFromFees: number, -- droits d'inscription pro payés (puits)
 	balance: number,
 	tokens: number,
 	reputation: number,
@@ -180,6 +181,7 @@ function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: numbe
 		coinsFromMissions = 0,
 		coinsFromFirstTimes = 0,
 		coinsSpent = 0,
+		coinsFromFees = 0,
 		balance = 0,
 		tokens = 0,
 		reputation = 0,
@@ -323,6 +325,16 @@ function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: numbe
 				poiDone += 1
 			end
 
+			local fee = 0
+			if Progression.licenseUnlocked(Economy.ProEntry.license, res.level) and table.find(Economy.ProEntry.activities, pick) then
+				fee = Rewards.entryFee(pick, Economy.ProEntry.feeRate)
+				if res.balance < fee then
+					fee = 0
+				end
+			end
+			res.balance -= fee
+			res.coinsSpent += fee
+			res.coinsFromFees += fee
 			local cycle = act.cycleMinutes / profile.idle
 			played += cycle
 			local hour = (day * opts.hoursPerDay) + played / 60

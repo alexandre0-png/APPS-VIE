@@ -44,9 +44,17 @@ Heures de jeu cumulées, 2 h par jour, missions comprises.
 Règles : budget de pièces par type (`Economy.MissionBudget`, quotidienne 200-400, hebdo 800-1 500), pièces par minute estimée ≤ course moyenne (hors carrière), identifiants uniques, événements connus. Sécurité : le client n'envoie que « réclamer <id> » ; progression incrémentée par événements serveur ; récompense lue dans la config puis `Economy.grant(player, "mission:<id>", reward)`. Sélection quotidienne et hebdomadaire déterministe par jour UTC (`pickDaily`, `pickWeekly`).
 Clés Locale à fournir : `mission.<id>.title`, `rank.*`, `sponsor.*`.
 
-## 6. Points ouverts (décisions de fond, proposées à l'agent central)
-1. Tutoriel rapporte 150 pièces + 60 XP : médiane du 1er achat débutant 11 min avec, au-dessus de 15 min sans (cible ≤ 15 min testée, objectif visé ≤ 12).
-2. Missions = 30-40 % du revenu à 2 h/jour (quotidiennes ≈ 900 pièces/jour pour 3 missions). Cohérent avec le CDC (200-400 par mission) ; si l'on veut ≤ 25 %, ramener à 2 quotidiennes.
-3. Inflation d'endgame : un expert garde ~75 h de revenu non dépensé à 90 jours. Puits recommandé : droit d'inscription aux tournois pro (≈ 5 % du gain moyen d'une course) et collections cosmétiques saisonnières en pièces ; non implémenté, à valider.
-4. Écart expert/débutant ×2,9 par heure d'activité : acceptable, ne pas dépasser ×3,2 (test).
-5. `Prices.Tiers[].power` (0-4) est un rang transmis à Glisse ; le plafond d'effet (jamais la vitesse maximale) appartient à Glisse.
+## 6. Décisions de l'agent central (valeurs de test, à réviser sur données réelles)
+1. Tutoriel : +150 pièces, +60 XP (`Economy.Onboarding`). Adopté. Médiane du 1er achat débutant : 11 min.
+2. Missions : CDC conservé (200-400, 3 quotidiennes). Part du revenu à 2 h/jour : débutant 29,5 %, moyen 26,9 %, expert 21,0 % (seuil de révision : 40 %).
+3. Inflation : droit d'inscription pro (`Economy.ProEntry`, 5 % du gain moyen = 7 pièces, licence pro, course et slalom) et collections saisonnières en pièces (`Prices.Cosmetics`). Pièces uniquement, jamais de Robux, aucun avantage de performance.
+   Mesure : les droits pro ne retirent que 4 800 à 10 200 pièces en 90 jours (2 % du revenu) ; l'expert garde encore ~73 h de revenu non dépensé. Les droits seuls ne suffisent pas ; le puits dominant sera la collection saisonnière. À réviser sur données réelles (montant et nombre d'articles).
+4. Écart expert/débutant ×2,9 par heure d'activité ; borne testée ×3,2.
+5. `Prices.Tiers[].power` (0-4) est transmis à Glisse ; le plafond d'effet (jamais la vitesse maximale) appartient à Glisse.
+
+## 7. Phase B : services (`src/ServerScriptService/{Progression,Missions}`)
+Logique pure, sans API Roblox : config et fonction `grant` injectées, stockage laissé à PlayerData. La branche `claude/ski-integration` n'existe pas encore, donc l'interface Economy.grant est minimale et documentée dans INTERFACES.md ; le branchement réel se fait en passant `Economy.grant` liée au joueur.
+- Progression : `addXp`, `addReputation`, `addMasteryXp`, `applyActivityResult(rec, discipline, granted)` (reçoit ce qu'Economy.grant a réellement versé), `licenses`, `canAccess`, `rank`. Jalons de maîtrise payés une seule fois.
+- Missions : `refresh` (jour/semaine UTC), `onEvent` (événements serveur seulement, conditions en liste blanche, sommes bornées), `claim(state, id, grant)` (idempotent, annulé proprement si `grant` échoue), `view`.
+- Limite : les missions quotidiennes ou hebdomadaires prêtes mais non réclamées sont perdues au changement de jour ou de semaine.
+- Non fait : câblage Roblox (Players, Remotes, PlayerData), qui dépend de la session Technique.
