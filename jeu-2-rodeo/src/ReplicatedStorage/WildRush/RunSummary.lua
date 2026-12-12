@@ -4,8 +4,8 @@
 -- gagnes et les objectifs de niveau qui ont avance. Toute valeur absente est omise ou remplacee par 0 : jamais d'erreur.
 local RunSummary = {}
 
+-- Pas de raison « colere » : la colere pleine fait seulement se secouer la monture (la course continue).
 RunSummary.Reasons = {
-	AnimalAngry = "TA MONTURE T'A ÉJECTÉ !",
 	Boss = "LE LION ANCESTRAL T'A ÉCRASÉ !",
 	Missed = "LASSO RATÉ : TU TOMBES !",
 	Obstacle = "CHOC CONTRE UN OBSTACLE !",

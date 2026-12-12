@@ -163,6 +163,79 @@ do
 	check("pose assise : toutes les articulations R15 couvertes", covered)
 end
 
+-- 3b. SECOUSSE DE COLERE PLEINE (attribut Tantrum) : cabrage + ruades + tremblement ~1,2 s, puis retour au calme -----------------
+do
+	local a = RideAnim.new()
+	for _ = 1, 60 do
+		RideAnim.step(a, 1 / 60, { State = "run", Speed01 = 0.7 })
+	end
+	local hi, lo, rollMax, t, calmRoll, endedAt = -1, 1, 0, 0, 0, nil
+	local zeroCross, prevSign = 0, 0
+	for _ = 1, 150 do
+		local on = t < 1.2 -- le serveur garde l'attribut vrai pendant Rules.TANTRUM_TIME
+		local o = RideAnim.step(a, 1 / 60, { State = on and "buck" or "run", Speed01 = 0.7, Tantrum = on })
+		t += 1 / 60
+		if t <= 1.2 then
+			hi, lo = math.max(hi, o.Pitch), math.min(lo, o.Pitch)
+			rollMax = math.max(rollMax, math.abs(o.Roll))
+			local sign = o.Roll > 0.02 and 1 or (o.Roll < -0.02 and -1 or 0)
+			if sign ~= 0 and sign ~= prevSign then
+				zeroCross += 1
+				prevSign = sign
+			end
+		end
+		if not o.Tantrum and not endedAt then
+			endedAt = t
+		end
+		if t > 2.2 then
+			calmRoll = math.max(calmRoll, math.abs(o.Roll))
+		end
+	end
+	check("secousse : cabrage puis ruade (tangage des deux cotes)", hi > 0.3 and lo < -0.15)
+	check("secousse : tremblement du corps visible (roulis)", rollMax > 0.08)
+	check("secousse : bornes respectees", hi <= 0.85 and lo >= -0.85 and rollMax <= 0.35)
+	check(
+		"secousse : tremblement a basse frequence (< 10 Hz : pas de repliement a 60 images/s)",
+		zeroCross >= 6 and zeroCross <= 2 * 10 * 1.2
+	)
+	check("secousse : terminee apres TANTRUM_TIME", endedAt ~= nil and math.abs(endedAt - RideAnim.TANTRUM_TIME) < 0.05)
+	check("apres la secousse : retour au balancement normal (roulis < 0,06)", calmRoll < 0.06)
+	-- attribut reste vrai plus longtemps (latence) : une seule secousse par front montant
+	local b = RideAnim.new()
+	local starts, was = 0, false
+	for _ = 1, 240 do
+		local o = RideAnim.step(b, 1 / 60, { State = "run", Speed01 = 0.5, Tantrum = true })
+		if o.Tantrum and not was then
+			starts += 1
+		end
+		was = o.Tantrum
+	end
+	check("secousse : un seul declenchement par front montant de l'attribut", starts == 1)
+	check(
+		"enveloppe de secousse : 0 hors fenetre, 1 au plateau",
+		RideAnim.tantrumEnvelope(-1) == 0
+			and RideAnim.tantrumEnvelope(5) == 0
+			and RideAnim.tantrumEnvelope(0 / 0) == 0
+			and RideAnim.tantrumEnvelope(0.5) == 1
+	)
+	-- agitation (jauge haute) : tremblement leger a 6 Hz, jamais l'ancien ~50 Hz replie
+	local c = RideAnim.new()
+	local crosses, ps, amp = 0, 0, 0
+	for _ = 1, 120 do
+		local o = RideAnim.step(c, 1 / 60, { State = "idle", Speed01 = 0, Anger01 = 1 })
+		amp = math.max(amp, math.abs(o.Roll))
+		local sign = o.Roll > 0.005 and 1 or (o.Roll < -0.005 and -1 or 0)
+		if sign ~= 0 and sign ~= ps then
+			crosses += 1
+			ps = sign
+		end
+	end
+	check(
+		"agitation : tremblement leger (<= 0,05 rad) et lent (~6 Hz)",
+		amp <= 0.05 and crosses >= 18 and crosses <= 30
+	)
+end
+
 -- 4. GESTES DE LASSO ----------------------------------------------------------------------------------------------------
 do
 	local T = TouchGesture

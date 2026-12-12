@@ -14,4 +14,6 @@ Test en privé, solo puis 2 joueurs (Test > Local Server). Garde la fenêtre Sor
 
 10. **Tutoriel minimal** : profil neuf (ou efface la sauvegarde). OK si tu es mis directement au départ de la plaine sur le buffle, sans hub : bulle « esquiver » (A / D), puis « Animal sauvage : maintiens pour le lasso » une seule fois, course d'environ 200 m, « Bravo ! » puis hub. Une seule bulle à la fois, texte lisible, jamais coupée en portrait (émulateur téléphone). PASSER, petit en haut à droite, termine tout de suite. Reconnecte-toi : le tutoriel ne revient pas ; un ancien profil à mi-tutoriel arrive au hub normal. Échec : bulle coupée, deux messages ensemble, bloqué sans pouvoir avancer.
 
+11. **Colère et caméra (v81)** : cours 20 s sans obstacle touché. OK si la caméra glisse sans trembler (ni à vitesse max, ni en changeant de couloir, ni jauge COLÈRE haute) ; à jauge pleine la monture se cabre, rue et tremble ~1,2 s (« ÇA SECOUE ! », petite secousse de caméra brève), puis la jauge repart de zéro et la course continue (aucun écran de fin, aucune offre « Continuer ? »). Échec : tremblement permanent, fin de course à la colère, cavalier décollé de la monture.
+
 Noter pour chaque point : OK / à corriger + capture d'écran de la Sortie.

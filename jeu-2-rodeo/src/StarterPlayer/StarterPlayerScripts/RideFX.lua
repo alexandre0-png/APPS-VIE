@@ -4,6 +4,10 @@
 --  2. Monture : balancement de course, cabrage au saut, ruade a l'atterrissage et au changement de monture (RideAnim, pur).
 --     Si le modele est rigge (tag WRAnimal), AnimalAnimator anime en plus les membres a partir de l'attribut AnimState.
 --  3. Cavalier : pose assise (Motor6D.Transform R15 : bassin, genoux, buste, bras) et enfoncement dans la selle.
+--  4. Source UNIQUE de pose lissee : la racine (RideSmooth) ; la monture est placee a racine lissee + decalage serveur
+--     (mediane de 3, lisse), donc monture et cavalier bougent d'un bloc ; la camera suit RideFX.Focus (la meme pose, SANS
+--     balancement cosmetique). Avant (v80) : deux lissages independants + camera sur la racine apres rotations cosmetiques.
+--  5. Secousse de colere pleine (attribut de monture « Tantrum ») : cabrage, ruades, tremblement (RideAnim).
 -- Degradation : sans monture, sans joints R15 (R6) ou racine non ancree (ejection, physique), on ne touche a rien.
 -- NON TESTE hors Studio : axes des Motor6D R15, ordre d'execution face a l'Animator, rendu des selles.
 local Players = game:GetService("Players")
@@ -37,6 +41,14 @@ function RideFX:Reset()
 	self.Motors = nil
 	self.MotorsFor = nil
 	self.NextTrackStop = 0
+	self.OffS = RideSmooth.newOffset() -- decalage lisse monture - racine (studs)
+	self.Focus = nil -- { x, y, z } : pose lissee du cavalier pour la camera (nil = indisponible, la camera lit la racine)
+end
+
+-- Decalage monture - racine (difference des derniers echantillons SERVEUR), filtre par RideSmooth.offset (mediane + lissage).
+function RideFX:MountOffset(dt: number)
+	local r, m = self.RootS, self.MountS
+	return RideSmooth.offset(self.OffS, m.Sx - r.Sx, m.Sy - r.Sy, m.Sz - r.Sz, dt)
 end
 
 -- Dossier de piste du joueur (workspace.WildRushWorld.Tracks.<UserId>).
@@ -147,6 +159,7 @@ function RideFX:Step(dt: number)
 		if self.RootS.Has or self.MountS.Has then
 			self:Reset()
 		end
+		self.Focus = nil
 		return
 	end
 	local now = os.clock()
@@ -158,7 +171,7 @@ function RideFX:Step(dt: number)
 		self.RootRot = CFrame.new(p):Inverse() * cf -- rotation serveur seule (jamais celle que le client a ecrite)
 	end
 	local rx, ry, rz = RideSmooth.sample(self.RootS, now, dt)
-
+	self.Focus = { x = rx, y = ry, z = rz } -- cible de camera : pose lissee, sans cosmetique
 	local mount = (not deps.IsFlying()) and self:FindMount() or nil
 	if not mount then
 		if self.Posed then
@@ -176,23 +189,29 @@ function RideFX:Step(dt: number)
 		self.LastMount = mount
 		self.MountS = RideSmooth.new()
 		self.MountRot = nil
+		self.OffS = RideSmooth.newOffset()
 	end
 	local pivot = mount:GetPivot()
 	local mp = pivot.Position
+	-- MountS ne sert qu'a DETECTER les echantillons serveur de la monture (Sx, Sy, Sz) : sa position affichee vient de la
+	-- racine lissee + decalage (une seule source de verite, monture et cavalier d'un bloc)
 	if RideSmooth.observe(self.MountS, mp.X, mp.Y, mp.Z, now) or not self.MountRot then
 		self.MountRot = CFrame.new(mp):Inverse() * pivot
 	end
-	local mx, my, mz = RideSmooth.sample(self.MountS, now, dt)
+	local ox, oy, oz = self:MountOffset(dt)
+	local mx, my, mz = rx + ox, ry + oy, rz + oz
 
 	local state = mount:GetAttribute("AnimState")
 	local anim = RideAnim.step(self.Anim, dt, {
 		State = state,
 		Speed01 = mount:GetAttribute("AnimSpeed"),
 		Anger01 = state == "angry" and 1 or 0,
+		Tantrum = mount:GetAttribute("Tantrum") == true,
 	})
 
 	local mountCF = CFrame.new(mx, my, mz) * self.MountRot * CFrame.Angles(anim.Pitch, 0, anim.Roll)
 	mount:PivotTo(mountCF)
+	RideSmooth.mark(self.MountS, mx, my, mz) -- ce que le client a ecrit n'est pas un echantillon serveur
 
 	-- le serveur place la racine a (dos de la monture + SeatHeight) ; on retrouve le sol, puis on assoit le cavalier sur le vrai dos
 	local def = AnimalConfig.Animals[mount:GetAttribute("AnimalName") or mount.Name]

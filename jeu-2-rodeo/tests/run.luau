@@ -76,20 +76,58 @@ do
 	local a = animals.Zebra
 	local v, e = Rules.stepAnger(0, 1, a)
 	check("colere +dt", near(v, 1) and not e)
-	local _, e2 = Rules.stepAnger(a.AngerTime - 0.01, 0.02, a)
-	check("ejection a AngerTime", e2)
+	local v2, e2 = Rules.stepAnger(a.AngerTime - 0.01, 0.02, a)
+	check("colere pleine : secousse declenchee et jauge remise a zero", e2 == true and v2 == 0)
 	local vb = Rules.stepAnger(0, 4, animals.Buffalo)
 	check("buffle (resistance) monte plus lentement", near(vb, 4 * animals.Buffalo.AngerRateMult))
 	check("dt negatif ignore", near(Rules.stepAnger(2, -5, a), 2))
 	check("ratio 0..1", near(Rules.angerRatio(0, a), 0) and near(Rules.angerRatio(a.AngerTime * 3, a), 1))
-	-- Un animal reste monte au moins AngerTime secondes
-	local t, ej = 0, false
+	-- Premiere secousse au bout de ~AngerTime secondes ; la jauge repart de zero
+	local t, tantrum = 0, false
 	local anger = 0
-	while not ej do
-		anger, ej = Rules.stepAnger(anger, 1 / 60, a)
+	while not tantrum do
+		anger, tantrum = Rules.stepAnger(anger, 1 / 60, a)
 		t += 1 / 60
 	end
-	check("duree de monte ~ AngerTime", math.abs(t - a.AngerTime) < 0.05)
+	check("premiere secousse ~ AngerTime", math.abs(t - a.AngerTime) < 0.05 and anger == 0)
+	-- 60 s de course : la colere pleine se repete (secousse, remise a zero), la course ne se termine JAMAIS par la colere
+	local tantrums, tLeft, maxAnger, endedByAnger, zeroOk = 0, nil, 0, false, true
+	anger = 0
+	for _ = 1, 60 * 60 do
+		tLeft = Rules.stepTantrum(tLeft, 1 / 60)
+		if not tLeft then
+			local fired
+			anger, fired = Rules.stepAnger(anger, 1 / 60, a)
+			if fired then
+				tantrums += 1
+				tLeft = Rules.TANTRUM_TIME
+				zeroOk = zeroOk and anger == 0
+			end
+		else
+			zeroOk = zeroOk and anger == 0 -- pendant la secousse : jauge immobile a zero
+		end
+		maxAnger = math.max(maxAnger, anger)
+		if Rules.endReason(false) ~= nil then
+			endedByAnger = true
+		end
+	end
+	local period = a.AngerTime + Rules.TANTRUM_TIME
+	check(
+		"60 s : secousses repetees (une par AngerTime + TANTRUM_TIME)",
+		tantrums == math.floor(60 / period) or tantrums == math.floor(60 / period) + 1
+	)
+	check("60 s : la colere ne depasse jamais AngerTime", maxAnger < a.AngerTime)
+	check("secousse : jauge a zero au declenchement et pendant la secousse", zeroOk)
+	check("60 s : aucune fin de course par la colere", not endedByAnger)
+	check(
+		"secousse : duree TANTRUM_TIME ~ 1,2 s, decompte borne",
+		Rules.TANTRUM_TIME >= 1
+			and Rules.TANTRUM_TIME <= 1.5
+			and Rules.stepTantrum(0.5, 1) == nil
+			and near(Rules.stepTantrum(1.2, 0.2) :: number, 1.0)
+			and Rules.stepTantrum(nil, 1) == nil
+			and near(Rules.stepTantrum(1, -3) :: number, 1)
+	)
 end
 
 -- Lateral
@@ -230,10 +268,9 @@ do
 	)
 	check("caisse touchee a portee", Rules.crateTouched(0, -10, { X = 1, Z = -11 }, cfg))
 	check("caisse ignoree loin", not Rules.crateTouched(0, -10, { X = 10, Z = -10 }, cfg))
-	check("fin: choc", Rules.endReason(true, false) == "Obstacle")
-	check("fin: colere", Rules.endReason(false, true) == "AnimalAngry")
-	check("fin: aucune", Rules.endReason(false, false) == nil)
-	check("fin: choc prioritaire", Rules.endReason(true, true) == "Obstacle")
+	check("fin: choc", Rules.endReason(true) == "Obstacle")
+	check("fin: aucune", Rules.endReason(false) == nil)
+	check("fin: la colere pleine n'est pas une raison de fin (secousse)", (Rules.endReason :: any)(false, true) == nil)
 end
 
 -- PRNG

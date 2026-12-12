@@ -391,7 +391,8 @@ function PerkRuntime.tryEat(state, clock)
 	return true
 end
 
--- Colere de la monture apres un repas : reculee de AngerOnEatSeconds, jamais sous 0.
+-- Colere de la monture apres un repas : reculee de AngerOnEatSeconds, jamais sous 0 (repousse la prochaine secousse ;
+-- la colere pleine ne termine jamais la course).
 function PerkRuntime.angerAfterEat(anger, perk)
 	local cut = type(perk) == "table" and bounded(perk.AngerOnEatSeconds, 0, LIM.AngerOnEatSeconds, 0) or 0
 	return math.max(0, finiteOr(anger, 0) - cut)
