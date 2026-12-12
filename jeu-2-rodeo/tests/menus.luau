@@ -237,6 +237,18 @@ do
 	check("carte : un seul ecran scrollable", ui:find('"IslandList"', 1, true) ~= nil)
 end
 
+-- 4quater. ZOO / HABITAT (lecture du source : rendu jamais vu) -----------------------------------------------------
+do
+	local zoo = fs.readFile("src/StarterPlayer/StarterPlayerScripts/ZooUI.lua")
+	check("zoo : panneau pose en bas (HudLayout.bottomSheet), la scene reste visible", zoo:find("HudLayout.bottomSheet(", 1, true) ~= nil)
+	check("zoo : recette a encaisser en gros (CashAmount)", zoo:find('"CashAmount"', 1, true) ~= nil)
+	check("zoo : habitats en cartes", zoo:find("function ZooUI:RenderHabitatCards", 1, true) ~= nil)
+	check("zoo : ecran d'habitat avec ◀ ▶, segments, Retour et Jouer", zoo:find('"PrevHabitat"', 1, true) ~= nil
+		and zoo:find("segmentBar(", 1, true) ~= nil and zoo:find('"PlayButton"', 1, true) ~= nil)
+	check("zoo : ecran Avantages (Perk_Lv)", zoo:find('"Perk_Lv"', 1, true) ~= nil)
+	check("zoo : aucun texte sous 16 px (MinTextSize = Theme.MinText)", zoo:find("MinTextSize = 14", 1, true) == nil)
+end
+
 -- 4. CLIENT (lecture du source) ---------------------------------------------------------------------------------------
 do
 	local hubMenu = fs.readFile("src/StarterPlayer/StarterPlayerScripts/HubMenu.lua")

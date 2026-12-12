@@ -627,6 +627,13 @@ end, {
 	unlockZone = function(id)
 		Remotes:WaitForChild("ZoneUnlock"):FireServer(id)
 	end,
+	getVariants = function()
+		return lastProgress and lastProgress.Variants or {}
+	end,
+	onPlay = function() -- bouton Jouer de l'ecran d'habitat : meme demande que JOUER au bateau
+		hubState.closePanels()
+		RunRemote:FireServer()
+	end,
 })
 local hubPanel = HubPanel.new(gui, {
 	onClose = function()

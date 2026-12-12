@@ -3392,9 +3392,9 @@ do
 					basicOpen ~= nil
 						and zroot:FindFirstChild("HabitatTitle", true) ~= nil
 						and find("DÉCORER") == nil
-						and zroot:FindFirstChild("HabitatModes", true) == nil
+						and find("Avantages") ~= nil
 				)
-				click("RETOUR")
+				click("Retour")
 			end
 			-- fonctions avancees : rallumees par le seul drapeau Launch (aucune autre ligne de code)
 			local LaunchM = fakeRequire(WildRushFolder:FindFirstChild("Launch"))
@@ -3445,27 +3445,26 @@ do
 			if openBtn then
 				openBtn.Activated:Fire()
 				advance(0.25)
-				local perkRows = 0
-				for _, d in ipairs(zroot:GetDescendants()) do
-					if d.Name:match("^Perk_Lv%d$") then
-						perkRows += 1
+				-- ecran « Habitat des X » (refonte C2, reference zoo_ref_habitat.jpg ; rendu JAMAIS vu : faux Instances)
+				local segs = 0
+				for _, d in ipairs(zroot:FindFirstChild("HabitatLevel", true):GetDescendants()) do
+					if d.Name:match("^Seg%d$") then
+						segs += 1
 					end
 				end
 				check(
-					"zoo ui : ecran Habitat des X avec titre, 9 lignes Lv et retour",
-					zroot:FindFirstChild("HabitatTitle", true) ~= nil
-						and zroot:FindFirstChild("HabitatTitle", true).Text:find("Habitat des ", 1, true) == 1
-						and perkRows == 9
-						and zroot:FindFirstChild("Back", true) ~= nil
+					"zoo ui : ecran Habitat des X : titre, ◀ ▶ dessines, domptes, revenu, Niveau n + 9 segments",
+					zroot:FindFirstChild("HabitatTitle", true).Text:find("Habitat des ", 1, true) == 1
+						and zroot:FindFirstChild("PrevHabitat", true) ~= nil
+						and zroot:FindFirstChild("NextHabitat", true) ~= nil
+						and zroot:FindFirstChild("Tamed", true).Text:find("dompt", 1, true) ~= nil
+						and zroot:FindFirstChild("IncomeText", true) ~= nil
+						and zroot:FindFirstChild("LevelText", true).Text == "Niveau 1"
+						and segs == 9
 				)
 				check(
-					"zoo ui : niveau Lv n / 9 affiche",
-					zroot:FindFirstChild("LevelText", true).Text:find(" / 9", 1, true) ~= nil
-				)
-				check(
-					"zoo ui : lignes de niveau dans l'ordre Lv 9 -> Lv 1",
-					zroot:FindFirstChild("Perk_Lv9", true).LayoutOrder
-						< zroot:FindFirstChild("Perk_Lv1", true).LayoutOrder
+					"zoo ui : ecran d'habitat : Retour brun et Jouer vert",
+					zroot:FindFirstChild("Back", true) ~= nil and zroot:FindFirstChild("PlayButton", true) ~= nil
 				)
 				check(
 					"zoo ui : AMELIORER de l'ecran envoie l'espece seulement",
@@ -3474,6 +3473,37 @@ do
 						and lastZoo().species == "Buffalo"
 						and lastZoo().cost == nil
 				)
+				local title1 = zroot:FindFirstChild("HabitatTitle", true).Text
+				zroot:FindFirstChild("NextHabitat", true).Activated:Fire()
+				advance(0.25)
+				check(
+					"zoo ui : ▶ passe a l'habitat suivant",
+					zroot:FindFirstChild("HabitatTitle", true).Text ~= title1
+				)
+				zroot:FindFirstChild("PrevHabitat", true).Activated:Fire()
+				advance(0.25)
+				check("zoo ui : Avantages ouvre la liste Lv 9 -> Lv 1", click("Avantages"))
+				local perkRows = 0
+				for _, d in ipairs(zroot:GetDescendants()) do
+					if d.Name:match("^Perk_Lv%d$") then
+						perkRows += 1
+					end
+				end
+				check(
+					"zoo ui : ecran Avantages : 9 cartes Lv et Retour",
+					zroot:FindFirstChild("HabitatTitle", true).Text:find("Habitat des ", 1, true) == 1
+						and perkRows == 9
+						and zroot:FindFirstChild("Back", true) ~= nil
+				)
+				check(
+					"zoo ui : lignes de niveau dans l'ordre Lv 9 -> Lv 1",
+					zroot:FindFirstChild("Perk_Lv9", true).LayoutOrder
+						< zroot:FindFirstChild("Perk_Lv1", true).LayoutOrder
+				)
+				check(
+					"zoo ui : Retour des Avantages revient a l'ecran d'habitat",
+					click("Retour") and zroot:FindFirstChild("HabitatLevel", true) ~= nil
+				)
 				check(
 					"zoo ui : DECORER de l'ecran ouvre la decoration",
 					click("DÉCORER") and find("POSER") ~= nil and find("NIVEAUX") ~= nil
@@ -3481,8 +3511,8 @@ do
 				click("NIVEAUX")
 				check("zoo ui : NIVEAUX revient a l'ecran d'habitat", zroot:FindFirstChild("HabitatTitle", true) ~= nil)
 				check(
-					"zoo ui : RETOUR de l'ecran revient a la liste",
-					click("RETOUR") and zroot:FindFirstChild("HabitatTitle", true) == nil and find("AMÉLIORER") ~= nil
+					"zoo ui : Retour de l'ecran revient a la liste",
+					click("Retour") and zroot:FindFirstChild("HabitatTitle", true) == nil and find("AMÉLIORER") ~= nil
 				)
 			end
 			-- construire
