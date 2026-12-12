@@ -115,3 +115,15 @@ Rien de ce qui suit n'a été exécuté. Lancer la place (`rojo build -o ski.rbx
 - PlayerData : sauvegarder discipline, assistance, caméra confort, stance (regular/goofy).
 - Boutique : remplacer `GlisseEquipment` par les modèles (aucun effet sur la physique : jamais de vitesse payante).
 - Qualité graphique en 4 niveaux : `GlisseEffects.quality`.
+
+## EN PAUSE (2026-12-12, décision de l'utilisateur) : à faire à la reprise
+Dernier état : branche `claude/ski-glisse`, socle `1acb797` fusionné, check-game vert. Revue QA interrompue (limite d'API, aucun fichier produit) ; revue sécurité faite (statique), défauts NON corrigés :
+1. Fusionner `claude/ski-integration` (≥ `acaefaf`) et déplacer les fichiers : `src/modules`→`src/ReplicatedStorage/Modules`, `src/server`→`src/ServerScriptService`, `src/client`→`src/StarterPlayer/StarterPlayerScripts`, `src/config`/`src/remotes`→`src/ReplicatedStorage/…` ; corriger les chemins des tests et du banc.
+2. Retirer mon changement `Limits.Movement.MaxHorizontalSpeed = 130` (Technique dérive la limite de `GlisseConfig.world.maxSpeed`).
+3. Appliquer la remote s2c `PositionCorrected(cframe, reason)` côté client : nouvel état physique à cette position, vitesse nulle.
+4. CRITIQUE — `GlisseRestart` : appeler toutes les 1,4 s prolonge sans fin `AntiExploit.allowMovement` (anti-triche de mouvement neutralisé). Correctif : destination imposée par le serveur (CFrame de GlisseStart envoyé dans `GlisseRestartOk`), pas de prolongation, cooldown serveur, refus si mort / discipline « none », fenêtre ancrée (≈1 s, rayon ≈15 studs) à faire ajouter dans AntiExploit par Technique ; `RequestStreamAroundAsync` avant l'accusé.
+5. ÉLEVÉ — groupe `GlisseRider` : invisible aux raycasts/overlaps par défaut (futur Snow Battle) et Touched probablement inopérants. Créer un groupe de requête documenté dans INTERFACES, ou n'activer GlisseRider que pendant la glisse.
+6. ÉLEVÉ — réapparition en mode marche : le serveur impose « ski » + GlisseRider, le client ne renvoie pas « none » → chute à travers le sol. Démarrer en groupe Default côté serveur ; client : toujours renvoyer la discipline courante au spawn.
+7. MOYEN — speedhack non détecté hors glisse (seuil global) et noclip invisible : seuil par contexte (réglé par Technique), raycast serveur contre les pièces taguées barrière.
+8. FAIBLE — connexions DescendantAdded par personnage, `setGroup("Default")` écrase d'autres groupes, course onCharacter / SetDiscipline.
+9. Vérifier les conventions de la piste de Montagne (attribut SnowType, portes ChronoStart/ChronoFinish, GlisseStart) et relancer la revue QA, puis la checklist Studio ci-dessus.
