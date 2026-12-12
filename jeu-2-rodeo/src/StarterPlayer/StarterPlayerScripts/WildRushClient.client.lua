@@ -1186,7 +1186,7 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 end)
 
 -- DETAILS DE LA REFERENCE (tous LOCAUX et cosmetiques, modules facultatifs : un echec de chargement les desactive sans
--- toucher au jeu) : marqueurs de danger « ! », chapeau / poncho / anneau de lasso du cavalier, faune d'ambiance.
+-- toucher au jeu) : chapeau / poncho / anneau de lasso du cavalier, faune d'ambiance.
 do
 	local function optional(name)
 		local ok, mod = pcall(function()
@@ -1202,18 +1202,8 @@ do
 		local character = player.Character
 		return character and character:FindFirstChild("HumanoidRootPart")
 	end
-	local DangerFXModule, RiderGearModule, FaunaModule =
-		optional("DangerFX"), optional("RiderGear"), optional("AmbientFauna")
-	local danger = DangerFXModule
-		and DangerFXModule.new(player, gui, {
-			getRoot = rootPart,
-			getCamera = function()
-				return workspace.CurrentCamera
-			end,
-			isBlocked = function()
-				return not rideActive or hubMode or fx.Active == true or not inRun
-			end,
-		})
+	-- R9 (refonte A) : plus de marqueurs de danger « ! » pres des obstacles (module supprime)
+	local RiderGearModule, FaunaModule = optional("RiderGear"), optional("AmbientFauna")
 	local gear = RiderGearModule
 		and RiderGearModule.new(player, {
 			isRiding = function()
@@ -1235,21 +1225,9 @@ do
 			getGroundY = function()
 				return fx.GroundY
 			end,
-			getObstacles = function()
-				local cache = danger and danger.Cache
-				return cache and cache.Set
-			end,
 		})
 	-- apres RideFX (Camera - 2) : l'anneau suit la pose lissee, le bras leve l'emporte sur la pose assise
 	RunService:BindToRenderStep("WildRushDetails", Enum.RenderPriority.Camera.Value - 1, function(dt)
-		local now = os.clock()
-		if danger then
-			local ok, err = pcall(danger.Update, danger, dt, now)
-			if not ok then
-				danger = nil
-				warn("DangerFX : " .. tostring(err))
-			end
-		end
 		if gear then
 			local ok, err = pcall(gear.Step, gear, dt)
 			if not ok then
@@ -1596,6 +1574,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		reviveUI:Show(data)
 	elseif action == "Revived" then
 		reviveUI:Hide()
+		reviveUI:Protect(data.Protect, player.Character) -- protection : compte a rebours 3 2 1 et halo clignotant
 		playSound("Capture")
 		endFlight()
 		anger.Set(0)

@@ -483,10 +483,25 @@ do
 			)
 		end
 		check("aide " .. kind .. " : dit sauter", text:find("sauter", 1, true) ~= nil)
-		check("aide " .. kind .. " : dit la regle « Retombe sur un animal »", text:find("Retombe sur un animal", 1, true) ~= nil)
-		check("aide " .. kind .. " : dit que rater fait perdre", text:find("sinon", 1, true) ~= nil and text:find("perd", 1, true) ~= nil)
+		check(
+			"aide " .. kind .. " : dit la regle « Retombe sur un animal »",
+			text:find("Retombe sur un animal", 1, true) ~= nil
+		)
+		check(
+			"aide " .. kind .. " : dit que rater fait perdre",
+			text:find("sinon", 1, true) ~= nil and text:find("perd", 1, true) ~= nil
+		)
 		check("aide " .. kind .. " : dit plonger en l'air", text:find("en l'air : plonger", 1, true) ~= nil)
 		check("aide " .. kind .. " : jamais « lasso » pour l'action", text:lower():find("lasso", 1, true) == nil)
+		-- refonte A (regles de base, A) : les deux autres causes de mort sont dites (rochers et animaux a eviter)
+		check(
+			"aide " .. kind .. " : dit d'eviter les rochers et les animaux",
+			text:find("évite", 1, true) ~= nil and text:find("animaux", 1, true) ~= nil
+		)
+		check(
+			"aide " .. kind .. " : jamais « colère » (elle ne tue pas)",
+			text:lower():find("colère", 1, true) == nil
+		)
 	end
 	check(
 		"aide : touches reelles (Espace / glisser en haut / A ; X en l'air a la manette)",
@@ -500,13 +515,19 @@ do
 	for i = 1, Guide.COUNT do
 		for _, kind in ipairs({ "Pc", "Touch", "Pad" }) do
 			local t = Guide.text(Guide.STEPS[i], kind)
-			check("bulle " .. i .. " " .. kind .. " : jamais « lasso »", t == nil or t:lower():find("lasso", 1, true) == nil)
+			check(
+				"bulle " .. i .. " " .. kind .. " : jamais « lasso »",
+				t == nil or t:lower():find("lasso", 1, true) == nil
+			)
 		end
 	end
 	-- rappel unique de la regle : premiere vraie course seulement
 	local memo = {}
 	check("rappel : jamais pendant le tutoriel", Guide.ruleReminder(memo, true) == nil and memo.RuleReminded == nil)
-	check("rappel : premiere vraie course = « Retombe sur un animal ! »", Guide.ruleReminder(memo, false) == "Retombe sur un animal !")
+	check(
+		"rappel : premiere vraie course = « Retombe sur un animal ! »",
+		Guide.ruleReminder(memo, false) == "Retombe sur un animal !"
+	)
 	check("rappel : une seule fois", Guide.ruleReminder(memo, false) == nil)
 	check("rappel : 3 s", Guide.RULE_REMINDER_SECONDS == 3)
 	check("rappel : memo absent = rien (jamais d'erreur)", Guide.ruleReminder(nil, false) == nil)

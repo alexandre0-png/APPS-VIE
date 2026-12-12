@@ -1191,10 +1191,9 @@ end)
 
 -- FIN DE COURSE
 
--- Reapparition en course : recul de REVIVE_BACK studs sur la piste, obstacles detruits et animaux sauvages remis
--- a leur position de segment. Rien n'est retire au joueur (ni pieces, ni captures). Une seule par credit.
-local REVIVE_BACK = 25
-local REVIVE_CLEAR_MARGIN = 12 -- marge libre autour du point de reapparition
+-- Reapparition en course (R30) : Revive.BACK m derriere ce qui a tue (run.KillZ), obstacles ET animaux sauvages ecartes
+-- dans Revive.CLEAR_RADIUS m, puis Revive.PROTECT_SECONDS s de protection totale (vitesse qui remonte). Rien n'est retire
+-- au joueur (ni pieces, ni captures). Une seule par credit.
 local REVIVE_OFFER_SECONDS = 10 -- duree de l'offre « Continuer ? » apres une defaite (reference : 7 a 10 s)
 -- free : reprise GRATUITE du tutoriel (aucun credit consomme, recul plus grand, vitesse remise a zero pour reprendre calmement).
 local TUTORIAL_BACK = 45
@@ -1219,21 +1218,31 @@ local function reviveRun(run, data, free, reason, byCoins)
 	end
 	run.Anger = 0
 	run.Tantrum = nil
-	run.Z += free and TUTORIAL_BACK or REVIVE_BACK -- le joueur court vers -Z : reculer = Z plus grand
 	if free then
+		run.Z += TUTORIAL_BACK -- le joueur court vers -Z : reculer = Z plus grand
 		run.Speed = 0
 		run.Held = false
+	else
+		run.Z = Revive.respawnZ(run.Z, run.KillZ)
+		run.Speed *= Revive.SPEED_START -- repart lentement, la vitesse remonte pendant la protection
 	end
+	run.KillZ = nil
+	run.Dir, run.Vel = 0, 0
+	run.Protect, run.ProtectRamp = Revive.PROTECT_SECONDS, not free
 	for _, seg in ipairs(run.Track:LiveSegments()) do
 		for _, o in ipairs(seg.Obstacles) do
 			run.Track:RestoreObstacle(o)
-			-- zone de reapparition libre : un obstacle deja franchi dans les 25 studs de recul tuerait a nouveau le joueur
-			if math.abs(o.Z - run.Z) < (o.D or 4) / 2 + REVIVE_CLEAR_MARGIN then
+			-- zone de reapparition degagee : aucun obstacle a moins de CLEAR_RADIUS m du point
+			if Revive.inClearZone(o.Z, run.Z) then
 				run.Track:HideObstacle(o)
 			end
 		end
 		for _, a in ipairs(seg.Animals) do
-			run.Track:ResetWildAnimal(a)
+			if not a.Taken and not free and Revive.inClearZone(a.Z, run.Z) then
+				run.Track:TakeAnimal(a) -- animal sauvage ecarte de la zone de reapparition
+			else
+				run.Track:ResetWildAnimal(a)
+			end
 		end
 	end
 	DataService.markDirty(run.Player)
@@ -1243,6 +1252,7 @@ local function reviveRun(run, data, free, reason, byCoins)
 		Reason = reason,
 		ByCoins = byCoins == true,
 		Coins = data and data.Coins or 0,
+		Protect = Revive.PROTECT_SECONDS, -- compte a rebours 3 2 1 et clignotement cote client
 	})
 end
 
@@ -1368,7 +1378,7 @@ end
 
 -- Avant la fin : seconde chance (credit, offre) et tutoriel. Renvoie vrai si la course continue (pas de fin maintenant).
 local function endRunIntercepted(run, reason, declined)
-	local deadReason = reason == "Obstacle" or reason == "Boss" or reason == "Missed" -- colere pleine : jamais (secousse)
+	local deadReason = Rules.isDeath(reason) -- 3 causes (Rules.DEATHS) ; colere pleine : jamais (secousse)
 	if run.Tutorial and deadReason then
 		tutorialRetry(run, reason) -- jamais de fin de course ni d'offre Robux pendant l'entrainement
 		return true
@@ -1422,7 +1432,7 @@ local function endRunRewards(run, reason, distance)
 				(run.FreezeStart or os.clock()) - (run.StartedAt or os.clock()) - (run.FrozenTotal or 0)
 			),
 			Revived = (run.ReviveUsed or 0) > 0, -- seconde chance utilisee (objectif « sans seconde chance »)
-			Died = reason == "Obstacle" or reason == "Boss" or reason == "Missed",
+			Died = Rules.isDeath(reason),
 			Tantrums = run.Tantrums or 0, -- secousses de colere pleine (statistique : ni defaite ni penalite)
 			Entitlements = passesOf[player],
 		})
@@ -1527,7 +1537,7 @@ local function endRun(run, reason, declined)
 	end
 
 	-- Ejection : le cavalier est projete (sauf deconnexion/respawn). Jamais pour la colere : elle ne termine pas la course.
-	if reason == "Obstacle" or reason == "Boss" or reason == "Missed" then
+	if Rules.isDeath(reason) then
 		pcall(function()
 			local root, humanoid = getRoot(player)
 			if root and humanoid then
@@ -1701,7 +1711,7 @@ local function finishCapture(run, spec)
 	})
 end
 
--- Saut : l'ancienne monture continue sa course (copie), le cavalier part avec la vitesse conservee.
+-- Saut (R6) : l'ancienne monture (copie) s'arrete ; le cavalier part avec sa vitesse d'avant-saut, qui decroit en l'air.
 local function startLeap(run, throwMult)
 	cancelTaming(run, "released") -- sauter = lacher la monture : la capture en cours est annulee
 	local animal = Animals[run.Animal]
@@ -1716,8 +1726,15 @@ local function startLeap(run, throwMult)
 		o.DistanceMult = math.max(o.DistanceMult or 1, throwMult)
 		opts = o
 	end
-	run.Flight =
-		Flight.new({ X = run.X, Z = run.Z, Y = seat, Speed = run.Speed, Distance = run.Distance }, GameConfig, opts)
+	if run.Tutorial then
+		-- entrainement indulgent : zone d'accroche et plongeon au maximum autorise (x Flight.RANGE_MULT_MAX)
+		opts = { DistanceMult = opts and opts.DistanceMult or 1, RangeMult = Flight.RANGE_MULT_MAX }
+	end
+	run.Flight = Flight.new(
+		{ X = run.X, Z = run.Z, Y = seat, Speed = run.Speed, LateralVel = run.Vel, Distance = run.Distance },
+		GameConfig,
+		opts
+	)
 	run.JumpT = nil
 	run.Switch = nil
 	clearRunaway(run)
@@ -1732,6 +1749,8 @@ local function startLeap(run, throwMult)
 		end
 	end
 	ghost.Parent = run.Track.Folder
+	-- R6 : la monture quittee S'ARRETE (freinage MountStopDecel, animation de repos) : plus de course ni de glissement
+	pcall(AnimalRig.setState, ghost, "idle", 0)
 	run.Runaway = { Model = ghost, X = run.X, Z = run.Z, Speed = run.Speed, T = 0 }
 	run.Mount.Parent = nil
 	setLassoPose(run, true)
@@ -1800,11 +1819,13 @@ local function launchFromCannon(run)
 	local seat = animalOf(run, run.Animal).RideHeight + GameConfig.SeatHeight
 	run.Flight = nil
 	run.Fall = nil
-	run.Speed = Rules.speed(animalOf(run, run.Animal).Speed, 0, GameConfig) -- lancee a sa vitesse de croisiere par le canon
+	-- R11 : depart LENT : la monture part a basse vitesse pendant le tir du canon puis rejoint la courbe de depart (0,6x)
+	run.Speed = Rules.speed(animalOf(run, run.Animal).Speed, 0, GameConfig) * GameConfig.Protect.CannonSpeedFactor
 	if run.Tutorial then
 		run.Speed *= TutorialCourse.SPEED_FACTOR -- entrainement : allure reduite
 	end
 	run.LastLand = os.clock()
+	run.Protect = GameConfig.Protect.StartSeconds -- depart : aucune collision mortelle pendant 3 s (zone de depart)
 	setLassoPose(run, false)
 	-- avantage d'habitat « atterrir sur un buffle le fait charger » : le depart du canon pose le cavalier sur la monture
 	run.ChargeT = PerkRuntime.chargeDuration(run.Perks[run.Animal])
@@ -1824,10 +1845,10 @@ local function stepRunaway(run, dt)
 		return
 	end
 	runaway.T += dt
+	runaway.Speed = Rules.approach(runaway.Speed, 0, GameConfig.Flight.MountStopDecel * dt) -- R6 : freine jusqu'a l'arret
 	runaway.Z -= runaway.Speed * dt
-	runaway.Model:PivotTo(
-		CFrame.new(run.Track:WorldPosition(runaway.X, math.abs(math.sin(runaway.T * 9)) * 0.4, runaway.Z))
-	)
+	local bob = runaway.Speed > 1 and math.abs(math.sin(runaway.T * 9)) * 0.4 * math.min(1, runaway.Speed / 20) or 0
+	runaway.Model:PivotTo(CFrame.new(run.Track:WorldPosition(runaway.X, bob, runaway.Z)))
 	-- tant que le cavalier est en l'air, la monture reste (il peut retomber en selle si le plongeon rate)
 	if runaway.T >= GameConfig.Flight.RunawayTime and not run.Flight then
 		clearRunaway(run)
@@ -2047,6 +2068,39 @@ local function crateHit(run, c, animal)
 	})
 end
 
+-- ANIMAUX SAUVAGES (regle A, cause b) : percuter un animal sans le chevaucher tue. Un animal capture, le vol (l'atterrissage
+-- decide), la charge de la monture (l'animal est ecarte), le tutoriel et l'instant de l'atterrissage ne tuent pas.
+-- Retourne l'animal mortel ou nil.
+local function stepAnimalContacts(run, mountDef)
+	local charging = run.ChargeT ~= nil and run.ChargeT > 0
+	local landing = os.clock() - (run.LastLand or -math.huge) < GameConfig.SwitchTime
+	for _, seg in ipairs(run.Track:LiveSegments()) do
+		for _, spec in ipairs(seg.Animals) do
+			if
+				not spec.Taken
+				and math.abs(spec.Z - run.Z) < 12
+				and Rules.animalHit(run.X, run.Z, mountDef, spec, Animals[spec.Name], GameConfig)
+			then
+				local verdict = Rules.animalContact({
+					Taken = spec.Taken,
+					Flying = run.Flight ~= nil,
+					Charging = charging,
+					Tutorial = run.Tutorial,
+					Scripted = spec.Tutorial or spec.Still or spec.Reinforcement, -- lecon, monture de renfort (boss)
+					Landing = landing,
+					Protected = run.Protect ~= nil,
+				})
+				if verdict == "push" then
+					run.Track:TakeAnimal(spec) -- charge : l'animal est ecarte du passage
+				elseif verdict == "kill" then
+					return spec
+				end
+			end
+		end
+	end
+	return nil
+end
+
 local function stepRun(run, dt)
 	local player = run.Player
 	local data = DataService.data(player)
@@ -2074,6 +2128,9 @@ local function stepRun(run, dt)
 			target *= TutorialCourse.SPEED_FACTOR * TutorialCourse.paceFactor(-run.Z, run.TutCap)
 		end
 		target *= AngerProfiles.speedMult(run.AngerFx) -- colere : sprint (Autruche) ou ralenti (Lion)
+		if run.ProtectRamp then
+			target *= Revive.speedFactor(run.Protect) -- apres un revive : la vitesse remonte progressivement
+		end
 		run.Speed = Rules.approach(run.Speed, target, GameConfig.SpeedAccel * dt)
 
 		-- capacite LateralSpeed (zebre) : vitesse laterale augmentee
@@ -2082,7 +2139,8 @@ local function stepRun(run, dt)
 		if lateral > 0 then
 			latCfg = setmetatable({ LateralSpeed = GameConfig.LateralSpeed * (1 + lateral) }, { __index = GameConfig })
 		end
-		run.X, run.Vel = Rules.stepLateral(run.X, run.Vel, run.Dir, dt, latCfg)
+		run.X, run.Vel =
+			Rules.stepLateral(run.X, run.Vel, run.Dir, dt, latCfg, Rules.lateralScale(run.Distance, GameConfig))
 		-- colere « oscillation » (oiseaux) : la monture tangue d'un cote a l'autre, toujours dans la plaine
 		run.X =
 			math.clamp(run.X + AngerProfiles.wobbleVel(run.AngerFx) * dt, -GameConfig.FieldHalf, GameConfig.FieldHalf)
@@ -2106,6 +2164,12 @@ local function stepRun(run, dt)
 	end
 	stepRunaway(run, dt)
 	stepTaming(run, dt)
+	if run.Protect then
+		run.Protect -= dt
+		if run.Protect <= 0 then
+			run.Protect, run.ProtectRamp = nil, nil
+		end
+	end
 	if run.Tutorial then
 		tutorialStep(run, dt)
 	end
@@ -2174,9 +2238,15 @@ local function stepRun(run, dt)
 
 	for _, seg in ipairs(run.Track:LiveSegments()) do
 		for _, o in ipairs(seg.Obstacles) do
-			if not o.Destroyed and math.abs(o.Z - run.Z) < 12 and Rules.obstacleHit(run.X, run.Z, y, o, GameConfig) then
+			if
+				not o.Destroyed
+				and math.abs(o.Z - run.Z) < 12
+				and Rules.obstacleHit(run.X, run.Z, y, o, GameConfig, animal)
+			then
 				local roll = Variants.roll(run.Runs * 1000 + math.floor(o.X), math.floor(o.Z), 5)
-				if not flying and run.ChargeT and run.ChargeT > 0 then
+				if run.Protect then
+					run.Track:HideObstacle(o) -- protection (depart, revive) : l'obstacle ne tue pas, il s'efface
+				elseif not flying and run.ChargeT and run.ChargeT > 0 then
 					-- charge du Buffle (habitat) : tout ce qui est sur le passage est pulverise
 					run.Track:HideObstacle(o)
 					Progress.event(player, { type = "obstacle" })
@@ -2190,6 +2260,7 @@ local function stepRun(run, dt)
 					perkAction(run, "Punch")
 				else
 					crashed = true
+					run.KillZ = o.Z
 				end
 			elseif
 				not o.Destroyed
@@ -2197,7 +2268,7 @@ local function stepRun(run, dt)
 				and y > 0
 				and o.PerkJumped ~= run.Runs
 				and math.abs(o.Z - run.Z) < 12
-				and Rules.obstacleHit(run.X, run.Z, 0, o, GameConfig)
+				and Rules.obstacleHit(run.X, run.Z, 0, o, GameConfig, animal)
 			then
 				-- obstacle franchi en sautant (au-dessus de sa hauteur) : une seule fois par obstacle et par course
 				o.PerkJumped = run.Runs
@@ -2232,13 +2303,22 @@ local function stepRun(run, dt)
 		UpdateRemote:FireClient(player, "Zone", GameConfig.ZoneNames[zone] or zone)
 	end
 
-	local reason = Rules.endReason(crashed)
+	local killer = nil
+	if not crashed and not run.Flight then
+		killer = stepAnimalContacts(run, animal)
+	end
+	if killer then
+		run.KillZ = killer.Z
+	end
+	local reason = Rules.endReason(crashed, killer ~= nil)
 	if flightEnd == "Missed" and not reason and not run.Fall then
 		-- Regle du jeu (utilisateur) : rater un animal fait PERDRE, c'est l'objectif principal. Le saut reste libre (aucune
 		-- cible requise), mais une retombee sans animal = defaite (offre de revive habituelle). remountAfterMiss : tutoriel seulement.
-		if run.Tutorial then
-			remountAfterMiss(run, run.Flight) -- entrainement : on ne perd jamais, le joueur apprend (remis en selle)
+		if run.Tutorial or run.Protect then
+			-- entrainement : on ne perd jamais (remis en selle) ; protection (depart, revive) : invincibilite totale
+			remountAfterMiss(run, run.Flight)
 		else
+			run.KillZ = run.Z
 			reason = "Missed"
 		end
 	end

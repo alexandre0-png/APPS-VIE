@@ -27,13 +27,58 @@ local GameConfig = {
 	JumpDuration = 0.7,
 	JumpHeight = 7,
 	PlayerRadius = 2,
+	-- Hitbox HONNETE (regle R14) : corps reels (monture + cavalier, animal sauvage) en boites, a l'echelle de l'espece
+	-- (RideHeight / ReferenceRideHeight, bornee), moins Tolerance (0,15 stud = 0,15 m affiche) : on ne meurt jamais sans
+	-- toucher. PlayerRadius ci-dessus ne sert plus qu'aux bornes du decor (falaises, couloirs).
+	Hitbox = {
+		BodyHalfWidth = 1.3, -- buffle de reference : 2,6 studs de large
+		BodyHalfLength = 2.0, -- ... 4 studs de long
+		AnimalHalfWidth = 1.3,
+		AnimalHalfLength = 2.0,
+		ReferenceRideHeight = 5.4,
+		ScaleMin = 0.8,
+		ScaleMax = 1.4,
+		Tolerance = 0.15,
+	},
+	-- Protection (invincibilite totale : ni obstacle ni animal ne tue) : au depart de la course (tir du canon, zone de
+	-- depart) et apres un revive.
+	Protect = {
+		StartSeconds = 3,
+		CannonSpeedFactor = 0.5, -- au tir du canon, la monture part a 50 % de la vitesse de depart puis accelere (SpeedAccel)
+	},
 	CrateRadius = 3, -- rayon de contact d'une caisse d'argent (detection serveur, non bloquante)
 	SeatHeight = 2.6, -- R15 : centre de la racine a 3 studs des pieds ; les pieds reposent sur le dos de la monture
 
-	-- Vitesse : base de l'animal * (1 + croissance), plafonnee. SpeedAccel = lissage lors d'un changement de monture.
-	SpeedGrowthPerStud = 0.0001,
-	SpeedGrowthMax = 0.5,
-	MaxSpeed = 80,
+	-- Vitesse : base de l'animal x Difficulty.SpeedCurve(distance), plafonnee par MaxSpeed. SpeedAccel = lissage lors d'un
+	-- changement de monture.
+	MaxSpeed = 130, -- ~ plafond de la reference (40 m/s x 3,3 studs/m) ; atteint seulement par les especes les plus rapides
+
+	-- DIFFICULTE (regles R10, R11 ; refonte A). Distances en m affiches (= studs).
+	--  * Vitesse = vitesse de base de l'espece x facteur interpole lineairement entre les points de SpeedCurve :
+	--    depart LENT (0,6 : ~23 studs/s sur le buffle), rampe douce les ~15 premieres secondes (0,88 a 450 m), puis la forme
+	--    de la reference (J-mesures : 16 -> 22 -> 26 -> 31 -> 34 m/s, concave), plafond 2,2x apres 2 000 m (buffle 84 studs/s).
+	--  * Lasso : zone d'accroche (Flight.CatchRadius 9) -> 4,5 studs a 2 000 m, plancher 4 (Flight.RangeMin) ; le plongeon
+	--    retrecit dans la meme proportion.
+	--  * Densite : ecart des rangees d'obstacles de RowSpacingEasy (56) a RowSpacingAt2000 (32) et chance de blocage de
+	--    BlockChanceEasy (0,25) a BlockChanceHard (0,8) sur DifficultyRampSegments.
+	--  * Vitesse laterale x racine(facteur de vitesse), bornee a LateralScaleMax : changer de couloir reste faisable.
+	--  Verifie par simulation (tests/difficulte.luau) : bot parfait >= 5 000 m, bot humain (reaction 0,35 s) < 5 000 m.
+	Difficulty = {
+		SpeedCurve = {
+			{ 0, 0.60 },
+			{ 150, 0.66 },
+			{ 300, 0.76 },
+			{ 450, 0.88 },
+			{ 700, 1.12 },
+			{ 1000, 1.40 },
+			{ 1300, 1.66 },
+			{ 1650, 1.95 },
+			{ 2000, 2.20 },
+		},
+		LateralScaleMax = 1.2, -- vitesse laterale x racine(facteur de vitesse), au plus x1,2 (Rules.lateralScale)
+		CatchRadiusAt2000 = 4.5,
+		RowSpacingAt2000 = 32,
+	},
 	SpeedAccel = 40,
 	SwitchTime = 0.35,
 
@@ -42,7 +87,7 @@ local GameConfig = {
 	SegmentsAhead = 3,
 	SegmentsBehind = 1,
 	ZoneSegments = 10,
-	DifficultyRampSegments = 25,
+	DifficultyRampSegments = 14, -- ~2 100 m : densite maximale apres 2 000 m (Difficulty)
 	FirstRowStart = 90,
 	RowStart = 45,
 	RowEndMargin = 10,
@@ -54,7 +99,7 @@ local GameConfig = {
 	MaxLaneShift = 1,
 	MinFreeLanes = 2,
 	BlockChanceEasy = 0.25,
-	BlockChanceHard = 0.7,
+	BlockChanceHard = 0.8, -- refonte A : plus dense apres 2 000 m (Difficulty)
 	AnimalClearance = 14,
 	CratesPerKm = 6, -- densite des caisses d'argent (D11) : une caisse au plus par intervalle entre rangees, chance proportionnelle a sa longueur ; = Economy.CONFIG.CratesPerKm
 	CrateY = 1.6, -- hauteur du centre de la caisse (posee au sol)
@@ -330,8 +375,8 @@ local GameConfig = {
 	-- lasso en selle) est TOUJOURS possible, sans cible. En l'air, le bouton lasso (E, clic, toucher, X) PLONGE vers l'animal
 	-- le plus proche devant/en dessous (DiveRange) : corde (RopeTime) puis traction douce (PullMinTime..PullMaxTime), total
 	-- ~0,28-0,4 s. Zone d'accroche (CatchRadius, cercle au sol sous le cavalier) : au-dessus d'un animal, le cavalier freine
-	-- (Brake) et se pose dessus a la fin de l'arc. Sans animal a l'atterrissage : il retombe EN SELLE de sa monture (pas de
-	-- defaite pour un lasso rate ; les obstacles restent mortels en vol).
+	-- (Brake) et se pose dessus a la fin de l'arc. Sans animal a l'atterrissage : DEFAITE (regle A, cause a), sauf dans le
+	-- tutoriel et pendant une protection (depart, revive) ou il retombe en selle ; les obstacles restent mortels en vol.
 	Flight = {
 		AirBase = 0.6,
 		AirPerSpeed = 0.012,
@@ -340,9 +385,12 @@ local GameConfig = {
 		PeakPerSpeed = 0.1,
 		PeakMax = 11,
 		AirSteer = 14, -- vitesse laterale en l'air (studs/s), a l'echelle des couloirs de 8 studs
+		AirSteerAccel = 70, -- R6 : la vitesse laterale d'avant-saut evolue progressivement vers la commande (pas de cassure)
+		AirDrag = 0.55, -- R6 : en l'air, vitesse horizontale x0,55 par seconde (freinage progressif, jamais de poussee)
+		MountStopDecel = 120, -- R6 : la monture quittee freine jusqu'a l'arret (studs/s par s : ~0,3 s depuis 38)
 		Grace = 0.2, -- delai de grace apres la fin de l'arc : le plongeon reste possible (le cavalier glisse) avant l'atterrissage
 		HoldDecay = 2, -- le maintien redescend 2x plus vite qu'il ne monte quand on relache ou que la cible sort de la zone
-		FallTime = 0.9, -- duree de la chute montree avant l'ecran de fin (chute = defaite, n'arrive plus apres un lasso rate)
+		FallTime = 0.9, -- duree de la chute montree avant l'ecran de fin
 		LassoDelay = 0.12, -- pas de plongeon ni de freinage avant ce delai apres le saut
 		LandingGuard = 0.05, -- ... ni dans les derniers instants
 		HoldScale = 0.05, -- maintien requis = TameTime * HoldScale (v87 : quasi immediat, 0,08 a 0,15 s)
@@ -355,8 +403,8 @@ local GameConfig = {
 		PullArc = 2.5,
 		Cooldown = 0.5, -- entre un atterrissage et le saut suivant
 		CatchRadius = 9, -- zone d'accroche au sol sous le cavalier (v87 : 9 au lieu de ~21,7)
-		RangeMin = 8, -- la zone d'accroche ne descend jamais sous cette valeur
-		RangeShrinkPerStud = 0.0005, -- 9 -> 8 studs apres 2 000 m
+		RangeMin = 4, -- la zone d'accroche ne descend jamais sous cette valeur (Difficulty)
+		RangeShrinkPerStud = 0.00225, -- 9 -> 4,5 studs a 2 000 m (Difficulty.CatchRadiusAt2000)
 		DiveRange = 16, -- portee du plongeon : animal le plus proche a moins de 16 studs...
 		DiveBehind = 4, -- ... devant ou en dessous (au plus 4 studs derriere le cavalier)
 		BrakeFactor = 0.35, -- au-dessus d'un animal : vitesse horizontale x0,35 toutes les BrakeTau secondes...

@@ -54,11 +54,13 @@ check(
 check("girafe saute plus haut", Rules.jumpPeak(animals.Giraffe, cfg) > Rules.jumpPeak(animals.Zebra, cfg))
 
 -- Vitesse
-check("vitesse initiale = base", near(Rules.speed(40, 0, cfg), 40))
+-- refonte A (R10, R11) : depart LENT (60 % de la base) et plafond 2,2x apres 2 000 m (GameConfig.Difficulty, detail dans
+-- difficulte.luau) au lieu de « base au depart, +50 % au plus »
+check("vitesse initiale = 60 % de la base (depart lent)", near(Rules.speed(40, 0, cfg), 40 * 0.6))
 check("vitesse croit avec la distance", Rules.speed(40, 2000, cfg) > Rules.speed(40, 0, cfg))
-check("vitesse plafonnee par croissance max", near(Rules.speed(40, 1e9, cfg), 40 * (1 + cfg.SpeedGrowthMax)))
+check("vitesse plafonnee par la courbe (2,2x)", near(Rules.speed(40, 1e9, cfg), 40 * 2.2))
 check("vitesse plafonnee par MaxSpeed", Rules.speed(70, 1e9, cfg) == cfg.MaxSpeed)
-check("distance negative ignoree", near(Rules.speed(40, -500, cfg), 40))
+check("distance negative ignoree", near(Rules.speed(40, -500, cfg), 40 * 0.6))
 check("approach monte", near(Rules.approach(10, 20, 3), 13))
 check("approach ne depasse pas", near(Rules.approach(10, 11, 3), 11))
 check("approach descend", near(Rules.approach(10, 0, 4), 6))
@@ -187,9 +189,11 @@ do
 	check("saut au-dessus de la barriere", not Rules.obstacleHit(0, -100, 3, fence, cfg))
 	check("saut insuffisant", Rules.obstacleHit(0, -100, 2, fence, cfg))
 	check("rocher trop haut meme en saut", Rules.obstacleHit(0, -100, 7, rock, cfg))
+	-- refonte A (R14, hitbox honnete) : le seuil lateral n'est plus W/2 + PlayerRadius (5) mais W/2 + demi-largeur du
+	-- corps reel (1,3) - tolerance (0,15) = 5,15 : 5,5 ne touche plus (c'etait une mort sans contact)
 	check(
-		"effleurement lateral (rayon joueur)",
-		Rules.obstacleHit(5.5, -100, 0, fence, cfg) and not Rules.obstacleHit(6.1, -100, 0, fence, cfg)
+		"effleurement lateral (corps reel)",
+		Rules.obstacleHit(5.0, -100, 0, fence, cfg) and not Rules.obstacleHit(5.5, -100, 0, fence, cfg)
 	)
 	check("elephant detruit rocher", Rules.resolveObstacle(rock, animals.Elephant) == "break")
 	check("zebre s'ecrase sur rocher", Rules.resolveObstacle(rock, animals.Zebra) == "crash")
@@ -201,7 +205,9 @@ do
 	check("caisse ignoree loin", not Rules.crateTouched(0, -10, { X = 10, Z = -10 }, cfg))
 	check("fin: choc", Rules.endReason(true) == "Obstacle")
 	check("fin: aucune", Rules.endReason(false) == nil)
-	check("fin: la colere pleine n'est pas une raison de fin (secousse)", (Rules.endReason :: any)(false, true) == nil)
+	-- refonte A : le 2e parametre de endReason est desormais le choc avec un animal (cause b) ; la colere n est plus un
+	-- parametre du tout (elle ne peut pas terminer la course) : controle par Rules.isDeath
+	check("fin: la colere pleine n est pas une raison de fin (secousse)", not Rules.isDeath("Anger"))
 end
 
 -- PRNG
@@ -404,10 +410,15 @@ do
 				rowIdx += 1
 			end
 			local row = rows[rowIdx]
-			local target = row and Segments.laneX(row.PathLane, cfg) or x
+			-- refonte A : hitbox honnete (corps reel) : il suffit d'etre dans le couloir libre (|x - centre| < 3,3), du cote
+			-- du couloir libre suivant ; c'est ce que fait un joueur parfait a la vitesse maximale (tigre, 2,2x)
+			local laneX = row and Segments.laneX(row.PathLane, cfg) or x
+			local nextRow = rows[rowIdx + 1]
+			local nextX = nextRow and Segments.laneX(nextRow.PathLane, cfg) or laneX
+			local target = math.clamp(nextX, laneX - 3.3, laneX + 3.3)
 			-- commande tout-ou-rien (comme un clavier) avec freinage anticipe pour ne pas depasser la cible
 			local delta = target - x
-			local braking = vel * vel / (2 * cfg.LateralAccel)
+			local braking = vel * vel / (2 * cfg.LateralAccel * Rules.lateralScale(dist, cfg))
 			local dir = 0
 			if math.abs(delta) > 0.3 then
 				if vel ~= 0 and (delta > 0) ~= (vel > 0) then
@@ -416,7 +427,7 @@ do
 					dir = delta > 0 and 1 or -1
 				end
 			end
-			x, vel = Rules.stepLateral(x, vel, dir, dt, cfg)
+			x, vel = Rules.stepLateral(x, vel, dir, dt, cfg, Rules.lateralScale(dist, cfg))
 			z -= speed * dt
 			dist += speed * dt
 			for _, o in ipairs(obstacles) do

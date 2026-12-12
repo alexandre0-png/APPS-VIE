@@ -16,10 +16,25 @@ function Rules.smoothstep(t: number): number
 	return x * x * (3 - 2 * x)
 end
 
--- Vitesse cible : base de l'animal, augmentee avec la distance (plafonnee), jamais au-dela de MaxSpeed.
+-- Facteur de vitesse selon la distance (GameConfig.Difficulty.SpeedCurve, interpolation lineaire, plafond au dernier point).
+function Rules.speedFactor(distance: number, cfg): number
+	local curve = cfg.Difficulty.SpeedCurve
+	local d = (type(distance) == "number" and distance == distance) and math.max(distance, 0) or 0
+	if d <= curve[1][1] then
+		return curve[1][2]
+	end
+	for i = 2, #curve do
+		local a, b = curve[i - 1], curve[i]
+		if d <= b[1] then
+			return a[2] + (b[2] - a[2]) * (d - a[1]) / (b[1] - a[1])
+		end
+	end
+	return curve[#curve][2]
+end
+
+-- Vitesse cible : base de l'animal x facteur de distance (depart lent, plafond ~2,2x), jamais au-dela de MaxSpeed.
 function Rules.speed(baseSpeed: number, distance: number, cfg): number
-	local growth = math.min(cfg.SpeedGrowthMax, math.max(0, distance) * cfg.SpeedGrowthPerStud)
-	return math.min(cfg.MaxSpeed, baseSpeed * (1 + growth))
+	return math.min(cfg.MaxSpeed, baseSpeed * Rules.speedFactor(distance, cfg))
 end
 
 -- Colere : monte avec le temps, plus lentement pour les animaux resistants (AngerRateMult).
@@ -52,9 +67,16 @@ function Rules.angerRatio(anger: number, animal): number
 	return math.clamp(anger / animal.AngerTime, 0, 1)
 end
 
--- Deplacement lateral avec acceleration ; position bornee, vitesse annulee contre le bord.
-function Rules.stepLateral(x: number, vel: number, dir: number, dt: number, cfg): (number, number)
-	local newVel = Rules.approach(vel, dir * cfg.LateralSpeed, cfg.LateralAccel * dt)
+-- Echelle de la vitesse laterale selon la distance (Difficulty.LateralScaleMax) : racine du facteur de vitesse, bornee a
+-- [1, LateralScaleMax]. Plus on va vite, plus on se deplace vite de cote (le temps de changer de couloir reste humain).
+function Rules.lateralScale(distance: number, cfg): number
+	return math.clamp(math.sqrt(Rules.speedFactor(distance, cfg)), 1, cfg.Difficulty.LateralScaleMax)
+end
+
+-- Deplacement lateral avec acceleration ; position bornee, vitesse annulee contre le bord. scale (facultatif) : Rules.lateralScale.
+function Rules.stepLateral(x: number, vel: number, dir: number, dt: number, cfg, scale: number?): (number, number)
+	local k = scale or 1
+	local newVel = Rules.approach(vel, dir * cfg.LateralSpeed * k, cfg.LateralAccel * k * dt)
 	local newX = x + newVel * dt
 	if newX > cfg.FieldHalf then
 		return cfg.FieldHalf, 0
@@ -111,10 +133,17 @@ function Rules.discoveryDuration(newSpecies: boolean, firstInSession: boolean, c
 	return if firstInSession then cfg.Discovery.FirstSeconds else cfg.Discovery.NextSeconds
 end
 
--- Collision joueur / obstacle (boite). py = hauteur du saut : franchi si au-dessus de H.
-function Rules.obstacleHit(px: number, pz: number, py: number, o, cfg): boolean
-	return math.abs(px - o.X) < o.W / 2 + cfg.PlayerRadius
-		and math.abs(pz - o.Z) < o.D / 2 + cfg.PlayerRadius
+-- Collision joueur / obstacle : HITBOX HONNETE (R14) = corps reel de la monture (cfg.Hitbox, a l'echelle de l'espece
+-- mountDef ; sans espece : buffle de reference) contre la boite de l'obstacle, moins Tolerance. py = hauteur du saut :
+-- franchi si au-dessus de H. Entrees non finies : pas de choc.
+function Rules.obstacleHit(px: number, pz: number, py: number, o, cfg, mountDef: any?): boolean
+	if not (type(px) == "number" and px == px and type(pz) == "number" and pz == pz and type(py) == "number") then
+		return false
+	end
+	local h = cfg.Hitbox
+	local s = mountDef and Rules.bodyScale(mountDef, cfg) or 1
+	return math.abs(px - o.X) < o.W / 2 + h.BodyHalfWidth * s - h.Tolerance
+		and math.abs(pz - o.Z) < o.D / 2 + h.BodyHalfLength * s - h.Tolerance
 		and py < o.H
 end
 
@@ -135,12 +164,68 @@ function Rules.crateTouched(px: number, pz: number, c, cfg): boolean
 	return planarDistance(px, pz, c.X, c.Z) < cfg.CrateRadius
 end
 
--- Fin de course : "Obstacle" (choc) ou nil. La colere pleine n'est PAS une fin de course (voir stepAnger : secousse).
-function Rules.endReason(crashed: boolean): string?
+-- MORT (regles de base, section A) : trois causes et seulement celles-la. « Boss » = le boss (un animal) a percute le
+-- cavalier : cause (b). La colere ne tue jamais (secousse), une sortie, une erreur ou la fin du tutoriel non plus.
+Rules.DEATHS = {
+	Missed = "a", -- (a) rater un animal : retombee sans animal (hors tutoriel)
+	Animal = "b", -- (b) percuter un animal sauvage sans le chevaucher
+	Boss = "b", -- (b) le boss est un animal
+	Obstacle = "c", -- (c) percuter un obstacle (rocher, arbre, termitiere ; les falaises sont hors de portee : FieldHalf)
+}
+
+function Rules.isDeath(reason: any): boolean
+	return type(reason) == "string" and Rules.DEATHS[reason] ~= nil
+end
+
+-- Fin de course : "Obstacle" (choc), "Animal" (choc avec un animal sauvage) ou nil.
+function Rules.endReason(crashed: boolean, animalHit: boolean?): string?
 	if crashed then
 		return "Obstacle"
+	elseif animalHit then
+		return "Animal"
 	end
 	return nil
+end
+
+local function finiteNumber(v: any): boolean
+	return type(v) == "number" and v == v and v > -math.huge and v < math.huge
+end
+
+-- Echelle du corps d'une espece (hitbox) : RideHeight / reference, bornee. Buffle = 1.
+function Rules.bodyScale(def, cfg): number
+	local h = cfg.Hitbox
+	local rh = def and def.RideHeight
+	if not finiteNumber(rh) then
+		return 1
+	end
+	return math.clamp(rh / h.ReferenceRideHeight, h.ScaleMin, h.ScaleMax)
+end
+
+-- Contact monture (cavalier en selle) / animal sauvage : deux boites (corps reels), moins la tolerance.
+function Rules.animalHit(px: number, pz: number, mountDef, spec, specDef, cfg): boolean
+	if not (finiteNumber(px) and finiteNumber(pz) and spec and finiteNumber(spec.X) and finiteNumber(spec.Z)) then
+		return false
+	end
+	local h = cfg.Hitbox
+	local ms, as = Rules.bodyScale(mountDef, cfg), Rules.bodyScale(specDef, cfg)
+	local halfW = h.BodyHalfWidth * ms + h.AnimalHalfWidth * as - h.Tolerance
+	local halfL = h.BodyHalfLength * ms + h.AnimalHalfLength * as - h.Tolerance
+	return math.abs(px - spec.X) < halfW and math.abs(pz - spec.Z) < halfL
+end
+
+-- Issue d'un contact avec un animal : "kill" (cause b), "push" (charge reussie : l'animal est ecarte) ou nil (rien).
+-- ctx = { Taken, Flying, Charging, Tutorial, Scripted, Landing, Protected }.
+function Rules.animalContact(ctx): string?
+	if ctx.Taken or ctx.Flying or ctx.Scripted then
+		return nil -- deja capture / en vol (l'atterrissage decide) / animal de la lecon
+	end
+	if ctx.Charging then
+		return "push"
+	end
+	if ctx.Tutorial or ctx.Landing or ctx.Protected then
+		return nil -- tutoriel : on ne perd jamais ; atterrissage en cours ; protection apres un revive
+	end
+	return "kill"
 end
 
 return Rules
