@@ -54,8 +54,9 @@ for _, size in ipairs({ { 390, 844 }, { 430, 932 }, { 820, 1180 }, { 1920, 1080 
 		local ax = CameraRig.project(pose, rig.Aspect, { x = 5 - 2.75, y = 4, z = -200 })
 		local bx = CameraRig.project(pose, rig.Aspect, { x = 5 + 2.75, y = 4, z = -200 })
 		check(
-			label .. "portrait : cavalier >= 1/12 de la largeur d'ecran",
-			ax ~= nil and bx ~= nil and bx - ax >= 1 / 12 - 0.005
+			-- refonte A (R11) : camera reculee de 12 % : le cavalier fait 1/12 / 1,12 de la largeur (~1/13,4)
+			label .. "portrait : cavalier >= 1/12 de la largeur d'ecran (/ RaceZoomOut)",
+			ax ~= nil and bx ~= nil and bx - ax >= 1 / 12 / CameraRig.RaceZoomOut - 0.005
 		)
 	else
 		check(
@@ -82,8 +83,12 @@ for _, size in ipairs({ { 390, 844 }, { 430, 932 }, { 820, 1180 }, { 1920, 1080 
 		gl ~= nil and gr ~= nil and gl > -0.02 and gr < 1.02
 	)
 	-- l'avant de la piste (30 studs devant) est bien visible, dans la moitie haute
-	local _, ay = CameraRig.project(pose, rig.Aspect, { x = 5, y = 4, z = -230 })
-	check(label .. "30 studs devant le cavalier : visible, en haut de l'ecran", ay ~= nil and ay > 0 and ay < 0.5)
+	-- refonte A (R11) : camera reculee de 12 % : le meme point d'ecran est 30 x 1,12 studs devant
+	local _, ay = CameraRig.project(pose, rig.Aspect, { x = 5, y = 4, z = -200 - 30 * CameraRig.RaceZoomOut })
+	check(
+		label .. "30 studs (x RaceZoomOut) devant le cavalier : visible, en haut de l'ecran",
+		ay ~= nil and ay > 0 and ay < 0.5
+	)
 end
 check("portrait detecte", CameraRig.rig(390, 844).Portrait == true and CameraRig.rig(1920, 1080).Portrait == false)
 check(

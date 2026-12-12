@@ -44,6 +44,7 @@ local GameConfig = {
 	-- depart) et apres un revive.
 	Protect = {
 		StartSeconds = 3,
+		CannonSpeedFactor = 0.5, -- au tir du canon, la monture part a 50 % de la vitesse de depart puis accelere (SpeedAccel)
 	},
 	CrateRadius = 3, -- rayon de contact d'une caisse d'argent (detection serveur, non bloquante)
 	SeatHeight = 2.6, -- R15 : centre de la racine a 3 studs des pieds ; les pieds reposent sur le dos de la monture

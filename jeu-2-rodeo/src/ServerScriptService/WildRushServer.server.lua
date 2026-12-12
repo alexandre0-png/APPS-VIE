@@ -1726,7 +1726,8 @@ local function launchFromCannon(run)
 	local seat = animalOf(run, run.Animal).RideHeight + GameConfig.SeatHeight
 	run.Flight = nil
 	run.Fall = nil
-	run.Speed = Rules.speed(animalOf(run, run.Animal).Speed, 0, GameConfig) -- lancee a sa vitesse de croisiere par le canon
+	-- R11 : depart LENT : la monture part a basse vitesse pendant le tir du canon puis rejoint la courbe de depart (0,6x)
+	run.Speed = Rules.speed(animalOf(run, run.Animal).Speed, 0, GameConfig) * GameConfig.Protect.CannonSpeedFactor
 	if run.Tutorial then
 		run.Speed *= TutorialCourse.SPEED_FACTOR -- entrainement : allure reduite
 	end

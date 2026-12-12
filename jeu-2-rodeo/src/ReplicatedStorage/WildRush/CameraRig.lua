@@ -22,10 +22,13 @@ local CameraRig = {}
 CameraRig.BaseFov = 55 -- degres verticaux (Roblox : FieldOfView est vertical)
 CameraRig.PitchDeg = 60 -- elevation de la camera au-dessus du sol
 CameraRig.RiderScreenY = 0.68 -- position verticale du cavalier a l'ecran (0 = haut, 1 = bas)
-CameraRig.VisibleWidth = 66 -- studs visibles en largeur au niveau du cavalier (portrait)
-CameraRig.MinVisibleDepth = 52 -- studs visibles en hauteur d'ecran minimum (paysage PC)
-CameraRig.MinDistance = 50
-CameraRig.MaxDistance = 160
+-- Refonte A (R11) : camera de course reculee de 12 % (le joueur voit venir les obstacles plus tot). Toutes les grandeurs de
+-- cadrage sont multipliees : la distance l'est donc exactement (le cavalier reste a RiderScreenY).
+CameraRig.RaceZoomOut = 1.12
+CameraRig.VisibleWidth = 66 * CameraRig.RaceZoomOut -- studs visibles en largeur au niveau du cavalier (portrait)
+CameraRig.MinVisibleDepth = 52 * CameraRig.RaceZoomOut -- studs visibles en hauteur d'ecran minimum (paysage PC)
+CameraRig.MinDistance = 50 * CameraRig.RaceZoomOut
+CameraRig.MaxDistance = 160 * CameraRig.RaceZoomOut
 CameraRig.LookAheadMax = CameraStabilizer.LookAheadMax -- studs (anticipation bornee)
 CameraRig.MaxDt = 0.1
 

@@ -6382,7 +6382,16 @@ do
 	advance(0.05)
 	originX = root.CFrame.Position.X
 	active = true
-	advance(3.5) -- fin de la protection du depart
+	-- R11 : 3 premieres secondes : aucune collision mortelle (zone de depart degagee)
+	advance(0.5)
+	local startRock = rockAhead(1)
+	advance(1)
+	check(
+		"depart : obstacle percute pendant les 3 premieres secondes : pas de mort",
+		#events(kim, "Revived") == 0 and #events(kim, "RunEnded") == 0 and #events(kim, "ReviveOffer") == 0
+	)
+	check("depart : l'obstacle s'efface (zone degagee)", startRock.Destroyed == true)
+	advance(2.2) -- fin de la protection du depart
 	local killer = rockAhead(1)
 	for _ = 1, 30 do
 		advance(1 / 60)
