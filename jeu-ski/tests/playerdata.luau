@@ -1,10 +1,10 @@
 -- Tests PlayerDataCore : chargement, réessais, verrou de session, déconnexion brutale, doubles écritures,
 -- migration, version future, sections protégées, taille, sauvegarde auto, fermeture.
 local H = require("./lib/harness")
-local Core = require("../src/server/PlayerData/PlayerDataCore")
-local Schema = require("../src/server/PlayerData/Schema")
-local Mock = require("../src/server/PlayerData/MockDataStore")
-local EconomyConfig = require("../src/config/Economy")
+local Core = require("../src/ServerScriptService/PlayerData/PlayerDataCore")
+local Schema = require("../src/ServerScriptService/PlayerData/Schema")
+local Mock = require("../src/ServerScriptService/PlayerData/MockDataStore")
+local EconomyConfig = require("../src/ReplicatedStorage/Config/Economy")
 
 local S = Core.Status
 
@@ -115,35 +115,32 @@ H.test("verrou : un 2e serveur attend puis abandonne (locked) tant que le 1er es
 	H.eq(shared.u_1.lock.job, "A", "verrou intact")
 end)
 
-H.test(
-	"déconnexion brutale : verrou périmé repris, données de la dernière sauvegarde auto, zombie refusé",
-	function()
-		local clock = H.clock()
-		local shared = {}
-		local a = server(shared, clock, "A")
-		a:load("u_1", 1)
-		a:update("u_1", "stats", function(s)
-			s.runs = 1
-		end)
-		clock.advance(60)
-		H.eq(a:autosaveTick(), 1, "sauvegarde auto")
-		a:update("u_1", "stats", function(s)
-			s.runs = 2 -- jamais sauvegardé : le serveur A « plante »
-		end)
-		local b = server(shared, clock, "B")
-		clock.advance(10)
-		H.eq((b:load("u_1", 1)), S.LOCKED, "verrou encore frais")
-		clock.advance(200) -- > lockTtl depuis la dernière sauvegarde de A
-		local st, p = b:load("u_1", 1)
-		H.eq(st, S.OK, "reprise après péremption")
-		H.eq(p.data.stats.runs, 1, "dernière sauvegarde auto")
-		-- A revient (serveur zombie) et tente d'écrire : refusé, B intact.
-		H.eq(a:save("u_1"), S.LOST, "écriture zombie refusée")
-		H.eq(shared.u_1.lock.job, "B", "verrou de B")
-		H.eq(shared.u_1.data.stats.runs, 1, "pas d'écrasement")
-		H.ok(not a:isLoaded("u_1"), "A a déchargé le profil")
-	end
-)
+H.test("déconnexion brutale : verrou périmé repris, données de la dernière sauvegarde auto, zombie refusé", function()
+	local clock = H.clock()
+	local shared = {}
+	local a = server(shared, clock, "A")
+	a:load("u_1", 1)
+	a:update("u_1", "stats", function(s)
+		s.runs = 1
+	end)
+	clock.advance(60)
+	H.eq(a:autosaveTick(), 1, "sauvegarde auto")
+	a:update("u_1", "stats", function(s)
+		s.runs = 2 -- jamais sauvegardé : le serveur A « plante »
+	end)
+	local b = server(shared, clock, "B")
+	clock.advance(10)
+	H.eq((b:load("u_1", 1)), S.LOCKED, "verrou encore frais")
+	clock.advance(200) -- > lockTtl depuis la dernière sauvegarde de A
+	local st, p = b:load("u_1", 1)
+	H.eq(st, S.OK, "reprise après péremption")
+	H.eq(p.data.stats.runs, 1, "dernière sauvegarde auto")
+	-- A revient (serveur zombie) et tente d'écrire : refusé, B intact.
+	H.eq(a:save("u_1"), S.LOST, "écriture zombie refusée")
+	H.eq(shared.u_1.lock.job, "B", "verrou de B")
+	H.eq(shared.u_1.data.stats.runs, 1, "pas d'écrasement")
+	H.ok(not a:isLoaded("u_1"), "A a déchargé le profil")
+end)
 
 H.test("événement lost émis quand le verrou est repris", function()
 	local clock = H.clock()
@@ -206,31 +203,28 @@ H.test("réentrance pendant une écriture : fusion sans boucle infinie", functio
 	H.eq(inner, S.COALESCED, "interne fusionnée")
 end)
 
-H.test(
-	"libération demandée pendant une sauvegarde auto : profil libéré à la fin, modifications refusées",
-	function()
-		local clock = H.clock()
-		local shared = {}
-		local a, store = server(shared, clock, "A")
-		a:load("u_1", 1)
-		store.yieldInUpdate = true
-		local co = coroutine.create(function()
-			return a:save("u_1")
-		end)
-		coroutine.resume(co)
-		H.eq(a:save("u_1", { release = true }), S.COALESCED, "libération fusionnée")
-		local ok = a:update("u_1", "stats", function(s)
-			s.late = true
-		end)
-		H.ok(not ok, "modification refusée pendant la libération")
-		coroutine.resume(co)
-		local _, final = coroutine.resume(co)
-		H.eq(final, S.OK, "statut")
-		H.eq(shared.u_1.lock, nil, "verrou libéré")
-		H.ok(not a:isLoaded("u_1"), "déchargé")
-		H.eq(shared.u_1.data.stats.late, nil, "rien de tardif")
-	end
-)
+H.test("libération demandée pendant une sauvegarde auto : profil libéré à la fin, modifications refusées", function()
+	local clock = H.clock()
+	local shared = {}
+	local a, store = server(shared, clock, "A")
+	a:load("u_1", 1)
+	store.yieldInUpdate = true
+	local co = coroutine.create(function()
+		return a:save("u_1")
+	end)
+	coroutine.resume(co)
+	H.eq(a:save("u_1", { release = true }), S.COALESCED, "libération fusionnée")
+	local ok = a:update("u_1", "stats", function(s)
+		s.late = true
+	end)
+	H.ok(not ok, "modification refusée pendant la libération")
+	coroutine.resume(co)
+	local _, final = coroutine.resume(co)
+	H.eq(final, S.OK, "statut")
+	H.eq(shared.u_1.lock, nil, "verrou libéré")
+	H.ok(not a:isLoaded("u_1"), "déchargé")
+	H.eq(shared.u_1.data.stats.late, nil, "rien de tardif")
+end)
 
 H.test("migration : données v1 -> v3 avec schéma de test", function()
 	local clock = H.clock()
@@ -256,8 +250,7 @@ H.test("migration : données v1 -> v3 avec schéma de test", function()
 		end,
 	}
 	local shared = { u_1 = { version = 1, data = { money = 42 } } }
-	local a =
-		Core.new({ store = Mock.new(shared), jobId = "A", schema = TestSchema, now = clock.now, wait = clock.wait })
+	local a = Core.new({ store = Mock.new(shared), jobId = "A", schema = TestSchema, now = clock.now, wait = clock.wait })
 	local st, p = a:load("u_1", 1)
 	H.eq(st, S.OK, "statut")
 	H.eq(p.data.coins, 42, "renommage")

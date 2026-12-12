@@ -2,20 +2,20 @@
 -- achat réussi, annulé, interrompu (sauvegarde en échec), déconnexion pendant l'achat, reconnexion, achat répété,
 -- double attribution (séquentielle, concurrente, après perte de la réponse à Roblox), sauvegarde confirmée, élagage.
 local H = require("./lib/harness")
-local PDCore = require("../src/server/PlayerData/PlayerDataCore")
-local Schema = require("../src/server/PlayerData/Schema")
-local Mock = require("../src/server/PlayerData/MockDataStore")
-local EconomyCore = require("../src/server/Economy/EconomyCore")
-local ReasonTable = require("../src/server/Economy/ReasonTable")
-local ReceiptCore = require("../src/server/Boutique/ReceiptCore")
-local InventoryCore = require("../src/server/Boutique/InventoryCore")
-local SeasonCore = require("../src/server/Boutique/SeasonCore")
-local PurchaseHistory = require("../src/server/Boutique/PurchaseHistory")
-local EconomyConfig = require("../src/config/Economy")
-local Rewards = require("../src/config/Rewards")
-local Products = require("../src/config/Products")
-local Items = require("../src/config/Items")
-local Season = require("../src/config/Season")
+local PDCore = require("../src/ServerScriptService/PlayerData/PlayerDataCore")
+local Schema = require("../src/ServerScriptService/PlayerData/Schema")
+local Mock = require("../src/ServerScriptService/PlayerData/MockDataStore")
+local EconomyCore = require("../src/ServerScriptService/Economy/EconomyCore")
+local ReasonTable = require("../src/ServerScriptService/Economy/ReasonTable")
+local ReceiptCore = require("../src/ServerScriptService/Boutique/ReceiptCore")
+local InventoryCore = require("../src/ServerScriptService/Boutique/InventoryCore")
+local SeasonCore = require("../src/ServerScriptService/Boutique/SeasonCore")
+local PurchaseHistory = require("../src/ServerScriptService/Boutique/PurchaseHistory")
+local EconomyConfig = require("../src/ReplicatedStorage/Config/Economy")
+local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
+local Products = require("../src/ReplicatedStorage/Config/Products")
+local Items = require("../src/ReplicatedStorage/Config/Items")
+local Season = require("../src/ReplicatedStorage/Config/Season")
 
 local R = ReceiptCore.Result
 local REASONS = ReasonTable.build(EconomyConfig, Rewards, Products)
@@ -150,18 +150,15 @@ local function fresh()
 	return s, shared
 end
 
-H.test(
-	"achat réussi : pièces versées une fois, reçu persisté, PurchaseGranted après sauvegarde confirmée",
-	function()
-		local s, shared = fresh()
-		H.eq(s.receipts:process(info("p1")), R.GRANTED, "accordé")
-		H.eq(coins(s), 5000, "pièces")
-		H.eq(s.pd:get("u_1", "receipts").p1.state, "granted", "reçu en mémoire")
-		local persisted = shared["u_1"].data.receipts.p1
-		H.ok(persisted and persisted.key == "coins_5000" and persisted.robux == 79, "reçu dans le DataStore")
-		H.eq(shared["u_1"].data.wallet.coins, 5000, "pièces dans le DataStore (même enregistrement que le reçu)")
-	end
-)
+H.test("achat réussi : pièces versées une fois, reçu persisté, PurchaseGranted après sauvegarde confirmée", function()
+	local s, shared = fresh()
+	H.eq(s.receipts:process(info("p1")), R.GRANTED, "accordé")
+	H.eq(coins(s), 5000, "pièces")
+	H.eq(s.pd:get("u_1", "receipts").p1.state, "granted", "reçu en mémoire")
+	local persisted = shared["u_1"].data.receipts.p1
+	H.ok(persisted and persisted.key == "coins_5000" and persisted.robux == 79, "reçu dans le DataStore")
+	H.eq(shared["u_1"].data.wallet.coins, 5000, "pièces dans le DataStore (même enregistrement que le reçu)")
+end)
 
 H.test("achat annulé : aucun appel ProcessReceipt, aucun changement", function()
 	local s, shared = fresh()
@@ -182,24 +179,21 @@ H.test("achat interrompu : sauvegarde en échec -> NotProcessedYet, puis reprise
 	H.eq(s.applyCalls, 1, "attribution une seule fois")
 end)
 
-H.test(
-	"déconnexion pendant l'achat : joueur absent -> NotProcessedYet, rien attribué ; reconnexion -> accordé une fois",
-	function()
-		local shared = {}
-		local s = server(shared)
-		s.online.u_1 = nil -- parti
-		H.eq(s.receipts:process(info("p3")), R.NOT_YET, "joueur parti")
-		H.eq(s.applyCalls, 0, "rien attribué")
-		-- profil non chargé alors que le joueur est revenu (chargement en cours)
-		s.online.u_1 = true
-		H.eq(s.receipts:process(info("p3")), R.NOT_YET, "profil non chargé")
-		H.eq(s.applyCalls, 0, "toujours rien")
-		-- reconnexion : profil chargé
-		s.pd:load("u_1", 1)
-		H.eq(s.receipts:process(info("p3")), R.GRANTED, "reconnexion")
-		H.eq(coins(s), 5000, "pièces")
-	end
-)
+H.test("déconnexion pendant l'achat : joueur absent -> NotProcessedYet, rien attribué ; reconnexion -> accordé une fois", function()
+	local shared = {}
+	local s = server(shared)
+	s.online.u_1 = nil -- parti
+	H.eq(s.receipts:process(info("p3")), R.NOT_YET, "joueur parti")
+	H.eq(s.applyCalls, 0, "rien attribué")
+	-- profil non chargé alors que le joueur est revenu (chargement en cours)
+	s.online.u_1 = true
+	H.eq(s.receipts:process(info("p3")), R.NOT_YET, "profil non chargé")
+	H.eq(s.applyCalls, 0, "toujours rien")
+	-- reconnexion : profil chargé
+	s.pd:load("u_1", 1)
+	H.eq(s.receipts:process(info("p3")), R.GRANTED, "reconnexion")
+	H.eq(coins(s), 5000, "pièces")
+end)
 
 H.test("réponse perdue (crash serveur après sauvegarde) : le nouveau serveur ne réattribue pas", function()
 	local shared = {}
@@ -217,36 +211,30 @@ H.test("réponse perdue (crash serveur après sauvegarde) : le nouveau serveur n
 	H.eq(b.applyCalls, 0, "aucune attribution sur B")
 end)
 
-H.test(
-	"crash AVANT sauvegarde : ni attribution ni reçu persistés -> la nouvelle tentative attribue une seule fois",
-	function()
-		local shared = {}
-		local a = server(shared, { jobId = "A" })
-		a.pd:load("u_1", 1)
-		a.pd:save("u_1") -- état initial persisté
-		a.store:failNext(100)
-		H.eq(a.receipts:process(info("p5")), R.NOT_YET, "A : non sauvegardé")
-		local b = server(shared, { jobId = "B" })
-		b.clock.advance(400)
-		b.pd:load("u_1", 1)
-		H.eq(coins(b), 0, "rien persisté")
-		H.eq(b.receipts:process(info("p5")), R.GRANTED, "B accorde")
-		H.eq(coins(b), 5000, "une fois")
-	end
-)
+H.test("crash AVANT sauvegarde : ni attribution ni reçu persistés -> la nouvelle tentative attribue une seule fois", function()
+	local shared = {}
+	local a = server(shared, { jobId = "A" })
+	a.pd:load("u_1", 1)
+	a.pd:save("u_1") -- état initial persisté
+	a.store:failNext(100)
+	H.eq(a.receipts:process(info("p5")), R.NOT_YET, "A : non sauvegardé")
+	local b = server(shared, { jobId = "B" })
+	b.clock.advance(400)
+	b.pd:load("u_1", 1)
+	H.eq(coins(b), 0, "rien persisté")
+	H.eq(b.receipts:process(info("p5")), R.GRANTED, "B accorde")
+	H.eq(coins(b), 5000, "une fois")
+end)
 
-H.test(
-	"achat répété : même PurchaseId = une seule attribution ; deux PurchaseId distincts = deux attributions",
-	function()
-		local s = fresh()
-		H.eq(s.receipts:process(info("p6")), R.GRANTED)
-		H.eq(s.receipts:process(info("p6")), R.GRANTED)
-		H.eq(s.receipts:process(info("p6")), R.GRANTED)
-		H.eq(coins(s), 5000, "un seul versement")
-		H.eq(s.receipts:process(info("p7")), R.GRANTED)
-		H.eq(coins(s), 10000, "second achat légitime")
-	end
-)
+H.test("achat répété : même PurchaseId = une seule attribution ; deux PurchaseId distincts = deux attributions", function()
+	local s = fresh()
+	H.eq(s.receipts:process(info("p6")), R.GRANTED)
+	H.eq(s.receipts:process(info("p6")), R.GRANTED)
+	H.eq(s.receipts:process(info("p6")), R.GRANTED)
+	H.eq(coins(s), 5000, "un seul versement")
+	H.eq(s.receipts:process(info("p7")), R.GRANTED)
+	H.eq(coins(s), 10000, "second achat légitime")
+end)
 
 H.test("double attribution concurrente : le 2e appel pendant la sauvegarde est reporté", function()
 	local s = fresh()
@@ -298,20 +286,17 @@ H.test("attribution refusée (MaxBalance) : pas de reçu orphelin, rien confirm�
 	H.eq(s.receipts.unsaved.p12b, nil, "rien en attente de sauvegarde")
 end)
 
-H.test(
-	"pack cosmétique : objets + pièces dans la même transaction ; objets déjà possédés sans effet de bord",
-	function()
-		local s = fresh()
-		H.eq(s.receipts:process(info("p13", 102)), R.GRANTED)
-		local inv = s.pd:get("u_1", "inventory")
-		for _, id in Products.Bundles.starter.items do
-			H.ok(inv[id] == true, "objet " .. id)
-		end
-		H.eq(coins(s), Products.Bundles.starter.grant.coins, "pièces du pack")
-		H.eq(s.receipts:process(info("p14", 102)), R.GRANTED, "2e achat du pack")
-		H.eq(coins(s), 2 * Products.Bundles.starter.grant.coins, "pièces versées à chaque achat")
+H.test("pack cosmétique : objets + pièces dans la même transaction ; objets déjà possédés sans effet de bord", function()
+	local s = fresh()
+	H.eq(s.receipts:process(info("p13", 102)), R.GRANTED)
+	local inv = s.pd:get("u_1", "inventory")
+	for _, id in Products.Bundles.starter.items do
+		H.ok(inv[id] == true, "objet " .. id)
 	end
-)
+	H.eq(coins(s), Products.Bundles.starter.grant.coins, "pièces du pack")
+	H.eq(s.receipts:process(info("p14", 102)), R.GRANTED, "2e achat du pack")
+	H.eq(coins(s), 2 * Products.Bundles.starter.grant.coins, "pièces versées à chaque achat")
+end)
 
 H.test("Season Pass premium : débloqué une fois, persisté", function()
 	local s, shared = fresh()
@@ -324,11 +309,7 @@ end)
 H.test("reçus : historique élagué aux 400 plus récents, l'entrée courante jamais supprimée", function()
 	local receipts = {}
 	for i = 1, 450 do
-		PurchaseHistory.record(
-			receipts,
-			"r" .. i,
-			{ state = "granted", kind = "coins", key = "coins_5000", robux = 79, at = 1000 + i }
-		)
+		PurchaseHistory.record(receipts, "r" .. i, { state = "granted", kind = "coins", key = "coins_5000", robux = 79, at = 1000 + i })
 	end
 	local n = 0
 	for _ in receipts do

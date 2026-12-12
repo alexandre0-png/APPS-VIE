@@ -1,18 +1,19 @@
 -- Tests catalogue (règles du cahier des charges), InventoryCore, ShopCore, SeasonCore, GamePassCore.
 local H = require("./lib/harness")
-local Items = require("../src/config/Items")
-local Prices = require("../src/config/Prices")
-local Products = require("../src/config/Products")
-local Season = require("../src/config/Season")
-local Locale = require("../src/config/Locale")
-local ShopConfig = require("../src/config/Shop")
-local Economy = require("../src/config/Economy")
-local Rewards = require("../src/config/Rewards")
-local InventoryCore = require("../src/server/Boutique/InventoryCore")
-local ShopCore = require("../src/server/Boutique/ShopCore")
-local SeasonCore = require("../src/server/Boutique/SeasonCore")
-local GamePassCore = require("../src/server/Boutique/GamePassCore")
+local Items = require("../src/ReplicatedStorage/Config/Items")
+local Prices = require("../src/ReplicatedStorage/Config/Prices")
+local Products = require("../src/ReplicatedStorage/Config/Products")
+local Season = require("../src/ReplicatedStorage/Config/Season")
+local Locale = require("../src/ReplicatedStorage/Config/Locale")
+local ShopConfig = require("../src/ReplicatedStorage/Config/Shop")
+local Economy = require("../src/ReplicatedStorage/Config/Economy")
+local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
+local InventoryCore = require("../src/ServerScriptService/Boutique/InventoryCore")
+local ShopCore = require("../src/ServerScriptService/Boutique/ShopCore")
+local SeasonCore = require("../src/ServerScriptService/Boutique/SeasonCore")
+local GamePassCore = require("../src/ServerScriptService/Boutique/GamePassCore")
 
+local ItemPricing = require("../src/ServerScriptService/Boutique/ItemPricing")
 local inv = InventoryCore.new(Items)
 
 local function isInt(n)
@@ -29,8 +30,7 @@ H.test("catalogue : emplacements, raretés et sources valides ; aucune statistiq
 	for _, src in Items.Sources do
 		sources[src] = true
 	end
-	local forbidden =
-		{ speed = true, power = true, stats = true, boost = true, grip = true, aerodynamics = true, handling = true }
+	local forbidden = { speed = true, power = true, stats = true, boost = true, grip = true, aerodynamics = true, handling = true }
 	for _, item in Items.List do
 		H.ok(Items.Slots[item.slot], "emplacement " .. item.id)
 		H.ok(rarities[item.rarity], "rareté " .. item.id)
@@ -86,37 +86,31 @@ H.test("catalogue : 16 types d'équipement demandés couverts, 5 raretés utilis
 	end
 end)
 
-H.test("catalogue : prix en pièces seulement pour la boutique, dans le palier ; prestige sans avantage", function()
+H.test("catalogue : aucun prix en dur ; prix dérivés de Config/Prices dans le palier ; prestige sans avantage", function()
 	for _, item in Items.List do
+		H.eq(item.price, nil, "pas de prix dans Items " .. item.id)
+		local price = ItemPricing.priceOf(Prices, item)
 		if item.source == "shop" then
 			local t = Prices.Tiers[item.tier]
-			H.ok(
-				isInt(item.price) and item.price >= t.min and item.price <= t.max and item.price > 0,
-				"prix " .. item.id
-			)
-		elseif item.source == "starter" then
-			H.eq(item.price, 0, "départ gratuit " .. item.id)
+			H.ok(t and isInt(price) and price >= t.min and price <= t.max and price > 0, "prix " .. item.id)
 		else
-			H.eq(item.price, nil, "pas de prix " .. item.id)
+			H.eq(price, nil, "pas de prix en pièces " .. item.id)
 		end
 	end
 	H.ok(Prices.Tiers.prestige.cosmeticOnly, "prestige visuel")
 end)
 
-H.test(
-	"catalogue : la rareté n'impose pas le prix (au moins un rare/épique par palier bas et un commun cher n'est pas requis)",
-	function()
-		-- Rareté visuelle : des objets rares existent aux paliers standard à avancé, pas seulement au sommet.
-		local seen = {}
-		for _, item in Items.List do
-			if item.source == "shop" then
-				seen[item.rarity] = seen[item.rarity] or {}
-				seen[item.rarity][item.tier] = true
-			end
+H.test("catalogue : la rareté n'impose pas le prix (au moins un rare/épique par palier bas et un commun cher n'est pas requis)", function()
+	-- Rareté visuelle : des objets rares existent aux paliers standard à avancé, pas seulement au sommet.
+	local seen = {}
+	for _, item in Items.List do
+		if item.source == "shop" then
+			seen[item.rarity] = seen[item.rarity] or {}
+			seen[item.rarity][item.tier] = true
 		end
-		H.ok(seen.uncommon.standard and seen.uncommon.intermediate, "peu commun sur plusieurs paliers")
 	end
-)
+	H.ok(seen.uncommon.standard and seen.uncommon.intermediate, "peu commun sur plusieurs paliers")
+end)
 
 H.test("catalogue : objets de départ gratuits et uniques par emplacement ; discipline cohérente", function()
 	local perSlot = {}
@@ -205,30 +199,27 @@ H.test("Products : aucun produit en vente, ids factices, aucun achat de vitesse,
 	end
 end)
 
-H.test(
-	"Saison : récompenses valides, pièces <= plafond du motif season_reward, points par activité connus",
-	function()
-		local cap = Economy.SystemReasons.season_reward.maxPerGrant.coins
-		for _, track in { Season.Free, Season.Premium } do
-			for tier, r in track do
-				H.ok(isInt(tier) and tier >= 1 and tier <= Season.Current.tiers, "palier " .. tier)
-				H.ok((r.item ~= nil) ~= (r.coins ~= nil), "une seule récompense par palier")
-				if r.coins then
-					H.ok(isInt(r.coins) and r.coins <= cap, "pièces <= plafond")
-				end
-				if r.item then
-					H.ok(Items.byId(r.item), "objet " .. r.item)
-				end
+H.test("Saison : récompenses valides, pièces <= plafond du motif season_reward, points par activité connus", function()
+	local cap = Economy.SystemReasons.season_reward.maxPerGrant.coins
+	for _, track in { Season.Free, Season.Premium } do
+		for tier, r in track do
+			H.ok(isInt(tier) and tier >= 1 and tier <= Season.Current.tiers, "palier " .. tier)
+			H.ok((r.item ~= nil) ~= (r.coins ~= nil), "une seule récompense par palier")
+			if r.coins then
+				H.ok(isInt(r.coins) and r.coins <= cap, "pièces <= plafond")
+			end
+			if r.item then
+				H.ok(Items.byId(r.item), "objet " .. r.item)
 			end
 		end
-		for activity, pts in Season.PointsByActivity do
-			H.ok(Rewards.Activities[activity], "activité " .. activity)
-			H.ok(isInt(pts) and pts > 0, "points " .. activity)
-		end
-		H.ok(Season.DailyPointsCap >= 100, "au moins un palier par jour atteignable")
-		H.ok(Locale.Strings[Season.Current.nameKey], "nom de saison traduit")
 	end
-)
+	for activity, pts in Season.PointsByActivity do
+		H.ok(Rewards.Activities[activity] or string.find(activity, "^mission_"), "activité " .. activity)
+		H.ok(isInt(pts) and pts > 0, "points " .. activity)
+	end
+	H.ok(Season.DailyPointsCap >= 100, "au moins un palier par jour atteignable")
+	H.ok(Locale.Strings[Season.Current.nameKey], "nom de saison traduit")
+end)
 
 H.test("Locale boutique : toutes les clés shop.err.* utilisées par les services existent en 6 langues", function()
 	for _, e in
@@ -314,19 +305,16 @@ H.test("inventaire : emotes sur 4 emplacements, déplacement sans doublon", func
 	H.eq(select(2, inv:equip(i, e, "emote_cheer", "title")), "bad_slot")
 end)
 
-H.test(
-	"inventaire : sanitize retire équipements invalides (non possédé, retiré du catalogue, mauvaise clé)",
-	function()
-		local i, e = starterState()
-		e.helmet = "helmet_crystal" -- non possédé
-		e.trail = "objet_retire"
-		e.goggles = "ski_starter" -- mauvais emplacement
-		H.eq(inv:sanitize(i, e), true)
-		H.eq(e.helmet, "helmet_starter", "retour à l'objet de départ")
-		H.eq(e.trail, nil)
-		H.eq(e.goggles, nil)
-	end
-)
+H.test("inventaire : sanitize retire équipements invalides (non possédé, retiré du catalogue, mauvaise clé)", function()
+	local i, e = starterState()
+	e.helmet = "helmet_crystal" -- non possédé
+	e.trail = "objet_retire"
+	e.goggles = "ski_starter" -- mauvais emplacement
+	H.eq(inv:sanitize(i, e), true)
+	H.eq(e.helmet, "helmet_starter", "retour à l'objet de départ")
+	H.eq(e.trail, nil)
+	H.eq(e.goggles, nil)
+end)
 
 H.test("tenues : sauvegarde, application partielle sur objets non possédés, emplacements vidés, bornes", function()
 	local i, e = starterState()
@@ -360,6 +348,9 @@ local function shop(opts)
 	local state = { coins = opts.coins or 5000, owned = {}, spent = 0, refunds = {}, clock = 100 }
 	local core = ShopCore.new({
 		catalog = Items,
+		priceOf = function(item)
+			return ItemPricing.priceOf(Prices, item)
+		end,
 		cooldown = ShopConfig.PurchaseCooldown,
 		now = function()
 			return state.clock
@@ -398,8 +389,8 @@ H.test("boutique : achat réussi débite le prix du catalogue et ajoute l'objet"
 	local core, st = shop()
 	local ok, err, price = core:buy("p", "ski_allmountain")
 	H.ok(ok, tostring(err))
-	H.eq(price, 900)
-	H.eq(st.coins, 4100)
+	H.eq(price, ItemPricing.priceOf(Prices, Items.byId("ski_allmountain")))
+	H.eq(st.coins, 5000 - price)
 	H.ok(st.owned.ski_allmountain)
 end)
 
@@ -548,28 +539,25 @@ H.test("passes : possession vérifiée côté serveur, id 0 = jamais possédé, 
 	H.eq(core:owns(2, "double_progress"), false)
 end)
 
-H.test(
-	"passes : erreur API -> réessais puis nil (ni accordé ni retiré) ; négatif revérifié après TTL ou à la demande",
-	function()
-		local core, clock, calls = passes({}, { failures = 99 })
-		H.eq(core:owns(1, "station_vip"), nil, "inconnu")
-		H.eq(calls(), 4, "4 essais")
-		H.eq(#clock.waits, 3, "attentes 1/2/4")
-		local c2, k2, n2 = passes({ [11] = true }, { failures = 2 })
-		H.eq(c2:owns(1, "station_vip"), true, "réussit au 3e essai")
-		H.eq(n2(), 3)
-		local c3, k3, n3 = passes({})
-		H.eq(c3:owns(1, "station_vip"), false)
-		H.eq(c3:owns(1, "station_vip"), false)
-		H.eq(n3(), 1, "négatif en cache")
-		k3.advance(61)
-		c3:owns(1, "station_vip")
-		H.eq(n3(), 2, "revérifié après TTL")
-		c3:owns(1, "station_vip", true)
-		H.eq(n3(), 3, "forcé")
-		H.ok(k2 ~= nil)
-	end
-)
+H.test("passes : erreur API -> réessais puis nil (ni accordé ni retiré) ; négatif revérifié après TTL ou à la demande", function()
+	local core, clock, calls = passes({}, { failures = 99 })
+	H.eq(core:owns(1, "station_vip"), nil, "inconnu")
+	H.eq(calls(), 4, "4 essais")
+	H.eq(#clock.waits, 3, "attentes 1/2/4")
+	local c2, k2, n2 = passes({ [11] = true }, { failures = 2 })
+	H.eq(c2:owns(1, "station_vip"), true, "réussit au 3e essai")
+	H.eq(n2(), 3)
+	local c3, k3, n3 = passes({})
+	H.eq(c3:owns(1, "station_vip"), false)
+	H.eq(c3:owns(1, "station_vip"), false)
+	H.eq(n3(), 1, "négatif en cache")
+	k3.advance(61)
+	c3:owns(1, "station_vip")
+	H.eq(n3(), 2, "revérifié après TTL")
+	c3:owns(1, "station_vip", true)
+	H.eq(n3(), 3, "forcé")
+	H.ok(k2 ~= nil)
+end)
 
 H.test("passes : achat confirmé, multiplicateurs bornés par MaxMultiplier, oubli au départ", function()
 	local core = passes({})

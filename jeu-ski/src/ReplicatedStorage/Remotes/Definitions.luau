@@ -1,0 +1,134 @@
+-- Remotes/Definitions : déclaration UNIQUE des RemoteEvents / RemoteFunctions (noms en constantes).
+-- Le serveur (ServerScriptService.RemoteRouter) crée les instances sous ReplicatedStorage.Remotes au démarrage.
+-- Le client les obtient via Remotes.Client.get(Names.X).
+--
+-- Champs d'une définition :
+--   kind      : "Event" | "Function"
+--   direction : "c2s" (client -> serveur, validé et limité) | "s2c" (serveur -> client uniquement)
+--   rate      : { max = N, per = secondes } (seau à jetons par joueur ; obligatoire pour c2s)
+--   args      : liste ordonnée de schémas d'arguments (obligatoire pour c2s ; argument en trop = refus) :
+--     { type = "number", min = a, max = b, integer = bool }
+--     { type = "string", maxLen = n, enum = { ... }? }
+--     { type = "boolean" }
+--     { type = "Vector3", maxMagnitude = n }
+--     ajouter optional = true pour un argument facultatif (uniquement en fin de liste)
+-- Règle : jamais de montant de monnaie, d'XP ou de résultat décidé par le client dans les arguments.
+-- Ajouter une remote : proposer la définition à l'agent central (session Technique intègre).
+
+local Names = {
+	-- s2c
+	DataReady = "DataReady", -- (snapshot public) profil chargé
+	WalletChanged = "WalletChanged", -- (wallet, delta, reason) soldes mis à jour
+	Notify = "Notify", -- (localeKey) message système
+	InventoryChanged = "InventoryChanged", -- (inventory, equipped) après achat/équipement (session Boutique)
+	SeasonChanged = "SeasonChanged", -- (aperçu du Season Pass) points, premium ou récompense récupérée
+	LiftRide = "LiftRide", -- ({ liftId, boardT, arrivalT, seat, carrier }) début de trajet en remontée (session Montagne)
+	PositionCorrected = "PositionCorrected", -- (cframe: CFrame, reason: "speed"|"upward"|"teleport") recalage AntiExploit : le client réinitialise sa glisse à cette position
+	LiftEnd = "LiftEnd", -- (liftId, reason : "arrived" | "desync" | "left" | "closed") fin de trajet
+	-- c2s
+	RequestProfile = "RequestProfile", -- Function () -> snapshot public
+	ClientPerfReport = "ClientPerfReport", -- (fps, pingMs, memoryMb, qualityLevel)
+	SetLanguage = "SetLanguage", -- (langCode)
+	-- Boutique / inventaire (session Boutique). Toutes les fonctions renvoient { ok = bool, err = clé de Locale "shop.err.*" }.
+	ShopBuyItem = "ShopBuyItem", -- Function (itemId) achat en pièces
+	EquipItem = "EquipItem", -- Function (itemId, key?) équipement
+	UnequipSlot = "UnequipSlot", -- Function (key)
+	SaveOutfit = "SaveOutfit", -- Function (index) enregistre l'équipement actuel
+	ApplyOutfit = "ApplyOutfit", -- Function (index)
+	PromptPurchase = "PromptPurchase", -- Event (kind, key) ouvre la fenêtre d'achat Roblox si le produit est en vente
+	SeasonClaim = "SeasonClaim", -- Function (track, tier) récupère une récompense
+	SeasonPreview = "SeasonPreview", -- Function () -> aperçu des deux pistes (avant achat)
+	PurchaseHistory = "PurchaseHistory", -- Function () -> historique d'achats Robux
+}
+
+local Definitions = {
+	[Names.DataReady] = { kind = "Event", direction = "s2c" },
+	[Names.WalletChanged] = { kind = "Event", direction = "s2c" },
+	[Names.Notify] = { kind = "Event", direction = "s2c" },
+	[Names.InventoryChanged] = { kind = "Event", direction = "s2c" },
+	[Names.SeasonChanged] = { kind = "Event", direction = "s2c" },
+	-- Remontées : l'embarquement passe par un ProximityPrompt serveur, aucune requête client nécessaire.
+	[Names.LiftRide] = { kind = "Event", direction = "s2c" },
+	[Names.LiftEnd] = { kind = "Event", direction = "s2c" },
+	-- AntiExploit : recalage de position (le client propriétaire de la physique doit l'appliquer à son contrôleur).
+	[Names.PositionCorrected] = { kind = "Event", direction = "s2c" },
+
+	[Names.RequestProfile] = {
+		kind = "Function",
+		direction = "c2s",
+		rate = { max = 5, per = 10 },
+		args = {},
+	},
+	[Names.ClientPerfReport] = {
+		kind = "Event",
+		direction = "c2s",
+		rate = { max = 2, per = 30 },
+		args = {
+			{ type = "number", min = 0, max = 1000 },
+			{ type = "number", min = 0, max = 60000 },
+			{ type = "number", min = 0, max = 65536 },
+			{ type = "number", min = 1, max = 4, integer = true },
+		},
+	},
+	[Names.SetLanguage] = {
+		kind = "Event",
+		direction = "c2s",
+		rate = { max = 3, per = 10 },
+		args = {
+			{ type = "string", maxLen = 2, enum = { "fr", "en", "es", "de", "pt", "it" } },
+		},
+	},
+
+	[Names.ShopBuyItem] = {
+		kind = "Function",
+		direction = "c2s",
+		rate = { max = 6, per = 10 },
+		args = { { type = "string", maxLen = 40 } },
+	},
+	[Names.EquipItem] = {
+		kind = "Function",
+		direction = "c2s",
+		rate = { max = 20, per = 10 },
+		args = { { type = "string", maxLen = 40 }, { type = "string", maxLen = 16, optional = true } },
+	},
+	[Names.UnequipSlot] = {
+		kind = "Function",
+		direction = "c2s",
+		rate = { max = 20, per = 10 },
+		args = { { type = "string", maxLen = 16 } },
+	},
+	[Names.SaveOutfit] = {
+		kind = "Function",
+		direction = "c2s",
+		rate = { max = 6, per = 10 },
+		args = { { type = "number", min = 1, max = 12, integer = true } },
+	},
+	[Names.ApplyOutfit] = {
+		kind = "Function",
+		direction = "c2s",
+		rate = { max = 6, per = 10 },
+		args = { { type = "number", min = 1, max = 12, integer = true } },
+	},
+	[Names.PromptPurchase] = {
+		kind = "Event",
+		direction = "c2s",
+		rate = { max = 4, per = 10 },
+		args = { { type = "string", maxLen = 9, enum = { "gamepass", "product" } }, { type = "string", maxLen = 32 } },
+	},
+	[Names.SeasonClaim] = {
+		kind = "Function",
+		direction = "c2s",
+		rate = { max = 10, per = 10 },
+		args = {
+			{ type = "string", maxLen = 7, enum = { "free", "premium" } },
+			{ type = "number", min = 1, max = 100, integer = true },
+		},
+	},
+	[Names.SeasonPreview] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
+	[Names.PurchaseHistory] = { kind = "Function", direction = "c2s", rate = { max = 3, per = 10 }, args = {} },
+}
+
+return {
+	Names = Names,
+	Definitions = Definitions,
+}
