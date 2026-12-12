@@ -26,13 +26,14 @@ Règle testée : aucune activité n'a une moyenne ni un maximum par minute supé
 
 ## 3. Prix des paliers (fourchette du CDC, poids par emplacement)
 prix = palier.min + (palier.max − palier.min) × poids (casque 0, lunettes 0,1, gants 0,15, chaussures 0,5, veste 0,6, ski/board 1), arrondi à 50. Prestige : `power = 0`, visuel uniquement.
-| Palier | Casque | Ski/board | Kit complet | Débutant (2 h/j) : 1er objet / kit | Moyen : 1er / kit | Expert : 1er / kit |
+| Palier | Casque | Ski/board | Kit complet | Débutant : 1er objet / kit | Moyen : 1er / kit | Expert : 1er / kit |
 |---|---|---|---|---|---|---|
-| Standard | 500 | 1 500 | 5 350 | ~10 min / ~3 h | ~9 min / ~2 h | ~8 min / ~2 h |
-| Intermédiaire | 2 000 | 4 000 | 16 700 | ~5 h / ~16 h | ~2 h / ~10 h | ~2 h / ~7 h |
-| Avancé | 5 000 | 9 000 | 39 400 | ~20 h / ~46 h | ~12 h / ~28 h | ~8 h / ~19 h |
-| Expert | 10 000 | 18 000 | 78 800 | ~54 h / ~109 h | ~32 h / ~67 h | ~22 h / ~44 h |
-| Prestige | 20 000 | 35 000 | 155 250 | ~124 h / — | ~76 h / ~142 h | ~49 h / ~90 h |
+| Standard | 500 | 1 500 | 5 350 | 11 min (médiane 15 graines ; 16 min sur la graine du rapport) / 2,7 h | 8 min / 2,0 h | 7 min / 2,0 h |
+| Intermédiaire | 2 000 | 4 000 | 16 700 | 4,7 h / 16 h | 2,0 h / 9,6 h | 2,0 h / 6,4 h |
+| Avancé | 5 000 | 9 000 | 39 400 | 19 h / 46 h | 12 h / 28 h | 8 h / 19 h |
+| Expert | 10 000 | 18 000 | 78 800 | 54 h / 109 h | 32 h / 66 h | 22 h / 44 h |
+| Prestige | 20 000 | 35 000 | 155 250 | 124 h / hors horizon | 76 h / 142 h | 49 h / 90 h |
+Heures de jeu cumulées, 2 h par jour, missions comprises.
 (Valeurs exactes : `docs/SIMULATION-ECONOMIE.txt`, 90 jours × 2 h/jour, graine 20261212.)
 
 ## 4. Simulateur
@@ -44,7 +45,7 @@ Règles : budget de pièces par type (`Economy.MissionBudget`, quotidienne 200-4
 Clés Locale à fournir : `mission.<id>.title`, `rank.*`, `sponsor.*`.
 
 ## 6. Points ouverts (décisions de fond, proposées à l'agent central)
-1. Tutoriel rapporte 150 pièces + 60 XP : sans cela, 1er achat à ~16 min pour un débutant (cible ≤ 12).
+1. Tutoriel rapporte 150 pièces + 60 XP : médiane du 1er achat débutant 11 min avec, au-dessus de 15 min sans (cible ≤ 15 min testée, objectif visé ≤ 12).
 2. Missions = 30-40 % du revenu à 2 h/jour (quotidiennes ≈ 900 pièces/jour pour 3 missions). Cohérent avec le CDC (200-400 par mission) ; si l'on veut ≤ 25 %, ramener à 2 quotidiennes.
 3. Inflation d'endgame : un expert garde ~75 h de revenu non dépensé à 90 jours. Puits recommandé : droit d'inscription aux tournois pro (≈ 5 % du gain moyen d'une course) et collections cosmétiques saisonnières en pièces ; non implémenté, à valider.
 4. Écart expert/débutant ×2,9 par heure d'activité : acceptable, ne pas dépasser ×3,2 (test).
