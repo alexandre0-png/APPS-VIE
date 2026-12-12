@@ -283,7 +283,8 @@ function Purchases.deferredCount(userId)
 	return n
 end
 
--- Rejoue les recus mis en attente pour ce joueur (appele quand le verrou est repris). Renvoie le nombre accordes.
+-- Rejoue les recus mis en attente pour ce joueur (appele quand le verrou est repris). Renvoie le nombre accordes et,
+-- parmi eux, le nombre de revives (produit « seconde chance » : l'appelant applique alors la reapparition si l'offre tient).
 -- Un recu accorde ici sera confirme a Roblox au prochain rejeu (chemin « deja traite », sans nouvelle recompense).
 function Purchases.replayDeferred(userId, deps)
 	local list = {}
@@ -293,7 +294,7 @@ function Purchases.replayDeferred(userId, deps)
 		end
 	end
 	table.sort(list)
-	local granted = 0
+	local granted, revives = 0, 0
 	for _, id in ipairs(list) do
 		local r = deferred[id]
 		if r then
@@ -301,10 +302,14 @@ function Purchases.replayDeferred(userId, deps)
 			local ok, res = pcall(Purchases.process, r, deps)
 			if ok and res == "PurchaseGranted" then
 				granted += 1
+				local product = ShopCatalog.byId(r.ProductId)
+				if product and product.Grant and product.Grant.Revive then
+					revives += 1
+				end
 			end -- gel revenu : processOnce l'a remis en attente ; echec d'ecriture : Roblox le rejouera
 		end
 	end
-	return granted
+	return granted, revives
 end
 
 -- Oublie les recus en attente d'un joueur parti (Roblox les rejouera sur son prochain serveur).

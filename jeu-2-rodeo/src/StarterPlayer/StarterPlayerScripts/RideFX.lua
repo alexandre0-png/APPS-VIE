@@ -58,12 +58,13 @@ function RideFX:FindMount()
 	if not folder then
 		return nil
 	end
-	if cached and cached.Parent == folder then
+	if cached and cached.Parent == folder and cached.Name ~= "Runaway" then
 		return cached
 	end
 	self.MountRef = nil
 	for _, child in ipairs(folder:GetChildren()) do
-		if child:GetAttribute("WRMount") == true then
+		-- « Runaway » = monture fantome du saut-lasso (clone de l'ancienne monture) : jamais la monture du joueur
+		if child.Name ~= "Runaway" and child:GetAttribute("WRMount") == true then
 			self.MountRef = child
 			return child
 		end

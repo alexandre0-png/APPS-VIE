@@ -520,7 +520,10 @@ end
 -- D4 : au-dela de MAX_REPLAYS_PER_DAY victoires rejouees remunerees dans la journee (jour UTC, `day`), la victoire
 -- ne rapporte plus de pieces. Le compteur est dans data.BossReplay. Le trophee et l'animal ne changent pas.
 LionBoss.MAX_REPLAYS_PER_DAY = 3 -- lot 4 : 3 rejeux payes par jour
-function LionBoss.applyVictory(data: any, cfg: any, bossId: string?, day: number?)
+-- frozen (verrou de session non confirme) : le boss reste BATTU (trophee, animal exclusif, ile debloquee, compteur de rejeux),
+-- mais les pieces (FirstBonus ou rejeu paye) ne sont PAS versees : elles sont renvoyees dans `Deferred` et l'appelant les
+-- met en attente (LionBoss.hold) jusqu'a la reprise du verrou (LionBoss.release) : ni doublon, ni perte tant que le joueur reste.
+function LionBoss.applyVictory(data: any, cfg: any, bossId: string?, day: number?, frozen: boolean?)
 	local boss = LionBoss.BOSSES[bossId or "LionAncestral"] or LionBoss.CONFIG
 	local R = boss.Reward
 	local first = LionBoss.firstClear(data, boss.Id)
@@ -541,7 +544,12 @@ function LionBoss.applyVictory(data: any, cfg: any, bossId: string?, day: number
 	-- Lot 4 : premiere victoire = FirstBonus seul (defis facultatifs 300 / 500 x mult. d'ile ; boss final 0 : c'est la
 	-- recompense du niveau 5, versee par LevelRewards). Rejeu paye (3 par jour) = Coins (200 x mult. final, 100 x mult. defi).
 	local gained = first and (R.FirstBonus or 0) or (paid and R.Coins or 0)
-	data.Coins = math.min((data.Coins or 0) + gained, LionBoss.MAX_COINS)
+	local deferred = 0
+	if frozen then
+		deferred, gained = gained, 0 -- pieces gelees : versees a la reprise du verrou
+	else
+		data.Coins = math.min((data.Coins or 0) + gained, LionBoss.MAX_COINS)
+	end
 	data.Trophies = data.Trophies or {}
 	data.ExclusiveAnimals = data.ExclusiveAnimals or {}
 	if not table.find(data.Trophies, R.Trophy) then
@@ -562,6 +570,7 @@ function LionBoss.applyVictory(data: any, cfg: any, bossId: string?, day: number
 	return {
 		Boss = boss.Id,
 		Coins = gained,
+		Deferred = deferred,
 		First = first,
 		Trophy = R.Trophy,
 		Animal = R.Animal,
@@ -569,6 +578,25 @@ function LionBoss.applyVictory(data: any, cfg: any, bossId: string?, day: number
 		JungleUnlocked = data.JungleUnlocked == true,
 		Unlocks = R.Unlocks,
 	}
+end
+
+-- Recompense en attente pendant un gel : { [cle] = pieces } (cle = joueur cote serveur). hold ajoute, release verse UNE fois
+-- (la file est videe avant le versement : un second appel ne verse rien) et renvoie les pieces versees.
+function LionBoss.hold(pending: any, key: any, coins: number)
+	if coins > 0 then
+		pending[key] = math.min((pending[key] or 0) + coins, LionBoss.MAX_COINS)
+	end
+end
+
+function LionBoss.release(pending: any, key: any, data: any): number
+	local owed = pending[key] or 0
+	pending[key] = nil
+	if owed <= 0 or type(data) ~= "table" then
+		return 0
+	end
+	local before = data.Coins or 0
+	data.Coins = math.min(before + owed, LionBoss.MAX_COINS)
+	return data.Coins - before
 end
 
 return LionBoss

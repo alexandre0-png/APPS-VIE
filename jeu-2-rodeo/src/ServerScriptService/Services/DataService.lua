@@ -53,10 +53,16 @@ end
 local lockAdapter = nil
 local sessionCounter = 0
 local writeCounter = 0
-do
+-- Cree l'adaptateur MemoryStore (une seule fois reussie). Appele au demarrage puis, tant qu'il manque, par le LockGuard
+-- de chaque profil (reessais bornes toutes les ADAPTER_RETRY s) : un MemoryStore indisponible au demarrage ne laisse
+-- plus les joueurs « degraded » a vie.
+local function ensureLockAdapter()
+	if lockAdapter then
+		return true
+	end
 	local ok, err = pcall(function()
 		local map = game:GetService("MemoryStoreService"):GetHashMap("WildRush_SessionLock_V1")
-		local adapter = {
+		lockAdapter = {
 			update = function(_, key, transform, ttl)
 				return map:UpdateAsync(key, transform, ttl)
 			end,
@@ -67,12 +73,17 @@ do
 				map:RemoveAsync(key)
 			end,
 		}
-		lockAdapter = adapter
 	end)
 	if not ok then
-		warn("[WildRush] MemoryStore indisponible, verrou de session desactive :", tostring(err))
+		lockAdapter = nil
+		warn(
+			"[WildRush] MemoryStore indisponible, verrou de session desactive (nouvel essai plus tard) :",
+			tostring(err)
+		)
 	end
+	return lockAdapter ~= nil
 end
+ensureLockAdapter()
 
 -- Verrou propre a un profil : jeton unique (JobId:horodatage-compteur).
 local function newLock()
@@ -158,8 +169,18 @@ function DataService.load(player)
 	local key = keyFor(player.UserId)
 	local userId = player.UserId
 	if not lockAdapter then
-		profile.Guard = LockGuard.new(nil, tostring(userId), { now = os.time })
-		profile.Guard:start("error") -- sans MemoryStore : credits geles, jamais d'expulsion
+		-- sans MemoryStore : credits geles, jamais d'expulsion ; le garde recree l'adaptateur (fabrique) puis prend le verrou
+		profile.Guard = LockGuard.new(nil, tostring(userId), {
+			now = os.time,
+			lockFactory = function()
+				if profiles[player] ~= profile or not ensureLockAdapter() then
+					return nil
+				end
+				profile.Lock = newLock()
+				return profile.Lock
+			end,
+		})
+		profile.Guard:start("error")
 	end
 	if lockAdapter then
 		profile.Lock = newLock()

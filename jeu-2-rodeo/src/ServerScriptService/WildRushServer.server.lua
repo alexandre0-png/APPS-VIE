@@ -234,6 +234,8 @@ local function animalOf(run, name)
 end
 
 -- Pieces bonus d'avantage : creditees au solde, plafonnees par course (PerkRuntime.grant) ; hors compteur CoinsRun (missions).
+-- Choix « pieces de course = jeu local » : ces pieces d'habitat ne sont PAS gelees par le verrou de session (le delta
+-- de SaveMerge les additionne a la sauvegarde ; elles sont plafonnees par course).
 local function grantPerkCoins(run, amount)
 	local granted = PerkRuntime.grant(run.Ledger, amount)
 	if granted > 0 then
@@ -876,7 +878,19 @@ local function bossEvents(run, events)
 			Progress.event(player, { type = "boss", boss = run.Boss.BossId })
 			Progress.addBoss(player)
 			if data then
-				rewards = LionBoss.applyVictory(data, GameConfig, run.Boss.BossId)
+				-- Verrou de session non confirme : le boss reste battu mais FirstBonus / rejeu paye sont GELES (en attente,
+				-- verses une fois a la reprise du verrou, Progress.onLockRecovered). Les pieces de COURSE (caisses d'argent,
+				-- missions de course, pieces d'habitat) restent, elles, creditees : choix « pieces de course = jeu local ».
+				local frozen = not DataService.canCredit(player)
+				rewards = LionBoss.applyVictory(data, GameConfig, run.Boss.BossId, nil, frozen)
+				if rewards.Deferred > 0 then
+					Progress.holdBossCoins(player, rewards.Deferred)
+					UpdateRemote:FireClient(
+						player,
+						"Message",
+						"Récompense du boss en attente (synchronisation de ta session) : elle sera versée dans un instant."
+					)
+				end
 				DataService.markDirty(player)
 				Progress.checkLevels(player) -- niveau 5 : le boss final est vaincu, recompense de niveau versee une fois
 				task.spawn(DataService.save, player) -- apres addBoss : le compteur Bosses est dans la sauvegarde immediate
@@ -1460,6 +1474,14 @@ local function startLeap(run)
 	clearRunaway(run)
 	local ghost = run.Mount:Clone()
 	ghost.Name = "Runaway"
+	-- le clone copie les attributs : sans cela RideFX:FindMount (client) prendrait le fantome pour la monture du joueur
+	ghost:SetAttribute("WRMount", nil)
+	-- limite Roblox de 31 Highlight actifs : le fantome (temporaire) ne porte aucune teinte de variante / de skin
+	for _, child in ipairs(ghost:GetChildren()) do
+		if child.ClassName == "Highlight" then
+			child:Destroy()
+		end
+	end
 	ghost.Parent = run.Track.Folder
 	run.Runaway = { Model = ghost, X = run.X, Z = run.Z, Speed = run.Speed, T = 0 }
 	run.Mount.Parent = nil
@@ -1708,6 +1730,8 @@ end
 -- CAISSE D'ARGENT (D11) : l'animal monte et le joueur touchent la caisse -> elle est consommee (une seule fois), le serveur
 -- credite les pieces (base x ile de la caisse x facteur de distance de la course en cours, sous le garde-fou de course) et
 -- previent le client (animation : pieces qui jaillissent, compteur flottant). Aucun arret, aucun degat : la course continue.
+-- Choix « pieces de course = jeu local » : les caisses d'argent ne sont PAS gelees par le verrou de session (plafond de
+-- course, delta de SaveMerge) ; seuls les gains hors course (zoo, missions, boss, caisses de niveau, achats) le sont.
 local function crateHit(run, c, animal)
 	run.Track:TakeCrate(c) -- consommee tout de suite : un seul encaissement meme si le joueur reste dans le rayon
 	run.CratesHit = (run.CratesHit or 0) + 1
@@ -2519,9 +2543,26 @@ do
 			end,
 			onGranted = ZooService.onReceiptGranted,
 		}
+		-- Revive Robux paye : offre en cours et encore valable -> reapparition immediate ; sinon le credit (Revives + 1, deja
+		-- ecrit par l'octroi) reste stocke pour plus tard (Revive.settlePaid). Meme regle a l'achat et a la reprise du gel.
+		local function settlePaidRevive(buyer)
+			local buyerRun, buyerData = runs[buyer], DataService.data(buyer)
+			if not buyerData then
+				return
+			end
+			local offerOpen = buyerRun ~= nil and buyerRun.Active == true and buyerRun.PendingRevive ~= nil
+			if Revive.settlePaid(buyerData, offerOpen, buyerRun and buyerRun.ReviveUsed or 0) == "revive" then
+				buyerRun.PendingRevive = nil
+				reviveRun(buyerRun, buyerData) -- achat pendant l'offre : reapparition immediate
+			end
+		end
 		DataService.setOnLockRecovered(function(player)
-			if Purchases.replayDeferred(player.UserId, receiptDeps) > 0 then
+			local granted, revives = Purchases.replayDeferred(player.UserId, receiptDeps)
+			if granted > 0 then
 				Progress.push(player) -- achat paye pendant le gel : livre maintenant
+			end
+			if revives > 0 then
+				settlePaidRevive(player) -- revive paye pendant le gel : reapparition si l'offre tient encore
 			end
 			Progress.onLockRecovered(player)
 		end)
@@ -2534,17 +2575,7 @@ do
 				local buyer = Players:GetPlayerByUserId(receipt.PlayerId)
 				if buyer then
 					Progress.push(buyer) -- possession affichee dans la boutique des l'achat
-					local buyerRun, buyerData = runs[buyer], DataService.data(buyer)
-					if
-						buyerRun
-						and buyerRun.Active
-						and buyerRun.PendingRevive
-						and buyerData
-						and Revive.canUse(buyerData, buyerRun.ReviveUsed or 0)
-					then
-						buyerRun.PendingRevive = nil
-						reviveRun(buyerRun, buyerData) -- achat pendant l'offre : reapparition immediate
-					end
+					settlePaidRevive(buyer)
 				end
 				return Enum.ProductPurchaseDecision.PurchaseGranted
 			end

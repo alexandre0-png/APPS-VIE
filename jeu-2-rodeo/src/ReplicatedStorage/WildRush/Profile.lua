@@ -399,7 +399,7 @@ function Profile.cleanLevelClaimed(value)
 end
 
 -- Caisses de niveau gagnees, pas encore ouvertes : { [cle] = nombre }. Cle = "Palier@Ile" (LevelCrates.key) ou, pour une
--- ancienne sauvegarde (lot 4), le palier seul. Cles texte de 24 caracteres au plus, 16 au plus (3 paliers x 5 iles).
+-- ancienne sauvegarde (lot 4), le palier seul. Cles texte de 24 caracteres au plus, 24 au plus (3 paliers x 5 iles = 15, plus les anciennes cles de palier seul).
 function Profile.cleanLevelCrates(value)
 	local out, n = {}, 0
 	if type(value) == "table" then
@@ -412,7 +412,7 @@ function Profile.cleanLevelCrates(value)
 		table.sort(names)
 		for _, k in ipairs(names) do
 			local count = boundedInt(value[k], 100000, 0)
-			if count > 0 and n < 16 then -- un compteur a zero n'est pas conserve (absent = 0)
+			if count > 0 and n < 24 then -- un compteur a zero n'est pas conserve (absent = 0)
 				out[k] = count
 				n += 1
 			end

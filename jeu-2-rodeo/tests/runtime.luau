@@ -294,6 +294,7 @@ end
 -- GRAPHE DE SERVICES ---------------------------------------------------------------------------------------
 
 local services = {}
+local memState = { broken = false } -- panne simulee du MemoryStore (verrou de session)
 local game = Inst.new("DataModel")
 rawset(rawget(game, "_props") or {}, "JobId", "test-job") -- identifiant de serveur (verrou de session)
 local workspace = Inst.new("Workspace")
@@ -403,6 +404,9 @@ services = {
 				local data = {}
 				return {
 					UpdateAsync = function(_, key, transform)
+						if memState.broken then
+							error("MemoryStore 500 (panne simulee)")
+						end
 						local new = transform(data[key])
 						if new ~= nil then
 							data[key] = new
@@ -410,9 +414,15 @@ services = {
 						return new
 					end,
 					GetAsync = function(_, key)
+						if memState.broken then
+							error("MemoryStore 500 (panne simulee)")
+						end
 						return data[key]
 					end,
 					RemoveAsync = function(_, key)
+						if memState.broken then
+							error("MemoryStore 500 (panne simulee)")
+						end
 						data[key] = nil
 					end,
 				}
@@ -797,6 +807,7 @@ end
 -- SCENARIO 2b : un bot pilote une vraie partie (esquive les obstacles, lasse les animaux) ----------------------------
 
 local flightStats = { maxStep = 0, maxRise = 0, samples = 0 }
+local ghostStats = { seen = 0, bad = 0 } -- monture fantome du saut : jamais marquee WRMount, jamais de Highlight
 local function bot(player, seconds, noLeap)
 	local r = player.Character.HumanoidRootPart
 	local originX = r.CFrame.Position.X
@@ -814,6 +825,14 @@ local function bot(player, seconds, noLeap)
 			end
 			flightStats.maxRise = math.max(flightStats.maxRise, pos.Y - (flightStats.baseY or pos.Y))
 			flightStats.samples += 1
+			for _, m in ipairs(folder:GetChildren()) do
+				if m.Name == "Runaway" then
+					ghostStats.seen += 1
+					if rawget(m, "_attrs").WRMount ~= nil or m:FindFirstChildOfClass("Highlight") ~= nil then
+						ghostStats.bad += 1
+					end
+				end
+			end
 		else
 			flightStats.baseY = pos.Y
 		end
@@ -937,6 +956,10 @@ end
 check(
 	"Leap puis Rope emis avant chaque capture",
 	#events(alice, "Leap") >= captured and #events(alice, "Rope") >= captured
+)
+check(
+	"fantome Runaway : ni attribut WRMount ni Highlight (le client ne le prend jamais pour la monture)",
+	ghostStats.seen > 0 and ghostStats.bad == 0
 )
 check("pas d'erreur pendant la partie du bot", #warnings == 0)
 check("course normale : aucun boss", #events(alice, "Boss") == 0)
@@ -5216,6 +5239,62 @@ do
 		"caisses : a la reconnexion, aucune caisse ressuscitee, pieces conservees",
 		#lastProgress(again).Crates == 0 and lastProgress(again).Coins == coins0 + 150 + last.Coins
 	)
+end
+
+-- SCENARIO FINAL : caisse de niveau pendant un gel du verrou de session (MemoryStore en panne) ------------------------
+do
+	local DS = "WildRush_PlayerData_V2"
+	dsData[DS]["Player_9581"] = {
+		Version = 2,
+		Coins = 100,
+		BestDistance = 0,
+		ZoneUnlocked = { "Savanna" },
+		LevelClaimed = {},
+		LevelCrates = { ["Rare@Savanna"] = 1 },
+	}
+	local CrateResult = Remotes.CrateResult
+	local function lastResult(p)
+		local out
+		for _, e in ipairs(rawget(CrateResult, "_fired")) do
+			if e[1] == p then
+				out = e[2]
+			end
+		end
+		return out
+	end
+	memState.broken = true
+	local p = join(9581, "Frozen")
+	advance(1.5)
+	fire(Remotes.ProgressRequest, p)
+	advance(0.5)
+	local coins0 = lastProgress(p).Coins
+	fire(Remotes.OpenCrate, p, "Rare@Savanna")
+	advance(0.5)
+	local r = lastResult(p)
+	check(
+		"caisse gelee : refus credits_paused, aucune piece, caisse conservee",
+		r ~= nil
+			and r.Ok == false
+			and r.Reason == "credits_paused"
+			and lastProgress(p).Coins == coins0
+			and #lastProgress(p).Crates == 1
+	)
+	memState.broken = false
+	advance(30) -- le garde reprend le verrou (essais avec delai)
+	advance(1.2)
+	fire(Remotes.OpenCrate, p, "Rare@Savanna")
+	advance(0.5)
+	r = lastResult(p)
+	check(
+		"caisse apres reprise du verrou : ouverte, 150 pieces, une seule fois",
+		r ~= nil
+			and r.Ok == true
+			and r.Coins == 150
+			and lastProgress(p).Coins == coins0 + 150
+			and #lastProgress(p).Crates == 0
+	)
+	leave(p)
+	advance(1)
 end
 
 for _, fn in ipairs(closeFns) do

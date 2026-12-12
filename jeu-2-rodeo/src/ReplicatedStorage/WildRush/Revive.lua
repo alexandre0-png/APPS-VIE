@@ -41,6 +41,17 @@ function Revive.consume(data, usedThisRun: number): boolean
 	return true
 end
 
+-- Achat Robux de revive confirme (au moment du recu, ou a sa reprise apres un gel du verrou de session) : que faire ?
+-- Le credit (data.Revives + 1) est DEJA ecrit par Purchases.apply. offerOpen = une offre de seconde chance est en cours et
+-- encore valable. Renvoie "revive" (reapparition immediate : l'appelant consomme le credit via reviveRun) ou "stored" (le
+-- credit reste stocke dans data.Revives, utilisable plus tard : rien n'est perdu, rien n'est credite deux fois).
+function Revive.settlePaid(data, offerOpen: boolean, usedThisRun: number): string
+	if offerOpen and Revive.canUse(data, usedThisRun) then
+		return "revive"
+	end
+	return "stored"
+end
+
 -- Seconde chance en pieces : controle seul (ne modifie rien). Renvoie (true, cout) ou (false, raison) avec raison dans
 -- "limite_course" (3 revives deja utilises), "deja_utilisee" (la seconde chance en pieces de cette course l'est deja),
 -- "solde_insuffisant".

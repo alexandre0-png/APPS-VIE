@@ -137,10 +137,26 @@ function Progress.release(player)
 	states[player] = nil
 end
 
+-- Recompenses de boss (FirstBonus, rejeu paye) gagnees PENDANT un gel du verrou de session : en attente en memoire, versees
+-- une seule fois a la reprise. Le boss, lui, reste battu tout de suite (trophee, animal, ile) : seules les pieces attendent.
+local pendingBossCoins = setmetatable({}, { __mode = "k" })
+function Progress.holdBossCoins(player, coins)
+	LionBoss.hold(pendingBossCoins, player, coins)
+end
+
 -- Verrou de session repris apres un gel : verse les niveaux remplis pendant le gel et rafraichit l'interface.
 function Progress.onLockRecovered(player)
 	if not states[player] then
 		return
+	end
+	local data = DataService.data(player)
+	if data and DataService.canCredit(player) then
+		local paid = LionBoss.release(pendingBossCoins, player, data)
+		if paid > 0 then
+			DataService.markDirty(player)
+			task.spawn(DataService.save, player)
+			notify(player, "Message", "Récompense du boss versée : +" .. paid .. " pièces")
+		end
 	end
 	Progress.checkLevels(player)
 	Progress.push(player)
@@ -309,6 +325,8 @@ end
 -- Fin de course : missions en partie, compteurs de progression et evenements. L'argent de course (caisses d'argent, D11) est
 -- deja credite pendant la course : info.CoinsRun = pieces de caisses encaissees. Ni distance ni capture ne rapportent de
 -- pieces. Retourne les pieces creditees ici (missions en partie).
+-- Choix « pieces de course = jeu local » : les missions de course sont creditees meme pendant un gel du verrou de session
+-- (petit montant fixe par partie, une fois par partie, delta de SaveMerge) ; les gains hors course sont, eux, geles.
 function Progress.onRunEnd(player, info)
 	local data = DataService.data(player)
 	local st = states[player]
@@ -493,6 +511,11 @@ function Progress.openCrate(player, key)
 	local st, data = states[player], DataService.data(player)
 	if not st or not data then
 		return { Ok = false, Reason = "profil_absent" }
+	end
+	-- Verrou de session non confirme : la caisse verse des pieces, donc gel (rien n'est consomme, la caisse reste ouvrable).
+	if creditsPaused(player) then
+		Progress.push(player)
+		return { Ok = false, Reason = "credits_paused" }
 	end
 	local opened, reason = LevelCrates.open(data, key)
 	if opened == nil then

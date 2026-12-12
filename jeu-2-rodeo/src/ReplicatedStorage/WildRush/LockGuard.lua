@@ -16,10 +16,12 @@ LockGuard.CHECK_INTERVAL = 5 -- s entre deux passages de la boucle de surveillan
 LockGuard.REFRESH_INTERVAL = 15 -- s entre deux rafraichissements reussis (= SessionLock.REFRESH_INTERVAL)
 LockGuard.RETRY_BASE = 2 -- s : premier delai de reessai (puis x2)
 LockGuard.RETRY_MAX = 30 -- s : delai de reessai maximal
+LockGuard.ADAPTER_RETRY = 45 -- s entre deux tentatives de recreation de l'adaptateur absent (30-60 s : borne, sans rafale)
 LockGuard.LOST_GRACE = 60 -- s : verrou pris ailleurs et non repris -> derniere sauvegarde puis expulsion
 
--- lock : objet SessionLock (ou nil si MemoryStore absent : reste "degraded"). key : cle du joueur.
--- opts : now() -> secondes, refreshInterval, confirmWindow, retryBase, retryMax, lostGrace.
+-- lock : objet SessionLock (ou nil si MemoryStore absent : reste "degraded" tant que lockFactory ne fournit rien). key : cle du joueur.
+-- opts : now() -> secondes, refreshInterval, confirmWindow, retryBase, retryMax, lostGrace, adapterRetry,
+-- lockFactory() -> SessionLock | nil (recree l'adaptateur absent ; appelee au plus toutes les adapterRetry s, jamais d'expulsion).
 function LockGuard.new(lock, key, opts)
 	local o = opts or {}
 	local self = {
@@ -31,6 +33,8 @@ function LockGuard.new(lock, key, opts)
 		retryBase = o.retryBase or LockGuard.RETRY_BASE,
 		retryMax = o.retryMax or LockGuard.RETRY_MAX,
 		lostGrace = o.lostGrace or LockGuard.LOST_GRACE,
+		adapterRetry = o.adapterRetry or LockGuard.ADAPTER_RETRY,
+		lockFactory = o.lockFactory,
 		state = "degraded",
 		lastConfirmed = -math.huge,
 		nextAt = 0,
@@ -128,8 +132,26 @@ function LockGuard:step()
 		self.state = "kicked"
 		return "kick"
 	end
-	if t < self.nextAt or self.lock == nil then
+	if t < self.nextAt then
 		return nil
+	end
+	if self.lock == nil then
+		-- adaptateur MemoryStore absent : on tente de le recreer (bornee), sinon on reste degrade sans jamais expulser
+		if not self.lockFactory then
+			return nil
+		end
+		self.busy = true
+		local made, lock = pcall(self.lockFactory)
+		self.busy = false
+		if self.state == "kicked" then
+			return nil
+		end
+		t = self.now()
+		if not (made and lock) then
+			self.nextAt = t + self.adapterRetry
+			return "error"
+		end
+		self.lock = lock -- puis prise du verrou ci-dessous (meme pas)
 	end
 	local wasLost = self.state == "lost"
 	self.busy = true

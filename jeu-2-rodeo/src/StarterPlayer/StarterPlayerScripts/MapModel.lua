@@ -167,6 +167,7 @@ local REFUSALS = {
 	aucune_caisse = "Plus aucune caisse de ce type.",
 	caisse_inconnue = "Caisse inconnue.",
 	profil_absent = "Profil non chargé, réessaie dans un instant.",
+	credits_paused = "Reconnexion en cours, réessaie dans quelques secondes.", -- verrou de session non confirme : caisse conservee
 }
 
 -- Resultat du serveur (CrateResult) -> texte affiche et conserve : « Caisse Rare ouverte : +300 pièces ».

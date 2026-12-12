@@ -24,6 +24,8 @@ Sensation du saut et du lasso, lisibilité des caisses d'argent (placement, rayo
 - Produits Roblox des 4 passes sans effet : toujours créés côté plateforme (à retirer ou à rendre utiles par l'utilisateur) ; le 5e skin de boss (mythique) et 4 skins de boss n'ont pas de rendu livré.
 - Anciens champs `MissionsRefreshAt` et `Challenges` : inutilisés. `TestUnlock` donne 10 revives en mode test.
 - Boss des îles autres que la Savane : données testées par simulation, comportement en jeu à vérifier.
+- Verrou de session : les pièces de course (caisses d'argent, missions de course, pièces d'habitat) ne sont **pas** gelées (« pièces de course = jeu local ») ; FirstBonus et rejeux payés d'un boss, caisses de niveau, zoo et achats le sont. Les pièces de boss en attente sont gardées en mémoire (perdues si le joueur quitte pendant le gel).
+- Limite Roblox de 31 `Highlight` : les montures portent un `Highlight` de teinte (`VariantTint`, `SkinTint`) ; le fantôme « Runaway » du saut n'en garde aucun. Les sauvages cerclés, les montures d'une même piste et les autres joueurs comptent encore : à surveiller en Studio.
 - La liste « Niveaux validés » de l'écran Récompenses inclut aussi les niveaux marqués par la migration sans versement (le drapeau ne distingue pas les deux cas).
 
 ## Historique détaillé (plus ancien, conservé pour mémoire)
