@@ -219,7 +219,7 @@ local function createBar(name, position, size, color)
 	return back, fill, text
 end
 
-local coinsLabel = createLabel("Coins", "PIÈCES : 0", UDim2.new(0.02, 0, 0.02, 0), UDim2.new(0.15, 0, 0.045, 0))
+local coinsLabel = createLabel("Coins", "PIÈCES : 0", UDim2.new(0.02, 0, 0, 58), UDim2.new(0.15, 0, 0.045, 0)) -- sous la barre Roblox (IgnoreGuiInset)
 local distanceLabel = createLabel("Distance", "DISTANCE : 0", UDim2.new(0.42, 0, 0.02, 0), UDim2.new(0.16, 0, 0.045, 0))
 local animalLabel = createLabel("Animal", "", UDim2.new(0.38, 0, 0.075, 0), UDim2.new(0.24, 0, 0.04, 0))
 animalLabel.Visible = false
@@ -419,7 +419,7 @@ local function renderBossInfo()
 	bossInfo.Text = text
 	bossInfo.Visible = true
 end
-local seasonLabel = createLabel("Gems", "SAISON : 0", UDim2.new(0.02, 0, 0.11, 0), UDim2.new(0.2, 0, 0.05, 0))
+local seasonLabel = createLabel("Gems", "SAISON : 0", UDim2.new(0.02, 0, 0, 100), UDim2.new(0.2, 0, 0.05, 0))
 local zooButton =
 	createButton("ZooButton", "ZOO", UDim2.new(0.02, 0, 0.18, 0), UDim2.new(0.09, 0, 0.07, 0), rgb(Theme.Button.Green))
 local shopButton = createButton(
