@@ -25,6 +25,7 @@ local TouchGesture = require(WildRush:WaitForChild("TouchGesture"))
 local RunSummary = require(WildRush:WaitForChild("RunSummary"))
 local CameraRig = require(WildRush:WaitForChild("CameraRig"))
 local HudLayout = require(WildRush:WaitForChild("HudLayout"))
+local HubCamera = require(WildRush:WaitForChild("HubCamera"))
 local ReviveView = require(WildRush:WaitForChild("ReviveView"))
 -- GuiService : facultatif (insets de l'ecran, menu Roblox) ; absent du banc d'essai
 local GuiService = (function()
@@ -87,7 +88,8 @@ local MapUI = require(script.Parent:WaitForChild("MapUI"))
 local MissionsUI = require(script.Parent:WaitForChild("MissionsUI"))
 local TutorialUI = require(script.Parent:WaitForChild("TutorialUI"))
 local AlbumRemote = Remotes:WaitForChild("Album")
-local hubMode, hubCenter, hubTop = false, nil, false
+local hubMode, hubCenter = false, nil
+local inRun = false -- course en cours (HUD de course) ; faux au bateau et sur l'ecran de fin
 local zooEnabled = true -- faux pendant la pause du zoo (cahier de progression)
 local FlightFX = require(script.Parent:WaitForChild("FlightFX"))
 local fx = FlightFX.new(Players.LocalPlayer)
@@ -538,32 +540,80 @@ local function renderBossInfo()
 end
 local seasonLabel = createLabel("Gems", "SAISON : 0", UDim2.new(0, 12, 0, 134), UDim2.new(0, 180, 0, 24))
 plainHudText(seasonLabel)
-local zooButton =
-	createButton("ZooButton", "ZOO", UDim2.new(0.02, 0, 0.18, 0), UDim2.new(0.09, 0, 0.07, 0), rgb(Theme.Button.Green))
-local shopButton = createButton(
-	"ShopButton",
-	"BOUTIQUE",
-	UDim2.new(0.52, 0, 0.18, 0),
-	UDim2.new(0.12, 0, 0.07, 0),
-	rgb(Theme.Button.Purple)
-)
-local collectionButton = createButton(
-	"CollectionButton",
-	"COLLECTION",
-	UDim2.new(0.25, 0, 0.18, 0),
-	UDim2.new(0.13, 0, 0.07, 0),
-	rgb(Theme.Button.Purple)
-)
-local missionsButton = createButton(
-	"MissionsButton",
-	"MISSIONS",
-	UDim2.new(0.12, 0, 0.18, 0),
-	UDim2.new(0.12, 0, 0.07, 0),
-	rgb(Theme.Button.Purple)
-)
+-- BOUTONS DU BATEAU (retour v76 : « trop de trucs, illisible ») : 5 boutons-icones de meme taille, libelle court sous
+-- l'icone, poses en rangee par HudLayout.hub (jamais de chevauchement, >= 44 px). Noms d'instances inchanges.
+local hubButtons = {}
+do
+	local HUB_BUTTON_COLOR = {
+		Zoo = rgb(Theme.Button.Green),
+		Missions = rgb(Theme.Button.Purple),
+		Collection = rgb(Theme.Button.Purple),
+		Map = rgb(Theme.Button.Blue),
+		Shop = rgb(Theme.Button.Purple),
+	}
+	for _, def in ipairs(HudLayout.HubButtons) do
+		local name = def.Id == "Map" and "MapButton" or (def.Id .. "Button")
+		local button =
+			createButton(name, def.Icon, UDim2.new(0, 0, 0, 0), UDim2.new(0, 56, 0, 70), HUB_BUTTON_COLOR[def.Id])
+		button.TextScaled = false
+		button.TextYAlignment = Enum.TextYAlignment.Top
+		local caption = Instance.new("TextLabel")
+		caption.Name = "Caption"
+		caption.Text = def.Label
+		caption.BackgroundTransparency = 1
+		caption.AnchorPoint = Vector2.new(0.5, 1)
+		caption.Position = UDim2.new(0.5, 0, 1, -2)
+		caption.Size = UDim2.new(1, -4, 0, 16)
+		caption.TextColor3 = rgb(Theme.Palette.White)
+		caption.TextScaled = true
+		styleText(caption)
+		caption.Parent = button
+		hubButtons[def.Id] = button
+	end
+end
+local zooButton = hubButtons.Zoo
+local missionsButton = hubButtons.Missions
+local collectionButton = hubButtons.Collection
+local mapButton = hubButtons.Map
+local shopButton = hubButtons.Shop
 
-local mapButton =
-	createButton("MapButton", "CARTE", UDim2.new(0.38, 0, 0.18, 0), UDim2.new(0.1, 0, 0.07, 0), rgb(Theme.Button.Blue))
+-- Pastille « sauvegarde indisponible » : une ligne discrete en haut, non bloquante (aucun clic capte), sans chevauchement.
+local savePill = createLabel("SavePill", HudLayout.SaveUnavailableText, UDim2.new(0, 0, 0, 0), UDim2.new(0, 300, 0, 22))
+savePill.BackgroundColor3 = Color3.fromRGB(150, 45, 40)
+savePill.BackgroundTransparency = 0.25
+savePill.TextScaled = false
+savePill.TextWrapped = false
+savePill.TextTruncate = Enum.TextTruncate.AtEnd
+savePill.Active = false
+savePill.Visible = false
+-- etat du bateau regroupe (le script principal est proche de la limite de 200 variables locales de Luau)
+local hubState = {
+	saveFailed = false,
+	tutorialHidesMessage = false,
+	messageToken = 0,
+	layout = nil, -- HudLayout.hub courant
+	layoutMountPicker = nil,
+	boxes = {}, -- boites des pieces du bateau (HubCamera)
+	boxParts = {},
+	boxesAt = 0,
+	frame = nil, -- cadrage HubCamera retenu
+	frameAt = 0,
+	faded = nil, -- { [BasePart] = true } : pieces rendues translucides localement
+}
+local setHubControls -- defini plus bas (boutons du bateau + JOUER + objectif du boss)
+-- Message : au bateau il n'apparait que pour une nouvelle et s'efface au bout de 5 s ; jamais un cadre vide.
+messageLabel:GetPropertyChangedSignal("Text"):Connect(function()
+	hubState.messageToken += 1
+	local token = hubState.messageToken
+	messageLabel.Visible = messageLabel.Text ~= "" and not hubState.tutorialHidesMessage
+	if hubMode then
+		task.delay(5, function()
+			if hubState.messageToken == token and hubMode then
+				messageLabel.Visible = false
+			end
+		end)
+	end
+end)
 
 -- Tutoriel minimal (bulle courte, PASSER, « Bravo ! ») : le serveur valide les etapes ; ici, affichage seulement.
 local tutorialUI = TutorialUI.new({
@@ -572,9 +622,26 @@ local tutorialUI = TutorialUI.new({
 		HubEnterRemote:FireServer() -- retour au hub normal apres le « Bravo ! »
 	end,
 	SetMessageVisible = function(visible)
-		messageLabel.Visible = visible
+		hubState.tutorialHidesMessage = not visible
+		messageLabel.Visible = visible and messageLabel.Text ~= ""
 	end,
 })
+
+-- Au bateau, la bulle du tutoriel (ancree en bas d'ecran par TutorialUI) recouvrirait la rangee d'icones et JOUER, donc
+-- les cibles de ses propres halos : on la pose juste AU-DESSUS de la pile du bas (HudLayout.hub.ControlsTop).
+do
+	local baseLayout = tutorialUI.Layout
+	if type(baseLayout) == "function" then
+		tutorialUI.Layout = function(self, ...)
+			baseLayout(self, ...)
+			local H = hubState.layout
+			if not self.running and H and self.strip then
+				self.strip.AnchorPoint = Vector2.new(0.5, 1)
+				self.strip.Position = UDim2.new(0.5, 0, 0, H.ControlsTop - 6)
+			end
+		end
+	end
+end
 
 -- Bouton PHOTO (visible seulement pendant la course) : fige la vue, cache le HUD, flash, rend le HUD.
 local photoButton = createButton(
@@ -628,10 +695,24 @@ local function readInsets()
 			end
 		end)
 	end
+	local bottom = 0
+	if GuiService then
+		-- barre Roblox (nouvelle interface) : hauteur reelle de la zone de ses boutons ; zone sure basse (barre d'accueil)
+		pcall(function()
+			local bar = GuiService.TopbarInset
+			if bar and bar.Max then
+				top = math.max(top, bar.Max.Y)
+			end
+		end)
+		pcall(function()
+			local _, bottomRight = GuiService:GetGuiInset()
+			bottom = math.max(bottom, bottomRight.Y)
+		end)
+	end
 	if top <= 0 then
 		top = 58 -- barre Roblox par defaut
 	end
-	return { top = top, left = left, right = right }
+	return { top = top, left = left, right = right, bottom = bottom }
 end
 local hudLayout = nil
 local function applyRect(obj, r)
@@ -656,10 +737,34 @@ local function layoutHud()
 	applyRect(animalLabel, L.Animal)
 	applyRect(bossInfo, L.Boss)
 	applyRect(laneStrip, L.Lanes)
-	-- rangee de boutons du bateau : jamais sous les compteurs
-	for _, button in ipairs({ zooButton, missionsButton, collectionButton, mapButton, shopButton }) do
-		button.Position = UDim2.new(button.Position.X.Scale, 0, 0, L.HubRowY)
+	-- BATEAU : compteurs, pastille, message, rangee d'icones et pile JOUER (HudLayout.hub, pur ; aucun chevauchement)
+	local H = HudLayout.hub(size.X, size.Y, readInsets(), { touch = UserInputService.TouchEnabled == true })
+	hubState.layout = H
+	if not inRun then
+		applyRect(coinsLabel, H.Coins)
+		applyRect(seasonLabel, H.Season)
+		applyRect(messageLabel, H.Message)
 	end
+	applyRect(savePill, H.SavePill)
+	savePill.TextSize = H.PillTextSize
+	for _, def in ipairs(HudLayout.HubButtons) do
+		local button = hubButtons[def.Id]
+		local r = H.Buttons[def.Id]
+		applyRect(button, r)
+		button.TextSize = math.floor(H.IconSize * 0.62)
+		local caption = button:FindFirstChild("Caption")
+		if caption then
+			caption.Size = UDim2.new(1, -4, 0, H.LabelSize)
+		end
+	end
+	applyRect(playButton, H.Play)
+	applyRect(bossButton, H.BossLine)
+	bossButton.TextScaled = false
+	bossButton.TextSize = H.BossTextSize
+	if hubState.layoutMountPicker then
+		hubState.layoutMountPicker(H)
+	end
+	L.HubControlsTop = H.ControlsTop -- haut de la pile du bas au bateau : la bulle du tutoriel doit rester au-dessus
 	tutorialUI:SetHud(L)
 	layoutRevive()
 end
@@ -756,19 +861,6 @@ questBoard.Visible = false
 questBoard.Parent = endScreen
 round(questBoard, 14)
 
-local hubViewButton = createButton(
-	"HubView",
-	"VUE HAUT",
-	UDim2.new(0.02, 0, 0.27, 0),
-	UDim2.new(0.12, 0, 0.06, 0),
-	rgb(Theme.Button.Blue)
-)
-hubViewButton.Visible = false
-hubViewButton.Activated:Connect(function()
-	hubTop = not hubTop
-	hubViewButton.Text = hubTop and "VUE 3D" or "VUE HAUT"
-end)
-
 -- PANNEAU ZOO / MISSIONS (donnees fournies par le serveur : le client n'envoie que des identifiants)
 local panel = Instance.new("Frame")
 panel.Name = "Panel"
@@ -835,6 +927,21 @@ local mountNext =
 local mountPickLabel = createLabel("MountPick", "MONTURE", UDim2.new(0.16, 0, 0, 0), UDim2.new(0.68, 0, 1, 0))
 for _, obj in ipairs({ mountPrev, mountNext, mountPickLabel }) do
 	obj.Parent = mountPicker
+end
+-- pose du selecteur (au-dessus de JOUER) : fleches carrees de 44 px au moins, nom de la monture entre les deux
+hubState.layoutMountPicker = function(H)
+	local r = H.MountPicker
+	applyRect(mountPicker, r)
+	local arrow = math.max(r.h, HudLayout.MinTouch)
+	mountPrev.Position = UDim2.new(0, 0, 0, 0)
+	mountPrev.Size = UDim2.new(0, arrow, 1, 0)
+	mountNext.Position = UDim2.new(1, -arrow, 0, 0)
+	mountNext.Size = UDim2.new(0, arrow, 1, 0)
+	mountPickLabel.Position = UDim2.new(0, arrow + 4, 0, 0)
+	mountPickLabel.Size = UDim2.new(1, -2 * (arrow + 4), 1, 0)
+end
+if hubState.layout then
+	hubState.layoutMountPicker(hubState.layout)
 end
 
 local function ownedMounts()
@@ -1539,6 +1646,7 @@ end)
 endMount.Activated:Connect(function()
 	-- le selecteur de monture (MountPicker) est visible avec le bouton JOUER : on degage l'ecran de fin pour le montrer
 	endScreen.Visible = false
+	setHubControls(true)
 	messageLabel.Text = "CHOISIS TA MONTURE ◀ ▶ PUIS REJOUER"
 end)
 endZoo.Activated:Connect(function()
@@ -1875,6 +1983,74 @@ end)
 -- CAMERA : vue du dessus inclinee (~60 degres), derriere et au-dessus du cavalier, cap fixe vers l'avant (CameraRig, pur).
 -- Le cavalier reste dans le tiers inferieur de l'ecran ; la distance s'adapte au portrait mobile comme au paysage PC.
 
+-- Boites des pieces du bateau de CE joueur (WildRushWorld/Hubs/Boat<UserId>) pour le test d'occultation du bateau.
+function hubState.refreshBoxes()
+	local boxes, parts = {}, {}
+	local ok = pcall(function()
+		local world = workspace:FindFirstChild("WildRushWorld")
+		local hubs = world and world:FindFirstChild("Hubs")
+		local boat = hubs and hubs:FindFirstChild("Boat" .. tostring(player.UserId))
+		if not boat then
+			return
+		end
+		for _, part in ipairs(boat:GetDescendants()) do
+			if part:IsA("BasePart") and part.Transparency < 0.95 then
+				local cf, size = part.CFrame, part.Size
+				local isBall = part:IsA("Part") and part.Shape == Enum.PartType.Ball
+				if isBall then
+					table.insert(boxes, {
+						ball = true,
+						x = cf.Position.X,
+						y = cf.Position.Y,
+						z = cf.Position.Z,
+						r = math.min(size.X, size.Y, size.Z) / 2,
+					})
+				else
+					local _, _, _, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cf:GetComponents()
+					table.insert(
+						boxes,
+						HubCamera.boxFromPart(
+							cf.Position.X,
+							cf.Position.Y,
+							cf.Position.Z,
+							size.X / 2,
+							size.Y / 2,
+							size.Z / 2,
+							{ r00, r01, r02, r10, r11, r12, r20, r21, r22 }
+						)
+					)
+				end
+				table.insert(parts, part)
+			end
+		end
+	end)
+	if ok then
+		hubState.boxes, hubState.boxParts = boxes, parts
+	end
+end
+function hubState.fadeBlockers(indices)
+	local want = {}
+	for _, i in ipairs(indices or {}) do
+		local part = hubState.boxParts[i]
+		if part then
+			want[part] = true
+		end
+	end
+	for part in pairs(hubState.faded or {}) do
+		if not want[part] then
+			pcall(function()
+				part.LocalTransparencyModifier = 0
+			end)
+		end
+	end
+	for part in pairs(want) do
+		pcall(function()
+			part.LocalTransparencyModifier = 0.75
+		end)
+	end
+	hubState.faded = next(want) and want or nil
+end
+
 local camera = workspace.CurrentCamera
 local cameraSnap = true -- recalage immediat de la camera aux transitions (bateau <-> course) : jamais de plongeon de 160 studs
 local cameraState = CameraRig.newState()
@@ -1892,16 +2068,40 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 		return -- vue figee pendant la prise de photo
 	end
 	if hubMode and hubCenter then
-		local desired
-		if hubTop then
-			desired = CFrame.lookAt(hubCenter + Vector3.new(0, 95, 6), hubCenter)
-		else
-			desired = CFrame.lookAt(root.Position + Vector3.new(0, 10, 18), hubCenter + Vector3.new(0, 2, 0))
+		-- BATEAU : vue de 3/4 a ~35 degres, recul suffisant, cavalier au centre ; aucune piece entre la camera et lui
+		-- (HubCamera, pur). Les pieces qui genent encore (cas extreme) deviennent translucides pour ce joueur seulement.
+		local now = os.clock()
+		if cameraSnap or now >= hubState.frameAt or not hubState.frame then
+			hubState.frameAt = now + 0.25
+			if cameraSnap or now >= hubState.boxesAt then
+				hubState.boxesAt = now + 2
+				hubState.refreshBoxes()
+			end
+			local vs = camera.ViewportSize
+			local vw, vh = gui.AbsoluteSize.X, gui.AbsoluteSize.Y
+			if vs and vs.X > 50 and vs.Y > 50 then
+				vw, vh = vs.X, vs.Y
+			end
+			local rp = root.Position
+			hubState.frame = HubCamera.frame({ x = rp.X, y = rp.Y, z = rp.Z }, hubState.boxes, vw, vh)
+			hubState.fadeBlockers(hubState.frame.Blockers)
 		end
-		camera.CFrame = cameraSnap and desired or camera.CFrame:Lerp(desired, math.clamp(dt * 8, 0, 1))
+		-- la cible suit le cavalier a chaque image ; seul l'angle retenu est recalcule 4 fois par seconde
+		local rp = root.Position
+		local look = Vector3.new(rp.X, rp.Y + HubCamera.LookUp, rp.Z)
+		local offset = Vector3.new(
+			hubState.frame.Position.x - hubState.frame.Look.x,
+			hubState.frame.Position.y - hubState.frame.Look.y,
+			hubState.frame.Position.z - hubState.frame.Look.z
+		)
+		local desired = CFrame.lookAt(look + offset, look)
+		camera.CFrame = cameraSnap and desired or camera.CFrame:Lerp(desired, math.clamp(dt * 6, 0, 1))
 		cameraSnap = false
-		camera.FieldOfView = 70
+		camera.FieldOfView = hubState.frame.Fov
 		return
+	end
+	if hubState.faded then
+		hubState.fadeBlockers({}) -- sortie du bateau : les pieces rendues translucides redeviennent normales
 	end
 	-- reglages selon la taille de l'ecran (recalcules seulement quand elle change)
 	local vs = camera.ViewportSize
@@ -1975,6 +2175,58 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 	end
 end)
 
+-- VISIBILITE : HUD de course force cache au bateau et sur l'ecran de fin (HudLayout.raceHud, pur) ; boutons du bateau.
+hubState.raceHud = {
+	Distance = distanceLabel,
+	Anger = angerBar,
+	Pause = pauseButton,
+	Photo = photoButton,
+	Tame = tameBar,
+	Lanes = laneStrip,
+	BossInfo = bossInfo,
+	Target = targetLabel,
+	Animal = animalLabel,
+}
+function hubState.applyRaceHud(mode)
+	for name, visible in pairs(HudLayout.raceHud(mode)) do
+		local obj = hubState.raceHud[name]
+		if obj and visible ~= nil then
+			obj.Visible = visible
+		end
+	end
+end
+-- Boutons du bateau + JOUER + objectif du boss (le selecteur de monture suit JOUER).
+setHubControls = function(on)
+	for id, button in pairs(hubButtons) do
+		button.Visible = on and (id ~= "Zoo" or zooEnabled)
+	end
+	playButton.Visible = on
+	bossButton.Visible = on
+end
+function hubState.refreshSavePill()
+	savePill.Visible = hubState.saveFailed and not inRun
+end
+hubState.applyRaceHud("hub")
+
+-- Ecran de fin : il a ses propres boutons (REJOUER, HUB, MONTURE, ZOO), donc rien par-dessus. Exception : une etape du
+-- tutoriel attend un bouton du bateau (halo) ; on garde alors la rangee et JOUER, et l'ecran de fin se range AU-DESSUS
+-- (jamais de chevauchement).
+function hubState.syncEndScreen(state)
+	local st = state or tutorialUI.state
+	local tutorialHub = type(st) == "table" and st.Finished ~= true and st.Place == "Hub"
+	local H = hubState.layout
+	if tutorialHub and H then
+		setHubControls(true)
+		local top = H.Message.y
+		endScreen.Position = UDim2.new(0.03, 0, 0, top)
+		endScreen.Size = UDim2.new(0.94, 0, 0, math.max(H.ControlsTop - 8 - top, 120))
+	else
+		setHubControls(false)
+		endScreen.Position = UDim2.new(0.15, 0, 0.04, 0)
+		endScreen.Size = UDim2.new(0.7, 0, 0.9, 0)
+	end
+end
+
 -- INFORMATIONS SERVEUR
 
 local function setCoins(value)
@@ -2013,6 +2265,11 @@ local function onRunEnded(data)
 	collectionButton.Visible = true
 	bossButton.Visible = true
 	tutorialUI:SetRunning(false)
+	inRun = false
+	hubState.applyRaceHud("end")
+	distanceLabel.Visible = true -- l'ecran de fin rappelle la distance
+	hubState.refreshSavePill()
+	layoutHud()
 	if data.Tutorial and data.Reason == "TutorialDone" then
 		-- arrivee (ou PASSER) de la course d'entrainement : « Bravo ! » puis retour au hub (ni ecran de fin ni bouton de course)
 		playButton.Visible, zooButton.Visible, missionsButton.Visible, shopButton.Visible = false, false, false, false
@@ -2035,6 +2292,7 @@ local function onRunEnded(data)
 	endZoo.Text = zooEnabled and "ZOO" or "ZOO (PAUSE)"
 	endZoo.BackgroundColor3 = zooEnabled and Color3.fromRGB(60, 120, 80) or Color3.fromRGB(80, 80, 80)
 	endScreen.Visible = true
+	hubState.syncEndScreen()
 	distanceLabel.Text = HudLayout.distanceText(data.Distance)
 	setCoins(data.Coins)
 	messageLabel.Text = string.format(
@@ -2105,8 +2363,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		zooEnabled = not data.ZooPaused
 		zooButton.Visible = zooEnabled and not active
 		setCoins(data.Coins)
-		messageLabel.Text = data.SaveFailed and "SAUVEGARDE INDISPONIBLE : PARTIE NON ENREGISTRÉE"
-			or ("BIENVENUE ! RECORD : " .. tostring(data.Best or 0))
+		hubState.saveFailed = data.SaveFailed == true
+		hubState.refreshSavePill() -- pastille discrete en haut (une ligne), plus de grande banniere
+		messageLabel.Text = "BIENVENUE ! RECORD : " .. tostring(data.Best or 0)
 	elseif action == "Progress" then
 		lastProgress = data
 		updateMountPicker()
@@ -2116,7 +2375,8 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			bossButton.Text = "MISSION BOSS : " .. string.upper(tostring(data.BossName or "LION ANCESTRAL"))
 			bossButton.BackgroundColor3 = Color3.fromRGB(190, 60, 45)
 		else
-			bossButton.Text = string.format("BOSS : %d/%d (NIVEAU 5)", data.BossOwned or 0, data.BossNeeded or 1)
+			bossButton.Text =
+				string.format("OBJECTIF BOSS : NIVEAU 5 (%d/%d)", data.BossOwned or 0, data.BossNeeded or 1)
 			bossButton.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
 		end
 		if panelMode then
@@ -2131,6 +2391,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			renderQuests()
 		end
 	elseif action == "Tutorial" then
+		if endScreen.Visible then
+			hubState.syncEndScreen(data) -- avant OnState : le halo du tutoriel exige un bouton visible
+		end
 		tutorialUI:OnState(data)
 	elseif action == "ZooView" then
 		zooUI:OnView(data)
@@ -2146,10 +2409,16 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		end
 		hubCenter = data.Center
 		cameraSnap = true
+		hubState.frame = nil
+		if hubMode then
+			inRun = false
+			hubState.applyRaceHud("hub") -- au bateau : ni distance, ni colere, ni lasso, ni photo
+			hubState.refreshSavePill()
+			layoutHud()
+		end
 		pauseButton.Visible = false
 		distanceLabel.Visible = false
 		setDefaultControls(hubMode)
-		hubViewButton.Visible = hubMode
 		playButton.Visible = hubMode
 		playButton.Text = "JOUER"
 		if hubMode then
@@ -2163,12 +2432,16 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		bossButton.Visible = not active
 		photoButton.Visible = false
 		if hubMode then
-			messageLabel.Text = "LE BATEAU : MARCHE, OUVRE LE ZOO OU JOUE"
+			messageLabel.Text = "" -- au bateau, l'ecran reste degage : le message n'apparait que pour une nouvelle
+			messageLabel.Visible = false
 		end
 	elseif action == "RunStarted" then
 		setEnvironment("run")
 		cameraSnap = true
+		inRun = true
 		layoutHud()
+		hubState.applyRaceHud("run")
+		hubState.refreshSavePill()
 		pauseButton.Visible = true
 		distanceLabel.Visible = true
 		distanceLabel.Text = HudLayout.distanceText(0)
@@ -2177,7 +2450,6 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			zooUI:Close() -- pas de zoo ouvert pendant une course
 		end
 		hubMode = false
-		hubViewButton.Visible = false
 		active = true
 		rideActive = true
 		questShown = false

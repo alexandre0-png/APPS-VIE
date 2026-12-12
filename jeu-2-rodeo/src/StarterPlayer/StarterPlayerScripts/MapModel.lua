@@ -120,6 +120,125 @@ function MapModel.stepGlyph(state, id)
 	return tostring(id)
 end
 
+-- CARTE DES ILES (retour v76 « la carte, on voit rien ») : une liste lisible des 5 iles dans l'ordre, chacune avec son
+-- etat (verrouillee / ouverte / terminee), son niveau n/5 et son boss final. Donnees : vue Progress (UnlockedIslands,
+-- Island, Map = niveaux de l'ile active, LevelHistory = niveaux valides de toutes les iles). opts = { order, names,
+-- bosses = { [ile] = nom du boss final }, levels = 5 }.
+MapModel.StateText = { locked = "VERROUILLÉE", open = "OUVERTE", done = "TERMINÉE" }
+MapModel.StateColor = { locked = { 95, 95, 105 }, open = { 235, 175, 30 }, done = { 50, 160, 80 } }
+
+function MapModel.islandRows(progress, opts)
+	opts = opts or {}
+	local p = type(progress) == "table" and progress or {}
+	local order = opts.order or { "Savanna", "Jungle", "Glacier", "Polar", "Antique" }
+	local names = opts.names or {}
+	local bosses = opts.bosses or {}
+	local levels = opts.levels or 5
+	local unlocked = {}
+	for _, id in ipairs(type(p.UnlockedIslands) == "table" and p.UnlockedIslands or {}) do
+		unlocked[id] = true
+	end
+	unlocked[order[1]] = true -- la premiere ile est toujours ouverte
+	local claimed = {}
+	for _, e in ipairs(type(p.LevelHistory) == "table" and p.LevelHistory or {}) do
+		if type(e) == "table" and e.Island and type(e.Level) == "number" then
+			claimed[e.Island] = claimed[e.Island] or {}
+			claimed[e.Island][e.Level] = true
+		end
+	end
+	-- ile active : celle de la vue ; a defaut la premiere ile ouverte et non terminee (sinon la premiere)
+	local activeId = nil
+	for _, id in ipairs(order) do
+		if p.Island == id then
+			activeId = id
+		end
+	end
+	if activeId == nil then
+		for _, id in ipairs(order) do
+			local n = 0
+			for level = 1, levels do
+				if claimed[id] and claimed[id][level] then
+					n += 1
+				end
+			end
+			if activeId == nil and unlocked[id] and n < levels then
+				activeId = id
+			end
+		end
+		activeId = activeId or order[1]
+	end
+	local out = {}
+	for i, id in ipairs(order) do
+		local done = 0
+		for level = 1, levels do
+			if claimed[id] and claimed[id][level] then
+				done += 1
+			end
+		end
+		local active = activeId == id
+		if active and type(p.Map) == "table" and #p.Map > 0 then
+			local mapDone = 0
+			for _, node in ipairs(p.Map) do
+				if node.State == "done" then
+					mapDone += 1
+				end
+			end
+			done = math.max(done, mapDone)
+		end
+		local state
+		if done >= levels then
+			state = "done"
+		elseif unlocked[id] or active then
+			state = "open"
+		else
+			state = "locked"
+		end
+		local level = state == "done" and levels or (state == "open" and math.min(done + 1, levels) or 0)
+		table.insert(out, {
+			Index = i,
+			Id = id,
+			Name = names[id] or id,
+			State = state,
+			StateText = MapModel.StateText[state],
+			Active = active,
+			Done = done,
+			Level = level,
+			LevelText = state == "locked" and "Niveau –" or string.format("Niveau %d/%d", level, levels),
+			BossText = "Boss : " .. tostring(bosses[id] or "?"),
+		})
+	end
+	return out
+end
+
+-- Mise en page de l'ecran Carte (pixels) : une seule colonne scrollable, police >= 18 px, bouton fermer >= 48 px.
+function MapModel.layout(viewW, viewH)
+	local w = (type(viewW) == "number" and viewW == viewW and viewW >= 100) and viewW or 800
+	local h = (type(viewH) == "number" and viewH == viewH and viewH >= 100) and viewH or 600
+	local portrait = w < h
+	local margin = math.clamp(math.floor(math.min(w, h) * 0.03), 8, 20)
+	local panelW = portrait and (w - 2 * margin) or math.min(math.floor(w * 0.62), 680)
+	local panelH = h - 2 * margin - (portrait and 50 or 40) -- laisse la barre Roblox libre
+	local close = math.clamp(math.floor(math.min(w, h) * 0.12), 48, 64)
+	local title = math.clamp(math.floor(h * 0.04), 24, 34)
+	local body = math.clamp(math.floor(h * 0.026), 18, 24)
+	local cardH = math.floor(body * 4.6)
+	return {
+		Portrait = portrait,
+		Columns = 1,
+		Margin = margin,
+		PanelW = panelW,
+		PanelH = panelH,
+		PanelX = math.floor((w - panelW) / 2),
+		PanelY = h - margin - panelH,
+		Close = close,
+		HeaderH = close + 8,
+		TitleSize = title,
+		BodySize = body,
+		CardH = cardH,
+		CardW = panelW - 2 * margin - 10,
+	}
+end
+
 -- CAISSES DE NIVEAU (lot 6) : textes et animation, purs. Les donnees viennent de Progress.view (Crates, LevelHistory) ; le
 -- serveur reste seul juge du contenu (pieces fixes, aucun hasard).
 

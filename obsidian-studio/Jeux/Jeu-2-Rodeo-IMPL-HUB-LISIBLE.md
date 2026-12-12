@@ -1,0 +1,15 @@
+# Jeu 2 Rodeo : hub lisible (retour test Studio v76)
+
+Branche `claude/jeu2-hub-lisible` (base `claude/jolly-cannon-w2wx5h` ef17b95). Retour : « même la carte, on voit rien ; trop de trucs, illisible ».
+
+## Cause de la vue 3D du hub bouchée
+Caméra du bateau posée à un décalage fixe et minuscule du personnage (`root + (0, 10, 18)`, FOV 70), en plein dans le bateau. Au point d'apparition (Origin + 7), elle se trouvait **dans le ballon** du bateau de repli (sphère Ø46 centrée 30 studs au-dessus de la coque : distance 22,2 < rayon 23). Ailleurs, elle traversait enclos, mâts et voiles. Démontré par calcul dans `tests/hublisible.luau`.
+
+## Changements
+- `HubCamera.lua` (nouveau, pur) : vue de 3/4 à 35°, FOV 50, recul calculé pour ±22 à 48 studs autour du cavalier (centré à l'écran). Test d'occultation segment cible→caméra contre boîtes et sphères. Si la vue est bouchée : angle plus haut, puis petite rotation, puis recul. Les pièces qui gênent encore (joueur juste sous le ballon de repli) deviennent translucides localement (LocalTransparencyModifier 0,75).
+- `HudLayout.hub` (pur) : compteurs petits sous la barre Roblox (GetGuiInset + TopbarInset), pastille « Sauvegarde indisponible : cette partie ne sera pas enregistrée » sur une ligne, message temporaire (5 s), rangée de 5 boutons-icônes (Zoo, Missions, Album, Carte, Boutique) ≥ 44 px avec libellé sous l'icône, pile monture ◀ ▶ / JOUER / objectif du boss. En tactile, rien sous le bouton de saut Roblox. `HudLayout.raceHud(mode)` : distance, colère, pause, photo, capture, couloirs, lasso cachés au hub.
+- Client : « VUE HAUT » supprimé. Bannière rouge remplacée par la pastille. Pendant l'écran de fin, les contrôles du hub sont cachés (sauf si une étape du tutoriel au bateau attend un bouton : l'écran de fin se range alors au-dessus). La bulle du tutoriel au bateau est posée au-dessus de la pile du bas (surcharge locale de `TutorialUI.Layout`, `L.HubControlsTop` est fourni).
+- Carte (`MapUI` réécrit, `MapModel.islandRows` / `MapModel.layout`) : en-tête « CARTE DES ÎLES » et grand ✕. Une colonne scrollable : bouton Récompenses, puis 5 îles dans l'ordre avec leur état (VERROUILLÉE / OUVERTE / TERMINÉE), « Niveau n/5 » et le boss final. Sous l'île active : les pastilles des niveaux, le prochain arrêt, la récompense, la checklist et JOUER. Police ≥ 18 px à taille fixe.
+
+## Vérifié uniquement par mocks (rendu jamais vu)
+`tests/hublisible.luau` (709 vérifications) vérifie les rectangles sans chevauchement (7 tailles × tactile × 3 insets), la caméra sur 3 étapes de bateau d'asset, approximées en boîtes d'après `make_structures.py` dans les deux sens d'axe, plus le bateau de repli et des falaises, ainsi que les états de la carte. `runtime.luau` contrôle le hub dans le faux client (800×600) : HUD de course caché, 10 contrôles sans chevauchement et caméra à 35°. Restent non vérifiés : l'image réelle, la hauteur réelle de la barre Roblox et du bouton de saut sur téléphone, le rendu des emoji des icônes, l'orientation et le pivot réels des modèles de bateau importés.
