@@ -114,7 +114,7 @@ local REFUSAL_PREFIXES = {
 	"Refusé",
 }
 
--- Bavardage de course : jamais affiche (le HUD de course ne garde que distance, pause et pieces).
+-- Bavardage de course : jamais affiche (le HUD de course ne garde que distance et pieces).
 local RUN_CHATTER = {
 	["CHARGE !"] = true,
 	["MIAM !"] = true,

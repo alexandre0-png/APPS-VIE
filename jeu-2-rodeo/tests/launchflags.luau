@@ -59,6 +59,16 @@ for _, text in ipairs(sources) do
 end
 check("Launch.on d'un nom inconnu vaut false", Launch.on("N_EXISTE_PAS") == false)
 
+-- Audit G4 : le bouton pause n'ouvre que le menu Roblox (aucun gel serveur) : masque en sortie, jamais rendu visible en dur
+do
+	local client = fs.readFile("src/StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua")
+	local server = fs.readFile("src/ServerScriptService/WildRushServer.server.lua")
+	local serverPause = server:find('createRemote%("Pause"') ~= nil
+	check("PAUSE_BUTTON = false tant que le serveur n'a pas de remote Pause", serverPause or Launch.Flags.PAUSE_BUTTON == false)
+	check("client : le bouton pause n'est jamais rendu visible en dur", client:find("pauseButton%.Visible%s*=%s*true") == nil)
+	check("client : le bouton pause suit le drapeau PAUSE_BUTTON", client:find('Pause%s*=%s*"PAUSE_BUTTON"') ~= nil)
+end
+
 print(string.format("launchflags : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)

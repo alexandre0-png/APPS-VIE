@@ -1813,9 +1813,9 @@ do
 			advance(0.05)
 			local pauseBtn = gui:FindFirstChild("PauseButton")
 			check(
-				"vue v3 : bouton pause « II » en haut a droite, sous la barre",
+				"vue v3 : bouton pause « II » place en haut a droite, MASQUE en sortie (PAUSE_BUTTON = false, pas de pause serveur)",
 				pauseBtn ~= nil
-					and pauseBtn.Visible == true
+					and pauseBtn.Visible == false
 					and pauseBtn.Text == "II"
 					and pauseBtn.Position.X.Offset > 600
 					and pauseBtn.Position.X.Offset + pauseBtn.Size.X.Offset <= 800

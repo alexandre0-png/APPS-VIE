@@ -1,6 +1,6 @@
 -- WILD RUSH - client : orchestre l'interface (PC + mobile), les commandes et la camera. Il n'envoie que des intentions au
 -- serveur ; toutes les valeurs affichees (pieces, distance, progression) viennent du serveur.
--- Sortie basique : en course, HUD permanent = distance, pause, total de pieces « (+3) » ; seuls des toasts brefs (<= 1,2 s)
+-- Sortie basique : en course, HUD permanent = distance, total de pieces « (+3) » (bouton pause : drapeau PAUSE_BUTTON) ; seuls des toasts brefs (<= 1,2 s)
 -- annoncent un evenement important, un seul a la fois. Les fonctions annexes se rallument par les drapeaux de Launch.
 -- Les ecrans sont dans des modules (ReviveUI, EndScreenUI, HubPanel, BossHud, Controls, RaceFX, UiKit) : ce script garde
 -- peu de variables locales racine (limite Roblox : 200 ; test tests/clientlocals.luau).
@@ -398,7 +398,9 @@ local tutorialUI = TutorialUI.new({
 	end,
 })
 
--- Bouton pause « II » (haut a droite) : ouvre le menu Roblox (le serveur n'a pas de pause de course).
+-- Bouton pause « II » (haut a droite) : MASQUE en sortie (drapeau Launch PAUSE_BUTTON = false, audit G4). Il n'ouvre que le
+-- menu Roblox : le serveur n'a pas de gel de course, la course continuerait pendant le menu. A rallumer seulement avec une
+-- vraie pause serveur.
 local pauseButton = Instance.new("TextButton")
 pauseButton.Name = "PauseButton"
 pauseButton.Text = "II"
@@ -1163,7 +1165,7 @@ hubState.raceHud = {
 	BossInfo = bossHud.info,
 	Target = targetLabel,
 }
-hubState.raceFlags = { Anger = "ANGER_BAR", Photo = "PHOTO", Target = "NO_TARGET_BANNER" }
+hubState.raceFlags = { Anger = "ANGER_BAR", Photo = "PHOTO", Target = "NO_TARGET_BANNER", Pause = "PAUSE_BUTTON" }
 function hubState.applyRaceHud(mode)
 	for name, visible in pairs(HudLayout.raceHud(mode)) do
 		local obj = hubState.raceHud[name]
@@ -1362,7 +1364,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		layoutHud()
 		hubState.applyRaceHud("run")
 		hubState.refreshSavePill()
-		pauseButton.Visible = true
+		pauseButton.Visible = Launch.on("PAUSE_BUTTON") -- masque en sortie : pas de vraie pause serveur (audit G4)
 		hud.Distance.Visible = true
 		hud.Distance.Text = HudLayout.distanceText(0)
 		endScreenUI:Reset(lastProgress, tonumber(data.Best)) -- vue Progress avant la course : objectifs de depart

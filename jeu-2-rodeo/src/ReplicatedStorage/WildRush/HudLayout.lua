@@ -40,7 +40,7 @@ function HudLayout.compute(viewW: number, viewH: number, insets: any)
 	out.Coins = rect(left, out.Distance.bottom, math.floor(small * 9), math.floor(small * 1.3))
 	out.Season = rect(left, out.Coins.bottom, math.floor(small * 9), math.floor(small * 1.3))
 	out.HudBottom = out.Season.bottom
-	-- pause en haut a droite, aide « ? » juste a gauche
+	-- pause en haut a droite (bouton masque par le drapeau Launch PAUSE_BUTTON ; la place reste reservee), aide « ? » a gauche
 	local pz = math.clamp(math.floor(math.min(w, h) * 0.085), 44, 56) -- cible tactile >= 44 px
 	out.Pause = rect(w - insetRight - m - pz, top, pz, pz)
 	local hz = math.floor(pz * 0.8)
