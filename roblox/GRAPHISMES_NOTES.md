@@ -63,3 +63,22 @@ derrière le joueur, scintillement éventuel), la fréquence d'images sur télé
 - Budgets : **aucune PointLight** (le budget LightLod de 4 lumières allumées est inchangé) ; au plus 24 halos et 12 bulles (10 et 6 sur mobile), les plus proches de la caméra à moins de 110 studs ; sélection toutes les 0,25 s (0,5 s sur mobile), pulsation à 30 Hz (10 Hz sur mobile) ; réservoir d'objets réutilisés (au plus 24 en attente), Parts sans collision, toucher, requête ni ombre.
 - Mesures (tests) : couleur = rareté pour les 10 raretés, visibilité strictement croissante, amplitude mesurée = amplitude du style, 600 images avec œufs qui apparaissent / disparaissent : jamais plus de 24 / 12 objets vivants, plus aucun objet attaché quand les œufs disparaissent, tout détruit à la désactivation ; bout en bout : attributs posés sur les nids (surveillés et non surveillés) et sur un œuf acheté (bouclier dans le futur).
 - Écart : l'œuf garde sa PointLight d'origine (Builder.egg, avant ce lot, gérée par LightLod) ; les halos n'en ajoutent aucune.
+
+## Lot 25 : environnement vivant (eau, vent, particules) (2026-12-12)
+
+**Rien n'a été vu dans Studio.** Client seulement : `ReplicatedStorage/EnvAnim.lua` (pur, `tests/envanim.luau`, `python3 roblox/tests/run_envanim.py [--mutants]`) et `StarterPlayerScripts/EnvAnim.client.lua` (hôte). Aucune modification du serveur.
+- **Décor qui bouge** : Parts ANCRÉES nommées `GfxTuft`, `GfxFlower`, `FlowerHead`, `FlowerStem` (herbe et fleurs du plan de sol), `NestStraw`, `Leaves` (arbres procéduraux), `KeepFlag`, `Flag`, `DecorFlag`, `ArenaBanner`, `StallAwning`. Rotation autour d'un pivot : pied (touffes, fleurs : la tige et la tête d'une fleur ont le même pivot et la même phase), bas du feuillage, bord vertical du drapeau côté mât (Part voisine dont le nom contient Pole / Post). Amplitudes : herbe 0,10 rad, fleurs 0,12, paille 0,06, feuillage 0,022, drapeaux 0,16 (axe vertical), auvents 0,02. Vent `Config.ENV_ANIM.wind` (direction + rafale lente 0,12 Hz qui parcourt la carte).
+- **Eau** : surfaces `RiverNorth`, `BrookMill`, `BrookWillow`, `LakeMill`, `LakeWillow`, `CastleMoat`, `Fountain`, `Waterfall`. Texture (posée par `Textures.lua`) qui défile : rivières 1,2 studs/s dans l'ordre de leurs points, lacs et douve 0,35 dans le sens du vent, fontaine et cascade fixes. Hypothèse **à valider** : U de la Texture = axe X local de la Part, V = axe Z local (`water.flowSign = -1` inverse). Reflet 0,12 +- 0,04 (période ~10 s).
+- **Baignade** : `EnvAnim.waterAt` (MapGeo : `waterEdgeDist < 0`, hors `onDock`, hors emprise des ponts, pieds sous surface + 1,4). Changement d'état = éclaboussure (14 particules) + anneau (3 -> 10 studs, 1,4 s) ; dans l'eau à plus de 9 studs/s = anneau de sillage (2 -> 7 studs) toutes les 0,35 s. Première observation d'un joueur ou d'un pet : aucun effet.
+- **Particules** (textures intégrées `smoke_main`, `sparkles_main`) : priorité éclaboussure > ambiance (pollen / lucioles autour du joueur) > poussière > sources proches (fumée de cheminée, brume de fontaine et de cascade). Les lucioles utilisent `LightEmission`, aucune lumière.
+- **Coût** : une connexion Heartbeat (limitée à 20 / 10 Hz) + `DescendantAdded` ; sélection des plus proches toutes les 0,5 / 1 s (tri sur quelques centaines de candidats) ; écritures de CFrame bornées à 60 / 22 par tick. Parts locales : au plus 6 anneaux.
+
+| Mesure (tests) | Desktop | Mobile / qualité basse |
+|---|---|---|
+| Fréquence, rayon | 20 Hz, 90 studs | 10 Hz, 55 studs |
+| Objets animés au plus (pic mesuré sur 600 pas, 500 objets) | 60 (60) | 22 (22) |
+| Émetteurs / anneaux / surfaces d'eau au plus (pic) | 5 / 6 / 8 (5 / 6 / 8) | 3 / 4 / 4 (3 / 4 / 4) |
+| Objets hors sélection à leur CFrame d'origine exacte | 100 % à chaque pas | 100 % |
+
+Écarts : les décors Blender (arbres, drapeaux, fontaine en MeshPart dans des modèles) ne sont pas animés (seules les Parts nommées) ; la cascade n'a pas de défilement propre ; le rendu, l'amplitude perçue, le sens du courant et la fluidité sur téléphone restent à voir dans Studio (`A_FAIRE_UTILISATEUR.md` §0decies).
+
