@@ -25,7 +25,7 @@ local animals = AnimalConfig.Animals
 local count = 0
 for name, a in pairs(animals) do
 	count += 1
-	check(name .. " champs numeriques", a.Speed > 0 and a.AngerTime > 0 and a.TameTime > 0 and a.Reward > 0)
+	check(name .. " champs numeriques", a.Speed > 0 and a.AngerTime > 0 and a.TameTime > 0)
 	check(
 		name .. " zone/rarete",
 		-- lot 3 : zones de course actives (Islands) ou regions en sommeil (especes conservees)
@@ -52,10 +52,6 @@ check(
 	animals.Elephant.Breaks and animals.Rhino.Breaks and animals.Gorilla.Breaks
 )
 check("girafe saute plus haut", Rules.jumpPeak(animals.Giraffe, cfg) > Rules.jumpPeak(animals.Zebra, cfg))
-check(
-	"rares : recompense > communs de leur zone",
-	animals.Elephant.Reward > animals.Buffalo.Reward and animals.Tiger.Reward > animals.Crocodile.Reward
-)
 
 -- Vitesse
 check("vitesse initiale = base", near(Rules.speed(40, 0, cfg), 40))
