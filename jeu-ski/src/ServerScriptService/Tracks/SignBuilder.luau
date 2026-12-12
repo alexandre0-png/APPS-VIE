@@ -1,0 +1,107 @@
+--!strict
+-- SignBuilder : crée les panneaux (piste, danger, virage, limite) à partir de SignPlan, et des panneaux libres (village).
+-- Textes : `Label` en français + attribut `LabelKey` (Config/Locale, session Interface). NON TESTÉ DANS STUDIO.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local TrackKit = require(Shared:WaitForChild("TrackKit")) :: any
+local SignPlan = require(script.Parent:WaitForChild("SignPlan")) :: any
+
+local SignBuilder = {}
+
+local DIFFICULTY_COLOR: { [string]: Color3 } = {
+	green = Color3.fromRGB(40, 160, 80),
+	blue = Color3.fromRGB(40, 100, 220),
+	red = Color3.fromRGB(210, 50, 50),
+	black = Color3.fromRGB(25, 25, 25),
+	freeride = Color3.fromRGB(240, 130, 30),
+}
+local KIND_COLOR: { [string]: Color3 } = {
+	finish = Color3.fromRGB(200, 40, 40),
+	hazard = Color3.fromRGB(245, 190, 0),
+	turn = Color3.fromRGB(35, 35, 40),
+	limit = Color3.fromRGB(255, 120, 0),
+	info = Color3.fromRGB(50, 70, 110),
+}
+
+-- Panneau générique : poteau + planche avec texte (SurfaceGui), face avant vers `facing` (point regardé).
+function SignBuilder.make(parent: Instance, name: string, pos: Vector3, facing: Vector3, text: string, sub: string?, color: Color3, textColor: Color3?): Model
+	local model = Instance.new("Model")
+	model.Name = name
+	local post = Instance.new("Part")
+	post.Name = "Post"
+	post.Anchored = true
+	post.CanCollide = false
+	post.CanQuery = false
+	post.CanTouch = false
+	post.Size = Vector3.new(0.5, 6, 0.5)
+	post.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
+	post.Color = Color3.fromRGB(90, 90, 96)
+	post.Material = Enum.Material.Metal
+	post.Parent = model
+	local board = Instance.new("Part")
+	board.Name = "Board"
+	board.Anchored = true
+	board.CanCollide = false
+	board.CanQuery = false
+	board.CanTouch = false
+	board.Size = Vector3.new(6, 3.4, 0.3)
+	board.CFrame = CFrame.lookAt(pos + Vector3.new(0, 6.2, 0), Vector3.new(facing.X, pos.Y + 6.2, facing.Z))
+	board.Color = color
+	board.Material = Enum.Material.SmoothPlastic
+	board.Parent = model
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 50
+	gui.MaxDistance = 220
+	gui.Parent = board
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, if sub then 0.62 else 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBold
+	label.TextColor3 = textColor or Color3.new(1, 1, 1)
+	label.Parent = gui
+	if sub then
+		local l2 = Instance.new("TextLabel")
+		l2.Position = UDim2.fromScale(0, 0.62)
+		l2.Size = UDim2.fromScale(1, 0.38)
+		l2.BackgroundTransparency = 1
+		l2.Text = sub
+		l2.TextScaled = true
+		l2.Font = Enum.Font.Gotham
+		l2.TextColor3 = textColor or Color3.new(1, 1, 1)
+		l2.Parent = gui
+	end
+	model.PrimaryPart = board
+	model.Parent = parent
+	return model
+end
+
+-- Panneaux d'une piste : un Model par tronçon n'est pas nécessaire (peu de panneaux) ; regroupés dans `Signs` (Atomic).
+function SignBuilder.buildTrack(prep: any, root: Folder)
+	local group = Instance.new("Model")
+	group.Name = "Signs"
+	group.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	local track = prep.track
+	for _, sign in ipairs(SignPlan.forTrack(prep, TrackKit)) do
+		local w = TrackKit.worldPoint(prep, sign.s, sign.lateral)
+		local ground = TrackKit.heightAt(prep, w.x, w.z)
+		local p = TrackKit.pointAt(prep, sign.s)
+		local pos = Vector3.new(w.x, ground, w.z)
+		local upstream = pos - Vector3.new(p.tx, 0, p.tz) * 10 -- la face avant regarde vers l'amont
+		local color = if sign.kind == "trail" then DIFFICULTY_COLOR[track.difficulty] else KIND_COLOR[sign.kind]
+		local text = if sign.glyph then sign.glyph .. " " .. sign.label else sign.label
+		local sub = if sign.kind == "trail" then ("%d m"):format(math.floor(track.length * 0.28)) else nil
+		local model = SignBuilder.make(group, sign.id, pos, upstream, text, sub, color, if sign.kind == "hazard" then Color3.new(0, 0, 0) else nil)
+		model:SetAttribute("TrackId", track.id)
+		model:SetAttribute("Kind", sign.kind)
+		model:SetAttribute("LabelKey", sign.labelKey)
+	end
+	group.Parent = root
+end
+
+SignBuilder.KIND_COLOR = KIND_COLOR
+return SignBuilder

@@ -2,12 +2,13 @@
 -- aucune clé utilisée mais absente, aucun dépassement de longueur, marqueurs {nom} identiques dans toutes les langues.
 local fs = require("@lune/fs")
 local H = require("./lib/harness")
-local Locale = require("../src/config/Locale")
-local LocaleUI = require("../src/config/LocaleUI")
-local UI = require("../src/config/UI")
-local Tracks = require("../src/config/Tracks")
-local MapLayout = require("../src/config/MapLayout")
-local Text = require("../src/shared/UI/Text")
+local Locale = require("../src/ReplicatedStorage/Config/Locale")
+local LocaleUI = require("../src/ReplicatedStorage/Config/LocaleUI")
+local UI = require("../src/ReplicatedStorage/Config/UI")
+local PisteTest = require("../src/ReplicatedStorage/Config/Tracks/PisteTest")
+local Tracks = { List = { PisteTest } }
+local MapLayout = require("../src/ReplicatedStorage/Config/MapLayout")
+local Text = require("../src/ReplicatedStorage/Shared/UI/Text")
 
 Locale.merge(LocaleUI)
 local text = Text.new(Locale)
@@ -141,7 +142,7 @@ local function uiSources()
 			end
 		end
 	end
-	for _, dir in { "src/shared/UI", "src/client/UIController" } do
+	for _, dir in { "src/ReplicatedStorage/Shared/UI", "src/StarterPlayer/StarterPlayerScripts/UIController" } do
 		if fs.isDir(dir) then
 			walk(dir)
 		end

@@ -1,0 +1,518 @@
+-- UIController (ModuleScript client) : orchestre HUD, menu principal, carte, tutoriel et paramètres.
+-- Connecté aux systèmes existants : PlayerData (RequestProfile/DataReady), Economy (WalletChanged, lecture seule),
+-- Remotes (Notify, SetLanguage), Config/Locale + Config/UI. Ne crée ni économie, ni sauvegarde, ni produit.
+--
+-- API pour les autres sessions (voir docs/INTERFACES.md, section Interface) :
+--   UIController.Hud.*            alimentation du HUD (vitesse, chrono, score, rang, point de contrôle, mode, discipline)
+--   UIController.registerScreen   branche l'écran réel d'un service (Boutique, Missions…) dans le menu
+--   UIController.registerService  déclare un service disponible (tutoriel, menu)
+--   UIController.notifyAction     événement de jeu pour le tutoriel (turn, brake, jump, start_run…)
+--   UIController.getSetting / onSettingChanged / text / openMenu / closeMenu
+local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Config = ReplicatedStorage.Config
+local Shared = ReplicatedStorage.Shared
+local Signal = require(Shared.Signal)
+local HudModel = require(Shared.UI.Hud)
+local Layout = require(Shared.UI.Layout)
+local Menu = require(Shared.UI.Menu)
+local Platform = require(Shared.UI.Platform)
+local Settings = require(Shared.UI.Settings)
+local Text = require(Shared.UI.Text)
+local Tutorial = require(Shared.UI.Tutorial)
+local Locale = require(Config.Locale)
+local UI = require(Config.UI)
+local Remotes = require(ReplicatedStorage.Remotes.Client)
+
+local HudView = require(script.HudView)
+local MenuView = require(script.MenuView)
+local MapScreen = require(script.Screens.MapScreen)
+local ProfileScreen = require(script.Screens.ProfileScreen)
+local SettingsApply = require(script.SettingsApply)
+local SettingsScreen = require(script.Screens.SettingsScreen)
+local State = require(script.State)
+local Toast = require(script.Toast)
+local TutorialView = require(script.TutorialView)
+
+local Names = Remotes.Names
+local player = Players.LocalPlayer
+
+local UIController = {}
+
+local text = Text.new(Locale)
+local services: { [string]: boolean } = {}
+local menu = Menu.new(UI.Menu.Screens, services)
+local hud = HudModel.new(UI.Hud)
+local tutorial: any = nil
+local settingChanged = Signal.new()
+local renderers: { [string]: any } = {}
+local views: { hud: any, menu: any, tutorial: any, toast: any }? = nil
+local started = false
+local lastInput: string? = nil
+local profileKey = ""
+
+----------------------------------------------------------------------------------------------------
+-- Contexte de mise en page (recalculé quand l'appareil, la rotation ou la taille change)
+local function detectPlatform(): string
+	return Platform.pick({
+		touch = UserInputService.TouchEnabled,
+		keyboard = UserInputService.KeyboardEnabled,
+		gamepad = UserInputService.GamepadEnabled,
+		console = GuiService:IsTenFootInterface(),
+		lastInput = lastInput,
+	})
+end
+
+local function buildCtx()
+	local camera = workspace.CurrentCamera
+	local viewport = if camera then camera.ViewportSize else Vector2.new(UI.Layout.ReferenceSize.x, UI.Layout.ReferenceSize.y)
+	local profile = Layout.profile(UI.Layout, viewport.X, viewport.Y, State.platform)
+	local ctx = {
+		profile = profile,
+		minFont = UI.Layout.MinFont,
+		text = text,
+	}
+	function ctx.size(base: number): number
+		return Layout.size(profile, base)
+	end
+	-- Taille mise à l'échelle sans plancher tactile (éléments non interactifs : textes, panneaux du HUD).
+	function ctx.px(base: number): number
+		return math.floor(base * profile.scale)
+	end
+	function ctx.font(base: number): number
+		return Layout.font(UI.Layout, profile, base)
+	end
+	function ctx.t(key: string, params: { [string]: any }?): string
+		return text:t(key, State.language, params)
+	end
+	function ctx.lang(): string
+		return State.language
+	end
+	function ctx.reduceMotion(): boolean
+		return State.settings.reduce_effects == true or State.settings.reduce_camera_motion == true
+	end
+	return ctx
+end
+
+local function keyOf(ctx): string
+	return string.format("%s|%s|%d|%s", ctx.profile.platform, tostring(ctx.profile.compact), math.floor(ctx.profile.scale * 10), State.language)
+end
+
+----------------------------------------------------------------------------------------------------
+-- Actions (réglages, langue, tutoriel, discipline)
+local function measuredSpeed(): number
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		return root.AssemblyLinearVelocity.Magnitude
+	end
+	return 0
+end
+
+local function setSetting(key: string, value: any)
+	local nextValues, accepted = Settings.set(UI.Settings, State.settings, key, value)
+	if accepted == nil or accepted == State.settings[key] then
+		return
+	end
+	State.settings = nextValues
+	SettingsApply.all(State.settings)
+	State.persistSetting(key, accepted)
+	State.changed:fire("settings", key)
+	settingChanged:fire(key, accepted)
+end
+
+local rebuild: () -> ()
+
+local function resetSettings()
+	for key, spec in UI.Settings.Spec do
+		local default = spec.default
+		if key == "graphics_quality" then
+			default = UI.Settings.QualityDefaultByPlatform[State.platform] or default
+		end
+		setSetting(key, default)
+	end
+end
+
+local function setLanguage(code: string)
+	if State.language == code then
+		return
+	end
+	State.language = code
+	State.persistLanguage(code)
+	State.changed:fire("language")
+	rebuild()
+end
+
+local function chooseDiscipline(discipline: string)
+	if HudModel.setDiscipline(hud, discipline) then
+		State.discipline = discipline
+		player:SetAttribute("Ski_Discipline", discipline)
+		State.changed:fire("discipline")
+		if tutorial then
+			tutorial:notify("choose_discipline")
+		end
+	end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Construction / reconstruction des vues
+local function destroyViews()
+	if views then
+		views.hud.destroy()
+		views.menu.destroy()
+		views.tutorial.destroy()
+		if views.toast.gui then
+			views.toast.gui:Destroy()
+		end
+		views = nil
+	end
+end
+
+local function showToast(message: string)
+	if views then
+		views.toast.show(message)
+	end
+end
+
+local function buildViews()
+	destroyViews()
+	local ctx = buildCtx()
+	profileKey = keyOf(ctx)
+
+	renderers.map = function(container: Instance, c)
+		return MapScreen.render(container, c, {
+			onShown = function()
+				if tutorial then
+					tutorial:notify("open_map")
+				end
+			end,
+		})
+	end
+	renderers.profile = function(container: Instance, c)
+		return ProfileScreen.render(container, c)
+	end
+	renderers.settings = function(container: Instance, c)
+		return SettingsScreen.render(container, c, {
+			setSetting = setSetting,
+			setLanguage = setLanguage,
+			resetSettings = resetSettings,
+			replayTutorial = function()
+				if tutorial then
+					menu:close()
+					tutorial:restart()
+				end
+			end,
+		})
+	end
+
+	local toastGui = Instance.new("ScreenGui")
+	toastGui.Name = "SkiToasts"
+	toastGui.ResetOnSpawn = false
+	toastGui.DisplayOrder = 30
+	toastGui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	toastGui.Parent = player:WaitForChild("PlayerGui")
+
+	local tutorialModel = tutorial or Tutorial.new(UI.Tutorial, services, { status = "done" })
+	views = {
+		hud = HudView.build(ctx, hud, { speedFallback = measuredSpeed, now = os.clock }),
+		menu = MenuView.build(ctx, menu, { renderers = renderers }),
+		tutorial = TutorialView.build(ctx, tutorialModel, { chooseDiscipline = chooseDiscipline }),
+		toast = { gui = toastGui, show = Toast.attach(ctx, toastGui) },
+	}
+	views.menu.focusCurrent()
+end
+
+rebuild = function()
+	if started then
+		buildViews()
+	end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Profil (PlayerData) : RequestProfile, puis DataReady
+local function createTutorial(skipRebuild: boolean?)
+	if tutorial then
+		return
+	end
+	tutorial = Tutorial.new(UI.Tutorial, services, State.tutorialSaved)
+	tutorial.onChange = function(t)
+		State.persistTutorial(t:serialize())
+		if t.status == "done" then
+			showToast(text:t("ui.tuto.done.body", State.language))
+		end
+		if views then
+			views.tutorial.refresh()
+		end
+	end
+	if not skipRebuild then
+		rebuild()
+	end
+end
+
+local function applyProfile(snapshot: any)
+	State.applySnapshot(snapshot, function(saved: string?, localeId: string?)
+		return text:pickLanguage(saved, localeId)
+	end)
+	SettingsApply.all(State.settings)
+	HudModel.setDiscipline(hud, State.discipline)
+	player:SetAttribute("Ski_Discipline", State.discipline)
+	createTutorial(true)
+	rebuild() -- langue/réglages du profil
+end
+
+local function loadProfile()
+	task.spawn(function()
+		local ok, remote = pcall(Remotes.get, Names.RequestProfile)
+		if not ok then
+			return
+		end
+		for _ = 1, 10 do
+			local okInvoke, snapshot = pcall(function()
+				return (remote :: RemoteFunction):InvokeServer()
+			end)
+			if okInvoke and type(snapshot) == "table" then
+				applyProfile(snapshot)
+				return
+			end
+			task.wait(2)
+		end
+		-- Profil indisponible : l'interface reste utilisable avec les valeurs par défaut.
+		createTutorial()
+	end)
+end
+
+local function bindRemotes()
+	task.spawn(function()
+		local ok, remote = pcall(Remotes.get, Names.DataReady)
+		if ok then
+			(remote :: RemoteEvent).OnClientEvent:Connect(applyProfile)
+		end
+	end)
+	task.spawn(function()
+		local ok, remote = pcall(Remotes.get, Names.WalletChanged)
+		if ok then
+			(remote :: RemoteEvent).OnClientEvent:Connect(function(wallet: any)
+				State.setWallet(wallet)
+			end)
+		end
+	end)
+	task.spawn(function()
+		local ok, remote = pcall(Remotes.get, Names.Notify)
+		if ok then
+			(remote :: RemoteEvent).OnClientEvent:Connect(function(key: any)
+				if type(key) == "string" and Locale.Strings[key] then
+					showToast(text:t(key, State.language))
+				end
+			end)
+		end
+	end)
+end
+
+----------------------------------------------------------------------------------------------------
+-- Entrées : menu (M / Start), onglets (Q-E / L1-R1), retour (B), détection de la plateforme
+local function bindInputs()
+	ContextActionService:BindAction("SkiMenuToggle", function(_, state: Enum.UserInputState)
+		if state == Enum.UserInputState.Begin then
+			menu:toggle()
+			if views then
+				views.menu.focusCurrent()
+			end
+			return Enum.ContextActionResult.Sink
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.KeyCode[UI.Menu.OpenKeyboard], Enum.KeyCode.ButtonStart)
+
+	ContextActionService:BindAction("SkiMenuTabs", function(_, state: Enum.UserInputState, input: InputObject)
+		if state ~= Enum.UserInputState.Begin or not menu.isOpen then
+			return Enum.ContextActionResult.Pass
+		end
+		local key = input.KeyCode
+		local delta = if key == Enum.KeyCode[UI.Menu.TabsKeyboard.next] or key == Enum.KeyCode.ButtonR1 then 1 else -1
+		menu:step(delta)
+		if views then
+			views.menu.focusCurrent()
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.KeyCode[UI.Menu.TabsKeyboard.prev], Enum.KeyCode[UI.Menu.TabsKeyboard.next], Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonR1)
+
+	ContextActionService:BindAction("SkiMenuBack", function(_, state: Enum.UserInputState)
+		if state == Enum.UserInputState.Begin and menu.isOpen then
+			menu:back()
+			return Enum.ContextActionResult.Sink
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.KeyCode.ButtonB)
+
+	UserInputService.LastInputTypeChanged:Connect(function(inputType: Enum.UserInputType)
+		local mapped = nil
+		if inputType == Enum.UserInputType.Touch then
+			mapped = "touch"
+		elseif string.find(tostring(inputType), "Gamepad") then
+			mapped = "pad"
+		elseif inputType == Enum.UserInputType.Keyboard or string.find(tostring(inputType), "Mouse") then
+			mapped = "kb"
+		end
+		if mapped and mapped ~= lastInput then
+			lastInput = mapped
+			State.platform = detectPlatform()
+		end
+	end)
+end
+
+-- Reconstruit l'interface si la plateforme, l'orientation ou la langue changent (vérifié 4 fois par seconde).
+local function watchLayout()
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			State.platform = detectPlatform()
+			local ctx = buildCtx()
+			if keyOf(ctx) ~= profileKey then
+				rebuild()
+			end
+		end
+	end)
+end
+
+-- Tutoriel : temps par étape + détection de « accélérer » sans service de contrôles.
+local accelerating = 0
+local function tutorialTick(dt: number)
+	if not tutorial or tutorial.status ~= "active" then
+		return
+	end
+	tutorial:tick(dt)
+	local step = tutorial:step()
+	if step.id == "accelerate" then
+		if measuredSpeed() >= UI.Tutorial.AccelerateSpeedThreshold then
+			accelerating += dt
+			if accelerating >= UI.Tutorial.AccelerateHoldSeconds then
+				accelerating = 0
+				tutorial:notify("accelerate")
+			end
+		else
+			accelerating = 0
+		end
+	end
+end
+
+----------------------------------------------------------------------------------------------------
+-- API publique
+UIController.Hud = {
+	setMode = function(mode: string)
+		return HudModel.setMode(hud, mode)
+	end,
+	setSpeed = function(studsPerSecond: number)
+		HudModel.setSpeed(hud, studsPerSecond)
+		if views then
+			views.hud.markExternalSpeed()
+		end
+	end,
+	setDiscipline = function(discipline: string)
+		if HudModel.setDiscipline(hud, discipline) then
+			State.discipline = discipline
+			player:SetAttribute("Ski_Discipline", discipline)
+		end
+	end,
+	startTimer = function()
+		HudModel.startTimer(hud, os.clock())
+	end,
+	stopTimer = function()
+		HudModel.stopTimer(hud, os.clock())
+	end,
+	resetTimer = function()
+		HudModel.resetTimer(hud)
+	end,
+	setScore = function(score: number, combo: number)
+		HudModel.setScore(hud, score, combo)
+	end,
+	setRank = function(position: number?, total: number?)
+		HudModel.setRank(hud, position, total)
+	end,
+	setCheckpoint = function(index: number?, total: number?, distanceStuds: number?)
+		HudModel.setCheckpoint(hud, index, total, distanceStuds)
+	end,
+	setVisible = function(visible: boolean)
+		if views then
+			views.hud.setVisible(visible)
+		end
+	end,
+}
+
+-- Branche l'écran réel d'un service. renderer(container: Frame, ctx) -> cleanup? ; le service associé est déclaré disponible.
+function UIController.registerScreen(id: string, renderer: (Instance, any) -> (() -> ())?): boolean
+	for _, s in UI.Menu.Screens do
+		if s.id == id then
+			renderers[id] = renderer
+			if s.needs then
+				UIController.registerService(s.needs)
+			end
+			return true
+		end
+	end
+	return false
+end
+
+function UIController.registerService(name: string)
+	services[name] = true
+	menu:registerService(name)
+	if views then
+		views.tutorial.refresh()
+	end
+end
+
+function UIController.unregisterService(name: string)
+	services[name] = nil
+	menu:unregisterService(name)
+end
+
+function UIController.notifyAction(action: string): boolean
+	return tutorial ~= nil and tutorial:notify(action)
+end
+
+function UIController.openMenu(id: string?)
+	menu:open(id)
+	if views then
+		views.menu.focusCurrent()
+	end
+end
+
+function UIController.closeMenu()
+	menu:close()
+end
+
+function UIController.getSetting(key: string): any
+	return State.settings[key]
+end
+
+UIController.onSettingChanged = settingChanged -- :connect(function(key, value))
+
+function UIController.text(key: string, params: { [string]: any }?): string
+	return text:t(key, State.language, params)
+end
+
+function UIController.language(): string
+	return State.language
+end
+
+function UIController.start()
+	if started then
+		return
+	end
+	started = true
+	State.platform = detectPlatform()
+	SettingsApply.all(State.settings)
+	buildViews()
+	bindInputs()
+	bindRemotes()
+	loadProfile()
+	watchLayout()
+	RunService.Heartbeat:Connect(tutorialTick)
+	-- Si aucun profil n'arrive (Studio hors-ligne), le tutoriel est tout de même proposé.
+	task.delay(20, createTutorial)
+end
+
+return UIController

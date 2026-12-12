@@ -1,22 +1,22 @@
 -- Tests des modèles d'interface (état des menus, HUD, tutoriel, paramètres, carte, mise en page).
 local fs = require("@lune/fs")
 local H = require("./lib/harness")
-local UI = require("../src/config/UI")
-local Tracks = require("../src/config/Tracks")
-local MapLayout = require("../src/config/MapLayout")
-local Menu = require("../src/shared/UI/Menu")
-local Hud = require("../src/shared/UI/Hud")
-local Tutorial = require("../src/shared/UI/Tutorial")
-local Settings = require("../src/shared/UI/Settings")
-local MapModel = require("../src/shared/UI/MapModel")
-local Layout = require("../src/shared/UI/Layout")
-local Platform = require("../src/shared/UI/Platform")
+local UI = require("../src/ReplicatedStorage/Config/UI")
+local PisteTest = require("../src/ReplicatedStorage/Config/Tracks/PisteTest")
+local Tracks = { List = { PisteTest } }
+local MapLayout = require("../src/ReplicatedStorage/Config/MapLayout")
+local Menu = require("../src/ReplicatedStorage/Shared/UI/Menu")
+local Hud = require("../src/ReplicatedStorage/Shared/UI/Hud")
+local Tutorial = require("../src/ReplicatedStorage/Shared/UI/Tutorial")
+local Settings = require("../src/ReplicatedStorage/Shared/UI/Settings")
+local MapModel = require("../src/ReplicatedStorage/Shared/UI/MapModel")
+local Layout = require("../src/ReplicatedStorage/Shared/UI/Layout")
+local Platform = require("../src/ReplicatedStorage/Shared/UI/Platform")
 
 ----------------------------------------------------------------------------------------------------
 -- Menu
 H.test("menu : 10 écrans du cahier des charges, ids uniques", function()
-	local want =
-		{ "play", "map", "equipment", "shop", "missions", "events", "season", "leaderboards", "profile", "settings" }
+	local want = { "play", "map", "equipment", "shop", "missions", "events", "season", "leaderboards", "profile", "settings" }
 	H.eq(#UI.Menu.Screens, #want)
 	for i, id in want do
 		H.eq(UI.Menu.Screens[i].id, id)
@@ -253,32 +253,29 @@ end)
 
 ----------------------------------------------------------------------------------------------------
 -- Paramètres
-H.test(
-	"paramètres : défauts conformes (volumes séparés, 4 niveaux de qualité, sensibilité, assistance, accessibilité)",
-	function()
-		local d = Settings.defaults(UI.Settings)
-		for _, k in { "volume_music", "volume_sfx", "volume_ambience", "volume_voice", "volume_announcer" } do
-			H.ok(d[k] >= 0 and d[k] <= 1, k)
-		end
-		H.eq(#UI.Settings.Spec.graphics_quality.options, 4)
-		H.eq(#UI.Settings.QualityNames, 4)
-		H.ok(d.camera_sensitivity >= 0.25 and d.camera_sensitivity <= 2)
-		H.eq(d.reduce_effects, false)
-		H.eq(d.reduce_camera_motion, false)
-		H.eq(Settings.defaults(UI.Settings, "touch").graphics_quality, 2)
-		for _, key in UI.Settings.Order do
-			H.ok(UI.Settings.Spec[key] ~= nil, key)
-		end
-		local grouped = 0
-		for _, g in UI.Settings.Groups do
-			grouped += #g.keys
-		end
-		H.eq(grouped, #UI.Settings.Order, "chaque réglage est dans un groupe")
-		for q = 1, 4 do
-			H.ok(UI.Quality[q] ~= nil)
-		end
+H.test("paramètres : défauts conformes (volumes séparés, 4 niveaux de qualité, sensibilité, assistance, accessibilité)", function()
+	local d = Settings.defaults(UI.Settings)
+	for _, k in { "volume_music", "volume_sfx", "volume_ambience", "volume_voice", "volume_announcer" } do
+		H.ok(d[k] >= 0 and d[k] <= 1, k)
 	end
-)
+	H.eq(#UI.Settings.Spec.graphics_quality.options, 4)
+	H.eq(#UI.Settings.QualityNames, 4)
+	H.ok(d.camera_sensitivity >= 0.25 and d.camera_sensitivity <= 2)
+	H.eq(d.reduce_effects, false)
+	H.eq(d.reduce_camera_motion, false)
+	H.eq(Settings.defaults(UI.Settings, "touch").graphics_quality, 2)
+	for _, key in UI.Settings.Order do
+		H.ok(UI.Settings.Spec[key] ~= nil, key)
+	end
+	local grouped = 0
+	for _, g in UI.Settings.Groups do
+		grouped += #g.keys
+	end
+	H.eq(grouped, #UI.Settings.Order, "chaque réglage est dans un groupe")
+	for q = 1, 4 do
+		H.ok(UI.Quality[q] ~= nil)
+	end
+end)
 
 H.test("paramètres : validation (bornes, pas, types, NaN, valeurs hors liste)", function()
 	local c = UI.Settings
@@ -358,7 +355,7 @@ H.test("carte : validation détecte les erreurs de données", function()
 	local badLayout = {
 		TrackPaths = {
 			fantome = { { 0.1, 0.1 }, { 0.2, 0.2 } },
-			test_slope = { { 0.1, 0.1 } },
+			piste_test = { { 0.1, 0.1 } },
 			x = { { 2, 0 }, { 0, 0 } },
 		},
 		Lifts = { { id = "l", type = "rocket", from = { 0, 0 }, to = { 1, 1 } } },
@@ -494,8 +491,8 @@ H.test("thème : contraste texte/fond >= 4.5 (texte) et >= 3 (éléments)", func
 	end
 end)
 
-H.test("modèles purs : aucun accès Roblox (game, Instance, script) dans src/shared/UI", function()
-	local dir = fs.isDir("src/shared/UI") and "src/shared/UI" or "jeu-ski/src/shared/UI"
+H.test("modèles purs : aucun accès Roblox (game, Instance, script) dans src/ReplicatedStorage/Shared/UI", function()
+	local dir = fs.isDir("src/ReplicatedStorage/Shared/UI") and "src/ReplicatedStorage/Shared/UI" or "jeu-ski/src/ReplicatedStorage/Shared/UI"
 	for _, name in fs.readDir(dir) do
 		local code = string.gsub(fs.readFile(dir .. "/" .. name), "%-%-[^\n]*", "")
 		H.ok(not string.find(code, "game:") and not string.find(code, "Instance%.new"), name)
