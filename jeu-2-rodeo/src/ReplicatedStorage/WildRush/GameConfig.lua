@@ -9,15 +9,18 @@ else
 end
 
 local GameConfig = {
-	-- Terrain : 6 couloirs de 10 studs, joueur limite a +-FieldHalf.
+	-- Terrain (decor v3, plaine a falaises) : 6 couloirs de 14 studs (84 studs de couloirs), joueur limite a +-FieldHalf.
+	-- Les falaises laterales (Canyon.lua, decor client) ont leur bord interieur entre Canyon.WallMin (47) et WallMax (64) :
+	-- toujours au-dela de FieldHalf + PlayerRadius, donc la borne laterale du joueur arrive avant le mur (jamais de coincement).
+	-- GroundWidth = sol serveur : couvre la plaine jusqu'au pied des falaises les plus reculees.
 	LaneCount = 6,
-	LaneWidth = 10,
-	FieldHalf = 27.5,
-	GroundWidth = 70,
+	LaneWidth = 14,
+	FieldHalf = 41,
+	GroundWidth = 140,
 
-	-- Mouvement
-	LateralSpeed = 30,
-	LateralAccel = 300,
+	-- Mouvement (vitesse laterale mise a l'echelle des couloirs de 14 studs : un changement de couloir prend le meme temps)
+	LateralSpeed = 42,
+	LateralAccel = 420,
 	JumpDuration = 0.7,
 	JumpHeight = 7,
 	PlayerRadius = 2,
@@ -87,8 +90,8 @@ local GameConfig = {
 	-- (reprend le biome Neige) ; Olympus = marbre creme ; GreatWall = pierre grise et herbe jade. Desert = ocre/brique ;
 	-- Canyon violet = lavande/amethyste (distinct de Theme.Palette.GuidePurple, reserve aux bulles du guide).
 	ZoneColors = {
-		Savanna = { 190, 160, 85 },
-		Jungle = { 55, 110, 55 },
+		Savanna = { 200, 194, 136 }, -- beige-olive clair (reference : plaine craquelee pastel)
+		Jungle = { 96, 136, 82 }, -- vert mousse pastel
 		Glacier = { 168, 188, 204 },
 		Polar = { 196, 220, 244 }, -- banquise bleutee, distincte du blanc de l'ancienne Neige
 		Olympus = { 222, 210, 178 },
@@ -99,8 +102,8 @@ local GameConfig = {
 	},
 	-- Materiau du sol de chaque zone (noms d'Enum.Material ; le serveur se rabat sur Grass si le nom est inconnu).
 	ZoneMaterials = {
-		Savanna = "Ground",
-		Jungle = "LeafyGrass",
+		Savanna = "SmoothPlastic", -- aplat pastel : fissures et taches d'herbe posees en pieces plates (decor client)
+		Jungle = "SmoothPlastic",
 		Glacier = "Glacier",
 		Polar = "Snow",
 		Olympus = "Limestone",
@@ -125,7 +128,7 @@ local GameConfig = {
 	Obstacles = {
 		Savanna = {
 			Fence = {
-				W = 8,
+				W = 11,
 				D = 2,
 				H = 2.5,
 				Jumpable = true,
@@ -133,19 +136,21 @@ local GameConfig = {
 				Mesh = "Brick",
 				Color = { 120, 85, 50 },
 			},
+			-- termitiere rouge en gradins voxel (Voxel = base + deux etages decales, affichage seul : collision = W x D x H)
 			Rock = {
-				W = 7,
+				W = 10.5,
 				D = 5,
 				H = 12,
 				Jumpable = false,
 				Breakable = true,
-				Mesh = "Sphere",
-				Color = { 130, 120, 110 },
+				Mesh = "Brick",
+				Voxel = true,
+				Color = { 186, 98, 64 },
 			},
 		},
 		Jungle = {
 			Log = {
-				W = 8,
+				W = 11,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -154,7 +159,7 @@ local GameConfig = {
 				Color = { 95, 65, 40 },
 			},
 			Thicket = {
-				W = 8,
+				W = 11,
 				D = 4,
 				H = 11,
 				Jumpable = false,
@@ -166,7 +171,7 @@ local GameConfig = {
 		-- Montagnes glacees : eboulis bas (saute), seracs de glace (casse).
 		Glacier = {
 			Scree = {
-				W = 8,
+				W = 11,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -175,7 +180,7 @@ local GameConfig = {
 				Color = { 128, 138, 150 },
 			},
 			Serac = {
-				W = 7,
+				W = 10.5,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -187,7 +192,7 @@ local GameConfig = {
 		-- Terrains polaires : banc de neige (saute), bloc de banquise (casse). Biome visuel de l'ancienne Neige.
 		Polar = {
 			SnowBank = {
-				W = 8,
+				W = 11,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -196,7 +201,7 @@ local GameConfig = {
 				Color = { 245, 250, 255 },
 			},
 			IceFloe = {
-				W = 7,
+				W = 10.5,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -208,7 +213,7 @@ local GameConfig = {
 		-- Olympe : colonne tombee (saute), statue de marbre (casse).
 		Olympus = {
 			FallenColumn = {
-				W = 8,
+				W = 11,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -217,7 +222,7 @@ local GameConfig = {
 				Color = { 236, 228, 210 },
 			},
 			Statue = {
-				W = 7,
+				W = 10.5,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -229,7 +234,7 @@ local GameConfig = {
 		-- Grande Muraille : marche de pierre (saute), tour de garde laquee (casse).
 		GreatWall = {
 			StoneStep = {
-				W = 8,
+				W = 11,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -238,7 +243,7 @@ local GameConfig = {
 				Color = { 140, 136, 122 },
 			},
 			Watchtower = {
-				W = 7,
+				W = 10.5,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -250,7 +255,7 @@ local GameConfig = {
 		-- EN SOMMEIL (plus en course, donnees conservees). Canyon rouge : bloc de roche bas (saute), mesa de brique (casse).
 		Desert = {
 			LowRock = {
-				W = 8,
+				W = 11,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -259,19 +264,20 @@ local GameConfig = {
 				Color = { 214, 150, 90 },
 			},
 			Mesa = {
-				W = 7,
+				W = 10.5,
 				D = 5,
 				H = 12,
 				Jumpable = false,
 				Breakable = true,
 				Mesh = "Brick",
+				Voxel = true,
 				Color = { 176, 71, 44 },
 			},
 		},
 		-- Canyon violet : cristal bas (saute), pilier d'amethyste (casse). Aucun obstacle en GuidePurple (128, 70, 176).
 		PurpleCanyon = {
 			CrystalLow = {
-				W = 8,
+				W = 11,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -280,7 +286,7 @@ local GameConfig = {
 				Color = { 200, 175, 235 },
 			},
 			Pillar = {
-				W = 7,
+				W = 10.5,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -292,7 +298,7 @@ local GameConfig = {
 		-- Neige : congere basse (saute), bloc de glace (casse).
 		Snow = {
 			Drift = {
-				W = 8,
+				W = 11,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -301,7 +307,7 @@ local GameConfig = {
 				Color = { 245, 250, 255 },
 			},
 			IceBlock = {
-				W = 7,
+				W = 10.5,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -323,7 +329,7 @@ local GameConfig = {
 		PeakBase = 4,
 		PeakPerSpeed = 0.1,
 		PeakMax = 11,
-		AirSteer = 18, -- vitesse laterale en l'air (studs/s)
+		AirSteer = 25, -- vitesse laterale en l'air (studs/s), a l'echelle des couloirs de 14 studs
 		Grace = 0.2, -- delai de grace apres la fin de l'arc : le lasso reste possible (le cavalier glisse) avant la chute
 		HoldDecay = 2, -- le maintien redescend 2x plus vite qu'il ne monte quand on relache ou que la cible sort du cercle
 		FallTime = 0.9, -- duree de la chute montree avant l'ecran de fin

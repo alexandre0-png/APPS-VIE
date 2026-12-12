@@ -314,7 +314,7 @@ do
 	)
 	check(
 		"laneX symetrique",
-		near(Segments.laneX(1, cfg), -Segments.laneX(cfg.LaneCount, cfg)) and near(Segments.laneX(1, cfg), -25)
+		near(Segments.laneX(1, cfg), -Segments.laneX(cfg.LaneCount, cfg)) and near(Segments.laneX(1, cfg), -35)
 	)
 	check(
 		"difficulte croissante et plafonnee",

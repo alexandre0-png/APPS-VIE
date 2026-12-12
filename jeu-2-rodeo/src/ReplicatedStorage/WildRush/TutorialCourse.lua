@@ -25,7 +25,10 @@ Course.SLOW_ZONE = 22 -- distance avant le plafond sur laquelle la monture ralen
 Course.ANIMAL_AHEAD = 80 -- l'animal a lasser est place a cette distance devant le cavalier (puis replace s'il est depasse)
 Course.ANIMAL_MIN_AHEAD = 30
 Course.ANIMAL_PASSED = 6 -- animal derriere le cavalier de plus de n studs : il est replace devant
-Course.CLAMP_X = 15 -- l'animal reste dans les couloirs +-15
+Course.CLAMP_X = 21 -- l'animal reste dans les couloirs +-21 (1,5 couloir de 14 studs)
+-- Decor (v3) : meme plaine a falaises que la course normale, fermee par un mur transversal apres l'arrivee (plaine plus
+-- courte). 450 = arrivee (300) + un vol de saut-lasso au pire cas (la course ne se termine qu'a l'atterrissage).
+Course.WALL_AT = 450
 
 -- Plafond de progression selon l'etape du tutoriel (numero 1..14). nil = aucun plafond.
 function Course.cap(step: number?, practice: boolean?): number?
@@ -143,7 +146,7 @@ end
 
 -- Generateur compatible avec Track (champs Index et methode Next) : segments 0 et 1 scriptes, ensuite des terrains vides.
 function Course.newGenerator(cfg)
-	local gen = { Index = 0, cfg = cfg }
+	local gen = { Index = 0, cfg = cfg, CourseEnd = Course.WALL_AT } -- CourseEnd : lu par Track (attribut RunCourseEnd)
 	function gen:Next()
 		local seg = Course.segment(self.cfg, self.Index)
 		self.Index += 1
