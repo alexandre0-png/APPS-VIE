@@ -1,0 +1,1402 @@
+{
+ "pen_arctic_1": {
+  "parts": 9,
+  "tris": 1952,
+  "height": 6.46,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   6.46
+  ],
+  "family": "Structure",
+  "names": [
+   "Aiguilles__2D5F38",
+   "Aiguilles__3F7D47",
+   "Dessus__F4F8FC",
+   "Lisse__8A5A32",
+   "Poteau__5A3A22",
+   "SolSombre__74B8E0",
+   "Sol__A9D8F0",
+   "Tache__DCEAF5",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Arctic",
+  "target_h": 11,
+  "level": 1,
+  "center_blocked": 0
+ },
+ "pen_arctic_2": {
+  "parts": 14,
+  "tris": 2988,
+  "height": 6.46,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   6.46
+  ],
+  "family": "Structure",
+  "names": [
+   "Aiguilles__2D5F38",
+   "Aiguilles__3F7D47",
+   "Dessus__F4F8FC",
+   "Lisse__8A5A32",
+   "Margelle__9C9DA6",
+   "Murs__C9D9E6",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "Socle__B6AE98",
+   "SolSombre__74B8E0",
+   "Sol__A9D8F0",
+   "Tache__DCEAF5",
+   "Toit__3B3F4D",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Arctic",
+  "target_h": 11,
+  "level": 2,
+  "center_blocked": 0
+ },
+ "pen_arctic_3": {
+  "parts": 14,
+  "tris": 3624,
+  "height": 6.46,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   6.46
+  ],
+  "family": "Structure",
+  "names": [
+   "Aiguilles__2D5F38",
+   "Aiguilles__3F7D47",
+   "Dessus__F4F8FC",
+   "Lisse__8A5A32",
+   "Margelle__9C9DA6",
+   "Murs__C9D9E6",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "Socle__B6AE98",
+   "SolSombre__74B8E0",
+   "Sol__A9D8F0",
+   "Tache__DCEAF5",
+   "Toit__3B3F4D",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Arctic",
+  "target_h": 11,
+  "level": 3,
+  "center_blocked": 0
+ },
+ "pen_cherry_1": {
+  "parts": 10,
+  "tris": 2120,
+  "height": 6.08,
+  "min": [
+   -5.59,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.59,
+   5.55,
+   6.08
+  ],
+  "family": "Structure",
+  "names": [
+   "Dessus__7FBC52",
+   "FleursClair__F4AECB",
+   "Fleurs__E58AB6",
+   "Lisse__8A5A32",
+   "Pierre__B9BAC2",
+   "Poteau__5A3A22",
+   "SolSombre__7A4C30",
+   "Sol__9A6440",
+   "Tache__9ACD6A",
+   "Tronc__5E3B22"
+  ],
+  "kind": "Pen",
+  "biome": "Cherry",
+  "target_h": 11,
+  "level": 1,
+  "center_blocked": 0
+ },
+ "pen_cherry_2": {
+  "parts": 19,
+  "tris": 3032,
+  "height": 6.08,
+  "min": [
+   -5.59,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.59,
+   5.55,
+   6.08
+  ],
+  "family": "Structure",
+  "names": [
+   "Dessus__7FBC52",
+   "Eau__3FA6DA",
+   "FleursClair__F4AECB",
+   "Fleurs__E58AB6",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Margelle__9C9DA6",
+   "Murs__EFE3C6",
+   "Pierre__B9BAC2",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "Reflet__7CCBEB",
+   "Socle__B6AE98",
+   "SolSombre__7A4C30",
+   "Sol__9A6440",
+   "Tache__9ACD6A",
+   "Toit__3B3F4D",
+   "Tronc__5E3B22"
+  ],
+  "kind": "Pen",
+  "biome": "Cherry",
+  "target_h": 11,
+  "level": 2,
+  "center_blocked": 0
+ },
+ "pen_cherry_3": {
+  "parts": 21,
+  "tris": 4168,
+  "height": 6.08,
+  "min": [
+   -5.59,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.59,
+   5.55,
+   6.08
+  ],
+  "family": "Structure",
+  "names": [
+   "Dessus__7FBC52",
+   "Eau__3FA6DA",
+   "Feu__FFD36B",
+   "FleursClair__F4AECB",
+   "Fleurs__E58AB6",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lanterne__DCD5C2",
+   "Lisse__8A5A32",
+   "Margelle__9C9DA6",
+   "Murs__EFE3C6",
+   "Pierre__B9BAC2",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "Reflet__7CCBEB",
+   "Socle__B6AE98",
+   "SolSombre__7A4C30",
+   "Sol__9A6440",
+   "Tache__9ACD6A",
+   "Toit__3B3F4D",
+   "Tronc__5E3B22"
+  ],
+  "kind": "Pen",
+  "biome": "Cherry",
+  "target_h": 11,
+  "level": 3,
+  "center_blocked": 0
+ },
+ "pen_desert_1": {
+  "parts": 11,
+  "tris": 2136,
+  "height": 6.22,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   6.22
+  ],
+  "family": "Structure",
+  "names": [
+   "CactusClair__478A35",
+   "Cactus__5FA845",
+   "Caillou__A34F2E",
+   "Caillou__C2653D",
+   "Dessus__E3C27A",
+   "Fleur__F07AA8",
+   "Lisse__8A5A32",
+   "Poteau__5A3A22",
+   "SolSombre__A9803F",
+   "Sol__C9A25E",
+   "Tache__F0D99A"
+  ],
+  "kind": "Pen",
+  "biome": "Desert",
+  "target_h": 11,
+  "level": 1,
+  "center_blocked": 0
+ },
+ "pen_desert_2": {
+  "parts": 15,
+  "tris": 2944,
+  "height": 6.22,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   6.22
+  ],
+  "family": "Structure",
+  "names": [
+   "CactusClair__478A35",
+   "Cactus__5FA845",
+   "Caillou__A34F2E",
+   "Caillou__C2653D",
+   "Dessus__E3C27A",
+   "Fleur__F07AA8",
+   "Lisse__8A5A32",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "RocheClaire__D98457",
+   "Socle__B6AE98",
+   "SolSombre__A9803F",
+   "Sol__C9A25E",
+   "Tache__F0D99A",
+   "Toit__3B3F4D"
+  ],
+  "kind": "Pen",
+  "biome": "Desert",
+  "target_h": 11,
+  "level": 2,
+  "center_blocked": 0
+ },
+ "pen_desert_3": {
+  "parts": 16,
+  "tris": 3864,
+  "height": 6.22,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   6.22
+  ],
+  "family": "Structure",
+  "names": [
+   "CactusClair__478A35",
+   "Cactus__5FA845",
+   "Caillou__A34F2E",
+   "Caillou__C2653D",
+   "Crane__F5F2EA",
+   "Dessus__E3C27A",
+   "Fleur__F07AA8",
+   "Lisse__8A5A32",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "RocheClaire__D98457",
+   "Socle__B6AE98",
+   "SolSombre__A9803F",
+   "Sol__C9A25E",
+   "Tache__F0D99A",
+   "Toit__3B3F4D"
+  ],
+  "kind": "Pen",
+  "biome": "Desert",
+  "target_h": 11,
+  "level": 3,
+  "center_blocked": 0
+ },
+ "pen_farm_1": {
+  "parts": 13,
+  "tris": 2004,
+  "height": 5.82,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   5.82
+  ],
+  "family": "Structure",
+  "names": [
+   "Dessus__86BE4C",
+   "FeuillageClair__96CC5A",
+   "Feuillage__74B545",
+   "FoinLien__C99E30",
+   "Foin__EAC24C",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Poteau__5A3A22",
+   "SolSombre__7A4C30",
+   "Sol__9A6440",
+   "Tache__A3D166",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Farm",
+  "target_h": 11,
+  "level": 1,
+  "center_blocked": 0
+ },
+ "pen_farm_2": {
+  "parts": 20,
+  "tris": 3088,
+  "height": 5.82,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   5.82
+  ],
+  "family": "Structure",
+  "names": [
+   "Chainage__F5F2EA",
+   "Dessus__86BE4C",
+   "EauAuge__3FA6DA",
+   "FeuillageClair__96CC5A",
+   "Feuillage__74B545",
+   "FoinLien__C99E30",
+   "Foin__EAC24C",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Murs__C93A30",
+   "Porte__9E2B24",
+   "Poteau__5A3A22",
+   "Socle__B6AE98",
+   "SolSombre__7A4C30",
+   "Sol__9A6440",
+   "Tache__A3D166",
+   "Toit__3B3F4D",
+   "Tronc__7A4E2D",
+   "Vitre__2A2A2E"
+  ],
+  "kind": "Pen",
+  "biome": "Farm",
+  "target_h": 11,
+  "level": 2,
+  "center_blocked": 0
+ },
+ "pen_farm_3": {
+  "parts": 24,
+  "tris": 4648,
+  "height": 6.86,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   6.86
+  ],
+  "family": "Structure",
+  "names": [
+   "Chainage__F5F2EA",
+   "Dessus__86BE4C",
+   "EauAuge__3FA6DA",
+   "FeuillageClair__96CC5A",
+   "Feuillage__74B545",
+   "Fleur__FFD23F",
+   "FoinLien__C99E30",
+   "Foin__EAC24C",
+   "Gouvernail__B07A45",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Murs__C93A30",
+   "Nacelle__5E636B",
+   "Pale__EFE3C6",
+   "Porte__9E2B24",
+   "Poteau__5A3A22",
+   "Socle__B6AE98",
+   "SolSombre__7A4C30",
+   "Sol__9A6440",
+   "Tache__A3D166",
+   "Toit__3B3F4D",
+   "Tronc__7A4E2D",
+   "Vitre__2A2A2E"
+  ],
+  "kind": "Pen",
+  "biome": "Farm",
+  "target_h": 11,
+  "level": 3,
+  "center_blocked": 0
+ },
+ "pen_jungle_1": {
+  "parts": 12,
+  "tris": 2876,
+  "height": 6.57,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   6.57
+  ],
+  "family": "Structure",
+  "names": [
+   "BuissonClair__96CC5A",
+   "Coco__5E3B22",
+   "Dessus__5E9E3C",
+   "Lisse__8A5A32",
+   "Palme__558F35",
+   "Palme__74B545",
+   "Poteau__5A3A22",
+   "SolSombre__7A4C30",
+   "Sol__9A6440",
+   "Tache__78B44C",
+   "Tronc__7A4E2D",
+   "Tronc__B07A45"
+  ],
+  "kind": "Pen",
+  "biome": "Jungle",
+  "target_h": 11,
+  "level": 1,
+  "center_blocked": 0
+ },
+ "pen_jungle_2": {
+  "parts": 19,
+  "tris": 3876,
+  "height": 6.57,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   6.57
+  ],
+  "family": "Structure",
+  "names": [
+   "Berge__B9BAC2",
+   "BuissonClair__96CC5A",
+   "Coco__5E3B22",
+   "Dessus__5E9E3C",
+   "Eau__3FA6DA",
+   "Lisse__8A5A32",
+   "Margelle__9C9DA6",
+   "Palme__558F35",
+   "Palme__74B545",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "Reflet__7CCBEB",
+   "Socle__B6AE98",
+   "SolSombre__7A4C30",
+   "Sol__9A6440",
+   "Tache__78B44C",
+   "Toit__3B3F4D",
+   "Tronc__7A4E2D",
+   "Tronc__B07A45"
+  ],
+  "kind": "Pen",
+  "biome": "Jungle",
+  "target_h": 11,
+  "level": 2,
+  "center_blocked": 0
+ },
+ "pen_jungle_3": {
+  "parts": 23,
+  "tris": 6324,
+  "height": 6.57,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   6.57
+  ],
+  "family": "Structure",
+  "names": [
+   "Berge__B9BAC2",
+   "BuissonClair__96CC5A",
+   "Coco__5E3B22",
+   "Dessus__5E9E3C",
+   "Eau__3FA6DA",
+   "Fleur__F07AA8",
+   "Fleur__F08A2A",
+   "Lisse__8A5A32",
+   "Margelle__9C9DA6",
+   "Palme__558F35",
+   "Palme__74B545",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "Reflet__7CCBEB",
+   "RocherSombre__86AE4E",
+   "Socle__B6AE98",
+   "SolSombre__7A4C30",
+   "Sol__9A6440",
+   "Tache__78B44C",
+   "Tige__5E9A3A",
+   "Toit__3B3F4D",
+   "Tronc__7A4E2D",
+   "Tronc__B07A45"
+  ],
+  "kind": "Pen",
+  "biome": "Jungle",
+  "target_h": 11,
+  "level": 3,
+  "center_blocked": 0
+ },
+ "pen_lake_1": {
+  "parts": 12,
+  "tris": 2248,
+  "height": 3.6,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   3.6
+  ],
+  "family": "Structure",
+  "names": [
+   "Berge__B9BAC2",
+   "Dessus__6FAE45",
+   "Eau__3FA6DA",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Margelle__9C9DA6",
+   "Poteau__5A3A22",
+   "Reflet__7CCBEB",
+   "SolSombre__7A4C30",
+   "Sol__9A6440",
+   "Tache__86BF55"
+  ],
+  "kind": "Pen",
+  "biome": "Lake",
+  "target_h": 11,
+  "level": 1,
+  "center_blocked": 0
+ },
+ "pen_lake_2": {
+  "parts": 17,
+  "tris": 2876,
+  "height": 4.49,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   4.49
+  ],
+  "family": "Structure",
+  "names": [
+   "Berge__B9BAC2",
+   "Dessus__6FAE45",
+   "Eau__3FA6DA",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Margelle__9C9DA6",
+   "Murs__B07A45",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "Reflet__7CCBEB",
+   "RocherSombre__7B7C87",
+   "Socle__B6AE98",
+   "SolSombre__7A4C30",
+   "Sol__9A6440",
+   "Tache__86BF55",
+   "Toit__3B3F4D"
+  ],
+  "kind": "Pen",
+  "biome": "Lake",
+  "target_h": 11,
+  "level": 2,
+  "center_blocked": 0
+ },
+ "pen_lake_3": {
+  "parts": 22,
+  "tris": 3656,
+  "height": 5.06,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   5.06
+  ],
+  "family": "Structure",
+  "names": [
+   "Berge__B9BAC2",
+   "Dessus__6FAE45",
+   "Eau__3FA6DA",
+   "Ecume__F5F2EA",
+   "FeuillageClair__96CC5A",
+   "Feuillage__74B545",
+   "Fleur__9A6BD0",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Margelle__9C9DA6",
+   "Murs__B07A45",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "Reflet__7CCBEB",
+   "RocherSombre__7B7C87",
+   "Socle__B6AE98",
+   "SolSombre__7A4C30",
+   "Sol__9A6440",
+   "Tache__86BF55",
+   "Toit__3B3F4D",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Lake",
+  "target_h": 11,
+  "level": 3,
+  "center_blocked": 0
+ },
+ "pen_meadow_1": {
+  "parts": 10,
+  "tris": 2108,
+  "height": 3.6,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   3.6
+  ],
+  "family": "Structure",
+  "names": [
+   "Dessus__88C450",
+   "Fleur__F07AA8",
+   "Fleur__FFD23F",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Poteau__5A3A22",
+   "SolSombre__7A4C30",
+   "Sol__9A6440",
+   "Tache__A6D96C"
+  ],
+  "kind": "Pen",
+  "biome": "Meadow",
+  "target_h": 11,
+  "level": 1,
+  "center_blocked": 0
+ },
+ "pen_meadow_2": {
+  "parts": 17,
+  "tris": 3040,
+  "height": 5.06,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   5.06
+  ],
+  "family": "Structure",
+  "names": [
+   "BuissonClair__96CC5A",
+   "Buisson__74B545",
+   "Dessus__88C450",
+   "Fleur__F07AA8",
+   "Fleur__FFD23F",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Murs__B07A45",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "Socle__B6AE98",
+   "SolSombre__7A4C30",
+   "Sol__9A6440",
+   "Tache__A6D96C",
+   "Toit__3B3F4D",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Meadow",
+  "target_h": 11,
+  "level": 2,
+  "center_blocked": 0
+ },
+ "pen_meadow_3": {
+  "parts": 24,
+  "tris": 4012,
+  "height": 5.16,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   5.16
+  ],
+  "family": "Structure",
+  "names": [
+   "Berge__B9BAC2",
+   "BuissonClair__96CC5A",
+   "Buisson__558F35",
+   "Buisson__74B545",
+   "Dessus__88C450",
+   "Eau__3FA6DA",
+   "Fleur__9A6BD0",
+   "Fleur__F07AA8",
+   "Fleur__F5F2EA",
+   "Fleur__FFD23F",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Margelle__9C9DA6",
+   "Murs__B07A45",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "Reflet__7CCBEB",
+   "Socle__B6AE98",
+   "SolSombre__7A4C30",
+   "Sol__9A6440",
+   "Tache__A6D96C",
+   "Toit__3B3F4D",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Meadow",
+  "target_h": 11,
+  "level": 3,
+  "center_blocked": 0
+ },
+ "pen_mountain_1": {
+  "parts": 12,
+  "tris": 1900,
+  "height": 6.36,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   6.36
+  ],
+  "family": "Structure",
+  "names": [
+   "Aiguilles__2D5F38",
+   "Aiguilles__3F7D47",
+   "Dessus__79AE48",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Poteau__5A3A22",
+   "Rocher__9C9DA6",
+   "SolSombre__5E5F69",
+   "Sol__7B7C87",
+   "Tache__93C45B",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Mountain",
+  "target_h": 11,
+  "level": 1,
+  "center_blocked": 0
+ },
+ "pen_mountain_2": {
+  "parts": 17,
+  "tris": 2648,
+  "height": 6.36,
+  "min": [
+   -5.59,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.59,
+   5.55,
+   6.36
+  ],
+  "family": "Structure",
+  "names": [
+   "Aiguilles__2D5F38",
+   "Aiguilles__3F7D47",
+   "Caillou__B9BAC2",
+   "Dessus__79AE48",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Murs__B07A45",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "Rocher__9C9DA6",
+   "Socle__B6AE98",
+   "SolSombre__5E5F69",
+   "Sol__7B7C87",
+   "Tache__93C45B",
+   "Toit__3B3F4D",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Mountain",
+  "target_h": 11,
+  "level": 2,
+  "center_blocked": 0
+ },
+ "pen_mountain_3": {
+  "parts": 18,
+  "tris": 3052,
+  "height": 6.36,
+  "min": [
+   -5.61,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.61,
+   5.55,
+   6.36
+  ],
+  "family": "Structure",
+  "names": [
+   "Aiguilles__2D5F38",
+   "Aiguilles__3F7D47",
+   "Caillou__B9BAC2",
+   "Dessus__79AE48",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Murs__B07A45",
+   "Neige__F4F8FC",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "Rocher__9C9DA6",
+   "Socle__B6AE98",
+   "SolSombre__5E5F69",
+   "Sol__7B7C87",
+   "Tache__93C45B",
+   "Toit__3B3F4D",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Mountain",
+  "target_h": 11,
+  "level": 3,
+  "center_blocked": 0
+ },
+ "pen_plains_1": {
+  "parts": 12,
+  "tris": 2124,
+  "height": 5.3,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   5.3
+  ],
+  "family": "Structure",
+  "names": [
+   "Dessus__C9B56A",
+   "FeuillageClair__96CC5A",
+   "Feuillage__558F35",
+   "Feuillage__74B545",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Poteau__5A3A22",
+   "SolSombre__86502F",
+   "Sol__A7683F",
+   "Tache__9DB84E",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Plains",
+  "target_h": 11,
+  "level": 1,
+  "center_blocked": 0
+ },
+ "pen_plains_2": {
+  "parts": 20,
+  "tris": 3036,
+  "height": 5.3,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   5.3
+  ],
+  "family": "Structure",
+  "names": [
+   "Berge__7A5A3A",
+   "Dessus__C9B56A",
+   "Eau__8C6A45",
+   "FeuillageClair__96CC5A",
+   "Feuillage__558F35",
+   "Feuillage__74B545",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Margelle__9C9DA6",
+   "Murs__B07A45",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "Reflet__A9D8F0",
+   "Socle__B6AE98",
+   "SolSombre__86502F",
+   "Sol__A7683F",
+   "Tache__9DB84E",
+   "Toit__3B3F4D",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Plains",
+  "target_h": 11,
+  "level": 2,
+  "center_blocked": 0
+ },
+ "pen_plains_3": {
+  "parts": 23,
+  "tris": 4280,
+  "height": 5.3,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   5.3
+  ],
+  "family": "Structure",
+  "names": [
+   "Berge__7A5A3A",
+   "Caillou__A34F2E",
+   "Caillou__C2653D",
+   "Dessus__C9B56A",
+   "Eau__8C6A45",
+   "FeuillageClair__96CC5A",
+   "Feuillage__558F35",
+   "Feuillage__74B545",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Margelle__9C9DA6",
+   "Murs__B07A45",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "Reflet__A9D8F0",
+   "RocherSombre__7B7C87",
+   "Socle__B6AE98",
+   "SolSombre__86502F",
+   "Sol__A7683F",
+   "Tache__9DB84E",
+   "Toit__3B3F4D",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Plains",
+  "target_h": 11,
+  "level": 3,
+  "center_blocked": 0
+ },
+ "pen_ruins_1": {
+  "parts": 6,
+  "tris": 1852,
+  "height": 5.79,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   5.79
+  ],
+  "family": "Structure",
+  "names": [
+   "Dessus__DCD5C2",
+   "Herbe__86AE4E",
+   "Herbe__A2D063",
+   "SolSombre__958C76",
+   "Sol__B6AE98",
+   "Tache__C9C1AA"
+  ],
+  "kind": "Pen",
+  "biome": "Ruins",
+  "target_h": 11,
+  "level": 1,
+  "center_blocked": 0
+ },
+ "pen_ruins_2": {
+  "parts": 9,
+  "tris": 2500,
+  "height": 5.79,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   5.79
+  ],
+  "family": "Structure",
+  "names": [
+   "Dessus__DCD5C2",
+   "Herbe__86AE4E",
+   "Herbe__A2D063",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "SolSombre__958C76",
+   "Sol__B6AE98",
+   "Tache__C9C1AA",
+   "Toit__3B3F4D"
+  ],
+  "kind": "Pen",
+  "biome": "Ruins",
+  "target_h": 11,
+  "level": 2,
+  "center_blocked": 0
+ },
+ "pen_ruins_3": {
+  "parts": 11,
+  "tris": 3612,
+  "height": 5.79,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   5.79
+  ],
+  "family": "Structure",
+  "names": [
+   "Dessus__DCD5C2",
+   "FeuillageClair__96CC5A",
+   "Herbe__86AE4E",
+   "Herbe__A2D063",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "SolSombre__958C76",
+   "Sol__B6AE98",
+   "Tache__C9C1AA",
+   "Toit__3B3F4D",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Ruins",
+  "target_h": 11,
+  "level": 3,
+  "center_blocked": 0
+ },
+ "pen_savanna_1": {
+  "parts": 14,
+  "tris": 2424,
+  "height": 6.25,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   6.25
+  ],
+  "family": "Structure",
+  "names": [
+   "Caillou__A34F2E",
+   "Caillou__C2653D",
+   "Dessus__D8B565",
+   "FeuillageClair__96CC5A",
+   "Feuillage__558F35",
+   "Feuillage__74B545",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Poteau__5A3A22",
+   "SolSombre__86502F",
+   "Sol__A7683F",
+   "Tache__9DB84E",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Savanna",
+  "target_h": 11,
+  "level": 1,
+  "center_blocked": 0
+ },
+ "pen_savanna_2": {
+  "parts": 19,
+  "tris": 3184,
+  "height": 6.25,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   6.25
+  ],
+  "family": "Structure",
+  "names": [
+   "Caillou__A34F2E",
+   "Caillou__C2653D",
+   "Dessus__D8B565",
+   "FeuillageClair__96CC5A",
+   "Feuillage__558F35",
+   "Feuillage__74B545",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Murs__B07A45",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "RocheClaire__D98457",
+   "Socle__B6AE98",
+   "SolSombre__86502F",
+   "Sol__A7683F",
+   "Tache__9DB84E",
+   "Toit__3B3F4D",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Savanna",
+  "target_h": 11,
+  "level": 2,
+  "center_blocked": 0
+ },
+ "pen_savanna_3": {
+  "parts": 25,
+  "tris": 4336,
+  "height": 6.25,
+  "min": [
+   -5.57,
+   -5.55,
+   0.0
+  ],
+  "max": [
+   5.57,
+   5.55,
+   6.25
+  ],
+  "family": "Structure",
+  "names": [
+   "Berge__B9934F",
+   "Caillou__A34F2E",
+   "Caillou__C2653D",
+   "Dessus__D8B565",
+   "Eau__3FA6DA",
+   "FeuillageClair__96CC5A",
+   "Feuillage__558F35",
+   "Feuillage__74B545",
+   "Fleur__FFD23F",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Margelle__9C9DA6",
+   "Murs__B07A45",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "Reflet__7CCBEB",
+   "RocheClaire__D98457",
+   "RocherSombre__7B7C87",
+   "Socle__B6AE98",
+   "SolSombre__86502F",
+   "Sol__A7683F",
+   "Tache__9DB84E",
+   "Toit__3B3F4D",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Savanna",
+  "target_h": 11,
+  "level": 3,
+  "center_blocked": 0
+ },
+ "pen_taiga_1": {
+  "parts": 11,
+  "tris": 1928,
+  "height": 6.36,
+  "min": [
+   -5.58,
+   -5.58,
+   0.0
+  ],
+  "max": [
+   5.58,
+   5.58,
+   6.36
+  ],
+  "family": "Structure",
+  "names": [
+   "Aiguilles__2D5F38",
+   "Aiguilles__3F7D47",
+   "Dessus__5E8E46",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Poteau__5A3A22",
+   "SolSombre__7A4C30",
+   "Sol__9A6440",
+   "Tache__73A557",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Taiga",
+  "target_h": 11,
+  "level": 1,
+  "center_blocked": 0
+ },
+ "pen_taiga_2": {
+  "parts": 16,
+  "tris": 2720,
+  "height": 6.36,
+  "min": [
+   -5.6,
+   -5.58,
+   0.0
+  ],
+  "max": [
+   5.6,
+   5.58,
+   6.36
+  ],
+  "family": "Structure",
+  "names": [
+   "Aiguilles__2D5F38",
+   "Aiguilles__3F7D47",
+   "Caillou__9C9DA6",
+   "Caillou__B9BAC2",
+   "Dessus__5E8E46",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "Socle__B6AE98",
+   "SolSombre__7A4C30",
+   "Sol__9A6440",
+   "Tache__73A557",
+   "Toit__3B3F4D",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Taiga",
+  "target_h": 11,
+  "level": 2,
+  "center_blocked": 0
+ },
+ "pen_taiga_3": {
+  "parts": 17,
+  "tris": 3216,
+  "height": 6.36,
+  "min": [
+   -5.6,
+   -5.65,
+   0.0
+  ],
+  "max": [
+   5.6,
+   5.65,
+   6.36
+  ],
+  "family": "Structure",
+  "names": [
+   "Aiguilles__2D5F38",
+   "Aiguilles__3F7D47",
+   "BuissonClair__74B545",
+   "Caillou__9C9DA6",
+   "Caillou__B9BAC2",
+   "Dessus__5E8E46",
+   "Herbe__5E9A3A",
+   "Herbe__A2D063",
+   "Lisse__8A5A32",
+   "Porte__2A2D38",
+   "Poteau__5A3A22",
+   "Socle__B6AE98",
+   "SolSombre__7A4C30",
+   "Sol__9A6440",
+   "Tache__73A557",
+   "Toit__3B3F4D",
+   "Tronc__7A4E2D"
+  ],
+  "kind": "Pen",
+  "biome": "Taiga",
+  "target_h": 11,
+  "level": 3,
+  "center_blocked": 0
+ }
+}

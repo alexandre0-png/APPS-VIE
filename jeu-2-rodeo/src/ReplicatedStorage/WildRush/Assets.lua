@@ -10,14 +10,6 @@ Assets.Visitors = {
 	scout = 82419950589019,
 }
 
-Assets.Decor = {
-	acacia_a = 89724348743135,
-	acacia_b = 103316058129625,
-	rock_a = 129844434780610,
-	rock_b = 138889005115791,
-	termite_mound = 75306880059404,
-}
-
 -- LOT « BATEAU » V5 (art bible V3, blender/v5_bateau.py ; ids Approved par l'Assets API : art/out/bateau/ids_bateau.json).
 -- Modeles en metres (1 m = Assets.StudsPerM studs dans le plan ZooDeck), avant du modele = -Z (Assets.ModelFront : passer
 -- a "+Z" si Studio montre la proue a l'envers ; une seule valeur pour bateau, canon et ciel).
@@ -35,8 +27,94 @@ Assets.Boat = {
 	{ Id = 120322967729756, Slots = 6, Rows = 8, Size = { 27.828, 7.228, 49.629 }, DeckUp = 2.614, DeckZ = -15.529 },
 }
 
--- Enclos par niveau d'amelioration d'habitat (1 a 3).
-Assets.Pen = { 137854786186684, 127621461697596, 88115787612262 }
+-- BEGIN ART3 DECOR (genere par blender/v5_assets_lua.py depuis art/out/decor/ids_decor.json : ids « Approved » seulement)
+-- Decor de course (famille Decor, <= 8 pieces) : cles lues par Scenery.Biomes[...].Assets ; copies dans WildRushDecor par le serveur.
+Assets.Decor = {
+	acacia_a = 136091626931794, -- decor_acacia_a
+	acacia_b = 118484838972325, -- decor_acacia_b
+	rock_a = 116914115482587, -- decor_rock_big
+	rock_b = 84776568146958, -- decor_rock_small
+	termite_mound = 140199321495105, -- decor_termite_m
+	termite_small = 74960465710472, -- decor_termite_s
+	termite_tall = 138565252728131, -- decor_termite_l
+	baobab = 110808969060081, -- decor_baobab
+	cactus = 124323090562517, -- decor_cactus
+	cactus_small = 115571129108663, -- decor_cactus_small
+	pine = 91855521404581, -- decor_pine
+	pine_snow = 97678413693287, -- decor_pine_snow
+	palm = 116159631186142, -- decor_palm
+	bush = 86655681374625, -- decor_bush
+	cherry = 121599797042675, -- decor_cherry
+	grass_tuft = 88581099430063, -- decor_grass_tuft
+	pebbles = 81630519834204, -- decor_pebbles
+}
+-- Props (tonneaux, caisses, foin, clotures, panneau, drapeau, arche d'arrivee, pont, charrette, feu de camp, rails, wagon).
+Assets.Props = {
+	barrel = 89121928215886, -- prop_barrel
+	barrels = 74384319594099, -- prop_barrels
+	bridge = 140257253686275, -- prop_bridge
+	campfire = 135551841182970, -- prop_campfire
+	cart = 119960922468215, -- prop_cart
+	crate = 125630315710466, -- prop_crate
+	crates = 131020653476716, -- prop_crates
+	fence = 127365126348109, -- prop_fence
+	fence_corner = 79019221116562, -- prop_fence_corner
+	finish_arch = 82853462870636, -- prop_finish_arch
+	flag = 97247877339717, -- prop_flag
+	haybales = 78199856766666, -- prop_haybales
+	minecart = 109623191036834, -- prop_minecart
+	rails = 72351326871014, -- prop_rails
+	sign = 126106704687097, -- prop_sign
+}
+-- Tuiles de sol 4 x 4 (herbe, sable, glace, eau), blocs biseautes pour le hub et les enclos.
+Assets.Tiles = {
+	grass = 140101284521142, -- tile_grass
+	ice = 119733305493086, -- tile_ice
+	sand = 105409391817284, -- tile_sand
+	water = 103221239980180, -- tile_water
+}
+-- Batiments modulaires (famille Structure).
+Assets.Buildings = {
+	barn = 108632237221542, -- bld_barn
+	lighthouse = 73425717189018, -- bld_lighthouse
+	market_stall = 132307518548117, -- bld_market_stall
+	pyramid = 120784406862725, -- bld_pyramid
+	ruin_arch = 128851366483832, -- bld_ruin_arch
+	saloon = 137466014678781, -- bld_saloon
+	shelter = 110632833235555, -- bld_shelter
+	temple = 78187463253572, -- bld_temple
+	watchtower = 125618034612776, -- bld_watchtower
+	windmill = 134479473317186, -- bld_windmill
+}
+-- Enclos-dioramas 11 x 11 par biome et par apparence (1 = niveaux 1-3, 2 = niveaux 4-6, 3 = niveaux 7-9 : Assets.penFor).
+Assets.PenBiome = {
+	Savanna = { 111899877948810, 81936583514559, 73585601703904 },
+	Arctic = { 85739795041063, 106693406849060, 135942068913612 },
+	Jungle = { 77191646849733, 112456840063835, 80013401803522 },
+	Desert = { 81402904235177, 126069607869525, 76522269622243 },
+	Mountain = { 106194863694515, 92212748547344, 94845327514207 },
+	Ruins = { 90017935199478, 127748598555995, 126408636740160 },
+	Farm = { 93443876754902, 114926945173842, 91778871156567 },
+	Lake = { 135151975567115, 83318462978799, 107186994032267 },
+	Taiga = { 117453393782969, 131454094664906, 106261193747700 },
+	Plains = { 127242503171339, 72751082052902, 90619362766608 },
+	Cherry = { 90146282037647, 135759447024780, 88717647556232 },
+	Meadow = { 133016859650461, 106314782183342, 70658500952830 },
+}
+-- Enclos generiques par niveau d'amelioration (1 a 3), clones par BoatFactory : enclos savane Art V3.
+Assets.Pen = { 111899877948810, 81936583514559, 73585601703904 }
+-- Anciens ids (retour arriere) : remettre ces valeurs dans Assets.Decor / Assets.Pen.
+Assets.Legacy = {
+	Decor = {
+		acacia_a = 89724348743135,
+		acacia_b = 103316058129625,
+		rock_a = 129844434780610,
+		rock_b = 138889005115791,
+		termite_mound = 75306880059404,
+	},
+	Pen = { 137854786186684, 127621461697596, 88115787612262 },
+}
+-- END ART3 DECOR
 
 -- Canon (lot bateau V5) : canon de depart de la proue (BoatFactory, pieces Tube / Affut separees pour le recul) et canon de
 -- la piste (Track). Mesures : Size en m, OffZ = z de l'origine du plan (ZooDeck.cannonPlan, centre du socle) par rapport au
@@ -80,10 +158,24 @@ Assets.Ambient = {
 }
 
 -- Anciens ids (retour arriere possible) : bateaux et canon FBX de blender/make_structures.py (abandonnes a la refonte C1).
-Assets.Legacy = {
+for key, old in pairs({
 	Boat = { 104970672846797, 85040529417175, 73584111225317 },
 	Cannon = 75794775628158,
-}
+}) do
+	Assets.Legacy[key] = old
+end
+
+-- Enclos-diorama d'un biome (Assets.PenBiome) pour un niveau d'habitat 1 a 9 : 3 apparences (1-3, 4-6, 7-9, REGLES R40).
+-- Biome inconnu ou absent : enclos generique Assets.Pen (savane) ; nil si rien n'est approuve (enclos procedural).
+function Assets.penTier(level: number?): number
+	local lv = tonumber(level) or 1
+	return math.clamp(math.ceil(lv / 3), 1, 3)
+end
+function Assets.penFor(biome: string?, level: number?): number?
+	local tier = Assets.penTier(level)
+	local set = biome and Assets.PenBiome and Assets.PenBiome[biome]
+	return (set and set[tier]) or (Assets.Pen and Assets.Pen[tier]) or nil
+end
 
 Assets.Maps = {
 	island1_diamond = 81419587477730, -- carte de l'ile 1 : losange 60x60, 5 socles (approuvee, commit ecaf75c)
