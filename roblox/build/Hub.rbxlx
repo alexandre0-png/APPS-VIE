@@ -31754,7 +31754,7 @@ local function billboard(adornee, text, offsetY, width, height, opts)
 	bb.Size = UDim2.fromOffset(width, height)
 	bb.StudsOffset = Vector3.new(0, offsetY, 0)
 	bb.AlwaysOnTop = false
-	bb.MaxDistance = opts and opts.maxDist or 140
+	bb.MaxDistance = opts and opts.maxDist or 40 -- étiquettes de panneaux : lisibles de près seulement (140 studs : tous les textes du hub se chevauchaient au point d'apparition)
 	if opts then
 		bb.Name = "PortalLabel_" .. opts.kind
 		bb:SetAttribute("PortalKey", opts.key)

@@ -445,7 +445,7 @@ return function(env)
 		if id == D.vendor("eggs").asset or id == D.vendor("luck").asset then
 			return fakeModel()
 		elseif id == D.vendor("coins").asset then
-			return fakeModel({ width = 80 }) -- dimensions absurdes
+			return fakeModel({ width = 5000 }) -- dimensions absurdes (plus de 200 fois la largeur attendue ; ×100 = FBX en centimètres, remis à l'échelle)
 		elseif id == D.vendor("base").asset then
 			return fakeModel({ extraParts = 100 }) -- trop de Parts
 		elseif id == D.vendor("combat").asset then

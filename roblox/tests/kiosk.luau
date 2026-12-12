@@ -245,10 +245,15 @@ return function(env)
 		return heavy
 	end)
 	check("Modèle trop lourd détruit (retiré de son dossier)", #heavyStore:GetChildren() == 0)
-	local tiny = fakeModel({ width = 1 })
-	refused("Modèle minuscule (1 stud) refusé : échelle absurde", function()
+	local tiny = fakeModel({ width = 5000 })
+	refused("Modèle démesuré (5000 studs, plus de 200 fois la largeur attendue) refusé : échelle absurde", function()
 		return tiny
 	end)
+	local cm = fakeModel({ width = 1540 }) -- FBX Blender importé en centimètres : ~100 fois trop grand, remis à l'échelle puis accepté
+	local _, _, infCm = Kiosk.build(newParent(), nil, cfg({ loadAsset = function()
+		return cm
+	end }))
+	check("Modèle 100 fois trop grand (1540 studs) : remis à l'échelle puis accepté", infCm.usedAsset == true and near(cm:GetExtentsSize().X, 15.4, 0.2))
 	local empty = RT.instance("Model", "vide")
 	rawset(empty, "__fakeSize", RT.vec(15.4, 12, 15.4))
 	refused("Modèle sans aucune Part", function()
