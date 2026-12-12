@@ -1,0 +1,123 @@
+# Plan général du domaine skiable — Ski & Snow Battle
+
+Statut : **proposition, à valider par l'agent central** (Phase B bloquée jusque-là). Auteur : session Montagne, village & remontées (`claude/ski-montagne`).
+Tout ce qui est chiffré ici est un point de départ ; les temps seront recalés après le prototype de glisse.
+
+## 1. Repères et échelle
+- Unité : stud. Repère monde : **X = est, Z = sud, Y = altitude**. La pente descend vers **+Z** (cohérent avec la piste test). Le sommet est au nord (Z faible), le village au sud (Z fort).
+- Échelle de référence : 1 stud ≈ 0,28 m (personnage ≈ 5 studs). Vitesse de glisse visée 30-60 studs/s : une descente doit durer 40-120 s, une remontée 20-110 s.
+- **Compromis assumé** : dénivelé de la station ≈ 1 400 studs (≈ 390 m réels). Une vraie station fait 1 000 m+ ; à cette échelle les descentes durent des heures. Décision demandée à l'agent central : valider cette échelle réduite (recommandé) ou la rejeter.
+- Zone d'essai réservée : rectangle X ∈ [-300, 300], Z ∈ [-150, 1 350], Y 80-350. Rien d'autre n'y est construit ; elle reste en dev.
+- Station : X ∈ [900, 5 700], Z ∈ [-400, 4 100], Y 100-1 500. Limite jouable = rectangle + crête infranchissable (même mécanique que `bounds` des pistes).
+- Terrain : généré par script reproductible (TrackBuilder pour les pistes, générateur de massif en Phase B), `StreamingEnabled = true` (proposé à la session Technique pour `default.project.json`, avec `StreamingMinRadius` ≈ 256, `StreamingTargetRadius` ≈ 1 024). Les objets logiques (portes, remontées) sont `Persistent`, le décor est `Atomic` par tronçon de ~150 studs.
+
+## 2. Carte (plein écran uniquement, pas de minimap)
+
+```
+ Nord (Z -400)
+        ▲ Pic Blanc (3 700, 1 500, -200)
+        │  Secteur EXPERT (Y 800-1 500) : 4 noires, 4 freeride (face est)
+        │      Télésiège Crête Blanche ▲        Téléski Le Couloir ▲
+        │  ─ ─ ─ Gare haute (3 500, 820, 1 200) ─ ─ ─
+        │  Secteur INTERMÉDIAIRE (Y 280-800) : 7 bleues, 6 rouges, snowpark
+        │      Télésiège Mélèzes ▲      Gare intermédiaire (3 300, 480, 1 900)
+        │  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─
+        │  Secteur DÉBUTANT (Y 120-280) : 5 vertes, 2 nocturnes
+        │      Télécabine Express du Village ▲   Tapis ×2, Téléski Écureuils
+        ▼ VILLAGE (3 200, 120, 3 600)   Lac Gelé (4 700, 150, 3 300)
+ Sud (Z 4 100)
+```
+
+## 3. Zones
+
+| Zone | Centre (x, y, z) | Emprise | Contenu | Priorité |
+|---|---|---|---|---|
+| Zone d'essai | (0, 300, 600) | 600×1 500 | piste_test (dev) | P0 |
+| Village central | (3 200, 120, 3 600) | 500×400, plateau Y=120 | place, office des pistes, location/boutique (hub UI), salon VIP, patinoire, gares bas des remontées, spawn | P1 |
+| Secteur débutant « Prairie » | (2 700, 190, 3 200) | 700×700 | 4 vertes + 1 retour village, 2 tapis, téléski Écureuils, zone tutoriel | P1 |
+| Secteur intermédiaire « Mélèzes » | (3 300, 480, 2 000) | 1 400×1 300 | 7 bleues, 6 rouges, gare intermédiaire, forêt | P1 |
+| Snowpark « Le Park » | (2 600, 430, 2 450) | 450×700 | 1 piste snowpark (modules sauts/rails/box/halfpipe), télésiège Le Park | P2 |
+| Secteur expert « Aiguille » | (3 600, 1 000, 900) | 1 300×1 200 | 4 noires, gare haute, crêtes | P2 |
+| Hors-piste / freeride « Face Est » | (4 800, 1 000, 1 000) | 1 000×1 500 | 4 freeride, couloirs, zones d'exploration (récompenses d'exploration via Economy) | P2 |
+| Sommet « Pic Blanc » | (3 700, 1 500, -200) | 300×300 | belvédère, point de vue, arrivée Le Couloir | P2 |
+| Lac Gelé | (4 700, 150, 3 300) | rayon 260 | lac gelé praticable, pêche/patinage à l'étude, arène de bataille de neige n°1 | P2 |
+| Arènes de bataille | (1 700, 300, 2 800) et lac | 350×350 chacune | `BattleArenas`, hors des pistes, jamais traversées par une piste | P2 |
+| Zones d'événement | (3 300, 140, 3 950) | 400×200 | `EventZones` : départ de courses, podium | P2 |
+
+Règle d'accès : un secteur n'est accessible aux joueurs que quand toutes ses pistes sont validées. Sinon : barrière physique + panneau « Fermé », et les remontées qui y mènent sont désactivées (`enabled = false` dans Config). Aucune zone inachevée ne doit être atteignable.
+
+## 4. Remontées (4 types, 8 appareils)
+
+Vitesse en studs/s (6 m/s ≈ 21), durée = longueur / vitesse + 10 s d'embarquement.
+
+| Id | Nom | Type | Bas (x,y,z) | Haut (x,y,z) | Longueur | Vitesse | Trajet | Capacité | Phase |
+|---|---|---|---|---|---|---|---|---|---|
+| `tapis_petitpas` | Le Petit Pas | tapis | (2 750, 125, 3 500) | (2 750, 150, 3 380) | 123 | 7 | 18 s | 12 | B |
+| `tapis_flocon` | Le Flocon | tapis | (2 900, 135, 3 350) | (2 900, 165, 3 200) | 153 | 7 | 22 s | 12 | B |
+| `teleski_ecureuils` | Les Écureuils | téléski | (2 600, 150, 3 300) | (2 650, 270, 2 800) | 517 | 11 | 47 s | 1 par plateau, intervalle 6 s | B |
+| `telecabine_village` | Express du Village | télécabine 8 | (3 150, 125, 3 500) | (3 300, 480, 1 900) | 1 645 | 21 | 78 s | 8/cabine, 1 cabine/10 s | B |
+| `telesiege_melezes` | Les Mélèzes | télésiège 4 | (3 300, 480, 1 900) | (3 500, 820, 1 200) | 804 | 18 | 45 s | 4/siège, 1 siège/6 s | B |
+| `telesiege_park` | Le Park | télésiège 3 | (2 500, 330, 2 900) | (2 650, 430, 2 450) | 485 | 14 | 35 s | 3/siège | B |
+| `telesiege_crete` | Crête Blanche | télésiège 6 | (3 500, 820, 1 200) | (3 650, 1 250, 500) | 835 | 18 | 46 s | 6/siège | B |
+| `teleski_couloir` | Le Couloir | téléski | (3 650, 1 250, 500) | (3 700, 1 500, -150) | 700 | 12 | 58 s | 1 par plateau | B |
+
+Valeurs de capacité = plafond par appareil ; le nombre de joueurs réel est borné par le serveur (quota décidé après tests, visée 40-50 joueurs/serveur). Chaque remontée est un module de config `Config/Lifts` (id, type, `path` en points, vitesse, intervalle, `enabled`, stations).
+
+## 5. Pistes (budget de lancement : 29)
+
+| Secteur | Nombre | Répartition | Départ → arrivée (Y) | Longueur type (studs) | Temps moyen |
+|---|---|---|---|---|---|
+| Débutant | 5 | 5 vertes (1 = retour village) | 280 → 125 | 600-1 100 | 30-50 s |
+| Intermédiaire | 7 bleues + 6 rouges | | 820 → 480 / 280 | 900-2 000 | 40-90 s |
+| Expert | 4 noires | | 1 500 → 820 | 1 400-2 200 | 55-100 s |
+| Freeride | 4 | hors balisage damé | 1 300 → 700 | libres | libre |
+| Nocturnes | 2 | 1 verte (Veillée), 1 bleue (Étoile) éclairées | 280 → 125 / 480 → 125 | 800-1 400 | 40-70 s |
+| Snowpark | 1 | | 430 → 300 | 700 | 40-60 s |
+
+Chaque piste = un fichier `Config/Tracks/<id>.luau` au schéma de `INTERFACES.md`, validé par `tests/tracks.luau` avant tout chargement. Ordre de production : (1) `piste_test`, (2) 2 vertes + 1 retour village (Prairie), (3) 3 bleues, (4) rouges, (5) noires, (6) freeride, (7) park.
+Chaque secteur a au moins une piste de retour vers le village jusqu'au bas (aucun cul-de-sac sans remontée).
+
+## 6. Phase B (après validation)
+1. **Village** : plateau, bâtiments modulaires, place centrale, spawn, signalétique (panneaux de secteur et de piste aux couleurs de difficulté, plans d'orientation = ouvre la carte plein écran). Modèles Blender demandés ci-dessous.
+2. **LiftService** (`ServerScriptService/Lifts`) :
+   - Mouvement **déterministe en fonction du temps serveur** (`t0` + `Workspace:GetServerTimeNow()`) : position d'un siège = `path(s0 + vitesse·t mod L)`. Aucune physique par siège ni mise à jour réseau par siège.
+   - Embarquement par `ProximityPrompt`/zone d'attente : le serveur attribue un siège libre (file par appareil, quota), pose l'état `Riding` côté `PlayerData` transitoire (jamais sauvegardé).
+   - Le client anime localement sièges et câble à partir de `t0` ; le personnage du passager est positionné **par le client propriétaire** sur la position attendue (pas de CFrame serveur à 60 Hz), le serveur vérifie toutes les secondes l'écart attendu/réel (tolérance 12 studs) et éjecte au besoin.
+   - Débarquement automatique à l'arrivée avec vitesse de sortie vers la piste ; déconnexion en trajet : le serveur libère le siège immédiatement (événement `PlayerRemoving`), aucun état résiduel, aucune sauvegarde de position.
+   - Anti-exploit : embarquement refusé si trop loin (>15 studs de la station), si déjà en trajet, si remontée `enabled = false` ; rate limit sur les remotes.
+   - Tests Lune : logique pure (`LiftLogic` : position à t, file/attribution des sièges, libération à la déconnexion, quota) ; le reste en checklist Studio.
+3. **Signalétique** : panneaux de piste (nom, difficulté, longueur), flèches de direction, balisage, panneaux de danger (hors-piste, avalanche décorative), filets/piquets (déjà générés pour la piste test).
+
+## 7. Modèles Blender demandés à l'agent central (liste précise)
+Style : photoréaliste, pas de low poly ; origine au sol, 1 unité Blender = 1 stud ; LOD1/LOD2 si > 5 k triangles.
+
+| Nom | Taille (studs, L×H×P) | Notes |
+|---|---|---|
+| `Tree_Spruce_A/B/C` | 8×30×8 / 10×36×10 / 7×24×7 | épicéas enneigés, ≤ 3 k tri LOD0, LOD1 ≤ 600 |
+| `Tree_Larch_A/B` | 9×28×9 | mélèzes automne/hiver |
+| `Rock_Cliff_A/B/C` | 20×14×16 / 32×22×24 / 12×8×10 | falaises/blocs enneigés |
+| `Chalet_A/B/C` | 40×28×32 / 32×24×28 / 56×30×40 | bois, toit enneigé, fenêtres lumineuses nuit |
+| `Shop_Rental`, `Office_Pistes`, `Lodge_VIP` | 60×30×44 | bâtiments fonctionnels du village |
+| `Gondola_Cabin`, `Gondola_StationBottom/Top` | 8×9×8 · 70×30×40 | cabine à 8 places |
+| `Chair_4`, `Chair_6`, `Chair_3` | 9×7×4 / 13×7×4 / 7×7×4 | fixes, avec pince |
+| `Pylon_Lift_A/B` | 4×40×4 / 5×55×5 | pylône à poulies |
+| `Dragline_Plate`, `Carpet_Belt`, `Carpet_Canopy` | 2×6×2 · 6×1×30 · 8×4×30 | tapis couvert |
+| `Sign_Trail_Green/Blue/Red/Black/Freeride` | 4×8×0,5 | panneaux de piste |
+| `Pole_Marker`, `Net_Fence_8` | 0,5×5×0,5 · 8×4×0,2 | piquets, filet |
+| `Lamp_Night` | 2×18×2 | éclairage nocturne |
+
+En attendant, la génération utilise des **repères de remplacement** (arbres en cylindre+sphère, taggés `PlaceholderTree`, piquets en Part) remplaçables sans changer les positions.
+
+## 8. Checklist Studio (non exécutée — rien n'a été testé dans Studio)
+- [ ] `rojo serve`/plugin : la place se charge, `Workspace.Tracks.piste_test` apparaît, aucune erreur dans Output.
+- [ ] Le terrain correspond à `TrackKit.heightAt` (pas de trous, pas de marches visibles hors médaillon de crête ; vérifier l'axe de médiane des virages 4 et 5).
+- [ ] La piste est lisible : bosse (s≈160), saut (s≈480-540), neige profonde (s≈960-1050, côté droit), 4 points de contrôle, porte d'arrivée.
+- [ ] Impossible de quitter la zone jouable en skiant (crête), les piquets orange marquent la limite.
+- [ ] Temps de génération < 20 s, pas de perte de tick serveur ; mémoire raisonnable ; streaming actif sans pop visible.
+- [ ] Mobile : `StreamingEnabled` actif, FPS stables sur le tronçon de départ.
+- [ ] Phase B : remontées — embarquement/débarquement à 1, 10, 40 joueurs ; déconnexion en trajet ; rejoindre un serveur pendant que les sièges bougent (positions identiques pour tous).
+
+## 9. Risques
+- Terrain par voxels de 4 studs : bosses de moins de 2 studs approximées (occupation partielle) ; la physique de glisse doit lire la hauteur réelle (raycast), pas `heightAt`.
+- Médiane des virages serrés : la hauteur hors zone jouable peut présenter une légère marche (invisible sous la crête/forêt).
+- Aucune validation Roblox : `WriteVoxels` et `Region3` utilisés selon la documentation, à exécuter dans Studio avant toute confiance.
