@@ -12,11 +12,11 @@ Mis à jour par l'agent central. État au 2026-12-12 : projet vierge (aucun code
 | Neige › Interface, tutoriel, carte & localisation | H | sonnet | claude/ski-interface |
 | Neige › Boutique Robux & personnalisation | I, L | sonnet | claude/ski-boutique |
 IDs lancés le 2026-12-12 (préfixe session_0164z8) : Technique `QQFjL1MjhkVyigh8Lb`, Glisse `QQ5UT6MqjHyZPYR7Q6`, Montagne `QQ33qXkpPQqnka5YRQ`, Économie `QPsugJ1Y1FL7aDQURU`.
-Non encore créées (attendent le socle : Config/Remotes/PlayerData/Economy et la glisse) : Compétitions/batailles/multijoueur, Interface/tutoriel/carte, Boutique Robux/personnalisation.
+Lancées le 2026-12-12 après le socle (claude/ski-integration) : Compétitions `QQSgPyb2WZ8usysJmg`, Interface `QSV2b6LCK8RqbXuo4A`, Boutique `QR6sJsrGhBh9ZRu1vn`.
 Plus tard (P2, pas encore créées) : PNJ/IA, Audio, Météo/jour-nuit, Social/clubs. Modélisation 3D Blender : cette session de gestion (brief dans `ARCHITECTURE.md`).
 
 ## Systèmes et statuts
-Tous : « À développer » (rien n'existe). Jalon Phase 1 = prototype de glisse jouable (une piste, ski, snowboard, caméra, commandes PC/mobile/manette, chrono, chute) pour valider les sensations avant de construire la montagne.
+Socle technique (Config, Remotes, PlayerData, Economy, AntiExploit, Analytics) : écrit + exécuté en tests Lune (107), non testé en Studio. Modèle économique + Progression/Missions : logique pure testée (393 tests), non câblée. Plan de station : livré, validé. Le reste : « À développer ». Jalon Phase 1 = prototype de glisse jouable (une piste, ski, snowboard, caméra, commandes PC/mobile/manette, chrono, chute) pour valider les sensations avant de construire la montagne.
 
 ## Dépendances principales
 PlayerData + Config + Remotes (Technique) → tout le reste. Glisse → Compétitions, Freestyle, Tutoriel. Piste/Tracks (Montagne) → Compétitions, Missions, Carte. Economy → Compétitions, Missions, Boutique. Boutique dépend d'Economy et d'Inventaire.
