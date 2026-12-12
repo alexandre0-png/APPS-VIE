@@ -83,6 +83,14 @@ local function keyFor(userId)
 	return "Zoo_" .. userId
 end
 
+-- Ecriture du profil joueur : profil temporaire (mode test Studio) = rien a ecrire, donc « reussi » (jamais d'appel au store).
+local function persistProfile(player)
+	if DataService.isEphemeral(player) then
+		return true
+	end
+	return DataService.save(player)
+end
+
 local function retryOptions()
 	return {
 		attempts = SaveCfg.Attempts,
@@ -260,16 +268,23 @@ function ZooService.attach(player)
 		Counter = 0,
 	}
 	records[player] = rec
-	if not store then
-		rec.Failed = true
-		warn("[WildRush] zoo non charge pour " .. player.Name .. " : " .. tostring(storeError))
-		return false
+	local result
+	if profile and profile.Ephemeral == true then
+		-- mode test Studio (profil temporaire) : zoo neuf en memoire, aucune lecture ni ecriture de DataStore
+		rec.Ephemeral = true
+		result = { status = "empty" }
+	else
+		if not store then
+			rec.Failed = true
+			warn("[WildRush] zoo non charge pour " .. player.Name .. " : " .. tostring(storeError))
+			return false
+		end
+		result = SaveRetry.load({
+			load = function(_, key)
+				return store:GetAsync(key)
+			end,
+		}, keyFor(player.UserId), retryOptions())
 	end
-	local result = SaveRetry.load({
-		load = function(_, key)
-			return store:GetAsync(key)
-		end,
-	}, keyFor(player.UserId), retryOptions())
 	if records[player] ~= rec then
 		return false -- le joueur est parti pendant le chargement
 	end
@@ -370,6 +385,7 @@ function ZooService.view(player)
 		rewardMult = ZooService.rewardMult(player),
 	})
 	view.Failed = rec.Failed
+	view.Ephemeral = rec.Ephemeral == true -- mode test Studio : le client affiche la banniere « rien n'est sauvegarde »
 	return view
 end
 
@@ -613,7 +629,7 @@ local function applyName(player, rec, data, name)
 		return { ok = false, reason = "left" }
 	end
 	-- D3 : le credit consomme est sauvegarde AVANT le zoo. Il n'est rendu que si l'ecriture du zoo echoue.
-	if not DataService.save(player) then
+	if not persistProfile(player) then
 		rec.State.name = before
 		data.ZooNameCredits = (data.ZooNameCredits or 0) + 1
 		rec.Dirty = true
@@ -701,6 +717,9 @@ function ZooService.grantPurchase(player, productKey, receiptId)
 	if not rec or (rec.Failed or rec.Loading) then
 		return false, "zoo_unavailable"
 	end
+	if rec.Ephemeral then
+		return false, "ephemeral" -- mode test Studio : aucun achat reel n'est accorde ni confirme
+	end
 	local ok, reason = ZooShop.grantPurchase(rec.State, productKey, receiptId)
 	if ok then
 		rec.Dirty = true
@@ -733,6 +752,10 @@ ZooService.tick = tickAll
 
 function ZooService.save(player)
 	local rec = records[player]
+	if rec and rec.Ephemeral and not (rec.Failed or rec.Loading) then
+		rec.Dirty = false
+		return true -- mode test Studio : l'etat vit en memoire, rien n'est ecrit (jamais d'appel au DataStore)
+	end
 	if not rec or (rec.Failed or rec.Loading) or not store then
 		return false
 	end

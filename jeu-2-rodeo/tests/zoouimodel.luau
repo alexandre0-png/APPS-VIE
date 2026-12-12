@@ -462,6 +462,62 @@ do
 	check("titre : elision et pluriel", Model.habitatTitle("Elephant"):find("^Habitat des ") ~= nil)
 end
 
+-- ETAT DU PANNEAU : jamais de rectangle vide -------------------------------------------------------------------
+do
+	local Theme = require("../src/ReplicatedStorage/WildRush/Theme")
+	local loading = Model.panelState(nil, 0)
+	check("panneau : sans vue, avant 4 s = chargement lisible", loading.Kind == "loading" and loading.Text ~= "")
+	check("panneau : sans vue a 3,9 s = encore chargement", Model.panelState(nil, 3.9).Kind == "loading")
+	local timeout = Model.panelState(nil, 4)
+	check(
+		"panneau : sans vue apres 4 s = indisponible avec texte exact et Reessayer",
+		timeout.Kind == "unavailable"
+			and timeout.CanRetry == true
+			and timeout.Title == "ZOO"
+			and timeout.Text == "Zoo indisponible : la sauvegarde n'a pas pu être chargée"
+	)
+	check("panneau : delai de 4 s", Model.VIEW_TIMEOUT == 4)
+	check(
+		"panneau : vue en echec (profil / zoo failed) = indisponible",
+		Model.panelState({ Failed = true }, 0).Kind == "unavailable"
+	)
+	check("panneau : vue vide = indisponible", Model.panelState({}, 0).Kind == "unavailable")
+	check(
+		"panneau : vue sans habitats = indisponible",
+		Model.panelState({ Menu = {}, Layout = {} }, 0).Kind == "unavailable"
+	)
+	check("panneau : vue de mauvais type = indisponible", Model.panelState("x", 0).Kind == "unavailable")
+	local ready = Model.panelState(view, 0)
+	check("panneau : vue valide = prete, sans banniere", ready.Kind == "ready" and ready.Banner == nil)
+	check("panneau : la vue reelle du serveur est exploitable", Model.isUsableView(view))
+	local eph = {}
+	for k, v in pairs(view) do
+		eph[k] = v
+	end
+	eph.Ephemeral = true
+	check(
+		"panneau : mode test Studio = pret + banniere",
+		Model.panelState(eph, 0).Kind == "ready"
+			and Model.panelState(eph, 0).Banner == "Mode test Studio : rien n'est sauvegardé"
+	)
+	-- lisibilite : texte blanc / jaune sur le fond sombre et sur les lignes (fond = contour eclairci de 8 %)
+	local bg, white, gold = Theme.Palette.Outline, Theme.Palette.White, Theme.Palette.GuideYellow
+	local row = {}
+	for i = 1, 3 do
+		row[i] = bg[i] + (white[i] - bg[i]) * 0.08
+	end
+	check("contraste : texte blanc sur le fond du panneau >= 7", Model.contrast(white, bg) >= 7)
+	check("contraste : texte blanc sur une ligne >= 7", Model.contrast(white, row) >= 7)
+	check("contraste : pieces (jaune) sur le fond >= 7", Model.contrast(gold, bg) >= 7)
+	check(
+		"contraste : texte blanc sur les boutons (bleu / vert / rouge) >= 3",
+		Model.contrast(white, Theme.Button.Blue) >= 3
+			and Model.contrast(white, Theme.Button.Green) >= 3
+			and Model.contrast(white, Theme.Button.Red) >= 3
+	)
+	check("contraste : noir sur noir detecte", Model.contrast(bg, bg) < 1.01)
+end
+
 print(("zoouimodel : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then
 	process.exit(1)

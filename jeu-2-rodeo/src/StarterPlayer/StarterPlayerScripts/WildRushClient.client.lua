@@ -2204,7 +2204,14 @@ setHubControls = function(on)
 	bossButton.Visible = on
 end
 function hubState.refreshSavePill()
-	savePill.Visible = hubState.saveFailed and not inRun
+	if hubState.ephemeral and not hubState.saveFailed then
+		savePill.Text = "Mode test Studio : rien n'est sauvegardé"
+		savePill.BackgroundColor3 = Color3.fromRGB(50, 90, 150)
+	else
+		savePill.Text = HudLayout.SaveUnavailableText
+		savePill.BackgroundColor3 = Color3.fromRGB(150, 45, 40)
+	end
+	savePill.Visible = (hubState.saveFailed or hubState.ephemeral == true) and not inRun
 end
 hubState.applyRaceHud("hub")
 
@@ -2364,6 +2371,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		zooButton.Visible = zooEnabled and not active
 		setCoins(data.Coins)
 		hubState.saveFailed = data.SaveFailed == true
+		hubState.ephemeral = data.Ephemeral == true -- mode test Studio : profil temporaire, banniere discrete
 		hubState.refreshSavePill() -- pastille discrete en haut (une ligne), plus de grande banniere
 		messageLabel.Text = "BIENVENUE ! RECORD : " .. tostring(data.Best or 0)
 	elseif action == "Progress" then
