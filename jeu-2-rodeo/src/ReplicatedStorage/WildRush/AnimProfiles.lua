@@ -75,7 +75,8 @@ AnimProfiles.Species = {
 	Leopard = { Arch = "Feline", freq = 1.05, headBias = -0.08 },
 	Cheetah = { Arch = "Feline", freq = 1.35, leg = 1.15, spine = 1.6 },
 	Ostrich = { Arch = "Bird", neck = 0.28, wing = 0.35 }, -- V5 : ailes Aile_G/D battent un peu en course
-	Vulture = { Arch = "Flyer", wing = 0.9 },
+	-- Vautour : VOLANT (fly = 1) : il bat des ailes en permanence (meme a l'arret, il est en l'air), pattes repliees.
+	Vulture = { Arch = "Flyer", wing = 0.9, fly = 1 },
 	Crocodile = { Arch = "Reptile", tail = 1.4 },
 	Gorilla = { Arch = "Primate" },
 	LionAncestral = { Arch = "Feline", freq = 0.8, leg = 1.1, headBias = -0.05 },
@@ -131,6 +132,10 @@ AnimProfiles.Species = {
 	Mouflon = { Arch = "Quad", freq = 1.05, leg = 0.9, headBias = -0.1, neck = 0.08 },
 	Marmot = { Arch = "Quad", freq = 1.3, leg = 0.9, headBias = 0.0, tail = 0.5 },
 	Ptarmigan = { Arch = "Bird", freq = 1.0, leg = 0.8, wing = 0.5 },
+	-- Lot ART BIBLE V3 « animaux autres » : especes hors catalogue (modeles prets, inertes tant qu'elles n'y sont pas).
+	Bison = { Arch = "Heavy", freq = 1.1, leg = 0.85, headBias = -0.15, tail = 0.8 },
+	Camel = { Arch = "Quad", freq = 0.8, leg = 0.8, headBias = 0.05, neck = 0.12, neckLag = 0.25 },
+	Flamingo = { Arch = "Bird", freq = 0.8, leg = 0.8, wing = 0.4, neck = 0.25, neckLag = 0.3 },
 }
 
 -- Bornes des reglages d'un profil (verifiees par tests/animrig.luau).
@@ -145,6 +150,7 @@ AnimProfiles.Bounds = {
 	trunk = { 0, 0.8 },
 	wing = { 0, 1.2 },
 	mane = { 0, 2 },
+	fly = { 0, 1 },
 }
 
 function AnimProfiles.hasProfile(species: string): boolean
@@ -175,6 +181,7 @@ function AnimProfiles.pose(species: string, state: string, t: number, speed01: n
 	local arch = AnimProfiles.Archetypes[prof.Arch]
 	local s = clamp01(speed01)
 	local ph = ((seed or 0) % 1000) / 1000
+	local fly = prof.fly or 0 -- archetype volant (vautour) : ailes qui battent en permanence, pattes repliees
 	local out = {}
 	local fMul, lMul = prof.freq or 1, prof.leg or 1
 	local gaitFreq = arch.freq * fMul * (0.55 + 0.75 * s)
@@ -192,8 +199,8 @@ function AnimProfiles.pose(species: string, state: string, t: number, speed01: n
 	end
 	local g = t * gaitFreq + ph
 
-	-- Jambes et bras : marche/galop
-	if moving then
+	-- Jambes et bras : marche/galop (pas pour un volant : ses pattes restent repliees)
+	if moving and fly == 0 then
 		for group, off in pairs(arch.offs) do
 			local sign = 1
 			add(out, group, sign * amp * math.sin((g + off) * TAU), 0, 0)
@@ -228,9 +235,21 @@ function AnimProfiles.pose(species: string, state: string, t: number, speed01: n
 	end
 	if prof.wing then
 		local flap = (moving or state == "jump" or state == "buck") and 1 or 0.12
-		local w = prof.wing * flap * math.sin(t * 3.2 * TAU + ph * TAU)
+		-- volant : battement permanent, plus lent en plane (repos) que pousse (course)
+		flap = math.max(flap, fly * (moving and 1 or 0.75))
+		local wf = fly > 0 and (moving and 2.6 or 1.6) or 3.2
+		local w = prof.wing * flap * math.sin(t * wf * TAU + ph * TAU)
 		add(out, "WingL", 0, 0, w)
 		add(out, "WingR", 0, 0, -w)
+		if fly > 0 then
+			-- oscillation du vol : la tete et la queue compensent le battement, pattes repliees vers l'arriere
+			local bob = math.cos(t * wf * TAU + ph * TAU)
+			add(out, "Head", -0.12 * fly * bob, 0.05 * fly * math.sin(t * 0.4 * TAU), 0)
+			add(out, "Neck", 0.08 * fly * bob, 0, 0)
+			add(out, "Tail", 0.18 * fly * bob, 0, 0)
+			add(out, "LegL", -0.5 * fly, 0, 0)
+			add(out, "LegR", -0.5 * fly, 0, 0)
+		end
 	end
 
 	-- Etats ponctuels

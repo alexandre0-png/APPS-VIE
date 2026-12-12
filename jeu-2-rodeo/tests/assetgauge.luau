@@ -371,7 +371,17 @@ do
 		chinesedragon = "ChineseDragon",
 	}
 	local tooLong, gaugeBad, seen = {}, {}, 0
-	for _, dir in ipairs({ "art/out/models", "art/out/models_iles", "art/out/animaux_base" }) do
+	-- Lots ART BIBLE V3 (art/out/<lot>/manifest_<lot>.json) d'abord : ils remplacent les modeles v1/v4 de la meme espece.
+	local dirs, done = {}, {}
+	for _, sub in ipairs(fs.readDir("art/out")) do
+		if sub ~= "models" and sub ~= "models_iles" and sub ~= "preview" and fs.isDir("art/out/" .. sub) then
+			table.insert(dirs, "art/out/" .. sub)
+		end
+	end
+	table.sort(dirs)
+	table.insert(dirs, "art/out/models_iles")
+	table.insert(dirs, "art/out/models")
+	for _, dir in ipairs(dirs) do
 		for _, file in ipairs(fs.readDir(dir)) do
 			if file:match("^manifest_.*%.json$") then
 				local serde = require("@lune/serde")
@@ -379,8 +389,9 @@ do
 				for name, v in pairs(data) do
 					local short = name:gsub("^animal_", "")
 					local species = key[short] or (short:sub(1, 1):upper() .. short:sub(2))
-					local h = Assets.AnimalHeight[species]
-					if h then
+					local h = not done[species] and Assets.AnimalHeight[species]
+					if h and name:match("^animal_") then
+						done[species] = true
 						seen += 1
 						local len = (v.max[2] - v.min[2]) / v.height
 						local wid = (v.max[1] - v.min[1]) / v.height
