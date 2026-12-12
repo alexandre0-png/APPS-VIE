@@ -218,7 +218,7 @@ task.spawn(function()
 
 		local caption = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.93, 0), Size = UDim2.new(0.92, 0, 0, 40), BackgroundTransparency = 1, Font = FONT, TextSize = 20, TextColor3 = COL.yellow, TextWrapped = true, Text = "", Active = false }, cine)
 		make("UITextSizeConstraint", { MinTextSize = 11, MaxTextSize = 18 }, caption)
-		local skipBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0.02, 0), Size = UDim2.fromOffset(110, 34), BackgroundColor3 = COL.yellow, Text = "Passer ▶", Font = FONT, TextSize = 15, TextColor3 = Color3.fromRGB(43, 34, 0) }, cine)
+		local skipBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12), Size = UDim2.fromOffset(120, 44), BackgroundColor3 = COL.yellow, Text = "Passer ▶", Font = FONT, TextSize = 15, TextColor3 = Color3.fromRGB(43, 34, 0) }, cine)
 		corner(skipBtn, 10)
 		local lastShot = 0
 		local host = {
@@ -273,10 +273,18 @@ task.spawn(function()
 			runner.skip(os.clock())
 			stop()
 		end)
-		UserInputService.InputBegan:Connect(function(input)
-			if runner.isActive() and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch or input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.ButtonB) then
+		-- Refonte du début de jeu : passe d'un toucher, d'un clic, de N'IMPORTE QUELLE touche ou d'un bouton de manette (pas le stick) ; connexion rendue à la fin
+		local inputConn
+		inputConn = UserInputService.InputBegan:Connect(function(input, processed)
+			if not runner.isActive() then
+				inputConn:Disconnect()
+				return
+			end
+			local pad = input.UserInputType == Enum.UserInputType.Gamepad1 and string.sub(input.KeyCode.Name, 1, 6) == "Button"
+			if not processed and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.Keyboard or pad) then
 				runner.skip(os.clock())
 				stop()
+				inputConn:Disconnect()
 			end
 		end)
 		task.delay(CK.MAX_SECONDS + 2, stop) -- sécurité : la caméra revient de force
@@ -289,3 +297,90 @@ task.spawn(function()
 	end
 end)
 
+---------------------------------------------------------------- Première visite : un rayon jaune vers le portail SOLO (refonte « début de jeu sans friction »)
+-- Le nouveau joueur ne savait pas quoi faire après le survol : un seul message (« Marche dans le cercle SOLO ») et un seul rayon vers le portail solo du
+-- mode arène (pièce PortalZone1, attribut Size = 1, sans Mode). Le rayon disparaît dès qu'il est dans un cercle de portail, après 120 s, ou au retour d'une
+-- partie (jamais montré à un joueur qui connaît déjà le hub). Purement visuel : aucune action serveur. Aucune erreur si une pièce manque.
+task.spawn(function()
+	local ok, err = pcall(function()
+		local CollectionService = game:GetService("CollectionService")
+		local t0 = os.clock()
+		while player:GetAttribute("HubFirst") == nil and os.clock() - t0 < 12 do
+			task.wait(0.25)
+		end
+		if player:GetAttribute("HubFirst") ~= true or player:GetAttribute("ReturnVisit") then
+			return
+		end
+		local pg = player:WaitForChild("PlayerGui")
+		local tw = os.clock()
+		repeat -- attend la fin du survol d'accueil (un seul message à la fois)
+			task.wait(0.5)
+			local cine = pg:FindFirstChild("HubCine")
+		until not (cine and cine.Enabled) and os.clock() - tw > 3 or os.clock() - tw > 20
+		local function soloPad()
+			for _, z in ipairs(CollectionService:GetTagged("PortalZone")) do
+				if z:IsA("BasePart") and z:GetAttribute("Size") == 1 and z:GetAttribute("Mode") == nil then
+					return z
+				end
+			end
+			return nil
+		end
+		local function inAnyPortal(rootPart)
+			for _, z in ipairs(CollectionService:GetTagged("PortalZone")) do
+				if z:IsA("BasePart") then
+					local d = Vector3.new(rootPart.Position.X - z.Position.X, 0, rootPart.Position.Z - z.Position.Z).Magnitude
+					if d <= 9 then
+						return true
+					end
+				end
+			end
+			return false
+		end
+		toast("👉 Marche dans le cercle SOLO (rayon jaune) pour jouer.", "info")
+		local beam = Instance.new("Beam")
+		beam.Name = "HubGuideBeam"
+		beam.Width0, beam.Width1 = 0.6, 0.6
+		beam.Color = ColorSequence.new(COL.yellow)
+		beam.Transparency = NumberSequence.new(0.25)
+		beam.LightEmission = 1
+		beam.FaceCamera = true
+		beam.Enabled = false
+		beam.Parent = workspace
+		local a0, a1 = nil, nil
+		local start = os.clock()
+		while os.clock() - start < 120 do
+			local char = player.Character
+			local rootPart = char and char:FindFirstChild("HumanoidRootPart")
+			local pad = soloPad()
+			if rootPart and inAnyPortal(rootPart) then
+				break
+			end
+			if rootPart and pad then
+				if not (a0 and a0.Parent == rootPart) then
+					a0 = Instance.new("Attachment") -- recréée à chaque nouveau personnage (l'ancienne part avec lui)
+					a0.Parent = rootPart
+				end
+				if not (a1 and a1.Parent == pad) then
+					a1 = Instance.new("Attachment")
+					a1.Position = Vector3.new(0, 1, 0)
+					a1.Parent = pad
+				end
+				beam.Attachment0, beam.Attachment1 = a0, a1
+				beam.Enabled = true
+			else
+				beam.Enabled = false
+			end
+			task.wait(0.3)
+		end
+		beam:Destroy()
+		if a0 then
+			a0:Destroy()
+		end
+		if a1 then
+			a1:Destroy()
+		end
+	end)
+	if not ok then
+		warn("[Hub] guidage vers le portail abandonné : " .. tostring(err))
+	end
+end)

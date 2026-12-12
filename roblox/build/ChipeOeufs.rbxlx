@@ -16230,7 +16230,7 @@ OffersData.EGG_MIN_HATCHED = 5 -- (proposé) l'offre d'œuf n'apparaît qu'aprè
 OffersData.TITLE_MAX, OffersData.TEXT_MAX = 28, 90
 
 -- Contexte qui interdit toute offre (et fait ranger la carte ouverte) : vol, cinématique, combat, œuf porté, poursuite, éclosion en cours, chrono de château, menu ouvert.
-OffersData.BUSY = { "flying", "cinematic", "inCombat", "carrying", "chased", "hatching", "castleTimer", "menuOpen" }
+OffersData.BUSY = { "flying", "cinematic", "inCombat", "carrying", "chased", "hatching", "castleTimer", "menuOpen", "tutorial" } -- tutorial : tutoriel en cours (le Pack de départ attend la fin)
 
 -- Offres fixes, par ordre de priorité. `when` = drapeau de ctx qui les déclenche ; `kind` = « product » (Config.PRODUCTS) ou « pass » (Config.PASSES).
 -- `calm` = n'apparaît que dans un moment calme (ctx.calm), jamais en pleine action. `random` est lu dans la définition du Config (PolicyService).
@@ -23043,83 +23043,53 @@ end
 
 return Graphics
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX62"><Properties><string name="Name">Onboarding</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Onboarding
--- TUTORIEL UNIFIÉ (v2, remplace la séquence en 5 étapes du lot 17 et les anciennes chaînes d'astuces Config.TUTORIAL / Config.nextHint côté HUD) : logique PURE
--- (aucun service Roblox, aucun os.time : le SERVEUR passe `now` en secondes).
+-- TUTORIEL UNIFIÉ (v3, refonte « début de jeu sans friction » : 5 étapes au lieu de 7) : logique PURE (aucun service Roblox, aucun os.time : le SERVEUR passe `now`).
 -- Usage : local O = Onboarding.new(Config.ONBOARDING)   (cfg facultative : les valeurs absentes ou invalides prennent Onboarding.DEFAULTS)
--- Séquence FIXE de 7 étapes, une seule action attendue par étape :
---   1 harvest : « récolter / chiper »  : validée quand le profil compte au moins 1 œuf chipé (fait `stolen`)
---   2 egg     : « l'œuf à la base »    : validée quand le SERVEUR voit le joueur dans sa base (fait `near`)
---   3 hatch   : « éclosion »           : validée quand le profil a au moins 1 éclosion (fait `hatched`)
---   4 dex     : « inventaire / dex »   : validée par l'accusé « seen:dex » (le joueur a ouvert la Collection) ET au moins 1 éclosion côté serveur
---   5 house   : « maison et accueil des pets » : validée quand la maison atteint le niveau houseLevel (fait `level`, lu côté serveur)
---   6 economy : « économie »           : validée quand le revenu réellement versé atteint earnGoal pièces (événement `earn`)
---   7 arena   : « premier pet à l'arène » : validée quand le serveur démarre un combat de tour (événement `arena`)
--- Garde-fous : une étape ne se valide QUE par le type d'événement qui lui correspond (les autres sont ignorés), avec des valeurs numériques saines ; on ne saute jamais
--- d'étape ; une étape reste affichée au moins minDwell secondes ; le client n'envoie jamais de fait : seuls « Passer » (onbSkip), « Rejouer » (onbReplay) et l'accusé
--- d'ouverture de la Collection (onbSeen, liste blanche) existent côté client, et ils ne font qu'avancer / terminer / rejouer le tutoriel (aucune récompense).
+-- Séquence FIXE de 5 étapes, une seule action attendue par étape, chacune VALIDÉE TOUTE SEULE par un fait lu côté serveur (aucun bouton « J'ai compris ») :
+--   1 harvest : « chiper un œuf »        : validée quand le profil compte au moins 1 œuf chipé (fait `stolen`)
+--   2 egg     : « l'œuf à la base »      : validée quand le SERVEUR voit le joueur dans sa base (fait `near`)
+--   3 hatch   : « éclosion »             : validée quand le profil a au moins 1 éclosion (fait `hatched`)
+--   4 economy : « premières pièces »     : validée quand le revenu réellement versé atteint earnGoal pièces (événement `earn`)
+--   5 arena   : « premier combat »       : validée quand le serveur démarre un combat de tour (événement `arena`)
+-- Les anciennes étapes « Collection » (accusé client) et « maison niveau 2 » (trop longue) sont retirées : elles bloquaient les débutants.
+-- Chaque étape est PASSABLE seule (`next`, bouton « Passer › » de la carte, un appui) ; le tutoriel entier se coupe avec `skip` (menu Plus).
+-- Garde-fous : une étape ne se valide QUE par le type d'événement qui lui correspond, avec des valeurs numériques saines ; une étape reste affichée au moins minDwell
+-- secondes ; le client n'envoie jamais de fait : seuls « Passer l'étape » (onbNext), « Arrêter » (onbSkip), « Rejouer » (onbReplay) existent côté client, et ils ne
+-- font qu'avancer / terminer / rejouer le tutoriel (aucune récompense).
 -- Après stepSeconds sans progrès, l'étape affiche son texte d'aide (jamais de validation automatique).
--- Champ de profil `onb` = { v, step, at, prog, skip, done } : step 1..7 = étape en cours, 8 = terminé ; at = début de l'étape (secondes, 0 = pas encore démarrée) ;
--- prog = pièces de revenu comptées pour l'étape 6 ; skip = passé par le joueur ; done = nombre de fois où la séquence a été menée à son terme ou passée
--- (mémorisé par joueur). Un tutoriel terminé ou passé ne repart QUE sur demande explicite du joueur (`replay`, bouton « Rejouer le tutoriel »), jamais tout seul
--- (rebirth compris : le serveur reporte `onb`).
--- Migration : `migrate(saved)` est idempotente. Profil sans `onb` (v13 actuel) : un profil neuf (0 éclosion et moins de legacyPlayedSeconds de jeu) démarre la séquence ;
--- tout autre profil existant est marqué terminé (legacy), SANS rien modifier d'autre. Un `onb` v1 (5 étapes) est converti par identifiant d'étape, un `onb` v2 est
--- seulement assaini, jamais réinitialisé.
+-- Champ de profil `onb` = { v, step, at, prog, skip, done } : step 1..5 = étape en cours, 6 = terminé ; at = début de l'étape (secondes, 0 = pas encore démarrée) ;
+-- prog = pièces de revenu comptées pour l'étape 4 ; skip = passé par le joueur ; done = nombre de fois où la séquence a été menée à son terme ou passée.
+-- Un tutoriel terminé ou passé ne repart QUE sur demande explicite du joueur (`replay`), jamais tout seul (rebirth compris : le serveur reporte `onb`).
+-- Migration : `migrate(saved)` est idempotente. Profil sans `onb` : un profil neuf (0 éclosion et moins de legacyPlayedSeconds de jeu) démarre la séquence ;
+-- tout autre profil existant est marqué terminé (legacy), SANS rien modifier d'autre. Un `onb` v1 (5 étapes) ou v2 (7 étapes) est converti par identifiant
+-- d'étape (Collection et maison -> premières pièces), un `onb` v3 est seulement assaini, jamais réinitialisé.
 -- Style : pas de `+=`, pas de `continue`, valeurs douteuses gardées par type avant toute comparaison.
 local Onboarding = {}
 
-Onboarding.VERSION = 2
+Onboarding.VERSION = 3
+Onboarding.TEXT_MAX = 52 -- caractères au plus par consigne : la carte d'objectif (196 px, 2 lignes) ne déborde jamais
 
 Onboarding.DEFAULTS = {
 	enabled = true,
 	stepSeconds = 45, -- durée visée par étape : au-delà, le texte d'aide remplace le texte normal
 	minDwell = 3, -- secondes minimales d'affichage d'une étape avant qu'elle puisse être validée (le texte est lu, pas d'enchaînement instantané)
-	earnGoal = 10, -- étape 3 : pièces de revenu à voir tomber
-	houseLevel = 2, -- étape 4 : niveau de maison à atteindre
+	earnGoal = 10, -- étape 4 : pièces de revenu à voir tomber
+	houseLevel = 2, -- (v2, gardé pour compatibilité de la configuration : plus d'étape « maison »)
 	legacyPlayedSeconds = 120, -- profil sans `onb`, 0 éclosion et moins de temps de jeu que ça : considéré neuf
 }
 
--- Étapes : kind = type d'événement accepté, text = consigne, hint = aide après stepSeconds, target = cible de la flèche du client (home / arena / wild).
--- `v1` = identifiant de l'étape équivalente de l'ancienne séquence (migration).
+-- Étapes : kind = type d'événement accepté, text = consigne, hint = aide après stepSeconds, target = cible du guidage client (wild / home / arena).
+-- `old` = identifiants équivalents des anciennes séquences (v1 et v2) pour la migration.
 Onboarding.STEPS = {
-	{
-		id = "harvest",
-		kind = "tick",
-		target = "wild",
-		text = "🥚 Récolte : maintiens le bouton devant un œuf pour le chiper (évite le gardien 🐕).",
-		hint = "🌿 L'enclos sauvage a des œufs sans gardien : approche d'un œuf et maintiens le bouton.",
-	},
-	{ id = "egg", kind = "tick", target = "home", v1 = "gift", text = "🏠 Rapporte ton œuf dans ta base : reste près de lui.", hint = "🏠 Retourne dans ta base : ton œuf t'y attend." },
-	{ id = "hatch", kind = "tick", target = "home", v1 = "hatch", text = "🐣 Touche l'œuf pour l'aider à éclore : regarde ce que tu obtiens !", hint = "🐣 Patience : l'éclosion arrive dans quelques secondes." },
-	{ id = "dex", kind = "seen", target = "home", text = "📖 Ouvre ta Collection (bouton Pets) pour voir ton nouveau pet.", hint = "📖 Touche « Pets » dans la barre du bas pour ouvrir la Collection." },
-	{
-		id = "house",
-		kind = "tick",
-		target = "home",
-		v1 = "house",
-		text = "🏠 Éclos d'autres œufs : tes pets s'installent dans ta maison et la font grandir.",
-		hint = "🛒 Achète un œuf au marché et pose-le dans ta base.",
-	},
-	{
-		id = "economy",
-		kind = "earn",
-		target = "home",
-		v1 = "income",
-		text = "🪙 Tes pets gagnent des pièces tout seuls : attends d'en voir tomber, puis dépense-les à la Boutique.",
-		hint = "💤 Bouge un peu : les pièces ne tombent que si tu es actif.",
-	},
-	{
-		id = "arena",
-		kind = "arena",
-		target = "arena",
-		v1 = "arena",
-		text = "⚔️ Envoie ton pet à l'Arène : choisis ton équipe puis lance l'étage 1.",
-		hint = "⚔️ Va au portail de l'Arène, compose une équipe et lance l'étage 1.",
-	},
+	{ id = "harvest", kind = "tick", target = "wild", old = { "harvest" }, text = "🥚 Chipe un œuf : maintiens le bouton devant lui.", hint = "🌿 Suis le rayon jaune jusqu'à l'enclos sauvage." },
+	{ id = "egg", kind = "tick", target = "home", old = { "egg", "gift" }, text = "🏠 Rapporte ton œuf dans ta base.", hint = "🏠 Suis le rayon jaune : ta base t'attend." },
+	{ id = "hatch", kind = "tick", target = "home", old = { "hatch" }, text = "🐣 Ton œuf éclot : touche-le pour l'aider !", hint = "🐣 Reste près de ton œuf : il éclot bientôt." },
+	{ id = "economy", kind = "earn", target = "home", old = { "economy", "income", "dex", "house" }, text = "🪙 Tes pets gagnent des pièces : bouge un peu.", hint = "💤 Les pièces tombent si tu es actif : bouge !" },
+	{ id = "arena", kind = "arena", target = "arena", old = { "arena" }, text = "⚔️ Touche ⚔️ à droite et lance l'étage 1.", hint = "⚔️ Bouton ⚔️ : choisis un pet puis Combattre." },
 }
 
--- Accusés acceptés pour l'événement « seen » (liste blanche : id d'écran -> id d'étape qu'il valide).
-Onboarding.SEEN = { dex = "dex" }
+-- Accusés acceptés pour l'événement « seen » (liste blanche : id d'écran -> id d'étape qu'il valide). v3 : plus aucune étape n'attend un accusé client.
+Onboarding.SEEN = {}
 
 local N = #Onboarding.STEPS
 local MAX_TIME = 4e9
@@ -23182,35 +23152,48 @@ function Onboarding.new(cfgIn)
 		}
 	end
 
-	-- Conversion d'un `onb` de l'ancienne séquence (v1 : gift, hatch, income, house, arena) vers la séquence unifiée : l'étape en cours est retrouvée par identifiant.
-	-- Terminé reste terminé, passé reste passé ; une étape en cours est mappée (gift -> egg, income -> economy), les faits déjà acquis la valideront aussitôt.
-	local V1 = { "gift", "hatch", "income", "house", "arena" }
-	function O.fromV1(old)
+	-- Conversion d'un `onb` d'une ancienne séquence (v1 : 5 étapes, v2 : 7 étapes) vers la séquence v3 : l'étape en cours est retrouvée par identifiant (STEPS[i].old).
+	-- Terminé reste terminé, passé reste passé ; une étape retirée (Collection, maison) devient « premières pièces » ; les faits déjà acquis valideront aussitôt.
+	local OLD = {
+		[1] = { "gift", "hatch", "income", "house", "arena" },
+		[2] = { "harvest", "egg", "hatch", "dex", "house", "economy", "arena" },
+	}
+	function O.fromOld(old, ver)
+		local list = OLD[ver] or OLD[1]
 		local raw = O.sanitize(old)
 		if not raw then
 			return O.default()
 		end
-		local oldStep = int(old.step, 1, 6, 1)
-		if oldStep > #V1 then
-			return finished(1)
+		local oldStep = int(old.step, 1, #list + 1, 1)
+		if oldStep > #list then
+			return finished(raw.done > 0 and raw.done or 1)
 		end
-		local want = V1[oldStep]
+		local want = list[oldStep]
 		local idx = 1
 		for i, st in ipairs(Onboarding.STEPS) do
-			if st.v1 == want then
-				idx = i
+			for _, id in ipairs(st.old) do
+				if id == want then
+					idx = i
+				end
 			end
 		end
-		return { v = Onboarding.VERSION, step = idx, at = raw.at, prog = raw.prog, skip = raw.skip, done = raw.skip and 1 or 0 }
+		local done = raw.done
+		if ver ~= 2 then
+			done = raw.skip and 1 or 0
+		end
+		return { v = Onboarding.VERSION, step = idx, at = raw.at, prog = idx == 4 and raw.prog or 0, skip = raw.skip, done = done }
+	end
+	O.fromV1 = function(old)
+		return O.fromOld(old, 1)
 	end
 
 	-- Migration idempotente depuis un profil sauvegardé (nil ou table). Retourne le champ `onb` à poser ; ne touche à rien d'autre.
 	function O.migrate(saved)
 		if type(saved) == "table" and type(saved.onb) == "table" then
-			if saved.onb.v == 2 then
+			if saved.onb.v == Onboarding.VERSION then
 				return O.sanitize(saved.onb)
 			end
-			return O.fromV1(saved.onb)
+			return O.fromOld(saved.onb, saved.onb.v == 2 and 2 or 1)
 		end
 		if type(saved) ~= "table" then
 			return O.default()
@@ -23258,6 +23241,22 @@ function Onboarding.new(cfgIn)
 		return true
 	end
 
+	-- « Passer › » : le joueur saute l'étape en cours (une seule), sans récompense. La dernière étape passée termine la séquence (done + 1).
+	-- Retourne (avancé, info) : info = "step" | "done", ou "inactive".
+	function O.next(st, now)
+		if not O.active(st) then
+			return false, "inactive"
+		end
+		st.step = int(st.step, 1, N, 1) + 1
+		st.at = isnum(now) and now >= 0 and math.floor(now) or 0
+		st.prog = 0
+		if st.step > N then
+			st.done = int(st.done, 0, 1000, 0) + 1
+			return true, "done"
+		end
+		return true, "step"
+	end
+
 	-- Rejeu demandé par le joueur (bouton « Rejouer le tutoriel ») : seulement quand la séquence est terminée ou passée ; repart de l'étape 1, `done` est conservé.
 	-- Retourne vrai si l'état a changé. `enabled = false` (interrupteur de Config) l'interdit.
 	function O.replay(st)
@@ -23293,8 +23292,8 @@ function Onboarding.new(cfgIn)
 		}
 	end
 
-	-- Événement serveur. kind : "tick" (arg = faits { near, hatched, level, stolen }), "earn" (arg = pièces versées), "seen" (arg = id d'écran de Onboarding.SEEN,
-	-- arg2 = faits { hatched } lus côté serveur), "arena" (arg ignoré).
+	-- Événement serveur. kind : "tick" (arg = faits { near, hatched, stolen }), "earn" (arg = pièces versées), "seen" (arg = id d'écran de Onboarding.SEEN,
+	-- facts = faits { hatched } lus côté serveur ; v3 : aucune étape ne l'attend), "arena" (arg ignoré).
 	-- Retourne (avancé, info) : info = "step" | "done" si avancé, sinon la raison ("inactive", "wrong_step", "bad_arg", "bad_now", "dwell", "unmet").
 	function O.event(st, kind, arg, now, facts)
 		if not O.active(st) then
@@ -23322,8 +23321,6 @@ function Onboarding.new(cfgIn)
 				met = arg.near == true
 			elseif step.id == "hatch" then
 				met = isnum(arg.hatched) and arg.hatched >= 1
-			elseif step.id == "house" then
-				met = isnum(arg.level) and arg.level >= cfg.houseLevel
 			end
 		elseif kind == "seen" then
 			if type(arg) ~= "string" or Onboarding.SEEN[arg] ~= step.id then
@@ -30566,9 +30563,10 @@ end
 
 return Trade
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX86"><Properties><string name="Name">TourPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/TourPlan   (lot 24, G_SUIVI_DEMANDES P4-4)
--- PLAN PUR de la CINÉMATIQUE DE DÉPART (visite guidée des 10 lieux) : aucun service Roblox, aucune Instance, déterministe, jamais d'erreur.
+-- PLAN PUR de la CINÉMATIQUE DE DÉPART (visite guidée : 5 lieux essentiels, 14 s ; refonte « début de jeu sans friction », ex-10 lieux en 34 s) : aucun service Roblox, aucune Instance, déterministe, jamais d'erreur.
 -- Les positions de caméra sont DÉRIVÉES des repères réels de la carte (Config.Map2, Config.TERR, Config.CAROUSEL, MapGeo.groundY, base du joueur),
--- jamais écrites en dur ; un repère absent ou invalide prend un repli documenté (REPLI ci-dessous) et le plan reste complet (10 prises).
+-- jamais écrites en dur ; un repère absent ou invalide prend un repli documenté (REPLI ci-dessous) et le plan reste complet (#ORDER prises).
+-- Passable d'UN appui (toucher, clic, n'importe quelle touche, bouton) dès la première image : skipOnTap = true.
 -- Toutes les prises sont en coordonnées MONDE (ancre « abs » de Cinematics.client = CFrame identité) : le client n'a qu'à appliquer pos/look.
 -- Sous-titres : courts (<= TEXT_MAX caractères), affichés en ÉCRAN par Cinematics (bandeau bas), jamais en 3D : rien ne passe à travers un mur.
 -- Entrées :
@@ -30583,20 +30581,21 @@ return Trade
 local TourPlan = {}
 
 TourPlan.ID = "tour"
-TourPlan.SHOT_SECONDS = 3.4 -- durée d'une prise (10 prises : 34 s, passables à tout moment)
+TourPlan.SHOT_SECONDS = 2.8 -- durée d'une prise (5 prises : 14 s, passables à tout moment)
 TourPlan.TEXT_MAX = 84 -- longueur maximale d'un sous-titre (lisible sur téléphone en 2 lignes)
-TourPlan.MAX_TOTAL = 45
--- Ordre de la visite : on part de la base (4 prises sans grand saut), on traverse la place, puis on va vers les zones lointaines.
-TourPlan.ORDER = { "base", "house", "sell", "upgrades", "shop", "eggs", "kiosk", "pen", "wild", "arena" }
+TourPlan.MAX_TOTAL = 15 -- demande utilisateur : visite de 15 s au plus
+-- Ordre de la visite : la base, la boutique, puis l'enclos sauvage (premier vol), les domaines gardés et l'arène. Les autres lieux (maison, vente,
+-- améliorations, carrousel, kiosque) gardent leur prise calculée dans `build` (plan.extra) mais ne sont plus filmés : le tutoriel y mène au bon moment.
+TourPlan.ORDER = { "base", "shop", "pen", "wild", "arena" }
 TourPlan.PLACES = {
-	base = { title = "Ta base", text = "Voici ta base : tes œufs et tes pets y sont à l'abri." },
+	base = { title = "Ta base", text = "Voici ta base : rapporte-y tes œufs, ils y éclosent." },
 	house = { title = "Ta maison", text = "Ta maison grandit avec tes pets : plus elle est grande, plus tu gagnes." },
 	sell = { title = "Vendre", text = "Vends un œuf ou un pet depuis le menu Pets : pièces gagnées, place libérée." },
 	upgrades = { title = "Améliorations", text = "Agrandis ta base et protège-la des voleurs : clôture, alarme, caméra." },
-	shop = { title = "La boutique", text = "Dans la halle, la boutique vend des œufs, des bonus et des objets." },
+	shop = { title = "La boutique", text = "La halle : œufs, bonus et objets contre tes pièces." },
 	eggs = { title = "Les œufs", text = "Au carrousel, chaque œuf affiche sa rareté et son prix : achète, puis fais éclore." },
 	kiosk = { title = "Le kiosque", text = "Le kiosque et ses vendeurs : chaque étal a sa spécialité." },
-	pen = { title = "L'enclos sauvage", text = "L'enclos sauvage : des œufs sans gardien, parfaits pour débuter." },
+	pen = { title = "L'enclos sauvage", text = "L'enclos sauvage : des œufs sans gardien. Commence ici !" },
 	wild = { title = "Les zones sauvages", text = "Les domaines des brigands : œufs plus rares, gardiens aux aguets !" },
 	arena = { title = "L'arène", text = "L'arène : fais combattre tes pets et grimpe la tour des Dresseurs." },
 }
@@ -30679,10 +30678,10 @@ function TourPlan.build(Config, geo, base)
 	if baseFallback then
 		fallbacks.base = true
 	end
-	local shots = {}
+	local byKey = {}
 	local function add(key, pos, toPos, look)
 		local p = TourPlan.PLACES[key]
-		shots[#shots + 1] = { key = key, anchor = "abs", pos = pos, toPos = toPos, look = look, toLook = look, dur = TourPlan.SHOT_SECONDS, text = p.text, place = p.title, fade = true }
+		byKey[key] = { key = key, anchor = "abs", pos = pos, toPos = toPos, look = look, toLook = look, dur = TourPlan.SHOT_SECONDS, text = p.text, place = p.title, fade = true }
 	end
 	-- Repère d'un lieu de la carte : (x, z) ou le repli donné (et le lieu est noté dans `fallbacks`).
 	local function landmark(key, t, fbx, fbz)
@@ -30783,7 +30782,17 @@ function TourPlan.build(Config, geo, base)
 		local p1, p2, lk = framing(x, y, z, ex - x, ez - z, r + 34, 34, 2)
 		add("arena", p1, p2, lk)
 	end
-	return { id = TourPlan.ID, shots = shots, fallbacks = fallbacks, skipOnTap = false }
+	local shots, extra, filmed = {}, {}, {}
+	for _, key in ipairs(TourPlan.ORDER) do
+		shots[#shots + 1] = byKey[key]
+		filmed[key] = true
+	end
+	for key, shot in pairs(byKey) do
+		if not filmed[key] then
+			extra[key] = shot
+		end
+	end
+	return { id = TourPlan.ID, shots = shots, extra = extra, fallbacks = fallbacks, skipOnTap = true }
 end
 
 -- Déjà vue ? Seul `true` compte (profil corrompu : chaîne, nombre, table -> « pas vue », jamais d'erreur).
@@ -30892,7 +30901,7 @@ TooltipsData.BY_NAME = {
 	-- lot 26 (P4-5) : boutons fixes ajoutés ou agrandis au lot 26
 	EvolveButton = { title = "Évolution", text = "Sacrifie 3 doublons de même rareté pour faire évoluer un pet.", icon = "ui_etoile" },
 	MiniMapToggle = { title = "Carte", text = "Affiche ou masque la mini-carte : ta base, les zones et les portails.", icon = "ui_etoile" },
-	SkipHit = { title = "Passer le tutoriel", text = "Touche deux fois pour passer. Tu peux le rejouer depuis le menu Plus.", icon = "r_parchemin_xp" },
+	SkipHit = { title = "Passer l'étape", text = "Saute cette étape du tutoriel. Menu Plus : l'arrêter ou le rejouer.", icon = "r_parchemin_xp" },
 	Hit = { title = "Frapper le boss", text = "Chaque coup compte : à plusieurs, le boss collectif tombe plus vite.", icon = "ui_epee" },
 }
 
@@ -32566,7 +32575,7 @@ function Lot7.dropSlot(s, i)
 end
 Lot7.PASSIVE = {
 
- sync = true, shopEv = true, seasonView = true, top = true, ravenList = true, cineSeen = true, evoPreview = true, onbSkip = true, onbSeen = true, onbReplay = true, hatchSeen = true }
+ sync = true, shopEv = true, seasonView = true, top = true, ravenList = true, cineSeen = true, evoPreview = true, onbSkip = true, onbNext = true, onbSeen = true, onbReplay = true, hatchSeen = true }
 
 function hatch(s, i, quiet)
 	local d = s.data
@@ -34809,7 +34818,7 @@ function actions.newbieOff(s)
 	end
 end
 
--- Lot 17 : onboarding. Le serveur décide de tout (Onboarding.lua) : le client ne fournit AUCUN fait, seul « Passer » (onbSkip) existe et ne fait que terminer le tutoriel.
+-- Lot 17 : onboarding. Le serveur décide de tout (Onboarding.lua) : le client ne fournit AUCUN fait ; « Passer l'étape » (onbNext) et « Arrêter » (onbSkip) ne font qu'avancer ou terminer.
 function L15.onb(s, kind, arg, facts)
 	local d = s.data
 	if not L15.Onb.active(d.onb) then
@@ -34821,7 +34830,7 @@ function L15.onb(s, kind, arg, facts)
 			notify(s.player, "🎉 Tutoriel terminé : à toi de jouer !", "buy")
 			tele.event(s.player, "onboarding", "tut_done")
 		else
-			tele.event(s.player, "onboarding", "tut_step" .. tostring(d.onb.step)) -- étape atteinte (2 à 7) ; noms fermés dans Telemetry.ONBOARDING
+			tele.event(s.player, "onboarding", "tut_step" .. tostring(d.onb.step)) -- étape atteinte (2 à 5) ; noms fermés dans Telemetry.ONBOARDING
 		end
 		RState:FireClient(s.player, snapshot(s))
 	end
@@ -34843,6 +34852,23 @@ end
 function actions.onbSkip(s)
 	if L15.Onb.skip(s.data.onb) then
 		tele.event(s.player, "onboarding", "tut_skip")
+		RState:FireClient(s.player, snapshot(s))
+	end
+end
+
+-- Refonte du début de jeu : « Passer › » saute l'étape EN COURS seulement (aucune récompense), une demande par seconde au plus (un double appui ne saute pas deux étapes).
+function actions.onbNext(s)
+	local t = os.clock()
+	if s.onbNextAt and t - s.onbNextAt < 1 then
+		return
+	end
+	s.onbNextAt = t
+	local advanced, info = L15.Onb.next(s.data.onb, os.time())
+	if advanced then
+		tele.event(s.player, "onboarding", info == "done" and "tut_done" or "tut_next")
+		if info == "done" then
+			notify(s.player, "🎉 Tutoriel terminé : à toi de jouer !", "buy")
+		end
 		RState:FireClient(s.player, snapshot(s))
 	end
 end
@@ -38398,6 +38424,7 @@ do
 			towerQuotaExhausted = b.day == now // 86400 and b.fights >= Config.TOWER.dailyFights + L16.arenaExtra(s),
 			inCombat = s.battle ~= nil or s.pvpPending == true, carrying = #s.carry > 0, castleTimer = s.castle ~= nil, flying = s.flying == true,
 			calm = s.battle == nil and s.castle == nil and #s.carry == 0 and os.clock() - (s.lastSteal or 0) > 60,
+			tutorial = L15.Onb.active(d.onb), -- refonte du début de jeu : aucune offre (Pack de départ compris) pendant le tutoriel : un seul message à la fois
 		}
 		for k, v in pairs(flags or {}) do
 			ctx[k] = v
@@ -51435,7 +51462,7 @@ Telemetry.METRICS = {
 --   niveau de maison, étage, palier de saison), version (LogCustomEvent « version_<Config.BUILD> », une fois par session).
 Telemetry.KINDS = { custom = true, economy = true, funnel = true, onboarding = true, progression = true, version = true }
 Telemetry.FUNNEL = { shop_view = 1, card_open = 2, prompt = 3, receipt = 4 }
-Telemetry.ONBOARDING = { join = 1, first_hatch = 2, first_battle_win = 3, first_shop_view = 4, tut_step2 = 5, tut_step3 = 6, tut_step4 = 7, tut_step5 = 8, tut_done = 9, tut_skip = 10, tut_step6 = 11, tut_step7 = 12, tut_replay = 13 } -- lot 17 : étapes du tutoriel serveur (une par étape franchie, 3 s minimum entre deux : sous le débit de la file)
+Telemetry.ONBOARDING = { join = 1, first_hatch = 2, first_battle_win = 3, first_shop_view = 4, tut_step2 = 5, tut_step3 = 6, tut_step4 = 7, tut_step5 = 8, tut_done = 9, tut_skip = 10, tut_step6 = 11, tut_step7 = 12, tut_replay = 13, tut_next = 14 } -- lot 17 : étapes du tutoriel serveur (une par étape franchie, 3 s minimum entre deux : sous le débit de la file)
 Telemetry.PROGRESSION = { house = true, tower = true, season = true }
 Telemetry.QUEUE_MAX = 16
 Telemetry.GAP = 1
@@ -51946,13 +51973,7 @@ make("UIListLayout", { Padding = UDim.new(0, 4), HorizontalAlignment = Enum.Hori
 local hint = text(hudRoot, { Size = UDim2.fromOffset(260, 44), TextSize = 14, TextColor3 = COL.dark, BackgroundColor3 = COL.yellow, BackgroundTransparency = 0, TextWrapped = true, Text = "", Visible = false })
 corner(hint, 12)
 
-local function toast(msg, iconKey)
-	for _, c in ipairs(toasts:GetChildren()) do
-		if c:IsA("TextLabel") and #toasts:GetChildren() > 3 then
-			c:Destroy()
-			break
-		end
-	end
+local function toastShow(msg, iconKey)
 	local accent = COL.panel
 	if msg:find("^🌟") then
 		accent = COL.yellow
@@ -51972,6 +51993,52 @@ local function toast(msg, iconKey)
 	local sc = make("UIScale", { Scale = 0.6 }, t)
 	TweenService:Create(sc, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	Debris:AddItem(t, 3.2)
+end
+-- Refonte du début de jeu : FILE D'ATTENTE des notifications. Au plus 3 à l'écran (avant : la 4e détruisait la plus ancienne avant qu'on la lise),
+-- un message identique déjà affiché ou en attente n'est pas répété, et rien ne s'affiche pendant une cinématique (les bandeaux noirs les cachaient) :
+-- les messages attendent la fin puis passent dans l'ordre.
+local toastQ = { list = {}, pumping = false }
+local function toastVisible()
+	local n = 0
+	for _, c in ipairs(toasts:GetChildren()) do
+		if c:IsA("TextLabel") then
+			n = n + 1
+		end
+	end
+	return n
+end
+local function toastPump()
+	while #toastQ.list > 0 and toastVisible() < 3 and player:GetAttribute("CineActive") ~= true do
+		local q = table.remove(toastQ.list, 1)
+		toastShow(q[1], q[2])
+	end
+	if #toastQ.list > 0 and not toastQ.pumping then
+		toastQ.pumping = true
+		task.delay(0.6, function()
+			toastQ.pumping = false
+			toastPump()
+		end)
+	end
+end
+local function toast(msg, iconKey)
+	if type(msg) ~= "string" or msg == "" then
+		return
+	end
+	for _, c in ipairs(toasts:GetChildren()) do
+		if c:IsA("TextLabel") and c.Text == msg then
+			return -- déjà à l'écran
+		end
+	end
+	for _, q in ipairs(toastQ.list) do
+		if q[1] == msg then
+			return -- déjà en attente
+		end
+	end
+	if #toastQ.list >= 6 then
+		table.remove(toastQ.list, 1) -- file bornée : les plus anciens messages en attente cèdent la place
+	end
+	toastQ.list[#toastQ.list + 1] = { msg, iconKey }
+	toastPump()
 end
 -- Lot 17 (idée 2, évolution des pets, DÉSACTIVÉE : Config.EVOLUTION.enabled = false) : réception seule. Le serveur répond sur « Evo » à evoPreview / evolve ;
 -- l'aperçu est gardé (L15.evoView) pour la future fiche « ✨ Évoluer » (non faite) ; aucun calcul ici, le serveur décide doublons, coût et interdits.
@@ -52382,6 +52449,11 @@ end
 -- Une carte compacte (titre, promesse, bouton vert « Jouer ») en haut au centre pendant Config.PROMISE.seconds ; le joueur peut agir pendant ce temps
 -- (l'œuf de départ éclot en quelques secondes). Une seule fois par session.
 local function showPromise()
+	-- Refonte du début de jeu : un profil neuf voit la visite des lieux tout de suite ; la carte de promesse passait SOUS les bandeaux noirs de la cinématique
+	-- (deux messages à la fois). Elle n'est donc montrée qu'aux joueurs qui n'ont pas de visite automatique, et se range dès qu'une cinématique démarre.
+	if state and Config.cineEnabled("tour") and type(state.story) == "table" and state.story.ch == 0 and state.hatched == 0 and not (type(state.cine) == "table" and state.cine.tour == true) then
+		return
+	end
 	local card = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -140), Size = UDim2.fromOffset(340, 122), BackgroundColor3 = COL.bg, ZIndex = 30 }, gui) -- lot 26 : 122 px pour un bouton de 44 px
 	corner(card, 20)
 	make("UIStroke", { Color = Color3.fromRGB(14, 24, 18), Thickness = 4 }, card)
@@ -52403,8 +52475,22 @@ local function showPromise()
 		Debris:AddItem(card, 0.5)
 	end
 	play.Activated:Connect(close)
+	local cineConn
+	cineConn = player:GetAttributeChangedSignal("CineActive"):Connect(function()
+		if player:GetAttribute("CineActive") == true then
+			close()
+		end
+		if closed and cineConn then
+			cineConn:Disconnect()
+		end
+	end)
 	TweenService:Create(card, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0, 10) }):Play()
-	task.delay(Config.PROMISE.seconds, close)
+	task.delay(Config.PROMISE.seconds, function()
+		close()
+		if cineConn then
+			cineConn:Disconnect()
+		end
+	end)
 end
 
 ---------------------------------------------------------------- Introduction (nouveaux joueurs uniquement)
@@ -53600,20 +53686,21 @@ function render()
 		if Config.Cinematics.replay and Config.cineEnabled("intro") then
 			addRow({ icon = "🎬", title = "Revoir l'intro", desc = "La ferme, Mère Poule et le but du jeu (tu peux la passer).", btn = "Lancer", btnColor = COL.green, onClick = replay("intro") })
 		end
-		if Config.Cinematics.replay and Config.cineEnabled("tour") then -- lot 24 : visite guidée des 10 lieux (jamais en combat, au château ou en danger)
-			addRow({ icon = "🗺️", title = "Revoir la visite des lieux", desc = "Base, maison, boutique, œufs, kiosque, enclos, zones sauvages, arène (tu peux la passer).", btn = "Lancer", btnColor = COL.green, onClick = replay("tour") })
+		if Config.Cinematics.replay and Config.cineEnabled("tour") then -- lot 24 : visite guidée des lieux (jamais en combat, au château ou en danger)
+			addRow({ icon = "🗺️", title = "Revoir la visite des lieux", desc = "Base, boutique, enclos sauvage, domaines gardés, arène (14 s, un appui la passe).", btn = "Lancer", btnColor = COL.green, onClick = replay("tour") })
 		end
-		if Config.ONBOARDING.enabled and Config.Cinematics.replay then -- tutoriel unifié : la séquence guidée (7 étapes) est rejouable depuis ce bouton
+		if Config.ONBOARDING.enabled and Config.Cinematics.replay then -- tutoriel unifié : la séquence guidée (5 étapes) est rejouable depuis ce bouton, ou arrêtée d'un appui
 			local running = state and type(state.onb) == "table"
 			addRow({
 				icon = "🎓", title = running and "Tutoriel en cours" or "Rejouer le tutoriel",
-				desc = running and "Suis la carte d'objectif en haut de l'écran (« Passer › » l'arrête)." or "Récolte, éclosion, Collection, maison, économie : la séquence guidée repart de l'étape 1.",
-				btn = running and "En cours" or "Rejouer", btnColor = running and COL.panel or COL.green,
+				desc = running and "« Passer › » saute une étape ; « Arrêter » coupe tout le tutoriel (tu pourras le rejouer ici)." or "Chiper, rapporter, éclosion, pièces, arène : la séquence guidée repart de l'étape 1.",
+				btn = running and "Arrêter" or "Rejouer", btnColor = running and COL.panel or COL.green,
 				onClick = function()
 					if running then
-						return toast("🎓 Le tutoriel est déjà en cours.")
+						RAction:FireServer("onbSkip") -- le serveur termine le tutoriel ; la carte d'objectif disparaît au prochain état reçu
+					else
+						RAction:FireServer("onbReplay")
 					end
-					RAction:FireServer("onbReplay")
 					hidePanel()
 				end,
 			})
@@ -53671,9 +53758,6 @@ function openPanel(name)
 	playSound("menu")
 	panel = { name = name, tab = tabsDef[name] and tabsDef[name][1][1] or "", confirm = false }
 	showPanel()
-	if name == "dex" and state and type(state.onb) == "table" and state.onb.id == "dex" then
-		RAction:FireServer("onbSeen", "dex") -- tutoriel unifié : accusé « Collection ouverte » (le serveur revérifie l'éclosion lui-même)
-	end
 	if name == "top" then
 		RAction:FireServer("top")
 	elseif name == "raven" then
@@ -53747,7 +53831,9 @@ local objCard = make("TextButton", { Size = UDim2.fromOffset(196, 78), Backgroun
 corner(objCard, 14)
 local objStroke = make("UIStroke", { Color = COL.panel, Thickness = 2 }, objCard)
 local objTitle = text(objCard, { Position = UDim2.fromOffset(8, 3), Size = UDim2.new(1, -16, 0, 17), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 14, TextColor3 = COL.yellow, Text = "", TextTruncate = Enum.TextTruncate.AtEnd })
-local objText = text(objCard, { Position = UDim2.fromOffset(8, 22), Size = UDim2.new(1, -16, 0, 34), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 14, TextColor3 = COL.text, TextWrapped = true, Text = "" })
+-- Refonte du début de jeu : le texte ne déborde plus de la carte (il chevauchait la barre de progression) : réduit seul jusqu'à 11 px pour tenir en 2 à 3 lignes.
+local objText = text(objCard, { Position = UDim2.fromOffset(8, 22), Size = UDim2.new(1, -16, 0, 36), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 14, TextColor3 = COL.text, TextWrapped = true, TextScaled = true, Text = "" })
+make("UITextSizeConstraint", { MinTextSize = 11, MaxTextSize = 14 }, objText)
 local objBarBg = make("Frame", { Position = UDim2.fromOffset(8, 63), Size = UDim2.new(1, -16, 0, 8), BackgroundColor3 = COL.bg }, objCard)
 corner(objBarBg, 4)
 local objBar = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = COL.green }, objBarBg)
@@ -53755,10 +53841,10 @@ corner(objBar, 4)
 objCard.Activated:Connect(function()
 	openPanel("quests")
 end)
--- lot 26 (P4-6) : « Passer › » = zone d'appui de 72 x 44 px (transparente) au coin haut droit de la carte ; la pastille visible (62 x 18) est l'enfant « Pill ».
--- La zone recouvre un coin du texte de la carte : pour qu'un appui à côté ne termine pas le tutoriel par erreur, il faut DEUX appuis (« Sûr ? › », 3 s).
-local skipBtn = make("TextButton", { Name = "SkipHit", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(72, 44), BackgroundTransparency = 1, Text = "", Visible = false, ZIndex = 3 }, objCard)
-local skipPill = make("TextLabel", { Name = "Pill", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 3), Size = UDim2.fromOffset(62, 18), BackgroundColor3 = COL.panel, Text = "Passer ›", Font = FONT, TextSize = 12, TextColor3 = COL.text, Active = false, ZIndex = 4 }, skipBtn)
+-- Refonte du début de jeu : « Passer › » est À DROITE de la carte (il ne recouvre plus son texte) : zone d'appui 58 x 44, pastille visible « Pill » 54 x 26.
+-- UN appui saute l'étape en cours seulement (onbNext, le serveur accepte une demande par seconde) ; « Arrêter » tout le tutoriel est dans le menu Plus.
+local skipBtn = make("TextButton", { Name = "SkipHit", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 4, 0, 0), Size = UDim2.fromOffset(58, 44), BackgroundTransparency = 1, Text = "", Visible = false, ZIndex = 3 }, objCard)
+local skipPill = make("TextLabel", { Name = "Pill", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(54, 26), BackgroundColor3 = COL.panel, Text = "Passer ›", Font = FONT, TextSize = 12, TextColor3 = COL.text, Active = false, ZIndex = 4 }, skipBtn)
 corner(skipPill, 9)
 local refreshObjective
 -- lot 24 : pendant une cinématique (visite des lieux), la carte d'objectif est masquée ; elle revient à la fin : la visite s'enchaîne sur le tutoriel
@@ -53774,41 +53860,38 @@ player:GetAttributeChangedSignal("CineActive"):Connect(function()
 		pcall(refreshObjective)
 	end
 end)
-local skipArm = { at = 0 } -- premier appui : armé pendant 3 s
-skipBtn:GetPropertyChangedSignal("Visible"):Connect(function()
-	skipArm.at = 0
-	skipPill.Text, skipPill.BackgroundColor3, skipPill.TextColor3 = "Passer ›", COL.panel, COL.text
-end)
+local skipArm = { at = -10, index = nil } -- dernier appui (anti double appui : un appui = une étape)
 skipBtn.Activated:Connect(function()
-	if os.clock() - skipArm.at > 3 then
-		skipArm.at = os.clock()
-		skipPill.Text, skipPill.BackgroundColor3, skipPill.TextColor3 = "Sûr ? ›", COL.yellow, COL.dark
-		local armed = skipArm.at
-		task.delay(3, function()
-			if skipArm.at == armed then
-				skipArm.at = 0
-				skipPill.Text, skipPill.BackgroundColor3, skipPill.TextColor3 = "Passer ›", COL.panel, COL.text
-			end
-		end)
+	if os.clock() - skipArm.at < 1.2 or not (state and type(state.onb) == "table") then
 		return
 	end
-	skipArm.at = 0
-	if state and type(state.onb) == "table" then
-		RAction:FireServer("onbSkip") -- lot 17 : le serveur termine le tutoriel ; l'objectif disparaît au prochain état reçu
+	if skipArm.index == state.onb.index then
+		return -- la demande pour cette étape est déjà partie (attente de l'état serveur)
 	end
-	skipBtn.Visible = false
-	refreshObjective()
+	skipArm.at, skipArm.index = os.clock(), state.onb.index
+	skipPill.Text = "…"
+	RAction:FireServer("onbNext") -- le serveur saute l'étape ; la carte change au prochain état reçu
+	task.delay(1.5, function()
+		skipPill.Text = "Passer ›"
+		skipArm.index = nil
+	end)
 end)
--- Étape courante des 3 premières secondes (nil : terminé, passé ou joueur déjà expérimenté).
+-- Étape courante du tutoriel (nil : terminé, passé ou joueur déjà expérimenté).
 local function onboardStep()
-	if state and type(state.onb) == "table" then -- lot 17 : séquence serveur des 5 premières minutes (prioritaire sur l'ancienne, texte et cible décidés par le serveur)
-		return { index = state.onb.index, total = state.onb.total, text = state.onb.text, target = state.onb.target, id = state.onb.id }
+	if state and type(state.onb) == "table" and type(state.onb.index) == "number" and type(state.onb.text) == "string" then -- séquence serveur (texte et cible décidés par le serveur)
+		local o = state.onb
+		local txt = o.text
+		if type(o.goal) == "number" and o.goal > 0 and type(o.prog) == "number" then
+			txt = txt .. " (" .. math.floor(o.prog) .. "/" .. o.goal .. ")" -- étape « premières pièces » : avancement visible
+		end
+		return { index = o.index, total = type(o.total) == "number" and o.total or o.index, text = txt, target = o.target, id = o.id }
 	end
 	-- vague 1 (A3-B1) : UNE seule source de guidage : la séquence serveur (state.onb). L'ancien onboarding en 4 étapes (ONBOARD2 de Config) n'est plus
 	-- appelé : il revenait (« Étape 2/4 : prends l'œuf de bienvenue ») quand le tutoriel était fini ou passé. « Passer » est enregistré côté serveur (onbSkip).
 	return nil
 end
 
+local objLast = { index = nil } -- dernière étape affichée : une étape franchie fait « rebondir » la carte (retour visuel, un seul message à la fois)
 function refreshObjective()
 	local ob = onboardStep()
 	if ob then
@@ -53817,9 +53900,18 @@ function refreshObjective()
 		objText.Text = ob.text
 		objStroke.Color = COL.yellow
 		skipBtn.Visible = true
-		TweenService:Create(objBar, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { Size = UDim2.fromScale(ob.index / ob.total, 1) }):Play()
+		if objLast.index and ob.index > objLast.index then
+			objStroke.Color = COL.green
+			local sc = objCard:FindFirstChild("StepPop") or make("UIScale", { Name = "StepPop", Scale = 1 }, objCard)
+			sc.Scale = 1.12
+			TweenService:Create(sc, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			playSound("claim")
+		end
+		objLast.index = ob.index
+		TweenService:Create(objBar, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { Size = UDim2.fromScale(math.clamp((ob.index - 1) / math.max(1, ob.total), 0, 1), 1) }):Play()
 		return
 	end
+	objLast.index = nil
 	skipBtn.Visible = false
 	local hq = state and henUi and henUi.objective(state) -- énigme de la Mère Poule : « 🐔 La Mère Poule t'appelle » puis « 📜 Berceuse du jour »
 	if hq then
@@ -53890,6 +53982,15 @@ offerClose.Activated:Connect(function()
 	end
 	hideOffer()
 end)
+-- Écran plein en cours (cinématique, éclosion 3D) : aucun autre message important ne s'ouvre par-dessus.
+function L15.overlayBusy()
+	if player:GetAttribute("CineActive") == true then
+		return true
+	end
+	local pg = player:FindFirstChild("PlayerGui")
+	local h3 = pg and pg:FindFirstChild("Hatch3D")
+	return h3 ~= nil and h3:IsA("ScreenGui") and h3.Enabled == true
+end
 -- Lot 16 : carte d'offre envoyée par le serveur (Offers.lua). Petite, sur un bord, ✕ toujours visible, aucun minuteur affiché ; rangée d'elle-même après 45 s
 -- ou dès qu'un menu s'ouvre. Un appui ouvre la fiche du kiosque (description, probabilités, ce que l'achat ne fait pas, prix).
 function L15.showOffer(o)
@@ -53902,8 +54003,17 @@ function L15.showOffer(o)
 	local token = offerToken
 	local def = Config.PRODUCTS[o.key] or Config.PASSES[o.key]
 	offerCard.Text = "   " .. ((def and def.emoji) or "🛒") .. " " .. tostring(o.title or "") .. " ›"
-	offerCard.Visible = not panelFrame.Visible
+	offerCard.Visible = false
 	task.spawn(function()
+		-- Refonte du début de jeu : un seul message important à la fois : l'offre attend la fin d'une cinématique ou d'un écran d'éclosion (60 s au plus)
+		local w0 = os.clock()
+		while token == offerToken and os.clock() - w0 < 60 and L15.overlayBusy() do
+			task.wait(0.5)
+		end
+		if token ~= offerToken then
+			return
+		end
+		offerCard.Visible = not panelFrame.Visible
 		local t0 = os.clock()
 		while token == offerToken and os.clock() - t0 < 45 do
 			if panelFrame.Visible then
@@ -54832,39 +54942,79 @@ RunService.RenderStepped:Connect(function(dt)
 end)
 
 ---------------------------------------------------------------- Flèche de guidage (faisceau jaune vers le prochain objectif)
-local guideBeam, guideA0, guideA1, guideTarget
+-- Refonte du début de jeu : les points d'attache sont RECRÉÉS s'ils ont été détruits avec l'ancien personnage (mort, réapparition) ou avec la cible (nid
+-- repris) : avant, `Parent = root` sur une attache détruite levait une erreur et arrêtait la boucle de guidage pour toute la session.
+local guide = { beam = nil, a0 = nil, a1 = nil, target = nil }
+local function guideAttach(old, parent)
+	if old and old.Parent == parent then
+		return old
+	end
+	local ok = old ~= nil and pcall(function()
+		old.Parent = parent
+	end)
+	if ok then
+		return old
+	end
+	local a = Instance.new("Attachment")
+	a.Name = "GuideAttach"
+	a.Parent = parent
+	return a
+end
 local function setGuide(target)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if not (target and root and target.Parent) then
-		if guideBeam then
-			guideBeam.Enabled = false
+		if guide.beam then
+			guide.beam.Enabled = false
 		end
-		guideTarget = nil
+		guide.target = nil
 		return
 	end
-	if not guideBeam then
-		guideA0 = Instance.new("Attachment")
-		guideA1 = Instance.new("Attachment")
-		guideBeam = Instance.new("Beam")
-		guideBeam.Attachment0 = guideA0
-		guideBeam.Attachment1 = guideA1
-		guideBeam.Width0 = 0.6
-		guideBeam.Width1 = 0.6
-		guideBeam.Color = ColorSequence.new(COL.yellow)
-		guideBeam.Transparency = NumberSequence.new(0.25)
-		guideBeam.LightEmission = 1
-		guideBeam.FaceCamera = true
-		guideBeam.Parent = workspace
+	if not (guide.beam and guide.beam.Parent) then
+		guide.beam = Instance.new("Beam")
+		guide.beam.Name = "GuideBeam"
+		guide.beam.Width0 = 0.6
+		guide.beam.Width1 = 0.6
+		guide.beam.Color = ColorSequence.new(COL.yellow)
+		guide.beam.Transparency = NumberSequence.new(0.25)
+		guide.beam.LightEmission = 1
+		guide.beam.FaceCamera = true
+		guide.beam.Parent = workspace
 	end
-	if guideA0.Parent ~= root then
-		guideA0.Parent = root
+	guide.a0 = guideAttach(guide.a0, root)
+	guide.a1 = guideAttach(guide.a1, target)
+	guide.target = target
+	guide.beam.Attachment0 = guide.a0
+	guide.beam.Attachment1 = guide.a1
+	guide.beam.Enabled = true
+end
+
+-- Étape « arène » : pas de lieu à rejoindre (le bouton ⚔️ ouvre l'arène partout) : le bouton ⚔️ pulse au lieu d'un rayon.
+local arenaHint = { stroke = nil, on = false }
+local function setArenaHint(on)
+	if arenaHint.on == on and not (on and not (arenaHint.stroke and arenaHint.stroke.Parent)) then
+		return -- (allumé mais bouton recréé, par exemple après une réapparition : on rattache la pulsation au nouveau bouton)
 	end
-	if guideTarget ~= target then
-		guideA1.Parent = target
-		guideTarget = target
+	arenaHint.on = on
+	local btn = player:FindFirstChild("PlayerGui") and player.PlayerGui:FindFirstChild("ArenaButton", true)
+	if not btn then
+		arenaHint.on = false -- bouton pas encore créé : nouvel essai au prochain passage
+		return
 	end
-	guideBeam.Enabled = true
+	if not (arenaHint.stroke and arenaHint.stroke.Parent == btn) then
+		arenaHint.stroke = make("UIStroke", { Name = "TutoPulse", Color = COL.yellow, Thickness = 3, Enabled = false }, btn)
+	end
+	arenaHint.stroke.Enabled = on
+	if on then
+		arenaHint.tok = (arenaHint.tok or 0) + 1
+		local tok = arenaHint.tok
+		task.spawn(function()
+			while arenaHint.on and arenaHint.tok == tok and arenaHint.stroke and arenaHint.stroke.Parent do
+				arenaHint.stroke.Transparency = 0.5 + 0.5 * math.sin(os.clock() * 6)
+				task.wait(0.05)
+			end
+		end)
+	end
 end
 
 task.spawn(function()
@@ -54879,7 +55029,10 @@ task.spawn(function()
 				henT = henUi.guideTarget(root)
 			end
 			if ob and ob.target == "home" then
-				target = player.RespawnLocation -- flèche vers la base : œuf offert (étape 1) ou œuf du tapis à poser (étape 3)
+				local sp = player.RespawnLocation
+				if sp and sp:IsA("BasePart") and (sp.Position - root.Position).Magnitude > 34 then
+					target = sp -- flèche vers la base ; déjà dans la base : plus de rayon (il pointait ses pieds)
+				end
 			elseif ob and ob.target == "belt" then
 				local w = workspace:FindFirstChild("World")
 				target = w and w:FindFirstChild("CentralBelt") -- tapis roulant du marché, vers (10, 0)
@@ -54889,13 +55042,19 @@ task.spawn(function()
 					end
 				end
 			elseif ob and ob.target == "wild" then
-				for _, pr in ipairs(CollectionService:GetTagged("StealPrompt")) do
-					local pp = pr.Parent
-					if pr:GetAttribute("Owner") == nil and pp and pp:IsA("BasePart") then
-						local W = Config.TERR.wild
-						if math.sqrt((pp.Position.X - W.x) ^ 2 + (pp.Position.Z - W.z) ^ 2) <= W.r + 2 then
-							target = pp -- un nid de l'enclos sauvage (75, -105)
-							break
+				if state.carry > 0 then
+					target = player.RespawnLocation -- œuf déjà en main : la flèche pointe la base (l'étape se valide au vol, le rayon ne contredit jamais le joueur)
+				else
+					local W, bd = Config.TERR.wild, math.huge
+					for _, pr in ipairs(CollectionService:GetTagged("StealPrompt")) do
+						local pp = pr.Parent
+						if pr:GetAttribute("Owner") == nil and pr.Enabled ~= false and pp and pp:IsA("BasePart") and W then
+							if math.sqrt((pp.Position.X - W.x) ^ 2 + (pp.Position.Z - W.z) ^ 2) <= W.r + 2 then
+								local dd = (pp.Position - root.Position).Magnitude
+								if dd < bd then
+									target, bd = pp, dd -- le nid LIBRE le plus proche de l'enclos sauvage
+								end
+							end
 						end
 					end
 				end
@@ -54922,7 +55081,11 @@ task.spawn(function()
 				target = w and w:FindFirstChild("TrainingTrack") -- piste d'entraînement (ancien tapis)
 			end
 		end
-		setGuide(target)
+		local okGuide, errGuide = pcall(setGuide, target)
+		if not okGuide then
+			warn("[Client] guidage : " .. tostring(errGuide))
+		end
+		pcall(setArenaHint, state ~= nil and type(state.onb) == "table" and state.onb.target == "arena" and player:GetAttribute("CineActive") ~= true)
 		pcall(refreshObjective) -- l'étape change avec la position et le compte à rebours de l'œuf
 		task.wait(0.5)
 	end
@@ -56054,7 +56217,7 @@ local CinematicKitMod = require(Shared:WaitForChild("CinematicKit"))
 local Kit = CinematicKitMod.new(Easing, Cinema)
 local Castle = require(Shared:WaitForChild("Castle"))
 local ZoneIntro = require(Shared:WaitForChild("ZoneIntro")) -- mission vol/gardiens : cinématique de première entrée dans chaque zone
-local TourPlan = require(Shared:WaitForChild("TourPlan")) -- lot 24 : visite guidée des 10 lieux (plan pur, repères réels de la carte)
+local TourPlan = require(Shared:WaitForChild("TourPlan")) -- lot 24 : visite guidée des lieux (plan pur, repères réels de la carte)
 local MapGeo = require(Shared:WaitForChild("MapGeo"))
 local UpgradeMod = require(Shared:WaitForChild("Upgrade")).new(Config, Easing)
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -56103,9 +56266,9 @@ end
 
 local caption = Instance.new("TextLabel")
 caption.BackgroundTransparency = 1
-caption.Size = UDim2.new(0.84, 0, 0.8, 0)
+caption.Size = UDim2.new(0.84, 0, 0.62, 0)
 caption.AnchorPoint = Vector2.new(0.5, 0.5)
-caption.Position = UDim2.fromScale(0.5, 0.5)
+caption.Position = UDim2.fromScale(0.5, 0.6)
 caption.Font = Enum.Font.GothamBold
 caption.TextColor3 = Color3.fromRGB(255, 244, 220)
 caption.TextStrokeTransparency = 0.5
@@ -56118,16 +56281,25 @@ limit.MaxTextSize = 28
 limit.MinTextSize = 12
 limit.Parent = caption
 
+-- Refonte du début de jeu : l'en-tête (« Visite des lieux : … 2/5 ») est dans le bandeau BAS, au-dessus du sous-titre : en haut à gauche il passait sous les
+-- boutons du menu Roblox et débordait sur « Tout passer » sur téléphone. Taille réduite seule si le texte est long (jamais de débordement).
 local header = Instance.new("TextLabel")
 header.BackgroundTransparency = 1
-header.Position = UDim2.fromOffset(16, 0)
-header.Size = UDim2.new(0.5, 0, 1, 0)
+header.AnchorPoint = Vector2.new(0.5, 0)
+header.Position = UDim2.new(0.5, 0, 0, 4)
+header.Size = UDim2.new(0.84, 0, 0.26, 0)
 header.Font = Enum.Font.GothamBold
-header.TextSize = 18
-header.TextXAlignment = Enum.TextXAlignment.Left
+header.TextSize = 16
+header.TextScaled = true
 header.TextColor3 = Color3.fromRGB(255, 214, 120)
 header.Text = ""
-header.Parent = topBar
+header.Parent = bottomBar
+do
+	local hl = Instance.new("UITextSizeConstraint")
+	hl.MaxTextSize = 16
+	hl.MinTextSize = 11
+	hl.Parent = header
+end
 
 local function button(text, xOffset, width)
 	local b = Instance.new("TextButton")
@@ -56169,7 +56341,7 @@ titleLimit.MaxTextSize = 54
 titleLimit.MinTextSize = 18
 titleLimit.Parent = titleCard
 
-local TITLES = { intro = "🎬 Il était une fois…", tutorial = "🎓 Comment jouer", firstZone = "🔓 Nouveau domaine", firstRare = "✨ Pet rare !", tour = "Visite des lieux" }
+local TITLES = { intro = "🎬 Il était une fois…", tutorial = "🎓 Comment jouer", firstZone = "🔓 Nouveau domaine", firstRare = "✨ Pet rare !", tour = "Visite des lieux" } -- (en-tête du bandeau bas)
 
 -- Lot 24 : fondu au noir entre deux prises éloignées (prises `fade = true` de la visite), jamais cliquable.
 local fadeFrame = Instance.new("Frame")
@@ -56511,7 +56683,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	-- une cinématique d'éclosion se passe d'un simple tap dans le monde (un tap sur l'interface, par exemple l'inventaire, ne la passe pas et ne la bloque pas)
 	local cp = director.current and plans[director.current.id]
-	if cp and cp.skipOnTap and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+	-- Refonte du début de jeu : une cinématique « skipOnTap » (visite des lieux, éclosions, montée de niveau) se passe aussi avec N'IMPORTE QUELLE touche du clavier
+	-- ou bouton de manette (pas le stick) : un joueur qui veut bouger n'a pas à chercher le bouton « Passer ».
+	local pad = input.UserInputType == Enum.UserInputType.Gamepad1 and string.sub(input.KeyCode.Name, 1, 6) == "Button"
+	if cp and cp.skipOnTap and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.Keyboard or pad) then
 		skipCurrent()
 		return
 	end
@@ -56550,7 +56725,7 @@ local function onFirstState()
 	if not state or state.story.ch ~= 0 or state.hatched ~= 0 then
 		return
 	end
-	-- lot 24 : la VISITE GUIDÉE des 10 lieux remplace l'intro conte à la toute première arrivée (une seule cinématique, puis le tutoriel en 7 étapes) ;
+	-- lot 24 : la VISITE GUIDÉE (5 lieux, 14 s) remplace l'intro conte à la toute première arrivée (une seule cinématique, puis le tutoriel en 5 étapes) ;
 	-- si le joueur est occupé (combat, château, danger), elle est retentée quelques fois puis remise à la prochaine connexion (jamais marquée vue sans avoir démarré).
 	if tryTour and tryTour(true) then
 		return
@@ -56763,7 +56938,7 @@ task.spawn(function()
 	end
 end)
 
----------------------------------------------------------------- Lot 24 : VISITE GUIDÉE des 10 lieux (cinématique de départ, P4-4)
+---------------------------------------------------------------- Lot 24 : VISITE GUIDÉE (5 lieux, 14 s, passable d'un appui : cinématique de départ, P4-4)
 -- Plan pur TourPlan (repères réels : Config.Map2, Config.TERR, Config.CAROUSEL, MapGeo, base du joueur ; repli si un repère manque). Lecture par le même
 -- directeur que les autres cinématiques : skippable (bouton 44 px, toucher, Entrée, manette B), caméra rendue quoi qu'il arrive (fin, passage, erreur,
 -- délai de sécurité, mort, attaque, combat, château). Mémorisée côté serveur (d.cine.tour, liste blanche Config.CINE_IDS, profil assaini par Data)

@@ -1,10 +1,10 @@
 --!nocheck
 -- LOT 26 (client) : P3-5 regard des pets (PetGaze pur + PetGaze.client + glue Client / Animations), P4-6 cibles tactiles >= 44 px (Layout.side,
--- bouton « Passer › » à deux appuis, ✕), P4-5 infobulles (missions, classement, bonus, Activités, Échanges, Protections).
+-- bouton « Passer › » (refonte : un appui = une étape), ✕), P4-5 infobulles (missions, classement, bonus, Activités, Échanges, Protections).
 -- 1) pur : réglages et plafonds (10 Hz, 12 / 6 pets, flag coupé), lacet borné et correct, lissage avec remise EXACTE à 0, yeux, choix des pets
 --    (rayon, hystérésis, plafond, suiveur en marche exclu), directeur (pose / retrait équilibrés, arrêt = tout retiré) ;
 -- 2) runtime factice : PetGaze.client exécuté (attribut local GazeAt sur les plus proches, plafond, retrait en s'éloignant, suiveur en marche,
---    pet détruit, flag coupé = aucune boucle ni attribut) ; vrai Main.server.lua + Client.client.lua : démarrage sans erreur, « Passer › » à deux appuis ;
+--    pet détruit, flag coupé = aucune boucle ni attribut) ; vrai Main.server.lua + Client.client.lua : démarrage sans erreur, « Passer › » d'un appui ;
 -- 3) sources : un seul écrivain par modèle (PivotTo existants), EnvAnim ignore les pièces de pets, tailles de 44 px présentes.
 -- Forme : `return function(env) ... end`, env = { check, suite, luau, fs, newRuntime }. Style : pas de `+=`, pas de `continue`.
 -- Ne remplace pas un playtest Roblox Studio (aucun rendu : on ne voit ni la rotation ni l'écran).
@@ -338,8 +338,8 @@ return function(env)
 	check("ArenaButton, EvolveButton, MiniMapToggle : 44 x 44 (étaient 34)", has(T.bu, 'Name = "ArenaButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0.3, -48), Size = UDim2.fromOffset(44, 44)')
 		and has(T.ev, "Position = UDim2.new(1, -8, 0.3, -96), Size = UDim2.fromOffset(44, 44)") and has(T.mm, "btn.Size = UDim2.fromOffset(44, 44)") and not has(T.bu .. T.ev .. T.mm, "fromOffset(34, 34)"))
 	check("Client : colonne replacée au changement de taille d'écran (Layout.side)", has(T.cli, "Layout.side(vs.X, vs.Y, #navDefs)") and has(T.cli, 'GetPropertyChangedSignal("ViewportSize"):Connect(placeSide)'))
-	check("« Passer › » : zone d'appui 72 x 44 (était 18 px de haut), pastille conservée ; ✕ de l'offre 44 x 44 ; ✕ des panneaux 44 x 44",
-		has(T.cli, 'Name = "SkipHit", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(72, 44)') and not has(T.cli, "Size = UDim2.fromOffset(62, 18), BackgroundColor3 = COL.panel, Text = \"Passer ›\", Font = FONT, TextSize = 12, TextColor3 = COL.text, Visible = false")
+	check("« Passer › » : zone d'appui 58 x 44 à DROITE de la carte (ne recouvre plus son texte), pastille conservée ; ✕ de l'offre 44 x 44 ; ✕ des panneaux 44 x 44",
+		has(T.cli, 'Name = "SkipHit", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 4, 0, 0), Size = UDim2.fromOffset(58, 44)') and not has(T.cli, "Size = UDim2.fromOffset(62, 18), BackgroundColor3 = COL.panel, Text = \"Passer ›\", Font = FONT, TextSize = 12, TextColor3 = COL.text, Visible = false")
 			and has(T.cli, "Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(44, 44), BackgroundTransparency = 1, Text = \"\", ZIndex = 3 }, offerCard)")
 			and has(T.cli, "Position = UDim2.new(1, -10, 0, 4), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = COL.panel, Text = \"✕\""))
 	T.pr = fs.readFile("roblox/src/StarterPlayerScripts/ProtectionsUi.client.lua")
@@ -375,12 +375,12 @@ return function(env)
 	check("Échanges : Échanger, Proposer, Accepter, Refuser, Confirmer", title(nil, "Échanger ") == "Échanger" and title(nil, "Proposer") == "Proposer" and title(nil, "✅ Accepter") == "Accepter"
 		and title(nil, "✖ Refuser") == "Refuser" and title(nil, "Confirmer") == "Confirmer")
 	check("Protections : achat en pièces, en Robux", title(nil, "Pièces : 800") == "Protection en pièces" and title(nil, "Robux : R$ 45") == "Achat en Robux" and title(nil, "Robux : bientôt") == "Achat en Robux")
-	check("boutons du lot 26 : Évolution, Carte, Passer le tutoriel", title("EvolveButton", "✨") == "Évolution" and title("MiniMapToggle", "🗺") == "Carte" and title("SkipHit", "") == "Passer le tutoriel")
+	check("boutons du lot 26 : Évolution, Carte, Passer le tutoriel", title("EvolveButton", "✨") == "Évolution" and title("MiniMapToggle", "🗺") == "Carte" and title("SkipHit", "") == "Passer l'étape")
 	check("pas de faux positif : « Bonusé », « Agendas », « Recouver », « Indisponible »", TD.resolve(nil, "Bonusé") == nil and TD.resolve(nil, "Agendas") == nil and TD.resolve(nil, "Recouver") == nil and TD.resolve(nil, "Indisponible") == nil)
 	check("règles anciennes intactes (Vendre, Combattre, Ouvrir)", title(nil, "Vendre 25") == "Vendre" and title(nil, "Combattre !") == "Combattre" and title(nil, "Ouvrir") == "Ouvrir")
 
 	---------------------------------------------------------------- 10. Bout en bout : vrai serveur + Client + Tooltips + PetGaze
-	suite("Lot 26 : bout en bout (Main.server.lua + Client + Tooltips + PetGaze + Animations) : démarrage, « Passer › » à deux appuis")
+	suite("Lot 26 : bout en bout (Main.server.lua + Client + Tooltips + PetGaze + Animations) : démarrage, « Passer › » d'un appui (une étape)")
 	local RT = newRuntime and newRuntime({ fs = fs, luau = luau, placeId = Config.Game.Places.game })
 	if not RT then
 		return
@@ -410,7 +410,7 @@ return function(env)
 	end
 	T.skips = 0
 	Remotes:FindFirstChild("Action").OnServerEvent:Connect(function(_, action)
-		if action == "onbSkip" then
+		if action == "onbNext" then
 			T.skips = T.skips + 1
 		end
 	end)
@@ -430,14 +430,12 @@ return function(env)
 	if T.hit and T.pill then
 		RT.fire(T.hit, "Activated")
 		RT.step(0.2)
-		check("premier appui : rien n'est envoyé au serveur, la pastille demande « Sûr ? ›»", T.skips == 0 and T.pill.Text == "Sûr ? ›")
-		RT.step(3.5)
-		check("sans second appui : la pastille revient à « Passer › » après 3 s", T.pill.Text == "Passer ›")
+		check("un appui : « onbNext » envoyé tout de suite (une étape sautée), pastille en attente « … »" .. errs(), T.skips == 1 and T.pill.Text == "…")
 		RT.fire(T.hit, "Activated")
 		RT.step(0.2)
-		RT.fire(T.hit, "Activated")
-		RT.step(0.5)
-		check("deux appuis en moins de 3 s : un seul « onbSkip » envoyé" .. errs(), T.skips == 1 and #RT.errors == 0)
+		check("double appui rapide : pas de seconde demande (une seule étape sautée)", T.skips == 1)
+		RT.step(2)
+		check("la pastille revient à « Passer › »" .. errs(), T.pill.Text == "Passer ›" and #RT.errors == 0)
 	end
 	RT.step(5)
 	check("fin du scénario sans erreur (après 5 s de plus, boucles PetGaze / Animations actives)" .. errs(), #RT.errors == 0)

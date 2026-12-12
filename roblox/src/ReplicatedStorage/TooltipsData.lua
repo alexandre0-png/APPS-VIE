@@ -26,7 +26,7 @@ TooltipsData.BY_NAME = {
 	-- lot 26 (P4-5) : boutons fixes ajoutés ou agrandis au lot 26
 	EvolveButton = { title = "Évolution", text = "Sacrifie 3 doublons de même rareté pour faire évoluer un pet.", icon = "ui_etoile" },
 	MiniMapToggle = { title = "Carte", text = "Affiche ou masque la mini-carte : ta base, les zones et les portails.", icon = "ui_etoile" },
-	SkipHit = { title = "Passer le tutoriel", text = "Touche deux fois pour passer. Tu peux le rejouer depuis le menu Plus.", icon = "r_parchemin_xp" },
+	SkipHit = { title = "Passer l'étape", text = "Saute cette étape du tutoriel. Menu Plus : l'arrêter ou le rejouer.", icon = "r_parchemin_xp" },
 	Hit = { title = "Frapper le boss", text = "Chaque coup compte : à plusieurs, le boss collectif tombe plus vite.", icon = "ui_epee" },
 }
 

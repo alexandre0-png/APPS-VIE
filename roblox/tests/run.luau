@@ -5498,7 +5498,7 @@ do
 			return nil
 		end
 		check("Client : la promesse d'accueil (titre, promesse, bouton Jouer) s'affiche", findText(Config.TAGLINE) ~= nil and findText(Config.PROMISE.button) ~= nil)
-		check("Client : l'objectif en cours et le premier geste (chiper un œuf, tutoriel unifié 1/7) sont proposés (bouton Passer)", (findText("Récolte : maintiens le bouton") ~= nil or findText("Ton œuf offert") ~= nil or findText("Touche l'œuf") ~= nil) and findText("Passer") ~= nil)
+		check("Client : l'objectif en cours et le premier geste (chiper un œuf, tutoriel unifié 1/5) sont proposés (bouton Passer)", (findText("Chipe un œuf : maintiens le bouton") ~= nil or findText("Ton œuf offert") ~= nil or findText("Touche l'œuf") ~= nil) and findText("Passer") ~= nil)
 		-- ouvrir la boutique par le raccourci (ou la manette X)
 		RT.actions.ChipeShop(nil, RT.env.Enum.UserInputState.Begin)
 		RT.step(1)

@@ -1240,7 +1240,7 @@ function Lot7.dropSlot(s, i)
 end
 Lot7.PASSIVE = {
 
- sync = true, shopEv = true, seasonView = true, top = true, ravenList = true, cineSeen = true, evoPreview = true, onbSkip = true, onbSeen = true, onbReplay = true, hatchSeen = true }
+ sync = true, shopEv = true, seasonView = true, top = true, ravenList = true, cineSeen = true, evoPreview = true, onbSkip = true, onbNext = true, onbSeen = true, onbReplay = true, hatchSeen = true }
 
 function hatch(s, i, quiet)
 	local d = s.data
@@ -3483,7 +3483,7 @@ function actions.newbieOff(s)
 	end
 end
 
--- Lot 17 : onboarding. Le serveur décide de tout (Onboarding.lua) : le client ne fournit AUCUN fait, seul « Passer » (onbSkip) existe et ne fait que terminer le tutoriel.
+-- Lot 17 : onboarding. Le serveur décide de tout (Onboarding.lua) : le client ne fournit AUCUN fait ; « Passer l'étape » (onbNext) et « Arrêter » (onbSkip) ne font qu'avancer ou terminer.
 function L15.onb(s, kind, arg, facts)
 	local d = s.data
 	if not L15.Onb.active(d.onb) then
@@ -3495,7 +3495,7 @@ function L15.onb(s, kind, arg, facts)
 			notify(s.player, "🎉 Tutoriel terminé : à toi de jouer !", "buy")
 			tele.event(s.player, "onboarding", "tut_done")
 		else
-			tele.event(s.player, "onboarding", "tut_step" .. tostring(d.onb.step)) -- étape atteinte (2 à 7) ; noms fermés dans Telemetry.ONBOARDING
+			tele.event(s.player, "onboarding", "tut_step" .. tostring(d.onb.step)) -- étape atteinte (2 à 5) ; noms fermés dans Telemetry.ONBOARDING
 		end
 		RState:FireClient(s.player, snapshot(s))
 	end
@@ -3517,6 +3517,23 @@ end
 function actions.onbSkip(s)
 	if L15.Onb.skip(s.data.onb) then
 		tele.event(s.player, "onboarding", "tut_skip")
+		RState:FireClient(s.player, snapshot(s))
+	end
+end
+
+-- Refonte du début de jeu : « Passer › » saute l'étape EN COURS seulement (aucune récompense), une demande par seconde au plus (un double appui ne saute pas deux étapes).
+function actions.onbNext(s)
+	local t = os.clock()
+	if s.onbNextAt and t - s.onbNextAt < 1 then
+		return
+	end
+	s.onbNextAt = t
+	local advanced, info = L15.Onb.next(s.data.onb, os.time())
+	if advanced then
+		tele.event(s.player, "onboarding", info == "done" and "tut_done" or "tut_next")
+		if info == "done" then
+			notify(s.player, "🎉 Tutoriel terminé : à toi de jouer !", "buy")
+		end
 		RState:FireClient(s.player, snapshot(s))
 	end
 end
@@ -7072,6 +7089,7 @@ do
 			towerQuotaExhausted = b.day == now // 86400 and b.fights >= Config.TOWER.dailyFights + L16.arenaExtra(s),
 			inCombat = s.battle ~= nil or s.pvpPending == true, carrying = #s.carry > 0, castleTimer = s.castle ~= nil, flying = s.flying == true,
 			calm = s.battle == nil and s.castle == nil and #s.carry == 0 and os.clock() - (s.lastSteal or 0) > 60,
+			tutorial = L15.Onb.active(d.onb), -- refonte du début de jeu : aucune offre (Pack de départ compris) pendant le tutoriel : un seul message à la fois
 		}
 		for k, v in pairs(flags or {}) do
 			ctx[k] = v
