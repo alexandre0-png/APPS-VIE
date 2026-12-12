@@ -1535,6 +1535,7 @@ do
 		"BossHud",
 		"Controls",
 		"RaceFX",
+		"HubMenu",
 	}) do
 		local inst = Inst.new("ModuleScript")
 		inst.Name = name

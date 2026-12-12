@@ -180,8 +180,11 @@ function coinsHud.Render()
 		hud.Coins.Text = HudText.coins(coinsHud.Value)
 		hud.Coins.TextXAlignment = Enum.TextXAlignment.Right
 	else
-		hud.Coins.Text = "PIÈCES : " .. HudText.coins(coinsHud.Value)
+		hud.Coins.Text = HudText.coins(coinsHud.Value) -- au bateau : piece dessinee + nombre (HubMenu:StyleCoins)
 		hud.Coins.TextXAlignment = Enum.TextXAlignment.Left
+	end
+	if coinsHud.Style then
+		coinsHud.Style(not inRun)
 	end
 end
 function coinsHud.Hide()
@@ -311,36 +314,12 @@ local bossButton = UiKit.button(
 bossButton.Visible = false
 playButton.Visible = false
 
--- BOUTONS DU BATEAU : 5 boutons de meme taille, libelle court DANS le bouton (aucun emoji : risque de carre),
--- poses en rangee par HudLayout.hub (jamais de chevauchement, >= 44 px). Noms d'instances inchanges.
-local hubButtons = {}
-do
-	local HUB_BUTTON_COLOR = {
-		Zoo = UiKit.rgb(Theme.Button.Green),
-		Missions = UiKit.rgb(Theme.Button.Purple),
-		Collection = UiKit.rgb(Theme.Button.Purple),
-		Map = UiKit.rgb(Theme.Button.Blue),
-		Shop = UiKit.rgb(Theme.Button.Purple),
-	}
-	for _, def in ipairs(HudLayout.HubButtons) do
-		local name = def.Id == "Map" and "MapButton" or (def.Id .. "Button")
-		local button = UiKit.button(gui, name, def.Label, UDim2.new(0, 0, 0, 0), UDim2.new(0, 56, 0, 70))
-		button.BackgroundColor3 = HUB_BUTTON_COLOR[def.Id]
-		button.Visible = false
-		hubButtons[def.Id] = button
-	end
-	-- pastille rouge : une recompense de mission attend (au lieu d'un bandeau en course)
-	local dot = Instance.new("Frame")
-	dot.Name = "Badge"
-	dot.AnchorPoint = Vector2.new(0.5, 0.5)
-	dot.Position = UDim2.new(1, -4, 0, 4)
-	dot.Size = UDim2.fromOffset(16, 16)
-	dot.BackgroundColor3 = Color3.fromRGB(230, 50, 40)
-	dot.Visible = false
-	dot.Parent = hubButtons.Missions
-	UiKit.round(dot, 8)
-	UiKit.stroke(dot, 2)
-	hubButtons.MissionsDot = dot
+-- BOUTONS DU BATEAU (refonte C2) : colonne laterale de tuiles a icone dessinee + pastilles rouges + « + » des pieces
+-- (module HubMenu ; positions HudLayout.hub, sans chevauchement, >= 44 px). Noms d'instances inchanges.
+local hubMenu = require(Scripts:WaitForChild("HubMenu")).new(gui)
+local hubButtons = hubMenu.buttons
+function coinsHud.Style(inHub)
+	hubMenu:StyleCoins(hud.Coins, inHub)
 end
 
 -- Pastille « sauvegarde indisponible » : une ligne discrete en haut, non bloquante (aucun clic capte), sans chevauchement.
@@ -617,18 +596,13 @@ local function layoutHud()
 	hubState.layout = H
 	if not inRun then
 		applyRect(hud.Coins, H.Coins)
+		hud.Coins.TextSize = math.max(20, L.SmallSize)
 		applyRect(hud.Season, H.Season)
 		applyRect(toast.Label, H.Message.h >= 28 and H.Message or L.Message)
 	end
 	applyRect(savePill, H.SavePill)
 	savePill.TextSize = H.PillTextSize
-	for _, def in ipairs(HudLayout.HubButtons) do
-		local button = hubButtons[def.Id]
-		applyRect(button, H.Buttons[def.Id])
-		button.TextScaled = false
-		button.TextSize = math.clamp(math.floor(H.IconSize * 0.24), 14, 18)
-		button.TextWrapped = true
-	end
+	hubMenu:Layout(H)
 	applyRect(playButton, H.Play)
 	applyRect(bossButton, H.BossLine)
 	bossButton.TextScaled = false
@@ -705,11 +679,7 @@ local shopUI = ShopUI.new(gui, {
 
 -- Boutons du bateau + JOUER + ligne du boss (le selecteur de monture suit JOUER). Un panneau ouvert les masque tous.
 function hubState.setControls(on)
-	for id, button in pairs(hubButtons) do
-		if id ~= "MissionsDot" then
-			button.Visible = on and (id ~= "Zoo" or zooEnabled)
-		end
-	end
+	hubMenu:SetVisible(on, zooEnabled)
 	playButton.Visible = on
 	mountPicker.Visible = on
 	local bossUnlocked = lastProgress ~= nil and lastProgress.BossUnlocked == true
@@ -903,6 +873,9 @@ hubButtons.Zoo.Activated:Connect(function()
 	hubState.openPanel("zoo")
 end)
 hubButtons.Shop.Activated:Connect(function()
+	hubState.openPanel("shop")
+end)
+hubMenu.plus.Activated:Connect(function()
 	hubState.openPanel("shop")
 end)
 hubButtons.Missions.Activated:Connect(function()
@@ -1326,11 +1299,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		hubState.mount.update()
 		setCoins(data.Coins)
 		hud.Season.Text = "SAISON : " .. HudText.coins(data.SeasonPoints or 0)
-		local claimable = false
-		for _, m in ipairs(data.Daily or {}) do
-			claimable = claimable or m.status == "claimable"
-		end
-		hubButtons.MissionsDot.Visible = claimable
+		hubMenu:Update(data) -- pastilles rouges (missions a reclamer, caisses a ouvrir, recette du zoo)
 		if data.BossUnlocked then
 			bossButton.Text = "BOSS : " .. QuestModel.upper(tostring(data.BossName or "Lion ancestral"))
 			bossButton.BackgroundColor3 = Color3.fromRGB(190, 60, 45)
@@ -1357,7 +1326,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		zooUI:OnResult(data)
 	elseif action == "MissionsDone" then
 		playSound("Mission")
-		hubButtons.MissionsDot.Visible = true -- pastille sur MISSIONS au lieu d'un bandeau en course
+		hubMenu:MarkMissions() -- pastille sur MISSIONS au lieu d'un bandeau en course
 	elseif action == "Hub" then
 		hubMode = data.Enabled == true
 		if data.Tutorial == true then

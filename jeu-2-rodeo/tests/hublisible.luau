@@ -44,6 +44,7 @@ for _, sz in ipairs(SIZES) do
 			})
 			local rects = {
 				Coins = H.Coins,
+				CoinsPlus = H.CoinsPlus,
 				Season = H.Season,
 				SavePill = H.SavePill,
 				Help = H.Help,
@@ -87,15 +88,22 @@ for _, sz in ipairs(SIZES) do
 			end
 			check(label .. "compteurs, pastille et aide SOUS la barre Roblox", under)
 			check(label .. "pieces puis saison, petits", H.Season.y >= H.Coins.bottom and H.SmallSize <= 22)
-			local count, minSide, sameY = 0, math.huge, true
-			for _, def in ipairs(HudLayout.HubButtons) do
+			local count, minSide, column = 0, math.huge, true
+			for i, def in ipairs(HudLayout.HubButtons) do
 				local r = H.Buttons[def.Id]
 				count += 1
 				minSide = math.min(minSide, r.w, r.h - H.LabelSize - 2)
-				sameY = sameY and r.y == H.Buttons.Zoo.y
+				column = column and r.x <= H.Column.right and r.x >= 0 and r.right <= H.Column.right
+				if H.Columns == 1 and i > 1 then
+					column = column and r.x == H.Buttons.Zoo.x and r.y > H.Buttons[HudLayout.HubButtons[i - 1].Id].y
+				end
 			end
-			check(label .. "5 boutons-icones alignes, >= 44 px", count == 5 and minSide >= 44 and sameY)
-			check(label .. "libelle sous l'icone >= 12 px", H.LabelSize >= 12)
+			check(label .. "5 boutons-icones en colonne a gauche, >= 44 px", count == 5 and minSide >= 44 and column)
+			check(label .. "libelle sous l'icone >= 16 px", H.LabelSize >= 16)
+			check(
+				label .. "colonne(s) a gauche, sous la barre du haut",
+				H.Column.x <= 30 and H.Column.y >= H.Coins.bottom
+			)
 			check(
 				label .. "JOUER grand (>= 52 px de haut, >= 200 px de large), monture au-dessus, boss dessous",
 				H.Play.h >= 52
@@ -104,14 +112,17 @@ for _, sz in ipairs(SIZES) do
 					and H.BossLine.y >= H.Play.bottom
 					and H.MountPicker.h >= 44
 			)
-			if h > w then
-				check(
-					label .. "portrait : JOUER centre, rangee en bas sous JOUER",
-					math.abs(H.Play.x + H.Play.w / 2 - w / 2) <= 1 and H.Row.y >= H.BossLine.bottom
-				)
-			else
-				check(label .. "paysage : rangee en bas a gauche", H.Row.x <= 30 and H.Row.bottom >= h * 0.8)
-			end
+			check(
+				label .. "pile JOUER en bas, a droite des colonnes",
+				H.Play.x >= H.Column.right and H.BossLine.bottom >= h * 0.75
+			)
+			check(
+				label .. "bouton + des pieces >= 44 px, a cote des pieces",
+				H.CoinsPlus.w >= 44
+					and H.CoinsPlus.h >= 44
+					and H.CoinsPlus.x >= H.Coins.right
+					and not HudLayout.overlaps(H.CoinsPlus, H.Help)
+			)
 			check(label .. "pastille sur une ligne (hauteur < 2,2 x texte)", H.SavePill.h < H.PillTextSize * 2.2)
 			-- espace libre au centre (en paysage, les cotes de la pile JOUER sont libres aussi : seuil plus bas)
 			local need = h > w and 0.15 or 0.12

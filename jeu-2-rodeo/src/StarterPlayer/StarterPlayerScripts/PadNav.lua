@@ -15,7 +15,7 @@ PadNav.SYNC_PERIOD = 0.2 -- s : filet de securite (selection perdue, panneau ouv
 -- Boutons jamais choisis comme bouton principal : croix et retours (B s'en charge)
 PadNav.SKIP_NAMES = { Close = true, Back = true, ReviveSkip = true, Skip = true }
 -- Textes preferes pour le bouton principal d'un panneau (sinon : le bouton visible le plus haut, puis le plus a gauche)
-PadNav.PREFER = { "ENCAISSER", "AMÉLIORER", "ACHETER", "RÉCUPÉRER", "JOUER", "REJOUER" }
+PadNav.PREFER = { "ENCAISSER", "AMÉLIORER", "ACHETER", "RÉCUPÉRER", "JOUER", "REJOUER", "Jouer" }
 
 local function isA(obj, class): boolean
 	local ok, res = pcall(function()

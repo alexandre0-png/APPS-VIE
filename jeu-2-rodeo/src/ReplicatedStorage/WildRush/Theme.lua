@@ -45,4 +45,68 @@ Theme.Font = "FredokaOne"
 -- Epaisseur du contour sombre autour du texte (0 = opaque).
 Theme.TextStrokeTransparency = 0
 
+-- STYLE UNIQUE DES MENUS (refonte C2, references zoo_ref_habitat.jpg / zoo_ref_avantages.jpg) : panneaux bleu-gris
+-- arrondis a bord sombre, cartes cyan clair a bord sombre, titres en casse mixte epais avec contour, gros boutons a
+-- relief deux tons (vert « Jouer », brun « Retour »), pastilles rouges de notification. Tous les ecrans 2D des menus
+-- (zoo, habitat, avantages, album, carte, missions, boutique, caisses, « Continuer ? », fin de course) lisent ces jetons.
+Theme.UI = {
+	Panel = { 78, 98, 120 }, -- fond des panneaux (bleu-gris)
+	PanelDeep = { 58, 74, 94 }, -- bandeau de titre, zones creusees
+	PanelEdge = { 34, 44, 58 }, -- bord sombre des panneaux et des cartes
+	Card = { 160, 238, 248 }, -- carte cyan clair
+	CardDull = { 118, 156, 170 }, -- carte inactive / verrouillee
+	CardText = { 30, 42, 56 }, -- texte sombre sur carte claire
+	TitleText = { 176, 244, 252 }, -- titre cyan sur bandeau sombre
+	Text = { 255, 255, 255 }, -- texte clair sur panneau
+	TextMuted = { 206, 218, 230 }, -- texte secondaire sur panneau
+	Coin = { 255, 206, 64 }, -- pieces
+	Badge = { 230, 46, 46 }, -- pastille rouge de notification
+	Veil = { 12, 18, 28 }, -- voile derriere un panneau plein ecran
+	Shadow = { 0, 0, 0 }, -- ombre douce
+	Segment = { 150, 236, 248 }, -- segment de niveau atteint
+	SegmentOff = { 50, 64, 80 }, -- segment de niveau futur
+}
+
+-- Boutons a relief (Face = dessus, Edge = levre du dessous, plus sombre).
+Theme.Buttons = {
+	Play = { Face = { 104, 200, 84 }, Edge = { 56, 130, 46 } }, -- vert « Jouer »
+	Back = { Face = { 200, 112, 82 }, Edge = { 128, 62, 42 } }, -- brun « Retour »
+	Blue = { Face = { 70, 150, 222 }, Edge = { 36, 92, 150 } },
+	Gold = { Face = { 240, 186, 52 }, Edge = { 170, 120, 24 } },
+	Purple = { Face = { 146, 92, 206 }, Edge = { 92, 54, 140 } },
+	Red = { Face = { 214, 64, 54 }, Edge = { 140, 34, 28 } },
+	Off = { Face = { 112, 120, 130 }, Edge = { 70, 76, 84 } }, -- desactive
+}
+
+Theme.Radius = { Panel = 18, Card = 14, Button = 14, Badge = 999 }
+Theme.Stroke = { Panel = 3, Card = 2, Title = 2 }
+Theme.MinText = 16 -- aucune police de menu sous 16 px
+Theme.MinTouch = 44 -- aucune cible tactile sous 44 px
+Theme.OpenTime = 0.16 -- animation d'ouverture courte (s)
+Theme.ShadowOffset = 4 -- ombre douce decalee (px)
+Theme.ShadowTransparency = 0.65
+
+-- Tailles de police des menus (px) selon la hauteur de l'ecran : jamais sous Theme.MinText.
+-- kind = "Title" | "Big" | "Body" | "Small" | "Button".
+local SIZE = {
+	Title = { 0.036, 24, 36 },
+	Big = { 0.05, 28, 48 },
+	Body = { 0.024, 18, 22 },
+	Small = { 0.02, 16, 18 },
+	Button = { 0.03, 20, 34 },
+}
+function Theme.textSize(kind: string, viewH: number?): number
+	local s = SIZE[kind] or SIZE.Body
+	local h = (type(viewH) == "number" and viewH == viewH and viewH > 0) and viewH or 800
+	return math.max(Theme.MinText, math.clamp(math.floor(h * s[1]), s[2], s[3]))
+end
+
+-- Couleurs d'un bouton a relief ; enabled = false donne le gris desactive.
+function Theme.buttonColors(kind: string?, enabled: boolean?)
+	if enabled == false then
+		return Theme.Buttons.Off
+	end
+	return Theme.Buttons[kind or "Blue"] or Theme.Buttons.Blue
+end
+
 return Theme

@@ -105,4 +105,296 @@ function UiKit.button(parent, name, text, position, size, color)
 	return button
 end
 
+-- ===== STYLE UNIQUE DES MENUS (Theme.UI, refonte C2) =====
+-- Briques communes a tous les panneaux 2D : panneau bleu-gris arrondi a bord sombre avec ombre douce, bandeau de
+-- titre en casse mixte, carte cyan clair, gros bouton a relief deux tons, pastille rouge, chevrons et segments
+-- hexagonaux dessines avec des Frame (aucun emoji, aucun asset), icones simples des boutons du bateau.
+local UI = Theme.UI
+UiKit.UI = {}
+for key, c in pairs(UI) do
+	UiKit.UI[key] = UiKit.rgb(c)
+end
+
+-- Texte de menu a taille FIXE (jamais sous Theme.MinText) avec contour sombre.
+function UiKit.text(parent, name, text, size, color, align)
+	local l = Instance.new("TextLabel")
+	l.Name = name
+	l.BackgroundTransparency = 1
+	l.Text = text or ""
+	l.TextScaled = false
+	l.TextSize = math.max(Theme.MinText, size or Theme.MinText)
+	l.TextWrapped = true
+	l.TextColor3 = color or UiKit.UI.Text
+	l.TextXAlignment = align or Enum.TextXAlignment.Left
+	l.TextYAlignment = Enum.TextYAlignment.Center
+	UiKit.styleText(l)
+	l.Parent = parent
+	return l
+end
+
+-- Ombre douce : cadre sombre transparent decale sous l'objet (meme arrondi), pose comme frere juste derriere lui.
+function UiKit.shadow(obj, radius)
+	local s = Instance.new("Frame")
+	s.Name = (obj.Name or "Obj") .. "Shadow"
+	s.BackgroundColor3 = UiKit.UI.Shadow
+	s.BackgroundTransparency = Theme.ShadowTransparency
+	s.BorderSizePixel = 0
+	s.Active = false
+	s.Position = obj.Position + UDim2.fromOffset(0, Theme.ShadowOffset)
+	s.Size = obj.Size
+	s.AnchorPoint = obj.AnchorPoint
+	s.ZIndex = math.max(1, (obj.ZIndex or 1) - 1)
+	s.Visible = obj.Visible
+	s.Parent = obj.Parent
+	UiKit.round(s, radius or Theme.Radius.Panel)
+	return s
+end
+
+-- Panneau bleu-gris arrondi a bord sombre (toucher bloque : rien ne traverse vers JOUER).
+function UiKit.panel(parent, name, color)
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.BackgroundColor3 = color or UiKit.UI.Panel
+	f.BackgroundTransparency = 0
+	f.BorderSizePixel = 0
+	f.Active = true
+	f.Parent = parent
+	UiKit.round(f, Theme.Radius.Panel)
+	UiKit.stroke(f, Theme.Stroke.Panel, UiKit.UI.PanelEdge)
+	return f
+end
+
+-- Carte cyan clair a bord sombre (liste d'avantages, habitats, album, iles).
+function UiKit.card(parent, name, color)
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.BackgroundColor3 = color or UiKit.UI.Card
+	f.BorderSizePixel = 0
+	f.Parent = parent
+	UiKit.round(f, Theme.Radius.Card)
+	UiKit.stroke(f, Theme.Stroke.Card, UiKit.UI.PanelEdge)
+	return f
+end
+
+-- Bandeau de titre sombre arrondi avec texte cyan epais a contour (« Habitat des Buffle »).
+function UiKit.titleBar(parent, name, text, size)
+	local bar = Instance.new("Frame")
+	bar.Name = name
+	bar.BackgroundColor3 = UiKit.UI.PanelDeep
+	bar.BorderSizePixel = 0
+	bar.Parent = parent
+	UiKit.round(bar, Theme.Radius.Card)
+	UiKit.stroke(bar, Theme.Stroke.Title, UiKit.UI.PanelEdge)
+	local label = UiKit.text(bar, "Text", text, size or 24, UiKit.UI.TitleText, Enum.TextXAlignment.Center)
+	label.Size = UDim2.new(1, -16, 1, 0)
+	label.Position = UDim2.fromOffset(8, 0)
+	label.TextWrapped = false
+	label.TextTruncate = Enum.TextTruncate.AtEnd
+	return bar, label
+end
+
+-- Gros bouton a relief deux tons : levre sombre (Edge) dessous, face claire (Face) dessus. kind = cle de Theme.Buttons.
+-- Retourne le TextButton (la levre est son enfant « Lip », derriere la face). Cible >= Theme.MinTouch.
+function UiKit.bigButton(parent, name, text, kind, enabled, size)
+	local colors = Theme.buttonColors(kind, enabled)
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.Text = text or ""
+	b.BackgroundColor3 = UiKit.rgb(colors.Face)
+	b.BorderSizePixel = 0
+	b.TextColor3 = UiKit.WHITE
+	b.TextScaled = false
+	b.TextSize = math.max(Theme.MinText, size or 22)
+	b.TextWrapped = true
+	b.AutoButtonColor = enabled ~= false
+	b.Active = enabled ~= false
+	UiKit.styleText(b)
+	b.Parent = parent
+	UiKit.round(b, Theme.Radius.Button)
+	UiKit.stroke(b, 2, UiKit.rgb(colors.Edge))
+	local lip = Instance.new("Frame")
+	lip.Name = "Lip"
+	lip.BackgroundColor3 = UiKit.rgb(colors.Edge)
+	lip.BorderSizePixel = 0
+	lip.Active = false
+	lip.AnchorPoint = Vector2.new(0, 1)
+	lip.Position = UDim2.new(0, 0, 1, 0)
+	lip.Size = UDim2.new(1, 0, 0, 6)
+	lip.ZIndex = b.ZIndex
+	lip.Parent = b
+	UiKit.round(lip, Theme.Radius.Button)
+	return b
+end
+
+-- Recolore un bouton a relief (etat actif / desactive change sans recreer le bouton).
+function UiKit.setButtonKind(b, kind, enabled)
+	local colors = Theme.buttonColors(kind, enabled)
+	b.BackgroundColor3 = UiKit.rgb(colors.Face)
+	b.AutoButtonColor = enabled ~= false
+	local lip = b:FindFirstChild("Lip")
+	if lip then
+		lip.BackgroundColor3 = UiKit.rgb(colors.Edge)
+	end
+	local stroke = b:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Color = UiKit.rgb(colors.Edge)
+	end
+end
+
+-- Pastille rouge de notification (coin haut droit du parent).
+function UiKit.badge(parent, size)
+	local s = size or 18
+	local dot = Instance.new("Frame")
+	dot.Name = "Badge"
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.new(1, -4, 0, 4)
+	dot.Size = UDim2.fromOffset(s, s)
+	dot.BackgroundColor3 = UiKit.UI.Badge
+	dot.BorderSizePixel = 0
+	dot.Visible = false
+	dot.Active = false
+	dot.ZIndex = (parent.ZIndex or 1) + 3
+	dot.Parent = parent
+	UiKit.round(dot, math.floor(s / 2))
+	UiKit.stroke(dot, 2, UiKit.WHITE)
+	return dot
+end
+
+-- Barre pleine (rectangle, losange, cercle) : brique des dessins ci-dessous. pos/size en UDim2, rot en degres.
+local function shape(parent, name, color, pos, size, rot, radius)
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.BackgroundColor3 = color
+	f.BorderSizePixel = 0
+	f.Active = false
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Position = pos
+	f.Size = size
+	f.Rotation = rot or 0
+	f.ZIndex = (parent.ZIndex or 1) + 1
+	f.Parent = parent
+	if radius then
+		UiKit.round(f, radius)
+	end
+	return f
+end
+UiKit.shape = shape
+
+-- Chevron dessine (« < » ou « > ») : deux barres epaisses tournees, aucune police requise. dir = -1 (gauche) ou 1.
+function UiKit.chevron(parent, dir, color)
+	local holder = Instance.new("Frame")
+	holder.Name = dir < 0 and "ChevronLeft" or "ChevronRight"
+	holder.BackgroundTransparency = 1
+	holder.Active = false
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.5)
+	holder.Size = UDim2.fromScale(0.5, 0.6)
+	holder.ZIndex = (parent.ZIndex or 1) + 1
+	holder.Parent = parent
+	local c = color or UiKit.WHITE
+	local x = dir < 0 and 0.42 or 0.58
+	shape(holder, "Top", c, UDim2.fromScale(x, 0.3), UDim2.fromScale(0.9, 0.2), dir < 0 and -45 or 45, 3)
+	shape(holder, "Bottom", c, UDim2.fromScale(x, 0.7), UDim2.fromScale(0.9, 0.2), dir < 0 and 45 or -45, 3)
+	return holder
+end
+
+-- Segment hexagonal (barre de niveau de l'habitat) : rectangle + deux losanges aux extremites (pointes).
+function UiKit.hexSegment(parent, name, filled, pos, size)
+	local color = filled and UiKit.UI.Segment or UiKit.UI.SegmentOff
+	local seg = Instance.new("Frame")
+	seg.Name = name
+	seg.BackgroundColor3 = color
+	seg.BorderSizePixel = 0
+	seg.Active = false
+	seg.Position = pos
+	seg.Size = size
+	seg.Parent = parent
+	for i, x in ipairs({ 0, 1 }) do
+		local tip = Instance.new("Frame")
+		tip.Name = i == 1 and "TipL" or "TipR"
+		tip.BackgroundColor3 = color
+		tip.BorderSizePixel = 0
+		tip.Active = false
+		tip.AnchorPoint = Vector2.new(0.5, 0.5)
+		tip.Position = UDim2.fromScale(x, 0.5)
+		tip.Size = UDim2.fromScale(0.7071, 0.7071)
+		tip.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		tip.Rotation = 45
+		tip.ZIndex = seg.ZIndex
+		tip.Parent = seg
+	end
+	return seg
+end
+
+-- Icones des boutons du bateau, dessinees en Frame (formes simples ; aucun emoji, aucun asset) dans un carre parent.
+local ICONS = {}
+function ICONS.Zoo(p) -- maison d'enclos : toit (losange), murs, porte
+	shape(p, "Roof", Color3.fromRGB(70, 60, 56), UDim2.fromScale(0.5, 0.36), UDim2.fromScale(0.5, 0.5), 45, 4)
+	shape(p, "Wall", Color3.fromRGB(250, 236, 200), UDim2.fromScale(0.5, 0.64), UDim2.fromScale(0.62, 0.42), 0, 4)
+	shape(p, "Door", Color3.fromRGB(150, 96, 56), UDim2.fromScale(0.5, 0.72), UDim2.fromScale(0.2, 0.26), 0, 3)
+end
+function ICONS.Missions(p) -- bloc-notes : planche, feuille, pince, coche verte
+	shape(p, "Board", Color3.fromRGB(52, 104, 176), UDim2.fromScale(0.5, 0.54), UDim2.fromScale(0.62, 0.74), 0, 5)
+	shape(p, "Sheet", Color3.fromRGB(246, 240, 222), UDim2.fromScale(0.5, 0.57), UDim2.fromScale(0.48, 0.58), 0, 3)
+	shape(p, "Clip", Color3.fromRGB(170, 176, 188), UDim2.fromScale(0.5, 0.2), UDim2.fromScale(0.3, 0.12), 0, 3)
+	shape(p, "CheckA", Color3.fromRGB(76, 184, 92), UDim2.fromScale(0.42, 0.6), UDim2.fromScale(0.18, 0.08), 45, 2)
+	shape(p, "CheckB", Color3.fromRGB(76, 184, 92), UDim2.fromScale(0.56, 0.55), UDim2.fromScale(0.3, 0.08), -50, 2)
+end
+function ICONS.Collection(p) -- photo : cadre blanc, ciel, colline, soleil
+	shape(p, "Frame", Color3.fromRGB(250, 250, 250), UDim2.fromScale(0.5, 0.52), UDim2.fromScale(0.72, 0.6), -6, 4)
+	shape(p, "Sky", Color3.fromRGB(120, 200, 240), UDim2.fromScale(0.5, 0.48), UDim2.fromScale(0.58, 0.4), -6, 2)
+	shape(p, "Hill", Color3.fromRGB(110, 180, 80), UDim2.fromScale(0.52, 0.6), UDim2.fromScale(0.58, 0.16), -6, 2)
+	shape(p, "Sun", Color3.fromRGB(255, 214, 64), UDim2.fromScale(0.36, 0.4), UDim2.fromScale(0.14, 0.14), 0, 999)
+end
+function ICONS.Map(p) -- carte pliee : trois volets, chemin, epingle rouge
+	shape(p, "PanelA", Color3.fromRGB(236, 214, 150), UDim2.fromScale(0.3, 0.52), UDim2.fromScale(0.24, 0.66), -4, 2)
+	shape(p, "PanelB", Color3.fromRGB(206, 184, 124), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.24, 0.66), 4, 2)
+	shape(p, "PanelC", Color3.fromRGB(236, 214, 150), UDim2.fromScale(0.7, 0.52), UDim2.fromScale(0.24, 0.66), -4, 2)
+	shape(p, "Path", Color3.fromRGB(110, 170, 80), UDim2.fromScale(0.5, 0.62), UDim2.fromScale(0.56, 0.07), -18, 2)
+	shape(p, "Pin", Color3.fromRGB(226, 60, 50), UDim2.fromScale(0.64, 0.36), UDim2.fromScale(0.18, 0.18), 0, 999)
+end
+function ICONS.Shop(p) -- sac : corps dore, anse, piece
+	shape(p, "Handle", Color3.fromRGB(150, 96, 56), UDim2.fromScale(0.5, 0.32), UDim2.fromScale(0.36, 0.3), 0, 999)
+	shape(p, "Hole", Color3.fromRGB(78, 98, 120), UDim2.fromScale(0.5, 0.34), UDim2.fromScale(0.2, 0.18), 0, 999)
+	shape(p, "Bag", Color3.fromRGB(240, 186, 52), UDim2.fromScale(0.5, 0.62), UDim2.fromScale(0.62, 0.48), 0, 6)
+	shape(p, "Coin", Color3.fromRGB(255, 236, 140), UDim2.fromScale(0.5, 0.63), UDim2.fromScale(0.2, 0.2), 0, 999)
+end
+UiKit.IconKinds = { "Zoo", "Missions", "Collection", "Map", "Shop" }
+
+-- Dessine l'icone `kind` dans parent (carre « Icon » centre). Retourne le cadre de l'icone.
+function UiKit.icon(parent, kind)
+	local holder = Instance.new("Frame")
+	holder.Name = "Icon"
+	holder.BackgroundTransparency = 1
+	holder.Active = false
+	holder.Size = UDim2.fromScale(1, 1)
+	holder.SizeConstraint = Enum.SizeConstraint.RelativeXX
+	holder.ZIndex = (parent.ZIndex or 1) + 1
+	holder.Parent = parent
+	local draw = ICONS[kind]
+	if draw then
+		draw(holder)
+	end
+	return holder
+end
+
+-- Animation d'ouverture courte (Theme.OpenTime) : le panneau grossit de 92 % a 100 %. Sans TweenService : rien.
+function UiKit.popIn(frame)
+	pcall(function()
+		local scale = frame:FindFirstChild("OpenScale")
+		if not scale then
+			scale = Instance.new("UIScale")
+			scale.Name = "OpenScale"
+			scale.Parent = frame
+		end
+		scale.Scale = 0.92
+		local tween = game:GetService("TweenService"):Create(
+			scale,
+			TweenInfo.new(Theme.OpenTime, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Scale = 1 }
+		)
+		tween:Play()
+	end)
+end
+
 return UiKit
