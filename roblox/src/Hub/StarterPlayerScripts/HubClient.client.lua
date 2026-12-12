@@ -16,11 +16,8 @@ pcall(function()
 	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AssetReportUi")).start(Config, player, ReplicatedStorage, game:GetService("UserInputService"))
 end)
 
-local COL = {
-	bg = Color3.fromRGB(15, 42, 27), panel = Color3.fromRGB(29, 77, 51), pill = Color3.fromRGB(10, 30, 20),
-	yellow = Color3.fromRGB(255, 210, 63), text = Color3.fromRGB(244, 255, 246), muted = Color3.fromRGB(159, 199, 173),
-	green = Color3.fromRGB(91, 227, 125), red = Color3.fromRGB(255, 107, 107),
-}
+local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle"))
+local COL = UiStyle.palette(Color3) -- polish : même palette (contrastes vérifiés) que le jeu, au lieu d'une copie locale
 local FONT = Enum.Font.GothamBold
 
 local function make(class, props, parent)
@@ -48,10 +45,13 @@ make("UIStroke", { Color = COL.yellow, Thickness = 2 }, friendsBtn)
 local panel = make("Frame", { AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(300, 260), BackgroundColor3 = COL.bg, Visible = false }, root)
 corner(panel, 14)
 make("UIStroke", { Color = COL.panel, Thickness = 2 }, panel)
-make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 0, 26), Font = FONT, TextSize = 18, TextColor3 = COL.yellow, TextXAlignment = Enum.TextXAlignment.Left, Text = "Parties ouvertes de tes amis" }, panel)
-local list = make("ScrollingFrame", { Position = UDim2.fromOffset(8, 36), Size = UDim2.new(1, -16, 1, -44), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y }, panel)
+UiStyle.fit(Instance, make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -72, 0, 26), Font = FONT, TextSize = 18, TextColor3 = COL.yellow, TextXAlignment = Enum.TextXAlignment.Left, Text = "Parties ouvertes de tes amis" }, panel), 18, 12)
+-- polish : bouton fermer de 44 px (le panneau ne se fermait qu'en retouchant « Amis »)
+local closeBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = COL.panel, Text = "✕", Font = FONT, TextSize = 18, TextColor3 = COL.text, AutoButtonColor = true }, panel)
+corner(closeBtn, 12)
+local list = make("ScrollingFrame", { Position = UDim2.fromOffset(8, 52), Size = UDim2.new(1, -16, 1, -60), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y }, panel)
 make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, list)
-local empty = make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 44), Size = UDim2.new(1, -24, 0, 60), Font = FONT, TextSize = 14, TextWrapped = true, TextColor3 = COL.muted, Text = "Aucune partie ouverte pour l'instant. Lance la tienne dans un portail : tes amis pourront la rejoindre !" }, panel)
+local empty = make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 56), Size = UDim2.new(1, -24, 0, 60), Font = FONT, TextSize = 14, TextWrapped = true, TextColor3 = COL.muted, Text = "Aucune partie ouverte pour l'instant. Lance la tienne dans un portail : tes amis pourront la rejoindre !" }, panel)
 
 -- Messages : sous le bouton Amis
 local msg = make("TextLabel", { AnchorPoint = Vector2.new(1, 0), Size = UDim2.new(0.6, 0, 0, 44), BackgroundColor3 = COL.pill, BackgroundTransparency = 0.1, Font = FONT, TextSize = 14, TextColor3 = COL.text, TextWrapped = true, Text = "", Visible = false }, root)
@@ -102,14 +102,19 @@ local function render(parties)
 	end
 	empty.Visible = #parties == 0
 	for i, p in ipairs(parties) do
-		local row = make("Frame", { Size = UDim2.new(1, -4, 0, 48), BackgroundColor3 = COL.panel, LayoutOrder = i }, list)
+		local row = make("Frame", { Size = UDim2.new(1, -4, 0, 56), BackgroundColor3 = COL.panel, LayoutOrder = i }, list)
 		corner(row, 10)
-		make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 2), Size = UDim2.new(1, -110, 0, 24), Font = FONT, TextSize = 15, TextColor3 = COL.text, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = "🏠 " .. tostring(p.hostName) }, row)
-		make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 24), Size = UDim2.new(1, -110, 0, 20), Font = FONT, TextSize = 12, TextColor3 = COL.muted, TextXAlignment = Enum.TextXAlignment.Left, Text = tostring(math.max(0, p.size - p.count)) .. " place(s) libre(s) · " .. tostring(p.count) .. "/" .. tostring(p.size) }, row)
-		local join = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(100, 34), BackgroundColor3 = COL.green, Font = FONT, TextSize = 12, TextColor3 = Color3.fromRGB(10, 40, 20), Text = "Rejoindre l'ami" }, row)
+		make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 5), Size = UDim2.new(1, -118, 0, 24), Font = FONT, TextSize = 15, TextColor3 = COL.text, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = "🏠 " .. tostring(p.hostName) }, row)
+		make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 29), Size = UDim2.new(1, -118, 0, 20), Font = FONT, TextSize = 12, TextColor3 = COL.muted, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = tostring(math.max(0, p.size - p.count)) .. " place(s) libre(s) · " .. tostring(p.count) .. "/" .. tostring(p.size) }, row)
+		-- polish : cible tactile de 44 px (était 34), texte court et contrasté (sombre sur vert)
+		local join = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(104, 44), BackgroundColor3 = COL.green, Font = FONT, TextSize = 14, TextColor3 = COL.dark, AutoButtonColor = true, Text = "Rejoindre" }, row)
 		corner(join, 12)
 		join.Activated:Connect(function()
-			join.Text = "…"
+			if join.Active == false then
+				return
+			end
+			join.Active, join.AutoButtonColor, join.Text = false, false, "…"
+			join.BackgroundColor3 = COL.dis
 			remote:FireServer("join", p.id)
 		end)
 	end
@@ -118,6 +123,10 @@ end
 local function refresh()
 	remote:FireServer("parties")
 end
+closeBtn.Activated:Connect(function()
+	panel.Visible = false
+	applyLayout()
+end)
 friendsBtn.Activated:Connect(function()
 	panel.Visible = not panel.Visible
 	applyLayout()

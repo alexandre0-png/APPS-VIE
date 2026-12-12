@@ -833,8 +833,23 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 			end
 		end)
 	end)
+	-- polish : une seule fenêtre à la fois (attribut local « UiModal » du joueur, partagé par le menu, les protections, les échanges, l'évolution) :
+	-- l'écran d'équipe se ferme quand une autre fenêtre s'ouvre ; un combat, un résultat ou un choix de récompense restent affichés.
+	pcall(function()
+		player:GetAttributeChangedSignal("UiModal"):Connect(function()
+			local v = player:GetAttribute("UiModal")
+			if type(v) == "string" and v ~= "battle" and mode == "team" and ui.panel.Visible then
+				ui.panel.Visible = false
+			end
+		end)
+	end)
 	ui.open.Activated:Connect(function()
 		ui.panel.Visible = not ui.panel.Visible
+		if ui.panel.Visible then
+			pcall(function()
+				player:SetAttribute("UiModal", "battle")
+			end)
+		end
 		if ui.panel.Visible and mode ~= "battle" and mode ~= "end" and mode ~= "pick" then
 			mode = "team"
 			render()

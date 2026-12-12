@@ -265,6 +265,12 @@ local function planche(model, text, fx, fz, color)
 		t.TextColor3 = color or Color3.fromRGB(255, 240, 200)
 		t.TextStrokeTransparency = 0.4
 		t.Parent = gui
+		local pad = Instance.new("UIPadding") -- polish : marge et taille bornée (le texte touchait le bord de la planche)
+		pad.PaddingLeft, pad.PaddingRight = UDim.new(0.05, 0), UDim.new(0.05, 0)
+		pad.Parent = t
+		local cap = Instance.new("UITextSizeConstraint") -- polish : TextScaled borné
+		cap.MaxTextSize, cap.MinTextSize = 44, 10
+		cap.Parent = t
 	end)
 	return ok
 end

@@ -115,6 +115,9 @@ local ok = pcall(function()
 	local tc = Instance.new("UICorner")
 	tc.CornerRadius = UDim.new(0, 6)
 	tc.Parent = track
+	local tmax = Instance.new("UISizeConstraint") -- polish : barre plafonnée à 520 px sur grand écran (70 % d'un écran 4K = barre interminable)
+	tmax.MaxSize = Vector2.new(520, 12)
+	tmax.Parent = track
 
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
@@ -1122,8 +1125,8 @@ Config.PRODUCTS = {
 	Revive = { id = 3734229323, robux = 49, name = "Relance immédiate", emoji = "💫", desc = "Au Château : repars aussitôt là où tu es tombé, pv rétablis, sans compter la défaite. Si l'offre a expiré : une Potion de pièces (revenus x2, 15 min) à la place." },
 	ServerLuck = { id = 3736121217, robux = 129, name = "Pluie de pièces pour tous", emoji = "🌧️", desc = "10 min : revenus de pièces x1,5 pour TOUS les joueurs du serveur. Ton nom est remercié. Durées cumulables." },
 	GoldenBelt = { id = 3736121227, robux = 99, name = "Tapis doré", emoji = "🌟", desc = "10 min : le tapis du marché livre un œuf toutes les 4 s au lieu de 5, pour tout le serveur (mêmes raretés que le tapis standard). Durées cumulables." },
-	RemoteSteal = { id = 3736121232, robux = 79, name = "Corbeau chipeur", emoji = "🐦‍⬛", desc = "1 jeton de vol à distance. Le corbeau tente de rapporter un œuf en incubation d'un joueur du serveur. La victime peut le chasser ; si ça échoue, ton jeton t'est rendu." },
-	RemoteStealPack = { id = 3736121238, robux = 199, name = "3 Corbeaux chipeurs", emoji = "🐦‍⬛", desc = "3 jetons de vol à distance." },
+	RemoteSteal = { id = 3736121232, robux = 79, name = "Corbeau chipeur", emoji = "🐦", desc = "1 jeton de vol à distance. Le corbeau tente de rapporter un œuf en incubation d'un joueur du serveur. La victime peut le chasser ; si ça échoue, ton jeton t'est rendu." },
+	RemoteStealPack = { id = 3736121238, robux = 199, name = "3 Corbeaux chipeurs", emoji = "🐦", desc = "3 jetons de vol à distance." },
 	-- Lot 9b : rattrapage d'UN jour manqué du calendrier (29 R$). ID 0 = à créer dans le Creator Hub (A_FAIRE_UTILISATEUR.md) : tant que l'ID vaut 0, l'achat est désactivé
 	-- (restent les deux rattrapages gratuits : jour de grâce et 3 missions). Livre un jeton de rattrapage (profil cal.catch), jamais un tirage au sort payant.
 	CalendarCatchup = { id = 3736695392, robux = 29, name = "Rattrapage du calendrier", emoji = "📅", desc = "Rattrape UN jour manqué du calendrier de 30 jours : tu en choisis le jour, la récompense est celle affichée sur la carte." },
@@ -24659,6 +24662,54 @@ function UiStyle.shadowStrips(kind)
 	return strips
 end
 
+-- Polish UI : texte ajusté à sa boîte (TextScaled borné). Un TextScaled seul grossit sans limite dans une grande boîte et rapetisse jusqu'à
+-- l'illisible dans une petite : on borne toujours entre MIN et la taille voulue. Instance injectée (Instance.new) : le module reste sans service.
+UiStyle.FIT_MIN = 9
+function UiStyle.fit(Instance, label, maxSize, minSize)
+	if label == nil or type(Instance) ~= "table" and type(Instance) ~= "userdata" then
+		return label
+	end
+	local maxS = (type(maxSize) == "number" and maxSize > 0) and maxSize or UiStyle.TEXT.body
+	local minS = (type(minSize) == "number" and minSize > 0) and math.min(minSize, maxS) or math.min(UiStyle.FIT_MIN, maxS)
+	label.TextScaled = true
+	local c = label:FindFirstChildOfClass("UITextSizeConstraint")
+	if c == nil then
+		c = Instance.new("UITextSizeConstraint")
+		c.Parent = label
+	end
+	c.MaxTextSize = math.floor(maxS)
+	c.MinTextSize = math.floor(minS)
+	return label
+end
+
+-- Polish UI : une seule fenêtre modale à la fois. Chaque fenêtre (menu principal, protections, échanges, évolution, arène, Mère Poule) annonce son
+-- ouverture par un attribut LOCAL du joueur (jamais répliqué au serveur) ; les autres se ferment en le voyant changer. Aucun module ne connaît les autres.
+UiStyle.MODAL_ATTR = "UiModal"
+function UiStyle.claimModal(player, name)
+	if player == nil or type(name) ~= "string" or name == "" then
+		return false
+	end
+	local ok = pcall(function()
+		player:SetAttribute(UiStyle.MODAL_ATTR, name)
+	end)
+	return ok
+end
+-- La fenêtre `name` se ferme (onOther(nouveauNom)) dès qu'une AUTRE fenêtre s'ouvre. Retourne la connexion (ou nil).
+function UiStyle.watchModal(player, name, onOther)
+	if player == nil or type(name) ~= "string" or type(onOther) ~= "function" then
+		return nil
+	end
+	local ok, conn = pcall(function()
+		return player:GetAttributeChangedSignal(UiStyle.MODAL_ATTR):Connect(function()
+			local v = player:GetAttribute(UiStyle.MODAL_ATTR)
+			if type(v) == "string" and v ~= name then
+				pcall(onOther, v)
+			end
+		end)
+	end)
+	return ok and conn or nil
+end
+
 return UiStyle
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX209"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Music (graphismes 9 : musique par zone). Logique PURE, sans service Roblox.
 -- Une piste par zone (hub = village et parcelles, arène, château), volume bas, coupée pendant un combat (interface de combat ouverte), fondus enchaînés,
@@ -31932,7 +31983,12 @@ local function billboard(adornee, text, offsetY, width, height, opts)
 	l.TextStrokeTransparency = 0.3
 	l.Text = text
 	l.Parent = bb
-	return l
+	-- polish : TextScaled borné (sans borne, un texte court devenait énorme et un long illisible)
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize = opts and 28 or 20
+	cap.MinTextSize = 8
+	cap.Parent = l
+	return l, cap
 end
 
 local function tree(pos, parent, rng)
@@ -32097,7 +32153,8 @@ function HubWorld.build(Config)
 	local titlePost = part({ Name = "TitlePost", Size = Vector3.new(1.2, 14, 1.2), Position = Vector3.new(0, 7, 50), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, world)
 	local titleBoard = part({ Name = "TitleBoard", Size = Vector3.new(24, 6, 0.8), Position = Vector3.new(0, 13, 49.5), Color = Color3.fromRGB(120, 84, 56), Material = Enum.Material.WoodPlanks }, world)
 	billboard(titleBoard, "🥚 " .. Config.TITLE .. " : le hub", 0, 360, 70)
-	billboard(titlePost, "Entre dans un portail pour lancer ta partie", -4, 360, 40).TextSize = 18
+	local _, postCap = billboard(titlePost, "Entre dans un portail pour lancer ta partie", -4, 360, 40)
+	postCap.MaxTextSize = 16 -- polish : l'ancien « .TextSize = 18 » était sans effet (TextScaled)
 
 	-- Panneau des parties d'amis (la liste cliquable est dans l'interface, en haut à droite)
 	local fp = part({ Name = "FriendsPost", Size = Vector3.new(1, 8, 1), Position = Vector3.new(-26, 4, 28), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, world)
@@ -32310,11 +32367,8 @@ pcall(function()
 	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AssetReportUi")).start(Config, player, ReplicatedStorage, game:GetService("UserInputService"))
 end)
 
-local COL = {
-	bg = Color3.fromRGB(15, 42, 27), panel = Color3.fromRGB(29, 77, 51), pill = Color3.fromRGB(10, 30, 20),
-	yellow = Color3.fromRGB(255, 210, 63), text = Color3.fromRGB(244, 255, 246), muted = Color3.fromRGB(159, 199, 173),
-	green = Color3.fromRGB(91, 227, 125), red = Color3.fromRGB(255, 107, 107),
-}
+local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle"))
+local COL = UiStyle.palette(Color3) -- polish : même palette (contrastes vérifiés) que le jeu, au lieu d'une copie locale
 local FONT = Enum.Font.GothamBold
 
 local function make(class, props, parent)
@@ -32342,10 +32396,13 @@ make("UIStroke", { Color = COL.yellow, Thickness = 2 }, friendsBtn)
 local panel = make("Frame", { AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(300, 260), BackgroundColor3 = COL.bg, Visible = false }, root)
 corner(panel, 14)
 make("UIStroke", { Color = COL.panel, Thickness = 2 }, panel)
-make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 0, 26), Font = FONT, TextSize = 18, TextColor3 = COL.yellow, TextXAlignment = Enum.TextXAlignment.Left, Text = "Parties ouvertes de tes amis" }, panel)
-local list = make("ScrollingFrame", { Position = UDim2.fromOffset(8, 36), Size = UDim2.new(1, -16, 1, -44), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y }, panel)
+UiStyle.fit(Instance, make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -72, 0, 26), Font = FONT, TextSize = 18, TextColor3 = COL.yellow, TextXAlignment = Enum.TextXAlignment.Left, Text = "Parties ouvertes de tes amis" }, panel), 18, 12)
+-- polish : bouton fermer de 44 px (le panneau ne se fermait qu'en retouchant « Amis »)
+local closeBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = COL.panel, Text = "✕", Font = FONT, TextSize = 18, TextColor3 = COL.text, AutoButtonColor = true }, panel)
+corner(closeBtn, 12)
+local list = make("ScrollingFrame", { Position = UDim2.fromOffset(8, 52), Size = UDim2.new(1, -16, 1, -60), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y }, panel)
 make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, list)
-local empty = make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 44), Size = UDim2.new(1, -24, 0, 60), Font = FONT, TextSize = 14, TextWrapped = true, TextColor3 = COL.muted, Text = "Aucune partie ouverte pour l'instant. Lance la tienne dans un portail : tes amis pourront la rejoindre !" }, panel)
+local empty = make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 56), Size = UDim2.new(1, -24, 0, 60), Font = FONT, TextSize = 14, TextWrapped = true, TextColor3 = COL.muted, Text = "Aucune partie ouverte pour l'instant. Lance la tienne dans un portail : tes amis pourront la rejoindre !" }, panel)
 
 -- Messages : sous le bouton Amis
 local msg = make("TextLabel", { AnchorPoint = Vector2.new(1, 0), Size = UDim2.new(0.6, 0, 0, 44), BackgroundColor3 = COL.pill, BackgroundTransparency = 0.1, Font = FONT, TextSize = 14, TextColor3 = COL.text, TextWrapped = true, Text = "", Visible = false }, root)
@@ -32396,14 +32453,19 @@ local function render(parties)
 	end
 	empty.Visible = #parties == 0
 	for i, p in ipairs(parties) do
-		local row = make("Frame", { Size = UDim2.new(1, -4, 0, 48), BackgroundColor3 = COL.panel, LayoutOrder = i }, list)
+		local row = make("Frame", { Size = UDim2.new(1, -4, 0, 56), BackgroundColor3 = COL.panel, LayoutOrder = i }, list)
 		corner(row, 10)
-		make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 2), Size = UDim2.new(1, -110, 0, 24), Font = FONT, TextSize = 15, TextColor3 = COL.text, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = "🏠 " .. tostring(p.hostName) }, row)
-		make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 24), Size = UDim2.new(1, -110, 0, 20), Font = FONT, TextSize = 12, TextColor3 = COL.muted, TextXAlignment = Enum.TextXAlignment.Left, Text = tostring(math.max(0, p.size - p.count)) .. " place(s) libre(s) · " .. tostring(p.count) .. "/" .. tostring(p.size) }, row)
-		local join = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(100, 34), BackgroundColor3 = COL.green, Font = FONT, TextSize = 12, TextColor3 = Color3.fromRGB(10, 40, 20), Text = "Rejoindre l'ami" }, row)
+		make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 5), Size = UDim2.new(1, -118, 0, 24), Font = FONT, TextSize = 15, TextColor3 = COL.text, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = "🏠 " .. tostring(p.hostName) }, row)
+		make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 29), Size = UDim2.new(1, -118, 0, 20), Font = FONT, TextSize = 12, TextColor3 = COL.muted, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = tostring(math.max(0, p.size - p.count)) .. " place(s) libre(s) · " .. tostring(p.count) .. "/" .. tostring(p.size) }, row)
+		-- polish : cible tactile de 44 px (était 34), texte court et contrasté (sombre sur vert)
+		local join = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(104, 44), BackgroundColor3 = COL.green, Font = FONT, TextSize = 14, TextColor3 = COL.dark, AutoButtonColor = true, Text = "Rejoindre" }, row)
 		corner(join, 12)
 		join.Activated:Connect(function()
-			join.Text = "…"
+			if join.Active == false then
+				return
+			end
+			join.Active, join.AutoButtonColor, join.Text = false, false, "…"
+			join.BackgroundColor3 = COL.dis
 			remote:FireServer("join", p.id)
 		end)
 	end
@@ -32412,6 +32474,10 @@ end
 local function refresh()
 	remote:FireServer("parties")
 end
+closeBtn.Activated:Connect(function()
+	panel.Visible = false
+	applyLayout()
+end)
 friendsBtn.Activated:Connect(function()
 	panel.Visible = not panel.Visible
 	applyLayout()

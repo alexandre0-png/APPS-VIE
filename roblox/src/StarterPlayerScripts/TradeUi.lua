@@ -9,6 +9,7 @@ local TradeUi = {}
 
 local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
+local UiStyle = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("UiStyle")) -- polish : texte borné, une seule fenêtre à la fois
 
 local COL = {
 	panel = Color3.fromRGB(34, 38, 52), card = Color3.fromRGB(52, 58, 78), stroke = Color3.fromRGB(90, 100, 130), text = Color3.fromRGB(240, 240, 245),
@@ -45,8 +46,12 @@ function TradeUi.start(ctx)
 			ctx.RAction:FireServer("trade", arg)
 		end)
 	end
+	-- polish : texte sombre sur les fonds clairs (vert, jaune) : le blanc sur vert était à peine lisible (contraste < 3:1)
+	local function textOn(color)
+		return (color == COL.ok or color == COL.pick) and COL.dark or COL.text
+	end
 	local function button(parent, text, color, props)
-		local b = make("TextButton", { Font = FONT, TextSize = 16, TextWrapped = true, Text = text, BackgroundColor3 = color, TextColor3 = COL.text, AutoButtonColor = true, Selectable = true, ZIndex = 52 }, parent)
+		local b = make("TextButton", { Font = FONT, TextSize = 16, TextWrapped = true, Text = text, BackgroundColor3 = color, TextColor3 = textOn(color), AutoButtonColor = true, Selectable = true, ZIndex = 52 }, parent)
 		for k, v in pairs(props or {}) do
 			b[k] = v
 		end
@@ -115,7 +120,7 @@ function TradeUi.start(ctx)
 		make("UIStroke", { Color = COL.stroke, Thickness = 3 }, S.picker)
 		label(S.picker, "Échanger avec un joueur", 20, { Size = UDim2.new(1, -70, 0, 34), Position = UDim2.new(0, 14, 0, 8) })
 		S.pickerSub = label(S.picker, "", 13, { Size = UDim2.new(1, -28, 0, 34), Position = UDim2.new(0, 14, 0, 40), TextColor3 = COL.muted, TextYAlignment = Enum.TextYAlignment.Top })
-		S.pickerClose = button(S.picker, "X", COL.cancel, { Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -52, 0, 6) }) -- lot 26 (P4-6) : 44 px
+		S.pickerClose = button(S.picker, "✕", COL.cancel, { Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -52, 0, 6) }) -- lot 26 (P4-6) : 44 px
 		S.pickerList = make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, -28, 1, -90), Position = UDim2.new(0, 14, 0, 80), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6, ZIndex = 51 }, S.picker)
 		make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, S.pickerList)
 		-- fenêtre d'échange
@@ -134,7 +139,7 @@ function TradeUi.start(ctx)
 			cols[k] = { frame = col, head = head, status = status, grid = grid }
 		end
 		S.cols = cols
-		label(S.win, "Ton inventaire : touche un pet ou un œuf pour l'ajouter ou le retirer (" .. T.CONFIG.maxItems .. " au plus).", 13, { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.new(0, 12, 0.36, 46), TextColor3 = COL.muted })
+		UiStyle.fit(Instance, label(S.win, "Ton inventaire : touche un pet ou un œuf pour l'ajouter ou le retirer (" .. T.CONFIG.maxItems .. " au plus).", 13, { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.new(0, 12, 0.36, 46), TextColor3 = COL.muted }), 13, 9) -- polish : une ligne, sans débordement sur téléphone
 		S.inv = make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, -24, 0.64, -150), Position = UDim2.new(0, 12, 0.36, 68), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6, ZIndex = 51, Selectable = false }, S.win)
 		make("UIGridLayout", { CellSize = UDim2.fromOffset(92, 104), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, S.inv)
 		S.coinsBox = make("TextBox", { Font = FONT, TextSize = 16, Text = "", PlaceholderText = "Pièces (facultatif)", ClearTextOnFocus = false, BackgroundColor3 = COL.card, TextColor3 = COL.text, Size = UDim2.new(0.3, -10, 0, 44), Position = UDim2.new(0, 12, 1, -54), ZIndex = 52, Selectable = true }, S.win)
@@ -194,6 +199,7 @@ function TradeUi.start(ctx)
 		end
 		S.confirm.Text = text
 		S.confirm.BackgroundColor3 = on and COL.ok or COL.off
+		S.confirm.TextColor3 = textOn(S.confirm.BackgroundColor3)
 		S.confirm.Active = on
 		S.confirm.AutoButtonColor = on
 	end
@@ -249,6 +255,7 @@ function TradeUi.start(ctx)
 		S.open = on
 		S.win.Visible = on
 		if on then
+			UiStyle.claimModal(ctx.player, "trade") -- polish : le menu et les autres fenêtres se ferment pendant l'échange
 			S.picker.Visible = false
 			pcall(function()
 				if UserInputService.GamepadEnabled then
@@ -415,8 +422,13 @@ function TradeUi.start(ctx)
 		end
 	end)
 
+	-- une autre fenêtre s'ouvre : la liste des joueurs se ferme (un échange EN COURS reste ouvert : le fermer l'annulerait sans le dire au serveur)
+	UiStyle.watchModal(ctx.player, "trade", function()
+		S.picker.Visible = false
+	end)
 	local api = {}
 	function api.openPicker()
+		UiStyle.claimModal(ctx.player, "trade")
 		S.picker.Visible = true
 		S.pickerSub.Text = "Recherche des joueurs proches..."
 		clear(S.pickerList)

@@ -345,9 +345,9 @@ return function(env)
 	T.pr = fs.readFile("roblox/src/StarterPlayerScripts/ProtectionsUi.client.lua")
 	T.hen = fs.readFile("roblox/src/StarterPlayerScripts/HenUi.lua")
 	T.tr = fs.readFile("roblox/src/StarterPlayerScripts/TradeUi.lua")
-	check("Protections (Fermer, achats), Mère Poule (Suivant, Réécouter, réponses), Échanges (X), arène (✕), boutons de base, PNJ : 44 px",
+	check("Protections (Fermer, achats), Mère Poule (Suivant, Réécouter, réponses), Échanges (✕), arène (✕), boutons de base, PNJ : 44 px",
 		has(T.pr, "Size = UDim2.fromOffset(92, 44)") and has(T.pr, "Size = UDim2.fromOffset(w, 44)") and has(T.hen, "Size = UDim2.fromOffset(104, 44)") and has(T.hen, "Size = UDim2.fromOffset(112, 44)")
-			and has(T.hen, '126, 44)') and has(T.tr, "S.pickerClose = button(S.picker, \"X\", COL.cancel, { Size = UDim2.fromOffset(44, 44)") and has(T.bu, "Size = UDim2.fromOffset(44, 44), Text = \"\", BackgroundTransparency = 1, ZIndex = 32")
+			and has(T.hen, '126, 44)') and has(T.tr, "S.pickerClose = button(S.picker, \"✕\", COL.cancel, { Size = UDim2.fromOffset(44, 44)") and has(T.bu, "Size = UDim2.fromOffset(44, 44), Text = \"\", BackgroundTransparency = 1, ZIndex = 32")
 			and has(T.cli, "local doorBtn = make(\"TextButton\", { Size = UDim2.fromOffset(160, 44)") and has(T.cli, "Size = UDim2.new(0.5, -18, 0, 44)") and has(T.cli, "Size = UDim2.fromOffset(140, 44), Text = Config.PROMISE.button"))
 	T.audit = fs.readFile("roblox/audit/P4_6_CIBLES.md")
 	check("audit P4_6_CIBLES.md présent (recherche systématique, correctif par bouton)", has(T.audit, "ArenaButton") and has(T.audit, "Passer") and has(T.audit, "Non corrigé"))

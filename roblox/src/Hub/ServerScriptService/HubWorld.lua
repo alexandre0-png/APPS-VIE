@@ -68,7 +68,12 @@ local function billboard(adornee, text, offsetY, width, height, opts)
 	l.TextStrokeTransparency = 0.3
 	l.Text = text
 	l.Parent = bb
-	return l
+	-- polish : TextScaled borné (sans borne, un texte court devenait énorme et un long illisible)
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize = opts and 28 or 20
+	cap.MinTextSize = 8
+	cap.Parent = l
+	return l, cap
 end
 
 local function tree(pos, parent, rng)
@@ -233,7 +238,8 @@ function HubWorld.build(Config)
 	local titlePost = part({ Name = "TitlePost", Size = Vector3.new(1.2, 14, 1.2), Position = Vector3.new(0, 7, 50), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, world)
 	local titleBoard = part({ Name = "TitleBoard", Size = Vector3.new(24, 6, 0.8), Position = Vector3.new(0, 13, 49.5), Color = Color3.fromRGB(120, 84, 56), Material = Enum.Material.WoodPlanks }, world)
 	billboard(titleBoard, "🥚 " .. Config.TITLE .. " : le hub", 0, 360, 70)
-	billboard(titlePost, "Entre dans un portail pour lancer ta partie", -4, 360, 40).TextSize = 18
+	local _, postCap = billboard(titlePost, "Entre dans un portail pour lancer ta partie", -4, 360, 40)
+	postCap.MaxTextSize = 16 -- polish : l'ancien « .TextSize = 18 » était sans effet (TextScaled)
 
 	-- Panneau des parties d'amis (la liste cliquable est dans l'interface, en haut à droite)
 	local fp = part({ Name = "FriendsPost", Size = Vector3.new(1, 8, 1), Position = Vector3.new(-26, 4, 28), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, world)
