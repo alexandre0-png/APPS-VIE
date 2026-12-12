@@ -173,7 +173,7 @@ Assets.Animals = {
 	Flamingo = 115084604053800,
 }
 -- Anciens ids (modeles v1 voxel / v4) remplaces par le lot v5 « animaux autres » : pour revenir en arriere.
-Assets.Legacy = {
+for species, old in pairs({
 	Anaconda = 95730770459269,
 	Bear = 109527575288192,
 	Boar = 120678990911284,
@@ -198,12 +198,12 @@ Assets.Legacy = {
 	Vulture = 109664361974312,
 	Wolf = 127038441476579,
 	Yak = 78574293699581,
-}
+}) do
+	Assets.Legacy[species] = old
+end
 
 -- Faune d'ambiance (decor, <= 8 pieces) : oiseau perche v5 (ART BIBLE V3).
-Assets.Ambient = {
-	Bird = 125381402957010,
-}
+Assets.Ambient.Bird = 125381402957010
 -- Anciens modeles approuves remplaces par le lot V5 « animaux de base » (retour arriere : recopier l'id dans Assets.Animals).
 for species, old in pairs({
 	Buffalo = 101316280094946,
