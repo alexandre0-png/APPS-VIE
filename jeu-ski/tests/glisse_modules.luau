@@ -1,12 +1,12 @@
 -- Tests Lune des modules purs autour de la glisse : commandes, caméra, chrono, pose, cohérence de la config.
 local roblox = require("@lune/roblox")
 local V = roblox.Vector3
-local Config = require("../src/ReplicatedStorage/Modules/Glisse/GlisseConfig")
-local Input = require("../src/ReplicatedStorage/Modules/Glisse/GlisseInput")
-local CameraMath = require("../src/ReplicatedStorage/Modules/Glisse/GlisseCameraMath")
-local Chrono = require("../src/ReplicatedStorage/Modules/Glisse/GlisseChrono")
-local Pose = require("../src/ReplicatedStorage/Modules/Glisse/GlissePose")
-local Physics = require("../src/ReplicatedStorage/Modules/Glisse/GlissePhysics")
+local Config = require("../src/modules/Glisse/GlisseConfig")
+local Input = require("../src/modules/Glisse/GlisseInput")
+local CameraMath = require("../src/modules/Glisse/GlisseCameraMath")
+local Chrono = require("../src/modules/Glisse/GlisseChrono")
+local Pose = require("../src/modules/Glisse/GlissePose")
+local Physics = require("../src/modules/Glisse/GlissePhysics")
 
 local passed, failed = 0, 0
 local function check(name: string, cond: boolean, detail: any?)
@@ -249,6 +249,46 @@ do
 	end
 	check("matériaux et banc : neiges existantes", matOk)
 	check("neige par défaut existante", Config.snowTypes[Config.defaultSnow] ~= nil)
+end
+
+-- Cohérence avec le socle Technique (anti-triche, remotes) ------------------------------------------------------
+do
+	local Limits = require("../src/config/Limits")
+	local Defs = require("../src/remotes/Definitions")
+	local mv = Limits.Movement
+	check(
+		"anti-triche : vitesse horizontale tolérée >= vitesse max de glisse",
+		mv.MaxHorizontalSpeed >= Config.world.maxSpeed,
+		mv.MaxHorizontalSpeed .. " < " .. Config.world.maxSpeed
+	)
+	local maxJump = 0
+	for _, d in Config.disciplines do
+		maxJump = math.max(maxJump, d.jumpMax)
+	end
+	check("anti-triche : vitesse de montée tolérée >= ollie max", mv.MaxUpwardSpeed * mv.Tolerance >= maxJump)
+	check(
+		"anti-triche : fenêtre de retour au départ > intervalle d'échantillonnage",
+		Config.net.restartAllowSeconds > mv.SampleInterval * (mv.StrikesBeforeCorrection + 1)
+	)
+	local N = Defs.Names
+	for _, key in { "GlisseSetDiscipline", "GlisseSetState", "GlisseRestart", "GlisseRestartOk" } do
+		check("remote déclarée : " .. key, N[key] ~= nil and Defs.Definitions[N[key]] ~= nil)
+	end
+	local enum = Defs.Definitions[N.GlisseSetDiscipline].args[1].enum
+	local set = {}
+	for _, v in enum do
+		set[v] = true
+	end
+	local all = set.none == true
+	for name in Config.disciplines do
+		all = all and set[name] == true
+	end
+	check("remote discipline : liste autorisée = disciplines + none", all and #enum == 3)
+	local st = Defs.Definitions[N.GlisseSetState]
+	check(
+		"remote état : débit serveur >= débit client",
+		st.rate.max / st.rate.per >= 1 / Config.net.stateMinInterval
+	)
 end
 
 print(string.format("glisse_modules : %d réussis, %d échecs", passed, failed))

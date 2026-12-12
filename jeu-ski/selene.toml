@@ -1,1 +1,4 @@
-std = "roblox_min"
+std = "roblox_offline"
+
+[lints]
+shadowing = "allow"

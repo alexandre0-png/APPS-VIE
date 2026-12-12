@@ -5,16 +5,14 @@ Branche `claude/ski-glisse`. État : **code écrit, tests Lune verts, rien de te
 ## Fichiers
 | Rôle | Fichier | Pur (Lune) |
 |---|---|---|
-| Réglages (toutes les valeurs) | `src/ReplicatedStorage/Modules/Glisse/GlisseConfig.lua` | oui |
+| Réglages (toutes les valeurs) | `src/modules/Glisse/GlisseConfig.luau` (ReplicatedStorage.Modules.Glisse) | oui |
 | Moteur de glisse | `GlissePhysics.lua` | oui |
 | Commandes (rampes clavier, zone morte, courbe, tactile) | `GlisseInput.lua` | oui |
 | Caméra (calcul) | `GlisseCameraMath.lua` | oui |
 | Chrono local, portes | `GlisseChrono.lua` | oui |
 | Animation procédurale (angles R15) | `GlissePose.lua` | oui |
-| Signal | `GlisseSignal.lua` | oui |
 | Raycast sol / obstacles, neige d'une pièce | `GlisseGround.lua` | non |
-| Remotes cosmétiques | `GlisseRemotes.lua` | non |
-| Boucle client | `src/StarterPlayer/StarterPlayerScripts/Glisse/GlisseClient.client.lua` | non |
+| Boucle client | `src/client/Glisse/GlisseClient.client.luau` (StarterPlayerScripts.Glisse) | non |
 | Ski / Snowboard (corps, projections, aide) | `SkiController.lua`, `SnowboardController.lua` | non |
 | Périphériques | `Controls.lua` | non |
 | Caméra (application) | `CameraSystem.lua` | non |
@@ -22,7 +20,7 @@ Branche `claude/ski-glisse`. État : **code écrit, tests Lune verts, rien de te
 | HUD prototype | `GlisseHud.lua` | non |
 | Projections de neige | `GlisseEffects.lua` | non |
 | API pour TrickSystem | `GlisseRuntime.lua` | non |
-| Serveur (remotes, équipement, collisions) | `src/ServerScriptService/Glisse/GlisseServer.server.lua` | non |
+| Serveur (handlers RemoteRouter, équipement, collisions) | `src/server/Glisse/GlisseServer.server.luau` | non |
 | Équipement provisoire | `GlisseEquipment.lua` | non |
 | Piste d'essai | `DevTrack.lua` | non |
 
@@ -67,10 +65,10 @@ Caméra confort : pas de roulis, pas d'effet de FOV, pas de secousses, poursuite
 Toute valeur se change dans `GlisseConfig`. Après chaque changement : `scripts/check-game.sh jeu-ski`, puis `lune run tools/banc_glisse.luau` pour comparer les métriques. Trace CSV : `lune run tools/banc_glisse.luau sortie.csv`.
 
 ## Tests exécutés (2026-12-12)
-`scripts/check-game.sh jeu-ski` : stylua OK, selene OK (std `roblox_min.yml` local : le std Roblox complet n'est pas téléchargeable ici, donc les noms d'API ne sont pas vérifiés par selene), rojo build OK, `glisse_physique` 95/95, `glisse_modules` 50/50, `glisse_arbre` 127/127 (require résolus dans l'arbre Rojo, classes, enums et propriétés vérifiés contre la base de réflexion de Lune ; méthodes et événements non couverts).
+`scripts/check-game.sh jeu-ski` (après fusion du socle Technique) : stylua OK, selene OK (std hors-ligne `roblox_offline.yml` du socle : ne vérifie pas les membres des classes Roblox), rojo build OK, `glisse_physique` 95/95, `glisse_modules` 59/59 (dont cohérence avec `Config.Limits` et `Remotes.Definitions`), `glisse_arbre` 126/126 (require résolus dans l'arbre Rojo, classes, enums et propriétés vérifiés contre la base de réflexion de Lune ; méthodes et événements non couverts), et les suites du socle toujours vertes (static, remotes, config, economy, playerdata, qa_extra, anti_exploit, perf).
 
 ## Reste à tester dans Studio (checklist)
-Rien de ce qui suit n'a été exécuté. Lancer la place (`rojo build -o glisse.rbxl default.project.json` ou `rojo serve`), Play.
+Rien de ce qui suit n'a été exécuté. Lancer la place (`rojo build -o ski.rbxl default.project.json` ou `rojo serve`), Play. StreamingEnabled est actif (socle) : vérifier aussi que le sol est chargé au spawn et que les portes lointaines finissent par être détectées.
 **Démarrage et serveur**
 - [ ] La piste d'essai apparaît (Workspace.Tracks.DevTrack), spawn en haut, aucune erreur dans la sortie (serveur et client).
 - [ ] Skis rouges visibles sous les pieds au spawn ; touche 2 : planche bleue, corps de profil, pied gauche devant.
@@ -85,7 +83,8 @@ Rien de ce qui suit n'a été exécuté. Lancer la place (`rojo build -o glisse.
 - [ ] Ollie : maintenir puis relâcher Espace ; chargé = plus haut.
 - [ ] Chute : réception à plat de haut, percuter un obstacle de la zone fraîche ou une barrière vite ; relèvement par Espace après ~0,6 s, sinon automatique.
 - [ ] Remontée (-6°) : perte de vitesse ; marche avec Z si arrêté, aucun blocage.
-- [ ] Chrono : départ à la porte verte, arrivée à la porte rouge, meilleur temps local ; R remet au départ et annule.
+- [ ] Chrono : départ à la porte verte, arrivée à la porte rouge, meilleur temps local ; R remet au départ et annule, sans recalage par l'anti-triche (console serveur : pas de « movement »).
+- [ ] Descente rapide (glace, 100+ studs/s) : aucun recalage de position par l'anti-triche.
 - [ ] Caméra : recul et FOV avec la vitesse, roulis léger en virage, recul en l'air ; C (confort) supprime roulis, FOV et secousses ; orbite clic droit puis recentrage ; pas de traversée du décor.
 - [ ] G : déchausser (marche normale, caméra Roblox) puis rechausser.
 **Animation (signes des articulations à confirmer)**
@@ -101,6 +100,14 @@ Rien de ce qui suit n'a été exécuté. Lancer la place (`rojo build -o glisse.
 - [ ] Aucune collision physique parasite entre skieurs ; pas d'erreur de débit sur les remotes.
 **Durée**
 - [ ] 10 minutes de descentes répétées : mémoire client stable (Developer Console), pas d'erreur accumulée.
+
+## Intégration au socle Technique (fait sur cette branche, à valider par la session Technique)
+- Remotes déclarées dans `src/remotes/Definitions.luau` (bloc « Glisse », ajout en fin de liste) : `GlisseSetDiscipline`, `GlisseSetState`, `GlisseRestart` (c2s), `GlisseRestartOk` (s2c). Gestionnaires enregistrés par `GlisseServer` via `RemoteRouter.on`.
+- `src/config/Limits.luau` : `Movement.MaxHorizontalSpeed` 75 -> 130 (la glisse atteint 105-125 studs/s ; à 75 × 1,25 l'anti-triche aurait recalé les skieurs honnêtes). Test de cohérence dans `glisse_modules`.
+- Retour au départ : `GlisseRestart` -> `AntiExploit.allowMovement(player, 3 s)` -> `GlisseRestartOk` -> le client se replace.
+- `Shared.Signal` réutilisé pour `GlisseRuntime.events` (API `connect` / `fire`).
+- Piste d'essai générée dans le dossier `Workspace.Tracks` du projet s'il est vide.
+- Limite connue : la correction de position d'AntiExploit (`root.CFrame = dernière position valide`) est réécrite à l'image suivante par le contrôleur client, qui possède la position. Pour qu'elle s'applique, prévoir une remote s2c de recalage que `GlisseClient` appliquera à son état (proposition à la session Technique).
 
 ## Points d'accroche pour le lot suivant
 - TrickSystem : `GlisseRuntime.events` (takeoff/land avec airYaw, switch, quality), `setSpin`, `setGrab` ; paramètre `airSpinRate`.

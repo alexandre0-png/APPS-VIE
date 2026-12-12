@@ -1,8 +1,8 @@
 -- Tests Lune de la logique pure de glisse : vitesse selon pente et neige, bornes, stabilité numérique à dt variable,
 -- absence de NaN, carving / dérapage, freinage, transitions de carre, sauts, réceptions, chutes, collisions.
 local Terrain = require("./lib/Terrain")
-local Physics = require("../src/ReplicatedStorage/Modules/Glisse/GlissePhysics")
-local Config = require("../src/ReplicatedStorage/Modules/Glisse/GlisseConfig")
+local Physics = require("../src/modules/Glisse/GlissePhysics")
+local Config = require("../src/modules/Glisse/GlisseConfig")
 local V = Terrain.V
 
 local passed, failed = 0, 0

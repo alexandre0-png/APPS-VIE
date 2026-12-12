@@ -4,27 +4,32 @@
     "$className": "DataModel",
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
-      "Modules": {
-        "$className": "Folder",
-        "Glisse": {
-          "$path": "src/ReplicatedStorage/Modules/Glisse"
-        }
-      }
+      "Shared": { "$path": "src/shared" },
+      "Config": { "$path": "src/config" },
+      "Remotes": { "$path": "src/remotes" },
+      "Modules": { "$path": "src/modules" }
     },
     "ServerScriptService": {
       "$className": "ServerScriptService",
-      "Glisse": {
-        "$path": "src/ServerScriptService/Glisse"
-      }
+      "$path": "src/server"
     },
     "StarterPlayer": {
       "$className": "StarterPlayer",
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
-        "Glisse": {
-          "$path": "src/StarterPlayer/StarterPlayerScripts/Glisse"
-        }
+        "$path": "src/client"
       }
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": { "StreamingEnabled": true },
+      "Mountain": { "$className": "Folder" },
+      "Resort": { "$className": "Folder" },
+      "Lifts": { "$className": "Folder" },
+      "Tracks": { "$className": "Folder" },
+      "SnowPark": { "$className": "Folder" },
+      "BattleArenas": { "$className": "Folder" },
+      "EventZones": { "$className": "Folder" }
     }
   }
 }

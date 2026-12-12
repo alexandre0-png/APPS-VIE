@@ -5,8 +5,8 @@
 local process = require("@lune/process")
 local fs = require("@lune/fs")
 local Terrain = require("../tests/lib/Terrain")
-local Physics = require("../src/ReplicatedStorage/Modules/Glisse/GlissePhysics")
-local Config = require("../src/ReplicatedStorage/Modules/Glisse/GlisseConfig")
+local Physics = require("../src/modules/Glisse/GlissePhysics")
+local Config = require("../src/modules/Glisse/GlisseConfig")
 local V = Terrain.V
 
 local csvPath = process.args[1]

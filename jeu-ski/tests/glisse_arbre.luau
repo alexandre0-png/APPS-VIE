@@ -55,7 +55,7 @@ for _, root in { mods, sss, sps } do
 		end
 	end
 end
-check("scripts trouvés", #scripts >= 18, #scripts)
+check("scripts trouvés", #scripts >= 16, #scripts)
 local function isModule(container, name)
 	local c = container and container:FindFirstChild(name)
 	return c ~= nil and c.ClassName == "ModuleScript"
@@ -78,10 +78,32 @@ for _, sc in scripts do
 			check(sc.Name .. " : require " .. name .. " résolu", isModule(container, name))
 		end
 	end
-	-- require en chaîne depuis ReplicatedStorage (GlisseRuntime, GlisseServer)
-	for name in src:gmatch('WaitForChild%("Glisse"%):WaitForChild%("([%w_]+)"%)') do
-		requireCount += 1
-		check(sc.Name .. " : module partagé " .. name .. " résolu", isModule(mods, name))
+	-- require en chaîne depuis ReplicatedStorage (GlisseRuntime : Shared.Signal ; client : Remotes.Client)
+	for folder, name in src:gmatch('WaitForChild%("(%w+)"%):WaitForChild%("([%w_]+)"%)%)') do
+		local container = if folder == "Glisse" then mods else RS:FindFirstChild(folder)
+		if container then
+			requireCount += 1
+			check(sc.Name .. " : module " .. folder .. "." .. name .. " résolu", isModule(container, name))
+		end
+	end
+	-- require pointés (serveur) : require(ReplicatedStorage.A.B) et require(script.Parent.X)
+	for path in src:gmatch("require%(([%w_%.]+)%)") do
+		local parts = string.split(path, ".")
+		local cur
+		if parts[1] == "ReplicatedStorage" then
+			cur = RS
+		elseif parts[1] == "script" then
+			cur = sc
+		end
+		if cur then
+			for i = 2, #parts do
+				if cur then
+					cur = if parts[i] == "Parent" then cur.Parent else cur:FindFirstChild(parts[i])
+				end
+			end
+			requireCount += 1
+			check(sc.Name .. " : require(" .. path .. ") résolu", cur ~= nil and cur.ClassName == "ModuleScript")
+		end
 	end
 end
 check("au moins 20 require vérifiés", requireCount >= 20, requireCount)
