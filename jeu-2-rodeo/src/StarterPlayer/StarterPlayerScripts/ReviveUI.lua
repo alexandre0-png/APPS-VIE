@@ -94,8 +94,8 @@ function ReviveUI.new(gui, deps)
 	frame.Visible = false
 	frame.ZIndex = 20
 	frame.Parent = gui
-	UiKit.round(frame, 16)
-	UiKit.stroke(frame, 3)
+	UiKit.round(frame, Theme.Radius.Panel)
+	UiKit.stroke(frame, Theme.Stroke.Panel, UiKit.UI.PanelEdge) -- style unique des menus (refonte C2)
 	self.frame = frame
 	self.title = text(frame, "ReviveTitle", UDim2.new(0.1, 0, 0.02, 0), UDim2.new(0.8, 0, 0.2, 0))
 	self.count = text(frame, "ReviveCount", UDim2.new(0.3, 0, 0.2, 0), UDim2.new(0.4, 0, 0.26, 0))
@@ -108,7 +108,7 @@ function ReviveUI.new(gui, deps)
 	skip.AnchorPoint = Vector2.new(0.5, 0.5)
 	skip.Position = UDim2.new(1, -26, 0, 26)
 	skip.Size = UDim2.new(0, 48, 0, 48)
-	skip.BackgroundColor3 = UiKit.rgb(Theme.Button.Red)
+	skip.BackgroundColor3 = UiKit.rgb(Theme.Buttons.Red.Face)
 	skip.TextColor3 = UiKit.WHITE
 	skip.TextScaled = true
 	skip.Font = UiKit.FONT

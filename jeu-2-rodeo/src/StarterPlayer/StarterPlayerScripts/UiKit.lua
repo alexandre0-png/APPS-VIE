@@ -7,7 +7,7 @@ local Theme = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("T
 local UiKit = {}
 
 UiKit.MIN_TOUCH = 44
-UiKit.MIN_TEXT = 14
+UiKit.MIN_TEXT = 16 -- refonte C2 : aucune police sous 16 px
 
 UiKit.FONT = (function()
 	local ok, font = pcall(function()

@@ -249,6 +249,22 @@ do
 	check("zoo : aucun texte sous 16 px (MinTextSize = Theme.MinText)", zoo:find("MinTextSize = 14", 1, true) == nil)
 end
 
+-- 4quinquies. HARMONISATION (missions, boutique, caisses, fin de course, « Continuer ? ») -------------------------
+do
+	for _, name in ipairs({ "MissionsUI", "ShopUI", "CrateUI" }) do
+		local src = fs.readFile("src/StarterPlayer/StarterPlayerScripts/" .. name .. ".lua")
+		check(name .. " : style unique (Theme.UI) et polices >= 16 (Theme.MinText)", src:find("Theme.UI", 1, true) ~= nil
+			and src:find("Theme.MinText", 1, true) ~= nil and src:find("MinTextSize = 14", 1, true) == nil
+			and src:find("limit(b, 11", 1, true) == nil and src:find("limit(l, 11", 1, true) == nil)
+	end
+	for _, name in ipairs({ "EndScreenUI", "ReviveUI" }) do
+		local src = fs.readFile("src/StarterPlayer/StarterPlayerScripts/" .. name .. ".lua")
+		check(name .. " : bord sombre et arrondi du style unique", src:find("Theme.Radius.Panel", 1, true) ~= nil and src:find("UiKit.UI.PanelEdge", 1, true) ~= nil)
+	end
+	local uikit = fs.readFile("src/StarterPlayer/StarterPlayerScripts/UiKit.lua")
+	check("UiKit : plancher de police 16 px", uikit:find("UiKit.MIN_TEXT = 16", 1, true) ~= nil)
+end
+
 -- 4. CLIENT (lecture du source) ---------------------------------------------------------------------------------------
 do
 	local hubMenu = fs.readFile("src/StarterPlayer/StarterPlayerScripts/HubMenu.lua")

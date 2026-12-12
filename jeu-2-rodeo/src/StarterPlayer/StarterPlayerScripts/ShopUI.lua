@@ -49,17 +49,17 @@ local function limit(obj, minSize, maxSize)
 end
 
 local WHITE = rgb(Theme.Palette.White)
-local BG = rgb(Theme.Palette.Outline)
-local CARD = BG:Lerp(WHITE, 0.1)
-local STAGE = BG:Lerp(rgb(Theme.Palette.SkyBlue), 0.35)
-local GREEN = rgb(Theme.Button.Green)
-local BLUE = rgb(Theme.Button.Blue)
-local RED = rgb(Theme.Button.Red)
+local BG = rgb(Theme.UI.Panel) -- style unique des menus (refonte C2)
+local CARD = rgb(Theme.UI.PanelDeep)
+local STAGE = rgb(Theme.UI.Card):Lerp(rgb(Theme.UI.PanelDeep), 0.35)
+local GREEN = rgb(Theme.Buttons.Play.Face)
+local BLUE = rgb(Theme.Buttons.Blue.Face)
+local RED = rgb(Theme.Buttons.Red.Face)
 local GOLD = rgb(Theme.Palette.GuideYellow)
 local ROBUX = rgb(Theme.Palette.CheckGreen)
 local GREY = Color3.fromRGB(90, 90, 90)
-local TAB_ON = rgb(Theme.Palette.TabYellow)
-local TAB_OFF = rgb(Theme.Palette.TabBlue)
+local TAB_ON = rgb(Theme.Buttons.Gold.Face)
+local TAB_OFF = rgb(Theme.Buttons.Blue.Face)
 
 local function label(parent, props)
 	local l = Instance.new("TextLabel")
@@ -73,7 +73,7 @@ local function label(parent, props)
 	l.TextWrapped = props.wrap == true
 	l.Name = props.name or "Label"
 	styleText(l)
-	limit(l, math.max(props.minText or 14, 14), math.max(props.maxText or 22, 16)) -- lisible sur telephone : >= 14 px
+	limit(l, Theme.MinText, math.max(props.maxText or 22, Theme.MinText)) -- lisible sur telephone : >= 16 px
 	l.Parent = parent
 	return l
 end
@@ -88,8 +88,13 @@ local function button(parent, text, size, pos, color, onClick)
 	b.TextScaled = true
 	b.AutoButtonColor = true
 	styleText(b)
-	limit(b, 11, 22)
-	round(b, 8)
+	limit(b, Theme.MinText, 22)
+	round(b, Theme.Radius.Button)
+	local edge = Instance.new("UIStroke")
+	edge.Color = rgb(Theme.UI.PanelEdge)
+	edge.Thickness = 2
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Parent = b
 	b.Parent = parent
 	if onClick then
 		b.Activated:Connect(onClick)
@@ -260,8 +265,12 @@ function ShopUI:_build()
 	panel.Position = UDim2.new(0.5, 0, 0.5, 0)
 	panel.Size = UDim2.new(1, -32, 1, -32) -- 16 px de marge de chaque cote
 	panel.BackgroundColor3 = BG
+	local panelEdge = Instance.new("UIStroke")
+	panelEdge.Color = rgb(Theme.UI.PanelEdge)
+	panelEdge.Thickness = Theme.Stroke.Panel
+	panelEdge.Parent = panel
 	panel.ZIndex = 21
-	round(panel, 14)
+	round(panel, Theme.Radius.Panel)
 	local cap = Instance.new("UISizeConstraint")
 	cap.MaxSize = Vector2.new(980, 640)
 	cap.MinSize = Vector2.new(280, 300)
