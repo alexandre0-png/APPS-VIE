@@ -23,6 +23,8 @@ Economy.MaxMultiplier = 3
 Economy.SystemReasons = {
 	purchase = { exemptDailyCap = true },
 	refund = { exemptDailyCap = true, maxPerGrant = { coins = 35000, tokens = 100 } },
+	-- Récompenses de paliers du Season Pass (Config/Season) : jamais tronquées par le plafond journalier.
+	season_reward = { exemptDailyCap = true, maxPerGrant = { coins = 1000 } },
 	admin_test = { exemptDailyCap = true, maxPerGrant = { coins = 10000, tokens = 100, xp = 10000 }, studioOnly = true },
 }
 

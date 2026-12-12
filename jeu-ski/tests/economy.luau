@@ -12,6 +12,8 @@ local Products = require("../src/config/Products")
 
 local E = EconomyCore.Errors
 local REASONS = ReasonTable.build(EconomyConfig, Rewards, Products)
+-- Plus gros pack en pièces de Config.Products (la valeur dépend de la config, pas d'un nombre en dur).
+local MAXPACK = REASONS.purchase.maxPerGrant.coins
 
 local function setup(opts)
 	opts = opts or {}
@@ -128,10 +130,10 @@ H.test("achat : exempté du plafond journalier, plafonné au plus gros pack de C
 	for _ = 1, 9 do
 		eco:grant("u_1", "mission_weekly", { coins = 1500 })
 	end
-	H.eq(REASONS.purchase.maxPerGrant.coins, 75000, "plafond achat")
-	local r = eco:grant("u_1", "purchase", { coins = 75000 }, { txId = "receipt-1" })
-	H.ok(r.ok and r.granted.coins == 75000, "achat intégral malgré plafond du jour atteint")
-	H.eq(eco:grant("u_1", "purchase", { coins = 75001 }).err, E.OVER_GRANT_CAP, "au-delà refusé")
+	H.ok(MAXPACK >= 30000, "plafond achat")
+	local r = eco:grant("u_1", "purchase", { coins = MAXPACK }, { txId = "receipt-1" })
+	H.ok(r.ok and r.granted.coins == MAXPACK, "achat intégral malgré plafond du jour atteint")
+	H.eq(eco:grant("u_1", "purchase", { coins = MAXPACK + 1 }).err, E.OVER_GRANT_CAP, "au-delà refusé")
 	H.eq(eco:grant("u_1", "purchase", { xp = 10 }).err, E.CURRENCY_NOT_ALLOWED, "XP non vendable")
 	H.eq(pd:get("u_1", "economy").daily.coins, EconomyConfig.DailyCaps.coins, "achat non compté")
 end)
@@ -255,12 +257,12 @@ end)
 
 H.test("achat qui dépasserait MaxBalance : refusé en bloc (jamais tronqué)", function()
 	local cfg = table.clone(EconomyConfig)
-	cfg.MaxBalance = { coins = 80000, tokens = 10, xp = 1000 }
+	cfg.MaxBalance = { coins = MAXPACK + 5000, tokens = 10, xp = 1000 }
 	local eco, pd = setup({ config = cfg })
-	eco:grant("u_1", "purchase", { coins = 75000 })
+	eco:grant("u_1", "purchase", { coins = MAXPACK })
 	local r = eco:grant("u_1", "purchase", { coins = 12000 })
 	H.ok(not r.ok and r.err == E.OVER_MAX_BALANCE, "refus")
-	H.eq(pd:get("u_1", "wallet").coins, 75000, "inchangé")
+	H.eq(pd:get("u_1", "wallet").coins, MAXPACK, "inchangé")
 end)
 
 H.finish("economy")

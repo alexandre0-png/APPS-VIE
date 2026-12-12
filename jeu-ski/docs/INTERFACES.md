@@ -52,5 +52,22 @@ Remotes actuelles : `DataReady`, `WalletChanged`, `Notify` (s2c) ; `RequestProfi
 ## Analytics / perf (Technique)
 `Analytics.snapshot()` : joueurs, FPS serveur (p10/p50/p90), mémoire, budget DataStore, FPS/ping clients (remote `ClientPerfReport` toutes les 30 s), compteurs remotes/anti-triche/profils. Imprimé dans la console serveur toutes les 60 s. `Analytics.registerProvider(name, fn)` pour ajouter un compteur. Rapport CPU sous Lune : `docs/PERF.md`.
 
+## Boutique (session Boutique) — code écrit, logique testée sous Lune, colle Roblox NON testée en Studio
+Fichiers : `src/server/Boutique/` (`init`, `InventoryService`, `ShopService`, `GamePassService`, `DeveloperProductService`, `SeasonPassService`, `HistoryService` + cœurs purs `InventoryCore`, `ShopCore`, `GamePassCore`, `ReceiptCore`, `SeasonCore`, `PurchaseHistory`). Config : `Items` (catalogue), `Products`, `Season`, `Shop`. Rien en vente (`id=0`, `onSale=false`). Détails : `docs/BOUTIQUE.md`, `docs/PRODUITS-ROBUX.md`.
+| Fonction (serveur, via `Boutique.<Service>`) | Retour / notes |
+|---|---|
+| `Inventory.grant(player, itemId)` / `grantMany(player, ids)` | `ok, "added"\|"owned"\|err` ; idempotent ; pour récompenses de succès/missions (objets `source="reward"`) |
+| `Inventory.owns(player, itemId)` | `true/false/nil` (nil = profil non chargé) |
+| `Inventory.equip/unequip/saveOutfit/applyOutfit` | `ok, err?` |
+| `Inventory.loadout(player, "ski"\|"snowboard")` | `{ [clé] = itemId }` pour Glisse/rendu (compatibilité par discipline) |
+| `Shop.buy(player, itemId)` | `ok, err?, price?` (pièces via `Economy.spend "shop_item"`) |
+| `GamePasses.owns(player, key)` / `multiplier(player, "xp"\|"coins")` | possession vérifiée serveur ; multiplicateur à passer à `Economy.rewardFor` |
+| `Season.onActivity(player, activityKey)` | points de saison (plafond jour) ; à appeler après chaque activité récompensée |
+| `Season.preview/claim` | aperçu des deux pistes ; récupération (accorder puis marquer, txId idempotent) |
+Remotes ajoutées à `Definitions` : `ShopBuyItem`, `EquipItem`, `UnequipSlot`, `SaveOutfit`, `ApplyOutfit`, `PromptPurchase`, `SeasonClaim`, `SeasonPreview`, `PurchaseHistory` (c2s), `InventoryChanged`, `SeasonChanged` (s2c).
+Modifications hors périmètre à valider par Technique/Économie : `Main.server.luau` (démarrage Boutique), `Definitions.luau` (remotes), `Config/Economy.luau` (raison `season_reward`), `Config/Locale.luau` (clés boutique), `tests/config.luau` et `tests/economy.luau` (plus gros pack dérivé de la config au lieu de 75000).
+Tests : `tests/shop.luau` (24 cas), `tests/receipts.luau` (15 cas ProcessReceipt : réussi, annulé, interrompu, déconnexion, reconnexion, répété, concurrent, réponse perdue, coalesced, refus, pack, saison, élagage).
+Limites connues : `ProcessReceipt` suppose que `PlayerData.update` et `Economy.grant` ne yieldent pas (vrai dans le code actuel) ; non testé avec le vrai MarketplaceService ; `progression.outfits`/`.season` partagent la section `progression`.
+
 ## Physique/Contrôles (Gameplay)  — à définir
 ## Tracks/Records (Environnement + Compétitions) — à définir

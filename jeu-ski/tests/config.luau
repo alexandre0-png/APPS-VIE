@@ -43,7 +43,11 @@ end)
 
 H.test("ReasonTable : construit sans doublon, achat plafonné au plus gros pack", function()
 	local t = ReasonTable.build(Economy, Rewards, Products)
-	H.eq(t.purchase.maxPerGrant.coins, 75000, "achat")
+	local biggest = 0
+	for _, product in Products.DevProducts do
+		biggest = math.max(biggest, product.grant.coins or 0)
+	end
+	H.eq(t.purchase.maxPerGrant.coins, biggest, "achat")
 	H.ok(t.purchase.exemptDailyCap, "achat exempté")
 	H.ok(not t.race.exemptDailyCap, "activité non exemptée")
 	H.ok(t.admin_test.studioOnly, "admin réservé Studio")
@@ -56,7 +60,11 @@ H.test("Prices/Items : ids uniques, prix entiers dans le palier, objets de dépa
 		seen[item.id] = true
 		local tier = Prices.Tiers[item.tier]
 		H.ok(tier, "palier " .. item.tier)
-		H.ok(isInt(item.price) and item.price >= tier.min and item.price <= tier.max, "prix " .. item.id)
+		if item.source == "shop" or item.source == "starter" then
+			H.ok(isInt(item.price) and item.price >= tier.min and item.price <= tier.max, "prix " .. item.id)
+		else
+			H.eq(item.price, nil, "objet hors boutique sans prix en pièces " .. item.id)
+		end
 	end
 	for _, id in Items.StarterIds do
 		H.ok(seen[id], "départ " .. id)
