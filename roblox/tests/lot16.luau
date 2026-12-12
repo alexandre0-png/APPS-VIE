@@ -14,7 +14,7 @@ return function(env)
 	end } }
 	local Config = load("roblox/src/ReplicatedStorage/Config.lua", "Config", C3)
 	local Shop = load("roblox/src/ReplicatedStorage/Shop.lua", "Shop")
-	local ShopData = load("roblox/src/ReplicatedStorage/ShopData.lua", "ShopData")
+	local ShopData = load("roblox/src/ReplicatedStorage/ShopData.lua", "ShopData").bind(Config) -- vue sur Config.SHOP (plus de copie)
 	local Info = load("roblox/src/ReplicatedStorage/ShopInfo.lua", "ShopInfo")
 	local SD = load("roblox/src/ReplicatedStorage/SeasonData.lua", "SeasonData")
 	local Season = load("roblox/src/ReplicatedStorage/Season.lua", "Season")
@@ -48,6 +48,9 @@ return function(env)
 		end
 	end
 	check("Config.SHOP / PRODUCTS / PASSES = ShopData.ENTRIES (mêmes clés, ids, prix, catégories, drapeaux) " .. table.concat(T.bad, ","), #T.bad == 0 and T.n == 46)
+	check("ShopData.ENTRIES EST Config.SHOP (même table : un seul catalogue à tenir à jour, aucune copie)", ShopData.ENTRIES == Config.SHOP)
+	T.src = fs.readFile("roblox/src/ReplicatedStorage/ShopData.lua")
+	check("ShopData ne contient plus aucun id ni prix en dur (source unique : Config.SHOP)", T.src:find("3736703563", 1, true) == nil and T.src:find("2093447290", 1, true) == nil and T.src:find("script.Parent:WaitForChild(\"Config\"", 1, true) ~= nil)
 	T.zero = {}
 	for _, bag in ipairs({ Config.PRODUCTS, Config.PASSES }) do
 		for key, def in pairs(bag) do

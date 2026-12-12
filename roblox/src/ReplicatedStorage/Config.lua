@@ -2207,6 +2207,9 @@ Config.Culling = { enabled = true, cullAt = 170, showAt = 140, interval = 1, bat
 -- (acceptation du lot 10, test 3 du lot 11). DÉSACTIVÉ par défaut (false) et SANS EFFET en production : le serveur ne le lit qu'avec
 -- RunService:IsStudio() (Config.debugForceTier). Avec lui, toutes les fenêtres d'espèces d'événement sont ouvertes (A5) pour tester l'Exclusif.
 Config.Debug = { AssetReport = true, forceHatch = false }
+-- Journal de diagnostic (DebugLog) : les lignes d'information du démarrage ([Assets], [Textures], [Spawn], [Hub]...) s'affichent toujours en Studio,
+-- et en ligne SEULEMENT avec true (serveur à diagnostiquer). Les warn des vrais problèmes (modèle refusé, budget dépassé...) restent toujours affichés.
+Config.DEBUG_LOG = false
 -- Rareté imposée par Debug.forceHatch, ou nil : seulement si isStudio == true et si la valeur est une rareté publiée (entier 1..TIER_COUNT).
 function Config.debugForceTier(isStudio)
 	local f = type(Config.Debug) == "table" and Config.Debug.forceHatch or nil
@@ -3161,8 +3164,8 @@ Config.PRODUCTS.StreakRestore = { name = "Sauver ma série", emoji = "🔥", des
 
 
 ---------------------------------------------------------------- LOT 16 : boutique en 8 catégories, passe de combat, offres, vendeurs, mesure
--- Catalogue : copie EXACTE de ReplicatedStorage/ShopData.ENTRIES (vérifiée par tests/run.luau : mêmes clés, ids, prix, catégories, drapeaux). Config ne peut pas
--- faire require (il est chargé hors de Roblox par les tests). Décision utilisateur : PLUS AUCUN PLAFOND D'ACHAT ; seuls `once` (achat unique à vie : passes,
+-- Catalogue : SOURCE UNIQUE des achats (ids, prix, catégories, drapeaux). ReplicatedStorage/ShopData n'en est plus une copie : ShopData.ENTRIES est cette
+-- même table (ShopData requiert Config ; Config ne requiert jamais ShopData). Décision utilisateur : PLUS AUCUN PLAFOND D'ACHAT ; seuls `once` (achat unique à vie : passes,
 -- Pack de départ, chaque pose) et `season` (une fois par saison : season.premium = n) limitent. random = masqué et refusé sans PolicyService « non restreint ».
 Config.SHOP = {}
 do
@@ -3233,6 +3236,9 @@ do
 	end
 end
 -- LOT 18 : chaque achat déclare son contenu EXACT (`contents`, affiché avant l'achat) et `random = false` : plus aucun hasard payant (tests/lot18.luau).
+for _, e in pairs(Config.SHOP) do
+	e.random = false -- le catalogue lui-même (ShopData.ENTRIES) porte aussi random = false
+end
 for _, bag in ipairs({ Config.PRODUCTS, Config.PASSES }) do
 	for _, def in pairs(bag) do
 		if type(def) == "table" then

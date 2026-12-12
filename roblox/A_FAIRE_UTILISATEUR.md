@@ -11,6 +11,12 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0terdecies. Sortie allégée et catalogue unique de la boutique (2026-12-12) : rien n'a été vu dans Studio
+
+- [ ] **Sortie dans Studio** : lance la partie puis le hub dans Studio : les lignes `[Assets]`, `[Textures]`, `[Spawn]`, `[Hub]`, `[HubShop]`, `[Builder]`, `[Riddle]` s'affichent comme avant (en Studio, le journal reste actif : toutes les vérifications de cette liste qui citent ces lignes restent valables). Un modèle qui échoue donne toujours une ligne jaune `[Assets] « clé » (id) : raison`.
+- [ ] **Serveur en ligne** (après publication, console développeur F9 > Serveur) : seules restent `[Chipe-Œufs] serveur prêt` et les avertissements jaunes (un par modèle refusé, une ligne pour les icônes indisponibles, chargement forcé d'un personnage...). Pour retrouver le journal complet sur un serveur en ligne (ex. compter les lignes `[Riddle]` de vrais joueurs), mets `Config.DEBUG_LOG = true`, publie, puis remets `false`.
+- [ ] **Boutique** : ouvre la boutique (onglets Créatures garanties, Pièces, Packs) : mêmes prix et mêmes articles qu'avant (le catalogue n'existe plus qu'en un exemplaire, `Config.SHOP`).
+
 ## 0duodecies. Audit des modèles mal dimensionnés (2026-12-12) : rien n'a été vu dans Studio
 - [ ] **Grenouille géante** : fais éclore / équipe la Grenouille (et 2-3 autres pets à modèle Blender) et fais-la te SUIVRE : le suiveur doit mesurer environ la moitié du pet posé sur la base (avant : `ScaleTo(0.45)` absolu remettait un modèle livré trop grand à 45 % de sa taille BRUTE, ex. 13,5 studs pour un FBX de 30). Sur la base, aucun pet ne doit dépasser ~3,4 studs de haut ni ~6,8 de large (joueur = 5). Si la grenouille reste énorme, envoie une capture et la ligne `[Assets]` de la sortie (cause alors différente de celle corrigée).
 - [ ] **Grand mur orange plat / dalle beige près de la halle** : regarde la boutique d'œufs au fond de la halle (comptoir ~12 studs de large, 5 présentoirs, 5 panneaux de prix, 2 caisses) et les 3 étals de la place. Avant, `HubShop` posait ces FBX SANS mise à l'échelle (même envoi que le kiosque et les étals vendeurs, livrés 100 fois trop grands) : planche de 3000 studs, texture étirée donc unie. Ils sont maintenant remis à la taille attendue ou refusés (l'ancienne planche procédurale reste). Si le mur est toujours là : clic dessus dans l'Explorer, note le nom du modèle parent et dis-le-moi.

@@ -763,6 +763,12 @@ function Fake.runtime(opts)
 		end
 		if cache[obj] == nil then
 			cache[obj] = { RT.runScript(obj) }
+			-- Journal de démarrage (DebugLog) : forcé ACTIF comme dans Studio, pour que les tests lisent les lignes [Assets] / [Spawn] / [Riddle]...
+			-- (RT.debugLog = false avant le démarrage : mode « serveur en ligne », journal muet ; les warn restent).
+			local m = cache[obj][1]
+			if src.name == "DebugLog" and type(m) == "table" and type(m.force) == "function" then
+				m.force(RT.debugLog ~= false)
+			end
 		end
 		return cache[obj][1]
 	end

@@ -1,6 +1,6 @@
 --!nocheck
 -- Tests du lot 16, partie boutique PURE (Shop, ShopData, ShopInfo). Forme : `return function(env) ... end`, env = { check, suite, luau, fs } (tests/run_shop.py).
--- Config : le VRAI Config.lua (Color3 simulé), puis ShopData.merge (ce que fera l'intégrateur). Variante « full » : 10 raretés publiées (espèces factices).
+-- Config : le VRAI Config.lua (Color3 simulé), puis ShopData.merge (idempotent ; ShopData.ENTRIES = Config.SHOP via bind). Variante « full » : 10 raretés publiées (espèces factices).
 -- Style : pas de `+=`, pas de `continue`, pas de math.atan2, pas de math.random (Park-Miller 48271 mod 2^31-1).
 return function(env)
 	local check, suite, luau, fs = env.check, env.suite, env.luau, env.fs
@@ -29,6 +29,7 @@ return function(env)
 	end
 	local Real = loadConfig(false)
 	local Full = loadConfig(true)
+	Data.bind(Real) -- ShopData = vue sur Config.SHOP (plus de copie)
 
 	local function keysOf(t)
 		local out = {}

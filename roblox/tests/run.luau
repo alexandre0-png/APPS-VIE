@@ -11877,5 +11877,14 @@ end)()
 end)()
 -- <<< ENV (lot 25)
 
+-- Journal de démarrage (DebugLog) : lignes d'information seulement en Studio ou avec Config.DEBUG_LOG ; démarrage réel en mode « serveur en ligne ».
+;(function()
+	local env = { check = check, suite = suite, luau = luau, fs = fs, newRuntime = function(opts)
+		opts.hook = opts.hook or loopGuard
+		return newRuntime(opts)
+	end }
+	luau.load(fs.readFile("roblox/tests/debuglog.luau"), { debugName = "debuglog" })()(env)
+end)()
+
 print(("Tests Config : %d réussis, %d échoués"):format(passed, failed))
 process.exit(failed > 0 and 1 or 0)

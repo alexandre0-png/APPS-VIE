@@ -36,7 +36,7 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("Agenda", "Agenda.lua"),  # agenda : événements et récompenses à venir (pur)
           ("ActivitiesData", "ActivitiesData.lua"), ("ActivitiesRules", "ActivitiesRules.lua"),  # lot 23 : activités (coffres, boss, couveuse) : données et règles pures
           ("Showcase", "Showcase.lua"),  # lot 17 (idée 3) : vitrine du pet du jour (règles pures, DataStore injecté)
-          ("UiStyle", "UiStyle.lua"),  # graphismes 6 : style d'interface commun (pur)
+          ("UiStyle", "UiStyle.lua"), ("DebugLog", "DebugLog.lua"),  # graphismes 6 : style d'interface commun (pur) ; DebugLog : journal de démarrage (Studio ou Config.DEBUG_LOG)
           ("EggAura", "EggAura.lua"),  # lot graphismes 4 : halos d'œufs et bulles de protection (pur)
           ("EnvAnim", "EnvAnim.lua"),  # lot 25 : environnement vivant (eau, vent, particules), logique pure
           ("EvolveLayout", "EvolveLayout.lua"),  # lot 17 (idée 2) : interface Évoluer, logique pure

@@ -60,8 +60,10 @@ local K8 = {
 	remote = newRemote("Kiosk"), -- serveur -> client seulement : { panel = "shop" | "calendar" | "odds" | "ranking", ... } (Kiosk.handle) ; aucune demande client par ce remote
 	world = nil, info = nil, -- dossier World (Builder.build) ; info du kiosque construit (centre, prompts, pastille)
 	top = { at = -1e9, season = nil, list = {} }, -- cache du classement du kiosque (30 s : au plus 1 lecture DataStore par fenêtre)
+	DebugLog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DebugLog")), -- journal de démarrage : Studio ou Config.DEBUG_LOG seulement (warn toujours)
 	Sellers = require(script.Parent:WaitForChild("Sellers")), DecorData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DecorData")), sellers = nil, -- lot 16 : 8 vendeurs PNJ autour du kiosque
 }
+K8.log = K8.DebugLog.print
 -- Lot 15 : PNJ, série de 7 jours, quêtes bonus et hebdomadaires, sac d'œufs, rotation, événements. UNE seule variable locale (limite de 200) : modules,
 -- remote serveur -> client « Npc » (les demandes du client passent par Action : npcAnswer, npcOff, daily, bagPlace, bonusClaim, weeklyClaim, plumeBuy),
 -- carnets d'offres par joueur (mémoire, vidés au départ) et fonctions (bloc « Lot 15 » plus bas).
@@ -123,7 +125,7 @@ task.spawn(function()
 	task.spawn(function()
 		local okT, nT = pcall(K8.Tex.resolveAll)
 		pcall(K8.Tex.sweep, { workspace, game:GetService("ServerStorage") })
-		print("[Textures] " .. tostring(okT and nT or 0) .. "/" .. #K8.Tex.keys() .. " texture(s) résolue(s)")
+		K8.log("[Textures] " .. tostring(okT and nT or 0) .. "/" .. #K8.Tex.keys() .. " texture(s) résolue(s)")
 	end)
 	local assets = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Assets")).new(Config, {
 		loadAsset = function(id)
@@ -157,22 +159,22 @@ task.spawn(function()
 	end
 	pcall(function() -- mobs étape 1 : modèles des pets publiés pour le combat (ReplicatedStorage.PetModels) ; une erreur ici ne bloque jamais le chargement
 		local petPub, petRefused = Builder.exportPets(assets)
-		print(("[Assets] pets publiés pour le combat : %d (refusés, plus de %d Parts : %d)"):format(petPub or 0, Config.Assets.combatMaxParts or 40, petRefused or 0))
+		K8.log(("[Assets] pets publiés pour le combat : %d (refusés, plus de %d Parts : %d)"):format(petPub or 0, Config.Assets.combatMaxParts or 40, petRefused or 0))
 	end)
 	assets.loadGroup("hatch") -- éclosion 3D : œufs coupés publiés pour les clients (ReplicatedStorage.HatchModels)
-	print("[Assets] éclosion 3D : " .. Builder.exportHatch(assets) .. " œuf(s) coupé(s) publiés")
+	K8.log("[Assets] éclosion 3D : " .. Builder.exportHatch(assets) .. " œuf(s) coupé(s) publiés")
 	if Config.LOT19 and Config.LOT19.enabled then -- lot 19 : éclats, poussière et auras d'éclosion publiés pour les clients (ReplicatedStorage.FxModels ; sans modèle : effets 2D actuels)
 		assets.loadGroup("fx")
-		print("[Assets] effets d'éclosion 3D : " .. Builder.exportGroup(assets, "fx", "FxModels", Config.LOT19.fxMaxParts) .. " publiés")
+		K8.log("[Assets] effets d'éclosion 3D : " .. Builder.exportGroup(assets, "fx", "FxModels", Config.LOT19.fxMaxParts) .. " publiés")
 	end
 	local propParts, propCount = Builder.dressWorld(assets)
-	print("[Assets] accessoires Blender : " .. propCount .. " posés (" .. propParts .. " Parts)")
+	K8.log("[Assets] accessoires Blender : " .. propCount .. " posés (" .. propParts .. " Parts)")
 	assets.loadGroup("guards")
-	print("[Assets] gardiens Blender : " .. Builder.dressGuards(assets) .. " remplacé(s)")
+	K8.log("[Assets] gardiens Blender : " .. Builder.dressGuards(assets) .. " remplacé(s)")
 	assets.loadGroup("traps")
 	assets.loadGroup("guards", { knight = true })
-	print("[Assets] pièges Blender : " .. Builder.dressTraps(assets) .. " habillé(s)")
-	print("[Assets] chevaliers Blender : " .. Builder.dressKnights(assets) .. " habillé(s)")
+	K8.log("[Assets] pièges Blender : " .. Builder.dressTraps(assets) .. " habillé(s)")
+	K8.log("[Assets] chevaliers Blender : " .. Builder.dressKnights(assets) .. " habillé(s)")
 	assets.loadGroup("castle")
 	pcall(function() -- mission vol/gardiens : salon du Château (castle_interior_r2, repli procédural) ; une erreur ici ne bloque jamais le chargement
 		local waited = 0
@@ -180,69 +182,70 @@ task.spawn(function()
 			task.wait(0.25)
 			waited += 0.25
 		end
-		print("[Assets] salon du Château : " .. (Lot7.Hall.build(assets) and "modèle Blender" or "repli procédural"))
+		K8.log("[Assets] salon du Château : " .. (Lot7.Hall.build(assets) and "modèle Blender" or "repli procédural"))
 	end)
 	assets.loadGroup("props") -- coffre, torche, drapeau, château en fond, moulin, enclos, lampadaire, banc, panneau
 	assets.loadGroup("ground")
-	print("[Assets] arène Blender : " .. Builder.dressArena(assets) .. " modèle(s) posé(s)")
+	K8.log("[Assets] arène Blender : " .. Builder.dressArena(assets) .. " modèle(s) posé(s)")
 	assets.loadTextures()
-	print("[Assets] textures : " .. Builder.dressTextures(assets) .. " posée(s)")
+	K8.log("[Assets] textures : " .. Builder.dressTextures(assets) .. " posée(s)")
 	assets.loadGroup("deco")
 	assets.loadGroup("terrain")
 	local pt, pu = Builder.dressPaths(assets)
-	print("[Assets] chemins sinueux : " .. pt .. " tuile(s), " .. pu .. " Parts (budget " .. Config.Assets.pathBudgetParts .. ")")
+	K8.log("[Assets] chemins sinueux : " .. pt .. " tuile(s), " .. pu .. " Parts (budget " .. Config.Assets.pathBudgetParts .. ")")
 	local sn, su = Builder.dressScenery(assets)
-	print("[Assets] décor de village : " .. sn .. " objet(s), " .. su .. " Parts (budget " .. Config.Assets.sceneryBudgetParts .. ")")
+	K8.log("[Assets] décor de village : " .. sn .. " objet(s), " .. su .. " Parts (budget " .. Config.Assets.sceneryBudgetParts .. ")")
 	local dp, du, df = Builder.dressDeco(assets)
-	print("[Assets] décor fin : " .. dp .. " objet(s), " .. du .. " Parts Blender (budget " .. Config.Assets.decoBudgetParts .. "), " .. df .. " Parts de repli")
+	K8.log("[Assets] décor fin : " .. dp .. " objet(s), " .. du .. " Parts Blender (budget " .. Config.Assets.decoBudgetParts .. "), " .. df .. " Parts de repli")
 	local rn, ru = Builder.dressRelief(assets)
-	print("[Assets] relief : " .. rn .. " pièce(s), " .. ru .. " Parts (budget " .. Config.Assets.reliefBudgetParts .. ")")
-	print("[Assets] panneaux d'étoiles : " .. Builder.dressSigns(assets))
+	K8.log("[Assets] relief : " .. rn .. " pièce(s), " .. ru .. " Parts (budget " .. Config.Assets.reliefBudgetParts .. ")")
+	K8.log("[Assets] panneaux d'étoiles : " .. Builder.dressSigns(assets))
 	assets.loadGroup("vfx")
-	print("[Assets] effets 3D : " .. Builder.exportVfx(assets) .. " modèle(s) publiés pour les clients")
+	K8.log("[Assets] effets 3D : " .. Builder.exportVfx(assets) .. " modèle(s) publiés pour les clients")
 	local gt, gp = Builder.dressGround(assets)
-	print("[Assets] sol Blender : " .. gt .. " tuile(s), " .. gp .. " Parts (budget " .. Config.Assets.groundBudgetParts .. ")")
-	print("[Assets] château Blender : " .. Builder.dressCastle(assets) .. " modèle(s) posé(s)")
+	K8.log("[Assets] sol Blender : " .. gt .. " tuile(s), " .. gp .. " Parts (budget " .. Config.Assets.groundBudgetParts .. ")")
+	K8.log("[Assets] château Blender : " .. Builder.dressCastle(assets) .. " modèle(s) posé(s)")
 	assets.loadGroup("hub") -- lot 8B : kiosque central (hub.kiosk) ; le modèle remplace le repli procédural posé au démarrage
 	K8.build(assets)
 	pcall(function() -- lot modèles texturés : boutique d'œufs (remplace EggCounter), présentoirs par rareté, étals texturés ; sans modèle, le procédural reste
 		K8.hubShop = K8.HubShop.build(K8.world, Config, { clone = function(key)
 			return assets.cloneModel("hub", key)
 		end })
-		print(("[HubShop] boutique d'œufs : %s, étals remplacés : %d, Parts : %d (budget %d)"):format(K8.hubShop.shop and "modèle Blender" or "planche procédurale", K8.hubShop.replaced.stalls, K8.hubShop.parts, Config.Assets.hubShopBudgetParts))
+		K8.log(("[HubShop] boutique d'œufs : %s, étals remplacés : %d, Parts : %d (budget %d)"):format(K8.hubShop.shop and "modèle Blender" or "planche procédurale", K8.hubShop.replaced.stalls, K8.hubShop.parts, Config.Assets.hubShopBudgetParts))
 	end)
 	assets.loadGroup("npc") -- lot 15 : PNJ (publiés aux clients, repli procédural côté client) ; décors d'événement ; calendrier mural près du kiosque
 	assets.loadGroup("event")
 	if Config.LOT19 and Config.LOT19.enabled then -- lot 19 : mobs de combat publiés pour la scène de combat (ReplicatedStorage.MobModels ; sans modèle : aucune figure)
 		assets.loadGroup("mobs")
-		print("[Assets] mobs de combat : " .. Builder.exportGroup(assets, "mobs", "MobModels", Config.LOT19.mobMaxParts) .. " publiés")
+		K8.log("[Assets] mobs de combat : " .. Builder.exportGroup(assets, "mobs", "MobModels", Config.LOT19.mobMaxParts) .. " publiés")
 	end
 	L15.assets = assets
 	if L15.publishNpc then -- (fonctions du bloc « Lot 15 », définies au chargement du script)
-		print("[Assets] PNJ publiés aux clients : " .. L15.publishNpc(assets) .. "/5 ; calendrier mural : " .. (L15.placeCalendar(assets) and "modèle Blender" or "absent (le kiosque garde son prompt)"))
+		K8.log("[Assets] PNJ publiés aux clients : " .. L15.publishNpc(assets) .. "/5 ; calendrier mural : " .. (L15.placeCalendar(assets) and "modèle Blender" or "absent (le kiosque garde son prompt)"))
 		pcall(L15.placeEventDecor, true)
 	end
-	print("[Assets] kiosque central : " .. ((K8.info and K8.info.usedAsset) and "modèle Blender" or ("repli procédural (" .. tostring(K8.info and K8.info.reason) .. ")")))
+	K8.log("[Assets] kiosque central : " .. ((K8.info and K8.info.usedAsset) and "modèle Blender" or ("repli procédural (" .. tostring(K8.info and K8.info.reason) .. ")")))
 	local dn, du, dfb = Builder.dressDecor(assets)
-	print("[Assets] décor de carte (lots 15 à 17) : " .. dn .. " exemplaire(s), " .. du .. " Parts Blender (budget " .. Config.Assets.decorBudgetParts .. "), " .. dfb .. " Parts de repli")
+	K8.log("[Assets] décor de carte (lots 15 à 17) : " .. dn .. " exemplaire(s), " .. du .. " Parts Blender (budget " .. Config.Assets.decorBudgetParts .. "), " .. dfb .. " Parts de repli")
 	if onAssetsLoaded then
 		pcall(onAssetsLoaded)
 	end
 	pcall(function() -- lot « modèles texturés » : second balayage (copies posées pendant la résolution) puis mesure
 		K8.Tex.sweep(workspace)
 		local st = K8.Tex.stats()
-		print(("[Textures] %d pièce(s) texturée(s), %d texture(s) distincte(s) (plafond %d), %d vitre(s), %d en couleur seule, %d clé(s) inconnue(s)"):format(st.textured, st.distinct, Config.TEXTURE_OPT.maxDistinct, st.glass, st.colorOnly, st.unknown))
+		K8.log(("[Textures] %d pièce(s) texturée(s), %d texture(s) distincte(s) (plafond %d), %d vitre(s), %d en couleur seule, %d clé(s) inconnue(s)"):format(st.textured, st.distinct, Config.TEXTURE_OPT.maxDistinct, st.glass, st.colorOnly, st.unknown))
 	end)
 	-- Rapport de chargement : par catégorie (chargés / demandés / en repli) et, pour chaque échec, nom, ID et message ; publié aux clients (touche F3, « Blender N/M »)
 	local lines, loaded, requested = assets.reportLines()
+	-- Hors Studio (sans Config.DEBUG_LOG) : un échec est déjà signalé UNE fois par un warn au chargement (Assets : nom, ID, raison) ; le rapport ne le répète pas.
 	for _, l in ipairs(lines) do
-		if l:find("ÉCHEC", 1, true) then
+		if not l:find("ÉCHEC", 1, true) then
+			K8.log(l)
+		elseif K8.DebugLog.enabled() then
 			warn(l)
-		else
-			print(l)
 		end
 	end
-	print(("[Assets] TOTAL Blender %d/%d (repli procédural : %d)"):format(loaded, requested, requested - loaded))
+	K8.log(("[Assets] TOTAL Blender %d/%d (repli procédural : %d)"):format(loaded, requested, requested - loaded))
 	local rv = Instance.new("StringValue")
 	rv.Name = "AssetReport"
 	rv:SetAttribute("Loaded", loaded)
@@ -286,7 +289,7 @@ task.spawn(function()
 		keys[#keys + 1] = key
 	end
 	table.sort(keys)
-	local loaded = 0
+	local loaded, missing = 0, {}
 	for _, key in ipairs(keys) do
 		local ok, model = pcall(function()
 			return game:GetService("InsertService"):LoadAsset(Config.ICONS[key])
@@ -303,8 +306,14 @@ task.spawn(function()
 				model:Destroy()
 			end)
 		end
+		if folder:GetAttribute(key) == nil then
+			missing[#missing + 1] = key
+		end
 	end
-	print("[Assets] icônes d'interface : " .. loaded .. "/" .. #keys)
+	K8.log("[Assets] icônes d'interface : " .. loaded .. "/" .. #keys)
+	if #missing > 0 then -- UNE ligne toujours affichée (même hors Studio) : les clés d'icônes non chargeables (le client garde l'emoji)
+		warn("[Assets] icônes d'interface indisponibles (" .. #missing .. "/" .. #keys .. ") : " .. table.concat(missing, ", ", 1, math.min(#missing, 12)) .. (#missing > 12 and ", ..." or ""))
+	end
 end)
 local Hen = nil -- énigme de la Mère Poule (HenQuest) : construite après les événements serveur, utilisée par les prompts et la synchronisation
 local castleEnter, castleFinish -- définies avec le mode Château (plus bas) ; déclarées ici car le gestionnaire de prompts les utilise
@@ -5799,7 +5808,7 @@ do
 		pumpLog()
 	end
 	local function logEvent(f, result)
-		print(string.format("[Raven] %s (%d) -> %s (%d) : œuf %s, résultat %s", f.thiefName, f.thiefId, f.victimName, f.victimId, Config.TIERS[f.tier].name, result))
+		K8.log(string.format("[Raven] %s (%d) -> %s (%d) : œuf %s, résultat %s", f.thiefName, f.thiefId, f.victimName, f.victimId, Config.TIERS[f.tier].name, result))
 		Lot7.logEnqueue({ thief = f.thiefId, thiefName = f.thiefName, victim = f.victimId, victimName = f.victimName, tier = f.tier, result = result, at = os.time() })
 	end
 
