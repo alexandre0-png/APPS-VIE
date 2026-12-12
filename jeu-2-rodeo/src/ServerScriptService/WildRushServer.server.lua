@@ -73,6 +73,8 @@ local DataService = require(Services:WaitForChild("DataService"))
 local ModelFactory = require(Services:WaitForChild("ModelFactory"))
 local PassVerify = require(Services:WaitForChild("PassVerify"))
 local Track = require(Services:WaitForChild("Track"))
+local ModelCache = require(Services:WaitForChild("ModelCache"))
+local MOUNT_CACHE_MAX = 8 -- montures construites gardees par joueur (audit D5)
 -- Carte de l'ile 1 (modele approuve) : copie dans ReplicatedStorage.WildRush.IslandMap pour la vue CARTE du client.
 -- Absente si le chargement echoue : le client garde la liste des noeuds.
 do
@@ -481,7 +483,7 @@ end
 local function getMount(run, name, variant)
 	local skin = equippedSkin(run, name)
 	local key = (variant and variant.Id or name) .. (skin and ("|" .. skin.Id) or "")
-	local model = run.Mounts[key]
+	local model = run.Mounts:get(key)
 	if not model then
 		-- FBX approuve + rig Motor6D (comme les sauvages, voir Track.addAnimal) ; sinon forme procedurale (repli sans rig)
 		model = buildApprovedMount(name, variant)
@@ -504,7 +506,11 @@ local function getMount(run, name, variant)
 			tint.Parent = model
 			model:SetAttribute("SkinId", skin.Id)
 		end
-		run.Mounts[key] = model
+		if model then
+			run.Mounts:put(key, model)
+			-- borne LRU (audit D5) : jamais la monture courante ni celle qui va la remplacer
+			run.Mounts:trim({ [model] = true, [run.Mount or model] = true })
+		end
 	end
 	return model
 end
@@ -1493,6 +1499,12 @@ local function endRun(run, reason, declined)
 		end)
 	end
 
+	-- caches de modeles (audit D5) : animaux hors scene et montures autres que la courante liberes a chaque fin de course
+	pcall(function()
+		run.Track:PurgeUnused()
+		run.Mounts:purge({ [run.Mount or false] = true })
+	end)
+
 	local okPayload, payload = pcall(runEndedPayload, run, reason, distance, bonus)
 	if not (okRewards and okPayload) then
 		if not okPayload then
@@ -2468,7 +2480,7 @@ local function newRunState(player, slot, track)
 		BossModel = nil,
 		Anger = 0,
 		Animal = AnimalConfig.StartingAnimal,
-		Mounts = {},
+		Mounts = ModelCache.new(MOUNT_CACHE_MAX), -- montures construites (cle variante|skin), borne LRU (audit D5)
 		Perks = {}, -- avantages d'habitat de la course en cours (relus a chaque startRun)
 		AnimalCfg = {},
 		Ledger = PerkRuntime.newLedger(),
@@ -2569,9 +2581,7 @@ local creating = {} -- [player] = true : onPlayerAdded deja en cours (evenement 
 local function disposeRun(run)
 	usedSlots[run.Slot] = nil
 	run.Track:Destroy()
-	for _, model in pairs(run.Mounts) do
-		model:Destroy()
-	end
+	run.Mounts:clear()
 end
 
 local function onPlayerAdded(player)

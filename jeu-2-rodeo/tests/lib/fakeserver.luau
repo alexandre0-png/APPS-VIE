@@ -716,6 +716,7 @@ function FakeServer.new(opts)
 	world.ReplicatedStorage = ReplicatedStorage
 	world.Marketplace = Marketplace
 	world.memState = memState
+	world.Instance = Inst
 	world.dsData = dsData
 	world.advance = advance
 	world.task = task

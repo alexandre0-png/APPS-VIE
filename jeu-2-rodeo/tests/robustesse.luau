@@ -204,6 +204,120 @@ do
 	Track.LiveSegments = realLive
 end
 
+-- 5. caches de modeles bornes (LRU) et purges en fin de course ; 11. mise a l'echelle d'un animal importe protegee
+do
+	local ModelCache = require("../src/ServerScriptService/Services/ModelCache")
+	local function fake(name)
+		return {
+			Name = name,
+			Destroy = function(self)
+				self.Dead = true
+			end,
+		}
+	end
+	local c = ModelCache.new(3)
+	local m = {}
+	for i = 1, 5 do
+		m[i] = fake("m" .. i)
+		c:put("k" .. i, m[i])
+		c:trim({ [m[1]] = true })
+	end
+	check("5 : LRU borne a 3", c:count() == 3)
+	check("5 : modele garde jamais evince", not m[1].Dead and c:get("k1") == m[1])
+	check("5 : plus anciens non gardes evinces et detruits", m[2].Dead and m[3].Dead and not m[4].Dead and not m[5].Dead)
+	c:get("k4") -- k4 devient recent : k5 est le plus ancien non garde
+	c:put("k6", fake("m6"))
+	c:trim({ [m[1]] = true })
+	check("5 : l'acces rafraichit (LRU)", m[5].Dead and not m[4].Dead)
+	c:purge({ [m[4]] = true })
+	check("5 : purge = tout sauf le garde", c:count() == 1 and not m[4].Dead and m[1].Dead)
+	c:clear()
+	check("5 : clear detruit tout", c:count() == 0 and m[4].Dead)
+end
+do
+	local w = FakeServer.new()
+	local Track = w.module("Services/Track")
+	local tracks = {}
+	local realNew = Track.new
+	Track.new = function(player, ...)
+		local t = realNew(player, ...)
+		tracks[player] = t
+		return t
+	end
+	local f = w.join(5401, "Flo")
+	w.advance(1)
+	local t = tracks[f]
+	check("5 : piste capturee", t ~= nil)
+	-- longue session simulee : 40 courses (graines differentes = variantes differentes), chacune parcourue sur 1,5 km
+	local maxPerSlot, ok = 0, true
+	for run = 1, 40 do
+		t:Reset(7000 + run * 131)
+		for z = 0, -1500, -40 do
+			t:Update(z)
+		end
+		for _, slot in ipairs(t.Slots) do
+			maxPerSlot = math.max(maxPerSlot, slot.AnimalCache:count())
+			for _, a in ipairs(slot.Seg and slot.Seg.Animals or {}) do
+				if a.Model and (a.Model.Parent ~= slot.Folder or rawget(a.Model, "_destroyed")) then
+					ok = false -- un animal du segment pose doit rester en scene
+				end
+			end
+		end
+	end
+	check("5 : cache d'animaux borne par slot (" .. maxPerSlot .. ")", maxPerSlot <= Track.ANIMAL_CACHE_PER_SLOT)
+	check("5 : animaux des segments poses intacts apres eviction", ok)
+	-- fin de course : seuls les modeles des segments poses restent en cache
+	check("5 : course demarree", startRun(w, f) == 1)
+	w.respawn(f)
+	w.advance(0.5)
+	local live = 0
+	for _, slot in ipairs(t.Slots) do
+		for _, a in ipairs(slot.Seg and slot.Seg.Animals or {}) do
+			if a.Model then
+				live += 1
+			end
+		end
+	end
+	check("5 : fin de course : cache purge (hors scene)", #w.events(f, "RunEnded") == 1 and t:CachedAnimals() <= live)
+	check("5 : aucune erreur", w.threadErrors() == 0)
+	Track.new = realNew
+end
+do
+	-- 11 : un asset animal publie sans Model racine (BasePart) : forme procedurale, aucune erreur
+	local w = FakeServer.new()
+	local AssetLoader = w.module("Services/AssetLoader")
+	local Assets = w.module("WildRush/Assets")
+	local animalIds = {}
+	for _, id in pairs(Assets.Animals) do
+		animalIds[id] = true
+	end
+	local realClone = AssetLoader.clone
+	AssetLoader.clone = function(id)
+		if animalIds[id] then
+			return w.Instance.new("Part") -- ni GetExtentsSize ni ScaleTo
+		end
+		return realClone(id)
+	end
+	local g = w.join(5402, "Gus")
+	w.advance(1.5)
+	check("11 : piste creee malgre l'asset non conforme", w.trackFolder(g) ~= nil and #w.kicks == 0)
+	check("11 : course jouable", startRun(w, g) == 1)
+	w.advance(3)
+	local procedural, broken = 0, 0
+	for _, d in ipairs(w.trackFolder(g):GetDescendants()) do
+		if d:GetAttribute("AnimalName") then
+			if d.ClassName == "Model" then
+				procedural += 1
+			else
+				broken += 1
+			end
+		end
+	end
+	check("11 : animaux en forme procedurale (aucun asset non conforme pose)", procedural > 0 and broken == 0)
+	check("11 : aucune erreur", w.threadErrors() == 0 and #w.events(g, "RunEnded") == 0)
+	AssetLoader.clone = realClone
+end
+
 print(string.format("robustesse : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)
