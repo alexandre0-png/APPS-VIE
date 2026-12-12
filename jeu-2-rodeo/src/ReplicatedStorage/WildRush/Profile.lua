@@ -29,7 +29,7 @@ Profile.BLOB_MAX_KEYS = 64
 Profile.BLOB_MAX_STRING = 64
 Profile.STARTER_ANIMAL = "Buffalo"
 Profile.STARTER_ZONE = "Savanna"
-Profile.MAX_TIME = 9e9 -- horodatage Unix borne (annee 2255) : MuleUntil, FirstSeen, MissionsRefreshAt
+Profile.MAX_TIME = 9e9 -- horodatage Unix borne (annee 2255) : MuleUntil, FirstSeen
 Profile.MAX_CHALLENGES = 8 -- defis quotidiens suivis dans le profil
 Profile.TUTORIAL_DONE = 14 -- valeur de Tutorial.Step quand le tutoriel est termine (egale a Guide.FINISHED)
 Profile.TUTORIAL_MINI = "Mini" -- drapeau du tutoriel minimal (egal a Guide.MINI_FLAG) : sans lui, une etape < 14 = ancien tutoriel
@@ -80,7 +80,6 @@ Profile.SERVER_ONLY = {
 	WriteId = true,
 	MuleUntil = true,
 	FirstSeen = true,
-	MissionsRefreshAt = true,
 	Challenges = true,
 	OneTimePacks = true,
 }
@@ -229,7 +228,6 @@ function Profile.default()
 		BossReplay = { Day = 0, Count = 0 },
 		MuleUntil = 0,
 		FirstSeen = 0,
-		MissionsRefreshAt = 0,
 		Challenges = { Day = 0, Progress = {}, Claimed = {} },
 		OneTimePacks = {},
 		Explorations = 0,
@@ -619,10 +617,9 @@ function Profile.sanitize(data)
 		GuideDone = cleanNames(src.GuideDone, nil, 8),
 		Tutorial = Profile.cleanTutorial(src.Tutorial, src),
 		BossReplay = cleanReplay(src.BossReplay),
-		-- champs additifs (Mule de mission, pack premier rodeo, compte a rebours des missions, defis quotidiens)
+		-- champs additifs (Mule de mission, pack premier rodeo, defis quotidiens) ; l'ancien MissionsRefreshAt est ignore a la lecture (migration silencieuse)
 		MuleUntil = boundedInt(src.MuleUntil, Profile.MAX_TIME, 0),
 		FirstSeen = boundedInt(src.FirstSeen, Profile.MAX_TIME, 0),
-		MissionsRefreshAt = boundedInt(src.MissionsRefreshAt, Profile.MAX_TIME, 0),
 		Challenges = Profile.cleanChallenges(src.Challenges),
 		OneTimePacks = cleanNames(src.OneTimePacks, nil, 8),
 		Explorations = boundedInt(src.Explorations, 1000000, 0),
