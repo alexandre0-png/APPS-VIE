@@ -1,0 +1,222 @@
+{
+ "album": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "banniere_evenement": {
+  "aspect": 4.0,
+  "group": "titre",
+  "size": 256
+ },
+ "billet_zoo": {
+  "aspect": 1.0,
+  "group": "recompense",
+  "size": 256
+ },
+ "boutique": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "cadenas": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "caisse_argent": {
+  "aspect": 1.0,
+  "group": "recompense",
+  "size": 512
+ },
+ "carte": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "chapeau_cowboy": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "cle": {
+  "aspect": 1.0,
+  "group": "recompense",
+  "size": 256
+ },
+ "coche": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "coeur": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "coffre_ferme": {
+  "aspect": 1.0,
+  "group": "recompense",
+  "size": 512
+ },
+ "coffre_ouvert": {
+  "aspect": 1.0,
+  "group": "recompense",
+  "size": 512
+ },
+ "couronne": {
+  "aspect": 1.0,
+  "group": "recompense",
+  "size": 256
+ },
+ "croix": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "espece_autruche": {
+  "aspect": 1.0,
+  "group": "espece",
+  "size": 512
+ },
+ "espece_buffle": {
+  "aspect": 1.0,
+  "group": "espece",
+  "size": 512
+ },
+ "espece_crocodile": {
+  "aspect": 1.0,
+  "group": "espece",
+  "size": 512
+ },
+ "espece_elephant": {
+  "aspect": 1.0,
+  "group": "espece",
+  "size": 512
+ },
+ "espece_girafe": {
+  "aspect": 1.0,
+  "group": "espece",
+  "size": 512
+ },
+ "espece_gorille": {
+  "aspect": 1.0,
+  "group": "espece",
+  "size": 512
+ },
+ "espece_hippopotame": {
+  "aspect": 1.0,
+  "group": "espece",
+  "size": 512
+ },
+ "espece_lion": {
+  "aspect": 1.0,
+  "group": "espece",
+  "size": 512
+ },
+ "espece_rhinoceros": {
+  "aspect": 1.0,
+  "group": "espece",
+  "size": 512
+ },
+ "espece_tigre": {
+  "aspect": 1.0,
+  "group": "espece",
+  "size": 512
+ },
+ "espece_vautour": {
+  "aspect": 1.0,
+  "group": "espece",
+  "size": 512
+ },
+ "espece_zebre": {
+  "aspect": 1.0,
+  "group": "espece",
+  "size": 512
+ },
+ "etoile": {
+  "aspect": 1.0,
+  "group": "recompense",
+  "size": 256
+ },
+ "exclamation": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "fleche_droite": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "fleche_gauche": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "gemme": {
+  "aspect": 1.0,
+  "group": "recompense",
+  "size": 256
+ },
+ "logo_wild_rush": {
+  "aspect": 2.0,
+  "group": "titre",
+  "size": 512
+ },
+ "missions": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "notif_alerte": {
+  "aspect": 1.0,
+  "group": "notif",
+  "size": 256
+ },
+ "notif_nouveau": {
+  "aspect": 1.0,
+  "group": "notif",
+  "size": 256
+ },
+ "notif_pastille": {
+  "aspect": 1.0,
+  "group": "notif",
+  "size": 256
+ },
+ "parametres": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "patte": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "piece": {
+  "aspect": 1.0,
+  "group": "recompense",
+  "size": 256
+ },
+ "pot_peinture": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "question": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "trophee": {
+  "aspect": 1.0,
+  "group": "recompense",
+  "size": 256
+ },
+ "zoo_maison": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ }
+}
