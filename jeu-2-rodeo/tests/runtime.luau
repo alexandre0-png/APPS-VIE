@@ -1536,6 +1536,7 @@ do
 		"Controls",
 		"RaceFX",
 		"HubMenu",
+		"AlbumUI",
 	}) do
 		local inst = Inst.new("ModuleScript")
 		inst.Name = name
@@ -2897,6 +2898,7 @@ do
 			Zoo = {},
 			Missions = {},
 			Variants = { "Buffalo_Base", "Buffalo_Dore", "Zebra_Base" },
+			Discovered = { "Buffalo", "Zebra" },
 			BossUnlocked = false,
 			BossOwned = 2,
 			BossNeeded = 6,
@@ -2911,23 +2913,66 @@ do
 		bossButton.Activated:Fire()
 		advance(0.1)
 		check("client : boss verrouille n'envoie rien", #rawget(Remotes.Run, "_firedServer") == bossSent)
+		-- ALBUM (refonte C2, R42 ; rendu JAMAIS vu : faux Instances) : grille de vignettes, compteur, filtres, fiche, budget
 		gui:FindFirstChild("CollectionButton").Activated:Fire()
 		advance(0.1)
-		check("client : collection = 8 especes x (1 + 9) lignes", #list:GetChildren() >= 80)
-		local seen = 0
-		for _, d in ipairs(list:GetDescendants()) do
-			if d.ClassName == "TextLabel" and d.Text:find("Buffle Doré", 1, true) then
-				seen += 1
-			end
-		end
-		check("client : variante possedee affichee, autres masquees", seen == 1 and not (function()
-			for _, d in ipairs(list:GetDescendants()) do
-				if d.ClassName == "TextLabel" and d.Text:find("Buffle Soleil", 1, true) then
-					return true
+		local album = gui:FindFirstChild("AlbumRoot")
+		local function albumText(needle)
+			for _, d in ipairs(album:GetDescendants()) do
+				if (d.ClassName == "TextLabel" or d.ClassName == "TextButton") and tostring(d.Text):find(needle, 1, true) then
+					return d
 				end
 			end
-			return false
-		end)())
+			return nil
+		end
+		local function countClass(root, class)
+			local n = 0
+			for _, d in ipairs(root:GetDescendants()) do
+				if d.ClassName == class then
+					n += 1
+				end
+			end
+			return n
+		end
+		check(
+			"album : ouvert (panneau liste masque, controles du bateau masques)",
+			album ~= nil and album.Visible == true and panel.Visible == false and gui.Play.Visible == false
+		)
+		check("album : compteur des especes capturees (Buffle + Zebre)", albumText("2/51 découvertes") ~= nil)
+		check(
+			"album : vignettes des especes (grille non vide), capturees en 3D, autres en silhouette « ? »",
+			album:FindFirstChild("Cell_Buffalo", true) ~= nil
+				and album:FindFirstChild("Cell_Buffalo", true):FindFirstChild("Photo3D", true) ~= nil
+				and album:FindFirstChild("Cell_Elephant", true) ~= nil
+				and album:FindFirstChild("Cell_Elephant", true):FindFirstChild("Unknown", true) ~= nil
+		)
+		check(
+			"album : badge Doré sur le buffle (variante doree possedee)",
+			album:FindFirstChild("Cell_Buffalo", true):FindFirstChild("Badge") ~= nil
+		)
+		check("album : budget <= 12 apercus 3D par page", countClass(album, "ViewportFrame") <= 12)
+		check("album : filtres par ile (Toutes + 5 iles)", albumText("Savane 2/10") ~= nil and albumText("Antique 0/12") ~= nil)
+		album:FindFirstChild("Open_Buffalo", true).Activated:Fire()
+		check(
+			"album : fiche au clic (nom, rarete, variantes, habitat)",
+			album:FindFirstChild("Detail", true).Visible == true
+				and albumText("Buffle africain") ~= nil
+				and albumText("Variantes capturées : 2/9") ~= nil
+				and albumText("Buffle Doré") ~= nil
+		)
+		check("album : fiche + grille toujours <= 12 apercus 3D", countClass(album, "ViewportFrame") <= 12)
+		album:FindFirstChild("Back", true).Activated:Fire()
+		album:FindFirstChild("Filter_Jungle", true).Activated:Fire()
+		check(
+			"album : filtre Jungle = especes de la jungle seulement",
+			album:FindFirstChild("Cell_Buffalo", true) == nil and album:FindFirstChild("Cell_Gorilla", true) ~= nil
+		)
+		album:FindFirstChild("Close", true).Activated:Fire()
+		advance(0.1)
+		check(
+			"album : fermeture = apercus 3D detruits, controles du bateau revenus",
+			album.Visible == false and countClass(album, "ViewportFrame") == 0 and gui.Play.Visible == true
+		)
 		UpdateRemote.OnClientEvent:Fire("Progress", {
 			Coins = 1000,
 			Gems = 0,

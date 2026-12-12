@@ -8,6 +8,7 @@ local process = require("@lune/process")
 local Theme = require("../src/ReplicatedStorage/WildRush/Theme")
 local HudLayout = require("../src/ReplicatedStorage/WildRush/HudLayout")
 local MenuModel = require("../src/ReplicatedStorage/WildRush/MenuModel")
+local AlbumModel = require("../src/ReplicatedStorage/WildRush/AlbumModel")
 
 local passed, failed = 0, 0
 local function check(name, cond)
@@ -139,6 +140,62 @@ check(
 	"bateau : libelles en casse mixte comme la reference, sans emoji",
 	HudLayout.HubButtons[1].Label == "Zoo" and HudLayout.HubButtons[3].Label == "Album"
 )
+
+-- 4bis. ALBUM ---------------------------------------------------------------------------------------------------------
+do
+	local fresh = AlbumModel.entries({ Discovered = { "Buffalo" }, Variants = { "Buffalo_Base" }, Seen = { "Buffalo" } })
+	local have, total, text = AlbumModel.counter(fresh)
+	check("album : especes des 5 iles seulement (51)", total == 51 and #AlbumModel.species() == 51)
+	check("album : nouveau joueur = buffle de depart capture (album jamais vide)", have == 1 and text == "1/51 découvertes")
+	check("album : buffle en premier, capture, sans badge", fresh[1].Id == "Buffalo" and fresh[1].Captured and fresh[1].Badge == nil)
+	local p = {
+		Discovered = { "Buffalo", "Gorilla" },
+		Seen = { "Buffalo", "Zebra", "Gorilla" },
+		Variants = { "Buffalo_Base", "Buffalo_Soleil", "Gorilla_Base" },
+		Zoo = { Buffalo = { Level = 4 } },
+	}
+	local e = AlbumModel.entries(p)
+	local byId = {}
+	for _, x in ipairs(e) do
+		byId[x.Id] = x
+	end
+	check("album : variante legendaire = badge Doré", byId.Buffalo.Badge == "gold" and byId.Buffalo.Golden)
+	check("album : espece rencontree = silhouette nommee", byId.Zebra.State == "seen" and byId.Zebra.Name == "Zèbre")
+	check("album : espece inconnue = « ? »", byId.Elephant.State == "unknown" and byId.Elephant.Name == "?")
+	check("album : habitat repris de la vue Zoo", byId.Buffalo.HabitatLevel == 4)
+	check(
+		"album : capture deduite d'une variante possedee (vue sans Discovered)",
+		AlbumModel.entries({ Variants = { "Lion_Base" } })[5].Captured == true
+	)
+	local filters = AlbumModel.filters(e)
+	check("album : filtres Toutes + 5 iles", #filters == 6 and filters[1].Name == "Toutes" and filters[2].Have == 1)
+	check("album : filtre Jungle", #AlbumModel.filter(e, "Jungle") == 10 and AlbumModel.filter(e, "Jungle")[1].Island == "Jungle")
+	for _, sz in ipairs(SCREENS) do
+		local pw = sz[1] < sz[2] and math.floor(sz[1] * 0.96) or math.min(math.floor(sz[1] * 0.72), 980) -- AlbumUI:Layout
+		local g = AlbumModel.grid(pw - 24, sz[2] * 0.84 - 218)
+		local pageList, page, pages = AlbumModel.page(e, 1, g.PerPage)
+		check(
+			"album " .. sz[3] .. " : grille 3-6 colonnes, vignettes >= 88 px, <= 11 par page (+1 fiche = 12 apercus 3D)",
+			g.Columns >= 3 and g.Columns <= 6 and g.Cell >= 88 and g.PerPage <= 11 and #pageList <= g.PerPage
+				and AlbumModel.viewportCount(pageList) + 1 <= AlbumModel.MAX_VIEWPORTS and pages >= 1 and page == 1
+		)
+	end
+	local _, last, pages = AlbumModel.page(e, 99, 9)
+	check("album : page bornee", last == pages and pages == math.ceil(51 / 9))
+	local d = AlbumModel.detail(byId.Buffalo)
+	check(
+		"album : fiche detaillee (rarete, ile, variantes, habitat)",
+		d.Title == "Buffle africain" and d.Lines[3] == "Variantes capturées : 2/9" and d.Lines[4] == "Habitat : niveau 4"
+	)
+	check("album : fiche d'une espece inconnue", AlbumModel.detail(byId.Elephant).Title == "?")
+	check("album : vue absurde = album lisible (aucune erreur)", #AlbumModel.entries("x") == 51)
+	check("album : etat vide soigne", AlbumModel.EMPTY_TEXT == "Aucun animal : va en course !")
+	local ui = fs.readFile("src/StarterPlayer/StarterPlayerScripts/AlbumUI.lua")
+	check("album : apercus detruits a la fermeture", ui:find("self:_clearViewports()", 1, true) ~= nil)
+	check("album : budget applique avant chaque apercu", ui:find("#self.viewports >= AlbumModel.MAX_VIEWPORTS", 1, true) ~= nil)
+	local progress = fs.readFile("src/ServerScriptService/Services/Progress.lua")
+	check("album : la vue Progress envoie Discovered et Seen", progress:find("Discovered = data.Discovered", 1, true) ~= nil and progress:find("Seen = data.Seen", 1, true) ~= nil)
+end
 
 -- 4. CLIENT (lecture du source) ---------------------------------------------------------------------------------------
 do

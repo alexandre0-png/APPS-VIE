@@ -635,8 +635,11 @@ local hubPanel = HubPanel.new(gui, {
 	equipSkin = function(species, skinId)
 		Remotes:WaitForChild("EquipSkin"):FireServer(species, skinId)
 	end,
-	album = function(action, index)
-		Remotes:WaitForChild("Album"):FireServer(action, index)
+})
+-- ALBUM (refonte C2, R42) : grille de vignettes des especes (apercus 3D, silhouettes), filtres par ile, fiche detaillee.
+local albumUI = require(Scripts:WaitForChild("AlbumUI")).new(gui, {
+	onClose = function()
+		hubState.closePanels()
 	end,
 })
 -- Ecrans dedies (modules MapUI et MissionsUI) : la carte (trajet jaune, checklist) et le bloc-notes des missions.
@@ -686,7 +689,7 @@ function hubState.setControls(on)
 	bossButton.Visible = on and (bossUnlocked or Launch.on("BOSS_LINE_PERMANENT"))
 end
 function hubState.anyPanel()
-	return zooUI:IsOpen() or shopUI:IsOpen() or hubPanel:IsOpen() or hubState.panelMode ~= nil
+	return zooUI:IsOpen() or shopUI:IsOpen() or hubPanel:IsOpen() or albumUI:IsOpen() or hubState.panelMode ~= nil
 end
 -- Etat unique des controles du bateau : visibles seulement au bateau, sans panneau, sans ecran de fin ni retour en cours.
 function hubState.sync()
@@ -721,6 +724,9 @@ function hubState.renderPanels()
 	if hubPanel:IsOpen() then
 		hubPanel:Render(lastProgress, mapShown)
 	end
+	if albumUI:IsOpen() then
+		albumUI:Render(lastProgress) -- recree les apercus seulement si l'album a change (signature)
+	end
 end
 function hubState.openPanel(mode)
 	hubState.closePanels()
@@ -728,6 +734,8 @@ function hubState.openPanel(mode)
 		zooUI:Open()
 	elseif mode == "shop" then
 		shopUI:Open()
+	elseif mode == "collection" then
+		albumUI:Open(lastProgress)
 	elseif mode == "missions" or mode == "map" then
 		hubState.panelMode = mode
 		if mode == "map" then
@@ -743,6 +751,7 @@ end
 function hubState.closePanels()
 	hubState.panelMode = nil
 	hubPanel:Close()
+	albumUI:Close()
 	mapUI:Hide()
 	missionsUI:Close()
 	if zooUI:IsOpen() then
@@ -784,6 +793,8 @@ hubState.padNav = (function()
 					return "zoo", PadNavM.pickButton(zooUI.root)
 				elseif shopUI:IsOpen() then
 					return "shop", PadNavM.pickButton(shopUI.root)
+				elseif albumUI:IsOpen() then
+					return "album", PadNavM.pickButton(albumUI.root)
 				elseif hubState.panelMode == "missions" then
 					return "missions", PadNavM.pickButton(missionsUI.pad)
 				elseif mapUI:IsOpen() then

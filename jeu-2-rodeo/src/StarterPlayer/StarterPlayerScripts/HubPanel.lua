@@ -1,5 +1,4 @@
--- HubPanel : panneau-liste simple du bateau (client). Trois usages seulement :
---   "collection" : ALBUM des variantes possedees (+ photos si le drapeau Launch PHOTO est allume) ;
+-- HubPanel : panneau-liste simple du bateau (client). Deux usages seulement (l'album est AlbumUI depuis la refonte C2) :
 --   "skins"      : equipement des skins possedes (ouvert depuis la boutique, bouton ÉQUIPER MES SKINS) ;
 --   "map"        : repli de la carte quand l'ecran de carte n'a pas d'etape connue.
 -- Le zoo passe par ZooUI (un seul « MON ZOO ») et les achats par ShopUI : plus de catalogue ici.
@@ -11,14 +10,13 @@ local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Skins = require(WildRush:WaitForChild("Skins"))
-local Launch = require(WildRush:WaitForChild("Launch"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local QuestModel = require(script.Parent:WaitForChild("QuestModel"))
 
 local HubPanel = {}
 HubPanel.__index = HubPanel
 
-local ROW = Color3.fromRGB(58, 44, 32) -- palette brune des autres panneaux
+local ROW = UiKit.UI.PanelDeep -- style unique des menus (Theme.UI)
 local STATE_COLOR = {
 	done = Color3.fromRGB(60, 140, 80),
 	current = Color3.fromRGB(225, 185, 45),
@@ -26,19 +24,20 @@ local STATE_COLOR = {
 }
 local STATE_TEXT = { done = "FINI", current = "EN COURS", locked = "VERROUILLÉ" }
 
--- deps = { onClose(), equipSkin(species, skinId|nil), album(action, index) }
+-- deps = { onClose(), equipSkin(species, skinId|nil) }
 function HubPanel.new(gui, deps)
 	local self = setmetatable({ deps = deps, gui = gui, mode = nil }, HubPanel)
 	self.skinIsland, self.skinSpecies = 1, 1
 	local panel = Instance.new("Frame")
 	panel.Name = "Panel"
-	panel.BackgroundColor3 = UiKit.DARK
-	panel.BackgroundTransparency = 0.05
+	panel.BackgroundColor3 = UiKit.UI.Panel
+	panel.BackgroundTransparency = 0
 	panel.Visible = false
 	panel.Active = true -- un toucher sur le panneau ne traverse jamais vers JOUER
 	panel.ZIndex = 8
 	panel.Parent = gui
-	UiKit.round(panel, 16)
+	UiKit.round(panel, Theme.Radius.Panel)
+	UiKit.stroke(panel, Theme.Stroke.Panel, UiKit.UI.PanelEdge)
 	self.panel = panel
 	local title = Instance.new("TextLabel")
 	title.Name = "Title"
@@ -159,60 +158,10 @@ function HubPanel:Render(progress, mapShown)
 		self.title.Text = "CHARGEMENT…"
 		return
 	end
-	if mode == "collection" then
-		self:RenderCollection(progress)
-	elseif mode == "skins" then
+	if mode == "skins" then
 		self:RenderSkins(progress)
 	elseif mode == "map" then
 		self:RenderMap(progress)
-	end
-end
-
-function HubPanel:RenderCollection(progress)
-	local owned = {}
-	for _, id in ipairs(progress.Variants or {}) do
-		owned[id] = true
-	end
-	local have, total = 0, 0
-	for _, species in ipairs(Variants.Species) do
-		local ownedCount, count = Variants.ownedCount(progress.Variants, species)
-		have += ownedCount
-		total += count
-	end
-	self.title.Text = string.format("ALBUM %d/%d", have, total)
-	local row = 1
-	if Launch.on("PHOTO") then
-		-- photos sauvegardees (serveur), les plus recentes d'abord
-		local album = progress.Album or {}
-		self:Row(row, string.format("PHOTOS : %d/50", #album))
-		for i = #album, math.max(1, #album - 4), -1 do
-			row += 1
-			local e = album[i]
-			self:Row(
-				row,
-				string.format("PHOTO : %s (%d m)", string.upper(e.Species), e.Distance or 0),
-				"SUPPRIMER",
-				function()
-					self.deps.album("Delete", i)
-				end,
-				true
-			)
-		end
-	end
-	for _, species in ipairs(Variants.Species) do
-		local ownedCount, count = Variants.ownedCount(progress.Variants, species)
-		local info = AnimalConfig.Animals[species]
-		row += 1
-		self:Row(row, string.format("%s : %d/%d", QuestModel.upper(info.DisplayName), ownedCount, count))
-		for _, variant in ipairs(Variants.List[species]) do
-			row += 1
-			local rarityName = GameConfig.Variants.RarityNames[variant.Rarity]
-			if owned[variant.Id] then
-				self:Row(row, string.format("%s (%s)", variant.Name, rarityName))
-			else
-				self:Row(row, string.format("??? (%s)", rarityName))
-			end
-		end
 	end
 end
 

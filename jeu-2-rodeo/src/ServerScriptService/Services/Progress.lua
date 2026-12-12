@@ -251,6 +251,8 @@ function Progress.view(player)
 			Packs = Progress.packOffers(data, t),
 		},
 		Variants = data.Variants,
+		Discovered = data.Discovered or {}, -- especes capturees (album, lecture seule cote client)
+		Seen = data.Seen or {}, -- especes rencontrees (album : silhouette nommee)
 		StartMount = data.StartMount,
 		Skins = Skins.clean(data.Skins),
 		EquippedSkins = Skins.cleanEquipped(data.EquippedSkins, data.Skins),
