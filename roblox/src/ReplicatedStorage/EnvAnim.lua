@@ -8,7 +8,7 @@
 --     ponts et pontons ignorés.
 --   * Particules : fumée des cheminées, brume de fontaine et de cascade, pollen (jour) / lucioles (nuit), poussière sous les pas : <= 5 émetteurs.
 -- Plafonds (desktop / mobile ou qualité basse) : 20 / 10 Hz, rayon 90 / 55 studs, 60 / 22 objets animés, 5 / 3 émetteurs, 6 / 4 anneaux.
--- Pas de `+=`, pas de `continue`, pas de math.atan2 (tests sous Lua 5.x).
+-- Style compatible Lua 5.x (tests sous lupa) : ni affectation composée, ni saut de boucle, ni arc tangente à deux arguments.
 local EnvAnim = {}
 
 local TAU = 2 * math.pi

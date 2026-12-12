@@ -11925,5 +11925,16 @@ end)()
 	end
 end)()
 
+-- >>> ENV (lot 25) : environnement vivant (eau, vent, particules ; EnvAnim pur + script client dans le runtime factice). Aussi lançable seul :
+-- python3 roblox/tests/run_envanim.py (et --mutants : vérifie que les tests échouent si l'on casse remise en place, plafonds, drapeau).
+;(function()
+	local env = { check = check, suite = suite, luau = luau, fs = fs, newRuntime = function(opts)
+		opts.hook = opts.hook or loopGuard
+		return newRuntime(opts)
+	end }
+	luau.load(fs.readFile("roblox/tests/envanim.luau"), { debugName = "envanim" })()(env)
+end)()
+-- <<< ENV (lot 25)
+
 print(("Tests Config : %d réussis, %d échoués"):format(passed, failed))
 process.exit(failed > 0 and 1 or 0)

@@ -39,6 +39,7 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("UiStyle", "UiStyle.lua"),  # graphismes 6 : style d'interface commun (pur)
           ("Music", "Music.lua"),  # graphismes 9 : musique par zone (pur)
           ("EggAura", "EggAura.lua"),  # lot graphismes 4 : halos d'œufs et bulles de protection (pur)
+          ("EnvAnim", "EnvAnim.lua"),  # lot 25 : environnement vivant (eau, vent, particules), logique pure
           ("EvolveLayout", "EvolveLayout.lua"),  # lot 17 (idée 2) : interface Évoluer, logique pure
           ("Evolution", "Evolution.lua"), ("LabelFocus", "LabelFocus.lua"),
           ("IconKeys", "IconKeys.lua"),  # thème icônes : clé PNG par espèce, œuf, PNJ (pur)
@@ -98,6 +99,7 @@ game_tree = [
             item("LocalScript", "Culling", read("StarterPlayerScripts/Culling.client.lua")),
             item("LocalScript", "LightLod", read("StarterPlayerScripts/LightLod.client.lua")),  # lot graphismes : au plus 4 PointLight allumées, effets lointains coupés
             item("LocalScript", "EggAura", read("StarterPlayerScripts/EggAura.client.lua")),
+            item("LocalScript", "EnvAnim", read("StarterPlayerScripts/EnvAnim.client.lua")),  # lot 25 : environnement vivant (client seulement)
             item("LocalScript", "Music", read("StarterPlayerScripts/Music.client.lua")),
             item("LocalScript", "ProtectionsUi", read("StarterPlayerScripts/ProtectionsUi.client.lua")),  # lot 22 : boutique des protections (menu de la base)  # graphismes 9 : musique par zone (muette sans pistes)  # lot graphismes 4 : halos d'œufs, bulles de protection (aucune PointLight)
             item("ModuleScript", "RevealFx", read("StarterPlayerScripts/RevealFx.lua")),

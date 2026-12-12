@@ -114,6 +114,24 @@ MEMBER_CHECKS = {
     "SurfaceGui": ["Face", "CanvasSize", "LightInfluence", "Adornee"],
 }
 
+# Lot 25 (EnvAnim.client.lua) : eau vivante, décor qui bouge, émetteurs sur Attachments du Terrain, anneaux locaux. Fusionné (sans écraser les listes ci-dessus).
+ENV_MEMBER_CHECKS = {
+    "Texture": ["OffsetStudsU", "OffsetStudsV", "StudsPerTileU", "StudsPerTileV"],
+    "Attachment": ["Position", "WorldPosition"],
+    "Workspace": ["Terrain", "CurrentCamera", "DescendantAdded", "GetAttribute"],
+    "UserGameSettings": ["SavedQualityLevel"],
+    "UserInputService": ["TouchEnabled", "KeyboardEnabled"],
+    "Humanoid": ["FloorMaterial", "HipHeight"],
+    "Part": ["Shape", "Anchored", "CanTouch", "CastShadow", "Locked", "Reflectance", "Color", "AssemblyLinearVelocity", "CFrame", "Size", "Position"],
+    "Instance": ["IsDescendantOf", "IsA", "GetChildren", "GetDescendants", "Parent", "Name"],
+    "Model": ["GetPivot", "GetExtentsSize"],
+    "Lighting": ["ClockTime"],
+    "Camera": ["CFrame"],
+    "ParticleEmitter": ["Enabled", "Emit", "EmissionDirection", "Transparency", "Size", "Color", "Acceleration", "LightEmission", "Rate", "Lifetime", "Speed", "SpreadAngle", "Texture"],
+}
+for _cls, _mems in ENV_MEMBER_CHECKS.items():
+    MEMBER_CHECKS[_cls] = list(dict.fromkeys(MEMBER_CHECKS.get(_cls, []) + _mems))
+
 def _members(cn, by_name):
     out = set()
     while cn and cn in by_name:

@@ -303,8 +303,22 @@ local function flagPivot(part)
 	return { x = pick.X, y = pick.Y, z = pick.Z }
 end
 
+local function under(inst, root) -- inst est-il dans root ? (remontée bornée des parents)
+	local p = inst.Parent
+	for _ = 1, 40 do
+		if p == nil then
+			return false
+		end
+		if p == root then
+			return true
+		end
+		p = p.Parent
+	end
+	return false
+end
+
 local function consider(inst)
-	if not inst.Parent or inst:IsDescendantOf(folder) or (followers and inst:IsDescendantOf(followers)) then
+	if not inst.Parent or under(inst, folder) or (followers and under(inst, followers)) then
 		return
 	end
 	local n, pos, size = inst.Name, inst.Position, inst.Size
