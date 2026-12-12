@@ -31,5 +31,5 @@ P1 ensuite : Compétitions/Batailles, Missions, Boutique. P2 : PNJ, audio, mét�
 - Questions simples : l'agent central tranche. Questions de fond (économie, prix, direction du jeu) : l'utilisateur.
 
 ## Décisions en discussion
-- Id d'expérience/univers Roblox du jeu : à créer par l'utilisateur (aucune clé en clair).
+- Roblox : identifiant fourni par l'utilisateur le 2026-12-12 : `89525919353800`, nom « jeu-neige ». Format d'un id de lieu (place) ; l'univers associé reste à déterminer via l'API par la session Technique. Privé. Aucune clé en clair.
 - Capacité serveur : à décider après tests.
