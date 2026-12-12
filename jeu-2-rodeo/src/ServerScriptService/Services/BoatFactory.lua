@@ -10,6 +10,8 @@ local ModelFactory = require(script.Parent:WaitForChild("ModelFactory"))
 local AssetLoader = require(script.Parent:WaitForChild("AssetLoader"))
 local Assets = require(WildRush:WaitForChild("Assets"))
 local HubScene = require(WildRush:WaitForChild("HubScene"))
+local AssetGauge = require(WildRush:WaitForChild("AssetGauge"))
+local SeatPose = require(WildRush:WaitForChild("SeatPose"))
 
 local BoatFactory = {}
 
@@ -132,8 +134,15 @@ function BoatFactory.placeStage(stage, info, origin: Vector3): boolean
 		end
 		assert(b, "bateau sans piece")
 		local f = HubScene.ellipseCover(b.sx, b.sz, HubScene.DeckHalfX, HubScene.DeckHalfZ)
-		local fits, longest = HubScene.applyScale(stage, f, HubScene.BoatGauge)
-		assert(fits, "bateau hors gabarit : " .. tostring(longest))
+		-- garde-fou unique (AssetGauge, famille Structure) : facteur de l'ellipse impose, gabarit BoatGauge
+		local _, gauge = AssetLoader.guard(stage, "Structure", {
+			Id = info and info.Id or "boat",
+			Factor = f,
+			Gauge = HubScene.BoatGauge,
+			Keep = true,
+		})
+		assert(gauge.Reason == "ok", "bateau hors gabarit : " .. tostring(gauge.Reason))
+		local longest = math.max(gauge.Size.X, gauge.Size.Z)
 		local deck = HubScene.deckHeight(info, longest)
 		local bulge = 0.22 * longest / ((info and info.Length) or longest) -- bombe du pont du modele (0,22 stud natif)
 		AssetLoader.placeBottomAt(stage, origin + Vector3.new(0, BoatFactory.DeckTop - deck - bulge, 0))
@@ -142,15 +151,46 @@ function BoatFactory.placeStage(stage, info, origin: Vector3): boolean
 end
 
 -- Enclos importe : ramene a HubScene.PenTarget studs et pose sur le pont (centre du bas en center). false = hors gabarit.
-function BoatFactory.placePen(pen, center: Vector3): boolean
+function BoatFactory.placePen(pen, center: Vector3, id: number?): boolean
 	local ok = pcall(function()
-		AssetLoader.asDecor(pen)
 		pen:PivotTo(CFrame.new(center))
-		local fits = AssetLoader.fitLongest(pen, HubScene.PenTarget, HubScene.PenGauge)
-		assert(fits, "enclos hors gabarit")
+		-- garde-fou unique (AssetGauge, famille Structure : decor fantome, cible PenTarget, gabarit PenGauge)
+		local _, gauge = AssetLoader.guard(pen, "Structure", {
+			Id = id or "pen",
+			Target = HubScene.PenTarget,
+			Gauge = HubScene.PenGauge,
+			Keep = true,
+		})
+		assert(gauge.Reason == "ok", "enclos hors gabarit")
 		AssetLoader.placeBottomAt(pen, center)
 	end)
 	return ok
+end
+
+-- Animal du zoo (audit final E9) : modele APPROUVE de l'espece s'il existe (garde-fou Animal, longueur <= enclos - 1),
+-- sinon forme procedurale de son archetype (plus de tigre pour 55 especes). Attribut HubWanderHalf : promenade bornee pour
+-- que l'animal (meme tourne dans n'importe quel sens) reste dans les clotures.
+function BoatFactory.zooAnimal(species: string)
+	local id = Assets.Animals[species]
+	local model = id
+		and AssetLoader.guard(AssetLoader.clone(id), "Animal", {
+			Id = id,
+			Target = Assets.AnimalHeight[species] or 5,
+			MaxLen = HubScene.PenTarget - 1,
+		})
+	if model then
+		model.Name = species
+		model:SetAttribute("AnimalName", species)
+	else
+		local shape = AssetGauge.shapeFor(species, SeatPose.archetypeOf(species), ModelFactory.hasSpecies)
+		model = ModelFactory.buildAnimal(shape, AnimalConfig.Animals[species], Variants.get(Variants.baseId(species)))
+		model.Name = species
+		model:SetAttribute("AnimalName", species)
+	end
+	local b = AssetLoader.bounds(model)
+	local halfLength = b and math.max(b.sx, b.sz) / 2 or 0
+	model:SetAttribute("HubWanderHalf", HubScene.wanderHalfFor(halfLength))
+	return model
 end
 
 -- origin : point de la coque (y = hauteur de vol). layout = { Tier, Entries = { {Zone, Species, Captured, Level, Empty} } }.
@@ -211,13 +251,10 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 		local visitor = AssetLoader.clone(id)
 		if visitor then
 			local placed = pcall(function()
-				AssetLoader.asDecor(visitor)
 				visitor:PivotTo(CFrame.new(origin))
-				local b = AssetLoader.bounds(visitor)
-				assert(b and b.sy > 0, "visiteur sans piece")
-				local fits = HubScene.applyScale(visitor, 5 / b.sy, nil)
-				local after = AssetLoader.bounds(visitor)
-				assert(fits and after and after.sy > 3 and after.sy < 8, "visiteur hors gabarit")
+				-- garde-fou unique (AssetGauge, famille Visitor : hauteur 5, emprise <= 7, <= 40 pieces ; audit E11)
+				local _, gauge = AssetLoader.guard(visitor, "Visitor", { Id = id, Keep = true })
+				assert(gauge.Reason == "ok", "visiteur hors gabarit")
 				AssetLoader.placeBottomAt(visitor, Vector3.new(origin.X - 3 + (i - 1) * 2, deckY, origin.Z - 6))
 			end)
 			if placed then
@@ -236,7 +273,7 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 		local center = Vector3.new(origin.X + ox, deckY, origin.Z + oz) -- sur le dessus du pont (avant : 0,5 stud dedans)
 		local anchor
 		local penModel = e.Species and AssetLoader.clone(Assets.Pen[math.clamp(e.Level or 1, 1, 3)]) or nil
-		if penModel and not BoatFactory.placePen(penModel, center) then
+		if penModel and not BoatFactory.placePen(penModel, center, Assets.Pen[math.clamp(e.Level or 1, 1, 3)]) then
 			penModel:Destroy() -- hors gabarit apres mise a l'echelle : enclos procedural
 			penModel = nil
 		end
@@ -303,11 +340,7 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 		if e.Empty then
 			label(model, floor, "BIENTÔT", white)
 		elseif e.Captured then
-			local animal = ModelFactory.buildAnimal(
-				e.Species,
-				AnimalConfig.Animals[e.Species],
-				Variants.get(Variants.baseId(e.Species))
-			)
+			local animal = BoatFactory.zooAnimal(e.Species)
 			animal:PivotTo(CFrame.new(center + Vector3.new(0, 0.4, 0)))
 			-- promenade dans l'enclos (client, HubZoo : deplacement local uniquement)
 			animal:SetAttribute("HubPen", center + Vector3.new(0, 0.4, 0))

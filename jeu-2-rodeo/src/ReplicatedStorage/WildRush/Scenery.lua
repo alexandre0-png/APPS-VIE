@@ -16,14 +16,17 @@
 local Segments
 local GameConfig
 local Canyon
+local AssetGauge
 if script and script.Parent then
 	Segments = require(script.Parent:WaitForChild("Segments"))
 	GameConfig = require(script.Parent:WaitForChild("GameConfig"))
 	Canyon = require(script.Parent:WaitForChild("Canyon"))
+	AssetGauge = require(script.Parent:WaitForChild("AssetGauge"))
 else
 	Segments = require("./Segments")
 	GameConfig = require("./GameConfig")
 	Canyon = require("./Canyon")
+	AssetGauge = require("./AssetGauge")
 end
 
 local Scenery = {}
@@ -37,6 +40,7 @@ Scenery.Field = GameConfig.FieldHalf + GameConfig.PlayerRadius + 1 -- 26
 -- studs. Les decors de plan 2 peuvent donc s'adosser au pied de la falaise (leur emprise mord jusqu'a FootOverlap studs dans
 -- la premiere strate, qui les cache a peine : arbre contre la paroi) ; ils restent hors de la zone de jeu (|x| >= Field).
 Scenery.FootOverlap = 6
+Scenery.PlainMinScale = 0.55 -- echelle minimale d'un objet de plaine reduit a la place disponible (audit final E10)
 Scenery.BlendLength = 30 -- melange de deux biomes a la frontiere (studs)
 Scenery.TinyHeight = 2.5 -- hauteur max d'un detail du plan 1 (autorise dans les couloirs)
 Scenery.TinyReach = 2.5
@@ -66,8 +70,17 @@ function Scenery.assetSizeOk(kind, scale: number, x: number, y: number, z: numbe
 	if not kind or type(kind.H) ~= "number" or type(kind.R) ~= "number" then
 		return false
 	end
-	local maxFoot = math.min(math.max(kind.R * 2 * scale * 3, 6), Scenery.AssetMaxFootprint)
-	return y <= kind.H * scale * 1.5 + 1 and x <= maxFoot and z <= maxFoot
+	-- decision unique : AssetGauge (famille Decor), avec l'emprise propre a la recette
+	local ok = AssetGauge.check("Decor", { X = x, Y = y, Z = z }, {
+		Target = kind.H * scale,
+		MaxLen = Scenery.assetMaxFoot(kind, scale),
+	})
+	return ok
+end
+
+-- Emprise maximale d'un modele de decor : 3x le diametre de la recette, au moins 6, jamais plus de AssetMaxFootprint.
+function Scenery.assetMaxFoot(kind, scale: number): number
+	return math.min(math.max(kind.R * 2 * scale * 3, 6), Scenery.AssetMaxFootprint)
 end
 
 -- Mobile : ecran tactile sans clavier.
@@ -1026,7 +1039,14 @@ function Scenery.segmentPlan(seed: number, index: number, cfg, opts)
 				local off = math.clamp(off0 + (rng:NextNumber() - 0.5) * 30, r, L - r)
 				local inner = Canyon.innerOver(blocks, side, start + off - r, start + off + r)
 				local avail = inner + Scenery.FootOverlap - 0.5 - Scenery.Field
-				if inner < math.huge and avail >= 2 * r then
+				-- audit final E10 : diametre <= place disponible (acacias de 12-14 studs dans une bande de 8,5-11,5) :
+				-- on reduit l'echelle a la place, sans descendre sous PlainMinScale
+				local fit = (avail / 2) / kind.R
+				if inner < math.huge and avail < 2 * r and fit >= Scenery.PlainMinScale then
+					scale = fit
+					r = kind.R * scale
+				end
+				if inner < math.huge and avail >= 2 * r - 1e-9 then
 					local x = side * (Scenery.Field + r + rng:NextNumber() * (avail - 2 * r))
 					local z = zpos(off)
 					if not overlaps(placedSide[side], x, z, r, r) then

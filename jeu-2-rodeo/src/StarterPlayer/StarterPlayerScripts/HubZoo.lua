@@ -52,7 +52,12 @@ local function scanAnimals()
 		for _, d in ipairs(boat:GetChildren()) do
 			local base = d:IsA("Model") and d:GetAttribute("HubPen")
 			if typeof(base) == "Vector3" then
-				out[d] = state.Animals[d] or { Base = base, Seed = d:GetAttribute("HubSeed") or 0 }
+				out[d] = state.Animals[d]
+					or {
+						Base = base,
+						Seed = d:GetAttribute("HubSeed") or 0,
+						Half = d:GetAttribute("HubWanderHalf") or HubScene.WanderHalf, -- borne a l'enclos (serveur)
+					}
 			end
 		end
 	end
@@ -81,7 +86,7 @@ local function step(dt)
 	local t = os.clock()
 	for model, info in pairs(state.Animals) do
 		if model.Parent then
-			local dx, dz, heading = HubScene.wander(t, info.Seed, HubScene.WanderHalf)
+			local dx, dz, heading = HubScene.wander(t, info.Seed, info.Half)
 			pcall(function()
 				model:PivotTo(CFrame.new(info.Base + Vector3.new(dx, 0, dz)) * CFrame.Angles(0, heading, 0))
 			end)

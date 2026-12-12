@@ -108,6 +108,8 @@ function RaceFX:Announce(data)
 	anchor.Name = "CaptureAnnounce"
 	anchor.Anchored = true
 	anchor.CanCollide = false
+	anchor.CanQuery = false -- audit final E14 : jamais touchee par les rayons de sol de FlightFX
+	anchor.CanTouch = false
 	anchor.Transparency = 1
 	anchor.Size = Vector3.new(1, 1, 1)
 	anchor.Position = data.Pos + Vector3.new(0, 7, 0)

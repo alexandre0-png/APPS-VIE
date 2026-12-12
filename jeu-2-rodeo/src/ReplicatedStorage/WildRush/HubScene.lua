@@ -159,6 +159,16 @@ function HubScene.visibility(mode: string)
 	return { Track = true, Cannon = true, Boat = false, Rider = true }
 end
 
+HubScene.PenHalf = 5.5 -- demi-cote interieur de l'enclos (clotures a +-5,5)
+HubScene.FenceMargin = 0.3
+
+-- Rayon de promenade d'un animal de demi-longueur halfLength (audit final E9 : l'elephant procedural de 4,5 de
+-- demi-longueur + 3,2 de promenade traversait la cloture a 5,5). Le modele tourne : on prend sa plus grande demi-dimension.
+function HubScene.wanderHalfFor(halfLength: number): number
+	local h = finite(halfLength, 0)
+	return math.clamp(HubScene.PenHalf - h - HubScene.FenceMargin, 0, HubScene.WanderHalf)
+end
+
 -- Promenade d'un animal dans son enclos : decalage (dx, dz) et cap (radians) au temps t, deterministe par graine.
 -- Trajet doux (deux sinusoides de periodes premieres entre elles), toujours dans le carre de demi-cote half.
 function HubScene.wander(t: number, seed: number, half: number?)

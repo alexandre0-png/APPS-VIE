@@ -74,7 +74,7 @@ function AnimalRig.build(model: Model, species: string): number
 			p.Anchored = false
 			p.CanCollide = false
 			p.CanTouch = false
-			p.CanQuery = false
+			p.CanQuery = p:GetAttribute("WRTarget") == true -- seule la piece de ciblage (AssetGauge) reste requetable
 			p.Massless = true
 			if p ~= main[g] then
 				local w = Instance.new("WeldConstraint")

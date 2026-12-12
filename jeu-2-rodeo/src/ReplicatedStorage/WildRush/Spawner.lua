@@ -18,13 +18,15 @@ local CONFIG = {
 	HighRarities = { Epic = true, Legendary = true }, -- au plus une apparition de ces raretes par segment
 	SegmentLength = 150,
 	LaneCount = 6,
-	MaxPerSegment = 8, -- budget d'instances : 8 x 5 segments vivants (GameConfig.SegmentsAhead + SegmentsBehind + 1) = 40 modeles
+	MaxPerSegment = 8, -- budget serveur : 8 x 5 emplacements de piste (Segments.ringSize, Track.Update) = 40 modeles ;
+	-- cote client, AnimalAnimator n'anime que les 30 plus proches du cavalier (AnimLod.MaxActive)
 	DensityStart = 2.5, -- animaux attendus par segment au depart (v87 : x5 ; 0,5 avant)
 	DensityEnd = 6.5, -- animaux attendus par segment apres DensityRampSegments (v87 : x2,6 ; 2,5 avant)
 	DensityRampSegments = 40,
 	EdgeMargin = 12, -- studs libres en debut et fin de segment
 	ObstacleClearance = 14, -- distance mini a un obstacle (ou rangee) du meme couloir : egale a GameConfig.AnimalClearance
 	MinSpacing = 7, -- distance planaire mini entre deux animaux d'un meme segment (couloirs voisins : 8 studs)
+	SameLaneSpacing = 12, -- audit final E5 : meme couloir => ecart >= longueur max d'un animal (AssetGauge : 11,5) + 0,5
 	LaneWidth = 8, -- = GameConfig.LaneWidth (position X des couloirs pour MinSpacing)
 	HerdChance = 0.4, -- chance qu'un groupe soit un petit troupeau...
 	HerdMin = 2, -- ... de HerdMin a HerdMax animaux de la meme espece
@@ -137,6 +139,9 @@ local function blocked(obstacles, animals, segment, lane, dist, laneCount, width
 		local dx, dz = laneX(a.Lane, laneCount, width) - x, a.Dist - dist
 		if dx * dx + dz * dz < CONFIG.MinSpacing * CONFIG.MinSpacing then
 			return true
+		end
+		if a.Lane == lane and math.abs(dz) < CONFIG.SameLaneSpacing then
+			return true -- deux animaux de 11,5 studs dans le meme couloir ne se chevauchent jamais
 		end
 	end
 	return false

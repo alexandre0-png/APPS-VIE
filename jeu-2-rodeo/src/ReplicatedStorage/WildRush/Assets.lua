@@ -126,11 +126,17 @@ Assets.Animals = {
 	ChineseDragon = 75620082139914,
 }
 -- Hauteur visee (studs) des modeles approuves a l'echelle de jeu (modeles normalises a 1 au depart).
--- Hauteur = RideHeight x 1.14 (rapport du Lion : 5.6 -> 6.4). Anaconda et Varan sont plus longs que hauts : hauteur plus basse.
+-- Hauteur TOTALE du modele (boite englobante) ; point de depart historique : RideHeight x 1.14 (Lion 5.6 -> 6.4), avec des
+-- exceptions (buffle, elephant, vautour...). La coherence avec RideHeight passe par le DOS (SeatPose) : RideHeight - dos
+-- reste dans [-0.5 ; 2.5] studs (tests/assetgauge.luau), ecart compense cote client par RideFX.
+-- Audit final : plancher 2,8 studs (Assets.MinAnimalHeight), longueur <= 11,5 (AssetGauge.Families.Animal.MaxLen,
+-- verifie contre les manifestes art/out/models*/manifest_*.json par tests/assetgauge.luau). Le dos (selle) = SeatPose.
+Assets.MinAnimalHeight = 2.8
 Assets.AnimalHeight = {
+	LionAncestral = 9, -- boss (BOSS_HEIGHT) ; aussi utilisable comme monture exclusive (audit E13)
 	Lion = 6.4,
 	-- Savane v4 : buffle ramene a 4.6 (audit V2 : la bosse faisait 1.2x le cavalier) ; les autres suivent RideHeight x 1.14,
-	-- plafonnes pour que la longueur reste <= ~12 studs (enclos 10.4, couloir 10). Le vautour est dimensionne sur son envergure.
+	-- plafonnes pour que la longueur reste <= 11,5 studs (gabarit AssetGauge, troupeaux a MinSpacing 7). Le vautour est dimensionne sur son envergure.
 	Buffalo = 4.6,
 	Zebra = 5.9,
 	Elephant = 6.8,
@@ -141,25 +147,25 @@ Assets.AnimalHeight = {
 	Hyena = 5.0,
 	Cheetah = 4.8,
 	Gorilla = 8.0,
-	Crocodile = 2.0,
+	Crocodile = 2.8, -- audit final E5 : >= 2,8 (au-dessus des obstacles sautables de 2,5)
 	Tiger = 5.2,
 	Rhino = 5.9,
-	Hippo = 5.7,
-	Jaguar = 5.7,
+	Hippo = 5.3, -- longueur 2,14 x 5,3 = 11,3 (avant 12,2)
+	Jaguar = 4.7, -- audit final E5 : longueur 2,42 x 4,7 = 11,4 (avant 13,8)
 	Parrot = 4.3,
 	Boar = 3.6,
 	Toucan = 4.1,
-	Anaconda = 2.3,
+	Anaconda = 2.8, -- >= 2,8 (longueur 3,05 x 2,8 = 8,5)
 	Fennec = 3.4,
 	Jackal = 3.6,
 	Falcon = 4.1,
 	Oryx = 5.5,
-	Puma = 5.2,
+	Puma = 4.6, -- longueur 2,46 x 4,6 = 11,3 (avant 12,8)
 	Bat = 3.9,
-	Monitor = 2.4,
-	SnowPanther = 5.5,
+	Monitor = 2.8, -- >= 2,8 (longueur 3,8 x 2,8 = 10,6)
+	SnowPanther = 4.4, -- longueur 2,58 x 4,4 = 11,4 (avant 14,2)
 	Mouflon = 4.1,
-	Marmot = 2.7,
+	Marmot = 2.8, -- >= 2,8
 	Ptarmigan = 3.4,
 	-- Iles 3 a 5 : RideHeight x 1.14, plafonne pour que la longueur reste <= ~11.5 studs.
 	-- Glacier
@@ -173,7 +179,7 @@ Assets.AnimalHeight = {
 	Lynx = 4.8,
 	Eagle = 5.0,
 	-- Polar
-	Seal = 2.7,
+	Seal = 2.8, -- >= 2,8
 	ArcticFox = 3.4,
 	Reindeer = 6.2,
 	Hare = 3.0,
@@ -182,7 +188,7 @@ Assets.AnimalHeight = {
 	MuskOx = 5.9,
 	EmperorPenguin = 4.1,
 	SnowOwl = 4.1,
-	PolarBear = 5.5, -- plafonne : longueur ~11.5 studs
+	PolarBear = 5.4, -- plafonne : longueur 2,1 x 5,4 = 11,3 studs
 	-- Olympus
 	Deer = 5.2,
 	Tortoise = 3.4,
@@ -193,7 +199,7 @@ Assets.AnimalHeight = {
 	Monkey = 3.9,
 	Rooster = 3.0,
 	Crane = 5.2,
-	Pangolin = 2.7,
+	Pangolin = 2.8, -- >= 2,8
 	Panda = 5.7,
 	Kirin = 6.4,
 	ChineseDragon = 3.5, -- plafonne : longueur ~11.5 studs

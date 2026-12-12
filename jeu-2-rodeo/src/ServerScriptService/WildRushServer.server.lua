@@ -30,6 +30,8 @@ local Services = script.Parent:WaitForChild("Services")
 local AnimalRig = require(Services:WaitForChild("AnimalRig"))
 local AssetLoader = require(Services:WaitForChild("AssetLoader"))
 local Assets = require(WildRush:WaitForChild("Assets"))
+local AssetGauge = require(WildRush:WaitForChild("AssetGauge"))
+local SeatPose = require(WildRush:WaitForChild("SeatPose"))
 for _, id in pairs(Assets.Animals) do
 	task.spawn(AssetLoader.template, id) -- prechauffe le cache : evite un LoadAsset en pleine course
 end
@@ -443,28 +445,23 @@ local function equippedSkin(run, name)
 	return skin and skin.Color and skin or nil
 end
 
--- Monture en modele approuve : echelle de jeu (Assets.AnimalHeight), rig articule, teinte de variante. nil = repli procedural.
+-- Monture en modele approuve : garde-fou unique (AssetGauge famille Animal : pivot centre-bas, hauteur AnimalHeight,
+-- longueur <= 11,5, aucune collision de monture), rig articule, teinte de variante. nil = repli procedural.
 local function buildApprovedMount(name, variant)
 	local id = Assets.Animals[name]
-	local approved = id and AssetLoader.clone(id)
+	local def = Animals[name]
+	local height = Assets.AnimalHeight[name] or (def and def.RideHeight) or 6
+	local approved = id and AssetLoader.guard(AssetLoader.clone(id), "Animal", { Id = id, Target = height })
 	if not approved then
 		return nil
 	end
-	local height = Assets.AnimalHeight[name] or Animals[name].RideHeight
-	local ok = pcall(function()
-		local ext = approved:GetExtentsSize()
-		if ext.Y > 0 then
-			approved:ScaleTo(height / ext.Y)
-		end
-	end)
-	if not ok then
-		approved:Destroy()
-		return nil
-	end
+	local box = AssetLoader.bounds(approved) -- hauteur reelle apres gabarit (la longueur max peut l'avoir reduite)
+	local realHeight = box and box.sy or height
 	approved.Name = name
 	pcall(AnimalRig.build, approved, name) -- echec = modele rigide, comme avant
 	approved:SetAttribute("AnimalName", name)
-	approved:SetAttribute("SeatY", height + GameConfig.SeatHeight) -- selle sur le vrai dos du modele
+	-- audit final E2 : selle sur le DOS (fraction de la hauteur par archetype, SeatPose), plus au sommet de la boite
+	approved:SetAttribute("SeatY", SeatPose.seatY(name, realHeight, GameConfig.SeatHeight))
 	if variant then
 		approved:SetAttribute("VariantId", variant.Id)
 		-- le FBX garde ses couleurs : la variante se lit par une teinte legere
@@ -488,8 +485,11 @@ local function getMount(run, name, variant)
 		-- FBX approuve + rig Motor6D (comme les sauvages, voir Track.addAnimal) ; sinon forme procedurale (repli sans rig)
 		model = buildApprovedMount(name, variant)
 		if not model then
-			model = ModelFactory.buildAnimal(name, Animals[name], variant)
+			local shape = AssetGauge.shapeFor(name, SeatPose.archetypeOf(name), ModelFactory.hasSpecies)
+			model = ModelFactory.buildAnimal(shape, Animals[name], variant)
 			if model then
+				model.Name = name
+				model:SetAttribute("AnimalName", name)
 				model:SetAttribute("SeatY", Animals[name].RideHeight + GameConfig.SeatHeight)
 			end
 		end
@@ -697,45 +697,29 @@ end
 local BOSS_HEIGHT = 9 -- hauteur du boss (studs, DEFAUT a valider)
 local BOSS_ZONE_LENGTH = 90
 
--- Modele du boss : le lion approuve pour le Lion ancestral (aucun autre modele approuve : forme de l'espece agrandie).
--- Contour colore par boss et par phase. Sans modele (repli) : le buffle agrandi.
+-- Modele du boss (audit final E4) : modele approuve du boss (LionAncestral) sinon celui de son ESPECE (Minotaure, Kirin,
+-- Hydre, Gorille...), passe par le garde-fou unique (AssetGauge famille Boss : hauteur config.Height bornee a 14 studs,
+-- longueur <= 16, pivot centre-bas). Sans modele : forme procedurale de son archetype, mesuree et ramenee a la meme
+-- hauteur (plus de facteur 2,2 : un elephant de 21 studs). Contour colore par boss et par phase.
 local function buildBossModel(config)
-	-- Modele propre au boss s'il est approuve (LionAncestral : v4), sinon le lion de l'espece.
-	local assetKey = Assets.Animals[config.Id] and config.Id or (config.Species == "Lion" and "Lion" or nil)
-	local template = assetKey and Assets.Animals[assetKey] and AssetLoader.clone(Assets.Animals[assetKey]) or nil
-	local model = nil
-	if template then
-		-- Echelle et skin : si une etape echoue (modele non conforme), on garde le repli ci-dessous.
-		local ok = pcall(function()
-			local ext = template:GetExtentsSize()
-			if ext.Y > 0 then
-				template:ScaleTo((config.Height or BOSS_HEIGHT) / ext.Y)
-			end
-			template:SetAttribute("AnimalName", config.Species)
-			local skin = Instance.new("Highlight")
-			skin.Name = "BossSkin"
-			skin.FillColor = Color3.fromRGB(190, 40, 30)
-			skin.OutlineColor = Color3.fromRGB(255, 200, 60)
-			skin.FillTransparency = 0.6
-			skin.Parent = template
-		end)
-		if ok then
-			model = template
-		end
-	end
-	if model == nil then
+	local target = AssetGauge.bossTarget(config.Height or BOSS_HEIGHT)
+	local id = Assets.Animals[config.Id] or Assets.Animals[config.Species]
+	local model = id and AssetLoader.guard(AssetLoader.clone(id), "Boss", { Id = id, Target = target }) or nil
+	if model then
+		model:SetAttribute("AnimalName", config.Species)
+	else
 		local species = Animals[config.Species] and config.Species or "Buffalo"
-		local shape = ModelFactory.hasSpecies(species) and species or "Buffalo"
+		local shape = AssetGauge.shapeFor(config.Species, SeatPose.archetypeOf(config.Species), ModelFactory.hasSpecies)
 		model = ModelFactory.buildAnimal(shape, Animals[species])
-		if model.ScaleTo then
-			model:ScaleTo(2.2 * (config.Height or BOSS_HEIGHT) / BOSS_HEIGHT)
-		end
-		local skin = Instance.new("Highlight")
-		skin.Name = "BossSkin"
-		skin.OutlineColor = Color3.fromRGB(255, 200, 60)
-		skin.FillTransparency = 0.6
-		skin.Parent = model
+		-- forme de repli : gardee meme hors gabarit (aucun autre repli), sans avertissement
+		AssetLoader.guard(model, "Boss", { Id = "proc:" .. shape, Target = target, Keep = true, Silent = true })
 	end
+	local skin = Instance.new("Highlight")
+	skin.Name = "BossSkin"
+	skin.FillColor = Color3.fromRGB(190, 40, 30)
+	skin.OutlineColor = Color3.fromRGB(255, 200, 60)
+	skin.FillTransparency = 0.6
+	skin.Parent = model
 	model.Name = config.Id
 	return model
 end
@@ -824,12 +808,16 @@ local function updateBossVisuals(run)
 	if lanesShown then
 		local progress = charging and (1 - math.max(state.Timer, 0) / math.max(attack.Active, 0.01)) or 0
 		local bz = run.Z - 70 + 70 * progress
+		-- audit final E4 : le boss FAIT FACE au cavalier (avant du modele = -Z, le cavalier est en +Z) : plus de charge a reculons
 		run.BossModel:PivotTo(
 			CFrame.new(run.Track:WorldPosition(LionBoss.laneCenter(attack.Lanes[1], GameConfig), 0, bz))
+				* CFrame.Angles(0, AssetGauge.FACE_PLAYER_YAW, 0)
 		)
 	else
-		-- introduction, epreuve, pause : le lion se tient au centre, devant le cavalier
-		run.BossModel:PivotTo(CFrame.new(run.Track:WorldPosition(0, 0, run.Z - 70)))
+		-- introduction, epreuve, pause : le lion se tient au centre, devant le cavalier, tourne vers lui
+		run.BossModel:PivotTo(
+			CFrame.new(run.Track:WorldPosition(0, 0, run.Z - 70)) * CFrame.Angles(0, AssetGauge.FACE_PLAYER_YAW, 0)
+		)
 	end
 	run.BossModel.Parent = folder
 end

@@ -19,6 +19,8 @@ local Scenery = require(WildRush:WaitForChild("Scenery"))
 local AnimalRig = require(script.Parent:WaitForChild("AnimalRig"))
 local AnimProfiles = require(WildRush:WaitForChild("AnimProfiles"))
 local ModelCache = require(script.Parent:WaitForChild("ModelCache"))
+local AssetGauge = require(WildRush:WaitForChild("AssetGauge"))
+local SeatPose = require(WildRush:WaitForChild("SeatPose"))
 
 local L = GameConfig.SegmentLength
 
@@ -176,26 +178,16 @@ end
 initTrack = function(self, player)
 	self.Slots = {}
 	self.Generator = nil
-	local approved = AssetLoader.clone(Assets.Cannon)
+	-- Taille : le FBX importe peut etre bien trop grand (la « Plateforme » du canon recouvrait toute la piste et la camera de
+	-- dessus ne voyait qu'un aplat beige : RenderDiag verdict=OCCLUDED_BY struct_cannon_base.Plateforme, GIANT_PART). Garde-fou
+	-- unique (AssetGauge, famille Structure) : ramene a CANNON_TARGET studs de long, pivot au centre-bas, decor fantome ;
+	-- hors gabarit (x0,5..x1,3 de la cible apres mise a l'echelle) => canon procedural.
+	local approved = AssetLoader.guard(AssetLoader.clone(Assets.Cannon), "Structure", {
+		Id = Assets.Cannon,
+		Target = CANNON_TARGET,
+		Gauge = { CANNON_TARGET * 0.5, CANNON_TARGET * 1.3 },
+	})
 	if approved then
-		-- Taille : le FBX importe peut etre bien trop grand (la « Plateforme » du canon recouvrait toute la piste et la camera de
-		-- dessus ne voyait qu'un aplat beige : RenderDiag verdict=OCCLUDED_BY struct_cannon_base.Plateforme, GIANT_PART). On le
-		-- ramene a CANNON_TARGET studs de long (modele d'origine : plateforme de 9,2 studs, tube de 7).
-		pcall(function()
-			local size = approved:GetExtentsSize()
-			local longest = math.max(size.X, size.Z)
-			if longest > 0 and (longest > CANNON_TARGET * 1.3 or longest < CANNON_TARGET * 0.5) then
-				approved:ScaleTo(approved:GetScale() * CANNON_TARGET / longest)
-			end
-		end)
-		-- Decor de depart : ni collision, ni requete (rayon de camera, lasso), ni contact.
-		for _, d in ipairs(approved:GetDescendants()) do
-			if d:IsA("BasePart") then
-				d.CanCollide = false
-				d.CanQuery = false
-				d.CanTouch = false
-			end
-		end
 		approved:PivotTo(CFrame.new(self.Origin + Vector3.new(0, 0, 6)))
 		self.Cannon = approved
 	else
@@ -283,24 +275,13 @@ local function addAnimal(self, slot, seg, a, i)
 	if not model then
 		local color = GameConfig.Variants.RarityColors[variant.Rarity]
 		local approvedId = Assets.Animals[a.Name]
-		local approved = approvedId and AssetLoader.clone(approvedId)
-		if approved then
-			-- modele approuve : echelle de jeu puis attributs attendus par le jeu (nom, variante, rarete)
-			local height = Assets.AnimalHeight[a.Name] or 6
-			-- audit D11 : mise a l'echelle protegee (asset sans Model racine, etc.) ; echec = forme procedurale
-			local okScale = pcall(function()
-				local ext = approved:GetExtentsSize()
-				if ext.Y > 0 then
-					approved:ScaleTo(height / ext.Y)
-				end
-			end)
-			if not okScale then
-				pcall(function()
-					approved:Destroy()
-				end)
-				approved = nil
-			end
-		end
+		-- garde-fou unique (audit final E5) : pcall interne, pivot centre-bas, hauteur AnimalHeight (>= 2,8), longueur
+		-- <= 11,5 studs (troupeaux a MinSpacing 7), physique fantome ; hors gabarit => forme procedurale (un warn par id)
+		local approved = approvedId
+			and AssetLoader.guard(AssetLoader.clone(approvedId), "Animal", {
+				Id = approvedId,
+				Target = Assets.AnimalHeight[a.Name] or 6,
+			})
 		if approved then
 			approved.Name = a.Name
 			-- membres articules (Motor6D) : en cas d'echec le modele reste rigide, comme avant
@@ -310,8 +291,8 @@ local function addAnimal(self, slot, seg, a, i)
 			approved:SetAttribute("Rarity", variant.Rarity)
 			model = approved
 		else
-			-- repli : forme procedurale (une espece sans modele se rabat sur la forme du Tigre, nom conserve)
-			local shape = ModelFactory.hasSpecies(a.Name) and a.Name or "Tiger"
+			-- repli : forme procedurale (une espece sans forme propre prend la forme de son archetype, nom conserve)
+			local shape = AssetGauge.shapeFor(a.Name, SeatPose.archetypeOf(a.Name), ModelFactory.hasSpecies)
 			model = ModelFactory.buildAnimal(
 				shape,
 				AnimalConfig.Animals[a.Name],
@@ -473,7 +454,9 @@ end
 function Track:Update(z)
 	local cur = Segments.indexAt(z, GameConfig)
 	local gen = self.Generator
-	local ring = Segments.ringSize(GameConfig) + 1
+	-- audit final E6 : anneau = segments vivants (cur - SegmentsBehind .. cur + SegmentsAhead) = 5 emplacements ; le 6e
+	-- (ancien « + 1 ») n'etait jamais necessaire et portait le budget a 48 modeles. Budget : MaxPerSegment x 5 = 40.
+	local ring = Segments.ringSize(GameConfig)
 	for _ = 1, Segments.needed(cur, gen.Index, GameConfig) do
 		local target
 		for _, slot in ipairs(self.Slots) do

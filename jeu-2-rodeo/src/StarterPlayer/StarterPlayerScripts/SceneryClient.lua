@@ -19,6 +19,8 @@ local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Segments = require(WildRush:WaitForChild("Segments"))
 local Scenery = require(WildRush:WaitForChild("Scenery"))
+local AssetGauge = require(WildRush:WaitForChild("AssetGauge"))
+local Launch = require(WildRush:WaitForChild("Launch"))
 
 local SceneryClient = {}
 
@@ -185,15 +187,21 @@ local function buildAsset(item, kind, key, origin)
 		end
 	end
 	local ok = pcall(function()
-		local ext = model:GetExtentsSize()
-		if ext.Y > 0 then
-			model:ScaleTo((kind.H * item.Scale) / ext.Y * (model:GetScale() or 1))
-		end
-		-- garde-fou : un modele plat ou mal proportionne (hauteur minuscule => facteur d'echelle enorme) ne doit jamais
-		-- devenir une piece geante qui recouvre la plaine ou la camera ; il repasse en forme procedurale pour toujours
-		local scaled = model:GetExtentsSize()
-		if not Scenery.assetSizeOk(kind, item.Scale, scaled.X, scaled.Y, scaled.Z) then
+		-- garde-fou unique (AssetGauge, famille Decor) : pivot centre-bas, echelle relative vers la hauteur de la recette,
+		-- emprise bornee (Scenery.assetMaxFoot). Un modele plat ou mal proportionne (hauteur minuscule => facteur d'echelle
+		-- enorme) ne devient jamais une piece geante : il repasse en forme procedurale pour toujours (un warn par modele)
+		local fits = AssetGauge.guard(model, "Decor", {
+			Id = key,
+			Target = kind.H * item.Scale,
+			MaxLen = Scenery.assetMaxFoot(kind, item.Scale),
+		}, { CFrame = CFrame, Enum = Enum, warn = warn, print = print, Diag = Launch.on("DIAGNOSTICS") })
+		if not fits then
 			error("modele hors gabarit")
+		end
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.CastShadow = false
+			end
 		end
 		local pivot = model:GetPivot()
 		local box, size = model:GetBoundingBox()
