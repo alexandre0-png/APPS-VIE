@@ -68,8 +68,10 @@ local function buildTerrain(prep: any): number
 				end
 			end
 		end
-		local region =
-			Region3.new(Vector3.new(chunk.vx * VOXEL, chunk.vy * VOXEL, chunk.vz * VOXEL), Vector3.new((chunk.vx + chunk.nx) * VOXEL, (chunk.vy + chunk.ny) * VOXEL, (chunk.vz + chunk.nz) * VOXEL))
+		local region = Region3.new(
+			Vector3.new(chunk.vx * VOXEL, chunk.vy * VOXEL, chunk.vz * VOXEL),
+			Vector3.new((chunk.vx + chunk.nx) * VOXEL, (chunk.vy + chunk.ny) * VOXEL, (chunk.vz + chunk.nz) * VOXEL)
+		)
 		terrain:WriteVoxels(region, VOXEL, materials, chunk.occupancy)
 		task.wait() -- ne pas bloquer le serveur
 	end)
@@ -98,13 +100,31 @@ local function buildMarkers(prep: any, root: Folder)
 	end
 	gate("Start", 0, track.start.halfWidth, Color3.fromRGB(60, 200, 90), { Kind = "start", Index = 0 })
 	for i, cp in ipairs(track.checkpoints) do
-		gate("Checkpoint_" .. cp.id, cp.s, cp.halfWidth, Color3.fromRGB(255, 190, 40), { Kind = "checkpoint", Index = i, CheckpointId = cp.id })
+		gate(
+			"Checkpoint_" .. cp.id,
+			cp.s,
+			cp.halfWidth,
+			Color3.fromRGB(255, 190, 40),
+			{ Kind = "checkpoint", Index = i, CheckpointId = cp.id }
+		)
 	end
-	gate("Finish", prep.length, track.finish.halfWidth, Color3.fromRGB(230, 60, 60), { Kind = "finish", Index = #track.checkpoints + 1 })
+	gate(
+		"Finish",
+		prep.length,
+		track.finish.halfWidth,
+		Color3.fromRGB(230, 60, 60),
+		{ Kind = "finish", Index = #track.checkpoints + 1 }
+	)
 
 	-- Point d'apparition : plateforme logique ; la couche Technique choisit si elle téléporte dessus.
 	local spawn = TrackKit.worldPoint(prep, -20, 0)
-	local sp = makePart("SpawnPad", Vector3.new(16, 0.4, 16), CFrame.new(spawn.x, spawn.y + 0.2, spawn.z), Color3.fromRGB(240, 245, 250), Enum.Material.Snow)
+	local sp = makePart(
+		"SpawnPad",
+		Vector3.new(16, 0.4, 16),
+		CFrame.new(spawn.x, spawn.y + 0.2, spawn.z),
+		Color3.fromRGB(240, 245, 250),
+		Enum.Material.Snow
+	)
 	sp.CanCollide = true
 	sp:SetAttribute("TrackId", track.id)
 	CollectionService:AddTag(sp, "TrackSpawn")
@@ -131,7 +151,13 @@ local function buildMarkers(prep: any, root: Folder)
 		end
 		local w = TrackKit.worldPoint(prep, s, lateral)
 		local gy = TrackKit.heightAt(prep, w.x, w.z)
-		local part = makePart(name, Vector3.new(0.5, height, 0.5), CFrame.new(w.x, gy + height / 2 - 0.3, w.z), color, Enum.Material.SmoothPlastic)
+		local part = makePart(
+			name,
+			Vector3.new(0.5, height, 0.5),
+			CFrame.new(w.x, gy + height / 2 - 0.3, w.z),
+			color,
+			Enum.Material.SmoothPlastic
+		)
 		part.Parent = model
 	end
 	local s = first + 6
@@ -159,7 +185,8 @@ local function buildDecor(prep: any, root: Folder)
 	local s = first
 	while s < last do
 		for side = -1, 1, 2 do
-			local lateral = side * (b.playableHalfWidth + d.treeBandMin + rng:NextNumber(0, d.treeBandMax - d.treeBandMin))
+			local lateral = side
+				* (b.playableHalfWidth + d.treeBandMin + rng:NextNumber(0, d.treeBandMax - d.treeBandMin))
 			local ss = s + rng:NextNumber(-d.treeJitter, d.treeJitter)
 			local w = TrackKit.worldPoint(prep, ss, lateral)
 			local pr = TrackKit.project(prep, w.x, w.z)
@@ -173,13 +200,20 @@ local function buildDecor(prep: any, root: Folder)
 					sections[idx] = model
 				end
 				local height = rng:NextNumber(18, 34)
-				local trunk = makePart("Trunk", Vector3.new(1.6, height * 0.35, 1.6), CFrame.new(w.x, gy + height * 0.175, w.z), Color3.fromRGB(80, 55, 35), Enum.Material.Wood)
+				local trunk = makePart(
+					"Trunk",
+					Vector3.new(1.6, height * 0.35, 1.6),
+					CFrame.new(w.x, gy + height * 0.175, w.z),
+					Color3.fromRGB(80, 55, 35),
+					Enum.Material.Wood
+				)
 				trunk.CanCollide = true
 				trunk.CanQuery = true
+				local crownSize = height * 0.55 -- une sphère reste uniforme (taille identique sur les 3 axes)
 				local crown = makePart(
 					"Crown",
-					Vector3.new(height * 0.45, height * 0.75, height * 0.45),
-					CFrame.new(w.x, gy + height * 0.35 + height * 0.375, w.z),
+					Vector3.new(crownSize, crownSize, crownSize),
+					CFrame.new(w.x, gy + height * 0.3 + crownSize / 2, w.z),
 					Color3.fromRGB(34, 78, 52),
 					Enum.Material.Grass
 				)

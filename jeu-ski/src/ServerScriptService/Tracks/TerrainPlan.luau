@@ -29,7 +29,10 @@ function TerrainPlan.extent(prep: any): (number, number, number, number)
 		minZ, maxZ = math.min(minZ, sm.z), math.max(maxZ, sm.z)
 	end
 	local v = TerrainPlan.VOXEL
-	return math.floor((minX - pad) / v), math.ceil((maxX + pad) / v), math.floor((minZ - pad) / v), math.ceil((maxZ + pad) / v)
+	return math.floor((minX - pad) / v),
+		math.ceil((maxX + pad) / v),
+		math.floor((minZ - pad) / v),
+		math.ceil((maxZ + pad) / v)
 end
 
 -- Appelle `onChunk(chunk)` pour chaque bloc ; `onChunk` peut yield (task.wait) entre deux blocs. Retourne le nombre de blocs.
@@ -65,12 +68,24 @@ function TerrainPlan.run(prep: any, TrackKit: any, onChunk: (Chunk) -> ()): numb
 						local h = heights[i][k]
 						local occ = TrackKit.clamp((h - yBottom) / V, 0, 1)
 						occupancy[i][j][k] = occ
-						materials[i][j][k] = if occ <= 0 then "Air" elseif h - yBottom < V * 2 then mats[i][k] else "Rock"
+						materials[i][j][k] = if occ <= 0
+							then "Air"
+							elseif h - yBottom < V * 2 then mats[i][k]
+							else "Rock"
 					end
 				end
 			end
 			count += 1
-			onChunk({ vx = cx, vy = vy0, vz = cz, nx = nx, ny = ny, nz = nz, materials = materials, occupancy = occupancy })
+			onChunk({
+				vx = cx,
+				vy = vy0,
+				vz = cz,
+				nx = nx,
+				ny = ny,
+				nz = nz,
+				materials = materials,
+				occupancy = occupancy,
+			})
 		end
 	end
 	return count
