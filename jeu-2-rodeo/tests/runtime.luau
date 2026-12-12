@@ -1511,6 +1511,7 @@ do
 		"TutorialUI",
 		"ShopUI",
 		"RideFX",
+		"RenderDiag",
 	}) do
 		local inst = Inst.new("ModuleScript")
 		inst.Name = name

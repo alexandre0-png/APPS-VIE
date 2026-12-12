@@ -20,7 +20,11 @@ Course.CAP_LASSO = 170 -- ... et ici tant que l'animal n'est pas capture (l'arri
 Course.SLOW_ZONE = 22 -- distance avant le plafond sur laquelle la monture ralentit
 Course.ANIMAL_FROM = 20 -- l'animal a lasser n'est pose qu'apres cette distance
 Course.ANIMAL_AHEAD = 80 -- l'animal a lasser est place a cette distance devant le cavalier (puis replace s'il est depasse)
-Course.ANIMAL_MIN_AHEAD = 30
+Course.ANIMAL_MIN_AHEAD = 8 -- jamais plus pres (il reste devant la monture et visible a l'ecran)
+-- l'animal n'est JAMAIS pose au-dela de (plafond + CAP_REACH) : arretee au plafond (vitesse ~0), la monture saute sur place
+-- et seul le cercle de ciblage (Flight.radius ~ 21,7 studs a 170 m) porte. Bug v80 : pose a plafond + 26..30, il etait hors du
+-- cercle depuis l'arret : E / clic maintenu ne faisait que sauter puis RATE, le tutoriel restait bloque a 169 m.
+Course.CAP_REACH = 12
 Course.ANIMAL_PASSED = 6 -- animal derriere le cavalier de plus de n studs : il est replace devant
 Course.CLAMP_X = 12 -- l'animal reste dans les couloirs +-12 (1,5 couloir de 8 studs)
 -- Decor (v3) : meme plaine a falaises que la course normale, fermee par un mur transversal apres l'arrivee (plaine plus
@@ -59,7 +63,7 @@ end
 function Course.animalSpot(distance: number, x: number, cap: number?)
 	local ahead = Course.ANIMAL_AHEAD
 	if cap then
-		ahead = math.min(ahead, math.max(Course.ANIMAL_MIN_AHEAD, cap - distance - 10))
+		ahead = math.min(ahead, cap + Course.CAP_REACH - distance)
 	end
 	ahead = math.max(ahead, Course.ANIMAL_MIN_AHEAD)
 	local sx = math.max(-Course.CLAMP_X, math.min(Course.CLAMP_X, x))

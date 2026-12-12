@@ -38,15 +38,26 @@ local QuestModel = require(script.Parent:WaitForChild("QuestModel"))
 
 -- Environnement (decor et eclairage par biome) : modules facultatifs, jamais bloquants pour le jeu.
 local EnvModules = {}
+local EnvByName = {}
 for _, name in ipairs({ "SceneryClient", "BiomeLighting" }) do
 	local okEnv, module = pcall(function()
 		return require(script.Parent:WaitForChild(name, 10))
 	end)
 	if okEnv and module then
 		table.insert(EnvModules, module)
+		EnvByName[name] = module
 		pcall(module.start, player)
+	else
+		warn("[WildRush] module d'environnement indisponible : " .. name .. " : " .. tostring(module))
 	end
 end
+-- Diagnostic du rendu de course (Output « [RenderDiag] ... ») : facultatif, jamais bloquant.
+local RenderDiag = (function()
+	local ok, module = pcall(function()
+		return require(script.Parent:WaitForChild("RenderDiag", 10))
+	end)
+	return ok and module or nil
+end)()
 local function setEnvironment(mode)
 	for _, module in ipairs(EnvModules) do
 		pcall(module.setMode, mode)
@@ -2051,6 +2062,34 @@ function hubState.fadeBlockers(indices)
 	hubState.faded = next(want) and want or nil
 end
 
+-- Cavalier et monture toujours OPAQUES pour ce joueur en course : le controleur de transparence par defaut de Roblox (camera
+-- Custom au point d'apparition, zoom tres proche) peut laisser LocalTransparencyModifier a 1 sur le personnage quand la camera
+-- passe en Scriptable (il ne tourne plus ensuite). Remise a 0 deux fois par seconde (personnage + monture WRMount).
+local riderVisibility = { Next = 0 }
+function riderVisibility.reset(model)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") or d:IsA("Decal") then
+			if d.LocalTransparencyModifier ~= 0 then
+				d.LocalTransparencyModifier = 0
+			end
+		end
+	end
+end
+function riderVisibility.step(character, dt)
+	riderVisibility.Next -= dt
+	if riderVisibility.Next > 0 or not character then
+		return
+	end
+	riderVisibility.Next = 0.5
+	pcall(function()
+		riderVisibility.reset(character)
+		local mount = rideFX and rideFX:FindMount()
+		if mount then
+			riderVisibility.reset(mount)
+		end
+	end)
+end
+
 local camera = workspace.CurrentCamera
 local cameraSnap = true -- recalage immediat de la camera aux transitions (bateau <-> course) : jamais de plongeon de 160 studs
 local cameraState = CameraRig.newState()
@@ -2096,6 +2135,7 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 		)
 		local desired = CFrame.lookAt(look + offset, look)
 		camera.CFrame = cameraSnap and desired or camera.CFrame:Lerp(desired, math.clamp(dt * 6, 0, 1))
+		camera.Focus = CFrame.new(look) -- camera scriptee : le moteur detaille l'eclairage et les ombres autour du Focus
 		cameraSnap = false
 		camera.FieldOfView = hubState.frame.Fov
 		return
@@ -2155,6 +2195,10 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 		camera.CFrame = camera.CFrame * CFrame.new((math.random() - 0.5) * 1.2, (math.random() - 0.5) * 1.2, 0)
 	end
 	camera.FieldOfView = camera.FieldOfView + (targetFov - camera.FieldOfView) * math.clamp(dt * 6, 0, 1)
+	-- Focus : sans lui, une camera Scriptable garde le Focus du point d'apparition (lobby / bateau, 160+ studs plus haut) et le
+	-- moteur y concentre l'eclairage, les ombres et le detail ; on le pose sur le point vise de la course.
+	camera.Focus = CFrame.new(pose.Look.x, pose.Look.y, pose.Look.z)
+	riderVisibility.step(character, dt)
 	if laneInfo then
 		local remaining = laneInfo.Charging and 0 or math.max(laneInfo.Time - (os.clock() - laneInfo.T0), 0)
 		local blink = laneInfo.Charging or remaining < 0.45 or math.floor(os.clock() * 6) % 2 == 0
@@ -2414,6 +2458,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		hubMode = data.Enabled == true
 		if hubMode then
 			setEnvironment("hub")
+			if RenderDiag then
+				pcall(RenderDiag.stop)
+			end
 		end
 		hubCenter = data.Center
 		cameraSnap = true
@@ -2446,6 +2493,21 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 	elseif action == "RunStarted" then
 		setEnvironment("run")
 		cameraSnap = true
+		riderVisibility.Next = 0 -- cavalier et monture rendus opaques des la premiere image
+		if RenderDiag then
+			local tutorialRun = data.Tutorial == true
+			pcall(RenderDiag.start, {
+				Player = player,
+				GetRig = function()
+					return cameraRigCfg
+				end,
+				GetState = function()
+					return { InRun = inRun, HubMode = hubMode, Tutorial = tutorialRun }
+				end,
+				Scenery = EnvByName.SceneryClient,
+				Lighting = EnvByName.BiomeLighting,
+			})
+		end
 		inRun = true
 		layoutHud()
 		hubState.applyRaceHud("run")

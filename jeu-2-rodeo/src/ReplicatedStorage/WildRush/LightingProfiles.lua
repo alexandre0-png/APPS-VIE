@@ -254,6 +254,42 @@ function LightingProfiles.forQuality(p, mobile: boolean)
 	return out
 end
 
+-- Plafonds EN COURSE (retour Studio v80 : « au debut on voit rien, c'est flou ») : la camera de course regarde le sol de 50
+-- (paysage) a 160 studs (portrait) ; une brume chaude (Density 0.26, Haze 1.2) + Bloom + teinte voilent la scene dans la couleur
+-- de l'Atmosphere. En course : brume presque nulle, pas de Haze/Glare, pas de Bloom, correction neutre (jamais de contraste ni
+-- de saturation negatifs, luminosite <= 0). Le hub garde son profil.
+LightingProfiles.RunCaps = {
+	Density = 0.04,
+	Haze = 0,
+	Glare = 0,
+	Bloom = 0,
+	CCBrightnessMax = 0,
+	CCContrastMin = 0,
+	CCSaturationMin = 0,
+}
+
+-- Profil applique pendant une course : copie du profil de zone avec les plafonds RunCaps (couleurs et soleil inchanges).
+function LightingProfiles.forRun(p)
+	local out = deepCopy(p)
+	local caps = LightingProfiles.RunCaps
+	local atm = out.Atmosphere
+	if atm then
+		atm.Density = math.min(atm.Density or 0, caps.Density)
+		atm.Haze = math.min(atm.Haze or 0, caps.Haze)
+		atm.Glare = math.min(atm.Glare or 0, caps.Glare)
+	end
+	if out.Bloom then
+		out.Bloom.Intensity = math.min(out.Bloom.Intensity or 0, caps.Bloom)
+	end
+	local cc = out.ColorCorrection
+	if cc then
+		cc.Brightness = math.min(cc.Brightness or 0, caps.CCBrightnessMax)
+		cc.Contrast = math.max(cc.Contrast or 0, caps.CCContrastMin)
+		cc.Saturation = math.max(cc.Saturation or 0, caps.CCSaturationMin)
+	end
+	return out
+end
+
 -- Pas de lissage : avance `current` vers `target` d'une fraction dt / duree (retour : nouveau profil courant).
 function LightingProfiles.step(current, target, dt: number, seconds: number?)
 	local duration = seconds or LightingProfiles.TransitionSeconds

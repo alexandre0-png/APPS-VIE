@@ -189,6 +189,12 @@ local function buildAsset(item, kind, key, origin)
 		if ext.Y > 0 then
 			model:ScaleTo((kind.H * item.Scale) / ext.Y * (model:GetScale() or 1))
 		end
+		-- garde-fou : un modele plat ou mal proportionne (hauteur minuscule => facteur d'echelle enorme) ne doit jamais
+		-- devenir une piece geante qui recouvre la plaine ou la camera ; il repasse en forme procedurale pour toujours
+		local scaled = model:GetExtentsSize()
+		if not Scenery.assetSizeOk(kind, item.Scale, scaled.X, scaled.Y, scaled.Z) then
+			error("modele hors gabarit")
+		end
 		local pivot = model:GetPivot()
 		local box, size = model:GetBoundingBox()
 		local localCenter = pivot:PointToObjectSpace(box.Position)
@@ -200,6 +206,10 @@ local function buildAsset(item, kind, key, origin)
 		model.Parent = state.Folder
 	end)
 	if not ok then
+		pcall(function()
+			model:Destroy()
+		end)
+		state.AssetInfo[key] = false -- plus jamais ce modele : forme procedurale
 		return nil
 	end
 	return { Model = model, Key = key, Cost = info.Parts }

@@ -109,12 +109,25 @@ do
 	)
 	local _, zNear = Course.animalSpot(Course.CAP_LASSO - 15, 0, Course.CAP_LASSO)
 	check(
-		"animal : pres du plafond, assez proche pour etre lasse (jamais derriere le plafond)",
+		"animal : pres du plafond, devant le cavalier et jamais au-dela du plafond + CAP_REACH",
 		-zNear - (Course.CAP_LASSO - 15) >= Course.ANIMAL_MIN_AHEAD
-			and -zNear - (Course.CAP_LASSO - 15) <= Course.ANIMAL_AHEAD
+			and -zNear <= Course.CAP_LASSO + Course.CAP_REACH
 	)
-	-- le lasso porte : distance d'un saut a la vitesse d'entrainement + cercle de ciblage
 	local Flight = require("../src/ReplicatedStorage/WildRush/Flight")
+	-- regression v80 : monture ARRETEE au plafond (vitesse 0, saut sur place) : l'animal doit etre dans le cercle de ciblage,
+	-- quel que soit le moment ou il a ete pose (approche lente, replacement apres depassement)
+	local radiusAtCap = Flight.radius(Course.CAP_LASSO, GameConfig)
+	local reachable = true
+	for d = Course.ANIMAL_FROM, Course.CAP_LASSO do
+		local _, zz = Course.animalSpot(d, 0, Course.CAP_LASSO)
+		local stopGap = -zz - Course.CAP_LASSO -- distance de l'animal a la monture arretee au plafond
+		if -zz > d + Course.ANIMAL_PASSED then
+			reachable = reachable and stopGap <= radiusAtCap - 2 and -zz - d >= Course.ANIMAL_MIN_AHEAD
+		end
+	end
+	check("lasso : arretee au plafond, l'animal est TOUJOURS dans le cercle de ciblage (saut sur place)", reachable)
+	check("lasso : saut a vitesse nulle = sur place (le cercle seul porte)", Flight.distance(0, GameConfig) == 0)
+	-- le lasso porte : distance d'un saut a la vitesse d'entrainement + cercle de ciblage
 	local Catalog = require("../src/ReplicatedStorage/WildRush/Catalog")
 	local buffalo
 	for _, sp in ipairs(Catalog.Species) do

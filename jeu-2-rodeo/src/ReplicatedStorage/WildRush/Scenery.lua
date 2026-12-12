@@ -54,6 +54,22 @@ Scenery.Budgets = {
 Scenery.ShapeTris = { Block = 12, Cyl = 80, Ball = 600 } -- estimations (a mesurer dans Studio)
 Scenery.MaxAssetParts = 8 -- un modele approuve plus lourd n'est jamais pose en masse (repli procedural)
 
+-- Gabarit d'un modele approuve APRES mise a l'echelle (SceneryClient) : hauteur ~ celle de la recette, emprise au sol bornee
+-- (3x le diametre de la recette, jamais plus de AssetMaxFootprint studs). Hors gabarit => forme procedurale.
+Scenery.AssetMaxFootprint = 40
+function Scenery.assetSizeOk(kind, scale: number, x: number, y: number, z: number): boolean
+	for _, v in ipairs({ x, y, z, scale }) do
+		if type(v) ~= "number" or v ~= v or v == math.huge or v < 0 then
+			return false
+		end
+	end
+	if not kind or type(kind.H) ~= "number" or type(kind.R) ~= "number" then
+		return false
+	end
+	local maxFoot = math.min(math.max(kind.R * 2 * scale * 3, 6), Scenery.AssetMaxFootprint)
+	return y <= kind.H * scale * 1.5 + 1 and x <= maxFoot and z <= maxFoot
+end
+
 -- Mobile : ecran tactile sans clavier.
 function Scenery.isMobile(touch, keyboard): boolean
 	return touch == true and keyboard ~= true
