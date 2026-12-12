@@ -37,7 +37,7 @@ SellersData.VENDORS = {
 		lines = { "Œufs garantis : tu choisis la créature", "Contenu exact, affiché avant l'achat" },
 		keys = { "EggR2", "EggR3", "EggR4", "EggR5", "ExclusiveEgg", "EggR7", "EggSecret", "EggExclusive", "EggDivine" } },
 	{ id = "luck", tab = "luck", key = "vendor_luck", asset = 137414127061497, emoji = "👟", title = "Confort & boosts", color = { 120, 220, 120 },
-		lines = { "Potions de pièces, tapis doré, passes de confort", "Contenu exact, affiché avant l'achat" },
+		lines = { "Potions de pièces, passes de confort", "Contenu exact, affiché avant l'achat" },
 		keys = { "LuckPotionMini", "LuckPotion", "GoldenBelt", "ServerLuck", "DoubleLuck", "Lucky", "Fast", "Speed", "PrivateBelt", "Lucky2" } },
 	{ id = "coins", tab = "coins", key = "vendor_coins", asset = 82919202214027, emoji = "🪙", title = "Pièces", color = { 255, 200, 60 },
 		lines = { "Sacs de pièces", "Revenus x2 pour toujours" },

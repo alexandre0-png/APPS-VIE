@@ -606,6 +606,10 @@ Remotes:WaitForChild("Notify").OnClientEvent:Connect(function(_msg, sfx)
 end)
 
 Remotes:WaitForChild("Hatch").OnClientEvent:Connect(function(info)
+	local t0 = os.clock()
+	while player:GetAttribute("CineActive") == true and os.clock() - t0 < 90 do -- pas d'effet de récompense pendant la cinématique de départ
+		task.wait(0.25)
+	end
 	local def = Config.PETS[info.p]
 	if def and (Config.tierAtLeast(def.tier, "announce") or info.m > 1 or (Config.sizeRank(info.s) or 0) >= 4) then
 		run("reward", function()

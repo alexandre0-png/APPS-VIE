@@ -2919,7 +2919,21 @@ local function hatchPop(info)
 		go()
 	end
 end
-RHatch.OnClientEvent:Connect(hatchPop)
+-- Cinématique de départ en cours (attribut local CineActive) : l'écran d'éclosion attend la fin de la visite (au plus 90 s), il ne se joue plus pendant.
+RHatch.OnClientEvent:Connect(function(...)
+	local args = table.pack(...)
+	if player:GetAttribute("CineActive") ~= true then
+		hatchPop(table.unpack(args, 1, args.n))
+		return
+	end
+	task.spawn(function()
+		local t0 = os.clock()
+		while player:GetAttribute("CineActive") == true and os.clock() - t0 < 90 do
+			task.wait(0.25)
+		end
+		hatchPop(table.unpack(args, 1, args.n))
+	end)
+end)
 RTop.OnClientEvent:Connect(function(list)
 	topData = list
 	if panel and panel.name == "top" then
@@ -3417,7 +3431,7 @@ do
 					end
 				end
 				setLoop("belt_loop", nearBelt)
-				setLoop("kiosk_ambience", nearKiosk)
+				setLoop("kiosk_ambience", Config.AMBIENT_LOOPS == false and 0 or nearKiosk)
 			end)
 			if not ok then
 				failed = true
