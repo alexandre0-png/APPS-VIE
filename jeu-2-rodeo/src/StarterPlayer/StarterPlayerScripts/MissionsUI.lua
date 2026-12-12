@@ -9,6 +9,8 @@ local Players = game:GetService("Players")
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local Theme = require(WildRush:WaitForChild("Theme"))
 local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
+local Launch = require(WildRush:WaitForChild("Launch"))
+local HudText = require(WildRush:WaitForChild("HudText"))
 local Model = require(script.Parent:WaitForChild("MissionsModel"))
 
 local MissionsUI = {}
@@ -127,7 +129,7 @@ function MissionsUI.new(gui, deps)
 		size = UDim2.new(0.3, 0, 0.07, 0),
 		max = 24,
 	})
-	local close = button(pad, "X", PINK, UDim2.new(0.91, 0, 0.012, 0), UDim2.new(0.07, 0, 0.08, 0), function()
+	local close = button(pad, "X", PINK, UDim2.new(1, -56, 0, 6), UDim2.fromOffset(48, 48), function()
 		if self.deps.onClose then
 			self.deps.onClose()
 		end
@@ -141,6 +143,7 @@ function MissionsUI.new(gui, deps)
 	paper.Size = UDim2.new(0.94, 0, 0.74, 0)
 	paper.BackgroundColor3 = PAPER
 	paper.Parent = pad
+	self.paper = paper
 	round(paper, 10)
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = "Content"
@@ -317,11 +320,33 @@ function MissionsUI:Render()
 		end
 	end
 	self.countdownLabel = nil
+	-- onglets : Quotidiennes toujours ; Hebdomadaires et Succès seulement avec les drapeaux Launch (sortie basique : aucun)
+	local shown = {}
+	for _, tab in ipairs(Model.TABS) do
+		if
+			tab.Id == "daily"
+			or (tab.Id == "weekly" and Launch.on("MISSIONS_WEEKLY"))
+			or (tab.Id == "missions" and Launch.on("ACHIEVEMENTS"))
+		then
+			table.insert(shown, tab.Id)
+		end
+	end
+	if not table.find(shown, self.tab) then
+		self.tab = "daily"
+	end
+	local single = #shown == 1
+	self.paper.Size = UDim2.new(0.94, 0, single and 0.86 or 0.74, 0)
 	for id, b in pairs(self.tabButtons) do
+		local i = table.find(shown, id)
+		b.Visible = i ~= nil and not single
+		if i then
+			b.Position = UDim2.new(0.03 + (i - 1) * (0.94 / #shown), 0, 0.87, 0)
+			b.Size = UDim2.new(0.94 / #shown - 0.02, 0, 0.1, 0)
+		end
 		b.BackgroundColor3 = id == self.tab and TAB_ON or TAB_OFF
 		b.TextColor3 = id == self.tab and DARK or WHITE
 	end
-	self.coins.Text = "PIÈCES : " .. tostring(self.deps.getCoins and self.deps.getCoins() or 0)
+	self.coins.Text = "PIÈCES : " .. HudText.coins(self.deps.getCoins and self.deps.getCoins() or 0)
 	local progress = self.progress
 	if not progress then
 		text(scroll, { text = "Chargement…", position = UDim2.new(0, 0, 0, 0), size = UDim2.new(1, 0, 0, 40) })
@@ -329,7 +354,7 @@ function MissionsUI:Render()
 	end
 	local board = progress.Board or {}
 	local order = 0
-	if self.tab == "daily" then
+	if self.tab == "daily" and Launch.on("PURCHASE_BANNERS_IN_MISSIONS") then
 		order += 1
 		self:Banner(order, Model.muleBanner(board))
 		local offer = Model.firstRodeoOffer(board, self:Elapsed())

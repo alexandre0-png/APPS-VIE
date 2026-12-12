@@ -263,7 +263,7 @@ do
 			and saddle:find("SaddleBagR", 1, true) ~= nil
 			and saddle:find("SaddleStrapL", 1, true) ~= nil
 	)
-	local client = src("StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua")
+	local client = src("StarterPlayer/StarterPlayerScripts/ReviveUI.lua") -- panneau « Continuer ? » sorti du client
 	check(
 		"continuer : flou temporaire + voile + animation d'entree",
 		client:find("BlurEffect", 1, true) ~= nil

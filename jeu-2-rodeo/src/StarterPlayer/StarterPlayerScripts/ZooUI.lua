@@ -1,8 +1,9 @@
 -- ZooUI : interface client du zoo evolutif (PC + mobile). Dessine uniquement ce que le serveur envoie (ZooView) et
 -- n'envoie que des intentions { action, identifiants, cases } sur le remote ZooAction. Aucun montant, prix ni temps
 -- ne part du client : un bouton grise est un confort, le serveur revalide tout.
--- Onglets : ZOO (menu : visiteurs, revenus, depenses, benefices, satisfaction, populaire, historique), HABITATS
--- (amelioration, bonus avant/apres, decorations), CONSTRUIRE (placer, deplacer, tourner, supprimer), BOUTIQUE, CALENDRIER.
+-- Un seul « MON ZOO ». Sortie basique (drapeau Launch ZOO_TABS_ADVANCED = false) : deux onglets, ZOO (recette a
+-- encaisser, coffre, nettoyage, zones du bateau a ouvrir) et HABITATS (ameliorer). Avec le drapeau : renommage, style,
+-- statistiques, decoration, CONSTRUIRE, BOUTIQUE et CALENDRIER reviennent (code inchange, seulement masque).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -10,6 +11,7 @@ local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local ZooData = require(WildRush:WaitForChild("ZooData"))
 local Model = require(WildRush:WaitForChild("ZooUIModel"))
 local Theme = require(WildRush:WaitForChild("Theme"))
+local Launch = require(WildRush:WaitForChild("Launch"))
 
 local ZooUI = {}
 ZooUI.__index = ZooUI
@@ -78,7 +80,7 @@ local function label(parent, text, position, size, opts)
 	l.TextScaled = true
 	l.TextWrapped = true
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MinTextSize = 11
+	limit.MinTextSize = 14
 	limit.MaxTextSize = 24
 	limit.Parent = l
 	styleText(l)
@@ -97,7 +99,7 @@ local function button(parent, text, position, size, color, enabled, onClick)
 	b.Text = text
 	b.TextScaled = true
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MinTextSize = 11
+	limit.MinTextSize = 14
 	limit.MaxTextSize = 24
 	limit.Parent = b
 	styleText(b)
@@ -113,8 +115,10 @@ local function button(parent, text, position, size, color, enabled, onClick)
 end
 
 -- gui : ScreenGui ; remote : RemoteEvent ZooAction ; getCoins : () -> nombre (solde affiche, fourni par Progress).
-function ZooUI.new(gui, remote, getCoins)
+-- opts = { getZones() -> liste des zones du bateau (vue Progress), unlockZone(id) }
+function ZooUI.new(gui, remote, getCoins, opts)
 	local self = setmetatable({}, ZooUI)
+	self.opts = opts or {}
 	self.remote = remote
 	self.getCoins = getCoins or function()
 		return 0
@@ -136,6 +140,7 @@ function ZooUI.new(gui, remote, getCoins)
 	root.BackgroundColor3 = BG
 	root.BackgroundTransparency = 0.1 -- sombre mais jamais opaque : le decor reste devine derriere
 	root.Visible = false
+	root.Active = true -- un toucher sur le panneau ne traverse jamais vers JOUER
 	root.ZIndex = ZooUI.BASE_Z
 	root.Parent = gui
 	round(root, 16)
@@ -154,11 +159,11 @@ function ZooUI.new(gui, remote, getCoins)
 		root,
 		"",
 		UDim2.new(0.45, 0, 0.012, 0),
-		UDim2.new(0.38, 0, 0.065, 0),
+		UDim2.new(0.55, -64, 0.065, 0),
 		{ color = GOLD, align = Enum.TextXAlignment.Right }
 	)
 	self.coinsLabel.Name = "Coins"
-	local close = button(root, "✕", UDim2.new(0.9, 0, 0.012, 0), UDim2.new(0.08, 0, 0.065, 0), RED, true, function()
+	local close = button(root, "X", UDim2.new(1, -56, 0, 6), UDim2.fromOffset(48, 48), RED, true, function()
 		self:Close()
 	end)
 	close.Name = "Close"
@@ -377,14 +382,15 @@ function ZooUI:Row(order, text, buttons, height)
 	row.Parent = self.content
 	round(row, 10)
 	local count = buttons and #buttons or 0
-	local textWidth = count == 0 and 0.96 or (0.96 - 0.22 * count)
+	local per = count == 1 and 0.34 or 0.22 -- un seul bouton : plus large (texte lisible sur telephone)
+	local textWidth = count == 0 and 0.96 or (0.96 - per * count)
 	label(row, text, UDim2.new(0.02, 0, 0, 0), UDim2.new(textWidth, 0, 1, 0))
 	for i, b in ipairs(buttons or {}) do
 		button(
 			row,
 			b.text,
-			UDim2.new(0.98 - 0.22 * (count - i + 1), 0, 0.12, 0),
-			UDim2.new(0.2, 0, 0.76, 0),
+			UDim2.new(0.98 - per * (count - i + 1), 0, 0.12, 0),
+			UDim2.new(per - 0.02, 0, 0.76, 0),
 			b.color or BLUE,
 			b.enabled,
 			b.onClick
@@ -406,9 +412,32 @@ function ZooUI:Render()
 	end
 end
 
+-- Onglets visibles : ZOO et HABITATS ; les autres seulement avec le drapeau ZOO_TABS_ADVANCED (relu a chaque rendu).
+function ZooUI.visibleTabs()
+	local out = {}
+	for _, tab in ipairs(Model.TABS) do
+		if Launch.on("ZOO_TABS_ADVANCED") or tab.Id == "menu" or tab.Id == "habitats" then
+			table.insert(out, tab)
+		end
+	end
+	return out
+end
+
 function ZooUI:RenderNow()
 	self.coinsLabel.Text = string.format("PIÈCES : %s", Model.number(self.getCoins()))
+	local tabs = ZooUI.visibleTabs()
+	local shown = {}
+	for i, tab in ipairs(tabs) do
+		shown[tab.Id] = true
+		local b = self.tabButtons[tab.Id]
+		b.Position = UDim2.new((i - 1) / #tabs, 2, 0, 0)
+		b.Size = UDim2.new(1 / #tabs, -4, 1, 0)
+	end
+	if not shown[self.tab] then
+		self.tab = "menu"
+	end
 	for id, b in pairs(self.tabButtons) do
+		b.Visible = shown[id] == true
 		b.BackgroundColor3 = id == self.tab and GREEN or BLUE
 	end
 	self:Clear()
@@ -452,9 +481,41 @@ function ZooUI:RenderMenu()
 	local m = Model.menu(self.view)
 	local id = Model.identity(self.view)
 	local order = 0
+	local advanced = Launch.on("ZOO_TABS_ADVANCED")
+	if m.ReturnMessage then
+		order += 1
+		self:Row(order, m.ReturnMessage, {})
+	end
+	order += 1
+	self:Row(order, string.format("Recette du zoo : %s pièces", Model.number(m.Cash)), {
+		{
+			text = "ENCAISSER",
+			enabled = m.CanCollect,
+			onClick = function()
+				self:Send({ action = "collect" })
+			end,
+			color = GREEN,
+		},
+	})
+	order = self:RenderZones(order)
+	if not advanced then
+		return
+	end
 	-- identite : nom (saisie + renommage valide cote serveur) et theme general
 	order += 1
-	local nameRow = self:Row(order, "Nom : " .. id.Name .. string.format("   (crédits : %d)", id.Credits), nil, 56)
+	local nameRow = self:Row(
+		order,
+		"Nom : "
+			.. id.Name
+			.. string.format(
+				" (renommage%s restant%s : %d)",
+				id.Credits > 1 and "s" or "",
+				id.Credits > 1 and "s" or "",
+				id.Credits
+			),
+		nil,
+		56
+	)
 	local box = Instance.new("TextBox")
 	box.Name = "NameBox"
 	box.Position = UDim2.new(0.5, 0, 0.12, 0)
@@ -507,21 +568,6 @@ function ZooUI:RenderMenu()
 		bar.BackgroundColor3 = GREEN
 		bar.Parent = chart
 	end
-	if m.ReturnMessage then
-		order += 1
-		self:Row(order, m.ReturnMessage, {})
-	end
-	order += 1
-	self:Row(order, string.format("Caisse du zoo : %s pièces", Model.number(m.Cash)), {
-		{
-			text = "ENCAISSER",
-			enabled = m.CanCollect,
-			onClick = function()
-				self:Send({ action = "collect" })
-			end,
-			color = GREEN,
-		},
-	})
 	order += 1
 	self:Row(
 		order,
@@ -552,6 +598,42 @@ function ZooUI:RenderMenu()
 	})
 end
 
+-- Zones du bateau (vue Progress du serveur) : ouvrir une zone passe par ici (un seul « MON ZOO »).
+-- Les zones « bientôt » ne s'affichent qu'avec le drapeau Launch SOON_ITEMS.
+function ZooUI:RenderZones(order)
+	local zones = self.opts.getZones and self.opts.getZones()
+	if type(zones) ~= "table" then
+		return order
+	end
+	for _, zone in ipairs(zones) do
+		if zone.Soon and not Launch.on("SOON_ITEMS") then
+			continue
+		end
+		order += 1
+		local row = nil
+		if zone.Unlocked then
+			row = self:Row(order, string.format("Zone %s : ouverte", zone.Name), nil, 44)
+		elseif zone.CanUnlock then
+			row = self:Row(order, string.format("Zone %s", zone.Name), {
+				{
+					text = "OUVRIR " .. Model.number(zone.Cost or 0),
+					enabled = true,
+					onClick = function()
+						if self.opts.unlockZone then
+							self.opts.unlockZone(zone.Id)
+						end
+					end,
+					color = GREEN,
+				},
+			}, 56)
+		else
+			row = self:Row(order, string.format("Zone %s : %s", zone.Name, tostring(zone.Label or "fermée")), nil, 56)
+		end
+		row.Name = "Zone_" .. tostring(zone.Id)
+	end
+	return order
+end
+
 -- ONGLET HABITATS ----------------------------------------------------------------------------------------
 
 function ZooUI:RenderHabitats()
@@ -562,31 +644,36 @@ function ZooUI:RenderHabitats()
 		return
 	end
 	for i, h in ipairs(rows) do
-		local text = string.format("%s  —  %s\nStyle : %s", h.Name, h.Summary, h.StyleName)
+		local advanced = Launch.on("ZOO_TABS_ADVANCED")
+		local text = string.format("%s : %s", h.Name, h.Summary)
+		if advanced then
+			text ..= "\nStyle : " .. h.StyleName
+		end
 		if h.Upgrade then
 			text ..= "\n" .. h.Upgrade
 		end
 		if h.Warning then
-			text ..= "\n⚠ " .. h.Warning
+			text ..= "\nAttention : " .. h.Warning
 		end
-		local buttons = {
-			{
-				text = "STYLE",
-				enabled = h.NextStyle ~= nil,
-				onClick = function()
-					self:Send({ action = "setStyle", species = h.Id, style = h.NextStyle })
-				end,
-			},
-			{
-				text = "DÉCORER",
-				enabled = true,
-				onClick = function()
-					self.detail = h.Id
-					self.detailMode = "decor"
-					self:Render()
-				end,
-			},
-		}
+		local buttons = not advanced and {}
+			or {
+				{
+					text = "STYLE",
+					enabled = h.NextStyle ~= nil,
+					onClick = function()
+						self:Send({ action = "setStyle", species = h.Id, style = h.NextStyle })
+					end,
+				},
+				{
+					text = "DÉCORER",
+					enabled = true,
+					onClick = function()
+						self.detail = h.Id
+						self.detailMode = "decor"
+						self:Render()
+					end,
+				},
+			}
 		if h.NextCost then
 			table.insert(buttons, 1, {
 				text = "AMÉLIORER " .. Model.number(h.NextCost),
@@ -599,14 +686,14 @@ function ZooUI:RenderHabitats()
 		else
 			text ..= "\n(niveau maximum)"
 		end
-		local row = self:Row(i, "▶ " .. text, buttons, 92)
+		local row = self:Row(i, text, buttons, 92)
 		-- toucher l'habitat (zone du texte) ouvre l'ecran « Habitat des X » ; les boutons gardent leur zone
 		local open = Instance.new("TextButton")
 		open.Name = "Open_" .. h.Id
 		open.BackgroundTransparency = 1
 		open.Text = ""
 		open.Position = UDim2.new(0, 0, 0, 0)
-		open.Size = UDim2.new(0.96 - 0.22 * #buttons, 0, 1, 0)
+		open.Size = UDim2.new(0.96 - (#buttons == 1 and 0.34 or 0.22) * #buttons, 0, 1, 0)
 		open.Parent = row
 		open.Activated:Connect(function()
 			self.detail = h.Id
@@ -751,7 +838,7 @@ function ZooUI:RenderPerks()
 		elseif r.State == "reached" or r.State == "current" then
 			local ck = label(
 				row,
-				"✔",
+				"OK",
 				UDim2.new(0.88, 0, 0.1, 0),
 				UDim2.new(0.1, 0, 0.8, 0),
 				{ color = GREEN, align = Enum.TextXAlignment.Center }
@@ -760,7 +847,7 @@ function ZooUI:RenderPerks()
 		elseif r.Locked then
 			local lock = label(
 				row,
-				"🔒",
+				"FERMÉ",
 				UDim2.new(0.88, 0, 0.1, 0),
 				UDim2.new(0.1, 0, 0.8, 0),
 				{ color = DARK, align = Enum.TextXAlignment.Center }

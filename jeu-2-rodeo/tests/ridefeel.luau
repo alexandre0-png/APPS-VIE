@@ -236,24 +236,27 @@ do
 	)
 end
 
--- 4. GESTES DE SAUT / PLONGEON (v87 : saut libre, jamais conditionne a une cible) -----------------------------------------
+-- 4. GESTES DE SAUT / PLONGEON (sortie basique : un pouce pose immobile ne fait JAMAIS sauter) ----------------------------
 do
 	local T = TouchGesture
-	local saddle, flying = { Flying = false }, { Flying = true }
+	local saddle, flying = { Flying = false }, { Flying = true, FlightStart = 0 }
 	local g = T.new("Touch", 300, 600, 0)
-	check("geste : pas de saut avant 0.5 s en selle", not T.ready(g, 0.3, saddle))
-	check("geste : pas de saut a 0.28 s (ancien seuil)", not T.ready(g, 0.28, saddle))
-	check("geste : appui long strict en selle = saut, SANS cible (v87)", T.ready(g, 0.55, saddle))
-	check("geste : appui long sans contexte (hors course) = rien", not T.ready(g, 5, nil))
-	T.fire(g)
-	check("geste : ne part qu'une fois", not T.ready(g, 1, saddle))
-	-- en l'air : un toucher bref suffit pour plonger
-	local tap = T.new("Touch", 300, 600, 0)
+	check("pouce immobile en selle : jamais de saut (0.3 s)", not T.ready(g, 0.3, saddle))
+	check("pouce immobile en selle : jamais de saut (0.5 s, ancien appui long)", not T.ready(g, 0.55, saddle))
+	check("pouce immobile en selle : jamais de saut (10 s)", not T.ready(g, 10, saddle))
+	check("pouce immobile : hors course = rien", not T.ready(g, 5, nil))
+	check("en selle : aucun delai d'appui (math.huge)", T.holdTime("Touch", false) == math.huge)
+	-- en l'air : un toucher bref commence APRES le decollage suffit pour plonger
+	local tap = T.new("Touch", 300, 600, 1)
+	local fly1 = { Flying = true, FlightStart = 0.9 }
 	check(
 		"en l'air : toucher bref (HoldFlight) = plongeon",
-		not T.ready(tap, 0.02, flying) and T.ready(tap, 0.07, flying)
+		not T.ready(tap, 1.02, fly1) and T.ready(tap, 1.07, fly1)
 	)
-	check("en l'air : seuil bref < seuil en selle", T.holdTime("Touch", true) < T.holdTime("Touch", false))
+	T.fire(tap)
+	check("en l'air : ne part qu'une fois", not T.ready(tap, 2, fly1))
+	local early = T.new("Touch", 300, 600, 0.5)
+	check("en l'air : doigt pose AVANT le saut = jamais de plongeon tout seul", not T.ready(early, 3, fly1))
 	check(
 		"en l'air : le maintien envoye dure au moins FlightTapHold (>= HoldMax serveur)",
 		T.releaseDelay(0, 0.05, true) > 0
@@ -267,26 +270,34 @@ do
 		T.Config.FlightTapHold >= GC.Flight.HoldMax
 	)
 	-- zone morte et swipe
-	local h = T.new("Touch", 300, 600, 0)
+	local h = T.new("Touch", 300, 600, 1)
 	check("geste : tremblement du pouce dans la zone morte tolere", not T.move(h, 305, 596) and not h.Moved)
 	check("geste : sortie de la zone morte = annulation", T.move(h, 300, 570) and h.Moved)
-	check("geste : annule = jamais de saut ni de plongeon", not T.ready(h, 3, saddle) and not T.ready(h, 3, flying))
+	check("geste : annule = jamais de plongeon", not T.ready(h, 3, flying))
 	check("geste : annulation signalee une seule fois", not T.move(h, 300, 500))
-	-- souris
+	-- souris : en selle rien (ni clic court ni maintenu) ; en l'air clic = plongeon
 	local m = T.new("Mouse", 500, 400, 0)
-	check("souris : clic court (0.15 s) en selle = rien", not T.ready(m, 0.15, saddle))
-	check("souris : clic maintenu 0.45 s en selle = saut", T.ready(m, 0.45, saddle))
-	local m2 = T.new("Mouse", 500, 400, 0)
+	check("souris : clic court en selle = rien", not T.ready(m, 0.15, saddle))
+	check("souris : clic maintenu en selle = rien (plus de saut au clic)", not T.ready(m, 3, saddle))
+	local m2 = T.new("Mouse", 500, 400, 1)
 	T.move(m2, 515, 400)
-	check("souris : mouvement de la souris annule", not T.ready(m2, 1, saddle))
+	check("souris : mouvement de la souris annule", not T.ready(m2, 2, fly1))
 	check("souris : tolerance plus serree que le tactile", T.Config.MouseDeadZone <= T.Config.DeadZone)
 	-- touche explicite : toujours permise en course (saut en selle, plongeon en l'air), jamais hors course
-	check("touche E : en selle sans cible = saut (v87)", T.keyAllowed(saddle))
+	check("touche E : en selle = saut (alias silencieux)", T.keyAllowed(saddle))
 	check("touche E : en l'air = plongeon", T.keyAllowed(flying))
 	check("touche E : hors course = rien", not T.keyAllowed(nil))
+	-- glissements : saut seulement si surtout vertical ; un glisser diagonal vers le haut ne change pas de voie
+	check("glisser : seuils de l'audit (SwipeX 36 px)", T.Config.SwipeX == 36)
+	check("glisser vertical 80 px = saut", T.classify(5, -80) == "up")
+	check("glisser diagonal (60 haut, 50 cote) : ni saut ni voie", T.classify(50, -60) == nil)
+	check("glisser lateral 40 px = voie", T.classify(-40, 5) == "left" and T.classify(40, -10) == "right")
+	check("tremblement 20 px : rien", T.classify(20, -20) == nil and T.classify(0, -30) == nil)
+	check("glisser vers le bas : jamais de saut", T.classify(0, 200) == nil)
+	check("mouvement surtout vers le haut detecte", T.mostlyUp(10, -40) and not T.mostlyUp(40, -10))
 	check(
 		"plus de detection de cible cote client (barriere supprimee)",
-		T.hasTarget == nil and T.Config.TargetAhead == nil
+		T.hasTarget == nil and T.Config.TargetAhead == nil and T.Config.HoldTouch == nil and T.Config.HoldMouse == nil
 	)
 end
 
@@ -359,8 +370,8 @@ do
 	end
 	check(
 		"fin : lignes distance / caisses / total / captures / saison",
-		byLabel["DISTANCE"] == "812 m"
-			and byLabel["CAISSES"] == "6  ·  +120"
+		byLabel["DISTANCE"] == "812\u{00A0}m"
+			and byLabel["CAISSES D'ARGENT"] == "6 · +120"
 			and byLabel["TOTAL PIÈCES"] == "+170"
 			and byLabel["CAPTURES"] == "2"
 			and byLabel["POINTS DE SAISON"] == "+80"
@@ -372,7 +383,7 @@ do
 	local start = RunSummary.rows(sm, 0)
 	check(
 		"fin : compte a rebours : 0 au depart, nombre de lignes constant",
-		start[1].Value == "0 m" and #start == #rows
+		start[1].Value == "0\u{00A0}m" and #start == #rows
 	)
 	local mid = RunSummary.rows(sm, 0.5)
 	check(
@@ -409,6 +420,17 @@ do
 		hasSeason = hasSeason or r.Label == "POINTS DE SAISON"
 	end
 	check("fin : pas de ligne saison sans donnees", not hasSeason)
+	local noSeason = false
+	for _, r in ipairs(RunSummary.rows(sm, 1, { Season = false })) do
+		noSeason = noSeason or r.Label == "POINTS DE SAISON"
+	end
+	check("fin : ligne saison masquee par le drapeau (Season = false)", not noSeason)
+	check("fin : milliers et metres au format unique", RunSummary.meters(12500) == "12\u{00A0}500\u{00A0}m")
+	check(
+		"fin : nom reel du boss dans le titre",
+		RunSummary.title("Boss", "Elephant ancestral") == "ELEPHANT ANCESTRAL T'A ÉCRASÉ !"
+			and RunSummary.title("Boss") == "LE BOSS T'A ÉCRASÉ !"
+	)
 	check(
 		"fin : message vide = valeurs a zero",
 		RunSummary.build(nil, nil, nil, nil).Distance == 0

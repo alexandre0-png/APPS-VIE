@@ -20,7 +20,7 @@ end
 -- info = ReviveOffer ; left = secondes restantes (entier). Retourne le contenu de chaque element.
 function ReviveView.model(info: any, left: number)
 	info = type(info) == "table" and info or {}
-	local count = math.max(0, math.floor(num(left, num(info.Seconds, 25))))
+	local count = math.max(0, math.floor(num(left, num(info.Seconds, 10))))
 	local max = math.max(1, math.floor(num(info.Max, 3)))
 	local used = math.clamp(max - math.floor(num(info.Left, 1)) + 1, 1, max)
 	local price = num(info.Price, 0)
@@ -30,11 +30,11 @@ function ReviveView.model(info: any, left: number)
 		Count = count,
 		CountText = tostring(count),
 		Urgent = count <= 3,
-		Sub = string.format("Reprise %d m en arrière · revive %d/%d", ReviveView.Rewind, used, max),
+		Sub = string.format("Reprise %d\u{00A0}m en arrière (%d/%d)", ReviveView.Rewind, used, max),
 		Buy = {
 			Visible = info.ProductId ~= nil,
-			Caption = "REVIVRE",
-			Text = price > 0 and string.format("%d R$", math.floor(price)) or "OK",
+			Caption = "REVIVE",
+			Text = price > 0 and string.format("%d\u{00A0}R$", math.floor(price)) or "REVIVE",
 		},
 		Coins = {
 			Visible = type(cost) == "number",

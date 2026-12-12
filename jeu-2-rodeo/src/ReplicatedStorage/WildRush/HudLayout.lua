@@ -85,11 +85,12 @@ end
 -- tutoriel occupe le rectangle Help (= Pause de HudLayout.compute, haut droite) : rien d'autre n'y est pose.
 -- NON VERIFIE hors Studio : la hauteur reelle de la barre Roblox sur telephone et la place reelle du bouton de saut.
 HudLayout.HubButtons = {
-	{ Id = "Zoo", Label = "ZOO", Icon = "🦁" },
-	{ Id = "Missions", Label = "MISSIONS", Icon = "📜" },
-	{ Id = "Collection", Label = "ALBUM", Icon = "📖" },
-	{ Id = "Map", Label = "CARTE", Icon = "🗺" },
-	{ Id = "Shop", Label = "BOUTIQUE", Icon = "🛒" },
+	-- libelle seul, dans le bouton : aucun emoji (rendu incertain selon l'appareil, risque de carre)
+	{ Id = "Zoo", Label = "ZOO" },
+	{ Id = "Missions", Label = "MISSIONS" },
+	{ Id = "Collection", Label = "ALBUM" },
+	{ Id = "Map", Label = "CARTE" },
+	{ Id = "Shop", Label = "BOUTIQUE" },
 }
 HudLayout.SaveUnavailableText = "Sauvegarde indisponible : cette partie ne sera pas enregistrée"
 HudLayout.MinTouch = 44 -- taille tactile minimale (px)
