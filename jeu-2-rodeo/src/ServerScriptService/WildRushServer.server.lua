@@ -73,6 +73,8 @@ local DataService = require(Services:WaitForChild("DataService"))
 local ModelFactory = require(Services:WaitForChild("ModelFactory"))
 local PassVerify = require(Services:WaitForChild("PassVerify"))
 local Track = require(Services:WaitForChild("Track"))
+local ModelCache = require(Services:WaitForChild("ModelCache"))
+local MOUNT_CACHE_MAX = 8 -- montures construites gardees par joueur (audit D5)
 -- Carte de l'ile 1 (modele approuve) : copie dans ReplicatedStorage.WildRush.IslandMap pour la vue CARTE du client.
 -- Absente si le chargement echoue : le client garde la liste des noeuds.
 do
@@ -481,7 +483,7 @@ end
 local function getMount(run, name, variant)
 	local skin = equippedSkin(run, name)
 	local key = (variant and variant.Id or name) .. (skin and ("|" .. skin.Id) or "")
-	local model = run.Mounts[key]
+	local model = run.Mounts:get(key)
 	if not model then
 		-- FBX approuve + rig Motor6D (comme les sauvages, voir Track.addAnimal) ; sinon forme procedurale (repli sans rig)
 		model = buildApprovedMount(name, variant)
@@ -504,7 +506,11 @@ local function getMount(run, name, variant)
 			tint.Parent = model
 			model:SetAttribute("SkinId", skin.Id)
 		end
-		run.Mounts[key] = model
+		if model then
+			run.Mounts:put(key, model)
+			-- borne LRU (audit D5) : jamais la monture courante ni celle qui va la remplacer
+			run.Mounts:trim({ [model] = true, [run.Mount or model] = true })
+		end
 	end
 	return model
 end
@@ -963,8 +969,20 @@ local function refreshHub(player, run)
 			pcall(BoatFactory.build, hub.Origin, layout and layout.Tier or 1, layout and layout.Entries or {})
 		hub.Building = false
 		if not ok then
+			-- audit D3 : jamais d'erreur relancee (Loaded doit partir) ; on garde l'ancien bateau, sinon une coque de secours.
+			-- Dirty reste vrai : la prochaine entree au hub retente la construction complete.
+			warn("[WildRush] construction du bateau en erreur :", model)
 			hub.Dirty = true
-			error(model)
+			if hub.Model or hubs[player] ~= hub then
+				return hub
+			end
+			local okFallback, fallback = pcall(BoatFactory.buildFallback, hub.Origin, layout and layout.Tier or 1)
+			if not okFallback then
+				warn("[WildRush] bateau de secours en erreur :", fallback)
+				return hub
+			end
+			model = fallback
+			passes = 4 -- fin de boucle apres la pose du bateau de secours
 		end
 		if hubs[player] ~= hub then
 			model:Destroy() -- le joueur est parti pendant la construction
@@ -1023,8 +1041,8 @@ end
 
 local function enterHub(player)
 	local run = runs[player]
-	if not run or run.Active then
-		return
+	if not run or run.Active or run.Starting then
+		return -- course en cours ou en demarrage (JOUER puis ZOO) : transition refusee (audit D8)
 	end
 	local hub = refreshHub(player, run)
 	if run.Active or runs[player] ~= run then
@@ -1050,6 +1068,21 @@ local function enterHub(player)
 	Tutorial.push(player) -- l'etat du tutoriel est reaffiche (aucune bulle au hub)
 end
 
+-- Entree au hub protegee (audit D3) : une erreur est journalisee, l'appelant continue (Loaded, Progress, tutoriel).
+local function safeEnterHub(player)
+	local run = runs[player]
+	if run then
+		run.HubEntering = (run.HubEntering or 0) + 1 -- construction du bateau en cours (audit D7)
+	end
+	local ok, err = pcall(enterHub, player)
+	if run then
+		run.HubEntering -= 1
+	end
+	if not ok then
+		warn("[WildRush] entree au hub en erreur :", err)
+	end
+end
+
 HubEnterRemote.OnServerEvent:Connect(function(player)
 	if GameConfig.Pause.Zoo then
 		return
@@ -1058,16 +1091,19 @@ HubEnterRemote.OnServerEvent:Connect(function(player)
 		return
 	end
 	local current = runs[player]
+	if current and (current.Active or current.Starting or (current.HubEntering or 0) > 0) then
+		return -- audit D7 : ni visite comptee pendant une course, ni bateau reconstruit en double pendant sa construction
+	end
 	if current and current.InHub then
 		-- deja au hub : pas de visite supplementaire ; mais un bateau en retard (plan change depuis) est reconstruit (B1)
 		if hubs[player] and hubs[player].Dirty then
-			enterHub(player)
+			safeEnterHub(player)
 		end
 		return
 	end
 	Progress.addVisit(player)
 	markHubDirty(player)
-	enterHub(player)
+	safeEnterHub(player)
 end)
 
 -- Caisse de niveau (lot 6) : le client envoie seulement la cle (« Palier@Ile », texte court) ; le serveur valide la cle, le
@@ -1301,19 +1337,16 @@ local function buyCoinRevive(run)
 	return true
 end
 
--- declined : l'offre est refusee ou expiree, la course se termine sans nouvelle offre.
-local function endRun(run, reason, declined)
-	if not run.Active then
-		return
-	end
+-- Avant la fin : seconde chance (credit, offre) et tutoriel. Renvoie vrai si la course continue (pas de fin maintenant).
+local function endRunIntercepted(run, reason, declined)
 	local deadReason = reason == "Obstacle" or reason == "Boss" or reason == "Missed" -- colere pleine : jamais (secousse)
 	if run.Tutorial and deadReason then
 		tutorialRetry(run, reason) -- jamais de fin de course ni d'offre Robux pendant l'entrainement
-		return
+		return true
 	end
 	if run.PendingRevive then
 		if deadReason and not declined then
-			return -- offre deja affichee
+			return true -- offre deja affichee
 		end
 		run.PendingRevive = nil
 	end
@@ -1322,22 +1355,19 @@ local function endRun(run, reason, declined)
 	if deadReason and reason ~= "Boss" and not declined then
 		if reviveData and Revive.canUse(reviveData, run.ReviveUsed or 0) then
 			reviveRun(run, reviveData)
-			return
+			return true
 		end
 		if offerRevive(run, reason) then
-			return
+			return true
 		end
 	end
-	run.Active = false
-	cancelFlight(run)
-	setLassoPose(run, false)
-	run.Fall = nil
-	hideBoss(run)
-	run.Dir = 0
+	return false
+end
 
+-- Recompenses de fin (pieces bonus d'habitat, missions, record, exploration). Renvoie le bonus de fin.
+local function endRunRewards(run, reason, distance)
 	local player = run.Player
 	local data = DataService.data(player)
-	local distance = math.floor(run.Distance)
 	local distinctMounts = 0
 	for _ in pairs(run.MountSet or {}) do
 		distinctMounts += 1
@@ -1373,22 +1403,18 @@ local function endRun(run, reason, declined)
 		Progress.addExploration(player, run.ProgIsland)
 		DataService.markDirty(player)
 	end
+	return tonumber(bonus) or 0
+end
 
-	-- Ejection : le cavalier est projete (sauf deconnexion/respawn). Jamais pour la colere : elle ne termine pas la course.
-	if reason == "Obstacle" or reason == "Boss" or reason == "Missed" then
-		local root, humanoid = getRoot(player)
-		if root and humanoid then
-			humanoid.PlatformStand = true
-			root.Anchored = false
-			root.AssemblyLinearVelocity = Vector3.new(0, 45, -25)
-		end
-	end
-
-	UpdateRemote:FireClient(player, "RunEnded", {
+-- Contenu de l'ecran de fin (detail reel calcule par le serveur).
+local function runEndedPayload(run, reason, distance, bonus)
+	local data = DataService.data(run.Player)
+	local perkCoins = run.Ledger and run.Ledger.Granted or 0
+	return {
 		Distance = distance,
 		Coins = data and data.Coins or 0,
-		CoinsRun = run.CoinsRun,
-		PerkCoins = run.Ledger.Granted, -- pieces bonus des habitats gagnees pendant cette course (deja ajoutees au solde)
+		CoinsRun = run.CoinsRun or 0,
+		PerkCoins = perkCoins, -- pieces bonus des habitats gagnees pendant cette course (deja ajoutees au solde)
 		Bonus = bonus,
 		-- detail reel calcule par le serveur (pieces creditees pendant la course + bonus de fin)
 		Breakdown = {
@@ -1399,14 +1425,112 @@ local function endRun(run, reason, declined)
 			Crates = run.CratesHit or 0,
 			CrateCoins = run.CrateCoins or 0,
 			MissionCoins = run.Tutorial and 0 or bonus,
-			PerkCoins = run.Ledger.Granted,
-			Total = (run.CrateCoins or 0) + (run.Tutorial and 0 or bonus) + run.Ledger.Granted,
+			PerkCoins = perkCoins,
+			Total = (run.CrateCoins or 0) + (run.Tutorial and 0 or bonus) + perkCoins,
 		},
-		Captures = run.Captures,
+		Captures = run.Captures or 0,
 		Best = data and data.BestDistance or distance,
 		Reason = reason,
 		Tutorial = run.Tutorial == true,
-	})
+	}
+end
+
+-- Ecran de fin minimal (une etape de la fin a echoue) : toujours lisible par le client, aucune valeur inventee.
+local function runEndedFallback(run, reason, distance)
+	local data = DataService.data(run.Player)
+	return {
+		Distance = distance,
+		Coins = data and tonumber(data.Coins) or 0,
+		CoinsRun = 0,
+		PerkCoins = 0,
+		Bonus = 0,
+		Breakdown = {
+			Zone = run.Zone,
+			Mult = 1,
+			Distance = distance,
+			Crates = 0,
+			CrateCoins = 0,
+			MissionCoins = 0,
+			PerkCoins = 0,
+			Total = 0,
+		},
+		Captures = 0,
+		Best = data and tonumber(data.BestDistance) or distance,
+		Reason = reason,
+		Tutorial = run.Tutorial == true,
+	}
+end
+
+-- declined : l'offre est refusee ou expiree, la course se termine sans nouvelle offre.
+-- Robustesse (audit D1) : apres `Active = false`, chaque etape est protegee. Une erreur (recompense, boss, ejection) est
+-- signalee par warn mais RunEnded part TOUJOURS (valeurs de repli au besoin) et la sauvegarde est TOUJOURS lancee.
+local function endRun(run, reason, declined)
+	if not run.Active then
+		return
+	end
+	local okIntercept, intercepted = pcall(endRunIntercepted, run, reason, declined)
+	if not okIntercept then
+		warn("[WildRush] fin de course : seconde chance en erreur :", intercepted)
+		run.PendingRevive = nil
+	elseif intercepted then
+		return
+	end
+	if not run.Active then
+		return
+	end
+	run.Active = false
+	local player = run.Player
+	local okStop, stopErr = pcall(function()
+		cancelFlight(run)
+		setLassoPose(run, false)
+		run.Fall = nil
+		hideBoss(run)
+		run.Dir = 0
+	end)
+	if not okStop then
+		warn("[WildRush] fin de course : arret en erreur :", stopErr)
+	end
+	local distance = math.floor(tonumber(run.Distance) or 0)
+	local okRewards, bonus = pcall(endRunRewards, run, reason, distance)
+	if not okRewards then
+		warn("[WildRush] fin de course : recompenses en erreur :", bonus)
+		bonus = 0
+	end
+
+	-- Ejection : le cavalier est projete (sauf deconnexion/respawn). Jamais pour la colere : elle ne termine pas la course.
+	if reason == "Obstacle" or reason == "Boss" or reason == "Missed" then
+		pcall(function()
+			local root, humanoid = getRoot(player)
+			if root and humanoid then
+				humanoid.PlatformStand = true
+				root.Anchored = false
+				root.AssemblyLinearVelocity = Vector3.new(0, 45, -25)
+			end
+		end)
+	end
+
+	-- caches de modeles (audit D5) : animaux hors scene et montures autres que la courante liberes a chaque fin de course
+	pcall(function()
+		run.Track:PurgeUnused()
+		run.Mounts:purge({ [run.Mount or false] = true })
+	end)
+
+	local okPayload, payload = pcall(runEndedPayload, run, reason, distance, bonus)
+	if not (okRewards and okPayload) then
+		if not okPayload then
+			warn("[WildRush] fin de course : ecran de fin en erreur :", payload)
+		end
+		local okFallback, fallback = pcall(runEndedFallback, run, reason, distance)
+		payload = okFallback and fallback
+			or { Distance = distance, Coins = 0, Bonus = 0, Captures = 0, Reason = reason, Breakdown = {} }
+		payload.Degraded = true -- detail partiel : une etape de la fin a echoue (journal serveur)
+	end
+	local okFire, fireErr = pcall(function()
+		UpdateRemote:FireClient(player, "RunEnded", payload)
+	end)
+	if not okFire then
+		warn("[WildRush] fin de course : envoi de RunEnded impossible :", fireErr)
+	end
 	task.spawn(DataService.save, player)
 end
 
@@ -1539,7 +1663,14 @@ end
 -- Saut demande (Espace / glisser vers le haut / R2-A, ou bouton lasso en selle) : TOUJOURS permis en selle, sans
 -- condition de cible (retour v87) ; seuls comptent la course active, l'absence de vol/chute et le delai apres atterrissage.
 local function tryLeap(run, now)
-	if not run.Active or run.Fall or run.Flight or now - run.LastLand < GameConfig.Flight.Cooldown then
+	-- audit D4 : jamais pendant l'offre de seconde chance (course gelee)
+	if
+		not run.Active
+		or run.PendingRevive
+		or run.Fall
+		or run.Flight
+		or now - run.LastLand < GameConfig.Flight.Cooldown
+	then
 		return false
 	end
 	startLeap(run)
@@ -1686,8 +1817,8 @@ TameRemote.OnServerEvent:Connect(function(player, held)
 		return
 	end
 	local run = runs[player]
-	if not run or not run.Active or run.Fall then
-		return
+	if not run or not run.Active or run.Fall or run.PendingRevive then
+		return -- offre de seconde chance : course gelee, aucun geste (audit D4)
 	end
 	local now = os.clock()
 	if now - run.HoldWindow >= 1 then
@@ -1708,7 +1839,7 @@ end)
 
 MoveRemote.OnServerEvent:Connect(function(player, direction)
 	local run = runs[player]
-	if not run or not run.Active then
+	if not run or not run.Active or run.PendingRevive then
 		return
 	end
 	if type(direction) ~= "number" or direction ~= direction then
@@ -1729,7 +1860,7 @@ end)
 -- en selle. Cadence : un saut au plus par vol, puis Flight.Cooldown apres l'atterrissage (tryLeap).
 JumpRemote.OnServerEvent:Connect(function(player)
 	local run = runs[player]
-	if not run or not run.Active or run.JumpT or run.Flight then
+	if not run or not run.Active or run.PendingRevive or run.JumpT or run.Flight then
 		return
 	end
 	if tryLeap(run, os.clock()) then
@@ -1738,25 +1869,6 @@ JumpRemote.OnServerEvent:Connect(function(player)
 end)
 
 -- BOUCLE DE COURSE
-
--- CHUTE apres un lasso rate : le cavalier retombe en roulant (FallTime) avant l'ecran de fin, au lieu d'une fin sechee.
-local function stepFall(run, dt)
-	local fall = run.Fall
-	fall.T += dt
-	local u = math.clamp(fall.T / GameConfig.Flight.FallTime, 0, 1)
-	run.Z -= fall.Speed * (1 - u) * dt
-	run.Distance = math.max(run.Distance, -run.Z)
-	checkZones(run)
-	local y = 1 + (fall.StartY - 1) * (1 - u * u)
-	local character = run.Player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if root then
-		root.CFrame = CFrame.new(run.Track:WorldPosition(run.X, y, run.Z)) * CFrame.Angles(u * math.pi * 3, 0, 0)
-	end
-	if fall.T >= GameConfig.Flight.FallTime then
-		endRun(run, "Missed")
-	end
-end
 
 -- MANGER (Lion, habitat >= 3) : au contact d'un animal sauvage eligible (PerkRuntime.eatContact), l'animal est retire comme un
 -- animal capture mais SANS collection ni decouverte ; pieces bonus (plafond de course) et colere reculee. Au plus 1 repas par
@@ -1853,10 +1965,6 @@ end
 
 local function stepRun(run, dt)
 	local player = run.Player
-	if run.Fall then
-		stepFall(run, dt)
-		return
-	end
 	local data = DataService.data(player)
 	run.PerkClock += dt
 	local animal = animalOf(run, run.Animal)
@@ -2086,6 +2194,7 @@ local function startRun(player, mode)
 	end
 	run.LastRun = now
 	run.Runs += 1
+	run.Starting = true -- demarrage en cours : l'entree au hub est refusee jusqu'a Active (audit D8)
 	-- Tutoriel : « Tutorial » tant qu'il n'est pas termine, sinon course normale.
 	-- Le mode est decide ICI par l'etat serveur : la demande du client ne peut pas forcer l'entrainement.
 	local tutorialMode = Tutorial.runMode(player, mode)
@@ -2153,8 +2262,10 @@ local function startRun(player, mode)
 	)
 	hideBoss(run)
 	chooseStartMount(run, data) -- monture choisie avant le depart
+	setTrackShown(run, true) -- chargement d'asset possible ci-dessus : la piste est remise juste avant le depart (audit D8)
 	placeAtStart(run, true)
 	run.Active = true
+	run.Starting = nil
 	if run.Tutorial then
 		run.TutSpecies = Tutorial.lesson(player, true) -- premier animal NOUVEAU : un seul animal facile a lasser
 		run.TutSpec, run.TutSeen, run.TutReward, run.TutCaptured, run.TutFails = nil, 0, 0, {}, 0
@@ -2212,7 +2323,14 @@ RunRemote.OnServerEvent:Connect(function(player, mode)
 		end
 		return
 	end
-	startRun(player, mode == "Boss" and mode or nil)
+	local ok, err = pcall(startRun, player, mode == "Boss" and mode or nil)
+	if not ok then
+		local run = runs[player]
+		if run then
+			run.Starting = nil -- jamais de hub bloque apres un depart rate
+		end
+		warn("[WildRush] depart de course en erreur :", err)
+	end
 end)
 
 -- Guide : le client ne peut valider AUCUNE etape. Ses seules demandes : « Skip » (PASSER, toujours accepte tant que le
@@ -2336,11 +2454,11 @@ end)
 
 -- JOUEURS
 
-local function newRun(player, slot)
+local function newRunState(player, slot, track)
 	local run = {
 		Player = player,
 		Slot = slot,
-		Track = Track.new(player, slot, TracksFolder),
+		Track = track,
 		Active = false,
 		X = 0,
 		Z = 0,
@@ -2359,7 +2477,7 @@ local function newRun(player, slot)
 		BossModel = nil,
 		Anger = 0,
 		Animal = AnimalConfig.StartingAnimal,
-		Mounts = {},
+		Mounts = ModelCache.new(MOUNT_CACHE_MAX), -- montures construites (cle variante|skin), borne LRU (audit D5)
 		Perks = {}, -- avantages d'habitat de la course en cours (relus a chaque startRun)
 		AnimalCfg = {},
 		Ledger = PerkRuntime.newLedger(),
@@ -2389,6 +2507,17 @@ local function newRun(player, slot)
 		MoveCount = 0,
 		HudT = 0,
 	}
+	return run
+end
+
+-- Piste privee + etat de course. Une erreur apres la creation de la piste la detruit (aucun dossier orphelin).
+local function newRun(player, slot)
+	local track = Track.new(player, slot, TracksFolder)
+	local ok, run = pcall(newRunState, player, slot, track)
+	if not ok then
+		pcall(track.Destroy, track)
+		error(run, 0)
+	end
 	return run
 end
 
@@ -2425,7 +2554,7 @@ local function onCharacter(player, character)
 		placeAtStart(run, true)
 		applyVisuals(run)
 	else
-		enterHub(player)
+		safeEnterHub(player)
 	end
 	local profile = DataService.get(player)
 	if profile and profile.Loaded then
@@ -2441,15 +2570,15 @@ local function onCharacter(player, character)
 	end
 end
 
+local NEW_RUN_RETRY_DELAY = 1 -- s avant la seconde tentative de creation de la piste
+local NEW_RUN_KICK_MESSAGE = "Erreur de chargement de ta piste. Reconnecte-toi pour rejouer."
 local creating = {} -- [player] = true : onPlayerAdded deja en cours (evenement + boucle GetPlayers = une seule piste)
 
 -- Detruit la piste d'un joueur et libere son slot (depart ou echec de creation).
 local function disposeRun(run)
 	usedSlots[run.Slot] = nil
 	run.Track:Destroy()
-	for _, model in pairs(run.Mounts) do
-		model:Destroy()
-	end
+	run.Mounts:clear()
 end
 
 local function onPlayerAdded(player)
@@ -2457,12 +2586,35 @@ local function onPlayerAdded(player)
 		return
 	end
 	creating[player] = true
-	local slot = firstFreeSlot()
-	local okRun, newRunResult = pcall(newRun, player, slot)
+	local function tryCreate()
+		local slot = firstFreeSlot()
+		local ok, result = pcall(newRun, player, slot)
+		if not ok then
+			usedSlots[slot] = nil
+		end
+		return ok, result
+	end
+	-- Audit D2 : un echec de creation ne laisse jamais le joueur bloque. Seconde tentative apres 1 s, puis expulsion
+	-- avec un message clair (le joueur se reconnecte sur une piste neuve) ; jamais d'ecran de chargement fige.
+	local okRun, newRunResult = tryCreate()
 	if not okRun then
-		usedSlots[slot] = nil
+		warn("[WildRush] creation de la piste impossible (1er essai) : " .. tostring(newRunResult))
+		task.wait(NEW_RUN_RETRY_DELAY)
+		if player.Parent ~= Players or creating[player] ~= true then
+			creating[player] = nil
+			return -- parti pendant l'attente
+		end
+		okRun, newRunResult = tryCreate()
+	end
+	if not okRun then
 		creating[player] = nil
-		warn("[WildRush] creation de la piste impossible : " .. tostring(newRunResult))
+		warn("[WildRush] creation de la piste impossible (2e essai) : " .. tostring(newRunResult))
+		local okKick, kickErr = pcall(function()
+			player:Kick(NEW_RUN_KICK_MESSAGE)
+		end)
+		if not okKick then
+			warn("[WildRush] expulsion impossible : " .. tostring(kickErr))
+		end
 		return
 	end
 	local run = newRunResult
@@ -2510,7 +2662,7 @@ local function onPlayerAdded(player)
 			Progress.finishAttach(player) -- migration des niveaux APRES le zoo evolutif (pas de paiement retroactif)
 			markHubDirty(player)
 			if runs[player] and runs[player].InHub and not GameConfig.Pause.Zoo then
-				enterHub(player)
+				safeEnterHub(player)
 			end
 			UpdateRemote:FireClient(player, "Loaded", {
 				Coins = profile.Data.Coins,
@@ -2541,21 +2693,31 @@ Players.PlayerRemoving:Connect(function(player)
 	confirmedOf[player] = nil
 	remoteWindows[player] = nil
 	creating[player] = nil
-	Progress.clearOwnedPasses(player)
+	-- Audit D1 : chaque etape est protegee ; une erreur (fin de course, piste) n'empeche jamais l'ecriture finale, la
+	-- liberation du verrou, du slot et de la piste.
+	local function step(label, fn, ...)
+		local ok, err = pcall(fn, ...)
+		if not ok then
+			warn("[WildRush] depart de " .. player.Name .. " : " .. label .. " en erreur :", err)
+		end
+	end
+	step("passes", Progress.clearOwnedPasses, player)
 	local run = runs[player]
 	if run then
-		endRun(run, "Left")
-		cancelFlight(run)
+		step("fin de course", endRun, run, "Left")
+		run.Active = false
+		step("vol", cancelFlight, run)
 		runs[player] = nil
-		disposeRun(run)
+		usedSlots[run.Slot] = nil -- slot rendu meme si la destruction de la piste echoue
+		step("piste", disposeRun, run)
 	end
-	ZooService.flush(player) -- zoo d'abord : un encaissement en cours credite le profil avant son ecriture
-	DataService.flush(player)
-	DataService.releaseLock(player) -- verrou rendu des l'ecriture finale : un autre serveur peut reprendre le joueur
-	Progress.release(player)
-	ZooService.release(player)
-	destroyHub(player)
-	DataService.release(player)
+	step("zoo (ecriture)", ZooService.flush, player) -- zoo d'abord : un encaissement en cours credite le profil avant son ecriture
+	step("profil (ecriture)", DataService.flush, player)
+	step("verrou", DataService.releaseLock, player) -- verrou rendu des l'ecriture finale : un autre serveur peut reprendre le joueur
+	step("progression", Progress.release, player)
+	step("zoo", ZooService.release, player)
+	step("bateau", destroyHub, player)
+	step("profil", DataService.release, player)
 end)
 
 game:BindToClose(function()
@@ -2589,7 +2751,15 @@ do
 			-- verrou de session non confirme : recu mis en attente (NotProcessedYet), rejoue a la reprise du verrou
 			canCredit = function(userId)
 				local p = Players:GetPlayerByUserId(userId)
-				return p ~= nil and not DataService.isEphemeral(p) and DataService.canCredit(p) -- mode test Studio : aucun achat reel
+				-- audit D9 : un profil en echec (ou jamais ecrit) ne recoit aucun achat en memoire : le recu attend
+				-- (NotProcessedYet) et Roblox le rejoue sur un serveur ou le profil se charge
+				local profile = p and DataService.get(p)
+				return p ~= nil
+					and profile ~= nil
+					and not profile.Failed
+					and not profile.NoSave
+					and not DataService.isEphemeral(p)
+					and DataService.canCredit(p) -- mode test Studio : aucun achat reel
 			end,
 			dataOf = function(userId)
 				local p = Players:GetPlayerByUserId(userId)

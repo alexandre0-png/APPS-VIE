@@ -103,6 +103,17 @@ function BoatFactory.buildHull(model, origin, s, tier)
 	end
 end
 
+-- Bateau de secours (audit D3) : coque procedurale seule, sans enclos ni visiteur, quand BoatFactory.build echoue.
+function BoatFactory.buildFallback(origin: Vector3, tier: number)
+	local model = Instance.new("Model")
+	model.Name = "Boat"
+	BoatFactory.buildHull(model, origin, Hub.boatScale(tier or 1), tier or 1)
+	model:SetAttribute("BoatSource", "fallback")
+	model:SetAttribute("DeckY", origin.Y + BoatFactory.DeckTop)
+	model:SetAttribute("PenCount", 0)
+	return model
+end
+
 -- Hauteur du dessus du pont au-dessus de l'origine de la coque (pont de repli : centre 3,5, epaisseur 1). Les enclos, les
 -- animaux et l'annexe sont poses a cette hauteur, que le bateau soit l'asset ou la coque de repli.
 BoatFactory.DeckTop = 4

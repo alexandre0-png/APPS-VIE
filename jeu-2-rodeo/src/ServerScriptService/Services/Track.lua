@@ -18,11 +18,14 @@ local ModelFactory = require(script.Parent:WaitForChild("ModelFactory"))
 local Scenery = require(WildRush:WaitForChild("Scenery"))
 local AnimalRig = require(script.Parent:WaitForChild("AnimalRig"))
 local AnimProfiles = require(WildRush:WaitForChild("AnimProfiles"))
+local ModelCache = require(script.Parent:WaitForChild("ModelCache"))
 
 local L = GameConfig.SegmentLength
 
 local Track = {}
 Track.__index = Track
+-- Modeles d'animaux gardes par slot (audit D5 : borne LRU). >= animaux d'un segment (Spawner.MaxPerSegment = 8) + scriptes.
+Track.ANIMAL_CACHE_PER_SLOT = 16
 
 local function rgb(c)
 	return Color3.fromRGB(c[1], c[2], c[3])
@@ -150,6 +153,8 @@ local function newGroundPart()
 	return ground
 end
 
+local initTrack
+
 function Track.new(player, slotIndex, parentFolder)
 	local self = setmetatable({}, Track)
 	self.Player = player
@@ -157,6 +162,18 @@ function Track.new(player, slotIndex, parentFolder)
 	self.Folder = Instance.new("Folder")
 	self.Folder.Name = tostring(player.UserId)
 	self.Folder.Parent = parentFolder
+	-- Audit D2 : une erreur pendant la construction (canon, premiers segments) ne laisse aucun dossier orphelin.
+	local ok, err = pcall(initTrack, self, player)
+	if not ok then
+		pcall(function()
+			self.Folder:Destroy()
+		end)
+		error(err, 0)
+	end
+	return self
+end
+
+initTrack = function(self, player)
 	self.Slots = {}
 	self.Generator = nil
 	local approved = AssetLoader.clone(Assets.Cannon)
@@ -191,7 +208,6 @@ function Track.new(player, slotIndex, parentFolder)
 	self.Best = 0 -- meilleur record (fait monter la rarete des apparitions)
 	self.Seed = player.UserId
 	self:Reset(os.time() + player.UserId)
-	return self
 end
 
 local function hideSlot(slot)
@@ -201,7 +217,7 @@ local function hideSlot(slot)
 	for _, part in ipairs(slot.Crates) do
 		part.Parent = nil
 	end
-	for _, model in pairs(slot.AnimalCache) do
+	for model in slot.AnimalCache:each() do
 		model.Parent = nil
 	end
 end
@@ -263,7 +279,7 @@ local function addAnimal(self, slot, seg, a, i)
 	a.Index = seg.Index * 100 + i -- identifiant stable de l'animal dans la partie (graine de comportement)
 	local key = variant.Id .. ":" .. i
 	a.CacheKey = key
-	local model = slot.AnimalCache[key]
+	local model = slot.AnimalCache:get(key)
 	if not model then
 		local color = GameConfig.Variants.RarityColors[variant.Rarity]
 		local approvedId = Assets.Animals[a.Name]
@@ -271,10 +287,21 @@ local function addAnimal(self, slot, seg, a, i)
 		if approved then
 			-- modele approuve : echelle de jeu puis attributs attendus par le jeu (nom, variante, rarete)
 			local height = Assets.AnimalHeight[a.Name] or 6
-			local ext = approved:GetExtentsSize()
-			if ext.Y > 0 then
-				approved:ScaleTo(height / ext.Y)
+			-- audit D11 : mise a l'echelle protegee (asset sans Model racine, etc.) ; echec = forme procedurale
+			local okScale = pcall(function()
+				local ext = approved:GetExtentsSize()
+				if ext.Y > 0 then
+					approved:ScaleTo(height / ext.Y)
+				end
+			end)
+			if not okScale then
+				pcall(function()
+					approved:Destroy()
+				end)
+				approved = nil
 			end
+		end
+		if approved then
 			approved.Name = a.Name
 			-- membres articules (Motor6D) : en cas d'echec le modele reste rigide, comme avant
 			pcall(AnimalRig.build, approved, a.Name)
@@ -293,11 +320,28 @@ local function addAnimal(self, slot, seg, a, i)
 			)
 			model:SetAttribute("AnimalName", a.Name)
 		end
-		slot.AnimalCache[key] = model
+		slot.AnimalCache:put(key, model)
 	end
 	model:PivotTo(CFrame.new(self.Origin + Vector3.new(a.X, 0, a.Z)))
 	model.Parent = slot.Folder
 	a.Model = model
+end
+
+-- Modeles des animaux du segment pose dans ce slot (jamais evinces : en scene ou references par le segment).
+local function liveModels(slot)
+	local keep = {}
+	if slot.Seg then
+		for _, a in ipairs(slot.Seg.Animals) do
+			if a.Model then
+				keep[a.Model] = true
+			end
+		end
+	end
+	return keep
+end
+
+local function trimAnimals(slot)
+	slot.AnimalCache:trim(liveModels(slot))
 end
 
 local function populate(self, slot, seg)
@@ -342,6 +386,7 @@ local function populate(self, slot, seg)
 	for i, a in ipairs(seg.Animals) do
 		addAnimal(self, slot, seg, a, i)
 	end
+	trimAnimals(slot)
 end
 
 local function newSlot(self)
@@ -351,7 +396,7 @@ local function newSlot(self)
 		Ground = newGroundPart(),
 		Obstacles = {},
 		Crates = {},
-		AnimalCache = {},
+		AnimalCache = ModelCache.new(Track.ANIMAL_CACHE_PER_SLOT),
 	}
 	slot.Folder.Name = "Segment"
 	slot.Folder.Parent = self.Folder
@@ -371,6 +416,7 @@ function Track:PlaceScripted(name, x, z, extra)
 			end
 			table.insert(seg.Animals, spec)
 			addAnimal(self, slot, seg, spec, #seg.Animals)
+			trimAnimals(slot)
 			return spec
 		end
 	end
@@ -385,6 +431,7 @@ function Track:PlaceReinforcement(name, x, z)
 			local spec = { Name = name, X = x, Z = z, Reinforcement = true }
 			table.insert(seg.Animals, spec)
 			addAnimal(self, slot, seg, spec, #seg.Animals)
+			trimAnimals(slot)
 			return spec
 		end
 	end
@@ -543,7 +590,26 @@ function Track:TakeAnimal(a)
 	end
 end
 
+-- Fin de course (audit D5) : detruit les modeles d'animaux gardes hors scene ; ceux des segments poses restent.
+function Track:PurgeUnused()
+	for _, slot in ipairs(self.Slots) do
+		slot.AnimalCache:purge(liveModels(slot))
+	end
+end
+
+-- Nombre total de modeles d'animaux gardes (tous slots).
+function Track:CachedAnimals()
+	local n = 0
+	for _, slot in ipairs(self.Slots) do
+		n += slot.AnimalCache:count()
+	end
+	return n
+end
+
 function Track:Destroy()
+	for _, slot in ipairs(self.Slots) do
+		slot.AnimalCache:clear()
+	end
 	self.Folder:Destroy()
 	self.Slots = {}
 end
