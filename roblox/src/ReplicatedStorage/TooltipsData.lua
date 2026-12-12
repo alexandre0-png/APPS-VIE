@@ -27,7 +27,6 @@ TooltipsData.BY_NAME = {
 
 -- Ordre important : la première règle dont le préfixe correspond l'emporte.
 TooltipsData.BY_TEXT = {
-	{ prefix = "vendre les doublons", title = "Vendre les doublons", text = "Vend d'un coup tes pets en double (jamais ceux qui te suivent).", icon = "r_coins_m" },
 	{ prefix = "vendre", title = "Vendre", text = "Tu récupères des pièces et tu libères un emplacement.", icon = "r_coins_s" },
 	{ prefix = "agrandir", title = "Agrandir", text = "Ta base gagne de la place : plus d'œufs et de pets en même temps.", icon = "ui_etoile" },
 	{ prefix = "ameliorer", title = "Améliorer", text = "Rend cet élément plus efficace : revenu, vitesse ou protection.", icon = "ui_etoile" },

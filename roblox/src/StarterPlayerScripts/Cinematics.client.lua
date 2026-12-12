@@ -21,6 +21,8 @@ local CinematicKitMod = require(Shared:WaitForChild("CinematicKit"))
 local Kit = CinematicKitMod.new(Easing, Cinema)
 local Castle = require(Shared:WaitForChild("Castle"))
 local ZoneIntro = require(Shared:WaitForChild("ZoneIntro")) -- mission vol/gardiens : cinématique de première entrée dans chaque zone
+local TourPlan = require(Shared:WaitForChild("TourPlan")) -- lot 24 : visite guidée des 10 lieux (plan pur, repères réels de la carte)
+local MapGeo = require(Shared:WaitForChild("MapGeo"))
 local UpgradeMod = require(Shared:WaitForChild("Upgrade")).new(Config, Easing)
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RAction = Remotes:WaitForChild("Action")
@@ -34,6 +36,7 @@ local bound = false
 local state = nil
 local lastCh = nil
 local failed = {}
+local tryTour = nil -- lot 24 : visite guidée (définie plus bas, après le suivi du danger)
 
 ---------------------------------------------------------------- Interface : barres de cinéma, légende, bouton Passer
 local gui = Instance.new("ScreenGui")
@@ -56,6 +59,14 @@ local function bar(anchorY, height)
 	return f
 end
 local topBar, bottomBar = bar(0, 0.09), bar(1, 0.2)
+do -- lot 24 : bandeau haut d'au moins 60 px (boutons Passer de 44 px lisibles et touchables sur téléphone), bandeau bas d'au moins 72 px (sous-titres)
+	local c1 = Instance.new("UISizeConstraint")
+	c1.MinSize = Vector2.new(0, 60)
+	c1.Parent = topBar
+	local c2 = Instance.new("UISizeConstraint")
+	c2.MinSize = Vector2.new(0, 72)
+	c2.Parent = bottomBar
+end
 
 local caption = Instance.new("TextLabel")
 caption.BackgroundTransparency = 1
@@ -89,7 +100,7 @@ local function button(text, xOffset, width)
 	local b = Instance.new("TextButton")
 	b.AnchorPoint = Vector2.new(1, 0.5)
 	b.Position = UDim2.new(1, xOffset, 0.5, 0)
-	b.Size = UDim2.fromOffset(width, 34)
+	b.Size = UDim2.fromOffset(width, 44) -- lot 24 : cible tactile >= 44 px
 	b.BackgroundColor3 = Color3.fromRGB(255, 210, 63)
 	b.TextColor3 = Color3.fromRGB(43, 34, 0)
 	b.Font = Enum.Font.GothamBold
@@ -101,8 +112,8 @@ local function button(text, xOffset, width)
 	c.Parent = b
 	return b
 end
-local skipBtn = button("Passer ▶", -12, 110)
-local skipAllBtn = button("Tout passer", -132, 120)
+local skipBtn = button("Passer ▶", -12, 120)
+local skipAllBtn = button("Tout passer", -142, 130)
 skipAllBtn.BackgroundColor3 = Color3.fromRGB(75, 91, 81)
 skipAllBtn.TextColor3 = Color3.fromRGB(244, 255, 246)
 
@@ -125,7 +136,17 @@ titleLimit.MaxTextSize = 54
 titleLimit.MinTextSize = 18
 titleLimit.Parent = titleCard
 
-local TITLES = { intro = "🎬 Il était une fois…", tutorial = "🎓 Comment jouer", firstZone = "🔓 Nouveau domaine", firstRare = "✨ Pet rare !" }
+local TITLES = { intro = "🎬 Il était une fois…", tutorial = "🎓 Comment jouer", firstZone = "🔓 Nouveau domaine", firstRare = "✨ Pet rare !", tour = "Visite des lieux" }
+
+-- Lot 24 : fondu au noir entre deux prises éloignées (prises `fade = true` de la visite), jamais cliquable.
+local fadeFrame = Instance.new("Frame")
+fadeFrame.Size = UDim2.fromScale(1, 1)
+fadeFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+fadeFrame.BackgroundTransparency = 1
+fadeFrame.BorderSizePixel = 0
+fadeFrame.Active = false
+fadeFrame.ZIndex = 0
+fadeFrame.Parent = gui
 
 ---------------------------------------------------------------- Caméra : toujours restituée
 local function takeCamera()
@@ -158,8 +179,10 @@ local function exitCinematic()
 	end
 	pcall(giveCameraBack)
 	gui.Enabled = false
+	fadeFrame.BackgroundTransparency = 1
 	activeId = nil
 	plans = {}
+	player:SetAttribute("CineActive", nil) -- lot 24 : le HUD (carte d'objectif, infobulles) réapparaît : la visite s'enchaîne sur le tutoriel
 end
 
 -- Sortie de secours : quoi qu'il arrive, tout s'arrête et la caméra revient au joueur. Rien n'est considéré comme vu.
@@ -197,6 +220,9 @@ end
 
 local anchors = {
 	arena = function()
+		return CFrame.new(0, 0, 0)
+	end,
+	abs = function() -- lot 24 : prises en coordonnées monde (TourPlan)
 		return CFrame.new(0, 0, 0)
 	end,
 	hen = function()
@@ -269,7 +295,11 @@ local function onShot(id, index)
 	caption.Text = shot.text
 	caption.TextTransparency = 1
 	TweenService:Create(caption, TweenInfo.new(0.3), { TextTransparency = 0 }):Play()
-	header.Text = (TITLES[id] or ZoneIntro.title(id) or "🎬") .. "   " .. index .. "/" .. #plan.seq.shots
+	header.Text = (TITLES[id] or ZoneIntro.title(id) or "🎬") .. (shot.place and (" : " .. shot.place) or "") .. "   " .. index .. "/" .. #plan.seq.shots
+	if shot.fade and index > 1 then -- lot 24 : changement de lieu adouci (noir bref puis retour)
+		fadeFrame.BackgroundTransparency = 0
+		TweenService:Create(fadeFrame, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
+	end
 	if shot.title then
 		titleCard.Text = shot.title
 		titleCard.TextTransparency = 1
@@ -347,6 +377,7 @@ local function safeStep()
 end
 
 local function enter()
+	player:SetAttribute("CineActive", true) -- lot 24 : attribut LOCAL (jamais lu par le serveur) : masque la carte d'objectif et les infobulles
 	gui.Enabled = true
 	skipAllBtn.Visible = false
 	takeCamera()
@@ -484,6 +515,11 @@ local function onFirstState()
 	end
 	task.wait(1.5) -- laisse le jeu s'afficher
 	if not state or state.story.ch ~= 0 or state.hatched ~= 0 then
+		return
+	end
+	-- lot 24 : la VISITE GUIDÉE des 10 lieux remplace l'intro conte à la toute première arrivée (une seule cinématique, puis le tutoriel en 7 étapes) ;
+	-- si le joueur est occupé (combat, château, danger), elle est retentée quelques fois puis remise à la prochaine connexion (jamais marquée vue sans avoir démarré).
+	if tryTour and tryTour(true) then
 		return
 	end
 	-- vague 1 (A4-01 / A3-B1) : l'intro ne se joue qu'à la TOUTE PREMIÈRE arrivée (mémorisée dès son démarrage, même si le joueur part avant la fin) ;
@@ -694,6 +730,156 @@ task.spawn(function()
 	end
 end)
 
+---------------------------------------------------------------- Lot 24 : VISITE GUIDÉE des 10 lieux (cinématique de départ, P4-4)
+-- Plan pur TourPlan (repères réels : Config.Map2, Config.TERR, Config.CAROUSEL, MapGeo, base du joueur ; repli si un repère manque). Lecture par le même
+-- directeur que les autres cinématiques : skippable (bouton 44 px, toucher, Entrée, manette B), caméra rendue quoi qu'il arrive (fin, passage, erreur,
+-- délai de sécurité, mort, attaque, combat, château). Mémorisée côté serveur (d.cine.tour, liste blanche Config.CINE_IDS, profil assaini par Data)
+-- DÈS SON DÉMARRAGE : un départ en cours de route ne la rejoue pas ; rejouable depuis le menu Plus.
+local battle = { active = false, at = -100 }
+task.spawn(function()
+	local rb = Remotes:WaitForChild("Battle", 30)
+	if not rb then
+		return
+	end
+	rb.OnClientEvent:Connect(function(msg)
+		local k = type(msg) == "table" and msg.k or nil
+		if k == "start" or k == "turn" or k == "pick" or k == "picked" then
+			battle.active, battle.at = true, os.clock()
+			if director.current and director.current.id == TourPlan.ID then
+				emergency("combat") -- un combat démarre : la visite s'arrête, la caméra revient au joueur
+			end
+		elseif k == "end" then
+			battle.active, battle.at = false, os.clock()
+		end
+	end)
+end)
+
+local function tourCtx()
+	local d = dangerCtx(true)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local castle = false
+	if root then
+		local okZone, zone = pcall(Config.lightingZoneAt, root.Position.X, root.Position.Z)
+		castle = (okZone and zone == "castle") or Castle.roomAt(root.Position.X, root.Position.Z) ~= nil
+	end
+	local carry = player:GetAttribute("Carry")
+	return {
+		enabled = Config.cineEnabled("tour"),
+		battle = battle.active and os.clock() - battle.at < 90,
+		castle = castle,
+		carrying = (type(carry) == "number" and carry > 0) or (state ~= nil and type(state.carry) == "number" and state.carry > 0),
+		chased = d.chased,
+		dead = d.dead,
+		busy = director.isActive(),
+	}
+end
+
+-- Base du joueur (PlotCF : centre et façade) pour le plan ; nil = repli du plan (première base de la carte).
+local function tourBase()
+	local cf = plotCFrame()
+	if not cf then
+		return nil
+	end
+	local look = cf.LookVector
+	return { x = cf.Position.X, y = cf.Position.Y, z = cf.Position.Z, fx = look.X, fz = look.Z }
+end
+
+local function startTour()
+	local okPlan, plan = pcall(function()
+		return TourPlan.build(Config, MapGeo.new(Config), tourBase())
+	end)
+	if not okPlan or not TourPlan.check(plan) then
+		warn("[Cinematics] visite : plan invalide (" .. tostring(plan) .. ")")
+		return false
+	end
+	return begin(TourPlan.ID, plan, {}, false)
+end
+
+-- Première arrivée : true si la visite a démarré OU est remise à plus tard dans cette session (le joueur est occupé) ; false = pas de visite (intro classique).
+tryTour = function(auto)
+	if not auto then
+		return false
+	end
+	local okPlay, why = TourPlan.shouldAutoPlay(state, tourCtx())
+	if okPlay then
+		if startTour() then
+			markSeen(TourPlan.ID)
+			markSeen("intro") -- l'intro conte n'est pas jouée en plus (une seule cinématique de départ) ; elle reste dans le menu Plus
+			return true
+		end
+		return false
+	end
+	if why == "combat" or why == "château" or why == "danger" or why == "occupé" then
+		task.spawn(function()
+			for _ = 1, 45 do
+				task.wait(2)
+				local again, reason = TourPlan.shouldAutoPlay(state, tourCtx())
+				if again then
+					if startTour() then
+						markSeen(TourPlan.ID)
+						markSeen("intro")
+					end
+					return
+				end
+				if not (reason == "combat" or reason == "château" or reason == "danger" or reason == "occupé") then
+					return
+				end
+			end
+		end)
+		return true
+	end
+	return false
+end
+
+-- Pendant la visite : entrée au château ou combat = arrêt immédiat (caméra rendue).
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		if director.current and director.current.id == TourPlan.ID then
+			local c = tourCtx()
+			if c.castle or c.battle or c.dead then
+				emergency("visite interrompue")
+			end
+		end
+	end
+end)
+
+-- Message bref quand la visite est demandée depuis le menu alors que le joueur est occupé (aucune cinématique imposée en plein danger).
+local notice = Instance.new("TextLabel")
+notice.Name = "TourNotice"
+notice.AnchorPoint = Vector2.new(0.5, 0)
+notice.Position = UDim2.new(0.5, 0, 0, 70)
+notice.Size = UDim2.fromOffset(320, 44)
+notice.BackgroundColor3 = Color3.fromRGB(32, 30, 48)
+notice.BackgroundTransparency = 0.1
+notice.TextColor3 = Color3.fromRGB(255, 244, 220)
+notice.Font = Enum.Font.GothamBold
+notice.TextSize = 15
+notice.TextWrapped = true
+notice.Visible = false
+notice.Active = false
+notice.Text = ""
+do
+	local ng = Instance.new("ScreenGui")
+	ng.Name = "ChipeCineNotice"
+	ng.ResetOnSpawn = false
+	ng.DisplayOrder = 61
+	ng.Parent = player:WaitForChild("PlayerGui")
+	notice.Parent = ng
+	local nc = Instance.new("UICorner")
+	nc.CornerRadius = UDim.new(0, 10)
+	nc.Parent = notice
+end
+local function showNotice(text)
+	notice.Text = text
+	notice.Visible = true
+	task.delay(3, function()
+		if notice.Text == text then
+			notice.Visible = false
+		end
+	end)
+end
+
 -- Revoir (menu Plus) : événement local déclenché par l'interface.
 local replay = Instance.new("BindableEvent")
 replay.Name = "ReplayCinematic"
@@ -708,5 +894,12 @@ replay.Event:Connect(function(kind)
 		end
 	elseif kind == "tutorial" then
 		begin("tutorial", Config.CINE.tutorial, {}, false)
+	elseif kind == TourPlan.ID then -- lot 24 : revoir la visite des lieux (mêmes garde-fous : jamais en combat, au château ou en danger)
+		local okNow = TourPlan.canPlayNow(tourCtx())
+		if not okNow then
+			showNotice("La visite sera possible hors combat, hors château et sans danger.")
+		elseif not startTour() then
+			showNotice("La visite n'est pas disponible pour l'instant.")
+		end
 	end
 end)

@@ -675,7 +675,7 @@ check("CINE_IDS : chaque identifiant est un réglage booléen", (function()
 			return false
 		end
 	end
-	return #Config.CINE_IDS == 4
+	return #Config.CINE_IDS == 5 -- lot 24 : + « tour » (visite guidée des 10 lieux)
 end)())
 check("Cinematics : watchdog positif", type(Config.Cinematics.watchdog) == "number" and Config.Cinematics.watchdog > 0)
 

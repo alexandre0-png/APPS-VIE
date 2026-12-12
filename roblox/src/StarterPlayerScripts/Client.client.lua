@@ -1971,6 +1971,9 @@ function render()
 		if Config.Cinematics.replay and Config.cineEnabled("intro") then
 			addRow({ icon = "🎬", title = "Revoir l'intro", desc = "La ferme, Mère Poule et le but du jeu (tu peux la passer).", btn = "Lancer", btnColor = COL.green, onClick = replay("intro") })
 		end
+		if Config.Cinematics.replay and Config.cineEnabled("tour") then -- lot 24 : visite guidée des 10 lieux (jamais en combat, au château ou en danger)
+			addRow({ icon = "🗺️", title = "Revoir la visite des lieux", desc = "Base, maison, boutique, œufs, kiosque, enclos, zones sauvages, arène (tu peux la passer).", btn = "Lancer", btnColor = COL.green, onClick = replay("tour") })
+		end
 		if Config.ONBOARDING.enabled and Config.Cinematics.replay then -- tutoriel unifié : la séquence guidée (7 étapes) est rejouable depuis ce bouton
 			local running = state and type(state.onb) == "table"
 			addRow({
@@ -2092,7 +2095,7 @@ local navBar = make("Frame", { Size = UDim2.fromOffset(Layout.NAV_BUTTON, #navDe
 make("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, Layout.NAV_GAP), HorizontalAlignment = Enum.HorizontalAlignment.Center }, navBar)
 local navDots = {}
 for _, n in ipairs(navDefs) do
-	local b = make("TextButton", { Size = UDim2.fromOffset(52, 52), BackgroundColor3 = COL.pill, BackgroundTransparency = 0.1, Text = "", AutoButtonColor = true }, navBar)
+	local b = make("TextButton", { Name = "Nav_" .. n[1], Size = UDim2.fromOffset(52, 52), BackgroundColor3 = COL.pill, BackgroundTransparency = 0.1, Text = "", AutoButtonColor = true }, navBar)
 	corner(b, 14)
 	pressFx(b)
 	local navStyle = glossy(b, Config.UI.nav[n[1]], 14, 3)
@@ -2126,6 +2129,19 @@ end)
 local skipBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 3), Size = UDim2.fromOffset(62, 18), BackgroundColor3 = COL.panel, Text = "Passer ›", Font = FONT, TextSize = 12, TextColor3 = COL.text, Visible = false, ZIndex = 3 }, objCard)
 corner(skipBtn, 9)
 local refreshObjective
+-- lot 24 : pendant une cinématique (visite des lieux), la carte d'objectif est masquée ; elle revient à la fin : la visite s'enchaîne sur le tutoriel
+objCard:GetPropertyChangedSignal("Visible"):Connect(function()
+	if objCard.Visible and player:GetAttribute("CineActive") == true then
+		objCard.Visible = false
+	end
+end)
+player:GetAttributeChangedSignal("CineActive"):Connect(function()
+	if player:GetAttribute("CineActive") == true then
+		objCard.Visible = false
+	elseif refreshObjective then
+		pcall(refreshObjective)
+	end
+end)
 skipBtn.Activated:Connect(function()
 	if state and type(state.onb) == "table" then
 		RAction:FireServer("onbSkip") -- lot 17 : le serveur termine le tutoriel ; l'objectif disparaît au prochain état reçu

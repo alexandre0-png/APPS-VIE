@@ -348,7 +348,7 @@ end
 
 return LoadingPlan
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="ReplicatedStorage" referent="RBX87"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX86"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
+<Item class="ReplicatedStorage" referent="RBX89"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX88"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
 -- Toutes les données d'équilibrage du jeu. Modifie ici, rien d'autre à toucher.
 local Config = {}
 
@@ -2154,9 +2154,10 @@ Config.Cinematics = {
 	hub = true, -- survol d'accueil du hub (fontaine puis portails), première arrivée seulement
 	eclosion = true, -- cinématiques d'éclosion (épique court ; légendaire, mythique, cosmique, secret complets)
 	chateau = true, -- entrée et victoire du château
+	tour = true, -- lot 24 : visite guidée des 10 lieux (TourPlan) à la première arrivée d'un profil neuf, puis rejouable depuis le menu Plus
 	watchdog = 4, -- sécurité : au-delà de la durée + ce délai (secondes), la caméra est rendue de force
 }
-Config.CINE_IDS = { "intro", "tutorial", "firstZone", "firstRare" } -- identifiants mémorisés dans la sauvegarde une fois vus
+Config.CINE_IDS = { "intro", "tutorial", "firstZone", "firstRare", "tour" } -- identifiants mémorisés dans la sauvegarde une fois vus
 
 function Config.cineEnabled(name)
 	return Config.Cinematics.enabled == true and Config.Cinematics[name] == true
@@ -29839,7 +29840,423 @@ function Trade.confirmLabel(v, elapsed)
 end
 
 return Trade
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX85"><Properties><string name="Name">HatchFloor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HatchFloor   (éclosion 3D : plancher d'animation par joueur, décision utilisateur du 2026-12-11)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX85"><Properties><string name="Name">TourPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/TourPlan   (lot 24, G_SUIVI_DEMANDES P4-4)
+-- PLAN PUR de la CINÉMATIQUE DE DÉPART (visite guidée des 10 lieux) : aucun service Roblox, aucune Instance, déterministe, jamais d'erreur.
+-- Les positions de caméra sont DÉRIVÉES des repères réels de la carte (Config.Map2, Config.TERR, Config.CAROUSEL, MapGeo.groundY, base du joueur),
+-- jamais écrites en dur ; un repère absent ou invalide prend un repli documenté (REPLI ci-dessous) et le plan reste complet (10 prises).
+-- Toutes les prises sont en coordonnées MONDE (ancre « abs » de Cinematics.client = CFrame identité) : le client n'a qu'à appliquer pos/look.
+-- Sous-titres : courts (<= TEXT_MAX caractères), affichés en ÉCRAN par Cinematics (bandeau bas), jamais en 3D : rien ne passe à travers un mur.
+-- Entrées :
+--   TourPlan.build(Config, geo, base) -> { id = "tour", shots = {...}, fallbacks = { clé du lieu = true si repli } }
+--     geo  = MapGeo.new(Config) (facultatif : sans lui, sol à 0) ;
+--     base = { x, y, z, fx, fz } centre de la base du joueur et direction de sa FAÇADE (vers la place, = LookVector de PlotCF) ; facultatif :
+--            repli = MapGeo.bases[1] (ou Config.Map2.bases[1], ou l'origine) avec une façade tournée vers la place.
+--   TourPlan.shouldAutoPlay(state, ctx) -> bool, raison : première arrivée d'un profil neuf, jamais déjà vue, jamais en combat / château / danger.
+--   TourPlan.seen(state) -> bool (profil corrompu : tout ce qui n'est pas exactement `true` vaut « pas vue »).
+--   TourPlan.check(plan) -> ok, message : contrôle de cohérence (tests et client avant lecture).
+-- Pas de += ni de continue (lanceur lupa).
+local TourPlan = {}
+
+TourPlan.ID = "tour"
+TourPlan.SHOT_SECONDS = 3.4 -- durée d'une prise (10 prises : 34 s, passables à tout moment)
+TourPlan.TEXT_MAX = 84 -- longueur maximale d'un sous-titre (lisible sur téléphone en 2 lignes)
+TourPlan.MAX_TOTAL = 45
+-- Ordre de la visite : on part de la base (4 prises sans grand saut), on traverse la place, puis on va vers les zones lointaines.
+TourPlan.ORDER = { "base", "house", "sell", "upgrades", "shop", "eggs", "kiosk", "pen", "wild", "arena" }
+TourPlan.PLACES = {
+	base = { title = "Ta base", text = "Voici ta base : tes œufs et tes pets y sont à l'abri." },
+	house = { title = "Ta maison", text = "Ta maison grandit avec tes pets : plus elle est grande, plus tu gagnes." },
+	sell = { title = "Vendre", text = "Vends un œuf ou un pet depuis le menu Pets : pièces gagnées, place libérée." },
+	upgrades = { title = "Améliorations", text = "Agrandis ta base et protège-la des voleurs : clôture, alarme, caméra." },
+	shop = { title = "La boutique", text = "Dans la halle, la boutique vend des œufs, des bonus et des objets." },
+	eggs = { title = "Les œufs", text = "Au carrousel, chaque œuf affiche sa rareté et son prix : achète, puis fais éclore." },
+	kiosk = { title = "Le kiosque", text = "Le kiosque et ses vendeurs : chaque étal a sa spécialité." },
+	pen = { title = "L'enclos sauvage", text = "L'enclos sauvage : des œufs sans gardien, parfaits pour débuter." },
+	wild = { title = "Les zones sauvages", text = "Les domaines des brigands : œufs plus rares, gardiens aux aguets !" },
+	arena = { title = "L'arène", text = "L'arène : fais combattre tes pets et grimpe la tour des Dresseurs." },
+}
+
+local function isNum(v)
+	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+
+local function point(t)
+	if type(t) == "table" and isNum(t.x) and isNum(t.z) then
+		return t.x, t.z
+	end
+	return nil
+end
+
+local function groundAt(geo, x, z)
+	if type(geo) == "table" and type(geo.groundY) == "function" then
+		local ok, y = pcall(geo.groundY, x, z)
+		if ok and isNum(y) then
+			return y
+		end
+	end
+	return 0
+end
+
+-- Direction horizontale normalisée (dx, dz) ; repli (0, 1) si nulle.
+local function norm(dx, dz)
+	local d = math.sqrt(dx * dx + dz * dz)
+	if d < 1e-6 then
+		return 0, 1
+	end
+	return dx / d, dz / d
+end
+
+-- Prise « travelling avant » sur un point (x, y, z) : la caméra part de `dist` studs dans la direction (dx, dz) à `h` au-dessus du point et
+-- avance de 30 %, en visant `lookH` au-dessus du point.
+local function framing(x, y, z, dx, dz, dist, h, lookH)
+	local nx, nz = norm(dx, dz)
+	local far, near = dist, dist * 0.7
+	return { x + nx * far, y + h, z + nz * far }, { x + nx * near, y + h * 0.78, z + nz * near }, { x, y + lookH, z }
+end
+
+-- Base du joueur : { x, y, z, fx, fz } (façade normalisée) ; repli sur la première base de la carte, façade vers la place.
+function TourPlan.resolveBase(Config, geo, base)
+	if type(base) == "table" and isNum(base.x) and isNum(base.z) then
+		local fx, fz = norm(isNum(base.fx) and base.fx or 0, isNum(base.fz) and base.fz or 0)
+		if not (isNum(base.fx) and isNum(base.fz)) or (math.abs(base.fx) + math.abs(base.fz)) < 1e-6 then
+			fx, fz = norm(-base.x, -base.z)
+		end
+		return { x = base.x, y = isNum(base.y) and base.y or groundAt(geo, base.x, base.z), z = base.z, fx = fx, fz = fz }, false
+	end
+	local gb = type(geo) == "table" and type(geo.bases) == "table" and geo.bases[1] or nil
+	if type(gb) == "table" and isNum(gb.x) and isNum(gb.z) and isNum(gb.fx) and isNum(gb.fz) then
+		return { x = gb.x, y = groundAt(geo, gb.x, gb.z), z = gb.z, fx = gb.fx, fz = gb.fz }, true
+	end
+	local M = type(Config) == "table" and type(Config.Map2) == "table" and Config.Map2 or {}
+	local bx, bz = point(type(M.bases) == "table" and M.bases[1] or nil)
+	if not bx then
+		bx, bz = 0, -140
+	end
+	local fx, fz = norm(-bx, -bz)
+	return { x = bx, y = groundAt(geo, bx, bz), z = bz, fx = fx, fz = fz }, true
+end
+
+-- Point local de la base (lx à droite, lz vers l'ARRIÈRE : la façade est -Z local, comme PlotCF) -> monde.
+local function baseWorld(b, lx, lz)
+	local rx, rz = -b.fz, b.fx -- vecteur « droite » d'une façade (fx, fz)
+	return b.x + rx * lx - b.fx * lz, b.z + rz * lx - b.fz * lz
+end
+
+function TourPlan.build(Config, geo, base)
+	local C = type(Config) == "table" and Config or {}
+	local M = type(C.Map2) == "table" and C.Map2 or {}
+	local plazaX, plazaZ = point(M.plaza)
+	if not plazaX then
+		plazaX, plazaZ = 0, 0
+	end
+	local fallbacks = {}
+	local b, baseFallback = TourPlan.resolveBase(C, geo, base)
+	if baseFallback then
+		fallbacks.base = true
+	end
+	local shots = {}
+	local function add(key, pos, toPos, look)
+		local p = TourPlan.PLACES[key]
+		shots[#shots + 1] = { key = key, anchor = "abs", pos = pos, toPos = toPos, look = look, toLook = look, dur = TourPlan.SHOT_SECONDS, text = p.text, place = p.title, fade = true }
+	end
+	-- Repère d'un lieu de la carte : (x, z) ou le repli donné (et le lieu est noté dans `fallbacks`).
+	local function landmark(key, t, fbx, fbz)
+		local x, z = point(t)
+		if x then
+			return x, z
+		end
+		fallbacks[key] = true
+		return fbx, fbz
+	end
+
+	-- 1. Base : vue haute de face (devant = côté place).
+	do
+		local p1, p2, lk = framing(b.x, b.y, b.z, b.fx, b.fz, 48, 30, 2)
+		add("base", p1, p2, lk)
+	end
+	-- 2. Maison : au fond de la base (z local +16), vue depuis l'avant-droit de la base.
+	do
+		local hx, hz = baseWorld(b, 0, 16)
+		local dx, dz = baseWorld(b, 14, -14)
+		local p1, p2, lk = framing(hx, b.y, hz, dx - hx, dz - hz, 30, 14, 5)
+		add("house", p1, p2, lk)
+	end
+	-- 3. Vendre : les emplacements d'œufs (Config.padLocal(1..5), première rangée), vus de près.
+	do
+		local lx, lz = -18, -4
+		if type(C.padLocal) == "function" then
+			local ok, ax, az = pcall(C.padLocal, 3)
+			if ok and isNum(ax) and isNum(az) then
+				lx, lz = ax, az
+			else
+				fallbacks.sell = true
+			end
+		else
+			fallbacks.sell = true
+		end
+		local px, pz = baseWorld(b, lx, lz)
+		local dx, dz = baseWorld(b, lx - 6, lz - 12)
+		local p1, p2, lk = framing(px, b.y, pz, dx - px, dz - pz, 16, 9, 1)
+		add("sell", p1, p2, lk)
+	end
+	-- 4. Améliorations : la base entière vue de trois quarts arrière (clôtures, portail, protections tout autour).
+	do
+		local dx, dz = baseWorld(b, -30, 26)
+		local p1, p2, lk = framing(b.x, b.y, b.z, dx - b.x, dz - b.z, 44, 26, 0)
+		add("upgrades", p1, p2, lk)
+	end
+	-- 5. Boutique : la halle (Config.Map2.hall), vue depuis la place, sous le toit.
+	do
+		local x, z = landmark("shop", M.hall, plazaX - 40, plazaZ)
+		local y = groundAt(geo, x, z)
+		local p1, p2, lk = framing(x, y, z, plazaX - x, plazaZ - z, 34, 9, 4)
+		add("shop", p1, p2, lk)
+	end
+	-- 6. Œufs : le carrousel (Config.CAROUSEL), vu en plongée.
+	do
+		local x, z = landmark("eggs", C.CAROUSEL, plazaX + 10, plazaZ)
+		local y = groundAt(geo, x, z)
+		local p1, p2, lk = framing(x, y, z, 0.35, 1, 24, 14, 3)
+		add("eggs", p1, p2, lk)
+	end
+	-- 7. Kiosque (Config.Map2.kiosk), vu depuis le sud de la place.
+	do
+		local x, z = landmark("kiosk", M.kiosk, plazaX + 14, plazaZ + 22)
+		local y = groundAt(geo, x, z)
+		local p1, p2, lk = framing(x, y, z, 0.5, 1, 30, 12, 5)
+		add("kiosk", p1, p2, lk)
+	end
+	-- 8. Enclos sauvage (Config.TERR.wild, sinon Config.Map2.wildPen).
+	do
+		local terr = type(C.TERR) == "table" and C.TERR.wild or nil
+		local x, z = point(terr)
+		if not x then
+			x, z = landmark("pen", M.wildPen, plazaX + 75, plazaZ - 105)
+		end
+		local y = groundAt(geo, x, z)
+		local p1, p2, lk = framing(x, y, z, plazaX - x, plazaZ - z, 34, 18, 1)
+		add("pen", p1, p2, lk)
+	end
+	-- 9. Zones sauvages : le domaine de Gus le plus proche (Config.TERR.gusNW), vu de haut depuis la place (gardien et nids dans le champ).
+	do
+		local terr = type(C.TERR) == "table" and C.TERR.gusNW or nil
+		local x, z = landmark("wild", terr, plazaX - 95, plazaZ - 80)
+		local y = groundAt(geo, x, z)
+		local p1, p2, lk = framing(x, y, z, plazaX - x, plazaZ - z, 70, 40, 0)
+		add("wild", p1, p2, lk)
+	end
+	-- 10. Arène (Config.Map2.arena), vue depuis son entrée.
+	do
+		local a = M.arena
+		local x, z = landmark("arena", a, plazaX - 265, plazaZ + 165)
+		local ex, ez = point(type(a) == "table" and a.entry or nil)
+		if not ex then
+			ex, ez = plazaX, plazaZ
+		end
+		local y = groundAt(geo, x, z)
+		local r = type(a) == "table" and isNum(a.r) and a.r or 42
+		local p1, p2, lk = framing(x, y, z, ex - x, ez - z, r + 34, 34, 2)
+		add("arena", p1, p2, lk)
+	end
+	return { id = TourPlan.ID, shots = shots, fallbacks = fallbacks, skipOnTap = false }
+end
+
+-- Déjà vue ? Seul `true` compte (profil corrompu : chaîne, nombre, table -> « pas vue », jamais d'erreur).
+function TourPlan.seen(state)
+	return type(state) == "table" and type(state.cine) == "table" and state.cine[TourPlan.ID] == true
+end
+
+-- Lecture automatique au premier lancement ? state = instantané client (story.ch, hatched, cine) ; ctx = { enabled, battle, castle, carrying, chased, dead, busy }.
+-- Profil NEUF seulement (chapitre 0, aucune éclosion) : un joueur existant peut la lancer depuis le menu Plus, jamais imposée.
+function TourPlan.shouldAutoPlay(state, ctx)
+	local c = type(ctx) == "table" and ctx or {}
+	if c.enabled ~= true then
+		return false, "désactivée"
+	end
+	if type(state) ~= "table" then
+		return false, "état absent"
+	end
+	if TourPlan.seen(state) then
+		return false, "déjà vue"
+	end
+	local story = type(state.story) == "table" and state.story or {}
+	if story.ch ~= 0 or state.hatched ~= 0 then
+		return false, "profil existant"
+	end
+	return TourPlan.canPlayNow(c)
+end
+
+-- Conditions de lecture (automatique OU depuis le menu) : jamais en combat, au château, avec un œuf porté, poursuivi, mort ou pendant une autre cinématique.
+function TourPlan.canPlayNow(ctx)
+	local c = type(ctx) == "table" and ctx or {}
+	if c.battle == true then
+		return false, "combat"
+	end
+	if c.castle == true then
+		return false, "château"
+	end
+	if c.carrying == true or c.chased == true or c.dead == true then
+		return false, "danger"
+	end
+	if c.busy == true then
+		return false, "occupé"
+	end
+	return true, "ok"
+end
+
+function TourPlan.check(plan)
+	if type(plan) ~= "table" or type(plan.shots) ~= "table" then
+		return false, "plan invalide"
+	end
+	if #plan.shots ~= #TourPlan.ORDER then
+		return false, "nombre de prises"
+	end
+	local total = 0
+	for i, s in ipairs(plan.shots) do
+		if type(s) ~= "table" or s.key ~= TourPlan.ORDER[i] or s.anchor ~= "abs" then
+			return false, "prise " .. i .. " inattendue"
+		end
+		for _, v in ipairs({ s.pos, s.toPos, s.look }) do
+			if type(v) ~= "table" or not (isNum(v[1]) and isNum(v[2]) and isNum(v[3])) then
+				return false, "prise " .. i .. " : coordonnées invalides"
+			end
+		end
+		if s.pos[2] <= s.look[2] then
+			return false, "prise " .. i .. " : caméra sous le point visé"
+		end
+		if type(s.text) ~= "string" or s.text == "" or utf8.len(s.text) == nil or utf8.len(s.text) > TourPlan.TEXT_MAX then
+			return false, "prise " .. i .. " : sous-titre trop long ou vide"
+		end
+		if not isNum(s.dur) or s.dur <= 0 then
+			return false, "prise " .. i .. " : durée"
+		end
+		total = total + s.dur
+	end
+	if total > TourPlan.MAX_TOTAL then
+		return false, "durée totale"
+	end
+	return true, ""
+end
+
+return TourPlan
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX86"><Properties><string name="Name">TooltipsData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/TooltipsData   (lot 24, G_SUIVI_DEMANDES P4-5)
+-- DONNÉES ET RÈGLES PURES des infobulles (aucun service Roblox) : explication courte d'une fonction au survol (souris), à l'appui long (toucher)
+-- ou à la sélection (manette). Le client (Tooltips.client.lua) ne fait qu'afficher le résultat de TooltipsData.resolve.
+-- Deux façons de reconnaître un bouton :
+--   1. par NOM (boutons fixes du HUD, ex. « Nav_shop ») : TooltipsData.BY_NAME ;
+--   2. par le DÉBUT de son texte (lignes de menus créées à la volée : « Vendre 25 », « Agrandir », « Installer », « Ouvrir », « Combattre ») :
+--      TooltipsData.BY_TEXT, comparaison sans accents ni casse, en début de texte seulement (« Revendre » ne déclenche pas « vendre »).
+-- Icônes : clés PNG de Config.ICONS (jamais d'emoji de créature) ; une icône inconnue n'est simplement pas affichée.
+-- Style : pas de += ni de continue (lanceur lupa).
+local TooltipsData = {}
+
+TooltipsData.TEXT_MAX = 90 -- explication courte : 90 caractères au plus (2 lignes sur téléphone)
+TooltipsData.HOVER_DELAY = 0.45 -- secondes de survol avant l'affichage (souris) : pas d'infobulle au simple passage
+TooltipsData.LONG_PRESS = 0.5 -- secondes d'appui (toucher) avant l'affichage ; l'action du bouton n'est alors PAS déclenchée au relâchement
+TooltipsData.SHOW_MAX = 4 -- secondes d'affichage au plus après un appui long ou une sélection manette (le survol, lui, dure tant que la souris reste)
+TooltipsData.MIN_TOUCH = 44 -- taille minimale (pixels) d'une cible tactile ajoutée par ce lot
+
+TooltipsData.BY_NAME = {
+	Nav_shop = { title = "Boutique", text = "Achète des œufs, des bonus et des améliorations.", icon = "r_cadeau" },
+	Nav_dex = { title = "Pets", text = "Ta collection : regarde, équipe ou vends tes pets et tes œufs.", icon = "egg_r1" },
+	Nav_quests = { title = "Missions", text = "Tes objectifs du moment : termine-les pour gagner des récompenses.", icon = "r_parchemin_xp" },
+	Nav_bonus = { title = "Bonus", text = "Cadeaux du jour, calendrier et récompenses à réclamer.", icon = "r_calendrier" },
+	Nav_top = { title = "Top", text = "Les meilleurs joueurs du serveur et ton classement.", icon = "ui_trophee" },
+	Nav_more = { title = "Plus", text = "Réglages, revoir la visite des lieux, rejouer le tutoriel.", icon = "ui_etoile" },
+	ArenaButton = { title = "Arène", text = "Combattre : forme une équipe de pets et affronte la tour des Dresseurs.", icon = "ui_epee" },
+}
+
+-- Ordre important : la première règle dont le préfixe correspond l'emporte.
+TooltipsData.BY_TEXT = {
+	{ prefix = "vendre", title = "Vendre", text = "Tu récupères des pièces et tu libères un emplacement.", icon = "r_coins_s" },
+	{ prefix = "agrandir", title = "Agrandir", text = "Ta base gagne de la place : plus d'œufs et de pets en même temps.", icon = "ui_etoile" },
+	{ prefix = "ameliorer", title = "Améliorer", text = "Rend cet élément plus efficace : revenu, vitesse ou protection.", icon = "ui_etoile" },
+	{ prefix = "installer", title = "Protéger", text = "Installe une protection : les voleurs ont plus de mal à chiper tes œufs.", icon = "ui_bouclier" },
+	{ prefix = "proteger", title = "Protéger", text = "Les voleurs mettent plus longtemps à chiper, ou échouent.", icon = "ui_bouclier" },
+	{ prefix = "ouvrir", title = "Ouvrir", text = "Ouvre-le pour découvrir ce qu'il contient.", icon = "r_coffre" },
+	{ prefix = "combattre", title = "Combattre", text = "Tes pets affrontent l'adversaire tour par tour : le type compte !", icon = "ui_epee" },
+	{ prefix = "acheter", title = "Acheter", text = "Paie avec tes pièces : l'achat est vérifié par le serveur.", icon = "r_coins_s" },
+	{ prefix = "eclore", title = "Faire éclore", text = "L'œuf éclot et révèle un pet : sa rareté est affichée.", icon = "egg_r1" },
+}
+
+-- Minuscules sans accents (lettres françaises courantes), espaces de tête retirés.
+local ACCENTS = {
+	["à"] = "a", ["â"] = "a", ["ä"] = "a", ["é"] = "e", ["è"] = "e", ["ê"] = "e", ["ë"] = "e", ["î"] = "i", ["ï"] = "i",
+	["ô"] = "o", ["ö"] = "o", ["ù"] = "u", ["û"] = "u", ["ü"] = "u", ["ç"] = "c", ["œ"] = "oe",
+	["À"] = "a", ["Â"] = "a", ["É"] = "e", ["È"] = "e", ["Ê"] = "e", ["Î"] = "i", ["Ô"] = "o", ["Ù"] = "u", ["Û"] = "u", ["Ç"] = "c", ["Œ"] = "oe",
+}
+function TooltipsData.fold(s)
+	if type(s) ~= "string" then
+		return ""
+	end
+	local out = s:sub(1, 200):gsub("[%z\1-\127\194-\244][\128-\191]*", function(ch)
+		return ACCENTS[ch] or ch
+	end)
+	out = out:lower():gsub("^[^%w]+", "") -- symboles et espaces de tête (« › Vendre », « 🛒 Acheter ») ignorés
+	return out
+end
+
+-- Infobulle d'un bouton : (nom de l'objet, texte affiché) -> { title, text, icon } ou nil.
+function TooltipsData.resolve(name, text)
+	if type(name) == "string" then
+		local byName = TooltipsData.BY_NAME[name]
+		if byName then
+			return byName
+		end
+	end
+	local f = TooltipsData.fold(text)
+	if f == "" then
+		return nil
+	end
+	for _, rule in ipairs(TooltipsData.BY_TEXT) do
+		if f:sub(1, #rule.prefix) == rule.prefix then
+			local nextCh = f:sub(#rule.prefix + 1, #rule.prefix + 1)
+			if nextCh == "" or not nextCh:match("%a") then -- mot entier (« Ouvrir » oui, « Ouvrirai » non)
+				return rule
+			end
+		end
+	end
+	return nil
+end
+
+-- Contrôle de cohérence (tests) : textes courts, non vides, sans emoji de créature (aucun caractère hors du plan multilingue de base).
+function TooltipsData.check()
+	local function ok(t)
+		return type(t) == "table" and type(t.title) == "string" and t.title ~= "" and type(t.text) == "string" and t.text ~= ""
+			and utf8.len(t.text) ~= nil and utf8.len(t.text) <= TooltipsData.TEXT_MAX and not t.text:find("[\240-\244]") and not t.title:find("[\240-\244]")
+	end
+	for k, t in pairs(TooltipsData.BY_NAME) do
+		if not ok(t) then
+			return false, "BY_NAME." .. tostring(k)
+		end
+	end
+	for i, t in ipairs(TooltipsData.BY_TEXT) do
+		if not ok(t) or type(t.prefix) ~= "string" or TooltipsData.fold(t.prefix) ~= t.prefix then
+			return false, "BY_TEXT[" .. i .. "]"
+		end
+	end
+	return true, ""
+end
+
+-- Position de l'infobulle (pixels) : au-dessus de la cible si la place le permet, sinon en dessous ; toujours dans l'écran (marge 8 px).
+-- target = { x, y, w, h } (coin haut-gauche), size = { w, h } de l'infobulle, screen = { w, h }.
+function TooltipsData.place(target, size, screen)
+	local tx, ty, tw, th = target.x or 0, target.y or 0, target.w or 0, target.h or 0
+	local w, h = size.w or 0, size.h or 0
+	local sw, sh = screen.w or 0, screen.h or 0
+	local m = 8
+	local x = tx + tw / 2 - w / 2
+	local y = ty - h - 6
+	if y < m then
+		y = ty + th + 6
+	end
+	x = math.max(m, math.min(x, sw - w - m))
+	y = math.max(m, math.min(y, sh - h - m))
+	return math.floor(x), math.floor(y)
+end
+
+return TooltipsData
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX87"><Properties><string name="Name">HatchFloor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HatchFloor   (éclosion 3D : plancher d'animation par joueur, décision utilisateur du 2026-12-11)
 -- RÈGLE : chaque joueur a un plancher (rareté) mémorisé dans son profil (champ `hf`, sans changement de version : absent ou invalide = START).
 --   rareté >= plancher : scène 3D complète ; rareté < plancher : révélation rapide (carte seule, sans scène 3D ni machine à sous).
 --   Quand le joueur a VU la scène complète d'un œuf réellement éclos dont la rareté = plancher (jouée jusqu'à la carte SANS « Passer »), le plancher
@@ -29940,7 +30357,7 @@ end
 
 return HatchFloor
 ]]></ProtectedString></Properties></Item></Item></Item>
-<Item class="ServerScriptService" referent="RBX106"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX88"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
+<Item class="ServerScriptService" referent="RBX108"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX90"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
 -- Logique serveur complète de Chipe-Œufs (le serveur décide de tout, le client ne fait qu'afficher).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -37650,7 +38067,7 @@ task.spawn(function()
 end)
 
 print("[Chipe-Œufs] serveur prêt")
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX89"><Properties><string name="Name">Data</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Data
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX91"><Properties><string name="Name">Data</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Data
 -- Sauvegarde DataStore avec VERROU DE SESSION (un joueur ne peut pas être chargé sur 2 serveurs à la fois :
 -- empêche les pertes et duplications quand on change de serveur vite) + classement global.
 -- Les emplacements vides valent `false` (un tableau JSON ne supporte pas les trous).
@@ -38738,7 +39155,7 @@ function Data.pvpTop(season, count)
 end
 
 return Data
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX90"><Properties><string name="Name">Builder</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Builder
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX92"><Properties><string name="Name">Builder</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Builder
 -- Construit TOUT le visuel avec des Parts, matériaux et particules de base Roblox (aucun asset externe).
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -42546,7 +42963,7 @@ function Builder.clearSecurity(plot)
 end
 
 return Builder
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX91"><Properties><string name="Name">Rules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Rules
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX93"><Properties><string name="Name">Rules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Rules
 -- Règles de jeu PURES (aucun service Roblox) : tirages, revenus, durées, capacités.
 -- Config est injectée (Rules.new(Config)) pour que ces règles se testent hors de Roblox (Lune, voir tests/run.luau).
 local Rules = {}
@@ -42807,7 +43224,7 @@ function Rules.new(Config)
 end
 
 return Rules
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX92"><Properties><string name="Name">Diag</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Diag
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX94"><Properties><string name="Name">Diag</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Diag
 -- Classement pur des erreurs de services Roblox (testé hors Roblox). Aucune dépendance.
 local Diag = {}
 
@@ -42820,7 +43237,7 @@ function Diag.isStudioApiError(err)
 end
 
 return Diag
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX93"><Properties><string name="Name">HenQuest</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HenQuest
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">HenQuest</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HenQuest
 -- REFONTE lot 6 : énigme de la Mère Poule côté SERVEUR (étapes guidées : plumes, runes, berceuse). Toutes les règles sont dans ReplicatedStorage/Riddle (pur,
 -- testé) ; ici : l'état par joueur, les prompts, les 4 plumes du jour, la récompense, l'effet collectif et le journal.
 -- Principe : le client n'envoie que des INTENTIONS (« Parler », « Ramasser », toucher une pierre, 4 boutons du dialogue) ; chaque distance, chaque étape,
@@ -43339,7 +43756,7 @@ function HenQuest.new(ctx)
 end
 
 return HenQuest
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX94"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Scenery
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX96"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Scenery
 -- Décor de la carte (REFONTE lot 2 : carte 700 x 500, géométrie de MapGeo) : place du marché, territoires, chemins, eau, château, arène, relief,
 -- secrets. Tout en Parts de base ; les outils de construction de Builder sont injectés (h.part, h.ball, h.tree, h.torch, h.sign). Chaque fonction
 -- retourne le nombre de Parts créées (budget mobile).
@@ -44152,7 +44569,7 @@ function Scenery.secrets(h, parent, cfg)
 end
 
 return Scenery
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">Kiosk</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Kiosk
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX97"><Properties><string name="Name">Kiosk</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Kiosk
 -- LOT 8B-kiosque : KIOSQUE CENTRAL de la place (comptoir face à la halle). Modèle Blender hub.kiosk (id 90238570290603) avec REPLI PROCEDURAL obligatoire :
 -- si le chargement échoue (Assets désactivé, délai, modèle vide, trop lourd, mal dimensionné), un kiosque en Parts de base est construit à la place, avec les
 -- mêmes noms de panneaux, donc les mêmes prompts. 4 interactions par ProximityPrompt (étiquetés « KioskPrompt », attribut KioskAction) :
@@ -44830,7 +45247,7 @@ function Kiosk.handle(player, action, ctx)
 end
 
 return Kiosk
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX96"><Properties><string name="Name">Textures</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Textures (serveur seulement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX98"><Properties><string name="Name">Textures</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Textures (serveur seulement)
 -- Lot « modèles texturés » (pipeline DA « Stylized Semi-Realistic ») : textures des pièces Blender nommées `Nom__RRGGBB__cle`.
 --   cle    = nom du PNG tuilable (tuile, pierre, crepi, bois, herbe, terre, metal, tissu, coquille, rocher, ecorce, feuille) ou oeuf_rN (œufs) ;
 --   RRGGBB = teinte (Color, posée par Assets.colorize) ; les UV sont déjà en studs (une tuile = TILE[cle] studs) : rien n'est re-tuilé ici.
@@ -45157,7 +45574,7 @@ function Textures.new(Config, deps)
 end
 
 return Textures
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX97"><Properties><string name="Name">HubShop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubShop (serveur seulement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX99"><Properties><string name="Name">HubShop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubShop (serveur seulement)
 -- Lot « modèles texturés », ÉTAPE 3 : boutique d'œufs de la halle (egg_shop + présentoirs egg_display par rareté + panneaux price_sign + caisses
 -- egg_crate) et 3 étals de la place (stall_E65050, stall_5AAAF0, stall_FFBE3C). Les modèles REMPLACENT la planche `EggCounter` et les étals
 -- procéduraux de Scenery (détruits seulement quand le modèle est posé : sans modèle, le procédural reste). Le tapis central et la boule de cristal
@@ -45496,7 +45913,7 @@ function HubShop.build(world, Config, deps)
 end
 
 return HubShop
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX98"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX100"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
 -- LOT 16 : 8 VENDEURS PNJ du hub, un par catégorie de la boutique du kiosque. Modèle Blender par vendeur (SellersData.VENDORS[i].asset) avec REPLI
 -- PROCEDURAL obligatoire (étal simple + silhouette + enseigne), mêmes noms de pièces (Etiquette, Lueur), donc mêmes prompts. Ils ne bougent pas, n'interpellent
 -- jamais. Chaque vendeur porte une étiquette flottante (BillboardGui, 60 studs) et un ProximityPrompt « Parler » qui ouvre la boutique du kiosque sur son onglet.
@@ -46000,7 +46417,7 @@ function Sellers.handle(player, action, ctx)
 end
 
 return Sellers
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX99"><Properties><string name="Name">Activities</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Activities
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX101"><Properties><string name="Name">Activities</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Activities
 -- LOT 23 : ACTIVITÉS SECONDAIRES ET ÉVÉNEMENTS, partie serveur. Le serveur décide de TOUT : apparition des coffres, PV du boss, dégâts, couveuse,
 -- plafonds du jour, récompenses (contenu fixe, calculé ici et affiché tel quel par le client). Règles pures : Shared/ActivitiesRules ; données :
 -- Shared/ActivitiesData. Branché dans Main.server.lua par UN bloc court (« -- >>> ACTIVITES (lot 23) ») qui passe les fonctions de Main dans `ctx`.
@@ -46781,7 +47198,7 @@ function Activities.start(ctx)
 end
 
 return Activities
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX100"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX102"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
 -- LOT 14 : transport du classé en direct. Toutes les décisions sont dans ReplicatedStorage/Shared/Ranked (pur) ; ce module ne fait que
 -- les appliquer avec un RUNTIME INJECTÉ (tests : faux runtime de tests/lot14.luau ; jeu : PvpLive.robloxRuntime, MemoryStore + TeleportService).
 -- Aucun yield ici en dehors des appels au runtime ; chaque appel réseau est dans un pcall (une panne MemoryStore = un tour sans effet,
@@ -47477,7 +47894,7 @@ function PvpLive.robloxRuntime(Config, hooks)
 end
 
 return PvpLive
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX101"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX103"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
 -- Lot 8B-décor : pose des modèles Blender de DÉCOR DE CARTE (lots 15, 16, 17) avec repli procédural. Données : ReplicatedStorage/Shared/DecorData.
 --   Decor.plan(G, config, data, deps)          : plan PUR (aucun Instance) : positions, rotations, empreintes ; déterministe ; testé hors de Roblox.
 --   Decor.build(parent, G, config, deps)       : charge les modèles manquants (Assets.loadMany : lots parallèles, délai, un nouvel essai), pose chaque exemplaire
@@ -48838,7 +49255,7 @@ function Decor.refresh(handle)
 end
 
 return Decor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX102"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX104"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
 -- Place le décor intérieur d'une maison selon son niveau (données : ReplicatedStorage/Shared/HouseDecorData).
 --   HouseDecor.apply(houseModel, level, config) -> rapport { placed, kept, removed, loaded, fallback, parts }
 --   * idempotent : rappeler apply avec le même niveau ne crée rien ; monter de niveau ajoute seulement le nouveau décor ;
@@ -49067,7 +49484,7 @@ function HouseDecor.resetCache()
 end
 
 return HouseDecor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX103"><Properties><string name="Name">TradeSys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/TradeSys   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX105"><Properties><string name="Name">TradeSys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/TradeSys   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
 -- Partie SERVEUR des échanges : demandes, fenêtre à deux côtés, confirmations, transaction, journal d'audit. Les règles pures sont dans Shared/Trade (testées).
 -- Tout passe par UNE action client (« trade », table { op = ... }) que Main enregistre ; le serveur répond sur le RemoteEvent « Trade » (serveur -> client).
 -- Le client n'envoie que des intentions : userId visé, liste d'emplacements, pièces, version vue. Tout est revalidé ici (anti-rafale par joueur compris).
@@ -49585,7 +50002,7 @@ function TradeSys.new(deps)
 end
 
 return TradeSys
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX104"><Properties><string name="Name">Protections</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Protections (LOT 22 : protections de base achetables, en pièces et en Robux, quantités limitées)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX106"><Properties><string name="Name">Protections</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Protections (LOT 22 : protections de base achetables, en pièces et en Robux, quantités limitées)
 -- Règles pures : Shared/Defense ; données : Config.PROTECTIONS ; Main n'a qu'un bloc délimité « PROTECTIONS (lot 22) » (require, init, actions, livraison des reçus).
 -- Ce module :
 --   * valide CHAQUE achat (pièces : protBuy ; Robux : protRobux -> invite, puis livraison par ProcessReceipt via Protections.grant) et chaque entretien (protRepair) ;
@@ -50015,7 +50432,7 @@ function Protections.init(deps)
 end
 
 return Protections
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX105"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX107"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
 -- LOT 9 : 12 métriques de rythme envoyées à AnalyticsService (Creator Hub > Analytics), SANS donnée personnelle (aucun nom, aucun identifiant
 -- en champ : AnalyticsService rattache lui-même l'événement au joueur). Tout appel est sous pcall ; service indisponible (Studio, panne) = rien.
 -- Débit : au plus 1 événement par seconde et par joueur (file de 16 par joueur, la plus ancienne jetée au-delà), vidée par Telemetry.step.
@@ -50241,7 +50658,7 @@ end
 
 return Telemetry
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="StarterPlayer" referent="RBX133"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX132"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX107"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
+<Item class="StarterPlayer" referent="RBX136"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX135"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX109"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
 -- Interface 100 % générée par code (aucune image à importer).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -52214,6 +52631,9 @@ function render()
 		if Config.Cinematics.replay and Config.cineEnabled("intro") then
 			addRow({ icon = "🎬", title = "Revoir l'intro", desc = "La ferme, Mère Poule et le but du jeu (tu peux la passer).", btn = "Lancer", btnColor = COL.green, onClick = replay("intro") })
 		end
+		if Config.Cinematics.replay and Config.cineEnabled("tour") then -- lot 24 : visite guidée des 10 lieux (jamais en combat, au château ou en danger)
+			addRow({ icon = "🗺️", title = "Revoir la visite des lieux", desc = "Base, maison, boutique, œufs, kiosque, enclos, zones sauvages, arène (tu peux la passer).", btn = "Lancer", btnColor = COL.green, onClick = replay("tour") })
+		end
 		if Config.ONBOARDING.enabled and Config.Cinematics.replay then -- tutoriel unifié : la séquence guidée (7 étapes) est rejouable depuis ce bouton
 			local running = state and type(state.onb) == "table"
 			addRow({
@@ -52335,7 +52755,7 @@ local navBar = make("Frame", { Size = UDim2.fromOffset(Layout.NAV_BUTTON, #navDe
 make("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, Layout.NAV_GAP), HorizontalAlignment = Enum.HorizontalAlignment.Center }, navBar)
 local navDots = {}
 for _, n in ipairs(navDefs) do
-	local b = make("TextButton", { Size = UDim2.fromOffset(52, 52), BackgroundColor3 = COL.pill, BackgroundTransparency = 0.1, Text = "", AutoButtonColor = true }, navBar)
+	local b = make("TextButton", { Name = "Nav_" .. n[1], Size = UDim2.fromOffset(52, 52), BackgroundColor3 = COL.pill, BackgroundTransparency = 0.1, Text = "", AutoButtonColor = true }, navBar)
 	corner(b, 14)
 	pressFx(b)
 	local navStyle = glossy(b, Config.UI.nav[n[1]], 14, 3)
@@ -52369,6 +52789,19 @@ end)
 local skipBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 3), Size = UDim2.fromOffset(62, 18), BackgroundColor3 = COL.panel, Text = "Passer ›", Font = FONT, TextSize = 12, TextColor3 = COL.text, Visible = false, ZIndex = 3 }, objCard)
 corner(skipBtn, 9)
 local refreshObjective
+-- lot 24 : pendant une cinématique (visite des lieux), la carte d'objectif est masquée ; elle revient à la fin : la visite s'enchaîne sur le tutoriel
+objCard:GetPropertyChangedSignal("Visible"):Connect(function()
+	if objCard.Visible and player:GetAttribute("CineActive") == true then
+		objCard.Visible = false
+	end
+end)
+player:GetAttributeChangedSignal("CineActive"):Connect(function()
+	if player:GetAttribute("CineActive") == true then
+		objCard.Visible = false
+	elseif refreshObjective then
+		pcall(refreshObjective)
+	end
+end)
 skipBtn.Activated:Connect(function()
 	if state and type(state.onb) == "table" then
 		RAction:FireServer("onbSkip") -- lot 17 : le serveur termine le tutoriel ; l'objectif disparaît au prochain état reçu
@@ -53860,7 +54293,7 @@ do
 		end
 	end)
 end
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX108"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX110"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
 -- Animations locales (aucun coût réseau). Chaque animation est activable dans Config.Animations et exécutée par Easing.guard :
 -- sous pcall, et désactivée pour la session si elle lève une erreur. Les valeurs (courbes, phases, confettis) viennent du module
 -- pur Easing, testé hors de Roblox. Aucune animation n'est nécessaire au gameplay.
@@ -54528,7 +54961,7 @@ task.spawn(function()
 		end)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX109"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX111"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
 -- Cinématiques courtes, aux moments clés seulement : intro (la ferme, Mère Poule, les œufs, le but) et mini tutoriel au premier lancement,
 -- première zone débloquée, premier pet rare. Toutes skippables (bouton, Entrée, manette B), réglables dans Config.Cinematics, exécutées
 -- sous pcall (Easing.guard), et JAMAIS bloquantes : le joueur garde le contrôle de son personnage, le jeu continue, la caméra est
@@ -54551,6 +54984,8 @@ local CinematicKitMod = require(Shared:WaitForChild("CinematicKit"))
 local Kit = CinematicKitMod.new(Easing, Cinema)
 local Castle = require(Shared:WaitForChild("Castle"))
 local ZoneIntro = require(Shared:WaitForChild("ZoneIntro")) -- mission vol/gardiens : cinématique de première entrée dans chaque zone
+local TourPlan = require(Shared:WaitForChild("TourPlan")) -- lot 24 : visite guidée des 10 lieux (plan pur, repères réels de la carte)
+local MapGeo = require(Shared:WaitForChild("MapGeo"))
 local UpgradeMod = require(Shared:WaitForChild("Upgrade")).new(Config, Easing)
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RAction = Remotes:WaitForChild("Action")
@@ -54564,6 +54999,7 @@ local bound = false
 local state = nil
 local lastCh = nil
 local failed = {}
+local tryTour = nil -- lot 24 : visite guidée (définie plus bas, après le suivi du danger)
 
 ---------------------------------------------------------------- Interface : barres de cinéma, légende, bouton Passer
 local gui = Instance.new("ScreenGui")
@@ -54586,6 +55022,14 @@ local function bar(anchorY, height)
 	return f
 end
 local topBar, bottomBar = bar(0, 0.09), bar(1, 0.2)
+do -- lot 24 : bandeau haut d'au moins 60 px (boutons Passer de 44 px lisibles et touchables sur téléphone), bandeau bas d'au moins 72 px (sous-titres)
+	local c1 = Instance.new("UISizeConstraint")
+	c1.MinSize = Vector2.new(0, 60)
+	c1.Parent = topBar
+	local c2 = Instance.new("UISizeConstraint")
+	c2.MinSize = Vector2.new(0, 72)
+	c2.Parent = bottomBar
+end
 
 local caption = Instance.new("TextLabel")
 caption.BackgroundTransparency = 1
@@ -54619,7 +55063,7 @@ local function button(text, xOffset, width)
 	local b = Instance.new("TextButton")
 	b.AnchorPoint = Vector2.new(1, 0.5)
 	b.Position = UDim2.new(1, xOffset, 0.5, 0)
-	b.Size = UDim2.fromOffset(width, 34)
+	b.Size = UDim2.fromOffset(width, 44) -- lot 24 : cible tactile >= 44 px
 	b.BackgroundColor3 = Color3.fromRGB(255, 210, 63)
 	b.TextColor3 = Color3.fromRGB(43, 34, 0)
 	b.Font = Enum.Font.GothamBold
@@ -54631,8 +55075,8 @@ local function button(text, xOffset, width)
 	c.Parent = b
 	return b
 end
-local skipBtn = button("Passer ▶", -12, 110)
-local skipAllBtn = button("Tout passer", -132, 120)
+local skipBtn = button("Passer ▶", -12, 120)
+local skipAllBtn = button("Tout passer", -142, 130)
 skipAllBtn.BackgroundColor3 = Color3.fromRGB(75, 91, 81)
 skipAllBtn.TextColor3 = Color3.fromRGB(244, 255, 246)
 
@@ -54655,7 +55099,17 @@ titleLimit.MaxTextSize = 54
 titleLimit.MinTextSize = 18
 titleLimit.Parent = titleCard
 
-local TITLES = { intro = "🎬 Il était une fois…", tutorial = "🎓 Comment jouer", firstZone = "🔓 Nouveau domaine", firstRare = "✨ Pet rare !" }
+local TITLES = { intro = "🎬 Il était une fois…", tutorial = "🎓 Comment jouer", firstZone = "🔓 Nouveau domaine", firstRare = "✨ Pet rare !", tour = "Visite des lieux" }
+
+-- Lot 24 : fondu au noir entre deux prises éloignées (prises `fade = true` de la visite), jamais cliquable.
+local fadeFrame = Instance.new("Frame")
+fadeFrame.Size = UDim2.fromScale(1, 1)
+fadeFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+fadeFrame.BackgroundTransparency = 1
+fadeFrame.BorderSizePixel = 0
+fadeFrame.Active = false
+fadeFrame.ZIndex = 0
+fadeFrame.Parent = gui
 
 ---------------------------------------------------------------- Caméra : toujours restituée
 local function takeCamera()
@@ -54688,8 +55142,10 @@ local function exitCinematic()
 	end
 	pcall(giveCameraBack)
 	gui.Enabled = false
+	fadeFrame.BackgroundTransparency = 1
 	activeId = nil
 	plans = {}
+	player:SetAttribute("CineActive", nil) -- lot 24 : le HUD (carte d'objectif, infobulles) réapparaît : la visite s'enchaîne sur le tutoriel
 end
 
 -- Sortie de secours : quoi qu'il arrive, tout s'arrête et la caméra revient au joueur. Rien n'est considéré comme vu.
@@ -54727,6 +55183,9 @@ end
 
 local anchors = {
 	arena = function()
+		return CFrame.new(0, 0, 0)
+	end,
+	abs = function() -- lot 24 : prises en coordonnées monde (TourPlan)
 		return CFrame.new(0, 0, 0)
 	end,
 	hen = function()
@@ -54799,7 +55258,11 @@ local function onShot(id, index)
 	caption.Text = shot.text
 	caption.TextTransparency = 1
 	TweenService:Create(caption, TweenInfo.new(0.3), { TextTransparency = 0 }):Play()
-	header.Text = (TITLES[id] or ZoneIntro.title(id) or "🎬") .. "   " .. index .. "/" .. #plan.seq.shots
+	header.Text = (TITLES[id] or ZoneIntro.title(id) or "🎬") .. (shot.place and (" : " .. shot.place) or "") .. "   " .. index .. "/" .. #plan.seq.shots
+	if shot.fade and index > 1 then -- lot 24 : changement de lieu adouci (noir bref puis retour)
+		fadeFrame.BackgroundTransparency = 0
+		TweenService:Create(fadeFrame, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
+	end
 	if shot.title then
 		titleCard.Text = shot.title
 		titleCard.TextTransparency = 1
@@ -54877,6 +55340,7 @@ local function safeStep()
 end
 
 local function enter()
+	player:SetAttribute("CineActive", true) -- lot 24 : attribut LOCAL (jamais lu par le serveur) : masque la carte d'objectif et les infobulles
 	gui.Enabled = true
 	skipAllBtn.Visible = false
 	takeCamera()
@@ -55014,6 +55478,11 @@ local function onFirstState()
 	end
 	task.wait(1.5) -- laisse le jeu s'afficher
 	if not state or state.story.ch ~= 0 or state.hatched ~= 0 then
+		return
+	end
+	-- lot 24 : la VISITE GUIDÉE des 10 lieux remplace l'intro conte à la toute première arrivée (une seule cinématique, puis le tutoriel en 7 étapes) ;
+	-- si le joueur est occupé (combat, château, danger), elle est retentée quelques fois puis remise à la prochaine connexion (jamais marquée vue sans avoir démarré).
+	if tryTour and tryTour(true) then
 		return
 	end
 	-- vague 1 (A4-01 / A3-B1) : l'intro ne se joue qu'à la TOUTE PREMIÈRE arrivée (mémorisée dès son démarrage, même si le joueur part avant la fin) ;
@@ -55224,6 +55693,156 @@ task.spawn(function()
 	end
 end)
 
+---------------------------------------------------------------- Lot 24 : VISITE GUIDÉE des 10 lieux (cinématique de départ, P4-4)
+-- Plan pur TourPlan (repères réels : Config.Map2, Config.TERR, Config.CAROUSEL, MapGeo, base du joueur ; repli si un repère manque). Lecture par le même
+-- directeur que les autres cinématiques : skippable (bouton 44 px, toucher, Entrée, manette B), caméra rendue quoi qu'il arrive (fin, passage, erreur,
+-- délai de sécurité, mort, attaque, combat, château). Mémorisée côté serveur (d.cine.tour, liste blanche Config.CINE_IDS, profil assaini par Data)
+-- DÈS SON DÉMARRAGE : un départ en cours de route ne la rejoue pas ; rejouable depuis le menu Plus.
+local battle = { active = false, at = -100 }
+task.spawn(function()
+	local rb = Remotes:WaitForChild("Battle", 30)
+	if not rb then
+		return
+	end
+	rb.OnClientEvent:Connect(function(msg)
+		local k = type(msg) == "table" and msg.k or nil
+		if k == "start" or k == "turn" or k == "pick" or k == "picked" then
+			battle.active, battle.at = true, os.clock()
+			if director.current and director.current.id == TourPlan.ID then
+				emergency("combat") -- un combat démarre : la visite s'arrête, la caméra revient au joueur
+			end
+		elseif k == "end" then
+			battle.active, battle.at = false, os.clock()
+		end
+	end)
+end)
+
+local function tourCtx()
+	local d = dangerCtx(true)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local castle = false
+	if root then
+		local okZone, zone = pcall(Config.lightingZoneAt, root.Position.X, root.Position.Z)
+		castle = (okZone and zone == "castle") or Castle.roomAt(root.Position.X, root.Position.Z) ~= nil
+	end
+	local carry = player:GetAttribute("Carry")
+	return {
+		enabled = Config.cineEnabled("tour"),
+		battle = battle.active and os.clock() - battle.at < 90,
+		castle = castle,
+		carrying = (type(carry) == "number" and carry > 0) or (state ~= nil and type(state.carry) == "number" and state.carry > 0),
+		chased = d.chased,
+		dead = d.dead,
+		busy = director.isActive(),
+	}
+end
+
+-- Base du joueur (PlotCF : centre et façade) pour le plan ; nil = repli du plan (première base de la carte).
+local function tourBase()
+	local cf = plotCFrame()
+	if not cf then
+		return nil
+	end
+	local look = cf.LookVector
+	return { x = cf.Position.X, y = cf.Position.Y, z = cf.Position.Z, fx = look.X, fz = look.Z }
+end
+
+local function startTour()
+	local okPlan, plan = pcall(function()
+		return TourPlan.build(Config, MapGeo.new(Config), tourBase())
+	end)
+	if not okPlan or not TourPlan.check(plan) then
+		warn("[Cinematics] visite : plan invalide (" .. tostring(plan) .. ")")
+		return false
+	end
+	return begin(TourPlan.ID, plan, {}, false)
+end
+
+-- Première arrivée : true si la visite a démarré OU est remise à plus tard dans cette session (le joueur est occupé) ; false = pas de visite (intro classique).
+tryTour = function(auto)
+	if not auto then
+		return false
+	end
+	local okPlay, why = TourPlan.shouldAutoPlay(state, tourCtx())
+	if okPlay then
+		if startTour() then
+			markSeen(TourPlan.ID)
+			markSeen("intro") -- l'intro conte n'est pas jouée en plus (une seule cinématique de départ) ; elle reste dans le menu Plus
+			return true
+		end
+		return false
+	end
+	if why == "combat" or why == "château" or why == "danger" or why == "occupé" then
+		task.spawn(function()
+			for _ = 1, 45 do
+				task.wait(2)
+				local again, reason = TourPlan.shouldAutoPlay(state, tourCtx())
+				if again then
+					if startTour() then
+						markSeen(TourPlan.ID)
+						markSeen("intro")
+					end
+					return
+				end
+				if not (reason == "combat" or reason == "château" or reason == "danger" or reason == "occupé") then
+					return
+				end
+			end
+		end)
+		return true
+	end
+	return false
+end
+
+-- Pendant la visite : entrée au château ou combat = arrêt immédiat (caméra rendue).
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		if director.current and director.current.id == TourPlan.ID then
+			local c = tourCtx()
+			if c.castle or c.battle or c.dead then
+				emergency("visite interrompue")
+			end
+		end
+	end
+end)
+
+-- Message bref quand la visite est demandée depuis le menu alors que le joueur est occupé (aucune cinématique imposée en plein danger).
+local notice = Instance.new("TextLabel")
+notice.Name = "TourNotice"
+notice.AnchorPoint = Vector2.new(0.5, 0)
+notice.Position = UDim2.new(0.5, 0, 0, 70)
+notice.Size = UDim2.fromOffset(320, 44)
+notice.BackgroundColor3 = Color3.fromRGB(32, 30, 48)
+notice.BackgroundTransparency = 0.1
+notice.TextColor3 = Color3.fromRGB(255, 244, 220)
+notice.Font = Enum.Font.GothamBold
+notice.TextSize = 15
+notice.TextWrapped = true
+notice.Visible = false
+notice.Active = false
+notice.Text = ""
+do
+	local ng = Instance.new("ScreenGui")
+	ng.Name = "ChipeCineNotice"
+	ng.ResetOnSpawn = false
+	ng.DisplayOrder = 61
+	ng.Parent = player:WaitForChild("PlayerGui")
+	notice.Parent = ng
+	local nc = Instance.new("UICorner")
+	nc.CornerRadius = UDim.new(0, 10)
+	nc.Parent = notice
+end
+local function showNotice(text)
+	notice.Text = text
+	notice.Visible = true
+	task.delay(3, function()
+		if notice.Text == text then
+			notice.Visible = false
+		end
+	end)
+end
+
 -- Revoir (menu Plus) : événement local déclenché par l'interface.
 local replay = Instance.new("BindableEvent")
 replay.Name = "ReplayCinematic"
@@ -55238,9 +55857,16 @@ replay.Event:Connect(function(kind)
 		end
 	elseif kind == "tutorial" then
 		begin("tutorial", Config.CINE.tutorial, {}, false)
+	elseif kind == TourPlan.ID then -- lot 24 : revoir la visite des lieux (mêmes garde-fous : jamais en combat, au château ou en danger)
+		local okNow = TourPlan.canPlayNow(tourCtx())
+		if not okNow then
+			showNotice("La visite sera possible hors combat, hors château et sans danger.")
+		elseif not startTour() then
+			showNotice("La visite n'est pas disponible pour l'instant.")
+		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX110"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX112"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
 -- Ambiance propre à chaque zone : en entrant dans un domaine (ou en revenant à l'arène), l'éclairage, l'atmosphère et la teinte de l'image
 -- glissent doucement vers les réglages de Config.LIGHTING (zone de lumière : Config.lightingZoneAt ; modification locale : n'affecte que ce joueur). Coupable avec
 -- Config.Animations.zoneAmbience. Une erreur désactive l'ambiance pour la session sans gêner le jeu.
@@ -55386,7 +56012,7 @@ task.spawn(function()
 		task.wait(0.5)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX111"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX113"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
 -- Masque les zones (territoires) éloignées du joueur : au-delà de Config.Culling.cullAt studs du bord d'une zone, ses Parts passent en transparence locale totale
 -- (LocalTransparencyModifier = 1) et ses lumières, particules, faisceaux, feux et étiquettes sont coupés ; en dessous de showAt, tout revient. Rien n'est détruit ni
 -- déplacé : les collisions et la réplication serveur ne changent pas. Découpé en lots par image, coupé par Config.Culling.enabled = false.
@@ -55469,7 +56095,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX112"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX114"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
 -- Niveau de détail des effets (lot graphismes, budget mobile) : au plus Config.GRAPHICS.perf.maxPointLights PointLight de la carte sont allumées (les plus proches de la
 -- caméra, à moins de lightRange studs, choix de Graphics.selectLights) ; les émetteurs de particules, faisceaux, feux, fumées et étincelles au-delà de fxCullAt studs sont
 -- coupés et rallumés sous fxShowAt (hystérésis de Culling.decide). Rien n'est détruit ni déplacé ; seules les propriétés Enabled changent, et SEULEMENT pour les objets que ce
@@ -55581,7 +56207,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX113"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX115"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
 -- Applique ReplicatedStorage/EggAura (pur, testé) : chaque œuf taggé « EggAura » par Builder.egg (tapis, portés, posés, nids) reçoit, s'il est parmi les plus
 -- proches de la caméra, un halo néon de la couleur de sa rareté (pulsation lente) ; un œuf protégé (attribut ShieldUntil dans le futur : bouclier de base ;
 -- attribut Guarded : nid surveillé par un gardien) reçoit en plus une bulle translucide. AUCUNE PointLight (budget de LightLod : <= 4 allumées).
@@ -55756,7 +56382,7 @@ conn = RunService.RenderStepped:Connect(function()
 		folder:Destroy()
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX114"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Music (graphismes 9 : musique par zone). Applique ReplicatedStorage/Music (pur, testé).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX116"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Music (graphismes 9 : musique par zone). Applique ReplicatedStorage/Music (pur, testé).
 -- Une piste par zone (hub, arène, château) d'après Config.lightingZoneAt, volume bas (Config.MUSIC.volume, plafond 0,3), fondus enchaînés, coupée pendant un combat
 -- (panneau ArenaPanel de BattleGui visible : lu, jamais modifié), respect de Config.SOUNDS_ENABLED et du volume général du menu Plus (attribut local MasterVolume
 -- posé par Client.client.lua ; 0 = muet). Sans aucune piste approuvée (ids vides), le script s'arrête aussitôt : prêt mais muet, aucun Sound créé.
@@ -55831,7 +56457,230 @@ while true do
 		break
 	end
 end
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX115"><Properties><string name="Name">ProtectionsUi</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/ProtectionsUi (LOT 22 : boutique des protections de la base)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX117"><Properties><string name="Name">Tooltips</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Tooltips   (lot 24, G_SUIVI_DEMANDES P4-5)
+-- INFOBULLES courtes et non intrusives : survol de la souris (après TooltipsData.HOVER_DELAY), APPUI LONG au toucher (TooltipsData.LONG_PRESS, l'action
+-- du bouton n'est alors pas déclenchée au relâchement) et sélection à la MANETTE. Explications : vendre, agrandir, protéger, ouvrir, combattre, et les
+-- boutons fixes du HUD (Nav_*). Règles et textes : module pur TooltipsData (testé hors de Roblox) ; icônes PNG publiées par le serveur (dossier Icons),
+-- jamais d'emoji de créature. L'infobulle ne capte aucune entrée (Active = false) et se masque pendant une cinématique (attribut local CineActive).
+-- Purement visuel : aucune action serveur, aucun état sauvegardé.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local GuiService = game:GetService("GuiService")
+
+local player = Players.LocalPlayer
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local TooltipsData = require(Shared:WaitForChild("TooltipsData"))
+local IconKeys = require(Shared:WaitForChild("IconKeys"))
+local playerGui = player:WaitForChild("PlayerGui")
+
+local tipGui = Instance.new("ScreenGui")
+tipGui.Name = "ChipeTips"
+tipGui.ResetOnSpawn = false
+tipGui.IgnoreGuiInset = false
+tipGui.DisplayOrder = 70
+tipGui.Parent = playerGui
+
+local W, H = 260, 74
+local frame = Instance.new("Frame")
+frame.Name = "Tip"
+frame.Size = UDim2.fromOffset(W, H)
+frame.BackgroundColor3 = Color3.fromRGB(32, 30, 48)
+frame.BackgroundTransparency = 0.08
+frame.BorderSizePixel = 0
+frame.Active = false
+frame.Visible = false
+frame.ZIndex = 50
+frame.Parent = tipGui
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = frame
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(255, 210, 63)
+stroke.Thickness = 2
+stroke.Parent = frame
+
+local icon = Instance.new("ImageLabel")
+icon.BackgroundTransparency = 1
+icon.Position = UDim2.fromOffset(10, 10)
+icon.Size = UDim2.fromOffset(30, 30)
+icon.ScaleType = Enum.ScaleType.Fit
+icon.Active = false
+icon.ZIndex = 51
+icon.Parent = frame
+
+local title = Instance.new("TextLabel")
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBold
+title.TextSize = 15
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextColor3 = Color3.fromRGB(255, 214, 120)
+title.Active = false
+title.ZIndex = 51
+title.Parent = frame
+
+local body = Instance.new("TextLabel")
+body.BackgroundTransparency = 1
+body.Font = Enum.Font.Gotham
+body.TextSize = 14
+body.TextWrapped = true
+body.TextXAlignment = Enum.TextXAlignment.Left
+body.TextYAlignment = Enum.TextYAlignment.Top
+body.TextColor3 = Color3.fromRGB(244, 240, 230)
+body.Active = false
+body.ZIndex = 51
+body.Parent = frame
+
+local current = nil -- bouton dont l'infobulle est affichée
+local token = 0 -- invalide les affichages différés devenus obsolètes
+local attached = setmetatable({}, { __mode = "k" })
+
+local function iconUrl(key)
+	local ok, url = pcall(IconKeys.urlOf, ReplicatedStorage:FindFirstChild("Icons"), Config.ICONS, key)
+	return ok and url or nil
+end
+
+local function hide(btn)
+	if btn ~= nil and current ~= btn then
+		return
+	end
+	token += 1
+	current = nil
+	frame.Visible = false
+end
+
+local function show(btn, info, autoHide)
+	if player:GetAttribute("CineActive") == true or not btn.Parent then
+		return
+	end
+	local url = info.icon and iconUrl(info.icon) or nil
+	icon.Image = url or ""
+	icon.Visible = url ~= nil
+	local left = url and 48 or 12
+	title.Position = UDim2.fromOffset(left, 6)
+	title.Size = UDim2.new(1, -left - 10, 0, 18)
+	body.Position = UDim2.fromOffset(left, 25)
+	body.Size = UDim2.new(1, -left - 10, 1, -29)
+	title.Text = info.title
+	body.Text = info.text
+	local inset = GuiService:GetGuiInset()
+	local sg = btn:FindFirstAncestorOfClass("ScreenGui")
+	local dy = (sg and sg.IgnoreGuiInset) and -inset.Y or 0
+	local screen = tipGui.AbsoluteSize
+	local x, y = TooltipsData.place({ x = btn.AbsolutePosition.X, y = btn.AbsolutePosition.Y + dy, w = btn.AbsoluteSize.X, h = btn.AbsoluteSize.Y }, { w = W, h = H }, { w = screen.X, h = screen.Y })
+	frame.Position = UDim2.fromOffset(x, y)
+	frame.BackgroundTransparency = 1
+	frame.Visible = true
+	current = btn
+	TweenService:Create(frame, TweenInfo.new(0.15, Enum.EasingStyle.Quad), { BackgroundTransparency = 0.08 }):Play()
+	token += 1
+	if autoHide then
+		local mine = token
+		task.delay(TooltipsData.SHOW_MAX, function()
+			if token == mine then
+				hide(btn)
+			end
+		end)
+	end
+end
+
+local function infoOf(btn)
+	local ok, info = pcall(TooltipsData.resolve, btn.Name, btn.Text)
+	return ok and info or nil
+end
+
+local function attach(btn)
+	if attached[btn] then
+		return
+	end
+	if btn:IsDescendantOf(tipGui) then
+		return
+	end
+	local cine = playerGui:FindFirstChild("ChipeCine")
+	if cine and btn:IsDescendantOf(cine) then
+		return
+	end
+	attached[btn] = true
+	local hovering, pressAt, blocked = false, nil, false
+	btn.MouseEnter:Connect(function()
+		hovering = true
+		local mine = token
+		task.delay(TooltipsData.HOVER_DELAY, function()
+			local info = hovering and token == mine and infoOf(btn)
+			if info then
+				show(btn, info, false)
+			end
+		end)
+	end)
+	btn.MouseLeave:Connect(function()
+		hovering = false
+		hide(btn)
+	end)
+	btn.InputBegan:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		local at = os.clock()
+		pressAt = at
+		task.delay(TooltipsData.LONG_PRESS, function()
+			local info = pressAt == at and infoOf(btn)
+			if info and btn.Interactable then
+				blocked = true
+				task.delay(TooltipsData.SHOW_MAX + 1, function() -- filet : si le relâchement n'arrive jamais, le bouton redevient utilisable
+					if blocked then
+						blocked = false
+						btn.Interactable = true
+					end
+				end)
+				btn.Interactable = false -- appui long = « explique-moi » : le relâchement ne déclenche pas l'action
+				show(btn, info, true)
+			end
+		end)
+	end)
+	btn.InputEnded:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		pressAt = nil
+		if blocked then
+			blocked = false
+			task.delay(0.15, function()
+				btn.Interactable = true -- seul l'état posé par l'appui long est rendu (un bouton désactivé par le jeu le reste)
+			end)
+		end
+	end)
+	btn.SelectionGained:Connect(function()
+		local info = infoOf(btn)
+		if info then
+			show(btn, info, true)
+		end
+	end)
+	btn.SelectionLost:Connect(function()
+		hide(btn)
+	end)
+end
+
+local function consider(obj)
+	if obj.ClassName == "TextButton" or obj.ClassName == "ImageButton" then
+		task.defer(function() -- le texte d'une ligne de menu est parfois posé juste après la création
+			if obj.Parent and (TooltipsData.BY_NAME[obj.Name] or infoOf(obj)) then
+				pcall(attach, obj)
+			end
+		end)
+	end
+end
+
+for _, d in ipairs(playerGui:GetDescendants()) do
+	consider(d)
+end
+playerGui.DescendantAdded:Connect(consider)
+player:GetAttributeChangedSignal("CineActive"):Connect(function()
+	if player:GetAttribute("CineActive") == true then
+		hide(nil)
+	end
+end)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX118"><Properties><string name="Name">ProtectionsUi</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/ProtectionsUi (LOT 22 : boutique des protections de la base)
 -- Ouverture : menu de la base (ligne « Protections de la base » de Client.client.lua, via l'événement local ReplicatedStorage.OpenProtections) ou invite locale
 -- « Protections » sur le panneau récapitulatif posé devant sa propre base (tag ProtSign). AFFICHAGE SEULEMENT : l'état vient des attributs du joueur publiés
 -- par le serveur (Defense.view) ; chaque bouton envoie une intention (protBuy, protRobux, protRepair) que le serveur revalide entièrement.
@@ -56195,7 +57044,7 @@ for _, p in ipairs(CollectionService:GetTagged("ProtSign")) do
 	watchSign(p)
 end
 CollectionService:GetInstanceAddedSignal("ProtSign"):Connect(watchSign)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX116"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX119"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
 -- Effet de révélation d'un œuf, 100 % dessiné par le code (Frames, UIGradient, UIStroke, UICorner, TweenService) : étoile lumineuse centrale
 -- colorée selon la rareté, halo, rayons qui tournent, anneaux qui s'étendent, étincelles, libellé « ŒUF SECRET ». Aucun asset externe.
 -- Le style (nombre de rayons, d'anneaux, de particules) vient de Reveal.style : l'option mobile le réduit. Aucune erreur ne sort d'ici.
@@ -56310,7 +57159,7 @@ function RevealFx.play(parent, style, center)
 end
 
 return RevealFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX117"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX120"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
 -- Écran de tirage « machine à sous » (rareté / taille / mutation) avant la révélation d'un œuf : 3 colonnes qui défilent comme des rouleaux, ralentissent et
 -- s'arrêtent une à une (secousse et étincelles à chaque arrêt), bannière « SECRET ! » sur un tirage secret, phénix lumineux avec cercle runique dès le
 -- palier Légendaire. 100 % dessiné par le code ; le plan (positions, arrêts) vient de Reveal.slotPlan et le résultat affiché est TOUJOURS le tirage réel.
@@ -56499,7 +57348,7 @@ function SlotFx.play(parent, plan, cell, opts)
 end
 
 return SlotFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX118"><Properties><string name="Name">MiniMapUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/MiniMapUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX121"><Properties><string name="Name">MiniMapUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/MiniMapUi
 -- Mini-carte ronde dessinée par le code : un cadre, des pastilles réutilisées (au plus Config.MINIMAP.maxDots, jamais créées en cours de route), mise à jour
 -- Config.MINIMAP.hz fois par seconde. Points : toi (centre), ta base, les zones (grisées si verrouillées), les portails de voyage rapide, les gardiens proches.
 -- Bouton 🗺 pour l'afficher ou la masquer. Tout sous pcall.
@@ -56655,7 +57504,7 @@ function MiniMapUi.start(Config, MiniMap, player, gui, getState, UserInputServic
 end
 
 return MiniMapUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX119"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX122"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
 -- Arène des pets (PvE) : écran d'équipe (3 pets de la collection, type affiché), choix de l'étage de la tour, écran de combat (barres de PV, icônes de type,
 -- flèche d'avantage, journal court, minuteur de tour), écran de résultat avec récompenses. 100 % code. Le client N'ENVOIE QU'UNE INTENTION par tour
 -- (« attack », « skill », « swapN ») : tout le résultat vient du serveur (événements rejoués ici). Aucune erreur ne sort d'ici.
@@ -57546,7 +58395,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 end
 
 return BattleUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX120"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX123"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
 -- Intro de combat, 3 s au maximum, passable (tap après 1 s) : deux bandeaux glissent depuis les bords (joueur à gauche, adversaire à droite) avec portrait, nom, ligue,
 -- trophées, ratio « 124 V / 37 D (77 %) » et 3 vignettes de pets (type + compteur de rareté) ; « VS » qui frappe (échelle 2 -> 1, secousse 0,3 s, son « fanfare » à 0,5) ;
 -- flèche d'avantage de type ; décompte 3-2-1 si demandé. 100 % code. Le plan vient de ReplicatedStorage/IntroPlan (pur). Rien ne s'exécute à l'import, aucun require.
@@ -57771,7 +58620,7 @@ function BattleIntro.play(parent, plan, opts)
 end
 
 return BattleIntro
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX121"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX124"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
 -- Construit l'écran de combat : une scène 3D dans un ViewportFrame (fond de ciel, sol de sable ou d'herbe, décor en arc, deux socles circulaires lumineux, une créature
 -- par camp : copie du modèle Blender du pet publiée par le serveur dans ReplicatedStorage.PetModels si elle tient dans le budget, sinon créature procédurale ;
 -- caméra fixe en léger angle), la carte de l'adversaire (haut à droite : nom, niveau, barre de PV verte, points d'état de l'équipe), la carte du
@@ -59368,7 +60217,7 @@ function BattleScene.create(o)
 end
 
 return BattleScene
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX122"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX125"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
 -- Exécute le plan d'éclosion calculé par ReplicatedStorage/HatchPlan (10 animations, une par rareté). 100 % dessiné par le code : Frames, TextLabels, UICorner,
 -- UIGradient, UIStroke, TweenService, plus un ColorCorrectionEffect temporaire (teinte / désaturation) et le champ de vision de la caméra (zoom). Aucun asset.
 -- Tout est sous pcall ; durée <= 8 s ; l'œuf, la caméra et l'interface sont TOUJOURS restitués (fin normale, passage par un tap, erreur, ou chien de garde à durée + 0,6 s).
@@ -60128,7 +60977,7 @@ function HatchFx.play(parent, plan, opts)
 end
 
 return HatchFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX123"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX126"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
 -- Scène d'éclosion 3D INDÉPENDANTE du monde : un ViewportFrame plein écran (sa propre caméra, son propre éclairage Ambient / LightColor / LightDirection),
 -- un socle 3D, un fond en dégradé aux couleurs de la rareté. Rien n'est posé dans workspace : ni brouillard, ni streaming, ni décor ne peuvent la gêner.
 -- Déroulé et nombres : ReplicatedStorage/Shared/Hatch3DPlan (pur, testé) ; animation du pet : ReplicatedStorage/Shared/PetAnim (Hatch puis Happy).
@@ -61034,7 +61883,7 @@ function Hatch3D.new(deps)
 end
 
 return Hatch3D
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX124"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX127"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
 -- Anime PAR PIÈCE les pets Blender posés dans le monde (tag « Bob », hors pets procéduraux « PetFace » qui ont déjà leur visage animé) avec
 -- ReplicatedStorage/Shared/PetAnim en mode « cframe » : les pièces ancrées par le serveur sont déplacées localement (racine.CFrame * repos * pose),
 -- rien n'est répliqué, aucun coût réseau. État par pet : PetAnim.worldState (Hatch puis Happy juste après l'éclosion, Walk s'il se déplace, Sleep la nuit,
@@ -61186,7 +62035,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX125"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX128"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
 -- Effets d'attaque par type (Feu, Eau, Plante, Glace, Foudre, Terre, Ciel, Ombre, Lumière) pour l'écran de combat : attaque de base (0,5 s) et spécial (1,2 s, cercle runique sous
 -- l'attaquant + secousse 0,4 s), plus le texte d'efficacité flottant. 100 % dessiné par le code (Frames, TextLabels, UICorner, UIGradient, UIStroke, TweenService), aucun asset.
 -- Les DONNÉES viennent de ReplicatedStorage/TypeFx (table DATA, exposée plus tard comme Config.TYPE_FX) et sont PASSÉES en paramètre : ce module n'a aucun require et
@@ -61586,7 +62435,7 @@ function TypeFx.floatText(parent, text, rgb, x, y)
 end
 
 return TypeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX126"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX129"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
 -- Montée de niveau de la maison (REFONTE lot 5, D.4), côté client : échafaudage de bois (Parts temporaires locales), nuage de poussière + onde (VfxKit),
 -- l'ancienne maison s'enfonce, la nouvelle monte avec squash & stretch. Le calendrier vient du module pur Upgrade (4,5 s) ; la bannière, la fanfare et les
 -- confettis viennent de la notification serveur « levelup » (au début de la fête). Le serveur garde la nouvelle maison sous le sol puis la remet en place
@@ -61869,7 +62718,7 @@ function BaseUpgradeFx.start(env)
 end
 
 return BaseUpgradeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX127"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
 -- REFONTE lot 6 : interface de l'énigme de la Mère Poule. Tout est local au joueur et sous pcall ; le serveur reste autoritaire (le client n'envoie que
 -- des intentions : « henGo », « henExplain », « henHint », « henReplay »).
 --  - bulle de dialogue en bas (texte écrit à Config.HEN.bubbleCps caractères/s, « Suivant », boutons selon le contexte, passable) ;
@@ -62331,7 +63180,7 @@ function HenUi.start(ctx)
 end
 
 return HenUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX128"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
 -- Construit l'écran d'évolution : bouton ✨ à droite, panneau avec la liste des pets de la base (prêt / doublons manquants / interdit / forme 2), détail du pet choisi
 -- (gains de revenu et de force, les 3 doublons que le SERVEUR sacrifiera), confirmation en DEUX appuis (« Évoluer » puis « Confirmer », la 2e étape expire en 4 s),
 -- retour visuel de 1 s au plus. TOUTE la logique (états, textes, disposition) vient du module pur EvolveLayout (testé) ; ici : uniquement des instances.
@@ -62740,7 +63589,7 @@ function EvolveUi.start(ctx)
 end
 
 return EvolveUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX129"><Properties><string name="Name">TradeUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TradeUi   (lot 21 : échanges entre joueurs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">TradeUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TradeUi   (lot 21 : échanges entre joueurs)
 -- Interface client des échanges : liste des joueurs proches (bouton du menu Plus), invitation reçue (Accepter / Refuser), fenêtre à deux côtés « Ton offre » /
 -- « Son offre » avec ton inventaire (touche un pet ou un œuf pour l'ajouter ou le retirer), pièces facultatives, bouton Confirmer bloqué quelques secondes après
 -- chaque modification (anti « bait and switch »), état « Prêt » des deux côtés. Icônes PNG (IconKeys) ; sans icône publiée : pastille de couleur de rareté
@@ -63173,7 +64022,7 @@ function TradeUi.start(ctx)
 end
 
 return TradeUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">ActivitiesUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, étiquettes des coffres)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">ActivitiesUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, étiquettes des coffres)
 -- AFFICHAGE SEULEMENT : le serveur (ServerScriptService/Activities) envoie un instantané par le remote « Act » ; ici on le montre et on n'envoie que
 -- l'action « act » ({ k = "hit" | "inc" | "snap" }), que le serveur revalide entièrement (phase, distance, délai, plafonds). Comptes à rebours : heure du
 -- SERVEUR de l'instantané + temps écoulé depuis sa réception (jamais l'horloge locale du joueur). Montants : texte exact calculé par le serveur.
@@ -63491,7 +64340,7 @@ function ActivitiesUi.start(o)
 end
 
 return ActivitiesUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX134"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
 -- Icônes de richesse dessinées par le code (Frames, UICorner, UIStroke, UIGradient) : 1 pièce, petite pile, grosse pile, coffre.
 -- Aucune image ni identifiant. Retourne le conteneur ; aucune erreur ne sort d'ici (pcall) : nil si la construction échoue.
 local CoinIcon = {}

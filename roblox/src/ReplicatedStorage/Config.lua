@@ -1804,9 +1804,10 @@ Config.Cinematics = {
 	hub = true, -- survol d'accueil du hub (fontaine puis portails), première arrivée seulement
 	eclosion = true, -- cinématiques d'éclosion (épique court ; légendaire, mythique, cosmique, secret complets)
 	chateau = true, -- entrée et victoire du château
+	tour = true, -- lot 24 : visite guidée des 10 lieux (TourPlan) à la première arrivée d'un profil neuf, puis rejouable depuis le menu Plus
 	watchdog = 4, -- sécurité : au-delà de la durée + ce délai (secondes), la caméra est rendue de force
 }
-Config.CINE_IDS = { "intro", "tutorial", "firstZone", "firstRare" } -- identifiants mémorisés dans la sauvegarde une fois vus
+Config.CINE_IDS = { "intro", "tutorial", "firstZone", "firstRare", "tour" } -- identifiants mémorisés dans la sauvegarde une fois vus
 
 function Config.cineEnabled(name)
 	return Config.Cinematics.enabled == true and Config.Cinematics[name] == true
