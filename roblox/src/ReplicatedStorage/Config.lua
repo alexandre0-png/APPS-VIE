@@ -3432,4 +3432,37 @@ end
 -- Repli emoji seulement pour l'icône d'interface ui_* ; gardiens, méduse et aura : PNG seule (règle des icônes de créature).
 Config.ICON_FALLBACK.ui_mutation_celeste = "✨"
 
+-- >>> ENV (lot 25) : environnement vivant, CLIENT seulement (ReplicatedStorage/EnvAnim pur + StarterPlayerScripts/EnvAnim.client.lua).
+-- Eau vivante (texture qui défile, reflet qui varie, éclaboussure + anneau à l'entrée / sortie, sillage), décor qui bouge (herbe, fleurs, feuillage,
+-- drapeaux, auvents, paille : CFrame d'objets EXISTANTS, remise exacte en place), fumée de cheminées, brume de fontaine et de cascade, pollen / lucioles
+-- selon l'heure, poussière sous les pas. Une seule boucle <= 20 Hz, seulement près de la caméra. Aucune Part de carte ajoutée, aucune PointLight.
+-- Coupé par enabled = false (le script ne crée alors aucune connexion) ou, en jeu, par l'attribut EnvAnimOff = true sur workspace (tout est remis en place).
+Config.ENV_ANIM = {
+	enabled = true,
+	hz = 20, hzLow = 10, radius = 90, radiusLow = 55, maxObjects = 60, maxObjectsLow = 22, -- low = mobile ou qualité graphique <= 3
+	maxEmitters = 5, maxEmittersLow = 3, maxRings = 6, maxRingsLow = 4, maxWater = 8, maxWaterLow = 4,
+	reselect = 0.5, reselectLow = 1.0, scanPerTick = 400, maxEntities = 16,
+	wind = { x = 0.8, z = 0.6, gust = 0.25, gustSpeed = 0.12 }, -- direction du vent (x, z), rafale (part de l'amplitude), fréquence de rafale (Hz)
+	-- nom de Part -> sorte ; seules les Parts ANCRÉES de taille <= kinds[sorte].maxSize sont animées
+	names = { GfxTuft = "grass", GfxFlower = "flower", FlowerHead = "flower", FlowerStem = "flower", NestStraw = "fine", Leaves = "leaves",
+		KeepFlag = "flag", Flag = "flag", DecorFlag = "flag", ArenaBanner = "flag", StallAwning = "cloth" },
+	drop = { FlowerHead = 0.65, GfxFlower = 0.3 }, -- pivot sous le bas de la Part (tête de fleur : le pied de la tige)
+	kinds = {
+		grass = { amp = 0.10, w = 2.2, maxSize = 4 }, flower = { amp = 0.12, w = 2.6, maxSize = 2 }, fine = { amp = 0.06, w = 2.0, maxSize = 3 },
+		leaves = { amp = 0.022, w = 1.1, maxSize = 30 }, flag = { amp = 0.16, w = 4.2, maxSize = 12 }, cloth = { amp = 0.02, w = 1.6, maxSize = 14 },
+	},
+	water = {
+		names = { RiverNorth = true, BrookMill = true, BrookWillow = true, LakeMill = true, LakeWillow = true, CastleMoat = true, Fountain = true, Waterfall = true },
+		surfaceY = 0.95, fountainY = 1.3, footClear = 1.4, -- surface de l'eau ; pieds plus hauts que surface + footClear = hors de l'eau (pont, rive)
+		scroll = 1.2, lakeScroll = 0.35, flowSign = 1, -- vitesse de défilement (studs/s) ; flowSign = -1 inverse le sens si Studio montre un courant à l'envers
+		reflAmp = 0.04, reflW = 0.6, -- variation de reflet autour de la valeur d'origine (0,12)
+		wakeSpeed = 9, wakeInterval = 0.35, ringLife = 1.2, ringSize = { 2, 7 }, splashRing = { 3, 10 }, splashCount = 14,
+	},
+	sources = { names = { HouseChimney = "smoke", Cheminee = "smoke", ["CheminéeTete"] = "smoke" }, fountain = true, waterfall = true },
+	dust = { minSpeed = 8, floors = { "Sand", "Ground", "Mud", "Grass", "Pebble", "LeafyGrass" } },
+	ambient = { pollen = { from = 7, to = 18 }, fireflies = { from = 19, to = 5.5 } }, -- heures (Lighting.ClockTime)
+	priority = { "splash", "ambient", "dust", "source" }, -- ordre d'attribution des émetteurs (plafond 5 / 3)
+}
+-- <<< ENV (lot 25)
+
 return Config
