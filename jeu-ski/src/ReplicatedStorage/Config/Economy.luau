@@ -1,44 +1,105 @@
--- Config/Economy : règles de l'économie (VALEURS DE TEST). Aucune valeur économique en dur ailleurs.
+--!strict
+-- Règles économiques centrales : monnaies, XP, anti-farm, plafonds, budgets de missions.
+-- Seule monnaie : pièces (coins) et jetons de compétition (tokens). La réputation n'est pas une monnaie.
+-- Economy.grant (serveur) lit ce module ; aucune valeur n'est dupliquée dans les services.
 
 local Economy = {}
 
--- Monnaies gérées par Economy.grant / Economy.spend (identifiants internes, non traduits).
-Economy.Currencies = { "coins", "tokens", "xp" }
+Economy.Currencies = { "coins", "tokens" }
+
+-- XP accordée = pièces de base de l'activité * XPRatio (hors missions, qui ont une XP explicite).
+Economy.XPRatio = 0.6
+
+-- Anti-farm. Les multiplicateurs de répétition s'appliquent au même contenu (piste + mode) dans la fenêtre.
+Economy.AntiFarm = {
+	windowSeconds = 3600,
+	repeatMultiplier = { 1.0, 0.8, 0.6, 0.4, 0.25 }, -- 1re, 2e, 3e, 4e, 5e et suivantes
+	dailyCoinSoftCap = 10000, -- pièces d'activités par jour UTC avant réduction
+	softCapMultiplier = 0.3, -- taux au-delà du plafond souple
+	dailyCoinHardCap = 16000, -- au-delà : 0 pièce d'activité (missions et premières fois exclues)
+	dailyTokenCap = 40,
+	dailyReputationCap = 150,
+	minRunSeconds = 20, -- une participation plus courte ne rapporte rien (validation serveur)
+}
+
+-- Récompense unique de fin de tutoriel (Economy.grant, raison "onboarding"). Valeur proposée à l'agent central :
+-- sans elle, un débutant met ~16 min à s'acheter le 1er équipement standard (cible : <= 12 min).
+Economy.Onboarding = { tutorialCoins = 150, tutorialXp = 60 }
+
+-- Budgets de pièces par type de mission (validés par tools/lib/validate_missions.luau).
+Economy.MissionBudget = {
+	daily = { min = 200, max = 400, xpMax = 250, tokensMax = 3 },
+	weekly = { min = 800, max = 1500, xpMax = 1200, tokensMax = 12 },
+	career = { min = 150, max = 9000, xpMax = 5000, tokensMax = 25 },
+	sponsor = { min = 300, max = 3000, xpMax = 2500, tokensMax = 10 },
+}
+-- Une mission ne doit pas rapporter plus par minute estimée que la moyenne d'une course (voir Rewards).
+Economy.MissionMaxCoinsPerMinuteFactor = 1.0
+
+-- Droit d'inscription aux compétitions pro (licence "pro") : puits de pièces, pièces uniquement, aucun avantage.
+-- Frais = round(feeRate * gain moyen de l'activité) ; décision agent central : ~5 %.
+Economy.ProEntry = { feeRate = 0.05, activities = { "race", "slalom" }, license = "pro" }
+
+-- Missions quotidiennes tirées par jour et par type de créneau.
+Economy.DailyMissionSlots = { "easy", "medium", "hard" }
+Economy.WeeklyMissionCount = 3
+
+-- Journal de transactions : taille maximale gardée en mémoire par joueur.
+Economy.LedgerSize = 50
+
+-- Plafond d'un solde, protège contre l'overflow et les exploits non détectés.
+Economy.MaxBalance = { coins = 5000000, tokens = 100000 }
+
+-- ===== Socle technique (session Technique) : paramètres lus par ServerScriptService/Economy =====
+-- Dérivés des valeurs ci-dessus quand c'est possible : une seule définition par valeur économique.
+
+-- Valeurs versables par Economy.grant en plus des monnaies ; non dépensables (Economy.spend refuse).
+Economy.GrantableStats = { "xp", "reputation" }
 
 -- Solde d'un nouveau joueur.
-Economy.StartingBalances = { coins = 0, tokens = 0, xp = 0 }
+Economy.StartingBalances = { coins = 0, tokens = 0, xp = 0, reputation = 0 }
 
--- Plafond absolu de solde (au-delà : versement tronqué et journalisé).
-Economy.MaxBalance = { coins = 10000000, tokens = 100000, xp = 1000000000 }
+-- Plafonds journaliers UTC appliqués aux versements d'activité (missions, premières fois et achats exemptés).
+Economy.DailyCaps = {
+	coins = Economy.AntiFarm.dailyCoinHardCap,
+	tokens = Economy.AntiFarm.dailyTokenCap,
+	reputation = Economy.AntiFarm.dailyReputationCap,
+}
+-- Plafond souple : au-delà de `cap` pièces d'activité dans la journée, versement multiplié par `multiplier`.
+Economy.DailySoftCaps = {
+	coins = { cap = Economy.AntiFarm.dailyCoinSoftCap, multiplier = Economy.AntiFarm.softCapMultiplier },
+}
 
--- Plafonds anti-farm par jour UTC, toutes activités confondues (hors raisons exemptées : achats, remboursements).
-Economy.DailyCaps = { coins = 12000, tokens = 120, xp = 8000 }
-
--- Multiplicateur maximal accepté sur une récompense d'activité (ex. passe +50 % pièces x événement double).
--- Un versement > max(Rewards) * MaxMultiplier est refusé (indique un bug ou une triche côté appelant).
+-- Multiplicateur maximal accepté sur un versement d'activité (passes x événement). Un versement au-delà de
+-- (récompense maximale possible) x MaxMultiplier est refusé : il signale un bug ou une triche de l'appelant.
 Economy.MaxMultiplier = 3
 
--- Raisons système (hors activités). maxPerGrant : plafond par versement ; exemptDailyCap : non compté dans DailyCaps.
--- La raison "purchase" prend son plafond dans Config.Products (pack le plus gros) : voir ReasonTable.
+-- Raisons système. maxPerGrant : plafond par versement ; exemptDailyCap : hors plafonds journaliers.
+-- "purchase" prend son plafond dans Config.Products ; "mission" dans MissionBudget ; activités dans Config.Rewards.
 Economy.SystemReasons = {
 	purchase = { exemptDailyCap = true },
 	refund = { exemptDailyCap = true, maxPerGrant = { coins = 35000, tokens = 100 } },
+	onboarding = {
+		exemptDailyCap = true,
+		maxPerGrant = { coins = Economy.Onboarding.tutorialCoins, xp = Economy.Onboarding.tutorialXp },
+	},
 	admin_test = { exemptDailyCap = true, maxPerGrant = { coins = 10000, tokens = 100, xp = 10000 }, studioOnly = true },
 }
 
 -- Raisons de dépense acceptées par Economy.spend.
 Economy.SpendReasons = {
 	shop_item = true,
-	competition_entry = true,
+	competition_entry = true, -- droit d'inscription pro (Economy.ProEntry)
 	customization = true,
+	cosmetic = true,
 	admin_test = true,
 }
 
--- Journal : nombre d'entrées gardées en mémoire par joueur et nombre persisté dans PlayerData.
-Economy.JournalSizeMemory = 200
+-- Journal : entrées gardées en mémoire par joueur (LedgerSize) et nombre persisté dans PlayerData.
+Economy.JournalSizeMemory = Economy.LedgerSize
 Economy.JournalSizePersisted = 30
--- Identifiants de transaction mémorisés pour l'idempotence (grant avec txId).
--- Au-delà, un appelant qui réessaie très tard pourrait verser deux fois : utiliser des txId uniques et réessayer vite.
+-- Identifiants de transaction mémorisés pour l'idempotence (grant avec txId). Au-delà, un appelant qui
+-- réessaierait très tard pourrait verser deux fois : txId uniques et réessais rapides.
 Economy.RecentTxKept = 200
 
 return Economy

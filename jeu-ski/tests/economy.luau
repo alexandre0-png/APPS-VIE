@@ -1,5 +1,5 @@
 -- Tests EconomyCore branché sur un vrai PlayerDataCore (faux DataStore) : plafonds par versement, plafonds journaliers,
--- solde maximal, idempotence, dépenses atomiques, raisons, montants invalides, persistance, journal, rewardFor.
+-- solde maximal, idempotence, dépenses atomiques, raisons, montants invalides, persistance, journal.
 local H = require("./lib/harness")
 local PDCore = require("../src/ServerScriptService/PlayerData/PlayerDataCore")
 local Schema = require("../src/ServerScriptService/PlayerData/Schema")
@@ -11,7 +11,10 @@ local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
 local Products = require("../src/ReplicatedStorage/Config/Products")
 
 local E = EconomyCore.Errors
-local REASONS = ReasonTable.build(EconomyConfig, Rewards, Products)
+local Fx = require("./lib/econ_fixture")
+local REASONS = Fx.reasons
+local RealConfig = EconomyConfig
+EconomyConfig = Fx.config -- mécanique testée sur des valeurs figées (voir lib/econ_fixture)
 
 local function setup(opts)
 	opts = opts or {}
@@ -29,7 +32,8 @@ local function setup(opts)
 	local changes = {}
 	local eco = EconomyCore.new({
 		config = opts.config or EconomyConfig,
-		reasons = REASONS,
+		reasons = opts.reasons or REASONS,
+		lookup = opts.lookup,
 		rewards = Rewards,
 		now = clock.now,
 		allowStudioOnly = opts.studio == true,
@@ -236,19 +240,6 @@ H.test("journaux bornés (persisté et mémoire) et oubli au départ", function(
 	H.eq(#eco:journal("u_1"), 0, "oublié")
 end)
 
-H.test("rewardFor : bornes de la fourchette, multiplicateur borné, entrées invalides", function()
-	local eco = setup()
-	H.eq(eco:rewardFor("race", 0).coins, 100, "min")
-	H.eq(eco:rewardFor("race", 1).coins, 180, "max")
-	H.eq(eco:rewardFor("race", 2).coins, 180, "qualité bornée")
-	H.eq(eco:rewardFor("race", 0 / 0).coins, 100, "NaN -> min")
-	H.eq(eco:rewardFor("race", 1, 10).coins, 180 * EconomyConfig.MaxMultiplier, "multiplicateur borné")
-	H.eq(eco:rewardFor("race", 1, 0.1).coins, 180, "multiplicateur >= 1")
-	H.eq(eco:rewardFor("nope", 1), nil, "clé inconnue")
-	local r = eco:grant("u_1", "race", eco:rewardFor("race", 1, 10))
-	H.ok(r.ok, "un rewardFor au multiplicateur max passe le plafond par versement")
-end)
-
 H.test("achat qui dépasserait MaxBalance : refusé en bloc (jamais tronqué)", function()
 	local cfg = table.clone(EconomyConfig)
 	cfg.MaxBalance = { coins = 80000, tokens = 10, xp = 1000 }
@@ -257,6 +248,41 @@ H.test("achat qui dépasserait MaxBalance : refusé en bloc (jamais tronqué)", 
 	local r = eco:grant("u_1", "purchase", { coins = 12000 })
 	H.ok(not r.ok and r.err == E.OVER_MAX_BALANCE, "refus")
 	H.eq(pd:get("u_1", "wallet").coins, 75000, "inchangé")
+end)
+
+H.test("Config réelle : gain maximal d'une course accepté, raison mission:<id> exemptée, réputation non dépensable", function()
+	local reasons = ReasonTable.build(RealConfig, Rewards, Products)
+	local eco, pd = setup({ config = RealConfig, reasons = reasons, lookup = ReasonTable.lookup })
+	local coins = Rewards.payout("race", 1, 1)
+	local r = eco:grant("u_1", "race", { coins = coins, tokens = Rewards.Activities.race.tokens.win, reputation = 15 })
+	H.ok(r.ok and r.granted.coins == coins, "course : " .. tostring(r.err))
+	local m = eco:grant("u_1", "mission:weekly_3", { coins = 1500, xp = 1000 })
+	H.ok(m.ok, "mission : " .. tostring(m.err))
+	H.eq(pd:get("u_1", "economy").daily.coins, coins, "mission non comptée dans le plafond journalier")
+	H.eq(eco:grant("u_1", "mission:../x", { coins = 1 }).err, E.UNKNOWN_REASON, "identifiant de mission invalide")
+	local ok, err = eco:spend("u_1", "shop_item", { reputation = 1 })
+	H.ok(not ok and err == E.INVALID_AMOUNT, "réputation non dépensable")
+	H.eq(pd:get("u_1", "wallet").reputation, 15, "réputation versée")
+end)
+
+H.test("Config réelle : plafond souple puis plafond dur des pièces d'activité", function()
+	local reasons = ReasonTable.build(RealConfig, Rewards, Products)
+	local eco, pd = setup({ config = RealConfig, reasons = reasons, lookup = ReasonTable.lookup })
+	local soft = RealConfig.DailySoftCaps.coins
+	local hard = RealConfig.DailyCaps.coins
+	local total = 0
+	while total < soft.cap do
+		total += eco:grant("u_1", "race", { coins = 200 }).granted.coins
+	end
+	H.eq(total, soft.cap, "plein tarif jusqu'au plafond souple")
+	local r = eco:grant("u_1", "race", { coins = 200 })
+	H.eq(r.granted.coins, math.floor(200 * soft.multiplier), "taux réduit au-delà")
+	H.ok(r.truncated, "réduction signalée")
+	for _ = 1, 500 do
+		eco:grant("u_1", "race", { coins = 200 })
+	end
+	H.eq(pd:get("u_1", "economy").daily.coins, hard, "plafond dur atteint, jamais dépassé")
+	H.eq(eco:grant("u_1", "race", { coins = 200 }).granted.coins, 0, "plus rien au-delà du plafond dur")
 end)
 
 H.finish("economy")

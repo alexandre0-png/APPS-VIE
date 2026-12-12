@@ -21,30 +21,29 @@ Sections de `data` : `wallet` (protégée), `economy` (protégée), `inventory`,
 
 Statuts : `ok`, `locked` (autre serveur actif → joueur expulsé avec message localisé), `error` (store en panne après réessais → expulsion), `future_version` (données plus récentes que le serveur → expulsion, données intactes), `lost` (verrou repris ailleurs → expulsion, écriture refusée), `coalesced`, `not_loaded`, `too_large` (> 4 Mo, écriture refusée).
 Studio sans accès API : repli automatique sur `MockDataStore` (avertissement, rien n'est sauvegardé).
-Tests : `tests/playerdata.luau` (23 cas : réessais, verrou, déconnexion brutale + zombie, doubles écritures entrelacées, réentrance, libération pendant écriture, migration v1→v3, version future, sections protégées, taille, auto-save, fermeture).
+Tests : `tests/playerdata.luau` (27 cas : réessais, verrou, déconnexion brutale + zombie, doubles écritures entrelacées, réentrance, libération pendant écriture, migration v1→v3, version future, sections protégées, taille, auto-save, fermeture).
 Problèmes connus : un échec de la sauvegarde finale (DataStore en panne > 3 × 5 tentatives) perd les modifications depuis la dernière sauvegarde auto (≤ 60 s).
 
-## Economy (Technique pour le socle ; valeurs : Économie) — code écrit, testé sous Lune (cœur)
-Objectif : SEUL point de modification des pièces (`coins`), jetons (`tokens`) et XP (`xp`). Fichiers : `src/ServerScriptService/Economy/` (`init.luau`, `EconomyCore.luau`, `ReasonTable.luau`). Valeurs : `src/ReplicatedStorage/Config/Economy.luau`, `Rewards.luau`, `Products.luau`.
+## Economy — service socle (Technique) branché sur les valeurs de la session Économie ; cœur testé sous Lune
+Objectif : SEUL point de modification des pièces (`coins`), jetons (`tokens`), XP (`xp`) et réputation (`reputation`). Fichiers : `src/ServerScriptService/Economy/` (`init.luau`, `EconomyCore.luau`, `ReasonTable.luau`). Valeurs : `Config/Economy.luau` (section « Socle technique » en fin de fichier, dérivée des valeurs Économie), `Config/Rewards.luau`, `Config/Products.luau`.
 
 | Fonction (serveur) | Retour | Notes |
 |---|---|---|
-| `Economy.grant(player, reason, amounts, opts?)` | `{ ok, granted, requested, truncated, duplicate, err? }` | `reason` = clé de `Config.Rewards.Activities` ou de `Config.Economy.SystemReasons` ; `amounts = { coins?, tokens?, xp? }` entiers ≥ 0 ; `opts.txId` (≤ 64 car.) rend l'appel idempotent (ex. `"race:<raceId>:<userId>"`) |
-| `Economy.spend(player, reason, amounts, opts?)` | `ok, err?` | tout ou rien ; `reason` ∈ `Config.Economy.SpendReasons` |
+| `Economy.grant(player, reason, amounts, opts?)` | `{ ok, granted, requested, truncated, duplicate, err? }` | `reason` = activité de `Config.Rewards.Activities`, `"mission:<id>"`, ou raison de `Config.Economy.SystemReasons` (`purchase`, `refund`, `onboarding`, `admin_test` Studio seulement) ; `amounts = { coins?, tokens?, xp?, reputation? }` entiers ≥ 0, calculés par l'appelant avec `Config.Rewards.payout` ; `opts.txId` (≤ 64 car.) rend l'appel idempotent (ex. `"race:<raceId>:<userId>"`) |
+| `Economy.spend(player, reason, amounts, opts?)` | `ok, err?` | tout ou rien ; pièces/jetons seulement ; `reason` ∈ `Config.Economy.SpendReasons` |
 | `Economy.getBalance(player)` | copie du wallet ou `nil` | |
-| `Economy.getJournal(player)` | liste des 200 dernières transactions de la session | 30 dernières persistées dans `data.economy.journal` |
-| `Economy.rewardFor(rewardKey, quality, multiplier?)` | `amounts` | interpolation dans la fourchette Config selon `quality` ∈ [0,1], multiplicateur borné à [1, MaxMultiplier] |
+| `Economy.getJournal(player)` | transactions de la session (`LedgerSize` dernières) | 30 dernières persistées dans `data.economy.journal` |
 
-Règles appliquées : versement > `max(fourchette) × MaxMultiplier` → refus `over_grant_cap` ; monnaie absente de la fourchette → `currency_not_allowed` ; plafond journalier UTC (`DailyCaps`, persisté, donc non remis à zéro en changeant de serveur) → versement tronqué (`truncated = true`) ; `MaxBalance` → tronqué ; achats et remboursements exemptés du plafond journalier, achat plafonné au plus gros pack de `Config.Products` ; `admin_test` réservé à Studio. Erreurs : `not_loaded`, `unknown_reason`, `invalid_amount`, `currency_not_allowed`, `over_grant_cap`, `studio_only`, `insufficient_funds`, `write_failed`.
-Événement client : remote `WalletChanged(wallet, delta, reason)` après chaque versement/dépense.
-Ajouter une activité rémunérée : ajouter sa fourchette dans `Config.Rewards.Activities` (aucun code Economy à modifier). Les multiplicateurs de passes/événements sont appliqués par l'appelant via `rewardFor` ; le plafond par versement les borne.
-Tests : `tests/economy.luau` (18 cas), `tests/config.luau` (cohérence des valeurs, rien en vente).
-Problèmes connus : la vérification de possession des passes (UserOwnsGamePassAsync) n'est pas dans Economy (session Boutique).
+Règles : plafond par versement = gain maximal possible de l'activité (`max + bonusMax + firstTime + firstOnContent`) × `MaxMultiplier` (XP × `XPRatio`), sinon refus `over_grant_cap` ; valeur non prévue pour la raison → `currency_not_allowed` ; plafond souple (`AntiFarm.dailyCoinSoftCap`, taux `softCapMultiplier`) puis plafond dur journalier UTC (`dailyCoinHardCap`, `dailyTokenCap`, `dailyReputationCap`), persistés (pas de remise à zéro en changeant de serveur), versement tronqué (`truncated = true`) ; missions, onboarding, achats et remboursements hors plafonds journaliers ; `MaxBalance` : activité tronquée, achat/remboursement refusé en bloc (`over_max_balance`, pour que ProcessReceipt ne consomme pas le reçu). Erreurs : `not_loaded`, `unknown_reason`, `invalid_amount`, `currency_not_allowed`, `over_grant_cap`, `over_max_balance`, `studio_only`, `insufficient_funds`, `write_failed`.
+Événement client : remote `WalletChanged(wallet, delta, reason)`.
+Intégration Missions : `Missions.claim(state, id, grant)` attend un `grant` qui LÈVE une erreur en cas d'échec ; lier avec `function(reason, amounts) local r = Economy.grant(player, reason, amounts) if not r.ok then error(r.err) end return r.granted end`. Progression : passer `r.granted` (réellement versé) à `applyActivityResult`.
+Non fait dans Economy (à placer côté appelant ou à ajouter) : multiplicateurs de répétition `AntiFarm.repeatMultiplier` (dépendent du contenu : Compétitions), `minRunSeconds`, exemption du plafond pour les bonus de première fois (utiliser un versement séparé si besoin), possession des passes (Boutique).
+Tests : `tests/economy.luau` (mécanique sur valeurs figées `tests/lib/econ_fixture.luau` + 2 cas sur la Config réelle), `tests/qa_extra.luau`, `tests/config.luau`.
 
 ## Remotes (Technique) — code écrit, validation testée sous Lune
 Déclaration unique : `src/ReplicatedStorage/Remotes/Definitions.luau` (`Names` + `Definitions` : kind, direction c2s/s2c, `rate = { max, per }`, schéma `args`). Instances créées par le serveur sous `ReplicatedStorage.Remotes`. Client : `require(ReplicatedStorage.Remotes.Client).get(Names.X)`.
 Serveur (`ServerScriptService.RemoteRouter`) : `on(name, fn(player, ...))` (RemoteEvent c2s), `onInvoke(name, fn)` (RemoteFunction c2s), `fire(name, player, ...)`, `fireAll(name, ...)`, `stats()`. Chaque appel client passe par : limiteur à jetons (par joueur × remote) → validation stricte (types, bornes, NaN/infini, longueur, UTF-8, liste autorisée, argument en trop refusé) → gestionnaire isolé par `pcall`. Une remote s2c appelée par un client est vidée et comptée comme infraction. Infractions → `AntiExploit.flag`.
-Remotes actuelles : `DataReady`, `WalletChanged`, `Notify` (s2c) ; `RequestProfile` (Function), `ClientPerfReport`, `SetLanguage` (c2s). Ajouter une remote : proposer la définition à l'agent central ; la session Technique l'intègre. Jamais de montant ni de résultat décidé par le client.
+Remotes actuelles : `DataReady`, `WalletChanged`, `Notify`, `LiftRide`, `LiftEnd` (s2c) ; `RequestProfile` (Function), `ClientPerfReport`, `SetLanguage` (c2s). Ajouter une remote : proposer la définition à l'agent central ; la session Technique l'intègre. Jamais de montant ni de résultat décidé par le client.
 
 ## AntiExploit (Technique) — logique testée sous Lune, boucle Roblox non testée en Studio
 `AntiExploit.flag(player, kind, detail)` (`invalidArgs` | `rateLimited` | `movement`) ; `AntiExploit.allowMovement(player, seconds)` à appeler avant toute téléportation légitime (remontées, réapparition, départ de course) ; `stats()`. Échantillonnage serveur toutes les 0,5 s : vitesse horizontale, montée, téléportation (seuils `Config.Limits.Movement`, à caler avec Glisse) ; joueur assis ignoré ; 2 échantillons suspects consécutifs → remise à la dernière position valide. Expulsion au seuil de points seulement pour abus de remotes (`KickOnMovement = false`).
@@ -52,6 +51,12 @@ Remotes actuelles : `DataReady`, `WalletChanged`, `Notify` (s2c) ; `RequestProfi
 ## Analytics / perf (Technique)
 `Analytics.snapshot()` : joueurs, FPS serveur (p10/p50/p90), mémoire, budget DataStore, FPS/ping clients (remote `ClientPerfReport` toutes les 30 s), compteurs remotes/anti-triche/profils. Imprimé dans la console serveur toutes les 60 s. `Analytics.registerProvider(name, fn)` pour ajouter un compteur. Rapport CPU sous Lune : `docs/PERF.md`.
 
+## Économie (valeurs, Progression, Missions) — session Économie
+Config (lecture seule, ReplicatedStorage/Config) : `Rewards` (activités, `payout`, `placeFactor`), `Economy` (anti-farm, plafonds, budgets de missions, onboarding, XPRatio), `Progression` (`xpToNext`, `levelFromXp`, `totalXpForLevel`, `rankForLevel`, licences, maîtrise, réputation), `Prices` (`priceOf(tier, slot)`, `kitCost`), `Missions` (données, `pickDaily`, `pickWeekly`).
+Service : `Economy.grant` du socle (signature et règles : section précédente). Applique anti-farm et plafonds, journalise la transaction, refuse toute valeur venue d'un Remote. Appelants : Compétitions (résultat de course serveur), Missions, Boutique (jamais de prix en pièces codé en dur).
+Dépend de : PlayerData (solde, XP, réputation, historique anti-farm). Permissions : aucun Remote ne transporte de montant.
+Services Phase B (logique pure, config et grant injectés) : `Progression.new(cfg)` (`addXp`, `addReputation`, `addMasteryXp`, `applyActivityResult`, `licenses`, `canAccess`, `rank`), `Missions.new(cfg)` (`refresh`, `onEvent`, `claim(state, id, grant)`, `view`). Remote client unique prévu : `ClaimMission(id: string)`, aucune autre donnée ; le serveur ne lit aucun montant du client.
+Tests : `lune run tests/economy.test` (353 réussis), `lune run tests/services.test` (40 réussis). Problèmes connus : voir docs/ECONOMIE.md §6.
 ## Physique/Contrôles (Gameplay)  — à définir
 ## Tracks (Montagne) — proposé, session `claude/ski-montagne` (code écrit, tests Lune écrits, non testé dans Studio)
 

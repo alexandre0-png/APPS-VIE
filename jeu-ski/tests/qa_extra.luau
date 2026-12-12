@@ -13,7 +13,9 @@ local Products = require("../src/ReplicatedStorage/Config/Products")
 
 local S = Core.Status
 local E = EconomyCore.Errors
-local REASONS = ReasonTable.build(EconomyConfig, Rewards, Products)
+local Fx = require("./lib/econ_fixture")
+local REASONS = Fx.reasons
+EconomyConfig = Fx.config -- mécanique testée sur des valeurs figées (voir lib/econ_fixture)
 
 local function server(shared, clock, jobId, extra, store)
 	store = store or Mock.new(shared)
@@ -505,7 +507,7 @@ H.test("versement pendant la libération : refusé, solde inchangé", function()
 	H.ok(not r.ok, "refusé (err = " .. tostring(r.err) .. ")")
 	H.eq(drive(co), S.OK, "libéré")
 	H.eq(shared.u_1.data.wallet.coins, 0, "rien de tardif")
-	H.eq(shared.u_1.data.economy.daily.coins, 0, "compteur du jour non pollué")
+	H.eq(shared.u_1.data.economy.daily.coins or 0, 0, "compteur du jour non pollué")
 end)
 
 H.test("dépenses successives : jamais de solde négatif", function()

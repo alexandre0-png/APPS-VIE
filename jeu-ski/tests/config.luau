@@ -19,24 +19,31 @@ local function isInt(n)
 	return type(n) == "number" and n >= 0 and math.floor(n) == n
 end
 
-H.test("Rewards : fourchettes entières, min <= max, monnaies connues", function()
-	for key, ranges in Rewards.Activities do
-		for currency, range in ranges do
-			H.ok(currencies[currency], key .. " monnaie " .. currency)
-			H.ok(isInt(range[1]) and isInt(range[2]) and range[1] <= range[2], key .. "." .. currency)
+H.test("Rewards : fourchettes entières, min <= max, jetons/réputation entiers", function()
+	for key, a in Rewards.Activities do
+		H.ok(isInt(a.min) and isInt(a.max) and a.min <= a.max, key .. " min/max")
+		H.ok(isInt(a.bonusMax), key .. " bonusMax")
+		for result, n in a.tokens or {} do
+			H.ok(isInt(n), key .. " jetons " .. result)
+		end
+		for result, n in a.reputation or {} do
+			H.ok(isInt(n), key .. " réputation " .. result)
 		end
 	end
 end)
 
-H.test("Economy : plafonds journaliers >= plus grosse récompense unitaire", function()
-	for _, ranges in Rewards.Activities do
-		for currency, range in ranges do
-			H.ok(Economy.DailyCaps[currency] >= range[2], "cap " .. currency)
-		end
+H.test("Economy (socle) : plafonds journaliers >= récompense unitaire maximale, soldes de départ", function()
+	for key in Rewards.Activities do
+		H.ok(Economy.DailyCaps.coins >= Rewards.maxPayout(key), "cap pièces >= " .. key)
 	end
+	H.ok(Economy.DailySoftCaps.coins.cap < Economy.DailyCaps.coins, "souple < dur")
 	for _, c in Economy.Currencies do
 		H.ok(isInt(Economy.StartingBalances[c]), "départ " .. c)
 		H.ok(isInt(Economy.MaxBalance[c]), "max " .. c)
+	end
+	for _, c in Economy.GrantableStats do
+		H.ok(isInt(Economy.StartingBalances[c]), "départ " .. c)
+		H.ok(not currencies[c], c .. " n'est pas une monnaie dépensable")
 	end
 end)
 
@@ -46,22 +53,34 @@ H.test("ReasonTable : construit sans doublon, achat plafonné au plus gros pack"
 	H.ok(t.purchase.exemptDailyCap, "achat exempté")
 	H.ok(not t.race.exemptDailyCap, "activité non exemptée")
 	H.ok(t.admin_test.studioOnly, "admin réservé Studio")
+	H.ok(t.mission and t.mission.exemptDailyCap, "missions hors plafond journalier")
+	H.eq(ReasonTable.lookup(t, "mission:daily_easy_1"), t.mission, "raison mission:<id>")
+	H.eq(ReasonTable.lookup(t, "inconnue:x"), nil, "préfixe inconnu")
+	for key in Rewards.Activities do
+		H.ok(t[key].maxPerGrant.coins >= Rewards.maxPayout(key), key .. " : plafond >= gain maximal")
+	end
+	H.ok(t.onboarding.maxPerGrant.coins == Economy.Onboarding.tutorialCoins, "onboarding dérivé de Config")
 end)
 
-H.test("Prices/Items : ids uniques, prix entiers dans le palier, objets de départ gratuits", function()
+H.test("Prices/Items : ids uniques, emplacements connus, prix (Prices.priceOf) dans le palier, départ gratuit", function()
 	local seen = {}
 	for _, item in Items.List do
 		H.ok(not seen[item.id], "doublon " .. item.id)
 		seen[item.id] = true
 		local tier = Prices.Tiers[item.tier]
 		H.ok(tier, "palier " .. item.tier)
-		H.ok(isInt(item.price) and item.price >= tier.min and item.price <= tier.max, "prix " .. item.id)
+		H.ok(Prices.SlotWeights[item.slot] ~= nil, "emplacement " .. item.slot)
+		H.eq(item.price, nil, item.id .. " : pas de prix en dur dans Items")
+		local price = Prices.priceOf(item.tier, item.slot)
+		H.ok(isInt(price) and price >= tier.min and price <= tier.max, "prix " .. item.id)
 	end
 	for _, id in Items.StarterIds do
 		H.ok(seen[id], "départ " .. id)
 	end
-	for _, name in Prices.TierOrder do
-		H.ok(Prices.Tiers[name], "ordre " .. name)
+	for _, item in Items.List do
+		if table.find(Items.StarterIds, item.id) then
+			H.eq(Prices.priceOf(item.tier, item.slot), 0, "gratuit " .. item.id)
+		end
 	end
 end)
 
@@ -81,7 +100,7 @@ H.test("Products : aucun passe de vitesse/puissance (pas de pay-to-win)", functi
 			H.ok(field ~= "speed" and field ~= "power" and field ~= "stats", key .. " champ interdit " .. field)
 		end
 		for currency in p.multiplier or {} do
-			H.ok(currencies[currency], key .. " multiplicateur sur monnaie connue")
+			H.ok(currencies[currency] or table.find(Economy.GrantableStats, currency), key .. " multiplicateur sur valeur connue")
 		end
 	end
 end)
