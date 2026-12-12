@@ -1,6 +1,8 @@
 -- HubZoo (client) : la scene du ZOO hors course (retour v87 « on doit voir notre zoo tout le temps, sauf quand on joue »).
 --  * cavalier (et monture) caches localement au hub : le zoo est la scene, pas le personnage (fige et ancre par le serveur) ;
---  * animaux des enclos qui se promenent (deplacement LOCAL des modeles marques HubPen par BoatFactory, HubScene.wander) ;
+--  * animaux des enclos qui se promenent (deplacement LOCAL des modeles marques HubPen par BoatFactory) : rectangle
+--    interieur de l'enclos (HubWanderHX / HubWanderHZ, ZooDeck.wanderRect) : jamais a travers une cloture ni dans l'abri ;
+--  * helices des dirigeables qui tournent (pales marquees Spin, deplacement local) ;
 --  * fondu court au clic JOUER (zoo -> course) et au retour au zoo ;
 --  * diagnostic « [HubDiag] » (RenderDiag.hubStart) a chaque arrivee au zoo.
 -- Tout est cosmetique et sous pcall : une erreur ici ne bloque jamais le jeu. NON VERIFIE hors Studio : rendu reel.
@@ -12,7 +14,8 @@ local TweenService = game:GetService("TweenService")
 local HubScene = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("HubScene"))
 
 local HubZoo = {}
-HubZoo.FadeTime = 0.35
+HubZoo.FadeTime = 0.45
+HubZoo.FadeColor = Color3.fromRGB(226, 238, 250) -- fondu discret couleur ciel (plus de flash blanc)
 HubZoo.HideEvery = 0.5 -- s entre deux passes « cavalier cache »
 
 local state = {
@@ -21,7 +24,8 @@ local state = {
 	Diag = nil,
 	Veil = nil,
 	HideT = 0,
-	Animals = {}, -- [model] = { Base = Vector3, Seed = number }
+	Animals = {}, -- [model] = { Base = Vector3, Seed = number, Rect = { cx, cz, hx, hz } }
+	Blades = {}, -- [BasePart] = CFrame d'origine
 	ScanT = 0,
 }
 
@@ -46,22 +50,39 @@ local function myBoat()
 end
 
 local function scanAnimals()
-	local out = {}
+	local out, blades = {}, {}
 	local boat = myBoat()
 	if boat then
 		for _, d in ipairs(boat:GetChildren()) do
 			local base = d:IsA("Model") and d:GetAttribute("HubPen")
 			if typeof(base) == "Vector3" then
+				local hx, hz = d:GetAttribute("HubWanderHX"), d:GetAttribute("HubWanderHZ")
+				local half = d:GetAttribute("HubWanderHalf") or HubScene.WanderHalf -- ancien carre (repli)
 				out[d] = state.Animals[d]
 					or {
 						Base = base,
 						Seed = d:GetAttribute("HubSeed") or 0,
-						Half = d:GetAttribute("HubWanderHalf") or HubScene.WanderHalf, -- borne a l'enclos (serveur)
+						-- borne a l'enclos (serveur) : rectangle centre sur Base
+						Rect = {
+							cx = 0,
+							cz = 0,
+							hx = type(hx) == "number" and hx or half,
+							hz = type(hz) == "number" and hz or half,
+						},
 					}
+			end
+		end
+		local hull = boat:FindFirstChild("BoatHull")
+		if hull then
+			for _, p in ipairs(hull:GetChildren()) do
+				if p:IsA("BasePart") and p:GetAttribute("Spin") then
+					blades[p] = state.Blades[p] or p.CFrame
+				end
 			end
 		end
 	end
 	state.Animals = out
+	state.Blades = blades
 end
 
 local function step(dt)
@@ -86,10 +107,16 @@ local function step(dt)
 	local t = os.clock()
 	for model, info in pairs(state.Animals) do
 		if model.Parent then
-			local dx, dz, heading = HubScene.wander(t, info.Seed, info.Half)
+			local dx, dz, heading = HubScene.wanderIn(t, info.Seed, info.Rect)
 			pcall(function()
 				model:PivotTo(CFrame.new(info.Base + Vector3.new(dx, 0, dz)) * CFrame.Angles(0, heading, 0))
 			end)
+		end
+	end
+	local spin = t * 6
+	for blade, cf in pairs(state.Blades) do
+		if blade.Parent then
+			blade.CFrame = cf * CFrame.Angles(0, 0, spin) -- pales dans le plan XY : rotation autour de l'axe Z (helice)
 		end
 	end
 end
@@ -110,7 +137,7 @@ local function veil()
 	local frame = Instance.new("Frame")
 	frame.Name = "Veil"
 	frame.Size = UDim2.new(1, 0, 1, 0)
-	frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	frame.BackgroundColor3 = HubZoo.FadeColor
 	frame.BackgroundTransparency = 1
 	frame.BorderSizePixel = 0
 	frame.Active = false
@@ -135,6 +162,20 @@ function HubZoo.transition()
 	end)
 end
 
+-- Voile progressif (sequence du canon : fin du vol en attendant le depart serveur) : alpha 0 = couvert, 1 = degage.
+function HubZoo.veilTo(alpha: number, time: number?)
+	pcall(function()
+		local frame = veil()
+		if frame then
+			TweenService:Create(
+				frame,
+				TweenInfo.new(time or HubZoo.FadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut),
+				{ BackgroundTransparency = math.clamp(alpha, 0, 1) }
+			):Play()
+		end
+	end)
+end
+
 -- "hub" : zoo (cavalier cache, animaux en promenade, diagnostic) ; "run" : course (le reste du client reprend la main).
 function HubZoo.setMode(mode: string, _data)
 	local was = state.Mode
@@ -152,6 +193,7 @@ function HubZoo.setMode(mode: string, _data)
 		end
 	else
 		state.Animals = {}
+		state.Blades = {}
 		if state.Diag and state.Diag.hubStop then
 			pcall(state.Diag.hubStop)
 		end

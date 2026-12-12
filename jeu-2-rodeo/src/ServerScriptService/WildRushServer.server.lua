@@ -96,6 +96,7 @@ local Capacity = require(WildRush:WaitForChild("Capacity"))
 local PerkRuntime = require(WildRush:WaitForChild("PerkRuntime"))
 local BoatFactory = require(Services:WaitForChild("BoatFactory"))
 local HubScene = require(WildRush:WaitForChild("HubScene"))
+local ZooDeck = require(WildRush:WaitForChild("ZooDeck"))
 
 local Animals = AnimalConfig.Animals
 
@@ -1009,12 +1010,12 @@ local function hubStandPos(hub)
 	return Vector3.new(hub.Origin.X, deckY + 3, hub.Origin.Z)
 end
 
--- Cadrage envoye au client : centre de l'emprise des enclos utilises et sa plus grande dimension (HubScene.footprint).
+-- Cadrage envoye au client : centre des parcelles affichees et leur plus grande dimension (ZooDeck.frame, refonte C1).
 local function hubFrameInfo(hub)
 	local n = hub.Model and hub.Model:GetAttribute("PenCount") or 0
-	local foot = HubScene.footprint(n, Hub.PenRows, #Hub.PenColumns)
+	local foot = ZooDeck.frame(n)
 	local deckY = hub.Model and hub.Model:GetAttribute("DeckY") or (hub.Origin.Y + BoatFactory.DeckTop)
-	return Vector3.new(hub.Origin.X + foot.cx, deckY, hub.Origin.Z + foot.cz), foot.span
+	return Vector3.new(hub.Origin.X + foot.cx, deckY + (foot.cy or 0), hub.Origin.Z + foot.cz), foot.span
 end
 
 local function destroyHub(player)

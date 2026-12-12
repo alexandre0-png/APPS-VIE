@@ -119,6 +119,12 @@ do
 	check("boundsOf : piece tournee (10 x 4 -> 4 x 10)", math.abs(bt.sx - 4) < 1e-6 and math.abs(bt.sz - 10) < 1e-6)
 end
 
+-- Ancienne grille 4 x 6 (bateaux FBX d'etape, abandonnes a la refonte C1) : gardee ici pour tester l'algorithme de camera.
+local function legacyPenOffset(i)
+	local idx = math.clamp(math.floor(i), 1, 24) - 1
+	return ({ -25.5, -8.5, 8.5, 25.5 })[idx % 4 + 1], ({ -12, 0, 12, 24, 36, 48 })[math.floor(idx / 4) + 1]
+end
+
 -- 2. BATEAU : 3 etapes importees a 100x ---------------------------------------------------------------------------------
 -- Coque elliptique (rx, ry de make_structures.py) : longueur selon Z dans le modele d'origine.
 local STAGES = { { rx = 8, ry = 18, h = 18 }, { rx = 13.5, ry = 26, h = 24 }, { rx = 17, ry = 36, h = 30 } }
@@ -151,7 +157,7 @@ for i, st in ipairs(STAGES) do
 	-- les 12 enclos du pont (coins compris) dans l'ellipse de la coque
 	local inside = true
 	for p = 1, 12 do
-		local ox, oz = Hub.penOffset(p)
+		local ox, oz = legacyPenOffset(p)
 		for _, sx in ipairs({ -5.5, 5.5 }) do
 			for _, sz in ipairs({ -5.5, 5.5 }) do
 				local x, z = ox + sx, oz + sz
@@ -205,12 +211,16 @@ do
 
 	local boat = fs.readFile("src/ServerScriptService/Services/BoatFactory.lua")
 	check(
-		"BoatFactory : bateau importe mis a l'echelle (placeStage) avec repli",
-		boat:find("BoatFactory.placeStage(stage", 1, true) ~= nil and boat:find("buildHull(model", 1, true) ~= nil
+		"BoatFactory : scene procedurale ZooDeck (coque, canon de depart, ciel, parcelles) avec repli",
+		boat:find("ZooDeck.boatPlan(rows, tier)", 1, true) ~= nil
+			and boat:find("ZooDeck.cannonPlan(rows)", 1, true) ~= nil
+			and boat:find("ZooDeck.skyPlan(rows", 1, true) ~= nil
+			and boat:find("ZooDeck.penPlan(entry)", 1, true) ~= nil
+			and boat:find("buildHull(model", 1, true) ~= nil
 	)
 	check(
-		"BoatFactory : enclos importes mis a l'echelle (placePen) avec repli",
-		boat:find("BoatFactory.placePen(penModel", 1, true) ~= nil
+		"BoatFactory : promenade bornee au rectangle de l'enclos (HubWanderHX / HZ)",
+		boat:find('SetAttribute("HubWanderHX"', 1, true) ~= nil and boat:find('SetAttribute("HubWanderHZ"', 1, true) ~= nil
 	)
 	check(
 		"BoatFactory : animaux marques pour la promenade (HubPen)",
@@ -248,7 +258,7 @@ do
 	}
 	local pens = {}
 	for p = 1, 12 do
-		local ox, oz = Hub.penOffset(p)
+		local ox, oz = legacyPenOffset(p)
 		local cx, cz = ORIGIN.x + ox, ORIGIN.z + oz
 		table.insert(boxes, { cx - 5.5, deckY, cz - 5.5, cx + 5.5, deckY + 0.4, cz + 5.5 })
 		table.insert(boxes, { cx - 5, deckY, cz + 1, cx - 1, deckY + 4.5, cz + 5 })
@@ -256,7 +266,7 @@ do
 	end
 	for _, case in ipairs({ { 12, 1280, 700, 8 }, { 12, 390, 844, 3 }, { 4, 1920, 1080, 4 }, { 2, 932, 430, 2 } }) do
 		local n, w, h, minSeen = case[1], case[2], case[3], case[4]
-		local foot = HubScene.footprint(n, Hub.PenRows, #Hub.PenColumns)
+		local foot = HubScene.footprint(n, { -12, 0, 12, 24, 36, 48 }, 4)
 		local center = { x = ORIGIN.x + foot.cx, y = deckY, z = ORIGIN.z + foot.cz }
 		local pose = HubCamera.frameZoo(center, foot.span, boxes, w, h)
 		local rel = { pose.Position.x - pose.Look.x, pose.Position.y - pose.Look.y, pose.Position.z - pose.Look.z }

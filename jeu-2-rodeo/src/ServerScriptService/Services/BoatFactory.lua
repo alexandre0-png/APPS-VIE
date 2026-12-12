@@ -1,5 +1,8 @@
--- BoatFactory : bateau volant du zoo (serveur). Coque, ballon qui grossit avec les zones ouvertes, un drapeau par zone,
--- un enclos par espece (animal si capturee, ??? sinon). Modeles provisoires, sans assets.
+-- BoatFactory : scene 3D du zoo volant (serveur). Refonte C1 (retour v91 « le bateau est moche ; pas d'enclos visibles ») :
+-- construction PROCEDURALE soignee d'apres le plan pur ZooDeck (coque voxel en gradins, pont clair, proue, rambardes
+-- blanches, maison de poupe a toit sombre, dirigeables creme, nuages voxel, canon de depart sur la proue) et une parcelle
+-- cloturee par habitat (sol de la zone, abri, mare, arbres, decors selon le niveau 1-9 ; parcelles libres « LIBRE »).
+-- Les anciens FBX de bateau/enclos (blender/make_structures.py, juges laids) ne sont plus utilises ici.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
@@ -10,6 +13,7 @@ local ModelFactory = require(script.Parent:WaitForChild("ModelFactory"))
 local AssetLoader = require(script.Parent:WaitForChild("AssetLoader"))
 local Assets = require(WildRush:WaitForChild("Assets"))
 local HubScene = require(WildRush:WaitForChild("HubScene"))
+local ZooDeck = require(WildRush:WaitForChild("ZooDeck"))
 local AssetGauge = require(WildRush:WaitForChild("AssetGauge"))
 local SeatPose = require(WildRush:WaitForChild("SeatPose"))
 
@@ -41,12 +45,15 @@ local function part(parent, name, size, cf, color, material, shape, collide)
 	return p
 end
 
+-- Etiquette du panneau d'enclos : taille en studs (elle rapetisse avec la distance, jamais par-dessus tout), discrete.
 local function label(parent, adornee, text, color)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "PenLabel"
-	gui.Size = UDim2.new(0, 150, 0, 26)
-	gui.StudsOffset = Vector3.new(0, 7, 0)
-	gui.AlwaysOnTop = true
+	gui.Size = UDim2.new(7, 0, 1.5, 0)
+	gui.StudsOffset = Vector3.new(0, 1.5, 0)
+	gui.AlwaysOnTop = false
+	gui.LightInfluence = 0
+	gui.MaxDistance = 320
 	gui.Adornee = adornee
 	local text_label = Instance.new("TextLabel")
 	text_label.Size = UDim2.new(1, 0, 1, 0)
@@ -120,63 +127,64 @@ end
 -- animaux et l'annexe sont poses a cette hauteur, que le bateau soit l'asset ou la coque de repli.
 BoatFactory.DeckTop = 4
 
--- Modele d'etape importe : mis a l'echelle et pose (retour v87 : l'import FBX est ~100x trop grand). La longueur passe
--- selon X (comme la coque de repli), l'ellipse de la coque couvre les 4 colonnes x 3 rangees d'enclos, le dessus du pont
--- arrive a origin.Y + DeckTop. Retour false si le modele reste hors gabarit (l'appelant repasse alors en coque de repli).
-function BoatFactory.placeStage(stage, info, origin: Vector3): boolean
-	local ok = pcall(function()
-		AssetLoader.asDecor(stage, { "Emplacement" }) -- gabarits d'enclos du modele : caches (nos enclos les remplacent)
-		stage:PivotTo(CFrame.new(origin))
-		local b = AssetLoader.bounds(stage)
-		if b and HubScene.needsQuarterTurn(b.sx, b.sz) then
-			stage:PivotTo(CFrame.new(origin) * CFrame.Angles(0, math.pi / 2, 0))
-			b = AssetLoader.bounds(stage)
-		end
-		assert(b, "bateau sans piece")
-		local f = HubScene.ellipseCover(b.sx, b.sz, HubScene.DeckHalfX, HubScene.DeckHalfZ)
-		-- garde-fou unique (AssetGauge, famille Structure) : facteur de l'ellipse impose, gabarit BoatGauge
-		local _, gauge = AssetLoader.guard(stage, "Structure", {
-			Id = info and info.Id or "boat",
-			Factor = f,
-			Gauge = HubScene.BoatGauge,
-			Keep = true,
-		})
-		assert(gauge.Reason == "ok", "bateau hors gabarit : " .. tostring(gauge.Reason))
-		local longest = math.max(gauge.Size.X, gauge.Size.Z)
-		local deck = HubScene.deckHeight(info, longest)
-		local bulge = 0.22 * longest / ((info and info.Length) or longest) -- bombe du pont du modele (0,22 stud natif)
-		AssetLoader.placeBottomAt(stage, origin + Vector3.new(0, BoatFactory.DeckTop - deck - bulge, 0))
+-- Piece d'apres une spec ZooDeck (repere : base = point monde du y = 0 de la spec).
+function BoatFactory.makePart(parent, sp, base: Vector3)
+	local p = Instance.new("Part")
+	p.Name = sp.N or "Part"
+	p.Anchored = true
+	p.CanCollide = sp.Collide == true
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = sp.NoShadow ~= true
+	local okM, material = pcall(function()
+		return Enum.Material[sp.M or "SmoothPlastic"]
 	end)
-	return ok
+	p.Material = okM and material or Enum.Material.SmoothPlastic
+	p.Color = Color3.fromRGB(sp.C[1], sp.C[2], sp.C[3])
+	p.Size = Vector3.new(sp.S[1], sp.S[2], sp.S[3])
+	if sp.Sh == "Ball" then
+		p.Shape = Enum.PartType.Ball
+	elseif sp.Sh == "Cylinder" then
+		p.Shape = Enum.PartType.Cylinder
+	end
+	local pos = base + Vector3.new(sp.P[1], sp.P[2], sp.P[3])
+	if sp.Dir then
+		-- axe du cylindre (X local) selon Dir
+		local dir = Vector3.new(sp.Dir[1], sp.Dir[2], sp.Dir[3])
+		p.CFrame = CFrame.lookAt(pos, pos + dir) * CFrame.Angles(0, math.pi / 2, 0)
+	elseif sp.Ry then
+		p.CFrame = CFrame.new(pos) * CFrame.Angles(0, math.rad(sp.Ry), 0)
+	else
+		p.CFrame = CFrame.new(pos)
+	end
+	if sp.T then
+		p.Transparency = sp.T
+	end
+	if sp.Spin then
+		p:SetAttribute("Spin", true) -- pale d'helice : tournee localement par le client (HubZoo)
+	end
+	p.Parent = parent
+	return p
 end
 
--- Enclos importe : ramene a HubScene.PenTarget studs et pose sur le pont (centre du bas en center). false = hors gabarit.
-function BoatFactory.placePen(pen, center: Vector3, id: number?): boolean
-	local ok = pcall(function()
-		pen:PivotTo(CFrame.new(center))
-		-- garde-fou unique (AssetGauge, famille Structure : decor fantome, cible PenTarget, gabarit PenGauge)
-		local _, gauge = AssetLoader.guard(pen, "Structure", {
-			Id = id or "pen",
-			Target = HubScene.PenTarget,
-			Gauge = HubScene.PenGauge,
-			Keep = true,
-		})
-		assert(gauge.Reason == "ok", "enclos hors gabarit")
-		AssetLoader.placeBottomAt(pen, center)
-	end)
-	return ok
+local function makeAll(parent, specs, base: Vector3)
+	local byName = {}
+	for _, sp in ipairs(specs) do
+		local p = BoatFactory.makePart(parent, sp, base)
+		byName[sp.N] = byName[sp.N] or p
+	end
+	return byName
 end
 
--- Animal du zoo (audit final E9) : modele APPROUVE de l'espece s'il existe (garde-fou Animal, longueur <= enclos - 1),
--- sinon forme procedurale de son archetype (plus de tigre pour 55 especes). Attribut HubWanderHalf : promenade bornee pour
--- que l'animal (meme tourne dans n'importe quel sens) reste dans les clotures.
+-- Animal du zoo (audit final E9) : modele APPROUVE de l'espece s'il existe (garde-fou Animal, longueur <= enclos - 6),
+-- sinon forme procedurale de son archetype. Retour : modele, demi-longueur (plus grande demi-dimension horizontale).
 function BoatFactory.zooAnimal(species: string)
 	local id = Assets.Animals[species]
 	local model = id
 		and AssetLoader.guard(AssetLoader.clone(id), "Animal", {
 			Id = id,
 			Target = Assets.AnimalHeight[species] or 5,
-			MaxLen = HubScene.PenTarget - 1,
+			MaxLen = ZooDeck.PenSize - 6,
 		})
 	if model then
 		model.Name = species
@@ -189,63 +197,97 @@ function BoatFactory.zooAnimal(species: string)
 	end
 	local b = AssetLoader.bounds(model)
 	local halfLength = b and math.max(b.sx, b.sz) / 2 or 0
-	model:SetAttribute("HubWanderHalf", HubScene.wanderHalfFor(halfLength))
-	return model
+	model:SetAttribute("HubWanderHalf", HubScene.wanderHalfFor(halfLength)) -- ancien carre (compatibilite)
+	return model, halfLength
 end
 
--- origin : point de la coque (y = hauteur de vol). layout = { Tier, Entries = { {Zone, Species, Captured, Level, Empty} } }.
+local function penText(kind, entry, meta)
+	if kind == "animal" then
+		local cfg = AnimalConfig.Animals[entry.Species]
+		local name = cfg and cfg.DisplayName or tostring(entry.Species)
+		return string.upper(name) .. "  " .. meta.Label, Color3.fromRGB(70, 64, 58)
+	elseif kind == "locked" then
+		return "???", Color3.fromRGB(130, 130, 130)
+	end
+	return "LIBRE", Color3.fromRGB(150, 140, 120)
+end
+
+-- Une parcelle (enclos) : modele « Pen » pose au centre `center` (dessus du pont). Animal promene si capture.
+function BoatFactory.buildPen(parent, center: Vector3, entry, slot: number)
+	local specs, meta = ZooDeck.penPlan(entry)
+	local pen = Instance.new("Model")
+	pen.Name = "Pen"
+	local parts = makeAll(pen, specs, center)
+	pen:SetAttribute("Kind", meta.Kind)
+	pen:SetAttribute("Level", meta.Level)
+	pen:SetAttribute("Slot", slot)
+	if entry and entry.Species then
+		pen:SetAttribute("Species", entry.Species)
+	end
+	local text, color = penText(meta.Kind, entry, meta)
+	if parts.Sign then
+		label(pen, parts.Sign, text, color)
+	end
+	pen.Parent = parent
+	if meta.Kind == "animal" then
+		local animal, halfLength = BoatFactory.zooAnimal(entry.Species)
+		local rect = ZooDeck.wanderRect(meta.Level, halfLength)
+		local base = center + Vector3.new(rect.cx, 0.6, rect.cz) -- sur le sol de l'enclos (epaisseur 0,6)
+		animal:PivotTo(CFrame.new(base))
+		-- promenade dans l'enclos (client, HubZoo : deplacement local uniquement), bornee au rectangle interieur
+		animal:SetAttribute("HubPen", base)
+		animal:SetAttribute("HubSeed", slot)
+		animal:SetAttribute("HubWanderHX", rect.hx)
+		animal:SetAttribute("HubWanderHZ", rect.hz)
+		animal.Parent = parent
+	end
+	return pen, meta
+end
+
+-- origin : point de la coque (y = hauteur de vol). Entries = { {Zone, Species, Captured, Level, Empty} } (Progress.hubLayout).
 function BoatFactory.build(origin: Vector3, tier: number, entries)
 	local model = Instance.new("Model")
 	model.Name = "Boat"
-	local s = Hub.boatScale(tier)
-	local white = Color3.fromRGB(255, 255, 255)
-	local penCount = math.min(#(entries or {}), Hub.MaxPens)
+	local list = entries or {}
+	local penCount = math.min(#list, Hub.MaxPens)
+	local rows = ZooDeck.rows(penCount)
+	local slots = ZooDeck.slots(penCount)
 	local deckY = origin.Y + BoatFactory.DeckTop
-	local stageIndex = Assets.boatStageFor(penCount)
-	local stage = AssetLoader.clone(Assets.Boat[stageIndex].Id)
-	if stage and BoatFactory.placeStage(stage, Assets.Boat[stageIndex], origin) then
-		stage.Name = "BoatStage"
-		stage.Parent = model
-		model:SetAttribute("BoatSource", "asset")
-	else
-		if stage then
-			stage:Destroy() -- hors gabarit apres mise a l'echelle : forme procedurale
-		end
-		BoatFactory.buildHull(model, origin, s, tier)
-		model:SetAttribute("BoatSource", "procedural")
+	local base = Vector3.new(origin.X, deckY, origin.Z)
+
+	local hull = Instance.new("Model")
+	hull.Name = "BoatHull"
+	local boatSpecs, deck = ZooDeck.boatPlan(rows, tier)
+	makeAll(hull, boatSpecs, base)
+	hull.Parent = model
+
+	local cannon = Instance.new("Model")
+	cannon.Name = "LaunchCannon" -- canon de depart (sequence JOUER, client LaunchCannon) ; pas le canon de la piste
+	local cannonSpecs, info = ZooDeck.cannonPlan(rows)
+	local cannonParts = makeAll(cannon, cannonSpecs, base)
+	cannon:SetAttribute("Pitch", ZooDeck.CannonPitch)
+	cannon:SetAttribute("Muzzle", base + Vector3.new(info.Muzzle[1], info.Muzzle[2], info.Muzzle[3]))
+	cannon:SetAttribute("Dir", Vector3.new(info.Dir[1], info.Dir[2], info.Dir[3]))
+	if cannonParts.Barrel then
+		cannon.PrimaryPart = cannonParts.Barrel
 	end
+	cannon.Parent = model
+
+	local sky = Instance.new("Model")
+	sky.Name = "Sky"
+	makeAll(sky, ZooDeck.skyPlan(rows, math.floor(origin.X) + 7), base)
+	sky.Parent = model
+
+	model:SetAttribute("BoatSource", "procedural")
 	model:SetAttribute("DeckY", deckY)
 	model:SetAttribute("PenCount", penCount)
+	model:SetAttribute("PenSlots", slots)
+	model:SetAttribute("PenSize", ZooDeck.PenSize)
+	model:SetAttribute("DeckLength", deck.Length)
 
-	-- annexe procedurale : prolonge le pont vers l'arriere quand plus de 12 enclos sont affiches (pas d'asset dedie)
-	local annexRows = Hub.annexRows(penCount)
-	if annexRows > 0 then
-		local depth = annexRows * 12 + 2
-		local zStart = Hub.PenRows[Hub.DeckRows] + 6 -- bord arriere de la derniere rangee du pont
-		part(
-			model,
-			"AnnexDeck",
-			Vector3.new(60, 1, depth),
-			CFrame.new(origin + Vector3.new(0, BoatFactory.DeckTop - 0.5, zStart + depth / 2 - 1)),
-			Color3.fromRGB(190, 150, 100),
-			Enum.Material.Wood,
-			nil,
-			true
-		)
-		part(
-			model,
-			"AnnexHull",
-			Vector3.new(62, 5, depth),
-			CFrame.new(origin + Vector3.new(0, 0.5, zStart + depth / 2 - 1)),
-			Color3.fromRGB(110, 75, 45),
-			Enum.Material.Wood,
-			nil,
-			true
-		)
-	end
-
-	-- visiteurs (modeles approuves) sur le pont, devant les enclos ; meme pipeline d'export (taille ramenee a ~5 studs de
-	-- haut, sinon retires) ; repli : rien
+	-- visiteurs (modeles approuves) sur l'allee de poupe, devant la maison ; garde-fou Visitor ; repli : rien
+	local lastRowZ = (rows - 1) * ZooDeck.RowPitch
+	local visitorX = { -22, -12, 12, 22 }
 	local visitorIds = { Assets.Visitors.family1, Assets.Visitors.guide, Assets.Visitors.kid, Assets.Visitors.scout }
 	for i, id in ipairs(visitorIds) do
 		local visitor = AssetLoader.clone(id)
@@ -255,7 +297,10 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 				-- garde-fou unique (AssetGauge, famille Visitor : hauteur 5, emprise <= 7, <= 40 pieces ; audit E11)
 				local _, gauge = AssetLoader.guard(visitor, "Visitor", { Id = id, Keep = true })
 				assert(gauge.Reason == "ok", "visiteur hors gabarit")
-				AssetLoader.placeBottomAt(visitor, Vector3.new(origin.X - 3 + (i - 1) * 2, deckY, origin.Z - 6))
+				AssetLoader.placeBottomAt(
+					visitor,
+					Vector3.new(origin.X + visitorX[i], deckY, origin.Z + lastRowZ + ZooDeck.PenHalf + 1.8)
+				)
 			end)
 			if placed then
 				visitor.Parent = model
@@ -265,97 +310,30 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 		end
 	end
 
-	for i, e in ipairs(entries or {}) do
-		if i > Hub.MaxPens then
-			break
-		end
-		local ox, oz = Hub.penOffset(i)
-		local center = Vector3.new(origin.X + ox, deckY, origin.Z + oz) -- sur le dessus du pont (avant : 0,5 stud dedans)
-		local anchor
-		local penModel = e.Species and AssetLoader.clone(Assets.Pen[math.clamp(e.Level or 1, 1, 3)]) or nil
-		if penModel and not BoatFactory.placePen(penModel, center, Assets.Pen[math.clamp(e.Level or 1, 1, 3)]) then
-			penModel:Destroy() -- hors gabarit apres mise a l'echelle : enclos procedural
-			penModel = nil
-		end
-		if penModel then
-			-- enclos approuve : remplace le sol et les clotures provisoires
-			penModel.Name = "PenAsset"
-			penModel.Parent = model
-			anchor = penModel:FindFirstChildWhichIsA("BasePart", true)
-		else
-			anchor = part(
-				model,
-				"Pen",
-				Vector3.new(11, 0.4, 11),
-				CFrame.new(center + Vector3.new(0, 0.2, 0)),
-				Color3.fromRGB(120, 170, 90),
-				Enum.Material.Grass,
-				nil,
-				true
-			)
-			local fence = Color3.fromRGB(150, 110, 70)
-			part(
-				model,
-				"FenceN",
-				Vector3.new(11, 2, 0.4),
-				CFrame.new(center + Vector3.new(0, 1.2, -5.5)),
-				fence,
-				Enum.Material.Wood,
-				nil,
-				false
-			)
-			part(
-				model,
-				"FenceS",
-				Vector3.new(11, 2, 0.4),
-				CFrame.new(center + Vector3.new(0, 1.2, 5.5)),
-				fence,
-				Enum.Material.Wood,
-				nil,
-				false
-			)
-			part(
-				model,
-				"FenceW",
-				Vector3.new(0.4, 2, 11),
-				CFrame.new(center + Vector3.new(-5.5, 1.2, 0)),
-				fence,
-				Enum.Material.Wood,
-				nil,
-				false
-			)
-			part(
-				model,
-				"FenceE",
-				Vector3.new(0.4, 2, 11),
-				CFrame.new(center + Vector3.new(5.5, 1.2, 0)),
-				fence,
-				Enum.Material.Wood,
-				nil,
-				false
-			)
-		end
-		local floor = anchor
-
-		if e.Empty then
-			label(model, floor, "BIENTÔT", white)
-		elseif e.Captured then
-			local animal = BoatFactory.zooAnimal(e.Species)
-			animal:PivotTo(CFrame.new(center + Vector3.new(0, 0.4, 0)))
-			-- promenade dans l'enclos (client, HubZoo : deplacement local uniquement)
-			animal:SetAttribute("HubPen", center + Vector3.new(0, 0.4, 0))
-			animal:SetAttribute("HubSeed", i)
-			animal.Parent = model
-			label(
-				model,
-				floor,
-				string.upper(AnimalConfig.Animals[e.Species].DisplayName) .. " N." .. tostring(e.Level),
-				white
-			)
-		else
-			label(model, floor, "???", Color3.fromRGB(180, 180, 180))
+	local free = 0
+	for i = 1, slots do
+		local e = i <= penCount and list[i] or nil
+		local ox, oz = ZooDeck.penCenter(i)
+		local _, meta = BoatFactory.buildPen(model, base + Vector3.new(ox, 0, oz), e, i)
+		if meta.Kind == "free" then
+			free += 1
 		end
 	end
+	model:SetAttribute("FreePens", free)
+	-- pieces de la scene (hors animaux et visiteurs, modeles approuves) : comparees au budget ZooDeck ([HubDiag])
+	local partCount = 0
+	local scene = { BoatHull = true, LaunchCannon = true, Sky = true, Pen = true }
+	for _, child in ipairs(model:GetChildren()) do
+		if scene[child.Name] then
+			for _, d in ipairs(child:GetDescendants()) do
+				if d:IsA("BasePart") then
+					partCount += 1
+				end
+			end
+		end
+	end
+	model:SetAttribute("PartCount", partCount)
+	model:SetAttribute("PartBudget", ZooDeck.partBudget(penCount))
 	return model
 end
 
