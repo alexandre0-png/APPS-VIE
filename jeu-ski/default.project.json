@@ -1,0 +1,30 @@
+{
+  "name": "SkiSnowBattle",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Modules": {
+        "$className": "Folder",
+        "Glisse": {
+          "$path": "src/ReplicatedStorage/Modules/Glisse"
+        }
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "Glisse": {
+        "$path": "src/ServerScriptService/Glisse"
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "Glisse": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/Glisse"
+        }
+      }
+    }
+  }
+}

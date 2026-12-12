@@ -1,0 +1,64 @@
+--!strict
+-- GlisseGround : adaptateur Roblox de lecture du sol et des obstacles pour GlissePhysics.
+-- Sol : raycast vertical depuis pos + probeUp, portée probeUp + probeDown. Type de neige : attribut « SnowType »
+-- sur la pièce touchée (ou un ancêtre jusqu'au Workspace), sinon correspondance matériau -> neige de la config.
+
+local Workspace = game:GetService("Workspace")
+
+local GlisseGround = {}
+
+local function snowFromInstance(cfg: any, inst: Instance?, material: Enum.Material): string
+	local node = inst
+	while node and node ~= Workspace do
+		local attr = node:GetAttribute("SnowType")
+		if type(attr) == "string" and cfg.snowTypes[attr] then
+			return attr
+		end
+		node = node.Parent
+	end
+	return cfg.materialSnow[material.Name] or cfg.defaultSnow
+end
+GlisseGround.snowFromInstance = snowFromInstance
+
+-- Crée un échantillonneur sample(pos) qui ignore les personnages et l'équipement.
+function GlisseGround.newSampler(cfg: any, ignore: { Instance }): ((Vector3) -> any, RaycastParams)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	params.IgnoreWater = true
+	local up, down = cfg.world.probeUp, cfg.world.probeDown
+	local dir = Vector3.new(0, -(up + down), 0)
+	local function sample(pos: Vector3): any
+		local hit = Workspace:Raycast(pos + Vector3.new(0, up, 0), dir, params)
+		if not hit then
+			return nil
+		end
+		return {
+			position = hit.Position,
+			normal = hit.Normal,
+			snow = snowFromInstance(cfg, hit.Instance, hit.Material),
+			instance = hit.Instance,
+		}
+	end
+	return sample, params
+end
+
+-- Lancer de sphère le long du déplacement : retourne (normale, position) d'un obstacle non praticable, ou nil.
+function GlisseGround.obstacle(
+	cfg: any,
+	params: RaycastParams,
+	from: Vector3,
+	move: Vector3,
+	radius: number
+): (Vector3?, Vector3?)
+	if move.Magnitude < 0.05 then
+		return nil, nil
+	end
+	local hit = Workspace:Spherecast(from, radius, move, params)
+	if hit and hit.Normal.Y < cfg.world.minGroundNormalY then
+		return hit.Normal, hit.Position
+	end
+	return nil, nil
+end
+
+return GlisseGround

@@ -1,0 +1,397 @@
+--!strict
+-- GlisseConfig : TOUS les réglages de la glisse (physique, disciplines, neiges, caméra, commandes, assistance, chute, chrono).
+-- Aucune valeur de réglage ne doit être écrite en dur dans la logique : la logique lit cette table.
+-- Unités : studs, secondes, radians. Repère Roblox : Y vers le haut, lacet 0 = direction -Z.
+-- Module pur (aucune API Roblox) : chargeable tel quel par Lune pour les tests.
+
+local GlisseConfig = {}
+
+-- Monde ----------------------------------------------------------------------------------------
+GlisseConfig.world = {
+	gravity = 120, -- gravité de glisse (studs/s²), plus douce que workspace.Gravity pour des sauts lisibles
+	maxSpeed = 125, -- plafond absolu de vitesse (studs/s), toutes disciplines
+	maxFrameDt = 0.1, -- au-delà, le temps est tronqué (gel de l'image, lag) pour éviter les sauts de position
+	maxSubstep = 1 / 120, -- pas d'intégration maximal ; dt est découpé en sous-pas égaux
+	airDrag = 0.0012, -- traînée aérodynamique en l'air (k·v²)
+	minGroundNormalY = 0.4, -- normale plus inclinée que ça (> ~66°) = mur, pas sol
+	snapDistance = 1.2, -- hauteur max au-dessus du sol pour rester « au sol » (suivi des bosses)
+	liftOffSpeed = 6, -- vitesse le long de la normale au-delà de laquelle on décolle (saut, tremplin)
+	liftLookahead = 0.12, -- horizon (s) du test de décollage : trajectoire balistique comparée au sol devant
+	liftClearance = 0.35, -- décollage si la trajectoire balistique passe à plus de cette hauteur au-dessus du sol
+	probeUp = 3, -- départ du rayon de sol au-dessus des pieds
+	probeDown = 8, -- portée du rayon de sol sous les pieds
+	restSpeed = 0.4, -- sous cette vitesse sur sol quasi plat, le skieur s'arrête net (pas de micro-dérive)
+	turnSpeedFloor = 6, -- vitesse plancher dans le calcul du rayon de virage (évite la division par ~0)
+}
+
+-- Disciplines -----------------------------------------------------------------------------------
+-- Les deux disciplines partagent le moteur ; les sensations viennent de ces paramètres.
+-- Ski : carving propre (rendement élevé), pivots rapides, poussée bâtons, chasse-neige à basse vitesse, vitesse de pointe.
+-- Snowboard : transitions de carre lentes (moment de flottement), dérapage latéral facile, asymétrie frontside/backside,
+-- meilleure portance en poudreuse, ollie plus fort, rotations aériennes plus rapides, réception en switch.
+GlisseConfig.disciplines = {
+	ski = {
+		id = "ski",
+		stance = 0, -- rotation du corps par rapport à la trajectoire (rad) : face à la pente
+		frictionMult = 1.0,
+		dragK = 0.0062, -- traînée au sol (k·v²)
+		tuckDrag = 0.58, -- multiplicateur de traînée en position de recherche de vitesse
+		tuckTurnMult = 0.6, -- virages moins forts en recherche de vitesse
+		pushAccel = 26, -- poussée des bâtons / pas de patineur (studs/s²)
+		pushMaxSpeed = 24, -- au-delà, la poussée ne sert plus
+		walkSpeed = 8, -- marche / pas de canard (anti-blocage sur le plat et en montée), touche avant
+		walkAccel = 20,
+		walkMaxSlope = 16, -- pente max franchissable en marchant (degrés)
+		maxYawRate = 3.6, -- pivot maximal à basse vitesse (rad/s)
+		maxLatAccel = 150, -- accélération latérale max en virage (définit le rayon mini à haute vitesse)
+		carveLatAccelBonus = 1.35, -- multiplicateur d'accélération latérale quand la carre est bien engagée
+		edgeRate = 7.0, -- vitesse de prise de carre (unités/s), presque immédiate
+		edgeSwitchPenalty = 0.0, -- pas de temps mort entre deux carres
+		gripFlat = 5.0, -- adhérence latérale skis à plat (deux carres)
+		gripEdge = 14.0, -- adhérence latérale carre engagée
+		flatEff = 0.55, -- rendement de conversion vitesse latérale -> longitudinale à plat
+		carveEff = 0.97, -- rendement en carving (vitesse conservée dans le virage)
+		carveThreshold = 0.45, -- carre au-delà de laquelle on considère le virage « coupé »
+		carveMinSpeed = 22,
+		skidEff = 0.05, -- rendement en dérapage (freinage)
+		skidMinSpeed = 18, -- sous cette vitesse, le frein = chasse-neige
+		skidMaxAngle = math.rad(78), -- angle de dérapage (dérapage-arrêt)
+		skidDecel = 52, -- décélération latérale en dérapage (studs/s²)
+		skidRate = 6.0, -- vitesse de mise en dérapage (rad/s)
+		skidReturnRate = 5.0,
+		skidAlignRate = 3.0, -- réalignement de la trajectoire voulue sur la vitesse pendant un dérapage
+		plowDecel = 22, -- chasse-neige (studs/s²)
+		plowTurnMult = 0.7,
+		toeTurnMult = 1.0,
+		heelTurnMult = 1.0,
+		sinkMult = 1.0, -- sensibilité à l'enfoncement en neige molle
+		jumpMin = 14, -- impulsion d'ollie mini (studs/s le long de la normale)
+		jumpMax = 30,
+		jumpChargeTime = 0.45,
+		flatTurn = 0.85, -- part du pivot disponible skis à plat (le ski tourne même sans carre franche)
+		airYawRate = 1.6, -- lacet aérien au stick sans figure (rad/s) : contrôle limité
+		airAlignRate = 0.8, -- réalignement passif sur la trajectoire en l'air (rad/s)
+		airSpinRate = 5.2, -- lacet aérien des figures (entrée « spin », réservée au TrickSystem)
+		airControlAccel = 5, -- contrôle latéral aérien (studs/s²), volontairement faible
+		allowSwitchLanding = false,
+		maxLandYaw = math.rad(55), -- désalignement max à la réception
+		maxLandImpact = 72, -- vitesse d'impact normale max (studs/s) avant chute
+		absorbImpact = 18, -- impact absorbé sans perte de stabilité (bosses, compressions)
+		landSpeedLoss = 0.25, -- perte de vitesse max à la réception (fraction)
+		crashCollideSpeed = 38, -- vitesse d'impact contre un obstacle provoquant la chute
+		restitution = 0.15, -- rebond contre un obstacle
+		stabilityRecover = 0.7, -- récupération de stabilité par seconde
+	},
+	snowboard = {
+		id = "snowboard",
+		stance = math.rad(90), -- de profil
+		frictionMult = 1.08, -- semelle plus large : un peu plus de frottement sur neige dure
+		dragK = 0.0068,
+		tuckDrag = 0.8,
+		tuckTurnMult = 0.75,
+		pushAccel = 9, -- pas de bâtons : poussée faible (pied libre)
+		pushMaxSpeed = 12,
+		walkSpeed = 6, -- planche : pied libre, plus lent
+		walkAccel = 14,
+		walkMaxSlope = 12,
+		maxYawRate = 2.8,
+		maxLatAccel = 135,
+		carveLatAccelBonus = 1.2,
+		edgeRate = 3.2, -- transition de carre lente : flottement à plat entre deux virages
+		edgeSwitchPenalty = 0.35, -- adhérence réduite pendant le passage d'une carre à l'autre
+		gripFlat = 1.6, -- planche à plat : glisse latérale facile
+		gripEdge = 11.0,
+		flatEff = 0.35,
+		carveEff = 0.92,
+		carveThreshold = 0.55,
+		carveMinSpeed = 20,
+		skidEff = 0.03,
+		skidMinSpeed = 0, -- dérapage latéral à toute vitesse
+		skidMaxAngle = math.rad(86),
+		skidDecel = 62, -- le dérapage latéral freine plus fort qu'au ski
+		skidRate = 4.5,
+		skidReturnRate = 3.5,
+		skidAlignRate = 2.4,
+		plowDecel = 0, -- pas de chasse-neige
+		plowTurnMult = 1.0,
+		toeTurnMult = 1.12, -- virage frontside plus franc
+		heelTurnMult = 0.9, -- backside plus large
+		sinkMult = 0.55, -- portance en poudreuse
+		jumpMin = 16,
+		jumpMax = 36,
+		jumpChargeTime = 0.5,
+		flatTurn = 0.45, -- planche à plat : le virage attend la prise de carre (sensation de transition)
+		airYawRate = 2.2,
+		airAlignRate = 0.6,
+		airSpinRate = 7.0,
+		airControlAccel = 4,
+		allowSwitchLanding = true, -- planche symétrique : réception en switch possible
+		maxLandYaw = math.rad(60),
+		maxLandImpact = 68,
+		absorbImpact = 16,
+		landSpeedLoss = 0.2,
+		crashCollideSpeed = 34,
+		restitution = 0.12,
+		stabilityRecover = 0.6,
+		stanceSide = 1, -- 1 = regular (pied gauche devant, frontside = virage à droite), -1 = goofy
+	},
+}
+
+-- Types de neige ---------------------------------------------------------------------------------
+-- friction : coefficient de frottement de glisse. grip : multiplicateur d'adhérence latérale.
+-- carveEff : multiplicateur du rendement de carving. turn : multiplicateur de pivot / accélération latérale.
+-- sink : décélération d'enfoncement (studs/s²) à basse vitesse ; planeSpeed : vitesse à laquelle on « flotte ».
+-- jump : multiplicateur d'impulsion. landSoftness : multiplicateur de l'impact toléré à la réception.
+-- stabilityLoss : perte de stabilité par seconde à 60 studs/s avec carre engagée. bump : amplitude de bosses procédurales.
+-- brakeGrip : efficacité du freinage. spray : quantité de projection de neige (effets visuels).
+GlisseConfig.snowTypes = {
+	damee = {
+		label = "Damée",
+		friction = 0.045,
+		grip = 1.0,
+		carveEff = 1.0,
+		turn = 1.0,
+		sink = 0,
+		planeSpeed = 1,
+		jump = 1.0,
+		landSoftness = 1.0,
+		stabilityLoss = 0.0,
+		bump = 0,
+		brakeGrip = 1.0,
+		spray = 0.5,
+	},
+	poudreuse = {
+		label = "Poudreuse",
+		friction = 0.06,
+		grip = 0.75,
+		carveEff = 0.85,
+		turn = 0.85,
+		sink = 16,
+		planeSpeed = 40,
+		jump = 0.85,
+		landSoftness = 1.35,
+		stabilityLoss = 0.05,
+		bump = 0,
+		brakeGrip = 1.2,
+		spray = 1.0,
+	},
+	glacee = {
+		label = "Glacée",
+		friction = 0.022,
+		grip = 0.45,
+		carveEff = 0.9,
+		turn = 0.8,
+		sink = 0,
+		planeSpeed = 1,
+		jump = 1.0,
+		landSoftness = 0.75,
+		stabilityLoss = 0.55,
+		bump = 0,
+		brakeGrip = 0.5,
+		spray = 0.15,
+	},
+	profonde = {
+		label = "Profonde",
+		friction = 0.07,
+		grip = 0.6,
+		carveEff = 0.75,
+		turn = 0.65,
+		sink = 22,
+		planeSpeed = 55,
+		jump = 0.7,
+		landSoftness = 1.6,
+		stabilityLoss = 0.1,
+		bump = 0,
+		brakeGrip = 1.4,
+		spray = 1.2,
+	},
+	bosselee = {
+		label = "Bosselée",
+		friction = 0.055,
+		grip = 0.9,
+		carveEff = 0.8,
+		turn = 0.9,
+		sink = 4,
+		planeSpeed = 30,
+		jump = 1.05,
+		landSoftness = 0.9,
+		stabilityLoss = 0.35,
+		bump = 1.0,
+		brakeGrip = 1.0,
+		spray = 0.6,
+	},
+	fraiche = {
+		label = "Fraîche",
+		friction = 0.05,
+		grip = 1.05,
+		carveEff = 0.97,
+		turn = 1.0,
+		sink = 5,
+		planeSpeed = 30,
+		jump = 0.95,
+		landSoftness = 1.15,
+		stabilityLoss = 0.0,
+		bump = 0,
+		brakeGrip = 1.1,
+		spray = 0.8,
+	},
+	artificielle = {
+		label = "Artificielle",
+		friction = 0.035,
+		grip = 1.1,
+		carveEff = 1.0,
+		turn = 1.0,
+		sink = 0,
+		planeSpeed = 1,
+		jump = 1.0,
+		landSoftness = 0.9,
+		stabilityLoss = 0.12,
+		bump = 0,
+		brakeGrip = 0.85,
+		spray = 0.3,
+	},
+}
+GlisseConfig.defaultSnow = "damee"
+
+-- Correspondance matériau Roblox -> type de neige (un attribut « SnowType » sur la pièce ou une zone l'emporte).
+GlisseConfig.materialSnow = {
+	Snow = "damee",
+	Glacier = "glacee",
+	Ice = "glacee",
+	Sand = "profonde", -- non utilisé en décor final ; permet de tester sans attribut
+	SmoothPlastic = "artificielle",
+	Plastic = "artificielle",
+	Salt = "fraiche",
+	Pavement = "artificielle",
+}
+
+-- Bosses procédurales (neige « bosselée ») : effet sur la stabilité et la vitesse, sans géométrie.
+GlisseConfig.bumps = {
+	wavelength = 7, -- distance entre deux bosses (studs)
+	visualAmplitude = 0.6, -- compression visuelle du corps à 60 studs/s (studs), sans effet physique vertical
+	speedDrag = 6, -- décélération supplémentaire à 60 studs/s
+	refSpeed = 60,
+}
+
+-- Stabilité et chute ------------------------------------------------------------------------------
+GlisseConfig.stability = {
+	impactLoss = 0.8, -- perte de stabilité d'un impact juste sous la tolérance (proportionnelle au-delà de l'absorption)
+	sideLandLoss = 0.6, -- perte à la réception selon le désalignement (fraction de maxLandYaw)
+	collideLoss = 0.02, -- perte par studs/s d'impact contre un obstacle (sous le seuil de chute)
+	gripPenalty = 0.35, -- à stabilité nulle, l'adhérence perd cette fraction
+	refSpeed = 60,
+}
+
+GlisseConfig.crash = {
+	minTime = 0.6, -- temps mini au sol avant de pouvoir se relever (touche saut)
+	autoGetUpTime = 2.2, -- relèvement automatique
+	getUpMaxSpeed = 6, -- relèvement auto seulement une fois presque arrêté
+	slideDecel = 38, -- glissade après chute
+	keepSpeed = 0.55, -- fraction de vitesse conservée au moment de la chute
+	graceTime = 1.5, -- après relèvement, seuils de chute doublés (pas de chute en chaîne)
+	graceMult = 2.0,
+}
+
+-- Assistance débutant (facultative, désactivée par défaut, réglable par le joueur) -----------------
+GlisseConfig.assist = {
+	enabledByDefault = false,
+	speedCap = 70,
+	stabilityRecoverMult = 2.0,
+	crashThresholdMult = 1.5, -- impacts tolérés ×1,5
+	landYawMult = 1.4,
+	airAutoAlign = 4.0, -- réaligne la planche/les skis sur la trajectoire en l'air (rad/s) si aucun virage demandé
+	steerRampMult = 0.7, -- virages au clavier plus progressifs
+	carveHelp = 0.15, -- rendement de carving ajouté
+}
+
+-- Commandes ------------------------------------------------------------------------------------------
+GlisseConfig.input = {
+	keyboardSteerRampUp = 2.6, -- intensité de virage gagnée par seconde au clavier (tapoter = petit virage)
+	keyboardSteerReturn = 7.0, -- retour au centre
+	keyboardAxisRamp = 5.0, -- montée de la recherche de vitesse / du frein au clavier
+	analogDeadzone = 0.12,
+	analogExpo = 1.5, -- courbe de réponse (1 = linéaire)
+	touchDeadzone = 0.15,
+	touchJoystickRadius = 70, -- pixels
+	steerSmoothing = 14, -- lissage final de toutes les sources (1/s)
+}
+
+-- Caméra ----------------------------------------------------------------------------------------------
+GlisseConfig.camera = {
+	baseDistance = 12,
+	distancePerSpeed = 0.05,
+	maxDistance = 19,
+	airExtraDistance = 3,
+	baseHeight = 4.2,
+	pitch = math.rad(14),
+	baseFov = 70,
+	fovKick = 14, -- FOV ajouté à vitesse max
+	rollFactor = 0.45, -- part du roulis du skieur reprise par la caméra
+	maxRoll = math.rad(9),
+	followRate = 7, -- poursuite de la position (1/s)
+	yawRate = 4.5, -- poursuite de la direction
+	fovRate = 3,
+	shakeAmount = 0.12, -- vibrations (neige bosselée, réception)
+	landShake = 0.5,
+	orbitRecenterDelay = 1.4, -- secondes sans orbite manuelle avant recentrage
+	orbitRecenterRate = 2.5,
+	orbitPitchMin = math.rad(-10),
+	orbitPitchMax = math.rad(55),
+	velocityBlendSpeed = 25, -- au-delà, la caméra suit la vitesse plutôt que l'orientation
+	-- Options de confort (réduction des mouvements)
+	reduced = {
+		fovKick = 0,
+		rollFactor = 0,
+		shakeAmount = 0,
+		landShake = 0,
+		followRate = 5,
+	},
+}
+
+-- Animation procédurale -------------------------------------------------------------------------------
+GlisseConfig.pose = {
+	crouchBase = 0.25, -- flexion de base (0..1)
+	crouchTuck = 0.85,
+	crouchCharge = 1.0, -- flexion pendant la charge d'ollie
+	crouchImpactGain = 0.02, -- flexion ajoutée par studs/s d'impact
+	leanMax = math.rad(38), -- inclinaison max dans les virages
+	leanRate = 8,
+	crouchRate = 10,
+	wobbleAmount = math.rad(7), -- oscillation à stabilité faible
+	othersMaxDistance = 220, -- au-delà, les autres skieurs ne sont pas animés (performance mobile)
+}
+
+-- Chrono local d'essai ---------------------------------------------------------------------------------
+GlisseConfig.chrono = {
+	gateHalfWidth = 40, -- demi-largeur par défaut d'une porte départ/arrivée (studs)
+	gateHalfHeight = 30,
+	minRunTime = 3, -- un passage d'arrivée plus rapide est ignoré (anti double déclenchement)
+}
+
+-- Banc d'essai (piste de test générée seulement si aucune piste n'existe dans Workspace.Tracks) -------
+GlisseConfig.devTrack = {
+	enabled = true,
+	origin = { 0, 400, 0 },
+	width = 90,
+	segments = {
+		-- longueur (studs), pente (degrés), type de neige
+		{ 120, 8, "damee" },
+		{ 220, 18, "damee" },
+		{ 160, 24, "glacee" },
+		{ 160, 14, "bosselee" },
+		{ 200, 20, "poudreuse" },
+		{ 140, 12, "profonde" },
+		{ 160, 22, "artificielle" },
+		{ 120, 16, "fraiche" },
+		{ 100, -6, "damee" }, -- remontée : perte de vitesse
+		{ 120, 4, "damee" },
+	},
+}
+
+-- Remotes (cosmétiques uniquement : discipline et état visible par les autres joueurs) ------------------
+GlisseConfig.net = {
+	stateMinInterval = 0.1, -- débit max d'état par joueur (s)
+	disciplineMinInterval = 0.5,
+}
+
+return GlisseConfig
