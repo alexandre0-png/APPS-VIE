@@ -9,6 +9,8 @@ local Theme = require("../src/ReplicatedStorage/WildRush/Theme")
 local HudLayout = require("../src/ReplicatedStorage/WildRush/HudLayout")
 local MenuModel = require("../src/ReplicatedStorage/WildRush/MenuModel")
 local AlbumModel = require("../src/ReplicatedStorage/WildRush/AlbumModel")
+local MapModel = require("../src/StarterPlayer/StarterPlayerScripts/MapModel")
+local Islands = require("../src/ReplicatedStorage/WildRush/Islands")
 
 local passed, failed = 0, 0
 local function check(name, cond)
@@ -195,6 +197,44 @@ do
 	check("album : budget applique avant chaque apercu", ui:find("#self.viewports >= AlbumModel.MAX_VIEWPORTS", 1, true) ~= nil)
 	local progress = fs.readFile("src/ServerScriptService/Services/Progress.lua")
 	check("album : la vue Progress envoie Discovered et Seen", progress:find("Discovered = data.Discovered", 1, true) ~= nil and progress:find("Seen = data.Seen", 1, true) ~= nil)
+end
+
+-- 4ter. CARTE ---------------------------------------------------------------------------------------------------------
+do
+	local grounds = {}
+	for _, id in ipairs(Islands.Order) do
+		local b = MapModel.Biomes[id]
+		local inside = b ~= nil and #b.Shapes >= 5
+		for _, sh in ipairs(b and b.Shapes or {}) do
+			inside = inside and sh.X >= 0 and sh.X <= 1 and sh.Y >= 0 and sh.Y <= 1 and sh.W > 0 and sh.H > 0
+		end
+		check("carte : ile " .. id .. " illustree (>= 5 formes, dans la carte)", inside)
+		grounds[table.concat(b.Ground, ",") .. "/" .. table.concat(b.Sky, ",")] = true
+	end
+	local distinct = 0
+	for _ in pairs(grounds) do
+		distinct += 1
+	end
+	check("carte : 5 biomes aux couleurs differentes", distinct == 5)
+	local segs = MapModel.levelSegments(3, 5)
+	check("carte : barre de 5 segments, 3 remplis", #segs == 5 and segs[3].Filled and not segs[4].Filled)
+	check(
+		"carte : pastille de recompense du niveau courant",
+		MapModel.rewardBadge({ { State = "done" }, { State = "current", Reward = { Coins = 250 } } }) == "+250"
+			and MapModel.rewardBadge({ { State = "done" } }) == nil
+	)
+	for _, sz in ipairs(SCREENS) do
+		local L = MapModel.layout(sz[1], sz[2])
+		check(
+			"carte " .. sz[3] .. " : textes >= 16 px, fermer >= 48 px, dans l'ecran",
+			L.BodySize >= 16 and L.TitleSize >= 16 and L.Close >= 48 and L.PanelX >= 0 and L.PanelX + L.PanelW <= sz[1]
+				and L.PanelY + L.PanelH <= sz[2]
+		)
+	end
+	local ui = fs.readFile("src/StarterPlayer/StarterPlayerScripts/MapUI.lua")
+	check("carte : chemin entre les iles", ui:find('"Link_"', 1, true) ~= nil)
+	check("carte : cadenas dessine sur une ile verrouillee", ui:find("lockOverlay(art)", 1, true) ~= nil)
+	check("carte : un seul ecran scrollable", ui:find('"IslandList"', 1, true) ~= nil)
 end
 
 -- 4. CLIENT (lecture du source) ---------------------------------------------------------------------------------------

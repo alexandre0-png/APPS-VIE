@@ -221,6 +221,103 @@ function MapModel.islandRows(progress, opts)
 	return out
 end
 
+-- ILLUSTRATION DES ILES (refonte C2, R43 « carte visuelle et lisible ») : chaque ile est une grande carte dessinee avec
+-- des Frame (aucun asset) : ciel, sol, puis des formes propres au biome (herbe et acacias, arbres ronds, montagnes
+-- enneigees, banquise, colonnes de marbre). Coordonnees normalisees (0 a 1) dans la carte ; Rot en degres ;
+-- Round = arrondi en px (999 = cercle). Kind = nom de la forme (Frame « Art_<Kind><n> »).
+local function s(kind, color, x, y, w, h, rot, round)
+	return { Kind = kind, Color = color, X = x, Y = y, W = w, H = h, Rot = rot or 0, Round = round or 0 }
+end
+MapModel.Biomes = {
+	Savanna = {
+		Sky = { 250, 206, 120 },
+		Ground = { 214, 186, 92 },
+		Shapes = {
+			s("Sun", { 255, 236, 140 }, 0.86, 0.2, 0.12, 0.22, 0, 999),
+			s("Grass", { 186, 160, 70 }, 0.25, 0.8, 0.4, 0.1, 0, 12),
+			s("Grass", { 190, 170, 80 }, 0.72, 0.86, 0.36, 0.08, 0, 12),
+			s("Trunk", { 120, 82, 50 }, 0.22, 0.6, 0.03, 0.26),
+			s("Crown", { 112, 150, 60 }, 0.22, 0.46, 0.22, 0.1, 0, 10),
+			s("Trunk", { 120, 82, 50 }, 0.62, 0.62, 0.025, 0.2),
+			s("Crown", { 120, 160, 64 }, 0.62, 0.5, 0.17, 0.08, 0, 10),
+			s("Rock", { 190, 96, 60 }, 0.45, 0.72, 0.08, 0.12, 0, 4),
+		},
+	},
+	Jungle = {
+		Sky = { 120, 196, 150 },
+		Ground = { 52, 120, 60 },
+		Shapes = {
+			s("River", { 70, 160, 210 }, 0.55, 0.85, 0.9, 0.08, -8, 10),
+			s("Tree", { 40, 100, 48 }, 0.15, 0.45, 0.24, 0.5, 0, 999),
+			s("Tree", { 60, 140, 60 }, 0.38, 0.38, 0.26, 0.56, 0, 999),
+			s("Tree", { 34, 92, 44 }, 0.66, 0.42, 0.22, 0.46, 0, 999),
+			s("Tree", { 72, 150, 70 }, 0.88, 0.36, 0.22, 0.5, 0, 999),
+			s("Leaf", { 150, 210, 90 }, 0.3, 0.7, 0.12, 0.06, 30, 8),
+			s("Flower", { 236, 80, 120 }, 0.52, 0.66, 0.05, 0.08, 0, 999),
+		},
+	},
+	Glacier = {
+		Sky = { 170, 210, 240 },
+		Ground = { 126, 150, 176 },
+		Shapes = {
+			s("Mountain", { 96, 118, 150 }, 0.25, 0.7, 0.44, 0.8, 45),
+			s("Snowcap", { 248, 252, 255 }, 0.25, 0.34, 0.16, 0.28, 45),
+			s("Mountain", { 110, 134, 166 }, 0.62, 0.74, 0.4, 0.72, 45),
+			s("Snowcap", { 240, 248, 255 }, 0.62, 0.42, 0.14, 0.24, 45),
+			s("Mountain", { 84, 104, 136 }, 0.92, 0.78, 0.3, 0.56, 45),
+			s("Ice", { 190, 230, 250 }, 0.5, 0.9, 0.9, 0.08, 0, 10),
+		},
+	},
+	Polar = {
+		Sky = { 196, 226, 248 },
+		Ground = { 240, 248, 255 },
+		Shapes = {
+			s("Sea", { 80, 150, 210 }, 0.5, 0.92, 1, 0.16),
+			s("Floe", { 255, 255, 255 }, 0.22, 0.86, 0.26, 0.08, 0, 10),
+			s("Floe", { 236, 246, 255 }, 0.7, 0.9, 0.2, 0.06, 0, 10),
+			s("Berg", { 214, 236, 252 }, 0.36, 0.56, 0.2, 0.36, 45),
+			s("Berg", { 230, 244, 255 }, 0.76, 0.6, 0.14, 0.26, 45),
+			s("Snow", { 255, 255, 255 }, 0.12, 0.2, 0.05, 0.08, 0, 999),
+			s("Snow", { 255, 255, 255 }, 0.55, 0.14, 0.04, 0.07, 0, 999),
+		},
+	},
+	Antique = {
+		Sky = { 160, 200, 236 },
+		Ground = { 232, 214, 170 },
+		Shapes = {
+			s("Roof", { 244, 240, 230 }, 0.5, 0.26, 0.5, 0.1, 0, 6),
+			s("Column", { 250, 248, 240 }, 0.31, 0.5, 0.06, 0.4, 0, 3),
+			s("Column", { 250, 248, 240 }, 0.44, 0.5, 0.06, 0.4, 0, 3),
+			s("Column", { 250, 248, 240 }, 0.56, 0.5, 0.06, 0.4, 0, 3),
+			s("Column", { 250, 248, 240 }, 0.69, 0.5, 0.06, 0.4, 0, 3),
+			s("Step", { 214, 206, 190 }, 0.5, 0.72, 0.56, 0.06, 0, 3),
+			s("Wall", { 180, 140, 100 }, 0.9, 0.7, 0.14, 0.3, 0, 2),
+			s("Olive", { 120, 150, 70 }, 0.1, 0.62, 0.12, 0.2, 0, 999),
+		},
+	},
+}
+
+-- Barre « niveau n/5 » d'une ile : 5 segments, les `done` premiers remplis.
+function MapModel.levelSegments(done, levels)
+	local out = {}
+	local n = math.max(1, math.floor(tonumber(levels) or 5))
+	local d = math.clamp(math.floor(tonumber(done) or 0), 0, n)
+	for i = 1, n do
+		table.insert(out, { Index = i, Filled = i <= d })
+	end
+	return out
+end
+
+-- Pastille de recompense de l'ile active : « +250 » (pieces du niveau courant), nil sinon.
+function MapModel.rewardBadge(map)
+	local node = MapModel.currentStep(map)
+	local r = node and node.Reward
+	if type(r) == "table" and (tonumber(r.Coins) or 0) > 0 then
+		return string.format("+%d", r.Coins)
+	end
+	return nil
+end
+
 -- Mise en page de l'ecran Carte (pixels) : une seule colonne scrollable, police >= 18 px, bouton fermer >= 48 px.
 function MapModel.layout(viewW, viewH)
 	local w = (type(viewW) == "number" and viewW == viewW and viewW >= 100) and viewW or 800

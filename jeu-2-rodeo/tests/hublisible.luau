@@ -464,9 +464,10 @@ do
 	check("client : mise en page du bateau par HudLayout.hub", src:find("HudLayout.hub(", 1, true) ~= nil)
 	check("client : HUD de course masque au bateau", src:find('applyRaceHud("hub")', 1, true) ~= nil)
 	check(
-		"carte : grand bouton fermer X (texte simple) et liste des iles",
-		map:find('"Back", "X"', 1, true) ~= nil and map:find("islandRows", 1, true) ~= nil
+		"carte : grand bouton fermer dessine (croix en Frame, nom Back) et liste des iles",
+		map:find('"Back", ""', 1, true) ~= nil and map:find("islandRows", 1, true) ~= nil
 	)
+	check("carte : iles illustrees (MapModel.Biomes)", map:find("MapModel.Biomes", 1, true) ~= nil)
 	check("carte : aucun texte mis a l'echelle (TextScaled = true)", map:find("TextScaled = true", 1, true) == nil)
 end
 
