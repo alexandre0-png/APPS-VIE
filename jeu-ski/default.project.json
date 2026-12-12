@@ -1,0 +1,35 @@
+{
+  "name": "SkiSnowBattle",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Shared": { "$path": "src/shared" },
+      "Config": { "$path": "src/config" },
+      "Remotes": { "$path": "src/remotes" },
+      "Modules": { "$path": "src/modules" }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$path": "src/server"
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "$path": "src/client"
+      }
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": { "StreamingEnabled": true },
+      "Mountain": { "$className": "Folder" },
+      "Resort": { "$className": "Folder" },
+      "Lifts": { "$className": "Folder" },
+      "Tracks": { "$className": "Folder" },
+      "SnowPark": { "$className": "Folder" },
+      "BattleArenas": { "$className": "Folder" },
+      "EventZones": { "$className": "Folder" }
+    }
+  }
+}
