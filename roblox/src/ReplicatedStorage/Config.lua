@@ -740,8 +740,9 @@ function Config.guardSoundKey(guardKind)
 end
 
 -- Ambiance en boucle : château ou prairie (dehors). Aucune avant que la carte soit prête (ready = false).
+Config.AMBIENT_LOOPS = false -- décision utilisateur : plus aucun son d'ambiance en boucle (oiseaux de la prairie, kiosque, château)
 function Config.ambienceKey(ready, inCastle)
-	if not ready then
+	if not ready or Config.AMBIENT_LOOPS == false then
 		return nil
 	end
 	return inCastle and "ambCastle" or "ambMeadow"
