@@ -94,7 +94,7 @@ function MissionsModel.countdown(board, elapsed, tabId)
 end
 
 local function priceText(product)
-	return product.PriceHint and (tostring(product.PriceHint) .. " R$") or "—"
+	return product.PriceHint and (tostring(product.PriceHint) .. "\u{00A0}R$") or "—"
 end
 
 -- Bandeau « Mule de mission » : { Title, Subtitle, Badge, PriceText, ButtonText, CanBuy, ProductKey }.
@@ -103,7 +103,7 @@ function MissionsModel.muleBanner(board)
 	local active = board and board.MuleActive == true
 	local out = {
 		Title = "Mule de mission",
-		Subtitle = "Pièces des quotidiennes et hebdomadaires x" .. MissionBoard.MULE_MULT,
+		Subtitle = "Pièces des missions ×" .. MissionBoard.MULE_MULT,
 		Badge = "x" .. MissionBoard.MULE_MULT,
 		PriceText = product and priceText(product) or "—",
 		ButtonText = "BIENTÔT",

@@ -607,7 +607,7 @@ local function layoutHud()
 	if not inRun then
 		applyRect(hud.Coins, H.Coins)
 		applyRect(hud.Season, H.Season)
-		applyRect(toast.Label, H.Message.h >= 34 and H.Message or L.Message)
+		applyRect(toast.Label, H.Message.h >= 28 and H.Message or L.Message)
 	end
 	applyRect(savePill, H.SavePill)
 	savePill.TextSize = H.PillTextSize

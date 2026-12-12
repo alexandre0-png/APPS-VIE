@@ -180,10 +180,10 @@ end
 check("insets absurdes : repli sans erreur", HudLayout.compute(nil :: any, 0 / 0, { top = -5 } :: any).Distance.y >= 0)
 check(
 	"texte de distance",
-	HudLayout.distanceText(447) == "447m"
-		and HudLayout.distanceText(-3) == "0m"
-		and HudLayout.distanceText(12.9) == "12m"
-		and HudLayout.distanceText(nil) == "0m"
+	HudLayout.distanceText(447) == "447\u{00A0}m"
+		and HudLayout.distanceText(-3) == "0\u{00A0}m"
+		and HudLayout.distanceText(12.9) == "12\u{00A0}m"
+		and HudLayout.distanceText(nil) == "0\u{00A0}m"
 )
 
 -- 4. BULLE DU TUTORIEL : jamais coupee, y compris en portrait etroit ---------------------------------------------------

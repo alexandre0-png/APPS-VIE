@@ -14,6 +14,7 @@ local Theme = require(WildRush:WaitForChild("Theme"))
 local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 local ShopModel = require(WildRush:WaitForChild("ShopModel"))
 local ShopPreview = require(WildRush:WaitForChild("ShopPreview"))
+local Launch = require(WildRush:WaitForChild("Launch"))
 
 local ShopUI = {}
 ShopUI.__index = ShopUI
@@ -72,7 +73,7 @@ local function label(parent, props)
 	l.TextWrapped = props.wrap == true
 	l.Name = props.name or "Label"
 	styleText(l)
-	limit(l, props.minText or 10, props.maxText or 22)
+	limit(l, math.max(props.minText or 14, 14), math.max(props.maxText or 22, 16)) -- lisible sur telephone : >= 14 px
 	l.Parent = parent
 	return l
 end
@@ -276,7 +277,7 @@ function ShopUI:_build()
 		color = GOLD,
 		maxText = 28,
 	})
-	button(panel, "X", UDim2.new(0, 40, 0, 34), UDim2.new(1, -56, 0, 10), RED, function()
+	button(panel, "X", UDim2.new(0, 48, 0, 44), UDim2.new(1, -60, 0, 6), RED, function()
 		self:Close()
 	end)
 
@@ -300,7 +301,7 @@ function ShopUI:_build()
 	local grid = Instance.new("Frame")
 	grid.Name = "Grid"
 	grid.Position = UDim2.new(0, 16, 0, 98)
-	grid.Size = UDim2.new(1, -32, 1, -98 - 60)
+	grid.Size = UDim2.new(1, -32, 1, -98 - 88) -- pied (44) + ligne de message (24) + marges
 	grid.BackgroundTransparency = 1
 	grid.ZIndex = 22
 	grid.ClipsDescendants = true
@@ -322,11 +323,11 @@ function ShopUI:_build()
 	self.pageLabel = label(footer, {
 		name = "Page",
 		text = "1/1",
-		size = UDim2.new(0, 70, 1, 0),
-		pos = UDim2.new(0, 54, 0, 0),
+		size = UDim2.new(0, 48, 1, 0),
+		pos = UDim2.new(0, 52, 0, 0),
 		align = Enum.TextXAlignment.Center,
 	})
-	self.next = button(footer, ">", UDim2.new(0, 48, 1, 0), UDim2.new(0, 130, 0, 0), BLUE, function()
+	self.next = button(footer, ">", UDim2.new(0, 48, 1, 0), UDim2.new(0, 104, 0, 0), BLUE, function()
 		self.page += 1
 		self:_render()
 	end)
@@ -343,15 +344,17 @@ function ShopUI:_build()
 			end
 		end
 	)
-	self.message = label(footer, {
+	-- message de retour sur sa PROPRE ligne au-dessus du pied : largeur toujours positive (telephone portrait compris)
+	self.message = label(panel, {
 		name = "Message",
 		text = "",
-		size = UDim2.new(1, -440, 1, 0),
-		pos = UDim2.new(0, 190, 0, 0),
+		size = UDim2.new(1, -32, 0, 24),
+		pos = UDim2.new(0, 16, 1, -80),
 		color = GOLD,
 		wrap = true,
 		maxText = 16,
 	})
+	self.message.ZIndex = 22
 
 	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		if self.open then
@@ -505,9 +508,10 @@ function ShopUI:_render()
 	if not self.open then
 		return
 	end
-	local all = self:_cards()
+	local all = ShopModel.visibleCards(self:_cards(), Launch.on("SOON_ITEMS"))
 	local tabs = ShopModel.tabs(all)
 	if #tabs == 0 then
+		self.message.Text = "Boutique indisponible, réessaie."
 		return
 	end
 	local valid = false
@@ -539,6 +543,11 @@ function ShopUI:_render()
 	self.next.Visible = page.Page < page.Pages
 	self.pageLabel.Visible = page.Pages > 1
 	self.equipButton.Visible = self.deps.onEquip ~= nil and self.tab == "skins"
+	-- ÉQUIPER MES SKINS a droite, jamais sur la pagination « < 1/2 > » (152 px) : largeur bornee par le pied
+	local footerW = self.footer.AbsoluteSize.X
+	local equipW = math.clamp(footerW - 160, 90, 190)
+	self.equipButton.Size = UDim2.new(0, equipW, 1, 0)
+	self.equipButton.Position = UDim2.new(1, -equipW, 0, 0)
 	-- signature : evite de tout redessiner si rien n'a change cote serveur
 	local progress = self.deps.getProgress and self.deps.getProgress() or nil
 	self.signature = ShopUI.signature(progress)
@@ -612,8 +621,7 @@ function ShopUI:_confirm(key)
 	}).ZIndex =
 		42
 	local body = label(box, {
-		text = table.concat(card.Contents, "\n")
-			.. "\nAchat facultatif. Roblox te demandera de valider ; le serveur accorde l'article.",
+		text = table.concat(card.Contents, "\n") .. "\nAchat facultatif : Roblox te demandera de confirmer.",
 		size = UDim2.new(1, -24, 1, -170),
 		pos = UDim2.new(0, 12, 0, 80),
 		wrap = true,
@@ -622,11 +630,11 @@ function ShopUI:_confirm(key)
 	})
 	body.ZIndex = 42
 	body.TextYAlignment = Enum.TextYAlignment.Top
-	button(box, "Annuler", UDim2.new(0.5, -18, 0, 44), UDim2.new(0, 12, 1, -56), GREY, function()
+	button(box, "ANNULER", UDim2.new(0.5, -18, 0, 44), UDim2.new(0, 12, 1, -56), GREY, function()
 		self:_closeConfirm()
 	end).ZIndex =
 		42
-	button(box, "Continuer", UDim2.new(0.5, -18, 0, 44), UDim2.new(0.5, 6, 1, -56), GREEN, function()
+	button(box, "ACHETER", UDim2.new(0.5, -18, 0, 44), UDim2.new(0.5, 6, 1, -56), GREEN, function()
 		self:_closeConfirm()
 		self:_purchase(key)
 	end).ZIndex =
@@ -645,6 +653,7 @@ function ShopUI:_purchase(key)
 		return game:GetService("MarketplaceService")
 	end)
 	if not (ok and product.Id) then
+		self.message.Text = "Achat indisponible pour le moment."
 		return
 	end
 	local player = Players.LocalPlayer

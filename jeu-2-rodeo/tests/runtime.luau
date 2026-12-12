@@ -1729,14 +1729,14 @@ do
 			local dist = gui:FindFirstChild("Distance")
 			check(
 				"vue v3 : distance « 0m » visible en course, sous la barre Roblox (y >= 58 px)",
-				dist.Visible == true and dist.Text == "0m" and dist.Position.Y.Offset >= 58
+				dist.Visible == true and dist.Text == "0\u{00A0}m" and dist.Position.Y.Offset >= 58
 			)
 			UpdateRemote.OnClientEvent:Fire("Hud", { Distance = 447, Coins = 12, Anger = 0 })
 			advance(0.05)
 			local coinsLbl, seasonLbl = gui:FindFirstChild("Coins"), gui:FindFirstChild("Gems")
 			check(
 				"vue v3 : « 447m » en gros ; pieces et saison discretes dessous, sans cadre",
-				dist.Text == "447m"
+				dist.Text == "447\u{00A0}m"
 					and dist.TextSize >= 26
 					and coinsLbl.TextSize <= 22
 					and coinsLbl.BackgroundTransparency == 1
@@ -3602,7 +3602,11 @@ do
 			"revive : offre d'achat envoyee a la defaite (produit Revive)",
 			#offers == 1 and offers[1][3].ProductId == 3740428299
 		)
-		check("revive : la fin de course attend la fin de l'offre (25 s)", endedAt - offerAt >= 24)
+		check(
+			"revive : la fin de course attend la fin de l'offre (10 s, ni plus ni beaucoup moins)",
+			endedAt - offerAt >= 9.5 and endedAt - offerAt <= 12
+		)
+		check("revive : l'offre annonce 10 s au client", offers[1][3].Seconds == 10)
 	else
 		print("  defaite : pas de fin de course observee en 240 s : controle ignore")
 	end
