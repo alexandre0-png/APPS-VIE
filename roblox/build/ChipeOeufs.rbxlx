@@ -24845,7 +24845,7 @@ return EggAura
 --     ponts et pontons ignorés.
 --   * Particules : fumée des cheminées, brume de fontaine et de cascade, pollen (jour) / lucioles (nuit), poussière sous les pas : <= 5 émetteurs.
 -- Plafonds (desktop / mobile ou qualité basse) : 20 / 10 Hz, rayon 90 / 55 studs, 60 / 22 objets animés, 5 / 3 émetteurs, 6 / 4 anneaux.
--- Pas de `+=`, pas de `continue`, pas de math.atan2 (tests sous Lua 5.x).
+-- Style compatible Lua 5.x (tests sous lupa) : ni affectation composée, ni saut de boucle, ni arc tangente à deux arguments.
 local EnvAnim = {}
 
 local TAU = 2 * math.pi
@@ -56752,8 +56752,22 @@ local function flagPivot(part)
 	return { x = pick.X, y = pick.Y, z = pick.Z }
 end
 
+local function under(inst, root) -- inst est-il dans root ? (remontée bornée des parents)
+	local p = inst.Parent
+	for _ = 1, 40 do
+		if p == nil then
+			return false
+		end
+		if p == root then
+			return true
+		end
+		p = p.Parent
+	end
+	return false
+end
+
 local function consider(inst)
-	if not inst.Parent or inst:IsDescendantOf(folder) or (followers and inst:IsDescendantOf(followers)) then
+	if not inst.Parent or under(inst, folder) or (followers and under(inst, followers)) then
 		return
 	end
 	local n, pos, size = inst.Name, inst.Position, inst.Size

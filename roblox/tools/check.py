@@ -124,7 +124,7 @@ ENV_MEMBER_CHECKS = {
     "Humanoid": ["FloorMaterial", "HipHeight"],
     "Part": ["Shape", "Anchored", "CanTouch", "CastShadow", "Locked", "Reflectance", "Color", "AssemblyLinearVelocity", "CFrame", "Size", "Position"],
     "Instance": ["IsDescendantOf", "IsA", "GetChildren", "GetDescendants", "Parent", "Name"],
-    "Model": ["GetPivot", "GetExtentsSize"],
+    "Model": ["GetBoundingBox"],
     "Lighting": ["ClockTime"],
     "Camera": ["CFrame"],
     "ParticleEmitter": ["Enabled", "Emit", "EmissionDirection", "Transparency", "Size", "Color", "Acceleration", "LightEmission", "Rate", "Lifetime", "Speed", "SpreadAngle", "Texture"],
