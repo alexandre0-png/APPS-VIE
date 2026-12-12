@@ -481,20 +481,6 @@ function PetAnim:Want(state)
 	return act
 end
 
--- Durée (s, vitesse 1) d'un état de combat (défaut : l'état courant) ; nil pour un état en boucle ou sans courbes.
-function PetAnim:GetDuration(state, variant)
-	local C = PetAnim.Curves
-	local st = state or self.state
-	local M = PetAnim.motion()
-	if M and PetAnim.MOTION[st] then
-		return M.duration(self.family, st, variant or self.variant)
-	end
-	if not (C and PetAnim.COMBAT[st]) then
-		return nil
-	end
-	return C.duration(self.family, st, variant or self.variants[st])
-end
-
 function PetAnim:IsBusy()
 	return self.state == "Attack1" or self.state == "Attack2" or self.state == "Hurt" or self.state == "Defend" or self.state == "Getup"
 end

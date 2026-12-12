@@ -3854,7 +3854,8 @@ do
 		check("Volume (lot 8A) : un son approuvé suit le réglage général (poule_glousse x 60 %)", near(Config.soundVolume("poule_glousse", 0.6), Config.SOUNDS.poule_glousse.vol * 0.6))
 	end)()
 	check("Gardiens : aboiement pour le chien, grognement pour le loup et l'ours", Config.guardSoundKey("dog") == "bark" and Config.guardSoundKey("wolf") == "growl" and Config.guardSoundKey("bear") == "growl" and Config.guardSoundKey(nil) == "growl")
-	check("Ambiance : coupée par défaut (aucun son d'oiseaux ni de boucle), ni dehors ni au château", Config.ambienceKey(false, true) == nil and Config.AMBIENT_LOOPS == false and Config.ambienceKey(true, false) == nil and Config.ambienceKey(true, true) == nil)
+	check("Ambiance : coupée (aucun son d'oiseaux ni de boucle) ; le client ne joue plus ni ambiance ni boucle du tapis", Config.AMBIENT_LOOPS == false and Config.ambienceKey == nil
+		and not fs.readFile("roblox/src/StarterPlayerScripts/Client.client.lua"):find('setLoop("belt_loop"', 1, true) and not fs.readFile("roblox/src/StarterPlayerScripts/Client.client.lua"):find('setLoop("kiosk_ambience"', 1, true))
 	check("Boucle localisée : pleine contre la source, nulle au-delà, décroissante", near(Config.loopFade(0, 30), 1) and Config.loopFade(30, 30) == 0 and Config.loopFade(45, 30) == 0 and near(Config.loopFade(15, 30), 0.5) and Config.loopFade(0 / 0, 30) == 0)
 end
 
@@ -6918,67 +6919,6 @@ end
 
 
 do
-	suite("Mini-carte : projection pure, repères, pastilles réutilisées, coût constant")
-	local MM = luau.load(fs.readFile("roblox/src/ReplicatedStorage/MiniMap.lua"), { debugName = "MiniMap" })()
-	local u1, v1 = MM.place(0, 0, 130, 0, 260, 50, false)
-	local u2, v2 = MM.place(0, 0, 0, -260, 260, 50, false)
-	check("Mini-carte : un point à mi-rayon à l'est est à mi-disque à droite ; le nord (-Z) est en haut", math.abs(u1 - 25) < 1e-9 and v1 == 0 and v2 == -50 and u2 == 0)
-	check("Mini-carte : hors du disque -> absent (gardiens) ou ramené au bord (repères)", MM.place(0, 0, 500, 0, 260, 50, false) == nil and math.abs(select(1, MM.place(0, 0, 500, 0, 260, 50, true)) - 50) < 1e-9)
-	check("Mini-carte : entrées invalides (nil, NaN, rayon nul) -> nil sans erreur", MM.place(nil, 0, 1, 1, 260, 50) == nil and MM.place(0, 0, 0 / 0, 1, 260, 50) == nil and MM.place(0, 0, 1, 1, 0, 50) == nil)
-	local pts = MM.landmarks(Config, Config.Map2.bases[1].x, Config.Map2.bases[1].z, 0)
-	local kinds = { base = 0, zone = 0, portal = 0, plot = 0 }
-	local lockedZones = 0
-	for _, p in ipairs(pts) do
-		kinds[p.kind] = kinds[p.kind] + 1
-		if p.kind == "zone" and p.locked then
-			lockedZones = lockedZones + 1
-		end
-	end
-	-- REFONTE (lot 2) : repères = ta base, les 4 autres bases, les 5 territoires (enclos sauvage compris), les 4 portails de la rose
-	check("Mini-carte : repères = 1 base, " .. kinds.plot .. " autres bases, " .. kinds.zone .. " territoires (" .. lockedZones .. " verrouillés au chapitre 0 : Mara et Zed), " .. kinds.portal .. " portails", kinds.base == 1 and kinds.plot == Config.PLOT_COUNT - 1 and kinds.zone == #Config.TERR_ORDER and kinds.portal == #Config.TRAVEL2.portals and lockedZones == 2 and #pts <= Config.MINIMAP.maxDots - 7)
-	check("Mini-carte supprimée (décision utilisateur) : Config.MINIMAP.enabled = false, rien n'est monté côté client", Config.MINIMAP.enabled == false)
-	local RT = newRuntime({ fs = fs, luau = luau, placeId = 0, hook = loopGuard })
-	if RT then
-		local created = 0
-		local env = {}
-		for k, v in pairs(RT.env) do
-			env[k] = v
-		end
-		env.Instance = { new = function(class)
-			created = created + 1
-			return RT.instance(class)
-		end }
-		local UI = luau.load(fs.readFile("roblox/src/StarterPlayerScripts/MiniMapUi.lua"), { debugName = "MiniMapUi", environment = env })()
-		local gui = RT.instance("ScreenGui", "mm")
-		local plr = RT.instance("Player", "P")
-		local char = RT.instance("Model", "Char")
-		local root = RT.instance("Part", "HumanoidRootPart")
-		rawget(root, "__props").Position = RT.vec(0, 3, 0)
-		root.Parent = char
-		rawget(plr, "__props").Character = char
-		local savedMM = Config.MINIMAP.enabled
-		Config.MINIMAP.enabled = true -- mission Monde : la minimap est désactivée en production (décision utilisateur) ; ce test couvre son code
-		local objs = UI.start(Config, MM, plr, gui, function()
-			return { story = { ch = 0 } }
-		end, RT.services.UserInputService, RT.services.RunService)
-		local atStart = created
-		RT.step(10)
-		local visible = 0
-		if objs then
-			for _, d in ipairs(objs.dots) do
-				if rawget(d, "__props").Visible == true then
-					visible = visible + 1
-				end
-			end
-		end
-		check("Mini-carte : l'interface démarre, " .. visible .. " pastilles visibles au Grand Nid, " .. atStart .. " objets créés au départ (<= 60) et AUCUN de plus pendant 10 s de jeu" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), objs ~= nil and visible >= 4 and atStart <= 60 and created == atStart and #RT.errors == 0)
-		Config.MINIMAP.enabled = savedMM
-		check("Mini-carte : désactivée en production (décision utilisateur : pas de minimap)", Config.MINIMAP.enabled == false)
-	end
-end
-
-
-do
 	suite("Arène des pets : moteur pur, types, équilibrage 100 000 combats, tour, serveur et anti-triche")
 	local B, _, BestiaryMod = loadBattleFused(luau, fs)
 	-- types : 3 espèces par type, chaque rareté = un triangle complet de la roue
@@ -7538,7 +7478,7 @@ do
 		end
 	end
 	check("Textes du HUD < 110 octets (onboarding, chapitre 8) et dialogues de la Mère Poule raisonnables" .. long, long == "")
-	check("Dialogue d'accueil : 4 répliques, 3 boutons ; oddsText mentionne le tapis", #Config.HEN_LINES.first == 4 and Config.HEN_LINES.buttons.go == "J'y vais !" and Config.oddsText():find("tapis", 1, true) ~= nil)
+	check("Dialogue d'accueil : 4 répliques, 3 boutons ; oddsText donne la table standard sans parler du tapis (supprimé)", #Config.HEN_LINES.first == 4 and Config.HEN_LINES.buttons.go == "J'y vais !" and Config.oddsText():find("table standard", 1, true) ~= nil and Config.oddsText():find("tapis", 1, true) == nil)
 	local terrOk = true
 	for _, k in ipairs(Config.TERR_ORDER) do
 		local t = Config.TERR[k]
@@ -7686,8 +7626,8 @@ do
 	local o4b = Config.onboarding(7, true, 0, { stolen = 0, carry = 0, welcome = "none" })
 	local o4c = Config.onboarding(1, true, 0, { stolen = 0, carry = 0, welcome = "gone" })
 	local o5 = Config.onboarding(1, true, 0, { stolen = 1, carry = 0, welcome = "taken" })
-	checkv("Onboarding : 1 toucher l'œuf, 2 prendre l'œuf de bienvenue (flèche tapis), 3 le poser (flèche base), 4 chiper dans l'enclos sauvage ; plus rien après le premier vol",
-		o1.index == 1 and o2.index == 2 and o2.target == "belt" and o2b.index == 2 and o3.index == 3 and o3.target == "home" and o4.index == 4 and o4.target == "wild" and o4b.index == 4 and o4c.index == 4 and o5 == nil and o1.total == 4)
+	checkv("Onboarding : 1 toucher l'œuf, 2 l'œuf de bienvenue (flèche base, tapis supprimé), 3 le poser (flèche base), 4 chiper dans l'enclos sauvage ; plus rien après le premier vol",
+		o1.index == 1 and o2.index == 2 and o2.target == (Config.BELT.enabled == true and "belt" or "home") and o2b.index == 2 and o3.index == 3 and o3.target == "home" and o4.index == 4 and o4.target == "wild" and o4b.index == 4 and o4c.index == 4 and o5 == nil and o1.total == 4)
 	local texts = true
 	for i, st in ipairs({ o1, o2, o3, o4 }) do
 		texts = texts and st.text == Config.ONBOARD2[i] and #st.text < 110
@@ -9110,7 +9050,6 @@ end
 do
 	suite("Refonte lot 6 : énigme de la Mère Poule, règles pures (plumes, berceuse, étapes, indices, compte à rebours, guidage, effet collectif)")
 	local Riddle = luau.load(fs.readFile("roblox/src/ReplicatedStorage/Riddle.lua"), { debugName = "Riddle" })()
-	local MiniMapMod = luau.load(fs.readFile("roblox/src/ReplicatedStorage/MiniMap.lua"), { debugName = "MiniMap" })()
 	local H = Config.HEN
 	-- déterminisme sur 365 jours : mêmes plumes, mêmes runes, même berceuse ; chaque plume sur un emplacement de sa direction ; chaque berceuse contient les 4 pierres
 	local detOk, spotsOk, lullOk, lenOk, cluesOk = true, true, true, true, true
@@ -9288,8 +9227,6 @@ do
 	check("Guidage étape 1 : à moins de 70 studs du centre du quart, puis à moins de 40 studs : la plume elle-même (scintillement à moins de 40)", gf.kind == "feather" and gf.near == false and gn.kind == "feather" and gn.near == true and gn.x == -280)
 	local g2 = Riddle.guide(Config, { avail = true, step = 2, spots = {} }, 0, 0)
 	check("Guidage aux étapes 2 et 3 : le Grand Œuf (70, -20)", g2.kind == "runes" and g2.x == 70 and g2.z == -20 and Riddle.guide(Config, { avail = true, step = 3 }, 0, 0).kind == "runes")
-	local mk = MiniMapMod.featherMarks({ { x = 100, z = 0 }, { x = 189, z = 0 }, { x = 191, z = 0 }, { x = "x", z = 0 } }, 100 - 0, 0, H.markerRange)
-	check("Mini-carte : 🪶 pour les plumes non ramassées à moins de 90 studs (0 et 89 oui, 91 non, donnée invalide ignorée)", #mk == 2 and mk[1].label == "🪶" and mk[1].kind == "feather" and #MiniMapMod.featherMarks(nil, 0, 0, 90) == 0)
 	-- effet collectif
 	local col = { day = -1, count = 0, fired = false }
 	local f1, f2, f3, f4 = Riddle.collectiveAdd(Config, col, D), Riddle.collectiveAdd(Config, col, D), Riddle.collectiveAdd(Config, col, D), Riddle.collectiveAdd(Config, col, D)
@@ -11924,7 +11861,7 @@ end)()
 	end }
 	luau.load(fs.readFile("roblox/tests/graphics.luau"), { debugName = "graphics" })()(env)
 	-- Graphismes 4 à 6 (halos d'œufs, effets d'éclosion, style d'interface) : aussi lançables seuls (run_eggaura.py, ...).
-	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "music", "loading", "monde", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20", "garde_echelle" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
+	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "loading", "monde", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20", "garde_echelle" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

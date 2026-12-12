@@ -147,7 +147,6 @@ local volumeIdx = 1
 local function masterVolume()
 	return Config.VOLUME_STEPS[volumeIdx] or 1
 end
-player:SetAttribute("MasterVolume", masterVolume()) -- graphismes 9 : volume général lu par Music.client.lua (attribut local, jamais envoyé au serveur)
 local function getSound(key)
 	local snd = soundPool[key]
 	if snd and snd.Parent then
@@ -191,7 +190,7 @@ local function playSound(key)
 		end
 	end)
 end
--- Boucle (ambiance, lame, boulet) : factor 0..1 = proximité ; en dessous de 1 % elle s'arrête.
+-- Boucle (lame, boulet) : factor 0..1 = proximité ; en dessous de 1 % elle s'arrête.
 local function setLoop(key, factor)
 	pcall(function()
 		local vol = Config.soundVolume(key, masterVolume()) * (factor or 1)
@@ -2018,11 +2017,10 @@ function render()
 			end
 		end })
 		addRow({
-			icon = volumeIdx == #Config.VOLUME_STEPS and "🔇" or "🔊", title = "Son : " .. Config.volumeLabel(volumeIdx), desc = "Volume général (effets et ambiances). Touche pour changer.",
+			icon = volumeIdx == #Config.VOLUME_STEPS and "🔇" or "🔊", title = "Son : " .. Config.volumeLabel(volumeIdx), desc = "Volume général des effets sonores. Touche pour changer.",
 			btn = "Changer", btnColor = COL.green,
 			onClick = function()
 				volumeIdx = volumeIdx % #Config.VOLUME_STEPS + 1
-				player:SetAttribute("MasterVolume", masterVolume())
 				render()
 			end,
 		})
@@ -2067,7 +2065,7 @@ function render()
 		addNote(string.format("Œufs volés : %d · Œufs éclos : %d · Vitesse : %s", state.stolen, state.hatched, fmt(player:GetAttribute("Speed") or 0)))
 		addNote(Config.oddsText())
 		addNote("📖 " .. Config.LORE)
-		addNote("Comment jouer : maintiens le bouton de vol devant un œuf pour le prendre (évite le gardien 🐕), rapporte-le dans ta base, touche-le pour accélérer l'éclosion. Cours sur le tapis pour gagner en vitesse. Les autres joueurs peuvent voler tes œufs non protégés 🛡 !")
+		addNote("Comment jouer : maintiens le bouton de vol devant un œuf pour le prendre (évite le gardien 🐕), rapporte-le dans ta base, touche-le pour accélérer l'éclosion. Cours sur le terrain d'entraînement pour gagner en vitesse. Les autres joueurs peuvent voler tes œufs non protégés 🛡 !")
 	end
 	task.defer(function()
 		scroll.CanvasPosition = keep
@@ -2974,7 +2972,7 @@ do
 		end
 		local ev = v.ev
 		if ev.weekend then
-			addNote("🍀 Week-end chanceux : +" .. Config.TIMED_EVENTS.weekend.upgradePoints .. " points d'amélioration pour tous, un œuf sur le tapis toutes les " .. Config.TIMED_EVENTS.weekend.beltSeconds .. " s.")
+			addNote("🍀 Week-end chanceux : +" .. Config.TIMED_EVENTS.weekend.upgradePoints .. " points d'amélioration pour tous.")
 		end
 		addNote("💰 Heure dorée tous les jours de " .. Config.TIMED_EVENTS.goldenHour.fromHour .. " h à " .. Config.TIMED_EVENTS.goldenHour.toHour .. " h (UTC) : revenus x2" .. (ev.golden and " · EN COURS !" or "."))
 		if ev.limited then
@@ -3100,7 +3098,7 @@ RKiosk.OnClientEvent:Connect(function(p)
 		local info = { rows = {} }
 		if p.panel == "odds" then
 			info.title = "🎲 Probabilités et prix"
-			table.insert(info.rows, "Chances de chaque rareté au tapis GRATUIT du marché (le Tapis doré payant garde exactement les mêmes chances : seule la cadence change), puis prix des œufs. Les mêmes pour tous les joueurs. Les œufs vendus en R$ sont garantis : la créature est choisie avant l'achat.")
+			table.insert(info.rows, "Chances de base de chaque rareté (table standard), puis prix des œufs. Les mêmes pour tous les joueurs. Les œufs vendus en R$ sont garantis : la créature est choisie avant l'achat.")
 			for _, line in ipairs(type(p.lines) == "table" and p.lines or {}) do
 				if type(line) == "string" then
 					table.insert(info.rows, "• " .. line)
@@ -3406,7 +3404,7 @@ task.spawn(function()
 		local root = char and char:FindFirstChild("HumanoidRootPart")
 		if state and root then
 			local ob = onboardStep()
-			local henT = nil -- énigme : la Mère Poule, puis la plume la plus proche, puis le Grand Œuf (la piste d'entraînement garde la priorité à l'étape 0)
+			local henT = nil -- énigme : la Mère Poule, puis la plume la plus proche, puis le Grand Œuf (le terrain d'entraînement garde la priorité à l'étape 0)
 			if not ob and state.carry == 0 and henUi and type(state.hen) == "table" and (state.hen.step ~= 0 or (player:GetAttribute("Speed") or 0) >= 8) then
 				henT = henUi.guideTarget(root)
 			end
@@ -3460,7 +3458,7 @@ task.spawn(function()
 				target = best
 			elseif (player:GetAttribute("Speed") or 0) < 8 and state.stolen > 0 then
 				local w = workspace:FindFirstChild("World")
-				target = w and w:FindFirstChild("TrainingTrack") -- piste d'entraînement (ancien tapis)
+				target = w and w:FindFirstChild("TrainingTrack") -- terrain d'entraînement
 			end
 		end
 		local okGuide, errGuide = pcall(setGuide, target)
@@ -3559,8 +3557,8 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
----------------------------------------------------------------- Ambiances et sons de pièges (boucles)
--- Prairie dehors, château dedans ; lame et boulet : volume selon la distance. Rien avant que la carte soit prête ; une erreur coupe seulement les boucles.
+---------------------------------------------------------------- Sons de pièges du château (boucles)
+-- Lame et boulet : volume selon la distance. Aucune ambiance en boucle (décision utilisateur). Rien avant que la carte soit prête ; une erreur coupe seulement les boucles.
 do
 	local Castle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Castle"))
 	task.spawn(function()
@@ -3577,9 +3575,6 @@ do
 				end
 				local p = root.Position
 				local inCastle = Castle.roomAt(p.X, p.Z) ~= nil
-				local amb = Config.ambienceKey(true, inCastle)
-				setLoop(amb, 1)
-				setLoop(inCastle and "ambMeadow" or "ambCastle", 0)
 				local nearBlade, nearBall = 0, 0
 				if inCastle then
 					for _, b in ipairs(CollectionService:GetTagged("CastleBlade")) do
@@ -3593,19 +3588,6 @@ do
 				end
 				setLoop("blade", nearBlade)
 				setLoop("ball", nearBall)
-				-- lot 10 : tapis du marché (boucle atténuée par la distance au segment du tapis, 40 studs) ; lot 8B : ambiance du kiosque central (30 studs de Config.Map2.kiosk)
-				local M2 = Config.Map2
-				local nearBelt, nearKiosk = 0, 0
-				if not inCastle then
-					local bx = math.min(math.max(p.X, M2.belt.x0), M2.belt.x1)
-					nearBelt = Config.loopFade(math.sqrt((p.X - bx) ^ 2 + (p.Z - M2.belt.z) ^ 2), 40)
-					local ki = M2.kiosk
-					if ki then
-						nearKiosk = Config.loopFade(math.sqrt((p.X - ki.x) ^ 2 + (p.Z - ki.z) ^ 2), 30)
-					end
-				end
-				setLoop("belt_loop", nearBelt)
-				setLoop("kiosk_ambience", Config.AMBIENT_LOOPS == false and 0 or nearKiosk)
 			end)
 			if not ok then
 				failed = true
@@ -3623,23 +3605,6 @@ pcall(function()
 		henUi.onState(state)
 	end
 end)
-
--- Mini-carte (coin droit, bouton 🗺 ou touche M) : toi, ta base, les zones, les portails de voyage rapide et les gardiens proches.
--- Supprimée (décision utilisateur) : Config.MINIMAP.enabled = false, rien n'est monté.
-if Config.MINIMAP and Config.MINIMAP.enabled == true then
-pcall(function()
-	local MiniMapMod = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MiniMap"))
-	local MiniMapUi = require(script.Parent:WaitForChild("MiniMapUi"))
-	local mg = Instance.new("ScreenGui")
-	mg.Name = "MiniMapGui"
-	mg.ResetOnSpawn = false
-	mg.DisplayOrder = 5
-	mg.Parent = player:WaitForChild("PlayerGui")
-	MiniMapUi.start(Config, MiniMapMod, player, mg, function()
-		return state
-	end, UserInputService, RunService)
-end)
-end
 
 -- Un seul panneau à la fois (LabelFocus) : toutes les 0,25 s, l'étiquette la plus proche reste en grand (icône, détail) ; les autres
 -- sont estompées sans icône à moins de 60 studs, masquées au-delà. Pas de réécriture du texte : le serveur le met à jour.
@@ -3720,7 +3685,7 @@ pcall(function()
 	require(script.Parent:WaitForChild("EvolveUi")).start({ Config = Config, Evolution = require(Shared:WaitForChild("Evolution")), Layout = require(Shared:WaitForChild("EvolveLayout")), player = player, gui = gui, FONT = FONT, RAction = RAction, REvo = L15.REvo, playSound = playSound, UiStyle = L10.UiStyle, getState = function() return state end, reduced = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled })
 end)
 
--- >>> LOT 26 (P4-6) : colonne de droite (✨ évolution, ⚔️ arène, 🗺 carte) à 44 px, replacée à gauche du menu quand elle le chevaucherait (Layout.side)
+-- >>> LOT 26 (P4-6) : colonne de droite (✨ évolution, ⚔️ arène) à 44 px, replacée à gauche du menu quand elle le chevaucherait (Layout.side)
 pcall(function()
 	local pg = player:WaitForChild("PlayerGui")
 	local function placeSide()
@@ -3738,7 +3703,7 @@ pcall(function()
 		end
 	end
 	placeSide()
-	task.delay(2, placeSide) -- la mini-carte et l'arène sont montées dans leurs propres ScreenGui, parfois juste après
+	task.delay(2, placeSide) -- l'arène est montée dans son propre ScreenGui, parfois juste après
 	if workspace.CurrentCamera then
 		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(placeSide)
 	end

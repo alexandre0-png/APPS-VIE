@@ -1483,19 +1483,6 @@ end
 -- Maison procédurale de repli (niveaux 2 à 8) : murs, toit, porte, fenêtres, cheminée, perron ; ~14 à 30 Parts selon le niveau. Posée à l'arrière.
 -- VAGUE 1 : pièces SOLIDES de la maison procédurale (et de l'enclos du niveau 1) ; le reste (porte, fenêtres, lampes, lueur) est décoratif.
 Builder.HOUSE_SOLID = { HouseSocle = true, HouseWall = true, HouseRoof = true, HouseRoofLow = true, HouseChimney = true, HouseGarage = true, HouseStep = true, HouseTerrace = true, Rail = true, Post = true }
--- Murs invisibles d'une maison Blender (boîte englobante posée sx, sy, sz, centrée en 0 dans son repère) : fond et deux côtés, épaisseur 1, avant
--- (-Z) ouvert. Retourne { { x, z, sx, sy, sz }, ... } (positions relatives au centre). Pur, testé.
-function Builder.houseColliders(sx, sy, sz)
-	if type(sx) ~= "number" or type(sy) ~= "number" or type(sz) ~= "number" or sx <= 2 or sy <= 0 or sz <= 2 then
-		return {}
-	end
-	local h = math.min(sy, 10)
-	return {
-		{ x = 0, z = sz / 2 - 0.5, sx = sx, sy = h, sz = 1 },
-		{ x = -sx / 2 + 0.5, z = 0, sx = 1, sy = h, sz = sz },
-		{ x = sx / 2 - 0.5, z = 0, sx = 1, sy = h, sz = sz },
-	}
-end
 
 local function proceduralHouse(level, box, backZ)
 	local size = levelDef(level).size

@@ -85,7 +85,7 @@ end
 function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx)
 	local TW = Config.TOWER
 	local ok, ui = pcall(function()
-		-- lot 26 (P4-6) : colonne de droite à 44 px (cible tactile minimale) : carte (0.3, 0), arène (0.3, -48), évolution (0.3, -96), mini-carte (0.3, 48)
+		-- lot 26 (P4-6) : colonne de droite à 44 px (cible tactile minimale) : arène (0.3, -48), évolution (0.3, -96)
 		local open = button(gui, { Name = "ArenaButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0.3, -48), Size = UDim2.fromOffset(44, 44), Text = "⚔️", TextSize = 22, BackgroundColor3 = Color3.fromRGB(255, 159, 28) })
 		local panel = make("Frame", { Name = "ArenaPanel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -16, 0, 330), BackgroundColor3 = Color3.fromRGB(28, 26, 44), Visible = false, ZIndex = 30 }, gui)
 		make("UISizeConstraint", { MaxSize = Vector2.new(360, 330) }, panel) -- 360 px au plus, jamais plus large que l'écran (téléphone de 360 px : 8 px de marge de chaque côté)
