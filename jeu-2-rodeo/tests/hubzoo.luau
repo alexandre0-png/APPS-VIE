@@ -366,6 +366,21 @@ do
 		table.concat(RenderDiag.hubVerdict({}), ","):find("NO_BOAT", 1, true) ~= nil
 	)
 	check("HubDiag : releve vide formate sans erreur", pcall(RenderDiag.hubFormat, {}))
+	-- refonte C1 : zoo procedural
+	local proc = table.clone(good)
+	proc.BoatSource, proc.Pens, proc.Slots, proc.Free, proc.DeckLen = "procedural", 6, 6, 5, 52
+	proc.PartCount, proc.PartBudget, proc.LaunchCannon = 180, 440, true
+	local pl = RenderDiag.hubFormat(proc)
+	check("HubDiag C1 : verdict OK", pl:find("verdict=OK", 1, true) ~= nil)
+	for _, k in ipairs({ "pens=6/6", "free=5", "deckLen=52", "scene=180/440", "launchCannon=1" }) do
+		check("HubDiag C1 : champ " .. k, pl:find(k, 1, true) ~= nil)
+	end
+	local broken = table.clone(proc)
+	broken.LaunchCannon, broken.Pens, broken.PartCount = false, 4, 999
+	local bv = table.concat(RenderDiag.hubVerdict(broken), ",")
+	for _, code in ipairs({ "NO_LAUNCH_CANNON", "PENS_MISSING", "PARTS_OVER" }) do
+		check("HubDiag C1 : code " .. code, bv:find(code, 1, true) ~= nil)
+	end
 	check(
 		"HubDiag : 1 s apres l'arrivee, toutes les 5 s pendant 20 s",
 		RenderDiag.HubFirstDelay == 1 and RenderDiag.HubInterval == 5 and RenderDiag.HubDuration == 20

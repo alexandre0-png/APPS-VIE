@@ -14,6 +14,7 @@ local HubScene = require("../src/ReplicatedStorage/WildRush/HubScene")
 local HubCamera = require("../src/ReplicatedStorage/WildRush/HubCamera")
 local CameraRig = require("../src/ReplicatedStorage/WildRush/CameraRig")
 local LaunchSeq = require("../src/ReplicatedStorage/WildRush/LaunchSeq")
+local fs = require("@lune/fs")
 
 local passed, failed = 0, 0
 local function check(name, cond)
@@ -484,6 +485,35 @@ do
 	check("secousse : seulement au tir", s0.x == 0 and s0.y == 0 and (math.abs(s1.x) + math.abs(s1.y)) > 0)
 	local bad = LaunchSeq.cameraPose(0 / 0, c, nil)
 	check("pose : entrees invalides sans NaN", bad.Position.x == bad.Position.x and bad.Look.z == bad.Look.z)
+end
+
+-- 7. [HubDiag] COMPLETE + BRANCHEMENTS ------------------------------------------------------------------------------------
+do
+	local src = fs.readFile("src/StarterPlayer/StarterPlayerScripts/RenderDiag.lua")
+	check(
+		"RenderDiag : parcelles, libres, longueur du pont, budget, canon de depart",
+		src:find('GetAttribute("PenSlots")', 1, true) ~= nil
+			and src:find('GetAttribute("PartBudget")', 1, true) ~= nil
+			and src:find('FindFirstChild("LaunchCannon")', 1, true) ~= nil
+	)
+	local boat = fs.readFile("src/ServerScriptService/Services/BoatFactory.lua")
+	for _, attr in ipairs({ "PenSlots", "FreePens", "DeckLength", "PartCount", "PartBudget", "PenSize" }) do
+		check("BoatFactory : attribut " .. attr, boat:find('SetAttribute("' .. attr .. '"', 1, true) ~= nil)
+	end
+	local client = fs.readFile("src/StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua")
+	check(
+		"client : JOUER passe par le canon au zoo (launchRun)",
+		client:find("hubState.launchRun(nil)", 1, true) ~= nil
+	)
+	check(
+		"client : le depart reste demande par le remote Run",
+		client:find("RunRemote:FireServer(mode)", 1, true) ~= nil
+	)
+	check("client : RunStarted termine l'animation", client:find("hubState.launch.onRunStarted", 1, true) ~= nil)
+	local server = fs.readFile("src/ServerScriptService/WildRushServer.server.lua")
+	check("serveur : cadrage du zoo par ZooDeck.frame", server:find("ZooDeck.frame(n)", 1, true) ~= nil)
+	local zoo = fs.readFile("src/StarterPlayer/StarterPlayerScripts/HubZoo.lua")
+	check("HubZoo : promenade dans le rectangle (wanderIn)", zoo:find("HubScene.wanderIn(", 1, true) ~= nil)
 end
 
 print(string.format("zoodeck : %d OK, %d echec(s)", passed, failed))

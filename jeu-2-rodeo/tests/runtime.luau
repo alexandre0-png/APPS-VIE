@@ -3810,6 +3810,27 @@ do
 		return n
 	end
 	local size1 = flagCount(boat)
+	check(
+		"bateau (BoatFactory reel, faux moteur) : parcelles completes et budget de pieces tenu",
+		boat ~= nil
+			and (function()
+				local pens, animals, bounded = 0, 0, true
+				for _, c in ipairs(boat:GetChildren()) do
+					if c.Name == "Pen" then
+						pens += 1
+					elseif c:GetAttribute("HubPen") ~= nil then
+						animals += 1
+						bounded = bounded
+							and type(c:GetAttribute("HubWanderHX")) == "number"
+							and c:GetAttribute("HubWanderHX") >= 0
+							and c:GetAttribute("HubWanderHZ") >= 0
+					end
+				end
+				return pens == boat:GetAttribute("PenSlots")
+					and boat:GetAttribute("PartCount") <= boat:GetAttribute("PartBudget")
+					and bounded
+			end)()
+	)
 	-- zone sautee : refusee
 	local ZoneUnlockRemote, HubEnterRemote = Remotes.ZoneUnlock, Remotes.HubEnter
 	fire(ZoneUnlockRemote, hal2, "Glacier") -- lot 3 : zone 3 du bateau (ancien Desert, renommee par rang)
