@@ -128,8 +128,11 @@ end
 -- 2. BATEAU : 3 etapes importees a 100x ---------------------------------------------------------------------------------
 -- Coque elliptique (rx, ry de make_structures.py) : longueur selon Z dans le modele d'origine.
 local STAGES = { { rx = 8, ry = 18, h = 18 }, { rx = 13.5, ry = 26, h = 24 }, { rx = 17, ry = 36, h = 30 } }
+-- mesures des anciens bateaux FBX (make_structures.py, ids dans Assets.Legacy.Boat) : Assets.Boat porte desormais les
+-- bateaux du lot V5 (mesures en metres, tests/art_bateau.luau)
+local LEGACY_BOAT = { { Deck = 4, Length = 38.6 }, { Deck = 5, Length = 55.5 }, { Deck = 6, Length = 76.4 } }
 for i, st in ipairs(STAGES) do
-	local info = Assets.Boat[i]
+	local info = LEGACY_BOAT[i]
 	local L, W = info.Length * 100, st.rx * 2 * 100
 	local boat = fakeModel({
 		fakePart(0, st.h * 50, 0, W, st.h * 100, L, "Coque"),
@@ -220,7 +223,8 @@ do
 	)
 	check(
 		"BoatFactory : promenade bornee au rectangle de l'enclos (HubWanderHX / HZ)",
-		boat:find('SetAttribute("HubWanderHX"', 1, true) ~= nil and boat:find('SetAttribute("HubWanderHZ"', 1, true) ~= nil
+		boat:find('SetAttribute("HubWanderHX"', 1, true) ~= nil
+			and boat:find('SetAttribute("HubWanderHZ"', 1, true) ~= nil
 	)
 	check(
 		"BoatFactory : animaux marques pour la promenade (HubPen)",

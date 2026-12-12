@@ -223,4 +223,35 @@ function LaunchSeq.cameraPose(t: number, c, from)
 	return { Position = add(pos, LaunchSeq.shake(t)), Look = look }
 end
 
+-- Pieces du canon qui RECULENT au tir : canon procedural (Barrel, Muzzle, Breech, Fuse) et modele Blender du lot
+-- bateau V5 (Tube*, Bague*, Meche* ; noms « Nom__RRGGBB » eventuellement suivis de « .001 »). L'affut et les roues restent.
+LaunchSeq.RecoilPrefixes = { "Barrel", "Muzzle", "Breech", "Fuse", "Tube", "Bague", "Meche" }
+
+function LaunchSeq.baseName(name: any): string
+	local s = tostring(name)
+	s = string.match(s, "^(.-)__%x%x%x%x%x%x") or s
+	return (string.gsub(s, "%.%d+$", ""))
+end
+
+function LaunchSeq.recoils(name: any): boolean
+	local base = LaunchSeq.baseName(name)
+	for _, prefix in ipairs(LaunchSeq.RecoilPrefixes) do
+		if string.sub(base, 1, #prefix) == prefix then
+			return true
+		end
+	end
+	return false
+end
+
+-- Rang de la piece qui porte les etincelles de la meche (plus petit = prefere) ; nil si ce n'est pas une meche.
+function LaunchSeq.fuseRank(name: any): number?
+	local base = LaunchSeq.baseName(name)
+	if base == "Fuse" or string.sub(base, 1, 9) == "MecheBout" then
+		return 1
+	elseif string.sub(base, 1, 5) == "Meche" then
+		return 2
+	end
+	return nil
+end
+
 return LaunchSeq

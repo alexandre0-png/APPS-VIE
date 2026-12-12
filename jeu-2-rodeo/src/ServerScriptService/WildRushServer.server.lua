@@ -1018,7 +1018,8 @@ end
 
 -- Cadrage envoye au client : centre des parcelles affichees et leur plus grande dimension (ZooDeck.frame, refonte C1).
 local function hubFrameInfo(hub)
-	local n = hub.Model and hub.Model:GetAttribute("PenCount") or 0
+	-- parcelles AFFICHEES (une coque Blender d'etape peut porter plus de rangees que ZooDeck.rows(PenCount))
+	local n = hub.Model and (hub.Model:GetAttribute("PenSlots") or hub.Model:GetAttribute("PenCount")) or 0
 	local foot = ZooDeck.frame(n)
 	local deckY = hub.Model and hub.Model:GetAttribute("DeckY") or (hub.Origin.Y + BoatFactory.DeckTop)
 	return Vector3.new(hub.Origin.X + foot.cx, deckY + (foot.cy or 0), hub.Origin.Z + foot.cz), foot.span

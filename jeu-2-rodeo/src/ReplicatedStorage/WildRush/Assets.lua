@@ -18,21 +18,31 @@ Assets.Decor = {
 	termite_mound = 75306880059404,
 }
 
--- Bateau : 3 etapes (2, 4, 6 emplacements). L'etape a utiliser pour chaque niveau sera definie par l'utilisateur ;
--- par defaut : la plus petite etape qui tient tous les enclos affiches.
--- Deck / Length : hauteur du pont au-dessus du bas de la coque et longueur hors tout (etrave comprise), en studs du modele
--- d'origine (blender/make_structures.py : dk, 2*ry + etrave) ; servent a poser les enclos sur le pont apres la mise a
--- l'echelle (l'import Roblox est ~100x trop grand : voir HubScene).
+-- LOT « BATEAU » V5 (art bible V3, blender/v5_bateau.py ; ids Approved par l'Assets API : art/out/bateau/ids_bateau.json).
+-- Modeles en metres (1 m = Assets.StudsPerM studs dans le plan ZooDeck), avant du modele = -Z (Assets.ModelFront : passer
+-- a "+Z" si Studio montre la proue a l'envers ; une seule valeur pour bateau, canon et ciel).
+-- Mesures (manifest_bateau.json) : Size = boite englobante { X, Y, Z } en m (Z = longueur, proue a -Z) ; DeckUp = dessus du
+-- pont au-dessus du bas de la boite ; DeckZ = z de l'origine ZooDeck (centre de la rangee 1, dessus du pont) par rapport au
+-- centre de la boite. Repli : coque procedurale ZooDeck (BoatFactory) si le modele ne charge pas ou sort du gabarit.
+Assets.StudsPerM = 3.5
+Assets.ModelFront = "-Z"
+
+-- Bateau : 3 etapes. Rows = rangees de parcelles du plan ZooDeck portees par la coque (2, 5, 8 : 6, 15, 24 parcelles) ;
+-- Slots = ancienne regle d'etape (boatStageFor, conservee pour compatibilite).
 Assets.Boat = {
-	{ Id = 104970672846797, Slots = 2, Deck = 4, Length = 38.6 },
-	{ Id = 85040529417175, Slots = 4, Deck = 5, Length = 55.5 },
-	{ Id = 73584111225317, Slots = 6, Deck = 6, Length = 76.4 },
+	{ Id = 75077402978923, Slots = 2, Rows = 2, Size = { 27.828, 7.228, 20.486 }, DeckUp = 2.614, DeckZ = -0.957 },
+	{ Id = 108517595796269, Slots = 4, Rows = 5, Size = { 27.828, 7.228, 35.057 }, DeckUp = 2.614, DeckZ = -8.242 },
+	{ Id = 120322967729756, Slots = 6, Rows = 8, Size = { 27.828, 7.228, 49.629 }, DeckUp = 2.614, DeckZ = -15.529 },
 }
 
 -- Enclos par niveau d'amelioration d'habitat (1 a 3).
 Assets.Pen = { 137854786186684, 127621461697596, 88115787612262 }
 
-Assets.Cannon = 75794775628158
+-- Canon (lot bateau V5) : canon de depart de la proue (BoatFactory, pieces Tube / Affut separees pour le recul) et canon de
+-- la piste (Track). Mesures : Size en m, OffZ = z de l'origine du plan (ZooDeck.cannonPlan, centre du socle) par rapport au
+-- centre de la boite ; le bas de la boite est sur le pont.
+Assets.Cannon = 132032638857258
+Assets.CannonInfo = { Size = { 1.926, 1.951, 3.085 }, OffZ = 0.056 }
 
 function Assets.boatStageFor(penCount: number): number
 	for i, stage in ipairs(Assets.Boat) do
@@ -42,6 +52,38 @@ function Assets.boatStageFor(penCount: number): number
 	end
 	return #Assets.Boat
 end
+
+-- Plus petite etape dont la coque porte `rows` rangees du plan ZooDeck (la derniere sinon).
+function Assets.boatStageForRows(rows: number): number
+	local r = (type(rows) == "number" and rows == rows) and rows or 0
+	for i, stage in ipairs(Assets.Boat) do
+		if r <= stage.Rows then
+			return i
+		end
+	end
+	return #Assets.Boat
+end
+
+-- Ciel d'ambiance du zoo (lot bateau V5) : 4 nuages voxel et 3 dirigeables lointains. Size en m (boite englobante).
+Assets.Ambient = {
+	Clouds = {
+		{ Id = 100884907828759, Size = { 6.0, 2.314, 2.858 } },
+		{ Id = 111854235631030, Size = { 7.714, 2.6, 2.572 } },
+		{ Id = 74083862070773, Size = { 4.0, 2.314, 4.0 } },
+		{ Id = 134511572329297, Size = { 7.857, 1.486, 1.714 } },
+	},
+	Ships = {
+		{ Id = 89702539966295, Size = { 3.542, 3.658, 5.518 } },
+		{ Id = 76478802605610, Size = { 3.542, 3.658, 5.803 } },
+		{ Id = 111226497617689, Size = { 3.658, 3.771, 4.089 } },
+	},
+}
+
+-- Anciens ids (retour arriere possible) : bateaux et canon FBX de blender/make_structures.py (abandonnes a la refonte C1).
+Assets.Legacy = {
+	Boat = { 104970672846797, 85040529417175, 73584111225317 },
+	Cannon = 75794775628158,
+}
 
 Assets.Maps = {
 	island1_diamond = 81419587477730, -- carte de l'ile 1 : losange 60x60, 5 socles (approuvee, commit ecaf75c)

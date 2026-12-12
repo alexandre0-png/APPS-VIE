@@ -1,0 +1,57 @@
+{
+ "boat_s1": {
+  "assetId": "75077402978923",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "boat_s2": {
+  "assetId": "108517595796269",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "boat_s3": {
+  "assetId": "120322967729756",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "cloud_a": {
+  "assetId": "100884907828759",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "cloud_b": {
+  "assetId": "111854235631030",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "cloud_c": {
+  "assetId": "74083862070773",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "cloud_d": {
+  "assetId": "134511572329297",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "farship_a": {
+  "assetId": "89702539966295",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "farship_b": {
+  "assetId": "76478802605610",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "farship_c": {
+  "assetId": "111226497617689",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "launch_cannon": {
+  "assetId": "132032638857258",
+  "error": null,
+  "moderation": "Approved"
+ }
+}

@@ -166,7 +166,14 @@ local function smoke(muzzle: Vector3, dir: Vector3)
 end
 
 local function spark(cannon)
-	local fuse = cannon:FindFirstChild("Fuse")
+	-- meche du canon procedural (Fuse) ou du modele Blender (MecheBout / Meche, sous-modele « CannonArt »)
+	local fuse, best = nil, math.huge
+	for _, d in ipairs(cannon:GetDescendants()) do
+		local rank = d:IsA("BasePart") and LaunchSeq.fuseRank(d.Name)
+		if rank and rank < best then
+			fuse, best = d, rank
+		end
+	end
 	if not fuse then
 		return nil
 	end
@@ -291,9 +298,8 @@ function LaunchCannon.play(mode: string?): boolean
 			}
 		or nil
 	state.Barrel = {}
-	for _, name in ipairs({ "Barrel", "Muzzle", "Breech", "Fuse" }) do
-		local part = cannon:FindFirstChild(name)
-		if part and part:IsA("BasePart") then
+	for _, part in ipairs(cannon:GetDescendants()) do
+		if part:IsA("BasePart") and LaunchSeq.recoils(part.Name) then
 			state.Barrel[part] = part.CFrame
 		end
 	end

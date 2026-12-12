@@ -74,7 +74,8 @@ local function scanAnimals()
 		end
 		local hull = boat:FindFirstChild("BoatHull")
 		if hull then
-			for _, p in ipairs(hull:GetChildren()) do
+			-- descendants : les helices du modele Blender (Helice_*) sont dans le sous-modele « HullArt »
+			for _, p in ipairs(hull:GetDescendants()) do
 				if p:IsA("BasePart") and p:GetAttribute("Spin") then
 					blades[p] = state.Blades[p] or p.CFrame
 				end
