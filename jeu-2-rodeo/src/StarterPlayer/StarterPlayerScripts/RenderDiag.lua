@@ -140,6 +140,11 @@ function RenderDiag.format(s): string
 		table.insert(parts, key .. "=" .. value)
 	end
 	add("t", num(s.T, 0))
+	-- Version du lieu publie (0 pour un fichier local jamais publie) : dit tout de suite quelle version tourne.
+	local okPv, pv = pcall(function()
+		return game.PlaceVersion
+	end)
+	add("pv", okPv and type(pv) == "number" and tostring(pv) or "?")
 	add("run", s.InRun and "1" or "0")
 	add("tut", s.Tutorial and "1" or "0")
 	add("hub", s.HubMode and "1" or "0")
