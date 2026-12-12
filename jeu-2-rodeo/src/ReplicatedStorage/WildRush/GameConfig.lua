@@ -9,19 +9,25 @@ else
 end
 
 local GameConfig = {
-	-- Terrain : 6 couloirs de 10 studs, joueur limite a +-FieldHalf.
+	-- Terrain (decor v3, plaine a falaises) : 6 couloirs de 8 studs (48 studs de couloirs), joueur limite a +-FieldHalf (23),
+	-- animaux a +-20 (Behaviour). Les falaises (Canyon.lua, decor client) ont leur bord interieur entre Canyon.WallMin (29 =
+	-- FieldHalf + 6) et WallMax (32) : toujours au-dela de FieldHalf + PlayerRadius (jamais de coincement).
+	-- Accord avec CameraRig (cavalier centre, portrait 390x844) : largeur visible au niveau du cavalier = 66 studs
+	-- (= 2 * d * tan(FOV/2) * aspect * profondeur) => ecran = +-33 studs : le pied des falaises (>= 29) est a l'ecran des
+	-- deux cotes en permanence, et la monture + lasso (~5,5 studs) fait ~1/12 de la largeur d'ecran.
+	-- GroundWidth = sol serveur : couvre la plaine jusqu'au pied des falaises les plus reculees.
 	LaneCount = 6,
-	LaneWidth = 10,
-	FieldHalf = 27.5,
-	GroundWidth = 70,
+	LaneWidth = 8,
+	FieldHalf = 23,
+	GroundWidth = 80,
 
-	-- Mouvement
-	LateralSpeed = 30,
-	LateralAccel = 300,
+	-- Mouvement (vitesse laterale mise a l'echelle des couloirs de 8 studs : un changement de couloir prend le meme temps)
+	LateralSpeed = 24,
+	LateralAccel = 240,
 	JumpDuration = 0.7,
 	JumpHeight = 7,
 	PlayerRadius = 2,
-	CrateRadius = 4, -- rayon de contact d'une caisse d'argent (detection serveur, non bloquante)
+	CrateRadius = 3, -- rayon de contact d'une caisse d'argent (detection serveur, non bloquante)
 	SeatHeight = 2.6, -- R15 : centre de la racine a 3 studs des pieds ; les pieds reposent sur le dos de la monture
 
 	-- Vitesse : base de l'animal * (1 + croissance), plafonnee. SpeedAccel = lissage lors d'un changement de monture.
@@ -31,8 +37,8 @@ local GameConfig = {
 	SpeedAccel = 40,
 	SwitchTime = 0.35,
 
-	-- Lasso
-	LassoRange = 22,
+	-- Lasso (cible hors selle, Rules.lassoCheck) : portee ramenee de 22 a 10 studs (retour Studio v87 « zone trop grande »)
+	LassoRange = 10,
 	LassoLeash = 30,
 	LassoCooldown = 0.6,
 	TameTimeScale = 1,
@@ -87,8 +93,8 @@ local GameConfig = {
 	-- (reprend le biome Neige) ; Olympus = marbre creme ; GreatWall = pierre grise et herbe jade. Desert = ocre/brique ;
 	-- Canyon violet = lavande/amethyste (distinct de Theme.Palette.GuidePurple, reserve aux bulles du guide).
 	ZoneColors = {
-		Savanna = { 190, 160, 85 },
-		Jungle = { 55, 110, 55 },
+		Savanna = { 200, 194, 136 }, -- beige-olive clair (reference : plaine craquelee pastel)
+		Jungle = { 96, 136, 82 }, -- vert mousse pastel
 		Glacier = { 168, 188, 204 },
 		Polar = { 196, 220, 244 }, -- banquise bleutee, distincte du blanc de l'ancienne Neige
 		Olympus = { 222, 210, 178 },
@@ -99,8 +105,8 @@ local GameConfig = {
 	},
 	-- Materiau du sol de chaque zone (noms d'Enum.Material ; le serveur se rabat sur Grass si le nom est inconnu).
 	ZoneMaterials = {
-		Savanna = "Ground",
-		Jungle = "LeafyGrass",
+		Savanna = "SmoothPlastic", -- aplat pastel : fissures et taches d'herbe posees en pieces plates (decor client)
+		Jungle = "SmoothPlastic",
 		Glacier = "Glacier",
 		Polar = "Snow",
 		Olympus = "Limestone",
@@ -125,7 +131,7 @@ local GameConfig = {
 	Obstacles = {
 		Savanna = {
 			Fence = {
-				W = 8,
+				W = 6,
 				D = 2,
 				H = 2.5,
 				Jumpable = true,
@@ -133,19 +139,21 @@ local GameConfig = {
 				Mesh = "Brick",
 				Color = { 120, 85, 50 },
 			},
+			-- termitiere rouge en gradins voxel (Voxel = base + deux etages decales, affichage seul : collision = W x D x H)
 			Rock = {
-				W = 7,
+				W = 6,
 				D = 5,
 				H = 12,
 				Jumpable = false,
 				Breakable = true,
-				Mesh = "Sphere",
-				Color = { 130, 120, 110 },
+				Mesh = "Brick",
+				Voxel = true,
+				Color = { 186, 98, 64 },
 			},
 		},
 		Jungle = {
 			Log = {
-				W = 8,
+				W = 6,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -154,7 +162,7 @@ local GameConfig = {
 				Color = { 95, 65, 40 },
 			},
 			Thicket = {
-				W = 8,
+				W = 6,
 				D = 4,
 				H = 11,
 				Jumpable = false,
@@ -166,7 +174,7 @@ local GameConfig = {
 		-- Montagnes glacees : eboulis bas (saute), seracs de glace (casse).
 		Glacier = {
 			Scree = {
-				W = 8,
+				W = 6,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -175,7 +183,7 @@ local GameConfig = {
 				Color = { 128, 138, 150 },
 			},
 			Serac = {
-				W = 7,
+				W = 6,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -187,7 +195,7 @@ local GameConfig = {
 		-- Terrains polaires : banc de neige (saute), bloc de banquise (casse). Biome visuel de l'ancienne Neige.
 		Polar = {
 			SnowBank = {
-				W = 8,
+				W = 6,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -196,7 +204,7 @@ local GameConfig = {
 				Color = { 245, 250, 255 },
 			},
 			IceFloe = {
-				W = 7,
+				W = 6,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -208,7 +216,7 @@ local GameConfig = {
 		-- Olympe : colonne tombee (saute), statue de marbre (casse).
 		Olympus = {
 			FallenColumn = {
-				W = 8,
+				W = 6,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -217,7 +225,7 @@ local GameConfig = {
 				Color = { 236, 228, 210 },
 			},
 			Statue = {
-				W = 7,
+				W = 6,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -229,7 +237,7 @@ local GameConfig = {
 		-- Grande Muraille : marche de pierre (saute), tour de garde laquee (casse).
 		GreatWall = {
 			StoneStep = {
-				W = 8,
+				W = 6,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -238,7 +246,7 @@ local GameConfig = {
 				Color = { 140, 136, 122 },
 			},
 			Watchtower = {
-				W = 7,
+				W = 6,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -250,7 +258,7 @@ local GameConfig = {
 		-- EN SOMMEIL (plus en course, donnees conservees). Canyon rouge : bloc de roche bas (saute), mesa de brique (casse).
 		Desert = {
 			LowRock = {
-				W = 8,
+				W = 6,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -259,19 +267,20 @@ local GameConfig = {
 				Color = { 214, 150, 90 },
 			},
 			Mesa = {
-				W = 7,
+				W = 6,
 				D = 5,
 				H = 12,
 				Jumpable = false,
 				Breakable = true,
 				Mesh = "Brick",
+				Voxel = true,
 				Color = { 176, 71, 44 },
 			},
 		},
 		-- Canyon violet : cristal bas (saute), pilier d'amethyste (casse). Aucun obstacle en GuidePurple (128, 70, 176).
 		PurpleCanyon = {
 			CrystalLow = {
-				W = 8,
+				W = 6,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -280,7 +289,7 @@ local GameConfig = {
 				Color = { 200, 175, 235 },
 			},
 			Pillar = {
-				W = 7,
+				W = 6,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -292,7 +301,7 @@ local GameConfig = {
 		-- Neige : congere basse (saute), bloc de glace (casse).
 		Snow = {
 			Drift = {
-				W = 8,
+				W = 6,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -301,7 +310,7 @@ local GameConfig = {
 				Color = { 245, 250, 255 },
 			},
 			IceBlock = {
-				W = 7,
+				W = 6,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -312,10 +321,12 @@ local GameConfig = {
 		},
 	},
 
-	-- Saut-lasso en pleine course (Flight) : relacher la monture projette le cavalier vers l'avant (duree et hauteur
-	-- selon la vitesse), un cercle de ciblage (LassoRange, retrecit avec la distance) surligne les animaux ; maintenir
-	-- la commande avec une cible dans le cercle lance la corde (HoldScale x TameTime de l'espece), puis le cavalier est
-	-- tire vers l'animal et atterrit dessus. Sans cible a l'atterrissage : chute, fin de partie.
+	-- Saut-lasso en pleine course (Flight), retour Studio v87 : le saut (Espace, glisser vers le haut, R2/A, ou le bouton
+	-- lasso en selle) est TOUJOURS possible, sans cible. En l'air, le bouton lasso (E, clic, toucher, X) PLONGE vers l'animal
+	-- le plus proche devant/en dessous (DiveRange) : corde (RopeTime) puis traction douce (PullMinTime..PullMaxTime), total
+	-- ~0,28-0,4 s. Zone d'accroche (CatchRadius, cercle au sol sous le cavalier) : au-dessus d'un animal, le cavalier freine
+	-- (Brake) et se pose dessus a la fin de l'arc. Sans animal a l'atterrissage : il retombe EN SELLE de sa monture (pas de
+	-- defaite pour un lasso rate ; les obstacles restent mortels en vol).
 	Flight = {
 		AirBase = 0.6,
 		AirPerSpeed = 0.012,
@@ -323,26 +334,33 @@ local GameConfig = {
 		PeakBase = 4,
 		PeakPerSpeed = 0.1,
 		PeakMax = 11,
-		AirSteer = 18, -- vitesse laterale en l'air (studs/s)
-		Grace = 0.2, -- delai de grace apres la fin de l'arc : le lasso reste possible (le cavalier glisse) avant la chute
-		HoldDecay = 2, -- le maintien redescend 2x plus vite qu'il ne monte quand on relache ou que la cible sort du cercle
-		FallTime = 0.9, -- duree de la chute montree avant l'ecran de fin
-		LassoDelay = 0.12, -- pas de lasso avant ce delai apres le saut
+		AirSteer = 14, -- vitesse laterale en l'air (studs/s), a l'echelle des couloirs de 8 studs
+		Grace = 0.2, -- delai de grace apres la fin de l'arc : le plongeon reste possible (le cavalier glisse) avant l'atterrissage
+		HoldDecay = 2, -- le maintien redescend 2x plus vite qu'il ne monte quand on relache ou que la cible sort de la zone
+		FallTime = 0.9, -- duree de la chute montree avant l'ecran de fin (chute = defaite, n'arrive plus apres un lasso rate)
+		LassoDelay = 0.12, -- pas de plongeon ni de freinage avant ce delai apres le saut
 		LandingGuard = 0.05, -- ... ni dans les derniers instants
-		HoldScale = 0.1, -- maintien requis = TameTime * HoldScale
-		HoldMin = 0.12,
-		HoldMax = 0.5,
-		RopeTime = 0.18, -- deploiement de la corde
-		PullSpeed = 90,
-		PullMinTime = 0.22,
-		PullMaxTime = 0.55,
-		PullArc = 3,
+		HoldScale = 0.05, -- maintien requis = TameTime * HoldScale (v87 : quasi immediat, 0,08 a 0,15 s)
+		HoldMin = 0.08,
+		HoldMax = 0.15,
+		RopeTime = 0.1, -- deploiement de la corde
+		PullSpeed = 70,
+		PullMinTime = 0.18,
+		PullMaxTime = 0.3,
+		PullArc = 2.5,
 		CannonSpeed = 46, -- vitesse de tir du canon de depart
 		CannonAutoHold = true, -- le premier vol (canon) lance le lasso tout seul : pas de partie perdue en 1 seconde
 		StarterFactor = 0.7, -- l'animal garanti est place a cette fraction de la portee du tir
 		Cooldown = 0.5, -- entre un atterrissage et le saut suivant
-		RangeMin = 14, -- le cercle ne descend jamais sous cette valeur
-		RangeShrinkPerStud = 0.002,
+		CatchRadius = 9, -- zone d'accroche au sol sous le cavalier (v87 : 9 au lieu de ~21,7)
+		RangeMin = 8, -- la zone d'accroche ne descend jamais sous cette valeur
+		RangeShrinkPerStud = 0.0005, -- 9 -> 8 studs apres 2 000 m
+		DiveRange = 16, -- portee du plongeon : animal le plus proche a moins de 16 studs...
+		DiveBehind = 4, -- ... devant ou en dessous (au plus 4 studs derriere le cavalier)
+		BrakeFactor = 0.35, -- au-dessus d'un animal : vitesse horizontale x0,35 toutes les BrakeTau secondes...
+		BrakeTau = 0.2,
+		BrakeFloor = 0.06, -- ... jusqu'a 6 % de la vitesse du saut (presque l'arret)...
+		BrakeMaxTime = 0.9, -- ... pendant au plus 0,9 s cumulees par saut
 		RunawayTime = 1.6, -- l'ancienne monture continue sa course puis disparait
 	},
 

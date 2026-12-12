@@ -9,6 +9,7 @@ local roblox = require("@lune/roblox")
 local process = require("@lune/process")
 
 local ROOT = "src/"
+local Guide = require("../src/ReplicatedStorage/WildRush/Guide")
 local passed, failed = 0, 0
 local function check(name, cond)
 	if cond then
@@ -319,8 +320,15 @@ rawset(Players, "_ext", {
 local renderSteps = {}
 local Heartbeat = newSignal()
 local RunService = Inst.new("RunService")
+local studioFlag = nil -- RunService:IsStudio() : nil = methode absente (comportement historique du faux), true / false sinon
 rawset(RunService, "_ext", {
 	Heartbeat = Heartbeat,
+	IsStudio = function()
+		if studioFlag == nil then
+			error("IsStudio absent du faux runtime")
+		end
+		return studioFlag
+	end,
 	BindToRenderStep = function(_, name, _, fn)
 		renderSteps[name] = fn
 	end,
@@ -336,19 +344,38 @@ local dsData = {}
 local dsFail = false
 local dsFailName = nil -- panne limitee a un seul store (profil seul en echec, zoo lisible)
 local dsWrites = 0
+local dsDenied = false -- Studio sans acces API : toute lecture / ecriture leve StudioAccessToApisNotAllowed
+local dsWriteAttempts = 0 -- appels UpdateAsync / SetAsync, REUSSIS OU NON (le mode temporaire doit rester a zero)
+local dsAttemptKeys = {} -- cles visees par ces appels (d'anciens joueurs du banc peuvent encore sauvegarder)
 local DataStoreService = Inst.new("DataStoreService")
 rawset(DataStoreService, "_ext", {
 	GetDataStore = function(_, name)
 		dsData[name] = dsData[name] or {}
 		local t = dsData[name]
 		return {
+			SetAsync = function(_, key)
+				dsWriteAttempts += 1
+				dsAttemptKeys[tostring(key)] = true
+				error("SetAsync inattendu dans le faux runtime")
+			end,
 			GetAsync = function(_, key)
+				if dsDenied then
+					error(
+						"StudioAccessToApisNotAllowed: Studio access to APIs is not allowed. API: GetAsync, Data Store: "
+							.. name
+					)
+				end
 				if dsFail or dsFailName == name then
 					error("DataStore panne simulee")
 				end
 				return t[key] and table.clone(t[key]) or nil
 			end,
 			UpdateAsync = function(_, key, fn)
+				dsWriteAttempts += 1
+				dsAttemptKeys[tostring(key)] = true
+				if dsDenied then
+					error("StudioAccessToApisNotAllowed: Studio access to APIs is not allowed. API: UpdateAsync")
+				end
 				if dsFail then
 					error("DataStore panne simulee")
 				end
@@ -777,7 +804,7 @@ advance(1.5)
 check("la course avance (Z diminue)", root.CFrame.Position.Z < startZ - 5)
 check("pas d'erreur pendant la course", #warnings == 0)
 
--- le joueur continue sans rien faire : il finira par heurter un obstacle ou par etre ejecte
+-- le joueur continue sans rien faire : il finira par heurter un obstacle ou par tomber (saut sans cible) ; jamais par la colere
 local ended
 for _ = 1, 120 do
 	advance(1)
@@ -789,12 +816,9 @@ for _ = 1, 120 do
 	fire(Tame, alice, true)
 	fire(Tame, alice, false)
 end
-check("la course se termine (obstacle/colere) en moins de 120 s sans pilotage", ended ~= nil)
+check("la course se termine (obstacle/chute) en moins de 120 s sans pilotage", ended ~= nil)
 if ended then
-	check(
-		"RunEnded : raison valide",
-		ended.Reason == "Obstacle" or ended.Reason == "AnimalAngry" or ended.Reason == "Missed"
-	)
+	check("RunEnded : raison valide (jamais la colere)", ended.Reason == "Obstacle" or ended.Reason == "Missed")
 	check("RunEnded : distance positive", ended.Distance > 0)
 end
 check("aucune erreur de course (pcall Heartbeat)", #warnings == 0)
@@ -851,8 +875,8 @@ local function bot(player, seconds, noLeap)
 					local cp = part.CFrame.Position
 					local ahead = z - cp.Z
 					if ahead > -2 and ahead < 38 then
-						table.insert(blocked, { x = cp.X - originX, half = part.Size.X / 2 + 3 })
-						if ahead < 10 and math.abs(cp.X - originX - x) < part.Size.X / 2 + 3 then
+						table.insert(blocked, { x = cp.X - originX, half = part.Size.X / 2 + 2 })
+						if ahead < 10 and math.abs(cp.X - originX - x) < part.Size.X / 2 + 2 then
 							mustJump = true
 						end
 					end
@@ -863,7 +887,7 @@ local function bot(player, seconds, noLeap)
 		if bossFolder then
 			for _, part in ipairs(bossFolder:GetChildren()) do
 				if part.Name:find("^Lane") then
-					table.insert(blocked, { x = part.CFrame.Position.X - originX, half = part.Size.X / 2 + 3.5 })
+					table.insert(blocked, { x = part.CFrame.Position.X - originX, half = part.Size.X / 2 + 2.5 })
 				end
 			end
 		end
@@ -877,7 +901,7 @@ local function bot(player, seconds, noLeap)
 		end
 		local target = x
 		if not free(x) and not inAir then
-			for off = 5, 25, 5 do
+			for off = 4, 28, 4 do -- couloirs de 8 studs (decor v3) : on cherche jusqu'a ~3,5 couloirs
 				if free(x + off) then
 					target = x + off
 					break
@@ -1397,8 +1421,24 @@ do
 	advance(3)
 	local hal = join(6201, "Hal")
 	advance(1.5)
+	-- v87 (densite d'animaux x2-x4, nouveaux germes) : le test ne depend plus de la piste tiree. Le joueur ne pilote pas ;
+	-- les obstacles de SA piste sont retires pendant l'approche du boss (on teste l'ordre des boss, pas l'esquive).
+	local TrackB = fakeRequire(ServerScriptService:FindFirstChild("Services"):FindFirstChild("Track"))
+	local origLiveB = TrackB.LiveSegments
+	TrackB.LiveSegments = function(self)
+		local out = origLiveB(self)
+		if self.Player ~= hal then
+			return out
+		end
+		local clean = {}
+		for _, seg in ipairs(out) do
+			table.insert(clean, { Animals = seg.Animals, Obstacles = {}, Crates = seg.Crates })
+		end
+		return clean
+	end
 	fire(RunRemote, hal, "Boss")
 	advance(8)
+	TrackB.LiveSegments = origLiveB
 	local startMsg, stageMsg
 	for _, e in ipairs(events(hal, "Boss")) do
 		if e[3].Phase == "Start" and not startMsg then
@@ -1484,6 +1524,11 @@ do
 		"TutorialUI",
 		"ShopUI",
 		"RideFX",
+		"RenderDiag",
+		"DangerFX",
+		"RiderGear",
+		"AmbientFauna",
+		"HubZoo",
 	}) do
 		local inst = Inst.new("ModuleScript")
 		inst.Name = name
@@ -1537,111 +1582,124 @@ do
 			)
 		end
 		advance(0.2)
-		-- TUTORIEL cote client : une seule bulle, en haut en course (parcours visible), en bas au bateau ; l'aide est consultable
+		-- TUTORIEL MINIMAL cote client : une seule bulle courte, en haut pendant la course seulement ; PASSER discret ;
+		-- « Bravo ! » puis retour au hub ; plus d'aide, de recapitulatif, de halo ni d'explications du zoo
 		do
 			local tgui = alice.PlayerGui:FindFirstChild("WildRushTutorial")
 			local bubble = tgui and tgui:FindFirstChild("GuideBubble")
 			check(
-				"client : tutoriel : bulle, bouton d'aide, panneau d'aide et recapitulatif crees",
+				"client : tutoriel : bulle et PASSER crees, plus d'aide, de recapitulatif ni de bouton SUITE",
 				bubble ~= nil
-					and tgui:FindFirstChild("HelpButton") ~= nil
-					and tgui:FindFirstChild("HelpPanel") ~= nil
-					and tgui:FindFirstChild("RecapPanel") ~= nil
+					and tgui:FindFirstChild("Skip") ~= nil
+					and tgui:FindFirstChild("HelpButton") == nil
+					and tgui:FindFirstChild("HelpPanel") == nil
+					and tgui:FindFirstChild("RecapPanel") == nil
+					and bubble:FindFirstChild("Ack") == nil
 			)
 			if bubble then
 				local warn0 = #warnings
-				UpdateRemote.OnClientEvent:Fire("Tutorial", {
-					Step = 4,
-					Count = 13,
-					Finished = false,
-					Place = "Hub",
-					Hint = "Play",
-					Ack = false,
-					CanSkip = false,
-					Fails = 0,
-				})
+				local function view(step, extra)
+					local v = { Step = step, Count = 3, Finished = step >= 14, CanSkip = step < 14 }
+					for k, val in pairs(extra or {}) do
+						v[k] = val
+					end
+					return v
+				end
+				-- au hub (hors course) : aucune bulle, meme tutoriel en cours ; PASSER reste visible
+				UpdateRemote.OnClientEvent:Fire("Tutorial", view(1))
 				advance(0.1)
 				check(
-					"client : tutoriel : bulle visible au bateau, en bas, une consigne",
-					bubble.Visible == true
-						and bubble.AnchorPoint.Y == 1
-						and bubble:FindFirstChild("Text").Text:find("JOUER") ~= nil
+					"client : tutoriel : aucune bulle au hub (rien d'explique avant de courir)",
+					bubble.Visible == false and tgui.Skip.Visible == true
 				)
 				check(
-					"client : tutoriel : halo sur le bouton JOUER",
-					gui:FindFirstChild("Play") ~= nil and gui.Play:FindFirstChild("GuideHalo") ~= nil
+					"client : tutoriel : aucun halo sur les boutons du hub",
+					gui:FindFirstChild("Play") ~= nil
+						and gui:FindFirstChild("GuideHalo", true) == nil
+						and tgui:FindFirstChild("GuideHalo", true) == nil
 				)
-				UpdateRemote.OnClientEvent:Fire("Tutorial", {
-					Step = 6,
-					Count = 13,
-					Finished = false,
-					Place = "Run",
-					Ack = false,
-					CanSkip = false,
-					Fails = 0,
-					Done = 5,
-				})
 				UpdateRemote.OnClientEvent:Fire(
 					"RunStarted",
 					{ DisplayName = "Buffle", Coins = 0, Best = 0, Zone = "Savane", Tutorial = true }
 				)
 				advance(0.1)
+				local t1 = bubble:FindFirstChild("Text").Text
 				check(
-					"client : tutoriel : message de reussite puis bulle en haut pendant la course",
+					"client : tutoriel : bulle 1 en haut pendant la course, courte (esquiver)",
 					bubble.Visible == true
 						and bubble.AnchorPoint.Y == 0
-						and bubble.Position.Y.Scale < 0.2
-						and bubble:FindFirstChild("Text").Text:find("Bien dirig") ~= nil
+						and bubble.Position.Y.Scale == 0
+						and t1:find("esquiver", 1, true) ~= nil
+						and Guide.wordCount(t1) <= 8
+				)
+				check(
+					"client : tutoriel : bulle lisible et dans l'ecran (jamais coupee)",
+					bubble:FindFirstChild("Text").TextSize >= 14
+						and bubble.Size.X.Offset > 0
+						and bubble.Size.X.Offset <= tgui.AbsoluteSize.X
+						and bubble.Size.Y.Offset >= bubble:FindFirstChild("Text").TextSize
 				)
 				check(
 					"client : tutoriel : la bulle remplace le message de course",
 					gui:FindFirstChild("Message").Visible == false
 				)
-				advance(5)
 				check(
-					"client : tutoriel : ensuite la consigne de saut",
-					bubble:FindFirstChild("Text").Text:find("barri") ~= nil
+					"client : tutoriel : PASSER visible mais discret (petit, translucide)",
+					tgui.Skip.Visible == true
+						and tgui.Skip.BackgroundTransparency >= 0.4
+						and tgui.Skip.Size.X.Offset <= 140
+						and tgui.Skip.Text == "PASSER"
 				)
-				UpdateRemote.OnClientEvent:Fire(
-					"Tutorial",
-					{ Step = 10, Count = 13, Finished = false, Place = "Hub", Ack = true, CanSkip = false, Fails = 0 }
-				)
+				UpdateRemote.OnClientEvent:Fire("Tutorial", view(2, { Done = 1 }))
 				advance(0.1)
+				local t2 = bubble:FindFirstChild("Text").Text
 				check(
-					"client : tutoriel : bouton SUITE sur l'etape du recapitulatif",
-					bubble:FindFirstChild("Ack").Visible == true
+					"client : tutoriel : bulle 2, une seule a la fois (animal sauvage, lasso)",
+					bubble.Visible == true
+						and t2:find("lasso", 1, true) ~= nil
+						and t2 ~= t1
+						and Guide.wordCount(t2) <= 8
 				)
-				bubble:FindFirstChild("Ack").Activated:Fire()
+				UpdateRemote.OnClientEvent:Fire("Tutorial", view(3, { Done = 2 }))
+				advance(0.1)
+				check("client : tutoriel : etape 3 silencieuse (rien a l'ecran)", bubble.Visible == false)
+				local guideBefore = #rawget(Remotes.Guide, "_firedServer")
+				tgui.Skip.Activated:Fire()
 				advance(0.1)
 				local guideLog = rawget(Remotes.Guide, "_firedServer")
 				check(
-					"client : tutoriel : SUITE n'envoie que « Ack » (aucune validation d'etape)",
-					guideLog[#guideLog] ~= nil and guideLog[#guideLog][1] == "Ack"
+					"client : tutoriel : PASSER n'envoie que « Skip » (aucune validation d'etape)",
+					#guideLog == guideBefore + 1 and guideLog[#guideLog][1] == "Skip"
 				)
-				UpdateRemote.OnClientEvent:Fire(
-					"Tutorial",
-					{ Step = 14, Count = 13, Finished = true, Ack = false, CanSkip = false, Fails = 0 }
+				-- fin : etat termine + RunEnded -> « Bravo ! » puis retour au hub
+				local hubBefore = #rawget(Remotes.HubEnter, "_firedServer")
+				UpdateRemote.OnClientEvent:Fire("Tutorial", view(14, { Done = 3 }))
+				UpdateRemote.OnClientEvent:Fire("RunEnded", {
+					Distance = 200,
+					Coins = 10,
+					CoinsRun = 10,
+					Reason = "TutorialDone",
+					Tutorial = true,
+					Captures = 1,
+					Breakdown = { Total = 10 },
+				})
+				advance(0.1)
+				check(
+					"client : tutoriel : « Bravo ! » a la fin (ni recapitulatif ni bouton SUITE)",
+					bubble.Visible == true
+						and bubble:FindFirstChild("Text").Text == "Bravo !"
+						and tgui.Skip.Visible == false
+				)
+				advance(3)
+				check(
+					"client : tutoriel : retour au hub normal apres le « Bravo ! »",
+					bubble.Visible == false and #rawget(Remotes.HubEnter, "_firedServer") == hubBefore + 1
 				)
 				UpdateRemote.OnClientEvent:Fire("Hub", { Enabled = true, Center = roblox.Vector3.new(0, 0, 0) })
 				advance(0.1)
 				check(
-					"client : tutoriel termine : plus de bulle, aide consultable",
-					bubble.Visible == false and tgui.HelpButton.Visible == true
-				)
-				tgui.HelpButton.Activated:Fire()
-				advance(0.1)
-				check(
-					"client : tutoriel : menu d'aide (13 rappels, entrainement a revoir)",
-					tgui.HelpPanel.Visible == true
-						and #tgui.HelpPanel.List:GetChildren() >= 13
-						and tgui.HelpPanel.Practice.Visible == true
-				)
-				tgui.HelpPanel.Practice.Activated:Fire()
-				advance(0.1)
-				check(
-					"client : tutoriel : entrainement demande par le seul message « Practice »",
-					rawget(Remotes.Guide, "_firedServer")[#rawget(Remotes.Guide, "_firedServer")][1] == "Practice"
-						and tgui.HelpPanel.Visible == false
+					"client : tutoriel termine : plus de bulle ni de PASSER",
+					bubble.Visible == false and tgui.Skip.Visible == false
 				)
 				check("client : tutoriel : aucune erreur d'interface", #warnings == warn0)
 			end
@@ -1658,6 +1716,144 @@ do
 				and gui:FindFirstChild("Jump") == nil
 				and gui:FindFirstChild("Tame") == nil
 		)
+		-- VUE V3 (rendu JAMAIS vu : mocks) : HUD sous la barre Roblox, pause, camera de dessus, panneau « Continuer ? »
+		do
+			local warn0 = #warnings
+			local dist = gui:FindFirstChild("Distance")
+			check(
+				"vue v3 : distance « 0m » visible en course, sous la barre Roblox (y >= 58 px)",
+				dist.Visible == true and dist.Text == "0m" and dist.Position.Y.Offset >= 58
+			)
+			UpdateRemote.OnClientEvent:Fire("Hud", { Distance = 447, Coins = 12, Anger = 0 })
+			advance(0.05)
+			local coinsLbl, seasonLbl = gui:FindFirstChild("Coins"), gui:FindFirstChild("Gems")
+			check(
+				"vue v3 : « 447m » en gros ; pieces et saison discretes dessous, sans cadre",
+				dist.Text == "447m"
+					and dist.TextSize >= 26
+					and coinsLbl.TextSize <= 22
+					and coinsLbl.BackgroundTransparency == 1
+					and coinsLbl.Text == "12"
+					and coinsLbl.Position.Y.Offset >= 58
+					and coinsLbl.Position.X.Offset > 100
+					and seasonLbl.Position.Y.Offset >= dist.Position.Y.Offset + dist.Size.Y.Offset
+			)
+			-- total en haut a droite (reference) ; gain « (+3) » sous le total apres une caisse, qui s'efface ensuite
+			UpdateRemote.OnClientEvent:Fire("Hud", { Distance = 450, Coins = 15, Anger = 0 })
+			advance(0.05)
+			local gainLbl = gui:FindFirstChild("CoinsGain")
+			check(
+				"details ref : gain « (+15) » (cumul 12 + 3, meme fenetre) visible sous le total",
+				coinsLbl.Text == "15"
+					and gainLbl ~= nil
+					and gainLbl.Visible == true
+					and gainLbl.Text == "(+15)"
+					and gainLbl.Position.Y.Offset >= coinsLbl.Position.Y.Offset + coinsLbl.Size.Y.Offset
+			)
+			UpdateRemote.OnClientEvent:Fire("Hud", { Distance = 452, Coins = 122255, Anger = 0 })
+			advance(0.05)
+			check("details ref : total « 122 255 » (espace insecable)", coinsLbl.Text == "122\u{00A0}255")
+			UpdateRemote.OnClientEvent:Fire("Hud", { Distance = 453, Coins = 12, Anger = 0 }) -- remet la base du test suivant
+			advance(0.05)
+			local pauseBtn = gui:FindFirstChild("PauseButton")
+			check(
+				"vue v3 : bouton pause « II » en haut a droite, sous la barre",
+				pauseBtn ~= nil
+					and pauseBtn.Visible == true
+					and pauseBtn.Text == "II"
+					and pauseBtn.Position.X.Offset > 600
+					and pauseBtn.Position.X.Offset + pauseBtn.Size.X.Offset <= 800
+					and pauseBtn.Position.Y.Offset >= 58
+			)
+			-- camera : derriere (+Z), tres au-dessus, regard vers l'avant (-Z) et vers le bas
+			renderSteps.WildRushCamera(1 / 60)
+			local rootPos = alice.Character.HumanoidRootPart.Position
+			local camCF = workspace.CurrentCamera.CFrame
+			local look = camCF.LookVector
+			check(
+				"vue v3 : camera derriere et au-dessus du cavalier (elevation > 50 degres), cap -Z",
+				camCF.Position.Z > rootPos.Z
+					and camCF.Position.Y > rootPos.Y + 40
+					and look.Z < -0.3
+					and look.Y < -0.75
+					and math.abs(camCF.Position.X - rootPos.X) < 4
+			)
+			check(
+				"vue v3 : champ de vision de la vue de course = 55 degres",
+				math.abs(workspace.CurrentCamera.FieldOfView - 55) < 0.01
+			)
+			-- colere pleine (client) : secousse annoncee, jauge a zero, petite secousse de camera douce et courte, course continue
+			local angerBar = gui:FindFirstChild("Anger")
+			local angerLbl = angerBar and angerBar:FindFirstChild("Text")
+			for _ = 1, 180 do
+				renderSteps.WildRushCamera(1 / 60) -- camera posee (cavalier immobile dans ce banc)
+			end
+			local calmCF = workspace.CurrentCamera.CFrame
+			UpdateRemote.OnClientEvent:Fire("Tantrum", { Duration = 1.2, Pos = roblox.Vector3.new(0, 0, -50) })
+			advance(0.02)
+			local maxDev = 0
+			for _ = 1, 40 do
+				renderSteps.WildRushCamera(1 / 60)
+				maxDev = math.max(maxDev, (workspace.CurrentCamera.CFrame.Position - calmCF.Position).Magnitude)
+			end
+			check(
+				"secousse (client) : jauge COLERE a zero et libellee « ÇA SECOUE ! »",
+				angerLbl ~= nil
+					and angerLbl.Text == "ÇA SECOUE !"
+					and angerBar:FindFirstChild("Fill").Size.X.Scale == 0
+			)
+			check("secousse (client) : camera secouee doucement (< 0,5 stud)", maxDev > 0.01 and maxDev < 0.5)
+			renderSteps.WildRushCamera(1 / 60)
+			local afterShake = (workspace.CurrentCamera.CFrame.Position - calmCF.Position).Magnitude
+			check(
+				"secousse (client) : la camera revient exactement en place (aucun tremblement permanent)",
+				afterShake < 1e-6
+			)
+			advance(1.3)
+			check(
+				"secousse (client) : libelle COLÈRE restaure apres la secousse",
+				angerLbl ~= nil and angerLbl.Text == "COLÈRE"
+			)
+			-- panneau « Continuer ? »
+			UpdateRemote.OnClientEvent:Fire(
+				"ReviveOffer",
+				{ ProductId = 123, Price = 45, CoinCost = 900, CoinAvailable = true, Seconds = 7, Max = 3, Left = 3 }
+			)
+			advance(0.1)
+			local offer = gui:FindFirstChild("ReviveOffer")
+			local buyBtn, coinBtn = offer:FindFirstChild("ReviveBuy"), offer:FindFirstChild("ReviveCoins")
+			check(
+				"vue v3 : « Continuer ? », compte a rebours 7, revive 45 R$ a gauche, pieces 900 a droite, croix",
+				offer.Visible == true
+					and offer:FindFirstChild("ReviveTitle").Text == "Continuer ?"
+					and offer:FindFirstChild("ReviveCount").Text == "7"
+					and buyBtn.Text == "45 R$"
+					and buyBtn.Position.X.Scale < coinBtn.Position.X.Scale
+					and coinBtn.Text:find("900") ~= nil
+					and offer:FindFirstChild("ReviveSkip").Text == "X"
+			)
+			local runLog = rawget(Remotes.Run, "_firedServer")
+			local n0 = #runLog
+			coinBtn.Activated:Fire()
+			advance(0.05)
+			check(
+				"vue v3 : bouton pieces = seule demande « ReviveCoins » (le serveur debite)",
+				#runLog == n0 + 1 and runLog[#runLog][1] == "ReviveCoins"
+			)
+			UpdateRemote.OnClientEvent:Fire(
+				"ReviveOffer",
+				{ ProductId = 123, Price = 45, CoinCost = 900, CoinAvailable = false, Seconds = 7, Max = 3, Left = 3 }
+			)
+			advance(0.05)
+			check("vue v3 : pieces insuffisantes = bouton grise", coinBtn.BackgroundColor3.R < 0.4)
+			offer:FindFirstChild("ReviveSkip").Activated:Fire()
+			advance(0.05)
+			check(
+				"vue v3 : la croix refuse (« DeclineRevive ») et ferme le panneau",
+				offer.Visible == false and runLog[#runLog][1] == "DeclineRevive"
+			)
+			check("vue v3 : aucune erreur client", #warnings == warn0)
+		end
 		local sent = #rawget(Remotes.Tame, "_firedServer")
 		uis.InputBegan:Fire(
 			{ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.E },
@@ -1761,8 +1957,8 @@ do
 			)
 			advance(7)
 			check(
-				"environnement : transition douce vers l'heure doree de la savane",
-				math.abs(lighting.ClockTime - 16.2) < 0.05 and math.abs(lighting.Brightness - 2.6) < 0.05
+				"environnement : transition douce vers l'apres-midi pastel de la savane",
+				math.abs(lighting.ClockTime - 14) < 0.05 and math.abs(lighting.Brightness - 2.5) < 0.05
 			)
 			-- hub : le decor est retire et l'eclairage d'origine revient
 			UpdateRemote.OnClientEvent:Fire("Hub", { Enabled = true, Center = roblox.Vector3.new(0, 160, 0) })
@@ -1772,6 +1968,73 @@ do
 				"environnement : au hub, plus de decor",
 				stats.Mode == "hub" and stats.Parts == 0 and stats.Built == 0
 			)
+			-- HUB LISIBLE (rendu JAMAIS vu : mocks) : HUD de course cache, controles du bateau sans chevauchement, camera 35 degres
+			do
+				local warnHub = #warnings
+				local hidden = true
+				for _, name in ipairs({ "Distance", "Anger", "PauseButton", "PhotoButton", "TameBar", "Target" }) do
+					local obj = gui:FindFirstChild(name)
+					hidden = hidden and obj ~= nil and obj.Visible == false
+				end
+				check("hub lisible : distance, colere, pause, photo, capture, lasso caches au bateau", hidden)
+				local shown = {}
+				for _, name in ipairs({
+					"Coins",
+					"Gems",
+					"ZooButton",
+					"MissionsButton",
+					"CollectionButton",
+					"MapButton",
+					"ShopButton",
+					"Play",
+					"BossButton",
+					"MountPicker",
+				}) do
+					local obj = gui:FindFirstChild(name)
+					if obj then
+						table.insert(shown, {
+							name = name,
+							x = obj.Position.X.Offset,
+							y = obj.Position.Y.Offset,
+							w = obj.Size.X.Offset,
+							h = obj.Size.Y.Offset,
+							scale = obj.Position.X.Scale + obj.Position.Y.Scale + obj.Size.X.Scale + obj.Size.Y.Scale,
+						})
+					end
+				end
+				local clash = nil
+				for i = 1, #shown do
+					for j = i + 1, #shown do
+						local a, b = shown[i], shown[j]
+						if a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h then
+							clash = a.name .. "/" .. b.name
+						end
+					end
+				end
+				local pixels = #shown == 10
+				for _, r in ipairs(shown) do
+					pixels = pixels and r.scale == 0 and r.w > 0 and r.h > 0
+				end
+				check("hub lisible : 10 controles du bateau poses en pixels (HudLayout.hub)", pixels)
+				check("hub lisible : aucun chevauchement des controles (" .. tostring(clash) .. ")", clash == nil)
+				check(
+					"hub lisible : compteurs sous la barre Roblox (y >= 58)",
+					gui.Coins.Position.Y.Offset >= 58 and gui.Gems.Position.Y.Offset >= 58
+				)
+				check("hub lisible : plus de bouton VUE HAUT", gui:FindFirstChild("HubView") == nil)
+				renderSteps.WildRushCamera(1 / 60)
+				local camCF = workspace.CurrentCamera.CFrame
+				-- v87 : la camera du zoo vise le CENTRE DES ENCLOS (Center du message Hub, + ZooLookUp), plus le cavalier
+				local rel = camCF.Position - roblox.Vector3.new(0, 160 + 1.5, 0)
+				local elev = math.deg(math.atan2(rel.Y, math.sqrt(rel.X * rel.X + rel.Z * rel.Z)))
+				check(
+					string.format("hub lisible : camera du zoo a ~45 degres (%.1f), recul >= 60 studs, FOV 50", elev),
+					math.abs(elev - 45) < 1
+						and rel.Magnitude >= 60
+						and math.abs(workspace.CurrentCamera.FieldOfView - 50) < 0.01
+				)
+				check("hub lisible : aucune erreur client", #warnings == warnHub)
+			end
 			check(
 				"environnement : au hub, eclairage d'origine (profil Hub)",
 				math.abs(
@@ -1834,7 +2097,8 @@ do
 			local mouseMove =
 				{ UserInputType = roblox.Enum.UserInputType.MouseMovement, Position = { X = 100, Y = 100 } }
 			local finger = { Position = { X = 300, Y = 600 } }
-			-- sans cible : pouce pose 1.2 s, clic maintenu 1 s, touche E = aucun lasso
+			-- v87 : SANS cible, en selle : pouce pose 1.2 s, clic maintenu 1 s, touche E = SAUT (plus de barriere) ;
+			-- un pouce pose 0.3 s ou un clic court ne declenchent toujours rien
 			animalsAway()
 			advance(0.3)
 			local n0 = #tameLog()
@@ -1853,10 +2117,24 @@ do
 				false
 			)
 			advance(0.1)
+			local log = tameLog()
 			check(
-				"lasso : en selle sans cible, ni pouce pose ni clic maintenu ni touche E ne lancent rien",
-				#tameLog() == n0
+				"saut libre : en selle SANS cible, appui long / clic maintenu / touche E sautent (3 appuis, 3 relaches)",
+				#log == n0 + 6
+					and log[n0 + 1][1] == true
+					and log[n0 + 2][1] == false
+					and log[n0 + 5][1] == true
+					and log[n0 + 6][1] == false
 			)
+			n0 = #tameLog()
+			uisL.TouchStarted:Fire(finger, false)
+			advance(0.3)
+			uisL.TouchEnded:Fire(finger, false)
+			uisL.InputBegan:Fire(mouseDown, false)
+			advance(0.15)
+			uisL.InputEnded:Fire(mouseDown, false)
+			advance(0.1)
+			check("saut libre : pouce pose 0.3 s ou clic court = rien (geste involontaire)", #tameLog() == n0)
 			-- avec cible : pouce pose 0.3 s (ancien seuil 0.28 s) = rien ; appui long 0.7 s = lasso ; lever = relache
 			wildAhead()
 			advance(0.2)
@@ -1966,7 +2244,10 @@ do
 					saddle += 1
 				end
 			end
-			check("monture : selle visible (couverture, assise, pommeau, troussequin)", saddle == 4)
+			check(
+				"monture : selle visible (couverture a bords, assise, pommeau, troussequin, sangles, sacoches)",
+				saddle == 12
+			)
 			local RideAnimMod = fakeRequire(WildRushFolder:FindFirstChild("RideAnim"))
 			local motors = {}
 			for key, info in pairs(RideAnimMod.R15Joints) do
@@ -2192,7 +2473,7 @@ do
 			)
 			UpdateRemote.OnClientEvent:Fire(
 				"RunEnded",
-				{ Distance = 5, Best = 800, Coins = 10, CoinsRun = 0, Reason = "AnimalAngry" }
+				{ Distance = 5, Best = 800, Coins = 10, CoinsRun = 0, Reason = "Obstacle" }
 			)
 			advance(0.1)
 			es.EndMount.Activated:Fire()
@@ -2231,8 +2512,30 @@ do
 		if wild then
 			alice.Character.HumanoidRootPart.CFrame =
 				roblox.CFrame.new(wild:GetPivot().Position + roblox.Vector3.new(6, 5, 8))
-			UpdateRemote.OnClientEvent:Fire("Leap", { Speed = 38, Duration = 1.05, Radius = 22, Peak = 8 })
+			UpdateRemote.OnClientEvent:Fire(
+				"Leap",
+				{ Speed = 38, Duration = 1.05, Radius = 9, DiveRange = 16, Peak = 8 }
+			)
 			for _ = 1, 12 do
+				renderSteps.WildRushCamera(1 / 60)
+				advance(1 / 60)
+			end
+			local function highlightCount()
+				local n = 0
+				for _, d in ipairs(workspace:GetDescendants()) do
+					if d.ClassName == "Highlight" then
+						n += 1
+					end
+				end
+				return n
+			end
+			-- v87 : autorite serveur sur la cible : sans evenement Target, le client ne surligne rien de lui-meme
+			check("client : aucun surlignage sans cible annoncee par le serveur", highlightCount() == 0)
+			UpdateRemote.OnClientEvent:Fire(
+				"Target",
+				{ Valid = true, Name = "Zebre", Pos = wild:GetPivot().Position + roblox.Vector3.new(1, 0, 1) }
+			)
+			for _ = 1, 8 do
 				renderSteps.WildRushCamera(1 / 60)
 				advance(1 / 60)
 			end
@@ -2244,7 +2547,7 @@ do
 				end
 			end
 			check("client : cercle de ciblage affiche (" .. dashes .. " pointilles)", dashes >= 20)
-			check("client : animal du cercle surligne", wild:FindFirstChild("Highlight") ~= nil or (function()
+			check("client : animal vise par le serveur surligne", wild:FindFirstChild("Highlight") ~= nil or (function()
 				for _, c in ipairs(rawget(wild, "_children")) do
 					if c.ClassName == "Highlight" then
 						return true
@@ -2252,8 +2555,23 @@ do
 				end
 				return false
 			end)())
-			check("client : indicateur de cible valide", gui:FindFirstChild("Target").Text:find("VERROUILL") ~= nil)
-			check("client : camera accelere (FOV > 70)", workspace.CurrentCamera.FieldOfView > 70.5)
+			check(
+				"client : indicateur de cible valide (plongeon)",
+				gui:FindFirstChild("Target").Text:find("PLONGER") ~= nil
+			)
+			check(
+				"client : camera accelere (FOV > FOV de base 50 de la vue du dessus)",
+				workspace.CurrentCamera.FieldOfView > 50.5 and workspace.CurrentCamera.FieldOfView < 70
+			)
+			do
+				local highlights = 0
+				for _, d in ipairs(workspace:GetDescendants()) do
+					if d.ClassName == "Highlight" then
+						highlights += 1
+					end
+				end
+				check("client : un seul Highlight (limite Roblox : 31), jaune", highlights == 1)
+			end
 			UpdateRemote.OnClientEvent:Fire(
 				"Rope",
 				{ Animal = "Zebra", TargetPos = wild:GetPivot().Position, RopeTime = 0.18 }
@@ -2306,11 +2624,30 @@ do
 				end
 			end
 			check("client : caisse d'argent : effets retires apres l'animation", rest == 0)
-			UpdateRemote.OnClientEvent:Fire("Leap", { Speed = 38, Duration = 1.05, Radius = 22, Peak = 8 })
+			UpdateRemote.OnClientEvent:Fire(
+				"Leap",
+				{ Speed = 38, Duration = 1.05, Radius = 9, DiveRange = 16, Peak = 8 }
+			)
 			advance(0.1)
 			UpdateRemote.OnClientEvent:Fire("Missed", {})
 			advance(0.1)
 			check("client : effets retires apres un manque", #fxFolder:GetChildren() <= 14)
+			UpdateRemote.OnClientEvent:Fire(
+				"Leap",
+				{ Speed = 38, Duration = 1.05, Radius = 9, DiveRange = 16, Peak = 8 }
+			)
+			UpdateRemote.OnClientEvent:Fire("Target", { Valid = true, Name = "Zebre", Pos = wild:GetPivot().Position })
+			UpdateRemote.OnClientEvent:Fire("Brake", { On = true })
+			advance(0.1)
+			UpdateRemote.OnClientEvent:Fire("Remount", { Animal = "Buffalo" })
+			advance(0.1)
+			check(
+				"client : retombee en selle (Remount) : effets et surlignage retires, message",
+				#fxFolder:GetChildren() <= 14
+					and highlightCount() == 0
+					and gui:FindFirstChild("Message") ~= nil
+					and tostring(gui:FindFirstChild("Message").Text):find("SELLE") ~= nil
+			)
 		end
 		-- bandeau des couloirs du boss : cases rouges sur les couloirs vises, vertes ailleurs
 		UpdateRemote.OnClientEvent:Fire(
@@ -3045,51 +3382,104 @@ do
 	local endG = events(gus, "RunEnded")[1]
 	print("  canon : fin de course = " .. tostring(endG and endG[3].Reason))
 	check(
-		"canon : pas de chute ni de fin parasite (fin par obstacle ou colere seulement)",
-		endG == nil or (endG[3].Reason == "Obstacle" or endG[3].Reason == "AnimalAngry")
+		"canon : pas de chute ni de fin parasite (fin par obstacle seulement ; la colere ne termine jamais la course)",
+		endG == nil or endG[3].Reason == "Obstacle"
 	)
 end
 
--- SCENARIO 6d : chute visible apres un lasso rate ---------------------------------------------------------------------
+-- SCENARIO 6d (v87) : saut LIBRE sans cible puis retombee EN SELLE (plus de defaite pour un lasso rate) ; une vraie defaite
+-- (obstacle) garde l'offre de seconde chance et l'attente de l'ecran de fin. --------------------------------------------
 
 do
 	local hal = join(8008, "Hal")
 	advance(1.5)
-	fire(RunRemote, hal)
-	advance(2.5) -- tir de canon + capture automatique
-	local missedAt, endedAt
-	local tries = 0
-	while tries < 80 and not endedAt do
-		tries += 1
-		if not missedAt and #events(hal, "RunEnded") == 0 then
-			fire(Tame, hal, true) -- saut sans viser : on ne maintient pas
-			fire(Tame, hal, false)
+	-- phase 1 : piste VIDE pour ce joueur (ni obstacle ni animal) : chaque saut se termine forcement par une retombee
+	local TrackM = fakeRequire(ServerScriptService:FindFirstChild("Services"):FindFirstChild("Track"))
+	local origLiveHal = TrackM.LiveSegments
+	TrackM.LiveSegments = function(self)
+		if self.Player ~= hal then
+			return origLiveHal(self)
 		end
+		local out = {}
+		for _ in ipairs(origLiveHal(self)) do
+			table.insert(out, { Animals = {}, Obstacles = {}, Crates = {} })
+		end
+		return out
+	end
+	fire(RunRemote, hal)
+	advance(2.5) -- tir de canon
+	local remountAt, leaps0 = nil, #events(hal, "Leap")
+	local tries = 0
+	while tries < 40 and not remountAt and #events(hal, "RunEnded") == 0 do
+		tries += 1
+		fire(Jump, hal) -- Espace : saut sans cible et sans maintien
 		for _ = 1, 30 do
 			advance(1 / 60)
-			if not missedAt and #events(hal, "Missed") > 0 then
-				missedAt = now
-			end
-			if #events(hal, "RunEnded") > 0 then
-				endedAt = now
-				break
+			if not remountAt and #events(hal, "Remount") > 0 then
+				remountAt = now
 			end
 		end
 	end
-	if missedAt and endedAt then
+	check("saut libre : la touche de saut fait toujours sauter (Leap), sans cible", #events(hal, "Leap") > leaps0)
+	if remountAt then
+		local hud0 = events(hal, "Hud")
+		local d0 = hud0[#hud0] and hud0[#hud0][3].Distance or 0
+		advance(1)
+		local hud1 = events(hal, "Hud")
+		local last = hud1[#hud1] and hud1[#hud1][3]
+		local mounted = false
+		for _, m in ipairs(trackFolder(hal):GetChildren()) do
+			if m.ClassName == "Model" and rawget(m, "_attrs").WRMount then
+				mounted = true
+			end
+		end
 		check(
-			"chute : l'ecran de fin arrive apres la chute (" .. string.format("%.2f", endedAt - missedAt) .. " s)",
-			endedAt - missedAt >= GameConfigModule.Flight.FallTime - 0.1
+			"retombee sans animal : pas de fin de course Missed (retour en selle)",
+			#events(hal, "RunEnded") == 0 or events(hal, "RunEnded")[1][3].Reason ~= "Missed"
 		)
-		check("chute : raison de fin = Missed", events(hal, "RunEnded")[1][3].Reason == "Missed")
+		check("retombee sans animal : la monture est de retour sur la piste", mounted)
+		check(
+			"retombee sans animal : la course continue (distance et vitesse)",
+			last ~= nil and last.Distance > d0 and last.Speed > 0
+		)
+		check("retombee sans animal : plus d'evenement Missed (chute) envoye", #events(hal, "Missed") == 0)
+	else
+		check("saut libre : retombee en selle observee sur piste vide", false)
+	end
+	-- deux sauts de suite (apres Flight.Cooldown) : toujours permis, toujours en selle
+	local r0 = #events(hal, "Remount")
+	for _ = 1, 2 do
+		advance(0.6)
+		fire(Jump, hal)
+		advance(2.2)
+	end
+	check(
+		"saut libre : enchainement de sauts sans cible, chaque fois de retour en selle",
+		#events(hal, "Remount") >= r0 + 2 and #events(hal, "RunEnded") == 0
+	)
+	TrackM.LiveSegments = origLiveHal
+	-- vraie defaite : le joueur ne pilote plus et finit par heurter un obstacle
+	local offerAt, endedAt = nil, nil
+	for _ = 1, 240 * 4 do
+		advance(0.25)
+		if not offerAt and #events(hal, "ReviveOffer") > 0 then
+			offerAt = now
+		end
+		if #events(hal, "RunEnded") > 0 then
+			endedAt = now
+			break
+		end
+	end
+	if offerAt and endedAt then
+		check("defaite : raison = Obstacle (jamais Missed)", events(hal, "RunEnded")[1][3].Reason == "Obstacle")
 		local offers = events(hal, "ReviveOffer")
 		check(
 			"revive : offre d'achat envoyee a la defaite (produit Revive)",
 			#offers == 1 and offers[1][3].ProductId == 3740428299
 		)
-		check("revive : la fin de course attend la fin de l'offre (25 s)", endedAt - missedAt >= 24)
+		check("revive : la fin de course attend la fin de l'offre (25 s)", endedAt - offerAt >= 24)
 	else
-		print("  chute : pas de lasso rate observe (course terminee autrement) : controle ignore")
+		print("  defaite : pas de fin de course observee en 240 s : controle ignore")
 	end
 end
 
@@ -3172,7 +3562,10 @@ do
 	local h = lastHub(hal2)
 	check("bateau : arrivee sur le bateau (Hub Enabled)", h ~= nil and h.Enabled == true and h.Center ~= nil)
 	local rootI = hal2.Character.HumanoidRootPart
-	check("bateau : joueur pose sur le pont, en hauteur", rootI.CFrame.Position.Y > 100 and rootI.Anchored == false)
+	-- v87 : au zoo le joueur est FIGE (ancre) sur le pont : plus jamais de chute sur la piste sous le hub
+	check("bateau : joueur fige sur le pont, en hauteur", rootI.CFrame.Position.Y > 100 and rootI.Anchored == true)
+	local trackI = workspace.WildRushWorld.Tracks:FindFirstChild("9009")
+	check("zoo : piste et canon retires de la scene au hub", trackI == nil)
 	local hubs = workspace.WildRushWorld:FindFirstChild("Hubs")
 	local boat = hubs and hubs:FindFirstChild("Boat9009")
 	check(
@@ -3224,6 +3617,11 @@ do
 		"depart : la course commence depuis le bateau",
 		#events(hal2, "RunStarted") >= 1 and #events(hal2, "Cannon") >= 1
 	)
+	check(
+		"depart : la piste et le canon reviennent dans la scene",
+		workspace.WildRushWorld.Tracks:FindFirstChild("9009") ~= nil
+			and workspace.WildRushWorld.Tracks:FindFirstChild("9009"):FindFirstChild("Cannon") ~= nil
+	)
 	-- fin de course puis retour au bateau sans repasser par la partie precedente
 	advance(0.3)
 	local tries = 0
@@ -3236,6 +3634,10 @@ do
 	advance(0.3)
 	local back = lastHub(hal2)
 	check("retour : ZOO renvoie sur le bateau", back ~= nil and back.Enabled == true)
+	check(
+		"retour : la piste est de nouveau retiree au zoo",
+		workspace.WildRushWorld.Tracks:FindFirstChild("9009") == nil
+	)
 	-- zone inexistante et arguments hostiles
 	for _, bad in ipairs({ 42, "Mars", {} }) do
 		fire(ZoneUnlockRemote, hal2, bad)
@@ -4059,7 +4461,18 @@ do
 	else
 		check("manger : HUD disponibles", false)
 	end
-	advance(120)
+	-- la colere pleine ne termine plus la course (secousse) : les obstacles reviennent et le cavalier saute sans cible
+	TrackModule.LiveSegments = origLive
+	for _ = 1, 150 do
+		if #events(pA, "RunEnded") > 0 and #events(pB, "RunEnded") > 0 then
+			break
+		end
+		advance(1)
+		fire(Remotes.Tame, pA, true)
+		fire(Remotes.Tame, pA, false)
+		fire(Remotes.Tame, pB, true)
+		fire(Remotes.Tame, pB, false)
+	end
 	local endA, endB = events(pA, "RunEnded")[1], events(pB, "RunEnded")[1]
 	check(
 		"manger : pieces bonus Eat (3 par repas) comptees pour A, 0 pour B",
@@ -4075,6 +4488,103 @@ do
 	AnimalConfigModule.StartingAnimal = startBefore
 	leave(pA)
 	leave(pB)
+	advance(0.5)
+end
+
+-- SCENARIO 6j-bis : COLERE PLEINE = SECOUSSE, la course continue (retour Studio v80) ------------------------------------------
+-- Sans obstacle (le joueur ne pilote pas) : la jauge se remplit, la monture se secoue (evenement Tantrum, attribut Tantrum,
+-- etat d'animation « buck »), la jauge repart de zero et la course CONTINUE : aucune fin, aucune offre de seconde chance,
+-- aucune ejection, aucune perte de pieces ; plusieurs secousses de suite sont possibles.
+
+do
+	local PROFILE_STORE = "WildRush_PlayerData_V2"
+	dsData[PROFILE_STORE] = dsData[PROFILE_STORE] or {}
+	dsData[PROFILE_STORE]["Player_9990"] = {
+		Version = 2,
+		Coins = 250,
+		Discovered = { "Buffalo" },
+		BestDistance = 0,
+		ZoneUnlocked = { "Savanna" },
+		Variants = { "Buffalo_Base" },
+		HubZones = { "Savanna" },
+	}
+	local p = join(9990, "Secousse")
+	advance(2)
+	local TrackModule = fakeRequire(ServerScriptService:FindFirstChild("Services"):FindFirstChild("Track"))
+	local origLive = TrackModule.LiveSegments
+	TrackModule.LiveSegments = function(self)
+		local out = {}
+		for _, seg in ipairs(origLive(self)) do
+			local keep = {}
+			for _, spec in ipairs(seg.Animals) do
+				if spec.Starter then
+					table.insert(keep, spec)
+				end
+			end
+			table.insert(out, { Animals = keep, Obstacles = {}, Crates = {} })
+		end
+		return out
+	end
+	local warningsBefore = #warnings
+	fire(RunRemote, p)
+	local function mountOf()
+		local folder = trackFolder(p)
+		for _, c in ipairs(folder and folder:GetChildren() or {}) do
+			if c.Name ~= "Runaway" and c:GetAttribute("WRMount") == true then
+				return c
+			end
+		end
+		return nil
+	end
+	-- jusqu'a la premiere secousse (buffle : AngerTime / AngerRateMult ~ 16 s apres la capture du canon)
+	local sawTantrumAttr, sawBuck, hudBefore = false, false, nil
+	local firstAt = nil
+	for _ = 1, 40 * 60 do
+		advance(1 / 60)
+		local m = mountOf()
+		if m and m:GetAttribute("Tantrum") == true then
+			sawTantrumAttr = true
+			sawBuck = sawBuck or m:GetAttribute("AnimState") == "buck"
+		end
+		if #events(p, "Tantrum") > 0 then
+			firstAt = firstAt or now
+		end
+		if not firstAt then
+			local h = events(p, "Hud")
+			hudBefore = h[#h] and h[#h][3] or hudBefore
+		end
+		if firstAt and now - firstAt > 0.6 then
+			break
+		end
+	end
+	local tantrums = events(p, "Tantrum")
+	check("colere pleine : evenement Tantrum envoye (secousse)", #tantrums >= 1)
+	check(
+		"colere pleine : duree annoncee = Rules.TANTRUM_TIME (~1,2 s)",
+		tantrums[1] ~= nil and math.abs((tantrums[1][3].Duration or 0) - 1.2) < 1e-6
+	)
+	check("colere pleine : attribut Tantrum et animation « buck » sur la monture", sawTantrumAttr and sawBuck)
+	check("colere pleine : jauge presque pleine juste avant", hudBefore ~= nil and hudBefore.Anger > 0.8)
+	advance(1.2)
+	local m = mountOf()
+	check("secousse terminee : attribut Tantrum remis a faux", m ~= nil and m:GetAttribute("Tantrum") == false)
+	local hudsAfter = events(p, "Hud")
+	local hAfter = hudsAfter[#hudsAfter] and hudsAfter[#hudsAfter][3]
+	check("apres la secousse : jauge repartie de zero", hAfter ~= nil and hAfter.Anger < 0.15)
+	check("apres la secousse : AUCUNE fin de course", #events(p, "RunEnded") == 0)
+	check("apres la secousse : aucune offre de seconde chance", #events(p, "ReviveOffer") == 0)
+	check("apres la secousse : pieces intactes (aucune penalite)", hAfter ~= nil and hAfter.Coins >= 250)
+	local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+	check("apres la secousse : cavalier toujours en selle (racine ancree)", root ~= nil and root.Anchored == true)
+	local d0 = hAfter and hAfter.Distance or 0
+	advance(20)
+	local hs = events(p, "Hud")
+	local hLater = hs[#hs] and hs[#hs][3]
+	check("la course continue apres la secousse (distance croissante)", hLater ~= nil and hLater.Distance > d0 + 200)
+	check("secousses repetees, toujours sans fin de course", #events(p, "Tantrum") >= 2 and #events(p, "RunEnded") == 0)
+	check("secousse : aucune erreur serveur", #warnings == warningsBefore)
+	TrackModule.LiveSegments = origLive
+	leave(p)
 	advance(0.5)
 end
 
@@ -4229,8 +4739,21 @@ do
 	local dist0 = lastHudOf(pA) and lastHudOf(pA).Distance or 0
 
 	-- 1. une caisse touchee : encaissee, la course continue (non bloquante), annoncee au client
+	local hudBefore = #events(pA, "Hud")
+	local speed0 = lastHudOf(pA) and lastHudOf(pA).Speed or 0
 	local first = inject(pA, { "Savanna" })
 	advance(0.5)
+	do
+		-- v87 (retour Studio « ca ralentit quand on se rapproche d'une caisse ») : la vitesse ne baisse jamais au contact
+		local all, minSpeed = events(pA, "Hud"), math.huge
+		for i = hudBefore + 1, #all do
+			minSpeed = math.min(minSpeed, all[i][3].Speed)
+		end
+		check(
+			"caisse : aucune baisse de vitesse a l'approche ni au contact (" .. speed0 .. " -> min " .. minSpeed .. ")",
+			speed0 > 0 and minSpeed >= speed0 and minSpeed < math.huge
+		)
+	end
 	local h1 = hits(pA)
 	check("caisse : touchee = un evenement CrateHit", #h1 == 1)
 	local a1 = h1[1] and h1[1][3]
@@ -4276,8 +4799,20 @@ do
 	for i = 1, 120 do
 		zones[i] = "Savanna"
 	end
+	local hudB0 = #events(pB, "Hud")
+	local speedB0 = lastHudOf(pB) and lastHudOf(pB).Speed or 0
 	inject(pB, zones)
 	advance(0.5)
+	do
+		-- rangee de 120 caisses traversee : vitesse constante (jamais en baisse)
+		local all, ok = events(pB, "Hud"), true
+		local prev = speedB0
+		for i = hudB0 + 1, #all do
+			ok = ok and all[i][3].Speed >= prev
+			prev = all[i][3].Speed
+		end
+		check("caisses : vitesse constante a travers une rangee de 120 caisses", speedB0 > 0 and ok and #all > hudB0)
+	end
 	local totalB, nB, maxTotal = 0, 0, 0
 	for _, e in ipairs(hits(pB)) do
 		nB += 1
@@ -4289,8 +4824,19 @@ do
 	check("garde-fou : le total encaisse s'arrete au plafond de course", totalB == capSav and maxTotal == capSav)
 	check("garde-fou : les caisses suivantes valent 0 piece", hits(pB)[120][3].Amount == 0)
 
-	-- 4. fin de course : ligne « Caisses » (plus de distance ni de captures)
-	advance(120)
+	-- 4. fin de course : ligne « Caisses » (plus de distance ni de captures). La colere pleine ne termine plus la course
+	-- (secousse) : les obstacles reviennent et les cavaliers sautent sans cible jusqu'a la fin.
+	TrackModule.LiveSegments = origLive
+	for _ = 1, 150 do
+		if #events(pA, "RunEnded") > endsBefore and #events(pB, "RunEnded") > 0 then
+			break
+		end
+		advance(1)
+		for _, pl in ipairs({ pA, pB }) do
+			fire(Remotes.Tame, pl, true)
+			fire(Remotes.Tame, pl, false)
+		end
+	end
 	local endA, endB = events(pA, "RunEnded")[#events(pA, "RunEnded")], events(pB, "RunEnded")[#events(pB, "RunEnded")]
 	local bA, bB = endA and endA[3].Breakdown, endB and endB[3].Breakdown
 	check(
@@ -4301,10 +4847,19 @@ do
 			and bA.PickupCoins == nil
 			and bA.DistanceBonus == nil
 	)
-	check(
-		"fin de course : ligne Caisses (nombre et pieces)",
-		bA ~= nil and bA.Crates == 3 and bA.CrateCoins == a1.Amount + a2.Amount + a3.Amount
-	)
+	do
+		-- v87 : un saut sans cible ne termine plus la course (retour en selle) : les cavaliers roulent jusqu'a un obstacle et
+		-- peuvent toucher de vraies caisses de la piste en chemin ; le detail doit compter TOUTES les caisses touchees.
+		local n, sum = 0, 0
+		for _, e in ipairs(hits(pA)) do
+			n += 1
+			sum += e[3].Amount
+		end
+		check(
+			"fin de course : ligne Caisses (nombre et pieces = toutes les caisses touchees)",
+			bA ~= nil and n >= 3 and bA.Crates == n and bA.CrateCoins == sum
+		)
+	end
 	check(
 		"fin de course : total = caisses + missions + bonus d'habitat",
 		bA ~= nil and bA.Total == bA.CrateCoins + bA.MissionCoins + bA.PerkCoins
@@ -4312,7 +4867,7 @@ do
 	check("fin de course : CoinsRun = pieces de caisses", endA ~= nil and endA[3].CoinsRun == bA.CrateCoins)
 	check(
 		"fin de course : garde-fou dans le detail (joueur B)",
-		bB ~= nil and bB.Crates == 120 and bB.CrateCoins == capSav
+		bB ~= nil and bB.Crates == #hits(pB) and bB.Crates >= 120 and bB.CrateCoins == capSav
 	)
 	check("caisses : aucune erreur serveur", #warnings == warningsBefore)
 	TrackModule.Animate, TrackModule.LiveSegments = origAnimate, origLive
@@ -4718,7 +5273,7 @@ do
 	check("iles : aucune erreur serveur pendant la course multi-zones", #warnings == warningsBefore)
 end
 
--- SCENARIO 10 : tutoriel en 13 etapes (machine a etats serveur, course d'entrainement, reprise, migration) ---------------------
+-- SCENARIO 10 : tutoriel MINIMAL (depart direct en course, 3 bulles, PASSER, migration des anciens profils) ---------------------
 
 do
 	local PROFILE_STORE = "WildRush_PlayerData_V2"
@@ -4748,18 +5303,36 @@ do
 	local function stored(userId)
 		return dsData[PROFILE_STORE]["Player_" .. userId]
 	end
+	local function flagsOf(userId)
+		local sv = stored(userId)
+		return sv and sv.Tutorial and sv.Tutorial.Flags or {}
+	end
 
-	-- profil vide : arrivee au bateau, etape 1 validee par l'evenement serveur (pas par le client)
+	-- profil vide : le joueur est directement place en course d'entrainement (aucun ecran de hub, aucune explication)
 	local tim = join(9100, "Tim")
 	advance(2.5)
 	local v = tut(tim)
-	check("tutoriel : profil vide -> etat envoye au client", v ~= nil and v.Count == 13 and v.Finished == false)
 	check(
-		"tutoriel : arrivee au bateau validee par le serveur (etape 1 faite, etape 2 en cours)",
-		v ~= nil and v.Step == 2 and has(doneSteps(tim), 1)
+		"tutoriel : profil vide -> etat envoye au client (3 etapes, PASSER disponible)",
+		v ~= nil and v.Count == 3 and v.Finished == false and v.Step == 1 and v.CanSkip == true
 	)
+	local started = events(tim, "RunStarted")
+	check(
+		"tutoriel : premiere connexion = course d'entrainement lancee toute seule, sans toucher a JOUER",
+		#started == 1 and started[1][3].Tutorial == true
+	)
+	local hubs = events(tim, "Hub")
+	check(
+		"tutoriel : le hub est cache pendant la course (aucun ecran de hub avant de courir)",
+		#hubs >= 1 and hubs[#hubs][3].Enabled == false
+	)
+	check(
+		"tutoriel : aucune etape du zoo : pas de vue du zoo, pas de halo, pas de bouton SUITE (Ack/Hint/Place absents)",
+		#events(tim, "ZooView") == 0 and v.Ack == nil and v.Hint == nil and v.Place == nil
+	)
+	check("tutoriel : l'arrivee au hub ne valide plus rien (aucune etape faite)", #doneSteps(tim) == 0)
 
-	-- evenements forges par le client : tous ignores (le remote ne connait que Ack / Skip / Practice / Help)
+	-- evenements forges par le client : tous ignores (le remote ne connait que Skip / Help)
 	local forged = {
 		"HubEntered",
 		"ZooViewed",
@@ -4774,6 +5347,8 @@ do
 		"PenPlaced",
 		"HabitatUpgraded",
 		"FinishAck",
+		"Ack",
+		"Practice",
 		"Lasso",
 		"Ride",
 		"Tamed",
@@ -4788,62 +5363,42 @@ do
 	fire(GuideRemote, tim, { Step = 14 })
 	fire(GuideRemote, tim)
 	advance(0.3)
-	check("tutoriel : evenements forges par le client ignores (etape inchangee)", tut(tim).Step == 2)
-	fire(GuideRemote, tim, "Ack")
-	advance(0.3)
-	check("tutoriel : Ack refuse hors etape a bouton", tut(tim).Step == 2)
+	check("tutoriel : evenements forges par le client ignores (etape inchangee)", tut(tim).Step == 1)
+	check("tutoriel : aucune course d'entrainement relancee par « Practice »", #events(tim, "RunStarted") == 1)
 
-	-- zoo : consulter (etape 2), encaisser (etape 3) ; ensuite la course d'entrainement demarre toute seule
-	fire(Remotes.ZooAction, tim, { action = "view" })
-	advance(0.4)
-	check("tutoriel : zoo consulte -> etape 3", tut(tim).Step == 3)
-	fire(Remotes.ZooAction, tim, { action = "collect" })
-	advance(0.5)
-	check("tutoriel : caisse encaissee -> etape 4 (zone de rodeo)", tut(tim).Step == 4 and tut(tim).Hint == "Play")
-	advance(4.5)
-	local started = events(tim, "RunStarted")
-	check("tutoriel : course d'entrainement lancee toute seule", #started == 1 and started[1][3].Tutorial == true)
-	check("tutoriel : zone de rodeo validee par le depart -> etape 5", tut(tim).Step == 5)
-	check(
-		"tutoriel : course d'entrainement sans monture ni animal de la boucle normale",
-		started[1][3].Practice == false
-	)
-
-	-- aucune offre payante, aucun boss, aucune colere ; PASSER refuse sans echecs
-	fire(GuideRemote, tim, "Skip")
-	advance(0.3)
-	check("tutoriel : PASSER refuse sans echecs (etape de course)", tut(tim).Step == 5)
-
-	-- etape 5 : se decaler (evenement serveur : decalage reel)
+	-- etape 1 : esquiver (evenement serveur : decalage lateral reel)
 	fire(Move, tim, 1)
 	advance(1.2)
 	fire(Move, tim, 0)
 	advance(0.3)
-	check("tutoriel : decalage lateral reel -> etape 6", tut(tim).Step == 6 and has(doneSteps(tim), 5))
+	check("tutoriel : decalage lateral reel -> etape 2", tut(tim).Step == 2 and has(doneSteps(tim), 1))
 
-	-- etapes 6 a 9 : un bot joue la course (saut de la barriere, lasso, arrivee)
-	local reachedStep = 6
+	-- etapes 2 et 3 : un bot joue la course (lasso, arrivee)
 	for _ = 1, 24 do
 		bot(tim, 5)
-		reachedStep = tut(tim).Step
-		if reachedStep >= 10 then
+		if tut(tim).Finished then
 			break
 		end
 	end
 	local done = doneSteps(tim)
-	check("tutoriel : barriere franchie en sautant -> etape 6 validee", has(done, 6))
-	check("tutoriel : corde lancee -> etape 7 validee", has(done, 7))
-	check("tutoriel : capture et changement de monture -> etape 8 validee", has(done, 8))
-	check("tutoriel : arrivee a 300 m -> etape 9 validee, etape 10 en cours", has(done, 9) and tut(tim).Step == 10)
+	check("tutoriel : corde lancee -> etape 2 validee", has(done, 2))
+	check(
+		"tutoriel : arrivee (~200 m) -> etape 3 validee, tutoriel termine",
+		has(done, 3) and tut(tim).Finished == true and tut(tim).Step == 14
+	)
 	local ended = events(tim, "RunEnded")
 	local last = ended[#ended] and ended[#ended][3]
 	check(
-		"tutoriel : fin garantie (TutorialDone), jamais de mort",
-		last ~= nil and last.Reason == "TutorialDone" and last.Tutorial == true
+		"tutoriel : fin garantie (TutorialDone), jamais de mort, course d'au moins 200 m et pas plus de 250 m",
+		last ~= nil
+			and last.Reason == "TutorialDone"
+			and last.Tutorial == true
+			and last.Distance >= 200
+			and last.Distance <= 250
 	)
 	check(
-		"tutoriel : recapitulatif (distance >= 300, un animal capture)",
-		last ~= nil and last.Recap ~= nil and last.Recap.Distance >= 300 and #last.Recap.Captured == 1
+		"tutoriel : plus de recapitulatif ni d'entrainement libre dans la fin de course",
+		last ~= nil and last.Recap == nil and last.Practice == nil and last.Captures == 1
 	)
 	check("tutoriel : aucune offre de revive payante", #events(tim, "ReviveOffer") == 0)
 	check("tutoriel : course d'entrainement : aucun boss", #events(tim, "Boss") == 0)
@@ -4853,8 +5408,8 @@ do
 	check("tutoriel : l'entrainement ne cree ni record ni exploration", pv ~= nil and pv.Zoo ~= nil)
 	local saved = stored(9100)
 	check(
-		"tutoriel : etape sauvegardee des qu'elle est validee (reprise)",
-		saved ~= nil and saved.Tutorial ~= nil and saved.Tutorial.Step >= 10
+		"tutoriel : etat termine sauvegarde des la fin (reprise)",
+		saved ~= nil and saved.Tutorial ~= nil and saved.Tutorial.Step == 14
 	)
 	check(
 		"tutoriel : record de distance non credite par l'entrainement",
@@ -4863,62 +5418,20 @@ do
 	check("tutoriel : animal capture enregistre dans la collection", saved ~= nil and #saved.Discovered == 2)
 	local lesson = saved and saved.Tutorial and saved.Tutorial.Species or ""
 	check("tutoriel : espece de la lecon retenue (non possedee au depart)", lesson ~= "" and lesson ~= "Buffalo")
-
-	-- etape 10 : le client confirme le recapitulatif ; le serveur ne l'accepte qu'a cette etape
-	fire(GuideRemote, tim, "Ack")
+	-- bonus de depart EXISTANT : une seule fois (drapeau), aucune nouvelle recompense
+	check("tutoriel : bonus de depart verse une seule fois (drapeau)", has(flagsOf(9100), "CoinGrant"))
+	local coinsAfter = lastProgress(tim).Coins
+	check("tutoriel : assez de pieces pour la premiere amelioration (>= 80)", coinsAfter >= 80)
+	-- retour au hub normal (le client le demande apres « Bravo ! ») : plus de bulle, ni de relance
+	fire(Remotes.HubEnter, tim)
 	advance(1)
 	check(
-		"tutoriel : recapitulatif confirme -> etape 11 et retour au bateau",
-		tut(tim).Step == 11 and events(tim, "Hub")[#events(tim, "Hub")][3].Enabled == true
+		"tutoriel : retour au hub normal apres la fin",
+		events(tim, "Hub")[#events(tim, "Hub")][3].Enabled == true and tut(tim).Finished == true
 	)
-
-	-- etape 11 : l'enclos de l'animal capture n'est PAS pose automatiquement ; le joueur le pose
-	fire(Remotes.ZooAction, tim, { action = "view" })
-	advance(0.4)
-	local zv = events(tim, "ZooView")
-	local zview = zv[#zv] and zv[#zv][3]
-	check(
-		"tutoriel : enclos du nouvel animal non pose avant l'etape 11",
-		zview ~= nil
-			and zview.Habitats[lesson] ~= nil
-			and zview.Habitats[lesson].Placed == false
-			and tut(tim).Step == 11
-	)
-	fire(Remotes.ZooAction, tim, { action = "autoPlace" })
-	advance(0.5)
-	check("tutoriel : enclos pose -> etape 12", tut(tim).Step == 12 and has(doneSteps(tim), 11))
-	check(
-		"tutoriel : dotation unique de la premiere amelioration",
-		has(
-			(function()
-				local flags = {}
-				local sv = stored(9100)
-				for _, f in ipairs(sv and sv.Tutorial and sv.Tutorial.Flags or {}) do
-					table.insert(flags, f)
-				end
-				return flags
-			end)(),
-			"CoinGrant"
-		)
-	)
-	fire(Remotes.ProgressRequest, tim)
-	advance(0.5)
-	local coinsBefore = lastProgress(tim).Coins
-	check("tutoriel : assez de pieces pour la premiere amelioration (>= 80)", coinsBefore >= 80)
-	-- etape 12 : la vraie amelioration, via ZooAction (interface du zoo evolutif)
-	fire(Remotes.ZooAction, tim, { action = "upgrade", species = "Buffalo" })
-	advance(0.6)
-	check("tutoriel : habitat ameliore -> etape 13", tut(tim).Step == 13 and has(doneSteps(tim), 12))
-	fire(GuideRemote, tim, "Ack")
-	advance(0.6)
-	check("tutoriel : fin -> termine, ne se repete pas", tut(tim).Finished == true and tut(tim).Step == 14)
-	check("tutoriel : etat termine sauvegarde", stored(9100) ~= nil and stored(9100).Tutorial.Step == 14)
-	-- plus rien apres la fin : evenements ignores, course normale
-	fire(GuideRemote, tim, "Ack")
-	fire(GuideRemote, tim, "Skip")
-	advance(0.3)
-	check("tutoriel : termine = definitif", tut(tim).Step == 14)
 	local startsBefore = #events(tim, "RunStarted")
+	advance(2)
+	check("tutoriel termine : aucune course relancee d'office", #events(tim, "RunStarted") == startsBefore)
 	fire(RunRemote, tim)
 	advance(0.3)
 	local normal = events(tim, "RunStarted")
@@ -4926,14 +5439,48 @@ do
 		"tutoriel termine : JOUER lance une course normale",
 		#normal == startsBefore + 1 and normal[#normal][3].Tutorial ~= true
 	)
-	-- le client ne peut pas forcer l'entrainement en pleine course : « Practice » est ignore pendant une course
+	fire(GuideRemote, tim, "Skip")
 	fire(GuideRemote, tim, "Practice")
 	advance(0.3)
-	check("tutoriel : Practice refuse pendant une course", #events(tim, "RunStarted") == startsBefore + 1)
+	check(
+		"tutoriel : termine = definitif (Skip et Practice ignores, pas de nouvelle course)",
+		tut(tim).Step == 14 and #events(tim, "RunStarted") == startsBefore + 1
+	)
 	leave(tim)
 	advance(0.5)
+	-- reconnexion apres la fin : ni course d'office ni bonus de nouveau
+	local coinsSaved = stored(9100).Coins
+	local again = join(9100, "Tim")
+	advance(2.5)
+	check(
+		"tutoriel : reconnexion apres la fin : hub normal, aucune course d'office, aucun nouveau bonus",
+		#events(again, "RunStarted") == 0 and tut(again).Finished == true and stored(9100).Coins == coinsSaved
+	)
+	leave(again)
+	advance(0.5)
 
-	-- reprise apres deconnexion a l'etape 7 : meme profil, retour au bateau, JOUER relance l'entrainement
+	-- PASSER : toujours possible, termine tout de suite, SANS bonus de depart
+	local skipper = join(9104, "Skip")
+	advance(2.5)
+	check("tutoriel : PASSER disponible des le depart", tut(skipper) ~= nil and tut(skipper).CanSkip == true)
+	fire(GuideRemote, skipper, "Skip")
+	advance(0.5)
+	local skippedEnd = events(skipper, "RunEnded")
+	check(
+		"tutoriel : PASSER termine le tutoriel et la course (Bravo puis hub cote client)",
+		tut(skipper).Finished == true
+			and stored(9104).Tutorial.Step == 14
+			and #skippedEnd == 1
+			and skippedEnd[1][3].Reason == "TutorialDone"
+	)
+	check(
+		"tutoriel : PASSER ne verse aucun bonus",
+		not has(flagsOf(9104), "CoinGrant") and (stored(9104).Coins or 0) == 0
+	)
+	leave(skipper)
+	advance(0.5)
+
+	-- reprise apres deconnexion au milieu du tutoriel minimal (etape 2) : meme profil, la course repart toute seule
 	dsData[PROFILE_STORE]["Player_9101"] = {
 		Version = 2,
 		Coins = 0,
@@ -4942,43 +5489,73 @@ do
 		ZoneUnlocked = { "Savanna" },
 		Variants = { "Buffalo_Base" },
 		HubZones = { "Savanna" },
-		Tutorial = { Step = 7, Flags = {}, Replays = 0, Species = "Hyena" },
+		Tutorial = { Step = 2, Flags = { "Mini" }, Replays = 0, Species = "Hyena" },
 	}
 	local resume = join(9101, "Rita")
 	advance(2.5)
-	check("tutoriel : reprise a l'etape sauvegardee (7)", tut(resume) ~= nil and tut(resume).Step == 7)
-	check("tutoriel : reprise sans course lancee d'office", #events(resume, "RunStarted") == 0)
-	fire(RunRemote, resume, "Boss") -- le client demande un boss : ignore, c'est l'entrainement
-	advance(0.3)
+	check("tutoriel : reprise a l'etape sauvegardee (2)", tut(resume) ~= nil and tut(resume).Step == 2)
 	local rs = events(resume, "RunStarted")
 	check(
-		"tutoriel : JOUER relance la course d'entrainement (mode impose par le serveur)",
+		"tutoriel : reprise = course d'entrainement relancee (mode impose par le serveur)",
 		#rs == 1 and rs[1][3].Tutorial == true
 	)
-	-- pardon : sans saut, la barriere ne tue pas ; on reprend avant, gratuitement, sans offre
-	GameConfigModule.Tutorial.Enabled = true
-	advance(14)
-	local revived = events(resume, "Revived")
-	check(
-		"tutoriel : choc contre la barriere = reprise gratuite (pas de fin de course)",
-		#revived >= 1 and revived[1][3].Free == true
-	)
-	check(
-		"tutoriel : choc : pas de RunEnded, pas d'offre payante",
-		#events(resume, "RunEnded") == 0 and #events(resume, "ReviveOffer") == 0
-	)
-	check("tutoriel : echecs comptes cote serveur (PASSER bientot disponible)", (tut(resume).Fails or 0) >= 1)
-	for _ = 1, 40 do
-		advance(2)
-		if tut(resume).CanSkip then
-			break
-		end
-	end
-	check("tutoriel : apres plusieurs echecs, PASSER est propose", tut(resume).CanSkip == true)
+	fire(RunRemote, resume, "Boss") -- le client demande un boss : ignore
+	advance(0.3)
+	check("tutoriel : « Boss » demande pendant le tutoriel ignore", #events(resume, "Boss") == 0)
 	leave(resume)
 	advance(0.5)
 
-	-- migration : ancien profil avec progression = tutoriel termine, aucune etape rejouee
+	-- MIGRATION : tous les anciens etats du tutoriel en 13 etapes (termines OU en cours) sont consideres termines
+	local function oldProfile(userId, tutorial, coins)
+		dsData[PROFILE_STORE]["Player_" .. userId] = {
+			Version = 2,
+			Coins = coins or 0,
+			Discovered = { "Buffalo" },
+			BestDistance = 0,
+			ZoneUnlocked = { "Savanna" },
+			Variants = { "Buffalo_Base" },
+			HubZones = { "Savanna" },
+			Tutorial = tutorial,
+		}
+	end
+	local cases = {
+		{ 9110, { Step = 1, Flags = {}, Replays = 0, Species = "" }, "ancien tutoriel a l'etape 1" },
+		{ 9111, { Step = 2, Flags = {}, Replays = 0, Species = "" }, "ancien tutoriel a l'etape 2 (zoo)" },
+		{ 9112, { Step = 7, Flags = {}, Replays = 0, Species = "Hyena" }, "ancien tutoriel a l'etape 7 (lasso)" },
+		{ 9113, { Step = 11, Flags = {}, Replays = 1, Species = "Ostrich" }, "ancien tutoriel a l'etape 11 (enclos)" },
+		{
+			9114,
+			{ Step = 13, Flags = { "CoinGrant" }, Replays = 0, Species = "Hyena" },
+			"ancien tutoriel a l'etape 13",
+		},
+		{ 9115, { Step = 14, Flags = { "CoinGrant" }, Replays = 2, Species = "Hyena" }, "ancien tutoriel termine" },
+	}
+	for _, c in ipairs(cases) do
+		oldProfile(c[1], c[2], 7)
+		local old = join(c[1], "Ancien" .. c[1])
+		advance(2.5)
+		check(
+			"migration : " .. c[3] .. " = termine",
+			tut(old) ~= nil and tut(old).Finished == true and tut(old).Step == 14
+		)
+		check("migration : " .. c[3] .. " : aucune course d'office, hub normal", #events(old, "RunStarted") == 0)
+		fire(RunRemote, old)
+		advance(0.3)
+		local oldStart = events(old, "RunStarted")
+		check("migration : " .. c[3] .. " : JOUER = course normale", #oldStart == 1 and oldStart[1][3].Tutorial ~= true)
+		leave(old)
+		advance(0.5)
+		check(
+			"migration : " .. c[3] .. " : etat termine ecrit, champs conserves, aucune recompense versee ni reprise",
+			stored(c[1]).Tutorial.Step == 14
+				and stored(c[1]).Tutorial.Species == c[2].Species
+				and stored(c[1]).Tutorial.Replays == c[2].Replays
+				and (stored(c[1]).Coins or 0) == 7
+				and has(flagsOf(c[1]), "CoinGrant") == (c[2].Flags[1] == "CoinGrant")
+		)
+	end
+
+	-- migration : ancien profil avec progression et sans champ Tutorial = termine
 	dsData[PROFILE_STORE]["Player_9102"] = {
 		Version = 2,
 		Coins = 300,
@@ -4992,40 +5569,11 @@ do
 	local old = join(9102, "Vieux")
 	advance(2.5)
 	check("tutoriel : ancien profil avec progression = tutoriel termine", tut(old) ~= nil and tut(old).Finished == true)
+	check("tutoriel : ancien profil : hub normal, aucune course d'office", #events(old, "RunStarted") == 0)
 	fire(RunRemote, old)
 	advance(0.3)
 	local oldStart = events(old, "RunStarted")
 	check("tutoriel : ancien profil : course normale", #oldStart == 1 and oldStart[1][3].Tutorial ~= true)
-	for _ = 1, 40 do
-		advance(1)
-		if #events(old, "RunEnded") > 0 then
-			break
-		end
-	end
-	-- entrainement libre : sans recompense (pieces, collection, record inchanges)
-	advance(1)
-	fire(Remotes.ProgressRequest, old)
-	advance(0.6)
-	local coinsOld = lastProgress(old).Coins
-	fire(GuideRemote, old, "Practice")
-	advance(0.4)
-	local practice = events(old, "RunStarted")
-	check(
-		"tutoriel : revoir l'entrainement (Practice) depuis le bateau",
-		#practice == 2 and practice[2][3].Practice == true
-	)
-	bot(old, 70)
-	local pend = events(old, "RunEnded")
-	check(
-		"tutoriel : l'entrainement libre se termine a l'arrivee",
-		pend[#pend] ~= nil and pend[#pend][3].Reason == "TutorialDone" and pend[#pend][3].Practice == true
-	)
-	advance(1)
-	fire(Remotes.ProgressRequest, old)
-	advance(0.6)
-	local after = lastProgress(old)
-	check("tutoriel : entrainement libre sans recompense (pieces inchangees)", after.Coins == coinsOld)
-	check("tutoriel : entrainement libre : collection inchangee", #(after.Variants or {}) == 2)
 	leave(old)
 	advance(0.5)
 
@@ -5033,6 +5581,7 @@ do
 	GameConfigModule.Tutorial.Enabled = false
 	local free = join(9103, "Libre")
 	advance(2.5)
+	check("tutoriel desactive : aucune course d'office", #events(free, "RunStarted") == 0)
 	fire(RunRemote, free)
 	advance(0.3)
 	check(
@@ -5345,6 +5894,155 @@ do
 	)
 	leave(p)
 	advance(1)
+end
+
+-- SCENARIO 8 : mode test Studio (profil temporaire) ------------------------------------------------------------------
+
+do
+	local function last(player, action)
+		local all = events(player, action)
+		return all[#all] and all[#all][3]
+	end
+	local function coinsOf(player)
+		fire(Remotes.ProgressRequest, player)
+		advance(0.4)
+		return lastProgress(player).Coins
+	end
+	local savedPause = GameConfigModule.Pause.Zoo
+	GameConfigModule.Pause.Zoo = false
+
+	-- (a) Studio + API refusee : profil temporaire, jouable, jamais ecrit
+	local function attempted(userId)
+		return dsAttemptKeys["Player_" .. userId] == true or dsAttemptKeys["Zoo_" .. userId] == true
+	end
+	studioFlag, dsDenied, dsWriteAttempts = true, true, 0
+	local s1 = join(7001, "Studiette")
+	advance(8) -- 2 essais de lecture (0,5 s) puis profil temporaire
+	local loaded = last(s1, "Loaded")
+	check(
+		"Studio + API refusee : profil temporaire, pas d'echec (SaveFailed=false, Ephemeral=true)",
+		loaded ~= nil and loaded.SaveFailed == false and loaded.Ephemeral == true
+	)
+	fire(Remotes.ZooAction, s1, { action = "view" })
+	advance(0.4)
+	local v = last(s1, "ZooView")
+	check(
+		"Studio temporaire : vue du zoo exploitable (Failed=false, Ephemeral=true, menu present)",
+		v ~= nil and v.Failed == false and v.Ephemeral == true and type(v.Menu) == "table"
+	)
+	local c0 = coinsOf(s1)
+	fire(Remotes.ZooAction, s1, { action = "calendarReward", day = 1 })
+	advance(0.5)
+	local r = last(s1, "ZooResult")
+	check("Studio temporaire : recompense du calendrier accordee en memoire", r ~= nil and r.Ok == true)
+	check("Studio temporaire : pieces creditees en memoire", coinsOf(s1) > c0)
+	advance(130) -- sauvegardes automatiques (60 s) et boucle du garde de verrou
+	check("Studio temporaire : session toujours connectee (aucune expulsion par le garde)", s1.Parent == Players)
+	check("Studio temporaire : aucun UpdateAsync / SetAsync tente en 2 minutes", not attempted(7001))
+	leave(s1)
+	advance(5)
+	check("Studio temporaire : aucune ecriture au depart du joueur (flush)", not attempted(7001))
+
+	-- (b) HORS Studio, meme panne : securite inchangee (profil en echec, credits refuses, rien d'ecrit)
+	studioFlag, dsWriteAttempts = false, 0
+	local s2 = join(7002, "Serveur")
+	advance(60)
+	loaded = last(s2, "Loaded")
+	check(
+		"hors Studio + lecture impossible : profil en echec (SaveFailed=true, Ephemeral=false)",
+		loaded ~= nil and loaded.SaveFailed == true and loaded.Ephemeral == false
+	)
+	fire(Remotes.ZooAction, s2, { action = "calendarReward", day = 1 })
+	advance(0.5)
+	r = last(s2, "ZooResult")
+	check(
+		"hors Studio + echec : recompense refusee (save_unavailable)",
+		r ~= nil and r.Ok == false and r.Reason == "save_unavailable"
+	)
+	leave(s2)
+	advance(5)
+	check("hors Studio + echec : aucune ecriture", not attempted(7002))
+	-- IsStudio absent (faux runtime historique) : jamais de mode temporaire
+	studioFlag, dsWriteAttempts = nil, 0
+	local s3 = join(7003, "Inconnu")
+	advance(60)
+	loaded = last(s3, "Loaded")
+	check("IsStudio indisponible : profil en echec, jamais temporaire", loaded ~= nil and loaded.SaveFailed == true)
+	leave(s3)
+	advance(5)
+
+	-- (c) Studio AVEC acces API : profil normal (le mode temporaire ne se declenche pas sans echec de lecture)
+	studioFlag, dsDenied, dsWriteAttempts = true, false, 0
+	local s4 = join(7004, "Normale")
+	advance(2)
+	loaded = last(s4, "Loaded")
+	check(
+		"Studio + API disponible : profil normal (Ephemeral=false, SaveFailed=false)",
+		loaded ~= nil and loaded.SaveFailed == false and loaded.Ephemeral == false
+	)
+	leave(s4)
+	advance(5)
+	check("Studio + API disponible : le profil normal est bien ecrit", attempted(7004))
+
+	-- (d) Interface ZooUI (vrai script client sur faux Instances) : toujours un etat lisible, jamais un cadre vide
+	do
+		local uiSource = fs.readFile("src/StarterPlayer/StarterPlayerScripts/ZooUI.lua")
+		local ZooUI = luau.load(uiSource, { debugName = "ZooUI", environment = withScript(WildRushFolder) })()
+		local gui = Inst.new("ScreenGui")
+		local remote = Inst.new("RemoteEvent")
+		local ui = ZooUI.new(gui, remote, function()
+			return 0
+		end)
+		local function text(name)
+			local o = ui.root:FindFirstChild(name, true)
+			return o and o.Text or nil
+		end
+		ui:Open()
+		check(
+			"ZooUI : ouverture = chargement lisible",
+			ui.stateFrame.Visible == true and ui.stateText.Text == "Chargement du zoo…"
+		)
+		check(
+			"ZooUI : onglets et contenu masques pendant le chargement",
+			ui.tabBar.Visible == false and ui.content.Visible == false
+		)
+		check("ZooUI : demande de vue envoyee", #rawget(remote, "_firedServer") >= 1)
+		advance(4.5) -- aucune vue : delai de 4 s
+		check(
+			"ZooUI : sans vue apres 4 s = Zoo indisponible + titre ZOO",
+			ui.stateText.Text == "Zoo indisponible : la sauvegarde n'a pas pu être chargée"
+				and ui.title.Text == "ZOO"
+				and ui.retryButton.Visible == true
+		)
+		local sent = #rawget(remote, "_firedServer")
+		ui:Retry()
+		check(
+			"ZooUI : Réessayer renvoie une demande et repasse en chargement",
+			#rawget(remote, "_firedServer") == sent + 1 and ui.stateText.Text == "Chargement du zoo…"
+		)
+		ui:OnView({ Failed = true })
+		check(
+			"ZooUI : vue en echec = Zoo indisponible (pas de rectangle vide)",
+			ui.stateFrame.Visible == true and ui.stateText.Text:find("Zoo indisponible", 1, true) ~= nil
+		)
+		check("ZooUI : fond semi-transparent (pas opaque)", ui.root.BackgroundTransparency >= 0.05)
+		check(
+			"ZooUI : empilement des enfants au-dessus du fond (ZIndex > racine)",
+			ZooUI.zFor(ui.title, ui.root) > ui.root.ZIndex
+				and ZooUI.zFor(ui.stateText, ui.root) > ZooUI.zFor(ui.stateFrame, ui.root)
+		)
+		local good = last(s1, "ZooView") -- vue reelle du serveur (mode test Studio)
+		ui:OnView(good)
+		check(
+			"ZooUI : vue valide = contenu visible, etat masque",
+			ui.content.Visible == true and ui.tabBar.Visible == true and ui.stateFrame.Visible == false
+		)
+		check("ZooUI : mode test Studio = banniere dans le panneau", ui.content:FindFirstChild("Row-1") ~= nil)
+		ui:Close()
+		check("ZooUI : fermeture", ui.root.Visible == false and text("Title") ~= nil)
+	end
+	studioFlag = nil
+	GameConfigModule.Pause.Zoo = savedPause
 end
 
 for _, fn in ipairs(closeFns) do

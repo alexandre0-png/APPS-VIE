@@ -20,6 +20,7 @@ local Variants = require(WildRush:WaitForChild("Variants"))
 local Hub = require(WildRush:WaitForChild("Hub"))
 local Skins = require(WildRush:WaitForChild("Skins"))
 local LionBoss = require(WildRush:WaitForChild("LionBoss"))
+local StudioFallback = require(WildRush:WaitForChild("StudioFallback"))
 
 local SaveCfg = GameConfig.Save
 
@@ -111,6 +112,43 @@ local function keyFor(userId)
 	return "Player_" .. userId
 end
 
+-- Mode test Studio : la lecture du profil a echoue ET nous sommes dans Studio (RunService:IsStudio() == true) :
+-- profil temporaire en memoire, jamais ecrit, non « Failed ». Hors Studio : retourne false et ne change rien.
+local function tryStudioFallback(profile, player, userId, why)
+	if not StudioFallback.shouldUse(game:GetService("RunService")) then
+		return false
+	end
+	releaseLock(userId, profile) -- pas de verrou de session ni de surveillance pour un profil temporaire
+	profile.Data = Profile.default()
+	StudioFallback.apply(profile)
+	warn(
+		("[WildRush] %s : %s. %s (profil temporaire en memoire, jamais ecrit)"):format(
+			player.Name,
+			tostring(why),
+			StudioFallback.BANNER
+		)
+	)
+	return true
+end
+
+-- Lecture : dans Studio, inutile d'attendre 15 s de reessais avant le profil temporaire (acces API refuse).
+local function loadOptions()
+	if StudioFallback.isStudio(game:GetService("RunService")) then
+		return {
+			attempts = 2,
+			delay = function()
+				return 0.5
+			end,
+			wait = task.wait,
+		}
+	end
+	return {
+		attempts = SaveCfg.Attempts,
+		delay = SaveRetry.backoff(SaveCfg.BaseDelay, SaveCfg.MaxDelay),
+		wait = task.wait,
+	}
+end
+
 local function retryOptions()
 	return {
 		attempts = SaveCfg.Attempts,
@@ -161,7 +199,11 @@ function DataService.load(player)
 	profiles[player] = profile
 
 	if not store then
-		profile.Failed, profile.Reason = true, storeError or "DataStore indisponible"
+		if not tryStudioFallback(profile, player, player.UserId, storeError or "DataStore indisponible") then
+			profile.Failed, profile.Reason = true, storeError or "DataStore indisponible"
+		else
+			profile.Data._Base = SaveMerge.baseOf(profile.Data)
+		end
 		profile.Loaded = true
 		return profile
 	end
@@ -217,14 +259,17 @@ function DataService.load(player)
 			)
 		end
 	end
-	local result = SaveRetry.load(readerFor(store), key, retryOptions())
+	local result = SaveRetry.load(readerFor(store), key, loadOptions())
 	if not profiles[player] then
 		releaseLock(userId, profile)
 		return profile -- le joueur est parti pendant le chargement
 	end
 
 	if result.status == "failed" then
-		profile.Failed, profile.Reason = true, "lecture impossible"
+		local lastErr = result.errors and result.errors[#result.errors]
+		if not tryStudioFallback(profile, player, userId, lastErr and lastErr.message or "lecture impossible") then
+			profile.Failed, profile.Reason = true, "lecture impossible"
+		end
 	elseif result.status == "ok" then
 		profile.Data, profile.Status = Profile.migrate(result.data)
 		-- Mode test : Studio seulement, jamais sur un serveur reel (aucune donnee de test dans les vrais profils).
@@ -243,13 +288,18 @@ function DataService.load(player)
 		end
 	else
 		-- Nouveau joueur en V2 : reprise eventuelle du profil V1 (lecture seule, jamais modifie).
-		local legacy = SaveRetry.load(readerFor(legacyStore), key, retryOptions())
+		local legacy = SaveRetry.load(readerFor(legacyStore), key, loadOptions())
 		if not profiles[player] then
 			releaseLock(userId, profile)
 			return profile
 		end
 		if legacy.status == "failed" then
-			profile.Failed, profile.Reason = true, "lecture V1 impossible"
+			local lastErr = legacy.errors and legacy.errors[#legacy.errors]
+			if
+				not tryStudioFallback(profile, player, userId, lastErr and lastErr.message or "lecture V1 impossible")
+			then
+				profile.Failed, profile.Reason = true, "lecture V1 impossible"
+			end
 		elseif legacy.status == "ok" then
 			profile.Data, profile.Status = Profile.migrate(legacy.data)
 			profile.Dirty = true -- premiere ecriture en V2
@@ -289,10 +339,16 @@ function DataService.canCredit(player)
 	if not p or not p.Loaded then
 		return false
 	end
-	if p.Failed or p.NoSave then
-		return true
+	if p.Failed or p.NoSave or p.Ephemeral then
+		return true -- profil temporaire (mode test Studio) : jamais ecrit, aucun verrou a geler
 	end
 	return p.Guard ~= nil and p.Guard:canCredit()
+end
+
+-- Profil temporaire du mode test Studio (jamais ecrit) ?
+function DataService.isEphemeral(player)
+	local p = profiles[player]
+	return p ~= nil and p.Ephemeral == true
 end
 
 -- Donnees utilisables : profil charge, sans echec.
@@ -316,6 +372,9 @@ function DataService.save(player)
 	local p = profiles[player]
 	if not p or not p.Loaded or p.Failed or not store then
 		return false
+	end
+	if not StudioFallback.canWrite(p) then
+		return false -- profil temporaire ou de test (mode test Studio) : jamais ecrit dans le DataStore
 	end
 	if p.NoSave then
 		return false -- profil de test (mode test Studio) : jamais ecrit dans le DataStore
@@ -472,7 +531,14 @@ task.spawn(function()
 	while true do
 		task.wait(LockGuard.CHECK_INTERVAL)
 		for player, p in pairs(profiles) do
-			if p.Guard and p.Loaded and not p.LockReleased and not p.Failed and player.Parent == Players then
+			if
+				p.Guard
+				and p.Loaded
+				and not p.LockReleased
+				and not p.Failed
+				and not p.Ephemeral
+				and player.Parent == Players
+			then
 				task.spawn(function()
 					local ok, event = pcall(p.Guard.step, p.Guard)
 					if not ok then

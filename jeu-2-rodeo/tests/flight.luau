@@ -28,10 +28,17 @@ check("duree bornee", Flight.airTime(1e9, cfg) == f.AirMax and Flight.airTime(-5
 check("hauteur bornee", Flight.peak(1e9, cfg) == f.PeakMax)
 
 -- 2. Difficulte progressive : le cercle retrecit puis se stabilise
-check("rayon initial = LassoRange", Flight.radius(0, cfg) == cfg.LassoRange)
+check("rayon initial = CatchRadius", Flight.radius(0, cfg) == f.CatchRadius)
+check(
+	"v87 : zone d'accroche raisonnable (8 a 10 studs, au lieu de ~21,7)",
+	f.CatchRadius >= 8 and f.CatchRadius <= 10 and f.RangeMin >= 6 and f.RangeMin <= f.CatchRadius
+)
+check("v87 : lasso hors selle ramene a 10 studs au plus", cfg.LassoRange <= 10)
+check("v87 : portee du plongeon > zone d'accroche, bornee", f.DiveRange > f.CatchRadius and f.DiveRange <= 20)
+check("rayon : distance NaN = rayon initial", Flight.radius(0 / 0, cfg) == f.CatchRadius)
 check("rayon decroit avec la distance", Flight.radius(2000, cfg) < Flight.radius(0, cfg))
 check("rayon plancher", Flight.radius(1e9, cfg) == f.RangeMin)
-check("rayon jamais sous le plancher ni NaN-safe", Flight.radius(-100, cfg) == cfg.LassoRange)
+check("rayon jamais sous le plancher ni NaN-safe", Flight.radius(-100, cfg) == f.CatchRadius)
 
 -- 3. Maintien selon l'espece : plus long pour les especes difficiles, borne
 local minHold, maxHold = math.huge, 0
@@ -106,16 +113,115 @@ do
 	check("capture : la corde met RopeTime a se deployer", st.Rope == 1)
 end
 
--- 7. Pas de maintien : pas de lasso, chute a l'atterrissage
+-- 7. Pas de maintien et aucun animal sur la trajectoire : retombe (manque), distance = vitesse x duree
 do
-	local target = { X = 0, Z = -25, Name = "Zebra" }
+	local far = { X = 20, Z = -300, Name = "Zebra" }
 	local st = newFlight(38)
-	local log = run(st, { Dir = 0, Held = false, Specs = { target }, Animals = animals })
+	local log = run(st, { Dir = 0, Held = false, Specs = { far }, Animals = animals })
 	check("sans maintien : manque", st.Result == "missed")
 	check("sans maintien : aucune corde", not table.find(log, "Rope") and table.find(log, "Missed") ~= nil)
 	local expectedZ = -38 * (Flight.airTime(38, cfg) + f.Grace)
 	check("sans maintien : distance parcourue = vitesse x duree", math.abs(st.Z - expectedZ) < 38 * dt * 1.5)
 	check("sans maintien : retombe a la hauteur de selle", st.Y == st.BaseY and st.Height == 0)
+	check("sans animal sous soi : aucun freinage", not table.find(log, "Brake") and st.Speed == 38)
+end
+
+-- 7b. v87 : au-dessus d'un animal SANS rien presser : freinage progressif puis pose dessus a la fin de l'arc
+do
+	local st = newFlight(38)
+	local landX, landZ = 0, -38 * st.Duration * 0.75 -- sur la trajectoire, aux trois quarts du vol sans freinage
+	local target = { X = landX, Z = landZ, Name = "Zebra" }
+	local speeds, log, n = {}, {}, 0
+	while st.Phase ~= "done" and n < 600 do
+		for _, e in ipairs(Flight.step(st, dt, { Dir = 0, Held = false, Specs = { target }, Animals = animals }, cfg)) do
+			table.insert(log, e.type)
+		end
+		table.insert(speeds, st.Speed)
+		n += 1
+	end
+	local monotone = true
+	for i = 2, #speeds do
+		monotone = monotone and speeds[i] <= speeds[i - 1] + 1e-9
+	end
+	check("freinage : evenement Brake emis au-dessus de l'animal", table.find(log, "Brake") ~= nil)
+	check("freinage : la vitesse ne remonte jamais pendant le vol", monotone)
+	check("freinage : presque l'arret (<= 15 % de la vitesse du saut)", st.Speed <= 38 * 0.15 + 1e-6)
+	check("freinage : jamais sous le plancher BrakeFloor", st.Speed >= 38 * f.BrakeFloor - 1e-6)
+	check("freinage : se pose sur l'animal sans maintien", st.Result == "captured" and st.Landing == true)
+	check("freinage : cumule borne a BrakeMaxTime", st.BrakeT <= f.BrakeMaxTime + dt)
+end
+
+-- 7c. Freinage : fonction pure (facteur par BrakeTau, plancher, entrees invalides)
+do
+	local v = Flight.brakeSpeed(40, 40, f.BrakeTau, cfg)
+	check("brakeSpeed : x BrakeFactor par BrakeTau", math.abs(v - 40 * f.BrakeFactor) < 1e-9)
+	check("brakeSpeed : plancher", Flight.brakeSpeed(40, 40, 100, cfg) == 40 * f.BrakeFloor)
+	check("brakeSpeed : sous le plancher, inchange", Flight.brakeSpeed(1, 40, 0.1, cfg) == 1)
+	check(
+		"brakeSpeed : dt NaN / negatif sans effet",
+		Flight.brakeSpeed(30, 40, 0 / 0, cfg) == 30 and Flight.brakeSpeed(30, 40, -1, cfg) == 30
+	)
+	check("brakeSpeed : constantes v87 (0,35 / plancher < 10 %)", f.BrakeFactor == 0.35 and f.BrakeFloor < 0.1)
+end
+
+-- 7d. Freinage : jamais au-dessus d'un obstacle (seuls les animaux comptent) ni hors de la zone d'accroche
+do
+	local st = newFlight(38)
+	local side = { X = f.CatchRadius + 3, Z = -20, Name = "Zebra" } -- a cote, hors zone d'accroche
+	local log = run(st, { Dir = 0, Held = false, Specs = { side }, Animals = animals })
+	check("pas de freinage si l'animal est hors de la zone d'accroche", not table.find(log, "Brake") and st.Speed == 38)
+	local st2 = newFlight(38)
+	local taken = { X = 0, Z = -20, Name = "Zebra", Taken = true }
+	run(st2, { Dir = 0, Held = false, Specs = { taken }, Animals = animals })
+	check("pas de freinage au-dessus d'un animal deja pris", st2.Speed == 38 and st2.Result == "missed")
+end
+
+-- 7e. v87 : PLONGEON (bouton lasso en l'air) : cible devant/en dessous acquise et atteinte en 0,25-0,4 s ; hors de portee = retombe
+do
+	local st = newFlight(38)
+	-- vol sans maintien jusqu'au sommet, puis un animal apparait a 13 studs devant, decale de 6 (hors zone d'accroche)
+	local ctx = { Dir = 0, Held = false, Specs = {}, Animals = animals }
+	while st.T < st.Duration * 0.4 do
+		Flight.step(st, dt, ctx, cfg)
+	end
+	local target = { X = st.X + 6, Z = st.Z - 12, Name = "Zebra" }
+	ctx.Specs = { target }
+	Flight.step(st, dt, ctx, cfg)
+	check("plongeon : cible acquise (Candidate) sans maintien", st.Candidate == target)
+	ctx.Held = true
+	local t0, ropeAt, doneAt = st.T, nil, nil
+	local guard = 0
+	while st.Phase ~= "done" and guard < 200 do
+		for _, e in ipairs(Flight.step(st, dt, ctx, cfg)) do
+			if e.type == "Rope" then
+				ropeAt = st.T
+			end
+		end
+		guard += 1
+	end
+	doneAt = st.T
+	check("plongeon : atterrit sur la cible", st.Result == "captured" and st.X == target.X and st.Z == target.Z)
+	check(
+		"plongeon : corde + traction entre 0,25 et 0,4 s (" .. string.format("%.2f", doneAt - (ropeAt or 0)) .. " s)",
+		ropeAt ~= nil and doneAt - ropeAt >= 0.25 - 2 * dt and doneAt - ropeAt <= 0.4 + 2 * dt
+	)
+	check("plongeon : declenche vite (maintien <= HoldMax)", ropeAt ~= nil and ropeAt - t0 <= f.HoldMax + 2 * dt)
+
+	local miss = newFlight(38)
+	local farSide = { X = 0, Z = -400, Name = "Zebra" }
+	local behind = { X = 0, Z = 30, Name = "Zebra" } -- derriere le cavalier : jamais visee
+	local log = run(miss, { Dir = 0, Held = true, Specs = { farSide, behind }, Animals = animals })
+	check(
+		"plongeon hors de portee : aucune corde, retombe (missed)",
+		miss.Result == "missed" and not table.find(log, "Rope")
+	)
+	check(
+		"diveTarget : devant ou dessous seulement, portee DiveRange",
+		Flight.diveTarget(0, 0, { { X = 0, Z = 10, Name = "Zebra" } }, f.DiveRange, nil, cfg) == nil
+			and Flight.diveTarget(0, 0, { { X = 0, Z = -f.DiveRange - 1, Name = "Zebra" } }, f.DiveRange, nil, cfg) == nil
+			and Flight.diveTarget(0, 0, { { X = 0, Z = -f.DiveRange + 1, Name = "Zebra" } }, f.DiveRange, nil, cfg) ~= nil
+			and Flight.diveTarget(0, 0, { { X = 1, Z = 2, Name = "Zebra" } }, f.DiveRange, nil, cfg) ~= nil
+	)
 end
 
 -- 8. Aucune cible
@@ -169,32 +275,26 @@ do
 	)
 end
 
--- 9c. Delai de grace : le lasso reste possible apres la fin de l'arc
+-- 9c. Delai de grace : le plongeon reste possible apres la fin de l'arc
 do
 	local st = newFlight(38)
-	local late = { X = 0, Z = -(38 * (st.Duration + 0.05)) - 3, Name = "Zebra" }
-	local quick = { Zebra = { TameTime = 0.5 } } -- maintien minimal (0,12 s)
+	local quick = { Zebra = { TameTime = 0.5 } } -- maintien minimal
 	local ctx = { Dir = 0, Held = true, Specs = {}, Animals = quick }
-	while st.T < st.Duration - 0.1 do
+	while st.T < st.Duration + dt do
 		Flight.step(st, dt, ctx, cfg)
-	end
-	ctx.Specs = { { X = st.X, Z = st.Z - 4, Name = "Zebra" } }
-	local guard = 0
-	local passedEnd = false
-	while st.Phase == "air" and guard < 200 do
-		Flight.step(st, dt, ctx, cfg)
-		passedEnd = passedEnd or (st.T > st.Duration and st.Phase == "air")
-		guard += 1
 	end
 	check(
 		"grace : le cavalier reste en vol apres la fin de l'arc (glisse, hauteur nulle)",
-		passedEnd and st.Height == 0
+		st.Phase == "air" and st.Height == 0
 	)
+	-- animal decale de 12 studs (hors zone d'accroche, dans la portee du plongeon) qui n'apparait qu'apres la fin de l'arc
+	ctx.Specs = { { X = st.X + 12, Z = st.Z - 3, Name = "Zebra" } }
+	local guard = 0
 	while st.Phase ~= "done" and guard < 400 do
 		Flight.step(st, dt, ctx, cfg)
 		guard += 1
 	end
-	check("grace : le lasso en cours aboutit malgre la fin de l'arc", st.Result == "captured")
+	check("grace : le plongeon en cours aboutit malgre la fin de l'arc", st.Result == "captured")
 end
 
 -- 10. Fenetre de capture : pas de lasso avant LassoDelay
@@ -207,9 +307,9 @@ end
 
 -- 11. Pilotage en l'air : borne au terrain ; entrees invalides ignorees
 do
-	local st = newFlight(38, 25)
+	local st = newFlight(38, 15)
 	run(st, { Dir = 1, Held = false, Specs = {}, Animals = animals })
-	check("pilotage borne a FieldHalf", st.X <= cfg.FieldHalf and st.X >= 25)
+	check("pilotage borne a FieldHalf", st.X <= cfg.FieldHalf and st.X >= 15)
 	local nan = newFlight(38, 0)
 	run(nan, { Dir = 0 / 0, Held = false, Specs = {}, Animals = animals })
 	check("direction NaN ignoree", nan.X == 0)

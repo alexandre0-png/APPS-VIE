@@ -1,0 +1,58 @@
+{
+ "base_level1_v2_r2": {
+  "id": "76774178435362",
+  "state": "Approved"
+ },
+ "base_level8_v2_r2": {
+  "id": "126847345980038",
+  "state": "Approved"
+ },
+ "castle_interior_r2": {
+  "id": "110242432541818",
+  "state": "Approved"
+ },
+ "house_l3_v2_r2": {
+  "id": "107259067930361",
+  "state": "Approved"
+ },
+ "house_l4_v2_r2": {
+  "id": "121586425595951",
+  "state": "Approved"
+ },
+ "house_l5_v2_r2": {
+  "id": "113650801071838",
+  "state": "Approved"
+ },
+ "house_l6_v2_r2": {
+  "id": "140243630302705",
+  "state": "Approved"
+ },
+ "house_l7_v2_r2": {
+  "id": "87431509837322",
+  "state": "Approved"
+ },
+ "house_l2_v2_r2": {
+  "id": "113590485630411",
+  "state": "Approved"
+ },
+ "sec_alarm_r2": {
+  "id": "103356881323483",
+  "state": "Approved"
+ },
+ "sec_camera_r2": {
+  "id": "108607306197875",
+  "state": "Approved"
+ },
+ "sec_electric_fence_r2": {
+  "id": "75996698306971",
+  "state": "Approved"
+ },
+ "sec_guard_post_r2": {
+  "id": "74082901625674",
+  "state": "Approved"
+ },
+ "sec_laser_gate_r2": {
+  "id": "107371739606146",
+  "state": "Approved"
+ }
+}

@@ -3,6 +3,7 @@
 local InsertService = game:GetService("InsertService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PartColor = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("PartColor"))
+local HubScene = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("HubScene"))
 
 local AssetLoader = {}
 local cache = {} -- [id] = modele (gabarit, jamais parente) ou false si echec
@@ -73,6 +74,45 @@ function AssetLoader.clone(id: number)
 		return template:Clone()
 	end)
 	return ok and copy or nil
+end
+
+-- MISE A L'ECHELLE (retour v87) : les FBX de blender/make_structures.py arrivent ~100x trop grands (export en cm).
+-- fitLongest ramene la plus grande dimension horizontale a targetStuds (logique pure et testee : HubScene.fitLongest).
+-- Retour : ok (dans gauge si fourni), longueur finale, facteur.
+function AssetLoader.fitLongest(model: Instance, targetStuds: number, gauge: { number }?)
+	return HubScene.fitLongest(model, targetStuds, gauge)
+end
+
+-- Boite englobante monde du modele (HubScene.boundsOf) ou nil.
+function AssetLoader.bounds(model: Instance)
+	return HubScene.boundsOf(HubScene.partsOf(model))
+end
+
+-- Pose le modele pour que le CENTRE DU BAS de sa boite englobante soit en pos (translation seule).
+function AssetLoader.placeBottomAt(model: Instance, pos: Vector3): boolean
+	local b = AssetLoader.bounds(model)
+	if not b then
+		return false
+	end
+	local shift = pos - Vector3.new(b.cx, b[2], b.cz)
+	model:PivotTo(model:GetPivot() + shift)
+	return true
+end
+
+-- Decor : ancre, sans collision, ni requete (rayon de camera, lasso), ni contact. Les pieces dont le nom commence par
+-- l'un des prefixes `hidden` deviennent invisibles (ex. : « Emplacement » = gabarits d'enclos du modele de bateau).
+function AssetLoader.asDecor(model: Instance, hidden: { string }?)
+	for _, d in ipairs(HubScene.partsOf(model)) do
+		d.Anchored = true
+		d.CanCollide = false
+		d.CanQuery = false
+		d.CanTouch = false
+		for _, prefix in ipairs(hidden or {}) do
+			if string.sub(d.Name, 1, #prefix) == prefix then
+				d.Transparency = 1
+			end
+		end
+	end
 end
 
 return AssetLoader

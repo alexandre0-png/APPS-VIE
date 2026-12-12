@@ -1,5 +1,6 @@
--- Tests du tutoriel en 13 etapes (logique pure) : chaque etape ne se valide que par l'evenement serveur attendu,
--- evenements forges ignores, reprise, migration des anciens profils, profil vide, fusion monotone.
+-- Tests du tutoriel MINIMAL (logique pure) : 3 bulles courtes, chaque etape ne se valide que par l'evenement serveur
+-- attendu, evenements forges ignores, les anciennes etapes (zoo, habitats, missions, boutique) ABSENTES, migration des
+-- anciens tutoriels (termines ou en cours = termines), profil vide, fusion monotone, aucun double versement.
 local process = require("@lune/process")
 local Guide = require("../src/ReplicatedStorage/WildRush/Guide")
 local TutorialCourse = require("../src/ReplicatedStorage/WildRush/TutorialCourse")
@@ -16,345 +17,257 @@ local function check(name: string, cond: boolean)
 	end
 end
 
+local MINI = Guide.MINI_FLAG
+local function st(step, extra)
+	local s = { Step = step, Flags = { MINI }, Replays = 0, Species = "" }
+	for k, v in pairs(extra or {}) do
+		s[k] = v
+	end
+	return s
+end
+
 -- Evenement valide pour chaque etape (avec les infos que le serveur fournit)
 local VALID = {
-	[1] = { "HubEntered", {} },
-	[2] = { "ZooViewed", {} },
-	[3] = { "ZooCollected", { Gained = 0 } },
-	[4] = { "RunStarted", {} },
-	[5] = { "Steered", { Offset = 12 } },
-	[6] = { "ObstacleJumped", { Kind = "Fence" } },
-	[7] = { "RopeThrown", { Species = "Hyena" } },
-	[8] = { "MountChanged", { Species = "Hyena", Previous = "Buffalo" } },
-	[9] = { "CourseFinished", { Length = 301 } },
-	[10] = { "RecapAck", {} },
-	[11] = { "PenPlaced", { Species = "Hyena" } },
-	[12] = { "HabitatUpgraded", {} },
-	[13] = { "FinishAck", {} },
+	[1] = { "Steered", { Offset = 12 } },
+	[2] = { "RopeThrown", { Species = "Hyena" } },
+	[3] = { "CourseFinished", { Length = TutorialCourse.LENGTH + 1 } },
 }
 
 -- STRUCTURE ----------------------------------------------------------------------------------------------------
 
-check("13 etapes", #Guide.STEPS == 13 and Guide.COUNT == 13)
+check("3 etapes seulement", #Guide.STEPS == 3 and Guide.COUNT == 3)
 check("Profile.TUTORIAL_DONE = Guide.FINISHED", Profile.TUTORIAL_DONE == Guide.FINISHED and Guide.FINISHED == 14)
+check("drapeau « Mini » commun a Profile et Guide", Profile.TUTORIAL_MINI == Guide.MINI_FLAG)
 do
 	local ids, events, ordered = {}, {}, true
 	for i, step in ipairs(Guide.STEPS) do
-		ids[step.Id] = true
-		events[step.Event] = true
-		ordered = ordered and step.Number == i and step.Event == VALID[i][1]
+		ordered = ordered and step.Number == i
+		ids[step.Id], events[step.Event] = true, true
 	end
-	local nIds, nEvents = 0, 0
-	for _ in pairs(ids) do
-		nIds += 1
+	check("etapes numerotees dans l'ordre, evenements attendus", ordered and ids.Steer and ids.Lasso and ids.Course)
+	-- ABSENCE des anciennes etapes : aucun evenement de hub, de zoo, de boutique, de missions, d'amelioration
+	local removed = {
+		"HubEntered",
+		"ZooViewed",
+		"ZooCollected",
+		"RunStarted",
+		"ObstacleJumped",
+		"MountChanged",
+		"RecapAck",
+		"PenPlaced",
+		"HabitatUpgraded",
+		"FinishAck",
+	}
+	local none = true
+	for _, e in ipairs(removed) do
+		none = none and not events[e]
+		local s, step = Guide.advance(st(1), e, { Offset = 99, Length = 999, Species = "Hyena" })
+		none = none and step == nil and s.Step == 1
 	end
-	for _ in pairs(events) do
-		nEvents += 1
-	end
+	check("les anciennes etapes (zoo, hub, saut, monture, recap, enclos, habitat) n'existent plus", none)
 	check(
-		"etapes numerotees dans l'ordre du cahier, identifiants et evenements uniques",
-		ordered and nIds == 13 and nEvents == 13
+		"plus d'API des anciennes etapes (zoo, aide, accuse de reception, essai libre)",
+		Guide.zooEvents == nil
+			and Guide.skipZooSteps == nil
+			and Guide.helpEntries == nil
+			and Guide.clientEvent == nil
+			and Guide.withReplay == nil
 	)
 end
--- D11 : le tutoriel mentionne les caisses d'argent (plus de pieces au sol)
+
+-- TEXTES : courts, un seul element, jamais d'ancien sujet ---------------------------------------------------------------
+
 do
-	local mentionsCrates = true
+	local short, onlyNew, noOld = true, true, true
+	local OLD = { "zoo", "habitat", "mission", "boutique", "caisse", "enclos", "améliore", "pièces" }
 	for _, device in ipairs({ "Pc", "Touch", "Pad" }) do
-		mentionsCrates = mentionsCrates and Guide.text(Guide.STEPS[9], device):find("caisses d'argent", 1, true) ~= nil
-	end
-	check("etape 9 (course) : cite les caisses d'argent sur tous les appareils", mentionsCrates)
-	check(
-		"etape 5 (se deplacer) : la fin cite les caisses d'argent non bloquantes",
-		Guide.STEPS[5].Done:find("caisses d'argent", 1, true) ~= nil
-			and Guide.STEPS[5].Done:find("sans t'arrêter", 1, true) ~= nil
-	)
-	check(
-		"etape 3 (economie) : les pieces viennent aussi des caisses des courses",
-		Guide.STEPS[3].Done:find("caisses d'argent", 1, true) ~= nil
-	)
-	local noGroundCoins = true
-	for _, device in ipairs({ "Pc", "Touch", "Pad" }) do
-		noGroundCoins = noGroundCoins and Guide.text(Guide.STEPS[9], device):find("ramasse des pièces", 1, true) == nil
-	end
-	check("etape 9 : plus de « ramasse des pieces » (pieces au sol supprimees)", noGroundCoins)
-end
-do
-	local textOk = true
-	for _, step in ipairs(Guide.STEPS) do
-		for _, device in ipairs({ "Pc", "Touch", "Pad" }) do
+		for _, step in ipairs(Guide.STEPS) do
 			local t = Guide.text(step, device)
-			textOk = textOk and type(t) == "string" and #t > 5 and #t < 200
-		end
-	end
-	check("chaque etape a un texte court pour PC, tactile et manette", textOk)
-	check(
-		"etape 6 : texte PC = ESPACE, texte tactile = glisser vers le haut",
-		Guide.text(Guide.STEPS[6], "Pc"):find("ESPACE") ~= nil
-			and Guide.text(Guide.STEPS[6], "Touch"):find("haut") ~= nil
-	)
-	check(
-		"etape 5 : PC = A / D, tactile = glisser",
-		Guide.text(Guide.STEPS[5], "Pc"):find("A / D") ~= nil
-			and Guide.text(Guide.STEPS[5], "Touch"):find("Glisse") ~= nil
-	)
-	check(
-		"etape 7 : PC = E ou clic, tactile = doigt pose",
-		Guide.text(Guide.STEPS[7], "Pc"):find("E") ~= nil and Guide.text(Guide.STEPS[7], "Touch"):find("doigt") ~= nil
-	)
-	check(
-		"support inconnu : texte PC par defaut",
-		Guide.text(Guide.STEPS[5], "Autre") == Guide.text(Guide.STEPS[5], "Pc")
-	)
-	check("aide : un rappel par etape", #Guide.helpEntries("Touch") == 13)
-end
-
--- ENCHAINEMENT -------------------------------------------------------------------------------------------------
-
-do
-	local state = Guide.new()
-	check("profil vide : etape 1, aucun drapeau", state.Step == 1 and #state.Flags == 0 and not Guide.finished(state))
-	local fine = true
-	for n = 1, 13 do
-		local before = state
-		local nextState, step = Guide.advance(state, VALID[n][1], VALID[n][2])
-		fine = fine and step ~= nil and step.Number == n and nextState.Step == n + 1 and before.Step == n
-		state = nextState
-	end
-	check(
-		"l'enchainement des 13 evenements reels termine le tutoriel",
-		fine and Guide.finished(state) and state.Step == 14
-	)
-	local again, step = Guide.advance(state, "HubEntered", {})
-	check("tutoriel termine : tout evenement est ignore (ne se repete pas)", step == nil and again.Step == 14)
-end
-
--- CHAQUE ETAPE NE SE VALIDE QUE PAR L'EVENEMENT ATTENDU ---------------------------------------------------------------
-
-do
-	local allOk = true
-	for n = 1, 13 do
-		local state = { Step = n, Flags = {}, Replays = 0, Species = "Hyena" }
-		for m = 1, 13 do
-			if m ~= n then
-				local nextState, step = Guide.advance(state, VALID[m][1], VALID[m][2])
-				if step ~= nil or nextState.Step ~= n then
-					allOk = false
-					print("  etape " .. n .. " validee par l'evenement de l'etape " .. m)
+			if t ~= nil then
+				short = short and Guide.wordCount(t) <= Guide.MAX_WORDS and #t <= 48
+				for _, w in ipairs(OLD) do
+					noOld = noOld and t:lower():find(w, 1, true) == nil
 				end
 			end
 		end
 	end
-	check("une etape n'est jamais validee par l'evenement d'une autre etape (13 x 12 combinaisons)", allOk)
-end
-
-do
-	-- evenements forges : anciens evenements client, valeurs de types incorrects
-	local forged =
-		{ "Lasso", "Ride", "Tamed", "Photo", "", "hubentered", "HubEntered ", 42, true, false, {}, "Ack", "Skip" }
-	local clean = true
-	for n = 1, 13 do
-		local state = { Step = n, Flags = {}, Replays = 0, Species = "" }
-		for _, f in ipairs(forged) do
-			local nextState, step = Guide.advance(state, f, { Offset = 99, Length = 999, Species = "Hyena" })
-			clean = clean and step == nil and nextState.Step == n
-		end
-		local nextState, step = Guide.advance(state, nil, nil)
-		clean = clean and step == nil and nextState.Step == n
+	check("chaque bulle : 8 mots au plus", short and Guide.MAX_WORDS == 8)
+	check("aucun texte ne parle de zoo, habitat, missions, boutique, ameliorations", noOld and onlyNew)
+	check(
+		"bulle 1 : esquiver (A / D au clavier, glisser au doigt)",
+		Guide.text(Guide.STEPS[1], "Pc"):find("A / D", 1, true) ~= nil
+			and Guide.text(Guide.STEPS[1], "Touch") == "Glisse à gauche / droite pour esquiver"
+	)
+	check(
+		"bulle 2 (v87) : sauter puis lasso en l'air (geste vers le haut, Espace + E, A + X)",
+		Guide.text(Guide.STEPS[2], "Touch") == "Glisse vers le haut, puis touche : lasso"
+			and Guide.text(Guide.STEPS[2], "Pc") == "Espace pour sauter, E pour le lasso"
+			and Guide.text(Guide.STEPS[2], "Pad") == "A pour sauter, X pour le lasso"
+	)
+	check("etape 3 : silencieuse jusqu'a l'arrivee", Guide.text(Guide.STEPS[3], "Pc") == nil)
+	check("fin : « Bravo ! »", Guide.BRAVO == "Bravo !")
+	check("support inconnu : texte du clavier", Guide.text(Guide.STEPS[1], "Autre") == Guide.text(Guide.STEPS[1], "Pc"))
+	local shown = 0
+	for _, step in ipairs(Guide.STEPS) do
+		shown += Guide.text(step, "Pc") ~= nil and 1 or 0
 	end
-	check("evenements forges, anciens identifiants et valeurs incorrectes : ignores a toutes les etapes", clean)
+	check("deux bulles de consigne + « Bravo ! » = trois messages au plus", shown == 2)
 end
 
+-- BULLE : jamais coupee, y compris en portrait ----------------------------------------------------------------------------
+
 do
-	-- controles propres a chaque etape (les informations viennent du serveur mais restent verifiees)
-	local function advances(step, event, info, species)
-		local _, s = Guide.advance({ Step = step, Flags = {}, Replays = 0, Species = species or "" }, event, info)
+	local fits, readable, tall = true, true, true
+	for _, size in ipairs({ { 320, 568 }, { 360, 640 }, { 390, 844 }, { 844, 390 }, { 1280, 720 }, { 1920, 1080 } }) do
+		for _, device in ipairs({ "Pc", "Touch", "Pad" }) do
+			for _, step in ipairs(Guide.STEPS) do
+				local t = Guide.text(step, device)
+				if t then
+					local box = Guide.bubbleBox(size[1], size[2], #t)
+					fits = fits and box.w <= size[1] - 16 and box.w >= 160
+					readable = readable and box.textSize >= 14
+					-- hauteur suffisante pour toutes les lignes, et bulle compacte (jamais plus du quart de l'ecran)
+					tall = tall and box.h >= box.lines * box.textSize and box.h <= size[2] * 0.25
+				end
+			end
+		end
+	end
+	check("bulle : largeur dans l'ecran (portrait compris)", fits)
+	check("bulle : texte lisible (>= 14 px)", readable)
+	check("bulle : toutes les lignes tiennent et la bulle reste compacte", tall)
+	local bad = Guide.bubbleBox(0 / 0, nil, 0)
+	check("bulle : dimensions invalides = repli prudent", bad.w > 0 and bad.h > 0 and bad.textSize >= 14)
+end
+
+-- ETAPES : seul l'evenement attendu valide ---------------------------------------------------------------------------------
+
+do
+	local state = Guide.new()
+	check(
+		"profil vide : etape 1, drapeau « Mini », rien de fini",
+		state.Step == 1 and Guide.hasFlag(state, MINI) and not Guide.finished(state)
+	)
+	local fine = true
+	for n = 1, 3 do
+		local nextState, step = Guide.advance(state, VALID[n][1], VALID[n][2])
+		fine = fine and step ~= nil and step.Number == n
+		state = nextState
+	end
+	check(
+		"les 3 evenements valides menent au tutoriel termine (14)",
+		fine and Guide.finished(state) and state.Step == 14
+	)
+	check(
+		"termine : plus aucune etape",
+		Guide.current(state) == nil and select(2, Guide.advance(state, "Steered", {})) == nil
+	)
+
+	local wrongOrder = true
+	for n = 1, 3 do
+		for m = 1, 3 do
+			if m ~= n then
+				local _, step = Guide.advance(st(n), VALID[m][1], VALID[m][2])
+				wrongOrder = wrongOrder and step == nil
+			end
+		end
+	end
+	check("un evenement qui n'est pas celui de l'etape courante est ignore", wrongOrder)
+
+	local forged = true
+	for _, f in ipairs({ "", "Skip", "Ack", "RecapAck", "FinishAck", "TutorialDone" }) do
+		forged = forged and select(2, Guide.advance(st(2), f, { Offset = 99, Length = 999 })) == nil
+	end
+	local _, nilEvent = Guide.advance(st(1), nil, nil)
+	check("evenements forges ou vides ignores", forged and nilEvent == nil)
+
+	local function advances(step, event, info)
+		local _, s = Guide.advance(st(step), event, info)
 		return s ~= nil
 	end
 	check(
-		"etape 5 : decalage trop faible refuse, suffisant accepte",
-		not advances(5, "Steered", { Offset = 3 }) and advances(5, "Steered", { Offset = 8 })
+		"esquiver : seul un vrai decalage valide",
+		advances(1, "Steered", { Offset = TutorialCourse.STEER_MIN })
+			and not advances(1, "Steered", { Offset = 1 })
+			and not advances(1, "Steered", {})
+			and not advances(1, "Steered", { Offset = "99" })
+			and not advances(1, "Steered", nil)
 	)
 	check(
-		"etape 5 : decalage absent ou texte refuse",
-		not advances(5, "Steered", {}) and not advances(5, "Steered", { Offset = "12" })
+		"arrivee : seule la longueur de la course valide",
+		advances(3, "CourseFinished", { Length = TutorialCourse.LENGTH })
+			and not advances(3, "CourseFinished", { Length = TutorialCourse.LENGTH - 1 })
+			and not advances(3, "CourseFinished", {})
 	)
-	check(
-		"etape 8 : meme monture refusee, nouvelle espece acceptee",
-		not advances(8, "MountChanged", { Species = "Buffalo", Previous = "Buffalo" })
-			and advances(8, "MountChanged", { Species = "Hyena", Previous = "Buffalo" })
-	)
-	check(
-		"etape 8 : une autre espece que celle de la lecon est refusee",
-		not advances(8, "MountChanged", { Species = "Zebra", Previous = "Buffalo" }, "Hyena")
-	)
-	check(
-		"etape 9 : arrivee trop courte refusee",
-		not advances(9, "CourseFinished", { Length = 250 })
-			and advances(9, "CourseFinished", { Length = TutorialCourse.LENGTH })
-	)
-	check(
-		"etape 11 : enclos d'une autre espece refuse",
-		not advances(11, "PenPlaced", { Species = "Zebra" }, "Hyena")
-			and advances(11, "PenPlaced", { Species = "Hyena" }, "Hyena")
-	)
-	check("etape 9 : aucune info = refusee", not advances(9, "CourseFinished", nil))
+	local before = st(1)
+	Guide.advance(before, "Steered", { Offset = 20 })
+	check("advance ne modifie pas l'etat d'entree", before.Step == 1)
 end
 
+-- PASSER : toujours visible/permis, jamais de bonus ----------------------------------------------------------------------------
+
 do
-	local state = { Step = 5, Flags = { "A" }, Replays = 2, Species = "Hyena" }
-	local nextState = Guide.advance(state, "Steered", { Offset = 20 })
+	local ok = true
+	for n = 1, 3 do
+		ok = ok and Guide.canSkip(st(n)) == true
+	end
+	check("PASSER permis a chaque etape, sans delai ni echec requis", ok)
+	local skipped, step = Guide.skip(st(1))
+	check("PASSER termine directement le tutoriel", step ~= nil and skipped.Step == 14 and Guide.finished(skipped))
+	local after, none = Guide.skip(st(14))
+	check("tutoriel termine : PASSER n'existe plus", not Guide.canSkip(st(14)) and none == nil and after.Step == 14)
+	check("PASSER n'ajoute aucun drapeau de dotation", not Guide.hasFlag(skipped, Guide.FLAG_COIN_GRANT))
 	check(
-		"l'etat d'origine n'est jamais modifie",
-		state.Step == 5
-			and nextState ~= state
-			and nextState.Flags ~= state.Flags
-			and nextState.Species == "Hyena"
-			and nextState.Replays == 2
+		"le client ne valide rien : plus de demande « Ack » ni d'etape a bouton",
+		Guide.clientEvent == nil and Guide.STEPS[1].Ack == nil and Guide.STEPS[3].Ack == nil
 	)
 end
 
--- ACTIONS DU CLIENT (Ack / Skip) ---------------------------------------------------------------------------------------
+-- COURSE ----------------------------------------------------------------------------------------------------------------------
 
 do
-	local ackSteps = {}
-	for n = 1, 14 do
-		local state = { Step = n, Flags = {}, Replays = 0, Species = "" }
-		if Guide.clientEvent(state, "Ack") ~= nil then
-			table.insert(ackSteps, n)
-		end
-	end
 	check(
-		"Ack accepte seulement aux etapes 10 (recapitulatif) et 13 (fin)",
-		#ackSteps == 2 and ackSteps[1] == 10 and ackSteps[2] == 13
-	)
-	local clean = true
-	for n = 1, 13 do
-		local state = { Step = n, Flags = {}, Replays = 0, Species = "" }
-		for _, action in ipairs({ "HubEntered", "RopeThrown", "Skip", "Practice", "ack", "", "FinishAck", "RecapAck" }) do
-			clean = clean and Guide.clientEvent(state, action) == nil
-		end
-	end
-	check("le client ne peut faire valider aucun evenement de gameplay (seul Ack existe)", clean)
-	check(
-		"Ack a l'etape 10 donne l'evenement du recapitulatif",
-		Guide.clientEvent({ Step = 10, Flags = {}, Replays = 0, Species = "" }, "Ack") == "RecapAck"
-	)
-end
-
-do
-	local function canSkip(step, fails, elapsed)
-		return Guide.canSkip(
-			{ Step = step, Flags = {}, Replays = 0, Species = "" },
-			{ Fails = fails, Elapsed = elapsed }
-		)
-	end
-	check("PASSER : etapes d'explication (1 a 3) libres", canSkip(1, 0, 0) and canSkip(2, 0, 0) and canSkip(3, 0, 0))
-	check(
-		"PASSER : etapes de course refusees sans echecs",
-		not canSkip(5, 0, 999) and not canSkip(6, 2, 999) and not canSkip(9, 0, 0)
-	)
-	check("PASSER : etapes de course apres 3 echecs", canSkip(5, 3, 0) and canSkip(7, 4, 0) and canSkip(9, 3, 0))
-	check(
-		"PASSER : etapes du zoo (11, 12) apres le delai",
-		not canSkip(11, 0, 5) and canSkip(11, 0, 21) and canSkip(12, 0, Guide.SKIP_SECONDS)
-	)
-	check("PASSER : tutoriel termine, rien a passer", not canSkip(14, 9, 999))
-	local state = { Step = 5, Flags = {}, Replays = 0, Species = "" }
-	local refused, none = Guide.skip(state, { Fails = 0, Elapsed = 0 })
-	local passedState, step = Guide.skip(state, { Fails = 3, Elapsed = 0 })
-	check(
-		"skip refuse : etat inchange ; skip accepte : etape suivante",
-		none == nil and refused.Step == 5 and step ~= nil and passedState.Step == 6
-	)
-end
-
--- REGLES DE COURSE ---------------------------------------------------------------------------------------------------
-
-do
-	local function at(n)
-		return { Step = n, Flags = {}, Replays = 0, Species = "" }
-	end
-	check(
-		"mode de course : entrainement jusqu'a l'etape 9, normal ensuite",
-		Guide.runMode(at(1)) == "Tutorial"
-			and Guide.runMode(at(9)) == "Tutorial"
-			and Guide.runMode(at(10)) == "Normal"
-			and Guide.runMode(at(14)) == "Normal"
+		"course d'entrainement tant que le tutoriel dure, normale ensuite",
+		Guide.runMode(st(1)) == "Tutorial"
+			and Guide.runMode(st(3)) == "Tutorial"
+			and Guide.runMode(st(14)) == "Normal"
+			and Guide.runMode(nil) == "Normal"
 	)
 	check(
-		"plafond d'allure : 70 m (decalage), 140 m (saut), 280 m (lasso), libre ensuite",
-		Guide.paceLimit(at(5)) == 70
-			and Guide.paceLimit(at(6)) == 140
-			and Guide.paceLimit(at(7)) == 280
-			and Guide.paceLimit(at(8)) == 280
-			and Guide.paceLimit(at(9)) == nil
+		"plafonds d'allure : esquiver, lasso, puis libre une fois l'animal capture",
+		Guide.paceLimit(st(1)) == TutorialCourse.CAP_STEER
+			and Guide.paceLimit(st(2)) == TutorialCourse.CAP_LASSO
+			and Guide.paceLimit(st(3), false) == TutorialCourse.CAP_LASSO
+			and Guide.paceLimit(st(3), true) == nil
+			and Guide.paceLimit(st(14)) == nil
 	)
 	check(
-		"entrainement libre : aucun plafond",
-		Guide.paceLimit(at(14), true) == nil and Guide.paceLimit(at(5), true) == nil
+		"l'arrivee reste hors de portee avant la capture",
+		Guide.paceLimit(st(2)) < TutorialCourse.LENGTH and Guide.paceLimit(st(1)) < Guide.paceLimit(st(2))
 	)
-	check("l'arrivee reste hors de portee avant la capture", Guide.paceLimit(at(7)) < TutorialCourse.LENGTH)
 	check(
-		"espece de la lecon : la premiere non decouverte, sinon repli",
+		"premier animal : la premiere espece non decouverte, sinon repli",
 		Guide.lessonSpecies({ "Buffalo" }) == "Ostrich"
 			and Guide.lessonSpecies({ "Buffalo", "Ostrich" }) == "Hyena"
 			and Guide.lessonSpecies(Guide.LESSON_SPECIES) == Guide.LESSON_FALLBACK
 	)
-end
-
--- ZOO ----------------------------------------------------------------------------------------------------------------
-
-do
-	local view = Guide.zooEvents("view", nil, { PenPlaced = false, Species = "Hyena" })
-	check("zoo : consulter = ZooViewed seul si l'enclos n'est pas pose", #view == 1 and view[1].Event == "ZooViewed")
-	local viewPlaced = Guide.zooEvents("view", nil, { PenPlaced = true, Species = "Hyena" })
+	local view = Guide.view(st(2))
 	check(
-		"zoo : consulter avec l'enclos deja pose = ZooViewed puis PenPlaced (reprise)",
-		#viewPlaced == 2 and viewPlaced[2].Event == "PenPlaced"
+		"vue client : etape, PASSER, pas de bouton d'accuse ni de lieu",
+		view.Step == 2
+			and view.Count == 3
+			and view.Finished == false
+			and view.CanSkip == true
+			and view.Ack == nil
+			and view.Place == nil
+			and view.Hint == nil
 	)
 	check(
-		"zoo : encaisser (ok) = ZooCollected",
-		Guide.zooEvents("collect", { ok = true, gained = 12 }, {})[1].Event == "ZooCollected"
-	)
-	check(
-		"zoo : action refusee = aucun evenement",
-		#Guide.zooEvents("collect", { ok = false }, {}) == 0
-			and #Guide.zooEvents("upgrade", { ok = false, reason = "not_enough_coins" }, {}) == 0
-			and #Guide.zooEvents("upgrade", nil, {}) == 0
-	)
-	check(
-		"zoo : poser sans enclos reellement pose = aucun evenement",
-		#Guide.zooEvents("autoPlace", { ok = true, placed = 0 }, { PenPlaced = false }) == 0
-	)
-	check(
-		"zoo : poser l'enclos = PenPlaced",
-		Guide.zooEvents("autoPlace", { ok = true }, { PenPlaced = true, Species = "Hyena" })[1].Event == "PenPlaced"
-			and Guide.zooEvents("place", { ok = true }, { PenPlaced = true })[1].Event == "PenPlaced"
-	)
-	check(
-		"zoo : ameliorer = HabitatUpgraded",
-		Guide.zooEvents("upgrade", { ok = true }, {})[1].Event == "HabitatUpgraded"
-	)
-	check(
-		"zoo : decorer ou deplacer ne valide rien",
-		#Guide.zooEvents("decorate", { ok = true }, {}) == 0 and #Guide.zooEvents("setTicket", { ok = true }, {}) == 0
-	)
-	-- chaine zoo complete
-	local state = { Step = 2, Flags = {}, Replays = 0, Species = "Hyena" }
-	for _, e in ipairs(Guide.zooEvents("view", nil, {})) do
-		state = Guide.advance(state, e.Event, e.Info)
-	end
-	check("zoo : consulter le zoo valide l'etape 2", state.Step == 3)
-	local paused = Guide.skipZooSteps({ Step = 2, Flags = {}, Replays = 0, Species = "" })
-	check("zoo en pause : les etapes 1 a 3 sautent a la zone de rodeo", paused.Step == 4)
-	check(
-		"zoo en pause : les etapes 11 et 12 sautent a la fin",
-		Guide.skipZooSteps({ Step = 11, Flags = {}, Replays = 0, Species = "" }).Step == 13
-			and Guide.skipZooSteps({ Step = 7, Flags = {}, Replays = 0, Species = "" }).Step == 7
+		"vue client : termine = plus de PASSER",
+		Guide.view(st(14)).Finished == true and Guide.view(st(14)).CanSkip == false
 	)
 end
 
--- ETAT, REPRISE ET MIGRATION ------------------------------------------------------------------------------------------
+-- ETAT, REPRISE ET MIGRATION ------------------------------------------------------------------------------------------------
 
 do
 	check(
@@ -366,31 +279,41 @@ do
 	)
 	check("etat invalide d'un ancien profil : termine", Guide.normalize(nil, true).Step == 14)
 	check(
-		"etape bornee a 1..14",
-		Guide.normalize({ Step = 99 }).Step == 14
-			and Guide.normalize({ Step = -4 }).Step == 1
-			and Guide.normalize({ Step = 6.9 }).Step == 6
+		"etape bornee (1 a 3 en cours, 14 termine)",
+		Guide.normalize({ Step = 99, Flags = { MINI } }).Step == 14
+			and Guide.normalize({ Step = -4, Flags = { MINI } }).Step == 1
+			and Guide.normalize({ Step = 2.9, Flags = { MINI } }).Step == 2
 	)
-	local n = Guide.normalize({ Step = 7, Flags = { "CoinGrant", "CoinGrant", 5, "" }, Species = "Hyena", Replays = 3 })
+	-- MIGRATION de l'ancien tutoriel (13 etapes, sans drapeau « Mini »)
+	local allDone = true
+	for old = 1, 13 do
+		local n = Guide.normalize({ Step = old, Flags = {}, Species = "Hyena", Replays = 2 })
+		allDone = allDone and n.Step == 14 and Guide.finished(n)
+	end
+	check("migration : ancien tutoriel a n'importe quelle etape (1 a 13) = termine, jamais bloque", allDone)
+	check("migration : ancien tutoriel termine (14) reste termine", Guide.normalize({ Step = 14 }).Step == 14)
 	check(
-		"drapeaux nettoyes, espece et rejeux conserves (reprise)",
-		n.Step == 7 and #n.Flags == 1 and n.Species == "Hyena" and n.Replays == 3
+		"migration : etape >= 4 meme avec le drapeau « Mini » = termine",
+		Guide.normalize({ Step = 5, Flags = { MINI } }).Step == 14
+			and Guide.normalize({ Step = 13, Flags = { MINI } }).Step == 14
+	)
+	local m = Guide.normalize({ Step = 11, Flags = { "CoinGrant" }, Species = "Ostrich", Replays = 3 })
+	check(
+		"migration : champs de sauvegarde conserves (drapeaux, espece, rejeux)",
+		m.Step == 14 and m.Species == "Ostrich" and m.Replays == 3 and Guide.hasFlag(m, "CoinGrant")
+	)
+	local n =
+		Guide.normalize({ Step = 2, Flags = { MINI, "CoinGrant", "CoinGrant", 5, "" }, Species = "Hyena", Replays = 3 })
+	check(
+		"reprise du tutoriel minimal : etape, drapeaux nettoyes, espece conservee",
+		n.Step == 2 and #n.Flags == 2 and n.Species == "Hyena" and n.Replays == 3
 	)
 	local flagged = Guide.withFlag(n, Guide.FLAG_COIN_GRANT)
-	check("drapeau unique (dotation une seule fois)", Guide.hasFlag(n, "CoinGrant") and #flagged.Flags == 1)
+	check("drapeau unique (bonus de depart une seule fois)", Guide.hasFlag(n, "CoinGrant") and #flagged.Flags == 2)
 	check(
-		"la reprise repart de la meme etape apres normalisation",
-		Guide.normalize(Guide.normalize({ Step = 11, Species = "Ostrich" })).Step == 11
-	)
-	local view = Guide.view({ Step = 10, Flags = {}, Replays = 0, Species = "" }, { Fails = 0, Elapsed = 0 })
-	check(
-		"vue client : etape, bouton Ack, lieu",
-		view.Step == 10 and view.Ack == true and view.Place == "Hub" and view.Finished == false and view.Count == 13
-	)
-	check(
-		"vue client : etape de course sans bouton",
-		Guide.view({ Step = 6, Flags = {}, Replays = 0, Species = "" }, {}).Ack == false
-			and Guide.view({ Step = 6, Flags = {}, Replays = 0, Species = "" }, {}).Place == "Run"
+		"la normalisation est idempotente",
+		Guide.normalize(Guide.normalize({ Step = 3, Flags = { MINI } })).Step == 3
+			and Guide.normalize(Guide.normalize({ Step = 9 })).Step == 14
 	)
 end
 
@@ -398,15 +321,21 @@ do
 	-- profil vide
 	local fresh = Profile.default()
 	check(
-		"profil vide : tutoriel a l'etape 1",
-		fresh.Tutorial ~= nil and fresh.Tutorial.Step == 1 and #fresh.Tutorial.Flags == 0
+		"profil vide : tutoriel minimal a l'etape 1 (drapeau « Mini »)",
+		fresh.Tutorial ~= nil and fresh.Tutorial.Step == 1 and fresh.Tutorial.Flags[1] == MINI
 	)
 	check(
-		"profil vide assaini : etape 1",
-		Profile.sanitize({}).Tutorial.Step == 1 and Profile.sanitize({ Coins = 5 }).Tutorial.Step == 1
+		"profil vide assaini : etape 1 avec « Mini »",
+		Profile.sanitize({}).Tutorial.Step == 1
+			and Profile.sanitize({}).Tutorial.Flags[1] == MINI
+			and Profile.sanitize({ Coins = 5 }).Tutorial.Step == 1
 	)
 	local migrated = Profile.migrate(nil)
 	check("profil absent (nouveau joueur) : etape 1", migrated.Tutorial.Step == 1)
+	check(
+		"nouveau profil : la normalisation du Guide le laisse a l'etape 1 (pas termine)",
+		Guide.normalize(migrated.Tutorial, false).Step == 1
+	)
 	-- anciens profils sans champ Tutorial
 	check(
 		"ancien profil : exploration deja faite = tutoriel termine",
@@ -430,24 +359,38 @@ do
 		Profile.migrate({ Coins = 10, Discovered = { "Buffalo", "Zebra" }, BestDistance = 200 }).Tutorial.Step == 14
 	)
 	check(
-		"ancien profil sans aucune progression : etape 1",
+		"ancien profil sans aucune progression : tutoriel minimal",
 		Profile.sanitize({ Version = 2, Coins = 10, Discovered = { "Buffalo" } }).Tutorial.Step == 1
 	)
-	-- champ present : conserve, borne, nettoye
+	-- MIGRATION a l'assainissement : ancien tutoriel en cours = termine, champs conserves
 	local resumed = Profile.sanitize({
 		Version = 2,
 		Explorations = 4,
 		Tutorial = { Step = 7, Flags = { "CoinGrant" }, Species = "Hyena", Replays = 2 },
 	})
 	check(
-		"champ present : la reprise est conservee meme avec de la progression",
-		resumed.Tutorial.Step == 7
+		"ancien tutoriel en cours (etape 7) : termine, champs de sauvegarde conserves",
+		resumed.Tutorial.Step == 14
 			and resumed.Tutorial.Species == "Hyena"
 			and resumed.Tutorial.Replays == 2
 			and resumed.Tutorial.Flags[1] == "CoinGrant"
 	)
+	for old = 1, 13 do
+		check(
+			"ancien tutoriel a l'etape " .. old .. " : termine apres assainissement",
+			Profile.sanitize({ Tutorial = { Step = old, Flags = {} } }).Tutorial.Step == 14
+		)
+	end
 	check(
-		"champ present : etape hors bornes ramenee dans 1..14",
+		"ancien tutoriel sans progression, etape 1 : termine (jamais renvoye dans le nouveau)",
+		Profile.sanitize({ Tutorial = { Step = 1, Flags = {} } }).Tutorial.Step == 14
+	)
+	check(
+		"tutoriel minimal en cours : conserve par l'assainissement",
+		Profile.sanitize({ Tutorial = { Step = 2, Flags = { MINI } } }).Tutorial.Step == 2
+	)
+	check(
+		"champ present : etape hors bornes",
 		Profile.sanitize({ Tutorial = { Step = 500 } }).Tutorial.Step == 14
 			and Profile.sanitize({ Tutorial = { Step = 0 } }).Tutorial.Step == 1
 	)
@@ -470,7 +413,8 @@ do
 	)
 	check(
 		"idempotent : assainir deux fois ne change pas l'etape",
-		Profile.sanitize(Profile.sanitize({ Tutorial = { Step = 9 } })).Tutorial.Step == 9
+		Profile.sanitize(Profile.sanitize({ Tutorial = { Step = 9 } })).Tutorial.Step == 14
+			and Profile.sanitize(Profile.sanitize({ Tutorial = { Step = 2, Flags = { MINI } } })).Tutorial.Step == 2
 	)
 	check("champ reserve au serveur", Profile.SERVER_ONLY.Tutorial == true)
 	-- ancien guide conserve pour compatibilite
@@ -484,35 +428,41 @@ do
 		return SaveMerge.merge(Profile, mine, stored)
 	end
 	local a = merged(
-		{ Tutorial = { Step = 3 } },
-		{ Tutorial = { Step = 9, Flags = { "CoinGrant" }, Species = "Hyena" } }
+		{ Tutorial = { Step = 1, Flags = { MINI } } },
+		{ Tutorial = { Step = 14, Flags = { MINI, "CoinGrant" }, Species = "Hyena" } }
 	)
 	check(
-		"fusion : l'etape ne recule jamais (stocke plus avance)",
-		a ~= nil and a.Tutorial.Step == 9 and a.Tutorial.Flags[1] == "CoinGrant" and a.Tutorial.Species == "Hyena"
+		"fusion : l'etape ne recule jamais (stocke termine), bonus deja verse conserve",
+		a ~= nil and a.Tutorial.Step == 14 and Guide.hasFlag(a.Tutorial, "CoinGrant") and a.Tutorial.Species == "Hyena"
 	)
 	local b = merged(
-		{ Tutorial = { Step = 12, Flags = { "CoinGrant" }, Species = "Ostrich" } },
-		{ Tutorial = { Step = 4 } }
+		{ Tutorial = { Step = 14, Flags = { MINI, "CoinGrant" }, Species = "Ostrich" } },
+		{ Tutorial = { Step = 2, Flags = { MINI } } }
 	)
 	check(
-		"fusion : l'etape de la session avancee l'emporte",
-		b ~= nil and b.Tutorial.Step == 12 and b.Tutorial.Species == "Ostrich"
+		"fusion : la session terminee l'emporte",
+		b ~= nil and b.Tutorial.Step == 14 and b.Tutorial.Species == "Ostrich"
 	)
 	local c = merged(
-		{ Tutorial = { Step = 5, Flags = { "A" }, Replays = 1 } },
-		{ Tutorial = { Step = 5, Flags = { "B" }, Replays = 4 } }
+		{ Tutorial = { Step = 2, Flags = { "A" }, Replays = 1 } },
+		{ Tutorial = { Step = 2, Flags = { "B" }, Replays = 4 } }
 	)
 	check(
 		"fusion : drapeaux en union, rejeux au maximum",
 		c ~= nil and #c.Tutorial.Flags == 2 and c.Tutorial.Replays == 4
 	)
-	local d = merged({ Tutorial = { Step = 2 } }, nil)
+	local d = merged({ Tutorial = { Step = 2, Flags = { MINI } } }, nil)
 	check("fusion sans stocke : etat de la session", d ~= nil and d.Tutorial.Step == 2)
-	local e = merged({ Tutorial = { Step = 2 } }, { Coins = 5, Explorations = 3 })
+	local e = merged({ Tutorial = { Step = 2, Flags = { MINI } } }, { Coins = 5, Explorations = 3 })
 	check(
 		"fusion : stocke ancien avec progression = tutoriel termine, jamais recule",
 		e ~= nil and e.Tutorial.Step == 14
+	)
+	-- fusion d'une session minimale avec un ancien tutoriel en cours stocke : la normalisation le termine
+	local f = merged({ Tutorial = { Step = 2, Flags = { MINI } } }, { Tutorial = { Step = 6, Flags = {} } })
+	check(
+		"fusion avec un ancien tutoriel en cours : jamais bloque (termine apres normalisation)",
+		f ~= nil and Guide.normalize(f.Tutorial, false).Step == 14
 	)
 end
 

@@ -5,7 +5,7 @@
 local Behaviour = {}
 
 local CONFIG = {
-	Lanes = { Count = 6, Width = 10, Margin = 2 }, -- piste = Count*Width, centrée sur 0 (comme GameConfig)
+	Lanes = { Count = 6, Width = 8, Margin = 4 }, -- piste = Count*Width (48), centrée sur 0 (comme GameConfig) ; +-20 : toujours en deçà des falaises (Canyon.WallMin = 29)
 	Sense = 40, -- distance (studs) a laquelle l'animal percoit le cavalier (fuite et charge)
 	MaxDt = 0.25, -- un dt plus grand est écrêté (pause, lag) pour éviter les téléportations
 	-- Schémas : paramètres communs et par schéma (vitesses latérales en studs/s, durées en secondes).

@@ -132,7 +132,8 @@ local function targetFor(zone)
 	if not profile then
 		return LightingProfiles.forQuality(state.HubProfile, state.Mobile)
 	end
-	return LightingProfiles.forQuality(profile, state.Mobile)
+	-- en course : brume, Bloom et correction plafonnes (LightingProfiles.forRun) : la scene n'est jamais voilee
+	return LightingProfiles.forRun(LightingProfiles.forQuality(profile, state.Mobile))
 end
 
 local function setTarget(zone)
@@ -155,11 +156,9 @@ local function step(dt)
 			local player = state.Player
 			local character = player and player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
-			local seed = player and player:GetAttribute("RunSeed")
-			if root and type(seed) == "number" then
-				local zones = Scenery.parseZones(player:GetAttribute("RunZones"))
-				setTarget(Scenery.zoneAtZ(root.Position.Z, zones, GameConfig))
-			end
+			local zones = Scenery.parseZones(player and player:GetAttribute("RunZones"))
+			-- sans racine (reapparition) : zone du depart plutot que l'eclairage du hub
+			setTarget(Scenery.zoneAtZ(root and root.Position.Z or 0, zones, GameConfig))
 		end
 	else
 		setTarget(nil)
@@ -221,6 +220,11 @@ end
 function BiomeLighting.setMode(mode)
 	state.Mode = mode
 	state.Poll = 1
+	if mode == "run" and state.Current then
+		-- depart de course : la brume et le Bloom du hub sont coupes TOUT DE SUITE (le reste suit la transition douce)
+		state.Current = LightingProfiles.forRun(state.Current)
+		pcall(apply, state.Current)
+	end
 end
 
 function BiomeLighting.zone()

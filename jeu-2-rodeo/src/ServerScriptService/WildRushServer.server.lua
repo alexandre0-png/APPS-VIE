@@ -91,6 +91,7 @@ local Hub = require(WildRush:WaitForChild("Hub"))
 local Capacity = require(WildRush:WaitForChild("Capacity"))
 local PerkRuntime = require(WildRush:WaitForChild("PerkRuntime"))
 local BoatFactory = require(Services:WaitForChild("BoatFactory"))
+local HubScene = require(WildRush:WaitForChild("HubScene"))
 
 local Animals = AnimalConfig.Animals
 
@@ -140,17 +141,6 @@ end)
 Tutorial.init(function(player, action, payload)
 	UpdateRemote:FireClient(player, action, payload)
 end)
--- Tutoriel : le zoo signale les actions reellement traitees (evenements de validation) et laisse le tutoriel retenir la pose
--- automatique de l'enclos du premier animal capture (l'etape « installer un animal » la fait faire au joueur).
-ZooService.setHooks({
-	Action = function(player, request, result, zooState)
-		Tutorial.zooAction(player, request, result, zooState)
-	end,
-	AllowAutoPen = function(player, species)
-		return Tutorial.allowAutoPen(player, species)
-	end,
-})
-
 -- Zoo evolutif : un seul point d'entree ; le client envoie { action, identifiants, cases }, jamais un montant ni un temps.
 local markHubDirty -- declaree ici (definie avec le bateau plus bas) : le handler du zoo en a besoin
 local ZooActionRemote = createRemote("ZooAction")
@@ -540,6 +530,7 @@ local function setMount(run, name, animate, fromX, fromZ, variant)
 	run.ChargeT = nil -- une charge ne survit pas au changement de monture
 	run.Variant = variant
 	run.Anger = 0
+	run.Tantrum = nil
 	run.MountSet = run.MountSet or {}
 	run.MountSet[name] = true
 	if animate then
@@ -557,7 +548,21 @@ local function jumpY(run)
 	return 0
 end
 
--- Affichage : monture (galop, secousses de colere, transition) et cavalier ; en vol, seul le cavalier est visible.
+-- Colere pleine : la monture se secoue (cabrage, ruade, tremblement) pendant Rules.TANTRUM_TIME s, puis la jauge repart de
+-- zero. Ce n'est NI une defaite NI une ejection : aucune fin de course, aucune offre de seconde chance, aucune penalite.
+local function startTantrum(run)
+	run.Tantrum = Rules.TANTRUM_TIME
+	run.Anger = 0
+	run.Tantrums = (run.Tantrums or 0) + 1
+	local pos = nil
+	if run.Track then
+		local p = run.Track:WorldPosition(run.X, 0, run.Z)
+		pos = p
+	end
+	UpdateRemote:FireClient(run.Player, "Tantrum", { Duration = Rules.TANTRUM_TIME, Pos = pos })
+end
+
+-- Affichage : monture (galop, agitation, secousse de colere, transition) et cavalier ; en vol, seul le cavalier est visible.
 local function applyVisuals(run)
 	local character = run.Player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -581,18 +586,21 @@ local function applyVisuals(run)
 	local bob = y == 0 and math.abs(math.sin(run.Distance * 0.22)) * 0.35 or 0
 	local pitch = y > 0 and -0.12 or 0
 	local ratio = Rules.angerRatio(run.Anger, animal)
-	local roll = 0
-	if ratio > 0.7 then
-		roll = math.sin(os.clock() * 45) * 0.12 * ((ratio - 0.7) / 0.3)
-	end
+	-- Aucun roulis de colere ecrit ici : un tremblement a 45 rad/s ecrit a 60 Hz puis replique a ~20 Hz arrivait
+	-- sous-echantillonne (repliement) et secouait la monture image par image. Agitation et secousse sont jouees par le
+	-- client (RideAnim, a la frequence d'image) et par les rigs (AnimState « angry » / « buck »).
 	local base = run.Track:WorldPosition(x, y + bob + lift, z)
-	run.Mount:PivotTo(CFrame.new(base) * CFrame.Angles(pitch, 0, roll))
+	run.Mount:PivotTo(CFrame.new(base) * CFrame.Angles(pitch, 0, 0))
+	local tantrum = run.Tantrum ~= nil
+	if run.Mount:GetAttribute("Tantrum") ~= tantrum then
+		run.Mount:SetAttribute("Tantrum", tantrum)
+	end
 	-- etat d'animation (rig Motor6D : AnimalAnimator ; sinon seul le balancement procedural du client s'en sert)
 	local state = "run"
 	if y > 0 then
 		state = "jump"
-	elseif run.Switch then
-		state = "buck" -- changement de monture : la nouvelle monture se cabre
+	elseif run.Switch or run.Tantrum then
+		state = "buck" -- changement de monture (la nouvelle monture se cabre) ou secousse de colere pleine
 	elseif ratio > 0.7 then
 		state = "angry"
 	elseif run.Speed < 1 then
@@ -635,12 +643,28 @@ local function setLassoPose(run, raised)
 	if not motor then
 		return
 	end
+	-- pcall : en Studio la propriete C0 peut etre refusee (« Property is read only ») ; une pose cosmetique ne doit jamais
+	-- faire echouer la course (erreur constatee au premier lasso, la course se terminait en erreur).
 	if raised then
-		run.PoseBase = run.PoseBase or motor.C0
-		motor.C0 = run.PoseBase * CFrame.Angles(0, 0, math.rad(165))
+		local ok, base = pcall(function()
+			return run.PoseBase or motor.C0
+		end)
+		if not ok then
+			return
+		end
+		run.PoseBase = base
+		local set = pcall(function()
+			motor.C0 = base * CFrame.Angles(0, 0, math.rad(165))
+		end)
+		if not set then
+			run.PoseBase = nil
+		end
 	elseif run.PoseBase then
-		motor.C0 = run.PoseBase
+		local base = run.PoseBase
 		run.PoseBase = nil
+		pcall(function()
+			motor.C0 = base
+		end)
 	end
 end
 
@@ -907,9 +931,12 @@ local function bossEvents(run, events)
 	end
 end
 
--- BATEAU DU ZOO (hub) : un bateau volant par joueur, marche libre dessus ; le zoo et les zones s'ouvrent ici.
--- Depart de course : le joueur quitte le bateau et est tire du canon (startRun). Retour : bouton ZOO.
-local HUB_HEIGHT = 160
+-- BATEAU DU ZOO (hub) : un bateau volant par joueur ; le zoo et les zones s'ouvrent ici. Hors course, c'est LA scene : le
+-- joueur est fige (ancre) et cache sur le pont, la camera cadre le zoo (HubCamera.frameZoo), la piste et le canon sont
+-- retires de la scene (setTrackShown). Depart de course : la piste revient, le joueur est tire du canon (startRun).
+-- Retour v87 : le hub etait pile AU-DESSUS de la piste (160 studs) ; le joueur traversait le bateau importe geant et
+-- tombait sur la piste, a cote du canon. Desormais : hub 1 500 studs derriere la piste (HubScene.HubOffsetZ), joueur ancre.
+local HUB_HEIGHT = HubScene.HubHeight
 local HubsFolder = Instance.new("Folder")
 HubsFolder.Name = "Hubs"
 HubsFolder.Parent = World
@@ -918,7 +945,7 @@ local hubs = {} -- [player] = { Origin, Model, Dirty }
 local function refreshHub(player, run)
 	local hub = hubs[player]
 	if not hub then
-		hub = { Origin = Vector3.new(run.Track.Origin.X, HUB_HEIGHT, 0), Dirty = true }
+		hub = { Origin = Vector3.new(run.Track.Origin.X, HUB_HEIGHT, HubScene.HubOffsetZ), Dirty = true }
 		hubs[player] = hub
 	end
 	while hub.Building do
@@ -959,6 +986,31 @@ function markHubDirty(player)
 	end
 end
 
+-- Piste privee (segments, canon, monture de course) dans la scene ou retiree (hub). Les instances sont gardees (Parent nil).
+local function setTrackShown(run, shown)
+	local folder = run and run.Track and run.Track.Folder
+	if folder then
+		local want = shown and TracksFolder or nil
+		if folder.Parent ~= want then
+			folder.Parent = want
+		end
+	end
+end
+
+-- Point ou le joueur est fige au hub : allee centrale du pont (entre les colonnes d'enclos), au-dessus du pont.
+local function hubStandPos(hub)
+	local deckY = hub.Model and hub.Model:GetAttribute("DeckY") or (hub.Origin.Y + BoatFactory.DeckTop)
+	return Vector3.new(hub.Origin.X, deckY + 3, hub.Origin.Z)
+end
+
+-- Cadrage envoye au client : centre de l'emprise des enclos utilises et sa plus grande dimension (HubScene.footprint).
+local function hubFrameInfo(hub)
+	local n = hub.Model and hub.Model:GetAttribute("PenCount") or 0
+	local foot = HubScene.footprint(n, Hub.PenRows, #Hub.PenColumns)
+	local deckY = hub.Model and hub.Model:GetAttribute("DeckY") or (hub.Origin.Y + BoatFactory.DeckTop)
+	return Vector3.new(hub.Origin.X + foot.cx, deckY, hub.Origin.Z + foot.cz), foot.span
+end
+
 local function destroyHub(player)
 	local hub = hubs[player]
 	if hub then
@@ -980,21 +1032,22 @@ local function enterHub(player)
 	end
 	run.InHub = true
 	cancelFlight(run)
+	setTrackShown(run, false) -- hors course : ni piste, ni canon, ni ligne droite
 	local root, humanoid = getRoot(player)
 	if root and humanoid then
-		root.Anchored = false
+		-- fige (ancre) au milieu du pont : aucune chute possible, le client le cache (HubZoo) ; le zoo est la scene
+		root.Anchored = true
 		root.AssemblyLinearVelocity = Vector3.zero
 		humanoid.PlatformStand = false
-		humanoid.WalkSpeed = 16
-		humanoid.JumpPower = 50
-		humanoid.AutoRotate = true
-		root.CFrame = CFrame.new(hub.Origin + Vector3.new(0, 7, 0))
+		humanoid.WalkSpeed = 0
+		humanoid.JumpPower = 0
+		humanoid.AutoRotate = false
+		root.CFrame = CFrame.new(hubStandPos(hub))
 	end
-	UpdateRemote:FireClient(player, "Hub", { Enabled = true, Center = hub.Origin + Vector3.new(0, 4, 0) })
+	local center, span = hubFrameInfo(hub)
+	UpdateRemote:FireClient(player, "Hub", { Enabled = true, Center = center, Span = span })
 	Progress.push(player)
-	if not Tutorial.event(player, "HubEntered", {}) then
-		Tutorial.push(player) -- arrivee suivante : l'etape en cours est reaffichee
-	end
+	Tutorial.push(player) -- l'etat du tutoriel est reaffiche (aucune bulle au hub)
 end
 
 HubEnterRemote.OnServerEvent:Connect(function(player)
@@ -1100,6 +1153,7 @@ local function reviveRun(run, data, free, reason, byCoins)
 		run.Mount.Parent = run.Track.Folder -- startLeap/fireCannon l'avaient retiree de la scene
 	end
 	run.Anger = 0
+	run.Tantrum = nil
 	run.Z += free and TUTORIAL_BACK or REVIVE_BACK -- le joueur court vers -Z : reculer = Z plus grand
 	if free then
 		run.Speed = 0
@@ -1132,9 +1186,6 @@ end
 local function tutorialRetry(run, reason)
 	reviveRun(run, DataService.data(run.Player), true, reason)
 	run.TutFails = (run.TutFails or 0) + 1
-	if not run.Practice then
-		Tutorial.fail(run.Player)
-	end
 end
 
 -- Etape courante du tutoriel relue (toutes les 0,2 s, ou tout de suite avec force) : evite de recalculer l'etat a 60 Hz.
@@ -1143,16 +1194,16 @@ local function tutorialRefresh(run, force)
 	if force or now - (run.TutClock or -1) >= 0.2 then
 		run.TutClock = now
 		run.TutStep = Tutorial.step(run.Player)
-		run.TutCap = TutorialCourse.cap(run.TutStep, run.Practice)
+		run.TutCap = TutorialCourse.cap(run.TutStep, (run.Captures or 0) > 0)
 	end
 end
 
--- Animal a lasser (aide du tutoriel) : toujours un animal immobile et attrapable devant le cavalier pendant les etapes
--- « lasso » et « changer de monture » ; replace s'il est depasse. Espece de la lecon, variante de base (aucun hasard).
+-- Animal a lasser (aide du tutoriel) : UN SEUL animal facile, immobile et attrapable devant le cavalier, de l'etape « lasso »
+-- jusqu'a la capture ; replace s'il est depasse. Espece de la lecon, variante de base (aucun hasard).
 local function tutorialAssist(run)
 	local step = run.TutStep
-	local wanted = run.Practice and (run.Captures or 0) == 0 or (not run.Practice and (step == 7 or step == 8))
-	if not wanted or -run.Z < TutorialCourse.BARRIER_DIST + 8 then
+	local wanted = (step == 2 or step == 3) and (run.Captures or 0) == 0
+	if not wanted or -run.Z < TutorialCourse.ANIMAL_FROM then
 		return
 	end
 	if not TutorialCourse.needsAnimal(run.TutSpec, run.Z) then
@@ -1169,11 +1220,11 @@ local function tutorialAssist(run)
 	end
 end
 
--- Pas de tutoriel d'une course d'entrainement : etape courante, aide, validation du deplacement lateral.
+-- Pas de tutoriel de la course d'entrainement : etape courante, aide, validation du deplacement lateral.
 local function tutorialStep(run, dt)
 	tutorialRefresh(run)
 	tutorialAssist(run)
-	if not run.Practice and run.TutStep == 5 and math.abs(run.X) >= TutorialCourse.STEER_MIN then
+	if run.TutStep == 1 and math.abs(run.X) >= TutorialCourse.STEER_MIN then
 		-- le decalage vient des commandes de direction (Move) : run.X ne bouge pas autrement
 		if Tutorial.event(run.Player, "Steered", { Offset = math.abs(run.X) }) then
 			tutorialRefresh(run, true)
@@ -1255,7 +1306,7 @@ local function endRun(run, reason, declined)
 	if not run.Active then
 		return
 	end
-	local deadReason = reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed"
+	local deadReason = reason == "Obstacle" or reason == "Boss" or reason == "Missed" -- colere pleine : jamais (secousse)
 	if run.Tutorial and deadReason then
 		tutorialRetry(run, reason) -- jamais de fin de course ni d'offre Robux pendant l'entrainement
 		return
@@ -1312,7 +1363,8 @@ local function endRun(run, reason, declined)
 				(run.FreezeStart or os.clock()) - (run.StartedAt or os.clock()) - (run.FrozenTotal or 0)
 			),
 			Revived = (run.ReviveUsed or 0) > 0, -- seconde chance utilisee (objectif « sans seconde chance »)
-			Died = reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed",
+			Died = reason == "Obstacle" or reason == "Boss" or reason == "Missed",
+			Tantrums = run.Tantrums or 0, -- secousses de colere pleine (statistique : ni defaite ni penalite)
 			Entitlements = passesOf[player],
 		})
 	end
@@ -1322,8 +1374,8 @@ local function endRun(run, reason, declined)
 		DataService.markDirty(player)
 	end
 
-	-- Ejection : le cavalier est projete (sauf deconnexion/respawn).
-	if reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed" then
+	-- Ejection : le cavalier est projete (sauf deconnexion/respawn). Jamais pour la colere : elle ne termine pas la course.
+	if reason == "Obstacle" or reason == "Boss" or reason == "Missed" then
 		local root, humanoid = getRoot(player)
 		if root and humanoid then
 			humanoid.PlatformStand = true
@@ -1354,14 +1406,6 @@ local function endRun(run, reason, declined)
 		Best = data and data.BestDistance or distance,
 		Reason = reason,
 		Tutorial = run.Tutorial == true,
-		Practice = run.Practice == true,
-		Recap = run.Tutorial and {
-			Distance = distance,
-			Encountered = run.TutSeen or 0,
-			Captured = run.TutCaptured or {},
-			Coins = run.Practice and 0 or ((run.CoinsRun or 0) + (run.TutReward or 0)),
-			Total = data and data.Coins or 0,
-		} or nil,
 	})
 	task.spawn(DataService.save, player)
 end
@@ -1394,7 +1438,7 @@ local function finishCapture(run, spec)
 	local reward = 0
 	local isNew = false
 	local newSpecies = false
-	if data and not run.Practice then -- l'entrainement libre ne touche jamais la collection ni les pieces
+	if data then
 		local knownSpecies = table.find(data.Discovered, name) ~= nil
 		newSpecies = not knownSpecies
 		local knownVariant = table.find(data.Variants, variant.Id) ~= nil
@@ -1453,10 +1497,7 @@ local function finishCapture(run, spec)
 	if run.Tutorial then
 		run.TutReward = (run.TutReward or 0) + reward
 		table.insert(run.TutCaptured, animal.DisplayName)
-		if not run.Practice then
-			Tutorial.event(player, "MountChanged", { Species = name, Previous = previous })
-			tutorialRefresh(run, true)
-		end
+		tutorialRefresh(run, true) -- la capture leve le plafond de fin de course
 	end
 end
 
@@ -1489,9 +1530,41 @@ local function startLeap(run)
 	UpdateRemote:FireClient(run.Player, "Leap", {
 		Speed = math.floor(run.Speed),
 		Duration = run.Flight.Duration,
-		Radius = run.Flight.Radius,
+		Radius = run.Flight.Radius, -- zone d'accroche (cercle au sol)
+		DiveRange = run.Flight.DiveRange,
 		Peak = run.Flight.Peak,
 	})
+end
+
+-- Saut demande (Espace / glisser vers le haut / R2-A, ou bouton lasso en selle) : TOUJOURS permis en selle, sans
+-- condition de cible (retour v87) ; seuls comptent la course active, l'absence de vol/chute et le delai apres atterrissage.
+local function tryLeap(run, now)
+	if not run.Active or run.Fall or run.Flight or now - run.LastLand < GameConfig.Flight.Cooldown then
+		return false
+	end
+	startLeap(run)
+	return true
+end
+
+-- Retombee sans animal (plongeon rate ou saut libre) : PAS de defaite. Le cavalier retombe en selle de sa monture, qui
+-- revient sous lui (depuis la position du fantome qui courait encore) ; la course continue a la vitesse du saut.
+local function remountAfterMiss(run, flight)
+	local runaway = run.Runaway
+	local fromX, fromZ = run.X, run.Z
+	if runaway and math.abs(runaway.Z - run.Z) < 20 then
+		fromX, fromZ = runaway.X, runaway.Z
+	end
+	run.Flight = nil
+	clearRunaway(run)
+	setLassoPose(run, false)
+	run.LastLand = os.clock()
+	run.Speed = math.max(0, flight and flight.Speed or run.Speed)
+	run.Vel = 0
+	if run.Mount and run.Track and run.Track.Folder then
+		run.Mount.Parent = run.Track.Folder
+	end
+	run.Switch = { T = 0, FromX = fromX, FromZ = fromZ }
+	UpdateRemote:FireClient(run.Player, "Remount", { Animal = run.Animal })
 end
 
 -- Monture de depart : choisie AVANT le depart (remote StartMount, variante possedee), sinon le buffle de depart.
@@ -1540,7 +1613,8 @@ local function stepRunaway(run, dt)
 	runaway.Model:PivotTo(
 		CFrame.new(run.Track:WorldPosition(runaway.X, math.abs(math.sin(runaway.T * 9)) * 0.4, runaway.Z))
 	)
-	if runaway.T >= GameConfig.Flight.RunawayTime then
+	-- tant que le cavalier est en l'air, la monture reste (il peut retomber en selle si le plongeon rate)
+	if runaway.T >= GameConfig.Flight.RunawayTime and not run.Flight then
 		clearRunaway(run)
 	end
 end
@@ -1578,14 +1652,17 @@ local function stepFlight(run, dt)
 	for _, e in ipairs(events) do
 		if e.type == "Candidate" then
 			local animal = e.Spec and Animals[e.Spec.Name]
-			UpdateRemote:FireClient(
-				run.Player,
-				"Target",
-				{ Valid = e.Spec ~= nil, Name = animal and animal.DisplayName or nil }
-			)
+			UpdateRemote:FireClient(run.Player, "Target", {
+				Valid = e.Spec ~= nil,
+				Name = animal and animal.DisplayName or nil,
+				-- cible choisie par le SERVEUR : le client surligne l'animal le plus proche de ce point (Highlight unique)
+				Pos = e.Spec and run.Track:WorldPosition(e.Spec.X, 0, e.Spec.Z) or nil,
+			})
+		elseif e.type == "Brake" then
+			UpdateRemote:FireClient(run.Player, "Brake", { On = e.On == true })
 		elseif e.type == "Rope" then
 			local spec = e.Spec
-			if run.Tutorial and not run.Practice then
+			if run.Tutorial then
 				Tutorial.event(run.Player, "RopeThrown", { Species = spec.Name })
 				tutorialRefresh(run, true)
 			end
@@ -1597,8 +1674,7 @@ local function stepFlight(run, dt)
 		elseif e.type == "Captured" then
 			finishCapture(run, e.Spec)
 		elseif e.type == "Missed" then
-			UpdateRemote:FireClient(run.Player, "Missed", {})
-			reason = "Missed"
+			reason = "Missed" -- retombee sans animal : stepRun remet le cavalier en selle (remountAfterMiss)
 		end
 	end
 	return reason
@@ -1623,8 +1699,8 @@ TameRemote.OnServerEvent:Connect(function(player, held)
 	end
 	local pressed = held and not run.Held
 	run.Held = held
-	if pressed and not run.Flight and now - run.LastLand >= GameConfig.Flight.Cooldown then
-		startLeap(run)
+	if pressed and not run.Flight then
+		tryLeap(run, now) -- en selle : le bouton lasso fait sauter (sans cible) ; en l'air : maintien = plongeon (Flight)
 	end
 end)
 
@@ -1649,13 +1725,16 @@ MoveRemote.OnServerEvent:Connect(function(player, direction)
 	run.Dir = direction > 0.1 and 1 or (direction < -0.1 and -1 or 0)
 end)
 
+-- Saut (Espace, glisser vers le haut, R2 / A) : v87, c'est le VRAI saut (vol, plongeon possible en l'air), toujours permis
+-- en selle. Cadence : un saut au plus par vol, puis Flight.Cooldown apres l'atterrissage (tryLeap).
 JumpRemote.OnServerEvent:Connect(function(player)
 	local run = runs[player]
 	if not run or not run.Active or run.JumpT or run.Flight then
 		return
 	end
-	run.JumpT = 0
-	perkAction(run, "Hop")
+	if tryLeap(run, os.clock()) then
+		perkAction(run, "Hop")
+	end
 end)
 
 -- BOUCLE DE COURSE
@@ -1708,7 +1787,7 @@ end
 -- IslandProgress.SEEN_RANGE m du cavalier est marque dans le profil, une fois par espece et par course (Progress.markSeen
 -- re-verifie : espece connue, une seule inscription, liste bornee). Jamais pendant le tutoriel ni l'entrainement.
 local function stepSeen(run, dt)
-	if run.Tutorial or run.Practice then
+	if run.Tutorial then
 		return
 	end
 	run.SeenT = (run.SeenT or 0) + dt
@@ -1739,7 +1818,7 @@ local function crateHit(run, c, animal)
 	local data = DataService.data(player)
 	local zone = c.Zone or run.Zone
 	local gain = 0
-	if data and not run.Practice then -- l'entrainement libre ne touche jamais aux pieces
+	if data then
 		local entitlements = passesOf[player]
 		local mult = Capacity.coinMultiplier(animal) * ((entitlements and entitlements.CoinsMult) or 1)
 		local value = Economy.crateValue(run.Distance, zone, mult)
@@ -1761,7 +1840,7 @@ local function crateHit(run, c, animal)
 			end
 		end
 	end
-	if data and not run.Practice then
+	if data then
 		Progress.event(player, { type = "crate" }) -- missions « ramasser des caisses » (serveur seulement)
 	end
 	UpdateRemote:FireClient(player, "CrateHit", {
@@ -1847,9 +1926,14 @@ local function stepRun(run, dt)
 		end
 	end
 
-	local ejected = false
-	if not flying and not LionBoss.active(run.Boss) and not run.Tutorial then
-		run.Anger, ejected = Rules.stepAnger(run.Anger, dt, animal)
+	-- Colere : jauge visuelle. Pleine => secousse de la monture (Rules.TANTRUM_TIME s), remise a zero, la course CONTINUE.
+	run.Tantrum = Rules.stepTantrum(run.Tantrum, dt)
+	if not flying and not run.Tantrum and not LionBoss.active(run.Boss) and not run.Tutorial then
+		local tantrumNow
+		run.Anger, tantrumNow = Rules.stepAnger(run.Anger, dt, animal)
+		if tantrumNow then
+			startTantrum(run)
+		end
 	end
 
 	run.Track:Animate(os.clock(), run.X, run.Z, dt)
@@ -1894,11 +1978,6 @@ local function stepRun(run, dt)
 				-- obstacle franchi en sautant (au-dessus de sa hauteur) : une seule fois par obstacle et par course
 				o.PerkJumped = run.Runs
 				perkAction(run, "Jump")
-				if run.Tutorial and not run.Practice then
-					if Tutorial.event(player, "ObstacleJumped", { Kind = o.Kind }) then
-						tutorialRefresh(run, true)
-					end
-				end
 			end
 		end
 		-- Caisses d'argent (D11) : contact par proximite, jamais bloquant (la course continue), consommees une seule fois.
@@ -1929,14 +2008,9 @@ local function stepRun(run, dt)
 		UpdateRemote:FireClient(player, "Zone", GameConfig.ZoneNames[zone] or zone)
 	end
 
-	local reason = Rules.endReason(crashed, ejected)
+	local reason = Rules.endReason(crashed)
 	if flightEnd == "Missed" and not reason and not run.Fall then
-		run.Fall = { T = 0, Speed = run.Speed, StartY = run.Flight and run.Flight.Y or 4 }
-		run.Flight = nil
-		clearRunaway(run)
-		setLassoPose(run, false)
-		stepFall(run, 0)
-		return
+		remountAfterMiss(run, run.Flight) -- v87 : un lasso rate n'est plus une defaite
 	end
 	if bossHit then
 		reason = "Boss"
@@ -2006,13 +2080,13 @@ local function startRun(player, mode)
 	end
 	run.LastRun = now
 	run.Runs += 1
-	-- Tutoriel : « Tutorial » (etapes 1 a 9), « Practice » (entrainement apres la fin, sans recompense) ou course normale.
+	-- Tutoriel : « Tutorial » tant qu'il n'est pas termine, sinon course normale.
 	-- Le mode est decide ICI par l'etat serveur : la demande du client ne peut pas forcer l'entrainement.
 	local tutorialMode = Tutorial.runMode(player, mode)
 	if tutorialMode then
 		mode = nil -- ni boss ni autre mode pendant l'entrainement
 	end
-	run.Tutorial, run.Practice = tutorialMode ~= nil, tutorialMode == "Practice"
+	run.Tutorial = tutorialMode ~= nil
 
 	-- La mission boss n'est proposee qu'une fois le niveau 5 de la savane rempli (hors boss) ; sinon course normale.
 	-- La jungle n'est jouable qu'apres la victoire contre le Lion ancestral (Access).
@@ -2041,6 +2115,7 @@ local function startRun(player, mode)
 			run.MagnetSpecies[id] = true
 		end
 	end
+	setTrackShown(run, true) -- la piste et le canon reviennent dans la scene (retires au hub)
 	run.Track:SetContext(data.Variants, data.BestDistance, run.Perks)
 	if run.Tutorial then
 		run.Track:Reset(os.time() + player.UserId + run.Runs * 977, nil, run.Cfg, TutorialCourse.newGenerator(run.Cfg))
@@ -2075,13 +2150,8 @@ local function startRun(player, mode)
 	placeAtStart(run, true)
 	run.Active = true
 	if run.Tutorial then
-		run.TutSpecies = Tutorial.lesson(player, not run.Practice) -- premier animal NOUVEAU : il ira dans un enclos du zoo
+		run.TutSpecies = Tutorial.lesson(player, true) -- premier animal NOUVEAU : un seul animal facile a lasser
 		run.TutSpec, run.TutSeen, run.TutReward, run.TutCaptured, run.TutFails = nil, 0, 0, {}, 0
-		if run.Practice then
-			Tutorial.countReplay(player)
-		else
-			Tutorial.enterRodeo(player) -- JOUER avant la fin de la visite du zoo : on passe directement a la zone de rodeo
-		end
 		tutorialRefresh(run, true)
 	end
 
@@ -2096,12 +2166,7 @@ local function startRun(player, mode)
 		Zone = GameConfig.ZoneNames[run.Zone],
 		SaveFailed = profile.Failed,
 		Tutorial = run.Tutorial,
-		Practice = run.Practice,
 	})
-	if run.Tutorial and not run.Practice then
-		Tutorial.event(player, "RunStarted", {}) -- etape « zone de rodeo » : la course d'entrainement a bien demarre
-		tutorialRefresh(run, true)
-	end
 	if profile.Failed then
 		UpdateRemote:FireClient(player, "Message", "Sauvegarde indisponible : cette partie ne sera pas enregistrée.")
 	end
@@ -2141,54 +2206,50 @@ RunRemote.OnServerEvent:Connect(function(player, mode)
 		end
 		return
 	end
-	startRun(player, (mode == "Boss" or mode == "Practice") and mode or nil)
+	startRun(player, mode == "Boss" and mode or nil)
 end)
 
--- Guide : le client ne peut valider AUCUNE etape. Ses seules demandes : « Ack » (bouton SUITE / COMPRIS, accepte seulement
--- sur les etapes a bouton), « Skip » (PASSER, accepte si Guide.canSkip : delai ou echecs mesures par le serveur), « Practice »
--- (revoir l'entrainement, tutoriel termine) et « Help » (renvoie l'etat). Toute autre valeur est ignoree.
+-- Guide : le client ne peut valider AUCUNE etape. Ses seules demandes : « Skip » (PASSER, toujours accepte tant que le
+-- tutoriel n'est pas termine) et « Help » (renvoie l'etat). Toute autre valeur est ignoree.
 GuideRemote.OnServerEvent:Connect(function(player, action)
 	if type(action) ~= "string" or not remoteAllowed(player, "Guide") then
 		return
 	end
-	if action == "Ack" then
-		Tutorial.ack(player)
-	elseif action == "Skip" then
+	if action == "Skip" then
 		Tutorial.skip(player)
-	elseif action == "Practice" then
-		local run = runs[player]
-		if run and not run.Active and Tutorial.runMode(player, "Practice") == "Practice" then
-			startRun(player, "Practice")
-		end
 	elseif action == "Help" then
 		Tutorial.push(player)
 	end
 end)
 
--- Evenements du tutoriel traites ici car ils pilotent la course ou le bateau.
+-- Evenements du tutoriel traites ici car ils pilotent la course.
 Tutorial.setListener(function(player, kind, step, state)
 	local run = runs[player]
 	if kind == "Coins" then
-		Progress.push(player) -- dotation de la premiere amelioration : solde affiche a jour
+		Progress.push(player) -- bonus de depart : solde affiche a jour
 		return
 	end
 	if not run or not step then
 		return
 	end
-	if step.Number == 3 and state.Step == 4 then
-		-- le zoo est vu : la course d'entrainement demarre toute seule (le joueur est conduit a la zone de rodeo)
-		task.delay(Guide.AUTO_START_DELAY, function()
-			local current = runs[player]
-			if current == run and not run.Active and run.InHub and Tutorial.step(player) == 4 then
-				startRun(player, nil)
-			end
-		end)
-	elseif state.Step >= 10 and run.Active and run.Tutorial and not run.Practice then
-		endRun(run, "TutorialDone") -- etape de course passee : la course d'entrainement s'arrete proprement
-	elseif step.Number == 10 and not run.Active then
-		enterHub(player) -- recapitulatif lu : retour au bateau pour les etapes du zoo
+	if state.Step >= Guide.FINISHED and run.Active and run.Tutorial then
+		endRun(run, "TutorialDone") -- arrivee ou PASSER : la course d'entrainement s'arrete proprement (retour au hub cote client)
 	end
 end)
+
+-- Premiere connexion : le joueur est place directement au depart de la plaine d'entrainement (aucun ecran de hub).
+-- Un tutoriel en cours repart de la meme facon (la course est courte). Delai court : le client a recu « Loaded ».
+local function tutorialLaunch(player)
+	if not Tutorial.active(player) then
+		return
+	end
+	task.delay(0.6, function()
+		local run = runs[player]
+		if run and not run.Active and player.Parent and Tutorial.active(player) then
+			startRun(player, nil)
+		end
+	end)
+end
 
 -- FILET DE SECURITE (anti-vide) : un sol de secours avec le point d'apparition par defaut, et un controle periodique.
 -- Cause traitee : a la connexion/reapparition, le bateau du hub se construit en differe (chargement d'assets) ; sans sol,
@@ -2249,7 +2310,7 @@ local function recoverFromVoid(player, run)
 	humanoid.PlatformStand = false
 	local hub = hubs[player]
 	if hub and hub.Model and #run.VoidHits < 2 then
-		root.CFrame = CFrame.new(hub.Origin + Vector3.new(0, 7, 0))
+		root.CFrame = CFrame.new(hubStandPos(hub))
 	else
 		root.CFrame = CFrame.new(LOBBY_POS + Vector3.new(0, 4, 0)) -- sol de secours : plus de chute en boucle
 	end
@@ -2354,6 +2415,7 @@ local function onCharacter(player, character)
 	run.JumpT = nil
 	run.Active = false
 	if GameConfig.Pause.Zoo then
+		setTrackShown(run, true)
 		placeAtStart(run, true)
 		applyVisuals(run)
 	else
@@ -2365,9 +2427,11 @@ local function onCharacter(player, character)
 			Coins = profile.Data.Coins,
 			Best = profile.Data.BestDistance,
 			SaveFailed = profile.Failed,
+			Ephemeral = profile.Ephemeral == true,
 			ZooPaused = GameConfig.Pause.Zoo,
 		})
 		Tutorial.push(player)
+		tutorialLaunch(player)
 	end
 end
 
@@ -2446,10 +2510,12 @@ local function onPlayerAdded(player)
 				Coins = profile.Data.Coins,
 				Best = profile.Data.BestDistance,
 				SaveFailed = profile.Failed,
+				Ephemeral = profile.Ephemeral == true,
 				ZooPaused = GameConfig.Pause.Zoo,
 			})
 			Progress.push(player)
 			Tutorial.push(player) -- reprise : l'etape en cours (sauvegardee) est reaffichee
+			tutorialLaunch(player)
 		end
 	end)
 	if player.Character then
@@ -2469,7 +2535,6 @@ Players.PlayerRemoving:Connect(function(player)
 	confirmedOf[player] = nil
 	remoteWindows[player] = nil
 	creating[player] = nil
-	Tutorial.release(player)
 	Progress.clearOwnedPasses(player)
 	local run = runs[player]
 	if run then
@@ -2518,7 +2583,7 @@ do
 			-- verrou de session non confirme : recu mis en attente (NotProcessedYet), rejoue a la reprise du verrou
 			canCredit = function(userId)
 				local p = Players:GetPlayerByUserId(userId)
-				return p ~= nil and DataService.canCredit(p)
+				return p ~= nil and not DataService.isEphemeral(p) and DataService.canCredit(p) -- mode test Studio : aucun achat reel
 			end,
 			dataOf = function(userId)
 				local p = Players:GetPlayerByUserId(userId)

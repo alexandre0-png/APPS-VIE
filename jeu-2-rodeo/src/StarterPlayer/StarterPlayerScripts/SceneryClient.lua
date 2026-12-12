@@ -1,11 +1,15 @@
 -- SceneryClient : construit le decor du parcours COTE CLIENT (rien n'est replique) a partir du plan pur Scenery.lua.
--- - segments cur-SegmentsBehind .. cur+SegmentsAhead (meme fenetre que Track:Update), construits progressivement
+-- Decor v3 : plaine large entre deux falaises en strates (Canyon.lua), sol craquele, arbres voxel ; materiau lisse par defaut
+-- (aplats pastel), materiau par objet si le plan en donne un (neige des sommets, glace polaire).
+-- - segments cur-Scenery.Behind .. cur+Scenery.Ahead (fenetre du decor), construits progressivement
 --   (<= PerFrame pieces par image) et rendus au pool derriere le joueur (jamais Destroy en course) ;
 -- - budgets de pieces : 400 (PC) / 180 (mobile), culling par distance, horizon (anneau de montagnes) qui suit le joueur ;
 -- - modeles approuves (Assets.Decor, copies par le serveur dans ReplicatedStorage.WildRushDecor) quand ils sont legers
 --   et presents, sinon formes procedurales low poly colorees (aucun crash si absents).
--- Entrees : attributs du joueur poses par Track (RunSeed, RunZones, TrackOriginX) ; mode "run" / "hub" (WildRushClient).
--- Aucune regle de jeu : le decor est sans collision (CanCollide / CanQuery / CanTouch = false).
+-- Entrees : attributs du joueur poses par Track (RunSeed, RunZones, TrackOriginX, RunCourseEnd = mur transversal de la
+-- course de tutoriel) ; mode "run" / "hub" (WildRushClient).
+-- Aucune regle de jeu : le decor est sans collision (CanCollide / CanQuery / CanTouch = false). Les falaises « bloquent »
+-- par construction : leur pied est toujours au-dela de la borne laterale du serveur (FieldHalf, Behaviour.bounds).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -34,6 +38,7 @@ local state = {
 	Seed = nil,
 	OriginX = 0,
 	Zones = nil,
+	CloseAt = nil,
 	Segs = {}, -- [index] = { Items = { { Item, Parts = {}, Built, Queued, Cost } } }
 	Queue = {},
 	QueueHead = 1,
@@ -60,7 +65,7 @@ local function newPart(shape)
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CastShadow = false
-	part.Material = Enum.Material.Plastic
+	part.Material = Enum.Material.SmoothPlastic
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	if shape == "Ball" then
@@ -90,6 +95,22 @@ end
 
 local function rgb(c)
 	return Color3.fromRGB(c[1], c[2], c[3])
+end
+
+local MATERIALS = {}
+local function materialFor(name)
+	if not name then
+		return Enum.Material.SmoothPlastic
+	end
+	local m = MATERIALS[name]
+	if m == nil then
+		local ok, value = pcall(function()
+			return Enum.Material[name]
+		end)
+		m = ok and value or Enum.Material.SmoothPlastic
+		MATERIALS[name] = m
+	end
+	return m
 end
 
 local function placePart(part, data, origin, color, cast)
@@ -168,6 +189,12 @@ local function buildAsset(item, kind, key, origin)
 		if ext.Y > 0 then
 			model:ScaleTo((kind.H * item.Scale) / ext.Y * (model:GetScale() or 1))
 		end
+		-- garde-fou : un modele plat ou mal proportionne (hauteur minuscule => facteur d'echelle enorme) ne doit jamais
+		-- devenir une piece geante qui recouvre la plaine ou la camera ; il repasse en forme procedurale pour toujours
+		local scaled = model:GetExtentsSize()
+		if not Scenery.assetSizeOk(kind, item.Scale, scaled.X, scaled.Y, scaled.Z) then
+			error("modele hors gabarit")
+		end
 		local pivot = model:GetPivot()
 		local box, size = model:GetBoundingBox()
 		local localCenter = pivot:PointToObjectSpace(box.Position)
@@ -179,6 +206,10 @@ local function buildAsset(item, kind, key, origin)
 		model.Parent = state.Folder
 	end)
 	if not ok then
+		pcall(function()
+			model:Destroy()
+		end)
+		state.AssetInfo[key] = false -- plus jamais ce modele : forme procedurale
 		return nil
 	end
 	return { Model = model, Key = key, Cost = info.Parts }
@@ -208,20 +239,13 @@ local function buildItem(entry)
 			return
 		end
 	end
-	local cast = state.Quality == "High" and item.Plane >= 2
-	local material = nil
-	if kind.Ground and item.Kind == "Patch" then
-		local ok, m = pcall(function()
-			return Enum.Material[GameConfig.ZoneMaterials[item.Zone] or "Grass"]
-		end)
-		material = ok and m or nil
-	end
+	-- ombres : arbres, rochers et falaises (PC) ; jamais les dalles de sol ni les details minuscules
+	local cast = state.Quality == "High" and item.Plane >= 2 and item.Kind ~= "Vine"
+	local material = materialFor(item.Material)
 	for _, data in ipairs(Scenery.parts(item)) do
 		local part = acquire(data.Shape)
 		placePart(part, data, origin, rgb(Scenery.partColor(item.Zone, data.Color, item.Shade)), cast)
-		if material then
-			part.Material = material
-		end
+		part.Material = material
 		part.Parent = state.Folder
 		table.insert(entry.Parts, { Part = part, Shape = data.Shape })
 	end
@@ -394,8 +418,12 @@ local function refreshSegments(z)
 	end
 	for index = lo, hi do
 		if not state.Segs[index] then
-			local plan =
-				Scenery.segmentPlan(state.Seed, index, GameConfig, { Quality = state.Quality, Zones = state.Zones })
+			local plan = Scenery.segmentPlan(
+				state.Seed,
+				index,
+				GameConfig,
+				{ Quality = state.Quality, Zones = state.Zones, CloseAt = state.CloseAt }
+			)
 			local seg = { Items = {} }
 			for _, item in ipairs(plan) do
 				table.insert(seg.Items, { Item = item, Parts = {}, Built = false, Queued = false, Cost = 0 })
@@ -446,13 +474,17 @@ local function step(dt)
 		state.Attr = 0
 		local seed = player:GetAttribute("RunSeed")
 		local originX = player:GetAttribute("TrackOriginX") or 0
+		local closeAt = player:GetAttribute("RunCourseEnd")
+		if type(closeAt) ~= "number" or closeAt <= 0 then
+			closeAt = nil
+		end
 		if type(seed) ~= "number" then
 			return
 		end
-		if seed ~= state.Seed or originX ~= state.OriginX then
+		if seed ~= state.Seed or originX ~= state.OriginX or closeAt ~= state.CloseAt then
 			clearAll()
 			clearHorizon()
-			state.Seed, state.OriginX = seed, originX
+			state.Seed, state.OriginX, state.CloseAt = seed, originX, closeAt
 			state.Zones = Scenery.parseZones(player:GetAttribute("RunZones"))
 			state.Manage, state.Cull = MANAGE_INTERVAL, CULL_INTERVAL
 			buildHorizon()

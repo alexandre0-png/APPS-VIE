@@ -1,0 +1,78 @@
+{
+ "barrel_pair": {
+  "id": "107428155557673",
+  "state": "Approved"
+ },
+ "bench_park": {
+  "id": "111026022818017",
+  "state": "Approved"
+ },
+ "bridge": {
+  "id": "114934420086785",
+  "state": "Approved"
+ },
+ "bush_round": {
+  "id": "75626376381000",
+  "state": "Approved"
+ },
+ "crate_stack": {
+  "id": "106748682704762",
+  "state": "Approved"
+ },
+ "fence": {
+  "id": "140408442856138",
+  "state": "Approved"
+ },
+ "fence_gate": {
+  "id": "133979831256339",
+  "state": "Approved"
+ },
+ "flag_banner": {
+  "id": "138453260076216",
+  "state": "Approved"
+ },
+ "flowerbed": {
+  "id": "101510385871814",
+  "state": "Approved"
+ },
+ "fountain": {
+  "id": "133738679673834",
+  "state": "Approved"
+ },
+ "hay_bale": {
+  "id": "128082340241032",
+  "state": "Approved"
+ },
+ "lantern_post": {
+  "id": "91410728826528",
+  "state": "Approved"
+ },
+ "nest": {
+  "id": "132642365701184",
+  "state": "Approved"
+ },
+ "path_tile": {
+  "id": "76244445239247",
+  "state": "Approved"
+ },
+ "rock_cluster_a": {
+  "id": "85900053186042",
+  "state": "Approved"
+ },
+ "rock_cluster_b": {
+  "id": "95986431822172",
+  "state": "Approved"
+ },
+ "rock_small": {
+  "id": "99101393472055",
+  "state": "Approved"
+ },
+ "sign_base": {
+  "id": "94092682688830",
+  "state": "Approved"
+ },
+ "well_roofed": {
+  "id": "109171277598148",
+  "state": "Approved"
+ }
+}

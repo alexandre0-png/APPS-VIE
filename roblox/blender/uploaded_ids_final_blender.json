@@ -1,0 +1,74 @@
+{
+ "fbx": {
+  "arena_colosseum": {
+   "id": "82892534145235",
+   "state": "Approved"
+  },
+  "conveyor_belt_wide": {
+   "id": "106219607473512",
+   "state": "Approved"
+  },
+  "conveyor_end": {
+   "id": "97551560077039",
+   "state": "Approved"
+  },
+  "fx_aura_celeste": {
+   "id": "126051712128435",
+   "state": "Approved"
+  },
+  "grand_oeuf": {
+   "id": "105937533403248",
+   "state": "Approved"
+  },
+  "guards_bear_zed": {
+   "id": "105153856623240",
+   "state": "Approved"
+  },
+  "guards_dog_gus": {
+   "id": "114770034176211",
+   "state": "Approved"
+  },
+  "guards_wolf_mara": {
+   "id": "75213017939108",
+   "state": "Approved"
+  },
+  "mob_meduse_brumeuse": {
+   "id": "93157278836485",
+   "state": "Approved"
+  },
+  "ui_mutation_celeste": {
+   "id": "116931381356548",
+   "state": "Approved"
+  }
+ },
+ "decal": {
+  "fx_aura_celeste": {
+   "id": "137704705181037",
+   "state": "Approved"
+  },
+  "guards_bear_zed": {
+   "id": "102830431407341",
+   "state": "Approved"
+  },
+  "guards_dog_gus": {
+   "id": "75563523342704",
+   "state": "Approved"
+  },
+  "guards_wolf_mara": {
+   "id": "86744764269293",
+   "state": "Approved"
+  },
+  "mob_meduse_brumeuse": {
+   "id": "120210927717542",
+   "state": "Approved"
+  },
+  "pierre_clair": {
+   "id": "107000059120476",
+   "state": "Approved"
+  },
+  "ui_mutation_celeste": {
+   "id": "107371310056508",
+   "state": "Approved"
+  }
+ }
+}

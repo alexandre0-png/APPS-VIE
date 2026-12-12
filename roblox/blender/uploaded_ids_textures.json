@@ -1,0 +1,50 @@
+{
+ "tex_bois": {
+  "id": "86073055670526",
+  "state": "Approved"
+ },
+ "tex_coquille": {
+  "id": "100917487332735",
+  "state": "Approved"
+ },
+ "tex_crepi": {
+  "id": "84877902628183",
+  "state": "Approved"
+ },
+ "tex_ecorce": {
+  "id": "75447102408261",
+  "state": "Approved"
+ },
+ "tex_herbe": {
+  "id": "106137902707112",
+  "state": "Approved"
+ },
+ "tex_metal": {
+  "id": "124258798760604",
+  "state": "Approved"
+ },
+ "tex_pierre": {
+  "id": "139087657363856",
+  "state": "Approved"
+ },
+ "tex_rocher": {
+  "id": "136294181330000",
+  "state": "Approved"
+ },
+ "tex_terre": {
+  "id": "108780952429433",
+  "state": "Approved"
+ },
+ "tex_tissu": {
+  "id": "109007345333819",
+  "state": "Approved"
+ },
+ "tex_tuile": {
+  "id": "84956760814466",
+  "state": "Approved"
+ },
+ "house_l2_v2": {
+  "id": "97776279276758",
+  "state": "Approved"
+ }
+}

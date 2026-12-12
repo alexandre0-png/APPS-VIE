@@ -84,6 +84,60 @@ Model.STYLE_NAMES = {
 	winter = "Hivernal",
 }
 
+-- ETAT DU PANNEAU ------------------------------------------------------------------------------------------
+-- Le panneau doit TOUJOURS dire quelque chose : chargement, indisponible (profil en echec, zoo en echec, vue absente
+-- ou vide apres VIEW_TIMEOUT secondes) ou pret. Jamais un rectangle vide.
+Model.VIEW_TIMEOUT = 4
+Model.TITLE = "ZOO"
+Model.LOADING_TEXT = "Chargement du zoo…"
+Model.UNAVAILABLE_TEXT = "Zoo indisponible : la sauvegarde n'a pas pu être chargée"
+Model.STUDIO_BANNER = "Mode test Studio : rien n'est sauvegardé"
+
+-- Une vue exploitable porte au moins le menu, les habitats et le plan.
+function Model.isUsableView(view)
+	return type(view) == "table"
+		and view.Failed ~= true
+		and type(view.Menu) == "table"
+		and type(view.Habitats) == "table"
+		and type(view.Layout) == "table"
+end
+
+-- view : derniere vue recue (ou nil) ; waited : secondes depuis l'ouverture sans vue.
+-- Retour : { Kind = "loading" | "unavailable" | "ready", Title, Text, CanRetry, Banner? }.
+function Model.panelState(view, waited)
+	if view == nil then
+		if (tonumber(waited) or 0) >= Model.VIEW_TIMEOUT then
+			return { Kind = "unavailable", Title = Model.TITLE, Text = Model.UNAVAILABLE_TEXT, CanRetry = true }
+		end
+		return { Kind = "loading", Title = Model.TITLE, Text = Model.LOADING_TEXT, CanRetry = false }
+	end
+	if not Model.isUsableView(view) then
+		return { Kind = "unavailable", Title = Model.TITLE, Text = Model.UNAVAILABLE_TEXT, CanRetry = true }
+	end
+	return {
+		Kind = "ready",
+		Title = Model.TITLE,
+		CanRetry = false,
+		Banner = view.Ephemeral == true and Model.STUDIO_BANNER or nil,
+	}
+end
+
+-- Luminance relative (WCAG) et rapport de contraste de deux couleurs { r, g, b } 0-255 : controle de lisibilite.
+local function channel(v)
+	local c = v / 255
+	return c <= 0.03928 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4
+end
+function Model.contrast(a, b)
+	local function lum(c)
+		return 0.2126 * channel(c[1]) + 0.7152 * channel(c[2]) + 0.0722 * channel(c[3])
+	end
+	local la, lb = lum(a), lum(b)
+	if la < lb then
+		la, lb = lb, la
+	end
+	return (la + 0.05) / (lb + 0.05)
+end
+
 function Model.styleName(id)
 	return Model.STYLE_NAMES[id] or tostring(id or "—")
 end

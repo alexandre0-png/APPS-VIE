@@ -32,6 +32,7 @@ Profile.STARTER_ZONE = "Savanna"
 Profile.MAX_TIME = 9e9 -- horodatage Unix borne (annee 2255) : MuleUntil, FirstSeen, MissionsRefreshAt
 Profile.MAX_CHALLENGES = 8 -- defis quotidiens suivis dans le profil
 Profile.TUTORIAL_DONE = 14 -- valeur de Tutorial.Step quand le tutoriel est termine (egale a Guide.FINISHED)
+Profile.TUTORIAL_MINI = "Mini" -- drapeau du tutoriel minimal (egal a Guide.MINI_FLAG) : sans lui, une etape < 14 = ancien tutoriel
 
 -- Tous les champs du profil sont écrits uniquement par le serveur.
 Profile.SERVER_ONLY = {
@@ -224,7 +225,7 @@ function Profile.default()
 		ExclusiveAnimals = {},
 		UnlockedIslands = {},
 		GuideDone = {},
-		Tutorial = { Step = 1, Flags = {}, Replays = 0, Species = "" },
+		Tutorial = { Step = 1, Flags = { Profile.TUTORIAL_MINI }, Replays = 0, Species = "" },
 		BossReplay = { Day = 0, Count = 0 },
 		MuleUntil = 0,
 		FirstSeen = 0,
@@ -554,13 +555,24 @@ end
 
 function Profile.cleanTutorial(value, src)
 	local raw = type(value) == "table" and value or {}
+	local flags = cleanNames(raw.Flags, nil, 8)
 	local step = boundedInt(raw.Step, Profile.TUTORIAL_DONE, nil)
 	if step == nil or step < 1 then
-		step = hasLegacyProgress(type(src) == "table" and src or {}) and Profile.TUTORIAL_DONE or 1
+		-- pas d'etat : ancien profil avec progression = termine ; nouveau profil = tutoriel minimal (drapeau « Mini »)
+		if hasLegacyProgress(type(src) == "table" and src or {}) then
+			step = Profile.TUTORIAL_DONE
+		else
+			step = 1
+			if not table.find(flags, Profile.TUTORIAL_MINI) and #flags < 8 then
+				table.insert(flags, Profile.TUTORIAL_MINI)
+			end
+		end
+	elseif step < Profile.TUTORIAL_DONE and (step > 3 or not table.find(flags, Profile.TUTORIAL_MINI)) then
+		step = Profile.TUTORIAL_DONE -- MIGRATION : ancien tutoriel (13 etapes) en cours = termine, jamais bloque
 	end
 	return {
 		Step = step,
-		Flags = cleanNames(raw.Flags, nil, 8),
+		Flags = flags,
 		Replays = boundedInt(raw.Replays, 1000, 0),
 		Species = (type(raw.Species) == "string" and #raw.Species <= Profile.MAX_NAME_LENGTH) and raw.Species or "",
 	}

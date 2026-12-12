@@ -66,10 +66,10 @@ check("3 phases", #C.Phases == 3)
 -- couloirs --------------------------------------------------------------------------------------------------------
 check(
 	"laneAt centre",
-	LionBoss.laneAt(-25, cfg) == 1
-		and LionBoss.laneAt(25, cfg) == 6
-		and LionBoss.laneAt(-5, cfg) == 3
-		and LionBoss.laneAt(4, cfg) == 4
+	LionBoss.laneAt(-35, cfg) == 1
+		and LionBoss.laneAt(35, cfg) == 6
+		and LionBoss.laneAt(-7, cfg) == 3
+		and LionBoss.laneAt(5, cfg) == 4
 )
 check(
 	"laneAt borne et NaN",

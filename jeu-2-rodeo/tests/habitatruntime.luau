@@ -327,23 +327,26 @@ check(
 )
 check("sans avantage : meme table (comportement identique)", PerkRuntime.effectiveAnimal(baseBuf, nil) == baseBuf)
 check("niveau 0 : meme table", PerkRuntime.effectiveAnimal(baseBuf, { Level = 0 }) == baseBuf)
-local function ejectTime(animal)
+-- temps avant la premiere SECOUSSE (colere pleine : la monture se secoue, la jauge repart de zero, aucune ejection)
+local function tantrumTime(animal)
 	local anger, t = 0, 0
 	while t < 120 do
 		t += 1 / 60
-		local ejected
-		anger, ejected = Rules.stepAnger(anger, 1 / 60, animal)
-		if ejected then
-			return t
+		local tantrum
+		anger, tantrum = Rules.stepAnger(anger, 1 / 60, animal)
+		if tantrum then
+			return t, anger
 		end
 	end
-	return t
+	return t, anger
 end
-local tBase, tPerk = ejectTime(baseBuf), ejectTime(effBuf)
+local tBase, aBase = tantrumTime(baseBuf)
+local tPerk, aPerk = tantrumTime(effBuf)
 check("la colere met plus longtemps a monter (~ +3 s / 0,75)", tPerk - tBase > 3.5 and tPerk - tBase < 4.5)
+check("colere pleine : jauge remise a zero dans les deux cas (secousse, pas d'ejection)", aBase == 0 and aPerk == 0)
 check("angerRatio : plus bas avec l'avantage", Rules.angerRatio(6, effBuf) < Rules.angerRatio(6, baseBuf))
 check("AngerRateMult conserve", effBuf.AngerRateMult == baseBuf.AngerRateMult)
--- ejection : bonus de colere borne pour TOUTES les especes jouables et tous les niveaux
+-- colere : bonus borne pour TOUTES les especes jouables et tous les niveaux
 local angerOk, capsOk = true, true
 for id, animal in pairs(Animals) do
 	for level = 1, 9 do
@@ -646,6 +649,30 @@ do
 		"colere : sans perk inchangee",
 		PerkRuntime.angerAfterEat(5, nil) == 5 and PerkRuntime.angerAfterEat(5, {}) == 5
 	)
+	do
+		-- manger repousse la prochaine SECOUSSE (colere pleine) : jamais une fin de course
+		local lion = Animals.Lion or baseBuf
+		local function nextTantrum(eatAt)
+			local anger, t = 0, 0
+			while t < 120 do
+				t += 1 / 60
+				if eatAt and math.abs(t - eatAt) < 0.5 / 60 then
+					anger = PerkRuntime.angerAfterEat(anger, pl5)
+				end
+				local fired
+				anger, fired = Rules.stepAnger(anger, 1 / 60, lion)
+				if fired then
+					return t
+				end
+			end
+			return t
+		end
+		local plain, fed = nextTantrum(nil), nextTantrum(lion.AngerTime * 0.5)
+		check(
+			"manger : la prochaine secousse arrive plus tard (~ AngerOnEatSeconds / AngerRateMult)",
+			fed - plain > 1.5 and fed - plain < 2 / (lion.AngerRateMult or 1) + 0.1
+		)
+	end
 	check(
 		"pieces : action Eat > 0 pour le niveau 7, plafond du registre respecte",
 		PerkRuntime.actionCoins(PerkRuntime.fromState(stateWith({ Lion = 7 })).Lion, "Eat") > 0

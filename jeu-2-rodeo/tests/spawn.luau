@@ -240,6 +240,132 @@ do
 	)
 end
 
+-- v87 (retour Studio « pas assez d'animaux, et parfois tous regroupes ») : DENSITE et DISPERSION sur la vraie piste
+-- (GameConfig : rangees d'obstacles reelles), 50 graines x 40 segments.
+do
+	local C = Spawner.CONFIG
+	local OLD_START, OLD_END = 0.5, 2.5 -- densites d'avant v87 (animaux attendus par segment)
+	check("densite : depart >= 4 x l'ancienne", Spawner.density(0) >= 4 * OLD_START)
+	check("densite : fin >= 2 x l'ancienne", Spawner.density(C.DensityRampSegments) >= 2 * OLD_END)
+	check(
+		"budget d'instances : MaxPerSegment x segments vivants <= 40 modeles",
+		C.MaxPerSegment * Segments.ringSize(GameConfig) <= 40
+	)
+	check("espacement minimal configure (>= 6 studs)", C.MinSpacing >= 6 and C.LaneWidth == GameConfig.LaneWidth)
+	local early, earlySegs, late, lateSegs = 0, 0, 0, 0
+	local spreadOk, minDistOk, laneOk, clusterOk, herds = true, true, true, true, 0
+	local worstStd, worstMin, worstMsg = math.huge, math.huge, ""
+	for seed = 1, 50 do
+		local gen = Segments.newGenerator(seed * 7703 + 11, AnimalConfig.Animals, GameConfig)
+		for _ = 1, 40 do
+			local seg = gen:Next()
+			local list = seg.Animals
+			local n = #list
+			if seg.Index < 10 then
+				early += n
+				earlySegs += 1
+			elseif seg.Index >= 30 then
+				late += n
+				lateSegs += 1
+			end
+			-- distance minimale entre deux animaux du segment
+			for i = 1, n do
+				for j = i + 1, n do
+					local d = math.sqrt((list[i].X - list[j].X) ^ 2 + (list[i].Z - list[j].Z) ^ 2)
+					if d < worstMin then
+						worstMin = d
+					end
+					if d < C.MinSpacing - 1e-6 then
+						minDistOk = false
+					end
+					if list[i].Name == list[j].Name and d <= C.HerdSpread + GameConfig.LaneWidth + 1 then
+						herds += 1
+					end
+				end
+			end
+			if n >= 3 then
+				-- jamais tous au meme endroit
+				-- (ecart-type de la position 2D : distance quadratique moyenne au centre du groupe d'animaux)
+				local mx, mz = 0, 0
+				for _, a in ipairs(list) do
+					mx += a.X
+					mz += a.Z
+				end
+				mx /= n
+				mz /= n
+				local var = 0
+				for _, a in ipairs(list) do
+					var += (a.X - mx) ^ 2 + (a.Z - mz) ^ 2
+				end
+				local std = math.sqrt(var / n)
+				if std < worstStd then
+					worstStd = std
+					worstMsg = string.format("graine %d segment %d (%d animaux)", seed, seg.Index, n)
+				end
+				if std < 10 then
+					spreadOk = false
+				end
+				local lanes = {}
+				local distinct = 0
+				for _, a in ipairs(list) do
+					if not lanes[a.Lane] then
+						lanes[a.Lane] = true
+						distinct += 1
+					end
+				end
+				if distinct < 2 then
+					laneOk = false
+				end
+				-- au plus un troupeau (HerdMax) entasse : voisins a moins de 12 studs (le pire seulement si deux groupes se frolent)
+				for _, a in ipairs(list) do
+					local near = 0
+					for _, b in ipairs(list) do
+						if math.sqrt((a.X - b.X) ^ 2 + (a.Z - b.Z) ^ 2) < 12 then
+							near += 1
+						end
+					end
+					if near > C.HerdMax + 1 then
+						clusterOk = false
+					end
+				end
+			end
+		end
+	end
+	local earlyAvg, lateAvg = early / earlySegs, late / lateSegs
+	check(string.format("densite reelle : debut %.2f animaux / segment (>= 2, ancien ~0,7)", earlyAvg), earlyAvg >= 2)
+	check(
+		string.format("densite reelle : fin %.2f animaux / segment (4 a 8, soit un animal tous les 19-38 m)", lateAvg),
+		lateAvg >= 4 and lateAvg <= 8
+	)
+	check(
+		string.format(
+			"dispersion : ecart-type de la position >= 10 studs des 3 animaux (pire %.1f, %s)",
+			worstStd,
+			worstMsg
+		),
+		spreadOk
+	)
+	check(
+		string.format("dispersion : distance minimale entre deux animaux >= MinSpacing (pire %.1f)", worstMin),
+		minDistOk
+	)
+	check("dispersion : au moins 2 couloirs differents des 3 animaux", laneOk)
+	check("dispersion : jamais plus d'un troupeau entasse (voisins a moins de 12 studs)", clusterOk)
+	check("petits troupeaux : des animaux de la meme espece cote a cote apparaissent (" .. herds .. ")", herds > 50)
+end
+
+-- L'animal de depart garanti reste : le segment 0 a toujours au moins un animal, sur 200 graines
+do
+	local ok = true
+	for seed = 1, 200 do
+		local gen = Segments.newGenerator(seed * 31 + 3, AnimalConfig.Animals, GameConfig)
+		if #gen:Next().Animals < 1 then
+			ok = false
+		end
+	end
+	check("segment de depart : toujours au moins un animal (200 graines)", ok)
+end
+
 print(("Spawner : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then
 	process.exit(1)
