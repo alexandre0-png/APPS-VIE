@@ -60,9 +60,9 @@ function Config.oldTier(t)
 end
 -- Seuils d'effets indexés par rareté (remplacent tous les `tier >= N` codés en dur ; test grep dans tests/run.luau).
 -- shine : brillance du bandeau ; announce : annonce serveur, grande révélation ; aura : cercle runique ; pillar : pilier de lumière ;
--- beam : faisceau de portage ; serverBanner / globalBanner : annonces (lot 10) ; rareCine : cinématique « premier rare » ; belt2s : anti-monopole du tapis ;
+-- beam : faisceau de portage ; serverBanner / globalBanner : annonces (lot 10) ; rareCine : cinématique « premier rare » ;
 -- ability : capacité animée des pets ; secret : son et effet « secret » de la rareté ; fullCine : grande cinématique d'éclosion.
-Config.TIER_GATE = { shine = 4, announce = 5, aura = 5, pillar = 6, beam = 5, serverBanner = 7, globalBanner = 8, rareCine = 5, belt2s = 5, ability = 4, secret = 7, fullCine = 7 }
+Config.TIER_GATE = { shine = 4, announce = 5, aura = 5, pillar = 6, beam = 5, serverBanner = 7, globalBanner = 8, rareCine = 5, ability = 4, secret = 7, fullCine = 7 }
 function Config.tierAtLeast(tier, gate)
 	local g = Config.TIER_GATE[gate]
 	return type(tier) == "number" and tier == tier and type(g) == "number" and tier >= g
@@ -163,10 +163,10 @@ Config.INCOME_GROWTH_MIN = 1.8
 -- Épique vers 5-8 min, Légendaire vers 15-20 min, Mythique après ~1 h, Cosmique après plusieurs heures ; première renaissance vers 1 h.
 Config.START_COINS = 50
 Config.FIRST_EGG_SECONDS = 12 -- lot 9 : l'œuf de départ (gratuit) éclot en 12 s (cible : première éclosion entre 10 et 15 s)
-Config.EGG_PRICE = { 45, 99, 220, 26000, 7500000, 609975778, 42933105815, 75000000000, 0, 1800000000000 } -- lot 9 : 10 raretés recalibrées (tests/Economy.lua, tools/sim_economy.py) ; Exclusif (9) jamais en pièces ; lot 16 : Mythique et Ultra Rare réajustés (RYTHME_NOTES.md)
--- Lot 8A (B.3) : la boutique vend les raretés 1 à SHOP_MAX_TIER ; Mythique et Cosmique ne s'achètent qu'au tapis du marché (rareté visible, prix x 0,6).
-Config.SHOP_MAX_TIER = 10 -- mission Monde : plus AUCUN tapis, la boutique d'œufs vend toutes les raretés payables en pièces (prix 0 = jamais en pièces : Exclusif) ; avant : 6 -- lot 9 : la boutique vend jusqu'au Mythique (sans lui, la maison stagnait entre 1 et 3 jours de jeu) ; Ultra Rare et au-delà : tapis seulement
-Config.HATCH = { 18, 20, 30, 106.14, 450, 527, 560, 600, 600, 900 } -- secondes (lot 9 : recalibrées ; l'œuf de départ éclot en Config.FIRST_EGG_SECONDS ; lot 16 : Épique, Mythique, Ultra Rare)
+Config.EGG_PRICE = { 45, 99, 132, 26000, 7500000, 609975778, 42933105815, 45000000000, 0, 1080000000000 } -- lot 9 : 10 raretés recalibrées (tests/Economy.lua, tools/sim_economy.py) ; Exclusif (9) jamais en pièces ; lot 16 : Mythique et Ultra Rare réajustés (RYTHME_NOTES.md) ; sans tapis : Rare 220 -> 132, Secret 75 Md -> 45 Md, Divin 1,8 T -> 1,08 T (anciens prix effectifs du tapis, x 0,6 ; prix validés par la règle (3), affichés par le kiosque)
+-- La boutique d'œufs vend les raretés 1 à SHOP_MAX_TIER (offres fixes : rareté et prix affichés, aucun tirage payant).
+Config.SHOP_MAX_TIER = 10 -- mission Monde : la boutique d'œufs vend toutes les raretés payables en pièces (prix 0 = jamais en pièces : Exclusif)
+Config.HATCH = { 18, 20, 20, 106.14, 450, 527, 560, 600, 600, 900 } -- secondes (lot 9 : recalibrées ; l'œuf de départ éclot en Config.FIRST_EGG_SECONDS ; lot 16 : Épique, Mythique, Ultra Rare ; sans tapis : Rare 30 -> 20 s)
 
 -- tier, emoji (UI), nom, revenu/s, couleur du modèle 3D, oreilles, extra
 Config.PETS = {
@@ -410,7 +410,7 @@ Config.EVOLUTION = {
 }
 
 -- Rivaux PNJ : poids de tirage des œufs (par rareté), vitesses des gardiens en studs/s
--- (le joueur démarre à 16 : il doit s'entraîner sur le tapis pour battre Mara puis Zed)
+-- (le joueur démarre à 16 : il doit s'entraîner pour battre Mara puis Zed)
 Config.RIVALS = {
 	{ name = "Gus", emoji = "🤠", stars = 1, guards = 1, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, guardSpeed = 9.5, patrolSpeed = 4.5, viewDist = 16, viewAngle = 80, hearRadius = 7, damage = 10, alertDelay = 1.6, gentle = true, color = Color3.fromRGB(111, 191, 115) },
 	{ name = "Mara", emoji = "🧛", stars = 3, guards = 2, weights = { 0, 20, 45, 33.2, 1.8, 0, 0, 0, 0, 0 }, guardSpeed = 19, patrolSpeed = 10, viewDist = 28, viewAngle = 110, hearRadius = 14, damage = 20, color = Color3.fromRGB(224, 164, 59) },
@@ -450,7 +450,7 @@ Config.PASSES = {
 	Speed = { id = 2092253306, name = "Vitesse +20 %", emoji = "👟", desc = "Cours 20 % plus vite, pour toujours." },
 	VipBase = { id = 2094209172, name = "Base VIP", emoji = "👑", desc = "Boucliers d'œufs x2 et bonus quotidien x2." },
 	ExtraSlots = { id = 2098181699, name = "+4 emplacements", emoji = "🧺", desc = "4 emplacements d'œufs en plus dans ta base, pour toujours (jusqu'à 20)." },
-	PrivateBelt = { id = 2098265697, name = "Tapis privé", emoji = "🛤️", desc = "Un petit tapis dans ta base : un œuf Peu commun toutes les 3 min tant que tu joues, avec sa créature GARANTIE du jour (affichée), 3 en attente au plus." },
+	PrivateBelt = { id = 2098265697, name = "Ancien passe (retiré)", emoji = "🥚", desc = "Offre retirée de la vente : elle ne donne plus aucun avantage en jeu." },
 	-- Lot 16 : passes créés par la gestion (2026-11-26)
 	EggBagPlus = { id = 2099454839, name = "Sac d'œufs +10", emoji = "🎒", desc = "Ton sac d'œufs passe de 10 à 20 places, pour toujours." },
 	Collector = { id = 2099556764, name = "Collectionneur", emoji = "📒", desc = "Un pet suiveur de plus (4 au lieu de 3), des indices de silhouette dans la collection." },
@@ -653,7 +653,7 @@ Config.SOUNDS = {
 	plume_ramassee = { id = "rbxassetid://118620801437766", speed = 1.0, vol = 0.55 }, -- ramassage d'une plume dorée
 	poule_glousse = { id = "rbxassetid://125679862476345", speed = 1.0, vol = 0.3 }, -- la Mère Poule parle (chaque page de dialogue), volume bas
 	secret_decouvert = { id = "rbxassetid://119606421875553", speed = 1.0, vol = 0.65 }, -- énigme réussie, secret de la carte, plume cachée repérée
-	-- Lot 10 : 37 sons approuvés (lot 28 de la gestion ; ne pas modifier ces identifiants). Correspondance : hatch_r1..r10 = éclosion par rareté (HatchFx),	-- atk_<type> = attaque (TypeFx), battle_* = intro et fin de combat, calendar_* = calendrier, belt_* = tapis (boucle atténuée par la distance), kiosk_ambience = kiosque central (lot 8B, Config.Map2.kiosk).
+	-- Lot 10 : 37 sons approuvés (lot 28 de la gestion ; ne pas modifier ces identifiants). Correspondance : hatch_r1..r10 = éclosion par rareté (HatchFx),	-- atk_<type> = attaque (TypeFx), battle_* = intro et fin de combat, calendar_* = calendrier, kiosk_ambience = kiosque central (lot 8B, Config.Map2.kiosk).
 	-- Les anciennes clés restent ; Config.SOUND_ALIAS redirige quelques anciennes clés vers les nouveaux sons (sans changer le nom de la clé jouée).
 	atk_ciel = { id = "rbxassetid://111809409022959", speed = 1.0, vol = 0.6 },
 	atk_eau = { id = "rbxassetid://126099928196969", speed = 1.0, vol = 0.6 },
@@ -667,8 +667,6 @@ Config.SOUNDS = {
 	battle_lose = { id = "rbxassetid://75714072353851", speed = 1.0, vol = 0.6 },
 	battle_start = { id = "rbxassetid://133857375212321", speed = 1.0, vol = 0.7 },
 	battle_win = { id = "rbxassetid://74841129152048", speed = 1.0, vol = 0.7 },
-	belt_buy = { id = "rbxassetid://73924816898255", speed = 1.0, vol = 0.6 },
-	belt_loop = { id = "rbxassetid://127299224836728", speed = 1.0, vol = 0.3, loop = true },
 	calendar_claim = { id = "rbxassetid://97907407134977", speed = 1.0, vol = 0.6 },
 	calendar_milestone = { id = "rbxassetid://134993322632871", speed = 1.0, vol = 0.7 },
 	calendar_open = { id = "rbxassetid://119109992802741", speed = 1.0, vol = 0.6 },
@@ -764,7 +762,7 @@ Config.PRODUCTS = {
 	EggDivine = { id = 3736452072, robux = 6999, name = "Œuf Divin", emoji = "😇", eggTier = 10, desc = "Œuf Divin GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Aucun bonus de combat." },
 	Revive = { id = 3734229323, robux = 49, name = "Relance immédiate", emoji = "💫", desc = "Au Château : repars aussitôt là où tu es tombé, pv rétablis, sans compter la défaite. Si l'offre a expiré : une Potion de pièces (revenus x2, 15 min) à la place." },
 	ServerLuck = { id = 3736121217, robux = 129, name = "Pluie de pièces pour tous", emoji = "🌧️", desc = "10 min : revenus de pièces x1,5 pour TOUS les joueurs du serveur. Ton nom est remercié. Durées cumulables." },
-	GoldenBelt = { id = 3736121227, robux = 99, name = "Tapis doré", emoji = "🌟", desc = "10 min : le tapis du marché livre un œuf toutes les 4 s au lieu de 5, pour tout le serveur (mêmes raretés que le tapis standard). Durées cumulables." },
+	GoldenBelt = { id = 3736121227, robux = 99, name = "Ancienne pluie de pièces", emoji = "🌧️", desc = "Offre retirée de la vente. Un achat déjà payé est livré en pluie de pièces : 10 min de revenus x1,5 pour TOUS les joueurs du serveur." },
 	RemoteSteal = { id = 3736121232, robux = 79, name = "Corbeau chipeur", emoji = "🐦", desc = "1 jeton de vol à distance. Le corbeau tente de rapporter un œuf en incubation d'un joueur du serveur. La victime peut le chasser ; si ça échoue, ton jeton t'est rendu." },
 	RemoteStealPack = { id = 3736121238, robux = 199, name = "3 Corbeaux chipeurs", emoji = "🐦", desc = "3 jetons de vol à distance." },
 	-- Lot 9b : rattrapage d'UN jour manqué du calendrier (29 R$). ID 0 = à créer dans le Creator Hub (A_FAIRE_UTILISATEUR.md) : tant que l'ID vaut 0, l'achat est désactivé
@@ -800,12 +798,13 @@ Config.COIN_PACK_MIN = 5000
 -- par R$). `timeToAffordCoin` = temps de jeu actif pour GAGNER `coinCost` pièces, mesuré par tests/Economy.lua (médiane de 5 graines, roster projeté du
 -- lot 11) pour 3 profils : débutant (profil neuf), milieu (après 10 h de jeu), avancé (après 100 h) ; recalculé par tools/sim_economy.py prix et
 -- vérifié par tests/run.luau : pour le débutant, 4 x timeRobux <= timeToAffordCoin <= 12 x timeRobux (chaque graine). L'Exclusif n'a pas de
--- prix en pièces (jamais vendu en pièces) : hors règle, documenté. coinCost : prix boutique si la rareté y est vendue, sinon prix du tapis (x 0,6).
+-- prix en pièces (jamais vendu en pièces) : hors règle, documenté. coinCost = Config.EGG_PRICE de la rareté (recalibrage sans tapis : UNE seule source
+-- de vérité, le kiosque affiche exactement le prix de la boutique ; testé par tests/run.luau).
 Config.PRICING_REF = { secondsPerRobux = Config.COIN_PACK_MINUTES * 60 / Config.PRODUCTS.CoinPack.robux, minRatio = 4, maxRatio = 12 }
 Config.PRICING = {
-	ExclusiveEgg = { tier = 6, coinCost = 609975778, robuxCost = 249, where = "boutique", timeToAffordCoin = { beginner = 22750, mid = 6420, advanced = 420 } },
-	EggSecret = { tier = 8, coinCost = 45000000000, robuxCost = 1499, where = "tapis", timeToAffordCoin = { beginner = 179220, mid = 146340, advanced = 26220 } },
-	EggDivine = { tier = 10, coinCost = 1080000000000, robuxCost = 6999, where = "tapis", timeToAffordCoin = { beginner = 625440, mid = 589620, advanced = 293700 } },
+	ExclusiveEgg = { tier = 6, coinCost = Config.EGG_PRICE[6], robuxCost = 249, where = "boutique", timeToAffordCoin = { beginner = 24420, mid = 5190, advanced = 540 } },
+	EggSecret = { tier = 8, coinCost = Config.EGG_PRICE[8], robuxCost = 1499, where = "boutique", timeToAffordCoin = { beginner = 171870, mid = 138600, advanced = 35580 } },
+	EggDivine = { tier = 10, coinCost = Config.EGG_PRICE[10], robuxCost = 6999, where = "boutique", timeToAffordCoin = { beginner = 638100, mid = 602460, advanced = 313740 } },
 	EggExclusive = { tier = 9, coinCost = nil, robuxCost = 3499, where = "jamais en pièces", timeToAffordCoin = nil },
 }
 function Config.timeRobux(robux)
@@ -818,7 +817,7 @@ end
 Config.UNAVAILABLE_MESSAGE = "🛒 Cet achat n'est pas encore disponible. Reviens bientôt !"
 
 Config.LUCK_POTION_BONUS = 25
--- Lot 9 : plafond du CUMUL des bonus (tapis doré + tapis privé + potion + pass Chance + pluie de chance). `paidUp` = points d'amélioration payants
+-- Lot 9 : plafond du CUMUL des bonus (potion + pass Chance + pluie de chance). `paidUp` = points d'amélioration payants
 -- cumulés au plus (appliqué par le serveur dans Rules.upPoints) ; `gain` = gain de progression maximal mesuré par tests/Economy.lua (testé, +60 %).
 Config.BOOST_CAP = { paidUp = 30, gain = 0.6 }
 Config.LUCK_POTION_SECONDS = 900
@@ -1010,7 +1009,7 @@ Config.Assets = {
 	decorFallbackParts = 240, -- Parts procédurales de repli de ce décor (modèle absent, refusé ou trop lourd)
 	hubShopBudgetParts = 240, -- lot modèles texturés : boutique d'œufs, présentoirs, panneaux, caisses et étals de la place : coût MESURÉ (209 Parts), budget séparé, contrôlé à la pose (HubShop.build)
 	groveBudgetParts = 800, -- lot modèles texturés : bosquets (grove_*, clairière, lisière) posés d'un bloc, coût MESURÉ, budget SÉPARÉ (DecorData pool « groves »)
-	decorOff = { conveyor_belt = true }, -- mission Monde : plus aucun tapis (le carrousel d'œufs prend sa place) ; -- { famille = true } désactive une famille de DecorData (ex. { conveyor_belt = true, hub_dome = true })
+	decorOff = {}, -- { famille = true } désactive une famille de DecorData (ex. { hub_dome = true })
 	reliefBudgetParts = 700, -- falaises, cascades, îlots Blender : budget séparé, posé après la carte
 	-- Arbres Blender (6 variantes) : hauteur cible de chacun (studs) ; variante choisie selon la zone (Placement.treeVariant), échelle ±15 %, rotation libre.
 	treeHeights = { tree_oak_a = 10, tree_oak_b = 10, tree_birch = 10, tree_pine = 11, tree_sakura = 10, tree_round = 8 },
@@ -1583,9 +1582,9 @@ Config.TUTORIAL = {
 	{ id = "species3", stat = "species", goal = 3, text = "Découvre 3 espèces de pets" },
 }
 -- Onboarding en 4 étapes (Config.ONBOARD2), chacune passable : 1 toucher son œuf (aller vers lui, le toucher, le voir éclore), 2 l'œuf de bienvenue (posé dans
--- la base : flèche vers la base ; flèche vers le tapis seulement si Config.BELT.enabled), 3 le poser dans sa base, 4 chiper un œuf dans l'enclos sauvage (flèche vers (75, -105)). `nearEgg` : le joueur est près de sa base ;
+-- la base : flèche vers la base), 3 le poser dans sa base, 4 chiper un œuf dans l'enclos sauvage (flèche vers (75, -105)). `nearEgg` : le joueur est près de sa base ;
 -- `remaining` : secondes avant l'éclosion ; `extra` = { stolen, carry, welcome } (état du serveur : welcome = wait / offered / taken / gone / none).
--- Retourne { index, total, text, target } (target : home / belt / wild) ou nil quand tout est fait.
+-- Retourne { index, total, text, target } (target : home / wild) ou nil quand tout est fait.
 function Config.onboarding(hatched, nearEgg, remaining, extra)
 	if type(hatched) ~= "number" then
 		return nil
@@ -1607,7 +1606,7 @@ function Config.onboarding(hatched, nearEgg, remaining, extra)
 		return { index = 3, total = #T, text = T[3], target = "home" }
 	end
 	if extra.welcome == "wait" or extra.welcome == "offered" then
-		return { index = 2, total = #T, text = T[2], target = Config.BELT.enabled == true and "belt" or "home" } -- sans tapis : l'œuf de bienvenue est posé dans la base
+		return { index = 2, total = #T, text = T[2], target = "home" } -- l'œuf de bienvenue est posé dans la base
 	end
 	return { index = 4, total = #T, text = T[4], target = "wild" }
 end
@@ -2202,11 +2201,15 @@ Config.VFX = { quality = nil }
 -- Masquage des zones éloignées (client, sans StreamingEnabled) : masquées au-delà de cullAt studs du bord d'un domaine, réaffichées sous showAt.
 Config.Culling = { enabled = true, cullAt = 170, showAt = 140, interval = 1, batch = 150, refresh = 20 }
 
--- Diagnostic des modèles Blender : petit « Blender N/M » en bas à gauche (hub et partie) et rapport complet par F3. À repasser à false après le test.
+-- Diagnostic des modèles Blender : petit « Blender N/M » en bas à gauche (hub et partie) et rapport complet par F4, affichés SEULEMENT en Studio ou avec DEBUG_LOG = true
+-- (AssetReportUi.shouldShow + DebugLog.enabled) : les vrais joueurs ne voient jamais l'étiquette, même avec AssetReport = true.
 -- A9 : forceHatch = rareté (1 à 10) imposée à CHAQUE éclosion, pour voir les 10 animations et les espèces Secret / Exclusif / Divin dans Studio
 -- (acceptation du lot 10, test 3 du lot 11). DÉSACTIVÉ par défaut (false) et SANS EFFET en production : le serveur ne le lit qu'avec
 -- RunService:IsStudio() (Config.debugForceTier). Avec lui, toutes les fenêtres d'espèces d'événement sont ouvertes (A5) pour tester l'Exclusif.
 Config.Debug = { AssetReport = true, forceHatch = false }
+-- Journal de diagnostic (DebugLog) : les lignes d'information du démarrage ([Assets], [Textures], [Spawn], [Hub]...) s'affichent toujours en Studio,
+-- et en ligne SEULEMENT avec true (serveur à diagnostiquer). Les warn des vrais problèmes (modèle refusé, budget dépassé...) restent toujours affichés.
+Config.DEBUG_LOG = false
 -- Rareté imposée par Debug.forceHatch, ou nil : seulement si isStudio == true et si la valeur est une rareté publiée (entier 1..TIER_COUNT).
 function Config.debugForceTier(isStudio)
 	local f = type(Config.Debug) == "table" and Config.Debug.forceHatch or nil
@@ -2390,12 +2393,9 @@ function Config.eggContentText(r, upPoints)
 	return string.format("%s : 100%% %s", t.name, t.name)
 end
 
--- « Commun 75 % · Rare 14 % ... » pour une table de tapis (« normal » ou « golden ») : poids EFFECTIFS (raretés non publiées reportées).
-function Config.beltOddsText(kind)
-	if kind == "golden" then
-		kind = "normal" -- lot 18 : le tapis doré (payant) ne change plus les raretés, seulement la cadence : table affichée = table standard
-	end
-	local w, out = Config.foldWeights(Config.BELT.weights[kind]), {}
+-- « Commun 75 % · Rare 14 % ... » pour la table de rareté STANDARD (Config.ODDS.STANDARD) : poids EFFECTIFS (raretés non publiées reportées).
+function Config.standardOddsText()
+	local w, out = Config.foldWeights(Config.ODDS.STANDARD), {}
 	for i, t in ipairs(Config.TIERS) do
 		if w[i] > 0 then
 			out[#out + 1] = string.format("%s %s%%", t.name, tostring(math.floor(w[i] * 100 + 0.5) / 100))
@@ -2416,18 +2416,18 @@ function Config.oddsText()
 		end
 		return table.concat(out, " · ")
 	end
-	return "🎲 Probabilités de base. L'œuf annoncé fixe la rareté du pet. Seule exception : " .. Config.UPGRADE.base .. "% de chances d'une amélioration d'un cran, signalée « AMÉLIORÉ ! » (Trèfle, événements, Pass Chance et Potion augmentent cette part, plafonnée à 70%). Jamais de rareté inférieure. Par œuf : " .. Config.eggOddsText() .. " Rareté de base (table standard) : " .. Config.beltOddsText("normal") .. " Mutations : "
+	return "🎲 Probabilités de base. L'œuf annoncé fixe la rareté du pet. Seule exception : " .. Config.UPGRADE.base .. "% de chances d'une amélioration d'un cran, signalée « AMÉLIORÉ ! » (Trèfle, événements, Pass Chance et Potion augmentent cette part, plafonnée à 70%). Jamais de rareté inférieure. Par œuf : " .. Config.eggOddsText() .. " Rareté de base (table standard) : " .. Config.standardOddsText() .. " Mutations : "
 		.. pct(Config.MUTS, "Aucune") .. " (le Biome Alien multiplie la mutation Alien par 5). Chaque espèce n'a que les variantes qui existent pour elle (créatures mythiques : normal ou doré) : la part totale de mutation reste la même, répartie sur ses variantes. Tailles : " .. pct(Config.SIZES, "Normal") .. "."
 end
 
----------------------------------------------------------------- REFONTE (lot 1) : tables de données de la nouvelle carte, du tapis, des territoires, de l'énigme
+---------------------------------------------------------------- REFONTE (lot 1) : tables de données de la nouvelle carte, des territoires, de l'énigme
 -- Source : obsidian-studio/Jeux/REFONTE_CHIPE_OEUFS.md. Nord = -Z, Est = +X, marche de référence 16 studs/s. Ces tables sont des DONNÉES : les lots suivants les branchent.
 
 -- A. Nouvelle carte 700 x 500 (remplace Config.Map au lot 2 ; Config.Map reste lu par les tests existants jusque-là).
 Config.Map2 = {
 	bounds = { x0 = -350, x1 = 350, z0 = -250, z1 = 250 }, backdrop = { w = 900, d = 700 }, pathHalf = 5, dirtHalf = 3,
 	plaza = { x = 0, z = 0, r = 60 }, hall = { x = -40, z = 0, r = 18, h = 30 }, fountain = { x = 10, z = -38, r = 7 },
-	belt = { x0 = -22, x1 = 38, z = 0, width = 8, height = 2, bin = { x = 42, z = 0 } },
+	belt = { x0 = -22, x1 = 38, z = 0, width = 8, height = 2, bin = { x = 42, z = 0 } }, -- emprise centrale réservée (ancien couloir, aujourd'hui carrousel d'œufs) : obstacle de placement du décor, des vendeurs et du kiosque
 	stalls = { { x = -35, z = 38 }, { x = 5, z = 42 }, { x = 40, z = 36 } },
 	kiosk = { x = 14, z = 22, r = 12 }, -- lot 8B : kiosque central (Kiosk.lua, KioskData.CENTER) ; r = rayon d'exclusion du décor (socle 7,7 + circulation), ambiance kiosk_ambience à 30 studs
 	track = { x = -60, z = -45, w = 16, d = 40 }, -- ancien Treadmill : « Piste d'entraînement » (clé `train` inchangée)
@@ -2452,7 +2452,7 @@ Config.Map2 = {
 	baseSizeMax = 72, -- emprise maximale d'une base (niveau 8)
 	-- REFONTE (lot 2) : données de construction ajoutées (chemins, arrivée sur la place, pontons, cabane, murs, budgets du décor procédural)
 	basePlatform = 52, spawnForward = 20, -- plateforme actuelle d'une base (52 x 52) ; le spawn est 20 studs devant son centre, côté place
-	plazaArrival = { x = 28, z = -34 }, -- arrivée des tapis de retour (près de la rose des portails, hors fontaine et chemins)
+	plazaArrival = { x = 28, z = -34 }, -- arrivée des pads de retour (près de la rose des portails, hors fontaine et chemins)
 	bridgeHalfGap = 3, -- demi-largeur minimale du passage laissé dans le mur invisible de la rivière du Nord à un pont (sinon demi-largeur du pont)
 	wallHeight = 40, -- murs invisibles (bornes) : plus hauts que les collines (on ne les enjambe jamais)
 	riverWall = false, -- VAGUE 1 : plus de mur invisible sur la ligne médiane de la rivière du Nord (poche fermée au pied du château) : elle se passe à gué
@@ -2579,20 +2579,12 @@ Config.TERR = {
 Config.TERR_ORDER = { "wild", "gusNW", "gusSW", "mara", "zed" }
 Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +15 % vue et ouïe par vol réussi dans les 60 s, plafond +45 %, retour à la normale 30 s après le dernier vol
 
--- Carrousel d'œufs (mission Monde, décision utilisateur : plus AUCUN tapis) : un anneau d'œufs de TOUTES les raretés tourne au centre de la place, à l'ancien
--- emplacement du tapis. Chaque œuf est une OFFRE FIXE (jamais un tirage : le prix et la rareté sont affichés, la rotation est purement visuelle et le serveur ne lit
+-- Carrousel d'œufs (mission Monde, décision utilisateur : aucune vente aléatoire) : un anneau d'œufs de TOUTES les raretés tourne au centre de la place. Chaque œuf est une OFFRE FIXE (jamais un tirage : le prix et la rareté sont affichés, la rotation est purement visuelle et le serveur ne lit
 -- jamais la position de l'œuf, seulement sa rareté et la distance au centre). Pièces : achat direct de la rareté choisie ; Exclusif (jamais en pièces) et achats
 -- en Robux : l'invite ouvre l'onglet des œufs de la boutique (produits garantis existants).
 Config.CAROUSEL = { x = 10, z = 0, ringR = 8, platformR = 12.5, degPerSec = 16, range = 24, eggY = 4.2 }
--- B.3 Tapis roulant central (désactivé : voir Config.BELT.enabled)
-Config.BELT = {
-	enabled = false, -- mission Monde (décision utilisateur) : AUCUN tapis (central, doré, privé) ; le code reste inerte tant que ce drapeau est faux. Achats d'œufs rares : boutique d'œufs ; bienvenue : œuf donné directement
-	speed = 3, length = 60, maxEggs = 12, interval = 5, priceRatio = 0.6, buyCooldown = 3, legendaryDelay = 2, legendaryPerMinute = 1,
-	-- BESTIAIRE V2 : baisse des raretés de base ESSAYÉE puis annulée (casse les bandes de rythme des lots 9/16) : voir roblox/BESTIAIRE_V2_NOTES.md §3.
-	weights = { normal = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 }, golden = { 29.3205, 14.55, 31.5, 15.75, 6.5, 1.9, 0.469925, 0.009, 0, 0.000575 } }, -- lot 9 : doré = x2 à x2,5 du standard sur les raretés >= Rare (mesuré : +15 à +35 % de progression)
-	golden = { interval = 4, seconds = 600, maxSeconds = 2592000 }, welcome = { delay = 20, maxHatched = 5, speed = 1.5, retry = 6, retries = 5 }, -- vague 1 (A2-A5) : œuf de bienvenue plus lent (40 s de traversée), reposé 6 s après chaque passage manqué jusqu'à ce qu'il soit pris (5 nouvelles chances par session au plus : pas de rappel sans fin pour un joueur absent) ; -- lot 9 : doré 3 s -> 4 s (trop fort : -34 % de temps au premier Mythique)
-	private = { interval = 180, pending = 3, width = 10, depth = 3, x = -17, z = -19 }, -- tapis privé : coin avant-gauche de la base (vague 1, audit A2-D : hors du trajet spawn -> emplacements, loin des invites des pads), x et z locaux de son centre
-}
+-- Œuf de bienvenue : donné directement dans la base `delay` secondes après l'arrivée, une fois par profil (champ wg), tant que hatched < maxHatched.
+Config.WELCOME = { delay = 20, maxHatched = 5 }
 -- Portage : vitesse selon la rareté de l'œuf porté (produit pour plusieurs œufs, plancher 0,70).
 Config.CARRY = { weight = { 1, 1, 1, 0.95, 0.9, 0.85, 0.8, 0.78, 0.78, 0.75 }, floor = 0.7, beamTier = 5, beamRange = 120 }
 Config.NEWBIE = { minutes = 15, untilLevel = 3 }
@@ -2689,7 +2681,7 @@ Config.BASE_LEVELS2 = {
 	{ score = 1866, name = "Maison au garage", emoji = "🏘️", model = "l5", size = 64, slots = 2, income = 0.20, lock = 35 },
 	{ score = 4695, name = "Villa moderne", emoji = "🏢", model = "l6", size = 66, slots = 3, income = 0.30, lock = 40 },
 	{ score = 17754, name = "Grande villa", emoji = "🏰", model = "l7", size = 68, slots = 3, income = 0.40, lock = 50, needTier = 5 },
-	{ score = 64000, name = "Château doré", emoji = "👑", model = "l8", size = 72, slots = 4, income = 0.50, lock = 60, needTier = 6 },
+	{ score = 54000, name = "Château doré", emoji = "👑", model = "l8", size = 72, slots = 4, income = 0.50, lock = 60, needTier = 6 },
 }
 -- Montée de niveau de la maison (D.4) : durée totale 4,5 s, phases ① échafaudage 0,8 s ② poussière + onde 0,4 s ③ échange ancienne/nouvelle maison 1,5 s ④ fête 1,8 s.
 -- `hide` = profondeur (studs) où la nouvelle maison attend sous le sol ; `announceFrom` = niveau à partir duquel tout le serveur est prévenu.
@@ -2891,12 +2883,15 @@ Config.CALENDAR = {
 	},
 }
 
--- LOT 10 : compteur « 1 sur N » (module Odds). REF = poids de référence par rareté (en %), alignés sur la table STANDARD du tapis (Config.BELT.weights.normal) pour
--- r1..r8 et r10 (décision : la valeur du brief r8 = 0,04, r10 = 0,01 sous-estimait la rareté réelle du lot 9 d'un facteur 2 à 5) ; r9 Exclusif ne sort jamais du tapis
+-- LOT 10 : compteur « 1 sur N » (module Odds). REF = poids de référence par rareté (en %), alignés sur la table STANDARD (Config.ODDS.STANDARD) pour
+-- r1..r8 et r10 (décision : la valeur du brief r8 = 0,04, r10 = 0,01 sous-estimait la rareté réelle du lot 9 d'un facteur 2 à 5) ; r9 Exclusif ne sort jamais d'un tirage
 -- (poids 0, achat seulement) : référence 0,006 (plus rare que Secret 0,008, moins que Divin 0,005), car le compteur exige un poids > 0. N figé dans le slot à l'éclosion
 -- (slot.o, slot.ov = version) : changer REF plus tard ne réécrit jamais un ancien chiffre ; un slot sans `o` (pet éclos avant le lot 10) affiche « — ».
 -- Lot B : version 2 = part de mutation PROPRE À L'ESPÈCE (Odds.forPet) et 6 tailles (Minuscule) ; les slots figés en version 1 gardent leur chiffre.
-Config.ODDS = { version = 2, billboardMin = 1000, REF = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0.001, 0.00025 } }
+-- STANDARD : table de rareté de base (en %, somme 100), source unique des cotes affichées (kiosque, texte des probabilités), de REF et des simulations
+-- d'économie (tests/Economy.lua). BESTIAIRE V2 : baisse des raretés de base ESSAYÉE puis annulée (casse les bandes de rythme des lots 9/16) : voir roblox/BESTIAIRE_V2_NOTES.md §3.
+Config.ODDS = { version = 2, billboardMin = 1000, STANDARD = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 } }
+Config.ODDS.REF = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0.001, 0.00025 } -- = STANDARD sauf r9 (0,001 : le compteur exige un poids > 0)
 -- LOT 10 : effets d'éclosion (HatchPlan + HatchFx) et de combat (IntroPlan + BattleIntro, TypeFx). replaceCine : la cinématique 3D d'éclosion (CinematicKit.hatchPlan)
 -- n'est plus jouée (HatchFx gère lui-même le zoom). Mobile : reduced (particules / 2), plafonds 220 / 120 / 80 instances (dans les modules), 30 FPS visés.
 Config.HATCH_FX = { Enabled = true, replaceCine = true, billboardSeconds = 6 }
@@ -3100,7 +3095,7 @@ Config.PLUMES = { perQuest = 10, questCapDay = 40, perPveWin = 2, pveCapDay = 20
 
 -- days : jours de la semaine UTC (0 = dimanche) ; le week-end chanceux va de samedi 00:00 à lundi 00:00 (dimanche inclus).
 Config.TIMED_EVENTS = {
-	weekend = { days = { 6, 0 }, upgradePoints = 5, beltSeconds = 4, beltDefault = 5 },
+	weekend = { days = { 6, 0 }, upgradePoints = 5 },
 	goldenHour = { fromHour = 18, toHour = 19, key = "gold" },
 }
 
@@ -3161,10 +3156,12 @@ Config.PRODUCTS.StreakRestore = { name = "Sauver ma série", emoji = "🔥", des
 
 
 ---------------------------------------------------------------- LOT 16 : boutique en 8 catégories, passe de combat, offres, vendeurs, mesure
--- Catalogue : copie EXACTE de ReplicatedStorage/ShopData.ENTRIES (vérifiée par tests/run.luau : mêmes clés, ids, prix, catégories, drapeaux). Config ne peut pas
--- faire require (il est chargé hors de Roblox par les tests). Décision utilisateur : PLUS AUCUN PLAFOND D'ACHAT ; seuls `once` (achat unique à vie : passes,
+-- Catalogue : SOURCE UNIQUE des achats (ids, prix, catégories, drapeaux). ReplicatedStorage/ShopData n'en est plus une copie : ShopData.ENTRIES est cette
+-- même table (ShopData requiert Config ; Config ne requiert jamais ShopData). Décision utilisateur : PLUS AUCUN PLAFOND D'ACHAT ; seuls `once` (achat unique à vie : passes,
 -- Pack de départ, chaque pose) et `season` (une fois par saison : season.premium = n) limitent. random = masqué et refusé sans PolicyService « non restreint ».
 Config.SHOP = {}
+-- Champs de catalogue recopiés de Config.SHOP dans PRODUCTS / PASSES : LISTE UNIQUE (ShopData.FIELDS EST cette table, ShopData.merge l'utilise aussi).
+Config.SHOP_FIELDS = { "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed", "retired" }
 do
 	local function P(id, robux, cat, extra)
 		local e = { kind = "product", id = id, robux = robux, cat = cat }
@@ -3190,13 +3187,13 @@ do
 	S.EggDivine = P(3736452072, 6999, "eggs", { eggTier = 10, guaranteed = true })
 	S.LuckPotionMini = P(3736703579, 29, "luck")
 	S.LuckPotion = P(3734229337, 99, "luck")
-	S.GoldenBelt = P(3736121227, 99, "luck", { retired = true }) -- plus de tapis : retiré de la vente
+	S.GoldenBelt = P(3736121227, 99, "luck", { retired = true }) -- ancienne offre retirée de la vente (un reçu tardif livre une pluie de pièces)
 	S.ServerLuck = P(3736121217, 129, "luck")
 	S.DoubleLuck = P(3736703673, 149, "luck")
 	S.Lucky = G(2093447290, 149, "luck")
 	S.Fast = G(2097173053, 149, "luck")
 	S.Speed = G(2092253306, 149, "luck")
-	S.PrivateBelt = G(2098265697, 299, "luck", { retired = true }) -- plus de tapis : retiré de la vente
+	S.PrivateBelt = G(2098265697, 299, "luck", { retired = true }) -- ancien passe retiré de la vente
 	S.Lucky2 = G(2102045961, 349, "luck")
 	S.CoinPackS = P(3736703557, 19, "coins")
 	S.CoinPack = P(3734229339, 99, "coins")
@@ -3227,12 +3224,15 @@ do
 		local bag = e.kind == "pass" and Config.PASSES or Config.PRODUCTS
 		local def = bag[key] or { name = key, emoji = "🛒", desc = "" }
 		bag[key] = def
-		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed", "retired" }) do
+		for _, f in ipairs(Config.SHOP_FIELDS) do
 			def[f] = e[f]
 		end
 	end
 end
 -- LOT 18 : chaque achat déclare son contenu EXACT (`contents`, affiché avant l'achat) et `random = false` : plus aucun hasard payant (tests/lot18.luau).
+for _, e in pairs(Config.SHOP) do
+	e.random = false -- le catalogue lui-même (ShopData.ENTRIES) porte aussi random = false
+end
 for _, bag in ipairs({ Config.PRODUCTS, Config.PASSES }) do
 	for _, def in pairs(bag) do
 		if type(def) == "table" then
@@ -3246,8 +3246,8 @@ end
 -- LOT 18 « monétisation transparente » : avantages FIXES qui remplacent les chances payantes (aucune probabilité n'est vendue).
 -- coinPotionMul : Potion de pièces (LuckPotion, 15 min), Double pièces (DoubleLuck 30 min, Pack Légende 60 min), Pack de départ, repli de la Relance ;
 -- serverCoinMul : Pluie de pièces pour tous (ServerLuck, tous les joueurs du serveur) ; luckyIncomeMul / lucky2IncomeMul / lucky2Hatch : passes Lucky et Lucky2 ;
--- expressFactor : Potion express (temps d'incubation restant x 0,5) ; privateBeltTier : rareté FIXE des œufs du tapis privé (créature du jour garantie).
-Config.TRANSPARENT = { coinPotionMul = 2, potionSeconds = 900, serverCoinMul = 1.5, luckyIncomeMul = 1.1, lucky2IncomeMul = 1.15, lucky2Hatch = 0.9, expressFactor = 0.5, privateBeltTier = 2 }
+-- expressFactor : Potion express (temps d'incubation restant x 0,5).
+Config.TRANSPARENT = { coinPotionMul = 2, potionSeconds = 900, serverCoinMul = 1.5, luckyIncomeMul = 1.1, lucky2IncomeMul = 1.15, lucky2Hatch = 0.9, expressFactor = 0.5 }
 -- Les 8 catégories de la boutique, ordre FIXE (= Shop.CATEGORIES, vérifié par les tests). L'onglet « season » est le passe de combat (Season.lua).
 Config.SHOP_CATEGORIES = {
 	{ key = "eggs", title = "Créatures garanties", icon = "egg_r3" }, -- lot 18 : œufs au contenu choisi avant paiement
@@ -3364,8 +3364,8 @@ end
 
 -- LOT 20 (lot FINAL Blender : roblox/blender/uploaded_ids_final_blender.json, tous Approved). Rien n'est vu dans Studio.
 -- Chaîne de repli : nouveau modèle -> ancien modèle (gardiens : modèle d'origine de Config.Assets.models.guards ; méduse : modèle du lot 19 ; grand œuf et colisée :
--- prevId de DecorData) -> repli procédural. Les ids du lot 19 des gardiens sont REMPLACÉS (plus chargés). Tapis (conveyor_belt_wide, conveyor_end) livrés mais NON
--- branchés : les tapis sont supprimés du jeu (decorOff.conveyor_belt). ui_mutation_celeste (FBX) non utilisé : l'icône PNG (décal) suffit à l'interface.
+-- prevId de DecorData) -> repli procédural. Les ids du lot 19 des gardiens sont REMPLACÉS (plus chargés). Modèles conveyor_belt_wide et conveyor_end livrés mais NON
+-- branchés (élément retiré du jeu, décision utilisateur). ui_mutation_celeste (FBX) non utilisé : l'icône PNG (décal) suffit à l'interface.
 Config.LOT20 = {
 	enabled = true,
 	guards = { dog = 114770034176211, wolf = 75213017939108, bear = 105153856623240 }, -- guards_dog_gus, guards_wolf_mara, guards_bear_zed (retouchés)

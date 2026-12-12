@@ -780,7 +780,7 @@ return function(env)
 		end
 	end
 	check("Odds.forPet : un N fini >= 1 pour chacune des 78 espèces, identique dans une même rareté", oddsOk and mono)
-	check("Odds : N croissant avec la rareté (Commun < Peu commun < ... < Divin, hors Exclusif jamais tiré au tapis)", (function()
+	check("Odds : N croissant avec la rareté (Commun < Peu commun < ... < Divin, hors Exclusif jamais tiré)", (function()
 		local prev = 0
 		for t = 1, 10 do
 			if t ~= 9 then
@@ -915,9 +915,9 @@ return function(env)
 			end
 		end
 		check("Raretés 1-8 et 10 : tirage identique avec ou sans fenêtre ouverte (rien d'autre ne change)", same)
-		-- 4. tapis : aucune rareté Exclusif (poids nul, standard et doré) ; Odds : compteur de référence inchangé, indépendant de la date
-		local fw, fg = full.foldWeights(full.BELT.weights.normal), full.foldWeights(full.BELT.weights.golden)
-		check("Tapis (standard et doré) : poids Exclusif nul, aucune espèce d'événement ne peut y sortir", fw[9] == 0 and fg[9] == 0 and full.BELT.weights.normal[9] == 0 and full.BELT.weights.golden[9] == 0)
+		-- 4. table standard : aucune rareté Exclusif (poids nul) ; Odds : compteur de référence inchangé, indépendant de la date
+		local fw = full.foldWeights(full.ODDS.STANDARD)
+		check("Table standard (Config.ODDS.STANDARD) : poids Exclusif nul, aucune espèce d'événement ne peut y sortir", fw[9] == 0 and full.ODDS.STANDARD[9] == 0)
 		check("Odds.forPet : compteur de référence fini et figé pour #72-#74 (indépendant des fenêtres, jamais recalculé)", type(OddsA.forPet(full, 72, 2, 1)) == "number" and OddsA.forPet(full, 72, 2, 1) == OddsA.forPet(full, 74, 2, 1))
 		-- 5. boutique : œuf Exclusif en vente seulement dans une fenêtre ; texte d'espèces = espèces tirables ; plumes refusées hors espèce
 		local function eggExVisible(open)

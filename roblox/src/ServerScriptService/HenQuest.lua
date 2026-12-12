@@ -5,6 +5,23 @@
 -- chaque cadence et la récompense (une fois par jour) sont revalidées ici. Les distances sont calculées sur les coordonnées de Config (jamais sur une
 -- valeur fournie par le client). Les textes viennent de Config.HEN_LINES : le serveur n'envoie que l'identifiant de la réplique et ses paramètres.
 local HenQuest = {}
+-- Avertissement court « [Module] message » sans spam (Shared/LogLine, fenêtre partagée par tout le serveur) ; non bloquant (FindFirstChild) ;
+-- repli : warn brut au même format si le module est introuvable (tests hors Roblox).
+local logLine = nil
+local function logWarn(tag, msg)
+	if not logLine then
+		local ok, m = pcall(function()
+			return require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("LogLine"))
+		end)
+		logLine = (ok and type(m) == "table" and type(m.warn) == "function") and m or nil
+	end
+	if logLine then
+		logLine.warn(tag, msg)
+	else
+		warn("[" .. tostring(tag) .. "] " .. tostring(msg))
+	end
+end
+local DebugLog = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DebugLog")) -- journal [Riddle] : Studio ou Config.DEBUG_LOG
 
 function HenQuest.new(ctx)
 	local Config, Riddle, Builder = ctx.Config, ctx.Riddle, ctx.Builder
@@ -38,9 +55,9 @@ function HenQuest.new(ctx)
 		return { stepAt = os.clock(), startT = os.clock(), fails = 0, lullFails = 0, pos = 1, listenUntil = 0, lastPick = -99, lastTap = -99, lastAct = -99, lastTalk = -99, lastDay = -1 }
 	end
 
-	-- Journal : un relevé à chaque étape (abandon par étape, temps passé, indices) lisible dans la sortie du serveur.
+	-- Journal : un relevé à chaque étape (abandon par étape, temps passé, indices) lisible dans la sortie du serveur (Studio, ou en ligne avec Config.DEBUG_LOG).
 	local function log(s, step)
-		print(string.format("[Riddle] step=%d t=%d hints=%d", step, math.floor(os.clock() - s.hen.startT), s.data.puzzle.hints))
+		DebugLog.print(string.format("[Riddle] step=%d t=%d hints=%d", step, math.floor(os.clock() - s.hen.startT), s.data.puzzle.hints))
 	end
 
 	-- Passe à l'étape suivante : remet à zéro le chronomètre de l'étape (indice gratuit après 5 min DANS l'étape) et les échecs de l'étape.
@@ -206,7 +223,7 @@ function HenQuest.new(ctx)
 		end
 		p.hints = p.hints + 1
 		say(s, id, params)
-		print(string.format("[Riddle] step=%d t=%d hints=%d (indice)", Riddle.stepOf(p, day), math.floor(os.clock() - s.hen.startT), p.hints))
+		DebugLog.print(string.format("[Riddle] step=%d t=%d hints=%d (indice)", Riddle.stepOf(p, day), math.floor(os.clock() - s.hen.startT), p.hints))
 		sync(s)
 	end
 
@@ -509,7 +526,7 @@ function HenQuest.new(ctx)
 			task.wait(5)
 			local ok, err = pcall(M.tick)
 			if not ok then
-				warn("[HenQuest] " .. tostring(err))
+				logWarn("HenQuest", tostring(err))
 			end
 		end
 	end)

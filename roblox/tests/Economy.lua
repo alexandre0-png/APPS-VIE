@@ -1,21 +1,26 @@
 -- Simulation d'économie (pure, sans Roblox) : un joueur-robot « raisonnable » joue `minutes` minutes de JEU ACTIF avec les règles réelles
--- (Config.EGG_PRICE, Config.HATCH, Config.UPGRADES, Rules.rollPet / income / hatchTime, Config.sellValue, Config.BELT, Config.BASE_LEVELS).
+-- (Config.EGG_PRICE, Config.HATCH, Config.UPGRADES, Rules.rollPet / income / hatchTime, Config.sellValue, Config.ODDS.STANDARD, Config.BASE_LEVELS).
 -- Sert de garde-fou d'équilibrage : tests/run.luau vérifie le rythme (lot 9 : cibles du recalibrage, de 13 s à plusieurs semaines de jeu actif) et
 -- tools/sim_economy.py affiche le détail et calcule Config.PRICING (temps de gain en pièces, 3 profils).
--- Ne simule NI le vol, NI les quêtes, NI l'histoire, NI les événements : c'est le rythme de base boutique + tapis, sans récompense.
+-- Ne simule NI le vol, NI les quêtes, NI l'histoire, NI les événements : c'est le rythme de base boutique + FLUX DE RÉFÉRENCE (ci-dessous), sans récompense.
+-- FLUX DE RÉFÉRENCE (STREAM) : modèle de calibrage HÉRITÉ des lots 8A à 16 (ancien flux d'œufs du marché, retiré du jeu : décision utilisateur). Il est
+-- gardé ICI SEULEMENT, comme référence des bandes de rythme de tests/run.luau ; le jeu n'a plus aucune vente aléatoire. Le rythme du jeu réel (sans flux)
+-- se mesure avec opts.stream = false (plus lent : voir CHANGELOG, mission « retrait définitif »). Tirage : table Config.ODDS.STANDARD.
 -- Lot 9 : pas de temps ADAPTATIF (1 s pendant les 2 premières heures, 10 s jusqu'à 48 h, 60 s au-delà : les jalons longs se mesurent à la minute
--- près), tapis traité œuf par œuf à l'intérieur d'un pas (heure d'arrivée exacte), tapis privé, potion et pass Chance permanents (pire cas),
+-- près), flux traité œuf par œuf à l'intérieur d'un pas (heure d'arrivée exacte), potion et pass Chance permanents (pire cas),
 -- `projected` = espèces VIRTUELLES pour les raretés sans espèce publiée (3 par rareté, revenus dans Config.INCOME_RANGE) : projection du lot 11.
--- Hypothèses du joueur-robot au tapis (inchangées depuis le lot 8A) :
---   T1  il voit chaque œuf du tapis ; d'autres joueurs en prennent : il n'obtient un œuf qu'il veut qu'avec la probabilité `beltShare` (0,5) ;
---   T2  il achète un œuf du tapis si son prix <= 70 % de ses pièces, qu'un emplacement est libre et que sa rareté est >= celle qu'il achèterait en
+-- Hypothèses du joueur-robot face au flux (inchangées depuis le lot 8A) :
+--   T1  il voit chaque œuf du flux ; d'autres joueurs en prennent : il n'obtient un œuf qu'il veut qu'avec la probabilité `beltShare` (0,5) ;
+--   T2  il achète un œuf du flux si son prix <= 70 % de ses pièces, qu'un emplacement est libre et que sa rareté est >= celle qu'il achèterait en
 --       boutique (même rareté 40 % moins chère, ou rareté supérieure, seule source des raretés > SHOP_MAX_TIER) ;
---   T3  porter l'œuf à sa base prend `carrySeconds` (15 s) pendant lesquels il n'achète rien au tapis ; règles anti-monopole respectées
---       (1 achat / buyCooldown, 1 œuf de rareté >= TIER_GATE.belt2s / 60 s) ; l'œuf est posé à l'arrivée s'il reste une place, sinon perdu.
--- opts : seed, sellPets, belt (true par défaut), golden (tapis doré permanent), private (pass tapis privé), potion (potion permanente), lucky (pass Chance),
+--   T3  porter l'œuf à sa base prend `carrySeconds` (15 s) pendant lesquels il n'achète rien au flux ; règles anti-monopole respectées
+--       (1 achat / STREAM.buyCooldown, 1 œuf de rareté >= STREAM.gateTier / 60 s) ; l'œuf est posé à l'arrivée s'il reste une place, sinon perdu.
+-- opts : seed, sellPets, stream (true par défaut), potion (potion permanente), lucky (pass Chance),
 -- beltShare, carrySeconds, sellAvg, coinsAt = { [t] = pièces }, starter (pack de départ à 2 s), coinPackEvery (un sac de pièces toutes les N s),
 -- projected, afford = { coûts } (premier instant où les pièces GAGNÉES depuis `affordFrom` s atteignent chaque coût), affordFrom.
 local Economy = {}
+-- Paramètres du flux de référence (valeurs historiques figées du calibrage : un œuf toutes les 5 s, prix x 0,6 de la boutique, 1 achat / 3 s, Légendaire+ 1 / min).
+Economy.STREAM = { interval = 5, priceRatio = 0.6, buyCooldown = 3, gateTier = 5 }
 
 -- Espèces virtuelles (projection du lot 11) : 3 par rareté sans espèce (1 pour l'Exclusif), revenus répartis dans Config.INCOME_RANGE.
 function Economy.projectedPets(Config)
@@ -105,7 +110,7 @@ function Economy.run(Config, Rules, minutes, opts)
 		end
 	end
 	-- revenu d'un pet mémorisé par table d'emplacement (une table neuve à chaque éclosion ; seule la forme `f` change sur place, à l'évolution) :
-	-- même valeur que Config.petIncome, calculée une fois au lieu de 20 fois par arrivée du tapis
+	-- même valeur que Config.petIncome, calculée une fois au lieu de 20 fois par arrivée du flux
 	local incV, incF = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
 	local function slotIncome(sl)
 		local v = incV[sl]
@@ -129,18 +134,18 @@ function Economy.run(Config, Rules, minutes, opts)
 		return wi, wv
 	end
 	local sellPets = opts.sellPets ~= false
-	local useBelt = opts.belt ~= false
-	local BELT = Config.BELT
-	local rawW = opts.golden and BELT.weights.golden or BELT.weights.normal
+	local useBelt = opts.stream ~= false
+	local BELT = Economy.STREAM
+	local rawW = Config.ODDS.STANDARD
 	local beltW = opts.projected and rawW or Config.foldWeights(rawW)
-	local beltEvery = opts.golden and BELT.golden.interval or BELT.interval
+	local beltEvery = BELT.interval
 	local beltShare = opts.beltShare or 0.5
 	local carrySeconds = opts.carrySeconds or 15
 	local shopMax = Config.SHOP_MAX_TIER or #Config.TIERS
-	local gateLeg = Config.TIER_GATE.belt2s
+	local gateLeg = BELT.gateTier
 	local upPts = Rules.upPoints(0, false, opts.lucky == true, opts.potion == true, false)
 	local beltBusy, lastLegBelt, carrying = 0, -1e9, nil
-	log.beltBought, log.beltLost, log.privateEggs = 0, 0, 0
+	log.beltBought, log.beltLost = 0, 0
 	log.affordBelt = {}
 	local RARE_BELT = { 8, 10 }
 	local function pickTier(w)
@@ -161,7 +166,7 @@ function Economy.run(Config, Rules, minutes, opts)
 		end
 		return last
 	end
-	-- Lot 16 : tirage du tapis. Le flux principal décide comme avant si l'œuf est d'une rareté >= Ultra Rare (même probabilité totale, mêmes
+	-- Lot 16 : tirage du flux de référence. Le flux principal décide comme avant si l'œuf est d'une rareté >= Ultra Rare (même probabilité totale, mêmes
 	-- tirages pour toutes les raretés inférieures) ; le partage entre Ultra Rare, Secret, Exclusif et Divin se fait sur le second flux. Avec le seul
 	-- flux principal, un Secret / Divin exige rnd >= 1 - 1e-6 et la structure de Park-Miller (16807) faisait sortir ces valeurs bien plus souvent
 	-- qu'attendu dans la suite de tirages du robot (4 graines sur 5 avaient un Divin vers 20 jours pour une attente moyenne de 58 jours).
@@ -206,6 +211,25 @@ function Economy.run(Config, Rules, minutes, opts)
 		end
 		return v
 	end
+	-- Anti-boucle (jeu réel seulement, opts.stream = false) : quand la rareté publiée suivante coûte au plus SAVE_RATIO fois l'œuf visé et n'a encore
+	-- jamais été achetée, le robot ne revend plus un pet de la MÊME rareté (ou plus haute) pour racheter un œuf de cette rareté : il épargne. Sans ça,
+	-- en projection (Peu commun publié à 99 pièces, Rare à 132), il revendait et rachetait ses Peu communs en boucle et n'atteignait jamais 70 % de
+	-- pièces pour le Rare (premier Rare instable : 11 à 28 min). Écarts de prix habituels (Commun 45 -> Rare 132, Rare -> Épique...) et raretés
+	-- >= TIER_GATE.pillar (Ultra Rare 42,9 Md -> Secret 45 Md : premier Secret inchangé) : règle inactive, mesures identiques au bit près. Flux de référence (stream vrai) : comportement d'origine. opts.churn = true rétablit l'ancien robot (comparaison).
+	-- Modèle du robot seulement : le jeu n'est pas touché.
+	local noChurn = not useBelt and opts.churn ~= true
+	local SAVE_RATIO = 2
+	local function saveFor(tier)
+		if tier >= Config.TIER_GATE.pillar then
+			return false -- dès Mythique, règle « joueur riche » ci-dessous : le robot continue d'éclore la même rareté (inchangé)
+		end
+		for u = tier + 1, shopMax do
+			if Config.tierLive(u) and (Config.EGG_PRICE[u] or 0) > 0 then
+				return log.firstEggTier[u] == nil and Config.EGG_PRICE[u] <= SAVE_RATIO * Config.EGG_PRICE[tier]
+			end
+		end
+		return false
+	end
 	local function makeRoom(tier, doSell, price)
 		local i = freeSlot()
 		if not i and sellPets then
@@ -213,7 +237,7 @@ function Economy.run(Config, Rules, minutes, opts)
 			-- lot 9 : le robot continue d'éclore (comme un joueur réel qui fait grandir sa maison) : il revend son pet le plus faible si ce pet rapporte
 			-- moins que le seuil, OU s'il est d'une rareté inférieure à celle de l'œuf, OU (dès Mythique) de la même rareté quand l'œuf coûte moins de 0,5 % de ses pièces
 			-- (le joueur riche continue d'éclore pour une meilleure taille ou mutation ; opts.hatchHappy, vrai par défaut)
-			if wi and (wv < sellBelow(tier) or (hatchHappy and (Config.PETS[slots[wi].p].tier < tier or (Config.PETS[slots[wi].p].tier == tier and tier >= Config.TIER_GATE.pillar and (price or math.huge) <= 0.005 * coins)))) then
+			if wi and ((wv < sellBelow(tier) and not (noChurn and Config.PETS[slots[wi].p].tier >= tier and saveFor(tier))) or (hatchHappy and (Config.PETS[slots[wi].p].tier < tier or (Config.PETS[slots[wi].p].tier == tier and tier >= Config.TIER_GATE.pillar and (price or math.huge) <= 0.005 * coins)))) then
 				if doSell then
 					local v = Config.sellValue(slots[wi].p, slots[wi].s, slots[wi].m)
 					coins = coins + v
@@ -233,7 +257,6 @@ function Economy.run(Config, Rules, minutes, opts)
 		end
 		return 0
 	end
-	local priv = { acc = 0, queue = {} }
 	local horizon = minutes * 60
 	local t = 0
 	local lastIncomeGain = 0
@@ -282,30 +305,7 @@ function Economy.run(Config, Rules, minutes, opts)
 			coins = coins + income() * 60 * opts.activityMinutesAt[t]
 			log.activityGifts = (log.activityGifts or 0) + 1
 		end
-		-- tapis privé (pass) : un œuf gratuit toutes les `interval` s d'activité, `pending` en attente au plus, table standard ; le robot le prend
-		-- dès qu'il a une place (aller-retour négligé : le tapis est dans sa base)
-		if opts.private then
-			local P = BELT.private
-			if #priv.queue < P.pending then
-				priv.acc = priv.acc + dt
-				if priv.acc >= P.interval then
-					priv.acc = priv.acc - P.interval
-					-- rareté tirée À LA CRÉATION (comme Belt.privateStep) : le robot ne peut pas « relancer » en attendant une place
-					priv.queue[#priv.queue + 1] = pickBelt(opts.projected and BELT.weights.normal or Config.foldWeights(BELT.weights.normal))
-				end
-			end
-			while #priv.queue > 0 do
-				local pt = priv.queue[1]
-				local i = makeRoom(pt, true)
-				if not i then
-					break
-				end
-				table.remove(priv.queue, 1)
-				slots[i] = { k = "e", t = pt, ends = t + Rules.hatchTime(pt, up.inc, false) }
-				log.privateEggs = log.privateEggs + 1
-			end
-		end
-		-- tapis roulant (T1 à T3) : chaque arrivée du pas, à son heure exacte
+		-- flux de référence (T1 à T3) : chaque arrivée du pas, à son heure exacte
 		if useBelt then
 			local k0 = math.floor(t0 / beltEvery) + 1
 			local k1 = math.floor(t / beltEvery)
@@ -320,7 +320,7 @@ function Economy.run(Config, Rules, minutes, opts)
 					end
 					carrying = nil
 				end
-				-- lot 16 : premier passage du tapis où le robot POURRAIT acheter un œuf Secret / Divin (prix <= 70 % de ses pièces) ; sert à l'espérance
+				-- lot 16 : premier passage du flux où le robot POURRAIT acheter un œuf Secret / Divin (prix <= 70 % de ses pièces) ; sert à l'espérance
 				-- du premier Secret / Divin (tests/run.luau : ce moment + attente moyenne d'une apparition achetée, beltEvery / (poids x beltShare))
 				for _, rt in ipairs(RARE_BELT) do
 					if log.affordBelt[rt] == nil and beltW[rt] > 0 and Config.EGG_PRICE[rt] > 0 and math.floor(Config.EGG_PRICE[rt] * BELT.priceRatio) <= coins * 0.7 then

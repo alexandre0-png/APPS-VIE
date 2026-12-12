@@ -10,6 +10,22 @@
 --   Sellers.handle(player, action, ctx) -> { ok, id, tab, payload } | { ok = false, reason }   (validation serveur PURE)
 --   Sellers.inRange(info, id, px, pz, data) -> bool   (portée mesurée par le serveur)
 local Sellers = {}
+-- Avertissement court « [Module] message » sans spam (Shared/LogLine, fenêtre partagée par tout le serveur) ; non bloquant (FindFirstChild) ;
+-- repli : warn brut au même format si le module est introuvable (tests hors Roblox).
+local logLine = nil
+local function logWarn(tag, msg)
+	if not logLine then
+		local ok, m = pcall(function()
+			return require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("LogLine"))
+		end)
+		logLine = (ok and type(m) == "table" and type(m.warn) == "function") and m or nil
+	end
+	if logLine then
+		logLine.warn(tag, msg)
+	else
+		warn("[" .. tostring(tag) .. "] " .. tostring(msg))
+	end
+end
 
 local function loadSellersData(cfg)
 	if type(cfg) == "table" and type(cfg.data) == "table" then
@@ -378,7 +394,7 @@ local function buildOne(folder, v, spot, cfg, D, K)
 		res.reason = tostring(reason)
 		if cfg.quiet ~= true then
 			pcall(function()
-				warn("[Sellers] modèle " .. v.id .. " indisponible, repli procédural : " .. res.reason)
+				logWarn("Sellers", "modèle " .. v.id .. " indisponible, repli procédural : " .. res.reason)
 			end)
 		end
 		if model ~= nil then

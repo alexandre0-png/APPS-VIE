@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Simulation d'économie (tests/Economy.lua, joueur-robot, temps de jeu ACTIF), lot 9.
 Usage : python3 roblox/tools/sim_economy.py [mode] [heures]
-  rythme [300]  : jalons des 5 graines (premier pet par rareté, niveaux de maison, première éclosion) avec les espèces actuelles
-  proj [720]    : même chose avec la projection du lot 11 (espèces virtuelles pour Peu commun, Secret, Exclusif, Divin)
-  tapis         : gains de progression (premier Légendaire / Mythique) du tapis doré, du tapis privé et du cumul des bonus (BOOST_CAP)
+  rythme [300] [N] : jalons des graines 1 à N (5 par défaut ; premier pet par rareté, niveaux de maison, première éclosion), jeu réel
+                  (boutique seule, aucune vente aléatoire), espèces actuelles ; graines 1 à 5 = tests/run.luau, au-delà = contrôle de robustesse
+  reel [300] [N] : alias de rythme (jeu réel)
+  proj [720] [N] : même chose avec la projection du lot 11 (espèces virtuelles pour Peu commun, Secret, Exclusif, Divin)
+  ref [300] [N]  : ancien calibrage AVEC le flux de référence (lots 8A à 16, tapis retiré du jeu), pour comparaison seulement
+  bonus         : gains de progression (premier Légendaire / Mythique) de la potion et du pass Chance cumulés (BOOST_CAP)
   vol [240] [proj] : canal de vol (mission vol/gardiens) : jalons avec Gus, Mara, Zed (délais par joueur, réussite, verrou de rareté Heist),
                   premier œuf Légendaire / Mythique OBTENU PAR LE VOL, et variante « œufs volés tous revendus » (plafond Heist.sellValue)
   prix          : REGLE (3) : temps de gain en pièces de chaque article de Config.PRICING pour 3 profils (débutant, milieu = après 10 h,
@@ -55,16 +58,17 @@ def fmt(s):
 
 
 mode = sys.argv[1] if len(sys.argv) > 1 else "rythme"
-if mode in ("rythme", "proj"):
-    hours = float(sys.argv[2]) if len(sys.argv) > 2 else (300 if mode == "rythme" else 720)
-    for seed in range(1, 6):
-        L = sim(hours, seed=seed, projected=(mode == "proj"))
+if mode in ("rythme", "proj", "reel", "ref"):
+    hours = float(sys.argv[2]) if len(sys.argv) > 2 else (720 if mode == "proj" else 300)
+    nseeds = int(sys.argv[3]) if len(sys.argv) > 3 else 5
+    for seed in range(1, nseeds + 1):
+        L = sim(hours, seed=seed, projected=(mode == "proj"), stream=(mode == "ref"))
         pets = " ".join(f"r{i}:{fmt(L.firstPetTier[i])}" for i in range(1, 11) if L.firstPetTier[i])
         house = " ".join(f"{i}:{fmt(L.baseLevelAt[i])}" for i in range(2, 9) if L.baseLevelAt[i])
         print(f"graine {seed} : 1re éclosion {fmt(L.firstHatch)} | pets {pets} | maison {house} | revenu final {L.final.income:,.0f}/s")
     print("cibles : éclosion 10-15 s ; Rare 3 min ; Épique 15 min ; Légendaire 1h30-2h ; Mythique 6-10 h ; Ultra Rare 2-3 j ; Secret 1-2 semaines ; Divin ≈ 2 mois")
     print("maison : niv.2 3 min ; 3 12 min ; 4 40 min ; 5 2 h ; 6 6 h ; 7 ≈ 2 j ; 8 ≈ 10 j")
-elif mode == "tapis":
+elif mode == "bonus":
     def mean(**o):
         t5 = t6 = 0
         for seed in range(1, 6):
@@ -73,10 +77,10 @@ elif mode == "tapis":
             t6 += L.firstPetTier[6] or 1e6
         return t5 / 5, t6 / 5
     b = mean()
-    for name, o in (("tapis doré permanent", dict(golden=True)), ("tapis privé", dict(private=True)), ("potion + pass Chance", dict(potion=True, lucky=True)), ("tout cumulé", dict(golden=True, private=True, potion=True, lucky=True))):
+    for name, o in (("potion + pass Chance", dict(potion=True, lucky=True)),):
         m = mean(**o)
         print(f"{name} : premier Légendaire {fmt(m[0])} ({(b[0] / m[0] - 1) * 100:+.1f} %), premier Mythique {fmt(m[1])} ({(b[1] / m[1] - 1) * 100:+.1f} %)")
-    print(f"référence (tapis standard) : Légendaire {fmt(b[0])}, Mythique {fmt(b[1])} ; plafond du cumul : +{C.BOOST_CAP.gain * 100:.0f} %")
+    print(f"référence (sans bonus) : Légendaire {fmt(b[0])}, Mythique {fmt(b[1])} ; plafond du cumul : +{C.BOOST_CAP.gain * 100:.0f} %")
 elif mode == "vol":
     # Hypothèses (audit C, D.3) : Gus dès 1 min (cycle 35 s, réapparition 20-32 s, réussite 0,9) ; Mara dès 5 min (chapitre 3 ; cycle = délai par joueur,
     # réussite 0,5) ; Zed 10 min après le premier pet Épique (chapitre 6 ; cycle = délai par joueur, réussite 0,35). Nids NON partagés (majorant).

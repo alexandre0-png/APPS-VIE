@@ -699,7 +699,7 @@ function Rewards.activeEvents(Config, now)
 	local W = Config.TIMED_EVENTS.weekend
 	local weekend = Rewards.isWeekend(Config, now)
 	return {
-		weekend = weekend, upgradeBonus = weekend and W.upgradePoints or 0, beltSeconds = weekend and W.beltSeconds or W.beltDefault,
+		weekend = weekend, upgradeBonus = weekend and W.upgradePoints or 0,
 		golden = Rewards.isGoldenHour(Config, now), goldKey = Config.TIMED_EVENTS.goldenHour.key, limited = limited, limitedKey = key,
 	}
 end

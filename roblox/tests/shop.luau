@@ -1,6 +1,6 @@
 --!nocheck
 -- Tests du lot 16, partie boutique PURE (Shop, ShopData, ShopInfo). Forme : `return function(env) ... end`, env = { check, suite, luau, fs } (tests/run_shop.py).
--- Config : le VRAI Config.lua (Color3 simulé), puis ShopData.merge (ce que fera l'intégrateur). Variante « full » : 10 raretés publiées (espèces factices).
+-- Config : le VRAI Config.lua (Color3 simulé), puis ShopData.merge (idempotent ; ShopData.ENTRIES = Config.SHOP via bind). Variante « full » : 10 raretés publiées (espèces factices).
 -- Style : pas de `+=`, pas de `continue`, pas de math.atan2, pas de math.random (Park-Miller 48271 mod 2^31-1).
 return function(env)
 	local check, suite, luau, fs = env.check, env.suite, env.luau, env.fs
@@ -29,6 +29,7 @@ return function(env)
 	end
 	local Real = loadConfig(false)
 	local Full = loadConfig(true)
+	Data.bind(Real) -- ShopData = vue sur Config.SHOP (plus de copie)
 
 	local function keysOf(t)
 		local out = {}
@@ -497,7 +498,7 @@ return function(env)
 	check("jetons : 10 combats de tour, 4 corbeaux, 1 sauvetage, 1 rattrapage (sans limite d'achat)", tk.tokens.arena == 10 and tk.tokens.raven == 4 and tk.tokens.streak == 1 and tk.tokens.catchup == 1)
 	local gl = Shop.grant(newProfil(), "GoldenBelt", "g1", Full)
 	local sl = Shop.grant(newProfil(), "ServerLuck", "g2", Full)
-	check("effets serveur : tapis doré 10 min, pluie de pièces x1,5 pendant 10 min (lot 18 : aucun point de chance)", gl.delta.server.beltSeconds == 600 and sl.delta.server.coinMul == 1.5 and sl.delta.server.luckPoints == nil and sl.delta.server.seconds == 600)
+	check("effets serveur : ancien produit GoldenBelt = pluie de pièces x1,5 pendant 10 min (reçu tardif), comme ServerLuck (lot 18 : aucun point de chance)", gl.delta.server.beltSeconds == nil and gl.delta.server.coinMul == 1.5 and gl.delta.server.seconds == 600 and sl.delta.server.coinMul == 1.5 and sl.delta.server.luckPoints == nil and sl.delta.server.seconds == 600)
 	check("passe permanent : pose idempotente", Shop.grantPass(tk, "Lucky") == true and Shop.grantPass(tk, "Lucky") == false and tk.passes.Lucky == true and Shop.owned(tk, "Lucky"))
 	-- Achats sans plafond : 50 achats distincts d'un même œuf sont tous crédités
 	local many = newProfil({ cap = 4 })
@@ -642,8 +643,8 @@ return function(env)
 	check("un reçu = un crédit : nombre de reçus mémorisés = reçus distincts crédités", count(sim.receipts) == count(unique) and not broke)
 	check("aucun œuf perdu : base + sac + débordement = œufs octroyés", stored == eggsGranted)
 	check("pièces jamais négatives, base <= cap, sac <= taille", sim.coins >= 0 and #sim.eggBag <= Full.EGG_BAG.size)
-	---------------------------------------------------------------- C8 : renommage « Œuf Mythique », descriptions des tapis = valeurs réelles de Config
-	suite("C8 : produit ExclusiveEgg affiché « Œuf Mythique » (clé et id inchangés), descriptions des tapis doré et privé alignées sur Config.BELT")
+	---------------------------------------------------------------- C8 : renommage « Œuf Mythique », anciennes offres du tapis sans mention du tapis
+	suite("C8 : produit ExclusiveEgg affiché « Œuf Mythique » (clé et id inchangés), anciennes offres GoldenBelt / PrivateBelt sans aucune mention du tapis")
 	local function hasTxt(str, frag)
 		return type(str) == "string" and str:find(frag, 1, true) ~= nil
 	end
@@ -651,13 +652,15 @@ return function(env)
 		Real.PRODUCTS.ExclusiveEgg.name == "Œuf Mythique" and Info.ExclusiveEgg.title == "Œuf Mythique" and Real.PRODUCTS.ExclusiveEgg.id == 3734229320 and Data.ENTRIES.ExclusiveEgg.id == 3734229320 and Data.ENTRIES.ExclusiveEgg.eggTier == 6)
 	check("Aucun texte affiché n'appelle encore le produit « Œuf exclusif Mythique » comme nom (seulement « ancien nom »)",
 		not hasTxt(Real.PRODUCTS.ExclusiveEgg.desc, "exclusif Mythique") and hasTxt(Info.ExclusiveEgg.detail, "ancien nom") and Info.EggExclusive.title == "Œuf Exclusif")
-	local B = Real.BELT
-	local privMin = tostring(math.floor(B.private.interval / 60))
-	check("Tapis privé : « toutes les " .. privMin .. " min » et « " .. B.private.pending .. " en attente » (Config.BELT.private) dans la fiche et la description du passe",
-		B.private.interval % 60 == 0 and hasTxt(Info.PrivateBelt.def, "toutes les " .. privMin .. " min") and hasTxt(Info.PrivateBelt.detail, "toutes les " .. privMin .. " min")
-			and hasTxt(Info.PrivateBelt.detail, B.private.pending .. " en attente") and hasTxt(Real.PASSES.PrivateBelt.desc, "toutes les " .. privMin .. " min") and not hasTxt(Info.PrivateBelt.detail .. Real.PASSES.PrivateBelt.desc, "2 min"))
-	local goldMin = tostring(math.floor(B.golden.seconds / 60))
-	local goldTxt = "toutes les " .. B.golden.interval .. " s au lieu de " .. B.interval
-	check("Tapis doré : « " .. goldTxt .. " » et « " .. goldMin .. " min » (Config.BELT.golden) dans la fiche et la description du produit",
-		hasTxt(Info.GoldenBelt.detail, goldTxt) and hasTxt(Real.PRODUCTS.GoldenBelt.desc, goldTxt) and hasTxt(Info.GoldenBelt.def, goldMin .. " min") and hasTxt(Real.PRODUCTS.GoldenBelt.desc, goldMin .. " min"))
+	check("Anciennes offres GoldenBelt / PrivateBelt : textes affichés (nom, description, fiche) sans « tapis », Config.BELT supprimé", (function()
+		local all = Real.PRODUCTS.GoldenBelt.name .. Real.PRODUCTS.GoldenBelt.desc .. Real.PASSES.PrivateBelt.name .. Real.PASSES.PrivateBelt.desc
+		for _, k in ipairs({ "GoldenBelt", "PrivateBelt" }) do
+			for _, v in pairs(Info[k] or {}) do
+				if type(v) == "string" then
+					all = all .. v
+				end
+			end
+		end
+		return Real.BELT == nil and not all:lower():find("tapis", 1, true)
+	end)())
 end

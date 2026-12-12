@@ -2,7 +2,7 @@
 -- LOT 8B-kiosque : KIOSQUE CENTRAL de la place (comptoir face à la halle). Modèle Blender hub.kiosk (id 90238570290603) avec REPLI PROCEDURAL obligatoire :
 -- si le chargement échoue (Assets désactivé, délai, modèle vide, trop lourd, mal dimensionné), un kiosque en Parts de base est construit à la place, avec les
 -- mêmes noms de panneaux, donc les mêmes prompts. 4 interactions par ProximityPrompt (étiquetés « KioskPrompt », attribut KioskAction) :
--- shop (boutique Robux existante), calendar (calendrier ; pastille rouge si une récompense est réclamable), odds (probabilités du tapis et prix), ranking (saison).
+-- shop (boutique Robux existante), calendar (calendrier ; pastille rouge si une récompense est réclamable), odds (probabilités de la table standard et prix), ranking (saison).
 -- Ce module est AUTONOME : il ne modifie ni Main, ni Data, ni Config. Le branchement (Main : PromptTriggered, remote « Kiosk ») est décrit dans
 -- roblox/KIOSK_INTEGRATION_NOTES.md. Style : pas de `+=`, pas de `continue`, valeurs d'origine incertaine gardées par type avant toute comparaison.
 --   Kiosk.build(parent, center, config) -> Model, prompts, info
@@ -11,6 +11,22 @@
 --     de repli), data = KioskData (facultatif, tests) }
 --   Kiosk.handle(player, action, ctx) -> { ok, id | reason, payload }  : validation serveur PURE (aucun service Roblox), voir plus bas.
 local Kiosk = {}
+-- Avertissement court « [Module] message » sans spam (Shared/LogLine, fenêtre partagée par tout le serveur) ; non bloquant (FindFirstChild) ;
+-- repli : warn brut au même format si le module est introuvable (tests hors Roblox).
+local logLine = nil
+local function logWarn(tag, msg)
+	if not logLine then
+		local ok, m = pcall(function()
+			return require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("LogLine"))
+		end)
+		logLine = (ok and type(m) == "table" and type(m.warn) == "function") and m or nil
+	end
+	if logLine then
+		logLine.warn(tag, msg)
+	else
+		warn("[" .. tostring(tag) .. "] " .. tostring(msg))
+	end
+end
 
 local function loadData(cfg)
 	if type(cfg) == "table" and type(cfg.data) == "table" then
@@ -452,7 +468,7 @@ function Kiosk.build(parent, center, config)
 		info.reason = tostring(reason)
 		if config.quiet ~= true then
 			pcall(function()
-				warn("[Kiosk] modèle Blender indisponible, repli procédural : " .. info.reason)
+				logWarn("Kiosk", "modèle Blender indisponible, repli procédural : " .. info.reason)
 			end)
 		end
 		if model ~= nil then
@@ -539,21 +555,20 @@ local function weightsTotal(list)
 	return total
 end
 
--- Probabilités du tapis (poids normalisés en %, tapis normal et doré) et prix des œufs en Robux / pièces (Config.PRICING). Retourne { rows, prices, lines }.
+-- Probabilités de base (table standard Config.ODDS.STANDARD, poids normalisés en %) et prix des œufs en Robux / pièces (Config.PRICING). Retourne { rows, prices, lines }.
 function Kiosk.oddsData(Config)
 	local rows, lines, prices = {}, {}, {}
-	local belt = type(Config.BELT) == "table" and type(Config.BELT.weights) == "table" and Config.BELT.weights or {}
-	local nTot, gTot = weightsTotal(belt.normal), weightsTotal(belt.golden)
-	local refs = type(Config.ODDS) == "table" and type(Config.ODDS.REF) == "table" and Config.ODDS.REF or {}
+	local odds = type(Config.ODDS) == "table" and Config.ODDS or {}
+	local std = type(odds.STANDARD) == "table" and odds.STANDARD or {}
+	local nTot = weightsTotal(std)
+	local refs = type(odds.REF) == "table" and odds.REF or {}
 	local tiers = type(Config.TIERS) == "table" and Config.TIERS or {}
 	local fmt = type(Config.fmt) == "function" and Config.fmt or tostring
 	for i = 1, #tiers do
-		local wn = type(belt.normal) == "table" and isNum(belt.normal[i]) and belt.normal[i] or 0
-		local wg = type(belt.golden) == "table" and isNum(belt.golden[i]) and belt.golden[i] or 0
+		local wn = isNum(std[i]) and std[i] or 0
 		local normal = nTot > 0 and wn / nTot * 100 or 0
-		local golden = gTot > 0 and wg / gTot * 100 or 0
 		local name = type(tiers[i]) == "table" and tostring(tiers[i].name) or ("Rareté " .. i)
-		rows[#rows + 1] = { tier = i, name = name, normal = normal, golden = golden, ref = isNum(refs[i]) and refs[i] or nil }
+		rows[#rows + 1] = { tier = i, name = name, normal = normal, ref = isNum(refs[i]) and refs[i] or nil }
 		if normal > 0 then
 			lines[#lines + 1] = name .. " : " .. pctText(normal) .. " %"
 		else
