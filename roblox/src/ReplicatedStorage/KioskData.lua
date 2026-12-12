@@ -24,7 +24,7 @@ local R = 6.3
 KioskData.PANELS = {
 	{ id = "shop", part = "PanneauBoutique", rel = { x = 0, z = -R }, ang = 0, action = "Ouvrir la boutique", object = "Boutique Robux", emoji = "💎", title = "BOUTIQUE", sub = "Robux et offres", color = { 255, 190, 60 } },
 	{ id = "calendar", part = "PanneauCalendrier", rel = { x = 0, z = R }, ang = 3.14159265, action = "Voir le calendrier", object = "Calendrier des œufs", emoji = "📅", title = "CALENDRIER", sub = "Une récompense par jour", color = { 120, 200, 120 } },
-	{ id = "odds", part = "PanneauProba", rel = { x = R, z = 0 }, ang = -1.5707963, action = "Voir les probabilités", object = "Probabilités et prix", emoji = "🎲", title = "PROBABILITÉS", sub = "Tapis et prix", color = { 120, 170, 255 } },
+	{ id = "odds", part = "PanneauProba", rel = { x = R, z = 0 }, ang = -1.5707963, action = "Voir les probabilités", object = "Probabilités et prix", emoji = "🎲", title = "PROBABILITÉS", sub = "Raretés et prix", color = { 120, 170, 255 } },
 	{ id = "ranking", part = "PanneauClassement", rel = { x = -R, z = 0 }, ang = 1.5707963, action = "Voir le classement", object = "Classement de la saison", emoji = "🏆", title = "CLASSEMENT", sub = "Saison de l'Arène", color = { 255, 150, 90 } },
 }
 KioskData.LIGHT_PART = "Lueur" -- lanterne centrale du modèle (reçoit une PointLight si le modèle n'en a pas)
@@ -142,10 +142,10 @@ function KioskData.overlap(Map2, cx, cz, r, margin)
 	end
 	local b = Map2.belt
 	if rect(b.x0, b.x1, b.z - b.width / 2, b.z + b.width / 2) < r + margin then
-		return true, "tapis"
+		return true, "emprise centrale (carrousel)"
 	end
 	if d(b.bin.x, b.bin.z) < 6 + r + margin then
-		return true, "bac du tapis"
+		return true, "bout de l'emprise centrale"
 	end
 	for _, st in ipairs(Map2.stalls) do
 		if rect(st.x - 5.5, st.x + 5.5, st.z - 4.3, st.z + 4.3) < r + margin then
@@ -161,7 +161,7 @@ function KioskData.overlap(Map2, cx, cz, r, margin)
 		return true, "portails"
 	end
 	if d(Map2.plazaArrival.x, Map2.plazaArrival.z) < 4 + r + margin then
-		return true, "arrivée des tapis"
+		return true, "arrivée des pads de retour"
 	end
 	for _, p in ipairs(Map2.paths) do
 		if p.kind == "paved" and p.pts[1][1] == 0 and p.pts[1][2] == 0 then -- routes qui partent du centre de la place (B1 à B5)

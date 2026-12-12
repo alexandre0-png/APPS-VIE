@@ -103,8 +103,8 @@ return function(env)
 		scan(o.id, o.text)
 	end
 	check("Aucun texte d'achat ne parle de « plafond » d'achat (" .. table.concat(T.cap, ",") .. ")", #T.cap == 0)
-	check("Tapis doré : une seule valeur d'intervalle (BELT.golden.interval = 4 s) et le texte dit 4 s ; durées cumulables sans plafond d'achat",
-		Config.BELT.golden.interval == 4 and has(Config.PRODUCTS.GoldenBelt.desc, "4 s") and not has(Config.PRODUCTS.GoldenBelt.desc, "3 s") and Config.BELT.golden.maxSeconds >= 86400 and Config.SERVER_LUCK.maxSeconds >= 86400)
+	check("Ancien produit GoldenBelt : texte de pluie de pièces (10 min, x1,5), sans « tapis » ; durées cumulables sans plafond d'achat",
+		Config.BELT == nil and has(Config.PRODUCTS.GoldenBelt.desc, "10 min") and has(Config.PRODUCTS.GoldenBelt.desc, "x1,5") and not has(Config.PRODUCTS.GoldenBelt.desc:lower(), "tapis") and Config.SERVER_LUCK.maxSeconds >= 86400)
 	check("Config.SEASON = SeasonData.SEASON (début, 60 jours, 30 paliers, grâce, plafond/jour), Config.BUILD renseigné",
 		Config.SEASON.start == SD.SEASON.start and Config.SEASON.days == 60 and SD.SEASON.days == 60 and Config.SEASON.tiers == SD.SEASON.tiers and Config.SEASON.graceDays == SD.SEASON.graceDays and Config.SEASON.dailyCap == SD.SEASON.dailyCap and type(Config.BUILD) == "string" and #Config.BUILD > 0)
 	T.vend = true

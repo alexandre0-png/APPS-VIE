@@ -48,11 +48,11 @@ I.LuckPotion = {
 	detail = "Revenus x2 pendant 15 min (même règle que Double pièces). Les durées s'ajoutent. Si tu as déjà Revenus x2 à vie, les deux se multiplient.",
 	notDo = "ne change pas le contenu des œufs et ne donne aucune force", chance = EXACT, limit = "aucune limite", also = { "coins" },
 }
-I.GoldenBelt = {
-	cat = "luck", icon = "r_boost_vitesse", title = "Tapis doré",
-	def = "10 min : le tapis du marché livre un œuf toutes les 4 s au lieu de 5, pour tous.",
-	detail = "Pendant 10 min, le tapis du marché livre un œuf toutes les 4 s au lieu de 5, pour tout le serveur. Les raretés des œufs du tapis sont EXACTEMENT celles du tapis standard (affichées sur le tapis). Durées cumulables.",
-	notDo = NO_POWER, chance = "aucun hasard vendu : l'achat change seulement la cadence du tapis", limit = "aucune limite", also = { "eggs" },
+I.GoldenBelt = { -- ancienne offre RETIRÉE de la vente (jamais affichée) : un reçu tardif est livré en pluie de pièces
+	cat = "luck", icon = "r_boost_revenu", title = "Ancienne pluie de pièces",
+	def = "Offre retirée : un achat déjà payé est livré en pluie de pièces (10 min, x1,5 pour tous).",
+	detail = "Cette offre n'est plus vendue. Un achat déjà payé est livré en pluie de pièces : revenus x1,5 pendant 10 minutes pour TOUS les joueurs du serveur.",
+	notDo = "ne change pas le contenu des œufs et ne donne aucune force", chance = EXACT, limit = "aucune limite", also = { "coins" },
 }
 I.ServerLuck = {
 	cat = "luck", icon = "r_boost_revenu", title = "Pluie de pièces pour tous",
@@ -84,11 +84,11 @@ I.Speed = {
 	detail = "Ta vitesse de course est multipliée par 1,2, à vie. Elle ne rend pas le vol automatique : les gardiens et les autres joueurs restent là.",
 	notDo = "ne donne pas de force en combat et ne protège pas du vol", chance = EXACT, limit = "achat unique", also = {},
 }
-I.PrivateBelt = {
-	cat = "luck", icon = "egg_r2", title = "Tapis privé",
-	def = "Un petit tapis dans ta base : un œuf Peu commun garanti toutes les 3 min.",
-	detail = "Un œuf Peu commun toutes les 3 min tant que tu joues, 3 en attente au plus. Sa créature est GARANTIE : la créature du jour (premier choix des trois créatures du jour de l'Œuf Peu commun, affichée dans la boutique).",
-	notDo = NO_POWER, chance = "aucun hasard : rareté et créature des œufs annoncées", limit = "achat unique", also = { "eggs" },
+I.PrivateBelt = { -- ancien passe RETIRÉ de la vente (jamais affiché)
+	cat = "luck", icon = "egg_r2", title = "Ancien passe (retiré)",
+	def = "Offre retirée de la vente : elle ne donne plus aucun avantage en jeu.",
+	detail = "Ce passe n'est plus vendu et ne donne plus aucun avantage en jeu.",
+	notDo = NO_POWER, chance = EXACT, limit = "achat unique", also = {},
 }
 I.Lucky2 = {
 	cat = "luck", icon = "ui_etoile", title = "Confort+",

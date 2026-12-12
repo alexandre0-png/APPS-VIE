@@ -89,9 +89,9 @@ return function(env)
 	local henSrc = fs.readFile("roblox/src/ServerScriptService/HenQuest.lua")
 	check("éclosion : condition = activée ET origine admise (sl.og) ET espèce en vitrine ; og transmis à tryClaim", has(mainSrc, "Config.SHOWCASE.enabled and L15.SC.originOk(sl.og) and L15.SC.featured(p.p, os.time())") and has(mainSrc, "name = s.player.DisplayName, og = sl.og }"))
 	check("boutique en pièces : og = \"c\"", has(mainSrc, 'shield = os.time() + shieldTime(s), og = "c" }'))
-	check("tapis et nids : og = \"g\" sur l'œuf porté, recopié au dépôt", has(mainSrc, 'belt = true, paid = egg.price, og = "g" }') and has(mainSrc, 'os.clock()), og = "g" }') and has(mainSrc, "rvAt = e.rvAt, og = e.og, fx = e.fx }"))
+	check("nids et œuf de bienvenue : og = \"g\" (œuf porté recopié au dépôt)", has(mainSrc, 'shield = os.time() + shieldTime(s), og = "g", rv = true }') and has(mainSrc, 'os.clock()), og = "g" }') and has(mainSrc, "rvAt = e.rvAt, og = e.og, fx = e.fx }"))
 	check("vol (joueur, corbeau) et retour d'un œuf : l'origine suit l'œuf (un œuf payé volé reste payé)", has(mainSrc, "rvAt = sl.rvAt, og = sl.og, fx = sl.fx }") and has(mainSrc, "rvAt = now, og = f.ref.og, fx = f.ref.fx }") and has(mainSrc, "rv = e.rv, rvAt = e.rvAt, og = e.og, fx = e.fx }")) -- lot 18 : la créature garantie (fx) suit aussi l'œuf
-	check("tapis privé (passe payant) : og = \"r\"", has(mainSrc, 'rv = true, og = "r", fx = gsp }'))
+	check("œufs hérités de l'ancien passe (profil.pb rangé à l'arrivée) : og = \"r\"", has(mainSrc, 'Lot7.L16.storeEgg(s, t, "r")'))
 	check("calendrier : rattrapage payant -> \"r\", sinon \"g\" ; série sauvée par produit -> \"r\"", has(mainSrc, 'applyReward(s, plan, how == "paid" and "r" or "g")') and has(mainSrc, 'L15.mkEgg(s, how == "product" and "r" or "g")'))
 	check("Château, quêtes du jour, ligue, cartes de combat, victoire PvE, quêtes bonus / semaine / plumes : \"g\"",
 		has(mainSrc, 'giveEgg(s, reward.eggTier, "g")') and has(mainSrc, 'giveEgg(s, q.re, "g")') and has(mainSrc, 'Lot7.L16.storeEgg(s, eggT, "g")') and has(mainSrc, 'h.where = Lot7.L16.storeEgg(s, t, "g")')
@@ -246,7 +246,7 @@ return function(env)
 		T.allHatched = T.allHatched and d.slots[i] and d.slots[i].k == "p"
 	end
 	check("Vitrine activée + espèce en vitrine : œufs du reçu Robux, sortis du sac et du coffre éclosent SANS aucune réclamation de vitrine" .. errs(), T.allHatched and #T.calls == 0 and d.showcase.ends == 0)
-	d.slots[T.paidSlot] = { k = "e", t = 2, ends = 0, shield = 0, og = "r" } -- calendrier rattrapé en payant / tapis privé / série sauvée par produit
+	d.slots[T.paidSlot] = { k = "e", t = 2, ends = 0, shield = 0, og = "r" } -- calendrier rattrapé en payant / ancien passe / série sauvée par produit
 	RT.step(2.5)
 	check("Œuf payé (og = r) : éclos sans réclamation" .. errs(), d.slots[T.paidSlot].k == "p" and #T.calls == 0 and d.showcase.ends == 0)
 	check("…et aucun enregistrement dans le DataStore de la vitrine", RT.dataStores[cfg.SHOWCASE.storeName] == nil or next(RT.dataStores[cfg.SHOWCASE.storeName].data or {}) == nil)

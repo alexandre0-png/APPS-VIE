@@ -1365,7 +1365,7 @@ function render()
 		text(wf, { Position = UDim2.fromOffset(70, 34), Size = UDim2.new(1, -80, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 13, TextColor3 = COL.muted, Text = Config.WEALTH[wt].name })
 	end
 	if panel.name == "shop" and panel.tab == "eggs" then
-		addNote("Achète un œuf : il va directement dans ta base. Voler chez les rivaux est gratuit mais risqué.\n⬆ L'œuf fixe la rareté du pet ; " .. Config.UPGRADE.base .. "% de chances d'une amélioration d'un cran (signalée « AMÉLIORÉ ! »).\n🎪 Mythique et Cosmique : seulement au tapis du marché (prix x " .. Config.BELT.priceRatio .. ", rareté visible).")
+		addNote("Achète un œuf : il va directement dans ta base. Voler chez les rivaux est gratuit mais risqué.\n⬆ L'œuf fixe la rareté du pet ; " .. Config.UPGRADE.base .. "% de chances d'une amélioration d'un cran (signalée « AMÉLIORÉ ! »).\n🎪 Offres fixes : rareté et prix affichés avant l'achat, aucun tirage payant.")
 		-- Carrousel d'œufs : l'œuf choisi est mis en avant, les voisins sont plus petits et sombres
 		panel.eggSel = panel.eggSel or Config.carouselDefault(coins())
 		local sel = panel.eggSel
@@ -3413,14 +3413,6 @@ task.spawn(function()
 				if sp and sp:IsA("BasePart") and (sp.Position - root.Position).Magnitude > 34 then
 					target = sp -- flèche vers la base ; déjà dans la base : plus de rayon (il pointait ses pieds)
 				end
-			elseif ob and ob.target == "belt" then
-				local w = workspace:FindFirstChild("World")
-				target = w and w:FindFirstChild("CentralBelt") -- tapis roulant du marché, vers (10, 0)
-				for _, pr in ipairs(CollectionService:GetTagged("BeltEgg")) do
-					if pr:GetAttribute("ForUser") == player.UserId and pr.Parent and pr.Parent:IsA("BasePart") then
-						target = pr.Parent -- l'œuf de bienvenue à son nom, dès qu'il est posé
-					end
-				end
 			elseif ob and ob.target == "wild" then
 				if state.carry > 0 then
 					target = player.RespawnLocation -- œuf déjà en main : la flèche pointe la base (l'étape se valide au vol, le rayon ne contredit jamais le joueur)
@@ -3471,39 +3463,6 @@ task.spawn(function()
 	end
 end)
 
----------------------------------------------------------------- Tapis du marché : œuf de bienvenue d'un autre joueur masqué, annonce visuelle des œufs Légendaire et plus
--- Léger : une pulsation de Highlight par œuf rare (quelques-uns à la fois, 12 œufs au plus sur le tapis) ; tout est enfant de l'œuf, donc détruit avec lui.
-local function onBeltPrompt(pr)
-	local owner = pr:GetAttribute("ForUser")
-	if owner ~= nil and owner ~= player.UserId then
-		pr.Enabled = false -- l'œuf de bienvenue d'un autre : visible, mais pas pour moi (le serveur refuse de toute façon)
-	end
-end
-for _, pr in ipairs(CollectionService:GetTagged("BeltEgg")) do
-	onBeltPrompt(pr)
-end
-CollectionService:GetInstanceAddedSignal("BeltEgg"):Connect(onBeltPrompt)
-local function onBeltRare(egg)
-	if not egg:IsA("BasePart") then
-		return
-	end
-	local tier = egg:GetAttribute("Tier") or 4
-	local def = Config.TIERS[tier]
-	local hl = Instance.new("Highlight")
-	hl.Name = "BeltRareGlow"
-	hl.FillColor = def and def.color or COL.yellow
-	hl.OutlineColor = Color3.new(1, 1, 1)
-	hl.FillTransparency = 0.7
-	hl.OutlineTransparency = 0.1
-	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-	hl.Parent = egg
-	TweenService:Create(hl, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { FillTransparency = 0.25 }):Play()
-end
-for _, egg in ipairs(CollectionService:GetTagged("BeltRare")) do
-	onBeltRare(egg)
-end
-CollectionService:GetInstanceAddedSignal("BeltRare"):Connect(onBeltRare)
-
 ---------------------------------------------------------------- Pets suiveurs (mouvement fluide calculé localement)
 RunService.RenderStepped:Connect(function(dt)
 	for _, m in ipairs(CollectionService:GetTagged("Follower")) do
@@ -3543,19 +3502,6 @@ end)
 
 ---------------------------------------------------------------- Effets du monde
 -- Apparition des pets, onde de choc, récolte, œufs, visages, barrières de zone, confettis : voir Animations.client.lua (activables dans Config.Animations).
-
--- Piste d'entraînement (ancien tapis roulant) : les rayures défilent à la vitesse de la piste (-14 studs/s).
-RunService.RenderStepped:Connect(function()
-	local t = os.clock()
-	for _, st in ipairs(CollectionService:GetTagged("BeltStripe")) do
-		local z0, cz = st:GetAttribute("Z0"), st:GetAttribute("CenterZ")
-		if z0 and cz then
-			local rel = ((z0 - 14 * t + 20) % 40) - 20
-			local p = st.Position
-			st.Position = Vector3.new(p.X, p.Y, cz + rel)
-		end
-	end
-end)
 
 ---------------------------------------------------------------- Sons de pièges du château (boucles)
 -- Lame et boulet : volume selon la distance. Aucune ambiance en boucle (décision utilisateur). Rien avant que la carte soit prête ; une erreur coupe seulement les boucles.
