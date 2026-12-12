@@ -11,6 +11,9 @@ Limits.Movement = {
 	StrikesBeforeCorrection = 2, -- échantillons suspects consécutifs avant de remettre le joueur à la dernière position valide
 }
 
+-- Tag CollectionService posé côté serveur sur les sièges de confiance (remontées) : contrôle de mouvement suspendu.
+Limits.TrustedSeatTag = "TrustedSeat"
+
 -- Points d'infraction : décroissance par minute, expulsion au seuil (désactivable).
 Limits.Strikes = {
 	invalidArgs = 1,

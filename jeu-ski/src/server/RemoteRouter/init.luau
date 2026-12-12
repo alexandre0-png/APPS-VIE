@@ -25,6 +25,9 @@ end
 
 -- Filtre commun. Retour : true si l'appel peut être traité.
 local function admit(player: Player, name: string, d, n: number, args): boolean
+	if player.Parent == nil then
+		return false -- joueur parti : ne pas recréer de seau (fuite)
+	end
 	if not limiter:allow(player.UserId .. ":" .. name, d.rate) then
 		stats.rateLimited += 1
 		onViolation(player, "rateLimited", name)

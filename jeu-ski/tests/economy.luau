@@ -253,4 +253,14 @@ H.test("rewardFor : bornes de la fourchette, multiplicateur borné, entrées inv
 	H.ok(r.ok, "un rewardFor au multiplicateur max passe le plafond par versement")
 end)
 
+H.test("achat qui dépasserait MaxBalance : refusé en bloc (jamais tronqué)", function()
+	local cfg = table.clone(EconomyConfig)
+	cfg.MaxBalance = { coins = 80000, tokens = 10, xp = 1000 }
+	local eco, pd = setup({ config = cfg })
+	eco:grant("u_1", "purchase", { coins = 75000 })
+	local r = eco:grant("u_1", "purchase", { coins = 12000 })
+	H.ok(not r.ok and r.err == E.OVER_MAX_BALANCE, "refus")
+	H.eq(pd:get("u_1", "wallet").coins, 75000, "inchangé")
+end)
+
 H.finish("economy")

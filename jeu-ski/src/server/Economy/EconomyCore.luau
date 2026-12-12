@@ -13,6 +13,7 @@ Core.Errors = {
 	INVALID_AMOUNT = "invalid_amount",
 	CURRENCY_NOT_ALLOWED = "currency_not_allowed",
 	OVER_GRANT_CAP = "over_grant_cap",
+	OVER_MAX_BALANCE = "over_max_balance", -- achat/remboursement qui dépasserait MaxBalance : refusé, jamais tronqué
 	STUDIO_ONLY = "studio_only",
 	INSUFFICIENT_FUNDS = "insufficient_funds",
 	WRITE_FAILED = "write_failed",
@@ -141,6 +142,11 @@ function Core:grant(key, reason: string, amounts, opts)
 		truncated = truncated or allowed < n
 		granted[currency] = allowed
 	end
+	-- Raisons exemptées (achats, remboursements) : le joueur a payé, un versement partiel serait une perte.
+	-- Refus complet pour que l'appelant (ProcessReceipt) ne valide pas la transaction.
+	if truncated and rule.exemptDailyCap then
+		return { ok = false, err = Core.Errors.OVER_MAX_BALANCE }
+	end
 
 	local t = self.now()
 	local entry = { t = t, kind = "grant", reason = reason, req = amounts, got = granted, tx = txId }
@@ -216,9 +222,12 @@ function Core:spend(key, reason: string, amounts, opts)
 	if not okW then
 		return false, Core.Errors.WRITE_FAILED
 	end
-	self.access.mutate(key, "economy", function(e)
+	local okJ, errJ = self.access.mutate(key, "economy", function(e)
 		pushBounded(e.journal, entry, self.config.JournalSizePersisted)
 	end)
+	if not okJ then
+		self.log("warn", "spend : journal persisté non écrit : " .. tostring(errJ))
+	end
 	self:_journal(key, entry)
 	local delta = {}
 	for currency, n in amounts do

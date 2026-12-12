@@ -65,9 +65,12 @@ end
 
 local function onPlayerAdded(player: Player)
 	local userId = player.UserId
-	loading[userId] = true
+	loading[userId] = (loading[userId] or 0) + 1
 	local status, info = core:load(keyOf(player), userId)
-	loading[userId] = nil
+	loading[userId] -= 1
+	if loading[userId] <= 0 then
+		loading[userId] = nil
+	end
 	if status ~= Core.Status.OK then
 		warn(string.format("[PlayerData] chargement %d : %s (%s)", userId, status, tostring(info)))
 		if status == Core.Status.LOCKED then
@@ -80,7 +83,10 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	if player.Parent == nil then -- parti pendant le chargement
-		core:save(keyOf(player), { release = true })
+		-- Ne libérer que si aucun nouvel objet Player du même compte n'est revenu entre-temps (il partage le profil).
+		if Players:GetPlayerByUserId(userId) == nil then
+			core:save(keyOf(player), { release = true })
+		end
 		return
 	end
 	PlayerData.Loaded:fire(player)
@@ -232,13 +238,14 @@ function PlayerData.init(deps)
 			task.wait(10)
 			for _, key in core:dueForAutosave() do
 				task.spawn(function()
-					core:save(key)
+					core:saveDue(key)
 				end)
 			end
 		end
 	end)
 
 	game:BindToClose(function()
+		core.shuttingDown = true -- plus de nouveau chargement ; ceux en vol se terminent puis sont libérés
 		for _, player in Players:GetPlayers() do
 			task.spawn(releasePlayer, player)
 		end
@@ -248,8 +255,11 @@ function PlayerData.init(deps)
 		end)
 		-- Attendre que toutes les écritures (y compris celles déjà en cours) soient terminées, 25 s max.
 		local deadline = os.clock() + 25
-		while next(core.profiles) ~= nil and os.clock() < deadline do
+		while core:busy() and os.clock() < deadline do
 			task.wait(0.2)
+			if next(core.loading) == nil and next(core.profiles) ~= nil then
+				core:releaseAll() -- profils chargés pendant la fermeture
+			end
 		end
 	end)
 end

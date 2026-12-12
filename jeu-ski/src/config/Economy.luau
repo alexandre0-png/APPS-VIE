@@ -38,6 +38,7 @@ Economy.SpendReasons = {
 Economy.JournalSizeMemory = 200
 Economy.JournalSizePersisted = 30
 -- Identifiants de transaction mémorisés pour l'idempotence (grant avec txId).
-Economy.RecentTxKept = 64
+-- Au-delà, un appelant qui réessaie très tard pourrait verser deux fois : utiliser des txId uniques et réessayer vite.
+Economy.RecentTxKept = 200
 
 return Economy

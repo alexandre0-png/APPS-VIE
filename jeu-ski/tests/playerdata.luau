@@ -388,4 +388,95 @@ H.test("profil non chargé : save/update/get renvoient un refus propre", functio
 	H.eq(a:get("u_9"), nil, "get")
 end)
 
+H.test("deux chargements simultanés du même joueur : une seule session, même profil", function()
+	local clock = H.clock()
+	local shared = {}
+	local a, store = server(shared, clock, "A")
+	local loadedEvents = 0
+	a:on("loaded", function()
+		loadedEvents += 1
+	end)
+	store.yieldInUpdate = true
+	local co = coroutine.create(function()
+		return a:load("u_1", 1)
+	end)
+	coroutine.resume(co) -- 1er chargement suspendu dans UpdateAsync
+	store.yieldInUpdate = false
+	local co2 = coroutine.create(function()
+		return a:load("u_1", 1)
+	end)
+	-- le 2e attend (wait factice) : on termine le 1er pendant l'attente
+	local waits = 0
+	a.wait = function()
+		waits += 1
+		if waits == 1 then
+			coroutine.resume(co)
+		end
+	end
+	local ok2, st2, p2 = coroutine.resume(co2)
+	H.ok(ok2, "reprise 2")
+	H.eq(st2, S.OK, "2e statut")
+	H.eq(p2, a.profiles.u_1, "même profil")
+	H.eq(shared.u_1.data.meta.sessions, 1, "une seule session ouverte")
+	H.eq(shared.u_1.lock.session, a.profiles.u_1.session, "verrou de la session unique")
+	a.wait = function() end
+	if coroutine.status(co) == "suspended" then
+		coroutine.resume(co)
+	end
+	H.eq(coroutine.status(co), "dead", "1er chargement terminé")
+	H.eq(loadedEvents, 1, "un seul événement loaded")
+	H.eq(shared.u_1.data.meta.sessions, 1, "toujours une seule session")
+end)
+
+H.test("libération en échec : réessayée par la sauvegarde auto jusqu'au succès", function()
+	local clock = H.clock()
+	local shared = {}
+	local a, store = server(shared, clock, "A")
+	a:load("u_1", 1)
+	a:update("u_1", "stats", function(s)
+		s.runs = 9
+	end)
+	store:failNext(99)
+	H.eq(a:save("u_1", { release = true }), S.ERROR, "1re libération en échec")
+	H.ok(a.profiles.u_1 and a.profiles.u_1.releasing, "en attente de libération")
+	H.eq(a:autosaveTick(), 1, "toujours retenu par l'auto-save (store encore en panne)")
+	store:failNext(0)
+	H.eq(a:autosaveTick(), 1, "réessai")
+	H.eq(a.profiles.u_1, nil, "libéré")
+	H.eq(shared.u_1.lock, nil, "verrou rendu")
+	H.eq(shared.u_1.data.stats.runs, 9, "données écrites")
+end)
+
+H.test("retour rapide pendant une libération en cours : vrai rechargement après déchargement", function()
+	local clock = H.clock()
+	local shared = {}
+	local a, store = server(shared, clock, "A")
+	local _, old = a:load("u_1", 1)
+	store:failNext(99)
+	a:save("u_1", { release = true })
+	store:failNext(0)
+	local polls = 0
+	a.wait = function()
+		polls += 1
+		if polls == 1 then
+			a:autosaveTick() -- la libération aboutit pendant l'attente du nouveau chargement
+		end
+	end
+	local st, p = a:load("u_1", 1)
+	H.eq(st, S.OK, "statut")
+	H.ok(p ~= old, "nouveau profil")
+	H.ok(a:isLoaded("u_1"), "utilisable")
+	H.eq(shared.u_1.data.meta.sessions, 2, "2e session")
+end)
+
+H.test("fermeture : nouveaux chargements refusés, busy() suit chargements et profils", function()
+	local clock = H.clock()
+	local a = server({}, clock, "A")
+	a:load("u_1", 1)
+	H.ok(a:busy(), "profil chargé")
+	a:releaseAll()
+	H.ok(not a:busy(), "plus rien")
+	H.eq((a:load("u_2", 2)), S.ERROR, "chargement refusé en fermeture")
+end)
+
 H.finish("playerdata")

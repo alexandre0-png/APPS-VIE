@@ -58,6 +58,7 @@ function Core.new(opts)
 		self[k] = if opts[k] ~= nil then opts[k] else v
 	end
 	self.profiles = {} -- [key] = profile
+	self.loading = {} -- [key] = true pendant un chargement (un seul chargement simultané par clé)
 	self._sessionCounter = 0
 	self._walletCap = nil
 	self.listeners = { loaded = {}, changed = {}, released = {}, lost = {} }
@@ -126,9 +127,44 @@ end
 -- Charge le profil `key` et prend le verrou. userId : pour l'association RGPD de UpdateAsync.
 -- Retour : status, profil (lecture interne) ou info.
 function Core:load(key: string, userId: number?)
+	-- Chargement déjà en cours pour cette clé (ex. PlayerAdded + boucle GetPlayers) : attendre son issue
+	-- au lieu d'ouvrir une 2e session qui volerait le verrou de la 1re.
+	local waited = 0
+	while self.loading[key] and waited < self.lockWait + 60 do
+		self.wait(0.2)
+		waited += 0.2
+	end
+	-- Profil encore présent mais en cours de libération (ou verrou perdu) : attendre son déchargement, puis
+	-- recharger réellement (sinon la nouvelle session travaillerait sur un profil qui va disparaître).
+	waited = 0
+	while self:_unloading(key) and waited < self.lockWait + 60 do
+		self.wait(0.5)
+		waited += 0.5
+	end
+	if self:_unloading(key) then
+		return Core.Status.ERROR, "libération précédente non terminée"
+	end
 	if self.profiles[key] then
 		return Core.Status.OK, self.profiles[key]
 	end
+	if self.loading[key] then
+		return Core.Status.ERROR, "chargement concurrent bloqué"
+	end
+	if self.shuttingDown then
+		return Core.Status.ERROR, "serveur en fermeture"
+	end
+	self.loading[key] = true
+	local status, info = self:_load(key, userId)
+	self.loading[key] = nil
+	return status, info
+end
+
+function Core:_unloading(key): boolean
+	local p = self.profiles[key]
+	return p ~= nil and (p.releasing or p.lostLock or p.released)
+end
+
+function Core:_load(key: string, userId: number?)
 	self._sessionCounter += 1
 	local session = string.format("%s#%d", self.jobId, self._sessionCounter)
 	local started = self.now()
@@ -156,7 +192,11 @@ function Core:load(key: string, userId: number?)
 					return nil
 				end
 				local data = self:_migrate(deepCopy(record))
-				data.meta.sessions += 1
+				-- Réessai après un UpdateAsync validé mais dont la réponse s'est perdue : session déjà comptée.
+				local alreadyOurs = type(lock) == "table" and lock.session == session
+				if not alreadyOurs then
+					data.meta.sessions += 1
+				end
 				data.meta.lastJoinAt = self.now()
 				outcome, loaded = Core.Status.OK, data
 				return {
@@ -177,6 +217,7 @@ function Core:load(key: string, userId: number?)
 				session = session,
 				data = deepCopy(loaded),
 				dirty = false,
+				rev = 0, -- incrémenté à chaque modification ; dirty = modification non encore écrite
 				saving = false,
 				pending = false,
 				pendingRelease = false,
@@ -232,6 +273,7 @@ function Core:_mutate(key, section, mutator)
 		return false, "mutateur en erreur : " .. tostring(result)
 	end
 	p.dirty = true
+	p.rev += 1
 	self:_emit("changed", key, section)
 	return true, result
 end
@@ -303,6 +345,7 @@ end
 
 function Core:_writeOnce(p, release)
 	local snapshot = deepCopy(p.data)
+	local snapshotRev = p.rev
 	if self.sizeOf then
 		local bytes = self.sizeOf(snapshot)
 		if bytes > self.maxBytes then
@@ -336,7 +379,7 @@ function Core:_writeOnce(p, release)
 		self.log("warn", "save " .. p.key .. " : verrou perdu, écriture refusée")
 		return Core.Status.LOST
 	end
-	p.dirty = false
+	p.dirty = p.rev ~= snapshotRev -- une modification faite pendant l'écriture reste à écrire
 	p.lastSaveAt = self.now()
 	return Core.Status.OK
 end
@@ -346,23 +389,40 @@ end
 function Core:dueForAutosave(): { string }
 	local keys = {}
 	for key, p in self.profiles do
-		if not p.saving and not p.releasing and self.now() - p.lastSaveAt >= self.autosaveInterval then
+		-- Libération en échec (store en panne, taille) : réessayée à chaque tick jusqu'au succès.
+		local retryRelease = p.releasing and not p.lostLock
+		if not p.saving and (retryRelease or self.now() - p.lastSaveAt >= self.autosaveInterval) then
 			table.insert(keys, key)
 		end
 	end
 	return keys
 end
 
+-- Sauvegarde d'un profil échu : libération si elle était demandée (réessai), sinon sauvegarde simple.
+function Core:saveDue(key: string)
+	local p = self.profiles[key]
+	if not p then
+		return Core.Status.NOT_LOADED
+	end
+	return self:save(key, { release = p.releasing })
+end
+
 function Core:autosaveTick(): number
 	local keys = self:dueForAutosave()
 	for _, key in keys do
-		self:save(key)
+		self:saveDue(key)
 	end
 	return #keys
 end
 
--- Libère tous les profils (fermeture du serveur). Retour : { [key] = status }.
+-- Vrai tant qu'un chargement ou une écriture est en cours (attente de BindToClose).
+function Core:busy(): boolean
+	return next(self.profiles) ~= nil or next(self.loading) ~= nil
+end
+
+-- Libère tous les profils (fermeture du serveur) et refuse les nouveaux chargements. Retour : { [key] = status }.
 function Core:releaseAll()
+	self.shuttingDown = true
 	local results = {}
 	local keys = {}
 	for key in self.profiles do
