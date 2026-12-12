@@ -317,13 +317,7 @@ make("UIListLayout", { Padding = UDim.new(0, 4), HorizontalAlignment = Enum.Hori
 local hint = text(hudRoot, { Size = UDim2.fromOffset(260, 44), TextSize = 14, TextColor3 = COL.dark, BackgroundColor3 = COL.yellow, BackgroundTransparency = 0, TextWrapped = true, Text = "", Visible = false })
 corner(hint, 12)
 
-local function toast(msg, iconKey)
-	for _, c in ipairs(toasts:GetChildren()) do
-		if c:IsA("TextLabel") and #toasts:GetChildren() > 3 then
-			c:Destroy()
-			break
-		end
-	end
+local function toastShow(msg, iconKey)
 	local accent = COL.panel
 	if msg:find("^🌟") then
 		accent = COL.yellow
@@ -343,6 +337,52 @@ local function toast(msg, iconKey)
 	local sc = make("UIScale", { Scale = 0.6 }, t)
 	TweenService:Create(sc, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	Debris:AddItem(t, 3.2)
+end
+-- Refonte du début de jeu : FILE D'ATTENTE des notifications. Au plus 3 à l'écran (avant : la 4e détruisait la plus ancienne avant qu'on la lise),
+-- un message identique déjà affiché ou en attente n'est pas répété, et rien ne s'affiche pendant une cinématique (les bandeaux noirs les cachaient) :
+-- les messages attendent la fin puis passent dans l'ordre.
+local toastQ = { list = {}, pumping = false }
+local function toastVisible()
+	local n = 0
+	for _, c in ipairs(toasts:GetChildren()) do
+		if c:IsA("TextLabel") then
+			n = n + 1
+		end
+	end
+	return n
+end
+local function toastPump()
+	while #toastQ.list > 0 and toastVisible() < 3 and player:GetAttribute("CineActive") ~= true do
+		local q = table.remove(toastQ.list, 1)
+		toastShow(q[1], q[2])
+	end
+	if #toastQ.list > 0 and not toastQ.pumping then
+		toastQ.pumping = true
+		task.delay(0.6, function()
+			toastQ.pumping = false
+			toastPump()
+		end)
+	end
+end
+local function toast(msg, iconKey)
+	if type(msg) ~= "string" or msg == "" then
+		return
+	end
+	for _, c in ipairs(toasts:GetChildren()) do
+		if c:IsA("TextLabel") and c.Text == msg then
+			return -- déjà à l'écran
+		end
+	end
+	for _, q in ipairs(toastQ.list) do
+		if q[1] == msg then
+			return -- déjà en attente
+		end
+	end
+	if #toastQ.list >= 6 then
+		table.remove(toastQ.list, 1) -- file bornée : les plus anciens messages en attente cèdent la place
+	end
+	toastQ.list[#toastQ.list + 1] = { msg, iconKey }
+	toastPump()
 end
 -- Lot 17 (idée 2, évolution des pets, DÉSACTIVÉE : Config.EVOLUTION.enabled = false) : réception seule. Le serveur répond sur « Evo » à evoPreview / evolve ;
 -- l'aperçu est gardé (L15.evoView) pour la future fiche « ✨ Évoluer » (non faite) ; aucun calcul ici, le serveur décide doublons, coût et interdits.
@@ -753,6 +793,11 @@ end
 -- Une carte compacte (titre, promesse, bouton vert « Jouer ») en haut au centre pendant Config.PROMISE.seconds ; le joueur peut agir pendant ce temps
 -- (l'œuf de départ éclot en quelques secondes). Une seule fois par session.
 local function showPromise()
+	-- Refonte du début de jeu : un profil neuf voit la visite des lieux tout de suite ; la carte de promesse passait SOUS les bandeaux noirs de la cinématique
+	-- (deux messages à la fois). Elle n'est donc montrée qu'aux joueurs qui n'ont pas de visite automatique, et se range dès qu'une cinématique démarre.
+	if state and Config.cineEnabled("tour") and type(state.story) == "table" and state.story.ch == 0 and state.hatched == 0 and not (type(state.cine) == "table" and state.cine.tour == true) then
+		return
+	end
 	local card = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -140), Size = UDim2.fromOffset(340, 122), BackgroundColor3 = COL.bg, ZIndex = 30 }, gui) -- lot 26 : 122 px pour un bouton de 44 px
 	corner(card, 20)
 	make("UIStroke", { Color = Color3.fromRGB(14, 24, 18), Thickness = 4 }, card)
@@ -774,8 +819,22 @@ local function showPromise()
 		Debris:AddItem(card, 0.5)
 	end
 	play.Activated:Connect(close)
+	local cineConn
+	cineConn = player:GetAttributeChangedSignal("CineActive"):Connect(function()
+		if player:GetAttribute("CineActive") == true then
+			close()
+		end
+		if closed and cineConn then
+			cineConn:Disconnect()
+		end
+	end)
 	TweenService:Create(card, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0, 10) }):Play()
-	task.delay(Config.PROMISE.seconds, close)
+	task.delay(Config.PROMISE.seconds, function()
+		close()
+		if cineConn then
+			cineConn:Disconnect()
+		end
+	end)
 end
 
 ---------------------------------------------------------------- Introduction (nouveaux joueurs uniquement)
@@ -1971,20 +2030,21 @@ function render()
 		if Config.Cinematics.replay and Config.cineEnabled("intro") then
 			addRow({ icon = "🎬", title = "Revoir l'intro", desc = "La ferme, Mère Poule et le but du jeu (tu peux la passer).", btn = "Lancer", btnColor = COL.green, onClick = replay("intro") })
 		end
-		if Config.Cinematics.replay and Config.cineEnabled("tour") then -- lot 24 : visite guidée des 10 lieux (jamais en combat, au château ou en danger)
-			addRow({ icon = "🗺️", title = "Revoir la visite des lieux", desc = "Base, maison, boutique, œufs, kiosque, enclos, zones sauvages, arène (tu peux la passer).", btn = "Lancer", btnColor = COL.green, onClick = replay("tour") })
+		if Config.Cinematics.replay and Config.cineEnabled("tour") then -- lot 24 : visite guidée des lieux (jamais en combat, au château ou en danger)
+			addRow({ icon = "🗺️", title = "Revoir la visite des lieux", desc = "Base, boutique, enclos sauvage, domaines gardés, arène (14 s, un appui la passe).", btn = "Lancer", btnColor = COL.green, onClick = replay("tour") })
 		end
-		if Config.ONBOARDING.enabled and Config.Cinematics.replay then -- tutoriel unifié : la séquence guidée (7 étapes) est rejouable depuis ce bouton
+		if Config.ONBOARDING.enabled and Config.Cinematics.replay then -- tutoriel unifié : la séquence guidée (5 étapes) est rejouable depuis ce bouton, ou arrêtée d'un appui
 			local running = state and type(state.onb) == "table"
 			addRow({
 				icon = "🎓", title = running and "Tutoriel en cours" or "Rejouer le tutoriel",
-				desc = running and "Suis la carte d'objectif en haut de l'écran (« Passer › » l'arrête)." or "Récolte, éclosion, Collection, maison, économie : la séquence guidée repart de l'étape 1.",
-				btn = running and "En cours" or "Rejouer", btnColor = running and COL.panel or COL.green,
+				desc = running and "« Passer › » saute une étape ; « Arrêter » coupe tout le tutoriel (tu pourras le rejouer ici)." or "Chiper, rapporter, éclosion, pièces, arène : la séquence guidée repart de l'étape 1.",
+				btn = running and "Arrêter" or "Rejouer", btnColor = running and COL.panel or COL.green,
 				onClick = function()
 					if running then
-						return toast("🎓 Le tutoriel est déjà en cours.")
+						RAction:FireServer("onbSkip") -- le serveur termine le tutoriel ; la carte d'objectif disparaît au prochain état reçu
+					else
+						RAction:FireServer("onbReplay")
 					end
-					RAction:FireServer("onbReplay")
 					hidePanel()
 				end,
 			})
@@ -2042,9 +2102,6 @@ function openPanel(name)
 	playSound("menu")
 	panel = { name = name, tab = tabsDef[name] and tabsDef[name][1][1] or "", confirm = false }
 	showPanel()
-	if name == "dex" and state and type(state.onb) == "table" and state.onb.id == "dex" then
-		RAction:FireServer("onbSeen", "dex") -- tutoriel unifié : accusé « Collection ouverte » (le serveur revérifie l'éclosion lui-même)
-	end
 	if name == "top" then
 		RAction:FireServer("top")
 	elseif name == "raven" then
@@ -2118,7 +2175,9 @@ local objCard = make("TextButton", { Size = UDim2.fromOffset(196, 78), Backgroun
 corner(objCard, 14)
 local objStroke = make("UIStroke", { Color = COL.panel, Thickness = 2 }, objCard)
 local objTitle = text(objCard, { Position = UDim2.fromOffset(8, 3), Size = UDim2.new(1, -16, 0, 17), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 14, TextColor3 = COL.yellow, Text = "", TextTruncate = Enum.TextTruncate.AtEnd })
-local objText = text(objCard, { Position = UDim2.fromOffset(8, 22), Size = UDim2.new(1, -16, 0, 34), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 14, TextColor3 = COL.text, TextWrapped = true, Text = "" })
+-- Refonte du début de jeu : le texte ne déborde plus de la carte (il chevauchait la barre de progression) : réduit seul jusqu'à 11 px pour tenir en 2 à 3 lignes.
+local objText = text(objCard, { Position = UDim2.fromOffset(8, 22), Size = UDim2.new(1, -16, 0, 36), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 14, TextColor3 = COL.text, TextWrapped = true, TextScaled = true, Text = "" })
+make("UITextSizeConstraint", { MinTextSize = 11, MaxTextSize = 14 }, objText)
 local objBarBg = make("Frame", { Position = UDim2.fromOffset(8, 63), Size = UDim2.new(1, -16, 0, 8), BackgroundColor3 = COL.bg }, objCard)
 corner(objBarBg, 4)
 local objBar = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = COL.green }, objBarBg)
@@ -2126,10 +2185,10 @@ corner(objBar, 4)
 objCard.Activated:Connect(function()
 	openPanel("quests")
 end)
--- lot 26 (P4-6) : « Passer › » = zone d'appui de 72 x 44 px (transparente) au coin haut droit de la carte ; la pastille visible (62 x 18) est l'enfant « Pill ».
--- La zone recouvre un coin du texte de la carte : pour qu'un appui à côté ne termine pas le tutoriel par erreur, il faut DEUX appuis (« Sûr ? › », 3 s).
-local skipBtn = make("TextButton", { Name = "SkipHit", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(72, 44), BackgroundTransparency = 1, Text = "", Visible = false, ZIndex = 3 }, objCard)
-local skipPill = make("TextLabel", { Name = "Pill", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 3), Size = UDim2.fromOffset(62, 18), BackgroundColor3 = COL.panel, Text = "Passer ›", Font = FONT, TextSize = 12, TextColor3 = COL.text, Active = false, ZIndex = 4 }, skipBtn)
+-- Refonte du début de jeu : « Passer › » est À DROITE de la carte (il ne recouvre plus son texte) : zone d'appui 58 x 44, pastille visible « Pill » 54 x 26.
+-- UN appui saute l'étape en cours seulement (onbNext, le serveur accepte une demande par seconde) ; « Arrêter » tout le tutoriel est dans le menu Plus.
+local skipBtn = make("TextButton", { Name = "SkipHit", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 4, 0, 0), Size = UDim2.fromOffset(58, 44), BackgroundTransparency = 1, Text = "", Visible = false, ZIndex = 3 }, objCard)
+local skipPill = make("TextLabel", { Name = "Pill", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(54, 26), BackgroundColor3 = COL.panel, Text = "Passer ›", Font = FONT, TextSize = 12, TextColor3 = COL.text, Active = false, ZIndex = 4 }, skipBtn)
 corner(skipPill, 9)
 local refreshObjective
 -- lot 24 : pendant une cinématique (visite des lieux), la carte d'objectif est masquée ; elle revient à la fin : la visite s'enchaîne sur le tutoriel
@@ -2145,41 +2204,38 @@ player:GetAttributeChangedSignal("CineActive"):Connect(function()
 		pcall(refreshObjective)
 	end
 end)
-local skipArm = { at = 0 } -- premier appui : armé pendant 3 s
-skipBtn:GetPropertyChangedSignal("Visible"):Connect(function()
-	skipArm.at = 0
-	skipPill.Text, skipPill.BackgroundColor3, skipPill.TextColor3 = "Passer ›", COL.panel, COL.text
-end)
+local skipArm = { at = -10, index = nil } -- dernier appui (anti double appui : un appui = une étape)
 skipBtn.Activated:Connect(function()
-	if os.clock() - skipArm.at > 3 then
-		skipArm.at = os.clock()
-		skipPill.Text, skipPill.BackgroundColor3, skipPill.TextColor3 = "Sûr ? ›", COL.yellow, COL.dark
-		local armed = skipArm.at
-		task.delay(3, function()
-			if skipArm.at == armed then
-				skipArm.at = 0
-				skipPill.Text, skipPill.BackgroundColor3, skipPill.TextColor3 = "Passer ›", COL.panel, COL.text
-			end
-		end)
+	if os.clock() - skipArm.at < 1.2 or not (state and type(state.onb) == "table") then
 		return
 	end
-	skipArm.at = 0
-	if state and type(state.onb) == "table" then
-		RAction:FireServer("onbSkip") -- lot 17 : le serveur termine le tutoriel ; l'objectif disparaît au prochain état reçu
+	if skipArm.index == state.onb.index then
+		return -- la demande pour cette étape est déjà partie (attente de l'état serveur)
 	end
-	skipBtn.Visible = false
-	refreshObjective()
+	skipArm.at, skipArm.index = os.clock(), state.onb.index
+	skipPill.Text = "…"
+	RAction:FireServer("onbNext") -- le serveur saute l'étape ; la carte change au prochain état reçu
+	task.delay(1.5, function()
+		skipPill.Text = "Passer ›"
+		skipArm.index = nil
+	end)
 end)
--- Étape courante des 3 premières secondes (nil : terminé, passé ou joueur déjà expérimenté).
+-- Étape courante du tutoriel (nil : terminé, passé ou joueur déjà expérimenté).
 local function onboardStep()
-	if state and type(state.onb) == "table" then -- lot 17 : séquence serveur des 5 premières minutes (prioritaire sur l'ancienne, texte et cible décidés par le serveur)
-		return { index = state.onb.index, total = state.onb.total, text = state.onb.text, target = state.onb.target, id = state.onb.id }
+	if state and type(state.onb) == "table" and type(state.onb.index) == "number" and type(state.onb.text) == "string" then -- séquence serveur (texte et cible décidés par le serveur)
+		local o = state.onb
+		local txt = o.text
+		if type(o.goal) == "number" and o.goal > 0 and type(o.prog) == "number" then
+			txt = txt .. " (" .. math.floor(o.prog) .. "/" .. o.goal .. ")" -- étape « premières pièces » : avancement visible
+		end
+		return { index = o.index, total = type(o.total) == "number" and o.total or o.index, text = txt, target = o.target, id = o.id }
 	end
 	-- vague 1 (A3-B1) : UNE seule source de guidage : la séquence serveur (state.onb). L'ancien onboarding en 4 étapes (ONBOARD2 de Config) n'est plus
 	-- appelé : il revenait (« Étape 2/4 : prends l'œuf de bienvenue ») quand le tutoriel était fini ou passé. « Passer » est enregistré côté serveur (onbSkip).
 	return nil
 end
 
+local objLast = { index = nil } -- dernière étape affichée : une étape franchie fait « rebondir » la carte (retour visuel, un seul message à la fois)
 function refreshObjective()
 	local ob = onboardStep()
 	if ob then
@@ -2188,9 +2244,18 @@ function refreshObjective()
 		objText.Text = ob.text
 		objStroke.Color = COL.yellow
 		skipBtn.Visible = true
-		TweenService:Create(objBar, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { Size = UDim2.fromScale(ob.index / ob.total, 1) }):Play()
+		if objLast.index and ob.index > objLast.index then
+			objStroke.Color = COL.green
+			local sc = objCard:FindFirstChild("StepPop") or make("UIScale", { Name = "StepPop", Scale = 1 }, objCard)
+			sc.Scale = 1.12
+			TweenService:Create(sc, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			playSound("claim")
+		end
+		objLast.index = ob.index
+		TweenService:Create(objBar, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { Size = UDim2.fromScale(math.clamp((ob.index - 1) / math.max(1, ob.total), 0, 1), 1) }):Play()
 		return
 	end
+	objLast.index = nil
 	skipBtn.Visible = false
 	local hq = state and henUi and henUi.objective(state) -- énigme de la Mère Poule : « 🐔 La Mère Poule t'appelle » puis « 📜 Berceuse du jour »
 	if hq then
@@ -2261,6 +2326,15 @@ offerClose.Activated:Connect(function()
 	end
 	hideOffer()
 end)
+-- Écran plein en cours (cinématique, éclosion 3D) : aucun autre message important ne s'ouvre par-dessus.
+function L15.overlayBusy()
+	if player:GetAttribute("CineActive") == true then
+		return true
+	end
+	local pg = player:FindFirstChild("PlayerGui")
+	local h3 = pg and pg:FindFirstChild("Hatch3D")
+	return h3 ~= nil and h3:IsA("ScreenGui") and h3.Enabled == true
+end
 -- Lot 16 : carte d'offre envoyée par le serveur (Offers.lua). Petite, sur un bord, ✕ toujours visible, aucun minuteur affiché ; rangée d'elle-même après 45 s
 -- ou dès qu'un menu s'ouvre. Un appui ouvre la fiche du kiosque (description, probabilités, ce que l'achat ne fait pas, prix).
 function L15.showOffer(o)
@@ -2273,8 +2347,17 @@ function L15.showOffer(o)
 	local token = offerToken
 	local def = Config.PRODUCTS[o.key] or Config.PASSES[o.key]
 	offerCard.Text = "   " .. ((def and def.emoji) or "🛒") .. " " .. tostring(o.title or "") .. " ›"
-	offerCard.Visible = not panelFrame.Visible
+	offerCard.Visible = false
 	task.spawn(function()
+		-- Refonte du début de jeu : un seul message important à la fois : l'offre attend la fin d'une cinématique ou d'un écran d'éclosion (60 s au plus)
+		local w0 = os.clock()
+		while token == offerToken and os.clock() - w0 < 60 and L15.overlayBusy() do
+			task.wait(0.5)
+		end
+		if token ~= offerToken then
+			return
+		end
+		offerCard.Visible = not panelFrame.Visible
 		local t0 = os.clock()
 		while token == offerToken and os.clock() - t0 < 45 do
 			if panelFrame.Visible then
@@ -3214,39 +3297,79 @@ RunService.RenderStepped:Connect(function(dt)
 end)
 
 ---------------------------------------------------------------- Flèche de guidage (faisceau jaune vers le prochain objectif)
-local guideBeam, guideA0, guideA1, guideTarget
+-- Refonte du début de jeu : les points d'attache sont RECRÉÉS s'ils ont été détruits avec l'ancien personnage (mort, réapparition) ou avec la cible (nid
+-- repris) : avant, `Parent = root` sur une attache détruite levait une erreur et arrêtait la boucle de guidage pour toute la session.
+local guide = { beam = nil, a0 = nil, a1 = nil, target = nil }
+local function guideAttach(old, parent)
+	if old and old.Parent == parent then
+		return old
+	end
+	local ok = old ~= nil and pcall(function()
+		old.Parent = parent
+	end)
+	if ok then
+		return old
+	end
+	local a = Instance.new("Attachment")
+	a.Name = "GuideAttach"
+	a.Parent = parent
+	return a
+end
 local function setGuide(target)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if not (target and root and target.Parent) then
-		if guideBeam then
-			guideBeam.Enabled = false
+		if guide.beam then
+			guide.beam.Enabled = false
 		end
-		guideTarget = nil
+		guide.target = nil
 		return
 	end
-	if not guideBeam then
-		guideA0 = Instance.new("Attachment")
-		guideA1 = Instance.new("Attachment")
-		guideBeam = Instance.new("Beam")
-		guideBeam.Attachment0 = guideA0
-		guideBeam.Attachment1 = guideA1
-		guideBeam.Width0 = 0.6
-		guideBeam.Width1 = 0.6
-		guideBeam.Color = ColorSequence.new(COL.yellow)
-		guideBeam.Transparency = NumberSequence.new(0.25)
-		guideBeam.LightEmission = 1
-		guideBeam.FaceCamera = true
-		guideBeam.Parent = workspace
+	if not (guide.beam and guide.beam.Parent) then
+		guide.beam = Instance.new("Beam")
+		guide.beam.Name = "GuideBeam"
+		guide.beam.Width0 = 0.6
+		guide.beam.Width1 = 0.6
+		guide.beam.Color = ColorSequence.new(COL.yellow)
+		guide.beam.Transparency = NumberSequence.new(0.25)
+		guide.beam.LightEmission = 1
+		guide.beam.FaceCamera = true
+		guide.beam.Parent = workspace
 	end
-	if guideA0.Parent ~= root then
-		guideA0.Parent = root
+	guide.a0 = guideAttach(guide.a0, root)
+	guide.a1 = guideAttach(guide.a1, target)
+	guide.target = target
+	guide.beam.Attachment0 = guide.a0
+	guide.beam.Attachment1 = guide.a1
+	guide.beam.Enabled = true
+end
+
+-- Étape « arène » : pas de lieu à rejoindre (le bouton ⚔️ ouvre l'arène partout) : le bouton ⚔️ pulse au lieu d'un rayon.
+local arenaHint = { stroke = nil, on = false }
+local function setArenaHint(on)
+	if arenaHint.on == on and not (on and not (arenaHint.stroke and arenaHint.stroke.Parent)) then
+		return -- (allumé mais bouton recréé, par exemple après une réapparition : on rattache la pulsation au nouveau bouton)
 	end
-	if guideTarget ~= target then
-		guideA1.Parent = target
-		guideTarget = target
+	arenaHint.on = on
+	local btn = player:FindFirstChild("PlayerGui") and player.PlayerGui:FindFirstChild("ArenaButton", true)
+	if not btn then
+		arenaHint.on = false -- bouton pas encore créé : nouvel essai au prochain passage
+		return
 	end
-	guideBeam.Enabled = true
+	if not (arenaHint.stroke and arenaHint.stroke.Parent == btn) then
+		arenaHint.stroke = make("UIStroke", { Name = "TutoPulse", Color = COL.yellow, Thickness = 3, Enabled = false }, btn)
+	end
+	arenaHint.stroke.Enabled = on
+	if on then
+		arenaHint.tok = (arenaHint.tok or 0) + 1
+		local tok = arenaHint.tok
+		task.spawn(function()
+			while arenaHint.on and arenaHint.tok == tok and arenaHint.stroke and arenaHint.stroke.Parent do
+				arenaHint.stroke.Transparency = 0.5 + 0.5 * math.sin(os.clock() * 6)
+				task.wait(0.05)
+			end
+		end)
+	end
 end
 
 task.spawn(function()
@@ -3261,7 +3384,10 @@ task.spawn(function()
 				henT = henUi.guideTarget(root)
 			end
 			if ob and ob.target == "home" then
-				target = player.RespawnLocation -- flèche vers la base : œuf offert (étape 1) ou œuf du tapis à poser (étape 3)
+				local sp = player.RespawnLocation
+				if sp and sp:IsA("BasePart") and (sp.Position - root.Position).Magnitude > 34 then
+					target = sp -- flèche vers la base ; déjà dans la base : plus de rayon (il pointait ses pieds)
+				end
 			elseif ob and ob.target == "belt" then
 				local w = workspace:FindFirstChild("World")
 				target = w and w:FindFirstChild("CentralBelt") -- tapis roulant du marché, vers (10, 0)
@@ -3271,13 +3397,19 @@ task.spawn(function()
 					end
 				end
 			elseif ob and ob.target == "wild" then
-				for _, pr in ipairs(CollectionService:GetTagged("StealPrompt")) do
-					local pp = pr.Parent
-					if pr:GetAttribute("Owner") == nil and pp and pp:IsA("BasePart") then
-						local W = Config.TERR.wild
-						if math.sqrt((pp.Position.X - W.x) ^ 2 + (pp.Position.Z - W.z) ^ 2) <= W.r + 2 then
-							target = pp -- un nid de l'enclos sauvage (75, -105)
-							break
+				if state.carry > 0 then
+					target = player.RespawnLocation -- œuf déjà en main : la flèche pointe la base (l'étape se valide au vol, le rayon ne contredit jamais le joueur)
+				else
+					local W, bd = Config.TERR.wild, math.huge
+					for _, pr in ipairs(CollectionService:GetTagged("StealPrompt")) do
+						local pp = pr.Parent
+						if pr:GetAttribute("Owner") == nil and pr.Enabled ~= false and pp and pp:IsA("BasePart") and W then
+							if math.sqrt((pp.Position.X - W.x) ^ 2 + (pp.Position.Z - W.z) ^ 2) <= W.r + 2 then
+								local dd = (pp.Position - root.Position).Magnitude
+								if dd < bd then
+									target, bd = pp, dd -- le nid LIBRE le plus proche de l'enclos sauvage
+								end
+							end
 						end
 					end
 				end
@@ -3304,7 +3436,11 @@ task.spawn(function()
 				target = w and w:FindFirstChild("TrainingTrack") -- piste d'entraînement (ancien tapis)
 			end
 		end
-		setGuide(target)
+		local okGuide, errGuide = pcall(setGuide, target)
+		if not okGuide then
+			warn("[Client] guidage : " .. tostring(errGuide))
+		end
+		pcall(setArenaHint, state ~= nil and type(state.onb) == "table" and state.onb.target == "arena" and player:GetAttribute("CineActive") ~= true)
 		pcall(refreshObjective) -- l'étape change avec la position et le compte à rebours de l'œuf
 		task.wait(0.5)
 	end

@@ -1,7 +1,8 @@
 -- ModuleScript : ReplicatedStorage/Shared/TourPlan   (lot 24, G_SUIVI_DEMANDES P4-4)
--- PLAN PUR de la CINÉMATIQUE DE DÉPART (visite guidée des 10 lieux) : aucun service Roblox, aucune Instance, déterministe, jamais d'erreur.
+-- PLAN PUR de la CINÉMATIQUE DE DÉPART (visite guidée : 5 lieux essentiels, 14 s ; refonte « début de jeu sans friction », ex-10 lieux en 34 s) : aucun service Roblox, aucune Instance, déterministe, jamais d'erreur.
 -- Les positions de caméra sont DÉRIVÉES des repères réels de la carte (Config.Map2, Config.TERR, Config.CAROUSEL, MapGeo.groundY, base du joueur),
--- jamais écrites en dur ; un repère absent ou invalide prend un repli documenté (REPLI ci-dessous) et le plan reste complet (10 prises).
+-- jamais écrites en dur ; un repère absent ou invalide prend un repli documenté (REPLI ci-dessous) et le plan reste complet (#ORDER prises).
+-- Passable d'UN appui (toucher, clic, n'importe quelle touche, bouton) dès la première image : skipOnTap = true.
 -- Toutes les prises sont en coordonnées MONDE (ancre « abs » de Cinematics.client = CFrame identité) : le client n'a qu'à appliquer pos/look.
 -- Sous-titres : courts (<= TEXT_MAX caractères), affichés en ÉCRAN par Cinematics (bandeau bas), jamais en 3D : rien ne passe à travers un mur.
 -- Entrées :
@@ -16,20 +17,21 @@
 local TourPlan = {}
 
 TourPlan.ID = "tour"
-TourPlan.SHOT_SECONDS = 3.4 -- durée d'une prise (10 prises : 34 s, passables à tout moment)
+TourPlan.SHOT_SECONDS = 2.8 -- durée d'une prise (5 prises : 14 s, passables à tout moment)
 TourPlan.TEXT_MAX = 84 -- longueur maximale d'un sous-titre (lisible sur téléphone en 2 lignes)
-TourPlan.MAX_TOTAL = 45
--- Ordre de la visite : on part de la base (4 prises sans grand saut), on traverse la place, puis on va vers les zones lointaines.
-TourPlan.ORDER = { "base", "house", "sell", "upgrades", "shop", "eggs", "kiosk", "pen", "wild", "arena" }
+TourPlan.MAX_TOTAL = 15 -- demande utilisateur : visite de 15 s au plus
+-- Ordre de la visite : la base, la boutique, puis l'enclos sauvage (premier vol), les domaines gardés et l'arène. Les autres lieux (maison, vente,
+-- améliorations, carrousel, kiosque) gardent leur prise calculée dans `build` (plan.extra) mais ne sont plus filmés : le tutoriel y mène au bon moment.
+TourPlan.ORDER = { "base", "shop", "pen", "wild", "arena" }
 TourPlan.PLACES = {
-	base = { title = "Ta base", text = "Voici ta base : tes œufs et tes pets y sont à l'abri." },
+	base = { title = "Ta base", text = "Voici ta base : rapporte-y tes œufs, ils y éclosent." },
 	house = { title = "Ta maison", text = "Ta maison grandit avec tes pets : plus elle est grande, plus tu gagnes." },
 	sell = { title = "Vendre", text = "Vends un œuf ou un pet depuis le menu Pets : pièces gagnées, place libérée." },
 	upgrades = { title = "Améliorations", text = "Agrandis ta base et protège-la des voleurs : clôture, alarme, caméra." },
-	shop = { title = "La boutique", text = "Dans la halle, la boutique vend des œufs, des bonus et des objets." },
+	shop = { title = "La boutique", text = "La halle : œufs, bonus et objets contre tes pièces." },
 	eggs = { title = "Les œufs", text = "Au carrousel, chaque œuf affiche sa rareté et son prix : achète, puis fais éclore." },
 	kiosk = { title = "Le kiosque", text = "Le kiosque et ses vendeurs : chaque étal a sa spécialité." },
-	pen = { title = "L'enclos sauvage", text = "L'enclos sauvage : des œufs sans gardien, parfaits pour débuter." },
+	pen = { title = "L'enclos sauvage", text = "L'enclos sauvage : des œufs sans gardien. Commence ici !" },
 	wild = { title = "Les zones sauvages", text = "Les domaines des brigands : œufs plus rares, gardiens aux aguets !" },
 	arena = { title = "L'arène", text = "L'arène : fais combattre tes pets et grimpe la tour des Dresseurs." },
 }
@@ -112,10 +114,10 @@ function TourPlan.build(Config, geo, base)
 	if baseFallback then
 		fallbacks.base = true
 	end
-	local shots = {}
+	local byKey = {}
 	local function add(key, pos, toPos, look)
 		local p = TourPlan.PLACES[key]
-		shots[#shots + 1] = { key = key, anchor = "abs", pos = pos, toPos = toPos, look = look, toLook = look, dur = TourPlan.SHOT_SECONDS, text = p.text, place = p.title, fade = true }
+		byKey[key] = { key = key, anchor = "abs", pos = pos, toPos = toPos, look = look, toLook = look, dur = TourPlan.SHOT_SECONDS, text = p.text, place = p.title, fade = true }
 	end
 	-- Repère d'un lieu de la carte : (x, z) ou le repli donné (et le lieu est noté dans `fallbacks`).
 	local function landmark(key, t, fbx, fbz)
@@ -216,7 +218,17 @@ function TourPlan.build(Config, geo, base)
 		local p1, p2, lk = framing(x, y, z, ex - x, ez - z, r + 34, 34, 2)
 		add("arena", p1, p2, lk)
 	end
-	return { id = TourPlan.ID, shots = shots, fallbacks = fallbacks, skipOnTap = false }
+	local shots, extra, filmed = {}, {}, {}
+	for _, key in ipairs(TourPlan.ORDER) do
+		shots[#shots + 1] = byKey[key]
+		filmed[key] = true
+	end
+	for key, shot in pairs(byKey) do
+		if not filmed[key] then
+			extra[key] = shot
+		end
+	end
+	return { id = TourPlan.ID, shots = shots, extra = extra, fallbacks = fallbacks, skipOnTap = true }
 end
 
 -- Déjà vue ? Seul `true` compte (profil corrompu : chaîne, nombre, table -> « pas vue », jamais d'erreur).
