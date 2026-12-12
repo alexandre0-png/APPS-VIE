@@ -5477,6 +5477,9 @@ do
 		if sharedConfig and sharedConfig.HATCH_3D then
 			sharedConfig.HATCH_3D.Enabled = false
 		end
+		if sharedConfig and sharedConfig.Cinematics then
+			sharedConfig.Cinematics.tour = false -- lot 24 : la visite guidée (34 s) occuperait la caméra pendant ce scénario ; elle est testée à part (tests/tour.luau)
+		end
 		for _, name in ipairs({ "Client", "Ambience", "Animations", "Cinematics", "Culling" }) do
 			RT.task.spawn(function()
 				RT.runScript(client[name])
