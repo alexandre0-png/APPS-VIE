@@ -754,8 +754,8 @@ function Assets.new(Config, deps)
 	-- Charge les modèles de décor du hub (Config.Assets.decor : clé -> ID), plafond de Parts plus large que pour les œufs.
 	-- Clés rangées sous « d:<clé> ». Retourne le nombre de modèles chargés. Ne lève jamais d'erreur.
 	function A.loadDecor()
-		if cfg.Enabled ~= true or type(cfg.decor) ~= "table" then
-			return 0
+		if cfg.Enabled ~= true or type(cfg.decor) ~= "table" or cfg.decorHubEnabled == false then
+			return 0 -- decorHubEnabled = false : modèles catalogue tiers non chargés (Studio : « User is not authorized to access Asset »), décor construit par le code
 		end
 		local keys = {}
 		for key in pairs(cfg.decor) do

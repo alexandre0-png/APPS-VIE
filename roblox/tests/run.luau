@@ -2112,7 +2112,8 @@ do
 		ch[101] = inst("Script")
 		return inst("Model", ch)
 	end
-	local D = AssetsMod.new(Config, mkDeps(many))
+	local DecorCfg = setmetatable({ Assets = setmetatable({ decorHubEnabled = true }, { __index = Config.Assets }) }, { __index = Config })
+	local D = AssetsMod.new(DecorCfg, mkDeps(many))
 	check("décor : un modèle de 100 Parts est accepté (plafond décor 220) et nettoyé", D.loadDecor() == 13 and D.cloneDecor("sofa") ~= nil and #D.templates["d:sofa"]:GetDescendants() == 100)
 	check("décor : un modèle de 100 Parts serait refusé comme œuf (plafond 60)", AssetsMod.new(Config, mkDeps(many)).loadAll() == 0)
 	local denied = AssetsMod.new(Config, mkDeps(function() error("Requester does not have permission for Asset") end))

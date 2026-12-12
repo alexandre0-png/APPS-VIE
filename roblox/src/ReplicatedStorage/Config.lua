@@ -909,6 +909,7 @@ Config.Assets = {
 	batchSize = 8, -- modèles chargés EN PARALLÈLE par lot (un échec ne retarde que son lot)
 	retryUntil = 25, -- secondes depuis le premier chargement : au-delà, plus de nouvel essai (la suite est toujours lancée)
 	maxParts = 60, -- un modèle plus lourd est refusé (il est cloné pour chaque œuf)
+	decorHubEnabled = false, -- Faux : les 13 modèles catalogue de `decor` (tiers, non possédés par le compte créateur) sont refusés par Studio (« User is not authorized to access Asset ») ; le hub garde son décor construit par le code. Pour les réactiver : les obtenir sur le compte (Creator Store), puis mettre true.
 	decorMaxParts = 220, -- plafond des modèles de décor du hub (placés une seule fois)
 	maxParticleRate = 20, -- plafond des émetteurs de particules du modèle (par seconde)
 	targetHeight = 3.4, -- hauteur en studs à laquelle chaque modèle est ramené
