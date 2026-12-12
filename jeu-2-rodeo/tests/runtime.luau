@@ -4321,8 +4321,6 @@ do
 	advance(0.5)
 end
 
--- SCENARIO 9 : iles de course 2 a 5 (progression generalisee, zones Desert / Canyon violet / Neige, modeles de repli) --------
-
 -- SCENARIO 9 : iles 2 a 5 (lot 3 : Glacier, Polar, Antique = Olympe + Grande Muraille ; conversion par rang des anciennes
 -- sauvegardes Desert / Canyon violet / Neige, regions en sommeil ; modeles de repli) ----------------------------------------
 -- Place en dernier : il fait avancer le temps virtuel, ce qui change les graines des scenarios sensibles a l'horloge (canon).

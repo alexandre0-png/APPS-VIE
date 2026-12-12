@@ -1,33 +1,30 @@
-# Rodéo : suivi global (session 2 = intégration), 2026-12-11
+# Rodéo : suivi global, mis à jour le 2026-12-12
 
-Branche d'intégration : `claude/jolly-cannon-w2wx5h` (jeu-2-rodeo/). Univers PRIVÉ, rien publié ni en vente depuis la v74. Tout est vérifié par les tests Lune (simulation) ; RIEN n'est encore testé dans Studio.
+Branche d'intégration : `claude/jolly-cannon-w2wx5h` (jeu-2-rodeo/, HEAD 342a65a + peaufinage). Univers PRIVÉ, rien publié ni en vente. Tout est vérifié par les tests Lune (simulation, faux serveur et faux client) ; RIEN n'est encore testé dans Studio. Source détaillée : `jeu-2-rodeo/PROJECT_STATUS.md`. Checklist manuelle : `Jeu-2-Rodeo-A-TESTER-STUDIO.md`.
 
 ## 1. Fait et intégré
-| Thème | Fait |
+| Thème | État réel |
 |---|---|
-| Course et commandes | Départ du canon DÉJÀ EN SELLE sur la monture choisie avant le départ (sélecteur ◀ ▶, validé serveur) ; filet anti-vide (sol de secours, récupération des chutes) ; modèles importés ancrés (cause probable des chutes) ; caméra recalée aux transitions ; commandes Roblox par défaut coupées en course ; gestes tactiles (glisser, haut = saut, maintenir = lasso), clavier, manette ; HUD compact, nom de monture bref ; pièces en petits groupes au sol ; selle relevée |
-| Habitats | 9 niveaux ; règles des captures de référence (Buffle, Vautour, Éléphant, Gorille, Autruche, Lion) ; écran « Habitat des X » ; +50 % de revenus au niveau 4 ; effets réels en course (fréquence, colère, pouvoirs, pièces bonus, charge, aimant, « manger » du Lion) |
-| Zoo / bateau | Annexe jusqu'à 24 enclos ; limite de cadence de HubEnter ; correctif du verrou de profil |
-| Îles et contenu | 5 îles de course câblées (Savane, Jungle, Désert, Canyon violet, Neige : à REMAPPER selon ton ordre Savane, Jungle, Montagne, Neige, Antique) ; 17 espèces et modèles voxel ; Dex/ZooData cohérents (115 espèces) ; boss ancestraux |
-| Missions et carte | Compte à rebours, défis quotidiens, carte avec trajet et checklist, Mule de mission (799 R$) et Pack Premier Rodéo (349 R$) créés HORS vente |
-| Achats (session Achats) | 4 passes sans effet retirés de la vente dans le jeu ; VIP honnête ; contenu exact des skins ; skins de boss appliqués ; achat payé toujours livré ; revive limité à 3 par course |
-| Animaux (session Animaux) | FBX v4 branchés (buffle 4,6), couleur du suffixe, rig Motor6D + 7 archétypes de poses, sauvages orientés ; MONTURE et zoo encore procéduraux |
-| Sauvegarde et sécurité | Verrou de session, fusion par delta (pièces, revives, crédits, gemmes), jeton d'écriture, game passes vérifiés, limites de cadence |
+| Lots 1 à 8 | Lot 1 zoo (formule, hors ligne 50 % plafonné 4 h, coffre par île) ; lot 2 progression ; lot 3 îles (Savane, Jungle, Montagnes glacées, Terrains polaires, Antique ; anciennes sauvegardes converties par rang) ; lot 4 : 25 niveaux, récompenses de niveau, boss rejouables ; lot 5/5B courses, gains = caisses d'argent uniquement ; lot 7 missions quotidiennes/hebdomadaires, succès, calendrier 30 jours ; lot 8 monnaie unique (pièces), seconde chance en pièces, Pack Premier Rodéo |
+| Lot 6 | Caisses de niveau ouvrables (remote `OpenCrate`), contenu fixe en pièces, décors exclusifs (Totem du premier rodéo, Arche du grand rodéo) |
+| Verrou de session | `LockGuard` : crédits gelés hors verrou confirmé, reprise avec backoff, expulsion après 60 s, mode dégradé ; `OpenCrate`, boss, revive payé gérés pendant le gel ; pièces de boss en attente persistées (`BossPending`) |
+| Boutique 3D | `ShopModel` / `ShopPreview` purs et testés, `ShopUI` avec aperçus ViewportFrame remplis par le serveur |
+| Modèles des îles | 31 modèles 3D des îles 3 à 5 (Blender, FBX approuvés) branchés dans `Assets.lua` |
+| Profils d'animation | Profils des 48 espèces sans rig (îles 1 à 5) puis des 31 espèces des îles 3 à 5, groupes biped/nageoires, test de couverture |
+| Ressenti de course | Cavalier lissé, lasso fiabilisé, monture animée, écran de fin de course complet, départ en selle, filet anti-vide |
+| Revues | Revue sécurité/QA (DoubleZoo vérifié, remboursement seconde chance), revue finale (OpenCrate et boss gelés par le verrou, monture fantôme, adaptateur MemoryStore, clés de caisses) |
+| Zones du bateau | Jungle, Montagnes glacées, Terrains polaires, Antique ne s'ouvrent qu'après les 5 niveaux de l'île ; Arctique et Aquatique « bientôt » ; zoo gelé sans création d'argent |
+| Passes retirées de la vente | `MountSlot`, `DailyBonus`, `CustomPack`, `SeasonPremium` : `Sale = false` (aucun effet livré) ; VIP honnête (+5 % de pièces) |
+| Îles en sommeil | Désert, Canyon violet, Montagnes enneigées : données conservées, hors chaîne et hors courses |
 
-## 2. En cours
-- Tutoriel 13 étapes validé serveur (agent, cette session) ; environnement et éclairage par biome (agent) ; document d'économie et progression, 25 niveaux, simulations (agent Opus, aucun code).
-- Session Zoo : lot P1 poussé (claude/jeu2-zoo, 440310b), à fusionner après les agents en cours.
+## 2. À faire (ordre)
+1. Publication PRIVÉE pour test Studio (sur ordre de l'utilisateur), puis dérouler la checklist ci-dessous.
+2. Corriger ce que Studio révèle (mise en page mobile, réglages de sensation, rig des animaux).
+3. Sons (`GameConfig.Sounds` vide) ; piste d'événements temporaires ; passes sans effet : retirer côté Roblox ou leur donner un effet (décision utilisateur).
+4. Modèle de l'animal exclusif du boss, 5e skin de boss et 4 skins de boss sans rendu livré.
 
-## 3. Envoyé aux sessions
-Zoo : audit zoo/progression (renvoi à la fin du P1) ; Achats : audit monétisation + cahier (livré) ; Animaux : audit art (livré, monture à venir après test Studio) ; Personnalisation : en attente de la confirmation de l'utilisateur dans sa session.
+## 3. À tester dans Studio
+Voir `Jeu-2-Rodeo-A-TESTER-STUDIO.md` (ordre : course, caisses, lasso, monture, zoo, boutique, îles, boss, verrou). Points à risque connus : rendu et orientation des modèles FBX, limite de 31 `Highlight`, mise en page mobile, ProcessReceipt et DataStore réels, saccade du cavalier.
 
-## 4. À faire (ordre)
-1. Fusionner Zoo, tutoriel, environnement ; suite de tests verte ; publication PRIVÉE pour test Studio (sur ordre).
-2. Économie : valider le document (îles, caisses, plafonds), puis implémenter par lots (progression 25 niveaux, missions, caisses, zoo, hors ligne).
-3. Remapper les îles sur Savane, Jungle, Montagne, Neige, Antique (Désert et Canyon violet en sommeil).
-4. Monture animée (selle, pose assise, ruade) après test Studio du rig ; mouvement du cavalier fluide (saccade ~20 Hz) ; lasso déclenché par erreur.
-5. Écran de fin de course complet ; menu d'aide ; interface boutique (3D, catégories) ; monétisation P2/P3 (décorations, événements, offres).
-6. Passes : donner un effet aux 4 passes ou les retirer côté Roblox (décision utilisateur).
-
-## 5. Décisions utilisateur en attente
-Ordre et rattachement des îles ; sort des 4 passes ; revive (3 par course, 49 R$) ; confirmations dans les sessions Personnalisation et Animaux.
+## 4. Décisions utilisateur en attente
+Sort des 4 passes côté Roblox ; mise en vente (`ShopCatalog.ForSale`) ; revive (45 R$, 3 par course) ; produits Mule (799 R$) et Pack Premier Rodéo (349 R$) créés HORS vente.
