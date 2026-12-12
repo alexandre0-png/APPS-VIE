@@ -54,10 +54,10 @@ Guide.STEPS = {
 		Id = "Lasso",
 		Event = "RopeThrown",
 		Text = pcText(
-			-- v87 : saut libre (sans cible), puis le bouton lasso en l'air plonge sur l'animal vise
-			"Espace pour sauter, E pour le lasso",
-			"Glisse vers le haut, puis touche : lasso",
-			"A pour sauter, X pour le lasso"
+			-- saut libre (sans cible) ; en l'air, le lasso plonge sur l'animal vise ; retombee sans animal = defaite (sauf tutoriel)
+			"Espace saute, E lasso. Retombe SUR un animal",
+			"Glisse en haut, lasso. Retombe SUR un animal",
+			"A saute, X lasso. Retombe SUR un animal"
 		),
 	},
 	{

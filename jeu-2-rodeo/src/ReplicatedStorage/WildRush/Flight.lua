@@ -2,7 +2,7 @@
 -- Cycle : air -> rope -> pull -> done ("captured"), ou air -> done ("missed") si aucun animal n'a ete atteint.
 -- v87 : en l'air, le bouton lasso PLONGE vers l'animal le plus proche devant/en dessous (diveTarget, portee DiveRange) ;
 -- au-dessus d'un animal (zone d'accroche Radius), la vitesse horizontale freine (brakeSpeed) et le cavalier se pose dessus
--- a la fin de l'arc sans rien presser. "missed" n'est plus une defaite : le serveur remet le cavalier en selle.
+-- a la fin de l'arc sans rien presser. "missed" = DEFAITE (regle du jeu : rater un animal fait perdre) hors tutoriel ; dans le tutoriel le serveur remet le cavalier en selle.
 -- Le serveur cree l'etat avec Flight.new, l'avance avec Flight.step et applique les evenements (visuels, recompenses).
 
 local Flight = {}
@@ -188,7 +188,7 @@ end
 
 -- Avance d'un pas. ctx = { Dir (-1/0/1), Held (bool), Specs (animaux vivants), Animals (AnimalConfig.Animals) }.
 -- Retourne la liste des evenements : Candidate (cible du plongeon changee), Brake (freinage au-dessus d'un animal, On),
--- Rope (corde lancee ; Landing = pose en fin d'arc), Captured, Missed (retombe : remis en selle par le serveur).
+-- Rope (corde lancee ; Landing = pose en fin d'arc), Captured, Missed (retombe sans animal : defaite hors tutoriel, remis en selle dans le tutoriel).
 function Flight.step(state, dt: number, ctx, cfg)
 	local events = {}
 	local f = cfg.Flight
