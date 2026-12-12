@@ -11,6 +11,10 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0quindecies. Perf client et hub (2026-12-12) : rien n'a été vu dans Studio
+
+- [ ] **À regarder dans Studio** : près de ta base, les pets respirent et les œufs sautent/tremblent comme avant ; en t'éloignant (> 90 studs), ils bougent un peu moins souvent, puis se figent au-delà de 220 studs ; en revenant, tout reprend. Les barrières de zone verrouillées pulsent quand tu es proche et deviennent traversables dès le chapitre réussi. Une lumière éteinte par le jeu dans un domaine lointain ne se rallume pas en y revenant.
+
 ## 0quaterdecies. Recalibrage de l'économie sans tapis (2026-12-12) : rien n'a été joué dans Studio
 
 - [ ] **À jouer dans Studio** (nouveau compte) : le premier œuf Rare du carrousel coûte **132** pièces (au lieu de 220) et éclot en **20 s** ; le kiosque « Raretés et prix » affiche pour Secret et Divin **les mêmes prix que la boutique** (45 Md et 1,08 T).

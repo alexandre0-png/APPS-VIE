@@ -14,10 +14,13 @@ end
 local perf = Config.GRAPHICS.perf
 
 local FX = { ParticleEmitter = true, Beam = true, Fire = true, Smoke = true, Sparkles = true, Trail = true }
-local lights, fx = {}, {} -- instances suivies (au plus quelques centaines)
+-- Audit perf (#13) : plus de World:GetDescendants() complet toutes les `rescan` s. Les lumières et effets sont suivis par DescendantAdded / DescendantRemoving
+-- du dossier World (un seul parcours complet, à son apparition ou s'il est remplacé). `rescan` ne sert plus qu'à purger les tables d'état (petites).
+local lights, fx = {}, {} -- ensembles instance -> true (au plus quelques centaines)
 local heldOff = {} -- instance -> true : coupée par ce script
 local culled = {} -- instance d'effet -> true : au-delà de fxCullAt
 local lastScan = -math.huge
+local tracked = { world = nil, conns = {} }
 
 local function position(inst)
 	local par = inst.Parent
@@ -30,23 +33,53 @@ local function position(inst)
 	return par and par.Position or nil
 end
 
-local function rescan()
-	lastScan = os.clock()
-	local world = workspace:FindFirstChild("World")
+local function consider(d)
+	if d:IsA("PointLight") then
+		lights[d] = true
+	elseif FX[d.ClassName] then
+		fx[d] = true
+	end
+end
+
+local function forget(d)
+	if heldOff[d] then -- l'objet quitte World (détruit ou déplacé) : il retrouve l'état que ce script lui avait pris
+		pcall(function()
+			d.Enabled = true
+		end)
+	end
+	lights[d], fx[d], heldOff[d], culled[d] = nil, nil, nil, nil
+end
+
+-- Suit le dossier World courant (nil : rien). Appelé à chaque passe ; ne fait quelque chose que si World a changé.
+local function track(world)
+	if world == tracked.world then
+		return
+	end
+	for _, c in ipairs(tracked.conns) do
+		c:Disconnect()
+	end
+	tracked.world, tracked.conns = world, {}
 	lights, fx = {}, {}
 	if not world then
 		return
 	end
-	for _, d in ipairs(world:GetDescendants()) do
-		if d:IsA("PointLight") then
-			lights[#lights + 1] = d
-		elseif FX[d.ClassName] then
-			fx[#fx + 1] = d
-		end
+	tracked.conns[1] = world.DescendantAdded:Connect(consider)
+	tracked.conns[2] = world.DescendantRemoving:Connect(forget)
+	for _, d in ipairs(world:GetDescendants()) do -- une seule fois par dossier World
+		consider(d)
 	end
+end
+
+local function prune()
+	lastScan = os.clock()
 	for inst in pairs(heldOff) do -- objets disparus : on les oublie (pas de fuite)
 		if not inst.Parent then
 			heldOff[inst] = nil
+			culled[inst] = nil
+		end
+	end
+	for inst in pairs(culled) do
+		if not inst.Parent then
 			culled[inst] = nil
 		end
 	end
@@ -54,7 +87,7 @@ end
 
 local function setEnabled(inst, on)
 	if on then
-		if heldOff[inst] then
+		if heldOff[inst] and not Culling.held[inst] then -- audit perf (#14) : jamais une instance coupée par Culling.client (zone masquée)
 			heldOff[inst] = nil
 			inst.Enabled = true
 		end
@@ -72,13 +105,14 @@ task.spawn(function()
 			if not cam then
 				return
 			end
+			track(workspace:FindFirstChild("World"))
 			if os.clock() - lastScan > perf.rescan then
-				rescan()
+				prune()
 			end
 			local cp = cam.CFrame.Position
 			-- lumières : les plus proches seulement (celles coupées par le jeu sont ignorées, sauf si c'est ce script qui les a coupées)
 			local pool, poolPos = {}, {}
-			for _, l in ipairs(lights) do
+			for l in pairs(lights) do
 				if l.Parent and (l.Enabled or heldOff[l]) then
 					local pos = position(l)
 					if pos then
@@ -92,7 +126,7 @@ task.spawn(function()
 				setEnabled(l, on[i])
 			end
 			-- effets lointains
-			for _, e in ipairs(fx) do
+			for e in pairs(fx) do
 				if e.Parent and (e.Enabled or heldOff[e]) then
 					local pos = position(e)
 					if pos then

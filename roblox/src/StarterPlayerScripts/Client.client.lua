@@ -3253,15 +3253,25 @@ task.spawn(function()
 	while true do
 		local lvl = state and state.up.fing or 0
 		local best = state and Heist.bestTier(Config, state.dex) or 0 -- mission vol/gardiens : verrou de rareté des nids (affichage seulement, le serveur décide)
+		-- audit perf (#15) : une propriété n'est écrite que si sa valeur change (chaque écriture d'une propriété d'invite redessine l'invite)
 		for _, pr in ipairs(CollectionService:GetTagged("StealPrompt")) do
-			pr.HoldDuration = Config.stealTime(lvl, pr:GetAttribute("Terr")) -- temps de base du territoire (le serveur mesure lui-même)
+			local hold = Config.stealTime(lvl, pr:GetAttribute("Terr")) -- temps de base du territoire (le serveur mesure lui-même)
+			if pr.HoldDuration ~= hold then
+				pr.HoldDuration = hold
+			end
 			local rival = pr:GetAttribute("Rival")
 			local open = rival == nil or (state ~= nil and Config.zoneUnlocked(state.story.ch, rival))
-			pr.Enabled = pr:GetAttribute("Owner") ~= player.UserId and open
+			local enabled = pr:GetAttribute("Owner") ~= player.UserId and open
+			if pr.Enabled ~= enabled then
+				pr.Enabled = enabled
+			end
 			local tier, terr = pr:GetAttribute("Tier"), pr:GetAttribute("Terr")
 			if type(tier) == "number" and type(terr) == "string" and Config.TIERS[tier] then
 				local cap = Heist.capFor(Config, best, terr)
-				pr.ObjectText = (tier > cap and ("🔒 Œuf " .. Config.TIERS[tier].name .. " (maximum : " .. Config.TIERS[cap].name .. ")")) or ("Œuf " .. Config.TIERS[tier].name)
+				local txt = (tier > cap and ("🔒 Œuf " .. Config.TIERS[tier].name .. " (maximum : " .. Config.TIERS[cap].name .. ")")) or ("Œuf " .. Config.TIERS[tier].name)
+				if pr.ObjectText ~= txt then
+					pr.ObjectText = txt
+				end
 			end
 		end
 		-- (les barrières de zone sont gérées par Animations.client.lua)
@@ -3291,35 +3301,49 @@ function Gaze.step(m, baseCF, dt)
 end
 
 ---------------------------------------------------------------- Pets qui "respirent" (animation locale)
+-- Audit perf (#9) : niveau de détail par distance à la caméra (Culling.lodDue, Config.AnimLod) : sous `near` studs, chaque image ; jusqu'à `far`, une image
+-- sur `every` (décalée par pet) ; au-delà, le pet reste figé dans sa dernière pose (zone de toute façon masquée par Culling au-delà de 170 studs de son bord).
 local bobBase = setmetatable({}, { __mode = "k" })
-RunService.RenderStepped:Connect(function(dt)
-	local t = os.clock()
-	for _, m in ipairs(CollectionService:GetTagged("Bob")) do
-		local base = bobBase[m]
-		if not base and m.PrimaryPart then
-			base = m:GetPivot()
-			bobBase[m] = base
-		end
-		if base then
-			local gz = Gaze.step(m, base, dt) -- lot 26 : 0 sans regard (base inchangée)
-			if gz ~= 0 then
-				base = base * CFrame.Angles(0, gz, 0)
+do
+	local CullingLod = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Culling"))
+	local bobLast = setmetatable({}, { __mode = "k" }) -- modèle -> os.clock() de sa dernière pose (dt cumulé pour le lissage du regard)
+	local bobFrame = 0
+	RunService.RenderStepped:Connect(function(frameDt)
+		local t = os.clock()
+		bobFrame = (bobFrame + 1) % 1000000
+		local cam = workspace.CurrentCamera
+		local camPos = cam and cam.CFrame.Position or nil
+		local lod = Config.AnimLod
+		for i, m in ipairs(CollectionService:GetTagged("Bob")) do
+			local base = bobBase[m]
+			if not base and m.PrimaryPart then
+				base = m:GetPivot()
+				bobBase[m] = base
 			end
-			if Config.animEnabled("petStates") then
-				-- états des pets : respiration (idle) ; capacité (saut en vrille) pour les raretés élevées, périodique
-				local seed = base.X + base.Z
-				local ability = nil
-				if (m:GetAttribute("Tier") or 1) >= Config.PET_STATES.abilityMinTier then
-					ability = Easing.abilityProgress(t, seed, Config.PET_STATES.abilityInterval)
+			local due = base ~= nil and (camPos == nil or CullingLod.lodDue((base.Position - camPos).Magnitude, bobFrame, i, lod))
+			if due then
+				local dt = math.min(0.5, t - (bobLast[m] or (t - frameDt)))
+				bobLast[m] = t
+				local gz = Gaze.step(m, base, dt) -- lot 26 : 0 sans regard (base inchangée)
+				if gz ~= 0 then
+					base = base * CFrame.Angles(0, gz, 0)
 				end
-				local pose = ability and Easing.petPose("ability", t, seed, ability) or Easing.petPose("idle", t, seed)
-				m:PivotTo(base * CFrame.new(0, pose.y, 0) * CFrame.Angles(pose.pitch, pose.yaw, 0))
-			else
-				m:PivotTo(base * CFrame.new(0, math.sin(t * 3 + base.X + base.Z) * 0.25, 0))
+				if Config.animEnabled("petStates") then
+					-- états des pets : respiration (idle) ; capacité (saut en vrille) pour les raretés élevées, périodique
+					local seed = base.X + base.Z
+					local ability = nil
+					if (m:GetAttribute("Tier") or 1) >= Config.PET_STATES.abilityMinTier then
+						ability = Easing.abilityProgress(t, seed, Config.PET_STATES.abilityInterval)
+					end
+					local pose = ability and Easing.petPose("ability", t, seed, ability) or Easing.petPose("idle", t, seed)
+					m:PivotTo(base * CFrame.new(0, pose.y, 0) * CFrame.Angles(pose.pitch, pose.yaw, 0))
+				else
+					m:PivotTo(base * CFrame.new(0, math.sin(t * 3 + base.X + base.Z) * 0.25, 0))
+				end
 			end
 		end
-	end
-end)
+	end)
+end
 
 ---------------------------------------------------------------- Flèche de guidage (faisceau jaune vers le prochain objectif)
 -- Refonte du début de jeu : les points d'attache sont RECRÉÉS s'ils ont été détruits avec l'ancien personnage (mort, réapparition) ou avec la cible (nid
@@ -3723,11 +3747,12 @@ pcall(function()
 		end)
 		pr.Parent = root
 	end
+	local charConns = {} -- audit perf (#16) : joueur -> connexion CharacterAdded, déconnectée à son départ (pas de fuite sur un long serveur)
 	local function track(other)
-		if other == player then
+		if other == player or charConns[other] then
 			return
 		end
-		other.CharacterAdded:Connect(function(char)
+		charConns[other] = other.CharacterAdded:Connect(function(char)
 			task.spawn(attach, other, char)
 		end)
 		if other.Character then
@@ -3738,6 +3763,13 @@ pcall(function()
 		track(other)
 	end
 	Players.PlayerAdded:Connect(track)
+	Players.PlayerRemoving:Connect(function(other)
+		local c = charConns[other]
+		charConns[other] = nil
+		if c then
+			c:Disconnect()
+		end
+	end)
 end)
 
 -- Boussole : flèche vers la prochaine zone (la plus avancée débloquée), avec distance et temps de marche ; masquée une fois sur place.

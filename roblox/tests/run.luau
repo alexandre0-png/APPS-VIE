@@ -3744,6 +3744,57 @@ do
 	check("Culling : option de coupure Config.Culling.enabled et lots bornés (<= 300 éléments par image)", C.enabled == true and C.batch <= 300 and C.interval >= 0.5)
 end
 
+-- Audit perf client (#9, #10, #11, #13, #14, #15, #16, #6) : niveau de détail par distance (pur) et intégration dans les scripts ---------------------------
+do
+	suite("Audit perf client : niveau de détail des animations par distance, Culling.held, LightLod, Hub")
+	local CU = luau.load(fs.readFile("roblox/src/ReplicatedStorage/Culling.lua"), { debugName = "Culling" })()
+	local L = Config.AnimLod
+	check("AnimLod : near >= 90 (vue de jeu normale), far > near, far >= cullAt (rien de visible n'est figé), every entre 2 et 8", type(L) == "table" and L.near >= 90 and L.far > L.near and L.far >= Config.Culling.cullAt and L.every >= 2 and L.every <= 8)
+	check("lodTier : full sous near (bord compris), mid jusqu'à far, off au-delà", CU.lodTier(0, L) == "full" and CU.lodTier(L.near, L) == "full" and CU.lodTier(L.near + 1, L) == "mid" and CU.lodTier(L.far, L) == "mid" and CU.lodTier(L.far + 0.5, L) == "off")
+	check("lodTier : distance invalide (nil, NaN, texte) ou réglage absent : full (on anime, comme avant)", CU.lodTier(nil, L) == "full" and CU.lodTier(0 / 0, L) == "full" and CU.lodTier("x", L) == "full" and CU.lodTier(500, nil) == "full")
+	check("lodDue : proche = chaque image ; loin = jamais", (function()
+		for f = 1, 12 do
+			if not CU.lodDue(10, f, 3, L) or CU.lodDue(L.far + 10, f, 3, L) then
+				return false
+			end
+		end
+		return true
+	end)())
+	check("lodDue : portée moyenne = exactement 1 image sur every, et les éléments sont étalés (pas tous la même image)", (function()
+		local n = 0
+		for f = 1, L.every * 10 do
+			if CU.lodDue(L.near + 20, f, 1, L) then
+				n = n + 1
+			end
+		end
+		local slotsOnFrame = 0
+		for slot = 1, L.every do
+			if CU.lodDue(L.near + 20, 7, slot, L) then
+				slotsOnFrame = slotsOnFrame + 1
+			end
+		end
+		return n == 10 and slotsOnFrame == 1
+	end)())
+	check("lodDue : every absent ou < 1 ramené à 1 ; frame / slot nil acceptés", CU.lodDue(150, 3, 1, { near = 90, far = 220 }) and CU.lodDue(150, 5, 2, { near = 90, far = 220, every = 0 }) and type(CU.lodDue(150, nil, nil, L)) == "boolean")
+	check("Culling.held : registre à clés faibles partagé (Culling.client / LightLod)", type(CU.held) == "table" and getmetatable(CU.held) ~= nil and getmetatable(CU.held).__mode == "k")
+	local cli = fs.readFile("roblox/src/StarterPlayerScripts/Client.client.lua")
+	local ani = fs.readFile("roblox/src/StarterPlayerScripts/Animations.client.lua")
+	local cul = fs.readFile("roblox/src/StarterPlayerScripts/Culling.client.lua")
+	local ll = fs.readFile("roblox/src/StarterPlayerScripts/LightLod.client.lua")
+	local hub = fs.readFile("roblox/src/Hub/ServerScriptService/Hub.server.lua")
+	local function has(src, s)
+		return string.find(src, s, 1, true) ~= nil
+	end
+	check("#9 Client : pets Bob animés selon CullingLod.lodDue (distance à la caméra)", has(cli, "CullingLod.lodDue((base.Position - camPos).Magnitude, bobFrame, i, lod)"))
+	check("#15 Client : HoldDuration / Enabled / ObjectText des invites de vol écrits seulement s'ils changent", has(cli, "if pr.HoldDuration ~= hold then") and has(cli, "if pr.Enabled ~= enabled then") and has(cli, "if pr.ObjectText ~= txt then"))
+	check("#16 Client : CharacterAdded des autres joueurs déconnecté à leur départ", has(cli, "charConns[other] = other.CharacterAdded:Connect(") and has(cli, "Players.PlayerRemoving:Connect(function(other)") and has(cli, "c:Disconnect()"))
+	check("#10 Animations : œufs filtrés par distance, plus de pcall muet (écriture sous run « eggWrite »)", has(ani, 'run("eggWrite", function()') and has(ani, "lodDue(d.base.Position, i)") and not has(ani, "\n\tpcall(function()\n\t\tfor _, egg in ipairs(eggs) do"))
+	check("#11 Animations : marqueurs, barrières (pulsation) et carrousel bornés par la distance ; barrières et carrousel sous run", has(ani, "if lodDue(m.Position, i) then") and has(ani, "if lodDue(gate.Position, i) then") and has(ani, 'run("zoneGates", function()') and has(ani, 'run("eggCarousel", function()'))
+	check("#13 LightLod : suivi par DescendantAdded / DescendantRemoving, plus de rescan complet périodique", has(ll, "world.DescendantAdded:Connect(consider)") and has(ll, "world.DescendantRemoving:Connect(forget)") and not has(ll, "rescan()"))
+	check("#14 Culling.client ne rallume que ce qu'il a éteint ; LightLod ne rallume jamais une instance retenue par Culling", has(cul, "Culling.held[d] = true") and has(cul, "elseif Culling.held[d] then") and has(ll, "not Culling.held[inst]"))
+	check("#6 Hub : boucle de file d'attente sous pcall, erreur signalée par LogLine", has(hub, 'LogLine.warn("Hub", "file d\'attente : " .. tostring(err))'))
+end
+
 -- Tutoriel, bannière de zone avec distance, titres, offres d'achat au bon moment ---------------------------------------------
 do
 	suite("Tutoriel (barre d'objectif), distance de zone, titres, offres d'achat non bloquantes")
