@@ -963,8 +963,20 @@ local function refreshHub(player, run)
 			pcall(BoatFactory.build, hub.Origin, layout and layout.Tier or 1, layout and layout.Entries or {})
 		hub.Building = false
 		if not ok then
+			-- audit D3 : jamais d'erreur relancee (Loaded doit partir) ; on garde l'ancien bateau, sinon une coque de secours.
+			-- Dirty reste vrai : la prochaine entree au hub retente la construction complete.
+			warn("[WildRush] construction du bateau en erreur :", model)
 			hub.Dirty = true
-			error(model)
+			if hub.Model or hubs[player] ~= hub then
+				return hub
+			end
+			local okFallback, fallback = pcall(BoatFactory.buildFallback, hub.Origin, layout and layout.Tier or 1)
+			if not okFallback then
+				warn("[WildRush] bateau de secours en erreur :", fallback)
+				return hub
+			end
+			model = fallback
+			passes = 4 -- fin de boucle apres la pose du bateau de secours
 		end
 		if hubs[player] ~= hub then
 			model:Destroy() -- le joueur est parti pendant la construction
@@ -1050,6 +1062,14 @@ local function enterHub(player)
 	Tutorial.push(player) -- l'etat du tutoriel est reaffiche (aucune bulle au hub)
 end
 
+-- Entree au hub protegee (audit D3) : une erreur est journalisee, l'appelant continue (Loaded, Progress, tutoriel).
+local function safeEnterHub(player)
+	local ok, err = pcall(enterHub, player)
+	if not ok then
+		warn("[WildRush] entree au hub en erreur :", err)
+	end
+end
+
 HubEnterRemote.OnServerEvent:Connect(function(player)
 	if GameConfig.Pause.Zoo then
 		return
@@ -1061,13 +1081,13 @@ HubEnterRemote.OnServerEvent:Connect(function(player)
 	if current and current.InHub then
 		-- deja au hub : pas de visite supplementaire ; mais un bateau en retard (plan change depuis) est reconstruit (B1)
 		if hubs[player] and hubs[player].Dirty then
-			enterHub(player)
+			safeEnterHub(player)
 		end
 		return
 	end
 	Progress.addVisit(player)
 	markHubDirty(player)
-	enterHub(player)
+	safeEnterHub(player)
 end)
 
 -- Caisse de niveau (lot 6) : le client envoie seulement la cle (« Palier@Ile », texte court) ; le serveur valide la cle, le
@@ -2518,7 +2538,7 @@ local function onCharacter(player, character)
 		placeAtStart(run, true)
 		applyVisuals(run)
 	else
-		enterHub(player)
+		safeEnterHub(player)
 	end
 	local profile = DataService.get(player)
 	if profile and profile.Loaded then
@@ -2628,7 +2648,7 @@ local function onPlayerAdded(player)
 			Progress.finishAttach(player) -- migration des niveaux APRES le zoo evolutif (pas de paiement retroactif)
 			markHubDirty(player)
 			if runs[player] and runs[player].InHub and not GameConfig.Pause.Zoo then
-				enterHub(player)
+				safeEnterHub(player)
 			end
 			UpdateRemote:FireClient(player, "Loaded", {
 				Coins = profile.Data.Coins,

@@ -125,6 +125,35 @@ do
 	check("2b : aucune erreur non rattrapee", w.threadErrors() == 0)
 end
 
+-- 3. BoatFactory.build en erreur : bateau de secours, Hub et Loaded envoyes dans tous les cas
+do
+	local w = FakeServer.new({ zooPaused = false })
+	local BoatFactory = w.module("Services/BoatFactory")
+	local realBuild = BoatFactory.build
+	BoatFactory.build = function()
+		error("panne injectee dans BoatFactory.build")
+	end
+	local d = w.join(5201, "Dan")
+	w.advance(2)
+	local boat = w.workspace.WildRushWorld.Hubs:FindFirstChild("Boat5201")
+	check("3 : Loaded envoye", #w.events(d, "Loaded") >= 1)
+	check("3 : joueur au hub (Hub Enabled)", #w.events(d, "Hub") >= 1 and w.events(d, "Hub")[1][3].Enabled == true)
+	check("3 : bateau de secours pose", boat ~= nil and boat:GetAttribute("BoatSource") == "fallback")
+	local loadedBefore = #w.events(d, "Loaded")
+	w.respawn(d)
+	w.advance(1)
+	check("3 : reapparition : Loaded renvoye", #w.events(d, "Loaded") > loadedBefore)
+	check("3 : aucune erreur non rattrapee", w.threadErrors() == 0)
+	-- la construction refonctionne : la prochaine entree au hub reconstruit le vrai bateau (plan toujours a refaire)
+	BoatFactory.build = realBuild
+	w.advance(0.5)
+	w.fire(w.Remotes.HubEnter, d)
+	w.advance(1)
+	local rebuilt = w.workspace.WildRushWorld.Hubs:FindFirstChild("Boat5201")
+	check("3 : vrai bateau reconstruit ensuite", rebuilt ~= nil and rebuilt:GetAttribute("BoatSource") ~= "fallback")
+	check("3 : la course reste lancable", startRun(w, d) == 1)
+end
+
 print(string.format("robustesse : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)
