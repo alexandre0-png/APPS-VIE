@@ -724,6 +724,9 @@ function hubState.sync()
 	local show = (hubMode and not inRun and not hubState.anyPanel() and hubState.returning == nil)
 		and not (endScreenUI and endScreenUI:IsVisible())
 	hubState.setControls(show or tutorialEnd)
+	if hubState.padNav then
+		hubState.padNav:Sync() -- manette : selection du bouton principal de l'ecran courant (PadNav)
+	end
 end
 function hubState.renderPanels()
 	local mapShown = mapUI:Render(hubState.panelMode == "map", lastProgress)
@@ -775,6 +778,58 @@ for _, ui in ipairs({ zooUI, shopUI }) do
 		hubState.sync()
 	end
 end
+-- MANETTE (audit G2) : selection posee sur le bouton principal de l'ecran (JOUER, REJOUER, seconde chance, panneau) ;
+-- A active, B ferme le panneau ou refuse le revive ; rien quand le dernier type d'entree n'est pas une manette.
+hubState.padNav = (function()
+	if not GuiService then
+		return nil -- banc d'essai sans GuiService : aucune selection possible
+	end
+	local ok, module = pcall(function()
+		local PadNavM = require(Scripts:WaitForChild("PadNav", 10))
+		local nav = PadNavM.new({
+			GuiService = GuiService,
+			UserInputService = game:GetService("UserInputService"),
+			resolve = function()
+				if reviveUI:IsVisible() then
+					local main = (reviveUI.coins.Visible and reviveUI.coins)
+						or (reviveUI.buy.Visible and reviveUI.buy)
+						or reviveUI.skip
+					return "revive", main
+				elseif endScreenUI and endScreenUI:IsVisible() then
+					return "end", endScreenUI.retry
+				elseif zooUI:IsOpen() then
+					return "zoo", PadNavM.pickButton(zooUI.root)
+				elseif shopUI:IsOpen() then
+					return "shop", PadNavM.pickButton(shopUI.root)
+				elseif hubState.panelMode == "missions" then
+					return "missions", PadNavM.pickButton(missionsUI.pad)
+				elseif mapUI:IsOpen() then
+					return "map", PadNavM.pickButton(mapUI.screen)
+				elseif hubPanel:IsOpen() then
+					return "panel", PadNavM.pickButton(hubPanel.panel)
+				elseif hubMode and not inRun and playButton.Visible then
+					return "hub", playButton
+				end
+				return nil, nil -- course (A = saut) ou transition
+			end,
+			onBack = function(context)
+				if context == "revive" then
+					RunRemote:FireServer("DeclineRevive") -- meme demande que la croix de « Continuer ? »
+					return true
+				elseif context ~= "hub" and context ~= "end" then
+					hubState.closePanels()
+					return true
+				end
+				return false
+			end,
+		})
+		return nav:Start()
+	end)
+	if not ok then
+		warn("[WildRush] PadNav indisponible : " .. tostring(module))
+	end
+	return ok and module or nil
+end)()
 -- filet de securite : l'etat des controles est recalcule 4 fois par seconde (jamais de JOUER sous un panneau)
 do
 	local acc = 0
