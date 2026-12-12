@@ -61,6 +61,7 @@ local K8 = {
 	top = { at = -1e9, season = nil, list = {} }, -- cache du classement du kiosque (30 s : au plus 1 lecture DataStore par fenêtre)
 	DebugLog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DebugLog")), -- journal de démarrage : Studio ou Config.DEBUG_LOG seulement (warn toujours)
 	Sellers = require(script.Parent:WaitForChild("Sellers")), DecorData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DecorData")), sellers = nil, -- lot 16 : 8 vendeurs PNJ autour du kiosque
+	AntiTp = require(script.Parent:WaitForChild("AntiTeleport")), -- audit sécurité (ÉLEVÉ 1) : règles pures du contrôle de déplacement (fastTick)
 }
 K8.log = K8.DebugLog.print
 -- Avertissement court « [Module] message », TOUJOURS affiché (vrai problème, pas du journal) : module partagé Shared/LogLine (anti-spam : une ligne
@@ -1401,11 +1402,7 @@ end
 local holds = {}
 local pendingCharges = {} -- lot 8A : alarmes de nid en attente { player, terr, at } (Mara et Zed ; traitées par guardsStep)
 ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt, player)
-	holds[player] = { prompt = prompt, t = os.clock() }
-	local s = sessions[player]
-	if s then
-		s.holdSeen = true
-	end
+	holds[player] = { prompt = prompt, t = os.clock() } -- exigé par tout vol (Nest / Pad) : voir PromptTriggered
 end)
 
 -- Secrets de la carte : une récompense par jour et par secret, distance et existence vérifiées côté serveur.
@@ -1656,10 +1653,14 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		return
 	end
 	s.lastSteal = now
-	if s.holdSeen then
+	do -- audit sécurité (ÉLEVÉ 2) : maintien TOUJOURS exigé (avant : seulement après un premier PromptButtonHoldBegan vu, un client qui n'en envoyait
+		-- jamais volait instantanément et contournait Protections.onHold) ; (ÉLEVÉ 1) aucun vol juste après un recalage du contrôle de déplacement
 		local h = holds[player]
 		holds[player] = nil
-		if not h or h.prompt ~= prompt or os.clock() - h.t < Config.stealTime(s.data.up.fing, prompt:GetAttribute("Terr")) * 0.7 then
+		if not h or h.prompt ~= prompt or now - h.t < Config.stealTime(s.data.up.fing, prompt:GetAttribute("Terr")) * 0.7 then
+			return
+		end
+		if now - (s.snapAt or -1e9) < K8.AntiTp.ACTION_LOCK then
 			return
 		end
 	end
@@ -2713,7 +2714,7 @@ local function castleStep(dt)
 		if s.castle and root and alive(player) and not s.castle.finished then
 			local r, lx, lz = Castle.roomAt(root.Position.X, root.Position.Z)
 			if r then
-				s.castle.maxRoom = math.max(s.castle.maxRoom, r)
+				s.castle.maxRoom = K8.AntiTp.nextRoom(s.castle.maxRoom, r) -- audit sécurité (ÉLEVÉ 1) : salles comptées dans l'ordre (r <= maxRoom + 1), aucun saut vers la salle finale
 				if r == 1 and lz > 2 and not s.castle.t0 then
 					s.castle.t0 = T
 					notify(player, "⏱ Chrono lancé !")
@@ -2761,6 +2762,8 @@ function castleFinish(s, root, prompt)
 			local root2 = getRoot(s.player)
 			if root2 and s.plot then
 				root2.CFrame = s.plot.spawn.CFrame + Vector3.new(0, 4, 0)
+				root2.AssemblyLinearVelocity = Vector3.zero
+				s.noCheckUntil = os.clock() + 2 -- téléportation voulue (fin du Château) : pas de recalage par le contrôle de déplacement
 			end
 			castleBoardRefresh()
 		end
@@ -2845,19 +2848,22 @@ local function fastTick(dt)
 			applySpeed(s)
 			-- contrôle de vitesse : si le joueur parcourt bien plus que sa vitesse autorisée, on le remet en place
 			local pos = root.Position
+			-- audit sécurité (ÉLEVÉ 1) : une téléportation (écart > 2 x la limite, horizontal OU en montée) est recalée DÈS la première fois et ce tick ne
+			-- compte ni dépôt d'œufs ni vol (s.snapAt). Les téléportations voulues par le serveur posent noCheckUntil / vident lastPos (voir AntiTeleport).
+			local snapped = false
 			if s.lastPos and s.stun <= 0 and os.clock() > s.noCheckUntil then
-				local moved = Vector3.new(pos.X - s.lastPos.X, 0, pos.Z - s.lastPos.Z).Magnitude
-				local allowed = (Config.walkSpeed(d.speed) * speedMul(s) + 16) * dt * 1.4 + 3
-				if moved > allowed then
-					s.flags += 1
-					if s.flags >= 3 then
-						root.CFrame = CFrame.new(s.lastPos) * root.CFrame.Rotation
-						s.flags = 0
-						K8.warn("AntiCheat", player.Name .. " remis en place (vitesse anormale)")
-						pos = s.lastPos
+				local lenient = script.Parent:GetAttribute("TestHarnessLenientMove") == true -- banc de test seulement (tests/FakeRuntime) : ancien contrôle
+				local verdict, nf = K8.AntiTp.judge(s.flags, pos.X - s.lastPos.X, pos.Y - s.lastPos.Y, pos.Z - s.lastPos.Z, Config.walkSpeed(d.speed) * speedMul(s), dt, lenient)
+				s.flags = nf
+				if verdict == "snap" then
+					root.CFrame = CFrame.new(s.lastPos) * root.CFrame.Rotation
+					root.AssemblyLinearVelocity = Vector3.zero
+					K8.warn("AntiCheat", player.Name .. " remis en place (déplacement anormal)")
+					pos = s.lastPos
+					if not lenient then
+						snapped = true
+						s.snapAt = os.clock()
 					end
-				else
-					s.flags = 0
 				end
 			end
 			if s.lastPos and (pos - s.lastPos).Magnitude > 0.3 then
@@ -2890,7 +2896,7 @@ local function fastTick(dt)
 				end
 			end
 			-- dépôt des œufs dans sa base
-			if #s.carry > 0 and inPlot(s, root) then
+			if #s.carry > 0 and not snapped and inPlot(s, root) then
 				local i = freeSlot(s)
 				if not i then
 					if os.clock() - s.lastFull > 4 then
@@ -3854,8 +3860,8 @@ end
 
 RAction.OnServerEvent:Connect(function(player, action, arg)
 	local s = sessions[player]
-	if not s or type(action) ~= "string" then
-		return
+	if not s or type(action) ~= "string" or #action > 32 or actions[action] == nil then
+		return -- audit sécurité (MOYEN 7) : action inconnue rejetée AVANT toute écriture (s.lastActBy ne grossit qu'avec des noms d'actions réelles)
 	end
 	local now = os.clock()
 	-- vague 1 (« Combattre » ne marchait pas) : l'anti-rafale est PAR ACTION. Avant, il était global : le client envoie « setTeam » puis « towerStart »
@@ -6819,8 +6825,21 @@ end
 ---------------------------------------------------------------- Game Passes
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
 	local s = sessions[player]
-	if not (s and purchased) then
+	if not (s and purchased == true and type(passId) == "number") then
 		return
+	end
+	if not RunService:IsStudio() then
+		-- audit sécurité (MOYEN 8) : le booléen « purchased » n'est jamais une preuve ; la possession est confirmée auprès de Roblox (en cas d'échec réseau :
+		-- rien n'est livré ici, la vérification de l'arrivée suivante (UserOwnsGamePassAsync) rendra le passe). Studio : achats de test, non confirmables.
+		local okOwn, owns = pcall(function()
+			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, passId)
+		end)
+		if not (okOwn and owns == true) or sessions[player] ~= s then
+			if sessions[player] == s then
+				K8.warn("Pass", player.Name .. " : achat du passe " .. tostring(passId) .. " non confirmé (" .. (okOwn and "non possédé" or tostring(owns)) .. ")")
+			end
+			return
+		end
 	end
 	for name, def in pairs(Config.PASSES) do
 		if Config.purchasable(def) and def.id == passId then
@@ -6870,6 +6889,11 @@ MarketplaceService.ProcessReceipt = function(info)
 	local player = Players:GetPlayerByUserId(info.PlayerId)
 	local s = player and sessions[player]
 	if not s then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	if s.noSave and not RunService:IsStudio() then
+		-- audit sécurité (ÉLEVÉ 3) : profil en lecture seule (version plus récente du jeu, DataStore bloqué) : rien ne peut être sauvegardé, donc rien
+		-- n'est livré ; Roblox rappellera ProcessReceipt dans une session qui sauvegarde (avant : PurchaseGranted sans sauvegarde = achat perdu)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	local rid = tostring(info.PurchaseId)
@@ -7030,12 +7054,16 @@ local function onJoin(player)
 		bounceToHub(player, why == "full" and ("Cette partie est pleine (" .. Config.Game.MaxPlayers .. " joueurs maximum). Réessaie avec une autre partie.") or "Tu ne fais pas partie de cette partie.")
 		return
 	end
-	if serverPartyId == nil and okJ and type(joinData) == "table" and type(joinData.partyId) == "string" then
+	-- audit sécurité (MOYEN 6) : le TeleportData vient du client. Identifiant de partie et mode ne sont acceptés que sur un serveur RÉSERVÉ
+	-- (PrivateServerId non vide : on n'y entre que téléporté par le hub) ; sur un serveur public, le premier venu ne peut plus verrouiller le serveur
+	-- (faux partyId) ni imposer le mode Château / classé.
+	local reserved = game.PrivateServerId ~= nil and game.PrivateServerId ~= ""
+	if reserved and serverPartyId == nil and okJ and type(joinData) == "table" and type(joinData.partyId) == "string" and #joinData.partyId <= 64 then
 		serverPartyId = joinData.partyId
 	end
-	if okJ and type(joinData) == "table" and joinData.mode == "castle" and next(sessions) == nil then
+	if reserved and okJ and type(joinData) == "table" and joinData.mode == "castle" and next(sessions) == nil then
 		serverMode = "castle" -- le premier joueur détermine le mode du serveur réservé
-	elseif okJ and type(joinData) == "table" and joinData.mode == "ranked" and next(sessions) == nil then
+	elseif reserved and okJ and type(joinData) == "table" and joinData.mode == "ranked" and next(sessions) == nil then
 		serverMode = "ranked" -- lot 14 : serveur réservé d'un match classé en direct (le match est vérifié dans PvpMatch_v1, pas dans le TeleportData)
 	end
 	local late = next(sessions) ~= nil -- arrivée dans une partie déjà commencée
@@ -7044,14 +7072,20 @@ local function onJoin(player)
 		task.wait(0.25)
 		waitedLeave += 0.25
 	end
-	local d, noSave = Data.load(player)
+	local d, noSave, storedLast = Data.load(player)
 	if not d then
 		player:Kick("Impossible de charger tes données. Reconnecte-toi dans un instant.")
 		return
 	end
-	if pendingSaves[player.UserId] and not noSave then
-		d = pendingSaves[player.UserId] -- il revient avant que sa dernière sauvegarde ait réussi : ce profil (plus récent) fait foi
-		pendingSaves[player.UserId] = nil
+	do -- il revient avant que sa dernière sauvegarde ait réussi : ce profil fait foi SEULEMENT s'il est plus récent que le profil chargé (audit sécurité,
+		-- MOYEN 5 : s'il a joué et sauvegardé sur un autre serveur entre-temps, le profil chargé est le bon et l'ancien est jeté)
+		local ps = pendingSaves[player.UserId]
+		if ps and not noSave then
+			pendingSaves[player.UserId] = nil
+			if (tonumber(storedLast) or 0) <= ps.at then
+				d = ps.d
+			end
+		end
 	end
 	if not player.Parent then
 		if not noSave then
@@ -7086,7 +7120,7 @@ local function onJoin(player)
 		player = player, data = d, plot = plot, carry = {}, carryParts = {}, labels = {}, passes = {},
 
 		graceUntil = late and (os.time() + Config.Game.LateJoinGrace) or 0, hp = Config.GUARD.maxHp, iframes = 0, sinceHit = 99, stun = 0, lastAct = 0, lastActive = os.clock(), lastTap = 0, lastSteal = 0, lastFull = 0, noSave = noSave,
-		followers = {}, ownedRandom = {}, pendingReceipts = {}, holdSeen = false, flags = 0, noCheckUntil = 0, syncT = 0, leaving = false, traps = {},
+		followers = {}, ownedRandom = {}, pendingReceipts = {}, flags = 0, noCheckUntil = 0, syncT = 0, leaving = false, traps = {},
 		runes = { 1, 1, 1, 1 }, lastRune = 0, runeLock = 0,
 		lsCoins = stat("Pièces"), lsSpeed = stat("Vitesse"), lsRb = stat("Renaissances"),
 	}
@@ -7241,6 +7275,13 @@ require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SpawnGuard")).att
 		local ss = sessions[p]
 		return ss ~= nil and ss.hall == true
 	end,
+	onPlace = function(p) -- audit sécurité (ÉLEVÉ 1) : sauvetage voulu (chute, coincé) : jamais recalé par le contrôle de déplacement de fastTick
+		local ss = sessions[p]
+		if ss then
+			ss.noCheckUntil = os.clock() + 2
+			ss.lastPos = nil
+		end
+	end,
 })
 for _, p in ipairs(Players:GetPlayers()) do
 	task.spawn(onJoin, p)
@@ -7248,24 +7289,32 @@ end
 
 -- Profils dont la sauvegarde de départ a échoué : réessayée en arrière-plan (délais croissants, 10 essais), abandonnée si le joueur est revenu
 -- (sa nouvelle session reprend ce profil au chargement) ; vidée aussi à la fermeture du serveur (BindToClose).
+-- Entrée : { d = profil, at = os.time() du départ } (audit sécurité, MOYEN 5) : jamais écrite par-dessus un profil sauvegardé APRÈS « at » (Data.save notAfter),
+-- retirée à l'abandon (10 essais) ou dès que le profil stocké est plus récent ; préférée au chargement seulement si elle est plus récente que lui.
 function saveLater(player, d)
 	local uid = player.UserId
-	pendingSaves[uid] = d
+	local entry = { d = d, at = os.time() }
+	pendingSaves[uid] = entry
 	task.spawn(function()
 		local delay = 4
 		for _ = 1, 10 do
 			task.wait(delay)
 			delay = math.min(delay * 2, 60)
-			if pendingSaves[uid] ~= d then
+			if pendingSaves[uid] ~= entry then
 				return
 			end
 			if Players:GetPlayerByUserId(uid) then
 				return -- revenu : le chargement a repris pendingSaves, rien à écraser
 			end
-			if Data.save(player, d, true) then
+			local okSave, why = Data.save(player, d, true, entry.at)
+			if okSave or why == "stale" then
 				pendingSaves[uid] = nil
 				return
 			end
+		end
+		if pendingSaves[uid] == entry then
+			pendingSaves[uid] = nil -- abandon : plus aucune réécriture tardive (retour sur ce serveur, BindToClose) d'un profil devenu périmé
+			K8.warn("Data", "sauvegarde différée abandonnée pour " .. tostring(uid))
 		end
 	end)
 end
@@ -7326,11 +7375,11 @@ game:BindToClose(function()
 	pcall(Lot7.abortAll) -- d'abord : tout vol de corbeau en cours est annulé et son jeton rendu dans le profil, AVANT les sauvegardes ci-dessous
 	pcall(Lot7.persistBuffs) -- fin de la pluie de pièces écrite dans le profil du donateur présent
 	local pending = 0
-	for uid, d in pairs(pendingSaves) do -- profils de joueurs déjà partis dont la sauvegarde a échoué
+	for uid, e in pairs(pendingSaves) do -- profils de joueurs déjà partis dont la sauvegarde a échoué (jamais par-dessus un profil plus récent : notAfter)
 		pending += 1
 		task.spawn(function()
 			local ghost = Players:GetPlayerByUserId(uid) or { UserId = uid, Name = "joueur " .. uid }
-			if Data.save(ghost, d, true) then
+			if Data.save(ghost, e.d, true, e.at) then
 				pendingSaves[uid] = nil
 			end
 			pending -= 1

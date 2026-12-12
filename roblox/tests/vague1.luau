@@ -632,6 +632,7 @@ return function(env)
 				rawget(root, "__props").CFrame = RT.cf(pp.X, 3, pp.Z)
 				RT.now = RT.now + 6
 				T.sb.sinceHit = 99
+				RT.pressHold(pr, T.pb)
 				RT.fire(RT.services.ProximityPromptService, "PromptTriggered", pr, T.pb)
 				RT.step(0.2)
 				local at = rawget(root, "__props").CFrame.Position

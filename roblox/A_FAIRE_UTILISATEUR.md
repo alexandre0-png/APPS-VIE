@@ -11,6 +11,11 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0quindecies. Correctifs de l'audit sécurité (2026-12-12) : rien n'a été joué dans Studio
+- [ ] **Faux positifs du contrôle de déplacement** (Studio, 2 joueurs, et si possible un vrai serveur avec un téléphone) : courir longtemps avec le passe Vitesse, sauter, monter les escaliers des maisons, tomber du haut d'un toit, prendre chaque portail, sortir du Château, mourir et réapparaître, tomber hors de la carte (sauvetage) : tu ne dois JAMAIS être ramené en arrière. Toute ligne jaune `[AntiCheat] ... remis en place` sans triche = faux positif : note ce que tu faisais.
+- [ ] **Vol** : voler un œuf sur un nid et sur la base d'un ami : le maintien du bouton marche comme avant (rien ne doit être refusé si tu tiens jusqu'au bout).
+- [ ] **Achat d'un passe en jeu** (après publication, vrai achat) : le passe doit être actif tout de suite. S'il ne l'est qu'après reconnexion, dis-le-moi (confirmation `UserOwnsGamePassAsync` trop lente).
+
 ## 0quaterdecies. Recalibrage de l'économie sans tapis (2026-12-12) : rien n'a été joué dans Studio
 
 - [ ] **À jouer dans Studio** (nouveau compte) : le premier œuf Rare du carrousel coûte **132** pièces (au lieu de 220) et éclot en **20 s** ; le kiosque « Raretés et prix » affiche pour Secret et Divin **les mêmes prix que la boutique** (45 Md et 1,08 T).
