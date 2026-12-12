@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local Theme = require(WildRush:WaitForChild("Theme"))
 local ReviveView = require(WildRush:WaitForChild("ReviveView"))
+local Revive = require(WildRush:WaitForChild("Revive"))
 local HudText = require(WildRush:WaitForChild("HudText"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 
@@ -262,6 +263,57 @@ function ReviveUI:Show(info)
 				break
 			end
 			task.wait(0.25)
+		end
+	end)
+end
+
+-- PROTECTION apres un revive (R30) : grand compte a rebours « 3 2 1 » au centre et halo blanc clignotant (~4 Hz) sur le
+-- cavalier tant que dure l'invincibilite. Purement visuel : le serveur decide seul de la protection (Revive.PROTECT_SECONDS).
+function ReviveUI:Protect(seconds, character)
+	local total = tonumber(seconds) or 0
+	if total <= 0 then
+		return
+	end
+	local label = self.protectLabel
+	if not label then
+		label = text(self.gui, "ReviveProtect", UDim2.new(0.35, 0, 0.3, 0), UDim2.new(0.3, 0, 0.16, 0))
+		label.TextScaled = true
+		label.ZIndex = 18
+		self.protectLabel = label
+	end
+	local halo = nil
+	if character then
+		halo = Instance.new("Highlight")
+		halo.Name = "WRProtect"
+		halo.FillColor = Color3.fromRGB(255, 255, 255)
+		halo.OutlineColor = Color3.fromRGB(255, 240, 160)
+		halo.DepthMode = Enum.HighlightDepthMode.Occluded
+		halo.Parent = character
+	end
+	self.protectToken = (self.protectToken or 0) + 1
+	local token = self.protectToken
+	local start = os.clock()
+	task.spawn(function()
+		while self.protectToken == token do
+			local left = total - (os.clock() - start)
+			local digit = Revive.countdown(left)
+			if not digit then
+				break
+			end
+			label.Text = tostring(digit)
+			label.Visible = true
+			if halo then
+				local on = math.floor((os.clock() - start) * 8) % 2 == 0
+				halo.FillTransparency = on and 0.55 or 0.9
+				halo.OutlineTransparency = on and 0 or 0.7
+			end
+			task.wait(0.06)
+		end
+		if self.protectToken == token then
+			label.Visible = false
+		end
+		if halo then
+			halo:Destroy()
 		end
 	end)
 end

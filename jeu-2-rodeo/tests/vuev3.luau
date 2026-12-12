@@ -223,8 +223,9 @@ do
 		m.Coins.Visible == true and m.Coins.Text == "900" and m.Coins.Enabled == true
 	)
 	check(
-		"revive : ligne d'info reprise 25 m et compteur de revive 1/3",
-		m.Sub:find("25\u{00A0}m") ~= nil and m.Sub:find("1/3") ~= nil
+		-- refonte A (R30) : la reapparition se fait desormais 40 m en arriere (Revive.BACK)
+		"revive : ligne d'info reprise 40 m et compteur de revive 1/3",
+		m.Sub:find("40\u{00A0}m") ~= nil and m.Sub:find("1/3") ~= nil
 	)
 	local poor =
 		ReviveView.model({ ProductId = 99, Price = 45, CoinCost = 900, CoinAvailable = false, Max = 3, Left = 2 }, 4)

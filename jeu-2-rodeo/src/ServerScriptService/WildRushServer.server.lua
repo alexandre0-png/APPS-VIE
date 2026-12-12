@@ -1155,10 +1155,9 @@ end)
 
 -- FIN DE COURSE
 
--- Reapparition en course : recul de REVIVE_BACK studs sur la piste, obstacles detruits et animaux sauvages remis
--- a leur position de segment. Rien n'est retire au joueur (ni pieces, ni captures). Une seule par credit.
-local REVIVE_BACK = 25
-local REVIVE_CLEAR_MARGIN = 12 -- marge libre autour du point de reapparition
+-- Reapparition en course (R30) : Revive.BACK m derriere ce qui a tue (run.KillZ), obstacles ET animaux sauvages ecartes
+-- dans Revive.CLEAR_RADIUS m, puis Revive.PROTECT_SECONDS s de protection totale (vitesse qui remonte). Rien n'est retire
+-- au joueur (ni pieces, ni captures). Une seule par credit.
 local REVIVE_OFFER_SECONDS = 10 -- duree de l'offre « Continuer ? » apres une defaite (reference : 7 a 10 s)
 -- free : reprise GRATUITE du tutoriel (aucun credit consomme, recul plus grand, vitesse remise a zero pour reprendre calmement).
 local TUTORIAL_BACK = 45
@@ -1183,21 +1182,31 @@ local function reviveRun(run, data, free, reason, byCoins)
 	end
 	run.Anger = 0
 	run.Tantrum = nil
-	run.Z += free and TUTORIAL_BACK or REVIVE_BACK -- le joueur court vers -Z : reculer = Z plus grand
 	if free then
+		run.Z += TUTORIAL_BACK -- le joueur court vers -Z : reculer = Z plus grand
 		run.Speed = 0
 		run.Held = false
+	else
+		run.Z = Revive.respawnZ(run.Z, run.KillZ)
+		run.Speed *= Revive.SPEED_START -- repart lentement, la vitesse remonte pendant la protection
 	end
+	run.KillZ = nil
+	run.Dir, run.Vel = 0, 0
+	run.Protect, run.ProtectRamp = Revive.PROTECT_SECONDS, not free
 	for _, seg in ipairs(run.Track:LiveSegments()) do
 		for _, o in ipairs(seg.Obstacles) do
 			run.Track:RestoreObstacle(o)
-			-- zone de reapparition libre : un obstacle deja franchi dans les 25 studs de recul tuerait a nouveau le joueur
-			if math.abs(o.Z - run.Z) < (o.D or 4) / 2 + REVIVE_CLEAR_MARGIN then
+			-- zone de reapparition degagee : aucun obstacle a moins de CLEAR_RADIUS m du point
+			if Revive.inClearZone(o.Z, run.Z) then
 				run.Track:HideObstacle(o)
 			end
 		end
 		for _, a in ipairs(seg.Animals) do
-			run.Track:ResetWildAnimal(a)
+			if not a.Taken and not free and Revive.inClearZone(a.Z, run.Z) then
+				run.Track:TakeAnimal(a) -- animal sauvage ecarte de la zone de reapparition
+			else
+				run.Track:ResetWildAnimal(a)
+			end
 		end
 	end
 	DataService.markDirty(run.Player)
@@ -1207,6 +1216,7 @@ local function reviveRun(run, data, free, reason, byCoins)
 		Reason = reason,
 		ByCoins = byCoins == true,
 		Coins = data and data.Coins or 0,
+		Protect = Revive.PROTECT_SECONDS, -- compte a rebours 3 2 1 et clignotement cote client
 	})
 end
 
@@ -2023,6 +2033,9 @@ local function stepRun(run, dt)
 			-- entrainement : allure reduite, et la monture ralentit puis s'arrete au plafond de l'etape tant qu'elle n'est pas validee
 			target *= TutorialCourse.SPEED_FACTOR * TutorialCourse.paceFactor(-run.Z, run.TutCap)
 		end
+		if run.ProtectRamp then
+			target *= Revive.speedFactor(run.Protect) -- apres un revive : la vitesse remonte progressivement
+		end
 		run.Speed = Rules.approach(run.Speed, target, GameConfig.SpeedAccel * dt)
 
 		-- capacite LateralSpeed (zebre) : vitesse laterale augmentee
@@ -2054,7 +2067,7 @@ local function stepRun(run, dt)
 	if run.Protect then
 		run.Protect -= dt
 		if run.Protect <= 0 then
-			run.Protect = nil
+			run.Protect, run.ProtectRamp = nil, nil
 		end
 	end
 	if run.Tutorial then
@@ -2104,7 +2117,9 @@ local function stepRun(run, dt)
 				and Rules.obstacleHit(run.X, run.Z, y, o, GameConfig, animal)
 			then
 				local roll = Variants.roll(run.Runs * 1000 + math.floor(o.X), math.floor(o.Z), 5)
-				if not flying and run.ChargeT and run.ChargeT > 0 then
+				if run.Protect then
+					run.Track:HideObstacle(o) -- protection (depart, revive) : l'obstacle ne tue pas, il s'efface
+				elseif not flying and run.ChargeT and run.ChargeT > 0 then
 					-- charge du Buffle (habitat) : tout ce qui est sur le passage est pulverise
 					run.Track:HideObstacle(o)
 					Progress.event(player, { type = "obstacle" })
@@ -2118,6 +2133,7 @@ local function stepRun(run, dt)
 					perkAction(run, "Punch")
 				else
 					crashed = true
+					run.KillZ = o.Z
 				end
 			elseif
 				not o.Destroyed
@@ -2164,13 +2180,18 @@ local function stepRun(run, dt)
 	if not crashed and not run.Flight then
 		killer = stepAnimalContacts(run, animal)
 	end
+	if killer then
+		run.KillZ = killer.Z
+	end
 	local reason = Rules.endReason(crashed, killer ~= nil)
 	if flightEnd == "Missed" and not reason and not run.Fall then
 		-- Regle du jeu (utilisateur) : rater un animal fait PERDRE, c'est l'objectif principal. Le saut reste libre (aucune
 		-- cible requise), mais une retombee sans animal = defaite (offre de revive habituelle). remountAfterMiss : tutoriel seulement.
-		if run.Tutorial then
-			remountAfterMiss(run, run.Flight) -- entrainement : on ne perd jamais, le joueur apprend (remis en selle)
+		if run.Tutorial or run.Protect then
+			-- entrainement : on ne perd jamais (remis en selle) ; protection (depart, revive) : invincibilite totale
+			remountAfterMiss(run, run.Flight)
 		else
+			run.KillZ = run.Z
 			reason = "Missed"
 		end
 	end

@@ -4,7 +4,7 @@
 local ReviveView = {}
 
 ReviveView.Title = "Continuer ?"
-ReviveView.Rewind = 25 -- metres de retour en arriere affiches (valeur de la regle serveur, informatif)
+ReviveView.Rewind = 40 -- metres de retour en arriere affiches (= Revive.BACK, regle R30 ; informatif)
 
 local function num(v: any, fallback: number): number
 	if type(v) ~= "number" or v ~= v then

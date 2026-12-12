@@ -1518,6 +1518,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		reviveUI:Show(data)
 	elseif action == "Revived" then
 		reviveUI:Hide()
+		reviveUI:Protect(data.Protect, player.Character) -- protection : compte a rebours 3 2 1 et halo clignotant
 		playSound("Capture")
 		endFlight()
 		anger.Set(0)

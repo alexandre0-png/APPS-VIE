@@ -3634,7 +3634,7 @@ do
 		"offre Missed : la course reste gelee (position inchangee, aucune fin)",
 		math.abs(rootZ(hal) - zOffer) < 1 and #events(hal, "RunEnded") == 0 and #events(hal, "Remount") == remounts0
 	)
-	-- (e) revive en pieces apres Missed : meme recul de 25 m que pour les autres defaites
+	-- (e) revive en pieces apres Missed : meme recul (40 m, R30) que pour les autres defaites
 	fire(RunRemote, hal, "ReviveCoins")
 	advance(1 / 60)
 	local rv = events(hal, "Revived")
@@ -3644,8 +3644,9 @@ do
 	)
 	local back = rootZ(hal) - zOffer -- le joueur court vers -Z : reculer = Z plus grand
 	check(
-		"revive apres Missed : cavalier remis en selle 25 m en arriere (" .. tostring(back) .. " m)",
-		back > 20 and back < 28
+		-- refonte A (R30) : reapparition 40 m derriere le point de chute (Revive.BACK), plus 25 m
+		"revive apres Missed : cavalier remis en selle 40 m en arriere (" .. tostring(back) .. " m)",
+		back >= 39 and back < 45
 	)
 	check("revive apres Missed : la course reprend", #events(hal, "RunEnded") == 0)
 	-- (d) deuxieme animal rate : la raison de fin est bien Missed (seconde chance en pieces deja utilisee)
@@ -6344,6 +6345,79 @@ do
 	end
 	local ended = events(joe, "RunEnded")
 	check("cause b : raison de fin = Animal", #ended >= 1 and ended[1][3].Reason == "Animal")
+	TrackM.LiveSegments = origLive
+end
+
+-- REFONTE A, R30 sur le VRAI serveur : revive juste devant un obstacle (jamais de mort), 40 m derriere l'obstacle mortel,
+-- protection de 3 s, deux revives enchaines, limite de 3 par course.
+do
+	local DS = "WildRush_PlayerData_V2"
+	dsData[DS] = dsData[DS] or {}
+	dsData[DS]["Player_9302"] = { Version = 2, Coins = 0, BestDistance = 0, ZoneUnlocked = { "Savanna" }, Revives = 5 }
+	local kim = join(9302, "Kim")
+	advance(1.5)
+	local root = kim.Character.HumanoidRootPart
+	local TrackM = fakeRequire(ServerScriptService:FindFirstChild("Services"):FindFirstChild("Track"))
+	local origLive = TrackM.LiveSegments
+	local obstacles = {}
+	local active = false
+	TrackM.LiveSegments = function(self)
+		if self.Player ~= kim or not active then
+			return origLive(self)
+		end
+		return { { Animals = {}, Obstacles = obstacles, Crates = {} } }
+	end
+	local originX
+	-- un rocher droit devant le cavalier (repere piste), a dz studs
+	local function rockAhead(dz)
+		local pos = root.CFrame.Position
+		local o = { X = pos.X - originX, Z = pos.Z - dz, W = 6, D = 5, H = 12, Kind = "Rock" }
+		table.insert(obstacles, o)
+		return o
+	end
+	fire(RunRemote, kim)
+	advance(0.05)
+	originX = root.CFrame.Position.X
+	active = true
+	advance(3.5) -- fin de la protection du depart
+	local killer = rockAhead(1)
+	for _ = 1, 30 do
+		advance(1 / 60)
+		if #events(kim, "Revived") > 0 then
+			break
+		end
+	end
+	advance(1 / 60) -- pose du cavalier appliquee au pas suivant
+	local rv = events(kim, "Revived")
+	check("R30 : choc -> revive (credit)", #rv == 1 and #events(kim, "RunEnded") == 0)
+	check("R30 : protection annoncee (3 s)", #rv == 1 and rv[1][3].Protect == 3)
+	local back = root.CFrame.Position.Z - killer.Z
+	check("R30 : reapparition >= 40 m derriere l'obstacle mortel (" .. string.format("%.1f", back) .. ")", back >= 39.5)
+	check("R30 : l'obstacle mortel est degage (60 m)", killer.Destroyed == true)
+	advance(0.2)
+	-- revive juste devant un obstacle : pendant la protection, le contact ne tue jamais
+	rockAhead(1)
+	advance(1)
+	check("R30 : obstacle touche pendant la protection : pas de mort", #events(kim, "Revived") == 1)
+	check(
+		"R30 : ni offre ni fin pendant la protection",
+		#events(kim, "RunEnded") == 0 and #events(kim, "ReviveOffer") == 0
+	)
+	advance(2.5)
+	-- deuxieme revive enchaine
+	rockAhead(1)
+	advance(0.2)
+	check("R30 : deux revives enchaines", #events(kim, "Revived") == 2 and #events(kim, "RunEnded") == 0)
+	advance(3.5)
+	rockAhead(1)
+	advance(0.2)
+	check("R30 : troisieme revive", #events(kim, "Revived") == 3)
+	advance(3.5)
+	rockAhead(1)
+	advance(0.5)
+	check("R30 : limite de 3 revives par course", #events(kim, "Revived") == 3)
+	check("R30 : au-dela, la course se termine", #events(kim, "RunEnded") == 1)
+	active = false
 	TrackM.LiveSegments = origLive
 end
 
