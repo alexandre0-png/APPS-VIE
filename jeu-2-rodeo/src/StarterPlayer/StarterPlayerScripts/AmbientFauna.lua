@@ -56,7 +56,49 @@ local function buildBird()
 	return m
 end
 
--- deps : { getRoot, isActive, getGroundY, getObstacles = () -> set d'Instances ou nil }
+-- Obstacles de la piste du joueur (termitieres ou se percher) : ensemble rempli une fois, puis tenu a jour par
+-- DescendantAdded / Removing. Remplace le cache de l'ancien DangerFX (supprime, regle R9).
+local function obstacleSet(self)
+	local world = workspace:FindFirstChild("WildRushWorld")
+	local tracks = world and world:FindFirstChild("Tracks")
+	local folder = tracks and tracks:FindFirstChild(tostring(self.Player.UserId))
+	local cache = self.ObstacleCache
+	if cache and cache.Root == folder then
+		return cache.Set
+	end
+	if cache then
+		for _, c in ipairs(cache.Conns) do
+			c:Disconnect()
+		end
+		self.ObstacleCache = nil
+	end
+	if not folder then
+		return nil
+	end
+	local function isObstacle(inst)
+		return inst.ClassName == "Part" and inst.Name == "Obstacle"
+	end
+	local set = {}
+	for _, inst in ipairs(folder:GetDescendants()) do
+		if isObstacle(inst) then
+			set[inst] = true
+		end
+	end
+	local conns = {
+		folder.DescendantAdded:Connect(function(inst)
+			if isObstacle(inst) then
+				set[inst] = true
+			end
+		end),
+		folder.DescendantRemoving:Connect(function(inst)
+			set[inst] = nil
+		end),
+	}
+	self.ObstacleCache = { Root = folder, Set = set, Conns = conns }
+	return set
+end
+
+-- deps : { getRoot, isActive, getGroundY, getObstacles = () -> set d'Instances ou nil (facultatif : sinon obstacleSet) }
 function AmbientFauna.new(player, deps)
 	local self = setmetatable({}, AmbientFauna)
 	self.Player = player
@@ -155,7 +197,7 @@ function AmbientFauna:Update(dt)
 				self.BirdCount -= 1
 			end
 		end
-		local set = self.Deps.getObstacles()
+		local set = if self.Deps.getObstacles then self.Deps.getObstacles() else obstacleSet(self)
 		if set and self.BirdCount < FaunaPlan.MaxBirds then
 			for obstacle in pairs(set) do
 				local tier = obstacle.Parent and obstacle:FindFirstChild("Tier2")
@@ -184,6 +226,12 @@ end
 
 function AmbientFauna:Destroy()
 	self:Clear()
+	if self.ObstacleCache then
+		for _, c in ipairs(self.ObstacleCache.Conns) do
+			c:Disconnect()
+		end
+		self.ObstacleCache = nil
+	end
 	self.Folder:Destroy()
 end
 

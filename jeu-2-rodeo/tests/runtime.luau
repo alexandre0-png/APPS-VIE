@@ -1533,7 +1533,6 @@ do
 		"ShopUI",
 		"RideFX",
 		"RenderDiag",
-		"DangerFX",
 		"RiderGear",
 		"AmbientFauna",
 		"HubZoo",
