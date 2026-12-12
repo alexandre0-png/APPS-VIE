@@ -348,7 +348,7 @@ end
 
 return LoadingPlan
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="ReplicatedStorage" referent="RBX90"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX89"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
+<Item class="ReplicatedStorage" referent="RBX91"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX90"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
 -- Toutes les données d'équilibrage du jeu. Modifie ici, rien d'autre à toucher.
 local Config = {}
 
@@ -3816,6 +3816,22 @@ Config.ENV_ANIM = {
 }
 -- <<< ENV (lot 25)
 
+-- >>> LOT 26 : regard des pets (P3-5), CLIENT seulement (ReplicatedStorage/PetGaze pur + StarterPlayerScripts/PetGaze.client.lua).
+-- Les pets posés dans la base (balise Bob) et les suiveurs À L'ARRÊT tournent doucement la tête (le modèle entier, en lacet seulement) vers le joueur local
+-- proche ; les yeux des pets procéduraux (PetFace) regardent la caméra. Une seule boucle à hz (<= 10), au plus maxObjects pets (mobile : maxObjectsLow),
+-- remise exacte à l'orientation d'origine quand le joueur s'éloigne. enabled = false : aucune boucle, aucun attribut, rendu identique à avant le lot 26.
+Config.PET_GAZE = {
+	enabled = true,
+	hz = 10, -- sélection des pets qui regardent (plafond dur 10 Hz) ; le lissage, lui, suit l'image dans les boucles existantes (respiration, suivi)
+	radius = 25, keep = 1.15, -- rayon (studs) ; un pet qui regarde déjà continue jusqu'à radius * keep (pas de clignotement à la limite)
+	maxObjects = 12, maxObjectsLow = 6, -- low = mobile ou qualité graphique <= 3
+	maxAngle = math.rad(70), -- rotation au plus de +-70 degrés autour de l'orientation du pad (ou du propriétaire pour un suiveur)
+	rate = 3, -- lissage exponentiel (1/s) : environ 1 s pour se tourner, sans à-coup
+	followers = true, -- suiveurs à l'arrêt aussi (jamais en marche : ils regardent alors où ils vont)
+	eyes = true, eyeWeight = 0.75, eyeRange = 30, -- yeux des pets procéduraux vers la caméra (part du regard, le reste garde l'errance naturelle)
+}
+-- <<< LOT 26
+
 return Config
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX5"><Properties><string name="Name">Easing</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Easing
 -- Fonctions d'animation PURES (aucun service Roblox, aucun Instance) : courbes, squash & stretch, rebonds, clignements, regards,
@@ -7017,6 +7033,22 @@ function Layout.centerRect(vw, vh)
 	local s = Layout.scaleFor(vw, vh)
 	local c = Layout.CENTER
 	return { x = c.x0 * vw / s, y = c.y0 * vh / s, w = (c.x1 - c.x0) * vw / s, h = (c.y1 - c.y0) * vh / s }
+end
+
+-- Lot 26 (P4-6) : colonne de boutons ronds de droite (✨ évolution, ⚔️ arène, 🗺 carte), à 30 % de la hauteur, boutons de 44 px RÉELS (ces boutons sont
+-- dans des ScreenGui non mis à l'échelle). Positions verticales fixes (décalage en px depuis 30 % de la hauteur) ; position horizontale `right` (px depuis
+-- le bord droit) : 8 px, ou juste à gauche de la colonne de menu quand elle la chevaucherait (téléphone en paysage : le menu monte jusqu'en haut).
+Layout.SIDE = { size = 44, gap = 4, scaleY = 0.3, y = { EvolveButton = -96, ArenaButton = -48, MiniMapToggle = 0, MiniMap = 48 } }
+function Layout.side(vw, vh, navCount)
+	local r, s, dw = Layout.rects(vw, vh, navCount)
+	local S = Layout.SIDE
+	local y0 = S.scaleY * vh
+	local top, bottom = y0 + S.y.EvolveButton, y0 + S.y.MiniMapToggle + S.size
+	local right = Layout.EDGE
+	if bottom + S.gap > r.nav.y * s then
+		right = (dw - r.nav.x) * s + Layout.EDGE
+	end
+	return { right = right, top = top, bottom = bottom, x = vw - right - S.size, size = S.size, scaleY = S.scaleY, y = S.y }
 end
 
 return Layout
@@ -30855,6 +30887,11 @@ TooltipsData.BY_NAME = {
 	Nav_top = { title = "Top", text = "Les meilleurs joueurs du serveur et ton classement.", icon = "ui_trophee" },
 	Nav_more = { title = "Plus", text = "Réglages, revoir la visite des lieux, rejouer le tutoriel.", icon = "ui_etoile" },
 	ArenaButton = { title = "Arène", text = "Combattre : forme une équipe de pets et affronte la tour des Dresseurs.", icon = "ui_epee" },
+	-- lot 26 (P4-5) : boutons fixes ajoutés ou agrandis au lot 26
+	EvolveButton = { title = "Évolution", text = "Sacrifie 3 doublons de même rareté pour faire évoluer un pet.", icon = "ui_etoile" },
+	MiniMapToggle = { title = "Carte", text = "Affiche ou masque la mini-carte : ta base, les zones et les portails.", icon = "ui_etoile" },
+	SkipHit = { title = "Passer le tutoriel", text = "Touche deux fois pour passer. Tu peux le rejouer depuis le menu Plus.", icon = "r_parchemin_xp" },
+	Hit = { title = "Frapper le boss", text = "Chaque coup compte : à plusieurs, le boss collectif tombe plus vite.", icon = "ui_epee" },
 }
 
 -- Ordre important : la première règle dont le préfixe correspond l'emporte.
@@ -30868,6 +30905,29 @@ TooltipsData.BY_TEXT = {
 	{ prefix = "combattre", title = "Combattre", text = "Tes pets affrontent l'adversaire tour par tour : le type compte !", icon = "ui_epee" },
 	{ prefix = "acheter", title = "Acheter", text = "Paie avec tes pièces : l'achat est vérifié par le serveur.", icon = "r_coins_s" },
 	{ prefix = "eclore", title = "Faire éclore", text = "L'œuf éclot et révèle un pet : sa rareté est affichée.", icon = "egg_r1" },
+	-- lot 26 (P4-5) : missions
+	{ prefix = "histoire", title = "Histoire", text = "L'aventure en chapitres : chaque étape terminée débloque la suite.", icon = "r_parchemin_xp" },
+	{ prefix = "enigme", title = "Énigme", text = "L'énigme de la Mère Poule : plumes dorées, runes, puis berceuse.", icon = "r_plume" },
+	{ prefix = "quotidiennes", title = "Quotidiennes", text = "Missions du jour : elles changent chaque jour, la récompense est à réclamer.", icon = "r_parchemin_xp" },
+	{ prefix = "reclamer", title = "Réclamer", text = "Récupère la récompense de cet objectif terminé.", icon = "r_cadeau" },
+	-- classement
+	{ prefix = "combat classe", title = "Combat classé", text = "Affronte un joueur : victoires et défaites font monter ou descendre ta ligue.", icon = "ui_trophee" },
+	-- bonus et activités
+	{ prefix = "bonus", title = "Bonus du jour", text = "Un cadeau à réclamer chaque jour : reviens demain pour le suivant.", icon = "r_cadeau" },
+	{ prefix = "calendrier", title = "Calendrier", text = "Une récompense par jour de connexion, sur 30 jours.", icon = "r_calendrier" },
+	{ prefix = "agenda", title = "Agenda", text = "Les événements et les récompenses à venir, avec leur heure.", icon = "r_calendrier" },
+	{ prefix = "activites", title = "Activités", text = "Coffres, boss collectif et couveuse : des activités en plus, seul ou à plusieurs.", icon = "r_coffre" },
+	{ prefix = "couver", title = "Couveuse", text = "Pose un œuf dans la couveuse : il sera prêt après un temps d'attente.", icon = "egg_r1" },
+	{ prefix = "recuperer", title = "Récupérer", text = "L'œuf de la couveuse est prêt : récupère-le avec son bonus.", icon = "r_cadeau" },
+	-- échanges
+	{ prefix = "echanger", title = "Échanger", text = "Propose un échange à ce joueur : chacun vérifie et confirme avant tout transfert.", icon = "r_mystere" },
+	{ prefix = "proposer", title = "Proposer", text = "Ajoute ce pet à ton offre d'échange.", icon = "r_mystere" },
+	{ prefix = "accepter", title = "Accepter", text = "Accepte l'invitation de ce joueur.", icon = "ui_coeur" },
+	{ prefix = "refuser", title = "Refuser", text = "Décline l'invitation : l'autre joueur est prévenu.", icon = "ui_cadenas" },
+	{ prefix = "confirmer", title = "Confirmer", text = "Valide ton choix. Un échange ne se fait que si les deux joueurs confirment.", icon = "ui_coeur" },
+	-- protections
+	{ prefix = "pieces", title = "Protection en pièces", text = "Achète le niveau suivant en pièces (la maison doit avoir le niveau requis).", icon = "ui_bouclier" },
+	{ prefix = "robux", title = "Achat en Robux", text = "Roblox demande ta confirmation, puis le serveur vérifie l'achat.", icon = "ui_bouclier" },
 }
 
 -- Minuscules sans accents (lettres françaises courantes), espaces de tête retirés.
@@ -30947,7 +31007,221 @@ function TooltipsData.place(target, size, screen)
 end
 
 return TooltipsData
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX88"><Properties><string name="Name">HatchFloor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HatchFloor   (éclosion 3D : plancher d'animation par joueur, décision utilisateur du 2026-12-11)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX88"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : « des pets qui regardent le joueur »)
+-- Logique PURE (aucun service Roblox, testée hors de Roblox par tests/lot26.luau). Le script client StarterPlayerScripts/PetGaze.client.lua n'est qu'un hôte :
+--   * une SEULE boucle à cfg.hz (<= 10 Hz) choisit les pets qui regardent (directeur ci-dessous) : pets de base (balise Bob) et suiveurs à l'arrêt, dans le
+--     rayon autour du joueur local, les plus proches d'abord, au plus maxObjects (mobile : maxObjectsLow) ; elle pose sur chacun l'attribut LOCAL
+--     « GazeAt » (Vector3, position du joueur) et le retire aux autres (attribut posé côté client : jamais répliqué, aucun coût réseau) ;
+--   * les boucles EXISTANTES qui déplacent déjà le modèle (respiration Bob et suivi des suiveurs de Client.client.lua) y lisent la cible et appliquent un
+--     lacet LISSÉ (PetGaze.yawOffset puis PetGaze.smooth) dans le même PivotTo : aucun second écrivain sur les mêmes Parts (PetAnimWorld anime les pièces
+--     relativement à la racine, EnvAnim n'anime aucune pièce de pet). Sans cible, le lacet revient à 0 puis vaut EXACTEMENT 0 : CFrame d'origine restituée.
+--   * yeux des pets procéduraux (PetFace, Animations.client.lua) : PetGaze.eyeLook mêle l'errance naturelle et la direction de la caméra.
+-- Repère : un pet regarde vers -Z de son pivot (LookVector), comme les modèles Blender livrés face -Z et les yeux EyeL / EyeR des pets procéduraux.
+-- Style compatible Lua 5.x (lanceur lupa) : ni affectation composée, ni saut de boucle, ni arc tangente à deux arguments (atan2 réécrit ci-dessous).
+local PetGaze = {}
+
+local DEFAULTS = {
+	hz = 10, radius = 25, keep = 1.15, maxObjects = 12, maxObjectsLow = 6, maxAngle = math.rad(70), rate = 3, eyeWeight = 0.75, eyeRange = 30,
+}
+PetGaze.HZ_MAX = 10
+PetGaze.EPS = 0.002 -- radians : en dessous, le lacet revient EXACTEMENT à 0 (remise propre)
+
+local function num(v, d)
+	if type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge then
+		return v
+	end
+	return d
+end
+
+-- Réglages normalisés : désactivé si Config.PET_GAZE manque ou si enabled = false ; plafonds durs (10 Hz, 90 degrés, 24 pets).
+function PetGaze.cfg(Config, low)
+	local src = (type(Config) == "table" and type(Config.PET_GAZE) == "table") and Config.PET_GAZE or nil
+	local s = src or {}
+	local c = {}
+	for k, v in pairs(DEFAULTS) do
+		c[k] = num(s[k], v)
+	end
+	c.enabled = src ~= nil and s.enabled ~= false
+	c.followers = s.followers ~= false
+	c.eyes = c.enabled and s.eyes ~= false
+	c.low = low == true
+	c.hz = math.max(1, math.min(PetGaze.HZ_MAX, c.hz))
+	c.dt = 1 / c.hz
+	c.radius = math.max(0, math.min(60, c.radius))
+	c.keep = math.max(1, math.min(1.5, c.keep))
+	c.max = math.max(0, math.min(24, math.floor(low and c.maxObjectsLow or c.maxObjects)))
+	c.maxAngle = math.max(0, math.min(math.pi / 2, c.maxAngle))
+	c.rate = math.max(0.5, math.min(20, c.rate))
+	c.eyeWeight = math.max(0, math.min(1, c.eyeWeight))
+	return c
+end
+
+-- atan2(y, x) sans la fonction à deux arguments (Lua 5.x / Luau identiques).
+function PetGaze.atan2(y, x)
+	if x > 0 then
+		return math.atan(y / x)
+	elseif x < 0 then
+		if y >= 0 then
+			return math.atan(y / x) + math.pi
+		end
+		return math.atan(y / x) - math.pi
+	elseif y > 0 then
+		return math.pi / 2
+	elseif y < 0 then
+		return -math.pi / 2
+	end
+	return 0
+end
+
+-- Angle ramené dans ]-pi, pi].
+function PetGaze.wrap(a)
+	local w = (a + math.pi) % (2 * math.pi) - math.pi
+	if w <= -math.pi then
+		w = w + 2 * math.pi
+	end
+	return w
+end
+
+-- Lacet (radians, autour de l'axe vertical) à AJOUTER à l'orientation de base pour regarder le point (gx, gz).
+-- (lx, lz) = LookVector horizontal de la base (pad ou propriétaire), (px, pz) = position du pet. Borné à +-maxAngle : au-delà, le pet tourne au plus
+-- de maxAngle (il ne se retourne jamais complètement) ; cible confondue avec le pet ou entrées invalides : 0.
+-- Convention Roblox : CFrame.Angles(0, a, 0).LookVector = (-sin a, 0, -cos a), donc le lacet d'une direction (dx, dz) vaut atan2(-dx, -dz).
+function PetGaze.yawOffset(lx, lz, px, pz, gx, gz, maxAngle)
+	lx, lz, px, pz, gx, gz = num(lx, nil), num(lz, nil), num(px, nil), num(pz, nil), num(gx, nil), num(gz, nil)
+	if not (lx and lz and px and pz and gx and gz) then
+		return 0
+	end
+	local dx, dz = gx - px, gz - pz
+	if dx * dx + dz * dz < 0.01 or lx * lx + lz * lz < 1e-6 then
+		return 0
+	end
+	local base = PetGaze.atan2(-lx, -lz)
+	local want = PetGaze.atan2(-dx, -dz)
+	local off = PetGaze.wrap(want - base)
+	local m = num(maxAngle, DEFAULTS.maxAngle)
+	return math.max(-m, math.min(m, off))
+end
+
+-- Lissage exponentiel du lacet courant vers la cible (dt en secondes). Cible 0 et écart < EPS : renvoie EXACTEMENT 0 (CFrame d'origine restituée).
+function PetGaze.smooth(cur, target, dt, rate)
+	cur, target = num(cur, 0), num(target, 0)
+	local k = 1 - math.exp(-math.max(0, num(rate, DEFAULTS.rate)) * math.max(0, math.min(0.5, num(dt, 0))))
+	local nxt = cur + (target - cur) * k
+	if math.abs(nxt - target) < PetGaze.EPS then
+		return target
+	end
+	return nxt
+end
+
+-- Une image d'une boucle de rendu : lacet courant -> lacet suivant. (ax, az) = cible GazeAt (nil : aucune cible, retour vers 0), (lx, lz) = LookVector
+-- horizontal de la base, (px, pz) = position du pet, c = PetGaze.cfg(...). Renvoie EXACTEMENT 0 une fois revenu (la base est alors réutilisée telle quelle).
+function PetGaze.track(cur, ax, az, lx, lz, px, pz, dt, c)
+	cur = num(cur, 0)
+	local target = 0
+	if c and c.enabled and num(ax, nil) and num(az, nil) then
+		target = PetGaze.yawOffset(lx, lz, px, pz, ax, az, c.maxAngle)
+	end
+	if cur == 0 and target == 0 then
+		return 0
+	end
+	return PetGaze.smooth(cur, target, dt, c and c.rate or DEFAULTS.rate)
+end
+
+-- Yeux (pets procéduraux) : (ux, uy, uz) = direction de la caméra dans le repère du corps (le visage regarde -Z), (wx, wy) = errance naturelle (-1..1).
+-- Caméra devant le visage : décalage mêlé (part eyeWeight vers la caméra) ; caméra derrière ou trop loin (far = true) : errance seule.
+function PetGaze.eyeLook(ux, uy, uz, wx, wy, weight, far)
+	wx, wy = num(wx, 0), num(wy, 0)
+	ux, uy, uz = num(ux, 0), num(uy, 0), num(uz, 0)
+	local len = math.sqrt(ux * ux + uy * uy + uz * uz)
+	if far or len < 1e-6 or uz / len > -0.2 then
+		return wx, wy
+	end
+	local w = math.max(0, math.min(1, num(weight, DEFAULTS.eyeWeight)))
+	local gx = math.max(-1, math.min(1, 1.6 * ux / len))
+	local gy = math.max(-1, math.min(1, 1.6 * uy / len))
+	return wx * (1 - w) + gx * w, wy * (1 - w) + gy * w
+end
+
+-- Choix des pets qui regardent : cands = { { key, x, z, moving?, follower? } }, viewer = { x, z } ou nil, active = ensemble courant (key -> true).
+-- Renvoie la liste des clés retenues (les plus proches d'abord, au plus c.max). Un pet déjà actif reste retenu jusqu'à radius * keep (hystérésis).
+-- Suiveur en marche (moving) ou suiveurs désactivés : jamais retenu.
+function PetGaze.pick(c, cands, viewer, active)
+	local out = {}
+	if not c.enabled or c.max <= 0 or type(viewer) ~= "table" or type(cands) ~= "table" then
+		return out
+	end
+	local vx, vz = num(viewer.x, nil), num(viewer.z, nil)
+	if not (vx and vz) then
+		return out
+	end
+	local near = {}
+	for _, e in ipairs(cands) do
+		local x, z = num(e.x, nil), num(e.z, nil)
+		local skip = x == nil or z == nil or (e.follower and (e.moving or not c.followers))
+		if not skip then
+			local d = math.sqrt((x - vx) ^ 2 + (z - vz) ^ 2)
+			local lim = (active and active[e.key]) and c.radius * c.keep or c.radius
+			if d <= lim then
+				near[#near + 1] = { key = e.key, d = d }
+			end
+		end
+	end
+	table.sort(near, function(a, b)
+		return a.d < b.d
+	end)
+	for i = 1, math.min(#near, c.max) do
+		out[i] = near[i].key
+	end
+	return out
+end
+
+-- Directeur (une seule boucle) : host = { candidates() -> cands, viewer() -> { x, y, z } | nil, set(key, viewer | nil) }.
+-- tick() : à appeler à cfg.hz ; pose la cible sur les nouveaux retenus (et la met à jour si le joueur a bougé de plus de 0,5 stud), la retire aux autres.
+-- stop() : retire toutes les cibles (les boucles de rendu ramènent alors chaque pet EXACTEMENT à son orientation d'origine).
+function PetGaze.newDirector(Config, host, low)
+	local c = PetGaze.cfg(Config, low)
+	local D = { cfg = c, active = {}, last = {}, peak = 0, ticks = 0 }
+	function D.tick()
+		D.ticks = D.ticks + 1
+		local viewer = c.enabled and host.viewer() or nil
+		local keys = viewer and PetGaze.pick(c, host.candidates(), viewer, D.active) or {}
+		local keep = {}
+		for _, k in ipairs(keys) do
+			keep[k] = true
+			local l = D.last[k]
+			if not l or (l.x - viewer.x) ^ 2 + (l.z - viewer.z) ^ 2 > 0.25 or math.abs((l.y or 0) - (viewer.y or 0)) > 0.5 then
+				host.set(k, viewer)
+				D.last[k] = { x = viewer.x, y = viewer.y, z = viewer.z }
+			end
+		end
+		for k in pairs(D.active) do
+			if not keep[k] then
+				host.set(k, nil)
+				D.last[k] = nil
+			end
+		end
+		D.active = keep
+		D.peak = math.max(D.peak, #keys)
+		return #keys
+	end
+	function D.stop()
+		for k in pairs(D.active) do
+			host.set(k, nil)
+		end
+		D.active, D.last = {}, {}
+	end
+	function D.count()
+		local n = 0
+		for _ in pairs(D.active) do
+			n = n + 1
+		end
+		return n
+	end
+	return D
+end
+
+return PetGaze
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX89"><Properties><string name="Name">HatchFloor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HatchFloor   (éclosion 3D : plancher d'animation par joueur, décision utilisateur du 2026-12-11)
 -- RÈGLE : chaque joueur a un plancher (rareté) mémorisé dans son profil (champ `hf`, sans changement de version : absent ou invalide = START).
 --   rareté >= plancher : scène 3D complète ; rareté < plancher : révélation rapide (carte seule, sans scène 3D ni machine à sous).
 --   Quand le joueur a VU la scène complète d'un œuf réellement éclos dont la rareté = plancher (jouée jusqu'à la carte SANS « Passer »), le plancher
@@ -31048,7 +31322,7 @@ end
 
 return HatchFloor
 ]]></ProtectedString></Properties></Item></Item></Item>
-<Item class="ServerScriptService" referent="RBX109"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX91"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
+<Item class="ServerScriptService" referent="RBX110"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX92"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
 -- Logique serveur complète de Chipe-Œufs (le serveur décide de tout, le client ne fait qu'afficher).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -38758,7 +39032,7 @@ task.spawn(function()
 end)
 
 print("[Chipe-Œufs] serveur prêt")
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX92"><Properties><string name="Name">Data</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Data
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX93"><Properties><string name="Name">Data</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Data
 -- Sauvegarde DataStore avec VERROU DE SESSION (un joueur ne peut pas être chargé sur 2 serveurs à la fois :
 -- empêche les pertes et duplications quand on change de serveur vite) + classement global.
 -- Les emplacements vides valent `false` (un tableau JSON ne supporte pas les trous).
@@ -39846,7 +40120,7 @@ function Data.pvpTop(season, count)
 end
 
 return Data
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX93"><Properties><string name="Name">Builder</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Builder
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX94"><Properties><string name="Name">Builder</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Builder
 -- Construit TOUT le visuel avec des Parts, matériaux et particules de base Roblox (aucun asset externe).
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -43654,7 +43928,7 @@ function Builder.clearSecurity(plot)
 end
 
 return Builder
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX94"><Properties><string name="Name">Rules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Rules
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">Rules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Rules
 -- Règles de jeu PURES (aucun service Roblox) : tirages, revenus, durées, capacités.
 -- Config est injectée (Rules.new(Config)) pour que ces règles se testent hors de Roblox (Lune, voir tests/run.luau).
 local Rules = {}
@@ -43915,7 +44189,7 @@ function Rules.new(Config)
 end
 
 return Rules
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">Diag</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Diag
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX96"><Properties><string name="Name">Diag</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Diag
 -- Classement pur des erreurs de services Roblox (testé hors Roblox). Aucune dépendance.
 local Diag = {}
 
@@ -43928,7 +44202,7 @@ function Diag.isStudioApiError(err)
 end
 
 return Diag
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX96"><Properties><string name="Name">HenQuest</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HenQuest
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX97"><Properties><string name="Name">HenQuest</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HenQuest
 -- REFONTE lot 6 : énigme de la Mère Poule côté SERVEUR (étapes guidées : plumes, runes, berceuse). Toutes les règles sont dans ReplicatedStorage/Riddle (pur,
 -- testé) ; ici : l'état par joueur, les prompts, les 4 plumes du jour, la récompense, l'effet collectif et le journal.
 -- Principe : le client n'envoie que des INTENTIONS (« Parler », « Ramasser », toucher une pierre, 4 boutons du dialogue) ; chaque distance, chaque étape,
@@ -44447,7 +44721,7 @@ function HenQuest.new(ctx)
 end
 
 return HenQuest
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX97"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Scenery
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX98"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Scenery
 -- Décor de la carte (REFONTE lot 2 : carte 700 x 500, géométrie de MapGeo) : place du marché, territoires, chemins, eau, château, arène, relief,
 -- secrets. Tout en Parts de base ; les outils de construction de Builder sont injectés (h.part, h.ball, h.tree, h.torch, h.sign). Chaque fonction
 -- retourne le nombre de Parts créées (budget mobile).
@@ -45260,7 +45534,7 @@ function Scenery.secrets(h, parent, cfg)
 end
 
 return Scenery
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX98"><Properties><string name="Name">Kiosk</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Kiosk
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX99"><Properties><string name="Name">Kiosk</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Kiosk
 -- LOT 8B-kiosque : KIOSQUE CENTRAL de la place (comptoir face à la halle). Modèle Blender hub.kiosk (id 90238570290603) avec REPLI PROCEDURAL obligatoire :
 -- si le chargement échoue (Assets désactivé, délai, modèle vide, trop lourd, mal dimensionné), un kiosque en Parts de base est construit à la place, avec les
 -- mêmes noms de panneaux, donc les mêmes prompts. 4 interactions par ProximityPrompt (étiquetés « KioskPrompt », attribut KioskAction) :
@@ -45938,7 +46212,7 @@ function Kiosk.handle(player, action, ctx)
 end
 
 return Kiosk
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX99"><Properties><string name="Name">Textures</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Textures (serveur seulement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX100"><Properties><string name="Name">Textures</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Textures (serveur seulement)
 -- Lot « modèles texturés » (pipeline DA « Stylized Semi-Realistic ») : textures des pièces Blender nommées `Nom__RRGGBB__cle`.
 --   cle    = nom du PNG tuilable (tuile, pierre, crepi, bois, herbe, terre, metal, tissu, coquille, rocher, ecorce, feuille) ou oeuf_rN (œufs) ;
 --   RRGGBB = teinte (Color, posée par Assets.colorize) ; les UV sont déjà en studs (une tuile = TILE[cle] studs) : rien n'est re-tuilé ici.
@@ -46265,7 +46539,7 @@ function Textures.new(Config, deps)
 end
 
 return Textures
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX100"><Properties><string name="Name">HubShop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubShop (serveur seulement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX101"><Properties><string name="Name">HubShop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubShop (serveur seulement)
 -- Lot « modèles texturés », ÉTAPE 3 : boutique d'œufs de la halle (egg_shop + présentoirs egg_display par rareté + panneaux price_sign + caisses
 -- egg_crate) et 3 étals de la place (stall_E65050, stall_5AAAF0, stall_FFBE3C). Les modèles REMPLACENT la planche `EggCounter` et les étals
 -- procéduraux de Scenery (détruits seulement quand le modèle est posé : sans modèle, le procédural reste). Le tapis central et la boule de cristal
@@ -46604,7 +46878,7 @@ function HubShop.build(world, Config, deps)
 end
 
 return HubShop
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX101"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX102"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
 -- LOT 16 : 8 VENDEURS PNJ du hub, un par catégorie de la boutique du kiosque. Modèle Blender par vendeur (SellersData.VENDORS[i].asset) avec REPLI
 -- PROCEDURAL obligatoire (étal simple + silhouette + enseigne), mêmes noms de pièces (Etiquette, Lueur), donc mêmes prompts. Ils ne bougent pas, n'interpellent
 -- jamais. Chaque vendeur porte une étiquette flottante (BillboardGui, 60 studs) et un ProximityPrompt « Parler » qui ouvre la boutique du kiosque sur son onglet.
@@ -47108,7 +47382,7 @@ function Sellers.handle(player, action, ctx)
 end
 
 return Sellers
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX102"><Properties><string name="Name">Activities</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Activities
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX103"><Properties><string name="Name">Activities</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Activities
 -- LOT 23 : ACTIVITÉS SECONDAIRES ET ÉVÉNEMENTS, partie serveur. Le serveur décide de TOUT : apparition des coffres, PV du boss, dégâts, couveuse,
 -- plafonds du jour, récompenses (contenu fixe, calculé ici et affiché tel quel par le client). Règles pures : Shared/ActivitiesRules ; données :
 -- Shared/ActivitiesData. Branché dans Main.server.lua par UN bloc court (« -- >>> ACTIVITES (lot 23) ») qui passe les fonctions de Main dans `ctx`.
@@ -47889,7 +48163,7 @@ function Activities.start(ctx)
 end
 
 return Activities
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX103"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX104"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
 -- LOT 14 : transport du classé en direct. Toutes les décisions sont dans ReplicatedStorage/Shared/Ranked (pur) ; ce module ne fait que
 -- les appliquer avec un RUNTIME INJECTÉ (tests : faux runtime de tests/lot14.luau ; jeu : PvpLive.robloxRuntime, MemoryStore + TeleportService).
 -- Aucun yield ici en dehors des appels au runtime ; chaque appel réseau est dans un pcall (une panne MemoryStore = un tour sans effet,
@@ -48585,7 +48859,7 @@ function PvpLive.robloxRuntime(Config, hooks)
 end
 
 return PvpLive
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX104"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX105"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
 -- Lot 8B-décor : pose des modèles Blender de DÉCOR DE CARTE (lots 15, 16, 17) avec repli procédural. Données : ReplicatedStorage/Shared/DecorData.
 --   Decor.plan(G, config, data, deps)          : plan PUR (aucun Instance) : positions, rotations, empreintes ; déterministe ; testé hors de Roblox.
 --   Decor.build(parent, G, config, deps)       : charge les modèles manquants (Assets.loadMany : lots parallèles, délai, un nouvel essai), pose chaque exemplaire
@@ -49946,7 +50220,7 @@ function Decor.refresh(handle)
 end
 
 return Decor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX105"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX106"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
 -- Place le décor intérieur d'une maison selon son niveau (données : ReplicatedStorage/Shared/HouseDecorData).
 --   HouseDecor.apply(houseModel, level, config) -> rapport { placed, kept, removed, loaded, fallback, parts }
 --   * idempotent : rappeler apply avec le même niveau ne crée rien ; monter de niveau ajoute seulement le nouveau décor ;
@@ -50175,7 +50449,7 @@ function HouseDecor.resetCache()
 end
 
 return HouseDecor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX106"><Properties><string name="Name">TradeSys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/TradeSys   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX107"><Properties><string name="Name">TradeSys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/TradeSys   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
 -- Partie SERVEUR des échanges : demandes, fenêtre à deux côtés, confirmations, transaction, journal d'audit. Les règles pures sont dans Shared/Trade (testées).
 -- Tout passe par UNE action client (« trade », table { op = ... }) que Main enregistre ; le serveur répond sur le RemoteEvent « Trade » (serveur -> client).
 -- Le client n'envoie que des intentions : userId visé, liste d'emplacements, pièces, version vue. Tout est revalidé ici (anti-rafale par joueur compris).
@@ -50693,7 +50967,7 @@ function TradeSys.new(deps)
 end
 
 return TradeSys
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX107"><Properties><string name="Name">Protections</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Protections (LOT 22 : protections de base achetables, en pièces et en Robux, quantités limitées)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX108"><Properties><string name="Name">Protections</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Protections (LOT 22 : protections de base achetables, en pièces et en Robux, quantités limitées)
 -- Règles pures : Shared/Defense ; données : Config.PROTECTIONS ; Main n'a qu'un bloc délimité « PROTECTIONS (lot 22) » (require, init, actions, livraison des reçus).
 -- Ce module :
 --   * valide CHAQUE achat (pièces : protBuy ; Robux : protRobux -> invite, puis livraison par ProcessReceipt via Protections.grant) et chaque entretien (protRepair) ;
@@ -51123,7 +51397,7 @@ function Protections.init(deps)
 end
 
 return Protections
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX108"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX109"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
 -- LOT 9 : 12 métriques de rythme envoyées à AnalyticsService (Creator Hub > Analytics), SANS donnée personnelle (aucun nom, aucun identifiant
 -- en champ : AnalyticsService rattache lui-même l'événement au joueur). Tout appel est sous pcall ; service indisponible (Studio, panne) = rien.
 -- Débit : au plus 1 événement par seconde et par joueur (file de 16 par joueur, la plus ancienne jetée au-delà), vidée par Telemetry.step.
@@ -51349,7 +51623,7 @@ end
 
 return Telemetry
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="StarterPlayer" referent="RBX138"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX137"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX110"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
+<Item class="StarterPlayer" referent="RBX140"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX139"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX111"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
 -- Interface 100 % générée par code (aucune image à importer).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -52104,13 +52378,13 @@ end
 -- Une carte compacte (titre, promesse, bouton vert « Jouer ») en haut au centre pendant Config.PROMISE.seconds ; le joueur peut agir pendant ce temps
 -- (l'œuf de départ éclot en quelques secondes). Une seule fois par session.
 local function showPromise()
-	local card = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -140), Size = UDim2.fromOffset(340, 104), BackgroundColor3 = COL.bg, ZIndex = 30 }, gui)
+	local card = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -140), Size = UDim2.fromOffset(340, 122), BackgroundColor3 = COL.bg, ZIndex = 30 }, gui) -- lot 26 : 122 px pour un bouton de 44 px
 	corner(card, 20)
 	make("UIStroke", { Color = Color3.fromRGB(14, 24, 18), Thickness = 4 }, card)
 	make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(70, 160, 110), Color3.fromRGB(20, 60, 40)), Rotation = 90 }, card)
 	text(card, { Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 0, 30), Text = "🥚 " .. Config.TITLE, TextSize = 24, TextColor3 = COL.yellow, TextStrokeTransparency = 0.3, ZIndex = 31 })
 	text(card, { Position = UDim2.fromOffset(12, 36), Size = UDim2.new(1, -24, 0, 36), Text = Config.TAGLINE, TextSize = 14, TextWrapped = true, ZIndex = 31 })
-	local play = make("TextButton", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(120, 28), Text = Config.PROMISE.button, Font = FONT, TextSize = 15, ZIndex = 32 }, card)
+	local play = make("TextButton", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(140, 44), Text = Config.PROMISE.button, Font = FONT, TextSize = 15, ZIndex = 32 }, card)
 	local st = glossy(play, "play", 12, 2)
 	if st then
 		play.TextColor3 = st.text
@@ -52154,12 +52428,12 @@ make("UISizeConstraint", { MaxSize = Vector2.new(560, 470) }, panelFrame)
 make("UIStroke", { Color = COL.panel, Thickness = L10.UiStyle.STROKE.panel }, panelFrame)
 L10.shadow(panelFrame, "panel") -- graphismes 6 : même cadre (coins, bordure, ombre) pour tous les panneaux : boutique, calendrier, bestiaire, bonus, kiosque, menu
 local titleLbl = text(panelFrame, { Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -70, 0, 34), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.title, Font = L10.UiStyle.font(Enum, "title"), Text = "" })
-local closeBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = COL.panel, Text = "✕", Font = FONT, TextSize = 16, TextColor3 = COL.text }, panelFrame)
+local closeBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 4), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = COL.panel, Text = "✕", Font = FONT, TextSize = 18, TextColor3 = COL.text }, panelFrame)
 local closeStyle = glossy(closeBtn, "close", 12, 3)
 if closeStyle then
 	closeBtn.TextColor3 = closeStyle.text
 end
-corner(closeBtn, 17)
+corner(closeBtn, 22) -- lot 26 (P4-6) : 44 px (était 34)
 pressFx(closeBtn)
 local tabsFrame = make("Frame", { Position = UDim2.fromOffset(12, 46), Size = UDim2.new(1, -24, 0, 34), BackgroundTransparency = 1 }, panelFrame)
 make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, L10.UiStyle.SPACING.sm) }, tabsFrame)
@@ -53477,8 +53751,11 @@ corner(objBar, 4)
 objCard.Activated:Connect(function()
 	openPanel("quests")
 end)
-local skipBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 3), Size = UDim2.fromOffset(62, 18), BackgroundColor3 = COL.panel, Text = "Passer ›", Font = FONT, TextSize = 12, TextColor3 = COL.text, Visible = false, ZIndex = 3 }, objCard)
-corner(skipBtn, 9)
+-- lot 26 (P4-6) : « Passer › » = zone d'appui de 72 x 44 px (transparente) au coin haut droit de la carte ; la pastille visible (62 x 18) est l'enfant « Pill ».
+-- La zone recouvre un coin du texte de la carte : pour qu'un appui à côté ne termine pas le tutoriel par erreur, il faut DEUX appuis (« Sûr ? › », 3 s).
+local skipBtn = make("TextButton", { Name = "SkipHit", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(72, 44), BackgroundTransparency = 1, Text = "", Visible = false, ZIndex = 3 }, objCard)
+local skipPill = make("TextLabel", { Name = "Pill", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 3), Size = UDim2.fromOffset(62, 18), BackgroundColor3 = COL.panel, Text = "Passer ›", Font = FONT, TextSize = 12, TextColor3 = COL.text, Active = false, ZIndex = 4 }, skipBtn)
+corner(skipPill, 9)
 local refreshObjective
 -- lot 24 : pendant une cinématique (visite des lieux), la carte d'objectif est masquée ; elle revient à la fin : la visite s'enchaîne sur le tutoriel
 objCard:GetPropertyChangedSignal("Visible"):Connect(function()
@@ -53493,7 +53770,25 @@ player:GetAttributeChangedSignal("CineActive"):Connect(function()
 		pcall(refreshObjective)
 	end
 end)
+local skipArm = { at = 0 } -- premier appui : armé pendant 3 s
+skipBtn:GetPropertyChangedSignal("Visible"):Connect(function()
+	skipArm.at = 0
+	skipPill.Text, skipPill.BackgroundColor3, skipPill.TextColor3 = "Passer ›", COL.panel, COL.text
+end)
 skipBtn.Activated:Connect(function()
+	if os.clock() - skipArm.at > 3 then
+		skipArm.at = os.clock()
+		skipPill.Text, skipPill.BackgroundColor3, skipPill.TextColor3 = "Sûr ? ›", COL.yellow, COL.dark
+		local armed = skipArm.at
+		task.delay(3, function()
+			if skipArm.at == armed then
+				skipArm.at = 0
+				skipPill.Text, skipPill.BackgroundColor3, skipPill.TextColor3 = "Passer ›", COL.panel, COL.text
+			end
+		end)
+		return
+	end
+	skipArm.at = 0
 	if state and type(state.onb) == "table" then
 		RAction:FireServer("onbSkip") -- lot 17 : le serveur termine le tutoriel ; l'objectif disparaît au prochain état reçu
 	end
@@ -53546,14 +53841,15 @@ end
 local offerCard = text(hudRoot, { Size = UDim2.fromOffset(260, 44), TextSize = 14, TextColor3 = COL.dark, BackgroundColor3 = COL.green, BackgroundTransparency = 0, TextWrapped = true, Text = "", Visible = false })
 offerCard.Active = true
 corner(offerCard, 12)
-local offerClose = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = COL.panel, Text = "✕", Font = FONT, TextSize = 14, TextColor3 = COL.text }, offerCard)
-corner(offerClose, 13)
+-- lot 26 (P4-6) : ✕ = zone d'appui 44 x 44 (toute la hauteur de la carte, à droite), pastille visible de 26 px conservée (enfant « Face »)
+local offerClose = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(44, 44), BackgroundTransparency = 1, Text = "", ZIndex = 3 }, offerCard)
+corner(make("TextLabel", { Name = "Face", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = COL.panel, Text = "✕", Font = FONT, TextSize = 14, TextColor3 = COL.text, Active = false, ZIndex = 4 }, offerClose), 13)
 local offerToken, offerShown, offerLast, joinedAt = 0, 0, nil, os.clock()
 local function hideOffer()
 	offerToken += 1
 	offerCard.Visible = false
 end
-local offerBtn = make("TextButton", { BackgroundTransparency = 1, Size = UDim2.new(1, -36, 1, 0), Text = "", ZIndex = 2 }, offerCard)
+local offerBtn = make("TextButton", { BackgroundTransparency = 1, Size = UDim2.new(1, -44, 1, 0), Text = "", ZIndex = 2 }, offerCard)
 local offerMode = "bonus" -- "bonus" (achat de boost) ou "revive" (relance au château)
 offerBtn.Activated:Connect(function()
 	hideOffer()
@@ -53726,18 +54022,19 @@ player:GetAttributeChangedSignal("Idle"):Connect(function()
 end)
 -- Boutons de base (lot 4) : « Fermer la porte » (durée selon le niveau, recharge 60 s) et « Je suis prêt pour le PvP » (fin de la protection débutant, 🐣) ;
 -- compte à rebours de fraîcheur de l'œuf porté (Légendaire+ chez Zed). Le client n'envoie que des intentions : le serveur décide.
-local toolsFrame = make("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 70), Size = UDim2.fromOffset(160, 124), BackgroundTransparency = 1, ZIndex = 20 }, hudRoot)
-local doorBtn = make("TextButton", { Size = UDim2.fromOffset(160, 36), BackgroundColor3 = COL.green, TextColor3 = COL.dark, Font = FONT, TextSize = 14, TextWrapped = true, Text = "🔒 Fermer la porte", ZIndex = 20 }, toolsFrame)
+local toolsFrame = make("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 70), Size = UDim2.fromOffset(160, 124), BackgroundTransparency = 1, ZIndex = 20 }, hudRoot) -- porte 0..44, PvP 50..94, fraîcheur 100..124
+local doorBtn = make("TextButton", { Size = UDim2.fromOffset(160, 44), -- lot 26 (P4-6) : 44 px (était 36)
+ BackgroundColor3 = COL.green, TextColor3 = COL.dark, Font = FONT, TextSize = 14, TextWrapped = true, Text = "🔒 Fermer la porte", ZIndex = 20 }, toolsFrame)
 corner(doorBtn, 10)
 doorBtn.Activated:Connect(function()
 	RAction:FireServer("lockDoor")
 end)
-local newbieBtn = make("TextButton", { Position = UDim2.fromOffset(0, 42), Size = UDim2.fromOffset(160, 40), BackgroundColor3 = COL.green, TextColor3 = COL.dark, Font = FONT, TextSize = 13, TextWrapped = true, Text = "🐣 Je suis prêt pour le PvP", Visible = false, ZIndex = 20 }, toolsFrame)
+local newbieBtn = make("TextButton", { Position = UDim2.fromOffset(0, 50), Size = UDim2.fromOffset(160, 44), BackgroundColor3 = COL.green, TextColor3 = COL.dark, Font = FONT, TextSize = 13, TextWrapped = true, Text = "🐣 Je suis prêt pour le PvP", Visible = false, ZIndex = 20 }, toolsFrame)
 corner(newbieBtn, 10)
 newbieBtn.Activated:Connect(function()
 	RAction:FireServer("newbieOff")
 end)
-local freshLabel = text(toolsFrame, { Position = UDim2.fromOffset(0, 88), Size = UDim2.fromOffset(160, 24), TextSize = 14, TextColor3 = Color3.fromRGB(160, 220, 255), Text = "", Visible = false })
+local freshLabel = text(toolsFrame, { Position = UDim2.fromOffset(0, 100), Size = UDim2.fromOffset(160, 24), TextSize = 14, TextColor3 = Color3.fromRGB(160, 220, 255), Text = "", Visible = false })
 task.spawn(function()
 	while true do
 		local nowRaw = workspace:GetServerTimeNow()
@@ -53839,8 +54136,8 @@ do
 	make("UIStroke", { Color = COL.yellow, Thickness = 2 }, L15.card)
 	L15.title = text(L15.card, { Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 16, TextColor3 = COL.yellow, Text = "", ZIndex = 23 })
 	L15.body = text(L15.card, { Position = UDim2.fromOffset(12, 32), Size = UDim2.new(1, -24, 0, 72), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextSize = 14, Font = Enum.Font.Gotham, Text = "", ZIndex = 23 })
-	L15.b1 = make("TextButton", { Position = UDim2.new(0, 12, 1, -46), Size = UDim2.new(0.5, -18, 0, 38), Font = FONT, TextSize = 14, Text = "", BackgroundColor3 = COL.green, TextColor3 = COL.dark, ZIndex = 23 }, L15.card)
-	L15.b2 = make("TextButton", { Position = UDim2.new(0.5, 6, 1, -46), Size = UDim2.new(0.5, -18, 0, 38), Font = FONT, TextSize = 14, Text = "", BackgroundColor3 = COL.dis, TextColor3 = COL.text, ZIndex = 23 }, L15.card)
+	L15.b1 = make("TextButton", { Position = UDim2.new(0, 12, 1, -50), Size = UDim2.new(0.5, -18, 0, 44), Font = FONT, TextSize = 14, Text = "", BackgroundColor3 = COL.green, TextColor3 = COL.dark, ZIndex = 23 }, L15.card)
+	L15.b2 = make("TextButton", { Position = UDim2.new(0.5, 6, 1, -50), Size = UDim2.new(0.5, -18, 0, 44), Font = FONT, TextSize = 14, Text = "", BackgroundColor3 = COL.dis, TextColor3 = COL.text, ZIndex = 23 }, L15.card)
 	for _, b in ipairs({ L15.b1, L15.b2 }) do
 		corner(b, 10)
 		pressFx(b)
@@ -54464,9 +54761,30 @@ task.spawn(function()
 	end
 end)
 
+---------------------------------------------------------------- Lot 26 (P3-5) : regard des pets vers le joueur proche
+-- PetGaze.client.lua (une boucle à 10 Hz au plus) pose l'attribut local « GazeAt » sur les pets choisis ; ici, dans le PivotTo existant (respiration,
+-- suivi), on ajoute un lacet LISSÉ vers cette cible. Sans attribut, le lacet revient à 0 puis vaut exactement 0 : la CFrame d'origine est intacte.
+local Gaze = { M = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PetGaze")), yaw = setmetatable({}, { __mode = "k" }) }
+Gaze.cfg = Gaze.M.cfg(Config, false)
+function Gaze.step(m, baseCF, dt)
+	local at = m:GetAttribute("GazeAt")
+	local cur = Gaze.yaw[m] or 0
+	if at == nil and cur == 0 then
+		return 0
+	end
+	local ax, az = nil, nil
+	if typeof(at) == "Vector3" then
+		ax, az = at.X, at.Z
+	end
+	local lv, p = baseCF.LookVector, baseCF.Position
+	local nxt = Gaze.M.track(cur, ax, az, lv.X, lv.Z, p.X, p.Z, dt, Gaze.cfg)
+	Gaze.yaw[m] = nxt ~= 0 and nxt or nil
+	return nxt
+end
+
 ---------------------------------------------------------------- Pets qui "respirent" (animation locale)
 local bobBase = setmetatable({}, { __mode = "k" })
-RunService.RenderStepped:Connect(function()
+RunService.RenderStepped:Connect(function(dt)
 	local t = os.clock()
 	for _, m in ipairs(CollectionService:GetTagged("Bob")) do
 		local base = bobBase[m]
@@ -54475,6 +54793,10 @@ RunService.RenderStepped:Connect(function()
 			bobBase[m] = base
 		end
 		if base then
+			local gz = Gaze.step(m, base, dt) -- lot 26 : 0 sans regard (base inchangée)
+			if gz ~= 0 then
+				base = base * CFrame.Angles(0, gz, 0)
+			end
 			if Config.animEnabled("petStates") then
 				-- états des pets : respiration (idle) ; capacité (saut en vrille) pour les raretés élevées, périodique
 				local seed = base.X + base.Z
@@ -54630,6 +54952,10 @@ RunService.RenderStepped:Connect(function(dt)
 		if root and m.PrimaryPart then
 			local n = m:GetAttribute("Idx") or 1
 			local target = CFrame.new(root.Position) * root.CFrame.Rotation * CFrame.new((n - 2) * 3, -2.2 + math.sin(os.clock() * 4 + n) * 0.15, 4)
+			local gz = Gaze.step(m, target, dt) -- lot 26 : à l'arrêt, regard vers le joueur proche (0 en marche ou loin)
+			if gz ~= 0 then
+				target = target * CFrame.Angles(0, gz, 0)
+			end
 			if Config.animEnabled("petStates") then
 				-- état « move » : bonds penchés vers l'avant quand le propriétaire se déplace, sinon respiration
 				local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -54818,6 +55144,31 @@ pcall(function()
 	require(script.Parent:WaitForChild("EvolveUi")).start({ Config = Config, Evolution = require(Shared:WaitForChild("Evolution")), Layout = require(Shared:WaitForChild("EvolveLayout")), player = player, gui = gui, FONT = FONT, RAction = RAction, REvo = L15.REvo, playSound = playSound, getState = function() return state end, reduced = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled })
 end)
 
+-- >>> LOT 26 (P4-6) : colonne de droite (✨ évolution, ⚔️ arène, 🗺 carte) à 44 px, replacée à gauche du menu quand elle le chevaucherait (Layout.side)
+pcall(function()
+	local pg = player:WaitForChild("PlayerGui")
+	local function placeSide()
+		local cam = workspace.CurrentCamera
+		local vs = cam and cam.ViewportSize
+		if not vs or vs.X < 50 or vs.Y < 50 then
+			return
+		end
+		local side = Layout.side(vs.X, vs.Y, #navDefs)
+		for _, o in ipairs(pg:GetDescendants()) do
+			local dy = side.y[o.Name]
+			if dy and o:IsA("GuiObject") then
+				o.Position = UDim2.new(1, -side.right, side.scaleY, dy)
+			end
+		end
+	end
+	placeSide()
+	task.delay(2, placeSide) -- la mini-carte et l'arène sont montées dans leurs propres ScreenGui, parfois juste après
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(placeSide)
+	end
+end)
+-- <<< LOT 26
+
 -- >>> TRADE (lot 21) : interface des échanges entre joueurs (StarterPlayerScripts/TradeUi, textes et états : Shared/Trade)
 pcall(function()
 	L15.TradeUi = require(script.Parent:WaitForChild("TradeUi")).start({ Config = Config, Trade = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Trade")), IconKeys = L10.IconKeys, iconUrl = L10.iconUrl, player = player, gui = gui, FONT = FONT, RAction = RAction, RTrade = Remotes:WaitForChild("Trade"), playSound = playSound })
@@ -54984,7 +55335,7 @@ do
 		end
 	end)
 end
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX111"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX112"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
 -- Animations locales (aucun coût réseau). Chaque animation est activable dans Config.Animations et exécutée par Easing.guard :
 -- sous pcall, et désactivée pour la session si elle lève une erreur. Les valeurs (courbes, phases, confettis) viennent du module
 -- pur Easing, testé hors de Roblox. Aucune animation n'est nécessaire au gameplay.
@@ -54999,6 +55350,8 @@ local player = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Easing = require(Shared:WaitForChild("Easing"))
+local PetGaze = require(Shared:WaitForChild("PetGaze")) -- lot 26 (P3-5) : yeux des pets procéduraux vers la caméra
+local gazeCfg = PetGaze.cfg(Config, false)
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local failed = {}
@@ -55388,8 +55741,12 @@ RunService.RenderStepped:Connect(function()
 			local c = faceOf(m)
 			if c then
 				local dx, dy = Easing.look(t, c.seed)
-				local off = CFrame.new(dx * 0.06 * c.R, dy * 0.05 * c.R, 0)
 				local base = c.body.CFrame
+				if gazeCfg.eyes then -- lot 26 : regard mêlé vers la caméra quand elle est devant le visage et proche (sinon errance seule, comme avant)
+					local rel = base:PointToObjectSpace(camPos)
+					dx, dy = PetGaze.eyeLook(rel.X, rel.Y, rel.Z, dx, dy, gazeCfg.eyeWeight, rel.Magnitude > gazeCfg.eyeRange)
+				end
+				local off = CFrame.new(dx * 0.06 * c.R, dy * 0.05 * c.R, 0)
 				for _, key in ipairs({ "eyeL", "eyeR", "shineL", "shineR" }) do
 					local e = c[key]
 					if e then
@@ -55652,7 +56009,7 @@ task.spawn(function()
 		end)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX112"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX113"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
 -- Cinématiques courtes, aux moments clés seulement : intro (la ferme, Mère Poule, les œufs, le but) et mini tutoriel au premier lancement,
 -- première zone débloquée, premier pet rare. Toutes skippables (bouton, Entrée, manette B), réglables dans Config.Cinematics, exécutées
 -- sous pcall (Easing.guard), et JAMAIS bloquantes : le joueur garde le contrôle de son personnage, le jeu continue, la caméra est
@@ -56558,7 +56915,7 @@ replay.Event:Connect(function(kind)
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX113"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX114"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
 -- Ambiance propre à chaque zone : en entrant dans un domaine (ou en revenant à l'arène), l'éclairage, l'atmosphère et la teinte de l'image
 -- glissent doucement vers les réglages de Config.LIGHTING (zone de lumière : Config.lightingZoneAt ; modification locale : n'affecte que ce joueur). Coupable avec
 -- Config.Animations.zoneAmbience. Une erreur désactive l'ambiance pour la session sans gêner le jeu.
@@ -56704,7 +57061,7 @@ task.spawn(function()
 		task.wait(0.5)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX114"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX115"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
 -- Masque les zones (territoires) éloignées du joueur : au-delà de Config.Culling.cullAt studs du bord d'une zone, ses Parts passent en transparence locale totale
 -- (LocalTransparencyModifier = 1) et ses lumières, particules, faisceaux, feux et étiquettes sont coupés ; en dessous de showAt, tout revient. Rien n'est détruit ni
 -- déplacé : les collisions et la réplication serveur ne changent pas. Découpé en lots par image, coupé par Config.Culling.enabled = false.
@@ -56787,7 +57144,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX115"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX116"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
 -- Niveau de détail des effets (lot graphismes, budget mobile) : au plus Config.GRAPHICS.perf.maxPointLights PointLight de la carte sont allumées (les plus proches de la
 -- caméra, à moins de lightRange studs, choix de Graphics.selectLights) ; les émetteurs de particules, faisceaux, feux, fumées et étincelles au-delà de fxCullAt studs sont
 -- coupés et rallumés sous fxShowAt (hystérésis de Culling.decide). Rien n'est détruit ni déplacé ; seules les propriétés Enabled changent, et SEULEMENT pour les objets que ce
@@ -56899,7 +57256,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX116"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX117"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
 -- Applique ReplicatedStorage/EggAura (pur, testé) : chaque œuf taggé « EggAura » par Builder.egg (tapis, portés, posés, nids) reçoit, s'il est parmi les plus
 -- proches de la caméra, un halo néon de la couleur de sa rareté (pulsation lente) ; un œuf protégé (attribut ShieldUntil dans le futur : bouclier de base ;
 -- attribut Guarded : nid surveillé par un gardien) reçoit en plus une bulle translucide. AUCUNE PointLight (budget de LightLod : <= 4 allumées).
@@ -57074,7 +57431,7 @@ conn = RunService.RenderStepped:Connect(function()
 		folder:Destroy()
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX117"><Properties><string name="Name">EnvAnim</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EnvAnim (lot 25 : environnement vivant ; P3-6 eau vivante, P3-8 animations d'environnement).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX118"><Properties><string name="Name">EnvAnim</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EnvAnim (lot 25 : environnement vivant ; P3-6 eau vivante, P3-8 animations d'environnement).
 -- Hôte Roblox de ReplicatedStorage/EnvAnim (pur, testé) : lit et écrit les objets réels, rien d'autre. CLIENT seulement, rien n'est répliqué.
 --   * Décor : CFrame d'objets EXISTANTS (herbe GfxTuft, fleurs, feuillage Leaves, drapeaux, auvents, paille), rotation autour d'un pivot ;
 --     CFrame d'origine remise EXACTEMENT hors rayon, en pause (attribut EnvAnimOff sur workspace) et à l'arrêt. Aucune Part de carte ajoutée.
@@ -57089,6 +57446,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
+local CollectionService = game:GetService("CollectionService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local EnvAnim = require(Shared:WaitForChild("EnvAnim"))
@@ -57390,8 +57748,29 @@ local function under(inst, root) -- inst est-il dans root ? (remontée bornée d
 	return false
 end
 
+-- Lot 26 : une pièce d'un PET (base « Bob », suiveur, visage procédural) n'est jamais animée ici, même si son nom ressemble à du décor
+-- (« Leaves » d'un pet plante...) : le modèle entier est déjà déplacé par la respiration / le suivi / le regard, et ses pièces par PetAnimWorld.
+local PET_TAGS = { "Bob", "Follower", "PetFace" }
+local function inPet(inst)
+	local p = inst.Parent
+	for _ = 1, 12 do
+		if p == nil or p == workspace then
+			return false
+		end
+		if p:IsA("Model") then
+			for _, tag in ipairs(PET_TAGS) do
+				if CollectionService:HasTag(p, tag) then
+					return true
+				end
+			end
+		end
+		p = p.Parent
+	end
+	return false
+end
+
 local function consider(inst)
-	if not inst.Parent or under(inst, folder) or (followers and under(inst, followers)) then
+	if not inst.Parent or under(inst, folder) or (followers and under(inst, followers)) or inPet(inst) then
 		return
 	end
 	local n, pos, size = inst.Name, inst.Position, inst.Size
@@ -57511,7 +57890,7 @@ conn = RunService.Heartbeat:Connect(function(dt)
 		shutdown(err)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX118"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Music (graphismes 9 : musique par zone). Applique ReplicatedStorage/Music (pur, testé).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX119"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Music (graphismes 9 : musique par zone). Applique ReplicatedStorage/Music (pur, testé).
 -- Une piste par zone (hub, arène, château) d'après Config.lightingZoneAt, volume bas (Config.MUSIC.volume, plafond 0,3), fondus enchaînés, coupée pendant un combat
 -- (panneau ArenaPanel de BattleGui visible : lu, jamais modifié), respect de Config.SOUNDS_ENABLED et du volume général du menu Plus (attribut local MasterVolume
 -- posé par Client.client.lua ; 0 = muet). Sans aucune piste approuvée (ids vides), le script s'arrête aussitôt : prêt mais muet, aucun Sound créé.
@@ -57586,7 +57965,7 @@ while true do
 		break
 	end
 end
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX119"><Properties><string name="Name">Tooltips</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Tooltips   (lot 24, G_SUIVI_DEMANDES P4-5)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX120"><Properties><string name="Name">Tooltips</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Tooltips   (lot 24, G_SUIVI_DEMANDES P4-5)
 -- INFOBULLES courtes et non intrusives : survol de la souris (après TooltipsData.HOVER_DELAY), APPUI LONG au toucher (TooltipsData.LONG_PRESS, l'action
 -- du bouton n'est alors pas déclenchée au relâchement) et sélection à la MANETTE. Explications : vendre, agrandir, protéger, ouvrir, combattre, et les
 -- boutons fixes du HUD (Nav_*). Règles et textes : module pur TooltipsData (testé hors de Roblox) ; icônes PNG publiées par le serveur (dossier Icons),
@@ -57809,7 +58188,99 @@ player:GetAttributeChangedSignal("CineActive"):Connect(function()
 		hide(nil)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX120"><Properties><string name="Name">ProtectionsUi</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/ProtectionsUi (LOT 22 : boutique des protections de la base)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX121"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : les pets regardent le joueur proche)
+-- Hôte Roblox de ReplicatedStorage/PetGaze (pur, testé) : UNE seule boucle à Config.PET_GAZE.hz (<= 10 Hz) qui choisit les pets qui regardent le joueur
+-- local (pets de la base, balise Bob ; suiveurs À L'ARRÊT, balise Follower) dans un rayon de ~25 studs, les plus proches d'abord, au plus 12 (6 sur
+-- mobile ou qualité basse), et pose sur eux l'attribut LOCAL « GazeAt » (position du joueur). Le lacet lissé est appliqué par les boucles qui déplacent
+-- déjà ces modèles (respiration et suivi, Client.client.lua) dans leur propre PivotTo : ce script ne touche à aucune CFrame. Attribut retiré quand le
+-- joueur s'éloigne, à la mort, si le pet disparaît ou en cas d'erreur : le pet revient alors EXACTEMENT à son orientation d'origine.
+-- Config.PET_GAZE.enabled = false : arrêt AVANT toute boucle (aucun attribut, rendu identique à avant le lot 26). CLIENT seulement, rien n'est répliqué.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+local UserInputService = game:GetService("UserInputService")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local PetGaze = require(Shared:WaitForChild("PetGaze"))
+
+local function lowQuality()
+	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		return true
+	end
+	local ok, level = pcall(function()
+		return UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value
+	end)
+	return ok and type(level) == "number" and level >= 1 and level <= 3
+end
+
+local cfg = PetGaze.cfg(Config, false)
+if not cfg.enabled then
+	return
+end
+
+local player = Players.LocalPlayer
+local host = {}
+
+function host.viewer()
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not root or (hum and hum.Health <= 0) then
+		return nil
+	end
+	local p = root.Position
+	return { x = p.X, y = p.Y + 1.5, z = p.Z } -- hauteur des yeux du joueur (le lacet n'utilise que x et z)
+end
+
+local function movingOwner(m)
+	local owner = Players:GetPlayerByUserId(m:GetAttribute("OwnerId") or 0)
+	local hum = owner and owner.Character and owner.Character:FindFirstChildOfClass("Humanoid")
+	local md = hum and hum.MoveDirection
+	return hum == nil or (md ~= nil and md.Magnitude > 0.1)
+end
+
+function host.candidates()
+	local out = {}
+	for _, m in ipairs(CollectionService:GetTagged("Bob")) do
+		if m:IsA("Model") and m.Parent and m.PrimaryPart then
+			local p = m:GetPivot().Position
+			out[#out + 1] = { key = m, x = p.X, z = p.Z }
+		end
+	end
+	if cfg.followers then
+		for _, m in ipairs(CollectionService:GetTagged("Follower")) do
+			if m:IsA("Model") and m.Parent and m.PrimaryPart then
+				local p = m:GetPivot().Position
+				out[#out + 1] = { key = m, x = p.X, z = p.Z, follower = true, moving = movingOwner(m) }
+			end
+		end
+	end
+	return out
+end
+
+function host.set(m, viewer)
+	if typeof(m) ~= "Instance" or not m.Parent then
+		return
+	end
+	if viewer then
+		m:SetAttribute("GazeAt", Vector3.new(viewer.x, viewer.y, viewer.z))
+	else
+		m:SetAttribute("GazeAt", nil)
+	end
+end
+
+local director = PetGaze.newDirector(Config, host, lowQuality())
+task.spawn(function()
+	while true do
+		local ok = pcall(director.tick)
+		if not ok then
+			pcall(director.stop) -- erreur : toutes les cibles retirées, chaque pet revient à son orientation d'origine, puis arrêt
+			return
+		end
+		task.wait(director.cfg.dt)
+	end
+end)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX122"><Properties><string name="Name">ProtectionsUi</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/ProtectionsUi (LOT 22 : boutique des protections de la base)
 -- Ouverture : menu de la base (ligne « Protections de la base » de Client.client.lua, via l'événement local ReplicatedStorage.OpenProtections) ou invite locale
 -- « Protections » sur le panneau récapitulatif posé devant sa propre base (tag ProtSign). AFFICHAGE SEULEMENT : l'état vient des attributs du joueur publiés
 -- par le serveur (Defense.view) ; chaque bouton envoie une intention (protBuy, protRobux, protRepair) que le serveur revalide entièrement.
@@ -57990,8 +58461,8 @@ corner(frame, UiStyle.RADIUS.panel)
 make("UIStroke", { Color = COL.yellow, Thickness = UiStyle.STROKE.panel }, frame)
 local scale = make("UIScale", { Scale = 1 }, frame)
 make("TextLabel", { Name = "Title", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -120, 0, 28), Font = UiStyle.font(Enum, "title"), TextSize = UiStyle.TEXT.title, TextColor3 = COL.yellow, TextXAlignment = Enum.TextXAlignment.Left, Text = "Protections de la base" }, frame)
-local sub = make("TextLabel", { Name = "Sub", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 40), Size = UDim2.new(1, -32, 0, 34), Font = UiStyle.font(Enum, "desc"), TextSize = UiStyle.TEXT.desc, TextColor3 = COL.muted, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Text = "" }, frame)
-local closeBtn = make("TextButton", { Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(92, 30), BackgroundColor3 = COL.red, TextColor3 = COL.dark, Font = UiStyle.font(Enum, "body"), TextSize = UiStyle.TEXT.button, Text = "Fermer", AutoButtonColor = true }, frame)
+local sub = make("TextLabel", { Name = "Sub", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 40), Size = UDim2.new(1, -124, 0, 34), Font = UiStyle.font(Enum, "desc"), TextSize = UiStyle.TEXT.desc, TextColor3 = COL.muted, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Text = "" }, frame)
+local closeBtn = make("TextButton", { Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 6), Size = UDim2.fromOffset(92, 44), BackgroundColor3 = COL.red, TextColor3 = COL.dark, Font = UiStyle.font(Enum, "body"), TextSize = UiStyle.TEXT.button, Text = "Fermer", AutoButtonColor = true }, frame)
 corner(closeBtn, UiStyle.RADIUS.button)
 local list = make("ScrollingFrame", { Name = "List", Position = UDim2.fromOffset(12, 80), Size = UDim2.new(1, -24, 1, -92), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Selectable = false }, frame)
 make("UIListLayout", { Padding = UDim.new(0, UiStyle.SPACING.sm), SortOrder = Enum.SortOrder.LayoutOrder }, list)
@@ -58018,7 +58489,8 @@ local function viewProt()
 end
 
 local function button(parent, text, color, x, w, onClick, enabled)
-	local b = make("TextButton", { Size = UDim2.fromOffset(w, 30), Position = UDim2.new(0, x, 1, -38), BackgroundColor3 = enabled and color or COL.dis, TextColor3 = enabled and COL.dark or COL.disText, Font = UiStyle.font(Enum, "body"), TextSize = UiStyle.TEXT.button, TextScaled = false, Text = text, AutoButtonColor = enabled, Selectable = true }, parent)
+	local b = make("TextButton", { Size = UDim2.fromOffset(w, 44), Position = UDim2.new(0, x, 1, -50), -- lot 26 (P4-6) : 44 px (était 30)
+ BackgroundColor3 = enabled and color or COL.dis, TextColor3 = enabled and COL.dark or COL.disText, Font = UiStyle.font(Enum, "body"), TextSize = UiStyle.TEXT.button, TextScaled = false, Text = text, AutoButtonColor = enabled, Selectable = true }, parent)
 	corner(b, UiStyle.RADIUS.button)
 	b.Activated:Connect(function()
 		onClick(enabled)
@@ -58046,7 +58518,7 @@ local function render()
 	for i, key in ipairs(Defense.ORDER) do
 		local k = C.kinds[key]
 		local n = p.lv[key]
-		local row = make("Frame", { Name = "Row_" .. key, LayoutOrder = i, Size = UDim2.new(1, -10, 0, 120), BackgroundColor3 = COL.panel, BorderSizePixel = 0 }, list)
+		local row = make("Frame", { Name = "Row_" .. key, LayoutOrder = i, Size = UDim2.new(1, -10, 0, 128), BackgroundColor3 = COL.panel, BorderSizePixel = 0 }, list)
 		corner(row, UiStyle.RADIUS.card)
 		UI.rows[#UI.rows + 1] = row
 		preview(row, key)
@@ -58173,7 +58645,7 @@ for _, p in ipairs(CollectionService:GetTagged("ProtSign")) do
 	watchSign(p)
 end
 CollectionService:GetInstanceAddedSignal("ProtSign"):Connect(watchSign)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX121"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX123"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
 -- Effet de révélation d'un œuf, 100 % dessiné par le code (Frames, UIGradient, UIStroke, UICorner, TweenService) : étoile lumineuse centrale
 -- colorée selon la rareté, halo, rayons qui tournent, anneaux qui s'étendent, étincelles, libellé « ŒUF SECRET ». Aucun asset externe.
 -- Le style (nombre de rayons, d'anneaux, de particules) vient de Reveal.style : l'option mobile le réduit. Aucune erreur ne sort d'ici.
@@ -58288,7 +58760,7 @@ function RevealFx.play(parent, style, center)
 end
 
 return RevealFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX122"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX124"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
 -- Écran de tirage « machine à sous » (rareté / taille / mutation) avant la révélation d'un œuf : 3 colonnes qui défilent comme des rouleaux, ralentissent et
 -- s'arrêtent une à une (secousse et étincelles à chaque arrêt), bannière « SECRET ! » sur un tirage secret, phénix lumineux avec cercle runique dès le
 -- palier Légendaire. 100 % dessiné par le code ; le plan (positions, arrêts) vient de Reveal.slotPlan et le résultat affiché est TOUJOURS le tirage réel.
@@ -58477,7 +58949,7 @@ function SlotFx.play(parent, plan, cell, opts)
 end
 
 return SlotFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX123"><Properties><string name="Name">MiniMapUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/MiniMapUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX125"><Properties><string name="Name">MiniMapUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/MiniMapUi
 -- Mini-carte ronde dessinée par le code : un cadre, des pastilles réutilisées (au plus Config.MINIMAP.maxDots, jamais créées en cours de route), mise à jour
 -- Config.MINIMAP.hz fois par seconde. Points : toi (centre), ta base, les zones (grisées si verrouillées), les portails de voyage rapide, les gardiens proches.
 -- Bouton 🗺 pour l'afficher ou la masquer. Tout sous pcall.
@@ -58497,9 +58969,9 @@ function MiniMapUi.start(Config, MiniMap, player, gui, getState, UserInputServic
 		btn.Name = "MiniMapToggle"
 		btn.AnchorPoint = Vector2.new(1, 0)
 		btn.Position = UDim2.new(1, -8, 0.3, 0)
-		btn.Size = UDim2.fromOffset(34, 34)
+		btn.Size = UDim2.fromOffset(44, 44) -- lot 26 (P4-6) : 44 px, cible tactile minimale (arène et évolution au-dessus, même pas)
 		btn.Text = "🗺"
-		btn.TextSize = 18
+		btn.TextSize = 22
 		btn.Font = Enum.Font.GothamBold
 		btn.BackgroundColor3 = Color3.fromRGB(30, 36, 48)
 		btn.BackgroundTransparency = 0.2
@@ -58511,7 +58983,7 @@ function MiniMapUi.start(Config, MiniMap, player, gui, getState, UserInputServic
 		local frame = Instance.new("Frame")
 		frame.Name = "MiniMap"
 		frame.AnchorPoint = Vector2.new(1, 0)
-		frame.Position = UDim2.new(1, -8, 0.3, 40)
+		frame.Position = UDim2.new(1, -8, 0.3, 48)
 		frame.Size = UDim2.fromOffset(size, size)
 		frame.BackgroundColor3 = Color3.fromRGB(34, 60, 44)
 		frame.BackgroundTransparency = 0.25
@@ -58633,7 +59105,7 @@ function MiniMapUi.start(Config, MiniMap, player, gui, getState, UserInputServic
 end
 
 return MiniMapUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX124"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX126"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
 -- Arène des pets (PvE) : écran d'équipe (3 pets de la collection, type affiché), choix de l'étage de la tour, écran de combat (barres de PV, icônes de type,
 -- flèche d'avantage, journal court, minuteur de tour), écran de résultat avec récompenses. 100 % code. Le client N'ENVOIE QU'UNE INTENTION par tour
 -- (« attack », « skill », « swapN ») : tout le résultat vient du serveur (événements rejoués ici). Aucune erreur ne sort d'ici.
@@ -58720,13 +59192,17 @@ end
 function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx)
 	local TW = Config.TOWER
 	local ok, ui = pcall(function()
-		local open = button(gui, { Name = "ArenaButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0.3, -42), Size = UDim2.fromOffset(34, 34), Text = "⚔️", BackgroundColor3 = Color3.fromRGB(255, 159, 28) })
+		-- lot 26 (P4-6) : colonne de droite à 44 px (cible tactile minimale) : carte (0.3, 0), arène (0.3, -48), évolution (0.3, -96), mini-carte (0.3, 48)
+		local open = button(gui, { Name = "ArenaButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0.3, -48), Size = UDim2.fromOffset(44, 44), Text = "⚔️", TextSize = 22, BackgroundColor3 = Color3.fromRGB(255, 159, 28) })
 		local panel = make("Frame", { Name = "ArenaPanel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -16, 0, 330), BackgroundColor3 = Color3.fromRGB(28, 26, 44), Visible = false, ZIndex = 30 }, gui)
 		make("UISizeConstraint", { MaxSize = Vector2.new(360, 330) }, panel) -- 360 px au plus, jamais plus large que l'écran (téléphone de 360 px : 8 px de marge de chaque côté)
 		make("UICorner", { CornerRadius = UDim.new(0, 16) }, panel)
 		make("UIStroke", { Color = Color3.fromRGB(255, 210, 63), Thickness = 3 }, panel)
 		local title = label(panel, { Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -60, 0, 26), TextSize = 18, Text = "⚔️ Arène des pets", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 31 })
-		local close = button(panel, { Position = UDim2.new(1, -40, 0, 6), Size = UDim2.fromOffset(30, 26), Text = "✕", BackgroundColor3 = Color3.fromRGB(255, 99, 99), ZIndex = 32 })
+		-- lot 26 (P4-6) : zone d'appui 44 x 44 (transparente), dessin d'origine 30 x 26 conservé dans l'enfant « Face »
+		local close = button(panel, { Position = UDim2.new(1, -47, 0, -3), Size = UDim2.fromOffset(44, 44), Text = "", BackgroundTransparency = 1, ZIndex = 32 })
+		make("TextLabel", { Name = "Face", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 26), Text = "✕", Font = FONT, TextSize = 14, TextColor3 = Color3.fromRGB(10, 30, 15), BackgroundColor3 = Color3.fromRGB(255, 99, 99), Active = false, ZIndex = 33 }, close)
+		make("UICorner", { CornerRadius = UDim.new(0, 10) }, close:FindFirstChild("Face"))
 		local info = label(panel, { Position = UDim2.fromOffset(10, 34), Size = UDim2.new(1, -20, 0, 36), TextSize = 14, TextWrapped = true, Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 31 })
 		local body = make("Frame", { Position = UDim2.fromOffset(10, 74), Size = UDim2.new(1, -20, 1, -84), BackgroundTransparency = 1, ZIndex = 31 }, panel)
 		return { open = open, panel = panel, title = title, close = close, info = info, body = body }
@@ -59524,7 +60000,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 end
 
 return BattleUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX125"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX127"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
 -- Intro de combat, 3 s au maximum, passable (tap après 1 s) : deux bandeaux glissent depuis les bords (joueur à gauche, adversaire à droite) avec portrait, nom, ligue,
 -- trophées, ratio « 124 V / 37 D (77 %) » et 3 vignettes de pets (type + compteur de rareté) ; « VS » qui frappe (échelle 2 -> 1, secousse 0,3 s, son « fanfare » à 0,5) ;
 -- flèche d'avantage de type ; décompte 3-2-1 si demandé. 100 % code. Le plan vient de ReplicatedStorage/IntroPlan (pur). Rien ne s'exécute à l'import, aucun require.
@@ -59749,7 +60225,7 @@ function BattleIntro.play(parent, plan, opts)
 end
 
 return BattleIntro
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX126"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX128"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
 -- Construit l'écran de combat : une scène 3D dans un ViewportFrame (fond de ciel, sol de sable ou d'herbe, décor en arc, deux socles circulaires lumineux, une créature
 -- par camp : copie du modèle Blender du pet publiée par le serveur dans ReplicatedStorage.PetModels si elle tient dans le budget, sinon créature procédurale ;
 -- caméra fixe en léger angle), la carte de l'adversaire (haut à droite : nom, niveau, barre de PV verte, points d'état de l'équipe), la carte du
@@ -61346,7 +61822,7 @@ function BattleScene.create(o)
 end
 
 return BattleScene
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX127"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX129"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
 -- Exécute le plan d'éclosion calculé par ReplicatedStorage/HatchPlan (10 animations, une par rareté). 100 % dessiné par le code : Frames, TextLabels, UICorner,
 -- UIGradient, UIStroke, TweenService, plus un ColorCorrectionEffect temporaire (teinte / désaturation) et le champ de vision de la caméra (zoom). Aucun asset.
 -- Tout est sous pcall ; durée <= 8 s ; l'œuf, la caméra et l'interface sont TOUJOURS restitués (fin normale, passage par un tap, erreur, ou chien de garde à durée + 0,6 s).
@@ -62106,7 +62582,7 @@ function HatchFx.play(parent, plan, opts)
 end
 
 return HatchFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX128"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
 -- Scène d'éclosion 3D INDÉPENDANTE du monde : un ViewportFrame plein écran (sa propre caméra, son propre éclairage Ambient / LightColor / LightDirection),
 -- un socle 3D, un fond en dégradé aux couleurs de la rareté. Rien n'est posé dans workspace : ni brouillard, ni streaming, ni décor ne peuvent la gêner.
 -- Déroulé et nombres : ReplicatedStorage/Shared/Hatch3DPlan (pur, testé) ; animation du pet : ReplicatedStorage/Shared/PetAnim (Hatch puis Happy).
@@ -62259,7 +62735,7 @@ function Hatch3D.new(deps)
 				Name = "Passer",
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.new(1, -16, 0, 56),
-				Size = UDim2.fromOffset(120, 40),
+				Size = UDim2.fromOffset(120, 44), -- lot 26 (P4-6) : 44 px (était 40)
 				BackgroundColor3 = Color3.fromRGB(30, 34, 52),
 				BackgroundTransparency = 0.2,
 				Text = "Passer ⏭",
@@ -63012,7 +63488,7 @@ function Hatch3D.new(deps)
 end
 
 return Hatch3D
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX129"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX131"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
 -- Anime PAR PIÈCE les pets Blender posés dans le monde (tag « Bob », hors pets procéduraux « PetFace » qui ont déjà leur visage animé) avec
 -- ReplicatedStorage/Shared/PetAnim en mode « cframe » : les pièces ancrées par le serveur sont déplacées localement (racine.CFrame * repos * pose),
 -- rien n'est répliqué, aucun coût réseau. État par pet : PetAnim.worldState (Hatch puis Happy juste après l'éclosion, Walk s'il se déplace, Sleep la nuit,
@@ -63164,7 +63640,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
 -- Effets d'attaque par type (Feu, Eau, Plante, Glace, Foudre, Terre, Ciel, Ombre, Lumière) pour l'écran de combat : attaque de base (0,5 s) et spécial (1,2 s, cercle runique sous
 -- l'attaquant + secousse 0,4 s), plus le texte d'efficacité flottant. 100 % dessiné par le code (Frames, TextLabels, UICorner, UIGradient, UIStroke, TweenService), aucun asset.
 -- Les DONNÉES viennent de ReplicatedStorage/TypeFx (table DATA, exposée plus tard comme Config.TYPE_FX) et sont PASSÉES en paramètre : ce module n'a aucun require et
@@ -63564,7 +64040,7 @@ function TypeFx.floatText(parent, text, rgb, x, y)
 end
 
 return TypeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
 -- Montée de niveau de la maison (REFONTE lot 5, D.4), côté client : échafaudage de bois (Parts temporaires locales), nuage de poussière + onde (VfxKit),
 -- l'ancienne maison s'enfonce, la nouvelle monte avec squash & stretch. Le calendrier vient du module pur Upgrade (4,5 s) ; la bannière, la fanfare et les
 -- confettis viennent de la notification serveur « levelup » (au début de la fête). Le serveur garde la nouvelle maison sous le sol puis la remet en place
@@ -63847,7 +64323,7 @@ function BaseUpgradeFx.start(env)
 end
 
 return BaseUpgradeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX134"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
 -- REFONTE lot 6 : interface de l'énigme de la Mère Poule. Tout est local au joueur et sous pcall ; le serveur reste autoritaire (le client n'envoie que
 -- des intentions : « henGo », « henExplain », « henHint », « henReplay »).
 --  - bulle de dialogue en bas (texte écrit à Config.HEN.bubbleCps caractères/s, « Suivant », boutons selon le contexte, passable) ;
@@ -63885,7 +64361,7 @@ function HenUi.start(ctx)
 	---------------------------------------------------------------- Bulle de dialogue
 	local frame, nameLbl, textLbl, nextBtn, btnRow, overlay, pill, pillLbl, replayBtn
 	local okBuild = pcall(function()
-		frame = make("Frame", { Name = "HenBubble", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -96), Size = UDim2.new(0.94, 0, 0, 150), BackgroundColor3 = COL.bg, BackgroundTransparency = 0.05, Visible = false, ZIndex = 20 }, ctx.gui)
+		frame = make("Frame", { Name = "HenBubble", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -96), Size = UDim2.new(0.94, 0, 0, 160), BackgroundColor3 = COL.bg, BackgroundTransparency = 0.05, Visible = false, ZIndex = 20 }, ctx.gui)
 		corner(frame, 16)
 		make("UIStroke", { Color = COL.yellow, Thickness = 2 }, frame)
 		make("UISizeConstraint", { MaxSize = Vector2.new(620, 170) }, frame)
@@ -63893,16 +64369,16 @@ function HenUi.start(ctx)
 		make("TextLabel", { Position = UDim2.fromOffset(8, 10), Size = UDim2.fromOffset(52, 52), BackgroundTransparency = 1, Text = "🐔", TextSize = 40, Font = FONT, ZIndex = 22 }, frame)
 		nameLbl = make("TextLabel", { Position = UDim2.fromOffset(66, 6), Size = UDim2.new(1, -76, 0, 20), BackgroundTransparency = 1, Text = "Mère Poule", TextSize = 15, Font = FONT, TextColor3 = COL.yellow, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22 }, frame)
 		textLbl = make("TextLabel", { Position = UDim2.fromOffset(66, 28), Size = UDim2.new(1, -78, 0, 76), BackgroundTransparency = 1, Text = "", TextSize = 17, Font = Enum.Font.GothamMedium, TextColor3 = COL.text, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 22 }, frame)
-		nextBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -8), Size = UDim2.fromOffset(100, 32), BackgroundColor3 = COL.yellow, Text = "Suivant ▶", TextSize = 15, Font = FONT, TextColor3 = COL.dark, ZIndex = 23 }, frame)
-		corner(nextBtn, 16)
-		btnRow = make("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -8), Size = UDim2.new(1, -120, 0, 34), BackgroundTransparency = 1, ZIndex = 23 }, frame)
+		nextBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -8), Size = UDim2.fromOffset(104, 44), BackgroundColor3 = COL.yellow, Text = "Suivant ▶", TextSize = 15, Font = FONT, TextColor3 = COL.dark, ZIndex = 23 }, frame)
+		corner(nextBtn, 18)
+		btnRow = make("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -8), Size = UDim2.new(1, -124, 0, 44), BackgroundTransparency = 1, ZIndex = 23 }, frame) -- lot 26 (P4-6) : boutons de 44 px
 		make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, btnRow)
 		-- pastille de la berceuse (étape 3) : consigne + « 🔁 Réécouter »
-		pill = make("Frame", { Name = "HenLullaby", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -104), Size = UDim2.fromOffset(330, 40), BackgroundColor3 = COL.bg, BackgroundTransparency = 0.1, Visible = false, ZIndex = 18 }, ctx.gui)
+		pill = make("Frame", { Name = "HenLullaby", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -104), Size = UDim2.fromOffset(330, 52), BackgroundColor3 = COL.bg, BackgroundTransparency = 0.1, Visible = false, ZIndex = 18 }, ctx.gui)
 		corner(pill, 20)
 		make("UIStroke", { Color = COL.yellow, Thickness = 2 }, pill)
 		pillLbl = make("TextLabel", { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -130, 1, 0), BackgroundTransparency = 1, Text = "", TextSize = 13, Font = FONT, TextColor3 = COL.text, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 19 }, pill)
-		replayBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(112, 30), BackgroundColor3 = COL.yellow, Text = "🔁 Réécouter", TextSize = 13, Font = FONT, TextColor3 = COL.dark, ZIndex = 19 }, pill)
+		replayBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), Size = UDim2.fromOffset(112, 44), BackgroundColor3 = COL.yellow, Text = "🔁 Réécouter", TextSize = 13, Font = FONT, TextColor3 = COL.dark, ZIndex = 19 }, pill)
 		corner(replayBtn, 15)
 	end)
 
@@ -64022,7 +64498,7 @@ function HenUi.start(ctx)
 		clearButtons()
 		dlg = { pages = d.pages, buttons = d.buttons, i = 1, typing = true }
 		for k, b in ipairs(d.buttons) do
-			local btn = make("TextButton", { LayoutOrder = k, Size = UDim2.fromOffset(b.id == "go" and 104 or 126, 34), BackgroundColor3 = (b.id == "go" or b.id == "hint") and COL.green or COL.panel, Text = b.text, TextSize = 14, Font = FONT, TextColor3 = (b.id == "go" or b.id == "hint") and COL.dark or COL.text, TextScaled = true, ZIndex = 24 }, btnRow)
+			local btn = make("TextButton", { LayoutOrder = k, Size = UDim2.fromOffset(b.id == "go" and 104 or 126, 44), BackgroundColor3 = (b.id == "go" or b.id == "hint") and COL.green or COL.panel, Text = b.text, TextSize = 14, Font = FONT, TextColor3 = (b.id == "go" or b.id == "hint") and COL.dark or COL.text, TextScaled = true, ZIndex = 24 }, btnRow)
 			corner(btn, 17)
 			make("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 9 }, btn)
 			btn.Activated:Connect(function()
@@ -64309,7 +64785,7 @@ function HenUi.start(ctx)
 end
 
 return HenUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX135"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
 -- Construit l'écran d'évolution : bouton ✨ à droite, panneau avec la liste des pets de la base (prêt / doublons manquants / interdit / forme 2), détail du pet choisi
 -- (gains de revenu et de force, les 3 doublons que le SERVEUR sacrifiera), confirmation en DEUX appuis (« Évoluer » puis « Confirmer », la 2e étape expire en 4 s),
 -- retour visuel de 1 s au plus. TOUTE la logique (états, textes, disposition) vient du module pur EvolveLayout (testé) ; ici : uniquement des instances.
@@ -64356,7 +64832,7 @@ function EvolveUi.start(ctx)
 	end
 
 	local ok, err = pcall(function()
-		S.open = make("TextButton", { Name = "EvolveButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0.3, -82), Size = UDim2.fromOffset(34, 34), Text = "✨", Font = FONT, TextSize = 18, BackgroundColor3 = rgb(U.btnOn), TextColor3 = rgb(U.darkText), AutoButtonColor = true }, ctx.gui)
+		S.open = make("TextButton", { Name = "EvolveButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0.3, -96), Size = UDim2.fromOffset(44, 44), Text = "✨", Font = FONT, TextSize = 22, BackgroundColor3 = rgb(U.btnOn), TextColor3 = rgb(U.darkText), AutoButtonColor = true }, ctx.gui)
 		make("UICorner", { CornerRadius = UDim.new(0, 10) }, S.open)
 		make("UIStroke", { Color = Color3.fromRGB(20, 80, 40), Thickness = 2 }, S.open)
 		S.dot = make("Frame", { Name = "ReadyDot", Size = UDim2.fromOffset(10, 10), Position = UDim2.new(1, -9, 0, -1), BackgroundColor3 = rgb(U.ok), BorderSizePixel = 0, Visible = false }, S.open) -- pastille « un pet est prêt »
@@ -64718,7 +65194,7 @@ function EvolveUi.start(ctx)
 end
 
 return EvolveUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX134"><Properties><string name="Name">TradeUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TradeUi   (lot 21 : échanges entre joueurs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX136"><Properties><string name="Name">TradeUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TradeUi   (lot 21 : échanges entre joueurs)
 -- Interface client des échanges : liste des joueurs proches (bouton du menu Plus), invitation reçue (Accepter / Refuser), fenêtre à deux côtés « Ton offre » /
 -- « Son offre » avec ton inventaire (touche un pet ou un œuf pour l'ajouter ou le retirer), pièces facultatives, bouton Confirmer bloqué quelques secondes après
 -- chaque modification (anti « bait and switch »), état « Prêt » des deux côtés. Icônes PNG (IconKeys) ; sans icône publiée : pastille de couleur de rareté
@@ -64835,7 +65311,7 @@ function TradeUi.start(ctx)
 		make("UIStroke", { Color = COL.stroke, Thickness = 3 }, S.picker)
 		label(S.picker, "Échanger avec un joueur", 20, { Size = UDim2.new(1, -70, 0, 34), Position = UDim2.new(0, 14, 0, 8) })
 		S.pickerSub = label(S.picker, "", 13, { Size = UDim2.new(1, -28, 0, 34), Position = UDim2.new(0, 14, 0, 40), TextColor3 = COL.muted, TextYAlignment = Enum.TextYAlignment.Top })
-		S.pickerClose = button(S.picker, "X", COL.cancel, { Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -50, 0, 8) })
+		S.pickerClose = button(S.picker, "X", COL.cancel, { Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -52, 0, 6) }) -- lot 26 (P4-6) : 44 px
 		S.pickerList = make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, -28, 1, -90), Position = UDim2.new(0, 14, 0, 80), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6, ZIndex = 51 }, S.picker)
 		make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, S.pickerList)
 		-- fenêtre d'échange
@@ -65151,7 +65627,7 @@ function TradeUi.start(ctx)
 end
 
 return TradeUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX135"><Properties><string name="Name">ActivitiesUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, étiquettes des coffres)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX137"><Properties><string name="Name">ActivitiesUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, étiquettes des coffres)
 -- AFFICHAGE SEULEMENT : le serveur (ServerScriptService/Activities) envoie un instantané par le remote « Act » ; ici on le montre et on n'envoie que
 -- l'action « act » ({ k = "hit" | "inc" | "snap" }), que le serveur revalide entièrement (phase, distance, délai, plafonds). Comptes à rebours : heure du
 -- SERVEUR de l'instantané + temps écoulé depuis sa réception (jamais l'horloge locale du joueur). Montants : texte exact calculé par le serveur.
@@ -65469,7 +65945,7 @@ function ActivitiesUi.start(o)
 end
 
 return ActivitiesUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX136"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX138"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
 -- Icônes de richesse dessinées par le code (Frames, UICorner, UIStroke, UIGradient) : 1 pièce, petite pile, grosse pile, coffre.
 -- Aucune image ni identifiant. Retourne le conteneur ; aucune erreur ne sort d'ici (pcall) : nil si la construction échoue.
 local CoinIcon = {}

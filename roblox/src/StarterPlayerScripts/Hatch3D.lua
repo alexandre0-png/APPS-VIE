@@ -151,7 +151,7 @@ function Hatch3D.new(deps)
 				Name = "Passer",
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.new(1, -16, 0, 56),
-				Size = UDim2.fromOffset(120, 40),
+				Size = UDim2.fromOffset(120, 44), -- lot 26 (P4-6) : 44 px (était 40)
 				BackgroundColor3 = Color3.fromRGB(30, 34, 52),
 				BackgroundTransparency = 0.2,
 				Text = "Passer ⏭",
