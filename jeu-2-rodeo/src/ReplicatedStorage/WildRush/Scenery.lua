@@ -32,7 +32,11 @@ Scenery.Canyon = Canyon
 -- ZONE DE JEU ------------------------------------------------------------------------------------------------------
 -- Le joueur est borne a +-FieldHalf (Rules.stepLateral) ; son corps deborde de PlayerRadius. Les plans 2, 3 et 5 restent
 -- au-dela de Field (marge d'un stud) ; les falaises au-dela de Canyon.CONFIG.WallMin.
-Scenery.Field = GameConfig.FieldHalf + GameConfig.PlayerRadius + 1 -- 44
+Scenery.Field = GameConfig.FieldHalf + GameConfig.PlayerRadius + 1 -- 26
+-- Plaine etroite (48 studs de couloirs, pied des falaises a 29..32) : la bande decor entre Field et le pied ne fait que 3 a 6
+-- studs. Les decors de plan 2 peuvent donc s'adosser au pied de la falaise (leur emprise mord jusqu'a FootOverlap studs dans
+-- la premiere strate, qui les cache a peine : arbre contre la paroi) ; ils restent hors de la zone de jeu (|x| >= Field).
+Scenery.FootOverlap = 6
 Scenery.BlendLength = 30 -- melange de deux biomes a la frontiere (studs)
 Scenery.TinyHeight = 2.5 -- hauteur max d'un detail du plan 1 (autorise dans les couloirs)
 Scenery.TinyReach = 2.5
@@ -1005,7 +1009,7 @@ function Scenery.segmentPlan(seed: number, index: number, cfg, opts)
 				local r = kind.R * scale
 				local off = math.clamp(off0 + (rng:NextNumber() - 0.5) * 30, r, L - r)
 				local inner = Canyon.innerOver(blocks, side, start + off - r, start + off + r)
-				local avail = inner - 0.5 - Scenery.Field
+				local avail = inner + Scenery.FootOverlap - 0.5 - Scenery.Field
 				if inner < math.huge and avail >= 2 * r then
 					local x = side * (Scenery.Field + r + rng:NextNumber() * (avail - 2 * r))
 					local z = zpos(off)

@@ -25,7 +25,7 @@ Course.SLOW_ZONE = 22 -- distance avant le plafond sur laquelle la monture ralen
 Course.ANIMAL_AHEAD = 80 -- l'animal a lasser est place a cette distance devant le cavalier (puis replace s'il est depasse)
 Course.ANIMAL_MIN_AHEAD = 30
 Course.ANIMAL_PASSED = 6 -- animal derriere le cavalier de plus de n studs : il est replace devant
-Course.CLAMP_X = 21 -- l'animal reste dans les couloirs +-21 (1,5 couloir de 14 studs)
+Course.CLAMP_X = 12 -- l'animal reste dans les couloirs +-12 (1,5 couloir de 8 studs)
 -- Decor (v3) : meme plaine a falaises que la course normale, fermee par un mur transversal apres l'arrivee (plaine plus
 -- courte). 450 = arrivee (300) + un vol de saut-lasso au pire cas (la course ne se termine qu'a l'atterrissage).
 Course.WALL_AT = 450

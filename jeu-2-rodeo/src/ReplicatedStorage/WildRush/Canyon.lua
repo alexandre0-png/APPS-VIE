@@ -19,12 +19,12 @@ end
 local Canyon = {}
 
 Canyon.CONFIG = {
-	WallMin = 47, -- bord interieur le plus proche du centre (FieldHalf 41 + PlayerRadius 2 + 4 de marge)
-	WallMax = 64, -- bord interieur le plus recule
-	Mid = 55, -- ecart moyen du bord interieur
-	A1 = 6, -- grande ondulation (amplitude, studs) ...
+	WallMin = 29, -- bord interieur le plus proche du centre (= FieldHalf 23 + 6 ; > FieldHalf + PlayerRadius + 2)
+	WallMax = 32, -- bord interieur le plus recule
+	Mid = 30.5, -- ecart moyen du bord interieur
+	A1 = 1.0, -- grande ondulation (amplitude, studs) ...
 	L1 = 60, -- ... et longueur caracteristique (longueur d'onde = 2 pi L1, ~377 studs)
-	A2 = 3, -- petite ondulation
+	A2 = 0.5, -- petite ondulation
 	L2 = 23, -- (~145 studs)
 	HMid = 22, -- hauteur moyenne de la falaise
 	HAmp = 6,

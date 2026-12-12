@@ -207,9 +207,9 @@ end
 
 -- 11. Pilotage en l'air : borne au terrain ; entrees invalides ignorees
 do
-	local st = newFlight(38, 25)
+	local st = newFlight(38, 15)
 	run(st, { Dir = 1, Held = false, Specs = {}, Animals = animals })
-	check("pilotage borne a FieldHalf", st.X <= cfg.FieldHalf and st.X >= 25)
+	check("pilotage borne a FieldHalf", st.X <= cfg.FieldHalf and st.X >= 15)
 	local nan = newFlight(38, 0)
 	run(nan, { Dir = 0 / 0, Held = false, Specs = {}, Animals = animals })
 	check("direction NaN ignoree", nan.X == 0)

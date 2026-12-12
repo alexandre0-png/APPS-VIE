@@ -5,16 +5,20 @@
 --    (≈ 8 largeurs de monture), et au moins MinVisibleDepth studs de profondeur en paysage.
 --  * Le cavalier reste a RiderScreenY de la hauteur d'ecran (tiers inferieur) grace a un point vise place en avant (Ahead).
 --  * Suivi lisse independant du taux d'images (1 - exp(-rate * dt)) ; en plus une legere anticipation selon la vitesse.
+-- Valeurs (accord avec GameConfig/Canyon) : FOV 55, pitch 60, VisibleWidth 66, distance <= 160. Largeur visible au niveau du
+-- cavalier = 2 * d * tan(FOV/2) * aspect * riderDepth. Portrait 390x844 (aspect 0.462, riderDepth 0.90) : d = 66 / (2 * 0.5206
+-- * 0.462 * 0.90) = 152 studs => +-33 studs a l'ecran ; pied des falaises 29..32 : visible des deux cotes ; monture ~5,5
+-- studs = 1/12 de l'ecran. Paysage 16:9 : d = MinDistance 50 => 2*50*0.5206*1.78*0.90 = 83 studs, falaises visibles aussi.
 -- NON VERIFIE hors Studio : le rendu reel (distance de coupe, impression de zoom, confort sur vrai telephone).
 local CameraRig = {}
 
-CameraRig.BaseFov = 50 -- degres verticaux (Roblox : FieldOfView est vertical)
+CameraRig.BaseFov = 55 -- degres verticaux (Roblox : FieldOfView est vertical)
 CameraRig.PitchDeg = 60 -- elevation de la camera au-dessus du sol
 CameraRig.RiderScreenY = 0.68 -- position verticale du cavalier a l'ecran (0 = haut, 1 = bas)
-CameraRig.VisibleWidth = 44 -- studs visibles en largeur au niveau du cavalier (portrait)
+CameraRig.VisibleWidth = 66 -- studs visibles en largeur au niveau du cavalier (portrait)
 CameraRig.MinVisibleDepth = 52 -- studs visibles en hauteur d'ecran minimum (paysage PC)
 CameraRig.MinDistance = 50
-CameraRig.MaxDistance = 140
+CameraRig.MaxDistance = 160
 CameraRig.RateXZ = 11 -- vitesse de suivi horizontal (1/s)
 CameraRig.RateY = 3.5 -- suivi vertical plus mou : un saut se voit a l'ecran
 CameraRig.LookAheadGain = 0.22 -- secondes de vitesse reportees en avant du point vise

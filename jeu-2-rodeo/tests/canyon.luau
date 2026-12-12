@@ -28,7 +28,7 @@ local L = cfg.SegmentLength
 
 -- 1. Largeur de la plaine et reglages coherents ---------------------------------------------------------------------------
 local lanesEdge = Segments.laneX(cfg.LaneCount, cfg) + cfg.LaneWidth / 2
-check("couloirs plus larges (6 x 14 = 84 studs) que l'ancienne piste de 60", cfg.LaneCount * cfg.LaneWidth == 84)
+check("plaine de 6 couloirs de 8 = 48 studs, cadree par la camera (voir vuev3)", cfg.LaneCount * cfg.LaneWidth == 48)
 check(
 	"chaque couloir est atteignable (centre <= FieldHalf, le corps couvre le bord exterieur)",
 	Segments.laneX(cfg.LaneCount, cfg) <= cfg.FieldHalf and cfg.FieldHalf + cfg.PlayerRadius >= lanesEdge
@@ -93,7 +93,7 @@ for seed = 1, 30 do
 		if math.abs(eL - prevL) > 0.5 or math.abs(eR - prevR) > 0.5 then
 			contOk = false
 		end
-		if math.abs(eL - eR) > 3 then
+		if math.abs(eL - eR) > 1 then
 			asym = true
 		end
 		widthMin = math.min(widthMin, eL + eR)
@@ -106,7 +106,7 @@ end
 check("bord interieur borne a [WallMin, WallMax] sur 6 km et 30 graines", edgeOk)
 check("profil continu (aucun saut > 0,5 stud par stud)", contOk)
 check("gauche et droite non symetriques", asym)
-check("largeur de plaine variable (ecart >= 15 studs)", widthMax - widthMin >= 15)
+check("largeur de plaine variable (ecart >= 4 studs)", widthMax - widthMin >= 4)
 check(
 	"plaine large : 94 studs au plus etroit, ~8 a 10 fois la largeur d'une monture ou plus",
 	widthMin >= 2 * C.WallMin - 1e-6

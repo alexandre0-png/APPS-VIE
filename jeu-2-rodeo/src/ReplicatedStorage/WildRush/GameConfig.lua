@@ -9,22 +9,25 @@ else
 end
 
 local GameConfig = {
-	-- Terrain (decor v3, plaine a falaises) : 6 couloirs de 14 studs (84 studs de couloirs), joueur limite a +-FieldHalf.
-	-- Les falaises laterales (Canyon.lua, decor client) ont leur bord interieur entre Canyon.WallMin (47) et WallMax (64) :
-	-- toujours au-dela de FieldHalf + PlayerRadius, donc la borne laterale du joueur arrive avant le mur (jamais de coincement).
+	-- Terrain (decor v3, plaine a falaises) : 6 couloirs de 8 studs (48 studs de couloirs), joueur limite a +-FieldHalf (23),
+	-- animaux a +-20 (Behaviour). Les falaises (Canyon.lua, decor client) ont leur bord interieur entre Canyon.WallMin (29 =
+	-- FieldHalf + 6) et WallMax (32) : toujours au-dela de FieldHalf + PlayerRadius (jamais de coincement).
+	-- Accord avec CameraRig (cavalier centre, portrait 390x844) : largeur visible au niveau du cavalier = 66 studs
+	-- (= 2 * d * tan(FOV/2) * aspect * profondeur) => ecran = +-33 studs : le pied des falaises (>= 29) est a l'ecran des
+	-- deux cotes en permanence, et la monture + lasso (~5,5 studs) fait ~1/12 de la largeur d'ecran.
 	-- GroundWidth = sol serveur : couvre la plaine jusqu'au pied des falaises les plus reculees.
 	LaneCount = 6,
-	LaneWidth = 14,
-	FieldHalf = 41,
-	GroundWidth = 140,
+	LaneWidth = 8,
+	FieldHalf = 23,
+	GroundWidth = 80,
 
-	-- Mouvement (vitesse laterale mise a l'echelle des couloirs de 14 studs : un changement de couloir prend le meme temps)
-	LateralSpeed = 42,
-	LateralAccel = 420,
+	-- Mouvement (vitesse laterale mise a l'echelle des couloirs de 8 studs : un changement de couloir prend le meme temps)
+	LateralSpeed = 24,
+	LateralAccel = 240,
 	JumpDuration = 0.7,
 	JumpHeight = 7,
 	PlayerRadius = 2,
-	CrateRadius = 4, -- rayon de contact d'une caisse d'argent (detection serveur, non bloquante)
+	CrateRadius = 3, -- rayon de contact d'une caisse d'argent (detection serveur, non bloquante)
 	SeatHeight = 2.6, -- R15 : centre de la racine a 3 studs des pieds ; les pieds reposent sur le dos de la monture
 
 	-- Vitesse : base de l'animal * (1 + croissance), plafonnee. SpeedAccel = lissage lors d'un changement de monture.
@@ -128,7 +131,7 @@ local GameConfig = {
 	Obstacles = {
 		Savanna = {
 			Fence = {
-				W = 11,
+				W = 6,
 				D = 2,
 				H = 2.5,
 				Jumpable = true,
@@ -138,7 +141,7 @@ local GameConfig = {
 			},
 			-- termitiere rouge en gradins voxel (Voxel = base + deux etages decales, affichage seul : collision = W x D x H)
 			Rock = {
-				W = 10.5,
+				W = 6,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -150,7 +153,7 @@ local GameConfig = {
 		},
 		Jungle = {
 			Log = {
-				W = 11,
+				W = 6,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -159,7 +162,7 @@ local GameConfig = {
 				Color = { 95, 65, 40 },
 			},
 			Thicket = {
-				W = 11,
+				W = 6,
 				D = 4,
 				H = 11,
 				Jumpable = false,
@@ -171,7 +174,7 @@ local GameConfig = {
 		-- Montagnes glacees : eboulis bas (saute), seracs de glace (casse).
 		Glacier = {
 			Scree = {
-				W = 11,
+				W = 6,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -180,7 +183,7 @@ local GameConfig = {
 				Color = { 128, 138, 150 },
 			},
 			Serac = {
-				W = 10.5,
+				W = 6,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -192,7 +195,7 @@ local GameConfig = {
 		-- Terrains polaires : banc de neige (saute), bloc de banquise (casse). Biome visuel de l'ancienne Neige.
 		Polar = {
 			SnowBank = {
-				W = 11,
+				W = 6,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -201,7 +204,7 @@ local GameConfig = {
 				Color = { 245, 250, 255 },
 			},
 			IceFloe = {
-				W = 10.5,
+				W = 6,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -213,7 +216,7 @@ local GameConfig = {
 		-- Olympe : colonne tombee (saute), statue de marbre (casse).
 		Olympus = {
 			FallenColumn = {
-				W = 11,
+				W = 6,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -222,7 +225,7 @@ local GameConfig = {
 				Color = { 236, 228, 210 },
 			},
 			Statue = {
-				W = 10.5,
+				W = 6,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -234,7 +237,7 @@ local GameConfig = {
 		-- Grande Muraille : marche de pierre (saute), tour de garde laquee (casse).
 		GreatWall = {
 			StoneStep = {
-				W = 11,
+				W = 6,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -243,7 +246,7 @@ local GameConfig = {
 				Color = { 140, 136, 122 },
 			},
 			Watchtower = {
-				W = 10.5,
+				W = 6,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -255,7 +258,7 @@ local GameConfig = {
 		-- EN SOMMEIL (plus en course, donnees conservees). Canyon rouge : bloc de roche bas (saute), mesa de brique (casse).
 		Desert = {
 			LowRock = {
-				W = 11,
+				W = 6,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -264,7 +267,7 @@ local GameConfig = {
 				Color = { 214, 150, 90 },
 			},
 			Mesa = {
-				W = 10.5,
+				W = 6,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -277,7 +280,7 @@ local GameConfig = {
 		-- Canyon violet : cristal bas (saute), pilier d'amethyste (casse). Aucun obstacle en GuidePurple (128, 70, 176).
 		PurpleCanyon = {
 			CrystalLow = {
-				W = 11,
+				W = 6,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -286,7 +289,7 @@ local GameConfig = {
 				Color = { 200, 175, 235 },
 			},
 			Pillar = {
-				W = 10.5,
+				W = 6,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -298,7 +301,7 @@ local GameConfig = {
 		-- Neige : congere basse (saute), bloc de glace (casse).
 		Snow = {
 			Drift = {
-				W = 11,
+				W = 6,
 				D = 3,
 				H = 2.5,
 				Jumpable = true,
@@ -307,7 +310,7 @@ local GameConfig = {
 				Color = { 245, 250, 255 },
 			},
 			IceBlock = {
-				W = 10.5,
+				W = 6,
 				D = 5,
 				H = 12,
 				Jumpable = false,
@@ -329,7 +332,7 @@ local GameConfig = {
 		PeakBase = 4,
 		PeakPerSpeed = 0.1,
 		PeakMax = 11,
-		AirSteer = 25, -- vitesse laterale en l'air (studs/s), a l'echelle des couloirs de 14 studs
+		AirSteer = 14, -- vitesse laterale en l'air (studs/s), a l'echelle des couloirs de 8 studs
 		Grace = 0.2, -- delai de grace apres la fin de l'arc : le lasso reste possible (le cavalier glisse) avant la chute
 		HoldDecay = 2, -- le maintien redescend 2x plus vite qu'il ne monte quand on relache ou que la cible sort du cercle
 		FallTime = 0.9, -- duree de la chute montree avant l'ecran de fin

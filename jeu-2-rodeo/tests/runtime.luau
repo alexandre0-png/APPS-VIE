@@ -851,8 +851,8 @@ local function bot(player, seconds, noLeap)
 					local cp = part.CFrame.Position
 					local ahead = z - cp.Z
 					if ahead > -2 and ahead < 38 then
-						table.insert(blocked, { x = cp.X - originX, half = part.Size.X / 2 + 3 })
-						if ahead < 10 and math.abs(cp.X - originX - x) < part.Size.X / 2 + 3 then
+						table.insert(blocked, { x = cp.X - originX, half = part.Size.X / 2 + 2 })
+						if ahead < 10 and math.abs(cp.X - originX - x) < part.Size.X / 2 + 2 then
 							mustJump = true
 						end
 					end
@@ -863,7 +863,7 @@ local function bot(player, seconds, noLeap)
 		if bossFolder then
 			for _, part in ipairs(bossFolder:GetChildren()) do
 				if part.Name:find("^Lane") then
-					table.insert(blocked, { x = part.CFrame.Position.X - originX, half = part.Size.X / 2 + 3.5 })
+					table.insert(blocked, { x = part.CFrame.Position.X - originX, half = part.Size.X / 2 + 2.5 })
 				end
 			end
 		end
@@ -877,7 +877,7 @@ local function bot(player, seconds, noLeap)
 		end
 		local target = x
 		if not free(x) and not inAir then
-			for off = 5, 50, 5 do -- couloirs de 14 studs (decor v3) : on cherche jusqu'a ~3,5 couloirs
+			for off = 4, 28, 4 do -- couloirs de 8 studs (decor v3) : on cherche jusqu'a ~3,5 couloirs
 				if free(x + off) then
 					target = x + off
 					break
@@ -1702,8 +1702,8 @@ do
 					and math.abs(camCF.Position.X - rootPos.X) < 4
 			)
 			check(
-				"vue v3 : champ de vision de la vue de course = 50 degres",
-				math.abs(workspace.CurrentCamera.FieldOfView - 50) < 0.01
+				"vue v3 : champ de vision de la vue de course = 55 degres",
+				math.abs(workspace.CurrentCamera.FieldOfView - 55) < 0.01
 			)
 			-- panneau « Continuer ? »
 			UpdateRemote.OnClientEvent:Fire(

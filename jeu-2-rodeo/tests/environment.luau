@@ -159,7 +159,7 @@ check(
 )
 check("qualite : mobile = Low, sinon High", Scenery.qualityFor(true) == "Low" and Scenery.qualityFor(false) == "High")
 check(
-	"zone de jeu du decor = borne du joueur + son rayon + 1 (44) ; falaises au-dela",
+	"zone de jeu du decor = borne du joueur + son rayon + 1 (26) ; falaises au-dela",
 	Scenery.Field == GameConfig.FieldHalf + GameConfig.PlayerRadius + 1
 		and Scenery.Canyon.CONFIG.WallMin > Scenery.Field
 )
@@ -367,7 +367,7 @@ for _, quality in ipairs({ "High", "Low" }) do
 		end
 	end
 end
-check("zero objet de plaine, de sommet ou de falaise dans la zone de jeu (|x| >= 44)", violations == 0)
+check("zero objet de plaine, de sommet ou de falaise dans la zone de jeu (|x| >= 26)", violations == 0)
 check("zero piece de decor non plate dans la zone de jeu (emprise des pieces)", partViolations == 0)
 check("dalles de sol plates (<= 12 cm)", flatTall == 0)
 check("details du plan 1 minuscules (<= 2,5 studs)", tinyBad == 0)
@@ -483,7 +483,7 @@ do
 		end
 	end
 	check("decor : aucune collision avec obstacles, pieces et animaux generes (40 segments)", clash == 0)
-	check("le gameplay reste dans la zone de jeu du decor (obstacles, caisses, animaux <= 44)", stuffMax <= field)
+	check("le gameplay reste dans la zone de jeu du decor (obstacles, caisses, animaux <= 26)", stuffMax <= field)
 end
 
 -- ECLAIRAGE PAR BIOME ---------------------------------------------------------------------------------------------------------------------

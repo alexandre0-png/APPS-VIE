@@ -4,6 +4,7 @@
 local process = require("@lune/process")
 local CameraRig = require("../src/ReplicatedStorage/WildRush/CameraRig")
 local HudLayout = require("../src/ReplicatedStorage/WildRush/HudLayout")
+local Canyon = require("../src/ReplicatedStorage/WildRush/Canyon")
 local ReviveView = require("../src/ReplicatedStorage/WildRush/ReviveView")
 
 local passed, failed = 0, 0
@@ -36,17 +37,25 @@ for _, size in ipairs({ { 390, 844 }, { 430, 932 }, { 820, 1180 }, { 1920, 1080 
 	check(label .. "cavalier au tiers inferieur (y ecran 0.68)", sx ~= nil and sy ~= nil and near(sy, 0.68, 0.01))
 	check(label .. "cavalier centre en largeur", sx ~= nil and near(sx, 0.5, 0.01))
 	check(label .. "distance bornee", rig.Distance >= CameraRig.MinDistance and rig.Distance <= CameraRig.MaxDistance)
-	-- largeur visible au niveau du cavalier : ~44 studs en portrait (>= 8 largeurs de monture de ~5 studs)
-	local lx = CameraRig.project(pose, rig.Aspect, { x = 5 - 22, y = 4, z = -200 })
-	local rx = CameraRig.project(pose, rig.Aspect, { x = 5 + 22, y = 4, z = -200 })
+	-- largeur visible au niveau du cavalier : VisibleWidth (66) studs en portrait = 2 * d * tan(FOV/2) * aspect * profondeur
+	local half = CameraRig.VisibleWidth / 2
+	local lx = CameraRig.project(pose, rig.Aspect, { x = 5 - half, y = 4, z = -200 })
+	local rx = CameraRig.project(pose, rig.Aspect, { x = 5 + half, y = 4, z = -200 })
 	if rig.Portrait then
 		check(
-			label .. "portrait : 44 studs de large tiennent a l'ecran",
+			label .. "portrait : 66 studs de large tiennent a l'ecran",
 			lx ~= nil and rx ~= nil and lx >= -0.01 and rx <= 1.01
 		)
 		check(
-			label .. "portrait : plaine pas trop zoomee (44 studs ~ toute la largeur)",
+			label .. "portrait : plaine pas trop zoomee (66 studs ~ toute la largeur)",
 			rx ~= nil and lx ~= nil and (rx - lx) > 0.9
+		)
+		-- lisibilite : la monture + lasso (5,5 studs) fait au moins ~1/12 de la largeur d'ecran
+		local ax = CameraRig.project(pose, rig.Aspect, { x = 5 - 2.75, y = 4, z = -200 })
+		local bx = CameraRig.project(pose, rig.Aspect, { x = 5 + 2.75, y = 4, z = -200 })
+		check(
+			label .. "portrait : cavalier >= 1/12 de la largeur d'ecran",
+			ax ~= nil and bx ~= nil and bx - ax >= 1 / 12 - 0.005
 		)
 	else
 		check(
@@ -54,6 +63,24 @@ for _, size in ipairs({ { 390, 844 }, { 430, 932 }, { 820, 1180 }, { 1920, 1080 
 			rig.Distance >= CameraRig.MinVisibleDepth / (2 * math.tan(math.rad(rig.Fov) / 2)) - 1e-6
 		)
 	end
+	-- FALAISES TOUJOURS A L'ECRAN : le pied des falaises (au plus etroit, |x| = WallMin, autour du cavalier centre) se projette
+	-- dans l'ecran des deux cotes, quelle que soit la taille d'ecran (portrait mobile comme paysage PC) ; et le bord le plus
+	-- recule (WallMax) n'est pas projete loin hors ecran (le haut des strates reste visible).
+	local C = Canyon.CONFIG
+	for _, dz in ipairs({ 0, -20, 20 }) do
+		local fl = CameraRig.project(pose, rig.Aspect, { x = 5 - C.WallMin, y = 0, z = -200 + dz })
+		local fr = CameraRig.project(pose, rig.Aspect, { x = 5 + C.WallMin, y = 0, z = -200 + dz })
+		check(
+			label .. "pied des falaises (WallMin) a l'ecran des deux cotes (dz " .. dz .. ")",
+			fl ~= nil and fr ~= nil and fl > 0 and fl < 0.5 and fr > 0.5 and fr < 1
+		)
+	end
+	local gl = CameraRig.project(pose, rig.Aspect, { x = 5 - C.WallMax, y = 0, z = -200 })
+	local gr = CameraRig.project(pose, rig.Aspect, { x = 5 + C.WallMax, y = 0, z = -200 })
+	check(
+		label .. "bord le plus recule (WallMax) a l'ecran aussi",
+		gl ~= nil and gr ~= nil and gl > -0.02 and gr < 1.02
+	)
 	-- l'avant de la piste (30 studs devant) est bien visible, dans la moitie haute
 	local _, ay = CameraRig.project(pose, rig.Aspect, { x = 5, y = 4, z = -230 })
 	check(label .. "30 studs devant le cavalier : visible, en haut de l'ecran", ay ~= nil and ay > 0 and ay < 0.5)
@@ -61,7 +88,7 @@ end
 check("portrait detecte", CameraRig.rig(390, 844).Portrait == true and CameraRig.rig(1920, 1080).Portrait == false)
 check(
 	"valeurs absurdes : repli sans erreur",
-	CameraRig.rig(0 / 0, -5).Distance > 0 and CameraRig.rig(nil :: any, nil :: any).Fov == 50
+	CameraRig.rig(0 / 0, -5).Distance > 0 and CameraRig.rig(nil :: any, nil :: any).Fov == 55
 )
 
 -- 2. CAMERA : suivi lisse et anticipation ------------------------------------------------------------------------------
