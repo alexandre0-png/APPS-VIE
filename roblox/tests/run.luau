@@ -675,7 +675,7 @@ check("CINE_IDS : chaque identifiant est un réglage booléen", (function()
 			return false
 		end
 	end
-	return #Config.CINE_IDS == 4
+	return #Config.CINE_IDS == 5 -- lot 24 : + « tour » (visite guidée des 10 lieux)
 end)())
 check("Cinematics : watchdog positif", type(Config.Cinematics.watchdog) == "number" and Config.Cinematics.watchdog > 0)
 
@@ -5476,6 +5476,9 @@ do
 		end
 		if sharedConfig and sharedConfig.HATCH_3D then
 			sharedConfig.HATCH_3D.Enabled = false
+		end
+		if sharedConfig and sharedConfig.Cinematics then
+			sharedConfig.Cinematics.tour = false -- lot 24 : la visite guidée (34 s) occuperait la caméra pendant ce scénario ; elle est testée à part (tests/tour.luau)
 		end
 		for _, name in ipairs({ "Client", "Ambience", "Animations", "Cinematics", "Culling" }) do
 			RT.task.spawn(function()
@@ -11870,7 +11873,7 @@ end)()
 		opts.hook = opts.hook or loopGuard
 		return newRuntime(opts)
 	end }
-	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1", "lot18", "volgardes", "securite", "agenda", "trade", "protections", "activities" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
+	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1", "lot18", "volgardes", "securite", "agenda", "trade", "protections", "activities", "tour" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

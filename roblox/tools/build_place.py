@@ -48,6 +48,7 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("PetAnimCurves", "PetAnimCurves.lua"), ("PetAnimMap", "PetAnimMap.lua"), ("PetAnimMotion", "PetAnimMotion.lua"),  # lot 19 (+ lot 20 : PetAnimMotion) : courbes de combat et espèce -> famille
           ("Hatch3DPlan", "Hatch3DPlan.lua"), ("PetRank", "PetRank.lua"),  # lot 20 : classement des pets (pur)
           ("Trade", "Trade.lua"),  # lot 21 : échanges entre joueurs (règles pures)
+          ("TourPlan", "TourPlan.lua"), ("TooltipsData", "TooltipsData.lua"),  # lot 24 : visite guidée des 10 lieux, infobulles (purs)
           ("HatchFloor", "HatchFloor.lua")]  # éclosion 3D : plancher d'animation par joueur (règle pure, validée par le serveur)  # lot 17 (idée 2) : évolution des pets (règles pures)  # lot 17 (idée 3) : vitrine du pet du jour (règles pures, DataStore injecté)  # lot 17 : onboarding des 5 premières minutes (règles pures)  # lot graphismes : lumière unifiée, styles d'arbres, sol, LOD (planificateur pur)  # lot 13 : duel local, ligues, remise de saison ; lot 14 : classé en direct (règles pures)
 
 def shared():
@@ -101,6 +102,7 @@ game_tree = [
             item("LocalScript", "EggAura", read("StarterPlayerScripts/EggAura.client.lua")),
             item("LocalScript", "EnvAnim", read("StarterPlayerScripts/EnvAnim.client.lua")),  # lot 25 : environnement vivant (client seulement)
             item("LocalScript", "Music", read("StarterPlayerScripts/Music.client.lua")),
+            item("LocalScript", "Tooltips", read("StarterPlayerScripts/Tooltips.client.lua")),  # lot 24 : infobulles (survol, appui long, manette)
             item("LocalScript", "ProtectionsUi", read("StarterPlayerScripts/ProtectionsUi.client.lua")),  # lot 22 : boutique des protections (menu de la base)  # graphismes 9 : musique par zone (muette sans pistes)  # lot graphismes 4 : halos d'œufs, bulles de protection (aucune PointLight)
             item("ModuleScript", "RevealFx", read("StarterPlayerScripts/RevealFx.lua")),
             item("ModuleScript", "SlotFx", read("StarterPlayerScripts/SlotFx.lua")),
