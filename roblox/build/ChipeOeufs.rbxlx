@@ -45723,7 +45723,8 @@ local function vetModel(model, cfg, D)
 		return false, "mesure impossible"
 	end
 	if math.abs(w - D.WIDTH) > D.SIZE_TOLERANCE * D.WIDTH then
-		if w < D.WIDTH / 4 or w > D.WIDTH * 4 then
+		-- FBX Blender importé en centimètres : le modèle arrive ~100 fois trop grand (ex. 650 studs au lieu de 6,4). On accepte de 1/200 à 200 fois la largeur attendue puis on remet à l'échelle.
+		if w < D.WIDTH / 200 or w > D.WIDTH * 200 then
 			return false, "dimensions absurdes (" .. tostring(w) .. " studs)"
 		end
 		local okS = pcall(function()
@@ -47064,7 +47065,8 @@ local function vetModel(model, cfg, D)
 		return false, "mesure impossible"
 	end
 	if math.abs(w - D.WIDTH) > D.SIZE_TOLERANCE * D.WIDTH then
-		if w < D.WIDTH / 4 or w > D.WIDTH * 4 then
+		-- FBX Blender importé en centimètres : le modèle arrive ~100 fois trop grand (ex. 650 studs au lieu de 6,4). On accepte de 1/200 à 200 fois la largeur attendue puis on remet à l'échelle.
+		if w < D.WIDTH / 200 or w > D.WIDTH * 200 then
 			return false, "dimensions absurdes (" .. tostring(w) .. " studs)"
 		end
 		local okS = pcall(function()
