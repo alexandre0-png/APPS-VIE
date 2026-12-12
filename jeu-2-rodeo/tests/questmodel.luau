@@ -89,6 +89,17 @@ end
 check("selecteur de skins : chaque espece dans une seule ile", all)
 check("selecteur de skins : listes courtes (< 31 especes)", biggest > 0 and biggest < #Variants.Species)
 
+-- objectifs en texte simple (sans etoiles ni symboles), milliers et unites en espace insecable
+check(
+	"objectif : texte simple, format unique",
+	Q.formatObjective({ Kind = "RunDistance", Min = 1500, Have = 600, Target = 1500 })
+		== "Distance 1\u{00A0}500\u{00A0}m : 600/1\u{00A0}500"
+)
+check(
+	"objectif : plus de « seuil a venir »",
+	Q.formatObjective({ Kind = "Captures", Have = 3 }) == "Captures : 3"
+)
+
 print(string.format("questmodel : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)

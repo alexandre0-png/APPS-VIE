@@ -147,7 +147,7 @@ local KIND_UNIT = { RunDistance = "\u{00A0}m", RunSurvival = "\u{00A0}s" }
 
 local function thousands(n: number): string
 	local s = tostring(math.max(0, math.floor(n)))
-	local out = s:reverse():gsub("(%d%d%d)", "%1\u{00A0}"):reverse()
+	local out = s:reverse():gsub("(%d%d%d)", "%1" .. ("\u{00A0}"):reverse()):reverse()
 	return (out:gsub("^\u{00A0}", ""))
 end
 

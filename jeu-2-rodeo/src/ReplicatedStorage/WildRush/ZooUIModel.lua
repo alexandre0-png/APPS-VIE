@@ -129,8 +129,9 @@ function Model.number(n)
 	end
 	local negative = n < 0
 	local s = tostring(math.floor(math.abs(n)))
-	local out = s:reverse():gsub("(%d%d%d)", "%1 "):reverse()
-	out = out:gsub("^ ", "")
+	-- espace INSECABLE (U+00A0) : format unique des milliers du jeu, jamais coupe en fin de ligne
+	local out = s:reverse():gsub("(%d%d%d)", "%1" .. ("\u{00A0}"):reverse()):reverse()
+	out = out:gsub("^\u{00A0}", "")
 	return (negative and "-" or "") .. out
 end
 

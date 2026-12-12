@@ -31,9 +31,9 @@ local view = Actions.view(state, { now = T0 + 7200, active = 5 })
 -- formats
 check(
 	"nombre : separateur de milliers",
-	Model.number(12500) == "12 500"
+	Model.number(12500) == "12\u{00A0}500"
 		and Model.number(999) == "999"
-		and Model.number(1234567) == "1 234 567"
+		and Model.number(1234567) == "1\u{00A0}234\u{00A0}567"
 		and Model.number(0) == "0"
 )
 check(
@@ -101,7 +101,7 @@ check(
 )
 check(
 	"resultat : encaissement",
-	Model.resultText({ Ok = true, Action = "collect", Gained = 1234 }) == "Recette encaissée : +1 234 pièces"
+	Model.resultText({ Ok = true, Action = "collect", Gained = 1234 }) == "Recette encaissée : +1\u{00A0}234 pièces"
 )
 check("resultat : nil sans erreur", Model.resultText(nil) == "")
 

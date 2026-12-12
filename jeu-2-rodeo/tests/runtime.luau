@@ -3245,7 +3245,7 @@ do
 			do
 				local unlockLog = rawget(Remotes.ZoneUnlock, "_firedServer")
 				local before = #unlockLog
-				local b = find("OUVRIR 400")
+				local b = find("OUVRIR")
 				if b then
 					b.Activated:Fire()
 				end
@@ -3270,7 +3270,7 @@ do
 				"zoo ui : drapeau ZOO_TABS_ADVANCED = 5 onglets et renommage de retour",
 				tabs.Tab_calendar.Visible == true and zroot:FindFirstChild("NameBox", true) ~= nil
 			)
-			check("zoo ui : solde affiche", zroot:FindFirstChild("Coins").Text:find("100 000") ~= nil)
+			check("zoo ui : solde affiche", zroot:FindFirstChild("Coins").Text:find("100\u{00A0}000") ~= nil)
 			check(
 				"zoo ui : ENCAISSER envoie { action = collect } sans montant",
 				click("ENCAISSER")

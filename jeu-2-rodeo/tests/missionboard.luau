@@ -314,7 +314,7 @@ check(
 )
 check(
 	"glyphes d'etape : coche, numero, cadenas dessine",
-	MapModel.stepGlyph("done", 1) == "✔"
+	MapModel.stepGlyph("done", 1) == "OK"
 		and MapModel.stepGlyph("current", 2) == "2"
 		and MapModel.stepGlyph("locked", 3) == ""
 )
