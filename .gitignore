@@ -2,3 +2,5 @@ obsidian-studio.zip
 vignettes/
 blender-pc.zip
 __pycache__/
+.claude/worktrees/
+*.pyc

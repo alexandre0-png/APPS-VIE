@@ -1,0 +1,30 @@
+{
+ "tex_fourrure": {
+  "id": "86791749182450",
+  "state": "Approved"
+ },
+ "tex_laine": {
+  "id": "136403113666452",
+  "state": "Approved"
+ },
+ "tex_ecailles": {
+  "id": "93820642860204",
+  "state": "Approved"
+ },
+ "arena_gate": {
+  "id": "138412124783112",
+  "state": "Approved"
+ },
+ "pet_mouton_v2": {
+  "id": "138371932629510",
+  "state": "Approved"
+ },
+ "pet_loup_v2": {
+  "id": "115861238371635",
+  "state": "Approved"
+ },
+ "pet_dragon_v2": {
+  "id": "135049940261751",
+  "state": "Approved"
+ }
+}

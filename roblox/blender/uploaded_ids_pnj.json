@@ -1,0 +1,18 @@
+{
+ "npc_enfant_v2": {
+  "id": "128855965774598",
+  "state": "Approved"
+ },
+ "npc_fermier_v2": {
+  "id": "90776600504932",
+  "state": "Approved"
+ },
+ "npc_garde_v2": {
+  "id": "82147975925970",
+  "state": "Approved"
+ },
+ "npc_marchand_v2": {
+  "id": "80445008196571",
+  "state": "Approved"
+ }
+}

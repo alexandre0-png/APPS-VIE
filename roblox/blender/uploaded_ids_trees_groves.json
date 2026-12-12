@@ -1,0 +1,82 @@
+{
+ "tex_feuille": {
+  "id": "123886749424942",
+  "state": "Approved"
+ },
+ "berry_bush_v3": {
+  "id": "136536086400440",
+  "state": "Approved"
+ },
+ "fern_v3": {
+  "id": "131435437129918",
+  "state": "Approved"
+ },
+ "grass_tuft_v3": {
+  "id": "75664114013607",
+  "state": "Approved"
+ },
+ "log_v3": {
+  "id": "112003214612428",
+  "state": "Approved"
+ },
+ "mushroom_v3": {
+  "id": "98444543085476",
+  "state": "Approved"
+ },
+ "stump_v3": {
+  "id": "87227064315207",
+  "state": "Approved"
+ },
+ "sunflower_v3": {
+  "id": "84046266858714",
+  "state": "Approved"
+ },
+ "tree_birch_v3": {
+  "id": "125092638223521",
+  "state": "Approved"
+ },
+ "tree_dead_v3": {
+  "id": "132512193499331",
+  "state": "Approved"
+ },
+ "tree_oak_a_v3": {
+  "id": "139034292998486",
+  "state": "Approved"
+ },
+ "tree_oak_b_v3": {
+  "id": "119910983953478",
+  "state": "Approved"
+ },
+ "tree_pine_v3": {
+  "id": "79831519651590",
+  "state": "Approved"
+ },
+ "tree_round_v3": {
+  "id": "106537343800575",
+  "state": "Approved"
+ },
+ "tree_sakura_v3": {
+  "id": "111804786843055",
+  "state": "Approved"
+ },
+ "clearing": {
+  "id": "75260537370268",
+  "state": "Approved"
+ },
+ "forest_border": {
+  "id": "131458531065484",
+  "state": "Approved"
+ },
+ "grove_mixed": {
+  "id": "78514954506080",
+  "state": "Approved"
+ },
+ "grove_pine": {
+  "id": "119877418923038",
+  "state": "Approved"
+ },
+ "grove_sakura": {
+  "id": "105141433628253",
+  "state": "Approved"
+ }
+}
