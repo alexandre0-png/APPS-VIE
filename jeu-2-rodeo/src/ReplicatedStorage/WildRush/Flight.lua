@@ -1,5 +1,8 @@
 -- Flight : saut-lasso en pleine course, logique PURE (aucun service Roblox, aucun temps client).
--- Cycle : air -> rope -> pull -> done ("captured"), ou air -> done ("missed") si aucune cible n'a ete lassee.
+-- Cycle : air -> rope -> pull -> done ("captured"), ou air -> done ("missed") si aucun animal n'a ete atteint.
+-- v87 : en l'air, le bouton lasso PLONGE vers l'animal le plus proche devant/en dessous (diveTarget, portee DiveRange) ;
+-- au-dessus d'un animal (zone d'accroche Radius), la vitesse horizontale freine (brakeSpeed) et le cavalier se pose dessus
+-- a la fin de l'arc sans rien presser. "missed" n'est plus une defaite : le serveur remet le cavalier en selle.
 -- Le serveur cree l'etat avec Flight.new, l'avance avec Flight.step et applique les evenements (visuels, recompenses).
 
 local Flight = {}
@@ -31,10 +34,53 @@ function Flight.distance(speed: number, cfg): number
 	return math.max(speed, 0) * Flight.airTime(speed, cfg)
 end
 
--- Rayon du cercle de ciblage : diminue avec la distance parcourue (difficulte progressive), jamais sous RangeMin.
+-- Rayon de la zone d'accroche (cercle au sol sous le cavalier) : CatchRadius, diminue avec la distance parcourue
+-- (difficulte progressive), jamais sous RangeMin.
 function Flight.radius(distance: number, cfg): number
 	local f = cfg.Flight
-	return math.max(f.RangeMin, cfg.LassoRange - math.max(distance, 0) * f.RangeShrinkPerStud)
+	local d = finite(distance) and math.max(distance, 0) or 0
+	return math.max(f.RangeMin, f.CatchRadius - d * f.RangeShrinkPerStud)
+end
+
+-- Portee du plongeon (bouton lasso en l'air).
+function Flight.diveRange(cfg): number
+	return cfg.Flight.DiveRange
+end
+
+-- Cible du plongeon : animal non pris le plus proche a moins de range (x multiplicateur d'espece), devant le cavalier ou en
+-- dessous (au plus DiveBehind studs derriere lui ; l'avant de la piste est -Z). nil si aucun.
+function Flight.diveTarget(px: number, pz: number, specs, range: number, mults, cfg)
+	local behind = cfg and cfg.Flight.DiveBehind or 4
+	local best, bestDist = nil, math.huge
+	for _, spec in ipairs(specs) do
+		if not spec.Taken and pz - spec.Z >= -behind then
+			local dx, dz = spec.X - px, spec.Z - pz
+			local d = math.sqrt(dx * dx + dz * dz)
+			local reach = range
+			local m = mults and mults[spec.Name]
+			if finite(m) then
+				reach = range * clamp(m, 1, Flight.RANGE_MULT_MAX)
+			end
+			if d <= reach and d < bestDist then
+				best, bestDist = spec, d
+			end
+		end
+	end
+	return best, bestDist
+end
+
+-- Freinage au-dessus d'un animal : la vitesse est multipliee par BrakeFactor toutes les BrakeTau secondes, sans descendre
+-- sous BrakeFloor x vitesse du saut (speed0). Pur ; jamais NaN.
+function Flight.brakeSpeed(speed: number, speed0: number, dt: number, cfg): number
+	local f = cfg.Flight
+	if not (finite(speed) and finite(speed0) and finite(dt)) or dt <= 0 then
+		return finite(speed) and speed or 0
+	end
+	local floor = math.max(speed0, 0) * f.BrakeFloor
+	if speed <= floor then
+		return speed
+	end
+	return math.max(floor, speed * f.BrakeFactor ^ (dt / f.BrakeTau))
 end
 
 -- Temps de maintien requis pour lancer la corde : plus long pour les especes difficiles a apprivoiser.
@@ -122,7 +168,11 @@ function Flight.new(start, cfg, opts)
 		BaseY = start.Y,
 		Y = start.Y,
 		Height = 0, -- hauteur au-dessus du sol/selle (collisions)
-		Radius = Flight.radius(start.Distance or 0, cfg) * rangeMult,
+		Radius = Flight.radius(start.Distance or 0, cfg) * rangeMult, -- zone d'accroche (freinage, atterrissage)
+		DiveRange = Flight.diveRange(cfg) * rangeMult, -- portee du plongeon
+		Speed0 = speed, -- vitesse du saut (plancher du freinage)
+		BrakeT = 0, -- freinage cumule (borne BrakeMaxTime)
+		Braking = false,
 		HoldTarget = nil,
 		HoldT = 0,
 		HoldNeeded = 0,
@@ -137,7 +187,8 @@ function Flight.new(start, cfg, opts)
 end
 
 -- Avance d'un pas. ctx = { Dir (-1/0/1), Held (bool), Specs (animaux vivants), Animals (AnimalConfig.Animals) }.
--- Retourne la liste des evenements : Candidate (cible possible changee), Rope (corde lancee), Captured, Missed.
+-- Retourne la liste des evenements : Candidate (cible du plongeon changee), Brake (freinage au-dessus d'un animal, On),
+-- Rope (corde lancee ; Landing = pose en fin d'arc), Captured, Missed (retombe : remis en selle par le serveur).
 function Flight.step(state, dt: number, ctx, cfg)
 	local events = {}
 	local f = cfg.Flight
@@ -146,8 +197,23 @@ function Flight.step(state, dt: number, ctx, cfg)
 	end
 	state.T += dt
 
+	local window = state.T >= f.LassoDelay and state.T <= state.Duration + f.Grace - f.LandingGuard
+	if state.Phase == "air" then
+		-- freinage au-dessus d'un animal (zone d'accroche) : jamais au-dessus d'un obstacle ni dans le vide
+		local under = window and Flight.pickTarget(state.X, state.Z, ctx.Specs, state.Radius, ctx.RadiusMults) or nil
+		local braking = under ~= nil and state.BrakeT < f.BrakeMaxTime
+		if braking then
+			state.BrakeT += dt
+			state.Speed = Flight.brakeSpeed(state.Speed, state.Speed0, dt, cfg)
+		end
+		if braking ~= state.Braking then
+			state.Braking = braking
+			table.insert(events, { type = "Brake", On = braking })
+		end
+	end
+
 	if state.Phase == "air" or state.Phase == "rope" then
-		-- avance : vitesse conservee, direction laterale limitee, hauteur parabolique
+		-- avance : vitesse conservee (sauf freinage), direction laterale limitee, hauteur parabolique
 		state.Z -= state.Speed * dt
 		local dir = finite(ctx.Dir) and clamp(ctx.Dir, -1, 1) or 0
 		state.X = clamp(state.X + dir * f.AirSteer * dt, -cfg.FieldHalf, cfg.FieldHalf)
@@ -157,10 +223,9 @@ function Flight.step(state, dt: number, ctx, cfg)
 	end
 
 	if state.Phase == "air" then
-		local window = state.T >= f.LassoDelay and state.T <= state.Duration + f.Grace - f.LandingGuard
 		local candidate = nil
 		if window then
-			candidate = Flight.pickTarget(state.X, state.Z, ctx.Specs, state.Radius, ctx.RadiusMults)
+			candidate = Flight.diveTarget(state.X, state.Z, ctx.Specs, state.DiveRange, ctx.RadiusMults, cfg)
 		end
 		if candidate ~= state.Candidate then
 			state.Candidate = candidate
@@ -169,7 +234,7 @@ function Flight.step(state, dt: number, ctx, cfg)
 		if ctx.Held and candidate then
 			if candidate ~= state.HoldTarget then
 				state.HoldTarget, state.HoldT = candidate, 0
-				state.HoldNeeded = Flight.holdTime(ctx.Animals[candidate.Name], cfg)
+				state.HoldNeeded = Flight.holdTime(ctx.Animals[candidate.Name] or {}, cfg)
 			end
 			state.HoldT += dt
 			if state.HoldT >= state.HoldNeeded then
@@ -181,6 +246,15 @@ function Flight.step(state, dt: number, ctx, cfg)
 			state.HoldT = math.max(0, state.HoldT - dt * f.HoldDecay)
 			if candidate ~= state.HoldTarget then
 				state.HoldTarget, state.HoldT = nil, 0
+			end
+		end
+		if state.Phase == "air" and state.T >= state.Duration then
+			-- fin de l'arc : un animal dans la zone d'accroche sous le cavalier => il se pose dessus (sans rien presser)
+			local landing = Flight.pickTarget(state.X, state.Z, ctx.Specs, state.Radius, ctx.RadiusMults)
+			if landing then
+				state.Target, state.Phase, state.Rope = landing, "rope", 0
+				state.Landing = true
+				table.insert(events, { type = "Rope", Spec = landing, Landing = true })
 			end
 		end
 		if state.Phase == "air" and state.T >= state.Duration + f.Grace then

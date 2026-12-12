@@ -99,9 +99,10 @@ do
 			and Guide.text(Guide.STEPS[1], "Touch") == "Glisse à gauche / droite pour esquiver"
 	)
 	check(
-		"bulle 2 : animal sauvage, maintenir pour le lasso",
-		Guide.text(Guide.STEPS[2], "Touch") == "Animal sauvage : maintiens pour le lasso"
-			and Guide.text(Guide.STEPS[2], "Pc"):find("lasso", 1, true) ~= nil
+		"bulle 2 (v87) : sauter puis lasso en l'air (geste vers le haut, Espace + E, A + X)",
+		Guide.text(Guide.STEPS[2], "Touch") == "Glisse vers le haut, puis touche : lasso"
+			and Guide.text(Guide.STEPS[2], "Pc") == "Espace pour sauter, E pour le lasso"
+			and Guide.text(Guide.STEPS[2], "Pad") == "A pour sauter, X pour le lasso"
 	)
 	check("etape 3 : silencieuse jusqu'a l'arrivee", Guide.text(Guide.STEPS[3], "Pc") == nil)
 	check("fin : « Bravo ! »", Guide.BRAVO == "Bravo !")

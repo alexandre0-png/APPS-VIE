@@ -37,8 +37,8 @@ local GameConfig = {
 	SpeedAccel = 40,
 	SwitchTime = 0.35,
 
-	-- Lasso
-	LassoRange = 22,
+	-- Lasso (cible hors selle, Rules.lassoCheck) : portee ramenee de 22 a 10 studs (retour Studio v87 « zone trop grande »)
+	LassoRange = 10,
 	LassoLeash = 30,
 	LassoCooldown = 0.6,
 	TameTimeScale = 1,
@@ -321,10 +321,12 @@ local GameConfig = {
 		},
 	},
 
-	-- Saut-lasso en pleine course (Flight) : relacher la monture projette le cavalier vers l'avant (duree et hauteur
-	-- selon la vitesse), un cercle de ciblage (LassoRange, retrecit avec la distance) surligne les animaux ; maintenir
-	-- la commande avec une cible dans le cercle lance la corde (HoldScale x TameTime de l'espece), puis le cavalier est
-	-- tire vers l'animal et atterrit dessus. Sans cible a l'atterrissage : chute, fin de partie.
+	-- Saut-lasso en pleine course (Flight), retour Studio v87 : le saut (Espace, glisser vers le haut, R2/A, ou le bouton
+	-- lasso en selle) est TOUJOURS possible, sans cible. En l'air, le bouton lasso (E, clic, toucher, X) PLONGE vers l'animal
+	-- le plus proche devant/en dessous (DiveRange) : corde (RopeTime) puis traction douce (PullMinTime..PullMaxTime), total
+	-- ~0,28-0,4 s. Zone d'accroche (CatchRadius, cercle au sol sous le cavalier) : au-dessus d'un animal, le cavalier freine
+	-- (Brake) et se pose dessus a la fin de l'arc. Sans animal a l'atterrissage : il retombe EN SELLE de sa monture (pas de
+	-- defaite pour un lasso rate ; les obstacles restent mortels en vol).
 	Flight = {
 		AirBase = 0.6,
 		AirPerSpeed = 0.012,
@@ -333,25 +335,32 @@ local GameConfig = {
 		PeakPerSpeed = 0.1,
 		PeakMax = 11,
 		AirSteer = 14, -- vitesse laterale en l'air (studs/s), a l'echelle des couloirs de 8 studs
-		Grace = 0.2, -- delai de grace apres la fin de l'arc : le lasso reste possible (le cavalier glisse) avant la chute
-		HoldDecay = 2, -- le maintien redescend 2x plus vite qu'il ne monte quand on relache ou que la cible sort du cercle
-		FallTime = 0.9, -- duree de la chute montree avant l'ecran de fin
-		LassoDelay = 0.12, -- pas de lasso avant ce delai apres le saut
+		Grace = 0.2, -- delai de grace apres la fin de l'arc : le plongeon reste possible (le cavalier glisse) avant l'atterrissage
+		HoldDecay = 2, -- le maintien redescend 2x plus vite qu'il ne monte quand on relache ou que la cible sort de la zone
+		FallTime = 0.9, -- duree de la chute montree avant l'ecran de fin (chute = defaite, n'arrive plus apres un lasso rate)
+		LassoDelay = 0.12, -- pas de plongeon ni de freinage avant ce delai apres le saut
 		LandingGuard = 0.05, -- ... ni dans les derniers instants
-		HoldScale = 0.1, -- maintien requis = TameTime * HoldScale
-		HoldMin = 0.12,
-		HoldMax = 0.5,
-		RopeTime = 0.18, -- deploiement de la corde
-		PullSpeed = 90,
-		PullMinTime = 0.22,
-		PullMaxTime = 0.55,
-		PullArc = 3,
+		HoldScale = 0.05, -- maintien requis = TameTime * HoldScale (v87 : quasi immediat, 0,08 a 0,15 s)
+		HoldMin = 0.08,
+		HoldMax = 0.15,
+		RopeTime = 0.1, -- deploiement de la corde
+		PullSpeed = 70,
+		PullMinTime = 0.18,
+		PullMaxTime = 0.3,
+		PullArc = 2.5,
 		CannonSpeed = 46, -- vitesse de tir du canon de depart
 		CannonAutoHold = true, -- le premier vol (canon) lance le lasso tout seul : pas de partie perdue en 1 seconde
 		StarterFactor = 0.7, -- l'animal garanti est place a cette fraction de la portee du tir
 		Cooldown = 0.5, -- entre un atterrissage et le saut suivant
-		RangeMin = 14, -- le cercle ne descend jamais sous cette valeur
-		RangeShrinkPerStud = 0.002,
+		CatchRadius = 9, -- zone d'accroche au sol sous le cavalier (v87 : 9 au lieu de ~21,7)
+		RangeMin = 8, -- la zone d'accroche ne descend jamais sous cette valeur
+		RangeShrinkPerStud = 0.0005, -- 9 -> 8 studs apres 2 000 m
+		DiveRange = 16, -- portee du plongeon : animal le plus proche a moins de 16 studs...
+		DiveBehind = 4, -- ... devant ou en dessous (au plus 4 studs derriere le cavalier)
+		BrakeFactor = 0.35, -- au-dessus d'un animal : vitesse horizontale x0,35 toutes les BrakeTau secondes...
+		BrakeTau = 0.2,
+		BrakeFloor = 0.06, -- ... jusqu'a 6 % de la vitesse du saut (presque l'arret)...
+		BrakeMaxTime = 0.9, -- ... pendant au plus 0,9 s cumulees par saut
 		RunawayTime = 1.6, -- l'ancienne monture continue sa course puis disparait
 	},
 
