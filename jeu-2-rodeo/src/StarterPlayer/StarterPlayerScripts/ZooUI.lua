@@ -16,6 +16,17 @@ ZooUI.__index = ZooUI
 
 ZooUI.REFRESH_SECONDS = 8
 ZooUI.MAP_PIXELS = 300
+ZooUI.BASE_Z = 20
+
+-- ZIndex d'un descendant du panneau : BASE_Z + nombre de parents jusqu'a la racine.
+function ZooUI.zFor(instance, root)
+	local depth, node = 0, instance
+	while node ~= nil and node ~= root do
+		depth += 1
+		node = node.Parent
+	end
+	return ZooUI.BASE_Z + depth
+end
 ZooUI.MIN_INTERVAL = 0.2 -- secondes entre deux actions (le serveur ignore en dessous de 0,15 s)
 
 -- Habillage seul (palette et police de Theme, comme WildRushClient) : aucune regle de zoo ne depend d'ici.
@@ -123,12 +134,19 @@ function ZooUI.new(gui, remote, getCoins)
 	root.Position = UDim2.new(0.04, 0, 0.05, 0)
 	root.Size = UDim2.new(0.92, 0, 0.9, 0)
 	root.BackgroundColor3 = BG
-	root.BackgroundTransparency = 0.03
+	root.BackgroundTransparency = 0.1 -- sombre mais jamais opaque : le decor reste devine derriere
 	root.Visible = false
-	root.ZIndex = 20
+	root.ZIndex = ZooUI.BASE_Z
 	root.Parent = gui
 	round(root, 16)
 	self.root = root
+	-- Empilement : sous un ScreenGui en ZIndexBehavior Global, un enfant a ZIndex 1 passe DERRIERE le panneau (ZIndex 20)
+	-- et le joueur ne voit qu'un rectangle noir. Chaque descendant recoit donc BASE_Z + sa profondeur (sans effet en Sibling).
+	root.DescendantAdded:Connect(function(d)
+		if d:IsA("GuiObject") then
+			d.ZIndex = ZooUI.zFor(d, root)
+		end
+	end)
 
 	self.title = label(root, "MON ZOO", UDim2.new(0.03, 0, 0.012, 0), UDim2.new(0.4, 0, 0.065, 0))
 	self.title.Name = "Title"
@@ -140,7 +158,7 @@ function ZooUI.new(gui, remote, getCoins)
 		{ color = GOLD, align = Enum.TextXAlignment.Right }
 	)
 	self.coinsLabel.Name = "Coins"
-	local close = button(root, "X", UDim2.new(0.9, 0, 0.012, 0), UDim2.new(0.08, 0, 0.065, 0), RED, true, function()
+	local close = button(root, "✕", UDim2.new(0.9, 0, 0.012, 0), UDim2.new(0.08, 0, 0.065, 0), RED, true, function()
 		self:Close()
 	end)
 	close.Name = "Close"
@@ -185,6 +203,38 @@ function ZooUI.new(gui, remote, getCoins)
 
 	self.message = label(root, "", UDim2.new(0.03, 0, 0.9, 0), UDim2.new(0.94, 0, 0.08, 0), { color = MESSAGE })
 	self.message.Name = "Message"
+
+	-- Panneau d'etat (chargement / indisponible) : texte lisible et bouton « Réessayer », jamais un cadre vide.
+	local stateFrame = Instance.new("Frame")
+	stateFrame.Name = "State"
+	stateFrame.Position = UDim2.new(0.1, 0, 0.25, 0)
+	stateFrame.Size = UDim2.new(0.8, 0, 0.45, 0)
+	stateFrame.BackgroundColor3 = ROW
+	stateFrame.BackgroundTransparency = 0.1
+	stateFrame.Visible = false
+	stateFrame.Parent = root
+	round(stateFrame, 12)
+	self.stateFrame = stateFrame
+	self.stateText = label(
+		stateFrame,
+		"",
+		UDim2.new(0.05, 0, 0.08, 0),
+		UDim2.new(0.9, 0, 0.5, 0),
+		{ align = Enum.TextXAlignment.Center }
+	)
+	self.stateText.Name = "StateText"
+	self.retryButton = button(
+		stateFrame,
+		"Réessayer",
+		UDim2.new(0.3, 0, 0.68, 0),
+		UDim2.new(0.4, 0, 0.22, 0),
+		BLUE,
+		true,
+		function()
+			self:Retry()
+		end
+	)
+	self.retryButton.Name = "Retry"
 	return self
 end
 
@@ -206,13 +256,38 @@ function ZooUI:Send(request)
 	return true
 end
 
-function ZooUI:Open()
-	self.open = true
-	self:SetMessage("")
-	self.root.Visible = true
+-- Secondes ecoulees depuis l'ouverture (ou la derniere tentative) sans vue recue.
+function ZooUI:Waited()
+	return os.clock() - (self.openedAt or os.clock())
+end
+
+-- Apres VIEW_TIMEOUT sans vue, le panneau passe de « chargement » a « indisponible » (avec Réessayer).
+function ZooUI:WatchTimeout()
+	local token = self.token
+	task.delay(Model.VIEW_TIMEOUT + 0.05, function()
+		if self.open and self.token == token and self.view == nil then
+			self:Render()
+		end
+	end)
+end
+
+function ZooUI:Retry()
+	self.view = nil
+	self.openedAt = os.clock()
 	self:Send({ action = "view" })
 	self:Render()
+	self:WatchTimeout()
+end
+
+function ZooUI:Open()
+	self.open = true
+	self.openedAt = os.clock()
+	self:SetMessage("")
+	self.root.Visible = true
 	self.token += 1
+	self:Send({ action = "view" })
+	self:Render()
+	self:WatchTimeout()
 	local token = self.token
 	task.spawn(function()
 		while self.open and self.token == token do
@@ -337,15 +412,19 @@ function ZooUI:RenderNow()
 		b.BackgroundColor3 = id == self.tab and GREEN or BLUE
 	end
 	self:Clear()
-	if not self.view then
-		self.title.Text = "MON ZOO"
-		self:Row(0, "Chargement du zoo…")
+	local state = Model.panelState(self.view, self:Waited())
+	local ready = state.Kind == "ready"
+	self.tabBar.Visible = ready
+	self.content.Visible = ready
+	self.stateFrame.Visible = not ready
+	if not ready then
+		self.title.Text = state.Title
+		self.stateText.Text = state.Text
+		self.retryButton.Visible = state.CanRetry
 		return
 	end
-	if self.view.Failed then
-		self.title.Text = "MON ZOO"
-		self:Row(0, "Sauvegarde du zoo indisponible : actions désactivées pour protéger ta progression.")
-		return
+	if state.Banner then
+		self:Row(-1, state.Banner, nil, 30)
 	end
 	if self.tab == "menu" then
 		self:RenderMenu()

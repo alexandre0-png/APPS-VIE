@@ -320,8 +320,15 @@ rawset(Players, "_ext", {
 local renderSteps = {}
 local Heartbeat = newSignal()
 local RunService = Inst.new("RunService")
+local studioFlag = nil -- RunService:IsStudio() : nil = methode absente (comportement historique du faux), true / false sinon
 rawset(RunService, "_ext", {
 	Heartbeat = Heartbeat,
+	IsStudio = function()
+		if studioFlag == nil then
+			error("IsStudio absent du faux runtime")
+		end
+		return studioFlag
+	end,
 	BindToRenderStep = function(_, name, _, fn)
 		renderSteps[name] = fn
 	end,
@@ -337,19 +344,38 @@ local dsData = {}
 local dsFail = false
 local dsFailName = nil -- panne limitee a un seul store (profil seul en echec, zoo lisible)
 local dsWrites = 0
+local dsDenied = false -- Studio sans acces API : toute lecture / ecriture leve StudioAccessToApisNotAllowed
+local dsWriteAttempts = 0 -- appels UpdateAsync / SetAsync, REUSSIS OU NON (le mode temporaire doit rester a zero)
+local dsAttemptKeys = {} -- cles visees par ces appels (d'anciens joueurs du banc peuvent encore sauvegarder)
 local DataStoreService = Inst.new("DataStoreService")
 rawset(DataStoreService, "_ext", {
 	GetDataStore = function(_, name)
 		dsData[name] = dsData[name] or {}
 		local t = dsData[name]
 		return {
+			SetAsync = function(_, key)
+				dsWriteAttempts += 1
+				dsAttemptKeys[tostring(key)] = true
+				error("SetAsync inattendu dans le faux runtime")
+			end,
 			GetAsync = function(_, key)
+				if dsDenied then
+					error(
+						"StudioAccessToApisNotAllowed: Studio access to APIs is not allowed. API: GetAsync, Data Store: "
+							.. name
+					)
+				end
 				if dsFail or dsFailName == name then
 					error("DataStore panne simulee")
 				end
 				return t[key] and table.clone(t[key]) or nil
 			end,
 			UpdateAsync = function(_, key, fn)
+				dsWriteAttempts += 1
+				dsAttemptKeys[tostring(key)] = true
+				if dsDenied then
+					error("StudioAccessToApisNotAllowed: Studio access to APIs is not allowed. API: UpdateAsync")
+				end
 				if dsFail then
 					error("DataStore panne simulee")
 				end
@@ -5519,6 +5545,155 @@ do
 	)
 	leave(p)
 	advance(1)
+end
+
+-- SCENARIO 8 : mode test Studio (profil temporaire) ------------------------------------------------------------------
+
+do
+	local function last(player, action)
+		local all = events(player, action)
+		return all[#all] and all[#all][3]
+	end
+	local function coinsOf(player)
+		fire(Remotes.ProgressRequest, player)
+		advance(0.4)
+		return lastProgress(player).Coins
+	end
+	local savedPause = GameConfigModule.Pause.Zoo
+	GameConfigModule.Pause.Zoo = false
+
+	-- (a) Studio + API refusee : profil temporaire, jouable, jamais ecrit
+	local function attempted(userId)
+		return dsAttemptKeys["Player_" .. userId] == true or dsAttemptKeys["Zoo_" .. userId] == true
+	end
+	studioFlag, dsDenied, dsWriteAttempts = true, true, 0
+	local s1 = join(7001, "Studiette")
+	advance(8) -- 2 essais de lecture (0,5 s) puis profil temporaire
+	local loaded = last(s1, "Loaded")
+	check(
+		"Studio + API refusee : profil temporaire, pas d'echec (SaveFailed=false, Ephemeral=true)",
+		loaded ~= nil and loaded.SaveFailed == false and loaded.Ephemeral == true
+	)
+	fire(Remotes.ZooAction, s1, { action = "view" })
+	advance(0.4)
+	local v = last(s1, "ZooView")
+	check(
+		"Studio temporaire : vue du zoo exploitable (Failed=false, Ephemeral=true, menu present)",
+		v ~= nil and v.Failed == false and v.Ephemeral == true and type(v.Menu) == "table"
+	)
+	local c0 = coinsOf(s1)
+	fire(Remotes.ZooAction, s1, { action = "calendarReward", day = 1 })
+	advance(0.5)
+	local r = last(s1, "ZooResult")
+	check("Studio temporaire : recompense du calendrier accordee en memoire", r ~= nil and r.Ok == true)
+	check("Studio temporaire : pieces creditees en memoire", coinsOf(s1) > c0)
+	advance(130) -- sauvegardes automatiques (60 s) et boucle du garde de verrou
+	check("Studio temporaire : session toujours connectee (aucune expulsion par le garde)", s1.Parent == Players)
+	check("Studio temporaire : aucun UpdateAsync / SetAsync tente en 2 minutes", not attempted(7001))
+	leave(s1)
+	advance(5)
+	check("Studio temporaire : aucune ecriture au depart du joueur (flush)", not attempted(7001))
+
+	-- (b) HORS Studio, meme panne : securite inchangee (profil en echec, credits refuses, rien d'ecrit)
+	studioFlag, dsWriteAttempts = false, 0
+	local s2 = join(7002, "Serveur")
+	advance(60)
+	loaded = last(s2, "Loaded")
+	check(
+		"hors Studio + lecture impossible : profil en echec (SaveFailed=true, Ephemeral=false)",
+		loaded ~= nil and loaded.SaveFailed == true and loaded.Ephemeral == false
+	)
+	fire(Remotes.ZooAction, s2, { action = "calendarReward", day = 1 })
+	advance(0.5)
+	r = last(s2, "ZooResult")
+	check(
+		"hors Studio + echec : recompense refusee (save_unavailable)",
+		r ~= nil and r.Ok == false and r.Reason == "save_unavailable"
+	)
+	leave(s2)
+	advance(5)
+	check("hors Studio + echec : aucune ecriture", not attempted(7002))
+	-- IsStudio absent (faux runtime historique) : jamais de mode temporaire
+	studioFlag, dsWriteAttempts = nil, 0
+	local s3 = join(7003, "Inconnu")
+	advance(60)
+	loaded = last(s3, "Loaded")
+	check("IsStudio indisponible : profil en echec, jamais temporaire", loaded ~= nil and loaded.SaveFailed == true)
+	leave(s3)
+	advance(5)
+
+	-- (c) Studio AVEC acces API : profil normal (le mode temporaire ne se declenche pas sans echec de lecture)
+	studioFlag, dsDenied, dsWriteAttempts = true, false, 0
+	local s4 = join(7004, "Normale")
+	advance(2)
+	loaded = last(s4, "Loaded")
+	check(
+		"Studio + API disponible : profil normal (Ephemeral=false, SaveFailed=false)",
+		loaded ~= nil and loaded.SaveFailed == false and loaded.Ephemeral == false
+	)
+	leave(s4)
+	advance(5)
+	check("Studio + API disponible : le profil normal est bien ecrit", attempted(7004))
+
+	-- (d) Interface ZooUI (vrai script client sur faux Instances) : toujours un etat lisible, jamais un cadre vide
+	do
+		local uiSource = fs.readFile("src/StarterPlayer/StarterPlayerScripts/ZooUI.lua")
+		local ZooUI = luau.load(uiSource, { debugName = "ZooUI", environment = withScript(WildRushFolder) })()
+		local gui = Inst.new("ScreenGui")
+		local remote = Inst.new("RemoteEvent")
+		local ui = ZooUI.new(gui, remote, function()
+			return 0
+		end)
+		local function text(name)
+			local o = ui.root:FindFirstChild(name, true)
+			return o and o.Text or nil
+		end
+		ui:Open()
+		check(
+			"ZooUI : ouverture = chargement lisible",
+			ui.stateFrame.Visible == true and ui.stateText.Text == "Chargement du zoo…"
+		)
+		check(
+			"ZooUI : onglets et contenu masques pendant le chargement",
+			ui.tabBar.Visible == false and ui.content.Visible == false
+		)
+		check("ZooUI : demande de vue envoyee", #rawget(remote, "_firedServer") >= 1)
+		advance(4.5) -- aucune vue : delai de 4 s
+		check(
+			"ZooUI : sans vue apres 4 s = Zoo indisponible + titre ZOO",
+			ui.stateText.Text == "Zoo indisponible : la sauvegarde n'a pas pu être chargée"
+				and ui.title.Text == "ZOO"
+				and ui.retryButton.Visible == true
+		)
+		local sent = #rawget(remote, "_firedServer")
+		ui:Retry()
+		check(
+			"ZooUI : Réessayer renvoie une demande et repasse en chargement",
+			#rawget(remote, "_firedServer") == sent + 1 and ui.stateText.Text == "Chargement du zoo…"
+		)
+		ui:OnView({ Failed = true })
+		check(
+			"ZooUI : vue en echec = Zoo indisponible (pas de rectangle vide)",
+			ui.stateFrame.Visible == true and ui.stateText.Text:find("Zoo indisponible", 1, true) ~= nil
+		)
+		check("ZooUI : fond semi-transparent (pas opaque)", ui.root.BackgroundTransparency >= 0.05)
+		check(
+			"ZooUI : empilement des enfants au-dessus du fond (ZIndex > racine)",
+			ZooUI.zFor(ui.title, ui.root) > ui.root.ZIndex
+				and ZooUI.zFor(ui.stateText, ui.root) > ZooUI.zFor(ui.stateFrame, ui.root)
+		)
+		local good = last(s1, "ZooView") -- vue reelle du serveur (mode test Studio)
+		ui:OnView(good)
+		check(
+			"ZooUI : vue valide = contenu visible, etat masque",
+			ui.content.Visible == true and ui.tabBar.Visible == true and ui.stateFrame.Visible == false
+		)
+		check("ZooUI : mode test Studio = banniere dans le panneau", ui.content:FindFirstChild("Row-1") ~= nil)
+		ui:Close()
+		check("ZooUI : fermeture", ui.root.Visible == false and text("Title") ~= nil)
+	end
+	studioFlag = nil
+	GameConfigModule.Pause.Zoo = savedPause
 end
 
 for _, fn in ipairs(closeFns) do

@@ -2335,6 +2335,7 @@ local function onCharacter(player, character)
 			Coins = profile.Data.Coins,
 			Best = profile.Data.BestDistance,
 			SaveFailed = profile.Failed,
+			Ephemeral = profile.Ephemeral == true,
 			ZooPaused = GameConfig.Pause.Zoo,
 		})
 		Tutorial.push(player)
@@ -2417,6 +2418,7 @@ local function onPlayerAdded(player)
 				Coins = profile.Data.Coins,
 				Best = profile.Data.BestDistance,
 				SaveFailed = profile.Failed,
+				Ephemeral = profile.Ephemeral == true,
 				ZooPaused = GameConfig.Pause.Zoo,
 			})
 			Progress.push(player)
@@ -2489,7 +2491,7 @@ do
 			-- verrou de session non confirme : recu mis en attente (NotProcessedYet), rejoue a la reprise du verrou
 			canCredit = function(userId)
 				local p = Players:GetPlayerByUserId(userId)
-				return p ~= nil and DataService.canCredit(p)
+				return p ~= nil and not DataService.isEphemeral(p) and DataService.canCredit(p) -- mode test Studio : aucun achat reel
 			end,
 			dataOf = function(userId)
 				local p = Players:GetPlayerByUserId(userId)
