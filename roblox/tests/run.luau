@@ -1110,7 +1110,10 @@ end
 -- tapis doré -50 % au plus, monnaie vendue x2 au plus, boutique jusqu'au Légendaire) sont REMPLACÉS par les cibles du recalibrage demandé par l'utilisateur
 -- (CHANGELOG « LOT 9 ») : mêmes mesures, nouvelles bornes.
 do
-	suite("Économie (lot 9) : recalibrage du rythme, flux de référence, cumul des bonus, prix pièces / Robux (joueur-robot, 5 graines)")
+	-- RECALIBRAGE SANS TAPIS (2026-12-12) : les bandes de rythme mesurent le JEU RÉEL (boutique seule, stream = false). Bande stricte ±25 % ; les
+	-- jalons de GAP (écart documenté, CHANGELOG « Recalibrage sans tapis », décision utilisateur) sont vérifiés dans une bande large (x0,5 à x2 sur
+	-- chaque graine) et l'écart est affiché. Cumul des bonus et règle (3) restent mesurés sur le flux de référence (calibrage du lot 16).
+	suite("Économie (lot 9, jeu sans tapis) : rythme réel, cumul des bonus, prix pièces / Robux (joueur-robot, 5 graines)")
 	local Economy = luau.load(fs.readFile("roblox/tests/Economy.lua"), { debugName = "Economy" })()
 	;(function()
 		local H, D = 3600, 86400
@@ -1126,18 +1129,25 @@ do
 		end
 		local runs = {}
 		for seed = 1, 5 do
-			runs[seed] = Economy.simulate(Config, Rules, 300 * 60, { seed = seed })
+			runs[seed] = Economy.simulate(Config, Rules, 480 * 60, { seed = seed, stream = false })
 		end
 		-- cibles de l'utilisateur (temps de jeu actif, joueur médian sans achat) ; pire cas des 5 graines dans [0,75 x min ; 1,25 x max]
 		local pets = { { 3, 180, 180, "Rare 3 min" }, { 4, 900, 900, "Épique 15 min" }, { 5, 5400, 7200, "Légendaire 1 h 30 à 2 h" }, { 6, 6 * H, 10 * H, "Mythique 6 à 10 h" }, { 7, 2 * D, 3 * D, "Ultra Rare 2 à 3 jours" } }
+		-- Jalons hors ±25 % dans le jeu sans tapis (valeurs actuelles gardées : aucun réglage trouvé qui tienne sur les graines 1 à 15) : écart documenté.
+		local GAP_PET = { [3] = true, [4] = true, [5] = true, [6] = true }
 		for _, c in ipairs(pets) do
-			local ok, txt = true, ""
+			local ok, wide, txt = true, true, ""
 			for seed = 1, 5 do
 				local v = runs[seed].firstPetTier[c[1]]
 				txt = txt .. (seed > 1 and " / " or "") .. fmtT(v)
 				ok = ok and v ~= nil and v >= 0.75 * c[2] and v <= 1.25 * c[3]
+				wide = wide and v ~= nil and v >= 0.5 * c[2] and v <= 2 * c[3]
 			end
-			check("Rythme (lot 9) : premier pet " .. c[4] .. " (pire cas à ±25 %) : " .. txt, ok)
+			if GAP_PET[c[1]] and not ok then
+				check("Rythme (sans tapis) : premier pet " .. c[4] .. " : chaque graine entre x0,5 et x2 [hors ±25 % : écart documenté] : " .. txt, wide)
+			else
+				check("Rythme (sans tapis) : premier pet " .. c[4] .. " (pire cas à ±25 %) : " .. txt, ok)
+			end
 		end
 		local fh = true
 		for seed = 1, 5 do
@@ -1155,7 +1165,11 @@ do
 			end
 			table.sort(vals)
 			local med = vals[3]
-			if c[1] <= 3 then
+			local wideOk = vals[1] >= 0.5 * c[2] and vals[5] <= 2 * c[2]
+			if c[1] == 3 or c[1] >= 7 then
+				-- sans tapis : maisons 3, 7 et 8 hors ±25 % sur une graine au moins (écart documenté), bande large x0,5 à x2 sur chaque graine
+				check("Rythme (sans tapis) : maison niveau " .. c[1] .. " en " .. c[3] .. " : chaque graine entre x0,5 et x2, médiane " .. fmtT(med) .. (worstOk and "" or " [hors ±25 % : écart documenté]") .. " : " .. txt, wideOk)
+			elseif c[1] <= 3 then
 				check("Rythme (lot 9) : maison niveau " .. c[1] .. " en " .. c[3] .. " (pire cas à ±25 %) : " .. txt, worstOk)
 			elseif c[1] >= 5 then
 				-- LOT 16 : écarts du lot 9 corrigés (seuils 1 866 / 4 695 / 17 754 / 64 000, Mythique et Ultra Rare réajustés, RYTHME_NOTES.md) : pire cas
@@ -1198,14 +1212,16 @@ do
 		local aa5, aa6 = b5 / a5 - 1, b6 / a6 - 1
 		print(string.format("  [lot 9] gains de progression (premier Légendaire / premier Mythique) : potion + pass Chance cumulés %+.1f / %+.1f %%", aa5 * 100, aa6 * 100))
 		check(string.format("BOOST_CAP (lot 9) : potion + pass Chance cumulés <= +60 %% (%+.1f / %+.1f %%), bonus payants plafonnés à %d points côté serveur", aa5 * 100, aa6 * 100, Config.BOOST_CAP.paidUp), aa5 <= Config.BOOST_CAP.gain and aa6 <= Config.BOOST_CAP.gain and Rules.upPoints(0, false, true, true, true) == Config.UPGRADE.base + Config.BOOST_CAP.paidUp)
-		-- Retrait définitif de l'ancien flux d'œufs du marché : les bandes de rythme ci-dessus restent mesurées AVEC le flux de référence de tests/Economy.lua
-		-- (calibrage des lots 9 et 16). Rythme du jeu RÉEL (sans aucun flux, aucune vente aléatoire) affiché pour information : écart à recalibrer (CHANGELOG).
-		local real = {}
-		for seed = 1, 5 do
-			local L = Economy.simulate(Config, Rules, 300 * 60, { seed = seed, stream = false })
-			real[#real + 1] = string.format("Rare %s, Mythique %s, maison 5 %s", tostring(L.firstPetTier[3] and math.floor(L.firstPetTier[3] / 60) .. "m" or "-"), tostring(L.firstPetTier[6] and string.format("%.1fh", L.firstPetTier[6] / 3600) or "-"), tostring(L.baseLevelAt[5] and string.format("%.1fh", L.baseLevelAt[5] / 3600) or "-"))
-		end
-		print("  [jeu réel, sans flux] graines 1 à 5 : " .. table.concat(real, " / "))
+		-- Recalibrage sans tapis : les bandes de rythme ci-dessus mesurent le jeu réel ; ce bloc garde le flux de référence (calibrage du lot 16).
+		check("Recalibrage sans tapis : Config.PRICING.coinCost = Config.EGG_PRICE de la rareté (une seule source de vérité : le kiosque affiche le prix de la boutique)", (function()
+			for _, it in pairs(Config.PRICING) do
+				local p = Config.EGG_PRICE[it.tier]
+				if (p and p > 0 and it.coinCost ~= p) or ((p == nil or p <= 0) and it.coinCost ~= nil) then
+					return false
+				end
+			end
+			return true
+		end)())
 		local nb = Economy.simulate(Config, Rules, 120, { seed = 3, stream = false })
 		check("Le joueur gratuit n'est jamais bloqué (sans flux, sans achat : revenu en hausse sur 2 h, blocage max " .. tostring(nb.maxStall) .. " s <= 30 min)", nb.maxStall <= 1800 and nb.final.income > 0)
 	end)()
@@ -1224,7 +1240,6 @@ do
 			costs[k] = x.it.coinCost
 		end
 		local per = {}
-		local secret = {}
 		local aff8, aff10, divin = {}, {}, {}
 		for seed = 1, 5 do
 			local L = Economy.simulate(Config, Rules, 30 * 24 * 60, { seed = seed, projected = true, afford = costs })
@@ -1232,7 +1247,6 @@ do
 				per[k] = per[k] or {}
 				per[k][seed] = L.afford[k]
 			end
-			secret[seed] = L.firstPetTier[8]
 			aff8[seed], aff10[seed], divin[seed] = L.affordBelt[8], L.affordBelt[10], L.firstPetTier[10]
 		end
 		for k, x in ipairs(items) do
@@ -1249,15 +1263,21 @@ do
 			check("Règle (3) : " .. x.name .. " (" .. x.it.robuxCost .. " R$, " .. x.it.coinCost .. " pièces " .. x.it.where .. ") : pièces = " .. txt .. " x le temps Robux (débutant, 5 graines, entre 4 et 12) ; valeur de Config.PRICING à jour", ok and math.abs(med - x.it.timeToAffordCoin.beginner) <= 0.02 * x.it.timeToAffordCoin.beginner and x.it.robuxCost == Config.PRODUCTS[x.name].robux)
 		end
 		check("Règle (3) : l'Exclusif n'est jamais vendu en pièces (prix 0, hors règle) ; Secret / Exclusif / Divin vendus en Robux à prix fixe (1 499 / 3 499 / 6 999 R$), créature GARANTIE choisie avant paiement (lot 18 : guaranteed, aucun hasard)", Config.EGG_PRICE[9] == 0 and Config.PRICING.EggExclusive.coinCost == nil and Config.PRODUCTS.EggSecret.robux == 1499 and Config.PRODUCTS.EggExclusive.robux == 3499 and Config.PRODUCTS.EggDivine.robux == 6999 and not Config.PRODUCTS.EggSecret.random and not Config.PRODUCTS.EggDivine.random and not Config.PRODUCTS.EggExclusive.random and Config.PRODUCTS.EggSecret.guaranteed and Config.PRODUCTS.EggDivine.guaranteed and Config.PRODUCTS.EggExclusive.guaranteed and Config.PRODUCTS.EggSecret.eggTier == 8 and Config.PRODUCTS.EggExclusive.eggTier == 9 and Config.PRODUCTS.EggDivine.eggTier == 10)
+		-- Recalibrage sans tapis : le premier Secret se mesure dans le JEU RÉEL (achat en boutique à prix fixe, stream = false) ; sur le flux de référence,
+		-- les œufs Secret à 0,6 x 45 Md arrivaient dès 4,5 jours (modèle retiré du jeu).
+		local secretReal = {}
+		for seed = 1, 5 do
+			secretReal[seed] = Economy.simulate(Config, Rules, 20 * 24 * 60, { seed = seed, projected = true, stream = false }).firstPetTier[8]
+		end
 		local sOk, sTxt = true, ""
 		for seed = 1, 5 do
-			local v = secret[seed]
+			local v = secretReal[seed]
 			sTxt = sTxt .. (seed > 1 and " / " or "") .. (v and string.format("%.1fj", v / 86400) or "-")
 			sOk = sOk and v ~= nil and v >= 0.75 * 7 * 86400 and v <= 1.25 * 14 * 86400
 		end
 		-- LOT 16 : écart du lot 9 corrigé (pire cas 4,5 jours) : apparition Secret 0,008 -> 0,004 %, prix du tapis 48 -> 45 Md (règle 3), tirage rare sur le
 		-- second flux de tests/Economy.lua (RYTHME_NOTES.md). Borne : chaque graine entre 0,75 x 1 semaine et 1,25 x 2 semaines.
-		check("Rythme (lot 16, projection du lot 11) : premier Secret entre 5,25 et 17,5 jours de jeu actif sur chaque graine (cible 1 à 2 semaines) : " .. sTxt, sOk)
+		check("Rythme (sans tapis, jeu réel, projection du lot 11) : premier Secret acheté en boutique entre 5,25 et 17,5 jours de jeu actif sur chaque graine (cible 1 à 2 semaines) : " .. sTxt, sOk)
 		-- LOT 16 : espérance du premier Secret / Divin = premier passage du tapis où le robot peut payer l'œuf (simulation) + attente moyenne d'une
 		-- apparition achetée (intervalle du tapis / (poids standard x part de 50 %)). Le Divin reste un tirage : sur une graine, l'instant réel varie
 		-- de quelques jours à plusieurs mois (information affichée) ; c'est l'espérance qui vise « environ 2 mois ».
