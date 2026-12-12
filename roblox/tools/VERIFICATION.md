@@ -1,0 +1,66 @@
+# Vérifications : ce qui est exécuté, relu ou à tester
+
+À lancer depuis la racine du dépôt. Colonne « Statut » = état lors de la dernière passe (2026-11-12).
+
+| Outil | Commande | Statut |
+|---|---|---|
+| Contrôle automatique du projet (syntaxe Luau via le compilateur officiel, classes / enums / membres Roblox contre le dump de l'API, cohérence des Remotes, variables inutilisées, place à jour) | `python3 roblox/tools/check.py` | **Exécuté, 0 problème.** Testé en injectant 6 erreurs volontaires : toutes détectées. |
+| Détection des API dépréciées (classes, membres du dump officiel, appels globaux `wait` / `spawn` / `delay` / `LoadCharacter`) | `python3 roblox/tools/check.py` (inclus) | **Exécuté.** A détecté `Player:LoadCharacter` (corrigé). Testé en injectant des usages dépréciés : détectés. |
+| Construction de la place `.rbxlx` | `python3 roblox/tools/build_place.py` | **Exécuté.** XML valide, sources identiques aux fichiers. Non ouverte dans Studio. |
+| Formatage stylua (`stylua.toml`) | `stylua roblox/src roblox/tests` | **Non exécuté** : binaire téléchargé mais son exécution est refusée par le contrôle d'autorisation de la session (nouvel essai le 2026-11-12 après consigne de l'utilisateur : refus identique). Le code n'est donc pas passé par stylua. |
+| Lint selene (`selene.toml`) | `selene generate-roblox-std` puis `selene roblox/src` | **Non exécuté** (même raison). |
+| Build Rojo | `rojo build roblox/default.project.json -o roblox/build/ChipeOeufs.rbxl` | **Non exécuté** (même raison). `default.project.json` n'a donc pas été validé par Rojo. |
+| Tests de logique pure (`roblox/tests/run.luau` : `Config` et `Rules`) **avec Lua 5.x via `lupa`** (Lune non disponible ici) | `python3 roblox/tools/run_tests.py` (aussi lancé par `check.py`) | **Exécuté (2026-11-26, lot 10 intégré) : 2712 réussis, 0 échoué** (1104 plus tôt, 454 avant l'ajout des énigmes et des succès, total identique à l'exécution Lune rapportée par l'autre environnement à ce moment-là). Le runner détecte bien un échec (testé en cassant 2 valeurs : 2 échecs signalés, code de sortie 1). Différences avec Lune : Lua 5.x et non Luau, `+=` converti, `luau.load` simulé. |
+| Les mêmes tests avec Lune | `lune run roblox/tests/run.luau` | Exécuté par l'autre environnement (454 réussis à l'époque, selon son rapport ; non relancé avec les nouveaux tests) ; non exécutable ici. |
+| Playtest Roblox Studio (2 joueurs) | voir `publication/LISTING.md` §5 | **Non fait.** Tout ce qui touche au rendu, au réseau, aux DataStore et aux achats n'a été que relu. |
+
+## Passe « éclosion 3D + animations » (2026-12-11, branche claude/jeu1-eclosion-3d)
+
+Outils installés par `scripts/setup-roblox-toolchain.sh` (branche main) dans `~/.roblox-tools/bin`, réellement lancés :
+- `lune run tests/hatch3d.luau` (depuis roblox/) : 134 réussis, 0 échoué (plancher d'animation inclus) ; `python3 roblox/tests/run_hatch3d.py` (lupa) : idem.
+- `lune run roblox/tests/run.luau` (depuis la racine) et `python3 roblox/tools/run_tests.py` : 5532 réussis, 3 échoués (une passe lupa sur trois a touché le garde-fou « 20 s de temps réel » du scénario territoires, lot 4, relancée sans erreur : lenteur machine), tous antérieurs et hors thème (Relance ×2, Alarme du nid).
+- `python3 roblox/tools/check.py` : 9 problèmes, tous antérieurs : 4 modules (CastleHall, GuardAI, Heist, ZoneIntro) absents du manifeste de `build_place.py` (× 2 places) et le test Alarme du nid.
+- `rojo build default.project.json` : OK. `stylua --check` : OK sur les fichiers nouveaux ; écarts antérieurs dans des dizaines de fichiers du dépôt (non reformatés pour ne pas noyer le diff). `selene` : non exécutable (std roblox : API dump non téléchargeable ici).
+
+## Passe « lot 25 ENV : environnement vivant » (2026-12-12)
+
+Réellement lancés (lupa installé dans la session ; stylua, selene, rojo, Lune absents : **non exécutés**) :
+- `python3 roblox/tests/run_envanim.py` : 58 réussis, 0 échec. `python3 roblox/tests/run_envanim.py --mutants` : 6 mutants sur 6 tués (remise en place, plafonds objets / anneaux / émetteurs, drapeau `enabled`, pause `EnvAnimOff`).
+- `python3 roblox/tools/run_tests.py` (suite complète, 5 min 8 s) : 6149 réussis, 0 échoué.
+- `python3 roblox/tools/check.py` et `python3 roblox/tools/build_place.py` : voir le rapport de la mission (relancés après la dernière modification).
+- Non testé : rendu et fluidité dans Studio, sens réel du défilement de la Texture d'eau (hypothèse U = X local, V = Z local).
+
+## Passe « lot 26 : regard des pets, cibles tactiles, infobulles » (2026-12-12)
+
+Réellement lancés (lupa ; stylua, selene, rojo, Lune absents : **non exécutés**) :
+- `python3 roblox/tests/run_lot26.py` : 73 réussis, 0 échec. Mutants faits à la main (copie de travail) : remise exacte (EPS = 0), plafond retiré, flag coupé ignoré, premier appui de « Passer » ignoré : tous détectés.
+- `python3 roblox/tools/run_tests.py` (suite complète, 269 s) : 6279 réussis, 0 échoué (un premier passage avait trouvé une régression `BattleUi` / lot12b, corrigée puis tout relancé).
+- `python3 roblox/tools/check.py` : aucun problème ; `python3 roblox/tools/build_place.py` relancé après la dernière modification de code.
+- Non testé : rendu dans Studio (rotation des pets, sens du lacet sur les modèles Blender, taille réelle des boutons au doigt, infobulles à l'écran).
+
+## Relu seulement (à confirmer dans Studio)
+- Lot graphismes (lumière unifiée, sol, arbres, LOD) : `python3 roblox/tests/run_graphics.py` (54 assertions : palettes, styles d'arbres, plan du sol, budgets, bout en bout dans le vrai Main) **exécuté avec lupa** ; aucun rendu vu. Le LOD client (`LightLod.client.lua`) n'est pas exécuté par le runtime factice.
+
+
+- Révélation, carrousel, style glossy, icônes de richesse, bannières : exécutés de bout en bout (client et serveur) dans le runtime factice et comptés (objets créés = coût annoncé), mais l'aspect réel, les tailles à l'écran et la fluidité sur téléphone ne sont pas vus.
+
+- Démarrage hub et partie : exécutés dans un runtime factice (`tests/FakeRuntime.lua`), pas dans Roblox : proxies universels, pas de physique ni de rendu ; les vrais services (DataStore, MemoryStore, TeleportService, Players) ne sont que simulés.
+
+- Hub et parties : la logique (`Party`) est testée avec un faux TeleportService ; `Hub.server`, `HubWorld`, `HubClient` (zones, MemoryStore, GetFriendsAsync, TeleportAsync réels) ne sont que relus. `ReserveServerAsync` et `TeleportOptions.ReservedServerAccessCode` sont dépréciés dans le dump de l'API et limités à une expérience : voir CHANGELOG.
+- Interface : `Layout` testé sur 10 écrans, mais l'affichage réel (UIScale, insets de sécurité, boutons) n'est pas vu.
+- Carte : le décor est exécuté avec un Roblox factice (pas d'erreur d'exécution, compte de Parts exact), pas rendu. StreamingEnabled non éprouvé avec les scripts clients.
+
+- Mode « Studio sans accès API » : la reconnaissance du message est testée (`Diag`) ; le basculement en mode mémoire dans `Data` n'est que relu.
+- Apparences d'œufs du code (`EggFx`) : données testées (distinctes, plafonds) ; le rendu (anneau, coque scintillante, particules, performance à 10 joueurs) est à voir dans Studio.
+- Carte d'objectif (HUD) : le texte et la progression (`Config.objective`) sont testés ; la mise en page (téléphone, chevauchement avec la bannière d'événement) est à voir dans Studio.
+- Économie : la simulation est un modèle (joueur-robot sans vol, quêtes, événements ni renaissance), pas un test de jeu réel.
+
+- Modèles d'œufs : le chargement réel (`InsertService:LoadAsset`), la disponibilité et l'autorisation des 5 IDs, l'aspect et l'échelle des modèles, le comportement avec les animations de saut/tremblement ; seuls le module `Assets` (chargeur factice) et la configuration sont testés. `dressEgg` (Builder) n'est que relu et vérifié contre le dump de l'API.
+
+- Cinématiques : application des plans à la caméra, interface (barres, légende, boutons), restitution de la caméra en conditions réelles (mort, attaque, déconnexion), position des ancres dans le vrai monde ; seules la logique (`Cinema`), les définitions et la configuration sont testées.
+- Animations : application aux objets Roblox (œufs, visages des pets, barrières, confettis, FOV, menus) ; seules les courbes, le garde-fou et la configuration sont testées.
+- Énigme des runes : prompts, symboles locaux, panneau d'énoncé, validation et récompense (la logique de génération de l'énigme est testée, pas le câblage Roblox).
+- Rendu : éclairage, bloom, couleurs, matériaux, SurfaceGui des panneaux, Fire des torches, placement des modèles sur les pads.
+- Animations locales : pop-in des pets (`ScaleTo`), onde de choc, œuf volant, rayures du tapis, œuf qui blanchit.
+- Sauvegarde : verrou de session, migration de version, nouvelles tentatives, libération du verrou à la sortie.
+- Anti-triche : `PromptButtonHoldBegan` côté serveur, contrôle de vitesse.
