@@ -529,6 +529,7 @@ local function setMount(run, name, animate, fromX, fromZ, variant)
 	run.ChargeT = nil -- une charge ne survit pas au changement de monture
 	run.Variant = variant
 	run.Anger = 0
+	run.Tantrum = nil
 	run.MountSet = run.MountSet or {}
 	run.MountSet[name] = true
 	if animate then
@@ -546,7 +547,21 @@ local function jumpY(run)
 	return 0
 end
 
--- Affichage : monture (galop, secousses de colere, transition) et cavalier ; en vol, seul le cavalier est visible.
+-- Colere pleine : la monture se secoue (cabrage, ruade, tremblement) pendant Rules.TANTRUM_TIME s, puis la jauge repart de
+-- zero. Ce n'est NI une defaite NI une ejection : aucune fin de course, aucune offre de seconde chance, aucune penalite.
+local function startTantrum(run)
+	run.Tantrum = Rules.TANTRUM_TIME
+	run.Anger = 0
+	run.Tantrums = (run.Tantrums or 0) + 1
+	local pos = nil
+	if run.Track then
+		local p = run.Track:WorldPosition(run.X, 0, run.Z)
+		pos = p
+	end
+	UpdateRemote:FireClient(run.Player, "Tantrum", { Duration = Rules.TANTRUM_TIME, Pos = pos })
+end
+
+-- Affichage : monture (galop, agitation, secousse de colere, transition) et cavalier ; en vol, seul le cavalier est visible.
 local function applyVisuals(run)
 	local character = run.Player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -570,18 +585,21 @@ local function applyVisuals(run)
 	local bob = y == 0 and math.abs(math.sin(run.Distance * 0.22)) * 0.35 or 0
 	local pitch = y > 0 and -0.12 or 0
 	local ratio = Rules.angerRatio(run.Anger, animal)
-	local roll = 0
-	if ratio > 0.7 then
-		roll = math.sin(os.clock() * 45) * 0.12 * ((ratio - 0.7) / 0.3)
-	end
+	-- Aucun roulis de colere ecrit ici : un tremblement a 45 rad/s ecrit a 60 Hz puis replique a ~20 Hz arrivait
+	-- sous-echantillonne (repliement) et secouait la monture image par image. Agitation et secousse sont jouees par le
+	-- client (RideAnim, a la frequence d'image) et par les rigs (AnimState « angry » / « buck »).
 	local base = run.Track:WorldPosition(x, y + bob + lift, z)
-	run.Mount:PivotTo(CFrame.new(base) * CFrame.Angles(pitch, 0, roll))
+	run.Mount:PivotTo(CFrame.new(base) * CFrame.Angles(pitch, 0, 0))
+	local tantrum = run.Tantrum ~= nil
+	if run.Mount:GetAttribute("Tantrum") ~= tantrum then
+		run.Mount:SetAttribute("Tantrum", tantrum)
+	end
 	-- etat d'animation (rig Motor6D : AnimalAnimator ; sinon seul le balancement procedural du client s'en sert)
 	local state = "run"
 	if y > 0 then
 		state = "jump"
-	elseif run.Switch then
-		state = "buck" -- changement de monture : la nouvelle monture se cabre
+	elseif run.Switch or run.Tantrum then
+		state = "buck" -- changement de monture (la nouvelle monture se cabre) ou secousse de colere pleine
 	elseif ratio > 0.7 then
 		state = "angry"
 	elseif run.Speed < 1 then
@@ -1103,6 +1121,7 @@ local function reviveRun(run, data, free, reason, byCoins)
 		run.Mount.Parent = run.Track.Folder -- startLeap/fireCannon l'avaient retiree de la scene
 	end
 	run.Anger = 0
+	run.Tantrum = nil
 	run.Z += free and TUTORIAL_BACK or REVIVE_BACK -- le joueur court vers -Z : reculer = Z plus grand
 	if free then
 		run.Speed = 0
@@ -1255,7 +1274,7 @@ local function endRun(run, reason, declined)
 	if not run.Active then
 		return
 	end
-	local deadReason = reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed"
+	local deadReason = reason == "Obstacle" or reason == "Boss" or reason == "Missed" -- colere pleine : jamais (secousse)
 	if run.Tutorial and deadReason then
 		tutorialRetry(run, reason) -- jamais de fin de course ni d'offre Robux pendant l'entrainement
 		return
@@ -1312,7 +1331,8 @@ local function endRun(run, reason, declined)
 				(run.FreezeStart or os.clock()) - (run.StartedAt or os.clock()) - (run.FrozenTotal or 0)
 			),
 			Revived = (run.ReviveUsed or 0) > 0, -- seconde chance utilisee (objectif « sans seconde chance »)
-			Died = reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed",
+			Died = reason == "Obstacle" or reason == "Boss" or reason == "Missed",
+			Tantrums = run.Tantrums or 0, -- secousses de colere pleine (statistique : ni defaite ni penalite)
 			Entitlements = passesOf[player],
 		})
 	end
@@ -1322,8 +1342,8 @@ local function endRun(run, reason, declined)
 		DataService.markDirty(player)
 	end
 
-	-- Ejection : le cavalier est projete (sauf deconnexion/respawn).
-	if reason == "AnimalAngry" or reason == "Obstacle" or reason == "Boss" or reason == "Missed" then
+	-- Ejection : le cavalier est projete (sauf deconnexion/respawn). Jamais pour la colere : elle ne termine pas la course.
+	if reason == "Obstacle" or reason == "Boss" or reason == "Missed" then
 		local root, humanoid = getRoot(player)
 		if root and humanoid then
 			humanoid.PlatformStand = true
@@ -1836,9 +1856,14 @@ local function stepRun(run, dt)
 		end
 	end
 
-	local ejected = false
-	if not flying and not LionBoss.active(run.Boss) and not run.Tutorial then
-		run.Anger, ejected = Rules.stepAnger(run.Anger, dt, animal)
+	-- Colere : jauge visuelle. Pleine => secousse de la monture (Rules.TANTRUM_TIME s), remise a zero, la course CONTINUE.
+	run.Tantrum = Rules.stepTantrum(run.Tantrum, dt)
+	if not flying and not run.Tantrum and not LionBoss.active(run.Boss) and not run.Tutorial then
+		local tantrumNow
+		run.Anger, tantrumNow = Rules.stepAnger(run.Anger, dt, animal)
+		if tantrumNow then
+			startTantrum(run)
+		end
 	end
 
 	run.Track:Animate(os.clock(), run.X, run.Z, dt)
@@ -1913,7 +1938,7 @@ local function stepRun(run, dt)
 		UpdateRemote:FireClient(player, "Zone", GameConfig.ZoneNames[zone] or zone)
 	end
 
-	local reason = Rules.endReason(crashed, ejected)
+	local reason = Rules.endReason(crashed)
 	if flightEnd == "Missed" and not reason and not run.Fall then
 		run.Fall = { T = 0, Speed = run.Speed, StartY = run.Flight and run.Flight.Y or 4 }
 		run.Flight = nil

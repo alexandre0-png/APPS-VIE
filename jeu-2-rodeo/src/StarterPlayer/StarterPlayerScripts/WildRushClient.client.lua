@@ -24,6 +24,7 @@ local EquipSkinRemote = Remotes:WaitForChild("EquipSkin")
 local TouchGesture = require(WildRush:WaitForChild("TouchGesture"))
 local RunSummary = require(WildRush:WaitForChild("RunSummary"))
 local CameraRig = require(WildRush:WaitForChild("CameraRig"))
+local CameraStabilizer = require(WildRush:WaitForChild("CameraStabilizer"))
 local HudLayout = require(WildRush:WaitForChild("HudLayout"))
 local HubCamera = require(WildRush:WaitForChild("HubCamera"))
 local ReviveView = require(WildRush:WaitForChild("ReviveView"))
@@ -147,7 +148,8 @@ do
 end
 local BASE_FOV = CameraRig.BaseFov
 local fovTarget = BASE_FOV
-local shakeUntil = 0
+-- secousse de camera VOLONTAIRE (canon, colere pleine) : sinusoide amortie courte (CameraStabilizer.shake), jamais aleatoire
+local shakeState = CameraStabilizer.new()
 local discovery = nil -- { Pos, Until } : ralenti de decouverte en cours (cosmetique ; la course continue cote serveur)
 local discoveriesThisSession = 0 -- decouvertes d'especes vues par ce client : la premiere a le ralenti long
 local photoMode = false -- prise de photo : vue figee, HUD cache
@@ -2295,8 +2297,12 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 	if cameraSnap then
 		CameraRig.snap(cameraState)
 	end
+	-- cible : pose lissee de RideFX (meme source que la monture et le cavalier, sans balancement cosmetique), mise a jour
+	-- dans la meme image juste avant (RenderPriority.Camera - 2) ; sinon la racine (bateau, ejection, RideFX indisponible)
+	local focus = rideFX and rideFX.Focus
 	local rp = root.Position
-	local pose = CameraRig.step(cameraState, { x = rp.X, y = rp.Y, z = rp.Z }, dt, cameraRigCfg)
+	local target = focus or { x = rp.X, y = rp.Y, z = rp.Z }
+	local pose = CameraRig.step(cameraState, target, dt, cameraRigCfg)
 	local desired = CFrame.lookAt(
 		Vector3.new(pose.Position.x, pose.Position.y, pose.Position.z),
 		Vector3.new(pose.Look.x, pose.Look.y, pose.Look.z)
@@ -2327,8 +2333,9 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 		camera.CFrame = desired -- le lissage est deja fait par CameraRig
 	end
 	cameraSnap = false
-	if os.clock() < shakeUntil then
-		camera.CFrame = camera.CFrame * CFrame.new((math.random() - 0.5) * 1.2, (math.random() - 0.5) * 1.2, 0)
+	local shakeX, shakeY = CameraStabilizer.shakeOffset(shakeState, dt)
+	if shakeX ~= 0 or shakeY ~= 0 then
+		camera.CFrame = camera.CFrame * CFrame.new(shakeX, shakeY, 0)
 	end
 	camera.FieldOfView = camera.FieldOfView + (targetFov - camera.FieldOfView) * math.clamp(dt * 6, 0, 1)
 	-- Focus : sans lui, une camera Scriptable garde le Focus du point d'apparition (lobby / bateau, 160+ studs plus haut) et le
@@ -2790,9 +2797,21 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		end
 	elseif action == "Cannon" then
 		playSound("Cannon")
-		shakeUntil = os.clock() + 0.45
+		CameraStabilizer.shake(shakeState, 0.6, 0.45)
 		fx:Burst(data.Pos)
 		messageLabel.Text = "BOUM ! EN SELLE !"
+	elseif action == "Tantrum" then
+		-- colere pleine : la monture se secoue (RideFX/RideAnim via l'attribut Tantrum) ; la course CONTINUE, jauge a zero
+		CameraStabilizer.shake(shakeState, 0.3, 0.5) -- court et doux
+		setAnger(0)
+		angerText.Text = "ÇA SECOUE !"
+		task.delay(tonumber(data and data.Duration) or 1.2, function()
+			angerText.Text = "COLÈRE"
+		end)
+		if data and typeof(data.Pos) == "Vector3" then
+			fx:Impact(data.Pos) -- petit eclat de cubes et de poussiere aux sabots
+		end
+		messageLabel.Text = "TA MONTURE SE SECOUE ! TIENS BON !"
 	elseif action == "Leap" then
 		playSound("Leap")
 		fx:Begin(data.Radius)

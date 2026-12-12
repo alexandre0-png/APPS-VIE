@@ -804,7 +804,7 @@ advance(1.5)
 check("la course avance (Z diminue)", root.CFrame.Position.Z < startZ - 5)
 check("pas d'erreur pendant la course", #warnings == 0)
 
--- le joueur continue sans rien faire : il finira par heurter un obstacle ou par etre ejecte
+-- le joueur continue sans rien faire : il finira par heurter un obstacle ou par tomber (saut sans cible) ; jamais par la colere
 local ended
 for _ = 1, 120 do
 	advance(1)
@@ -816,12 +816,9 @@ for _ = 1, 120 do
 	fire(Tame, alice, true)
 	fire(Tame, alice, false)
 end
-check("la course se termine (obstacle/colere) en moins de 120 s sans pilotage", ended ~= nil)
+check("la course se termine (obstacle/chute) en moins de 120 s sans pilotage", ended ~= nil)
 if ended then
-	check(
-		"RunEnded : raison valide",
-		ended.Reason == "Obstacle" or ended.Reason == "AnimalAngry" or ended.Reason == "Missed"
-	)
+	check("RunEnded : raison valide (jamais la colere)", ended.Reason == "Obstacle" or ended.Reason == "Missed")
 	check("RunEnded : distance positive", ended.Distance > 0)
 end
 check("aucune erreur de course (pcall Heartbeat)", #warnings == 0)
@@ -1768,6 +1765,32 @@ do
 				"vue v3 : champ de vision de la vue de course = 55 degres",
 				math.abs(workspace.CurrentCamera.FieldOfView - 55) < 0.01
 			)
+			-- colere pleine (client) : secousse annoncee, jauge a zero, petite secousse de camera douce et courte, course continue
+			local angerBar = gui:FindFirstChild("Anger")
+			local angerLbl = angerBar and angerBar:FindFirstChild("Text")
+			for _ = 1, 180 do
+				renderSteps.WildRushCamera(1 / 60) -- camera posee (cavalier immobile dans ce banc)
+			end
+			local calmCF = workspace.CurrentCamera.CFrame
+			UpdateRemote.OnClientEvent:Fire("Tantrum", { Duration = 1.2, Pos = roblox.Vector3.new(0, 0, -50) })
+			advance(0.02)
+			local maxDev = 0
+			for _ = 1, 40 do
+				renderSteps.WildRushCamera(1 / 60)
+				maxDev = math.max(maxDev, (workspace.CurrentCamera.CFrame.Position - calmCF.Position).Magnitude)
+			end
+			check(
+				"secousse (client) : jauge COLERE a zero et libellee « ÇA SECOUE ! »",
+				angerLbl ~= nil
+					and angerLbl.Text == "ÇA SECOUE !"
+					and angerBar:FindFirstChild("Fill").Size.X.Scale == 0
+			)
+			check("secousse (client) : camera secouee doucement (< 0,5 stud)", maxDev > 0.01 and maxDev < 0.5)
+			renderSteps.WildRushCamera(1 / 60)
+			local afterShake = (workspace.CurrentCamera.CFrame.Position - calmCF.Position).Magnitude
+			check("secousse (client) : la camera revient exactement en place (aucun tremblement permanent)", afterShake < 1e-6)
+			advance(1.3)
+			check("secousse (client) : libelle COLÈRE restaure apres la secousse", angerLbl ~= nil and angerLbl.Text == "COLÈRE")
 			-- panneau « Continuer ? »
 			UpdateRemote.OnClientEvent:Fire(
 				"ReviveOffer",
@@ -2412,7 +2435,7 @@ do
 			)
 			UpdateRemote.OnClientEvent:Fire(
 				"RunEnded",
-				{ Distance = 5, Best = 800, Coins = 10, CoinsRun = 0, Reason = "AnimalAngry" }
+				{ Distance = 5, Best = 800, Coins = 10, CoinsRun = 0, Reason = "Obstacle" }
 			)
 			advance(0.1)
 			es.EndMount.Activated:Fire()
@@ -3277,8 +3300,8 @@ do
 	local endG = events(gus, "RunEnded")[1]
 	print("  canon : fin de course = " .. tostring(endG and endG[3].Reason))
 	check(
-		"canon : pas de chute ni de fin parasite (fin par obstacle ou colere seulement)",
-		endG == nil or (endG[3].Reason == "Obstacle" or endG[3].Reason == "AnimalAngry")
+		"canon : pas de chute ni de fin parasite (fin par obstacle seulement ; la colere ne termine jamais la course)",
+		endG == nil or endG[3].Reason == "Obstacle"
 	)
 end
 
@@ -4291,7 +4314,18 @@ do
 	else
 		check("manger : HUD disponibles", false)
 	end
-	advance(120)
+	-- la colere pleine ne termine plus la course (secousse) : les obstacles reviennent et le cavalier saute sans cible
+	TrackModule.LiveSegments = origLive
+	for _ = 1, 150 do
+		if #events(pA, "RunEnded") > 0 and #events(pB, "RunEnded") > 0 then
+			break
+		end
+		advance(1)
+		fire(Remotes.Tame, pA, true)
+		fire(Remotes.Tame, pA, false)
+		fire(Remotes.Tame, pB, true)
+		fire(Remotes.Tame, pB, false)
+	end
 	local endA, endB = events(pA, "RunEnded")[1], events(pB, "RunEnded")[1]
 	check(
 		"manger : pieces bonus Eat (3 par repas) comptees pour A, 0 pour B",
@@ -4307,6 +4341,103 @@ do
 	AnimalConfigModule.StartingAnimal = startBefore
 	leave(pA)
 	leave(pB)
+	advance(0.5)
+end
+
+-- SCENARIO 6j-bis : COLERE PLEINE = SECOUSSE, la course continue (retour Studio v80) ------------------------------------------
+-- Sans obstacle (le joueur ne pilote pas) : la jauge se remplit, la monture se secoue (evenement Tantrum, attribut Tantrum,
+-- etat d'animation « buck »), la jauge repart de zero et la course CONTINUE : aucune fin, aucune offre de seconde chance,
+-- aucune ejection, aucune perte de pieces ; plusieurs secousses de suite sont possibles.
+
+do
+	local PROFILE_STORE = "WildRush_PlayerData_V2"
+	dsData[PROFILE_STORE] = dsData[PROFILE_STORE] or {}
+	dsData[PROFILE_STORE]["Player_9990"] = {
+		Version = 2,
+		Coins = 250,
+		Discovered = { "Buffalo" },
+		BestDistance = 0,
+		ZoneUnlocked = { "Savanna" },
+		Variants = { "Buffalo_Base" },
+		HubZones = { "Savanna" },
+	}
+	local p = join(9990, "Secousse")
+	advance(2)
+	local TrackModule = fakeRequire(ServerScriptService:FindFirstChild("Services"):FindFirstChild("Track"))
+	local origLive = TrackModule.LiveSegments
+	TrackModule.LiveSegments = function(self)
+		local out = {}
+		for _, seg in ipairs(origLive(self)) do
+			local keep = {}
+			for _, spec in ipairs(seg.Animals) do
+				if spec.Starter then
+					table.insert(keep, spec)
+				end
+			end
+			table.insert(out, { Animals = keep, Obstacles = {}, Crates = {} })
+		end
+		return out
+	end
+	local warningsBefore = #warnings
+	fire(RunRemote, p)
+	local function mountOf()
+		local folder = trackFolder(p)
+		for _, c in ipairs(folder and folder:GetChildren() or {}) do
+			if c.Name ~= "Runaway" and c:GetAttribute("WRMount") == true then
+				return c
+			end
+		end
+		return nil
+	end
+	-- jusqu'a la premiere secousse (buffle : AngerTime / AngerRateMult ~ 16 s apres la capture du canon)
+	local sawTantrumAttr, sawBuck, hudBefore = false, false, nil
+	local firstAt = nil
+	for _ = 1, 40 * 60 do
+		advance(1 / 60)
+		local m = mountOf()
+		if m and m:GetAttribute("Tantrum") == true then
+			sawTantrumAttr = true
+			sawBuck = sawBuck or m:GetAttribute("AnimState") == "buck"
+		end
+		if #events(p, "Tantrum") > 0 then
+			firstAt = firstAt or now
+		end
+		if not firstAt then
+			local h = events(p, "Hud")
+			hudBefore = h[#h] and h[#h][3] or hudBefore
+		end
+		if firstAt and now - firstAt > 0.6 then
+			break
+		end
+	end
+	local tantrums = events(p, "Tantrum")
+	check("colere pleine : evenement Tantrum envoye (secousse)", #tantrums >= 1)
+	check(
+		"colere pleine : duree annoncee = Rules.TANTRUM_TIME (~1,2 s)",
+		tantrums[1] ~= nil and math.abs((tantrums[1][3].Duration or 0) - 1.2) < 1e-6
+	)
+	check("colere pleine : attribut Tantrum et animation « buck » sur la monture", sawTantrumAttr and sawBuck)
+	check("colere pleine : jauge presque pleine juste avant", hudBefore ~= nil and hudBefore.Anger > 0.8)
+	advance(1.2)
+	local m = mountOf()
+	check("secousse terminee : attribut Tantrum remis a faux", m ~= nil and m:GetAttribute("Tantrum") == false)
+	local hudsAfter = events(p, "Hud")
+	local hAfter = hudsAfter[#hudsAfter] and hudsAfter[#hudsAfter][3]
+	check("apres la secousse : jauge repartie de zero", hAfter ~= nil and hAfter.Anger < 0.15)
+	check("apres la secousse : AUCUNE fin de course", #events(p, "RunEnded") == 0)
+	check("apres la secousse : aucune offre de seconde chance", #events(p, "ReviveOffer") == 0)
+	check("apres la secousse : pieces intactes (aucune penalite)", hAfter ~= nil and hAfter.Coins >= 250)
+	local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+	check("apres la secousse : cavalier toujours en selle (racine ancree)", root ~= nil and root.Anchored == true)
+	local d0 = hAfter and hAfter.Distance or 0
+	advance(20)
+	local hs = events(p, "Hud")
+	local hLater = hs[#hs] and hs[#hs][3]
+	check("la course continue apres la secousse (distance croissante)", hLater ~= nil and hLater.Distance > d0 + 200)
+	check("secousses repetees, toujours sans fin de course", #events(p, "Tantrum") >= 2 and #events(p, "RunEnded") == 0)
+	check("secousse : aucune erreur serveur", #warnings == warningsBefore)
+	TrackModule.LiveSegments = origLive
+	leave(p)
 	advance(0.5)
 end
 
@@ -4521,8 +4652,19 @@ do
 	check("garde-fou : le total encaisse s'arrete au plafond de course", totalB == capSav and maxTotal == capSav)
 	check("garde-fou : les caisses suivantes valent 0 piece", hits(pB)[120][3].Amount == 0)
 
-	-- 4. fin de course : ligne « Caisses » (plus de distance ni de captures)
-	advance(120)
+	-- 4. fin de course : ligne « Caisses » (plus de distance ni de captures). La colere pleine ne termine plus la course
+	-- (secousse) : les obstacles reviennent et les cavaliers sautent sans cible jusqu'a la fin.
+	TrackModule.LiveSegments = origLive
+	for _ = 1, 150 do
+		if #events(pA, "RunEnded") > endsBefore and #events(pB, "RunEnded") > 0 then
+			break
+		end
+		advance(1)
+		for _, pl in ipairs({ pA, pB }) do
+			fire(Remotes.Tame, pl, true)
+			fire(Remotes.Tame, pl, false)
+		end
+	end
 	local endA, endB = events(pA, "RunEnded")[#events(pA, "RunEnded")], events(pB, "RunEnded")[#events(pB, "RunEnded")]
 	local bA, bB = endA and endA[3].Breakdown, endB and endB[3].Breakdown
 	check(

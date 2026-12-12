@@ -23,10 +23,29 @@ function Rules.speed(baseSpeed: number, distance: number, cfg): number
 end
 
 -- Colere : monte avec le temps, plus lentement pour les animaux resistants (AngerRateMult).
--- Retourne (nouvelle colere, ejecte).
+-- Colere pleine = SECOUSSE (cabrage, ruade, tremblement ~ TANTRUM_TIME s) : JAMAIS une fin de course ni une ejection.
+-- La jauge repart de zero et la course continue ; pas de penalite de pieces, pas d'offre de seconde chance.
+-- Retourne (nouvelle colere, secousse declenchee a ce pas).
+Rules.TANTRUM_TIME = 1.2 -- s : duree de la secousse (la colere reste a zero pendant ce temps)
+
 function Rules.stepAnger(anger: number, dt: number, animal): (number, boolean)
 	local value = anger + math.max(0, dt) * (animal.AngerRateMult or 1)
-	return value, value >= animal.AngerTime
+	if value >= animal.AngerTime then
+		return 0, true
+	end
+	return value, false
+end
+
+-- Secousse en cours : temps restant apres dt (nil = terminee). `t` nil = aucune secousse.
+function Rules.stepTantrum(t: number?, dt: number): number?
+	if t == nil then
+		return nil
+	end
+	local left = t - math.max(0, dt)
+	if left <= 0 then
+		return nil
+	end
+	return left
 end
 
 function Rules.angerRatio(anger: number, animal): number
@@ -173,13 +192,10 @@ function Rules.crateTouched(px: number, pz: number, c, cfg): boolean
 	return planarDistance(px, pz, c.X, c.Z) < cfg.CrateRadius
 end
 
--- Fin de course : "Obstacle" (choc), "AnimalAngry" (colere pleine -> ejection) ou nil.
-function Rules.endReason(crashed: boolean, ejected: boolean): string?
+-- Fin de course : "Obstacle" (choc) ou nil. La colere pleine n'est PAS une fin de course (voir stepAnger : secousse).
+function Rules.endReason(crashed: boolean): string?
 	if crashed then
 		return "Obstacle"
-	end
-	if ejected then
-		return "AnimalAngry"
 	end
 	return nil
 end
