@@ -97,6 +97,14 @@ do
 		server:find('reason == "Obstacle" or reason == "Boss" or reason == "Missed"', 1, true) == nil
 	)
 	check("serveur : tutoriel remis en selle apres un rate", server:find("remountAfterMiss(run", 1, true) ~= nil)
+	check(
+		"serveur : tutoriel indulgent (zone d'accroche et plongeon agrandis)",
+		server:find("RangeMult = Flight.RANGE_MULT_MAX", 1, true) ~= nil
+	)
+	check(
+		"serveur : choc dans le tutoriel = reprise gratuite",
+		server:find("tutorialRetry(run, reason)", 1, true) ~= nil
+	)
 end
 
 -- 5. R9 : plus aucun marqueur rouge « ! » / « ? » pres des obstacles (DangerFX et DangerMarker supprimes)

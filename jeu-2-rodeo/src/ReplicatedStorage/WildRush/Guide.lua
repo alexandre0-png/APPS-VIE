@@ -27,12 +27,13 @@ Guide.LESSON_SPECIES = { "Ostrich", "Hyena", "Vulture", "Leopard", "Cheetah", "L
 Guide.LESSON_FALLBACK = "Hyena"
 
 -- Aide des commandes (premieres courses hors tutoriel) : texte EXACT par plateforme, DEUX lignes de 60 caracteres au
--- plus. Dit la regle reelle d'une course normale : sauter, puis RETOMBER SUR UN ANIMAL, sinon c'est perdu (audit G7).
+-- plus. Dit la regle reelle d'une course normale : sauter, puis RETOMBER SUR UN ANIMAL, sinon c'est perdu (audit G7) ; et
+-- les deux autres causes de mort (refonte A) : percuter un rocher ou un animal. La colere ne tue jamais : jamais citee.
 -- Lu par Controls.HELP. kind = "Pc" | "Touch" | "Pad".
 Guide.HELP = {
-	Pc = "Espace : sauter. Retombe sur un animal : sinon tu perds.\nEspace en l'air : plonger · A / D : esquiver",
-	Touch = "Glisse en haut : sauter. Retombe sur un animal, sinon perdu.\nTouche en l'air : plonger · Glisse : esquiver",
-	Pad = "A : sauter. Retombe sur un animal : sinon tu perds.\nX en l'air : plonger · Stick : esquiver",
+	Pc = "Espace : sauter. Retombe sur un animal, sinon tu perds.\nA / D : évite rochers, animaux · Espace en l'air : plonger",
+	Touch = "Glisse en haut : sauter. Retombe sur un animal, sinon perdu.\nGlisse : évite rochers, animaux · Touche en l'air : plonger",
+	Pad = "A : sauter. Retombe sur un animal, sinon tu perds.\nStick : évite rochers, animaux · X en l'air : plonger",
 }
 Guide.HELP_MAX_LINE = 60
 -- Rappel unique (3 s) a la premiere vraie course de la session (hors tutoriel, ou un saut libre fait perdre).

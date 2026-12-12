@@ -359,8 +359,8 @@ local GameConfig = {
 	-- lasso en selle) est TOUJOURS possible, sans cible. En l'air, le bouton lasso (E, clic, toucher, X) PLONGE vers l'animal
 	-- le plus proche devant/en dessous (DiveRange) : corde (RopeTime) puis traction douce (PullMinTime..PullMaxTime), total
 	-- ~0,28-0,4 s. Zone d'accroche (CatchRadius, cercle au sol sous le cavalier) : au-dessus d'un animal, le cavalier freine
-	-- (Brake) et se pose dessus a la fin de l'arc. Sans animal a l'atterrissage : il retombe EN SELLE de sa monture (pas de
-	-- defaite pour un lasso rate ; les obstacles restent mortels en vol).
+	-- (Brake) et se pose dessus a la fin de l'arc. Sans animal a l'atterrissage : DEFAITE (regle A, cause a), sauf dans le
+	-- tutoriel et pendant une protection (depart, revive) ou il retombe en selle ; les obstacles restent mortels en vol.
 	Flight = {
 		AirBase = 0.6,
 		AirPerSpeed = 0.012,
@@ -374,7 +374,7 @@ local GameConfig = {
 		MountStopDecel = 120, -- R6 : la monture quittee freine jusqu'a l'arret (studs/s par s : ~0,3 s depuis 38)
 		Grace = 0.2, -- delai de grace apres la fin de l'arc : le plongeon reste possible (le cavalier glisse) avant l'atterrissage
 		HoldDecay = 2, -- le maintien redescend 2x plus vite qu'il ne monte quand on relache ou que la cible sort de la zone
-		FallTime = 0.9, -- duree de la chute montree avant l'ecran de fin (chute = defaite, n'arrive plus apres un lasso rate)
+		FallTime = 0.9, -- duree de la chute montree avant l'ecran de fin
 		LassoDelay = 0.12, -- pas de plongeon ni de freinage avant ce delai apres le saut
 		LandingGuard = 0.05, -- ... ni dans les derniers instants
 		HoldScale = 0.05, -- maintien requis = TameTime * HoldScale (v87 : quasi immediat, 0,08 a 0,15 s)
