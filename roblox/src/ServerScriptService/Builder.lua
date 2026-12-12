@@ -4,6 +4,7 @@ local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
+local DebugLog = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DebugLog")) -- journal de démarrage : Studio ou Config.DEBUG_LOG (warn toujours)
 local Scenery = require(script.Parent:WaitForChild("Scenery"))
 local Castle = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Castle"))
 local GuardMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Guard")) -- pose de marche
@@ -1031,7 +1032,7 @@ function Builder.groundSafety(root)
 		end
 	end)
 	if fixed > 0 then
-		print("[Builder] contrôle du sol : " .. fixed .. " étiquette(s) / panneau(x) relevé(s) au-dessus du sol")
+		DebugLog.print("[Builder] contrôle du sol : " .. fixed .. " étiquette(s) / panneau(x) relevé(s) au-dessus du sol")
 	end
 	return fixed
 end
@@ -1982,7 +1983,7 @@ function Builder.dressGraphics(_assets)
 		end
 		stats = plan.stats
 		Builder.groundStats = { created = created, plan = plan.stats }
-		print("[Assets] sol vivant : " .. created .. " Parts (budget " .. cap .. ") : " .. plan.stats.pathPatches .. " dalles, " .. plan.stats.edges .. " bordures, " .. plan.stats.tufts .. " touffes, " .. plan.stats.clusters .. " grappes de fleurs")
+		DebugLog.print("[Assets] sol vivant : " .. created .. " Parts (budget " .. cap .. ") : " .. plan.stats.pathPatches .. " dalles, " .. plan.stats.edges .. " bordures, " .. plan.stats.tufts .. " touffes, " .. plan.stats.clusters .. " grappes de fleurs")
 	end)
 	return created, stats
 end
@@ -2127,7 +2128,7 @@ function Builder.dressSigns(assets)
 	return n
 end
 
--- Lot 8B-décor : décor de carte des lots 15 à 17 (dôme de la halle, Grand Œuf, colisée, tapis, étals, arbres, lacs...). Decor.lua charge ses modèles par lots
+-- Lot 8B-décor : décor de carte des lots 15 à 17 (dôme de la halle, Grand Œuf, colisée, étals, arbres, lacs...). Decor.lua charge ses modèles par lots
 -- parallèles (Assets.loadMany, clés m:decor.<famille>), pose chaque exemplaire en modèle ou en repli procédural dans World/BlenderDecor, jamais dans le disque
 -- du kiosque (Config.Map2.kiosk). Retourne (exemplaires, Parts Blender, Parts de repli). Builder.refreshDecor reconstruit avec les modèles arrivés depuis.
 local decorHandle = nil
@@ -2160,7 +2161,7 @@ function Builder.dressDecor(assets)
 		Builder.decorColliderCounts = decorHandle.colliders
 		Builder.groundSafety(world) -- VAGUE 1 : étiquettes du décor (panneaux des chemins, arène) jamais sous le sol
 		for _, l in ipairs(decorHandle.lines or {}) do
-			print(l)
+			DebugLog.print(l)
 		end
 		n, used, fallback = #decorHandle.items, decorHandle.used or 0, decorHandle.fallbackUsed or 0
 	end)
@@ -2957,11 +2958,11 @@ function Builder.build()
 		end
 	end
 
-	-- Terrain d'entraînement (ancienne piste ; clé `train` inchangée ; mission Monde : plus aucun tapis, plus de piste mobile ni de rayures) : une dalle de pierre
+	-- Terrain d'entraînement (ancienne piste ; clé `train` inchangée ; mission Monde : plus de piste mobile ni de rayures) : une dalle de pierre
 	-- immobile, quatre bornes aux coins et un panneau ; on s'entraîne en COURANT dessus (même gain qu'avant : Main.fastTick).
 	do
 		local T = M2.track
-		local belt = part({ Name = "TrainingTrack", Size = Vector3.new(T.w, 1, T.d), Position = Vector3.new(T.x, 0.6, T.z), Color = Color3.fromRGB(150, 146, 134), Material = Enum.Material.Cobblestone }, world)
+		local track = part({ Name = "TrainingTrack", Size = Vector3.new(T.w, 1, T.d), Position = Vector3.new(T.x, 0.6, T.z), Color = Color3.fromRGB(150, 146, 134), Material = Enum.Material.Cobblestone }, world)
 		for _, cx in ipairs({ -T.w / 2, T.w / 2 }) do
 			for _, cz in ipairs({ -T.d / 2, T.d / 2 }) do
 				part({ Name = "TrainingPost", Size = Vector3.new(1.2, 2.4, 1.2), Position = Vector3.new(T.x + cx, 1.7, T.z + cz), Color = Color3.fromRGB(255, 210, 63), Material = Enum.Material.Neon }, world)
@@ -2969,76 +2970,11 @@ function Builder.build()
 		end
 		local pole = part({ Name = "TreadSign", Size = Vector3.new(1, 8, 1), Position = Vector3.new(T.x + T.w / 2 + 3, 4, T.z + T.d / 2 - 2), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, world)
 		sign(pole, "🏃 TERRAIN D'ENTRAÎNEMENT\nCours dessus pour gagner en vitesse !", Color3.fromRGB(255, 220, 90), 6, 300)
-		result.treadmill = { cf = belt.CFrame, size = belt.Size }
+		result.treadmill = { cf = track.CFrame, size = track.Size }
 	end
 
-	-- Carrousel d'œufs (mission Monde) : remplace le tapis central. Décor + sélection ; la rotation est faite côté client (tag EggCarouselEgg, voir Animations).
-	if Config.BELT.enabled ~= true then
-		Builder.carousel(world)
-	end
-
-	-- Tapis roulant central du marché (lot 3) : sort de la halle, avance vers +X, finit dans le bac. AUCUN effet de vitesse sur les joueurs :
-	-- rien n'y est solide (on le traverse comme un décor), les œufs y sont posés par le serveur (Main, section « Tapis roulant central »). ---
-	if Config.BELT.enabled == true then -- mission Monde : plus aucun tapis roulant central (désactivé par défaut)
-		local B = M2.belt
-		local len = B.x1 - B.x0
-		local mx = (B.x0 + B.x1) / 2
-		local steel, amber = Color3.fromRGB(52, 56, 66), Color3.fromRGB(255, 196, 64)
-		local body = part({ Name = "CentralBelt", Size = Vector3.new(len, 0.8, B.width), Position = Vector3.new(mx, 0.4, B.z), Color = steel, Material = Enum.Material.Metal, CanCollide = false }, world)
-		for _, sz in ipairs({ -B.width / 2 - 0.4, B.width / 2 + 0.4 }) do
-			part({ Name = "BeltRail", Size = Vector3.new(len, 1.2, 0.8), Position = Vector3.new(mx, 0.6, B.z + sz), Color = amber, Material = Enum.Material.Neon, CanCollide = false }, world)
-		end
-		for k = 0, math.floor(len / 6) - 1 do -- repères fixes (le mouvement vient des œufs)
-			part({ Name = "BeltMark", Size = Vector3.new(1.2, 0.1, B.width - 2), Position = Vector3.new(B.x0 + 3 + k * 6, 0.85, B.z), Color = amber, Material = Enum.Material.Neon, CanCollide = false }, body)
-		end
-		-- le bac : l'œuf qui arrive au bout y tombe et disparaît
-		local bx, bz = B.bin.x, B.bin.z
-		part({ Name = "BeltBinFloor", Size = Vector3.new(7, 0.8, B.width + 2), Position = Vector3.new(bx, 0.4, bz), Color = Color3.fromRGB(70, 48, 36), Material = Enum.Material.Wood }, world)
-		part({ Name = "BeltBinWall", Size = Vector3.new(1, 3, B.width + 2), Position = Vector3.new(bx + 3.5, 1.5, bz), Color = Color3.fromRGB(96, 66, 48), Material = Enum.Material.Wood }, world)
-		part({ Name = "BeltBinBack", Size = Vector3.new(7, 2, 1), Position = Vector3.new(bx, 1.2, bz - B.width / 2 - 0.5), Color = Color3.fromRGB(96, 66, 48), Material = Enum.Material.Wood }, world)
-		part({ Name = "BeltBinFront", Size = Vector3.new(7, 2, 1), Position = Vector3.new(bx, 1.2, bz + B.width / 2 + 0.5), Color = Color3.fromRGB(96, 66, 48), Material = Enum.Material.Wood }, world)
-		-- panneau : deux tables de rareté (celle en vigueur en surbrillance) et compte à rebours du tapis doré ; mis à jour par Main
-		local post = part({ Name = "BeltPanelPost", Size = Vector3.new(1, 9, 1), Position = Vector3.new(mx, 4.5, B.z - B.width / 2 - 5), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, world)
-		local g = Instance.new("BillboardGui")
-		g.Name = "BeltPanel"
-		g.Adornee = post
-		g.Size = UDim2.fromOffset(360, 140) -- écran de téléphone : panneau plus petit, lisible à 60 studs
-		g.StudsOffsetWorldSpace = Vector3.new(0, 6.5, 0)
-		g.MaxDistance = 60
-		g.AlwaysOnTop = false
-		local frame = Instance.new("Frame")
-		frame.Name = "Card"
-		frame.Size = UDim2.fromScale(1, 1)
-		frame.BackgroundColor3 = Color3.fromRGB(28, 30, 40)
-		frame.BackgroundTransparency = 0.15
-		frame.BorderSizePixel = 0
-		frame.Parent = g
-		local function label(name, y, h, size, color)
-			local t = Instance.new("TextLabel")
-			t.Name = name
-			t.BackgroundTransparency = 1
-			t.Position = UDim2.new(0, 8, 0, y)
-			t.Size = UDim2.new(1, -16, 0, h)
-			t.Font = FONT
-			t.TextSize = size
-			t.TextColor3 = color
-			t.TextWrapped = true
-			t.TextXAlignment = Enum.TextXAlignment.Left
-			t.TextYAlignment = Enum.TextYAlignment.Top
-			t.Text = ""
-			t.Parent = frame
-			return t
-		end
-		local panel = {
-			title = label("Title", 4, 22, 18, Color3.fromRGB(255, 220, 90)),
-			normal = label("Normal", 30, 40, 12, Color3.fromRGB(235, 235, 245)),
-			golden = label("Golden", 74, 40, 12, Color3.fromRGB(235, 235, 245)),
-			status = label("Status", 120, 40, 16, Color3.fromRGB(255, 220, 90)),
-		}
-		panel.title.Text = "🛤️ TAPIS DU MARCHÉ · raretés"
-		g.Parent = post
-		result.belt = { body = body, panel = panel, gui = g, post = post }
-	end
+	-- Carrousel d'œufs (mission Monde) au centre de la place. Décor + sélection ; la rotation est faite côté client (tag EggCarouselEgg, voir Animations).
+	Builder.carousel(world)
 
 	-- Bases des joueurs : façade (-Z local) tournée vers la place, spawn devant ---------------------------
 	local N = Config.PLOT_COUNT
@@ -3163,7 +3099,7 @@ function Builder.build()
 		return Scenery.secrets(sceneryHelpers, world, Config)
 	end)
 
-	-- Voyage rapide (Config.TRAVEL2) : 4 portails sur la rose des portails, un tapis de retour vers la place près de chaque arrivée, une arche
+	-- Voyage rapide (Config.TRAVEL2) : 4 portails sur la rose des portails, un pad de retour vers la place près de chaque arrivée, une arche
 	-- « Retour à la base » par base sur la place (prompt serveur, tag « FastTravel », attribut Dest ; le serveur valide tout)
 	result.fastTravel = {}
 	do
@@ -3263,7 +3199,7 @@ function Builder.build()
 	if total > Config.Map.budgetParts then
 		warn("[Builder] budget mobile dépassé : " .. total .. " Parts (budget " .. Config.Map.budgetParts .. "). Réduis le décor (Scenery) ou Config.Map.budgetParts.")
 	else
-		print("[Builder] carte construite : " .. total .. " Parts (budget " .. Config.Map.budgetParts .. ")")
+		DebugLog.print("[Builder] carte construite : " .. total .. " Parts (budget " .. Config.Map.budgetParts .. ")")
 	end
 
 	result.treadmillContains = function(p)
@@ -3548,7 +3484,7 @@ function Builder.follower(petIdx, sizeIdx, mutIdx, form)
 	return model
 end
 
----------------------------------------------------------------- Corbeau chipeur et tapis privé (lot 7)
+---------------------------------------------------------------- Corbeau chipeur (lot 7)
 -- Corbeau du vol à distance : modèle Blender `npc.raven` s'il a été chargé (aucun ID pour l'instant : REPLI procédural), sinon 6 Parts minuscules (corps, tête, bec, 2 ailes,
 -- queue), sans collision, TEMPORAIRES (détruites à la fin du vol ; au plus un par joueur voleur). Retourne le modèle (PrimaryPart = corps) ; `Builder.ravenFlap` bat des ailes.
 function Builder.raven(parent)
@@ -3636,48 +3572,6 @@ function Builder.ravenFlap(model, up)
 		if w then
 			w.CFrame = body.CFrame * CFrame.new(dx, dy, 0)
 		end
-	end
-end
-
--- Tapis privé d'une base (pass PrivateBelt) : un dossier « PrivateBelt » dans le modèle de la base, avec le tapis 10 x 3 (1 Part, prompt réservé au propriétaire) et un petit œuf
--- par œuf en attente (3 au plus) : 4 Parts au maximum, détruit avec le propriétaire. `tiers` = raretés en attente. Retourne le dossier.
-function Builder.privateBelt(plot, ownerId, tiers)
-	Builder.clearPrivateBelt(plot)
-	local P = Config.BELT.private
-	local folder = Instance.new("Folder")
-	folder.Name = "PrivateBelt"
-	local belt = part({ Name = "PrivateBeltStrip", Size = Vector3.new(P.width, 0.3, P.depth), CFrame = plot.cf * CFrame.new(P.x or 0, 1.3, P.z), Color = Color3.fromRGB(46, 50, 62), Material = Enum.Material.Metal, CanCollide = false }, folder)
-	local pr = Instance.new("ProximityPrompt")
-	pr.ActionText = "Prendre l'œuf gratuit"
-	pr.ObjectText = "Tapis privé"
-	pr.HoldDuration = 0.3
-	pr.MaxActivationDistance = 10
-	pr.RequiresLineOfSight = false
-	pr.Enabled = #tiers > 0
-	pr:SetAttribute("Kind", "PrivBelt")
-	pr:SetAttribute("Owner", ownerId)
-	pr.Parent = belt
-	local label = #tiers > 0 and ("🥚 " .. #tiers .. " œuf(s) à prendre") or "🛤️ Tapis privé"
-	sign(belt, label, Color3.fromRGB(255, 235, 170), 3.5, 220)
-	for i, t in ipairs(tiers) do
-		local def = Config.TIERS[t]
-		if def then
-			local egg = ball({ Name = "PrivateEgg" .. i, Size = Vector3.new(1.9, 1.9, 1.9), CFrame = plot.cf * CFrame.new((P.x or 0) + (i - 2) * 3.4, 2.4, P.z), Color = def.color, Material = Enum.Material.SmoothPlastic, CanTouch = false, CanQuery = false }, folder)
-			sign(egg, def.name, def.color, 2, 120)
-		end
-	end
-	folder.Parent = plot.model
-	plot.privateBelt = folder
-	return folder
-end
-
-function Builder.clearPrivateBelt(plot)
-	local f = plot and plot.privateBelt
-	plot.privateBelt = nil
-	if f then
-		pcall(function()
-			f:Destroy()
-		end)
 	end
 end
 

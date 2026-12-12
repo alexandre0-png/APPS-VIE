@@ -311,8 +311,15 @@ return function(env)
 	check("ProcessReceipt : aucun tirage (rollPet, rnd, math.random, Random:Next*)", noDraw(T.prSrc))
 	T.dataSrc = fs.readFile("roblox/src/ServerScriptService/Data.lua")
 	check("Profil : version 14 inchangée (aucune migration : eggSel et fixSp sont des champs optionnels assainis)", string.find(T.dataSrc, "VERSION = 14", 1, true) ~= nil or string.find(T.dataSrc, "ver = 14", 1, true) ~= nil)
-	check("Œufs GRATUITS inchangés : le tapis du marché et les œufs gagnés passent toujours par le tirage habituel (rollPet / Belt.pick)",
-		string.find(T.main, "rollPet(s, eggT, guaranteed, fixedEgg)", 1, true) ~= nil and string.find(fs.readFile("roblox/src/ReplicatedStorage/Belt.lua"), "function Belt.pick", 1, true) ~= nil)
+	check("Œufs GRATUITS inchangés : les œufs gagnés passent toujours par le tirage habituel (rollPet) ; plus aucun module de tapis",
+		string.find(T.main, "rollPet(s, eggT, guaranteed, fixedEgg)", 1, true) ~= nil and (function()
+			for _, n in ipairs(fs.readDir("roblox/src/ReplicatedStorage")) do
+				if n == "Belt.lua" then
+					return false
+				end
+			end
+			return true
+		end)())
 
 	---------------------------------------------------------------- C. Bout en bout (vrai Main + Data)
 	suite("Lot 18 C : bout en bout (vrai Main.server.lua + Data.lua) : sélection, invite, reçu, rejeu, déconnexion, coffre, trois comptes, éclosion")
@@ -322,7 +329,6 @@ return function(env)
 	end
 	local RT = T.RT
 	local main = RT.buildTree("roblox/src", false)
-	RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).BELT.enabled = true -- mission Monde : tests de l'ancien code des tapis (inerte en production)
 	local Shared = RT.services.ReplicatedStorage:FindFirstChild("Shared")
 	RT.task.spawn(function()
 		RT.runScript(main)
@@ -386,6 +392,7 @@ return function(env)
 	local d = s and s.data
 	check("Profil neuf : eggSel et fixSp présents (vides), version 14 inchangée", d ~= nil and d.ver == 14 and type(d.eggSel) == "table" and type(d.fixSp) == "table")
 	s.graceUntil, d.coins = 0, 1e9
+	d.wg = true -- œuf de bienvenue déjà reçu (sinon il occupe un emplacement de la base 20 s après l'arrivée et fausse les emplacements suivis)
 	s.restricted = true -- compte restreint (PolicyService) : un œuf garanti n'a plus de hasard, il reste proposé
 	T.pool3 = EC.listA(cfg, "EggR3", nil)
 	T.sp3 = T.pool3[#T.pool3]
@@ -511,12 +518,10 @@ return function(env)
 	end
 	check("Trois comptes en parallèle (même palier, reçus dans l'ordre inverse) : chacun reçoit SA créature, aucune fuite d'un compte à l'autre" .. errs(), T.par)
 	---------------------------------------------------------------- D. Chances payantes remplacées par des avantages FIXES (étape 3)
-	suite("Lot 18 D : chances payantes remplacées (potions, Double pièces, pluie de pièces, passes Lucky / Lucky2, tapis doré, tapis privé) : aucune probabilité vendue")
+	suite("Lot 18 D : chances payantes remplacées (potions, Double pièces, pluie de pièces, passes Lucky / Lucky2) : aucune probabilité vendue")
 	T.lpSrc = body(T.main, "local function luckPoints(s)", "\nend\n")
 	check("luckPoints (probabilité d'amélioration) : plus aucune source payante (passes Lucky / Lucky2, pluie du serveur, Double chance)",
 		T.lpSrc ~= nil and not string.find(T.lpSrc, 'passOn(s, "Lucky")', 1, true) and not string.find(T.lpSrc, 'passOn(s, "Lucky2")', 1, true) and not string.find(T.lpSrc, "Lot7.luckUntil", 1, true) and not string.find(T.lpSrc, "doubleUntil", 1, true))
-	T.belt = fs.readFile("roblox/src/ReplicatedStorage/Belt.lua")
-	check("Tapis doré : la table de raretés reste la table standard (seule la cadence change)", not string.find(T.belt, "C.weights.golden", 1, true))
 	T.q = hooks.session(T.ps[1])
 	T.qd = T.q.data
 	T.q.restricted = false
@@ -547,26 +552,6 @@ return function(env)
 	check("Passes Lucky (Revenus +10 %) et Lucky2 (Confort+) possédés : points de chance inchangés, revenus x1,1 x1,15, éclosion x0,9",
 		hooks.luckPoints(T.p3s) == T.l3 and (T.i3 == 0 or math.abs(hooks.income(T.p3s) - T.i3 * 1.1 * 1.15) < 1e-6 * T.i3 + 1e-9) and math.abs(hooks.hatchTime(T.p3s, 5) - T.h3 * 0.9) < 1e-6)
 	T.p3s.passes.Lucky, T.p3s.passes.Lucky2 = false, false
-	-- tapis privé : rareté fixe et créature du jour garantie
-	T.Belt = RT.require(Shared:FindFirstChild("Belt"))
-	T.pst = { acc = 0, pending = {} }
-	T.tiers = {}
-	for n = 1, 30 do
-		for j = 1, math.ceil(cfg.BELT.private.interval / 5) do
-			T.Belt.privateStep(cfg, T.pst, 5, true, ((n * 37 + j) * 0.0337) % 1, cfg.TRANSPARENT.privateBeltTier)
-		end
-		if #T.pst.pending > 0 then
-			T.tiers[#T.tiers + 1] = table.remove(T.pst.pending, 1)
-		end
-	end
-	T.allTwo = #T.tiers == 30
-	for _, t in ipairs(T.tiers) do
-		if t ~= 2 then
-			T.allTwo = false
-		end
-	end
-	check("Tapis privé (passe payant) : 30 œufs, tous de rareté FIXE Peu commun, quel que soit le tirage fourni", T.allTwo)
-	check("Tapis privé : la créature du jour (garantie) = premier choix de l'offre du jour de l'Œuf Peu commun", hooks.session(T.ps[1]) ~= nil and EC.trio(cfg, "EggR2", today(), nil)[1] ~= nil)
 	---------------------------------------------------------------- E. Coffres et packs au contenu exact (étape 4)
 	suite("Lot 18 E : packs et coffres au contenu EXACT (créatures précises), piste premium déterministe")
 	T.e = hooks.session(T.ps[2])

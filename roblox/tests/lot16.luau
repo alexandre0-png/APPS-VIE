@@ -14,7 +14,7 @@ return function(env)
 	end } }
 	local Config = load("roblox/src/ReplicatedStorage/Config.lua", "Config", C3)
 	local Shop = load("roblox/src/ReplicatedStorage/Shop.lua", "Shop")
-	local ShopData = load("roblox/src/ReplicatedStorage/ShopData.lua", "ShopData")
+	local ShopData = load("roblox/src/ReplicatedStorage/ShopData.lua", "ShopData").bind(Config) -- vue sur Config.SHOP (plus de copie)
 	local Info = load("roblox/src/ReplicatedStorage/ShopInfo.lua", "ShopInfo")
 	local SD = load("roblox/src/ReplicatedStorage/SeasonData.lua", "SeasonData")
 	local Season = load("roblox/src/ReplicatedStorage/Season.lua", "Season")
@@ -48,6 +48,9 @@ return function(env)
 		end
 	end
 	check("Config.SHOP / PRODUCTS / PASSES = ShopData.ENTRIES (mêmes clés, ids, prix, catégories, drapeaux) " .. table.concat(T.bad, ","), #T.bad == 0 and T.n == 46)
+	check("ShopData.ENTRIES EST Config.SHOP (même table : un seul catalogue à tenir à jour, aucune copie)", ShopData.ENTRIES == Config.SHOP)
+	T.src = fs.readFile("roblox/src/ReplicatedStorage/ShopData.lua")
+	check("ShopData ne contient plus aucun id ni prix en dur (source unique : Config.SHOP)", T.src:find("3736703563", 1, true) == nil and T.src:find("2093447290", 1, true) == nil and T.src:find("script.Parent:WaitForChild(\"Config\"", 1, true) ~= nil)
 	T.zero = {}
 	for _, bag in ipairs({ Config.PRODUCTS, Config.PASSES }) do
 		for key, def in pairs(bag) do
@@ -103,8 +106,8 @@ return function(env)
 		scan(o.id, o.text)
 	end
 	check("Aucun texte d'achat ne parle de « plafond » d'achat (" .. table.concat(T.cap, ",") .. ")", #T.cap == 0)
-	check("Tapis doré : une seule valeur d'intervalle (BELT.golden.interval = 4 s) et le texte dit 4 s ; durées cumulables sans plafond d'achat",
-		Config.BELT.golden.interval == 4 and has(Config.PRODUCTS.GoldenBelt.desc, "4 s") and not has(Config.PRODUCTS.GoldenBelt.desc, "3 s") and Config.BELT.golden.maxSeconds >= 86400 and Config.SERVER_LUCK.maxSeconds >= 86400)
+	check("Ancien produit GoldenBelt : texte de pluie de pièces (10 min, x1,5), sans « tapis » ; durées cumulables sans plafond d'achat",
+		Config.BELT == nil and has(Config.PRODUCTS.GoldenBelt.desc, "10 min") and has(Config.PRODUCTS.GoldenBelt.desc, "x1,5") and not has(Config.PRODUCTS.GoldenBelt.desc:lower(), "tapis") and Config.SERVER_LUCK.maxSeconds >= 86400)
 	check("Config.SEASON = SeasonData.SEASON (début, 60 jours, 30 paliers, grâce, plafond/jour), Config.BUILD renseigné",
 		Config.SEASON.start == SD.SEASON.start and Config.SEASON.days == 60 and SD.SEASON.days == 60 and Config.SEASON.tiers == SD.SEASON.tiers and Config.SEASON.graceDays == SD.SEASON.graceDays and Config.SEASON.dailyCap == SD.SEASON.dailyCap and type(Config.BUILD) == "string" and #Config.BUILD > 0)
 	T.vend = true

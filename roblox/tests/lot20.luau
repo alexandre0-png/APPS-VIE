@@ -45,7 +45,7 @@ return function(env)
 	local DD = load("roblox/src/ReplicatedStorage/DecorData.lua", "DecorData")
 	check("Grand Œuf : id du JSON, ancien en prevId, runes Runes_G", DD.families.grand_oeuf.id == jsonId("fbx", "grand_oeuf") and DD.families.grand_oeuf.prevId == 140225439366673 and DD.families.grand_oeuf.pulse == "Runes_G" and L20.decor.grand_oeuf == DD.families.grand_oeuf.id)
 	check("Colisée refait : id du JSON, colisée du lot 19 en prevId", DD.families.arena_colosseum.id == jsonId("fbx", "arena_colosseum") and DD.families.arena_colosseum.prevId == 88938422442726 and L20.decor.arena_colosseum == DD.families.arena_colosseum.id)
-	check("Tapis NON branchés (décision : tapis supprimés) : decorOff.conveyor_belt, ids conveyor_* du lot 20 absents de DecorData", Config.Assets.decorOff.conveyor_belt == true and DD.families.conveyor_belt.id ~= jsonId("fbx", "conveyor_belt_wide") and DD.families.conveyor_end.id ~= jsonId("fbx", "conveyor_end"))
+	check("Tapis NON branchés (décision : tapis supprimés définitivement) : familles conveyor_* absentes de DecorData, decorOff vide", next(Config.Assets.decorOff) == nil and DD.families.conveyor_belt == nil and DD.families.conveyor_end == nil)
 	check("Texture pierre_clair = décal du JSON, repli « pierre » déclaré", Config.TEXTURES.pierre_clair == jsonId("decal", "pierre_clair") and Config.TEXTURE_FALLBACK.pierre_clair == "pierre" and Config.TEXTURES.pierre ~= nil)
 	T.icOk = true
 	for _, k in ipairs({ "guards_dog_gus", "guards_wolf_mara", "guards_bear_zed", "mob_meduse_brumeuse", "fx_aura_celeste", "ui_mutation_celeste" }) do

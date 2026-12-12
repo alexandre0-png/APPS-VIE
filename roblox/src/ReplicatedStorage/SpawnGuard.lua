@@ -1,7 +1,8 @@
 -- ModuleScript : ReplicatedStorage/Shared/SpawnGuard
 -- Garantit qu'un joueur a toujours un personnage dans la zone de jeu : (1) si aucun personnage n'apparaît dans les `noCharTimeout`
 -- secondes (script d'arrivée planté, CharacterAutoLoads coupé), il est chargé ici ; (2) un joueur sous le sol, hors zone, trop haut ou en
--- chute libre est replacé au point de départ ; (3) chaque événement est tracé dans la console serveur avec le préfixe [Spawn] ; (4) VAGUE 1 (rôle
+-- chute libre est replacé au point de départ ; (3) chaque événement est tracé dans la console serveur avec le préfixe [Spawn] (journal DebugLog :
+-- Studio ou Config.DEBUG_LOG seulement ; les anomalies, chargement forcé et boucle de sauvetages, restent des warn toujours affichés) ; (4) VAGUE 1 (rôle
 -- « game ») : un joueur coincé dans une POCHE sans sortie (MapGeo.enclosed : eau comprise) plus de `pocketSeconds` est ramené à son dernier point
 -- sûr (dernière position posée, hors poche et hors de l'eau), sinon au point de départ.
 -- Les décisions sont dans Spawn (pur, testé) ; ce module n'applique que du Roblox. Aucune erreur ne sort d'ici (tout sous pcall).
@@ -9,6 +10,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Spawn = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Spawn"))
+local DebugLog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DebugLog"))
 
 local SpawnGuard = {}
 
@@ -48,7 +50,7 @@ function SpawnGuard.attach(opts)
 	end
 	local ticks = {} -- Player -> compteur de tours (eau vérifiée 1 tour sur 4)
 	local function log(msg)
-		print("[Spawn] (" .. opts.role .. ") " .. msg)
+		DebugLog.print("[Spawn] (" .. opts.role .. ") " .. msg)
 	end
 
 	local function safeCF(player)
@@ -131,7 +133,7 @@ function SpawnGuard.attach(opts)
 							loading[player] = true
 							noChar[player] = 0
 							tally.add("nochar", os.clock())
-							log(player.Name .. " sans personnage depuis " .. cfg.noCharTimeout .. " s : chargement forcé")
+							warn("[Spawn] (" .. opts.role .. ") " .. player.Name .. " sans personnage depuis " .. cfg.noCharTimeout .. " s : chargement forcé") -- anomalie : toujours affichée
 							task.spawn(function()
 								local ok, err = pcall(function()
 									player:LoadCharacterAsync()

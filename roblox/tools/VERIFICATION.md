@@ -64,3 +64,11 @@ Réellement lancés (lupa ; stylua, selene, rojo, Lune absents : **non exécuté
 - Animations locales : pop-in des pets (`ScaleTo`), onde de choc, œuf volant, rayures du tapis, œuf qui blanchit.
 - Sauvegarde : verrou de session, migration de version, nouvelles tentatives, libération du verrou à la sortie.
 - Anti-triche : `PromptButtonHoldBegan` côté serveur, contrôle de vitesse.
+
+## Passe « sortie allégée (DebugLog) + catalogue unique ShopData » (2026-12-12)
+
+Réellement lancés (lupa ; stylua, selene, rojo, Lune non lancés dans cette passe) :
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : ✅ aucun problème (tests inclus, code de sortie 0).
+- `python3 roblox/tools/run_tests.py` : 6335 réussis, 0 échoué (349 s ; base 6319 + 14 DebugLog + 2 ShopData).
+- `python3 roblox/tests/run_debuglog.py` : 14 réussis ; `run_shop.py` : 120 réussis ; `run_lot16.py` : 62 réussis.
+- Non testé dans Studio : affichage réel de la Sortie en Studio (journal actif) et sur un serveur en ligne (journal muet).

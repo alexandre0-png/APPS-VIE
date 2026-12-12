@@ -41,8 +41,7 @@ return function(env)
 			MUTS = {
 				{ name = "", weight = 81.9 }, { name = "Doré", weight = 9 }, { name = "Néon", weight = 5 }, { name = "Arc-en-ciel", weight = 2.6 }, { name = "Alien", weight = 1.4 }, { name = "Céleste", weight = 0.1 },
 			},
-			ODDS = { version = 1, billboardMin = 1000, REF = { 50, 25, 14, 7, 2.9, 0.85, 0.2, 0.04, 2, 0.01 } },
-			BELT = { weights = { normal = { 50, 25, 14, 7, 2.9, 0.85, 0.2, 0.04, 0, 0.01 }, golden = { 32, 26, 20, 12, 6.5, 2.5, 0.75, 0.2, 0, 0.05 } } },
+			ODDS = { version = 1, billboardMin = 1000, REF = { 50, 25, 14, 7, 2.9, 0.85, 0.2, 0.04, 2, 0.01 }, STANDARD = { 50, 25, 14, 7, 2.9, 0.85, 0.2, 0.04, 0, 0.01 } },
 			UPGRADE = { pass = 10, clover = 5 },
 			PETS = {},
 		}
@@ -112,7 +111,7 @@ return function(env)
 		return #before == 300
 	end)())
 	-- on modifie tout ce qui est « bonus » : le chiffre ne bouge pas
-	Config.UPGRADE.pass, Config.UPGRADE.clover, Config.BELT.weights.golden[10], Config.BELT.weights.normal[1] = 99, 99, 50, 1
+	Config.UPGRADE.pass, Config.UPGRADE.clover, Config.ODDS.STANDARD[10], Config.ODDS.STANDARD[1] = 99, 99, 50, 1
 	Config.LUCK, Config.POTION, Config.EVENT = 1000, 1000, { weekend = true }
 	local after = {}
 	for r = 1, 10 do
@@ -122,7 +121,7 @@ return function(env)
 			end
 		end
 	end
-	check("Bonus, trèfle, passe, potion, événement, tapis : compteur de référence strictement identique", deepEq(before, after))
+	check("Bonus, trèfle, passe, potion, événement, table standard modifiée : compteur de référence strictement identique", deepEq(before, after))
 	check("Même combinaison appelée deux fois : même résultat (déterministe)", Odds.value(Config, 5, 3, 2) == Odds.value(Config, 5, 3, 2))
 	Config = fakeConfig()
 	check("Un joueur ou un autre : aucun paramètre joueur n'existe (arité 5 maximum, nr compris)", (function()
@@ -131,9 +130,9 @@ return function(env)
 		end)
 		return ok and Odds.value(Config, 5, 3, 2, nil, "autre joueur") == Odds.value(Config, 5, 3, 2)
 	end)())
-	check("REF[1..8, 10] = poids du tapis standard (r9 = 2 : événement)", (function()
+	check("REF[1..8, 10] = poids de la table standard ODDS.STANDARD (r9 = 2 : événement)", (function()
 		for r = 1, 10 do
-			if r ~= 9 and Config.ODDS.REF[r] ~= Config.BELT.weights.normal[r] then
+			if r ~= 9 and Config.ODDS.REF[r] ~= Config.ODDS.STANDARD[r] then
 				return false
 			end
 		end

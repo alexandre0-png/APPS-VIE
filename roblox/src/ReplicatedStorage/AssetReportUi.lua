@@ -1,7 +1,7 @@
 -- ModuleScript : ReplicatedStorage/Shared/AssetReportUi
 -- Diagnostic visible des modèles Blender (Config.Debug.AssetReport) : petite étiquette « Blender N/M » en bas à gauche (hub et partie) ; un clic ou F4 ouvre le
 -- rapport complet (catégories et échecs : nom, ID, message). Le rapport vient du serveur (StringValue « AssetReport » dans ReplicatedStorage), imprimé aussi
--- dans la console client par lignes « [Assets] ». Tout sous pcall, jamais d'erreur.
+-- dans la console client par lignes « [Assets] » (Studio ou Config.DEBUG_LOG seulement : DebugLog). Tout sous pcall, jamais d'erreur.
 local AssetReportUi = {}
 
 -- Texte de l'étiquette : « Blender N/M » (ou « Blender … » tant que le rapport n'est pas arrivé).
@@ -70,8 +70,11 @@ function AssetReportUi.start(Config, player, ReplicatedStorage, UserInputService
 		pcall(function()
 			gui.Label.Text = AssetReportUi.label(rv:GetAttribute("Loaded"), rv:GetAttribute("Requested"))
 			gui.Details.Text = rv.Value
-			for line in rv.Value:gmatch("[^\n]+") do
-				print(line) -- rapport dans la console client
+			local DebugLog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DebugLog"))
+			if DebugLog.enabled() then
+				for line in rv.Value:gmatch("[^\n]+") do
+					print(line) -- rapport dans la console client (Studio ou Config.DEBUG_LOG)
+				end
 			end
 		end)
 	end)

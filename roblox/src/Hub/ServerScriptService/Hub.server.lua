@@ -8,6 +8,7 @@ local HttpService = game:GetService("HttpService")
 local MemoryStoreService = game:GetService("MemoryStoreService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local DebugLog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DebugLog")) -- journal de démarrage : Studio ou Config.DEBUG_LOG (warn toujours)
 if Config.Game.roleFor(game.PlaceId) == "game" then
 	return -- lieu de jeu : le code de la partie (Main) s'en charge
 end
@@ -95,23 +96,24 @@ task.spawn(function()
 			end
 		end
 	end
-	print("[Hub] village : " .. village .. " modèle(s), " .. vParts .. " Parts (budget " .. Config.Assets.sceneryBudgetParts .. ")")
+	DebugLog.print("[Hub] village : " .. village .. " modèle(s), " .. vParts .. " Parts (budget " .. Config.Assets.sceneryBudgetParts .. ")")
 	local lines, loadedN, requestedN = assets.reportLines()
+	-- Hors Studio (sans Config.DEBUG_LOG) : un échec est déjà signalé UNE fois par un warn au chargement (Assets : nom, ID, raison) ; le rapport ne le répète pas.
 	for _, l in ipairs(lines) do
-		if l:find("ÉCHEC", 1, true) then
+		if not l:find("ÉCHEC", 1, true) then
+			DebugLog.print(l)
+		elseif DebugLog.enabled() then
 			warn(l)
-		else
-			print(l)
 		end
 	end
-	print(("[Assets] TOTAL Blender (hub) %d/%d (repli procédural : %d)"):format(loadedN, requestedN, requestedN - loadedN))
+	DebugLog.print(("[Assets] TOTAL Blender (hub) %d/%d (repli procédural : %d)"):format(loadedN, requestedN, requestedN - loadedN))
 	local rv = Instance.new("StringValue")
 	rv.Name = "AssetReport"
 	rv:SetAttribute("Loaded", loadedN)
 	rv:SetAttribute("Requested", requestedN)
 	rv.Value = table.concat(lines, "\n"):sub(1, 15000)
 	rv.Parent = ReplicatedStorage
-	print("[Hub] décor catalogue : " .. loaded .. " modèle(s) chargé(s), " .. placed .. " placé(s), " .. swapped .. " banc(s)/lampadaire(s) Blender")
+	DebugLog.print("[Hub] décor catalogue : " .. loaded .. " modèle(s) chargé(s), " .. placed .. " placé(s), " .. swapped .. " banc(s)/lampadaire(s) Blender")
 end)
 
 local remote = Instance.new("RemoteEvent")

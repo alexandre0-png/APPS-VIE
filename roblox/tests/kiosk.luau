@@ -80,7 +80,7 @@ return function(env)
 
 	---------------------------------------------------------------- données pures
 	suite("KioskData : angle sans atan2, orientation vers la halle, emprise sans obstacle")
-	check("Config réel chargé (Map2, BELT, PRICING, TIERS)", type(Config.Map2) == "table" and type(Config.BELT) == "table" and type(Config.PRICING) == "table" and #Config.TIERS == 10)
+	check("Config réel chargé (Map2, ODDS.STANDARD, PRICING, TIERS ; plus de Config.BELT)", type(Config.Map2) == "table" and type(Config.ODDS) == "table" and type(Config.ODDS.STANDARD) == "table" and Config.BELT == nil and type(Config.PRICING) == "table" and #Config.TIERS == 10)
 	check("ID du modèle = 70980048007785 (kiosque texturé), son = 82723287691994", D.ASSET_ID == 70980048007785 and D.SOUND.id == "rbxassetid://82723287691994")
 	check("4 panneaux aux noms du modèle Blender", #D.PANELS == 4 and D.PANELS[1].part == "PanneauBoutique" and D.PANELS[2].part == "PanneauCalendrier" and D.PANELS[3].part == "PanneauProba" and D.PANELS[4].part == "PanneauClassement")
 	check("4 actions : shop, calendar, odds, ranking", D.ACTIONS.shop and D.ACTIONS.calendar and D.ACTIONS.odds and D.ACTIONS.ranking and count(D.ACTIONS) == 4)
@@ -476,13 +476,12 @@ return function(env)
 	end
 	local ro = Kiosk.handle(player, "odds", fresh())
 	check("odds : ok, 10 lignes de raretés", ro.ok == true and ro.payload.panel == "odds" and #ro.payload.rows == 10)
-	local sumN, sumG = 0, 0
+	local sumN = 0
 	for _, row in ipairs(ro.payload.rows) do
 		sumN = sumN + row.normal
-		sumG = sumG + row.golden
 	end
-	check("odds : les pourcentages du tapis normal et doré font 100 %", near(sumN, 100, 1e-6) and near(sumG, 100, 1e-6))
-	check("odds : Commun en tête (~50 %), Exclusif hors tapis (0)", ro.payload.rows[1].name == "Commun" and ro.payload.rows[1].normal > 49 and ro.payload.rows[1].normal < 51 and ro.payload.rows[9].normal == 0 and ro.payload.rows[9].golden == 0)
+	check("odds : les pourcentages de la table standard (Config.ODDS.STANDARD) font 100 %, plus de colonne « doré »", near(sumN, 100, 1e-6) and ro.payload.rows[1].golden == nil)
+	check("odds : Commun en tête (~50 %), Exclusif jamais tiré (0)", ro.payload.rows[1].name == "Commun" and ro.payload.rows[1].normal > 49 and ro.payload.rows[1].normal < 51 and ro.payload.rows[9].normal == 0)
 	check("odds : lignes de texte lisibles (virgule décimale, « jamais en tirage », plus de mention du tapis)", (function()
 		local l1, l9 = ro.payload.lines[1], ro.payload.lines[9]
 		return string.find(l1, "Commun : 50,0", 1, true) ~= nil and string.find(l1, "%.") == nil and l9 == "Exclusif : jamais en tirage" and not string.find(l1, "tapis", 1, true)
@@ -500,7 +499,7 @@ return function(env)
 		end
 		return true
 	end)())
-	check("odds : Config.PRICING et Config.BELT non modifiés", (function()
+	check("odds : Config.PRICING non modifié", (function()
 		for k, v in pairs(Config.PRICING) do
 			local s = snapPricing[k]
 			if s == nil or s[1] ~= v.tier or s[2] ~= v.coinCost or s[3] ~= v.robuxCost then
@@ -511,8 +510,8 @@ return function(env)
 	end)())
 	local od = Kiosk.oddsData({})
 	check("oddsData : Config vide = listes vides, sans erreur", #od.rows == 0 and #od.prices == 0 and #od.lines == 0)
-	local od2 = Kiosk.oddsData({ TIERS = { { name = "A" }, { name = "B" } }, BELT = { weights = { normal = { 3, "x" }, golden = { 0, 0 } } }, PRICING = { Z = { tier = 2, robuxCost = "?", coinCost = 5 }, Y = "nope" } })
-	check("oddsData : poids invalides ignorés (jamais de division par zéro)", od2.rows[1].normal == 100 and od2.rows[2].normal == 0 and od2.rows[1].golden == 0 and #od2.prices == 1 and od2.prices[1].robux == nil)
+	local od2 = Kiosk.oddsData({ TIERS = { { name = "A" }, { name = "B" } }, ODDS = { STANDARD = { 3, "x" } }, PRICING = { Z = { tier = 2, robuxCost = "?", coinCost = 5 }, Y = "nope" } })
+	check("oddsData : poids invalides ignorés (jamais de division par zéro)", od2.rows[1].normal == 100 and od2.rows[2].normal == 0 and #od2.prices == 1 and od2.prices[1].robux == nil)
 
 	local top = {}
 	for i = 1, 14 do

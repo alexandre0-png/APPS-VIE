@@ -6,7 +6,7 @@
 --   Decor.refresh(handle)                      : reconstruit (hook onAssetsLoaded : les modèles arrivés remplacent les replis) ; Decor.clear(handle) : nettoie.
 -- Règles : rien dans l'eau, sur un chemin, une base, un territoire, la place (sauf la couronne du marché), l'arène, le château, ni sur les objets déjà posés
 -- (Placement.plan/forest/scenery/decor passés par deps.placement) ni dans le disque du kiosque central. Budgets de Parts : DecorData.budget (modèles : coût MESURÉ ;
--- repli : séparé). Les ANCRES (dôme du hall, Grand Œuf, colisée, tapis) superposent un modèle à un élément procédural qu'elles masquent (Transparency 1,
+-- repli : séparé). Les ANCRES (dôme du hall, Grand Œuf, colisée) superposent un modèle à un élément procédural qu'elles masquent (Transparency 1,
 -- collision conservée) SEULEMENT si le modèle est posé ; sinon l'élément procédural reste. Aucune fuite : clear() détruit le dossier et rend les transparences.
 -- Ne lève jamais d'erreur (tout sous pcall) ; compatible lupa (pas de += ni continue ni math.atan2).
 --
@@ -589,35 +589,6 @@ function Decor.plan(G, config, data, deps)
 		slots[#slots + 1] = s
 		byFam[famName] = { s }
 	end
-	-- Tapis : tuiles en `lanes` rangées + pièce de bout ; ignoré si le disque du kiosque touche le rectangle du tapis.
-	local function anchorBelt(famName, f)
-		local B = M2.belt
-		local d = f.dims
-		if not (B and d and num(d[1], 0) > 0 and num(d[2], 0) > 0 and num(d[3], 0) > 0) then
-			return
-		end
-		local len = B.x1 - B.x0
-		local rc = { x0 = B.x0, x1 = B.x1, z0 = B.z - B.width / 2, z1 = B.z + B.width / 2 }
-		if kiosk.r > 0 and circleRect(kiosk.x, kiosk.z, kiosk.r, rc) then
-			return
-		end
-		local s = num(f.topY, 1.3) / d[2]
-		local L, Wt = d[1] * s, d[3] * s
-		local lanes = math.max(1, math.floor(B.width / Wt + 0.5))
-		local n = math.max(0, math.ceil((len - L) / L - 1e-9))
-		local tiles = {}
-		for lane = 1, lanes do
-			local lz = B.z + (lane - (lanes + 1) / 2) * Wt
-			for i = 1, n do
-				local sp = (len - L) / n
-				tiles[#tiles + 1] = { fam = famName, x = B.x0 + sp * (i - 0.5), z = lz, rot = 0, length = L }
-			end
-			tiles[#tiles + 1] = { fam = f.endKey or "conveyor_end", x = B.x1 - L / 2, z = lz, rot = 0, length = L }
-		end
-		local slot = { fam = famName, x = (B.x0 + B.x1) / 2, z = B.z, y = 0, rot = 0, r = 0, anchor = true, tiles = tiles, hide = f.hide }
-		slots[#slots + 1] = slot
-		byFam[famName] = { slot }
-	end
 
 	---------------------------------------------------------------- pose des familles dans l'ordre de priorité
 	local fams = data.families or {}
@@ -633,8 +604,6 @@ function Decor.plan(G, config, data, deps)
 				anchorArena(famName, f)
 			elseif z == "arenaGate" then
 				anchorArenaGate(famName, f)
-			elseif z == "belt" then
-				anchorBelt(famName, f)
 			elseif z == "plazaRim" then
 				placeFamily(famName, f, fi, candPlazaRim(f, fi), plazaFree, function()
 					return 0
