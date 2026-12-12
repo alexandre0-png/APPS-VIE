@@ -196,12 +196,6 @@ function Tutorial.lesson(player, persist): string
 	return species
 end
 
--- Plafond de progression de la course d'entrainement pour ce joueur (nil = libre).
-function Tutorial.paceLimit(player, captured)
-	local state = Tutorial.state(player)
-	return Guide.paceLimit(state, captured)
-end
-
 Tutorial.Course = TutorialCourse
 
 return Tutorial

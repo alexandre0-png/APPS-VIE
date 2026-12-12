@@ -359,20 +359,6 @@ local function newSlot(self)
 end
 
 -- Nouvelle partie : regenere depuis l'index 0 en reutilisant les instances existantes.
--- Animal garanti devant le canon : sans lui, le premier saut n'aurait aucune cible.
-function Track:PlaceStarter(name, x, z)
-	for _, slot in ipairs(self.Slots) do
-		local seg = slot.Seg
-		if seg and seg.Index == 0 then
-			local spec = { Name = name, X = x, Z = z, Starter = true }
-			table.insert(seg.Animals, spec)
-			addAnimal(self, slot, seg, spec, #seg.Animals)
-			return spec
-		end
-	end
-	return nil
-end
-
 -- Animal scripte (tutoriel) : place dans le segment vivant qui contient z ; extra = { Still, Variant, Tutorial... } fusionne
 -- AVANT la pose (variante imposee, animal immobile). Retourne le spec ou nil si aucun segment vivant ne couvre z.
 function Track:PlaceScripted(name, x, z, extra)
@@ -555,18 +541,6 @@ function Track:TakeAnimal(a)
 	if a.Model then
 		a.Model.Parent = nil
 	end
-end
-
--- Retire l'animal sauvage de l'anneau (il suit alors le joueur pendant l'apprivoisement) : le modele
--- n'appartient plus au segment, qui peut etre recycle sans l'emporter. Retourne le modele.
-function Track:DetachAnimal(a)
-	local model = a.Model
-	if a.Slot and a.CacheKey and a.Slot.AnimalCache[a.CacheKey] == model then
-		a.Slot.AnimalCache[a.CacheKey] = nil
-	end
-	a.Model = nil
-	a.Taken = true
-	return model
 end
 
 function Track:Destroy()

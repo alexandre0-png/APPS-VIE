@@ -662,8 +662,6 @@ function Tables.buildV2(islandId: string)
 	return V2_OBJECTIVES[islandId] and build25(islandId) or nil
 end
 
--- L'ancien drapeau « cible par exploration plafonnee a 1 » ne s'applique plus aux tables V2 (compteurs par ile).
-Tables.CapRunTargetsToLatentState = false
 Tables.Savanna = Tables.buildV2("Savanna")
 Tables.Jungle = Tables.buildV2("Jungle")
 Tables.Glacier = Tables.buildV2("Glacier")

@@ -31,7 +31,6 @@ Habitats.MAX_INCOME = 3000
 -- Bonus de rarete : +1 % a +5 % selon le niveau (jamais une garantie), plafond cumule par groupe.
 Habitats.RarityBonusByLevel = { 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09 }
 Habitats.RarityBonusCap = 0.15
-Habitats.UpkeepPerLevel = 0.1 -- depense par minute et par niveau (x multiplicateur d'ile)
 
 local function species(id)
 	return ZooData.SpeciesById[id]
@@ -352,18 +351,6 @@ function Habitats.spawnWeightMultiplier(state, targetId)
 		return 1
 	end
 	return 1 + Habitats.bonusForSpecies(state, targetId)
-end
-
--- Depense d'entretien par minute (habitats uniquement ; les decorations coutent via Visitors/ZooStats).
-function Habitats.upkeepPerMinute(state)
-	local total = 0
-	for id, h in pairs(state.habitats) do
-		local island = Habitats.islandMults(id)
-		if island then
-			total += Habitats.UpkeepPerLevel * h.level * island.Income
-		end
-	end
-	return total
 end
 
 -- Variantes possedees regroupees par espece (ids "<Espece>_<Cle>"). Retourne { [speciesId] = { variantId... } }.

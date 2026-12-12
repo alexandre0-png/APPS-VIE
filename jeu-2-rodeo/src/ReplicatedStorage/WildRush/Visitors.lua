@@ -33,8 +33,6 @@ Visitors.STOP_FEE_MAX_LEVEL = 5
 -- payer plusieurs arrets ; sinon les especes rares ruinent les visiteurs et le revenu baisse quand le niveau monte (B3).
 Visitors.STOP_FEE_CAP = 10
 Visitors.STOP_FEE_SHARE = 0.5 -- part du revenu/min de l'habitat payee a chaque arret
-Visitors.STAFF_COST_PER_VISITOR = 0.3
-Visitors.DECOR_UPKEEP_PER_ITEM = 0.02 -- par minute
 Visitors.DIRT_PER_VISITOR = 0.002
 Visitors.CLEAN_REGEN_PER_POINT = 0.0005 -- par minute et par point de proprete (poubelles, toilettes)
 Visitors.SAMPLE_VISITS = 12 -- parcours renvoyes au client pour l'animation
@@ -205,11 +203,6 @@ function Visitors.visit(state, visitor, ctx, rng)
 	rec.satisfaction = ZooState.clamp(sat, 0, 100)
 	rec.paid = rec.ticket + rec.stopRevenue + rec.shopRevenue
 	return rec
-end
-
--- Depenses par minute : entretien des habitats + decorations. (Personnel : par visiteur, compte a part.)
-function Visitors.upkeepPerMinute(state)
-	return Habitats.upkeepPerMinute(state) + Visitors.DECOR_UPKEEP_PER_ITEM * #state.layout.items
 end
 
 -- HORS LIGNE (D12) : 50 % du rythme en ligne, plafond 4 h (5 h / 6 h avec le coffre du zoo, achete en pieces).
