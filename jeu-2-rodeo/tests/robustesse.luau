@@ -318,6 +318,56 @@ do
 	AssetLoader.clone = realClone
 end
 
+-- 6. collection : toutes les variantes du catalogue tiennent dans le profil (sanitize, fusion, capture serveur)
+do
+	local Profile = require("../src/ReplicatedStorage/WildRush/Profile")
+	local SaveMerge = require("../src/ReplicatedStorage/WildRush/SaveMerge")
+	local Variants = require("../src/ReplicatedStorage/WildRush/Variants")
+	local Dex = require("../src/ReplicatedStorage/WildRush/Dex")
+	local ids, species = {}, {}
+	for id, v in pairs(Variants.ById) do
+		table.insert(ids, id)
+		species[v.Species] = true
+	end
+	table.sort(ids)
+	local speciesList = {}
+	for sp in pairs(species) do
+		table.insert(speciesList, sp)
+	end
+	check("6 : marge au-dessus du catalogue (" .. #ids .. " variantes)", Profile.MAX_VARIANTS >= #ids * 1.5)
+	check("6 : especes du Dex sous MAX_LIST", #Dex.Species <= Profile.MAX_LIST)
+	local clean = Profile.sanitize({ Variants = ids, Discovered = speciesList })
+	local kept = {}
+	for _, id in ipairs(clean.Variants) do
+		kept[id] = true
+	end
+	local all = true
+	for _, id in ipairs(ids) do
+		all = all and kept[id] == true
+	end
+	check("6 : sanitize garde toutes les variantes", all)
+	-- fusion : moitie sauvegardee ici, moitie deja stockee ailleurs -> union complete
+	local mine, stored = {}, {}
+	for i, id in ipairs(ids) do
+		table.insert(i % 2 == 0 and mine or stored, id)
+	end
+	local merged = SaveMerge.merge(Profile, Profile.sanitize({ Variants = mine }), Profile.sanitize({ Variants = stored }))
+	local got = {}
+	for _, id in ipairs(merged and merged.Variants or {}) do
+		got[id] = true
+	end
+	local allMerged = true
+	for _, id in ipairs(ids) do
+		allMerged = allMerged and got[id] == true
+	end
+	check("6 : fusion de sauvegarde garde toutes les variantes", allMerged)
+	local many = {}
+	for i = 1, 400 do
+		many[i] = "Fake_" .. i
+	end
+	check("6 : liste toujours bornee", #Profile.sanitize({ Variants = many }).Variants <= Profile.MAX_VARIANTS)
+end
+
 print(string.format("robustesse : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)

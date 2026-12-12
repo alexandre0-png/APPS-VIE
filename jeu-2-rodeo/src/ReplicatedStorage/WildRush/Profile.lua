@@ -16,8 +16,8 @@ local Profile = {}
 Profile.VERSION = 2
 Profile.MAX_COINS = 1e12
 Profile.MAX_DISTANCE = 1e7
-Profile.MAX_LIST = 128 -- >= nombre d'especes du Dex (104)
-Profile.MAX_VARIANTS = 128
+Profile.MAX_LIST = 128 -- >= nombre d'especes du Dex (115)
+Profile.MAX_VARIANTS = 256 -- >= 1,5 x les variantes du catalogue (134) : aucune capture perdue (audit D6)
 Profile.MAX_NAME_LENGTH = 32
 Profile.MAX_GEMS = 1e5 -- champ historique : borne de lecture d'un ancien solde de gemmes avant conversion
 Profile.GEM_TO_COINS = 100 -- D5 : 1 gemme = 100 pieces (identique a Economy.GEM_TO_COINS)
