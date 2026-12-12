@@ -1,0 +1,64 @@
+-- Point d'entrée serveur : initialise les services socle dans l'ordre des dépendances.
+-- Chaque require et chaque init sont isolés (pcall) : un service en échec n'empêche pas la création des remotes
+-- (cf. obsidian-studio Pieges n°1 : client bloqué sur WaitForChild si le script serveur meurt au démarrage).
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local function safeRequire(name: string)
+	local ok, result = pcall(require, ServerScriptService:FindFirstChild(name))
+	if not ok then
+		warn("[Main] ÉCHEC require " .. name .. " : " .. tostring(result))
+		return nil
+	end
+	return result
+end
+
+local function start(name: string, module, fn)
+	if not module then
+		warn("[Main] " .. name .. " non démarré (module absent)")
+		return
+	end
+	local ok, err = pcall(fn)
+	if ok then
+		print("[Main] " .. name .. " prêt")
+	else
+		warn("[Main] ÉCHEC init " .. name .. " : " .. tostring(err))
+	end
+end
+
+local RemoteRouter = safeRequire("RemoteRouter")
+local AntiExploit = safeRequire("AntiExploit")
+local PlayerData = safeRequire("PlayerData")
+local Economy = safeRequire("Economy")
+local Analytics = safeRequire("Analytics")
+
+start("RemoteRouter", RemoteRouter, function()
+	RemoteRouter.init({
+		onViolation = function(player, kind, detail)
+			if AntiExploit then
+				AntiExploit.flag(player, kind, detail)
+			end
+		end,
+	})
+end)
+start("AntiExploit", AntiExploit, function()
+	AntiExploit.init({ languageOf = PlayerData and PlayerData.languageOf, router = RemoteRouter })
+end)
+start("PlayerData", PlayerData, function()
+	PlayerData.init({ router = RemoteRouter })
+end)
+start("Economy", Economy, function()
+	assert(PlayerData, "PlayerData requis")
+	Economy.init({ playerData = PlayerData, router = RemoteRouter })
+end)
+start("Analytics", Analytics, function()
+	Analytics.init({ router = RemoteRouter })
+	if RemoteRouter then
+		Analytics.registerProvider("remotes", RemoteRouter.stats)
+	end
+	if AntiExploit then
+		Analytics.registerProvider("antiExploit", AntiExploit.stats)
+	end
+	if PlayerData then
+		Analytics.registerProvider("playerData", PlayerData.stats)
+	end
+end)

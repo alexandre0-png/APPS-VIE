@@ -1,4 +1,7 @@
+# Analyse statique (selene). std hors-ligne : le dump d'API Roblox n'est pas joignable depuis le conteneur cloud
+# (voir roblox_offline.yml). Avec réseau : `selene generate-roblox-std` puis std = "roblox".
 std = "roblox_offline"
 
 [lints]
-shadowing = "allow"
+# Quelques scripts déclarent volontairement des fonctions anticipées (forward declarations).
+shadowing = "warn"

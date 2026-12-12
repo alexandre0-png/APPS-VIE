@@ -1,9 +1,9 @@
 -- Tests EventSchedule (calendrier UTC, annonces, compte à rebours, départ tardif, conflits) et Matchmaker.
 local H = require("./lib/harness")
-local ES = require("../src/server/Events/EventSchedule")
-local Matchmaker = require("../src/server/SnowBattle/Matchmaker")
-local Competitions = require("../src/config/Competitions")
-local Events = require("../src/config/Events")
+local ES = require("../src/ServerScriptService/Events/EventSchedule")
+local Matchmaker = require("../src/ServerScriptService/SnowBattle/Matchmaker")
+local Competitions = require("../src/ReplicatedStorage/Config/Competitions")
+local Events = require("../src/ReplicatedStorage/Config/Events")
 
 local RT = Competitions.EventRuntime
 local MM = Competitions.Matchmaking
@@ -81,8 +81,7 @@ H.test("récurrences : intervalle, quotidien, hebdomadaire, unique, fenêtre de 
 	H.eq(#dl, 4)
 	H.eq(dl[1], MONDAY + 18 * 3600)
 	H.eq(dl[2], MONDAY + 20.5 * 3600)
-	local weekly =
-		def({ id = "w", recurrence = { type = "weekly", days = { 1, 3 }, at = { "18:00" } }, durationMinutes = 20 })
+	local weekly = def({ id = "w", recurrence = { type = "weekly", days = { 1, 3 }, at = { "18:00" } }, durationMinutes = 20 })
 	local wl = ES.startsBetween(weekly, MONDAY, MONDAY + 7 * DAY)
 	H.eq(#wl, 2)
 	H.eq(wl[1], MONDAY + 18 * 3600)
@@ -98,8 +97,7 @@ H.test("récurrences : intervalle, quotidien, hebdomadaire, unique, fenêtre de 
 		validUntil = MONDAY + 3 * DAY,
 	})
 	H.eq(#ES.startsBetween(bounded, MONDAY, MONDAY + 10 * DAY), 2)
-	local disabled =
-		def({ id = "z", enabled = false, recurrence = { type = "daily", at = { "12:00" } }, durationMinutes = 5 })
+	local disabled = def({ id = "z", enabled = false, recurrence = { type = "daily", at = { "12:00" } }, durationMinutes = 5 })
 	H.eq(#ES.startsBetween(disabled, MONDAY, MONDAY + 10 * DAY), 0)
 end)
 
@@ -124,10 +122,7 @@ H.test("occurrence en cours, suivante et calendrier à venir", function()
 	for i = 2, #up do
 		H.ok(up[i - 1].startAt <= up[i].startAt, "trié")
 	end
-	H.ok(
-		ES.nextStart(def({ id = "x", recurrence = { type = "once", at = MONDAY }, durationMinutes = 5 }), MONDAY + 5)
-			== nil
-	)
+	H.ok(ES.nextStart(def({ id = "x", recurrence = { type = "once", at = MONDAY }, durationMinutes = 5 }), MONDAY + 5) == nil)
 end)
 
 local function runTicks(sch, from, to, step)
@@ -217,8 +212,7 @@ end)
 
 H.test("déclencheur : deux événements du même groupe ne se chevauchent pas", function()
 	local start = MONDAY + 1800
-	local a =
-		def({ id = "A", group = "race", recurrence = { type = "interval", everyMinutes = 30 }, durationMinutes = 10 })
+	local a = def({ id = "A", group = "race", recurrence = { type = "interval", everyMinutes = 30 }, durationMinutes = 10 })
 	local b = def({
 		id = "B",
 		group = "race",

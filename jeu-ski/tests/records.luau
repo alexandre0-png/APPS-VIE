@@ -1,10 +1,10 @@
 -- Tests Records (personnel / jour / semaine, classements) et RaceRewards (plan de récompenses, idempotence, anti-farm).
 local H = require("./lib/harness")
 local F = require("./lib/race_fixture")
-local Records = require("../src/server/Competitions/Records")
-local RaceRewards = require("../src/server/Competitions/RaceRewards")
-local Rewards = require("../src/config/Rewards")
-local Competitions = require("../src/config/Competitions")
+local Records = require("../src/ServerScriptService/Competitions/Records")
+local RaceRewards = require("../src/ServerScriptService/Competitions/RaceRewards")
+local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
+local Competitions = require("../src/ReplicatedStorage/Config/Competitions")
 
 local DAY = 86400
 -- lundi 2026-12-07 00:00 UTC
@@ -27,10 +27,7 @@ H.test("record personnel : seul un temps meilleur remplace, les périodes se ré
 	H.eq(r2.previousBest, 30.5)
 	-- lendemain, plus lent que le record mais premier de son jour
 	local r3 = Records.submit(book, "t", "classic", 33, MONDAY + DAY + 5)
-	H.ok(
-		not r3.isPersonalBest and r3.isDayBest and not r3.isWeekBest,
-		"record du jour, pas de la semaine (30,5 déjà)"
-	)
+	H.ok(not r3.isPersonalBest and r3.isDayBest and not r3.isWeekBest, "record du jour, pas de la semaine (30,5 déjà)")
 	-- semaine suivante
 	local r4 = Records.submit(book, "t", "classic", 40, MONDAY + 7 * DAY + 5)
 	H.ok(r4.isWeekBest and r4.isDayBest and not r4.isPersonalBest)
@@ -38,11 +35,7 @@ H.test("record personnel : seul un temps meilleur remplace, les périodes se ré
 	H.eq(cur.best, 30.5)
 	H.eq(cur.day, 40)
 	H.eq(cur.week, 40)
-	H.eq(
-		Records.currentBest(book, "t", "classic", MONDAY + 30 * DAY).day,
-		nil,
-		"période passée : plus de record courant"
-	)
+	H.eq(Records.currentBest(book, "t", "classic", MONDAY + 30 * DAY).day, nil, "période passée : plus de record courant")
 	H.eq(Records.currentBest(book, "x", "classic", MONDAY), nil)
 end)
 
@@ -113,9 +106,10 @@ H.test("plan de course multi-joueurs : qualité par rang, podium, DNF/DQ exclus"
 	local plans, skipped = RaceRewards.plan(res, { cfg = F.cfg, mode = "classic", raceId = "R9", now = MONDAY })
 	H.eq(#plans, 4)
 	H.eq(#skipped, 2)
-	H.eq(plans[1].rewardKey, "race_podium")
-	H.eq(plans[3].rewardKey, "race_podium")
-	H.eq(plans[4].rewardKey, "race")
+	H.eq(plans[1].rewardKey, "race")
+	H.eq(plans[1].result, "win")
+	H.eq(plans[3].result, "podium")
+	H.eq(plans[4].result, "finish")
 	H.eq(plans[1].quality, 1)
 	H.eq(plans[4].quality, 0)
 	H.ok(plans[2].quality > plans[3].quality)
@@ -125,11 +119,8 @@ H.test("plan de course multi-joueurs : qualité par rang, podium, DNF/DQ exclus"
 end)
 
 H.test("podium refusé si le peloton d'arrivée est trop petit", function()
-	local plans = RaceRewards.plan(
-		{ result("a", 1), result("b", 2) },
-		{ cfg = F.cfg, mode = "classic", raceId = "R", now = 0 }
-	)
-	H.eq(plans[1].rewardKey, "race", "2 arrivants < MinFieldForPodium")
+	local plans = RaceRewards.plan({ result("a", 1), result("b", 2) }, { cfg = F.cfg, mode = "classic", raceId = "R", now = 0 })
+	H.eq(plans[1].result, "finish", "2 arrivants < MinFieldForPodium")
 	H.eq(plans[1].quality, 1)
 end)
 
@@ -149,10 +140,7 @@ H.test("course solo : qualité plafonnée, délai entre récompenses, record per
 	opts.personalBest, opts.lastReward = nil, { a = 5000 - F.cfg.Reward.SoloCooldownSeconds - 1 }
 	H.eq(#RaceRewards.plan(res, opts), 1, "délai écoulé")
 	-- course classique à un seul inscrit = solo
-	local lone = RaceRewards.plan(
-		{ result("a", 1, "finished", 40) },
-		{ cfg = F.cfg, mode = "classic", raceId = "S2", now = 0 }
-	)
+	local lone = RaceRewards.plan({ result("a", 1, "finished", 40) }, { cfg = F.cfg, mode = "classic", raceId = "S2", now = 0 })
 	H.ok(lone[1].quality <= F.cfg.Reward.SoloQualityCap)
 	-- sans temps de référence
 	local nopar = RaceRewards.plan(res, { cfg = F.cfg, mode = "time_trial", raceId = "S3", now = 0 })
@@ -169,9 +157,6 @@ end)
 H.test("config : toutes les clés de récompense des modes existent dans Config/Rewards", function()
 	for mode, rules in Competitions.Race.ModeRules do
 		H.ok(Rewards.Activities[rules.rewardKey], mode .. " : clé " .. tostring(rules.rewardKey))
-		if rules.podiumRewardKey then
-			H.ok(Rewards.Activities[rules.podiumRewardKey], mode .. " : podium " .. rules.podiumRewardKey)
-		end
 	end
 	local b = Competitions.Battle.Reward
 	H.ok(Rewards.Activities[b.RewardKey])

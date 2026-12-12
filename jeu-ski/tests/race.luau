@@ -1,8 +1,8 @@
 -- Tests RaceCore : chrono serveur, points de contrôle, portes, anti-triche, classement, cycle de vie.
 local H = require("./lib/harness")
 local F = require("./lib/race_fixture")
-local RaceCore = require("../src/server/Competitions/RaceCore")
-local TrackValidator = require("../src/server/Competitions/TrackValidator")
+local RaceCore = require("../src/ServerScriptService/Competitions/RaceCore")
+local TrackValidator = require("../src/ServerScriptService/Competitions/TrackValidator")
 
 local v = F.v
 
@@ -393,7 +393,7 @@ H.test("validation de piste : erreurs explicites et modes disponibles", function
 	H.eq(#TrackValidator.modesFor(F.track(), cfg, geo), 3, "sans portes : pas de slalom")
 	local r, e = RaceCore.new({
 		geo = geo,
-		plausibility = require("../src/server/AntiExploit/Plausibility"),
+		plausibility = require("../src/ServerScriptService/AntiExploit/Plausibility"),
 		validator = TrackValidator,
 		cfg = cfg,
 		limits = F.limits,
@@ -406,8 +406,8 @@ end)
 
 H.test("borne de temps minimale cohérente avec la vitesse maximale", function()
 	local race = F.newRace("classic")
-	-- 900 studs, trois rayons de 12 : (900 - 36)/93,75 ≈ 9,2 s
-	H.ok(race.minTime > 8.5 and race.minTime < 10, "minTime = " .. race.minTime)
+	-- 900 studs, trois rayons de 12 : (900 - 36)/(125 × 1,25) ≈ 5,5 s
+	H.ok(race.minTime > 4.5 and race.minTime < 7, "minTime = " .. race.minTime)
 end)
 
 H.finish("race")

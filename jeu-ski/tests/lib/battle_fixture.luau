@@ -1,11 +1,11 @@
 -- Fixture bataille : fabrique BattleCore avec ses dépendances, décor simulé (sol y = 0, mur z = 20 optionnel).
-local Geometry = require("../../src/server/Competitions/Geometry")
-local Pool = require("../../src/server/SnowBattle/ProjectilePool")
-local Ballistics = require("../../src/server/SnowBattle/Ballistics")
-local Zones = require("../../src/server/SnowBattle/ZoneControl")
-local Matchmaker = require("../../src/server/SnowBattle/Matchmaker")
-local Battle = require("../../src/server/SnowBattle/BattleCore")
-local Competitions = require("../../src/config/Competitions")
+local Geometry = require("../../src/ServerScriptService/Competitions/Geometry")
+local Pool = require("../../src/ServerScriptService/SnowBattle/ProjectilePool")
+local Ballistics = require("../../src/ServerScriptService/SnowBattle/Ballistics")
+local Zones = require("../../src/ServerScriptService/SnowBattle/ZoneControl")
+local Matchmaker = require("../../src/ServerScriptService/SnowBattle/Matchmaker")
+local Battle = require("../../src/ServerScriptService/SnowBattle/BattleCore")
+local Competitions = require("../../src/ReplicatedStorage/Config/Competitions")
 
 local B = {}
 B.cfg = Competitions.Battle

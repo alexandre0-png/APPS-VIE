@@ -1,10 +1,10 @@
 -- Fixture de course : piste de test, usine RaceCore et pilote de coureur (échantillons serveur simulés).
-local Geometry = require("../../src/server/Competitions/Geometry")
-local Plausibility = require("../../src/server/AntiExploit/Plausibility")
-local TrackValidator = require("../../src/server/Competitions/TrackValidator")
-local RaceCore = require("../../src/server/Competitions/RaceCore")
-local Competitions = require("../../src/config/Competitions")
-local Limits = require("../../src/config/Limits")
+local Geometry = require("../../src/ServerScriptService/Competitions/Geometry")
+local Plausibility = require("../../src/ServerScriptService/AntiExploit/Plausibility")
+local TrackValidator = require("../../src/ServerScriptService/Competitions/TrackValidator")
+local RaceCore = require("../../src/ServerScriptService/Competitions/RaceCore")
+local Competitions = require("../../src/ReplicatedStorage/Config/Competitions")
+local Limits = require("../../src/ReplicatedStorage/Config/Limits")
 
 local F = {}
 F.Geometry = Geometry

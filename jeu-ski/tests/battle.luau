@@ -1,8 +1,8 @@
 -- Tests BattleCore : tirs, pooling, trajectoire, dégâts, élimination, réapparition, protection, scores, zones, fin de match.
 local H = require("./lib/harness")
 local B = require("./lib/battle_fixture")
-local BattleRewards = require("../src/server/SnowBattle/BattleRewards")
-local Rewards = require("../src/config/Rewards")
+local BattleRewards = require("../src/ServerScriptService/SnowBattle/BattleRewards")
+local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
 
 local v = B.v
 local cfg = B.cfg
@@ -198,10 +198,7 @@ H.test("portée : dégâts réduits au loin, expiration au-delà de la portée m
 	local evs = B.run(m, t, t + 2, 0.05)
 	local hit = B.find(evs, "hit")[1]
 	H.ok(hit, "touché à 120 studs")
-	H.ok(
-		hit.damage < sb.Damage and hit.damage >= sb.Damage * sb.MinDamageFraction,
-		"dégâts à 120 studs : " .. hit.damage
-	)
+	H.ok(hit.damage < sb.Damage and hit.damage >= sb.Damage * sb.MinDamageFraction, "dégâts à 120 studs : " .. hit.damage)
 	-- hors de portée : cible à 400 studs
 	local players2 = trio()
 	players2[2].pos = v(0, 30, 400)
@@ -485,8 +482,7 @@ end)
 
 H.test("zones : joueurs protégés ou morts ne capturent pas", function()
 	local arena = { zones = { { id = "hill", pos = v(0, 1, 0), radius = 10, captureSeconds = 0 } } }
-	local players =
-		{ { key = "a", pos = v(0, 1, 0) }, { key = "b", pos = v(300, 1, 0) }, { key = "c", pos = v(-300, 1, 0) } }
+	local players = { { key = "a", pos = v(0, 1, 0) }, { key = "b", pos = v(300, 1, 0) }, { key = "c", pos = v(-300, 1, 0) } }
 	local m, _, t = B.running("koth", players, { arena = arena })
 	m.players.a.protectedUntil = t + 5
 	B.run(m, t, t + 3, 0.25)
@@ -512,6 +508,7 @@ H.test("récompenses de bataille : conditions de participation, gagnant, qualit�
 	local plans, skipped = BattleRewards.plan(res, { cfg = cfg, matchSeconds = 240 })
 	H.eq(#plans, 2)
 	H.eq(plans[1].rewardKey, cfg.Reward.WinRewardKey)
+	H.eq(plans[1].result, "win")
 	H.eq(plans[1].quality, 1)
 	H.eq(plans[2].rewardKey, cfg.Reward.RewardKey)
 	H.ok(plans[2].quality >= cfg.Reward.MinQuality and plans[2].quality <= 1)
