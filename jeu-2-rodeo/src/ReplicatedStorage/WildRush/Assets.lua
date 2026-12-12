@@ -65,65 +65,101 @@ Assets.Animals = {
 	-- Lion ancestral (boss) : modele v4 approuve (note Rodeo modeles v4, 2026-12-07).
 	LionAncestral = 81309476923403,
 	Ostrich = 105306996316867,
-	Vulture = 109664361974312,
+	Vulture = 88156276967391, -- v5 (ART BIBLE V3, lot animaux autres)
 	Leopard = 75188764422265,
 	Hyena = 111730150294349,
 	Cheetah = 112290992955780,
 	-- Jungle, Desert, Canyon violet et Neige : modeles v1 style voxel approuves (note Assets-crees.md, 2026-12-07).
 	-- Les cles sont les Id du Dex (Hippo = Hippopotame).
 	Hippo = 120167606261918,
-	Jaguar = 75397904212601,
-	Parrot = 125563956562713,
-	Boar = 120678990911284,
-	Toucan = 117043508542908,
-	Anaconda = 95730770459269,
+	Jaguar = 110358400185684, -- v5 (ART BIBLE V3, lot animaux autres)
+	Parrot = 125858326165248, -- v5 (ART BIBLE V3, lot animaux autres)
+	Boar = 107171467932816, -- v5 (ART BIBLE V3, lot animaux autres)
+	Toucan = 128159903183160, -- v5 (ART BIBLE V3, lot animaux autres)
+	Anaconda = 123991056577036, -- v5 (ART BIBLE V3, lot animaux autres)
 	Fennec = 133182900541777,
 	Jackal = 112321063650811,
 	Falcon = 121802362636103,
-	Oryx = 111174958200240,
+	Oryx = 116567511504793, -- v5 (ART BIBLE V3, lot animaux autres)
 	Puma = 82281703840955,
 	Bat = 79707853704276,
 	Monitor = 138586072988541,
 	SnowPanther = 126449909101965,
-	Mouflon = 99626585355652,
+	Mouflon = 94538461769127, -- v5 (ART BIBLE V3, lot animaux autres)
 	Marmot = 138146680210782,
 	Ptarmigan = 89284005527026,
 	-- Iles 3 a 5 (v1 voxel, tools/blender/make_islands_v1.py ; approuves, ids rendus par l API Assets, art/out/assets_ids_iles.json) : Montagnes glacees, Terrains polaires, Antique.
 	-- Glacier
-	Goat = 126993938591908,
-	Llama = 109083155443548,
-	Fox = 106573952282449,
-	Wolf = 127038441476579,
-	Yak = 78574293699581,
-	Moose = 78946154882591,
-	Bear = 109527575288192,
-	Lynx = 89026006325884,
-	Eagle = 90970523099310,
+	Goat = 82210319896853, -- v5 (ART BIBLE V3, lot animaux autres)
+	Llama = 120022014131987, -- v5 (ART BIBLE V3, lot animaux autres)
+	Fox = 72036459698942, -- v5 (ART BIBLE V3, lot animaux autres)
+	Wolf = 137265013703023, -- v5 (ART BIBLE V3, lot animaux autres)
+	Yak = 72335586456639, -- v5 (ART BIBLE V3, lot animaux autres)
+	Moose = 92434204696358, -- v5 (ART BIBLE V3, lot animaux autres)
+	Bear = 115620741427419, -- v5 (ART BIBLE V3, lot animaux autres)
+	Lynx = 121441429738263, -- v5 (ART BIBLE V3, lot animaux autres)
+	Eagle = 130524490232878, -- v5 (ART BIBLE V3, lot animaux autres)
 	-- Polar
 	Seal = 97025866398528,
 	ArcticFox = 92128058801497,
-	Reindeer = 74000867972828,
+	Reindeer = 91430491329670, -- v5 (ART BIBLE V3, lot animaux autres)
 	Hare = 100978779104502,
-	KingPenguin = 121878912989404,
+	KingPenguin = 119755002144517, -- v5 (ART BIBLE V3, lot animaux autres)
 	Walrus = 89467067279770,
 	MuskOx = 136854814907345,
-	EmperorPenguin = 113948571556953,
+	EmperorPenguin = 107654030238968, -- v5 (ART BIBLE V3, lot animaux autres)
 	SnowOwl = 138206515746150,
-	PolarBear = 86417728852156,
+	PolarBear = 87438869857446, -- v5 (ART BIBLE V3, lot animaux autres)
 	-- Olympus
-	Deer = 103525296951786,
+	Deer = 132458737275943, -- v5 (ART BIBLE V3, lot animaux autres)
 	Tortoise = 135736287001187,
 	Minotaur = 102011923703645,
 	Hydra = 91964031044054,
 	-- GreatWall
 	Horse = 83460920256366,
-	Monkey = 94325547241168,
+	Monkey = 85977669557984, -- v5 (ART BIBLE V3, lot animaux autres)
 	Rooster = 116476451136015,
 	Crane = 139010578344213,
 	Pangolin = 122406465250587,
-	Panda = 88514789987135,
+	Panda = 111272485260249, -- v5 (ART BIBLE V3, lot animaux autres)
 	Kirin = 76737660469660,
 	ChineseDragon = 75620082139914,
+	-- Lot ART BIBLE V3 « animaux autres » : especes hors catalogue (modeles prets, inertes tant qu'elles n'y sont pas).
+	Bison = 132524050493759,
+	Camel = 134722669298983,
+	Flamingo = 115084604053800,
+}
+-- Anciens ids (modeles v1 voxel / v4) remplaces par le lot v5 « animaux autres » : pour revenir en arriere.
+Assets.Legacy = {
+	Anaconda = 95730770459269,
+	Bear = 109527575288192,
+	Boar = 120678990911284,
+	Deer = 103525296951786,
+	Eagle = 90970523099310,
+	EmperorPenguin = 113948571556953,
+	Fox = 106573952282449,
+	Goat = 126993938591908,
+	Jaguar = 75397904212601,
+	KingPenguin = 121878912989404,
+	Llama = 109083155443548,
+	Lynx = 89026006325884,
+	Monkey = 94325547241168,
+	Moose = 78946154882591,
+	Mouflon = 99626585355652,
+	Oryx = 111174958200240,
+	Panda = 88514789987135,
+	Parrot = 125563956562713,
+	PolarBear = 86417728852156,
+	Reindeer = 74000867972828,
+	Toucan = 117043508542908,
+	Vulture = 109664361974312,
+	Wolf = 127038441476579,
+	Yak = 78574293699581,
+}
+
+-- Faune d'ambiance (decor, <= 8 pieces) : oiseau perche v5 (ART BIBLE V3).
+Assets.Ambient = {
+	Bird = 125381402957010,
 }
 -- Hauteur visee (studs) des modeles approuves a l'echelle de jeu (modeles normalises a 1 au depart).
 -- Hauteur TOTALE du modele (boite englobante) ; point de depart historique : RideHeight x 1.14 (Lion 5.6 -> 6.4), avec des
@@ -159,7 +195,7 @@ Assets.AnimalHeight = {
 	Fennec = 3.4,
 	Jackal = 3.6,
 	Falcon = 4.1,
-	Oryx = 5.5,
+	Oryx = 5.8,
 	Puma = 4.6, -- longueur 2,46 x 4,6 = 11,3 (avant 12,8)
 	Bat = 3.9,
 	Monitor = 2.8, -- >= 2,8 (longueur 3,8 x 2,8 = 10,6)
@@ -169,7 +205,7 @@ Assets.AnimalHeight = {
 	Ptarmigan = 3.4,
 	-- Iles 3 a 5 : RideHeight x 1.14, plafonne pour que la longueur reste <= ~11.5 studs.
 	-- Glacier
-	Goat = 4.3,
+	Goat = 4.6,
 	Llama = 5.7,
 	Fox = 3.4,
 	Wolf = 5.0,
@@ -181,7 +217,7 @@ Assets.AnimalHeight = {
 	-- Polar
 	Seal = 2.8, -- >= 2,8
 	ArcticFox = 3.4,
-	Reindeer = 6.2,
+	Reindeer = 6.8,
 	Hare = 3.0,
 	KingPenguin = 3.6,
 	Walrus = 4.6,
@@ -190,7 +226,7 @@ Assets.AnimalHeight = {
 	SnowOwl = 4.1,
 	PolarBear = 5.4, -- plafonne : longueur 2,1 x 5,4 = 11,3 studs
 	-- Olympus
-	Deer = 5.2,
+	Deer = 5.8,
 	Tortoise = 3.4,
 	Minotaur = 7.5,
 	Hydra = 4.7, -- plafonne : longueur ~11.5 studs
@@ -203,6 +239,10 @@ Assets.AnimalHeight = {
 	Panda = 5.7,
 	Kirin = 6.4,
 	ChineseDragon = 3.5, -- plafonne : longueur ~11.5 studs
+	-- Lot v5 « animaux autres » (hors catalogue) ; cervides, bouquetin et oryx releves : bois et cornes v5 plus hauts.
+	Bison = 5.0,
+	Camel = 6.5,
+	Flamingo = 5.0,
 }
 
 return Assets
