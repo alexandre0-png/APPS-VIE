@@ -63,6 +63,26 @@ local K8 = {
 	Sellers = require(script.Parent:WaitForChild("Sellers")), DecorData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DecorData")), sellers = nil, -- lot 16 : 8 vendeurs PNJ autour du kiosque
 }
 K8.log = K8.DebugLog.print
+-- Avertissement court « [Module] message », TOUJOURS affiché (vrai problème, pas du journal). Anti-spam : une ligne identique n'est réécrite qu'au plus une
+-- fois par K8.WARN.window secondes, avec le nombre de répétitions tues entre-temps (aucune information perdue). Mémoire bornée (K8.WARN.max lignes distinctes).
+K8.WARN = { window = 60, max = 200, seen = {}, count = 0 }
+function K8.warn(tag, msg)
+	local line = "[" .. tostring(tag) .. "] " .. tostring(msg)
+	local W, now = K8.WARN, os.clock()
+	local s = W.seen[line]
+	if s and now - s.at < W.window then
+		s.muted = s.muted + 1
+		return
+	end
+	if not s then
+		if W.count >= W.max then
+			W.seen, W.count = {}, 0
+		end
+		W.count = W.count + 1
+	end
+	W.seen[line] = { at = now, muted = 0 }
+	warn(line .. ((s and s.muted > 0) and (" (+" .. s.muted .. " répétition(s) tue(s) en " .. W.window .. " s)") or ""))
+end
 -- Lot 15 : PNJ, série de 7 jours, quêtes bonus et hebdomadaires, sac d'œufs, rotation, événements. UNE seule variable locale (limite de 200) : modules,
 -- remote serveur -> client « Npc » (les demandes du client passent par Action : npcAnswer, npcOff, daily, bagPlace, bonusClaim, weeklyClaim, plumeBuy),
 -- carnets d'offres par joueur (mémoire, vidés au départ) et fonctions (bloc « Lot 15 » plus bas).
@@ -101,7 +121,7 @@ function K8.build(assets)
 	if okS and type(sinfo) == "table" then
 		K8.sellers = sinfo
 	elseif not okS then
-		warn("[Sellers] construction impossible : " .. tostring(serr))
+		K8.warn("Sellers", "construction impossible : " .. tostring(serr))
 	end
 end
 
@@ -310,7 +330,7 @@ task.spawn(function()
 	end
 	K8.log("[Assets] icônes d'interface : " .. loaded .. "/" .. #keys)
 	if #missing > 0 then -- UNE ligne toujours affichée (même hors Studio) : les clés d'icônes non chargeables (le client garde l'emoji)
-		warn("[Assets] icônes d'interface indisponibles (" .. #missing .. "/" .. #keys .. ") : " .. table.concat(missing, ", ", 1, math.min(#missing, 12)) .. (#missing > 12 and ", ..." or ""))
+		K8.warn("Assets", "icônes d'interface indisponibles (" .. #missing .. "/" .. #keys .. ") : " .. table.concat(missing, ", ", 1, math.min(#missing, 12)) .. (#missing > 12 and ", ..." or ""))
 	end
 end)
 local Hen = nil -- énigme de la Mère Poule (HenQuest) : construite après les événements serveur, utilisée par les prompts et la synchronisation
@@ -1079,7 +1099,7 @@ function K8.houseDecor(plot, level)
 			offset = { 0, type(y) == "number" and y or 1.6, type(z) == "number" and z or 0 }, data = K8.HouseDecorData, useAssets = Config.Assets.Enabled == true,
 		})
 		if not ok then
-			warn("[HouseDecor] " .. tostring(err))
+			K8.warn("HouseDecor", tostring(err))
 		end
 	end)
 end
@@ -2850,7 +2870,7 @@ local function fastTick(dt)
 					if s.flags >= 3 then
 						root.CFrame = CFrame.new(s.lastPos) * root.CFrame.Rotation
 						s.flags = 0
-						warn("[AntiCheat] " .. player.Name .. " remis en place (vitesse anormale)")
+						K8.warn("AntiCheat", player.Name .. " remis en place (vitesse anormale)")
 						pos = s.lastPos
 					end
 				else
@@ -2933,7 +2953,7 @@ local function fastTick(dt)
 			end
 		end)
 		if not ok then
-			warn("[fastTick] " .. tostring(err))
+			K8.warn("FastTick", tostring(err))
 		end
 	end
 end
@@ -3034,7 +3054,7 @@ local function slowTick(dt)
 			pushStats(s)
 		end)
 		if not ok then
-			warn("[slowTick] " .. tostring(err))
+			K8.warn("SlowTick", tostring(err))
 		end
 	end
 end
@@ -3054,7 +3074,7 @@ RunService.Heartbeat:Connect(function(dt)
 		acc4 = 0
 		local okT, errT = pcall(trapsStep, d4)
 		if not okT then
-			warn("[traps] " .. tostring(errT))
+			K8.warn("Traps", tostring(errT))
 		end
 	end
 	acc3 += dt
@@ -3071,7 +3091,7 @@ RunService.Heartbeat:Connect(function(dt)
 		if Lot7.Hall.L then
 			local okH, errH = pcall(Lot7.Hall.step) -- mission vol/gardiens : anti-coincé du salon du Château (4 fois par seconde)
 			if not okH then
-				warn("[salon] " .. tostring(errH))
+				K8.warn("Salon", tostring(errH))
 			end
 		end
 	end
@@ -3434,7 +3454,7 @@ function actions.evolve(s, arg)
 	end)
 	s.evoBusy = nil
 	if not okRun then
-		warn("[Evolution] " .. tostring(errRun))
+		K8.warn("Evolution", tostring(errRun))
 	end
 	if sessions[player] == s then
 		sync(s)
@@ -3807,7 +3827,7 @@ function actions.calClaim(s, arg)
 	local ok, err = pcall(Lot7.Cal.claim, s, arg.day, arg.how)
 	s.calBusy = nil
 	if not ok then
-		warn("[Calendrier] " .. tostring(err))
+		K8.warn("Calendrier", tostring(err))
 	end
 end
 
@@ -3874,7 +3894,7 @@ RAction.OnServerEvent:Connect(function(player, action, arg)
 	if fn then
 		local ok, err = pcall(fn, s, arg)
 		if not ok then
-			warn("[Action " .. action .. "] " .. tostring(err))
+			K8.warn("Action", tostring(action) .. " : " .. tostring(err))
 		end
 	end
 end)
@@ -4647,7 +4667,7 @@ do
 					if now > d.deadline then
 						local ok, err = pcall(D.resolve, id)
 						if not ok then
-							warn("[Duel] " .. tostring(err))
+							K8.warn("Duel", tostring(err))
 							D.finish(id, nil, "cancelled")
 						end
 					end
@@ -4668,7 +4688,7 @@ task.spawn(function() -- lot 14 : file, apparieur, arène et retours, une fois p
 		task.wait(1)
 		local ok, err = pcall(Lot7.Live.step, sessions)
 		if not ok then
-			warn("[PvpLive] " .. tostring(err))
+			K8.warn("PvpLive", tostring(err))
 		end
 	end
 end)
@@ -5490,7 +5510,7 @@ do
 				local ok, res = pcall(Data.logRavenBatch, batch)
 				if not (ok and res) then
 					Lot7.logDropped += #batch
-					warn("[Raven] journal : lot de " .. #batch .. " entrée(s) abandonné après essais (" .. tostring(ok and res or res) .. ")")
+					K8.warn("Raven", "journal : lot de " .. #batch .. " entrée(s) abandonné après essais (" .. tostring(res) .. ")")
 				end
 			end
 			logWorker = false
@@ -5500,7 +5520,7 @@ do
 		if #logQueue >= RV.logQueueMax then
 			table.remove(logQueue, 1)
 			Lot7.logDropped += 1
-			warn("[Raven] journal : file pleine (" .. RV.logQueueMax .. "), entrée la plus ancienne jetée")
+			K8.warn("Raven", "journal : file pleine (" .. RV.logQueueMax .. "), entrée la plus ancienne jetée")
 		end
 		logQueue[#logQueue + 1] = entry
 		pumpLog()
@@ -5661,7 +5681,7 @@ do
 				bird = nil
 			end)
 			if not okV then
-				warn("[Raven] visuels : " .. tostring(errV))
+				K8.warn("Raven", "visuels : " .. tostring(errV))
 			end
 			if bird then
 				pcall(function()
@@ -5702,7 +5722,7 @@ do
 			elseif reason == "shutdown" then
 				notify(s.player, "🐦 Le serveur ferme : ton corbeau rentre. Jeton rendu.")
 			else
-				warn("[Raven] vol interrompu : " .. tostring(reason)) -- code technique dans la Sortie seulement, jamais affiché au joueur
+				K8.warn("Raven", "vol interrompu : " .. tostring(reason)) -- code technique dans la Sortie seulement, jamais affiché au joueur
 				notify(s.player, "🐦 Le vol a échoué. Jeton rendu.", "refuse")
 			end
 		end
@@ -5748,7 +5768,7 @@ do
 				end
 			end)
 			if not ok then
-				warn("[Raven] " .. tostring(err))
+				K8.warn("Raven", tostring(err))
 				if flights[f.thief.player] == f then
 					pcall(finish, f, "aborted", "error")
 					flights[f.thief.player] = nil
@@ -5789,7 +5809,7 @@ do
 		for _, f in ipairs(list) do
 			local ok, err = pcall(finish, f, "aborted", "shutdown")
 			if not ok then
-				warn("[Raven] abortAll : " .. tostring(err))
+				K8.warn("Raven", "abortAll : " .. tostring(err))
 				release(f)
 				refund(f) -- repli : le jeton est rendu quoi qu'il arrive (sans effet s'il l'a déjà été)
 			end
@@ -5928,7 +5948,7 @@ do
 			f.bird = bird
 		end)
 		if not okF then
-			warn("[Raven] décollage impossible, jeton rendu : " .. tostring(errF))
+			K8.warn("Raven", "décollage impossible, jeton rendu : " .. tostring(errF))
 			if bird then
 				pcall(function()
 					bird:Destroy()
@@ -5951,7 +5971,7 @@ do
 			RRaven:FireClient(s.player, "flight", { to = f.victimName, tier = sl.t, secs = RV.flightSeconds })
 		end)
 		if not okN then
-			warn("[Raven] messages de décollage : " .. tostring(errN)) -- le vol est enregistré : il se règle normalement
+			K8.warn("Raven", "messages de décollage : " .. tostring(errN)) -- le vol est enregistré : il se règle normalement
 		end
 		logEvent(f, "launched")
 		sync(s)
@@ -6044,7 +6064,7 @@ do
 				s.restricted = info.ArePaidRandomItemsRestricted ~= false -- seul « false » confirme que les offres à hasard sont permises
 			elseif s.restricted == nil then
 				s.restricted = true -- échec : repli prudent (offres à hasard masquées et refusées)
-				warn("[Policy] " .. s.player.Name .. " : PolicyService indisponible, offres à hasard masquées")
+				K8.warn("Policy", s.player.Name .. " : PolicyService indisponible, offres à hasard masquées")
 			end
 			applyRandomPasses(s)
 		end)
@@ -6476,7 +6496,7 @@ do
 			end
 		end)
 		if not okP then
-			warn("[Shop] invite d'achat impossible pour « " .. key .. " » (id " .. tostring(def.id) .. ") : " .. tostring(errP))
+			K8.warn("Shop", "invite d'achat impossible pour « " .. key .. " » (id " .. tostring(def.id) .. ") : " .. tostring(errP))
 			notify(player, "🛒 L'achat n'a pas pu s'ouvrir. Rien n'est débité : réessaie dans un instant.", "refuse")
 		end
 	end
@@ -6547,7 +6567,7 @@ do
 					return Data.save(player, s.data, false) -- sélection sauvegardée AVANT l'invite : elle survit à une déconnexion
 				end)
 				if not okS then
-					warn("[Shop] sauvegarde de la sélection : " .. tostring(errS))
+					K8.warn("Shop", "sauvegarde de la sélection : " .. tostring(errS))
 				end
 			end
 			if sessions[player] == s and EggChoice.freshPending(s.data.eggSel, key, os.time()) then
@@ -6822,7 +6842,7 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passI
 	for name, def in pairs(Config.PASSES) do
 		if Config.purchasable(def) and def.id == passId then
 			if def.random == true and s.restricted ~= false then
-				warn("[Policy] " .. player.Name .. " : achat du pass « " .. name .. " » refusé (offres à hasard restreintes)") -- jamais livré à un joueur restreint
+				K8.warn("Policy", player.Name .. " : achat du pass « " .. name .. " » refusé (offres à hasard restreintes)") -- jamais livré à un joueur restreint
 				notify(player, "🛒 Cette offre n'est pas disponible pour ton compte.")
 			else
 				s.passes[name] = true
@@ -7213,7 +7233,7 @@ local function onJoin(player)
 			player:LoadCharacterAsync()
 		end)
 		if not ok then
-			warn("[onJoin] LoadCharacterAsync : " .. tostring(err))
+			K8.warn("OnJoin", "LoadCharacterAsync : " .. tostring(err))
 		end
 		if player.Parent then
 			sync(s)

@@ -83,6 +83,18 @@ return function(env)
 	check("Scripts serveur et modules partagés : aucun print direct (DebugLog.print / K8.log), sauf « serveur prêt » (" .. table.concat(T.bad, ", ") .. ")", #T.bad == 0)
 	local ui = fs.readFile("roblox/src/ReplicatedStorage/AssetReportUi.lua")
 	check("AssetReportUi : rapport imprimé dans la console client seulement si DebugLog.enabled()", ui:find("if DebugLog.enabled() then", 1, true) ~= nil)
+	local UiMod = luau.load(ui, { debugName = "AssetReportUi" })()
+	local on = { Debug = { AssetReport = true } }
+	check(
+		"AssetReportUi.shouldShow : étiquette « Blender N/M » seulement si AssetReport ET journal actif (jamais chez les vrais joueurs)",
+		UiMod.shouldShow(on, true) == true
+			and UiMod.shouldShow(on, false) == false
+			and UiMod.shouldShow({ Debug = { AssetReport = false } }, true) == false
+			and UiMod.shouldShow({}, true) == false
+			and UiMod.shouldShow(nil, true) == false
+			and UiMod.shouldShow(on, "oui") == false
+	)
+	check("AssetReportUi.start passe par shouldShow(Config, DebugLog.enabled())", ui:find("if not AssetReportUi.shouldShow(Config, debugOn) then", 1, true) ~= nil)
 	local guard = fs.readFile("roblox/src/ReplicatedStorage/SpawnGuard.lua")
 	check("SpawnGuard : chargement forcé et boucle de sauvetages restent des warn (toujours affichés)", guard:find('warn("[Spawn] (" .. opts.role .. ") " .. player.Name .. " sans personnage', 1, true) ~= nil and guard:find("plus de 6 sauvetages", 1, true) ~= nil)
 	local main = fs.readFile("roblox/src/ServerScriptService/Main.server.lua")

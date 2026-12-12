@@ -2,7 +2,13 @@
 -- Diagnostic visible des modèles Blender (Config.Debug.AssetReport) : petite étiquette « Blender N/M » en bas à gauche (hub et partie) ; un clic ou F4 ouvre le
 -- rapport complet (catégories et échecs : nom, ID, message). Le rapport vient du serveur (StringValue « AssetReport » dans ReplicatedStorage), imprimé aussi
 -- dans la console client par lignes « [Assets] » (Studio ou Config.DEBUG_LOG seulement : DebugLog). Tout sous pcall, jamais d'erreur.
+-- L'étiquette elle-même n'apparaît QUE si DebugLog.enabled() (Studio ou Config.DEBUG_LOG) : jamais chez les vrais joueurs, même avec AssetReport = true.
 local AssetReportUi = {}
+
+-- Décision PURE : l'étiquette s'affiche si Config.Debug.AssetReport est vrai ET si le journal de diagnostic est actif (Studio ou Config.DEBUG_LOG).
+function AssetReportUi.shouldShow(Config, debugEnabled)
+	return type(Config) == "table" and type(Config.Debug) == "table" and Config.Debug.AssetReport == true and debugEnabled == true
+end
 
 -- Texte de l'étiquette : « Blender N/M » (ou « Blender … » tant que le rapport n'est pas arrivé).
 function AssetReportUi.label(loaded, requested)
@@ -13,7 +19,11 @@ function AssetReportUi.label(loaded, requested)
 end
 
 function AssetReportUi.start(Config, player, ReplicatedStorage, UserInputService)
-	if not (Config.Debug and Config.Debug.AssetReport) then
+	local okLog, DebugLog = pcall(function()
+		return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DebugLog", 10))
+	end)
+	local debugOn = okLog and type(DebugLog) == "table" and DebugLog.enabled() == true
+	if not AssetReportUi.shouldShow(Config, debugOn) then
 		return nil
 	end
 	local ok, gui = pcall(function()
@@ -70,7 +80,6 @@ function AssetReportUi.start(Config, player, ReplicatedStorage, UserInputService
 		pcall(function()
 			gui.Label.Text = AssetReportUi.label(rv:GetAttribute("Loaded"), rv:GetAttribute("Requested"))
 			gui.Details.Text = rv.Value
-			local DebugLog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DebugLog"))
 			if DebugLog.enabled() then
 				for line in rv.Value:gmatch("[^\n]+") do
 					print(line) -- rapport dans la console client (Studio ou Config.DEBUG_LOG)

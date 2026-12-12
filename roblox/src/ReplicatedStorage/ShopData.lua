@@ -7,12 +7,15 @@
 -- saison (season.premium = n) ; eggTier = rareté FIXE de l'œuf vendu ; retired = retiré de la vente. Aucun plafond d'achat : seuls `once` et `season` limitent.
 local D = { ENTRIES = {} }
 
--- Champs de catalogue recopiés par merge() dans PRODUCTS / PASSES (mêmes champs que le bloc LOT 16 de Config.lua).
-D.FIELDS = { "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed", "retired" }
+-- Champs de catalogue recopiés par merge() dans PRODUCTS / PASSES : D.FIELDS EST Config.SHOP_FIELDS (liste unique, posée par bind ; vide avant).
+D.FIELDS = {}
 
--- Branche le catalogue de `config` (Config.SHOP). Retourne le module. Config absent ou sans SHOP : catalogue vide (jamais d'erreur).
+-- Branche le catalogue de `config` (Config.SHOP) et sa liste de champs (Config.SHOP_FIELDS). Retourne le module. Config absent ou sans SHOP :
+-- catalogue vide (jamais d'erreur).
 function D.bind(config)
-	D.ENTRIES = (type(config) == "table" and type(config.SHOP) == "table") and config.SHOP or {}
+	local ok = type(config) == "table"
+	D.ENTRIES = (ok and type(config.SHOP) == "table") and config.SHOP or {}
+	D.FIELDS = (ok and type(config.SHOP_FIELDS) == "table") and config.SHOP_FIELDS or {}
 	return D
 end
 
@@ -22,11 +25,12 @@ function D.merge(config, info)
 	config.PRODUCTS = config.PRODUCTS or {}
 	config.PASSES = config.PASSES or {}
 	local entries = type(config.SHOP) == "table" and config.SHOP or D.ENTRIES
+	local fields = type(config.SHOP_FIELDS) == "table" and config.SHOP_FIELDS or D.FIELDS
 	for key, e in pairs(entries) do
 		local bag = e.kind == "pass" and config.PASSES or config.PRODUCTS
 		local def = bag[key] or {}
 		bag[key] = def
-		for _, f in ipairs(D.FIELDS) do
+		for _, f in ipairs(fields) do
 			def[f] = e[f]
 		end
 		if info and info[key] then
