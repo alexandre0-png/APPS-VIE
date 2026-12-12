@@ -371,7 +371,7 @@ do
 		chinesedragon = "ChineseDragon",
 	}
 	local tooLong, gaugeBad, seen = {}, {}, 0
-	for _, dir in ipairs({ "art/out/models", "art/out/models_iles" }) do
+	for _, dir in ipairs({ "art/out/models", "art/out/models_iles", "art/out/animaux_base" }) do
 		for _, file in ipairs(fs.readDir(dir)) do
 			if file:match("^manifest_.*%.json$") then
 				local serde = require("@lune/serde")

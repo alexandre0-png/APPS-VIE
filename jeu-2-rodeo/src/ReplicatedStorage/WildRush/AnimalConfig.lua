@@ -31,7 +31,7 @@ local LOCAL = {
 		Breaks = true,
 		Behaviour = "stay",
 	},
-	Giraffe = { Color = { 210, 155, 65 }, RideHeight = 8, Power = "Jump", Behaviour = "wander" },
+	Giraffe = { Color = { 210, 155, 65 }, RideHeight = 6.4, Power = "Jump", Behaviour = "wander" },
 	Gorilla = {
 		Color = { 60, 60, 65 },
 		RideHeight = 7,

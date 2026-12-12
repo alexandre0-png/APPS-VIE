@@ -18,6 +18,7 @@ local Access = require(WildRush:WaitForChild("Access"))
 local IslandProgress = require(WildRush:WaitForChild("IslandProgress"))
 local Flight = require(WildRush:WaitForChild("Flight"))
 local Variants = require(WildRush:WaitForChild("Variants"))
+local VariantPalette = require(WildRush:WaitForChild("VariantPalette"))
 local Zones = require(WildRush:WaitForChild("Zones"))
 local Album = require(WildRush:WaitForChild("Album"))
 local Guide = require(WildRush:WaitForChild("Guide"))
@@ -465,15 +466,20 @@ local function buildApprovedMount(name, variant)
 	approved:SetAttribute("SeatY", SeatPose.seatY(name, realHeight, GameConfig.SeatHeight))
 	if variant then
 		approved:SetAttribute("VariantId", variant.Id)
-		-- le FBX garde ses couleurs : la variante se lit par une teinte legere
-		pcall(function()
-			local tint = Instance.new("Highlight")
-			tint.Name = "VariantTint"
-			tint.FillColor = Color3.fromRGB(variant.Colors.Main[1], variant.Colors.Main[2], variant.Colors.Main[3])
-			tint.OutlineTransparency = 1
-			tint.FillTransparency = 0.82
-			tint.Parent = approved
-		end)
+		-- modele V5 : recoloration par piece selon la palette de la variante (VariantPalette) ; ancien modele (couleurs de
+		-- base inconnues) : repli sur la teinte legere d'origine
+		if VariantPalette.matches(approved, name) then
+			VariantPalette.apply(approved, name, variant.Key, Color3.fromRGB)
+		else
+			pcall(function()
+				local tint = Instance.new("Highlight")
+				tint.Name = "VariantTint"
+				tint.FillColor = Color3.fromRGB(variant.Colors.Main[1], variant.Colors.Main[2], variant.Colors.Main[3])
+				tint.OutlineTransparency = 1
+				tint.FillTransparency = 0.82
+				tint.Parent = approved
+			end)
+		end
 	end
 	return approved
 end
