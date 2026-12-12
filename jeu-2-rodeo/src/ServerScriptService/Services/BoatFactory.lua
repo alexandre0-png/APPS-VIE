@@ -9,6 +9,7 @@ local Variants = require(WildRush:WaitForChild("Variants"))
 local ModelFactory = require(script.Parent:WaitForChild("ModelFactory"))
 local AssetLoader = require(script.Parent:WaitForChild("AssetLoader"))
 local Assets = require(WildRush:WaitForChild("Assets"))
+local HubScene = require(WildRush:WaitForChild("HubScene"))
 
 local BoatFactory = {}
 
@@ -102,6 +103,45 @@ function BoatFactory.buildHull(model, origin, s, tier)
 	end
 end
 
+-- Hauteur du dessus du pont au-dessus de l'origine de la coque (pont de repli : centre 3,5, epaisseur 1). Les enclos, les
+-- animaux et l'annexe sont poses a cette hauteur, que le bateau soit l'asset ou la coque de repli.
+BoatFactory.DeckTop = 4
+
+-- Modele d'etape importe : mis a l'echelle et pose (retour v87 : l'import FBX est ~100x trop grand). La longueur passe
+-- selon X (comme la coque de repli), l'ellipse de la coque couvre les 4 colonnes x 3 rangees d'enclos, le dessus du pont
+-- arrive a origin.Y + DeckTop. Retour false si le modele reste hors gabarit (l'appelant repasse alors en coque de repli).
+function BoatFactory.placeStage(stage, info, origin: Vector3): boolean
+	local ok = pcall(function()
+		AssetLoader.asDecor(stage, { "Emplacement" }) -- gabarits d'enclos du modele : caches (nos enclos les remplacent)
+		stage:PivotTo(CFrame.new(origin))
+		local b = AssetLoader.bounds(stage)
+		if b and HubScene.needsQuarterTurn(b.sx, b.sz) then
+			stage:PivotTo(CFrame.new(origin) * CFrame.Angles(0, math.pi / 2, 0))
+			b = AssetLoader.bounds(stage)
+		end
+		assert(b, "bateau sans piece")
+		local f = HubScene.ellipseCover(b.sx, b.sz, HubScene.DeckHalfX, HubScene.DeckHalfZ)
+		local fits, longest = HubScene.applyScale(stage, f, HubScene.BoatGauge)
+		assert(fits, "bateau hors gabarit : " .. tostring(longest))
+		local deck = HubScene.deckHeight(info, longest)
+		local bulge = 0.22 * longest / ((info and info.Length) or longest) -- bombe du pont du modele (0,22 stud natif)
+		AssetLoader.placeBottomAt(stage, origin + Vector3.new(0, BoatFactory.DeckTop - deck - bulge, 0))
+	end)
+	return ok
+end
+
+-- Enclos importe : ramene a HubScene.PenTarget studs et pose sur le pont (centre du bas en center). false = hors gabarit.
+function BoatFactory.placePen(pen, center: Vector3): boolean
+	local ok = pcall(function()
+		AssetLoader.asDecor(pen)
+		pen:PivotTo(CFrame.new(center))
+		local fits = AssetLoader.fitLongest(pen, HubScene.PenTarget, HubScene.PenGauge)
+		assert(fits, "enclos hors gabarit")
+		AssetLoader.placeBottomAt(pen, center)
+	end)
+	return ok
+end
+
 -- origin : point de la coque (y = hauteur de vol). layout = { Tier, Entries = { {Zone, Species, Captured, Level, Empty} } }.
 function BoatFactory.build(origin: Vector3, tier: number, entries)
 	local model = Instance.new("Model")
@@ -109,13 +149,22 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 	local s = Hub.boatScale(tier)
 	local white = Color3.fromRGB(255, 255, 255)
 	local penCount = math.min(#(entries or {}), Hub.MaxPens)
-	local stage = AssetLoader.clone(Assets.Boat[Assets.boatStageFor(penCount)].Id)
-	if stage then
-		stage:PivotTo(CFrame.new(origin))
+	local deckY = origin.Y + BoatFactory.DeckTop
+	local stageIndex = Assets.boatStageFor(penCount)
+	local stage = AssetLoader.clone(Assets.Boat[stageIndex].Id)
+	if stage and BoatFactory.placeStage(stage, Assets.Boat[stageIndex], origin) then
+		stage.Name = "BoatStage"
 		stage.Parent = model
+		model:SetAttribute("BoatSource", "asset")
 	else
+		if stage then
+			stage:Destroy() -- hors gabarit apres mise a l'echelle : forme procedurale
+		end
 		BoatFactory.buildHull(model, origin, s, tier)
+		model:SetAttribute("BoatSource", "procedural")
 	end
+	model:SetAttribute("DeckY", deckY)
+	model:SetAttribute("PenCount", penCount)
 
 	-- annexe procedurale : prolonge le pont vers l'arriere quand plus de 12 enclos sont affiches (pas d'asset dedie)
 	local annexRows = Hub.annexRows(penCount)
@@ -126,7 +175,7 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 			model,
 			"AnnexDeck",
 			Vector3.new(60, 1, depth),
-			CFrame.new(origin + Vector3.new(0, 3.5, zStart + depth / 2 - 1)),
+			CFrame.new(origin + Vector3.new(0, BoatFactory.DeckTop - 0.5, zStart + depth / 2 - 1)),
 			Color3.fromRGB(190, 150, 100),
 			Enum.Material.Wood,
 			nil,
@@ -144,13 +193,27 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 		)
 	end
 
-	-- visiteurs (modeles approuves) sur le pont, devant les enclos ; repli : rien
+	-- visiteurs (modeles approuves) sur le pont, devant les enclos ; meme pipeline d'export (taille ramenee a ~5 studs de
+	-- haut, sinon retires) ; repli : rien
 	local visitorIds = { Assets.Visitors.family1, Assets.Visitors.guide, Assets.Visitors.kid, Assets.Visitors.scout }
 	for i, id in ipairs(visitorIds) do
 		local visitor = AssetLoader.clone(id)
 		if visitor then
-			visitor:PivotTo(CFrame.new(origin + Vector3.new(-30 + (i - 1) * 6, 3.6, -17)))
-			visitor.Parent = model
+			local placed = pcall(function()
+				AssetLoader.asDecor(visitor)
+				visitor:PivotTo(CFrame.new(origin))
+				local b = AssetLoader.bounds(visitor)
+				assert(b and b.sy > 0, "visiteur sans piece")
+				local fits = HubScene.applyScale(visitor, 5 / b.sy, nil)
+				local after = AssetLoader.bounds(visitor)
+				assert(fits and after and after.sy > 3 and after.sy < 8, "visiteur hors gabarit")
+				AssetLoader.placeBottomAt(visitor, Vector3.new(origin.X - 3 + (i - 1) * 2, deckY, origin.Z - 6))
+			end)
+			if placed then
+				visitor.Parent = model
+			else
+				visitor:Destroy()
+			end
 		end
 	end
 
@@ -159,14 +222,18 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 			break
 		end
 		local ox, oz = Hub.penOffset(i)
-		local center = origin + Vector3.new(ox, 3.5, oz)
+		local center = Vector3.new(origin.X + ox, deckY, origin.Z + oz) -- sur le dessus du pont (avant : 0,5 stud dedans)
 		local anchor
 		local penModel = e.Species and AssetLoader.clone(Assets.Pen[math.clamp(e.Level or 1, 1, 3)]) or nil
+		if penModel and not BoatFactory.placePen(penModel, center) then
+			penModel:Destroy() -- hors gabarit apres mise a l'echelle : enclos procedural
+			penModel = nil
+		end
 		if penModel then
 			-- enclos approuve : remplace le sol et les clotures provisoires
-			penModel:PivotTo(CFrame.new(center))
+			penModel.Name = "PenAsset"
 			penModel.Parent = model
-			anchor = penModel:FindFirstChildWhichIsA("BasePart")
+			anchor = penModel:FindFirstChildWhichIsA("BasePart", true)
 		else
 			anchor = part(
 				model,
@@ -231,6 +298,9 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 				Variants.get(Variants.baseId(e.Species))
 			)
 			animal:PivotTo(CFrame.new(center + Vector3.new(0, 0.4, 0)))
+			-- promenade dans l'enclos (client, HubZoo : deplacement local uniquement)
+			animal:SetAttribute("HubPen", center + Vector3.new(0, 0.4, 0))
+			animal:SetAttribute("HubSeed", i)
 			animal.Parent = model
 			label(
 				model,

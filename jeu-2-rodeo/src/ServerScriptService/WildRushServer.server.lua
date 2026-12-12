@@ -91,6 +91,7 @@ local Hub = require(WildRush:WaitForChild("Hub"))
 local Capacity = require(WildRush:WaitForChild("Capacity"))
 local PerkRuntime = require(WildRush:WaitForChild("PerkRuntime"))
 local BoatFactory = require(Services:WaitForChild("BoatFactory"))
+local HubScene = require(WildRush:WaitForChild("HubScene"))
 
 local Animals = AnimalConfig.Animals
 
@@ -930,9 +931,12 @@ local function bossEvents(run, events)
 	end
 end
 
--- BATEAU DU ZOO (hub) : un bateau volant par joueur, marche libre dessus ; le zoo et les zones s'ouvrent ici.
--- Depart de course : le joueur quitte le bateau et est tire du canon (startRun). Retour : bouton ZOO.
-local HUB_HEIGHT = 160
+-- BATEAU DU ZOO (hub) : un bateau volant par joueur ; le zoo et les zones s'ouvrent ici. Hors course, c'est LA scene : le
+-- joueur est fige (ancre) et cache sur le pont, la camera cadre le zoo (HubCamera.frameZoo), la piste et le canon sont
+-- retires de la scene (setTrackShown). Depart de course : la piste revient, le joueur est tire du canon (startRun).
+-- Retour v87 : le hub etait pile AU-DESSUS de la piste (160 studs) ; le joueur traversait le bateau importe geant et
+-- tombait sur la piste, a cote du canon. Desormais : hub 1 500 studs derriere la piste (HubScene.HubOffsetZ), joueur ancre.
+local HUB_HEIGHT = HubScene.HubHeight
 local HubsFolder = Instance.new("Folder")
 HubsFolder.Name = "Hubs"
 HubsFolder.Parent = World
@@ -941,7 +945,7 @@ local hubs = {} -- [player] = { Origin, Model, Dirty }
 local function refreshHub(player, run)
 	local hub = hubs[player]
 	if not hub then
-		hub = { Origin = Vector3.new(run.Track.Origin.X, HUB_HEIGHT, 0), Dirty = true }
+		hub = { Origin = Vector3.new(run.Track.Origin.X, HUB_HEIGHT, HubScene.HubOffsetZ), Dirty = true }
 		hubs[player] = hub
 	end
 	while hub.Building do
@@ -982,6 +986,31 @@ function markHubDirty(player)
 	end
 end
 
+-- Piste privee (segments, canon, monture de course) dans la scene ou retiree (hub). Les instances sont gardees (Parent nil).
+local function setTrackShown(run, shown)
+	local folder = run and run.Track and run.Track.Folder
+	if folder then
+		local want = shown and TracksFolder or nil
+		if folder.Parent ~= want then
+			folder.Parent = want
+		end
+	end
+end
+
+-- Point ou le joueur est fige au hub : allee centrale du pont (entre les colonnes d'enclos), au-dessus du pont.
+local function hubStandPos(hub)
+	local deckY = hub.Model and hub.Model:GetAttribute("DeckY") or (hub.Origin.Y + BoatFactory.DeckTop)
+	return Vector3.new(hub.Origin.X, deckY + 3, hub.Origin.Z)
+end
+
+-- Cadrage envoye au client : centre de l'emprise des enclos utilises et sa plus grande dimension (HubScene.footprint).
+local function hubFrameInfo(hub)
+	local n = hub.Model and hub.Model:GetAttribute("PenCount") or 0
+	local foot = HubScene.footprint(n, Hub.PenRows, #Hub.PenColumns)
+	local deckY = hub.Model and hub.Model:GetAttribute("DeckY") or (hub.Origin.Y + BoatFactory.DeckTop)
+	return Vector3.new(hub.Origin.X + foot.cx, deckY, hub.Origin.Z + foot.cz), foot.span
+end
+
 local function destroyHub(player)
 	local hub = hubs[player]
 	if hub then
@@ -1003,17 +1032,20 @@ local function enterHub(player)
 	end
 	run.InHub = true
 	cancelFlight(run)
+	setTrackShown(run, false) -- hors course : ni piste, ni canon, ni ligne droite
 	local root, humanoid = getRoot(player)
 	if root and humanoid then
-		root.Anchored = false
+		-- fige (ancre) au milieu du pont : aucune chute possible, le client le cache (HubZoo) ; le zoo est la scene
+		root.Anchored = true
 		root.AssemblyLinearVelocity = Vector3.zero
 		humanoid.PlatformStand = false
-		humanoid.WalkSpeed = 16
-		humanoid.JumpPower = 50
-		humanoid.AutoRotate = true
-		root.CFrame = CFrame.new(hub.Origin + Vector3.new(0, 7, 0))
+		humanoid.WalkSpeed = 0
+		humanoid.JumpPower = 0
+		humanoid.AutoRotate = false
+		root.CFrame = CFrame.new(hubStandPos(hub))
 	end
-	UpdateRemote:FireClient(player, "Hub", { Enabled = true, Center = hub.Origin + Vector3.new(0, 4, 0) })
+	local center, span = hubFrameInfo(hub)
+	UpdateRemote:FireClient(player, "Hub", { Enabled = true, Center = center, Span = span })
 	Progress.push(player)
 	Tutorial.push(player) -- l'etat du tutoriel est reaffiche (aucune bulle au hub)
 end
@@ -2050,6 +2082,7 @@ local function startRun(player, mode)
 			run.MagnetSpecies[id] = true
 		end
 	end
+	setTrackShown(run, true) -- la piste et le canon reviennent dans la scene (retires au hub)
 	run.Track:SetContext(data.Variants, data.BestDistance, run.Perks)
 	if run.Tutorial then
 		run.Track:Reset(os.time() + player.UserId + run.Runs * 977, nil, run.Cfg, TutorialCourse.newGenerator(run.Cfg))
@@ -2244,7 +2277,7 @@ local function recoverFromVoid(player, run)
 	humanoid.PlatformStand = false
 	local hub = hubs[player]
 	if hub and hub.Model and #run.VoidHits < 2 then
-		root.CFrame = CFrame.new(hub.Origin + Vector3.new(0, 7, 0))
+		root.CFrame = CFrame.new(hubStandPos(hub))
 	else
 		root.CFrame = CFrame.new(LOBBY_POS + Vector3.new(0, 4, 0)) -- sol de secours : plus de chute en boucle
 	end
@@ -2349,6 +2382,7 @@ local function onCharacter(player, character)
 	run.JumpT = nil
 	run.Active = false
 	if GameConfig.Pause.Zoo then
+		setTrackShown(run, true)
 		placeAtStart(run, true)
 		applyVisuals(run)
 	else

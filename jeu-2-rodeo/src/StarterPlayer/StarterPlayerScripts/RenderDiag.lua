@@ -465,6 +465,153 @@ function RenderDiag.sample(ctx)
 	return s
 end
 
+-- DIAGNOSTIC DU HUB (retour v87 « le bateau n'apparait pas ») ---------------------------------------------------------
+-- Une ligne « [HubDiag] ... » 1 s apres l'arrivee au zoo puis toutes les 5 s pendant 20 s : version du lieu, camera
+-- (position, elevation, cap), tailles reelles du bateau et d'un enclos (GetExtentsSize), source du bateau (asset /
+-- procedural), distance camera -> bateau, pieces du bateau visibles, presence de la piste et du canon, cavalier cache.
+RenderDiag.HubPrefix = "[HubDiag]"
+RenderDiag.HubFirstDelay = 1
+RenderDiag.HubInterval = 5
+RenderDiag.HubDuration = 20
+
+-- Codes d'alerte du hub (liste vide => OK). PURE.
+function RenderDiag.hubVerdict(s): { string }
+	local out = {}
+	if not s.BoatFound then
+		table.insert(out, "NO_BOAT")
+	else
+		local bs = s.BoatSize
+		local longest = type(bs) == "table" and math.max(bs.x or 0, bs.z or 0) or 0
+		if longest > 400 then
+			table.insert(out, "BOAT_GIANT")
+		elseif longest > 0 and longest < 30 then
+			table.insert(out, "BOAT_TINY")
+		end
+		if (s.BoatVisible or 0) == 0 then
+			table.insert(out, "BOAT_HIDDEN")
+		end
+		if type(s.CamDist) == "number" and s.CamDist > 400 then
+			table.insert(out, "CAM_FAR")
+		end
+	end
+	local ps = s.PenSize
+	if type(ps) == "table" and math.max(ps.x or 0, ps.z or 0) > 40 then
+		table.insert(out, "PEN_GIANT")
+	end
+	if s.TrackShown then
+		table.insert(out, "TRACK_VISIBLE")
+	end
+	if s.CannonShown then
+		table.insert(out, "CANNON_VISIBLE")
+	end
+	if s.RiderShown then
+		table.insert(out, "RIDER_VISIBLE")
+	end
+	return out
+end
+
+-- Ligne de diagnostic du hub. PURE (table simple -> texte).
+function RenderDiag.hubFormat(s): string
+	local parts = { RenderDiag.HubPrefix }
+	local function add(key, value)
+		table.insert(parts, key .. "=" .. value)
+	end
+	add("t", num(s.T, 0))
+	add("pv", type(s.PlaceVersion) == "number" and tostring(s.PlaceVersion) or "?")
+	add("hub", s.HubMode and "1" or "0")
+	add("cam", vec(s.Cam))
+	add("pitch", num(s.PitchDeg, 0))
+	add("yaw", num(s.YawDeg, 0))
+	add("fov", num(s.Fov, 0))
+	add("boat", s.BoatFound and tostring(s.BoatSource or "?") or "none")
+	add("boatSize", vec(s.BoatSize))
+	add("penSize", vec(s.PenSize))
+	add("pens", tostring(s.Pens or 0))
+	add("animals", tostring(s.Animals or 0))
+	add("camDist", num(s.CamDist, 0))
+	add("boatParts", tostring(s.BoatVisible or 0) .. "/" .. tostring(s.BoatParts or 0))
+	add("track", s.TrackShown and "1" or "0")
+	add("cannon", s.CannonShown and "1" or "0")
+	add("rider", s.RiderShown and "1" or "0")
+	local v = RenderDiag.hubVerdict(s)
+	add("verdict", #v == 0 and "OK" or table.concat(v, ","))
+	return table.concat(parts, " ")
+end
+
+local function ext(model)
+	local ok, size = pcall(function()
+		return model:GetExtentsSize()
+	end)
+	return ok and size and { x = size.X, y = size.Y, z = size.Z } or nil
+end
+
+-- Releve du hub (Roblox). ctx = { Player, Mode = function() -> "hub"/"run", Frame = function() -> cadrage HubCamera }.
+function RenderDiag.hubSample(ctx)
+	local s = {}
+	local player = ctx.Player
+	local camera = workspace.CurrentCamera
+	s.T = os.clock() - (ctx.T0 or os.clock())
+	local okPv, pv = pcall(function()
+		return game.PlaceVersion
+	end)
+	s.PlaceVersion = okPv and pv or nil
+	s.HubMode = ctx.Mode and ctx.Mode() == "hub"
+	if camera then
+		local cf = camera.CFrame
+		s.Cam = v3(cf.Position)
+		local lv = cf.LookVector
+		s.PitchDeg = math.deg(math.asin(math.clamp(-lv.Y, -1, 1)))
+		s.YawDeg = math.deg(math.atan2(-lv.X, -lv.Z))
+		s.Fov = camera.FieldOfView
+	end
+	local world = workspace:FindFirstChild("WildRushWorld")
+	local hubs = world and world:FindFirstChild("Hubs")
+	local boat = hubs and player and hubs:FindFirstChild("Boat" .. tostring(player.UserId))
+	s.BoatFound = boat ~= nil
+	if boat then
+		s.BoatSource = boat:GetAttribute("BoatSource")
+		local stage = boat:FindFirstChild("BoatStage")
+		s.BoatSize = ext(stage or boat)
+		local total, visible, pens, animals = 0, 0, 0, 0
+		for _, d in ipairs(boat:GetDescendants()) do
+			if d:IsA("BasePart") then
+				total += 1
+				if d.Transparency < 0.95 and d.LocalTransparencyModifier < 0.95 then
+					visible += 1
+				end
+			elseif d:IsA("Model") and d:GetAttribute("HubPen") ~= nil then
+				animals += 1
+			end
+		end
+		for _, c in ipairs(boat:GetChildren()) do
+			if c.Name == "PenAsset" or c.Name == "Pen" then
+				pens += 1
+				if not s.PenSize then
+					s.PenSize = c:IsA("Model") and ext(c) or v3(c.Size)
+				end
+			end
+		end
+		s.BoatParts, s.BoatVisible, s.Pens, s.Animals = total, visible, pens, animals
+		local okPos, pos = pcall(function()
+			return boat:GetBoundingBox().Position
+		end)
+		if okPos and pos and camera then
+			s.CamDist = (camera.CFrame.Position - pos).Magnitude
+		end
+	end
+	local tracks = world and world:FindFirstChild("Tracks")
+	local track = tracks and player and tracks:FindFirstChild(tostring(player.UserId))
+	s.TrackShown = track ~= nil
+	s.CannonShown = track ~= nil and track:FindFirstChild("Cannon", true) ~= nil
+	local character = player and player.Character
+	local head = character and (character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart"))
+	s.RiderShown = head ~= nil
+		and head:IsA("BasePart")
+		and head.LocalTransparencyModifier < 0.95
+		and head.Transparency < 0.95
+	return s
+end
+
 -- BOUCLE ----------------------------------------------------------------------------------------------------------------
 
 local state = { Token = 0, ErrorsTotal = 0, LogConn = nil }
@@ -522,6 +669,35 @@ end
 -- Fin de course / hub : les releves en cours s'arretent.
 function RenderDiag.stop()
 	state.Token += 1
+end
+
+-- Arrivee au zoo : une ligne [HubDiag] apres HubFirstDelay s, puis toutes les HubInterval s pendant HubDuration s.
+function RenderDiag.hubStart(ctx)
+	if not isEnabled() then
+		return
+	end
+	state.HubToken = (state.HubToken or 0) + 1
+	local token = state.HubToken
+	ctx.T0 = os.clock()
+	task.spawn(function()
+		task.wait(RenderDiag.HubFirstDelay)
+		local elapsed = 0
+		while state.HubToken == token and elapsed <= RenderDiag.HubDuration do
+			if not isEnabled() then
+				return
+			end
+			local ok, line = pcall(function()
+				return RenderDiag.hubFormat(RenderDiag.hubSample(ctx))
+			end)
+			print(ok and line or (RenderDiag.HubPrefix .. " releve en erreur : " .. tostring(line)))
+			task.wait(RenderDiag.HubInterval)
+			elapsed += RenderDiag.HubInterval
+		end
+	end)
+end
+
+function RenderDiag.hubStop()
+	state.HubToken = (state.HubToken or 0) + 1
 end
 
 return RenderDiag

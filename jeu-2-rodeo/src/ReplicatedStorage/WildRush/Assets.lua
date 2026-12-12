@@ -22,10 +22,13 @@ Assets.Decor = {
 
 -- Bateau : 3 etapes (2, 4, 6 emplacements). L'etape a utiliser pour chaque niveau sera definie par l'utilisateur ;
 -- par defaut : la plus petite etape qui tient tous les enclos affiches.
+-- Deck / Length : hauteur du pont au-dessus du bas de la coque et longueur hors tout (etrave comprise), en studs du modele
+-- d'origine (blender/make_structures.py : dk, 2*ry + etrave) ; servent a poser les enclos sur le pont apres la mise a
+-- l'echelle (l'import Roblox est ~100x trop grand : voir HubScene).
 Assets.Boat = {
-	{ Id = 104970672846797, Slots = 2 },
-	{ Id = 85040529417175, Slots = 4 },
-	{ Id = 73584111225317, Slots = 6 },
+	{ Id = 104970672846797, Slots = 2, Deck = 4, Length = 38.6 },
+	{ Id = 85040529417175, Slots = 4, Deck = 5, Length = 55.5 },
+	{ Id = 73584111225317, Slots = 6, Deck = 6, Length = 76.4 },
 }
 
 -- Enclos par niveau d'amelioration d'habitat (1 a 3).

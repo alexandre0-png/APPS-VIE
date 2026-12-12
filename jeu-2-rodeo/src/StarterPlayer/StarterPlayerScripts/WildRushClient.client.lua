@@ -742,6 +742,18 @@ local hubState = {
 	frameAt = 0,
 	faded = nil, -- { [BasePart] = true } : pieces rendues translucides localement
 }
+-- Scene du zoo hors course (HubZoo) : cavalier cache, animaux qui se promenent, fondu vers la course, diagnostic [HubDiag].
+hubState.zoo = (function()
+	local ok, module = pcall(function()
+		local m = require(script.Parent:WaitForChild("HubZoo", 10))
+		m.start(player, RenderDiag)
+		return m
+	end)
+	if not ok then
+		warn("[WildRush] HubZoo indisponible : " .. tostring(module))
+	end
+	return ok and module or nil
+end)()
 local setHubControls -- defini plus bas (boutons du bateau + JOUER + objectif du boss)
 -- Message : au bateau il n'apparait que pour une nouvelle et s'efface au bout de 5 s ; jamais un cadre vide.
 messageLabel:GetPropertyChangedSignal("Text"):Connect(function()
@@ -2245,8 +2257,9 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 		return -- vue figee pendant la prise de photo
 	end
 	if hubMode and hubCenter then
-		-- BATEAU : vue de 3/4 a ~35 degres, recul suffisant, cavalier au centre ; aucune piece entre la camera et lui
-		-- (HubCamera, pur). Les pieces qui genent encore (cas extreme) deviennent translucides pour ce joueur seulement.
+		-- ZOO (hors course) : vue de dessus-inclinee (~45 degres) centree sur les enclos, pas sur le cavalier (fige et cache
+		-- au hub, HubZoo) ; aucune piece entre la camera et le centre du zoo (HubCamera.frameZoo, pur). Les pieces qui genent
+		-- encore (cas extreme) deviennent translucides pour ce joueur seulement.
 		local now = os.clock()
 		if cameraSnap or now >= hubState.frameAt or not hubState.frame then
 			hubState.frameAt = now + 0.25
@@ -2259,19 +2272,14 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 			if vs and vs.X > 50 and vs.Y > 50 then
 				vw, vh = vs.X, vs.Y
 			end
-			local rp = root.Position
-			hubState.frame = HubCamera.frame({ x = rp.X, y = rp.Y, z = rp.Z }, hubState.boxes, vw, vh)
+			local c = hubCenter
+			hubState.frame =
+				HubCamera.frameZoo({ x = c.X, y = c.Y, z = c.Z }, hubState.span or 62, hubState.boxes, vw, vh)
 			hubState.fadeBlockers(hubState.frame.Blockers)
 		end
-		-- la cible suit le cavalier a chaque image ; seul l'angle retenu est recalcule 4 fois par seconde
-		local rp = root.Position
-		local look = Vector3.new(rp.X, rp.Y + HubCamera.LookUp, rp.Z)
-		local offset = Vector3.new(
-			hubState.frame.Position.x - hubState.frame.Look.x,
-			hubState.frame.Position.y - hubState.frame.Look.y,
-			hubState.frame.Position.z - hubState.frame.Look.z
-		)
-		local desired = CFrame.lookAt(look + offset, look)
+		local fr = hubState.frame
+		local look = Vector3.new(fr.Look.x, fr.Look.y, fr.Look.z)
+		local desired = CFrame.lookAt(Vector3.new(fr.Position.x, fr.Position.y, fr.Position.z), look)
 		camera.CFrame = cameraSnap and desired or camera.CFrame:Lerp(desired, math.clamp(dt * 6, 0, 1))
 		camera.Focus = CFrame.new(look) -- camera scriptee : le moteur detaille l'eclairage et les ombres autour du Focus
 		cameraSnap = false
@@ -2699,8 +2707,12 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			end
 		end
 		hubCenter = data.Center
+		hubState.span = data.Span
 		cameraSnap = true
 		hubState.frame = nil
+		if hubState.zoo then
+			pcall(hubState.zoo.setMode, hubMode and "hub" or "run", hubMode and data or nil)
+		end
 		if hubMode then
 			inRun = false
 			hubState.applyRaceHud("hub") -- au bateau : ni distance, ni colere, ni lasso, ni photo
@@ -2728,6 +2740,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		end
 	elseif action == "RunStarted" then
 		setEnvironment("run")
+		if hubState.zoo then
+			pcall(hubState.zoo.transition) -- fondu court zoo -> course (le canon tire juste apres)
+		end
 		cameraSnap = true
 		riderVisibility.Next = 0 -- cavalier et monture rendus opaques des la premiere image
 		if RenderDiag then

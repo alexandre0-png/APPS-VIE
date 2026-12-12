@@ -1512,6 +1512,7 @@ do
 		"DangerFX",
 		"RiderGear",
 		"AmbientFauna",
+		"HubZoo",
 	}) do
 		local inst = Inst.new("ModuleScript")
 		inst.Name = name
@@ -1788,9 +1789,15 @@ do
 			check("secousse (client) : camera secouee doucement (< 0,5 stud)", maxDev > 0.01 and maxDev < 0.5)
 			renderSteps.WildRushCamera(1 / 60)
 			local afterShake = (workspace.CurrentCamera.CFrame.Position - calmCF.Position).Magnitude
-			check("secousse (client) : la camera revient exactement en place (aucun tremblement permanent)", afterShake < 1e-6)
+			check(
+				"secousse (client) : la camera revient exactement en place (aucun tremblement permanent)",
+				afterShake < 1e-6
+			)
 			advance(1.3)
-			check("secousse (client) : libelle COLÈRE restaure apres la secousse", angerLbl ~= nil and angerLbl.Text == "COLÈRE")
+			check(
+				"secousse (client) : libelle COLÈRE restaure apres la secousse",
+				angerLbl ~= nil and angerLbl.Text == "COLÈRE"
+			)
 			-- panneau « Continuer ? »
 			UpdateRemote.OnClientEvent:Fire(
 				"ReviveOffer",
@@ -2001,12 +2008,12 @@ do
 				check("hub lisible : plus de bouton VUE HAUT", gui:FindFirstChild("HubView") == nil)
 				renderSteps.WildRushCamera(1 / 60)
 				local camCF = workspace.CurrentCamera.CFrame
-				local rootPos = alice.Character.HumanoidRootPart.Position
-				local rel = camCF.Position - (rootPos + roblox.Vector3.new(0, 2, 0)) -- point vise : 2 studs au-dessus de la racine
+				-- v87 : la camera du zoo vise le CENTRE DES ENCLOS (Center du message Hub, + ZooLookUp), plus le cavalier
+				local rel = camCF.Position - roblox.Vector3.new(0, 160 + 1.5, 0)
 				local elev = math.deg(math.atan2(rel.Y, math.sqrt(rel.X * rel.X + rel.Z * rel.Z)))
 				check(
-					string.format("hub lisible : camera du bateau a ~35 degres (%.1f), recul >= 60 studs, FOV 50", elev),
-					math.abs(elev - 35) < 1
+					string.format("hub lisible : camera du zoo a ~45 degres (%.1f), recul >= 60 studs, FOV 50", elev),
+					math.abs(elev - 45) < 1
 						and rel.Magnitude >= 60
 						and math.abs(workspace.CurrentCamera.FieldOfView - 50) < 0.01
 				)
@@ -3427,7 +3434,10 @@ do
 	local h = lastHub(hal2)
 	check("bateau : arrivee sur le bateau (Hub Enabled)", h ~= nil and h.Enabled == true and h.Center ~= nil)
 	local rootI = hal2.Character.HumanoidRootPart
-	check("bateau : joueur pose sur le pont, en hauteur", rootI.CFrame.Position.Y > 100 and rootI.Anchored == false)
+	-- v87 : au zoo le joueur est FIGE (ancre) sur le pont : plus jamais de chute sur la piste sous le hub
+	check("bateau : joueur fige sur le pont, en hauteur", rootI.CFrame.Position.Y > 100 and rootI.Anchored == true)
+	local trackI = workspace.WildRushWorld.Tracks:FindFirstChild("9009")
+	check("zoo : piste et canon retires de la scene au hub", trackI == nil)
 	local hubs = workspace.WildRushWorld:FindFirstChild("Hubs")
 	local boat = hubs and hubs:FindFirstChild("Boat9009")
 	check(
@@ -3479,6 +3489,11 @@ do
 		"depart : la course commence depuis le bateau",
 		#events(hal2, "RunStarted") >= 1 and #events(hal2, "Cannon") >= 1
 	)
+	check(
+		"depart : la piste et le canon reviennent dans la scene",
+		workspace.WildRushWorld.Tracks:FindFirstChild("9009") ~= nil
+			and workspace.WildRushWorld.Tracks:FindFirstChild("9009"):FindFirstChild("Cannon") ~= nil
+	)
 	-- fin de course puis retour au bateau sans repasser par la partie precedente
 	advance(0.3)
 	local tries = 0
@@ -3491,6 +3506,10 @@ do
 	advance(0.3)
 	local back = lastHub(hal2)
 	check("retour : ZOO renvoie sur le bateau", back ~= nil and back.Enabled == true)
+	check(
+		"retour : la piste est de nouveau retiree au zoo",
+		workspace.WildRushWorld.Tracks:FindFirstChild("9009") == nil
+	)
 	-- zone inexistante et arguments hostiles
 	for _, bad in ipairs({ 42, "Mars", {} }) do
 		fire(ZoneUnlockRemote, hal2, bad)

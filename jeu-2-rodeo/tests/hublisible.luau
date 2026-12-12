@@ -448,7 +448,7 @@ do
 		"client : plus de grande banniere « SAUVEGARDE INDISPONIBLE : PARTIE NON ENREGISTRÉE »",
 		src:find("PARTIE NON ENREGISTR", 1, true) == nil and src:find("SaveUnavailableText", 1, true) ~= nil
 	)
-	check("client : camera du bateau par HubCamera.frame", src:find("HubCamera.frame(", 1, true) ~= nil)
+	check("client : camera du zoo par HubCamera.frameZoo (v87)", src:find("HubCamera.frameZoo(", 1, true) ~= nil)
 	check("client : ancienne camera collee au personnage supprimee", src:find("Vector3.new(0, 10, 18)", 1, true) == nil)
 	check("client : mise en page du bateau par HudLayout.hub", src:find("HudLayout.hub(", 1, true) ~= nil)
 	check("client : HUD de course masque au bateau", src:find('applyRaceHud("hub")', 1, true) ~= nil)

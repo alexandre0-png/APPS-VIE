@@ -184,6 +184,59 @@ function HubCamera.frame(target, boxes: any, viewW: number, viewH: number)
 	return best
 end
 
+-- VUE DU ZOO (retour v87 « on doit voir notre zoo TOUT LE TEMPS, sauf en course », reference : zoo vu de dessus-incline).
+-- La camera ne suit plus le cavalier (fige et cache au hub) : elle cadre le CENTRE DES ENCLOS (center, envoye par le
+-- serveur) a ~45 degres d'elevation, recul calcule pour montrer `span` studs de pont (plusieurs enclos), puis le meme
+-- test d'occultation que frame (mats, cabine, ballon : on monte l'angle, on tourne un peu, sinon pieces translucides).
+HubCamera.ZooPitchSteps = { 45, 50, 40, 56, 62 }
+HubCamera.ZooYawSteps = { 0, 18, -18, 36, -36 }
+HubCamera.ZooLookUp = 1.5 -- point vise au-dessus du pont (le pont lui-meme, agrandi de Pad, ne doit pas le contenir)
+HubCamera.ZooFill = 0.42 -- demi-largeur visible = span * ZooFill (span 62 => ~26 studs de chaque cote)
+
+function HubCamera.zooRadius(span: number): number
+	return math.clamp(finite(span, 62) * HubCamera.ZooFill, 22, 60)
+end
+
+function HubCamera.frameZoo(center, span: number, boxes: any, viewW: number, viewH: number)
+	local w, h = finite(viewW, 800), finite(viewH, 600)
+	if w < 50 or h < 50 then
+		w, h = 800, 600
+	end
+	local look = {
+		x = finite(center and center.x, 0),
+		y = finite(center and center.y, 0) + HubCamera.ZooLookUp,
+		z = finite(center and center.z, 0),
+	}
+	local fov = HubCamera.Fov
+	local base = HubCamera.distanceFor(w / h, fov, HubCamera.zooRadius(span))
+	local best = nil
+	for _, extra in ipairs({ 1, 1.2 }) do
+		local d = math.min(base * extra, HubCamera.MaxDistance)
+		for _, yaw in ipairs(HubCamera.ZooYawSteps) do
+			for _, pitch in ipairs(HubCamera.ZooPitchSteps) do
+				local pos = poseAt(look, d, pitch, HubCamera.YawDeg + yaw)
+				local list = HubCamera.blockers(look, pos, boxes)
+				if best == nil or #list < #best.Blockers then
+					best = {
+						Position = pos,
+						Look = look,
+						Fov = fov,
+						PitchDeg = pitch,
+						YawDeg = HubCamera.YawDeg + yaw,
+						Distance = d,
+						Clear = #list == 0,
+						Blockers = list,
+					}
+					if best.Clear then
+						return best
+					end
+				end
+			end
+		end
+	end
+	return best
+end
+
 -- Boite englobante monde d'une piece orientee : centre (cx, cy, cz), demi-tailles (hx, hy, hz) et matrice de rotation
 -- r = { r00, r01, r02, r10, r11, r12, r20, r21, r22 } (lignes, comme CFrame:GetComponents apres la position).
 function HubCamera.boxFromPart(cx, cy, cz, hx, hy, hz, r)
