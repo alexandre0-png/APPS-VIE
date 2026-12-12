@@ -138,6 +138,8 @@ local function newCratePart()
 	return model
 end
 
+local CANNON_TARGET = 12 -- studs : longueur cible du modele de canon
+
 local function newGroundPart()
 	local ground = Instance.new("Part")
 	ground.Name = "Ground"
@@ -159,6 +161,24 @@ function Track.new(player, slotIndex, parentFolder)
 	self.Generator = nil
 	local approved = AssetLoader.clone(Assets.Cannon)
 	if approved then
+		-- Taille : le FBX importe peut etre bien trop grand (la « Plateforme » du canon recouvrait toute la piste et la camera de
+		-- dessus ne voyait qu'un aplat beige : RenderDiag verdict=OCCLUDED_BY struct_cannon_base.Plateforme, GIANT_PART). On le
+		-- ramene a CANNON_TARGET studs de long (modele d'origine : plateforme de 9,2 studs, tube de 7).
+		pcall(function()
+			local size = approved:GetExtentsSize()
+			local longest = math.max(size.X, size.Z)
+			if longest > 0 and (longest > CANNON_TARGET * 1.3 or longest < CANNON_TARGET * 0.5) then
+				approved:ScaleTo(approved:GetScale() * CANNON_TARGET / longest)
+			end
+		end)
+		-- Decor de depart : ni collision, ni requete (rayon de camera, lasso), ni contact.
+		for _, d in ipairs(approved:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.CanCollide = false
+				d.CanQuery = false
+				d.CanTouch = false
+			end
+		end
 		approved:PivotTo(CFrame.new(self.Origin + Vector3.new(0, 0, 6)))
 		self.Cannon = approved
 	else
