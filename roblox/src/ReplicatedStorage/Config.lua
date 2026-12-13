@@ -2200,6 +2200,9 @@ Config.VFX = { quality = nil }
 
 -- Masquage des zones éloignées (client, sans StreamingEnabled) : masquées au-delà de cullAt studs du bord d'un domaine, réaffichées sous showAt.
 Config.Culling = { enabled = true, cullAt = 170, showAt = 140, interval = 1, batch = 150, refresh = 20 }
+-- Niveau de détail des animations locales (Culling.lodDue) : sous `near` studs de la caméra, chaque image ; jusqu'à `far`, une image sur `every` ; au-delà, figé.
+-- near = 90 couvre la vue de jeu normale (caméra à ~15-40 studs du personnage) ; far = 220 dépasse cullAt (170 du bord d'un domaine : déjà masqué au-delà).
+Config.AnimLod = { near = 90, far = 220, every = 4 }
 
 -- Diagnostic des modèles Blender : petit « Blender N/M » en bas à gauche (hub et partie) et rapport complet par F4, affichés SEULEMENT en Studio ou avec DEBUG_LOG = true
 -- (AssetReportUi.shouldShow + DebugLog.enabled) : les vrais joueurs ne voient jamais l'étiquette, même avec AssetReport = true.

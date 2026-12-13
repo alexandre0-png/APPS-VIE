@@ -355,6 +355,14 @@ function Fake.runtime(opts)
 			RT.resume(co, ...)
 		end
 	end
+	-- Audit sécurité (ÉLEVÉ 2) : le serveur exige un PromptButtonHoldBegan (envoyé par tout vrai client) avant un vol. pressHold le simule, commencé
+	-- `seconds` secondes plus tôt (5 par défaut), sans avancer l'horloge virtuelle : à appeler juste avant RT.fire(..., "PromptTriggered", prompt, player).
+	function RT.pressHold(prompt, player, seconds)
+		local n = RT.now
+		RT.now = n - (seconds or 5)
+		RT.fire(services.ProximityPromptService, "PromptButtonHoldBegan", prompt, player)
+		RT.now = n
+	end
 	function RT.signalCount(obj, event)
 		return #(RT.conns[obj[event]] or {})
 	end
@@ -590,6 +598,9 @@ function Fake.runtime(opts)
 	rawget(run, "__props").IsStudio = function() return false end
 	service("ReplicatedStorage")
 	service("ServerScriptService")
+	-- Les suites posent les joueurs à la main (téléportations de mise en place) : le contrôle de déplacement de Main garde son ancien comportement
+	-- (3 anomalies, axe Y ignoré) tant que cet attribut serveur est vrai. tests/antitp.luau le met à false pour vérifier le vrai contrôle.
+	rawget(services.ServerScriptService, "__attrs").TestHarnessLenientMove = true
 	service("ServerStorage")
 	service("Lighting")
 	service("Debris")
@@ -820,7 +831,7 @@ function Fake.runtime(opts)
 			__sub = function(a, b) return cf(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end,
 			__index = function(t, k)
 				if k == "LookVector" then return vec(0, 0, -1) end
-				if k == "Rotation" then return t end
+				if k == "Rotation" then return cf(0, 0, 0) end -- pas de rotation dans le runtime factice : partie rotation = identité (sans translation)
 				if k == "PointToObjectSpace" then -- lot 7 : translation seule (le runtime factice n'a pas de rotation) : sert à savoir si un point est dans une base
 					return function(self, v) return vec(v.X - self.X, v.Y - self.Y, v.Z - self.Z) end
 				end

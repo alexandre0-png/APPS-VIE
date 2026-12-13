@@ -15,7 +15,7 @@ local LogLine = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("L
 
 local SpawnGuard = {}
 
--- opts = { role = "game" | "hub", safeCFrame = function(player) -> CFrame, interval = 0.5, exempt = function(player) -> boolean (facultatif) }
+-- opts = { role = "game" | "hub", safeCFrame = function(player) -> CFrame, interval = 0.5, exempt = function(player) -> boolean (facultatif), onPlace = function(player) (facultatif : appelé après chaque replacement) }
 -- exempt : joueur volontairement hors de la zone (salon du Château, hors carte) : ce filet l'ignore, son propre anti-coincé le surveille.
 function SpawnGuard.attach(opts)
 	local cfg = Spawn.PRESETS[opts.role] or Spawn.PRESETS.game
@@ -75,6 +75,9 @@ function SpawnGuard.attach(opts)
 			root.AssemblyAngularVelocity = Vector3.zero
 			root.CFrame = cf
 		end)
+		if opts.onPlace then -- le script de jeu est prévenu (son contrôle de déplacement ne doit pas recaler ce sauvetage voulu)
+			pcall(opts.onPlace, player)
+		end
 		log(player.Name .. " replacé (" .. reason .. ") vers " .. string.format("%.0f, %.0f, %.0f", cf.X, cf.Y, cf.Z) .. " [" .. tally.total .. " au total]")
 		if n > 6 then
 			LogLine.warn("Spawn", "(" .. opts.role .. ") plus de 6 sauvetages en une minute : un joueur retombe en boucle, vérifie le point de départ")
