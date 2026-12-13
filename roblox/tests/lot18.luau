@@ -284,7 +284,12 @@ return function(env)
 			if type(def.robux) ~= "number" or def.robux <= 0 then
 				bad("prix")
 			end
-			if not sh then
+			if def.cat == "protections" then
+				-- lot 22 : protections de base vendues dans le panneau Protections (catalogue Config.PROTECTION_PRODUCTS), jamais dans les onglets du kiosque
+				if sh or type(C.PROTECTION_PRODUCTS) ~= "table" or C.PROTECTION_PRODUCTS[key] ~= def or group ~= "PRODUCTS" then
+					bad("catalogueProtections")
+				end
+			elseif not sh then
 				bad("horsCatalogue")
 			else
 				if sh.robux ~= def.robux or sh.id ~= def.id then
@@ -299,7 +304,7 @@ return function(env)
 			end
 			if not info then
 				bad("fiche")
-			elseif sh and info.cat ~= sh.cat then
+			elseif (sh and info.cat ~= sh.cat) or (def.cat == "protections" and info.cat ~= "protections") then
 				bad("ficheCatégorie")
 			elseif not V.clean(info.chance) or not V.clean(info.detail) or not V.clean(info.def) then
 				bad("ficheHasard")

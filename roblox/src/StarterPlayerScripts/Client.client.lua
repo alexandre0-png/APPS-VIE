@@ -990,9 +990,6 @@ local function agoText(at) -- « il y a 5 min » d'après l'heure du serveur
 	end
 	return "il y a " .. math.floor(d / 3600) .. " h"
 end
-local function offerShown_(def, owned) -- une offre payante est-elle montrée ? (ID renseigné ; offres à hasard cachées tant que PolicyService n'a pas confirmé)
-	return owned or Config.offerVisible(def, state and state.restricted)
-end
 
 local render
 local openPanel, hidePanel -- lot 16 : déclarées ici (les fiches de la boutique ouvrent le panneau ; lot 22 : hidePanel est appelée par des lignes du menu définies avant elle)

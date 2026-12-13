@@ -1,8 +1,8 @@
 -- ModuleScript : ReplicatedStorage/Shared/ShopInfo (LOT 16, boutique pure : DONNÉES seulement, aucun service Roblox)
 -- Une fiche par achat, clé = clé de Config.PRODUCTS / Config.PASSES. Source : Assets/ACHATS_DEFINITIONS.md (titre <= 28 caractères, définition <= 90).
 -- Champs : cat (catégorie, voir Shop.CATEGORIES), icon (clé de Config.ICONS), title, def (définition courte), detail (durée, ce qui est aléatoire ou fixe, prérequis),
---   notDo (« ce que l'achat ne fait PAS »), chance (texte « hasard / fixe »), limit ("achat unique" | "aucune limite" | "achat unique par saison"), also (autres catégories à renvoyer, « voir aussi »).
--- Règles (vérifiées par tests/shop.luau) : aucun champ vide, aucune promesse (de gain, de force, de protection), aucune fausse urgence, aucune limite autre que « achat unique ».
+--   notDo (« ce que l'achat ne fait PAS »), chance (texte « hasard / fixe »), limit ("achat unique" | "aucune limite" | "achat unique par saison" ; protections : "jusqu'au niveau 2 en Robux, 3 par jour"), also (autres catégories à renvoyer, « voir aussi »).
+-- Règles (vérifiées par tests/shop.luau) : aucun champ vide, aucune promesse (de gain, de force, de protection), aucune fausse urgence, aucune limite autre que « achat unique » (sauf les protections, limitées par décision du lot 22).
 local I = {}
 
 local NO_POWER = "ne donne aucune force en combat et ne protège pas du vol"
@@ -178,13 +178,13 @@ I.RemoteSteal = {
 	cat = "combat", icon = "ui_epee", title = "Corbeau chipeur",
 	def = "1 jeton : un corbeau tente de rapporter un œuf d'un joueur du serveur.",
 	detail = "Le corbeau vise un œuf en incubation. La victime peut le chasser ; si ça échoue, ton jeton t'est rendu. Règles du vol : 3 vols réussis par jour, protection débutant, bouclier de 5 min après un vol, 20 min de délai par victime, indemnité de 50 % pour la victime. Ton nom de voleur est affiché.",
-	notDo = "ne protège de rien (aucun produit de protection n'est vendu) et ne donne aucune force", chance = "aucun hasard : tu choisis la cible ; la réussite dépend de la réaction de la victime, et le jeton est rendu si le corbeau est chassé", limit = "aucune limite", also = {},
+	notDo = "ne protège pas ta base (les protections s'achètent à part, menu Protections) et ne donne aucune force", chance = "aucun hasard : tu choisis la cible ; la réussite dépend de la réaction de la victime, et le jeton est rendu si le corbeau est chassé", limit = "aucune limite", also = {},
 }
 I.RemoteStealPack = {
 	cat = "combat", icon = "ui_epee", title = "3 Corbeaux chipeurs",
 	def = "3 jetons de vol à distance.",
 	detail = "Trois jetons identiques au Corbeau chipeur, mêmes règles du vol (3 vols réussis par jour, bouclier de 5 min, 20 min de délai par victime, indemnité de 50 %). Un jeton est rendu si la victime chasse le corbeau.",
-	notDo = "ne protège de rien (aucun produit de protection n'est vendu) et ne donne aucune force", chance = "aucun hasard : tu choisis la cible ; la réussite dépend de la réaction de la victime, et le jeton est rendu si le corbeau est chassé", limit = "aucune limite", also = {},
+	notDo = "ne protège pas ta base (les protections s'achètent à part, menu Protections) et ne donne aucune force", chance = "aucun hasard : tu choisis la cible ; la réussite dépend de la réaction de la victime, et le jeton est rendu si le corbeau est chassé", limit = "aucune limite", also = {},
 }
 
 ---------------------------------------------------------------- Passe de combat
@@ -242,5 +242,26 @@ for n = 1, 6 do
 		notDo = "ne donne aucune force, aucun œuf, aucun bonus", chance = EXACT, limit = "achat unique", also = {},
 	}
 end
+
+---------------------------------------------------------------- Protections de base (lot 22, produits créés le 2026-12-13) : catégorie « protections »,
+-- vendues dans le panneau Protections (pas dans les onglets du kiosque : Shop.catalog ignore cette catégorie). Chiffres = Config.PROTECTIONS
+-- (robuxMaxLevel 2, robuxPerDay 3, wearPerLevel 25), vérifiés par tests/protections.luau.
+local PROT_DETAIL = "Un achat ajoute 1 niveau à cette installation de ta base (3 niveaux en tout). En Robux : jusqu'au niveau 2 et au plus 3 achats Robux par jour ; le niveau 3 s'achète en pièces seulement. Le total des niveaux installés dépend du niveau de ta maison. Chaque niveau s'use (25 tentatives subies) et l'entretien se paie en pièces. Si le niveau ne peut plus être livré au moment du reçu, l'achat est compensé en pièces."
+local function prot(icon, name, effect)
+	return {
+		cat = "protections", icon = icon, title = name .. " +1 niveau",
+		def = name .. " +1 niveau : " .. effect .. ".",
+		detail = PROT_DETAIL,
+		notDo = "ne rend jamais un vol impossible (un voleur réussit toujours en 2 essais au plus) et ne donne aucune force en combat",
+		chance = EXACT, limit = "jusqu'au niveau 2 en Robux, 3 par jour", also = {},
+	}
+end
+I.ProtFence = prot("ui_bouclier", "Clôture", "le voleur met plus longtemps à prendre tes œufs")
+I.ProtAlarm = prot("ui_pastille_rouge", "Alarme", "elle sonne à chaque tentative de vol et peut faire fuir le voleur")
+I.ProtDoor = prot("ui_cadenas", "Porte renforcée", "le maintien du vol dure plus longtemps")
+I.ProtCamera = prot("ui_etoile", "Caméra", "tu vois le nom du voleur et elle peut le décourager")
+I.ProtLaser = prot("ui_epee", "Portique laser", "maintien plus long et risque d'échec pour le voleur")
+I.ProtGuard = prot("ui_trophee", "Poste de garde", "un garde repousse une partie des tentatives de vol")
+I.ProtEFence = prot("ui_victoire_defaite", "Clôture électrique", "maintien plus long et risque d'échec pour le voleur")
 
 return I
