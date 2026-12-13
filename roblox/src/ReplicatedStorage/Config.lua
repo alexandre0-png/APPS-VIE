@@ -2758,7 +2758,7 @@ Config.PROTECTIONS = {
 -- Produits Robux des protections (catégorie « protections ») : id 0 = INDISPONIBLE (aucun id inventé) ; l'utilisateur les crée dans le Creator Hub
 -- (audit/E_PRODUITS_PROTECTIONS.md) puis renseigne l'id dans PROTECTION_IDS. Un produit n'entre dans Config.PRODUCTS (donc dans ProcessReceipt et dans les tests
 -- de catalogue, qui exigent un id réel, une fiche et un vendeur) qu'une fois son id renseigné.
-Config.PROTECTION_IDS = { ProtFence = 0, ProtDoor = 0, ProtAlarm = 0, ProtCamera = 0, ProtLaser = 0, ProtEFence = 0, ProtGuard = 0 }
+Config.PROTECTION_IDS = { ProtFence = 3745096270, ProtDoor = 3745096408, ProtAlarm = 3745096405, ProtCamera = 3745096415, ProtLaser = 3745096423, ProtEFence = 3745096431, ProtGuard = 3745096425 } -- produits créés dans le Creator Hub (Open Cloud) le 13 déc. 2026
 Config.PROTECTION_PRODUCTS = {}
 for key, k in pairs(Config.PROTECTIONS.kinds) do
 	local desc = k.desc .. " Ajoute 1 niveau (jusqu'au niveau " .. Config.PROTECTIONS.robuxMaxLevel .. " en Robux ; niveau 3 en pièces seulement). Limité par le niveau de ta maison, au plus " .. Config.PROTECTIONS.robuxPerDay .. " achats par jour. Ne rend jamais un vol impossible."
