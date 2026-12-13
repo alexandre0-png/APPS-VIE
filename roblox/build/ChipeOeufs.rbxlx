@@ -16219,8 +16219,10 @@ SellersData.PROMPT = { hold = 0.15, distance = 9, requiresLineOfSight = false, a
 SellersData.SERVER_RANGE = 16
 SellersData.COOLDOWN = 0.8
 
--- Étiquette flottante lisible sur mobile : visible jusqu'à 60 studs, taille fixe en pixels.
-SellersData.BILLBOARD = { maxDistance = 60, width = 280, height = 132, offsetY = 3.4 }
+-- Étiquette flottante (refonte v3) : taille fixe EN STUDS (elle rapetisse avec la distance, jamais géante de loin), 2,5 studs de haut au plus,
+-- visible jusqu'à 40 studs, jamais au premier plan (AlwaysOnTop faux : elle ne passe plus par-dessus le décor ni les autres cartes).
+-- compact = hauteur (studs) de la carte réduite au titre (vendeurs qui ne sont pas le plus proche, voir LabelFocus.layout côté client).
+SellersData.BILLBOARD = { maxDistance = 40, width = 5.4, height = 2.5, compact = 0.9, offsetY = 3.4, studs = true }
 
 -- Les 8 vendeurs, dans l'ordre d'affichage des onglets de la boutique. `tab` = identifiant de l'onglet à ouvrir (= id de la catégorie) ;
 -- `asset` = id du modèle Blender (clé Config.Assets.models.hub.<key>) ; `keys` = achats (Config.PRODUCTS / Config.PASSES) de la catégorie ;
@@ -16759,6 +16761,10 @@ V.priceText = priceText
 
 V.LIST_FOOTER = "Chaque fiche montre le contenu exact avant l'achat ; Roblox confirme le prix avant tout paiement. Aucun achat ne donne de force en combat ni de protection contre le vol."
 V.EMPTY = "Rien à afficher ici pour l'instant."
+-- Refonte v3 : boutique Robux évidente. En-tête de l'onglet, et état « bientôt » d'une catégorie sans produit en vente (id manquant, saison pas commencée).
+V.ROBUX_HEAD = "R$  Boutique Robux"
+V.SOON_TITLE = "Bientôt disponible"
+V.SOON_DESC = "De nouveaux produits arrivent dans cette catégorie."
 
 -- Ligne de liste d'une offre (catégorie de la boutique).
 function V.listRow(o, info, ownedLabel)
@@ -24038,6 +24044,116 @@ function Agenda.status(e)
 	return "dans " .. Agenda.countdown(e.secondsTo)
 end
 
+---------------------------------------------------------------- Refonte v3 : calendrier TRÈS VISUEL (7 cases, jour courant, icône + nombre court, jauge de série)
+-- Le calendrier reste celui de 30 jours (Config.CALENDAR, décidé par le serveur) ; l'écran n'en montre qu'UNE semaine à la fois (7 cases), celle du jour
+-- courant par défaut. Aucun paragraphe : chaque case = icône de la récompense principale + nombre court (« x2 », « 8 min »).
+Agenda.WEEK = 7
+
+-- Récompense principale d'un jour : genre (draw, egg, cosm, title, plumes, tokens, scrolls, coins) et texte court. nil si le jour n'existe pas.
+function Agenda.calMain(Config, day)
+	local C = type(Config) == "table" and Config.CALENDAR
+	local r = C and C.rewards and C.rewards[day]
+	if type(r) ~= "table" then
+		return nil
+	end
+	if r.draw then
+		return { kind = "draw", short = "x1" }
+	elseif r.egg then
+		return { kind = "egg", short = "x1", tier = r.egg }
+	elseif r.cosm then
+		return { kind = "cosm", short = "x1" }
+	elseif r.title then
+		return { kind = "title", short = "x1" }
+	elseif r.plumes then
+		return { kind = "plumes", short = "x" .. r.plumes }
+	elseif r.tokens then
+		return { kind = "tokens", short = "x" .. r.tokens }
+	elseif r.scrolls then
+		return { kind = "scrolls", short = "x" .. r.scrolls }
+	end
+	return { kind = "coins", short = tostring(r.c or 0) .. " min" }
+end
+
+-- Semaine affichée. cal = vue serveur (Calendar.view : states, idx, streak, claimed) ; week = numéro voulu (nil : celle du jour courant).
+-- Retourne { week, weeks, idx, total, streak, claimed, streakFrac, days = { { d, st, today, legendary, milestone, kind, short } } } ou nil.
+function Agenda.week(Config, cal, week)
+	local C = type(Config) == "table" and Config.CALENDAR
+	if not C or type(cal) ~= "table" or type(cal.states) ~= "string" then
+		return nil
+	end
+	local total = C.days
+	local weeks = math.ceil(total / Agenda.WEEK)
+	local idx = (isnum(cal.idx) and cal.idx >= 1) and math.min(total, math.floor(cal.idx)) or 1
+	local w = (isnum(week) and week >= 1) and math.min(weeks, math.floor(week)) or math.ceil(idx / Agenda.WEEK)
+	local ms = {}
+	for _, m in ipairs(C.milestones or {}) do
+		ms[m] = true
+	end
+	local days = {}
+	local from = (w - 1) * Agenda.WEEK + 1
+	for d = from, math.min(total, from + Agenda.WEEK - 1) do
+		local main = Agenda.calMain(Config, d) or { kind = "coins", short = "" }
+		local st = string.sub(cal.states, d, d)
+		days[#days + 1] = { d = d, st = st ~= "" and st or "f", today = st == "t" or (d == idx and st ~= "c" and st ~= "m"), legendary = d == C.legendaryDay, milestone = ms[d] == true, kind = main.kind, short = main.short, tier = main.tier }
+	end
+	local streak = isnum(cal.streak) and math.max(0, math.floor(cal.streak)) or 0
+	return {
+		week = w, weeks = weeks, idx = idx, total = total, streak = streak, claimed = isnum(cal.claimed) and cal.claimed or 0,
+		streakFrac = math.min(1, streak / Agenda.WEEK), days = days,
+	}
+end
+
+-- Missions du jour (refonte v3) : 3 au plus, titre <= 24 caractères, jauge (0..1). quests = state.quests ; textFn(q) = texte complet (Config.questText) ; fmt = format des nombres.
+Agenda.MISSIONS_MAX, Agenda.MISSION_TITLE = 3, 24
+-- Titres courts (<= 24 caractères, ~4 mots) par type de mission ; {n} = objectif. Type inconnu : texte complet coupé à 24 caractères.
+Agenda.SHORT = {
+	steal = "Chiper {n} œufs", hatch = "Éclore {n} œufs", earn = "Gagner {n} pièces", train = "Courir {n} s", pvp = "Chiper {n} œufs (PvP)",
+	discover = "Découvrir {n} espèces", sell = "Vendre {n} pet(s)", castle = "Finir le Château", rare = "Éclore {n} Épique+",
+	secret = "Fouiller {n} secret(s)", pve = "Gagner {n} combats", duel = "Jouer {n} duel(s)", npcTrade = "{n} échange(s) PNJ",
+	typeWin = "{n} victoires (type)", odds = "Pet 1 sur 1 000+",
+}
+function Agenda.shortQuest(q, fmt)
+	if type(q) ~= "table" then
+		return ""
+	end
+	local tpl = Agenda.SHORT[q.t]
+	if type(tpl) ~= "string" then
+		return nil
+	end
+	local n = isnum(q.goal) and q.goal or 0
+	local txt = type(fmt) == "function" and fmt(n) or tostring(math.floor(n))
+	return (string.gsub(tpl, "{n}", txt))
+end
+function Agenda.missions(quests, textFn, fmt)
+	local out = {}
+	for i, q in ipairs(type(quests) == "table" and quests or {}) do
+		if #out >= Agenda.MISSIONS_MAX then
+			break
+		end
+		if type(q) == "table" then
+			local goal = isnum(q.goal) and q.goal > 0 and q.goal or 1
+			local prog = isnum(q.prog) and math.max(0, q.prog) or 0
+			local full = type(textFn) == "function" and textFn(q) or tostring(q.t or "")
+			local title = Agenda.shortQuest(q, fmt) or full
+			local n = 0
+			for _ in string.gmatch(title, "[\1-\127\194-\244][\128-\191]*") do
+				n = n + 1
+			end
+			if n > Agenda.MISSION_TITLE then
+				local chars = {}
+				for ch in string.gmatch(title, "[\1-\127\194-\244][\128-\191]*") do
+					if #chars < Agenda.MISSION_TITLE - 1 then
+						chars[#chars + 1] = ch
+					end
+				end
+				title = (string.gsub(table.concat(chars), "%s+$", "")) .. "…"
+			end
+			out[#out + 1] = { index = i, title = title, full = full, prog = math.min(prog, goal), goal = goal, frac = math.min(1, prog / goal), done = prog >= goal, claimed = q.claimed == true }
+		end
+	end
+	return out
+end
+
 return Agenda
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX62"><Properties><string name="Name">ActivitiesData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ActivitiesData
 -- LOT 23 : ACTIVITÉS SECONDAIRES ET ÉVÉNEMENTS (audit C, section F ; suivi G P2-7). DONNÉES PURES : aucune logique, aucun service Roblox.
@@ -25002,6 +25118,242 @@ function UiStyle.watchModal(player, name, onOther)
 		end)
 	end)
 	return ok and conn or nil
+end
+-- Refonte v3 : la fenêtre `name` se ferme : l'attribut est remis à "" s'il la désignait encore (les étiquettes 3D réapparaissent, voir Client).
+function UiStyle.releaseModal(player, name)
+	if player == nil or type(name) ~= "string" then
+		return false
+	end
+	local ok = pcall(function()
+		if player:GetAttribute(UiStyle.MODAL_ATTR) == name then
+			player:SetAttribute(UiStyle.MODAL_ATTR, "")
+		end
+	end)
+	return ok
+end
+-- Fenêtres qui annoncent aussi leur fermeture (releaseModal) : tant que l'une d'elles est ouverte, les étiquettes 3D sont masquées.
+UiStyle.RELEASING = { panel = true, protections = true }
+
+---------------------------------------------------------------- Refonte v3 (audit/REFONTE_V3_REFERENCES.md) : règles chiffrées, PURES et testées
+-- Plafonds de texte (px) : aucun texte d'interface au-dessus de TEXT_MAX ; titres de fenêtre <= TITLE_MAX ; plancher de lecture TEXT_MIN.
+UiStyle.TEXT_MAX, UiStyle.TITLE_MAX, UiStyle.TEXT_MIN = 32, 28, 12
+UiStyle.CLOSE = 44 -- croix de fermeture : zone d'appui 44 x 44 px
+UiStyle.TARGET = 44 -- plus petite cible tactile
+UiStyle.MARGIN = 16 -- marge interne commune des panneaux
+
+-- Taille de texte bornée : [TEXT_MIN, max] (max par défaut TEXT_MAX). Entrée invalide : TEXT_MIN.
+function UiStyle.capSize(size, max)
+	local hi = (type(max) == "number" and max > 0) and math.min(max, UiStyle.TEXT_MAX) or UiStyle.TEXT_MAX
+	if type(size) ~= "number" or size ~= size then
+		return UiStyle.TEXT_MIN
+	end
+	return math.max(math.min(UiStyle.TEXT_MIN, hi), math.min(hi, math.floor(size)))
+end
+
+-- Texte coupé à n caractères UTF-8 (« … » compris). Sert aux titres de missions (<= 24) et de fenêtres.
+function UiStyle.clip(s, n)
+	if type(s) ~= "string" then
+		return ""
+	end
+	local max = (type(n) == "number" and n >= 2) and math.floor(n) or 24
+	local chars = {}
+	for ch in string.gmatch(s, "[\1-\127\194-\244][\128-\191]*") do
+		chars[#chars + 1] = ch
+	end
+	if #chars <= max then
+		return s
+	end
+	local out = {}
+	for i = 1, max - 1 do
+		out[i] = chars[i]
+	end
+	return (string.gsub(table.concat(out), "%s+$", "")) .. "…"
+end
+-- Nombre de caractères UTF-8 d'un texte.
+function UiStyle.len(s)
+	if type(s) ~= "string" then
+		return 0
+	end
+	local n = 0
+	for _ in string.gmatch(s, "[\1-\127\194-\244][\128-\191]*") do
+		n = n + 1
+	end
+	return n
+end
+
+-- Fenêtre modale : <= 70 % x 80 % de l'écran sur bureau, <= 92 % x 88 % sur téléphone (touch). Vrai si (w, h) tient dans (vw, vh).
+UiStyle.MODAL = { desk = { 0.7, 0.8 }, phone = { 0.92, 0.88 } }
+function UiStyle.modalMax(vw, vh, touch)
+	local f = touch and UiStyle.MODAL.phone or UiStyle.MODAL.desk
+	return math.floor(vw * f[1]), math.floor(vh * f[2])
+end
+function UiStyle.modalFits(w, h, vw, vh, touch)
+	if type(w) ~= "number" or type(h) ~= "number" or type(vw) ~= "number" or type(vh) ~= "number" then
+		return false
+	end
+	local mw, mh = UiStyle.modalMax(vw, vh, touch)
+	return w <= mw + 1e-6 and h <= mh + 1e-6
+end
+
+-- Bandeau de zone : <= 6 % de la hauteur (64 px max), <= 40 % de la largeur, 2,0 s (0,25 + 1,5 + 0,25), une fois par zone et par session,
+-- jamais pendant une cinématique, un tutoriel, un autre bandeau ou une fenêtre ouverte. Texte du titre seul (pas de sous-titre).
+UiStyle.BANNER = { hFrac = 0.06, hMax = 64, hMin = 28, wFrac = 0.4, wMax = 420, fadeIn = 0.25, hold = 1.5, fadeOut = 0.25, top = 8 }
+function UiStyle.bannerDuration()
+	local B = UiStyle.BANNER
+	return B.fadeIn + B.hold + B.fadeOut
+end
+-- Rectangle { w, h, text } du bandeau (px réels) pour un écran vw x vh. text = taille du titre (<= TITLE_MAX et <= 60 % de la hauteur du bandeau).
+function UiStyle.bannerRect(vw, vh)
+	local B = UiStyle.BANNER
+	local w = (type(vw) == "number" and vw > 0) and vw or 900
+	local hh = (type(vh) == "number" and vh > 0) and vh or 520
+	local h = math.floor(math.min(B.hMax, hh * B.hFrac))
+	local width = math.floor(math.min(B.wMax, w * B.wFrac))
+	local txt = math.max(10, math.min(UiStyle.TITLE_MAX, math.floor(h * 0.6)))
+	return { w = width, h = h, text = txt }
+end
+-- Mémoire de session (une table vide au départ). Retourne (afficher ?, raison). ctx = { cine, tutorial, banner, modal } (booléens).
+-- Une zone vue pendant une cinématique compte comme présentée (la cinématique montre déjà son nom) : elle ne revient pas ensuite.
+function UiStyle.bannerShould(seen, zone, ctx)
+	if type(seen) ~= "table" or zone == nil then
+		return false, "invalid"
+	end
+	if seen[zone] then
+		return false, "seen"
+	end
+	ctx = type(ctx) == "table" and ctx or {}
+	if ctx.cine then
+		seen[zone] = true
+		return false, "cine"
+	end
+	if ctx.tutorial then
+		return false, "tutorial"
+	end
+	if ctx.banner then
+		return false, "banner"
+	end
+	if ctx.modal then
+		return false, "modal"
+	end
+	seen[zone] = true
+	return true, nil
+end
+
+-- Notifications : UNE visible à la fois, file d'attente de 3 au plus, messages identiques fusionnés (« (x3) », ou « +N » additionnés),
+-- 2,5 s (3,5 s avec action), priorité alerte (3) > rare (2) > info (1) ; une info qui attend plus de 5 s expire.
+UiStyle.TOAST = { visible = 1, queue = 3, seconds = 2.5, actionSeconds = 3.5, infoTtl = 5, wFrac = 0.35, wPhone = 0.6, hMax = 56 }
+function UiStyle.toastQueue()
+	return { list = {} }
+end
+local function plusParts(msg)
+	local n, rest = string.match(msg, "^%+(%d+)%s+(.+)$")
+	if n then
+		return tonumber(n), rest
+	end
+	return nil, nil
+end
+-- Texte affiché d'une entrée (fusion comprise).
+function UiStyle.toastText(e)
+	if type(e) ~= "table" then
+		return ""
+	end
+	if e.sum then
+		return "+" .. tostring(e.sum) .. " " .. tostring(e.rest)
+	end
+	if (e.count or 1) > 1 then
+		return tostring(e.msg) .. " (x" .. tostring(e.count) .. ")"
+	end
+	return tostring(e.msg)
+end
+-- Ajoute un message. prio : 1 info, 2 rare, 3 alerte. Retourne "merged" | "queued" | "dropped".
+function UiStyle.toastPush(q, msg, now, prio, extra)
+	if type(q) ~= "table" or type(q.list) ~= "table" or type(msg) ~= "string" or msg == "" then
+		return "dropped"
+	end
+	local p = (type(prio) == "number" and prio >= 1 and prio <= 3) and math.floor(prio) or 1
+	local t = type(now) == "number" and now or 0
+	local n, rest = plusParts(msg)
+	for _, e in ipairs(q.list) do
+		if e.msg == msg or (n and e.rest == rest and e.sum) then
+			if n and e.sum then
+				e.sum = e.sum + n
+			else
+				e.count = (e.count or 1) + 1
+			end
+			e.prio = math.max(e.prio, p)
+			return "merged"
+		end
+	end
+	local entry = { msg = msg, prio = p, at = t, count = 1, extra = extra, sum = n, rest = rest }
+	if #q.list >= UiStyle.TOAST.queue then
+		-- file pleine : la plus ancienne des moins prioritaires cède sa place, sauf si le nouveau message est encore moins prioritaire
+		local worst, wi = nil, nil
+		for i, e in ipairs(q.list) do
+			if worst == nil or e.prio < worst.prio then
+				worst, wi = e, i
+			end
+		end
+		if worst == nil or worst.prio > p then
+			return "dropped"
+		end
+		table.remove(q.list, wi)
+	end
+	q.list[#q.list + 1] = entry
+	return "queued"
+end
+-- Prochain message à afficher (retiré de la file) : priorité la plus haute, puis le plus ancien ; les infos trop anciennes sont jetées. nil si vide.
+function UiStyle.toastNext(q, now)
+	if type(q) ~= "table" or type(q.list) ~= "table" then
+		return nil
+	end
+	local t = type(now) == "number" and now or 0
+	local keep = {}
+	for _, e in ipairs(q.list) do
+		if not (e.prio <= 1 and t - e.at > UiStyle.TOAST.infoTtl) then
+			keep[#keep + 1] = e
+		end
+	end
+	q.list = keep
+	local best, bi = nil, nil
+	for i, e in ipairs(keep) do
+		if best == nil or e.prio > best.prio then
+			best, bi = e, i
+		end
+	end
+	if bi then
+		table.remove(q.list, bi)
+	end
+	return best
+end
+
+-- Rail du menu principal : 6 boutons visibles au plus (icône + 1 mot <= 10 caractères), le reste dans « Plus ».
+UiStyle.RAIL_MAX, UiStyle.RAIL_WORD = 6, 10
+UiStyle.RAIL = {
+	{ key = "shop", icon = "🛒", word = "Boutique" },
+	{ key = "robux", icon = "R$", word = "Robux" },
+	{ key = "dex", icon = "📖", word = "Pets" },
+	{ key = "quests", icon = "🎯", word = "Missions" },
+	{ key = "combat", icon = "⚔️", word = "Combat" },
+	{ key = "more", icon = "⚙️", word = "Plus" },
+}
+-- Entrées rangées dans « Plus » (jamais sur le rail).
+UiStyle.MORE_HUB = { { key = "bonus", icon = "🎁", word = "Bonus" }, { key = "top", icon = "🏆", word = "Top" } }
+-- Vrai si un rail respecte la règle (<= RAIL_MAX, mots <= RAIL_WORD caractères, sans espace, clés uniques, « more » présent).
+function UiStyle.railOk(rail)
+	if type(rail) ~= "table" or #rail == 0 or #rail > UiStyle.RAIL_MAX then
+		return false
+	end
+	local seen, more = {}, false
+	for _, r in ipairs(rail) do
+		if type(r.key) ~= "string" or seen[r.key] or type(r.word) ~= "string" or UiStyle.len(r.word) > UiStyle.RAIL_WORD or string.find(r.word, " ", 1, true) then
+			return false
+		end
+		seen[r.key] = true
+		if r.key == "more" then
+			more = true
+		end
+	end
+	return more
 end
 
 return UiStyle
@@ -26947,6 +27299,110 @@ function LabelFocus.firstLine(text)
 		return ""
 	end
 	return (string.match(text, "^([^\n]*)") or "")
+end
+
+---------------------------------------------------------------- Refonte v3 : étiquettes 3D à taille fixe en studs, distance courte, jamais superposées
+-- Toute étiquette (BillboardGui) du monde est normalisée UNE fois par le client (Client.client.lua) : taille en pixels convertie en studs (PX_PER_STUD),
+-- hauteur plafonnée à MAX_H studs, distance d'affichage <= FAR, jamais AlwaysOnTop (sauf liste KEEP : balises de gameplay), texte borné.
+-- Puis, toutes les PERIOD secondes, `layout` décide : la plus proche (<= NEAR) en détail, les autres en nom seul tant qu'elles ne chevauchent pas
+-- à l'écran une étiquette plus proche, sinon masquées ; au plus MAX_SHOWN visibles.
+LabelFocus.PX_PER_STUD = 40 -- une étiquette de 40 px de haut = 1 stud (taille d'origine atteinte vers 19 studs de la caméra)
+LabelFocus.MAX_H = 2.5 -- studs : hauteur maximale d'une étiquette (référence : <= 2,5 studs)
+LabelFocus.MAX_SHOWN = 6
+LabelFocus.TEXT_MIN = 6 -- px : plancher des textes d'étiquette (une étiquette lointaine rapetisse avec sa taille en studs)
+LabelFocus.KEEP = { CarryBeam = true, NpcBubble = true, HenAlert = true }
+
+-- Taille (w, h) en studs d'une étiquette de pxW x pxH pixels : rapport conservé, hauteur <= MAX_H. Entrée invalide : nil.
+function LabelFocus.studs(pxW, pxH)
+	if type(pxW) ~= "number" or type(pxH) ~= "number" or pxW <= 0 or pxH <= 0 or pxW ~= pxW or pxH ~= pxH then
+		return nil
+	end
+	local h = pxH / LabelFocus.PX_PER_STUD
+	local w = pxW / LabelFocus.PX_PER_STUD
+	if h > LabelFocus.MAX_H then
+		w = w * LabelFocus.MAX_H / h
+		h = LabelFocus.MAX_H
+	end
+	return w, h
+end
+-- Hauteur en studs plafonnée d'une étiquette déjà en studs (sw, sh) : rapport conservé.
+function LabelFocus.capStuds(sw, sh)
+	if type(sw) ~= "number" or type(sh) ~= "number" or sh <= 0 then
+		return sw, sh
+	end
+	if sh > LabelFocus.MAX_H then
+		return sw * LabelFocus.MAX_H / sh, LabelFocus.MAX_H
+	end
+	return sw, sh
+end
+-- Une dimension UDim (scale, offset) exprimée en fraction du parent de `parentPx` pixels : (scale + offset / parentPx, 0).
+function LabelFocus.toScale(scale, offset, parentPx)
+	local s = type(scale) == "number" and scale or 0
+	local o = type(offset) == "number" and offset or 0
+	if type(parentPx) ~= "number" or parentPx <= 0 then
+		return s, o
+	end
+	return s + o / parentPx, 0
+end
+-- Distance d'affichage bornée (0 ou invalide = infinie chez Roblox -> FAR).
+function LabelFocus.maxDistance(d)
+	if type(d) ~= "number" or d ~= d or d <= 0 then
+		return LabelFocus.FAR
+	end
+	return math.min(d, LabelFocus.FAR)
+end
+-- Taille de texte (px) d'une étiquette convertie : jamais plus que la taille d'origine ni que 32 px.
+function LabelFocus.textMax(orig)
+	if type(orig) ~= "number" or orig ~= orig or orig <= 0 then
+		return 18
+	end
+	return math.min(32, math.floor(orig))
+end
+
+local function overlap(a, b)
+	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
+end
+LabelFocus.overlap = overlap
+
+-- items : { id, dist, rect = { x, y, w, h } (pixels écran, nil si hors écran), keep = vrai pour une balise jamais masquée }.
+-- hideAll : une fenêtre est ouverte -> toutes masquées (sauf keep). Retourne table id -> "full" | "reduced" | "hidden".
+function LabelFocus.layout(items, hideAll)
+	local out, list = {}, {}
+	for _, it in ipairs(items or {}) do
+		local d = it.dist
+		if it.keep then
+			out[it.id] = "reduced"
+		elseif hideAll or type(d) ~= "number" or d ~= d or d < 0 or d > LabelFocus.FAR then
+			out[it.id] = "hidden"
+		else
+			list[#list + 1] = it
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.dist < b.dist
+	end)
+	local placed, shown = {}, 0
+	for i, it in ipairs(list) do
+		local r = it.rect
+		local clash = false
+		if type(r) == "table" then
+			for _, p in ipairs(placed) do
+				if overlap(r, p) then
+					clash = true
+				end
+			end
+		end
+		if clash or shown >= LabelFocus.MAX_SHOWN then
+			out[it.id] = "hidden"
+		else
+			shown = shown + 1
+			if type(r) == "table" then
+				placed[#placed + 1] = r
+			end
+			out[it.id] = (i == 1 and it.dist <= LabelFocus.NEAR) and "full" or "reduced"
+		end
+	end
+	return out
 end
 
 return LabelFocus
@@ -30678,7 +31134,9 @@ TooltipsData.BY_NAME = {
 	Nav_quests = { title = "Missions", text = "Tes objectifs du moment : termine-les pour gagner des récompenses.", icon = "r_parchemin_xp" },
 	Nav_bonus = { title = "Bonus", text = "Cadeaux du jour, calendrier et récompenses à réclamer.", icon = "r_calendrier" },
 	Nav_top = { title = "Top", text = "Les meilleurs joueurs du serveur et ton classement.", icon = "ui_trophee" },
-	Nav_more = { title = "Plus", text = "Réglages, revoir la visite des lieux, rejouer le tutoriel.", icon = "ui_etoile" },
+	Nav_more = { title = "Plus", text = "Bonus et calendrier, Top, réglages, revoir la visite des lieux.", icon = "ui_etoile" },
+	Nav_robux = { title = "Robux", text = "La boutique en Robux : packs, passes, passe de combat, protections.", icon = "r_coffre" }, -- refonte v3 : rail de 6 boutons
+	Nav_combat = { title = "Combat", text = "Forme une équipe de pets et affronte la tour des Dresseurs.", icon = "ui_epee" },
 	ArenaButton = { title = "Arène", text = "Combattre : forme une équipe de pets et affronte la tour des Dresseurs.", icon = "ui_epee" },
 	-- lot 26 (P4-5) : boutons fixes ajoutés ou agrandis au lot 26
 	EvolveButton = { title = "Évolution", text = "Sacrifie 3 doublons de même rareté pour faire évoluer un pet.", icon = "ui_etoile" },
@@ -47086,27 +47544,32 @@ end
 
 local function addBillboard(et, v, D, Config)
 	local B = D.BILLBOARD
+	-- refonte v3 : carte en studs (Size en Scale), enfants en fractions, textes TextScaled bornés (UITextSizeConstraint), jamais AlwaysOnTop.
 	local gui = mk("BillboardGui", {
-		Name = "SellerBillboard", Adornee = et, Size = UDim2.fromOffset(B.width, B.height), StudsOffsetWorldSpace = Vector3.new(0, B.offsetY, 0),
-		MaxDistance = B.maxDistance, AlwaysOnTop = true, LightInfluence = 0, ResetOnSpawn = false,
+		Name = "SellerBillboard", Adornee = et, Size = UDim2.new(B.width, 0, B.height, 0), StudsOffsetWorldSpace = Vector3.new(0, B.offsetY, 0),
+		MaxDistance = B.maxDistance, AlwaysOnTop = false, LightInfluence = 0, ResetOnSpawn = false,
 	}, et)
 	local box = mk("Frame", { Name = "Fond", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(28, 24, 34), BackgroundTransparency = 0.25, BorderSizePixel = 0 }, gui)
-	mk("UICorner", { CornerRadius = UDim.new(0, 12) }, box)
+	mk("UICorner", { CornerRadius = UDim.new(0.12, 0) }, box)
 	local function line(name, text, y, h, size, color)
-		return mk("TextLabel", {
-			Name = name, Position = UDim2.fromOffset(8, y), Size = UDim2.new(1, -16, 0, h), BackgroundTransparency = 1, Text = text, TextSize = size,
+		local l = mk("TextLabel", {
+			Name = name, Position = UDim2.new(0.03, 0, y, 0), Size = UDim2.new(0.94, 0, h, 0), BackgroundTransparency = 1, Text = text, TextSize = size, TextScaled = true,
 			Font = Enum.Font.GothamBold, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd,
 		}, box)
+		mk("UITextSizeConstraint", { MaxTextSize = size, MinTextSize = 6 }, l)
+		return l
 	end
-	line("Icone", v.emoji .. " " .. v.title, 4, 36, 28, rgb(v.color))
+	local title = line("Icone", v.emoji .. " " .. v.title, 0.02, 0.3, 28, rgb(v.color))
+	title:SetAttribute("CompactFill", true) -- carte réduite : le titre occupe toute la carte (le client restaure sa place en carte complète)
 	-- polish : 8 vendeurs autour du kiosque = 8 grandes cartes superposées. Le client (LabelFocus, tag FocusLabel) ne garde la carte complète que
 	-- pour le vendeur le plus proche ; les autres se réduisent au titre (CompactH) et cachent les lignes marquées Detail.
-	for _, d in ipairs({ line("Prix", D.priceLine(v, Config), 42, 30, 20, Color3.fromRGB(255, 255, 255)), line("Exemple1", v.lines[1], 74, 24, 16, Color3.fromRGB(215, 215, 225)), line("Exemple2", v.lines[2], 98, 24, 16, Color3.fromRGB(215, 215, 225)) }) do
+	for _, d in ipairs({ line("Prix", D.priceLine(v, Config), 0.33, 0.22, 20, Color3.fromRGB(255, 255, 255)), line("Exemple1", v.lines[1], 0.56, 0.2, 16, Color3.fromRGB(215, 215, 225)), line("Exemple2", v.lines[2], 0.77, 0.2, 16, Color3.fromRGB(215, 215, 225)) }) do
 		d:SetAttribute("Detail", true)
 	end
+	gui:SetAttribute("FocusStuds", true)
 	gui:SetAttribute("FullW", B.width)
 	gui:SetAttribute("FullH", B.height)
-	gui:SetAttribute("CompactH", 44)
+	gui:SetAttribute("CompactH", B.compact)
 	pcall(function()
 		game:GetService("CollectionService"):AddTag(gui, "FocusLabel")
 	end)
@@ -52006,7 +52469,7 @@ end)
 local toasts = make("Frame", { Size = UDim2.fromOffset(240, 76), BackgroundTransparency = 1, ClipsDescendants = false }, hudRoot)
 make("UIListLayout", { Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, toasts)
 
-local hint = text(hudRoot, { Size = UDim2.fromOffset(260, 44), TextSize = 14, TextColor3 = COL.dark, BackgroundColor3 = COL.yellow, BackgroundTransparency = 0, TextWrapped = true, Text = "", Visible = false })
+local hint = text(hudRoot, { Size = UDim2.fromOffset(260, 44), TextSize = 14, TextColor3 = COL.yellow, BackgroundColor3 = COL.pill, BackgroundTransparency = 0.15, TextWrapped = true, Text = "", Visible = false }) -- refonte v3 : conseil sobre (fond sombre, plus de gros bouton jaune)
 corner(hint, 12)
 make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, hint)
 L10.fit(hint, 14, 10)
@@ -52030,29 +52493,32 @@ local function toastShow(msg, iconKey)
 	end
 	local sc = make("UIScale", { Scale = 0.6 }, t)
 	TweenService:Create(sc, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	Debris:AddItem(t, L15.Onboarding.readSeconds(msg)) -- retour Studio : lisible (1,5 s + 0,06 s par caractère, 9 s au plus), un seul message à la fois
+	Debris:AddItem(t, math.max(L10.UiStyle.TOAST.seconds, L15.Onboarding.readSeconds(msg))) -- lisible : 1,5 s + 0,06 s par caractère (9 s au plus)
 end
--- Refonte du début de jeu : FILE D'ATTENTE des notifications. UN SEUL message à l'écran (retour Studio : « le texte passe trop vite » ; avant : 3 empilés),
--- un message identique déjà affiché ou en attente n'est pas répété, et rien ne s'affiche pendant une cinématique (les bandeaux noirs les cachaient) :
--- les messages attendent la fin puis passent dans l'ordre.
-local toastQ = { list = {}, pumping = false }
-local function toastVisible()
-	local n = 0
-	for _, c in ipairs(toasts:GetChildren()) do
-		if c:IsA("TextLabel") then
-			n = n + 1
-		end
+-- Refonte v3 (UiStyle.TOAST, §1.4) : UNE notification visible à la fois, file de 3 au plus (UiStyle.toastPush / toastNext : messages identiques fusionnés
+-- « (x3) », « +N » additionnés, priorité alerte > rare > info, une info qui attend plus de 5 s expire), 2,5 s chacune ; rien pendant une cinématique
+-- (les retours d'achat restent visibles menu ouvert) : les messages attendent puis passent dans l'ordre.
+local toastQ = { q = L10.UiStyle.toastQueue(), pumping = false, busyUntil = 0 }
+local function toastPrio(msg)
+	if msg:find("^😡") or msg:find("^🐕") or msg:find("^🥷") or msg:find("Pas assez") or msg:find("Sac plein") or msg:find("Base pleine") then
+		return 3
+	elseif msg:find("^🌟") then
+		return 2
 	end
-	return n
+	return 1
 end
 local function toastPump()
-	while #toastQ.list > 0 and toastVisible() < 1 and player:GetAttribute("CineActive") ~= true do
-		local q = table.remove(toastQ.list, 1)
-		toastShow(q[1], q[2])
+	local blocked = player:GetAttribute("CineActive") == true
+	if not blocked and os.clock() >= toastQ.busyUntil then
+		local e = L10.UiStyle.toastNext(toastQ.q, os.clock())
+		if e then
+			toastQ.busyUntil = os.clock() + math.max(L10.UiStyle.TOAST.seconds, L15.Onboarding.readSeconds(L10.UiStyle.toastText(e))) + 0.15
+			toastShow(L10.UiStyle.toastText(e), e.extra)
+		end
 	end
-	if #toastQ.list > 0 and not toastQ.pumping then
+	if #toastQ.q.list > 0 and not toastQ.pumping then
 		toastQ.pumping = true
-		task.delay(0.3, function()
+		task.delay(0.4, function()
 			toastQ.pumping = false
 			toastPump()
 		end)
@@ -52067,15 +52533,7 @@ local function toast(msg, iconKey)
 			return -- déjà à l'écran
 		end
 	end
-	for _, q in ipairs(toastQ.list) do
-		if q[1] == msg then
-			return -- déjà en attente
-		end
-	end
-	if #toastQ.list >= 8 then
-		table.remove(toastQ.list, 1) -- file bornée : les plus anciens messages en attente cèdent la place
-	end
-	toastQ.list[#toastQ.list + 1] = { msg, iconKey }
+	L10.UiStyle.toastPush(toastQ.q, msg, os.clock(), toastPrio(msg), iconKey)
 	toastPump()
 end
 -- Lot 17 (idée 2, évolution des pets, DÉSACTIVÉE : Config.EVOLUTION.enabled = false) : réception seule. Le serveur répond sur « Evo » à evoPreview / evolve ;
@@ -52098,7 +52556,7 @@ local popScale = make("UIScale", { Scale = 1 }, pop)
 local popRarity = text(pop, { Size = UDim2.new(1, 0, 0, 30), TextSize = 22, Text = "", TextStrokeTransparency = 0 })
 L10.popRarityFit = make("UITextSizeConstraint", { MinTextSize = 12, MaxTextSize = 28 }, popRarity) -- polish : « ⬆ AMÉLIORÉ ! Légendaire → Mythique » tient dans la carte
 popRarity.TextScaled = true
-local popEmoji = text(pop, { Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 110), TextSize = 96, Text = "" })
+local popEmoji = text(pop, { Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 110), TextSize = 32, Text = "" }) -- refonte v3 : <= 32 px
 local popName = text(pop, { Position = UDim2.fromOffset(0, 142), Size = UDim2.new(1, 0, 0, 36), TextSize = 28, Text = "", TextStrokeTransparency = 0 })
 L10.fit(popName, 28, 14) -- polish : nom long (taille + mutation + espèce) sans débordement
 local popInfo = text(pop, { Position = UDim2.fromOffset(0, 180), Size = UDim2.new(1, 0, 0, 28), TextSize = 20, Text = "", TextStrokeTransparency = 0 })
@@ -52528,7 +52986,7 @@ local function showIntro()
 	local f = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 22, 15), BackgroundTransparency = 0.04, ZIndex = 50 }, gui)
 	make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(30, 80, 55), Color3.fromRGB(6, 16, 11)), Rotation = 90 }, f)
 	local box = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(420, 340), BackgroundTransparency = 1, ZIndex = 51 }, f)
-	text(box, { Size = UDim2.new(1, 0, 0, 70), Text = "🥚 " .. Config.TITLE, TextSize = 44, TextColor3 = COL.yellow, TextStrokeTransparency = 0.4, ZIndex = 52 })
+	text(box, { Size = UDim2.new(1, 0, 0, 70), Text = "🥚 " .. Config.TITLE, TextSize = 28, TextColor3 = COL.yellow, TextStrokeTransparency = 0.4, ZIndex = 52 })
 	text(box, { Position = UDim2.fromOffset(0, 72), Size = UDim2.new(1, 0, 0, 44), Text = Config.TAGLINE, TextSize = 18, TextWrapped = true, ZIndex = 52 })
 	text(box, { Position = UDim2.fromOffset(0, 122), Size = UDim2.new(1, 0, 0, 140), Text = Config.LORE, TextSize = 14, TextWrapped = true, TextColor3 = COL.muted, Font = Enum.Font.Gotham, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 52 })
 	local go = make("TextButton", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(260, 54), BackgroundColor3 = COL.yellow, Text = "Commencer l'aventure", Font = FONT, TextSize = 20, TextColor3 = COL.dark, ZIndex = 52 }, box)
@@ -52648,7 +53106,7 @@ local function avgInc(tier)
 end
 
 local tabsDef = {
-	shop = { { "eggs", "🥚 Œufs" }, { "up", "⬆️ Améliorations" }, { "robux", "💎 Boutique" }, { "pass", "🏅 Passe de combat" } }, -- lot 16 : boutique R$ (8 catégories) et vrai passe de combat
+	shop = { { "eggs", "🥚 Œufs" }, { "up", "⬆️ Améliorer" }, { "robux", "R$ Robux" }, { "pass", "🏅 Passe" } }, -- refonte v3 : onglet Robux évident (R$), libellés courts -- lot 16 : boutique R$ (8 catégories) et vrai passe de combat
 	dex = { { "eggs", "🥚 Œufs" }, { "pets", "🐾 Pets" }, { "boosts", "⚡ Boosts" }, { "titles", "🏷 Titres" }, { "col", "📖 Index" }, { "ach", "🏅 Succès" } },
 	quests = { { "story", "📜 Histoire" }, { "puzzle", "🔮 Énigme" }, { "daily", "🎯 Quotidiennes" } },
 	bonus = { { "daily", "🎁 Bonus" }, { "cal", "📅 Calendrier" }, { "agenda", "📆 Agenda" }, { "act", "🗺️ Activités" } }, -- lot 23 : activités (coffres, boss, couveuse) ; -- lot 9b : calendrier des œufs sur 30 jours ; agenda : événements et récompenses à venir
@@ -52732,6 +53190,25 @@ function L15.renderPetRank()
 		addRow({ tall = true, iconKey = r.iconKey or "", badges = r.badges, iconColor = r.tierColor, title = "#" .. r.rank .. "  " .. r.name, titleColor = r.tierColor, desc = l1 .. "\n" .. l2, sideIcon = r.typeIcon })
 	end
 end
+-- Refonte v3 : tuiles de « Plus » (UiStyle.MORE_HUB) : icône + 1 mot, 64 px de haut, pastille rouge si une récompense attend dans Bonus.
+function L15.renderHub()
+	local grid = make("Frame", { Size = UDim2.new(1, -8, 0, 64), BackgroundTransparency = 1 }, scroll)
+	make("UIGridLayout", { CellSize = UDim2.new(1 / #L10.UiStyle.MORE_HUB, -6, 0, 64), CellPadding = UDim2.fromOffset(6, 0), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+	for i, h in ipairs(L10.UiStyle.MORE_HUB) do
+		local b = make("TextButton", { Name = "Hub_" .. h.key, LayoutOrder = i, Selectable = true, BackgroundColor3 = COL.panel, Text = "", AutoButtonColor = true }, grid)
+		corner(b, L10.UiStyle.RADIUS.card)
+		pressFx(b)
+		text(b, { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 4), Text = h.icon, TextSize = 24 })
+		text(b, { Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 38), Text = h.word, TextSize = L10.UiStyle.TEXT.button })
+		local ready = h.key == "bonus" and state and (state.dailyReady or (type(state.cal) == "table" and state.cal.canToday == true) or (L15.claimable ~= nil and L15.claimable(state)))
+		if ready then
+			corner(make("Frame", { Size = UDim2.fromOffset(14, 14), Position = UDim2.new(1, -18, 0, 4), BackgroundColor3 = COL.red, ZIndex = 5 }, b), 7)
+		end
+		b.Activated:Connect(function()
+			openPanel(h.key)
+		end)
+	end
+end
 function L15.renderRobux()
 	local Shop = L15.Shop
 	local restricted = state.restricted ~= false
@@ -52757,12 +53234,17 @@ function L15.renderRobux()
 			return
 		end
 	end
+	-- refonte v3 : en-tête doré « R$ Boutique Robux » (on sait tout de suite qu'on est dans la boutique en Robux)
+	local head = make("Frame", { Size = UDim2.new(1, -8, 0, 48), BackgroundColor3 = COL.yellow }, scroll)
+	corner(head, L10.UiStyle.RADIUS.card)
+	text(head, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, Text = L15.ShopView.ROBUX_HEAD, TextSize = L10.UiStyle.TEXT.heading, TextColor3 = COL.dark, Font = L10.UiStyle.font(Enum, "title") })
 	-- pastilles des 8 catégories (ordre fixe de Config.SHOP_CATEGORIES)
 	local chips = make("Frame", { Size = UDim2.new(1, -8, 0, 2 * L15.ShopView.CHIP_H + 6), BackgroundTransparency = 1 }, scroll)
 	make("UIGridLayout", { CellSize = UDim2.new(0.25, -6, 0, L15.ShopView.CHIP_H), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, chips)
 	for i, cat in ipairs(Config.SHOP_CATEGORIES) do
 		local on = panel.cat == cat.key
-		local b = make("TextButton", { LayoutOrder = i, BackgroundColor3 = on and COL.yellow or COL.panel, Text = Config.iconFallback(cat.icon) .. " " .. cat.title, Font = FONT, TextScaled = true, TextColor3 = on and COL.dark or COL.muted }, chips)
+		local b = make("TextButton", { LayoutOrder = i, BackgroundColor3 = on and COL.yellow or COL.panel, Text = Config.iconFallback(cat.icon) .. " " .. cat.title, Font = FONT, TextColor3 = on and COL.dark or COL.muted }, chips)
+		L10.fit(b, L10.UiStyle.TEXT.tab, 9) -- refonte v3 : pastille bornée (TextScaled seul grossissait sans limite)
 		corner(b, 12)
 		pressFx(b)
 		b.Activated:Connect(function()
@@ -52784,8 +53266,17 @@ function L15.renderRobux()
 			render()
 		end })
 	end
+	if panel.cat == "base" then -- refonte v3 : les protections de la base ont leur panneau dédié (pièces ou Robux)
+		addRow({ icon = "🛡️", title = "Protections de la base", desc = "Clôture, alarme, caméra… en pièces ou en R$.", btn = "Ouvrir", btnColor = COL.green, onClick = function()
+			local ev = ReplicatedStorage:FindFirstChild("OpenProtections")
+			if ev and ev:IsA("BindableEvent") then
+				hidePanel()
+				ev:Fire()
+			end
+		end })
+	end
 	if not list or #list == 0 then
-		addNote(L15.ShopView.EMPTY)
+		addRow({ icon = "🔜", title = L15.ShopView.SOON_TITLE, desc = L15.ShopView.SOON_DESC, btn = "Bientôt", btnColor = COL.dis, btnText = COL.disText })
 		return
 	end
 	for _, o in ipairs(list) do
@@ -53022,7 +53513,7 @@ function render()
 		end
 	end
 
-	if panel.name == "shop" then
+	if panel.name == "shop" and panel.tab ~= "robux" then
 		-- Fortune : icône de richesse dessinée par le code (1 pièce, petite pile, grosse pile, coffre)
 		local wt = Config.wealthTier(coins())
 		local wf = make("Frame", { Size = UDim2.new(1, -8, 0, 64), BackgroundColor3 = COL.bg }, scroll)
@@ -53355,18 +53846,29 @@ function render()
 			addNote("🥚 Fragments du Grand Œuf : " .. fr % Config.HEN.fragmentsForEgg .. "/" .. Config.HEN.fragmentsForEgg .. " (" .. fr .. " au total). À 7 : un œuf Légendaire et le titre « Ami de la Mère Poule ». Récompense du jour : un œuf " .. Config.TIERS[Config.PUZZLE_EGG_TIER].name .. ", des pièces et 1 fragment. 💡 Un coup de bec (2 indices par jour) se demande à la Mère Poule.")
 		end
 	elseif panel.name == "quests" then
-		addNote("Les missions se renouvellent chaque jour.")
-		for i, q in ipairs(state.quests) do
-			local done = q.prog >= q.goal
-			addRow({
-				icon = q.claimed and "✅" or "🎯", title = Config.questText(q.t, q.goal),
-				desc = fmt(math.floor(q.prog)) .. "/" .. fmt(q.goal) .. " · récompense " .. Config.questRewardText(q),
-				btn = q.claimed and "Fait" or (done and "Réclamer" or "…"),
-				btnColor = (done and not q.claimed) and COL.green or COL.dis,
-				onClick = (done and not q.claimed) and function()
-					RAction:FireServer("claimQuest", i)
-				end or nil,
-			})
+		-- Refonte v3 : 3 missions du jour au plus (Agenda.missions) : icône, titre court (<= 24 caractères), jauge, récompense en icône + nombre, bouton.
+		for _, m in ipairs(L15.Agenda.missions(state.quests, function(q)
+			return Config.questText(q.t, q.goal)
+		end, fmt)) do
+			local q = state.quests[m.index]
+			local f = make("Frame", { Name = "Mission", Size = UDim2.new(1, -8, 0, 64), BackgroundColor3 = COL.panel }, scroll)
+			corner(f, L10.UiStyle.RADIUS.card)
+			L10.shadow(f, "card")
+			text(f, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 0.7, BackgroundColor3 = Color3.new(0, 0, 0), Text = m.claimed and "✅" or "🎯", TextSize = 26 })
+			text(f, { Position = UDim2.fromOffset(62, 6), Size = UDim2.new(1, -190, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.rowTitle, Text = m.title, TextTruncate = Enum.TextTruncate.AtEnd })
+			local barBg = make("Frame", { Position = UDim2.fromOffset(62, 32), Size = UDim2.new(1, -190, 0, 10), BackgroundColor3 = COL.bg }, f)
+			corner(barBg, 5)
+			corner(make("Frame", { Name = "Fill", Size = UDim2.fromScale(math.max(0.02, m.frac), 1), BackgroundColor3 = m.done and COL.green or COL.yellow }, barBg), 5)
+			text(f, { Position = UDim2.fromOffset(62, 44), Size = UDim2.new(1, -190, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.desc, TextColor3 = COL.muted, Text = fmt(math.floor(m.prog)) .. "/" .. fmt(m.goal) .. "   🪙 " .. fmt(q.rew or 0) .. (((q.re or 0) > 0) and "  🥚" or "") .. (((q.rb or 0) > 0) and "  🍀" or "") })
+			local ready = m.done and not m.claimed
+			local b = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(L15.ShopView.BUTTON.w, L15.ShopView.BUTTON.h), Selectable = true, Text = m.claimed and "Fait" or (ready and "Réclamer" or "…"), Font = FONT, TextSize = L10.UiStyle.TEXT.button, BackgroundColor3 = ready and COL.green or COL.dis, TextColor3 = ready and COL.dark or COL.disText, AutoButtonColor = ready }, f)
+			corner(b, L10.UiStyle.RADIUS.button)
+			if ready then
+				pressFx(b)
+				b.Activated:Connect(function()
+					RAction:FireServer("claimQuest", m.index)
+				end)
+			end
 		end
 	elseif panel.name == "top" then
 		if not topData then
@@ -53421,82 +53923,87 @@ function render()
 			end
 		end
 	elseif panel.name == "bonus" and panel.tab == "cal" then
-		-- Lot 9b : calendrier des œufs sur 30 jours. Tout est décidé par le serveur (jour UTC, éligibilité, ressources) ; ici : cartes, barre, détail, demandes { day, how }.
+		-- Refonte v3 : calendrier TRÈS VISUEL (Agenda.week, pur) : jauge de série, 7 cases (une semaine, celle du jour par défaut ; ◀ ▶ pour les autres),
+		-- jour courant en surbrillance, chaque case = icône + nombre court ; un seul gros bouton « Récupérer ». Tout est décidé par le serveur (calClaim).
 		local cal, CC = state.cal, Config.CALENDAR
 		if type(cal) ~= "table" then
-			addNote("📅 Calendrier : chargement…")
+			addNote("📅 Chargement…")
 		else
-			local legTier = Config.TIERS[CC.rewards[CC.legendaryDay].egg]
+			local wk = L15.Agenda.week(Config, cal, panel.week)
 			if not cal.eligible then
-				addNote(cal.reason == "age" and "🔒 Calendrier : il faut un compte Roblox d'au moins " .. CC.minAccountAgeDays .. " jour." or ("🔒 Calendrier : encore " .. (cal.playLeft or CC.minPlayMinutes) .. " min de jeu avant de commencer."))
+				addNote(cal.reason == "age" and ("🔒 Compte de " .. CC.minAccountAgeDays .. " jour minimum") or ("🔒 Encore " .. (cal.playLeft or CC.minPlayMinutes) .. " min de jeu"))
 			end
-			-- barre « jour N sur 30 »
+			-- jauge de série (7 jours = pleine) et avancement du cycle
 			local barF = make("Frame", { Size = UDim2.new(1, -8, 0, 44), BackgroundColor3 = COL.bg }, scroll)
-			corner(barF, 14)
-			text(barF, { Position = UDim2.fromOffset(10, 3), Size = UDim2.new(1, -20, 0, 20), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 15, TextColor3 = COL.yellow, Text = "📅 Jour " .. cal.idx .. " sur " .. CC.days .. " · " .. cal.claimed .. " récompense(s) · série " .. cal.streak })
+			corner(barF, L10.UiStyle.RADIUS.card)
+			text(barF, { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0.5, -10, 0, 26), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.heading, TextColor3 = COL.yellow, Text = "🔥 " .. wk.streak })
+			text(barF, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.new(0.5, -10, 0, 26), TextXAlignment = Enum.TextXAlignment.Right, TextSize = L10.UiStyle.TEXT.body, TextColor3 = COL.muted, Text = "📅 " .. wk.idx .. "/" .. wk.total })
 			local barBg = make("Frame", { Position = UDim2.fromOffset(10, 28), Size = UDim2.new(1, -20, 0, 9), BackgroundColor3 = COL.panel }, barF)
 			corner(barBg, 5)
-			local barFill = make("Frame", { Size = UDim2.fromScale(math.min(1, math.max(0.02, cal.idx / CC.days)), 1), BackgroundColor3 = COL.green }, barBg)
-			corner(barFill, 5)
-			for _, m in ipairs(CC.milestones) do -- jalons : repères sur la barre
-				make("Frame", { Position = UDim2.fromScale((m - 0.5) / CC.days, 0), Size = UDim2.fromOffset(2, 9), BackgroundColor3 = COL.yellow, BorderSizePixel = 0, ZIndex = 2 }, barBg)
-			end
-			-- vague 1 : bouton « Réclamer » EN HAUT (avant : sous la grille de 30 cases, hors écran) dès qu'un jour est à réclamer
-			local todayIdx = string.find(cal.states, "t", 1, true)
-			if todayIdx and cal.eligible then
-				addRow({ icon = "🎁", title = "Jour " .. todayIdx .. " : ta récompense t'attend", desc = Calendar.rewardText(Config, todayIdx), btn = "Réclamer", btnColor = COL.green, onClick = function()
-					RAction:FireServer("calClaim", { day = todayIdx, how = "today" })
-				end })
-			end
-			-- Légendaire du jour 3 : mis en avant (compte à rebours visible dès le jour 1)
-
-			local legGot = string.sub(cal.states, CC.legendaryDay, CC.legendaryDay) == "c"
-			local lf = addRow({
-				icon = "🌟", iconColor = legTier.color, title = cal.legendary, titleColor = legTier.color,
-				desc = Calendar.rewardText(Config, CC.legendaryDay), btn = legGot and "✅ Obtenu" or (string.sub(cal.states, CC.legendaryDay, CC.legendaryDay) == "t" and "Réclamer" or "Voir"),
-				btnColor = legGot and COL.dis or (string.sub(cal.states, CC.legendaryDay, CC.legendaryDay) == "t" and COL.green or COL.yellow),
-				onClick = function()
-					panel.sel = CC.legendaryDay
-					if string.sub(cal.states, CC.legendaryDay, CC.legendaryDay) == "t" then
-						RAction:FireServer("calClaim", { day = CC.legendaryDay, how = "today" })
-					else
+			corner(make("Frame", { Name = "StreakFill", Size = UDim2.fromScale(math.max(0.02, wk.streakFrac), 1), BackgroundColor3 = COL.green }, barBg), 5)
+			-- navigation de semaine (44 px) : ◀ Semaine N/5 ▶
+			local nav = make("Frame", { Size = UDim2.new(1, -8, 0, 44), BackgroundTransparency = 1 }, scroll)
+			local function weekBtn(label, x, anchor, delta)
+				local on = (wk.week + delta) >= 1 and (wk.week + delta) <= wk.weeks
+				local b = make("TextButton", { AnchorPoint = Vector2.new(anchor, 0), Position = UDim2.new(x, 0, 0, 0), Size = UDim2.fromOffset(44, 44), Selectable = true, Text = label, Font = FONT, TextSize = 18, BackgroundColor3 = on and COL.panel or COL.dis, TextColor3 = on and COL.text or COL.disText, AutoButtonColor = on }, nav)
+				corner(b, L10.UiStyle.RADIUS.button)
+				if on then
+					pressFx(b)
+					b.Activated:Connect(function()
+						panel.week, panel.sel = wk.week + delta, nil
 						render()
-					end
-				end,
-			})
-			make("UIStroke", { Color = legTier.color, Thickness = 3 }, lf)
-			-- grille des 30 cartes (5 colonnes)
-			local grid = make("Frame", { Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, scroll)
-			make("UIGridLayout", { CellSize = UDim2.new(0.2, -6, 0, 58), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
-			local milestone = {}
-			for _, m in ipairs(CC.milestones) do
-				milestone[m] = true
-			end
-			for d = 1, CC.days do
-				local st = string.sub(cal.states, d, d)
-				local rw = CC.rewards[d]
-				local icon = rw.draw and "🎲" or (rw.egg and "🥚" or (rw.cosm and CC.cosmetics[rw.cosm].emoji or (rw.title and "🏷" or ((rw.plumes and "🪶") or (rw.tokens and "⚔️") or (rw.scrolls and "📜") or "🪙"))))
-				local col = st == "c" and COL.dis or (st == "t" and COL.green or (st == "m" and Color3.fromRGB(120, 60, 60) or COL.panel))
-				local url = st ~= "c" and L10.iconUrl(L10.calIcon(rw)) or nil -- lot 10 : icône Decal publiée par le serveur, sinon emoji
-				local b = make("TextButton", { LayoutOrder = d, BackgroundColor3 = col, Text = url and ("J" .. d) or ((st == "c" and "✅" or icon) .. "\nJ" .. d), TextYAlignment = url and Enum.TextYAlignment.Bottom or Enum.TextYAlignment.Center, Font = FONT, TextSize = 14, TextColor3 = st == "t" and COL.dark or COL.text, AutoButtonColor = true }, grid)
-				if url then
-					make("ImageLabel", { BackgroundTransparency = 1, Image = url, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 3), Size = UDim2.fromOffset(32, 32), ScaleType = Enum.ScaleType.Fit }, b)
+					end)
 				end
-				corner(b, 10)
+			end
+			weekBtn("◀", 0, 0, -1)
+			weekBtn("▶", 1, 1, 1)
+			text(nav, { Position = UDim2.fromOffset(52, 0), Size = UDim2.new(1, -104, 1, 0), TextSize = L10.UiStyle.TEXT.heading, Text = "Semaine " .. wk.week .. "/" .. wk.weeks })
+			-- les 7 cases
+			local grid = make("Frame", { Name = "CalWeek", Size = UDim2.new(1, -8, 0, 84), BackgroundTransparency = 1 }, scroll)
+			make("UIGridLayout", { CellSize = UDim2.new(1 / L15.Agenda.WEEK, -5, 0, 84), CellPadding = UDim2.fromOffset(5, 0), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+			local legTier = Config.TIERS[CC.rewards[CC.legendaryDay].egg]
+			for _, day in ipairs(wk.days) do
+				local rw = CC.rewards[day.d]
+				local st = day.st
+				local col = st == "c" and COL.dis or (st == "t" and COL.green or (st == "m" and Color3.fromRGB(120, 60, 60) or COL.panel))
+				local b = make("TextButton", { Name = "CalDay", LayoutOrder = day.d, Selectable = true, BackgroundColor3 = col, Text = "", AutoButtonColor = true }, grid)
+				corner(b, L10.UiStyle.RADIUS.button)
 				pressFx(b)
-				if d == CC.legendaryDay then
+				local dark = st == "t"
+				text(b, { Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 16), TextSize = L10.UiStyle.TEXT.small, Text = "J" .. day.d, TextColor3 = dark and COL.dark or COL.muted })
+				local url = L10.iconUrl(L10.calIcon(rw))
+				if st == "c" then
+					text(b, { Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 36), TextSize = 24, Text = "✅" })
+				elseif url then
+					make("ImageLabel", { BackgroundTransparency = 1, Image = url, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 18), Size = UDim2.fromOffset(36, 36), ScaleType = Enum.ScaleType.Fit }, b)
+				else
+					local emo = rw.draw and "🎲" or (rw.egg and "🥚" or (rw.cosm and CC.cosmetics[rw.cosm].emoji or (rw.title and "🏷" or ((rw.plumes and "🪶") or (rw.tokens and "⚔️") or (rw.scrolls and "📜") or "🪙"))))
+					text(b, { Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 36), TextSize = 24, Text = emo })
+				end
+				L10.fit(text(b, { Position = UDim2.fromOffset(2, 58), Size = UDim2.new(1, -4, 0, 20), TextSize = L10.UiStyle.TEXT.body, Text = day.short, TextColor3 = dark and COL.dark or COL.text }), L10.UiStyle.TEXT.body, 8)
+				if day.legendary then
 					make("UIStroke", { Color = legTier.color, Thickness = 3 }, b)
-				elseif milestone[d] then
-					make("UIStroke", { Color = COL.yellow, Thickness = 2 }, b)
-				elseif panel.sel == d then
+				elseif day.today then
+					make("UIStroke", { Color = COL.yellow, Thickness = 3 }, b)
+				elseif panel.sel == day.d then
 					make("UIStroke", { Color = COL.text, Thickness = 2 }, b)
 				end
 				b.Activated:Connect(function()
-					panel.sel = d
+					panel.sel = day.d
 					if st == "t" then
-						RAction:FireServer("calClaim", { day = d, how = "today" }) -- vague 1 : toucher la carte du jour RÉCLAME (avant : simple sélection, le bouton était plus bas)
+						RAction:FireServer("calClaim", { day = day.d, how = "today" }) -- toucher la case du jour la réclame (le serveur valide)
 					end
 					render()
+				end)
+			end
+			-- un seul bouton « Récupérer », dès qu'un jour est à réclamer
+			local todayIdx = string.find(cal.states, "t", 1, true)
+			if todayIdx and cal.eligible then
+				local claim = make("TextButton", { Name = "CalClaim", Size = UDim2.new(1, -8, 0, 56), Selectable = true, BackgroundColor3 = COL.green, Text = "🎁 Récupérer", Font = L10.UiStyle.font(Enum, "title"), TextSize = L10.UiStyle.TEXT.title, TextColor3 = COL.dark, AutoButtonColor = true }, scroll)
+				corner(claim, L10.UiStyle.RADIUS.card)
+				pressFx(claim)
+				claim.Activated:Connect(function()
+					RAction:FireServer("calClaim", { day = todayIdx, how = "today" })
 				end)
 			end
 			-- détail de la carte choisie (par défaut : le jour à réclamer, sinon le jour en cours)
@@ -53536,7 +54043,7 @@ function render()
 					addRow({ icon = "📅", title = "Rattrapage payant", desc = "Bientôt disponible.", btn = "Bientôt", btnColor = COL.dis })
 				end
 			end
-			addNote("🎒 📜 " .. (cal.scrolls or 0) .. " parchemin(s) · 🪶 " .. (cal.plumes or 0) .. " plume(s) · ⚔️ " .. (cal.ftokens or 0) .. " jeton(s) de combat. Le jour est décidé par le serveur (UTC) ; les jours manqués se rattrapent jusqu'à la fin du cycle. Un jour de grâce est offert tous les " .. CC.graceEvery .. " jours.")
+			text(scroll, { Name = "CalBag", Size = UDim2.new(1, -8, 0, 28), TextSize = L10.UiStyle.TEXT.rowTitle, TextColor3 = COL.muted, Text = "📜 " .. (cal.scrolls or 0) .. "    🪶 " .. (cal.plumes or 0) .. "    ⚔️ " .. (cal.ftokens or 0) })
 		end
 	elseif panel.name == "bonus" then
 		if L15.renderBonus then
@@ -53579,6 +54086,7 @@ function render()
 			end
 		end
 	elseif panel.name == "more" then
+		L15.renderHub() -- refonte v3 : Bonus (calendrier, agenda, activités) et Top, rangés ici pour garder 6 boutons sur le rail
 		do -- contact:debut (bouton « Bugs et idées » : texte affiché seulement, aucune donnée du joueur, aucun envoi, aucun lien, aucun remote)
 			local open = panel.contact == true
 			addRow({ icon = "🐞", title = Config.CONTACT.title, desc = "Un bug, une idée ? Voici comment nous écrire.", btn = open and "Masquer" or "Afficher", btnColor = COL.green, onClick = function()
@@ -53759,6 +54267,7 @@ local function showPanel()
 end
 function hidePanel()
 	panel = nil
+	L10.UiStyle.releaseModal(player, "panel") -- refonte v3 : fenêtre fermée -> les étiquettes 3D réapparaissent
 	if Config.animEnabled("menuTransitions") then
 		local ok = pcall(function()
 			hideToken += 1
@@ -53836,32 +54345,83 @@ if Config.HUD.shortcuts then
 	panelFrame:GetPropertyChangedSignal("Visible"):Connect(selectFirst)
 end
 
----------------------------------------------------------------- Boutons de navigation (colonne gauche)
-local navDefs = { { "shop", "🛒", "Boutique" }, { "dex", "📖", "Pets" }, { "quests", "🎯", "Missions" }, { "bonus", "🎁", "Bonus" }, { "top", "🏆", "Top" }, { "more", "⚙️", "Plus" } }
+---------------------------------------------------------------- Rail du menu principal (refonte v3, UiStyle.RAIL : 6 boutons au plus, icône + 1 mot)
+-- Boutique · R$ (boutique Robux, seul bouton doré : visible mais sobre) · Pets · Missions · Combat (le bouton ⚔️ de l'arène, créé par BattleUi, est rangé dans
+-- sa case : même action, même nom « ArenaButton ») · Plus (Bonus et calendrier, Top, réglages). Les autres boutons restent sombres, sans couleur criarde.
+local navDefs = {}
+for _, r in ipairs(L10.UiStyle.RAIL) do
+	navDefs[#navDefs + 1] = { r.key, r.icon, r.word }
+end
 local navBar = make("Frame", { Size = UDim2.fromOffset(Layout.NAV_BUTTON, #navDefs * (Layout.NAV_BUTTON + Layout.NAV_GAP) - Layout.NAV_GAP), BackgroundTransparency = 1 }, hudRoot)
-make("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, Layout.NAV_GAP), HorizontalAlignment = Enum.HorizontalAlignment.Center }, navBar)
+make("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, Layout.NAV_GAP), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, navBar)
 local navDots = {}
-for _, n in ipairs(navDefs) do
-	local b = make("TextButton", { Name = "Nav_" .. n[1], Size = UDim2.fromOffset(52, 52), BackgroundColor3 = COL.pill, BackgroundTransparency = 0.1, Text = "", AutoButtonColor = true }, navBar)
-	corner(b, 14)
-	pressFx(b)
-	local navStyle = glossy(b, Config.UI.nav[n[1]], 14, 3)
-	if not navStyle then
-		make("UIStroke", { Color = COL.panel, Thickness = 2 }, b)
+for i, n in ipairs(navDefs) do
+	local gold = n[1] == "robux"
+	local b = make(n[1] == "combat" and "Frame" or "TextButton", { Name = "Nav_" .. n[1], LayoutOrder = i, Size = UDim2.fromOffset(52, 52), BackgroundColor3 = gold and COL.yellow or COL.pill, BackgroundTransparency = gold and 0 or 0.1 }, navBar)
+	if b:IsA("TextButton") then
+		b.Text, b.AutoButtonColor = "", true
+		pressFx(b)
 	end
-	local navText = navStyle and navStyle.text or COL.text
-	text(b, { Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 2), Text = n[2], TextSize = 22, TextColor3 = navText })
-	L10.fit(text(b, { Size = UDim2.new(1, -4, 0, 14), Position = UDim2.fromOffset(2, 33), Text = n[3], TextSize = 11, TextColor3 = navText }), 11, 8) -- polish : « Boutique » / « Missions » tenaient mal dans 52 px
+	corner(b, L10.UiStyle.RADIUS.card)
+	make("UIStroke", { Color = gold and COL.dark or COL.panel, Thickness = 2 }, b)
+	local navText = gold and COL.dark or COL.text
+	if n[1] ~= "combat" then
+		L10.fit(text(b, { Name = "NavIcon", Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 2), Text = n[2], TextSize = 22, TextColor3 = navText, Font = L10.UiStyle.font(Enum, "title") }), 22, 12)
+		L10.fit(text(b, { Name = "NavWord", Size = UDim2.new(1, -4, 0, 14), Position = UDim2.fromOffset(2, 33), Text = n[3], TextSize = 11, TextColor3 = navText }), 11, 8)
+	end
 	local dot = make("Frame", { Size = UDim2.fromOffset(13, 13), Position = UDim2.new(1, -14, 0, 1), BackgroundColor3 = COL.red, Visible = false, ZIndex = 5 }, b)
 	corner(dot, 7)
 	navDots[n[1]] = dot
-	b.Activated:Connect(function()
-		openPanel(n[1])
-	end)
+	if b:IsA("TextButton") then
+		b.Activated:Connect(function()
+			if n[1] == "robux" then
+				L15.openRobux()
+			else
+				openPanel(n[1])
+			end
+		end)
+	end
+end
+navDots.bonus = navDots.more -- Bonus est rangé dans « Plus » : sa pastille s'affiche sur « Plus »
+navDots.top = navDots.more
+-- Boutique Robux en 1 clic : panneau Boutique ouvert directement sur l'onglet « R$ Robux » (un 2e appui le referme).
+function L15.openRobux()
+	if panel and panel.name == "shop" and panel.tab == "robux" then
+		hidePanel()
+		return
+	end
+	if not (panel and panel.name == "shop") then
+		openPanel("shop")
+	end
+	if panel then
+		panel.tab, panel.card = "robux", nil
+		RAction:FireServer("shopEv", { k = "view" })
+		render()
+	end
+end
+-- Case « Combat » : le bouton de l'arène (BattleUi, ScreenGui BattleGui) y est rangé dès sa création, en gardant son nom, son action et sa pastille de tutoriel.
+function L15.dockArena()
+	local slot = navBar:FindFirstChild("Nav_combat")
+	local pg = player:FindFirstChild("PlayerGui")
+	local btn = pg and pg:FindFirstChild("ArenaButton", true)
+	if not (slot and btn) or btn.Parent == slot then
+		return btn ~= nil
+	end
+	btn.AnchorPoint, btn.Position, btn.Size = Vector2.new(0, 0), UDim2.fromScale(0, 0), UDim2.fromScale(1, 1)
+	btn.BackgroundTransparency, btn.Text = 1, ""
+	for _, c in ipairs(btn:GetChildren()) do
+		if c:IsA("UIStroke") and c.Name ~= "TutoPulse" then
+			c.Enabled = false -- le contour est celui de la case du rail
+		end
+	end
+	btn.Parent = slot
+	L10.fit(text(btn, { Name = "NavIcon", Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 2), Text = "⚔️", TextSize = 22 }), 22, 12)
+	L10.fit(text(btn, { Name = "NavWord", Size = UDim2.new(1, -4, 0, 14), Position = UDim2.fromOffset(2, 33), Text = "Combat", TextSize = 11 }), 11, 8)
+	return true
 end
 
 -- Carte « objectif en cours » : chapitre de l'histoire, avancement, un appui ouvre Missions > Histoire.
-local objCard = make("TextButton", { Size = UDim2.fromOffset(196, 78), BackgroundColor3 = COL.pill, BackgroundTransparency = 0.1, Text = "", AutoButtonColor = false, Visible = false }, hudRoot)
+local objCard = make("TextButton", { Size = UDim2.fromOffset(196, 78), BackgroundColor3 = COL.pill, BackgroundTransparency = 0.25, Text = "", AutoButtonColor = false, Visible = false }, hudRoot)
 corner(objCard, 14)
 local objStroke = make("UIStroke", { Color = COL.panel, Thickness = 2 }, objCard)
 local objTitle = text(objCard, { Position = UDim2.fromOffset(8, 3), Size = UDim2.new(1, -16, 0, 17), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 14, TextColor3 = COL.yellow, Text = "", TextTruncate = Enum.TextTruncate.AtEnd })
@@ -53928,6 +54488,10 @@ end
 local objLast = { index = nil } -- dernière étape affichée : une étape franchie fait « rebondir » la carte (retour visuel, un seul message à la fois)
 function refreshObjective()
 	local ob = onboardStep()
+	if objLast.tuto ~= (ob ~= nil) then -- refonte v3 : attribut LOCAL lu par le bandeau de zone (jamais pendant le tutoriel) ; écrit au changement seulement
+		objLast.tuto = ob ~= nil
+		player:SetAttribute("TutoActive", objLast.tuto)
+	end
 	if ob then
 		objCard.Visible = not panelFrame.Visible
 		objTitle.Text = "🎯 Étape " .. ob.index .. "/" .. ob.total
@@ -53977,6 +54541,7 @@ L10.fit(offerCard, 14, 10)
 local offerClose = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(44, 44), BackgroundTransparency = 1, Text = "", ZIndex = 3 }, offerCard)
 corner(make("TextLabel", { Name = "Face", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = COL.panel, Text = "✕", Font = FONT, TextSize = 14, TextColor3 = COL.text, Active = false, ZIndex = 4 }, offerClose), 13)
 local offerToken, offerShown, offerLast, joinedAt = 0, 0, nil, os.clock()
+L15.OFFER_MIN_PLAY, L15.OFFER_MAX = 600, 1 -- refonte v3 : 10 min de jeu avant toute offre spontanée, 1 par session
 local function hideOffer()
 	offerToken += 1
 	offerCard.Visible = false
@@ -54033,6 +54598,11 @@ function L15.showOffer(o)
 	if type(o) ~= "table" or type(o.key) ~= "string" or (offerCard.Visible and offerMode == "revive") then
 		return
 	end
+	-- refonte v3 (§2 Boutique Robux) : aucune offre spontanée avant 10 min de jeu, une seule par session (filtre d'affichage ; le serveur garde ses règles)
+	if os.clock() - joinedAt < L15.OFFER_MIN_PLAY or offerShown >= L15.OFFER_MAX then
+		return
+	end
+	offerShown += 1
 	offerMode = "bonus"
 	L15.shopOffer = o
 	offerToken += 1
@@ -54394,7 +54964,7 @@ do
 		local anchor = m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart", true)
 		if anchor then
 			local bb = make("BillboardGui", { Name = "NpcBubble", Size = UDim2.fromOffset(140, 64), StudsOffsetWorldSpace = Vector3.new(0, size.Y / 2 + 1.5, 0), AlwaysOnTop = true, MaxDistance = 90 }, anchor)
-			text(bb, { Size = UDim2.new(1, 0, 0, 40), TextSize = 36, Text = "❗", TextStrokeTransparency = 0.2, TextColor3 = COL.yellow })
+			text(bb, { Size = UDim2.new(1, 0, 0, 40), TextSize = 32, Text = "❗", TextStrokeTransparency = 0.2, TextColor3 = COL.yellow })
 			text(bb, { Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 20), TextSize = 13, Text = tostring(o.name or ""), TextStrokeTransparency = 0.3 })
 		end
 		m.Parent = workspace
@@ -55254,49 +55824,228 @@ pcall(function()
 	end
 end)
 
--- Un seul panneau à la fois (LabelFocus) : toutes les 0,25 s, l'étiquette la plus proche reste en grand (icône, détail) ; les autres
--- sont estompées sans icône à moins de 60 studs, masquées au-delà. Pas de réécriture du texte : le serveur le met à jour.
+-- Refonte v3 (audit/REFONTE_V3_REFERENCES.md §1.1, §1.5) : ÉTIQUETTES 3D et TEXTES bornés.
+-- 1. Toute étiquette (BillboardGui) du monde est normalisée une fois (LabelFocus) : taille en studs (fixe dans le monde, plus jamais énorme de loin),
+--    hauteur <= 2,5 studs, distance <= 60 studs, plus d'AlwaysOnTop (sauf balises LabelFocus.KEEP), textes en TextScaled bornés par la taille d'origine.
+-- 2. Toutes les 0,25 s (LabelFocus.layout) : la plus proche en détail (icône, lignes Detail), les autres en nom seul si elles ne chevauchent pas à l'écran
+--    une étiquette plus proche, sinon masquées ; 6 au plus ; toutes masquées tant qu'une fenêtre (menu, protections) est ouverte.
+--    Enabled n'est rallumé que sur ce que CE code a éteint (même règle que Culling.client).
+-- 3. Filet de sécurité de l'interface : tout texte TextScaled sans UITextSizeConstraint en reçoit une (<= 32 px), tout TextSize > 32 est ramené à 32.
 task.spawn(function()
 	local LF = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LabelFocus"))
-	local CS = game:GetService("CollectionService")
+	local US = L10.UiStyle
+	local G = { all = {}, held = {}, fill = {} } -- all[g] = vrai (normalisée) ; held[g] = éteinte par ce code ; fill[obj] = taille d'origine (vendeurs)
+	local function isText(o)
+		return o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox")
+	end
+	local function boundText(o, max)
+		local c = o:FindFirstChildOfClass("UITextSizeConstraint")
+		if not c then
+			c = Instance.new("UITextSizeConstraint")
+			c.MinTextSize = LF.TEXT_MIN
+			c.MaxTextSize = max
+			c.Parent = o
+		elseif c.MaxTextSize > max then
+			c.MaxTextSize = max
+		end
+		if c.MinTextSize > c.MaxTextSize then
+			c.MinTextSize = math.max(1, c.MaxTextSize)
+		end
+	end
+	-- Enfants exprimés en fractions de leur parent (pw x ph pixels d'origine) ; textes en TextScaled bornés par leur taille d'origine.
+	local function toScaleTree(obj, pw, ph)
+		for _, ch in ipairs(obj:GetChildren()) do
+			if ch:IsA("GuiObject") then
+				local s, p = ch.Size, ch.Position
+				local cw, chh = s.X.Scale * pw + s.X.Offset, s.Y.Scale * ph + s.Y.Offset
+				local sxs, sxo = LF.toScale(s.X.Scale, s.X.Offset, pw)
+				local sys, syo = LF.toScale(s.Y.Scale, s.Y.Offset, ph)
+				local pxs, pxo = LF.toScale(p.X.Scale, p.X.Offset, pw)
+				local pys, pyo = LF.toScale(p.Y.Scale, p.Y.Offset, ph)
+				ch.Size = UDim2.new(sxs, sxo, sys, syo)
+				ch.Position = UDim2.new(pxs, pxo, pys, pyo)
+				if isText(ch) then
+					local max = LF.textMax(ch.TextSize)
+					ch.TextScaled = true
+					boundText(ch, max)
+				end
+				toScaleTree(ch, math.max(1, cw), math.max(1, chh))
+			end
+		end
+	end
+	local function inCharacter(g)
+		local m = g:FindFirstAncestorWhichIsA("Model")
+		return m ~= nil and Players:GetPlayerFromCharacter(m) ~= nil
+	end
+	local function register(g)
+		if G.all[g] or not g:IsA("BillboardGui") or LF.KEEP[g.Name] or g:GetAttribute("UiKeep") == true or inCharacter(g) then
+			return
+		end
+		G.all[g] = true
+		pcall(function()
+			g.AlwaysOnTop = false
+			g.MaxDistance = LF.maxDistance(g.MaxDistance)
+			local sz = g.Size
+			if sz.X.Scale == 0 and sz.Y.Scale == 0 then
+				local w, h = LF.studs(sz.X.Offset, sz.Y.Offset)
+				if w then
+					toScaleTree(g, sz.X.Offset, sz.Y.Offset)
+					g.Size = UDim2.new(w, 0, h, 0)
+				end
+			else
+				local w, h = LF.capStuds(sz.X.Scale, sz.Y.Scale)
+				g.Size = UDim2.new(w, sz.X.Offset, h, sz.Y.Offset)
+				for _, d in ipairs(g:GetDescendants()) do
+					if isText(d) and d.TextScaled then
+						boundText(d, US.TEXT_MAX)
+					end
+				end
+			end
+		end)
+	end
+	-- Texte d'un SurfaceGui à taille fixe : TextScaled borné à 40 % de la hauteur du canevas (« Base libre » ne remplit plus toute la planche).
+	local function boundSurface(o)
+		local sg = o:FindFirstAncestorWhichIsA("SurfaceGui")
+		if sg and o.TextScaled and sg.SizingMode == Enum.SurfaceGuiSizingMode.FixedSize then
+			boundText(o, math.max(12, math.floor(sg.CanvasSize.Y * 0.4)))
+		end
+	end
+	local function onWorld(d)
+		if d:IsA("BillboardGui") then
+			task.defer(register, d) -- après la construction de son contenu
+		elseif isText(d) then
+			task.defer(function()
+				if d.Parent then
+					pcall(boundSurface, d)
+				end
+			end)
+		end
+	end
+	workspace.DescendantAdded:Connect(onWorld)
+	for i, d in ipairs(workspace:GetDescendants()) do
+		onWorld(d)
+		if i % 4000 == 0 then
+			task.wait()
+		end
+	end
+	-- Filet de l'interface (PlayerGui) : aucun texte au-dessus de 32 px.
+	local pg = player:WaitForChild("PlayerGui")
+	local function capUi(o)
+		if isText(o) then
+			task.defer(function()
+				if not o.Parent or o:FindFirstAncestorWhichIsA("BillboardGui") then
+					return
+				end
+				pcall(function()
+					if o.TextScaled then
+						boundText(o, US.TEXT_MAX)
+					elseif o.TextSize > US.TEXT_MAX then
+						o.TextSize = US.TEXT_MAX
+					end
+				end)
+			end)
+		end
+	end
+	pg.DescendantAdded:Connect(capUi)
+	for _, d in ipairs(pg:GetDescendants()) do
+		capUi(d)
+	end
+	local function basePos(g)
+		local a = g.Adornee or g.Parent
+		if a == nil then
+			return nil
+		elseif a:IsA("BasePart") then
+			return a.Position
+		elseif a:IsA("Attachment") then
+			return a.WorldPosition
+		elseif a:IsA("Model") then
+			return a:GetPivot().Position
+		end
+		return nil
+	end
+	local function setFill(o, compact)
+		if compact then
+			if G.fill[o] == nil then
+				G.fill[o] = { o.Size, o.Position }
+			end
+			o.Size, o.Position = UDim2.fromScale(1, 1), UDim2.fromScale(0, 0)
+		elseif G.fill[o] then
+			o.Size, o.Position = G.fill[o][1], G.fill[o][2]
+			G.fill[o] = nil
+		end
+	end
 	while true do
 		task.wait(LF.PERIOD)
-		local char = player.Character
-		local root = char and char:FindFirstChild("HumanoidRootPart")
-		if root then
-			local items = {}
-			for _, g in ipairs(CS:GetTagged("FocusLabel")) do
-				local a = g:IsA("BillboardGui") and g.Adornee or nil
-				local d = a and a:IsA("BasePart") and (a.Position - root.Position).Magnitude or nil
-				items[#items + 1] = { id = g, dist = d }
+		pcall(function()
+			local char = player.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart")
+			local cam = workspace.CurrentCamera
+			if not (root and cam) then
+				return
 			end
-			local modes = LF.modes(items)
+			local k = cam.ViewportSize.Y / (2 * math.tan(math.rad(cam.FieldOfView) / 2))
+			local items = {}
+			for g in pairs(G.all) do
+				if g.Parent == nil then
+					G.all[g], G.held[g] = nil, nil
+				elseif g.Enabled or G.held[g] then
+					local bp = basePos(g)
+					local d = bp and (bp - root.Position).Magnitude or nil
+					local rect = nil
+					if d and d <= LF.FAR then
+						local v, on = cam:WorldToViewportPoint(bp + g.StudsOffsetWorldSpace + g.StudsOffset)
+						if on and v.Z > 0.1 then
+							local pps = k / v.Z
+							local w = g.Size.X.Scale * pps + g.Size.X.Offset
+							local h = g.Size.Y.Scale * pps + g.Size.Y.Offset
+							rect = { x = v.X - w / 2, y = v.Y - h / 2, w = w, h = h }
+						end
+					end
+					items[#items + 1] = { id = g, dist = d, rect = rect }
+				end
+			end
+			local modal = player:GetAttribute(US.MODAL_ATTR)
+			local modes = LF.layout(items, type(modal) == "string" and US.RELEASING[modal] == true)
 			for _, it in ipairs(items) do
 				local g, mode = it.id, modes[it.id]
-				g.Enabled = mode ~= "hidden"
-				local icon = g:FindFirstChild("Icon")
-				if icon then
-					icon.Visible = mode == "full"
-				end
-				local txt = g:FindFirstChild("Text")
-				if txt then
-					txt.TextTransparency = mode == "reduced" and 0.35 or 0
-				end
-				local fullW, fullH, compactH = g:GetAttribute("FullW"), g:GetAttribute("FullH"), g:GetAttribute("CompactH")
-				if type(fullW) == "number" and type(fullH) == "number" and type(compactH) == "number" then -- polish (vendeurs) : carte complète pour le plus proche, titre seul pour les autres
-					local h = mode == "full" and fullH or compactH
-					if g:GetAttribute("FocusH") ~= h then
-						g:SetAttribute("FocusH", h)
-						g.Size = UDim2.fromOffset(fullW, h)
-						for _, d in ipairs(g:GetDescendants()) do
-							if d:GetAttribute("Detail") == true and d:IsA("GuiObject") then
-								d.Visible = mode == "full"
+				if mode == "hidden" then
+					if g.Enabled then
+						g.Enabled = false
+						G.held[g] = true
+					end
+				else
+					if G.held[g] then
+						G.held[g] = nil
+						g.Enabled = true
+					end
+					local icon = g:FindFirstChild("Icon")
+					if icon then
+						icon.Visible = mode == "full"
+					end
+					local txt = g:FindFirstChild("Text")
+					if txt then
+						txt.TextTransparency = mode == "reduced" and 0.35 or 0
+					end
+					local fullW, fullH, compactH = g:GetAttribute("FullW"), g:GetAttribute("FullH"), g:GetAttribute("CompactH")
+					if type(fullW) == "number" and type(fullH) == "number" and type(compactH) == "number" then -- vendeurs : carte complète pour le plus proche, titre seul pour les autres
+						local h = mode == "full" and fullH or compactH
+						if g:GetAttribute("FocusH") ~= h then
+							g:SetAttribute("FocusH", h)
+							g.Size = g:GetAttribute("FocusStuds") == true and UDim2.new(fullW, 0, h, 0) or UDim2.fromOffset(fullW, h)
+							for _, d in ipairs(g:GetDescendants()) do
+								if d:IsA("GuiObject") then
+									if d:GetAttribute("Detail") == true then
+										d.Visible = mode == "full"
+									elseif d:GetAttribute("CompactFill") == true then
+										setFill(d, mode ~= "full")
+									end
+								end
 							end
 						end
 					end
 				end
 			end
-		end
+		end)
 	end
 end)
 
@@ -55326,6 +56075,7 @@ pcall(function()
 		iconUrl = L10.iconUrl,
 		Onboarding = L15.Onboarding, -- retour Studio : mini-tutoriel du premier combat (3 étapes)
 	})
+	L15.dockArena() -- refonte v3 : le bouton ⚔️ rejoint la case « Combat » du rail
 end)
 
 -- Lot 17 (idée 2) : écran « ✨ Évoluer » (désactivé tant que Config.EVOLUTION.enabled = false : affiche « bientôt », aucun envoi). Logique pure : Shared/EvolveLayout.
@@ -55344,10 +56094,14 @@ pcall(function()
 			return
 		end
 		local side = Layout.side(vs.X, vs.Y, #navDefs)
+		L15.dockArena() -- refonte v3 : ⚔️ rangé dans la case « Combat » du rail (plus de colonne à droite)
 		for _, o in ipairs(pg:GetDescendants()) do
 			local dy = side.y[o.Name]
-			if dy and o:IsA("GuiObject") then
+			if dy and o:IsA("GuiObject") and not o:IsDescendantOf(navBar) then
 				o.Position = UDim2.new(1, -side.right, side.scaleY, dy)
+				if o.Name == "EvolveButton" and not (Config.EVOLUTION and Config.EVOLUTION.enabled) then
+					o.Visible = false -- évolution désactivée : pas de bouton « bientôt » de plus à l'écran (6 boutons au plus)
+				end
 			end
 		end
 	end
@@ -55474,7 +56228,7 @@ do
 				local tx, tz = Config.travelPoint(i)
 				local look = cam.CFrame.LookVector
 				local a, dist = Config.compass(root.Position.X, root.Position.Z, look.X, look.Z, tx, tz)
-				arrow.Visible = dist > 45
+				arrow.Visible = dist > 45 and not objCard.Visible and not panelFrame.Visible -- refonte v3 : un seul bloc d'objectif à l'écran
 				if arrow.Visible then
 					pointer.Rotation = a
 					arrow.Text = Config.ZONES[i].name .. " · " .. math.floor(dist) .. " m (" .. math.ceil(dist / 16) .. " s)"
@@ -57233,7 +57987,10 @@ local player = Players.LocalPlayer
 local current = nil
 local TweenService2 = TweenService
 
--- Bannière de zone : glisse depuis le haut au passage d'un domaine (ou du retour à l'arène), puis disparaît. Pas au tout premier placement.
+-- Bannière de zone (refonte v3, UiStyle.BANNER) : petit bandeau en haut au centre, <= 6 % de la hauteur et <= 40 % de la largeur, titre seul (pas de
+-- sous-titre), 2,0 s (fondu 0,25 + 1,5 + 0,25). UNE fois par zone et par session (UiStyle.bannerShould) ; jamais pendant une cinématique (CineActive :
+-- elle présente déjà la zone), le tutoriel (carte d'étape visible), un autre bandeau, ni une fenêtre ouverte. Pas au tout premier placement.
+local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle"))
 local bannerGui = Instance.new("ScreenGui")
 bannerGui.Name = "ZoneBanner"
 bannerGui.ResetOnSpawn = false
@@ -57241,68 +57998,85 @@ bannerGui.IgnoreGuiInset = false
 bannerGui.DisplayOrder = 5
 local bannerFrame = Instance.new("Frame")
 bannerFrame.AnchorPoint = Vector2.new(0.5, 0)
-bannerFrame.Position = UDim2.new(0.5, 0, 0, -120)
-bannerFrame.Size = UDim2.fromOffset(340, 74)
+bannerFrame.Position = UDim2.new(0.5, 0, 0, UiStyle.BANNER.top)
+bannerFrame.Size = UDim2.fromOffset(300, 48)
 bannerFrame.BackgroundColor3 = Color3.fromRGB(20, 40, 30)
+bannerFrame.BackgroundTransparency = 1
+bannerFrame.Visible = false
 bannerFrame.Active = false
 bannerFrame.Parent = bannerGui
 local bCorner = Instance.new("UICorner")
-bCorner.CornerRadius = UDim.new(0, 18)
+bCorner.CornerRadius = UDim.new(0, UiStyle.RADIUS.card)
 bCorner.Parent = bannerFrame
 local bStroke = Instance.new("UIStroke")
-bStroke.Thickness = 4
+bStroke.Thickness = 2
+bStroke.Transparency = 1
 bStroke.Color = Color3.fromRGB(255, 210, 63)
 bStroke.Parent = bannerFrame
-local bGrad = Instance.new("UIGradient")
-bGrad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(130, 130, 130))
-bGrad.Rotation = 90
-bGrad.Parent = bannerFrame
 local bTitle = Instance.new("TextLabel")
 bTitle.BackgroundTransparency = 1
-bTitle.Position = UDim2.fromOffset(10, 6)
-bTitle.Size = UDim2.new(1, -20, 0, 36)
+bTitle.Position = UDim2.fromOffset(8, 0)
+bTitle.Size = UDim2.new(1, -16, 1, 0)
 bTitle.Font = Enum.Font.GothamBlack
 bTitle.TextScaled = true
-bTitle.TextStrokeTransparency = 0.2
+bTitle.TextTransparency = 1
+bTitle.TextStrokeTransparency = 1
 bTitle.Parent = bannerFrame
-local bTitleCap = Instance.new("UITextSizeConstraint") -- polish : nom de zone borné (TextScaled seul : énorme pour « Arène », minuscule pour un long nom)
-bTitleCap.MaxTextSize, bTitleCap.MinTextSize = 30, 14
+local bTitleCap = Instance.new("UITextSizeConstraint") -- titre borné (<= 28 px, et <= 60 % de la hauteur du bandeau : UiStyle.bannerRect)
+bTitleCap.MaxTextSize, bTitleCap.MinTextSize = UiStyle.TITLE_MAX, 10
 bTitleCap.Parent = bTitle
-local bSub = Instance.new("TextLabel")
-bSub.BackgroundTransparency = 1
-bSub.Position = UDim2.fromOffset(10, 44)
-bSub.Size = UDim2.new(1, -20, 0, 24)
-bSub.Font = Enum.Font.GothamBold
-bSub.TextSize = 13
-bSub.TextWrapped = true
-bSub.TextColor3 = Color3.fromRGB(225, 240, 230)
-bSub.TextScaled = true -- polish : sous-titre sur 2 lignes sans déborder du cadre
-bSub.Parent = bannerFrame
-local bSubCap = Instance.new("UITextSizeConstraint")
-bSubCap.MaxTextSize, bSubCap.MinTextSize = 13, 9
-bSubCap.Parent = bSub
 bannerGui.Parent = player:WaitForChild("PlayerGui")
 local bannerToken = 0
+local bannerSeen = {} -- zones déjà présentées pendant cette session
+local bannerUntil = 0
+
+-- Contexte qui interdit le bandeau : cinématique, tutoriel (carte d'étape « 🎯 Étape » de Client), un autre bandeau, une fenêtre ouverte.
+local function bannerCtx()
+	local pg = player:FindFirstChild("PlayerGui")
+	local ui = pg and pg:FindFirstChild("ChipeUI")
+	local panel = ui and ui:FindFirstChild("Panel")
+	local modal = player:GetAttribute(UiStyle.MODAL_ATTR)
+	return {
+		cine = player:GetAttribute("CineActive") == true,
+		tutorial = player:GetAttribute("TutoActive") == true,
+		banner = os.clock() < bannerUntil,
+		modal = (panel ~= nil and panel.Visible) or (type(modal) == "string" and UiStyle.RELEASING[modal] == true),
+	}
+end
 
 local function showBanner(zone)
 	local b = Config.zoneBanner(zone)
-	if not b then
+	if not b or not UiStyle.bannerShould(bannerSeen, zone, bannerCtx()) then
 		return
 	end
 	bannerToken += 1
 	local token = bannerToken
+	local cam = workspace.CurrentCamera
+	local vs = cam and cam.ViewportSize or Vector2.new(900, 520)
+	local r = UiStyle.bannerRect(vs.X, vs.Y)
+	local B = UiStyle.BANNER
+	bannerFrame.Size = UDim2.fromOffset(r.w, r.h)
+	bTitleCap.MaxTextSize = r.text
 	bTitle.Text = b.title
 	bTitle.TextColor3 = b.color
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	local bx, bz = player:GetAttribute("BaseX"), player:GetAttribute("BaseZ")
-	local dist = (root and type(bx) == "number" and type(bz) == "number") and (Vector3.new(root.Position.X, 0, root.Position.Z) - Vector3.new(bx, 0, bz)).Magnitude or nil
-	bSub.Text = (dist and Config.zoneLine(zone, dist)) or b.sub
 	bStroke.Color = b.color
-	TweenService2:Create(bannerFrame, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0, 70) }):Play()
-	task.delay(Config.ZONE_BANNER_SECONDS, function()
+	bannerUntil = os.clock() + UiStyle.bannerDuration()
+	bannerFrame.Visible = true
+	local function fade(t, dur)
+		local info = TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		TweenService2:Create(bannerFrame, info, { BackgroundTransparency = t == 0 and 0.15 or 1 }):Play()
+		TweenService2:Create(bTitle, info, { TextTransparency = t, TextStrokeTransparency = t == 0 and 0.4 or 1 }):Play()
+		TweenService2:Create(bStroke, info, { Transparency = t }):Play()
+	end
+	fade(0, B.fadeIn)
+	task.delay(B.fadeIn + B.hold, function()
 		if token == bannerToken then
-			TweenService2:Create(bannerFrame, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.new(0.5, 0, 0, -120) }):Play()
+			fade(1, B.fadeOut)
+			task.delay(B.fadeOut, function()
+				if token == bannerToken then
+					bannerFrame.Visible = false
+				end
+			end)
 		end
 	end)
 end
@@ -58762,18 +59536,19 @@ local frame = make("Frame", { Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5
 corner(frame, UiStyle.RADIUS.panel)
 make("UIStroke", { Color = COL.yellow, Thickness = UiStyle.STROKE.panel }, frame)
 local scale = make("UIScale", { Scale = 1 }, frame)
-make("TextLabel", { Name = "Title", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -120, 0, 28), Font = UiStyle.font(Enum, "title"), TextSize = UiStyle.TEXT.title, TextColor3 = COL.yellow, TextXAlignment = Enum.TextXAlignment.Left, Text = "Protections de la base" }, frame)
-local sub = make("TextLabel", { Name = "Sub", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 40), Size = UDim2.new(1, -124, 0, 34), Font = UiStyle.font(Enum, "desc"), TextSize = UiStyle.TEXT.desc, TextColor3 = COL.muted, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Text = "" }, frame)
+make("TextLabel", { Name = "Title", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -70, 0, 28), Font = UiStyle.font(Enum, "title"), TextSize = UiStyle.TEXT.title, TextColor3 = COL.yellow, TextXAlignment = Enum.TextXAlignment.Left, Text = "Protections de la base" }, frame)
+local sub = make("TextLabel", { Name = "Sub", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 40), Size = UDim2.new(1, -70, 0, 34), Font = UiStyle.font(Enum, "desc"), TextSize = UiStyle.TEXT.desc, TextColor3 = COL.muted, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Text = "" }, frame)
 UiStyle.fit(Instance, sub, UiStyle.TEXT.desc, 9) -- polish : les deux phrases d'aide débordaient sur la liste
-local closeBtn = make("TextButton", { Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 6), Size = UDim2.fromOffset(92, 44), BackgroundColor3 = COL.red, TextColor3 = COL.dark, Font = UiStyle.font(Enum, "body"), TextSize = UiStyle.TEXT.button, Text = "Fermer", AutoButtonColor = true }, frame)
-corner(closeBtn, UiStyle.RADIUS.button)
+-- refonte v3 : même croix de fermeture que le menu principal (44 x 44 px, ✕, coin rond, à 10 px du bord)
+local closeBtn = make("TextButton", { Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 4), Size = UDim2.fromOffset(UiStyle.CLOSE, UiStyle.CLOSE), BackgroundColor3 = COL.red, TextColor3 = COL.dark, Font = UiStyle.font(Enum, "body"), TextSize = 18, Text = "✕", AutoButtonColor = true }, frame)
+corner(closeBtn, UiStyle.CLOSE / 2)
 local list = make("ScrollingFrame", { Name = "List", Position = UDim2.fromOffset(12, 80), Size = UDim2.new(1, -24, 1, -102), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Selectable = false }, frame) -- polish : 10 px de plus en bas, la ligne d'aide ne recouvre plus la liste
 make("UIListLayout", { Padding = UDim.new(0, UiStyle.SPACING.sm), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 
 local function fitScreen()
 	local cam = workspace.CurrentCamera
 	local vs = cam and cam.ViewportSize or Vector2.new(1280, 720)
-	scale.Scale = math.clamp(math.min((vs.X - 24) / 560, (vs.Y - 40) / 470), 0.55, 1.15) -- téléphone : le panneau entier reste visible, gouttière 12 px
+	scale.Scale = math.clamp(math.min((vs.X - 24) / 560, (vs.Y - 40) / 470), 0.45, 1.15) -- téléphone : le panneau entier reste visible (<= 88 % de la hauteur, refonte v3), gouttière 12 px
 end
 
 local function attr(k, d)
@@ -58884,6 +59659,7 @@ local function close()
 	end
 	UI.open = false
 	gui.Enabled = false
+	UiStyle.releaseModal(player, "protections") -- refonte v3 : les étiquettes 3D réapparaissent
 	ContextActionService:UnbindAction("ProtClose")
 	if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(gui) then
 		GuiService.SelectedObject = nil
@@ -64937,7 +65713,7 @@ function HenUi.start(ctx)
 		make("UIStroke", { Color = COL.yellow, Thickness = 2 }, frame)
 		make("UISizeConstraint", { MaxSize = Vector2.new(620, 170) }, frame)
 		overlay = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 21 }, frame)
-		make("TextLabel", { Position = UDim2.fromOffset(8, 10), Size = UDim2.fromOffset(52, 52), BackgroundTransparency = 1, Text = "🐔", TextSize = 40, Font = FONT, ZIndex = 22 }, frame)
+		make("TextLabel", { Position = UDim2.fromOffset(8, 10), Size = UDim2.fromOffset(52, 52), BackgroundTransparency = 1, Text = "💬", TextSize = 28, Font = FONT, ZIndex = 22 }, frame) -- refonte v3 : pas d'emoji de créature, <= 28 px
 		nameLbl = make("TextLabel", { Position = UDim2.fromOffset(66, 6), Size = UDim2.new(1, -76, 0, 20), BackgroundTransparency = 1, Text = "Mère Poule", TextSize = 15, Font = FONT, TextColor3 = COL.yellow, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22 }, frame)
 		textLbl = make("TextLabel", { Position = UDim2.fromOffset(66, 28), Size = UDim2.new(1, -78, 0, 76), BackgroundTransparency = 1, Text = "", TextSize = 17, Font = Enum.Font.GothamMedium, TextColor3 = COL.text, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 22 }, frame)
 		nextBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -8), Size = UDim2.fromOffset(104, 44), BackgroundColor3 = COL.yellow, Text = "Suivant ▶", TextSize = 15, Font = FONT, TextColor3 = COL.dark, ZIndex = 23 }, frame)
@@ -65188,7 +65964,7 @@ function HenUi.start(ctx)
 				lbl.Size = UDim2.fromScale(1, 1)
 				lbl.BackgroundTransparency = 1
 				lbl.Text = "❗"
-				lbl.TextSize = 44
+				lbl.TextSize = 32
 				lbl.Font = FONT
 				lbl.TextColor3 = Color3.fromRGB(255, 205, 40)
 				lbl.TextStrokeTransparency = 0.3
@@ -65617,7 +66393,7 @@ function EvolveUi.start(ctx)
 			end
 			local halo = make("Frame", { Name = "Halo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(150, 150), BackgroundColor3 = Color3.fromRGB(255, 236, 140), BorderSizePixel = 0, ZIndex = 41 }, S.fx)
 			make("UICorner", { CornerRadius = UDim.new(1, 0) }, halo)
-			local pet = make("TextLabel", { Name = "Pet", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(120, 100), BackgroundTransparency = 1, Font = FONT, TextSize = 72, Text = "", ZIndex = 42 }, S.fx)
+			local pet = make("TextLabel", { Name = "Pet", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(120, 100), BackgroundTransparency = 1, Font = FONT, TextSize = 32, Text = "", ZIndex = 42 }, S.fx)
 			-- thème icônes : PNG de l'espèce ; sans PNG, rien à l'écran
 			local okUrl, petUrl = pcall(function()
 				local IconKeys = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("IconKeys"))
