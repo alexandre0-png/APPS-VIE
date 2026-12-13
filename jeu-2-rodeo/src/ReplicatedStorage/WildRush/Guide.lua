@@ -22,9 +22,11 @@ Guide.MAX_FLAGS = 8
 Guide.MINI_FLAG = "Mini" -- profil cree pour le tutoriel minimal (voir MIGRATION ci-dessus)
 Guide.BRAVO = "Bravo !" -- message de fin (affiche par le client au retour au hub)
 Guide.MAX_WORDS = 8 -- une bulle ne depasse jamais ce nombre de mots
--- Especes de la savane proposees comme premier animal capture (la premiere non decouverte est choisie).
-Guide.LESSON_SPECIES = { "Ostrich", "Hyena", "Vulture", "Leopard", "Cheetah", "Lion" }
-Guide.LESSON_FALLBACK = "Hyena"
+-- Animal a lasser du tutoriel (retour v95, R3) : TOUJOURS le Buffle, monture de depart deja possedee. Le tutoriel apprend le
+-- geste de capture sans jamais debloquer une autre espece (l'Autruche etait offerte sans capture reelle en course : un
+-- profil neuf pouvait la choisir comme monture). Les autres especes s'obtiennent par la progression de l'ile.
+Guide.LESSON_SPECIES = { "Buffalo" }
+Guide.LESSON_FALLBACK = "Buffalo"
 
 -- Aide des commandes (premieres courses hors tutoriel) : texte EXACT par plateforme, DEUX lignes de 60 caracteres au
 -- plus. Dit la regle reelle d'une course normale : sauter, puis RETOMBER SUR UN ANIMAL, sinon c'est perdu (audit G7) ; et
@@ -241,17 +243,15 @@ function Guide.paceLimit(state, captured: boolean?): number?
 end
 
 -- Premiere espece de la liste que le joueur n'a pas encore decouverte.
-function Guide.lessonSpecies(discovered): string
-	local known = {}
-	for _, name in ipairs(discovered or {}) do
-		known[name] = true
-	end
-	for _, name in ipairs(Guide.LESSON_SPECIES) do
-		if not known[name] then
-			return name
-		end
-	end
-	return Guide.LESSON_FALLBACK
+-- Espece de la lecon : le Buffle, quelles que soient les especes deja decouvertes (parametre garde pour compatibilite).
+function Guide.lessonSpecies(_discovered): string
+	return Guide.LESSON_SPECIES[1] or Guide.LESSON_FALLBACK
+end
+
+-- Espece de lecon memorisee dans un tutoriel en cours : seule une espece de LESSON_SPECIES est acceptee (une ancienne
+-- sauvegarde qui avait retenu « Ostrich » repasse au Buffle).
+function Guide.validLesson(species: any): boolean
+	return type(species) == "string" and table.find(Guide.LESSON_SPECIES, species) ~= nil
 end
 
 -- AFFICHAGE -------------------------------------------------------------------------------------------------------

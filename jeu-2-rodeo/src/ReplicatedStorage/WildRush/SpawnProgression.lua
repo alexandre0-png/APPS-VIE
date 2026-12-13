@@ -2,8 +2,12 @@
 -- Une espece n'apparait dans la course que si :
 --   * la distance de course (studs = metres) a atteint MinDist ;
 --   * le niveau d'exploration de SON ile (Progress.currentLevel, 1 a 5 ; 99 = ile terminee) est >= MinLevel.
--- Au debut d'une partie d'un nouveau joueur : seuls Buffles et Zebres. L'Elephant arrive vers 300 m, la Girafe et le Lion
--- vers 1 000 m, les especes rapides ou rares plus loin ; les autres iles ont leur propre ordre (niveaux d'exploration).
+-- Au debut d'une partie d'un nouveau joueur : seuls Buffles et Zebres (niveau 1 de la Savane, a toute distance ; retour
+-- v95 R6 : l'Elephant n'arrive plus au niveau 1). Niveau 2 : Elephant, Autruche, Hyene ; niveau 3 : Girafe, Vautour,
+-- Flamant ; niveau 4 : Lion, Leopard ; niveau 5 : Guepard. Les niveaux se gagnent par les OBJECTIFS de l'ile
+-- (ProgressionTables) : une espece apparait donc par la progression (missions/objectifs), plus seulement par la distance.
+-- Les autres iles ont leur propre ordre (niveaux d'exploration). Une ile FERMEE ne fait jamais apparaitre ses especes
+-- (Access.config ne genere que les zones des iles ouvertes).
 -- Bias = poids relatif de l'espece DANS sa rarete (le Buffle domine : ~85 % des animaux des videos de reference).
 -- MaxGroup = taille maxi d'un groupe de cette espece (elephants et oiseaux solitaires, gros animaux au plus par deux).
 -- Flyer = oiseau volant (WildMotion : altitude, ombre, traversee en diagonale).
@@ -32,14 +36,14 @@ SpawnProgression.Table = {
 	-- Ile 1 : Savane (11)
 	Buffalo = e(0, 1, 1.6, 4),
 	Zebra = e(0, 1, 1.0, 4),
-	Elephant = e(300, 1, 1, 1),
+	Elephant = e(300, 2, 1, 1),
 	Ostrich = e(500, 2, 1, 3),
-	Giraffe = e(1000, 2, 1, 2),
+	Giraffe = e(1000, 3, 1, 2),
 	Vulture = e(600, 3, 1, 1, FLY),
 	Hyena = e(700, 2, 1, 3),
-	Lion = e(1000, 3, 1, 2),
+	Lion = e(1000, 4, 1, 2),
 	Leopard = e(1500, 4, 1, 1),
-	Cheetah = e(2000, 4, 1, 1),
+	Cheetah = e(2000, 5, 1, 1),
 	Flamingo = e(1200, 3, 1, 3), -- vol de flamants pres des points d'eau, apres la Girafe et le Lion
 	-- Ile 2 : Jungle (10) ; la zone Jungle commence a 1 500 m dans la boucle des zones
 	Gorilla = e(0, 1, 1.3, 3),
@@ -139,6 +143,21 @@ function SpawnProgression.rareFactor(rarity: string, distance: number): number
 	local gain = SpawnProgression.RareGain[rarity] or 0
 	local d = (type(distance) == "number" and distance == distance) and math.max(distance, 0) or 0
 	return 1 + gain * math.min(1, d / SpawnProgression.RareRamp)
+end
+
+-- Densite d'animaux au debut de la progression (retour v95 R6 : « trop d'animaux au depart ») : facteur applique au
+-- nombre attendu d'animaux d'un segment selon le niveau d'exploration de son ile (1 = nouveau joueur). Sans table de
+-- niveaux (outils, tests) : 1. Le plancher MinCount du premier segment (un animal a apprivoiser) reste garanti.
+SpawnProgression.EarlyDensity = { [1] = 0.8, [2] = 0.9 }
+
+function SpawnProgression.densityFactor(level: number?): number
+	return SpawnProgression.EarlyDensity[level or SpawnProgression.MaxLevel] or 1
+end
+
+-- Especes qu'on peut rencontrer sur cette ile a ce niveau d'exploration (toutes distances) : sert au zoo (enclos « ??? »
+-- seulement pour ce qui est debloquable maintenant).
+function SpawnProgression.discoverable(species: string, level: number?): boolean
+	return SpawnProgression.available(species, math.huge, level or 1)
 end
 
 -- Especes disponibles d'une liste (triee : determinisme).

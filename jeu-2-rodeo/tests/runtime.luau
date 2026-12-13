@@ -1265,6 +1265,19 @@ check(
 local LionBossModule = fakeRequire(WildRushFolder:FindFirstChild("LionBoss"))
 local SAVANNA_TEN =
 	{ "Buffalo", "Zebra", "Elephant", "Giraffe", "Lion", "Ostrich", "Vulture", "Leopard", "Hyena", "Cheetah" }
+-- tables v95 (R12) : niveau 5 de la Savane rempli HORS boss = 70 explorations, 12 000 pieces, 6 animaux montes dans une
+-- course, 3 courses de 1 500 m, 3 variantes de Savane (les niveaux 1 a 4 sont acquis par la migration des anciennes regles)
+local function savannaL5Stats()
+	return {
+		Savanna = {
+			Explorations = 70,
+			CoinsEarned = 12000,
+			RunMax = { DistinctAnimals = 6, Distance = 1500, Swaps = 0, Survival = 0, CleanRuns = 5 },
+			DistRuns = { ["300"] = 70, ["500"] = 70, ["1000"] = 10, ["1500"] = 3 },
+		},
+	}
+end
+local SAVANNA_L5_VARIANTS = { "Buffalo_Base", "Buffalo_Cendre", "Buffalo_Roux", "Buffalo_Dore" }
 
 -- profil dont le niveau 5 de la savane est rempli HORS boss (le boss est la derniere condition du niveau)
 local function unlockBoss(userId, extra)
@@ -1276,9 +1289,10 @@ local function unlockBoss(userId, extra)
 		CapturedSpecies = { table.unpack(SAVANNA_TEN) },
 		Explorations = 20,
 		RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 },
+		IslandStats = savannaL5Stats(),
 		BestDistance = 0,
 		ZoneUnlocked = { "Savanna" },
-		Variants = { "Buffalo_Base" },
+		Variants = { table.unpack(SAVANNA_L5_VARIANTS) },
 	}
 	for k, v in pairs(extra or {}) do
 		profile[k] = v
@@ -1450,7 +1464,8 @@ do
 end
 -- premier boss propose a un joueur sans trophee : le Buffle alpha (le Lion n'arrive qu'apres les deux autres)
 do
-	unlockBoss(6201, { Explorations = 10 }) -- niveau 3 valide (migration), niveau 5 non rempli : defi facultatif propose
+	-- niveau 3 valide (migration), niveau 5 non rempli : defi facultatif propose (tables v95 : compteurs par ile a 10)
+	unlockBoss(6201, { Explorations = 10, IslandStats = { Savanna = { Explorations = 10 } } })
 	-- decale le germe de piste (derive de l'heure simulee) : l'offre de revive plus longue decalait l'horloge, puis la fusion
 	-- des caisses d'argent (D11) l'a decalee encore ; avec advance(1) la piste tuait Hal avant le boss (offre de revive =
 	-- course gelee, jamais de phase 1) : advance(3) donne une piste qui laisse atteindre la phase 1.
@@ -4045,7 +4060,7 @@ do
 	local pendView2 = events(pend2, "Progress")
 	check("boss en attente : aucun second versement a la reconnexion", pendView2[#pendView2][3].Coins == 310)
 	leave(pend2)
-	seedHub(9009, 500, 3, true)
+	seedHub(9009, 4100, 3, true) -- couts v95 (R11) : Jungle 4 000 pieces
 	local hal2 = join(9009, "Ivo")
 	advance(1.5)
 	local h = lastHub(hal2)
@@ -4106,7 +4121,7 @@ do
 		"zone : saut de zone refuse (message)",
 		events(hal2, "Message")[#events(hal2, "Message")][3]:find("impossible") ~= nil
 	)
-	-- zone suivante : 400 pieces, 2 ameliorations (ok avec le profil seede)
+	-- zone suivante : 4 000 pieces (v95), 2 ameliorations (ok avec le profil seede)
 	fire(ZoneUnlockRemote, hal2, "Jungle")
 	advance(0.5)
 	local view = lastHub(hal2)
@@ -4244,7 +4259,7 @@ do
 			and lp.Level ~= nil
 			and lp.Level.Id == 1
 			and lp.Level.Objectives[1].Kind == "Explorations"
-			and lp.Level.Objectives[1].Target == 4
+			and lp.Level.Objectives[1].Target == 2 -- tables v95 : 2 explorations au niveau 1 (etait 4)
 	)
 end
 
@@ -5513,11 +5528,12 @@ do
 			Coins = 0,
 			Discovered = { table.unpack(SAVANNA_TEN) },
 			CapturedSpecies = { table.unpack(SAVANNA_TEN) },
-			Explorations = 20, -- lot 4 : le niveau 5 de la Savane demande 20 explorations
+			Explorations = 20, -- anciens compteurs globaux (migration des niveaux 1 a 4)
 			RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 },
+			IslandStats = savannaL5Stats(), -- tables v95 : niveau 5 de la Savane rempli hors boss
 			BestDistance = 0,
 			ZoneUnlocked = { "Savanna" },
-			Variants = { "Buffalo_Base" },
+			Variants = { table.unpack(SAVANNA_L5_VARIANTS) },
 		}
 		for k, v in pairs(extra or {}) do
 			profile[k] = v
@@ -5708,14 +5724,15 @@ do
 			Explorations = 40,
 			CoinsEarned = 12000,
 			RunMax = { DistinctAnimals = 10, Distance = 3000, Swaps = 10, Survival = 60, CleanRuns = 3 },
-			-- lot 4 : compteurs par ile de la Jungle (niveau 5 : 5 explorations de 3000 m, 3 avec 10 changements, 40 explorations)
+			-- tables v95 (R12) : niveau 5 de la Jungle = 160 explorations, 36 000 pieces, 10 explorations de 3 000 m, 6 avec 10
+			-- changements (etait 40 / 12 000 / 5 / 3)
 			IslandStats = {
 				Jungle = {
-					Explorations = 40,
-					CoinsEarned = 12000,
-					RunMax = { DistinctAnimals = 10, Distance = 3000, Swaps = 10, Survival = 60, CleanRuns = 3 },
-					DistRuns = { ["3000"] = 5 },
-					SwapRuns = { ["10"] = 3 },
+					Explorations = 160,
+					CoinsEarned = 36000,
+					RunMax = { DistinctAnimals = 10, Distance = 3000, Swaps = 10, Survival = 60, CleanRuns = 8 },
+					DistRuns = { ["3000"] = 10 },
+					SwapRuns = { ["10"] = 6 },
 				},
 			},
 		})
@@ -5968,9 +5985,17 @@ do
 		"tutoriel : record de distance non credite par l'entrainement",
 		saved ~= nil and (saved.BestDistance or 0) == 0
 	)
-	check("tutoriel : animal capture enregistre dans la collection", saved ~= nil and #saved.Discovered == 2)
+	-- regle changee (retour v95, R3) : la lecon est le Buffle deja possede ; le tutoriel ne debloque AUCUNE espece
+	check(
+		"tutoriel : aucune nouvelle espece ni variante (seul le Buffle reste possede)",
+		saved ~= nil
+			and #saved.Discovered == 1
+			and saved.Discovered[1] == "Buffalo"
+			and #saved.Variants == 1
+			and saved.Variants[1] == "Buffalo_Base"
+	)
 	local lesson = saved and saved.Tutorial and saved.Tutorial.Species or ""
-	check("tutoriel : espece de la lecon retenue (non possedee au depart)", lesson ~= "" and lesson ~= "Buffalo")
+	check("tutoriel : espece de la lecon = Buffle (monture de depart)", lesson == "Buffalo")
 	-- bonus de depart EXISTANT : une seule fois (drapeau), aucune nouvelle recompense
 	check("tutoriel : bonus de depart verse une seule fois (drapeau)", has(flagsOf(9100), "CoinGrant"))
 	local coinsAfter = lastProgress(tim).Coins

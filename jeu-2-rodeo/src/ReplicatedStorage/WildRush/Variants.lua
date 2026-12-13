@@ -361,6 +361,39 @@ for _, species in ipairs(Variants.Species) do
 	end
 end
 
+-- INTRODUCTION DES VARIANTES (retour v95, R9) : tant que le joueur n'a ni termine une premiere ile ni possede
+-- cfg.Variants.FullUnlockSpecies especes, seules la variante de base et LA PREMIERE variante « Insolite » (Uncommon) de
+-- chaque espece peuvent apparaitre (gate "intro"). Ensuite toutes les variantes (gate nil).
+Variants.IntroIds = {}
+for _, species in ipairs(Variants.Species) do
+	local uncommon = false
+	for _, variant in ipairs(Variants.List[species]) do
+		if variant.Rarity == "Common" then
+			Variants.IntroIds[variant.Id] = true
+		elseif variant.Rarity == "Uncommon" and not uncommon then
+			uncommon = true
+			Variants.IntroIds[variant.Id] = true
+		end
+	end
+end
+
+-- Gate de tirage pour un joueur : "intro" (variantes limitees) ou nil (toutes). islandsDone = iles terminees ;
+-- speciesOwned = especes possedees (captures).
+function Variants.gateFor(islandsDone: number?, speciesOwned: number?, cfg): string?
+	local need = cfg.Variants.FullUnlockSpecies
+	if need == nil then
+		return nil
+	end
+	if (islandsDone or 0) >= 1 or (speciesOwned or 0) >= need then
+		return nil
+	end
+	return "intro"
+end
+
+function Variants.allowed(variant, gate: string?): boolean
+	return gate ~= "intro" or Variants.IntroIds[variant.Id] == true
+end
+
 function Variants.baseId(species: string): string
 	return species .. "_Base"
 end
@@ -377,10 +410,27 @@ function Variants.rarityIndex(rarity: string, cfg): number
 end
 
 -- Progression 0..1 : distance de la course + une part du meilleur record (plus on joue, plus les rares arrivent).
-function Variants.progress(runDistance: number, bestDistance: number, cfg): number
+-- level (optionnel, v95) : niveau d'exploration de l'ile courante (1 a 5, 99 = ile terminee) : + LevelCarry par niveau
+-- au-dela du premier (borne a 4 niveaux).
+function Variants.progress(runDistance: number, bestDistance: number, cfg, level: number?): number
 	local v = cfg.Variants
 	local d = math.max(runDistance or 0, 0) + math.max(bestDistance or 0, 0) * v.ProgressCarry
-	return math.clamp(d / v.RampDistance, 0, 1)
+	local extra = 0
+	if type(level) == "number" and level == level and v.LevelCarry then
+		extra = v.LevelCarry * math.clamp(math.floor(level) - 1, 0, 4)
+	end
+	return math.clamp(d / v.RampDistance + extra, 0, 1)
+end
+
+-- Rampe du DEBUT (v95, R9 « trop de variantes des le debut ») : facteur applique aux variantes non communes, StartScale a
+-- progression 0 puis croissant (courbe StartCurve) jusqu'a 1 a progression 1. Absent de cfg : 1 (ancien comportement).
+function Variants.earlyScale(progress: number, cfg): number
+	local v = cfg.Variants
+	if v.StartScale == nil then
+		return 1
+	end
+	local p = math.clamp(progress or 0, 0, 1)
+	return v.StartScale + (1 - v.StartScale) * p ^ (v.StartCurve or 1)
 end
 
 -- Variante rare (ou mieux) : rareté >= « Rare » dans cfg.Variants.Rarities.
@@ -393,9 +443,15 @@ end
 -- perk (optionnel, avantage d'habitat) : { RareMult (1 a 2), ExtraRareVariantId } ; sans perk, resultat IDENTIQUE a l'ancien.
 --   RareMult multiplie le poids des variantes Rare ou mieux ; ExtraRareVariantId ajoute a la variante rare designee une entree
 --   supplementaire (son poids de base compte une fois de plus, meme si le joueur ne l'a pas encore).
-function Variants.weight(variant, progress: number, owned, cfg, perk)
+function Variants.weight(variant, progress: number, owned, cfg, perk, gate: string?)
 	local v = cfg.Variants
+	if not Variants.allowed(variant, gate) then
+		return 0
+	end
 	local base = v.RarityBase[variant.Rarity] * (1 + v.RarityGain[variant.Rarity] * progress)
+	if variant.Rarity ~= "Common" then
+		base *= Variants.earlyScale(progress, cfg)
+	end
 	local w = base
 	if owned and owned[variant.Id] then
 		w *= v.OwnedBoost
@@ -413,7 +469,7 @@ function Variants.weight(variant, progress: number, owned, cfg, perk)
 end
 
 -- Tirage deterministe : roll dans [0, 1). Retourne la variante de `species`.
-function Variants.pick(species: string, roll: number, progress: number, owned, cfg, perk)
+function Variants.pick(species: string, roll: number, progress: number, owned, cfg, perk, gate: string?)
 	local list = Variants.List[species]
 	if not list then
 		return nil
@@ -421,7 +477,7 @@ function Variants.pick(species: string, roll: number, progress: number, owned, c
 	local total = 0
 	local weights = {}
 	for i, variant in ipairs(list) do
-		weights[i] = Variants.weight(variant, progress, owned, cfg, perk)
+		weights[i] = Variants.weight(variant, progress, owned, cfg, perk, gate)
 		total += weights[i]
 	end
 	local target = math.clamp(roll, 0, 0.999999) * total
@@ -435,11 +491,11 @@ function Variants.pick(species: string, roll: number, progress: number, owned, c
 end
 
 -- Probabilites (pour l'interface et les tests).
-function Variants.odds(species: string, progress: number, owned, cfg, perk)
+function Variants.odds(species: string, progress: number, owned, cfg, perk, gate: string?)
 	local list = Variants.List[species] or {}
 	local total, out = 0, {}
 	for _, variant in ipairs(list) do
-		local w = Variants.weight(variant, progress, owned, cfg, perk)
+		local w = Variants.weight(variant, progress, owned, cfg, perk, gate)
 		total += w
 		out[variant.Id] = w
 	end

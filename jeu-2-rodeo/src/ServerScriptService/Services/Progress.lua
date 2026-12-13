@@ -16,6 +16,7 @@ local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Hub = require(WildRush:WaitForChild("Hub"))
 local Levels = require(WildRush:WaitForChild("Levels"))
+local SpawnProgression = require(WildRush:WaitForChild("SpawnProgression"))
 local Objectives = require(WildRush:WaitForChild("Objectives"))
 local ProgressionTables = require(WildRush:WaitForChild("ProgressionTables"))
 local BossRoster = require(WildRush:WaitForChild("BossRoster"))
@@ -333,7 +334,35 @@ function Progress.onCapture(player, name, animal, variant, knownVariant)
 	if not knownVariant then
 		Progress.event(player, { type = "discover" })
 	end
+	-- v95 (R9) : premiere variante non de base capturee : explication une seule fois (drapeau GuideDone persistant)
+	local data = DataService.data(player)
+	if data and variant.Key ~= "Base" then
+		data.GuideDone = type(data.GuideDone) == "table" and data.GuideDone or {}
+		if not table.find(data.GuideDone, Progress.VARIANT_INTRO) and #data.GuideDone < 8 then
+			table.insert(data.GuideDone, Progress.VARIANT_INTRO)
+			DataService.markDirty(player)
+			notify(player, "Message", Progress.VARIANT_INTRO_TEXT)
+		end
+	end
 	Progress.push(player)
+end
+
+-- Variantes (v95, R9) : drapeau et texte de la premiere variante capturee.
+Progress.VARIANT_INTRO = "VariantIntro"
+Progress.VARIANT_INTRO_TEXT = "VARIANTE ! MÊME ESPÈCE, AUTRE PELAGE : CHAQUE VARIANTE S'AJOUTE À TA COLLECTION"
+
+-- Tirage des variantes d'une course (Track:SetContext) : gate "intro" tant que le joueur debute (aucune ile terminee et
+-- moins de GameConfig.Variants.FullUnlockSpecies especes possedees), niveau d'exploration de l'ile courante.
+function Progress.variantGate(data)
+	local done = 0
+	for _ in pairs(Progress.islandsDone(data)) do
+		done += 1
+	end
+	local level = (Progress.exploreLevels(data))[Progress.activeIsland(data)] or 1
+	return {
+		Gate = Variants.gateFor(done, #(data.Discovered or {}), GameConfig),
+		Level = math.min(level, 5),
+	}
 end
 
 -- Fin de course : missions en partie, compteurs de progression et evenements. L'argent de course (caisses d'argent, D11) est
@@ -1012,20 +1041,12 @@ function Progress.hubLayout(player)
 	-- Apres la Savane, tous les enclos des zones achetees sont ouverts : changer d'ile ne referme jamais des enclos.
 	local slots = Progress.activeIsland(data) == ProgressionTables.Order[1] and Levels.penSlots(level.Id)
 		or Levels.allPenSlots()
-	for _, zone in ipairs(Hub.Zones) do
-		if Hub.isUnlocked(data.HubZones, zone.Id) then
-			if #zone.Species == 0 then
-				table.insert(entries, { Zone = zone.Id, Empty = true })
-			end
-			for _, species in ipairs(zone.Species) do
-				local h = zooOf(player, st).habitats[species]
-				table.insert(
-					entries,
-					{ Zone = zone.Id, Species = species, Captured = h ~= nil, Level = h and h.level or 0 }
-				)
-			end
-		end
-	end
+	-- v95 (R6) : enclos « ??? » seulement pour les especes debloquables au niveau d'exploration actuel de leur ile
+	local levels = Progress.exploreLevels(data)
+	entries = Hub.penEntries(data.HubZones, zooOf(player, st).habitats, function(species)
+		local island = IslandProgress.islandOfSpecies(species)
+		return island ~= nil and levels[island] ~= nil and SpawnProgression.discoverable(species, levels[island])
+	end)
 	local shown = {}
 	for i = 1, math.min(#entries, slots) do
 		shown[i] = entries[i]

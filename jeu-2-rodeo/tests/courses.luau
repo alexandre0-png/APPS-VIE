@@ -249,26 +249,52 @@ local function tierOdds(progress: number, owned): { [string]: number }
 	return out
 end
 local o0, o3, o6 = tierOdds(0), tierOdds(0.5), tierOdds(1)
--- tableau 11 : debut 42,4 / 33,9 / 19,1 / 4,2 / 0,4 ; 3 000 m : 25,4->34,8 ... Mythique 0,7 ; >= 6 000 m : 0,9
-check("variantes debut de course : Normale 42,4 %", near(o0.Common, 0.424, 0.01))
+-- Regle changee (retour v95, R9 « trop de variantes des le debut ») : rampe de debut GameConfig.Variants.StartScale /
+-- StartCurve sur les variantes non communes. Ancien tableau 11 : debut 42,4 / 33,9 / 19,1 / 4,2 / 0,4 ; 3 000 m : Normale
+-- 34,8, Mythique 0,7. Nouveau : debut 86,0 / 8,3 / 4,6 / 1,0 / 0,1 ; 3 000 m : Normale 55,4, Mythique 0,48 ;
+-- >= 6 000 m : INCHANGE (29,6 / Mythique 0,9).
+check("variantes debut de course : Normale 86,0 %", near(o0.Common, 0.860, 0.01))
 check(
-	"variantes debut de course : Insolite 33,9 %, Rare 19,1 %",
-	near(o0.Uncommon, 0.339, 0.01) and near(o0.Rare, 0.191, 0.01)
+	"variantes debut de course : Insolite 8,3 %, Rare 4,6 %",
+	near(o0.Uncommon, 0.0825, 0.03) and near(o0.Rare, 0.0464, 0.03)
 )
 check(
-	"variantes debut de course : Precieuse 4,2 %, Mythique 0,4 %",
-	near(o0.Epic, 0.042, 0.02) and near(o0.Legendary, 0.0042, 0.05)
+	"variantes debut de course : Precieuse 1,0 %, Mythique 0,1 %",
+	near(o0.Epic, 0.0103, 0.03) and near(o0.Legendary, 0.00103, 0.05)
 )
 check(
-	"variantes a 3 000 m : Normale 34,8 %, Mythique 0,7 %",
-	near(o3.Common, 0.348, 0.02) and near(o3.Legendary, 0.007, 0.08)
+	"variantes a 3 000 m : Normale 55,4 %, Mythique 0,48 %",
+	near(o3.Common, 0.554, 0.02) and near(o3.Legendary, 0.00477, 0.08)
 )
 check(
 	"variantes a 6 000 m : Normale 29,6 %, Mythique 0,9 %",
 	near(o6.Common, 0.296, 0.02) and near(o6.Legendary, 0.009, 0.08)
 )
 check("la Mythique reste rare : < 1 % meme en fin de course", o6.Legendary < 0.01)
-check("la Mythique n'est jamais 9 fois plus probable qu'au depart", o6.Legendary < o0.Legendary * 3)
+-- (l'ancien plafond « Mythique < 3 fois sa chance de depart » ne tient plus : la chance de DEPART a ete divisee par ~4 ;
+-- la borne absolue « < 1 % en fin de course » ci-dessus reste le garde-fou)
+check("debut : la variante de base domine nettement (>= 80 %)", o0.Common >= 0.8)
+do
+	local intro = { Common = 0, Uncommon = 0, Rare = 0, Epic = 0, Legendary = 0 }
+	for id, p in pairs(Variants.odds("Buffalo", 1, nil, GameConfig, nil, "intro")) do
+		intro[Variants.get(id).Rarity] += p
+	end
+	check(
+		"joueur debutant (gate intro) : base + une seule Insolite, aucune Rare ni mieux",
+		intro.Rare == 0 and intro.Epic == 0 and intro.Legendary == 0 and intro.Uncommon > 0
+	)
+	check(
+		"gate : intro avant 1 ile terminee ou 8 especes, ensuite tout",
+		Variants.gateFor(0, 3, GameConfig) == "intro"
+			and Variants.gateFor(1, 3, GameConfig) == nil
+			and Variants.gateFor(0, 8, GameConfig) == nil
+	)
+	check(
+		"progression : le niveau d'exploration ajoute de la progression (borne)",
+		Variants.progress(0, 0, GameConfig, 5) > Variants.progress(0, 0, GameConfig, 1)
+			and Variants.progress(0, 0, GameConfig, 99) == Variants.progress(0, 0, GameConfig, 5)
+	)
+end
 check(
 	"multiplicateurs de capture 1 / 1,5 / 2 / 4 / 10",
 	V.RewardMult.Common == 1

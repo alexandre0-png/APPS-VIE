@@ -474,11 +474,11 @@ do
 	end
 	check("Hub : chaque espece d'une zone est de l'ile de la zone", known)
 	check(
-		"Hub : couts et ameliorations strictement croissants (inchanges)",
+		"Hub : couts et ameliorations strictement croissants (couts v95 : x8 a x10)",
 		monotone
-			and Hub.zoneById("Glacier").Cost == 1200
-			and Hub.zoneById("Polar").Cost == 1900
-			and Hub.zoneById("Antique").Cost == 2400
+			and Hub.zoneById("Glacier").Cost == 10000
+			and Hub.zoneById("Polar").Cost == 16000
+			and Hub.zoneById("Antique").Cost == 24000
 	)
 	check(
 		"Hub : enclos par zone inchanges (4, 3, 4)",

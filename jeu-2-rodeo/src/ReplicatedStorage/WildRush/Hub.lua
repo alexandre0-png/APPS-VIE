@@ -9,6 +9,11 @@
 
 local Hub = {}
 
+-- Couts en pieces (retour v95, R11 « on debloque trop facilement ») : x10 / x8,3 / x8,4 / x10 (400 / 1 200 / 1 900 / 2 400
+-- avant). Dimensionnes sur le gain moyen d'une course (tools/economy_sim.py) : Jungle 4 000 = ~10 courses Savane
+-- intermediaire (398) ou ~27 de debutant (146) ; Glacier 10 000 = ~16 courses Montagne (630) ; Polar 16 000 = ~21 courses
+-- Neige (774) ; Antique 24 000 = ~26 courses Antique (921). La capture et les objectifs restent la voie normale : la zone
+-- ne s'ouvre de toute facon qu'une fois les 5 niveaux de son ile valides (regle des objectifs ci-dessus).
 Hub.Zones = {
 	{
 		Id = "Savanna",
@@ -22,7 +27,7 @@ Hub.Zones = {
 		Id = "Jungle",
 		Island = "Jungle",
 		Name = "Jungle",
-		Cost = 400,
+		Cost = 4000,
 		Upgrades = 2,
 		Species = { "Gorilla", "Crocodile", "Tiger", "Rhino" },
 	},
@@ -33,7 +38,7 @@ Hub.Zones = {
 		Id = "Glacier",
 		Island = "Glacier",
 		Name = "Montagnes glacées",
-		Cost = 1200,
+		Cost = 10000,
 		Upgrades = 5,
 		Species = { "Goat", "Llama", "Fox", "Bear" },
 	},
@@ -41,7 +46,7 @@ Hub.Zones = {
 		Id = "Polar",
 		Island = "Polar",
 		Name = "Terrains polaires",
-		Cost = 1900,
+		Cost = 16000,
 		Upgrades = 7,
 		Species = { "Seal", "ArcticFox", "Walrus" },
 	},
@@ -49,12 +54,12 @@ Hub.Zones = {
 		Id = "Antique",
 		Island = "Antique",
 		Name = "Antique",
-		Cost = 2400,
+		Cost = 24000,
 		Upgrades = 8,
 		Species = { "Deer", "Horse", "Monkey", "Panda" },
 	},
-	{ Id = "Arctic", Name = "Toundra arctique", Cost = 3000, Upgrades = 9, Species = {}, Soon = true },
-	{ Id = "Aquatic", Name = "Zone aquatique", Cost = 7000, Upgrades = 14, Species = {}, Soon = true },
+	{ Id = "Arctic", Name = "Toundra arctique", Cost = 30000, Upgrades = 9, Species = {}, Soon = true },
+	{ Id = "Aquatic", Name = "Zone aquatique", Cost = 70000, Upgrades = 14, Species = {}, Soon = true },
 }
 
 -- D9 : un seul habitat ouvert au premier lancement (le Buffle, monture de départ) ; les autres s'ouvrent à la capture.
@@ -84,6 +89,36 @@ Hub.DeckRows = 8
 function Hub.penOffset(i: number): (number, number)
 	local idx = math.clamp(math.floor(i), 1, Hub.MaxPens) - 1
 	return Hub.PenColumns[idx % #Hub.PenColumns + 1], Hub.PenRows[math.floor(idx / #Hub.PenColumns) + 1]
+end
+
+-- Enclos du bateau (Progress.hubLayout ; logique PURE). Une espece par enclos, dans l'ordre des zones ouvertes :
+--   * espece capturee (habitat present) : enclos de l'animal ;
+--   * espece pas encore capturee : enclos « ??? » SEULEMENT si elle est debloquable maintenant (discoverable(espece) :
+--     elle peut apparaitre en course au niveau d'exploration actuel de son ile ; retour v95 R6 « trop d'enclos ??? ») ;
+--     les autres restent cachees (elles apparaitront avec la progression).
+-- habitats = { [espece] = { level } } ; discoverable = fonction(espece) -> bool (nil = tout debloquable, ancien affichage).
+function Hub.penEntries(hubZones: any, habitats: any, discoverable: any): { any }
+	local entries = {}
+	local owned = type(habitats) == "table" and habitats or {}
+	for _, zone in ipairs(Hub.Zones) do
+		if Hub.isUnlocked(hubZones, zone.Id) then
+			if #zone.Species == 0 then
+				table.insert(entries, { Zone = zone.Id, Empty = true })
+			end
+			for _, species in ipairs(zone.Species) do
+				local h = owned[species]
+				if h ~= nil or discoverable == nil or discoverable(species) then
+					table.insert(entries, {
+						Zone = zone.Id,
+						Species = species,
+						Captured = h ~= nil,
+						Level = h and h.level or 0,
+					})
+				end
+			end
+		end
+	end
+	return entries
 end
 
 -- Rangees d'annexe : toujours 0 depuis la refonte C1 (le pont procedural s'allonge ; fonction gardee pour compatibilite).

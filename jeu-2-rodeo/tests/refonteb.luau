@@ -68,11 +68,13 @@ do
 		end
 		for seg = 2, 12 do
 			for _, a in ipairs(Spawner.planSegment("Savanna", seed * 7, seg, Animals, {}, { Levels = NEW })) do
+				if a.Species ~= "Buffalo" and a.Species ~= "Zebra" then
+					lateBad = true -- retour v95 R6 : niveau 1 = Buffles et Zebres seulement, meme loin (Elephant au niveau 2)
+				end
+			end
+			for _, a in ipairs(Spawner.planSegment("Savanna", seed * 7, seg, Animals, {}, { Levels = { Savanna = 2 } })) do
 				if a.Species == "Elephant" then
 					elephantSeen = true
-				end
-				if a.Species ~= "Buffalo" and a.Species ~= "Zebra" and a.Species ~= "Elephant" then
-					lateBad = true -- Girafe (niveau 2), Lion (niveau 3) ... jamais au niveau 1
 				end
 			end
 		end
@@ -87,14 +89,14 @@ do
 		"debut de partie : seulement Buffles et Zebres (0-300 m, 200 graines)",
 		onlyBZ and early.Buffalo and early.Zebra
 	)
-	check("Elephant apres ~300 m", elephantSeen)
-	check("niveau 1 : ni Girafe ni Lion ni autre espece, meme loin", not lateBad)
-	-- niveau 3 : Girafe et Lion seulement apres 1 000 m
+	check("Elephant apres ~300 m au niveau 2 (regle v95 : plus au niveau 1)", elephantSeen)
+	check("niveau 1 : ni Elephant ni Girafe ni Lion ni autre espece, meme loin", not lateBad)
+	-- niveau 4 (v95 : Lion au niveau 4, Girafe au niveau 3) : Girafe et Lion seulement apres 1 000 m
 	local before, after = {}, {}
 	for seed = 1, 200 do
 		for seg = 0, 14 do
 			for _, a in
-				ipairs(Spawner.planSegment("Savanna", seed * 13, seg, Animals, {}, { Levels = { Savanna = 3 } }))
+				ipairs(Spawner.planSegment("Savanna", seed * 13, seg, Animals, {}, { Levels = { Savanna = 4 } }))
 			do
 				local mid = seg * L + L / 2
 				local bucket = mid < 1000 and before or after
@@ -103,7 +105,26 @@ do
 		end
 	end
 	check("Girafe et Lion jamais avant 1 000 m", not before.Giraffe and not before.Lion)
-	check("Girafe et Lion apres 1 000 m (niveau 3)", after.Giraffe == true and after.Lion == true)
+	check("Girafe et Lion apres 1 000 m (niveau 4)", after.Giraffe == true and after.Lion == true)
+	check(
+		"Lion pas avant le niveau 4, Girafe pas avant le niveau 3",
+		not SpawnProgression.available("Lion", 1e6, 3) and not SpawnProgression.available("Giraffe", 1e6, 2)
+	)
+	-- densite reduite au debut de la progression (v95 R6), jamais sans table de niveaux
+	local function count(levels)
+		local n = 0
+		for seed = 1, 200 do
+			for seg = 1, 8 do
+				n += #Spawner.planSegment("Savanna", seed * 3, seg, Animals, {}, levels and { Levels = levels } or nil)
+			end
+		end
+		return n
+	end
+	local n1, n5, nNone = count({ Savanna = 1 }), count({ Savanna = 5 }), count(nil)
+	check(
+		("densite : niveau 1 (%d) < niveau 5 (%d), niveau 5 = sans table (%d)"):format(n1, n5, nNone),
+		n1 < n5 * 0.9 and n1 > n5 * 0.7 and n5 == nNone
+	)
 	check(
 		"Ostrich apres 500 m au niveau 2+",
 		SpawnProgression.available("Ostrich", 600, 2) and not SpawnProgression.available("Ostrich", 400, 2)

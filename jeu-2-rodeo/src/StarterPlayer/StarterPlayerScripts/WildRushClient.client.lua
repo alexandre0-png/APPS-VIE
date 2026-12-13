@@ -567,12 +567,17 @@ function hubState.mount.index(list)
 	if type(wanted) ~= "string" or wanted == "" then
 		wanted = Variants.baseId(AnimalConfig.StartingAnimal)
 	end
+	-- R3 (v95) : seules les variantes POSSEDEES (progression serveur) sont listees ; un choix absent de la liste (non
+	-- possede) retombe sur le buffle de depart, pas sur la premiere espece par ordre alphabetique
+	local fallback = 1
 	for i, v in ipairs(list) do
 		if v.Id == wanted then
 			return i
+		elseif v.Id == Variants.baseId(AnimalConfig.StartingAnimal) then
+			fallback = i
 		end
 	end
-	return 1
+	return fallback
 end
 function hubState.mount.update()
 	local m = hubState.mount

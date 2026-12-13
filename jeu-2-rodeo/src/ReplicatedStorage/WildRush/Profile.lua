@@ -285,7 +285,7 @@ end
 -- Compteurs « N explorations d'au moins X m / K changements de monture » (lot 4) : seuils FIXES (cles texte, JSON sur), nombre
 -- d'explorations qui ont atteint chaque seuil. Un profil sans ces compteurs (ancien) part du meilleur resultat connu : si son
 -- meilleur depasse un seuil, au moins 1 exploration l'a atteint (aucun recul, aucun gain).
-Profile.RUN_DISTANCES = { 1000, 1500, 2000, 2500, 3000, 3500, 4000 }
+Profile.RUN_DISTANCES = { 300, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000 } -- 300 et 500 : objectifs d'intro (v95)
 Profile.RUN_SWAPS = { 7, 8, 9, 10 }
 function Profile.cleanRunCounts(value, thresholds, best)
 	local raw = type(value) == "table" and value or {}

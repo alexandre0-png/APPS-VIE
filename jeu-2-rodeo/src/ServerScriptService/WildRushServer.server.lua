@@ -1811,7 +1811,9 @@ end
 local function chooseStartMount(run, data)
 	local variant = Variants.get(data.StartMount)
 	if not (variant and table.find(data.Variants, variant.Id) and Animals[variant.Species]) then
+		-- R3 : monture non possedee (ou inconnue) refusee : depart sur le buffle, choix invalide efface
 		variant = Variants.get(Variants.baseId(AnimalConfig.StartingAnimal))
+		data.StartMount = ""
 	end
 	setMount(run, variant.Species, false, nil, nil, variant)
 	run.JumpPeak = Rules.jumpPeak(animalOf(run, run.Animal), GameConfig)
@@ -2546,7 +2548,7 @@ local function startRun(player, mode)
 		end
 	end
 	setTrackShown(run, true) -- la piste et le canon reviennent dans la scene (retires au hub)
-	run.Track:SetContext(data.Variants, data.BestDistance, run.Perks)
+	run.Track:SetContext(data.Variants, data.BestDistance, run.Perks, Progress.variantGate(data)) -- v95 : variantes introduites peu a peu
 	if run.Tutorial then
 		run.Track:Reset(os.time() + player.UserId + run.Runs * 977, nil, run.Cfg, TutorialCourse.newGenerator(run.Cfg))
 	else

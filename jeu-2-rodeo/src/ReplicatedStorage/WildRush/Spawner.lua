@@ -253,7 +253,8 @@ function Spawner.planSegment(islandId: string, runSeed: number, seg: number, cat
 	local laneCount = geom.LaneCount or CONFIG.LaneCount
 	local margin = CONFIG.EdgeMargin
 	local rng = Spawner.newRng(segmentSeed(runSeed, seg))
-	local expected = Spawner.density(seg)
+	-- debut de progression (R6 v95) : moins d'animaux aux niveaux 1-2 (1 sans table de niveaux : outils, tests)
+	local expected = Spawner.density(seg) * (geom.Levels and SpawnProgression.densityFactor(level) or 1)
 	local n = math.floor(expected)
 	if rng:NextNumber() < expected - n then
 		n += 1

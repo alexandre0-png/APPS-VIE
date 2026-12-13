@@ -274,7 +274,7 @@ local function addAnimal(self, slot, seg, a, i)
 	a.Taken = false
 	a.X0 = a.X0 or a.X -- position de segment (reapparition : retour a cette position)
 	a.Slot = slot
-	local progress = Variants.progress(-seg.StartZ, self.Best, GameConfig)
+	local progress = Variants.progress(-seg.StartZ, self.Best, GameConfig, self.VariantLevel)
 	local variant = a.Variant
 		or Variants.pick(
 			a.Name,
@@ -282,7 +282,8 @@ local function addAnimal(self, slot, seg, a, i)
 			progress,
 			self.Owned,
 			GameConfig,
-			self.VariantPerks and self.VariantPerks[a.Name] or nil -- avantage d'habitat (RareMult, variante rare en plus)
+			self.VariantPerks and self.VariantPerks[a.Name] or nil, -- avantage d'habitat (RareMult, variante rare en plus)
+			self.VariantGate -- v95 : variantes limitees tant que le joueur debute
 		)
 	a.Variant = variant
 	a.Index = seg.Index * 100 + i -- identifiant stable de l'animal dans la partie (graine de comportement)
@@ -446,7 +447,8 @@ end
 
 -- perks (optionnel) : avantages d'habitat du joueur { [espece] = effets } (PerkRuntime.fromState) ; seuls RareMult et
 -- ExtraRareVariantId changent le tirage des variantes ; sans perks, tirage identique a l'ancien.
-function Track:SetContext(ownedList, best, perks)
+-- variantGate (optionnel, v95 R9) : { Gate = "intro" | nil, Level = niveau d'exploration } (Progress.variantGate).
+function Track:SetContext(ownedList, best, perks, variantGate)
 	self.VariantPerks = {}
 	for id, perk in pairs(perks or {}) do
 		self.VariantPerks[id] = PerkRuntime.variantPerk(perk)
@@ -457,6 +459,8 @@ function Track:SetContext(ownedList, best, perks)
 	end
 	self.Owned = owned
 	self.Best = best or 0
+	self.VariantGate = type(variantGate) == "table" and variantGate.Gate or nil
+	self.VariantLevel = type(variantGate) == "table" and variantGate.Level or nil
 end
 
 -- cfg : configuration de course du joueur (zones ouvertes, voir Access.config) ; GameConfig par defaut.

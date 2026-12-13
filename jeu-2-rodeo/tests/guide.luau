@@ -245,10 +245,14 @@ do
 		Guide.paceLimit(st(2)) < TutorialCourse.LENGTH and Guide.paceLimit(st(1)) < Guide.paceLimit(st(2))
 	)
 	check(
-		"premier animal : la premiere espece non decouverte, sinon repli",
-		Guide.lessonSpecies({ "Buffalo" }) == "Ostrich"
-			and Guide.lessonSpecies({ "Buffalo", "Ostrich" }) == "Hyena"
-			and Guide.lessonSpecies(Guide.LESSON_SPECIES) == Guide.LESSON_FALLBACK
+		-- regle changee (retour v95, R3) : la lecon est toujours le Buffle (aucune espece offerte par le tutoriel)
+		"premier animal : toujours le Buffle deja possede (le tutoriel ne debloque aucune espece)",
+		Guide.lessonSpecies({ "Buffalo" }) == "Buffalo"
+			and Guide.lessonSpecies({ "Buffalo", "Ostrich" }) == "Buffalo"
+			and Guide.lessonSpecies({}) == "Buffalo"
+			and Guide.validLesson("Buffalo")
+			and not Guide.validLesson("Ostrich")
+			and not Guide.validLesson("")
 	)
 	local view = Guide.view(st(2))
 	check(

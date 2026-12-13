@@ -30,7 +30,8 @@ local ok = LevelRewards.migrate(data, {
 			SpeciesCaptured = 99,
 			SpeciesDiscovered = 99,
 			BossDefeated = false,
-			RunMax = {},
+			RunMax = { Distance = 600 }, -- tables v95 : niveaux 1-2 de la Savane = courses de 300 et 500 m
+			RunCounts = { Distance = { ["300"] = 1, ["500"] = 1 }, Swaps = {} },
 			HabitatLevels = { 2 },
 			VariantsDiscovered = 0,
 			CoinsEarned = 0,

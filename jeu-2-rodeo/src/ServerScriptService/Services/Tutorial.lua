@@ -95,7 +95,7 @@ end
 local function cheapestUpgrade(state)
 	local best = nil
 	local list = table.clone(Hub.StarterSpecies)
-	if state.Species ~= "" then
+	if Guide.validLesson(state.Species) and not table.find(list, state.Species) then
 		table.insert(list, state.Species)
 	end
 	for _, id in ipairs(list) do
@@ -186,9 +186,11 @@ end
 function Tutorial.lesson(player, persist): string
 	local data = DataService.data(player)
 	local state = Tutorial.state(player) or Guide.new()
-	if state.Species ~= "" then
+	if Guide.validLesson(state.Species) then
 		return state.Species
 	end
+	-- R3 (v95) : le tutoriel ne debloque aucune autre espece : lecon = Buffle (deja possede), meme si un ancien
+	-- tutoriel en cours avait memorise une autre espece
 	local species = Guide.lessonSpecies(data and data.Discovered or {})
 	if persist and data and Tutorial.enabled() then
 		store(player, Guide.withSpecies(state, species))

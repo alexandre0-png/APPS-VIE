@@ -454,6 +454,15 @@ local GameConfig = {
 		ProgressCarry = 0.25,
 		OwnedBoost = 1, -- V2 : plus de sur-proposition d'une variante deja possedee (elle ralentissait la collection)
 		BossUnlockRatio = 0.7, -- 7 variantes sur 9 (regle : 7 variétés d'une même espèce) : la mission boss devient disponible
+		-- Retour v95 (R9) : variantes rares au debut, plus frequentes loin et avec le niveau. Facteur des variantes non
+		-- communes = StartScale + (1 - StartScale) x progression^StartCurve (Variants.earlyScale) : ~85 % de variantes de base
+		-- au depart d'un nouveau joueur (42 % avant), ~30 % a progression pleine (inchange). LevelCarry : progression en plus
+		-- par niveau d'exploration de l'ile courante. FullUnlockSpecies : avant une premiere ile terminee ou ce nombre
+		-- d'especes possedees, seules la base et la premiere variante Insolite de chaque espece apparaissent (Variants.gateFor).
+		StartScale = 0.12,
+		StartCurve = 1.5,
+		LevelCarry = 0.03,
+		FullUnlockSpecies = 8,
 	},
 
 	-- Boss Lion ancestral : seule la distance de la mission boss est lue (le combat est decrit par LionBoss / BossDefs).

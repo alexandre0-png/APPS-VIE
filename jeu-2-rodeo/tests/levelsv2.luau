@@ -87,23 +87,23 @@ check(
 )
 -- quelques valeurs du document (section 3)
 check(
-	"Savane 2 : 7 explorations, 1 habitat niveau 2",
+	"Savane 2 : 5 explorations, 1 habitat niveau 2 (tables v95)",
 	(function()
 		local ok1, ok2 = false, false
 		for _, o in ipairs(Tables.Savanna.Levels[2].Objectives) do
-			ok1 = ok1 or (o.Kind == "Explorations" and o.Target == 7)
+			ok1 = ok1 or (o.Kind == "Explorations" and o.Target == 5)
 			ok2 = ok2 or (o.Kind == "HabitatsAtLevel" and o.Target == 1 and o.Min == 2)
 		end
 		return ok1 and ok2
 	end)()
 )
 check(
-	"Antique 5 : 65 explorations, 85 000 pieces",
+	"Antique 5 : 220 explorations, 255 000 pieces (tables v95 : x3,4 explorations, x3 pieces)",
 	(function()
 		local a, b = false, false
 		for _, o in ipairs(Tables.Antique.Levels[5].Objectives) do
-			a = a or (o.Kind == "Explorations" and o.Target == 65)
-			b = b or (o.Kind == "CoinsEarned" and o.Target == 85000)
+			a = a or (o.Kind == "Explorations" and o.Target == 220)
+			b = b or (o.Kind == "CoinsEarned" and o.Target == 255000)
 		end
 		return a and b
 	end)()
@@ -218,15 +218,16 @@ end
 do
 	local data = Profile.default()
 	data.LevelClaimed = {}
-	-- Savane : 4 explorations, 3 captures -> niveau 1 seulement
+	-- Savane (tables v95 : intro courte) : 2 explorations, 2 captures, une course de 300 m -> niveau 1 seulement
 	local st = {
-		Explorations = 4,
-		SpeciesCaptured = 3,
-		SpeciesDiscovered = 3,
+		Explorations = 2,
+		SpeciesCaptured = 2,
+		SpeciesDiscovered = 2,
 		VariantsDiscovered = 0,
 		CoinsEarned = 0,
 		BossDefeated = false,
 		RunMax = {},
+		RunCounts = { Distance = { ["300"] = 1 }, Swaps = {} },
 		HabitatLevels = {},
 	}
 	local function ctx()
@@ -241,7 +242,8 @@ do
 	local g = LevelRewards.process(data, ctx())
 	check("process : niveau 1 verse (150)", #g == 1 and g[1].Level == 1 and data.Coins == 150)
 	check("process : idempotent (rappel = rien)", #LevelRewards.process(data, ctx()) == 0 and data.Coins == 150)
-	st.Explorations, st.SpeciesDiscovered = 7, 6
+	st.Explorations, st.SpeciesDiscovered, st.SpeciesCaptured = 5, 4, 3
+	st.RunCounts.Distance["500"] = 1
 	g = LevelRewards.process(data, ctx())
 	check("process : niveau 2 refuse sans habitat niveau 2", #g == 0 and data.Coins == 150)
 	st.HabitatLevels = { 2 }
@@ -251,14 +253,22 @@ do
 		#g == 1 and g[1].Level == 2 and data.Coins == 400 and data.LevelCrates["Amelioree@Savanna"] == 1
 	)
 	-- niveaux enchaines : tout est valide d'un coup, dans l'ordre, une fois chacun
-	st.Explorations, st.SpeciesCaptured, st.SpeciesDiscovered = 20, 8, 10
-	st.RunMax = { DistinctAnimals = 5 }
+	st.Explorations, st.SpeciesCaptured, st.SpeciesDiscovered = 35, 8, 9
+	st.RunMax = { DistinctAnimals = 5, CleanRuns = 5 }
+	st.RunCounts.Distance["1000"] = 4
+	st.VariantsDiscovered = 1
+	st.HabitatLevels = { 2, 2 }
 	st.BossDefeated = false
 	g = LevelRewards.process(data, ctx())
 	check(
-		"process : niveaux 3 et 4 verses d'un coup, le 5 attend le boss",
+		"process : niveaux 3 et 4 verses d'un coup",
 		#g == 2 and g[1].Level == 3 and g[2].Level == 4 and data.Coins == 400 + 400 + 600
 	)
+	st.Explorations, st.SpeciesCaptured, st.SpeciesDiscovered = 70, 9, 10
+	st.RunMax.DistinctAnimals = 6
+	st.RunCounts.Distance["1500"] = 3
+	st.VariantsDiscovered, st.CoinsEarned = 3, 12000
+	check("process : le niveau 5 attend le boss", #LevelRewards.process(data, ctx()) == 0 and data.Coins == 1400)
 	st.BossDefeated = true
 	g = LevelRewards.process(data, ctx())
 	check(
@@ -277,7 +287,8 @@ do
 		SpeciesCaptured = 10,
 		SpeciesDiscovered = 10,
 		BossDefeated = true,
-		RunMax = { DistinctAnimals = 9 },
+		RunMax = { DistinctAnimals = 9, Distance = 5000 },
+		RunCounts = { Distance = { ["300"] = 99, ["500"] = 99, ["1000"] = 99, ["1500"] = 99 }, Swaps = {} },
 		HabitatLevels = {},
 		VariantsDiscovered = 0,
 		CoinsEarned = 0,

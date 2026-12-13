@@ -183,56 +183,61 @@ LEVEL_CRATE = [None, "Amelioree", "Rare", "Rare", "Legendaire"]
 # seconde chance ; VAR variantes non normales ; COINS pieces gagnees en course sur l'ile ; HAB cible habitats de l'ile
 # au niveau >= param ; BOSS boss final vaincu.
 LEVELS = {
+    # Retour v95 (R12 + complement) : intro RAIDE (Savane 1-3 en quelques courses, objectifs courts et clairs), puis
+    # nettement plus long : chaque ile apres la Savane demande ~3,5 fois plus d'explorations qu'avant (V2), pieces x3,
+    # explorations longues x2. Especes : la Savane suit SpawnProgression (niveau 1 = Buffle + Zebre seulement).
     "Savane": [
-        ("Decouverte", [("EXPL", 4), ("CAPT", 3)]),
-        ("Exploration", [("SEEN", 6), ("EXPL", 7), ("HAB", 1, 2)]),
-        ("Aventurier", [("EXPL", 10), ("CAPT", 6)]),
-        ("Expert", [("SEEN", 9), ("RIDE", 1, 5), ("EXPL", 15)]),
-        ("Maitre de la savane", [("SEEN", 10), ("CAPT", 8), ("EXPL", 20), ("BOSS", 1)]),
+        ("Decouverte", [("EXPL", 2), ("CAPT", 2), ("DISTRUNS", 1, 300)]),
+        ("Exploration", [("EXPL", 5), ("SEEN", 4), ("CAPT", 3), ("DISTRUNS", 1, 500), ("HAB", 1, 2)]),
+        ("Aventurier", [("EXPL", 12), ("SEEN", 6), ("CAPT", 5), ("RIDE", 1, 4), ("DISTRUNS", 2, 1000)]),
+        ("Expert", [("EXPL", 35), ("SEEN", 9), ("CAPT", 8), ("RIDE", 1, 5), ("DISTRUNS", 4, 1000), ("CLEAN", 5),
+                    ("VAR", 1), ("HAB", 2, 2)]),
+        ("Maitre de la savane", [("EXPL", 70), ("SEEN", 10), ("CAPT", 9), ("RIDE", 1, 6), ("DISTRUNS", 3, 1500),
+                                 ("VAR", 3), ("COINS", 12000), ("BOSS", 1)]),
     ],
     "Jungle": [
-        ("Sous la canopee", [("EXPL", 5), ("SEEN", 4), ("CAPT", 3), ("RIDE", 1, 4), ("COINS", 750)]),
-        ("Riviere aux hippopotames", [("EXPL", 10), ("SEEN", 6), ("CAPT", 5), ("RIDE", 1, 5), ("COINS", 2000),
-                                      ("DISTRUNS", 2, 1000), ("HAB", 1, 2)]),
-        ("Lianes et marais", [("EXPL", 15), ("SEEN", 10), ("CAPT", 7), ("RIDE", 1, 6), ("COINS", 4000),
-                              ("DISTRUNS", 3, 1500), ("SURV", 1, 45)]),
-        ("Coeur de la jungle", [("EXPL", 25), ("CAPT", 9), ("SWAPRUNS", 5, 7), ("RIDE", 1, 7), ("COINS", 7500),
-                                ("DISTRUNS", 5, 2000), ("CLEAN", 3), ("VAR", 3), ("HAB", 2, 3)]),
-        ("L'anaconda ancestrale", [("EXPL", 40), ("SEEN", 10), ("CAPT", 10), ("RIDE", 1, 8), ("COINS", 12000),
-                                   ("DISTRUNS", 5, 3000), ("SWAPRUNS", 3, 10), ("VAR", 5), ("BOSS", 1)]),
+        ("Sous la canopee", [("EXPL", 18), ("SEEN", 4), ("CAPT", 3), ("RIDE", 1, 4), ("COINS", 2250)]),
+        ("Riviere aux hippopotames", [("EXPL", 40), ("SEEN", 6), ("CAPT", 5), ("RIDE", 1, 5), ("COINS", 6000),
+                                      ("DISTRUNS", 4, 1000), ("HAB", 1, 2)]),
+        ("Lianes et marais", [("EXPL", 70), ("SEEN", 10), ("CAPT", 7), ("RIDE", 1, 6), ("COINS", 12000),
+                              ("DISTRUNS", 6, 1500), ("SURV", 1, 45)]),
+        ("Coeur de la jungle", [("EXPL", 105), ("CAPT", 9), ("SWAPRUNS", 10, 7), ("RIDE", 1, 7), ("COINS", 22500),
+                                ("DISTRUNS", 10, 2000), ("CLEAN", 8), ("VAR", 3), ("HAB", 2, 3)]),
+        ("L'anaconda ancestrale", [("EXPL", 160), ("SEEN", 10), ("CAPT", 10), ("RIDE", 1, 8), ("COINS", 36000),
+                                   ("DISTRUNS", 10, 3000), ("SWAPRUNS", 6, 10), ("VAR", 5), ("BOSS", 1)]),
     ],
     "Montagne": [
-        ("Contreforts", [("EXPL", 5), ("SEEN", 4), ("CAPT", 3), ("COINS", 1500)]),
-        ("Cols venteux", [("EXPL", 12), ("SEEN", 6), ("CAPT", 5), ("RIDE", 1, 5), ("DISTRUNS", 2, 1500),
-                          ("COINS", 4500), ("HAB", 1, 3)]),
-        ("Glaciers suspendus", [("EXPL", 20), ("SEEN", 8), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 3, 2000),
-                                ("SURV", 1, 60), ("COINS", 9000)]),
-        ("Crete des aigles", [("EXPL", 32), ("CAPT", 8), ("SWAPRUNS", 5, 7), ("DISTRUNS", 5, 2000), ("VAR", 4),
-                              ("COINS", 16000), ("HAB", 3, 3)]),
-        ("L'aigle ancestral", [("EXPL", 45), ("SEEN", 9), ("CAPT", 8), ("RIDE", 1, 7), ("DISTRUNS", 5, 2500),
-                               ("VAR", 6), ("COINS", 24000), ("BOSS", 1)]),
+        ("Contreforts", [("EXPL", 18), ("SEEN", 4), ("CAPT", 3), ("COINS", 4500)]),
+        ("Cols venteux", [("EXPL", 40), ("SEEN", 6), ("CAPT", 5), ("RIDE", 1, 5), ("DISTRUNS", 4, 1500),
+                          ("COINS", 13500), ("HAB", 1, 3)]),
+        ("Glaciers suspendus", [("EXPL", 70), ("SEEN", 8), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 6, 2000),
+                                ("SURV", 1, 60), ("COINS", 27000)]),
+        ("Crete des aigles", [("EXPL", 110), ("CAPT", 8), ("SWAPRUNS", 10, 7), ("DISTRUNS", 10, 2000), ("VAR", 4),
+                              ("COINS", 48000), ("HAB", 3, 3)]),
+        ("L'aigle ancestral", [("EXPL", 160), ("SEEN", 9), ("CAPT", 8), ("RIDE", 1, 7), ("DISTRUNS", 10, 2500),
+                               ("VAR", 6), ("COINS", 72000), ("BOSS", 1)]),
     ],
     "Neige": [
-        ("Premieres neiges", [("EXPL", 6), ("SEEN", 4), ("CAPT", 4), ("COINS", 5000)]),
-        ("La banquise", [("EXPL", 14), ("SEEN", 7), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 2, 2000),
-                         ("COINS", 12000), ("HAB", 2, 3)]),
-        ("Aurores", [("EXPL", 25), ("SEEN", 9), ("CAPT", 7), ("RIDE", 1, 7), ("DISTRUNS", 3, 2500),
-                     ("SURV", 1, 75), ("COINS", 25000)]),
-        ("Blizzard", [("EXPL", 38), ("CAPT", 9), ("SWAPRUNS", 5, 8), ("DISTRUNS", 5, 3000), ("VAR", 5),
-                      ("CLEAN", 5), ("COINS", 40000), ("HAB", 3, 4)]),
-        ("L'ours polaire ancestral", [("EXPL", 55), ("SEEN", 10), ("CAPT", 9), ("RIDE", 1, 8), ("DISTRUNS", 5, 3500),
-                                      ("VAR", 7), ("COINS", 60000), ("BOSS", 1)]),
+        ("Premieres neiges", [("EXPL", 20), ("SEEN", 4), ("CAPT", 4), ("COINS", 15000)]),
+        ("La banquise", [("EXPL", 50), ("SEEN", 7), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 4, 2000),
+                         ("COINS", 36000), ("HAB", 2, 3)]),
+        ("Aurores", [("EXPL", 85), ("SEEN", 9), ("CAPT", 7), ("RIDE", 1, 7), ("DISTRUNS", 6, 2500),
+                     ("SURV", 1, 75), ("COINS", 75000)]),
+        ("Blizzard", [("EXPL", 130), ("CAPT", 9), ("SWAPRUNS", 10, 8), ("DISTRUNS", 10, 3000), ("VAR", 5),
+                      ("CLEAN", 12), ("COINS", 120000), ("HAB", 3, 4)]),
+        ("L'ours polaire ancestral", [("EXPL", 190), ("SEEN", 10), ("CAPT", 9), ("RIDE", 1, 8), ("DISTRUNS", 10, 3500),
+                                      ("VAR", 7), ("COINS", 180000), ("BOSS", 1)]),
     ],
     "Antique": [
-        ("Les ruines", [("EXPL", 6), ("SEEN", 4), ("CAPT", 4), ("COINS", 7000)]),
-        ("La Grande Muraille", [("EXPL", 16), ("SEEN", 7), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 2, 2500),
-                                ("COINS", 18000), ("HAB", 2, 3)]),
-        ("Le temple", [("EXPL", 30), ("SEEN", 9), ("CAPT", 8), ("RIDE", 1, 7), ("DISTRUNS", 3, 3000),
-                       ("SURV", 1, 90), ("COINS", 35000)]),
-        ("Le labyrinthe", [("EXPL", 45), ("CAPT", 9), ("SWAPRUNS", 5, 9), ("DISTRUNS", 5, 3500), ("VAR", 6),
-                           ("COINS", 55000), ("HAB", 4, 4)]),
-        ("L'hydre ancestrale", [("EXPL", 65), ("SEEN", 11), ("CAPT", 10), ("RIDE", 1, 8), ("DISTRUNS", 5, 4000),
-                                ("VAR", 8), ("COINS", 85000), ("BOSS", 1)]),
+        ("Les ruines", [("EXPL", 22), ("SEEN", 4), ("CAPT", 4), ("COINS", 21000)]),
+        ("La Grande Muraille", [("EXPL", 55), ("SEEN", 7), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 4, 2500),
+                                ("COINS", 54000), ("HAB", 2, 3)]),
+        ("Le temple", [("EXPL", 100), ("SEEN", 9), ("CAPT", 8), ("RIDE", 1, 7), ("DISTRUNS", 6, 3000),
+                       ("SURV", 1, 90), ("COINS", 105000)]),
+        ("Le labyrinthe", [("EXPL", 150), ("CAPT", 9), ("SWAPRUNS", 10, 9), ("DISTRUNS", 10, 3500), ("VAR", 6),
+                           ("COINS", 165000), ("HAB", 4, 4)]),
+        ("L'hydre ancestrale", [("EXPL", 220), ("SEEN", 11), ("CAPT", 10), ("RIDE", 1, 8), ("DISTRUNS", 10, 4000),
+                                ("VAR", 8), ("COINS", 255000), ("BOSS", 1)]),
     ],
 }
 
@@ -504,7 +509,7 @@ def simulate_run(rng, st, profile):
     st.best_ride = max(st.best_ride, len(rides) + (1 if ncap < len(pool) else 0))
     st.best_surv = max(st.best_surv, duration)
     st.clean += 1  # aucune seconde chance dans la simulation
-    for thr in (1000, 1500, 2000, 2500, 3000, 3500, 4000):
+    for thr in (300, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000):
         if d >= thr:
             st.distruns[thr] = st.distruns.get(thr, 0) + 1
     for k in (7, 8, 9, 10):
