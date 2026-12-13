@@ -474,6 +474,66 @@ function BoatFactory.mountDeckProps(props, rows: number, zone: string?, base: Ve
 	return placed
 end
 
+-- Arriere-plan du zoo (ZooDeck.backdropPlan) : ilots flottants au-dela de la proue, tuile du biome et batiments de l'ile
+-- la plus avancee (Assets.Tiles / Buildings / Decor). Chaque modele passe le garde-fou (Structure : plus grande dimension
+-- XZ +-3 % ; Decor : hauteur) ; absent ou hors gabarit => repli procedural (ZooDeck.isletFallback / itemFallback, jamais
+-- plus de pieces que le modele). Tout est decor (ni collision, ni requete, ni contact). Retour : modeles approuves poses.
+function BoatFactory.mountBackdrop(backdrop, rows: number, zone: string?, base: Vector3): number
+	local placed = 0
+	local islets = ZooDeck.backdropPlan(rows, zone)
+	for i, islet in ipairs(islets) do
+		local holder = Instance.new("Model")
+		holder.Name = "Islet" .. i
+		holder:SetAttribute("Tile", islet.Tile)
+		local tile, longest =
+			BoatFactory.approvedModel(Assets.Tiles and Assets.Tiles[islet.Tile], ZooDeck.IsletSpan, "Tile")
+		if tile then
+			local h = ZooDeck.plinthTop(islet.Tile, longest or ZooDeck.IsletSpan)
+			tile:PivotTo(CFrame.new(base + Vector3.new(islet.x, islet.Top - h, islet.z)))
+			AssetLoader.asDecor(tile)
+			tile.Parent = holder
+			placed += 1
+		else
+			makeAll(holder, ZooDeck.isletFallback(islet), base)
+		end
+		for _, item in ipairs(islet.Items) do
+			local group = Assets[item.Group]
+			local id = type(group) == "table" and group[item.Key] or nil
+			local model
+			if type(id) == "number" then
+				if item.Family == "Structure" then
+					model = BoatFactory.approvedModel(id, item.Target, "Bld_" .. item.Key)
+				else
+					model = AssetLoader.guard(AssetLoader.clone(id), item.Family, {
+						Id = id,
+						Target = item.Target,
+						FrontAxis = Assets.ModelFront,
+					})
+				end
+			end
+			if model then
+				model.Name = "Bld_" .. item.Key
+				model:PivotTo(
+					CFrame.new(base + Vector3.new(islet.x + item.dx, islet.Top, islet.z + item.dz))
+						* CFrame.Angles(0, math.pi, 0) -- facade vers la camera (+Z)
+				)
+				AssetLoader.asDecor(model)
+				model.Parent = holder
+				placed += 1
+			else
+				local fallback = Instance.new("Model")
+				fallback.Name = "Fallback_" .. item.Key
+				makeAll(fallback, ZooDeck.itemFallback(islet, item), base)
+				fallback.Parent = holder
+			end
+		end
+		holder.Parent = backdrop
+	end
+	backdrop:SetAttribute("Islets", #islets)
+	backdrop:SetAttribute("Placed", placed)
+	return placed
+end
+
 -- origin : point de la coque (y = hauteur de vol). Entries = { {Zone, Species, Captured, Level, Empty} } (Progress.hubLayout).
 function BoatFactory.build(origin: Vector3, tier: number, entries)
 	local model = Instance.new("Model")
@@ -532,6 +592,11 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 	pcall(BoatFactory.mountDeckProps, props, rows, ZooDeck.mainZone(list), base)
 	props.Parent = model
 
+	local backdrop = Instance.new("Model")
+	backdrop.Name = "Backdrop" -- ilots flottants au-dela de la proue (batiments de l'ile la plus avancee)
+	pcall(BoatFactory.mountBackdrop, backdrop, rows, ZooDeck.mainZone(list), base)
+	backdrop.Parent = model
+
 	model:SetAttribute("BoatSource", art and "blender" or "procedural")
 	model:SetAttribute("DeckY", deckY)
 	model:SetAttribute("PenCount", penCount)
@@ -576,7 +641,7 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 	model:SetAttribute("FreePens", free)
 	-- pieces de la scene (hors animaux et visiteurs, modeles approuves) : comparees au budget ZooDeck ([HubDiag])
 	local partCount = 0
-	local scene = { BoatHull = true, LaunchCannon = true, Sky = true, Pen = true, DeckProps = true }
+	local scene = { BoatHull = true, LaunchCannon = true, Sky = true, Pen = true, DeckProps = true, Backdrop = true }
 	for _, child in ipairs(model:GetChildren()) do
 		if scene[child.Name] then
 			for _, d in ipairs(child:GetDescendants()) do

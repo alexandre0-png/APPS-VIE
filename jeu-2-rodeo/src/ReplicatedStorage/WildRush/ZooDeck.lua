@@ -603,7 +603,7 @@ end
 -- (tuile du biome de l'ile la plus avancee) a droite, tonneaux pres de l'etal. Target = plus grande dimension XZ (studs,
 -- famille Structure) ou hauteur (famille Decor). Repere de la coque (y = pont). Tout ou rien n'est requis : chaque modele
 -- absent est simplement omis (le pont reste celui du bateau).
-ZooDeck.PropsBudget = 20
+ZooDeck.PropsBudget = 18 -- etal 7 + tonneaux 2 + tuile <= 5 + tour de guet 4 (manifest_decor.json ; ancien plafond 20)
 ZooDeck.TileTop = 2.1 -- dessus des tuiles (m) : socle de la tour de guet
 ZooDeck.TileSpan = { grass = 4.46, sand = 4.02, ice = 4.22, water = 4.0 } -- plus grande dimension XZ (m, manifest)
 ZooDeck.TileOfZone = {
@@ -664,12 +664,152 @@ function ZooDeck.plinthTop(tile: string, longest: number): number
 	return ZooDeck.TileTop * math.max(finite(longest, 0), 0) / span
 end
 
--- Budget total de la scene du zoo pour n enclos (bateau + ciel + canon + decor du pont + parcelles au niveau max).
+-- ARRIERE-PLAN DU ZOO (Assets.Buildings / Tiles / Decor, lot art3) ------------------------------------------------------------
+-- Deux ilots flottants AU-DELA DE LA PROUE (la camera du zoo est du cote +Z et regarde vers -Z : c'est le fond de l'image),
+-- un de chaque cote de l'axe du canon (|x| - demi-ilot >= BackdropClearX : le tir et la proue restent degages), un peu
+-- sous le pont (dessus de l'ilot a BackdropTop). Chaque ilot = une tuile du biome (Structure, plus grande dimension XZ =
+-- IsletSpan) portant un ou deux batiments de l'ile la plus avancee (ZooDeck.mainZone) : saloon et moulin en savane (ferme),
+-- grange et arche en jungle, abri et sapin enneige en glacier / polaire, temple, arche et pyramide en antique, phare en
+-- aquatique. Repli : tuile absente => bloc d'ilot procedural (2 pieces) ; batiment absent => maisonnette procedurale
+-- (2 pieces) ; jamais plus de pieces que le modele (BackdropParts = manifest_decor.json). Budget : BackdropBudget.
+ZooDeck.BackdropBudget = 19
+ZooDeck.IsletSpan = 18
+ZooDeck.BackdropTop = -4
+ZooDeck.BackdropClearX = 26
+ZooDeck.FallbackParts = 2 -- repli procedural d'une tuile ou d'un batiment
+-- Pieces de chaque modele (manifest_decor.json, verifie par tests/art_pose.luau).
+ZooDeck.BackdropParts = {
+	sand = 3,
+	grass = 5,
+	ice = 3,
+	water = 3,
+	saloon = 7,
+	windmill = 6,
+	barn = 6,
+	ruin_arch = 3,
+	shelter = 5,
+	temple = 4,
+	pyramid = 5,
+	lighthouse = 7,
+	pine_snow = 4,
+}
+-- Ilots par zone : Tile (cle Assets.Tiles), Items = { Group, Key, Family (Structure : Target = plus grande dimension XZ ;
+-- Decor : Target = hauteur), dx / dz sur l'ilot (studs), Half = demi-emprise XZ maximale apres mise a l'echelle }.
+local function bld(key, target, dx, dz, half)
+	return { Group = "Buildings", Key = key, Family = "Structure", Target = target, dx = dx, dz = dz, Half = half }
+end
+local SNOWY = {
+	{ Tile = "ice", Items = { bld("shelter", 8, 0, 0, 4) } },
+	{
+		Tile = "ice",
+		Items = { { Group = "Decor", Key = "pine_snow", Family = "Decor", Target = 10, dx = 0, dz = 0, Half = 4.2 } },
+	},
+}
+ZooDeck.BackdropOfZone = {
+	Savanna = {
+		{ Tile = "sand", Items = { bld("saloon", 10, 0, 0, 5) } },
+		{ Tile = "sand", Items = { bld("windmill", 7, 0, 0, 3.6) } },
+	},
+	Jungle = {
+		{ Tile = "grass", Items = { bld("barn", 10, 0, 0, 5) } },
+		{ Tile = "grass", Items = { bld("ruin_arch", 8, 0, 0, 4) } },
+	},
+	Glacier = SNOWY,
+	Polar = SNOWY,
+	Arctic = SNOWY,
+	Antique = {
+		{ Tile = "sand", Items = { bld("temple", 9, -3.5, 0, 4.5), bld("ruin_arch", 6, 5, 0, 3) } },
+		{ Tile = "sand", Items = { bld("pyramid", 11, 0, 0, 5.6) } },
+	},
+	Aquatic = {
+		{ Tile = "water", Items = { bld("lighthouse", 7, 0, 0, 3.6) } },
+		{ Tile = "sand", Items = { bld("shelter", 8, 0, 0, 4) } },
+	},
+}
+
+-- Cout en pieces d'un ilot (modeles approuves ; le repli procedural en coute toujours moins ou autant).
+function ZooDeck.isletParts(islet: any): number
+	if type(islet) ~= "table" then
+		return 0
+	end
+	local n = ZooDeck.BackdropParts[islet.Tile] or ZooDeck.FallbackParts
+	for _, it in ipairs(islet.Items or {}) do
+		n += ZooDeck.BackdropParts[it.Key] or ZooDeck.FallbackParts
+	end
+	return n
+end
+
+-- Plan de l'arriere-plan pour `rows` rangees et la zone de l'ile la plus avancee : ilots { Tile, Items, x, z, Top }
+-- (repere de la coque, y = pont), retenus dans l'ordre tant que le total tient dans BackdropBudget.
+function ZooDeck.backdropPlan(rows: number, zone: string?)
+	local d = ZooDeck.deck(rows)
+	local list = ZooDeck.BackdropOfZone[zone or ""] or ZooDeck.BackdropOfZone.Savanna
+	local anchors = {
+		{ x = -(ZooDeck.BackdropClearX + ZooDeck.IsletSpan / 2 + 1), z = d.ProwTip - 24 },
+		{ x = ZooDeck.BackdropClearX + ZooDeck.IsletSpan / 2 + 3, z = d.ProwTip - 34 },
+	}
+	local out, used = {}, 0
+	for i, islet in ipairs(list) do
+		local a = anchors[i]
+		local cost = ZooDeck.isletParts(islet)
+		if a and used + cost <= ZooDeck.BackdropBudget then
+			used += cost
+			table.insert(out, { Tile = islet.Tile, Items = islet.Items, x = a.x, z = a.z, Top = ZooDeck.BackdropTop })
+		end
+	end
+	return out, used
+end
+
+-- Repli procedural d'une tuile d'ilot (dessus a islet.Top, epaisseur de la tuile a l'echelle) : 2 pieces.
+local TILE_COLORS = {
+	sand = { { 222, 200, 140 }, { 170, 130, 86 } },
+	grass = { { 126, 184, 92 }, { 132, 100, 70 } },
+	ice = { { 226, 238, 248 }, { 150, 180, 206 } },
+	water = { { 112, 190, 230 }, { 150, 130, 100 } },
+}
+function ZooDeck.isletFallback(islet: any)
+	local list = {}
+	local cols = TILE_COLORS[islet.Tile] or TILE_COLORS.sand
+	local span = ZooDeck.IsletSpan
+	local h = ZooDeck.plinthTop(islet.Tile, span)
+	spec(list, "IsletTop", { span, 1.2, span }, { islet.x, islet.Top - 0.6, islet.z }, cols[1], { M = "Grass" })
+	spec(
+		list,
+		"IsletRock",
+		{ span - 3, h - 1.2, span - 3 },
+		{ islet.x, islet.Top - 1.2 - (h - 1.2) / 2, islet.z },
+		cols[2],
+		{
+			M = "Rock",
+		}
+	)
+	return list
+end
+
+-- Repli procedural d'un batiment (ou d'un arbre) pose sur l'ilot : 2 pieces (murs + toit, ou tronc + feuillage).
+function ZooDeck.itemFallback(islet: any, item: any)
+	local list = {}
+	local x, z, y = islet.x + item.dx, islet.z + item.dz, islet.Top
+	local w = item.Half * 1.6
+	if item.Family == "Decor" then
+		spec(list, "TreeTrunk", { 1.2, item.Target * 0.35, 1.2 }, { x, y + item.Target * 0.175, z }, C.Trunk)
+		spec(list, "TreeLeaf", { w, item.Target * 0.65, w }, { x, y + item.Target * 0.675, z }, { 90, 130, 104 })
+	else
+		local h = math.max(item.Target * 0.5, 3)
+		spec(list, "HouseWall", { w, h, w * 0.8 }, { x, y + h / 2, z }, C.Wall)
+		spec(list, "HouseRoof", { w + 1, 1.2, w * 0.8 + 1 }, { x, y + h + 0.6, z }, C.Roof)
+	end
+	return list
+end
+
+-- Budget total de la scene du zoo pour n enclos (bateau + ciel + canon + decor du pont + arriere-plan + parcelles au
+-- niveau max).
 function ZooDeck.partBudget(n: number): number
 	return ZooDeck.BoatBudget
 		+ ZooDeck.SkyBudget
 		+ ZooDeck.CannonBudget
 		+ ZooDeck.PropsBudget
+		+ ZooDeck.BackdropBudget
 		+ ZooDeck.slots(n) * ZooDeck.PenBudget
 end
 

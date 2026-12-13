@@ -45,6 +45,12 @@ do
 	decorFolder.Name = "WildRushDecor"
 	decorFolder.Parent = ReplicatedStorage
 	local decorIds = table.clone(Assets.Decor)
+	-- props et tuiles de sol de la course (Scenery.assetFor : "prop_" / "tile_" .. cle) ; absents => recettes procedurales
+	for prefix, group in pairs({ prop_ = Assets.Props, tile_ = Assets.Tiles }) do
+		for key, id in pairs(type(group) == "table" and group or {}) do
+			decorIds[prefix .. key] = id
+		end
+	end
 	if type(Assets.Ambient) == "table" and type(Assets.Ambient.Bird) == "number" then
 		decorIds.AmbientBird = Assets.Ambient.Bird -- oiseau perche (AmbientFauna, client) ; absent => oiseau procedural
 	end

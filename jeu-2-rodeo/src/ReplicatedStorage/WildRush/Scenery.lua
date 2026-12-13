@@ -17,16 +17,19 @@ local Segments
 local GameConfig
 local Canyon
 local AssetGauge
+local Assets
 if script and script.Parent then
 	Segments = require(script.Parent:WaitForChild("Segments"))
 	GameConfig = require(script.Parent:WaitForChild("GameConfig"))
 	Canyon = require(script.Parent:WaitForChild("Canyon"))
 	AssetGauge = require(script.Parent:WaitForChild("AssetGauge"))
+	Assets = require(script.Parent:WaitForChild("Assets"))
 else
 	Segments = require("./Segments")
 	GameConfig = require("./GameConfig")
 	Canyon = require("./Canyon")
 	AssetGauge = require("./AssetGauge")
+	Assets = require("./Assets")
 end
 
 local Scenery = {}
@@ -84,6 +87,43 @@ function Scenery.assetMaxFoot(kind, scale: number): number
 	return math.min(math.max(kind.R * 2 * scale * 3, 6), Scenery.AssetMaxFootprint)
 end
 
+-- Hauteur visee par le garde-fou pour le modele d'un type (AssetH : tuile enfoncee ; sinon hauteur de la recette).
+function Scenery.assetTarget(kind, scale: number): number
+	return (kind.AssetH or kind.H) * scale
+end
+
+-- Enfoncement du modele sous le sol de l'objet (studs) : 0 sauf tuiles de sol (Sink).
+function Scenery.assetSink(kind, scale: number): number
+	return (kind.Sink or 0) * scale
+end
+
+-- Nom du modele approuve d'un type dans ReplicatedStorage.WildRushDecor pour une zone, ou nil (forme procedurale) :
+-- Assets.Decor (Biomes[zone].Assets : nom = cle), Assets.Props (PropAssets : "prop_" .. cle) ou Assets.Tiles (GroundTile,
+-- Tile : "tile_" .. cle). Les copies sont faites par le serveur (WildRushServer, dossier WildRushDecor).
+function Scenery.assetFor(zone: string?, kindName: string?): string?
+	local biome = zone and Scenery.Biomes[zone]
+	local kind = kindName and Scenery.Kinds[kindName]
+	if not biome or not kind or not kind.Asset then
+		return nil
+	end
+	-- id approuve requis (sinon le serveur n'a rien copie : recette procedurale, sans attente inutile)
+	local function approved(group, key)
+		return key ~= nil and type(group) == "table" and type(group[key]) == "number"
+	end
+	local key = biome.Assets and biome.Assets[kindName]
+	if key then
+		return approved(Assets.Decor, key) and key or nil
+	end
+	key = biome.PropAssets and biome.PropAssets[kindName]
+	if key then
+		return approved(Assets.Props, key) and "prop_" .. key or nil
+	end
+	if kindName == "GroundTile" and approved(Assets.Tiles, biome.Tile) then
+		return "tile_" .. biome.Tile
+	end
+	return nil
+end
+
 -- Mobile : ecran tactile sans clavier.
 function Scenery.isMobile(touch, keyboard): boolean
 	return touch == true and keyboard ~= true
@@ -131,6 +171,16 @@ local BASE_PALETTE = {
 	-- vautour perche (decor, refonte B R3) : plumage sombre, tete rose
 	Vulture = { 44, 38, 36 },
 	VultureHead = { 226, 142, 140 },
+	-- props de course (repli procedural des modeles Assets.Props / Tiles, lot art3) : bois, foin, toile, braises, metal,
+	-- fleurs de cerisier
+	Wood = { 150, 104, 64 },
+	Wood2 = { 182, 134, 84 },
+	Hay = { 226, 196, 110 },
+	Cloth = { 206, 72, 60 },
+	Ember = { 244, 150, 62 },
+	Metal = { 104, 108, 120 },
+	Blossom = { 236, 170, 196 },
+	Blossom2 = { 248, 204, 218 },
 }
 
 local function palette(overrides)
@@ -195,9 +245,23 @@ Scenery.Biomes = {
 			{ "VultureMound", 1 },
 			{ "RockBig", 1 },
 			{ "DryBush", 2 },
+			-- lot art3 : petite termitiere, ranch du rodeo (cloture, foin, panneau), poids faibles (decor sobre)
+			{ "TermiteSmall", 2 },
+			{ "Fence", 1 },
+			{ "Haybales", 1 },
+			{ "Sign", 1 },
 		},
-		Plane3 = { { "AcaciaSmall", 3 }, { "DryBush", 2 }, { "TermiteMound", 1 }, { "VultureMound", 1 } },
+		Plane3 = {
+			{ "AcaciaSmall", 3 },
+			{ "DryBush", 2 },
+			{ "TermiteMound", 1 },
+			{ "VultureMound", 1 },
+			{ "TermiteTall", 1 },
+			{ "GroundTile", 2 },
+		},
 		Dense = 1,
+		PropAssets = { Fence = "fence", Haybales = "haybales", Sign = "sign" },
+		Tile = "sand",
 		Assets = {
 			AcaciaA = "acacia_a",
 			AcaciaB = "acacia_b",
@@ -208,6 +272,8 @@ Scenery.Biomes = {
 			Baobab = "baobab",
 			GrassTuft = "grass_tuft",
 			Pebble = "pebbles",
+			TermiteSmall = "termite_small",
+			TermiteTall = "termite_tall",
 		},
 	},
 	-- Jungle : parois vertes et vegetales, lianes, arbres denses.
@@ -233,10 +299,12 @@ Scenery.Biomes = {
 			Pebble = { 112, 104, 88 },
 		}),
 		Plane1 = { { "Tuft", 4 }, { "Fern", 3 }, { "Pebble", 2 } },
-		Plane2 = { { "JungleTree", 4 }, { "JungleTreeTall", 3 }, { "Bush", 3 }, { "RockBig", 1 } },
-		Plane3 = { { "JungleTree", 3 }, { "Bush", 2 } },
+		Plane2 = { { "JungleTree", 4 }, { "JungleTreeTall", 3 }, { "Bush", 3 }, { "RockBig", 1 }, { "Crates", 1 } },
+		Plane3 = { { "JungleTree", 3 }, { "Bush", 2 }, { "GroundTile", 1 } },
 		Dense = 1.6,
 		Vines = true,
+		PropAssets = { Crates = "crates" },
+		Tile = "grass",
 		Assets = { RockBig = "rock_a", RockSmall = "rock_b", JungleTreeTall = "palm", Bush = "bush" },
 	},
 	-- Montagnes glacees : roche grise bleutee en strates, neige au sommet, epiceas, pics de glace.
@@ -270,10 +338,19 @@ Scenery.Biomes = {
 			Pebble = { 120, 130, 146 },
 		}),
 		Plane1 = { { "Pebble", 4 }, { "IceChip", 3 }, { "Tuft", 1 } },
-		Plane2 = { { "Pine", 4 }, { "RockBig", 3 }, { "IceSpike", 2 }, { "Snowdrift", 1 } },
-		Plane3 = { { "Pine", 3 }, { "RockBig", 1 } },
+		Plane2 = {
+			{ "Pine", 4 },
+			{ "RockBig", 3 },
+			{ "IceSpike", 2 },
+			{ "Snowdrift", 1 },
+			{ "Minecart", 1 },
+			{ "Campfire", 1 },
+		},
+		Plane3 = { { "Pine", 3 }, { "RockBig", 1 }, { "GroundTile", 2 } },
 		Dense = 1,
 		TopMaterial = "Snow",
+		PropAssets = { Minecart = "minecart", Campfire = "campfire" },
+		Tile = "ice",
 		Assets = { RockBig = "rock_a", RockSmall = "rock_b", Pine = "pine_snow" },
 	},
 	-- Terrains polaires : banquise blanche et bleu clair, congeres, pics de glace.
@@ -307,11 +384,20 @@ Scenery.Biomes = {
 			Pebble = { 168, 194, 220 },
 		}),
 		Plane1 = { { "IceChip", 4 }, { "Pebble", 3 }, { "Tuft", 1 } },
-		Plane2 = { { "Snowdrift", 4 }, { "IceSpike", 4 }, { "RockBig", 2 }, { "Pine", 1 } },
-		Plane3 = { { "Snowdrift", 3 }, { "IceSpike", 2 } },
+		Plane2 = {
+			{ "Snowdrift", 4 },
+			{ "IceSpike", 4 },
+			{ "RockBig", 2 },
+			{ "Pine", 1 },
+			{ "Campfire", 1 },
+			{ "Flag", 1 },
+		},
+		Plane3 = { { "Snowdrift", 3 }, { "IceSpike", 2 }, { "GroundTile", 2 } },
 		Dense = 1,
 		WallMaterial = "Glacier",
 		TopMaterial = "Snow",
+		PropAssets = { Campfire = "campfire", Flag = "flag" },
+		Tile = "ice",
 		Assets = { Pine = "pine_snow" },
 	},
 	-- Antique, Olympe : marbre beige en strates, colonnes et portiques, oliviers.
@@ -338,10 +424,12 @@ Scenery.Biomes = {
 			Pebble = { 204, 188, 152 },
 		}),
 		Plane1 = { { "Pebble", 4 }, { "Tuft", 3 }, { "GrassTuft", 1 } },
-		Plane2 = { { "Pillar", 4 }, { "AcaciaSmall", 3 }, { "Arch", 2 }, { "RockBig", 1 } },
-		Plane3 = { { "Pillar", 2 }, { "AcaciaSmall", 3 } },
+		Plane2 = { { "Pillar", 4 }, { "AcaciaSmall", 3 }, { "Arch", 2 }, { "RockBig", 1 }, { "Barrels", 1 } },
+		Plane3 = { { "Pillar", 2 }, { "AcaciaSmall", 3 }, { "GroundTile", 2 } },
 		Dense = 1,
-		Assets = {},
+		PropAssets = { Barrels = "barrels" },
+		Tile = "grass",
+		Assets = { GrassTuft = "grass_tuft", Pebble = "pebbles" },
 	},
 	-- Antique, Grande Muraille : pierre claire en strates (gradins de la muraille), herbe jade, bambous et pins.
 	GreatWall = {
@@ -365,10 +453,26 @@ Scenery.Biomes = {
 			Pebble = { 132, 128, 118 },
 		}),
 		Plane1 = { { "Tuft", 3 }, { "GrassTuft", 3 }, { "Pebble", 2 } },
-		Plane2 = { { "JungleTreeTall", 3 }, { "Pine", 3 }, { "Arch", 2 }, { "RockBig", 1 } },
-		Plane3 = { { "Mesa", 2 }, { "Pine", 3 } },
+		Plane2 = {
+			{ "JungleTreeTall", 3 },
+			{ "Pine", 3 },
+			{ "Arch", 2 },
+			{ "RockBig", 1 },
+			{ "Cherry", 2 },
+			{ "Flag", 1 },
+		},
+		Plane3 = { { "Mesa", 2 }, { "Pine", 3 }, { "Cherry", 1 }, { "GroundTile", 1 } },
 		Dense = 1,
-		Assets = { RockBig = "rock_a", RockSmall = "rock_b", Pine = "pine" },
+		PropAssets = { Flag = "flag" },
+		Tile = "grass",
+		Assets = {
+			RockBig = "rock_a",
+			RockSmall = "rock_b",
+			Pine = "pine",
+			Cherry = "cherry",
+			GrassTuft = "grass_tuft",
+			Pebble = "pebbles",
+		},
 	},
 	-- EN SOMMEIL (plus en course ; biomes gardes pour les archives et une eventuelle reprise).
 	Desert = {
@@ -391,9 +495,11 @@ Scenery.Biomes = {
 			WallTop = { 226, 170, 110 },
 		}),
 		Plane1 = { { "Pebble", 4 }, { "Tuft", 2 }, { "GrassTuft", 1 } },
-		Plane2 = { { "Cactus", 3 }, { "RockBig", 3 }, { "Arch", 1 }, { "CactusSmall", 2 } },
+		Plane2 = { { "Cactus", 3 }, { "RockBig", 3 }, { "Arch", 1 }, { "CactusSmall", 2 }, { "Cart", 1 } },
 		Plane3 = { { "Cactus", 2 }, { "RockBig", 2 } },
 		Dense = 1,
+		PropAssets = { Cart = "cart" },
+		Tile = "sand",
 		Assets = { RockBig = "rock_b", Cactus = "cactus", CactusSmall = "cactus_small" },
 	},
 	PurpleCanyon = {
@@ -719,6 +825,135 @@ K.Mesa = {
 		P("Block", { 0, 17, 0 }, { 24, 6, 20 }, nil, "Rock2"),
 		P("Block", { 0, 21.5, 0 }, { 18, 3, 15 }, nil, "Cap"),
 	},
+}
+
+-- Lot art3 (decor Blender) : nouveaux types du plan 2 poses par les biomes ; chaque recette est le REPLI procedural (mobile,
+-- modele absent) et reserve l'emprise du modele : rayon de recette >= demi-diagonale du modele a la hauteur H de la recette
+-- (tests/art_pose.luau), donc un modele ne deborde jamais de la place reservee (ni dans un mur, ni dans la zone de jeu).
+K.TermiteSmall = {
+	Asset = true,
+	Plane = 2,
+	Parts = {
+		P("Block", { 0, 0.9, 0 }, { 2.7, 1.8, 2.7 }, nil, "Mound"),
+		P("Block", { 0.2, 2.3, 0.1 }, { 1.4, 1, 1.4 }, nil, "Mound"),
+	},
+}
+K.TermiteTall = {
+	Asset = true,
+	Plane = 2,
+	Scale = { 0.85, 1.05 },
+	Parts = {
+		P("Block", { 0, 2, 0 }, { 5.6, 4, 5.6 }, nil, "Mound"),
+		P("Block", { 0.3, 5.6, 0.2 }, { 3.6, 3.2, 3.6 }, nil, "Mound"),
+		P("Block", { 0.5, 9, 0.3 }, { 2, 4, 2 }, nil, "Mound"),
+	},
+}
+K.Cherry = {
+	Asset = true,
+	Plane = 2,
+	Parts = {
+		P("Block", { 0, 2.5, 0 }, { 1, 5, 1 }, nil, "Trunk"),
+		P("Block", { 0, 5.8, 0 }, { 7.2, 2.4, 4.6 }, nil, "Blossom"),
+		P("Block", { 0, 7.4, 0 }, { 4, 1.2, 3 }, nil, "Blossom2"),
+	},
+}
+-- props (Assets.Props, cles par biome : Biomes[zone].PropAssets)
+K.Barrels = {
+	Asset = true,
+	Plane = 2,
+	Scale = { 0.9, 1.1 },
+	Parts = {
+		P("Block", { -0.6, 0.8, 0 }, { 1.1, 1.6, 1.1 }, nil, "Wood"),
+		P("Block", { 0.5, 0.8, 0.1 }, { 1.1, 1.6, 1.1 }, nil, "Wood"),
+		P("Block", { 0, 2.3, 0 }, { 1, 1.4, 1 }, nil, "Wood2"),
+	},
+}
+K.Crates = {
+	Asset = true,
+	Plane = 2,
+	Scale = { 0.9, 1.1 },
+	Parts = {
+		P("Block", { -0.7, 0.7, 0 }, { 1.4, 1.4, 1.4 }, nil, "Wood"),
+		P("Block", { 0.7, 0.7, 0 }, { 1.4, 1.4, 1.4 }, nil, "Wood2"),
+		P("Block", { -0.3, 1.95, 0 }, { 1.3, 1.3, 1.3 }, nil, "Wood2"),
+	},
+}
+K.Haybales = {
+	Asset = true,
+	Plane = 2,
+	Scale = { 0.9, 1.1 },
+	Parts = {
+		P("Block", { 0, 0.6, 0 }, { 3.5, 1.2, 1.3 }, nil, "Hay"),
+		P("Block", { 0.4, 1.7, 0 }, { 1.6, 1, 1.2 }, nil, "Hay"),
+	},
+}
+K.Fence = {
+	Asset = true,
+	Plane = 2,
+	Scale = { 0.9, 1.1 },
+	Parts = {
+		P("Block", { -2.6, 1, 0 }, { 0.4, 2, 0.4 }, nil, "Wood"),
+		P("Block", { 2.6, 1, 0 }, { 0.4, 2, 0.4 }, nil, "Wood"),
+		P("Block", { 0, 1.3, 0 }, { 5.6, 0.3, 0.25 }, nil, "Wood2"),
+	},
+}
+K.Sign = {
+	Asset = true,
+	Plane = 2,
+	Scale = { 0.9, 1.1 },
+	Parts = {
+		P("Block", { 0, 1.1, 0 }, { 0.35, 2.2, 0.35 }, nil, "Wood"),
+		P("Block", { 0, 2.3, 0 }, { 3.4, 1.4, 0.3 }, nil, "Wood2"),
+	},
+}
+-- feu de camp (lumiere chaude des iles froides ; tient lieu de lanterne : aucun modele de lanterne approuve)
+K.Campfire = {
+	Asset = true,
+	Plane = 2,
+	Scale = { 0.9, 1.1 },
+	Parts = {
+		P("Block", { 0, 0.25, 0 }, { 2.7, 0.5, 2.7 }, nil, "Rock"),
+		P("Block", { 0, 0.9, 0 }, { 0.9, 1.4, 0.9 }, nil, "Ember"),
+	},
+}
+K.Minecart = {
+	Asset = true,
+	Plane = 2,
+	Scale = { 0.9, 1.1 },
+	Parts = {
+		P("Block", { 0, 0.4, 0 }, { 2.6, 0.8, 5.6 }, nil, "Metal"),
+		P("Block", { 0, 1.6, 0 }, { 3.1, 1.6, 6.1 }, nil, "Wood"),
+	},
+}
+K.Cart = {
+	Asset = true,
+	Plane = 2,
+	Scale = { 0.9, 1.1 },
+	Parts = {
+		P("Block", { 0, 1.6, 0 }, { 3.2, 1, 6 }, nil, "Wood"),
+		P("Block", { 0, 0.8, -1 }, { 3.5, 1.6, 1.6 }, nil, "Trunk"),
+		P("Block", { 0, 2.4, -2.8 }, { 3, 1.2, 0.3 }, nil, "Wood2"),
+	},
+}
+K.Flag = {
+	Asset = true,
+	Plane = 2,
+	Scale = { 0.9, 1.1 },
+	Parts = {
+		P("Block", { 0, 2.5, 0 }, { 0.3, 5, 0.3 }, nil, "Wood"),
+		P("Block", { 0.9, 4.2, 0 }, { 1.6, 1, 0.12 }, nil, "Cloth"),
+	},
+}
+-- tuile de sol du biome (Assets.Tiles, cle Biomes[zone].Tile) : dalle plate au ras du sol (repli : une dalle de 0,3) ; le
+-- modele (bloc biseaute de ~3 studs) est mis a la hauteur AssetH puis enfonce de Sink : seul son dessus (0,3) depasse.
+K.GroundTile = {
+	Asset = true,
+	Plane = 2,
+	Flat = true,
+	Scale = { 0.9, 1.1 },
+	AssetH = 3,
+	Sink = 2.7,
+	Parts = { P("Block", { 0, 0.15, 0 }, { 6.2, 0.3, 6.2 }, nil, "Sand") },
 }
 
 -- plan 4 : horizon (anneau qui suit le joueur)
