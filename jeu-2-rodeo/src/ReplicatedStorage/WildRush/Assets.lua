@@ -259,7 +259,7 @@ Assets.Animals = {
 	Panda = 111272485260249, -- v5 (ART BIBLE V3, lot animaux autres)
 	Kirin = 76737660469660,
 	ChineseDragon = 75620082139914,
-	-- Lot ART BIBLE V3 « animaux autres » : especes hors catalogue (modeles prets, inertes tant qu'elles n'y sont pas).
+	-- Lot ART BIBLE V3 « animaux autres » : especes entrees au catalogue le 13/12 (Bison Glacier, Chameau Grande Muraille, Flamant Savane).
 	Bison = 132524050493759,
 	Camel = 134722669298983,
 	Flamingo = 115084604053800,
@@ -401,7 +401,7 @@ Assets.AnimalHeight = {
 	Panda = 5.7,
 	Kirin = 6.4,
 	ChineseDragon = 3.5, -- plafonne : longueur ~11.5 studs
-	-- Lot v5 « animaux autres » (hors catalogue) ; cervides, bouquetin et oryx releves : bois et cornes v5 plus hauts.
+	-- Lot v5 « animaux autres » (au catalogue depuis le 13/12) ; cervides, bouquetin et oryx releves : bois et cornes v5 plus hauts.
 	Bison = 5.0,
 	Camel = 6.5,
 	Flamingo = 5.0,

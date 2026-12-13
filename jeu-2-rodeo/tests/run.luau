@@ -42,7 +42,7 @@ for name, a in pairs(animals) do
 	check(name .. " pouvoir", type(a.Power) == "string" and #a.Power > 0)
 	check(name .. " vitesse <= MaxSpeed apres croissance", Rules.speed(a.Speed, 1e6, cfg) <= cfg.MaxSpeed)
 end
-check("62 especes (31 + 31 originelles des iles 3 a 5)", count == 62)
+check("65 especes (31 + 31 originelles des iles 3 a 5 + Flamant, Bison, Chameau)", count == 65)
 for name, a in pairs(animals) do
 	check(name .. " hauteur de selle", type(a.RideHeight) == "number" and a.RideHeight >= 2 and a.RideHeight < 12)
 end

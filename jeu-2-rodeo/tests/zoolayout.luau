@@ -134,7 +134,7 @@ for _, id in ipairs(ZooData.SpeciesByIsland.Savanna) do
 end
 check("enclos non poses : inaccessibles", Layout.accessibility(s) == 0)
 local n = Layout.autoPlaceAll(s)
-check("10 enclos de la savane places", n == 10)
+check("11 enclos de la savane places (Flamant compris)", n == 11 and #ZooData.SpeciesByIsland.Savanna == 11)
 check("accessibilite 100 % apres plan auto", Layout.accessibility(s) == 1)
 check(
 	"un enclos par espece",

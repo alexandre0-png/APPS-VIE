@@ -29,7 +29,7 @@ local SLEEP = { Dormant = true }
 
 -- espece -> { MinDist (m), MinLevel (niveau d'exploration de son ile), Bias, MaxGroup, Flyer?, Dormant? }
 SpawnProgression.Table = {
-	-- Ile 1 : Savane (10)
+	-- Ile 1 : Savane (11)
 	Buffalo = e(0, 1, 1.6, 4),
 	Zebra = e(0, 1, 1.0, 4),
 	Elephant = e(300, 1, 1, 1),
@@ -40,6 +40,7 @@ SpawnProgression.Table = {
 	Lion = e(1000, 3, 1, 2),
 	Leopard = e(1500, 4, 1, 1),
 	Cheetah = e(2000, 4, 1, 1),
+	Flamingo = e(1200, 3, 1, 3), -- vol de flamants pres des points d'eau, apres la Girafe et le Lion
 	-- Ile 2 : Jungle (10) ; la zone Jungle commence a 1 500 m dans la boucle des zones
 	Gorilla = e(0, 1, 1.3, 3),
 	Crocodile = e(0, 1, 1, 2),
@@ -51,13 +52,14 @@ SpawnProgression.Table = {
 	Rhino = e(2500, 3, 1, 1),
 	Jaguar = e(2500, 3, 1, 1),
 	Anaconda = e(3000, 3, 1, 1),
-	-- Ile 3 : Montagnes glacees (9)
+	-- Ile 3 : Montagnes glacees (10)
 	Goat = e(0, 1, 1.3, 4),
 	Llama = e(0, 1, 1, 3),
 	Fox = e(0, 1, 1, 2),
 	Wolf = e(0, 1, 1, 3),
 	Yak = e(0, 2, 1, 3),
 	Moose = e(2000, 2, 1, 2),
+	Bison = e(1500, 2, 1, 3), -- petits troupeaux, avant l'Elan
 	Lynx = e(2500, 3, 1, 1),
 	Bear = e(2500, 3, 1, 1),
 	Eagle = e(3000, 3, 1, 1, FLY),
@@ -72,12 +74,13 @@ SpawnProgression.Table = {
 	SnowOwl = e(2500, 3, 1, 1, FLY),
 	EmperorPenguin = e(2500, 3, 1, 3),
 	PolarBear = e(3000, 3, 1, 1),
-	-- Ile 5 : Antique (Olympe 4 + Grande Muraille 8)
+	-- Ile 5 : Antique (Olympe 4 + Grande Muraille 9)
 	Deer = e(0, 1, 1.3, 4),
 	Tortoise = e(0, 2, 1, 2),
 	Minotaur = e(2500, 3, 1, 1),
 	Hydra = e(3500, 3, 1, 1),
 	Horse = e(0, 1, 1.3, 4),
+	Camel = e(800, 2, 1, 3), -- caravane : apres les premiers metres de la Grande Muraille
 	Monkey = e(0, 1, 1, 3),
 	Rooster = e(0, 1, 1, 2),
 	Crane = e(0, 2, 1, 1, FLY),

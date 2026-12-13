@@ -71,6 +71,10 @@ for _, id in ipairs({
 	"Panda",
 	"Kirin",
 	"ChineseDragon",
+	-- atelier felins : especes du lot « animaux autres » entrees au catalogue (variante de base seule)
+	"Flamingo",
+	"Bison",
+	"Camel",
 }) do
 	BASE_ONLY[id] = true
 end
@@ -115,7 +119,7 @@ for species in pairs(AnimalConfig.Animals) do
 	end
 end
 check("9 especes x 9 variantes, noms et ids uniques, couleurs valides", ok)
-check("Variants.Species couvre AnimalConfig (62 especes : 31 + 31 des iles 3 a 5)", #Variants.Species == 62)
+check("Variants.Species couvre AnimalConfig (65 especes : 31 + 31 des iles 3 a 5 + 3)", #Variants.Species == 65)
 check(
 	"get : id inconnu / non texte",
 	Variants.get("Dragon_Base") == nil

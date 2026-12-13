@@ -322,7 +322,7 @@ do
 	)
 	check(
 		"savane niveau 4 : especes decouvertes (cible plafonnee au catalogue par le repli)",
-		S.Levels[4].Objectives[1].Target == Tables.modeledSavannaSpecies()
+		S.Levels[4].Objectives[1].Target == math.min(10, Tables.modeledSavannaSpecies())
 			and S.Levels[4].Objectives[1].Kind == "SpeciesDiscovered"
 	)
 	-- repli : sans plafond, la table garde les 10 especes de la spec ; avec plafond, aucune cible d'especes ne depasse le catalogue

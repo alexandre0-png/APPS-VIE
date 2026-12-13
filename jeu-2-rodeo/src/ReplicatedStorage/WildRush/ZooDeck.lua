@@ -555,6 +555,9 @@ ZooDeck.PenBiomeOfSpecies = {
 	Panda = "Cherry",
 	Deer = "Meadow",
 	Seal = "Arctic",
+	Flamingo = "Lake",
+	Bison = "Plains",
+	Camel = "Desert",
 }
 
 function ZooDeck.penBiome(entry: any): string

@@ -1,5 +1,5 @@
 -- ZooData : donnees pures du zoo evolutif (aucun service Roblox). Ne modifie ni Catalog ni ProgressionTables.
--- Contient : les 115 especes du Dex (75 du catalogue V5 + 29 ajoutees + 11 de course, 14 iles) avec leur classe d'habitat et leur groupe, les parametres par ile,
+-- Contient : les 117 especes du Dex (75 du catalogue V5 + 29 ajoutees + 11 de course + Flamant et Bison, 14 iles) avec leur classe d'habitat et leur groupe, les parametres par ile,
 -- les decorations, les boutiques, les types de visiteurs et le calendrier de 30 jours.
 -- Classe d'habitat (Common..Legendary) : pour les 9 especes du Catalog, la rarete du Catalog (verifiee par test) ;
 -- pour les autres, choix de conception documente dans obsidian-studio/Jeux/Jeu-2-Rodeo-ZOO-DECISIONS.md.
@@ -59,6 +59,7 @@ local S = {
 	{ "Leopard", "Léopard", "Savanna", "Rare", "BigCat" },
 	{ "Hyena", "Hyène", "Savanna", "Uncommon", "Predator" },
 	{ "Cheetah", "Guépard", "Savanna", "Epic", "BigCat" },
+	{ "Flamingo", "Flamant rose", "Savanna", "Rare", "Flying" },
 	-- Ile 2 : Jungle (10). Classes de Toucan, Perroquet, Jaguar et Anaconda alignees sur le Catalog (proposition Jungle validee).
 	{ "Gorilla", "Gorille", "Jungle", "Common", "Primate" },
 	{ "Boar", "Sanglier", "Jungle", "Common", "Herbivore" },
@@ -92,13 +93,13 @@ local S = {
 	{ "Moose", "Élan", "Glacier", "Uncommon", "Herbivore" },
 	{ "Fox", "Renard", "Glacier", "Common", "Predator" },
 	{ "Lynx", "Lynx", "Glacier", "Rare", "BigCat" },
+	{ "Bison", "Bison", "Glacier", "Uncommon", "Herbivore" },
 	-- Ile 4 : Outback (7)
 	{ "Sheep", "Mouton", "Outback", "Common", "Herbivore" },
 	{ "Kangaroo", "Kangourou", "Outback", "Uncommon", "Marsupial" },
 	{ "Koala", "Koala", "Outback", "Rare", "Marsupial" },
 	{ "Wombat", "Wombat", "Outback", "Common", "Marsupial" },
 	{ "Emu", "Émeu", "Outback", "Uncommon", "Flying" },
-	{ "Camel", "Chameau", "Outback", "Uncommon", "Herbivore" },
 	{ "Dingo", "Dingo", "Outback", "Rare", "Predator" },
 	{ "DropBear", "Drop bear", "Outback", "Rare", "Predator" },
 	{ "FlyingFox", "Renard volant", "Outback", "Uncommon", "Flying" },
@@ -175,6 +176,7 @@ local S = {
 	{ "Pangolin", "Pangolin", "GreatWall", "Uncommon", "Herbivore" },
 	{ "Rooster", "Coq", "GreatWall", "Common", "Flying" },
 	{ "Kirin", "Kirin", "GreatWall", "Epic", "Fantasy" },
+	{ "Camel", "Chameau", "GreatWall", "Common", "Herbivore" }, -- venu de l'Outback (catalogue de course)
 }
 
 ZooData.Species = {}

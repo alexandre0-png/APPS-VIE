@@ -1,4 +1,4 @@
--- Tests Lune : HabitatPerks (9 niveaux d'habitat pour les 115 especes, textes, effets cumules, bornes anti-abus,
+-- Tests Lune : HabitatPerks (9 niveaux d'habitat pour les 117 especes, textes, effets cumules, bornes anti-abus,
 -- textes exacts des 6 especes des captures du jeu de reference, niveaux fixes 4 / 8 / 9).
 local process = require("@lune/process")
 local ZooData = require("../src/ReplicatedStorage/WildRush/ZooData")
@@ -18,7 +18,7 @@ local function check(name: string, cond: boolean)
 end
 
 check("MAX_LEVEL identique a Habitats", Perks.MAX_LEVEL == Habitats.MAX_LEVEL and Perks.MAX_LEVEL == 9)
-check("115 especes", #ZooData.Species == 115 and #Dex.Species == 115)
+check("117 especes", #ZooData.Species == 117 and #Dex.Species == 117)
 
 -- LES 9 NIVEAUX POUR CHAQUE ESPECE -------------------------------------------------------------------------------
 local lim = Perks.LIMITS
@@ -127,11 +127,11 @@ for _, sp in ipairs(ZooData.Species) do
 		prev = e
 	end
 end
-check("9 entrees { Level, Slot, Text, Effects } pour les 115 especes", structure)
-check("textes non vides, sans gabarit non resolu, pour les 115 especes", texts)
+check("9 entrees { Level, Slot, Text, Effects } pour les 117 especes", structure)
+check("textes non vides, sans gabarit non resolu, pour les 117 especes", texts)
 check("elisions correctes (nouvel / d')", accords)
 check("niveaux fixes 4 (+50 % billets), 8 (rares x2), 9 (variante rare ou pieces)", fixed)
-check("effets cumules bornes (SpawnMult <= 3, colere <= 6 s, billets 1,5, rares x2...) sur 115 especes", bounds)
+check("effets cumules bornes (SpawnMult <= 3, colere <= 6 s, billets 1,5, rares x2...) sur 117 especes", bounds)
 check("effets cumules jamais en baisse", monotone)
 
 -- REGLES GENERIQUES ------------------------------------------------------------------------------------------

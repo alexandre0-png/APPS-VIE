@@ -67,7 +67,7 @@ local BIPED = {
 	Crane = true,
 	Minotaur = true,
 	Monkey = true,
-	Flamingo = true, -- lot « animaux autres » (hors catalogue)
+	Flamingo = true, -- lot « animaux autres » (Savane)
 }
 AnimGroups.Biped = BIPED
 -- Especes dont la crinieres suit le cou.

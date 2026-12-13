@@ -182,12 +182,24 @@ local nCatalog = 0
 for _ in pairs(AnimalConfig.Animals) do
 	nCatalog += 1
 end
+-- atelier felins : + 3 especes deja modelisees (Flamant Savane, Bison Glacier, Chameau Grande Muraille) = 65
 check(
-	"especes de course : 31 + 31 originelles des iles 3 a 5 (AnimalConfig = 62)",
-	nCatalog == 62 and #Variants.Species == 62
+	"especes de course : 31 + 31 originelles des iles 3 a 5 + 3 (AnimalConfig = 65)",
+	nCatalog == 65 and #Variants.Species == 65
 )
 do
 	local code = { Common = "C", Uncommon = "U", Rare = "R", Epic = "E", Legendary = "L" }
+	-- tableau 10.2 + especes ajoutees apres le document (atelier felins : Bison Peu commun, Chameau Commun)
+	local function docPlus(list: { string }, extra: { string }): string
+		local out = table.clone(list)
+		for _, c in ipairs(extra) do
+			table.insert(out, c)
+		end
+		table.sort(out, function(x, y)
+			return string.find("CURELX", x, 1, true) < string.find("CURELX", y, 1, true)
+		end)
+		return table.concat(out, "")
+	end
 	local function raritiesOf(zones: { string }): string
 		local out = {}
 		for _, z in ipairs(zones) do
@@ -201,16 +213,16 @@ do
 		return table.concat(out, "")
 	end
 	check(
-		"raretes reelles Montagne (Glacier) = tableau 10.2",
-		raritiesOf({ "Glacier" }) == table.concat(DOC_SPECIES.Desert, "")
+		"raretes reelles Montagne (Glacier) = tableau 10.2 + Bison",
+		raritiesOf({ "Glacier" }) == docPlus(DOC_SPECIES.Desert, { "U" })
 	)
 	check(
 		"raretes reelles Neige (Polar) = tableau 10.2",
 		raritiesOf({ "Polar" }) == table.concat(DOC_SPECIES.PurpleCanyon, "")
 	)
 	check(
-		"raretes reelles Antique (Olympe + Grande Muraille) = tableau 10.2",
-		raritiesOf({ "Olympus", "GreatWall" }) == table.concat(DOC_SPECIES.Snow, "")
+		"raretes reelles Antique (Olympe + Grande Muraille) = tableau 10.2 + Chameau",
+		raritiesOf({ "Olympus", "GreatWall" }) == docPlus(DOC_SPECIES.Snow, { "C" })
 	)
 end
 check("Catalog : libelle « Peu commun »", Catalog.Rarities.Uncommon.DisplayName == "Peu commun")

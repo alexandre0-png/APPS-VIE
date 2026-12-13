@@ -49,6 +49,11 @@ SeatPose.SeatFraction = {
 	Leopard = 0.75,
 	Hyena = 0.8,
 	Cheetah = 0.83,
+	-- Lot « animaux autres » entres au catalogue : haut de la piece Corps / hauteur (bison : derriere la bosse 0,95 ;
+	-- chameau : sur la bosse ; flamant : dos sous le long cou)
+	Bison = 0.85,
+	Camel = 0.82,
+	Flamingo = 0.65,
 }
 
 function SeatPose.archetypeOf(species: string): string?

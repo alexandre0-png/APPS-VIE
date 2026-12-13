@@ -182,6 +182,20 @@ Catalog.Species = {
 		ZooPerMin = 14,
 		AngerTime = 10,
 	},
+	-- Flamant rose (lot « animaux autres », modele v5 Approved) : lacs de la savane, traverse l'eau
+	{
+		Id = "Flamingo",
+		DisplayName = "Flamant rose",
+		Island = "Savanna",
+		Rarity = "Rare",
+		CapacityId = "WaterCrossing",
+		CapacityValue = 1,
+		CapacityLabel = "Traverse les rivières sans chute",
+		Speed = 44,
+		Capture = 4,
+		ZooPerMin = 8,
+		AngerTime = 13,
+	},
 	-- Ile 2 : Jungle
 	{
 		Id = "Gorilla",
@@ -544,6 +558,20 @@ Catalog.Species = {
 		ZooPerMin = 4,
 		AngerTime = 14,
 	},
+	-- Bison (lot « animaux autres », modele v5 Approved) : plaines d'altitude des Montagnes glacees
+	{
+		Id = "Bison",
+		DisplayName = "Bison",
+		Island = "Glacier",
+		Rarity = "Uncommon",
+		CapacityId = "ChargeBreak",
+		CapacityValue = 0.5,
+		CapacityLabel = "Charge : casse 1 obstacle sur 2",
+		Speed = 40,
+		Capture = 3,
+		ZooPerMin = 4,
+		AngerTime = 13,
+	},
 	{
 		Id = "Bear",
 		DisplayName = "Ours brun",
@@ -783,6 +811,20 @@ Catalog.Species = {
 		Capture = 2,
 		ZooPerMin = 3,
 		AngerTime = 11,
+	},
+	-- Chameau (lot « animaux autres », modele v5 Approved) : caravanes de la route de la soie, Grande Muraille
+	{
+		Id = "Camel",
+		DisplayName = "Chameau",
+		Island = "GreatWall",
+		Rarity = "Common",
+		CapacityId = "CoinBonus",
+		CapacityValue = 0.03,
+		CapacityLabel = "+3 % de pièces d'or pendant l'exploration",
+		Speed = 40,
+		Capture = 2,
+		ZooPerMin = 3,
+		AngerTime = 13,
 	},
 	{
 		Id = "Monkey",
