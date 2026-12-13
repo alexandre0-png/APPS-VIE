@@ -76,6 +76,12 @@ function AngerProfiles.speedMult(fx): number
 	return 1
 end
 
+-- Deplacement lateral IMPOSE en cours (oscillation des oiseaux) : le serveur ne laisse alors ni obstacle ni animal tuer
+-- (la colere ne tue jamais, REGLES R20).
+function AngerProfiles.drifting(fx): boolean
+	return fx ~= nil and fx.Effect == "wobble" and (fx.T or 0) < (fx.Duration or 0)
+end
+
 -- Decalage lateral (studs/s) de l'oscillation (wobble) a l'instant fx.T.
 function AngerProfiles.wobbleVel(fx): number
 	if not fx or fx.Effect ~= "wobble" then

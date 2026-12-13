@@ -63,6 +63,7 @@ end
 
 function TameRing:Cancel()
 	self.active = nil
+	self.warnUntil = nil -- fin de course : l'avertissement de colere ne doit pas clignoter au bateau
 	for _, p in ipairs(self.parts) do
 		p.Transparency = 1
 	end

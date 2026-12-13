@@ -54,7 +54,6 @@ function ZooSave.serialize(state)
 		clean = state.clean,
 		reputation = state.reputation,
 		ticket = state.ticket,
-		name = state.name,
 		lastTick = state.lastTick,
 		chest = state.chest,
 		stats = ZooState.deepCopy(state.stats),

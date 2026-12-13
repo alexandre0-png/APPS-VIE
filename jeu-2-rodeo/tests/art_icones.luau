@@ -11,7 +11,7 @@ local function check(name: string, cond: boolean)
 		passed += 1
 	else
 		failed += 1
-		print("ECHEC : " .. name)
+		print("echec : " .. name)
 	end
 end
 
@@ -71,7 +71,7 @@ local fake = { Image = "" }
 check("apply sans id renvoie false", UIImages.apply(fake, "icone_inexistante") == false and fake.Image == "")
 check("apply avec id affecte Image", UIImages.apply(fake, "piece") == true and fake.Image == UIImages.Icons.piece)
 
-print(("art_icones : %d OK, %d ECHEC"):format(passed, failed))
+print(("art_icones : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then
 	process.exit(1)
 end

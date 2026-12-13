@@ -114,6 +114,31 @@ do
 		"serveur : retombee apres projection = remis en selle (la colere ne tue jamais)",
 		server:find("run.Tutorial or run.Protect or (run.Flight and run.Flight.Thrown)", 1, true) ~= nil
 	)
+	-- audit d'integration : un deplacement IMPOSE par la colere (oscillation des oiseaux, projection) ne fait jamais
+	-- percuter un obstacle ou un animal de facon mortelle
+	local AngerProfiles = require("../src/ReplicatedStorage/WildRush/AngerProfiles")
+	local wobble = AngerProfiles.start("Vulture", animals.Vulture)
+	check("colere oiseau : oscillation en cours = deplacement impose", AngerProfiles.drifting(wobble))
+	check(
+		"colere buffle (ruade) : pas de deplacement impose",
+		not AngerProfiles.drifting(AngerProfiles.start("Buffalo"))
+	)
+	check("aucune colere : pas de deplacement impose", not AngerProfiles.drifting(nil))
+	local ended = AngerProfiles.step(wobble, 99)
+	check("oscillation terminee : plus de deplacement impose", not AngerProfiles.drifting(ended))
+	check(
+		"serveur : obstacle touche pendant l'oscillation ou la projection = efface, jamais mortel",
+		server:find("elseif AngerProfiles.drifting(run.AngerFx) or (run.Flight and run.Flight.Thrown) then", 1, true)
+			~= nil
+	)
+	check(
+		"serveur : animal touche pendant l'oscillation = non mortel",
+		server:find("Protected = run.Protect ~= nil or AngerProfiles.drifting(run.AngerFx)", 1, true) ~= nil
+	)
+	check(
+		"ecran de fin : cause (a) nommee « animal rate »",
+		RunSummary.title("Missed"):find("ANIMAL RAT", 1, true) ~= nil
+	)
 end
 
 -- 5. R9 : plus aucun marqueur rouge « ! » / « ? » pres des obstacles (DangerFX et DangerMarker supprimes)

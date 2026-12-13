@@ -472,21 +472,13 @@ local function buildApprovedMount(name, variant)
 	approved:SetAttribute("SeatY", SeatPose.seatY(name, realHeight, GameConfig.SeatHeight))
 	if variant then
 		approved:SetAttribute("VariantId", variant.Id)
-		-- modele V5 : palette par piece de la variante (VariantPalette) ; sinon recoloration generique (refonte B, R23)
-		-- puis teinte legere de repli
+		-- modele V5 : palette par piece de la variante (VariantPalette) ; sinon recoloration generique (refonte B, R23),
+		-- qui pose deja une teinte de repli visible : plus de Highlight « VariantTint » en double (limite Roblox de 31)
 		if VariantPalette.matches(approved, name) then
 			VariantPalette.apply(approved, name, variant.Key, Color3.fromRGB)
 			pcall(AssetLoader.markVariant, approved, variant)
 		else
 			pcall(AssetLoader.colorizeVariant, approved, variant)
-			pcall(function()
-				local tint = Instance.new("Highlight")
-				tint.Name = "VariantTint"
-				tint.FillColor = Color3.fromRGB(variant.Colors.Main[1], variant.Colors.Main[2], variant.Colors.Main[3])
-				tint.OutlineTransparency = 1
-				tint.FillTransparency = 0.82
-				tint.Parent = approved
-			end)
 		end
 	end
 	return approved
@@ -2091,7 +2083,8 @@ local function stepAnimalContacts(run, mountDef)
 					Tutorial = run.Tutorial,
 					Scripted = spec.Tutorial or spec.Still or spec.Reinforcement, -- lecon, monture de renfort (boss)
 					Landing = landing,
-					Protected = run.Protect ~= nil,
+					-- protection (depart, revive) ou oscillation forcee par la colere (la colere ne tue jamais)
+					Protected = run.Protect ~= nil or AngerProfiles.drifting(run.AngerFx),
 				})
 				if verdict == "push" then
 					run.Track:TakeAnimal(spec) -- charge : l'animal est ecarte du passage
@@ -2249,6 +2242,10 @@ local function stepRun(run, dt)
 				local roll = Variants.roll(run.Runs * 1000 + math.floor(o.X), math.floor(o.Z), 5)
 				if run.Protect then
 					run.Track:HideObstacle(o) -- protection (depart, revive) : l'obstacle ne tue pas, il s'efface
+				elseif AngerProfiles.drifting(run.AngerFx) or (run.Flight and run.Flight.Thrown) then
+					-- la colere ne tue jamais : oscillation forcee (oiseaux) ou projection (Elephant, Girafe) = deplacement
+					-- impose au joueur ; l'obstacle touche pendant ce deplacement s'efface au lieu de tuer
+					run.Track:HideObstacle(o)
 				elseif not flying and run.ChargeT and run.ChargeT > 0 then
 					-- charge du Buffle (habitat) : tout ce qui est sur le passage est pulverise
 					run.Track:HideObstacle(o)
@@ -2520,6 +2517,9 @@ StartMountRemote.OnServerEvent:Connect(function(player, variantId)
 end)
 
 RunRemote.OnServerEvent:Connect(function(player, mode)
+	if (mode ~= nil and type(mode) ~= "string") or not remoteAllowed(player, "Run") then
+		return -- cadence limitee comme les autres demandes peu frequentes (depart, refus ou achat en pieces du revive)
+	end
 	if mode == "ReviveCoins" then
 		local run = runs[player]
 		if run then
