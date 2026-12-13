@@ -21,7 +21,9 @@ TooltipsData.BY_NAME = {
 	Nav_quests = { title = "Missions", text = "Tes objectifs du moment : termine-les pour gagner des récompenses.", icon = "r_parchemin_xp" },
 	Nav_bonus = { title = "Bonus", text = "Cadeaux du jour, calendrier et récompenses à réclamer.", icon = "r_calendrier" },
 	Nav_top = { title = "Top", text = "Les meilleurs joueurs du serveur et ton classement.", icon = "ui_trophee" },
-	Nav_more = { title = "Plus", text = "Réglages, revoir la visite des lieux, rejouer le tutoriel.", icon = "ui_etoile" },
+	Nav_more = { title = "Plus", text = "Bonus et calendrier, Top, réglages, revoir la visite des lieux.", icon = "ui_etoile" },
+	Nav_robux = { title = "Robux", text = "La boutique en Robux : packs, passes, passe de combat, protections.", icon = "r_coffre" }, -- refonte v3 : rail de 6 boutons
+	Nav_combat = { title = "Combat", text = "Forme une équipe de pets et affronte la tour des Dresseurs.", icon = "ui_epee" },
 	ArenaButton = { title = "Arène", text = "Combattre : forme une équipe de pets et affronte la tour des Dresseurs.", icon = "ui_epee" },
 	-- lot 26 (P4-5) : boutons fixes ajoutés ou agrandis au lot 26
 	EvolveButton = { title = "Évolution", text = "Sacrifie 3 doublons de même rareté pour faire évoluer un pet.", icon = "ui_etoile" },

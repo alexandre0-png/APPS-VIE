@@ -11,6 +11,13 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0octodecies. Refonte v3 de l'interface (2026-12-13) : rien n'a été vu dans Studio
+- [ ] **Bandeau de zone** (Studio, compte ayant fini le tutoriel) : entrer chez Gus, Mara, Zed puis revenir au marché : un petit bandeau (titre seul, en haut au centre, ~2 s) apparaît UNE fois par zone ; en ressortant puis en rentrant, plus rien. Jamais pendant une cinématique ni le tutoriel.
+- [ ] **Étiquettes 3D** : autour du kiosque, une seule carte de vendeur détaillée (la plus proche), les autres réduites au titre ; aucune carte ne passe par-dessus une autre ni par-dessus le décor ; « Coffre de pièces », « Couveuse », « Base libre », « CARROUSEL D'ŒUFS » lisibles mais petites, invisibles au-delà de 60 studs ; menu ouvert : toutes masquées. Dis-moi si une étiquette utile (compte à rebours d'œuf, nom de base) disparaît à tort.
+- [ ] **Rail du menu** (PC et téléphone en simulateur) : 6 boutons (Boutique, R$, Pets, Missions, Combat, Plus) ; « Combat » ouvre l'arène ; « R$ » ouvre directement la boutique Robux ; Bonus (calendrier) et Top sont dans « Plus » (pastille rouge sur « Plus » quand un bonus attend).
+- [ ] **Calendrier** (Plus › Bonus › Calendrier) : 7 cases de la semaine, jour du jour encadré, ◀ ▶ pour changer de semaine, gros bouton « Récupérer » ; **Missions** : 3 cartes avec jauge.
+- [ ] **Textes** : aucun texte géant nulle part (plafond 32 px) ; signale tout texte coupé ou illisible (surtout sur téléphone).
+
 ## 0septdecies. Suites perf (2026-12-13) : rien n'a été vu dans Studio
 - [ ] **Compte à rebours des œufs** (Studio, Test > Serveur local, 2 joueurs) : achète un œuf, regarde l'étiquette « 🥚 1m30  🛡 » au-dessus : elle doit descendre chaque seconde, le 🛡 disparaître à la fin du bouclier, et un clic sur l'œuf la faire reculer d'une seconde aussitôt. Le 2e joueur, devant ta base, doit voir le même compte à rebours (à une seconde près).
 - [ ] **Couveuse et étiquette dès la pose** (2026-12-13, suites 3) : place un œuf dans ta couveuse (devant ta base, après 20 min de jeu) : la ligne « Œuf … · 0 min 59 s » doit descendre chaque seconde puis passer à « Prêt ! Récupère ton œuf » ; un 2e joueur voit le même texte. Achète un œuf : son étiquette « 🥚 … 🛡 » doit apparaître tout de suite (jamais une étiquette vide un instant).

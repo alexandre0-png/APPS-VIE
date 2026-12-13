@@ -35,6 +35,10 @@ V.priceText = priceText
 
 V.LIST_FOOTER = "Chaque fiche montre le contenu exact avant l'achat ; Roblox confirme le prix avant tout paiement. Aucun achat ne donne de force en combat ni de protection contre le vol."
 V.EMPTY = "Rien à afficher ici pour l'instant."
+-- Refonte v3 : boutique Robux évidente. En-tête de l'onglet, et état « bientôt » d'une catégorie sans produit en vente (id manquant, saison pas commencée).
+V.ROBUX_HEAD = "R$  Boutique Robux"
+V.SOON_TITLE = "Bientôt disponible"
+V.SOON_DESC = "De nouveaux produits arrivent dans cette catégorie."
 
 -- Ligne de liste d'une offre (catégorie de la boutique).
 function V.listRow(o, info, ownedLabel)

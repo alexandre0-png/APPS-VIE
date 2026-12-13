@@ -3311,7 +3311,7 @@ do
 	end
 	check("Icônes : ni « ♻ » ni « 🔄 » dans les scripts (" .. table.concat(bad, ",") .. ")", #bad == 0)
 	local client = fs.readFile("roblox/src/StarterPlayerScripts/Client.client.lua")
-	check("Icônes : échange des doublons = ⭐ « Échanger » (bouton, titre), renaissance = 🌅, menu Plus = ⚙️", client:find('icon = "⭐", title = "Échanger les doublons', 1, true) ~= nil and client:find('btn = "Échanger "', 1, true) ~= nil and client:find('icon = "🌅", title = "Renaissance"', 1, true) ~= nil and client:find('{ "more", "⚙️", "Plus" }', 1, true) ~= nil)
+	check("Icônes : échange des doublons = ⭐ « Échanger » (bouton, titre), renaissance = 🌅, menu Plus = ⚙️", client:find('icon = "⭐", title = "Échanger les doublons', 1, true) ~= nil and client:find('btn = "Échanger "', 1, true) ~= nil and client:find('icon = "🌅", title = "Renaissance"', 1, true) ~= nil and fs.readFile("roblox/src/ReplicatedStorage/UiStyle.lua"):find('{ key = "more", icon = "⚙️", word = "Plus" }', 1, true) ~= nil)
 end
 
 -- Progression de la base : niveaux, points par rareté ---------------------------------------------------------------------------------
@@ -5696,7 +5696,30 @@ do
 			local mx, mz = Config.rivalCenter(2)
 			rawget(root, "__props").Position = RT.vec(mx, 3, mz)
 			RT.step(1.5)
-			check("Bannière de zone : « DOMAINE DE MARA » affichée en entrant dans le domaine" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), findText(Config.zoneBanner("mara").title) ~= nil)
+			-- refonte v3 : le bandeau ne s'affiche jamais pendant le tutoriel ni une cinématique (UiStyle.bannerShould, testé dans refonte_ui.luau) ;
+			-- ici, joueur au calme (attributs locaux remis à faux) : le titre seul apparaît en entrant dans le domaine
+			if findText(Config.zoneBanner("mara").title) == nil then
+				rawget(root, "__props").Position = RT.vec(0, 3, 0)
+				RT.step(2.5)
+				local pg = me:FindFirstChild("PlayerGui")
+				local ui = pg and pg:FindFirstChild("ChipeUI")
+				local panel = ui and ui:FindFirstChild("Panel")
+				if panel then
+					panel.Visible = false
+				end
+				me:SetAttribute("UiModal", "")
+				rawget(root, "__props").Position = RT.vec(mx, 3, mz)
+				for _ = 1, 4 do
+					me:SetAttribute("TutoActive", false) -- l'état serveur du test garde un tutoriel en cours : on le neutralise à chaque pas
+					me:SetAttribute("CineActive", false)
+					RT.step(0.5)
+				end
+			end
+			local pgD = me:FindFirstChild("PlayerGui")
+			local uiD = pgD and pgD:FindFirstChild("ChipeUI")
+			local panelD = uiD and uiD:FindFirstChild("Panel")
+			local diag = " [DIAG zone=" .. tostring(Config.zoneAt(mx, mz)) .. " anim=" .. tostring(Config.Animations.zoneBanner) .. " amb=" .. tostring(Config.animEnabled("zoneAmbience")) .. " tuto=" .. tostring(me:GetAttribute("TutoActive")) .. " cine=" .. tostring(me:GetAttribute("CineActive")) .. " modal=" .. tostring(me:GetAttribute("UiModal")) .. " panel=" .. tostring(panelD and panelD.Visible) .. " warns=" .. table.concat(RT.warns or {}, " | ") .. "]"
+			check("Bannière de zone : « DOMAINE DE MARA » affichée en entrant dans le domaine" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])) .. (findText(Config.zoneBanner("mara").title) ~= nil and "" or diag), findText(Config.zoneBanner("mara").title) ~= nil)
 		else
 			check("Bannière de zone : le personnage existe pour le test", false)
 		end
@@ -5871,7 +5894,7 @@ do
 			end
 		end
 		-- bannière : distance à la base du joueur ; inventaire à onglets (œufs, pets, boosts, titres, index)
-		check("Bannière de zone : la distance à la base est affichée (« Bois de Mara · N m de ta base »)", findText("Bois de Mara") ~= nil and findText("m de ta base") ~= nil)
+		check("Bannière de zone (refonte v3) : titre seul, sans sous-titre ni distance (« m de ta base » absent)", findText("m de ta base") == nil)
 		RT.actions.ChipeClose(nil, RT.env.Enum.UserInputState.Begin)
 		RT.step(0.5)
 		local dexIcon = findText("📖")
@@ -11582,7 +11605,7 @@ end)()
 	end }
 	luau.load(fs.readFile("roblox/tests/graphics.luau"), { debugName = "graphics" })()(env)
 	-- Graphismes 4 à 6 (halos d'œufs, effets d'éclosion, style d'interface) : aussi lançables seuls (run_eggaura.py, ...).
-	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "loading", "monde", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20", "garde_echelle" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
+	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "refonte_ui", "loading", "monde", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20", "garde_echelle" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()
