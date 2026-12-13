@@ -91,7 +91,18 @@ return function(env)
 	------------------------------------------------------------ Fiches
 	suite("Boutique pure : fiches (ShopInfo)")
 	check("46 achats dans ShopData", count(Data.ENTRIES) == 46)
-	check("une fiche par achat, pas une de plus", count(Info) == 46)
+	check("une fiche par achat, pas une de plus (46 du kiosque + 7 protections de base, lot 22)", (function()
+		local nProt = 0
+		for k, f in pairs(Info) do
+			if f.cat == "protections" then
+				if Real.PROTECTION_PRODUCTS[k] == nil then
+					return false -- fiche de protection sans produit
+				end
+				nProt = nProt + 1
+			end
+		end
+		return count(Info) == 53 and nProt == 7
+	end)())
 	local allFiche = true
 	for k in pairs(Data.ENTRIES) do
 		if not Info[k] then
@@ -100,6 +111,7 @@ return function(env)
 	end
 	check("chaque achat de ShopData a sa fiche", allFiche)
 	local LIMITS = { ["achat unique"] = true, ["aucune limite"] = true, ["achat unique par saison"] = true }
+	local PROT_LIMIT = "jusqu'au niveau 2 en Robux, 3 par jour" -- lot 22 : seule autre limite permise, réservée aux fiches de protection
 	local FIELDS = { "title", "def", "detail", "notDo", "chance", "limit", "icon", "cat" }
 	local bad = {}
 	for k, f in pairs(Info) do
@@ -120,7 +132,7 @@ return function(env)
 		if Real.ICONS[f.icon] == nil then
 			bad[#bad + 1] = k .. " icône inconnue " .. tostring(f.icon)
 		end
-		if not LIMITS[f.limit] then
+		if not LIMITS[f.limit] and not (f.cat == "protections" and f.limit == PROT_LIMIT) then
 			bad[#bad + 1] = k .. " limite : " .. tostring(f.limit)
 		end
 		local e = Data.ENTRIES[k]

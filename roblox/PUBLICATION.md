@@ -97,6 +97,15 @@ Boutique rangée en 8 catégories dans l'ordre fixe ci-dessous (tri par prix cro
 | Cosmétiques | Developer Product | Pose de victoire 4 | 39 R$ | non | achat unique | `Config.PRODUCTS.EmoteVictory4.id` : 3736703641 |
 | Cosmétiques | Developer Product | Pose de victoire 5 | 39 R$ | non | achat unique | `Config.PRODUCTS.EmoteVictory5.id` : 3736703649 |
 | Cosmétiques | Developer Product | Pose de victoire 6 | 39 R$ | non | achat unique | `Config.PRODUCTS.EmoteVictory6.id` : 3736703657 |
+| Protections (panneau Protections) | Developer Product | Protection : Clôture (+1 niveau) | 19 R$ | non | +1 niveau, jusqu'au niveau 2 en Robux, 3 achats Robux par jour | `Config.PRODUCTS.ProtFence.id` : 3745096270 |
+| Protections (panneau Protections) | Developer Product | Protection : Alarme (+1 niveau) | 25 R$ | non | +1 niveau, jusqu'au niveau 2 en Robux, 3 achats Robux par jour | `Config.PRODUCTS.ProtAlarm.id` : 3745096405 |
+| Protections (panneau Protections) | Developer Product | Protection : Porte renforcée (+1 niveau) | 29 R$ | non | +1 niveau, jusqu'au niveau 2 en Robux, 3 achats Robux par jour | `Config.PRODUCTS.ProtDoor.id` : 3745096408 |
+| Protections (panneau Protections) | Developer Product | Protection : Caméra (+1 niveau) | 39 R$ | non | +1 niveau, jusqu'au niveau 2 en Robux, 3 achats Robux par jour | `Config.PRODUCTS.ProtCamera.id` : 3745096415 |
+| Protections (panneau Protections) | Developer Product | Protection : Portique laser (+1 niveau) | 59 R$ | non | +1 niveau, jusqu'au niveau 2 en Robux, 3 achats Robux par jour | `Config.PRODUCTS.ProtLaser.id` : 3745096423 |
+| Protections (panneau Protections) | Developer Product | Protection : Poste de garde (+1 niveau) | 99 R$ | non | +1 niveau, jusqu'au niveau 2 en Robux, 3 achats Robux par jour | `Config.PRODUCTS.ProtGuard.id` : 3745096425 |
+| Protections (panneau Protections) | Developer Product | Protection : Clôture électrique (+1 niveau) | 129 R$ | non | +1 niveau, jusqu'au niveau 2 en Robux, 3 achats Robux par jour | `Config.PRODUCTS.ProtEFence.id` : 3745096431 |
+
+Lot 22 (2026-12-13) : les 7 protections de base ci-dessus sont créées (ids dans `Config.PROTECTION_IDS`). Elles ne sont pas dans les 8 onglets du kiosque : elles se vendent dans le panneau Protections (menu ⚙️ ou panneau devant la base), avec validation serveur avant l'invite. Détail et garde-fous : `audit/E_PRODUITS_PROTECTIONS.md`.
 
 Règle « mise à niveau » : avec le passe premium de la saison, « Passe de combat premium » affiche « Possédé », « + 10 paliers » et « Coffre royal » sont cachés, seuls « + (suite) » (400) et « Coffre royal sans passe » (1 100) restent. Avant le 1er décembre 2026 (début de la saison 1), tout ce qui contient le passe est caché.
 ### Tableau historique (lots 7 à 15) : OBSOLÈTE depuis le lot 18 (noms et textes actuels : `audit/E_PRODUITS_A_RENOMMER.md`)
@@ -155,7 +164,7 @@ Aucune offre ne vend un œuf dont la rareté est tirée au sort sans que la tabl
 
 **PolicyService** : si `ArePaidRandomItemsRestricted` est vrai (ou inconnu, ou si l'appel échoue), les 6 offres marquées `random = true` (ExclusiveEgg, PrivateBelt, GoldenBelt, LuckPotion, Lucky, ServerLuck) sont masquées dans la boutique et les cartes d'offre, et REFUSÉES côté serveur (reçu `NotProcessedYet`, pass non livré). À tester dans Studio avec un compte restreint.
 
-**Texte pour la fiche de classification (questionnaire de maturité)** : vol d'objets virtuels entre joueurs (œufs, y compris à distance via un « corbeau » payant en jetons), déjà déclaré. Le vol à distance : jeton par achat (1 ou 3), 3 vols réussis par jour au plus, protection débutant, bouclier de 5 min après tout vol, délai de 20 min par victime, indemnité de 50 % du prix de l'œuf, option « Refuser les corbeaux de mes amis », nom du voleur toujours affiché, aucun produit de protection vendu, journal « Qui m'a volé ? » et journal serveur `RavenLog` (30 jours) pour le support.
+**Texte pour la fiche de classification (questionnaire de maturité)** : vol d'objets virtuels entre joueurs (œufs, y compris à distance via un « corbeau » payant en jetons), déjà déclaré. Le vol à distance : jeton par achat (1 ou 3), 3 vols réussis par jour au plus, protection débutant, bouclier de 5 min après tout vol, délai de 20 min par victime, indemnité de 50 % du prix de l'œuf, option « Refuser les corbeaux de mes amis », nom du voleur toujours affiché, protections de base vendues (pièces ou Robux, effet plafonné : un vol réussit toujours en 2 essais au plus ; le corbeau n'est pas concerné), journal « Qui m'a volé ? » et journal serveur `RavenLog` (30 jours) pour le support.
 
 ## 4. État de la qualité (constaté par lecture et tests, pas en Studio)
 

@@ -112,7 +112,7 @@ Les cases sont à cocher au fur et à mesure.
 - [ ] **Annonces** (œuf rare, œufs garantis) : texte sans emoji de créature, icône PNG si l'image est approuvée.
 ## 0nonies. Lot 22 : protections de base achetables (2026-12-11) : rien n'a été joué dans Studio
 
-- [ ] **Créer les 7 produits Robux** des protections (noms, descriptions et prix prêts dans `audit/E_PRODUITS_PROTECTIONS.md` : 19 à 129 R$), puis me donner les 7 ids (ou les recopier dans `Config.PROTECTION_IDS`). Tant que l'id vaut 0, le bouton affiche « Robux : bientôt » ; les achats en pièces marchent déjà.
+- [ ] **Achats Robux des protections en mode test** (panneau Protections, bouton Robux) : Protection : Clôture (+1 niveau), Protection : Alarme (+1 niveau), Protection : Porte renforcée (+1 niveau), Protection : Caméra (+1 niveau), Protection : Portique laser (+1 niveau), Protection : Poste de garde (+1 niveau), Protection : Clôture électrique (+1 niveau). Vérifier : invite au bon nom et au bon prix, +1 niveau livré une seule fois, refus avant l'invite au-delà du niveau 2 ou après 3 achats Robux dans la journée UTC.
 - [ ] **Boutique** : menu ⚙️ > « Protections de la base » > Ouvrir (ou invite « Protections » sur le panneau devant ta base) : 7 lignes avec aperçu 3D, niveau, effet, barre d'usure, boutons Pièces / Robux / Entretien ; lisible sur téléphone (portrait), manette (sélection automatique, B pour fermer).
 - [ ] **Dans la base** : clôture en bois (1 à 3 rails), portail à l'entrée (métal au niveau 2, blason au niveau 3), guérite + garde posés sur l'emplacement de garde rouge `SlotMob` de la maison (sinon à gauche de l'entrée), panneau récapitulatif ; rien ne doit gêner la marche ni cacher les œufs.
 - [ ] **Vol à 2 comptes** : avec une clôture / porte, la barre « Voler l'œuf » est plus longue chez l'hôte protégé ; avec garde / alarme / caméra, une tentative peut être repoussée (message des deux côtés, nom donné par la caméra) mais la suivante passe toujours. Dis-moi si c'est trop facile ou trop dur (réglages : `Config.PROTECTIONS`).
@@ -456,7 +456,7 @@ L'expérience est créée (univers 10776613087 : hub 115261336085924 = lieu de d
 
 ## 4. Achats Robux : ce qui reste à faire sur le Creator Hub
 
-Les **46 achats** (passes et produits, dont Œuf Secret 1 499 R$, Œuf Exclusif 3 499 R$, Œuf Divin 6 999 R$ et Sauver ma série 3736703610) sont créés et leurs ID sont branchés dans `ShopData.lua` : rien à créer ni à recopier. L'Œuf Exclusif n'est en vente que pendant une fenêtre d'événement ou de saison (A5) ; Secret et Divin sont en vente.
+Les **46 achats** du kiosque (passes et produits, dont Œuf Secret 1 499 R$, Œuf Exclusif 3 499 R$, Œuf Divin 6 999 R$ et Sauver ma série 3736703610) sont créés et leurs ID sont branchés dans `ShopData.lua` : rien à créer ni à recopier. S'y ajoutent les **7 protections de base** (lot 22, créées le 2026-12-13, ids dans `Config.PROTECTION_IDS`). L'Œuf Exclusif n'est en vente que pendant une fenêtre d'événement ou de saison (A5) ; Secret et Divin sont en vente.
 
 - [ ] **Renommer** le produit 3734229320 (« Œuf exclusif Mythique ») en **« Œuf Mythique »** sur le Creator Hub (le jeu l'affiche déjà ainsi ; la clé interne `ExclusiveEgg` ne change pas, les achats ne cassent pas).
 - [ ] Tester quelques achats avec le **test purchase** de Studio (un œuf, un passe, un pack, le rattrapage du calendrier).
