@@ -10,7 +10,8 @@ Usage : python3 roblox/tools/sim_economy.py [mode] [heures]
   vol [240] [proj] : canal de vol (mission vol/gardiens) : jalons avec Gus, Mara, Zed (délais par joueur, réussite, verrou de rareté Heist),
                   premier œuf Légendaire / Mythique OBTENU PAR LE VOL, et variante « œufs volés tous revendus » (plafond Heist.sellValue)
   prix          : REGLE (3) : temps de gain en pièces de chaque article de Config.PRICING pour 3 profils (débutant, milieu = après 10 h,
-                  avancé = après 100 h), rapport au « temps Robux » et bloc Lua à recopier dans Config.PRICING
+                  avancé = après 100 h), rapport au « temps Robux » et bloc Lua à recopier dans Config.PRICING ; jeu réel (boutique seule,
+                  sans flux de référence) et projection du lot 11, comme tests/run.luau depuis le lot Mythique
 Mêmes conversions Luau -> Lua que run_tests.py (module lupa)."""
 import os, sys, re, statistics
 from lupa import LuaRuntime
@@ -66,7 +67,7 @@ if mode in ("rythme", "proj", "reel", "ref"):
         pets = " ".join(f"r{i}:{fmt(L.firstPetTier[i])}" for i in range(1, 11) if L.firstPetTier[i])
         house = " ".join(f"{i}:{fmt(L.baseLevelAt[i])}" for i in range(2, 9) if L.baseLevelAt[i])
         print(f"graine {seed} : 1re éclosion {fmt(L.firstHatch)} | pets {pets} | maison {house} | revenu final {L.final.income:,.0f}/s")
-    print("cibles : éclosion 10-15 s ; Rare 3 min ; Épique 15 min ; Légendaire 1h30-2h ; Mythique 6-10 h ; Ultra Rare 2-3 j ; Secret 1-2 semaines ; Divin ≈ 2 mois")
+    print("cibles : éclosion 10-15 s ; Rare 3 min ; Épique 15 min ; Légendaire 1h30-2h ; Mythique 6-10 h ; Ultra Rare 2-3 j ; Secret 1-2 semaines ; Divin 12-19 j (prix fixe en boutique, décision utilisateur)")
     print("maison : niv.2 3 min ; 3 12 min ; 4 40 min ; 5 2 h ; 6 6 h ; 7 ≈ 2 j ; 8 ≈ 10 j")
 elif mode == "bonus":
     def mean(**o):
@@ -126,7 +127,7 @@ elif mode == "prix":
     for prof, start in (("beginner", 0), ("mid", 10 * 3600), ("advanced", 100 * 3600)):
         per = [[] for _ in items]
         for seed in range(1, 6):
-            L = sim(start / 3600 + 30 * 24, seed=seed, projected=True, afford=lua.table(*costs), affordFrom=start)
+            L = sim(start / 3600 + 30 * 24, seed=seed, projected=True, stream=False, afford=lua.table(*costs), affordFrom=start)
             for i in range(len(items)):
                 per[i].append(L.afford[i + 1])
         res[prof] = per

@@ -398,9 +398,9 @@ return function(env)
 
 	---------------------------------------------------------------- PNJ : offres, valeurs, accept / expiration / rejeu
 	suite("Lot 15 : PNJ, valeurs d'échange exactes, offres uniques, expiration, rejeu, propriétaire")
-	check("Premisse : prix des œufs 45 / 99 / 132 / 26 000 / 7 500 000 pour r1..r5 (Rare 220 -> 132 : recalibrage sans tapis)", Config.EGG_PRICE[1] == 45 and Config.EGG_PRICE[2] == 99 and Config.EGG_PRICE[3] == 132 and Config.EGG_PRICE[4] == 26000 and Config.EGG_PRICE[5] == 7500000)
-	check("Œuf contre pièces = prix x 0,8 : 36 / 79 / 105 / 20 800 / 6 000 000", Npc.buyPrice(Config, 1) == 36 and Npc.buyPrice(Config, 2) == 79 and Npc.buyPrice(Config, 3) == 105 and Npc.buyPrice(Config, 4) == 20800 and Npc.buyPrice(Config, 5) == 6000000)
-	check("Espèce manquante : complément = prix x 0,2 : 9 / 19 / 26 / 5 200 / 1 500 000", Npc.speciesFee(Config, 1) == 9 and Npc.speciesFee(Config, 2) == 19 and Npc.speciesFee(Config, 3) == 26 and Npc.speciesFee(Config, 4) == 5200 and Npc.speciesFee(Config, 5) == 1500000)
+	check("Premisse : prix des œufs 45 / 99 / 132 / 26 000 / 5 500 000 pour r1..r5 (Rare 220 -> 132 : recalibrage sans tapis ; Légendaire 7,5 M -> 5,5 M : lot Mythique)", Config.EGG_PRICE[1] == 45 and Config.EGG_PRICE[2] == 99 and Config.EGG_PRICE[3] == 132 and Config.EGG_PRICE[4] == 26000 and Config.EGG_PRICE[5] == 5500000)
+	check("Œuf contre pièces = prix x 0,8 : 36 / 79 / 105 / 20 800 / 4 400 000", Npc.buyPrice(Config, 1) == 36 and Npc.buyPrice(Config, 2) == 79 and Npc.buyPrice(Config, 3) == 105 and Npc.buyPrice(Config, 4) == 20800 and Npc.buyPrice(Config, 5) == 4400000)
+	check("Espèce manquante : complément = prix x 0,2 : 9 / 19 / 26 / 5 200 / 1 100 000", Npc.speciesFee(Config, 1) == 9 and Npc.speciesFee(Config, 2) == 19 and Npc.speciesFee(Config, 3) == 26 and Npc.speciesFee(Config, 4) == 5200 and Npc.speciesFee(Config, 5) == 1100000)
 	local PANDA, CHAT, LION = petIdx(Config, "Panda"), petIdx(Config, "Chat"), petIdx(Config, "Lion")
 	local function invWith(list, seen, coins)
 		local inv = emptyInv(coins)
