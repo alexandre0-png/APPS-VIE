@@ -76,6 +76,17 @@ return function(env)
 		check("Emplacement vide ou contenu inconnu : refusé", el(false) == "empty" and el({ k = "x" }) == "invalid" and el(pet(99999)) == "invalid")
 		local team, equip = Trade.locks({ battle = { team = { 2, 5 } }, equip = { 1 } })
 		check("Trade.locks : équipe et suiveurs en ensembles", team[2] and team[5] and equip[1] and not team[1])
+		-- audit 2 (B3) : œuf visé par un corbeau en vol : non proposable ; offre déjà posée retirée à la revalidation
+		local rc = { team = {}, equip = {}, raven = { [2] = {} }, now = NOW, paidOk = true }
+		check("Œuf visé par un corbeau en vol : refusé (raven) ; autre emplacement libre", el(egg(2, NOW + 600), 2, rc) == "raven" and el(egg(2, NOW + 600), 1, rc) == "ok" and Trade.WHY.raven ~= nil)
+		local dR = prof({ pet(T.sp1), egg(2, NOW + 600) }, 0)
+		local dO = prof({ pet(T.sp1) }, 0)
+		local free = { team = {}, equip = {}, now = NOW, paidOk = true }
+		local tr = Trade.new("tR", 1, 2, NOW)
+		check("Offre d'un œuf non visé : acceptée", Trade.setOffer(Config, tr, 1, dR, { 2 }, 0, free, 6, NOW) == true)
+		check("Corbeau lancé ensuite sur cet œuf : offre refusée et retirée à la revalidation", not Trade.setOffer(Config, Trade.new("tR2", 1, 2, NOW), 1, dR, { 2 }, 0, rc, 6, NOW) and Trade.revalidate(Config, tr, dR, dO, rc, free, NOW + 1) and #tr.side[1].items == 0)
+		local srcM, srcS = fs.readFile("roblox/src/ServerScriptService/Main.server.lua"), fs.readFile("roblox/src/ServerScriptService/TradeSys.lua")
+		check("Câblage : Main fournit ravenTargets (bySlot) et TradeSys le passe dans ctx.raven", srcM:find("ravenTargets = function(ss)", 1, true) ~= nil and srcM:find("function Lot7.ravenSlots(player)", 1, true) ~= nil and srcS:find("raven = type(raven) == \"table\"", 1, true) ~= nil)
 	end
 
 	---------------------------------------------------------------- A2. Offres, version, confirmations
@@ -503,6 +514,40 @@ return function(env)
 	RT.step(1.5)
 	check("Joueurs éloignés pendant l'échange : annulé automatiquement", lastTrade(T.pA, "closed", T.f0) ~= nil and lastTrade(T.pB, "closed", T.f0) ~= nil)
 	place(T.pB, 6, 40)
+
+	-- audit 2 (B5) : sauvegarde après l'échange en panne -> entrée DISTINCTE { id, u, r = "saveFail" } dans le journal TradeLog_v1
+	T.sA.data.battle.team = {}
+	RT.step(TC.cooldown + 1)
+	T.f0 = #RT.fired + 1
+	tr(T.pA, { op = "request", u = 21002 }, 7)
+	tr(T.pB, { op = "accept", u = 21001 })
+	tr(T.pA, { op = "offer", items = { 2 }, coins = 0 })
+	tr(T.pB, { op = "offer", items = {}, coins = 5 })
+	RT.step(TC.confirmDelay + 0.5)
+	T.ver = (lastTrade(T.pA, "view") or {}).ver
+	RT.dataStoreFail, RT.dataStoreFailOnly = "panne simulée (audit 2 B5)", "ChipeOeufs_v1"
+	T.f0 = #RT.fired + 1
+	tr(T.pA, { op = "confirm", v = T.ver })
+	tr(T.pB, { op = "confirm", v = T.ver })
+	RT.step(30)
+	RT.dataStoreFail, RT.dataStoreFailOnly = nil, nil
+	RT.step(22)
+	T.doneS = lastTrade(T.pA, "done", T.f0)
+	T.logList = T.log and T.log.data["D" .. math.floor((1700000000 + RT.now) / 86400)]
+	check("Sauvegarde en panne après un échange conclu : entrée « saveFail » distincte au journal d'audit" .. errs(), T.doneS ~= nil and type(T.logList) == "table" and (function()
+		local okId
+		for _, e in ipairs(T.logList) do
+			if e.r == "ok" and e.a == 21001 and e.b == 21002 then
+				okId = e.id
+			end
+		end
+		for _, e in ipairs(T.logList) do
+			if e.r == "saveFail" and e.id == okId and (e.u == 21001 or e.u == 21002) then
+				return true
+			end
+		end
+		return false
+	end)())
 
 	-- anti-rafale
 	T.f0 = #RT.fired + 1

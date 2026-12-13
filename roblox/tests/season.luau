@@ -269,6 +269,10 @@ return function(env)
 		cfg2.PETS = { { tier = idx("Légendaire"), name = SD.get(1).species } }
 		local r4 = Season.new(cfg2, SD).rewardFor(1, 30, "premium")
 		check("Espèce du bon nom mais pas de rareté Exclusif : repli (pas de contournement)", r4[1].kind == "cosmetic" and r4[1].fallback == true)
+		-- audit 2 (B7) : l'espèce de saison est posée en taille Normal (Config.SIZES[2]), jamais Mini (indice 1, x0,8)
+		local srcMain = fs.readFile("roblox/src/ServerScriptService/Main.server.lua")
+		local cfgSrc = fs.readFile("roblox/src/ReplicatedStorage/Config.lua")
+		check("Espèce Exclusif de saison : posée en taille Normal sans mutation (indice 2, pas Mini)", srcMain:find('d.slots[slot] = { k = "p", p = idx, s = 2, m = 1 }', 1, true) ~= nil and srcMain:find("p = idx, s = 1,", 1, true) == nil and cfgSrc:find('{ name = "Mini", mult = 0.8', 1, true) ~= nil and cfgSrc:find('{ name = "Normal", mult = 1,', 1, true) ~= nil)
 	end
 
 	suite("Passe de combat : achat de la piste premium (une seule fois, paliers atteints crédités)")

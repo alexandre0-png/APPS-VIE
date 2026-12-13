@@ -192,9 +192,9 @@ return function(env)
 		check("Serveur « ranked » : aucun duel local possible", notified(R, T.X, "déjà en cours") and R.hooks.duel().book.pending[14099] == nil)
 	end
 	T.f1 = #R.RT.fired + 1
-	R.RT.step(27)
+	R.RT.step(45) -- audit 2 (M2) : l'attente court jusqu'à match.t + waitMatch (45 s), plus 25 s dès le premier arrivé
 	T.void = battleMsg(R, T.A, "liveVoid", T.f1)
-	check("25 s sans l'adversaire : match ANNULÉ (liveVoid + message), trophées inchangés, aucun combat en direct consommé" .. errs(R), T.void ~= nil and notified(R, T.A, "pas arrivé", T.f1) and T.sA.data.battle.pvp.trophies == T.tr0 and (T.sA.data.battle.live.fights or 0) == 0 and T.sA.data.battle.live.w == 0 and T.sA.data.battle.live.l == 0)
+	check("45 s après la création du match sans l'adversaire : match ANNULÉ (liveVoid + message), trophées inchangés, aucun combat en direct consommé" .. errs(R), T.void ~= nil and notified(R, T.A, "pas arrivé", T.f1) and T.sA.data.battle.pvp.trophies == T.tr0 and (T.sA.data.battle.live.fights or 0) == 0 and T.sA.data.battle.live.w == 0 and T.sA.data.battle.live.l == 0)
 	R.RT.step(10)
 	check("Après l'annulation : retour lancé (téléportation vers sa partie / le hub, ou expulsion propre), aucune erreur" .. errs(R), #R.RT.errors == 0 and (#R.RT.teleports > 0 or #R.RT.warns > 0))
 

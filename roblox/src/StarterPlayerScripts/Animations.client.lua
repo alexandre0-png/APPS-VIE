@@ -141,13 +141,15 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- Halos des œufs (anneau du légendaire qui tourne, sphère du glitch qui scintille) : modification locale de la soudure et de la transparence.
+-- Niveau de détail (Culling.lodDue, Config.AnimLod) : sous `near` studs de la caméra, chaque image (visuel inchangé) ; jusqu'à `far`, une image sur
+-- `every` ; au-delà, le halo garde sa dernière pose (zone masquée par Culling : far >= cullAt, testé).
 local haloBase = setmetatable({}, { __mode = "k" })
 RunService.RenderStepped:Connect(function()
 	run("eggHalo", function()
 		local t = os.clock()
-		for _, halo in ipairs(CollectionService:GetTagged("EggHalo")) do
+		for i, halo in ipairs(CollectionService:GetTagged("EggHalo")) do
 			local weld = halo:FindFirstChild("HaloWeld")
-			if weld then
+			if weld and lodDue(halo.Position, i) then
 				local base = haloBase[halo]
 				if not base then
 					base = weld.C0
@@ -214,12 +216,13 @@ RunService.RenderStepped:Connect(function()
 	end)
 end)
 
--- Œufs portés : ils rebondissent pendant la course (modification locale de la soudure).
+-- Œufs portés : ils rebondissent pendant la course (modification locale de la soudure). Niveau de détail comme les halos (Culling.lodDue) ;
+-- la pose de repos (soudure d'origine) est toujours relevée à la première vue, même hors de portée.
 local carryBase = setmetatable({}, { __mode = "k" })
 RunService.RenderStepped:Connect(function()
 	run("eggBounce", function()
 		local t = os.clock()
-		for _, egg in ipairs(CollectionService:GetTagged("CarryEgg")) do
+		for i, egg in ipairs(CollectionService:GetTagged("CarryEgg")) do
 			local weld = egg:FindFirstChildOfClass("Weld")
 			if weld then
 				local base = carryBase[egg]
@@ -227,12 +230,45 @@ RunService.RenderStepped:Connect(function()
 					base = weld.C0
 					carryBase[egg] = base
 				end
-				local hum = egg.Parent and egg.Parent:FindFirstChildOfClass("Humanoid")
-				local moving = hum ~= nil and hum.MoveDirection.Magnitude > 0.1
-				weld.C0 = base * CFrame.new(0, Easing.runBounce(t + base.Y * 0.4, moving), 0)
+				if lodDue(egg.Position, i) then
+					local hum = egg.Parent and egg.Parent:FindFirstChildOfClass("Humanoid")
+					local moving = hum ~= nil and hum.MoveDirection.Magnitude > 0.1
+					weld.C0 = base * CFrame.new(0, Easing.runBounce(t + base.Y * 0.4, moving), 0)
+				end
 			end
 		end
 	end)
+end)
+
+-- Audit perf serveur #12 : compte à rebours des œufs posés (« 🥚 4m05  🛡 ») calculé ICI à partir des attributs Ends et ShieldUntil de l'œuf, à l'heure
+-- du serveur (EggTimer.text, pur et testé) ; le serveur n'écrit plus le Text qu'au changement d'état (EggTimer.serverKey). Pas une animation : jamais coupé
+-- par Config.Animations. Seules les étiquettes à portée d'affichage (MaxDistance + marge) sont recalculées ; une erreur coupe la boucle pour la session et
+-- l'étiquette garde le texte du serveur (mis à jour à la minute).
+local EggTimer = require(Shared:WaitForChild("EggTimer"))
+task.spawn(function()
+	local function always()
+		return true
+	end
+	while not failed.eggTimer do
+		task.wait(0.25)
+		run("eggTimer", function()
+			local nowRaw = workspace:GetServerTimeNow()
+			local now = type(nowRaw) == "number" and nowRaw or os.time()
+			local cam = workspace.CurrentCamera
+			local cp = cam and cam.CFrame.Position or nil
+			for _, egg in ipairs(CollectionService:GetTagged("EggShake")) do
+				local ends = egg:GetAttribute("Ends")
+				local g = type(ends) == "number" and egg:FindFirstChild("Label") or nil
+				local lbl = g and g:IsA("BillboardGui") and g:FindFirstChild("Text")
+				if lbl and lbl:IsA("TextLabel") and (cp == nil or (egg.Position - cp).Magnitude <= g.MaxDistance + 10) then
+					local txt = EggTimer.text(Config, ends, egg:GetAttribute("ShieldUntil"), now)
+					if txt and lbl.Text ~= txt then
+						lbl.Text = txt
+					end
+				end
+			end
+		end, always)
+	end
 end)
 
 ---------------------------------------------------------------- Pets : apparition (squash & stretch), onde de choc

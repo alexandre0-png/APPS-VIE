@@ -231,6 +231,19 @@ return function(env)
 		end
 	end
 	check("œuf posé dans la base : Tier = 2 et ShieldUntil = bouclier du slot (dans le futur)", T.padEgg ~= nil and T.padEgg:GetAttribute("ShieldUntil") > 1700000000 + RT.now - 5)
+	-- Audit perf serveur #12 : le vrai Main n'écrit plus le compte à rebours chaque seconde ; le texte serveur reste au format de EggTimer (repli client en retard).
+	T.lbl = T.padEgg and T.padEgg:FindFirstChild("Label") and T.padEgg:FindFirstChild("Label"):FindFirstChild("Text")
+	T.texts, T.distinct, T.lastTxt = {}, 0, nil
+	for _ = 1, 6 do
+		RT.step(1)
+		local txt = T.lbl and T.lbl.Text or nil
+		if txt ~= nil and txt ~= T.lastTxt then
+			T.distinct = T.distinct + 1
+			T.lastTxt = txt
+		end
+		T.texts[#T.texts + 1] = tostring(txt)
+	end
+	check("œuf posé : compte à rebours écrit par le serveur une fois (format « 🥚 … 🛡 »), plus réécrit chaque seconde (" .. T.distinct .. " valeur(s) sur 6 s : " .. table.concat(T.texts, " | ") .. ")", T.lbl ~= nil and T.distinct >= 1 and T.distinct <= 2 and has(T.lastTxt or "", "🥚 ") and has(T.lastTxt or "", "🛡"))
 	check("bout en bout sans erreur" .. (#RT.errors == 0 and "" or (" : " .. tostring(RT.errors[1]))), #RT.errors == 0)
 	RT.removePlayer(T.p)
 	RT.step(2)
