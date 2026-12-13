@@ -280,6 +280,9 @@ return function(env)
 
 	---------------------------------------------------------------- 6. Plus aucun tapis : carrousel, œuf de bienvenue direct
 	suite("Monde (6) : plus aucun tapis : carrousel d'offres fixes, œuf de bienvenue donné, boutique jusqu'au rang 10")
+	if type(T.sB.data.onb) == "table" then
+		T.sB.data.onb.skip = true -- lot 27 (retour Studio) : l'œuf de bienvenue attend la fin ou le passage du tutoriel
+	end
 	RT.step(30)
 	T.welcome = 0
 	for i = 1, Config.SLOTS_MAX do

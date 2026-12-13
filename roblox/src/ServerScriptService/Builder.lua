@@ -3662,14 +3662,20 @@ function Builder.security(plot, owned, level, ownerId)
 		local x = (i - 3) * C.postStep
 		local post = part({ Name = "SecPost_" .. key, Size = Vector3.new(2.4, 3.2, 2.4), CFrame = plot.cf * CFrame.new(x, 2.6, C.postZ), Color = mine and Color3.fromRGB(46, 160, 90) or Color3.fromRGB(70, 74, 88), Material = Enum.Material.Metal }, folder)
 		dev({ Name = "SecCap_" .. key, Size = Vector3.new(2.6, 0.3, 2.6), CFrame = plot.cf * CFrame.new(x, 4.35, C.postZ), Color = mine and Color3.fromRGB(120, 255, 170) or Color3.fromRGB(255, 200, 80), Material = Enum.Material.Neon })
-		sign(post, SecurityMod.label(Config, has, key), mine and Color3.fromRGB(150, 255, 190) or Color3.fromRGB(255, 235, 170), 4.2, 230)
+		-- Retour Studio (« le texte des lasers/caméra passe trop vite ») : un module dont le niveau de maison n'est pas atteint n'affiche ni panneau ni invite
+		-- (ils apparaissent quand la base atteint le niveau, Builder.security est rappelé à chaque montée de niveau) ; invite plus courte (6 studs) : elle ne
+		-- surgit plus au simple passage devant les postes.
+		local reached = mine or (tonumber(level) or 1) >= (def.level or 1)
+		if reached then
+			sign(post, SecurityMod.label(Config, has, key), mine and Color3.fromRGB(150, 255, 190) or Color3.fromRGB(255, 235, 170), 4.2, 230, { maxDist = 40 })
+		end
 		local pr = Instance.new("ProximityPrompt")
 		pr.ActionText = mine and "Installé" or "Acheter"
 		pr.ObjectText = def.emoji .. " " .. def.name
 		pr.HoldDuration = 0.5
-		pr.MaxActivationDistance = 9
+		pr.MaxActivationDistance = 6
 		pr.RequiresLineOfSight = false
-		pr.Enabled = not mine
+		pr.Enabled = not mine and reached
 		pr:SetAttribute("Module", key)
 		pr:SetAttribute("Owner", ownerId)
 		pr.Parent = post

@@ -112,3 +112,8 @@ Réellement lancés (lupa ; stylua, selene, rojo, Lune, luau-analyze absents de 
 - `python3 roblox/tools/run_tests.py` sur une copie figée des sources (370 s) : 6386 réussis, 0 échoué (base 6375 + 11 : incText / incKey, e2e couveuse, e2e étiquette dès la pose, rythme avec activités sur 20 graines). Un passage intermédiaire de `run_activities.py` avait 1 échec (test incKey mal posé : 120 et 119 s sont dans la même minute), test corrigé (61 -> 60 s) puis tout relancé.
 - `python3 roblox/tests/run_activities.py` : 93 réussis ; `python3 roblox/tests/run_eggaura.py` : 33 réussis.
 - stylua, selene, rojo, Lune, luau-analyze : absents de la session, **non exécutés**. Rien n'a été lancé dans Roblox Studio.
+
+## Lot 27 : retour de test Studio (2026-12-13, branche `worktree-agent-af9e9fc74735c1e7d`)
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : ✅ aucun problème détecté (après la dernière modification de code).
+- `python3 roblox/tools/run_tests.py` (313 s) : 6421 réussis, 0 échoué (dont `tests/lot27.luau` : 26 assertions ; `run_lot27.py`, `run_volgardes.py` : 0 échec).
+- stylua, selene, rojo, Lune : absents de la session, **non exécutés**. Rien n'a été lancé dans Roblox Studio.

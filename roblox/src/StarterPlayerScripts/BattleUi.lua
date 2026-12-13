@@ -76,6 +76,68 @@ function BattleUi.efficacy(mult)
 	return nil
 end
 
+-- Retour Studio : MINI-TUTORIEL du premier combat (3 étapes, Onboarding.FIGHT_STEPS). Bandeau sous le panneau de l'arène (ne masque jamais la liste) : consigne,
+-- « Suivant › » (étape 1, dès qu'un pet est choisi), « ✔ Valider mon équipe » (étape 2), « Passer » (toujours). Rien n'y bloque le combat.
+function BattleUi.glow(btn, thickness)
+	local okS, stroke = pcall(function()
+		return btn:FindFirstChildOfClass("UIStroke") -- un seul contour par bouton : celui de button() est recoloré
+	end)
+	if okS and stroke then
+		stroke.Color = Color3.fromRGB(255, 240, 120)
+		stroke.Thickness = thickness
+	end
+end
+function BattleUi.tutoEnd(tuto, fire)
+	tuto.step = 4
+	tuto.done = true
+	if tuto.frame then
+		tuto.frame.Visible = false
+	end
+	pcall(fire, "cineSeen", "fightTuto")
+end
+function BattleUi.tutoRender(ui, tuto, Onb, teamSize, onAction)
+	if not tuto.frame then
+		local f = make("Frame", { Name = "FightTuto", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0, 0, 1, 8), Size = UDim2.new(1, 0, 0, 88), BackgroundColor3 = Color3.fromRGB(255, 230, 120), Visible = false, ZIndex = 40 }, ui.panel)
+		make("UICorner", { CornerRadius = UDim.new(0, 12) }, f)
+		make("UIStroke", { Color = Color3.fromRGB(120, 80, 0), Thickness = 2 }, f)
+		local txt = label(f, { Name = "Text", Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -20, 0, 36), TextSize = 14, TextWrapped = true, TextColor3 = Color3.fromRGB(40, 28, 0), Text = "", ZIndex = 41 })
+		local a = button(f, { Name = "TutoAct", Position = UDim2.new(0, 10, 1, -48), Size = UDim2.new(0.6, -14, 0, 44), Text = "", ZIndex = 41 })
+		local sk = button(f, { Name = "TutoSkip", Position = UDim2.new(0.6, 4, 1, -48), Size = UDim2.new(0.4, -14, 0, 44), Text = "Passer", BackgroundColor3 = Color3.fromRGB(200, 200, 210), ZIndex = 41 })
+		tuto.frame, tuto.act, tuto.skipBtn, tuto.text = f, a, sk, txt
+		a.Activated:Connect(function()
+			if tuto.onAction then
+				tuto.onAction(tuto.actKind)
+			end
+		end)
+		sk.Activated:Connect(function()
+			if tuto.onAction then
+				tuto.onAction("skip")
+			end
+		end)
+	end
+	tuto.onAction = onAction
+	local steps = Onb and Onb.FIGHT_STEPS
+	local st = steps and steps[tuto.step]
+	if not st or tuto.done then
+		tuto.frame.Visible = false
+		return
+	end
+	tuto.frame.Visible = true
+	tuto.text.Text = st.text
+	if tuto.step == 1 then
+		tuto.actKind = "next"
+		tuto.act.Text = "Suivant ›"
+		tuto.act.Visible = teamSize >= 1
+	elseif tuto.step == 2 then
+		tuto.actKind = "validate"
+		tuto.act.Text = "✔ Valider mon équipe"
+		tuto.act.Visible = teamSize >= 1
+	else
+		tuto.actKind = nil
+		tuto.act.Visible = false
+	end
+end
+
 -- REFONTE DU COMBAT (vue face à face) : si `fx.BattleScene` et `fx.BattleLayout` sont fournis (et `Config.BATTLE_FX.scene ~= false`), le combat s'affiche dans une scène
 -- plein écran (BattleScene : créatures sur socles lumineux, carte adverse en haut à droite, carte du joueur en bas à gauche, journal et boutons en bas) ; sinon, ou si la
 -- construction échoue, l'ancien panneau compact (lot 8) est utilisé tel quel. Remotes, payloads et protocole inchangés : ce module n'envoie que les mêmes intentions.
@@ -104,6 +166,11 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 		return nil
 	end
 	local floor, team, mode = 1, {}, "team"
+	-- Retour Studio : combat proposé par un PNJ sans équipe -> le serveur envoie { k = "needTeam", id } et le sélecteur s'ouvre (NPC.id : offre à relancer).
+	-- TUTO : mini-tutoriel du TOUT PREMIER combat (Onboarding.FIGHT_STEPS, 3 étapes, passable, jamais bloquant), vu une fois par profil (cine.fightTuto).
+	local NPC = { id = nil, foe = nil }
+	local TUTO = { step = 0, done = false, frame = nil }
+	local OnbMod = type(fx) == "table" and fx.Onboarding or nil
 	local FX = { on = type(fx) == "table" and Config.BATTLE_FX ~= nil and Config.BATTLE_FX.Enabled == true, hits = { 0, 0 } }
 	function FX.sound(key)
 		if type(fx) == "table" and type(fx.sound) == "function" and key then
@@ -246,7 +313,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 			end
 		end
 		floor = math.min(math.max(1, floor), math.min(TW.floors, b.best + 1))
-		ui.title.Text = "⚔️ Tour des Dresseurs"
+		ui.title.Text = NPC.id and ("⚔️ Combat : " .. tostring(NPC.foe or "")) or "⚔️ Tour des Dresseurs"
 		ui.info.Text = "Meilleur étage : " .. b.best .. "/" .. TW.floors .. " · combats restants aujourd'hui : " .. b.fightsLeft .. "\nChoisis jusqu'à " .. TW.teamSize .. " pets (touche pour ajouter / retirer)."
 		local y = 0
 		local n = 0
@@ -264,6 +331,9 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 				end
 				local def = Config.PETS[sl.p]
 				local btn = add(button(ui.body, { Position = UDim2.new(col * 0.5, col * 4, 0, row * 28), Size = UDim2.new(0.5, -4, 0, 26), Text = (selected and "✅ " or "") .. Battle.TYPE_EMOJI[Battle.SPECIES_TYPE[sl.p]] .. " " .. def.name, TextSize = 14, BackgroundColor3 = selected and Color3.fromRGB(255, 210, 63) or Color3.fromRGB(70, 74, 110), TextColor3 = selected and Color3.fromRGB(40, 30, 0) or Color3.new(1, 1, 1), ZIndex = 32 }))
+				if TUTO.step == 1 then -- mini-tutoriel, étape 1 : la liste des pets est surlignée
+					BattleUi.glow(btn, 3)
+				end
 				btn.Activated:Connect(function()
 					local at
 					for k, v in ipairs(team) do
@@ -277,6 +347,9 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 						team[#team + 1] = i
 					end
 					fire("setTeam", team)
+					if TUTO.step == 1 and OnbMod then
+						TUTO.step = OnbMod.fightStep(1, #team, "pick")
+					end
 					render()
 				end)
 				y = math.max(y, row * 28 + 28)
@@ -285,41 +358,72 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 		if n == 0 then
 			add(label(ui.body, { Size = UDim2.new(1, 0, 0, 40), Text = "Fais d'abord éclore des pets !", ZIndex = 32 }))
 		end
-		local prev = add(button(ui.body, { Position = UDim2.new(0, 0, 1, -34), Size = UDim2.fromOffset(34, 30), Text = "‹", ZIndex = 32 }))
-		local nxt = add(button(ui.body, { Position = UDim2.new(0, 130, 1, -34), Size = UDim2.fromOffset(34, 30), Text = "›", ZIndex = 32 }))
-		add(label(ui.body, { Position = UDim2.new(0, 36, 1, -34), Size = UDim2.fromOffset(94, 30), Text = "Étage " .. floor .. (TW.bosses[floor] and " 👑" or ""), ZIndex = 32 }))
-		prev.Activated:Connect(function()
-			floor = math.max(1, floor - 1)
-			render()
-		end)
-		nxt.Activated:Connect(function()
-			floor = math.min(math.min(TW.floors, b.best + 1), floor + 1)
-			render()
-		end)
-		local pv = b.pvp or { trophies = 0, wins = 0, losses = 0, fightsLeft = Config.PVP.dailyFights, hasDefense = false }
-		add(label(ui.body, { Position = UDim2.new(0, 0, 1, -68), Size = UDim2.new(1, 0, 0, 14), TextSize = 12, Text = "🏆 " .. pv.trophies .. " trophées · " .. pv.wins .. " V / " .. pv.losses .. " D · classés restants : " .. pv.fightsLeft, ZIndex = 32 }))
-		local def = add(button(ui.body, { Position = UDim2.new(0, 0, 1, -106), Size = UDim2.new(0.5, -3, 0, 28), Text = pv.hasDefense and "🛡 Défense ✔" or "🛡 Défense", BackgroundColor3 = Color3.fromRGB(74, 163, 255), ZIndex = 32 }))
-		def.Activated:Connect(function()
-			fire("setTeam", team)
-			fire("pvpDefense")
-		end)
-		local rk = add(button(ui.body, { Position = UDim2.new(0.5, 3, 1, -106), Size = UDim2.new(0.5, -3, 0, 28), Text = LV.queued and "✖ Annuler la recherche" or "🏆 Combat classé", BackgroundColor3 = LV.queued and Color3.fromRGB(255, 99, 99) or Color3.fromRGB(184, 120, 255), ZIndex = 32 }))
-		rk.Activated:Connect(function()
-			if LV.queued then -- lot 14 : annulation pendant l'attente (refusée par le serveur une fois la téléportation lancée)
-				fire("liveCancel")
-				return
-			end
-			fire("setTeam", team)
-			fire("liveQueue") -- lot 14 : file en direct si elle est ouverte, sinon le serveur lance le classé enregistré (pvpStart)
-		end)
+		if not NPC.id then -- combat de PNJ : ni étage ni classé (un seul choix : l'équipe, puis Combattre)
+			local prev = add(button(ui.body, { Position = UDim2.new(0, 0, 1, -34), Size = UDim2.fromOffset(34, 30), Text = "‹", ZIndex = 32 }))
+			local nxt = add(button(ui.body, { Position = UDim2.new(0, 130, 1, -34), Size = UDim2.fromOffset(34, 30), Text = "›", ZIndex = 32 }))
+			add(label(ui.body, { Position = UDim2.new(0, 36, 1, -34), Size = UDim2.fromOffset(94, 30), Text = "Étage " .. floor .. (TW.bosses[floor] and " 👑" or ""), ZIndex = 32 }))
+			prev.Activated:Connect(function()
+				floor = math.max(1, floor - 1)
+				render()
+			end)
+			nxt.Activated:Connect(function()
+				floor = math.min(math.min(TW.floors, b.best + 1), floor + 1)
+				render()
+			end)
+			local pv = b.pvp or { trophies = 0, wins = 0, losses = 0, fightsLeft = Config.PVP.dailyFights, hasDefense = false }
+			add(label(ui.body, { Position = UDim2.new(0, 0, 1, -68), Size = UDim2.new(1, 0, 0, 14), TextSize = 12, Text = "🏆 " .. pv.trophies .. " trophées · " .. pv.wins .. " V / " .. pv.losses .. " D · classés restants : " .. pv.fightsLeft, ZIndex = 32 }))
+			local def = add(button(ui.body, { Position = UDim2.new(0, 0, 1, -106), Size = UDim2.new(0.5, -3, 0, 28), Text = pv.hasDefense and "🛡 Défense ✔" or "🛡 Défense", BackgroundColor3 = Color3.fromRGB(74, 163, 255), ZIndex = 32 }))
+			def.Activated:Connect(function()
+				fire("setTeam", team)
+				fire("pvpDefense")
+			end)
+			local rk = add(button(ui.body, { Position = UDim2.new(0.5, 3, 1, -106), Size = UDim2.new(0.5, -3, 0, 28), Text = LV.queued and "✖ Annuler la recherche" or "🏆 Combat classé", BackgroundColor3 = LV.queued and Color3.fromRGB(255, 99, 99) or Color3.fromRGB(184, 120, 255), ZIndex = 32 }))
+			rk.Activated:Connect(function()
+				if LV.queued then -- lot 14 : annulation pendant l'attente (refusée par le serveur une fois la téléportation lancée)
+					fire("liveCancel")
+					return
+				end
+				fire("setTeam", team)
+				fire("liveQueue") -- lot 14 : file en direct si elle est ouverte, sinon le serveur lance le classé enregistré (pvpStart)
+			end)
+		end
 		if LV.note then
 			ui.info.Text = LV.note
 		end
-		local go = add(button(ui.body, { Position = UDim2.new(1, -150, 1, -34), Size = UDim2.fromOffset(150, 30), Text = "⚔️ Combattre", ZIndex = 32 }))
+		local go = add(button(ui.body, { Name = "FightGo", Position = UDim2.new(1, -150, 1, -34), Size = UDim2.fromOffset(150, 30), Text = "⚔️ Combattre", ZIndex = 32 }))
+		if TUTO.step == 3 then -- mini-tutoriel, étape 3 : le bouton Combattre est surligné
+			BattleUi.glow(go, 4)
+		end
 		go.Activated:Connect(function()
-			lastFloor = floor
+			if #team == 0 then -- retour Studio : plus d'échec silencieux sans équipe
+				ui.info.Text = n > 0 and ("👆 Choisis d'abord 1 à " .. TW.teamSize .. " pets dans la liste, puis « Combattre ».") or "Il te faut au moins un pet : fais éclore un œuf d'abord."
+				FX.sound("click")
+				return
+			end
+			if TUTO.step >= 1 and TUTO.step <= 3 then
+				BattleUi.tutoEnd(TUTO, fire)
+			end
 			fire("setTeam", team)
-			fire("towerStart", floor)
+			if NPC.id then
+				local id = NPC.id
+				NPC.id, NPC.foe = nil, nil
+				lastFloor = 0
+				fire("npcAnswer", { id = id, action = "accept", confirm2 = false }) -- le serveur relance l'offre du PNJ (tout est revalidé)
+			else
+				lastFloor = floor
+				fire("towerStart", floor)
+			end
+		end)
+		BattleUi.tutoRender(ui, TUTO, OnbMod, #team, function(action)
+			if action == "validate" then
+				fire("setTeam", team)
+			end
+			if action == "skip" then
+				BattleUi.tutoEnd(TUTO, fire)
+			elseif OnbMod then
+				TUTO.step = OnbMod.fightStep(TUTO.step, #team, action)
+			end
+			render()
 		end)
 	end
 
@@ -843,19 +947,59 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 			end
 		end)
 	end)
+	-- Mini-tutoriel du premier combat : démarre à l'ouverture du sélecteur d'équipe si le profil n'a jamais combattu et ne l'a jamais vu.
+	local function maybeTuto()
+		if TUTO.done or TUTO.step ~= 0 or not OnbMod then
+			return
+		end
+		local st = getState()
+		local b = st and st.battle
+		local pv = b and b.pvp or {}
+		local seen = st and type(st.cine) == "table" and st.cine.fightTuto == true
+		if st and not seen and b and (b.best or 0) == 0 and ((pv.wins or 0) + (pv.losses or 0)) == 0 then
+			TUTO.step = 1
+		end
+	end
+	local function openTeamPanel()
+		ui.panel.Visible = true
+		pcall(function()
+			player:SetAttribute("UiModal", "battle")
+		end)
+		mode = "team"
+		maybeTuto()
+		render()
+	end
+	-- Retour Studio : ouverture du sélecteur pour un combat de PNJ refusé faute d'équipe (Client : RNpc { k = "needTeam" }).
+	function ui.openTeam(opts)
+		if mode == "battle" or mode == "end" or mode == "pick" then
+			return false
+		end
+		NPC.id = type(opts) == "table" and type(opts.id) == "string" and opts.id or nil
+		NPC.foe = type(opts) == "table" and type(opts.foe) == "string" and opts.foe or nil
+		openTeamPanel()
+		return true
+	end
 	ui.open.Activated:Connect(function()
-		ui.panel.Visible = not ui.panel.Visible
 		if ui.panel.Visible then
+			ui.panel.Visible = false
+			NPC.id = nil
+			return
+		end
+		if mode ~= "battle" and mode ~= "end" and mode ~= "pick" then
+			NPC.id = nil
+			openTeamPanel()
+		else
+			ui.panel.Visible = true
 			pcall(function()
 				player:SetAttribute("UiModal", "battle")
 			end)
 		end
-		if ui.panel.Visible and mode ~= "battle" and mode ~= "end" and mode ~= "pick" then
-			mode = "team"
-			render()
-		end
 	end)
 	ui.close.Activated:Connect(function()
+		NPC.id = nil
+		if TUTO.frame then
+			TUTO.frame.Visible = false
+		end
 		ui.panel.Visible = false
 		if SC.scene and (mode == "end" or mode == "team") then -- refonte : fermer le résultat libère la scène (jamais d'écran de combat orphelin)
 			SC.close()

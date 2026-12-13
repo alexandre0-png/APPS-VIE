@@ -54,7 +54,7 @@ local SHOTS = {
 		{ pos = { 12, 5, 8 }, look = { 0, 1, 0 }, toPos = { 6, 4, 6 }, dur = 3, text = "Maintiens le bouton devant un œuf, puis rapporte-le à ta base." },
 	},
 	gus = {
-		{ pos = { 0, 30, 52 }, look = { 0, 2, 0 }, toPos = { 0, 22, 38 }, dur = 3.4, text = "La ferme de Gus : son chien aboie fort mais ne mord pas." },
+		{ pos = { 0, 30, 52 }, look = { 0, 2, 0 }, toPos = { 0, 22, 38 }, dur = 3.4, text = "La ferme de Gus : si son chien t'attrape, retour à ta base (tu gardes ton œuf)." },
 		{ pos = { 22, 8, 20 }, look = { 0, 2, -4 }, toPos = { 12, 7, 14 }, dur = 3, text = "Plus tu fais éclore de raretés, plus ses œufs précieux deviennent chipables." },
 	},
 	mara = {

@@ -88,6 +88,7 @@ local L15 = { RNpc = Remotes:WaitForChild("Npc"), offer = nil, model = nil, toke
 -- Rangé dans L15 (aucune variable locale de plus : limite de 200). Le client n'achète jamais lui-même : RAction « shopBuy » -> le serveur vérifie puis lance l'invite.
 L15.Shop = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Shop"))
 L15.ShopInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ShopInfo"))
+L15.Onboarding = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Onboarding")) -- durée de lecture des messages (readSeconds), mini-tutoriel de combat
 L15.season, L15.recap, L15.shopOffer = nil, nil, nil
 -- Lot 18 : œufs GARANTIS (EggChoice, pur) : le joueur choisit sa créature, le serveur valide (eggSelect) puis ouvre l'invite Roblox.
 L15.EggChoice = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggChoice"))
@@ -316,6 +317,25 @@ local function refreshHp()
 end
 player:GetAttributeChangedSignal("Hp"):Connect(refreshHp)
 player:GetAttributeChangedSignal("MaxHp"):Connect(refreshHp)
+-- Retour Studio : prise par le chien de Gus = coup minimal visible (flash rouge court + « Aïe ! » + aboiement), sans dégâts ; le serveur renvoie ensuite à la base.
+pcall(function()
+	local bg = Instance.new("ScreenGui")
+	bg.Name = "ChipeBite"
+	bg.ResetOnSpawn = false
+	bg.IgnoreGuiInset = true
+	bg.DisplayOrder = 56
+	bg.Parent = player:WaitForChild("PlayerGui")
+	local flash = make("Frame", { Name = "BiteFlash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 40, 40), BackgroundTransparency = 1, BorderSizePixel = 0, Active = false }, bg)
+	local ouch = text(bg, { Name = "BiteText", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.38), Size = UDim2.fromOffset(220, 70), TextSize = 40, TextColor3 = Color3.fromRGB(255, 240, 240), TextStrokeTransparency = 0.2, BackgroundTransparency = 1, Text = "Aïe !", TextTransparency = 1 })
+	player:GetAttributeChangedSignal("GuardBite"):Connect(function()
+		flash.BackgroundTransparency = 0.45
+		ouch.TextTransparency = 0
+		ouch.Size = UDim2.fromOffset(180, 56)
+		TweenService:Create(flash, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(ouch, TweenInfo.new(0.9, Enum.EasingStyle.Quint), { TextTransparency = 1, Size = UDim2.fromOffset(240, 76) }):Play()
+		playSound("bark")
+	end)
+end)
 
 local toasts = make("Frame", { Size = UDim2.fromOffset(240, 76), BackgroundTransparency = 1, ClipsDescendants = false }, hudRoot)
 make("UIListLayout", { Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, toasts)
@@ -344,9 +364,9 @@ local function toastShow(msg, iconKey)
 	end
 	local sc = make("UIScale", { Scale = 0.6 }, t)
 	TweenService:Create(sc, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	Debris:AddItem(t, 3.2)
+	Debris:AddItem(t, L15.Onboarding.readSeconds(msg)) -- retour Studio : lisible (1,5 s + 0,06 s par caractère, 9 s au plus), un seul message à la fois
 end
--- Refonte du début de jeu : FILE D'ATTENTE des notifications. Au plus 3 à l'écran (avant : la 4e détruisait la plus ancienne avant qu'on la lise),
+-- Refonte du début de jeu : FILE D'ATTENTE des notifications. UN SEUL message à l'écran (retour Studio : « le texte passe trop vite » ; avant : 3 empilés),
 -- un message identique déjà affiché ou en attente n'est pas répété, et rien ne s'affiche pendant une cinématique (les bandeaux noirs les cachaient) :
 -- les messages attendent la fin puis passent dans l'ordre.
 local toastQ = { list = {}, pumping = false }
@@ -360,13 +380,13 @@ local function toastVisible()
 	return n
 end
 local function toastPump()
-	while #toastQ.list > 0 and toastVisible() < 3 and player:GetAttribute("CineActive") ~= true do
+	while #toastQ.list > 0 and toastVisible() < 1 and player:GetAttribute("CineActive") ~= true do
 		local q = table.remove(toastQ.list, 1)
 		toastShow(q[1], q[2])
 	end
 	if #toastQ.list > 0 and not toastQ.pumping then
 		toastQ.pumping = true
-		task.delay(0.6, function()
+		task.delay(0.3, function()
 			toastQ.pumping = false
 			toastPump()
 		end)
@@ -386,7 +406,7 @@ local function toast(msg, iconKey)
 			return -- déjà en attente
 		end
 	end
-	if #toastQ.list >= 6 then
+	if #toastQ.list >= 8 then
 		table.remove(toastQ.list, 1) -- file bornée : les plus anciens messages en attente cèdent la place
 	end
 	toastQ.list[#toastQ.list + 1] = { msg, iconKey }
@@ -2800,7 +2820,7 @@ do
 	end
 	local function busyNow()
 		local cam = workspace.CurrentCamera
-		return (cam and cam.CameraType == Enum.CameraType.Scriptable) or (state ~= nil and (state.carry or 0) > 0) or panelFrame.Visible -- polish : la carte du PNJ attend la fermeture du menu (plus de superposition)
+		return (cam and cam.CameraType == Enum.CameraType.Scriptable) or (state ~= nil and (state.carry or 0) > 0) or panelFrame.Visible or (L15.battleUi ~= nil and L15.battleUi.panel ~= nil and L15.battleUi.panel.Visible == true) -- retour Studio : la carte attend la fermeture du sélecteur d'équipe ; polish : la carte du PNJ attend la fermeture du menu (plus de superposition)
 	end
 	L15.b1.Activated:Connect(function()
 		local o = L15.offer
@@ -2861,6 +2881,10 @@ do
 					closeOffer(true) -- 60 s sans réponse : le PNJ repart (le serveur retire l'offre de son côté)
 				end
 			end)
+		elseif m.k == "needTeam" and type(m.id) == "string" then -- retour Studio : combat de PNJ sans équipe -> le sélecteur d'équipe s'ouvre (la carte se cache)
+			if L15.battleUi and L15.battleUi.openTeam and L15.battleUi.openTeam({ id = m.id, foe = m.foe }) then
+				L15.card.Visible = false
+			end
 		elseif m.k == "confirm2" and L15.offer and L15.offer.id == m.id then
 			L15.show("confirm2")
 		elseif m.k == "fight" or m.k == "clear" then
@@ -3628,7 +3652,7 @@ pcall(function()
 	bg.ResetOnSpawn = false
 	bg.DisplayOrder = 20
 	bg.Parent = player:WaitForChild("PlayerGui")
-	BattleUi.start(Config, BattleMod, player, bg, function()
+	L15.battleUi = BattleUi.start(Config, BattleMod, player, bg, function()
 		return state
 	end, function(action, arg)
 		RAction:FireServer(action, arg)
@@ -3643,6 +3667,7 @@ pcall(function()
 		sound = playSound,
 		reduced = Config.REVEAL.forceReduced or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled),
 		iconUrl = L10.iconUrl,
+		Onboarding = L15.Onboarding, -- retour Studio : mini-tutoriel du premier combat (3 étapes)
 	})
 end)
 

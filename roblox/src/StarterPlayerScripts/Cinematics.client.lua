@@ -37,6 +37,7 @@ local state = nil
 local lastCh = nil
 local failed = {}
 local tryTour = nil -- lot 24 : visite guidée (définie plus bas, après le suivi du danger)
+local tourApi = {} -- retour Studio : { start, ctx } renseignés plus bas (chemin de test Studio ChipeTestIntro)
 
 ---------------------------------------------------------------- Interface : barres de cinéma, légende, bouton Passer
 local gui = Instance.new("ScreenGui")
@@ -298,22 +299,35 @@ local function sparkleAt(position)
 	Debris:AddItem(p, 3)
 end
 
+-- Texte sûr : un plan peut n'avoir qu'un titre (ex. « Bienvenue ! » du kit) ; affecter nil à .Text lève une erreur côté client.
+local function safeText(v)
+	if type(v) == "string" then
+		return v
+	elseif type(v) == "number" then
+		return tostring(v)
+	end
+	return ""
+end
+
 local function onShot(id, index)
 	local plan = plans[id]
-	local shot = plan.seq.shots[index]
-	caption.Text = shot.text
+	local shot = plan and plan.seq and plan.seq.shots[index]
+	if not shot then
+		return
+	end
+	caption.Text = safeText(shot.text)
 	caption.TextTransparency = 1
 	TweenService:Create(caption, TweenInfo.new(0.3), { TextTransparency = 0 }):Play()
-	header.Text = (TITLES[id] or ZoneIntro.title(id) or "🎬") .. (shot.place and (" : " .. shot.place) or "") .. "   " .. index .. "/" .. #plan.seq.shots
+	header.Text = safeText(TITLES[id] or ZoneIntro.title(id) or "🎬") .. (type(shot.place) == "string" and (" : " .. shot.place) or "") .. "   " .. index .. "/" .. #plan.seq.shots
 	if shot.fade and index > 1 then -- lot 24 : changement de lieu adouci (noir bref puis retour)
 		fadeFrame.BackgroundTransparency = 0
 		TweenService:Create(fadeFrame, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
 	end
-	if shot.title then
+	if type(shot.title) == "string" and shot.title ~= "" then
 		titleCard.Text = shot.title
 		titleCard.TextTransparency = 1
 		TweenService:Create(titleCard, TweenInfo.new(0.35, Enum.EasingStyle.Back), { TextTransparency = 0 }):Play()
-		task.delay(math.max(0.8, shot.dur - 0.5), function()
+		task.delay(math.max(0.8, (tonumber(shot.dur) or 2) - 0.5), function()
 			TweenService:Create(titleCard, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
 		end)
 	end
@@ -526,6 +540,21 @@ local function onFirstState()
 		task.wait(0.25)
 	end
 	task.wait(1.5) -- laisse le jeu s'afficher
+	-- Retour Studio (« il n'y a plus le tuto de base ni l'animation de départ ») : la visite et le tutoriel ne se jouent d'eux-mêmes que sur un profil NEUF
+	-- (0 chapitre, 0 éclosion, visite jamais vue). Un profil Studio qui a déjà joué ne les revoit pas : menu Plus « Revoir la visite des lieux » /
+	-- « Rejouer le tutoriel », ou, EN STUDIO SEULEMENT, l'attribut booléen ChipeTestIntro = true sur Workspace : visite rejouée à chaque arrivée puis tutoriel relancé.
+	if RunService:IsStudio() and workspace:GetAttribute("ChipeTestIntro") == true then
+		if tourApi.start and TourPlan.canPlayNow(tourApi.ctx()) and tourApi.start() then
+			local t1 = os.clock()
+			while director.isActive() and os.clock() - t1 < 30 do
+				task.wait(0.25)
+			end
+		end
+		pcall(function()
+			RAction:FireServer("onbReplay") -- le serveur ne relance que si le tutoriel est terminé ou passé
+		end)
+		return
+	end
 	if not state or state.story.ch ~= 0 or state.hatched ~= 0 then
 		return
 	end
@@ -623,7 +652,7 @@ local function alertPunch()
 		label.TextScaled = true
 		label.TextColor3 = Color3.fromRGB(255, 80, 70)
 		label.TextStrokeTransparency = 0.2
-		label.Text = A.title
+		label.Text = (type(A.title) == "string" and A.title) or "❗"
 		label.Active = false
 		local g = Instance.new("ScreenGui")
 		g.Name = "ChipeAlert"
@@ -807,6 +836,8 @@ local function startTour()
 	return begin(TourPlan.ID, plan, {}, false)
 end
 
+tourApi.start, tourApi.ctx = startTour, tourCtx
+
 -- Première arrivée : true si la visite a démarré OU est remise à plus tard dans cette session (le joueur est occupé) ; false = pas de visite (intro classique).
 tryTour = function(auto)
 	if not auto then
@@ -884,6 +915,7 @@ do
 	nc.Parent = notice
 end
 local function showNotice(text)
+	text = (type(text) == "string" and text) or ""
 	notice.Text = text
 	notice.Visible = true
 	task.delay(3, function()

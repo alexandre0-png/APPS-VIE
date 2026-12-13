@@ -44,6 +44,43 @@ Onboarding.STEPS = {
 	{ id = "arena", kind = "arena", target = "arena", old = { "arena" }, text = "⚔️ Touche ⚔️ à droite et lance l'étage 1.", hint = "⚔️ Bouton ⚔️ : choisis un pet puis Combattre." },
 }
 
+-- Lisibilité des messages d'aide (retour Studio : « le texte passe trop vite ») : durée d'affichage minimale d'un message = 1,5 s + 0,06 s par caractère,
+-- plafonnée à 9 s. Le client affiche UN message à la fois (file d'attente) pendant au moins cette durée. Pur : testable hors de Roblox.
+Onboarding.READ = { base = 1.5, perChar = 0.06, max = 9 }
+function Onboarding.readSeconds(text)
+	local n = 0
+	if type(text) == "string" then
+		n = utf8.len(text) or #text
+	end
+	local R = Onboarding.READ
+	return math.min(R.max, R.base + R.perChar * n)
+end
+
+-- Mini-tutoriel du TOUT PREMIER combat (retour Studio : « Combattre » ne marchait pas sans équipe, aucun guide). 3 étapes affichées par BattleUi à l'ouverture
+-- du sélecteur d'équipe, passables, jamais bloquantes ; vu une fois par profil (d.cine.fightTuto, action cineSeen « fightTuto »).
+Onboarding.FIGHT_TUTO_ID = "fightTuto"
+Onboarding.FIGHT_STEPS = {
+	{ id = "pick", text = "1/3 · Choisis jusqu'à 3 pets pour ton équipe (touche-les dans la liste)." },
+	{ id = "validate", text = "2/3 · Valide ton équipe." },
+	{ id = "fight", text = "3/3 · Combattre ! Touche le bouton « ⚔️ Combattre »." },
+}
+-- Étape suivante du mini-tutoriel de combat : `step` (1..3), `teamSize` = pets choisis, `action` = "next" | "validate" | "fight" | "skip".
+-- Retourne la nouvelle étape (4 = terminé). On ne valide pas une équipe vide ; « Passer » termine tout ; rien ne bloque le combat.
+function Onboarding.fightStep(step, teamSize, action)
+	local st = (type(step) == "number" and step == step and step >= 1 and step <= 3) and math.floor(step) or 1
+	local n = (type(teamSize) == "number" and teamSize == teamSize) and teamSize or 0
+	if action == "skip" or action == "fight" then
+		return 4
+	end
+	if st == 1 and (action == "next" or action == "pick") and n >= 1 then
+		return 2
+	end
+	if st <= 2 and action == "validate" and n >= 1 then
+		return 3
+	end
+	return st
+end
+
 -- Accusés acceptés pour l'événement « seen » (liste blanche : id d'écran -> id d'étape qu'il valide). v3 : plus aucune étape n'attend un accusé client.
 Onboarding.SEEN = {}
 

@@ -504,6 +504,7 @@ local function merge(saved)
 		for _, id in ipairs(Config.CINE_IDS) do
 			d.cine[id] = saved.cine[id] == true
 		end
+		d.cine.fightTuto = saved.cine.fightTuto == true or nil -- retour Studio : mini-tutoriel du premier combat (absent = pas encore vu)
 		for _, id in ipairs(ZoneIntro.IDS) do -- mission vol/gardiens : cinématiques de première entrée (liste blanche ; absentes = pas encore vues)
 			d.cine[id] = saved.cine[id] == true or nil
 		end
