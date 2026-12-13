@@ -174,5 +174,241 @@ function UiStyle.watchModal(player, name, onOther)
 	end)
 	return ok and conn or nil
 end
+-- Refonte v3 : la fenêtre `name` se ferme : l'attribut est remis à "" s'il la désignait encore (les étiquettes 3D réapparaissent, voir Client).
+function UiStyle.releaseModal(player, name)
+	if player == nil or type(name) ~= "string" then
+		return false
+	end
+	local ok = pcall(function()
+		if player:GetAttribute(UiStyle.MODAL_ATTR) == name then
+			player:SetAttribute(UiStyle.MODAL_ATTR, "")
+		end
+	end)
+	return ok
+end
+-- Fenêtres qui annoncent aussi leur fermeture (releaseModal) : tant que l'une d'elles est ouverte, les étiquettes 3D sont masquées.
+UiStyle.RELEASING = { panel = true, protections = true }
+
+---------------------------------------------------------------- Refonte v3 (audit/REFONTE_V3_REFERENCES.md) : règles chiffrées, PURES et testées
+-- Plafonds de texte (px) : aucun texte d'interface au-dessus de TEXT_MAX ; titres de fenêtre <= TITLE_MAX ; plancher de lecture TEXT_MIN.
+UiStyle.TEXT_MAX, UiStyle.TITLE_MAX, UiStyle.TEXT_MIN = 32, 28, 12
+UiStyle.CLOSE = 44 -- croix de fermeture : zone d'appui 44 x 44 px
+UiStyle.TARGET = 44 -- plus petite cible tactile
+UiStyle.MARGIN = 16 -- marge interne commune des panneaux
+
+-- Taille de texte bornée : [TEXT_MIN, max] (max par défaut TEXT_MAX). Entrée invalide : TEXT_MIN.
+function UiStyle.capSize(size, max)
+	local hi = (type(max) == "number" and max > 0) and math.min(max, UiStyle.TEXT_MAX) or UiStyle.TEXT_MAX
+	if type(size) ~= "number" or size ~= size then
+		return UiStyle.TEXT_MIN
+	end
+	return math.max(math.min(UiStyle.TEXT_MIN, hi), math.min(hi, math.floor(size)))
+end
+
+-- Texte coupé à n caractères UTF-8 (« … » compris). Sert aux titres de missions (<= 24) et de fenêtres.
+function UiStyle.clip(s, n)
+	if type(s) ~= "string" then
+		return ""
+	end
+	local max = (type(n) == "number" and n >= 2) and math.floor(n) or 24
+	local chars = {}
+	for ch in string.gmatch(s, "[\1-\127\194-\244][\128-\191]*") do
+		chars[#chars + 1] = ch
+	end
+	if #chars <= max then
+		return s
+	end
+	local out = {}
+	for i = 1, max - 1 do
+		out[i] = chars[i]
+	end
+	return (string.gsub(table.concat(out), "%s+$", "")) .. "…"
+end
+-- Nombre de caractères UTF-8 d'un texte.
+function UiStyle.len(s)
+	if type(s) ~= "string" then
+		return 0
+	end
+	local n = 0
+	for _ in string.gmatch(s, "[\1-\127\194-\244][\128-\191]*") do
+		n = n + 1
+	end
+	return n
+end
+
+-- Fenêtre modale : <= 70 % x 80 % de l'écran sur bureau, <= 92 % x 88 % sur téléphone (touch). Vrai si (w, h) tient dans (vw, vh).
+UiStyle.MODAL = { desk = { 0.7, 0.8 }, phone = { 0.92, 0.88 } }
+function UiStyle.modalMax(vw, vh, touch)
+	local f = touch and UiStyle.MODAL.phone or UiStyle.MODAL.desk
+	return math.floor(vw * f[1]), math.floor(vh * f[2])
+end
+function UiStyle.modalFits(w, h, vw, vh, touch)
+	if type(w) ~= "number" or type(h) ~= "number" or type(vw) ~= "number" or type(vh) ~= "number" then
+		return false
+	end
+	local mw, mh = UiStyle.modalMax(vw, vh, touch)
+	return w <= mw + 1e-6 and h <= mh + 1e-6
+end
+
+-- Bandeau de zone : <= 6 % de la hauteur (64 px max), <= 40 % de la largeur, 2,0 s (0,25 + 1,5 + 0,25), une fois par zone et par session,
+-- jamais pendant une cinématique, un tutoriel, un autre bandeau ou une fenêtre ouverte. Texte du titre seul (pas de sous-titre).
+UiStyle.BANNER = { hFrac = 0.06, hMax = 64, hMin = 28, wFrac = 0.4, wMax = 420, fadeIn = 0.25, hold = 1.5, fadeOut = 0.25, top = 8 }
+function UiStyle.bannerDuration()
+	local B = UiStyle.BANNER
+	return B.fadeIn + B.hold + B.fadeOut
+end
+-- Rectangle { w, h, text } du bandeau (px réels) pour un écran vw x vh. text = taille du titre (<= TITLE_MAX et <= 60 % de la hauteur du bandeau).
+function UiStyle.bannerRect(vw, vh)
+	local B = UiStyle.BANNER
+	local w = (type(vw) == "number" and vw > 0) and vw or 900
+	local hh = (type(vh) == "number" and vh > 0) and vh or 520
+	local h = math.floor(math.min(B.hMax, hh * B.hFrac))
+	local width = math.floor(math.min(B.wMax, w * B.wFrac))
+	local txt = math.max(10, math.min(UiStyle.TITLE_MAX, math.floor(h * 0.6)))
+	return { w = width, h = h, text = txt }
+end
+-- Mémoire de session (une table vide au départ). Retourne (afficher ?, raison). ctx = { cine, tutorial, banner, modal } (booléens).
+-- Une zone vue pendant une cinématique compte comme présentée (la cinématique montre déjà son nom) : elle ne revient pas ensuite.
+function UiStyle.bannerShould(seen, zone, ctx)
+	if type(seen) ~= "table" or zone == nil then
+		return false, "invalid"
+	end
+	if seen[zone] then
+		return false, "seen"
+	end
+	ctx = type(ctx) == "table" and ctx or {}
+	if ctx.cine then
+		seen[zone] = true
+		return false, "cine"
+	end
+	if ctx.tutorial then
+		return false, "tutorial"
+	end
+	if ctx.banner then
+		return false, "banner"
+	end
+	if ctx.modal then
+		return false, "modal"
+	end
+	seen[zone] = true
+	return true, nil
+end
+
+-- Notifications : UNE visible à la fois, file d'attente de 3 au plus, messages identiques fusionnés (« (x3) », ou « +N » additionnés),
+-- 2,5 s (3,5 s avec action), priorité alerte (3) > rare (2) > info (1) ; une info qui attend plus de 5 s expire.
+UiStyle.TOAST = { visible = 1, queue = 3, seconds = 2.5, actionSeconds = 3.5, infoTtl = 5, wFrac = 0.35, wPhone = 0.6, hMax = 56 }
+function UiStyle.toastQueue()
+	return { list = {} }
+end
+local function plusParts(msg)
+	local n, rest = string.match(msg, "^%+(%d+)%s+(.+)$")
+	if n then
+		return tonumber(n), rest
+	end
+	return nil, nil
+end
+-- Texte affiché d'une entrée (fusion comprise).
+function UiStyle.toastText(e)
+	if type(e) ~= "table" then
+		return ""
+	end
+	if e.sum then
+		return "+" .. tostring(e.sum) .. " " .. tostring(e.rest)
+	end
+	if (e.count or 1) > 1 then
+		return tostring(e.msg) .. " (x" .. tostring(e.count) .. ")"
+	end
+	return tostring(e.msg)
+end
+-- Ajoute un message. prio : 1 info, 2 rare, 3 alerte. Retourne "merged" | "queued" | "dropped".
+function UiStyle.toastPush(q, msg, now, prio, extra)
+	if type(q) ~= "table" or type(q.list) ~= "table" or type(msg) ~= "string" or msg == "" then
+		return "dropped"
+	end
+	local p = (type(prio) == "number" and prio >= 1 and prio <= 3) and math.floor(prio) or 1
+	local t = type(now) == "number" and now or 0
+	local n, rest = plusParts(msg)
+	for _, e in ipairs(q.list) do
+		if e.msg == msg or (n and e.rest == rest and e.sum) then
+			if n and e.sum then
+				e.sum = e.sum + n
+			else
+				e.count = (e.count or 1) + 1
+			end
+			e.prio = math.max(e.prio, p)
+			return "merged"
+		end
+	end
+	local entry = { msg = msg, prio = p, at = t, count = 1, extra = extra, sum = n, rest = rest }
+	if #q.list >= UiStyle.TOAST.queue then
+		-- file pleine : la plus ancienne des moins prioritaires cède sa place, sauf si le nouveau message est encore moins prioritaire
+		local worst, wi = nil, nil
+		for i, e in ipairs(q.list) do
+			if worst == nil or e.prio < worst.prio then
+				worst, wi = e, i
+			end
+		end
+		if worst == nil or worst.prio > p then
+			return "dropped"
+		end
+		table.remove(q.list, wi)
+	end
+	q.list[#q.list + 1] = entry
+	return "queued"
+end
+-- Prochain message à afficher (retiré de la file) : priorité la plus haute, puis le plus ancien ; les infos trop anciennes sont jetées. nil si vide.
+function UiStyle.toastNext(q, now)
+	if type(q) ~= "table" or type(q.list) ~= "table" then
+		return nil
+	end
+	local t = type(now) == "number" and now or 0
+	local keep = {}
+	for _, e in ipairs(q.list) do
+		if not (e.prio <= 1 and t - e.at > UiStyle.TOAST.infoTtl) then
+			keep[#keep + 1] = e
+		end
+	end
+	q.list = keep
+	local best, bi = nil, nil
+	for i, e in ipairs(keep) do
+		if best == nil or e.prio > best.prio then
+			best, bi = e, i
+		end
+	end
+	if bi then
+		table.remove(q.list, bi)
+	end
+	return best
+end
+
+-- Rail du menu principal : 6 boutons visibles au plus (icône + 1 mot <= 10 caractères), le reste dans « Plus ».
+UiStyle.RAIL_MAX, UiStyle.RAIL_WORD = 6, 10
+UiStyle.RAIL = {
+	{ key = "shop", icon = "🛒", word = "Boutique" },
+	{ key = "robux", icon = "R$", word = "Robux" },
+	{ key = "dex", icon = "📖", word = "Pets" },
+	{ key = "quests", icon = "🎯", word = "Missions" },
+	{ key = "combat", icon = "⚔️", word = "Combat" },
+	{ key = "more", icon = "⚙️", word = "Plus" },
+}
+-- Entrées rangées dans « Plus » (jamais sur le rail).
+UiStyle.MORE_HUB = { { key = "bonus", icon = "🎁", word = "Bonus" }, { key = "top", icon = "🏆", word = "Top" } }
+-- Vrai si un rail respecte la règle (<= RAIL_MAX, mots <= RAIL_WORD caractères, sans espace, clés uniques, « more » présent).
+function UiStyle.railOk(rail)
+	if type(rail) ~= "table" or #rail == 0 or #rail > UiStyle.RAIL_MAX then
+		return false
+	end
+	local seen, more = {}, false
+	for _, r in ipairs(rail) do
+		if type(r.key) ~= "string" or seen[r.key] or type(r.word) ~= "string" or UiStyle.len(r.word) > UiStyle.RAIL_WORD or string.find(r.word, " ", 1, true) then
+			return false
+		end
+		seen[r.key] = true
+		if r.key == "more" then
+			more = true
+		end
+	end
+	return more
+end
 
 return UiStyle

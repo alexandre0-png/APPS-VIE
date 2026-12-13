@@ -117,3 +117,10 @@ Réellement lancés (lupa ; stylua, selene, rojo, Lune, luau-analyze absents de 
 - `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : ✅ aucun problème détecté (après la dernière modification de code).
 - `python3 roblox/tools/run_tests.py` (313 s) : 6421 réussis, 0 échoué (dont `tests/lot27.luau` : 26 assertions ; `run_lot27.py`, `run_volgardes.py` : 0 échec).
 - stylua, selene, rojo, Lune : absents de la session, **non exécutés**. Rien n'a été lancé dans Roblox Studio.
+## Passe « refonte v3 de l'interface » (2026-12-13, branche worktree-agent-af749b5d4701904ae)
+
+Réellement lancés (lupa ; stylua, selene, rojo, Lune non exécutés dans cette passe) :
+- `python3 roblox/tests/run_refonte_ui.py` : règles pures de l'interface (plafonds de texte, bandeau, file de notifications, rail, étiquettes 3D, calendrier 7 cases, missions) : 0 échec.
+- `python3 roblox/tools/run_tests.py` (suite complète) : 6453 réussis, 0 échoué.
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : voir le rapport de la mission.
+- Non testé : rendu réel dans Studio (tailles d'écran, étiquettes 3D, bandeau, rail) ; voir `A_FAIRE_UTILISATEUR.md` §0octodecies.

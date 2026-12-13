@@ -353,19 +353,19 @@ return function(env)
 		end
 		return n == 8 * 5
 	end)())
-	-- Thème ICÔNES (Jeu 1) : les panneaux des vendeurs passent en AlwaysOnTop (lisibles derrière le décor), toujours limités à 60 studs.
-	check("Billboard : 60 studs, au premier plan, taille fixe lisible mobile, icône + nom + prix + 2 exemples", (function()
+	-- Refonte v3 : les panneaux des vendeurs sont en STUDS (<= 2,5 de haut), jamais au premier plan, visibles jusqu'à 40 studs, textes bornés.
+	check("Billboard : 40 studs, pas au premier plan, taille en studs (<= 2,5 de haut), icône + nom + prix + 2 exemples", (function()
 		for _, id in ipairs(wanted) do
 			local v = D.vendor(id)
 			local g = info.vendors[id].billboard
-			if g == nil or g.MaxDistance ~= 60 or g.AlwaysOnTop ~= true or g.Size == nil or D.BILLBOARD.width < 240 or D.BILLBOARD.height < 100 then
+			if g == nil or g.MaxDistance ~= 40 or g.AlwaysOnTop ~= false or g.Size == nil or D.BILLBOARD.height > 2.5 or D.BILLBOARD.width < 4 or D.BILLBOARD.compact >= D.BILLBOARD.height or g:GetAttribute("FocusStuds") ~= true then
 				return false
 			end
 			local fond = g:FindFirstChild("Fond")
 			if fond == nil or fond:FindFirstChild("Icone").Text ~= v.emoji .. " " .. v.title or fond:FindFirstChild("Prix").Text ~= D.priceLine(v, Config) then
 				return false
 			end
-			if fond:FindFirstChild("Exemple1").Text ~= v.lines[1] or fond:FindFirstChild("Exemple2").Text ~= v.lines[2] or fond:FindFirstChild("Icone").TextSize < 24 or fond:FindFirstChild("Prix").TextSize < 18 then
+			if fond:FindFirstChild("Exemple1").Text ~= v.lines[1] or fond:FindFirstChild("Exemple2").Text ~= v.lines[2] or fond:FindFirstChild("Icone").TextSize < 24 or fond:FindFirstChild("Prix").TextSize < 18 or fond:FindFirstChild("Icone").TextSize > 32 or fond:FindFirstChild("Icone").TextScaled ~= true then
 				return false
 			end
 		end

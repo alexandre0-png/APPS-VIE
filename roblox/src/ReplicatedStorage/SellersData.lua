@@ -26,8 +26,10 @@ SellersData.PROMPT = { hold = 0.15, distance = 9, requiresLineOfSight = false, a
 SellersData.SERVER_RANGE = 16
 SellersData.COOLDOWN = 0.8
 
--- Étiquette flottante lisible sur mobile : visible jusqu'à 60 studs, taille fixe en pixels.
-SellersData.BILLBOARD = { maxDistance = 60, width = 280, height = 132, offsetY = 3.4 }
+-- Étiquette flottante (refonte v3) : taille fixe EN STUDS (elle rapetisse avec la distance, jamais géante de loin), 2,5 studs de haut au plus,
+-- visible jusqu'à 40 studs, jamais au premier plan (AlwaysOnTop faux : elle ne passe plus par-dessus le décor ni les autres cartes).
+-- compact = hauteur (studs) de la carte réduite au titre (vendeurs qui ne sont pas le plus proche, voir LabelFocus.layout côté client).
+SellersData.BILLBOARD = { maxDistance = 40, width = 5.4, height = 2.5, compact = 0.9, offsetY = 3.4, studs = true }
 
 -- Les 8 vendeurs, dans l'ordre d'affichage des onglets de la boutique. `tab` = identifiant de l'onglet à ouvrir (= id de la catégorie) ;
 -- `asset` = id du modèle Blender (clé Config.Assets.models.hub.<key>) ; `keys` = achats (Config.PRODUCTS / Config.PASSES) de la catégorie ;
