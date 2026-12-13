@@ -1451,7 +1451,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		gui.Enabled = true
 		Env.set("run")
 		if hubState.zoo then
-			pcall(hubState.zoo.transition) -- fondu court zoo -> course (le canon tire juste apres)
+			-- R8 v95 : voile pose jusqu'a ce que la NOUVELLE piste soit la (sol sous le cavalier + monture, 1,5 s au plus),
+			-- puis fondu : en rejouant vite, la camera ne montre jamais la plaine vide (zone grise) de la piste en transit
+			pcall(hubState.zoo.revealRun)
 		end
 		cam.snap = true
 		riderVisibility.Next = 0 -- cavalier et monture rendus opaques des la premiere image

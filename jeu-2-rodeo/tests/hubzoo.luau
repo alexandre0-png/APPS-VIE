@@ -241,7 +241,11 @@ do
 		"client : camera du zoo centree sur les enclos (frameZoo + hubCenter)",
 		client:find("HubCamera.frameZoo({ x = c.X", 1, true) ~= nil
 	)
-	check("client : fondu au depart (HubZoo.transition)", client:find("hubState.zoo.transition", 1, true) ~= nil)
+	-- retours v95 (R8) : le fondu du depart attend la nouvelle piste (HubZoo.revealRun) au lieu du flash immediat
+	check(
+		"client : fondu au depart, leve quand la piste est la (HubZoo.revealRun)",
+		client:find("hubState.zoo.revealRun", 1, true) ~= nil
+	)
 	local zoo = fs.readFile("src/StarterPlayer/StarterPlayerScripts/HubZoo.lua")
 	check(
 		"HubZoo : cavalier cache au zoo (LocalTransparencyModifier 1)",
