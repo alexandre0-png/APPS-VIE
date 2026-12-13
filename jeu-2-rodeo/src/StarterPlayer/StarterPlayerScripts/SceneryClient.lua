@@ -3,7 +3,8 @@
 -- (aplats pastel), materiau par objet si le plan en donne un (neige des sommets, glace polaire).
 -- - segments cur-Scenery.Behind .. cur+Scenery.Ahead (fenetre du decor), construits progressivement
 --   (<= PerFrame pieces par image) et rendus au pool derriere le joueur (jamais Destroy en course) ;
--- - budgets de pieces : 400 (PC) / 180 (mobile), culling par distance, horizon (anneau de montagnes) qui suit le joueur ;
+-- - budgets de pieces : 600 (PC, v95) / 180 (mobile), culling par distance, horizon (anneau de montagnes) qui suit le
+--   joueur, lointain v95 (plaine basse et collines au-dela des falaises, ancrees et recyclees : Scenery.farLands) ;
 -- - modeles approuves (Assets.Decor, Props et Tiles via Scenery.assetFor, copies par le serveur dans ReplicatedStorage.WildRushDecor) quand ils sont legers
 --   et presents, sinon formes procedurales low poly colorees (aucun crash si absents).
 -- Entrees : attributs du joueur poses par Track (RunSeed, RunZones, TrackOriginX, RunCourseEnd = mur transversal de la
@@ -53,6 +54,7 @@ local state = {
 	Horizon = nil, -- { Items = { { CF = , Parts = { { Part, Pos, Size, Rot, Color } } } }, Cost = n }
 	HorizonColors = nil,
 	HorizonZone = nil,
+	Far = nil, -- { Items = { { Item, Parts = { { Part, Shape, Local, Key } }, Z } }, Cost = n } : lointain v95
 	Conn = nil,
 	AssetInfo = {},
 }
@@ -305,7 +307,7 @@ local function clearAll()
 		dropSegment(index)
 	end
 	state.Queue, state.QueueHead = {}, 1
-	state.Alive = state.Horizon and state.Horizon.Cost or 0
+	state.Alive = (state.Horizon and state.Horizon.Cost or 0) + (state.Far and state.Far.Cost or 0)
 end
 
 local function clearHorizon()
@@ -321,6 +323,16 @@ local function clearHorizon()
 	end
 	state.HorizonColors = nil
 	state.HorizonZone = nil
+	local far = state.Far
+	if far then
+		for _, m in ipairs(far.Items) do
+			for _, p in ipairs(m.Parts) do
+				release(p.Shape, p.Part)
+			end
+		end
+		state.Alive -= far.Cost
+		state.Far = nil
+	end
 end
 
 -- HORIZON ----------------------------------------------------------------------------------------------------------------------
@@ -362,6 +374,67 @@ local function buildHorizon()
 	end
 	state.Horizon = h
 	state.Alive += h.Cost
+	-- lointain (v95) : dalles de plaine basse et collines, posees a leur premiere mise a jour (updateFar)
+	local far = { Items = {}, Cost = 0 }
+	for _, it in ipairs(Scenery.farLands(state.Seed, state.Quality)) do
+		local item = {
+			Kind = it.Kind,
+			X = 0,
+			Y = it.Y,
+			Z = 0,
+			Top = (it.Y or 0) + (it.H or 0) / 2,
+			W = it.W,
+			H = it.H,
+			D = it.D,
+			Rot = it.Rot,
+			Scale = it.Scale,
+		}
+		local entry = { Item = it, Parts = {}, Z = nil }
+		for _, data in ipairs(Scenery.parts(item)) do
+			local part = acquire(data.Shape)
+			part.Size = Vector3.new(data.Size[1], data.Size[2], data.Size[3])
+			part.CastShadow = false
+			part.Transparency = 0
+			part.Material = Enum.Material.SmoothPlastic
+			table.insert(entry.Parts, {
+				Part = part,
+				Shape = data.Shape,
+				Local = CFrame.new(data.Pos[1], data.Pos[2], data.Pos[3])
+					* CFrame.Angles(0, data.Yaw, 0)
+					* CFrame.Angles(data.Rot[1] * RAD, data.Rot[2] * RAD, data.Rot[3] * RAD),
+				Key = data.Color,
+			})
+			far.Cost += 1
+		end
+		table.insert(far.Items, entry)
+	end
+	state.Far = far
+	state.Alive += far.Cost
+end
+
+-- Lointain : chaque objet garde sa place dans le monde ; il n'est deplace (et recolore selon la zone) que lorsqu'il sort de
+-- la fenetre autour du joueur (Scenery.wrapZ), donc presque jamais : aucun cout par image.
+local function updateFar(pos)
+	local far = state.Far
+	if not far then
+		return
+	end
+	for _, m in ipairs(far.Items) do
+		local it = m.Item
+		local z = Scenery.wrapZ(it.Base, pos.Z, it.Ahead, it.Period)
+		if not m.Z or math.abs(z - m.Z) > 1 then
+			m.Z = z
+			local zone = Scenery.zoneAtZ(z, state.Zones, GameConfig)
+			local base = CFrame.new(state.OriginX + it.X, 0, z)
+			for _, p in ipairs(m.Parts) do
+				p.Part.CFrame = base * p.Local
+				p.Part.Color = rgb(Scenery.farColor(zone, p.Key, it.Shade))
+				if p.Part.Parent ~= state.Folder then
+					p.Part.Parent = state.Folder
+				end
+			end
+		end
+	end
 end
 
 local function horizonTarget(zone)
@@ -517,6 +590,7 @@ local function step(dt)
 	end
 	drain()
 	updateHorizon(dt, pos, Scenery.zoneAtZ(z, state.Zones, GameConfig))
+	updateFar(pos)
 end
 
 -- API ----------------------------------------------------------------------------------------------------------------------------------
@@ -583,7 +657,7 @@ function SceneryClient.stats()
 		Built = built,
 		Segments = segs,
 		Budget = state.Budget.Parts,
-		Horizon = state.Horizon and state.Horizon.Cost or 0,
+		Horizon = (state.Horizon and state.Horizon.Cost or 0) + (state.Far and state.Far.Cost or 0),
 	}
 end
 

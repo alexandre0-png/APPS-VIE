@@ -4,7 +4,26 @@
 -- Un profil : ClockTime, Brightness, Ambient, OutdoorAmbient, ShadowSoftness, EnvDiffuse, EnvSpecular,
 --   Atmosphere { Density, Offset, Color, Decay, Haze, Glare }, ColorCorrection { Tint, Saturation, Contrast, Brightness },
 --   Bloom { Intensity, Size, Threshold }.
+-- Retours v95 (R10, « qualite graphique des courses moyenne ») : style chaud et brillant de la planche cible
+-- (art_planche_style_cible.jpg) : soleil plus lumineux, ombres eclaircies (OutdoorAmbient), teinte solaire chaude
+-- (ColorShiftTop), saturation un peu relevee, exposition legere, nuages doux (Clouds) et rayons de soleil discrets
+-- (SunRays) ; repli mobile : ni Bloom, ni SunRays, ni nuages (forQuality). Champs ajoutes :
+--   ColorShiftTop / ColorShiftBottom (RGB), Exposure (ExposureCompensation), SunRays { Intensity, Spread },
+--   Clouds { Cover, Density, Color } (Cover 0 = nuages coupes).
 local LightingProfiles = {}
+
+-- Copie profonde.
+local function deepCopy(v)
+	if type(v) ~= "table" then
+		return v
+	end
+	local out = {}
+	for k, x in pairs(v) do
+		out[k] = deepCopy(x)
+	end
+	return out
+end
+LightingProfiles.deepCopy = deepCopy
 
 -- Valeurs communes : ombres douces, reflets subtils. Decor v3 (reference) : ambiance pastel desaturee, peu de contraste,
 -- brume legere au loin, ombres douces et courtes (soleil haut).
@@ -13,6 +32,14 @@ local COMMON = {
 	EnvDiffuse = 0.7,
 	EnvSpecular = 0.25,
 }
+-- Valeurs neutres des champs v95 (profil qui ne les precise pas : aucun effet).
+local NEUTRAL = {
+	ColorShiftTop = { 0, 0, 0 },
+	ColorShiftBottom = { 0, 0, 0 },
+	Exposure = 0,
+	SunRays = { Intensity = 0, Spread = 0.5 },
+	Clouds = { Cover = 0, Density = 0, Color = { 255, 255, 255 } },
+}
 
 local function profile(p)
 	for k, v in pairs(COMMON) do
@@ -20,17 +47,26 @@ local function profile(p)
 			p[k] = v
 		end
 	end
+	for k, v in pairs(NEUTRAL) do
+		if p[k] == nil then
+			p[k] = deepCopy(v)
+		end
+	end
 	p.ColorCorrection.Brightness = p.ColorCorrection.Brightness or 0
 	return p
 end
 
 LightingProfiles.Zones = {
-	-- Savane : debut d'apres-midi doux (soleil haut, ombres courtes), plaine beige-olive pastel, brume chaude legere
+	-- Savane : debut d'apres-midi chaud et lumineux (planche cible : sable dore, herbe vive, ciel bleu pale). Soleil haut,
+	-- ombres courtes eclaircies, teinte solaire doree, saturation relevee, quelques nuages blancs.
 	Savanna = profile({
 		ClockTime = 14.0,
-		Brightness = 2.5,
-		Ambient = { 128, 120, 100 },
-		OutdoorAmbient = { 168, 160, 136 },
+		Brightness = 2.9,
+		Ambient = { 140, 126, 102 },
+		OutdoorAmbient = { 186, 170, 142 },
+		ColorShiftTop = { 255, 232, 190 },
+		ColorShiftBottom = { 96, 80, 56 },
+		Exposure = 0.12,
 		Atmosphere = {
 			Density = 0.26,
 			Offset = 0.2,
@@ -39,15 +75,20 @@ LightingProfiles.Zones = {
 			Haze = 1.2,
 			Glare = 0.1,
 		},
-		ColorCorrection = { Tint = { 255, 248, 232 }, Saturation = 0.03, Contrast = 0.01 },
+		ColorCorrection = { Tint = { 255, 247, 230 }, Saturation = 0.15, Contrast = 0.05 },
 		Bloom = { Intensity = 0.22, Size = 24, Threshold = 1.2 },
+		SunRays = { Intensity = 0.04, Spread = 0.45 },
+		Clouds = { Cover = 0.5, Density = 0.4, Color = { 255, 250, 240 } },
 	}),
-	-- Jungle : lumiere filtree, brume verte
+	-- Jungle : lumiere filtree verte et humide, ombres plus marquees mais jamais noires, vert sature
 	Jungle = profile({
 		ClockTime = 11.0,
-		Brightness = 2.2,
-		Ambient = { 60, 95, 70 },
-		OutdoorAmbient = { 95, 125, 95 },
+		Brightness = 2.6,
+		Ambient = { 72, 104, 76 },
+		OutdoorAmbient = { 118, 146, 108 },
+		ColorShiftTop = { 230, 250, 200 },
+		ColorShiftBottom = { 40, 70, 40 },
+		Exposure = 0.08,
 		Atmosphere = {
 			Density = 0.34,
 			Offset = 0.10,
@@ -56,15 +97,20 @@ LightingProfiles.Zones = {
 			Haze = 1.8,
 			Glare = 0,
 		},
-		ColorCorrection = { Tint = { 225, 255, 225 }, Saturation = 0.11, Contrast = 0.02 },
+		ColorCorrection = { Tint = { 232, 255, 228 }, Saturation = 0.18, Contrast = 0.05 },
 		Bloom = { Intensity = 0.25, Size = 20, Threshold = 1.2 },
+		SunRays = { Intensity = 0.05, Spread = 0.4 },
+		Clouds = { Cover = 0.62, Density = 0.5, Color = { 236, 246, 236 } },
 	}),
-	-- Montagnes glacees : matin d'altitude, air froid et limpide, glace qui brille
+	-- Montagnes glacees : matin d'altitude, air froid et limpide, glace qui brille (teinte froide, ombres bleutees claires)
 	Glacier = profile({
 		ClockTime = 9.0,
 		Brightness = 3.0,
-		Ambient = { 105, 120, 145 },
-		OutdoorAmbient = { 145, 160, 190 },
+		Ambient = { 112, 126, 152 },
+		OutdoorAmbient = { 156, 170, 200 },
+		ColorShiftTop = { 236, 244, 255 },
+		ColorShiftBottom = { 60, 80, 110 },
+		Exposure = 0.05,
 		Atmosphere = {
 			Density = 0.32,
 			Offset = 0.15,
@@ -73,15 +119,20 @@ LightingProfiles.Zones = {
 			Haze = 1.6,
 			Glare = 0.35,
 		},
-		ColorCorrection = { Tint = { 230, 240, 255 }, Saturation = 0.05, Contrast = 0.04 },
+		ColorCorrection = { Tint = { 234, 242, 255 }, Saturation = 0.1, Contrast = 0.05 },
 		Bloom = { Intensity = 0.35, Size = 24, Threshold = 1.0 },
+		SunRays = { Intensity = 0.05, Spread = 0.5 },
+		Clouds = { Cover = 0.55, Density = 0.45, Color = { 246, 250, 255 } },
 	}),
-	-- Terrains polaires : soleil bas, lumiere rasante et blanche (biome Neige repris)
+	-- Terrains polaires : soleil bas, lumiere rasante rosee (aube polaire), neige tres claire sans eblouir
 	Polar = profile({
 		ClockTime = 8.0,
-		Brightness = 2.7,
-		Ambient = { 125, 140, 168 },
-		OutdoorAmbient = { 168, 182, 210 },
+		Brightness = 2.8,
+		Ambient = { 132, 144, 172 },
+		OutdoorAmbient = { 176, 188, 214 },
+		ColorShiftTop = { 255, 226, 214 },
+		ColorShiftBottom = { 80, 90, 130 },
+		Exposure = 0.05,
 		Atmosphere = {
 			Density = 0.34,
 			Offset = 0.0,
@@ -90,15 +141,20 @@ LightingProfiles.Zones = {
 			Haze = 1.8,
 			Glare = 0.1,
 		},
-		ColorCorrection = { Tint = { 228, 240, 255 }, Saturation = 0.03, Contrast = 0.02 },
+		ColorCorrection = { Tint = { 236, 240, 255 }, Saturation = 0.08, Contrast = 0.04 },
 		Bloom = { Intensity = 0.38, Size = 26, Threshold = 1.0 },
+		SunRays = { Intensity = 0.06, Spread = 0.55 },
+		Clouds = { Cover = 0.45, Density = 0.35, Color = { 255, 240, 246 } },
 	}),
-	-- Olympe : plein midi mediterraneen, marbre lumineux
+	-- Olympe : plein midi mediterraneen, marbre lumineux, ciel tres clair, saturation douce
 	Olympus = profile({
 		ClockTime = 13.0,
 		Brightness = 3.1,
-		Ambient = { 125, 115, 95 },
-		OutdoorAmbient = { 170, 160, 135 },
+		Ambient = { 132, 120, 100 },
+		OutdoorAmbient = { 180, 168, 142 },
+		ColorShiftTop = { 255, 240, 212 },
+		ColorShiftBottom = { 90, 80, 64 },
+		Exposure = 0.08,
 		Atmosphere = {
 			Density = 0.24,
 			Offset = 0.25,
@@ -107,15 +163,20 @@ LightingProfiles.Zones = {
 			Haze = 1.2,
 			Glare = 0.4,
 		},
-		ColorCorrection = { Tint = { 255, 248, 230 }, Saturation = 0.07, Contrast = 0.03 },
+		ColorCorrection = { Tint = { 255, 249, 234 }, Saturation = 0.14, Contrast = 0.05 },
 		Bloom = { Intensity = 0.32, Size = 22, Threshold = 1.05 },
+		SunRays = { Intensity = 0.04, Spread = 0.4 },
+		Clouds = { Cover = 0.38, Density = 0.3, Color = { 255, 252, 246 } },
 	}),
-	-- Grande Muraille : fin d'apres-midi brumeuse, collines jade
+	-- Grande Muraille : fin d'apres-midi doree, collines jade (soleil plus bas : teinte ambre, ombres plus longues)
 	GreatWall = profile({
 		ClockTime = 17.0,
-		Brightness = 2.4,
-		Ambient = { 100, 105, 90 },
-		OutdoorAmbient = { 140, 145, 125 },
+		Brightness = 2.7,
+		Ambient = { 110, 108, 92 },
+		OutdoorAmbient = { 156, 150, 128 },
+		ColorShiftTop = { 255, 210, 160 },
+		ColorShiftBottom = { 70, 70, 60 },
+		Exposure = 0.1,
 		Atmosphere = {
 			Density = 0.34,
 			Offset = 0.15,
@@ -124,8 +185,10 @@ LightingProfiles.Zones = {
 			Haze = 1.8,
 			Glare = 0.15,
 		},
-		ColorCorrection = { Tint = { 250, 240, 225 }, Saturation = 0.08, Contrast = 0.03 },
+		ColorCorrection = { Tint = { 255, 242, 226 }, Saturation = 0.14, Contrast = 0.05 },
 		Bloom = { Intensity = 0.30, Size = 24, Threshold = 1.1 },
+		SunRays = { Intensity = 0.06, Spread = 0.5 },
+		Clouds = { Cover = 0.5, Density = 0.4, Color = { 255, 244, 232 } },
 	}),
 	-- EN SOMMEIL (profils gardes). Canyon rouge (Desert) : plein soleil, poussiere chaude
 	Desert = profile({
@@ -207,19 +270,6 @@ function LightingProfiles.forZone(zone: string)
 	return LightingProfiles.Zones[zone]
 end
 
--- Copie profonde.
-local function deepCopy(v)
-	if type(v) ~= "table" then
-		return v
-	end
-	local out = {}
-	for k, x in pairs(v) do
-		out[k] = deepCopy(x)
-	end
-	return out
-end
-LightingProfiles.deepCopy = deepCopy
-
 -- Melange de deux profils (t de 0 a 1) : nombres et triplets RGB interpoles ; memes cles attendues des deux cotes.
 function LightingProfiles.lerp(a, b, t: number)
 	t = math.clamp(t, 0, 1)
@@ -246,11 +296,19 @@ function LightingProfiles.lerp(a, b, t: number)
 	return deepCopy(b)
 end
 
--- Variante mobile / faible qualite : pas de Bloom (Atmosphere et ColorCorrection seuls), ombres inchangees.
+-- Variante mobile / faible qualite : pas de Bloom, pas de SunRays, pas de nuages (Atmosphere, ColorCorrection, teinte
+-- solaire et exposition seules : aucun effet plein ecran en plus), ombres inchangees.
 function LightingProfiles.forQuality(p, mobile: boolean)
 	local out = deepCopy(p)
 	if mobile then
 		out.Bloom.Intensity = 0
+		if out.SunRays then
+			out.SunRays.Intensity = 0
+		end
+		if out.Clouds then
+			out.Clouds.Cover = 0
+			out.Clouds.Density = 0
+		end
 	end
 	return out
 end
@@ -259,14 +317,18 @@ end
 -- (paysage) a 160 studs (portrait) ; une brume chaude (Density 0.26, Haze 1.2) + Bloom + teinte voilent la scene dans la couleur
 -- de l'Atmosphere. En course : brume presque nulle, pas de Haze/Glare, pas de Bloom, correction neutre (jamais de contraste ni
 -- de saturation negatifs, luminosite <= 0). Le hub garde son profil.
+-- v95 (R10) : un soupcon de profondeur au loin (Density 0,06, Haze 0,2 : toujours sous les seuils de RenderDiag 0,1 / 0,5) ;
+-- Bloom toujours coupe ; exposition et rayons de soleil plafonnes (jamais de voile clair).
 LightingProfiles.RunCaps = {
-	Density = 0.04,
-	Haze = 0,
+	Density = 0.06,
+	Haze = 0.2,
 	Glare = 0,
 	Bloom = 0,
 	CCBrightnessMax = 0,
 	CCContrastMin = 0,
 	CCSaturationMin = 0,
+	ExposureMax = 0.25,
+	SunRaysMax = 0.08,
 }
 
 -- Profil applique pendant une course : copie du profil de zone avec les plafonds RunCaps (couleurs et soleil inchanges).
@@ -281,6 +343,10 @@ function LightingProfiles.forRun(p)
 	end
 	if out.Bloom then
 		out.Bloom.Intensity = math.min(out.Bloom.Intensity or 0, caps.Bloom)
+	end
+	out.Exposure = math.min(out.Exposure or 0, caps.ExposureMax)
+	if out.SunRays then
+		out.SunRays.Intensity = math.min(out.SunRays.Intensity or 0, caps.SunRaysMax)
 	end
 	local cc = out.ColorCorrection
 	if cc then
