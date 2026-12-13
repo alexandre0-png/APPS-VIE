@@ -101,7 +101,9 @@ function TypeFx.play(parent, def, special, opts)
 				props[k] = v
 			end
 		end
-		return ob("TextLabel", props)
+		local o = ob("TextLabel", props)
+		deco("UITextSizeConstraint", { MaxTextSize = 32 }, o) -- v3 : glyphes d'effet plafonnés à 32 px (TextScaled jamais sans plafond)
+		return o
 	end
 
 	local W, H = 800, 450

@@ -11,6 +11,10 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0octodecies. Combat façon Pokémon et écran d'équipe (2026-12-13) : rien n'a été vu dans Studio
+- [ ] **Combat sur PC et sur téléphone** (Studio, Test > Appareil : 1920×1080, iPhone SE, un téléphone en paysage) : les deux pets se font face de près, vus de 3/4, sans tremblement d'écran ; carte adverse en haut à gauche, la tienne en bas à droite (nom, niveau, barre verte/orange/rouge, PV en chiffres) ; 4 gros boutons en grille 2×2 en bas à droite ; message d'une ligne en bas qui s'écrit vite ; petits chiffres de dégâts au-dessus du pet touché ; fin sobre (3 lignes). Note tout texte trop gros ou coupé et tout pet trop grand / trop petit.
+- [ ] **Écran d'équipe** : 3 emplacements, cartes de pets (icône, nom court, niveau, ⚡ puissance), bouton « Auto » qui met les meilleurs ; « Combattre » grisé avec un message d'aide tant que l'équipe est vide.
+
 ## 0septdecies. Suites perf (2026-12-13) : rien n'a été vu dans Studio
 - [ ] **Compte à rebours des œufs** (Studio, Test > Serveur local, 2 joueurs) : achète un œuf, regarde l'étiquette « 🥚 1m30  🛡 » au-dessus : elle doit descendre chaque seconde, le 🛡 disparaître à la fin du bouclier, et un clic sur l'œuf la faire reculer d'une seconde aussitôt. Le 2e joueur, devant ta base, doit voir le même compte à rebours (à une seconde près).
 - [ ] **Couveuse et étiquette dès la pose** (2026-12-13, suites 3) : place un œuf dans ta couveuse (devant ta base, après 20 min de jeu) : la ligne « Œuf … · 0 min 59 s » doit descendre chaque seconde puis passer à « Prêt ! Récupère ton œuf » ; un 2e joueur voit le même texte. Achète un œuf : son étiquette « 🥚 … 🛡 » doit apparaître tout de suite (jamais une étiquette vide un instant).
