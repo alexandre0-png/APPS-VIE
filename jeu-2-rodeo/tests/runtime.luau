@@ -1574,6 +1574,7 @@ do
 		"RaceFX",
 		"HubMenu",
 		"AlbumUI",
+		"HubGuideUI",
 		"TameRing",
 		"PauseUI",
 	}) do
@@ -1626,6 +1627,39 @@ do
 		)
 		advance(0.3)
 		check("client : " .. replayed .. " messages serveur rejoues sans erreur", #warnings == before)
+		-- retour v95 R4 : tracker d'objectif, bouton « ? Aide » et cartes du guide crees ; texte court
+		do
+			local tracker = gui:FindFirstChild("ObjectiveTracker")
+			check(
+				"client : tracker d'objectif cree (texte court) et bouton « ? Aide »",
+				tracker ~= nil
+					and type(tracker.Text) == "string"
+					and #tracker.Text <= 60
+					and gui:FindFirstChild("HelpButton") ~= nil
+					and gui:FindFirstChild("GuideVeil") ~= nil
+			)
+			-- drapeaux recus : accueil pas encore vu -> cartes proposees au bateau (sans panneau), Passer les ferme
+			UpdateRemote.OnClientEvent:Fire("GuideFlags", { MenuIntro = false, VariantIntro = true })
+			UpdateRemote.OnClientEvent:Fire("Hub", { Enabled = true, Center = roblox.Vector3.new(0, 0, 0), Span = 40 })
+			advance(0.6)
+			local veil = gui:FindFirstChild("GuideVeil")
+			local shown = veil and veil.Visible == true
+			local cardTitle = veil and veil:FindFirstChild("CardTitle", true)
+			check("client : accueil des menus montre au bateau (1re carte « Jouer »)", shown and cardTitle and cardTitle.Text == "Jouer")
+			if shown then
+				veil:FindFirstChild("GuideSkip", true).Activated:Fire()
+				advance(0.1)
+			end
+			check("client : Passer ferme l'accueil", veil and veil.Visible == false)
+			local sentSeen = false
+			for _, e in ipairs(rawget(Remotes.Guide, "_firedServer") or {}) do
+				if e[1] == "Seen" and e[2] == "MenuIntro" then
+					sentSeen = true
+				end
+			end
+			check("client : accueil vu -> demande Seen MenuIntro au serveur (une seule fois par profil)", sentSeen)
+			check("client : guide sans erreur", #warnings == before)
+		end
 		-- vue serveur : tableau des missions (defis du jour, compte a rebours, Mule, offres) et recompense par etape de carte
 		do
 			local lastView = nil
@@ -3128,10 +3162,16 @@ do
 			-- vignette d'espece approuvee (UIImages.Species) a la place de l'apercu 3D ; sans image : ViewportFrame
 			local species = require("../src/ReplicatedStorage/WildRush/UIImages").Species
 			local img = album:FindFirstChild("Cell_Buffalo", true):FindFirstChild("PhotoImage", true)
+			-- retour v95 R9 : buffle DORE possede -> apercu 3D recolore (l'image plate ne montre que la variante de base)
+			local zebraImg = album:FindFirstChild("Cell_Zebra", true):FindFirstChild("PhotoImage", true)
 			check(
-				"album : vignette du buffle = UIImages.Species.Buffalo (sinon apercu 3D)",
-				(species.Buffalo ~= nil and img ~= nil and img.Image == species.Buffalo)
-					or (species.Buffalo == nil and img == nil)
+				"album : buffle dore = apercu 3D recolore ; zebre de base = UIImages.Species.Zebra (sinon apercu 3D)",
+				img == nil
+					and album:FindFirstChild("Cell_Buffalo", true):FindFirstChild("Photo3D", true) ~= nil
+					and (
+						(species.Zebra ~= nil and zebraImg ~= nil and zebraImg.Image == species.Zebra)
+						or (species.Zebra == nil and zebraImg == nil)
+					)
 			)
 		end
 		check(
@@ -6003,8 +6043,33 @@ do
 		"tutoriel : termine = definitif (Skip et Practice ignores, pas de nouvelle course)",
 		tut(tim).Step == 14 and #events(tim, "RunStarted") == startsBefore + 1
 	)
+	-- retour v95 R4 : drapeaux d'interface (accueil des menus, premiere variante) vus UNE fois, dans profil.Tutorial.Flags
+	do
+		local coins0 = stored(9100) and stored(9100).Coins
+		fire(GuideRemote, tim, "Flags")
+		advance(0.2)
+		local f1 = events(tim, "GuideFlags")
+		check(
+			"guide : Flags renvoie MenuIntro = false au premier passage",
+			#f1 >= 1 and f1[#f1][3].MenuIntro == false and f1[#f1][3].VariantIntro == false
+		)
+		fire(GuideRemote, tim, "Seen", "MenuIntro")
+		fire(GuideRemote, tim, "Seen", "CoinGrant") -- nom non autorise : ignore (jamais un drapeau de recompense)
+		fire(GuideRemote, tim, "Seen", { "MenuIntro" })
+		advance(0.2)
+		local f2 = events(tim, "GuideFlags")
+		check("guide : Seen MenuIntro pose le drapeau", f2[#f2][3].MenuIntro == true and f2[#f2][3].VariantIntro == false)
+		check(
+			"guide : seul un drapeau d'interface est accepte, etape et pieces inchangees",
+			tut(tim).Step == 14 and (coins0 == nil or stored(9100) == nil or stored(9100).Coins == coins0)
+		)
+	end
 	leave(tim)
 	advance(0.5)
+	check(
+		"guide : drapeau MenuIntro sauvegarde dans profil.Tutorial.Flags (aucun nouveau DataStore)",
+		table.find(stored(9100).Tutorial.Flags, "MenuIntro") ~= nil
+	)
 	-- reconnexion apres la fin : ni course d'office ni bonus de nouveau
 	local coinsSaved = stored(9100).Coins
 	local again = join(9100, "Tim")

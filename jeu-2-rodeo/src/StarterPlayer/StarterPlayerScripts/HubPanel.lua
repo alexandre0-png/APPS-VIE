@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local Theme = require(WildRush:WaitForChild("Theme"))
+local ZStack = require(WildRush:WaitForChild("ZStack")) -- titre et croix au-dessus du panneau (ZIndex Global)
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
 local Variants = require(WildRush:WaitForChild("Variants"))
@@ -39,6 +40,7 @@ function HubPanel.new(gui, deps)
 	UiKit.round(panel, Theme.Radius.Panel)
 	UiKit.stroke(panel, Theme.Stroke.Panel, UiKit.UI.PanelEdge)
 	self.panel = panel
+	ZStack.watch(panel) -- retour v95 R11 : sans cela la croix (ZIndex 1) restait derriere le panneau (ZIndex 8)
 	local title = Instance.new("TextLabel")
 	title.Name = "Title"
 	title.Size = UDim2.new(1, -76, 0, 44)

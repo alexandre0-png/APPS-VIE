@@ -471,6 +471,30 @@ function Variants.ownedCount(ownedList, species: string): number
 	return n, #list
 end
 
+-- Variante la plus rare possedee d'une espece (enclos du zoo, retour v95 R9 « on ne voit que les animaux de base ») :
+-- rarete la plus haute, puis la plus loin dans la liste ; la variante de base si rien d'autre n'est possede.
+local RARITY_ORDER = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 }
+function Variants.bestOwned(ownedList, species: string)
+	local list = Variants.List[species]
+	if not list then
+		return nil
+	end
+	local have = {}
+	for _, id in ipairs(type(ownedList) == "table" and ownedList or {}) do
+		have[id] = true
+	end
+	local best, bestRank = list[1], -1
+	for i, variant in ipairs(list) do
+		if have[variant.Id] then
+			local rank = (RARITY_ORDER[variant.Rarity] or 1) * 100 + i
+			if rank > bestRank then
+				best, bestRank = variant, rank
+			end
+		end
+	end
+	return best
+end
+
 -- La mission boss d'une espece est debloquee quand assez de ses variantes sont possedees (ex. 6 sur 9).
 function Variants.bossUnlocked(ownedList, species: string, cfg): boolean
 	local owned, total = Variants.ownedCount(ownedList, species)

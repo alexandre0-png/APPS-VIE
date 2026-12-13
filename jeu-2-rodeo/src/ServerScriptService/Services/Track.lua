@@ -10,7 +10,6 @@ local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Segments = require(WildRush:WaitForChild("Segments"))
 local Variants = require(WildRush:WaitForChild("Variants"))
-local VariantPalette = require(WildRush:WaitForChild("VariantPalette"))
 local PerkRuntime = require(WildRush:WaitForChild("PerkRuntime"))
 local Assets = require(WildRush:WaitForChild("Assets"))
 local Behaviour = require(WildRush:WaitForChild("Behaviour"))
@@ -306,13 +305,8 @@ local function addAnimal(self, slot, seg, a, i)
 			approved:SetAttribute("AnimalName", a.Name)
 			approved:SetAttribute("VariantId", variant.Id)
 			approved:SetAttribute("Rarity", variant.Rarity)
-			-- variante visible : palette par piece (modeles V5) ; sinon recoloration generique (refonte B, R23)
-			if VariantPalette.matches(approved, a.Name) then
-				VariantPalette.apply(approved, a.Name, variant.Key, Color3.fromRGB)
-				pcall(AssetLoader.markVariant, approved, variant)
-			else
-				pcall(AssetLoader.colorizeVariant, approved, variant)
-			end
+			-- variante visible (retour v95 R9) : palette par piece (modeles V5), sinon recoloration generique (R23)
+			pcall(AssetLoader.applyVariant, approved, a.Name, variant)
 			model = approved
 		else
 			-- repli : forme procedurale (une espece sans forme propre prend la forme de son archetype, nom conserve)

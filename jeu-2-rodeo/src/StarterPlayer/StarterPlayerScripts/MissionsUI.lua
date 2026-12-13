@@ -13,6 +13,7 @@ local Launch = require(WildRush:WaitForChild("Launch"))
 local HudText = require(WildRush:WaitForChild("HudText"))
 local Model = require(script.Parent:WaitForChild("MissionsModel"))
 local UIImageKit = require(WildRush:WaitForChild("UIImageKit")) -- images Blender (UIImages), repli sur le dessin
+local ZStack = require(WildRush:WaitForChild("ZStack")) -- croix toujours au-dessus de la feuille (ZIndex Global)
 
 local MissionsUI = {}
 MissionsUI.__index = MissionsUI
@@ -146,6 +147,7 @@ function MissionsUI.new(gui, deps)
 	end)
 	close.Name = "Close"
 	UIImageKit.closeImage(close)
+	ZStack.watch(pad)
 
 	-- feuille (contenu defilant)
 	local paper = Instance.new("Frame")

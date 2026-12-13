@@ -579,9 +579,24 @@ function hubState.mount.update()
 	local list = m.owned()
 	local v = list[m.index(list)]
 	if v then
+		-- retour v95 : la variante se montre en simple PASTILLE de couleur a cote du nom de l'espece (pas une liste a part)
 		local cfg = AnimalConfig.Animals[v.Species]
 		m.Label.Text = QuestModel.upper(cfg.DisplayName or v.Species)
-			.. (v.Key ~= "Base" and (" · " .. QuestModel.upper(v.Name)) or "")
+		local dot = m.Label:FindFirstChild("VariantDot")
+		if not dot then
+			dot = UiKit.shape(
+				m.Label,
+				"VariantDot",
+				UiKit.WHITE,
+				UDim2.new(0, 14, 0.5, 0),
+				UDim2.fromOffset(18, 18),
+				0,
+				9
+			)
+			UiKit.stroke(dot, 2, UiKit.UI.PanelEdge)
+		end
+		dot.BackgroundColor3 = UiKit.rgb(v.Colors.Main)
+		dot.Visible = v.Key ~= "Base"
 	end
 	m.Prev.Visible, m.Next.Visible = #list > 1, #list > 1
 end
@@ -643,6 +658,9 @@ local function layoutHud()
 	bossButton.TextScaled = false
 	bossButton.TextSize = math.max(H.BossTextSize, 16)
 	hubState.mount.layout(H)
+	if hubState.guide then
+		hubState.guide:Layout(inRun and L.Objective or H.Tracker, inRun and L.SmallSize or H.TrackerTextSize, H.Help)
+	end
 	applyRect(helpLine, { x = L.Margin, y = size.Y - L.Margin - 56, w = size.X - 2 * L.Margin, h = 52 }) -- 2 lignes
 	L.HubControlsTop = H.ControlsTop -- haut de la pile du bas au bateau : la bulle du tutoriel doit rester au-dessus
 	tutorialUI:SetHud(L)
@@ -720,7 +738,53 @@ local shopUI = ShopUI.new(gui, {
 	onEquip = function()
 		hubState.openPanel("skins")
 	end,
+	onClose = function() -- croix de la boutique : meme fermeture que les autres panneaux (controles du bateau resynchronises)
+		hubState.closePanels()
+	end,
 })
+
+-- GUIDAGE (retour v95 R4) : tracker d'objectif + pulsation du bouton utile, accueil des menus (cartes, « ? Aide »),
+-- carte de la premiere variante. Module facultatif : sans lui le jeu reste jouable.
+hubState.guide = (function()
+	local ok, module = pcall(function()
+		return require(Scripts:WaitForChild("HubGuideUI", 10)).new(gui, {
+			getTarget = function(id)
+				if id == "Play" then
+					return playButton
+				elseif id == "Coins" then
+					return hubMenu.plus
+				end
+				return hubMenu.buttons[id]
+			end,
+			onSeen = function(flag)
+				Remotes:WaitForChild("Guide"):FireServer("Seen", flag)
+			end,
+			getTop = function()
+				return readInsets().top
+			end,
+		})
+	end)
+	if not ok then
+		warn("[WildRush] HubGuideUI indisponible : " .. tostring(module))
+	end
+	return ok and module or nil
+end)()
+function hubState.guideSync(show)
+	local g = hubState.guide
+	if not g then
+		return
+	end
+	local H = hubState.layout
+	local toastBusy = H and H.TrackerShared and toast.Label.Visible
+	local raceShown = inRun and active
+	pcall(function()
+		g:Update(lastProgress, hubState.badges, (show and not toastBusy) or raceShown, show, not raceShown)
+		if show then
+			local tut = tutorialUI.state
+			g:MaybeOffer(type(tut) ~= "table" or tut.Finished == true, hubMode, hubState.anyPanel())
+		end
+	end)
+end
 
 -- Boutons du bateau + JOUER + ligne du boss (le selecteur de monture suit JOUER). Un panneau ouvert les masque tous.
 function hubState.setControls(on)
@@ -744,6 +808,7 @@ function hubState.sync()
 		and not (endScreenUI and endScreenUI:IsVisible())
 		and not tutorialHold
 	hubState.setControls(show)
+	hubState.guideSync(show)
 	if hubState.padNav then
 		hubState.padNav:Sync() -- manette : selection du bouton principal de l'ecran courant (PadNav)
 	end
@@ -866,6 +931,18 @@ hubState.padNav = (function()
 	end
 	return ok and module or nil
 end)()
+-- Echap (clavier, retour v95 R11) : ferme le panneau ouvert (Zoo, Missions, Carte, Album, Caisses, Boutique), comme la
+-- croix et le B de la manette. Roblox peut aussi ouvrir son menu sur Echap : le panneau est ferme dans tous les cas.
+pcall(function()
+	game:GetService("UserInputService").InputBegan:Connect(function(input)
+		local isBack = input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB
+		if isBack and hubState.guide and hubState.guide:IsOpen() then
+			hubState.guide:_advance("skip") -- carte du guide ouverte : Echap / B la passent
+		elseif input.KeyCode == Enum.KeyCode.Escape and hubState.anyPanel() then
+			hubState.closePanels()
+		end
+	end)
+end)
 -- filet de securite : l'etat des controles est recalcule 4 fois par seconde (jamais de JOUER sous un panneau)
 do
 	local acc = 0
@@ -1375,11 +1452,23 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		hubState.refreshSavePill()
 		hubState.sync()
 	elseif action == "Progress" then
+		local before = lastProgress and lastProgress.Variants
 		lastProgress = data
 		hubState.mount.update()
 		setCoins(data.Coins)
 		hud.Season.Text = "SAISON : " .. HudText.coins(data.SeasonPoints or 0)
-		hubMenu:Update(data) -- pastilles rouges (missions a reclamer, caisses a ouvrir, recette du zoo)
+		hubState.badges = hubMenu:Update(data) -- pastilles rouges (missions a reclamer, caisses a ouvrir, recette du zoo)
+		if hubState.guide and before then
+			-- premiere variante capturee : courte explication, une seule fois par profil (drapeau « VariantIntro »)
+			pcall(
+				hubState.guide.MaybeVariant,
+				hubState.guide,
+				before,
+				data.Variants,
+				Variants.ById,
+				hubMode and not inRun
+			)
+		end
 		if data.BossUnlocked then
 			bossButton.Text = "BOSS : " .. QuestModel.upper(tostring(data.BossName or "Lion ancestral"))
 			bossButton.BackgroundColor3 = Color3.fromRGB(190, 60, 45)
@@ -1393,6 +1482,11 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		end
 		if endScreenUI:IsVisible() then
 			endScreenUI:Refresh() -- points de saison et objectifs avances : connus quand la vue Progress arrive apres la course
+		end
+		hubState.sync()
+	elseif action == "GuideFlags" then
+		if hubState.guide then
+			hubState.guide:OnFlags(data)
 		end
 		hubState.sync()
 	elseif action == "Tutorial" then
@@ -1417,6 +1511,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			if RenderDiag then
 				pcall(RenderDiag.stop)
 			end
+		end
+		if hubMode and hubState.guide and hubState.guide.flags == nil then
+			Remotes:WaitForChild("Guide"):FireServer("Flags") -- drapeaux d'interface (accueil des menus deja vu ?)
 		end
 		hubCenter = data.Center
 		hubState.span = data.Span

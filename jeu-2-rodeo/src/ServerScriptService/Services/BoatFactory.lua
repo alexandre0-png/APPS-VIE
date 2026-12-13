@@ -185,7 +185,8 @@ end
 
 -- Animal du zoo (audit final E9) : modele APPROUVE de l'espece s'il existe (garde-fou Animal, longueur <= enclos - 6),
 -- sinon forme procedurale de son archetype. Retour : modele, demi-longueur (plus grande demi-dimension horizontale).
-function BoatFactory.zooAnimal(species: string)
+-- variant (optionnel, retour v95 R9) : variante affichee dans l'enclos (la plus rare possedee), recoloree comme en course.
+function BoatFactory.zooAnimal(species: string, variant)
 	local id = Assets.Animals[species]
 	local model = id
 		and AssetLoader.guard(AssetLoader.clone(id), "Animal", {
@@ -196,11 +197,21 @@ function BoatFactory.zooAnimal(species: string)
 	if model then
 		model.Name = species
 		model:SetAttribute("AnimalName", species)
+		if variant then
+			pcall(AssetLoader.applyVariant, model, species, variant)
+		end
 	else
 		local shape = AssetGauge.shapeFor(species, SeatPose.archetypeOf(species), ModelFactory.hasSpecies)
-		model = ModelFactory.buildAnimal(shape, AnimalConfig.Animals[species], Variants.get(Variants.baseId(species)))
+		model = ModelFactory.buildAnimal(
+			shape,
+			AnimalConfig.Animals[species],
+			variant or Variants.get(Variants.baseId(species))
+		)
 		model.Name = species
 		model:SetAttribute("AnimalName", species)
+		if variant then
+			pcall(AssetLoader.markVariant, model, variant)
+		end
 	end
 	local b = AssetLoader.bounds(model)
 	local halfLength = b and math.max(b.sx, b.sz) / 2 or 0
@@ -254,7 +265,7 @@ function BoatFactory.buildPen(parent, center: Vector3, entry, slot: number)
 	end
 	pen.Parent = parent
 	if meta.Kind == "animal" then
-		local animal, halfLength = BoatFactory.zooAnimal(entry.Species)
+		local animal, halfLength = BoatFactory.zooAnimal(entry.Species, Variants.get(entry.VariantId))
 		local rect, floor
 		if art then
 			rect = ZooDeck.penArtWander(halfLength, scale)

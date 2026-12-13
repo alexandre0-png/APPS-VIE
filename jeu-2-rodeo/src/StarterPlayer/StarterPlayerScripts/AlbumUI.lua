@@ -15,12 +15,15 @@ local RunService = game:GetService("RunService")
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local AlbumModel = require(WildRush:WaitForChild("AlbumModel"))
 local ShopPreview = require(WildRush:WaitForChild("ShopPreview"))
+local VariantPalette = require(WildRush:WaitForChild("VariantPalette"))
 local Theme = require(WildRush:WaitForChild("Theme"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 
 local AlbumUI = {}
 AlbumUI.__index = AlbumUI
-AlbumUI.SPIN_SPEED = 0.5
+-- Retour v95 R9 (« les variantes tournent sur elles-memes ») : les vignettes de la grille sont IMMOBILES (vue de 3/4) ;
+-- seul l'apercu de la fiche detaillee tourne, lentement, autour du centre de sa boite (jamais autour d'un pivot excentre).
+AlbumUI.SPIN_SPEED = 0.25
 
 local Z = 30 -- au-dessus du bateau, sous le message (60)
 
@@ -203,11 +206,17 @@ local function speciesImage(parent, entry)
 	return img
 end
 
-function AlbumUI:_viewport(parent, entry)
+-- Variante montree par une fiche : la plus rare possedee (derniere de la liste ordonnee), sinon nil (base).
+local function bestVariant(entry)
+	return entry.Variants and entry.Variants[#entry.Variants] or nil
+end
+
+-- variant : variante a montrer (nil = la meilleure possedee) ; spin : l'apercu tourne lentement (fiche seulement).
+function AlbumUI:_viewport(parent, entry, variant, spin)
 	if #self.viewports >= AlbumModel.MAX_VIEWPORTS then
 		return nil
 	end
-	local best = entry.Variants and entry.Variants[#entry.Variants]
+	local best = variant or bestVariant(entry)
 	local colors = best and best.Colors or { Main = entry.Color, Dark = entry.Color, Light = entry.Color }
 	local vf = Instance.new("ViewportFrame")
 	vf.Name = "Photo3D"
@@ -224,13 +233,9 @@ function AlbumUI:_viewport(parent, entry)
 		local model
 		if template then
 			model = template:Clone()
+			-- couleurs EXACTES de la variante (meme recoloration qu'en course : VariantPalette.recolor)
 			if best and best.Key ~= "Base" then
-				local tint = Color3.fromRGB(colors.Main[1], colors.Main[2], colors.Main[3])
-				for _, d in ipairs(model:GetDescendants()) do
-					if d:IsA("BasePart") then
-						d.Color = d.Color:Lerp(tint, 0.5)
-					end
-				end
+				VariantPalette.recolor(model, entry.Id, best, Color3.fromRGB)
 			end
 		else
 			model = fallbackModel(colors)
@@ -248,7 +253,9 @@ function AlbumUI:_viewport(parent, entry)
 			sp.Center + Vector3.new(math.sin(sp.Angle) * radius, sp.Height, math.cos(sp.Angle) * radius),
 			sp.Center
 		)
-		table.insert(self.spinners, sp)
+		if spin then
+			table.insert(self.spinners, sp)
+		end
 	end)
 	return vf
 end
@@ -310,8 +317,6 @@ end
 
 -- ===== rendu =====
 
-local BADGE = { gold = { "Doré", { 240, 186, 52 } }, variant = { "Variante", { 146, 92, 206 } } }
-
 -- Silhouette sombre dessinee (corps, tete, pattes) + gros « ? » : espece pas encore capturee.
 local function silhouette(parent)
 	local dark = Color3.fromRGB(28, 34, 44)
@@ -338,8 +343,10 @@ function AlbumUI:_cell(entry, x, y, g)
 	photo.Parent = card
 	UiKit.round(photo, 10)
 	if captured then
-		if not speciesImage(photo, entry) then
-			self:_viewport(photo, entry)
+		local best = bestVariant(entry)
+		local plain = best == nil or best.Key == "Base"
+		if not (plain and speciesImage(photo, entry)) then
+			self:_viewport(photo, entry) -- immobile (retour v95 R9)
 		end
 	else
 		silhouette(photo)
@@ -350,15 +357,28 @@ function AlbumUI:_cell(entry, x, y, g)
 	name.TextTruncate = Enum.TextTruncate.AtEnd
 	name.Position = UDim2.new(0, 4, 1, -24)
 	name.Size = UDim2.new(1, -8, 0, 22)
-	if entry.Badge and BADGE[entry.Badge] then
-		local def = BADGE[entry.Badge]
-		local pill = UiKit.text(card, "Badge", def[1], 16, UiKit.WHITE, Enum.TextXAlignment.Center)
+	-- badge SIMPLE de rarete (Rare / Épique / Légendaire) ; compteur unique de variantes sous le nom
+	local badge = AlbumModel.badgeFor(entry.TopRarity)
+	if badge then
+		local pill = UiKit.text(card, "Badge", badge.Text, 16, UiKit.WHITE, Enum.TextXAlignment.Center)
 		pill.BackgroundTransparency = 0
-		pill.BackgroundColor3 = UiKit.rgb(def[2])
+		pill.BackgroundColor3 = UiKit.rgb(badge.Color)
 		pill.TextWrapped = false
 		pill.Position = UDim2.fromOffset(4, 4)
-		pill.Size = UDim2.fromOffset(math.min(g.Cell - 8, 84), 22)
+		pill.Size = UDim2.fromOffset(math.min(g.Cell - 8, 96), 22)
 		UiKit.round(pill, 10)
+	end
+	if captured and entry.VariantsTotal > 1 then
+		local vc = UiKit.text(
+			photo,
+			"VariantCount",
+			string.format("%d/%d", entry.VariantsOwned, entry.VariantsTotal),
+			16,
+			UiKit.WHITE,
+			Enum.TextXAlignment.Right
+		)
+		vc.Position = UDim2.new(0, 4, 1, -22)
+		vc.Size = UDim2.new(1, -8, 0, 20)
 	end
 	local hit = Instance.new("TextButton")
 	hit.Name = "Open_" .. entry.Id
@@ -457,12 +477,27 @@ function AlbumUI:SetPage(p)
 end
 
 -- Fiche detaillee : grande vignette, nom, rarete, capture, habitat, variantes, bouton Retour.
-function AlbumUI:ShowDetail(entry)
+function AlbumUI:ShowDetail(entry, variant)
 	local d = AlbumModel.detail(entry)
 	if not d then
 		return
 	end
+	if not self.selected or self.selected.Id ~= entry.Id then
+		self.selectedVariant = nil
+	end
 	self.selected = entry
+	if variant then
+		self.selectedVariant = variant
+	end
+	if self.detailVf then
+		local s = self.spinners
+		for i = #s, 1, -1 do
+			if s[i].Camera and s[i].Camera.Parent == self.detailVf then
+				table.remove(s, i)
+			end
+		end
+		pcall(self.detailVf.Destroy, self.detailVf)
+	end
 	local detail = self.detail
 	if self.detailVf then
 		local i = table.find(self.viewports, self.detailVf)
@@ -480,19 +515,23 @@ function AlbumUI:ShowDetail(entry)
 	detail.Visible = true
 	self.grid.Visible = false
 	self.pager.Visible = false
+	-- ecran bas (telephone en paysage) : photo plus basse, legende masquee, pour garder Retour visible
+	local dh = detail.AbsoluteSize.Y
+	local frac = dh < 420 and 0.42 or 0.6
 	local big = Instance.new("Frame")
 	big.Name = "BigPhoto"
 	big.BackgroundColor3 = entry.Captured and Color3.fromRGB(196, 232, 250) or Color3.fromRGB(80, 96, 112)
 	big.BorderSizePixel = 0
 	big.Position = UDim2.fromOffset(12, 12)
-	big.Size = UDim2.new(0.42, -12, 0.6, -12)
+	big.Size = UDim2.new(0.42, -12, frac, -12)
 	big.SizeConstraint = Enum.SizeConstraint.RelativeXY
 	big.Parent = detail
 	UiKit.round(big, 14)
 	UiKit.stroke(big, 2, UiKit.UI.PanelEdge)
 	if entry.Captured then
-		if not speciesImage(big, entry) then
-			self.detailVf = self:_viewport(big, entry)
+		local shown = self.selectedVariant or bestVariant(entry)
+		if not ((shown == nil or shown.Key == "Base") and speciesImage(big, entry)) then
+			self.detailVf = self:_viewport(big, entry, shown, true) -- rotation lente et propre (fiche seulement)
 		end
 	else
 		silhouette(big)
@@ -505,11 +544,82 @@ function AlbumUI:ShowDetail(entry)
 		l.Position = UDim2.new(0.42, 12, 0, 56 + (i - 1) * 30)
 		l.Size = UDim2.new(0.58, -24, 0, 28)
 	end
-	if d.Variants and #d.Variants > 0 then
-		local v = UiKit.text(detail, "Variants", table.concat(d.Variants, " · "), 16, UiKit.UI.TextMuted)
-		v.Position = UDim2.new(0, 12, 0.6, 8)
-		v.Size = UDim2.new(1, -24, 0.4, -84)
-		v.TextYAlignment = Enum.TextYAlignment.Top
+	-- TOUTES les variantes de l'espece (retour v95 R9) : pastilles de couleur pour les variantes possedees (clic =
+	-- apercu), silhouette « ? » pour les autres ; un seul compteur et une legende courte (variantes groupees par espece).
+	local rows = AlbumModel.variantRows(entry)
+	if #rows > 1 then
+		local head = UiKit.text(detail, "VariantCounter", AlbumModel.variantCounter(entry), 18, UiKit.UI.Coin)
+		head.Position = UDim2.new(0, 12, frac, 6)
+		head.Size = UDim2.new(1, -24, 0, 24)
+		local strip = Instance.new("ScrollingFrame")
+		strip.Name = "VariantStrip"
+		strip.BackgroundTransparency = 1
+		strip.BorderSizePixel = 0
+		strip.ScrollBarThickness = 4
+		strip.ScrollingDirection = Enum.ScrollingDirection.X
+		strip.AutomaticCanvasSize = Enum.AutomaticSize.X
+		strip.CanvasSize = UDim2.new(0, 0, 0, 0)
+		strip.Position = UDim2.new(0, 12, frac, 32)
+		strip.Size = UDim2.new(1, -24, 0, 76)
+		strip.Parent = detail
+		local list = Instance.new("UIListLayout")
+		list.FillDirection = Enum.FillDirection.Horizontal
+		list.Padding = UDim.new(0, 8)
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Parent = strip
+		for i, row in ipairs(rows) do
+			local chip = Instance.new("TextButton")
+			chip.Name = "Variant_" .. row.Key
+			chip.LayoutOrder = i
+			chip.Text = ""
+			chip.AutoButtonColor = row.Owned
+			chip.Size = UDim2.fromOffset(64, 68)
+			chip.BackgroundColor3 = row.Owned and UiKit.rgb(row.Colors.Main) or Color3.fromRGB(28, 34, 44)
+			chip.Parent = strip
+			UiKit.round(chip, 10)
+			local shown = self.selectedVariant or bestVariant(entry)
+			UiKit.stroke(chip, (shown and shown.Id == row.Id) and 4 or 2, UiKit.UI.PanelEdge)
+			if row.Owned then
+				UiKit.shape(
+					chip,
+					"Accent",
+					UiKit.rgb(row.Colors.Dark),
+					UDim2.fromScale(0.5, 0.36),
+					UDim2.fromScale(0.42, 0.3),
+					0,
+					8
+				)
+				chip.Activated:Connect(function()
+					self:ShowDetail(entry, row.Variant)
+				end)
+			else
+				local q = UiKit.text(chip, "Unknown", "?", 24, UiKit.UI.TitleText, Enum.TextXAlignment.Center)
+				q.Size = UDim2.new(1, 0, 0.7, 0)
+			end
+			if row.Badge then
+				local dot = UiKit.shape(
+					chip,
+					"Rarity",
+					UiKit.rgb(row.Badge.Color),
+					UDim2.new(1, -9, 0, 9),
+					UDim2.fromOffset(12, 12),
+					0,
+					6
+				)
+				dot.Name = "Rarity"
+			end
+			local n =
+				UiKit.text(chip, "Name", row.Owned and row.Name or "?", 16, UiKit.WHITE, Enum.TextXAlignment.Center)
+			n.TextWrapped = false
+			n.TextTruncate = Enum.TextTruncate.AtEnd
+			n.Position = UDim2.new(0, 2, 1, -20)
+			n.Size = UDim2.new(1, -4, 0, 18)
+		end
+		local legend = UiKit.text(detail, "Legend", AlbumModel.LEGEND, 16, UiKit.UI.TextMuted)
+		legend.TextWrapped = true
+		legend.Position = UDim2.new(0, 12, frac, 112)
+		legend.Size = UDim2.new(1, -24, 0, 40)
+		legend.Visible = dh >= 420
 	end
 	local back = UiKit.bigButton(detail, "Back", "Retour", "Back", true, 24)
 	back.Position = UDim2.new(0, 12, 1, -68)
@@ -522,6 +632,7 @@ end
 
 function AlbumUI:HideDetail()
 	self.selected = nil
+	self.selectedVariant = nil
 	self.detail.Visible = false
 	self.grid.Visible = true
 	self.pager.Visible = true

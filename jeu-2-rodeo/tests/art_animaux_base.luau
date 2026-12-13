@@ -266,14 +266,20 @@ check("buffle Nocturne = variante noire (corps tres sombre)", noir ~= nil and di
 -- branchement serveur : la teinte a 18 % n'est plus le seul signe de variante
 local server = fs.readFile("src/ServerScriptService/WildRushServer.server.lua")
 local track = fs.readFile("src/ServerScriptService/Services/Track.lua")
+local loader = fs.readFile("src/ServerScriptService/Services/AssetLoader.lua")
+-- retour v95 R9 : point d'entree unique AssetLoader.applyVariant (palette V5 par piece, sinon generique / repli)
 check(
-	"monture : palette par piece, Highlight en repli seulement",
-	server:find("VariantPalette.matches(approved, name)", 1, true) ~= nil
-		and server:find("VariantPalette.apply(approved, name, variant.Key, Color3.fromRGB)", 1, true) ~= nil
+	"applyVariant : VariantPalette.recolor (palette par piece puis repli) + markVariant",
+	loader:find("VariantPalette.recolor, model, species, variant, Color3.fromRGB", 1, true) ~= nil
+		and loader:find("AssetLoader.markVariant, model, variant", 1, true) ~= nil
 )
 check(
-	"sauvages : palette par piece appliquee (Track.addAnimal)",
-	track:find("VariantPalette.apply(approved, a.Name, variant.Key, Color3.fromRGB)", 1, true) ~= nil
+	"monture : variante appliquee par AssetLoader.applyVariant",
+	server:find("AssetLoader.applyVariant, approved, name, variant", 1, true) ~= nil
+)
+check(
+	"sauvages : variante appliquee par AssetLoader.applyVariant (Track.addAnimal)",
+	track:find("AssetLoader.applyVariant, approved, a.Name, variant", 1, true) ~= nil
 )
 
 print(string.format("art_animaux_base : %d OK, %d echec(s)", passed, failed))
