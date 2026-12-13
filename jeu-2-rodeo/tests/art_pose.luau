@@ -282,6 +282,12 @@ local NEW_KINDS = {
 	"Cart",
 	"Flag",
 	"GroundTile",
+	-- lanterne sur poteau (prop_lantern) et props restants (tonneau, caisse, angle de cloture, voie)
+	"Lantern",
+	"Barrel",
+	"Crate",
+	"FenceCorner",
+	"Rails",
 }
 local isNew = {}
 for _, n in ipairs(NEW_KINDS) do
@@ -392,6 +398,78 @@ do
 	check("prop non mappe dans la zone (cloture en jungle) => nil", Scenery.assetFor("Jungle", "Fence") == nil)
 end
 
+-- 3b. LANTERNE ET COUVERTURE DES MODELES -------------------------------------------------------------------------------------
+do
+	local function weightIn(list, name)
+		for _, e in ipairs(list or {}) do
+			if e[1] == name then
+				return e[2]
+			end
+		end
+		return 0
+	end
+	local lantern = manifestOf("Props", "lantern")
+	check("prop_lantern approuve et au manifest", lantern ~= nil)
+	check("prop_lantern : decor <= 8 pieces", lantern ~= nil and lantern.parts <= 8)
+	local gl, po, gw = Scenery.Biomes.Glacier, Scenery.Biomes.Polar, Scenery.Biomes.GreatWall
+	-- glacier : la lanterne remplace le feu de camp dans la plaine ; le feu de camp reste au sommet
+	check("glacier : lanterne dans la plaine", weightIn(gl.Plane2, "Lantern") > 0)
+	check("glacier : plus de feu de camp en guise de lanterne", weightIn(gl.Plane2, "Campfire") == 0)
+	check("glacier : feu de camp garde au sommet", weightIn(gl.Plane3, "Campfire") > 0)
+	check(
+		"polaire : lanterne et feu de camp",
+		weightIn(po.Plane2, "Lantern") > 0 and weightIn(po.Plane2, "Campfire") > 0
+	)
+	check("muraille : lanterne", weightIn(gw.Plane2, "Lantern") > 0)
+	for _, z in ipairs({ "Glacier", "Polar", "GreatWall" }) do
+		check(z .. " : Lantern -> prop_lantern", Scenery.assetFor(z, "Lantern") == "prop_lantern")
+	end
+	check("lanterne hors biome (savane) => nil", Scenery.assetFor("Savanna", "Lantern") == nil)
+	-- voie : modele jamais sous AssetGauge.MinY (0,2), meme a l'echelle minimale
+	check(
+		"rails : hauteur visee >= MinY a PlainMinScale",
+		Scenery.assetTarget(Scenery.Kinds.Rails, Scenery.PlainMinScale) >= AssetGauge.Families.Decor.MinY
+	)
+	-- chaque modele de Props / Buildings / Tiles est pose quelque part (piste des biomes de course, pont ou
+	-- arriere-plan du zoo), sauf l'arche d'arrivee (ligne d'arrivee : code de course) et le pont (aucun cours d'eau
+	-- dans la plaine a falaises)
+	local RESERVED = { finish_arch = true, bridge = true }
+	local used = { Props = {}, Buildings = {}, Tiles = {} }
+	for _, zone in ipairs(RACE) do
+		local b = Scenery.Biomes[zone]
+		for _, plane in ipairs({ "Plane2", "Plane3" }) do
+			for _, e in ipairs(b[plane] or {}) do
+				local name = Scenery.assetFor(zone, e[1])
+				if name and string.sub(name, 1, 5) == "prop_" then
+					used.Props[string.sub(name, 6)] = true
+				elseif name and string.sub(name, 1, 5) == "tile_" then
+					used.Tiles[string.sub(name, 6)] = true
+				end
+			end
+		end
+	end
+	for _, zone in ipairs(ZONES) do
+		for _, it in ipairs(ZooDeck.deckProps(5, zone)) do
+			used[it.Group][it.Key] = true
+		end
+		for _, islet in ipairs(ZooDeck.backdropPlan(5, zone)) do
+			used.Tiles[islet.Tile] = true
+			for _, it in ipairs(islet.Items) do
+				if used[it.Group] then
+					used[it.Group][it.Key] = true
+				end
+			end
+		end
+	end
+	for _, g in ipairs({ "Props", "Buildings", "Tiles" }) do
+		for key in pairs(Assets[g]) do
+			if not RESERVED[key] then
+				check("Assets." .. g .. "." .. key .. " pose (piste ou zoo)", used[g][key] == true)
+			end
+		end
+	end
+end
+
 -- 4. PLANS DE SEGMENT : RIEN DANS LES MURS, BUDGETS, DENSITE, DETERMINISME ---------------------------------------------------
 do
 	local L = GameConfig.SegmentLength
@@ -450,6 +528,7 @@ do
 				.. ")",
 			newCount / segs <= 2.5 and propsMax <= 6
 		)
+		check(quality .. " : lanterne sur poteau posee", seen.Lantern == true)
 		if quality == "High" then
 			check("High : props du ranch poses (cloture, foin ou panneau)", seen.Fence or seen.Haybales or seen.Sign)
 			check("High : tuiles de sol posees sur les terrasses", seen.GroundTile == true)

@@ -936,6 +936,30 @@
   "kind": "HayBales",
   "target_h": 1.8
  },
+ "prop_lantern": {
+  "parts": 4,
+  "tris": 340,
+  "height": 3.86,
+  "min": [
+   -0.89,
+   -0.45,
+   0.0
+  ],
+  "max": [
+   0.89,
+   0.45,
+   3.86
+  ],
+  "family": "Decor",
+  "names": [
+   "Feu__FFD36B",
+   "Poteau__5A3A22",
+   "Potence__5E636B",
+   "Socle__7B7C87"
+  ],
+  "kind": "Lantern",
+  "target_h": 3.6
+ },
  "prop_minecart": {
   "parts": 5,
   "tris": 432,

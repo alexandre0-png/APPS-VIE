@@ -114,6 +114,24 @@ def _():
     cone("Flamme", ORANGE, (0, 0, 0.3 + 0.5), 0.5, 1.0, sides=5)
     cone("FlammeJaune", YELLOW, (0.05, -0.08, 0.3 + 0.38), 0.3, 0.76, sides=5)
 
+@model("prop_lantern", kind="Lantern", target=3.6)
+def _():
+    # lanterne sur poteau (camp minier, banquise, muraille) : socle de pierre, poteau de bois coiffe, potence de fer
+    # avec jambe de force, lanterne vitree a montants de fer, verre jaune chaud (Feu), chapeau pyramidal et anneau.
+    boxb("Socle", ROCK_D, 0, 0, 0, 0.9, 0.9, 0.32, bev=0.2)
+    boxb("Poteau", WOOD_D, 0, 0, 0.32, 0.3, 0.3, 3.3, bev=0.25)
+    cone("Poteau", WOOD_D, (0, 0, 3.62 + 0.12), 0.26, 0.24, sides=4, rot=(0, 0, math.pi / 4))
+    boxb("Potence", METAL_D, 0.55, 0, 3.22, 1.2, 0.12, 0.14, bev=0.2)
+    beam("Potence", METAL_D, (0.12, 0, 2.62), (0.72, 0, 3.24), 0.09, bev=0.1)
+    lx = 1.0
+    boxb("Potence", METAL_D, lx, 0, 3.0, 0.06, 0.06, 0.24, bev=0.0)  # crochet
+    boxb("Cadre", METAL_D, lx, 0, 2.05, 0.56, 0.56, 0.1, bev=0.2)  # fond
+    for dx in (-0.24, 0.24):
+        for dy in (-0.24, 0.24):
+            boxb("Cadre", METAL_D, lx + dx, dy, 2.15, 0.07, 0.07, 0.56, bev=0.0)
+    boxb("Feu", "FFD36B", lx, 0, 2.15, 0.44, 0.44, 0.56, bev=0.15)
+    cone("Cadre", METAL_D, (lx, 0, 2.71 + 0.14), 0.46, 0.28, sides=4, rot=(0, 0, math.pi / 4))
+
 # ================= TUILES DE SOL (blocs biseautes 4 x 4) =================
 @model("tile_grass", family="Structure", kind="TileGrass", target=4)
 def _():

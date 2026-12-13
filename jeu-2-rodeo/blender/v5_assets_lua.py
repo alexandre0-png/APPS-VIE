@@ -31,7 +31,7 @@ for key, mid in DECOR:
     if mid in OK: L.append("\t%s = %d, -- %s" % (key, OK[mid], mid))
     elif key in LEGACY_DECOR: L.append("\t%s = %d, -- ancien modele v1 (%s non approuve)" % (key, LEGACY_DECOR[key], mid))
 L.append("}")
-L.append("-- Props (tonneaux, caisses, foin, clotures, panneau, drapeau, arche d'arrivee, pont, charrette, feu de camp, rails, wagon).")
+L.append("-- Props (tonneaux, caisses, foin, clotures, panneau, drapeau, arche d'arrivee, pont, charrette, feu de camp, lanterne sur poteau, rails, wagon).")
 L += ["Assets.Props = {"] + tbl("prop_") + ["}"]
 L.append("-- Tuiles de sol 4 x 4 (herbe, sable, glace, eau), blocs biseautes pour le hub et les enclos.")
 L += ["Assets.Tiles = {"] + tbl("tile_") + ["}"]

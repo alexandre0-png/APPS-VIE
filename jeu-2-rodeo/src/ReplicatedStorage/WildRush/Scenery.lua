@@ -258,9 +258,18 @@ Scenery.Biomes = {
 			{ "VultureMound", 1 },
 			{ "TermiteTall", 1 },
 			{ "GroundTile", 2 },
+			-- ranch sur la terrasse (place suffisante) : angle de cloture et charrette de foin
+			{ "FenceCorner", 1 },
+			{ "Cart", 1 },
 		},
 		Dense = 1,
-		PropAssets = { Fence = "fence", Haybales = "haybales", Sign = "sign" },
+		PropAssets = {
+			Fence = "fence",
+			Haybales = "haybales",
+			Sign = "sign",
+			FenceCorner = "fence_corner",
+			Cart = "cart",
+		},
 		Tile = "sand",
 		Assets = {
 			AcaciaA = "acacia_a",
@@ -299,11 +308,18 @@ Scenery.Biomes = {
 			Pebble = { 112, 104, 88 },
 		}),
 		Plane1 = { { "Tuft", 4 }, { "Fern", 3 }, { "Pebble", 2 } },
-		Plane2 = { { "JungleTree", 4 }, { "JungleTreeTall", 3 }, { "Bush", 3 }, { "RockBig", 1 }, { "Crates", 1 } },
+		Plane2 = {
+			{ "JungleTree", 4 },
+			{ "JungleTreeTall", 3 },
+			{ "Bush", 3 },
+			{ "RockBig", 1 },
+			{ "Crates", 1 },
+			{ "Barrel", 1 },
+		},
 		Plane3 = { { "JungleTree", 3 }, { "Bush", 2 }, { "GroundTile", 1 } },
 		Dense = 1.6,
 		Vines = true,
-		PropAssets = { Crates = "crates" },
+		PropAssets = { Crates = "crates", Barrel = "barrel" },
 		Tile = "grass",
 		Assets = { RockBig = "rock_a", RockSmall = "rock_b", JungleTreeTall = "palm", Bush = "bush" },
 	},
@@ -344,12 +360,14 @@ Scenery.Biomes = {
 			{ "IceSpike", 2 },
 			{ "Snowdrift", 1 },
 			{ "Minecart", 1 },
-			{ "Campfire", 1 },
+			-- camp minier : la lanterne sur poteau eclaire la plaine (ancien feu de camp de remplacement) ; le feu de
+			-- camp reste au sommet, avec une voie de wagonnet
+			{ "Lantern", 1 },
 		},
-		Plane3 = { { "Pine", 3 }, { "RockBig", 1 }, { "GroundTile", 2 } },
+		Plane3 = { { "Pine", 3 }, { "RockBig", 1 }, { "GroundTile", 2 }, { "Campfire", 1 }, { "Rails", 1 } },
 		Dense = 1,
 		TopMaterial = "Snow",
-		PropAssets = { Minecart = "minecart", Campfire = "campfire" },
+		PropAssets = { Minecart = "minecart", Campfire = "campfire", Lantern = "lantern", Rails = "rails" },
 		Tile = "ice",
 		Assets = { RockBig = "rock_a", RockSmall = "rock_b", Pine = "pine_snow" },
 	},
@@ -391,12 +409,15 @@ Scenery.Biomes = {
 			{ "Pine", 1 },
 			{ "Campfire", 1 },
 			{ "Flag", 1 },
+			-- camp d'expedition : lanterne sur poteau et caisse de vivres a cote du feu de camp
+			{ "Lantern", 1 },
+			{ "Crate", 1 },
 		},
 		Plane3 = { { "Snowdrift", 3 }, { "IceSpike", 2 }, { "GroundTile", 2 } },
 		Dense = 1,
 		WallMaterial = "Glacier",
 		TopMaterial = "Snow",
-		PropAssets = { Campfire = "campfire", Flag = "flag" },
+		PropAssets = { Campfire = "campfire", Flag = "flag", Lantern = "lantern", Crate = "crate" },
 		Tile = "ice",
 		Assets = { Pine = "pine_snow" },
 	},
@@ -460,10 +481,11 @@ Scenery.Biomes = {
 			{ "RockBig", 1 },
 			{ "Cherry", 2 },
 			{ "Flag", 1 },
+			{ "Lantern", 1 },
 		},
 		Plane3 = { { "Mesa", 2 }, { "Pine", 3 }, { "Cherry", 1 }, { "GroundTile", 1 } },
 		Dense = 1,
-		PropAssets = { Flag = "flag" },
+		PropAssets = { Flag = "flag", Lantern = "lantern" },
 		Tile = "grass",
 		Assets = {
 			RockBig = "rock_a",
@@ -906,7 +928,7 @@ K.Sign = {
 		P("Block", { 0, 2.3, 0 }, { 3.4, 1.4, 0.3 }, nil, "Wood2"),
 	},
 }
--- feu de camp (lumiere chaude des iles froides ; tient lieu de lanterne : aucun modele de lanterne approuve)
+-- feu de camp (lumiere chaude des iles froides : sommet du glacier, camp de la banquise)
 K.Campfire = {
 	Asset = true,
 	Plane = 2,
@@ -914,6 +936,54 @@ K.Campfire = {
 	Parts = {
 		P("Block", { 0, 0.25, 0 }, { 2.7, 0.5, 2.7 }, nil, "Rock"),
 		P("Block", { 0, 0.9, 0 }, { 0.9, 1.4, 0.9 }, nil, "Ember"),
+	},
+}
+-- lanterne sur poteau (prop_lantern) : poteau, potence, lanterne vitree decalee sur le cote
+K.Lantern = {
+	Asset = true,
+	Plane = 2,
+	Scale = { 0.9, 1.1 },
+	Parts = {
+		P("Block", { -0.35, 1.8, 0 }, { 0.3, 3.6, 0.3 }, nil, "Wood"),
+		P("Block", { 0.2, 3.3, 0 }, { 1.2, 0.15, 0.15 }, nil, "Metal"),
+		P("Block", { 0.55, 2.45, 0 }, { 0.6, 0.8, 0.6 }, nil, "Ember"),
+	},
+}
+-- tonneau seul et caisse seule (prop_barrel, prop_crate)
+K.Barrel = {
+	Asset = true,
+	Plane = 2,
+	Scale = { 0.9, 1.1 },
+	Parts = { P("Block", { 0, 0.7, 0 }, { 1.1, 1.4, 1.1 }, nil, "Wood") },
+}
+K.Crate = {
+	Asset = true,
+	Plane = 2,
+	Scale = { 0.9, 1.1 },
+	Parts = { P("Block", { 0, 0.6, 0 }, { 1.2, 1.2, 1.2 }, nil, "Wood2") },
+}
+-- angle de cloture en L (prop_fence_corner) : deux lisses et le poteau d'angle
+K.FenceCorner = {
+	Asset = true,
+	Plane = 2,
+	Scale = { 0.9, 1.1 },
+	Parts = {
+		P("Block", { 0, 1.3, -2 }, { 4.4, 0.3, 0.3 }, nil, "Wood2"),
+		P("Block", { 2, 1.3, 0 }, { 0.3, 0.3, 4.4 }, nil, "Wood2"),
+		P("Block", { 2, 0.8, -2 }, { 0.4, 1.6, 0.4 }, nil, "Wood"),
+	},
+}
+-- troncon de voie (prop_rails, 0,38 de haut) : le modele est mis a AssetH = 0,7 (jamais sous AssetGauge.MinY = 0,2,
+-- meme reduit a 0,3), d'ou une emprise de ~4 x 11 studs : pose sur les terrasses seulement (plan 3 des biomes)
+K.Rails = {
+	Asset = true,
+	Plane = 2,
+	Scale = { 0.9, 1.1 },
+	AssetH = 0.7,
+	Parts = {
+		P("Block", { 0, 0.06, 0 }, { 3.6, 0.12, 11.2 }, nil, "Wood"),
+		P("Block", { -0.75, 0.2, 0 }, { 0.2, 0.2, 11.4 }, nil, "Metal"),
+		P("Block", { 0.75, 0.2, 0 }, { 0.2, 0.2, 11.4 }, nil, "Metal"),
 	},
 }
 K.Minecart = {

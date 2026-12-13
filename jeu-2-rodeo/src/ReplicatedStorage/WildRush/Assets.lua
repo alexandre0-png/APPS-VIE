@@ -48,7 +48,7 @@ Assets.Decor = {
 	grass_tuft = 88581099430063, -- decor_grass_tuft
 	pebbles = 81630519834204, -- decor_pebbles
 }
--- Props (tonneaux, caisses, foin, clotures, panneau, drapeau, arche d'arrivee, pont, charrette, feu de camp, rails, wagon).
+-- Props (tonneaux, caisses, foin, clotures, panneau, drapeau, arche d'arrivee, pont, charrette, feu de camp, lanterne sur poteau, rails, wagon).
 Assets.Props = {
 	barrel = 89121928215886, -- prop_barrel
 	barrels = 74384319594099, -- prop_barrels
@@ -62,6 +62,7 @@ Assets.Props = {
 	finish_arch = 82853462870636, -- prop_finish_arch
 	flag = 97247877339717, -- prop_flag
 	haybales = 78199856766666, -- prop_haybales
+	lantern = 126471058814195, -- prop_lantern
 	minecart = 109623191036834, -- prop_minecart
 	rails = 72351326871014, -- prop_rails
 	sign = 126106704687097, -- prop_sign
