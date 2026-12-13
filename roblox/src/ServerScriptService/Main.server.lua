@@ -1061,8 +1061,14 @@ end)
 
 ---------------------------------------------------------------- Progression de la base (niveau d'après le score pondéré par la rareté)
 -- Niveau de maison d'après le score pondéré par la rareté, la rareté découverte (niveaux 7 et 8) et le plancher sauvegardé (jamais de recul).
+-- Lot Mythique (2026-12-13) : le niveau atteint devient le plancher sauvegardé, pour qu'un seuil relevé (niveaux 6 et 7) ne fasse jamais reculer
+-- une maison déjà construite (le score ne baisse jamais en jeu : aucun effet pour un joueur qui progresse normalement).
 local function levelOf(s)
-	return Config.baseLevel(s.data.baseScore, s.data.dex, s.data.baseLevelFloor)
+	local lv = Config.baseLevel(s.data.baseScore, s.data.dex, s.data.baseLevelFloor)
+	if lv > (tonumber(s.data.baseLevelFloor) or 1) then
+		s.data.baseLevelFloor = lv
+	end
+	return lv
 end
 -- Reconstruit l'apparence de la base au niveau courant et publie le niveau (attributs lus par le client : animation de montée de niveau, interface).
 -- Une vraie montée (célébration demandée, niveau supérieur à celui déjà construit) lance l'animation : l'ancienne maison reste le temps de l'effet (Config.UPGRADE_FX),

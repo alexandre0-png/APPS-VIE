@@ -22,12 +22,17 @@ Les cases sont à cocher au fur et à mesure.
 - [ ] **Faux positifs du contrôle de déplacement** (Studio, 2 joueurs, et si possible un vrai serveur avec un téléphone) : courir longtemps avec le passe Vitesse, sauter, monter les escaliers des maisons, tomber du haut d'un toit, prendre chaque portail, sortir du Château, mourir et réapparaître, tomber hors de la carte (sauvetage) : tu ne dois JAMAIS être ramené en arrière. Toute ligne jaune `[AntiCheat] ... remis en place` sans triche = faux positif : note ce que tu faisais.
 - [ ] **Vol** : voler un œuf sur un nid et sur la base d'un ami : le maintien du bouton marche comme avant (rien ne doit être refusé si tu tiens jusqu'au bout).
 - [ ] **Achat d'un passe en jeu** (après publication, vrai achat) : le passe doit être actif tout de suite. S'il ne l'est qu'après reconnexion, dis-le-moi (confirmation `UserOwnsGamePassAsync` trop lente).
+## 0quindecies. Lot Mythique (2026-12-13) : rien n'a été joué dans Studio
+
+- [ ] **À jouer dans Studio** : la boutique d'œufs et le kiosque « Raretés et prix » affichent l'œuf **Légendaire à 5,5 M** (au lieu de 7,5 M) et l'œuf **Mythique à 460 M** (au lieu de 610 M) ; Pip (PNJ) propose l'œuf Légendaire à 4,4 M.
+- [ ] **Maison** : les niveaux 6 (Villa moderne) et 7 (Grande villa) demandent un peu plus de points (5 100 et 18 500) ; un ancien profil déjà au-dessus garde son niveau (le niveau n'est jamais retiré : à confirmer en reprenant un vieux compte).
+- [ ] **Après publication** (Analytics, quelques joueurs réels) : comparer `tier_first_reached_r6` (cible 6 à 10 h de jeu actif ; simulation 6,2 à 12,3 h, médiane 9,3 h) et `house_level_reached_l6..l8` aux cibles ; dis-moi si le Mythique arrive trop tôt ou trop tard.
 
 ## 0quaterdecies. Recalibrage de l'économie sans tapis (2026-12-12) : rien n'a été joué dans Studio
 
 - [ ] **À jouer dans Studio** (nouveau compte) : le premier œuf Rare du carrousel coûte **132** pièces (au lieu de 220) et éclot en **20 s** ; le kiosque « Raretés et prix » affiche pour Secret et Divin **les mêmes prix que la boutique** (45 Md et 1,08 T).
-- [ ] **Décision : premier Mythique** : la simulation donne encore 11 à 17 h de jeu actif (cible 6 à 10 h). Pour l'atteindre, il faudrait baisser l'œuf Mythique (vers 450 M), augmenter les revenus Légendaires (environ x1,27) et revoir les seuils de maison, mais ce réglage n'est pas stable sur 15 graines. Dis-moi si tu acceptes 11 à 17 h ou si tu veux ce lot (il change aussi les maisons 5 à 8).
-- [ ] **Décision : Divin** : vendu en boutique à prix fixe, il arrive vers 2 à 3 semaines de jeu, et non vers 2 mois : la règle (3) (pièces au plus 12 fois plus longues que les Robux) plafonne son prix. Choisis : garder 2 à 3 semaines, retirer le Divin de la vente en pièces, ou assouplir la règle (3).
+- [x] ~~Décision : premier Mythique~~ : lot Mythique fait le 2026-12-13 (voir §0quindecies).
+- [x] ~~Décision : Divin~~ : prix fixe en boutique gardé, cible 12 à 19 jours (voir §0quindecies).
 - [ ] **Creator Hub** : rien à changer (les prix en Robux ne bougent pas).
 
 ## 0terdecies. Sortie allégée et catalogue unique de la boutique (2026-12-12) : rien n'a été vu dans Studio
