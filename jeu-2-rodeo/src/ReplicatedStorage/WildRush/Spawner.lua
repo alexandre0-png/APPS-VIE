@@ -51,6 +51,12 @@ local CONFIG = {
 	BodyHalf = 2, -- demi-largeur d'un corps d'animal (obstacle du couloir voisin, corps alignes)
 	GroupSpacing = 22, -- un nouveau groupe se pose a 22 studs au moins des animaux deja places (sauf repli)
 	PlacementTries = 24,
+	-- audit v97 : ecart maxi (en profondeur) entre deux animaux consecutifs, frontieres de segment comprises (un animal a
+	-- moins de MaxGap/2 du debut et de la fin du segment). Simulation 200 graines, Savane niveau 1 (densite x0,8) : avant,
+	-- 11 % des ecarts depassaient 60 studs (pire 192) ; un animal solitaire est ajoute au milieu d'un trou (budget
+	-- MaxPerSegment respecte), APRES le placement normal : les animaux deja planifies ne bougent pas.
+	MaxGap = 55,
+	GapFillMax = 4, -- au plus 4 animaux de comblement par segment
 }
 Spawner.CONFIG = CONFIG
 
@@ -389,6 +395,64 @@ function Spawner.planSegment(islandId: string, runSeed: number, seg: number, cat
 				m.GroupSize = #members
 			end
 		end
+	end
+	-- comblement des trous (audit v97) : toujours un animal atterrissable a moins de MaxGap devant le precedent
+	local maxGap = geom.MaxGap or CONFIG.MaxGap
+	local filled = 0
+	while maxGap and #placed < CONFIG.MaxPerSegment and filled < CONFIG.GapFillMax do
+		local ds = { -maxGap / 2 }
+		for _, a in ipairs(placed) do
+			table.insert(ds, a.Dist)
+		end
+		table.insert(ds, L + maxGap / 2)
+		table.sort(ds)
+		local ga, gb = nil, nil
+		for i = 2, #ds do
+			if ds[i] - ds[i - 1] > maxGap and (not ga or ds[i] - ds[i - 1] > gb - ga) then
+				ga, gb = ds[i - 1], ds[i]
+			end
+		end
+		if not ga then
+			break
+		end
+		-- positions libres du trou, de la plus centrale a la plus excentree
+		local mid0, cands = (ga + gb) / 2, {}
+		for _, d in ipairs(freeD) do
+			if d > ga + CONFIG.MinSpacing and d < gb - CONFIG.MinSpacing then
+				table.insert(cands, d)
+			end
+		end
+		table.sort(cands, function(p, q)
+			return math.abs(p - mid0) < math.abs(q - mid0)
+		end)
+		local done = false
+		for ci = 1, math.min(#cands, 40), 4 do
+			local d = cands[ci]
+			for _ = 1, 6 do
+				local x = (rng:NextNumber() * 2 - 1) * xHalf
+				if free(x, d) then
+					local rarity = pickRarityAt(rng, by, not hasHigh, mid)
+					if rarity then
+						local species = pickBiased(rng, by[rarity], geom.WeightMultipliers, geom.MaxWeight)
+						if CONFIG.HighRarities[rarity] then
+							hasHigh = true
+						end
+						local a = place(species, rarity, x, d, #groups + filled + 1)
+						a.GroupSize = 1
+						a.GapFill = true
+						done = true
+					end
+					break
+				end
+			end
+			if done then
+				break
+			end
+		end
+		if not done then
+			break
+		end
+		filled += 1
 	end
 	return placed
 end

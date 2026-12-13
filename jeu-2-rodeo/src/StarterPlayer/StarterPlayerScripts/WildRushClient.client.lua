@@ -784,6 +784,15 @@ function hubState.guideSync(show)
 	local raceShown = inRun and active
 	pcall(function()
 		g:Update(lastProgress, hubState.badges, (show and not toastBusy) or raceShown, show, not raceShown)
+		if show and g.flags and not g:IsOpen() and lastProgress then
+			-- premiere variante non Base possedee et drapeau « VariantIntro » non pose : carte une seule fois par profil,
+			-- montree au bateau (jamais en course ni sur l'ecran de fin) ; la base de comparaison n'avance qu'ici
+			local now = lastProgress.Variants
+			if hubState.variantBase ~= now then
+				g:MaybeVariant(hubState.variantBase or {}, now, Variants.ById, true)
+				hubState.variantBase = now
+			end
+		end
 		if show then
 			local tut = tutorialUI.state
 			g:MaybeOffer(type(tut) ~= "table" or tut.Finished == true, hubMode, hubState.anyPanel())
@@ -1457,23 +1466,13 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		hubState.refreshSavePill()
 		hubState.sync()
 	elseif action == "Progress" then
-		local before = lastProgress and lastProgress.Variants
 		lastProgress = data
 		hubState.mount.update()
 		setCoins(data.Coins)
 		hud.Season.Text = "SAISON : " .. HudText.coins(data.SeasonPoints or 0)
 		hubState.badges = hubMenu:Update(data) -- pastilles rouges (missions a reclamer, caisses a ouvrir, recette du zoo)
-		if hubState.guide and before then
-			-- premiere variante capturee : courte explication, une seule fois par profil (drapeau « VariantIntro »)
-			pcall(
-				hubState.guide.MaybeVariant,
-				hubState.guide,
-				before,
-				data.Variants,
-				Variants.ById,
-				hubMode and not inRun
-			)
-		end
+		-- premiere variante capturee : carte au retour au bateau (hubState.guideSync, audit v97 : les captures arrivent EN
+		-- course, la comparaison avec la vue precedente ne voyait donc jamais la nouvelle variante une fois au bateau)
 		if data.BossUnlocked then
 			bossButton.Text = "BOSS : " .. QuestModel.upper(tostring(data.BossName or "Lion ancestral"))
 			bossButton.BackgroundColor3 = Color3.fromRGB(190, 60, 45)
@@ -1595,6 +1594,11 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		HudText.reset(coinsHud.State) -- le total de depart est la base : aucun faux gain « (+N) »
 		coinsHud.Hide()
 		hubState.closePanels()
+		if hubState.guide then
+			-- audit v97 : une carte du guide (voile plein ecran Active, ZIndex 70) ne survit jamais au depart d'une course ;
+			-- un accueil des menus interrompu (drapeau non pose) sera repropose au prochain retour au bateau
+			pcall(hubState.guide.Close, hubState.guide)
+		end
 		toast.Clear()
 		playSound("Start")
 		raceFX:SetRunning(true)

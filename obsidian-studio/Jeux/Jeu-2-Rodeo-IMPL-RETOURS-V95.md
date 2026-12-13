@@ -259,3 +259,14 @@ Source : `Jeu-2-Rodeo-RETOURS-TEST-V95.md` (retours utilisateur du 2026-12-13). 
 
 ### Vérifications
 `tools/run_tests.sh` rc=0 (aucun « ECHEC »), `stylua --check src` propre, `rojo build default.project.json` OK. Rien n'a été vu dans Studio.
+
+## Audit d'intégration v97 (branche audit-v97, base da29fe7)
+
+Tests Lune seulement (`tests/auditv97.luau`), rien vu dans Studio.
+- **Trous entre animaux** (200 graines, piste réelle avec obstacles) : avant, Savane niveau 1 : 11 % des écarts > 60 studs, pire 192 (même au niveau 5 : pire 160). `Spawner` ajoute après le placement normal un animal solitaire au milieu de tout trou > `MaxGap` = 55 (au plus 4 par segment, budget `MaxPerSegment` 8 respecté, animaux déjà planifiés inchangés). Après : pire 56-58 studs aux niveaux 1, 2, 5 ; premier animal ≤ 28 studs. Coût : ~+20 % d'animaux au niveau 1 (4,8 → ~5,8 par segment, toujours moins qu'au niveau 5). Îles tardives à 8 animaux par segment : quelques trous restent (pire ~96, < 0,1 %).
+- **Variante d'introduction** : la carte « première variante » (HubGuideUI) ne s'affichait jamais (captures reçues en course, comparaison faite seulement au bateau) ; elle est maintenant proposée au bateau (`guideSync`). Le doublon serveur (message en course + écriture dans l'ancien champ `GuideDone`) est retiré : seule écriture, `Tutorial.Flags`.
+- La carte du guide (voile plein écran Active, ZIndex 70) est fermée au départ d'une course.
+- `Variants.pick` : sans aucun poids, renvoie la base (avant : la dernière variante, la plus rare).
+- Sauvegardes v93 : compteurs de distance monotones (300 m / 500 m hérités du compteur 1 000 m au lieu de 1).
+- Requires morts retirés (`Hub` au serveur, `ZooData` et `ShopCatalog` en double dans ZooService). Serveur : 166 locales racine.
+- Non corrigé (préexistant, sans effet) : évènements `Brake` et `TrackZone` envoyés sans gestionnaire client.

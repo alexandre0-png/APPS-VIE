@@ -297,6 +297,14 @@ function Profile.cleanRunCounts(value, thresholds, best)
 		end
 		out[tostring(t)] = n
 	end
+	-- audit v97 : une exploration qui a atteint un seuil a aussi atteint tous les seuils plus bas (seuils croissants) ;
+	-- un ancien profil (v93) sans les nouveaux seuils 300 / 500 m herite donc du compteur de 1 000 m (jamais de recul)
+	for i = #thresholds - 1, 1, -1 do
+		local lo, hi = tostring(thresholds[i]), tostring(thresholds[i + 1])
+		if thresholds[i] < thresholds[i + 1] and out[lo] < out[hi] then
+			out[lo] = out[hi]
+		end
+	end
 	return out
 end
 

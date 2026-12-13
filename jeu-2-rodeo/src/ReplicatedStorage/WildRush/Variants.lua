@@ -480,6 +480,9 @@ function Variants.pick(species: string, roll: number, progress: number, owned, c
 		weights[i] = Variants.weight(variant, progress, owned, cfg, perk, gate)
 		total += weights[i]
 	end
+	if total <= 0 then
+		return list[1] -- audit v97 : aucun poids (gate sans variante permise) => la base, jamais la derniere (la plus rare)
+	end
 	local target = math.clamp(roll, 0, 0.999999) * total
 	for i, variant in ipairs(list) do
 		target -= weights[i]

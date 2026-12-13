@@ -334,22 +334,11 @@ function Progress.onCapture(player, name, animal, variant, knownVariant)
 	if not knownVariant then
 		Progress.event(player, { type = "discover" })
 	end
-	-- v95 (R9) : premiere variante non de base capturee : explication une seule fois (drapeau GuideDone persistant)
-	local data = DataService.data(player)
-	if data and variant.Key ~= "Base" then
-		data.GuideDone = type(data.GuideDone) == "table" and data.GuideDone or {}
-		if not table.find(data.GuideDone, Progress.VARIANT_INTRO) and #data.GuideDone < 8 then
-			table.insert(data.GuideDone, Progress.VARIANT_INTRO)
-			DataService.markDirty(player)
-			notify(player, "Message", Progress.VARIANT_INTRO_TEXT)
-		end
-	end
+	-- v95 (R9) : l'explication de la premiere variante est la carte du bateau (HubGuideUI, drapeau Tutorial.Flags
+	-- « VariantIntro », remote Guide « Seen »). Audit v97 : l'ancien doublon serveur (message en course + ecriture dans
+	-- l'ancien champ GuideDone) est retire : une seule explication, aucune ecriture de profil hors Tutorial.Flags.
 	Progress.push(player)
 end
-
--- Variantes (v95, R9) : drapeau et texte de la premiere variante capturee.
-Progress.VARIANT_INTRO = "VariantIntro"
-Progress.VARIANT_INTRO_TEXT = "VARIANTE ! MÊME ESPÈCE, AUTRE PELAGE : CHAQUE VARIANTE S'AJOUTE À TA COLLECTION"
 
 -- Tirage des variantes d'une course (Track:SetContext) : gate "intro" tant que le joueur debute (aucune ile terminee et
 -- moins de GameConfig.Variants.FullUnlockSpecies especes possedees), niveau d'exploration de l'ile courante.

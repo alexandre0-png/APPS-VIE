@@ -503,9 +503,11 @@ do
 	local b =
 		Profile.sanitize({ IslandStats = { Jungle = { Explorations = 5, DistRuns = { ["1000"] = 1, ["1500"] = 4 } } } })
 	local m = SaveMerge.merge(Profile, a, b)
+	-- audit v97 : compteurs monotones a l'assainissement (4 explorations >= 1 500 m ont aussi atteint 1 000 m) : b vaut
+	-- donc 1000 = 4 ; la fusion reste le maximum par seuil (max(2, 4) = 4)
 	check(
 		"fusion : DistRuns = maximum par seuil",
-		m.IslandStats.Jungle.DistRuns["1000"] == 2
+		m.IslandStats.Jungle.DistRuns["1000"] == 4
 			and m.IslandStats.Jungle.DistRuns["1500"] == 4
 			and m.IslandStats.Jungle.Explorations == 5
 	)
