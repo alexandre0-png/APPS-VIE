@@ -9020,7 +9020,7 @@ do
 	check("Ramassage : accepté à 9,9 et 10 studs, REFUSÉ à 11 studs ; 1 ramassage par seconde", Riddle.pickupAllowed(Config, 9.9, 5, 0) and Riddle.pickupAllowed(Config, 10, 5, 0) and not Riddle.pickupAllowed(Config, 11, 5, 0) and not Riddle.pickupAllowed(Config, 5, 5.5, 5) and Riddle.pickupAllowed(Config, 5, 6, 5) and not Riddle.pickupAllowed(Config, 0 / 0, 5, 0) and not Riddle.pickupAllowed(Config, {}, 5, 0))
 	-- récompense une seule fois par jour, fragments
 	local okC, r = Riddle.complete(Config, p, D, true)
-	check("Récompense : œuf Épique, 10 min de revenus, 1 fragment, jour marqué résolu, 1 résolution", okC and r.eggTier == Config.PUZZLE_EGG_TIER and r.mins == Config.PUZZLE_MINS and r.fragments == 1 and r.legendary == 0 and p.day == D and p.solved == 1 and Riddle.stepOf(p, D) == 4)
+	check("Récompense : œuf de rareté Config.PUZZLE_EGG_TIER, 10 min de revenus, 1 fragment, jour marqué résolu, 1 résolution", okC and r.eggTier == Config.PUZZLE_EGG_TIER and r.mins == Config.PUZZLE_MINS and r.fragments == 1 and r.legendary == 0 and p.day == D and p.solved == 1 and Riddle.stepOf(p, D) == 4)
 	local okC2, why2 = Riddle.complete(Config, p, D, true)
 	check("Récompense versée UNE SEULE fois par jour (2e tentative refusée, rien ne change)", okC2 == false and why2 == "done" and p.fragments == 1 and p.solved == 1)
 	check("Une fois faite : étape 4 ; plus aucune transition (start, collect, toRunes)", Riddle.stepOf(p, D) == 4 and select(1, Riddle.start(p, D, true)) == false and select(1, Riddle.collect(p, D, 1)) == false and select(1, Riddle.toRunes(p, D)) == false)
@@ -9553,7 +9553,7 @@ do
 		solve(pC, 9903)
 		local legendary = 0
 		for _, sl in ipairs(snapshot(pC).slots) do
-			if type(sl) == "table" and sl.k == "e" and sl.t == 4 then
+			if type(sl) == "table" and sl.k == "e" and sl.t == 5 then
 				legendary += 1
 			end
 		end
@@ -9611,7 +9611,7 @@ do
 		local coinsFull = pH:GetAttribute("Coins")
 		solve(pH, 9908)
 		local gained = pH:GetAttribute("Coins") - coinsFull
-		check("Base pleine : l'œuf Épique est converti en pièces (prix de l'œuf + pièces du jour), aucune erreur" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), hen(pH).step == 4 and gained >= Config.EGG_PRICE[Config.PUZZLE_EGG_TIER] + 2000 and #RT.errors == 0)
+		check("Base pleine : l'œuf de l'énigme est converti en pièces (prix de l'œuf + pièces du jour), aucune erreur" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), hen(pH).step == 4 and gained >= Config.EGG_PRICE[Config.PUZZLE_EGG_TIER] + 2000 and #RT.errors == 0)
 		local errBefore = #RT.errors
 		for _, a in ipairs({ "henGo", "henExplain", "henHint", "henReplay" }) do
 			for _, arg in ipairs({ 1, "x", {}, false, 0 / 0 }) do
