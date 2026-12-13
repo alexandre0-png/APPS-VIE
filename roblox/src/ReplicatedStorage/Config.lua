@@ -1002,7 +1002,7 @@ Config.Assets = {
 		sand = { id = 83914325296472, tile = 8, targets = { { name = "LakeShore", faces = { "Right" } }, { name = "ArenaSand", faces = { "Right" } } } }, -- disques (cylindres) : face plate = Right
 		path = { id = 84243738566468, tile = 8, targets = { { name = "PathStone", faces = { "Top" } } } }, -- dalles des routes pavées (blocs) : face du dessus
 	},
-	textureOrder = { "grass", "water", "castleFloor", "castleStone", "wood", "sand", "path" },
+	textureOrder = { "grass", "water", "castleFloor", "castleStone", "wood", "sand" }, -- REFONTE V3 : plus de texture « path » (couleur identique sur toutes les faces des dalles)
 	textureMaxCount = 220,
 	groundBudgetParts = 600, groundMaxTiles = 120, -- dallage : Parts réelles (mesurées) et nombre de tuiles maximum
 	arenaBudgetParts = 500, -- pire cas de Parts des modèles Blender de l'arène (place, bancs, lampadaires, moulin, enclos)
@@ -1894,7 +1894,7 @@ Config.LORE = "Il y a longtemps, la Grande Couvée donnait vie à tout le royaum
 -- dérivée (bases orientées, chemins, eau, murs de rivière, portails, accessibilité) est calculée par le module pur MapGeo. Config.Map ne garde que
 -- les réglages qui ne sont pas de la géométrie (budgets, streaming, ambiances) : c'est l'alias conservé pour le code et les tests qui le lisent.
 Config.Map = {
-	groundSize = 900, -- côté du plus grand axe du sol d'herbe (900 x 700 : zone jouable 700 x 500 + décor de fond)
+	groundSize = 660, -- côté du plus grand axe du sol d'herbe (Map2.backdrop 520 x 660 : zone jouable 344 x 490 + décor de fond, REFONTE V3)
 	ambienceRadius = 62, -- portée maximale d'une ambiance de territoire (rayon du territoire + 12, plafonné ici)
 	pedestals = true, -- piédestal hexagonal sous chaque emplacement
 	budgetParts = 1200, -- le serveur avertit au démarrage si la carte procédurale dépasse ce nombre de Parts (budget mobile) ; les modèles Blender ont leurs propres budgets
@@ -2004,12 +2004,23 @@ end
 -- Voyage rapide (Config.TRAVEL2, plan A.4) : quatre portails sur la rose des portails de la place, un tapis de retour (vers la place) posé près de
 -- chaque arrivée, et une arche « Retour à la base » par base sur la place. Attribut Dest d'un prompt : k > 0 = portail k ; 0 = retour à la place ;
 -- -i = arche de la base i (seul son propriétaire l'utilise). Le serveur valide tout (voir Main.fastTravel).
+-- REFONTE V3 : les pads forment une rose sur la moitié nord de la place (rayon portalHub.r, angles entre les routes) ; l'arche « Retour à la base i »
+-- enjambe la route de la base i juste à la sortie de la place (on passe dessous en suivant la route). Positions dérivées, jamais recopiées.
 function Config.portalPad(k)
-	local h = Config.Map2.portalHub
-	return h.x0 + (k - 1) * h.gap, h.z
+	local h, pl = Config.Map2.portalHub, Config.Map2.plaza
+	local a = math.rad(h.angles[k] or 0)
+	return pl.x + math.cos(a) * h.r, pl.z + math.sin(a) * h.r
 end
 function Config.homeArch(i)
-	return -30 + (i - 1) * 15, 50
+	local M = Config.Map2
+	local b, pl = M.bases[i], M.plaza
+	if not b then
+		return pl.x, pl.z
+	end
+	local dx, dz = b.x - pl.x, b.z - pl.z
+	local d = math.sqrt(dx * dx + dz * dz)
+	local r = pl.r + 6
+	return pl.x + dx / d * r, pl.z + dz / d * r
 end
 -- Point d'arrivée d'une destination de voyage : 0 = la place (près de la rose des portails), k = arrivée du portail k.
 function Config.travelDest(dest)
@@ -2033,9 +2044,9 @@ function Config.travelPoint(dest)
 end
 -- Secrets : un lieu caché par domaine ; une récompense par jour et par secret (max(minCoins, revenus de `mins` minutes)).
 Config.SECRETS = {
-	{ id = "verger", name = "L'œuf d'or du verger", emoji = "🥇", x = -330, z = -25, mins = 4, minCoins = 200, hint = "Au fond du bois de l'Ouest, derrière les champs de Gus, un verger oublié garde un trésor." },
-	{ id = "lanterne", name = "La lanterne de Mara", emoji = "🏮", x = 35, z = 125, mins = 6, minCoins = 500, hint = "Au sud des bois de Mara, une lueur persiste là où personne ne va." },
-	{ id = "coeur", name = "Le cœur de lave", emoji = "🔥", x = 335, z = -165, mins = 8, minCoins = 1000, hint = "Sur le plateau du château, à l'est de la cour de Zed, un cœur brûlant attend." },
+	{ id = "verger", name = "L'œuf d'or du verger", emoji = "🥇", x = -158, z = -150, mins = 4, minCoins = 200, hint = "Au fond du bois de l'Ouest, derrière les champs de Gus, un verger oublié garde un trésor." },
+	{ id = "lanterne", name = "La lanterne de Mara", emoji = "🏮", x = -20, z = -300, mins = 6, minCoins = 500, hint = "Derrière les bois de Mara, au-delà de la rivière, une lueur persiste là où personne ne va." },
+	{ id = "coeur", name = "Le cœur de lave", emoji = "🔥", x = 130, z = -245, mins = 8, minCoins = 1000, hint = "Sur le plateau du château, à l'est de la cour de Zed, un cœur brûlant attend." },
 }
 
 function Config.secret(id)
@@ -2469,59 +2480,89 @@ end
 ---------------------------------------------------------------- REFONTE (lot 1) : tables de données de la nouvelle carte, des territoires, de l'énigme
 -- Source : obsidian-studio/Jeux/REFONTE_CHIPE_OEUFS.md. Nord = -Z, Est = +X, marche de référence 16 studs/s. Ces tables sont des DONNÉES : les lots suivants les branchent.
 
--- A. Nouvelle carte 700 x 500 (remplace Config.Map au lot 2 ; Config.Map reste lu par les tests existants jusque-là).
-Config.Map2 = {
-	bounds = { x0 = -350, x1 = 350, z0 = -250, z1 = 250 }, backdrop = { w = 900, d = 700 }, pathHalf = 5, dirtHalf = 3,
-	plaza = { x = 0, z = 0, r = 60 }, hall = { x = -40, z = 0, r = 18, h = 30 }, fountain = { x = 10, z = -38, r = 7 },
-	belt = { x0 = -22, x1 = 38, z = 0, width = 8, height = 2, bin = { x = 42, z = 0 } }, -- emprise centrale réservée (ancien couloir, aujourd'hui carrousel d'œufs) : obstacle de placement du décor, des vendeurs et du kiosque
-	stalls = { { x = -35, z = 38 }, { x = 5, z = 42 }, { x = 40, z = 36 } },
-	kiosk = { x = 14, z = 22, r = 12 }, -- lot 8B : kiosque central (Kiosk.lua, KioskData.CENTER) ; r = rayon d'exclusion du décor (socle 7,7 + circulation), ambiance kiosk_ambience à 30 studs
-	track = { x = -60, z = -45, w = 16, d = 40 }, -- ancien Treadmill : « Piste d'entraînement » (clé `train` inchangée)
-	portalHub = { x0 = 0, x1 = 40, z = -50, count = 4, gap = 13 },
-	bigEgg = { x = 70, z = -20, r = 22, h = 16 }, hen = { x = 52, z = -28 },
-	runeStones = { { x = 70, z = -34, dir = "N" }, { x = 84, z = -20, dir = "E" }, { x = 70, z = -6, dir = "S" }, { x = 56, z = -20, dir = "O" } },
-	bases = { { x = 0, z = -140 }, { x = -205, z = -45 }, { x = 200, z = -45 }, { x = -30, z = 165 }, { x = 175, z = 135 } },
-	wildPen = { x = 75, z = -105, w = 18, d = 14, nests = 3 },
-	castle = { keep = { x = 300, z = -205 }, court = { x = 265, z = -170 }, h = 10, x0 = 215, x1 = 345, z0 = -250, z1 = -135, door = { x = 300, z = -185 } },
-	arena = { x = -265, z = 165, r = 42, sand = 28, entry = { x = -235, z = 135 } },
-	lakes = { { name = "LakeMill", x = -285, z = -105, r = 38, shore = 5 }, { name = "LakeWillow", x = 280, z = 200, r = 32, shore = 5 } },
-	rivers = {
-		{ name = "RiverNorth", width = 22, pts = { { -350, -205 }, { -200, -212 }, { -60, -208 }, { 60, -198 }, { 150, -160 }, { 215, -118 }, { 285, -105 }, { 350, -110 } } },
-		{ name = "BrookMill", width = 8, pts = { { -285, -143 }, { -288, -197 } } },
-		{ name = "BrookWillow", width = 6, ford = true, fordSpeed = 0.7, pts = { { 248, 205 }, { 150, 232 }, { 20, 238 }, { -120, 236 } } },
-	},
-	waterfall = { x = 330, z = -138, h = 10 },
-	bridges = { { name = "Castle", x = 215, z = -118, axis = "NS", w = 12, len = 30, stone = true }, { name = "North", x = -20, z = -203, axis = "NS", w = 6, len = 28 }, { name = "Mill", x = -286, z = -170, axis = "EW", w = 6, len = 14 } },
-	forests = { { x0 = -350, x1 = -310, z0 = -40, z1 = 120, max = 40 }, { x0 = -350, x1 = 340, z0 = -250, z1 = -222, max = 50 }, { x0 = 312, x1 = 350, z0 = -60, z1 = 150, max = 25 }, { x0 = -200, x1 = 230, z0 = 228, z1 = 250, max = 40 } },
-	groves = { { x = -160, z = -150 }, { x = 140, z = -20 }, { x = -200, z = 120 }, { x = 60, z = 190 } }, groveRadius = 12, groveTrees = 6,
-	hills = { { x = -300, z = -232, h = 18, r = 40 }, { x = 120, z = -238, h = 14, r = 35 }, { x = -330, z = 235, h = 12, r = 30 }, { x = 330, z = 240, h = 10, r = 30 } },
-	baseSizeMax = 72, -- emprise maximale d'une base (niveau 8)
-	-- REFONTE (lot 2) : données de construction ajoutées (chemins, arrivée sur la place, pontons, cabane, murs, budgets du décor procédural)
-	basePlatform = 52, spawnForward = 20, -- plateforme actuelle d'une base (52 x 52) ; le spawn est 20 studs devant son centre, côté place
-	plazaArrival = { x = 28, z = -34 }, -- arrivée des pads de retour (près de la rose des portails, hors fontaine et chemins)
-	bridgeHalfGap = 3, -- demi-largeur minimale du passage laissé dans le mur invisible de la rivière du Nord à un pont (sinon demi-largeur du pont)
-	wallHeight = 40, -- murs invisibles (bornes) : plus hauts que les collines (on ne les enjambe jamais)
-	riverWall = false, -- VAGUE 1 : plus de mur invisible sur la ligne médiane de la rivière du Nord (poche fermée au pied du château) : elle se passe à gué
-	docks = { { lake = 1, x = -262, z = -90, len = 14, w = 4 }, { lake = 2, x = 255, z = 185, len = 14, w = 4 } }, -- pontons (avancent vers le centre du lac)
-	cabin = { x = -300, z = -58, w = 10, d = 8 }, -- cabane du pêcheur (lac du Moulin)
-	procTrees = 40, -- arbres procéduraux des forêts (2 Parts chacun ; les bosquets en ajoutent groveTrees chacun) : le reste vient des modèles Blender
-	paths = { -- routes pavées (paved, demi-largeur pathHalf) et chemins de terre (dirt, dirtHalf) ; polylignes (x, z) depuis le centre de la place
-		{ name = "B1", kind = "paved", pts = { { 0, 0 }, { 0, -140 } } },
-		{ name = "B2", kind = "paved", pts = { { 0, 0 }, { -205, -45 } } },
-		{ name = "B3", kind = "paved", pts = { { 0, 0 }, { 60, 15 }, { 150, 5 }, { 200, -45 } } }, -- coudes : contourne la place du Grand Œuf et le bosquet est
-		{ name = "B4", kind = "paved", pts = { { 0, 0 }, { -30, 165 } } },
-		{ name = "B5", kind = "paved", pts = { { 0, 0 }, { 110, 25 }, { 175, 135 } } }, -- coude : contourne le territoire de Mara par le nord
-		{ name = "Castle", kind = "paved", pts = { { 40, -40 }, { 140, -75 }, { 215, -103 } } }, -- jusqu'au pied du Pont du Château
-		{ name = "Court", kind = "paved", y = 10, pts = { { 215, -137 }, { 232, -137 } } }, -- sur le plateau : du pont vers la herse de la cour (240, -138), hors du territoire
-		{ name = "Arena", kind = "paved", pts = { { -20, 110 }, { -150, 145 }, { -235, 135 } } }, -- embranchement en J vers l'arène
-		{ name = "MillLake", kind = "dirt", pts = { { -205, -45 }, { -255, -70 } } },
-		{ name = "B1B2", kind = "dirt", pts = { { 0, -140 }, { -100, -135 }, { -205, -45 } } }, -- voisins : contourne Gus Nord-Ouest par le nord
-		{ name = "B1B3", kind = "dirt", pts = { { 0, -140 }, { 75, -130 }, { 200, -45 } } }, -- voisins : contourne l'enclos sauvage
-		{ name = "B3B5", kind = "dirt", pts = { { 200, -45 }, { 175, 135 } } },
-		{ name = "B5B4", kind = "dirt", pts = { { 175, 135 }, { -30, 165 } } },
-	},
-	neighbors = { { 1, 2, "B1B2" }, { 1, 3, "B1B3" }, { 3, 5, "B3B5" }, { 5, 4, "B5B4" } }, -- bases voisines et chemin qui les relie (B2 et B4 : par la place)
-}
+-- A. Carte (REFONTE V3, mission monde : audit/REFONTE_V3_CARTE.md). Carte compacte 344 x 490 (au lieu de 700 x 500) : place de 76 studs au
+-- centre (vide, seul le carrousel bas au milieu), les 5 bases en demi-cercle au SUD (rayon 124 : 7,8 s de marche), les pôles du jeu de base au NORD
+-- à moins de 10 s (marché et sécurité, Grand Œuf, piste et arène, enclos sauvage, champs de Gus), puis la rivière du Nord et, au-delà, les zones
+-- avancées groupées (bois de Mara, château de Zed, lac du Moulin). Un seul langage de chemins : pierre claire, routes 10 de large, sentiers 6.
+-- Toutes les positions dérivées (entrées, arches, portails, pierres runiques, Mère Poule, halle) sont calculées depuis ces valeurs.
+do
+	local function polar(deg, d)
+		return math.floor(d * math.cos(math.rad(deg)) * 10 + 0.5) / 10, math.floor(d * math.sin(math.rad(deg)) * 10 + 0.5) / 10
+	end
+	local RING = 124 -- rayon du demi-cercle des bases (emprise 72 : 45° d'écart exige >= 123)
+	local bases = {}
+	for i = 1, 5 do
+		local x, z = polar((i - 1) * 45, RING) -- B1 à l'est, puis sud-est, sud, sud-ouest, B5 à l'ouest
+		bases[i] = { x = x, z = z }
+	end
+	local mx, mz = polar(-116, 90) -- place du marché (boutique, vendeurs, kiosque, comptoir de sécurité)
+	local hx, hz = polar(-116, 127) -- halle aux œufs : au fond du marché, côté opposé à la place (rayon 13 : la boutique d'œufs et ses 5 présentoirs y tiennent)
+	local ex, ez = polar(-68, 86) -- Grand Œuf (énigme de la Mère Poule)
+	local court = { x = 80, z = -259 } -- cour de Zed (= Config.TERR.zed) : le château entier en dérive
+	Config.Map2 = {
+		bounds = { x0 = -172, x1 = 172, z0 = -318, z1 = 172 }, backdrop = { w = 520, d = 660 }, pathHalf = 5, minorHalf = 3,
+		plaza = { x = 0, z = 0, r = 38 }, market = { x = mx, z = mz, r = 30 }, hall = { x = hx, z = hz, r = 13, h = 20 },
+		belt = { x0 = -14, x1 = 14, z = 0, width = 28, height = 2, bin = { x = 0, z = 0 } }, -- emprise centrale réservée (carrousel d'œufs) : obstacle du décor
+		stalls = {}, -- REFONTE V3 : plus d'étals décoratifs (les vendeurs du marché les remplacent)
+		kiosk = { x = mx, z = mz, r = 12 }, -- lot 8B : kiosque au centre du marché (Kiosk.lua) ; r = rayon d'exclusion du décor, ambiance kiosk_ambience à 30 studs
+		security = { x = mx - 16.5, z = mz + 9.5, r = 9 }, -- REFONTE V3 : comptoir des protections (5 postes d'achat) sur le bord sud-ouest du marché (plus devant la maison)
+		track = { x = 62, z = -16, w = 30, d = 14 }, -- « Piste d'entraînement » (clé `train`) : entre la place et l'arène
+		portalHub = { r = 29, angles = { -21, -66, -137, -162 } }, -- rose des portails : pads sur la moitié nord de la place, entre les routes
+		bigEgg = { x = ex, z = ez, r = 20, h = 16 }, hen = { x = ex - 18, z = ez - 8 },
+		runeStones = { { x = ex, z = ez - 14, dir = "N" }, { x = ex + 14, z = ez, dir = "E" }, { x = ex, z = ez + 14, dir = "S" }, { x = ex - 14, z = ez, dir = "O" } },
+		bases = bases,
+		wildPen = { x = -30, z = -140, w = 18, d = 14, nests = 3 },
+		castle = { keep = { x = court.x + 35, z = court.z - 35 }, court = court, h = 10, x0 = court.x - 50, x1 = court.x + 62, z0 = court.z - 52, z1 = court.z + 35, door = { x = court.x + 35, z = court.z - 15 } },
+		arena = { x = 118, z = -105, r = 42, sand = 28, entry = { x = 86.6, z = -77.1 } }, -- entrée = bord tourné vers la place
+		lakes = { { name = "LakeMill", x = -145, z = -250, r = 16, shore = 4 } },
+		rivers = {
+			{ name = "RiverNorth", width = 14, pts = { { -172, -200 }, { 172, -200 } } },
+		},
+		waterfall = { x = court.x + 55, z = court.z + 32, h = 10 },
+		bridges = { { name = "Castle", x = court.x - 50, z = court.z + 52, axis = "NS", w = 12, len = 30, stone = true }, { name = "North", x = -50, z = -200, axis = "NS", w = 6, len = 28 } },
+		forests = { { x0 = -172, x1 = -162, z0 = -205, z1 = -45, max = 12 }, { x0 = -172, x1 = 20, z0 = -318, z1 = -309, max = 12 }, { x0 = 162, x1 = 172, z0 = -195, z1 = -45, max = 10 }, { x0 = -172, x1 = 172, z0 = 163, z1 = 172, max = 16 } },
+		groves = { { x = -150, z = 128 }, { x = 150, z = 128 } }, groveRadius = 10, groveTrees = 5,
+		hills = { { x = -150, z = -298, h = 8, r = 18 }, { x = -160, z = 158, h = 4, r = 12 } },
+		baseSizeMax = 72, -- emprise maximale d'une base (niveau 8)
+		basePlatform = 52, spawnForward = 20, -- plateforme actuelle d'une base (52 x 52) ; le spawn est 20 studs devant son centre, côté place
+		plazaArrival = { x = 0, z = -20 }, -- arrivée des pads de retour : sur la place, au nord du carrousel
+		bridgeHalfGap = 3, -- demi-largeur minimale du passage laissé dans le mur invisible de la rivière du Nord à un pont (sinon demi-largeur du pont)
+		wallHeight = 40, -- murs invisibles (bornes) : plus hauts que les collines (on ne les enjambe jamais)
+		riverWall = false, -- VAGUE 1 : pas de mur invisible sur la ligne médiane de la rivière du Nord : elle se passe à gué
+		docks = { { lake = 1, x = -136, z = -246, len = 9, w = 4 } }, -- ponton (avance vers le centre du lac)
+		cabin = { x = -118, z = -232, w = 10, d = 8 }, -- cabane du pêcheur (lac du Moulin)
+		procTrees = 24, -- arbres procéduraux des forêts de bordure (2 Parts chacun ; les bosquets en ajoutent groveTrees chacun)
+		-- Chemins : routes (paved, demi-largeur pathHalf) et sentiers (minor, minorHalf), MÊME matériau. Polylignes (x, z). Les routes partent du centre
+		-- de la place (cachées sous son dallage) ; chaque sentier s'arrête à l'entrée de sa zone (jamais dedans).
+		paths = {
+			{ name = "B1", kind = "paved", pts = { { 0, 0 }, { bases[1].x, bases[1].z } } },
+			{ name = "B2", kind = "paved", pts = { { 0, 0 }, { bases[2].x, bases[2].z } } },
+			{ name = "B3", kind = "paved", pts = { { 0, 0 }, { bases[3].x, bases[3].z } } },
+			{ name = "B4", kind = "paved", pts = { { 0, 0 }, { bases[4].x, bases[4].z } } },
+			{ name = "B5", kind = "paved", pts = { { 0, 0 }, { bases[5].x, bases[5].z } } },
+			{ name = "Market", kind = "paved", pts = { { 0, 0 }, { -26.3, -53.9 } } }, -- jusqu'au bord du marché
+			{ name = "North", kind = "paved", pts = { { 0, 0 }, { 0, -172 } } }, -- grande allée du nord : enclos, Gus Nord, rivière
+			{ name = "Arena", kind = "paved", pts = { { 0, 0 }, { 86.6, -77.1 } } }, -- jusqu'à l'entrée de l'arène
+			{ name = "Castle", kind = "paved", pts = { { 0, -172 }, { court.x - 50, court.z + 67 } } }, -- jusqu'au pied du Pont du Château
+			{ name = "Court", kind = "paved", y = 10, pts = { { court.x - 50, court.z + 33 }, { court.x - 33, court.z + 33 } } }, -- sur le plateau : du pont vers la herse, hors du territoire
+			{ name = "Mara", kind = "paved", pts = { { 0, -172 }, { -50, -186 } } }, -- jusqu'au pont de bois du Nord (le bois de Mara est juste au-delà)
+			{ name = "Wild", kind = "minor", pts = { { 0, -124.8 }, { -26.8, -124.8 } } }, -- enclos sauvage
+			{ name = "GusB", kind = "minor", pts = { { 0, -117.9 }, { 35.4, -117.9 } } }, -- champs de Gus (nord)
+			{ name = "GusA", kind = "minor", pts = { { -69.5, -82.2 }, { -99.3, -83.5 } } }, -- champs de Gus (ouest), depuis le marché
+			{ name = "MillLake", kind = "minor", pts = { { -50, -214 }, { -110, -218 } } }, -- du pont du Nord à la cabane du lac
+			{ name = "B1B2", kind = "minor", pts = { { bases[1].x, bases[1].z }, { bases[2].x, bases[2].z } } }, -- voisins
+			{ name = "B2B3", kind = "minor", pts = { { bases[2].x, bases[2].z }, { bases[3].x, bases[3].z } } },
+			{ name = "B3B4", kind = "minor", pts = { { bases[3].x, bases[3].z }, { bases[4].x, bases[4].z } } },
+			{ name = "B4B5", kind = "minor", pts = { { bases[4].x, bases[4].z }, { bases[5].x, bases[5].z } } },
+		},
+		neighbors = { { 1, 2, "B1B2" }, { 2, 3, "B2B3" }, { 3, 4, "B3B4" }, { 4, 5, "B4B5" } }, -- bases voisines et sentier qui les relie
+	}
+end
+-- REFONTE V3 : UN SEUL langage de sol pour la place, le marché, les routes et les sentiers : même matériau, même couleur sur toutes les faces (aucune
+-- texture de dessus), dessus à `top` au-dessus de l'herbe (ras du sol, cahier des références §5 : 0,05 à 0,2), deux largeurs (Map2.pathHalf,
+-- Map2.minorHalf). `topJitter` décale une dalle sur deux (pas de scintillement aux recouvrements). blenderTiles = false : plus de tuiles Blender
+-- sinueuses ni de pavés par-dessus (cause des « dalles beiges dessous » : la dalle procédurale dépassait des tuiles grises).
+Config.PATH_STYLE = { color = { 178, 172, 160 }, material = "Cobblestone", top = 0.14, lowTop = 0.08, topJitter = 0.03, plazaTop = 0.2, blenderTiles = false } -- plazaTop : dessus du dallage de la place et du marché (au-dessus des dalles qu'il recouvre)
 -- VAGUE 1 (demandé par la mission monde) : exceptions d'orientation des pets Blender, par indice d'espèce : { yaw, pitch, roll } en degrés = direction du
 -- museau du modèle livré par rapport à -Z (ex. [12] = { yaw = 90 } pour un modèle livré museau vers +X). Vide : tous les modèles sont livrés face -Z,
 -- debout (règle de BLENDER_REQUESTS) ; à remplir d'après un contrôle dans Studio (A_FAIRE_UTILISATEUR). Lu par Builder (customPet).
@@ -2580,7 +2621,7 @@ Config.GRAPHICS = {
 	enabled = true,
 	budgetParts = 700, -- Parts du lot (chemins, bordures, touffes, fleurs) : budget SÉPARÉ posé après la carte (la carte procédurale garde son plafond de 1200)
 	ground = {
-		pathPatchCap = 240, edgeCap = 160, tuftCap = 110, clusterCap = 30, flowersPerCluster = { 3, 5 }, -- plafonds de Parts (grappe = 1 touffe + 3 à 5 fleurs)
+		pathPatchCap = 0, edgeCap = 0, tuftCap = 110, clusterCap = 30, flowersPerCluster = { 3, 5 }, -- plafonds de Parts (grappe = 1 touffe + 3 à 5 fleurs) ; REFONTE V3 : plus de taches ni de bordures sur les chemins (Config.PATH_STYLE)
 		pathPatchSpacing = 8, edgeSpacing = 13, -- pas minimal (studs) le long d'un chemin ; élargi si le plafond le demande
 		maxPerCell = 7, cell = 20, -- densité : au plus 7 pièces de sol (touffes, fleurs) par cellule de 20 x 20 studs (0,0175 / m2)
 		scatterRange = 85, -- touffes et fleurs seulement à moins de 85 studs d'un chemin ou de la place (là où le joueur regarde)
@@ -2612,14 +2653,14 @@ Config.GRAPHICS = {
 -- voleur, qui le CHARGE `delay` s plus tard ; si CE gardien le frappe pendant qu'il porte un œuf du territoire, l'œuf retourne à son nid (B.4 « prise
 -- par un gardien »). La vitesse de fuite décide : simulation tests/SimSteal.lua, Zed 23 % sans amélioration, 97 % à vitesse 30 ; Mara 59 à 64 % (vitesses 0 à 30) ; Gus 88 à 100 %.
 Config.TERR = {
-	wild = { x = 75, z = -105, r = 12, rival = 0, guards = 0, hold = 0.8, respawn = { 20, 30 }, weights = { 100, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, nests = { { 70, -105 }, { 75, -105 }, { 80, -105 } } },
-	gusNW = { x = -95, z = -80, r = 40, rival = 1, guards = 1, hold = 1.3, respawn = { 20, 32 }, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, nests = { { -75, -100 }, { -120, -95 }, { -95, -55 } }, posts = { { -95, -80 } } },
-	gusSW = { x = -120, z = 75, r = 40, rival = 1, guards = 1, hold = 1.3, respawn = { 20, 32 }, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, nests = { { -145, 55 }, { -115, 105 }, { -90, 60 } }, posts = { { -120, 75 } } },
-	mara = { x = 85, z = 80, r = 42, rival = 2, guards = 2, hold = 2.2, respawn = { 40, 70 }, weights = { 0, 20, 45, 33.2, 1.8, 0, 0, 0, 0, 0 }, nests = { { 65, 70 }, { 105, 65 }, { 90, 110 } }, posts = { { 72, 82 }, { 100, 82 } },
+	wild = { x = -30, z = -140, r = 12, rival = 0, guards = 0, hold = 0.8, respawn = { 20, 30 }, weights = { 100, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, nests = { { -35, -140 }, { -30, -140 }, { -25, -140 } } },
+	gusNW = { x = -125, z = -105, r = 30, rival = 1, guards = 1, hold = 1.3, respawn = { 20, 32 }, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, nests = { { -110, -112 }, { -138, -96 }, { -122, -84 } }, posts = { { -125, -105 } } },
+	gusSW = { x = 45, z = -150, r = 30, rival = 1, guards = 1, hold = 1.3, respawn = { 20, 32 }, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, nests = { { 26, -165 }, { 49, -128 }, { 67, -161 } }, posts = { { 45, -150 } } },
+	mara = { x = -70, z = -262, r = 42, rival = 2, guards = 2, hold = 2.2, respawn = { 40, 70 }, weights = { 0, 20, 45, 33.2, 1.8, 0, 0, 0, 0, 0 }, nests = { { -50, -280 }, { -96, -262 }, { -58, -243 } }, posts = { { -58, -257 }, { -82, -272 } },
 		traps = { bells = 3, mud = 2 }, speed = { chase = 19, patrol = 10 }, view = { 28, 110, 14 }, hit = 25,
 		nestAlarm = { delay = 0.9 } }, -- lot 8A : coup du loup 20 -> 25 pv (Mara 61 à 64 % aux vitesses 0 à 30 au lieu de 66 à 70 %)
-	zed = { x = 265, z = -170, r = 38, rival = 3, guards = 3, hold = 3.5, respawn = { 60, 100 }, weights = { 0, 0, 0, 97.3, 1.5, 1.15, 0.05, 0, 0, 0 }, nests = { { 240, -160 }, { 265, -185 }, { 290, -160 } }, posts = { { 240, -165 }, { 265, -180 }, { 290, -165 } },
-		traps = { gate = { x = 240, z = -138, open = 3, closed = 3 }, plates = 4, searchlights = 2, searchlightRev = 0.5 }, speed = { chase = 26, patrol = 13 }, view = { 32, 120, 16 }, hit = 28, freshness = 75,
+	zed = { x = 80, z = -259, r = 38, rival = 3, guards = 3, hold = 3.5, respawn = { 60, 100 }, weights = { 0, 0, 0, 97.3, 1.5, 1.15, 0.05, 0, 0, 0 }, nests = { { 55, -249 }, { 80, -274 }, { 105, -249 } }, posts = { { 55, -254 }, { 80, -269 }, { 105, -254 } },
+		traps = { gate = { x = 55, z = -227, open = 3, closed = 3 }, plates = 4, searchlights = 2, searchlightRev = 0.5 }, speed = { chase = 26, patrol = 13 }, view = { 32, 120, 16 }, hit = 28, freshness = 75,
 		nestAlarm = { delay = 1.2 } },
 }
 Config.TERR_ORDER = { "wild", "gusNW", "gusSW", "mara", "zed" }
@@ -2628,7 +2669,7 @@ Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +
 -- Carrousel d'œufs (mission Monde, décision utilisateur : aucune vente aléatoire) : un anneau d'œufs de TOUTES les raretés tourne au centre de la place. Chaque œuf est une OFFRE FIXE (jamais un tirage : le prix et la rareté sont affichés, la rotation est purement visuelle et le serveur ne lit
 -- jamais la position de l'œuf, seulement sa rareté et la distance au centre). Pièces : achat direct de la rareté choisie ; Exclusif (jamais en pièces) et achats
 -- en Robux : l'invite ouvre l'onglet des œufs de la boutique (produits garantis existants).
-Config.CAROUSEL = { x = 10, z = 0, ringR = 8, platformR = 12.5, degPerSec = 16, range = 24, eggY = 4.2 }
+Config.CAROUSEL = { x = 0, z = 0, ringR = 8, platformR = 12.5, degPerSec = 16, range = 24, eggY = 4.2 }
 -- Œuf de bienvenue : donné directement dans la base `delay` secondes après l'arrivée, une fois par profil (champ wg), tant que hatched < maxHatched.
 Config.WELCOME = { delay = 20, maxHatched = 5 }
 -- Portage : vitesse selon la rareté de l'œuf porté (produit pour plusieurs œufs, plancher 0,70).
@@ -2688,8 +2729,8 @@ end
 -- A.4 Voyage rapide (remplace Config.TRAVEL au lot 2).
 Config.TRAVEL2 = {
 	cooldown = 4, combatLock = 4, maxDistance = 10, blockWhileCarrying = true,
-	portals = { { name = "Arène", to = { -225, 135 }, back = { -215, 128 }, chapter = 0 }, { name = "Pont du Château", to = { 205, -95 }, back = { 195, -90 }, chapter = 6 },
-		{ name = "Lac du Moulin", to = { -245, -75 }, back = { -238, -68 }, chapter = 0 }, { name = "Lac des Saules", to = { 240, 175 }, back = { 232, 170 }, chapter = 0 } },
+	portals = { { name = "Arène", to = { 80, -62 }, back = { 71, -55 }, chapter = 0 }, { name = "Pont du Château", to = { 40, -186 }, back = { 50, -184 }, chapter = 6 },
+		{ name = "Lac du Moulin", to = { -122, -219 }, back = { -130, -214 }, chapter = 0 }, { name = "Champs de Gus", to = { -92, -72 }, back = { -84, -66 }, chapter = 0 } }, -- REFONTE V3 : le lac des Saules n'existe plus
 }
 -- E.3 Vol à distance « Corbeau chipeur ».
 Config.REMOTE_STEAL = { tokenMax = 5, dailyMax = 3, maxTier = 5, flightSeconds = 8, victimCooldown = 1200, postStealShield = 300, compensationRatio = 0.5, levelGap = 1, minEggSecondsLeft = 10, minPlayMinutes = 30, victimMinMinutes = 15, launchCooldown = 10,
@@ -2865,12 +2906,12 @@ Config.HEN_LINES = {
 	runesLocked = "Les runes se reposent… patiente quelques secondes.",
 	listen = "Écoute… la berceuse commence.",
 }
--- REFONTE (lot 2) : trois plumes déplacées pour rester atteignables (E2 était entre la rivière et la falaise, S1 hors du ponton, O1 dans la cabane).
+-- REFONTE V3 (carte compacte) : 12 emplacements replacés sur la nouvelle carte (atteignables, hors territoires, un sur le ponton du lac du Moulin).
 Config.FEATHER_SPOTS = {
-	N = { { x = -20, z = -228, where = "au-delà du pont de bois" }, { x = -280, z = -225, where = "sur la colline des vents" }, { x = 120, z = -232, where = "sous les sapins de la colline" } },
-	E = { { x = 215, z = -100, where = "au pied du pont de pierre" }, { x = 325, z = -90, where = "face à l'eau qui tombe" }, { x = 330, z = 40, where = "à l'orée du bois de l'Est" } },
-	S = { { x = 262, z = 189, where = "sur le ponton des saules", dock = true }, { x = 60, z = 195, where = "entre les arbres du sud" }, { x = -60, z = 215, where = "près du ruisseau du Sud" } },
-	O = { { x = -300, z = -47, where = "devant la cabane du lac" }, { x = -265, z = 120, where = "sur les gradins de l'arène" }, { x = -330, z = 40, where = "au fond du bois de l'Ouest" } },
+	N = { { x = -30, z = -224, where = "au-delà du pont de bois" }, { x = -150, z = -296, where = "sur la colline des vents" }, { x = 10, z = -302, where = "sous les sapins du nord" } },
+	E = { { x = 152, z = -165, where = "à l'orée du bois de l'Est" }, { x = 152, z = -214, where = "face à l'eau qui tombe" }, { x = 130, z = -45, where = "entre l'arène et la base de l'Est" } },
+	S = { { x = -48, z = 158, where = "derrière les bases du sud" }, { x = 48, z = 158, where = "au bord du bois du Sud" }, { x = -26, z = 64, where = "entre deux routes du sud" } },
+	O = { { x = -137, z = -246.5, where = "sur le ponton du lac", dock = true }, { x = -150, z = -60, where = "près des champs de Gus" }, { x = -166, z = -120, where = "au fond du bois de l'Ouest" } },
 }
 Config.HEN = {
 	fragmentsForEgg = 7, hintsPerDay = 2, hintAfterSeconds = 300, lullabyLength = 5, lullabyNote = 0.8, lullabyGap = 0.3, tapMinGap = 0.25, collectiveSolves = 3, collectiveSeconds = 300,

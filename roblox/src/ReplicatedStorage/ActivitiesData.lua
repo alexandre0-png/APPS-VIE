@@ -24,18 +24,19 @@ D.UNLOCK = { played = 1200 }
 -- place, arène, château, domaines gardés + 18 studs, bases, chemins, secrets, plumes ; point accessible à pied, hors poche fermée).
 D.MAP = {
 	spots = {
-		{ id = "c1", x = -260, z = -60, name = "Rives du Moulin" },
-		{ id = "c2", x = -220, z = 150, name = "Abords de l'Arène" },
-		{ id = "c3", x = -160, z = -20, name = "Prairie de l'Ouest" },
-		{ id = "c4", x = -110, z = -140, name = "Lisière du Nord-Ouest" },
-		{ id = "c5", x = -90, z = 140, name = "Chemin du Sud-Ouest" },
-		{ id = "c6", x = 0, z = 80, name = "Sentier du Sud" },
-		{ id = "c7", x = 10, z = -80, name = "Route du Nord" },
-		{ id = "c8", x = 80, z = -140, name = "Près de l'enclos sauvage" },
-		{ id = "c9", x = 120, z = -90, name = "Colline du Nord-Est" },
-		{ id = "c10", x = 160, z = -20, name = "Bosquet de l'Est" },
-		{ id = "c11", x = 170, z = 60, name = "Prés de l'Est" },
-		{ id = "c12", x = 50, z = 170, name = "Champs du Sud" },
+		-- REFONTE V3 (carte compacte) : 12 emplacements recalculés (libres, accessibles, >= 20 studs des territoires, >= 40 studs entre eux)
+		{ id = "c1", x = -148, z = -216, name = "Rives du Moulin" },
+		{ id = "c2", x = 148, z = -68, name = "Abords de l'Arène" },
+		{ id = "c3", x = -148, z = -44, name = "Prairie de l'Ouest" },
+		{ id = "c4", x = -72, z = -132, name = "Lisière du Nord-Ouest" },
+		{ id = "c5", x = -148, z = 148, name = "Prés du Sud-Ouest" },
+		{ id = "c6", x = -16, z = 60, name = "Entre les routes du Sud" },
+		{ id = "c7", x = 16, z = -60, name = "Route du Nord" },
+		{ id = "c8", x = 8, z = -212, name = "Rive nord de la rivière" },
+		{ id = "c9", x = 116, z = -180, name = "Berge de l'Est" },
+		{ id = "c10", x = 0, z = -262, name = "Entre les bois et le château" },
+		{ id = "c11", x = 120, z = 44, name = "Prés de l'Est" },
+		{ id = "c12", x = 148, z = 148, name = "Prés du Sud-Est" },
 	},
 	-- ordre fixe (réparti sur la carte) : la n-ième carte d'un joueur désigne spots[order[(n - 1) % 12 + 1]]
 	order = { 1, 7, 11, 5, 9, 3, 12, 8, 2, 10, 6, 4 },
@@ -60,7 +61,7 @@ D.MAP = {
 -- + `scrolls` parchemins si le boss est vaincu. Au plus `perDay` récompenses de boss par joueur et par jour UTC.
 D.BOSS = {
 	name = "Gardien du Grand Nid",
-	x = -40, z = 90, r = 9, -- clairière au sud de la place (MapGeo : libre sur un rayon de 12 studs)
+	x = -54, z = 22, r = 9, -- clairière au sud-ouest de la place, entre deux routes (MapGeo : libre sur un rayon de 12 studs)
 	period = 1800, offset = 900, warn = 60, fight = 180,
 	hpPerPlayer = 400, maxPlayers = 8, damage = 10, cooldown = 2.5, range = 28, minHits = 5,
 	baseMin = 0.5, propMin = 1.5, failMul = 0.5, scrolls = 1, perDay = 3,

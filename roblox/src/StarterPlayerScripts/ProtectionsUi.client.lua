@@ -1,6 +1,6 @@
 -- LocalScript : StarterPlayer/StarterPlayerScripts/ProtectionsUi (LOT 22 : boutique des protections de la base)
 -- Ouverture : menu de la base (ligne « Protections de la base » de Client.client.lua, via l'événement local ReplicatedStorage.OpenProtections) ou invite locale
--- « Protections » sur le panneau récapitulatif posé devant sa propre base (tag ProtSign). AFFICHAGE SEULEMENT : l'état vient des attributs du joueur publiés
+-- « Protections » sur le comptoir de sécurité du marché (tag ProtShop ; REFONTE V3, le panneau de la base n'est plus qu'un état). AFFICHAGE SEULEMENT : l'état vient des attributs du joueur publiés
 -- par le serveur (Defense.view) ; chaque bouton envoie une intention (protBuy, protRobux, protRepair) que le serveur revalide entièrement.
 -- Aperçu de chaque protection dans un ViewportFrame (petit modèle en Parts) + icône PNG de Config.ICONS si elle est publiée. Souris, tactile, manette (sélection
 -- automatique du premier bouton, B / Échap pour fermer). Ajuste aussi la barre de maintien des invites « Voler l'œuf » d'une base protégée (attribut ProtHold).
@@ -357,22 +357,23 @@ ev.Event:Connect(function()
 end)
 ev.Parent = ReplicatedStorage
 
--- invite locale sur le panneau de SA base (jamais vue par le serveur)
+-- invite locale sur le comptoir de sécurité du marché (tag ProtShop, jamais vue par le serveur). REFONTE V3 : le panneau posé devant la base
+-- (tag ProtSign) n'est plus qu'un panneau d'ÉTAT : l'achat se fait au marché (ou par le menu de la base).
 local function watchSign(part)
-	if not part:IsA("BasePart") or part:GetAttribute("Owner") ~= player.UserId or part:FindFirstChild("ProtOpen") then
+	if not part:IsA("BasePart") or part:FindFirstChild("ProtOpen") then
 		return
 	end
 	local pr = Instance.new("ProximityPrompt")
 	pr.Name = "ProtOpen"
-	pr.ActionText = "Ouvrir"
-	pr.ObjectText = "Protections"
+	pr.ActionText = "Acheter"
+	pr.ObjectText = "Protections de ma base"
 	pr.HoldDuration = 0
 	pr.MaxActivationDistance = 10
 	pr.RequiresLineOfSight = false
 	pr.Triggered:Connect(open)
 	pr.Parent = part
 end
-for _, p in ipairs(CollectionService:GetTagged("ProtSign")) do
+for _, p in ipairs(CollectionService:GetTagged("ProtShop")) do
 	watchSign(p)
 end
-CollectionService:GetInstanceAddedSignal("ProtSign"):Connect(watchSign)
+CollectionService:GetInstanceAddedSignal("ProtShop"):Connect(watchSign)

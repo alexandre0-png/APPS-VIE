@@ -525,39 +525,135 @@ function Scenery.trimToBase(G, half, ax, az, bx, bz)
 	return bx, bz
 end
 
+-- REFONTE V3 : un seul langage (Config.PATH_STYLE) : mêmes matériau et couleur pour routes et sentiers, dessus ras du sol. Les tronçons dans la place ou
+-- le marché ne sont pas posés (le dallage les couvre) ; arrêt au bord des plateformes de base.
+function Scenery.pathStyle(cfg)
+	local st = cfg.PATH_STYLE or {}
+	local c = st.color or { 178, 172, 160 }
+	return rgb(c[1], c[2], c[3]), Enum.Material[st.material or "Cobblestone"] or Enum.Material.Cobblestone, st.top or 0.14, st.topJitter or 0.03
+end
+
+-- Point où le segment (a -> b) sort du disque (cx, cz, r) quand a est dedans et b dehors (sinon a).
+local function exitDisc(ax, az, bx, bz, cx, cz, r)
+	local dx, dz = bx - ax, bz - az
+	local qa, qb, qc = dx * dx + dz * dz, 2 * ((ax - cx) * dx + (az - cz) * dz), (ax - cx) ^ 2 + (az - cz) ^ 2 - r * r
+	local disc = qb * qb - 4 * qa * qc
+	if qa < 1e-9 or disc < 0 then
+		return ax, az
+	end
+	local t = (-qb + math.sqrt(disc)) / (2 * qa)
+	return ax + dx * t, az + dz * t
+end
+
 function Scenery.paths(h, parent, cfg, G)
 	local n = 0
 	local M2 = cfg.Map2
 	local bhalf = M2.basePlatform / 2
-	local px, pz, pr = M2.plaza.x, M2.plaza.z, M2.plaza.r - 2
+	local col, mat, top0, jit = Scenery.pathStyle(cfg)
+	local lowTop = (cfg.PATH_STYLE and cfg.PATH_STYLE.lowTop) or (top0 - 0.06)
+	local discs = { { M2.plaza.x, M2.plaza.z, M2.plaza.r - 1 } }
+	if M2.market then
+		discs[#discs + 1] = { M2.market.x, M2.market.z, M2.market.r - 1 }
+	end
+	local function inside(x, z)
+		for _, d in ipairs(discs) do
+			if (x - d[1]) ^ 2 + (z - d[2]) ^ 2 < d[3] * d[3] then
+				return d
+			end
+		end
+		return nil
+	end
+	local function atBase(x, z)
+		for _, b in ipairs(M2.bases) do
+			if math.abs(x - b.x) < 1 and math.abs(z - b.z) < 1 then
+				return true
+			end
+		end
+		return false
+	end
+	local function halfOf(p)
+		return p.kind == "minor" and M2.minorHalf or M2.pathHalf
+	end
+	-- REFONTE V3 : jonctions hors des places et des bases, sans dalles superposées au même niveau (z-fighting) :
+	-- (1) extrémité posée sur le MILIEU d'un autre chemin (T) : la dalle commence au bord de ce chemin ;
+	-- (2) plusieurs extrémités au même point (Y) : un disque de jonction au niveau des chemins, les dalles qui y arrivent reculées d'une demi-largeur
+	--     et posées au niveau bas (PATH_STYLE.lowTop, 6 centièmes plus bas : invisible à l'œil).
+	local ground = {}
 	for _, p in ipairs(M2.paths) do
-		local paved = p.kind ~= "dirt"
-		local half = paved and M2.pathHalf or M2.dirtHalf
+		if (p.y or 0) == 0 then
+			ground[#ground + 1] = p
+		end
+	end
+	local trim, low, joints = {}, {}, {}
+	for _, p in ipairs(ground) do
+		for _, which in ipairs({ 1, #p.pts }) do
+			local e = p.pts[which]
+			local nb = p.pts[which == 1 and 2 or #p.pts - 1]
+			if not inside(e[1], e[2]) and not atBase(e[1], e[2]) then
+				local ex, ez = nb[1] - e[1], nb[2] - e[2]
+				local el = math.sqrt(ex * ex + ez * ez)
+				for _, q in ipairs(ground) do
+					if q ~= p and el > 1e-6 then
+						local qa, qb = q.pts[1], q.pts[#q.pts]
+						local isEnd = (math.abs(qa[1] - e[1]) < 0.5 and math.abs(qa[2] - e[2]) < 0.5) or (math.abs(qb[1] - e[1]) < 0.5 and math.abs(qb[2] - e[2]) < 0.5)
+						if isEnd then
+							local key = string.format("%.1f,%.1f", e[1], e[2])
+							joints[key] = joints[key] or { e[1], e[2], 0 }
+							joints[key][3] = math.max(joints[key][3], halfOf(p), halfOf(q))
+							trim[p.name .. "#" .. which] = math.max(trim[p.name .. "#" .. which] or 0, math.max(halfOf(p), halfOf(q)))
+							low[p.name] = true
+						else
+							for k = 1, #q.pts - 1 do
+								local ax, az, bx, bz = q.pts[k][1], q.pts[k][2], q.pts[k + 1][1], q.pts[k + 1][2]
+								local dx, dz = bx - ax, bz - az
+								local l2 = dx * dx + dz * dz
+								local t = l2 > 0 and math.max(0, math.min(1, ((e[1] - ax) * dx + (e[2] - az) * dz) / l2)) or 0
+								if (e[1] - ax - dx * t) ^ 2 + (e[2] - az - dz * t) ^ 2 < (halfOf(q) * 0.5) ^ 2 then
+									local sinA = math.abs((dx * ez - dz * ex) / (math.sqrt(l2) * el))
+									trim[p.name .. "#" .. which] = math.max(trim[p.name .. "#" .. which] or 0, math.min(halfOf(q) * 3, halfOf(q) / math.max(sinA, 1e-3)))
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	for _, jn in pairs(joints) do
+		local joint = cyl(h, { Name = "PathJoint", Color = col, Material = mat, CanCollide = false }, parent, jn[3] * 2, 0.2, Vector3.new(jn[1], top0 - 0.1, jn[2]))
+		joint:SetAttribute("Path", "joint")
+		n += 1
+	end
+	for _, p in ipairs(M2.paths) do
+		local half = halfOf(p)
 		local base = p.y or 0
-		local col = paved and rgb(196, 180, 150) or rgb(150, 118, 80)
-		local mat = paved and Enum.Material.Cobblestone or Enum.Material.Ground
 		for k = 1, #p.pts - 1 do
 			local ax, az, bx, bz = p.pts[k][1], p.pts[k][2], p.pts[k + 1][1], p.pts[k + 1][2]
-			local inA = (ax - px) ^ 2 + (az - pz) ^ 2 < pr * pr
-			local inB = (bx - px) ^ 2 + (bz - pz) ^ 2 < pr * pr
-			if base == 0 and inA and not inB then -- départ dans la place : on commence au bord de la place
-				local dx, dz = bx - ax, bz - az
-				local qa, qb, qc = dx * dx + dz * dz, 2 * ((ax - px) * dx + (az - pz) * dz), (ax - px) ^ 2 + (az - pz) ^ 2 - pr * pr
-				local t = (-qb + math.sqrt(qb * qb - 4 * qa * qc)) / (2 * qa)
-				ax, az = ax + dx * t, az + dz * t
+			local dA, dB = base == 0 and inside(ax, az), base == 0 and inside(bx, bz)
+			if dA and not dB then -- départ dans la place (ou le marché) : on commence à son bord
+				ax, az = exitDisc(ax, az, bx, bz, dA[1], dA[2], dA[3])
+			elseif dB and not dA then
+				bx, bz = exitDisc(bx, bz, ax, az, dB[1], dB[2], dB[3])
 			end
-			if not (base == 0 and inA and inB) then
-				local top = base + (paved and ((k % 2 == 1) and 0.28 or 0.34) or ((k % 2 == 1) and 0.04 or 0.10))
+			local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
+			local tA = (k == 1 and trim[p.name .. "#1"]) or 0
+			local tB = (k == #p.pts - 1 and trim[p.name .. "#" .. #p.pts]) or 0
+			if len > 1e-6 and (tA > 0 or tB > 0) and len > tA + tB + 1 then
+				local ux, uz = (bx - ax) / len, (bz - az) / len
+				ax, az, bx, bz = ax + ux * tA, az + uz * tA, bx - ux * tB, bz - uz * tB
+			end
+			if not (dA and dB) then
+				local top = base + ((base == 0 and low[p.name]) and lowTop or (top0 + ((k % 2 == 1) and 0 or jit)))
 				if G and G.bases then -- VAGUE 1 : arrêt au bord de la plateforme des bases (départ et arrivée)
 					local ox, oz = ax, az
 					ax, az = Scenery.trimToBase(G, bhalf, bx, bz, ax, az)
 					bx, bz = Scenery.trimToBase(G, bhalf, ox, oz, bx, bz)
 				end
-				local slab = flatSeg(h, { Name = paved and "PathStone" or "DirtPath", Color = col, Material = mat, CanCollide = false }, parent, ax, az, bx, bz, half * 2, top - 0.1, 0.2)
+				local slab = flatSeg(h, { Name = "PathStone", Color = col, Material = mat, CanCollide = false }, parent, ax, az, bx, bz, half * 2, top - 0.1, 0.2)
 				slab:SetAttribute("Path", p.name) -- VAGUE 1 : dressPaths ne retire que les dalles de CE chemin
 				n += 1
 				if k > 1 then
-					local joint = cyl(h, { Name = paved and "PathJoint" or "DirtPath", Color = col, Material = mat, CanCollide = false }, parent, half * 2, 0.2, Vector3.new(p.pts[k][1], base + (paved and 0.40 or 0.16) - 0.1, p.pts[k][2]))
+					local joint = cyl(h, { Name = "PathJoint", Color = col, Material = mat, CanCollide = false }, parent, half * 2, 0.2, Vector3.new(p.pts[k][1], top + jit * 0.5 - 0.1, p.pts[k][2]))
 					joint:SetAttribute("Path", p.name)
 					n += 1
 				end
@@ -567,7 +663,9 @@ function Scenery.paths(h, parent, cfg, G)
 	return n
 end
 
----------------------------------------------------------------- Place du marché : dallage, halle à dôme, fontaine, étals
+---------------------------------------------------------------- Place centrale et place du marché : dallage, halle aux œufs
+-- REFONTE V3 : même matériau et même couleur que les chemins (Config.PATH_STYLE), dessus à plazaTop (ras du sol), sans liseré de couleur ; plus de
+-- fontaine ni d'étals décoratifs (la place reste vide autour du carrousel, les vendeurs du marché remplacent les étals). Halle réduite (Map2.hall).
 function Scenery.plaza(h, parent, cfg)
 	local n = 0
 	local M2 = cfg.Map2
@@ -575,45 +673,40 @@ function Scenery.plaza(h, parent, cfg)
 		n += 1
 		return h.part(props, parent)
 	end
+	local col, mat = Scenery.pathStyle(cfg)
+	local topY = (cfg.PATH_STYLE and cfg.PATH_STYLE.plazaTop) or 0.2
 	local pl = M2.plaza
-	cyl(h, { Name = "PlazaRim", Color = rgb(150, 136, 110), Material = Enum.Material.Cobblestone, CanCollide = false }, parent, pl.r * 2 + 3, 0.2, Vector3.new(pl.x, 0.36, pl.z))
-	cyl(h, { Name = "Plaza", Color = rgb(206, 192, 162), Material = Enum.Material.Cobblestone, CanCollide = false }, parent, pl.r * 2, 0.2, Vector3.new(pl.x, 0.42, pl.z))
-	n += 2
-	-- halle à dôme : 8 piliers, dôme en gradins (haut `hall.h`), comptoir de la boutique d'œufs
+	cyl(h, { Name = "Plaza", Color = col, Material = mat, CanCollide = false }, parent, pl.r * 2, 0.2, Vector3.new(pl.x, topY - 0.1, pl.z))
+	n += 1
+	if M2.market then
+		local mk = M2.market
+		cyl(h, { Name = "MarketPlaza", Color = col, Material = mat, CanCollide = false }, parent, mk.r * 2, 0.2, Vector3.new(mk.x, topY - 0.1, mk.z))
+		n += 1
+	end
+	-- halle aux œufs : 8 piliers, dôme en gradins (haut `hall.h`), comptoir tourné vers le centre du marché
 	local hl = M2.hall
+	local front = M2.market or pl
+	local fx, fz = front.x - hl.x, front.z - hl.z
+	local fl = math.sqrt(fx * fx + fz * fz)
+	if fl < 1e-6 then
+		fx, fz, fl = 0, 1, 1
+	end
+	fx, fz = fx / fl, fz / fl
+	local ph = hl.h * 0.55 -- hauteur des piliers
 	for k = 0, 7 do
 		local a = k / 8 * math.pi * 2
-		P({ Name = "HallPillar", Size = Vector3.new(1.6, 15, 1.6), Position = Vector3.new(hl.x + math.cos(a) * (hl.r - 2), 7.5, hl.z + math.sin(a) * (hl.r - 2)), Color = rgb(226, 214, 190), Material = Enum.Material.Marble })
+		P({ Name = "HallPillar", Size = Vector3.new(1.4, ph, 1.4), Position = Vector3.new(hl.x + math.cos(a) * (hl.r - 1.5), ph / 2, hl.z + math.sin(a) * (hl.r - 1.5)), Color = rgb(226, 214, 190), Material = Enum.Material.Marble })
 	end
-	for k, tier in ipairs({ { hl.r * 2 + 2, 15.5 }, { hl.r * 1.5, 19.5 }, { hl.r, 23.5 } }) do
+	for k, tier in ipairs({ { hl.r * 2 + 2, ph + 1.25 }, { hl.r * 1.5, ph + 3.75 }, { hl.r, ph + 6.25 } }) do
 		n += 1
-		cyl(h, { Name = "HallDome", Color = k == 1 and rgb(176, 96, 70) or rgb(196, 110, 80), Material = Enum.Material.Slate }, parent, tier[1], 4, Vector3.new(hl.x, tier[2] + 2, hl.z))
+		cyl(h, { Name = "HallDome", Color = k == 1 and rgb(176, 96, 70) or rgb(196, 110, 80), Material = Enum.Material.Slate }, parent, tier[1], 2.5, Vector3.new(hl.x, tier[2], hl.z))
 	end
 	n += 1
-	local top = h.ball({ Name = "HallDomeTop", Size = Vector3.new(hl.r * 0.7, hl.r * 0.7, hl.r * 0.7), Position = Vector3.new(hl.x, hl.h - hl.r * 0.35, hl.z), Color = rgb(255, 214, 120), Material = Enum.Material.Metal }, parent)
-	light(top, rgb(255, 224, 160), 30, 0.8)
-	local counter = P({ Name = "EggCounter", Size = Vector3.new(10, 3.4, 2.4), Position = Vector3.new(hl.x - 4, 1.7, hl.z), Color = rgb(150, 104, 62), Material = Enum.Material.WoodPlanks })
+	local top = h.ball({ Name = "HallDomeTop", Size = Vector3.new(hl.r * 0.5, hl.r * 0.5, hl.r * 0.5), Position = Vector3.new(hl.x, ph + 7.5 + hl.r * 0.15, hl.z), Color = rgb(255, 214, 120), Material = Enum.Material.Metal }, parent)
+	light(top, rgb(255, 224, 160), 24, 0.8)
+	local cpos = Vector3.new(hl.x + fx * 2, 1.7, hl.z + fz * 2)
+	local counter = P({ Name = "EggCounter", Size = Vector3.new(10, 3.4, 2.4), CFrame = CFrame.lookAt(cpos, cpos + Vector3.new(fx, 0, fz)), Color = rgb(150, 104, 62), Material = Enum.Material.WoodPlanks })
 	h.sign(counter, "🥚 Boutique d'œufs", rgb(255, 220, 140), 4, 220)
-	-- bassin-fontaine
-	local f = M2.fountain
-	cyl(h, { Name = "FountainRim", Color = rgb(190, 184, 176), Material = Enum.Material.Marble }, parent, f.r * 2, 1.4, Vector3.new(f.x, 0.7, f.z))
-	cyl(h, { Name = "Fountain", Color = WATER, Material = Enum.Material.Glass, Transparency = 0.2, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent, f.r * 2 - 1.4, 0.3, Vector3.new(f.x, 1.15, f.z))
-	cyl(h, { Name = "FountainColumn", Color = rgb(206, 200, 190), Material = Enum.Material.Marble }, parent, 1.6, 5, Vector3.new(f.x, 2.5, f.z))
-	n += 3
-	local spout = h.ball({ Name = "FountainSpout", Size = Vector3.new(2.4, 2.4, 2.4), Position = Vector3.new(f.x, 5.4, f.z), Color = rgb(170, 215, 245), Material = Enum.Material.Glass, Transparency = 0.3, CanCollide = false }, parent)
-	n += 1
-	emitter(spout, rgb(200, 235, 255), 18, 6, 1.2, 0.5, Vector3.new(0, -14, 0))
-	-- étals : Améliorations, Pets / vente, Boutique Robux
-	local labels = { "⬆️ Améliorations", "🐾 Pets / vente", "💎 Boutique" }
-	local awn = { rgb(230, 80, 80), rgb(90, 170, 240), rgb(255, 190, 60) }
-	for k, st in ipairs(M2.stalls) do
-		P({ Name = "StallCounter", Size = Vector3.new(10, 3, 3), Position = Vector3.new(st.x, 1.5, st.z - 2.5), Color = rgb(150, 104, 62), Material = Enum.Material.WoodPlanks })
-		for _, sx in ipairs({ -4.6, 4.6 }) do
-			P({ Name = "StallPost", Size = Vector3.new(0.5, 7, 0.5), Position = Vector3.new(st.x + sx, 3.5, st.z + 2.5), Color = rgb(110, 76, 46), Material = Enum.Material.Wood })
-		end
-		local roof = P({ Name = "StallAwning", Size = Vector3.new(11, 0.4, 8.6), CFrame = CFrame.new(st.x, 7.2, st.z) * CFrame.Angles(0.18, 0, 0), Color = awn[k] or awn[1], Material = Enum.Material.Fabric, CanCollide = false })
-		h.sign(roof, labels[k] or "", rgb(255, 240, 200), 2.5, 200)
-	end
 	return n
 end
 

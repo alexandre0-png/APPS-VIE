@@ -96,22 +96,27 @@ return function(env)
 	suite("Vague 1 (1) : poche du château / Zed : plus de mur médian, aucune poche, garde-corps solides, sauvetage « eau / poche »")
 	local G = MapGeo.new(Config)
 	local pockets, walkable = G.pockets()
-	check("Rivière du Nord : aucun mur invisible (Map2.riverWall = false) ; MapGeo.pockets : 0 case sans sortie, " .. walkable .. " cases atteintes depuis la place", Config.Map2.riverWall == false and #G.riverWalls(1) == 0 and #pockets == 0 and walkable > 15000)
-	check("Point de chute signalé par l'utilisateur (sous le pont du château, à l'est, dans l'eau : 300, -120) : atteignable, pas une poche", G.reachable(300, -125) == true and G.enclosed(300, -120) == false and G.enclosed(240, -128) == false)
-	-- le détecteur trouve bien l'ancienne poche quand on remet le mur médian (copie de Config)
+	local cellsIn = ((Config.Map2.bounds.x1 - Config.Map2.bounds.x0) / G.cell) * ((Config.Map2.bounds.z1 - Config.Map2.bounds.z0) / G.cell)
+	check("Rivière du Nord : aucun mur invisible (Map2.riverWall = false) ; MapGeo.pockets : 0 case sans sortie, " .. walkable .. " cases atteintes depuis la place (> 60 % de la carte compacte V3)", Config.Map2.riverWall == false and #G.riverWalls(1) == 0 and #pockets == 0 and walkable > 0.6 * cellsIn)
+	-- REFONTE V3 : points dérivés du pont de pierre du château (plus de coordonnées de l'ancienne carte 700 x 500) : les deux rives, à l'est du pont
+	local cb, rv = Config.Map2.bridges[1], Config.Map2.rivers[1]
+	local rz = rv.pts[1][2]
+	local southX, southZ, northX, northZ = cb.x + 10, rz + rv.width / 2 + 3, cb.x + 10, rz - rv.width / 2 - 3
+	check("Rives de la rivière à l'est du pont du château (" .. southX .. ", " .. southZ .. ") et (" .. northX .. ", " .. northZ .. ") : atteignables, pas une poche", cb.stone == true and G.reachable(southX, southZ) == true and G.reachable(northX, northZ) == true and G.enclosed(southX, southZ) == false and G.enclosed(northX, northZ) == false)
+	-- le détecteur trouve bien une poche quand on la crée (copie de Config) : sans le pont de pierre, le plateau du château est coupé du reste
 	local Old = T.loadConfig()
-	Old.Map2.riverWall = true
+	table.remove(Old.Map2.bridges, 1)
 	local Gold = MapGeo.new(Old, true)
 	local pOld = Gold.pockets()
 	local inStrip, outStrip = 0, 0
 	for _, p in ipairs(pOld) do
-		if p.x > Old.Map2.castle.x0 and p.z > Old.Map2.castle.z1 - 120 and p.z < -100 then
+		if p.x >= Old.Map2.castle.x0 - 8 and p.x <= Old.Map2.castle.x1 + 8 and p.z >= Old.Map2.castle.z0 - 8 and p.z <= Old.Map2.castle.z1 + 8 then
 			inStrip = inStrip + 1
 		else
 			outStrip = outStrip + 1
 		end
 	end
-	check("Ancien comportement (mur médian remis dans une COPIE de Config) : le détecteur trouve la poche entre la falaise du château et la rivière (" .. #pOld .. " cases, " .. inStrip .. " dans la bande, " .. outStrip .. " ailleurs : cases isolées aux coudes du mur) ; (300, -125) y est", #pOld > 50 and inStrip >= 200 and Gold.enclosed(300, -125) == true and Gold.reachable(300, -125) == false)
+	check("Détecteur de poches (pont de pierre retiré dans une COPIE de Config) : le plateau du château devient une poche (" .. #pOld .. " cases, " .. inStrip .. " sur le plateau, " .. outStrip .. " ailleurs) ; la cour de Zed y est", #pOld > 50 and inStrip >= 200 and outStrip == 0 and Gold.enclosed(Old.TERR.zed.x, Old.TERR.zed.z) == true and Gold.reachable(Old.TERR.zed.x, Old.TERR.zed.z) == false)
 	check("MapGeo.enclosed : entrées invalides (nil, NaN, chaîne, hors carte) -> faux sans erreur", G.enclosed(nil, 0) == false and G.enclosed(0 / 0, 0) == false and G.enclosed("1", 2) == false and G.enclosed(5000, 5000) == false)
 	-- plumes, arrivées de voyage, spawns, secrets : jamais dans une poche
 	T.okReach = true
@@ -132,6 +137,10 @@ return function(env)
 	end
 	check("Plumes, arrivées et retours de voyage, spawns des bases : aucun dans une poche", T.okReach)
 	-- garde-corps des ponts
+	T.woodBridges = 0
+	for _, b in ipairs(Config.Map2.bridges) do
+		T.woodBridges = T.woodBridges + (b.stone and 0 or 1)
+	end
 	local parts = {}
 	local okR, nR = pcall(Scenery.rivers, T.helpers(parts), {}, Config, G)
 	local guards, stoneRails, walls, maxH = 0, 0, 0, 0
@@ -145,7 +154,7 @@ return function(env)
 			walls = walls + 1
 		end
 	end
-	check("Scenery.rivers : 2 garde-corps SOLIDES de " .. tostring(Scenery.RAIL_H) .. " studs par pont de bois (" .. guards .. "), 2 rails solides du pont de pierre (" .. stoneRails .. "), aucun mur invisible (" .. walls .. "), compte exact (" .. tostring(nR) .. " = " .. #parts .. ")", okR and nR == #parts and guards == 4 and stoneRails == 2 and walls == 0 and Scenery.RAIL_H >= 3.2 and maxH >= 3.2)
+	check("Scenery.rivers : 2 garde-corps SOLIDES de " .. tostring(Scenery.RAIL_H) .. " studs par pont de bois (" .. guards .. "), 2 rails solides du pont de pierre (" .. stoneRails .. "), aucun mur invisible (" .. walls .. "), compte exact (" .. tostring(nR) .. " = " .. #parts .. ")", okR and nR == #parts and guards == 2 * T.woodBridges and stoneRails == 2 and walls == 0 and Scenery.RAIL_H >= 3.2 and maxH >= 3.2)
 	-- sauvetage « eau / poche »
 	local cfg = Spawn.PRESETS.game
 	local st = { hasChar = true, alive = true, x = 300, y = 3, z = -120, vy = 0, enclosed = true, enclosedFor = cfg.pocketSeconds, inWater = false }
@@ -412,7 +421,7 @@ return function(env)
 			T.wOk = false -- un mur invisible dans l'eau
 		end
 	end
-	check("Eau : " .. T.wN .. " plaques (rivières, ruisseaux, lacs, douve) en verre translucide avec reflet, SANS collision ; aucun mur invisible hors garde-corps des ponts", T.wOk and T.wN >= 15)
+	check("Eau : " .. T.wN .. " plaques (rivières, ruisseaux, lacs, douve) en verre translucide avec reflet, SANS collision ; aucun mur invisible hors garde-corps des ponts (REFONTE V3 : une rivière, un lac)", T.wOk and T.wN >= #Config.Map2.rivers + #Config.Map2.lakes)
 	check("Builder.dressTextures : la face de la texture d'eau passe par Assets.textureFace (forme de la pièce)", T.srcB:find("Enum.NormalId[AssetsMod.textureFace(isCyl, face)]", 1, true) ~= nil)
 
 	---------------------------------------------------------------- 7. Décor : arbres hors des chemins, bancs du village posés, arbres du village hors des portails

@@ -6211,7 +6211,7 @@ do
 			Builder.security(s.plot, s.data.sec, levelOf(s), s.player.UserId)
 		end
 	end
-	Lot7.SEC_MSG = { unknown = "Module inconnu.", owned = "Déjà installé.", level = "Ta maison est trop petite pour ce module (niveau %d requis).", coins = "Pas assez de pièces !" } -- table dans Lot7 : la limite de 200 locales est atteinte
+	Lot7.SEC_MSG = { unknown = "Module inconnu.", owned = "Déjà installé dans ta base.", level = "Ta maison est trop petite pour ce module (niveau %d requis).", coins = "Pas assez de pièces !" } -- table dans Lot7 : la limite de 200 locales est atteinte
 	function Lot7.secBuy(s, root, prompt)
 		local now = os.clock()
 		if now - (s.lastSec or -10) < 0.3 then
@@ -6219,12 +6219,15 @@ do
 		end
 		s.lastSec = now
 		local key = prompt:GetAttribute("Module")
-		if prompt:GetAttribute("Owner") ~= s.player.UserId then
-			return notify(s.player, "🛡️ Ce poste n'est pas à toi.", "refuse")
-		end
-		local post = s.plot and s.plot.security and type(key) == "string" and s.plot.security:FindFirstChild("SecPost_" .. key)
-		if not post or prompt.Parent ~= post or (root.Position - post.Position).Magnitude > 16 then
+		-- REFONTE V3 : postes du comptoir de sécurité du marché (Builder.securityDesk) : achat pour SA propre base, poste revalidé (bon dossier, bon
+		-- nom, à moins de 16 studs) ; il faut avoir une base.
+		local desk = Builder.secDesk
+		local post = desk and desk.Parent and type(key) == "string" and desk:FindFirstChild("SecPost_" .. key)
+		if not post or prompt.Parent ~= post or not s.plot then
 			return
+		end
+		if (root.Position - post.Position).Magnitude > 16 then
+			return notify(s.player, "🛡️ Approche-toi du comptoir de sécurité.", "refuse")
 		end
 		local ok, res = Lot7.Security.canBuy(Config, s.data.sec, key, s.data.coins, levelOf(s))
 		if not ok then

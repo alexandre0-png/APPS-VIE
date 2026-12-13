@@ -294,7 +294,7 @@ return function(env)
 	print(string.format("  [graphismes] sol : %d Parts (budget %d) = %d dalles + %d bordures + %d touffes + %d grappes (%d fleurs) ; densité maximale %d par cellule de %dx%d ; %d cellules, chemins %.0f studs",
 		S.parts, Config.GRAPHICS.budgetParts, S.pathPatches, S.edges, S.tufts, S.clusters, S.flowers, S.maxPerCell, GR.cell, GR.cell, S.cells, S.pathLength))
 	check("Sol : dans le budget de " .. Config.GRAPHICS.budgetParts .. " Parts (" .. S.parts .. ") et chaque plafond respecté", S.parts <= Config.GRAPHICS.budgetParts and S.pathPatches <= GR.pathPatchCap and S.edges <= GR.edgeCap and S.tufts <= GR.tuftCap and S.clusters <= GR.clusterCap)
-	check("Sol : contenu réel (au moins 120 dalles de chemin, 60 bordures, 50 touffes, 15 grappes)", S.pathPatches >= 120 and S.edges >= 60 and S.tufts >= 50 and S.clusters >= 15)
+	check("Sol : contenu réel (au moins 50 touffes, 15 grappes) ; REFONTE V3 : aucune dalle de variation ni bordure d'herbe en travers des chemins (plafonds 0 : un seul langage de chemin)", GR.pathPatchCap == 0 and GR.edgeCap == 0 and S.pathPatches == 0 and S.edges == 0 and S.tufts >= 50 and S.clusters >= 15)
 	local audit = Graphics.auditGround(Config, P, gp)
 	check("Sol : audit sans violation (aucune pièce sur une zone bloquée, dalles dans les chemins)" .. (#audit == 0 and "" or " : " .. tostring(audit[1])), #audit == 0)
 	check("Sol : touffes et fleurs jamais sur l'eau, un chemin, la place, une base, un territoire, l'arène, le château, le kiosque ni un objet posé", (function()
@@ -369,22 +369,7 @@ return function(env)
 		end
 		return true
 	end)())
-	check("Chemins : variation de couleur (>= 3 teintes proches) et de matière (>= 2), jamais un aplat", (function()
-		local cols, mats = {}, {}
-		local nc, nm = 0, 0
-		for _, p in ipairs(gp.pathPatches) do
-			local k = p.color[1] .. "," .. p.color[2] .. "," .. p.color[3]
-			if not cols[k] then
-				cols[k] = true
-				nc = nc + 1
-			end
-			if not mats[p.material] then
-				mats[p.material] = true
-				nm = nm + 1
-			end
-		end
-		return nc >= 3 and nm >= 2
-	end)())
+	check("Chemins : REFONTE V3 : aucune dalle de variation (couleur et matière uniques, Config.PATH_STYLE ; ancienne variation « jamais un aplat » retirée à la demande du propriétaire)", #gp.pathPatches == 0 and Config.PATH_STYLE.material == "Cobblestone")
 	check("Chemins : couleurs des dalles proches de celle du chemin (écart de canal <= 30)", (function()
 		local base = { { 196, 180, 150 }, { 150, 118, 80 } }
 		for _, p in ipairs(gp.pathPatches) do
@@ -410,19 +395,7 @@ return function(env)
 		end
 		return true
 	end)())
-	check("Bordures d'herbe : rayons variables (irrégulières, rapport >= 1,5) et 3 teintes ou plus", (function()
-		local rmin, rmax, cols = math.huge, 0, {}
-		local nc = 0
-		for _, e in ipairs(gp.edges) do
-			rmin, rmax = math.min(rmin, e.r), math.max(rmax, e.r)
-			local k = e.color[1] .. "," .. e.color[2] .. "," .. e.color[3]
-			if not cols[k] then
-				cols[k] = true
-				nc = nc + 1
-			end
-		end
-		return rmax / rmin >= 1.5 and nc >= 3
-	end)())
+	check("Bordures d'herbe : REFONTE V3 : aucune (bord des chemins net, rien à moins de 5 studs)", #gp.edges == 0)
 	check("Sol : déterminisme par graine (deux calculs sur une géométrie neuve donnent exactement le même plan)", (function()
 		MapGeo.new(Config, true)
 		local P2 = Placement.new(Config, MapGeo)
@@ -556,7 +529,7 @@ return function(env)
 		end
 	end
 	print("  [graphismes] scène : " .. gparts .. " Parts du lot (" .. kinds.GfxPathPatch .. " dalles, " .. kinds.GfxEdge .. " bordures, " .. kinds.GfxTuft .. " touffes, " .. kinds.GfxFlower .. " fleurs), carte procédurale " .. tostring(built))
-	check("Sol : " .. gparts .. " Parts posées <= budget " .. Config.GRAPHICS.budgetParts .. ", chaque famille présente, aucune sur une zone bloquée (" .. badPos .. ")", gparts > 0 and gparts <= Config.GRAPHICS.budgetParts and kinds.GfxPathPatch > 0 and kinds.GfxEdge > 0 and kinds.GfxTuft > 0 and kinds.GfxFlower > 0 and badPos == 0)
+	check("Sol : " .. gparts .. " Parts posées <= budget " .. Config.GRAPHICS.budgetParts .. ", touffes et fleurs présentes, aucune sur une zone bloquée (" .. badPos .. ")", gparts > 0 and gparts <= Config.GRAPHICS.budgetParts and kinds.GfxPathPatch == 0 and kinds.GfxEdge == 0 and kinds.GfxTuft > 0 and kinds.GfxFlower > 0 and badPos == 0) -- REFONTE V3 : plus de dalles ni de bordures
 	check("Sol : toutes les pièces sont ancrées, sans collision ni requête (aucun obstacle ajouté)", (function()
 		for _, d in ipairs(folder:GetChildren()) do
 			local pr = rawget(d, "__props")

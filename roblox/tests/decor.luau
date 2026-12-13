@@ -102,16 +102,22 @@ return function(env)
 		end
 		return true
 	end)())
-	check("order : chaque famille de l'ordre existe, chaque famille y figure", (function()
+	check("order : chaque famille de l'ordre existe ; chaque famille est soit posée (order), soit retirée (DecorData.retired, REFONTE V3), jamais les deux", (function()
 		local inOrder = {}
+		local retired = Data.retired or {}
 		for _, n in ipairs(Data.order) do
-			if not Data.families[n] or inOrder[n] then
+			if not Data.families[n] or inOrder[n] or retired[n] then
 				return false
 			end
 			inOrder[n] = true
 		end
 		for n in pairs(Data.families) do
-			if not inOrder[n] then
+			if not inOrder[n] and type(retired[n]) ~= "string" then
+				return false
+			end
+		end
+		for n in pairs(retired) do
+			if not Data.families[n] then
 				return false
 			end
 		end
@@ -159,19 +165,14 @@ return function(env)
 		end
 		return total >= Data.budget.fallback
 	end)())
-	check("DecorData.existing reprend les bancs et lampadaires fixes de Builder.dressArena (même coordonnées)", (function()
+	check("REFONTE V3 : DecorData.existing vide et Builder.dressArena ne pose plus ni bancs ni lampadaires sur la place (place dégagée)", (function()
 		local src = fs.readFile("roblox/src/ServerScriptService/Builder.lua")
-		for _, o in ipairs(Data.existing) do
-			if not src:find("{ " .. o[1] .. ", " .. o[2] .. " }", 1, true) then
-				return false
-			end
-		end
-		return #Data.existing == 8
+		return #Data.existing == 0 and src:find('"ArenaBench"', 1, true) == nil and src:find('"ArenaLamp"', 1, true) == nil
 	end)())
 	check("Config.Assets.decorBudgetParts / decorFallbackParts / decorOff ne sont pas encore définis (surcharges facultatives)", Config.Assets.decorBudgetParts == nil or type(Config.Assets.decorBudgetParts) == "number")
 
 	---------------------------------------------------------------- Plan pur sur la vraie carte
-	suite("Decor.plan : placement sur la carte 700 x 500 (plan pur, déterministe)")
+	suite("Decor.plan : placement sur la carte compacte V3 (plan pur, déterministe)")
 	local P = Placement.new(Config, MapGeo)
 	local plan = Decor.plan(G, Config, Data, { placement = P })
 	local plan2 = Decor.plan(G, Config, Data, { placement = P })
@@ -198,10 +199,10 @@ return function(env)
 		end
 	end
 	check("toutes les familles à quota trouvent leurs emplacements (manque : " .. table.concat(shortfalls, ", ") .. ")", #shortfalls == 0)
-	check("ancres : dôme du hall, Grand Œuf, colisée présents (kiosque réel de Config.Map2 en 14, 22)", plan.byFam.hub_dome ~= nil and plan.byFam.grand_oeuf ~= nil and plan.byFam.arena_colosseum ~= nil and Config.Map2.kiosk ~= nil and Config.Map2.kiosk.x == 14)
+	check("ancres : dôme du hall, Grand Œuf, colisée présents (kiosque réel de Config.Map2 au centre du marché, REFONTE V3)", plan.byFam.hub_dome ~= nil and plan.byFam.grand_oeuf ~= nil and plan.byFam.arena_colosseum ~= nil and Config.Map2.kiosk ~= nil and Config.Map2.kiosk.x == M2.market.x and Config.Map2.kiosk.z == M2.market.z)
 	check("dôme : centré sur la halle, largeur = 2 r + 2, posé sur les piliers (y 15)", (function()
 		local s = plan.byFam.hub_dome[1]
-		return s.x == M2.hall.x and s.z == M2.hall.z and s.length == M2.hall.r * 2 + 2 and s.y == 15 and s.anchor == true
+		return s.x == M2.hall.x and s.z == M2.hall.z and s.length == M2.hall.r * 2 + 2 and math.abs(s.y - M2.hall.h * 0.55) < 1e-9 and s.anchor == true
 	end)())
 	check("Grand Œuf : centré sur Map2.bigEgg, hauteur = bigEgg.h, tourné vers la place", (function()
 		local s = plan.byFam.grand_oeuf[1]
@@ -301,7 +302,7 @@ return function(env)
 			end
 		end
 		for _, p in ipairs(M2.paths) do
-			local half = p.kind == "dirt" and M2.dirtHalf or M2.pathHalf
+			local half = p.kind == "minor" and M2.minorHalf or M2.pathHalf
 			if (p.y or 0) == 0 and polyDist(x, z, p.pts) < half + r then
 				return "chemin " .. p.name
 			end
@@ -329,7 +330,7 @@ return function(env)
 		if math.abs(x - M2.cabin.x) < M2.cabin.w / 2 + r and math.abs(z - M2.cabin.z) < M2.cabin.d / 2 + r then
 			return "cabane"
 		end
-		if math.abs(x) > M2.bounds.x1 - r or math.abs(z) > M2.bounds.z1 - r then
+		if x < M2.bounds.x0 + r or x > M2.bounds.x1 - r or z < M2.bounds.z0 + r or z > M2.bounds.z1 - r then -- REFONTE V3 : bornes non symétriques
 			return "bord"
 		end
 		return nil
@@ -355,7 +356,7 @@ return function(env)
 			local why = nil
 			if rr + s.r > M2.plaza.r then
 				why = "hors de la place"
-			elseif dist(s.x, s.z, M2.fountain.x, M2.fountain.z) < M2.fountain.r + s.r then
+			elseif M2.fountain and dist(s.x, s.z, M2.fountain.x, M2.fountain.z) < M2.fountain.r + s.r then
 				why = "fontaine"
 			elseif dist(s.x, s.z, M2.hall.x, M2.hall.z) < M2.hall.r + s.r then
 				why = "halle"
@@ -377,7 +378,7 @@ return function(env)
 					end
 				end
 				for _, p in ipairs(M2.paths) do
-					local half = p.kind == "dirt" and M2.dirtHalf or M2.pathHalf
+					local half = p.kind == "minor" and M2.minorHalf or M2.pathHalf
 					if (p.y or 0) == 0 and polyDist(s.x, s.z, p.pts) < half + s.r then
 						why = "chemin " .. p.name
 					end
@@ -431,13 +432,21 @@ return function(env)
 		end
 		return n == #Data.signPaths
 	end)())
-	check("plan : un îlot de sakura par lac", (function()
-		local seen = {}
-		for _, s in ipairs(plan.byFam.island_sakura or {}) do
-			seen[s.group] = true
+	check("REFONTE V3 : aucun îlot de sakura (famille retirée : le lac du Moulin est trop petit)", plan.byFam.island_sakura == nil and Data.retired.island_sakura ~= nil)
+	-- REFONTE V3 (cahier des références §5) : aucun décor à moins de MapGeo.PATH_CLEAR (5) studs du BORD d'un chemin, panneau compris
+	local nearPath = nil
+	for _, s in ipairs(small) do
+		local f = Data.families[s.fam]
+		if mapZones[f.zone] then
+			for _, p in ipairs(M2.paths) do
+				local half = p.kind == "minor" and M2.minorHalf or M2.pathHalf
+				if (p.y or 0) == 0 and polyDist(s.x, s.z, p.pts) < half + s.r + MapGeo.PATH_CLEAR - 1e-6 then
+					nearPath = s.fam .. " à " .. string.format("%.1f", polyDist(s.x, s.z, p.pts) - half - s.r) .. " studs du chemin " .. p.name
+				end
+			end
 		end
-		return #plan.byFam.island_sakura == 2 and seen.lake1 and seen.lake2
-	end)())
+	end
+	check("REFONTE V3 : aucun décor à moins de " .. MapGeo.PATH_CLEAR .. " studs du bord d'un chemin (contrôle indépendant)" .. (nearPath and (" : " .. nearPath) or ""), MapGeo.PATH_CLEAR == 5 and nearPath == nil)
 	check("plan : décor des lots 16 et 17 répartis (arbres au moins sur 2 grandes zones, bancs et parterres le long de plusieurs chemins)", (function()
 		local minX, maxX = math.huge, -math.huge
 		for _, fam in ipairs({ "tree_dead", "grove_mixed", "grove_pine", "grove_sakura", "clearing", "forest_border" }) do -- lot modèles texturés : arbres = bosquets
@@ -664,21 +673,21 @@ return function(env)
 			end
 			return tr[7] == 0
 		end)())
-		check("dôme : posé à y 15 avec length = 38 ; Grand Œuf : height = Map2.bigEgg.h à y 2,1 ; colisée : length = 84", (function()
+		check("dôme : posé sur les piliers (hall.h x 0,55) avec length = 2 r + 2 ; Grand Œuf : height = Map2.bigEgg.h à y 2,1 ; colisée : length = 2 r", (function()
 			for _, a in ipairs(assets.placed) do
-				if a.fam == "hub_dome" and not (a.groundY == 15 and a.length == 38 and a.height == nil and a.x == M2.hall.x) then
+				if a.fam == "hub_dome" and not (math.abs(a.groundY - M2.hall.h * 0.55) < 1e-9 and a.length == M2.hall.r * 2 + 2 and a.height == nil and a.x == M2.hall.x) then
 					return false
 				end
 				if a.fam == "grand_oeuf" and not (a.groundY == 2.1 and a.height == M2.bigEgg.h) then
 					return false
 				end
-				if a.fam == "arena_colosseum" and not (a.length == 84 and a.x == M2.arena.x) then
+				if a.fam == "arena_colosseum" and not (a.length == M2.arena.r * 2 and a.x == M2.arena.x) then
 					return false
 				end
 			end
 			return true
 		end)())
-		check("panneaux : le libellé de chaque chemin est transmis (8 panneaux Blender)", #world.labels >= 8)
+		check("panneaux : le libellé de chaque chemin est transmis (" .. #Data.signPaths .. " panneau(x) Blender)", #world.labels >= #Data.signPaths)
 		check("le journal contient un résumé des Parts", (function()
 			for _, l in ipairs(h.lines) do
 				if l:find("Parts Blender 1", 1, true) or l:find("Parts Blender", 1, true) then
@@ -731,7 +740,7 @@ return function(env)
 			end
 			return #h.hidden == 0
 		end)())
-		check("familles de repli variées : étals, arbres, bancs, puits, lampadaires, nénuphars, panneaux...", perFam.stall_a ~= nil and perFam.tree_dead ~= nil and perFam.bench_park ~= nil and perFam.lantern_post ~= nil and perFam.sign_base ~= nil)
+		check("familles de repli variées : arbres, puits, rochers, nénuphars, panneaux... (REFONTE V3 : plus d'étals, de bancs ni de lampadaires)", perFam.tree_dead ~= nil and perFam.well_roofed ~= nil and perFam.boulder_cluster ~= nil and perFam.lily_pad ~= nil and perFam.sign_base ~= nil and perFam.stall_a == nil and perFam.lantern_post == nil)
 		check("repli : Parts dans le dossier (modèles 0)", (function()
 			local m = world.live()
 			return m == 0
@@ -1027,7 +1036,7 @@ return function(env)
 			maxCalls = math.max(maxCalls, n)
 			nIds = nIds + 1
 		end
-		check("pipeline réel : " .. nIds .. " identifiants chargés, un seul LoadAsset par identifiant, modèles posés (" .. placed .. ")", maxCalls == 1 and nIds >= 28 and placed > 40 and h.error == nil)
+		check("pipeline réel : " .. nIds .. " identifiants chargés, un seul LoadAsset par identifiant, modèles posés (" .. placed .. ")", maxCalls == 1 and nIds >= 20 and placed > 40 and h.error == nil)
 		check("pipeline réel : statut m:decor.<famille> renseigné avec le nombre de Parts mesuré (4) et rapport Assets de catégorie « décor de carte »", assets.status["m:decor.tree_dead"].ok == true and assets.status["m:decor.tree_dead"].parts == 4 and assets.categoryOf("m:decor.tree_dead") == "décor de carte")
 		check("pipeline réel : hauteurs mises à l'échelle par Assets.place (arbre : 11 +- 20 % avec jitter, bouée 1,6 de long)", (function()
 			local m = world.parent:FindFirstChild("BlenderDecor")
