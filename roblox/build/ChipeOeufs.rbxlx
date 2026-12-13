@@ -1625,10 +1625,30 @@ Config.PET_HEIGHT_CAP = {
 	["Dragon de lave"] = 3.2, ["Léviathan"] = 3.2, ["Dragon de cristal"] = 3.2, ["Titan de l'orage"] = 3.2, ["Dragon céleste"] = 3.2,
 	["Baleine des étoiles"] = 3.2, ["Dragon squelette"] = 3.2, ["Minotaure"] = 3.2, ["Yéti"] = 3.2, ["Cerbère"] = 3.2, ["Manticore"] = 3.2,
 }
-function Config.petHeightCap(petIdx)
+-- LOT TAILLE (retour Studio « pets beaucoup trop grands ») : plafonds ABSOLUS par contexte, en studs, joueur R15 = 5. Source unique :
+--   base   : pets posés (maison, Parc des pets, salon du Château) : 2,7 (Commun, 54 %) -> 3,4 (Mythique et au-delà, 68 %), jamais > 3,5 (70 %) ;
+--   world  : tout pet visible dans le monde (suiveur, forme 2 comprise) : 2,7 (Commun) -> 4 (80 %, Mythique et au-delà) ;
+--   follower : suiveur = followerK x la hauteur posée, puis plafond `world`.
+-- Combat, éclosion et vitrines (ViewportFrame, cadrés par leur caméra) gardent leurs propres règles (BattleLayout, Hatch3DPlan).
+Config.PET_CEILING = { player = 5, low = 2.7, high = 3.4, highTier = 6, baseMax = 3.5, worldHigh = 4, followerK = 0.45 }
+function Config.petCeiling(ctx, tier)
+	local C = Config.PET_CEILING
+	local t = (type(tier) == "number" and tier == tier) and tier or 1
+	local k = math.min(math.max((t - 1) / math.max(C.highTier - 1, 1), 0), 1)
+	if ctx == "world" or ctx == "follower" then
+		return C.low + (C.worldHigh - C.low) * k
+	end
+	return math.min(C.low + (C.high - C.low) * k, C.baseMax)
+end
+
+function Config.petHeightCap(petIdx, tier)
 	local H = Config.Assets.targetHeights
 	local def = type(petIdx) == "number" and Config.PETS[petIdx] or nil
 	local c = def and Config.PET_HEIGHT_CAP[def.name] or H.petHard
+	local t = tier or (def and def.tier) or nil
+	if t then -- lot taille : plafond de la rareté (Commun 2,7 ... Mythique et au-delà 3,4)
+		c = math.min(c, Config.petCeiling("base", t))
+	end
 	return math.min(c, H.petHard)
 end
 
@@ -1644,7 +1664,7 @@ function Config.petTargetHeight(tier, sizeScale, petIdx)
 	local base = H.petMin + (H.petMax - H.petMin) * (t - 1) / (Config.TIER_COUNT - 1)
 	local k = (type(sizeScale) == "number" and sizeScale == sizeScale and sizeScale > 0) and sizeScale or 1
 	local raw = base * k
-	local cap = Config.petHeightCap(petIdx)
+	local cap = Config.petHeightCap(petIdx, t)
 	if raw > base then
 		local maxScale = 1
 		for _, z in ipairs(Config.SIZES) do
@@ -1668,6 +1688,21 @@ function Config.petEvolvedScale(petIdx, sizeScale)
 	end
 	local h = Config.petTargetHeight(def.tier, sizeScale, petIdx)
 	return math.max(1, math.min(k, Config.petHeightCap(petIdx) / h))
+end
+
+-- LOT TAILLE : FONCTION D'ÉCHELLE CENTRALE. Hauteur visée (studs) d'un pet dans un contexte : « base » (posé), « follower » (suiveur), « world ».
+-- form = 2 : forme évoluée (bornée par le plafond de l'espèce). Le résultat ne dépasse JAMAIS Config.petCeiling(ctx, rareté). Pur, testé.
+function Config.petHeight(ctx, petIdx, sizeScale, form)
+	local def = Config.PETS[petIdx]
+	local tier = def and def.tier or 1
+	local h = Config.petTargetHeight(tier, sizeScale, def and petIdx or nil)
+	if form == 2 and def then
+		h = h * Config.petEvolvedScale(petIdx, sizeScale)
+	end
+	if ctx == "follower" then
+		h = h * Config.PET_CEILING.followerK
+	end
+	return math.min(h, Config.petCeiling(ctx, tier))
 end
 
 -- Protection de l'œuf de rareté `tier` : Commun = nid à barrière, Rare/Épique = dôme de verre, Légendaire = cage, Mythique/Cosmique = cristaux.
@@ -7872,14 +7907,24 @@ end
 
 -- Met un modèle à la hauteur cible (studs) d'après GetExtentsSize, puis REMESURE : la hauteur obtenue doit être à ±10 % de la cible (deux corrections
 -- au plus). Retourne (true, hauteur) ou (false, raison) : l'appelant ne pose alors pas le modèle (repli procédural), jamais d'échelle 1 brute.
-function Assets.fitHeight(model, target)
+-- LOT TAILLE : `measure` facultatif = function(model) -> (x, y, z) ; Assets.worldBox pour les pets (boîte ALIGNÉE SUR LE MONDE). Sans lui : GetExtentsSize
+-- (inchangé pour le décor). Cause racine des pets géants : sans PrimaryPart, GetExtentsSize s'aligne sur une pièce CHOISIE PAR ROBLOX ; une pièce de
+-- maillage qui porte la rotation de l'import FBX (axe Z de Blender) fait mesurer la PROFONDEUR comme hauteur : un pet élancé (manchot, hibou,
+-- poussin, lapin aux oreilles longues) était mis à 1,7 stud de profondeur, donc 3 à 7 studs de haut dans le monde, et le garde-fou mesurait dans le même repère.
+function Assets.fitHeight(model, target, measure)
 	local ok, res = pcall(function()
 		if type(target) ~= "number" or target ~= target or target <= 0 or target > 1000 then
 			error("hauteur cible invalide")
 		end
 		local height
 		for _ = 1, 3 do
-			local e = model:GetExtentsSize()
+			local e
+			if measure then
+				local mx, my, mz = measure(model)
+				e = { X = mx, Y = my, Z = mz }
+			else
+				e = model:GetExtentsSize()
+			end
 			height = e and e.Y
 			if type(height) ~= "number" or height ~= height or height < 0.05 or height > 1e6 then
 				error("mesure impossible")
@@ -7889,8 +7934,13 @@ function Assets.fitHeight(model, target)
 			end
 			model:ScaleTo(model:GetScale() * target / height)
 		end
-		local e = model:GetExtentsSize()
-		height = e and e.Y
+		if measure then
+			local _, my = measure(model)
+			height = my
+		else
+			local e = model:GetExtentsSize()
+			height = e and e.Y
+		end
 		if type(height) ~= "number" or math.abs(height - target) > 0.1 * target then
 			error("hauteur hors tolérance")
 		end
@@ -7990,11 +8040,40 @@ local function extents(model)
 	return x, y, z
 end
 
--- Applique le garde-fou à un modèle déjà mis à l'échelle : mesure (GetExtentsSize), réduit RELATIVEMENT (GetScale() * f) si un plafond est dépassé,
--- REMESURE et vérifie (à 2 % près). Réduction plus forte que lim.minFactor (défaut GUARD.minFactor) ou mesure absurde : refus, le modèle n'est pas
--- touché et l'appelant le détruit (repli procédural). Retourne (true, facteur appliqué) ou (false, raison). Ne lève jamais d'erreur.
-function Assets.clampModel(model, lim)
-	local x, y, z = extents(model)
+-- LOT TAILLE : boîte englobante ALIGNÉE SUR LES AXES DU MONDE d'un modèle (x, y, z en studs) : GetBoundingBox suit le repère du PIVOT ; Assets.alignPivot
+-- l'a remis sur les axes du monde (PrimaryPart retiré). Sans GetBoundingBox (faux modèles des tests) : GetExtentsSize. nil si illisible.
+function Assets.worldBox(model)
+	local ok, x, y, z = pcall(function()
+		if model.GetBoundingBox then
+			local _, size = model:GetBoundingBox()
+			return size.X, size.Y, size.Z
+		end
+		local e = model:GetExtentsSize()
+		return e.X, e.Y, e.Z
+	end)
+	if not ok then
+		return nil
+	end
+	return x, y, z
+end
+
+-- LOT TAILLE : retire le PrimaryPart et pose le pivot au centre de la boîte, ALIGNÉ SUR LES AXES DU MONDE (rotation de l'import ignorée) : toutes les mesures
+-- suivantes (worldBox, fitHeight, clampModel) donnent la vraie hauteur à l'écran. Retourne true si fait. Ne lève jamais d'erreur.
+function Assets.alignPivot(model)
+	return (pcall(function()
+		model.PrimaryPart = nil
+		local box = model:GetBoundingBox()
+		model.WorldPivot = CFrame.new(box.Position)
+	end))
+end
+
+-- Applique le garde-fou à un modèle déjà mis à l'échelle : mesure (GetExtentsSize, ou `measure` : Assets.worldBox pour les pets), réduit RELATIVEMENT
+-- (GetScale() * f) si un plafond est dépassé, REMESURE et vérifie (à 2 % près). Réduction plus forte que lim.minFactor (défaut GUARD.minFactor) ou mesure
+-- absurde : refus, le modèle n'est pas touché et l'appelant le détruit (repli procédural). Retourne (true, facteur appliqué) ou (false, raison).
+-- Ne lève jamais d'erreur.
+function Assets.clampModel(model, lim, measure)
+	local measureFn = measure or extents
+	local x, y, z = measureFn(model)
 	local f = Assets.clampFactor(x, y, z, lim)
 	if f == nil then
 		return false, "mesure absurde"
@@ -8012,7 +8091,7 @@ function Assets.clampModel(model, lim)
 	if not okS then
 		return false, "mise à l'échelle impossible"
 	end
-	local x2, y2, z2 = extents(model)
+	local x2, y2, z2 = measureFn(model)
 	local f2 = Assets.clampFactor(x2, y2, z2, lim)
 	if f2 == nil or f2 < 0.98 then
 		return false, "plafond non respecté après réduction"
@@ -8020,12 +8099,13 @@ function Assets.clampModel(model, lim)
 	return true, f
 end
 
--- Plafonds d'un pet de hauteur cible h (studs) et de plafond d'espèce cap : hauteur <= max(cap, h) x 1,1 ; emprise <= min(3 h, 2 cap). Pur, testé.
+-- Plafonds d'un pet de hauteur cible h (studs) et de plafond cap (espèce, rareté, contexte) : hauteur <= max(cap, h) (lot taille : plus de marge de 10 %,
+-- le plafond est ABSOLU) ; emprise <= min(3 h, 2 cap). Pur, testé.
 function Assets.petLimits(h, cap)
 	local G = Assets.GUARD
 	local hh = (finite(h) and h > 0) and h or 2
 	local cc = (finite(cap) and cap > 0) and cap or hh
-	return { maxHeight = math.max(cc, hh) * 1.1, maxSpan = math.min(hh * G.petSpanRatio, math.max(cc, hh) * G.petSpanCapK) }
+	return { maxHeight = math.max(cc, hh), maxSpan = math.min(hh * G.petSpanRatio, math.max(cc, hh) * G.petSpanCapK) }
 end
 
 -- Plafonds d'une pose de décor : par hauteur (height) ou par longueur (length = plus grande arête horizontale). Pur, testé.
@@ -14198,6 +14278,58 @@ function HouseLayout.openAngle(hingeX, doorCX)
 		return math.pi / 2
 	end
 	return -math.pi / 2
+end
+
+-- LOT TAILLE (retour Studio « des pets à l'intérieur de la maison, ça fait bizarre ») : « Parc des pets » = aire délimitée (barrière basse, panneau)
+-- autour des emplacements HORS de la maison ; les emplacements DANS la maison (SlotPet du modèle, plancher) sont les « compagnons ». Aucune position
+-- d'emplacement ne change (sauvegarde et vols intacts) : seule la signalétique est ajoutée. pads = { [idx] = { x, z } } (repère de la base),
+-- floor = rectangle du plancher de la maison ({ x0, x1, z0, z1 }) ou nil, halfX / backZ = bords de la dalle. Retourne nil (moins de 2 emplacements
+-- dehors) ou { x0, x1, z0, z1, outside = { idx... }, inside = { idx... } } : rectangle à `margin` studs (défaut PARK_MARGIN) des emplacements du
+-- dehors, borné à la dalle et arrêté devant la façade ; nil aussi s'il ne peut pas les contenir sans entrer dans la maison. Pur, testé.
+HouseLayout.PARK_MARGIN = 4.4
+function HouseLayout.park(pads, floor, halfX, backZ, margin)
+	if type(pads) ~= "table" then
+		return nil
+	end
+	local m = isNum(margin) and margin or HouseLayout.PARK_MARGIN
+	local hx = isNum(halfX) and halfX or 26
+	local bz = isNum(backZ) and backZ or 28
+	local f = (type(floor) == "table" and isNum(floor.x0) and isNum(floor.x1) and isNum(floor.z0) and isNum(floor.z1)) and floor or nil
+	local out = { outside = {}, inside = {} }
+	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+	local idxs = {}
+	for idx in pairs(pads) do
+		if type(idx) == "number" then
+			idxs[#idxs + 1] = idx
+		end
+	end
+	table.sort(idxs)
+	for _, idx in ipairs(idxs) do
+		local p = pads[idx]
+		if type(p) == "table" and isNum(p.x) and isNum(p.z) then
+			if f and p.x >= f.x0 and p.x <= f.x1 and p.z >= f.z0 and p.z <= f.z1 then
+				out.inside[#out.inside + 1] = idx
+			else
+				out.outside[#out.outside + 1] = idx
+				x0, x1, z0, z1 = math.min(x0, p.x), math.max(x1, p.x), math.min(z0, p.z), math.max(z1, p.z)
+			end
+		end
+	end
+	if #out.outside < 2 then
+		return nil
+	end
+	out.x0, out.x1 = math.max(x0 - m, -hx + 0.5), math.min(x1 + m, hx - 0.5)
+	out.z0, out.z1 = math.max(z0 - m, -26 + 0.5), math.min(z1 + m, bz - 0.5)
+	if f and out.x1 > f.x0 and out.x0 < f.x1 and out.z1 > f.z0 and out.z0 < f.z1 then
+		out.z1 = f.z0 - 0.3 -- arrêté devant la façade
+		if out.z1 < z1 + 1 then
+			return nil -- un emplacement du dehors serait coupé (à côté de la maison) : pas de barrière, seulement le panneau
+		end
+	end
+	if out.x1 - out.x0 < 2 or out.z1 - out.z0 < 2 then
+		return nil
+	end
+	return out
 end
 
 return HouseLayout
@@ -31749,6 +31881,7 @@ end
 -- Les modèles Blender arrivent APRÈS l'entrée des premiers joueurs : une fois un groupe chargé, on reconstruit la base et les pads déjà affichés
 -- (sinon le repli procédural resterait visible jusqu'au prochain changement de niveau).
 onAssetsLoaded = function()
+	pcall(Builder.refreshCarousel) -- lot taille : œufs du carrousel à la vraie forme (modèles des raretés)
 	for _, s in pairs(sessions) do
 		pcall(function()
 			applyBase(s, false, true)
@@ -39653,12 +39786,23 @@ local function customPet(petIdx, size)
 			error("pas un Model")
 		end
 		local height = Config.petTargetHeight(Config.PETS[petIdx].tier, size.scale, petIdx) -- lot B : plafond de hauteur de l'espèce
-		local fitted, why = AssetsMod.fitHeight(clone, height) -- mesure, mise à l'échelle sur la hauteur cible, vérification ±10 % (sinon pet procédural)
+		-- LOT TAILLE (cause racine) : pivot remis sur les axes du monde et orientation corrigée AVANT toute mesure ; hauteur mesurée sur la boîte
+		-- ALIGNÉE SUR LE MONDE (Assets.worldBox), jamais dans le repère d'une pièce tournée par l'import (profondeur prise pour la hauteur)
+		if not AssetsMod.alignPivot(clone) then
+			error("pivot")
+		end
+		local pitch, yaw, roll = AssetsMod.petOrientation(Config.petOrient, petIdx)
+		if pitch ~= 0 or yaw ~= 0 or roll ~= 0 then
+			local c0 = clone:GetPivot()
+			clone:PivotTo(c0 * CFrame.Angles(pitch, yaw, roll):Inverse()) -- redresse le modèle : museau vers -Z
+			AssetsMod.alignPivot(clone)
+		end
+		local fitted, why = AssetsMod.fitHeight(clone, height, AssetsMod.worldBox) -- mesure, mise à l'échelle sur la hauteur cible, vérification ±10 % (sinon pet procédural)
 		if not fitted then
 			error(why)
 		end
-		-- garde-fou (audit modèles) : un modèle plat ou couché a la bonne hauteur mais une emprise géante ; emprise <= min(3 h, 2 x plafond de l'espèce)
-		local okG, whyG = AssetsMod.clampModel(clone, AssetsMod.petLimits(height, Config.petHeightCap(petIdx)))
+		-- garde-fou (audit modèles) : un modèle plat ou couché a la bonne hauteur mais une emprise géante ; emprise <= min(3 h, 2 x plafond) ; hauteur <= plafond ABSOLU
+		local okG, whyG = AssetsMod.clampModel(clone, AssetsMod.petLimits(height, Config.petHeightCap(petIdx)), AssetsMod.worldBox)
 		if not okG then
 			error(whyG)
 		end
@@ -39677,14 +39821,7 @@ local function customPet(petIdx, size)
 		-- pièce portait la rotation de l'import, posé à height / 2 en supposant un pivot au centre). Repère du pivot = axes du monde (modèle
 		-- livré face -Z, debout), corrigé par Config.petOrient[espèce] pour les exceptions ; pivot au BAS de la boîte englobante : l'appelant
 		-- pose donc le pet au contact du socle (levage 0).
-		clone.PrimaryPart = nil
-		local box0 = clone:GetBoundingBox()
-		clone.WorldPivot = CFrame.new(box0.Position)
-		local pitch, yaw, roll = AssetsMod.petOrientation(Config.petOrient, petIdx)
-		if pitch ~= 0 or yaw ~= 0 or roll ~= 0 then
-			clone:PivotTo(CFrame.new(box0.Position) * CFrame.Angles(pitch, yaw, roll):Inverse()) -- redresse le modèle : museau vers -Z
-			clone.WorldPivot = CFrame.new(clone:GetPivot().Position)
-		end
+		-- (lot taille : pivot aligné et orientation corrigée plus haut, avant la mesure)
 		local box, ext = clone:GetBoundingBox()
 		local bottom = CFrame.new(box.Position.X, box.Position.Y - ext.Y / 2, box.Position.Z)
 		local info = {}
@@ -39719,9 +39856,9 @@ local function evolveLook(model, f, lift, labelY, petIdx, size)
 	pcall(function()
 		model:ScaleTo(model:GetScale() * k)
 	end)
-	if petIdx and model:GetAttribute("PivotBase") then -- modèle Blender agrandi : emprise et hauteur revérifiées sous le plafond de l'espèce
+	if petIdx then -- forme agrandie (Blender ET procédural, lot taille) : emprise et hauteur revérifiées sous le plafond de l'espèce, boîte alignée sur le monde
 		local cap = Config.petHeightCap(petIdx)
-		local okG, f = AssetsMod.clampModel(model, AssetsMod.petLimits(cap, cap))
+		local okG, f = AssetsMod.clampModel(model, AssetsMod.petLimits(cap, cap), AssetsMod.worldBox)
 		if okG and type(f) == "number" then
 			k = k * f
 		end
@@ -39786,6 +39923,16 @@ function Builder.mutateModel(model, mut)
 	return n
 end
 
+-- LOT TAILLE : hauteur RÉELLE à l'écran (boîte alignée sur le monde), posée en attribut « WorldHeight » (diagnostic Studio : Explorer > attributs).
+local function stampHeight(model)
+	pcall(function()
+		local _, y = AssetsMod.worldBox(model)
+		if type(y) == "number" then
+			model:SetAttribute("WorldHeight", math.floor(y * 100 + 0.5) / 100)
+		end
+	end)
+end
+
 function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	local def = Config.PETS[petIdx]
 	local size = Config.SIZES[sizeIdx]
@@ -39798,6 +39945,7 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 		custom:SetAttribute("Species", (type(B) == "table" and type(B.MODEL_V2) == "table" and B.MODEL_V2[petIdx]) or def.name)
 		Builder.mutateModel(custom, mut)
 		customLift, customLabel = evolveLook(custom, form, customLift, customLabel, petIdx, size) -- idée 2 : forme 2
+		stampHeight(custom)
 		return custom, customLift, customLabel
 	end
 	-- lot B : échelle du pet procédural = rapport des hauteurs cibles (taille / Normal) de Config.petTargetHeight : mêmes proportions et même plafond
@@ -39950,8 +40098,17 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	model:SetAttribute("Height", lift)
 	CollectionService:AddTag(model, "PetFace") -- visage animé côté client (clignement, regard, bouche)
 	model:SetAttribute("Tier", def.tier) -- états des pets (capacité des raretés élevées)
-	local evoLift, evoLabel = evolveLook(model, form, lift, 2.3 * R + 1.5, petIdx, size) -- idée 2 : forme 2 (agrandie, anneau lumineux)
+	-- LOT TAILLE : le pet procédural (corps + oreilles longues, antennes, auréole, tentacules : 2 à 3,8 R de haut) est MESURÉ et ramené sous le plafond
+	-- absolu de sa rareté (Config.petHeightCap) : avant, aucune mesure (Colossal à grandes oreilles et échelle d'espèce 1,3 : jusqu'à ~7,5 studs).
+	local labelY = 2.3 * R + 1.5
+	local procCap = Config.petHeightCap(petIdx)
+	local okC, fC = AssetsMod.clampModel(model, AssetsMod.petLimits(math.min(procCap, Config.petTargetHeight(def.tier, size.scale, petIdx)), procCap), AssetsMod.worldBox)
+	if okC and type(fC) == "number" and fC < 1 then
+		lift, labelY = lift * fC, labelY * fC
+	end
+	local evoLift, evoLabel = evolveLook(model, form, lift, labelY, petIdx, size) -- idée 2 : forme 2 (agrandie, anneau lumineux)
 	model:SetAttribute("Height", evoLift)
+	stampHeight(model)
 	return model, evoLift, evoLabel
 end
 
@@ -40919,6 +41076,7 @@ function Builder.baseUpgrade(plot, level, opts)
 		end
 		-- modèle Blender : niveau 1 et 8 = base.levelN (emprise centrée, entrée -Z) ; niveaux 2 à 7 = house.lN (bâtiment à l'arrière, devant -Z)
 		local placed = false
+		local parkPads, parkFloor = nil, nil -- lot taille : emplacements posés et plancher de la maison (Parc des pets)
 		local anchorY, anchorZ = 1.02, 0 -- niveau 1 et 8 (emprise centrée, dessus de la dalle) ; maisons : remplacé ci-dessous
 		do
 			local isHouse = level >= 2 and level <= 7
@@ -40998,6 +41156,7 @@ function Builder.baseUpgrade(plot, level, opts)
 						end
 					end
 					Builder.layoutPads(plot, L.pads)
+					parkPads, parkFloor = L.pads, isHouse and L.floor or nil
 				end)
 				if ok then
 					made += Config.Assets.modelsMaxParts[(isHouse and "house.l" or "base.level") .. level] or 80
@@ -41031,8 +41190,13 @@ function Builder.baseUpgrade(plot, level, opts)
 				end
 			else
 				anchorZ = proceduralHouse(level, box, backZ)
+				if level <= 7 then -- plancher de la maison procédurale (mêmes dimensions que proceduralHouse)
+					local w, depth = math.min(def.size - 8, 22 + level * 3.5), 11 + level
+					parkFloor = { x0 = -w / 2, x1 = w / 2, z0 = anchorZ - depth / 2, z1 = anchorZ + depth / 2 }
+				end
 			end
 		end
+		made += Builder.petPark(folder, cf0, level, parkPads, parkFloor, halfX, backZ)
 		-- lot 8B-meubles : repère du décor intérieur (HouseDecor.apply, offset), dans le repère de plot.cf : centre du bâtiment au niveau du plancher
 		folder:SetAttribute("DecorY", anchorY)
 		folder:SetAttribute("DecorZ", anchorZ)
@@ -41044,6 +41208,56 @@ function Builder.baseUpgrade(plot, level, opts)
 		end
 	end)
 	return made
+end
+
+-- LOT TAILLE : « Parc des pets » (retour Studio : pets mêlés au mobilier de la maison). Barrière BASSE décorative (sans collision, requête ni contact : les
+-- chemins, les vols et les invites ne changent pas) autour des emplacements du dehors (HouseLayout.park) et un panneau « 🐾 Parc des pets ». Les
+-- emplacements dans la maison (SlotPet) restent les « compagnons ». Aucun emplacement ne bouge. Niveau 1 (enclos) : l'enclos est le parc, panneau seul.
+-- Retourne le nombre de Parts posées (au plus 9). Ne lève jamais d'erreur.
+Builder.PARK = { railY = 1.55, railH = 0.22, railW = 0.22, postH = 1.1, color = Color3.fromRGB(176, 128, 78), post = Color3.fromRGB(120, 84, 50), signColor = Color3.fromRGB(255, 226, 150) }
+function Builder.petPark(folder, cf0, level, pads, floor, halfX, backZ)
+	local n = 0
+	pcall(function()
+		local list = {}
+		for idx = 1, Config.SLOTS_MAX do
+			local want = type(pads) == "table" and pads[idx] or nil
+			if want and type(want.x) == "number" then
+				list[idx] = { x = want.x, z = want.z }
+			else
+				local lx, lz = Config.padLocal(idx)
+				list[idx] = { x = lx, z = lz }
+			end
+		end
+		local P = Builder.PARK
+		local r = HouseLayoutMod.park(list, floor, halfX, backZ)
+		local function deco(name, x, y, z, sx, sy, sz, color)
+			n += 1
+			return part({ Name = name, Size = Vector3.new(sx, sy, sz), CFrame = cf0 * CFrame.new(x, y, z), Color = color, Material = Enum.Material.Wood, CanCollide = false, CanQuery = false, CanTouch = false }, folder)
+		end
+		local sx, sz
+		if r and level ~= 1 then
+			local w, d = r.x1 - r.x0, r.z1 - r.z0
+			local cx, cz = (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2
+			deco("ParkRail", cx, P.railY, r.z0, w, P.railH, P.railW, P.color)
+			deco("ParkRail", cx, P.railY, r.z1, w, P.railH, P.railW, P.color)
+			deco("ParkRail", r.x0, P.railY, cz, P.railW, P.railH, d, P.color)
+			deco("ParkRail", r.x1, P.railY, cz, P.railW, P.railH, d, P.color)
+			for _, c in ipairs({ { r.x0, r.z0 }, { r.x1, r.z0 }, { r.x0, r.z1 }, { r.x1, r.z1 } }) do
+				deco("ParkPost", c[1], 1.02 + P.postH / 2, c[2], 0.4, P.postH, 0.4, P.post)
+			end
+			sx, sz = r.x0 + 1.2, r.z0
+		elseif level == 1 then
+			sx, sz = -8, -12 -- enclos : panneau près de l'entrée
+		end
+		if sx then
+			local board = deco("ParkSign", sx, 1.02 + 2.2, sz, 3.4, 1.2, 0.25, P.post)
+			deco("ParkSignPost", sx, 1.02 + 0.8, sz, 0.3, 1.6, 0.3, P.post)
+			local lbl = sign(board, "🐾 Parc des pets", P.signColor, 1.4, 170, { maxDist = 60 })
+			lbl:SetAttribute("PetPark", true)
+		end
+		folder:SetAttribute("PetParkInside", r and #r.inside or 0) -- compagnons dans la maison (diagnostic)
+	end)
+	return n
 end
 
 -- Fin de l'animation de montée de niveau : la nouvelle maison reprend sa place exacte, l'ancienne disparaît. Sans effet s'il n'y a rien à finir.
@@ -42699,7 +42913,11 @@ function Builder.follower(petIdx, sizeIdx, mutIdx, form)
 	local model = Builder.pet(petIdx, sizeIdx, mutIdx, form) -- idée 2 : forme 2 (agrandie de visualScale avant la réduction à 0,45)
 	-- RELATIVE (audit modèles) : ScaleTo(0.45) ABSOLU annulait la mise à la taille d'un modèle Blender (échelle posée par fitHeight) : un FBX livré
 	-- 30 studs de haut, ramené à ~1,7 (échelle ~0,06), repassait à 0,45 x 30 = 13,5 studs (pet suiveur géant). Pet procédural : échelle 1, inchangé.
-	model:ScaleTo(model:GetScale() * 0.45)
+	model:ScaleTo(model:GetScale() * Config.PET_CEILING.followerK) -- 0,45 x la hauteur posée (lot taille : Config.petHeight « follower »)
+	-- LOT TAILLE : plafond ABSOLU du suiveur (Config.petCeiling « follower » : 2,7 studs Commun -> 4 Mythique et au-delà), boîte alignée sur le monde
+	local def = Config.PETS[petIdx]
+	AssetsMod.clampModel(model, { maxHeight = Config.petCeiling("follower", def and def.tier or 1) }, AssetsMod.worldBox)
+	stampHeight(model)
 	if model:GetAttribute("PivotBase") and model.PrimaryPart then
 		pcall(function()
 			model.PrimaryPart.PivotOffset = model.PrimaryPart.PivotOffset * CFrame.new(0, Builder.FOLLOW_LIFT, 0)
@@ -42802,7 +43020,8 @@ end
 
 -- Carrousel d'œufs de la place (Config.CAROUSEL) : socle de pierre, pilier central avec panneau, un œuf par rareté (10) sur un anneau ; chaque œuf porte une invite
 -- (tag EggCarousel, attribut Tier) et un panneau « nom · prix ». Rien d'aléatoire. Les œufs sont posés à leur place de départ ; le client les fait tourner.
-function Builder.carousel(world)
+function Builder.carousel(world, dress)
+	Builder.carouselWorld = world
 	local C = Config.CAROUSEL
 	local folder = Instance.new("Folder")
 	folder.Name = "EggCarousel"
@@ -42824,9 +43043,23 @@ function Builder.carousel(world)
 	end
 	for i, t in ipairs(tiers) do
 		local a0 = (i - 1) / #tiers * math.pi * 2
-		local look = Config.EggFx.Enabled and Config.eggLook(t) or nil -- une seule Part par œuf (budget de Parts de la carte)
-		local egg = part({ Name = "CarouselEgg" .. t, Shape = Enum.PartType.Ball, Size = Vector3.new(3, 3.6, 3), Color = look and look.color or Config.TIERS[t].color, Material = look and Enum.Material[look.material] or Enum.Material.SmoothPlastic, CanCollide = false, CanTouch = false }, folder)
+		-- LOT TAILLE (retour Studio : « les œufs du carrousel sont des sphères ») : la VRAIE forme d'œuf, celle des emplacements et des nids : modèle
+		-- Blender de la rareté soudé à la Part (dressEgg, comme Builder.egg) ; sans modèle, une seule Part OVALE (SpecialMesh sphère 2,4 x 3,2 x 2,4, mêmes
+		-- proportions que Builder.egg, budget de Parts de la carte inchangé). Avant : une Part « Ball » (toujours une sphère parfaite). Aucune lumière propre ;
+		-- le halo de rareté est celui d'EggAura (client, plafonné). Reconstruit à l'arrivée des modèles (Builder.refreshCarousel). Le client fait
+		-- tourner la Part : le modèle soudé suit.
+		local look = Config.EggFx.Enabled and Config.eggLook(t) or nil
+		local egg = part({ Name = "CarouselEgg" .. t, Size = Vector3.new(2.4, 3.2, 2.4), Color = look and look.color or Config.TIERS[t].color, Material = look and Enum.Material[look.material] or Enum.Material.SmoothPlastic, CanCollide = false, CanTouch = false }, nil)
+		egg:SetAttribute("Tier", t)
+		CollectionService:AddTag(egg, "EggAura")
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = egg
+		if dress == true and dressEgg(egg, t) then -- jamais pendant Builder.build (budget de Parts de la carte compté juste après)
+			mesh:Destroy()
+		end
 		egg.CFrame = CFrame.new(C.x + math.cos(a0) * C.ringR, C.eggY, C.z + math.sin(a0) * C.ringR)
+		egg.Parent = folder
 		egg:SetAttribute("A0", a0)
 		egg:SetAttribute("R", C.ringR)
 		egg:SetAttribute("CX", C.x)
@@ -42847,6 +43080,29 @@ function Builder.carousel(world)
 		sign(egg, Config.TIERS[t].name .. (price > 0 and (" · " .. Config.fmt(price) .. " 🪙") or " · Robux"), Config.TIERS[t].color, 3.2, 200)
 	end
 	return folder
+end
+
+-- LOT TAILLE : reconstruit le carrousel quand les modèles d'œufs sont arrivés (au démarrage, Builder.build tourne avant le chargement : œufs procéduraux).
+-- Sans effet si aucun modèle d'œuf n'est disponible. Retourne true si reconstruit. Ne lève jamais d'erreur.
+function Builder.refreshCarousel()
+	local ok, done = pcall(function()
+		local world = Builder.carouselWorld
+		if not (world and world.Parent and eggAssets and eggAssets.cloneEgg) then
+			return false
+		end
+		local probe = eggAssets.cloneEgg(1)
+		if not probe then
+			return false
+		end
+		probe:Destroy()
+		local old = world:FindFirstChild("EggCarousel")
+		if old then
+			old:Destroy()
+		end
+		Builder.carousel(world, true)
+		return true
+	end)
+	return ok and done == true
 end
 
 -- Modules de sécurité d'une base (mission Monde) : dossier « Security » du modèle de la base. Un POSTE d'achat par module (devant la maison : z local Config.SECURITY.postZ,

@@ -1272,10 +1272,30 @@ Config.PET_HEIGHT_CAP = {
 	["Dragon de lave"] = 3.2, ["Léviathan"] = 3.2, ["Dragon de cristal"] = 3.2, ["Titan de l'orage"] = 3.2, ["Dragon céleste"] = 3.2,
 	["Baleine des étoiles"] = 3.2, ["Dragon squelette"] = 3.2, ["Minotaure"] = 3.2, ["Yéti"] = 3.2, ["Cerbère"] = 3.2, ["Manticore"] = 3.2,
 }
-function Config.petHeightCap(petIdx)
+-- LOT TAILLE (retour Studio « pets beaucoup trop grands ») : plafonds ABSOLUS par contexte, en studs, joueur R15 = 5. Source unique :
+--   base   : pets posés (maison, Parc des pets, salon du Château) : 2,7 (Commun, 54 %) -> 3,4 (Mythique et au-delà, 68 %), jamais > 3,5 (70 %) ;
+--   world  : tout pet visible dans le monde (suiveur, forme 2 comprise) : 2,7 (Commun) -> 4 (80 %, Mythique et au-delà) ;
+--   follower : suiveur = followerK x la hauteur posée, puis plafond `world`.
+-- Combat, éclosion et vitrines (ViewportFrame, cadrés par leur caméra) gardent leurs propres règles (BattleLayout, Hatch3DPlan).
+Config.PET_CEILING = { player = 5, low = 2.7, high = 3.4, highTier = 6, baseMax = 3.5, worldHigh = 4, followerK = 0.45 }
+function Config.petCeiling(ctx, tier)
+	local C = Config.PET_CEILING
+	local t = (type(tier) == "number" and tier == tier) and tier or 1
+	local k = math.min(math.max((t - 1) / math.max(C.highTier - 1, 1), 0), 1)
+	if ctx == "world" or ctx == "follower" then
+		return C.low + (C.worldHigh - C.low) * k
+	end
+	return math.min(C.low + (C.high - C.low) * k, C.baseMax)
+end
+
+function Config.petHeightCap(petIdx, tier)
 	local H = Config.Assets.targetHeights
 	local def = type(petIdx) == "number" and Config.PETS[petIdx] or nil
 	local c = def and Config.PET_HEIGHT_CAP[def.name] or H.petHard
+	local t = tier or (def and def.tier) or nil
+	if t then -- lot taille : plafond de la rareté (Commun 2,7 ... Mythique et au-delà 3,4)
+		c = math.min(c, Config.petCeiling("base", t))
+	end
 	return math.min(c, H.petHard)
 end
 
@@ -1291,7 +1311,7 @@ function Config.petTargetHeight(tier, sizeScale, petIdx)
 	local base = H.petMin + (H.petMax - H.petMin) * (t - 1) / (Config.TIER_COUNT - 1)
 	local k = (type(sizeScale) == "number" and sizeScale == sizeScale and sizeScale > 0) and sizeScale or 1
 	local raw = base * k
-	local cap = Config.petHeightCap(petIdx)
+	local cap = Config.petHeightCap(petIdx, t)
 	if raw > base then
 		local maxScale = 1
 		for _, z in ipairs(Config.SIZES) do
@@ -1315,6 +1335,21 @@ function Config.petEvolvedScale(petIdx, sizeScale)
 	end
 	local h = Config.petTargetHeight(def.tier, sizeScale, petIdx)
 	return math.max(1, math.min(k, Config.petHeightCap(petIdx) / h))
+end
+
+-- LOT TAILLE : FONCTION D'ÉCHELLE CENTRALE. Hauteur visée (studs) d'un pet dans un contexte : « base » (posé), « follower » (suiveur), « world ».
+-- form = 2 : forme évoluée (bornée par le plafond de l'espèce). Le résultat ne dépasse JAMAIS Config.petCeiling(ctx, rareté). Pur, testé.
+function Config.petHeight(ctx, petIdx, sizeScale, form)
+	local def = Config.PETS[petIdx]
+	local tier = def and def.tier or 1
+	local h = Config.petTargetHeight(tier, sizeScale, def and petIdx or nil)
+	if form == 2 and def then
+		h = h * Config.petEvolvedScale(petIdx, sizeScale)
+	end
+	if ctx == "follower" then
+		h = h * Config.PET_CEILING.followerK
+	end
+	return math.min(h, Config.petCeiling(ctx, tier))
 end
 
 -- Protection de l'œuf de rareté `tier` : Commun = nid à barrière, Rare/Épique = dôme de verre, Légendaire = cage, Mythique/Cosmique = cristaux.
