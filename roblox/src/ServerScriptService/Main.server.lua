@@ -2955,26 +2955,41 @@ end
 -- URL de l'icône PNG d'une clé (publiée par le chargement d'icônes au démarrage) ; nil tant qu'elle n'est pas prête.
 
 local function slowTick(dt)
-	eventStep(dt)
-	tele.ccu(Players:GetPlayers(), serverMode) -- lot 14 : fréquentation du serveur, 1 échantillon / 60 s au plus (Telemetry.ccu)
-	tele.step()
-	for _, n in ipairs(world.nests) do
-		if not n.egg then
-			n.rt -= dt
-			if n.rt <= 0 then
-				setNestEgg(n, wpick(Config.foldWeights(n.weights or Config.RIVALS[n.rival].weights)))
-			end
-		elseif os.clock() - (n.born or 0) > Lot7.Heist.CFG.staleSeconds then -- mission vol/gardiens : œuf intact trop longtemps (verrouillé pour les présents) : nouveau tirage
-			local held = false
-			for _, h in pairs(holds) do
-				if n.eggPart and h.prompt and h.prompt.Parent == n.eggPart then
-					held = true
+	-- Fiabilité serveur (audit #7) : chaque étape globale est isolée (pcall + K8.warn anti-spam) : une erreur d'événement, de télémétrie ou de nid
+	-- n'arrête plus les revenus, les éclosions et la régénération des joueurs (boucle par joueur plus bas, déjà protégée).
+	local okE, errE = pcall(eventStep, dt)
+	if not okE then
+		K8.warn("SlowTick", "eventStep : " .. tostring(errE))
+	end
+	local okTl, errTl = pcall(function()
+		tele.ccu(Players:GetPlayers(), serverMode) -- lot 14 : fréquentation du serveur, 1 échantillon / 60 s au plus (Telemetry.ccu)
+		tele.step()
+	end)
+	if not okTl then
+		K8.warn("SlowTick", "tele : " .. tostring(errTl))
+	end
+	local okN, errN = pcall(function()
+		for _, n in ipairs(world.nests) do
+			if not n.egg then
+				n.rt -= dt
+				if n.rt <= 0 then
+					setNestEgg(n, wpick(Config.foldWeights(n.weights or Config.RIVALS[n.rival].weights)))
+				end
+			elseif os.clock() - (n.born or 0) > Lot7.Heist.CFG.staleSeconds then -- mission vol/gardiens : œuf intact trop longtemps (verrouillé pour les présents) : nouveau tirage
+				local held = false
+				for _, h in pairs(holds) do
+					if n.eggPart and h.prompt and h.prompt.Parent == n.eggPart then
+						held = true
+					end
+				end
+				if not held then
+					setNestEgg(n, wpick(Config.foldWeights(n.weights or Config.RIVALS[n.rival].weights)))
 				end
 			end
-			if not held then
-				setNestEgg(n, wpick(Config.foldWeights(n.weights or Config.RIVALS[n.rival].weights)))
-			end
 		end
+	end)
+	if not okN then
+		K8.warn("SlowTick", "nids : " .. tostring(errN))
 	end
 	local now = os.time()
 	for player, s in pairs(sessions) do
@@ -3054,7 +3069,10 @@ RunService.Heartbeat:Connect(function(dt)
 	if K8.guardAcc >= 1 / (GC.stepHz or 30) then
 		local dg = K8.guardAcc
 		K8.guardAcc = 0
-		guardsStep(dg)
+		local okG, errG = pcall(guardsStep, dg) -- fiabilité serveur (audit #6) : une erreur des gardiens ne saute plus le reste du Heartbeat
+		if not okG then
+			K8.warn("Guards", tostring(errG))
+		end
 	end
 
 	acc4 += dt
@@ -3070,13 +3088,19 @@ RunService.Heartbeat:Connect(function(dt)
 	if acc3 >= Config.CASTLE.step then
 		local d3 = acc3
 		acc3 = 0
-		castleStep(d3)
+		local okC, errC = pcall(castleStep, d3)
+		if not okC then
+			K8.warn("Castle", tostring(errC))
+		end
 	end
 	acc2 += dt
 	if acc2 >= 0.25 then
 		local d2 = acc2
 		acc2 = 0
-		fastTick(d2)
+		local okF, errF = pcall(fastTick, d2)
+		if not okF then
+			K8.warn("FastTick", tostring(errF))
+		end
 		if Lot7.Hall.L then
 			local okH, errH = pcall(Lot7.Hall.step) -- mission vol/gardiens : anti-coincé du salon du Château (4 fois par seconde)
 			if not okH then
@@ -3088,7 +3112,10 @@ RunService.Heartbeat:Connect(function(dt)
 	if acc1 >= 1 then
 		local d1 = acc1
 		acc1 = 0
-		slowTick(d1)
+		local okS, errS = pcall(slowTick, d1)
+		if not okS then
+			K8.warn("SlowTick", tostring(errS))
+		end
 	end
 end)
 
@@ -4314,7 +4341,16 @@ task.spawn(function() -- tour limité à 10 s : action par défaut (attaque)
 		for _, s in pairs(sessions) do
 			local bt = s.battle
 			if bt and not bt.duel and os.clock() > bt.deadline then -- lot 13 : les duels ont leur propre minuteur (L15.duel)
-				pcall(battleStep, s, { kind = "attack" })
+				local okB, errB = pcall(battleStep, s, { kind = "attack" })
+				if not okB then -- fiabilité serveur (audit #8) : tour par défaut en erreur : combat clos (sinon joueur « en combat » indéfiniment, une erreur par seconde)
+					K8.warn("Battle", "tour par défaut : " .. tostring(errB))
+					if s.battle == bt then
+						s.battle = nil
+						pcall(function()
+							RBattle:FireClient(s.player, { k = "end", win = false, rewards = {}, best = s.data.battle.best, floor = 0 })
+						end)
+					end
+				end
 			end
 		end
 	end
@@ -7173,9 +7209,19 @@ local function onJoin(player)
 		end
 	end
 
+	-- Fiabilité serveur (audit #3) : UserOwnsGamePassAsync, PolicyService et le lot 16 attendent le réseau ; un départ pendant ces attentes arrête l'arrivée.
+	if sessions[player] ~= s or not player.Parent then
+		return -- parti pendant l'attente réseau : PlayerRemoving a déjà sauvegardé et libéré la base (rien à reconstruire)
+	end
 	Lot7.restoreBuffs(s) -- pluie de pièces offerte par ce joueur sur un serveur fermé depuis : le temps restant est rendu une fois
 	Lot7.fetchPolicy(s) -- offres à hasard : masquées et refusées tant que PolicyService n'a pas confirmé qu'elles sont permises
+	if sessions[player] ~= s or not player.Parent then
+		return -- parti pendant l'attente (audit #3)
+	end
 	Lot7.L16.join(s) -- lot 16 : passe de combat (saison à jour, récapitulatif), offres contextuelles, version publiée (télémétrie)
+	if sessions[player] ~= s or not player.Parent then
+		return -- parti pendant l'attente (audit #3)
+	end
 	s.baseLevel = levelOf(s) -- le revenu (gains hors ligne compris) dépend du niveau de maison ; la base est construite plus bas par applyBase
 	-- gains hors-ligne (les œufs éclosent seuls grâce aux horodatages)
 	local away = math.clamp(os.time() - d.last, 0, Config.IDLE.offlineMaxSeconds)
@@ -7191,6 +7237,9 @@ local function onJoin(player)
 	pvpState(s) -- nouvelle saison : récompense de la précédente et remise à zéro douce
 	if serverMode == "ranked" then
 		Lot7.Live.arenaJoin(s, okJ and joinData or nil) -- lot 14 : joueur du match (sinon renvoyé chez lui)
+	end
+	if sessions[player] ~= s or not player.Parent then
+		return -- parti pendant l'attente (audit #3)
 	end
 	applyBase(s, false)
 	updateSign(s)
@@ -7324,35 +7373,54 @@ Players.PlayerRemoving:Connect(function(player)
 	if not s then
 		return
 	end
+	-- Fiabilité serveur (audit #2) : posé DÈS LA PREMIÈRE LIGNE (avant les crochets et l'attente du calendrier) : une reconnexion rapide sur ce serveur attend
+	-- la fin de la sauvegarde de départ au lieu de charger l'autosave précédente (retour en arrière ou duplication avec les échanges).
+	leavingSave[player.UserId] = true
 	s.leaving = true -- l'autosave ne doit plus reprendre le verrou de session après ce point
-	L15.duelLeave(s) -- lot 13 : duel en cours = forfait (défaite comptée dans le profil AVANT la sauvegarde ci-dessous), défis retirés
-	do -- lot 9b : une réclamation du calendrier en cours (sauvegarde puis octroi) se termine AVANT la sauvegarde de départ
+	-- Fiabilité serveur (audit #1) : chaque crochet de départ est isolé (pcall + K8.warn) : une erreur dans l'un d'eux ne saute plus la sauvegarde, la libération
+	-- de la base ni le retrait de la session (sinon : verrou gardé 120 s, base « occupée », et après 5 incidents plus aucune base libre : « Serveur plein »).
+	local function step(tag, fn, ...)
+		local ok, err = pcall(fn, ...)
+		if not ok then
+			K8.warn("Leave", tag .. " : " .. tostring(err))
+		end
+	end
+	step("duelLeave", L15.duelLeave, s) -- lot 13 : duel en cours = forfait (défaite comptée dans le profil AVANT la sauvegarde ci-dessous), défis retirés
+	step("calBusy", function() -- lot 9b : une réclamation du calendrier en cours (sauvegarde puis octroi) se termine AVANT la sauvegarde de départ
 		local t0 = os.clock()
 		while s.calBusy and os.clock() - t0 < 15 do
 			task.wait(0.1)
 		end
-	end
-	K8.Kiosk.forget(player) -- lot 8B : pause du kiosque (table à clés faibles : facultatif)
-	K8.Sellers.forget(player) -- lot 16 : pause des vendeurs
-	Lot7.L16.leave(s) -- lot 16 : état des offres et des pauses du joueur libéré (aucune fuite)
+	end)
+	step("Kiosk.forget", K8.Kiosk.forget, player) -- lot 8B : pause du kiosque (table à clés faibles : facultatif)
+	step("Sellers.forget", K8.Sellers.forget, player) -- lot 16 : pause des vendeurs
+	step("L16.leave", Lot7.L16.leave, s) -- lot 16 : état des offres et des pauses du joueur libéré (aucune fuite)
 	L15.books[player] = nil -- lot 15 : carnet d'offres libéré (pas de fuite mémoire) ; les compteurs du profil restent (aucune rencontre relancée en se reconnectant)
-	tele.log(player, "session_length", os.clock() - (s.joinClock or os.clock()))
-	tele.flush(player)
-	Lot7.Live.onLeave(s) -- lot 14 : retrait de la file ; combat en direct en cours = forfait écrit dans le profil AVANT la sauvegarde ci-dessous
-	Lot7.onLeave(s) -- annule tout vol de corbeau en cours (jeton rendu au voleur AVANT la sauvegarde), vide les états du joueur
-	dropCarry(s)
-	clearFollowers(s)
+	step("tele", function()
+		tele.log(player, "session_length", os.clock() - (s.joinClock or os.clock()))
+		tele.flush(player)
+	end)
+	step("Live.onLeave", Lot7.Live.onLeave, s) -- lot 14 : retrait de la file ; combat en direct en cours = forfait écrit dans le profil AVANT la sauvegarde ci-dessous
+	step("onLeave", Lot7.onLeave, s) -- annule tout vol de corbeau en cours (jeton rendu au voleur AVANT la sauvegarde), vide les états du joueur
+	step("dropCarry", dropCarry, s)
+	step("clearFollowers", clearFollowers, s)
 	holds[player] = nil
+	-- Fin TOUJOURS exécutée : sauvegarde (libère le verrou), base libérée, session retirée.
 	if not s.noSave then
-		leavingSave[player.UserId] = true
-		local okSave = Data.save(player, s.data, true) -- libère le verrou
-		if not okSave then
+		local okCall, okSave = pcall(Data.save, player, s.data, true) -- libère le verrou
+		if not (okCall and okSave) then
+			if not okCall then
+				K8.warn("Leave", "Data.save : " .. tostring(okSave))
+			end
 			saveLater(player, s.data) -- DataStore en panne ou lent : on réessaie en arrière-plan (la progression n'est pas perdue)
 		end
-		leavingSave[player.UserId] = nil
-		Data.submit(player, s.data)
+		step("submit", Data.submit, player, s.data)
 	end
-	releasePlot(s)
+	leavingSave[player.UserId] = nil -- retiré seulement après la sauvegarde (ou sa mise en attente : pendingSaves, repris au chargement)
+	step("releasePlot", releasePlot, s)
+	if s.plot and s.plot.owner == player then
+		s.plot.owner = nil -- libération partielle (erreur dans releasePlot) : la base redevient au moins attribuable
+	end
 	sessions[player] = nil
 end)
 

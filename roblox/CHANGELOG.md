@@ -10,6 +10,18 @@ Citation : « Plus les pets sont rares, plus ils rapportent de pièces, plus ils
 2. **Force en combat** : `Battle.STATS[r]`, puissance pv + 3 x attaque + 2 x vitesse strictement croissante, x1,25 au moins ; profils tank / attaquant / rapide / équilibré, écart de 8 à 15 % dans une rareté, le plus fort d'une rareté sous le plus faible de la suivante. Tests « Règle (2) ». Rien d'achetable ne touche ces stats.
 3. **Pièces contre Robux** : tout article payable aux deux est plus cher et plus long en pièces : pour le débutant, temps de gain en pièces entre 4 et 12 fois le « temps Robux » (prix en R$ x `Config.PRICING_REF.secondsPerRobux`, taux du Sac de pièces : 20 min de revenu pour 99 R$ = 12,1 s par R$) ; jamais inatteignable. Les œufs Secret (1 499 R$), Exclusif (3 499 R$) et Divin (6 999 R$) sont vendus en Robux à prix fixe et rareté FIXE ; depuis le lot 18 ils sont GARANTIS (créature choisie avant paiement, `random = false`) ; aucun avantage de combat acheté. Tests « Règle (3) ».
 
+## FIABILITÉ SERVEUR (2026-12-12, branche `claude/server-reliab-k7q2`) : rien n'a été joué dans Studio
+
+Correctifs d'un audit de fiabilité serveur (chaque point vérifié dans le code avant correction) :
+- **#1 PlayerRemoving** : chaque crochet de départ (duelLeave, attente du calendrier, Kiosk/Sellers.forget, L16.leave, télémétrie, Live.onLeave, onLeave, dropCarry, clearFollowers) est isolé (pcall + `K8.warn("Leave", ...)`). Data.save (lui aussi sous pcall, saveLater en cas d'échec), releasePlot et `sessions[player] = nil` s'exécutent toujours ; si releasePlot échoue, `plot.owner` est quand même remis à nil.
+- **#2** `leavingSave[uid]` posé dès la première ligne de PlayerRemoving, retiré seulement après la sauvegarde de départ (ou sa mise en attente saveLater) : une reconnexion rapide attend la sauvegarde au lieu de charger l'autosave précédente.
+- **#3 onJoin** : après chaque attente réseau (UserOwnsGamePassAsync, fetchPolicy, L16.join, arène classée), `if sessions[player] ~= s or not player.Parent then return end` : plus de maison reconstruite sur une base libérée.
+- **#4 Data.save** : une sauvegarde sans release (autosave lente, reçu) arrivée après le début de la sauvegarde de départ ou après le départ du joueur écrit SANS verrou (table `released`, remise à zéro par le prochain Data.load réussi ; objet Player sans parent).
+- **#6/#7 Heartbeat** : guardsStep, castleStep, fastTick, slowTick sous pcall + K8.warn ; dans slowTick, eventStep, télémétrie et boucle des nids isolés aussi.
+- **#8** tour par défaut d'un combat en erreur : journalisé, `s.battle` vidé et `{ k = "end" }` envoyé au client.
+- **#17** cache des noms des classements (Data.lua) borné à 200 entrées.
+- Tests : `tests/fiabilite_serveur.luau` (23 assertions, vrai Main + Data dans le runtime factice, aussi `python3 roblox/tests/run_fiabilite_serveur.py`) ; mutation : avec l'ancien code, 15 assertions sur 23 échouent.
+
 ## PERF CLIENT ET HUB (2026-12-12, branche `claude/perf-client-6fc935`) : rien n'a été vu dans Studio
 
 - Niveau de détail par distance à la caméra (`Culling.lodTier` / `Culling.lodDue`, pur et testé ; `Config.AnimLod = { near = 90, far = 220, every = 4 }`) : sous 90 studs chaque image, jusqu'à 220 une image sur 4 (étalée), au-delà figé. Appliqué aux pets « Bob » (Client, #9), aux œufs EggShake (#10 : un œuf qui sort de portée est remis une fois à sa pose de repos ; écriture sous `run("eggWrite")` au lieu d'un pcall muet), aux marqueurs Interactive, à la pulsation des barrières de zone et au carrousel (#11, sous `run`). L'état ouvert/fermé des barrières (collision locale) n'est jamais filtré ; en cas d'erreur, warn puis nouvel essai toutes les 5 s (jamais coupé pour de bon).

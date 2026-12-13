@@ -11,6 +11,10 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0sexdecies. Fiabilité serveur (2026-12-12) : rien n'a été joué dans Studio
+- [ ] **Départ et retour rapides** (Studio, Test > Serveur local, 2 joueurs, API DataStore activée) : gagne des pièces, quitte, rejoins dans les 5 s : tes pièces doivent être celles du départ (jamais celles d'une minute avant). Répète 6 fois de suite : la base doit toujours se libérer et un nouveau joueur doit toujours en trouver une (aucun « Serveur plein » à moins de 5 joueurs).
+- [ ] **Départ pendant le chargement** : rejoins puis quitte aussitôt (avant l'apparition de ta maison) : aucune maison fantôme ne doit rester sur une base libre.
+
 ## 0quindecies. Perf client et hub (2026-12-12) : rien n'a été vu dans Studio
 
 - [ ] **À regarder dans Studio** : près de ta base, les pets respirent et les œufs sautent/tremblent comme avant ; en t'éloignant (> 90 studs), ils bougent un peu moins souvent, puis se figent au-delà de 220 studs ; en revenant, tout reprend. Les barrières de zone verrouillées pulsent quand tu es proche et deviennent traversables dès le chapitre réussi. Une lumière éteinte par le jeu dans un domaine lointain ne se rallume pas en y revenant.
