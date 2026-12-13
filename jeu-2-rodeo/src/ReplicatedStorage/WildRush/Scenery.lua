@@ -11,7 +11,11 @@
 --   2  plaine hors couloirs : arbres voxel (acacias, baobabs), termitieres en escalier, rochers, colonnes... entre la borne
 --      du joueur (Scenery.Field) et le pied de la falaise
 --   3  sommet des falaises : arbres et rochers sur la terrasse d'herbe
---   4  horizon : anneau de montagnes qui suit le joueur (Scenery.horizon)
+--   4  horizon : anneau de montagnes qui suit le joueur (Scenery.horizon) ; lointain (Scenery.farLands, v95) : plaine basse
+--      au-dela des falaises (|x| >= FarInner) et collines, recycles autour du joueur (aucun vide derriere les terrasses)
+-- v95 (R10, « qualite graphique des courses moyenne ») : bordures herbeuses au pied des falaises (Verge), traces de galop
+-- (Trail), plaine plus dense et terrasses habitees, variete par ile avec les modeles Blender approuves ; budget PC releve
+-- de 400 a 600 pieces (mobile inchange : 180).
 -- Aucun objet des plans 2, 3 et 5 n'entre dans la zone de jeu (|x| < Scenery.Field) : voir tests/environment.luau.
 local Segments
 local GameConfig
@@ -55,9 +59,31 @@ Scenery.Ahead = 2
 
 -- BUDGETS --------------------------------------------------------------------------------------------------------
 -- Parts : pieces de decor vivantes en meme temps (falaises, sol et horizon compris). Tris : estimation.
+-- FarTiles = dalles de plaine lointaine par cote (Scenery.farLands), FarAhead = avance de leur fenetre devant le joueur,
+-- Hills = collines lointaines (2 cotes confondus).
 Scenery.Budgets = {
-	High = { Parts = 400, Tris = 60000, PerFrame = 25, Cull = 520, Horizon = 8, HorizonKind = "Mountain" },
-	Low = { Parts = 180, Tris = 25000, PerFrame = 12, Cull = 330, Horizon = 5, HorizonKind = "MountainLow" },
+	High = {
+		Parts = 600,
+		Tris = 60000,
+		PerFrame = 25,
+		Cull = 520,
+		Horizon = 8,
+		HorizonKind = "Mountain",
+		FarTiles = 4,
+		FarAhead = 450,
+		Hills = 8,
+	},
+	Low = {
+		Parts = 180,
+		Tris = 25000,
+		PerFrame = 12,
+		Cull = 330,
+		Horizon = 5,
+		HorizonKind = "MountainLow",
+		FarTiles = 3,
+		FarAhead = 330,
+		Hills = 0,
+	},
 }
 Scenery.ShapeTris = { Block = 12, Cyl = 80, Ball = 600 } -- estimations (a mesurer dans Studio)
 Scenery.MaxAssetParts = 8 -- un modele approuve plus lourd n'est jamais pose en masse (repli procedural)
@@ -216,7 +242,7 @@ end
 Scenery.Biomes = {
 	-- Savane : falaises rouge-brun et orange en strates, herbe vert clair au sommet, acacias et baobabs voxel, termitieres.
 	Savanna = {
-		Ground = ground("Savanna", { 150, 150, 70 }, nil, { 160, 140, 72 }),
+		Ground = ground("Savanna", { 150, 150, 70 }, nil, { 150, 168, 82 }), -- bordure herbeuse au pied des falaises
 		Palette = palette({
 			Leaf = { 150, 200, 86 }, -- vert tendre des houppiers voxel
 			Leaf2 = { 126, 178, 72 },
@@ -236,7 +262,7 @@ Scenery.Biomes = {
 			WallTop = { 160, 206, 100 },
 			Pebble = { 172, 86, 58 },
 		}),
-		Plane1 = { { "Pebble", 5 }, { "Tuft", 3 }, { "GrassTuft", 1 } },
+		Plane1 = { { "Pebble", 5 }, { "Tuft", 3 }, { "GrassTuft", 3 } },
 		Plane2 = {
 			{ "AcaciaA", 3 },
 			{ "AcaciaB", 3 },
@@ -250,9 +276,11 @@ Scenery.Biomes = {
 			{ "Fence", 1 },
 			{ "Haybales", 1 },
 			{ "Sign", 1 },
+			{ "Bush", 2 }, -- v95 : buissons (modele bush) entre les acacias
 		},
 		Plane3 = {
 			{ "AcaciaSmall", 3 },
+			{ "AcaciaA", 2 }, -- v95 : acacias approuves sur la terrasse (silhouettes sur le ciel)
 			{ "DryBush", 2 },
 			{ "TermiteMound", 1 },
 			{ "VultureMound", 1 },
@@ -283,6 +311,7 @@ Scenery.Biomes = {
 			Pebble = "pebbles",
 			TermiteSmall = "termite_small",
 			TermiteTall = "termite_tall",
+			Bush = "bush",
 		},
 	},
 	-- Jungle : parois vertes et vegetales, lianes, arbres denses.
@@ -307,7 +336,7 @@ Scenery.Biomes = {
 			Vine = { 44, 96, 44 },
 			Pebble = { 112, 104, 88 },
 		}),
-		Plane1 = { { "Tuft", 4 }, { "Fern", 3 }, { "Pebble", 2 } },
+		Plane1 = { { "Tuft", 4 }, { "Fern", 3 }, { "Pebble", 2 }, { "GrassTuft", 3 } },
 		Plane2 = {
 			{ "JungleTree", 4 },
 			{ "JungleTreeTall", 3 },
@@ -316,12 +345,18 @@ Scenery.Biomes = {
 			{ "Crates", 1 },
 			{ "Barrel", 1 },
 		},
-		Plane3 = { { "JungleTree", 3 }, { "Bush", 2 }, { "GroundTile", 1 } },
+		Plane3 = { { "JungleTree", 3 }, { "Bush", 2 }, { "GroundTile", 1 }, { "JungleTreeTall", 2 } },
 		Dense = 1.6,
 		Vines = true,
 		PropAssets = { Crates = "crates", Barrel = "barrel" },
 		Tile = "grass",
-		Assets = { RockBig = "rock_a", RockSmall = "rock_b", JungleTreeTall = "palm", Bush = "bush" },
+		Assets = {
+			RockBig = "rock_a",
+			RockSmall = "rock_b",
+			JungleTreeTall = "palm",
+			Bush = "bush",
+			GrassTuft = "grass_tuft", -- v95 : herbes approuvees (les cailloux restent proceduraux : teinte de la jungle)
+		},
 	},
 	-- Montagnes glacees : roche grise bleutee en strates, neige au sommet, epiceas, pics de glace.
 	Glacier = {
@@ -445,12 +480,20 @@ Scenery.Biomes = {
 			Pebble = { 204, 188, 152 },
 		}),
 		Plane1 = { { "Pebble", 4 }, { "Tuft", 3 }, { "GrassTuft", 1 } },
-		Plane2 = { { "Pillar", 4 }, { "AcaciaSmall", 3 }, { "Arch", 2 }, { "RockBig", 1 }, { "Barrels", 1 } },
-		Plane3 = { { "Pillar", 2 }, { "AcaciaSmall", 3 }, { "GroundTile", 2 } },
+		Plane2 = {
+			{ "Pillar", 4 },
+			{ "AcaciaSmall", 3 },
+			{ "Arch", 2 },
+			{ "RockBig", 1 },
+			{ "Barrels", 1 },
+			{ "Bush", 2 }, -- v95 : maquis (modele bush) et cypres (modele pine)
+			{ "Pine", 1 },
+		},
+		Plane3 = { { "Pillar", 2 }, { "AcaciaSmall", 3 }, { "GroundTile", 2 }, { "Bush", 2 } },
 		Dense = 1,
 		PropAssets = { Barrels = "barrels" },
 		Tile = "grass",
-		Assets = { GrassTuft = "grass_tuft", Pebble = "pebbles" },
+		Assets = { GrassTuft = "grass_tuft", Pebble = "pebbles", Bush = "bush", Pine = "pine" },
 	},
 	-- Antique, Grande Muraille : pierre claire en strates (gradins de la muraille), herbe jade, bambous et pins.
 	GreatWall = {
@@ -483,7 +526,7 @@ Scenery.Biomes = {
 			{ "Flag", 1 },
 			{ "Lantern", 1 },
 		},
-		Plane3 = { { "Mesa", 2 }, { "Pine", 3 }, { "Cherry", 1 }, { "GroundTile", 1 } },
+		Plane3 = { { "Mesa", 2 }, { "Pine", 3 }, { "Cherry", 1 }, { "GroundTile", 1 }, { "Bush", 1 } },
 		Dense = 1,
 		PropAssets = { Flag = "flag", Lantern = "lantern" },
 		Tile = "grass",
@@ -492,6 +535,7 @@ Scenery.Biomes = {
 			RockSmall = "rock_b",
 			Pine = "pine",
 			Cherry = "cherry",
+			Bush = "bush",
 			GrassTuft = "grass_tuft",
 			Pebble = "pebbles",
 		},
@@ -1067,6 +1111,33 @@ K.Crack = {
 	},
 }
 
+-- v95 : traces de galop (deux bandes de terre tassee, au ras du sol, sous les fissures et les taches d'herbe)
+K.Trail = {
+	Plane = 0,
+	Flat = true,
+	Aligned = true, -- toujours dans l'axe de la course
+	Scale = { 0.8, 1.3 },
+	Parts = {
+		P("Block", { -0.9, 0.0125, 0 }, { 1.1, 0.025, 16 }, nil, "Dark"),
+		P("Block", { 0.9, 0.0125, 2.5 }, { 1.1, 0.025, 13 }, nil, "Dark"),
+	},
+}
+-- v95 : bordure herbeuse au pied des falaises (bloc Box plat : largeur et longueur portees par l'objet, dessus 6 cm)
+K.Verge = { Plane = 0, Flat = true, Box = true, Parts = { P("Block", { 0, 0, 0 }, { 1, 1, 1 }, nil, "Verge") } }
+Scenery.VergeWidth = 3.2
+Scenery.VergeTop = 0.06
+
+-- plan 4 (v95) : lointain. Plaine basse au-dela des falaises (Box : dalles <= 190 studs, jamais « geantes » pour
+-- RenderDiag) et collines arrondies posees dessus.
+K.FarLand = { Plane = 4, Box = true, Parts = { P("Block", { 0, 0, 0 }, { 1, 1, 1 }, nil, "Hill") } }
+K.Hill = {
+	Plane = 4,
+	Parts = {
+		P("Block", { 0, 4, 0 }, { 44, 8, 36 }, nil, "Hill"),
+		P("Block", { 2, 10, -2 }, { 26, 6, 22 }, nil, "WallTop"),
+	},
+}
+
 -- plan 5 : falaises (blocs Box : taille et couleur portees par l'objet)
 K.WallBlock = { Plane = 5, Box = true, Parts = { P("Block", { 0, 0, 0 }, { 1, 1, 1 }, nil, "Wall1") } }
 K.WallTop = { Plane = 5, Box = true, Parts = { P("Block", { 0, 0, 0 }, { 1, 1, 1 }, nil, "WallTop") } }
@@ -1090,6 +1161,32 @@ for name, kind in pairs(K) do
 	kind.Tiny = kind.Plane == 1 and h * kind.Scale[2] <= Scenery.TinyHeight and r * kind.Scale[2] <= Scenery.TinyReach
 end
 Scenery.Kinds = K
+
+-- Accents (props du lot art3, tuiles, termitieres et cerisiers isoles) : au plus MaxAccents par segment, plaine et sommet
+-- confondus (v95 : la plaine plus dense reste sobre ; au-dela, on retire un type de vegetation / roche).
+Scenery.MaxAccents = 5
+for _, name in ipairs({
+	"TermiteSmall",
+	"TermiteTall",
+	"Cherry",
+	"Barrels",
+	"Crates",
+	"Haybales",
+	"Fence",
+	"Sign",
+	"Campfire",
+	"Minecart",
+	"Cart",
+	"Flag",
+	"GroundTile",
+	"Lantern",
+	"Barrel",
+	"Crate",
+	"FenceCorner",
+	"Rails",
+}) do
+	K[name].Accent = true
+end
 
 -- Pieces et triangles d'un objet.
 function Scenery.partsOf(item): number
@@ -1188,10 +1285,13 @@ function Scenery.ringSize(): number
 	return Scenery.Behind + Scenery.Ahead + 1
 end
 
+-- Horizon = anneau de montagnes + lointain v95 (dalles de plaine lointaine des deux cotes, collines).
 local function horizonCost(quality: string)
 	local b = Scenery.Budgets[quality]
 	local kind = K[b.HorizonKind]
-	return b.Horizon * #kind.Parts, b.Horizon * kind.Tris
+	local farParts = 2 * (b.FarTiles or 0) + (b.Hills or 0) * #K.Hill.Parts
+	local farTris = 2 * (b.FarTiles or 0) * 12 + (b.Hills or 0) * K.Hill.Tris
+	return b.Horizon * #kind.Parts + farParts, b.Horizon * kind.Tris + farTris
 end
 
 -- Pieces et triangles autorises par segment (anneau de segments vivants, horizon deduit).
@@ -1249,13 +1349,46 @@ end
 
 -- Densites par qualite : Plain = objets du plan 2 par cote, Tiny = details du plan 1 (toute la plaine), Top = objets
 -- du plan 3 par cote, Patches / Cracks = dalles de sol, Vines = chance d'une liane par tranche de paroi (si le biome en a).
+-- v95 : Trails = traces de galop par segment ; Verge = bordure herbeuse au pied de chaque tranche de falaise.
 local DENSITY = {
-	High = { Plain = { 2, 3 }, Tiny = { 4, 6 }, Top = { 0, 1 }, Patches = 3, Cracks = 2, Vines = 0.5 },
-	Low = { Plain = { 1, 2 }, Tiny = { 2, 3 }, Top = { 0, 0 }, Patches = 1, Cracks = 1, Vines = 0 },
+	High = {
+		Plain = { 3, 4 },
+		Tiny = { 8, 12 },
+		Top = { 1, 2 },
+		Patches = 4,
+		Cracks = 2,
+		Vines = 0.5,
+		Trails = 2,
+		Verge = true,
+	},
+	Low = {
+		Plain = { 1, 2 },
+		Tiny = { 2, 3 },
+		Top = { 0, 0 },
+		Patches = 1,
+		Cracks = 1,
+		Vines = 0,
+		Trails = 0,
+		Verge = true,
+	},
 }
 Scenery.Density = DENSITY
 
 local TIER_COLORS = { "Wall1", "Wall2", "Wall3" }
+
+-- Tirage d'un type avec plafond d'accents : un accent au-dela du plafond est retire (3 essais), sinon nil (rien pose).
+local function pickCapped(list, rng, accents)
+	for _ = 1, 4 do
+		local name = pickWeighted(list, rng)
+		if not K[name].Accent or accents.N < Scenery.MaxAccents then
+			if K[name].Accent then
+				accents.N += 1
+			end
+			return name
+		end
+	end
+	return nil
+end
 
 local function overlaps(placed, x, z, rx, rz)
 	for _, o in ipairs(placed) do
@@ -1295,7 +1428,7 @@ function Scenery.segmentPlan(seed: number, index: number, cfg, opts)
 	for _, b in ipairs(Canyon.closingBlocks(seed, index, c, quality, closeAt)) do
 		table.insert(blocks, b)
 	end
-	local walls, tops, vines = {}, {}, {}
+	local walls, tops, vines, verges = {}, {}, {}, {}
 	do
 		local rng = newRng(seed, index, 3)
 		for _, b in ipairs(blocks) do
@@ -1326,6 +1459,32 @@ function Scenery.segmentPlan(seed: number, index: number, cfg, opts)
 				Block = b,
 			}
 			table.insert(isTop and tops or walls, item)
+			-- v95 : bordure herbeuse au pied de la premiere strate (cote plaine), toujours devant le mur (jamais dedans)
+			if dens.Verge and b.Tier == 1 and b.Side ~= 0 then
+				local inner = Canyon.innerOver(blocks, b.Side, b.D0, b.D1)
+				if inner < math.huge then
+					local vw = Scenery.VergeWidth
+					table.insert(verges, {
+						Kind = "Verge",
+						Plane = 0,
+						Zone = ownZone,
+						Side = b.Side,
+						X = b.Side * (inner - vw / 2 - 0.02),
+						Z = -(b.D0 + b.D1) / 2,
+						Y = 0,
+						Rot = 0,
+						Scale = 1,
+						Shade = 0.94 + 0.12 * rng:NextNumber(),
+						W = vw,
+						H = Scenery.VergeTop,
+						D = d,
+						Top = Scenery.VergeTop,
+						Rx = vw / 2,
+						Rz = d / 2,
+						Color = "Verge",
+					})
+				end
+			end
 			-- lianes : sur la premiere strate, cote plaine (bande fine collee a la paroi)
 			if ownBiome.Vines and b.Tier == 1 and b.Side ~= 0 and rng:NextNumber() < dens.Vines then
 				local h = b.Top * (0.45 + 0.25 * rng:NextNumber())
@@ -1357,6 +1516,7 @@ function Scenery.segmentPlan(seed: number, index: number, cfg, opts)
 	-- 2. plaine hors couloirs : entre Field et le pied de la falaise de chaque cote
 	local plain = {}
 	local placedSide = { [-1] = {}, [1] = {} }
+	local accents = { N = 0 }
 	for si, side in ipairs({ -1, 1 }) do
 		local rng = newRng(seed, index, 20 + si)
 		local range = dens.Plain
@@ -1365,7 +1525,7 @@ function Scenery.segmentPlan(seed: number, index: number, cfg, opts)
 			local off0 = rng:NextNumber() * L
 			local zone = blendedZone(index, off0, zones, c, rng:NextNumber())
 			local biome = Scenery.Biomes[zone]
-			local name = pickWeighted(biome.Plane2, rng)
+			local name = pickCapped(biome.Plane2, rng, accents) or "RockBig"
 			local kind = K[name]
 			local scale = kind.Scale[1] + (kind.Scale[2] - kind.Scale[1]) * rng:NextNumber()
 			local rot = rng:NextInteger(0, 3) * math.pi / 2
@@ -1428,7 +1588,7 @@ function Scenery.segmentPlan(seed: number, index: number, cfg, opts)
 				end
 				local t = candidates[rng:NextInteger(1, #candidates)]
 				local b = t.Block
-				local name = pickWeighted(ownBiome.Plane3, rng)
+				local name = pickCapped(ownBiome.Plane3, rng, accents) or "RockBig"
 				local kind = K[name]
 				local scale = kind.Scale[1] + (kind.Scale[2] - kind.Scale[1]) * rng:NextNumber()
 				scale = math.min(scale, ((b.D1 - b.D0) / 2 - 0.5) / kind.R)
@@ -1456,6 +1616,14 @@ function Scenery.segmentPlan(seed: number, index: number, cfg, opts)
 	end
 
 	-- 0 et 1. sol : taches d'herbe, fissures, cailloux et touffes (n'importe ou dans la plaine, jamais sous une falaise)
+	-- quart de tour aleatoire ; un type Aligned (traces de galop) reste dans l'axe de la course (0 ou demi-tour)
+	local function floorRot(kind, rng)
+		local q = rng:NextInteger(0, 3)
+		if kind.Aligned then
+			q = (q % 2) * 2
+		end
+		return q * math.pi / 2
+	end
 	local function placeFloor(list, kindName, rng, plane, zoneRoll)
 		local kind = K[kindName]
 		local scale = kind.Scale[1] + (kind.Scale[2] - kind.Scale[1]) * rng:NextNumber()
@@ -1477,14 +1645,14 @@ function Scenery.segmentPlan(seed: number, index: number, cfg, opts)
 			X = lo + rng:NextNumber() * (hi - lo),
 			Z = zpos(off),
 			Y = 0,
-			Rot = rng:NextInteger(0, 3) * math.pi / 2,
+			Rot = floorRot(kind, rng),
 			Scale = scale,
 			Shade = 0.95 + 0.1 * rng:NextNumber(),
 			Rx = r,
 			Rz = r,
 		})
 	end
-	local patches, cracks, tiny = {}, {}, {}
+	local patches, cracks, tiny, trails = {}, {}, {}, {}
 	do
 		local rng = newRng(seed, index, 40)
 		for _ = 1, dens.Patches do
@@ -1492,6 +1660,10 @@ function Scenery.segmentPlan(seed: number, index: number, cfg, opts)
 		end
 		for _ = 1, dens.Cracks do
 			placeFloor(cracks, "Crack", rng, 0, rng:NextNumber())
+		end
+		local trng = newRng(seed, index, 41) -- graine propre : les autres dalles restent celles d'avant v95
+		for _ = 1, dens.Trails or 0 do
+			placeFloor(trails, "Trail", trng, 0, trng:NextNumber())
 		end
 		local n = rng:NextInteger(dens.Tiny[1], dens.Tiny[2])
 		for _ = 1, n do
@@ -1519,10 +1691,12 @@ function Scenery.segmentPlan(seed: number, index: number, cfg, opts)
 	try(walls)
 	try(tops)
 	try(plain)
+	try(verges)
 	try(patches)
 	try(cracks)
-	try(tiny)
 	try(summit)
+	try(tiny)
+	try(trails)
 	try(vines)
 	return items
 end
@@ -1550,6 +1724,86 @@ end
 
 function Scenery.horizonCost(quality: string)
 	return horizonCost(quality)
+end
+
+-- LOINTAIN (v95) ------------------------------------------------------------------------------------------------------------
+-- Plaine basse au-dela des falaises (|x| >= FarInner, dessus a FarY : sous le sommet le plus bas des falaises, donc cachee
+-- sous les terrasses la ou elles existent) et collines posees dessus. Les objets sont ANCRES dans le monde et recycles :
+-- leur Z suit une grille de periode Period autour du joueur (Scenery.wrapZ), sans glisser avec lui.
+Scenery.Far = {
+	Inner = 148, -- bord interieur de la plaine lointaine (falaises : Outer = 150)
+	Tile = 190, -- cote d'une dalle (< RenderDiag.GiantSize = 200)
+	Y = 9, -- dessus de la plaine lointaine (< Canyon.CONFIG.HMin = 14)
+	Thick = 2,
+	HillMin = 176, -- |x| des collines
+	HillMax = 300,
+	HillPeriod = 640,
+}
+
+-- Couleur d'une piece du lointain : couleur de la zone melangee a la teinte des montagnes (Far2) : perspective
+-- atmospherique sans brume (la brume de course reste plafonnee, LightingProfiles.RunCaps).
+Scenery.FarMix = 0.25
+function Scenery.farColor(zone: string, key: string, shade: number?)
+	local c = Scenery.partColor(zone, key, shade)
+	local biome = Scenery.Biomes[zone] or Scenery.Biomes.Savanna
+	return mix(c, biome.Palette.Far2 or c, Scenery.FarMix)
+end
+
+-- Z monde d'un objet recycle : base modulo period, ramene dans la fenetre [pz - ahead, pz - ahead + period).
+function Scenery.wrapZ(base: number, pz: number, ahead: number, period: number): number
+	local lo = pz - ahead
+	return lo + ((base - lo) % period)
+end
+
+-- Objets du lointain : { Kind, X, Base (Z de la grille), Period, Ahead, Y, Scale, Rot, Shade, W, H, D (dalles) }.
+-- La fenetre de chaque objet couvre [z - Ahead, z - Ahead + Period] (devant le joueur surtout : Budgets[q].FarAhead).
+function Scenery.farLands(seed: number, quality: string)
+	local b = Scenery.Budgets[quality] or Scenery.Budgets.High
+	local F = Scenery.Far
+	local out = {}
+	local n = b.FarTiles or 0
+	for _, side in ipairs({ -1, 1 }) do
+		for i = 1, n do
+			table.insert(out, {
+				Kind = "FarLand",
+				X = side * (F.Inner + F.Tile / 2),
+				Base = (i - 1) * F.Tile + F.Tile / 2,
+				Period = n * F.Tile,
+				Ahead = b.FarAhead,
+				Y = F.Y - F.Thick / 2,
+				W = F.Tile,
+				H = F.Thick,
+				D = F.Tile,
+				Scale = 1,
+				Rot = 0,
+				Shade = side < 0 and 0.97 or 1.0,
+			})
+		end
+	end
+	local rng = newRng(seed, 0, 97)
+	local hills = b.Hills or 0
+	local perSide = math.max(1, math.ceil(hills / 2))
+	for i = 1, hills do
+		local side = i % 2 == 0 and 1 or -1
+		local j = math.ceil(i / 2) - 1
+		local scale = 0.8 + rng:NextNumber() * 0.7
+		local r = K.Hill.R * scale
+		-- jamais au-dessus des falaises : |x| - r >= Inner
+		local lo = math.max(F.HillMin, F.Inner + r)
+		table.insert(out, {
+			Kind = "Hill",
+			X = side * (lo + rng:NextNumber() * math.max(0, F.HillMax - lo)),
+			Base = j * (F.HillPeriod / perSide) + rng:NextNumber() * 0.5 * (F.HillPeriod / perSide),
+			Period = F.HillPeriod,
+			Ahead = b.FarAhead,
+			Y = F.Y,
+			Scale = scale,
+			Rot = rng:NextInteger(0, 3) * math.pi / 2,
+			Shade = 0.9 + 0.15 * rng:NextNumber(),
+			R = r,
+		})
+	end
+	return out
 end
 
 return Scenery

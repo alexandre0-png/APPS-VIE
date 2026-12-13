@@ -25,6 +25,42 @@ local DUST_LIFE = 1.2
 FlightFX.MaxLive = 90
 FlightFX.DustPool = DUST_POOL
 
+-- v95 (R10) : couleur de la poussiere de galop selon l'ile sous la monture (IslandFx), modules charges a la demande
+-- (sous pcall : sans eux, beige d'origine).
+local DustEnv = nil
+local function dustColorAt(player, z)
+	if DustEnv == nil then
+		local ok, env = pcall(function()
+			local wr = game:GetService("ReplicatedStorage"):FindFirstChild("WildRush")
+			return {
+				IslandFx = require(wr:FindFirstChild("IslandFx")),
+				Scenery = require(wr:FindFirstChild("Scenery")),
+				GameConfig = require(wr:FindFirstChild("GameConfig")),
+				ZonesText = false,
+				Zones = nil,
+				Cache = {},
+			}
+		end)
+		DustEnv = ok and env or false
+	end
+	if not DustEnv then
+		return TRAIL
+	end
+	local text = player and player:GetAttribute("RunZones")
+	if text ~= DustEnv.ZonesText then
+		DustEnv.ZonesText = text
+		DustEnv.Zones = DustEnv.Scenery.parseZones(text)
+	end
+	local zone = DustEnv.Scenery.zoneAtZ(z, DustEnv.Zones, DustEnv.GameConfig)
+	local c = DustEnv.Cache[zone]
+	if not c then
+		local rgb = DustEnv.IslandFx.dustColor(zone)
+		c = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+		DustEnv.Cache[zone] = c
+	end
+	return c
+end
+
 local function neonPart(name, size, color)
 	local part = Instance.new("Part")
 	part.Name = name
@@ -584,6 +620,8 @@ function FlightFX:Ambient(root, dt, riding)
 		d.Rise = 0.3 + ((self.DustNext * 13) % 5) / 5 * 0.7 -- la traînée reste au sol et se dissipe
 		d.Base = Vector3.new(pos.X - dirX * 2.6 + jitter * 2.2, groundY + 0.4, pos.Z - dirZ * 2.6 + -jitter * 2.2)
 		d.Part.Size = Vector3.new(d.Size, d.Size, d.Size)
+		local okColor, dustColor = pcall(dustColorAt, self.Player, pos.Z)
+		d.Part.Color = okColor and dustColor or TRAIL
 		d.Part.Parent = ambient
 	end
 	for _, d in ipairs(self.Dust) do

@@ -408,9 +408,12 @@ function RenderDiag.sample(ctx)
 	s.PostFx = {}
 	for _, holder in ipairs({ lighting, camera }) do
 		for _, child in ipairs(holder:GetChildren()) do
+			-- v95 : les rayons de soleil discrets du jeu (WildRushSunRays, intensite <= SunRaysMax) ne voilent pas la scene
+			local ownRays = child.Name == "WildRushSunRays" and child:IsA("SunRaysEffect") and child.Intensity <= 0.1
 			if
 				(child:IsA("BlurEffect") or child:IsA("DepthOfFieldEffect") or child:IsA("SunRaysEffect"))
 				and child.Enabled
+				and not ownRays
 			then
 				table.insert(s.PostFx, child.ClassName .. (holder == camera and "@cam" or ""))
 			elseif holder == camera and child:IsA("PostEffect") and child.Enabled then

@@ -304,8 +304,10 @@ for _, quality in ipairs({ "High", "Low" }) do
 	)
 end
 check(
-	"budgets de l'audit : 400 pieces PC / 180 mobile, 25 / 12 instances par image",
-	Scenery.Budgets.High.Parts == 400
+	-- v95 (R10, graphismes) : budget PC releve de 400 a 600 pieces (bordures, traces, lointain, plaine plus dense) ;
+	-- mobile inchange (180) ; debits par image inchanges
+	"budgets : 600 pieces PC (v95) / 180 mobile, 25 / 12 instances par image",
+	Scenery.Budgets.High.Parts == 600
 		and Scenery.Budgets.Low.Parts == 180
 		and Scenery.Budgets.High.PerFrame == 25
 		and Scenery.Budgets.Low.PerFrame == 12

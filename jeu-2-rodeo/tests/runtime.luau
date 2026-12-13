@@ -2129,8 +2129,9 @@ do
 			)
 			advance(7)
 			check(
-				"environnement : transition douce vers l'apres-midi pastel de la savane",
-				math.abs(lighting.ClockTime - 14) < 0.05 and math.abs(lighting.Brightness - 2.5) < 0.05
+				-- v95 (R10) : savane plus lumineuse (Brightness 2,5 -> 2,9), meme heure
+				"environnement : transition douce vers l'apres-midi chaud de la savane",
+				math.abs(lighting.ClockTime - 14) < 0.05 and math.abs(lighting.Brightness - 2.9) < 0.05
 			)
 			-- hub : le decor est retire et l'eclairage d'origine revient
 			UpdateRemote.OnClientEvent:Fire("Hub", { Enabled = true, Center = roblox.Vector3.new(0, 160, 0) })
