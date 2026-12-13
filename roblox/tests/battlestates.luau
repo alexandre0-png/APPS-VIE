@@ -776,7 +776,7 @@ return function(env)
 	end
 	check("Protocole inchangé : la scène n'envoie que battleAct (attack, skill, swapN) et battleQuit ; aucune nouvelle action", (function()
 		for a in pairs(sent) do
-			if a ~= "battleAct" and a ~= "battleQuit" and a ~= "setTeam" and a ~= "pvpDefense" and a ~= "pvpStart" and a ~= "liveQueue" and a ~= "liveCancel" and a ~= "towerStart" and a ~= "battlePick" and a ~= "duelAnswer" then
+			if a ~= "battleAct" and a ~= "battleQuit" and a ~= "setTeam" and a ~= "pvpDefense" and a ~= "pvpStart" and a ~= "liveQueue" and a ~= "liveCancel" and a ~= "towerStart" and a ~= "battlePick" and a ~= "duelAnswer" and a ~= "npcAnswer" and a ~= "cineSeen" then -- lot 27 : sélecteur d'un combat de PNJ (npcAnswer) et mini-tutoriel du premier combat (cineSeen)
 				return false
 			end
 		end

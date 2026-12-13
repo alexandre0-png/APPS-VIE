@@ -67,7 +67,7 @@ return function(env)
 	end
 	check("Prises en coordonnées monde (ancre « abs »), fondu entre lieux, sous-titres courts sans emoji", T.allAbs and T.allFade and T.allShort)
 	T.src = fs.readFile("roblox/src/StarterPlayerScripts/Cinematics.client.lua")
-	check("Sous-titres affichés en ÉCRAN (TextLabel du bandeau bas de ChipeCine), jamais en BillboardGui 3D", T.src:find("caption.Text = shot.text", 1, true) ~= nil and T.src:find("BillboardGui", 1, true) == nil)
+	check("Sous-titres affichés en ÉCRAN (TextLabel du bandeau bas de ChipeCine), jamais en BillboardGui 3D", T.src:find("caption.Text = safeText(shot.text)", 1, true) ~= nil and T.src:find("BillboardGui", 1, true) == nil)
 	check("Ancre « abs » déclarée côté client", T.src:find("abs = function()", 1, true) ~= nil)
 
 	-- Base tournée autrement : la maison suit l'orientation de la base

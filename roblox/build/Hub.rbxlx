@@ -785,15 +785,13 @@ Config.GUARD = {
 -- Mode Château : dégâts non mortels des pièges (mêmes pv et invulnérabilité que les gardiens), animation des pièges à 10 Hz, tableau des temps.
 Config.CASTLE = { damage = { spikes = 18, blade = 24, ball = 28, knight = 22 }, step = 0.1, boardSeconds = 120, boardSize = 5 }
 
--- Événements serveur (tous les joueurs en profitent)
+-- Événement serveur (tous les joueurs en profitent). Retour Studio (décembre 2026) : les événements de zone en ROTATION AUTOMATIQUE (Biome Alien, Ruée vers
+-- l'or, Marathon « Entraînement x3 ») et leur bandeau sont SUPPRIMÉS. Seule reste la « Pluie de chance », jamais tirée au hasard : c'est la récompense collective
+-- de l'énigme de la Mère Poule (HenQuest : 3 berceuses chantées le même jour sur le serveur). Aucun champ de profil n'était lié à ces événements.
 Config.EVENTS = {
-	{ key = "alien", name = "Biome Alien", emoji = "👽", desc = "Mutation Alien x5", tint = Color3.fromRGB(205, 160, 255) },
-	{ key = "gold", name = "Ruée vers l'or", emoji = "💰", desc = "Revenus x2", tint = Color3.fromRGB(255, 232, 160) },
 	{ key = "luck", name = "Pluie de chance", emoji = "🍀", desc = "Pets supérieurs +10%", tint = Color3.fromRGB(175, 255, 195) },
-	{ key = "run", name = "Marathon", emoji = "🏃", desc = "Entraînement x3", tint = Color3.fromRGB(175, 215, 255) },
 }
 Config.EVENT_DURATION = 60
-Config.EVENT_GAP = { 120, 200 } -- délai aléatoire entre deux événements
 
 -- Game Passes : crée-les sur create.roblox.com puis colle les ID ici (0 = désactivé)
 Config.PASSES = {
@@ -2809,8 +2807,8 @@ function Config.oddsText()
 		end
 		return table.concat(out, " · ")
 	end
-	return "🎲 Probabilités de base. L'œuf annoncé fixe la rareté du pet. Seule exception : " .. Config.UPGRADE.base .. "% de chances d'une amélioration d'un cran, signalée « AMÉLIORÉ ! » (Trèfle, événements, Pass Chance et Potion augmentent cette part, plafonnée à 70%). Jamais de rareté inférieure. Par œuf : " .. Config.eggOddsText() .. " Rareté de base (table standard) : " .. Config.standardOddsText() .. " Mutations : "
-		.. pct(Config.MUTS, "Aucune") .. " (le Biome Alien multiplie la mutation Alien par 5). Chaque espèce n'a que les variantes qui existent pour elle (créatures mythiques : normal ou doré) : la part totale de mutation reste la même, répartie sur ses variantes. Tailles : " .. pct(Config.SIZES, "Normal") .. "."
+	return "🎲 Probabilités de base. L'œuf annoncé fixe la rareté du pet. Seule exception : " .. Config.UPGRADE.base .. "% de chances d'une amélioration d'un cran, signalée « AMÉLIORÉ ! » (Trèfle, Pluie de chance, Pass Chance et Potion augmentent cette part, plafonnée à 70%). Jamais de rareté inférieure. Par œuf : " .. Config.eggOddsText() .. " Rareté de base (table standard) : " .. Config.standardOddsText() .. " Mutations : "
+		.. pct(Config.MUTS, "Aucune") .. ". Chaque espèce n'a que les variantes qui existent pour elle (créatures mythiques : normal ou doré) : la part totale de mutation reste la même, répartie sur ses variantes. Tailles : " .. pct(Config.SIZES, "Normal") .. "."
 end
 
 ---------------------------------------------------------------- REFONTE (lot 1) : tables de données de la nouvelle carte, des territoires, de l'énigme
@@ -20614,7 +20612,7 @@ local SHOTS = {
 		{ pos = { 12, 5, 8 }, look = { 0, 1, 0 }, toPos = { 6, 4, 6 }, dur = 3, text = "Maintiens le bouton devant un œuf, puis rapporte-le à ta base." },
 	},
 	gus = {
-		{ pos = { 0, 30, 52 }, look = { 0, 2, 0 }, toPos = { 0, 22, 38 }, dur = 3.4, text = "La ferme de Gus : son chien aboie fort mais ne mord pas." },
+		{ pos = { 0, 30, 52 }, look = { 0, 2, 0 }, toPos = { 0, 22, 38 }, dur = 3.4, text = "La ferme de Gus : si son chien t'attrape, retour à ta base (tu gardes ton œuf)." },
 		{ pos = { 22, 8, 20 }, look = { 0, 2, -4 }, toPos = { 12, 7, 14 }, dur = 3, text = "Plus tu fais éclore de raretés, plus ses œufs précieux deviennent chipables." },
 	},
 	mara = {
@@ -23461,6 +23459,43 @@ Onboarding.STEPS = {
 	{ id = "economy", kind = "earn", target = "home", old = { "economy", "income", "dex", "house" }, text = "🪙 Tes pets gagnent des pièces : bouge un peu.", hint = "💤 Les pièces tombent si tu es actif : bouge !" },
 	{ id = "arena", kind = "arena", target = "arena", old = { "arena" }, text = "⚔️ Touche ⚔️ à droite et lance l'étage 1.", hint = "⚔️ Bouton ⚔️ : choisis un pet puis Combattre." },
 }
+
+-- Lisibilité des messages d'aide (retour Studio : « le texte passe trop vite ») : durée d'affichage minimale d'un message = 1,5 s + 0,06 s par caractère,
+-- plafonnée à 9 s. Le client affiche UN message à la fois (file d'attente) pendant au moins cette durée. Pur : testable hors de Roblox.
+Onboarding.READ = { base = 1.5, perChar = 0.06, max = 9 }
+function Onboarding.readSeconds(text)
+	local n = 0
+	if type(text) == "string" then
+		n = utf8.len(text) or #text
+	end
+	local R = Onboarding.READ
+	return math.min(R.max, R.base + R.perChar * n)
+end
+
+-- Mini-tutoriel du TOUT PREMIER combat (retour Studio : « Combattre » ne marchait pas sans équipe, aucun guide). 3 étapes affichées par BattleUi à l'ouverture
+-- du sélecteur d'équipe, passables, jamais bloquantes ; vu une fois par profil (d.cine.fightTuto, action cineSeen « fightTuto »).
+Onboarding.FIGHT_TUTO_ID = "fightTuto"
+Onboarding.FIGHT_STEPS = {
+	{ id = "pick", text = "1/3 · Choisis jusqu'à 3 pets pour ton équipe (touche-les dans la liste)." },
+	{ id = "validate", text = "2/3 · Valide ton équipe." },
+	{ id = "fight", text = "3/3 · Combattre ! Touche le bouton « ⚔️ Combattre »." },
+}
+-- Étape suivante du mini-tutoriel de combat : `step` (1..3), `teamSize` = pets choisis, `action` = "next" | "validate" | "fight" | "skip".
+-- Retourne la nouvelle étape (4 = terminé). On ne valide pas une équipe vide ; « Passer » termine tout ; rien ne bloque le combat.
+function Onboarding.fightStep(step, teamSize, action)
+	local st = (type(step) == "number" and step == step and step >= 1 and step <= 3) and math.floor(step) or 1
+	local n = (type(teamSize) == "number" and teamSize == teamSize) and teamSize or 0
+	if action == "skip" or action == "fight" then
+		return 4
+	end
+	if st == 1 and (action == "next" or action == "pick") and n >= 1 then
+		return 2
+	end
+	if st <= 2 and action == "validate" and n >= 1 then
+		return 3
+	end
+	return st
+end
 
 -- Accusés acceptés pour l'événement « seen » (liste blanche : id d'écran -> id d'étape qu'il valide). v3 : plus aucune étape n'attend un accusé client.
 Onboarding.SEEN = {}

@@ -785,15 +785,13 @@ Config.GUARD = {
 -- Mode Château : dégâts non mortels des pièges (mêmes pv et invulnérabilité que les gardiens), animation des pièges à 10 Hz, tableau des temps.
 Config.CASTLE = { damage = { spikes = 18, blade = 24, ball = 28, knight = 22 }, step = 0.1, boardSeconds = 120, boardSize = 5 }
 
--- Événements serveur (tous les joueurs en profitent)
+-- Événement serveur (tous les joueurs en profitent). Retour Studio (décembre 2026) : les événements de zone en ROTATION AUTOMATIQUE (Biome Alien, Ruée vers
+-- l'or, Marathon « Entraînement x3 ») et leur bandeau sont SUPPRIMÉS. Seule reste la « Pluie de chance », jamais tirée au hasard : c'est la récompense collective
+-- de l'énigme de la Mère Poule (HenQuest : 3 berceuses chantées le même jour sur le serveur). Aucun champ de profil n'était lié à ces événements.
 Config.EVENTS = {
-	{ key = "alien", name = "Biome Alien", emoji = "👽", desc = "Mutation Alien x5", tint = Color3.fromRGB(205, 160, 255) },
-	{ key = "gold", name = "Ruée vers l'or", emoji = "💰", desc = "Revenus x2", tint = Color3.fromRGB(255, 232, 160) },
 	{ key = "luck", name = "Pluie de chance", emoji = "🍀", desc = "Pets supérieurs +10%", tint = Color3.fromRGB(175, 255, 195) },
-	{ key = "run", name = "Marathon", emoji = "🏃", desc = "Entraînement x3", tint = Color3.fromRGB(175, 215, 255) },
 }
 Config.EVENT_DURATION = 60
-Config.EVENT_GAP = { 120, 200 } -- délai aléatoire entre deux événements
 
 -- Game Passes : crée-les sur create.roblox.com puis colle les ID ici (0 = désactivé)
 Config.PASSES = {
@@ -2809,8 +2807,8 @@ function Config.oddsText()
 		end
 		return table.concat(out, " · ")
 	end
-	return "🎲 Probabilités de base. L'œuf annoncé fixe la rareté du pet. Seule exception : " .. Config.UPGRADE.base .. "% de chances d'une amélioration d'un cran, signalée « AMÉLIORÉ ! » (Trèfle, événements, Pass Chance et Potion augmentent cette part, plafonnée à 70%). Jamais de rareté inférieure. Par œuf : " .. Config.eggOddsText() .. " Rareté de base (table standard) : " .. Config.standardOddsText() .. " Mutations : "
-		.. pct(Config.MUTS, "Aucune") .. " (le Biome Alien multiplie la mutation Alien par 5). Chaque espèce n'a que les variantes qui existent pour elle (créatures mythiques : normal ou doré) : la part totale de mutation reste la même, répartie sur ses variantes. Tailles : " .. pct(Config.SIZES, "Normal") .. "."
+	return "🎲 Probabilités de base. L'œuf annoncé fixe la rareté du pet. Seule exception : " .. Config.UPGRADE.base .. "% de chances d'une amélioration d'un cran, signalée « AMÉLIORÉ ! » (Trèfle, Pluie de chance, Pass Chance et Potion augmentent cette part, plafonnée à 70%). Jamais de rareté inférieure. Par œuf : " .. Config.eggOddsText() .. " Rareté de base (table standard) : " .. Config.standardOddsText() .. " Mutations : "
+		.. pct(Config.MUTS, "Aucune") .. ". Chaque espèce n'a que les variantes qui existent pour elle (créatures mythiques : normal ou doré) : la part totale de mutation reste la même, répartie sur ses variantes. Tailles : " .. pct(Config.SIZES, "Normal") .. "."
 end
 
 ---------------------------------------------------------------- REFONTE (lot 1) : tables de données de la nouvelle carte, des territoires, de l'énigme
@@ -20614,7 +20612,7 @@ local SHOTS = {
 		{ pos = { 12, 5, 8 }, look = { 0, 1, 0 }, toPos = { 6, 4, 6 }, dur = 3, text = "Maintiens le bouton devant un œuf, puis rapporte-le à ta base." },
 	},
 	gus = {
-		{ pos = { 0, 30, 52 }, look = { 0, 2, 0 }, toPos = { 0, 22, 38 }, dur = 3.4, text = "La ferme de Gus : son chien aboie fort mais ne mord pas." },
+		{ pos = { 0, 30, 52 }, look = { 0, 2, 0 }, toPos = { 0, 22, 38 }, dur = 3.4, text = "La ferme de Gus : si son chien t'attrape, retour à ta base (tu gardes ton œuf)." },
 		{ pos = { 22, 8, 20 }, look = { 0, 2, -4 }, toPos = { 12, 7, 14 }, dur = 3, text = "Plus tu fais éclore de raretés, plus ses œufs précieux deviennent chipables." },
 	},
 	mara = {
@@ -23461,6 +23459,43 @@ Onboarding.STEPS = {
 	{ id = "economy", kind = "earn", target = "home", old = { "economy", "income", "dex", "house" }, text = "🪙 Tes pets gagnent des pièces : bouge un peu.", hint = "💤 Les pièces tombent si tu es actif : bouge !" },
 	{ id = "arena", kind = "arena", target = "arena", old = { "arena" }, text = "⚔️ Touche ⚔️ à droite et lance l'étage 1.", hint = "⚔️ Bouton ⚔️ : choisis un pet puis Combattre." },
 }
+
+-- Lisibilité des messages d'aide (retour Studio : « le texte passe trop vite ») : durée d'affichage minimale d'un message = 1,5 s + 0,06 s par caractère,
+-- plafonnée à 9 s. Le client affiche UN message à la fois (file d'attente) pendant au moins cette durée. Pur : testable hors de Roblox.
+Onboarding.READ = { base = 1.5, perChar = 0.06, max = 9 }
+function Onboarding.readSeconds(text)
+	local n = 0
+	if type(text) == "string" then
+		n = utf8.len(text) or #text
+	end
+	local R = Onboarding.READ
+	return math.min(R.max, R.base + R.perChar * n)
+end
+
+-- Mini-tutoriel du TOUT PREMIER combat (retour Studio : « Combattre » ne marchait pas sans équipe, aucun guide). 3 étapes affichées par BattleUi à l'ouverture
+-- du sélecteur d'équipe, passables, jamais bloquantes ; vu une fois par profil (d.cine.fightTuto, action cineSeen « fightTuto »).
+Onboarding.FIGHT_TUTO_ID = "fightTuto"
+Onboarding.FIGHT_STEPS = {
+	{ id = "pick", text = "1/3 · Choisis jusqu'à 3 pets pour ton équipe (touche-les dans la liste)." },
+	{ id = "validate", text = "2/3 · Valide ton équipe." },
+	{ id = "fight", text = "3/3 · Combattre ! Touche le bouton « ⚔️ Combattre »." },
+}
+-- Étape suivante du mini-tutoriel de combat : `step` (1..3), `teamSize` = pets choisis, `action` = "next" | "validate" | "fight" | "skip".
+-- Retourne la nouvelle étape (4 = terminé). On ne valide pas une équipe vide ; « Passer » termine tout ; rien ne bloque le combat.
+function Onboarding.fightStep(step, teamSize, action)
+	local st = (type(step) == "number" and step == step and step >= 1 and step <= 3) and math.floor(step) or 1
+	local n = (type(teamSize) == "number" and teamSize == teamSize) and teamSize or 0
+	if action == "skip" or action == "fight" then
+		return 4
+	end
+	if st == 1 and (action == "next" or action == "pick") and n >= 1 then
+		return 2
+	end
+	if st <= 2 and action == "validate" and n >= 1 then
+		return 3
+	end
+	return st
+end
 
 -- Accusés acceptés pour l'événement « seen » (liste blanche : id d'écran -> id d'étape qu'il valide). v3 : plus aucune étape n'attend un accusé client.
 Onboarding.SEEN = {}
@@ -31150,6 +31185,7 @@ local RHen = newRemote("Hen") -- serveur -> client : répliques de la Mère Poul
 
 -- Lot 8B : kiosque central, décor de carte, meubles des maisons. UNE seule variable locale (limite de 200) : modules, remote, état et fonctions dans K8.
 local K8 = {
+	BITE = { delay = 0.6, push = 14, lift = 10 }, -- retour Studio : prise par le chien de Gus (coup visible, puis retour à la base ; aucun pv perdu)
 	Kiosk = require(script.Parent:WaitForChild("Kiosk")), KioskData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("KioskData")),
 	HubShop = require(script.Parent:WaitForChild("HubShop")), hubShop = nil, -- lot modèles texturés : boutique d'œufs de la halle et étals de la place (modèles Blender)
 	HouseDecor = require(script.Parent:WaitForChild("HouseDecor")), HouseDecorData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HouseDecorData")),
@@ -31496,7 +31532,7 @@ end
 
 -- Multiplicateur de revenu : renaissances, Festin, événement, passe, collection, puis bonus de la maison évolutive (1 + 5 % à 50 %, REFONTE lot 5).
 local function gmult(s)
-	return Rules.multiplier(s.data.rb, s.data.up.food, evKey() == "gold" or L15.Rewards.isGoldenHour(Config, os.time()), s.passes.Coins2x == true, Config.collectionBonus(s.species or 0)) * Rules.levelMul(s.baseLevel or 1) * (Lot7.L18.incomeMul and Lot7.L18.incomeMul(s) or 1) * (L15.BR.boostActive(s.data.boosts, "income2", os.time()) and 2 or 1) * (Config.SHOWCASE.enabled and L15.SC.multiplier(s.data.showcase, os.time()) or 1) -- lot 12 B : carte Effet « revenus x2 » ; idée 3 : vitrine du jour (+5 %, un seul bonus actif)
+	return Rules.multiplier(s.data.rb, s.data.up.food, L15.Rewards.isGoldenHour(Config, os.time()), s.passes.Coins2x == true, Config.collectionBonus(s.species or 0)) * Rules.levelMul(s.baseLevel or 1) * (Lot7.L18.incomeMul and Lot7.L18.incomeMul(s) or 1) * (L15.BR.boostActive(s.data.boosts, "income2", os.time()) and 2 or 1) * (Config.SHOWCASE.enabled and L15.SC.multiplier(s.data.showcase, os.time()) or 1) -- lot 12 B : carte Effet « revenus x2 » ; idée 3 : vitrine du jour (+5 %, un seul bonus actif)
 end
 
 local function income(s)
@@ -31512,7 +31548,7 @@ end
 
 local function rollPet(s, eggTier, guaranteed, fixed)
 	local up = fixed and 0 or Config.effectiveUp(eggTier, luckPoints(s), Config.dexTopTier(s.data.dex)) -- lot 9 : pas d'amélioration vers une rareté jamais découverte ; vague 1 : 0 pour un œuf acheté à rareté fixe
-	local alien = evKey() == "alien"
+	local alien = false -- retour Studio : événement « Biome Alien » supprimé (le paramètre du tirage reste, toujours faux)
 	local open = Config.debugForceTier(RunService:IsStudio()) and Config.allEventTags() or Lot7.L16.openEv(os.time()) -- A5 : espèces d'événement / de saison seulement dans leur fenêtre (A9 : toutes, Studio seulement)
 	local pet = Rules.rollPet(eggTier, up, alien, rnd, guaranteed, open)
 	pet.p = L15.Rewards.featuredPick(Config, L15.Rewards.rotation(Config, L15.Rewards.weekOf(os.time() // 86400)), pet.p, rnd) -- lot 15 : espèce vedette de la semaine (poids x2)
@@ -32900,22 +32936,65 @@ local function defeatAtBase(s)
 	notify(s.player, "🏠 Tu as été vaincu : retour à ta base, œufs rendus, pv rétablis.", "caught")
 end
 
+-- Dépôt NORMAL d'un œuf porté dans l'emplacement libre `i` de sa base (slowTick quand le joueur entre dans sa base ; retour Studio : aussi au retour à la base
+-- après une prise par le chien de Gus). Un seul œuf par appel, jamais de copie (retiré de la cargaison avant d'être posé).
+function K8.depositOne(s, i)
+	local e = table.remove(s.carry, 1)
+	if not e then
+		return false
+	end
+	s.data.slots[i] = { k = "e", t = e.t, ends = os.time() + e.rem, shield = os.time() + shieldTime(s), rv = e.rv == true or nil, nst = e.nst, rvAt = e.rvAt, og = e.og, fx = e.fx } -- lot 18 : fx (créature garantie) suit l'œuf ; vitrine : origine figée portée par l'œuf ; lot 7b : un œuf gratuit (bienvenue) ou volé par corbeau reste non indemnisable
+	refreshPad(s, i)
+	if s.plot and s.plot.pads[i] then
+		Builder.burst(s.plot.pads[i].part.Position + Vector3.new(0, 2, 0), Config.TIERS[e.t].color, 12, false)
+	end
+	rebuildCarry(s)
+	applySpeed(s)
+	sync(s)
+	return true
+end
+
 local function hitPlayer(s, g)
 	local r = g.stats
 	if r.gentle then
-		-- gardien clément (Gus) : jamais de dégâts ; la première prise renvoie à la base (la cargaison est gardée), puis 6 s de répit
+		-- gardien clément (Gus) : jamais de dégâts ; la prise renvoie à la base, puis 6 s de répit.
+		-- Retour Studio : un « coup » minimal VISIBLE d'abord (le chien aboie et mord : petit recul, flash rouge et « Aïe ! » côté client via l'attribut GuardBite,
+		-- aucun pv perdu), puis le retour à la base 0,6 s plus tard. Le joueur GARDE les œufs portés : à la base, ils passent par le dépôt NORMAL (slowTick :
+		-- un œuf par emplacement libre, sinon il reste porté) ; rien n'est dupliqué ni rendu au nid (pas de chemin de dépôt spécial à exploiter).
 		if os.clock() < (s.gentleUntil or 0) then
 			return false
 		end
 		s.gentleUntil = os.clock() + GC.gentleRecover
-		s.stun = GC.stun
-		s.noCheckUntil = os.clock() + 2
+		s.stun = GC.stun + K8.BITE.delay
+		s.noCheckUntil = os.clock() + 2 + K8.BITE.delay
 		local root0 = getRoot(s.player)
-		if root0 and s.plot then
-			root0.CFrame = s.plot.spawn.CFrame + Vector3.new(0, 4, 0)
-			root0.AssemblyLinearVelocity = Vector3.zero
+		if root0 then
+			local away = (root0.Position - g.pos) * Vector3.new(1, 0, 1)
+			away = away.Magnitude > 0.01 and away.Unit or Vector3.new(0, 0, 1)
+			root0.AssemblyLinearVelocity = away * K8.BITE.push + Vector3.new(0, K8.BITE.lift, 0) -- petit recul
 		end
-		notify(s.player, "🐕 " .. r.name .. " t'a attrapé, réessaie ! (aucun œuf ni pet perdu)", "hurt")
+		s.player:SetAttribute("GuardBite", (tonumber(s.player:GetAttribute("GuardBite")) or 0) + 1)
+		notify(s.player, "🐕 Ouaf ! Aïe ! " .. r.name .. " t'a attrapé : retour à ta base" .. (#s.carry > 0 and ", tu gardes ton œuf." or "."), "hurt")
+		task.delay(K8.BITE.delay, function()
+			if not (s.player.Parent and sessions[s.player] == s and alive(s.player)) then
+				return
+			end
+			local root1 = getRoot(s.player)
+			if root1 and s.plot then
+				s.noCheckUntil = os.clock() + 2
+				s.lastPos = nil -- téléportation voulue : le contrôle de déplacement repart de la base
+				root1.CFrame = s.plot.spawn.CFrame + Vector3.new(0, 4, 0)
+				root1.AssemblyLinearVelocity = Vector3.zero
+				local guard = 0
+				while #s.carry > 0 and guard < 32 do -- œufs gardés : posés à couver tant qu'il y a de la place (sinon ils restent portés)
+					guard = guard + 1
+					local i = freeSlot(s)
+					if not i or not K8.depositOne(s, i) then
+						break
+					end
+				end
+			end
+		end)
 		return true
 	end
 	local hp, hit, inv = Guard.applyDamage(s.hp, r.damage, s.iframes, GC)
@@ -33888,8 +33967,6 @@ end
 local tint = Instance.new("ColorCorrectionEffect")
 tint.Name = "EventTint"
 tint.Parent = Lighting
-local evTimer = rng:NextNumber(25, 40)
-
 local function setEvent(cfg, seconds)
 	if cfg then
 		currentEvent = { cfg = cfg, ends = os.time() + (type(seconds) == "number" and seconds or Config.EVENT_DURATION) } -- seconds : événement offert plus long (énigme, lot 6)
@@ -33910,17 +33987,11 @@ local function setEvent(cfg, seconds)
 	end
 end
 
-local function eventStep(dt)
-	if currentEvent then
-		if os.time() >= currentEvent.ends then
-			setEvent(nil)
-			evTimer = rng:NextNumber(Config.EVENT_GAP[1], Config.EVENT_GAP[2])
-		end
-	else
-		evTimer -= dt
-		if evTimer <= 0 then
-			setEvent(Config.EVENTS[rng:NextInteger(1, #Config.EVENTS)])
-		end
+-- Retour Studio : plus AUCUNE rotation automatique d'événements (Biome Alien, Ruée vers l'or, Marathon supprimés). Seule la fin de la Pluie de chance offerte
+-- par l'énigme de la Mère Poule est gérée ici.
+local function eventStep(_dt)
+	if currentEvent and os.time() >= currentEvent.ends then
+		setEvent(nil)
 	end
 end
 
@@ -33954,7 +34025,7 @@ local function fastTick(dt)
 			end
 			-- terrain d'entraînement : il faut courir dessus
 			if s.stun <= 0 and world.treadmillContains(root.Position) and hum.MoveDirection.Magnitude > 0.1 then
-				local rate = 0.8 * (1 + 0.35 * d.up.tm) * (evKey() == "run" and 3 or 1)
+				local rate = 0.8 * (1 + 0.35 * d.up.tm)
 				d.speed += rate * dt
 				qp(s, "train", dt)
 				sp(s, "train", dt)
@@ -34018,13 +34089,7 @@ local function fastTick(dt)
 						notify(player, Lot7.FULL_MSG)
 					end
 				else
-					local e = table.remove(s.carry, 1)
-					d.slots[i] = { k = "e", t = e.t, ends = os.time() + e.rem, shield = os.time() + shieldTime(s), rv = e.rv == true or nil, nst = e.nst, rvAt = e.rvAt, og = e.og, fx = e.fx } -- lot 18 : fx (créature garantie) suit l'œuf ; vitrine : origine figée portée par l'œuf ; lot 7b : un œuf gratuit (bienvenue) ou volé par corbeau reste non indemnisable
-					refreshPad(s, i)
-					Builder.burst(s.plot.pads[i].part.Position + Vector3.new(0, 2, 0), Config.TIERS[e.t].color, 12, false)
-					rebuildCarry(s)
-					applySpeed(s)
-					sync(s)
+					K8.depositOne(s, i)
 				end
 			end
 			-- fraîcheur : un œuf Légendaire+ pris chez Zed refroidit s'il n'atteint pas la base à temps -> il regagne son nid
@@ -34238,7 +34303,15 @@ end)
 ---------------------------------------------------------------- Œuf de bienvenue
 -- Donné directement dans la base, une fois par profil (champ wg), Config.WELCOME.delay secondes après l'arrivée, tant que hatched < Config.WELCOME.maxHatched.
 -- Base pleine : nouvel essai toutes les 1,5 s (8 essais au plus), puis abandon silencieux (welcome = none). Aucun objet du monde, aucune invite.
+-- Retour Studio (« je débloque des œufs alors que je n'ai même pas commencé à jouer ») : RIEN n'est donné ni offert tant que le tutoriel (qui suit la visite)
+-- est en cours. L'œuf de bienvenue attend la fin ou le passage du tutoriel (vérifié toutes les 2 s, tant que le joueur est là).
+function K8.introBusy(s)
+	return L15.Onb.active(s.data.onb)
+end
 local function giveWelcome(player, s)
+	while player.Parent and sessions[player] == s and K8.introBusy(s) do
+		task.wait(2)
+	end
 	for _ = 1, 8 do
 		if not (player.Parent and sessions[player] == s) then
 			return
@@ -34728,6 +34801,11 @@ function actions.cineSeen(s, id)
 			return
 		end
 	end
+	if id == "fightTuto" and not s.data.cine[id] then -- retour Studio : mini-tutoriel du premier combat vu ou passé (Onboarding.FIGHT_TUTO_ID)
+		s.data.cine[id] = true
+		sync(s)
+		return
+	end
 	if Lot7.ZoneIntro.isId(id) and not s.data.cine[id] then -- mission vol/gardiens : cinématique de première entrée dans une zone (liste blanche ZoneIntro.IDS)
 		s.data.cine[id] = true
 		sync(s)
@@ -34824,7 +34902,7 @@ do
 		local day = today()
 		local changed = false
 		if d.cal.start == 0 then
-			if eligible(s) and Calendar.begin(Config, d.cal, day) then
+			if eligible(s) and not K8.introBusy(s) and Calendar.begin(Config, d.cal, day) then -- retour Studio : rien de débloqué pendant le tutoriel
 				changed = true
 				notify(s.player, "📅 Calendrier des œufs débloqué ! Ouvre Bonus > Calendrier : un œuf Légendaire t'attend au jour 3.", "claim")
 			end
@@ -35070,6 +35148,17 @@ local function battleDay(s)
 		b.day, b.fights, b.repeats = day, 0, 0
 	end
 	return b
+end
+
+-- Au moins un pet posé dans la base (sélecteur d'équipe : sinon il n'y a rien à choisir).
+function K8.hasPet(s)
+	for i = 1, Config.SLOTS_MAX do
+		local sl = s.data.slots[i]
+		if type(sl) == "table" and sl.k == "p" then
+			return true
+		end
+	end
+	return false
 end
 
 local function battleUnits(s)
@@ -35403,7 +35492,7 @@ function actions.towerStart(s, floor)
 	end
 	local mine = battleUnits(s)
 	if #mine == 0 then
-		notify(s.player, "⚔️ Compose d'abord une équipe de pets (1 à " .. TW.teamSize .. ").", "refuse")
+		notify(s.player, K8.hasPet(s) and ("⚔️ Choisis d'abord ton équipe : touche 1 à " .. TW.teamSize .. " pets dans la liste, puis « Combattre ».") or "⚔️ Il te faut au moins un pet : fais éclore un œuf d'abord.", "refuse")
 		return
 	end
 	b.fights += 1
@@ -36200,7 +36289,14 @@ do
 		end
 		local mine = battleUnits(s)
 		if #mine == 0 then
-			return said(s, o.npc, "Compose d'abord ton équipe de pets (bouton ⚔️ Arène), puis reviens me voir !", false)
+			-- retour Studio : « Combattre » ne faisait rien sans équipe. Message clair ET ouverture du sélecteur d'équipe (client : BattleUi.openTeam) ; l'offre
+			-- reste valable, le bouton « Combattre » du sélecteur la relance. Sans aucun pet : on le dit (rien à choisir).
+			if not K8.hasPet(s) then
+				return said(s, o.npc, "Il te faut au moins un pet : fais éclore un œuf, puis reviens me voir !", false)
+			end
+			local def0 = Config.NPCS[o.npc]
+			L15.remote:FireClient(s.player, { k = "needTeam", id = id, foe = def0 and (def0.emoji .. " " .. def0.name) or "" })
+			return said(s, o.npc, "Choisis d'abord ton équipe (1 à " .. TW.teamSize .. " pets), puis touche « ⚔️ Combattre » !", false)
 		end
 		if o.kind == "champion" and not Rewards.canStore(Lot7.L16.bagCfg(s), d.slots, cap(s), d.eggBag, 1) then
 			return said(s, o.npc, MSG.bagFull, false)
@@ -38315,7 +38411,7 @@ local function onJoin(player)
 		player:SetAttribute("BaseX", plot.spawn.Position.X) -- le client affiche la distance à la base sur la bannière de zone
 		player:SetAttribute("BaseZ", plot.spawn.Position.Z)
 	end
-	if late then
+	if late and not L15.Onb.active(d.onb) then -- retour Studio : pas de notification de protection pendant la visite et le tutoriel
 		notify(player, "🛡 Tu arrives en cours de partie : tes œufs sont protégés " .. Config.Game.LateJoinGrace .. " s.")
 	end
 
@@ -39107,6 +39203,7 @@ local function merge(saved)
 		for _, id in ipairs(Config.CINE_IDS) do
 			d.cine[id] = saved.cine[id] == true
 		end
+		d.cine.fightTuto = saved.cine.fightTuto == true or nil -- retour Studio : mini-tutoriel du premier combat (absent = pas encore vu)
 		for _, id in ipairs(ZoneIntro.IDS) do -- mission vol/gardiens : cinématiques de première entrée (liste blanche ; absentes = pas encore vues)
 			d.cine[id] = saved.cine[id] == true or nil
 		end
@@ -43528,14 +43625,20 @@ function Builder.security(plot, owned, level, ownerId)
 		local x = (i - 3) * C.postStep
 		local post = part({ Name = "SecPost_" .. key, Size = Vector3.new(2.4, 3.2, 2.4), CFrame = plot.cf * CFrame.new(x, 2.6, C.postZ), Color = mine and Color3.fromRGB(46, 160, 90) or Color3.fromRGB(70, 74, 88), Material = Enum.Material.Metal }, folder)
 		dev({ Name = "SecCap_" .. key, Size = Vector3.new(2.6, 0.3, 2.6), CFrame = plot.cf * CFrame.new(x, 4.35, C.postZ), Color = mine and Color3.fromRGB(120, 255, 170) or Color3.fromRGB(255, 200, 80), Material = Enum.Material.Neon })
-		sign(post, SecurityMod.label(Config, has, key), mine and Color3.fromRGB(150, 255, 190) or Color3.fromRGB(255, 235, 170), 4.2, 230)
+		-- Retour Studio (« le texte des lasers/caméra passe trop vite ») : un module dont le niveau de maison n'est pas atteint n'affiche ni panneau ni invite
+		-- (ils apparaissent quand la base atteint le niveau, Builder.security est rappelé à chaque montée de niveau) ; invite plus courte (6 studs) : elle ne
+		-- surgit plus au simple passage devant les postes.
+		local reached = mine or (tonumber(level) or 1) >= (def.level or 1)
+		if reached then
+			sign(post, SecurityMod.label(Config, has, key), mine and Color3.fromRGB(150, 255, 190) or Color3.fromRGB(255, 235, 170), 4.2, 230, { maxDist = 40 })
+		end
 		local pr = Instance.new("ProximityPrompt")
 		pr.ActionText = mine and "Installé" or "Acheter"
 		pr.ObjectText = def.emoji .. " " .. def.name
 		pr.HoldDuration = 0.5
-		pr.MaxActivationDistance = 9
+		pr.MaxActivationDistance = 6
 		pr.RequiresLineOfSight = false
-		pr.Enabled = not mine
+		pr.Enabled = not mine and reached
 		pr:SetAttribute("Module", key)
 		pr:SetAttribute("Owner", ownerId)
 		pr.Parent = post
@@ -51705,6 +51808,7 @@ local L15 = { RNpc = Remotes:WaitForChild("Npc"), offer = nil, model = nil, toke
 -- Rangé dans L15 (aucune variable locale de plus : limite de 200). Le client n'achète jamais lui-même : RAction « shopBuy » -> le serveur vérifie puis lance l'invite.
 L15.Shop = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Shop"))
 L15.ShopInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ShopInfo"))
+L15.Onboarding = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Onboarding")) -- durée de lecture des messages (readSeconds), mini-tutoriel de combat
 L15.season, L15.recap, L15.shopOffer = nil, nil, nil
 -- Lot 18 : œufs GARANTIS (EggChoice, pur) : le joueur choisit sa créature, le serveur valide (eggSelect) puis ouvre l'invite Roblox.
 L15.EggChoice = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggChoice"))
@@ -51933,6 +52037,25 @@ local function refreshHp()
 end
 player:GetAttributeChangedSignal("Hp"):Connect(refreshHp)
 player:GetAttributeChangedSignal("MaxHp"):Connect(refreshHp)
+-- Retour Studio : prise par le chien de Gus = coup minimal visible (flash rouge court + « Aïe ! » + aboiement), sans dégâts ; le serveur renvoie ensuite à la base.
+pcall(function()
+	local bg = Instance.new("ScreenGui")
+	bg.Name = "ChipeBite"
+	bg.ResetOnSpawn = false
+	bg.IgnoreGuiInset = true
+	bg.DisplayOrder = 56
+	bg.Parent = player:WaitForChild("PlayerGui")
+	local flash = make("Frame", { Name = "BiteFlash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 40, 40), BackgroundTransparency = 1, BorderSizePixel = 0, Active = false }, bg)
+	local ouch = text(bg, { Name = "BiteText", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.38), Size = UDim2.fromOffset(220, 70), TextSize = 40, TextColor3 = Color3.fromRGB(255, 240, 240), TextStrokeTransparency = 0.2, BackgroundTransparency = 1, Text = "Aïe !", TextTransparency = 1 })
+	player:GetAttributeChangedSignal("GuardBite"):Connect(function()
+		flash.BackgroundTransparency = 0.45
+		ouch.TextTransparency = 0
+		ouch.Size = UDim2.fromOffset(180, 56)
+		TweenService:Create(flash, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(ouch, TweenInfo.new(0.9, Enum.EasingStyle.Quint), { TextTransparency = 1, Size = UDim2.fromOffset(240, 76) }):Play()
+		playSound("bark")
+	end)
+end)
 
 local toasts = make("Frame", { Size = UDim2.fromOffset(240, 76), BackgroundTransparency = 1, ClipsDescendants = false }, hudRoot)
 make("UIListLayout", { Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, toasts)
@@ -51961,9 +52084,9 @@ local function toastShow(msg, iconKey)
 	end
 	local sc = make("UIScale", { Scale = 0.6 }, t)
 	TweenService:Create(sc, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	Debris:AddItem(t, 3.2)
+	Debris:AddItem(t, L15.Onboarding.readSeconds(msg)) -- retour Studio : lisible (1,5 s + 0,06 s par caractère, 9 s au plus), un seul message à la fois
 end
--- Refonte du début de jeu : FILE D'ATTENTE des notifications. Au plus 3 à l'écran (avant : la 4e détruisait la plus ancienne avant qu'on la lise),
+-- Refonte du début de jeu : FILE D'ATTENTE des notifications. UN SEUL message à l'écran (retour Studio : « le texte passe trop vite » ; avant : 3 empilés),
 -- un message identique déjà affiché ou en attente n'est pas répété, et rien ne s'affiche pendant une cinématique (les bandeaux noirs les cachaient) :
 -- les messages attendent la fin puis passent dans l'ordre.
 local toastQ = { list = {}, pumping = false }
@@ -51977,13 +52100,13 @@ local function toastVisible()
 	return n
 end
 local function toastPump()
-	while #toastQ.list > 0 and toastVisible() < 3 and player:GetAttribute("CineActive") ~= true do
+	while #toastQ.list > 0 and toastVisible() < 1 and player:GetAttribute("CineActive") ~= true do
 		local q = table.remove(toastQ.list, 1)
 		toastShow(q[1], q[2])
 	end
 	if #toastQ.list > 0 and not toastQ.pumping then
 		toastQ.pumping = true
-		task.delay(0.6, function()
+		task.delay(0.3, function()
 			toastQ.pumping = false
 			toastPump()
 		end)
@@ -52003,7 +52126,7 @@ local function toast(msg, iconKey)
 			return -- déjà en attente
 		end
 	end
-	if #toastQ.list >= 6 then
+	if #toastQ.list >= 8 then
 		table.remove(toastQ.list, 1) -- file bornée : les plus anciens messages en attente cèdent la place
 	end
 	toastQ.list[#toastQ.list + 1] = { msg, iconKey }
@@ -54417,7 +54540,7 @@ do
 	end
 	local function busyNow()
 		local cam = workspace.CurrentCamera
-		return (cam and cam.CameraType == Enum.CameraType.Scriptable) or (state ~= nil and (state.carry or 0) > 0) or panelFrame.Visible -- polish : la carte du PNJ attend la fermeture du menu (plus de superposition)
+		return (cam and cam.CameraType == Enum.CameraType.Scriptable) or (state ~= nil and (state.carry or 0) > 0) or panelFrame.Visible or (L15.battleUi ~= nil and L15.battleUi.panel ~= nil and L15.battleUi.panel.Visible == true) -- retour Studio : la carte attend la fermeture du sélecteur d'équipe ; polish : la carte du PNJ attend la fermeture du menu (plus de superposition)
 	end
 	L15.b1.Activated:Connect(function()
 		local o = L15.offer
@@ -54478,6 +54601,10 @@ do
 					closeOffer(true) -- 60 s sans réponse : le PNJ repart (le serveur retire l'offre de son côté)
 				end
 			end)
+		elseif m.k == "needTeam" and type(m.id) == "string" then -- retour Studio : combat de PNJ sans équipe -> le sélecteur d'équipe s'ouvre (la carte se cache)
+			if L15.battleUi and L15.battleUi.openTeam and L15.battleUi.openTeam({ id = m.id, foe = m.foe }) then
+				L15.card.Visible = false
+			end
 		elseif m.k == "confirm2" and L15.offer and L15.offer.id == m.id then
 			L15.show("confirm2")
 		elseif m.k == "fight" or m.k == "clear" then
@@ -55245,7 +55372,7 @@ pcall(function()
 	bg.ResetOnSpawn = false
 	bg.DisplayOrder = 20
 	bg.Parent = player:WaitForChild("PlayerGui")
-	BattleUi.start(Config, BattleMod, player, bg, function()
+	L15.battleUi = BattleUi.start(Config, BattleMod, player, bg, function()
 		return state
 	end, function(action, arg)
 		RAction:FireServer(action, arg)
@@ -55260,6 +55387,7 @@ pcall(function()
 		sound = playSound,
 		reduced = Config.REVEAL.forceReduced or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled),
 		iconUrl = L10.iconUrl,
+		Onboarding = L15.Onboarding, -- retour Studio : mini-tutoriel du premier combat (3 étapes)
 	})
 end)
 
@@ -56242,6 +56370,7 @@ local state = nil
 local lastCh = nil
 local failed = {}
 local tryTour = nil -- lot 24 : visite guidée (définie plus bas, après le suivi du danger)
+local tourApi = {} -- retour Studio : { start, ctx } renseignés plus bas (chemin de test Studio ChipeTestIntro)
 
 ---------------------------------------------------------------- Interface : barres de cinéma, légende, bouton Passer
 local gui = Instance.new("ScreenGui")
@@ -56503,22 +56632,35 @@ local function sparkleAt(position)
 	Debris:AddItem(p, 3)
 end
 
+-- Texte sûr : un plan peut n'avoir qu'un titre (ex. « Bienvenue ! » du kit) ; affecter nil à .Text lève une erreur côté client.
+local function safeText(v)
+	if type(v) == "string" then
+		return v
+	elseif type(v) == "number" then
+		return tostring(v)
+	end
+	return ""
+end
+
 local function onShot(id, index)
 	local plan = plans[id]
-	local shot = plan.seq.shots[index]
-	caption.Text = shot.text
+	local shot = plan and plan.seq and plan.seq.shots[index]
+	if not shot then
+		return
+	end
+	caption.Text = safeText(shot.text)
 	caption.TextTransparency = 1
 	TweenService:Create(caption, TweenInfo.new(0.3), { TextTransparency = 0 }):Play()
-	header.Text = (TITLES[id] or ZoneIntro.title(id) or "🎬") .. (shot.place and (" : " .. shot.place) or "") .. "   " .. index .. "/" .. #plan.seq.shots
+	header.Text = safeText(TITLES[id] or ZoneIntro.title(id) or "🎬") .. (type(shot.place) == "string" and (" : " .. shot.place) or "") .. "   " .. index .. "/" .. #plan.seq.shots
 	if shot.fade and index > 1 then -- lot 24 : changement de lieu adouci (noir bref puis retour)
 		fadeFrame.BackgroundTransparency = 0
 		TweenService:Create(fadeFrame, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
 	end
-	if shot.title then
+	if type(shot.title) == "string" and shot.title ~= "" then
 		titleCard.Text = shot.title
 		titleCard.TextTransparency = 1
 		TweenService:Create(titleCard, TweenInfo.new(0.35, Enum.EasingStyle.Back), { TextTransparency = 0 }):Play()
-		task.delay(math.max(0.8, shot.dur - 0.5), function()
+		task.delay(math.max(0.8, (tonumber(shot.dur) or 2) - 0.5), function()
 			TweenService:Create(titleCard, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
 		end)
 	end
@@ -56731,6 +56873,21 @@ local function onFirstState()
 		task.wait(0.25)
 	end
 	task.wait(1.5) -- laisse le jeu s'afficher
+	-- Retour Studio (« il n'y a plus le tuto de base ni l'animation de départ ») : la visite et le tutoriel ne se jouent d'eux-mêmes que sur un profil NEUF
+	-- (0 chapitre, 0 éclosion, visite jamais vue). Un profil Studio qui a déjà joué ne les revoit pas : menu Plus « Revoir la visite des lieux » /
+	-- « Rejouer le tutoriel », ou, EN STUDIO SEULEMENT, l'attribut booléen ChipeTestIntro = true sur Workspace : visite rejouée à chaque arrivée puis tutoriel relancé.
+	if RunService:IsStudio() and workspace:GetAttribute("ChipeTestIntro") == true then
+		if tourApi.start and TourPlan.canPlayNow(tourApi.ctx()) and tourApi.start() then
+			local t1 = os.clock()
+			while director.isActive() and os.clock() - t1 < 30 do
+				task.wait(0.25)
+			end
+		end
+		pcall(function()
+			RAction:FireServer("onbReplay") -- le serveur ne relance que si le tutoriel est terminé ou passé
+		end)
+		return
+	end
 	if not state or state.story.ch ~= 0 or state.hatched ~= 0 then
 		return
 	end
@@ -56828,7 +56985,7 @@ local function alertPunch()
 		label.TextScaled = true
 		label.TextColor3 = Color3.fromRGB(255, 80, 70)
 		label.TextStrokeTransparency = 0.2
-		label.Text = A.title
+		label.Text = (type(A.title) == "string" and A.title) or "❗"
 		label.Active = false
 		local g = Instance.new("ScreenGui")
 		g.Name = "ChipeAlert"
@@ -57012,6 +57169,8 @@ local function startTour()
 	return begin(TourPlan.ID, plan, {}, false)
 end
 
+tourApi.start, tourApi.ctx = startTour, tourCtx
+
 -- Première arrivée : true si la visite a démarré OU est remise à plus tard dans cette session (le joueur est occupé) ; false = pas de visite (intro classique).
 tryTour = function(auto)
 	if not auto then
@@ -57089,6 +57248,7 @@ do
 	nc.Parent = notice
 end
 local function showNotice(text)
+	text = (type(text) == "string" and text) or ""
 	notice.Text = text
 	notice.Visible = true
 	task.delay(3, function()
@@ -59243,6 +59403,68 @@ function BattleUi.efficacy(mult)
 	return nil
 end
 
+-- Retour Studio : MINI-TUTORIEL du premier combat (3 étapes, Onboarding.FIGHT_STEPS). Bandeau sous le panneau de l'arène (ne masque jamais la liste) : consigne,
+-- « Suivant › » (étape 1, dès qu'un pet est choisi), « ✔ Valider mon équipe » (étape 2), « Passer » (toujours). Rien n'y bloque le combat.
+function BattleUi.glow(btn, thickness)
+	local okS, stroke = pcall(function()
+		return btn:FindFirstChildOfClass("UIStroke") -- un seul contour par bouton : celui de button() est recoloré
+	end)
+	if okS and stroke then
+		stroke.Color = Color3.fromRGB(255, 240, 120)
+		stroke.Thickness = thickness
+	end
+end
+function BattleUi.tutoEnd(tuto, fire)
+	tuto.step = 4
+	tuto.done = true
+	if tuto.frame then
+		tuto.frame.Visible = false
+	end
+	pcall(fire, "cineSeen", "fightTuto")
+end
+function BattleUi.tutoRender(ui, tuto, Onb, teamSize, onAction)
+	if not tuto.frame then
+		local f = make("Frame", { Name = "FightTuto", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0, 0, 1, 8), Size = UDim2.new(1, 0, 0, 88), BackgroundColor3 = Color3.fromRGB(255, 230, 120), Visible = false, ZIndex = 40 }, ui.panel)
+		make("UICorner", { CornerRadius = UDim.new(0, 12) }, f)
+		make("UIStroke", { Color = Color3.fromRGB(120, 80, 0), Thickness = 2 }, f)
+		local txt = label(f, { Name = "Text", Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -20, 0, 36), TextSize = 14, TextWrapped = true, TextColor3 = Color3.fromRGB(40, 28, 0), Text = "", ZIndex = 41 })
+		local a = button(f, { Name = "TutoAct", Position = UDim2.new(0, 10, 1, -48), Size = UDim2.new(0.6, -14, 0, 44), Text = "", ZIndex = 41 })
+		local sk = button(f, { Name = "TutoSkip", Position = UDim2.new(0.6, 4, 1, -48), Size = UDim2.new(0.4, -14, 0, 44), Text = "Passer", BackgroundColor3 = Color3.fromRGB(200, 200, 210), ZIndex = 41 })
+		tuto.frame, tuto.act, tuto.skipBtn, tuto.text = f, a, sk, txt
+		a.Activated:Connect(function()
+			if tuto.onAction then
+				tuto.onAction(tuto.actKind)
+			end
+		end)
+		sk.Activated:Connect(function()
+			if tuto.onAction then
+				tuto.onAction("skip")
+			end
+		end)
+	end
+	tuto.onAction = onAction
+	local steps = Onb and Onb.FIGHT_STEPS
+	local st = steps and steps[tuto.step]
+	if not st or tuto.done then
+		tuto.frame.Visible = false
+		return
+	end
+	tuto.frame.Visible = true
+	tuto.text.Text = st.text
+	if tuto.step == 1 then
+		tuto.actKind = "next"
+		tuto.act.Text = "Suivant ›"
+		tuto.act.Visible = teamSize >= 1
+	elseif tuto.step == 2 then
+		tuto.actKind = "validate"
+		tuto.act.Text = "✔ Valider mon équipe"
+		tuto.act.Visible = teamSize >= 1
+	else
+		tuto.actKind = nil
+		tuto.act.Visible = false
+	end
+end
+
 -- REFONTE DU COMBAT (vue face à face) : si `fx.BattleScene` et `fx.BattleLayout` sont fournis (et `Config.BATTLE_FX.scene ~= false`), le combat s'affiche dans une scène
 -- plein écran (BattleScene : créatures sur socles lumineux, carte adverse en haut à droite, carte du joueur en bas à gauche, journal et boutons en bas) ; sinon, ou si la
 -- construction échoue, l'ancien panneau compact (lot 8) est utilisé tel quel. Remotes, payloads et protocole inchangés : ce module n'envoie que les mêmes intentions.
@@ -59271,6 +59493,11 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 		return nil
 	end
 	local floor, team, mode = 1, {}, "team"
+	-- Retour Studio : combat proposé par un PNJ sans équipe -> le serveur envoie { k = "needTeam", id } et le sélecteur s'ouvre (NPC.id : offre à relancer).
+	-- TUTO : mini-tutoriel du TOUT PREMIER combat (Onboarding.FIGHT_STEPS, 3 étapes, passable, jamais bloquant), vu une fois par profil (cine.fightTuto).
+	local NPC = { id = nil, foe = nil }
+	local TUTO = { step = 0, done = false, frame = nil }
+	local OnbMod = type(fx) == "table" and fx.Onboarding or nil
 	local FX = { on = type(fx) == "table" and Config.BATTLE_FX ~= nil and Config.BATTLE_FX.Enabled == true, hits = { 0, 0 } }
 	function FX.sound(key)
 		if type(fx) == "table" and type(fx.sound) == "function" and key then
@@ -59413,7 +59640,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 			end
 		end
 		floor = math.min(math.max(1, floor), math.min(TW.floors, b.best + 1))
-		ui.title.Text = "⚔️ Tour des Dresseurs"
+		ui.title.Text = NPC.id and ("⚔️ Combat : " .. tostring(NPC.foe or "")) or "⚔️ Tour des Dresseurs"
 		ui.info.Text = "Meilleur étage : " .. b.best .. "/" .. TW.floors .. " · combats restants aujourd'hui : " .. b.fightsLeft .. "\nChoisis jusqu'à " .. TW.teamSize .. " pets (touche pour ajouter / retirer)."
 		local y = 0
 		local n = 0
@@ -59431,6 +59658,9 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 				end
 				local def = Config.PETS[sl.p]
 				local btn = add(button(ui.body, { Position = UDim2.new(col * 0.5, col * 4, 0, row * 28), Size = UDim2.new(0.5, -4, 0, 26), Text = (selected and "✅ " or "") .. Battle.TYPE_EMOJI[Battle.SPECIES_TYPE[sl.p]] .. " " .. def.name, TextSize = 14, BackgroundColor3 = selected and Color3.fromRGB(255, 210, 63) or Color3.fromRGB(70, 74, 110), TextColor3 = selected and Color3.fromRGB(40, 30, 0) or Color3.new(1, 1, 1), ZIndex = 32 }))
+				if TUTO.step == 1 then -- mini-tutoriel, étape 1 : la liste des pets est surlignée
+					BattleUi.glow(btn, 3)
+				end
 				btn.Activated:Connect(function()
 					local at
 					for k, v in ipairs(team) do
@@ -59444,6 +59674,9 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 						team[#team + 1] = i
 					end
 					fire("setTeam", team)
+					if TUTO.step == 1 and OnbMod then
+						TUTO.step = OnbMod.fightStep(1, #team, "pick")
+					end
 					render()
 				end)
 				y = math.max(y, row * 28 + 28)
@@ -59452,41 +59685,72 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 		if n == 0 then
 			add(label(ui.body, { Size = UDim2.new(1, 0, 0, 40), Text = "Fais d'abord éclore des pets !", ZIndex = 32 }))
 		end
-		local prev = add(button(ui.body, { Position = UDim2.new(0, 0, 1, -34), Size = UDim2.fromOffset(34, 30), Text = "‹", ZIndex = 32 }))
-		local nxt = add(button(ui.body, { Position = UDim2.new(0, 130, 1, -34), Size = UDim2.fromOffset(34, 30), Text = "›", ZIndex = 32 }))
-		add(label(ui.body, { Position = UDim2.new(0, 36, 1, -34), Size = UDim2.fromOffset(94, 30), Text = "Étage " .. floor .. (TW.bosses[floor] and " 👑" or ""), ZIndex = 32 }))
-		prev.Activated:Connect(function()
-			floor = math.max(1, floor - 1)
-			render()
-		end)
-		nxt.Activated:Connect(function()
-			floor = math.min(math.min(TW.floors, b.best + 1), floor + 1)
-			render()
-		end)
-		local pv = b.pvp or { trophies = 0, wins = 0, losses = 0, fightsLeft = Config.PVP.dailyFights, hasDefense = false }
-		add(label(ui.body, { Position = UDim2.new(0, 0, 1, -68), Size = UDim2.new(1, 0, 0, 14), TextSize = 12, Text = "🏆 " .. pv.trophies .. " trophées · " .. pv.wins .. " V / " .. pv.losses .. " D · classés restants : " .. pv.fightsLeft, ZIndex = 32 }))
-		local def = add(button(ui.body, { Position = UDim2.new(0, 0, 1, -106), Size = UDim2.new(0.5, -3, 0, 28), Text = pv.hasDefense and "🛡 Défense ✔" or "🛡 Défense", BackgroundColor3 = Color3.fromRGB(74, 163, 255), ZIndex = 32 }))
-		def.Activated:Connect(function()
-			fire("setTeam", team)
-			fire("pvpDefense")
-		end)
-		local rk = add(button(ui.body, { Position = UDim2.new(0.5, 3, 1, -106), Size = UDim2.new(0.5, -3, 0, 28), Text = LV.queued and "✖ Annuler la recherche" or "🏆 Combat classé", BackgroundColor3 = LV.queued and Color3.fromRGB(255, 99, 99) or Color3.fromRGB(184, 120, 255), ZIndex = 32 }))
-		rk.Activated:Connect(function()
-			if LV.queued then -- lot 14 : annulation pendant l'attente (refusée par le serveur une fois la téléportation lancée)
-				fire("liveCancel")
-				return
-			end
-			fire("setTeam", team)
-			fire("liveQueue") -- lot 14 : file en direct si elle est ouverte, sinon le serveur lance le classé enregistré (pvpStart)
-		end)
+		if not NPC.id then -- combat de PNJ : ni étage ni classé (un seul choix : l'équipe, puis Combattre)
+			local prev = add(button(ui.body, { Position = UDim2.new(0, 0, 1, -34), Size = UDim2.fromOffset(34, 30), Text = "‹", ZIndex = 32 }))
+			local nxt = add(button(ui.body, { Position = UDim2.new(0, 130, 1, -34), Size = UDim2.fromOffset(34, 30), Text = "›", ZIndex = 32 }))
+			add(label(ui.body, { Position = UDim2.new(0, 36, 1, -34), Size = UDim2.fromOffset(94, 30), Text = "Étage " .. floor .. (TW.bosses[floor] and " 👑" or ""), ZIndex = 32 }))
+			prev.Activated:Connect(function()
+				floor = math.max(1, floor - 1)
+				render()
+			end)
+			nxt.Activated:Connect(function()
+				floor = math.min(math.min(TW.floors, b.best + 1), floor + 1)
+				render()
+			end)
+			local pv = b.pvp or { trophies = 0, wins = 0, losses = 0, fightsLeft = Config.PVP.dailyFights, hasDefense = false }
+			add(label(ui.body, { Position = UDim2.new(0, 0, 1, -68), Size = UDim2.new(1, 0, 0, 14), TextSize = 12, Text = "🏆 " .. pv.trophies .. " trophées · " .. pv.wins .. " V / " .. pv.losses .. " D · classés restants : " .. pv.fightsLeft, ZIndex = 32 }))
+			local def = add(button(ui.body, { Position = UDim2.new(0, 0, 1, -106), Size = UDim2.new(0.5, -3, 0, 28), Text = pv.hasDefense and "🛡 Défense ✔" or "🛡 Défense", BackgroundColor3 = Color3.fromRGB(74, 163, 255), ZIndex = 32 }))
+			def.Activated:Connect(function()
+				fire("setTeam", team)
+				fire("pvpDefense")
+			end)
+			local rk = add(button(ui.body, { Position = UDim2.new(0.5, 3, 1, -106), Size = UDim2.new(0.5, -3, 0, 28), Text = LV.queued and "✖ Annuler la recherche" or "🏆 Combat classé", BackgroundColor3 = LV.queued and Color3.fromRGB(255, 99, 99) or Color3.fromRGB(184, 120, 255), ZIndex = 32 }))
+			rk.Activated:Connect(function()
+				if LV.queued then -- lot 14 : annulation pendant l'attente (refusée par le serveur une fois la téléportation lancée)
+					fire("liveCancel")
+					return
+				end
+				fire("setTeam", team)
+				fire("liveQueue") -- lot 14 : file en direct si elle est ouverte, sinon le serveur lance le classé enregistré (pvpStart)
+			end)
+		end
 		if LV.note then
 			ui.info.Text = LV.note
 		end
-		local go = add(button(ui.body, { Position = UDim2.new(1, -150, 1, -34), Size = UDim2.fromOffset(150, 30), Text = "⚔️ Combattre", ZIndex = 32 }))
+		local go = add(button(ui.body, { Name = "FightGo", Position = UDim2.new(1, -150, 1, -34), Size = UDim2.fromOffset(150, 30), Text = "⚔️ Combattre", ZIndex = 32 }))
+		if TUTO.step == 3 then -- mini-tutoriel, étape 3 : le bouton Combattre est surligné
+			BattleUi.glow(go, 4)
+		end
 		go.Activated:Connect(function()
-			lastFloor = floor
+			if #team == 0 then -- retour Studio : plus d'échec silencieux sans équipe
+				ui.info.Text = n > 0 and ("👆 Choisis d'abord 1 à " .. TW.teamSize .. " pets dans la liste, puis « Combattre ».") or "Il te faut au moins un pet : fais éclore un œuf d'abord."
+				FX.sound("click")
+				return
+			end
+			if TUTO.step >= 1 and TUTO.step <= 3 then
+				BattleUi.tutoEnd(TUTO, fire)
+			end
 			fire("setTeam", team)
-			fire("towerStart", floor)
+			if NPC.id then
+				local id = NPC.id
+				NPC.id, NPC.foe = nil, nil
+				lastFloor = 0
+				fire("npcAnswer", { id = id, action = "accept", confirm2 = false }) -- le serveur relance l'offre du PNJ (tout est revalidé)
+			else
+				lastFloor = floor
+				fire("towerStart", floor)
+			end
+		end)
+		BattleUi.tutoRender(ui, TUTO, OnbMod, #team, function(action)
+			if action == "validate" then
+				fire("setTeam", team)
+			end
+			if action == "skip" then
+				BattleUi.tutoEnd(TUTO, fire)
+			elseif OnbMod then
+				TUTO.step = OnbMod.fightStep(TUTO.step, #team, action)
+			end
+			render()
 		end)
 	end
 
@@ -60189,19 +60453,59 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 			end
 		end)
 	end)
+	-- Mini-tutoriel du premier combat : démarre à l'ouverture du sélecteur d'équipe si le profil n'a jamais combattu et ne l'a jamais vu.
+	local function maybeTuto()
+		if TUTO.done or TUTO.step ~= 0 or not OnbMod then
+			return
+		end
+		local st = getState()
+		local b = st and st.battle
+		local pv = b and b.pvp or {}
+		local seen = st and type(st.cine) == "table" and st.cine.fightTuto == true
+		if st and not seen and b and (b.best or 0) == 0 and ((pv.wins or 0) + (pv.losses or 0)) == 0 then
+			TUTO.step = 1
+		end
+	end
+	local function openTeamPanel()
+		ui.panel.Visible = true
+		pcall(function()
+			player:SetAttribute("UiModal", "battle")
+		end)
+		mode = "team"
+		maybeTuto()
+		render()
+	end
+	-- Retour Studio : ouverture du sélecteur pour un combat de PNJ refusé faute d'équipe (Client : RNpc { k = "needTeam" }).
+	function ui.openTeam(opts)
+		if mode == "battle" or mode == "end" or mode == "pick" then
+			return false
+		end
+		NPC.id = type(opts) == "table" and type(opts.id) == "string" and opts.id or nil
+		NPC.foe = type(opts) == "table" and type(opts.foe) == "string" and opts.foe or nil
+		openTeamPanel()
+		return true
+	end
 	ui.open.Activated:Connect(function()
-		ui.panel.Visible = not ui.panel.Visible
 		if ui.panel.Visible then
+			ui.panel.Visible = false
+			NPC.id = nil
+			return
+		end
+		if mode ~= "battle" and mode ~= "end" and mode ~= "pick" then
+			NPC.id = nil
+			openTeamPanel()
+		else
+			ui.panel.Visible = true
 			pcall(function()
 				player:SetAttribute("UiModal", "battle")
 			end)
 		end
-		if ui.panel.Visible and mode ~= "battle" and mode ~= "end" and mode ~= "pick" then
-			mode = "team"
-			render()
-		end
 	end)
 	ui.close.Activated:Connect(function()
+		NPC.id = nil
+		if TUTO.frame then
+			TUTO.frame.Visible = false
+		end
 		ui.panel.Visible = false
 		if SC.scene and (mode == "end" or mode == "team") then -- refonte : fermer le résultat libère la scène (jamais d'écran de combat orphelin)
 			SC.close()

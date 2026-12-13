@@ -275,6 +275,10 @@ return function(env)
 	end
 	T.steal = function(p, n, tier)
 		n.egg = tier
+		local ss = T.hooks.session(p)
+		if ss then
+			ss.iframes = 3 -- lot 27 : le loup de Mara ne doit pas interrompre le maintien du vol testé ici (test indépendant du tirage aléatoire des patrouilles)
+		end
 		T.put(p, n.pos.X, 3, n.pos.Z)
 		RT.step(0.4)
 		local pr = T.prompt(n)

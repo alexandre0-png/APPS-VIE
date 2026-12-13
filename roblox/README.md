@@ -10,7 +10,7 @@ Jeu multijoueur Roblox complet (serveur + client + monde), écrit en Luau, sans 
 4. Un pet a une **rareté** (6 niveaux), une **taille** (Mini → Colossal) et peut **muter** (Doré, Néon, Arc-en-ciel, Alien). Revenus = base × taille × mutation × bonus.
 5. Le **tapis roulant** (centre) donne de la vitesse tant que tu cours dessus, pour échapper aux gardiens.
 6. **PvP** : les autres joueurs peuvent voler tes œufs en cours d'éclosion. Un œuf fraîchement posé est protégé 20 s (extensible avec l'amélioration Verrou). Si le voleur meurt ou se fait attraper par un gardien, l'œuf revient à son propriétaire.
-7. Boutique d'œufs, 8 améliorations, **renaissance** (+50 % de revenus définitif), bonus quotidien, **événements serveur** (Biome Alien, Ruée vers l'or, Pluie de chance, Marathon), Game Passes (Revenus x2, Chance +10 %).
+7. Boutique d'œufs, 8 améliorations, **renaissance** (+50 % de revenus définitif), bonus quotidien, **Pluie de chance** collective (énigme de la Mère Poule ; les événements de zone en rotation ont été retirés), Game Passes (Revenus x2, Chance +10 %).
 8. **Missions quotidiennes** (3 par jour, récompense proportionnelle à ton revenu), **classement global** (renaissances puis œufs éclos), **annonces sur tous les serveurs** quand quelqu'un obtient un pet Cosmique, Colossal ou Alien.
 9. **Pets suiveurs** : jusqu'à 3 pets miniatures te suivent (bouton 🐾 dans Pets > Ma base), visibles par tous.
 10. **Éclosion spectaculaire** : œuf qui tremble les 4 dernières secondes, explosion de particules et flash lumineux (plus gros pour les raretés élevées), flash d'écran et secousse de caméra pour Mythique/Cosmique, sons si tu colles des ID.
