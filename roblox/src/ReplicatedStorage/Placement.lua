@@ -102,7 +102,7 @@ function Placement.treeVariant(Config, kind, x, z, k, MapGeo)
 	if math.sqrt((x - M2.plaza.x) ^ 2 + (z - M2.plaza.z) ^ 2) < M2.plaza.r + 50 then
 		return "tree_sakura"
 	end
-	if z < -180 then
+	if z < Config.Map2.rivers[1].pts[1][2] then -- au-delà de la rivière du Nord : pins
 		return "tree_pine"
 	end
 	for _, key in ipairs(Config.TERR_ORDER) do
@@ -129,7 +129,7 @@ function Placement.treePool(Config, kind, x, z)
 	if math.sqrt((x - M2.plaza.x) ^ 2 + (z - M2.plaza.z) ^ 2) < M2.plaza.r + 50 then
 		return { "tree_sakura", "tree_birch" }
 	end
-	if z < -180 then
+	if z < Config.Map2.rivers[1].pts[1][2] then
 		return { "tree_pine" }
 	end
 	for _, key in ipairs(Config.TERR_ORDER) do
@@ -507,7 +507,7 @@ function Placement.new(Config, MapGeo)
 	local DECO_RADIUS = { flower_a = 1, flower_b = 1, flower_c = 1, tuft = 1, stone_flat = 1.5, stone_round = 1.5, lantern = 1 }
 	Placement.DECO_RADIUS = DECO_RADIUS
 	function P.decor(planItems, counts)
-		counts = counts or { flowers = 36, tufts = 24, stones = 18, lanterns = 12 }
+		counts = counts or { flowers = 36, tufts = 24, stones = 18, lanterns = 0 } -- REFONTE V3 : plus de lanternes au bord des chemins (rien à moins de 5 studs)
 		local out = {}
 		local function fits(kind, x, z)
 			pause()
@@ -594,7 +594,8 @@ function Placement.new(Config, MapGeo)
 
 	-- Décor de village de la carte (modèles scn_*) : candidats sur des anneaux autour de la place, ordre fixe ; mêmes règles que plan() (rien dans l'eau, sur un
 	-- chemin, une base, un territoire ni sur un objet du plan). Retourne { {kind, x, z, rot, r, y} }.
-	local VILLAGE = { { "scn_tour_cloche", 1 }, { "scn_maison_colombages", 3 }, { "scn_puits", 2 }, { "scn_pin_haut", 6 }, { "scn_rocher_a", 3 }, { "scn_rocher_b", 3 }, { "scn_rocher_c", 3 } }
+	-- REFONTE V3 : décor sobre (pins et rochers) ; plus de maisons, de tour ni de puits dispersés au hasard sur la carte compacte
+	local VILLAGE = { { "scn_pin_haut", 4 }, { "scn_rocher_a", 2 }, { "scn_rocher_b", 2 }, { "scn_rocher_c", 2 } }
 	Placement.VILLAGE = VILLAGE
 	function P.scenery(planItems)
 		local out = {}
@@ -607,7 +608,7 @@ function Placement.new(Config, MapGeo)
 				tries = tries + 1
 				pause()
 				local ang = math.rad((tries * 137.5 + #out * 23) % 360)
-				local rad = 75 + (tries * 29) % 250 -- anneaux de 75 à 325 studs autour de la place
+				local rad = 60 + (tries * 29) % 130 -- anneaux de 60 à 190 studs autour de la place (carte compacte)
 				local x, z = math.sin(ang) * rad, -math.cos(ang) * rad
 				local ok = not P.blocked(x, z, r, {}) and freeOfReserved(x, z, r)
 				if ok then

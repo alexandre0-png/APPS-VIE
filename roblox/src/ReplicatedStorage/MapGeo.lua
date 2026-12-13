@@ -73,12 +73,14 @@ end
 
 local cache = setmetatable({}, { __mode = "k" })
 
+MapGeo.PATH_CLEAR = 5 -- REFONTE V3 (cahier des références §5) : dégagement minimal entre le bord d'un chemin et un décor
+
 function MapGeo.new(Config, fresh)
 	if cache[Config] and not fresh then
 		return cache[Config]
 	end
 	local M = Config.Map2
-	local G = { M = M }
+	local G = { M = M, pathClear = MapGeo.PATH_CLEAR }
 	cache[Config] = G
 	local B = M.bounds
 
@@ -138,7 +140,7 @@ function MapGeo.new(Config, fresh)
 	-- Segments de tous les chemins : { ax, az, bx, bz, half, name, y }.
 	G.pathSegs = {}
 	for _, p in ipairs(M.paths) do
-		local half = p.kind == "dirt" and M.dirtHalf or M.pathHalf
+		local half = p.kind == "minor" and M.minorHalf or M.pathHalf
 		for k = 1, #p.pts - 1 do
 			G.pathSegs[#G.pathSegs + 1] = { p.pts[k][1], p.pts[k][2], p.pts[k + 1][1], p.pts[k + 1][2], half = half, name = p.name, y = p.y or 0 }
 		end
@@ -175,7 +177,9 @@ function MapGeo.new(Config, fresh)
 		for _, rv in ipairs(M.rivers) do
 			try(MapGeo.distToPoly(x, z, rv.pts) - rv.width / 2, rv.name)
 		end
-		try(dist(x, z, M.fountain.x, M.fountain.z) - M.fountain.r, "Fountain")
+		if M.fountain then
+			try(dist(x, z, M.fountain.x, M.fountain.z) - M.fountain.r, "Fountain")
+		end
 		local mo = G.moat
 		local ex = math.max(mo.x0 - x, 0, x - mo.x1)
 		local ez = math.max(mo.z0 - z, 0, z - mo.z1)
@@ -562,6 +566,12 @@ function MapGeo.new(Config, fresh)
 		if dist(x, z, M.plaza.x, M.plaza.z) < M.plaza.r + r + margin then
 			return "place"
 		end
+		if M.market and dist(x, z, M.market.x, M.market.z) < M.market.r + r + margin then -- REFONTE V3 : place du marché (vendeurs, kiosque, sécurité)
+			return "place"
+		end
+		if M.hall and dist(x, z, M.hall.x, M.hall.z) < M.hall.r + r + margin then
+			return "place"
+		end
 		if dist(x, z, M.bigEgg.x, M.bigEgg.z) < M.bigEgg.r + r + margin then
 			return "repère"
 		end
@@ -588,7 +598,7 @@ function MapGeo.new(Config, fresh)
 				return "domaine"
 			end
 		end
-		if G.pathEdgeDist(x, z) < r + margin then
+		if G.pathEdgeDist(x, z) < r + MapGeo.PATH_CLEAR then -- REFONTE V3 : aucun décor à moins de 5 studs du bord d'un chemin
 			return "chemin"
 		end
 		for _, b in ipairs(G.bridges) do
@@ -616,6 +626,129 @@ function MapGeo.new(Config, fresh)
 			return "repère"
 		end
 		return nil
+	end
+
+	---------------------------------------------------------------- Réseau de marche (REFONTE V3) : longueur à pied depuis le centre de la place
+	-- Graphe des sommets de chemins : arêtes le long des polylignes ; jonction (bout d'un chemin posé sur un autre, à sa demi-largeur + 1) ; places
+	-- (place centrale et marché : on les traverse en ligne droite) ; ponts (leurs deux bouts reliés, chaque bout raccordé aux sommets à moins de 5).
+	-- G.route(x, z) -> longueur (studs) par le réseau jusqu'au point du réseau le plus proche de (x, z) + ce dernier écart, et l'écart hors réseau
+	-- (math.huge si ce point n'est relié à la place par aucun chemin).
+	local net = nil
+	local function buildNet()
+		local nodes, adj = {}, {}
+		local function node(x, z)
+			nodes[#nodes + 1] = { x = x, z = z }
+			adj[#nodes] = {}
+			return #nodes
+		end
+		local function link(a, b, w)
+			w = w or dist(nodes[a].x, nodes[a].z, nodes[b].x, nodes[b].z)
+			adj[a][#adj[a] + 1] = { b, w }
+			adj[b][#adj[b] + 1] = { a, w }
+		end
+		local segs = {}
+		for _, p in ipairs(M.paths) do
+			local half = p.kind == "minor" and M.minorHalf or M.pathHalf
+			local prev = nil
+			for k, q in ipairs(p.pts) do
+				local id = node(q[1], q[2])
+				if prev then
+					link(prev, id)
+					segs[#segs + 1] = { a = prev, b = id, half = half }
+				end
+				prev = id
+				if k == 1 or k == #p.pts then
+					nodes[id].tip = true
+				end
+			end
+		end
+		local src = node(M.plaza.x, M.plaza.z)
+		for id, nd in ipairs(nodes) do -- jonctions : un bout de chemin posé sur un autre segment
+			if nd.tip then
+				for _, s in ipairs(segs) do
+					if s.a ~= id and s.b ~= id then
+						local A, B = nodes[s.a], nodes[s.b]
+						if distToSegment(nd.x, nd.z, A.x, A.z, B.x, B.z) <= s.half + 1 then
+							link(id, s.a)
+							link(id, s.b)
+						end
+					end
+				end
+			end
+		end
+		local hubs = { M.plaza, M.market }
+		for _, hb in ipairs(hubs) do
+			if hb then
+				local inside = {}
+				for id, nd in ipairs(nodes) do
+					if dist(nd.x, nd.z, hb.x, hb.z) <= hb.r + 1 then
+						inside[#inside + 1] = id
+					end
+				end
+				for i = 1, #inside do
+					for j = i + 1, #inside do
+						link(inside[i], inside[j])
+					end
+				end
+			end
+		end
+		for _, b in ipairs(M.bridges) do
+			local ux, uz = 0, 1
+			if b.axis == "EW" then
+				ux, uz = 1, 0
+			end
+			local e1 = node(b.x - ux * b.len / 2, b.z - uz * b.len / 2)
+			local e2 = node(b.x + ux * b.len / 2, b.z + uz * b.len / 2)
+			link(e1, e2)
+			for id, nd in ipairs(nodes) do
+				for _, e in ipairs({ e1, e2 }) do
+					if id ~= e and id ~= e1 and id ~= e2 and dist(nd.x, nd.z, nodes[e].x, nodes[e].z) <= 5 then
+						link(id, e)
+					end
+				end
+			end
+		end
+		-- Dijkstra (graphe de quelques dizaines de sommets : recherche linéaire du minimum)
+		local D, done = {}, {}
+		for id = 1, #nodes do
+			D[id] = math.huge
+		end
+		D[src] = 0
+		for _ = 1, #nodes do
+			local u, best = nil, math.huge
+			for id = 1, #nodes do
+				if not done[id] and D[id] < best then
+					u, best = id, D[id]
+				end
+			end
+			if not u then
+				break
+			end
+			done[u] = true
+			for _, e in ipairs(adj[u]) do
+				if D[u] + e[2] < D[e[1]] then
+					D[e[1]] = D[u] + e[2]
+				end
+			end
+		end
+		return { nodes = nodes, segs = segs, D = D }
+	end
+	function G.route(x, z)
+		net = net or buildNet()
+		local bestTot, bestOff = math.huge, math.huge
+		for _, s in ipairs(net.segs) do
+			local A, B = net.nodes[s.a], net.nodes[s.b]
+			local dx, dz = B.x - A.x, B.z - A.z
+			local len2 = dx * dx + dz * dz
+			local t = len2 > 0 and math.max(0, math.min(1, ((x - A.x) * dx + (z - A.z) * dz) / len2)) or 0
+			local qx, qz = A.x + dx * t, A.z + dz * t
+			local along = math.min(net.D[s.a] + dist(A.x, A.z, qx, qz), net.D[s.b] + dist(B.x, B.z, qx, qz))
+			local off = dist(qx, qz, x, z)
+			if off < bestOff - 0.5 or (off < bestOff + 0.5 and along + off < bestTot) then -- point du réseau le plus proche, puis le plus court
+				bestTot, bestOff = along + off, off
+			end
+		end
+		return bestTot, bestOff
 	end
 
 	return G

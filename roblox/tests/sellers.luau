@@ -253,8 +253,11 @@ return function(env)
 			if p.x > M2.castle.x0 - 20 then
 				return false
 			end
-			if math.abs(p.z - M2.portalHub.z) < 12 and p.x > M2.portalHub.x0 - 12 and p.x < M2.portalHub.x1 + 12 then
-				return false
+			for k = 1, #M2.portalHub.angles do
+				local px, pz = Config.portalPad(k)
+				if dist(p.x, p.z, px, pz) < 12 then
+					return false
+				end
 			end
 		end
 		return true
@@ -269,9 +272,10 @@ return function(env)
 		end
 		return true
 	end)())
-	check("Dans la place (rayon 60)", (function()
+	local hubDisc = M2.market or M2.plaza -- REFONTE V3 : le kiosque et ses vendeurs sont au centre du marché
+	check("Dans le marché autour du kiosque (rayon " .. hubDisc.r .. ")", (function()
 		for _, p in ipairs(L.list) do
-			if dist(p.x, p.z, M2.plaza.x, M2.plaza.z) + D.RADIUS > M2.plaza.r then
+			if dist(p.x, p.z, hubDisc.x, hubDisc.z) + D.RADIUS > hubDisc.r then
 				return false
 			end
 		end

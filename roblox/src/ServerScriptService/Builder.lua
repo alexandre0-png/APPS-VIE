@@ -1089,15 +1089,7 @@ function Builder.dressArena(assets)
 			end
 			return nil
 		end
-		local E = Config.Map2.bigEgg
-		put("ground", "plaza", E.x, 0.34, E.z, E.r * 2 - 4, nil, 0, "ArenaPlaza") -- dallage de la place du Grand Œuf
-		-- bancs et lampadaires de la place du marché (positions libres : hors halle, étals, fontaine, piste et portails)
-		for _, b in ipairs({ { -20, -28 }, { 20, 24 }, { -18, 26 }, { 48, 18 } }) do
-			put("props", "bench", b[1], 0, b[2], nil, Config.Assets.targetHeights.bench, math.rad(PlacementMod.facing(-b[1], -b[2])), "ArenaBench") -- le banc regarde le centre de la place
-		end
-		for _, l in ipairs({ { 30, -22 }, { -12, -42 }, { -52, 22 }, { 54, 8 } }) do
-			put("props", "lamp", l[1], 0, l[2], nil, Config.Assets.targetHeights.lamp, 0, "ArenaLamp")
-		end
+		-- REFONTE V3 : plus de dallage Blender sous le Grand Œuf (un seul langage de sol) ni de bancs et lampadaires sur la place (elle reste dégagée)
 		local cx, cz = Config.rivalCenter(1)
 		local mill = put("props", "mill", cx - 24, Config.rivalHeight(1), cz + 22, nil, Config.Assets.targetHeights.mill, math.pi / 6, "ArenaMill")
 		if mill then
@@ -1232,6 +1224,9 @@ end
 -- `groundMaxTiles` est atteint. Retourne (tuiles posées, Parts utilisées). Sans modèle : rien (sol procédural conservé).
 function Builder.dressGround(assets)
 	local tiles, used = 0, 0
+	if not (Config.PATH_STYLE and Config.PATH_STYLE.blenderTiles) then -- REFONTE V3 : plus de tuiles Blender de chemin ni de pelouse par-dessus les routes
+		return 0, 0
+	end
 	pcall(function()
 		local world = workspace:FindFirstChild("World")
 		local waited = 0
@@ -2008,6 +2003,9 @@ end
 -- procéduraux (PathStone) proches d'une polyligne habillée sont retirés (jamais de superposition). Retourne (tuiles posées, Parts utilisées).
 function Builder.dressPaths(assets)
 	local tiles, used = 0, 0
+	if not (Config.PATH_STYLE and Config.PATH_STYLE.blenderTiles) then -- REFONTE V3 : un seul langage de chemins (dalles procédurales de Config.PATH_STYLE)
+		return 0, 0
+	end
 	pcall(function()
 		local world = workspace:FindFirstChild("World")
 		if not world then
@@ -2891,16 +2889,12 @@ function Builder.build()
 			local ex, ez = t.entry.x, t.entry.z
 			torch(Vector3.new(ex - 4, 0, ez), folder)
 			torch(Vector3.new(ex + 4, 0, ez), folder)
-			local pole = part({ Name = "Sign", Size = Vector3.new(1, 9, 1), Position = Vector3.new(t.x, 4.5, t.z - t.r + 6), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, folder)
-			part({ Name = "Flag", Size = Vector3.new(0.2, 3, 5), Position = Vector3.new(t.x + 0.2, 8, t.z - t.r + 8.5), Color = riv.color, Material = Enum.Material.Fabric, CanCollide = false }, folder)
-			local lbl = sign(pole, riv.emoji .. " " .. riv.name .. "  " .. string.rep("★", riv.stars), Color3.fromRGB(255, 220, 90), 7, 260, { alwaysOnTop = true, maxDist = 60 })
-			lbl.TextSize = 22
-			-- panneau de difficulté à l'entrée du territoire : étoiles et nombre de gardiens du territoire
+			-- REFONTE V3 : UN seul panneau par territoire, à son entrée (nom, étoiles, gardiens) ; l'ancien mât à drapeau planté dans le territoire est retiré
 			local dx, dz = ex + 8, ez
 			local count = #t.posts
 			local post = part({ Name = "DifficultySign", Size = Vector3.new(0.8, 6, 0.8), Position = Vector3.new(dx, 3, dz), Color = Color3.fromRGB(110, 76, 46), Material = Enum.Material.Wood, CanCollide = false }, folder)
 			local board = part({ Name = "DifficultyBoard", Size = Vector3.new(7, 3, 0.5), Position = Vector3.new(dx, 6.8, dz), Color = Color3.fromRGB(70, 50, 36), Material = Enum.Material.WoodPlanks, CanCollide = false }, folder)
-			local dl = sign(board, string.rep("⭐", riv.stars) .. string.rep("☆", 5 - riv.stars) .. "\n" .. riv.name .. " : " .. count .. " gardien" .. (count > 1 and "s" or ""), Color3.fromRGB(255, 220, 120), 0, 200)
+			local dl = sign(board, riv.emoji .. " " .. riv.name .. "\n" .. string.rep("⭐", riv.stars) .. string.rep("☆", 5 - riv.stars) .. " · " .. count .. " gardien" .. (count > 1 and "s" or ""), Color3.fromRGB(255, 220, 120), 0, 200)
 			dl.TextSize = 16
 			post.Anchored = true
 			board:SetAttribute("Stars", riv.stars)
@@ -2991,6 +2985,7 @@ function Builder.build()
 
 	-- Carrousel d'œufs (mission Monde) au centre de la place. Décor + sélection ; la rotation est faite côté client (tag EggCarouselEgg, voir Animations).
 	Builder.carousel(world)
+	Builder.securityDesk(world) -- REFONTE V3 : comptoir de sécurité au marché (achats des modules de protection)
 
 	-- Bases des joueurs : façade (-Z local) tournée vers la place, spawn devant ---------------------------
 	local N = Config.PLOT_COUNT
@@ -3126,11 +3121,16 @@ function Builder.build()
 			local gy = G.groundY(x, z) -- VAGUE 1 : posé sur le sol LOCAL (colline, plateau), plus à une hauteur fixe
 			local p = part({ Name = "TravelPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 7, 7), CFrame = CFrame.new(x, gy + 0.55, z) * CFrame.Angles(0, 0, math.pi / 2), Color = color, Material = Enum.Material.SmoothPlastic, Transparency = 0.25, CanCollide = false }, folder)
 			part({ Name = "TravelRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 8.4, 8.4), CFrame = CFrame.new(x, gy + 0.52, z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 255, 255), Material = Enum.Material.SmoothPlastic, Transparency = 0.5, CanCollide = false }, folder)
-			if arch then -- arche : deux piliers et un linteau (on passe dessous)
+			if arch then -- arche : deux piliers et un linteau (on passe dessous) ; REFONTE V3 : tournée vers le centre de la place (on la traverse en
+				-- suivant la route pour une arche de base, en allant vers le centre pour un portail)
+				local rx, rz = x - M2.plaza.x, z - M2.plaza.z
+				local rl = math.sqrt(rx * rx + rz * rz)
+				local look = rl > 1e-3 and Vector3.new(x - rx / rl, gy, z - rz / rl) or Vector3.new(x, gy, z - 1)
+				local acf = CFrame.lookAt(Vector3.new(x, gy, z), look)
 				for _, sx in ipairs({ -4, 4 }) do
-					part({ Name = "TravelArch", Size = Vector3.new(1, 9, 1), Position = Vector3.new(x + sx, gy + 4.5, z), Color = color:Lerp(Color3.fromRGB(80, 70, 60), 0.4), Material = Enum.Material.Slate }, folder)
+					part({ Name = "TravelArch", Size = Vector3.new(1, 9, 1), CFrame = acf * CFrame.new(sx, 4.5, 0), Color = color:Lerp(Color3.fromRGB(80, 70, 60), 0.4), Material = Enum.Material.Slate }, folder)
 				end
-				part({ Name = "TravelArch", Size = Vector3.new(9.6, 1.2, 1.2), Position = Vector3.new(x, gy + 9.4, z), Color = color, Material = Enum.Material.Neon, CanCollide = false }, folder)
+				part({ Name = "TravelArch", Size = Vector3.new(9.6, 1.2, 1.2), CFrame = acf * CFrame.new(0, 9.4, 0), Color = color, Material = Enum.Material.Neon, CanCollide = false }, folder)
 			end
 			sign(p, label, color:Lerp(Color3.new(1, 1, 1), 0.4), arch and 11 or 4.5, 190)
 			local pr = Instance.new("ProximityPrompt")
@@ -3644,7 +3644,51 @@ end
 -- un tous les postStep studs), avec une invite réservée au propriétaire (tag SecBuy, attributs Module et Owner : Main revalide tout) ; un module possédé ajoute son
 -- appareil visible (sirène, caméra, faisceaux laser, garde, poteaux de clôture : au plus fenceMaxPosts). Aucune pièce de ce dossier ne gêne la marche (appareils sans
 -- collision ; seuls les postes de 2,4 studs sont solides). `owned` = profil sec, `level` = niveau de la base. Retourne le dossier.
-function Builder.security(plot, owned, level, ownerId)
+-- REFONTE V3 : comptoir de sécurité du marché (Config.Map2.security) : 5 postes d'achat des modules (tag SecBuy, attribut Module, PAS de propriétaire :
+-- chacun achète pour SA base, le serveur revalide tout, distance comprise, Main Lot7.secBuy) et un comptoir « Protections » (tag ProtShop) qui ouvre
+-- la boutique des protections (ProtectionsUi). Remplace les postes plantés devant chaque maison. Retourne le dossier « SecurityDesk ».
+function Builder.securityDesk(world)
+	local M2 = Config.Map2
+	local D = M2.security
+	if not D then
+		return nil
+	end
+	local C = Config.SECURITY
+	local folder = Instance.new("Folder")
+	folder.Name = "SecurityDesk"
+	local mk = M2.market or M2.plaza
+	local origin = Vector3.new(D.x, 0, D.z)
+	local cf = CFrame.lookAt(origin, Vector3.new(mk.x, 0, mk.z)) -- l'avant (-Z) regarde le centre du marché
+	local gy = (Config.PATH_STYLE and Config.PATH_STYLE.plazaTop) or 0.2
+	local counter = part({ Name = "ProtCounter", Size = Vector3.new(9, 3, 2.4), CFrame = cf * CFrame.new(0, gy + 1.5, 2.5), Color = Color3.fromRGB(70, 74, 88), Material = Enum.Material.Metal }, folder)
+	part({ Name = "ProtCounterTop", Size = Vector3.new(9.4, 0.3, 2.8), CFrame = cf * CFrame.new(0, gy + 3.15, 2.5), Color = Color3.fromRGB(46, 160, 90), Material = Enum.Material.SmoothPlastic, CanCollide = false }, folder)
+	sign(counter, "🛡️ Sécurité de la base", Color3.fromRGB(150, 255, 190), 4.2, 240)
+	CollectionService:AddTag(counter, "ProtShop")
+	for i, key in ipairs(SecurityMod.ORDER) do
+		local def = C.modules[key]
+		local a = (i - 3) * 0.42 -- arc de cercle devant le comptoir
+		local local3 = CFrame.new(math.sin(a) * 7, 0, -math.cos(a) * 7 + 5)
+		local pcf = cf * local3
+		local post = part({ Name = "SecPost_" .. key, Size = Vector3.new(2, 3, 2), CFrame = pcf * CFrame.new(0, gy + 1.5, 0), Color = Color3.fromRGB(70, 74, 88), Material = Enum.Material.Metal }, folder)
+		part({ Name = "SecCap_" .. key, Size = Vector3.new(2.2, 0.3, 2.2), CFrame = pcf * CFrame.new(0, gy + 3.15, 0), Color = Color3.fromRGB(255, 200, 80), Material = Enum.Material.Neon, CanCollide = false, CanTouch = false, CanQuery = false }, folder)
+		local lbl = sign(post, def.emoji .. " " .. def.name .. "\n💰 " .. def.cost .. " · maison niv. " .. def.level, Color3.fromRGB(255, 235, 170), 3.6, 200)
+		lbl.TextSize = 14
+		local pr = Instance.new("ProximityPrompt")
+		pr.ActionText = "Acheter pour ma base"
+		pr.ObjectText = def.emoji .. " " .. def.name
+		pr.HoldDuration = 0.5
+		pr.MaxActivationDistance = 8
+		pr.RequiresLineOfSight = false
+		pr:SetAttribute("Module", key)
+		pr.Parent = post
+		CollectionService:AddTag(pr, "SecBuy")
+	end
+	folder.Parent = world
+	Builder.secDesk = folder
+	return folder
+end
+
+function Builder.security(plot, owned, level, _ownerId)
 	Builder.clearSecurity(plot)
 	local C = Config.SECURITY
 	local folder = Instance.new("Folder")
@@ -3656,26 +3700,14 @@ function Builder.security(plot, owned, level, ownerId)
 		props.CanQuery = false
 		return part(props, folder)
 	end
+	-- REFONTE V3 : les postes d'ACHAT sont au comptoir de sécurité du marché (Builder.securityDesk) ; la base ne montre plus que les appareils installés
+	-- (et le panneau d'état des protections, Protections.lua). Le 4e paramètre (UserId du propriétaire) n'est plus lu (appelants inchangés).
 	for i, key in ipairs(SecurityMod.ORDER) do
-		local def = C.modules[key]
 		local mine = has[key] == true
 		local x = (i - 3) * C.postStep
-		local post = part({ Name = "SecPost_" .. key, Size = Vector3.new(2.4, 3.2, 2.4), CFrame = plot.cf * CFrame.new(x, 2.6, C.postZ), Color = mine and Color3.fromRGB(46, 160, 90) or Color3.fromRGB(70, 74, 88), Material = Enum.Material.Metal }, folder)
-		dev({ Name = "SecCap_" .. key, Size = Vector3.new(2.6, 0.3, 2.6), CFrame = plot.cf * CFrame.new(x, 4.35, C.postZ), Color = mine and Color3.fromRGB(120, 255, 170) or Color3.fromRGB(255, 200, 80), Material = Enum.Material.Neon })
-		sign(post, SecurityMod.label(Config, has, key), mine and Color3.fromRGB(150, 255, 190) or Color3.fromRGB(255, 235, 170), 4.2, 230)
-		local pr = Instance.new("ProximityPrompt")
-		pr.ActionText = mine and "Installé" or "Acheter"
-		pr.ObjectText = def.emoji .. " " .. def.name
-		pr.HoldDuration = 0.5
-		pr.MaxActivationDistance = 9
-		pr.RequiresLineOfSight = false
-		pr.Enabled = not mine
-		pr:SetAttribute("Module", key)
-		pr:SetAttribute("Owner", ownerId)
-		pr.Parent = post
-		CollectionService:AddTag(pr, "SecBuy")
 		if mine then
 			if key == "alarm" then
+				dev({ Name = "SirenPole", Size = Vector3.new(0.5, 4.6, 0.5), CFrame = plot.cf * CFrame.new(x, 2.3, C.postZ), Color = Color3.fromRGB(60, 62, 70), Material = Enum.Material.Metal })
 				ball({ Name = "Siren", Size = Vector3.new(1.6, 1.6, 1.6), CFrame = plot.cf * CFrame.new(x, 5.4, C.postZ), Color = Color3.fromRGB(255, 60, 60), Material = Enum.Material.Neon, CanTouch = false, CanQuery = false }, folder)
 			elseif key == "camera" then
 				for _, sx in ipairs({ -1, 1 }) do -- une caméra à chaque coin avant de la plateforme

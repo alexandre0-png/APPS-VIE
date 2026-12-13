@@ -10,6 +10,16 @@ Citation : « Plus les pets sont rares, plus ils rapportent de pièces, plus ils
 2. **Force en combat** : `Battle.STATS[r]`, puissance pv + 3 x attaque + 2 x vitesse strictement croissante, x1,25 au moins ; profils tank / attaquant / rapide / équilibré, écart de 8 à 15 % dans une rareté, le plus fort d'une rareté sous le plus faible de la suivante. Tests « Règle (2) ». Rien d'achetable ne touche ces stats.
 3. **Pièces contre Robux** : tout article payable aux deux est plus cher et plus long en pièces : pour le débutant, temps de gain en pièces entre 4 et 12 fois le « temps Robux » (prix en R$ x `Config.PRICING_REF.secondsPerRobux`, taux du Sac de pièces : 20 min de revenu pour 99 R$ = 12,1 s par R$) ; jamais inatteignable. Les œufs Secret (1 499 R$), Exclusif (3 499 R$) et Divin (6 999 R$) sont vendus en Robux à prix fixe et rareté FIXE ; depuis le lot 18 ils sont GARANTIS (créature choisie avant paiement, `random = false`) ; aucun avantage de combat acheté. Tests « Règle (3) ».
 
+## REFONTE V3 DE LA CARTE (2026-12-13) : carte compacte, un seul langage de chemin, protections au marché ; rien n'a été vu ni joué dans Studio
+
+Audit et chiffres avant / après : `audit/REFONTE_V3_CARTE.md`.
+- Carte : zone jouable 700 × 500 → 344 × 490 ; place r 60 → r 38, vide autour du carrousel (fontaine, étals décoratifs, bancs, lampadaires, lanternes, drapeaux retirés) ; marché (kiosque, 8 vendeurs, halle aux œufs r 13, comptoir Sécurité) au nord-ouest ; bases sur un anneau r 124 au sud ; Grand Œuf, enclos, Gus au nord ; arène au nord-est ; Mara et château derrière la rivière du Nord. Positions dérivées (`Config.Map2` : anneau des bases, ancre du château, angles des portails).
+- Chemins : `Config.PATH_STYLE` (Cobblestone 178, 172, 160, mêmes faces, dessus 0,14 / jonctions 0,08 / places 0,20) ; plus de tuiles Blender, tuiles de sol, patchs de variation, bordures ni texture « path » (cause du beige sous les dalles) ; jonctions en T et en Y sans recouvrement coplanaire.
+- Décor : `MapGeo.PATH_CLEAR = 5` (rien à moins de 5 studs du bord d'un chemin) ; familles DecorData retirées listées dans `DecorData.retired` ; un panneau (château) ; dôme de la halle posé sur les piliers (`yFrac`).
+- Protections : comptoir unique `World.SecurityDesk` (5 postes, tag `ProtShop`) ; le serveur vérifie le poste, la base du joueur et 16 studs de distance ; la maison garde le panneau d'état.
+- Équilibrage des nids : Gus Nord-Ouest et Mara replacés (simulation : Gus 98 / 92 %, Mara 39 à 67 % aux vitesses 0 à 30).
+- Tests : distances par la route (`MapGeo.route`), langage de sol unique, aucun objet ni décor à moins de 5 studs d'un chemin, place dégagée, jonctions sans z-fighting ; tests de l'ancienne carte réécrits avec des points dérivés.
+
 ## PRODUITS ROBUX DES PROTECTIONS BRANCHÉS (2026-12-13, branche `claude/prot-products-k7q2`) : rien n'a été joué dans Studio
 
 - Les 7 produits de protection sont créés dans le Creator Hub (ids dans `Config.PROTECTION_IDS`) : ils entrent dans `Config.PRODUCTS` (reçus `ProcessReceipt`). Ils restent vendus dans le seul panneau Protections (validation serveur `Protections.buyRobux` avant l'invite) : `Shop.catalog` ignore la catégorie `protections`, donc `shopBuy` du kiosque les refuse (« inconnu »).

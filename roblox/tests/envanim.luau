@@ -85,24 +85,29 @@ return function(env)
 	local function wet(x, z, foot)
 		return (EA.waterAt(cfg, G, x, z, foot or 0))
 	end
-	check("rivière du Nord (-200, -212), lac du Moulin (-285, -105), fontaine (10, -38), douve : dans l'eau",
-		wet(-200, -212) and wet(-285, -105) and wet(10, -38) and wet((G.moat.x0 + G.moat.x1) / 2, (G.moat.z0 + G.moat.z1) / 2))
-	check("sur le pont du Nord (-20, -205) : HORS de l'eau ; à côté du pont (-30, -205) : dans l'eau", not wet(-20, -205) and wet(-30, -205))
-	check("sur le ponton du lac du Moulin (-262, -90) : HORS de l'eau (le point est pourtant dans le lac)", not wet(-262, -90) and G.waterEdgeDist(-262, -90, false) < 0)
-	check("sur le pont du château et le pont du Moulin : hors de l'eau", not wet(215, -118) and not wet(-286, -170))
-	check("pieds au-dessus de la surface + 1,4 (saut, plateforme) : hors de l'eau ; place (0, 0) : hors de l'eau", not wet(-200, -212, 3) and not wet(0, 0))
+	-- REFONTE V3 : points dérivés de la carte (rivière droite du Nord, lac du Moulin, ponts, ponton) ; plus de fontaine sur la place ; le ponton
+	-- atteint presque le centre du lac (rayon 16) : le point « dans le lac » est pris du côté opposé au ponton
+	local RV, LK, DK = Config.Map2.rivers[1], Config.Map2.lakes[1], Config.Map2.docks[1]
+	local rz = RV.pts[1][2]
+	local BN, BC = Config.Map2.bridges[2], Config.Map2.bridges[1]
+	check("rivière du Nord, lac du Moulin, douve : dans l'eau ; plus de fontaine sur la place",
+		wet(-100, rz) and wet(LK.x + (LK.x - DK.x) / math.sqrt((LK.x - DK.x) ^ 2 + (LK.z - DK.z) ^ 2) * (LK.r - 4), LK.z + (LK.z - DK.z) / math.sqrt((LK.x - DK.x) ^ 2 + (LK.z - DK.z) ^ 2) * (LK.r - 4)) and wet((G.moat.x0 + G.moat.x1) / 2, (G.moat.z0 + G.moat.z1) / 2) and Config.Map2.fountain == nil)
+	check("sur le pont du Nord : HORS de l'eau ; à côté du pont (+10) : dans l'eau", not wet(BN.x, rz) and wet(BN.x + 10, rz))
+	check("sur le ponton du lac du Moulin : HORS de l'eau (le point est pourtant dans le lac)", not wet(DK.x, DK.z) and G.waterEdgeDist(DK.x, DK.z, false) < 0)
+	check("sur le pont du château : hors de l'eau", not wet(BC.x, rz))
+	check("pieds au-dessus de la surface + 1,4 (saut, plateforme) : hors de l'eau ; place (0, 0) : hors de l'eau", not wet(-100, rz, 3) and not wet(0, 0))
 	check("carte sans eau (G nil, G vide) ou entrées invalides : jamais dans l'eau, sans erreur",
 		EA.waterAt(cfg, nil, 0, 0, 0) == false and EA.waterAt(cfg, {}, 0, 0, 0) == false and EA.waterAt(cfg, G, 0 / 0, 1, 0) == false and EA.waterAt(cfg, G, "a", 1, 0) == false
 			and EA.onBridge({}, 0, 0) == false)
-	local fx, fz, sp = EA.flowAt(cfg, Config, "RiverNorth", -300, -206)
+	local fx, fz, sp = EA.flowAt(cfg, Config, "RiverNorth", -150, rz)
 	check("courant de la rivière du Nord près de sa source : vers l'est (sens des points), vitesse 1,2 studs/s", fx > 0.9 and math.abs(fz) < 0.2 and sp == 1.2)
-	local fx2, fz2 = EA.flowAt(cfg, Config, "RiverNorth", 240, -110)
-	check("courant après le coude du château : toujours vers l'est, unitaire", fx2 > 0.9 and math.abs(fx2 * fx2 + fz2 * fz2 - 1) < 1e-9)
+	local fx2, fz2 = EA.flowAt(cfg, Config, "RiverNorth", 100, rz)
+	check("courant au pied du château : toujours vers l'est, unitaire", fx2 > 0.9 and math.abs(fx2 * fx2 + fz2 * fz2 - 1) < 1e-9)
 	local Rev = loadConfig()
 	Rev.ENV_ANIM.water.flowSign = -1
-	check("Config.ENV_ANIM.water.flowSign = -1 inverse le sens (réglage si Studio montre un courant à l'envers)", EA.flowAt(EA.cfg(Rev), Rev, "RiverNorth", -300, -206) < -0.9)
-	local _, _, s0 = EA.flowAt(cfg, Config, "Fountain", 10, -38)
-	local _, _, sl = EA.flowAt(cfg, Config, "LakeMill", -285, -105)
+	check("Config.ENV_ANIM.water.flowSign = -1 inverse le sens (réglage si Studio montre un courant à l'envers)", EA.flowAt(EA.cfg(Rev), Rev, "RiverNorth", -150, rz) < -0.9)
+	local _, _, s0 = EA.flowAt(cfg, Config, "Fountain", 0, 0)
+	local _, _, sl = EA.flowAt(cfg, Config, "LakeMill", LK.x, LK.z)
 	check("fontaine : pas de défilement ; lac : dérive lente (0,35) ; reflet : +-0,04 au plus", s0 == 0 and sl == 0.35 and math.abs(EA.reflect(cfg, 2.6, 0)) <= 0.04 + 1e-12)
 
 	---------------------------------------------------------------- 4. Heure, poussière
