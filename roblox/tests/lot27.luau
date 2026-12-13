@@ -50,7 +50,7 @@ return function(env)
 	end
 	check("Cinématiques : un plan sans sous-titre existe (cause de « string expected, got nil ») et chaque .Text de la légende passe par safeText",
 		T.noText and T.cine:find("caption.Text = safeText(shot.text)", 1, true) ~= nil and T.cine:find("caption.Text = shot.text", 1, true) == nil and T.cine:find('label.Text = A.title', 1, true) == nil)
-	check("Notifications : une seule à la fois, durée = Onboarding.readSeconds (plus de 3,2 s fixes)", T.cli:find("toastVisible() < 1", 1, true) ~= nil and T.cli:find("Debris:AddItem(t, L15.Onboarding.readSeconds(msg))", 1, true) ~= nil)
+	check("Notifications : une seule à la fois, durée = Onboarding.readSeconds (plus de 3,2 s fixes)", T.cli:find("toastNext", 1, true) ~= nil and T.cli:find("L15.Onboarding.readSeconds(msg)", 1, true) ~= nil)
 	check("Studio : chemin de test ChipeTestIntro (visite puis tutoriel rejoués), réservé à Studio", T.cine:find('RunService:IsStudio() and workspace:GetAttribute("ChipeTestIntro") == true', 1, true) ~= nil)
 
 	---------------------------------------------------------------- 2. Bout en bout
@@ -142,9 +142,8 @@ return function(env)
 	T.prL, T.postL = T.pr("laser")
 	T.prA, T.postA = T.pr("alarm")
 	T.prC = T.pr("camera")
-	check("Base niveau 1 : postes Lasers / Caméra sans invite ni panneau (niveau non atteint), Alarme disponible (invite à 6 studs)",
-		T.prL ~= nil and T.prL.Enabled == false and T.postL:FindFirstChild("Label") == nil and T.prC ~= nil and T.prC.Enabled == false
-		and T.prA ~= nil and T.prA.Enabled == true and T.prA.MaxActivationDistance == 6 and T.postA:FindFirstChild("Label") ~= nil)
+	check("Base niveau 1 : plus aucun poste d'achat à la base (REFONTE V3 : comptoir Sécurité du marché), ni invite ni panneau de lasers / caméra",
+		T.prL == nil and T.prC == nil and T.prA == nil)
 	act(T.me, "onbSkip")
 	RT.step(4)
 	check("Tutoriel passé : l'œuf de bienvenue arrive alors (une fois)" .. errs(), d.onb.skip == true and d.wg == true and s.welcome == "offered")

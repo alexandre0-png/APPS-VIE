@@ -326,7 +326,7 @@ pcall(function()
 	bg.DisplayOrder = 56
 	bg.Parent = player:WaitForChild("PlayerGui")
 	local flash = make("Frame", { Name = "BiteFlash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 40, 40), BackgroundTransparency = 1, BorderSizePixel = 0, Active = false }, bg)
-	local ouch = text(bg, { Name = "BiteText", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.38), Size = UDim2.fromOffset(220, 70), TextSize = 40, TextColor3 = Color3.fromRGB(255, 240, 240), TextStrokeTransparency = 0.2, BackgroundTransparency = 1, Text = "Aïe !", TextTransparency = 1 })
+	local ouch = text(bg, { Name = "BiteText", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.38), Size = UDim2.fromOffset(220, 70), TextSize = 32, TextColor3 = Color3.fromRGB(255, 240, 240), TextStrokeTransparency = 0.2, BackgroundTransparency = 1, Text = "Aïe !", TextTransparency = 1 })
 	player:GetAttributeChangedSignal("GuardBite"):Connect(function()
 		flash.BackgroundTransparency = 0.45
 		ouch.TextTransparency = 0

@@ -501,7 +501,7 @@ return function(env)
 	T.msg = notified(T.p1, "Gardien vaincu", T.n0)
 	T.gain = s1.data.coins - T.c1
 	check("Boss vaincu par les coups validés : A récompensé une fois (pièces notifiées EXACTES + 1 parchemin), 1/4 aujourd'hui" .. errs(),
-		T.msg ~= nil and T.gain > 0 and T.msg:find(AR.fmtInt(T.gain) .. " pièces", 1, true) ~= nil and (s1.data.scrolls or 0) == T.sc1 + 1 and s1.data.act.bo == 1)
+		T.msg ~= nil and T.gain > 0 and T.msg:find(AR.fmtInt(math.floor(T.gain + 0.5)) .. " pièces", 1, true) ~= nil and (s1.data.scrolls or 0) == T.sc1 + 1 and s1.data.act.bo == 1)
 	T.n0 = #RT.fired + 1
 	hit(T.p1)
 	check("Après la victoire : plus aucun coup accepté (aucune récompense de plus)", s1.data.act.bo == 1)

@@ -587,9 +587,30 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 				help.TextColor3 = Color3.fromRGB(255, 120, 120)
 				return
 			end
-			lastFloor = floor
+			if TUTO.step >= 1 and TUTO.step <= 3 then
+				BattleUi.tutoEnd(TUTO, fire)
+			end
 			fire("setTeam", team)
-			fire("towerStart", floor)
+			if NPC.id then -- combat proposé par un PNJ : le serveur relance l'offre (tout est revalidé)
+				local id = NPC.id
+				NPC.id, NPC.foe = nil, nil
+				lastFloor = 0
+				fire("npcAnswer", { id = id, action = "accept", confirm2 = false })
+			else
+				lastFloor = floor
+				fire("towerStart", floor)
+			end
+		end)
+		BattleUi.tutoRender(ui, TUTO, OnbMod, #team, function(action)
+			if action == "validate" then
+				fire("setTeam", team)
+			end
+			if action == "skip" then
+				BattleUi.tutoEnd(TUTO, fire)
+			elseif OnbMod then
+				TUTO.step = OnbMod.fightStep(TUTO.step, #team, action)
+			end
+			render()
 		end)
 	end
 
