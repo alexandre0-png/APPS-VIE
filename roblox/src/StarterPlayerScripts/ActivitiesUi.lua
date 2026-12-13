@@ -284,6 +284,32 @@ function ActivitiesUi.start(o)
 		end
 	end
 
+	-- Couveuses : ligne d'état calculée ICI (R.incText, pur et testé) à partir des attributs IncState / IncTier / IncEnds de la Base, à l'heure du
+	-- SERVEUR (workspace:GetServerTimeNow) ; le serveur ne réécrit le Text qu'au changement de R.incKey (minute entière, état). Indépendant de
+	-- l'instantané : fonctionne même avant le premier « Act ». Modification LOCALE seulement.
+	local function refreshIncubators()
+		local folder = workspace:FindFirstChild("World")
+		folder = folder and folder:FindFirstChild("Activities")
+		if not folder then
+			return
+		end
+		local nowRaw = workspace:GetServerTimeNow()
+		local now = type(nowRaw) == "number" and nowRaw or os.time()
+		for _, m in ipairs(folder:GetChildren()) do
+			local base = m:FindFirstChild("Base")
+			local state = base and base:GetAttribute("IncState")
+			if state ~= nil then
+				local lbl = base:FindFirstChild("ActLabel")
+				local sub = lbl and lbl:FindFirstChild("Sub")
+				local tier = base:GetAttribute("IncTier")
+				local txt = sub and R.incText(state, tier ~= nil and tierName(tier) or nil, base:GetAttribute("IncEnds"), now)
+				if txt and sub.Text ~= txt then
+					sub.Text = txt
+				end
+			end
+		end
+	end
+
 	S.conns[#S.conns + 1] = o.RAct.OnClientEvent:Connect(function(snap)
 		if type(snap) ~= "table" or type(snap.now) ~= "number" then
 			return
@@ -313,6 +339,12 @@ function ActivitiesUi.start(o)
 			pcall(refreshLive)
 			pcall(refreshBar)
 			pcall(refreshWorld)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(0.25) -- 4 fois par seconde : la seconde affichée suit celle du serveur sans saut visible (au plus 8 couveuses)
+			pcall(refreshIncubators)
 		end
 	end)
 

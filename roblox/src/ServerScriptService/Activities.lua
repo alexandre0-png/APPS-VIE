@@ -547,7 +547,7 @@ function Activities.start(ctx)
 		local pp = prompt(base, "Couver", D.INCUBATOR.name, "inc", 0.5, 9)
 		pp:SetAttribute("ActBase", i)
 		m.Parent = folder
-		st.incModels[i] = { model = m, egg = egg, sub = g:FindFirstChild("Sub"), prompt = pp }
+		st.incModels[i] = { model = m, base = base, egg = egg, sub = g:FindFirstChild("Sub"), prompt = pp, key = nil } -- key : dernière R.incKey écrite
 	end
 
 	local function plotIndex(s)
@@ -568,14 +568,41 @@ function Activities.start(ctx)
 		pcall(function()
 			local a = owner and owner.data.act
 			local inc = type(a) == "table" and a.inc or nil
-			im.egg.Transparency = inc and 0 or 1
-			if inc and Config.TIERS[inc.t] and Config.TIERS[inc.t].color then
-				im.egg.Color = Config.TIERS[inc.t].color
+			local transp = inc and 0 or 1
+			if im.egg.Transparency ~= transp then
+				im.egg.Transparency = transp
 			end
-			if im.sub then
-				im.sub.Text = not owner and "Base libre" or (inc and (now >= inc.ends and "Prêt ! Récupère ton œuf" or ("Œuf " .. tierName(inc.t) .. " · " .. R.countdown(inc.ends - now)))) or "Libre : place un œuf"
+			local col = inc and Config.TIERS[inc.t] and Config.TIERS[inc.t].color
+			if col and im.egg.Color ~= col then
+				im.egg.Color = col
 			end
-			im.prompt.ActionText = (inc and now >= inc.ends) and "Récupérer" or "Couver"
+			-- Audit perf (même principe que Shared/EggTimer) : le CLIENT (ActivitiesUi) calcule la ligne d'état à partir de ces attributs, à l'heure
+			-- du serveur ; le serveur n'écrit les attributs qu'à leur changement et le Text qu'au changement de R.incKey (repli à la minute).
+			local state = not owner and "free" or (inc and "egg" or "empty")
+			local tier, ends = inc and inc.t or nil, inc and inc.ends or nil
+			if im.base:GetAttribute("IncState") ~= state then
+				im.base:SetAttribute("IncState", state)
+			end
+			if im.base:GetAttribute("IncTier") ~= tier then
+				im.base:SetAttribute("IncTier", tier)
+			end
+			if im.base:GetAttribute("IncEnds") ~= ends then
+				im.base:SetAttribute("IncEnds", ends)
+			end
+			local key = R.incKey(state, tier, ends, now)
+			if im.sub and key and im.key ~= key then
+				local txt = R.incText(state, tier and tierName(tier) or nil, ends, now)
+				if txt then
+					im.key = key
+					if im.sub.Text ~= txt then
+						im.sub.Text = txt
+					end
+				end
+			end
+			local action = (inc and now >= inc.ends) and "Récupérer" or "Couver"
+			if im.prompt.ActionText ~= action then
+				im.prompt.ActionText = action
+			end
 		end)
 	end
 

@@ -41,10 +41,55 @@ return function(env)
 	for _, key in ipairs(D.ORDER) do
 		local k = C.kinds[key]
 		local p = Config.PROTECTION_PRODUCTS[k.product]
-		T.prodOk = T.prodOk and p ~= nil and p.id == 0 and Config.PRODUCTS[k.product] == nil and Config.PROTECTION_IDS[k.product] == 0 and not Config.purchasable(p) and p.cat == "protections" and p.robux == k.robux and p.prot == key and p.random == false
+		T.prodOk = T.prodOk and p ~= nil and p.id == Config.PROTECTION_IDS[k.product] and p.id > 0 and Config.PRODUCTS[k.product] == p and Config.purchasable(p) and p.cat == "protections" and p.robux == k.robux and p.prot == key and p.random == false
 			and type(p.name) == "string" and p.name:find("Protection", 1, true) == 1 and #p.desc > 40 and not T.creature(p.name) and not T.creature(p.desc)
 	end
-	check("Produits Robux : catégorie « protections », id 0 = indisponible (aucun id inventé, hors Config.PRODUCTS tant que l'id manque), nom et description FR, sans hasard ni emoji de créature", T.prodOk)
+	check("Produits Robux (créés le 2026-12-13) : catégorie « protections », id réel de PROTECTION_IDS, dans Config.PRODUCTS (reçus), nom et description FR, sans hasard ni emoji de créature", T.prodOk)
+	T.idSet = {}
+	T.idsOk = true
+	for _, id in pairs(Config.PROTECTION_IDS) do
+		T.idsOk = T.idsOk and not T.idSet[id]
+		T.idSet[id] = true
+	end
+	for _, bag in ipairs({ Config.PRODUCTS, Config.PASSES }) do
+		for key, def in pairs(bag) do
+			if def.cat ~= "protections" and T.idSet[def.id] then
+				T.idsOk = false -- un id de protection partagé avec un autre achat : le reçu serait livré au mauvais produit
+			end
+			if def.cat == "protections" and Config.PROTECTION_PRODUCTS[key] ~= def then
+				T.idsOk = false
+			end
+		end
+	end
+	check("Ids des 7 protections distincts entre eux et de tout autre achat ; seules les clés de PROTECTION_PRODUCTS portent la catégorie « protections »", T.idsOk)
+	-- Config patchée (id forcé à 0, comme avant la création des produits) : indisponible, hors Config.PRODUCTS, aucun id inventé
+	T.srcCfg = fs.readFile("roblox/src/ReplicatedStorage/Config.lua")
+	T.patched, T.nPatch = string.gsub(T.srcCfg, "Config%.PROTECTION_IDS = %b{}", "Config.PROTECTION_IDS = { ProtFence = 0, ProtDoor = 0, ProtAlarm = 0, ProtCamera = 0, ProtLaser = 0, ProtEFence = 0, ProtGuard = 0 }")
+	T.Cfg0 = luau.load(T.patched, { debugName = "Config0", environment = { Color3 = { fromRGB = function(r, g, b)
+		return { R = r / 255, G = g / 255, B = b / 255 }
+	end } } })()
+	T.zeroOk = T.nPatch == 1
+	for _, key in ipairs(D.ORDER) do
+		local k = C.kinds[key]
+		local p = T.Cfg0.PROTECTION_PRODUCTS[k.product]
+		T.zeroOk = T.zeroOk and p ~= nil and p.id == 0 and T.Cfg0.PRODUCTS[k.product] == nil and not T.Cfg0.purchasable(p) and p.cat == "protections"
+	end
+	check("Config patchée (ids forcés à 0) : produits indisponibles, hors Config.PRODUCTS (aucun reçu possible), aucun id inventé", T.zeroOk)
+	-- Fiches ShopInfo des protections : chiffres identiques à Config.PROTECTIONS, sans mot de hasard
+	T.Info = luau.load(fs.readFile("roblox/src/ReplicatedStorage/ShopInfo.lua"), { debugName = "ShopInfo" })()
+	T.SV = luau.load(fs.readFile("roblox/src/ReplicatedStorage/ShopView.lua"), { debugName = "ShopView" })()
+	T.infoOk = true
+	for _, key in ipairs(D.ORDER) do
+		local k = C.kinds[key]
+		local f = T.Info[k.product]
+		T.infoOk = T.infoOk and f ~= nil and f.cat == "protections" and f.icon == k.icon and f.title:find(k.name, 1, true) == 1
+			and f.detail:find("jusqu'au niveau " .. C.robuxMaxLevel, 1, true) ~= nil and f.detail:find("au plus " .. C.robuxPerDay .. " achats Robux par jour", 1, true) ~= nil
+			and f.detail:find("(" .. C.wearPerLevel .. " tentatives", 1, true) ~= nil and f.limit:find("niveau " .. C.robuxMaxLevel, 1, true) ~= nil and f.limit:find(C.robuxPerDay .. " par jour", 1, true) ~= nil
+		for _, fld in ipairs({ "title", "def", "detail", "notDo", "chance" }) do
+			T.infoOk = T.infoOk and T.SV.clean(f and f[fld]) and not T.creature(f and f[fld])
+		end
+	end
+	check("Fiches ShopInfo des 7 protections : catégorie, icône, chiffres = Config.PROTECTIONS (niveau 2, 3 par jour, usure), sans hasard ni emoji de créature", T.infoOk)
 	-- Équilibre : niveau 2 en pièces entre 4 et 12 fois le « temps Robux » au revenu médian du palier de maison où il s'ouvre (tests/Economy.lua, projection 10 raretés)
 	T.REF = { [2] = 10, [3] = 120, [4] = 1600, [5] = 10600, [6] = 50000, [7] = 458000 }
 	T.bal, T.worst = true, ""
@@ -267,20 +312,22 @@ return function(env)
 	T.act(T.pA, "protBuy", { key = string.rep("x", 400) })
 	check("Arguments invalides ignorés sans erreur" .. T.errs(), #RT.errors == 0)
 
-	-- Robux simulé
+	-- Robux simulé. Produit sans id (simulé : id forcé à 0 et retiré de Config.PRODUCTS, comme avant sa création) : refus clair, aucune invite.
+	T.idCam, T.idLaser = T.cfg.PROTECTION_IDS.ProtCamera, T.cfg.PROTECTION_IDS.ProtLaser
+	T.cfg.PROTECTION_PRODUCTS.ProtCamera.id = 0
+	T.cfg.PRODUCTS.ProtCamera = nil
 	T.np = #RT.prompts + 1
 	T.n4 = #RT.fired
 	T.act(T.pA, "protRobux", { key = "camera" })
-	check("Robux sans id (0) : refus clair, AUCUNE invite d'achat", #RT.prompts < T.np and T.notified(T.pA, "pas encore disponible", T.n4))
-	-- id renseigné par l'utilisateur (simulé) : comme au chargement de Config, le produit entre dans Config.PRODUCTS
-	T.cfg.PROTECTION_PRODUCTS.ProtCamera.id = 990001
-	T.cfg.PROTECTION_PRODUCTS.ProtLaser.id = 990002
+	check("Robux sans id (forcé à 0) : refus clair, AUCUNE invite d'achat", #RT.prompts < T.np and T.notified(T.pA, "pas encore disponible", T.n4) and T.lv("camera") == 1)
+	-- id renseigné (le vrai id du Creator Hub) : comme au chargement de Config, le produit est dans Config.PRODUCTS
+	T.cfg.PROTECTION_PRODUCTS.ProtCamera.id = T.idCam
 	T.cfg.PRODUCTS.ProtCamera = T.cfg.PROTECTION_PRODUCTS.ProtCamera
-	T.cfg.PRODUCTS.ProtLaser = T.cfg.PROTECTION_PRODUCTS.ProtLaser
+	check("Vrais ids branchés dans le Config du serveur (caméra, laser)", T.idCam > 0 and T.idLaser > 0 and T.cfg.PRODUCTS.ProtLaser == T.cfg.PROTECTION_PRODUCTS.ProtLaser and T.cfg.PRODUCTS.ProtLaser.id == T.idLaser)
 	T.act(T.pA, "protRobux", { key = "camera" })
 	T.prompted = false
 	for i = T.np, #RT.prompts do
-		if RT.prompts[i].userId == T.pA.UserId and RT.prompts[i].id == 990001 then
+		if RT.prompts[i].userId == T.pA.UserId and RT.prompts[i].id == T.idCam then
 			T.prompted = true
 		end
 	end
@@ -293,8 +340,8 @@ return function(env)
 		RT.step(0.6)
 		return out and tostring(out):find("Granted", 1, true) ~= nil
 	end
-	T.g1 = T.receipt("PR-1", 990001)
-	T.g1b = T.receipt("PR-1", 990001)
+	T.g1 = T.receipt("PR-1", T.idCam)
+	T.g1b = T.receipt("PR-1", T.idCam)
 	check("Reçu Robux : caméra niveau 2 livrée une seule fois (rejeu du même reçu sans second octroi), compteurs Robux" .. T.errs(), T.g1 and T.g1b and T.lv("camera") == 2 and T.sA.data.prot.rb.camera == 1 and T.sA.data.prot.rn == 1 and T.sA.data.receipts["PR-1"] ~= nil)
 	T.np2 = #RT.prompts + 1
 	T.n5 = #RT.fired
@@ -305,7 +352,7 @@ return function(env)
 	T.act(T.pA, "protRobux", { key = "laser" })
 	check("Limite du jour atteinte : refusée avant l'invite", #RT.prompts < T.np2 and T.notified(T.pA, "par jour atteinte", T.n6))
 	T.c1 = T.sA.data.coins
-	T.g2 = T.receipt("PR-2", 990002)
+	T.g2 = T.receipt("PR-2", T.idLaser)
 	check("Reçu arrivé après la limite (course entre deux invites) : jamais perdu ni livré en trop, compensé en pièces, reçu traité", T.g2 and T.lv("laser") == 0 and T.sA.data.coins > T.c1 and T.notified(T.pA, "compensé"))
 
 	-- effet sur le vol

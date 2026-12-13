@@ -6285,7 +6285,7 @@ do
 			end
 		end
 	end
-	check("Catalogue : " .. count .. " achats documentés (nom, ID attendu)" .. (missing == "" and "" or " : manquants" .. missing), count == 46 and missing == "") -- lot 16 : 46 achats (ShopData) ; lot 15 : + Sauver ma série (21 -> 22) ; lot 9b : + Rattrapage du calendrier (20 -> 21) ; lot 9 : + Œufs Secret, Exclusif, Divin (17 -> 20)
+	check("Catalogue : " .. count .. " achats documentés (nom, ID attendu)" .. (missing == "" and "" or " : manquants" .. missing), count == 53 and missing == "") -- lot 22 : + 7 protections de base (46 -> 53) ; lot 16 : 46 achats (ShopData) ; lot 15 : + Sauver ma série (21 -> 22) ; lot 9b : + Rattrapage du calendrier (20 -> 21) ; lot 9 : + Œufs Secret, Exclusif, Divin (17 -> 20)
 end
 
 

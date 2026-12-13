@@ -161,6 +161,50 @@ return function(env)
 		and select(2, R.canIncubate(D, { cv = D.INCUBATOR.perDay }, 4, 5)) == "cap" and select(2, R.canIncubate(D, T.a, nil, 5)) == "none" and select(2, R.canIncubate(D, T.a, 4, 50)) == "far")
 	check("canCollect : vide ; pas prêt ; base pleine ; loin ; ok", select(2, R.canCollect({}, T.now, 1, 5, 12)) == "empty" and select(2, R.canCollect({ inc = { ends = T.now + 5 } }, T.now, 1, 5, 12)) == "notyet"
 		and select(2, R.canCollect({ inc = { ends = T.now } }, T.now, nil, 5, 12)) == "full" and select(2, R.canCollect({ inc = { ends = T.now } }, T.now, 1, 50, 12)) == "far" and R.canCollect({ inc = { ends = T.now } }, T.now, 1, 5, 12) == true)
+	-- Étiquette de la couveuse : texte calculé par le client (R.incText), le serveur n'écrit qu'au changement de R.incKey (même principe que EggTimer)
+	check("incText : mêmes textes que l'ancien texte serveur (base libre, vide, compte à rebours, prêt) ; entrées invalides -> nil, jamais d'erreur",
+		R.incText("free", nil, nil, T.now) == "Base libre" and R.incText("empty", nil, nil, T.now) == "Libre : place un œuf" and R.incText("egg", "Rare", T.now + 247, T.now) == "Œuf Rare · 4 min 07 s"
+		and R.incText("egg", "Rare", T.now, T.now) == "Prêt ! Récupère ton œuf" and R.incText("egg", "Rare", T.now - 5, T.now) == "Prêt ! Récupère ton œuf" and R.incText("egg", nil, T.now + 12, T.now) == "Œuf ? · 12 s"
+		and R.incText("egg", "Rare", nil, T.now) == nil and R.incText("egg", "Rare", 0 / 0, T.now) == nil and R.incText("egg", "Rare", T.now + 5, "x") == nil and R.incText("autre", "Rare", T.now + 5, T.now) == nil and R.incText(nil) == nil
+		and R.incKey("egg", 3, nil, T.now) == nil and R.incKey("egg", 3, T.now + 5, 0 / 0) == nil and R.incKey(nil) == nil and R.incKey("free") == "free" and R.incKey("empty") == "empty")
+	check("incText : heure du serveur fractionnaire (client) = texte de la seconde entière du serveur", R.incText("egg", "Rare", T.now + 100, T.now + 0.4) == R.incText("egg", "Rare", T.now + 100, T.now)
+		and R.incText("egg", "Rare", T.now + 3725, T.now + 0.9) == "Œuf Rare · 1 h 02")
+	T.iw, T.ik, T.iRun, T.iMax, T.iReady = 0, nil, 0, 0, false
+	for t = 0, 3600 do -- œuf couvé 1 h (au-delà du maximum réel) : écritures serveur seconde par seconde
+		local k = R.incKey("egg", 4, T.now + 3600, T.now + t)
+		if k ~= T.ik then
+			T.iw = T.iw + 1
+			T.ik = k
+			T.iMax = math.max(T.iMax, T.iRun)
+			T.iRun = 0
+			T.iReady = T.iReady or R.incText("egg", "Épique", T.now + 3600, T.now + t) == "Prêt ! Récupère ton œuf"
+		else
+			T.iRun = T.iRun + 1
+		end
+	end
+	check("incKey : couvaison de 1 h = " .. T.iw .. " écritures serveur au plus 62 (au lieu de 3 600), dont le passage « prêt » ; jamais deux secondes de suite dans une minute",
+		T.iw <= 62 and T.iw >= 60 and T.iReady and T.iMax >= 55)
+	check("incKey : change avec l'état, la rareté et la fin de l'œuf (nouveau propriétaire de la base), pas avec l'heure dans la même minute",
+		R.incKey("egg", 3, T.now + 130, T.now) == R.incKey("egg", 3, T.now + 130, T.now + 5) and R.incKey("egg", 3, T.now + 130, T.now) ~= R.incKey("egg", 4, T.now + 130, T.now)
+		and R.incKey("egg", 3, T.now + 130, T.now) ~= R.incKey("egg", 3, T.now + 131, T.now) and R.incKey("egg", 3, T.now + 61, T.now) ~= R.incKey("egg", 3, T.now + 61, T.now + 1) and R.incKey("free") ~= R.incKey("empty"))
+	check("incKey : à chaque changement de clé, le texte serveur écrit est celui que le client affiche à cette seconde (aucun saut visible)", (function()
+		local pk = nil
+		for t = 0, 700 do
+			local k = R.incKey("egg", 2, T.now + 600, T.now + t)
+			if k ~= pk then
+				pk = k
+				if R.incText("egg", "Rare", T.now + 600, T.now + t) ~= R.incText("egg", "Rare", T.now + 600, T.now + t + 0.5) then
+					return false
+				end
+			end
+		end
+		return true
+	end)())
+	T.actSrv = fs.readFile("roblox/src/ServerScriptService/Activities.lua")
+	T.actUi = fs.readFile("roblox/src/StarterPlayerScripts/ActivitiesUi.lua")
+	check("Activities : plus de compte à rebours réécrit chaque seconde ; Text écrit seulement si R.incKey change ; ActivitiesUi le calcule (GetServerTimeNow)",
+		not string.find(T.actSrv, "R.countdown(inc.ends - now)", 1, true) and string.find(T.actSrv, "if im.sub and key and im.key ~= key then", 1, true) ~= nil
+		and string.find(T.actUi, "R.incText(state,", 1, true) ~= nil and string.find(T.actUi, "workspace:GetServerTimeNow()", 1, true) ~= nil)
 
 	---------------------------------------------------------------- 6. Panneau (fonctions pures du client)
 	suite("Lot 23 : panneau Activités (direction, clé de forme)")
@@ -187,22 +231,40 @@ return function(env)
 		local t = 1500 + k * 1800 -- premier combat (:15 ou :45) après le déblocage, puis toutes les 30 min
 		T.gifts[t] = (T.gifts[t] or 0) + D.BOSS.baseMin + D.BOSS.propMin
 	end
-	T.rows, T.worst = {}, 0
-	for seed = 1, 5 do
+	-- QUANTILES (comme les tests de rythme de tests/run.luau) : 20 graines au lieu du pire cas de 5. Rapport r = Légendaire avec activités / sans :
+	-- MÉDIANE dans la bande stricte (avance < 25 %, jamais plus lente de 25 %), MIN et MAX dans la bande tolérée SERRE (x0,5 à x2) ; le Légendaire
+	-- avec activités tient aussi la bande de rythme de run.luau (cible 1 h 30 à 2 h : médiane à ±25 %, extrêmes x0,5 à x2). Aucune valeur de Config.
+	T.SEEDS = 20
+	T.rows, T.ratios, T.boosted = {}, {}, {}
+	for seed = 1, T.SEEDS do
 		local base = T.Eco.simulate(T.Cfg, T.Rules, 180, { seed = seed, stream = false }) -- recalibrage sans tapis : jeu réel
 		local boosted = T.Eco.simulate(T.Cfg, T.Rules, 180, { seed = seed, activityMinutesAt = T.gifts, stream = false })
 		local lb, la = base.firstPetTier[5], boosted.firstPetTier[5]
-		local eb, ea = base.firstPetTier[4], boosted.firstPetTier[4]
-		T.rows[#T.rows + 1] = string.format("graine %d : Épique %s -> %s, Légendaire %s -> %s", seed, tostring(eb), tostring(ea), tostring(lb), tostring(la))
-		if lb and la then
-			T.worst = math.max(T.worst, 1 - la / lb)
-		else
-			T.worst = 1
-		end
+		T.rows[#T.rows + 1] = string.format("%d : %s -> %s", seed, tostring(lb), tostring(la))
+		T.ratios[seed] = (lb and la and lb > 0) and la / lb or nil -- jalon manquant (3 h) = nil, compté comme hors bande
+		T.boosted[seed] = la
 		T.gotGifts = boosted.activityGifts
 	end
-	print("    rythme avec activités : " .. table.concat(T.rows, " ; ") .. string.format(" ; avance maximale du Légendaire %.0f %%", T.worst * 100))
-	check("Légendaire (5 graines) avancé de moins de 25 % au pire cas des plafonds (bande des tests de rythme lots 9/16)", T.worst < 0.25)
+	local function quantiles(vals)
+		local v, missing = {}, 0
+		for k = 1, T.SEEDS do
+			local x = vals[k]
+			if x == nil then
+				missing = missing + 1
+				x = math.huge
+			end
+			v[k] = x
+		end
+		table.sort(v)
+		local h = T.SEEDS // 2
+		return { min = v[1], med = (T.SEEDS % 2 == 1) and v[h + 1] or (v[h] + v[h + 1]) / 2, max = v[T.SEEDS], missing = missing }
+	end
+	T.rq, T.bq = quantiles(T.ratios), quantiles(T.boosted)
+	print("    rythme avec activités (Légendaire, s, sans -> avec) : " .. table.concat(T.rows, " ; "))
+	check(string.format("Légendaire (%d graines) avec activités au pire cas des plafonds : rapport médian %.2f (avance < 25 %%), extrêmes %.2f à %.2f (bande x0,5 à x2)", T.SEEDS, T.rq.med, T.rq.min, T.rq.max == math.huge and -1 or T.rq.max),
+		T.rq.missing == 0 and T.rq.med > 0.75 and T.rq.med <= 1.25 and T.rq.min >= 0.5 and T.rq.max <= 2)
+	check(string.format("Légendaire avec activités (%d graines) dans la bande de rythme de run.luau (1 h 30 à 2 h) : médiane %.0f s (±25 %%), extrêmes %.0f à %.0f s (x0,5 à x2)", T.SEEDS, T.bq.med, T.bq.min, T.bq.max == math.huge and -1 or T.bq.max),
+		T.bq.missing == 0 and T.bq.med >= 0.75 * 5400 and T.bq.med <= 1.25 * 7200 and T.bq.min >= 0.5 * 5400 and T.bq.max <= 2 * 7200)
 
 	---------------------------------------------------------------- 8. Bout en bout : vrai Main.server.lua + Data.lua
 	suite("Lot 23 : bout en bout (vrai Main.server.lua + Data.lua) : coffres, plafonds, plusieurs joueurs, boss, couveuse, reconnexion, migration")
@@ -511,6 +573,22 @@ return function(env)
 	T.inc = s1.data.act.inc
 	check("Couver : l'œuf le plus long (Épique, 100 s) quitte son emplacement, prêt dans 60 s (x 0,6), 1/4 aujourd'hui",
 		T.inc ~= nil and T.inc.t == 4 and math.abs(T.inc.ends - (T.t0 + 60)) <= 1 and s1.data.slots[2] == false and s1.data.act.cv == 1)
+	T.incBase = T.myInc and T.myInc.Parent
+	T.incSub = T.incBase and T.incBase:FindFirstChild("ActLabel") and T.incBase:FindFirstChild("ActLabel"):FindFirstChild("Sub")
+	check("Couveuse : attributs IncState = egg, IncTier, IncEnds posés pour le client ; ligne d'état écrite tout de suite (« Œuf Épique · … »)",
+		T.incBase ~= nil and T.incBase:GetAttribute("IncState") == "egg" and T.incBase:GetAttribute("IncTier") == 4 and T.incBase:GetAttribute("IncEnds") == (T.inc and T.inc.ends)
+		and T.incSub ~= nil and string.find(T.incSub.Text, "Œuf " .. cfg.TIERS[4].name .. " · ", 1, true) == 1)
+	T.incTexts, T.incDistinct, T.incLast = {}, 0, T.incSub and T.incSub.Text
+	for _ = 1, 4 do
+		RT.step(1)
+		local txt = T.incSub and T.incSub.Text or nil
+		if txt ~= T.incLast then
+			T.incDistinct = T.incDistinct + 1
+			T.incLast = txt
+		end
+		T.incTexts[#T.incTexts + 1] = tostring(txt)
+	end
+	check("Couveuse : le serveur ne réécrit plus la ligne d'état chaque seconde (" .. T.incDistinct .. " changement(s) sur 4 s : " .. table.concat(T.incTexts, " | ") .. ")", T.incDistinct <= 1)
 	T.n0 = #RT.fired + 1
 	trigger(T.myInc, T.p1)
 	check("Pas prêt : refus avec le temps restant (l'œuf reste dans la couveuse)", s1.data.act.inc ~= nil and notified(T.p1, "avant que l'œuf soit prêt", T.n0) ~= nil)
@@ -550,6 +628,11 @@ return function(env)
 		end
 		check("Récupérer : l'œuf revient prêt à éclore (ou a déjà éclos), récompense fixe (1 parchemin), couveuse vide" .. errs(),
 			s1.data.act.inc == nil and (s1.data.scrolls or 0) == T.sc1 + 1 and (T.back ~= nil or T.hatchedOne == true))
+		T.incBase = T.myInc and T.myInc.Parent
+		T.incSub = T.incBase and T.incBase:FindFirstChild("ActLabel") and T.incBase:FindFirstChild("ActLabel"):FindFirstChild("Sub")
+		check("Couveuse vidée : IncState = empty, IncTier et IncEnds retirés, ligne d'état « Libre : place un œuf » écrite tout de suite",
+			T.incBase ~= nil and T.incBase:GetAttribute("IncState") == "empty" and T.incBase:GetAttribute("IncTier") == nil and T.incBase:GetAttribute("IncEnds") == nil
+			and T.incSub ~= nil and T.incSub.Text == "Libre : place un œuf")
 	end
 
 	-- Migration : profil v14 sans champ act, puis act corrompu

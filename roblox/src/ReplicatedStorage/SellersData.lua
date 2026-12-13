@@ -47,7 +47,8 @@ SellersData.VENDORS = {
 		keys = { "StreakRestore", "CalendarCatchup", "InstantHatch", "EggBagPlus", "ExtraSlots", "Collector", "VipBase" } },
 	{ id = "combat", tab = "combat", key = "vendor_combat", asset = 105059296701916, emoji = "⚔️", title = "Combat & vol", color = { 255, 140, 110 },
 		lines = { "Tickets d'arène, relance, corbeaux", "Aucune force n'est vendue" },
-		keys = { "ArenaTickets", "Revive", "RemoteSteal", "RemoteStealPack" } },
+		keys = { "ArenaTickets", "Revive", "RemoteSteal", "RemoteStealPack", -- lot 22 : protections de base (vendues dans le panneau Protections, rattachées à ce vendeur « vol »)
+			"ProtFence", "ProtAlarm", "ProtDoor", "ProtCamera", "ProtLaser", "ProtGuard", "ProtEFence" } },
 	{ id = "pass", tab = "pass", key = "vendor_pass", asset = 72959276245033, emoji = "🏅", title = "Passe de combat", color = { 200, 150, 255 },
 		lines = { "Piste gratuite et piste premium", "30 paliers par saison" },
 		keys = { "SeasonPremium", "SeasonUpgradePlus", "SeasonPremiumPlus" } },
@@ -66,6 +67,7 @@ SellersData.PRICES = {
 	CoinPackS = 19, CoinPack = 99, Coins2x = 199,
 	StreakRestore = 29, CalendarCatchup = 29, InstantHatch = 49, EggBagPlus = 149, ExtraSlots = 249, Collector = 249, VipBase = 399,
 	ArenaTickets = 19, Revive = 49, RemoteSteal = 79, RemoteStealPack = 199,
+	ProtFence = 19, ProtAlarm = 25, ProtDoor = 29, ProtCamera = 39, ProtLaser = 59, ProtGuard = 99, ProtEFence = 129,
 	SeasonPremium = 399, SeasonUpgradePlus = 400, SeasonPremiumPlus = 799,
 	StarterPack = 99, BundleLegend = 999, BundleRoyalNoPass = 1100, BundleRoyal = 1499,
 	EmoteVictory1 = 39, EmoteVictory2 = 39, EmoteVictory3 = 39, EmoteVictory4 = 39, EmoteVictory5 = 39, EmoteVictory6 = 39,

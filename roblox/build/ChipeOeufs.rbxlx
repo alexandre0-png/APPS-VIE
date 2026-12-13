@@ -3108,10 +3108,10 @@ Config.PROTECTIONS = {
 	retryAfterFail = true, -- après une tentative repoussée, la suivante du même voleur n'est jamais repoussée
 	buyGap = 0.4, -- secondes entre deux achats du même joueur (double clic)
 }
--- Produits Robux des protections (catégorie « protections ») : id 0 = INDISPONIBLE (aucun id inventé) ; l'utilisateur les crée dans le Creator Hub
--- (audit/E_PRODUITS_PROTECTIONS.md) puis renseigne l'id dans PROTECTION_IDS. Un produit n'entre dans Config.PRODUCTS (donc dans ProcessReceipt et dans les tests
--- de catalogue, qui exigent un id réel, une fiche et un vendeur) qu'une fois son id renseigné.
-Config.PROTECTION_IDS = { ProtFence = 0, ProtDoor = 0, ProtAlarm = 0, ProtCamera = 0, ProtLaser = 0, ProtEFence = 0, ProtGuard = 0 }
+-- Produits Robux des protections (catégorie « protections ») : id 0 = INDISPONIBLE (aucun id inventé). Les 7 produits sont créés (2026-12-13,
+-- audit/E_PRODUITS_PROTECTIONS.md). Un produit n'entre dans Config.PRODUCTS (donc dans ProcessReceipt et dans les tests de catalogue : fiche ShopInfo,
+-- vendeur « Combat & vol » de SellersData) que si son id est renseigné. Vendus dans le panneau Protections seulement (Shop.catalog ignore la catégorie).
+Config.PROTECTION_IDS = { ProtFence = 3745096270, ProtDoor = 3745096408, ProtAlarm = 3745096405, ProtCamera = 3745096415, ProtLaser = 3745096423, ProtEFence = 3745096431, ProtGuard = 3745096425 } -- produits créés dans le Creator Hub (Open Cloud) le 13 déc. 2026
 Config.PROTECTION_PRODUCTS = {}
 for key, k in pairs(Config.PROTECTIONS.kinds) do
 	local desc = k.desc .. " Ajoute 1 niveau (jusqu'au niveau " .. Config.PROTECTIONS.robuxMaxLevel .. " en Robux ; niveau 3 en pièces seulement). Limité par le niveau de ta maison, au plus " .. Config.PROTECTIONS.robuxPerDay .. " achats par jour. Ne rend jamais un vol impossible."
@@ -14204,8 +14204,8 @@ return HouseLayout
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX37"><Properties><string name="Name">ShopInfo</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopInfo (LOT 16, boutique pure : DONNÉES seulement, aucun service Roblox)
 -- Une fiche par achat, clé = clé de Config.PRODUCTS / Config.PASSES. Source : Assets/ACHATS_DEFINITIONS.md (titre <= 28 caractères, définition <= 90).
 -- Champs : cat (catégorie, voir Shop.CATEGORIES), icon (clé de Config.ICONS), title, def (définition courte), detail (durée, ce qui est aléatoire ou fixe, prérequis),
---   notDo (« ce que l'achat ne fait PAS »), chance (texte « hasard / fixe »), limit ("achat unique" | "aucune limite" | "achat unique par saison"), also (autres catégories à renvoyer, « voir aussi »).
--- Règles (vérifiées par tests/shop.luau) : aucun champ vide, aucune promesse (de gain, de force, de protection), aucune fausse urgence, aucune limite autre que « achat unique ».
+--   notDo (« ce que l'achat ne fait PAS »), chance (texte « hasard / fixe »), limit ("achat unique" | "aucune limite" | "achat unique par saison" ; protections : "jusqu'au niveau 2 en Robux, 3 par jour"), also (autres catégories à renvoyer, « voir aussi »).
+-- Règles (vérifiées par tests/shop.luau) : aucun champ vide, aucune promesse (de gain, de force, de protection), aucune fausse urgence, aucune limite autre que « achat unique » (sauf les protections, limitées par décision du lot 22).
 local I = {}
 
 local NO_POWER = "ne donne aucune force en combat et ne protège pas du vol"
@@ -14381,13 +14381,13 @@ I.RemoteSteal = {
 	cat = "combat", icon = "ui_epee", title = "Corbeau chipeur",
 	def = "1 jeton : un corbeau tente de rapporter un œuf d'un joueur du serveur.",
 	detail = "Le corbeau vise un œuf en incubation. La victime peut le chasser ; si ça échoue, ton jeton t'est rendu. Règles du vol : 3 vols réussis par jour, protection débutant, bouclier de 5 min après un vol, 20 min de délai par victime, indemnité de 50 % pour la victime. Ton nom de voleur est affiché.",
-	notDo = "ne protège de rien (aucun produit de protection n'est vendu) et ne donne aucune force", chance = "aucun hasard : tu choisis la cible ; la réussite dépend de la réaction de la victime, et le jeton est rendu si le corbeau est chassé", limit = "aucune limite", also = {},
+	notDo = "ne protège pas ta base (les protections s'achètent à part, menu Protections) et ne donne aucune force", chance = "aucun hasard : tu choisis la cible ; la réussite dépend de la réaction de la victime, et le jeton est rendu si le corbeau est chassé", limit = "aucune limite", also = {},
 }
 I.RemoteStealPack = {
 	cat = "combat", icon = "ui_epee", title = "3 Corbeaux chipeurs",
 	def = "3 jetons de vol à distance.",
 	detail = "Trois jetons identiques au Corbeau chipeur, mêmes règles du vol (3 vols réussis par jour, bouclier de 5 min, 20 min de délai par victime, indemnité de 50 %). Un jeton est rendu si la victime chasse le corbeau.",
-	notDo = "ne protège de rien (aucun produit de protection n'est vendu) et ne donne aucune force", chance = "aucun hasard : tu choisis la cible ; la réussite dépend de la réaction de la victime, et le jeton est rendu si le corbeau est chassé", limit = "aucune limite", also = {},
+	notDo = "ne protège pas ta base (les protections s'achètent à part, menu Protections) et ne donne aucune force", chance = "aucun hasard : tu choisis la cible ; la réussite dépend de la réaction de la victime, et le jeton est rendu si le corbeau est chassé", limit = "aucune limite", also = {},
 }
 
 ---------------------------------------------------------------- Passe de combat
@@ -14445,6 +14445,27 @@ for n = 1, 6 do
 		notDo = "ne donne aucune force, aucun œuf, aucun bonus", chance = EXACT, limit = "achat unique", also = {},
 	}
 end
+
+---------------------------------------------------------------- Protections de base (lot 22, produits créés le 2026-12-13) : catégorie « protections »,
+-- vendues dans le panneau Protections (pas dans les onglets du kiosque : Shop.catalog ignore cette catégorie). Chiffres = Config.PROTECTIONS
+-- (robuxMaxLevel 2, robuxPerDay 3, wearPerLevel 25), vérifiés par tests/protections.luau.
+local PROT_DETAIL = "Un achat ajoute 1 niveau à cette installation de ta base (3 niveaux en tout). En Robux : jusqu'au niveau 2 et au plus 3 achats Robux par jour ; le niveau 3 s'achète en pièces seulement. Le total des niveaux installés dépend du niveau de ta maison. Chaque niveau s'use (25 tentatives subies) et l'entretien se paie en pièces. Si le niveau ne peut plus être livré au moment du reçu, l'achat est compensé en pièces."
+local function prot(icon, name, effect)
+	return {
+		cat = "protections", icon = icon, title = name .. " +1 niveau",
+		def = name .. " +1 niveau : " .. effect .. ".",
+		detail = PROT_DETAIL,
+		notDo = "ne rend jamais un vol impossible (un voleur réussit toujours en 2 essais au plus) et ne donne aucune force en combat",
+		chance = EXACT, limit = "jusqu'au niveau 2 en Robux, 3 par jour", also = {},
+	}
+end
+I.ProtFence = prot("ui_bouclier", "Clôture", "le voleur met plus longtemps à prendre tes œufs")
+I.ProtAlarm = prot("ui_pastille_rouge", "Alarme", "elle sonne à chaque tentative de vol et peut faire fuir le voleur")
+I.ProtDoor = prot("ui_cadenas", "Porte renforcée", "le maintien du vol dure plus longtemps")
+I.ProtCamera = prot("ui_etoile", "Caméra", "tu vois le nom du voleur et elle peut le décourager")
+I.ProtLaser = prot("ui_epee", "Portique laser", "maintien plus long et risque d'échec pour le voleur")
+I.ProtGuard = prot("ui_trophee", "Poste de garde", "un garde repousse une partie des tentatives de vol")
+I.ProtEFence = prot("ui_victoire_defaite", "Clôture électrique", "maintien plus long et risque d'échec pour le voleur")
 
 return I
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX38"><Properties><string name="Name">ShopData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ShopData (LOT 16, boutique pure : DONNÉES, aucun service Roblox)
@@ -16080,7 +16101,8 @@ SellersData.VENDORS = {
 		keys = { "StreakRestore", "CalendarCatchup", "InstantHatch", "EggBagPlus", "ExtraSlots", "Collector", "VipBase" } },
 	{ id = "combat", tab = "combat", key = "vendor_combat", asset = 105059296701916, emoji = "⚔️", title = "Combat & vol", color = { 255, 140, 110 },
 		lines = { "Tickets d'arène, relance, corbeaux", "Aucune force n'est vendue" },
-		keys = { "ArenaTickets", "Revive", "RemoteSteal", "RemoteStealPack" } },
+		keys = { "ArenaTickets", "Revive", "RemoteSteal", "RemoteStealPack", -- lot 22 : protections de base (vendues dans le panneau Protections, rattachées à ce vendeur « vol »)
+			"ProtFence", "ProtAlarm", "ProtDoor", "ProtCamera", "ProtLaser", "ProtGuard", "ProtEFence" } },
 	{ id = "pass", tab = "pass", key = "vendor_pass", asset = 72959276245033, emoji = "🏅", title = "Passe de combat", color = { 200, 150, 255 },
 		lines = { "Piste gratuite et piste premium", "30 paliers par saison" },
 		keys = { "SeasonPremium", "SeasonUpgradePlus", "SeasonPremiumPlus" } },
@@ -16099,6 +16121,7 @@ SellersData.PRICES = {
 	CoinPackS = 19, CoinPack = 99, Coins2x = 199,
 	StreakRestore = 29, CalendarCatchup = 29, InstantHatch = 49, EggBagPlus = 149, ExtraSlots = 249, Collector = 249, VipBase = 399,
 	ArenaTickets = 19, Revive = 49, RemoteSteal = 79, RemoteStealPack = 199,
+	ProtFence = 19, ProtAlarm = 25, ProtDoor = 29, ProtCamera = 39, ProtLaser = 59, ProtGuard = 99, ProtEFence = 129,
 	SeasonPremium = 399, SeasonUpgradePlus = 400, SeasonPremiumPlus = 799,
 	StarterPack = 99, BundleLegend = 999, BundleRoyalNoPass = 1100, BundleRoyal = 1499,
 	EmoteVictory1 = 39, EmoteVictory2 = 39, EmoteVictory3 = 39, EmoteVictory4 = 39, EmoteVictory5 = 39, EmoteVictory6 = 39,
@@ -23582,6 +23605,38 @@ function R.countdown(seconds)
 		return string.format("%d min %02d s", m, sec)
 	end
 	return sec .. " s"
+end
+
+-- Ligne d'état de l'étiquette d'une couveuse (même principe que Shared/EggTimer) : le CLIENT la calcule à partir des attributs de la Base de la
+-- couveuse (IncState, IncTier, IncEnds) à l'heure du serveur (workspace:GetServerTimeNow) ; le serveur ne réécrit le Text qu'au changement de
+-- R.incKey (repli lisible, à la minute, pour un client en retard). state : "free" (aucun joueur sur cette base), "empty" (couveuse vide),
+-- "egg" (œuf couvé, prêt dès now >= ends). nil si l'état est inconnu ou si ends / now sont invalides pour un œuf.
+function R.incText(state, tierLabel, ends, now)
+	if state == "free" then
+		return "Base libre"
+	elseif state == "empty" then
+		return "Libre : place un œuf"
+	elseif state ~= "egg" or not isnum(ends) or not isnum(now) then
+		return nil
+	elseif now >= ends then
+		return "Prêt ! Récupère ton œuf"
+	end
+	return "Œuf " .. tostring(tierLabel or "?") .. " · " .. R.countdown(ends - now)
+end
+
+-- Clé d'état côté serveur : change au changement d'état, d'œuf (rareté, fin : la fin d'un œuf couvé ne bouge jamais), au passage « prêt » et à chaque
+-- minute entière restante ; jamais d'une seconde à l'autre à l'intérieur d'une minute. nil si invalide (même domaine que R.incText).
+function R.incKey(state, tier, ends, now)
+	if state == "free" or state == "empty" then
+		return state
+	elseif state ~= "egg" or not isnum(ends) or not isnum(now) then
+		return nil
+	end
+	local head = "egg|" .. tostring(tier) .. "|" .. tostring(ends) .. "|"
+	if now >= ends then
+		return head .. "ready"
+	end
+	return head .. tostring(math.ceil(math.ceil(ends - now) / 60))
 end
 
 ---------------------------------------------------------------- Profil (d.act) : assainissement et remise à zéro quotidienne
@@ -31414,7 +31469,12 @@ local function refreshPad(s, i, animate)
 		cd.MouseClick:Connect(function(who)
 			speedUpEgg(s, i, who)
 		end)
-		s.labels[i] = Builder.sign(egg, "", Config.TIERS[sl.t].color, 3, 200)
+		-- texte écrit dès la pose (jamais d'étiquette vide avant le premier passage du client ou du tick serveur) et clé d'état mémorisée : le tick
+		-- serveur ne le réécrit qu'au prochain changement de EggTimer.serverKey (audit perf #12)
+		local now = os.time()
+		local lbl = Builder.sign(egg, K8.EggTimer.text(Config, sl.ends, sl.shield, now) or "", Config.TIERS[sl.t].color, 3, 200)
+		K8.timerKey[lbl] = lbl.Text ~= "" and K8.EggTimer.serverKey(sl.ends, sl.shield, now) or nil
+		s.labels[i] = lbl
 	else
 		local model, lift, labelY = Builder.pet(sl.p, sl.s, sl.m, sl.f) -- idée 2 : forme 2 (agrandie, anneau)
 		model.Parent = content
@@ -46994,7 +47054,7 @@ function Activities.start(ctx)
 		local pp = prompt(base, "Couver", D.INCUBATOR.name, "inc", 0.5, 9)
 		pp:SetAttribute("ActBase", i)
 		m.Parent = folder
-		st.incModels[i] = { model = m, egg = egg, sub = g:FindFirstChild("Sub"), prompt = pp }
+		st.incModels[i] = { model = m, base = base, egg = egg, sub = g:FindFirstChild("Sub"), prompt = pp, key = nil } -- key : dernière R.incKey écrite
 	end
 
 	local function plotIndex(s)
@@ -47015,14 +47075,41 @@ function Activities.start(ctx)
 		pcall(function()
 			local a = owner and owner.data.act
 			local inc = type(a) == "table" and a.inc or nil
-			im.egg.Transparency = inc and 0 or 1
-			if inc and Config.TIERS[inc.t] and Config.TIERS[inc.t].color then
-				im.egg.Color = Config.TIERS[inc.t].color
+			local transp = inc and 0 or 1
+			if im.egg.Transparency ~= transp then
+				im.egg.Transparency = transp
 			end
-			if im.sub then
-				im.sub.Text = not owner and "Base libre" or (inc and (now >= inc.ends and "Prêt ! Récupère ton œuf" or ("Œuf " .. tierName(inc.t) .. " · " .. R.countdown(inc.ends - now)))) or "Libre : place un œuf"
+			local col = inc and Config.TIERS[inc.t] and Config.TIERS[inc.t].color
+			if col and im.egg.Color ~= col then
+				im.egg.Color = col
 			end
-			im.prompt.ActionText = (inc and now >= inc.ends) and "Récupérer" or "Couver"
+			-- Audit perf (même principe que Shared/EggTimer) : le CLIENT (ActivitiesUi) calcule la ligne d'état à partir de ces attributs, à l'heure
+			-- du serveur ; le serveur n'écrit les attributs qu'à leur changement et le Text qu'au changement de R.incKey (repli à la minute).
+			local state = not owner and "free" or (inc and "egg" or "empty")
+			local tier, ends = inc and inc.t or nil, inc and inc.ends or nil
+			if im.base:GetAttribute("IncState") ~= state then
+				im.base:SetAttribute("IncState", state)
+			end
+			if im.base:GetAttribute("IncTier") ~= tier then
+				im.base:SetAttribute("IncTier", tier)
+			end
+			if im.base:GetAttribute("IncEnds") ~= ends then
+				im.base:SetAttribute("IncEnds", ends)
+			end
+			local key = R.incKey(state, tier, ends, now)
+			if im.sub and key and im.key ~= key then
+				local txt = R.incText(state, tier and tierName(tier) or nil, ends, now)
+				if txt then
+					im.key = key
+					if im.sub.Text ~= txt then
+						im.sub.Text = txt
+					end
+				end
+			end
+			local action = (inc and now >= inc.ends) and "Récupérer" or "Couver"
+			if im.prompt.ActionText ~= action then
+				im.prompt.ActionText = action
+			end
 		end)
 	end
 
@@ -51862,9 +51949,6 @@ local function agoText(at) -- « il y a 5 min » d'après l'heure du serveur
 		return "il y a " .. math.floor(d / 60) .. " min"
 	end
 	return "il y a " .. math.floor(d / 3600) .. " h"
-end
-local function offerShown_(def, owned) -- une offre payante est-elle montrée ? (ID renseigné ; offres à hasard cachées tant que PolicyService n'a pas confirmé)
-	return owned or Config.offerVisible(def, state and state.restricted)
 end
 
 local render
@@ -65294,6 +65378,32 @@ function ActivitiesUi.start(o)
 		end
 	end
 
+	-- Couveuses : ligne d'état calculée ICI (R.incText, pur et testé) à partir des attributs IncState / IncTier / IncEnds de la Base, à l'heure du
+	-- SERVEUR (workspace:GetServerTimeNow) ; le serveur ne réécrit le Text qu'au changement de R.incKey (minute entière, état). Indépendant de
+	-- l'instantané : fonctionne même avant le premier « Act ». Modification LOCALE seulement.
+	local function refreshIncubators()
+		local folder = workspace:FindFirstChild("World")
+		folder = folder and folder:FindFirstChild("Activities")
+		if not folder then
+			return
+		end
+		local nowRaw = workspace:GetServerTimeNow()
+		local now = type(nowRaw) == "number" and nowRaw or os.time()
+		for _, m in ipairs(folder:GetChildren()) do
+			local base = m:FindFirstChild("Base")
+			local state = base and base:GetAttribute("IncState")
+			if state ~= nil then
+				local lbl = base:FindFirstChild("ActLabel")
+				local sub = lbl and lbl:FindFirstChild("Sub")
+				local tier = base:GetAttribute("IncTier")
+				local txt = sub and R.incText(state, tier ~= nil and tierName(tier) or nil, base:GetAttribute("IncEnds"), now)
+				if txt and sub.Text ~= txt then
+					sub.Text = txt
+				end
+			end
+		end
+	end
+
 	S.conns[#S.conns + 1] = o.RAct.OnClientEvent:Connect(function(snap)
 		if type(snap) ~= "table" or type(snap.now) ~= "number" then
 			return
@@ -65323,6 +65433,12 @@ function ActivitiesUi.start(o)
 			pcall(refreshLive)
 			pcall(refreshBar)
 			pcall(refreshWorld)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(0.25) -- 4 fois par seconde : la seconde affichée suit celle du serveur sans saut visible (au plus 8 couveuses)
+			pcall(refreshIncubators)
 		end
 	end)
 

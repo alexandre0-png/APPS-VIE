@@ -223,6 +223,16 @@ return function(env)
 	end
 	RT.now = RT.now + 1
 	RT.fire(RT.services.ReplicatedStorage:FindFirstChild("Remotes"):FindFirstChild("Action"), "OnServerEvent", T.p, "buyEgg", 2)
+	-- refreshPad : texte de l'œuf écrit dès la pose, AVANT tout tick serveur ou client (jamais d'étiquette vide)
+	T.firstTxt = nil
+	for _, e in ipairs(eggsTagged()) do
+		local g = e:GetAttribute("ShieldUntil") ~= nil and e:GetAttribute("Tier") == 2 and e:FindFirstChild("Label")
+		local t = g and g:FindFirstChild("Text")
+		if t then
+			T.firstTxt = t.Text
+		end
+	end
+	check("œuf posé : compte à rebours écrit dès la pose, avant le premier tick (« " .. tostring(T.firstTxt) .. " »)", T.firstTxt ~= nil and has(T.firstTxt, "🥚 ") and has(T.firstTxt, "🛡"))
 	RT.step(1)
 	T.padEgg = nil
 	for _, e in ipairs(eggsTagged()) do
