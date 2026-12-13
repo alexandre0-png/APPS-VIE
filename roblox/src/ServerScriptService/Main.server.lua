@@ -1185,6 +1185,7 @@ end
 -- Les modèles Blender arrivent APRÈS l'entrée des premiers joueurs : une fois un groupe chargé, on reconstruit la base et les pads déjà affichés
 -- (sinon le repli procédural resterait visible jusqu'au prochain changement de niveau).
 onAssetsLoaded = function()
+	pcall(Builder.refreshCarousel) -- lot taille : œufs du carrousel à la vraie forme (modèles des raretés)
 	for _, s in pairs(sessions) do
 		pcall(function()
 			applyBase(s, false, true)
