@@ -51,7 +51,7 @@ TooltipsData.BY_TEXT = {
 	{ prefix = "bonus", title = "Bonus du jour", text = "Un cadeau à réclamer chaque jour : reviens demain pour le suivant.", icon = "r_cadeau" },
 	{ prefix = "calendrier", title = "Calendrier", text = "Une récompense par jour de connexion, sur 30 jours.", icon = "r_calendrier" },
 	{ prefix = "agenda", title = "Agenda", text = "Les événements et les récompenses à venir, avec leur heure.", icon = "r_calendrier" },
-	{ prefix = "activites", title = "Activités", text = "Coffres, boss collectif et couveuse : des activités en plus, seul ou à plusieurs.", icon = "r_coffre" },
+	{ prefix = "activites", title = "Activités", text = "Carte au trésor, boss collectif et couveuse : des activités en plus, seul ou à plusieurs.", icon = "r_coffre" },
 	{ prefix = "couver", title = "Couveuse", text = "Pose un œuf dans la couveuse : il sera prêt après un temps d'attente.", icon = "egg_r1" },
 	{ prefix = "recuperer", title = "Récupérer", text = "L'œuf de la couveuse est prêt : récupère-le avec son bonus.", icon = "r_cadeau" },
 	-- échanges

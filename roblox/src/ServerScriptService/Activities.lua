@@ -1,12 +1,13 @@
 -- ModuleScript : ServerScriptService/Activities
--- LOT 23 : ACTIVITÉS SECONDAIRES ET ÉVÉNEMENTS, partie serveur. Le serveur décide de TOUT : apparition des coffres, PV du boss, dégâts, couveuse,
+-- LOT 23 : ACTIVITÉS SECONDAIRES ET ÉVÉNEMENTS, partie serveur. Le serveur décide de TOUT : cartes au trésor (remise, zone, indice, fouille), PV du boss, dégâts, couveuse,
 -- plafonds du jour, récompenses (contenu fixe, calculé ici et affiché tel quel par le client). Règles pures : Shared/ActivitiesRules ; données :
 -- Shared/ActivitiesData. Branché dans Main.server.lua par UN bloc court (« -- >>> ACTIVITES (lot 23) ») qui passe les fonctions de Main dans `ctx`.
 --   local api = Activities.start(ctx)
 --     ctx = { Config, sessions, notify(player, msg, sfx, iconKey), income(s), freeSlot(s), cap(s), refreshPad(s, i), shieldTime(s), sync(s),
 --             getRoot(player), alive(player), world (dossier World), plots (world.plots), remotes (dossier Remotes) }
---   api.action(s, arg)      -- action client « act » : { k = "hit" | "inc" | "snap" } (tout est revalidé ici)
---   api.state               -- état serveur (tests : coffres, boss, récompenses en attente)
+--   api.action(s, arg)      -- action client « act » : { k = "hit" | "inc" | "dig" | "snap" } (tout est revalidé ici)
+--   api.giveMap(s, why)     -- remet une carte au trésor si permis (Main : mission du jour réclamée, vente d'un pet / d'un œuf) ; silencieux sinon
+--   api.state               -- état serveur (tests : boss, récompenses en attente)
 --   api.step(now)           -- un pas de simulation (appelé chaque seconde par la tâche interne ; exposé pour les tests)
 -- Remote « Act » (serveur -> client seulement) : instantané du panneau « Activités » (toutes les D.SNAPSHOT_EVERY s et après chaque action).
 -- Profil : s.data.act (assaini par Data.lua via ActivitiesRules.sanitize ; sans changement de version). Style : pas de `+=`, pas de `continue`.
@@ -130,11 +131,8 @@ function Activities.start(ctx)
 	folder.Parent = ctx.world
 
 	local st = {
-		seq = 0, -- numéro du dernier coffre apparu (détermine son contenu)
-		slots = {}, -- 1..D.CHEST.active : { chest = {...} } ou { waitUntil = t }
 		boss = nil, -- { id, phase, startsAt, endsAt, hp, maxHp, contrib = { [userId] = { dmg, hits, name } }, last = {}, finished, defeated, model, prompt }
 		pendingBoss = {}, -- [userId] = { dmg, hits, defeated, id } : récompense d'un joueur absent à la fin du boss (versée à son retour sur ce serveur)
-		lastOpen = {}, -- [userId] = os.time de la dernière ouverture de coffre
 		snapAt = {}, -- [player] = os.clock du dernier instantané
 		incModels = {}, -- [base] = { model, egg, label, prompt }
 	}
@@ -206,99 +204,6 @@ function Activities.start(ctx)
 		ctx.sync(s)
 	end
 
-	---------------------------------------------------------------- Coffres
-	local function chestModel(chest)
-		local spot = D.CHEST.spots[chest.spot]
-		local K = D.CHEST.kinds[chest.kind]
-		local y = G.groundY(spot.x, spot.z)
-		local m = Instance.new("Model")
-		m.Name = "TreasureChest_" .. spot.id
-		local cf = CFrame.new(spot.x, y, spot.z) * CFrame.Angles(0, math.rad((chest.seq * 47) % 360), 0)
-		local base = part({ Name = "Base", Size = Vector3.new(4, 2.2, 2.8), CFrame = cf * CFrame.new(0, 1.1, 0), Color = Color3.fromRGB(122, 78, 42), Material = Enum.Material.Wood, CanCollide = true }, m)
-		part({ Name = "Lid", Size = Vector3.new(4.1, 0.9, 2.9), CFrame = cf * CFrame.new(0, 2.65, 0), Color = Color3.fromRGB(96, 60, 32), Material = Enum.Material.Wood }, m)
-		part({ Name = "Band", Size = Vector3.new(0.5, 3.2, 3), CFrame = cf * CFrame.new(0, 1.65, 0), Color = Color3.fromRGB(240, 196, 70), Material = Enum.Material.Metal }, m)
-		part({ Name = "Lock", Size = Vector3.new(0.7, 0.8, 0.3), CFrame = cf * CFrame.new(0, 2.1, -1.55), Color = Color3.fromRGB(255, 214, 90), Material = Enum.Material.Neon }, m)
-		local glow = part({ Name = "Glow", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 6, 6), CFrame = cf * CFrame.new(0, 0.12, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(255, 220, 110), Material = Enum.Material.Neon, Transparency = 0.55 }, m)
-		pcall(function()
-			local pe = Instance.new("ParticleEmitter")
-			pe.Name = "Sparkle"
-			pe.Rate = 3
-			pe.Lifetime = NumberRange.new(1, 1.6)
-			pe.Speed = NumberRange.new(1, 2)
-			pe.Size = NumberSequence.new(0.35)
-			pe.Color = ColorSequence.new(Color3.fromRGB(255, 230, 120))
-			pe.LightEmission = 0.6
-			pe.Parent = glow
-		end)
-		m.PrimaryPart = base
-		label(base, K.emoji .. " " .. K.name, "", 140)
-		local pp = prompt(base, "Ouvrir", K.name, "chest", D.CHEST.hold, 10)
-		pp:SetAttribute("ActSpot", chest.spot)
-		base:SetAttribute("ActEnds", chest.ends)
-		base:SetAttribute("ActUid", chest.uid)
-		m.Parent = folder
-		chest.model, chest.prompt = m, pp
-		return m
-	end
-
-	local function spawnChest(k, now)
-		local busy = {}
-		for _, sl in ipairs(st.slots) do
-			if sl.chest then
-				busy[sl.chest.spot] = true
-			end
-		end
-		local seq = st.seq + 1
-		local spot = R.chestSpot(D, seq, busy)
-		if not spot then
-			st.slots[k] = { waitUntil = now + R.chestRespawn(D, now) }
-			return
-		end
-		st.seq = seq
-		local chest = { uid = seq, seq = seq, spot = spot, kind = R.chestKind(D, seq), born = now, ends = now + D.CHEST.life, opened = {} }
-		st.slots[k] = { chest = chest }
-		pcall(chestModel, chest)
-	end
-
-	local function removeChest(k, now)
-		local sl = st.slots[k]
-		if sl and sl.chest then
-			destroy(sl.chest.model)
-		end
-		st.slots[k] = { waitUntil = now + R.chestRespawn(D, now) }
-	end
-
-	-- Coffres ouverts par TOUS les joueurs présents : ils disparaissent plus tôt (l'emplacement repart en compte à rebours).
-	local function allOpened(chest)
-		local any = false
-		for p in pairs(sessions) do
-			if p.Parent then
-				any = true
-				if not chest.opened[p.UserId] then
-					return false
-				end
-			end
-		end
-		return any
-	end
-
-	local function chestFor(spot)
-		for _, sl in ipairs(st.slots) do
-			if sl.chest and sl.chest.spot == spot then
-				return sl.chest
-			end
-		end
-		return nil
-	end
-
-	local function chestReward(s, chest)
-		local r = R.chestReward(D, chest.kind, ctx.income(s), Config.dexTopTier(s.data.dex))
-		if r then
-			r.icon = D.CHEST.kinds[chest.kind].icon
-		end
-		return r
-	end
-
 	-- Activités verrouillées pendant les UNLOCK.played premières secondes de jeu (message avec le temps restant).
 	local function locked(s)
 		local ok, rest = R.unlocked(D, s.data.played)
@@ -309,29 +214,47 @@ function Activities.start(ctx)
 		return false
 	end
 
-	local function openChest(s, spot)
+	---------------------------------------------------------------- Carte au trésor (remplace les coffres temporisés)
+	-- Remise d'une carte : silencieuse si le joueur n'y a pas droit (verrou des 20 min, carte déjà active, délai d'une heure, plafond du jour).
+	-- Montant calculé ICI une seule fois (R.newMap -> R.mapReward) et enregistré sur la carte : le panneau, la notification et le versement lisent ce nombre.
+	function api.giveMap(s, why)
+		if type(s) ~= "table" or type(s.data) ~= "table" or not s.player then
+			return false
+		end
+		local ok = R.unlocked(D, s.data.played)
+		if not ok then
+			return false
+		end
+		local a = act(s)
+		local now = clock()
+		if not R.canGetMap(D, a, now) then
+			return false
+		end
+		local m = R.newMap(D, a, now, ctx.income(s))
+		local sp = D.MAP.spots[m.s]
+		ctx.notify(s.player, "🗺️ Carte au trésor" .. (why == "quest" and " (mission)" or "") .. " ! Cherche la zone dorée vers " .. tostring(sp and sp.name) .. " : " .. R.rewardText({ coins = m.c }, tierName) .. ".", "claim", D.MAP.icon)
+		api.push(s.player)
+		return true
+	end
+
+	local function digMap(s)
 		local root = ctx.getRoot(s.player)
 		if not root or not ctx.alive(s.player) or s.castle or s.battle or s.hall or locked(s) then
 			return
 		end
 		local a = act(s)
-		local chest = chestFor(spot)
-		local now = clock()
-		local sp = D.CHEST.spots[spot]
-		local ok, why = R.canOpen(D, a, chest, s.player.UserId, now, st.lastOpen[s.player.UserId], sp and flatDist(root, sp.x, sp.z) or math.huge)
+		local m = a.map
+		local sp = m and D.MAP.spots[m.s]
+		local ok, why = R.canDig(D, a, sp and flatDist(root, sp.x, sp.z) or math.huge)
 		if not ok then
-			local msg = ({ opened = "Tu as déjà ouvert ce coffre.", cap = "Plafond du jour atteint : " .. D.CHEST.perDay .. " coffres. Reviens demain (minuit UTC) !", far = "Approche-toi du coffre.", gone = "Ce coffre a disparu." })[why]
-			if msg then
-				ctx.notify(s.player, msg, "refuse")
+			if why == "far" then
+				ctx.notify(s.player, "🗺️ Rien ici : " .. R.mapHint(D, flatDist(root, sp.x, sp.z)) .. ".", "refuse")
 			end
 			return
 		end
-		-- verrou AVANT le versement : un second appui (même instant) voit le coffre déjà ouvert
-		chest.opened[s.player.UserId] = true
-		st.lastOpen[s.player.UserId] = now
-		a.ch = a.ch + 1
-		local r = chestReward(s, chest)
-		grant(s, r, "🧰 " .. D.CHEST.kinds[chest.kind].name .. " (" .. a.ch .. "/" .. D.CHEST.perDay .. ")")
+		-- verrou AVANT le versement : la carte est retirée, un second appui (même instant) ne trouve plus rien
+		a.map = nil
+		grant(s, { coins = m.c, icon = D.MAP.icon }, "🗺️ Trésor déterré")
 		api.push(s.player)
 	end
 
@@ -662,19 +585,21 @@ function Activities.start(ctx)
 		local uid = s.player.UserId
 		local inc = ctx.income(s)
 		local dexTop = Config.dexTopTier(s.data.dex)
-		local chests = {}
-		for _, sl in ipairs(st.slots) do
-			if sl.chest then
-				local c = sl.chest
-				local sp = D.CHEST.spots[c.spot]
-				local r = R.chestReward(D, c.kind, inc, dexTop)
-				chests[#chests + 1] = { state = "here", spot = sp.id, name = sp.name, x = sp.x, z = sp.z, ends = c.ends, kind = c.kind, title = D.CHEST.kinds[c.kind].name,
-					icon = D.CHEST.kinds[c.kind].icon, emoji = D.CHEST.kinds[c.kind].emoji, opened = c.opened[uid] == true, reward = R.rewardText(r, tierName), uid = c.uid }
-			else
-				chests[#chests + 1] = { state = "wait", at = sl.waitUntil }
+		local mapS = { day = a.mp, cap = D.MAP.perDay, r = D.MAP.zoneR, nextAt = (a.mapAt or 0) > 0 and (a.mapAt + D.MAP.cooldown) or nil }
+		if a.map then
+			local m = a.map
+			local sp = D.MAP.spots[m.s]
+			local root = ctx.getRoot(s.player)
+			local dist = sp and flatDist(root, sp.x, sp.z) or math.huge
+			mapS.state, mapS.cx, mapS.cz, mapS.cy, mapS.coins = "active", m.cx, m.cz, G.groundY(m.cx, m.cz), m.c
+			mapS.text, mapS.hint, mapS.name = R.rewardText({ coins = m.c }, tierName), R.mapHint(D, dist), sp and sp.name or ""
+			if sp and dist <= D.MAP.revealR then -- monticule à creuser : position exacte envoyée seulement quand le joueur est tout près
+				mapS.dig = { x = sp.x, y = G.groundY(sp.x, sp.z), z = sp.z, hold = D.MAP.hold }
 			end
+		else
+			local okM, why = R.canGetMap(D, a, now)
+			mapS.state = okM and "ready" or why
 		end
-		local on, ta, tb = R.treasureHour(D, now)
 		local w = R.bossWindow(D, now)
 		local b = st.boss
 		local live = b and b.id == w.id and not b.finished
@@ -706,7 +631,7 @@ function Activities.start(ctx)
 			end
 		end
 		local unl, rest = R.unlocked(D, s.data.played)
-		return { now = now, locked = not unl and rest or nil, chests = chests, chestDay = a.ch, chestCap = D.CHEST.perDay, th = { on = on, a = ta, b = tb, name = D.TREASURE_HOUR.name }, boss = boss, inc = incS, respawn = R.chestRespawn(D, now) }
+		return { now = now, locked = not unl and rest or nil, map = mapS, boss = boss, inc = incS }
 	end
 
 	function api.push(player)
@@ -726,6 +651,8 @@ function Activities.start(ctx)
 		local k = type(arg) == "table" and arg.k or arg
 		if k == "hit" then
 			hitBoss(s)
+		elseif k == "dig" then
+			digMap(s)
 		elseif k == "inc" then
 			useIncubator(s)
 		elseif k == "snap" then
@@ -743,9 +670,7 @@ function Activities.start(ctx)
 		end
 		local kind = pp:GetAttribute("ActKind")
 		local ok, err = pcall(function()
-			if kind == "chest" then
-				openChest(s, pp:GetAttribute("ActSpot"))
-			elseif kind == "boss" then
+			if kind == "boss" then
 				hitBoss(s)
 			elseif kind == "inc" then
 				if pp:GetAttribute("ActBase") ~= plotIndex(s) then
@@ -763,20 +688,6 @@ function Activities.start(ctx)
 	---------------------------------------------------------------- Boucle (1 s)
 	local seen = {} -- [player] = true : arrivée traitée (récompense de boss en attente)
 	function api.step(now)
-		-- coffres : expiration, coffres ouverts par tous, réapparition
-		for k = 1, D.CHEST.active do
-			local sl = st.slots[k]
-			if not sl then
-				-- démarrage échelonné : un coffre tout de suite, puis un toutes les 60 s
-				st.slots[k] = { waitUntil = now + (k - 1) * 60 }
-			elseif sl.chest then
-				if now >= sl.chest.ends or allOpened(sl.chest) then
-					removeChest(k, now)
-				end
-			elseif now >= (sl.waitUntil or 0) then
-				spawnChest(k, now)
-			end
-		end
 		stepBoss(now)
 		for i in pairs(st.incModels) do
 			incVisual(i, now)
@@ -792,7 +703,8 @@ function Activities.start(ctx)
 						rewardBoss(s, pend)
 					end
 					api.push(p)
-				elseif os.clock() - (st.snapAt[p] or 0) >= D.SNAPSHOT_EVERY - 0.05 then
+				elseif os.clock() - (st.snapAt[p] or 0) >= ((type(s.data.act) == "table" and s.data.act.map) and 0.95 or D.SNAPSHOT_EVERY - 0.05) then
+					-- carte active : indice chaud / froid rafraîchi chaque seconde
 					api.push(p)
 				end
 			end

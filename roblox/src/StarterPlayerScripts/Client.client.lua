@@ -458,20 +458,7 @@ local function playVfxAt(names, tier, cf)
 		end
 	end
 end
-local function playHatchVfx(info, tier, secret)
-	if not Config.animEnabled("vfx3d") then
-		return
-	end
-	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-	local q = VfxKitMod.quality(touch, Config.VFX.quality)
-	local cf = padCFrame(info.slot)
-	if not cf then
-		return
-	end
-	for _, plan in ipairs(Vfx.hatchPlans(tier, secret, q, Vfx.active)) do
-		Vfx.play(vfxEnv(), plan, cf)
-	end
-end
+-- Retour Studio du 2026-12-13 : plus d'effets 3D au sol à l'éclosion (piliers, cercles runiques, ondes : « flaques » qui gênaient). Le pet est le héros.
 
 -- Animations d'interface (Config.Animations.uiFx / pulse) : balayage de brillance sur le bandeau de rareté, flash de vignette coloré, pulsation légère de
 -- ColorCorrection et Bloom. Tout sous pcall, nettoyé par Debris ; coupé sur demande.
@@ -599,11 +586,13 @@ local function revealCard(info, viaFx, quiet)
 		popRarity.TextColor3 = st.color
 		L10.popRarityFit.MaxTextSize = 26
 	end
-	if Config.REVEAL.Enabled and not viaFx then -- lot 10 : remplacé par HatchFx quand l'écran d'éclosion a tourné
+	-- révélation très courte (Commun, Peu commun : sous le plancher d'animation) : carte seule ≈ 2 s, sans rayons, flash, vignette ni secousse
+	local short = not viaFx and not st.secret and L10.quick(def.tier)
+	if Config.REVEAL.Enabled and not viaFx and not short then -- lot 10 : remplacé par HatchFx quand l'écran d'éclosion a tourné
 		RevealFx.play(gui, st, UDim2.new(0.5, 0, 0.3, -35))
 	end
 	local big = Config.tierAtLeast(def.tier, "announce") or info.m > 1 or (Config.sizeRank(info.s) or 0) >= 4
-	if st.flash > 0 then
+	if st.flash > 0 and not short then
 		flash.BackgroundColor3 = Config.MUTS[info.m].color or st.color
 		flash.BackgroundTransparency = 1 - 0.7 * st.flash
 		TweenService:Create(flash, TweenInfo.new(0.35 + 0.5 * st.flash), { BackgroundTransparency = 1 }):Play()
@@ -611,15 +600,14 @@ local function revealCard(info, viaFx, quiet)
 	if not viaFx then -- lot 10 : HatchFx joue hatch_r1..r10 lui-même
 		playSound(Config.hatchSoundKey(def.tier, st.secret))
 	end
-	pcall(playHatchVfx, info, def.tier, st.secret) -- effets 3D en plus de la révélation en interface, selon la qualité
-	if Config.tierAtLeast(def.tier, "shine") then -- rareté croissante : brillance sur le bandeau dès Épique, vignette colorée et pulsation dès Légendaire
+	if Config.tierAtLeast(def.tier, "shine") and not short then -- rareté croissante : brillance sur le bandeau dès Épique, vignette colorée et pulsation dès Légendaire
 		shineSweep(popRarity, tier.color:Lerp(Color3.new(1, 1, 1), 0.6))
 		if Config.tierAtLeast(def.tier, "announce") or st.secret then
 			vignetteFlash(st.secret and st.color or tier.color, math.min(1, 0.4 + 0.15 * def.tier))
 			pulseLighting(math.min(1.5, 0.5 + 0.2 * def.tier))
 		end
 	end
-	if st.shake > 0.2 then -- secousse de la caméra proportionnelle à la rareté
+	if st.shake > 0.2 and not short then -- secousse de la caméra proportionnelle à la rareté
 		task.spawn(function()
 			local char = player.Character
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -636,7 +624,7 @@ local function revealCard(info, viaFx, quiet)
 		end)
 	end
 	TweenService:Create(popScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	task.delay(st.secret and 3.4 or 2.6, function()
+	task.delay(st.secret and 3.4 or (short and 2 or 2.6), function()
 		if token == popToken then
 			pop.Visible = false
 		end
@@ -3006,6 +2994,9 @@ local function hatchPop(info)
 		return revealCard(info, false)
 	end
 	if not (Config.REVEAL.Enabled and Config.REVEAL.slot.enabled and def and Config.SIZES[info.s] and Config.MUTS[info.m]) then
+		return revealPop(info)
+	end
+	if Config.HATCH_3D and Config.HATCH_3D.Enabled == true and not L10.h3dOff then -- retour Studio : la scène 3D montre le pet tout de suite (plus de machine à sous avant)
 		return revealPop(info)
 	end
 	if slotActive then

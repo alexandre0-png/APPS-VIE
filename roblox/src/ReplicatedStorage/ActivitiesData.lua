@@ -3,8 +3,8 @@
 -- Lues par ActivitiesRules (règles pures, testées hors de Roblox), ServerScriptService/Activities (serveur) et StarterPlayerScripts/ActivitiesUi (affichage).
 -- Règles d'équilibrage (décisions utilisateur du 10/12 et audit C, D.4) :
 --   * AUCUN hasard payant : rien ici ne s'achète en Robux ; chaque récompense a un CONTENU FIXE, calculé par le serveur et affiché exactement avant l'action.
---   * Accélérateurs plafonnés PAR JOUR (jour UTC) : au plus 12 min de revenu par jour en pièces (coffres 6 x 1 min + boss 3 x 2 min), quelques œufs de
---     rareté <= Rare, quelques parchemins, et au plus 4 x 6 min d'éclosion gagnées à la couveuse ; récompenses débloquées après UNLOCK.played s de jeu
+--   * Accélérateurs plafonnés PAR JOUR (jour UTC) : au plus 22 min de revenu par jour en pièces (cartes au trésor 4 x 4 min + boss 3 x 2 min), quelques
+--     parchemins, et au plus 4 x 6 min d'éclosion gagnées à la couveuse ; récompenses débloquées après UNLOCK.played s de jeu
 --     (les 20 premières minutes n'ont pas de temps mort, audit C D.2). tests/activities.luau mesure l'effet sur le rythme du lot 9/16 (bande de 25 %).
 --   * Temps du SERVEUR uniquement (os.time, UTC) : le client ne fait qu'afficher les comptes à rebours reçus.
 local D = {}
@@ -14,11 +14,15 @@ D.version = 1
 -- Déblocage : aucune récompense d'activité avant 20 min de jeu cumulé (d.played) ; le panneau l'indique avec le temps restant.
 D.UNLOCK = { played = 1200 }
 
--- Coffres au trésor de la carte (F.2.1) --------------------------------------------------------------------------------------------------
--- 12 emplacements FIXES vérifiés par tests/activities.luau (MapGeo : hors eau, place, arène, château, domaines gardés + 18 studs, bases, chemins,
--- secrets, plumes ; point accessible à pied, hors poche fermée). Un coffre apparaît sur un emplacement libre, reste `life` secondes, puis l'emplacement
--- est libéré ; un nouveau coffre apparaît `respawn` secondes plus tard (compte à rebours affiché). Chaque joueur ouvre un même coffre AU PLUS une fois.
-D.CHEST = {
+-- Carte au trésor (remplace les coffres temporisés : retour Studio du 2026-12-13, « le nombre de pièces n'est pas forcément le bon ») ------------
+-- Le joueur OBTIENT une carte (réclamer une mission du jour, vendre un pet ou un œuf) : au plus UNE carte active, au plus une par `cooldown` s, au plus
+-- `perDay` par jour UTC. La carte désigne une ZONE dorée (centre décalé du trésor de façon déterministe, rayon `zoneR`) ; le serveur donne un indice
+-- « chaud / froid » d'après SA mesure de distance ; à moins de `revealR` studs, un monticule apparaît (pour ce joueur seulement) et se creuse avec un
+-- ProximityPrompt ; le serveur revalide (distance <= `range`, carte active, une seule fois). RÉCOMPENSE : pièces calculées UNE FOIS par le serveur à
+-- la remise de la carte (`minutes` de revenu, plancher `floor`, plafond dur `cap`), enregistrées sur la carte, affichées et versées EXACTEMENT.
+-- Aucun hasard (emplacement = numéro de la carte), rien de payant. 12 emplacements FIXES vérifiés par tests/activities.luau (MapGeo : hors eau,
+-- place, arène, château, domaines gardés + 18 studs, bases, chemins, secrets, plumes ; point accessible à pied, hors poche fermée).
+D.MAP = {
 	spots = {
 		{ id = "c1", x = -260, z = -60, name = "Rives du Moulin" },
 		{ id = "c2", x = -220, z = 150, name = "Abords de l'Arène" },
@@ -33,26 +37,20 @@ D.CHEST = {
 		{ id = "c11", x = 170, z = 60, name = "Prés de l'Est" },
 		{ id = "c12", x = 50, z = 170, name = "Champs du Sud" },
 	},
-	-- ordre de rotation des emplacements (fixe, réparti sur la carte) : le n-ième coffre va sur order[n], ou le suivant libre
+	-- ordre fixe (réparti sur la carte) : la n-ième carte d'un joueur désigne spots[order[(n - 1) % 12 + 1]]
 	order = { 1, 7, 11, 5, 9, 3, 12, 8, 2, 10, 6, 4 },
-	active = 3, -- coffres présents en même temps sur le serveur
-	life = 600, -- secondes de présence d'un coffre
-	respawn = 180, -- secondes avant qu'un emplacement libéré reçoive un nouveau coffre
-	perDay = 6, -- ouvertures récompensées par joueur et par jour UTC
-	range = 12, -- distance serveur maximale (studs, centre du coffre)
-	hold = 1, -- maintien du ProximityPrompt (s)
-	cooldown = 3, -- secondes minimales entre deux ouvertures d'un même joueur
-	-- contenu déterminé par le numéro d'apparition du coffre (AUCUN tirage) : n-ième coffre = kinds[cycle[(n - 1) % #cycle + 1]]
-	cycle = { "coins", "coins", "scroll", "coins", "egg" },
-	kinds = {
-		coins = { name = "Coffre de pièces", icon = "r_coins_m", emoji = "🪙", minutes = 1, floor = 250 }, -- 1 min de revenu actuel (au moins 250 pièces)
-		scroll = { name = "Coffre du savant", icon = "r_parchemin_xp", emoji = "📜", scrolls = 1, minutes = 0.5, floor = 120 }, -- 1 parchemin d'XP + 30 s de revenu
-		egg = { name = "Coffre à œuf", icon = "r_coffre", emoji = "🧰", eggMin = 1, eggMax = 3 }, -- un œuf garanti : rareté = meilleure découverte - 1, bornée à [Commun, Rare]
-	},
+	cooldown = 3600, -- secondes minimales entre deux cartes (≈ une par heure)
+	perDay = 4, -- cartes au plus par joueur et par jour UTC
+	minutes = 4, floor = 150, cap = 2000000000, -- récompense = 4 min de revenu à la remise (au moins 150 pièces, plafond dur), figée sur la carte
+	zoneR = 30, -- rayon (studs) de la zone dorée affichée
+	zoneOffset = 18, -- décalage maximal du centre de la zone par rapport au trésor (le trésor est TOUJOURS dans la zone : zoneOffset < zoneR)
+	revealR = 14, -- à cette distance (serveur), le monticule apparaît pour le joueur
+	range = 10, -- distance serveur maximale pour creuser (studs, plan horizontal)
+	hold = 1.2, -- maintien du ProximityPrompt « Creuser » (s)
+	-- indice « chaud / froid » (texte court) : première ligne dont la distance max (studs) couvre la distance mesurée par le serveur
+	hints = { { 15, "Brûlant !" }, { 35, "Chaud" }, { 70, "Tiède" }, { 140, "Froid" }, { math.huge, "Glacé" } },
+	name = "Carte au trésor", icon = "r_coffre", emoji = "🗺️",
 }
-
--- Heure des trésors (événement quotidien, UTC) : les coffres reviennent deux fois plus vite. Le plafond quotidien NE change PAS.
-D.TREASURE_HOUR = { fromHour = 19, toHour = 20, respawnMul = 0.5, name = "Heure des trésors" }
 
 -- Boss collectif « Gardien du Grand Nid » (F.2.2) -----------------------------------------------------------------------------------------
 -- Planning UTC déterministe : un combat commence à chaque instant t tel que (t - offset) % period == 0 (aux minutes :15 et :45), annoncé `warn` s avant,

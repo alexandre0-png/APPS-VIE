@@ -11,6 +11,12 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0octodecies. Économie du début, carte au trésor, éclosion (2026-12-13) : rien n'a été joué dans Studio
+- [ ] **Début de partie avec un NOUVEAU compte** (pas ton profil de test : il a une ancienne sauvegarde, des gains hors ligne et des achats Robux gratuits en Studio) : à 5 min tu dois avoir quelques centaines de pièces (cible 300 à 1 500) et un œuf Commun acheté ; Peu commun (3 500) vers 15 min ; premier Rare (20 000) vers 40 à 60 min. Note les temps réels.
+- [ ] **Carte au trésor** (après 20 min de jeu) : réclame une mission du jour ou vends un pet : notification « 🗺️ Carte au trésor ! … : N pièces », ligne en haut de l'écran, colonne dorée sur la carte. Approche : l'indice passe de « Glacé » à « Brûlant ! », un monticule « Creuser » apparaît ; maintiens : tu reçois exactement N pièces, une seule fois. Une seule carte à la fois, une nouvelle au plus une heure après.
+- [ ] **Éclosion** : un œuf Rare ou mieux : œuf secoué, flash court, le pet grand au centre qui tourne doucement, nom petit, fermeture seule (≈ 4 s pour Rare, 5-6 s au-delà) ; un appui passe tout. Un Commun ou Peu commun : petite carte d'environ 2 s. Dis-moi si tu voulais aussi la scène complète pour les Communs.
+- [ ] **Décision** : l'énigme du jour donne toujours un œuf Épique ; le garder (récompense d'adresse) ou le ramener à Rare ?
+
 ## 0septdecies. Suites perf (2026-12-13) : rien n'a été vu dans Studio
 - [ ] **Compte à rebours des œufs** (Studio, Test > Serveur local, 2 joueurs) : achète un œuf, regarde l'étiquette « 🥚 1m30  🛡 » au-dessus : elle doit descendre chaque seconde, le 🛡 disparaître à la fin du bouclier, et un clic sur l'œuf la faire reculer d'une seconde aussitôt. Le 2e joueur, devant ta base, doit voir le même compte à rebours (à une seconde près).
 - [ ] **Couveuse et étiquette dès la pose** (2026-12-13, suites 3) : place un œuf dans ta couveuse (devant ta base, après 20 min de jeu) : la ligne « Œuf … · 0 min 59 s » doit descendre chaque seconde puis passer à « Prêt ! Récupère ton œuf » ; un 2e joueur voit le même texte. Achète un œuf : son étiquette « 🥚 … 🛡 » doit apparaître tout de suite (jamais une étiquette vide un instant).
