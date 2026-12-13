@@ -2326,7 +2326,7 @@ end
 Config.RUNES = { "🔥", "🌊", "🌿", "⭐" }
 Config.RUNE_DIRECTIONS = { "Nord", "Est", "Sud", "Ouest" }
 Config.RUNE_LOCK_SECONDS = 6 -- pause après une mauvaise combinaison (empêche d'essayer au hasard en boucle)
-Config.PUZZLE_EGG_TIER = 4 -- récompense : un œuf Épique (ou son prix en pièces si la base est pleine)
+Config.PUZZLE_EGG_TIER = 3 -- récompense : un œuf Rare (décision : l'Épique avançait trop le premier Épique) (ou son prix en pièces si la base est pleine)
 Config.PUZZLE_MINS = 10 -- + pièces : max(PUZZLE_FLOOR, 10 minutes de revenus)
 Config.PUZZLE_FLOOR = 300 -- 2026-12-13 (retour Studio : 50 000 pièces en 5 min) : plancher 2 000 -> 300, voir EARLY_ECONOMY
 
