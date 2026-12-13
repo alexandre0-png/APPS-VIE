@@ -13,6 +13,7 @@ Avant : publier en privé, puis ouvrir le jeu dans Studio (ou le client Roblox) 
 9. **Animaux et selle** : le cavalier est assis sur le dos de la monture, les animaux lointains restent animés, pas de saccade.
 10. **Zoo et boutique** : AMÉLIORER un habitat, ENCAISSER (CONSTRUIRE est masqué en sortie : `ZOO_TABS_ADVANCED = false`) ; la boutique s'ouvre avec ses aperçus 3D ; n'achète rien en vrai.
 11. **Carte, boss et missions** : la carte se lit, un boss (niveau 3 à 5) donne sa récompense une seule fois.
+11b. **Refonte (nouveau)** : mort seulement par animal raté, animal percuté ou obstacle ; la colère secoue la monture sans tuer ; capture = rester en selle, cercle qui se remplit (boss ≥ 8 s) ; départ animé au canon ; au début seulement buffles et zèbres, peu d'animaux qui courent devant toi, vautour qui vole ; revive : tu réapparais loin de l'obstacle avec 3 s de protection ; variantes de couleur visibles (buffle doré) ; hub : bateau et enclos par biome, menus latéraux avec icônes, album avec vignettes, carte illustrée. Signale tout modèle à l'envers ou mal orienté (bateau, enclos, canon), toute icône absente ou illisible.
 12. **Comment savoir si ça marche** : tout est bon si, en une partie complète, tu n'as ni ligne rouge, ni code d'alerte dans `[RenderDiag]` / `[HubDiag]`, ni « refusé » dans `[AssetGauge]`. Sinon colle-moi les lignes concernées avec la version publiée.
 
 À faire avant la version finale (pas pour ce test) : passer `Launch.Flags.DIAGNOSTICS` à `false` (il reste à `true` pour tes tests).

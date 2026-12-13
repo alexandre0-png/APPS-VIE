@@ -1,4 +1,4 @@
-# Rodéo : suivi global, mis à jour le 2026-12-12
+# Rodéo : suivi global, mis à jour le 2026-12-13
 
 Branche d'intégration : `claude/jolly-cannon-w2wx5h` (jeu-2-rodeo/, HEAD 7df01f6). Univers PRIVÉ (vérifié à chaque publication ; numéro de version publiée : à vérifier avant d'écrire, il apparaît dans les lignes `pv=` du `[HubDiag]`). Aucune publication publique. Tout est vérifié par les tests Lune (simulation, faux serveur et faux client) ; RIEN n'est encore testé dans Studio. Source détaillée : `jeu-2-rodeo/PROJECT_STATUS.md`. Checklist manuelle : `Jeu-2-Rodeo-A-TESTER-STUDIO.md`.
 
@@ -25,6 +25,10 @@ Branche d'intégration : `claude/jolly-cannon-w2wx5h` (jeu-2-rodeo/, HEAD 7df01f
 
 ## 1bis. Ce qui reste
 Test Studio réel (jamais fait), passage de `Launch.Flags.DIAGNOSTICS` à `false` pour la version finale, sons, décisions utilisateur ci-dessous, rig et orientation des modèles importés à confirmer via les lignes `[AssetGauge]`.
+
+## 1bis. Refonte du 2026-12-13 (fusionnée, jamais vue dans Studio)
+Lots : A règles de course (3 causes de mort, hitbox, saut qui ralentit, revive 40 m + 3 s, difficulté 0,6× à 2,2×, départ lent) ; B animaux (apparition progressive, mouvement 10-30 %, spawn naturel, capture au cercle, colère par espèce, boss ≥ 1 500 m, variantes recolorées) ; C1 hub (bateau-zoo, canon) ; C2 menus (style unique, album 51 espèces, carte, zoo en panneau bas) ; ateliers Blender : 11 animaux de base, 28 autres animaux + oiseau d'ambiance, 36 enclos par biome + 17 décors + props/tuiles/bâtiments, 44 icônes + logo, bateau en 3 étapes + canon + ciel. Branchement avec repli procédural partout ; audit d'intégration (7 bugs corrigés). Docs : `Jeu-2-Rodeo-IMPL-REFONTE-A/B/C2.md`, `Jeu-2-Rodeo-ART-BIBLE-V3.md`.
+Points ouverts : oiseaux attrapables en vol (R7, défaut REGLES-DE-BASE = non ; le code les laisse attrapables) ; Léopard, Hyène, Guépard encore en modèles v4 ; Bison, Chameau, Flamant modélisés mais hors catalogue ; props/bâtiments seulement en partie posés ; orientation des FBX (`Assets.ModelFront`, `ZooDeck.PenArtYaw`) à confirmer dans Studio ; critère « 300 000 m pas facile » vérifié par extrapolation de simulation seulement.
 
 ## 2. À faire (ordre)
 1. Publication PRIVÉE pour test Studio (sur ordre de l'utilisateur), puis dérouler la checklist ci-dessous.
