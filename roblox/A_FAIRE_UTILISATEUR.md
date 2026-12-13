@@ -11,6 +11,10 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0septdecies. Suites perf (2026-12-13) : rien n'a été vu dans Studio
+- [ ] **Compte à rebours des œufs** (Studio, Test > Serveur local, 2 joueurs) : achète un œuf, regarde l'étiquette « 🥚 1m30  🛡 » au-dessus : elle doit descendre chaque seconde, le 🛡 disparaître à la fin du bouclier, et un clic sur l'œuf la faire reculer d'une seconde aussitôt. Le 2e joueur, devant ta base, doit voir le même compte à rebours (à une seconde près).
+- [ ] **Halos et œufs portés** : près d'un œuf Légendaire ou plus, l'anneau tourne comme avant ; en t'éloignant (> 90 studs) il tourne un peu moins finement, rien ne doit sauter. Porte un œuf en courant : son halo reste collé à l'œuf.
+
 ## 0sexdecies. Fiabilité serveur (2026-12-12) : rien n'a été joué dans Studio
 - [ ] **Départ et retour rapides** (Studio, Test > Serveur local, 2 joueurs, API DataStore activée) : gagne des pièces, quitte, rejoins dans les 5 s : tes pièces doivent être celles du départ (jamais celles d'une minute avant). Répète 6 fois de suite : la base doit toujours se libérer et un nouveau joueur doit toujours en trouver une (aucun « Serveur plein » à moins de 5 joueurs).
 - [ ] **Départ pendant le chargement** : rejoins puis quitte aussitôt (avant l'apparition de ta maison) : aucune maison fantôme ne doit rester sur une base libre.

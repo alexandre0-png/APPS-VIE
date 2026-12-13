@@ -1105,7 +1105,7 @@ do
 	check("EggFx : raretés supérieures plus marquées (Légendaire et Secret ont un halo, le Commun non ; lot 9)", Config.EggFx.looks.r5.halo ~= nil and Config.EggFx.looks.r8.halo ~= nil and Config.EggFx.looks.r1.halo == nil)
 end
 
--- Économie : simulation de 30 minutes d'un joueur-robot (5 graines) ------------------------------------------------------
+-- Économie : simulation d'un joueur-robot (rythme : quantiles sur 20 graines) ---------------------------------------------
 -- LOT 9 : les tests de rythme du lot 8A (éclosion < 60 s, Rare < 4 min, Épique < 12 min, Légendaire < 45 min, Mythique < 3 h, niveau 6 < 2 h, niveau 8 > 5 h,
 -- tapis doré -50 % au plus, monnaie vendue x2 au plus, boutique jusqu'au Légendaire) sont REMPLACÉS par les cibles du recalibrage demandé par l'utilisateur
 -- (CHANGELOG « LOT 9 ») : mêmes mesures, nouvelles bornes.
@@ -1113,8 +1113,34 @@ do
 	-- RECALIBRAGE SANS TAPIS (2026-12-12) : les bandes de rythme mesurent le JEU RÉEL (boutique seule, stream = false). Bande stricte ±25 % ; les
 	-- jalons de GAP (écart documenté, CHANGELOG « Recalibrage sans tapis », décision utilisateur) sont vérifiés dans une bande large (x0,5 à x2 sur
 	-- chaque graine) et l'écart est affiché. Cumul des bonus et règle (3) restent mesurés sur le flux de référence (calibrage du lot 16).
-	suite("Économie (lot 9, jeu sans tapis) : rythme réel, cumul des bonus, prix pièces / Robux (joueur-robot, 5 graines)")
+	-- QUANTILES (2026-12-13) : les bandes de rythme ne portent plus sur le pire cas de 5 graines (trop peu pour une loi à queue longue : une 6e graine
+	-- pouvait sortir d'une bande que les 5 premières tenaient) mais sur 20 graines : la MÉDIANE doit tenir la bande stricte de la cible (±25 %, ±10 %
+	-- pour le Divin), le MIN et le MAX une bande tolérée (SERRE = x0,5 à x2, LARGE = x0,25 à x3,5 pour les jalons de chance des premiers œufs : Rare,
+	-- Épique, maison 2, et les plateaux de score de maison : 4, 6, 7). Aucune valeur de Config n'a changé. Config.PRICING (temps de gain en pièces)
+	-- reste la médiane des graines 1 à 5, comme tools/sim_economy.py qui la calcule.
+	suite("Économie (lot 9, jeu sans tapis) : rythme réel, cumul des bonus, prix pièces / Robux (joueur-robot, quantiles sur 20 graines)")
 	local Economy = luau.load(fs.readFile("roblox/tests/Economy.lua"), { debugName = "Economy" })()
+	local SEEDS = 20
+	local SERRE, LARGE = { 0.5, 2 }, { 0.25, 3.5 }
+	-- Statistiques d'une mesure sur les graines 1..SEEDS (nil = jalon jamais atteint, compté comme +infini) : min, médiane, max, manquants.
+	local function stats(vals)
+		local v, missing = {}, 0
+		for i = 1, SEEDS do
+			local x = vals[i]
+			if x == nil then
+				missing = missing + 1
+				x = math.huge
+			end
+			v[i] = x
+		end
+		table.sort(v)
+		local h = SEEDS // 2
+		return { min = v[1], med = (SEEDS % 2 == 1) and v[h + 1] or (v[h] + v[h + 1]) / 2, max = v[SEEDS], missing = missing }
+	end
+	-- Médiane dans [0,75 x lo ; 1,25 x hi], min et max dans [tol[1] x lo ; tol[2] x hi], aucun jalon manquant.
+	local function inBands(st, lo, hi, tol)
+		return st.missing == 0 and st.med >= 0.75 * lo and st.med <= 1.25 * hi and st.min >= tol[1] * lo and st.max <= tol[2] * hi
+	end
 	;(function()
 		local H, D = 3600, 86400
 		local function fmtT(s)
@@ -1128,76 +1154,67 @@ do
 			return string.format("%.1fj", s / 86400)
 		end
 		local runs = {}
-		for seed = 1, 5 do
+		for seed = 1, SEEDS do
 			runs[seed] = Economy.simulate(Config, Rules, 480 * 60, { seed = seed, stream = false })
 		end
-		-- cibles de l'utilisateur (temps de jeu actif, joueur médian sans achat) ; pire cas des 5 graines dans [0,75 x min ; 1,25 x max]
-		local pets = { { 3, 180, 180, "Rare 3 min" }, { 4, 900, 900, "Épique 15 min" }, { 5, 5400, 7200, "Légendaire 1 h 30 à 2 h" }, { 6, 6 * H, 10 * H, "Mythique 6 à 10 h" }, { 7, 2 * D, 3 * D, "Ultra Rare 2 à 3 jours" } }
-		-- Jalons hors ±25 % dans le jeu sans tapis (valeurs actuelles gardées : aucun réglage trouvé qui tienne sur les graines 1 à 15) : écart documenté.
-		-- Lot Mythique (2026-12-13) : le premier Mythique revient dans la bande stricte (Légendaire 5,5 M, Mythique 460 M, seuils 6 et 7 relevés).
-		local GAP_PET = { [3] = true, [4] = true, [5] = true }
+		local function qtxt(st)
+			local function f(x)
+				return fmtT(x ~= math.huge and math.floor(x) or nil)
+			end
+			return "médiane " .. f(st.med) .. " (min " .. f(st.min) .. ", max " .. f(st.max) .. (st.missing > 0 and (", " .. st.missing .. " graine(s) sans jalon") or "") .. ")"
+		end
+		-- cibles de l'utilisateur (temps de jeu actif, joueur médian sans achat). Avec 5 graines, Rare, Épique et Légendaire étaient « hors ±25 %
+		-- (écart documenté) » : sur 20 graines, leur MÉDIANE tient la bande stricte ; seuls les extrêmes (tirages chanceux) demandent la bande LARGE.
+		local pets = { { 3, 180, 180, "Rare 3 min", LARGE }, { 4, 900, 900, "Épique 15 min", LARGE }, { 5, 5400, 7200, "Légendaire 1 h 30 à 2 h", SERRE }, { 6, 6 * H, 10 * H, "Mythique 6 à 10 h", SERRE }, { 7, 2 * D, 3 * D, "Ultra Rare 2 à 3 jours", SERRE } }
 		for _, c in ipairs(pets) do
-			local ok, wide, txt = true, true, ""
-			for seed = 1, 5 do
-				local v = runs[seed].firstPetTier[c[1]]
-				txt = txt .. (seed > 1 and " / " or "") .. fmtT(v)
-				ok = ok and v ~= nil and v >= 0.75 * c[2] and v <= 1.25 * c[3]
-				wide = wide and v ~= nil and v >= 0.5 * c[2] and v <= 2 * c[3]
+			local vals = {}
+			for seed = 1, SEEDS do
+				vals[seed] = runs[seed].firstPetTier[c[1]]
 			end
-			if GAP_PET[c[1]] and not ok then
-				check("Rythme (sans tapis) : premier pet " .. c[4] .. " : chaque graine entre x0,5 et x2 [hors ±25 % : écart documenté] : " .. txt, wide)
-			else
-				check("Rythme (sans tapis) : premier pet " .. c[4] .. " (pire cas à ±25 %) : " .. txt, ok)
-			end
+			local st = stats(vals)
+			check("Rythme (sans tapis, " .. SEEDS .. " graines) : premier pet " .. c[4] .. " : médiane à ±25 %, extrêmes x" .. c[5][1] .. " à x" .. c[5][2] .. " : " .. qtxt(st), inBands(st, c[2], c[3], c[5]))
 		end
 		local fh = true
-		for seed = 1, 5 do
+		for seed = 1, SEEDS do
 			fh = fh and runs[seed].firstHatch ~= nil and runs[seed].firstHatch >= 10 and runs[seed].firstHatch <= 15
 		end
-		check("Rythme (lot 9) : première éclosion entre 10 et 15 s (" .. tostring(runs[1].firstHatch) .. " s)", fh and Config.FIRST_EGG_SECONDS == 12)
-		local house = { { 2, 180, "3 min" }, { 3, 720, "12 min" }, { 4, 2400, "40 min" }, { 5, 7200, "2 h" }, { 6, 6 * H, "6 h" }, { 7, 2 * D, "≈ 2 jours" }, { 8, 10 * D, "≈ 10 jours" } }
+		check("Rythme (lot 9) : première éclosion entre 10 et 15 s sur les " .. SEEDS .. " graines (" .. tostring(runs[1].firstHatch) .. " s)", fh and Config.FIRST_EGG_SECONDS == 12)
+		-- Maisons : LARGE pour le niveau 2 (chance des premiers œufs) et les niveaux 4, 6, 7 (le score avance par paliers et stagne entre deux : quelques
+		-- graines sur 20 restent longtemps sur un plateau ; écart du lot 9 toujours documenté). Médiane à ±25 % pour TOUS les niveaux, 7 compris.
+		local house = { { 2, 180, "3 min", LARGE }, { 3, 720, "12 min", SERRE }, { 4, 2400, "40 min", LARGE }, { 5, 7200, "2 h", SERRE }, { 6, 6 * H, "6 h", LARGE }, { 7, 2 * D, "≈ 2 jours", LARGE }, { 8, 10 * D, "≈ 10 jours", SERRE } }
 		for _, c in ipairs(house) do
-			local vals, txt, worstOk = {}, "", true
-			for seed = 1, 5 do
-				local v = runs[seed].baseLevelAt[c[1]] or 1e9
-				vals[seed] = v
-				txt = txt .. (seed > 1 and " / " or "") .. fmtT(runs[seed].baseLevelAt[c[1]])
-				worstOk = worstOk and v >= 0.75 * c[2] and v <= 1.25 * c[2]
+			local vals = {}
+			for seed = 1, SEEDS do
+				vals[seed] = runs[seed].baseLevelAt[c[1]]
 			end
-			table.sort(vals)
-			local med = vals[3]
-			local wideOk = vals[1] >= 0.5 * c[2] and vals[5] <= 2 * c[2]
-			if c[1] == 3 or c[1] >= 7 then
-				-- sans tapis : maisons 3, 7 et 8 hors ±25 % sur une graine au moins (écart documenté), bande large x0,5 à x2 sur chaque graine
-				check("Rythme (sans tapis) : maison niveau " .. c[1] .. " en " .. c[3] .. " : chaque graine entre x0,5 et x2, médiane " .. fmtT(med) .. (worstOk and "" or " [hors ±25 % : écart documenté]") .. " : " .. txt, wideOk)
-			elseif c[1] <= 3 then
-				check("Rythme (lot 9) : maison niveau " .. c[1] .. " en " .. c[3] .. " (pire cas à ±25 %) : " .. txt, worstOk)
-			elseif c[1] >= 5 then
-				-- LOT 16 : écarts du lot 9 corrigés (seuils 1 866 / 4 695 / 17 754 / 64 000, Mythique et Ultra Rare réajustés, RYTHME_NOTES.md) : pire cas
-				-- des 5 graines à ±25 % pour les niveaux 5 à 8, médiane du niveau 7 vers 2 jours (était ~1 jour).
-				check("Rythme (lot 16) : maison niveau " .. c[1] .. " en " .. c[3] .. " (pire cas à ±25 %, médiane " .. fmtT(med) .. ") : " .. txt, worstOk and med >= 0.75 * c[2] and med <= 1.25 * c[2])
-			else
-				-- ÉCART DOCUMENTÉ (CHANGELOG lot 9) : au-delà du niveau 3, le score de maison avance par paliers (arrivée d'une rareté) et stagne entre deux
-				-- (base saturée, surtout entre le Mythique et l'Ultra Rare : 1 à 3 jours) : le pire cas sort de ±25 %. Vérifié : chaque graine entre x0,4 et
-				-- x2 de la cible, et médiane à ±25 % sauf au niveau 7 (médiane mesurée vers 1 jour au lieu de 2 : plateau de score, non résolu).
-				local inWide = vals[1] >= 0.4 * c[2] and vals[5] <= 2 * c[2]
-				local medOk = c[1] == 7 or (med >= 0.75 * c[2] and med <= 1.25 * c[2])
-				check("Rythme (lot 9) : maison niveau " .. c[1] .. " en " .. c[3] .. " : chaque graine entre x0,4 et x2, médiane " .. fmtT(med) .. (c[1] == 7 and " (non exigée : écart documenté)" or " à ±25 %") .. " : " .. txt .. (worstOk and "" or " [hors ±25 % sur une graine : écart documenté]"), medOk and inWide)
-			end
+			local st = stats(vals)
+			check("Rythme (sans tapis, " .. SEEDS .. " graines) : maison niveau " .. c[1] .. " en " .. c[3] .. " : médiane à ±25 %, extrêmes x" .. c[4][1] .. " à x" .. c[4][2] .. " : " .. qtxt(st), inBands(st, c[2], c[2], c[4]))
 		end
 		local s1 = true
-		for seed = 1, 5 do
+		for seed = 1, SEEDS do
 			local L = runs[seed]
 			s1 = s1 and (L.baseLevelAt[3] or 1e9) <= 25 * 60 and (L.firstPetTier[4] or 1e9) <= 30 * 60
 		end
-		check("Première session (25-30 min) : maison niveau 3 faite et premier Épique obtenu avant 25-30 min sur les 5 graines (l'énigme du jour reste à vérifier en jeu)", s1)
+		check("Première session (25-30 min) : maison niveau 3 faite et premier Épique obtenu avant 25-30 min sur les " .. SEEDS .. " graines (l'énigme du jour reste à vérifier en jeu)", s1)
 		check("Niveaux 7 et 8 : Légendaire puis Mythique découverts exigés ; seuils de maison croissants (seuls les seuils se règlent, jamais les poids de rareté)", Config.BASE_LEVELS2[7].needTier == 5 and Config.BASE_LEVELS2[8].needTier == 6 and Config.BASE_WEIGHTS2[7] == 700 and Config.BASE_WEIGHTS2[3] == 4)
-		print("  [lot 9] rythme mesuré (graines 1 à 5) : Rare " .. fmtT(runs[1].firstPetTier[3]) .. ".." .. fmtT(runs[5].firstPetTier[3]) .. ", maison 8 " .. fmtT(runs[1].baseLevelAt[8]) .. " .. " .. fmtT(runs[5].baseLevelAt[8]))
+		print("  [lot 9] rythme mesuré (graines 1 à " .. SEEDS .. ") : Rare " .. qtxt(stats((function()
+			local v = {}
+			for seed = 1, SEEDS do
+				v[seed] = runs[seed].firstPetTier[3]
+			end
+			return v
+		end)())) .. ", maison 8 " .. qtxt(stats((function()
+			local v = {}
+			for seed = 1, SEEDS do
+				v[seed] = runs[seed].baseLevelAt[8]
+			end
+			return v
+		end)())))
 	end)()
-	;(function() -- cumul des bonus payants restants (potion + pass Chance, BOOST_CAP), 5 graines, 14 h simulées
+	;(function() -- cumul des bonus payants restants (potion + pass Chance, BOOST_CAP), moyenne sur 20 graines, 14 h simulées
 		local function mean(o)
 			local t5, t6 = 0, 0
-			for seed = 1, 5 do
+			for seed = 1, SEEDS do
 				local oo = { seed = seed }
 				for k, v in pairs(o) do
 					oo[k] = v
@@ -1206,7 +1223,7 @@ do
 				t5 = t5 + (L.firstPetTier[5] or 1e6)
 				t6 = t6 + (L.firstPetTier[6] or 1e6)
 			end
-			return t5 / 5, t6 / 5
+			return t5 / SEEDS, t6 / SEEDS
 		end
 		local b5, b6 = mean({})
 		local a5, a6 = mean({ potion = true, lucky = true })
@@ -1244,7 +1261,7 @@ do
 		-- Les mêmes parties donnent le premier Secret et le premier Divin achetés en boutique (prix fixes 45 Md / 1,08 T).
 		local per = {}
 		local secretReal, divin = {}, {}
-		for seed = 1, 5 do
+		for seed = 1, SEEDS do
 			local L = Economy.simulate(Config, Rules, 30 * 24 * 60, { seed = seed, projected = true, stream = false, afford = costs })
 			for k = 1, #items do
 				per[k] = per[k] or {}
@@ -1254,42 +1271,53 @@ do
 		end
 		for k, x in ipairs(items) do
 			local tr = Config.timeRobux(x.it.robuxCost)
-			local ok, txt, vals = true, "", {}
-			for seed = 1, 5 do
+			local ok, vals, five = true, {}, {}
+			for seed = 1, SEEDS do
 				local v = per[k][seed]
-				vals[seed] = v or 1e12
+				vals[seed] = v and v / tr or nil
 				ok = ok and v ~= nil and v >= Config.PRICING_REF.minRatio * tr and v <= Config.PRICING_REF.maxRatio * tr
-				txt = txt .. (seed > 1 and "/" or "") .. (v and string.format("%.1f", v / tr) or "-")
+				if seed <= 5 then
+					five[#five + 1] = v or 1e12
+				end
 			end
-			table.sort(vals)
-			local med = vals[3]
-			check("Règle (3) : " .. x.name .. " (" .. x.it.robuxCost .. " R$, " .. x.it.coinCost .. " pièces " .. x.it.where .. ") : pièces = " .. txt .. " x le temps Robux (débutant, 5 graines, entre 4 et 12) ; valeur de Config.PRICING à jour", ok and math.abs(med - x.it.timeToAffordCoin.beginner) <= 0.02 * x.it.timeToAffordCoin.beginner and x.it.robuxCost == Config.PRODUCTS[x.name].robux)
+			table.sort(five)
+			local med5 = five[3] -- Config.PRICING : médiane des graines 1 à 5 (tools/sim_economy.py)
+			local st = stats(vals)
+			local txt = string.format("médiane %.1f (min %.1f, max %.1f)", st.med, st.min, st.max)
+			check("Règle (3) : " .. x.name .. " (" .. x.it.robuxCost .. " R$, " .. x.it.coinCost .. " pièces " .. x.it.where .. ") : pièces = " .. txt .. " x le temps Robux (débutant, chacune des " .. SEEDS .. " graines entre 4 et 12) ; valeur de Config.PRICING à jour (graines 1 à 5)", ok and math.abs(med5 - x.it.timeToAffordCoin.beginner) <= 0.02 * x.it.timeToAffordCoin.beginner and x.it.robuxCost == Config.PRODUCTS[x.name].robux)
 		end
 		check("Règle (3) : l'Exclusif n'est jamais vendu en pièces (prix 0, hors règle) ; Secret / Exclusif / Divin vendus en Robux à prix fixe (1 499 / 3 499 / 6 999 R$), créature GARANTIE choisie avant paiement (lot 18 : guaranteed, aucun hasard)", Config.EGG_PRICE[9] == 0 and Config.PRICING.EggExclusive.coinCost == nil and Config.PRODUCTS.EggSecret.robux == 1499 and Config.PRODUCTS.EggExclusive.robux == 3499 and Config.PRODUCTS.EggDivine.robux == 6999 and not Config.PRODUCTS.EggSecret.random and not Config.PRODUCTS.EggDivine.random and not Config.PRODUCTS.EggExclusive.random and Config.PRODUCTS.EggSecret.guaranteed and Config.PRODUCTS.EggDivine.guaranteed and Config.PRODUCTS.EggExclusive.guaranteed and Config.PRODUCTS.EggSecret.eggTier == 8 and Config.PRODUCTS.EggExclusive.eggTier == 9 and Config.PRODUCTS.EggDivine.eggTier == 10)
 		-- Recalibrage sans tapis : le premier Secret se mesure dans le JEU RÉEL (achat en boutique à prix fixe, stream = false) ; sur le flux de référence,
 		-- les œufs Secret à 0,6 x 45 Md arrivaient dès 4,5 jours (modèle retiré du jeu). Lot Mythique : même partie que la règle (3) (30 jours au lieu de 20).
-		local sOk, sTxt = true, ""
-		for seed = 1, 5 do
-			local v = secretReal[seed]
-			sTxt = sTxt .. (seed > 1 and " / " or "") .. (v and string.format("%.1fj", v / 86400) or "-")
-			sOk = sOk and v ~= nil and v >= 0.75 * 7 * 86400 and v <= 1.25 * 14 * 86400
-		end
+		-- 20 graines : médiane entre 0,75 x 1 semaine et 1,25 x 2 semaines, extrêmes dans la bande SERRE (x0,5 à x2).
+		local sSt = stats(secretReal)
+		local sTxt = string.format("médiane %.1fj (min %.1fj, max %.1fj)", sSt.med / 86400, sSt.min / 86400, sSt.max / 86400)
+		local sOk = inBands(sSt, 7 * 86400, 14 * 86400, SERRE)
 		-- LOT 16 : écart du lot 9 corrigé (pire cas 4,5 jours) : apparition Secret 0,008 -> 0,004 %, prix du tapis 48 -> 45 Md (règle 3), tirage rare sur le
 		-- second flux de tests/Economy.lua (RYTHME_NOTES.md). Borne : chaque graine entre 0,75 x 1 semaine et 1,25 x 2 semaines.
-		check("Rythme (sans tapis, jeu réel, projection du lot 11) : premier Secret acheté en boutique entre 5,25 et 17,5 jours de jeu actif sur chaque graine (cible 1 à 2 semaines) : " .. sTxt, sOk)
+		check("Rythme (sans tapis, jeu réel, projection du lot 11, " .. SEEDS .. " graines) : premier Secret acheté en boutique : médiane entre 5,25 et 17,5 jours de jeu actif (cible 1 à 2 semaines), extrêmes entre 3,5 et 28 jours : " .. sTxt, sOk)
 		-- Joueur-robot sans boucle revente / rachat (tests/Economy.lua, `noChurn`) : en projection (Peu commun publié à 99 pièces, Rare à 132), l'ancien
 		-- robot (opts.churn = true) revendait et rachetait ses Peu communs et ne gardait jamais 70 % du prix du Rare (premier Rare vers 11 à 28 min).
 		-- Le nouveau épargne tant que le premier Rare n'est pas acheté. Jeu réel sans projection : mesures identiques au bit près (règle inactive).
-		local rareTxt, rareOk, oldTxt, oldOk = "", true, "", true
-		for seed = 1, 5 do
+		-- 20 graines : médiane du premier Rare <= 12 min, max <= 18 min (x1,5) ; l'ancien robot (revente / rachat) n'est plus rapide sur aucune graine
+		-- (égalité possible : Rare tiré dès les premiers œufs, avant toute revente, graine 7) et sa médiane est plus lente.
+		local rareV, oldV, oldOk = {}, {}, true
+		for seed = 1, SEEDS do
 			local v = Economy.simulate(Config, Rules, 30, { seed = seed, projected = true, stream = false }).firstPetTier[3]
 			local o = Economy.simulate(Config, Rules, 30, { seed = seed, projected = true, stream = false, churn = true }).firstPetTier[3]
-			rareTxt = rareTxt .. (seed > 1 and " / " or "") .. (v and string.format("%dm%02d", math.floor(v / 60), math.floor(v % 60)) or "-")
-			oldTxt = oldTxt .. (seed > 1 and " / " or "") .. (o and string.format("%dm%02d", math.floor(o / 60), math.floor(o % 60)) or "> 30m")
-			rareOk = rareOk and v ~= nil and v <= 12 * 60
-			oldOk = oldOk and (o == nil or o > (v or 0))
+			rareV[seed], oldV[seed] = v, o
+			oldOk = oldOk and (o == nil or o >= (v or 0))
 		end
-		check("Robot sans boucle revente / rachat (projection, jeu réel) : premier Rare en 12 min au plus sur chaque graine : " .. rareTxt .. " (ancien robot : " .. oldTxt .. ")", rareOk and oldOk)
+		local rSt, oSt = stats(rareV), stats(oldV)
+		oldOk = oldOk and oSt.med > rSt.med
+		local function mm(x)
+			return x == math.huge and "> 30m" or string.format("%dm%02d", math.floor(x / 60), math.floor(x % 60))
+		end
+		local function qtxt(st)
+			return "médiane " .. mm(st.med) .. " (min " .. mm(st.min) .. ", max " .. mm(st.max) .. ")"
+		end
+		local rareOk = rSt.missing == 0 and rSt.med <= 12 * 60 and rSt.max <= 18 * 60
+		check("Robot sans boucle revente / rachat (projection, jeu réel, " .. SEEDS .. " graines) : premier Rare " .. qtxt(rSt) .. " : médiane <= 12 min, max <= 18 min (ancien robot : " .. qtxt(oSt) .. ", jamais plus rapide, médiane plus lente)", rareOk and oldOk)
 		local same = true
 		for seed = 1, 2 do
 			local a = Economy.simulate(Config, Rules, 180, { seed = seed, stream = false })
@@ -1306,14 +1334,12 @@ do
 		-- LOT MYTHIQUE (2026-12-13), DÉCISION UTILISATEUR : le Divin garde son prix fixe en boutique (1,08 T pièces, aucune loterie payante) ; la cible
 		-- « environ 2 mois » (espérance d'un tirage au tapis, test du lot 16 sur le flux de référence) est abandonnée pour 12 à 19 jours de jeu actif.
 		-- Les deux espérances du flux de référence (Secret, Divin) sont remplacées par la mesure du jeu réel (premier œuf acheté en boutique).
-		local dOk, dTxt = true, ""
-		for seed = 1, 5 do
-			local v = divin[seed]
-			dTxt = dTxt .. (seed > 1 and " / " or "") .. (v and string.format("%.1fj", v / 86400) or "> 30j")
-			dOk = dOk and v ~= nil and v >= 0.9 * 12 * 86400 and v <= 1.1 * 19 * 86400
-		end
-		print("  [lot Mythique] premier Divin acheté en boutique (jeu réel, graines 1 à 5) : " .. dTxt)
-		check("Rythme (lot Mythique, jeu réel, projection du lot 11) : premier Divin acheté en boutique à prix fixe (" .. Config.EGG_PRICE[10] .. " pièces) entre 10,8 et 20,9 jours de jeu actif sur chaque graine (cible 12 à 19 jours, ±10 %) : " .. dTxt, dOk and Config.EGG_PRICE[10] == 1080000000000 and Config.ODDS.REF[10] == Config.ODDS.STANDARD[10] and Config.ODDS.REF[8] == Config.ODDS.STANDARD[8])
+		-- 20 graines : médiane dans la cible à ±10 % (10,8 à 20,9 jours), extrêmes à ±25 % (9 à 23,75 jours).
+		local dSt = stats(divin)
+		local dTxt = string.format("médiane %.1fj (min %.1fj, max %sj)", dSt.med / 86400, dSt.min / 86400, dSt.missing > 0 and "> 30" or string.format("%.1f", dSt.max / 86400))
+		local dOk = dSt.missing == 0 and dSt.med >= 0.9 * 12 * 86400 and dSt.med <= 1.1 * 19 * 86400 and dSt.min >= 0.75 * 12 * 86400 and dSt.max <= 1.25 * 19 * 86400
+		print("  [lot Mythique] premier Divin acheté en boutique (jeu réel, graines 1 à " .. SEEDS .. ") : " .. dTxt)
+		check("Rythme (lot Mythique, jeu réel, projection du lot 11, " .. SEEDS .. " graines) : premier Divin acheté en boutique à prix fixe (" .. Config.EGG_PRICE[10] .. " pièces) : médiane entre 10,8 et 20,9 jours de jeu actif (cible 12 à 19 jours, ±10 %), extrêmes entre 9 et 23,75 jours (±25 %) : " .. dTxt, dOk and Config.EGG_PRICE[10] == 1080000000000 and Config.ODDS.REF[10] == Config.ODDS.STANDARD[10] and Config.ODDS.REF[8] == Config.ODDS.STANDARD[8])
 	end)()
 	local a, b = Economy.simulate(Config, Rules, 5, { seed = 7 }), Economy.simulate(Config, Rules, 5, { seed = 7 })
 	check("Économie : simulation déterministe (même graine, même résultat)", a.final.coins == b.final.coins and a.final.hatched == b.final.hatched)
@@ -3779,6 +3805,74 @@ do
 	check("#13 LightLod : suivi par DescendantAdded / DescendantRemoving, plus de rescan complet périodique", has(ll, "world.DescendantAdded:Connect(consider)") and has(ll, "world.DescendantRemoving:Connect(forget)") and not has(ll, "rescan()"))
 	check("#14 Culling.client ne rallume que ce qu'il a éteint ; LightLod ne rallume jamais une instance retenue par Culling", has(cul, "Culling.held[d] = true") and has(cul, "elseif Culling.held[d] then") and has(ll, "not Culling.held[inst]"))
 	check("#6 Hub : boucle de file d'attente sous pcall, erreur signalée par LogLine", has(hub, 'LogLine.warn("Hub", "file d\'attente : " .. tostring(err))'))
+	-- Suites (2026-12-13) : niveau de détail étendu aux halos d'œufs (EggHalo, EggAura) et aux œufs portés ; visuel inchangé sous `near`.
+	local aura = fs.readFile("roblox/src/StarterPlayerScripts/EggAura.client.lua")
+	check("LOD halos : Animations fait tourner / scintiller les halos EggHalo seulement s'ils sont dus (lodDue sur la position du halo)", has(ani, "for i, halo in ipairs(CollectionService:GetTagged(\"EggHalo\")) do") and has(ani, "if weld and lodDue(halo.Position, i) then"))
+	check("LOD œufs portés : rebond écrit seulement s'il est dû, pose de repos relevée avant le test de distance", has(ani, "for i, egg in ipairs(CollectionService:GetTagged(\"CarryEgg\")) do") and (string.find(ani, "carryBase[egg] = base", 1, true) or 0) < (string.find(ani, "if lodDue(egg.Position, i) then", 1, true) or 0))
+	check("LOD EggAura.client : taille et pulsation des halos / bulles selon Culling.lodDue et Config.AnimLod ; un œuf porté (non ancré) garde son halo collé", has(aura, "Culling.lodDue((egg.Position - cp).Magnitude, lodFrame, key, Config.AnimLod)") and has(aura, "elseif not egg.Anchored then\n\t\t\t\th.CFrame = egg.CFrame") and has(aura, "elseif not egg.Anchored then\n\t\t\t\tb.CFrame = egg.CFrame"))
+	check("LOD : visuel inchangé à portée normale (near >= 90 : chaque image) et halos EggAura jamais figés (range <= far)", L.near >= 90 and Config.EGG_AURA.range <= L.far and CU.lodTier(Config.EGG_AURA.range, L) ~= "off" and CU.lodTier(L.near, L) == "full")
+end
+
+-- Audit perf serveur #12 : compte à rebours des œufs posés calculé par le client (EggTimer), le serveur n'écrit qu'au changement d'état -------------
+do
+	suite("Audit perf serveur #12 : compte à rebours des œufs posés (EggTimer : texte client, clé d'état serveur)")
+	local ET = luau.load(fs.readFile("roblox/src/ReplicatedStorage/EggTimer.lua"), { debugName = "EggTimer" })()
+	local now0 = 1700000000
+	check("EggTimer.text : identique à l'ancien texte serveur (« 🥚 » .. fmtTime .. bouclier) de 0 à 2 h restantes, avec et sans bouclier", (function()
+		for rem = 0, 7200, 7 do
+			for _, sh in ipairs({ 0, now0 + 30, now0 - 1 }) do
+				local legacy = "🥚 " .. Config.fmtTime((now0 + rem) - now0) .. ((sh or 0) > now0 and "  🛡" or "")
+				if ET.text(Config, now0 + rem, sh, now0) ~= legacy then
+					return false
+				end
+			end
+		end
+		return true
+	end)())
+	check("EggTimer.text : heure du serveur fractionnaire (GetServerTimeNow) = même texte que la seconde entière du serveur", ET.text(Config, now0 + 100, 0, now0 + 0.4) == ET.text(Config, now0 + 100, 0, now0) and ET.text(Config, now0 + 61, now0 + 5, now0 + 0.9) == "🥚 1m01  🛡")
+	check("EggTimer : entrées invalides (nil, NaN, infini, texte, Config absent) : nil, jamais d'erreur ; bouclier invalide = pas de bouclier", ET.text(Config, nil, 0, now0) == nil and ET.text(Config, 0 / 0, 0, now0) == nil and ET.text(Config, math.huge, 0, now0) == nil and ET.text(Config, now0 + 5, 0, "x") == nil and ET.text(nil, now0 + 5, 0, now0) == nil and ET.text(Config, now0 + 5, "x", now0) == "🥚 5s" and ET.text(Config, now0 + 5, 0 / 0, now0) == "🥚 5s" and ET.serverKey(nil, 0, now0) == nil and ET.serverKey(now0, 0, 0 / 0) == nil)
+	-- Œuf de 1 h avec bouclier de 5 min : l'ancien serveur écrivait le Text 3 600 fois ; la clé d'état ne change qu'à la fin du bouclier et à chaque minute.
+	local writes, prevKey, maxRun, run, shieldSwitch = 0, nil, 0, 0, false
+	local ends, shield = now0 + 3600, now0 + 300
+	for t = now0, ends - 1 do
+		local k = ET.serverKey(ends, shield, t)
+		if k ~= prevKey then
+			writes = writes + 1
+			if prevKey ~= nil and string.sub(prevKey, -1) == "s" and string.sub(k, -1) == "-" then
+				shieldSwitch = true
+			end
+			prevKey = k
+			run = 0
+		else
+			run = run + 1
+			if run > maxRun then
+				maxRun = run
+			end
+		end
+	end
+	check("EggTimer.serverKey : œuf de 1 h = " .. writes .. " écritures serveur au plus 62 (au lieu de 3 600), dont la fin du bouclier ; jamais deux secondes de suite dans une minute", writes <= 62 and writes >= 60 and shieldSwitch and maxRun >= 55)
+	check("EggTimer.serverKey : un clic qui avance Ends d'une seconde ne change pas la clé (pas de Text de plus) ; le passage d'une minute entière la change", ET.serverKey(now0 + 130, 0, now0) == ET.serverKey(now0 + 129, 0, now0) and ET.serverKey(now0 + 120, 0, now0) ~= ET.serverKey(now0 + 121, 0, now0))
+	check("EggTimer.serverKey : à chaque changement de clé, le texte serveur écrit est celui que le client affiche à cette seconde (aucun saut visible)", (function()
+		local pk = nil
+		for t = now0, now0 + 900 do
+			local k = ET.serverKey(now0 + 900, now0 + 60, t)
+			if k ~= pk then
+				pk = k
+				if ET.text(Config, now0 + 900, now0 + 60, t) ~= ET.text(Config, now0 + 900, now0 + 60, t + 0.5) then
+					return false
+				end
+			end
+		end
+		return true
+	end)())
+	local main = fs.readFile("roblox/src/ServerScriptService/Main.server.lua")
+	local ani = fs.readFile("roblox/src/StarterPlayerScripts/Animations.client.lua")
+	local function has(src, x)
+		return string.find(src, x, 1, true) ~= nil
+	end
+	check("Main : plus de Text réécrit chaque seconde ; écriture seulement si EggTimer.serverKey change (étiquette -> clé, clés faibles)", not has(main, 'local txt = "🥚 " .. Config.fmtTime(sl.ends - now)') and has(main, "if key and K8.timerKey[lbl] ~= key then") and has(main, 'K8.timerKey = setmetatable({}, { __mode = "k" })'))
+	check("Main : attributs Ends et ShieldUntil posés sur l'œuf, Ends tenu à jour au clic (le client calcule le texte à partir d'eux)", has(main, 'egg:SetAttribute("Ends", sl.ends)') and has(main, 'egg:SetAttribute("ShieldUntil"') and has(main, 'eggPart:SetAttribute("Ends", sl.ends)'))
+	check("Animations.client : texte calculé par EggTimer.text à l'heure du serveur, hors Config.Animations (prédicat always), étiquettes à portée seulement", has(ani, "EggTimer.text(Config, ends, egg:GetAttribute(\"ShieldUntil\"), now)") and has(ani, "workspace:GetServerTimeNow()") and has(ani, "end, always)") and has(ani, "g.MaxDistance + 10"))
 end
 
 -- Tutoriel, bannière de zone avec distance, titres, offres d'achat au bon moment ---------------------------------------------

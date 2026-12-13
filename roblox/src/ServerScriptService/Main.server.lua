@@ -67,6 +67,10 @@ K8.log = K8.DebugLog.print
 -- Avertissement court « [Module] message », TOUJOURS affiché (vrai problème, pas du journal) : module partagé Shared/LogLine (anti-spam : une ligne
 -- identique au plus une fois par minute, avec le nombre de répétitions tues ; 200 lignes distinctes au plus). Même fenêtre que Hub et les modules serveur.
 K8.warn = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LogLine")).warn
+-- Audit perf serveur #12 : compte à rebours des œufs posés calculé par le CLIENT (attributs Ends / ShieldUntil, Animations.client) ; le serveur n'écrit
+-- le Text qu'au changement de EggTimer.serverKey (nouvelle étiquette, fin du bouclier, minute entière). timerKey : étiquette -> dernière clé (clés faibles).
+K8.EggTimer = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggTimer"))
+K8.timerKey = setmetatable({}, { __mode = "k" })
 -- Lot 15 : PNJ, série de 7 jours, quêtes bonus et hebdomadaires, sac d'œufs, rotation, événements. UNE seule variable locale (limite de 200) : modules,
 -- remote serveur -> client « Npc » (les demandes du client passent par Action : npcAnswer, npcOff, daily, bagPlace, bonusClaim, weeklyClaim, plumeBuy),
 -- carnets d'offres par joueur (mémoire, vidés au départ) et fonctions (bloc « Lot 15 » plus bas).
@@ -1087,6 +1091,7 @@ function K8.houseDecor(plot, level)
 	task.spawn(function()
 		local ok, err = pcall(K8.HouseDecor.apply, house, level, {
 			offset = { 0, type(y) == "number" and y or 1.6, type(z) == "number" and z or 0 }, data = K8.HouseDecorData, useAssets = Config.Assets.Enabled == true,
+			Config = Config, -- audit 2 (B6) : filtre Config.isBlockedClass sur les modèles chargés
 		})
 		if not ok then
 			K8.warn("HouseDecor", tostring(err))
@@ -3030,9 +3035,11 @@ local function slowTick(dt)
 						hatch(s, i, s.quiet == true and sl.ends <= (s.quietBefore or 0)) -- vague 1 (A4-02) : œuf fini hors ligne (avant l'arrivée) : discret tant que le joueur n'a rien fait
 					else
 						local lbl = s.labels[i]
-						if lbl then
-							local txt = "🥚 " .. Config.fmtTime(sl.ends - now) .. ((sl.shield or 0) > now and "  🛡" or "")
-							if lbl.Text ~= txt then
+						local key = lbl and K8.EggTimer.serverKey(sl.ends, sl.shield, now)
+						if key and K8.timerKey[lbl] ~= key then -- audit perf #12 : plus de réécriture chaque seconde (le client tient la seconde)
+							K8.timerKey[lbl] = key
+							local txt = K8.EggTimer.text(Config, sl.ends, sl.shield, now)
+							if txt and lbl.Text ~= txt then
 								lbl.Text = txt
 							end
 						end
@@ -3859,6 +3866,9 @@ Lot7.Trade = require(script.Parent:WaitForChild("TradeSys")).new({
 	refreshPad = refreshPad, sync = sync, getRoot = getRoot, alive = alive, Players = Players, PolicyService = game:GetService("PolicyService"), DataStoreService = game:GetService("DataStoreService"),
 	save = function(ss)
 		return ss.noSave == true or Data.save(ss.player, ss.data, ss.leaving == true)
+	end,
+	ravenTargets = function(ss) -- audit 2 (B3) : emplacements de ss visés par un corbeau en vol (bloc Lot 7 plus bas) ; nil si aucun
+		return Lot7.ravenSlots and Lot7.ravenSlots(ss.player) or nil
 	end,
 	busy = function(ss) -- combat, vol (œufs portés), Château, évolution, calendrier, départ, scène d'éclosion récente (8 s)
 		if ss.battle or ss.pvpPending then
@@ -5859,6 +5869,11 @@ do
 		return n, m, #ravensFolder:GetChildren()
 	end
 
+	-- Audit 2 (B3) : { [emplacement] = vol } des corbeaux en vol vers les œufs de ce joueur (lu par l'échange : ces œufs ne sont pas proposables).
+	function Lot7.ravenSlots(player)
+		return bySlot[player]
+	end
+
 	-- La victime touche son œuf (dans sa base) : le corbeau est chassé.
 	function Lot7.chase(s, i)
 		local list = bySlot[s.player]
@@ -6348,7 +6363,7 @@ do
 				end
 				local slot = freeSlot(s)
 				if idx and slot then
-					d.slots[slot] = { k = "p", p = idx, s = 1, m = 1 }
+					d.slots[slot] = { k = "p", p = idx, s = 2, m = 1 } -- audit 2 (B7) : taille Normal (indice 2 ; 1 = Mini x0,8), sans mutation
 					local key = tostring(idx)
 					d.dex[key] = d.dex[key] or { n = 0, b = 0 }
 					d.dex[key].n += 1

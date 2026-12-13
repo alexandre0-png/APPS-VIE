@@ -91,6 +91,7 @@ Trade.WHY = {
 	hatching = "Éclot dans un instant",
 	invalid = "Indisponible",
 	policy = "Achat Robux : non échangeable",
+	raven = "Un corbeau l'emporte : chasse-le d'abord",
 }
 
 local function isNum(v)
@@ -160,7 +161,9 @@ function Trade.locks(d)
 	return team, equip
 end
 
--- L'emplacement i (contenu sl) peut-il être proposé ? ctx = { team, equip, now = os.time(), paidOk = true|false }. Retourne ok, code (Trade.WHY).
+-- L'emplacement i (contenu sl) peut-il être proposé ? ctx = { team, equip, raven, now = os.time(), paidOk = true|false }. Retourne ok, code (Trade.WHY).
+-- Audit 2 (B3) : ctx.raven = { [emplacement] = vol } des corbeaux en vol vers cet œuf (bySlot de Main) : refusé, sinon la victime l'échangeait
+-- pendant le vol (le vol réussi ou annulé lirait alors un emplacement qui a changé de main).
 function Trade.eligible(Config, sl, i, ctx)
 	local C = Trade.CONFIG
 	ctx = type(ctx) == "table" and ctx or {}
@@ -173,6 +176,9 @@ function Trade.eligible(Config, sl, i, ctx)
 	end
 	if tier > C.maxTier then
 		return false, "tier"
+	end
+	if type(ctx.raven) == "table" and ctx.raven[i] ~= nil then
+		return false, "raven"
 	end
 	if sl.k == "p" then
 		if sl.f == 2 then
