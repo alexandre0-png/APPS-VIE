@@ -106,3 +106,9 @@ Réellement lancés (lupa ; stylua, selene, rojo, Lune, luau-analyze absents de 
 - `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : ✅ aucun problème détecté.
 - `python3 roblox/tools/run_tests.py` : 6375 réussis, 0 échoué (base 6361 + 14). Lancés aussi seuls : run_lot14, run_trade, run_housedecor, run_season (0 échec). Le test saveFail (trade) échoue bien avec l'ancien code (vérifié).
 - Rien n'a été lancé dans Roblox Studio.
+
+## Suites perf et rythme 3 (2026-12-13, branche `claude/followups3-k7q2`)
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : ✅ aucun problème détecté (après la dernière modification de code).
+- `python3 roblox/tools/run_tests.py` sur une copie figée des sources (370 s) : 6386 réussis, 0 échoué (base 6375 + 11 : incText / incKey, e2e couveuse, e2e étiquette dès la pose, rythme avec activités sur 20 graines). Un passage intermédiaire de `run_activities.py` avait 1 échec (test incKey mal posé : 120 et 119 s sont dans la même minute), test corrigé (61 -> 60 s) puis tout relancé.
+- `python3 roblox/tests/run_activities.py` : 93 réussis ; `python3 roblox/tests/run_eggaura.py` : 33 réussis.
+- stylua, selene, rojo, Lune, luau-analyze : absents de la session, **non exécutés**. Rien n'a été lancé dans Roblox Studio.

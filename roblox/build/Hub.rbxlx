@@ -23584,6 +23584,38 @@ function R.countdown(seconds)
 	return sec .. " s"
 end
 
+-- Ligne d'état de l'étiquette d'une couveuse (même principe que Shared/EggTimer) : le CLIENT la calcule à partir des attributs de la Base de la
+-- couveuse (IncState, IncTier, IncEnds) à l'heure du serveur (workspace:GetServerTimeNow) ; le serveur ne réécrit le Text qu'au changement de
+-- R.incKey (repli lisible, à la minute, pour un client en retard). state : "free" (aucun joueur sur cette base), "empty" (couveuse vide),
+-- "egg" (œuf couvé, prêt dès now >= ends). nil si l'état est inconnu ou si ends / now sont invalides pour un œuf.
+function R.incText(state, tierLabel, ends, now)
+	if state == "free" then
+		return "Base libre"
+	elseif state == "empty" then
+		return "Libre : place un œuf"
+	elseif state ~= "egg" or not isnum(ends) or not isnum(now) then
+		return nil
+	elseif now >= ends then
+		return "Prêt ! Récupère ton œuf"
+	end
+	return "Œuf " .. tostring(tierLabel or "?") .. " · " .. R.countdown(ends - now)
+end
+
+-- Clé d'état côté serveur : change au changement d'état, d'œuf (rareté, fin : la fin d'un œuf couvé ne bouge jamais), au passage « prêt » et à chaque
+-- minute entière restante ; jamais d'une seconde à l'autre à l'intérieur d'une minute. nil si invalide (même domaine que R.incText).
+function R.incKey(state, tier, ends, now)
+	if state == "free" or state == "empty" then
+		return state
+	elseif state ~= "egg" or not isnum(ends) or not isnum(now) then
+		return nil
+	end
+	local head = "egg|" .. tostring(tier) .. "|" .. tostring(ends) .. "|"
+	if now >= ends then
+		return head .. "ready"
+	end
+	return head .. tostring(math.ceil(math.ceil(ends - now) / 60))
+end
+
 ---------------------------------------------------------------- Profil (d.act) : assainissement et remise à zéro quotidienne
 -- d.act = { day, ch (coffres du jour), bo (boss récompensés du jour), cv (œufs couvés du jour), inc = nil | { t, ends, og, fx, nst, rv, rvAt } }
 -- Absent, corrompu ou d'une autre forme = valeurs neuves ; relire un profil déjà assaini ne change rien (idempotent). Aucun changement de version de Data.

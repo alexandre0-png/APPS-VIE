@@ -905,7 +905,12 @@ local function refreshPad(s, i, animate)
 		cd.MouseClick:Connect(function(who)
 			speedUpEgg(s, i, who)
 		end)
-		s.labels[i] = Builder.sign(egg, "", Config.TIERS[sl.t].color, 3, 200)
+		-- texte écrit dès la pose (jamais d'étiquette vide avant le premier passage du client ou du tick serveur) et clé d'état mémorisée : le tick
+		-- serveur ne le réécrit qu'au prochain changement de EggTimer.serverKey (audit perf #12)
+		local now = os.time()
+		local lbl = Builder.sign(egg, K8.EggTimer.text(Config, sl.ends, sl.shield, now) or "", Config.TIERS[sl.t].color, 3, 200)
+		K8.timerKey[lbl] = lbl.Text ~= "" and K8.EggTimer.serverKey(sl.ends, sl.shield, now) or nil
+		s.labels[i] = lbl
 	else
 		local model, lift, labelY = Builder.pet(sl.p, sl.s, sl.m, sl.f) -- idée 2 : forme 2 (agrandie, anneau)
 		model.Parent = content
