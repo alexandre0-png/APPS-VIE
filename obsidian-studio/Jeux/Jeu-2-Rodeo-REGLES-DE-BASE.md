@@ -16,7 +16,7 @@ Tout le reste est du confort. Les animaux **avancent en continu** : ils ne nous 
 - R4 **Spawn naturel** : animaux surtout solitaires, répartis irrégulièrement ; pas de groupes systématiques de 2, 3 ou 4. Les petits troupeaux restent possibles mais rares, et **on doit toujours pouvoir atterrir sur chaque animal d'un troupeau** (bug actuel : on peut ne pas atterrir sur certains).
 - R5 **Rien ne bloque l'atterrissage** sur un animal : pas de zone morte, pas d'animal intouchable par erreur d'accroche.
 - R6 **Quand on saute, la monture s'arrête** (le joueur ne continue pas d'être propulsé par l'ancienne animation) ; plus d'animaux autour du joueur pour pouvoir se poser ; la direction du joueur en l'air reste cohérente.
-- R7 **Certains animaux ne peuvent pas être attrapés en vol** (rapides, volants, boss) (?) : la liste exacte vient de la recherche I ; à défaut : oiseaux et boss.
+- R7 **Certains animaux ne peuvent pas être attrapés en vol** (rapides, volants, boss) (?) : la liste exacte vient de la recherche I ; DÉCISION 2026-12-13 : aucune espèce n'est exclue ; tout animal du troupeau est atterrissable, vautour en vol compris (le boss se capture comme les autres, avec son cercle de 10 s).
 - R8 **Obstacles naturels**, pas seulement une ligne d'esquive : rochers, arbres, termitières répartis irrégulièrement sur la largeur ; plus de motif aligné.
 - R9 **Pas de marqueurs rouges « ! » ni « ? »** près des obstacles : supprimés.
 - R10 **Difficulté croissante** : la vitesse augmente avec la distance et **le lasso (zone d'accroche) rétrécit**. Faire 300 000 m ne doit pas être facile.
@@ -52,6 +52,6 @@ Tout le reste est du confort. Les animaux **avancent en continu** : ils ne nous 
 Voir `Jeu-2-Rodeo-PLAN-REFONTE.md` (lots numérotés, dépendances, ordre).
 
 ## H. Points à confirmer avec l'utilisateur (non bloquants : je prends l'interprétation (?) ci-dessus)
-1. « Certains animaux qu'on ne peut pas attraper en vol » : quelles espèces ? (par défaut : oiseaux et boss).
+1. « Certains animaux qu'on ne peut pas attraper en vol » : quelles espèces ? (décidé : aucune exclusion, voir R7).
 2. « Le départ est trop tôt dans le jeu » : le départ de course arrive trop vite après le clic sur Jouer, ou le jeu commence trop vite ? (par défaut : rampe d'accélération + délai du canon).
 3. « Espèce compliquée n'existe pas » : quelle espèce/fonction est visée ? (par défaut : retirer les espèces fantaisie des îles tardives qui ne sont pas dans la liste de base).
