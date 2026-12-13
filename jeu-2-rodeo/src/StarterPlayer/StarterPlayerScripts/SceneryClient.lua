@@ -4,7 +4,7 @@
 -- - segments cur-Scenery.Behind .. cur+Scenery.Ahead (fenetre du decor), construits progressivement
 --   (<= PerFrame pieces par image) et rendus au pool derriere le joueur (jamais Destroy en course) ;
 -- - budgets de pieces : 400 (PC) / 180 (mobile), culling par distance, horizon (anneau de montagnes) qui suit le joueur ;
--- - modeles approuves (Assets.Decor, copies par le serveur dans ReplicatedStorage.WildRushDecor) quand ils sont legers
+-- - modeles approuves (Assets.Decor, Props et Tiles via Scenery.assetFor, copies par le serveur dans ReplicatedStorage.WildRushDecor) quand ils sont legers
 --   et presents, sinon formes procedurales low poly colorees (aucun crash si absents).
 -- Entrees : attributs du joueur poses par Track (RunSeed, RunZones, TrackOriginX, RunCourseEnd = mur transversal de la
 -- course de tutoriel) ; mode "run" / "hub" (WildRushClient).
@@ -192,7 +192,7 @@ local function buildAsset(item, kind, key, origin)
 		-- enorme) ne devient jamais une piece geante : il repasse en forme procedurale pour toujours (un warn par modele)
 		local fits = AssetGauge.guard(model, "Decor", {
 			Id = key,
-			Target = kind.H * item.Scale,
+			Target = Scenery.assetTarget(kind, item.Scale),
 			MaxLen = Scenery.assetMaxFoot(kind, item.Scale),
 		}, { CFrame = CFrame, Enum = Enum, warn = warn, print = print, Diag = Launch.on("DIAGNOSTICS") })
 		if not fits then
@@ -207,7 +207,7 @@ local function buildAsset(item, kind, key, origin)
 		local box, size = model:GetBoundingBox()
 		local localCenter = pivot:PointToObjectSpace(box.Position)
 		model:PivotTo(
-			CFrame.new(origin + Vector3.new(item.X, item.Y + size.Y / 2, item.Z))
+			CFrame.new(origin + Vector3.new(item.X, item.Y - Scenery.assetSink(kind, item.Scale) + size.Y / 2, item.Z))
 				* CFrame.Angles(0, item.Rot, 0)
 				* CFrame.new(-localCenter)
 		)
@@ -235,9 +235,9 @@ local function buildItem(entry)
 	local origin = originVector()
 	entry.Parts = {}
 	entry.Cost = 0
-	local biome = Scenery.Biomes[item.Zone]
-	local assetKey = biome and biome.Assets and biome.Assets[item.Kind]
-	if kind.Asset and assetKey then
+	-- modele approuve (Assets.Decor / Props / Tiles selon le biome) ; nil => recette procedurale
+	local assetKey = Scenery.assetFor(item.Zone, item.Kind)
+	if assetKey then
 		local asset = buildAsset(item, kind, assetKey, origin)
 		if asset then
 			entry.Asset = asset
