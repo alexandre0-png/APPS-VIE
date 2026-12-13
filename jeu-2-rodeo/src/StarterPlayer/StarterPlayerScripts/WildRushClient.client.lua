@@ -994,8 +994,8 @@ playButton.Activated:Connect(function()
 	hubState.launchRun(nil)
 end)
 
--- CAMERA : vue du dessus inclinee (~60 degres), derriere et au-dessus du cavalier, cap fixe vers l'avant (CameraRig, pur).
--- Le cavalier reste dans le tiers inferieur de l'ecran ; la distance s'adapte au portrait mobile comme au paysage PC.
+-- CAMERA : vue du dessus inclinee (52 degres, retours v95 R10), derriere et au-dessus du cavalier, cap fixe vers l'avant (CameraRig, pur).
+-- Le cavalier reste a ~0,55 de la hauteur d'ecran ; la distance s'adapte au portrait mobile comme au paysage PC.
 
 -- Boites des pieces du bateau de CE joueur (WildRushWorld/Hubs/Boat<UserId>) pour le test d'occultation du bateau.
 function hubState.refreshBoxes()
