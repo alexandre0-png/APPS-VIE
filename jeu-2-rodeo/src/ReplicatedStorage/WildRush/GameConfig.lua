@@ -388,6 +388,8 @@ local GameConfig = {
 		AirSteerAccel = 70, -- R6 : la vitesse laterale d'avant-saut evolue progressivement vers la commande (pas de cassure)
 		AirDrag = 0.75, -- R6 : en l'air, vitesse horizontale x0,75 par seconde (freinage progressif, jamais de poussee ;
 		-- reference J : ~0,7 x la vitesse au sol en vol ; les animaux sauvages courent devant : 0,55 ne les rattrapait plus)
+		AirFloor = 0.8, -- R2 v95 : la decroissance s'arrete a 80 % de la vitesse d'avant-saut (on continue d'avancer)
+		AirMinFrac = 0.75, -- R2 v95 : plancher ABSOLU en l'air (freinage compris) : jamais sous 75 % (pas d'arret exploitable)
 		MountStopDecel = 120, -- R6 : la monture quittee freine jusqu'a l'arret (studs/s par s : ~0,3 s depuis 38)
 		Grace = 0.2, -- delai de grace apres la fin de l'arc : le plongeon reste possible (le cavalier glisse) avant l'atterrissage
 		HoldDecay = 2, -- le maintien redescend 2x plus vite qu'il ne monte quand on relache ou que la cible sort de la zone
@@ -408,9 +410,9 @@ local GameConfig = {
 		RangeShrinkPerStud = 0.00225, -- 9 -> 4,5 studs a 2 000 m (Difficulty.CatchRadiusAt2000)
 		DiveRange = 16, -- portee du plongeon : animal le plus proche a moins de 16 studs...
 		DiveBehind = 4, -- ... devant ou en dessous (au plus 4 studs derriere le cavalier)
-		BrakeFactor = 0.35, -- au-dessus d'un animal : vitesse horizontale x0,35 toutes les BrakeTau secondes...
+		BrakeFactor = 0.85, -- au-dessus d'un animal : vitesse horizontale x0,85 toutes les BrakeTau secondes...
 		BrakeTau = 0.2,
-		BrakeFloor = 0.06, -- ... jusqu'a 6 % de la vitesse du saut (presque l'arret)...
+		BrakeFloor = 0.75, -- ... jusqu'a 75 % de la vitesse du saut (R2 v95 : ralentir un peu ; avant 6 % = arret exploitable)...
 		BrakeMaxTime = 0.9, -- ... pendant au plus 0,9 s cumulees par saut
 		RunawayTime = 1.6, -- l'ancienne monture continue sa course puis disparait
 	},

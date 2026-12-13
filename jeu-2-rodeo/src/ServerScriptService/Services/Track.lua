@@ -524,7 +524,7 @@ function Track:LiveSegments()
 	return out
 end
 
--- Mouvement des animaux sauvages (refonte B, R2/R3) : WildMotion. Tous courent EN PERMANENCE dans le sens du joueur a 10-30 %
+-- Mouvement des animaux sauvages (refonte B, R2/R3) : WildMotion. Tous courent EN PERMANENCE dans le sens du joueur a 20-45 %
 -- de sa vitesse (frac par individu), avec une derive laterale douce ; aucune reaction au joueur (ni fuite, ni esquive, ni
 -- charge) : px / pz ne sont plus lus que pour le budget (rien a animer derriere le cavalier). Les oiseaux volent (altitude
 -- 10-16, tangage, traversee en diagonale) avec une ombre au sol. Cout borne : <= 40 animaux (anneau x MaxPerSegment),

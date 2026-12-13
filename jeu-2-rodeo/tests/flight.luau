@@ -84,9 +84,10 @@ check(
 )
 
 -- 6. Vol complet avec capture
--- vitesse en l'air sans freinage au-dessus d'un animal : v0 x AirDrag^T (refonte A, R6)
+-- vitesse en l'air sans freinage au-dessus d'un animal : v0 x AirDrag^T (refonte A, R6), jamais sous AirFloor x v0
+-- (retours v95, R2 : on continue d'avancer ; avant : decroissance sans plancher)
 local function dragOnly(st, v0)
-	return math.abs(st.Speed - v0 * f.AirDrag ^ st.T) < 1e-6
+	return math.abs(st.Speed - math.max(v0 * f.AirDrag ^ st.T, v0 * f.AirFloor)) < 1e-6
 end
 local function newFlight(speed, x, z)
 	return Flight.new({ X = x or 0, Z = z or 0, Y = 3, Speed = speed, Distance = 0 }, cfg)
@@ -126,7 +127,10 @@ do
 	check("sans maintien : aucune corde", not table.find(log, "Rope") and table.find(log, "Missed") ~= nil)
 	-- refonte A (R6) : la vitesse d'avant-saut decroit en l'air (x AirDrag par seconde) : distance = integrale, plus v x t
 	local T = Flight.airTime(38, cfg) + f.Grace
-	local expectedZ = -38 * (1 - f.AirDrag ^ T) / -math.log(f.AirDrag)
+	-- retours v95 (R2) : decroissance jusqu'au plancher AirFloor puis vitesse constante
+	local tF = math.log(f.AirFloor) / math.log(f.AirDrag)
+	local expectedZ = T <= tF and -38 * (1 - f.AirDrag ^ T) / -math.log(f.AirDrag)
+		or -(38 * (1 - f.AirFloor) / -math.log(f.AirDrag) + 38 * f.AirFloor * (T - tF))
 	check("sans maintien : distance parcourue = integrale de la vitesse", math.abs(st.Z - expectedZ) < 38 * dt * 1.5)
 	check("sans maintien : retombe a la hauteur de selle", st.Y == st.BaseY and st.Height == 0)
 	-- refonte A (R6) : sans freinage au-dessus d'un animal, seule la decroissance AirDrag s'applique
@@ -152,7 +156,9 @@ do
 	end
 	check("freinage : evenement Brake emis au-dessus de l'animal", table.find(log, "Brake") ~= nil)
 	check("freinage : la vitesse ne remonte jamais pendant le vol", monotone)
-	check("freinage : presque l'arret (<= 15 % de la vitesse du saut)", st.Speed <= 38 * 0.15 + 1e-6)
+	-- retours v95 (R2) : AVANT « presque l'arret (<= 15 %) » ; desormais on ralentit seulement un peu (75-80 %)
+	check("freinage : ralentit un peu (< 80 % de la vitesse du saut)", st.Speed < 38 * 0.8 + 1e-6)
+	check("freinage R2 v95 : jamais l'arret (>= 75 % de la vitesse du saut)", st.Speed >= 38 * f.AirMinFrac - 1e-6)
 	check("freinage : jamais sous le plancher BrakeFloor", st.Speed >= 38 * f.BrakeFloor - 1e-6)
 	check("freinage : se pose sur l'animal sans maintien", st.Result == "captured" and st.Landing == true)
 	check("freinage : cumule borne a BrakeMaxTime", st.BrakeT <= f.BrakeMaxTime + dt)
@@ -168,7 +174,11 @@ do
 		"brakeSpeed : dt NaN / negatif sans effet",
 		Flight.brakeSpeed(30, 40, 0 / 0, cfg) == 30 and Flight.brakeSpeed(30, 40, -1, cfg) == 30
 	)
-	check("brakeSpeed : constantes v87 (0,35 / plancher < 10 %)", f.BrakeFactor == 0.35 and f.BrakeFloor < 0.1)
+	-- retours v95 (R2) : AVANT constantes v87 0,35 / plancher < 10 % (arret quasi complet au-dessus d'un troupeau)
+	check(
+		"brakeSpeed : constantes v95 (freinage doux, plancher >= plancher absolu 75 %)",
+		f.BrakeFactor >= 0.8 and f.BrakeFloor >= f.AirMinFrac and f.AirMinFrac >= 0.75
+	)
 end
 
 -- 7d. Freinage : jamais au-dessus d'un obstacle (seuls les animaux comptent) ni hors de la zone d'accroche

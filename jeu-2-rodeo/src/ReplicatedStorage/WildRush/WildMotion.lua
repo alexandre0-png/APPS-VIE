@@ -1,6 +1,8 @@
 -- WildMotion : mouvement CONTINU des animaux sauvages (regles R2, R3 ; logique PURE, Lune).
 -- Mesures des videos de reference (audit-final/J) : tous les animaux courent dans le sens du joueur, a 10-30 % de sa
--- vitesse, avec une legere derive laterale ; aucun ne fuit, n'esquive ni ne fonce vers le joueur, aucun n'est immobile.
+-- vitesse (mesure indirecte, +/- 50 % relatif : buffle ~6 m/s, elephant ~9 m/s pour un cavalier a 16-34 m/s), avec une
+-- legere derive laterale ; aucun ne fuit, n'esquive ni ne fonce vers le joueur, aucun n'est immobile.
+-- Retours v95 (R1) : « un peu trop lents » en Studio : 20-45 % (haut de la fourchette mesuree, marge d'erreur comprise).
 -- Etat par animal (table simple, modifiee sur place par step) :
 --   x, z : position (repere piste, avant = -Z) ; frac : fraction de la vitesse du joueur (par individu, groupe proche) ;
 --   cx : centre de la derive ; amp / period / phase : derive sinusoidale douce ; t : horloge propre ;
@@ -10,8 +12,8 @@
 local WildMotion = {}
 
 WildMotion.CONFIG = {
-	FracMin = 0.10, -- vitesse propre = frac x vitesse du joueur (mesure : 10-30 %)
-	FracMax = 0.30,
+	FracMin = 0.20, -- vitesse propre = frac x vitesse du joueur (mesure J : 10-30 % +/- 50 % ; retours v95 : 20-45 %)
+	FracMax = 0.45,
 	MinSpeed = 3, -- studs/s : jamais immobile, meme si le joueur est lent
 	GroupJitter = 0.04, -- ecart de frac entre membres d'un meme groupe (vitesses differentes, groupe qui reste lache)
 	DriftAmp = { 1.2, 3.5 }, -- derive laterale (studs)

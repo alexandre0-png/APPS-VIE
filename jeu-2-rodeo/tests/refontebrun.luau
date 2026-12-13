@@ -33,7 +33,7 @@ do
 	for seed = 1, 300 do
 		local st = WildMotion.newState(seed * 977, (seed % 9) * 4 - 16, -100, { SpeedRatio = 1 })
 		speeds[st.frac] = true
-		if st.frac < 0.1 - 1e-9 or st.frac > 0.3 + 1e-9 then
+		if st.frac < 0.2 - 1e-9 or st.frac > 0.45 + 1e-9 then
 			fracOk = false
 		end
 		local z0 = st.z
@@ -51,7 +51,7 @@ do
 			end
 		end
 		local v = (z0 - st.z) / 5
-		if v < 0.1 * P - 1e-6 or v > 0.3 * P + 1e-6 then
+		if v < 0.2 * P - 1e-6 or v > 0.45 * P + 1e-6 then
 			forwardOnly = false
 		end
 	end
@@ -59,7 +59,12 @@ do
 	for _ in pairs(speeds) do
 		distinct += 1
 	end
-	check("vitesse propre = 10-30 % de celle du joueur (300 individus)", fracOk and forwardOnly)
+	-- retours v95 (R1) : 10-30 % -> 20-45 % (animaux « un peu trop lents »)
+	check("vitesse propre = 20-45 % de celle du joueur (300 individus)", fracOk and forwardOnly)
+	check(
+		"R1 v95 : bornes 20 % / 45 %",
+		WildMotion.CONFIG.FracMin == 0.2 and WildMotion.CONFIG.FracMax == 0.45
+	)
 	check("jamais immobile : chaque pas avance vers l'avant", alwaysMoving)
 	check("vitesses differentes par individu", distinct > 250)
 	check("derive laterale douce (bornee)", lateralOk)
@@ -78,9 +83,9 @@ do
 	)
 	-- separation : un animal plus rapide ne traverse jamais un plus lent juste devant
 	local slow = WildMotion.newState(1, 0, -60)
-	slow.frac = 0.1
+	slow.frac = 0.2
 	local fast = WildMotion.newState(2, 0, -52)
-	fast.frac = 0.3
+	fast.frac = 0.45
 	fast.amp, slow.amp = 0, 0
 	local minGap = math.huge
 	for _ = 1, 600 do

@@ -971,8 +971,10 @@ local function bot(player, seconds, noLeap)
 			and not noLeap
 			and bestAhead
 			-- refonte A : depart lent (60 %) et vitesse decroissante en l'air : le saut porte moins loin, le bot vise plus pres
+			-- retours v95 (R1) : sauvages plus rapides (20-45 % au lieu de 10-30 %) : on les rattrape moins vite, le bot
+			-- saute a moins de 26 studs (avant 30) ; calibrage du bot, les assertions sont inchangees
 			and bestAhead > 12
-			and bestAhead < 30
+			and bestAhead < 26
 			and math.abs(bestDx) < 16
 			and now - leapT > 1.2
 			and not taming() -- refonte B : rester en selle jusqu'a la fin du cercle de capture
