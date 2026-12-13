@@ -1,5 +1,6 @@
 -- VariantPalettes : DONNEES GENEREES par tools/blender/gen_variant_palettes.py (ne pas editer a la main).
--- Source : art/out/animaux_base/manifest_animaux_base.json (palettes de blender/v5_animaux_base.py, couleurs de
+-- Sources : art/out/animaux_base/manifest_animaux_base.json et art/out/animaux_felins/manifest_animaux_felins.json
+-- (palettes de blender/v5_animaux_base.py et v5_animaux_felins.py, couleurs de
 -- Variants.lua). Palettes[Espece][CleVariante] = { [hexBase] = hexVariante } : seules les couleurs qui changent.
 -- Lu par VariantPalette.apply (recoloration par piece des modeles approuves, voir VariantPalette.lua).
 return {
@@ -64,6 +65,9 @@ return {
 			["9A7A5C"] = "FFE18D",
 			["DCCFB4"] = "F2C446",
 		},
+	},
+	Cheetah = {
+		Base = {},
 	},
 	Crocodile = {
 		Albinos = {
@@ -257,6 +261,12 @@ return {
 		},
 	},
 	Hippo = {
+		Base = {},
+	},
+	Hyena = {
+		Base = {},
+	},
+	Leopard = {
 		Base = {},
 	},
 	Lion = {

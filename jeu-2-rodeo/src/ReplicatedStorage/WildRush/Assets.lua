@@ -201,9 +201,9 @@ Assets.Animals = {
 	LionAncestral = 81309476923403,
 	Ostrich = 115897946343576,
 	Vulture = 88156276967391, -- v5 (ART BIBLE V3, lot animaux autres)
-	Leopard = 75188764422265,
-	Hyena = 111730150294349,
-	Cheetah = 112290992955780,
+	Leopard = 126838574805561, -- v5 (ART BIBLE V3, lot animaux felins)
+	Hyena = 126269467252322, -- v5 (ART BIBLE V3, lot animaux felins)
+	Cheetah = 123225015882002, -- v5 (ART BIBLE V3, lot animaux felins)
 	-- Jungle, Desert, Canyon violet et Neige : modeles v1 style voxel approuves (note Assets-crees.md, 2026-12-07).
 	-- Les cles sont les Id du Dex (Hippo = Hippopotame).
 	Hippo = 112674560670293,
@@ -290,6 +290,16 @@ for species, old in pairs({
 	Vulture = 109664361974312,
 	Wolf = 127038441476579,
 	Yak = 78574293699581,
+}) do
+	Assets.Legacy[species] = old
+end
+
+-- Anciens ids (modeles v4 de la Savane, 2026-12-07) remplaces par le lot v5 « animaux felins » (art/out/animaux_felins/
+-- ids_animaux_felins.json, blender/v5_animaux_felins.py) : pour revenir en arriere.
+for species, old in pairs({
+	Leopard = 75188764422265,
+	Hyena = 111730150294349,
+	Cheetah = 112290992955780,
 }) do
 	Assets.Legacy[species] = old
 end

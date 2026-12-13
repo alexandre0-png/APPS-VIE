@@ -45,6 +45,10 @@ SeatPose.SeatFraction = {
 	Elephant = 0.87,
 	Ostrich = 0.6,
 	Crane = 0.50,
+	-- V5 « animaux felins » : dos mesure (champ back de art/out/animaux_felins/manifest_animaux_felins.json)
+	Leopard = 0.75,
+	Hyena = 0.8,
+	Cheetah = 0.83,
 }
 
 function SeatPose.archetypeOf(species: string): string?
