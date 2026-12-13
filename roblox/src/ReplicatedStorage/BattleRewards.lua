@@ -15,7 +15,7 @@ BattleRewards.KINDS = { "coins", "xp", "egg", "speed", "effect" }
 BattleRewards.WEIGHTS = { coins = 30, xp = 25, egg = 15, speed = 15, effect = 15 }
 -- Multiplicateurs de valeur : première victoire de l'étage x2, victoire répétée x0,5, combat de PNJ x0,6 (D.5).
 BattleRewards.MODE_MUL = { first = 2, ["repeat"] = 0.5, npc = 0.6, normal = 1 }
-BattleRewards.COINS_MIN = 500
+BattleRewards.COINS_MIN = 100 -- 2026-12-13 : 500 -> 100 (carte « pièces » des premiers étages : Config.EARLY_ECONOMY)
 BattleRewards.COINS_SECONDS = 90 -- « revenus de 1,5 min »
 BattleRewards.MAX_FLOOR = 45
 -- Effets (boosts temporaires) : durée en secondes, non cumulables avec eux-mêmes (prolongent), plafond 30 min. `name` : libellé affiché.

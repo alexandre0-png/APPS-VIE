@@ -515,8 +515,15 @@ Config.INCOME_GROWTH_MIN = 1.8
 -- Prix et durées calibrés avec la simulation tests/Economy.lua (joueur-robot) : ~15 pièces/s après 1 min, œuf Rare vers 2 min,
 -- Épique vers 5-8 min, Légendaire vers 15-20 min, Mythique après ~1 h, Cosmique après plusieurs heures ; première renaissance vers 1 h.
 Config.START_COINS = 50
+-- EARLY_ECONOMY (2026-12-13, retour Studio du propriétaire : 50 000 pièces en moins de 5 min). Cible d'un profil NEUF : 300 à 1 500 pièces à 5 min
+-- (premier œuf Commun acheté), premier Peu commun vers 15 min, premier Rare vers 40 à 60 min ; Mythique, Ultra Rare, Secret et Divin inchangés.
+-- Leviers : prix Peu commun / Rare / Épique (99 / 132 / 26 000 -> 3 500 / 20 000 / 100 000) et planchers FIXES des récompenses des premières minutes,
+-- qui écrasaient le revenu d'un débutant : chapitres 1 à 4 de l'histoire (100/250/500/800 -> 25/50/80/120), succès paliers 1-2 (500/5 000 ->
+-- 100/1 500), missions (250 -> QUEST_FLOOR), secrets (1 500/4 000/9 000 -> 200/500/1 000), énigme (2 000 -> 300), série et PNJ (500 -> 150),
+-- carte « pièces » de la tour (500 -> 100). Les parts proportionnelles au revenu (minutes de revenu) sont inchangées. Mesures : RYTHME_NOTES.md.
+Config.QUEST_FLOOR = 60 -- plancher d'une mission du jour (ancien : 250) ; récompense = max(QUEST_FLOOR, 150 s de revenu)
 Config.FIRST_EGG_SECONDS = 12 -- lot 9 : l'œuf de départ (gratuit) éclot en 12 s (cible : première éclosion entre 10 et 15 s)
-Config.EGG_PRICE = { 45, 99, 132, 26000, 5500000, 460000000, 42933105815, 45000000000, 0, 1080000000000 } -- lot 9 : 10 raretés recalibrées (tests/Economy.lua, tools/sim_economy.py) ; Exclusif (9) jamais en pièces ; lot 16 : Mythique et Ultra Rare réajustés (RYTHME_NOTES.md) ; sans tapis : Rare 220 -> 132, Secret 75 Md -> 45 Md, Divin 1,8 T -> 1,08 T (anciens prix effectifs du tapis, x 0,6 ; prix validés par la règle (3), affichés par le kiosque) ; lot Mythique (2026-12-13) : Légendaire 7,5 M -> 5,5 M et Mythique 610 M -> 460 M (premier Mythique 11-17 h -> 6-12,3 h, médiane 9,3 h sur 15 graines ; Mythique < 0,7 x 683 M : acheté avant le Festin 15)
+Config.EGG_PRICE = { 45, 3500, 20000, 100000, 5500000, 460000000, 42933105815, 45000000000, 0, 1080000000000 } -- lot 9 : 10 raretés recalibrées (tests/Economy.lua, tools/sim_economy.py) ; Exclusif (9) jamais en pièces ; lot 16 : Mythique et Ultra Rare réajustés (RYTHME_NOTES.md) ; sans tapis : Rare 220 -> 132, Secret 75 Md -> 45 Md, Divin 1,8 T -> 1,08 T (anciens prix effectifs du tapis, x 0,6 ; prix validés par la règle (3), affichés par le kiosque) ; lot Mythique (2026-12-13) : Légendaire 7,5 M -> 5,5 M et Mythique 610 M -> 460 M (premier Mythique 11-17 h -> 6-12,3 h, médiane 9,3 h sur 15 graines ; Mythique < 0,7 x 683 M : acheté avant le Festin 15)
 -- La boutique d'œufs vend les raretés 1 à SHOP_MAX_TIER (offres fixes : rareté et prix affichés, aucun tirage payant).
 Config.SHOP_MAX_TIER = 10 -- mission Monde : la boutique d'œufs vend toutes les raretés payables en pièces (prix 0 = jamais en pièces : Exclusif)
 Config.HATCH = { 18, 20, 20, 106.14, 450, 527, 560, 600, 600, 900 } -- secondes (lot 9 : recalibrées ; l'œuf de départ éclot en Config.FIRST_EGG_SECONDS ; lot 16 : Épique, Mythique, Ultra Rare ; sans tapis : Rare 30 -> 20 s)
@@ -1154,9 +1161,9 @@ Config.COIN_PACK_MIN = 5000
 -- (boutique seule, opts.stream = false) et non plus sur le flux de référence retiré du jeu.
 Config.PRICING_REF = { secondsPerRobux = Config.COIN_PACK_MINUTES * 60 / Config.PRODUCTS.CoinPack.robux, minRatio = 4, maxRatio = 12 }
 Config.PRICING = {
-	ExclusiveEgg = { tier = 6, coinCost = Config.EGG_PRICE[6], robuxCost = 249, where = "boutique", timeToAffordCoin = { beginner = 19350, mid = 3910, advanced = 420 } },
-	EggSecret = { tier = 8, coinCost = Config.EGG_PRICE[8], robuxCost = 1499, where = "boutique", timeToAffordCoin = { beginner = 158590, mid = 127170, advanced = 40020 } },
-	EggDivine = { tier = 10, coinCost = Config.EGG_PRICE[10], robuxCost = 6999, where = "boutique", timeToAffordCoin = { beginner = 715200, mid = 679560, advanced = 407820 } },
+	ExclusiveEgg = { tier = 6, coinCost = Config.EGG_PRICE[6], robuxCost = 249, where = "boutique", timeToAffordCoin = { beginner = 23540, mid = 4410, advanced = 540 } },
+	EggSecret = { tier = 8, coinCost = Config.EGG_PRICE[8], robuxCost = 1499, where = "boutique", timeToAffordCoin = { beginner = 185160, mid = 152340, advanced = 47160 } },
+	EggDivine = { tier = 10, coinCost = Config.EGG_PRICE[10], robuxCost = 6999, where = "boutique", timeToAffordCoin = { beginner = 784560, mid = 748920, advanced = 459900 } },
 	EggExclusive = { tier = 9, coinCost = nil, robuxCost = 3499, where = "jamais en pièces", timeToAffordCoin = nil },
 }
 function Config.timeRobux(robux)
@@ -2379,9 +2386,9 @@ function Config.travelPoint(dest)
 end
 -- Secrets : un lieu caché par domaine ; une récompense par jour et par secret (max(minCoins, revenus de `mins` minutes)).
 Config.SECRETS = {
-	{ id = "verger", name = "L'œuf d'or du verger", emoji = "🥇", x = -330, z = -25, mins = 4, minCoins = 1500, hint = "Au fond du bois de l'Ouest, derrière les champs de Gus, un verger oublié garde un trésor." },
-	{ id = "lanterne", name = "La lanterne de Mara", emoji = "🏮", x = 35, z = 125, mins = 6, minCoins = 4000, hint = "Au sud des bois de Mara, une lueur persiste là où personne ne va." },
-	{ id = "coeur", name = "Le cœur de lave", emoji = "🔥", x = 335, z = -165, mins = 8, minCoins = 9000, hint = "Sur le plateau du château, à l'est de la cour de Zed, un cœur brûlant attend." },
+	{ id = "verger", name = "L'œuf d'or du verger", emoji = "🥇", x = -330, z = -25, mins = 4, minCoins = 200, hint = "Au fond du bois de l'Ouest, derrière les champs de Gus, un verger oublié garde un trésor." },
+	{ id = "lanterne", name = "La lanterne de Mara", emoji = "🏮", x = 35, z = 125, mins = 6, minCoins = 500, hint = "Au sud des bois de Mara, une lueur persiste là où personne ne va." },
+	{ id = "coeur", name = "Le cœur de lave", emoji = "🔥", x = 335, z = -165, mins = 8, minCoins = 1000, hint = "Sur le plateau du château, à l'est de la cour de Zed, un cœur brûlant attend." },
 }
 
 function Config.secret(id)
@@ -2416,10 +2423,10 @@ Config.RANKS = {
 -- Histoire : suite de chapitres. type = hatch | steal | train (secondes) | species (espèces découvertes) | tier (pet de rareté >= `tier` obtenu)
 -- | mut (pet muté obtenu) | puzzle (énigme du jour résolue) | rebirth. `rival` : ne compte que les vols chez ce rival. Récompense = max(coins, revenus de `mins` minutes).
 Config.STORY = {
-	{ title = "L'œuf d'argent", text = "Le Grand Nid s'est brisé, mais un dernier œuf dort dans ta base. Fais-le éclore : touche-le pour l'aider !", type = "hatch", goal = 1, coins = 100, mins = 0 },
-	{ title = "Premier larcin", text = "Les brigands de Gus gardent des œufs au nord. Maintiens le bouton devant un nid pour en chiper un, puis rapporte-le chez toi.", type = "steal", goal = 1, coins = 250, mins = 0 },
-	{ title = "Souffle court", text = "Les chiens de garde courent vite. Entraîne-toi sur la piste d'entraînement de la place : plus tu es rapide, plus tu es libre.", type = "train", goal = 45, coins = 500, mins = 1 },
-	{ title = "Le petit cabinet", text = "Un vrai Chipeur collectionne. Découvre 3 espèces différentes : chaque série de 3 augmente tes revenus pour toujours.", type = "species", goal = 3, coins = 800, mins = 2 },
+	{ title = "L'œuf d'argent", text = "Le Grand Nid s'est brisé, mais un dernier œuf dort dans ta base. Fais-le éclore : touche-le pour l'aider !", type = "hatch", goal = 1, coins = 25, mins = 0 },
+	{ title = "Premier larcin", text = "Les brigands de Gus gardent des œufs au nord. Maintiens le bouton devant un nid pour en chiper un, puis rapporte-le chez toi.", type = "steal", goal = 1, coins = 50, mins = 0 },
+	{ title = "Souffle court", text = "Les chiens de garde courent vite. Entraîne-toi sur la piste d'entraînement de la place : plus tu es rapide, plus tu es libre.", type = "train", goal = 45, coins = 80, mins = 1 },
+	{ title = "Le petit cabinet", text = "Un vrai Chipeur collectionne. Découvre 3 espèces différentes : chaque série de 3 augmente tes revenus pour toujours.", type = "species", goal = 3, coins = 120, mins = 2 },
 	{ title = "La Dame Mara", text = "Le domaine de Mara s'ouvre à toi. Ses œufs sont épiques, mais son loup est plus rapide que le chien de Gus. Chipe 5 œufs chez elle.", type = "steal", goal = 5, rival = 2, coins = 2000, mins = 5 },
 	{ title = "Éclat épique", text = "Fais éclore un pet Épique ou mieux. Les œufs plus rares donnent plus souvent des pets plus rares.", type = "tier", goal = 1, tier = 4, coins = 5000, mins = 8 },
 	{ title = "Mutation !", text = "La Citadelle de Zed est ouverte. Mais d'abord, un miracle : fais éclore un pet muté (Doré, Néon, Arc-en-ciel ou Alien).", type = "mut", goal = 1, coins = 10000, mins = 10 },
@@ -2662,7 +2669,8 @@ Config.RUNES = { "🔥", "🌊", "🌿", "⭐" }
 Config.RUNE_DIRECTIONS = { "Nord", "Est", "Sud", "Ouest" }
 Config.RUNE_LOCK_SECONDS = 6 -- pause après une mauvaise combinaison (empêche d'essayer au hasard en boucle)
 Config.PUZZLE_EGG_TIER = 4 -- récompense : un œuf Épique (ou son prix en pièces si la base est pleine)
-Config.PUZZLE_MINS = 10 -- + pièces : max(2000, 10 minutes de revenus)
+Config.PUZZLE_MINS = 10 -- + pièces : max(PUZZLE_FLOOR, 10 minutes de revenus)
+Config.PUZZLE_FLOOR = 300 -- 2026-12-13 (retour Studio : 50 000 pièces en 5 min) : plancher 2 000 -> 300, voir EARLY_ECONOMY
 
 local RUNE_CLUES = {
 	{ "ce qui danse et brûle", "la flamme qui crépite", "ce qui réchauffe et consume" },
@@ -2708,7 +2716,7 @@ function Config.riddleFor(day)
 end
 
 function Config.puzzleCoins(income)
-	return math.floor(math.max(2000, income * Config.PUZZLE_MINS * 60))
+	return math.floor(math.max(Config.PUZZLE_FLOOR, income * Config.PUZZLE_MINS * 60))
 end
 
 ---------------------------------------------------------------- Succès à paliers (récompenses permanentes de progression)
@@ -2721,7 +2729,7 @@ Config.ACHIEVEMENTS = {
 	{ id = "tower", name = "Dresseur", emoji = "⚔️", stat = "tower", unit = "étages de la tour", goals = { 5, 10, 20, 30 } },
 	{ id = "puzzle", name = "Déchiffreur", emoji = "🔮", stat = "puzzles", unit = "énigmes résolues", goals = { 1, 5, 15, 40 } },
 }
-Config.ACH_REWARD = { coins = { 500, 5000, 50000, 500000 }, mins = { 1, 5, 20, 60 } }
+Config.ACH_REWARD = { coins = { 100, 1500, 50000, 500000 }, mins = { 1, 5, 20, 60 } } -- 2026-12-13 : planchers des paliers 1 et 2 : 500 -> 100, 5 000 -> 1 500 (EARLY_ECONOMY)
 
 function Config.achievement(id)
 	for _, a in ipairs(Config.ACHIEVEMENTS) do
@@ -3072,7 +3080,7 @@ Config.BASE_LEVELS2 = {
 	{ score = 1092, name = "Maison à l'auvent", emoji = "🏠", model = "l4", size = 60, slots = 2, income = 0.15, lock = 30 },
 	{ score = 1866, name = "Maison au garage", emoji = "🏘️", model = "l5", size = 64, slots = 2, income = 0.20, lock = 35 },
 	{ score = 5100, name = "Villa moderne", emoji = "🏢", model = "l6", size = 66, slots = 3, income = 0.30, lock = 40 },
-	{ score = 18500, name = "Grande villa", emoji = "🏰", model = "l7", size = 68, slots = 3, income = 0.40, lock = 50, needTier = 5 },
+	{ score = 20500, name = "Grande villa", emoji = "🏰", model = "l7", size = 68, slots = 3, income = 0.40, lock = 50, needTier = 5 }, -- 2026-12-13 : 18 500 -> 20 500 (maison 7 gardée vers 2 jours après le début ralenti : EARLY_ECONOMY)
 	{ score = 54000, name = "Château doré", emoji = "👑", model = "l8", size = 72, slots = 4, income = 0.50, lock = 60, needTier = 6 },
 }
 -- Montée de niveau de la maison (D.4) : durée totale 4,5 s, phases ① échafaudage 0,8 s ② poussière + onde 0,4 s ③ échange ancienne/nouvelle maison 1,5 s ④ fête 1,8 s.
@@ -3443,7 +3451,8 @@ Config.TYPE_WEAK = { Feu = "Eau", Eau = "Plante", Plante = "Feu", Glace = "Foudr
 -- eggs : noms de raretés ; c : minutes de revenu (min coinFloor) ; luck = potion de chance { minutes, points } ; boost = { key, mul, minutes } ; fragments : Fragments du Grand Œuf.
 -- Jour 7 : eggsMonth = œufs à la place de `eggs` à chaque 4e semaine complète.
 Config.STREAK = {
-	coinFloor = 500, mythicEveryWeeks = 4, restoreQuests = 3, resetAfterMissed = 3,
+	-- 2026-12-13 : coinFloor 500 -> 150 (série du jour 1 et victoires de PNJ dès la 1re minute : Config.EARLY_ECONOMY)
+	coinFloor = 150, mythicEveryWeeks = 4, restoreQuests = 3, resetAfterMissed = 3,
 	days = {
 		{ eggs = { "Peu commun" }, c = 5 },
 		{ eggs = { "Rare" } },
@@ -18653,7 +18662,7 @@ BattleRewards.KINDS = { "coins", "xp", "egg", "speed", "effect" }
 BattleRewards.WEIGHTS = { coins = 30, xp = 25, egg = 15, speed = 15, effect = 15 }
 -- Multiplicateurs de valeur : première victoire de l'étage x2, victoire répétée x0,5, combat de PNJ x0,6 (D.5).
 BattleRewards.MODE_MUL = { first = 2, ["repeat"] = 0.5, npc = 0.6, normal = 1 }
-BattleRewards.COINS_MIN = 500
+BattleRewards.COINS_MIN = 100 -- 2026-12-13 : 500 -> 100 (carte « pièces » des premiers étages : Config.EARLY_ECONOMY)
 BattleRewards.COINS_SECONDS = 90 -- « revenus de 1,5 min »
 BattleRewards.MAX_FLOOR = 45
 -- Effets (boosts temporaires) : durée en secondes, non cumulables avec eux-mêmes (prolongent), plafond 30 min. `name` : libellé affiché.
@@ -24035,8 +24044,8 @@ return Agenda
 -- Lues par ActivitiesRules (règles pures, testées hors de Roblox), ServerScriptService/Activities (serveur) et StarterPlayerScripts/ActivitiesUi (affichage).
 -- Règles d'équilibrage (décisions utilisateur du 10/12 et audit C, D.4) :
 --   * AUCUN hasard payant : rien ici ne s'achète en Robux ; chaque récompense a un CONTENU FIXE, calculé par le serveur et affiché exactement avant l'action.
---   * Accélérateurs plafonnés PAR JOUR (jour UTC) : au plus 12 min de revenu par jour en pièces (coffres 6 x 1 min + boss 3 x 2 min), quelques œufs de
---     rareté <= Rare, quelques parchemins, et au plus 4 x 6 min d'éclosion gagnées à la couveuse ; récompenses débloquées après UNLOCK.played s de jeu
+--   * Accélérateurs plafonnés PAR JOUR (jour UTC) : au plus 22 min de revenu par jour en pièces (cartes au trésor 4 x 4 min + boss 3 x 2 min), quelques
+--     parchemins, et au plus 4 x 6 min d'éclosion gagnées à la couveuse ; récompenses débloquées après UNLOCK.played s de jeu
 --     (les 20 premières minutes n'ont pas de temps mort, audit C D.2). tests/activities.luau mesure l'effet sur le rythme du lot 9/16 (bande de 25 %).
 --   * Temps du SERVEUR uniquement (os.time, UTC) : le client ne fait qu'afficher les comptes à rebours reçus.
 local D = {}
@@ -24046,11 +24055,15 @@ D.version = 1
 -- Déblocage : aucune récompense d'activité avant 20 min de jeu cumulé (d.played) ; le panneau l'indique avec le temps restant.
 D.UNLOCK = { played = 1200 }
 
--- Coffres au trésor de la carte (F.2.1) --------------------------------------------------------------------------------------------------
--- 12 emplacements FIXES vérifiés par tests/activities.luau (MapGeo : hors eau, place, arène, château, domaines gardés + 18 studs, bases, chemins,
--- secrets, plumes ; point accessible à pied, hors poche fermée). Un coffre apparaît sur un emplacement libre, reste `life` secondes, puis l'emplacement
--- est libéré ; un nouveau coffre apparaît `respawn` secondes plus tard (compte à rebours affiché). Chaque joueur ouvre un même coffre AU PLUS une fois.
-D.CHEST = {
+-- Carte au trésor (remplace les coffres temporisés : retour Studio du 2026-12-13, « le nombre de pièces n'est pas forcément le bon ») ------------
+-- Le joueur OBTIENT une carte (réclamer une mission du jour, vendre un pet ou un œuf) : au plus UNE carte active, au plus une par `cooldown` s, au plus
+-- `perDay` par jour UTC. La carte désigne une ZONE dorée (centre décalé du trésor de façon déterministe, rayon `zoneR`) ; le serveur donne un indice
+-- « chaud / froid » d'après SA mesure de distance ; à moins de `revealR` studs, un monticule apparaît (pour ce joueur seulement) et se creuse avec un
+-- ProximityPrompt ; le serveur revalide (distance <= `range`, carte active, une seule fois). RÉCOMPENSE : pièces calculées UNE FOIS par le serveur à
+-- la remise de la carte (`minutes` de revenu, plancher `floor`, plafond dur `cap`), enregistrées sur la carte, affichées et versées EXACTEMENT.
+-- Aucun hasard (emplacement = numéro de la carte), rien de payant. 12 emplacements FIXES vérifiés par tests/activities.luau (MapGeo : hors eau,
+-- place, arène, château, domaines gardés + 18 studs, bases, chemins, secrets, plumes ; point accessible à pied, hors poche fermée).
+D.MAP = {
 	spots = {
 		{ id = "c1", x = -260, z = -60, name = "Rives du Moulin" },
 		{ id = "c2", x = -220, z = 150, name = "Abords de l'Arène" },
@@ -24065,26 +24078,20 @@ D.CHEST = {
 		{ id = "c11", x = 170, z = 60, name = "Prés de l'Est" },
 		{ id = "c12", x = 50, z = 170, name = "Champs du Sud" },
 	},
-	-- ordre de rotation des emplacements (fixe, réparti sur la carte) : le n-ième coffre va sur order[n], ou le suivant libre
+	-- ordre fixe (réparti sur la carte) : la n-ième carte d'un joueur désigne spots[order[(n - 1) % 12 + 1]]
 	order = { 1, 7, 11, 5, 9, 3, 12, 8, 2, 10, 6, 4 },
-	active = 3, -- coffres présents en même temps sur le serveur
-	life = 600, -- secondes de présence d'un coffre
-	respawn = 180, -- secondes avant qu'un emplacement libéré reçoive un nouveau coffre
-	perDay = 6, -- ouvertures récompensées par joueur et par jour UTC
-	range = 12, -- distance serveur maximale (studs, centre du coffre)
-	hold = 1, -- maintien du ProximityPrompt (s)
-	cooldown = 3, -- secondes minimales entre deux ouvertures d'un même joueur
-	-- contenu déterminé par le numéro d'apparition du coffre (AUCUN tirage) : n-ième coffre = kinds[cycle[(n - 1) % #cycle + 1]]
-	cycle = { "coins", "coins", "scroll", "coins", "egg" },
-	kinds = {
-		coins = { name = "Coffre de pièces", icon = "r_coins_m", emoji = "🪙", minutes = 1, floor = 250 }, -- 1 min de revenu actuel (au moins 250 pièces)
-		scroll = { name = "Coffre du savant", icon = "r_parchemin_xp", emoji = "📜", scrolls = 1, minutes = 0.5, floor = 120 }, -- 1 parchemin d'XP + 30 s de revenu
-		egg = { name = "Coffre à œuf", icon = "r_coffre", emoji = "🧰", eggMin = 1, eggMax = 3 }, -- un œuf garanti : rareté = meilleure découverte - 1, bornée à [Commun, Rare]
-	},
+	cooldown = 3600, -- secondes minimales entre deux cartes (≈ une par heure)
+	perDay = 4, -- cartes au plus par joueur et par jour UTC
+	minutes = 4, floor = 150, cap = 2000000000, -- récompense = 4 min de revenu à la remise (au moins 150 pièces, plafond dur), figée sur la carte
+	zoneR = 30, -- rayon (studs) de la zone dorée affichée
+	zoneOffset = 18, -- décalage maximal du centre de la zone par rapport au trésor (le trésor est TOUJOURS dans la zone : zoneOffset < zoneR)
+	revealR = 14, -- à cette distance (serveur), le monticule apparaît pour le joueur
+	range = 10, -- distance serveur maximale pour creuser (studs, plan horizontal)
+	hold = 1.2, -- maintien du ProximityPrompt « Creuser » (s)
+	-- indice « chaud / froid » (texte court) : première ligne dont la distance max (studs) couvre la distance mesurée par le serveur
+	hints = { { 15, "Brûlant !" }, { 35, "Chaud" }, { 70, "Tiède" }, { 140, "Froid" }, { math.huge, "Glacé" } },
+	name = "Carte au trésor", icon = "r_coffre", emoji = "🗺️",
 }
-
--- Heure des trésors (événement quotidien, UTC) : les coffres reviennent deux fois plus vite. Le plafond quotidien NE change PAS.
-D.TREASURE_HOUR = { fromHour = 19, toHour = 20, respawnMul = 0.5, name = "Heure des trésors" }
 
 -- Boss collectif « Gardien du Grand Nid » (F.2.2) -----------------------------------------------------------------------------------------
 -- Planning UTC déterministe : un combat commence à chaque instant t tel que (t - offset) % period == 0 (aux minutes :15 et :45), annoncé `warn` s avant,
@@ -24119,7 +24126,7 @@ D.SNAPSHOT_EVERY = 2 -- secondes entre deux instantanés envoyés à chaque joue
 
 return D
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX63"><Properties><string name="Name">ActivitiesRules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ActivitiesRules
--- LOT 23 : règles PURES des activités secondaires (coffres au trésor, boss collectif, couveuse de base, heure des trésors). Aucun service Roblox,
+-- LOT 23 : règles PURES des activités secondaires (carte au trésor, boss collectif, couveuse de base). Aucun service Roblox,
 -- aucune horloge, aucun hasard : l'appelant passe `now` (secondes UNIX du serveur, UTC) et les données (ActivitiesData `D`, Config). Testé hors de Roblox
 -- (tests/activities.luau). Le serveur (ServerScriptService/Activities) applique ces règles ; le client (ActivitiesUi) n'en utilise que le formatage.
 -- Style : pas de `+=`, pas de `continue`, toute valeur d'origine incertaine est gardée par type avant une comparaison numérique.
@@ -24208,18 +24215,30 @@ function R.incKey(state, tier, ends, now)
 end
 
 ---------------------------------------------------------------- Profil (d.act) : assainissement et remise à zéro quotidienne
--- d.act = { day, ch (coffres du jour), bo (boss récompensés du jour), cv (œufs couvés du jour), inc = nil | { t, ends, og, fx, nst, rv, rvAt } }
+-- d.act = { day, mp (cartes au trésor reçues du jour), bo (boss récompensés du jour), cv (œufs couvés du jour), inc = nil | { t, ends, og, fx, nst, rv, rvAt },
+--   map = nil | { n, s, cx, cz, c, at } (carte active : numéro, emplacement, centre de la zone, pièces FIGÉES, heure de remise), mapAt (dernière remise), mapN }
 -- Absent, corrompu ou d'une autre forme = valeurs neuves ; relire un profil déjà assaini ne change rien (idempotent). Aucun changement de version de Data.
+-- Migration (coffres temporisés retirés) : l'ancien compteur `ch` est simplement oublié ; les coffres ne vivaient que sur le serveur (aucun solde de
+-- coffre dans les profils), donc aucune pièce n'est perdue.
 function R.sanitize(Config, D, saved, now)
-	local a = { day = R.day(now), ch = 0, bo = 0, cv = 0, inc = nil }
+	local a = { day = R.day(now), mp = 0, bo = 0, cv = 0, inc = nil, map = nil, mapAt = 0, mapN = 0 }
 	if type(saved) ~= "table" then
 		return a
 	end
 	local day = int(saved.day, 0, 1e7, -1) -- jour illisible = pas aujourd'hui (compteurs remis à zéro)
 	if day == a.day then -- compteurs du jour seulement si le jour enregistré est aujourd'hui (sinon remis à zéro)
-		a.ch = int(saved.ch, 0, D.CHEST.perDay, 0)
+		a.mp = int(saved.mp, 0, D.MAP.perDay, 0)
 		a.bo = int(saved.bo, 0, D.BOSS.perDay, 0)
 		a.cv = int(saved.cv, 0, D.INCUBATOR.perDay, 0)
+	end
+	a.mapAt = isnum(saved.mapAt) and math.max(0, math.min(now, math.floor(saved.mapAt))) or 0
+	a.mapN = int(saved.mapN, 0, 1e9, 0)
+	local m = saved.map
+	if type(m) == "table" then
+		local sIdx = int(m.s, 1, #D.MAP.spots, nil)
+		if sIdx and m.s == sIdx and isnum(m.c) and m.c >= 0 and isnum(m.cx) and isnum(m.cz) and math.abs(m.cx) < 4000 and math.abs(m.cz) < 4000 then
+			a.map = { n = int(m.n, 1, 1e9, 1), s = sIdx, cx = m.cx, cz = m.cz, c = math.min(D.MAP.cap, math.floor(m.c)), at = isnum(m.at) and math.max(0, math.min(now, m.at)) or now }
+		end
 	end
 	local inc = saved.inc
 	if type(inc) == "table" then
@@ -24253,61 +24272,84 @@ end
 function R.roll(a, now)
 	local today = R.day(now)
 	if a.day ~= today then
-		a.day, a.ch, a.bo, a.cv = today, 0, 0, 0
+		a.day, a.mp, a.bo, a.cv = today, 0, 0, 0 -- la carte active (map) et l'heure de la dernière remise (mapAt) restent
 		return true
 	end
 	return false
 end
 
----------------------------------------------------------------- Heure des trésors
--- (actif, début, fin) de la fenêtre en cours ou de la prochaine.
-function R.treasureHour(D, now)
-	local T = D.TREASURE_HOUR
-	local today = R.day(now)
-	local a, b = today * DAY + T.fromHour * 3600, today * DAY + T.toHour * 3600
-	if now >= b then
-		a, b = a + DAY, b + DAY
-	end
-	return now >= a and now < b, a, b
+---------------------------------------------------------------- Carte au trésor
+-- Emplacement (indice de D.MAP.spots) de la n-ième carte d'un joueur : ordre fixe, aucun tirage.
+function R.mapSpot(D, n)
+	local o = D.MAP.order
+	return o[(int(n, 1, 1e9, 1) - 1) % #o + 1]
 end
 
-function R.chestRespawn(D, now)
-	local on = R.treasureHour(D, now)
-	return math.floor(D.CHEST.respawn * (on and D.TREASURE_HOUR.respawnMul or 1))
+-- Centre de la zone dorée de la carte n (posée sur l'emplacement sIdx) : décalé de façon déterministe, au plus zoneOffset studs (le trésor reste
+-- toujours dans la zone de rayon zoneR). Retour : cx, cz.
+function R.mapZone(D, n, sIdx)
+	local sp = D.MAP.spots[sIdx] or D.MAP.spots[1]
+	local k = int(n, 1, 1e9, 1)
+	local ang = math.rad((k * 137) % 360)
+	local d = D.MAP.zoneOffset * (0.45 + 0.55 * ((k * 37) % 100) / 99)
+	return sp.x + math.cos(ang) * d, sp.z + math.sin(ang) * d
 end
 
----------------------------------------------------------------- Coffres
--- Type du n-ième coffre du serveur (n >= 1) : cycle fixe, aucun tirage.
-function R.chestKind(D, seq)
-	local c = D.CHEST.cycle
-	local n = int(seq, 1, 1e9, 1)
-	return c[(n - 1) % #c + 1]
-end
-
--- Rareté de l'œuf garanti d'un coffre : meilleure rareté découverte - 1, bornée à [eggMin, eggMax] (jamais au-dessus de Rare, jamais la meilleure).
-function R.chestEggTier(D, dexTop)
-	local K = D.CHEST.kinds.egg
-	return math.max(K.eggMin, math.min(K.eggMax, int(dexTop, 0, 100, 0) - 1))
-end
-
--- Contenu EXACT d'un coffre pour un joueur : { kind, name, coins, scrolls, egg, text }. inc = revenu par seconde actuel du joueur (serveur).
-function R.chestReward(D, kind, inc, dexTop)
-	local K = D.CHEST.kinds[kind]
-	if not K then
-		return nil
-	end
-	local r = { kind = kind, name = K.name, coins = 0, scrolls = 0, egg = nil }
+-- Pièces d'une carte pour un revenu par seconde `inc` (serveur) : minutes de revenu, plancher et plafond dur. Calcul UNIQUE (remise de la carte).
+function R.mapReward(D, inc)
+	local M = D.MAP
 	local income = isnum(inc) and math.max(0, inc) or 0
-	if K.minutes then
-		r.coins = math.floor(math.max(K.floor or 0, income * 60 * K.minutes))
+	return math.floor(math.max(M.floor, math.min(M.cap, income * 60 * M.minutes)))
+end
+
+-- Le joueur peut-il recevoir une carte maintenant ? (ok, raison) ; raisons : "active" (une carte en cours), "cap" (plafond du jour), "wait" (moins de
+-- cooldown s depuis la dernière remise). Le verrou des 20 premières minutes (R.unlocked) est vérifié par l'appelant.
+function R.canGetMap(D, a, now)
+	if type(a) ~= "table" or not isnum(now) then
+		return false, "active"
 	end
-	if K.scrolls then
-		r.scrolls = K.scrolls
+	if a.map ~= nil then
+		return false, "active"
 	end
-	if kind == "egg" then
-		r.egg = R.chestEggTier(D, dexTop)
+	if (a.mp or 0) >= D.MAP.perDay then
+		return false, "cap"
 	end
-	return r
+	if isnum(a.mapAt) and a.mapAt > 0 and now - a.mapAt < D.MAP.cooldown then
+		return false, "wait"
+	end
+	return true, nil
+end
+
+-- Remet une nouvelle carte (appelant : R.canGetMap a dit oui). Met à jour a.map, a.mapAt, a.mapN, a.mp. Retour : la carte.
+function R.newMap(D, a, now, inc)
+	local n = int(a.mapN, 0, 1e9, 0) + 1
+	local sIdx = R.mapSpot(D, n)
+	local cx, cz = R.mapZone(D, n, sIdx)
+	local m = { n = n, s = sIdx, cx = cx, cz = cz, c = R.mapReward(D, inc), at = now }
+	a.map, a.mapAt, a.mapN, a.mp = m, now, n, (a.mp or 0) + 1
+	return m
+end
+
+-- Indice court « chaud / froid » pour une distance (studs) mesurée par le serveur.
+function R.mapHint(D, dist)
+	local dd = isnum(dist) and dist or math.huge
+	for _, h in ipairs(D.MAP.hints) do
+		if dd <= h[1] then
+			return h[2]
+		end
+	end
+	return D.MAP.hints[#D.MAP.hints][2]
+end
+
+-- Peut-on creuser ? (ok, raison) ; raisons : "none" (aucune carte active), "far" (distance serveur > range).
+function R.canDig(D, a, dist)
+	if type(a) ~= "table" or type(a.map) ~= "table" then
+		return false, "none"
+	end
+	if not isnum(dist) or dist > D.MAP.range then
+		return false, "far"
+	end
+	return true, nil
 end
 
 -- Texte exact d'une récompense ({ coins, scrolls, egg }) ; tierName(t) donne le nom d'une rareté.
@@ -24326,41 +24368,6 @@ function R.rewardText(r, tierName)
 		bits[#bits + 1] = r.scrolls .. " parchemin" .. (r.scrolls > 1 and "s" or "") .. " d'XP"
 	end
 	return table.concat(bits, " + ")
-end
-
--- Emplacement du n-ième coffre : D.CHEST.order[n], ou le suivant libre dans l'ordre (busy[spotIndex] = true si occupé). nil si tout est occupé.
-function R.chestSpot(D, seq, busy)
-	local order = D.CHEST.order
-	local n = #order
-	local start = (int(seq, 1, 1e9, 1) - 1) % n
-	for k = 0, n - 1 do
-		local idx = order[(start + k) % n + 1]
-		if not busy[idx] then
-			return idx
-		end
-	end
-	return nil
-end
-
--- Un joueur peut-il ouvrir ce coffre ? (ok, raison). chest = { uid, ends, opened = { [userId] = true } } ; a = d.act ; dist = distance serveur.
--- Raisons : "gone" (coffre expiré ou absent), "opened" (déjà ouvert par ce joueur), "cap" (plafond du jour), "far", "wait" (délai entre deux ouvertures).
-function R.canOpen(D, a, chest, userId, now, lastOpen, dist)
-	if type(chest) ~= "table" or not isnum(chest.ends) or now >= chest.ends then
-		return false, "gone"
-	end
-	if chest.opened and chest.opened[userId] then
-		return false, "opened"
-	end
-	if a.ch >= D.CHEST.perDay then
-		return false, "cap"
-	end
-	if not isnum(dist) or dist > D.CHEST.range then
-		return false, "far"
-	end
-	if isnum(lastOpen) and now - lastOpen < D.CHEST.cooldown then
-		return false, "wait"
-	end
-	return true, nil
 end
 
 ---------------------------------------------------------------- Boss collectif
@@ -24524,13 +24531,9 @@ function R.unlocked(D, played)
 end
 
 ---------------------------------------------------------------- Rythme : plafond théorique des accélérateurs
--- Pièces maximales par jour UTC, en minutes de revenu : coffres (perDay x meilleur contenu en minutes) + boss (perDay x (baseMin + propMin)).
+-- Pièces maximales par jour UTC, en minutes de revenu : cartes au trésor (perDay x minutes) + boss (perDay x (baseMin + propMin)).
 function R.maxCoinMinutesPerDay(D)
-	local best = 0
-	for _, k in ipairs(D.CHEST.cycle) do
-		best = math.max(best, D.CHEST.kinds[k].minutes or 0)
-	end
-	return D.CHEST.perDay * best + D.BOSS.perDay * (D.BOSS.baseMin + D.BOSS.propMin)
+	return D.MAP.perDay * D.MAP.minutes + D.BOSS.perDay * (D.BOSS.baseMin + D.BOSS.propMin)
 end
 
 return R
@@ -29204,7 +29207,9 @@ return M
 --   crack   : il se fige, s'éclaire, une fissure (petit choc)
 --   split   : la coquille se sépare : Coquille_haut s'envole en tournant, Coquille_bas s'enfonce et s'efface, 6 Eclat partent en arc
 --   reveal  : le pet apparaît à la place de l'œuf (sort du bas de la coquille en tournant) et joue Hatch (0,9 s) puis Happy
---   card    : nom + rareté + bouton « Continuer » ; Happy tourne en boucle jusqu'au clic
+--   card    : nom + rareté en PETIT sous le pet ; le pet tourne doucement, grand et net, au centre ; fermeture seule à t.close
+-- Retour Studio du 2026-12-13 : le PET est le héros (pas le côté épique). Tremblement <= 1,5 s, éclat court, aucune étincelle d'interface, aucun effet
+-- au sol ; durée totale (fermeture comprise) : Rare ≈ 4 s, Épique 5 s, Légendaire et plus 5,5 à 6 s ; toujours passable d'un appui.
 -- Passer (tap / clic / Espace / Entrée / bouton A) : Hatch3DPlan.skipTo. File (éclosions multiples / rapides) : Hatch3DPlan.queueMode, Hatch3DPlan.push.
 local Hatch3DPlan = {}
 
@@ -29217,7 +29222,12 @@ Hatch3DPlan.BURST_FROM = 6 -- dès 6 en attente : version éclair (pas de carte,
 Hatch3DPlan.SKIP_LOCK = 0.2 -- s : un tap juste après l'ouverture ne passe rien (évite qu'un double clic avale l'éclosion)
 Hatch3DPlan.EGG_HEIGHT = 3 -- studs : hauteur de l'œuf dans la scène
 Hatch3DPlan.PET_HEIGHT = 2.6 -- studs : hauteur du pet dans la scène (taille « Normal »)
-Hatch3DPlan.AUTO_CONTINUE = { normal = 0, fast = 2.2, burst = 0.9 } -- s de carte avant d'enchaîner seul (0 : attendre « Continuer »)
+Hatch3DPlan.AUTO_CONTINUE = { normal = 0, fast = 1.2, burst = 0.6 } -- s de carte avant d'enchaîner seul (normal : jusqu'à CLOSE[r])
+-- Durée TOTALE de la version complète (fermeture automatique, secondes) par rareté : Commun / Peu commun 3, Rare 4, Épique 5, Légendaire 5,5, au-delà 6.
+Hatch3DPlan.CLOSE = { 3, 3, 4, 5, 5.5, 6, 6, 6, 6, 6 }
+Hatch3DPlan.SPIN = 0.55 -- rad/s : rotation douce du pet une fois sorti
+Hatch3DPlan.PET_MARGIN = 1.35 -- cadrage du pet (1,35 = le pet occupe ~3/4 de la hauteur de l'écran)
+Hatch3DPlan.HALO_FROM = 4 -- halo discret de la couleur de rareté dès Épique (rien en dessous)
 
 local function isNum(v)
 	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
@@ -29287,7 +29297,7 @@ function Hatch3DPlan.plan(r, opts)
 	local k = (r - 1) / 9 -- 0 (Commun) .. 1 (Divin)
 
 	-- durées de base (version complète) : un œuf rare tremble plus longtemps (suspense), le total reste <= MAX_TOTAL avant la carte
-	local dAppear, dShake, dCrack, dSplit, dRise = 0.45, 0.7 + 1.5 * k, 0.25 + 0.25 * k, 0.55, 0.45
+	local dAppear, dShake, dCrack, dSplit, dRise = 0.35, 0.6 + 0.6 * k, 0.2, 0.45, 0.5 -- tremblement <= 1,2 s
 	if mode == "fast" then
 		dAppear, dShake, dCrack, dSplit, dRise = 0.25, 0.4 + 0.4 * k, 0.15, 0.4, 0.3
 	elseif mode == "burst" then
@@ -29300,9 +29310,15 @@ function Hatch3DPlan.plan(r, opts)
 	t.split = t.crack + dCrack
 	t.reveal = t.split + 0.1 -- le pet sort dès que la coquille s'ouvre
 	t.happy = t.reveal + Hatch3DPlan.HATCH_SECONDS
-	t.card = t.reveal + dRise + (mode == "burst" and 0.15 or 0.45)
+	t.card = t.reveal + dRise + (mode == "burst" and 0.15 or 0.25)
 	if t.card > Hatch3DPlan.MAX_TOTAL then -- garde-fou (ne se produit pas avec les durées ci-dessus)
 		t.card = Hatch3DPlan.MAX_TOTAL
+	end
+	-- fermeture automatique : version complète à CLOSE[r] (le pet reste au centre, il tourne) ; courte / éclair : quelques instants après la carte
+	if mode == "normal" then
+		t.close = math.max(t.card + 0.8, math.min(Hatch3DPlan.MAX_TOTAL, Hatch3DPlan.CLOSE[r]))
+	else
+		t.close = t.card + Hatch3DPlan.AUTO_CONTINUE[mode]
 	end
 
 	local plan = {
@@ -29316,8 +29332,11 @@ function Hatch3DPlan.plan(r, opts)
 		top = { up = 2.6 + 1.6 * k, side = (rand() - 0.5) * 1.6, spin = (rand() < 0.5 and -1 or 1) * (2.5 + 2 * k), fade = 0.45 },
 		bottom = { sink = 0.8, fade = 0.5 },
 		shards = {},
-		camera = { fov = 40, height = 0.38, orbit = (mode == "normal") and (0.08 + 0.12 * k) or 0, punch = (mode == "burst") and 0 or (0.06 + 0.1 * k) },
-		light = { flash = 0.5 + 0.5 * k },
+		camera = { fov = 40, height = 0.22, orbit = 0, punch = 0, petMargin = Hatch3DPlan.PET_MARGIN }, -- caméra stable, pet cadré grand
+		light = { flash = 0.2 + 0.15 * k }, -- éclat court et doux à la séparation
+		spin = Hatch3DPlan.SPIN,
+		halo = r >= Hatch3DPlan.HALO_FROM, -- halo discret (couleur de rareté) seulement aux raretés élevées
+		fx = false, -- aucun effet livré à la séparation (éclat / poussière au sol) : le pet seul est mis en avant
 		sparks = 0,
 		autoContinue = Hatch3DPlan.AUTO_CONTINUE[mode],
 		skipLock = Hatch3DPlan.SKIP_LOCK,
@@ -29334,18 +29353,9 @@ function Hatch3DPlan.plan(r, opts)
 			delay = rand() * 0.08,
 		}
 	end
-	-- étincelles d'interface à la révélation : croissantes avec la rareté, divisées par 2 sur mobile, aucune en version éclair
-	local sparks = 4 + 2 * r
-	if reduced then
-		sparks = math.floor(sparks / 2)
-	end
-	if mode == "burst" then
-		sparks = 0
-	elseif mode == "fast" then
-		sparks = math.floor(sparks / 2)
-	end
-	plan.sparks = sparks
-	plan.total = t.card
+	-- aucune étincelle d'interface (retour Studio : le pet seul) ; champ gardé à 0 pour le contrôleur
+	plan.sparks = 0
+	plan.total = t.close
 	return plan
 end
 
@@ -29469,6 +29479,18 @@ function Hatch3DPlan.skipTo(plan, t)
 		return plan.t.card
 	end
 	return "close"
+end
+
+-- Rotation douce (radians) du pet après sa sortie : 0 jusqu'à la fin de la sortie, puis plan.spin rad/s.
+function Hatch3DPlan.petSpinAt(plan, t)
+	if type(plan) ~= "table" or not isNum(t) then
+		return 0
+	end
+	local t0 = plan.t.reveal + plan.d.rise
+	if t <= t0 then
+		return 0
+	end
+	return (t - t0) * (isNum(plan.spin) and plan.spin or 0)
 end
 
 -- État de l'animation du pet au temps t (pour PetAnim) : nil avant la révélation, "Hatch" puis "Happy".
@@ -30686,7 +30708,7 @@ TooltipsData.BY_TEXT = {
 	{ prefix = "bonus", title = "Bonus du jour", text = "Un cadeau à réclamer chaque jour : reviens demain pour le suivant.", icon = "r_cadeau" },
 	{ prefix = "calendrier", title = "Calendrier", text = "Une récompense par jour de connexion, sur 30 jours.", icon = "r_calendrier" },
 	{ prefix = "agenda", title = "Agenda", text = "Les événements et les récompenses à venir, avec leur heure.", icon = "r_calendrier" },
-	{ prefix = "activites", title = "Activités", text = "Coffres, boss collectif et couveuse : des activités en plus, seul ou à plusieurs.", icon = "r_coffre" },
+	{ prefix = "activites", title = "Activités", text = "Carte au trésor, boss collectif et couveuse : des activités en plus, seul ou à plusieurs.", icon = "r_coffre" },
 	{ prefix = "couver", title = "Couveuse", text = "Pose un œuf dans la couveuse : il sera prêt après un temps d'attente.", icon = "egg_r1" },
 	{ prefix = "recuperer", title = "Récupérer", text = "L'œuf de la couveuse est prêt : récupère-le avec son bonus.", icon = "r_cadeau" },
 	-- échanges
@@ -31002,8 +31024,11 @@ return PetGaze
 -- trop rapide ou d'une autre rareté ne change rien. Pur : aucun service Roblox, jamais d'erreur. Lua 5.x compatible.
 local HatchFloor = {}
 
+-- Retour Studio du 2026-12-13 (« le PET doit être mis en avant ») : la scène complète est RÉSERVÉE à Rare et au-dessus, sans montée vers Épique
+-- (MAX = START). Commun et Peu commun gardent la révélation très courte (≈ 2 s). Un profil enregistré à 4 (ancienne montée) revient à 3 par sanitize.
+-- Le mécanisme de montée (track / consume) reste générique : relever MAX à 4 rétablit l'ancienne règle (« Rare, puis seulement à partir d'Épique »).
 HatchFloor.START = 3 -- Rare
-HatchFloor.MAX = 4 -- Épique
+HatchFloor.MAX = 3 -- Rare (était Épique)
 HatchFloor.MIN = 1
 HatchFloor.PENDING_MAX = 8 -- envois en attente gardés au plus par joueur (les plus anciens sont oubliés)
 
@@ -31584,7 +31609,7 @@ local function newQuests(s)
 			goal = rng:NextInteger(1, 2)
 		end
 		local bonus = Config.questBonus(t, #out + 1, s.data.story.ch)
-		out[#out + 1] = { t = t, goal = goal, prog = 0, rew = math.floor(math.max(250, inc * 150)), re = bonus.egg or 0, rb = bonus.boost or 0, claimed = false }
+		out[#out + 1] = { t = t, goal = goal, prog = 0, rew = math.floor(math.max(Config.QUEST_FLOOR, inc * 150)), re = bonus.egg or 0, rb = bonus.boost or 0, claimed = false }
 	end
 	return out
 end
@@ -34566,6 +34591,9 @@ function actions.sell(s, i)
 	refreshPad(s, i)
 	rebuildFollowers(s)
 	notify(s.player, "🪙 +" .. Config.fmt(gain) .. " : " .. Config.petName(sl.p, sl.s, sl.m) .. " vendu, emplacement " .. i .. " libéré.", "buy") -- vague 1 : vente confirmée
+	if Lot7.Act then
+		Lot7.Act.giveMap(s, "sell") -- carte au trésor : une vente peut en remettre une (au plus 1 active, 1 par heure, plafond du jour : Activities)
+	end
 	sync(s)
 end
 
@@ -34584,6 +34612,9 @@ function actions.sellEgg(s, i)
 	refreshPad(s, i)
 	qp(s, "sell", 1)
 	notify(s.player, "🪙 +" .. Config.fmt(gain) .. " : œuf " .. Config.TIERS[sl.t].name .. " vendu, emplacement " .. i .. " libéré.", "buy") -- vague 1 : vente confirmée
+	if Lot7.Act then
+		Lot7.Act.giveMap(s, "sell")
+	end
 	sync(s)
 end
 
@@ -34752,6 +34783,9 @@ function actions.claimQuest(s, i)
 		extra = extra .. " + boost de chance"
 	end
 	notify(s.player, "🎯 Mission accomplie : +" .. Config.fmt(q.rew) .. " 🪙" .. extra, "claim")
+	if Lot7.Act then
+		Lot7.Act.giveMap(s, "quest") -- carte au trésor (au plus 1 active, 1 par heure, plafond du jour : Activities)
+	end
 	sync(s)
 end
 
@@ -35073,11 +35107,11 @@ function actions.trade(s, arg)
 	Lot7.Trade.action(s, arg)
 end
 -- <<< TRADE
--- >>> ACTIVITES (lot 23) : coffres au trésor, boss collectif, couveuse de base, panneau « Activités ». Toute la logique est dans ServerScriptService/Activities
+-- >>> ACTIVITES (lot 23) : carte au trésor (remise : mission réclamée, vente), boss collectif, couveuse de base, panneau « Activités ». Toute la logique est dans ServerScriptService/Activities
 -- (règles pures : Shared/ActivitiesRules). AUCUNE variable locale ajoutée (limite de 200) : l'API est rangée dans Lot7.Act.
 Lot7.Act = require(script.Parent:WaitForChild("Activities")).start({ Config = Config, sessions = sessions, notify = notify, income = income, freeSlot = freeSlot, cap = cap,
 	refreshPad = refreshPad, shieldTime = shieldTime, hatchTime = hatchTime, sync = sync, getRoot = getRoot, alive = alive, world = world.folder, plots = world.plots, remotes = Remotes })
-function actions.act(s, arg) -- { k = "hit" | "inc" | "snap" } : revalidé par Activities (phase, distance, délai, plafonds du jour)
+function actions.act(s, arg) -- { k = "hit" | "inc" | "dig" | "snap" } : revalidé par Activities (phase, distance, délai, plafonds du jour)
 	Lot7.Act.action(s, arg)
 end
 -- <<< ACTIVITES
@@ -47266,14 +47300,15 @@ end
 
 return Sellers
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX99"><Properties><string name="Name">Activities</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Activities
--- LOT 23 : ACTIVITÉS SECONDAIRES ET ÉVÉNEMENTS, partie serveur. Le serveur décide de TOUT : apparition des coffres, PV du boss, dégâts, couveuse,
+-- LOT 23 : ACTIVITÉS SECONDAIRES ET ÉVÉNEMENTS, partie serveur. Le serveur décide de TOUT : cartes au trésor (remise, zone, indice, fouille), PV du boss, dégâts, couveuse,
 -- plafonds du jour, récompenses (contenu fixe, calculé ici et affiché tel quel par le client). Règles pures : Shared/ActivitiesRules ; données :
 -- Shared/ActivitiesData. Branché dans Main.server.lua par UN bloc court (« -- >>> ACTIVITES (lot 23) ») qui passe les fonctions de Main dans `ctx`.
 --   local api = Activities.start(ctx)
 --     ctx = { Config, sessions, notify(player, msg, sfx, iconKey), income(s), freeSlot(s), cap(s), refreshPad(s, i), shieldTime(s), sync(s),
 --             getRoot(player), alive(player), world (dossier World), plots (world.plots), remotes (dossier Remotes) }
---   api.action(s, arg)      -- action client « act » : { k = "hit" | "inc" | "snap" } (tout est revalidé ici)
---   api.state               -- état serveur (tests : coffres, boss, récompenses en attente)
+--   api.action(s, arg)      -- action client « act » : { k = "hit" | "inc" | "dig" | "snap" } (tout est revalidé ici)
+--   api.giveMap(s, why)     -- remet une carte au trésor si permis (Main : mission du jour réclamée, vente d'un pet / d'un œuf) ; silencieux sinon
+--   api.state               -- état serveur (tests : boss, récompenses en attente)
 --   api.step(now)           -- un pas de simulation (appelé chaque seconde par la tâche interne ; exposé pour les tests)
 -- Remote « Act » (serveur -> client seulement) : instantané du panneau « Activités » (toutes les D.SNAPSHOT_EVERY s et après chaque action).
 -- Profil : s.data.act (assaini par Data.lua via ActivitiesRules.sanitize ; sans changement de version). Style : pas de `+=`, pas de `continue`.
@@ -47397,11 +47432,8 @@ function Activities.start(ctx)
 	folder.Parent = ctx.world
 
 	local st = {
-		seq = 0, -- numéro du dernier coffre apparu (détermine son contenu)
-		slots = {}, -- 1..D.CHEST.active : { chest = {...} } ou { waitUntil = t }
 		boss = nil, -- { id, phase, startsAt, endsAt, hp, maxHp, contrib = { [userId] = { dmg, hits, name } }, last = {}, finished, defeated, model, prompt }
 		pendingBoss = {}, -- [userId] = { dmg, hits, defeated, id } : récompense d'un joueur absent à la fin du boss (versée à son retour sur ce serveur)
-		lastOpen = {}, -- [userId] = os.time de la dernière ouverture de coffre
 		snapAt = {}, -- [player] = os.clock du dernier instantané
 		incModels = {}, -- [base] = { model, egg, label, prompt }
 	}
@@ -47473,99 +47505,6 @@ function Activities.start(ctx)
 		ctx.sync(s)
 	end
 
-	---------------------------------------------------------------- Coffres
-	local function chestModel(chest)
-		local spot = D.CHEST.spots[chest.spot]
-		local K = D.CHEST.kinds[chest.kind]
-		local y = G.groundY(spot.x, spot.z)
-		local m = Instance.new("Model")
-		m.Name = "TreasureChest_" .. spot.id
-		local cf = CFrame.new(spot.x, y, spot.z) * CFrame.Angles(0, math.rad((chest.seq * 47) % 360), 0)
-		local base = part({ Name = "Base", Size = Vector3.new(4, 2.2, 2.8), CFrame = cf * CFrame.new(0, 1.1, 0), Color = Color3.fromRGB(122, 78, 42), Material = Enum.Material.Wood, CanCollide = true }, m)
-		part({ Name = "Lid", Size = Vector3.new(4.1, 0.9, 2.9), CFrame = cf * CFrame.new(0, 2.65, 0), Color = Color3.fromRGB(96, 60, 32), Material = Enum.Material.Wood }, m)
-		part({ Name = "Band", Size = Vector3.new(0.5, 3.2, 3), CFrame = cf * CFrame.new(0, 1.65, 0), Color = Color3.fromRGB(240, 196, 70), Material = Enum.Material.Metal }, m)
-		part({ Name = "Lock", Size = Vector3.new(0.7, 0.8, 0.3), CFrame = cf * CFrame.new(0, 2.1, -1.55), Color = Color3.fromRGB(255, 214, 90), Material = Enum.Material.Neon }, m)
-		local glow = part({ Name = "Glow", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 6, 6), CFrame = cf * CFrame.new(0, 0.12, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(255, 220, 110), Material = Enum.Material.Neon, Transparency = 0.55 }, m)
-		pcall(function()
-			local pe = Instance.new("ParticleEmitter")
-			pe.Name = "Sparkle"
-			pe.Rate = 3
-			pe.Lifetime = NumberRange.new(1, 1.6)
-			pe.Speed = NumberRange.new(1, 2)
-			pe.Size = NumberSequence.new(0.35)
-			pe.Color = ColorSequence.new(Color3.fromRGB(255, 230, 120))
-			pe.LightEmission = 0.6
-			pe.Parent = glow
-		end)
-		m.PrimaryPart = base
-		label(base, K.emoji .. " " .. K.name, "", 140)
-		local pp = prompt(base, "Ouvrir", K.name, "chest", D.CHEST.hold, 10)
-		pp:SetAttribute("ActSpot", chest.spot)
-		base:SetAttribute("ActEnds", chest.ends)
-		base:SetAttribute("ActUid", chest.uid)
-		m.Parent = folder
-		chest.model, chest.prompt = m, pp
-		return m
-	end
-
-	local function spawnChest(k, now)
-		local busy = {}
-		for _, sl in ipairs(st.slots) do
-			if sl.chest then
-				busy[sl.chest.spot] = true
-			end
-		end
-		local seq = st.seq + 1
-		local spot = R.chestSpot(D, seq, busy)
-		if not spot then
-			st.slots[k] = { waitUntil = now + R.chestRespawn(D, now) }
-			return
-		end
-		st.seq = seq
-		local chest = { uid = seq, seq = seq, spot = spot, kind = R.chestKind(D, seq), born = now, ends = now + D.CHEST.life, opened = {} }
-		st.slots[k] = { chest = chest }
-		pcall(chestModel, chest)
-	end
-
-	local function removeChest(k, now)
-		local sl = st.slots[k]
-		if sl and sl.chest then
-			destroy(sl.chest.model)
-		end
-		st.slots[k] = { waitUntil = now + R.chestRespawn(D, now) }
-	end
-
-	-- Coffres ouverts par TOUS les joueurs présents : ils disparaissent plus tôt (l'emplacement repart en compte à rebours).
-	local function allOpened(chest)
-		local any = false
-		for p in pairs(sessions) do
-			if p.Parent then
-				any = true
-				if not chest.opened[p.UserId] then
-					return false
-				end
-			end
-		end
-		return any
-	end
-
-	local function chestFor(spot)
-		for _, sl in ipairs(st.slots) do
-			if sl.chest and sl.chest.spot == spot then
-				return sl.chest
-			end
-		end
-		return nil
-	end
-
-	local function chestReward(s, chest)
-		local r = R.chestReward(D, chest.kind, ctx.income(s), Config.dexTopTier(s.data.dex))
-		if r then
-			r.icon = D.CHEST.kinds[chest.kind].icon
-		end
-		return r
-	end
-
 	-- Activités verrouillées pendant les UNLOCK.played premières secondes de jeu (message avec le temps restant).
 	local function locked(s)
 		local ok, rest = R.unlocked(D, s.data.played)
@@ -47576,29 +47515,47 @@ function Activities.start(ctx)
 		return false
 	end
 
-	local function openChest(s, spot)
+	---------------------------------------------------------------- Carte au trésor (remplace les coffres temporisés)
+	-- Remise d'une carte : silencieuse si le joueur n'y a pas droit (verrou des 20 min, carte déjà active, délai d'une heure, plafond du jour).
+	-- Montant calculé ICI une seule fois (R.newMap -> R.mapReward) et enregistré sur la carte : le panneau, la notification et le versement lisent ce nombre.
+	function api.giveMap(s, why)
+		if type(s) ~= "table" or type(s.data) ~= "table" or not s.player then
+			return false
+		end
+		local ok = R.unlocked(D, s.data.played)
+		if not ok then
+			return false
+		end
+		local a = act(s)
+		local now = clock()
+		if not R.canGetMap(D, a, now) then
+			return false
+		end
+		local m = R.newMap(D, a, now, ctx.income(s))
+		local sp = D.MAP.spots[m.s]
+		ctx.notify(s.player, "🗺️ Carte au trésor" .. (why == "quest" and " (mission)" or "") .. " ! Cherche la zone dorée vers " .. tostring(sp and sp.name) .. " : " .. R.rewardText({ coins = m.c }, tierName) .. ".", "claim", D.MAP.icon)
+		api.push(s.player)
+		return true
+	end
+
+	local function digMap(s)
 		local root = ctx.getRoot(s.player)
 		if not root or not ctx.alive(s.player) or s.castle or s.battle or s.hall or locked(s) then
 			return
 		end
 		local a = act(s)
-		local chest = chestFor(spot)
-		local now = clock()
-		local sp = D.CHEST.spots[spot]
-		local ok, why = R.canOpen(D, a, chest, s.player.UserId, now, st.lastOpen[s.player.UserId], sp and flatDist(root, sp.x, sp.z) or math.huge)
+		local m = a.map
+		local sp = m and D.MAP.spots[m.s]
+		local ok, why = R.canDig(D, a, sp and flatDist(root, sp.x, sp.z) or math.huge)
 		if not ok then
-			local msg = ({ opened = "Tu as déjà ouvert ce coffre.", cap = "Plafond du jour atteint : " .. D.CHEST.perDay .. " coffres. Reviens demain (minuit UTC) !", far = "Approche-toi du coffre.", gone = "Ce coffre a disparu." })[why]
-			if msg then
-				ctx.notify(s.player, msg, "refuse")
+			if why == "far" then
+				ctx.notify(s.player, "🗺️ Rien ici : " .. R.mapHint(D, flatDist(root, sp.x, sp.z)) .. ".", "refuse")
 			end
 			return
 		end
-		-- verrou AVANT le versement : un second appui (même instant) voit le coffre déjà ouvert
-		chest.opened[s.player.UserId] = true
-		st.lastOpen[s.player.UserId] = now
-		a.ch = a.ch + 1
-		local r = chestReward(s, chest)
-		grant(s, r, "🧰 " .. D.CHEST.kinds[chest.kind].name .. " (" .. a.ch .. "/" .. D.CHEST.perDay .. ")")
+		-- verrou AVANT le versement : la carte est retirée, un second appui (même instant) ne trouve plus rien
+		a.map = nil
+		grant(s, { coins = m.c, icon = D.MAP.icon }, "🗺️ Trésor déterré")
 		api.push(s.player)
 	end
 
@@ -47929,19 +47886,21 @@ function Activities.start(ctx)
 		local uid = s.player.UserId
 		local inc = ctx.income(s)
 		local dexTop = Config.dexTopTier(s.data.dex)
-		local chests = {}
-		for _, sl in ipairs(st.slots) do
-			if sl.chest then
-				local c = sl.chest
-				local sp = D.CHEST.spots[c.spot]
-				local r = R.chestReward(D, c.kind, inc, dexTop)
-				chests[#chests + 1] = { state = "here", spot = sp.id, name = sp.name, x = sp.x, z = sp.z, ends = c.ends, kind = c.kind, title = D.CHEST.kinds[c.kind].name,
-					icon = D.CHEST.kinds[c.kind].icon, emoji = D.CHEST.kinds[c.kind].emoji, opened = c.opened[uid] == true, reward = R.rewardText(r, tierName), uid = c.uid }
-			else
-				chests[#chests + 1] = { state = "wait", at = sl.waitUntil }
+		local mapS = { day = a.mp, cap = D.MAP.perDay, r = D.MAP.zoneR, nextAt = (a.mapAt or 0) > 0 and (a.mapAt + D.MAP.cooldown) or nil }
+		if a.map then
+			local m = a.map
+			local sp = D.MAP.spots[m.s]
+			local root = ctx.getRoot(s.player)
+			local dist = sp and flatDist(root, sp.x, sp.z) or math.huge
+			mapS.state, mapS.cx, mapS.cz, mapS.cy, mapS.coins = "active", m.cx, m.cz, G.groundY(m.cx, m.cz), m.c
+			mapS.text, mapS.hint, mapS.name = R.rewardText({ coins = m.c }, tierName), R.mapHint(D, dist), sp and sp.name or ""
+			if sp and dist <= D.MAP.revealR then -- monticule à creuser : position exacte envoyée seulement quand le joueur est tout près
+				mapS.dig = { x = sp.x, y = G.groundY(sp.x, sp.z), z = sp.z, hold = D.MAP.hold }
 			end
+		else
+			local okM, why = R.canGetMap(D, a, now)
+			mapS.state = okM and "ready" or why
 		end
-		local on, ta, tb = R.treasureHour(D, now)
 		local w = R.bossWindow(D, now)
 		local b = st.boss
 		local live = b and b.id == w.id and not b.finished
@@ -47973,7 +47932,7 @@ function Activities.start(ctx)
 			end
 		end
 		local unl, rest = R.unlocked(D, s.data.played)
-		return { now = now, locked = not unl and rest or nil, chests = chests, chestDay = a.ch, chestCap = D.CHEST.perDay, th = { on = on, a = ta, b = tb, name = D.TREASURE_HOUR.name }, boss = boss, inc = incS, respawn = R.chestRespawn(D, now) }
+		return { now = now, locked = not unl and rest or nil, map = mapS, boss = boss, inc = incS }
 	end
 
 	function api.push(player)
@@ -47993,6 +47952,8 @@ function Activities.start(ctx)
 		local k = type(arg) == "table" and arg.k or arg
 		if k == "hit" then
 			hitBoss(s)
+		elseif k == "dig" then
+			digMap(s)
 		elseif k == "inc" then
 			useIncubator(s)
 		elseif k == "snap" then
@@ -48010,9 +47971,7 @@ function Activities.start(ctx)
 		end
 		local kind = pp:GetAttribute("ActKind")
 		local ok, err = pcall(function()
-			if kind == "chest" then
-				openChest(s, pp:GetAttribute("ActSpot"))
-			elseif kind == "boss" then
+			if kind == "boss" then
 				hitBoss(s)
 			elseif kind == "inc" then
 				if pp:GetAttribute("ActBase") ~= plotIndex(s) then
@@ -48030,20 +47989,6 @@ function Activities.start(ctx)
 	---------------------------------------------------------------- Boucle (1 s)
 	local seen = {} -- [player] = true : arrivée traitée (récompense de boss en attente)
 	function api.step(now)
-		-- coffres : expiration, coffres ouverts par tous, réapparition
-		for k = 1, D.CHEST.active do
-			local sl = st.slots[k]
-			if not sl then
-				-- démarrage échelonné : un coffre tout de suite, puis un toutes les 60 s
-				st.slots[k] = { waitUntil = now + (k - 1) * 60 }
-			elseif sl.chest then
-				if now >= sl.chest.ends or allOpened(sl.chest) then
-					removeChest(k, now)
-				end
-			elseif now >= (sl.waitUntil or 0) then
-				spawnChest(k, now)
-			end
-		end
 		stepBoss(now)
 		for i in pairs(st.incModels) do
 			incVisual(i, now)
@@ -48059,7 +48004,8 @@ function Activities.start(ctx)
 						rewardBoss(s, pend)
 					end
 					api.push(p)
-				elseif os.clock() - (st.snapAt[p] or 0) >= D.SNAPSHOT_EVERY - 0.05 then
+				elseif os.clock() - (st.snapAt[p] or 0) >= ((type(s.data.act) == "table" and s.data.act.map) and 0.95 or D.SNAPSHOT_EVERY - 0.05) then
+					-- carte active : indice chaud / froid rafraîchi chaque seconde
 					api.push(p)
 				end
 			end
@@ -52198,20 +52144,7 @@ local function playVfxAt(names, tier, cf)
 		end
 	end
 end
-local function playHatchVfx(info, tier, secret)
-	if not Config.animEnabled("vfx3d") then
-		return
-	end
-	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-	local q = VfxKitMod.quality(touch, Config.VFX.quality)
-	local cf = padCFrame(info.slot)
-	if not cf then
-		return
-	end
-	for _, plan in ipairs(Vfx.hatchPlans(tier, secret, q, Vfx.active)) do
-		Vfx.play(vfxEnv(), plan, cf)
-	end
-end
+-- Retour Studio du 2026-12-13 : plus d'effets 3D au sol à l'éclosion (piliers, cercles runiques, ondes : « flaques » qui gênaient). Le pet est le héros.
 
 -- Animations d'interface (Config.Animations.uiFx / pulse) : balayage de brillance sur le bandeau de rareté, flash de vignette coloré, pulsation légère de
 -- ColorCorrection et Bloom. Tout sous pcall, nettoyé par Debris ; coupé sur demande.
@@ -52339,11 +52272,13 @@ local function revealCard(info, viaFx, quiet)
 		popRarity.TextColor3 = st.color
 		L10.popRarityFit.MaxTextSize = 26
 	end
-	if Config.REVEAL.Enabled and not viaFx then -- lot 10 : remplacé par HatchFx quand l'écran d'éclosion a tourné
+	-- révélation très courte (Commun, Peu commun : sous le plancher d'animation) : carte seule ≈ 2 s, sans rayons, flash, vignette ni secousse
+	local short = not viaFx and not st.secret and L10.quick(def.tier)
+	if Config.REVEAL.Enabled and not viaFx and not short then -- lot 10 : remplacé par HatchFx quand l'écran d'éclosion a tourné
 		RevealFx.play(gui, st, UDim2.new(0.5, 0, 0.3, -35))
 	end
 	local big = Config.tierAtLeast(def.tier, "announce") or info.m > 1 or (Config.sizeRank(info.s) or 0) >= 4
-	if st.flash > 0 then
+	if st.flash > 0 and not short then
 		flash.BackgroundColor3 = Config.MUTS[info.m].color or st.color
 		flash.BackgroundTransparency = 1 - 0.7 * st.flash
 		TweenService:Create(flash, TweenInfo.new(0.35 + 0.5 * st.flash), { BackgroundTransparency = 1 }):Play()
@@ -52351,15 +52286,14 @@ local function revealCard(info, viaFx, quiet)
 	if not viaFx then -- lot 10 : HatchFx joue hatch_r1..r10 lui-même
 		playSound(Config.hatchSoundKey(def.tier, st.secret))
 	end
-	pcall(playHatchVfx, info, def.tier, st.secret) -- effets 3D en plus de la révélation en interface, selon la qualité
-	if Config.tierAtLeast(def.tier, "shine") then -- rareté croissante : brillance sur le bandeau dès Épique, vignette colorée et pulsation dès Légendaire
+	if Config.tierAtLeast(def.tier, "shine") and not short then -- rareté croissante : brillance sur le bandeau dès Épique, vignette colorée et pulsation dès Légendaire
 		shineSweep(popRarity, tier.color:Lerp(Color3.new(1, 1, 1), 0.6))
 		if Config.tierAtLeast(def.tier, "announce") or st.secret then
 			vignetteFlash(st.secret and st.color or tier.color, math.min(1, 0.4 + 0.15 * def.tier))
 			pulseLighting(math.min(1.5, 0.5 + 0.2 * def.tier))
 		end
 	end
-	if st.shake > 0.2 then -- secousse de la caméra proportionnelle à la rareté
+	if st.shake > 0.2 and not short then -- secousse de la caméra proportionnelle à la rareté
 		task.spawn(function()
 			local char = player.Character
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -52376,7 +52310,7 @@ local function revealCard(info, viaFx, quiet)
 		end)
 	end
 	TweenService:Create(popScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	task.delay(st.secret and 3.4 or 2.6, function()
+	task.delay(st.secret and 3.4 or (short and 2 or 2.6), function()
 		if token == popToken then
 			pop.Visible = false
 		end
@@ -54750,6 +54684,9 @@ local function hatchPop(info)
 		return revealCard(info, false)
 	end
 	if not (Config.REVEAL.Enabled and Config.REVEAL.slot.enabled and def and Config.SIZES[info.s] and Config.MUTS[info.m]) then
+		return revealPop(info)
+	end
+	if Config.HATCH_3D and Config.HATCH_3D.Enabled == true and not L10.h3dOff then -- retour Studio : la scène 3D montre le pet tout de suite (plus de machine à sous avant)
 		return revealPop(info)
 	end
 	if slotActive then
@@ -63216,6 +63153,9 @@ return HatchFx
 --   item = { r, petIdx, name, rarityText, color, color2, sub, emoji, sizeScale, onReveal, onDone, onSeen }
 --   onSeen : appelé une fois si la scène a été jouée jusqu'à la carte SANS « Passer » (ni tap, ni bouton, ni « Tout passer ») ; jamais pour un élément résumé.
 -- Bouton « Passer » toujours visible pendant l'animation (en plus du tap n'importe où).
+-- Retour Studio du 2026-12-13 : le PET est le héros. Caméra stable cadrée grand sur le pet, qui tourne doucement au centre ; nom et rareté en PETIT
+-- (<= 28 px) sous lui ; aucun liseré néon au sol, aucune étincelle, aucun effet livré à la séparation ; halo discret de la couleur de rareté dès Épique ;
+-- fermeture automatique à plan.t.close (Rare ≈ 4 s, Épique 5 s, au-delà 5,5 à 6 s).
 -- Pas de += ni de continue.
 local Hatch3D = {}
 
@@ -63328,7 +63268,8 @@ function Hatch3D.new(deps)
 			CFrame = CFrame.new(0, -0.3, 0) * CFrame.Angles(0, 0, math.pi / 2),
 			Anchored = true,
 			Color = Color3.fromRGB(255, 220, 120),
-			Material = Enum.Material.Neon,
+			Material = Enum.Material.SmoothPlastic,
+			Transparency = 1, -- retour Studio : plus d'anneau lumineux au sol (gardé invisible : même structure de scène)
 		}, scene)
 		flash = make("Frame", { Name = "Eclair", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 6 }, gui)
 		sparksF = make("Frame", { Name = "Etincelles", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 5 }, gui)
@@ -63368,21 +63309,20 @@ function Hatch3D.new(deps)
 			Active = true,
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = UDim2.new(0.5, 0, 1.5, 0),
-			Size = UDim2.new(0.9, 0, 0, 190),
+			Size = UDim2.new(0.9, 0, 0, 150),
 			BackgroundColor3 = Color3.fromRGB(18, 22, 36),
-			BackgroundTransparency = 0.08,
+			BackgroundTransparency = 1, -- légende discrète sous le pet (plus de grande carte)
 			ZIndex = 8,
 		}, gui)
-		make("UISizeConstraint", { MaxSize = Vector2.new(460, 190) }, card)
-		make("UICorner", { CornerRadius = UDim.new(0, 18) }, card)
-		make("UIStroke", { Name = "Bord", Color = Color3.fromRGB(255, 220, 120), Thickness = 3 }, card)
+		make("UISizeConstraint", { MaxSize = Vector2.new(420, 150) }, card)
+		make("UIStroke", { Name = "Bord", Color = Color3.fromRGB(255, 220, 120), Thickness = 0, Transparency = 1 }, card)
 		lblRarity = make("TextLabel", {
 			Name = "Rarete",
-			Position = UDim2.fromOffset(12, 10),
-			Size = UDim2.new(1, -24, 0, 28),
+			Position = UDim2.fromOffset(12, 0),
+			Size = UDim2.new(1, -24, 0, 20),
 			BackgroundTransparency = 1,
 			Font = FONT,
-			TextSize = 24,
+			TextSize = 16,
 			TextColor3 = Color3.new(1, 1, 1),
 			TextStrokeTransparency = 0.4,
 			Text = "",
@@ -63390,29 +63330,30 @@ function Hatch3D.new(deps)
 		}, card)
 		lblName = make("TextLabel", {
 			Name = "Nom",
-			Position = UDim2.fromOffset(12, 40),
-			Size = UDim2.new(1, -24, 0, 34),
+			Position = UDim2.fromOffset(12, 20),
+			Size = UDim2.new(1, -24, 0, 28),
 			BackgroundTransparency = 1,
 			Font = FONT,
-			TextScaled = true,
+			TextSize = 24, -- <= 28 px (retour Studio : texte petit, le pet est le héros)
+			TextStrokeTransparency = 0.5,
 			TextColor3 = Color3.new(1, 1, 1),
 			Text = "",
 			ZIndex = 9,
 		}, card)
 		lblSub = make("TextLabel", {
 			Name = "Infos",
-			Position = UDim2.fromOffset(12, 76),
-			Size = UDim2.new(1, -24, 0, 20),
+			Position = UDim2.fromOffset(12, 48),
+			Size = UDim2.new(1, -24, 0, 18),
 			BackgroundTransparency = 1,
 			Font = FONT_LIGHT,
-			TextSize = 16,
+			TextSize = 14,
 			TextColor3 = Color3.fromRGB(200, 210, 230),
 			Text = "",
 			ZIndex = 9,
 		}, card)
 		lblExtra = make("TextLabel", {
 			Name = "Aussi",
-			Position = UDim2.fromOffset(12, 98),
+			Position = UDim2.fromOffset(12, 66),
 			Size = UDim2.new(1, -24, 0, 30),
 			BackgroundTransparency = 1,
 			Font = FONT_LIGHT,
@@ -63426,11 +63367,11 @@ function Hatch3D.new(deps)
 			Name = "Continuer",
 			AnchorPoint = Vector2.new(1, 1),
 			Position = UDim2.new(1, -12, 1, -12),
-			Size = UDim2.fromOffset(170, 44),
+			Size = UDim2.fromOffset(150, 40),
 			BackgroundColor3 = Color3.fromRGB(70, 200, 110),
 			Text = "Continuer",
 			Font = FONT,
-			TextSize = 20,
+			TextSize = 17,
 			TextColor3 = Color3.fromRGB(10, 30, 15),
 			ZIndex = 10,
 		}, card)
@@ -63439,7 +63380,7 @@ function Hatch3D.new(deps)
 			Name = "ToutPasser",
 			AnchorPoint = Vector2.new(0, 1),
 			Position = UDim2.new(0, 12, 1, -12),
-			Size = UDim2.fromOffset(150, 44),
+			Size = UDim2.fromOffset(140, 40),
 			BackgroundColor3 = Color3.fromRGB(60, 66, 90),
 			Text = "Tout passer",
 			Font = FONT,
@@ -63650,7 +63591,7 @@ function Hatch3D.new(deps)
 		return { model = m, parts = parts, base = m:GetScale() }
 	end
 	local function spawnBurst()
-		if not cur then
+		if not cur or cur.plan.fx == false then -- retour Studio : aucun éclat / poussière au sol à la séparation
 			return
 		end
 		local keys = Plan.fxKeys(cur.item.r, cur.item.secret == true, cur.item.mut)
@@ -63800,7 +63741,11 @@ function Hatch3D.new(deps)
 			local k = math.min(1, (t - plan.t.reveal) / 0.5)
 			focusH = H0 + (math.max(pet.h, H0 * 0.8) - H0) * k
 		end
-		local dist = Plan.frameDistance(focusH, plan.camera.fov, 1.9)
+		local margin = 1.9
+		if pet and t >= plan.t.reveal then -- le pet remplit l'écran (marge plus serrée) une fois sorti
+			margin = 1.9 + ((plan.camera.petMargin or 1.9) - 1.9) * math.min(1, (t - plan.t.reveal) / 0.5)
+		end
+		local dist = Plan.frameDistance(focusH, plan.camera.fov, margin)
 		local punch = 0
 		if t >= plan.t.reveal and t < plan.t.reveal + 0.6 then
 			punch = math.sin((t - plan.t.reveal) / 0.6 * math.pi) * plan.camera.punch
@@ -63862,7 +63807,9 @@ function Hatch3D.new(deps)
 			if plan.sparks > 0 then
 				sparks(plan.sparks, cur.item.color or Color3.new(1, 1, 1))
 			end
-			tween(glow, 0.3, { BackgroundTransparency = 0.55, Size = UDim2.fromScale(0.75, 0.75) })
+			if plan.halo then -- halo discret de la couleur de rareté (raretés élevées seulement)
+				tween(glow, 0.4, { BackgroundTransparency = 0.72, Size = UDim2.fromScale(0.6, 0.6) })
+			end
 			tween(vp, 0.6, { LightColor = Color3.fromRGB(255, 250, 240), Ambient = Color3.fromRGB(160, 160, 172) })
 		end
 		-- pet
@@ -63881,7 +63828,7 @@ function Hatch3D.new(deps)
 				end
 				local hopY = PetAnim.rootHop(pet.anim.state, pet.anim.t) * pet.h
 				local face = CFrame.lookAt(Vector3.zero, Vector3.new(eye.X, 0, eye.Z)) -- museau (-Z) vers la caméra
-				pet.model:PivotTo(CFrame.new(0, dy * pet.h + hopY, 0) * face * CFrame.Angles(0, rot, 0))
+				pet.model:PivotTo(CFrame.new(0, dy * pet.h + hopY, 0) * face * CFrame.Angles(0, rot + Plan.petSpinAt(plan, t), 0)) -- rotation douce au centre
 				pet.anim:Step(dt)
 				if cur.aura == nil and cur.revealed then
 					pcall(spawnAura, pet)
@@ -63895,7 +63842,7 @@ function Hatch3D.new(deps)
 		if t >= plan.t.card and not cur.cardShown then
 			showCard()
 		end
-		if cur.cardShown and plan.autoContinue > 0 and #queue > 0 and t >= plan.t.card + plan.autoContinue then
+		if cur.cardShown and t >= (plan.t.close or math.huge) and (plan.mode == "normal" or #queue > 0) then -- fermeture seule (durée totale par rareté)
 			H.next()
 		end
 	end
@@ -63966,8 +63913,8 @@ function Hatch3D.new(deps)
 				grad.Color = ColorSequence.new(darken(c, 0.55), darken(c, 0.92))
 			end
 			glow.BackgroundColor3 = c:Lerp(Color3.new(1, 1, 1), 0.3)
-			glow.BackgroundTransparency = 0.82
-			glow.Size = UDim2.fromScale(0.55, 0.55)
+			glow.BackgroundTransparency = plan.halo and 0.86 or 1 -- aucun halo sous Épique
+			glow.Size = UDim2.fromScale(0.5, 0.5)
 			local rim = scene:FindFirstChild("Lisere")
 			if rim then
 				rim.Color = c
@@ -66288,9 +66235,11 @@ function TradeUi.start(ctx)
 end
 
 return TradeUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">ActivitiesUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, étiquettes des coffres)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">ActivitiesUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, carte au trésor)
 -- AFFICHAGE SEULEMENT : le serveur (ServerScriptService/Activities) envoie un instantané par le remote « Act » ; ici on le montre et on n'envoie que
--- l'action « act » ({ k = "hit" | "inc" | "snap" }), que le serveur revalide entièrement (phase, distance, délai, plafonds). Comptes à rebours : heure du
+-- l'action « act » ({ k = "hit" | "inc" | "dig" | "snap" }), que le serveur revalide entièrement (phase, distance, délai, plafonds).
+-- Carte au trésor : UNE ligne d'objectif (haut de l'écran) + un marqueur doré LOCAL sur la zone ; quand le serveur envoie `dig` (joueur tout près),
+-- un monticule LOCAL avec l'invite « Creuser » apparaît ; l'appui envoie { k = "dig" } (distance et carte revalidées par le serveur). Comptes à rebours : heure du
 -- SERVEUR de l'instantané + temps écoulé depuis sa réception (jamais l'horloge locale du joueur). Montants : texte exact calculé par le serveur.
 -- Mobile / manette : lignes et boutons du panneau commun (>= 44 px, sélection manette du panneau) ; barre du boss avec un bouton « Attaquer » de 52 px ;
 -- touche J / croix haut de la manette : ouvre l'onglet. Icônes : PNG publiées (Config.ICONS : r_coffre, r_coins_m, r_parchemin_xp, ui_epee, oeuf_r*, ...).
@@ -66332,14 +66281,12 @@ function ActivitiesUi.shapeKey(snap)
 		return ""
 	end
 	local bits = {}
-	for _, c in ipairs(type(snap.chests) == "table" and snap.chests or {}) do
-		bits[#bits + 1] = tostring(c.state) .. ":" .. tostring(c.uid) .. ":" .. tostring(c.opened)
-	end
+	local m = type(snap.map) == "table" and snap.map or {}
+	bits[#bits + 1] = tostring(m.state) .. ":" .. tostring(m.coins) .. ":" .. tostring(m.day)
 	local b = type(snap.boss) == "table" and snap.boss or {}
 	local i = type(snap.inc) == "table" and snap.inc or {}
 	bits[#bits + 1] = tostring(b.phase) .. ":" .. tostring(b.cur ~= nil) .. ":" .. tostring(b.day)
 	bits[#bits + 1] = tostring(i.state) .. ":" .. tostring(i.day) .. ":" .. tostring(i.pick ~= nil)
-	bits[#bits + 1] = tostring(snap.chestDay) .. ":" .. tostring(snap.th and snap.th.on)
 	return table.concat(bits, "|")
 end
 
@@ -66425,28 +66372,22 @@ function ActivitiesUi.start(o)
 		end
 		api.addNote("🕒 Heure du serveur (UTC) : les horaires sont les mêmes pour tous. Récompenses gratuites, contenu exact affiché avant de jouer, plafonnées par jour.")
 		if type(snap.locked) == "number" then
-			api.addNote("🔒 Activités débloquées après 20 min de jeu : encore " .. R.countdown(snap.locked) .. ". Tu peux déjà repérer les coffres et le Gardien.")
+			api.addNote("🔒 Activités débloquées après 20 min de jeu : encore " .. R.countdown(snap.locked) .. ". Tu peux déjà repérer le Gardien.")
 		end
-		-- Coffres au trésor
-		api.addNote("🧰 Coffres au trésor : " .. snap.chestDay .. " / " .. snap.chestCap .. " ouverts aujourd'hui" .. (snap.chestDay >= snap.chestCap and " (plafond atteint, retour à minuit UTC)" or ""))
-		for _, c in ipairs(snap.chests or {}) do
-			if c.state == "here" then
-				liveRow({ iconKey = c.icon, icon = c.emoji, title = c.title .. " · " .. c.name, titleColor = c.opened and COL.muted or COL.yellow,
-					btn = c.opened and "Ouvert ✓" or nil, btnColor = COL.dis },
-					function()
-						return (c.opened and "Déjà ouvert. " or ("Contenu : " .. c.reward .. ". ")) .. "Disparaît dans " .. left(c.ends) .. " · " .. where(c.x, c.z)
-					end)
-			else
-				liveRow({ iconKey = "r_coffre", icon = "🧰", title = "Prochain coffre", titleColor = COL.muted }, function()
-					return "Apparaît dans " .. left(c.at) .. " quelque part sur la carte."
-				end)
-			end
-		end
-		local th = snap.th or {}
-		liveRow({ iconKey = "ui_etoile", icon = "⭐", title = tostring(th.name) .. (th.on and " · en cours" or ""), titleColor = th.on and COL.green or nil }, function()
-			return th.on and ("Les coffres reviennent 2 fois plus vite encore " .. left(th.b) .. " (le plafond du jour ne change pas).")
-				or ("Chaque jour de 19 h à 20 h UTC : coffres 2 fois plus fréquents. Début dans " .. left(th.a) .. ".")
-		end)
+		-- Carte au trésor
+		local mp = type(snap.map) == "table" and snap.map or {}
+		liveRow({ iconKey = "r_coffre", icon = "🗺️", title = "Carte au trésor" .. (mp.state == "active" and " · en cours" or ""), titleColor = mp.state == "active" and COL.yellow or nil },
+			function()
+				local tail = " · " .. tostring(mp.day) .. " / " .. tostring(mp.cap) .. " aujourd'hui"
+				if mp.state == "active" then
+					return "Zone dorée vers " .. tostring(mp.name) .. " (" .. where(mp.cx, mp.cz) .. ") : " .. tostring(mp.hint) .. ". Trésor : " .. tostring(mp.text) .. tail
+				elseif mp.state == "wait" then
+					return "Prochaine carte possible dans " .. left(mp.nextAt) .. " (réclame une mission ou vends un pet)." .. tail
+				elseif mp.state == "cap" then
+					return "Plus de carte aujourd'hui (retour à minuit UTC)." .. tail
+				end
+				return "Réclame une mission ou vends un pet / un œuf pour recevoir une carte (une par heure)." .. tail
+			end)
 		-- Boss collectif
 		local b = snap.boss or {}
 		local fight = b.phase == "fight"
@@ -66542,34 +66483,108 @@ function ActivitiesUi.start(o)
 		B.sub.Text = b.phase == "fight" and ("Tes coups : " .. tostring(b.hits) .. (b.hits < b.minHits and (" (" .. b.minHits .. " pour une récompense)") or " ✓") .. " · " .. left(b.endsAt)) or ("Arrive dans " .. left(b.startsAt))
 	end
 
-	---------------------------------------------------------------- Étiquettes des coffres et de la couveuse (modification LOCALE seulement)
-	local function refreshWorld()
-		local snap = S.snap
-		local folder = workspace:FindFirstChild("World")
-		folder = folder and folder:FindFirstChild("Activities")
-		if not snap or not folder then
-			return
+	---------------------------------------------------------------- Carte au trésor : ligne d'objectif, marqueur doré et monticule (tout est LOCAL)
+	pcall(function()
+		local line = o.make("TextLabel", { Name = "TreasureLine", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 122), Size = UDim2.fromOffset(300, 26), BackgroundColor3 = COL.panel,
+			BackgroundTransparency = 0.25, Font = FONT, TextSize = 15, TextColor3 = COL.yellow, Text = "", Visible = false, ZIndex = 8 }, o.gui)
+		o.corner(line, 10)
+		S.line = line
+	end)
+	local function clearMarker()
+		if S.marker then
+			pcall(function()
+				S.marker:Destroy()
+			end)
 		end
-		local byUid = {}
-		for _, c in ipairs(snap.chests or {}) do
-			if c.state == "here" then
-				byUid[c.uid] = c
+		S.marker, S.markerKey = nil, nil
+	end
+	local function clearMound()
+		if S.mound then
+			pcall(function()
+				S.mound:Destroy()
+			end)
+		end
+		S.mound, S.moundKey = nil, nil
+	end
+	local function newPart(name, props)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored, p.CanCollide, p.CanTouch, p.CastShadow = true, false, false, false
+		for k, v in pairs(props) do
+			p[k] = v
+		end
+		return p
+	end
+	local function buildMarker(mp)
+		local y = type(mp.cy) == "number" and mp.cy or 0
+		local beam = newPart("TreasureMarker", { Material = Enum.Material.Neon, Color = Color3.fromRGB(255, 205, 70), Transparency = 0.55, Size = Vector3.new(1.2, 40, 1.2), CFrame = CFrame.new(mp.cx, y + 20, mp.cz) })
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "Zone"
+		bb.Size = UDim2.fromOffset(150, 30)
+		bb.StudsOffset = Vector3.new(0, 22, 0)
+		bb.AlwaysOnTop = true
+		bb.LightInfluence = 0
+		bb.MaxDistance = 1200
+		local t = Instance.new("TextLabel")
+		t.BackgroundTransparency = 1
+		t.Size = UDim2.fromScale(1, 1)
+		t.Font = FONT
+		t.TextSize = 16
+		t.TextColor3 = Color3.fromRGB(255, 220, 100)
+		t.TextStrokeTransparency = 0.3
+		t.Text = "🗺️ Zone du trésor"
+		t.Parent = bb
+		bb.Adornee = beam
+		bb.Parent = beam
+		beam.Parent = workspace
+		return beam
+	end
+	local function buildMound(dig)
+		local p = newPart("TreasureMound", { Shape = Enum.PartType.Ball, Material = Enum.Material.Ground, Color = Color3.fromRGB(120, 86, 52), Size = Vector3.new(4, 4, 4),
+			CFrame = CFrame.new(dig.x, (type(dig.y) == "number" and dig.y or 0) - 1, dig.z) })
+		local pp = Instance.new("ProximityPrompt")
+		pp.Name = "Creuser"
+		pp.ActionText = "Creuser"
+		pp.ObjectText = "Trésor"
+		pp.HoldDuration = type(dig.hold) == "number" and dig.hold or 1
+		pp.MaxActivationDistance = 9
+		pp.RequiresLineOfSight = false
+		pp.KeyboardKeyCode = Enum.KeyCode.E
+		pp.GamepadKeyCode = Enum.KeyCode.ButtonX
+		pp.Triggered:Connect(function()
+			pcall(function()
+				o.RAction:FireServer("act", { k = "dig" })
+			end)
+		end)
+		pp.Parent = p
+		p.Parent = workspace
+		return p
+	end
+	local function refreshWorld()
+		local mp = S.snap and S.snap.map
+		local active = type(mp) == "table" and mp.state == "active" and type(mp.cx) == "number" and type(mp.cz) == "number"
+		if S.line then
+			S.line.Visible = active
+			if active then
+				S.line.Text = "🗺️ Trésor : " .. tostring(mp.hint) .. " · " .. tostring(mp.text)
 			end
 		end
-		for _, m in ipairs(folder:GetChildren()) do
-			local base = m:FindFirstChild("Base")
-			local uid = base and base:GetAttribute("ActUid")
-			local c = uid and byUid[uid]
-			if c then
-				local lbl = base:FindFirstChild("ActLabel")
-				local sub = lbl and lbl:FindFirstChild("Sub")
-				if sub then
-					sub.Text = c.opened and "Déjà ouvert ✓" or (c.reward .. " · " .. left(c.ends))
-				end
-				local pp = base:FindFirstChild("ActPrompt")
-				if pp then
-					pp.Enabled = not c.opened and (snap.chestDay < snap.chestCap)
-				end
+		if not active then
+			clearMarker()
+			clearMound()
+			return
+		end
+		local key = tostring(mp.cx) .. ":" .. tostring(mp.cz)
+		if S.markerKey ~= key then
+			clearMarker()
+			S.marker, S.markerKey = buildMarker(mp), key
+		end
+		local dig = mp.dig
+		local dkey = type(dig) == "table" and type(dig.x) == "number" and type(dig.z) == "number" and (tostring(dig.x) .. ":" .. tostring(dig.z)) or nil
+		if dkey ~= S.moundKey then
+			clearMound()
+			if dkey then
+				S.mound, S.moundKey = buildMound(dig), dkey
 			end
 		end
 	end

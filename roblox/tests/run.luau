@@ -336,7 +336,7 @@ for _ in pairs(texts) do
 end
 check("les énigmes varient (>= 12 combinaisons sur 120 jours)", distinctAnswers >= 12)
 check("les énoncés varient (>= 60 textes sur 120 jours)", distinctTexts >= 60)
-check("puzzleCoins : plancher 2000", Config.puzzleCoins(0) == 2000)
+check("puzzleCoins : plancher " .. Config.PUZZLE_FLOOR .. " (2 000 -> 300 le 2026-12-13 : Config.EARLY_ECONOMY)", Config.PUZZLE_FLOOR == 300 and Config.puzzleCoins(0) == 300)
 check("puzzleCoins : proportionnel au revenu", Config.puzzleCoins(1000) == 600000)
 check("récompense d'énigme : rareté valide", Config.PUZZLE_EGG_TIER >= 1 and Config.PUZZLE_EGG_TIER <= 6)
 check("un chapitre d'histoire porte sur l'énigme", (function()
@@ -1165,7 +1165,10 @@ do
 		end
 		-- cibles de l'utilisateur (temps de jeu actif, joueur médian sans achat). Avec 5 graines, Rare, Épique et Légendaire étaient « hors ±25 %
 		-- (écart documenté) » : sur 20 graines, leur MÉDIANE tient la bande stricte ; seuls les extrêmes (tirages chanceux) demandent la bande LARGE.
-		local pets = { { 3, 180, 180, "Rare 3 min", LARGE }, { 4, 900, 900, "Épique 15 min", LARGE }, { 5, 5400, 7200, "Légendaire 1 h 30 à 2 h", SERRE }, { 6, 6 * H, 10 * H, "Mythique 6 à 10 h", SERRE }, { 7, 2 * D, 3 * D, "Ultra Rare 2 à 3 jours", SERRE } }
+		-- 2026-12-13 (retour Studio du propriétaire, Config.EARLY_ECONOMY) : les jalons du DÉBUT (Peu commun, Rare, Épique, Légendaire, maisons 2 à 5,
+		-- pièces à 5 min) ont de nouvelles cibles et se mesurent en PROJECTION (Peu commun publié comme dans le jeu, plus bas). Ici, jeu réel
+		-- historique (9 espèces) : Mythique, Ultra Rare et maisons 6 à 8 gardent leurs cibles et leurs bandes, inchangées.
+		local pets = { { 6, 6 * H, 10 * H, "Mythique 6 à 10 h", SERRE }, { 7, 2 * D, 3 * D, "Ultra Rare 2 à 3 jours", SERRE } }
 		for _, c in ipairs(pets) do
 			local vals = {}
 			for seed = 1, SEEDS do
@@ -1181,7 +1184,7 @@ do
 		check("Rythme (lot 9) : première éclosion entre 10 et 15 s sur les " .. SEEDS .. " graines (" .. tostring(runs[1].firstHatch) .. " s)", fh and Config.FIRST_EGG_SECONDS == 12)
 		-- Maisons : LARGE pour le niveau 2 (chance des premiers œufs) et les niveaux 4, 6, 7 (le score avance par paliers et stagne entre deux : quelques
 		-- graines sur 20 restent longtemps sur un plateau ; écart du lot 9 toujours documenté). Médiane à ±25 % pour TOUS les niveaux, 7 compris.
-		local house = { { 2, 180, "3 min", LARGE }, { 3, 720, "12 min", SERRE }, { 4, 2400, "40 min", LARGE }, { 5, 7200, "2 h", SERRE }, { 6, 6 * H, "6 h", LARGE }, { 7, 2 * D, "≈ 2 jours", LARGE }, { 8, 10 * D, "≈ 10 jours", SERRE } }
+		local house = { { 6, 6 * H, "6 h", LARGE }, { 7, 2 * D, "≈ 2 jours", LARGE }, { 8, 10 * D, "≈ 10 jours", SERRE } }
 		for _, c in ipairs(house) do
 			local vals = {}
 			for seed = 1, SEEDS do
@@ -1190,12 +1193,48 @@ do
 			local st = stats(vals)
 			check("Rythme (sans tapis, " .. SEEDS .. " graines) : maison niveau " .. c[1] .. " en " .. c[3] .. " : médiane à ±25 %, extrêmes x" .. c[4][1] .. " à x" .. c[4][2] .. " : " .. qtxt(st), inBands(st, c[2], c[2], c[4]))
 		end
+		-- DÉBUT DE PARTIE (2026-12-13, Config.EARLY_ECONOMY) : projection du lot 11 (Peu commun publié, comme le jeu), 8 h, 20 graines.
+		-- Cibles du propriétaire : 300 à 1 500 pièces à 5 min et premier œuf Commun acheté ; premier Peu commun vers 15 min ; premier Rare 40 à
+		-- 60 min. Épique, Légendaire et maisons 2 à 5 : cibles qui en découlent (mesurées, RYTHME_NOTES.md) ; Mythique inchangé.
+		local early = {}
+		for seed = 1, SEEDS do
+			early[seed] = Economy.simulate(Config, Rules, 480, { seed = seed, projected = true, stream = false }) -- 480 min = 8 h
+		end
+		local function col(f)
+			local v = {}
+			for seed = 1, SEEDS do
+				v[seed] = f(early[seed])
+			end
+			return stats(v)
+		end
+		local c5 = col(function(L)
+			return L.marks[300] and L.marks[300].coins
+		end)
+		local e1 = col(function(L)
+			return L.firstEggTier[1]
+		end)
+		check("Début de partie (projection, " .. SEEDS .. " graines) : pièces en poche à 5 min, médiane " .. math.floor(c5.med) .. " dans 300 à 1 500 ; premier œuf Commun acheté avant 5 min sur chaque graine (max " .. fmtT(e1.max ~= math.huge and math.floor(e1.max) or nil) .. ")",
+			c5.missing == 0 and c5.med >= 300 and c5.med <= 1500 and e1.missing == 0 and e1.max <= 300)
+		local earlyPets = { { 2, 600, 1200, "Peu commun vers 15 min (10 à 20 min)", LARGE }, { 3, 2400, 3600, "Rare 40 à 60 min", LARGE }, { 4, 5400, 9000, "Épique 1 h 30 à 2 h 30", LARGE }, { 5, 9000, 12600, "Légendaire 2 h 30 à 3 h 30", SERRE } }
+		for _, c in ipairs(earlyPets) do
+			local st = col(function(L)
+				return L.firstPetTier[c[1]]
+			end)
+			check("Rythme (début de partie, projection, " .. SEEDS .. " graines) : premier pet " .. c[4] .. " : médiane à ±25 %, extrêmes x" .. c[5][1] .. " à x" .. c[5][2] .. " : " .. qtxt(st), inBands(st, c[2], c[3], c[5]))
+		end
+		local earlyHouse = { { 2, 180, "3 min", LARGE }, { 3, 1380, "23 min", SERRE }, { 4, 3600, "1 h", LARGE }, { 5, 5400, "1 h 30", SERRE } }
+		for _, c in ipairs(earlyHouse) do
+			local st = col(function(L)
+				return L.baseLevelAt[c[1]]
+			end)
+			check("Rythme (début de partie, projection, " .. SEEDS .. " graines) : maison niveau " .. c[1] .. " en " .. c[3] .. " : médiane à ±25 %, extrêmes x" .. c[4][1] .. " à x" .. c[4][2] .. " : " .. qtxt(st), inBands(st, c[2], c[2], c[4]))
+		end
 		local s1 = true
 		for seed = 1, SEEDS do
-			local L = runs[seed]
-			s1 = s1 and (L.baseLevelAt[3] or 1e9) <= 25 * 60 and (L.firstPetTier[4] or 1e9) <= 30 * 60
+			local L = early[seed]
+			s1 = s1 and (L.baseLevelAt[3] or 1e9) <= 30 * 60 and (L.firstPetTier[2] or 1e9) <= 20 * 60 and (L.firstPetTier[3] or 0) >= 20 * 60
 		end
-		check("Première session (25-30 min) : maison niveau 3 faite et premier Épique obtenu avant 25-30 min sur les " .. SEEDS .. " graines (l'énigme du jour reste à vérifier en jeu)", s1)
+		check("Première session (30 min, projection) : maison niveau 3 et premier Peu commun obtenus, pas encore de Rare avant 20 min, sur les " .. SEEDS .. " graines (l'énigme du jour reste à vérifier en jeu)", s1)
 		check("Niveaux 7 et 8 : Légendaire puis Mythique découverts exigés ; seuils de maison croissants (seuls les seuils se règlent, jamais les poids de rareté)", Config.BASE_LEVELS2[7].needTier == 5 and Config.BASE_LEVELS2[8].needTier == 6 and Config.BASE_WEIGHTS2[7] == 700 and Config.BASE_WEIGHTS2[3] == 4)
 		print("  [lot 9] rythme mesuré (graines 1 à " .. SEEDS .. ") : Rare " .. qtxt(stats((function()
 			local v = {}
@@ -1211,7 +1250,7 @@ do
 			return v
 		end)())))
 	end)()
-	;(function() -- cumul des bonus payants restants (potion + pass Chance, BOOST_CAP), moyenne sur 20 graines, 14 h simulées
+	;(function() -- cumul des bonus payants restants (potion + pass Chance, BOOST_CAP), moyenne sur 20 graines, 18 h simulées (14 h avant le 2026-12-13 : graine 18 sans Mythique avant 16 h)
 		local function mean(o)
 			local t5, t6 = 0, 0
 			for seed = 1, SEEDS do
@@ -1219,7 +1258,7 @@ do
 				for k, v in pairs(o) do
 					oo[k] = v
 				end
-				local L = Economy.simulate(Config, Rules, 14 * 60, oo)
+				local L = Economy.simulate(Config, Rules, 18 * 60, oo)
 				t5 = t5 + (L.firstPetTier[5] or 1e6)
 				t6 = t6 + (L.firstPetTier[6] or 1e6)
 			end
@@ -1303,21 +1342,21 @@ do
 		-- (égalité possible : Rare tiré dès les premiers œufs, avant toute revente, graine 7) et sa médiane est plus lente.
 		local rareV, oldV, oldOk = {}, {}, true
 		for seed = 1, SEEDS do
-			local v = Economy.simulate(Config, Rules, 30, { seed = seed, projected = true, stream = false }).firstPetTier[3]
-			local o = Economy.simulate(Config, Rules, 30, { seed = seed, projected = true, stream = false, churn = true }).firstPetTier[3]
+			local v = Economy.simulate(Config, Rules, 240, { seed = seed, projected = true, stream = false }).firstPetTier[3]
+			local o = Economy.simulate(Config, Rules, 240, { seed = seed, projected = true, stream = false, churn = true }).firstPetTier[3]
 			rareV[seed], oldV[seed] = v, o
 			oldOk = oldOk and (o == nil or o >= (v or 0))
 		end
 		local rSt, oSt = stats(rareV), stats(oldV)
-		oldOk = oldOk and oSt.med > rSt.med
+		oldOk = oldOk and oSt.med >= rSt.med -- 2026-12-13 : Peu commun 3 500 / Rare 20 000 (écart > SAVE_RATIO) : règle d'épargne inactive, robots identiques
 		local function mm(x)
-			return x == math.huge and "> 30m" or string.format("%dm%02d", math.floor(x / 60), math.floor(x % 60))
+			return x == math.huge and "> 4 h" or string.format("%dm%02d", math.floor(x / 60), math.floor(x % 60))
 		end
 		local function qtxt(st)
 			return "médiane " .. mm(st.med) .. " (min " .. mm(st.min) .. ", max " .. mm(st.max) .. ")"
 		end
-		local rareOk = rSt.missing == 0 and rSt.med <= 12 * 60 and rSt.max <= 18 * 60
-		check("Robot sans boucle revente / rachat (projection, jeu réel, " .. SEEDS .. " graines) : premier Rare " .. qtxt(rSt) .. " : médiane <= 12 min, max <= 18 min (ancien robot : " .. qtxt(oSt) .. ", jamais plus rapide, médiane plus lente)", rareOk and oldOk)
+		local rareOk = rSt.missing == 0 and rSt.med <= 75 * 60 and rSt.max <= 180 * 60
+		check("Robot sans boucle revente / rachat (projection, jeu réel, " .. SEEDS .. " graines) : premier Rare " .. qtxt(rSt) .. " : médiane <= 75 min, max <= 3 h (2026-12-13 : cible 40 à 60 min ; ancien robot : " .. qtxt(oSt) .. ", jamais plus rapide, médiane jamais plus rapide)", rareOk and oldOk)
 		local same = true
 		for seed = 1, 2 do
 			local a = Economy.simulate(Config, Rules, 180, { seed = seed, stream = false })
@@ -1330,7 +1369,7 @@ do
 			end
 			same = same and a.final.earned == b.final.earned and a.final.hatched == b.final.hatched
 		end
-		check("Robot sans boucle : jeu réel sans projection (Commun 45 -> Rare 132) identique à l'ancien robot au bit près (3 h, graines 1 et 2)", same)
+		check("Robot sans boucle : jeu réel sans projection (Commun 45 -> Rare 20 000) identique à l'ancien robot au bit près (3 h, graines 1 et 2)", same)
 		-- LOT MYTHIQUE (2026-12-13), DÉCISION UTILISATEUR : le Divin garde son prix fixe en boutique (1,08 T pièces, aucune loterie payante) ; la cible
 		-- « environ 2 mois » (espérance d'un tirage au tapis, test du lot 16 sur le flux de référence) est abandonnée pour 12 à 19 jours de jeu actif.
 		-- Les deux espérances du flux de référence (Secret, Divin) sont remplacées par la mesure du jeu réel (premier œuf acheté en boutique).
@@ -5678,7 +5717,7 @@ do
 		end
 		local templates = RT.services.ReplicatedStorage:FindFirstChild("VfxTemplates")
 		vfxModels = templates and #templates:GetChildren() or 0
-		check("Effets 3D : le serveur publie les 13 modèles d'effets (" .. vfxModels .. "), l'éclosion joue au moins un effet VfxKit (" .. vfxFolders .. ")" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), vfxModels == 13 and vfxFolders >= 1 and #RT.errors == 0)
+		check("Effets 3D : le serveur publie les 13 modèles d'effets (" .. vfxModels .. "), l'éclosion ne joue AUCUN effet de monde VfxKit depuis le 2026-12-13 (le pet est le héros : piliers, runes au sol, onde de choc retirés) (" .. vfxFolders .. ")" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), vfxModels == 13 and vfxFolders == 0 and #RT.errors == 0)
 		do
 			local names = {}
 			for _, o in ipairs(RT.all) do
@@ -9299,7 +9338,7 @@ do
 				eggs += 1
 			end
 		end
-		check("Récompense : un œuf Épique dans la base, au moins 2000 pièces gagnées (" .. tostring(ledgerBefore) .. " -> " .. tostring(coinsAfter) .. ")", eggs == 1 and coinsAfter - ledgerBefore >= 2000 and hd.solved == 1)
+		check("Récompense : un œuf Épique dans la base, au moins " .. Config.PUZZLE_FLOOR .. " pièces gagnées (plancher 2 000 -> 300 le 2026-12-13) (" .. tostring(ledgerBefore) .. " -> " .. tostring(coinsAfter) .. ")", eggs == 1 and coinsAfter - ledgerBefore >= Config.PUZZLE_FLOOR and hd.solved == 1)
 		-- une seule récompense par jour
 		for _ = 1, 3 do
 			for i = 1, #seq do

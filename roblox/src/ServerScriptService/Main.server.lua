@@ -452,7 +452,7 @@ local function newQuests(s)
 			goal = rng:NextInteger(1, 2)
 		end
 		local bonus = Config.questBonus(t, #out + 1, s.data.story.ch)
-		out[#out + 1] = { t = t, goal = goal, prog = 0, rew = math.floor(math.max(250, inc * 150)), re = bonus.egg or 0, rb = bonus.boost or 0, claimed = false }
+		out[#out + 1] = { t = t, goal = goal, prog = 0, rew = math.floor(math.max(Config.QUEST_FLOOR, inc * 150)), re = bonus.egg or 0, rb = bonus.boost or 0, claimed = false }
 	end
 	return out
 end
@@ -3434,6 +3434,9 @@ function actions.sell(s, i)
 	refreshPad(s, i)
 	rebuildFollowers(s)
 	notify(s.player, "🪙 +" .. Config.fmt(gain) .. " : " .. Config.petName(sl.p, sl.s, sl.m) .. " vendu, emplacement " .. i .. " libéré.", "buy") -- vague 1 : vente confirmée
+	if Lot7.Act then
+		Lot7.Act.giveMap(s, "sell") -- carte au trésor : une vente peut en remettre une (au plus 1 active, 1 par heure, plafond du jour : Activities)
+	end
 	sync(s)
 end
 
@@ -3452,6 +3455,9 @@ function actions.sellEgg(s, i)
 	refreshPad(s, i)
 	qp(s, "sell", 1)
 	notify(s.player, "🪙 +" .. Config.fmt(gain) .. " : œuf " .. Config.TIERS[sl.t].name .. " vendu, emplacement " .. i .. " libéré.", "buy") -- vague 1 : vente confirmée
+	if Lot7.Act then
+		Lot7.Act.giveMap(s, "sell")
+	end
 	sync(s)
 end
 
@@ -3620,6 +3626,9 @@ function actions.claimQuest(s, i)
 		extra = extra .. " + boost de chance"
 	end
 	notify(s.player, "🎯 Mission accomplie : +" .. Config.fmt(q.rew) .. " 🪙" .. extra, "claim")
+	if Lot7.Act then
+		Lot7.Act.giveMap(s, "quest") -- carte au trésor (au plus 1 active, 1 par heure, plafond du jour : Activities)
+	end
 	sync(s)
 end
 
@@ -3941,11 +3950,11 @@ function actions.trade(s, arg)
 	Lot7.Trade.action(s, arg)
 end
 -- <<< TRADE
--- >>> ACTIVITES (lot 23) : coffres au trésor, boss collectif, couveuse de base, panneau « Activités ». Toute la logique est dans ServerScriptService/Activities
+-- >>> ACTIVITES (lot 23) : carte au trésor (remise : mission réclamée, vente), boss collectif, couveuse de base, panneau « Activités ». Toute la logique est dans ServerScriptService/Activities
 -- (règles pures : Shared/ActivitiesRules). AUCUNE variable locale ajoutée (limite de 200) : l'API est rangée dans Lot7.Act.
 Lot7.Act = require(script.Parent:WaitForChild("Activities")).start({ Config = Config, sessions = sessions, notify = notify, income = income, freeSlot = freeSlot, cap = cap,
 	refreshPad = refreshPad, shieldTime = shieldTime, hatchTime = hatchTime, sync = sync, getRoot = getRoot, alive = alive, world = world.folder, plots = world.plots, remotes = Remotes })
-function actions.act(s, arg) -- { k = "hit" | "inc" | "snap" } : revalidé par Activities (phase, distance, délai, plafonds du jour)
+function actions.act(s, arg) -- { k = "hit" | "inc" | "dig" | "snap" } : revalidé par Activities (phase, distance, délai, plafonds du jour)
 	Lot7.Act.action(s, arg)
 end
 -- <<< ACTIVITES

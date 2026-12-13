@@ -9,8 +9,11 @@
 -- trop rapide ou d'une autre rareté ne change rien. Pur : aucun service Roblox, jamais d'erreur. Lua 5.x compatible.
 local HatchFloor = {}
 
+-- Retour Studio du 2026-12-13 (« le PET doit être mis en avant ») : la scène complète est RÉSERVÉE à Rare et au-dessus, sans montée vers Épique
+-- (MAX = START). Commun et Peu commun gardent la révélation très courte (≈ 2 s). Un profil enregistré à 4 (ancienne montée) revient à 3 par sanitize.
+-- Le mécanisme de montée (track / consume) reste générique : relever MAX à 4 rétablit l'ancienne règle (« Rare, puis seulement à partir d'Épique »).
 HatchFloor.START = 3 -- Rare
-HatchFloor.MAX = 4 -- Épique
+HatchFloor.MAX = 3 -- Rare (était Épique)
 HatchFloor.MIN = 1
 HatchFloor.PENDING_MAX = 8 -- envois en attente gardés au plus par joueur (les plus anciens sont oubliés)
 
