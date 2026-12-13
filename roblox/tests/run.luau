@@ -1134,7 +1134,8 @@ do
 		-- cibles de l'utilisateur (temps de jeu actif, joueur médian sans achat) ; pire cas des 5 graines dans [0,75 x min ; 1,25 x max]
 		local pets = { { 3, 180, 180, "Rare 3 min" }, { 4, 900, 900, "Épique 15 min" }, { 5, 5400, 7200, "Légendaire 1 h 30 à 2 h" }, { 6, 6 * H, 10 * H, "Mythique 6 à 10 h" }, { 7, 2 * D, 3 * D, "Ultra Rare 2 à 3 jours" } }
 		-- Jalons hors ±25 % dans le jeu sans tapis (valeurs actuelles gardées : aucun réglage trouvé qui tienne sur les graines 1 à 15) : écart documenté.
-		local GAP_PET = { [3] = true, [4] = true, [5] = true, [6] = true }
+		-- Lot Mythique (2026-12-13) : le premier Mythique revient dans la bande stricte (Légendaire 5,5 M, Mythique 460 M, seuils 6 et 7 relevés).
+		local GAP_PET = { [3] = true, [4] = true, [5] = true }
 		for _, c in ipairs(pets) do
 			local ok, wide, txt = true, true, ""
 			for seed = 1, 5 do
@@ -1225,7 +1226,7 @@ do
 		local nb = Economy.simulate(Config, Rules, 120, { seed = 3, stream = false })
 		check("Le joueur gratuit n'est jamais bloqué (sans flux, sans achat : revenu en hausse sur 2 h, blocage max " .. tostring(nb.maxStall) .. " s <= 30 min)", nb.maxStall <= 1800 and nb.final.income > 0)
 	end)()
-	;(function() -- REGLE (3) : pièces 4 à 12 fois plus longues que le chemin Robux (débutant), projection du lot 11, 30 jours simulés
+	;(function() -- REGLE (3) : pièces 4 à 12 fois plus longues que le chemin Robux (débutant), projection du lot 11, 30 jours simulés, JEU RÉEL (lot Mythique)
 		local items = {}
 		for name, it in pairs(Config.PRICING) do
 			if it.coinCost then
@@ -1239,15 +1240,17 @@ do
 		for k, x in ipairs(items) do
 			costs[k] = x.it.coinCost
 		end
+		-- Lot Mythique (2026-12-13) : temps de gain mesurés dans le JEU RÉEL (boutique seule, stream = false), plus sur le flux de référence retiré du jeu.
+		-- Les mêmes parties donnent le premier Secret et le premier Divin achetés en boutique (prix fixes 45 Md / 1,08 T).
 		local per = {}
-		local aff8, aff10, divin = {}, {}, {}
+		local secretReal, divin = {}, {}
 		for seed = 1, 5 do
-			local L = Economy.simulate(Config, Rules, 30 * 24 * 60, { seed = seed, projected = true, afford = costs })
+			local L = Economy.simulate(Config, Rules, 30 * 24 * 60, { seed = seed, projected = true, stream = false, afford = costs })
 			for k = 1, #items do
 				per[k] = per[k] or {}
 				per[k][seed] = L.afford[k]
 			end
-			aff8[seed], aff10[seed], divin[seed] = L.affordBelt[8], L.affordBelt[10], L.firstPetTier[10]
+			secretReal[seed], divin[seed] = L.firstPetTier[8], L.firstPetTier[10]
 		end
 		for k, x in ipairs(items) do
 			local tr = Config.timeRobux(x.it.robuxCost)
@@ -1264,11 +1267,7 @@ do
 		end
 		check("Règle (3) : l'Exclusif n'est jamais vendu en pièces (prix 0, hors règle) ; Secret / Exclusif / Divin vendus en Robux à prix fixe (1 499 / 3 499 / 6 999 R$), créature GARANTIE choisie avant paiement (lot 18 : guaranteed, aucun hasard)", Config.EGG_PRICE[9] == 0 and Config.PRICING.EggExclusive.coinCost == nil and Config.PRODUCTS.EggSecret.robux == 1499 and Config.PRODUCTS.EggExclusive.robux == 3499 and Config.PRODUCTS.EggDivine.robux == 6999 and not Config.PRODUCTS.EggSecret.random and not Config.PRODUCTS.EggDivine.random and not Config.PRODUCTS.EggExclusive.random and Config.PRODUCTS.EggSecret.guaranteed and Config.PRODUCTS.EggDivine.guaranteed and Config.PRODUCTS.EggExclusive.guaranteed and Config.PRODUCTS.EggSecret.eggTier == 8 and Config.PRODUCTS.EggExclusive.eggTier == 9 and Config.PRODUCTS.EggDivine.eggTier == 10)
 		-- Recalibrage sans tapis : le premier Secret se mesure dans le JEU RÉEL (achat en boutique à prix fixe, stream = false) ; sur le flux de référence,
-		-- les œufs Secret à 0,6 x 45 Md arrivaient dès 4,5 jours (modèle retiré du jeu).
-		local secretReal = {}
-		for seed = 1, 5 do
-			secretReal[seed] = Economy.simulate(Config, Rules, 20 * 24 * 60, { seed = seed, projected = true, stream = false }).firstPetTier[8]
-		end
+		-- les œufs Secret à 0,6 x 45 Md arrivaient dès 4,5 jours (modèle retiré du jeu). Lot Mythique : même partie que la règle (3) (30 jours au lieu de 20).
 		local sOk, sTxt = true, ""
 		for seed = 1, 5 do
 			local v = secretReal[seed]
@@ -1304,30 +1303,17 @@ do
 			same = same and a.final.earned == b.final.earned and a.final.hatched == b.final.hatched
 		end
 		check("Robot sans boucle : jeu réel sans projection (Commun 45 -> Rare 132) identique à l'ancien robot au bit près (3 h, graines 1 et 2)", same)
-		-- LOT 16 : espérance du premier Secret / Divin = premier passage du tapis où le robot peut payer l'œuf (simulation) + attente moyenne d'une
-		-- apparition achetée (intervalle du tapis / (poids standard x part de 50 %)). Le Divin reste un tirage : sur une graine, l'instant réel varie
-		-- de quelques jours à plusieurs mois (information affichée) ; c'est l'espérance qui vise « environ 2 mois ».
-		local w = Config.ODDS.STANDARD
-		local wt = 0
-		for _, x in ipairs(w) do
-			wt = wt + x
-		end
-		local function waitMean(t)
-			return Economy.STREAM.interval / ((w[t] / wt) * 0.5)
-		end
-		local e8, e10, ok8, ok10, t8, t10, dTxt = {}, {}, true, true, "", "", ""
+		-- LOT MYTHIQUE (2026-12-13), DÉCISION UTILISATEUR : le Divin garde son prix fixe en boutique (1,08 T pièces, aucune loterie payante) ; la cible
+		-- « environ 2 mois » (espérance d'un tirage au tapis, test du lot 16 sur le flux de référence) est abandonnée pour 12 à 19 jours de jeu actif.
+		-- Les deux espérances du flux de référence (Secret, Divin) sont remplacées par la mesure du jeu réel (premier œuf acheté en boutique).
+		local dOk, dTxt = true, ""
 		for seed = 1, 5 do
-			e8[seed] = type(aff8[seed]) == "number" and aff8[seed] + waitMean(8) or 1e12
-			e10[seed] = type(aff10[seed]) == "number" and aff10[seed] + waitMean(10) or 1e12
-			ok8 = ok8 and e8[seed] >= 0.75 * 7 * 86400 and e8[seed] <= 1.25 * 14 * 86400
-			ok10 = ok10 and e10[seed] >= 0.75 * 60 * 86400 and e10[seed] <= 1.25 * 60 * 86400
-			t8 = t8 .. (seed > 1 and " / " or "") .. string.format("%.1fj", e8[seed] / 86400)
-			t10 = t10 .. (seed > 1 and " / " or "") .. string.format("%.1fj", e10[seed] / 86400)
-			dTxt = dTxt .. (seed > 1 and " / " or "") .. (divin[seed] and string.format("%.1fj", divin[seed] / 86400) or "> 30j")
+			local v = divin[seed]
+			dTxt = dTxt .. (seed > 1 and " / " or "") .. (v and string.format("%.1fj", v / 86400) or "> 30j")
+			dOk = dOk and v ~= nil and v >= 0.9 * 12 * 86400 and v <= 1.1 * 19 * 86400
 		end
-		print("  [lot 16] premier Divin tiré (graines 1 à 5, 30 jours simulés) : " .. dTxt .. " ; espérance " .. t10)
-		check("Rythme (lot 16) : espérance du premier Secret entre 5,25 et 17,5 jours sur chaque graine (cible 1 à 2 semaines) : " .. t8, ok8)
-		check("Rythme (lot 16) : espérance du premier Divin à ±25 % de 2 mois (45 à 75 jours) sur chaque graine, au tapis et en pièces (était 10 à 16 jours) : " .. t10, ok10 and Config.ODDS.REF[10] == w[10] and Config.ODDS.REF[8] == w[8])
+		print("  [lot Mythique] premier Divin acheté en boutique (jeu réel, graines 1 à 5) : " .. dTxt)
+		check("Rythme (lot Mythique, jeu réel, projection du lot 11) : premier Divin acheté en boutique à prix fixe (" .. Config.EGG_PRICE[10] .. " pièces) entre 10,8 et 20,9 jours de jeu actif sur chaque graine (cible 12 à 19 jours, ±10 %) : " .. dTxt, dOk and Config.EGG_PRICE[10] == 1080000000000 and Config.ODDS.REF[10] == Config.ODDS.STANDARD[10] and Config.ODDS.REF[8] == Config.ODDS.STANDARD[8])
 	end)()
 	local a, b = Economy.simulate(Config, Rules, 5, { seed = 7 }), Economy.simulate(Config, Rules, 5, { seed = 7 })
 	check("Économie : simulation déterministe (même graine, même résultat)", a.final.coins == b.final.coins and a.final.hatched == b.final.hatched)
@@ -8570,7 +8556,9 @@ do
 			for k, e in pairs(fx.v.dex or {}) do
 				expectScore = expectScore + e.n * Config.baseGain(Config.PETS[tonumber(k)].tier)
 			end
-			local okRec = rec ~= nil and rec.ver == 14 and #rec.slots == 20 and rec.coins >= (fx.v.coins or 0) - 1 and rec.baseLevelFloor == fx.floor and rec.baseScore >= expectScore and type(rec.tokens) == "table" and rec.tokens.remoteSteal == 0
+			-- lot Mythique : le plancher sauvegardé devient aussi le niveau atteint (jamais de recul quand un seuil est relevé) : max(plancher de migration, niveau)
+			local wantSaved = math.max(fx.floor, (Config.baseLevel(expectScore, fx.v.dex, fx.floor)))
+			local okRec = rec ~= nil and rec.ver == 14 and #rec.slots == 20 and rec.coins >= (fx.v.coins or 0) - 1 and rec.baseLevelFloor == wantSaved and rec.baseScore >= expectScore and type(rec.tokens) == "table" and rec.tokens.remoteSteal == 0
 				and type(rec.settings) == "table" and rec.settings.blockFriendRavens == false and type(rec.puzzle) == "table" and rec.puzzle.step == 0 and rec.puzzle.feathers == 0 and rec.puzzle.hints == 0 and rec.puzzle.fragments == 0
 			for rid in pairs(fx.v.receipts or {}) do
 				okRec = okRec and rec ~= nil and rec.receipts[rid] == true
@@ -8578,7 +8566,7 @@ do
 			okRec = okRec and rec ~= nil and rec.hatched >= (fx.v.hatched or 0) and (fx.v.stolen == nil or rec.stolen == fx.v.stolen) and (fx.v.played == nil or rec.played >= fx.v.played) and (fx.v.starter == nil or rec.starter == fx.v.starter)
 				and (fx.v.battle == nil or (rec.battle.best == 12 and rec.battle.team[1] == 1)) -- lot 9 : étage 7 (2e étage Rare) -> 12 (2e étage Rare de la tour à 45 étages)
 			local levelOk = lvl ~= nil and lvl >= fx.floor and lvl == Config.baseLevel(expectScore, fx.v.dex, fx.floor)
-			check("Migration " .. fx.name .. " (v" .. tostring(fx.v.ver or 1) .. " -> v11) : aucun pet, œuf, pièce, reçu ni champ perdu, 20 emplacements dont les nouveaux vides, plancher " .. fx.floor .. ", niveau affiché " .. tostring(lvl) .. " (jamais en baisse)" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), okRec and okSlots and levelOk and snap ~= nil and snap.baseLevelFloor == fx.floor and #RT.errors == 0)
+			check("Migration " .. fx.name .. " (v" .. tostring(fx.v.ver or 1) .. " -> v11) : aucun pet, œuf, pièce, reçu ni champ perdu, 20 emplacements dont les nouveaux vides, plancher " .. fx.floor .. ", niveau affiché " .. tostring(lvl) .. " (jamais en baisse)" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), okRec and okSlots and levelOk and snap ~= nil and snap.baseLevelFloor == wantSaved and #RT.errors == 0)
 			allOk = allOk and okRec
 		end
 		-- recalcul du score : v9 niveau 8 (3 300 points) -> 102 Communs x1 + 2 x4... recalculé depuis le dex, plancher 8 conservé
@@ -8601,8 +8589,10 @@ do
 		local p1, p2, p3, p4, p5 = join("Cap6", 8201), join("Cap7", 8202), join("Cap8", 8203), join("Rev1", 8204), join("Rev5", 8205)
 		RT.step(2)
 		check("Niveaux 7 et 8 bloqués sans Légendaire / Mythique découvert en vrai : 99 999 points sans rareté = niveau 6, avec un Légendaire = 7, avec un Mythique = 8 [" .. tostring(p1:GetAttribute("BaseLevel")) .. "," .. tostring(p2:GetAttribute("BaseLevel")) .. "," .. tostring(p3:GetAttribute("BaseLevel")) .. "]", p1:GetAttribute("BaseLevel") == 6 and p2:GetAttribute("BaseLevel") == 7 and p3:GetAttribute("BaseLevel") == 8)
-		leave(p2, 8202)
-		leave(p3, 8203)
+		local sv2 = leave(p2, 8202)
+		local sv3 = leave(p3, 8203)
+		-- lot Mythique : le niveau atteint devient le plancher sauvegardé (seuils 6 et 7 relevés : une maison construite ne recule jamais)
+		check("Plancher de maison : le niveau atteint est sauvegardé comme plancher (7 et 8 ; profils sans plancher au départ) [" .. tostring(sv2 and sv2.baseLevelFloor) .. "," .. tostring(sv3 and sv3.baseLevelFloor) .. "]", sv2 ~= nil and sv2.baseLevelFloor == 7 and sv3 ~= nil and sv3.baseLevelFloor == 8)
 		local p6 = join("Cap16", 8206)
 		RT.step(2)
 		local s1, s6, s4, s5 = snapshot(p1), snapshot(p6), snapshot(p4), snapshot(p5)
@@ -11448,7 +11438,7 @@ end)()
 		opts.hook = opts.hook or loopGuard
 		return newRuntime(opts)
 	end }
-	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1", "lot18", "volgardes", "securite", "agenda", "trade", "protections", "activities", "tour", "lot26", "securite_audit" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
+	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1", "lot18", "volgardes", "securite", "agenda", "trade", "protections", "activities", "tour", "lot26", "securite_audit", "fiabilite_serveur" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

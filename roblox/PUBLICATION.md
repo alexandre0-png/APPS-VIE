@@ -139,7 +139,7 @@ Bandeaux et icônes : `publication/art/` (icône 512 px des 6 premiers achats ; 
 
 1. **Revenu** : plus un pet est rare, plus il rapporte : fourchettes `Config.INCOME_RANGE`, min(r+1) >= 1,8 x max(r) ; taille et mutation multiplient ensuite.
 2. **Combat** : plus un pet est rare, plus il est fort : `Battle.STATS[r]`, puissance (pv + 3 x attaque + 2 x vitesse) croissante d'au moins x1,25 ; au sein d'une rareté, profils tank / attaquant / rapide / équilibré (écart 8 à 15 %).
-3. **Pièces contre Robux** : tout ce qui s'achète aux deux est plus cher et plus long en pièces : temps de gain en pièces du débutant entre 4 et 12 fois le « temps Robux » (prix en R$ x 12,1 s, taux du Sac de pièces : 20 min de revenu pour 99 R$). Œuf Mythique (boutique, 370 M pièces), Œuf Secret (tapis, 48 Md), Œuf Divin (tapis, 1 080 Md) : mesuré de x4,5 à x8,9 (`Config.PRICING`). L'Exclusif ne s'achète jamais en pièces.
+3. **Pièces contre Robux** : tout ce qui s'achète aux deux est plus cher et plus long en pièces : temps de gain en pièces du débutant entre 4 et 12 fois le « temps Robux » (prix en R$ x 12,1 s, taux du Sac de pièces : 20 min de revenu pour 99 R$). Œuf Mythique (boutique, 460 M pièces), Œuf Secret (boutique, 45 Md), Œuf Divin (boutique, 1 080 Md) : mesuré de x4,8 à x11,0 dans le jeu réel (`Config.PRICING`, 2026-12-13). L'Exclusif ne s'achète jamais en pièces.
 
 ## 3ter. Offres à hasard, vol à distance et fiche de classification (lot 7) : historique, plus aucune offre à hasard depuis le lot 18
 

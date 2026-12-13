@@ -1,5 +1,7 @@
 # Lot 16 : correction des écarts de rythme du lot 9 (NON INTÉGRÉ)
 
+> **Mise à jour 2026-12-13 (lot Mythique, CHANGELOG)** : valeurs historiques ci-dessous. Depuis : tapis retiré, Divin vendu à prix fixe en boutique (cible utilisateur 12 à 19 jours au lieu de « environ 2 mois », mesurée 13,5 à 18,7 j), Légendaire 5,5 M, Mythique 460 M, seuils de maison 6 / 7 = 5 100 / 18 500 ; premier Mythique 6,2 à 12,3 h (médiane 9,3 h, 15 graines, jeu réel).
+
 Branche de worktree, sauvegarde `git tag backup/roblox-lot16-rythme-2026-11-27` (sur 91f6907). Tout ce qui suit vient de la simulation
 (`tests/Economy.lua`, joueur-robot, temps de jeu ACTIF, graines 1 à 5 comme les tests). **Rien n'a été joué dans Studio.**
 

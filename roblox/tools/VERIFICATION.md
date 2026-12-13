@@ -86,3 +86,10 @@ Réellement lancés (lupa ; stylua, selene, rojo, Lune non lancés dans cette pa
 - `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : ✅ aucun problème (code de sortie 0).
 - `python3 roblox/tools/run_tests.py` (copie figée des sources) : 6260 réussis, 0 échoué (306 s).
 - Non vu dans Studio : étiquette « Blender N/M » absente en ligne, présente en Studio ; format des warn `[Module] message` et anti-répétition.
+
+## Passe « fiabilité serveur » (2026-12-12, branche claude/server-reliab-k7q2)
+
+Réellement lancés (lupa ; stylua, selene, rojo, Lune absents : `scripts/setup-roblox-toolchain.sh` compile depuis les sources, interrompu après 110 s : **non exécutés**) :
+- `python3 roblox/tests/run_fiabilite_serveur.py` : 23 réussis, 0 échec ; contre l'ancien Main/Data (copie c101e4c) : 15 échecs sur 23 (les tests détectent les défauts).
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : ✅ aucun problème.
+- `python3 roblox/tools/run_tests.py` (suite complète, ≈ 5 min) : 6347 réussis, 0 échoué.

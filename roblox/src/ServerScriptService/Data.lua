@@ -742,6 +742,15 @@ local function lockedByOther(rec)
 	return type(rec) == "table" and rec.lock ~= nil and rec.lock ~= Data.SERVER_ID and os.time() - (tonumber(rec.t) or 0) < LOCK_TTL
 end
 
+-- Fiabilité serveur (audit #4) : clé -> true dès qu'une sauvegarde de DÉPART (release) a commencé, jusqu'au prochain Data.load réussi de cette clé sur ce
+-- serveur. Une sauvegarde sans release (autosave lente, reçu) qui arrive après ne repose JAMAIS le verrou (sinon : profil bloqué LOCK_TTL secondes ailleurs).
+local released = {}
+
+-- Le joueur a-t-il quitté ce serveur ? (objet Player sans parent ; les tables « fantômes » des sauvegardes différées passent toujours avec release)
+local function departed(player)
+	return typeof ~= nil and typeof(player) == "Instance" and player.Parent == nil
+end
+
 -- Retourne (données, nePasSauvegarder, dateDeLaDernièreSauvegardeStockée). Données = nil si impossible de charger sans risque.
 function Data.load(player)
 	if not store or apiBlocked then
@@ -768,6 +777,7 @@ function Data.load(player)
 			result = seen -- écriture annulée : on lit l'enregistrement vu par la transformation
 		end
 		if ok and not lockedElsewhere then
+			released[key(player)] = nil -- nouvelle session sur ce serveur : ses sauvegardes reprennent le verrou normalement
 			local raw = unwrap(result)
 			local d, newer = merge(raw)
 			if newer then
@@ -808,6 +818,9 @@ function Data.save(player, d, release, notAfter)
 		waited += 0.25
 	end
 	saving[k] = true
+	if release then
+		released[k] = true
+	end
 	d.last = os.time()
 	d.ver = VERSION
 	-- Le JSON ne supporte ni NaN ni l'infini : une seule valeur invalide rendrait la sauvegarde impossible pour toujours.
@@ -835,8 +848,8 @@ function Data.save(player, d, release, notAfter)
 					return nil
 				end
 				local rec = { v = d, t = os.time() }
-				if not release then
-					rec.lock = Data.SERVER_ID
+				if not release and not released[k] and not departed(player) then
+					rec.lock = Data.SERVER_ID -- (audit #4) jamais après le départ : l'écriture se fait alors SANS verrou
 				end
 				return rec
 			end)
@@ -971,7 +984,9 @@ function Data.castleSubmit(player, seconds)
 	return ok
 end
 
-local nameCache = {}
+-- Fiabilité serveur (audit #17) : cache borné (NAME_CACHE_MAX entrées ; au-delà, vidé d'un coup : les classements ne listent que quelques dizaines de noms).
+local NAME_CACHE_MAX = 200
+local nameCache, nameCount = {}, 0
 local function nameOf(userId)
 	if nameCache[userId] then
 		return nameCache[userId]
@@ -979,8 +994,13 @@ local function nameOf(userId)
 	local ok, n = pcall(function()
 		return Players:GetNameFromUserIdAsync(userId)
 	end)
-	nameCache[userId] = ok and n or ("Joueur " .. userId)
-	return nameCache[userId]
+	if nameCount >= NAME_CACHE_MAX then
+		nameCache, nameCount = {}, 0
+	end
+	local name = ok and n or ("Joueur " .. userId)
+	nameCache[userId] = name
+	nameCount = nameCount + 1
+	return name
 end
 
 -- Meilleurs temps du Château : liste { {name=, time=secondes}, ... } triée (peut être vide).
