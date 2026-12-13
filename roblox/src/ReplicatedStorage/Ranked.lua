@@ -176,7 +176,14 @@ function Ranked.recordOpponent(cfg, live, uid, now)
 end
 
 ---------------------------------------------------------------- équipe figée et puissance
--- Équipe { {p,s,m} } assainie contre Config.PETS (espèce connue, 3 pets au plus). Seuls p, s, m sont gardés : aucun bonus ne passe.
+-- Équipe { {p,s,m,x} } assainie contre Config.PETS (espèce connue, 3 pets au plus). Seuls p, s, m, x sont gardés : aucun bonus ne passe.
+-- Audit 2 (M1) : s et m sont les INDICES entiers des emplacements (Config.SIZES / Config.MUTS, comme Data.validPet) ; avant, seules des chaînes
+-- passaient et tous les pets du classé direct devenaient Normal sans mutation. Indice inconnu = nil (Battle.unit : Normal / sans mutation).
+-- x (XP du pet) : entier borné 0..XP_CAP (PetXp.level plafonne ensuite au niveau max).
+local XP_CAP = 1e9
+local function intIn(v, list)
+	return (type(v) == "number" and v == v and v % 1 == 0 and list[v] ~= nil) and v or nil
+end
 function Ranked.sanitizeTeam(Config, team, size)
 	local out = {}
 	size = size or 3
@@ -188,9 +195,11 @@ function Ranked.sanitizeTeam(Config, team, size)
 			break
 		end
 		if type(e) == "table" and type(e.p) == "number" and e.p % 1 == 0 and Config.PETS[e.p] then
-			local s = (type(e.s) == "string" and #e.s <= 16) and e.s or nil
-			local m = (type(e.m) == "string" and #e.m <= 16) and e.m or nil
-			out[#out + 1] = { p = e.p, s = s, m = m }
+			local x = nil
+			if type(e.x) == "number" and e.x == e.x and e.x >= 0 then
+				x = math.min(XP_CAP, math.floor(e.x))
+			end
+			out[#out + 1] = { p = e.p, s = intIn(e.s, Config.SIZES), m = intIn(e.m, Config.MUTS), x = x }
 		end
 	end
 	return out
@@ -466,6 +475,19 @@ function Ranked.arenaNew(match, now)
 	return { match = match, phase = "wait", t0 = now, present = {}, turns = 0 }
 end
 
+-- Audit 2 (M2) : fin de l'attente des deux joueurs. Avant : t0 + waitArena (25 s) dès le PREMIER arrivé, alors que le second peut encore
+-- attendre la libération du verrou de son profil (Data.load : jusqu'à 8 x 4 s) -> matchs annulés à répétition. Désormais l'attente court
+-- AUSSI depuis la création du match (match.t + waitMatch, ~45 s) et la plus tardive des deux bornes l'emporte (jamais plus court qu'avant).
+-- match.t est borné à t0 (un horodatage futur n'allonge rien au-delà de t0 + waitMatch).
+function Ranked.arenaDeadline(cfg, A)
+	local d = A.t0 + cfg.waitArena
+	local mt = type(A.match) == "table" and A.match.t
+	if type(mt) == "number" and mt == mt and type(cfg.waitMatch) == "number" then
+		d = math.max(d, math.min(mt, A.t0) + cfg.waitMatch)
+	end
+	return d
+end
+
 function Ranked.arenaArrive(A, side)
 	if A.phase ~= "wait" or (side ~= "a" and side ~= "b") then
 		return false
@@ -483,7 +505,7 @@ function Ranked.arenaTick(cfg, A, now)
 	if A.present.a and A.present.b then
 		return "start"
 	end
-	if now - A.t0 >= cfg.waitArena then
+	if now >= Ranked.arenaDeadline(cfg, A) then
 		return "void"
 	end
 	return "wait"

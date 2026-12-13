@@ -248,8 +248,17 @@ return function(env)
 	suite("Lot 14 : arène, forfait, trophées, plafonds")
 	local A = Ranked.arenaNew(mt, NOW)
 	Ranked.arenaArrive(A, "a")
-	check("Un seul présent : on attend jusqu'à 25 s", Ranked.arenaTick(cfg, A, NOW + 24) == "wait")
-	check("Un seul présent à 25 s : match ANNULÉ (aucun trophée sans les deux joueurs)", Ranked.arenaTick(cfg, A, NOW + 25) == "void")
+	check("Un seul présent : on attend jusqu'à création du match + waitMatch (audit 2 M2)", Ranked.arenaTick(cfg, A, NOW + cfg.waitMatch - 1) == "wait")
+	check("Un seul présent à match.t + waitMatch : match ANNULÉ (aucun trophée sans les deux joueurs)", Ranked.arenaTick(cfg, A, NOW + cfg.waitMatch) == "void")
+	do -- audit 2 (M2) : premier arrivé tard (match créé il y a longtemps) : jamais moins de waitArena ; t futur borné à t0
+		local late = Ranked.arenaNew(mt, NOW + 40)
+		local fut = Ranked.arenaNew({ t = NOW + 1e6 }, NOW)
+		check(
+			"Arène : borne = max(t0 + waitArena, min(match.t, t0) + waitMatch) (premier arrivé tard ; horodatage futur sans effet)",
+			Ranked.arenaDeadline(cfg, late) == NOW + 40 + cfg.waitArena and Ranked.arenaDeadline(cfg, fut) == NOW + cfg.waitMatch
+				and Ranked.arenaDeadline(cfg, Ranked.arenaNew(mt, NOW + 2)) == NOW + cfg.waitMatch and cfg.waitMatch >= 40
+		)
+	end
 	Ranked.arenaArrive(A, "b")
 	check("Les deux présents : départ", Ranked.arenaTick(cfg, A, NOW + 5) == "start")
 	check("Départ pendant l'attente = absent ; pendant le combat = forfait", Ranked.arenaLeave(A, "b") == "absent" and A.present.b == nil)
@@ -366,6 +375,17 @@ return function(env)
 	local tA = { { p = 4, s = "L", m = "gold", boost = 99 } }
 	local san = Ranked.sanitizeTeam(Config, tA)
 	check("Équipe figée : seuls p/s/m passent (aucun champ bonus)", #san == 1 and san[1].boost == nil and san[1].p == 4)
+	do -- audit 2 (M1) : indices entiers des emplacements gardés (taille, mutation), XP copiée et bornée ; indice inconnu ou chaîne = nil
+		local t = Ranked.sanitizeTeam(Config, { { p = 4, s = 4, m = 3, x = 1234.7 }, { p = 4, s = 99, m = 1.5, x = -5 }, { p = 4, s = "L", m = "gold", x = 0 / 0 }, { p = 4, s = 5, m = 6, x = 1e300 } }, 4)
+		check(
+			"Équipe classée directe : taille et mutation entières gardées (plus de pets tous Normal), x borné",
+			t[1].s == 4 and t[1].m == 3 and t[1].x == 1234 and t[2].s == nil and t[2].m == nil and t[2].x == nil
+				and t[3].s == nil and t[3].m == nil and t[3].x == nil and t[4].s == 5 and t[4].m == 6 and t[4].x == 1e9
+		)
+		local uG, uN = Battle.unit(Config, t[1]), Battle.unit(Config, { p = 4 })
+		check("Équipe assainie : un Géant Néon bat bien un Normal en stats (Battle.unit)", uG.atk > uN.atk and uG.maxHp > uN.maxHp)
+		check("PvpLive.teamOf copie x (XP) depuis l'emplacement", srcL:find("m = sl.m, x = sl.x", 1, true) ~= nil)
+	end
 	check("Équipe : espèce inconnue ou 4e pet retirés", #Ranked.sanitizeTeam(Config, { { p = 9999 }, { p = 1 }, { p = 2 }, { p = 3 }, { p = 4 } }) == 3)
 	local u4 = Battle.unit(Config, { p = 4 })
 	check("Puissance d'équipe = stats brutes de Battle.unit", Ranked.teamPower(Battle, Config, { { p = 4 } }) == Battle.power({ hp = u4.maxHp, atk = u4.atk, spd = u4.spd }))
@@ -724,9 +744,9 @@ return function(env)
 		local AS = next(W.arenas) and W.arenas[next(W.arenas)]
 		local aA = select(2, W.where(301))
 		check("A est seul dans l'arène", AS ~= nil and aA ~= nil and AS.L.arena.phase == "wait")
-		W.tick(cfg.waitArena + 1)
+		W.tick(cfg.waitMatch + 1) -- audit 2 (M2) : l'attente court depuis la création du match (marge de chargement du profil)
 		check(
-			"25 s sans B : match annulé, A garde ses 200 trophées et son quota de combats",
+			"45 s sans B : match annulé, A garde ses 200 trophées et son quota de combats",
 			AS.L.arena.phase == "void" and aA.data.battle.pvp.trophies == 200 and aA.data.battle.live.fights == 0 and lastMsg(AS, 301, "liveVoid") ~= nil
 		)
 		check("B (absent) ne perd rien", sB.data.battle.pvp.trophies == 210 and sB.data.battle.live.fights == 0)

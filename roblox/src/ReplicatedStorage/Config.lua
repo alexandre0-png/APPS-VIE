@@ -2107,10 +2107,11 @@ end
 -- LOT 14 (E.3) : classé EN DIRECT (file MemoryStore, serveur réservé « ranked »). Règles pures : ReplicatedStorage/Shared/Ranked ; transport : PvpLive.
 -- `enabled` = interrupteur maître (false tant que le test réel à 2 comptes n'est pas fait) ; même activé, la file reste FERMÉE sous `minCCU` joueurs
 -- simultanés dans l'expérience (le bouton propose alors directement le classé asynchrone). Durées en secondes.
+-- waitMatch (audit 2, M2) : l'arène attend au moins jusqu'à création du match + waitMatch (chargement du profil du second joueur).
 Config.PVP_LIVE = {
 	enabled = false, minCCU = 60, ccuPublish = 30, ccuTtl = 75,
 	queueTtl = 90, refresh = 10, leaderTtl = 10, leaderEvery = 3, pollTicket = 2, ticketTtl = 30, matchTtl = 300, scan = 200,
-	waitArena = 25, fallbackAfter = 45, turnSeconds = 10, teleportRetries = 2, teleportRetryDelay = 3,
+	waitArena = 25, waitMatch = 45, fallbackAfter = 45, turnSeconds = 10, teleportRetries = 2, teleportRetryDelay = 3,
 	dailyFights = 15, dailyTrophyCap = 300, minTurnsForGain = 3, rematchCooldown = 3600, peerWindow = 600, recentMax = 20, peersMax = 20,
 	trophyWindow = { base = 100, step = 50, every = 10, max = 400 },
 	power = { lo = 0.75, hi = 1.33, wideAfter = 30, wideLo = 0.6, wideHi = 1.67 },

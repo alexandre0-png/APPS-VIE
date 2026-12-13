@@ -1091,6 +1091,7 @@ function K8.houseDecor(plot, level)
 	task.spawn(function()
 		local ok, err = pcall(K8.HouseDecor.apply, house, level, {
 			offset = { 0, type(y) == "number" and y or 1.6, type(z) == "number" and z or 0 }, data = K8.HouseDecorData, useAssets = Config.Assets.Enabled == true,
+			Config = Config, -- audit 2 (B6) : filtre Config.isBlockedClass sur les modèles chargés
 		})
 		if not ok then
 			K8.warn("HouseDecor", tostring(err))
@@ -3866,6 +3867,9 @@ Lot7.Trade = require(script.Parent:WaitForChild("TradeSys")).new({
 	save = function(ss)
 		return ss.noSave == true or Data.save(ss.player, ss.data, ss.leaving == true)
 	end,
+	ravenTargets = function(ss) -- audit 2 (B3) : emplacements de ss visés par un corbeau en vol (bloc Lot 7 plus bas) ; nil si aucun
+		return Lot7.ravenSlots and Lot7.ravenSlots(ss.player) or nil
+	end,
 	busy = function(ss) -- combat, vol (œufs portés), Château, évolution, calendrier, départ, scène d'éclosion récente (8 s)
 		if ss.battle or ss.pvpPending then
 			return "combat"
@@ -5865,6 +5869,11 @@ do
 		return n, m, #ravensFolder:GetChildren()
 	end
 
+	-- Audit 2 (B3) : { [emplacement] = vol } des corbeaux en vol vers les œufs de ce joueur (lu par l'échange : ces œufs ne sont pas proposables).
+	function Lot7.ravenSlots(player)
+		return bySlot[player]
+	end
+
 	-- La victime touche son œuf (dans sa base) : le corbeau est chassé.
 	function Lot7.chase(s, i)
 		local list = bySlot[s.player]
@@ -6354,7 +6363,7 @@ do
 				end
 				local slot = freeSlot(s)
 				if idx and slot then
-					d.slots[slot] = { k = "p", p = idx, s = 1, m = 1 }
+					d.slots[slot] = { k = "p", p = idx, s = 2, m = 1 } -- audit 2 (B7) : taille Normal (indice 2 ; 1 = Mini x0,8), sans mutation
 					local key = tostring(idx)
 					d.dex[key] = d.dex[key] or { n = 0, b = 0 }
 					d.dex[key].n += 1

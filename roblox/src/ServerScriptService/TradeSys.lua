@@ -63,7 +63,8 @@ function TradeSys.new(deps)
 	end
 	local function ctxOf(s)
 		local team, equip = T.locks(s.data)
-		return { team = team, equip = equip, now = now(), paidOk = S.policy[s.player] == true }
+		local raven = deps.ravenTargets and deps.ravenTargets(s) or nil -- audit 2 (B3) : œufs visés par un corbeau en vol
+		return { team = team, equip = equip, raven = type(raven) == "table" and raven or nil, now = now(), paidOk = S.policy[s.player] == true }
 	end
 	local function who(s)
 		if not s then
@@ -269,7 +270,9 @@ function TradeSys.new(deps)
 			task.spawn(function()
 				local ok, saved = pcall(deps.save, s)
 				if not ok or saved ~= true then
-					entry.saveFail = true
+					-- audit 2 (B5) : entrée DISTINCTE (l'entrée « ok » est déjà partie avec flushLog(true) : un champ posé dessus après coup
+					-- n'atteignait jamais le journal) ; écrite au prochain flushLog (boucle, au plus 20 s)
+					logEntry({ id = t.id, u = s.player.UserId, r = "saveFail" })
 					warnf("[Trade] sauvegarde après l'échange " .. tostring(t.id) .. " échouée pour " .. tostring(s.player.Name) .. " : reprise par la sauvegarde automatique")
 				end
 			end)

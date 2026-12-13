@@ -183,7 +183,7 @@ return function(env)
 
 	-- Modèles source : chaque ID a un modèle de 6 x 9 x 4 studs, pivot décalé de (1, 2, 0) (le centrage doit corriger ce décalage).
 	local function newInsertService()
-		local svc = { calls = {}, fail = {}, noModel = {}, onLoad = nil }
+		local svc = { calls = {}, fail = {}, noModel = {}, onLoad = nil, decorate = {} }
 		function svc:LoadAsset(id)
 			self.calls[id] = (self.calls[id] or 0) + 1
 			if self.onLoad then
@@ -199,6 +199,9 @@ return function(env)
 			local m = newInst("Model")
 			m._ext = vec(6, 9, 4)
 			m._bbOff = vec(1, 2, 0)
+			if self.decorate[id] then -- audit 2 (B6) : contenu ajouté au modèle (scripts, sons, Parts en excès)
+				self.decorate[id](m)
+			end
 			m.Parent = container
 			return container
 		end
@@ -238,8 +241,10 @@ return function(env)
 		h._pivot = HOUSE_CF
 		return h
 	end
+	-- audit 2 (B6) : vrai Config (Config.isBlockedClass filtre les modèles chargés)
+	local RealConfig = luau.load(fs.readFile("roblox/src/ReplicatedStorage/Config.lua"), { debugName = "Config", environment = { Color3 = moduleEnv.Color3 } })()
 	local function cfgOf(svc, useAssets)
-		return { data = Data, insertService = svc or false, cache = {}, useAssets = useAssets }
+		return { data = Data, insertService = svc or false, cache = {}, useAssets = useAssets, Config = RealConfig }
 	end
 	local function folderOf(h)
 		return h:FindFirstChild("HouseDecor")
@@ -580,6 +585,54 @@ return function(env)
 	HouseDecor.apply(newHouse(), 8, cfgF)
 	check("échec mémorisé : pas de nouvelle tentative pour le même ID", svcF.calls[wardrobeId] == callsBefore and callsBefore == 1)
 	check("l'échec ne fait pas planter le niveau (23 objets présents)", #idsOf(hF) == 23)
+
+	suite("apply : filtre de sécurité des modèles chargés (audit 2 B6)")
+	do
+		local svcS = newInsertService()
+		local bedId, sofaId = EXPECTED.bed_double, EXPECTED.sofa_corner
+		svcS.decorate[bedId] = function(m)
+			for _, cls in ipairs({ "Script", "LocalScript", "Sound", "RemoteEvent", "Weld" }) do
+				newInst(cls).Parent = m
+			end
+			local p = newInst("Part")
+			p.Anchored = false
+			p.Parent = m
+			newInst("ModuleScript").Parent = p -- imbriqué
+		end
+		svcS.decorate[sofaId] = function(m)
+			for _ = 1, 201 do
+				newInst("Part").Parent = m
+			end
+		end
+		local hS = newHouse()
+		local rS = HouseDecor.apply(hS, 8, cfgOf(svcS))
+		local bed = hS:FindFirstChild("HouseDecor"):FindFirstChild("HD_bed_double")
+		local bad, partAnch = 0, nil
+		local function walk(n)
+			for _, c in ipairs(n:GetChildren()) do
+				if RealConfig.isBlockedClass(c.ClassName) then
+					bad = bad + 1
+				end
+				if c.ClassName == "Part" then
+					partAnch = c.Anchored
+				end
+				walk(c)
+			end
+		end
+		if bed then
+			walk(bed)
+		end
+		check("Modèle avec scripts, son, Remote, soudure : classes interdites retirées (même imbriquées), Part ancrée, objet chargé", bed ~= nil and bed.ClassName == "Model" and bad == 0 and partAnch == true)
+		local sofa = hS:FindFirstChild("HouseDecor"):FindFirstChild("HD_sofa_corner")
+		check("Modèle de plus de 200 Parts : refusé (repli procédural), les autres chargés", sofa ~= nil and sofa.ClassName == "Part" and rS.fallback == 1 and rS.loaded == 22)
+		local cNo = cfgOf(newInsertService())
+		cNo.Config = nil
+		local rNoF = HouseDecor.apply(newHouse(), 8, cNo)
+		check("Filtre indisponible (Config introuvable) : aucun modèle cloné sans filtre (repli complet)", rNoF.loaded == 0 and rNoF.fallback == 23)
+		local cMax = cfgOf(newInsertService())
+		cMax.maxParts = 0.5
+		check("maxParts invalide : plafond par défaut", HouseDecor.apply(newHouse(), 8, cMax).loaded == 23)
+	end
 
 	suite("apply : modèles désactivés, service absent")
 	local svcD = newInsertService()

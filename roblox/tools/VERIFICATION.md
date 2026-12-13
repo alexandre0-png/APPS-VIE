@@ -101,3 +101,8 @@ Réellement lancés (lupa ; stylua, selene, rojo, Lune, luau-analyze absents de 
 - `python3 roblox/tools/run_tests.py` sur une copie figée des sources (≈ 5 min 20 s) : 6361 réussis, 0 échoué (base 6347 : +14 vérifications LOD, EggTimer, e2e eggaura). Un passage intermédiaire avait 1 échec (règle « ancien robot plus lent sur chaque graine » : égalité sur la graine 7), règle reformulée (jamais plus rapide, médiane plus lente) puis tout relancé.
 - `python3 roblox/tests/run_eggaura.py` : 32 réussis ; dans le vrai Main (runtime factice), le texte du compte à rebours d'un œuf posé est écrit une fois en 6 s (« 🥚 20s  🛡 ») au lieu de 6.
 - Non testé : rendu dans Studio (texte client du compte à rebours, rotation des halos à distance, halo d'un œuf porté).
+
+## Correctifs audit 2, défauts mineurs (2026-12-13, branche `claude/audit2-fix-k7q3`)
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : ✅ aucun problème détecté.
+- `python3 roblox/tools/run_tests.py` : 6375 réussis, 0 échoué (base 6361 + 14). Lancés aussi seuls : run_lot14, run_trade, run_housedecor, run_season (0 échec). Le test saveFail (trade) échoue bien avec l'ancien code (vérifié).
+- Rien n'a été lancé dans Roblox Studio.
