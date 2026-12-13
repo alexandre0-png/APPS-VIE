@@ -110,6 +110,7 @@ local PerkRuntime = require(WildRush:WaitForChild("PerkRuntime"))
 local BoatFactory = require(Services:WaitForChild("BoatFactory"))
 local HubScene = require(WildRush:WaitForChild("HubScene"))
 local ZooDeck = require(WildRush:WaitForChild("ZooDeck"))
+local PauseRules = require(WildRush:WaitForChild("PauseRules"))
 
 local Animals = AnimalConfig.Animals
 
@@ -149,6 +150,7 @@ local EquipSkinRemote = createRemote("EquipSkin")
 local StartMountRemote = createRemote("StartMount")
 local OpenCrateRemote = createRemote("OpenCrate") -- client -> serveur : cle de caisse de niveau a ouvrir (lot 6)
 local CrateResultRemote = createRemote("CrateResult") -- serveur -> client : resultat de l'ouverture (animation, message)
+local PauseRemote = createRemote("Pause") -- client -> serveur : true = pause solo, false = reprise (PauseRules)
 
 Progress.init(function(player, action, payload)
 	UpdateRemote:FireClient(player, action, payload)
@@ -1516,6 +1518,7 @@ local function endRun(run, reason, declined)
 		return
 	end
 	run.Active = false
+	run.Paused = nil -- fin de course pendant une pause (depart du joueur) : FreezeStart compte deja le gel
 	local player = run.Player
 	local okStop, stopErr = pcall(function()
 		cancelFlight(run)
@@ -1771,6 +1774,7 @@ local function tryLeap(run, now)
 	if
 		not run.Active
 		or run.PendingRevive
+		or run.Paused
 		or run.Fall
 		or run.Flight
 		or now - run.LastLand < GameConfig.Flight.Cooldown
@@ -1926,6 +1930,10 @@ TameRemote.OnServerEvent:Connect(function(player, held)
 	if not run or not run.Active or run.Fall or run.PendingRevive then
 		return -- offre de seconde chance : course gelee, aucun geste (audit D4)
 	end
+	if run.Paused then
+		run.Held = held -- pause solo : l'etat du bouton suit, mais aucun saut (course gelee)
+		return
+	end
 	local now = os.clock()
 	if now - run.HoldWindow >= 1 then
 		run.HoldWindow, run.HoldCount = now, 0
@@ -1966,7 +1974,7 @@ end)
 -- en selle. Cadence : un saut au plus par vol, puis Flight.Cooldown apres l'atterrissage (tryLeap).
 JumpRemote.OnServerEvent:Connect(function(player)
 	local run = runs[player]
-	if not run or not run.Active or run.PendingRevive or run.JumpT or run.Flight then
+	if not run or not run.Active or run.PendingRevive or run.Paused or run.JumpT or run.Flight then
 		return
 	end
 	if tryLeap(run, os.clock()) then
@@ -2107,6 +2115,7 @@ local function stepRun(run, dt)
 	local player = run.Player
 	local data = DataService.data(player)
 	run.PerkClock += dt
+	run.RunClock = (run.RunClock or 0) + dt -- horloge de course jouee (pause solo : MinRunBetween)
 	local animal = animalOf(run, run.Animal)
 	local flying = run.Flight ~= nil
 	local flightEnd = nil
@@ -2221,7 +2230,14 @@ local function stepRun(run, dt)
 		end
 	end
 
-	run.Track:Animate(os.clock(), run.X, run.Z, dt, run.Flight and run.Flight.Speed or run.Speed) -- sauvages : 10-30 % de cette vitesse
+	-- horloge des sauvages : le temps de pause solo en est retire (aucun saut de position a la reprise)
+	run.Track:Animate(
+		os.clock() - (run.PauseTotal or 0),
+		run.X,
+		run.Z,
+		dt,
+		run.Flight and run.Flight.Speed or run.Speed
+	) -- sauvages : 10-30 % de cette vitesse
 	run.Track:Update(run.Z)
 	stepEat(run)
 	stepSeen(run, dt)
@@ -2355,10 +2371,95 @@ local function stepRun(run, dt)
 	end
 end
 
+-- PAUSE SOLO (PauseRules) : la course du joueur est gelee cote serveur. Le temps gele est retire de la duree de course
+-- (FreezeStart / FrozenTotal, comme l'offre « Continuer ? ») et de l'horloge des sauvages (PauseTotal). Reprise par un
+-- compte a rebours 3-2-1, toujours gele ; aucune protection a la reprise.
+local function pauseRun(run)
+	local obstacles = {}
+	for _, seg in ipairs(run.Track:LiveSegments()) do
+		for _, o in ipairs(seg.Obstacles) do
+			table.insert(obstacles, o)
+		end
+	end
+	local now = os.clock()
+	local ok, reason = PauseRules.canPause({
+		Active = run.Active,
+		Tutorial = run.Tutorial,
+		PendingRevive = run.PendingRevive ~= nil,
+		Paused = run.Paused ~= nil,
+		Used = run.PauseUsed or 0,
+		Flight = run.Flight ~= nil,
+		Fall = run.Fall ~= nil,
+		JumpT = run.JumpT ~= nil,
+		Switch = run.Switch ~= nil,
+		SinceLand = now - (run.LastLand or -math.huge),
+		Protect = run.Protect ~= nil,
+		Tantrum = run.Tantrum ~= nil,
+		AngerWarned = run.AngerWarned == true,
+		AngerFx = run.AngerFx ~= nil,
+		AngerThrow = run.AngerThrow ~= nil,
+		Boss = LionBoss.active(run.Boss),
+		RunClock = run.RunClock or 0,
+		LastResume = run.LastResume or 0,
+		Danger = PauseRules.dangerAhead(run.X, run.Z, run.Speed, obstacles),
+	})
+	if not ok then
+		UpdateRemote:FireClient(run.Player, "Pause", { State = "refused", Reason = reason })
+		return false
+	end
+	run.Paused = PauseRules.start(now)
+	run.PauseUsed = (run.PauseUsed or 0) + 1
+	run.FreezeStart = now -- le temps de pause n'est pas du temps de survie (Duration de fin de course)
+	run.Dir, run.Held = 0, false
+	pcall(AnimalRig.setState, run.Mount, "idle", 0)
+	UpdateRemote:FireClient(run.Player, "Pause", {
+		State = "paused",
+		Left = PauseRules.MaxPerRun - run.PauseUsed,
+		MaxPause = PauseRules.MaxPause,
+		TameRatio = run.Taming and Capture.ratio(run.Taming) or nil,
+	})
+	return true
+end
+
+local function stepPause(run)
+	local now = os.clock()
+	local event = PauseRules.step(run.Paused, now)
+	if event == "countdown" then
+		UpdateRemote:FireClient(run.Player, "Pause", { State = "countdown", Seconds = PauseRules.Countdown })
+	elseif event == "resume" then
+		local frozen = now - (run.FreezeStart or now)
+		run.FrozenTotal = (run.FrozenTotal or 0) + frozen
+		run.PauseTotal = (run.PauseTotal or 0) + frozen
+		run.FreezeStart, run.Paused = nil, nil
+		run.LastResume = run.RunClock or 0
+		UpdateRemote:FireClient(run.Player, "Pause", {
+			State = "running",
+			TameRatio = run.Taming and Capture.ratio(run.Taming) or nil,
+		})
+	end
+end
+
+PauseRemote.OnServerEvent:Connect(function(player, want)
+	if type(want) ~= "boolean" or not remoteAllowed(player, "Pause") then
+		return
+	end
+	local run = runs[player]
+	if not run or not run.Active then
+		return
+	end
+	if want then
+		pauseRun(run)
+	elseif run.Paused and PauseRules.requestResume(run.Paused, os.clock()) then
+		UpdateRemote:FireClient(player, "Pause", { State = "countdown", Seconds = PauseRules.Countdown })
+	end
+end)
+
 RunService.Heartbeat:Connect(function(deltaTime)
 	local dt = math.min(deltaTime, GameConfig.MaxStep)
 	for _, run in pairs(runs) do
-		if run.Active and run.PendingRevive then
+		if run.Active and run.Paused then
+			stepPause(run) -- pause solo : course gelee pour ce joueur seulement
+		elseif run.Active and run.PendingRevive then
 			if os.clock() >= run.PendingRevive.Deadline then
 				local reason = run.PendingRevive.Reason
 				run.PendingRevive = nil
@@ -2467,6 +2568,7 @@ local function startRun(player, mode)
 	run.CoinReviveUsed = 0
 	run.PendingRevive = nil
 	run.FreezeStart, run.FrozenTotal = nil, 0
+	run.Paused, run.PauseUsed, run.PauseTotal, run.RunClock, run.LastResume = nil, 0, 0, 0, 0
 	run.LastLand = -math.huge
 	run.Zone = Segments.zoneAt(0, run.Cfg)
 	run.ZoneLog = { { Zone = run.Zone, From = 0 } }

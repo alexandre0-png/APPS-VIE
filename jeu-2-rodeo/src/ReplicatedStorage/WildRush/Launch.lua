@@ -18,7 +18,7 @@ Launch.Flags = {
 	BOSS_LINE_PERMANENT = false, -- ligne « BOSS » permanente sous JOUER (sinon : seulement quand le boss est debloque)
 	SOON_ITEMS = false, -- articles « BIENTÔT » / « INDISPONIBLE » dans les boutiques
 	PURCHASE_BANNERS_IN_MISSIONS = false, -- bannieres d'achat (Mule, offre 7 jours) en tete des missions
-	PAUSE_BUTTON = false, -- bouton « II » en course : il n'ouvrait que le menu Roblox, la course continuait (pas de pause serveur)
+	PAUSE_BUTTON = true, -- bouton « II » en course : PAUSE SOLO validee par le serveur (remote Pause, PauseRules, reprise 3-2-1)
 	DIAGNOSTICS = true, -- RenderDiag / HubDiag dans la console Output (a couper a la derniere publication)
 }
 

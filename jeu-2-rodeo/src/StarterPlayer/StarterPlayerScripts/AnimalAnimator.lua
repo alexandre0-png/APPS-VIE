@@ -5,6 +5,9 @@
 -- ombre, au-dela pose figee sans ombre ; au plus 30 rigs animes (les plus proches). Le plan est recalcule 4 fois par seconde.
 -- Streaming (audit E6) : un rig recu sans ses articulations est recense a nouveau (au plus une fois par seconde).
 -- Surbrillances : HighlightBudget (limite Roblox de 31) demarre ici, sans nouvelle locale dans le script client.
+-- Atterrissage : attribut LOCAL « WRLand » (0..1, ecrit par RideFX sur la monture du joueur) : pattes flechies
+-- (LandingPose.crouch) et la cabre « buck » du rebond serveur remplacee par le galop (la compression doit se lire).
+-- Gel : AnimalAnimator.setFrozen(true) pendant la pause solo (les pattes ne galopent plus sur place).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +17,7 @@ local UserInputService = game:GetService("UserInputService")
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local AnimProfiles = require(WildRush:WaitForChild("AnimProfiles"))
 local AnimLod = require(WildRush:WaitForChild("AnimLod"))
+local LandingPose = require(WildRush:WaitForChild("LandingPose"))
 
 local AnimalAnimator = {}
 local TAG = "WRAnimal"
@@ -21,6 +25,11 @@ local PLAN_EVERY = 0.25
 local RESCAN_EVERY = 1
 
 local rigs = {} -- [model] = { Joints, Parts, Count, Next, Interval, Shadow, ScanT }
+local frozen = false
+
+function AnimalAnimator.setFrozen(on: boolean)
+	frozen = on == true
+end
 
 local function scan(model: Instance, rig)
 	local joints, parts, count = {}, {}, 0
@@ -106,6 +115,9 @@ function AnimalAnimator.start()
 	local maxFull = AnimLod.maxFull(UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
 	local planT = 0
 	RunService.RenderStepped:Connect(function()
+		if frozen then
+			return -- pause solo : poses figees
+		end
 		local t = os.clock()
 		if t >= planT then
 			planT = t + PLAN_EVERY
@@ -114,17 +126,29 @@ function AnimalAnimator.start()
 		for model, rig in pairs(rigs) do
 			if rig.Interval and t >= rig.Next and model.Parent ~= nil then
 				rig.Next = t + rig.Interval
+				local land = model:GetAttribute("WRLand")
+				local state = model:GetAttribute("AnimState") or "idle"
+				local crouch = nil
+				if type(land) == "number" and land > 0 then
+					crouch = LandingPose.crouch(land)
+					if state == "buck" then
+						state = "run"
+					end
+				end
 				local pose = AnimProfiles.pose(
 					model:GetAttribute("AnimSpecies") or "Buffalo",
-					model:GetAttribute("AnimState") or "idle",
+					state,
 					t,
 					model:GetAttribute("AnimSpeed") or 0,
 					model:GetAttribute("AnimSeed") or 0
 				)
 				for group, joint in pairs(rig.Joints) do
 					local p = pose[group]
+					local c = crouch and crouch[group] or 0
 					if p then
-						joint.Transform = CFrame.Angles(p.rx, p.ry, p.rz)
+						joint.Transform = CFrame.Angles(p.rx + c, p.ry, p.rz)
+					elseif c ~= 0 then
+						joint.Transform = CFrame.Angles(c, 0, 0)
 					end
 				end
 			end

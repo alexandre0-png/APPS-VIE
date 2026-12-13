@@ -1575,6 +1575,7 @@ do
 		"HubMenu",
 		"AlbumUI",
 		"TameRing",
+		"PauseUI",
 	}) do
 		local inst = Inst.new("ModuleScript")
 		inst.Name = name
@@ -1863,15 +1864,64 @@ do
 			UpdateRemote.OnClientEvent:Fire("Hud", { Distance = 453, Coins = 12, Anger = 0 }) -- remet la base du test suivant
 			advance(0.05)
 			local pauseBtn = gui:FindFirstChild("PauseButton")
+			-- pause solo (PauseRules) : le bouton est VISIBLE en course depuis que le serveur gele la course (avant : masque)
 			check(
-				"vue v3 : bouton pause « II » place en haut a droite, MASQUE en sortie (PAUSE_BUTTON = false, pas de pause serveur)",
+				"vue v3 : bouton pause « II » place en haut a droite, visible en course (pause solo serveur)",
 				pauseBtn ~= nil
-					and pauseBtn.Visible == false
+					and pauseBtn.Visible == true
 					and pauseBtn.Text == "II"
 					and pauseBtn.Position.X.Offset > 600
 					and pauseBtn.Position.X.Offset + pauseBtn.Size.X.Offset <= 800
 					and pauseBtn.Position.Y.Offset >= 58
 			)
+			-- PAUSE SOLO cote client (mocks) : « II » = seule demande Pause(true) ; l'ecran suit les etats du serveur
+			do
+				local warnPause = #warnings
+				local pauseLog = rawget(Remotes.Pause, "_firedServer")
+				local p0 = #pauseLog
+				pauseBtn.Activated:Fire()
+				advance(0.05)
+				check("pause : « II » envoie Pause(true) au serveur", #pauseLog == p0 + 1 and pauseLog[#pauseLog][1] == true)
+				local veil = gui:FindFirstChild("PauseVeil")
+				check("pause : aucun voile tant que le serveur n'a pas accepte", veil ~= nil and veil.Visible == false)
+				UpdateRemote.OnClientEvent:Fire("Pause", { State = "refused", Reason = "danger" })
+				advance(0.05)
+				local msg = gui:FindFirstChild("Message")
+				check(
+					"pause : refus serveur = message court, course non gelee",
+					veil.Visible == false and msg.Visible == true and msg.Text == "Obstacle trop proche !"
+				)
+				UpdateRemote.OnClientEvent:Fire("Pause", { State = "paused", Left = 2 })
+				advance(0.05)
+				local resumeBtn = veil:FindFirstChild("ResumeButton")
+				check(
+					"pause : voile, « PAUSE », pauses restantes, REPRENDRE ; bouton « II » cache",
+					veil.Visible == true
+						and veil:FindFirstChild("PauseTitle").Visible == true
+						and veil:FindFirstChild("PauseInfo").Text == "Pauses restantes : 2"
+						and resumeBtn.Visible == true
+						and pauseBtn.Visible == false
+				)
+				resumeBtn.Activated:Fire()
+				advance(0.05)
+				check("pause : REPRENDRE envoie Pause(false)", pauseLog[#pauseLog][1] == false)
+				UpdateRemote.OnClientEvent:Fire("Pause", { State = "countdown", Seconds = 3 })
+				advance(0.05)
+				local digit = veil:FindFirstChild("PauseCountdown")
+				local d3 = digit.Text
+				advance(1.1)
+				local d2 = digit.Text
+				advance(1.0)
+				local d1 = digit.Text
+				check(
+					"pause : compte a rebours 3-2-1, course toujours voilee",
+					d3 == "3" and d2 == "2" and d1 == "1" and veil.Visible == true and resumeBtn.Visible == false
+				)
+				UpdateRemote.OnClientEvent:Fire("Pause", { State = "running" })
+				advance(0.05)
+				check("pause : reprise = voile retire, « II » de retour", veil.Visible == false and pauseBtn.Visible == true)
+				check("pause : aucune erreur client", #warnings == warnPause)
+			end
 			-- camera : derriere (+Z), tres au-dessus, regard vers l'avant (-Z) et vers le bas
 			renderSteps.WildRushCamera(1 / 60)
 			local rootPos = alice.Character.HumanoidRootPart.Position
@@ -2415,6 +2465,67 @@ do
 				"cavalier : pose assise appliquee aux Motor6D (cuisses en avant)",
 				hip ~= nil and hip ~= roblox.CFrame.new()
 			)
+			-- ATTERRISSAGE EN SELLE (LandingPose, client seul) : « Cannon » du serveur -> la monture s'ecrase et revient, le
+			-- cavalier s'enfonce puis rebondit, pattes du rig flechies (attribut LOCAL WRLand), poussiere legere, camera stable
+			do
+				local warnLand = #warnings
+				local fxFolder = workspace:FindFirstChild("WildRushFX")
+				local function dustCount()
+					local n = 0
+					for _, c in ipairs(fxFolder and fxFolder:GetChildren() or {}) do
+						if c.Name == "LandDust" then
+							n += 1
+						end
+					end
+					return n
+				end
+				local dust0 = dustCount()
+				local tL = now
+				local baseMountY = rideMount:GetPivot().Position.Y
+				local baseRootY = root.Position.Y
+				UpdateRemote.OnClientEvent:Fire("Cannon", {
+					Pos = roblox.Vector3.new(x0, seatServer, z0),
+					Mounted = true,
+					Animal = rawget(rideMount, "_attrs").AnimalName,
+				})
+				local minMount, minRoot, maxRootAfter = 1e9, 1e9, -1e9
+				local sawLandAttr, maxCamDy, maxDust = false, 0, 0
+				local lastCamY = nil
+				local lastN = now
+				for frame = 1, 75 do
+					now += 1 / 60
+					if now >= nextReplication then
+						nextReplication += 1 / 20
+						local z = z0 - 30 * (now - t0)
+						root.CFrame = roblox.CFrame.new(x0, seatServer, z)
+						rideMount:PivotTo(roblox.CFrame.new(x0, 0, z))
+					end
+					renderSteps.WildRushRide(now - lastN)
+					renderSteps.WildRushCamera(now - lastN)
+					lastN = now
+					minMount = math.min(minMount, rideMount:GetPivot().Position.Y)
+					minRoot = math.min(minRoot, root.Position.Y)
+					if now - tL > 0.2 and now - tL < 0.5 then
+						maxRootAfter = math.max(maxRootAfter, root.Position.Y)
+					end
+					sawLandAttr = sawLandAttr or (rawget(rideMount, "_attrs").WRLand or 0) > 0
+					maxDust = math.max(maxDust, dustCount() - dust0)
+					local cy = workspace.CurrentCamera.CFrame.Position.Y
+					if lastCamY and frame > 1 then
+						maxCamDy = math.max(maxCamDy, math.abs(cy - lastCamY))
+					end
+					lastCamY = cy
+				end
+				local endMount = rideMount:GetPivot().Position.Y
+				check("atterrissage : la monture s'ecrase (descend de 0.25 a 0.8 stud)", baseMountY - minMount > 0.25 and baseMountY - minMount < 0.8)
+				check("atterrissage : le cavalier s'enfonce plus que la monture (recul)", baseRootY - minRoot > baseMountY - minMount)
+				check("atterrissage : rebond du cavalier (remonte au-dessus de son point bas)", maxRootAfter > minRoot + 0.3)
+				check("atterrissage : la monture revient a sa hauteur (fin de l'animation)", math.abs(endMount - baseMountY) < 0.05)
+				check("atterrissage : pattes du rig flechies (WRLand local) puis attribut retire", sawLandAttr and rawget(rideMount, "_attrs").WRLand == nil)
+				check("atterrissage : poussiere legere (1 a 8 cubes)", maxDust >= 1 and maxDust <= 8)
+				check("atterrissage : camera stable (aucun saut vertical > 0.02 stud par image)", maxCamDy < 0.02)
+				check("atterrissage : aucune erreur", #warnings == warnLand)
+			end
 			-- sans joints R15 (R6) : aucune erreur, la pose n'est tout simplement pas appliquee
 			for _, motor in pairs(motors) do
 				motor.Parent = nil
