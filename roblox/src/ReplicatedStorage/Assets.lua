@@ -41,14 +41,24 @@ end
 
 -- Met un modèle à la hauteur cible (studs) d'après GetExtentsSize, puis REMESURE : la hauteur obtenue doit être à ±10 % de la cible (deux corrections
 -- au plus). Retourne (true, hauteur) ou (false, raison) : l'appelant ne pose alors pas le modèle (repli procédural), jamais d'échelle 1 brute.
-function Assets.fitHeight(model, target)
+-- LOT TAILLE : `measure` facultatif = function(model) -> (x, y, z) ; Assets.worldBox pour les pets (boîte ALIGNÉE SUR LE MONDE). Sans lui : GetExtentsSize
+-- (inchangé pour le décor). Cause racine des pets géants : sans PrimaryPart, GetExtentsSize s'aligne sur une pièce CHOISIE PAR ROBLOX ; une pièce de
+-- maillage qui porte la rotation de l'import FBX (axe Z de Blender) fait mesurer la PROFONDEUR comme hauteur : un pet élancé (manchot, hibou,
+-- poussin, lapin aux oreilles longues) était mis à 1,7 stud de profondeur, donc 3 à 7 studs de haut dans le monde, et le garde-fou mesurait dans le même repère.
+function Assets.fitHeight(model, target, measure)
 	local ok, res = pcall(function()
 		if type(target) ~= "number" or target ~= target or target <= 0 or target > 1000 then
 			error("hauteur cible invalide")
 		end
 		local height
 		for _ = 1, 3 do
-			local e = model:GetExtentsSize()
+			local e
+			if measure then
+				local mx, my, mz = measure(model)
+				e = { X = mx, Y = my, Z = mz }
+			else
+				e = model:GetExtentsSize()
+			end
 			height = e and e.Y
 			if type(height) ~= "number" or height ~= height or height < 0.05 or height > 1e6 then
 				error("mesure impossible")
@@ -58,8 +68,13 @@ function Assets.fitHeight(model, target)
 			end
 			model:ScaleTo(model:GetScale() * target / height)
 		end
-		local e = model:GetExtentsSize()
-		height = e and e.Y
+		if measure then
+			local _, my = measure(model)
+			height = my
+		else
+			local e = model:GetExtentsSize()
+			height = e and e.Y
+		end
 		if type(height) ~= "number" or math.abs(height - target) > 0.1 * target then
 			error("hauteur hors tolérance")
 		end
@@ -159,11 +174,40 @@ local function extents(model)
 	return x, y, z
 end
 
--- Applique le garde-fou à un modèle déjà mis à l'échelle : mesure (GetExtentsSize), réduit RELATIVEMENT (GetScale() * f) si un plafond est dépassé,
--- REMESURE et vérifie (à 2 % près). Réduction plus forte que lim.minFactor (défaut GUARD.minFactor) ou mesure absurde : refus, le modèle n'est pas
--- touché et l'appelant le détruit (repli procédural). Retourne (true, facteur appliqué) ou (false, raison). Ne lève jamais d'erreur.
-function Assets.clampModel(model, lim)
-	local x, y, z = extents(model)
+-- LOT TAILLE : boîte englobante ALIGNÉE SUR LES AXES DU MONDE d'un modèle (x, y, z en studs) : GetBoundingBox suit le repère du PIVOT ; Assets.alignPivot
+-- l'a remis sur les axes du monde (PrimaryPart retiré). Sans GetBoundingBox (faux modèles des tests) : GetExtentsSize. nil si illisible.
+function Assets.worldBox(model)
+	local ok, x, y, z = pcall(function()
+		if model.GetBoundingBox then
+			local _, size = model:GetBoundingBox()
+			return size.X, size.Y, size.Z
+		end
+		local e = model:GetExtentsSize()
+		return e.X, e.Y, e.Z
+	end)
+	if not ok then
+		return nil
+	end
+	return x, y, z
+end
+
+-- LOT TAILLE : retire le PrimaryPart et pose le pivot au centre de la boîte, ALIGNÉ SUR LES AXES DU MONDE (rotation de l'import ignorée) : toutes les mesures
+-- suivantes (worldBox, fitHeight, clampModel) donnent la vraie hauteur à l'écran. Retourne true si fait. Ne lève jamais d'erreur.
+function Assets.alignPivot(model)
+	return (pcall(function()
+		model.PrimaryPart = nil
+		local box = model:GetBoundingBox()
+		model.WorldPivot = CFrame.new(box.Position)
+	end))
+end
+
+-- Applique le garde-fou à un modèle déjà mis à l'échelle : mesure (GetExtentsSize, ou `measure` : Assets.worldBox pour les pets), réduit RELATIVEMENT
+-- (GetScale() * f) si un plafond est dépassé, REMESURE et vérifie (à 2 % près). Réduction plus forte que lim.minFactor (défaut GUARD.minFactor) ou mesure
+-- absurde : refus, le modèle n'est pas touché et l'appelant le détruit (repli procédural). Retourne (true, facteur appliqué) ou (false, raison).
+-- Ne lève jamais d'erreur.
+function Assets.clampModel(model, lim, measure)
+	local measureFn = measure or extents
+	local x, y, z = measureFn(model)
 	local f = Assets.clampFactor(x, y, z, lim)
 	if f == nil then
 		return false, "mesure absurde"
@@ -181,7 +225,7 @@ function Assets.clampModel(model, lim)
 	if not okS then
 		return false, "mise à l'échelle impossible"
 	end
-	local x2, y2, z2 = extents(model)
+	local x2, y2, z2 = measureFn(model)
 	local f2 = Assets.clampFactor(x2, y2, z2, lim)
 	if f2 == nil or f2 < 0.98 then
 		return false, "plafond non respecté après réduction"
@@ -189,12 +233,13 @@ function Assets.clampModel(model, lim)
 	return true, f
 end
 
--- Plafonds d'un pet de hauteur cible h (studs) et de plafond d'espèce cap : hauteur <= max(cap, h) x 1,1 ; emprise <= min(3 h, 2 cap). Pur, testé.
+-- Plafonds d'un pet de hauteur cible h (studs) et de plafond cap (espèce, rareté, contexte) : hauteur <= max(cap, h) (lot taille : plus de marge de 10 %,
+-- le plafond est ABSOLU) ; emprise <= min(3 h, 2 cap). Pur, testé.
 function Assets.petLimits(h, cap)
 	local G = Assets.GUARD
 	local hh = (finite(h) and h > 0) and h or 2
 	local cc = (finite(cap) and cap > 0) and cap or hh
-	return { maxHeight = math.max(cc, hh) * 1.1, maxSpan = math.min(hh * G.petSpanRatio, math.max(cc, hh) * G.petSpanCapK) }
+	return { maxHeight = math.max(cc, hh), maxSpan = math.min(hh * G.petSpanRatio, math.max(cc, hh) * G.petSpanCapK) }
 end
 
 -- Plafonds d'une pose de décor : par hauteur (height) ou par longueur (length = plus grande arête horizontale). Pur, testé.

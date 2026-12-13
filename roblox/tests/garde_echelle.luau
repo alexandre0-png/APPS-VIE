@@ -74,21 +74,21 @@ return function(env)
 
 	suite("Garde-fou d'échelle : plafonds des pets et des poses de décor")
 	T.p = AM.petLimits(1.7, 3.4)
-	check("Pet commun (1,7) : hauteur <= 3,74, emprise <= 5,1", near(T.p.maxHeight, 3.74) and near(T.p.maxSpan, 5.1))
+	check("Pet commun (1,7, plafond 3,4) : hauteur <= 3,4 (plafond ABSOLU, lot taille : plus de marge de 10 %), emprise <= 5,1", near(T.p.maxHeight, 3.4) and near(T.p.maxSpan, 5.1))
 	T.p = AM.petLimits(3.4, 3.4)
-	check("Pet colossal (3,4) : emprise <= 2 x plafond = 6,8 (jamais plus large que 1,4 joueur)", near(T.p.maxSpan, 6.8) and near(T.p.maxHeight, 3.74))
+	check("Pet colossal (3,4) : emprise <= 2 x plafond = 6,8 (jamais plus large que 1,4 joueur), hauteur <= 3,4", near(T.p.maxSpan, 6.8) and near(T.p.maxHeight, 3.4))
 	T.allOk = true
 	for idx = 1, #Config.PETS do
 		local cap = Config.petHeightCap(idx)
 		for s = 1, #Config.SIZES do
 			local h = Config.petTargetHeight(Config.PETS[idx].tier, Config.SIZES[s].scale, idx)
 			local l = AM.petLimits(h, cap)
-			if l.maxSpan > 2 * Config.Assets.targetHeights.petHard + 1e-9 or l.maxHeight > Config.Assets.targetHeights.petHard * 1.1 + 1e-9 or l.maxSpan < h then
+			if l.maxSpan > 2 * Config.Assets.targetHeights.petHard + 1e-9 or l.maxHeight > Config.Assets.targetHeights.petHard + 1e-9 or l.maxSpan < h then
 				T.allOk = false
 			end
 		end
 	end
-	check("Toutes les espèces x toutes les tailles : emprise <= 2 x petHard (6,8), hauteur <= petHard x 1,1, jamais sous la hauteur cible", T.allOk)
+	check("Toutes les espèces x toutes les tailles : emprise <= 2 x petHard (6,8), hauteur <= petHard, jamais sous la hauteur cible", T.allOk)
 	check("Pose par hauteur : hauteur <= 1,1 h, emprise <= 8 h (massif de fleurs livré : 4,2 h, accepté)", near(AM.placeLimits(2, nil).maxSpan, 16) and near(AM.placeLimits(2, nil).maxHeight, 2.2)
 		and AM.clampFactor(5, 1.2, 4.4, AM.placeLimits(1.2, nil)) == 1)
 	check("Pose par longueur : emprise <= 1,1 L, hauteur <= 4 L ; colisée 70,8 x 21 accepté tel quel", near(AM.placeLimits(nil, 10).maxSpan, 11) and near(AM.placeLimits(nil, 10).maxHeight, 40)
@@ -129,7 +129,7 @@ return function(env)
 
 	suite("Aucune échelle ABSOLUE : ScaleTo(k) sans GetScale (pet suiveur géant)")
 	T.b = fs.readFile("roblox/src/ServerScriptService/Builder.lua")
-	check("Pet suiveur : ScaleTo(GetScale() x 0,45), plus ScaleTo(0.45)", string.find(T.b, "model:ScaleTo(model:GetScale() * 0.45)", 1, true) ~= nil and string.find(T.b, "model:ScaleTo(0.45)", 1, true) == nil)
+	check("Pet suiveur : ScaleTo(GetScale() x followerK = 0,45), plus ScaleTo(0.45)", string.find(T.b, "model:ScaleTo(model:GetScale() * Config.PET_CEILING.followerK)", 1, true) ~= nil and Config.PET_CEILING.followerK == 0.45 and string.find(T.b, "model:ScaleTo(0.45)", 1, true) == nil)
 	-- simulation du bug : FBX de 30 studs, ramené à 1,7 par fitHeight (échelle 1,7 / 30), puis suiveur
 	T.m = fake(10, 30, 12)
 	T.m:ScaleTo(1.7 / 30)
@@ -162,4 +162,122 @@ return function(env)
 	T.cl = fs.readFile("roblox/src/StarterPlayerScripts/Client.client.lua")
 	check("PNJ (client) : de 1/200 à 200 et arête finale <= 30 studs, sinon PNJ procédural (avant : f < 0,05 laissait un FBX 100 fois trop grand)",
 		string.find(T.cl, "f > 0.005 and f < 200 and math.max(size.X, size.Y, size.Z) * f <= 30", 1, true) ~= nil and string.find(T.cl, "if not sized then", 1, true) ~= nil)
+
+	---------------------------------------------------------------- LOT TAILLE : plafonds par contexte (retour Studio « pets beaucoup trop grands »)
+	suite("Lot taille : plafonds absolus par contexte (joueur R15 = 5 studs)")
+	local HL = load("roblox/src/ReplicatedStorage/HouseLayout.lua", "HouseLayout")
+	local P = Config.Assets.targetHeights.player
+	check("Plafonds : posé Commun 2,7 (54 %) -> Mythique et au-delà 3,4 (68 %) <= 3,5 (70 %) ; monde/suiveur Commun 2,7 -> 4 (80 %)",
+		near(Config.petCeiling("base", 1), 2.7) and near(Config.petCeiling("base", 6), 3.4) and near(Config.petCeiling("base", 10), 3.4) and Config.petCeiling("base", 10) <= 0.7 * P
+			and near(Config.petCeiling("world", 1), 2.7) and near(Config.petCeiling("follower", 10), 4) and near(Config.petCeiling("world", 6), 4) and Config.petCeiling("base", 3) < Config.petCeiling("base", 4))
+	T.ctx = { base = 0, follower = 0, commonBase = 0, commonFollower = 0, evo = 0 }
+	T.ctxOk, T.why = true, ""
+	for idx = 1, #Config.PETS do
+		local def = Config.PETS[idx]
+		local prevH = 0
+		for _, s in ipairs(Config.SIZE_ORDER) do
+			local sc = Config.SIZES[s].scale
+			local hb, hf = Config.petHeight("base", idx, sc), Config.petHeight("follower", idx, sc)
+			local he = Config.petHeight("base", idx, sc, 2)
+			T.ctx.base, T.ctx.follower, T.ctx.evo = math.max(T.ctx.base, hb), math.max(T.ctx.follower, hf), math.max(T.ctx.evo, he)
+			if def.tier == 1 then
+				T.ctx.commonBase, T.ctx.commonFollower = math.max(T.ctx.commonBase, hb), math.max(T.ctx.commonFollower, hf)
+			end
+			if hb > Config.petCeiling("base", def.tier) + 1e-9 or he > Config.petCeiling("base", def.tier) + 1e-9 or hf > Config.petCeiling("follower", def.tier) + 1e-9 then
+				T.ctxOk, T.why = false, def.name .. " " .. Config.SIZES[s].name .. " au-dessus du plafond"
+			end
+			if hb <= prevH + 1e-9 then
+				T.ctxOk, T.why = false, def.name .. " : ordre des tailles perdu"
+			end
+			prevH = hb
+		end
+	end
+	check(string.format("%d espèces x 6 tailles x 2 formes : posé <= plafond de rareté (max %.2f studs = %d %% du joueur, <= 70 %%), forme 2 <= plafond (max %.2f), ordre des tailles conservé%s",
+		#Config.PETS, T.ctx.base, math.floor(T.ctx.base / P * 100 + 0.5), T.ctx.evo, T.ctxOk and "" or " : " .. T.why), T.ctxOk and T.ctx.base <= 0.7 * P + 1e-9 and T.ctx.evo <= 0.7 * P + 1e-9)
+	check(string.format("Communs : posé <= 2,7 (max %.2f = %d %%), suiveur <= 55 %% (max %.2f) ; tout suiveur <= 80 %% (max %.2f)", T.ctx.commonBase, math.floor(T.ctx.commonBase / P * 100 + 0.5), T.ctx.commonFollower, T.ctx.follower),
+		T.ctx.commonBase <= 0.55 * P + 1e-9 and T.ctx.commonFollower <= 0.55 * P + 1e-9 and T.ctx.follower <= 0.8 * P + 1e-9)
+	check("Taille Normale et proportions entre raretés inchangées (Commun 1,7, Divin 2,5) ; espèces larges toujours <= 3,2", near(Config.petHeight("base", 1, 1), 1.7)
+		and near(Config.petTargetHeight(10, 1), 2.5) and Config.petHeightCap(1) <= 2.7 + 1e-9)
+
+	suite("Lot taille : cause racine (mesure dans le repère d'une pièce tournée par l'import FBX)")
+	-- Faux modèle « importé » : GetExtentsSize s'aligne sur une pièce tournée de 90° (Y = profondeur du monde) ; GetBoundingBox (pivot aligné) donne
+	-- la vraie boîte. Manchot : 1 de large, 2 de haut, 1 de profondeur.
+	local function imported(w, h, d)
+		local m = { w = w, h = h, d = d, k = 1 }
+		function m.GetExtentsSize(self)
+			return { X = self.w * self.k, Y = self.d * self.k, Z = self.h * self.k }
+		end
+		function m.GetBoundingBox(self)
+			return nil, { X = self.w * self.k, Y = self.h * self.k, Z = self.d * self.k }
+		end
+		function m.GetScale(self)
+			return self.k
+		end
+		function m.ScaleTo(self, k)
+			self.k = k
+		end
+		return m
+	end
+	T.old = imported(10, 20, 10)
+	AM.fitHeight(T.old, 1.7)
+	AM.clampModel(T.old, AM.petLimits(1.7, 3.4))
+	T.oldH = select(2, T.old:GetBoundingBox()).Y
+	T.new = imported(10, 20, 10)
+	T.okN = AM.fitHeight(T.new, 1.7, AM.worldBox)
+	AM.clampModel(T.new, AM.petLimits(1.7, 2.7), AM.worldBox)
+	T.newH = select(2, T.new:GetBoundingBox()).Y
+	check(string.format("Manchot Commun importé couché : ancien calcul %.2f studs à l'écran (profondeur mise à 1,7), nouveau %.2f (hauteur réelle)", T.oldH, T.newH), near(T.oldH, 3.4) and T.okN == true and near(T.newH, 1.7, 1e-3))
+	T.big = imported(4, 30, 4)
+	AM.fitHeight(T.big, 2.89, AM.worldBox)
+	AM.clampModel(T.big, AM.petLimits(2.7, 2.7), AM.worldBox)
+	check("Plafond absolu après coup : modèle posé à 2,89 (au-dessus du plafond 2,7) ramené à 2,7", near(select(2, T.big:GetBoundingBox()).Y, 2.7, 1e-3))
+	check("Assets.worldBox : boîte alignée (GetBoundingBox), repli GetExtentsSize, illisible -> nil", select(2, AM.worldBox(imported(1, 2, 3))) == 2 and select(2, AM.worldBox(fake(1, 5, 1))) == 5
+		and AM.worldBox({ GetBoundingBox = function() error("x") end }) == nil)
+	T.cp = string.find(T.b, "local function customPet", 1, true)
+	T.cpBody = T.cp and string.sub(T.b, T.cp, (string.find(T.b, "\nend\n", T.cp, true) or #T.b)) or ""
+	T.iA, T.iF = string.find(T.cpBody, "AssetsMod.alignPivot(clone)", 1, true), string.find(T.cpBody, "AssetsMod.fitHeight(clone, height, AssetsMod.worldBox)", 1, true)
+	check("Builder (customPet) : pivot aligné et orientation corrigée AVANT la mesure ; hauteur et garde-fou sur la boîte alignée", T.iA ~= nil and T.iF ~= nil and T.iA < T.iF
+		and string.find(T.cpBody, "AssetsMod.petLimits(height, Config.petHeightCap(petIdx)), AssetsMod.worldBox)", 1, true) ~= nil)
+	check("Builder : pet procédural mesuré et plafonné (avant : aucune mesure), forme 2 revérifiée pour tous, suiveur plafonné (Config.petCeiling follower)",
+		string.find(T.b, "local okC, fC = AssetsMod.clampModel(model, AssetsMod.petLimits(", 1, true) ~= nil and string.find(T.b, "AssetsMod.petLimits(cap, cap), AssetsMod.worldBox)", 1, true) ~= nil
+			and string.find(T.b, 'maxHeight = Config.petCeiling("follower", def and def.tier or 1) }, AssetsMod.worldBox)', 1, true) ~= nil)
+	-- pire cas procédural (oreilles longues 2,15 R au-dessus, pieds 1,15 R dessous ; tentacules 1,8 R ; auréole) : R = 0,9 x (taille / Normal) x échelle d'espèce
+	T.worst = 0
+	for idx = 1, #Config.PETS do
+		local def = Config.PETS[idx]
+		local R = 0.9 * (Config.petTargetHeight(def.tier, 1.7, idx) / Config.petTargetHeight(def.tier, 1, idx)) * math.min(math.max(def.scale or 1, 0.7), 1.3)
+		local h = 3.8 * R
+		local fC = math.min(1, Config.petHeightCap(idx) / h)
+		T.worst = math.max(T.worst, h * fC)
+	end
+	check(string.format("Pet procédural Colossal (pire forme 3,8 R) : ramené sous le plafond de rareté (max %.2f studs ; sans plafond : jusqu'à ~7,5)", T.worst), T.worst <= 3.4 + 1e-9)
+	T.hp = load("roblox/src/ReplicatedStorage/Hatch3DPlan.lua", "Hatch3DPlan")
+	check("Éclosion (cadrée par sa caméra) : hauteur 2,6 x taille bornée [0,7 ; 1,4] -> <= 3,64 studs, emprise <= 3 h", type(T.hp.PET_HEIGHT) == "number" and T.hp.PET_HEIGHT * 1.4 <= 3.64 + 1e-9)
+	check("Combat (ViewportFrame cadré) : hauteur bornée par BattleLayout [MODEL_MIN_H ; MODEL_MAX_H]", type(BL.MODEL_MAX_H) == "number" and BL.MODEL_MAX_H <= 6)
+
+	suite("Lot taille : Parc des pets (HouseLayout.park, pur) et signalétique")
+	T.pads = {}
+	for i = 1, 20 do
+		local col, row = (i - 1) % 5, (i - 1) // 5
+		T.pads[i] = { x = -18 + col * 9, z = -4 + row * 9 }
+	end
+	T.floor = { x0 = -22, x1 = 22, z0 = 10, z1 = 30 }
+	T.pk = HL.park(T.pads, T.floor, 30, 32)
+	check("Maison au fond : 10 emplacements dehors (Parc), 10 dans la maison (compagnons) ; barrière arrêtée devant la façade", T.pk ~= nil and #T.pk.outside == 10 and #T.pk.inside == 10 and T.pk.z1 <= 10 and T.pk.z0 <= -8 and T.pk.x0 <= -22 and T.pk.x1 >= 22)
+	T.pk2 = HL.park(T.pads, nil, 30, 32)
+	check("Sans maison (enclos, château) : un seul parc autour des 20 emplacements, borné à la dalle", T.pk2 ~= nil and #T.pk2.outside == 20 and T.pk2.z1 <= 31.5 and T.pk2.x1 <= 29.5)
+	check("Moins de 2 emplacements dehors, ou entrées invalides : pas de barrière (nil)", HL.park({ [1] = { x = 0, z = 20 } }, T.floor, 30, 32) == nil and HL.park(nil) == nil and HL.park({ { x = 0 / 0, z = 1 } }) == nil)
+	T.side = { [1] = { x = 0, z = 15 }, [2] = { x = 26, z = 15 }, [3] = { x = 26, z = 24 } }
+	check("Emplacements à côté de la maison (barrière impossible sans couper la façade) : nil, panneau seul", HL.park(T.side, T.floor, 30, 32) == nil)
+	check("Builder.petPark : barrière sans collision ni requête ni contact (aucun emplacement déplacé), panneau « 🐾 Parc des pets », appelée par baseUpgrade",
+		string.find(T.b, "function Builder.petPark", 1, true) ~= nil and string.find(T.b, "CanCollide = false, CanQuery = false, CanTouch = false }, folder)", 1, true) ~= nil
+			and string.find(T.b, "Parc des pets", 1, true) ~= nil and string.find(T.b, "made += Builder.petPark(folder, cf0, level, parkPads, parkFloor, halfX, backZ)", 1, true) ~= nil)
+
+	suite("Lot taille : œufs du carrousel à la vraie forme")
+	T.ca = string.find(T.b, "function Builder.carousel", 1, true)
+	T.caBody = T.ca and string.sub(T.b, T.ca, (string.find(T.b, "\nend\n", T.ca, true) or #T.b)) or ""
+	check("Carrousel : modèle Blender de la rareté (dressEgg, comme Builder.egg), sinon UNE Part ovale (SpecialMesh sphère 2,4 x 3,2) ; plus de Part « Ball » ; aucune PointLight ; reconstruit à l'arrivée des modèles",
+		string.find(T.caBody, "if dress == true and dressEgg(egg, t) then", 1, true) ~= nil and string.find(T.b, "Builder.carousel(world, true)", 1, true) ~= nil and string.find(T.caBody, "PartType.Ball", 1, true) == nil and string.find(T.caBody, "PointLight", 1, true) == nil
+			and string.find(T.caBody, "Vector3.new(2.4, 3.2, 2.4)", 1, true) ~= nil
+			and string.find(fs.readFile("roblox/src/ServerScriptService/Main.server.lua"), "pcall(Builder.refreshCarousel)", 1, true) ~= nil)
 end

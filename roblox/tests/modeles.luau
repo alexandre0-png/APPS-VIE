@@ -133,8 +133,8 @@ return function(env)
 		end
 	end
 	check("Aucun bosquet ni plante sur un chemin, dans l'eau ou hors de la carte" .. T.placeBad, T.placeBad == "" and T.got > 20)
-	check("Chaque bosquet a ses emplacements (2 mixtes, 2 pins, 1 sakura, 1 clairière, 1 lisière)", #(T.plan.byFam.grove_mixed or {}) == 2 and #(T.plan.byFam.grove_pine or {}) == 2
-		and #(T.plan.byFam.grove_sakura or {}) == 1 and #(T.plan.byFam.clearing or {}) == 1 and #(T.plan.byFam.forest_border or {}) == 1)
+	check("Chaque bosquet a ses emplacements (REFONTE V3, carte compacte : 1 mixte, 1 pin, 1 sakura, 1 clairière ; lisière retirée)", #(T.plan.byFam.grove_mixed or {}) == Data.families.grove_mixed.count and #(T.plan.byFam.grove_pine or {}) == Data.families.grove_pine.count
+		and #(T.plan.byFam.grove_sakura or {}) == 1 and #(T.plan.byFam.clearing or {}) == 1 and T.plan.byFam.forest_border == nil and Data.retired.forest_border ~= nil and Data.families.grove_mixed.count >= 1)
 	T.overlap = false
 	for i, a in ipairs(T.plan.slots) do
 		for j, b in ipairs(T.plan.slots) do
@@ -176,12 +176,12 @@ return function(env)
 		and HubShop.MAX_PARTS.price_sign >= T.HM.price_sign and HubShop.MAX_PARTS.egg_crate >= T.HM.egg_crate and HubShop.MAX_PARTS.stall >= T.HM.stall)
 	T.L = HubShop.layout(Config)
 	T.hubCost = T.HM.egg_shop + #T.L.displays * (T.HM.egg_display + T.HM.price_sign) + #T.L.crates * T.HM.egg_crate + #T.L.stalls * T.HM.stall
-	check("Boutique + 5 présentoirs + 5 panneaux + 2 caisses + 3 étals : coût mesuré " .. T.hubCost .. " Parts <= budget " .. Config.Assets.hubShopBudgetParts, T.hubCost <= Config.Assets.hubShopBudgetParts and #T.L.displays == 5 and #T.L.stalls == 3)
+	check("Boutique + 5 présentoirs + 5 panneaux + 2 caisses + 3 étals : coût mesuré " .. T.hubCost .. " Parts <= budget " .. Config.Assets.hubShopBudgetParts, T.hubCost <= Config.Assets.hubShopBudgetParts and #T.L.displays == 5 and #T.L.stalls == #(Config.Map2.stalls or {})) -- REFONTE V3 : plus d'étals décoratifs
 	T.worst2 = T.worst + Config.Assets.hubShopBudgetParts
 	check("Mobile : pire cas de la carte avec bosquets ET boutique <= 7000 (" .. T.worst2 .. ")", T.worst2 <= Config.Map.totalBudgetParts)
-	local hl, pl = Config.Map2.hall, Config.Map2.plaza
+	local hl, pl = Config.Map2.hall, Config.Map2.market or Config.Map2.plaza -- REFONTE V3 : la halle est au fond du marché
 	T.shopIn = math.sqrt((T.L.shop.x - hl.x) ^ 2 + (T.L.shop.z - hl.z) ^ 2)
-	check("Boutique dans la halle (à " .. math.floor(T.shopIn * 10) / 10 .. " du centre, rayon " .. hl.r .. "), tournée vers la place", T.shopIn + 6.5 <= hl.r - 1 and (T.L.shop.fx * (pl.x - hl.x) + T.L.shop.fz * (pl.z - hl.z)) > 0)
+	check("Boutique dans la halle (à " .. math.floor(T.shopIn * 10) / 10 .. " du centre, rayon " .. hl.r .. "), tournée vers le centre du marché", T.shopIn + 6.5 <= hl.r - 1 and (T.L.shop.fx * (pl.x - hl.x) + T.L.shop.fz * (pl.z - hl.z)) > 0)
 	T.dispOk = true
 	for _, d in ipairs(T.L.displays) do
 		if math.sqrt((d.x - hl.x) ^ 2 + (d.z - hl.z) ^ 2) > hl.r - 2 then
@@ -203,7 +203,7 @@ return function(env)
 			T.stOk = false
 		end
 	end
-	check("Étals : aux positions de Config.Map2.stalls, tournés vers le centre de la place, couleurs dans l'ordre des étals procéduraux", T.stOk and T.L.stalls[1].key == "stall_E65050" and T.L.stalls[3].key == "stall_FFBE3C")
+	check("Étals : REFONTE V3 : aucun étal décoratif (Config.Map2.stalls vide : les vendeurs du marché les remplacent)", T.stOk and #T.L.stalls == 0 and #(Config.Map2.stalls or {}) == 0)
 	check("faceToward / outwardFace : regard, dos, droite, gauche", HubShop.faceToward(1, 0, 0, -1, 0, -1) == "Front" and HubShop.faceToward(1, 0, 0, -1, 0, 1) == "Back"
 		and HubShop.faceToward(1, 0, 0, -1, 1, 0) == "Right" and KD.outwardFace(1, 0, 0, -1, -1, 0) == "Left" and KD.outwardFace(nil, 0, 0, 0, 0, 0) == "Front")
 	check("yawFor : un devant local -Z amené vers +X ; toWorld cohérent", (function()

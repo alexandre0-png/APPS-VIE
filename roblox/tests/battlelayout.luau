@@ -59,9 +59,18 @@ return function(env)
 			if sw < L.MIN_TOUCH or R.swapTray.h < L.MIN_TOUCH or L.overlap(R.swapTray, R.foeCard) or L.overlap(R.swapTray, R.actions.attack) or L.overlap(R.swapTray, R.actions.special) or L.overlap(R.swapTray, R.actions.swap) or L.overlap(R.swapTray, R.actions.flee) or L.overlap(R.swapTray, R.meCard) or not inside(R.swapTray, R.area) then
 				bad.tray[#bad.tray + 1] = tag
 			end
-			-- carte adverse en haut à droite (collée au bord droit et au haut de la zone utile), carte du joueur en bas à gauche (bord gauche, sous l'adversaire)
-			if math.abs(R.foeCard.x + R.foeCard.w - (R.area.x + R.area.w)) > 1e-6 or R.foeCard.y ~= R.area.y or R.meCard.x ~= R.area.x or R.meCard.y <= R.foeCard.y + R.foeCard.h or R.log.y + R.log.h > R.area.y + R.area.h + 1e-6 then
+			-- v3 (façon Pokémon) : carte adverse en haut à GAUCHE (bord gauche, sous la bande des boutons natifs), carte du joueur en bas à DROITE (bord droit, juste
+			-- au-dessus de la grille 2 x 2 des actions), narration en bas à gauche ; grille : Attaque | Spécial / Changer | Fuir, collée au bas et au bord droit
+			local A = R.actions
+			local grid2x2 = A.attack.y == A.special.y and A.swap.y == A.flee.y and A.swap.y > A.attack.y and A.attack.x == A.swap.x and A.special.x == A.flee.x and A.special.x > A.attack.x
+			local gridCorner = math.abs(A.flee.x + A.flee.w - (R.area.x + R.area.w)) < 1e-6 and math.abs(R.fullLog.y + R.fullLog.h - (R.area.y + R.area.h)) < 1e-6 and A.flee.y + A.flee.h <= R.area.y + R.area.h + 1e-6
+			if R.foeCard.x ~= R.area.x or R.foeCard.y < R.area.y or math.abs(R.meCard.x + R.meCard.w - (R.area.x + R.area.w)) > 1e-6 or math.abs(R.meCard.y + R.meCard.h + L.GAP - A.attack.y) > 1e-6 or R.meCard.y <= R.foeCard.y + R.foeCard.h or R.fullLog.x ~= R.area.x or not grid2x2 or not gridCorner then
 				bad.place[#bad.place + 1] = tag
+			end
+			-- panneaux de texte (2 cartes + narration) : au plus 25 % de l'écran
+			if L.textCoverage(R) > L.TEXT_COVER_MAX + 1e-9 then
+				bad.cover = bad.cover or {}
+				bad.cover[#bad.cover + 1] = tag .. string.format(" %.0f%%", L.textCoverage(R) * 100)
 			end
 			-- coin haut gauche (boutons natifs : menu, discussion) laissé libre quand la zone sûre est nulle
 			if not sf then
@@ -85,12 +94,16 @@ return function(env)
 	check("Aucune superposition entre carte adverse, carte du joueur, journal, ordre du tour, vitesse, saut et les 4 boutons d'action", #bad.overlap == 0)
 	check("Cibles tactiles : les 4 boutons d'action, la vitesse et « Passer » font au moins 44 x 44 px partout", #bad.touch == 0)
 	check("Plateau « Changer » : 3 boutons d'au moins 44 px, ni sur l'adversaire, ni sur les boutons, ni sur la carte du joueur (il remplace le journal)", #bad.tray == 0)
-	check("Carte adverse en haut à droite, carte du joueur en bas à gauche, journal en bas", #bad.place == 0)
+	check("v3 : carte adverse en haut à gauche, carte du joueur en bas à droite au-dessus de la grille 2 x 2 (Attaque | Spécial / Changer | Fuir) collée au coin bas-droit, narration en bas à gauche" .. (#bad.place > 0 and (" : " .. table.concat(bad.place, ", ")) or ""), #bad.place == 0)
+	check("v3 : les panneaux de texte (2 cartes + narration) couvrent au plus 25 % de l'écran sur toute la matrice" .. (bad.cover and (" : " .. table.concat(bad.cover, ", ")) or ""), bad.cover == nil and L.TEXT_COVER_MAX == 0.25)
 	check("Coin haut gauche (boutons natifs) jamais couvert", #bad.corner == 0)
 	check("Zone libre des créatures toujours positive ; rectangles convertis en échelle dans [0, 1]", #bad.stage == 0 and #bad.scale == 0)
-	check("Mode : 360x640 et 320x568 = étroit ; 640x360, 1280x720 = large ; 768x1024 (portrait) = étroit", L.rects(360, 640).mode == "narrow" and L.rects(320, 568).mode == "narrow" and L.rects(640, 360).mode == "wide" and L.rects(1280, 720).mode == "wide" and L.rects(768, 1024).mode == "narrow")
+	check("Mode : 360x640 et 320x568 = étroit ; 640x360, 480x360, 1280x720 = large (tout paysage) ; 768x1024 (portrait) = étroit", L.rects(360, 640).mode == "narrow" and L.rects(320, 568).mode == "narrow" and L.rects(640, 360).mode == "wide" and L.rects(480, 360).mode == "wide" and L.rects(1280, 720).mode == "wide" and L.rects(768, 1024).mode == "narrow")
 	local R360 = L.rects(360, 640)
-	check("À 360 px de large : carte adverse <= 360 - 16, boutons de 4 colonnes >= 80 px de large, carte adverse à droite (x >= 100)", R360.foeCard.x + R360.foeCard.w <= 352 and R360.actions.attack.w >= 80 and R360.foeCard.x >= 100 and R360.foeCard.w <= 260)
+	check("À 360 px de large : carte adverse <= 360 - 16 et à gauche ; grille 2 x 2 de boutons >= 140 x 48 (téléphone)", R360.foeCard.x + R360.foeCard.w <= 352 and R360.foeCard.x == R360.area.x and R360.actions.attack.w >= 140 and R360.actions.attack.h >= 48 and R360.foeCard.w <= 260)
+	local R1080 = L.rects(1920, 1080)
+	check("Bureau 1920 x 1080 : boutons d'action 180 x 56 (action importante), cartes de 300 px au plus", R1080.actions.attack.w == 180 and R1080.actions.attack.h == 56 and R1080.meCard.w <= 300 and R1080.foeCard.w <= 300)
+	check("Bande du haut (boutons natifs Roblox, 58 px) : la carte adverse commence en dessous quand la zone sûre ne la retire pas", L.rects(640, 360).foeCard.y >= L.TOP_RESERVE and L.rects(640, 360, { l = 0, t = 60, r = 0, b = 0 }).foeCard.y == 68)
 	local vwBad, vhBad = L.viewport(0 / 0, "a"), nil
 	local aw, ah = L.viewport(nil, -5)
 	local bw, bh = L.viewport(10, 10)
@@ -122,7 +135,7 @@ return function(env)
 		end
 	end
 	check("Cartes de 200 à 300 px : chaque élément dans la carte, sans chevauchement (nom / niveau / icône / barre / PV / points / pastilles)", okInner)
-	check("Carte du joueur : PV chiffrés + pastilles (pas de ligne de contexte) ; carte adverse : contexte + points (pas de PV chiffrés ni de pastilles)", L.cardInner(250, true).hp ~= nil and L.cardInner(250, true).pips ~= nil and L.cardInner(250, true).ctx == nil and L.cardInner(250, false).ctx ~= nil and L.cardInner(250, false).hp == nil and L.cardInner(250, false).pips == nil)
+	check("v3 : carte du joueur = nom, niveau, barre, points, PV chiffrés et pastilles (64 px) ; carte adverse = nom, niveau, barre, points (52 px), sans PV chiffrés ni contexte", L.cardInner(250, true).hp ~= nil and L.cardInner(250, true).pips ~= nil and L.cardInner(250, true).ctx == nil and L.cardInner(250, false).ctx == nil and L.cardInner(250, false).hp == nil and L.cardInner(250, false).pips == nil and L.cardInner(250, true).h == 64 and L.cardInner(250, false).h == 52)
 	check("Texte de PV : « 260/260 », bornes (PV > max, négatif, fractions, NaN, nil, texte)", L.hpText({ hp = 260, maxHp = 260 }) == "260/260" and L.hpText({ hp = 999, maxHp = 100 }) == "100/100" and L.hpText({ hp = -5, maxHp = 100 }) == "0/100" and L.hpText({ hp = 12.9, maxHp = 100.4 }) == "12/100" and L.hpText({ hp = 0 / 0, maxHp = 50 }) == "0/50" and L.hpText(nil) == "0/0" and L.hpText({ hp = "x", maxHp = "y" }) == "0/0" and L.hpText({ hp = 5, maxHp = -3 }) == "0/0")
 	check("Fraction de PV : 0..1, 0 si maximum nul / absent", L.hpFraction({ hp = 30, maxHp = 60 }) == 0.5 and L.hpFraction({ hp = 90, maxHp = 60 }) == 1 and L.hpFraction({ hp = -1, maxHp = 60 }) == 0 and L.hpFraction({ hp = 5, maxHp = 0 }) == 0 and L.hpFraction(nil) == 0 and L.hpFraction({ hp = 1 }) == 0)
 	check("Couleur de barre : verte > 50 %, ambre jusqu'à 25 %, rouge en dessous ; NaN -> rouge", L.hpColor(1) == L.UI.hp and L.hpColor(0.51) == L.UI.hp and L.hpColor(0.5) == L.UI.hpWarn and L.hpColor(0.26) == L.UI.hpWarn and L.hpColor(0.25) == L.UI.hpLow and L.hpColor(0) == L.UI.hpLow and L.hpColor(0 / 0) == L.UI.hpLow and L.hpColor(nil) == L.UI.hpLow)
@@ -209,16 +222,115 @@ return function(env)
 			if foeIn or meIn then -- le centre d'une créature n'est jamais caché sous une carte
 				T.sceneBad[#T.sceneBad + 1] = tag .. " carte"
 			end
-			if not (sc.elevation == 16 and sc.eye.y > sc.target.y and sc.fov == 40 and sc.ground == g) then
+			if not (sc.elevation == L.CAMERA.elevation and sc.eye.y > sc.target.y and sc.fov == L.CAMERA.fov and sc.ground == g) then
 				T.sceneBad[#T.sceneBad + 1] = tag .. " angle"
 			end
 		end
 	end
-	check("Caméra fixe : les deux socles entiers sont visibles, joueur à gauche au premier plan, adversaire au fond, caméra au-dessus (léger angle 16°) sur toute la matrice" .. (#T.sceneBad > 0 and (" : " .. table.concat(T.sceneBad, ", ", 1, math.min(6, #T.sceneBad))) or ""), #T.sceneBad == 0)
+	check("Caméra fixe de 3/4 : les deux socles entiers sont visibles, joueur à gauche au premier plan, adversaire au fond, caméra au-dessus sur toute la matrice" .. (#T.sceneBad > 0 and (" : " .. table.concat(T.sceneBad, ", ", 1, math.min(6, #T.sceneBad))) or ""), #T.sceneBad == 0)
 	local scN, scW = L.scene(360, 640), L.scene(1280, 720)
 	check("Portrait : socles plus rapprochés qu'en paysage, caméra plus éloignée ; positions déterministes", math.abs(scN.me.x) < math.abs(scW.me.x) and scN.distance > scW.distance and L.scene(360, 640).eye.z == scN.eye.z and scN.me.x == -scN.foe.x)
 	local a1, a2 = L.anchor(1, 640, 360), L.anchor(2, 640, 360)
 	check("Repère d'effet de repli : joueur à gauche et plus bas, adversaire à droite et plus haut, dans la fenêtre", a1.x < a2.x and a1.y > a2.y and a1.x > 0 and a2.x < 640 and a2.y > 0 and a1.y < 360)
+
+	---------------------------------------------------------------- 4b. v3 « façon Pokémon » : proportions, textes plafonnés, narration, fin sobre, écran d'équipe (purs)
+	suite("BattleLayout v3 : pets cadrés et proportionnés, textes plafonnés, narration une ligne, fin en 3 lignes, écran d'équipe")
+	T.v3 = { size = {}, proj = 0 }
+	for _, d in ipairs(DEVICES) do
+		local sc = L.scene(d[1], d[2], nil, "grass")
+		local tag = d[1] .. "x" .. d[2]
+		local _, mTop = L.project(sc, d[1], d[2], { x = sc.me.x, y = sc.petTop, z = sc.me.z })
+		local _, mFoot = L.project(sc, d[1], d[2], { x = sc.me.x, y = 0.9, z = sc.me.z })
+		local _, fTop = L.project(sc, d[1], d[2], { x = sc.foe.x, y = sc.petTop, z = sc.foe.z })
+		local _, fFoot = L.project(sc, d[1], d[2], { x = sc.foe.x, y = 0.9, z = sc.foe.z })
+		local hm, hf = (mFoot - mTop) / d[2], (fFoot - fTop) / d[2]
+		-- joueur au premier plan plus grand que l'adversaire, au plus 30 % / 22 % de la hauteur, jamais minuscule en paysage (>= 20 % / 14 %)
+		if not (hm <= L.PET_SCREEN.me + 1e-6 and hf <= L.PET_SCREEN.foe + 1e-6 and hm > hf and hf > 0.08 and (L.rects(d[1], d[2]).mode == "narrow" or (hm >= 0.2 and hf >= 0.14))) then
+			T.v3.size[#T.v3.size + 1] = tag .. string.format(" %.0f/%.0f%%", hm * 100, hf * 100)
+		end
+		local ax, ay = project(sc, d[1], d[2], { x = sc.foe.x, y = 2, z = sc.foe.z })
+		local bx, by = L.project(sc, d[1], d[2], { x = sc.foe.x, y = 2, z = sc.foe.z })
+		if math.abs(ax - bx) > 0.5 or math.abs(ay - by) > 0.5 then
+			T.v3.proj = T.v3.proj + 1
+		end
+	end
+	check("Pets cadrés : joueur <= 30 % de la hauteur d'écran, adversaire <= 22 % (plus loin = plus petit), jamais minuscules en paysage (>= 20 % / 14 %)" .. (#T.v3.size > 0 and (" : " .. table.concat(T.v3.size, ", ")) or ""), #T.v3.size == 0)
+	check("Projection pure BattleLayout.project identique à la projection de référence du test (17 appareils)", T.v3.proj == 0)
+	local scW = L.scene(1280, 720, nil, "grass")
+	local dx, dz = scW.foe.x - scW.me.x, scW.foe.z - scW.me.z
+	check("Pets face à face à distance proche (12 à 18 studs), caméra de 3/4 décalée vers le joueur (yaw " .. tostring(scW.yaw) .. "°), FOV " .. tostring(scW.fov), math.sqrt(dx * dx + dz * dz) >= 12 and math.sqrt(dx * dx + dz * dz) <= 18 and scW.yaw > 0 and scW.eye.x < scW.target.x and scW.fov >= 35 and scW.fov <= 55)
+	check("Hauteur de combat des modèles bornée [" .. L.MODEL_MIN_H .. ", " .. L.MODEL_MAX_H .. "] et contenue dans le cadrage de la caméra (socle 0,9 + hauteur <= petTop)", L.MODEL_MAX_H <= 4 and L.MODEL_MIN_H >= 2.2 and 0.9 + L.MODEL_MAX_H <= L.CAMERA.petTop + 1e-9)
+	check("Emprise au sol en combat : un modèle de 20 studs de large est ramené à 6 studs (diamètre du socle) ; emprise déjà petite inchangée ; absurde -> nil", math.abs(L.battleSpanCap(1, 20, 4) * 20 - L.MODEL_SPAN_MAX) < 1e-9 and L.battleSpanCap(0.5, 4, 4) == 0.5 and L.battleSpanCap(nil, 1, 1) == nil and L.battleSpanCap(-1, 1, 1) == nil and L.MODEL_SPAN_MAX < 2 * 3.2)
+	check("Créature procédurale : taille 0,8 à 1,4 du monde resserrée à 0,9 à 1,15 en combat ; invalide -> 1", L.puppetScale(1.4) == 1.15 and L.puppetScale(0.8) == 0.9 and L.puppetScale(1) == 1 and L.puppetScale(0 / 0) == 1 and L.puppetScale(nil) == 1)
+	T.v3.txt = true
+	for role in pairs(L.TEXT_ROLES) do
+		if L.textSize(role, true) > 22 or L.textSize(role, false) > 32 or L.textSize(role, true) < 12 then
+			T.v3.txt = false
+		end
+	end
+	check("Tailles de texte du combat plafonnées : <= 22 px sur téléphone, <= 32 px au bureau, >= 12 px ; rôle inconnu -> corps", T.v3.txt and L.TEXT_MAX.mobile == 22 and L.TEXT_MAX.pc == 32 and L.textSize("zzz", true) == 14 and L.textSize("button", true) <= 22)
+	local cuts = L.typeCuts("Écrase ⚡ !")
+	local okCuts = #cuts >= 2 and cuts[#cuts] == #"Écrase ⚡ !"
+	for _, c in ipairs(cuts) do
+		local nb = string.byte("Écrase ⚡ !", c + 1)
+		if nb and nb >= 128 and nb < 192 then -- coupure au milieu d'un caractère UTF-8
+			okCuts = false
+		end
+	end
+	local long = string.rep("a", 200)
+	check("Machine à écrire : coupures aux frontières UTF-8 (accents, emoji), fin = texte entier ; au plus 30 étapes (~0,55 s) même pour 200 caractères ; vide -> rien", okCuts and #L.typeCuts(long) == L.TYPE_MAX_STEPS and L.typeCuts(long)[L.TYPE_MAX_STEPS] == 200 and #L.typeCuts("") == 0 and #L.typeCuts(nil) == 0 and L.TYPE_STEP * L.TYPE_MAX_STEPS <= 0.6)
+	check("Narration : une seule ligne (la dernière non vide) ; texte simple accepté ; entrée invalide -> vide", L.lastLine({ "a", "b", "" }) == "b" and L.lastLine("x") == "x" and L.lastLine(nil) == "" and L.lastLine({}) == "")
+	local es = L.endSummary({ "🏆 Victoire !", "+100 🪙", "⭐ +5 XP", "🥚 Œuf Rare", "🧪 Potion", "🎁 Choisis ta récompense…" })
+	check("Fin sobre : 6 lignes -> 3 (titre, puis récompenses regroupées par « · »), rien de perdu ; <= 3 lignes inchangées ; vides ignorées", #es == 3 and es[1] == "🏆 Victoire !" and string.find(es[2], "+100", 1, true) ~= nil and string.find(es[3], "Choisis", 1, true) ~= nil and string.find(es[2] .. es[3], "Potion", 1, true) ~= nil and #L.endSummary({ "a", "", "b" }) == 2 and #L.endSummary(nil) == 0)
+	-- écran d'équipe
+	T.slots = { { k = "p", p = 1, s = 2, m = 1 }, { k = "e" }, { k = "p", p = 4, s = 2, m = 1 }, { k = "p", p = 7, s = 3, m = 1 }, { k = "p", p = 2, s = 1, m = 1 }, { k = "p", p = 999 } }
+	local cards = L.teamCards(T.slots, { Config = Config, Battle = Battle, team = { 3 }, max = 10 })
+	local sorted = true
+	for i = 2, #cards do
+		if cards[i].power > cards[i - 1].power then
+			sorted = false
+		end
+	end
+	check("Cartes d'équipe : un pet par emplacement de pet (œuf et espèce inconnue ignorés), triées par puissance décroissante, niveau et puissance (Battle.power) renseignés, sélection marquée", #cards == 4 and sorted and cards[1].power > 0 and cards[1].level >= 1 and (function()
+		for _, c in ipairs(cards) do
+			if c.slot == 3 then
+				return c.selected == true and c.pick == 1
+			end
+		end
+		return false
+	end)())
+	check("Nom court : <= 10 caractères avec « … » ; court inchangé ; accents comptés comme 1 caractère", L.shortName("Abcdefghijklmno") == "Abcdefghi…" and L.shortName("Écureuil") == "Écureuil" and L.shortName(nil) == "?" and L.shortName("Éééééééééééé") == "Ééééééééé…")
+	local auto = L.autoTeam(cards, 3)
+	check("Bouton Auto : les 3 pets les plus puissants (emplacements) ; liste vide -> équipe vide", #auto == 3 and auto[1] == cards[1].slot and auto[3] == cards[3].slot and #L.autoTeam({}, 3) == 0 and #L.autoTeam(nil, 3) == 0)
+	local f0, f1, fNone = L.fightState({}, 4), L.fightState({ 1 }, 4), L.fightState({}, 0)
+	check("Combattre : inactif tant que l'équipe est vide, avec message d'aide ; aucun pet -> « Fais d'abord éclore » ; 1 pet -> actif", f0.enabled == false and string.find(f0.help, "Choisis", 1, true) ~= nil and f1.enabled == true and fNone.enabled == false and string.find(fNone.help, "éclore", 1, true) ~= nil)
+	T.v3.team = {}
+	for _, wh in ipairs({ { 240, 228 }, { 304, 260 }, { 324, 336 }, { 340, 256 }, { 500, 336 }, { 0 / 0, "x" } }) do
+		local Rt = L.teamRects(wh[1], wh[2])
+		local Wt = finite(wh[1]) and math.max(240, wh[1]) or 340
+		local Ht = type(wh[2]) == "number" and math.max(228, wh[2]) or 300
+		local box = { x = 0, y = 0, w = Wt, h = Ht }
+		local list = { Rt.slots[1], Rt.slots[2], Rt.slots[3], Rt.auto, Rt.list, Rt.help, Rt.defense, Rt.ranked, Rt.prev, Rt.floor, Rt.next, Rt.fight }
+		for i, r in ipairs(list) do
+			if not inside(r, box) then
+				T.v3.team[#T.v3.team + 1] = tostring(wh[1]) .. " hors " .. i
+			end
+			for j = i + 1, #list do
+				if L.overlap(r, list[j]) then
+					T.v3.team[#T.v3.team + 1] = tostring(wh[1]) .. " " .. i .. "/" .. j
+				end
+			end
+		end
+		for _, r in ipairs({ Rt.slots[1], Rt.auto, Rt.defense, Rt.ranked, Rt.prev, Rt.next, Rt.fight }) do
+			if r.w < 44 or r.h < 44 then
+				T.v3.team[#T.v3.team + 1] = tostring(wh[1]) .. " < 44"
+			end
+		end
+		if Rt.cardH < 44 or Rt.cardW < 70 or (Rt.cols ~= 3 and Rt.cols ~= 4) then
+			T.v3.team[#T.v3.team + 1] = tostring(wh[1]) .. " carte"
+		end
+	end
+	check("Écran d'équipe : 3 emplacements + Auto, liste, aide, Défense / Classé, étage ‹ › et Combattre dans le cadre, sans chevauchement, boutons et cartes >= 44 px (6 tailles)" .. (#T.v3.team > 0 and (" : " .. table.concat(T.v3.team, ", ", 1, math.min(6, #T.v3.team))) or ""), #T.v3.team == 0)
 
 	---------------------------------------------------------------- 5. Signaux d'animation
 	suite("BattleLayout : signaux d'animation tirés des événements du moteur")
@@ -350,7 +462,7 @@ return function(env)
 				end
 			end
 			local okS, sc = pcall(L.scene, vw, vh, sf, rnd() < 0.5 and "sand" or "grass")
-			if not okS or not finite(sc.eye.y) or not finite(sc.eye.z) or sc.distance < 20 or sc.distance > 120 then
+			if not okS or not finite(sc.eye.y) or not finite(sc.eye.z) or sc.distance < 10 or sc.distance > 120 then
 				fuzzInv = fuzzInv + 1
 			end
 		end
@@ -808,6 +920,130 @@ return function(env)
 	local ui3 = BattleUi.start({ TOWER = Config.TOWER, PETS = Config.PETS, TYPE_ICON = Config.TYPE_ICON, BATTLE_FX = { Enabled = true, scene = false }, SLOTS_MAX = Config.SLOTS_MAX, PVP = Config.PVP, TYPE_SPECIAL_NAME = Config.TYPE_SPECIAL_NAME, fmt = Config.fmt }, Battle, { DisplayName = "Moi", UserId = 1 }, gui3, function() return { battle = { team = {}, best = 1, fightsLeft = 1, repeatsLeft = 1 }, slots = {} } end, function() end, RB3, { BattleScene = BattleScene, BattleLayout = L })
 	RT.fire(RB3, "OnClientEvent", { k = "start", floor = 1, foe = "Dresseur", view = Battle.view(newBattle(1)), seconds = 10 })
 	check("Config.BATTLE_FX.scene = false : ancien panneau compact (interrupteur de repli)", ui3.panel.Visible == true and #findAll(gui3, "BattleScene") == 0)
+
+	---------------------------------------------------------------- 9b. v3 : écran d'équipe, combats PvE complets (victoire / défaite), textes plafonnés, nettoyage
+	suite("BattleUi v3 : écran d'équipe (ancres stables, Auto, Combattre inactif si vide), combat PvE complet jusqu'à la victoire et la défaite, textes plafonnés, aucune fuite")
+	do
+		local gui = newGui()
+		local RB = RT.instance("RemoteEvent", "Battle")
+		local fired = {}
+		local state = { battle = { team = {}, best = 4, fightsLeft = 5, repeatsLeft = 5 }, slots = { { k = "p", p = 1, s = 2, m = 1 }, { k = "p", p = 4, s = 2, m = 1 }, { k = "e" }, { k = "p", p = 7, s = 3, m = 1 }, { k = "p", p = 2, s = 1, m = 1 } } }
+		local ui = BattleUi.start(Config, Battle, { DisplayName = "Moi", UserId = 1 }, gui, function() return state end, function(a, arg) fired[#fired + 1] = { a, arg } end, RB, {
+			BattleScene = BattleScene, BattleLayout = L, reduced = true, sound = function() end, iconUrl = function() return nil end,
+		})
+		T.base9b = #gui:GetChildren()
+		T.err9b = #RT.errors
+		RT.fire(ui.open, "Activated")
+		local function one(name)
+			return findAll(gui, name)[1]
+		end
+		check("Écran d'équipe : ancres stables présentes (TeamPicker, TeamSlot1..3, TeamList, TeamAuto, TeamHelp, TeamConfirm, FightButton)", one("TeamPicker") ~= nil and one("TeamSlot1") ~= nil and one("TeamSlot2") ~= nil and one("TeamSlot3") ~= nil and one("TeamList") ~= nil and one("TeamAuto") ~= nil and one("TeamHelp") ~= nil and one("TeamConfirm") ~= nil and one("FightButton") ~= nil)
+		local nCards = 0
+		for _, c in ipairs(one("TeamList"):GetChildren()) do
+			if string.sub(c.Name, 1, 8) == "TeamCard" then
+				nCards = nCards + 1
+			end
+		end
+		check("Liste : une carte par pet (4 ; l'œuf n'en a pas), chacune avec nom court et « Niv. · ⚡ puissance »", nCards == 4 and string.find(findAll(gui, "CardInfo")[1].Text, "Niv.", 1, true) ~= nil and string.find(findAll(gui, "CardInfo")[1].Text, "⚡", 1, true) ~= nil)
+		check("Équipe vide : « Combattre » inactif (attribut Enabled = false) avec message d'aide", one("FightButton"):GetAttribute("Enabled") == false and string.find(one("TeamHelp").Text, "Choisis", 1, true) ~= nil)
+		RT.fire(one("FightButton"), "Activated")
+		check("Équipe vide : toucher « Combattre » n'envoie RIEN au serveur", #fired == 0)
+		RT.fire(one("TeamAuto"), "Activated")
+		local cards = L.teamCards(state.slots, { Config = Config, Battle = Battle, team = {}, max = Config.SLOTS_MAX })
+		local best = L.autoTeam(cards, Config.TOWER.teamSize)
+		check("Auto : envoie « setTeam » avec les " .. #best .. " pets les plus puissants (même calcul que le serveur : Battle.unit / Battle.power)", #fired == 1 and fired[1][1] == "setTeam" and type(fired[1][2]) == "table" and #fired[1][2] == #best and fired[1][2][1] == best[1])
+		check("Après Auto : emplacements remplis, « Combattre » actif", one("FightButton"):GetAttribute("Enabled") == true and string.find(findAll(gui, "SlotName")[1].Text, "Place", 1, true) == nil)
+		for k in pairs(fired) do
+			fired[k] = nil
+		end
+		RT.fire(one("TeamSlot1"), "Activated")
+		check("Toucher un emplacement rempli retire le pet (setTeam avec un pet de moins)", #fired == 1 and fired[1][1] == "setTeam" and #fired[1][2] == #best - 1)
+		for k in pairs(fired) do
+			fired[k] = nil
+		end
+		RT.fire(one("FightButton"), "Activated")
+		check("« Combattre » : setTeam puis towerStart (mêmes intentions qu'avant, dans la même image)", #fired == 2 and fired[1][1] == "setTeam" and fired[2][1] == "towerStart" and fired[2][2] == 1)
+		check("Écran d'équipe : aucun texte au-delà de 22 px (les tailles de boutons >= 44 px sont vérifiées sur teamRects, module pur)", (function()
+			for _, d in ipairs(one("TeamPicker"):GetDescendants()) do
+				if (d.ClassName == "TextLabel" or d.ClassName == "TextButton") and type(d.TextSize) == "number" and d.TextSize > 22 then
+					return false
+				end
+			end
+			return true
+		end)())
+		-- combats PvE complets : victoire (équipe forte contre étage 1) puis défaite (équipe faible contre étage 30)
+		T.pve = {}
+		for _, case in ipairs({ { win = true, a = Battle.towerTeam(Config, 30), b = Battle.towerTeam(Config, 1) }, { win = false, a = Battle.towerTeam(Config, 1), b = Battle.towerTeam(Config, 30) } }) do
+			local st = Battle.new(424242, case.a, case.b)
+			RT.fire(RB, "OnClientEvent", { k = "start", floor = 1, foe = "Dresseur", view = Battle.view(st), seconds = 20 })
+			local sc0 = findAll(gui, "BattleScene")[1]
+			local turns, maxText, maxCover = 0, 0, 0
+			while not st.over and turns < 80 do
+				turns = turns + 1
+				local ev = Battle.turn(st, Battle.aiAction(st, 1))
+				RT.fire(RB, "OnClientEvent", { k = "turn", events = ev, view = Battle.view(st), seconds = 20 })
+				RT.step(0.7)
+				for _, d in ipairs(sc0 and sc0:GetDescendants() or {}) do
+					if (d.ClassName == "TextLabel" or d.ClassName == "TextButton") and type(d.TextSize) == "number" then
+						maxText = math.max(maxText, d.TextSize)
+					end
+				end
+			end
+			RT.step(1)
+			local logText = findAll(gui, "LogText")[1] and findAll(gui, "LogText")[1].Text or ""
+			local oneLine = string.find(logText, "\n", 1, true) == nil and logText ~= ""
+			RT.fire(RB, "OnClientEvent", { k = "end", win = st.winner == 1, rewards = { coins = 120, egg = 2, potion = true }, xp = 7, view = Battle.view(st) })
+			local recap
+			for _, d in ipairs(ui.body:GetDescendants()) do
+				if d.ClassName == "TextLabel" and type(d.Text) == "string" and (string.find(d.Text, "Victoire", 1, true) or string.find(d.Text, "Défaite", 1, true)) then
+					recap = d.Text
+				end
+			end
+			local nLines = recap and (select(2, string.gsub(recap, "\n", "")) + 1) or 0
+			local cont
+			for _, b in ipairs(ui.body:GetChildren()) do
+				if b.ClassName == "TextButton" and b.Text == "Continuer" then
+					cont = b
+				end
+			end
+			if cont then
+				RT.fire(cont, "Activated")
+			end
+			RT.step(1)
+			T.pve[#T.pve + 1] = { expected = case.win, winner = st.winner, over = st.over, turns = turns, maxText = maxText, oneLine = oneLine, nLines = nLines, recap = recap or "", cont = cont ~= nil,
+				clean = #findAll(gui, "BattleScene") == 0 and #gui:GetChildren() == T.base9b, team = findAll(gui, "TeamPicker")[1] ~= nil }
+		end
+		local v, d = T.pve[1], T.pve[2]
+		check("Combat PvE complet jusqu'à la VICTOIRE (" .. v.turns .. " tours, vrai moteur) : terminé, gagné", v.over == true and v.winner == 1)
+		check("Combat PvE complet jusqu'à la DÉFAITE (" .. d.turns .. " tours) : terminé, perdu", d.over == true and d.winner == 2)
+		check("Fin sobre : « Victoire » / « Défaite » + récompenses en 3 lignes au plus (" .. v.nLines .. " / " .. d.nLines .. ")", v.nLines >= 1 and v.nLines <= 3 and d.nLines >= 1 and d.nLines <= 3 and string.find(v.recap, "Victoire", 1, true) ~= nil and string.find(d.recap, "Défaite", 1, true) ~= nil and string.find(v.recap, "120", 1, true) ~= nil)
+		check("Narration : une seule ligne à la fois pendant le combat", v.oneLine and d.oneLine)
+		check("Textes de la scène plafonnés pendant tout le combat (petit écran : <= 22 px ; max observé " .. v.maxText .. " / " .. d.maxText .. ")", v.maxText > 0 and v.maxText <= 22 and d.maxText <= 22)
+		check("Après « Continuer » (victoire puis défaite) : scène détruite, écran revenu à l'état initial, écran d'équipe affiché, aucune erreur de script", v.cont and d.cont and v.clean and d.clean and d.team and #RT.errors == T.err9b)
+	end
+	-- nettoyage de la scène : connexions coupées, boucles arrêtées
+	do
+		local gui = newGui()
+		local st = newBattle(8)
+		local sc = BattleScene.create({ gui = gui, Config = Config, Battle = Battle, Layout = L, player = {}, payload = {}, view = Battle.view(st), foeName = "x", floor = 1, fire = function() end, specialState = function(u) return BattleUi.specialState(Config, Battle, u) end })
+		local before = sc.connCount()
+		RT.fire(findAll(gui, "Swap")[1], "Activated")
+		local open = sc.connCount()
+		sc.setLog({ "Le pet attaque !", "Super efficace !" })
+		sc.destroy()
+		local e0 = #RT.errors
+		RT.step(3)
+		check("Scène : connexions comptées (" .. before .. ", " .. open .. " avec l'écran Changer ouvert) puis 0 après destroy ; narration en cours arrêtée sans erreur", before > 0 and open > before and sc.connCount() == 0 and #gui:GetDescendants() == 0 and #RT.errors == e0)
+	end
+	check("Textes TextScaled du combat toujours plafonnés : aucun dans BattleScene / BattleUi ; BattleIntro (VS, compte à rebours) et TypeFx (glyphes) ont un UITextSizeConstraint de 32 px", (function()
+		local bsSrc = fs.readFile("roblox/src/StarterPlayerScripts/BattleScene.lua")
+		local buSrc = fs.readFile("roblox/src/StarterPlayerScripts/BattleUi.lua")
+		local biSrc = fs.readFile("roblox/src/StarterPlayerScripts/BattleIntro.lua")
+		local tfSrc = fs.readFile("roblox/src/StarterPlayerScripts/TypeFx.lua")
+		local _, nBi = string.gsub(biSrc, "TextScaled = true", "")
+		local _, nBiC = string.gsub(biSrc, "UITextSizeConstraint\", { MaxTextSize = 32", "")
+		return string.find(bsSrc, "TextScaled", 1, true) == nil and string.find(buSrc, "TextScaled", 1, true) == nil and nBi == nBiC and string.find(tfSrc, "UITextSizeConstraint\", { MaxTextSize = 32 }", 1, true) ~= nil
+	end)())
 
 	---------------------------------------------------------------- 10. Compatibilité : modules et intégration
 	suite("Refonte du combat : intégration (Config, place, Client, absence de changement serveur)")

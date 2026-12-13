@@ -444,7 +444,12 @@ return function(env)
 	check(string.format("Géant et Colossal séparés : Colossal >= 1,08 x Géant pour toutes les espèces (min %.3f)", T.minRatio), T.minRatio >= 1.08)
 	check(string.format("Petits visibles : plus petit pet = %.2f studs (>= plancher %.1f) ; plus grand = %.2f (<= %.1f)", T.minH, H.petFloor, T.maxH, H.petHard), T.minH >= H.petFloor - 1e-9 and T.minH >= 1 and T.maxH <= H.petHard + 1e-9)
 	check("Une souris Colossale reste plus petite qu'un dragon Colossal (plus d'égalité au plafond)", Config.petTargetHeight(Config.PETS[idx("Souris")].tier, 1.7, idx("Souris")) < Config.petTargetHeight(Config.PETS[idx("Dragon céleste")].tier, 1.7, idx("Dragon céleste")))
-	check("Espèces larges (Dragon, Kraken, Baleine des étoiles, Minotaure) plafonnées plus bas (3,2)", Config.petHeightCap(idx("Dragon")) == 3.2 and Config.petHeightCap(idx("Kraken")) == 3.2 and Config.petHeightCap(idx("Baleine des étoiles")) == 3.2 and Config.petHeightCap(idx("Minotaure")) == 3.2 and Config.petHeightCap(idx("Lion")) == H.petHard)
+	local function capOf(n) -- lot taille : plafond de l'espèce, borné par le plafond de sa rareté (Config.petCeiling « base »)
+		return math.min(Config.PET_HEIGHT_CAP[n] or H.petHard, Config.petCeiling("base", Config.PETS[idx(n)].tier), H.petHard)
+	end
+	check("Espèces larges (Dragon, Kraken, Baleine des étoiles, Minotaure) plafonnées plus bas (3,2), puis par le plafond de leur rareté (lot taille)", math.abs(Config.petHeightCap(idx("Dragon")) - capOf("Dragon")) < 1e-9 and capOf("Dragon") <= 3.2
+		and math.abs(Config.petHeightCap(idx("Kraken")) - capOf("Kraken")) < 1e-9 and math.abs(Config.petHeightCap(idx("Baleine des étoiles")) - capOf("Baleine des étoiles")) < 1e-9
+		and math.abs(Config.petHeightCap(idx("Minotaure")) - capOf("Minotaure")) < 1e-9 and math.abs(Config.petHeightCap(idx("Lion")) - capOf("Lion")) < 1e-9)
 	check("Appel historique sans espèce : mêmes bornes (1,7 Commun Normal, 2,5 Divin Normal, <= petHard)", math.abs(Config.petTargetHeight(1, 1) - 1.7) < 1e-9 and math.abs(Config.petTargetHeight(10, 1) - 2.5) < 1e-9 and Config.petTargetHeight(10, 1.7) <= H.petHard + 1e-9)
 
 	---------------------------------------------------------------- 8. Builder (statique)

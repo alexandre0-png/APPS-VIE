@@ -107,7 +107,7 @@ end
 -- chaque présentoir ; 2 caisses sur les côtés ; étals aux positions de Config.Map2.stalls, tournés vers le centre de la place.
 function HubShop.layout(Config)
 	local M2 = Config.Map2
-	local hl, pl = M2.hall, M2.plaza
+	local hl, pl = M2.hall, M2.market or M2.plaza -- REFONTE V3 : la halle est au fond du marché, la boutique regarde le centre du marché
 	local out = { displays = {}, signs = {}, crates = {}, stalls = {} }
 	local dx, dz = pl.x - hl.x, pl.z - hl.z
 	local len = math.sqrt(dx * dx + dz * dz)
@@ -116,7 +116,8 @@ function HubShop.layout(Config)
 	end
 	local fx, fz = dx / len, dz / len -- direction « devant » de la boutique (vers la place)
 	local sx, sz = -fz, fx -- direction latérale
-	local cx, cz = hl.x - fx * 6, hl.z - fz * 6 -- fond de la halle : le devant reste dégagé
+	local back = math.max(0, math.min(6, hl.r - 7.5)) -- REFONTE V3 : halle réduite (rayon 13) : la boutique (rayon 6,5) recule moins pour rester sous la halle
+	local cx, cz = hl.x - fx * back, hl.z - fz * back -- fond de la halle : le devant reste dégagé
 	out.shop = { x = cx, z = cz, fx = fx, fz = fz }
 	local tiers = HubShop.DISPLAY_TIERS
 	local n = #tiers
@@ -128,7 +129,8 @@ function HubShop.layout(Config)
 		out.signs[i] = { tier = t, x = x + fx * 1.9, z = z + fz * 1.9 }
 	end
 	for i, side in ipairs({ -1, 1 }) do
-		out.crates[i] = { x = cx + fx * 2.5 + sx * side * 8.2, z = cz + fz * 2.5 + sz * side * 8.2 }
+		local lat = math.min(8.2, hl.r * 0.8)
+		out.crates[i] = { x = cx + fx * 2.5 + sx * side * lat, z = cz + fz * 2.5 + sz * side * lat }
 	end
 	for k, st in ipairs(M2.stalls or {}) do
 		local ex, ez = pl.x - st.x, pl.z - st.z
