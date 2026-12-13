@@ -213,6 +213,39 @@ function FlightFX:Impact(pos)
 	end
 end
 
+-- Atterrissage en selle (LandingPose) : petite bouffee de poussiere beige au sol, qui s'etale et s'efface (0,45 s).
+-- LEGER : au plus 8 cubes (budget MaxLive commun), aucun anneau dore, aucune secousse de camera. pos = point au SOL.
+FlightFX.LandDustCubes = 8
+function FlightFX:LandDust(pos, strength)
+	if typeof(pos) ~= "Vector3" then
+		return 0
+	end
+	local k = math.clamp(tonumber(strength) or 1, 0, 1)
+	local n = math.floor(FlightFX.LandDustCubes * k + 0.5)
+	local made = 0
+	for i = 1, n do
+		local angle = (i / n) * math.pi * 2 + 0.4
+		local start = pos + Vector3.new(math.cos(angle) * 1.6, 0.35, math.sin(angle) * 1.6)
+		local cube = spawnCube(self, "LandDust", 0.55 + (i % 3) * 0.2, i % 2 == 0 and TRAIL or BEIGE, start)
+		if cube then
+			made += 1
+			cube.Transparency = 0.25
+			flyCube(
+				self,
+				cube,
+				pos
+					+ Vector3.new(
+						math.cos(angle) * (3.2 + 1.3 * k),
+						0.6 + (i % 2) * 0.5,
+						math.sin(angle) * (3.2 + 1.3 * k)
+					),
+				0.45
+			)
+		end
+	end
+	return made
+end
+
 -- Caisse d'argent touchee (D11) : la caisse eclate en cubes dores/beiges qui jaillissent puis retombent, et un petit
 -- compteur « +N » flotte et monte. Purement cosmetique : le serveur a deja credite les pieces, la course ne s'arrete pas.
 -- amount = 0 (entrainement libre) : cubes seulement, sans compteur.

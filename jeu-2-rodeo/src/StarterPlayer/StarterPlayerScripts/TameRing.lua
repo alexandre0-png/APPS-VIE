@@ -53,6 +53,15 @@ function TameRing:Sync(ratio)
 	local a = self.active
 	if a and type(ratio) == "number" then
 		a.T0 = os.clock() - math.clamp(ratio, 0, 1) * a.Need
+		a.Held = nil
+	end
+end
+
+-- Pause solo : le cercle reste fige au rapport serveur (ratio) jusqu'a la reprise (Sync). Sans rapport : fige ou il est.
+function TameRing:Hold(ratio)
+	local a = self.active
+	if a then
+		a.Held = type(ratio) == "number" and math.clamp(ratio, 0, 1) or math.clamp((os.clock() - a.T0) / a.Need, 0, 1)
 	end
 end
 
@@ -116,7 +125,7 @@ function TameRing:Update()
 	if typeof(anchor) ~= "Vector3" then
 		return
 	end
-	local ratio = math.clamp((os.clock() - a.T0) / a.Need, 0, 1)
+	local ratio = a.Held or math.clamp((os.clock() - a.T0) / a.Need, 0, 1)
 	local r, g, b = Capture.ringColor(ratio)
 	local color = Color3.fromRGB(r, g, b)
 	local radius = a.Boss and TameRing.BossRadius or TameRing.Radius

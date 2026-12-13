@@ -131,6 +131,10 @@ do
 			IsFlying = function()
 				return fx.Active == true
 			end,
+			-- atterrissage en selle : petite poussiere au sol (LandingPose : compression, rebond ; camera intacte)
+			OnLand = function(_kind, ground, dust)
+				fx:LandDust(ground, dust)
+			end,
 		})
 		RunService:BindToRenderStep("WildRushRide", Enum.RenderPriority.Camera.Value - 2, function(dt)
 			local okStep, err = pcall(rideFX.Step, rideFX, dt)
@@ -394,9 +398,8 @@ local tutorialUI = TutorialUI.new({
 	end,
 })
 
--- Bouton pause « II » (haut a droite) : MASQUE en sortie (drapeau Launch PAUSE_BUTTON = false, audit G4). Il n'ouvre que le
--- menu Roblox : le serveur n'a pas de gel de course, la course continuerait pendant le menu. A rallumer seulement avec une
--- vraie pause serveur.
+-- Bouton pause « II » (haut a droite, drapeau Launch PAUSE_BUTTON) : PAUSE SOLO validee par le serveur (remote Pause,
+-- PauseRules : course gelee pour ce joueur seul, limites, reprise 3-2-1). Ecran : PauseUI.
 local pauseButton = Instance.new("TextButton")
 pauseButton.Name = "PauseButton"
 pauseButton.Text = "II"
@@ -408,11 +411,26 @@ pauseButton.TextStrokeTransparency = 1
 pauseButton.Visible = false
 pauseButton.Parent = gui
 UiKit.stroke(pauseButton, 2)
-pauseButton.Activated:Connect(function()
-	if GuiService then
+local pauseUI = require(Scripts:WaitForChild("PauseUI")).new(gui, {
+	Request = function(want)
+		local remote = Remotes:FindFirstChild("Pause")
+		if remote then
+			remote:FireServer(want == true)
+		end
+	end,
+	Toast = function(text)
+		toast.Show(text, 1.6)
+	end,
+	OnState = function(state)
+		pauseButton.Visible = inRun and Launch.on("PAUSE_BUTTON") and state == "running"
 		pcall(function()
-			GuiService:SetMenuIsOpen(true)
+			require(Scripts:WaitForChild("AnimalAnimator")).setFrozen(state ~= "running")
 		end)
+	end,
+})
+pauseButton.Activated:Connect(function()
+	if inRun and active then
+		pauseUI:Ask()
 	end
 end)
 
@@ -1295,6 +1313,16 @@ local function setCoins(value)
 	end
 end
 
+-- Atterrissage en selle (canon, animal, retour en selle) : RideFX joue la compression et la poussiere quand la monture est
+-- visible ; sans RideFX (repli), seule la poussiere est jouee. Aucune secousse de camera. ground = point au sol.
+local function landing(kind, ground)
+	if rideFX then
+		pcall(rideFX.Landing, rideFX, kind)
+	elseif typeof(ground) == "Vector3" then
+		fx:LandDust(ground, kind == "cannon" and 1 or 0.8)
+	end
+end
+
 -- Fin de vol (capture, retombee, revive, fin) : effets retires, champ de vision normal.
 local function endFlight(pos)
 	fx:End(pos)
@@ -1311,6 +1339,7 @@ local function onRunEnded(data)
 	endFlight()
 	raceFX:StopDiscovery()
 	raceFX:SetRunning(false)
+	pauseUI:Reset()
 	pauseButton.Visible = false
 	helpLine.Visible = false
 	tutorialUI:SetRunning(false)
@@ -1409,6 +1438,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			toast.Clear() -- au bateau, l'ecran reste degage : le message n'apparait que pour une nouvelle
 			toast.ShowPending() -- sauf un message garde pendant l'entrainement (bonus de depart)
 		end
+		pauseUI:Reset()
 		pauseButton.Visible = false
 		hud.Distance.Visible = false
 		raceFX:SetRunning(false)
@@ -1452,7 +1482,8 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		layoutHud()
 		hubState.applyRaceHud("run")
 		hubState.refreshSavePill()
-		pauseButton.Visible = Launch.on("PAUSE_BUTTON") -- masque en sortie : pas de vraie pause serveur (audit G4)
+		pauseUI:Reset()
+		pauseButton.Visible = Launch.on("PAUSE_BUTTON") -- pause solo validee par le serveur (PauseUI, PauseRules)
 		hud.Distance.Visible = true
 		hud.Distance.Text = HudLayout.distanceText(0)
 		endScreenUI:Reset(lastProgress, tonumber(data.Best)) -- vue Progress avant la course : objectifs de depart
@@ -1489,9 +1520,12 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		setCoins(data.Coins)
 		anger.Set(data.Anger)
 	elseif action == "Cannon" then
+		-- arrivee du tir : le cavalier se pose en selle (LandingPose). Plus de secousse ni d'explosion doree ici : le tir
+		-- lui-meme secoue deja la camera (LaunchSeq), l'atterrissage doit rester lisible et la camera stable.
 		playSound("Cannon")
-		CameraStabilizer.shake(shakeState, 0.6, 0.45)
-		fx:Burst(data.Pos)
+		local def = AnimalConfig.Animals[data and data.Animal or ""]
+		local seat = (def and def.RideHeight or 5) + GameConfig.SeatHeight
+		landing("cannon", data and typeof(data.Pos) == "Vector3" and data.Pos - Vector3.new(0, seat, 0) or nil)
 	elseif action == "Tantrum" then
 		-- colere pleine : la monture se secoue (RideFX/RideAnim via l'attribut Tantrum) ; la course CONTINUE
 		CameraStabilizer.shake(shakeState, 0.3, 0.5) -- court et doux
@@ -1515,6 +1549,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 	elseif action == "Remount" then
 		-- retombee sans animal (entrainement) : de retour en selle, la course continue
 		endFlight()
+		landing("remount")
 		-- pendant l'entrainement, la bulle remplace le message : le rate s'affiche DANS la bulle (audit G5)
 		if not tutorialUI:Flash("RATÉ : DE RETOUR EN SELLE", 1.6) then
 			toast.Show("RATÉ : DE RETOUR EN SELLE")
@@ -1523,8 +1558,10 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		playSound("Lasso")
 		fx:ThrowRope(data.TargetPos, data.RopeTime)
 	elseif action == "Mounted" then
-		-- atterrissage : l'animal est MONTE, la capture commence (cercle de chargement, TameTime s)
-		endFlight(data.Pos)
+		-- atterrissage : l'animal est MONTE, la capture commence (cercle de chargement, TameTime s). Pose en selle lisible
+		-- (compression, rebond, poussiere legere) a la place de l'ancienne explosion doree.
+		endFlight()
+		landing("mount", typeof(data.Pos) == "Vector3" and data.Pos - Vector3.new(0, 2, 0) or nil)
 		setCoins(data.Coins)
 		anger.Set(0)
 		tameRing:Start(data)
@@ -1577,6 +1614,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		reviveUI:Protect(data.Protect, player.Character) -- protection : compte a rebours 3 2 1 et halo clignotant
 		playSound("Capture")
 		endFlight()
+		landing("remount")
 		anger.Set(0)
 		if data.Coins then
 			setCoins(data.Coins)
@@ -1616,6 +1654,20 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 				end)
 			end
 		end
+	elseif action == "Pause" then
+		-- pause solo : etat decide par le serveur (gel, compte a rebours, reprise) ; le cercle de capture se fige
+		if type(data) == "table" then
+			if data.State == "paused" then
+				controls:Clear()
+				tameRing:Hold(data.TameRatio)
+			elseif data.State == "running" then
+				controls:Clear()
+				if type(data.TameRatio) == "number" then
+					tameRing:Sync(data.TameRatio)
+				end
+			end
+		end
+		pauseUI:OnServer(data)
 	elseif action == "RunEnded" then
 		reviveUI:Hide()
 		onRunEnded(data)
