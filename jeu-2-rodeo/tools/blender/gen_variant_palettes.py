@@ -1,21 +1,26 @@
 #!/usr/bin/env python3
 # Genere src/ReplicatedStorage/WildRush/VariantPalettes.lua (donnees pures) a partir des palettes de variantes ecrites par
-# blender/v5_animaux_base.py dans art/out/animaux_base/manifest_animaux_base.json.
+# blender/v5_animaux_base.py (art/out/animaux_base/manifest_animaux_base.json) et blender/v5_animaux_felins.py
+# (art/out/animaux_felins/manifest_animaux_felins.json ; Variants.lua n'y a encore que la variante Base).
 # Format : Palettes[Espece][CleVariante] = { ["HEXBASE"] = "HEXVARIANTE", ... } (seules les couleurs qui changent).
 # Usage : python3 tools/blender/gen_variant_palettes.py
 import json, os
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-MAN = os.path.join(ROOT, "art", "out", "animaux_base", "manifest_animaux_base.json")
+MANS = [os.path.join(ROOT, "art", "out", "animaux_base", "manifest_animaux_base.json"),
+        os.path.join(ROOT, "art", "out", "animaux_felins", "manifest_animaux_felins.json")]
 OUT = os.path.join(ROOT, "src", "ReplicatedStorage", "WildRush", "VariantPalettes.lua")
 SPECIES = {"buffalo": "Buffalo", "zebra": "Zebra", "elephant": "Elephant", "giraffe": "Giraffe", "lion": "Lion",
            "rhino": "Rhino", "hippo": "Hippo", "ostrich": "Ostrich", "crocodile": "Crocodile", "gorilla": "Gorilla",
-           "tiger": "Tiger"}
+           "tiger": "Tiger", "leopard": "Leopard", "hyena": "Hyena", "cheetah": "Cheetah"}
 
-man = json.load(open(MAN))
+man = {}
+for path in MANS:
+    man.update(json.load(open(path)))
 lines = [
     "-- VariantPalettes : DONNEES GENEREES par tools/blender/gen_variant_palettes.py (ne pas editer a la main).",
-    "-- Source : art/out/animaux_base/manifest_animaux_base.json (palettes de blender/v5_animaux_base.py, couleurs de",
+    "-- Sources : art/out/animaux_base/manifest_animaux_base.json et art/out/animaux_felins/manifest_animaux_felins.json",
+    "-- (palettes de blender/v5_animaux_base.py et v5_animaux_felins.py, couleurs de",
     "-- Variants.lua). Palettes[Espece][CleVariante] = { [hexBase] = hexVariante } : seules les couleurs qui changent.",
     "-- Lu par VariantPalette.apply (recoloration par piece des modeles approuves, voir VariantPalette.lua).",
     "return {",

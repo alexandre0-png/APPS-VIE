@@ -201,9 +201,9 @@ Assets.Animals = {
 	LionAncestral = 81309476923403,
 	Ostrich = 115897946343576,
 	Vulture = 88156276967391, -- v5 (ART BIBLE V3, lot animaux autres)
-	Leopard = 75188764422265,
-	Hyena = 111730150294349,
-	Cheetah = 112290992955780,
+	Leopard = 126838574805561, -- v5 (ART BIBLE V3, lot animaux felins)
+	Hyena = 126269467252322, -- v5 (ART BIBLE V3, lot animaux felins)
+	Cheetah = 123225015882002, -- v5 (ART BIBLE V3, lot animaux felins)
 	-- Jungle, Desert, Canyon violet et Neige : modeles v1 style voxel approuves (note Assets-crees.md, 2026-12-07).
 	-- Les cles sont les Id du Dex (Hippo = Hippopotame).
 	Hippo = 112674560670293,
@@ -259,7 +259,7 @@ Assets.Animals = {
 	Panda = 111272485260249, -- v5 (ART BIBLE V3, lot animaux autres)
 	Kirin = 76737660469660,
 	ChineseDragon = 75620082139914,
-	-- Lot ART BIBLE V3 « animaux autres » : especes hors catalogue (modeles prets, inertes tant qu'elles n'y sont pas).
+	-- Lot ART BIBLE V3 « animaux autres » : especes entrees au catalogue le 13/12 (Bison Glacier, Chameau Grande Muraille, Flamant Savane).
 	Bison = 132524050493759,
 	Camel = 134722669298983,
 	Flamingo = 115084604053800,
@@ -290,6 +290,16 @@ for species, old in pairs({
 	Vulture = 109664361974312,
 	Wolf = 127038441476579,
 	Yak = 78574293699581,
+}) do
+	Assets.Legacy[species] = old
+end
+
+-- Anciens ids (modeles v4 de la Savane, 2026-12-07) remplaces par le lot v5 « animaux felins » (art/out/animaux_felins/
+-- ids_animaux_felins.json, blender/v5_animaux_felins.py) : pour revenir en arriere.
+for species, old in pairs({
+	Leopard = 75188764422265,
+	Hyena = 111730150294349,
+	Cheetah = 112290992955780,
 }) do
 	Assets.Legacy[species] = old
 end
@@ -391,7 +401,7 @@ Assets.AnimalHeight = {
 	Panda = 5.7,
 	Kirin = 6.4,
 	ChineseDragon = 3.5, -- plafonne : longueur ~11.5 studs
-	-- Lot v5 « animaux autres » (hors catalogue) ; cervides, bouquetin et oryx releves : bois et cornes v5 plus hauts.
+	-- Lot v5 « animaux autres » (au catalogue depuis le 13/12) ; cervides, bouquetin et oryx releves : bois et cornes v5 plus hauts.
 	Bison = 5.0,
 	Camel = 6.5,
 	Flamingo = 5.0,

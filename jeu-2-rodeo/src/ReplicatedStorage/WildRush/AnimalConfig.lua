@@ -66,6 +66,12 @@ local LOCAL = {
 		Behaviour = "wander",
 	},
 	Cheetah = { Color = { 215, 175, 95 }, RideHeight = 5.0, Power = "Boost", Behaviour = "charge" },
+	Flamingo = {
+		Color = { 240, 140, 170 },
+		RideHeight = 4.0,
+		Power = "Jump",
+		Behaviour = "flee",
+	},
 	-- Jungle (proposition Jungle, valeurs validees)
 	Hippo = { Color = { 120, 120, 135 }, RideHeight = 5.0, Power = "Water", Behaviour = "wander" },
 	Jaguar = { Color = { 190, 150, 70 }, RideHeight = 5.0, Power = "Sprint", Behaviour = "charge" },
@@ -157,6 +163,13 @@ local LOCAL = {
 		RideHeight = 4.2,
 		Power = "Sprint",
 		Behaviour = "flee",
+	},
+	Bison = {
+		Color = { 110, 75, 48 },
+		RideHeight = 5.0,
+		Power = "Charge",
+		Breaks = true,
+		Behaviour = "charge",
 	},
 	Eagle = {
 		Color = { 90, 65, 40 },
@@ -256,6 +269,12 @@ local LOCAL = {
 		Color = { 120, 80, 50 },
 		RideHeight = 5.4,
 		Power = "Sprint",
+		Behaviour = "wander",
+	},
+	Camel = {
+		Color = { 205, 160, 100 },
+		RideHeight = 6.0,
+		Power = "Resistance",
 		Behaviour = "wander",
 	},
 	Monkey = {

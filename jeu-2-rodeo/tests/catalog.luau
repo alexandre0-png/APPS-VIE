@@ -53,14 +53,15 @@ for id, a in pairs(AnimalConfig.Animals) do
 	end
 end
 -- lot 3 : + 31 especes originelles (Glacier 9, Polar 10, Antique 12) ; les 11 des regions en sommeil restent
-check("les 62 especes de AnimalConfig sont comparees (31 + 31 des iles 3 a 5)", compared == 62)
+-- atelier felins : + 3 especes du lot « animaux autres » (Flamant savane, Bison Glacier, Chameau Grande Muraille) = 65
+check("les 65 especes de AnimalConfig sont comparees (31 + 31 des iles 3 a 5 + 3)", compared == 65)
 
 -- Iles.
 check("ile 1 : au moins 4 especes", #Catalog.byIsland("Savanna") >= 4)
 check("ile 2 : au moins 4 especes", #Catalog.byIsland("Jungle") >= 4)
 check(
-	"ile 1 : 10 especes (Buffle, Zebre, Girafe, Elephant, Lion + autruche, vautour, leopard, hyene, guepard)",
-	#Catalog.byIsland("Savanna") == 10
+	"ile 1 : 11 especes (Buffle, Zebre, Girafe, Elephant, Lion + autruche, vautour, leopard, hyene, guepard, flamant)",
+	#Catalog.byIsland("Savanna") == 11
 )
 check("ile 2 : 10 especes (4 d'origine + 6 ajoutees)", #Catalog.byIsland("Jungle") == 10)
 check("ile 3 Desert : 4 especes", #Catalog.byIsland("Desert") == 4)
@@ -76,11 +77,11 @@ check(
 	table.concat(Catalog.DormantIslands, ",") == "Desert,PurpleCanyon,Snow"
 )
 check(
-	"ile 3 Glacier : 9 especes ; ile 4 Polar : 10 ; Antique : Olympe 4 + Grande Muraille 8",
-	#Catalog.byIsland("Glacier") == 9
+	"ile 3 Glacier : 10 especes (+ Bison) ; ile 4 Polar : 10 ; Antique : Olympe 4 + Grande Muraille 9 (+ Chameau)",
+	#Catalog.byIsland("Glacier") == 10
 		and #Catalog.byIsland("Polar") == 10
 		and #Catalog.byIsland("Olympus") == 4
-		and #Catalog.byIsland("GreatWall") == 8
+		and #Catalog.byIsland("GreatWall") == 9
 )
 check("ile inconnue : liste vide", #Catalog.byIsland("Nope") == 0)
 check("get inconnu : nil", Catalog.get("Dragon") == nil)

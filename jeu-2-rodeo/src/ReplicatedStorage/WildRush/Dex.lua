@@ -43,7 +43,7 @@ Dex.Islands = {
 
 -- Especes de base : 3 a 14 par ile (catalogue V5, 75 au total, puis 29 ajoutees et 11 de course : Desert, Canyon violet, Neige).
 Dex.Species = {
-	-- Savane africaine (10)
+	-- Savane africaine (11 : + Flamant rose)
 	{ Id = "Buffalo", Name = "Buffle", Island = "Savanna" },
 	{ Id = "Zebra", Name = "Zèbre", Island = "Savanna" },
 	{ Id = "Elephant", Name = "Éléphant", Island = "Savanna" },
@@ -54,6 +54,7 @@ Dex.Species = {
 	{ Id = "Leopard", Name = "Léopard", Island = "Savanna" },
 	{ Id = "Hyena", Name = "Hyène", Island = "Savanna" },
 	{ Id = "Cheetah", Name = "Guépard", Island = "Savanna" },
+	{ Id = "Flamingo", Name = "Flamant rose", Island = "Savanna" },
 	-- Jungle tropicale (10)
 	{ Id = "Gorilla", Name = "Gorille", Island = "Jungle" },
 	{ Id = "Boar", Name = "Sanglier", Island = "Jungle" },
@@ -65,7 +66,7 @@ Dex.Species = {
 	{ Id = "Parrot", Name = "Perroquet", Island = "Jungle" },
 	{ Id = "Jaguar", Name = "Jaguar", Island = "Jungle" },
 	{ Id = "Anaconda", Name = "Anaconda", Island = "Jungle" },
-	-- Canyon désertique (4) : canyon rouge. Le Chameau reste en Outback (une espèce = une île).
+	-- Canyon désertique (4) : canyon rouge. Le Chameau est a la Grande Muraille (une espèce = une île).
 	{ Id = "Fennec", Name = "Fennec", Island = "Desert" },
 	{ Id = "Jackal", Name = "Chacal", Island = "Desert" },
 	{ Id = "Falcon", Name = "Faucon", Island = "Desert" },
@@ -79,7 +80,7 @@ Dex.Species = {
 	{ Id = "Mouflon", Name = "Mouflon", Island = "Snow" },
 	{ Id = "Marmot", Name = "Marmotte", Island = "Snow" },
 	{ Id = "Ptarmigan", Name = "Lagopède alpin", Island = "Snow" },
-	-- Montagnes glacées (9)
+	-- Montagnes glacées (10 : + Bison)
 	{ Id = "Goat", Name = "Chèvre", Island = "Glacier" },
 	{ Id = "Llama", Name = "Lama", Island = "Glacier" },
 	{ Id = "Bear", Name = "Ours", Island = "Glacier" },
@@ -89,13 +90,13 @@ Dex.Species = {
 	{ Id = "Moose", Name = "Élan", Island = "Glacier" },
 	{ Id = "Fox", Name = "Renard", Island = "Glacier" },
 	{ Id = "Lynx", Name = "Lynx", Island = "Glacier" },
-	-- Outback australien (7)
+	{ Id = "Bison", Name = "Bison", Island = "Glacier" },
+	-- Outback australien (8 : le Chameau est passe a la Grande Muraille)
 	{ Id = "Sheep", Name = "Mouton", Island = "Outback" },
 	{ Id = "Kangaroo", Name = "Kangourou", Island = "Outback" },
 	{ Id = "Koala", Name = "Koala", Island = "Outback" },
 	{ Id = "Wombat", Name = "Wombat", Island = "Outback" },
 	{ Id = "Emu", Name = "Émeu", Island = "Outback" },
-	{ Id = "Camel", Name = "Chameau", Island = "Outback" },
 	{ Id = "Dingo", Name = "Dingo", Island = "Outback" },
 	{ Id = "DropBear", Name = "Drop bear", Island = "Outback" },
 	{ Id = "FlyingFox", Name = "Renard volant", Island = "Outback" },
@@ -169,6 +170,9 @@ Dex.Species = {
 	{ Id = "Pangolin", Name = "Pangolin", Island = "GreatWall" },
 	{ Id = "Rooster", Name = "Coq", Island = "GreatWall" },
 	{ Id = "Kirin", Name = "Kirin", Island = "GreatWall" },
+	-- Chameau : deplace de l'Outback (ile future, donnees seulement) vers la Grande Muraille (route de la soie) pour entrer
+	-- au catalogue de course ; une espece = une ile.
+	{ Id = "Camel", Name = "Chameau", Island = "GreatWall" },
 }
 
 -- Creatures speciales : hors catalogue d'especes, sans variantes. Type distinct de l'espece et de la variante.

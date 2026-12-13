@@ -28,6 +28,11 @@ AngerProfiles.Table = {
 	SnowOwl = { Effect = "wobble", Duration = 2.5, Amplitude = 6, Hz = 1.2 },
 	Crane = { Effect = "wobble", Duration = 2.5, Amplitude = 5, Hz = 1.2 },
 	Lion = { Effect = "eat", Duration = 2.5, SpeedMult = 0.6, Range = 16 },
+	-- especes entrees au catalogue (lot « animaux autres ») : colere propre, jamais mortelle (projection / oscillation
+	-- protegees par le serveur comme pour l'Elephant et les oiseaux)
+	Bison = { Effect = "throw", Duration = 1.2, DistanceMult = 1.2 }, -- charge tete baissee : projette devant
+	Camel = { Effect = "wobble", Duration = 3, Amplitude = 4, Hz = 0.7 }, -- tangue (« vaisseau du desert »), lent et large
+	Flamingo = { Effect = "wobble", Duration = 2, Amplitude = 5, Hz = 1.7 }, -- battements d'ailes affoles, courts
 }
 
 -- Profil d'une espece (defaut : ruade). animal (optionnel) : entree AnimalConfig pour Delay.

@@ -3003,7 +3003,7 @@ do
 			"album : ouvert (panneau liste masque, controles du bateau masques)",
 			album ~= nil and album.Visible == true and panel.Visible == false and gui.Play.Visible == false
 		)
-		check("album : compteur des especes capturees (Buffle + Zebre)", albumText("2/51 découvertes") ~= nil)
+		check("album : compteur des especes capturees (Buffle + Zebre)", albumText("2/54 découvertes") ~= nil)
 		check(
 			"album : vignettes des especes (grille non vide), capturees en image Blender ou en 3D, autres en silhouette « ? »",
 			album:FindFirstChild("Cell_Buffalo", true) ~= nil
@@ -3030,7 +3030,7 @@ do
 		check("album : budget <= 12 apercus 3D par page", countClass(album, "ViewportFrame") <= 12)
 		check(
 			"album : filtres par ile (Toutes + 5 iles)",
-			albumText("Savane 2/10") ~= nil and albumText("Antique 0/12") ~= nil
+			albumText("Savane 2/11") ~= nil and albumText("Antique 0/13") ~= nil
 		)
 		album:FindFirstChild("Open_Buffalo", true).Activated:Fire()
 		check(

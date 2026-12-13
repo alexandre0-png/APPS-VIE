@@ -17,22 +17,25 @@ local function check(name: string, cond: boolean)
 end
 
 -- DONNEES -----------------------------------------------------------------------------------------------------
-check("115 especes (104 + 11 des iles de course Desert, Canyon violet, Neige)", #ZooData.Species == 115)
+check(
+	"117 especes (104 + 11 des iles de course Desert, Canyon violet, Neige + Flamant, Bison)",
+	#ZooData.Species == 117
+)
 local expected = {
-	Savanna = 10,
+	Savanna = 11, -- + Flamant (atelier felins)
 	Jungle = 10,
 	Desert = 4,
 	PurpleCanyon = 3,
 	Snow = 4,
-	Glacier = 9,
-	Outback = 9,
+	Glacier = 10, -- + Bison
+	Outback = 8, -- Chameau passe a la Grande Muraille
 	Polar = 10,
 	Jurassic = 12,
 	Fantasy = 10,
 	Ocean = 14,
 	Olympus = 4,
 	Garden = 8,
-	GreatWall = 8,
+	GreatWall = 9, -- + Chameau
 }
 for island, n in pairs(expected) do
 	check(island .. " : " .. n .. " especes", #ZooData.SpeciesByIsland[island] == n)

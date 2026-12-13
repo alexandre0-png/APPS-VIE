@@ -87,6 +87,15 @@ local DATA = {
 	Cheetah = {
 		{ "Base", "Guépard", "Common", { 215, 175, 95 }, { 120, 95, 50 } },
 	},
+	Flamingo = {
+		{ "Base", "Flamant rose", "Common", { 240, 140, 170 }, { 200, 90, 125 } },
+	},
+	Bison = {
+		{ "Base", "Bison", "Common", { 110, 75, 48 }, { 60, 40, 26 } },
+	},
+	Camel = {
+		{ "Base", "Chameau", "Common", { 205, 160, 100 }, { 150, 110, 65 } },
+	},
 	Hippo = {
 		{ "Base", "Hippopotame", "Common", { 120, 120, 135 }, { 70, 70, 82 } },
 	},
@@ -281,6 +290,7 @@ Variants.Species = {
 	"Leopard",
 	"Hyena",
 	"Cheetah",
+	"Flamingo",
 	"Hippo",
 	"Jaguar",
 	"Parrot",
@@ -306,6 +316,7 @@ Variants.Species = {
 	"Moose",
 	"Bear",
 	"Lynx",
+	"Bison",
 	"Eagle",
 	"Seal",
 	"ArcticFox",
@@ -329,6 +340,7 @@ Variants.Species = {
 	"Panda",
 	"Kirin",
 	"ChineseDragon",
+	"Camel",
 }
 Variants.List = {} -- [espece] = liste ordonnee de variantes
 Variants.ById = {} -- [id] = variante

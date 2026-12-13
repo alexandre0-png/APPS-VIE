@@ -137,6 +137,7 @@ local RARITY: { [string]: string } = {
 	Bear = "Rare",
 	Lynx = "Rare",
 	Eagle = "Epic",
+	Bison = "Uncommon", -- atelier felins (hors tableau 10.2 : espece ajoutee, modele du lot « animaux autres »)
 	Seal = "Common",
 	ArcticFox = "Common",
 	Reindeer = "Common",
@@ -159,6 +160,7 @@ local RARITY: { [string]: string } = {
 	Kirin = "Epic",
 	Hydra = "Legendary",
 	ChineseDragon = "Legendary",
+	Camel = "Common", -- atelier felins (hors tableau 10.2)
 }
 local BEHAVIOURS = { wander = true, flee = true, charge = true, stay = true }
 local function allSpeciesOk(id: string, zone: string)
@@ -181,10 +183,7 @@ local function allSpeciesOk(id: string, zone: string)
 			id .. " : capacite valide et Breaks coherent",
 			Capacity.valid(a) and (Capacity.BREAK_KINDS[c.CapacityId] == true) == (a.Breaks == true)
 		)
-		check(
-			id .. " : plafonds (ZooPerMin <= 14, vitesse <= 58)",
-			a.ZooPerMin <= 14 and a.Speed <= 58
-		)
+		check(id .. " : plafonds (ZooPerMin <= 14, vitesse <= 58)", a.ZooPerMin <= 14 and a.Speed <= 58)
 		check(id .. " : Rare et au-dela => capture >= 4", Catalog.Rarities[c.Rarity].Order < 3 or c.Capture >= 4)
 	end
 	check(
@@ -215,7 +214,10 @@ for _, zone in ipairs({ "Glacier", "Polar", "Olympus", "GreatWall" }) do
 		)
 	end
 end
-check("31 especes originelles cablees (Glacier 9, Polar 10, Olympe 4, Grande Muraille 8)", originals == 31)
+check(
+	"33 especes cablees : 31 originelles (Glacier 9, Polar 10, Olympe 4, Grande Muraille 8) + Bison et Chameau",
+	originals == 33
+)
 for _, zone in ipairs({ "Savanna", "Jungle" }) do
 	for _, s in ipairs(Dex.speciesOf(zone)) do
 		allSpeciesOk(s.Id, zone)
@@ -530,8 +532,8 @@ local function maxState(island: string, bossDone: boolean)
 	}
 end
 check(
-	"Antique : 12 especes (Olympe + Grande Muraille), modelisees",
-	#speciesOfIsland("Antique") == 12 and Tables.modeledSpecies("Antique") == 12
+	"Antique : 13 especes (Olympe + Grande Muraille, Chameau compris), modelisees",
+	#speciesOfIsland("Antique") == 13 and Tables.modeledSpecies("Antique") == 13
 )
 for _, island in ipairs(ISLANDS) do
 	local t = Tables.Legacy[island]

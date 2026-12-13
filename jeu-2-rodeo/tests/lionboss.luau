@@ -518,6 +518,9 @@ do
 	local Objectives = require("../src/ReplicatedStorage/WildRush/Objectives")
 	local Tables = require("../src/ReplicatedStorage/WildRush/ProgressionTables")
 	local level5 = Tables.Legacy.Savanna.Levels[5]
+	-- cible d'especes de l'ancienne table : 10 (spec), plafonnee au catalogue s'il en modelise moins (le plafond ne fait
+	-- que baisser : avec 11 especes de savane au catalogue, la cible reste 10)
+	local savTarget = math.min(10, Tables.modeledSavannaSpecies())
 	local stats = {
 		Explorations = 10,
 		SpeciesCaptured = 10,
@@ -537,7 +540,7 @@ do
 	check("boss verrouille : 9 explorations sur 10", not Objectives.doneExcept(level5, short, "BossDefeated"))
 	local noCapture = {
 		Explorations = 10,
-		SpeciesCaptured = Tables.modeledSavannaSpecies() - 1,
+		SpeciesCaptured = savTarget - 1,
 		BossDefeated = false,
 		RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 },
 	}
@@ -547,7 +550,7 @@ do
 	)
 	-- repli 5 especes : un joueur ayant decouvert et capture les 5 especes modelisees debloque le boss
 	local Catalog = require("../src/ReplicatedStorage/WildRush/Catalog")
-	local modeled = Tables.modeledSavannaSpecies()
+	local modeled = savTarget
 	local five = {
 		Explorations = 10,
 		SpeciesCaptured = modeled,

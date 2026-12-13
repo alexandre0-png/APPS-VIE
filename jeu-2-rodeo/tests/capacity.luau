@@ -23,14 +23,15 @@ end
 -- catalogue : 8 especes, valeurs de la proposition de gestion (vitesse, colere, capture, zoo)
 -- 14 especes d'origine + 6 de Jungle + 4 Desert + 3 Canyon violet + 4 Neige = 31, puis lot 3 « iles » : + 9 Glacier
 -- + 10 Polar + 12 Antique (Olympe 4, Grande Muraille 8) = 62 (les 11 especes des regions en sommeil restent au catalogue)
+-- atelier felins : + Flamant (Savane), Bison (Glacier), Chameau (Grande Muraille) = 65
 check(
-	"62 especes au catalogue",
+	"65 especes au catalogue",
 	(function()
 		local n = 0
 		for _ in pairs(A) do
 			n += 1
 		end
-		return n == 62
+		return n == 65
 	end)()
 )
 local expected = {

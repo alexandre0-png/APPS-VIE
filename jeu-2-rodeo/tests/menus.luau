@@ -147,8 +147,9 @@ check(
 do
 	local fresh = AlbumModel.entries({ Discovered = { "Buffalo" }, Variants = { "Buffalo_Base" }, Seen = { "Buffalo" } })
 	local have, total, text = AlbumModel.counter(fresh)
-	check("album : especes des 5 iles seulement (51)", total == 51 and #AlbumModel.species() == 51)
-	check("album : nouveau joueur = buffle de depart capture (album jamais vide)", have == 1 and text == "1/51 découvertes")
+	-- atelier felins : 51 + Flamant, Bison, Chameau = 54
+	check("album : especes des 5 iles seulement (54)", total == 54 and #AlbumModel.species() == 54)
+	check("album : nouveau joueur = buffle de depart capture (album jamais vide)", have == 1 and text == "1/54 découvertes")
 	check("album : buffle en premier, capture, sans badge", fresh[1].Id == "Buffalo" and fresh[1].Captured and fresh[1].Badge == nil)
 	local p = {
 		Discovered = { "Buffalo", "Gorilla" },
@@ -183,14 +184,14 @@ do
 		)
 	end
 	local _, last, pages = AlbumModel.page(e, 99, 9)
-	check("album : page bornee", last == pages and pages == math.ceil(51 / 9))
+	check("album : page bornee", last == pages and pages == math.ceil(54 / 9))
 	local d = AlbumModel.detail(byId.Buffalo)
 	check(
 		"album : fiche detaillee (rarete, ile, variantes, habitat)",
 		d.Title == "Buffle africain" and d.Lines[3] == "Variantes capturées : 2/9" and d.Lines[4] == "Habitat : niveau 4"
 	)
 	check("album : fiche d'une espece inconnue", AlbumModel.detail(byId.Elephant).Title == "?")
-	check("album : vue absurde = album lisible (aucune erreur)", #AlbumModel.entries("x") == 51)
+	check("album : vue absurde = album lisible (aucune erreur)", #AlbumModel.entries("x") == 54)
 	check("album : etat vide soigne", AlbumModel.EMPTY_TEXT == "Aucun animal : va en course !")
 	local ui = fs.readFile("src/StarterPlayer/StarterPlayerScripts/AlbumUI.lua")
 	check("album : apercus detruits a la fermeture", ui:find("self:_clearViewports()", 1, true) ~= nil)

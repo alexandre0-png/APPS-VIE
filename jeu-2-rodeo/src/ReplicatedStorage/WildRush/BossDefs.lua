@@ -204,14 +204,16 @@ BossDefs.Islands = {
 			Moves = { "Bond géant", "Direct du droit", "Coup de queue" },
 		},
 		{
-			Id = "CamelAncestral",
-			Name = "Chameau ancestral",
-			Species = "Camel",
+			-- (avant : Chameau ancestral ; le Chameau est passe a la Grande Muraille pour entrer au catalogue de course, et un boss
+			-- prend une espece de son ile. Ile future : donnees seulement, aucun joueur ne l'a rencontre.)
+			Id = "EmuAncestral",
+			Name = "Émeu ancestral",
+			Species = "Emu",
 			Level = 5,
 			Rank = 3,
 			Height = 10,
 			Needs = { { "Heavy" }, { "High", "Heavy" }, { "Swift", "Heavy", "High" } },
-			Moves = { "Tempête de sable", "Mirage", "Colère du désert" },
+			Moves = { "Tempête de sable", "Mirage", "Colère du bush" },
 		},
 	},
 	Polar = {
