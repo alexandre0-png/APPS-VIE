@@ -108,7 +108,9 @@ local function step(dt)
 	local t = os.clock()
 	for model, info in pairs(state.Animals) do
 		if model.Parent then
-			local dx, dz, heading = HubScene.wanderIn(t, info.Seed, info.Rect)
+			-- cap lisse (HubScene.wanderStep) : plus de tours sur place quand l'enclos est petit (retour v95 R9)
+			local dx, dz, heading, walk = HubScene.wanderStep(info.Walk, t, dt, info.Seed, info.Rect)
+			info.Walk = walk
 			pcall(function()
 				model:PivotTo(CFrame.new(info.Base + Vector3.new(dx, 0, dz)) * CFrame.Angles(0, heading, 0))
 			end)

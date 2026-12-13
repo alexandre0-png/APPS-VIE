@@ -84,7 +84,8 @@ function MapUI.new(gui, deps)
 	self.titleBar, self.title = bar, title
 	-- grand ✕ dessine (deux barres croisees) ; nom « Back » (manette : B ferme)
 	local close = UiKit.bigButton(screen, "Back", "", "Red", true, 20)
-	for i, rot in ipairs({ 45, -45 }) do
+	-- croix Blender (UIImages « croix ») si approuvee, sinon deux barres croisees (meme croix que les autres panneaux)
+	for i, rot in ipairs(UiKit.closeImage(close) and {} or { 45, -45 }) do
 		UiKit.shape(close, "Cross" .. i, WHITE, UDim2.fromScale(0.5, 0.46), UDim2.fromScale(0.62, 0.14), rot, 3)
 	end
 	close.Activated:Connect(function()

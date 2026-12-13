@@ -513,7 +513,12 @@ do
 	local server = fs.readFile("src/ServerScriptService/WildRushServer.server.lua")
 	check("serveur : cadrage du zoo par ZooDeck.frame", server:find("ZooDeck.frame(n)", 1, true) ~= nil)
 	local zoo = fs.readFile("src/StarterPlayer/StarterPlayerScripts/HubZoo.lua")
-	check("HubZoo : promenade dans le rectangle (wanderIn)", zoo:find("HubScene.wanderIn(", 1, true) ~= nil)
+	-- retour v95 R9 : promenade dans le rectangle (wanderIn) via le pas a cap lisse wanderStep
+	local hubScene = fs.readFile("src/ReplicatedStorage/WildRush/HubScene.lua")
+	check(
+		"HubZoo : promenade dans le rectangle (wanderStep -> wanderIn)",
+		zoo:find("HubScene.wanderStep(", 1, true) ~= nil and hubScene:find("HubScene.wanderIn(t, seed, r)", 1, true) ~= nil
+	)
 end
 
 print(string.format("zoodeck : %d OK, %d echec(s)", passed, failed))

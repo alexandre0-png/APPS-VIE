@@ -198,6 +198,52 @@ function Tutorial.lesson(player, persist): string
 	return species
 end
 
+-- DRAPEAUX D'INTERFACE (retour v95 R4) : tutoriel d'accueil des menus et explication de la premiere variante, vus UNE
+-- seule fois par profil. Ranges dans profil.Tutorial.Flags (champ existant, sauvegarde existante, aucun nouveau
+-- DataStore). Le client ne peut poser QUE ces noms ; ils ne donnent rien (aucune recompense, aucune etape validee).
+Tutorial.UI_FLAGS = { MenuIntro = true, VariantIntro = true }
+
+local function rawState(player)
+	local data = DataService.data(player)
+	if not data then
+		return nil
+	end
+	return Tutorial.state(player) or Guide.normalize(data.Tutorial, true)
+end
+
+-- { MenuIntro = bool, VariantIntro = bool } (nil si le profil n'est pas charge).
+function Tutorial.uiFlags(player)
+	local state = rawState(player)
+	if not state then
+		return nil
+	end
+	local out = {}
+	for name in pairs(Tutorial.UI_FLAGS) do
+		out[name] = Guide.hasFlag(state, name)
+	end
+	return out
+end
+
+-- Pose un drapeau d'interface autorise. Retourne vrai s'il est (desormais) pose.
+function Tutorial.markUiFlag(player, name)
+	if type(name) ~= "string" or not Tutorial.UI_FLAGS[name] then
+		return false
+	end
+	local state = rawState(player)
+	if not state then
+		return false
+	end
+	if not Guide.hasFlag(state, name) then
+		local marked = Guide.withFlag(state, name)
+		if not Guide.hasFlag(marked, name) then
+			return false -- liste de drapeaux pleine (MAX_FLAGS)
+		end
+		store(player, marked)
+		saveNow(player)
+	end
+	return true
+end
+
 Tutorial.Course = TutorialCourse
 
 return Tutorial

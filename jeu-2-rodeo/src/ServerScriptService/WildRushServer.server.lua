@@ -18,7 +18,6 @@ local Access = require(WildRush:WaitForChild("Access"))
 local IslandProgress = require(WildRush:WaitForChild("IslandProgress"))
 local Flight = require(WildRush:WaitForChild("Flight"))
 local Variants = require(WildRush:WaitForChild("Variants"))
-local VariantPalette = require(WildRush:WaitForChild("VariantPalette"))
 local Zones = require(WildRush:WaitForChild("Zones"))
 local Album = require(WildRush:WaitForChild("Album"))
 local Guide = require(WildRush:WaitForChild("Guide"))
@@ -480,14 +479,9 @@ local function buildApprovedMount(name, variant)
 	approved:SetAttribute("SeatY", SeatPose.seatY(name, realHeight, GameConfig.SeatHeight))
 	if variant then
 		approved:SetAttribute("VariantId", variant.Id)
-		-- modele V5 : palette par piece de la variante (VariantPalette) ; sinon recoloration generique (refonte B, R23),
-		-- qui pose deja une teinte de repli visible : plus de Highlight « VariantTint » en double (limite Roblox de 31)
-		if VariantPalette.matches(approved, name) then
-			VariantPalette.apply(approved, name, variant.Key, Color3.fromRGB)
-			pcall(AssetLoader.markVariant, approved, variant)
-		else
-			pcall(AssetLoader.colorizeVariant, approved, variant)
-		end
+		-- variante visible (retour v95 R9) : palette par piece (modeles V5), sinon recoloration generique ou teinte de
+		-- repli (AssetLoader.applyVariant) : plus de Highlight « VariantTint » en double (limite Roblox de 31)
+		pcall(AssetLoader.applyVariant, approved, name, variant)
 	end
 	return approved
 end
@@ -988,6 +982,14 @@ local function refreshHub(player, run)
 		hub.Building = true
 		hub.Dirty = false
 		local layout = Progress.hubLayout(player)
+		-- enclos : variante la plus rare possedee de chaque espece (retour v95 R9 : les variantes se voient au zoo)
+		local owned = (DataService.data(player) or {}).Variants
+		for _, entry in ipairs(layout and layout.Entries or {}) do
+			if type(entry) == "table" and type(entry.Species) == "string" then
+				local best = Variants.bestOwned(owned, entry.Species)
+				entry.VariantId = best and best.Id or nil
+			end
+		end
 		local ok, model =
 			pcall(BoatFactory.build, hub.Origin, layout and layout.Tier or 1, layout and layout.Entries or {})
 		hub.Building = false
@@ -2658,7 +2660,9 @@ end)
 
 -- Guide : le client ne peut valider AUCUNE etape. Ses seules demandes : « Skip » (PASSER, toujours accepte tant que le
 -- tutoriel n'est pas termine) et « Help » (renvoie l'etat). Toute autre valeur est ignoree.
-GuideRemote.OnServerEvent:Connect(function(player, action)
+-- Retour v95 R4 : « Flags » (lecture des drapeaux d'interface vus une fois) et « Seen » + nom autorise (Tutorial.UI_FLAGS :
+-- tutoriel d'accueil des menus, premiere variante). Rien d'autre : aucune etape, aucune recompense.
+GuideRemote.OnServerEvent:Connect(function(player, action, name)
 	if type(action) ~= "string" or not remoteAllowed(player, "Guide") then
 		return
 	end
@@ -2666,6 +2670,14 @@ GuideRemote.OnServerEvent:Connect(function(player, action)
 		Tutorial.skip(player)
 	elseif action == "Help" then
 		Tutorial.push(player)
+	elseif action == "Flags" or action == "Seen" then
+		if action == "Seen" then
+			Tutorial.markUiFlag(player, name)
+		end
+		local flags = Tutorial.uiFlags(player)
+		if flags then
+			UpdateRemote:FireClient(player, "GuideFlags", flags)
+		end
 	end
 end)
 

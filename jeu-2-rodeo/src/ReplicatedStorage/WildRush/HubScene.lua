@@ -134,6 +134,55 @@ function HubScene.fitLongest(model: any, target: number, gauge: { number }?)
 		return false, 0, 1
 	end
 	local f = HubScene.fitScale(b.sx, b.sz, target)
+	-- CAP LISSE des animaux du zoo (retour v95 R9 « les animaux tournent sur eux-memes ») : avec un petit rectangle de
+	-- promenade, le cap derive d'un deplacement minuscule faisait des tours complets sur place. Desormais le cap ne suit la
+	-- marche que si l'animal avance vraiment (vitesse >= MinTurnSpeed studs/s) et tourne au plus de MaxTurnRate rad/s ;
+	-- un enclos trop petit (StillHalf) garde l'animal immobile, tourne vers les visiteurs (cap fixe par graine).
+	HubScene.MinTurnSpeed = 0.6
+	HubScene.MaxTurnRate = 2.2
+	HubScene.StillHalf = 0.35
+
+	local function wrapAngle(a: number): number
+		return (a + math.pi) % (2 * math.pi) - math.pi
+	end
+	HubScene.wrapAngle = wrapAngle
+
+	-- Nouveau cap : current vers target d'au plus maxRate * dt (chemin le plus court). Valeurs non finies : current garde.
+	function HubScene.turnToward(current: number, target: number, dt: number, maxRate: number?): number
+		local c = finite(current, 0)
+		local t = finite(target, c)
+		local step = math.max(finite(dt, 0), 0) * math.max(finite(maxRate, HubScene.MaxTurnRate), 0)
+		local diff = wrapAngle(t - c)
+		if math.abs(diff) <= step then
+			return wrapAngle(t)
+		end
+		return wrapAngle(c + (diff > 0 and step or -step))
+	end
+
+	-- Un pas de promenade : etat { Heading, X, Z } (nil au premier appel) -> dx, dz, cap, nouvel etat. Deterministe.
+	function HubScene.wanderStep(state: any, t: number, dt: number, seed: number, rect: any)
+		local r = type(rect) == "table" and rect or {}
+		local hx, hz = math.max(finite(r.hx, 0), 0), math.max(finite(r.hz, 0), 0)
+		local s = type(state) == "table" and state or nil
+		local rest = wrapAngle(finite(seed, 0) * 2.399) -- cap de repos (angle d'or : chaque enclos differe)
+		if hx < HubScene.StillHalf and hz < HubScene.StillHalf then
+			local cx, cz = finite(r.cx, 0), finite(r.cz, 0)
+			local heading = s and HubScene.turnToward(s.Heading, rest, dt) or rest
+			return cx, cz, heading, { Heading = heading, X = cx, Z = cz }
+		end
+		local dx, dz, target = HubScene.wanderIn(t, seed, r)
+		if not s then
+			return dx, dz, target, { Heading = target, X = dx, Z = dz }
+		end
+		local d = math.max(finite(dt, 0), 1e-3)
+		local speed = math.sqrt((dx - s.X) ^ 2 + (dz - s.Z) ^ 2) / d
+		local heading = s.Heading
+		if speed >= HubScene.MinTurnSpeed then
+			heading = HubScene.turnToward(s.Heading, target, d)
+		end
+		return dx, dz, heading, { Heading = heading, X = dx, Z = dz }
+	end
+
 	return HubScene.applyScale(model, f, gauge)
 end
 
@@ -196,6 +245,55 @@ function HubScene.wanderIn(t: number, seed: number, rect: any)
 	local mx, mz = (vx - ux) * hx, (vz - uz) * hz
 	local heading = (math.abs(mx) + math.abs(mz) > 1e-6) and math.atan2(-mx, -mz) or 0
 	return dx, dz, heading
+end
+
+-- CAP LISSE des animaux du zoo (retour v95 R9 « les animaux tournent sur eux-memes ») : avec un petit rectangle de
+-- promenade, le cap derive d'un deplacement minuscule faisait des tours complets sur place. Desormais le cap ne suit la
+-- marche que si l'animal avance vraiment (vitesse >= MinTurnSpeed studs/s) et tourne au plus de MaxTurnRate rad/s ;
+-- un enclos trop petit (StillHalf) garde l'animal immobile, tourne vers les visiteurs (cap fixe par graine).
+HubScene.MinTurnSpeed = 0.6
+HubScene.MaxTurnRate = 2.2
+HubScene.StillHalf = 0.35
+
+local function wrapAngle(a: number): number
+	return (a + math.pi) % (2 * math.pi) - math.pi
+end
+HubScene.wrapAngle = wrapAngle
+
+-- Nouveau cap : current vers target d'au plus maxRate * dt (chemin le plus court). Valeurs non finies : current garde.
+function HubScene.turnToward(current: number, target: number, dt: number, maxRate: number?): number
+	local c = finite(current, 0)
+	local t = finite(target, c)
+	local step = math.max(finite(dt, 0), 0) * math.max(finite(maxRate, HubScene.MaxTurnRate), 0)
+	local diff = wrapAngle(t - c)
+	if math.abs(diff) <= step then
+		return wrapAngle(t)
+	end
+	return wrapAngle(c + (diff > 0 and step or -step))
+end
+
+-- Un pas de promenade : etat { Heading, X, Z } (nil au premier appel) -> dx, dz, cap, nouvel etat. Deterministe.
+function HubScene.wanderStep(state: any, t: number, dt: number, seed: number, rect: any)
+	local r = type(rect) == "table" and rect or {}
+	local hx, hz = math.max(finite(r.hx, 0), 0), math.max(finite(r.hz, 0), 0)
+	local s = type(state) == "table" and state or nil
+	local rest = wrapAngle(finite(seed, 0) * 2.399) -- cap de repos (angle d'or : chaque enclos differe)
+	if hx < HubScene.StillHalf and hz < HubScene.StillHalf then
+		local cx, cz = finite(r.cx, 0), finite(r.cz, 0)
+		local heading = s and HubScene.turnToward(s.Heading, rest, dt) or rest
+		return cx, cz, heading, { Heading = heading, X = cx, Z = cz }
+	end
+	local dx, dz, target = HubScene.wanderIn(t, seed, r)
+	if not s then
+		return dx, dz, target, { Heading = target, X = dx, Z = dz }
+	end
+	local d = math.max(finite(dt, 0), 1e-3)
+	local speed = math.sqrt((dx - s.X) ^ 2 + (dz - s.Z) ^ 2) / d
+	local heading = s.Heading
+	if speed >= HubScene.MinTurnSpeed then
+		heading = HubScene.turnToward(s.Heading, target, d)
+	end
+	return dx, dz, heading, { Heading = heading, X = dx, Z = dz }
 end
 
 return HubScene

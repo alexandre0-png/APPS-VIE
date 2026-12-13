@@ -9,6 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local Theme = require(WildRush:WaitForChild("Theme"))
 local LevelCrates = require(WildRush:WaitForChild("LevelCrates"))
+local UIImageKit = require(WildRush:WaitForChild("UIImageKit"))
+local ZStack = require(WildRush:WaitForChild("ZStack"))
 local MapModel = require(script.Parent:WaitForChild("MapModel"))
 
 local CrateUI = {}
@@ -223,6 +225,14 @@ function CrateUI.new(parent, deps)
 	close.Activated:Connect(function()
 		self:Close()
 	end)
+	-- croix de fermeture en haut a droite (retour v95 R11 : meme geste sur tous les panneaux), 52 px
+	local cross = button(panel, "X", BRICK, UDim2.new(1, -60, 0, 6), UDim2.fromOffset(52, 52))
+	cross.Name = "Close"
+	UIImageKit.closeImage(cross)
+	cross.Activated:Connect(function()
+		self:Close()
+	end)
+	ZStack.watch(panel)
 
 	-- reponse du serveur : le resultat est affiche et conserve (aucun autre message ne l'efface)
 	task.spawn(function()

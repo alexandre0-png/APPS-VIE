@@ -51,6 +51,10 @@ function HudLayout.compute(viewW: number, viewH: number, insets: any)
 	-- (aucun bouton « ? » en course : le total se cale contre la pause, jamais sur la distance des telephones etroits)
 	out.CoinsTop = rect(out.Pause.x - 8 - cw, top, cw, math.floor(small * 1.4))
 	out.CoinsGain = rect(out.CoinsTop.x, out.CoinsTop.bottom, cw, math.floor(small * 1.2))
+	-- tracker d'objectif EN COURSE (retour v95 R4) : la ligne libre sous la distance (le compteur du bateau passe en haut
+	-- a droite en course) ; une ligne, texte court, jamais sur le total de pieces ni sur son gain.
+	local ow = math.max(math.min(math.floor(w * 0.5), small * 18, out.CoinsGain.x - 8 - left), 80)
+	out.Objective = rect(left, out.Distance.bottom, ow, out.Coins.h)
 	-- colere : sous la pause (et sous le gain), alignee a droite
 	local aw = math.clamp(math.floor(w * 0.34), 110, 260)
 	out.Anger =
@@ -97,6 +101,7 @@ HudLayout.HubButtons = {
 HudLayout.SaveUnavailableText = "Sauvegarde indisponible : cette partie ne sera pas enregistrée"
 HudLayout.MinTouch = 44 -- taille tactile minimale (px)
 HudLayout.LabelText = 16 -- police des libelles sous les icones (px, jamais moins)
+HudLayout.CompactSide = 500 -- petit cote (px) en dessous duquel le bateau passe en mode telephone compact
 
 -- Zone du bouton de saut tactile Roblox (TouchJump) : taille 70 si le petit cote <= 500 px, 120 sinon ;
 -- position (1, -(1.5 * taille - 10)) en x, (1, -taille - 20) (petit) ou (1, -1.75 * taille) (grand) en y.
@@ -128,7 +133,9 @@ function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 	local left = insetLeft + m
 	local portrait = w < h
 	local out: any = { Margin = m, Top = top, Portrait = portrait, View = { w = w, h = h } }
-	out.Help = base.Pause -- bouton « ? » du tutoriel au bateau (TutorialUI:PlaceHelp)
+	-- bouton « ? Aide » (retour v95 R4 : rappelle l'accueil des menus), en haut a droite, >= 44 px de haut
+	local hw = math.max(base.Pause.w * 2, 96)
+	out.Help = rect(base.Pause.right - hw, base.Pause.y, hw, base.Pause.h)
 
 	-- barre du haut : pieces (texte) + bouton « + » (>= 44 px) ; saison dessous (masquee en sortie)
 	local small = base.SmallSize
@@ -143,7 +150,12 @@ function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 	-- colonne(s) de boutons-icones a gauche, sous la barre du haut
 	local gap = math.clamp(math.floor(m * 0.7), 6, 12)
 	local n = #HudLayout.HubButtons
-	local icon = math.clamp(math.floor(math.min(w, h) * 0.14), HudLayout.MinTouch, 72)
+	-- TELEPHONE (retour v95 R4 « interface trop chargee ») : petit cote <= CompactSide px -> tuiles plus petites
+	-- (<= 54 px, jamais < 44), logo masque ; la cible tactile reste >= 44 px et rien ne se chevauche.
+	local compact = math.min(w, h) <= HudLayout.CompactSide
+	out.Compact = compact
+	local icon = compact and math.clamp(math.floor(math.min(w, h) * 0.11), HudLayout.MinTouch, 54)
+		or math.clamp(math.floor(math.min(w, h) * 0.14), HudLayout.MinTouch, 72)
 	local labelH = HudLayout.LabelText + 2
 	local colTop = out.Season.bottom + gap
 	local bottom = h - insetBottom - m
@@ -152,7 +164,8 @@ function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 	local jh = math.clamp(math.floor(h * 0.075), 52, 76)
 	local bossH = math.max(math.floor(small * 1.5), 20)
 	local pickH = HudLayout.MinTouch
-	local stackH = pickH + 6 + jh + 4 + bossH
+	local trackH = math.max(math.floor(small * 1.6), 28) -- tracker d'objectif au-dessus du selecteur de monture
+	local stackH = trackH + 6 + pickH + 6 + jh + 4 + bossH
 	local jump = opts.touch == true and HudLayout.jumpZone(w, h) or nil
 	out.JumpZone = jump
 	local function columns(size, cols)
@@ -204,6 +217,26 @@ function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 	out.BossLine = rect(cx - math.floor(jw / 2), stackBottom - bossH, jw, bossH)
 	out.Play = rect(cx - math.floor(jw / 2), out.BossLine.y - 4 - jh, jw, jh)
 	out.MountPicker = rect(cx - math.floor(jw / 2), out.Play.y - 6 - pickH, jw, pickH)
+	-- tracker d'objectif (retour v95 R4) : une ligne courte juste au-dessus du selecteur, largeur de la pile JOUER
+	-- (paysage avec assez de place a droite de la pile : a cote de JOUER, sur 2 lignes, pour garder la vue 3D)
+	local sideX = cx + math.ceil(jw / 2) + m
+	local sideW = maxRight - sideX
+	local side = rect(sideX, out.Play.y, math.min(math.max(sideW, 0), 320), jh)
+	if jump and HudLayout.overlaps(side, jump) then
+		sideW = 0 -- bouton de saut tactile a droite : pas de tracker lateral
+	end
+	local leftW = (cx - math.floor(jw / 2) - m) - contentX
+	if not portrait and sideW >= 160 then
+		out.Tracker = side
+	elseif not portrait and leftW >= 140 then
+		local lw = math.min(leftW, 320)
+		out.Tracker = rect(cx - math.floor(jw / 2) - m - lw, out.Play.y, lw, jh)
+	end
+	if portrait then
+		local tw = math.min(math.max(jw + 40, 240), maxRight - contentX)
+		out.Tracker = rect(cx - math.floor(tw / 2), out.MountPicker.y - 6 - trackH, tw, trackH)
+	end
+	out.TrackerTextSize = math.max(small, 16)
 	out.BossTextSize = math.max(small - 2, 13)
 
 	-- pastille de sauvegarde : une ligne, a droite des colonnes, sous la barre du haut ET sous le bouton d'aide
@@ -215,6 +248,10 @@ function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 	out.SavePill = rect(contentX + math.floor((areaW - pw) / 2), pillTop, pw, math.floor(pillSize * 1.6))
 	-- paysage : la pastille tient sur la ligne de la barre du haut (entre le « + » et l'aide)
 	local rowRoom = out.Help.x - 8 - (out.CoinsPlus.right + m)
+	-- paysage serre (bouton de saut a droite, pas de place a cote de JOUER) : le tracker partage la ligne du message
+	-- court (TrackerShared : le client le masque pendant qu'un message s'affiche) ; la vue 3D garde sa place
+	local shared = out.Tracker == nil
+	local stackTop = shared and out.MountPicker.y or math.min(out.Tracker.y, out.MountPicker.y)
 	if not portrait and rowRoom >= 240 then
 		local pw2 = math.min(rowRoom, 560)
 		out.SavePill =
@@ -232,20 +269,24 @@ function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 	end
 	local mw = math.min(areaW, 520)
 	local mh = math.clamp(math.floor(small * 2.2), 28, 54) -- petit ecran : 28 px, la vue 3D garde sa place
-	if msgTop + mh > out.MountPicker.y - 6 then
-		mh = math.max(out.MountPicker.y - 6 - msgTop, 0)
+	if msgTop + mh > stackTop - 6 then
+		mh = math.max(stackTop - 6 - msgTop, 0)
 	end
 	out.Message = rect(msgX + math.floor((areaW - mw) / 2), msgTop, mw, mh)
+	if shared then
+		out.Tracker = rect(out.Message.x, out.Message.y, out.Message.w, math.max(out.Message.h, 28))
+		out.TrackerShared = true
+	end
 	-- haut de la pile du bas : la bulle du tutoriel au bateau s'arrete au-dessus (information pour TutorialUI)
-	out.ControlsTop = out.MountPicker.y
+	out.ControlsTop = stackTop
 	-- logo du jeu (image 2:1, UIImages.logo_wild_rush) juste au-dessus de la pile JOUER, centre sur elle ; seulement s'il
 	-- reste au moins LogoFreeShare de la hauteur pour la vue 3D (sinon nil : pas de logo, rien d'autre ne bouge)
 	local lh = math.clamp(math.floor(h * 0.08), 36, 80)
 	local lw = math.min(lh * 2, jw)
 	lh = math.floor(lw / 2)
-	local logoY = out.MountPicker.y - 6 - lh
+	local logoY = stackTop - 6 - lh
 	local needFree = math.ceil(h * (portrait and HudLayout.LogoFreeShare.Portrait or HudLayout.LogoFreeShare.Landscape))
-	if logoY - out.Message.bottom >= needFree then
+	if not compact and logoY - out.Message.bottom >= needFree then
 		out.Logo = rect(cx - math.floor(lw / 2), logoY, lw, lh)
 		out.ControlsTop = out.Logo.y
 	end

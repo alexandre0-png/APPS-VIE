@@ -574,7 +574,9 @@ do
 	)
 	check(
 		"BoatFactory : zoo en modele approuve ou repli par archetype",
-		boat:find("BoatFactory.zooAnimal(entry.Species)", 1, true) ~= nil
+		-- retour v95 R9 : l'enclos recoit aussi la variante la plus rare possedee
+		boat:find("BoatFactory.zooAnimal(entry.Species, Variants.get(entry.VariantId))", 1, true) ~= nil
+			and boat:find("AssetGauge.shapeFor(species, SeatPose.archetypeOf(species)", 1, true) ~= nil
 	)
 	local scenery = src("StarterPlayer/StarterPlayerScripts/SceneryClient.lua")
 	check(

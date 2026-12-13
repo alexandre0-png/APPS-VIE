@@ -7,6 +7,7 @@ local HubScene = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild
 local AssetGauge = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("AssetGauge"))
 local Launch = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("Launch"))
 local VariantColor = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("VariantColor"))
+local VariantPalette = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("VariantPalette"))
 
 local AssetLoader = {}
 local cache = {} -- [id] = modele (gabarit, jamais parente) ou false si echec
@@ -85,6 +86,42 @@ function AssetLoader.colorizeVariant(model: Instance, variant): number
 	end
 	AssetLoader.markVariant(model, variant)
 	return n
+end
+
+-- VARIANTE VISIBLE (retour v95 R9) : point d'entree UNIQUE des montures, des animaux sauvages et des animaux du zoo.
+-- VariantPalette.recolor (palette V5 par piece, sinon recoloration generique, sinon teinte de repli), puis attributs
+-- repliques et eclat (markVariant). Une texture importee (TextureID, SurfaceAppearance) masquerait Part.Color : elle est
+-- retiree des pieces d'une variante non Base. Attribut « VariantParts » = pieces recolorees (diagnostic Studio) ; une ligne
+-- « [Variant] » par variante sous Launch DIAGNOSTICS. Renvoie le nombre de pieces recolorees et le mode.
+local variantLogged = {}
+function AssetLoader.applyVariant(model: Instance, species: string, variant)
+	if not model or not variant then
+		return 0, "base"
+	end
+	if not VariantColor.isBase(variant) then
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("SurfaceAppearance") then
+				pcall(d.Destroy, d)
+			elseif d:IsA("MeshPart") then
+				pcall(function()
+					if d.TextureID ~= "" then
+						d.TextureID = ""
+					end
+				end)
+			end
+		end
+	end
+	local ok, n, mode = pcall(VariantPalette.recolor, model, species, variant, Color3.fromRGB)
+	if not ok then
+		n, mode = 0, "error"
+	end
+	pcall(AssetLoader.markVariant, model, variant)
+	model:SetAttribute("VariantParts", n)
+	if Launch.on("DIAGNOSTICS") and not variantLogged[variant.Id] then
+		variantLogged[variant.Id] = true
+		print(string.format("[Variant] %s pieces=%d mode=%s", tostring(variant.Id), n, tostring(mode)))
+	end
+	return n, mode
 end
 
 function AssetLoader.template(id: number)

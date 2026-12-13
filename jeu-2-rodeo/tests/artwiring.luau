@@ -343,11 +343,16 @@ do
 				local need = h > w and 0.15 or 0.12
 				check(tag .. " : vue 3D toujours libre (>= seuil teste)", H.FreeBottom - H.FreeTop >= h * need)
 			else
-				check(tag .. " : sans logo, pile JOUER inchangee", H.ControlsTop == H.MountPicker.y)
+				-- retour v95 R4 : la pile commence au tracker d'objectif (sauf tracker partage avec le message)
+				local stackTop = H.TrackerShared and H.MountPicker.y or math.min(H.Tracker.y, H.MountPicker.y)
+				check(tag .. " : sans logo, pile JOUER inchangee (tracker compris)", H.ControlsTop == stackTop)
+				check(tag .. " : sans logo seulement en mode telephone ou faute de place", H.Compact or H.FreeBottom - H.FreeTop < h * 0.4)
 			end
 		end
 	end
-	check("logo pose sur la plupart des ecrans (" .. seen .. ")", seen >= 8)
+	-- retour v95 R4 « interface trop chargee sur telephone » : logo masque en mode compact (petit cote <= 500 px) ;
+	-- il reste pose sur tous les ecrans PC / tablette de la liste (3 tailles x 2 = 6)
+	check("logo pose sur les ecrans non compacts (" .. seen .. ")", seen >= 6)
 end
 
 -- 5. SOURCES (branchements, avec repli) ---------------------------------------------------------------------------------

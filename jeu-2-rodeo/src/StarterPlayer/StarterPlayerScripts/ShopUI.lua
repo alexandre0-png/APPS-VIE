@@ -16,6 +16,7 @@ local ShopModel = require(WildRush:WaitForChild("ShopModel"))
 local ShopPreview = require(WildRush:WaitForChild("ShopPreview"))
 local Launch = require(WildRush:WaitForChild("Launch"))
 local UIImageKit = require(WildRush:WaitForChild("UIImageKit")) -- images Blender (UIImages), repli sur le dessin
+local ZStack = require(WildRush:WaitForChild("ZStack")) -- croix, titre et pied au-dessus du panneau (ZIndex Global)
 
 local ShopUI = {}
 ShopUI.__index = ShopUI
@@ -287,9 +288,18 @@ function ShopUI:_build()
 		color = GOLD,
 		maxText = 28,
 	})
-	UIImageKit.closeImage(button(panel, "X", UDim2.new(0, 48, 0, 44), UDim2.new(1, -60, 0, 6), RED, function()
-		self:Close()
-	end))
+	-- croix de fermeture (retour v95 R11) : 52 px, rouge, en haut a droite ; elle etait dessinee DERRIERE le panneau
+	-- (ZIndex 1 < 21 sous un ScreenGui Global) : ZStack remonte tout le contenu. Echap et B de manette ferment aussi.
+	local close = button(panel, "X", UDim2.new(0, 52, 0, 52), UDim2.new(1, -60, 0, 4), RED, function()
+		if self.deps.onClose then
+			self.deps.onClose()
+		else
+			self:Close()
+		end
+	end)
+	close.Name = "Close"
+	UIImageKit.closeImage(close)
+	self.closeButton = close
 
 	local tabBar = Instance.new("ScrollingFrame")
 	tabBar.Name = "Tabs"
@@ -371,6 +381,7 @@ function ShopUI:_build()
 			self:_render()
 		end
 	end)
+	ZStack.watch(root)
 end
 
 function ShopUI:_renderTabs(tabs)
@@ -561,6 +572,7 @@ function ShopUI:_render()
 	-- signature : evite de tout redessiner si rien n'a change cote serveur
 	local progress = self.deps.getProgress and self.deps.getProgress() or nil
 	self.signature = ShopUI.signature(progress)
+	ZStack.fix(self.root)
 end
 
 function ShopUI.signature(progress)

@@ -21,6 +21,16 @@ AlbumModel.MAX_VIEWPORTS = 12 -- apercus 3D actifs au plus par page (detruits a 
 AlbumModel.EMPTY_TEXT = "Aucun animal : va en course !"
 AlbumModel.UNKNOWN_NAME = "?"
 AlbumModel.ALL = "All"
+-- Badge SIMPLE de rarete (retour v95 : « variantes trop exposees et mal comprises ») : seules Rare, Epique et
+-- Legendaire portent un badge ; la legende explique d'ou elles viennent.
+AlbumModel.RARITY_BADGES = {
+	Rare = { Text = "Rare", Color = { 70, 140, 230 } },
+	Epic = { Text = "Épique", Color = { 160, 90, 210 } },
+	Legendary = { Text = "Légendaire", Color = { 240, 186, 52 } },
+}
+AlbumModel.LEGEND =
+	"Variantes : même animal, autre couleur. Rare, Épique, Légendaire : plus tu cours loin, plus elles sortent."
+local RANK = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 }
 
 local function set(list)
 	local out = {}
@@ -99,8 +109,62 @@ function AlbumModel.entries(progress)
 			Variants = ownedList,
 			Golden = captured and golden,
 			Badge = captured and (golden and "gold" or (extra > 0 and "variant" or nil)) or nil,
+			TopRarity = captured and AlbumModel.topRarity(ownedList) or nil,
 			HabitatLevel = habitat and (tonumber(habitat.Level) or 1) or 0,
 			Color = main,
+		})
+	end
+	return out
+end
+
+-- Rarete la plus haute d'une liste de variantes possedees (nil si vide).
+function AlbumModel.topRarity(list)
+	local best, rank = nil, 0
+	for _, v in ipairs(type(list) == "table" and list or {}) do
+		local r = RANK[v.Rarity] or 0
+		if r > rank then
+			best, rank = v.Rarity, r
+		end
+	end
+	return best
+end
+
+-- Badge affiche pour une rarete (nil = pas de badge : Normale et Insolite).
+function AlbumModel.badgeFor(rarity)
+	return rarity and AlbumModel.RARITY_BADGES[rarity] or nil
+end
+
+-- Compteur unique de variantes d'une fiche (« Variantes 2/9 ») : jamais une entree par variante dans la grille.
+function AlbumModel.variantCounter(entry)
+	if type(entry) ~= "table" then
+		return ""
+	end
+	return string.format("Variantes %d/%d", entry.Captured and entry.VariantsOwned or 0, entry.VariantsTotal or 1)
+end
+
+-- TOUTES les variantes d'une espece pour la fiche detaillee (retour v95 R9) : possedees en couleur, les autres en
+-- silhouette « ? ». Ligne : { Id, Key, Name, Owned, Rarity, Badge, Colors }.
+function AlbumModel.variantRows(entry)
+	if type(entry) ~= "table" then
+		return {}
+	end
+	local owned = {}
+	for _, v in ipairs(entry.Variants or {}) do
+		owned[v.Id] = true
+	end
+	local out = {}
+	for _, v in ipairs(Variants.List[entry.Id] or {}) do
+		-- espece capturee sans variante listee (habitat seul) : la variante de base compte comme possedee
+		local have = owned[v.Id] == true or (entry.Captured and v.Key == "Base" and #(entry.Variants or {}) == 0)
+		table.insert(out, {
+			Id = v.Id,
+			Key = v.Key,
+			Name = have and v.Name or AlbumModel.UNKNOWN_NAME,
+			Owned = have,
+			Rarity = v.Rarity,
+			Badge = AlbumModel.badgeFor(v.Rarity),
+			Colors = v.Colors,
+			Variant = v,
 		})
 	end
 	return out
