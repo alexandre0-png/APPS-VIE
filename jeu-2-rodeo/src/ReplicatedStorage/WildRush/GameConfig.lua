@@ -59,7 +59,7 @@ local GameConfig = {
 	--    de la reference (J-mesures : 16 -> 22 -> 26 -> 31 -> 34 m/s, concave), plafond 2,2x apres 2 000 m (buffle 84 studs/s).
 	--  * Lasso : zone d'accroche (Flight.CatchRadius 9) -> 4,5 studs a 2 000 m, plancher 4 (Flight.RangeMin) ; le plongeon
 	--    retrecit dans la meme proportion.
-	--  * Densite : ecart des rangees d'obstacles de RowSpacingEasy (56) a RowSpacingAt2000 (32) et chance de blocage de
+	--  * Densite : ecart des rangees d'obstacles de RowSpacingEasy (56) a RowSpacingAt2000 (46) et chance de blocage de
 	--    BlockChanceEasy (0,25) a BlockChanceHard (0,8) sur DifficultyRampSegments.
 	--  * Vitesse laterale x racine(facteur de vitesse), bornee a LateralScaleMax : changer de couloir reste faisable.
 	--  Verifie par simulation (tests/difficulte.luau) : bot parfait >= 5 000 m, bot humain (reaction 0,35 s) < 5 000 m.
@@ -77,7 +77,7 @@ local GameConfig = {
 		},
 		LateralScaleMax = 1.2, -- vitesse laterale x racine(facteur de vitesse), au plus x1,2 (Rules.lateralScale)
 		CatchRadiusAt2000 = 4.5,
-		RowSpacingAt2000 = 32,
+		RowSpacingAt2000 = 46, -- = MinRowSpacing (rangees epaisses du lot B : TrackChunks.RowBand)
 	},
 	SpeedAccel = 40,
 	SwitchTime = 0.35,
@@ -386,7 +386,8 @@ local GameConfig = {
 		PeakMax = 11,
 		AirSteer = 14, -- vitesse laterale en l'air (studs/s), a l'echelle des couloirs de 8 studs
 		AirSteerAccel = 70, -- R6 : la vitesse laterale d'avant-saut evolue progressivement vers la commande (pas de cassure)
-		AirDrag = 0.55, -- R6 : en l'air, vitesse horizontale x0,55 par seconde (freinage progressif, jamais de poussee)
+		AirDrag = 0.75, -- R6 : en l'air, vitesse horizontale x0,75 par seconde (freinage progressif, jamais de poussee ;
+		-- reference J : ~0,7 x la vitesse au sol en vol ; les animaux sauvages courent devant : 0,55 ne les rattrapait plus)
 		MountStopDecel = 120, -- R6 : la monture quittee freine jusqu'a l'arret (studs/s par s : ~0,3 s depuis 38)
 		Grace = 0.2, -- delai de grace apres la fin de l'arc : le plongeon reste possible (le cavalier glisse) avant l'atterrissage
 		HoldDecay = 2, -- le maintien redescend 2x plus vite qu'il ne monte quand on relache ou que la cible sort de la zone

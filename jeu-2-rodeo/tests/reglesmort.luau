@@ -105,6 +105,15 @@ do
 		"serveur : choc dans le tutoriel = reprise gratuite",
 		server:find("tutorialRetry(run, reason)", 1, true) ~= nil
 	)
+	-- fusion lot B : la colere projette parfois le cavalier ; une retombee sans animal apres une projection ne fait pas perdre
+	check(
+		"serveur : projection par la colere marquee",
+		server:find("run.Flight.Thrown = throwMult ~= nil", 1, true) ~= nil
+	)
+	check(
+		"serveur : retombee apres projection = remis en selle (la colere ne tue jamais)",
+		server:find("run.Tutorial or run.Protect or (run.Flight and run.Flight.Thrown)", 1, true) ~= nil
+	)
 end
 
 -- 5. R9 : plus aucun marqueur rouge « ! » / « ? » pres des obstacles (DangerFX et DangerMarker supprimes)

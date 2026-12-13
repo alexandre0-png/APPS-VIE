@@ -957,10 +957,9 @@ local function bot(player, seconds, noLeap)
 				end
 			end
 		end
-		if bestAhead and (inAir or not noLeap) then
-			if inAir or free(x + bestDx) then
-				target = x + bestDx
-			end
+		-- refonte A : au sol, toucher un animal sauvage tue (cause b) : le bot ne vise l'animal qu'en l'air
+		if bestAhead and inAir then
+			target = x + bestDx
 		end
 		local dir = target > x + 1.5 and 1 or (target < x - 1.5 and -1 or 0)
 		if dir ~= lastDir then
@@ -982,7 +981,10 @@ local function bot(player, seconds, noLeap)
 			leapsAtLeap, endsAtLeap = #events(player, "Leap"), #events(player, "RunEnded")
 			fire(Tame, player, true)
 		end
-		if mustJump and not holding and now - lastJump > 1 then
+		-- fusion A+B : sauter = lacher la monture (le cercle de capture en cours est annule) et, sans animal a portee,
+		-- retomber au sol = perdu (cause a) : hors mode noLeap, le bot ne saute devant un obstacle que pendant le cercle
+		-- termine et avec un animal devant lui
+		if mustJump and not holding and now - lastJump > 1 and (noLeap or (bestAhead and not taming())) then
 			lastJump = now
 			fire(Jump, player)
 		end

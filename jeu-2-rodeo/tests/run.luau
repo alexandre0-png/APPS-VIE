@@ -415,7 +415,34 @@ do
 			local laneX = row and Segments.laneX(row.PathLane, cfg) or x
 			local nextRow = rows[rowIdx + 1]
 			local nextX = nextRow and Segments.laneX(nextRow.PathLane, cfg) or laneX
-			local target = math.clamp(nextX, laneX - 3.3, laneX + 3.3)
+			local wanted = math.clamp(nextX, laneX - 3.3, laneX + 3.3)
+			-- fusion lot B : rangees epaisses (obstacles decales de +-3 et amas a moins de RowBand) : le bot parfait vise,
+			-- dans le couloir libre, la position degagee de toute la bande la plus proche de « wanted »
+			local target = wanted
+			if row then
+				local best = math.huge
+				for i = -16, 16 do
+					local cx = laneX + i * 0.25
+					local clear = true
+					if not row.Band then
+						row.Band = {}
+						for _, o in ipairs(obstacles) do
+							if math.abs(o.Z - row.Z) <= 6 then
+								table.insert(row.Band, o)
+							end
+						end
+					end
+					for _, o in ipairs(row.Band) do
+						if math.abs(cx - o.X) < o.W / 2 + cfg.Hitbox.BodyHalfWidth * 1.4 + 0.2 then
+							clear = false
+							break
+						end
+					end
+					if clear and math.abs(cx - wanted) < best then
+						target, best = cx, math.abs(cx - wanted)
+					end
+				end
+			end
 			-- commande tout-ou-rien (comme un clavier) avec freinage anticipe pour ne pas depasser la cible
 			local delta = target - x
 			local braking = vel * vel / (2 * cfg.LateralAccel * Rules.lateralScale(dist, cfg))

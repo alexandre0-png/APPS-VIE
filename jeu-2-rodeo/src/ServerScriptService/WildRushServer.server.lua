@@ -1735,6 +1735,9 @@ local function startLeap(run, throwMult)
 		GameConfig,
 		opts
 	)
+	-- projection par la colere (lot B) : la colere ne tue JAMAIS (regles de base) : une retombee sans animal apres une
+	-- projection remet le cavalier en selle au lieu de faire perdre
+	run.Flight.Thrown = throwMult ~= nil
 	run.JumpT = nil
 	run.Switch = nil
 	clearRunaway(run)
@@ -2314,8 +2317,9 @@ local function stepRun(run, dt)
 	if flightEnd == "Missed" and not reason and not run.Fall then
 		-- Regle du jeu (utilisateur) : rater un animal fait PERDRE, c'est l'objectif principal. Le saut reste libre (aucune
 		-- cible requise), mais une retombee sans animal = defaite (offre de revive habituelle). remountAfterMiss : tutoriel seulement.
-		if run.Tutorial or run.Protect then
-			-- entrainement : on ne perd jamais (remis en selle) ; protection (depart, revive) : invincibilite totale
+		if run.Tutorial or run.Protect or (run.Flight and run.Flight.Thrown) then
+			-- entrainement : on ne perd jamais (remis en selle) ; protection (depart, revive) : invincibilite totale ;
+			-- projection par la colere : la colere ne tue jamais
 			remountAfterMiss(run, run.Flight)
 		else
 			run.KillZ = run.Z
