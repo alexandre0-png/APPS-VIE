@@ -1076,8 +1076,8 @@ playButton.Activated:Connect(function()
 	hubState.launchRun(nil)
 end)
 
--- CAMERA : vue du dessus inclinee (~60 degres), derriere et au-dessus du cavalier, cap fixe vers l'avant (CameraRig, pur).
--- Le cavalier reste dans le tiers inferieur de l'ecran ; la distance s'adapte au portrait mobile comme au paysage PC.
+-- CAMERA : vue du dessus inclinee (52 degres, retours v95 R10), derriere et au-dessus du cavalier, cap fixe vers l'avant (CameraRig, pur).
+-- Le cavalier reste a ~0,55 de la hauteur d'ecran ; la distance s'adapte au portrait mobile comme au paysage PC.
 
 -- Boites des pieces du bateau de CE joueur (WildRushWorld/Hubs/Boat<UserId>) pour le test d'occultation du bateau.
 function hubState.refreshBoxes()
@@ -1553,7 +1553,9 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		gui.Enabled = true
 		Env.set("run")
 		if hubState.zoo then
-			pcall(hubState.zoo.transition) -- fondu court zoo -> course (le canon tire juste apres)
+			-- R8 v95 : voile pose jusqu'a ce que la NOUVELLE piste soit la (sol sous le cavalier + monture, 1,5 s au plus),
+			-- puis fondu : en rejouant vite, la camera ne montre jamais la plaine vide (zone grise) de la piste en transit
+			pcall(hubState.zoo.revealRun)
 		end
 		cam.snap = true
 		riderVisibility.Next = 0 -- cavalier et monture rendus opaques des la premiere image

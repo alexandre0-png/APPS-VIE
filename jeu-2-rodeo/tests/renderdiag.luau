@@ -44,7 +44,11 @@ for _, size in ipairs({ { 1280, 700 }, { 390, 844 }, { 1920, 1080 } }) do
 	check(label .. "camera au-dessus du sol et du cavalier", pose.Position.y > rider.y + 20)
 	check(label .. "camera derriere le cavalier (cap -Z)", pose.Position.z > rider.z)
 	local rx, ry = CameraRig.project(pose, rig.Aspect, rider)
-	check(label .. "cavalier a l'ecran, tiers inferieur", onScreen(rx, ry, 0.05) and ry > 0.55 and ry < 0.8)
+	-- retours v95 (R10) : cavalier a ~0,55 de la hauteur comme la reference (avant : tiers inferieur, 0,55-0,8)
+	check(
+		label .. "cavalier a l'ecran, mi-hauteur ou dessous (0,45-0,8)",
+		onScreen(rx, ry, 0.05) and ry > 0.45 and ry < 0.8
+	)
 	local gx, gy = CameraRig.project(pose, rig.Aspect, { x = 0, y = 0, z = rider.z })
 	check(label .. "sol sous le cavalier a l'ecran", onScreen(gx, gy, 0))
 	-- pied des falaises (bord interieur le plus recule, WallMax) au niveau du cavalier, des deux cotes
@@ -53,7 +57,8 @@ for _, size in ipairs({ { 1280, 700 }, { 390, 844 }, { 1920, 1080 } }) do
 	check(label .. "pied de la falaise gauche visible", onScreen(lx, ly, 0))
 	check(label .. "pied de la falaise droite visible", onScreen(fx, fy, 0))
 	-- sommet des falaises (hauteur moyenne) un peu plus loin : visible aussi (la plaine est encadree)
-	local tx, ty = CameraRig.project(pose, rig.Aspect, { x = Canyon.CONFIG.WallMin, y = Canyon.CONFIG.HMid, z = rider.z - 20 })
+	local tx, ty =
+		CameraRig.project(pose, rig.Aspect, { x = Canyon.CONFIG.WallMin, y = Canyon.CONFIG.HMid, z = rider.z - 20 })
 	check(label .. "sommet de falaise droite visible", onScreen(tx, ty, 0))
 	-- animal du tutoriel arrete au plafond (au plus CAP_REACH devant) et premier obstacle a 30 m : visibles
 	local ax, ay = CameraRig.project(pose, rig.Aspect, { x = 0, y = 3, z = rider.z - TutorialCourse.CAP_REACH })
@@ -72,7 +77,10 @@ check("1280x700 : distance = MinDistance (50)", CameraRig.rig(1280, 700).Distanc
 local caps = LightingProfiles.RunCaps
 for zone, p in pairs(LightingProfiles.Zones) do
 	local r = LightingProfiles.forRun(p)
-	check(zone .. " : brume plafonnee en course", r.Atmosphere.Density <= caps.Density and r.Atmosphere.Haze <= caps.Haze)
+	check(
+		zone .. " : brume plafonnee en course",
+		r.Atmosphere.Density <= caps.Density and r.Atmosphere.Haze <= caps.Haze
+	)
 	check(zone .. " : pas d'eblouissement en course", r.Atmosphere.Glare <= caps.Glare)
 	check(zone .. " : Bloom coupe en course", r.Bloom.Intensity == 0)
 	check(
@@ -94,10 +102,14 @@ check("hub : profil intact (brume du bateau conservee)", LightingProfiles.Hub.At
 do
 	local zones = Scenery.parseZones(table.concat(GameConfig.Zones, ","))
 	local seed = 1797000000 + 4242
-	check("tutoriel : zone du depart = Savane (eclairage et palette)", Scenery.zoneAtZ(-100, zones, GameConfig) == "Savanna")
+	check(
+		"tutoriel : zone du depart = Savane (eclairage et palette)",
+		Scenery.zoneAtZ(-100, zones, GameConfig) == "Savanna"
+	)
 	check(
 		"tutoriel : segments scriptes en Savane cote serveur (sol)",
-		TutorialCourse.segment(GameConfig, 0).Zone == "Savanna" and TutorialCourse.segment(GameConfig, 1).Zone == "Savanna"
+		TutorialCourse.segment(GameConfig, 0).Zone == "Savanna"
+			and TutorialCourse.segment(GameConfig, 1).Zone == "Savanna"
 	)
 	local same, wallsTut = true, 0
 	for index = 0, 2 do
@@ -112,7 +124,18 @@ do
 			local out = {}
 			for _, it in ipairs(plan) do
 				if it.Plane == 5 then
-					table.insert(out, string.format("%s:%.2f:%.2f:%.2f:%s:%s", it.Kind, it.X, it.Z, it.Top, tostring(it.Color), it.Zone))
+					table.insert(
+						out,
+						string.format(
+							"%s:%.2f:%.2f:%.2f:%s:%s",
+							it.Kind,
+							it.X,
+							it.Z,
+							it.Top,
+							tostring(it.Color),
+							it.Zone
+						)
+					)
 				end
 			end
 			table.sort(out)
@@ -132,7 +155,10 @@ do
 		end
 		same = same and floorTut > 0
 	end
-	check("tutoriel : falaises identiques a la Savane normale sur les 450 premiers metres (" .. wallsTut .. " blocs)", same)
+	check(
+		"tutoriel : falaises identiques a la Savane normale sur les 450 premiers metres (" .. wallsTut .. " blocs)",
+		same
+	)
 	local light = LightingProfiles.forRun(LightingProfiles.forZone(Scenery.zoneAtZ(-169, zones, GameConfig)))
 	local savanna = LightingProfiles.forRun(LightingProfiles.Zones.Savanna)
 	check(
@@ -149,17 +175,17 @@ do
 		"decor : modele approuve a la bonne taille accepte",
 		Scenery.assetSizeOk(acacia, s, acacia.R * 2, acacia.H, acacia.R * 2)
 	)
-	check(
-		"decor : modele plat agrandi (emprise geante) refuse",
-		not Scenery.assetSizeOk(acacia, s, 400, acacia.H, 400)
-	)
+	check("decor : modele plat agrandi (emprise geante) refuse", not Scenery.assetSizeOk(acacia, s, 400, acacia.H, 400))
 	check("decor : modele trop haut refuse", not Scenery.assetSizeOk(acacia, s, 4, acacia.H * 4, 4))
 	check("decor : valeurs invalides refusees", not Scenery.assetSizeOk(acacia, s, 0 / 0, 1, 1))
 end
 
 -- 5. RENDERDIAG : format et verdict --------------------------------------------------------------------------------------
 do
-	check("RenderDiag : actif par defaut, coupe par l'attribut false", RenderDiag.enabled(nil) and not RenderDiag.enabled(false))
+	check(
+		"RenderDiag : actif par defaut, coupe par l'attribut false",
+		RenderDiag.enabled(nil) and not RenderDiag.enabled(false)
+	)
 	local good = {
 		T = 5,
 		InRun = true,
@@ -203,9 +229,19 @@ do
 		Errors = 0,
 	}
 	local line = RenderDiag.format(good)
-	check("RenderDiag : une seule ligne prefixee", string.sub(line, 1, 12) == "[RenderDiag]" and not string.find(line, "\n"))
+	check(
+		"RenderDiag : une seule ligne prefixee",
+		string.sub(line, 1, 12) == "[RenderDiag]" and not string.find(line, "\n")
+	)
 	check("RenderDiag : verdict OK quand tout est sain", string.find(line, "verdict=OK", 1, true) ~= nil)
-	for _, key in ipairs({ "vp=1280x700", "rig=d50.0/land", "type=Scriptable", "scr=(0.50,0.68,on)", "atm=d0.04", "zone=Savanna" }) do
+	for _, key in ipairs({
+		"vp=1280x700",
+		"rig=d50.0/land",
+		"type=Scriptable",
+		"scr=(0.50,0.68,on)",
+		"atm=d0.04",
+		"zone=Savanna",
+	}) do
 		check("RenderDiag : champ " .. key, string.find(line, key, 1, true) ~= nil)
 	end
 	local bad = table.clone(good)
@@ -217,7 +253,15 @@ do
 	bad.PostFx = { "BlurEffect" }
 	bad.Overlays, bad.OverlayName = 1, "PlayerGui.X.Veil"
 	local codes = table.concat(RenderDiag.verdict(bad), ",")
-	for _, code in ipairs({ "HAZE", "RIDER_HIDDEN", "NO_DECOR_NEAR", "OCCLUDED_BY:", "RIDER_OFFSCREEN", "POSTFX:BlurEffect", "UI_OVERLAY:" }) do
+	for _, code in ipairs({
+		"HAZE",
+		"RIDER_HIDDEN",
+		"NO_DECOR_NEAR",
+		"OCCLUDED_BY:",
+		"RIDER_OFFSCREEN",
+		"POSTFX:BlurEffect",
+		"UI_OVERLAY:",
+	}) do
 		check("RenderDiag : verdict signale " .. code, string.find(codes, code, 1, true) ~= nil)
 	end
 	local partial = RenderDiag.format({ T = 0 })

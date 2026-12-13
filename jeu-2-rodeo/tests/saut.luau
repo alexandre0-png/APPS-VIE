@@ -45,8 +45,14 @@ do
 	end
 	check("depart du saut : vitesse = vitesse d'avant-saut (aucune poussee)", speeds[1] == 40)
 	check("en l'air : la vitesse ne remonte jamais (aucune poussee parasite)", mono)
-	check("en l'air : freinage progressif (vitesse finale < 80 % de l'initiale)", speeds[#speeds] < 40 * 0.8)
-	check("en l'air : freinage doux (vitesse finale > 30 % de l'initiale)", speeds[#speeds] > 40 * 0.3)
+	-- retours v95 (R2) : AVANT « vitesse finale < 80 % » et « > 30 % » ; desormais decroissance jusqu'a 80 %, jamais sous 75 %
+	check("en l'air : freinage progressif (vitesse finale < 100 % de l'initiale)", speeds[#speeds] < 40 - 1e-6)
+	check("en l'air : freinage doux (vitesse finale >= 75 % de l'initiale)", speeds[#speeds] >= 40 * 0.75 - 1e-6)
+	local floorOk = true
+	for _, v in ipairs(speeds) do
+		floorOk = floorOk and v >= 40 * f.AirMinFrac - 1e-6
+	end
+	check("R2 v95 : la vitesse en l'air ne tombe jamais sous 75 % de la vitesse d'avant-saut", floorOk)
 	check("en l'air : toujours vers l'avant", forward)
 	check("rate sans animal : issue missed", st.Result == "missed")
 	-- distance reelle < distance a vitesse constante, et Flight.distance la predit

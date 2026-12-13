@@ -1,12 +1,17 @@
 -- CameraRig : formules PURES de la camera de course (vue du dessus inclinee, facon « Rodeo Stampede » en portrait).
 -- Aucun service Roblox : des nombres et des tables { x, y, z }. Le client en fait un CFrame.lookAt(Position, Look).
---  * Elevation fixe (~60 degres), cap fixe (la course va vers -Z, camera derriere en +Z) : pas de rotation libre.
+--  * Elevation fixe (52 degres, retours v95 R10), cap fixe (la course va vers -Z, camera derriere en +Z) : pas de rotation.
 --  * Distance calculee pour que la largeur visible au niveau du cavalier soit ~ VisibleWidth studs en portrait
 --    (≈ 8 largeurs de monture), et au moins MinVisibleDepth studs de profondeur en paysage.
---  * Le cavalier reste a RiderScreenY de la hauteur d'ecran (tiers inferieur) grace a un point vise place en avant (Ahead).
+--  * Le cavalier reste a RiderScreenY (0,55) de la hauteur d'ecran grace a un point vise place en avant (Ahead).
+-- Retours v95 (R10) « meme angle que Rodeo Stampede » : sources publiques (tests et fiches : « vue isometrique », « vue
+-- d'un angle legerement surplombant », animaux qui « montent l'ecran ») et mesures de deux videos (audit-final/J : vue
+-- plongeante ~45 +/- 8 degres, cavalier a ~0,55 de la hauteur, ~45-60 m visibles devant et ~20 m derriere, 1 m ~ 3,1 studs).
+-- Pitch 60 -> 52 et RiderScreenY 0,68 -> 0,55 : en portrait 390x844, ~188 studs visibles devant et ~64 derriere
+-- (reference ~140-190 / ~62) ; FOV 55 et recul de 12 % inchanges ; aucun code ni asset du jeu d'origine.
 --  * Suivi : CameraStabilizer (filtre critiquement amorti exact, independant du dt, sans depassement) ; anticipation tiree de
 --    la vitesse interne du filtre, relissee et bornee (plus aucune difference finie de la cible : cause du tremblement v80).
--- Valeurs (accord avec GameConfig/Canyon) : FOV 55, pitch 60, VisibleWidth 66, distance <= 160. Largeur visible au niveau du
+-- Valeurs (accord avec GameConfig/Canyon ; historique, avant R10 : pitch 60) : FOV 55, VisibleWidth 66, distance <= 160. Largeur visible au niveau du
 -- cavalier = 2 * d * tan(FOV/2) * aspect * riderDepth. Portrait 390x844 (aspect 0.462, riderDepth 0.90) : d = 66 / (2 * 0.5206
 -- * 0.462 * 0.90) = 152 studs => +-33 studs a l'ecran ; pied des falaises 29..32 : visible des deux cotes ; monture ~5,5
 -- studs = 1/12 de l'ecran. Paysage 16:9 : d = MinDistance 50 => 2*50*0.5206*1.78*0.90 = 83 studs, falaises visibles aussi.
@@ -20,8 +25,8 @@ end
 local CameraRig = {}
 
 CameraRig.BaseFov = 55 -- degres verticaux (Roblox : FieldOfView est vertical)
-CameraRig.PitchDeg = 60 -- elevation de la camera au-dessus du sol
-CameraRig.RiderScreenY = 0.68 -- position verticale du cavalier a l'ecran (0 = haut, 1 = bas)
+CameraRig.PitchDeg = 52 -- elevation au-dessus du sol (R10 v95 : reference ~45 +/- 8 degres ; avant 60)
+CameraRig.RiderScreenY = 0.55 -- position verticale du cavalier (0 = haut, 1 = bas ; R10 v95 : reference 0,55 ; avant 0,68)
 -- Refonte A (R11) : camera de course reculee de 12 % (le joueur voit venir les obstacles plus tot). Toutes les grandeurs de
 -- cadrage sont multipliees : la distance l'est donc exactement (le cavalier reste a RiderScreenY).
 CameraRig.RaceZoomOut = 1.12

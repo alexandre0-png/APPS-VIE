@@ -971,8 +971,10 @@ local function bot(player, seconds, noLeap)
 			and not noLeap
 			and bestAhead
 			-- refonte A : depart lent (60 %) et vitesse decroissante en l'air : le saut porte moins loin, le bot vise plus pres
+			-- retours v95 (R1) : sauvages plus rapides (20-45 % au lieu de 10-30 %) : on les rattrape moins vite, le bot
+			-- saute a moins de 26 studs (avant 30) ; calibrage du bot, les assertions sont inchangees
 			and bestAhead > 12
-			and bestAhead < 30
+			and bestAhead < 26
 			and math.abs(bestDx) < 16
 			and now - leapT > 1.2
 			and not taming() -- refonte B : rester en selle jusqu'a la fin du cercle de capture
@@ -2872,9 +2874,42 @@ do
 				"Mounted",
 				{ Animal = "Zebra", DisplayName = "Zebre", TameTime = 3, Coins = 100, Pos = wild:GetPivot().Position }
 			)
+			-- retours v95 (R7) : le cercle de capture se dessine a l'atterrissage, sans condition d'espece (le client ne
+			-- connait pas la collection : nouvelle ou deja possedee, meme message Mounted, meme cercle)
+			for _ = 1, 3 do
+				advance(1 / 60)
+			end
+			local function ringVisible()
+				local ringFolder = workspace:FindFirstChild("TameRing")
+				local seen = 0
+				for _, c in ipairs(ringFolder and ringFolder:GetChildren() or {}) do
+					if c.Transparency < 1 then
+						seen += 1
+					end
+				end
+				return seen
+			end
+			check("client R7 : cercle de capture dessine a l'atterrissage (28 segments)", ringVisible() == 28)
 			UpdateRemote.OnClientEvent:Fire(
 				"Captured",
-				{ Animal = "Zebra", DisplayName = "Zebre", Reward = 25, Coins = 100, Pos = wild:GetPivot().Position }
+				{
+					Animal = "Zebra",
+					DisplayName = "Zebre",
+					VariantName = "Zebre",
+					Rarity = "Common",
+					New = false,
+					NewSpecies = false,
+					Reward = 0,
+					Coins = 100,
+					Pos = wild:GetPivot().Position,
+				}
+			)
+			local announce = workspace:FindFirstChild("CaptureAnnounce")
+			local announceLabel = announce and announce:FindFirstChildOfClass("BillboardGui")
+			announceLabel = announceLabel and announceLabel:FindFirstChildOfClass("TextLabel")
+			check(
+				"client R7 : capture d'une espece deja possedee (commune) annoncee « CAPTURÉ ! »",
+				announceLabel ~= nil and announceLabel.Text == "CAPTURÉ !"
 			)
 			for _ = 1, 5 do
 				renderSteps.WildRushCamera(1 / 60)

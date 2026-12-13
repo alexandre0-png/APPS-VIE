@@ -5,6 +5,9 @@
 -- a la fin de l'arc sans rien presser. "missed" = DEFAITE (regle du jeu : rater un animal fait perdre) hors tutoriel ; dans le tutoriel le serveur remet le cavalier en selle.
 -- R6 (refonte A) : au saut, la monture s'arrete ; le cavalier garde sa vitesse d'avant-saut, decroissante (AirDrag), et sa
 -- vitesse laterale (pilotee progressivement, AirSteerAccel) : aucune poussee vers l'avant.
+-- Retours v95 (R2) : la vitesse en l'air ne tombe JAMAIS sous AirMinFrac (75 %) de la vitesse d'avant-saut : la decroissance
+-- s'arrete a AirFloor (80 %) et le freinage au-dessus d'un animal ralentit seulement un peu (BrakeFloor 75 %). Le vol reste
+-- borne (Duration + Grace) et finit par une chute ("missed") si aucun animal n'est atteint : sauter et attendre fait perdre.
 -- Le serveur cree l'etat avec Flight.new, l'avance avec Flight.step et applique les evenements (visuels, recompenses).
 
 local Flight = {}
@@ -31,21 +34,37 @@ function Flight.peak(speed: number, cfg): number
 	return clamp(f.PeakBase + f.PeakPerSpeed * math.max(speed, 0), f.PeakBase, f.PeakMax)
 end
 
--- R6 : en l'air, la vitesse horizontale d'avant-saut DECROIT (x AirDrag par seconde, jamais d'acceleration).
-function Flight.dragSpeed(speed: number, dt: number, cfg): number
+-- Plancher absolu de la vitesse en l'air (R2 v95) : AirMinFrac x vitesse d'avant-saut.
+function Flight.minAirSpeed(speed0: number, cfg): number
+	return (finite(speed0) and math.max(speed0, 0) or 0) * (cfg.Flight.AirMinFrac or 0)
+end
+
+-- R6 : en l'air, la vitesse horizontale d'avant-saut DECROIT (x AirDrag par seconde, jamais d'acceleration), sans descendre
+-- sous AirFloor x speed0 (R2 v95 : on continue d'avancer). speed0 absent : decroissance seule (ancien comportement).
+function Flight.dragSpeed(speed: number, dt: number, cfg, speed0: number?): number
 	if not (finite(speed) and finite(dt)) or dt <= 0 then
 		return finite(speed) and math.max(speed, 0) or 0
 	end
-	return math.max(speed, 0) * cfg.Flight.AirDrag ^ dt
+	local v = math.max(speed, 0)
+	local floor = finite(speed0) and math.max(speed0 :: number, 0) * (cfg.Flight.AirFloor or 0) or 0
+	if v <= floor then
+		return v -- deja sous le plancher de decroissance (freinage) : inchange
+	end
+	return math.max(floor, v * cfg.Flight.AirDrag ^ dt)
 end
 
--- Distance parcourue vers l'avant pendant l'arc (vitesse decroissante, sans freinage au-dessus d'un animal).
+-- Distance parcourue vers l'avant pendant l'arc (vitesse decroissante jusqu'au plancher AirFloor, sans freinage).
 function Flight.distance(speed: number, cfg): number
 	local v, t, k = math.max(speed, 0), Flight.airTime(speed, cfg), cfg.Flight.AirDrag
 	if k >= 1 then
 		return v * t
 	end
-	return v * (1 - k ^ t) / -math.log(k)
+	local floorFrac = cfg.Flight.AirFloor or 0
+	local tFloor = floorFrac > 0 and math.log(floorFrac) / math.log(k) or math.huge -- instant ou le plancher est atteint
+	if t <= tFloor then
+		return v * (1 - k ^ t) / -math.log(k)
+	end
+	return v * (1 - floorFrac) / -math.log(k) + v * floorFrac * (t - tFloor)
 end
 
 -- Rayon de la zone d'accroche (cercle au sol sous le cavalier) : CatchRadius, diminue avec la distance parcourue
@@ -85,7 +104,7 @@ function Flight.diveTarget(px: number, pz: number, specs, range: number, mults, 
 end
 
 -- Freinage au-dessus d'un animal : la vitesse est multipliee par BrakeFactor toutes les BrakeTau secondes, sans descendre
--- sous BrakeFloor x vitesse du saut (speed0). Pur ; jamais NaN.
+-- sous BrakeFloor x vitesse du saut (speed0) (R2 v95 : 75 %, ralentir un peu, jamais l'arret). Pur ; jamais NaN.
 function Flight.brakeSpeed(speed: number, speed0: number, dt: number, cfg): number
 	local f = cfg.Flight
 	if not (finite(speed) and finite(speed0) and finite(dt)) or dt <= 0 then
@@ -233,7 +252,10 @@ function Flight.step(state, dt: number, ctx, cfg)
 	if state.Phase == "air" or state.Phase == "rope" then
 		-- avance (R6) : vitesse d'avant-saut decroissante (jamais de poussee), vitesse laterale continue (pas de cassure de
 		-- direction), hauteur parabolique
-		state.Speed = Flight.dragSpeed(state.Speed, dt, cfg)
+		state.Speed = math.max(
+			Flight.dragSpeed(state.Speed, dt, cfg, state.Speed0),
+			Flight.minAirSpeed(state.Speed0, cfg) -- R2 v95 : jamais sous 75 % de la vitesse d'avant-saut
+		)
 		state.Z -= state.Speed * dt
 		local dir = finite(ctx.Dir) and clamp(ctx.Dir, -1, 1) or 0
 		local lv = state.LateralVel or 0

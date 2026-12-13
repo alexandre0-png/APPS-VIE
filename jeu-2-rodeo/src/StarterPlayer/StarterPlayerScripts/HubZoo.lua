@@ -4,6 +4,9 @@
 --    interieur de l'enclos (HubWanderHX / HubWanderHZ, ZooDeck.wanderRect) : jamais a travers une cloture ni dans l'abri ;
 --  * helices des dirigeables qui tournent (pales marquees Spin, deplacement local) ;
 --  * fondu court au clic JOUER (zoo -> course) et au retour au zoo ;
+--  * retours v95 (R8, « zone grise en rejouant vite ») : au depart, le voile reste pose jusqu'a ce que la NOUVELLE piste
+--    soit la (sol sous le cavalier + monture, au plus RunReveal.MaxWait s) ; chien de garde : aucun voile plein ecran ne
+--    reste pose au-dela de son echeance (RunReveal) ; un retrait force est journalise « [RenderDiag] voile ... ».
 --  * diagnostic « [HubDiag] » (RenderDiag.hubStart) a chaque arrivee au zoo.
 -- Tout est cosmetique et sous pcall : une erreur ici ne bloque jamais le jeu. NON VERIFIE hors Studio : rendu reel.
 local Players = game:GetService("Players")
@@ -12,6 +15,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local HubScene = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("HubScene"))
+local RunReveal = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("RunReveal"))
 
 local HubZoo = {}
 HubZoo.FadeTime = 0.45
@@ -27,6 +31,8 @@ local state = {
 	Animals = {}, -- [model] = { Base = Vector3, Seed = number, Rect = { cx, cz, hx, hz } }
 	Blades = {}, -- [BasePart] = CFrame d'origine
 	ScanT = 0,
+	Reveal = RunReveal.new(), -- voile : depart en attente de la piste, echeance du chien de garde
+	ReadyT = 0,
 }
 
 function HubZoo.mode(): string
@@ -150,33 +156,122 @@ local function veil()
 	return frame
 end
 
+local function fadeOut(frame, time)
+	TweenService:Create(
+		frame,
+		TweenInfo.new(time or HubZoo.FadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ BackgroundTransparency = 1 }
+	):Play()
+end
+
 -- Fondu court (flash blanc qui s'efface) : masque le changement de scene zoo <-> course.
 function HubZoo.transition()
 	pcall(function()
 		local frame = veil()
 		if frame then
+			RunReveal.clear(state.Reveal)
 			frame.BackgroundTransparency = 0
-			TweenService:Create(
-				frame,
-				TweenInfo.new(HubZoo.FadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ BackgroundTransparency = 1 }
-			):Play()
+			fadeOut(frame)
 		end
 	end)
 end
 
 -- Voile progressif (sequence du canon : fin du vol en attendant le depart serveur) : alpha 0 = couvert, 1 = degage.
+-- Un voile pose (alpha < 1) a une echeance (RunReveal.CoverHold) : le chien de garde le retire s'il reste oublie.
 function HubZoo.veilTo(alpha: number, time: number?)
 	pcall(function()
 		local frame = veil()
 		if frame then
+			local a = math.clamp(alpha, 0, 1)
+			if a < 1 then
+				RunReveal.cover(state.Reveal, os.clock(), RunReveal.CoverHold)
+			else
+				RunReveal.clear(state.Reveal)
+			end
 			TweenService:Create(
 				frame,
 				TweenInfo.new(time or HubZoo.FadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut),
-				{ BackgroundTransparency = math.clamp(alpha, 0, 1) }
+				{ BackgroundTransparency = a }
 			):Play()
 		end
 	end)
+end
+
+-- Piste du nouveau run presente cote client : sol (« Ground » d'un segment) sous le cavalier ET monture (WRMount).
+function HubZoo.trackReady(): boolean
+	local player = state.Player
+	local character = player and player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local world = workspace:FindFirstChild("WildRushWorld")
+	local tracks = world and world:FindFirstChild("Tracks")
+	local folder = tracks and player and tracks:FindFirstChild(tostring(player.UserId))
+	if not (root and folder) then
+		return false
+	end
+	local grounds, mount = {}, false
+	for _, child in ipairs(folder:GetChildren()) do
+		if child:IsA("Model") and child:GetAttribute("WRMount") == true then
+			mount = true
+		end
+		local ground = child:FindFirstChild("Ground")
+		if ground and ground:IsA("BasePart") then
+			local p, size = ground.Position, ground.Size
+			table.insert(grounds, { cx = p.X, cz = p.Z, hx = size.X / 2, hz = size.Z / 2 })
+		end
+	end
+	local rp = root.Position
+	return mount and RunReveal.groundUnder(grounds, rp.X, rp.Z)
+end
+
+-- Depart de course (RunStarted) : la scene reste couverte jusqu'a ce que la piste soit la (au plus RunReveal.MaxWait s),
+-- puis le voile s'efface : la camera ne montre jamais le vide gris d'une piste pas encore recue.
+function HubZoo.revealRun()
+	pcall(function()
+		local frame = veil()
+		if frame then
+			-- un tween plus recent annule le precedent (voile du canon) : voile pose tout de suite
+			TweenService:Create(frame, TweenInfo.new(0), { BackgroundTransparency = 0 }):Play()
+			frame.BackgroundTransparency = 0
+			RunReveal.gate(state.Reveal, os.clock())
+			state.ReadyT = 0
+		end
+	end)
+end
+
+-- Voile : decision a chaque image (RunReveal) ; jamais bloquant.
+local function stepReveal(dt)
+	local rv = state.Reveal
+	if rv.Phase == "idle" then
+		return
+	end
+	local ready = nil
+	if rv.Phase == "gate" then
+		state.ReadyT -= dt
+		if state.ReadyT <= 0 then
+			state.ReadyT = 0.1
+			local ok, r = pcall(HubZoo.trackReady)
+			ready = ok and r == true
+		end
+	end
+	local phase = rv.Phase
+	local held = os.clock() - rv.Since
+	local action = RunReveal.step(rv, os.clock(), ready)
+	if action then
+		local frame = state.Veil
+		if frame and frame.Parent then
+			fadeOut(frame, RunReveal.FadeTime)
+		end
+		if action == "force" then
+			print(
+				string.format(
+					"[RenderDiag] voile retire de force : phase=%s tenu=%.1fs piste=%s",
+					phase,
+					held,
+					tostring(phase == "gate" and "absente" or "?")
+				)
+			)
+		end
+	end
 end
 
 -- "hub" : zoo (cavalier cache, animaux en promenade, diagnostic) ; "run" : course (le reste du client reprend la main).
@@ -213,6 +308,7 @@ function HubZoo.start(player, renderDiag)
 	state.Player = player or Players.LocalPlayer
 	state.Diag = renderDiag
 	RunService.Heartbeat:Connect(function(dt)
+		pcall(stepReveal, dt) -- voile : avant le reste (actif en course comme au zoo)
 		local ok, err = pcall(step, dt)
 		if not ok then
 			state.Mode = "run" -- on coupe plutot que de spammer l'erreur a chaque image

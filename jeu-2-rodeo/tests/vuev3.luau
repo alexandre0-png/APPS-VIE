@@ -31,10 +31,19 @@ for _, size in ipairs({ { 390, 844 }, { 430, 932 }, { 820, 1180 }, { 1920, 1080 
 	local dz = pose.Position.z - pose.Look.z
 	local dy = pose.Position.y - pose.Look.y
 	check(label .. "camera derriere le point vise", dz > 0 and near(pose.Position.x, pose.Look.x, 1e-9))
-	check(label .. "elevation 60 degres", near(math.deg(math.atan2(dy, dz)), CameraRig.PitchDeg, 0.01))
+	-- retours v95 (R10) : elevation 60 -> 52 degres (reference Rodeo Stampede ~45 +/- 8, audit-final/J)
+	check(label .. "elevation = PitchDeg (52 degres)", near(math.deg(math.atan2(dy, dz)), CameraRig.PitchDeg, 0.01))
+	check(
+		label .. "elevation dans la plage de reference 45 +/- 8 degres",
+		CameraRig.PitchDeg >= 37 and CameraRig.PitchDeg <= 53
+	)
 	-- le cavalier est dans le tiers inferieur, a RiderScreenY
 	local sx, sy = CameraRig.project(pose, rig.Aspect, { x = 5, y = 4, z = -200 })
-	check(label .. "cavalier au tiers inferieur (y ecran 0.68)", sx ~= nil and sy ~= nil and near(sy, 0.68, 0.01))
+	-- retours v95 (R10) : cavalier a 0,55 de la hauteur (reference 0,50-0,62 ; avant 0,68)
+	check(
+		label .. "cavalier a RiderScreenY (y ecran 0.55)",
+		sx ~= nil and sy ~= nil and near(sy, CameraRig.RiderScreenY, 0.01) and near(CameraRig.RiderScreenY, 0.55, 1e-9)
+	)
 	check(label .. "cavalier centre en largeur", sx ~= nil and near(sx, 0.5, 0.01))
 	check(label .. "distance bornee", rig.Distance >= CameraRig.MinDistance and rig.Distance <= CameraRig.MaxDistance)
 	-- largeur visible au niveau du cavalier : VisibleWidth (66) studs en portrait = 2 * d * tan(FOV/2) * aspect * profondeur
@@ -110,8 +119,9 @@ do
 	end
 	local _, sy = CameraRig.project(pose, rig.Aspect, { x = 0, y = 4, z = z })
 	check(
-		"suivi : apres 3 s de course le cavalier reste dans le tiers inferieur (0.6-0.78)",
-		sy ~= nil and sy > 0.6 and sy < 0.78
+		-- retours v95 (R10) : plage recentree sur RiderScreenY 0,55 (avant 0,6-0,78 autour de 0,68) ; meme largeur
+		"suivi : apres 3 s de course le cavalier reste pres de RiderScreenY (0.47-0.65)",
+		sy ~= nil and sy > CameraRig.RiderScreenY - 0.08 and sy < CameraRig.RiderScreenY + 0.10
 	)
 	check("suivi : la camera a avance", pose.Look.z < startLook - 100)
 	-- anticipation : le point vise est plus en avant que sans vitesse, borne

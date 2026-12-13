@@ -11,6 +11,8 @@ local RenderDiag = {}
 RenderDiag.Interval = 5 -- s entre deux lignes
 RenderDiag.Duration = 30 -- s de releves apres le depart
 RenderDiag.FirstDelay = 0.5 -- s : premiere ligne juste apres le depart (camera et decor poses)
+RenderDiag.EarlyDelay = 0.12 -- s : ligne precoce (R8 v95 « zone grise en rejouant vite » : etat juste apres RunStarted)
+RenderDiag.LookReach = 800 -- studs : portee du rayon « axe de la camera » (sol vise ou vide gris)
 RenderDiag.Near = 120 -- studs : rayon de comptage des pieces autour de la camera
 RenderDiag.GiantSize = 200 -- studs : une piece plus grande que ca pres de la camera est suspecte
 RenderDiag.Prefix = "[RenderDiag]"
@@ -90,6 +92,20 @@ function RenderDiag.verdict(s): { string }
 	end
 	if s.RayHit then
 		add("OCCLUDED_BY:" .. tostring(s.RayHit))
+	end
+	-- R8 v95 : « zone grise » = la camera de course ne voit que le ciel / le brouillard (aucun sol dans l'axe) ou aucune
+	-- piece de piste n'est encore la (piste en transit apres un depart rapide)
+	if s.InRun and not s.HubMode then
+		local why = {}
+		if s.LookGround == false then
+			table.insert(why, "NO_GROUND")
+		end
+		if s.TrackNear ~= nil and s.TrackNear == 0 then
+			table.insert(why, "NO_TRACK")
+		end
+		if #why > 0 then
+			add("GREY:" .. table.concat(why, "+"))
+		end
 	end
 	if s.InRun and s.SceneryMode ~= nil and s.SceneryMode ~= "run" then
 		add("DECOR_OFF")
@@ -180,6 +196,7 @@ function RenderDiag.format(s): string
 	add("riderA", num(s.RiderAlpha, 2))
 	add("mount", s.MountFound and ("ok/A" .. num(s.MountAlpha, 2)) or "none")
 	add("ray", s.RayHit and tostring(s.RayHit) or "none")
+	add("lookhit", s.LookHit and tostring(s.LookHit) or (s.LookGround == false and "sky" or "?"))
 	add(
 		"decor",
 		tostring(s.SceneryMode or "?")
@@ -340,6 +357,19 @@ function RenderDiag.sample(ctx)
 			end
 		end
 	end
+	-- axe de la camera : premiere piece visee (sol de piste, decor) ; rien = ciel / brouillard (« zone grise »)
+	pcall(function()
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = exclude
+		local hit = workspace:Raycast(cf.Position, cf.LookVector * RenderDiag.LookReach, params)
+		s.LookGround = hit ~= nil and hit.Instance ~= nil
+		if s.LookGround then
+			s.LookHit = hit.Instance:GetFullName()
+				.. "@"
+				.. string.format("%.0f", (hit.Position - cf.Position).Magnitude)
+		end
+	end)
 	-- pieces proches de la camera (decor client + piste) ; pieces geantes ; camera DANS une piece
 	local near, giant, inside = RenderDiag.Near, RenderDiag.GiantSize, 0
 	local function scan(folder)
@@ -676,7 +706,14 @@ function RenderDiag.start(ctx)
 		return state.ErrorsTotal - errors0
 	end
 	task.spawn(function()
-		task.wait(RenderDiag.FirstDelay) -- laisse le client poser la camera et le decor de la course
+		task.wait(RenderDiag.EarlyDelay) -- ligne precoce : la piste du nouveau run est-elle deja la ? (R8 v95)
+		if state.Token == token and isEnabled() then
+			local okE, early = pcall(function()
+				return RenderDiag.format(RenderDiag.sample(ctx))
+			end)
+			print(okE and early or (RenderDiag.Prefix .. " releve en erreur : " .. tostring(early)))
+		end
+		task.wait(math.max(RenderDiag.FirstDelay - RenderDiag.EarlyDelay, 0)) -- camera et decor poses
 		local elapsed = 0
 		while state.Token == token and elapsed <= RenderDiag.Duration do
 			if not isEnabled() then

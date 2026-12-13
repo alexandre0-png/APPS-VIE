@@ -2241,7 +2241,7 @@ local function stepRun(run, dt)
 		run.Z,
 		dt,
 		run.Flight and run.Flight.Speed or run.Speed
-	) -- sauvages : 10-30 % de cette vitesse
+	) -- sauvages : 20-45 % de cette vitesse
 	run.Track:Update(run.Z)
 	stepEat(run)
 	stepSeen(run, dt)
