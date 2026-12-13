@@ -1,5 +1,6 @@
 -- RaceFX : petits effets d'interface de la course (client, cosmetiques et locaux) :
---   * annonce 3D d'une capture rare (texte court au-dessus de l'animal, couleur de la rarete) ;
+--   * annonce 3D de CHAQUE capture (texte court au-dessus de l'animal, couleur de la rarete) : retours v95 (R7), la
+--     capture se voit de la meme facon que l'espece soit nouvelle ou deja possedee (avant : Rare et plus seulement) ;
 --   * ralenti « decouverte » (zoom camera + bandes noires) : seulement avec le drapeau Launch DISCOVERY_ZOOM ;
 --   * bouton PHOTO (flash blanc, HUD cache 0,45 s) : seulement avec le drapeau Launch PHOTO.
 -- Aucune regle de jeu ici : la course continue cote serveur quoi qu'il arrive.
@@ -22,7 +23,15 @@ local RARITY_COLOR = {
 	Epic = Color3.fromRGB(180, 110, 240),
 	Legendary = Color3.fromRGB(255, 200, 60),
 }
-local ANNOUNCE_MIN = { Rare = true, Epic = true, Legendary = true }
+local RARITY_NAMED = { Rare = true, Epic = true, Legendary = true } -- la rarete n'est ecrite qu'a partir de Rare
+
+-- Texte de l'annonce (pur) : identique pour une espece nouvelle ou deja possedee (R7 v95) ; la rarete s'ajoute des Rare.
+function RaceFX.announceText(data): string
+	if type(data) == "table" and RARITY_NAMED[data.Rarity] then
+		return "CAPTURE " .. string.upper(tostring(data.RarityName or data.Rarity)) .. " !"
+	end
+	return "CAPTURÉ !"
+end
 
 local function band(gui, name, y)
 	local f = Instance.new("Frame")
@@ -101,7 +110,7 @@ function RaceFX:TakePhoto()
 end
 
 function RaceFX:Announce(data)
-	if not (ANNOUNCE_MIN[data.Rarity] and data.Pos) then
+	if not (type(data) == "table" and typeof(data.Pos) == "Vector3") then
 		return
 	end
 	local anchor = Instance.new("Part")
@@ -125,7 +134,7 @@ function RaceFX:Announce(data)
 	text.TextScaled = true
 	UiKit.styleText(text)
 	text.TextColor3 = RARITY_COLOR[data.Rarity] or RARITY_COLOR.Common
-	text.Text = "CAPTURE " .. string.upper(data.RarityName or data.Rarity or "") .. " !"
+	text.Text = RaceFX.announceText(data)
 	text.Parent = billboard
 	task.delay(1.6, function()
 		anchor:Destroy()

@@ -3,6 +3,8 @@
 -- Anneau de Segments pieces neon posees au sol autour de la monture (ancre : la racine du cavalier, assis sur la monture),
 -- rempli en continu dans le sens horaire, couleur rouge -> jaune -> vert (Capture.ringColor). Boss : anneau plus grand.
 -- Pieces locales (jamais repliquees), sans collision ni requete ; aucune image a televerser.
+-- Retours v95 (R7) : le cercle se joue a CHAQUE atterrissage, espece nouvelle ou deja possedee (le serveur l'envoie dans
+-- tous les cas) ; il est plus epais, un peu au-dessus du sol (decor bas) et sa piste claire est visible des le depart.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Capture = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("Capture"))
@@ -13,6 +15,11 @@ TameRing.__index = TameRing
 TameRing.Segments = 28
 TameRing.Radius = 5.2
 TameRing.BossRadius = 9
+TameRing.Width = 0.6 -- epaisseur d'un segment (studs) ; boss : BossWidth
+TameRing.BossWidth = 0.8
+TameRing.Height = 0.3 -- centre des segments au-dessus du sol (studs)
+TameRing.TrackColor = Color3.fromRGB(235, 235, 225) -- piste (temps restant) : claire, lisible sur l'herbe
+TameRing.TrackTransparency = 0.35
 
 -- deps = { GetAnchor = function() -> Vector3 ou nil (position de la monture / du boss) }
 function TameRing.new(deps)
@@ -31,7 +38,7 @@ function TameRing.new(deps)
 		p.CanTouch = false
 		p.CastShadow = false
 		p.Material = Enum.Material.Neon
-		p.Size = Vector3.new(0.35, 0.18, 1.1)
+		p.Size = Vector3.new(TameRing.Width, 0.22, 1.1)
 		p.Transparency = 1
 		p.Parent = self.folder
 		self.parts[i] = p
@@ -107,7 +114,7 @@ function TameRing:Update()
 			return
 		end
 		local on = math.floor(left * 6) % 2 == 0 -- clignote a ~3 Hz
-		local center = Vector3.new(anchor.X, 0.15, anchor.Z)
+		local center = Vector3.new(anchor.X, TameRing.Height, anchor.Z)
 		local n = #self.parts
 		for i, p in ipairs(self.parts) do
 			local ang = (i - 1) / n * math.pi * 2
@@ -131,18 +138,18 @@ function TameRing:Update()
 	local radius = a.Boss and TameRing.BossRadius or TameRing.Radius
 	local n = #self.parts
 	local lit = math.floor(ratio * n + 0.5)
-	local center = Vector3.new(anchor.X, 0.15, anchor.Z)
+	local center = Vector3.new(anchor.X, TameRing.Height, anchor.Z)
 	for i, p in ipairs(self.parts) do
 		local ang = (i - 1) / n * math.pi * 2
 		local pos = center + Vector3.new(math.sin(ang) * radius, 0, -math.cos(ang) * radius)
 		p.CFrame = CFrame.lookAt(pos, center) * CFrame.Angles(0, math.pi / 2, 0)
-		p.Size = Vector3.new(a.Boss and 0.6 or 0.35, 0.18, radius * 2 * math.pi / n * 0.8)
+		p.Size = Vector3.new(a.Boss and TameRing.BossWidth or TameRing.Width, 0.22, radius * 2 * math.pi / n * 0.8)
 		if i <= lit then
 			p.Color = color
 			p.Transparency = 0
 		else
-			p.Color = Color3.fromRGB(40, 40, 40)
-			p.Transparency = 0.55 -- piste du cercle visible des le depart (temps restant lisible)
+			p.Color = TameRing.TrackColor
+			p.Transparency = TameRing.TrackTransparency -- piste du cercle visible des le depart (temps restant lisible)
 		end
 	end
 end
