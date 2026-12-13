@@ -47,7 +47,8 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("Hatch3DPlan", "Hatch3DPlan.lua"), ("PetRank", "PetRank.lua"),  # lot 20 : classement des pets (pur)
           ("Trade", "Trade.lua"),  # lot 21 : échanges entre joueurs (règles pures)
           ("TourPlan", "TourPlan.lua"), ("TooltipsData", "TooltipsData.lua"), ("PetGaze", "PetGaze.lua"),  # lot 24 : visite guidée des 10 lieux, infobulles (purs)
-          ("HatchFloor", "HatchFloor.lua")]  # éclosion 3D : plancher d'animation par joueur (règle pure, validée par le serveur)
+          ("HatchFloor", "HatchFloor.lua"),  # éclosion 3D : plancher d'animation par joueur (règle pure, validée par le serveur)
+          ("EggTimer", "EggTimer.lua")]  # audit perf serveur #12 : compte à rebours des œufs posés calculé par le client (pur)
 
 # Garde-fou : un module en double dans SHARED créait deux ModuleScript du même nom (WaitForChild prend le premier au hasard), et un module de
 # src/ReplicatedStorage absent de la liste manquerait dans la place. Les deux cas arrêtent la construction.

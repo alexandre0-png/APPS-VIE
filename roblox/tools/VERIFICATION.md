@@ -93,3 +93,11 @@ Réellement lancés (lupa ; stylua, selene, rojo, Lune absents : `scripts/setup-
 - `python3 roblox/tests/run_fiabilite_serveur.py` : 23 réussis, 0 échec ; contre l'ancien Main/Data (copie c101e4c) : 15 échecs sur 23 (les tests détectent les défauts).
 - `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : ✅ aucun problème.
 - `python3 roblox/tools/run_tests.py` (suite complète, ≈ 5 min) : 6347 réussis, 0 échoué.
+
+## Passe « suites perf et rythme » (2026-12-13, branche claude/followups2-k7q2)
+
+Réellement lancés (lupa ; stylua, selene, rojo, Lune, luau-analyze absents de la session : **non exécutés**) :
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : ✅ aucun problème (après la dernière modification).
+- `python3 roblox/tools/run_tests.py` sur une copie figée des sources (≈ 5 min 20 s) : 6361 réussis, 0 échoué (base 6347 : +14 vérifications LOD, EggTimer, e2e eggaura). Un passage intermédiaire avait 1 échec (règle « ancien robot plus lent sur chaque graine » : égalité sur la graine 7), règle reformulée (jamais plus rapide, médiane plus lente) puis tout relancé.
+- `python3 roblox/tests/run_eggaura.py` : 32 réussis ; dans le vrai Main (runtime factice), le texte du compte à rebours d'un œuf posé est écrit une fois en 6 s (« 🥚 20s  🛡 ») au lieu de 6.
+- Non testé : rendu dans Studio (texte client du compte à rebours, rotation des halos à distance, halo d'un œuf porté).
