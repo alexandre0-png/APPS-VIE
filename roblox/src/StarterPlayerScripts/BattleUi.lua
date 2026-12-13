@@ -87,8 +87,8 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 	local ok, ui = pcall(function()
 		-- lot 26 (P4-6) : colonne de droite à 44 px (cible tactile minimale) : arène (0.3, -48), évolution (0.3, -96)
 		local open = button(gui, { Name = "ArenaButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0.3, -48), Size = UDim2.fromOffset(44, 44), Text = "⚔️", TextSize = 22, BackgroundColor3 = Color3.fromRGB(255, 159, 28) })
-		local panel = make("Frame", { Name = "ArenaPanel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -16, 0, 330), BackgroundColor3 = Color3.fromRGB(28, 26, 44), Visible = false, ZIndex = 30 }, gui)
-		make("UISizeConstraint", { MaxSize = Vector2.new(360, 330) }, panel) -- 360 px au plus, jamais plus large que l'écran (téléphone de 360 px : 8 px de marge de chaque côté)
+		local panel = make("Frame", { Name = "ArenaPanel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -16, 1, -16), BackgroundColor3 = Color3.fromRGB(28, 26, 44), Visible = false, ZIndex = 30 }, gui)
+		make("UISizeConstraint", { MaxSize = Vector2.new(520, 420) }, panel) -- v3 : 520 x 420 au plus (écran d'équipe lisible), jamais plus grand que l'écran moins 8 px de chaque côté
 		make("UICorner", { CornerRadius = UDim.new(0, 16) }, panel)
 		make("UIStroke", { Color = Color3.fromRGB(255, 210, 63), Thickness = 3 }, panel)
 		local title = label(panel, { Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -60, 0, 26), TextSize = 18, Text = "⚔️ Arène des pets", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 31 })
@@ -205,7 +205,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 						if SC.scene then -- scène face à face : positions projetées au-dessus des deux créatures
 							local mx, my = SC.scene.anchor(1)
 							local tx, ty = SC.scene.anchor(2)
-							mine, theirs, shakeFrame = Vector2.new(mx, my), Vector2.new(tx, ty), SC.scene.shake
+							mine, theirs, shakeFrame = Vector2.new(mx, my), Vector2.new(tx, ty), nil -- v3 : aucune secousse de la scène (caméra stable, lisible)
 						else
 							local ap, sz = ui.panel.AbsolutePosition, ui.panel.AbsoluteSize
 							local bodyY = ap.Y + 74
@@ -317,6 +317,172 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 		end
 		local go = add(button(ui.body, { Position = UDim2.new(1, -150, 1, -34), Size = UDim2.fromOffset(150, 30), Text = "⚔️ Combattre", ZIndex = 32 }))
 		go.Activated:Connect(function()
+			lastFloor = floor
+			fire("setTeam", team)
+			fire("towerStart", floor)
+		end)
+	end
+
+	-- v3 : écran de choix d'équipe lisible (BattleLayout.teamCards / autoTeam / fightState / teamRects). Ancres stables pour le tutoriel : TeamPicker (cadre),
+	-- TeamSlot1..3 (emplacements, toucher = retirer), TeamList (cartes des pets, toucher = ajouter / retirer), TeamAuto (meilleure équipe), TeamHelp (aide),
+	-- TeamConfirm (rangée du bas : étage et Combattre), FightButton (« Combattre », inactif tant que l'équipe est vide : rien n'est envoyé).
+	-- Mêmes intentions qu'avant : setTeam (liste d'emplacements, revalidée par le serveur), towerStart, pvpDefense, liveQueue / liveCancel.
+	local BL = type(fx) == "table" and fx.BattleLayout or nil
+	local function renderTeamV3()
+		local st = getState()
+		local b = st and st.battle or { team = {}, best = 0, fightsLeft = TW.dailyFights, repeatsLeft = TW.dailyRepeats }
+		if #team == 0 then
+			for _, v in ipairs(b.team or {}) do
+				team[#team + 1] = v
+			end
+		end
+		floor = math.min(math.max(1, floor), math.min(TW.floors, b.best + 1))
+		local cards = BL.teamCards(st and st.slots, { Config = Config, Battle = Battle, team = team, max = Config.SLOTS_MAX })
+		local valid = {}
+		for _, c in ipairs(cards) do
+			valid[c.slot] = c
+		end
+		local kept = {}
+		for _, v in ipairs(team) do -- un emplacement vendu ou vidé sort de l'équipe affichée (le serveur revalide de toute façon)
+			if valid[v] and #kept < TW.teamSize then
+				kept[#kept + 1] = v
+			end
+		end
+		team = kept
+		for _, c in ipairs(cards) do
+			c.selected = false
+			c.pick = nil
+		end
+		for k, v in ipairs(team) do
+			valid[v].selected = true
+			valid[v].pick = k
+		end
+		ui.title.Text = "⚔️ Tour des Dresseurs"
+		ui.info.Text = "Meilleur étage : " .. b.best .. "/" .. TW.floors .. " · combats restants : " .. b.fightsLeft
+		local W, H = 340, 256
+		pcall(function()
+			local a = ui.body.AbsoluteSize
+			if type(a.X) == "number" and a.X > 0 and type(a.Y) == "number" and a.Y > 0 then
+				W, H = a.X, a.Y
+			end
+		end)
+		local R = BL.teamRects(W, H)
+		local function px(r)
+			return UDim2.fromOffset(r.x, r.y), UDim2.fromOffset(r.w, r.h)
+		end
+		local root = add(make("Frame", { Name = "TeamPicker", Size = UDim2.fromOffset(R.list.w, math.max(H, R.prev.y + R.prev.h)), BackgroundTransparency = 1, ZIndex = 31 }, ui.body))
+		local function setTeam(list)
+			team = list
+			fire("setTeam", team)
+			render()
+		end
+		local function toggle(slot)
+			local at
+			for k, v in ipairs(team) do
+				if v == slot then
+					at = k
+				end
+			end
+			local list = {}
+			for _, v in ipairs(team) do
+				list[#list + 1] = v
+			end
+			if at then
+				table.remove(list, at)
+			elseif #list < TW.teamSize then
+				list[#list + 1] = slot
+			else
+				FX.sound("refuse")
+				return
+			end
+			FX.sound("click")
+			setTeam(list)
+		end
+		for i = 1, 3 do
+			local c = team[i] and valid[team[i]] or nil
+			local pos, size = px(R.slots[i])
+			local sb = button(root, { Name = "TeamSlot" .. i, Position = pos, Size = size, Text = "", TextSize = 14, BackgroundColor3 = c and Color3.fromRGB(255, 210, 63) or Color3.fromRGB(52, 50, 76), ZIndex = 32 })
+			label(sb, { Name = "SlotName", Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 0, 22), TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, Text = c and (c.icon .. " " .. c.name) or ("➕ Place " .. i), TextColor3 = c and Color3.fromRGB(40, 30, 0) or Color3.fromRGB(200, 204, 222), ZIndex = 33 })
+			label(sb, { Name = "SlotInfo", Position = UDim2.fromOffset(4, 28), Size = UDim2.new(1, -8, 0, 20), TextSize = 12, Text = c and ("Niv. " .. c.level .. " · ⚡ " .. Config.fmt(c.power)) or "vide", TextColor3 = c and Color3.fromRGB(60, 46, 0) or Color3.fromRGB(170, 174, 196), ZIndex = 33 })
+			sb.Activated:Connect(function()
+				if c then
+					toggle(c.slot)
+				end
+			end)
+		end
+		local pos, size = px(R.auto)
+		local auto = button(root, { Name = "TeamAuto", Position = pos, Size = size, Text = "⚡\nAuto", TextSize = 14, BackgroundColor3 = Color3.fromRGB(74, 163, 255), ZIndex = 32 })
+		auto.Activated:Connect(function()
+			if #cards == 0 then
+				FX.sound("refuse")
+				return
+			end
+			FX.sound("click")
+			setTeam(BL.autoTeam(cards, TW.teamSize))
+		end)
+		pos, size = px(R.list)
+		local list = make("ScrollingFrame", { Name = "TeamList", Position = pos, Size = size, BackgroundColor3 = Color3.fromRGB(20, 18, 34), BackgroundTransparency = 0.2, BorderSizePixel = 0, ScrollBarThickness = 6, CanvasSize = UDim2.fromOffset(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 32 }, root)
+		make("UICorner", { CornerRadius = UDim.new(0, 10) }, list)
+		make("UIGridLayout", { CellSize = UDim2.fromOffset(R.cardW, R.cardH), CellPadding = UDim2.fromOffset(BL.GAP, BL.GAP), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+		for k, c in ipairs(cards) do
+			local card = button(list, { Name = "TeamCard" .. c.slot, LayoutOrder = k, Text = "", BackgroundColor3 = c.selected and Color3.fromRGB(255, 210, 63) or Color3.fromRGB(70, 74, 110), ZIndex = 33 })
+			label(card, { Name = "CardName", Position = UDim2.fromOffset(6, 3), Size = UDim2.new(1, -12, 0, 22), TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = (c.selected and ("✓" .. c.pick .. " ") or "") .. c.icon .. " " .. c.name, TextColor3 = c.selected and Color3.fromRGB(40, 30, 0) or Color3.new(1, 1, 1), ZIndex = 34 })
+			label(card, { Name = "CardInfo", Position = UDim2.fromOffset(6, 25), Size = UDim2.new(1, -12, 0, 18), TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, Text = "Niv. " .. c.level .. " · ⚡ " .. Config.fmt(c.power), TextColor3 = c.selected and Color3.fromRGB(60, 46, 0) or Color3.fromRGB(214, 218, 236), ZIndex = 34 })
+			card.Activated:Connect(function()
+				toggle(c.slot)
+			end)
+		end
+		local fs = BL.fightState(team, #cards)
+		pos, size = px(R.help)
+		local help = label(root, { Name = "TeamHelp", Position = pos, Size = size, TextSize = 13, Text = LV.note or fs.help, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = fs.enabled and Color3.fromRGB(200, 230, 210) or Color3.fromRGB(255, 210, 120), ZIndex = 32 })
+		local pv = b.pvp or { trophies = 0, wins = 0, losses = 0, fightsLeft = Config.PVP.dailyFights, hasDefense = false }
+		pos, size = px(R.defense)
+		local def = button(root, { Name = "TeamDefense", Position = pos, Size = size, Text = pv.hasDefense and "🛡 Défense ✔" or "🛡 Défense", BackgroundColor3 = Color3.fromRGB(74, 163, 255), ZIndex = 32 })
+		def.Activated:Connect(function()
+			fire("setTeam", team)
+			fire("pvpDefense")
+		end)
+		pos, size = px(R.ranked)
+		local rk = button(root, { Name = "TeamRanked", Position = pos, Size = size, Text = LV.queued and "✖ Annuler" or ("🏆 Classé · " .. tostring(pv.trophies)), BackgroundColor3 = LV.queued and Color3.fromRGB(255, 99, 99) or Color3.fromRGB(184, 120, 255), ZIndex = 32 })
+		rk.Activated:Connect(function()
+			if LV.queued then -- lot 14 : annulation pendant l'attente (refusée par le serveur une fois la téléportation lancée)
+				fire("liveCancel")
+				return
+			end
+			fire("setTeam", team)
+			fire("liveQueue") -- lot 14 : file en direct si elle est ouverte, sinon le serveur lance le classé enregistré (pvpStart)
+		end)
+		local row = make("Frame", { Name = "TeamConfirm", Position = UDim2.fromOffset(0, R.prev.y), Size = UDim2.fromOffset(R.list.w, R.prev.h), BackgroundTransparency = 1, ZIndex = 32 }, root)
+		local function inRow(r)
+			return UDim2.fromOffset(r.x, 0), UDim2.fromOffset(r.w, r.h)
+		end
+		pos, size = inRow(R.prev)
+		local prev = button(row, { Name = "FloorPrev", Position = pos, Size = size, Text = "‹", TextSize = 20, ZIndex = 33 })
+		pos, size = inRow(R.next)
+		local nxt = button(row, { Name = "FloorNext", Position = pos, Size = size, Text = "›", TextSize = 20, ZIndex = 33 })
+		pos, size = inRow(R.floor)
+		label(row, { Name = "FloorLabel", Position = pos, Size = size, TextSize = 15, Text = "Étage " .. floor .. (TW.bosses[floor] and " 👑" or ""), ZIndex = 33 })
+		prev.Activated:Connect(function()
+			floor = math.max(1, floor - 1)
+			render()
+		end)
+		nxt.Activated:Connect(function()
+			floor = math.min(math.min(TW.floors, b.best + 1), floor + 1)
+			render()
+		end)
+		pos, size = inRow(R.fight)
+		local go = button(row, { Name = "FightButton", Position = pos, Size = size, Text = "⚔️ Combattre", TextSize = 18, BackgroundColor3 = fs.enabled and Color3.fromRGB(91, 227, 125) or Color3.fromRGB(96, 98, 112), TextColor3 = fs.enabled and Color3.fromRGB(10, 30, 15) or Color3.fromRGB(214, 216, 226), ZIndex = 33 })
+		go.AutoButtonColor = fs.enabled
+		pcall(function()
+			go:SetAttribute("Enabled", fs.enabled) -- lisible par le tutoriel (équipe vide = false)
+		end)
+		go.Activated:Connect(function()
+			if #team == 0 then -- équipe vide : rien n'est envoyé, l'aide passe en rouge
+				FX.sound("refuse")
+				help.Text = BL.fightState(team, #cards).help
+				help.TextColor3 = Color3.fromRGB(255, 120, 120)
+				return
+			end
 			lastFloor = floor
 			fire("setTeam", team)
 			fire("towerStart", floor)
@@ -438,7 +604,8 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 		SC.scene.update(view, { delay = d, events = SC.events })
 		SC.events = nil
 		SC.scene.setContext(tostring(foeName or "") .. ((lastFloor or 0) > 0 and (" · étage " .. lastFloor) or ""))
-		SC.scene.setLog(logLines)
+		SC.scene.setLog(SC.fresh or { logLines[#logLines] }) -- v3 : les lignes du tour l'une après l'autre ; sinon la dernière (jamais rejouée)
+		SC.fresh = nil
 		SC.scene.setStatus(SC.statusText())
 	end
 	function SC.open(p)
@@ -483,12 +650,20 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 			end
 		elseif mode == "end" then
 			-- l'écran de résultat est construit par `finish`
+		elseif BL and type(BL.teamCards) == "function" then
+			local okT = pcall(renderTeamV3)
+			if not okT then -- jamais d'écran vide : repli sur l'écran d'équipe d'origine
+				clear()
+				renderTeam()
+			end
 		else
 			renderTeam()
 		end
 	end
 
 	local function pushLog(events)
+		local fresh = {}
+		SC.fresh = fresh
 		for _, ev in ipairs(events or {}) do
 			local t = Battle.describe(Config, ev)
 			if t ~= "" and ev.t == "hit" then -- lot 12 B : texte d'efficacité aussi dans le journal (utile sans effets visuels), sans doublon
@@ -499,6 +674,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 			end
 			if t ~= "" and ev.t ~= "turn" then
 				logLines[#logLines + 1] = t
+				fresh[#fresh + 1] = t
 			end
 		end
 		while #logLines > 4 do
@@ -823,6 +999,9 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 						pcall(SC.scene.update, p.view, { delay = 0.8 })
 					end
 					pcall(SC.scene.setDim, true)
+				end
+				if type(fx) == "table" and fx.BattleLayout and type(fx.BattleLayout.endSummary) == "function" then -- v3 : fin sobre, récompenses en 3 lignes au plus
+					lines = fx.BattleLayout.endSummary(lines)
 				end
 				showResult(table.concat(lines, "\n"), p.pick == true)
 				FX.sound(p.win and "battle_win" or "battle_lose")
