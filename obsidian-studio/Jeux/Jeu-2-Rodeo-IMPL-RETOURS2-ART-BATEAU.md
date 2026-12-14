@@ -16,9 +16,9 @@ fond simplistes, canon petit et sombre, dirigeables translucides. Branche `retou
 | Îlots flottants | idem | islet_sand/grass/ice/water | 132028490704421 / 98714702367910 / 83679392883095 / 105722262923446 | 7-8 | (nouveau ; repli Assets.Tiles) |
 | Saloon (îlot savane) | blender/v5_decor.py | bld_saloon_v6 | 117334279908171 | 12 | Legacy.Buildings.saloon |
 | Tour de guet (pont) | idem | bld_watchtower_v6 | 83337826490814 | 8 | Legacy.Buildings.watchtower |
-| Enclos ??? | blender/v5_pens.py | pen_locked | voir ids_decor.json | ~18 | (nouveau ; repli procédural) |
-| Parcelle libre | idem | pen_free | voir ids_decor.json | ~18 | (nouveau ; repli procédural) |
-| 36 enclos-dioramas | idem | pen_<biome>_<1..3> | voir ids_decor.json | ≤ 33 | Legacy.PenBiomeV5 |
+| Enclos ??? | blender/v5_pens.py | pen_locked | 98470514337851 | 18 | (nouveau ; repli procédural) |
+| Parcelle libre | idem | pen_free | 125182842350560 | 18 | (nouveau ; repli procédural) |
+| 36 enclos-dioramas | idem | pen_<biome>_<1..3> | voir ids_decor.json | 12 à 30 | Legacy.PenBiomeV5 |
 
 Rendus relus : `jeu-2-rodeo/art/out/preview/bateau/bateau_planche.png` (coques, canon, dirigeables, îlots) et
 `jeu-2-rodeo/art/out/preview/pens_planche.png` (enclos).
