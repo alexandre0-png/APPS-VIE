@@ -234,6 +234,47 @@ do
 	check("réinitialisation quotidienne à minuit UTC", rt.daily == (DAY + 1) * 86400 and rt.weekly > rt.daily - 1 and rt.weekly % 86400 == 0)
 end
 
+-- Corrections QA d'intégration
+do
+	local pcfg = { Rewards = cfg.Rewards, Economy = cfg.Economy }
+	-- (5) sauvegarde altérée : entrées invalides supprimées, pas d'erreur
+	local st = Payout.normalize({ recent = { { c = "a" }, "x", { c = "b", t = 5 } }, seenA = 3, seenC = { z = true, y = 1 } })
+	check("normalize : entrées invalides retirées", #st.recent == 1 and st.recent[1].c == "b" and next(st.seenA) == nil and st.seenC.z == true and st.seenC.y == nil)
+	check("compute sur état altéré", pcall(Payout.compute, pcfg, st, { activity = "race", content = "c", durationSec = 60 }, 100))
+	-- (6) réputation pb
+	local pb = Payout.compute(pcfg, Payout.newState(), { activity = "descent", difficulty = 0, factor = 0, result = "pb", content = "d", durationSec = 60 }, 100)
+	check("descente pb : réputation versée", pb ~= nil and pb.reputation == cfg.Rewards.Activities.descent.reputation.pb)
+	-- (2) premières fois : grant séparé exempté
+	local paid = Payout.compute(pcfg, Payout.newState(), { activity = "race", difficulty = 1, factor = 1, result = "win", content = "t:a", durationSec = 60 }, 100)
+	local grants = Payout.splitGrants(paid, paid.amounts, "race", "race:R1:p")
+	check("deux versements : activité puis first_time", #grants == 2 and grants[1].reason == "race" and grants[2].reason == "first_time")
+	check("premières fois = 225 hors plafond, activité = 250", grants[2].amounts.coins == 225 and grants[1].amounts.coins == 250)
+	check("txId distinct pour la seconde", grants[1].txId == "race:R1:p" and grants[2].txId == "race:R1:p:ft")
+	local seen = Payout.newState()
+	seen.seenA.race, seen.seenC["t:a"] = true, true
+	local again = Payout.compute(pcfg, seen, { activity = "race", difficulty = 1, factor = 1, result = "win", content = "t:a", durationSec = 60 }, 100)
+	local only = Payout.splitGrants(again, again.amounts, "race", nil)
+	check("sans prime de première fois : un seul versement", again.firstTime == 0 and #only == 1 and only[1].reason == "race")
+	check("rien à verser : liste vide", #Payout.splitGrants({ amounts = { coins = 0 }, firstTime = 0 }, { coins = 0, tokens = 0 }, "exploration", nil) == 0)
+	-- (7) exploration déjà vue : rien à verser
+	local ex = Payout.newState()
+	local rq = { activity = "exploration", difficulty = 0.5, factor = 0, result = "finish", content = "poi9", durationSec = 60 }
+	Payout.compute(pcfg, ex, rq, 100)
+	local second = Payout.compute(pcfg, ex, rq, 200)
+	check("exploration déjà visitée : aucun versement", #Payout.splitGrants(second, second.amounts, "exploration", nil) == 0)
+	-- raison first_time
+	local ReasonTable = require("../src/ServerScriptService/Economy/ReasonTable")
+	local reasons = ReasonTable.build(cfg.Economy, cfg.Rewards, require("../src/ReplicatedStorage/Config/Products"))
+	check("raison first_time exemptée, pièces seulement", reasons.first_time.exemptDailyCap and reasons.first_time.maxPerGrant.coins >= 225 and reasons.first_time.maxPerGrant.tokens == nil)
+	-- (3) course solo : le bonus de place est plafonné par la qualité du plan
+	local solo = Adapter.toRequest(
+		{ Rewards = cfg.Rewards, Progression = cfg.Progression },
+		{ rewardKey = "race", quality = 0.7, rank = 1, podium = false, result = "finish" },
+		{ content = "t:solo", durationSec = 60 }
+	)
+	check("solo : facteur <= SoloQualityCap", solo ~= nil and solo.factor <= 0.7)
+end
+
 -- Adapter : plans des Compétitions -> requêtes Progression
 do
 	local acfg = { Rewards = cfg.Rewards, Progression = cfg.Progression }
