@@ -1,0 +1,85 @@
+-- GamePassCore : possession des passes, vérifiée côté serveur (UserOwnsGamePassAsync injecté). Logique pure.
+-- Une possession confirmée est mise en cache définitivement pour la session (un passe ne se perd pas) ; une absence
+-- est revérifiée au plus toutes les `negativeTtl` secondes (ou à la demande après un achat). Erreur API : on réessaie
+-- (attente 1/2/4 s) puis on renvoie nil (« inconnu ») : l'appelant n'accorde rien et ne retire rien.
+
+local GamePassCore = {}
+GamePassCore.__index = GamePassCore
+
+-- deps : passes ({ [key] = { id, multiplier?, perks?, items? } }), ownsAsync(userId, passId) -> boolean (peut lever une erreur),
+--        now(), wait(s), log?, negativeTtl (60), maxMultiplier
+function GamePassCore.new(deps)
+	return setmetatable({
+		deps = deps,
+		cache = {}, -- [userId] = { [key] = { owned = bool, at = t } }
+	}, GamePassCore)
+end
+
+function GamePassCore:forget(userId: number)
+	self.cache[userId] = nil
+end
+
+-- Retour : true | false | nil (inconnu : erreur API).
+function GamePassCore:owns(userId: number, key: string, force: boolean?): boolean?
+	local d = self.deps
+	local pass = d.passes[key]
+	if not pass or pass.id == 0 then
+		return false -- non créé : personne ne le possède
+	end
+	local perUser = self.cache[userId]
+	if not perUser then
+		perUser = {}
+		self.cache[userId] = perUser
+	end
+	local entry = perUser[key]
+	if entry and entry.owned then
+		return true
+	end
+	if entry and not force and d.now() - entry.at < (d.negativeTtl or 60) then
+		return false
+	end
+	local delay = 1
+	for attempt = 1, 4 do
+		local ok, result = pcall(d.ownsAsync, userId, pass.id)
+		if ok then
+			perUser[key] = { owned = result == true, at = d.now() }
+			return result == true
+		end
+		if d.log then
+			d.log("warn", "UserOwnsGamePassAsync " .. key .. " essai " .. attempt .. " : " .. tostring(result))
+		end
+		if attempt < 4 then
+			d.wait(delay)
+			delay *= 2
+		end
+	end
+	return nil
+end
+
+-- Confirmation d'achat reçue du serveur Roblox (PromptGamePassPurchaseFinished) : on note la possession puis on
+-- revérifie sans attendre.
+function GamePassCore:onPurchased(userId: number, passId: number)
+	for key, pass in self.deps.passes do
+		if pass.id ~= 0 and pass.id == passId then
+			local perUser = self.cache[userId] or {}
+			self.cache[userId] = perUser
+			perUser[key] = { owned = true, at = self.deps.now() }
+			return key
+		end
+	end
+	return nil
+end
+
+-- Multiplicateur cumulé pour une monnaie, borné par maxMultiplier. 1 si aucun passe.
+function GamePassCore:multiplier(userId: number, currency: string): number
+	local product = 1
+	for key, pass in self.deps.passes do
+		local m = pass.multiplier and pass.multiplier[currency]
+		if m and self:owns(userId, key) == true then
+			product *= m
+		end
+	end
+	return math.min(product, self.deps.maxMultiplier or product)
+end
+
+return GamePassCore
