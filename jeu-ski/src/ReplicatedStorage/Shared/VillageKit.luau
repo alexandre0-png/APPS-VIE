@@ -25,6 +25,11 @@ function VillageKit.heightAt(v: any, x: number, z: number): (number, string)
 	return h, if over > 12 then "Rock" else "Snow"
 end
 
+-- Boîte « sans glisse » (tag NoGlide) couvrant tout le plateau du village + 10 studs, de 10 sous le sol à 70 au-dessus.
+function VillageKit.noGlideBox(v: any): { cx: number, cy: number, cz: number, sx: number, sy: number, sz: number }
+	return { cx = v.center.x, cy = v.center.y + 30, cz = v.center.z, sx = v.halfSize.x * 2 + 20, sy = 80, sz = v.halfSize.z * 2 + 20 }
+end
+
 function VillageKit.worldPos(v: any, dx: number, dz: number): { x: number, z: number }
 	return { x = v.center.x + dx, z = v.center.z + dz }
 end

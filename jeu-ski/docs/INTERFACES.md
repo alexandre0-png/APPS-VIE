@@ -187,4 +187,6 @@ Objectif : décrire chaque piste en données (une source de vérité), la valide
 - **Décor** : `Config/DecorModels.luau` = liste des 33 modèles Blender (40 pièces max, pièces `Nom__RRGGBB`, taille cible en studs), tests/decor.luau vérifie noms, tailles et cohérence avec les placeholders du village.
 - **Outils** : `tools/measure_tracks.luau [id]` (longueur, dénivelé, pente max, rayon mini, tronçons droits) pour poser `length`/`drop`/`features`.
 
+- **Zones sans glisse (NoGlide)** : tout le plateau du village (`VillageKit.noGlideBox`, part `NoGlideZone`) et les deux gares de chaque remontée (`LiftLogic.stationBox`, parts `NoGlide_bottom/top`) portent le tag `Limits.NoGlideTag`. Toute remontée passe par `LiftService` et hérite du contrat `OnLift` (attribut serveur posé pendant l'attente et le trajet, `closeWindow` à la sortie) : aucune remontée à venir n'a de chemin séparé.
+
 ## Records (Compétitions) — à définir

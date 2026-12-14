@@ -57,6 +57,16 @@ check("blocs écrits", chunks > 0 and voxels > 0)
 check("tableaux cohérents", dimsOk)
 print(("village : %d blocs, %d voxels"):format(chunks, voxels))
 
+-- Zone sans glisse : couvre tout le plateau (coins compris) et le sol.
+local ng = VillageKit.noGlideBox(Village)
+local function inBox(x: number, y: number, z: number): boolean
+	return math.abs(x - ng.cx) <= ng.sx / 2 and math.abs(y - ng.cy) <= ng.sy / 2 and math.abs(z - ng.cz) <= ng.sz / 2
+end
+check("NoGlide couvre le centre du village", inBox(c.x, c.y + 3, c.z))
+check("NoGlide couvre les 4 coins du plateau", inBox(c.x - Village.halfSize.x, c.y + 3, c.z - Village.halfSize.z) and inBox(c.x + Village.halfSize.x, c.y + 3, c.z + Village.halfSize.z))
+check("NoGlide couvre la gare de la télécabine", inBox(c.x + Village.gondolaStation.dx, c.y + 3, c.z + Village.gondolaStation.dz))
+check("NoGlide ne déborde pas (point à 60 studs hors plateau)", not inBox(c.x + Village.halfSize.x + 60, c.y + 3, c.z))
+
 local function mut(f: (any) -> ()): number
 	local v = copy(Village)
 	f(v)

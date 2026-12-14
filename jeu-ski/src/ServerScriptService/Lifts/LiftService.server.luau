@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local LiftLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LiftLogic")) :: any
 local Lifts = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Lifts")) :: any
+local Limits = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Limits")) :: any
 
 -- Pylônes et câbles se posent par raycast sur le terrain : attendre la fin de MountainBootstrap.
 while not Workspace:GetAttribute("TerrainReady") do
@@ -113,6 +114,14 @@ local function build(lift: any): LiftRuntime
 	prompt.Parent = pad
 	prompt:SetAttribute("LiftId", lift.id)
 	prompt:SetAttribute("TextKey", "lift.board")
+
+	-- Gares piétonnes : zones sans glisse (tag NoGlide) autour des deux gares.
+	for _, side in ipairs({ "bottom", "top" }) do
+		local nb = LiftLogic.stationBox(lift, side)
+		local z = part("NoGlide_" .. side, Vector3.new(nb.sx, nb.sy, nb.sz), CFrame.new(nb.cx, nb.cy, nb.cz), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, folder)
+		z.Transparency = 1
+		CollectionService:AddTag(z, Limits.NoGlideTag)
+	end
 
 	local topPad = part("StationTop", Vector3.new(14, 1, 14), CFrame.lookAt(top, top + dir) * CFrame.new(0, 0.5, 0), Color3.fromRGB(60, 60, 66), Enum.Material.Metal, folder)
 	topPad:SetAttribute("PlaceholderLiftStation", true)
