@@ -9,8 +9,8 @@
 --   getTrack = (trackId) -> piste préparée { id, difficulty, race } | nil,
 --   positionOf = (key) -> position serveur | nil,       discipline = (key) -> string?,       glideMax = () -> number?,
 --   send = (key, remoteName, payload),                  recordsGet = (key) -> carnet | nil,
---   recordsUpdate = (key, fn(carnet)) -> boolean,       progression = { reportActivity }, missions = { report },
---   playerOf = (key) -> objet joueur (transmis tel quel à progression/missions),
+--   recordsUpdate = (key, fn(carnet)) -> boolean,       progression = { reportPlan }, (Progression émet les événements de mission),
+--   playerOf = (key) -> objet joueur (transmis tel quel à progression),
 -- }
 
 local Controller = {}
@@ -267,7 +267,6 @@ local function finalize(self, race, now: number)
 	for _, p in plans do
 		planByKey[p.key] = p
 	end
-	local granted = {}
 	for _, e in results do
 		local plan = planByKey[e.key]
 		local ctx = {
@@ -279,15 +278,15 @@ local function finalize(self, race, now: number)
 		}
 		local rewardOutcome
 		if plan then
-			local req, why = M.RewardBridge.raceRequest(plan, e, ctx)
-			if req then
+			local rctx, why = M.RewardBridge.raceContext(e, ctx)
+			if rctx then
 				local player = d.playerOf(e.key)
 				if player then
-					local ok, res = pcall(d.progression.reportActivity, player, req)
+					-- Progression applique anti-répétition, passes par type d'activité et émet l'événement de mission.
+					local ok, res = pcall(d.progression.reportPlan, player, plan, rctx)
 					rewardOutcome = if ok then res else { ok = false, err = "progression_error" }
 					if ok and res and res.ok then
 						self.stats.rewarded += 1
-						granted[e.key] = true
 						if race.solo or #results == 1 then
 							self.lastReward[e.key] = self.lastReward[e.key] or {}
 							self.lastReward[e.key][soloKey] = now
@@ -296,13 +295,6 @@ local function finalize(self, race, now: number)
 				end
 			else
 				rewardOutcome = { ok = false, err = why }
-			end
-		end
-		if e.status == "finished" then
-			local player = d.playerOf(e.key)
-			local event, payload = M.RewardBridge.raceMission(e, ctx)
-			if player and event then
-				pcall(d.missions.report, player, event, payload)
 			end
 		end
 		local f = flags[e.key]

@@ -1,9 +1,10 @@
--- RewardBridge : traduit un plan de récompense (RaceRewards / BattleRewards) en requête Progression.reportActivity et en
--- événement Missions.report. Logique pure ; AUCUNE valeur de client, AUCUN montant : seulement des mesures serveur.
--- Contrat Progression (docs/INTERFACES.md, session Économie) :
---   req = { activity, difficulty 0..1, factor 0..1, result "finish"|"podium"|"win", content (≤ 64), durationSec, discipline?, txId? }
--- minRunSeconds (Config/Economy.AntiFarm) : une participation plus courte ne rapporte rien. L'anti-répétition
--- (repeatMultiplier) et le plafond souple sont appliqués par Progression elle-même ; ils ne sont PAS redoublés ici.
+-- RewardBridge : construit le contexte serveur de `Progression.reportPlan(player, plan, ctx)` pour une course ou une bataille.
+-- Logique pure. AUCUN montant, AUCUNE valeur de client : place, durée, piste viennent du serveur.
+-- Contrat (docs/INTERFACES.md, Économie) : plan = entrée de RaceRewards.plan / BattleRewards.plan ;
+--   ctx = { content, durationSec, difficultyColor?, discipline?, trackId?, score?, night?, distance? }.
+-- Progression applique anti-répétition, premières fois, durée minimale, jetons/réputation, multiplicateurs de passes
+-- PAR TYPE d'activité, puis Economy.grant(txId), et émet l'événement de mission. Les Compétitions ne versent jamais directement.
+-- minRunSeconds est aussi vérifié ici (défense en profondeur : aucun appel pour une participation trop courte).
 
 local Bridge = {}
 
@@ -14,60 +15,34 @@ local function clip(s: string, n: number): string
 	return s
 end
 
--- Course : plan = élément de RaceRewards.plan, entry = résultat de RaceCore, ctx = { track, mode, discipline?, minRunSeconds, bridge }.
--- Retour : requête ou nil, raison.
-function Bridge.raceRequest(plan, entry, ctx)
+-- Course : entry = résultat RaceCore, ctx = { track, mode, discipline?, minRunSeconds, bridge }. Retour : ctx de reportPlan ou nil, raison.
+function Bridge.raceContext(entry, ctx)
 	if entry.status ~= "finished" or not entry.rawTime then
 		return nil, "not_finished"
 	end
 	if entry.rawTime < ctx.minRunSeconds then
 		return nil, "too_short"
 	end
-	local b = ctx.bridge
 	return {
-		activity = plan.rewardKey,
-		difficulty = b.DifficultyValue[ctx.track.difficulty] or b.DefaultDifficulty,
-		factor = math.clamp(plan.quality, 0, 1),
-		result = plan.result,
-		content = clip(ctx.track.id .. ":" .. ctx.mode, b.MaxContentLength),
+		content = clip(ctx.track.id .. ":" .. ctx.mode, ctx.bridge.MaxContentLength),
 		durationSec = entry.rawTime,
-		discipline = ctx.discipline or b.DefaultDiscipline,
-		txId = plan.txId,
+		difficultyColor = ctx.track.difficulty,
+		discipline = ctx.discipline or ctx.bridge.DefaultDiscipline,
+		trackId = ctx.track.id,
 	}
 end
 
-function Bridge.raceMission(entry, ctx)
-	local b = ctx.bridge
-	return b.RaceMissionEvent[ctx.mode],
-		{
-			place = entry.rank,
-			difficulty = b.DifficultyValue[ctx.track.difficulty] or b.DefaultDifficulty,
-			discipline = ctx.discipline or b.DefaultDiscipline,
-			trackId = ctx.track.id,
-			win = entry.rank == 1,
-		}
-end
-
--- Bataille : plan = BattleRewards.plan, entry = joueur de BattleCore:results(), ctx = { mode, minRunSeconds, bridge, discipline? }.
-function Bridge.battleRequest(plan, entry, ctx)
+-- Bataille : entry = joueur de BattleCore:results(), ctx = { mode, matchId, minRunSeconds, bridge, discipline? }.
+function Bridge.battleContext(entry, ctx)
 	if entry.activeSeconds < ctx.minRunSeconds then
 		return nil, "too_short"
 	end
-	local b = ctx.bridge
 	return {
-		activity = plan.rewardKey,
-		difficulty = b.BattleDifficulty,
-		factor = math.clamp(plan.quality, 0, 1),
-		result = plan.result,
-		content = clip("battle:" .. ctx.mode, b.MaxContentLength),
+		content = clip("match:" .. ctx.matchId, ctx.bridge.MaxContentLength),
 		durationSec = entry.activeSeconds,
-		discipline = ctx.discipline or b.DefaultDiscipline,
-		txId = plan.txId,
+		discipline = ctx.discipline or ctx.bridge.DefaultDiscipline,
+		score = entry.score,
 	}
-end
-
-function Bridge.battleMission(entry, ctx)
-	return ctx.bridge.BattleMissionEvent, { place = entry.rank, win = entry.win == true, discipline = ctx.discipline or ctx.bridge.DefaultDiscipline }
 end
 
 return Bridge

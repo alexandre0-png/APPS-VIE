@@ -61,17 +61,12 @@ local function world(opts)
 			return { key = key }
 		end,
 		progression = {
-			reportActivity = function(player, req)
-				table.insert(w.reports, { key = player.key, req = req })
+			reportPlan = function(player, plan, ctx)
+				table.insert(w.reports, { key = player.key, plan = plan, ctx = ctx })
 				if w.progressionError then
 					error("boom")
 				end
 				return { ok = true, granted = { coins = 1 } }
-			end,
-		},
-		missions = {
-			report = function(player, event, payload)
-				table.insert(w.missions, { key = player.key, event = event, payload = payload })
 			end,
 		},
 	}
@@ -130,16 +125,16 @@ H.test("course classique complète : lobby, départ, arrivée, records, récompe
 	H.ok(r1.time < r2.time)
 	H.ok(r1.personalBest and r1.dayBest and r1.weekBest)
 	H.eq(#w.reports, 2)
-	local q = w.reports[1].req
-	H.eq(q.activity, "race")
-	H.eq(q.result, "finish", "2 arrivants : pas de podium")
-	H.eq(q.content, "fixture:classic")
-	H.ok(q.durationSec >= MIN_RUN)
-	H.ok(q.factor >= 0 and q.factor <= 1)
-	H.ok(q.difficulty > 0 and q.difficulty < 1)
-	H.eq(q.txId, "race:" .. r1.raceId .. ":1")
-	H.eq(#w.missions, 2)
-	H.eq(w.missions[1].event, "race_finished")
+	local plan, ctx = w.reports[1].plan, w.reports[1].ctx
+	H.eq(plan.rewardKey, "race")
+	H.eq(plan.result, "finish", "2 arrivants : pas de podium")
+	H.ok(plan.quality >= 0 and plan.quality <= 1)
+	H.eq(plan.txId, "race:" .. r1.raceId .. ":1")
+	H.eq(ctx.content, "fixture:classic")
+	H.eq(ctx.trackId, "fixture")
+	H.eq(ctx.difficultyColor, "blue")
+	H.eq(ctx.discipline, "ski")
+	H.ok(ctx.durationSec >= MIN_RUN)
 	H.eq(w.books["1"]["fixture:classic"].best, r1.time)
 	H.ok(r1.reward)
 end)
@@ -150,7 +145,6 @@ H.test("participation trop courte : pas de récompense, mission quand même ; er
 	w.run(w.t + 40, 0.1, driver(w, { ["1"] = 95 })) -- ≈ 10 s < minRunSeconds
 	H.eq(#w.reports, 0, "trop court")
 	H.ok(w.lastOf("1", "RaceResult").status == "finished")
-	H.eq(#w.missions, 1)
 	local w2 = world()
 	w2.progressionError = true
 	w2.c:join("1", "fixture", "time_trial")
@@ -299,14 +293,9 @@ local function battleWorld(modes)
 			w.positions[key] = pos
 		end,
 		progression = {
-			reportActivity = function(player, req)
-				table.insert(w.reports, { key = player.key, req = req })
+			reportPlan = function(player, plan, ctx)
+				table.insert(w.reports, { key = player.key, plan = plan, ctx = ctx })
 				return { ok = true }
-			end,
-		},
-		missions = {
-			report = function(player, event, payload)
-				table.insert(w.missions, { key = player.key, event = event, payload = payload })
 			end,
 		},
 	}
@@ -357,11 +346,10 @@ H.test("bataille : file, formation du match après le délai, départ, tirs vali
 	H.eq(next(w.c.matches), nil, "match terminé et nettoyé")
 	H.eq(w.c.byPlayer["1"], nil)
 	H.eq(#w.reports, 4, "4 participants valides")
-	H.eq(w.reports[1].req.activity, "battle")
-	H.eq(w.reports[1].req.content, "battle:ffa")
-	H.eq(w.reports[1].req.result, "finish", "égalité : nul")
-	H.ok(w.reports[1].req.durationSec >= MIN_RUN)
-	H.eq(#w.missions, 4)
+	H.eq(w.reports[1].plan.rewardKey, "battle")
+	H.eq(w.reports[1].ctx.content, "match:" .. m.id)
+	H.eq(w.reports[1].plan.result, "finish", "égalité : nul")
+	H.ok(w.reports[1].ctx.durationSec >= MIN_RUN)
 	local last
 	for i = #w.sent, 1, -1 do
 		if w.sent[i].key == "1" and w.sent[i].remote == "BattleState" and w.sent[i].payload.phase == "ended" then
@@ -476,13 +464,19 @@ H.test("bonus de progression : jamais appliqué aux classements, records ni requ
 	H.eq(a.books["1"]["fixture:classic"].best, b.books["1"]["fixture:classic"].best)
 	H.eq(#a.reports, #b.reports)
 	for i, r in a.reports do
-		local rb = b.reports[i].req
-		for field, value in r.req do
-			H.eq(rb[field], value, "champ " .. field)
+		local rb = b.reports[i]
+		for field, value in r.plan do
+			H.eq(rb.plan[field], value, "plan." .. field)
 		end
-		H.eq(type(r.req.activity), "string", "le type d'activité est transmis")
-		for field in r.req do
-			H.ok(not string.find(string.lower(field), "mult") and not string.find(string.lower(field), "bonus"), "aucun champ multiplicateur : " .. field)
+		for field, value in r.ctx do
+			H.eq(rb.ctx[field], value, "ctx." .. field)
+		end
+		H.eq(type(r.plan.rewardKey), "string", "le type d'activité est transmis")
+		for _, tbl in { r.plan, r.ctx } do
+			for field in tbl do
+				local f = string.lower(field)
+				H.ok(not string.find(f, "mult") and not string.find(f, "bonus"), "aucun champ multiplicateur : " .. field)
+			end
 		end
 	end
 end)

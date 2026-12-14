@@ -53,8 +53,7 @@ end
 function Service.init(deps)
 	local router = deps.router
 	local antiExploit = deps.antiExploit
-	local progression = deps.progression or optionalService("Progression", "reportActivity")
-	local missions = deps.missions or optionalService("Missions", "report")
+	local progression = deps.progression or optionalService("Progression", "reportPlan")
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Exclude
 	rayParams.CollisionGroup = "Default"
@@ -118,12 +117,9 @@ function Service.init(deps)
 			end
 		end,
 		progression = progression or {
-			reportActivity = function()
+			reportPlan = function()
 				return { ok = false, err = "progression_unavailable" }
 			end,
-		},
-		missions = missions or {
-			report = function() end,
 		},
 	})
 

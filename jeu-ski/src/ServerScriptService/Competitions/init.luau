@@ -56,7 +56,7 @@ local function glideMax(): number?
 	return nil
 end
 
--- Reporte l'activité à Progression si elle expose reportActivity (contrat Économie) ; sinon aucune récompense versée.
+-- Reporte l'activité à Progression si elle expose reportPlan (contrat Économie) ; sinon aucune récompense versée.
 local function optionalService(name: string, method: string)
 	local inst = ServerScriptService:FindFirstChild(name)
 	if inst and inst:IsA("ModuleScript") then
@@ -71,10 +71,9 @@ end
 function RaceService.init(deps)
 	local playerData = deps.playerData
 	local router = deps.router
-	local progression = deps.progression or optionalService("Progression", "reportActivity")
-	local missions = deps.missions or optionalService("Missions", "report")
+	local progression = deps.progression or optionalService("Progression", "reportPlan")
 	if not progression then
-		warn("[Competitions] Progression.reportActivity indisponible : les courses ne verseront aucune récompense")
+		warn("[Competitions] Progression.reportPlan indisponible : les courses ne verseront aucune récompense")
 	end
 	local trackCache = {}
 	local includeDev = RunService:IsStudio()
@@ -144,12 +143,9 @@ function RaceService.init(deps)
 			return playersByKey[key]
 		end,
 		progression = progression or {
-			reportActivity = function()
+			reportPlan = function()
 				return { ok = false, err = "progression_unavailable" }
 			end,
-		},
-		missions = missions or {
-			report = function() end,
 		},
 	})
 

@@ -5,7 +5,7 @@
 --   modules = { BattleCore, ProjectilePool, Ballistics, ZoneControl, Matchmaker, Geometry, BattleRewards, RewardBridge },
 --   positionOf(key) -> position serveur | nil, levelOf(key) -> number, discipline(key) -> string?,
 --   send(key, remoteName, payload), playerOf(key), raycast(a, b) -> point | nil,
---   respawn(key, pos), progression = { reportActivity }, missions = { report } }
+--   respawn(key, pos), progression = { reportPlan } }
 
 local Controller = {}
 Controller.__index = Controller
@@ -257,24 +257,25 @@ local function finalize(self, m, now: number)
 		planByKey[p.key] = p
 	end
 	for _, e in results.players do
-		local ctx = { mode = m.mode, minRunSeconds = d.minRunSeconds, bridge = d.bridgeCfg, discipline = d.discipline(e.key) }
+		local ctx = {
+			mode = m.mode,
+			matchId = m.id,
+			minRunSeconds = d.minRunSeconds,
+			bridge = d.bridgeCfg,
+			discipline = d.discipline(e.key),
+		}
 		local plan = planByKey[e.key]
 		local rewarded = false
 		if plan then
-			local req = M.RewardBridge.battleRequest(plan, e, ctx)
+			local rctx = M.RewardBridge.battleContext(e, ctx)
 			local player = d.playerOf(e.key)
-			if req and player then
-				local ok, res = pcall(d.progression.reportActivity, player, req)
+			if rctx and player then
+				local ok, res = pcall(d.progression.reportPlan, player, plan, rctx)
 				rewarded = ok and res ~= nil and res.ok == true
 				if rewarded then
 					self.stats.rewarded += 1
 				end
 			end
-		end
-		local player = d.playerOf(e.key)
-		if player and not results.aborted and e.connected then
-			local event, payload = M.RewardBridge.battleMission(e, ctx)
-			pcall(d.missions.report, player, event, payload)
 		end
 		d.send(e.key, "BattleState", {
 			phase = "ended",

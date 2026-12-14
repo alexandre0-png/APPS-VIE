@@ -191,17 +191,11 @@ Competitions.Battle = {
 }
 
 ----------------------------------------------------------------------------------------------------
--- PONT VERS PROGRESSION / MISSIONS (aucun montant : uniquement des correspondances)
+-- PONT VERS PROGRESSION (contexte de Progression.reportPlan ; aucun montant)
 ----------------------------------------------------------------------------------------------------
 Competitions.Bridge = {
-	-- Difficulté de piste (Config/Tracks) -> difficulté d'activité 0..1 attendue par Progression.reportActivity.
-	DifficultyValue = { green = 0.1, blue = 0.35, red = 0.6, black = 0.85, freeride = 0.8, night = 0.5, snowpark = 0.4 },
-	DefaultDifficulty = 0.35,
-	BattleDifficulty = 0.5,
 	DefaultDiscipline = "ski", -- discipline si le joueur n'en a pas (attribut GlisseDiscipline absent)
 	MaxContentLength = 64,
-	RaceMissionEvent = { classic = "race_finished", cross = "race_finished", time_trial = "race_finished", slalom = "slalom_finished" },
-	BattleMissionEvent = "battle_finished",
 }
 
 ----------------------------------------------------------------------------------------------------
