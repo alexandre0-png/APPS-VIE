@@ -19,12 +19,12 @@ end
 print("== 1. Revenus de référence par activité (théorique, avant anti-farm) ==")
 print(pad("activité", 12) .. pad("moy.", 7) .. pad("max", 7) .. pad("cycle", 7) .. pad("/min moy", 10) .. pad("/min max", 10) .. pad("/h moy", 8) .. "famille")
 local ids = {}
-for id in Rewards.Activities do
+for id in Rewards.Model do
 	table.insert(ids, id)
 end
 table.sort(ids)
 for _, id in ids do
-	local a = Rewards.Activities[id]
+	local a = Rewards.Model[id]
 	local avgPm, maxPm = Sim.perMinute(id)
 	print(
 		pad(id, 12)
@@ -47,7 +47,7 @@ end
 print("")
 print("== 3. Prix par palier (pièces) ==")
 for _, tier in Prices.TierOrder do
-	if tier ~= "starter" then
+	if tier ~= Prices.TierOrder[1] then
 		local parts = {}
 		for _, slot in Prices.SlotOrder do
 			table.insert(parts, slot .. "=" .. Prices.priceOf(tier, slot))

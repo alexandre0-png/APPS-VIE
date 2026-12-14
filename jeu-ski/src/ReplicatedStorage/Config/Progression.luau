@@ -38,12 +38,12 @@ Progression.Mastery = {
 	base = 90,
 	exponent = 1.3,
 	xpRatio = 0.5,
-	-- Jalons : récompenses cosmétiques/identifiants ; pièces versées via Economy.grant (raison "mastery").
+	-- Jalons : titres/emotes (cosmétiques). Pièces : Config/Rewards.MasteryMilestoneCoins, versées via Economy.grant (raison "mastery").
 	milestones = {
-		[5] = { coins = 300, unlock = "title.apprentice" },
-		[10] = { coins = 800, unlock = "title.skilled" },
-		[15] = { coins = 1500, unlock = "emote.discipline_a" },
-		[20] = { coins = 3000, unlock = "title.master" },
+		[5] = { unlock = "title.apprentice" },
+		[10] = { unlock = "title.skilled" },
+		[15] = { unlock = "emote.discipline_a" },
+		[20] = { unlock = "title.master" },
 	},
 }
 

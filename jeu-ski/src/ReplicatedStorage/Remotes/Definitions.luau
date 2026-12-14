@@ -20,12 +20,16 @@ local Names = {
 	DataReady = "DataReady", -- (snapshot public) profil chargé
 	WalletChanged = "WalletChanged", -- (wallet, delta, reason) soldes mis à jour
 	Notify = "Notify", -- (localeKey) message système
+	MissionsUpdated = "MissionsUpdated", -- (vue des missions) progression ou nouvelles missions (Économie)
+	ProgressionChanged = "ProgressionChanged", -- (résumé { level, rank, reputation, levelsGained, ranksReached }) (Économie)
 	InventoryChanged = "InventoryChanged", -- (inventory, equipped) après achat/équipement (session Boutique)
 	SeasonChanged = "SeasonChanged", -- (aperçu du Season Pass) points, premium ou récompense récupérée
 	LiftRide = "LiftRide", -- ({ liftId, boardT, arrivalT, seat, carrier }) début de trajet en remontée (session Montagne)
 	PositionCorrected = "PositionCorrected", -- (cframe: CFrame, reason: "speed"|"upward"|"teleport") recalage AntiExploit : le client réinitialise sa glisse à cette position
 	LiftEnd = "LiftEnd", -- (liftId, reason : "arrived" | "desync" | "left" | "closed") fin de trajet
 	-- c2s
+	ClaimMission = "ClaimMission", -- Function (missionId) -> ok, raison ; le serveur lit la récompense dans la config
+	RequestMissions = "RequestMissions", -- Function () -> vue des missions
 	RequestProfile = "RequestProfile", -- Function () -> snapshot public
 	ClientPerfReport = "ClientPerfReport", -- (fps, pingMs, memoryMb, qualityLevel)
 	SetLanguage = "SetLanguage", -- (langCode)
@@ -47,6 +51,20 @@ local Definitions = {
 	[Names.DataReady] = { kind = "Event", direction = "s2c" },
 	[Names.WalletChanged] = { kind = "Event", direction = "s2c" },
 	[Names.Notify] = { kind = "Event", direction = "s2c" },
+	[Names.MissionsUpdated] = { kind = "Event", direction = "s2c" },
+	[Names.ProgressionChanged] = { kind = "Event", direction = "s2c" },
+	[Names.ClaimMission] = {
+		kind = "Function",
+		direction = "c2s",
+		rate = { max = 10, per = 10 },
+		args = { { type = "string", maxLen = 64 } },
+	},
+	[Names.RequestMissions] = {
+		kind = "Function",
+		direction = "c2s",
+		rate = { max = 5, per = 10 },
+		args = {},
+	},
 	[Names.InventoryChanged] = { kind = "Event", direction = "s2c" },
 	[Names.SeasonChanged] = { kind = "Event", direction = "s2c" },
 	-- Remontées : l'embarquement passe par un ProximityPrompt serveur, aucune requête client nécessaire.
