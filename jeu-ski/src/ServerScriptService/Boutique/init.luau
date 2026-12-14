@@ -1,0 +1,88 @@
+-- Boutique : catalogue, inventaire, boutique en pièces, socle d'achats Robux (passes, produits, Season Pass, historique).
+-- Interface : docs/INTERFACES.md (section Boutique). Rien n'est en vente tant que Config/Products a id = 0 / onSale = false.
+-- Ce module expose les services aux autres sessions : Boutique.Inventory, .GamePasses, .Season, .Products, .History, .Shop.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Names = require(ReplicatedStorage.Remotes.Definitions).Names
+
+local Boutique = {}
+
+Boutique.Inventory = require(script.InventoryService)
+Boutique.Shop = require(script.ShopService)
+Boutique.GamePasses = require(script.GamePassService)
+Boutique.Products = require(script.DeveloperProductService)
+Boutique.Season = require(script.SeasonPassService)
+Boutique.History = require(script.HistoryService)
+
+local function result(ok: boolean, err: string?)
+	if ok then
+		return { ok = true }
+	end
+	return { ok = false, err = err or "not_loaded" }
+end
+
+function Boutique.init(deps)
+	local router = deps.router
+	local shared = { playerData = deps.playerData, economy = deps.economy, router = router }
+	local function with(extra)
+		local d = table.clone(shared)
+		for k, v in extra do
+			d[k] = v
+		end
+		return d
+	end
+	-- Ordre : inventaire -> saison -> historique -> passes -> boutique -> produits (ProcessReceipt en dernier).
+	Boutique.Inventory.init(shared)
+	Boutique.Season.init(with({ inventory = Boutique.Inventory }))
+	Boutique.History.init(shared)
+	Boutique.GamePasses.init(with({ inventory = Boutique.Inventory, history = Boutique.History }))
+	Boutique.Shop.init(with({ inventory = Boutique.Inventory }))
+	Boutique.Products.init(with({ inventory = Boutique.Inventory, season = Boutique.Season }))
+
+	if not router then
+		return
+	end
+	router.onInvoke(Names.ShopBuyItem, function(player, itemId)
+		local ok, err = Boutique.Shop.buy(player, itemId)
+		return result(ok, err)
+	end)
+	router.onInvoke(Names.EquipItem, function(player, itemId, key)
+		local ok, err = Boutique.Inventory.equip(player, itemId, key)
+		return result(ok, err)
+	end)
+	router.onInvoke(Names.UnequipSlot, function(player, key)
+		local ok, err = Boutique.Inventory.unequip(player, key)
+		return result(ok, err)
+	end)
+	router.onInvoke(Names.SaveOutfit, function(player, index)
+		local ok, err = Boutique.Inventory.saveOutfit(player, index)
+		return result(ok, err)
+	end)
+	router.onInvoke(Names.ApplyOutfit, function(player, index)
+		local ok, err = Boutique.Inventory.applyOutfit(player, index)
+		return result(ok, err)
+	end)
+	router.on(Names.PromptPurchase, function(player, kind, key)
+		local ok, err
+		if kind == "gamepass" then
+			ok, err = Boutique.GamePasses.prompt(player, key)
+		else
+			ok, err = Boutique.Products.prompt(player, key)
+		end
+		if not ok then
+			router.fire(Names.Notify, player, "shop.err." .. tostring(err))
+		end
+	end)
+	router.onInvoke(Names.SeasonClaim, function(player, track, tier)
+		local ok, err = Boutique.Season.claim(player, track, tier)
+		return result(ok, err)
+	end)
+	router.onInvoke(Names.SeasonPreview, function(player)
+		return Boutique.Season.preview(player)
+	end)
+	router.onInvoke(Names.PurchaseHistory, function(player)
+		return Boutique.History.list(player, 50)
+	end)
+end
+
+return Boutique

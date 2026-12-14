@@ -28,10 +28,10 @@ Economy.Onboarding = { tutorialCoins = 150, tutorialXp = 60 }
 
 -- Budgets de pièces par type de mission (validés par tools/lib/validate_missions.luau).
 Economy.MissionBudget = {
-	daily = { min = 200, max = 400, xpMax = 250, tokensMax = 3 },
-	weekly = { min = 800, max = 1500, xpMax = 1200, tokensMax = 12 },
-	career = { min = 150, max = 9000, xpMax = 5000, tokensMax = 25 },
-	sponsor = { min = 300, max = 3000, xpMax = 2500, tokensMax = 10 },
+	daily = { min = 200, max = 400, xpMax = 250, tokensMax = 3, reputationMax = 0 },
+	weekly = { min = 800, max = 1500, xpMax = 1200, tokensMax = 12, reputationMax = 0 },
+	career = { min = 150, max = 9000, xpMax = 5000, tokensMax = 25, reputationMax = 400 },
+	sponsor = { min = 300, max = 3000, xpMax = 2500, tokensMax = 10, reputationMax = 150 },
 }
 -- Une mission ne doit pas rapporter plus par minute estimée que la moyenne d'une course (voir Rewards).
 Economy.MissionMaxCoinsPerMinuteFactor = 1.0
@@ -79,6 +79,8 @@ Economy.MaxMultiplier = 3
 Economy.SystemReasons = {
 	purchase = { exemptDailyCap = true },
 	refund = { exemptDailyCap = true, maxPerGrant = { coins = 35000, tokens = 100 } },
+	-- Récompenses de paliers du Season Pass (Config/Season, session Boutique) : jamais tronquées par les plafonds journaliers.
+	season_reward = { exemptDailyCap = true, maxPerGrant = { coins = 1000 } },
 	onboarding = {
 		exemptDailyCap = true,
 		maxPerGrant = { coins = Economy.Onboarding.tutorialCoins, xp = Economy.Onboarding.tutorialXp },

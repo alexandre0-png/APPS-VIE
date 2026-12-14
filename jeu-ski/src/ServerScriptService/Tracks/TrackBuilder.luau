@@ -1,5 +1,5 @@
 --!strict
--- TrackBuilder : génère terrain + repères d'une piste à partir de sa définition (Config/Tracks). Reproductible : mêmes données → même terrain.
+-- TrackBuilder : génère repères, panneaux et décor d'une piste (le terrain est écrit par MountainBuilder) à partir de sa définition (Config/Tracks). Reproductible : mêmes données → même terrain.
 -- Serveur uniquement. Non testé dans Studio (voir checklist docs/PLAN-STATION.md §Checklist Studio).
 -- StreamingEnabled : le terrain est streamé nativement ; décor et repères sont regroupés par tronçon (Model, ModelStreamingMode.Atomic).
 local CollectionService = game:GetService("CollectionService")
@@ -10,8 +10,6 @@ local Config = ReplicatedStorage:WaitForChild("Config")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TrackKit = require(Shared:WaitForChild("TrackKit")) :: any
 
-local TerrainPlan = require(script.Parent:WaitForChild("TerrainPlan")) :: any
-local TerrainWriter = require(script.Parent:WaitForChild("TerrainWriter")) :: any
 local SignBuilder = require(script.Parent:WaitForChild("SignBuilder")) :: any
 local SECTION = 150 -- longueur (s) d'un tronçon de décor/repères
 
@@ -48,11 +46,6 @@ local function sectionModel(parent: Instance, name: string): Model
 	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	m.Parent = parent
 	return m
-end
-
--- Écrit le terrain bloc par bloc (calcul pur dans TerrainPlan, écriture dans TerrainWriter).
-local function buildTerrain(prep: any): number
-	return TerrainPlan.run(prep, TrackKit, TerrainWriter.writeChunk)
 end
 
 -- Repères : porte de départ/arrivée, points de contrôle, piquets de bord de piste et de limite jouable.
@@ -168,7 +161,7 @@ local function buildDecor(prep: any, root: Folder)
 	end
 end
 
--- Construit une piste. Idempotent : reconstruit le dossier Workspace.Tracks.<id> et réécrit le terrain de la zone.
+-- Construit une piste. Idempotent : reconstruit le dossier Workspace.Tracks.<id>.
 function TrackBuilder.build(trackId: string): Folder
 	local Tracks = require(Config:WaitForChild("Tracks")) :: any
 	local track = Tracks.get(trackId)
@@ -187,11 +180,9 @@ function TrackBuilder.build(trackId: string): Folder
 	root.Parent = tracksFolder()
 
 	local prep = TrackKit.prepare(track, 4)
-	local chunks = buildTerrain(prep)
 	buildMarkers(prep, root)
 	buildDecor(prep, root)
 	SignBuilder.buildTrack(prep, root)
-	root:SetAttribute("TerrainChunks", chunks)
 	root:SetAttribute("Built", true)
 	return root
 end

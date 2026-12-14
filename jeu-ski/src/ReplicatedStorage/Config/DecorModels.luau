@@ -1,0 +1,45 @@
+--!strict
+-- Config/DecorModels : catalogue des modèles Blender de décor demandés (source de vérité de la liste docs/PLAN-STATION.md §7).
+-- Contraintes d'import : 40 pièces (Part/MeshPart) maximum par modèle, noms de pièces `Nom__RRGGBB` (couleur hexadécimale),
+-- origine au sol (centre de la base), 1 unité Blender = 1 stud. `size` = {largeur X, hauteur Y, profondeur Z} en studs (boîte englobante cible).
+-- `placeholder` = nom de l'attribut `ModelName` posé sur les repères actuels (TrackBuilder, VillageBuilder, LiftService).
+local DecorModels = {
+	MaxParts = 40,
+	PartNamePattern = "^[%w_]+__%x%x%x%x%x%x$",
+	Models = {
+		{ name = "Tree_Spruce_A", size = { 8, 30, 8 }, group = "vegetation" },
+		{ name = "Tree_Spruce_B", size = { 10, 36, 10 }, group = "vegetation" },
+		{ name = "Tree_Spruce_C", size = { 7, 24, 7 }, group = "vegetation" },
+		{ name = "Tree_Larch_A", size = { 9, 28, 9 }, group = "vegetation" },
+		{ name = "Tree_Larch_B", size = { 9, 28, 9 }, group = "vegetation" },
+		{ name = "Rock_Cliff_A", size = { 20, 14, 16 }, group = "rock" },
+		{ name = "Rock_Cliff_B", size = { 32, 22, 24 }, group = "rock" },
+		{ name = "Rock_Cliff_C", size = { 12, 8, 10 }, group = "rock" },
+		{ name = "Chalet_A", size = { 40, 28, 32 }, group = "village" },
+		{ name = "Chalet_B", size = { 32, 24, 28 }, group = "village" },
+		{ name = "Chalet_C", size = { 56, 30, 40 }, group = "village" },
+		{ name = "Shop_Rental", size = { 60, 30, 44 }, group = "village" },
+		{ name = "Office_Pistes", size = { 60, 30, 44 }, group = "village" },
+		{ name = "Lodge_VIP", size = { 60, 30, 44 }, group = "village" },
+		{ name = "Gondola_Cabin", size = { 8, 9, 8 }, group = "lift" },
+		{ name = "Gondola_StationBottom", size = { 70, 30, 40 }, group = "lift" },
+		{ name = "Gondola_StationTop", size = { 70, 30, 40 }, group = "lift" },
+		{ name = "Chair_3", size = { 7, 7, 4 }, group = "lift" },
+		{ name = "Chair_4", size = { 9, 7, 4 }, group = "lift" },
+		{ name = "Chair_6", size = { 13, 7, 4 }, group = "lift" },
+		{ name = "Pylon_Lift_A", size = { 4, 40, 4 }, group = "lift" },
+		{ name = "Pylon_Lift_B", size = { 5, 55, 5 }, group = "lift" },
+		{ name = "Dragline_Plate", size = { 2, 6, 2 }, group = "lift" },
+		{ name = "Carpet_Belt", size = { 6, 1, 30 }, group = "lift" },
+		{ name = "Carpet_Canopy", size = { 8, 4, 30 }, group = "lift" },
+		{ name = "Sign_Trail_Green", size = { 4, 8, 1 }, group = "sign" },
+		{ name = "Sign_Trail_Blue", size = { 4, 8, 1 }, group = "sign" },
+		{ name = "Sign_Trail_Red", size = { 4, 8, 1 }, group = "sign" },
+		{ name = "Sign_Trail_Black", size = { 4, 8, 1 }, group = "sign" },
+		{ name = "Sign_Trail_Freeride", size = { 4, 8, 1 }, group = "sign" },
+		{ name = "Pole_Marker", size = { 1, 5, 1 }, group = "sign" },
+		{ name = "Net_Fence_8", size = { 8, 4, 1 }, group = "sign" },
+		{ name = "Lamp_Night", size = { 2, 18, 2 }, group = "sign" },
+	},
+}
+return DecorModels

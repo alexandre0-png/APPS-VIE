@@ -1,5 +1,5 @@
 # Registre central — Ski & Snow Battle
-Mis à jour par l'agent central. État au 2026-12-12 : projet vierge (aucun code, aucun modèle ; `jeu-ski/` créé avec les documents de cadrage).
+Mis à jour par l'agent central ; section « Intégration » tenue par la session Technique (sur demande de l'agent central, 2026-12-14).
 
 ## Sessions (7 domaines, regroupement des 14 équipes du cahier pour rester stable)
 | Session | Équipes couvertes | Modèle | Branche |
@@ -13,8 +13,22 @@ Mis à jour par l'agent central. État au 2026-12-12 : projet vierge (aucun code
 | Neige › Boutique Robux & personnalisation | I, L | sonnet | claude/ski-boutique |
 Plus tard (P2, pas encore créées) : PNJ/IA, Audio, Météo/jour-nuit, Social/clubs. Modélisation 3D Blender : cette session de gestion (brief dans `ARCHITECTURE.md`).
 
-## Systèmes et statuts
-Tous : « À développer » (rien n'existe). Jalon Phase 1 = prototype de glisse jouable (une piste, ski, snowboard, caméra, commandes PC/mobile/manette, chrono, chute) pour valider les sensations avant de construire la montagne.
+## Intégration (branche `claude/ski-integration`) — état au 2026-12-14
+Fusionné : socle Technique, Montagne (87fa9bf), Économie (2447a4c), Compétitions (a4a33bd), Boutique (68415bc). Non fusionné : Glisse (attente correction de 3 défauts de sécurité), Interface.
+Contrôle : `scripts/check-game.sh jeu-ski` vert (stylua, selene std hors-ligne, rojo build, toutes les suites Lune). Rien n'est testé dans Roblox Studio (décision : pas de test Studio avant la version finale). Rien n'est publié ; aucun produit créé, tout `onSale = false`.
+
+| Système | Session | Statut |
+|---|---|---|
+| PlayerData, Economy, Remotes/RemoteRouter, AntiExploit, Analytics, PlayerSettings | Technique | En revue (code écrit + intégré + tests Lune) ; À tester (Studio) |
+| Pistes, terrain, remontées, village, signalétique | Montagne | Intégré, tests Lune ; À tester (Studio) |
+| Valeurs économiques, Progression, Missions | Économie | Intégré, tests Lune ; liaison Missions → Economy.grant à écrire |
+| Courses, batailles, événements, records, matchmaking | Compétitions | Intégré, tests Lune ; À tester (Studio) |
+| Boutique, inventaire, reçus idempotents, Season Pass | Boutique | Intégré, tests Lune ; produits non créés |
+| Glisse (physique, caméra, contrôles) | Glisse | En attente (sécurité) |
+| HUD, menu, carte, tutoriel, réglages | Interface | En attente de fusion |
+
+## Systèmes et statuts (cadrage initial)
+Jalon Phase 1 : Jalon Phase 1 = prototype de glisse jouable (une piste, ski, snowboard, caméra, commandes PC/mobile/manette, chrono, chute) pour valider les sensations avant de construire la montagne.
 
 ## Dépendances principales
 PlayerData + Config + Remotes (Technique) → tout le reste. Glisse → Compétitions, Freestyle, Tutoriel. Piste/Tracks (Montagne) → Compétitions, Missions, Carte. Economy → Compétitions, Missions, Boutique. Boutique dépend d'Economy et d'Inventaire.
@@ -29,5 +43,5 @@ P1 ensuite : Compétitions/Batailles, Missions, Boutique. P2 : PNJ, audio, mét�
 - Questions simples : l'agent central tranche. Questions de fond (économie, prix, direction du jeu) : l'utilisateur.
 
 ## Décisions en discussion
-- Id d'expérience/univers Roblox du jeu : à créer par l'utilisateur (aucune clé en clair).
+- Expérience « jeu-neige » : place 89525919353800, univers 10785783231 (privé ; lu via apis.roblox.com, 2026-12-12). Publication uniquement sur ordre de l'utilisateur.
 - Capacité serveur : à décider après tests.

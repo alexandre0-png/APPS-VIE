@@ -1,0 +1,184 @@
+-- Tests Lune du monde composite : plateaux/pistes/remontées cohérents, séparation des pistes, continuité du terrain, couloirs carvés.
+local process = require("@lune/process")
+local TrackKit = require("../src/ReplicatedStorage/Shared/TrackKit")
+local VillageKit = require("../src/ReplicatedStorage/Shared/VillageKit")
+local WorldField = require("../src/ReplicatedStorage/Shared/WorldField")
+local LiftLogic = require("../src/ReplicatedStorage/Shared/LiftLogic")
+local Village = require("../src/ReplicatedStorage/Config/Village")
+local World = require("../src/ReplicatedStorage/Config/World")
+local Lifts = require("../src/ReplicatedStorage/Config/Lifts")
+local Registry = require("../tools/lib/track_registry")
+
+local passed, failed = 0, 0
+local function check(name: string, cond: boolean)
+	if cond then
+		passed += 1
+	else
+		failed += 1
+		print("ECHEC : " .. name)
+	end
+end
+
+local tracks = Registry.all()
+local preps: { [string]: any } = {}
+for _, t in ipairs(tracks) do
+	preps[t.id] = TrackKit.prepare(t, 4)
+end
+
+-- 1. Séparation : deux pistes distinctes (hors aprons/run-outs et hors départ commun) restent à >= 100 studs d'axe à axe.
+local MIN_SEP, START_FREE = 100, 150
+local worst, worstPair = math.huge, ""
+for i = 1, #tracks do
+	for j = i + 1, #tracks do
+		local a, b = preps[tracks[i].id], preps[tracks[j].id]
+		for s = 0, a.length, 12 do
+			if s > START_FREE and s < a.length then
+				local p = TrackKit.pointAt(a, s)
+				-- seulement la partie chronométrée de b (s de 0 à length)
+				local bestD = math.huge
+				for sb = 0, b.length, 12 do
+					local q = TrackKit.pointAt(b, sb)
+					local d = math.sqrt((p.x - q.x) ^ 2 + (p.z - q.z) ^ 2)
+					if d < bestD then
+						bestD = d
+					end
+				end
+				-- les finales qui se rejoignent (plaine de base) sont exclues : on ignore les 60 derniers studs de a
+				if s < a.length - 60 and bestD < worst then
+					worst, worstPair = bestD, tracks[i].id .. "/" .. tracks[j].id
+				end
+			end
+		end
+	end
+end
+check(("pistes séparées d'au moins %d studs (min mesuré %.0f, %s)"):format(MIN_SEP, worst, worstPair), worst >= MIN_SEP)
+
+-- 2. Plateaux : chaque départ/arrivée de piste verte proche d'un plateau est à l'altitude du plateau.
+local function plainAt(x: number, z: number): any?
+	for _, p in ipairs(World.plains) do
+		if math.abs(x - p.cx) <= p.halfX and math.abs(z - p.cz) <= p.halfZ then
+			return p
+		end
+	end
+	return nil
+end
+for _, t in ipairs(tracks) do
+	if t.sector == "debutant" and t.id ~= "verte_retour" then
+		local s0 = t.trace[t.start.pointIndex]
+		local pl = plainAt(s0.x, s0.z)
+		check(t.id .. " : départ sur le plateau de départ", pl ~= nil and pl.id == "prairie_sommet" and math.abs(s0.y - pl.y) < 0.5)
+		local f = t.trace[t.finish.pointIndex]
+		local pf = plainAt(f.x, f.z)
+		check(t.id .. " : arrivée sur la plaine de base", pf ~= nil and pf.id == "prairie_base" and math.abs(f.y - pf.y) < 0.5)
+	end
+end
+-- La piste de retour : part de la plaine (à moins de 60 studs) et finit sur le plateau du village.
+local retour = preps.verte_retour.track
+local rs = retour.trace[retour.start.pointIndex]
+local base = World.plains[2]
+check("retour : départ à l'altitude de la plaine", math.abs(rs.y - base.y) < 0.5)
+check("retour : départ proche de la plaine", math.abs(rs.z - (base.cz + base.halfZ)) < 60)
+local rf = retour.trace[#retour.trace]
+check("retour : arrive sur le plateau du village (y)", math.abs(rf.y - Village.center.y) <= 1.5)
+check("retour : finit dans le village", VillageKit.outside(Village, rf.x, rf.z) == 0)
+local rfin = retour.trace[retour.finish.pointIndex]
+check("retour : ligne d'arrivée au bord du village", VillageKit.outside(Village, rfin.x, rfin.z) < 80)
+
+-- 3. Remontée de la Prairie : ouverte, bornes sur les plateaux, loin des pistes.
+local ec = Lifts.get("teleski_ecureuils") :: any
+check("écureuils ouverte (secteur construit)", ec.enabled == true)
+local pb, pt = plainAt(ec.bottom.x, ec.bottom.z), plainAt(ec.top.x, ec.top.z)
+check("bas du téléski sur la plaine de base", pb ~= nil and pb.id == "prairie_base" and math.abs(ec.bottom.y - pb.y) < 0.5)
+check("haut du téléski sur le plateau de départ", pt ~= nil and pt.id == "prairie_sommet" and math.abs(ec.top.y - pt.y) < 0.5)
+local P = LiftLogic.prepare(ec)
+local minToTrack = math.huge
+for _, t in ipairs(tracks) do
+	if t.sector == "debutant" then
+		for u = 0.1, 0.9, 0.05 do
+			local lp = LiftLogic.upPoint(P, P.length * u)
+			local pr = TrackKit.project(preps[t.id], lp.x, lp.z)
+			if pr.s > 10 and pr.s < preps[t.id].length - 10 then
+				minToTrack = math.min(minToTrack, pr.dist)
+			end
+		end
+	end
+end
+check(("couloir du téléski hors des pistes (min %.0f > 34+8)"):format(minToTrack), minToTrack > 42)
+for _, l in ipairs(Lifts.list(true)) do
+	if not l.devOnly and l.id ~= "teleski_ecureuils" then
+		check(l.id .. " reste fermée", l.enabled == false)
+	end
+end
+
+-- 4. Champ composite : lanes des pistes intactes, continuité, plateaux plats, village plat.
+local entries = {}
+for _, t in ipairs(tracks) do
+	if t.id ~= "piste_test" then
+		table.insert(entries, WorldField.trackEntry(TrackKit, preps[t.id]))
+	end
+end
+table.insert(entries, WorldField.villageEntry(VillageKit, Village))
+for _, p in ipairs(World.plains) do
+	table.insert(entries, WorldField.plainEntry(p))
+end
+for _, l in ipairs(Lifts.list(false)) do
+	if l.enabled then
+		table.insert(entries, WorldField.corridorEntry(l, World.corridor.halfWidth, World.corridor.clearance))
+	end
+end
+
+local worstLane = 0
+for _, t in ipairs(tracks) do
+	if t.id ~= "piste_test" then
+		local pp = preps[t.id]
+		for s = 10, pp.length - 10, 25 do
+			local w = TrackKit.worldPoint(pp, s, 0)
+			local own = TrackKit.heightAt(pp, w.x, w.z)
+			local h = WorldField.heightAt(entries, w.x, w.z) :: number
+			worstLane = math.max(worstLane, math.abs(h - own))
+		end
+	end
+end
+check(("axe des pistes préservé par le champ composite (écart max %.2f)"):format(worstLane), worstLane < 0.05)
+
+local h1 = WorldField.heightAt(entries, Village.center.x, Village.center.z) :: number
+check("centre du village plat à 120", math.abs(h1 - 120) < 0.01)
+local hp = WorldField.heightAt(entries, World.plains[2].cx - 100, World.plains[2].cz) :: number
+check(("plaine de base plate à 135 (%.2f)"):format(hp), math.abs(hp - 135) < 1.5)
+local hb = WorldField.heightAt(entries, ec.bottom.x, ec.bottom.z) :: number
+check(("gare basse du téléski posée sur le sol (écart %.2f)"):format(math.abs(hb - ec.bottom.y)), math.abs(hb - ec.bottom.y) < 1.5)
+
+-- Continuité : pas de marche > 6 studs entre deux points voisins (1 stud, les crêtes sont des murs ~60°) sur un maillage couvrant tout le massif.
+local x0, x1, z0, z1 = WorldField.bounds(entries)
+local maxStep, samples, stepAt = 0, 0, ""
+for x = x0 + 2, x1 - 2, 12 do
+	for z = z0 + 2, z1 - 2, 12 do
+		local a = WorldField.heightAt(entries, x, z)
+		local b = WorldField.heightAt(entries, x + 1, z)
+		local c = WorldField.heightAt(entries, x, z + 1)
+		if a and b and c then
+			samples += 1
+			local st = math.max(math.abs(a - b), math.abs(a - c))
+			if st > maxStep then
+				maxStep = st
+				stepAt = ("%.0f,%.0f"):format(x, z)
+			end
+		end
+	end
+end
+check(("terrain continu (marche max %.2f studs par stud en %s, %d points)"):format(maxStep, stepAt, samples), samples > 1000 and maxStep < 6)
+
+-- Accès : aucun point du plateau du village ne laisse le joueur tomber (hauteurs finies).
+local finite = true
+for _, e in ipairs(entries) do
+	local h = WorldField.heightAt(entries, (e.minX + e.maxX) / 2, (e.minZ + e.maxZ) / 2)
+	if h == nil or h ~= h then
+		finite = false
+	end
+end
+check("hauteurs finies au centre de chaque emprise", finite)
+
+print(("world : %d OK, %d échec(s)"):format(passed, failed))
+if failed > 0 then
+	process.exit(1)
+end

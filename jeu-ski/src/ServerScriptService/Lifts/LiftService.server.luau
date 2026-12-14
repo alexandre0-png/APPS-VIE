@@ -12,6 +12,11 @@ local Workspace = game:GetService("Workspace")
 local LiftLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LiftLogic")) :: any
 local Lifts = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Lifts")) :: any
 
+-- Pylônes et câbles se posent par raycast sur le terrain : attendre la fin de MountainBootstrap.
+while not Workspace:GetAttribute("TerrainReady") do
+	task.wait(0.5)
+end
+
 local BOARD_DISTANCE = 16 -- studs max entre le joueur et la gare basse pour monter
 local DESYNC_TOLERANCE = 22 -- écart attendu/réel toléré en trajet (studs)
 local DESYNC_STRIKES = 4 -- contrôles consécutifs (0,5 s) avant éjection
@@ -37,7 +42,15 @@ end
 local RideEvent = remote("LiftRide") -- serveur → client : { liftId, boardT, arrivalT, seat, carrier }
 local EndEvent = remote("LiftEnd") -- serveur → client : liftId, reason ("arrived" | "desync" | "left" | "closed")
 
-type LiftRuntime = { lift: any, P: any, state: any, folder: Folder, exit: Vector3, bottomExit: Vector3, strikes: { [number]: number } }
+type LiftRuntime = {
+	lift: any,
+	P: any,
+	state: any,
+	folder: Folder,
+	exit: Vector3,
+	bottomExit: Vector3,
+	strikes: { [number]: number },
+}
 local runtimes: { [string]: LiftRuntime } = {}
 local ridingLift: { [number]: string } = {}
 local lastRequest: { [number]: number } = {}
@@ -129,7 +142,15 @@ local function build(lift: any): LiftRuntime
 	local bx = b - dir * 8
 	local bottomExit = Vector3.new(bx.X, groundY(bx.X, b.Y, bx.Z) + 3, bx.Z)
 	folder:SetAttribute("Ready", true)
-	return { lift = lift, P = P, state = LiftLogic.new(P, t0), folder = folder, exit = exit, bottomExit = bottomExit, strikes = {} }
+	return {
+		lift = lift,
+		P = P,
+		state = LiftLogic.new(P, t0),
+		folder = folder,
+		exit = exit,
+		bottomExit = bottomExit,
+		strikes = {},
+	}
 end
 
 local function rootOf(player: Player): BasePart?

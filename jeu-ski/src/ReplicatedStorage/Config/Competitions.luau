@@ -1,0 +1,202 @@
+-- Config/Competitions : paramètres techniques des courses et batailles de neige (session Compétitions).
+-- AUCUN montant de récompense ici : les montants viennent de Config/Rewards (via Economy.rewardFor).
+-- Ce module ne contient que des seuils de règles, de sécurité et de réglage de jeu (valeurs de test à caler en Studio).
+
+local Competitions = {}
+
+----------------------------------------------------------------------------------------------------
+-- COURSES
+----------------------------------------------------------------------------------------------------
+Competitions.Race = {
+	Modes = { "classic", "slalom", "time_trial", "cross" },
+
+	-- Par mode : départ groupé ou individuel, nombre de joueurs, tours, pénalités.
+	ModeRules = {
+		classic = {
+			massStart = true,
+			minRunners = 1,
+			maxRunners = 12,
+			rewardKey = "race",
+			podiumRewardKey = "race_podium",
+		},
+		slalom = {
+			massStart = false,
+			minRunners = 1,
+			maxRunners = 12,
+			rewardKey = "slalom",
+			gates = true,
+			startInterval = 6,
+		},
+		time_trial = {
+			massStart = false,
+			minRunners = 1,
+			maxRunners = 1,
+			rewardKey = "race",
+			solo = true,
+			startInterval = 0,
+		},
+		cross = {
+			massStart = true,
+			minRunners = 2,
+			maxRunners = 12,
+			rewardKey = "race",
+			podiumRewardKey = "race_podium",
+		},
+	},
+
+	LobbySeconds = 20, -- attente des inscrits avant le compte à rebours
+	CountdownSeconds = 5, -- compte à rebours de départ (horloge serveur)
+	MaxRaceSeconds = 600, -- durée maximale d'une course : au-delà, les non-arrivés sont DNF
+	CloseAfterFirstFinishSeconds = 60, -- clôture après l'arrivée du premier (les autres ont ce délai)
+
+	-- Contrôle de vraisemblance des temps (anti-triche). Facteurs appliqués à Config/Limits.Movement.
+	SpeedSlack = 1.0, -- multiplicateur de la vitesse horizontale maximale autorisée (1.0 = valeur de Limits)
+	MinTimeFraction = 0.9, -- le temps final ne peut pas être inférieur à ce ratio du temps physique minimal
+	MaxImplausibleSamples = 2, -- échantillons implausibles (téléportation/vitesse) tolérés avant disqualification
+	MaxSampleGap = 3, -- secondes : écart maximal entre deux échantillons pour raccorder un segment (sinon « trou »)
+	MaxGapsAllowed = 3, -- trous d'échantillonnage tolérés (déconnexion/lag) avant disqualification
+
+	-- Départ
+	FalseStartDistance = 6, -- studs parcourus avant le signal = faux départ
+	FalseStartPenalty = 2, -- secondes ajoutées
+
+	-- Points de contrôle et portes
+	CheckpointRadius = 12, -- rayon par défaut si la piste n'en précise pas
+	FinishRadius = 12,
+	GateHeightTolerance = 14, -- studs de tolérance verticale pour franchir une porte
+	MissedGatePenalty = 5, -- secondes par porte manquée (slalom)
+	MaxMissedGates = 4, -- au-delà : disqualifié (slalom)
+
+	-- Records
+	LeaderboardSize = 50, -- taille des classements jour/semaine tenus en mémoire par serveur
+
+	-- Qualité de récompense (0..1) : interpolation dans la fourchette de Config/Rewards
+	Reward = {
+		MinFieldForPodium = 3, -- arrivants minimum pour obtenir la récompense de podium
+		PodiumRanks = 3,
+		SoloQualityCap = 0.7, -- course solo : qualité plafonnée (anti-farm)
+		SoloCooldownSeconds = 300, -- récompense solo : au plus une fois par piste/mode et par fenêtre
+		SoloImproveBypass = true, -- un nouveau record personnel débloque la récompense malgré le délai
+		MinFinishersForRewards = 1,
+	},
+}
+
+----------------------------------------------------------------------------------------------------
+-- BATAILLES DE NEIGE
+----------------------------------------------------------------------------------------------------
+Competitions.Battle = {
+	Modes = { "ffa", "teams", "fort_capture", "koth" },
+
+	ModeRules = {
+		ffa = { teams = 0, minPlayers = 3, maxPlayers = 16, timeLimit = 240, scoreLimit = 20 },
+		teams = { teams = 2, minPlayers = 4, maxPlayers = 16, timeLimit = 300, scoreLimit = 40 },
+		fort_capture = {
+			teams = 2,
+			minPlayers = 4,
+			maxPlayers = 16,
+			timeLimit = 360,
+			scoreLimit = 300,
+			zoneScoring = true,
+		},
+		koth = { teams = 0, minPlayers = 3, maxPlayers = 16, timeLimit = 300, scoreLimit = 200, zoneScoring = true },
+	},
+
+	LobbySeconds = 25,
+	CountdownSeconds = 5,
+
+	-- Personnage
+	MaxHealth = 100,
+	RegenDelay = 6, -- secondes sans dégât avant régénération
+	RegenPerSecond = 8,
+
+	-- Boule de neige (aucune arme payante : mêmes valeurs pour tous)
+	Snowball = {
+		Damage = 20, -- 5 touches pour éliminer (dégâts modérés)
+		MinDamageFraction = 0.6, -- fraction des dégâts à portée maximale (décroissance linéaire)
+		FalloffStart = 40, -- studs : dégâts pleins en dessous
+		FalloffEnd = 140, -- studs : dégâts minimaux au-dessus
+		MinSpeed = 70, -- studs/s à charge 0
+		MaxSpeed = 140, -- studs/s à charge 1
+		Gravity = 45, -- studs/s² (valeur de jeu : trajectoire tendue, plus légère que workspace.Gravity)
+		Drag = 0.15, -- amortissement linéaire par seconde
+		Radius = 0.8, -- rayon de collision du projectile
+		MaxLifetime = 4, -- secondes
+		MaxRange = 220, -- studs depuis le point de tir
+		FireCooldown = 0.55, -- secondes entre deux tirs d'un joueur
+		MaxAmmo = 8,
+		AmmoRegenSeconds = 1.6, -- une boule de neige tous les 1,6 s
+		ChargeMin = 0, -- charge acceptée (0..1)
+		ChargeMax = 1,
+		HitRadius = 2.2, -- rayon de la capsule-sphère du joueur
+		HitCenterHeight = 2.4, -- hauteur du centre du torse au-dessus de la position du joueur (pieds)
+		SpawnHeight = 3.2, -- hauteur d'émission au-dessus des pieds
+	},
+
+	Pool = {
+		Size = 96, -- projectiles préallouées par match (réutilisés)
+		MaxActivePerPlayer = 4,
+	},
+
+	-- Réapparition rapide + protection
+	Respawn = {
+		Delay = 2.5,
+		ProtectionSeconds = 3,
+		ProtectionEndsOnThrow = true,
+		MinProtectionAfterThrow = 0.4, -- secondes avant fin de protection après un tir
+	},
+
+	-- Score
+	Scoring = {
+		PointsPerElimination = 1,
+		FeedLimitPerVictim = 5, -- éliminations de la même victime par le même tueur comptant pour le score
+		ZonePointsPerSecond = 1, -- points d'équipe/joueur par seconde de zone tenue (fort_capture, koth)
+		ElimPointsInZoneModes = 1,
+	},
+
+	-- Zones (forts, colline)
+	Zones = {
+		DefaultRadius = 18,
+		DefaultHeightTolerance = 12,
+		DefaultCaptureSeconds = 12,
+		MaxCapturers = 3, -- au-delà de 3 présents, la capture n'accélère plus
+		DecayFactor = 0.5, -- vitesse de retombée de la jauge quand personne n'est en train de capturer
+	},
+
+	-- Équipes
+	AllowFriendlyFire = false,
+
+	-- Récompenses : conditions de participation (anti-AFK/anti-farm). Les montants restent dans Config/Rewards.
+	Reward = {
+		MinActiveSeconds = 45,
+		MinThrows = 3,
+		MinPlayersForReward = 4,
+		MinMatchSeconds = 60,
+		RewardKey = "battle",
+		WinRewardKey = "battle", -- même activité ; le résultat « win » est transmis séparément (contrat Progression)
+		MinQuality = 0.25, -- qualité d'un participant sans contribution notable
+	},
+}
+
+----------------------------------------------------------------------------------------------------
+-- MATCHMAKING PAR NIVEAU (optionnel)
+----------------------------------------------------------------------------------------------------
+Competitions.Matchmaking = {
+	Enabled = false, -- désactivé par défaut : file d'attente simple
+	LevelWindow = 5, -- écart de niveau accepté au départ
+	WindowGrowthPerSeconds = 10, -- toutes les N secondes d'attente...
+	WindowGrowthAmount = 3, -- ...l'écart accepté augmente de ce nombre
+	MaxWaitSeconds = 90, -- au-delà : tout niveau accepté
+	TeamBalance = "snake", -- répartition des niveaux entre équipes
+}
+
+----------------------------------------------------------------------------------------------------
+-- ÉVÉNEMENTS AUTOMATIQUES (exécution ; les horaires sont dans Config/Events)
+----------------------------------------------------------------------------------------------------
+Competitions.EventRuntime = {
+	AnnounceMinutes = { 10, 5, 1 }, -- annonces avant le départ (minutes)
+	CountdownFromSeconds = 10, -- compte à rebours affiché sur les 10 dernières secondes
+	LateJoinMinRemainingSeconds = 120, -- serveur démarré en cours d'événement : on le suit s'il reste au moins ce temps
+	LateStartGraceSeconds = 30, -- retard toléré pour lancer quand même le départ
+}
+
+return Competitions

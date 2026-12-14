@@ -55,7 +55,12 @@ function VillageKit.validate(v: any, lifts: any?): { string }
 	local rects: { { id: string, r: { number } } } = {}
 	local seen: { [string]: boolean } = {}
 	local plaza = v.plaza
-	local plazaR = { plaza.dx - plaza.sizeX / 2, plaza.dx + plaza.sizeX / 2, plaza.dz - plaza.sizeZ / 2, plaza.dz + plaza.sizeZ / 2 }
+	local plazaR = {
+		plaza.dx - plaza.sizeX / 2,
+		plaza.dx + plaza.sizeX / 2,
+		plaza.dz - plaza.sizeZ / 2,
+		plaza.dz + plaza.sizeZ / 2,
+	}
 	if plazaR[1] < -hx + margin or plazaR[2] > hx - margin or plazaR[3] < -hz + margin or plazaR[4] > hz - margin then
 		err("place hors plateau")
 	end

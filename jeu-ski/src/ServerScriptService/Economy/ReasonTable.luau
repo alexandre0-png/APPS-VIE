@@ -34,11 +34,12 @@ function ReasonTable.build(economy, rewards, products)
 		out[key] = { maxPerGrant = caps, exemptDailyCap = false, studioOnly = false }
 	end
 	if economy.MissionBudget then
-		local caps = { coins = 0, xp = 0, tokens = 0 }
+		local caps = { coins = 0, xp = 0, tokens = 0, reputation = 0 }
 		for _, b in economy.MissionBudget do
 			caps.coins = math.max(caps.coins, b.max or 0)
 			caps.xp = math.max(caps.xp, b.xpMax or 0)
 			caps.tokens = math.max(caps.tokens, b.tokensMax or 0)
+			caps.reputation = math.max(caps.reputation, b.reputationMax or 0)
 		end
 		assert(out.mission == nil, "raison en double : mission")
 		out.mission = { maxPerGrant = caps, exemptDailyCap = true, studioOnly = false }

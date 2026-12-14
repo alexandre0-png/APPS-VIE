@@ -29,7 +29,11 @@ local RemoteRouter = safeRequire("RemoteRouter")
 local AntiExploit = safeRequire("AntiExploit")
 local PlayerData = safeRequire("PlayerData")
 local Economy = safeRequire("Economy")
+local Progression = safeRequire("Progression")
+local Missions = safeRequire("Missions")
+local Boutique = safeRequire("Boutique")
 local Analytics = safeRequire("Analytics")
+local PlayerSettings = safeRequire("PlayerSettings")
 
 start("RemoteRouter", RemoteRouter, function()
 	RemoteRouter.init({
@@ -49,6 +53,29 @@ end)
 start("Economy", Economy, function()
 	assert(PlayerData, "PlayerData requis")
 	Economy.init({ playerData = PlayerData, router = RemoteRouter })
+end)
+start("Boutique", Boutique, function()
+	assert(PlayerData and Economy, "PlayerData et Economy requis")
+	Boutique.init({ playerData = PlayerData, economy = Economy, router = RemoteRouter })
+end)
+start("Progression", Progression, function()
+	assert(PlayerData and Economy, "PlayerData et Economy requis")
+	Progression.init({
+		playerData = PlayerData,
+		economy = Economy,
+		router = RemoteRouter,
+		missions = Missions,
+		-- multiplicateur des passes (activité obligatoire) ; absent si Boutique n'a pas démarré
+		multiplier = Boutique and Boutique.GamePasses and Boutique.GamePasses.multiplier,
+	})
+end)
+start("Missions", Missions, function()
+	assert(PlayerData and Economy and Progression, "PlayerData, Economy et Progression requis")
+	Missions.init({ playerData = PlayerData, economy = Economy, router = RemoteRouter, progression = Progression })
+end)
+start("PlayerSettings", PlayerSettings, function()
+	assert(PlayerData and RemoteRouter, "PlayerData et RemoteRouter requis")
+	PlayerSettings.init({ playerData = PlayerData, router = RemoteRouter })
 end)
 start("Analytics", Analytics, function()
 	Analytics.init({ router = RemoteRouter })

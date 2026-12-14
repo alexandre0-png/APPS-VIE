@@ -1,6 +1,6 @@
 # Économie, progression et missions — Ski & Snow Battle (session Économie, Phase A)
 
-Source de vérité des valeurs : `src/ReplicatedStorage/Config/{Rewards,Economy,Progression,Prices,Missions}.luau`. Ce document explique, il ne définit pas. Régénérer les chiffres : `lune run tools/simulate_economy` (graine fixe, sortie jointe : `docs/SIMULATION-ECONOMIE.txt`). Tests : `lune run tests/economy.test`.
+Source de vérité des valeurs : `src/config/{Rewards,Economy,Progression,Prices,Missions}.luau`. Ce document explique, il ne définit pas. Régénérer les chiffres : `lune run tools/simulate_economy` (graine fixe, sortie jointe : `docs/SIMULATION-ECONOMIE.txt`). Tests : `lune run tests/economy.test`.
 Monnaies : pièces + jetons de compétition. La réputation est un compteur à part (jamais dépensée, jamais achetée). Aucun Robux ici.
 
 ## 1. Revenus par activité (avant anti-farm)
@@ -25,7 +25,7 @@ Règle testée : aucune activité n'a une moyenne ni un maximum par minute supé
 - **Réputation** : Inconnu 0, Local 300, Reconnu 1 500, Célèbre 5 000, Légende 15 000. Gagnée en compétition et sponsors, ouvre les sponsors, donne des titres. Sans lien avec les pièces.
 
 ## 3. Prix des paliers (fourchette du CDC, poids par emplacement)
-prix = palier.min + (palier.max − palier.min) × poids (casque 0, lunettes 0,1, gants 0,15, chaussures 0,5, veste 0,6, ski/board 1), arrondi à 50. Prestige : `power = 0`, visuel uniquement.
+prix = palier.min + (palier.max − palier.min) × poids (casque 0, lunettes 0,1, gants 0,15, chaussures 0,5, veste 0,6, ski/board 1), arrondi à 50. Aucune statistique de glisse n'est liée au prix ni au palier (arbitrage central : zéro pay-to-win) ; prestige visuel uniquement.
 | Palier | Casque | Ski/board | Kit complet | Débutant : 1er objet / kit | Moyen : 1er / kit | Expert : 1er / kit |
 |---|---|---|---|---|---|---|
 | Standard | 500 | 1 500 | 5 350 | 11 min (médiane 15 graines ; 16 min sur la graine du rapport) / 2,7 h | 8 min / 2,0 h | 7 min / 2,0 h |
@@ -50,11 +50,11 @@ Clés Locale à fournir : `mission.<id>.title`, `rank.*`, `sponsor.*`.
 3. Inflation : droit d'inscription pro (`Economy.ProEntry`, 5 % du gain moyen = 7 pièces, licence pro, course et slalom) et collections saisonnières en pièces (`Prices.Cosmetics`). Pièces uniquement, jamais de Robux, aucun avantage de performance.
    Mesure : les droits pro ne retirent que 4 800 à 10 200 pièces en 90 jours (2 % du revenu) ; l'expert garde encore ~73 h de revenu non dépensé. Les droits seuls ne suffisent pas ; le puits dominant sera la collection saisonnière (24 articles). Décision centrale : 24 articles par saison de 30 jours (800-6000 pièces, cosmétique pur, aucun avantage de performance, droits pro inchangés). Effet mesuré : revenu non dépensé de l'expert 73 h -> 51,5 h, moyen 31 h -> 19 h. À réviser sur données réelles.
 4. Écart expert/débutant ×2,9 par heure d'activité ; borne testée ×3,2.
-5. `Prices.Tiers[].power` (0-4) est transmis à Glisse ; le plafond d'effet (jamais la vitesse maximale) appartient à Glisse.
+5. Arbitrage central : palier « starter », aucun champ de performance dans `Prices.Tiers` (test dédié).
 
-## 7. Phase B : services (`src/ServerScriptService/{Progression,Missions}`)
-Logique pure, sans API Roblox : config et fonction `grant` injectées, stockage laissé à PlayerData. La branche `claude/ski-integration` n'existe pas encore, donc l'interface Economy.grant est minimale et documentée dans INTERFACES.md ; le branchement réel se fait en passant `Economy.grant` liée au joueur.
-- Progression : `addXp`, `addReputation`, `addMasteryXp`, `applyActivityResult(rec, discipline, granted)` (reçoit ce qu'Economy.grant a réellement versé), `licenses`, `canAccess`, `rank`. Jalons de maîtrise payés une seule fois.
-- Missions : `refresh` (jour/semaine UTC), `onEvent` (événements serveur seulement, conditions en liste blanche, sommes bornées), `claim(state, id, grant)` (idempotent, annulé proprement si `grant` échoue), `view`.
-- Limite : les missions quotidiennes ou hebdomadaires prêtes mais non réclamées sont perdues au changement de jour ou de semaine.
-- Non fait : câblage Roblox (Players, Remotes, PlayerData), qui dépend de la session Technique.
+## 7. Phase B : services branchés sur le socle Technique
+Le socle (`claude/ski-integration`) applique les plafonds journaliers (souple par tranche, dur, jetons, réputation) dans `Economy.grant` ; les services n'y touchent pas. Le simulateur reproduit ces formules (`tools/lib/simcore.luau`) et appelle `Payout` pour l'anti-répétition, donc sans logique dupliquée.
+- `Payout` (pur) : anti-répétition par contenu, premières fois, exploration unique, durée minimale, jetons et réputation selon le résultat.
+- `Progression` : `reportActivity`, `completeTutorial`, `payProEntry`, `summary`, `hasLicense` (niveau dérivé de `wallet.xp`, réputation = `wallet.reputation`).
+- `Missions` : `report`, `view`, `claim`, remotes `ClaimMission` et `RequestMissions` ; versement par `Economy.grant("mission:<id>")` idempotent.
+Interfaces détaillées : `docs/INTERFACES.md`. Limites : missions prêtes non réclamées perdues au changement de jour ; aucune UI ; glue Roblox non testée en Studio.

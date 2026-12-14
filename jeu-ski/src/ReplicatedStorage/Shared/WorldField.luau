@@ -1,0 +1,177 @@
+--!strict
+-- WorldField : champ de hauteur COMPOSITE du massif (pistes + village). Module PUR (testé sous Lune).
+-- Chaque entrée (piste, village, plateau, couloir de remontée) fournit sa hauteur et son emprise.
+-- 1) Fond : toutes les entrées voisines sont mélangées par des poids continus (crêtes entre pistes parallèles, aucune marche).
+-- 2) Couches : couloirs, puis plateaux/village, puis pistes recouvrent le fond avec un masque lissé (1 dans leur zone jouable,
+--    0 au-delà de `RAMP`). Une piste reste donc exacte sur toute sa zone jouable et se raccorde en douceur au reste.
+-- Évite que deux générateurs de terrain s'effacent mutuellement.
+local WorldField = {}
+
+-- Largeur (studs) de la transition du masque au-delà de la zone jouable : courte pour les pistes (bord net, = ridgeRamp),
+-- longue pour les couloirs et plateaux (talus doux).
+local RAMP = { track = 14, plain = 24, village = 24, corridor = 24 }
+local COVERAGE = 0.02 -- poids total minimal pour qu'un point porte du terrain
+local LAYERS = { "corridor", "plain", "village", "track" } -- ordre d'application (le dernier domine)
+local BLEND_RANGE = 160 -- studs au-delà de la zone jouable où une entrée contribue encore au fond (poids 1/(1+(d/40)^4))
+
+export type Entry = {
+	kind: string, -- "track" | "village"
+	id: string,
+	minX: number,
+	maxX: number,
+	minZ: number,
+	maxZ: number,
+	-- retourne (hauteur, matériau, distance extérieure à la zone jouable >= 0)
+	eval: (x: number, z: number) -> (number, string, number),
+}
+
+local function smooth(t: number): number
+	t = math.clamp(t, 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+function WorldField.trackEntry(TrackKit: any, prep: any): Entry
+	local b = prep.track.bounds
+	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+	for _, sm in ipairs(prep.samples) do
+		minX, maxX = math.min(minX, sm.x), math.max(maxX, sm.x)
+		minZ, maxZ = math.min(minZ, sm.z), math.max(maxZ, sm.z)
+	end
+	local reach = b.playableHalfWidth + BLEND_RANGE
+	return {
+		kind = "track",
+		id = prep.track.id,
+		minX = minX - reach,
+		maxX = maxX + reach,
+		minZ = minZ - reach,
+		maxZ = maxZ + reach,
+		eval = function(x, z)
+			local h, m = TrackKit.heightAt(prep, x, z)
+			local pr = TrackKit.project(prep, x, z)
+			return h, m, math.max(0, pr.dist - b.playableHalfWidth)
+		end,
+	}
+end
+
+function WorldField.villageEntry(VillageKit: any, v: any): Entry
+	local reach = BLEND_RANGE
+	return {
+		kind = "village",
+		id = v.id,
+		minX = v.center.x - v.halfSize.x - reach,
+		maxX = v.center.x + v.halfSize.x + reach,
+		minZ = v.center.z - v.halfSize.z - reach,
+		maxZ = v.center.z + v.halfSize.z + reach,
+		eval = function(x, z)
+			local h, m = VillageKit.heightAt(v, x, z)
+			return h, m, VillageKit.outside(v, x, z)
+		end,
+	}
+end
+
+-- Plateau plat (rectangle, altitude fixe) : aire de départ, plaine de base. Au-delà : cuvette douce comme le village.
+function WorldField.plainEntry(plain: any): Entry
+	local reach = BLEND_RANGE
+	return {
+		kind = "plain",
+		id = plain.id,
+		minX = plain.cx - plain.halfX - reach,
+		maxX = plain.cx + plain.halfX + reach,
+		minZ = plain.cz - plain.halfZ - reach,
+		maxZ = plain.cz + plain.halfZ + reach,
+		eval = function(x, z)
+			local dx = math.max(math.abs(x - plain.cx) - plain.halfX, 0)
+			local dz = math.max(math.abs(z - plain.cz) - plain.halfZ, 0)
+			local over = math.sqrt(dx * dx + dz * dz)
+			return plain.y + 22 * smooth(over / 40) + math.min(over, 120) * 0.2, if over > 10 then "Rock" else "Snow", over
+		end,
+	}
+end
+
+-- Couloir d'une remontée : sol à `clearance` sous la ligne (droite bas → haut), demi-largeur jouable `halfWidth`.
+function WorldField.corridorEntry(lift: any, halfWidth: number, clearance: number): Entry
+	local a, b = lift.bottom, lift.top
+	local reach = halfWidth + BLEND_RANGE
+	local dx, dz = b.x - a.x, b.z - a.z
+	local len2 = dx * dx + dz * dz
+	return {
+		kind = "corridor",
+		id = lift.id,
+		minX = math.min(a.x, b.x) - reach,
+		maxX = math.max(a.x, b.x) + reach,
+		minZ = math.min(a.z, b.z) - reach,
+		maxZ = math.max(a.z, b.z) + reach,
+		eval = function(x, z)
+			local u = if len2 > 0 then math.clamp(((x - a.x) * dx + (z - a.z) * dz) / len2, 0, 1) else 0
+			local cx, cz = a.x + dx * u, a.z + dz * u
+			local d = math.sqrt((x - cx) ^ 2 + (z - cz) ^ 2)
+			local over = math.max(0, d - halfWidth)
+			local ends = math.min(u * math.sqrt(len2), (1 - u) * math.sqrt(len2))
+			local y = a.y + (b.y - a.y) * u - clearance * smooth(ends / 60) -- sol à la hauteur des gares aux extrémités
+			return y + 22 * smooth(over / 40) + math.min(over, 120) * 0.2, if over > 10 then "Rock" else "Snow", over
+		end,
+	}
+end
+
+-- Hauteur composite en (x, z) : (hauteur, matériau) ; nil hors du massif (aucun terrain).
+function WorldField.heightAt(entries: { Entry }, x: number, z: number): (number?, string?)
+	local sumW, sumWH = 0, 0
+	local bestW, bestMat = -1, "Snow"
+	local hit: { { e: Entry, h: number, m: string, over: number } } = {}
+	for _, e in ipairs(entries) do
+		if x >= e.minX and x <= e.maxX and z >= e.minZ and z <= e.maxZ then
+			local h, m, over = e.eval(x, z)
+			table.insert(hit, { e = e, h = h, m = m, over = over })
+			local w = (1 / (1 + (over / 40) ^ 4)) * (1 - smooth(over / BLEND_RANGE)) -- nul à BLEND_RANGE : aucune marge de coupe
+			sumW += w
+			sumWH += w * h
+			if w > bestW then
+				bestW, bestMat = w, m
+			end
+		end
+	end
+	if #hit == 0 then
+		return nil, nil
+	end
+	if sumW < COVERAGE then
+		return nil, nil -- hors du massif : pas de terrain (bord naturel de la zone écrite)
+	end
+	local H = sumWH / sumW
+	local mat = bestMat
+	for _, kind in ipairs(LAYERS) do
+		for _, r in ipairs(hit) do
+			if r.e.kind == kind then
+				local mask = 1 - smooth(r.over / RAMP[kind])
+				if mask > 0 then
+					H += (r.h - H) * mask
+					if mask >= 0.5 then
+						mat = r.m
+					end
+				end
+			end
+		end
+	end
+	return H, mat
+end
+
+-- Rectangle englobant de toutes les entrées.
+function WorldField.bounds(entries: { Entry }): (number, number, number, number)
+	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+	for _, e in ipairs(entries) do
+		minX, maxX = math.min(minX, e.minX), math.max(maxX, e.maxX)
+		minZ, maxZ = math.min(minZ, e.minZ), math.max(maxZ, e.maxZ)
+	end
+	return minX, maxX, minZ, maxZ
+end
+
+-- Vrai si le rectangle monde rencontre l'emprise d'au moins une entrée.
+function WorldField.intersects(entries: { Entry }, x0: number, x1: number, z0: number, z1: number): boolean
+	for _, e in ipairs(entries) do
+		if x1 >= e.minX and x0 <= e.maxX and z1 >= e.minZ and z0 <= e.maxZ then
+			return true
+		end
+	end
+	return false
+end
+
+return WorldField
