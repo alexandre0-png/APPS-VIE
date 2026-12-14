@@ -253,7 +253,7 @@ end)
 local function battleWorld(modes)
 	local cfg = table.clone(B.cfg)
 	cfg.Arenas = { { id = "a1", modes = modes or { "ffa" }, spawns = { v(0, 1, 0), v(50, 1, 0), v(0, 1, 50), v(50, 1, 50) } } }
-	local w = { t = 2000000, sent = {}, reports = {}, missions = {}, positions = {}, respawns = {} }
+	local w = { t = 2000000, sent = {}, reports = {}, missions = {}, positions = {}, respawns = {}, inMatch = {} }
 	w.deps = {
 		now = function()
 			return w.t
@@ -288,6 +288,9 @@ local function battleWorld(modes)
 			return { key = key }
 		end,
 		raycast = B.raycaster(nil),
+		setInMatch = function(key, value)
+			w.inMatch[key] = value
+		end,
 		respawn = function(key, pos)
 			w.respawns[key] = pos
 			w.positions[key] = pos
@@ -327,6 +330,8 @@ H.test("bataille : file, formation du match après le délai, départ, tirs vali
 	H.ok(m, "match créé")
 	H.eq(m.core:playerCount(), 4)
 	H.ok(w.respawns["1"], "placé sur un point d'apparition")
+	H.eq(w.inMatch["1"], true, "attribut InMatch posé pendant le match")
+	H.ok(w.c:isInMatch("1"))
 	-- chacun tire 4 fois vers le ciel pendant le match (participation valide)
 	local nextThrow = {}
 	local dirUp = v(0, 1, 0)
@@ -345,6 +350,8 @@ H.test("bataille : file, formation du match après le délai, départ, tirs vali
 	end)
 	H.eq(next(w.c.matches), nil, "match terminé et nettoyé")
 	H.eq(w.c.byPlayer["1"], nil)
+	H.eq(w.inMatch["1"], false, "attribut InMatch retiré à la fin")
+	H.ok(not w.c:isInMatch("1"))
 	H.eq(#w.reports, 4, "4 participants valides")
 	H.eq(w.reports[1].plan.rewardKey, "battle")
 	H.eq(w.reports[1].ctx.content, "match:" .. m.id)

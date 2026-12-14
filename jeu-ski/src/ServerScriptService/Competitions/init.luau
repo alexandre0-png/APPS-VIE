@@ -110,11 +110,9 @@ function RaceService.init(deps)
 			local root = player and rootOf(player)
 			return root and root.Position or nil
 		end,
-		discipline = function(key)
-			local player = playersByKey[key]
-			local character = player and player.Character
-			local d = character and character:GetAttribute(Limits.Movement.GlideAttribute)
-			return if type(d) == "string" and d ~= "none" then d else nil
+		-- discipline : jamais lue d'un attribut déclaré par le client ; Config.Competitions.Bridge.DefaultDiscipline s'applique.
+		discipline = function()
+			return nil
 		end,
 		glideMax = glideMax,
 		send = function(key, remote, payload)

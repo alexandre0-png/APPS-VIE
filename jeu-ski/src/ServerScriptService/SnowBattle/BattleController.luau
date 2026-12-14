@@ -5,7 +5,7 @@
 --   modules = { BattleCore, ProjectilePool, Ballistics, ZoneControl, Matchmaker, Geometry, BattleRewards, RewardBridge },
 --   positionOf(key) -> position serveur | nil, levelOf(key) -> number, discipline(key) -> string?,
 --   send(key, remoteName, payload), playerOf(key), raycast(a, b) -> point | nil,
---   respawn(key, pos), progression = { reportPlan } }
+--   respawn(key, pos), setInMatch(key, bool) (attribut de personnage InMatch pour AntiExploit), progression = { reportPlan } }
 
 local Controller = {}
 Controller.__index = Controller
@@ -86,10 +86,17 @@ function Controller:join(key: any, mode: any)
 	return true
 end
 
+local function setInMatch(self, key: string, value: boolean)
+	if self.d.setInMatch then
+		self.d.setInMatch(key, value)
+	end
+end
+
 local function dropMatch(self, m)
 	for _, k in m.core.order do
 		if self.byPlayer[k] == m.id then
 			self.byPlayer[k] = nil
+			setInMatch(self, k, false)
 		end
 	end
 	self.matches[m.id] = nil
@@ -112,6 +119,7 @@ function Controller:leave(key: string)
 		end
 		return true
 	end
+	setInMatch(self, key, false)
 	local m = self.matches[where]
 	if m then
 		m.core:removePlayer(key)
@@ -161,6 +169,7 @@ local function createMatch(self, mode: string, group, now: number)
 	for _, k in group do
 		core:addPlayer(k, self.d.levelOf(k), now)
 		self.byPlayer[k] = id
+		setInMatch(self, k, true)
 	end
 	local ok = core:start(now)
 	if not ok then
@@ -218,12 +227,19 @@ local function formGroups(self, mode: string, now: number)
 		else
 			for _, k in group do
 				self.byPlayer[k] = nil
+				setInMatch(self, k, false)
 			end
 		end
 	end
 end
 
 -- Tir demandé (direction + charge). Tout est revalidé par le cœur (cadence, munitions, norme, pool, état).
+-- Vrai si le joueur est dans un match en cours (pour reposer l'attribut après une réapparition du personnage).
+function Controller:isInMatch(key: string): boolean
+	local where = self.byPlayer[key]
+	return where ~= nil and self.matches[where] ~= nil
+end
+
 function Controller:throw(key: string, dir, charge)
 	local m = self.byPlayer[key] and self.matches[self.byPlayer[key]]
 	if not m then

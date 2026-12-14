@@ -1,5 +1,6 @@
 -- SnowBattleService (Roblox) : colle entre BattleController (testé sous Lune) et le moteur. NON testé en Studio.
 -- Le client n'envoie que (direction, charge) ; origine, vitesse, dégâts, touches, scores et récompenses sont serveur.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -86,11 +87,16 @@ function Service.init(deps)
 			local summary = player and progression and progression.summary and progression.summary(player)
 			return summary and summary.level or 1
 		end,
-		discipline = function(key)
+		-- discipline : jamais lue d'un attribut déclaré par le client ; Config.Competitions.Bridge.DefaultDiscipline s'applique.
+		discipline = function()
+			return nil
+		end,
+		setInMatch = function(key, value)
 			local player = playersByKey[key]
 			local character = player and player.Character
-			local d = character and character:GetAttribute(Limits.Movement.GlideAttribute)
-			return if type(d) == "string" and d ~= "none" then d else nil
+			if character then
+				character:SetAttribute(Limits.InMatchAttribute, value)
+			end
 		end,
 		send = function(key, remote, payload)
 			local player = playersByKey[key]
@@ -125,6 +131,10 @@ function Service.init(deps)
 
 	local function register(player: Player)
 		playersByKey[keyOf(player)] = player
+		-- un personnage réapparu en match (mort puis réapparition) doit retrouver l'attribut InMatch
+		player.CharacterAdded:Connect(function(character)
+			character:SetAttribute(Limits.InMatchAttribute, controller:isInMatch(keyOf(player)))
+		end)
 	end
 	for _, p in Players:GetPlayers() do
 		register(p)
@@ -148,6 +158,28 @@ function Service.init(deps)
 	router.on(Names.ThrowSnowball, function(player: Player, dir: Vector3, charge: number)
 		controller:throw(keyOf(player), dir, charge)
 	end)
+
+	-- Parts d'arène taguées NoGlide : AntiExploit y applique la limite de vitesse « à pied ».
+	local function tagArena(arenaId: string)
+		local folder = workspace:FindFirstChild("BattleArenas")
+		local arena = folder and folder:FindFirstChild(arenaId)
+		if not arena then
+			return
+		end
+		local function tag(inst: Instance)
+			if inst:IsA("BasePart") then
+				CollectionService:AddTag(inst, Limits.NoGlideTag)
+			end
+		end
+		tag(arena)
+		for _, d in arena:GetDescendants() do
+			tag(d)
+		end
+		arena.DescendantAdded:Connect(tag)
+	end
+	for _, a in Competitions.Battle.Arenas do
+		tagArena(a.id)
+	end
 
 	RunService.Heartbeat:Connect(function()
 		local ok, err = pcall(controller.tick, controller, workspace:GetServerTimeNow())

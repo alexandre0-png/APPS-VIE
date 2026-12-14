@@ -1,5 +1,5 @@
 -- Config/Competitions : paramètres techniques des courses et batailles de neige (session Compétitions).
--- AUCUN montant de récompense ici : les montants viennent de Config/Rewards (via Economy.rewardFor).
+-- AUCUN montant de récompense ici : les montants viennent de Config/Rewards (via Progression.reportPlan).
 -- Ce module ne contient que des seuils de règles, de sécurité et de réglage de jeu (valeurs de test à caler en Studio).
 
 local Competitions = {}
@@ -194,7 +194,7 @@ Competitions.Battle = {
 -- PONT VERS PROGRESSION (contexte de Progression.reportPlan ; aucun montant)
 ----------------------------------------------------------------------------------------------------
 Competitions.Bridge = {
-	DefaultDiscipline = "ski", -- discipline si le joueur n'en a pas (attribut GlisseDiscipline absent)
+	DefaultDiscipline = "ski", -- discipline transmise à Progression (jamais lue d'un attribut déclaré par le client)
 	MaxContentLength = 64,
 }
 

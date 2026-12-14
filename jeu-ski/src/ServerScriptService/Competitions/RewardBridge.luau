@@ -3,7 +3,7 @@
 -- Contrat (docs/INTERFACES.md, Économie) : plan = entrée de RaceRewards.plan / BattleRewards.plan ;
 --   ctx = { content, durationSec, difficultyColor?, discipline?, trackId?, score?, night?, distance? }.
 -- Progression applique anti-répétition, premières fois, durée minimale, jetons/réputation, multiplicateurs de passes
--- PAR TYPE d'activité, puis Economy.grant(txId), et émet l'événement de mission. Les Compétitions ne versent jamais directement.
+-- PAR TYPE d'activité, puis Economy.grant avec plan.txId, et émet l'événement de mission. Les Compétitions ne versent jamais directement.
 -- minRunSeconds est aussi vérifié ici (défense en profondeur : aucun appel pour une participation trop courte).
 
 local Bridge = {}
