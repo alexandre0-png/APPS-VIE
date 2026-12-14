@@ -1,56 +1,56 @@
 {
  "animal_buffalo": {
-  "assetId": "107430572957931",
+  "assetId": "128300570269810",
   "moderation": "Approved",
   "error": null
  },
  "animal_crocodile": {
-  "assetId": "117556655556882",
+  "assetId": "71391932945250",
   "moderation": "Approved",
   "error": null
  },
  "animal_elephant": {
-  "assetId": "108746094882280",
+  "assetId": "110681304643512",
   "moderation": "Approved",
   "error": null
  },
  "animal_giraffe": {
-  "assetId": "85669288184605",
+  "assetId": "115178135464018",
   "moderation": "Approved",
   "error": null
  },
  "animal_gorilla": {
-  "assetId": "124925721339745",
+  "assetId": "89965143783279",
   "moderation": "Approved",
   "error": null
  },
  "animal_hippo": {
-  "assetId": "112674560670293",
+  "assetId": "91919659584350",
   "moderation": "Approved",
   "error": null
  },
  "animal_lion": {
-  "assetId": "82063978318038",
+  "assetId": "117384907379267",
   "moderation": "Approved",
   "error": null
  },
  "animal_ostrich": {
-  "assetId": "115897946343576",
+  "assetId": "83114366851926",
   "moderation": "Approved",
   "error": null
  },
  "animal_tiger": {
-  "assetId": "71627154889007",
+  "assetId": "97887503865314",
   "moderation": "Approved",
   "error": null
  },
  "animal_zebra": {
-  "assetId": "104706111714056",
+  "assetId": "119993705791746",
   "moderation": "Approved",
   "error": null
  },
  "animal_rhino": {
-  "assetId": "78583234349177",
+  "assetId": "87674748028322",
   "moderation": "Approved",
   "error": null
  }

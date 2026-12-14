@@ -34,10 +34,10 @@ check(
 	end)()
 )
 check(
-	"quadrupedes 0,72 ; zebre V5 mesure 0,55",
-	SeatPose.SeatFraction.Quad == 0.72 and SeatPose.fraction("Zebra") == 0.55
+	"quadrupedes 0,72 ; zebre v6 mesure 0,62",
+	SeatPose.SeatFraction.Quad == 0.72 and SeatPose.fraction("Zebra") == 0.62
 )
-check("elan 0,62 ; girafe V5 mesuree 0,51", SeatPose.fraction("Giraffe") == 0.51 and SeatPose.fraction("Moose") == 0.62)
+check("elan 0,62 ; girafe v6 mesuree 0,57", SeatPose.fraction("Giraffe") == 0.57 and SeatPose.fraction("Moose") == 0.62)
 check("elephant V5 mesure 0,87", SeatPose.fraction("Elephant") == 0.87)
 check(
 	"fractions dans [0,45 ; 0,9]",
@@ -71,7 +71,7 @@ end
 -- girafe : le cavalier ne flotte plus ~4 studs au-dessus du dos
 local giraffeBack = SeatPose.backY("Giraffe", Assets.AnimalHeight.Giraffe)
 check(string.format("girafe V5 : dos ~4,6 (%.2f), plus 9,1", giraffeBack), giraffeBack > 4.3 and giraffeBack < 5.2)
-check("autruche V5 : long cou, dos a 0,6", SeatPose.fraction("Ostrich") == 0.6)
+check("autruche v6 : long cou, dos a 0,62", SeatPose.fraction("Ostrich") == 0.62)
 
 -- 3. Coherence AnimalHeight / RideHeight : la racine serveur (RideHeight + SeatHeight) et la selle visuelle (dos)
 -- restent proches ; RideFX compense l'ecart cote client (sol retrouve avec RideHeight, cavalier assis a SeatY).

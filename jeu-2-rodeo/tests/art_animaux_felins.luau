@@ -29,7 +29,9 @@ local manifest = serde.decode("json", fs.readFile(DIR .. "/manifest_animaux_feli
 local ids = serde.decode("json", fs.readFile(DIR .. "/ids_animaux_felins.json"))
 
 local SPECIES = { animal_leopard = "Leopard", animal_hyena = "Hyena", animal_cheetah = "Cheetah" }
-local OLD = { Leopard = 75188764422265, Hyena = 111730150294349, Cheetah = 112290992955780 }
+-- retours 2 (S8) : modeles refaits ; l'id precedent (v5) passe dans Assets.Legacy (les v4 75188764422265,
+-- 111730150294349, 112290992955780 restent notes dans Assets.lua)
+local OLD = { Leopard = 126838574805561, Hyena = 126269467252322, Cheetah = 123225015882002 }
 
 local fam = AssetGauge.Families.Animal
 local nModels = 0
@@ -118,7 +120,7 @@ for model, species in pairs(SPECIES) do
 	if entry then
 		check(model .. " : Assets.Animals branche", Assets.Animals[species] == tonumber(entry.assetId))
 	end
-	check(model .. " : ancien id v4 dans Assets.Legacy", Assets.Legacy[species] == OLD[species])
+	check(model .. " : ancien id (v5) dans Assets.Legacy", Assets.Legacy[species] == OLD[species])
 	check(model .. " : nouvel id different de l'ancien", Assets.Animals[species] ~= OLD[species])
 end
 check("3 modeles dans le lot", nModels == 3)

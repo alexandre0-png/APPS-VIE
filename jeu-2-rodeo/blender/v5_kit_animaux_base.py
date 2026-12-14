@@ -248,6 +248,7 @@ def join(name, hexc, objs, origin=None):
     objs = [o for o in objs if o]
     if not objs:
         return None
+    bpy.context.view_layer.update()
     bm = bmesh.new()
     pts = []
     for o in objs:
@@ -269,6 +270,9 @@ def mirror(fn):
     return [fn(1), fn(-1)]
 
 
+EYE_SEG = [8, 5]  # retours 2 : (8, 5) au lieu de (10, 6) pour tenir le budget de triangles
+
+
 # ---------------------------------------------------------------- yeux : style planche cible (noir brillant + reflet)
 def eye_pair(cx, cy, cz, dx, r=0.07, look=(0, -1, 0), white=None, lid=None, brow=None, brow_tilt=0.0, out=0.0):
     """Yeux ronds noirs avec reflet blanc, poses sur une face orientee vers `look` (avant ou cote). dx = demi-ecart.
@@ -278,8 +282,8 @@ def eye_pair(cx, cy, cz, dx, r=0.07, look=(0, -1, 0), white=None, lid=None, brow
         lk = Vector((look[0] * k if abs(look[0]) > 0 else 0, look[1], look[2])).normalized()
         base = Vector((x, cy, cz))
         if white:
-            ell("Oeil" + G(k), white, tuple(base - lk * 0.0), (r * 1.25, r * 1.25, r * 1.35), seg=10, rings=6)
-        ell("Pupille" + G(k), "1B1712", tuple(base + lk * (r * 0.35 if white else 0.0)), (r, r, r * 1.12), seg=10, rings=6)
+            ell("Oeil" + G(k), white, tuple(base - lk * 0.0), (r * 1.25, r * 1.25, r * 1.35), seg=EYE_SEG[0], rings=EYE_SEG[1])
+        ell("Pupille" + G(k), "1B1712", tuple(base + lk * (r * 0.35 if white else 0.0)), (r, r, r * 1.12), seg=EYE_SEG[0], rings=EYE_SEG[1])
         hl = base + lk * (r * (1.25 if white else 0.9)) + Vector((k * -r * 0.0, 0, r * 0.45)) + Vector((-k * r * 0.25, 0, 0)) * (1 if abs(look[1]) > 0.5 else 0)
         ell("Reflet" + G(k), "FFFFFF", tuple(hl), (r * 0.32, r * 0.32, r * 0.32), seg=6, rings=4)
         if brow:
@@ -433,10 +437,17 @@ def animal(palettes=None):
         mn, mx, _ = _bounds(objs)
         n, t = export(os.path.join(OUT, fn.__name__ + ".fbx"))
         pal = palettes() if palettes else {}
-        M[fn.__name__] = {"parts": n, "tris": t, "height": round(mx.z - mn.z, 3),
+        corps = [o for o in objs if o.name.split("__")[0] == "Corps"]
+        back = round((_bounds(corps)[1].z - mn.z) / (mx.z - mn.z), 3) if corps else None
+        M[fn.__name__] = {"parts": n, "tris": t, "height": round(mx.z - mn.z, 3), "back": back,
                           "min": [round(v, 3) for v in mn], "max": [round(v, 3) for v in mx],
                           "pieces": pieces_list(), "palettes": pal}
-        print("%s : %d pieces, %d triangles, %.2f x %.2f x %.2f" % (fn.__name__, n, t, mx.x - mn.x, mx.y - mn.y, mx.z - mn.z))
+        print("%s : %d pieces, %d triangles, %.2f x %.2f x %.2f, dos %s" % (fn.__name__, n, t, mx.x - mn.x, mx.y - mn.y, mx.z - mn.z, back))
+        if os.environ.get("TRIS"):
+            tl = []
+            for o in objs:
+                o.data.calc_loop_triangles(); tl.append((len(o.data.loop_triangles), o.name))
+            print("  tris:", sorted(tl, reverse=True)[:14])
         if n > 80 or t > 3500:
             print("ATTENTION %s hors limites (%d pieces, %d tris)" % (fn.__name__, n, t))
         if PREVIEW:
@@ -468,3 +479,159 @@ def finish(manifest):
             old = {}
     old.update(M)
     json.dump(old, open(p, "w"), indent=1, sort_keys=True)
+
+
+# =====================================================================================================================
+# RETOURS 2 (S8, « meilleur graphisme des animaux ») : volumes organiques. Corps, cous, tetes et pattes en LOFT (sections
+# superellipses le long d'une ligne, interpolees en Catmull-Rom, bouts en dome) au lieu de blocs : croupes et epaules
+# arrondies, cou raccorde au corps, pattes articulees (cuisse / jarret / canon / sabot) au lieu de « poteaux ».
+def _cr(vals, per):
+    """Catmull-Rom sur des tuples de meme longueur (per sous-points par segment)."""
+    out = []
+    n = len(vals)
+    for i in range(n - 1):
+        p0 = vals[max(i - 1, 0)]; p1 = vals[i]; p2 = vals[i + 1]; p3 = vals[min(i + 2, n - 1)]
+        for s in range(per):
+            t = s / per; t2 = t * t; t3 = t2 * t
+            out.append(tuple(0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2
+                                    + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3) for k in range(len(p1))))
+    out.append(tuple(vals[-1]))
+    return out
+
+
+def loft(name, hexc, st, verts=12, n=2.3, per=2, origin=None, dome=(0.6, 0.6), smooth_only=True, bulge=None):
+    """Volume organique. st = [(x, y, z, demi_largeur, demi_haut_dessus, demi_haut_dessous), ...] le long de la ligne
+    (sections perpendiculaires a la tangente ; « dessus » = cote du haut du monde). n : exposant de superellipse (2 =
+    ellipse, 3 = plus carre). dome : arrondi des bouts (fraction du rayon ; 0 = coupe plate). bulge(i_ring, angle) ->
+    facteur optionnel (plis, muscles). Origine = origin ou premier point."""
+    S = _cr([tuple(s) for s in st], per) if per > 1 else [tuple(s) for s in st]
+    P = [Vector(s[:3]) for s in S]; m = len(S)
+    org = Vector(origin) if origin else P[0]
+    bm = bmesh.new()
+
+    # reperes par transport parallele (pas de retournement sur les lignes verticales : pattes, cous)
+    T = [(P[min(i + 1, m - 1)] - P[max(i - 1, 0)]).normalized() for i in range(m)]
+    t0 = T[0]
+    sd = t0.cross(Vector((0, 0, 1))) if abs(t0.z) < 0.85 else t0.cross(Vector((0, -1, 0)))
+    if abs(t0.z) >= 0.85 and sd.x < 0:
+        sd = -sd
+    SIDES = []
+    for i in range(m):
+        sd = (sd - T[i] * sd.dot(T[i])).normalized()
+        SIDES.append(sd.copy())
+
+    def frame(i):
+        t = T[i]; side = SIDES[i]
+        up = side.cross(t).normalized()
+        return t, side, up
+
+    def ring(c, side, up, hw, ht, hb, ri):
+        r = []
+        for j in range(verts):
+            a = 2 * math.pi * j / verts
+            ca, sa = math.cos(a), math.sin(a)
+            ex = math.copysign(abs(ca) ** (2.0 / n), ca)
+            ez = math.copysign(abs(sa) ** (2.0 / n), sa)
+            f = bulge(ri, a) if bulge else 1.0
+            r.append(bm.verts.new(c + side * (ex * hw * f) + up * (ez * (ht if sa > 0 else hb) * f) - org))
+        return r
+
+    rings = []
+    for i in range(m):
+        t, side, up = frame(i)
+        rings.append(ring(P[i], side, up, S[i][3], S[i][4], S[i][5], i))
+    for i in range(m - 1):
+        for j in range(verts):
+            a, b = rings[i][j], rings[i][(j + 1) % verts]
+            c, d = rings[i + 1][(j + 1) % verts], rings[i + 1][j]
+            bm.faces.new((a, b, c, d))
+    # bouts en dome (deux anneaux retrecis + pointe)
+    for end, idx, sgn in ((0, 0, -1), (1, m - 1, 1)):
+        k = dome[end]
+        t, side, up = frame(idx)
+        s = S[idx]
+        rr = min(s[3], (s[4] + s[5]) / 2)
+        last = rings[idx]
+        if k > 0:
+            for fr, sc in ((0.45, 0.8), (0.8, 0.45)):
+                c = P[idx] + t * (sgn * rr * k * fr)
+                nr = ring(c, side, up, s[3] * sc, s[4] * sc, s[5] * sc, idx)
+                for j in range(verts):
+                    a, b = last[j], last[(j + 1) % verts]
+                    cc, d = nr[(j + 1) % verts], nr[j]
+                    bm.faces.new((a, b, cc, d) if sgn > 0 else (d, cc, b, a))
+                last = nr
+            tip = bm.verts.new(P[idx] + t * (sgn * rr * k) + up * ((s[4] - s[5]) * 0.25) - org)
+            for j in range(verts):
+                a, b = last[j], last[(j + 1) % verts]
+                bm.faces.new((a, b, tip) if sgn > 0 else (b, a, tip))
+        else:
+            bm.faces.new(list(last) if sgn > 0 else list(reversed(last)))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if smooth_only:
+        me = bpy.data.meshes.new("%s__%s" % (name, hexc))
+        bm.to_mesh(me); bm.free()
+        for p in me.polygons:
+            p.use_smooth = True
+        o = bpy.data.objects.new(me.name, me)
+        bpy.context.scene.collection.objects.link(o)
+        o.location = org
+        return o
+    return _new_obj(name, hexc, bm, org)
+
+
+def limb(name, hexc, pts, radii, verts=8, squash=1.0, per=2, dome=(0.5, 0.35), extra=(), origin=None):
+    """Membre articule lisse (une seule piece) : ligne pts (articulations), rayons radii (largeur X = r*squash).
+    extra : volumes a fusionner (muscles : objets deja crees). Origine = premier point (epaule / hanche)."""
+    st = [(p[0], p[1], p[2], r * squash, r, r) for p, r in zip(pts, radii)]
+    o = loft(name, hexc, st, verts=verts, n=2.0, per=per, dome=dome, origin=origin or pts[0])
+    if extra:
+        org = tuple(o.location)
+        o = join(name, hexc, [o] + list(extra), origin=org)
+        for p in o.data.polygons:
+            p.use_smooth = True
+    return o
+
+
+def hoof_leg(av, k, hexc, hoofc, top, knee, fetl, foot, r_top, r_knee, r_low, hoof_h=0.12, hoof_r=None, front=True,
+             muscle=None, verts=8, hoof_name="Sabot", flare=1.15):
+    """Patte d'ongule articulee : epaule/hanche (top, dans le corps) -> coude/grasset (knee) -> boulet (fetl) -> pied.
+    muscle = (centre, rayons) : epaule ou cuisse arrondie fusionnee dans la patte. Sabot = piece a part (evase)."""
+    ex = []
+    if muscle:
+        ex.append(ell("m", hexc, muscle[0], muscle[1], seg=8, rings=6))
+    pts = [top, knee, fetl, (foot[0], foot[1], foot[2] + hoof_h * 0.9)]
+    rr = [r_top, r_knee, r_low, r_low * 0.95]
+    o = limb("Patte_" + av + G(k), hexc, pts, rr, verts=verts, squash=0.92, extra=ex)
+    if hoofc:
+        hr = hoof_r or r_low * flare
+        _hoof(hoof_name + "_" + av + G(k), hoofc, foot, hr, hoof_h, verts)
+    return o
+
+
+def _hoof(name, hexc, foot, r, h, verts=8):
+    """Sabot : tronc de cone evase (plus large en bas), bords arrondis ; origine en haut."""
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=verts, radius1=r * 1.08, radius2=r * 0.86, depth=h)
+    for v in bm.verts:
+        v.co.y *= 1.1
+        v.co.z += h / 2
+    top = Vector((foot[0], foot[1], foot[2] + h))
+    for v in bm.verts:
+        v.co = v.co + Vector((foot[0], foot[1], foot[2])) - top
+    return _new_obj(name, hexc, bm, top)
+
+
+def paw_leg(av, k, hexc, pawc, top, mid, low, r_top, r_mid, r_low, paw_r=None, muscle=None, verts=8, name_paw="Pied",
+            paw_len=1.35):
+    """Patte de carnivore effilee (epaule/cuisse ronde -> poignet fin) + pied ovale (piece « Pied ») pose au sol."""
+    ex = []
+    if muscle:
+        ex.append(ell("m", hexc, muscle[0], muscle[1], seg=8, rings=6))
+    pr = paw_r or r_low * 1.25
+    pts = [top, mid, low, (low[0], low[1] - 0.01, pr * 0.9)]
+    o = limb("Patte_" + av + G(k), hexc, pts, [r_top, r_mid, r_low, r_low * 0.95], verts=verts, squash=0.9, extra=ex)
+    if pawc:
+        ell(name_paw + "_" + av + G(k), pawc, (low[0], low[1] - pr * 0.25, pr * 0.62), (pr * 1.02, pr * paw_len, pr * 0.66),
+            seg=8, rings=5, piv=(low[0], low[1], pr * 1.1))
+    return o

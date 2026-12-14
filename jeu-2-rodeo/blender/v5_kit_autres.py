@@ -245,18 +245,23 @@ def leg(name, col, hip, foot_y, knee_dy, r_top, r_knee, r_ank, foot_h, hoof=None
     x = h.x
     fz = foot_h
     ky = h.y + knee_dy
+    # retours 2 (S8) : pattes ARTICULEES et musclees (plus de « poteaux ») : epaule / cuisse renflee qui se fond dans le
+    # corps, coude ou grasset, jarret marque vers l'arriere, canon fin, boulet ; largeur (a) un peu moindre que la
+    # profondeur (b) en haut pour une jonction epaule-patte douce.
     if hind:
-        secs = [(V((x, h.y, ztop + top_up)), r_top * 0.8, r_top * 0.9), (V((x, h.y + r_top * 0.1, ztop - 0.02)), r_top, r_top * 1.15),
-                (V((x, h.y + r_top * 0.25, lerp(ztop, fz, 0.38))), r_top * 0.82, r_top * 0.95),
-                (V((x + lx_out, ky + r_knee * 0.9, lerp(ztop, fz, 0.6))), r_knee, r_knee),
-                (V((x + lx_out, foot_y + r_ank * 0.3, lerp(ztop, fz, 0.84))), r_ank, r_ank),
-                (V((x + lx_out, foot_y, fz)), r_ank * 1.05, r_ank * 1.05)]
+        secs = [(V((x, h.y, ztop + top_up)), r_top * 0.8, r_top * 0.95),
+                (V((x, h.y - r_top * 0.05, ztop - 0.03)), r_top * 1.08, r_top * 1.4),
+                (V((x, h.y + r_top * 0.2, lerp(ztop, fz, 0.3))), r_top * 0.92, r_top * 1.12),
+                (V((x + lx_out * 0.6, ky + r_knee * 1.6, lerp(ztop, fz, 0.58))), r_knee * 0.95, r_knee * 1.05),
+                (V((x + lx_out, foot_y + r_ank * 0.6, lerp(ztop, fz, 0.82))), r_ank * 0.92, r_ank),
+                (V((x + lx_out, foot_y, fz)), r_ank * 1.05, r_ank * 1.08)]
     else:
-        secs = [(V((x, h.y, ztop + top_up)), r_top * 0.8, r_top * 0.85), (V((x, h.y, ztop - 0.02)), r_top, r_top * 1.05),
-                (V((x, h.y + 0.01, lerp(ztop, fz, 0.35))), r_top * 0.85, r_top * 0.9),
-                (V((x + lx_out, ky, lerp(ztop, fz, 0.62))), r_knee, r_knee),
-                (V((x + lx_out, foot_y, lerp(ztop, fz, 0.85))), r_ank, r_ank),
-                (V((x + lx_out, foot_y, fz)), r_ank * 1.05, r_ank * 1.05)]
+        secs = [(V((x, h.y, ztop + top_up)), r_top * 0.8, r_top * 0.9),
+                (V((x, h.y + r_top * 0.05, ztop - 0.03)), r_top * 1.05, r_top * 1.3),
+                (V((x, h.y + r_top * 0.22, lerp(ztop, fz, 0.3))), r_top * 0.9, r_top * 1.08),
+                (V((x + lx_out * 0.6, ky + r_knee * 0.3, lerp(ztop, fz, 0.58))), r_knee, r_knee * 1.05),
+                (V((x + lx_out, foot_y - r_ank * 0.15, lerp(ztop, fz, 0.84))), r_ank * 0.92, r_ank),
+                (V((x + lx_out, foot_y, fz)), r_ank * 1.05, r_ank * 1.08)]
     loft(name, col, secs, pivot=(x, h.y, ztop), n=n, p=2.2, dome=0.3)
     if hoof:
         hc, hh = hoof

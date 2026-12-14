@@ -92,7 +92,7 @@ def marks(name, col, targets, size, flat=0.32, seed=1, ring=None, surfaces=("Cor
         for c, n, sc in placed:
             rot = n.to_track_quat("Z", "Y").to_euler()
             r = size * sc
-            ell_bm(bm, c - n * r * 0.12, (r, r * 0.8, r * flat), seg=6, rings=3, rot=rot)
+            ell_bm(bm, c - n * r * 0.12, (r, r * 0.8, r * flat), seg=7, rings=3, rot=rot)  # 7 cotes : taches rondes, plus hexagonales
     if placed:
         make(name, col, build, pivot=(0, 0, placed[0][0].z))
     if ring and placed:
@@ -100,7 +100,7 @@ def marks(name, col, targets, size, flat=0.32, seed=1, ring=None, surfaces=("Cor
             for c, n, sc in placed:
                 rot = n.to_track_quat("Z", "Y").to_euler()
                 r = size * sc * 0.55
-                ell_bm(bm, c + n * size * sc * flat * 0.25, (r, r * 0.8, r * flat * 0.8), seg=5, rings=3, rot=rot)
+                ell_bm(bm, c + n * size * sc * flat * 0.25, (r, r * 0.8, r * flat * 0.8), seg=6, rings=3, rot=rot)
         make(name + "Centre", ring, build2, pivot=(0, 0, placed[0][0].z))
 
 
@@ -194,7 +194,7 @@ def animal_leopard():
     neck(C, [(0, -0.38, z + 0.08), (0, -0.54, z + 0.2), (0, -0.62, z + 0.27)], [0.2, 0.18, 0.16])
     hc = V((0, -0.7, z + 0.33))
     cat_head(C, Cr, hc, 0.25, 0.21, 0.18, eyecol=L["eye"], earsz=0.95, nosecol=L["nose"])
-    paws4(C, Cr, -0.34, 0.32, 0.14, z, 0.1, 0.075, 0.07)
+    paws4(C, Cr, -0.34, 0.32, 0.14, z, 0.115, 0.075, 0.066, kb=0.06)
     tail(C, [(0, 0.47, z + 0.12), (0, 0.7, z + 0.02), (0, 0.9, z - 0.08), (0, 1.04, z + 0.02), (0, 1.1, z + 0.16)],
          [0.06, 0.055, 0.05, 0.045, 0.04], tip=D)
     marks("Taches", D, scatter(22, -0.42, 0.42, SIDES, 11), 0.055, ring=L["ring"])
@@ -239,8 +239,8 @@ def animal_hyena():
                       snout_len=0.12, snout_w=0.1, muzzle_col=H["muzzle"], ear_spread=0.6, ear_dir=(0.35, 0.15, 1.0))
     # pattes : avant plus longues que l'arriere
     for k in (1, -1):
-        leg("Patte_Av" + G(k), C, (k * 0.14, -0.36, zf), -0.37, 0.0, 0.1, 0.075, 0.065, 0.0, paw=(D, 0.12), top_up=0.12)
-        leg("Patte_Ar" + G(k), C, (k * 0.13, 0.28, zb), 0.3, 0.03, 0.11, 0.072, 0.062, 0.0, paw=(D, 0.12), hind=True, top_up=0.1)
+        leg("Patte_Av" + G(k), C, (k * 0.14, -0.36, zf), -0.37, 0.02, 0.11, 0.075, 0.062, 0.0, paw=(D, 0.12), top_up=0.12)
+        leg("Patte_Ar" + G(k), C, (k * 0.13, 0.28, zb), 0.3, 0.06, 0.12, 0.072, 0.06, 0.0, paw=(D, 0.12), hind=True, top_up=0.1)
     tail(C, [(0, 0.42, zb + 0.08), (0, 0.55, zb), (0, 0.64, zb - 0.12)], [0.05, 0.05, 0.045], tip=D, tipn=2)
     # touffe sombre au bout de la queue (plus volumineuse)
     ell("QueueTouffe", D, (0, 0.68, zb - 0.2), (0.07, 0.07, 0.1), pivot=(0, 0.42, zb + 0.08), seg=8, rings=5)
@@ -273,13 +273,13 @@ def animal_cheetah():
     cat_head(C, Cr, hc, 0.2, 0.17, 0.15, eyecol=Q["eye"], earsz=0.8, nosecol=Q["nose"], snout_len=0.06, snout_w=0.09, tears=D,
              ear_spread=0.62, ear_dir=(0.5, 0.15, 0.9))
     for k in (1, -1):
-        leg("Patte_Av" + G(k), C, (k * 0.12, -0.36, z), -0.37, 0.0, 0.085, 0.06, 0.052, 0.0, paw=(Cr, 0.1), top_up=0.12)
-        leg("Patte_Ar" + G(k), C, (k * 0.12, 0.3, z), 0.33, 0.04, 0.1, 0.06, 0.052, 0.0, paw=(Cr, 0.1), hind=True, top_up=0.12)
+        leg("Patte_Av" + G(k), C, (k * 0.12, -0.36, z), -0.37, 0.02, 0.095, 0.06, 0.05, 0.0, paw=(Cr, 0.1), top_up=0.12)
+        leg("Patte_Ar" + G(k), C, (k * 0.12, 0.3, z), 0.33, 0.07, 0.11, 0.06, 0.05, 0.0, paw=(Cr, 0.1), hind=True, top_up=0.12)
     tp = [(0, 0.44, z + 0.08), (0, 0.66, z - 0.04), (0, 0.86, z - 0.2), (0, 1.0, z - 0.26), (0, 1.1, z - 0.2)]
     tail(C, tp, [0.045, 0.042, 0.04, 0.036, 0.032], tip=Cr)
     marks("QueueAnneaux", D, [(0.82, 1.57, 1.0), (0.82, 0.4, 1.0), (0.82, 2.7, 1.0), (0.94, 1.57, 1.0), (0.94, 0.4, 1.0), (0.94, 2.7, 1.0)],
           0.034, surfaces=("Queue",))
-    marks("Taches", D, scatter(46, -0.42, 0.42, SIDES, 3), 0.028, flat=0.3)
+    marks("Taches", D, scatter(40, -0.42, 0.42, SIDES, 3), 0.03, flat=0.3)
     variants("animal_cheetah", {"main": [C], "dark": [D], "light": [Cr]}, [
         ("Base", "Guépard", "EAB85E", "231C18", "FBF2DE"),
         ("Royal", "Guépard royal", "E2A848", "3A2416", "FFF0D4"),
