@@ -297,10 +297,12 @@ function LightingProfiles.lerp(a, b, t: number)
 end
 
 -- Variante mobile / faible qualite : pas de Bloom, pas de SunRays, pas de nuages (Atmosphere, ColorCorrection, teinte
--- solaire et exposition seules : aucun effet plein ecran en plus), ombres inchangees.
+-- solaire et exposition seules : aucun effet plein ecran en plus) ; ombres douces coupees (ShadowSoftness 0,
+-- DeviceProfile.QUALITY.Low.SoftShadows = false : bord net, moins de filtrage sur les telephones d'entree de gamme).
 function LightingProfiles.forQuality(p, mobile: boolean)
 	local out = deepCopy(p)
 	if mobile then
+		out.ShadowSoftness = 0
 		out.Bloom.Intensity = 0
 		if out.SunRays then
 			out.SunRays.Intensity = 0

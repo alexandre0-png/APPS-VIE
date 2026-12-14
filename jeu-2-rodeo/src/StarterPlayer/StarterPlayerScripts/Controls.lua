@@ -4,6 +4,10 @@
 --   Tactile : glisser a gauche / droite = esquiver ; glisser vers le HAUT = sauter ; toucher en l'air = plonger.
 --             Un pouce pose immobile ne fait JAMAIS sauter (cause de morts involontaires).
 --   Manette : stick gauche ou croix = esquiver ; A (ou R2) = sauter ; X (ou A) en l'air = plonger.
+--   Pause   : P (clavier) ; bouton « II » (tactile, souris) ; menu Roblox ouvert (Echap, bouton Menu de la manette) en course
+--             = demande de pause (deps.onPause, le serveur peut refuser). Reprise : P / Entree, ou A sur REPRENDRE (PadNav).
+-- Appareil (DeviceProfile, selecteur unique) : support actuel (LastInputType) envoye au serveur (action Guide « Input ») ;
+-- seule la tolerance de visee du plongeon en depend (bornee), jamais une regle de jeu.
 -- Hygiene des entrees : perte de focus de la fenetre = tout remis a zero ; gestes remis a nil a chaque debut / fin de course ;
 -- stick et touches separes ; clic sur un element d'interface = jamais un geste ; commandes Roblox par defaut (joystick,
 -- bouton de saut) toujours coupees : le personnage est ancre au bateau et nos gestes les remplacent en course.
@@ -13,11 +17,12 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TouchGesture = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("TouchGesture"))
 local Guide = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("Guide"))
+local DeviceProfile = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("DeviceProfile"))
 
 local Controls = {}
 Controls.__index = Controls
 
-local JUMP_REPEAT = 0.35 -- s : deux sauts au glisser jamais plus rapproches
+local JUMP_REPEAT = DeviceProfile.DEBOUNCE.Touch -- s : deux sauts au glisser jamais plus rapproches (0,35)
 local PAD_DEAD = 0.35
 local K = Enum.KeyCode
 
@@ -35,36 +40,16 @@ Controls.HELP = Guide.HELP
 Controls.ruleReminder = Guide.ruleReminder
 Controls.RULE_REMINDER_SECONDS = Guide.RULE_REMINDER_SECONDS
 
--- Plateforme utilisee EN CE MOMENT (dernier type d'entree) ; repli sur les capacites de l'appareil.
+-- Plateforme utilisee EN CE MOMENT (dernier type d'entree) ; repli sur les capacites de l'appareil (DeviceProfile).
 function Controls.inputKind(): string
-	local ok, kind = pcall(function()
-		local last = UserInputService:GetLastInputType()
-		if last == Enum.UserInputType.Touch then
-			return "Touch"
-		end
-		local name = tostring(last)
-		if name:find("Gamepad") then
-			return "Pad"
-		end
-		if name:find("Keyboard") or name:find("Mouse") then
-			return "Pc"
-		end
-		return nil
+	local gs = nil
+	pcall(function()
+		gs = game:GetService("GuiService")
 	end)
-	if ok and kind then
-		return kind
-	end
-	local ok2, fallback = pcall(function()
-		if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
-			return "Touch"
-		end
-		if UserInputService.GamepadEnabled and not UserInputService.KeyboardEnabled then
-			return "Pad"
-		end
-		return "Pc"
-	end)
-	return ok2 and fallback or "Pc"
+	local caps = DeviceProfile.capsFrom(UserInputService, gs, nil)
+	return DeviceProfile.inputKind(caps.Last, caps)
 end
+Controls.text = DeviceProfile.text -- consignes par appareil (cible du plongeon, pause, retour)
 
 -- deps = { Move, Jump, Tame (RemoteEvents), isActive(), isFlying(), guis = { ScreenGui... } (clics sur l'interface) }
 function Controls.new(deps)
@@ -80,9 +65,31 @@ function Controls.new(deps)
 	self.flightStart = nil
 	self.hold = { On = false, Pending = false, Since = 0, Flying = false, Token = 0 }
 	self.defaultControls = nil
+	self.reported = nil -- dernier support envoye au serveur
 	self:LoadDefaultControls()
 	self:Connect()
+	self:ReportInput()
 	return self
+end
+
+-- Envoie le support actuel au serveur s'il a change (deps.Guide : remote Guide, action « Input »). Le serveur le borne.
+function Controls:ReportInput()
+	local kind = Controls.inputKind()
+	if kind == self.reported or not self.deps.Guide then
+		return kind
+	end
+	self.reported = kind
+	pcall(function()
+		self.deps.Guide:FireServer("Input", kind)
+	end)
+	return kind
+end
+
+-- Demande de pause / reprise (deps.onPause(want)) : seulement en course.
+function Controls:Pause(want: boolean)
+	if self.deps.onPause then
+		pcall(self.deps.onPause, want)
+	end
 end
 
 -- Commandes Roblox par defaut : chargees en tache de fond ; la coupure est rejouee des qu'elles arrivent (audit F S1-1).
@@ -343,6 +350,13 @@ function Controls:Connect()
 			return
 		end
 		local key = input.KeyCode
+		if key == K.P then
+			self:Pause(nil) -- bascule : pause en course, reprise pendant la pause (deps.onPause decide)
+			return
+		elseif key == K.Return or key == K.KeypadEnter then
+			self:Pause(false) -- reprise (sans effet hors pause)
+			return
+		end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			local pos = input.Position
 			if not self:OverGui(pos) then
@@ -416,6 +430,22 @@ function Controls:Connect()
 	pcall(function()
 		uis.WindowFocusReleased:Connect(function()
 			self:Reset()
+		end)
+	end)
+	-- changement de support (manette branchee, toucher sur un portable tactile) : tolerance de visee mise a jour
+	pcall(function()
+		uis.LastInputTypeChanged:Connect(function()
+			self:ReportInput()
+		end)
+	end)
+	-- menu Roblox ouvert en course (Echap, bouton Menu de la manette, bouton Roblox du tactile) : demande de pause et
+	-- gestes relaches (jamais de touche coincee derriere le menu)
+	pcall(function()
+		game:GetService("GuiService").MenuOpened:Connect(function()
+			if self:Active() then
+				self:Reset()
+				self:Pause(true)
+			end
 		end)
 	end)
 end

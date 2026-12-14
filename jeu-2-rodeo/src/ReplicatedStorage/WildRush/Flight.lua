@@ -14,6 +14,10 @@ local Flight = {}
 
 Flight.RANGE_MULT_MAX = 1.5 -- bornes des multiplicateurs d'avantages d'habitat (HabitatPerks.LIMITS)
 Flight.DISTANCE_MULT_MAX = 1.5
+-- Tolerance de VISEE par appareil (calculee par le serveur, opts.AimMult : tactile x1,15, manette x1,1, clavier x1) : agrandit SEULEMENT la
+-- portee du plongeon (geste explicite obligatoire), jamais la zone d'atterrissage Radius (regle de mort identique partout).
+-- Produit avec les avantages d'habitat plafonne a RANGE_MULT_MAX : aucun cumul au-dela du maximum deja permis.
+Flight.AIM_MULT_MAX = 1.15
 
 local function clamp(v: number, lo: number, hi: number): number
 	return math.max(lo, math.min(hi, v))
@@ -186,11 +190,13 @@ end
 -- sans opts, l'etat est identique a l'ancien.
 function Flight.new(start, cfg, opts)
 	local speed = finite(start.Speed) and math.max(start.Speed, 0) or 0
-	local distMult, rangeMult = 1, 1
+	local distMult, rangeMult, aimMult = 1, 1, 1
 	if type(opts) == "table" then
 		distMult = finite(opts.DistanceMult) and clamp(opts.DistanceMult, 1, Flight.DISTANCE_MULT_MAX) or 1
 		rangeMult = finite(opts.RangeMult) and clamp(opts.RangeMult, 1, Flight.RANGE_MULT_MAX) or 1
+		aimMult = finite(opts.AimMult) and clamp(opts.AimMult, 1, Flight.AIM_MULT_MAX) or 1
 	end
+	local diveMult = math.max(rangeMult, math.min(rangeMult * aimMult, Flight.RANGE_MULT_MAX))
 	return {
 		Phase = "air",
 		T = 0,
@@ -203,7 +209,7 @@ function Flight.new(start, cfg, opts)
 		Y = start.Y,
 		Height = 0, -- hauteur au-dessus du sol/selle (collisions)
 		Radius = Flight.radius(start.Distance or 0, cfg) * rangeMult, -- zone d'accroche (freinage, atterrissage)
-		DiveRange = Flight.diveRange(cfg, start.Distance or 0) * rangeMult, -- portee du plongeon
+		DiveRange = Flight.diveRange(cfg, start.Distance or 0) * diveMult, -- portee du plongeon (visee comprise)
 		Speed0 = speed, -- vitesse du saut (plancher du freinage)
 		-- R6 : direction coherente : la vitesse laterale d'avant-saut est conservee (bornee a AirSteer), puis pilotee
 		LateralVel = finite(start.LateralVel) and clamp(start.LateralVel, -cfg.Flight.AirSteer, cfg.Flight.AirSteer)

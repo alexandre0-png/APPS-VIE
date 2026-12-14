@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 
 local LaunchSeq = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("LaunchSeq"))
 local ZooDeck = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("ZooDeck"))
+local DeviceProfile = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("DeviceProfile"))
 
 local LaunchCannon = {}
 LaunchCannon.BindName = "WildRushLaunchCam"
@@ -188,7 +189,11 @@ local function spark(cannon)
 	emitter.Lifetime = NumberRange.new(0.2, 0.4)
 	emitter.Speed = NumberRange.new(4, 8)
 	emitter.SpreadAngle = Vector2.new(60, 60)
-	emitter.Rate = 60
+	-- debit par appareil (DeviceProfile.QUALITY : x0,4 sur telephone / tablette)
+	local okP, particles = pcall(function()
+		return DeviceProfile.fromServices(game:GetService("UserInputService"), nil, nil).Settings.Particles
+	end)
+	emitter.Rate = math.floor(60 * (okP and particles or 1))
 	emitter.Enabled = false
 	emitter.Parent = att
 	att.Parent = fuse

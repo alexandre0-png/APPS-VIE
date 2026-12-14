@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Theme = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("Theme"))
 local UIImageKit = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("UIImageKit"))
+local DeviceProfile = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("DeviceProfile"))
 
 local UiKit = {}
 
@@ -485,7 +486,18 @@ function UiKit.insets()
 	if top <= 0 then
 		top = UiKit.DEFAULT_TOP
 	end
-	return { top = top, left = left, right = right, bottom = bottom }
+	local insets = { top = top, left = left, right = right, bottom = bottom }
+	-- console / TV (DeviceProfile, IsTenFootInterface) : marge de securite de 5 % par bord ajoutee (bords rognes par
+	-- certains televiseurs) ; telephone, tablette et PC : insets Roblox seuls (aucun changement)
+	local okP, safe = pcall(function()
+		local camera = workspace.CurrentCamera
+		local profile = DeviceProfile.fromServices(game:GetService("UserInputService"), gs, camera)
+		if profile.SafeMargin <= 0 then
+			return nil
+		end
+		return DeviceProfile.safeInsets(insets, profile.ViewW, profile.ViewH, profile)
+	end)
+	return okP and safe or insets
 end
 
 -- Pose un rectangle pixel { x, y, w, h } (HudLayout) sur un GuiObject.

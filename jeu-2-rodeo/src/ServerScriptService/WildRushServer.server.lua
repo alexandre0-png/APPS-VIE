@@ -109,6 +109,7 @@ local BoatFactory = require(Services:WaitForChild("BoatFactory"))
 local HubScene = require(WildRush:WaitForChild("HubScene"))
 local ZooDeck = require(WildRush:WaitForChild("ZooDeck"))
 local PauseRules = require(WildRush:WaitForChild("PauseRules"))
+local DeviceProfile = require(WildRush:WaitForChild("DeviceProfile")) -- tolerance de visee seule (parite des regles)
 
 local Animals = AnimalConfig.Animals
 
@@ -1734,6 +1735,14 @@ local function startLeap(run, throwMult)
 		-- entrainement indulgent : zone d'accroche et plongeon au maximum autorise (x Flight.RANGE_MULT_MAX)
 		opts = { DistanceMult = opts and opts.DistanceMult or 1, RangeMult = Flight.RANGE_MULT_MAX }
 	end
+	-- tolerance de VISEE par appareil (attribut du joueur pose par l'action Guide « Input ») : portee du plongeon seulement, bornee
+	-- (Flight.AIM_MULT_MAX) ; zone d'atterrissage, vitesse, mort et recompenses identiques sur tous les appareils
+	local o = {}
+	for k, v in pairs(opts or {}) do
+		o[k] = v
+	end
+	o.AimMult = DeviceProfile.aimMult(run.Player:GetAttribute("WRInput"))
+	opts = o
 	run.Flight = Flight.new(
 		{ X = run.X, Z = run.Z, Y = seat, Speed = run.Speed, LateralVel = run.Vel, Distance = run.Distance },
 		GameConfig,
@@ -2736,6 +2745,9 @@ GuideRemote.OnServerEvent:Connect(function(player, action, name)
 		Tutorial.skip(player)
 	elseif action == "Help" then
 		Tutorial.push(player)
+	elseif action == "Input" then
+		-- support d'entree du joueur (« Pc » | « Touch » | « Pad ») : seule la tolerance de visee en depend (bornee)
+		player:SetAttribute("WRInput", DeviceProfile.sanitizeInput(name))
 	elseif action == "Flags" or action == "Seen" then
 		if action == "Seen" then
 			Tutorial.markUiFlag(player, name)

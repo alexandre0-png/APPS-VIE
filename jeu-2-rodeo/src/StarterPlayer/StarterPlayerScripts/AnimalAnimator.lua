@@ -17,6 +17,7 @@ local UserInputService = game:GetService("UserInputService")
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local AnimProfiles = require(WildRush:WaitForChild("AnimProfiles"))
 local AnimLod = require(WildRush:WaitForChild("AnimLod"))
+local DeviceProfile = require(WildRush:WaitForChild("DeviceProfile"))
 local LandingPose = require(WildRush:WaitForChild("LandingPose"))
 
 local AnimalAnimator = {}
@@ -112,7 +113,7 @@ function AnimalAnimator.start()
 	pcall(function()
 		require(WildRush:WaitForChild("HighlightBudget")).start()
 	end)
-	local maxFull = AnimLod.maxFull(UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
+	local maxFull = AnimLod.maxFull(DeviceProfile.fromServices(UserInputService, nil, nil).Quality == "Low")
 	local planT = 0
 	RunService.RenderStepped:Connect(function()
 		if frozen then

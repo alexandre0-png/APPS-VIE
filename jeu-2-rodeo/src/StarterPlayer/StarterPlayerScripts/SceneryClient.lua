@@ -22,6 +22,7 @@ local Segments = require(WildRush:WaitForChild("Segments"))
 local Scenery = require(WildRush:WaitForChild("Scenery"))
 local AssetGauge = require(WildRush:WaitForChild("AssetGauge"))
 local Launch = require(WildRush:WaitForChild("Launch"))
+local DeviceProfile = require(WildRush:WaitForChild("DeviceProfile"))
 
 local SceneryClient = {}
 
@@ -601,8 +602,9 @@ function SceneryClient.start(player)
 	end
 	state.Started = true
 	state.Player = player
-	local mobile = Scenery.isMobile(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled)
-	state.Quality = Scenery.qualityFor(mobile)
+	-- selecteur unique d'appareil : telephone / tablette = budget Low (180 pieces), PC / console = High (600)
+	local profile = DeviceProfile.fromServices(UserInputService, nil, workspace.CurrentCamera)
+	state.Quality = profile.Settings.Scenery
 	state.Budget = Scenery.Budgets[state.Quality]
 	local folder = Instance.new("Folder")
 	folder.Name = "WildRushScenery"

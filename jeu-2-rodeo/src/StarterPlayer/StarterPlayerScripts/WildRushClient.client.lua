@@ -322,6 +322,19 @@ targetLabel.Visible = false
 local helpLine = UiKit.label(gui, "ControlsHelp", "", UDim2.new(0.05, 0, 0.86, 0), UDim2.new(0.9, 0, 0, 30))
 helpLine.Visible = false
 helpLine.Active = false
+-- changement d'appareil d'entree en cours de partie (manette branchee, toucher sur un portable) : l'aide et la consigne
+-- de cible visibles sont reecrites tout de suite pour le nouveau support (DeviceProfile.TEXT, Guide.HELP)
+pcall(function()
+	game:GetService("UserInputService").LastInputTypeChanged:Connect(function()
+		local kind = Controls.inputKind()
+		if helpLine.Visible then
+			helpLine.Text = Controls.HELP[kind] or Controls.HELP.Pc
+		end
+		if targetLabel.Text ~= "" and targetLabel.Text ~= "AUCUNE CIBLE" then
+			targetLabel.Text = Controls.text("Target", kind)
+		end
+	end)
+end)
 
 local playButton = UiKit.button(gui, "Play", "JOUER", UDim2.new(0.35, 0, 0.42, 0), UDim2.new(0.3, 0, 0.13, 0))
 local bossButton = UiKit.button(
@@ -445,6 +458,21 @@ local controls = Controls.new({
 	end,
 	isFlying = function()
 		return fx.Active == true
+	end,
+	Guide = Remotes:WaitForChild("Guide"), -- support d'entree (tolerance de visee bornee, DeviceProfile)
+	-- P / Entree / menu Roblox : pause solo (want = nil : bascule) ; le serveur decide (PauseRules)
+	onPause = function(want)
+		if not (inRun and active) then
+			return
+		end
+		if want == nil then
+			want = not pauseUI:IsPaused()
+		end
+		if want then
+			pauseUI:Ask()
+		elseif pauseUI.State == "paused" then
+			pauseUI:Request(false)
+		end
 	end,
 })
 local bossHud = BossHud.new(gui)
@@ -640,7 +668,8 @@ local function layoutHud()
 	if hubState.guide then
 		hubState.guide:Layout(inRun and L.Objective or H.Tracker, inRun and L.SmallSize or H.TrackerTextSize, H.Help)
 	end
-	applyRect(helpLine, { x = L.Margin, y = size.Y - L.Margin - 56, w = size.X - 2 * L.Margin, h = 52 }) -- 2 lignes
+	local helpBottom = readInsets().bottom or 0 -- zone sure du bas (marge TV de la console, DeviceProfile)
+	applyRect(helpLine, { x = L.Margin, y = size.Y - helpBottom - L.Margin - 56, w = size.X - 2 * L.Margin, h = 52 })
 	L.HubControlsTop = H.ControlsTop -- haut de la pile du bas au bateau : la bulle du tutoriel doit rester au-dessus
 	tutorialUI:SetHud(L)
 	reviveUI:Layout()
@@ -889,7 +918,11 @@ hubState.padNav = (function()
 			GuiService = GuiService,
 			UserInputService = game:GetService("UserInputService"),
 			resolve = function()
-				if reviveUI:IsVisible() then
+				if pauseUI.State == "paused" and pauseUI.Resume.Visible then
+					return "pause", pauseUI.Resume -- pause solo : A sur REPRENDRE (sinon la manette restait bloquee)
+				elseif hubState.guide and hubState.guide:IsOpen() and hubState.guide.next then
+					return "guide", hubState.guide.next -- accueil des menus : A = Suivant, B = Passer
+				elseif reviveUI:IsVisible() then
 					local main = (reviveUI.coins.Visible and reviveUI.coins)
 						or (reviveUI.buy.Visible and reviveUI.buy)
 						or reviveUI.skip
@@ -917,6 +950,11 @@ hubState.padNav = (function()
 				if context == "revive" then
 					RunRemote:FireServer("DeclineRevive") -- meme demande que la croix de « Continuer ? »
 					return true
+				elseif context == "pause" then
+					pauseUI:Request(false) -- B pendant la pause : reprise (compte a rebours du serveur)
+					return true
+				elseif context == "guide" then
+					return false -- B passe la carte du guide (gestionnaire Echap / B ci-dessous)
 				elseif context ~= "hub" and context ~= "end" then
 					hubState.closePanels()
 					return true
@@ -1276,7 +1314,7 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 	fx:Ambient(root, dt, rideActive and not hubMode)
 	local valid, changed = fx:Update(root)
 	if changed then
-		targetLabel.Text = valid and "CIBLE : TOUCHE POUR PLONGER" or "AUCUNE CIBLE"
+		targetLabel.Text = valid and Controls.text("Target", Controls.inputKind()) or "AUCUNE CIBLE" -- par appareil
 	end
 end)
 

@@ -10,6 +10,7 @@ local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local Theme = require(WildRush:WaitForChild("Theme"))
 local Guide = require(WildRush:WaitForChild("Guide"))
 local HudLayout = require(WildRush:WaitForChild("HudLayout"))
+local DeviceProfile = require(WildRush:WaitForChild("DeviceProfile"))
 
 local TutorialUI = {}
 TutorialUI.__index = TutorialUI
@@ -44,33 +45,9 @@ end
 -- Support du joueur : « Pc » (clavier), « Touch » (telephone, tablette) ou « Pad » (manette).
 -- D'abord le DERNIER type d'entree utilise (portable tactile, PC avec manette), sinon les capacites de l'appareil.
 function TutorialUI.device(): string
-	local okLast, last = pcall(function()
-		local t = UserInputService:GetLastInputType()
-		if t == Enum.UserInputType.Touch then
-			return "Touch"
-		end
-		local name = tostring(t)
-		if name:find("Gamepad") then
-			return "Pad"
-		end
-		if name:find("Keyboard") or name:find("Mouse") then
-			return "Pc"
-		end
-		return nil
-	end)
-	if okLast and last then
-		return last
-	end
-	local ok, result = pcall(function()
-		if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
-			return "Touch"
-		end
-		if UserInputService.GamepadEnabled and not UserInputService.KeyboardEnabled then
-			return "Pad"
-		end
-		return "Pc"
-	end)
-	return ok and result or "Pc"
+	-- selecteur unique (DeviceProfile) : meme regle que Controls.inputKind, jamais deux tests divergents
+	local caps = DeviceProfile.capsFrom(UserInputService, nil, nil)
+	return DeviceProfile.inputKind(caps.Last, caps)
 end
 
 -- deps = { GuideRemote, OnBravoDone = function (retour au hub), SetMessageVisible = function(bool) }

@@ -7,6 +7,16 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local PauseRules = require(WildRush:WaitForChild("PauseRules"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
+local DeviceProfile = require(WildRush:WaitForChild("DeviceProfile"))
+
+-- Support actuel (DeviceProfile, dernier type d'entree) : la consigne de reprise suit l'appareil.
+local function inputKind(): string
+	local ok, kind = pcall(function()
+		local caps = DeviceProfile.capsFrom(game:GetService("UserInputService"), nil, nil)
+		return DeviceProfile.inputKind(caps.Last, caps)
+	end)
+	return ok and kind or "Pc"
+end
 
 local PauseUI = {}
 PauseUI.__index = PauseUI
@@ -50,6 +60,14 @@ function PauseUI.new(gui, deps)
 		end
 	end)
 	self.Resume = resume
+	-- consigne de reprise PAR APPAREIL (« P ou Entrée », « A : reprendre », « Touche REPRENDRE »), 18 px
+	local hint = UiKit.text(veil, "PauseHint", "", 18, UiKit.WHITE, Enum.TextXAlignment.Center)
+	hint.AnchorPoint = Vector2.new(0.5, 0.5)
+	hint.Position = UDim2.new(0.5, 0, 0.64, 0)
+	hint.Size = UDim2.new(0.8, 0, 0, 26)
+	hint.ZIndex = 31
+	hint.Visible = false
+	self.Hint = hint
 	local digit = UiKit.text(veil, "PauseCountdown", "", 96, UiKit.WHITE, Enum.TextXAlignment.Center)
 	digit.AnchorPoint = Vector2.new(0.5, 0.5)
 	digit.Position = UDim2.new(0.5, 0, 0.45, 0)
@@ -83,6 +101,10 @@ function PauseUI:Show(state)
 	self.Title.Visible = state == "paused"
 	self.Info.Visible = state == "paused"
 	self.Resume.Visible = state == "paused"
+	self.Hint.Visible = state == "paused"
+	if state == "paused" then
+		self.Hint.Text = DeviceProfile.text("Resume", inputKind()) or ""
+	end
 	self.Digit.Visible = state == "countdown"
 	if self.Deps.OnState then
 		pcall(self.Deps.OnState, state)

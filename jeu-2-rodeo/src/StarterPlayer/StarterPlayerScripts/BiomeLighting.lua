@@ -16,6 +16,7 @@ local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Scenery = require(WildRush:WaitForChild("Scenery"))
 local LightingProfiles = require(WildRush:WaitForChild("LightingProfiles"))
 local IslandFx = require(WildRush:WaitForChild("IslandFx"))
+local DeviceProfile = require(WildRush:WaitForChild("DeviceProfile"))
 
 local BiomeLighting = {}
 
@@ -332,7 +333,7 @@ function BiomeLighting.start(player)
 	end
 	state.Started = true
 	state.Player = player
-	state.Mobile = Scenery.isMobile(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled)
+	state.Mobile = DeviceProfile.fromServices(UserInputService, nil, nil).Quality == "Low" -- selecteur unique
 	local okService, lighting = pcall(function()
 		return game:GetService("Lighting")
 	end)
