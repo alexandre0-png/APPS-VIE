@@ -78,6 +78,8 @@ function Payout.compute(cfg, st, req, now: number)
 	-- exploration : une seule récompense par point d'intérêt
 	local oneTime = model.oneTimePerContent == true
 	local alreadySeen = st.seenC[req.content] == true
+	local trackContent = oneTime or model.firstOnContent > 0 -- ids de match (bataille) : jamais mémorisés
+	local contentFull = count(st.seenC) >= MAX_SEEN_CONTENT
 	local base = 0
 	if not (oneTime and alreadySeen) then
 		base = Rewards.payout(req.activity, difficulty, factor)
@@ -103,7 +105,7 @@ function Payout.compute(cfg, st, req, now: number)
 		if not st.seenA[req.activity] then
 			firstTime += model.firstTime
 		end
-		if not alreadySeen then
+		if not alreadySeen and not contentFull then
 			firstTime += math.floor(model.min * model.firstOnContent)
 		end
 	end
@@ -119,7 +121,7 @@ function Payout.compute(cfg, st, req, now: number)
 			table.remove(kept, 1)
 		end
 		st.seenA[req.activity] = true
-		if count(st.seenC) < MAX_SEEN_CONTENT then
+		if oneTime or (trackContent and not contentFull) then
 			st.seenC[req.content] = true
 		end
 	end
@@ -161,7 +163,7 @@ function Payout.splitGrants(paid, amounts, activity: string, txId: string?)
 		table.insert(out, { reason = activity, amounts = m, txId = txId })
 	end
 	if ft > 0 then
-		table.insert(out, { reason = "first_time", amounts = { coins = ft }, txId = if txId then string.sub(txId, 1, 58) .. ":ft" else nil })
+		table.insert(out, { reason = "first_time", amounts = { coins = ft }, txId = if txId then string.sub(txId, 1, 61) .. ":ft" else nil })
 	end
 	return out
 end

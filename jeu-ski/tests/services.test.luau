@@ -262,6 +262,24 @@ do
 	Payout.compute(pcfg, ex, rq, 100)
 	local second = Payout.compute(pcfg, ex, rq, 200)
 	check("exploration déjà visitée : aucun versement", #Payout.splitGrants(second, second.amounts, "exploration", nil) == 0)
+	-- ids de match (bataille) : jamais mémorisés ; contenu plein : plus de prime de piste
+	local bs = Payout.newState()
+	for i = 1, 600 do
+		Payout.compute(pcfg, bs, { activity = "battle", difficulty = 0, factor = 0, result = "finish", content = "match:" .. i, durationSec = 60 }, 100 + i)
+	end
+	check("batailles : seenC non rempli par les ids de match", next(bs.seenC) == nil)
+	local full = Payout.newState()
+	for i = 1, 400 do
+		full.seenC["x" .. i] = true
+	end
+	local fp = Payout.compute(pcfg, full, { activity = "race", difficulty = 0, factor = 0, result = "finish", content = "nouveau", durationSec = 60 }, 100)
+	check("contenu plein : pas de prime de piste ni d'enregistrement", fp ~= nil and fp.firstTime == cfg.Rewards.Activities.race.firstTime and full.seenC.nouveau == nil)
+	local fe = Payout.compute(pcfg, full, { activity = "exploration", difficulty = 0, factor = 0, result = "finish", content = "poi1", durationSec = 60 }, 100)
+	check("exploration toujours mémorisée même si plein", fe ~= nil and full.seenC.poi1 == true)
+	-- txId de la prime : 64 caractères au plus, préfixe de 61
+	local long = string.rep("a", 64)
+	local split = Payout.splitGrants({ amounts = { coins = 300 }, firstTime = 100 }, { coins = 300 }, "race", long)
+	check("txId first_time <= 64 car., préfixe 61", split[2] ~= nil and #split[2].txId == 64 and string.sub(split[2].txId, 1, 61) == string.sub(long, 1, 61))
 	-- raison first_time
 	local ReasonTable = require("../src/ServerScriptService/Economy/ReasonTable")
 	local reasons = ReasonTable.build(cfg.Economy, cfg.Rewards, require("../src/ReplicatedStorage/Config/Products"))

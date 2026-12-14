@@ -484,8 +484,18 @@ local function loadProgression(failReason, xpMult)
 	local env = {
 		game = {
 			GetService = function(_, name)
+				if name == "Players" then
+					-- PlayerRemoving (libération du verrou par joueur, ajouté en 63600333) : signal factice
+					return { PlayerRemoving = { Connect = function() end } }
+				end
 				assert(name == "ReplicatedStorage", name)
 				return RS
+			end,
+		},
+		-- verrou par joueur : task.wait ne doit jamais être atteint dans ces tests (un seul rapport à la fois)
+		task = {
+			wait = function()
+				error("task.wait inattendu : verrou par joueur non libéré")
 			end,
 		},
 		script = scriptNode,
@@ -556,7 +566,9 @@ H.test("Progression.reportActivity réel : txId long tronqué à 64, ':ft' <= 64
 	local P, player, _, calls = loadProgression()
 	H.ok(P.reportActivity(player, req("race", { txId = string.rep("a", 80) })).ok)
 	H.eq(#calls[1].txId, 64)
-	H.eq(#calls[2].txId, 61)
+	-- correction tour 2 (63600333) : préfixe 61 + ":ft" = 64 au plus, toujours distinct du txId principal
+	H.ok(#calls[2].txId <= 64 and string.sub(calls[2].txId, -3) == ":ft", "txId first_time")
+	H.ok(calls[2].txId ~= calls[1].txId, "distinct")
 end)
 
 H.test("Progression.reportActivity réel : versement principal en échec -> état anti-farm NON enregistré", function()
@@ -568,20 +580,22 @@ H.test("Progression.reportActivity réel : versement principal en échec -> éta
 	H.eq(calls[#calls].reason, "first_time", "premières fois toujours dues au réessai")
 end)
 
-H.known("Progression", "[DÉFAUT] first_time en échec alors que l'activité est versée : premières fois perdues (init.luau:135-143)", function()
-	local P, player, data, calls = loadProgression({ first_time = 1 })
+H.test("Progression.reportActivity réel : first_time en échec -> prime en attente, versée une seule fois au rapport suivant", function()
+	local P, player, data, _, store = loadProgression({ first_time = 1 })
 	local r = P.reportActivity(player, req("race", { txId = "race:R1:42" }))
 	H.ok(r.ok, "versement partiel accepté")
-	-- état enregistré (seenA.race = true) alors que les 225 pièces de premières fois n'ont jamais été créditées
-	local r2 = P.reportActivity(player, req("race", { txId = "race:R2:42" }))
-	H.ok(r2.ok)
-	local ft = 0
-	for _, c in calls do
-		if c.reason == "first_time" then
-			ft += 1
+	local c1 = store.p.wallet.coins
+	-- correction attendue (63600333) : prime en attente (pendingFirst) reprise au rapport suivant, une seule fois
+	H.ok(P.reportActivity(player, req("race", { txId = "race:R2:42" })).ok)
+	H.ok(next(data.progression.pendingFirst or {}) == nil, "prime en attente versée")
+	local earnedFirst = 0
+	for _, e in store.p.economy.journal do
+		if e.reason == "first_time" and e.got and (e.got.coins or 0) > 0 then
+			earnedFirst += 1
 		end
 	end
-	H.ok(ft >= 3 or not data.progression.af.seenA.race, "premières fois définitivement perdues après un échec transitoire")
+	H.eq(earnedFirst, 1, "premières fois versées exactement une fois")
+	H.ok(store.p.wallet.coins > c1, "solde crédité")
 end)
 
 H.known("Progression", "[DÉFAUT] activité en échec mais first_time versé : répétition comptée, pièces/jetons/réputation d'activité perdus (init.luau:135-143)", function()
