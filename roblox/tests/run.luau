@@ -3350,7 +3350,7 @@ do
 	end
 	check("Icônes : ni « ♻ » ni « 🔄 » dans les scripts (" .. table.concat(bad, ",") .. ")", #bad == 0)
 	local client = fs.readFile("roblox/src/StarterPlayerScripts/Client.client.lua")
-	check("Icônes : échange des doublons = ⭐ « Échanger » (bouton, titre), renaissance = 🌅, menu Plus = ⚙️", client:find('icon = "⭐", title = "Échanger les doublons', 1, true) ~= nil and client:find('btn = "Échanger "', 1, true) ~= nil and client:find('icon = "🌅", title = "Renaissance"', 1, true) ~= nil and fs.readFile("roblox/src/ReplicatedStorage/UiStyle.lua"):find('{ key = "more", icon = "⚙️", word = "Plus" }', 1, true) ~= nil)
+	check("Icônes : échange des doublons = ⭐ « Échanger » (bouton, titre), renaissance = 🌅, menu Plus = icône image", client:find('icon = "⭐", title = "Échanger les doublons', 1, true) ~= nil and client:find('btn = "Échanger "', 1, true) ~= nil and client:find('icon = "🌅", title = "Renaissance"', 1, true) ~= nil and fs.readFile("roblox/src/ReplicatedStorage/UiStyle.lua"):find('{ key = "more", icon = "", word = "Plus", iconKey = "ui_etoile" }', 1, true) ~= nil) -- retour Studio : menu Plus = icône en image (l'emoji ⚙️ s'affichait « ▯ »)
 end
 
 -- Progression de la base : niveaux, points par rareté ---------------------------------------------------------------------------------
@@ -6011,8 +6011,13 @@ do
 		check("Bannière de zone (refonte v3) : titre seul, sans sous-titre ni distance (« m de ta base » absent)", findText("m de ta base") == nil)
 		RT.actions.ChipeClose(nil, RT.env.Enum.UserInputState.Begin)
 		RT.step(0.5)
-		local dexIcon = findText("📖")
-		RT.fire(dexIcon and dexIcon.Parent or nil, "Activated")
+		local dexBtn = nil -- retour Studio : le rail n'a plus d'emoji (icônes en image) : bouton trouvé par son nom
+		for _, o in ipairs(RT.all) do
+			if rawget(o, "__props").Name == "Nav_dex" then
+				dexBtn = o
+			end
+		end
+		RT.fire(dexBtn, "Activated")
 		RT.step(1)
 		local sawTabs = findText("Titres") ~= nil and findText("Boosts") ~= nil and findText("Index") ~= nil and findText("Œufs") ~= nil
 		check("Inventaire : onglets Œufs, Pets, Boosts, Titres, Index, Succès" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), sawTabs and #RT.errors == 0)
@@ -11726,7 +11731,7 @@ end)()
 	end }
 	luau.load(fs.readFile("roblox/tests/graphics.luau"), { debugName = "graphics" })()(env)
 	-- Graphismes 4 à 6 (halos d'œufs, effets d'éclosion, style d'interface) : aussi lançables seuls (run_eggaura.py, ...).
-	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "refonte_ui", "loading", "monde", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20", "garde_echelle" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
+	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "refonte_ui", "retour_studio", "loading", "monde", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20", "garde_echelle" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

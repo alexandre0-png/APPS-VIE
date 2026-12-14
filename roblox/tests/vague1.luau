@@ -210,8 +210,9 @@ return function(env)
 	check("Serveur : victimCtx et worldOf lisent la porte (lockUntil) ; message d'échec « door » pour les deux joueurs ; texte du Corbeau « doorClosed »",
 		T.main:find("doorUntil = doorLeft > 0", 1, true) ~= nil and T.main:find("doorClosed = (vs.lockUntil or 0) > os.clock()", 1, true) ~= nil and T.main:find('reason == "door"', 1, true) ~= nil and T.main:find("doorClosed = \"🔒", 1, true) ~= nil)
 	T.client = T.src("StarterPlayerScripts/Client.client.lua")
-	check("Client : bouton de porte à 3 états lisibles (FERMÉE / recharge / Fermer), masqué sous protection débutant, le bouton PvP prend sa place",
-		T.client:find("Porte FERMÉE", 1, true) ~= nil and T.client:find("doorBtn.Visible = not newbie", 1, true) ~= nil and T.client:find("newbieBtn.Position = UDim2.fromOffset(0, newbie and 0 or 42)", 1, true) ~= nil)
+	-- retour Studio : la fin de la protection débutant n'est plus une bulle permanente du HUD, elle est rangée dans « Plus »
+	check("Client : bouton de porte à 3 états lisibles (FERMÉE / recharge / Fermer), masqué sous protection débutant ; fin de protection dans « Plus »",
+		T.client:find("Porte FERMÉE", 1, true) ~= nil and T.client:find("doorBtn.Visible = not newbie", 1, true) ~= nil and T.client:find('title = "Protection débutant"', 1, true) ~= nil)
 	T.s.data.newbieOff = true
 	T.s.data.played = 1e6
 	T.s.lockUntil, T.s.lockReadyAt = 0, 0

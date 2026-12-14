@@ -12,6 +12,13 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0novodecies. Retour Studio « interface 6,5/10 » (2026-12-14) : rien n'a été vu dans Studio
+- [ ] **Plus d'étiquette « Blender N/M »** en bas à gauche (jeu et hub, même en Studio) ; le rapport des modèles reste dans l'Output (lignes `[Assets]`).
+- [ ] **Boutique** (PC 1920×1080 et téléphone en paysage) : titre « Boutique » entier sous la barre Roblox ; 4 onglets texte (Œufs · Améliorer · Robux · Passe) ; onglet Robux = une rangée de petites puces (Créatures, Boosts, Pièces, Base, Combat, Packs, Apparences) puis des cartes 2 par ligne (icône, nom, prix en gros, bouton « Acheter ») ; la fenêtre ne déborde pas (défilement à l'intérieur). Filtre « Base » : carte « Protections » qui ouvre le comptoir. Les achats du passe sont dans l'onglet Passe. Fais au moins un achat test (fiche puis invite Roblox).
+- [ ] **Plus aucun carré vide « ▯ »** : HUD, rail (icônes en image), boutique, menus, panneaux du hub, étiquettes au-dessus des pets ; la croix rouge de fermeture est dessinée. Si un symbole manque à un endroit qui en a besoin (ex. une étoile de rareté devenue « * »), envoie une capture.
+- [ ] **HUD sous la barre Roblox** (menu, chat, micro) sur PC et téléphone : compteur de pièces, vitesse, carte d'objectif (« Étape n/5 », « Passer ») sans chevauchement. La bulle verte « Je suis prêt pour le PvP » n'est plus à l'écran : elle est dans **Plus > Protection débutant > Terminer** (compte neuf).
+- [ ] **Hub** : les 3 panneaux (« Lancer une partie », « Comment jouer », « Rejoindre des amis ») sont petits (12×6 studs), à hauteur des yeux, tournés vers l'arrivée, lisibles de près et ne passent plus sous le HUD. Dis-moi si l'un est mal placé (position en studs dans `HubWorld.lua`).
+
 ## 0octodecies. Combat façon Pokémon et écran d'équipe (2026-12-13) : rien n'a été vu dans Studio
 - [ ] **Combat sur PC et sur téléphone** (Studio, Test > Appareil : 1920×1080, iPhone SE, un téléphone en paysage) : les deux pets se font face de près, vus de 3/4, sans tremblement d'écran ; carte adverse en haut à gauche, la tienne en bas à droite (nom, niveau, barre verte/orange/rouge, PV en chiffres) ; 4 gros boutons en grille 2×2 en bas à droite ; message d'une ligne en bas qui s'écrit vite ; petits chiffres de dégâts au-dessus du pet touché ; fin sobre (3 lignes). Note tout texte trop gros ou coupé et tout pet trop grand / trop petit.
 - [ ] **Écran d'équipe** : 3 emplacements, cartes de pets (icône, nom court, niveau, ⚡ puissance), bouton « Auto » qui met les meilleurs ; « Combattre » grisé avec un message d'aide tant que l'équipe est vide.

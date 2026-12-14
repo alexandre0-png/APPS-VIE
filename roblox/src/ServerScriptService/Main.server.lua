@@ -243,7 +243,7 @@ task.spawn(function()
 		local st = K8.Tex.stats()
 		K8.log(("[Textures] %d pièce(s) texturée(s), %d texture(s) distincte(s) (plafond %d), %d vitre(s), %d en couleur seule, %d clé(s) inconnue(s)"):format(st.textured, st.distinct, Config.TEXTURE_OPT.maxDistinct, st.glass, st.colorOnly, st.unknown))
 	end)
-	-- Rapport de chargement : par catégorie (chargés / demandés / en repli) et, pour chaque échec, nom, ID et message ; publié aux clients (touche F3, « Blender N/M »)
+	-- Rapport de chargement : par catégorie (chargés / demandés / en repli) et, pour chaque échec, nom, ID et message ; publié aux clients (imprimé dans l'Output en Studio, aucune étiquette)
 	local lines, loaded, requested = assets.reportLines()
 	-- Hors Studio (sans Config.DEBUG_LOG) : un échec est déjà signalé UNE fois par un warn au chargement (Assets : nom, ID, raison) ; le rapport ne le répète pas.
 	for _, l in ipairs(lines) do

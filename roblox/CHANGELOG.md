@@ -10,6 +10,15 @@ Citation : « Plus les pets sont rares, plus ils rapportent de pièces, plus ils
 2. **Force en combat** : `Battle.STATS[r]`, puissance pv + 3 x attaque + 2 x vitesse strictement croissante, x1,25 au moins ; profils tank / attaquant / rapide / équilibré, écart de 8 à 15 % dans une rareté, le plus fort d'une rareté sous le plus faible de la suivante. Tests « Règle (2) ». Rien d'achetable ne touche ces stats.
 3. **Pièces contre Robux** : tout article payable aux deux est plus cher et plus long en pièces : pour le débutant, temps de gain en pièces entre 4 et 12 fois le « temps Robux » (prix en R$ x `Config.PRICING_REF.secondsPerRobux`, taux du Sac de pièces : 20 min de revenu pour 99 R$ = 12,1 s par R$) ; jamais inatteignable. Les œufs Secret (1 499 R$), Exclusif (3 499 R$) et Divin (6 999 R$) sont vendus en Robux à prix fixe et rareté FIXE ; depuis le lot 18 ils sont GARANTIS (créature choisie avant paiement, `random = false`) ; aucun avantage de combat acheté. Tests « Règle (3) ».
 
+## RETOUR STUDIO « INTERFACE 6,5/10 » (2026-12-14, branche worktree-agent-a196bb9c659f9d643) : rien n'a été vu dans Studio
+
+- **Étiquette « Blender N/M » supprimée** (jeu et hub, Studio compris) : `AssetReportUi` ne crée plus aucune interface ; résumé imprimé dans l'Output seulement si `DebugLog` est actif.
+- **Boutique refaite (présentation seule)** : 4 onglets max (Œufs · Améliorer · Robux · Passe, `ShopView.TABS`), plus de bandeau « R$ Boutique Robux » ni de grands boutons de catégorie ; Robux = pastilles de filtre discrètes (`ShopView.filters`, saison exclue, aucun doublon) + grille de cartes 2 colonnes (`ShopView.gridCard` : icône, nom <= 20 caractères, prix, bouton 44 px). Carte « Protections » dans le filtre Base, qui ouvre le comptoir. API d'achat, `Shop.catalog`, ids et reçus inchangés.
+- **Glyphes** : `UiStyle.safeText` / `guardGlyphs` (texte et changements de texte sous PlayerGui et workspace, jeu et hub) ne gardent que lettres, chiffres, ponctuation et ✓ › ‹ ; emojis retirés des sources UI, icônes du rail en ImageLabel (IconKeys), pièce dessinée (CoinIcon), croix de fermeture dessinée (2 cadres « Cross »).
+- **HUD sous la barre Roblox** : `ScreenInsets = CoreUISafeInsets`, `Layout.topPad` (58 px moins la découpe déjà appliquée), mise en page sur `AbsoluteSize` ; petit écran (< 470 px) : vitesse à côté des pièces ; outils de base placés par `Layout.tools`. Bulle « Je suis prêt pour le PvP » déplacée dans Plus (« Protection débutant »).
+- **Hub** : panneaux 12 x 6 studs, texte 22/18 px fixe (plus de TextScaled), tournés vers le point d'apparition, `MaxDistance` 60, 3 lignes courtes.
+- Tests : `tests/retour_studio.luau` (+ `run_retour_studio.py`), dont un scan des textes UI interdisant tout glyphe hors liste sûre.
+
 ## TAILLE DES PETS, PARC DES PETS, ŒUFS DU CARROUSEL (2026-12-13, branche worktree « lot taille ») : rien n'a été vu dans Studio
 
 Retour de test Studio : « les animaux sont encore beaucoup trop grands » (hors maison), « des pets à l'intérieur de la maison », « les œufs du carrousel sont des sphères ».

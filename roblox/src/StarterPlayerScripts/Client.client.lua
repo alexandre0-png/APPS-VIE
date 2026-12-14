@@ -75,6 +75,42 @@ function L10.iconUrl(key)
 	end
 	return nil
 end
+-- Retour Studio : image d'icône (Config.ICONS) posée dans une étiquette, centrée, carrée ; le texte de repli est vidé si l'image existe. Rien sinon.
+function L10.iconImage(label, key, later)
+	local url = key and L10.iconUrl(key) or nil
+	if not url then
+		if key and not later and L10.UiStyle.icon(Config, key) then -- icônes publiées par le serveur après le chargement : on attend l'attribut (rail persistant)
+			task.spawn(function()
+				local folder = ReplicatedStorage:WaitForChild("Icons", 60)
+				if folder and label.Parent then
+					local conn
+					conn = folder:GetAttributeChangedSignal(key):Connect(function()
+						conn:Disconnect()
+						if label.Parent then
+							L10.iconImage(label, key, true)
+						end
+					end)
+					if L10.iconUrl(key) then
+						conn:Disconnect()
+						L10.iconImage(label, key, true)
+					end
+				end
+			end)
+		end
+		return nil
+	end
+	label.Text = ""
+	local im = Instance.new("ImageLabel")
+	im.Name = "IconImage"
+	im.BackgroundTransparency = 1
+	im.AnchorPoint = Vector2.new(0.5, 0.5)
+	im.Position = UDim2.fromScale(0.5, 0.5)
+	im.Size = UDim2.fromScale(1, 1)
+	im.ScaleType = Enum.ScaleType.Fit
+	im.Image = url
+	im.Parent = label
+	return im
+end
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RState, RNotify, RHatch, RAction = Remotes:WaitForChild("State"), Remotes:WaitForChild("Notify"), Remotes:WaitForChild("Hatch"), Remotes:WaitForChild("Action")
 local RTop = Remotes:WaitForChild("Top")
@@ -261,7 +297,13 @@ local function glossy(obj, kind, radius, thickness)
 	return st
 end
 
-local gui = make("ScreenGui", { Name = "ChipeUI", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets }, player:WaitForChild("PlayerGui"))
+-- Retour Studio : CoreUISafeInsets (et non DeviceSafeInsets) : tout le HUD et les fenêtres passent SOUS la barre Roblox (menu, chat, micro), jamais dessous.
+local gui = make("ScreenGui", { Name = "ChipeUI", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = false, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets }, player:WaitForChild("PlayerGui"))
+-- Retour Studio : glyphes sûrs seulement (emojis et symboles inconnus de la police : « ▯ ») dans toute l'interface et les étiquettes du monde.
+L10.UiStyle.guardGlyphs(player:WaitForChild("PlayerGui"))
+task.defer(function()
+	L10.UiStyle.guardGlyphs(workspace)
+end)
 
 -- HUD fixe : conteneur mis à l'échelle (téléphone, tablette, PC) dont tous les éléments sont ancrés aux bords (voir Layout.lua, testé).
 -- Les menus (panneau, éclosion) restent hors du conteneur : ils sont temporaires et s'adaptent à l'écran en fractions.
@@ -275,13 +317,20 @@ local function pill(y, icon, tint)
 	make("UIStroke", { Color = tint, Thickness = 2, Transparency = 0.15 }, f)
 	make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(34, 88, 58), Color3.fromRGB(10, 30, 20)), Rotation = 90 }, f)
 	local scale = make("UIScale", { Scale = 1 }, f)
-	text(f, { Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(38, 52), Text = icon, TextSize = 28 })
+	if icon == "coin" then -- retour Studio : pièce DESSINÉE (CoinIcon) au lieu de l'emoji 🪙 (affiché « ▯ »)
+		local ci = CoinIcon.build(f, 1, 38)
+		if ci then
+			ci.Position = UDim2.fromOffset(8, 7)
+		end
+	else
+		text(f, { Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(38, 52), Text = icon, TextSize = 28, TextColor3 = tint })
+	end
 	local big = text(f, { Position = UDim2.fromOffset(50, 4), Size = UDim2.new(1, -56, 0, 28), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 24, Text = "0", TextStrokeTransparency = 0.6 })
 	local small = text(f, { Position = UDim2.fromOffset(50, 31), Size = UDim2.new(1, -56, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 13, TextColor3 = COL.muted, Text = "" })
 	return big, small, scale, f
 end
-local coinsBig, coinsSmall, coinsScale, coinsFrame = pill(8, "🪙", COL.yellow)
-local speedBig, speedSmall, _, speedFrame = pill(66, "⚡", Color3.fromRGB(110, 190, 255))
+local coinsBig, coinsSmall, coinsScale, coinsFrame = pill(8, "coin", COL.yellow)
+local speedBig, speedSmall, _, speedFrame = pill(66, "»", Color3.fromRGB(110, 190, 255))
 hudParts.pillCoins, hudParts.pillSpeed = coinsFrame, speedFrame
 speedSmall.Text = "VITESSE"
 
@@ -312,7 +361,7 @@ local function refreshHp()
 		return
 	end
 	hpFrame.Visible = hp < maxHp
-	hpText.Text = "❤ " .. hp .. "/" .. maxHp
+	hpText.Text = "PV " .. hp .. "/" .. maxHp
 	TweenService:Create(hpFill, TweenInfo.new(0.25), { Size = UDim2.fromScale(math.clamp(hp / maxHp, 0, 1), 1) }):Play()
 end
 player:GetAttributeChangedSignal("Hp"):Connect(refreshHp)
@@ -870,17 +919,21 @@ local function showIntro()
 end
 
 ---------------------------------------------------------------- Panneaux
-local panelFrame = make("Frame", { Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.8), BackgroundColor3 = COL.bg, Visible = false, ZIndex = 20 }, gui)
+-- Retour Studio : fenêtre <= 70 % x 80 % de la zone sûre (bureau), 92 % x 88 % (téléphone), centrée SOUS la barre Roblox (ScreenInsets), défilement interne.
+L15.touchOnly = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+L15.modalFrac = L15.touchOnly and L10.UiStyle.MODAL.phone or L10.UiStyle.MODAL.desk
+local panelFrame = make("Frame", { Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(L15.modalFrac[1], L15.modalFrac[2]), BackgroundColor3 = COL.bg, Visible = false, ZIndex = 20 }, gui)
 -- polish : ZIndex 20 : le menu passe au-dessus des widgets du HUD posés dans le même ScreenGui (barre du boss 8, carte d'éclosion 10)
 corner(panelFrame, L10.UiStyle.RADIUS.panel)
 make("UISizeConstraint", { MaxSize = Vector2.new(560, 470) }, panelFrame)
 make("UIStroke", { Color = COL.panel, Thickness = L10.UiStyle.STROKE.panel }, panelFrame)
 L10.shadow(panelFrame, "panel") -- graphismes 6 : même cadre (coins, bordure, ombre) pour tous les panneaux : boutique, calendrier, bestiaire, bonus, kiosque, menu
 local titleLbl = text(panelFrame, { Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -70, 0, 34), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.title, Font = L10.UiStyle.font(Enum, "title"), Text = "" })
-local closeBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 4), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = COL.panel, Text = "✕", Font = FONT, TextSize = 18, TextColor3 = COL.text }, panelFrame)
+local closeBtn = make("TextButton", { Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 4), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = COL.panel, Text = "", Font = FONT, TextSize = 18, TextColor3 = COL.text }, panelFrame)
 local closeStyle = glossy(closeBtn, "close", 12, 3)
-if closeStyle then
-	closeBtn.TextColor3 = closeStyle.text
+-- Retour Studio : croix DESSINÉE (deux barres tournées), plus de glyphe « ✕ » (affiché « ▯ » par la police).
+for _, rot in ipairs({ 45, -45 }) do
+	make("Frame", { Name = "Cross", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(20, 4), Rotation = rot, BorderSizePixel = 0, BackgroundColor3 = closeStyle and closeStyle.text or COL.text, ZIndex = closeBtn.ZIndex + 1, Active = false }, closeBtn)
 end
 corner(closeBtn, 22) -- lot 26 (P4-6) : 44 px (était 34)
 pressFx(closeBtn)
@@ -977,7 +1030,7 @@ local function avgInc(tier)
 end
 
 local tabsDef = {
-	shop = { { "eggs", "🥚 Œufs" }, { "up", "⬆️ Améliorer" }, { "robux", "R$ Robux" }, { "pass", "🏅 Passe" } }, -- refonte v3 : onglet Robux évident (R$), libellés courts -- lot 16 : boutique R$ (8 catégories) et vrai passe de combat
+	shop = L15.ShopView.TABS, -- retour Studio : 4 onglets texte seul (Œufs · Améliorer · Robux · Passe), aucun emoji -- lot 16 : boutique R$ et vrai passe de combat
 	dex = { { "eggs", "🥚 Œufs" }, { "pets", "🐾 Pets" }, { "boosts", "⚡ Boosts" }, { "titles", "🏷 Titres" }, { "col", "📖 Index" }, { "ach", "🏅 Succès" } },
 	quests = { { "story", "📜 Histoire" }, { "puzzle", "🔮 Énigme" }, { "daily", "🎯 Quotidiennes" } },
 	bonus = { { "daily", "🎁 Bonus" }, { "cal", "📅 Calendrier" }, { "agenda", "📆 Agenda" }, { "act", "🗺️ Activités" } }, -- lot 23 : activités (coffres, boss, couveuse) ; -- lot 9b : calendrier des œufs sur 30 jours ; agenda : événements et récompenses à venir
@@ -1002,15 +1055,6 @@ function L15.shopProfile()
 	local l = type(state.l16) == "table" and state.l16 or {}
 	local se = type(l.season) == "table" and l.season or {}
 	return { passes = type(l.owned) == "table" and l.owned or state.passes or {}, once = type(l.once) == "table" and l.once or {}, season = { cur = se.cur or 0, premium = se.premium, plus = se.plus }, open = type(l.open) == "table" and l.open or nil }
-end
-local function iconOf(key)
-	local info = L15.ShopInfo[key]
-	local e = info and Config.iconFallback(info.icon) or ""
-	if e == "" then
-		local def = Config.PRODUCTS[key] or Config.PASSES[key]
-		e = def and def.emoji or "🛒"
-	end
-	return e
 end
 function L15.openCard(key)
 	if not (panel and panel.name == "shop") then
@@ -1069,7 +1113,7 @@ function L15.renderHub()
 		local b = make("TextButton", { Name = "Hub_" .. h.key, LayoutOrder = i, Selectable = true, BackgroundColor3 = COL.panel, Text = "", AutoButtonColor = true }, grid)
 		corner(b, L10.UiStyle.RADIUS.card)
 		pressFx(b)
-		text(b, { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 4), Text = h.icon, TextSize = 24 })
+		L10.iconImage(text(b, { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 4), Text = h.icon, TextSize = 24 }), h.iconKey)
 		text(b, { Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 38), Text = h.word, TextSize = L10.UiStyle.TEXT.button })
 		local ready = h.key == "bonus" and state and (state.dailyReady or (type(state.cal) == "table" and state.cal.canToday == true) or (L15.claimable ~= nil and L15.claimable(state)))
 		if ready then
@@ -1080,10 +1124,75 @@ function L15.renderHub()
 		end)
 	end
 end
+-- Retour Studio : grille de cartes 2 colonnes (icône, nom <= 20 caractères, prix en gros, bouton 44 px). Rendu dans `parent` (le défilement du panneau).
+-- cards = modèles ShopView.gridCard (ou PROTECT_CARD) ; onPick(card) appelé au bouton. Retourne le cadre de la grille.
+function L15.cardGrid(cards, onPick)
+	local CD = L15.ShopView.CARD
+	local grid = make("Frame", { Name = "ShopGrid", Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, scroll)
+	make("UIGridLayout", { CellSize = UDim2.new(1 / CD.cols, -CD.gap, 0, CD.h), CellPadding = UDim2.fromOffset(CD.gap, CD.gap), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+	for i, c in ipairs(cards) do
+		local f = make("Frame", { Name = "Card_" .. tostring(c.key), LayoutOrder = i, BackgroundColor3 = COL.panel }, grid)
+		corner(f, L10.UiStyle.RADIUS.card)
+		make("UIStroke", { Color = c.owned and COL.dis or COL.bg, Thickness = 2 }, f)
+		local tile = make("Frame", { Name = "IconTile", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(CD.icon, CD.icon), BackgroundColor3 = COL.bg, BackgroundTransparency = 0.3 }, f)
+		corner(tile, L10.UiStyle.RADIUS.icon)
+		local url = c.iconKey and L10.iconUrl(c.iconKey) or nil
+		if url then
+			make("ImageLabel", { Name = "CardIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(0.88, 0.88), Position = UDim2.fromScale(0.06, 0.06), Image = url, ScaleType = Enum.ScaleType.Fit }, tile)
+		else -- image non publiée : pièce dessinée (aucun glyphe)
+			local ci = CoinIcon.build(tile, 1, CD.icon - 12)
+			if ci then
+				ci.Position = UDim2.fromOffset(6, 6)
+			end
+		end
+		text(f, { Name = "CardName", Position = UDim2.fromOffset(6, CD.icon + 12), Size = UDim2.new(1, -12, 0, 20), Text = c.title, TextSize = CD.nameText, TextColor3 = COL.text, TextTruncate = Enum.TextTruncate.AtEnd })
+		text(f, { Name = "CardPrice", Position = UDim2.fromOffset(6, CD.icon + 33), Size = UDim2.new(1, -12, 0, 26), Text = c.price, TextSize = c.owned and CD.nameText or CD.priceText, TextColor3 = c.owned and COL.muted or COL.yellow, Font = L10.UiStyle.font(Enum, "title"), TextTruncate = Enum.TextTruncate.AtEnd })
+		local b = make("TextButton", { Name = "CardBuy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, CD.button), Selectable = true, Text = c.btn, Font = FONT, TextSize = L10.UiStyle.TEXT.heading, AutoButtonColor = true, BackgroundColor3 = c.owned and COL.dis or COL.green, TextColor3 = c.owned and COL.disText or COL.dark }, f)
+		corner(b, L10.UiStyle.RADIUS.button)
+		pressFx(b)
+		b.Activated:Connect(function()
+			onPick(c)
+		end)
+	end
+	return grid
+end
+-- Retour Studio : filtres discrets (puces) de l'onglet Robux : une rangée défilante, libellés courts, zone d'appui 44 px. Plus de doublon « Passe de combat ».
+function L15.filterChips()
+	local F = L15.ShopView.FILTER
+	local row = make("ScrollingFrame", { Name = "ShopFilters", Size = UDim2.new(1, -8, 0, F.h + 6), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.X, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.X }, scroll)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, L10.UiStyle.SPACING.sm), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }, row)
+	for i, flt in ipairs(L15.ShopView.filters(Config.SHOP_CATEGORIES)) do
+		local on = panel.cat == flt.key
+		local b = make("TextButton", { Name = "Filter_" .. flt.key, LayoutOrder = i, Selectable = true, Size = UDim2.fromOffset(0, F.h), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = on and COL.yellow or COL.bg, BackgroundTransparency = on and 0 or 0.2, Text = flt.label, Font = FONT, TextSize = F.text, TextColor3 = on and COL.dark or COL.muted }, row)
+		make("UIPadding", { PaddingLeft = UDim.new(0, F.padX), PaddingRight = UDim.new(0, F.padX) }, b)
+		corner(b, F.h // 2)
+		if not on then
+			make("UIStroke", { Color = COL.panel, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+		end
+		pressFx(b)
+		b.Activated:Connect(function()
+			panel.cat, panel.card = flt.key, nil
+			render()
+		end)
+	end
+	return row
+end
+-- Cartes d'une catégorie (offres visibles de Shop.visibleOffers), modèles ShopView.gridCard.
+function L15.catCards(catKey)
+	local groups = L15.Shop.visibleOffers(L15.shopProfile(), Config, state.restricted ~= false, L15.ShopInfo)
+	local cards = {}
+	for _, g in ipairs(groups) do
+		if g.key == catKey then
+			for _, o in ipairs(g.offers) do
+				cards[#cards + 1] = L15.ShopView.gridCard(o, L15.ShopInfo[o.key], L15.Shop.OWNED_LABEL)
+			end
+		end
+	end
+	return cards
+end
 function L15.renderRobux()
 	local Shop = L15.Shop
 	local restricted = state.restricted ~= false
-	panel.cat = panel.cat or "eggs"
 	if panel.card then
 		local c = Shop.card(Config, L15.ShopInfo, L15.shopProfile(), panel.card, restricted)
 		if not c or c.state == "hidden" then
@@ -1092,11 +1201,15 @@ function L15.renderRobux()
 			return L15.renderEggChoice(c) -- lot 18 : œuf garanti : écran de choix de la créature
 		else
 			local key = c.key
-			addRow({ icon = "◀", title = "Retour : " .. (Shop.categoryTitle(panel.cat) or "Boutique"), desc = "", btn = "Retour", btnColor = COL.panel, btnText = COL.text, onClick = function()
+			local fromPass = panel.cat == L15.ShopView.PASS_CAT
+			addRow({ icon = "‹", title = "Retour : " .. (fromPass and "Passe" or (Shop.categoryTitle(panel.cat) or "Boutique")), desc = "", btn = "Retour", btnColor = COL.panel, btnText = COL.text, onClick = function()
 				panel.card = nil
+				if fromPass then
+					panel.tab = "pass" -- les achats du passe se consultent depuis l'onglet Passe (plus de doublon dans les filtres)
+				end
 				render()
 			end })
-			addRow({ icon = iconOf(key), title = c.title, desc = c.def, btn = L15.ShopView.buyLabel(c), btnColor = c.owned and COL.dis or COL.green, onClick = (not c.owned) and function()
+			addRow({ iconKey = L15.ShopInfo[key] and L15.ShopInfo[key].icon or nil, icon = "", title = c.title, desc = c.def, btn = L15.ShopView.buyLabel(c), btnColor = c.owned and COL.dis or COL.green, onClick = (not c.owned) and function()
 				RAction:FireServer("shopBuy", key) -- le serveur vérifie (place, possession, PolicyService) AVANT l'invite Roblox, qui affiche et confirme le prix
 			end or nil })
 			for _, note in ipairs(L15.ShopView.cardNotes(c)) do -- lot 18 : fiche détaillée, contenu exact (« Tu reçois »), aucune probabilité
@@ -1105,57 +1218,27 @@ function L15.renderRobux()
 			return
 		end
 	end
-	-- refonte v3 : en-tête doré « R$ Boutique Robux » (on sait tout de suite qu'on est dans la boutique en Robux)
-	local head = make("Frame", { Size = UDim2.new(1, -8, 0, 48), BackgroundColor3 = COL.yellow }, scroll)
-	corner(head, L10.UiStyle.RADIUS.card)
-	text(head, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, Text = L15.ShopView.ROBUX_HEAD, TextSize = L10.UiStyle.TEXT.heading, TextColor3 = COL.dark, Font = L10.UiStyle.font(Enum, "title") })
-	-- pastilles des 8 catégories (ordre fixe de Config.SHOP_CATEGORIES)
-	local chips = make("Frame", { Size = UDim2.new(1, -8, 0, 2 * L15.ShopView.CHIP_H + 6), BackgroundTransparency = 1 }, scroll)
-	make("UIGridLayout", { CellSize = UDim2.new(0.25, -6, 0, L15.ShopView.CHIP_H), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, chips)
-	for i, cat in ipairs(Config.SHOP_CATEGORIES) do
-		local on = panel.cat == cat.key
-		local b = make("TextButton", { LayoutOrder = i, BackgroundColor3 = on and COL.yellow or COL.panel, Text = Config.iconFallback(cat.icon) .. " " .. cat.title, Font = FONT, TextColor3 = on and COL.dark or COL.muted }, chips)
-		L10.fit(b, L10.UiStyle.TEXT.tab, 9) -- refonte v3 : pastille bornée (TextScaled seul grossissait sans limite)
-		corner(b, 12)
-		pressFx(b)
-		b.Activated:Connect(function()
-			panel.cat, panel.card = cat.key, nil
-			render()
-		end)
+	panel.cat = L15.ShopView.filterOf(Config.SHOP_CATEGORIES, panel.cat)
+	L15.filterChips()
+	local cards = L15.catCards(panel.cat)
+	if panel.cat == "base" then -- les protections de la base gardent leur comptoir dédié (pièces ou Robux) : une carte y renvoie
+		table.insert(cards, 1, L15.ShopView.PROTECT_CARD)
 	end
-	local groups = Shop.visibleOffers(L15.shopProfile(), Config, restricted, L15.ShopInfo)
-	local list
-	for _, g in ipairs(groups) do
-		if g.key == panel.cat then
-			list = g.offers
-		end
+	if #cards == 0 then
+		addRow({ icon = "", title = L15.ShopView.SOON_TITLE, desc = L15.ShopView.SOON_DESC, btn = "Bientôt", btnColor = COL.dis, btnText = COL.disText })
+		return
 	end
-	if panel.cat == "season" then
-		addRow({ icon = "🏅", title = "Voir le passe de combat", desc = "Paliers, récompenses gratuites et premium, XP de saison.", btn = "Ouvrir", btnColor = COL.green, onClick = function()
-			panel.tab = "pass"
-			RAction:FireServer("seasonView")
-			render()
-		end })
-	end
-	if panel.cat == "base" then -- refonte v3 : les protections de la base ont leur panneau dédié (pièces ou Robux)
-		addRow({ icon = "🛡️", title = "Protections de la base", desc = "Clôture, alarme, caméra… en pièces ou en R$.", btn = "Ouvrir", btnColor = COL.green, onClick = function()
+	L15.cardGrid(cards, function(card)
+		if card.key == L15.ShopView.PROTECT_CARD.key then
 			local ev = ReplicatedStorage:FindFirstChild("OpenProtections")
 			if ev and ev:IsA("BindableEvent") then
 				hidePanel()
 				ev:Fire()
 			end
-		end })
-	end
-	if not list or #list == 0 then
-		addRow({ icon = "🔜", title = L15.ShopView.SOON_TITLE, desc = L15.ShopView.SOON_DESC, btn = "Bientôt", btnColor = COL.dis, btnText = COL.disText })
-		return
-	end
-	for _, o in ipairs(list) do
-		local row = L15.ShopView.listRow(o, L15.ShopInfo[o.key], Shop.OWNED_LABEL) -- lot 18 : plus aucun marqueur de hasard (tout est exact)
-		addRow({ icon = iconOf(o.key), title = row.title, desc = row.desc, btn = row.btn, btnColor = row.owned and COL.dis or COL.yellow, onClick = function()
-			L15.openCard(o.key)
-		end })
-	end
+			return
+		end
+		L15.openCard(card.key)
+	end)
 	addNote(L15.ShopView.LIST_FOOTER)
 end
 L15.EGG_PLACE_NOTE = "Rangé dans ta base, sinon ton sac d'œufs, sinon le coffre de débordement : jamais perdu."
@@ -1170,13 +1253,13 @@ function L15.renderEggChoice(c)
 	-- lot 18 : tout le contenu de l'écran vient de ShopView.eggChoice (pur, testé) ; ce code ne fait que le dessiner
 	local m = L15.ShopView.eggChoice(Config, L15.EggChoice, c, { mode = panel.eggMode, day = type(l.eggDay) == "number" and l.eggDay or (os.time() // 86400), open = l.open, pick = panel.eggPick, battle = L15.BattleData })
 	panel.eggMode, panel.eggPick = m.mode, m.pick
-	addRow({ icon = "◀", title = "Retour : " .. (L15.Shop.categoryTitle(panel.cat) or "Boutique"), desc = "", btn = "Retour", btnColor = COL.panel, btnText = COL.text, onClick = function()
+	addRow({ icon = "‹", title = "Retour : " .. (L15.Shop.categoryTitle(panel.cat) or "Boutique"), desc = "", btn = "Retour", btnColor = COL.panel, btnText = COL.text, onClick = function()
 		panel.card, panel.eggPick = nil, nil
 		render()
 	end })
 	addNote(m.header)
 	for _, x in ipairs(m.modes) do
-		addRow({ icon = x.key == "B" and "⭐" or "📋", title = x.title, desc = x.desc, btn = x.btn, btnColor = x.on and COL.yellow or COL.panel, btnText = x.on and COL.dark or COL.text, onClick = function()
+		addRow({ icon = x.key == "B" and "3" or "...", title = x.title, desc = x.desc, btn = x.btn, btnColor = x.on and COL.yellow or COL.panel, btnText = x.on and COL.dark or COL.text, onClick = function()
 			panel.eggMode, panel.eggPick = x.key, nil
 			render()
 		end })
@@ -1190,7 +1273,7 @@ function L15.renderEggChoice(c)
 	if m.confirm then
 		local cf = m.confirm
 		addNote(cf.receive)
-		addRow({ icon = "🛒", title = "Confirmer l'achat", desc = cf.desc, btn = cf.label, btnColor = COL.green, onClick = function()
+		addRow({ icon = "✓", title = "Confirmer l'achat", desc = cf.desc, btn = cf.label, btnColor = COL.green, onClick = function()
 			RAction:FireServer("eggSelect", { mode = cf.mode, key = cf.key, speciesIdx = cf.speciesIdx }) -- le serveur valide le choix AVANT l'invite Roblox
 		end })
 		if UserInputService.GamepadEnabled and L15.lastRowBtn then
@@ -1253,11 +1336,13 @@ function L15.renderSeason()
 				RAction:FireServer("seasonClaim", { all = true })
 			end })
 		end
-		if not v.premium then
-			addRow({ icon = "🏅", title = "Piste premium", desc = "Voir le passe premium (fiche, contenu, prix).", btn = "Voir", btnColor = COL.yellow, onClick = function()
-				L15.openCard("SeasonPremium")
-			end })
-		end
+	end
+	-- Retour Studio : les achats du passe (premium, complément, +10 paliers) sont ICI, en cartes (plus de filtre « Passe de combat » en doublon dans Robux)
+	local passCards = L15.catCards(L15.ShopView.PASS_CAT)
+	if #passCards > 0 then
+		L15.cardGrid(passCards, function(card)
+			L15.openCard(card.key)
+		end)
 	end
 	for _, r in ipairs(v.rows) do
 		local t = r.tier
@@ -1394,11 +1479,11 @@ function render()
 		if icon then
 			icon.Position = UDim2.fromOffset(8, 6)
 		end
-		text(wf, { Position = UDim2.fromOffset(70, 6), Size = UDim2.new(1, -80, 0, 26), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 18, TextColor3 = COL.yellow, Text = "🪙 " .. fmt(coins()) })
+		text(wf, { Position = UDim2.fromOffset(70, 6), Size = UDim2.new(1, -80, 0, 26), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 18, TextColor3 = COL.yellow, Text = fmt(coins()) .. " pièces" })
 		text(wf, { Position = UDim2.fromOffset(70, 34), Size = UDim2.new(1, -80, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 13, TextColor3 = COL.muted, Text = Config.WEALTH[wt].name })
 	end
 	if panel.name == "shop" and panel.tab == "eggs" then
-		addNote("Achète un œuf : il va directement dans ta base. Voler chez les rivaux est gratuit mais risqué.\n⬆ L'œuf fixe la rareté du pet ; " .. Config.UPGRADE.base .. "% de chances d'une amélioration d'un cran (signalée « AMÉLIORÉ ! »).\n🎪 Offres fixes : rareté et prix affichés avant l'achat, aucun tirage payant.")
+		addNote("L'œuf va dans ta base et fixe la rareté du pet (" .. Config.UPGRADE.base .. " % de chances d'un cran de plus).") -- retour Studio : 2 lignes au plus
 		-- Carrousel d'œufs : l'œuf choisi est mis en avant, les voisins sont plus petits et sombres
 		panel.eggSel = panel.eggSel or Config.carouselDefault(coins())
 		local sel = panel.eggSel
@@ -1421,7 +1506,7 @@ function render()
 			local gloss = make("Frame", { Position = UDim2.fromScale(0.2, 0.12), Size = UDim2.fromScale(0.24, 0.2), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = f.ZIndex + 2 }, egg)
 			make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, gloss)
 			text(f, { Position = UDim2.new(0, 0, 0.58, 0), Size = UDim2.new(1, 0, 0, big and 26 or 20), Text = t.name, TextSize = big and 18 or 13, TextColor3 = t.color, TextStrokeTransparency = 0.3, ZIndex = f.ZIndex + 1 })
-			text(f, { Position = UDim2.new(0, 0, 0.58, big and 28 or 20), Size = UDim2.new(1, 0, 0, big and 22 or 16), Text = "🪙 " .. fmt(Config.EGG_PRICE[tierIdx]), TextSize = big and 14 or 11, TextColor3 = COL.text, ZIndex = f.ZIndex + 1 })
+			text(f, { Position = UDim2.new(0, 0, 0.58, big and 28 or 20), Size = UDim2.new(1, 0, 0, big and 22 or 16), Text = fmt(Config.EGG_PRICE[tierIdx]) .. " pièces", TextSize = big and 14 or 11, TextColor3 = COL.text, ZIndex = f.ZIndex + 1 })
 			if big then
 				text(f, { Position = UDim2.new(0, 0, 1, -30), Size = UDim2.new(1, 0, 0, 22), Text = look and look.name or "", TextSize = 12, TextColor3 = COL.muted, ZIndex = f.ZIndex + 1 })
 			end
@@ -1440,7 +1525,7 @@ function render()
 				render()
 			end)
 		end
-		for _, side in ipairs({ { "◀", -1, 0 }, { "▶", 1, 1 } }) do
+		for _, side in ipairs({ { "‹", -1, 0 }, { "›", 1, 1 } }) do
 			local ab = make("TextButton", { AnchorPoint = Vector2.new(side[3], 0), Position = UDim2.new(side[3], side[3] == 0 and 6 or -6, 0, 86), Size = UDim2.fromOffset(40, 56), Text = side[1], Font = FONT, TextSize = 22, TextColor3 = COL.dark, ZIndex = 9 }, holder)
 			local st = glossy(ab, "options", 14, 3)
 			if st then
@@ -1454,7 +1539,7 @@ function render()
 		end
 		local info = text(holder, { Position = UDim2.fromOffset(12, 218), Size = UDim2.new(1, -24, 0, 40), TextSize = 14, TextWrapped = true, TextColor3 = COL.muted, Font = Enum.Font.Gotham, Text = "Éclot en " .. Config.fmtTime(Config.HATCH[sel] * 0.9 ^ state.up.inc) .. " · ~" .. fmt(avgInc(sel) * state.mult) .. "/s en moyenne\n" .. (Config.eggUpShare(sel, Config.effectiveUp(sel, Config.UPGRADE.base, Config.dexTopTier(state.dex))) > 0 and ("Un pet " .. Config.TIERS[Config.nextLiveTier(sel)].name .. " est possible (pet de rareté supérieure)") or (Config.eggUpShare(sel, Config.UPGRADE.base) > 0 and ("Un pet " .. Config.TIERS[Config.nextLiveTier(sel)].name .. " sera possible une fois cette rareté découverte") or "Rareté fixe")) })
 		info.TextYAlignment = Enum.TextYAlignment.Top
-		local buy = make("TextButton", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.fromOffset(220, 52), Text = "🥚 Acheter  🪙 " .. fmt(Config.EGG_PRICE[sel]), Font = FONT, TextSize = 18, TextColor3 = COL.dark, ZIndex = 9 }, holder)
+		local buy = make("TextButton", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.fromOffset(220, 52), Text = "Acheter · " .. fmt(Config.EGG_PRICE[sel]) .. " pièces", Font = FONT, TextSize = 18, TextColor3 = COL.dark, ZIndex = 9 }, holder)
 		local buyStyle = glossy(buy, "play", 18, 3)
 		if buyStyle then
 			buy.TextColor3 = buyStyle.text
@@ -1958,6 +2043,12 @@ function render()
 		end
 	elseif panel.name == "more" then
 		L15.renderHub() -- refonte v3 : Bonus (calendrier, agenda, activités) et Top, rangés ici pour garder 6 boutons sur le rail
+		if player:GetAttribute("Newbie") == true then -- retour Studio : fin anticipée de la protection débutant (était une bulle verte permanente du HUD)
+			addRow({ icon = "", iconKey = "ui_bouclier", title = "Protection débutant", desc = "Tes œufs ne peuvent pas être volés. Prêt pour le PvP ?", btn = "Terminer", btnColor = COL.yellow, onClick = function()
+				RAction:FireServer("newbieOff")
+				hidePanel()
+			end })
+		end
 		do -- contact:debut (bouton « Bugs et idées » : texte affiché seulement, aucune donnée du joueur, aucun envoi, aucun lien, aucun remote)
 			local open = panel.contact == true
 			addRow({ icon = "🐞", title = Config.CONTACT.title, desc = "Un bug, une idée ? Voici comment nous écrire.", btn = open and "Masquer" or "Afficher", btnColor = COL.green, onClick = function()
@@ -2221,7 +2312,7 @@ end
 -- sa case : même action, même nom « ArenaButton ») · Plus (Bonus et calendrier, Top, réglages). Les autres boutons restent sombres, sans couleur criarde.
 local navDefs = {}
 for _, r in ipairs(L10.UiStyle.RAIL) do
-	navDefs[#navDefs + 1] = { r.key, r.icon, r.word }
+	navDefs[#navDefs + 1] = { r.key, r.icon, r.word, r.iconKey }
 end
 local navBar = make("Frame", { Size = UDim2.fromOffset(Layout.NAV_BUTTON, #navDefs * (Layout.NAV_BUTTON + Layout.NAV_GAP) - Layout.NAV_GAP), BackgroundTransparency = 1 }, hudRoot)
 make("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, Layout.NAV_GAP), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, navBar)
@@ -2237,7 +2328,9 @@ for i, n in ipairs(navDefs) do
 	make("UIStroke", { Color = gold and COL.dark or COL.panel, Thickness = 2 }, b)
 	local navText = gold and COL.dark or COL.text
 	if n[1] ~= "combat" then
-		L10.fit(text(b, { Name = "NavIcon", Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 2), Text = n[2], TextSize = 22, TextColor3 = navText, Font = L10.UiStyle.font(Enum, "title") }), 22, 12)
+		local ni = text(b, { Name = "NavIcon", Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 2), Text = n[2], TextSize = 22, TextColor3 = navText, Font = L10.UiStyle.font(Enum, "title") })
+		L10.fit(ni, 22, 12)
+		L10.iconImage(ni, n[4]) -- retour Studio : icône en image (Config.ICONS), plus d'emoji
 		L10.fit(text(b, { Name = "NavWord", Size = UDim2.new(1, -4, 0, 14), Position = UDim2.fromOffset(2, 33), Text = n[3], TextSize = 11, TextColor3 = navText }), 11, 8)
 	end
 	local dot = make("Frame", { Size = UDim2.fromOffset(13, 13), Position = UDim2.new(1, -14, 0, 1), BackgroundColor3 = COL.red, Visible = false, ZIndex = 5 }, b)
@@ -2286,7 +2379,9 @@ function L15.dockArena()
 		end
 	end
 	btn.Parent = slot
-	L10.fit(text(btn, { Name = "NavIcon", Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 2), Text = "⚔️", TextSize = 22 }), 22, 12)
+	local ni = text(btn, { Name = "NavIcon", Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 2), Text = "", TextSize = 22 })
+	L10.fit(ni, 22, 12)
+	L10.iconImage(ni, "ui_epee") -- retour Studio : épée en image (l'emoji ⚔️ s'affichait « ▯ »)
 	L10.fit(text(btn, { Name = "NavWord", Size = UDim2.new(1, -4, 0, 14), Position = UDim2.fromOffset(2, 33), Text = "Combat", TextSize = 11 }), 11, 8)
 	return true
 end
@@ -2410,7 +2505,7 @@ make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 44)
 L10.fit(offerCard, 14, 10)
 -- lot 26 (P4-6) : ✕ = zone d'appui 44 x 44 (toute la hauteur de la carte, à droite), pastille visible de 26 px conservée (enfant « Face »)
 local offerClose = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(44, 44), BackgroundTransparency = 1, Text = "", ZIndex = 3 }, offerCard)
-corner(make("TextLabel", { Name = "Face", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = COL.panel, Text = "✕", Font = FONT, TextSize = 14, TextColor3 = COL.text, Active = false, ZIndex = 4 }, offerClose), 13)
+corner(make("TextLabel", { Name = "Face", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = COL.panel, Text = "X", Font = FONT, TextSize = 14, TextColor3 = COL.text, Active = false, ZIndex = 4 }, offerClose), 13) -- retour Studio : « X » texte (« ✕ » s'affichait « ▯ »)
 local offerToken, offerShown, offerLast, joinedAt = 0, 0, nil, os.clock()
 L15.OFFER_MIN_PLAY, L15.OFFER_MAX = 600, 1 -- refonte v3 : 10 min de jeu avant toute offre spontanée, 1 par session
 local function hideOffer()
@@ -2535,15 +2630,29 @@ tryOfferLater = tryOffer
 hudParts.objective, hudParts.carry, hudParts.banner, hudParts.toasts, hudParts.hint, hudParts.nav, hudParts.offer = objCard, carryLbl, banner, toasts, hint, navBar, offerCard
 
 -- Place tout le HUD selon la taille réelle de l'écran (recalculé quand la fenêtre change : rotation, redimensionnement de Studio).
+-- Retour Studio : la taille de référence est la ZONE de l'interface (gui.AbsoluteSize, déjà sous la barre Roblox grâce à CoreUISafeInsets) ; si elle
+-- n'a pas été réduite, Layout.topPad décale le haut du HUD de la hauteur de la barre (58 px) : compteurs jamais sous les boutons Roblox.
 local function applyLayout()
 	local cam = workspace.CurrentCamera
 	local vs = cam and cam.ViewportSize or Vector2.new(900, 520)
 	if vs.X < 50 or vs.Y < 50 then
 		return
 	end
-	local rects, scale, dw, dh = Layout.rects(vs.X, vs.Y, #navDefs)
+	local okA, aw, ah = pcall(function()
+		local a = gui.AbsoluteSize
+		return a.X, a.Y
+	end)
+	local w, h, cut = vs.X, vs.Y, 0
+	if okA and type(aw) == "number" and type(ah) == "number" and aw >= 50 and ah >= 50 then
+		w, h, cut = aw, ah, vs.Y - ah
+	end
+	local rects, scale, dw, dh = Layout.rects(w, h, #navDefs, Layout.topPad(cut))
 	hudScale.Scale = scale
 	hudRoot.Size = UDim2.fromOffset(dw, dh)
+	if L15.toolsFrame then -- retour Studio : sous la colonne de gauche (plus d'ancrage au milieu de l'écran qui chevauchait la vitesse et l'objectif)
+		local tr = Layout.tools(rects)
+		L15.toolsFrame.Position = UDim2.fromOffset(tr.x, tr.y)
+	end
 	for name, obj in pairs(hudParts) do
 		local r = rects[name]
 		if r then
@@ -2562,6 +2671,7 @@ local function watchViewport()
 	end
 end
 watchViewport()
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(applyLayout)
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
 	watchViewport()
 	applyLayout()
@@ -2613,19 +2723,18 @@ player:GetAttributeChangedSignal("Idle"):Connect(function()
 end)
 -- Boutons de base (lot 4) : « Fermer la porte » (durée selon le niveau, recharge 60 s) et « Je suis prêt pour le PvP » (fin de la protection débutant, 🐣) ;
 -- compte à rebours de fraîcheur de l'œuf porté (Légendaire+ chez Zed). Le client n'envoie que des intentions : le serveur décide.
-local toolsFrame = make("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 70), Size = UDim2.fromOffset(160, 124), BackgroundTransparency = 1, ZIndex = 20 }, hudRoot) -- porte 0..44, PvP 50..94, fraîcheur 100..124
+local toolsFrame = make("Frame", { Name = "BaseTools", Position = UDim2.fromOffset(10, 270), Size = UDim2.fromOffset(Layout.TOOLS.w, Layout.TOOLS.h), BackgroundTransparency = 1, ZIndex = 20 }, hudRoot) -- porte 0..44, fraîcheur 50..74 ; placé par applyLayout (Layout.tools)
+L15.toolsFrame = toolsFrame
+applyLayout()
 local doorBtn = make("TextButton", { Size = UDim2.fromOffset(160, 44), -- lot 26 (P4-6) : 44 px (était 36)
  BackgroundColor3 = COL.green, TextColor3 = COL.dark, Font = FONT, TextSize = 14, TextWrapped = true, Text = "🔒 Fermer la porte", ZIndex = 20 }, toolsFrame)
 corner(doorBtn, 10)
 doorBtn.Activated:Connect(function()
 	RAction:FireServer("lockDoor")
 end)
-local newbieBtn = make("TextButton", { Position = UDim2.fromOffset(0, 50), Size = UDim2.fromOffset(160, 44), BackgroundColor3 = COL.green, TextColor3 = COL.dark, Font = FONT, TextSize = 13, TextWrapped = true, Text = "🐣 Je suis prêt pour le PvP", Visible = false, ZIndex = 20 }, toolsFrame)
-corner(newbieBtn, 10)
-newbieBtn.Activated:Connect(function()
-	RAction:FireServer("newbieOff")
-end)
-local freshLabel = text(toolsFrame, { Position = UDim2.fromOffset(0, 100), Size = UDim2.fromOffset(160, 24), TextSize = 14, TextColor3 = Color3.fromRGB(160, 220, 255), Text = "", Visible = false })
+-- Retour Studio : la bulle verte « Je suis prêt pour le PvP » (proposition de combat permanente) n'est plus sur le HUD : elle est rangée dans « Plus »
+-- (ligne « Protection débutant », visible seulement tant que la protection dure). Même remote newbieOff, le serveur décide.
+local freshLabel = text(toolsFrame, { Position = UDim2.fromOffset(0, 50), Size = UDim2.fromOffset(160, 24), TextSize = 14, TextColor3 = Color3.fromRGB(160, 220, 255), Text = "", Visible = false })
 task.spawn(function()
 	while true do
 		local nowRaw = workspace:GetServerTimeNow()
@@ -2647,9 +2756,7 @@ task.spawn(function()
 			doorBtn.BackgroundColor3 = COL.green
 			doorBtn.TextColor3 = COL.dark
 		end
-		doorBtn.Visible = not newbie
-		newbieBtn.Position = UDim2.fromOffset(0, newbie and 0 or 42)
-		newbieBtn.Visible = newbie
+		doorBtn.Visible = not newbie -- sous protection débutant, la porte est inutile (fin de la protection : menu Plus)
 
 		local fresh = player:GetAttribute("FreshLeft") or 0
 		freshLabel.Visible = fresh > 0
