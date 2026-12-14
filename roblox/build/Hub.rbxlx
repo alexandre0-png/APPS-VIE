@@ -1348,7 +1348,7 @@ Config.Assets = {
 	textures = {
 		grass = { id = 122917279401510, tile = 8, targets = { { name = "Ground", faces = { "Top" } } } },
 		-- REFONTE (lot 2) : cibles renommées (A.6) : RiverNorth, BrookMill, BrookWillow, LakeMill, LakeWillow, Fountain, CastleMoat
-		water = { id = 72897294450066, tile = 10, transparency = 0.2, targets = { { name = "RiverNorth", faces = { "Top" } }, { name = "BrookMill", faces = { "Top" } }, { name = "BrookWillow", faces = { "Top" } }, { name = "LakeMill", faces = { "Top" } }, { name = "LakeWillow", faces = { "Top" } }, { name = "CastleMoat", faces = { "Top" } } } },
+		water = { id = 72897294450066, tile = 10, transparency = 0.2, targets = { { name = "RiverNorth", faces = { "Top" } }, { name = "BrookMill", faces = { "Top" } }, { name = "BrookWillow", faces = { "Top" } }, { name = "LakeMill", faces = { "Top" } }, { name = "LakeWillow", faces = { "Top" } }, { name = "FallBrook", faces = { "Top" } }, { name = "FallPool", faces = { "Top" } } } },
 		castleFloor = { id = 90865253086689, tile = 8, targets = { { prefix = "CastleFloor", faces = { "Top" } } } },
 		castleStone = { id = 87480813124386, tile = 6, targets = { { name = "CastleWall", faces = { "Left", "Right" } }, { name = "CourtWall", faces = { "Left", "Right" } } } },
 		wood = { id = 136082705365776, tile = 4, targets = { { name = "BridgePlank", faces = { "Top" } } } },
@@ -1370,6 +1370,7 @@ Config.Assets = {
 	groveBudgetParts = 800, -- lot modèles texturés : bosquets (grove_*, clairière, lisière) posés d'un bloc, coût MESURÉ, budget SÉPARÉ (DecorData pool « groves »)
 	decorOff = {}, -- { famille = true } désactive une famille de DecorData (ex. { hub_dome = true })
 	reliefBudgetParts = 700, -- falaises, cascades, îlots Blender : budget séparé, posé après la carte
+	reliefRow = false, -- PASSE 2 MONDE : la crête de falaises Blender au nord (posée en partie au-dessus du vide, cascades sans rivière) n'est plus posée
 	-- Arbres Blender (6 variantes) : hauteur cible de chacun (studs) ; variante choisie selon la zone (Placement.treeVariant), échelle ±15 %, rotation libre.
 	treeHeights = { tree_oak_a = 10, tree_oak_b = 10, tree_birch = 10, tree_pine = 11, tree_sakura = 10, tree_round = 8 },
 	treeScaleJitter = 0.15,
@@ -1397,7 +1398,7 @@ Config.Assets = {
 	guardHeights = { dog = 2.5, wolf = 3, bear = 5, knight = 4.5 }, -- hauteur en studs (= targetHeights)
 	propsMaxParts = { tree = 40, fir = 40, rock = 25, bush = 20, hut = 120, fence = 20, bridge = 30, fountain = 150, nest = 15 },
 	-- Nombre d'exemplaires posés sur la carte de la partie et hauteur en studs (le pont est mis à l'échelle sur sa longueur).
-	propsPlan = { tree = 12, fir = 5, rock = 10, bush = 10, hut = 3, fence = 12, bridge = 4 }, -- lot modèles texturés : 18 -> 12 arbres et 10 -> 5 sapins isolés, remplacés par des bosquets (groveBudgetParts)
+	propsPlan = { tree = 12, fir = 5, rock = 10, bush = 10, hut = 3, fence = 0, bridge = 4 }, -- PASSE 2 MONDE : fence = 0 (les lignes de barrières dans les domaines doublaient les haies et chevauchaient meules et tombes) -- lot modèles texturés : 18 -> 12 arbres et 10 -> 5 sapins isolés, remplacés par des bosquets (groveBudgetParts)
 	propsHeight = { tree = 12, fir = 14, rock = 3.5, bush = 2.5, hut = 11, fence = 3, bridge = 1.5, fountain = 7, nest = 1.2 },
 	bridgeLength = 18,
 	propsBudgetParts = 2600, -- pire cas (exemplaires x plafond de Parts) à ne jamais dépasser ; le placement s'arrête aussi au compte réel
@@ -2247,7 +2248,7 @@ Config.LORE = "Il y a longtemps, la Grande Couvée donnait vie à tout le royaum
 -- dérivée (bases orientées, chemins, eau, murs de rivière, portails, accessibilité) est calculée par le module pur MapGeo. Config.Map ne garde que
 -- les réglages qui ne sont pas de la géométrie (budgets, streaming, ambiances) : c'est l'alias conservé pour le code et les tests qui le lisent.
 Config.Map = {
-	groundSize = 660, -- côté du plus grand axe du sol d'herbe (Map2.backdrop 520 x 660 : zone jouable 344 x 490 + décor de fond, REFONTE V3)
+	groundSize = 760, -- côté du plus grand axe du sol d'herbe (Map2.backdrop 520 x 760 : zone jouable 344 x 490 + lisière de collines basses, PASSE 2 MONDE)
 	ambienceRadius = 62, -- portée maximale d'une ambiance de territoire (rayon du territoire + 12, plafonné ici)
 	pedestals = true, -- piédestal hexagonal sous chaque emplacement
 	budgetParts = 1200, -- le serveur avertit au démarrage si la carte procédurale dépasse ce nombre de Parts (budget mobile) ; les modèles Blender ont leurs propres budgets
@@ -2853,7 +2854,7 @@ do
 	local ex, ez = polar(-68, 86) -- Grand Œuf (énigme de la Mère Poule)
 	local court = { x = 80, z = -259 } -- cour de Zed (= Config.TERR.zed) : le château entier en dérive
 	Config.Map2 = {
-		bounds = { x0 = -172, x1 = 172, z0 = -318, z1 = 172 }, backdrop = { w = 520, d = 660 }, pathHalf = 5, minorHalf = 3,
+		bounds = { x0 = -172, x1 = 172, z0 = -318, z1 = 172 }, backdrop = { w = 520, d = 760 }, pathHalf = 5, minorHalf = 3,
 		plaza = { x = 0, z = 0, r = 38 }, market = { x = mx, z = mz, r = 30 }, hall = { x = hx, z = hz, r = 13, h = 20 },
 		belt = { x0 = -14, x1 = 14, z = 0, width = 28, height = 2, bin = { x = 0, z = 0 } }, -- emprise centrale réservée (carrousel d'œufs) : obstacle du décor
 		stalls = {}, -- REFONTE V3 : plus d'étals décoratifs (les vendeurs du marché les remplacent)
@@ -2868,14 +2869,27 @@ do
 		castle = { keep = { x = court.x + 35, z = court.z - 35 }, court = court, h = 10, x0 = court.x - 50, x1 = court.x + 62, z0 = court.z - 52, z1 = court.z + 35, door = { x = court.x + 35, z = court.z - 15 } },
 		arena = { x = 118, z = -105, r = 42, sand = 28, entry = { x = 86.6, z = -77.1 } }, -- entrée = bord tourné vers la place
 		lakes = { { name = "LakeMill", x = -145, z = -250, r = 16, shore = 4 } },
+		-- PASSE 2 MONDE : la rivière du Nord traverse TOUTE la carte (Scenery prolonge jusqu'au bord du sol chaque extrémité posée sur une borne) ; le
+		-- ruisseau de la cascade (FallBrook) relie le bassin au pied de la cascade du château à la rivière (plus de douve rectangulaire qui s'arrêtait net).
 		rivers = {
 			{ name = "RiverNorth", width = 14, pts = { { -172, -200 }, { 172, -200 } } },
+			{ name = "FallBrook", width = 5, pts = { { court.x + 55, court.z + 38 }, { court.x + 55, -200 } } },
 		},
+		fallPool = { x = court.x + 55, z = court.z + 39, r = 5 }, -- bassin rond au pied de la cascade (source du ruisseau)
 		waterfall = { x = court.x + 55, z = court.z + 32, h = 10 },
-		bridges = { { name = "Castle", x = court.x - 50, z = court.z + 52, axis = "NS", w = 12, len = 30, stone = true }, { name = "North", x = -50, z = -200, axis = "NS", w = 6, len = 28 } },
+		bridges = { { name = "Castle", x = court.x - 50, z = court.z + 52, axis = "NS", w = 12, len = 30, stone = true }, { name = "North", x = -50, z = -200, axis = "NS", w = 6, len = 30 } }, -- PASSE 2 MONDE : 28 -> 30, le sentier du lac part du bout nord (-215), hors des berges
 		forests = { { x0 = -172, x1 = -162, z0 = -205, z1 = -45, max = 12 }, { x0 = -172, x1 = 20, z0 = -318, z1 = -309, max = 12 }, { x0 = 162, x1 = 172, z0 = -195, z1 = -45, max = 10 }, { x0 = -172, x1 = 172, z0 = 163, z1 = 172, max = 16 } },
 		groves = { { x = -150, z = 128 }, { x = 150, z = 128 } }, groveRadius = 10, groveTrees = 5,
 		hills = { { x = -150, z = -298, h = 8, r = 18 }, { x = -160, z = 158, h = 4, r = 12 } },
+		-- PASSE 2 MONDE (« soucis grosse pierre ») : plus de dômes gris de 150 studs ; une LISIÈRE de collines basses (calottes d'herbe de 12 à 16 studs,
+		-- 90 à 100 de large, qui se recouvrent : des croupes allongées) HORS de la zone jouable, au pied à au moins 2 studs des bornes. Dérivée ici, ajoutée
+		-- à `hills` (MapGeo.groundY les connaît). Aucune n'approche une zone jouable à moins de son rayon.
+		ridgeRows = {
+			{ axis = "x", at = -366, from = -250, to = 250, step = 62, r = 46, h = 16 }, -- nord, derrière Mara et le château
+			{ axis = "x", at = 222, from = -190, to = 190, step = 64, r = 46, h = 12 }, -- sud, derrière les bases
+			{ axis = "z", at = -222, from = -320, to = 200, step = 64, r = 46, h = 14 }, -- ouest
+			{ axis = "z", at = 222, from = -320, to = 200, step = 64, r = 46, h = 14 }, -- est
+		},
 		baseSizeMax = 72, -- emprise maximale d'une base (niveau 8)
 		basePlatform = 52, spawnForward = 20, -- plateforme actuelle d'une base (52 x 52) ; le spawn est 20 studs devant son centre, côté place
 		plazaArrival = { x = 0, z = -20 }, -- arrivée des pads de retour : sur la place, au nord du carrousel
@@ -2883,7 +2897,7 @@ do
 		wallHeight = 40, -- murs invisibles (bornes) : plus hauts que les collines (on ne les enjambe jamais)
 		riverWall = false, -- VAGUE 1 : pas de mur invisible sur la ligne médiane de la rivière du Nord : elle se passe à gué
 		docks = { { lake = 1, x = -136, z = -246, len = 9, w = 4 } }, -- ponton (avance vers le centre du lac)
-		cabin = { x = -118, z = -232, w = 10, d = 8 }, -- cabane du pêcheur (lac du Moulin)
+		cabin = { x = -112, z = -211, w = 10, d = 8, door = "north" }, -- cabane du pêcheur (lac du Moulin). PASSE 2 MONDE : posée au bout du sentier MillLake, porte face au sentier (avant : à 14 studs du bout du sentier, porte côté lac)
 		procTrees = 24, -- arbres procéduraux des forêts de bordure (2 Parts chacun ; les bosquets en ajoutent groveTrees chacun)
 		-- Chemins : routes (paved, demi-largeur pathHalf) et sentiers (minor, minorHalf), MÊME matériau. Polylignes (x, z). Les routes partent du centre
 		-- de la place (cachées sous son dallage) ; chaque sentier s'arrête à l'entrée de sa zone (jamais dedans).
@@ -2897,12 +2911,12 @@ do
 			{ name = "North", kind = "paved", pts = { { 0, 0 }, { 0, -172 } } }, -- grande allée du nord : enclos, Gus Nord, rivière
 			{ name = "Arena", kind = "paved", pts = { { 0, 0 }, { 86.6, -77.1 } } }, -- jusqu'à l'entrée de l'arène
 			{ name = "Castle", kind = "paved", pts = { { 0, -172 }, { court.x - 50, court.z + 67 } } }, -- jusqu'au pied du Pont du Château
-			{ name = "Court", kind = "paved", y = 10, pts = { { court.x - 50, court.z + 33 }, { court.x - 33, court.z + 33 } } }, -- sur le plateau : du pont vers la herse, hors du territoire
+			{ name = "Court", kind = "paved", y = 10, pts = { { court.x - 50, court.z + 33 }, { court.x - 28, court.z + 33 } } }, -- sur le plateau : du pont jusqu'au pied de la herse (passe 2 : avant, s'arrêtait 8 studs avant), hors du territoire
 			{ name = "Mara", kind = "paved", pts = { { 0, -172 }, { -50, -186 } } }, -- jusqu'au pont de bois du Nord (le bois de Mara est juste au-delà)
 			{ name = "Wild", kind = "minor", pts = { { 0, -124.8 }, { -26.8, -124.8 } } }, -- enclos sauvage
 			{ name = "GusB", kind = "minor", pts = { { 0, -117.9 }, { 35.4, -117.9 } } }, -- champs de Gus (nord)
 			{ name = "GusA", kind = "minor", pts = { { -69.5, -82.2 }, { -99.3, -83.5 } } }, -- champs de Gus (ouest), depuis le marché
-			{ name = "MillLake", kind = "minor", pts = { { -50, -214 }, { -110, -218 } } }, -- du pont du Nord à la cabane du lac
+			{ name = "MillLake", kind = "minor", pts = { { -50, -215 }, { -110, -218 } } }, -- du pont du Nord à la porte de la cabane du lac (passe 2 : la cabane est venue au bout du sentier ; départ à -215 : à distance des berges)
 			{ name = "B1B2", kind = "minor", pts = { { bases[1].x, bases[1].z }, { bases[2].x, bases[2].z } } }, -- voisins
 			{ name = "B2B3", kind = "minor", pts = { { bases[2].x, bases[2].z }, { bases[3].x, bases[3].z } } },
 			{ name = "B3B4", kind = "minor", pts = { { bases[3].x, bases[3].z }, { bases[4].x, bases[4].z } } },
@@ -2910,6 +2924,37 @@ do
 		},
 		neighbors = { { 1, 2, "B1B2" }, { 2, 3, "B2B3" }, { 3, 4, "B3B4" }, { 4, 5, "B4B5" } }, -- bases voisines et sentier qui les relie
 	}
+	-- PASSE 2 MONDE : calottes de la lisière (Map2.ridgeRows) ajoutées aux collines, marquées `ridge` (décor de fond hors des bornes)
+	local hills = Config.Map2.hills
+	for ri, row in ipairs(Config.Map2.ridgeRows) do
+		local k = 0
+		local v = row.from
+		while v <= row.to + 1e-6 do
+			local wob = (k % 2 == 0) and 0 or 5 -- crête légèrement ondulée (pas d'alignement au cordeau)
+			local hh = row.h - ((k + ri) % 3) * 2
+			local valley = false -- une rivière qui sort par un bord passe dans un VALLON : aucune calotte sur son passage
+			for _, rv in ipairs(Config.Map2.rivers) do
+				for _, e in ipairs({ rv.pts[1], rv.pts[#rv.pts] }) do
+					local B = Config.Map2.bounds
+					if row.axis == "z" and (e[1] - (B.x0 + B.x1) / 2) * row.at > 0 and math.abs(math.abs(e[1]) - (B.x1 - B.x0) / 2) < 0.5 and math.abs(v - e[2]) < row.r + 8 then
+						valley = true
+					end
+				end
+			end
+			if valley then
+				hh = 0
+			end
+			if hh <= 0 then
+				-- vallon : pas de calotte
+			elseif row.axis == "x" then
+				hills[#hills + 1] = { x = v, z = row.at + (row.at < 0 and -wob or wob), h = hh, r = row.r, ridge = true }
+			else
+				hills[#hills + 1] = { x = row.at + (row.at < 0 and -wob or wob), z = v, h = hh, r = row.r, ridge = true }
+			end
+			k = k + 1
+			v = v + row.step
+		end
+	end
 end
 -- REFONTE V3 : UN SEUL langage de sol pour la place, le marché, les routes et les sentiers : même matériau, même couleur sur toutes les faces (aucune
 -- texture de dessus), dessus à `top` au-dessus de l'herbe (ras du sol, cahier des références §5 : 0,05 à 0,2), deux largeurs (Map2.pathHalf,
@@ -2982,7 +3027,7 @@ Config.GRAPHICS = {
 		pathPaletteDirt = { { 150, 118, 80 }, { 140, 110, 76 }, { 160, 128, 90 } },
 		edgePalette = { { 84, 150, 76 }, { 104, 170, 88 }, { 96, 156, 70 }, { 88, 158, 84 } },
 		tuftPalette = { { 70, 140, 66 }, { 84, 156, 72 }, { 62, 128, 62 } },
-		flowerPalette = { { 255, 120, 154 }, { 255, 210, 63 }, { 255, 255, 255 }, { 255, 170, 90 }, { 190, 150, 240 } },
+		flowerPalette = { { 255, 120, 154 }, { 255, 210, 63 }, { 250, 232, 150 }, { 255, 170, 90 }, { 190, 150, 240 } }, -- PASSE 2 MONDE : plus de fleurs blanc pur (points blancs isolés)
 	},
 	trees = {
 		minSameDist = 40, -- distance minimale (studs) entre deux arbres Blender de MÊME style (modèle et classe de taille)
@@ -3868,8 +3913,8 @@ Config.ENV_ANIM = {
 		leaves = { amp = 0.022, w = 1.1, maxSize = 30 }, flag = { amp = 0.16, w = 4.2, maxSize = 12 }, cloth = { amp = 0.02, w = 1.6, maxSize = 14 },
 	},
 	water = {
-		names = { RiverNorth = true, BrookMill = true, BrookWillow = true, LakeMill = true, LakeWillow = true, CastleMoat = true, Fountain = true, Waterfall = true },
-		surfaceY = 0.95, fountainY = 1.3, footClear = 1.4, -- surface de l'eau ; pieds plus hauts que surface + footClear = hors de l'eau (pont, rive)
+		names = { RiverNorth = true, FallBrook = true, FallPool = true, BrookMill = true, BrookWillow = true, LakeMill = true, LakeWillow = true, CastleMoat = true, Fountain = true, Waterfall = true },
+		surfaceY = 0.2, fountainY = 1.3, footClear = 1.4, -- surface de l'eau ; pieds plus hauts que surface + footClear = hors de l'eau (pont, rive)
 		scroll = 1.2, lakeScroll = 0.35, flowSign = 1, -- vitesse de défilement (studs/s) ; flowSign = -1 inverse le sens si Studio montre un courant à l'envers
 		reflAmp = 0.04, reflW = 0.6, -- variation de reflet autour de la valeur d'origine (0,12)
 		wakeSpeed = 9, wakeInterval = 0.35, ringLife = 1.2, ringSize = { 2, 7 }, splashRing = { 3, 10 }, splashCount = 14,
@@ -5525,10 +5570,10 @@ function Placement.new(Config, MapGeo)
 			end
 			return got
 		end
-		local firs = scatter("fir", plan.fir or 0, forestCells, true)
-		scatter("fir", (plan.fir or 0) - firs, cells, true)
-		local trees = scatter("tree", math.ceil((plan.tree or 0) / 2), forestCells, true)
-		scatter("tree", (plan.tree or 0) - trees, cells, true)
+		-- PASSE 2 MONDE (« arbres en lisière et en bosquets, pas au hasard ») : sapins et arbres SEULEMENT dans les cellules des forêts de lisière
+		-- (Map2.forests), par groupes ; plus de complément semé sur toute la carte (les bosquets Decor complètent).
+		scatter("fir", plan.fir or 0, forestCells, true)
+		scatter("tree", plan.tree or 0, forestCells, true)
 		scatter("rock", plan.rock or 0, cells)
 		scatter("bush", plan.bush or 0, cells)
 		-- 3. ponts de bois (Blender) : centrés sur leur cours d'eau, axe du pont ; le pont de pierre du château (rampe) reste procédural
@@ -5549,11 +5594,17 @@ function Placement.new(Config, MapGeo)
 	function P.decor(planItems, counts)
 		counts = counts or { flowers = 36, tufts = 24, stones = 18, lanterns = 0 } -- REFONTE V3 : plus de lanternes au bord des chemins (rien à moins de 5 studs)
 		local out = {}
+		local village = P.scenery(planItems) -- PASSE 2 MONDE : le décor fin évite aussi les rochers et pins du village (touffe posée sur un rocher)
 		local function fits(kind, x, z)
 			pause()
 			local r = DECO_RADIUS[kind]
-			if P.blocked(x, z, r, { allowDomain = true }) then
+			if P.blocked(x, z, r, {}) then -- PASSE 2 MONDE : plus dans les domaines (pierres posées contre la grange de Gus)
 				return false
+			end
+			for _, it in ipairs(village) do
+				if math.sqrt((x - it.x) ^ 2 + (z - it.z) ^ 2) < r + it.r + 1 then
+					return false
+				end
 			end
 			for _, it in ipairs(planItems or {}) do
 				if math.sqrt((x - it.x) ^ 2 + (z - it.z) ^ 2) < r + it.r + 1 then
@@ -5870,14 +5921,11 @@ function MapGeo.new(Config, fresh)
 		if M.fountain then
 			try(dist(x, z, M.fountain.x, M.fountain.z) - M.fountain.r, "Fountain")
 		end
-		local mo = G.moat
-		local ex = math.max(mo.x0 - x, 0, x - mo.x1)
-		local ez = math.max(mo.z0 - z, 0, z - mo.z1)
-		try(math.sqrt(ex * ex + ez * ez) - ((ex == 0 and ez == 0) and 0.01 or 0), "CastleMoat")
+		if M.fallPool then -- PASSE 2 MONDE : bassin rond au pied de la cascade (remplace la douve rectangulaire)
+			try(dist(x, z, M.fallPool.x, M.fallPool.z) - M.fallPool.r - (withShore and 1.5 or 0), "FallPool")
+		end
 		return best, name
 	end
-	-- Douve décorative : bande de 6 au pied de la falaise sud du château, entre la rivière et le plateau.
-	G.moat = { x0 = M.castle.x0 + 8, x1 = M.castle.x1, z0 = M.castle.z1, z1 = M.castle.z1 + 6 }
 
 	---------------------------------------------------------------- Ponts et murs de la rivière du Nord
 	-- Pont : rivière franchie (la plus proche), point de franchissement sur la rivière, demi-passage dans le mur.
@@ -14056,10 +14104,9 @@ DecorData.order = {
 	-- dans `families` (données des modèles), simplement plus posées.
 	"sign_base",
 	"lily_pad", "reeds", -- l'îlot de sakura n'est plus posé : le lac du Moulin (rayon 16) est trop petit
-	"grove_mixed", "grove_pine", "grove_sakura", "clearing", -- REFONTE V3 : bosquets avant les petits objets (carte compacte : ils ont besoin de place)
-	"well_roofed", "boulder_cluster", "rock_cluster_a", "rock_small",
-	"tree_dead", "stump_roots", "log_hollow",
-	"fern", "grass_tuft", "mushroom",
+	"grove_mixed", "grove_pine", "clearing", -- REFONTE V3 : bosquets avant les petits objets (carte compacte : ils ont besoin de place)
+	"rock_cluster_a", "rock_small",
+	"fern", "grass_tuft",
 }
 
 -- REFONTE V3 : familles gardées dans `families` (données des modèles, identifiants) mais retirées de la pose. Chaque famille est soit dans `order`,
@@ -14080,6 +14127,14 @@ DecorData.retired = {
 	sunflower = "bord des chemins : rien à moins de 5 studs d'un chemin",
 	berry_bush = "bord des chemins : rien à moins de 5 studs d'un chemin",
 	forest_border = "lisière de 45 studs : trop large pour la carte compacte (les forêts procédurales de Map2.forests la remplacent)",
+	-- PASSE 2 MONDE (« refonte décor ») : objets semés au hasard sur la carte, sans rôle ni lien avec une zone
+	well_roofed = "puits isolés semés au hasard : sans rôle (passe 2 monde)",
+	boulder_cluster = "gros rochers semés au hasard : lisent comme des cailloux géants (passe 2 monde)",
+	tree_dead = "arbres morts isolés : les arbres vont en lisière et en bosquets (passe 2 monde)",
+	stump_roots = "souches semées au hasard : sans rôle (passe 2 monde)",
+	log_hollow = "troncs creux semés au hasard : sans rôle (passe 2 monde)",
+	mushroom = "champignons semés au hasard hors du bois de Mara : sans rôle (passe 2 monde)",
+	grove_sakura = "feuillage rose hors palette (herbe verte, chemins gris, bois brun, toits brique) ; les autres bosquets restent (passe 2 monde)",
 }
 
 local function rect(x0, x1, z0, z1)
@@ -14121,8 +14176,8 @@ F.bush_round = { id = 75626376381000, lot = 16, cap = 12, tex = true, zone = "pl
 F.sign_base = { id = 132753655795882, prevId = 94092682688830, plaqueV2 = "Planche", lot = 16, cap = 30, tex = true, zone = "pathSign", signAfter = 66, count = 1, height = 4.5, r = 1.5, gap = 3, share = 0.04, fb = { name = "sign" }, fbMax = 1 }
 -- Îlot de sakura au centre de chaque lac, à l'opposé du ponton ; nénuphars sur l'eau, roseaux sur la rive de sable.
 F.island_sakura = { id = 77134124755209, lot = 17, cap = 220, zone = "lakeIsle", length = 16, r = 9, gap = 1, count = 1, y0 = 0.3, share = 0.12, fb = { name = "isle" }, fbMax = 1 }
-F.lily_pad = { id = 108143670859973, lot = 16, cap = 12, zone = "lakeWater", length = 1.6, r = 1.2, gap = 1.5, count = 5, y0 = 0.94, share = 0.04, fb = { name = "lily" }, fbMax = 6 }
-F.reeds = { id = 83409451845816, lot = 16, cap = 20, zone = "lakeShore", height = 4, r = 1.2, gap = 3, count = 6, y0 = 0.3, share = 0.05, fb = { name = "reeds" }, fbMax = 6 }
+F.lily_pad = { id = 108143670859973, lot = 16, cap = 12, zone = "lakeWater", length = 1.6, r = 1.2, gap = 1.5, count = 5, y0 = 0.22, share = 0.04, fb = { name = "lily" }, fbMax = 6 }
+F.reeds = { id = 83409451845816, lot = 16, cap = 20, zone = "lakeShore", height = 4, r = 1.2, gap = 3, count = 6, y0 = 0.03, share = 0.05, fb = { name = "reeds" }, fbMax = 6 }
 
 ---------------------------------------------------------------- Lot 17 : décor de carte (nouvelles variétés)
 F.bench_park = { id = 111026022818017, lot = 17, cap = 30, tex = true, zone = "pathSide", pathMinPlaza = 72, step = 46, offset = 4, count = 6, height = 2.5, r = 2.2, gap = 4, share = 0.05, fb = { name = "bench" }, fbMax = 6 }
@@ -23558,7 +23613,8 @@ function Graphics.groundPlan(Config, P, planItems)
 		local x, z = c[1] + (rng() - 0.5) * (cellSize - 4), c[2] + (rng() - 0.5) * (cellSize - 4)
 		local wantCluster = (idx % 3 == 0) and #out.clusters < GR.clusterCap
 		local wantTuft = (not wantCluster) and #out.tufts < GR.tuftCap
-		if (wantCluster or wantTuft) and nearAnchor(x, z) and G.blocked(x, z, 1.2, {}) == nil and freeOfObjects(x, z, 1.2) then
+		-- PASSE 2 MONDE : rayon 1,7 (grappe de fleurs : jusqu'à 1,0 + pétales 0,6) : aucune grappe à moins de 5 studs d'un chemin (avant 1,2 : 4,8)
+		if (wantCluster or wantTuft) and nearAnchor(x, z) and G.blocked(x, z, 1.7, {}) == nil and freeOfObjects(x, z, 1.7) then
 			if wantCluster then
 				local nf = fl[1] + math.floor(rng() * (fl[2] - fl[1] + 1))
 				if room(x, z, nf + 1) and partsLeft() >= nf + 1 then
@@ -23630,6 +23686,20 @@ function Graphics.auditGround(Config, P, plan)
 		bad[#bad + 1] = "densité par cellule dépassée : " .. plan.stats.maxPerCell
 	end
 	return bad
+end
+
+-- PASSE 2 MONDE : un détail de sol (touffe, fleur) en (x, z) est-il SOUS un objet de décor solide posé après lui (rocher, etc.) ? Les bosquets
+-- (familles grove_* et clearing) ne comptent pas : de l'herbe sous des arbres est normale. items = { {fam, x, z, r, anchor} } (Decor : handle.items).
+function Graphics.underSolid(items, x, z, margin)
+	for _, it in ipairs(items or {}) do
+		local fam = type(it.fam) == "string" and it.fam or ""
+		if not it.anchor and fam:sub(1, 6) ~= "grove_" and fam ~= "clearing" and type(it.x) == "number" and type(it.z) == "number" then
+			if math.sqrt((x - it.x) ^ 2 + (z - it.z) ^ 2) < (it.r or 2) + (margin or 0.5) then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 return Graphics

@@ -2524,7 +2524,7 @@ do
 		},
 		fallPool = { x = court.x + 55, z = court.z + 39, r = 5 }, -- bassin rond au pied de la cascade (source du ruisseau)
 		waterfall = { x = court.x + 55, z = court.z + 32, h = 10 },
-		bridges = { { name = "Castle", x = court.x - 50, z = court.z + 52, axis = "NS", w = 12, len = 30, stone = true }, { name = "North", x = -50, z = -200, axis = "NS", w = 6, len = 28 } },
+		bridges = { { name = "Castle", x = court.x - 50, z = court.z + 52, axis = "NS", w = 12, len = 30, stone = true }, { name = "North", x = -50, z = -200, axis = "NS", w = 6, len = 30 } }, -- PASSE 2 MONDE : 28 -> 30, le sentier du lac part du bout nord (-215), hors des berges
 		forests = { { x0 = -172, x1 = -162, z0 = -205, z1 = -45, max = 12 }, { x0 = -172, x1 = 20, z0 = -318, z1 = -309, max = 12 }, { x0 = 162, x1 = 172, z0 = -195, z1 = -45, max = 10 }, { x0 = -172, x1 = 172, z0 = 163, z1 = 172, max = 16 } },
 		groves = { { x = -150, z = 128 }, { x = 150, z = 128 } }, groveRadius = 10, groveTrees = 5,
 		hills = { { x = -150, z = -298, h = 8, r = 18 }, { x = -160, z = 158, h = 4, r = 12 } },
@@ -2544,7 +2544,7 @@ do
 		wallHeight = 40, -- murs invisibles (bornes) : plus hauts que les collines (on ne les enjambe jamais)
 		riverWall = false, -- VAGUE 1 : pas de mur invisible sur la ligne médiane de la rivière du Nord : elle se passe à gué
 		docks = { { lake = 1, x = -136, z = -246, len = 9, w = 4 } }, -- ponton (avance vers le centre du lac)
-		cabin = { x = -118, z = -232, w = 10, d = 8 }, -- cabane du pêcheur (lac du Moulin)
+		cabin = { x = -112, z = -211, w = 10, d = 8, door = "north" }, -- cabane du pêcheur (lac du Moulin). PASSE 2 MONDE : posée au bout du sentier MillLake, porte face au sentier (avant : à 14 studs du bout du sentier, porte côté lac)
 		procTrees = 24, -- arbres procéduraux des forêts de bordure (2 Parts chacun ; les bosquets en ajoutent groveTrees chacun)
 		-- Chemins : routes (paved, demi-largeur pathHalf) et sentiers (minor, minorHalf), MÊME matériau. Polylignes (x, z). Les routes partent du centre
 		-- de la place (cachées sous son dallage) ; chaque sentier s'arrête à l'entrée de sa zone (jamais dedans).
@@ -2563,7 +2563,7 @@ do
 			{ name = "Wild", kind = "minor", pts = { { 0, -124.8 }, { -26.8, -124.8 } } }, -- enclos sauvage
 			{ name = "GusB", kind = "minor", pts = { { 0, -117.9 }, { 35.4, -117.9 } } }, -- champs de Gus (nord)
 			{ name = "GusA", kind = "minor", pts = { { -69.5, -82.2 }, { -99.3, -83.5 } } }, -- champs de Gus (ouest), depuis le marché
-			{ name = "MillLake", kind = "minor", pts = { { -50, -214 }, { -118, -226 } } }, -- du pont du Nord jusqu'à la porte de la cabane du lac (passe 2 : avant, finissait dans l'herbe ; un seul tronçon : pas de coude coplanaire)
+			{ name = "MillLake", kind = "minor", pts = { { -50, -215 }, { -110, -218 } } }, -- du pont du Nord à la porte de la cabane du lac (passe 2 : la cabane est venue au bout du sentier ; départ à -215 : à distance des berges)
 			{ name = "B1B2", kind = "minor", pts = { { bases[1].x, bases[1].z }, { bases[2].x, bases[2].z } } }, -- voisins
 			{ name = "B2B3", kind = "minor", pts = { { bases[2].x, bases[2].z }, { bases[3].x, bases[3].z } } },
 			{ name = "B3B4", kind = "minor", pts = { { bases[3].x, bases[3].z }, { bases[4].x, bases[4].z } } },

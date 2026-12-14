@@ -440,7 +440,8 @@ function Graphics.groundPlan(Config, P, planItems)
 		local x, z = c[1] + (rng() - 0.5) * (cellSize - 4), c[2] + (rng() - 0.5) * (cellSize - 4)
 		local wantCluster = (idx % 3 == 0) and #out.clusters < GR.clusterCap
 		local wantTuft = (not wantCluster) and #out.tufts < GR.tuftCap
-		if (wantCluster or wantTuft) and nearAnchor(x, z) and G.blocked(x, z, 1.2, {}) == nil and freeOfObjects(x, z, 1.2) then
+		-- PASSE 2 MONDE : rayon 1,7 (grappe de fleurs : jusqu'à 1,0 + pétales 0,6) : aucune grappe à moins de 5 studs d'un chemin (avant 1,2 : 4,8)
+		if (wantCluster or wantTuft) and nearAnchor(x, z) and G.blocked(x, z, 1.7, {}) == nil and freeOfObjects(x, z, 1.7) then
 			if wantCluster then
 				local nf = fl[1] + math.floor(rng() * (fl[2] - fl[1] + 1))
 				if room(x, z, nf + 1) and partsLeft() >= nf + 1 then

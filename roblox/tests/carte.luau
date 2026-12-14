@@ -338,7 +338,7 @@ return function(env)
 		end
 	end
 	anchor(M2.arena.entry.x, M2.arena.entry.z, 2, "arène")
-	anchor(cab.x, cab.z + cab.d / 2 + 2, 3, "cabane")
+	anchor(cab.x, cab.z + (cab.door == "north" and -1 or 1) * (cab.d / 2 + 2), 3, "cabane")
 	local deadEnds = {}
 	for _, p in ipairs(M2.paths) do
 		for _, e in ipairs({ p.pts[1], p.pts[#p.pts] }) do

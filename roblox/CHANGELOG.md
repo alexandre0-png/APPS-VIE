@@ -10,6 +10,15 @@ Citation : « Plus les pets sont rares, plus ils rapportent de pièces, plus ils
 2. **Force en combat** : `Battle.STATS[r]`, puissance pv + 3 x attaque + 2 x vitesse strictement croissante, x1,25 au moins ; profils tank / attaquant / rapide / équilibré, écart de 8 à 15 % dans une rareté, le plus fort d'une rareté sous le plus faible de la suivante. Tests « Règle (2) ». Rien d'achetable ne touche ces stats.
 3. **Pièces contre Robux** : tout article payable aux deux est plus cher et plus long en pièces : pour le débutant, temps de gain en pièces entre 4 et 12 fois le « temps Robux » (prix en R$ x `Config.PRICING_REF.secondsPerRobux`, taux du Sac de pièces : 20 min de revenu pour 99 R$ = 12,1 s par R$) ; jamais inatteignable. Les œufs Secret (1 499 R$), Exclusif (3 499 R$) et Divin (6 999 R$) sont vendus en Robux à prix fixe et rareté FIXE ; depuis le lot 18 ils sont GARANTIS (créature choisie avant paiement, `random = false`) ; aucun avantage de combat acheté. Tests « Règle (3) ».
 
+## CARTE, PASSE 2 : RELIEF, EAU, HAIES, HALLE, VÉRIFICATEUR (2026-12-14, branche worktree « monde passe 2 ») : rien n'a été vu dans Studio
+
+- Relief : sphères de fond grises (`Backdrop`) et crête de falaises Blender retirées ; lisière de calottes vertes basses (`Map2.ridgeRows`, ≤ 16 studs) hors des bornes.
+- Eau : dessus à 0,2 (avant 0,95), verre bleu-vert transparence 0,3, lit + berges de galets + rive des lacs (4 couches, aucun z-fighting), rivière du Nord d'un bord du sol à l'autre ; douve remplacée par un bassin rond et le ruisseau `FallBrook` ; pontons sur pilotis.
+- Domaines : disque teinté et cylindre néon rouge retirés ; haies basses (`Scenery.enclosure`), portail de bois dont le battant porte le tag `ZoneGate` ; barrière de collision invisible et fixe (attribut `Steady`, sans pulsation côté client).
+- Halle du marché : sol au style des chemins, cloisons en planches (fond, côtés), façade ouverte.
+- Décor : barrières du plan à 0 ; 7 familles Decor retirées (puits, gros rochers, arbres morts, souches, troncs, champignons, sakura) ; arbres seulement en lisière et en bosquets ; touffes sous rochers retirées ; cabane du lac au bout de son sentier.
+- Nouveau test permanent `tests/carte.luau` (24 contrôles) ; tests existants adaptés aux retraits (seuils de nombre d'objets Decor abaissés, familles de remplacement dans les tests de repli). Parts de la carte : 1 106 -> 1 183 (budget 1 200). Détail : `audit/REFONTE_V3_CARTE.md` §4.
+
 ## TAILLE DES PETS, PARC DES PETS, ŒUFS DU CARROUSEL (2026-12-13, branche worktree « lot taille ») : rien n'a été vu dans Studio
 
 Retour de test Studio : « les animaux sont encore beaucoup trop grands » (hors maison), « des pets à l'intérieur de la maison », « les œufs du carrousel sont des sphères ».
