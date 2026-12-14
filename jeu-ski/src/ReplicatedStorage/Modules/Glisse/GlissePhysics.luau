@@ -315,7 +315,7 @@ local function land(ctx: any, s: any, g: GroundSample, n: Vec, height: number, e
 	local fwd = safeUnit(project(Physics.yawVector(V, s.yaw), n), nil)
 	local mis = 0
 	local vtDir = safeUnit(vt, nil)
-	if fwd and vtDir and vt.Magnitude > 3 then
+	if fwd and vtDir and vt.Magnitude > ctx.cfg.world.landMisalignMinSpeed then
 		mis = math.acos(clamp(fwd:Dot(vtDir), -1, 1))
 	end
 	local switched = false
@@ -683,11 +683,20 @@ local function groundStep(ctx: any, s: any, inp: Input, g: GroundSample, n: Vec,
 		local tau = w.liftLookahead
 		local ahead = s.pos + s.vel * tau + V.new(0, -0.5 * G * tau * tau, 0)
 		local ga, na, ha = readGround(ctx, sample, ahead)
-		if ga == nil or (na and ha > w.liftClearance) then
+		if ga == nil and na == nil then
+			-- rien sous le point d'anticipation : vide, ou point déjà DANS une pente montante (le rayon part de
+			-- l'intérieur). On relance de plus haut : un sol au-dessus du point = relief montant, pas de décollage.
+			local gUp, nUp, hUp = readGround(ctx, sample, ahead + ctx.up * (w.probeDown + w.probeUp))
+			if (gUp ~= nil or nUp ~= nil) and hUp < w.probeDown + w.probeUp then
+				ga, na, ha = gUp, nUp, -1
+			end
+		end
+		-- (ga nil et na non nil = mur devant : ce n'est pas du vide, pas de décollage ; la collision s'en charge)
+		if (ga == nil and na == nil) or (ga ~= nil and ha > w.liftClearance) then
 			-- confirmer à mi-horizon pour ne pas décoller sur un trou de rayon isolé
 			local mid = s.pos + s.vel * (tau * 0.5) + V.new(0, -0.125 * G * tau * tau, 0)
 			local gm, nm, hm = readGround(ctx, sample, mid)
-			if gm == nil or (nm and hm > w.liftClearance * 0.5) then
+			if (gm == nil and nm == nil) or (gm ~= nil and hm > w.liftClearance * 0.5) then
 				takeoff(s, events)
 			end
 		end
@@ -698,17 +707,21 @@ local function substep(ctx: any, s: any, inp: Input, sample: (Vec) -> GroundSamp
 	local w = ctx.cfg.world
 	s.time += h
 	s.grace = math.max(0, s.grace - h)
-	if s.crashed then
-		crashStep(ctx, s, inp, sample, h, events)
-		return
-	end
 	local g, n, height = readGround(ctx, sample, s.pos)
 	if g == nil and n ~= nil and height < 0 then
-		-- dans un mur (pente impraticable) : collision
+		-- dans un mur (pente impraticable) : collision et sortie de la paroi (aussi pendant une chute)
 		Physics.collide(ctx, s, n, events)
 		s.pos = s.pos - n * height
+		-- relire le sol à la position corrigée (sinon le skieur passerait « en l'air » contre la paroi)
+		g, n, height = readGround(ctx, sample, s.pos)
+		if g == nil and s.grounded then
+			-- pied de paroi : le sol est sous les skis, juste avant le mur
+			g, n, height = readGround(ctx, sample, s.pos + (n or ctx.up) * 0.05)
+		end
 	end
-	if s.grounded then
+	if s.crashed then
+		crashStep(ctx, s, inp, sample, h, events)
+	elseif s.grounded then
 		if g and n and height <= w.snapDistance and s.vel:Dot(n) < w.liftOffSpeed then
 			groundStep(ctx, s, inp, g, n, height, sample, h, events)
 		else

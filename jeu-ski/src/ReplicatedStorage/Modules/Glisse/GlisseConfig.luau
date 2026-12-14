@@ -20,6 +20,7 @@ GlisseConfig.world = {
 	liftClearance = 0.35, -- décollage si la trajectoire balistique passe à plus de cette hauteur au-dessus du sol
 	probeUp = 3, -- départ du rayon de sol au-dessus des pieds
 	probeDown = 8, -- portée du rayon de sol sous les pieds
+	landMisalignMinSpeed = 15, -- sous cette vitesse tangentielle, réception de travers tolérée (rebond lent)
 	restSpeed = 0.4, -- sous cette vitesse sur sol quasi plat, le skieur s'arrête net (pas de micro-dérive)
 	turnSpeedFloor = 6, -- vitesse plancher dans le calcul du rayon de virage (évite la division par ~0)
 }
@@ -253,6 +254,9 @@ GlisseConfig.snowTypes = {
 }
 GlisseConfig.defaultSnow = "damee"
 
+-- Groupe de collision des skieurs (créé par le serveur, même nom que GlissePolicy.RIDER_GROUP, vérifié par test)
+GlisseConfig.riderCollisionGroup = "GlisseRider"
+
 -- Correspondance matériau Roblox -> type de neige (un attribut « SnowType » sur la pièce ou une zone l'emporte).
 GlisseConfig.materialSnow = {
 	Snow = "damee",
@@ -396,6 +400,7 @@ GlisseConfig.net = {
 	restartCooldown = 5, -- délai minimal entre deux retours au départ ; jamais de prolongation d'une fenêtre ouverte
 	restartArriveRadius = 20, -- studs : à la fin de la fenêtre, le joueur doit être près du départ, sinon recalage
 	restartPollInterval = 0.1, -- s : contrôle serveur de l'arrivée pendant la fenêtre
+	restartArmTimeout = 10, -- s : demande réservée mais jamais armée (chargement bloqué) -> abandonnée
 	restartAckTimeout = 3, -- s : sans réponse (refus : délai, à pied), le client peut redemander
 }
 

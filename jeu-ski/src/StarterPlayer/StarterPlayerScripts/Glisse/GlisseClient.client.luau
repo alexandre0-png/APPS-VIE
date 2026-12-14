@@ -3,8 +3,9 @@
 -- PreSimulation : commandes -> GlissePhysics (raycasts sol, lancer de sphère obstacles) -> CFrame/vitesse de la
 -- HumanoidRootPart (client propriétaire réseau : la position est répliquée) -> pose procédurale -> chrono local.
 -- RenderStepped : caméra et HUD.
--- Le corps physique est en PlatformStand avec une force anti-gravité et un groupe de collision neutre : le
--- contrôleur décide seul de la trajectoire (déterministe, identique aux tests Lune).
+-- Le corps physique est en PlatformStand avec une force anti-gravité ; son groupe (GlisseRider) collisionne avec
+-- le décor mais pas avec les autres skieurs. Le contrôleur décide seul de la trajectoire (déterministe, identique
+-- aux tests Lune) ; les rayons de sol et d'obstacles utilisent le groupe GlisseRider (ils ignorent les skieurs).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -62,32 +63,49 @@ local lastSentAt = 0
 local hud: any
 local controls: any
 
+-- Remotes du socle, récupérées indépendamment : une remote absente ne coupe pas les autres (mode dégradé local).
+local function getRemote(name: string): RemoteEvent?
+	local ok, r = pcall(RemotesClient.get, name)
+	if not ok then
+		warn("[Glisse] remote " .. name .. " indisponible : " .. tostring(r))
+		return nil
+	end
+	return r :: RemoteEvent
+end
+
 task.spawn(function()
-	local ok, err = pcall(function()
-		remoteDiscipline = RemotesClient.get(RNames.GlisseSetDiscipline) :: RemoteEvent
-		remoteState = RemotesClient.get(RNames.GlisseSetState) :: RemoteEvent
-		remoteRestart = RemotesClient.get(RNames.GlisseRestart) :: RemoteEvent
+	remoteDiscipline = getRemote(RNames.GlisseSetDiscipline)
+	if remoteDiscipline then
+		remoteDiscipline:FireServer(if settings.riding then settings.discipline else "none")
+	end
+end)
+task.spawn(function()
+	remoteState = getRemote(RNames.GlisseSetState)
+end)
+task.spawn(function()
+	-- Retour au départ serveur seulement si la demande ET l'accusé existent ; sinon replacement local.
+	local ask = getRemote(RNames.GlisseRestart)
+	local ack = getRemote(RNames.GlisseRestartOk)
+	if ask and ack then
 		-- Départ imposé par le serveur (CFrame aux pieds, regard dans le sens de la descente)
-		local ack = RemotesClient.get(RNames.GlisseRestartOk) :: RemoteEvent
 		ack.OnClientEvent:Connect(function(cf: any)
 			restartPending = false
 			if typeof(cf) == "CFrame" then
 				placeAt(cf.Position, Physics.yawOf(cf.LookVector))
 			end
 		end)
-		-- Recalage AntiExploit (CFrame de la HumanoidRootPart) : on repart de là, vitesse nulle
-		local corrected = RemotesClient.get(RNames.PositionCorrected) :: RemoteEvent
+		remoteRestart = ask
+	end
+end)
+task.spawn(function()
+	-- Recalage AntiExploit (CFrame de la HumanoidRootPart) : on repart de là, vitesse nulle
+	local corrected = getRemote(RNames.PositionCorrected)
+	if corrected then
 		corrected.OnClientEvent:Connect(function(cf: any)
 			if typeof(cf) == "CFrame" then
 				placeAtRoot(cf)
 			end
 		end)
-	end)
-	if not ok then
-		warn("[Glisse] remotes indisponibles (socle absent ?) : mode local. " .. tostring(err))
-	end
-	if remoteDiscipline then
-		remoteDiscipline:FireServer(if settings.riding then settings.discipline else "none")
 	end
 end)
 
@@ -280,6 +298,12 @@ placeAtRoot = function(rootCf: CFrame)
 	if not s then
 		return
 	end
+	if not settings.riding or not s.state then
+		-- à pied : la CFrame du serveur s'applique telle quelle
+		s.root.AssemblyLinearVelocity = Vector3.zero
+		s.root.CFrame = rootCf
+		return
+	end
 	placeAt(rootCf.Position - Vector3.new(0, s.rootOffset, 0), travelYaw(rootCf))
 end
 
@@ -353,8 +377,8 @@ hud = GlisseHud.new(Config, controls, onAction)
 local function onCharacter(character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
 	local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
-	if not humanoid or not root then
-		return
+	if not humanoid or not root or (session and session.character == character) then
+		return -- double appel (CharacterAdded + personnage déjà présent) : une seule session
 	end
 	if session and session.effects then
 		session.effects:destroy()
@@ -396,13 +420,39 @@ if player.Character then
 	task.spawn(onCharacter, player.Character)
 end
 
+-- Resynchronisation de la discipline (M4) : un envoi refusé par la limite de débit laisserait le serveur dans un
+-- autre état que le client (mauvais groupe de collision, mauvaise limite AntiExploit). Contrôle toutes les 2 s.
+task.spawn(function()
+	while true do
+		task.wait(2)
+		local s = session
+		if s and remoteDiscipline and s.character.Parent then
+			local desired = if settings.riding then settings.discipline else "none"
+			if s.character:GetAttribute("GlisseDiscipline") ~= desired then
+				remoteDiscipline:FireServer(desired)
+			end
+		end
+	end
+end)
+local function watchCharacters(p: Player)
+	p.CharacterAdded:Connect(function()
+		if session then
+			session.refresh = 0 -- liste d'exclusion des rayons mise à jour à la prochaine image
+		end
+	end)
+end
+Players.PlayerAdded:Connect(watchCharacters)
+for _, p in Players:GetPlayers() do
+	watchCharacters(p)
+end
+
 local UP = Vector3.yAxis
 local tumble = 0
 
 RunService.PreSimulation:Connect(function(dt: number)
 	animator:updateOthers(player, dt)
 	local s = session
-	if not s or not settings.riding or not s.state or not s.root.Parent then
+	if not s or not settings.riding or not s.state or not s.root.Parent or s.humanoid.Health <= 0 then
 		return
 	end
 	-- rafraîchissement périodique (nouveaux joueurs, portes de chrono posées par la session Montagne)
@@ -419,6 +469,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	local raw = controls:read()
 	local inp = GlisseInput.update(inputState, raw, dt)
 	inp.spin = Runtime.spinAxis
+	Runtime.spinAxis = 0 -- consommée à chaque image (le TrickSystem la renouvelle)
 	local prev = st.pos
 	local events = Physics.step(s.ctx, st, inp, s.sample, dt)
 

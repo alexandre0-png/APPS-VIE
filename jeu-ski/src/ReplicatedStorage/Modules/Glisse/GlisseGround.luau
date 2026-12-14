@@ -26,6 +26,10 @@ function GlisseGround.newSampler(cfg: any, ignore: { Instance }): ((Vector3) -> 
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = ignore
 	params.IgnoreWater = true
+	-- groupe des skieurs : les rayons ignorent les autres skieurs (non collidables entre eux) mais voient le décor
+	pcall(function()
+		params.CollisionGroup = cfg.riderCollisionGroup
+	end)
 	local up, down = cfg.world.probeUp, cfg.world.probeDown
 	local dir = Vector3.new(0, -(up + down), 0)
 	local function sample(pos: Vector3): any

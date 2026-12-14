@@ -31,8 +31,9 @@ do
 	local windowEnd = -math.huge
 	local t = 0
 	while t < 60 do
-		local ok = Policy.requestRestart(st, t, RIDING, net)
+		local ok, _, tk = Policy.requestRestart(st, t, RIDING, net)
 		if ok then
+			Policy.armRestart(st, tk, t, { alive = true, discipline = "ski", sameCharacter = true }, net)
 			accepted += 1
 			-- AntiExploit.allowMovement : max(allowUntil, now + s)
 			local newEnd = math.max(windowEnd, t + net.restartAllowSeconds)
@@ -49,7 +50,9 @@ do
 	check("C1 : temps sans contrôle de mouvement < 50 % (était 100 %)", openTime / 60 < 0.5, string.format("%.0f %%", openTime / 60 * 100))
 	-- pas de prolongation d'une fenêtre ouverte
 	local st2 = Policy.newRestartState()
-	check("C1 : première demande acceptée", (Policy.requestRestart(st2, 0, RIDING, net)))
+	local _, _, tk2 = Policy.requestRestart(st2, 0, RIDING, net)
+	check("C1 : première demande acceptée", tk2 ~= nil)
+	Policy.armRestart(st2, tk2, 0, { alive = true, discipline = "ski", sameCharacter = true }, net)
 	local ok2, why2 = Policy.requestRestart(st2, 0.5, RIDING, net)
 	check("C1 : seconde demande pendant la fenêtre refusée (pending)", not ok2 and why2 == "pending", why2)
 	check("C1 : arrivée près du départ acceptée", Policy.checkArrival(st2, 0.6, 3, net) == "arrived")
@@ -65,7 +68,8 @@ do
 	check("C1 : refus si mort / à pied / sans départ / temps invalide", w1 == "dead" and w2 == "not_riding" and w3 == "no_start" and w4 == "invalid")
 	-- abandon à la mort
 	local st4 = Policy.newRestartState()
-	Policy.requestRestart(st4, 0, RIDING, net)
+	local _, _, tk4 = Policy.requestRestart(st4, 0, RIDING, net)
+	Policy.armRestart(st4, tk4, 0, { alive = true, discipline = "ski", sameCharacter = true }, net)
 	Policy.cancelRestart(st4)
 	check("C1 : demande abandonnée à la mort", Policy.checkArrival(st4, 0.1, 999, net) == nil)
 	-- cohérence des réglages avec AntiExploit
@@ -115,6 +119,53 @@ do
 	local client = fs.readFile("src/StarterPlayer/StarterPlayerScripts/Glisse/GlisseClient.client.luau")
 	check("recalage : le client écoute PositionCorrected", client:find("RNames%.PositionCorrected") ~= nil)
 	check("recalage : le client réinitialise son état physique (placeAtRoot)", client:find("placeAtRoot%(cf%)") ~= nil)
+end
+
+-- Contre-revue (tour 1) : H1, H2, M1, F2, F4 ------------------------------------------------------------------------
+do
+	local function arm(st, token, now)
+		return Policy.armRestart(st, token, now, { alive = true, discipline = "ski", sameCharacter = true }, net)
+	end
+	-- M1 : l'échéance part de l'armement (après le chargement de zone), pas de la demande
+	local st = Policy.newRestartState()
+	local ok, _, token = Policy.requestRestart(st, 0, RIDING, net)
+	check("M1 : demande acceptée avec jeton", ok and token ~= nil)
+	check("M1 : non armée -> jamais « missed » (chargement lent)", Policy.checkArrival(st, net.restartArmTimeout - 1, 999, net) == "waiting")
+	check("M1 : armement après 1,5 s de chargement", (arm(st, token, 1.5)))
+	check("M1 : pas de « missed » avant 1,5 s + fenêtre", Policy.checkArrival(st, 1.5 + net.restartAllowSeconds - 0.01, 999, net) == "waiting")
+	check("M1 : « missed » après 1,5 s + fenêtre", Policy.checkArrival(st, 1.5 + net.restartAllowSeconds, 999, net) == "missed")
+	-- M1 : mort, réapparition ou retour à pied pendant le chargement -> pas de fenêtre
+	for label, info in
+		{
+			mort = { alive = false, discipline = "ski", sameCharacter = true },
+			reapparition = { alive = true, discipline = "ski", sameCharacter = false },
+			a_pied = { alive = true, discipline = "none", sameCharacter = true },
+		}
+	do
+		local s2 = Policy.newRestartState()
+		local _, _, tk = Policy.requestRestart(s2, 0, RIDING, net)
+		local armed = Policy.armRestart(s2, tk, 1, info, net)
+		check("M1 : " .. label .. " pendant le chargement -> pas de fenêtre", not armed and s2.pending == nil)
+	end
+	-- M1 : jeton périmé (annulé puis nouvelle demande) -> l'ancien handler n'arme rien
+	local s3 = Policy.newRestartState()
+	local _, _, old = Policy.requestRestart(s3, 0, RIDING, net)
+	Policy.cancelRestart(s3)
+	local _, _, new = Policy.requestRestart(s3, net.restartCooldown + 1, RIDING, net)
+	check("M1 : jeton périmé refusé", not arm(s3, old, net.restartCooldown + 1.1) and new ~= old)
+	check("M1 : jeton courant accepté", (arm(s3, new, net.restartCooldown + 1.1)))
+	-- H1 / H2 : le serveur ferme la fenêtre à l'arrivée et impose le départ s'il est manqué
+	local server = fs.readFile("src/ServerScriptService/Glisse/GlisseServer.server.luau")
+	check("H1 : fermeture de la fenêtre AntiExploit à l'arrivée", server:find('verdict == "arrived"') ~= nil and server:find("closeAntiExploitWindow%(player, root%.CFrame%)") ~= nil)
+	check("H2 : départ manqué -> replacement serveur + référence = départ", server:find("root%.CFrame = ref") ~= nil and server:find("closeAntiExploitWindow%(player, ref%)") ~= nil)
+	check("M1 : le serveur arme après le chargement", server:find("RequestStreamAroundAsync") < server:find("Policy%.armRestart"))
+	check("M1 : la fenêtre AntiExploit s'ouvre après l'armement", server:find("Policy%.armRestart") < server:find("AntiExploit%.allowMovement"))
+	-- F2 : la mort annule la demande
+	check("F2 : mort -> annulation", server:find("Died:Once") ~= nil)
+	-- F4 : les rayons du client ignorent les skieurs (même groupe que le serveur)
+	check("F4 : groupe des rayons = groupe des skieurs", Config.riderCollisionGroup == Policy.RIDER_GROUP)
+	local ground = fs.readFile("src/ReplicatedStorage/Modules/Glisse/GlisseGround.luau")
+	check("F4 : GlisseGround règle CollisionGroup", ground:find("params%.CollisionGroup = cfg%.riderCollisionGroup") ~= nil)
 end
 
 print(string.format("glisse_securite : %d réussis, %d échecs", passed, failed))

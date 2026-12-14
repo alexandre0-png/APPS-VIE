@@ -54,7 +54,7 @@ end
 
 -- Retourne le temps final, ou nil si ignoré (pas lancé, trop court).
 function Chrono.finish(c: any, now: number): number?
-	if c.state ~= "running" then
+	if c.state ~= "running" or not finite(now) then
 		return nil
 	end
 	local t = now - c.startTime
