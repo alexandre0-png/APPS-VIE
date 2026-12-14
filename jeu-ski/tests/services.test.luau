@@ -234,6 +234,43 @@ do
 	check("réinitialisation quotidienne à minuit UTC", rt.daily == (DAY + 1) * 86400 and rt.weekly > rt.daily - 1 and rt.weekly % 86400 == 0)
 end
 
+-- Multiplicateurs de passes (Boutique) : la Double progression ne touche que descente et exploration
+do
+	local function passes(activity)
+		return function(currency)
+			if (currency == "coins" or currency == "xp") and (activity == "descent" or activity == "exploration") then
+				return 2
+			end
+			return 1
+		end
+	end
+	local amounts = { coins = 100, tokens = 3, xp = 60, reputation = 8 }
+	local d = Payout.applyMultipliers(amounts, passes("descent"), cfg.Economy.MaxMultiplier)
+	check("descente x2 pièces et XP", d.coins == 200 and d.xp == 120 and d.tokens == 3 and d.reputation == 8)
+	local r = Payout.applyMultipliers(amounts, passes("race"), cfg.Economy.MaxMultiplier)
+	check("course : aucun multiplicateur", r.coins == 100 and r.xp == 60)
+	local capped = Payout.applyMultipliers(amounts, function()
+		return 99
+	end, cfg.Economy.MaxMultiplier)
+	check("multiplicateur borné à MaxMultiplier", capped.coins == 100 * cfg.Economy.MaxMultiplier and capped.reputation == 8)
+	local bad = Payout.applyMultipliers(amounts, function()
+		return 0 / 0
+	end, cfg.Economy.MaxMultiplier)
+	check("multiplicateur NaN ou < 1 neutralisé", bad.coins == 100 and Payout.applyMultipliers(amounts, function()
+		return 0.1
+	end, cfg.Economy.MaxMultiplier).coins == 100)
+	local ReasonTable = require("../src/ServerScriptService/Economy/ReasonTable")
+	local reasons = ReasonTable.build(cfg.Economy, cfg.Rewards, require("../src/ReplicatedStorage/Config/Products"))
+	local worst = Payout.compute(
+		{ Rewards = cfg.Rewards, Economy = cfg.Economy },
+		Payout.newState(),
+		{ activity = "descent", difficulty = 1, factor = 1, result = "win", content = "m", durationSec = 60 },
+		1000000
+	)
+	local boosted = Payout.applyMultipliers(worst.amounts, passes("descent"), cfg.Economy.MaxMultiplier)
+	check("descente doublée sous le plafond par versement", boosted.coins <= reasons.descent.maxPerGrant.coins and boosted.xp <= reasons.descent.maxPerGrant.xp)
+end
+
 -- Adapter : plans des Compétitions -> requêtes Progression
 do
 	local acfg = { Rewards = cfg.Rewards, Progression = cfg.Progression }
