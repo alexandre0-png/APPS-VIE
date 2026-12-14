@@ -33,7 +33,7 @@ UI.Layout = {
 	MinScale = 0.6,
 	MaxScale = 1.6,
 	MinTouchSize = 56, -- côté minimal d'une cible tactile (px réels) ; appliqué après mise à l'échelle
-	MinPointerSize = 32,
+	MinPointerSize = 44, -- cible >= 44 px sur tous les appareils (ordre central)
 	CompactWidth = 900, -- en dessous : menu compact (liste étroite)
 	NavButtonHeight = 64,
 	NavListWidth = 280,
