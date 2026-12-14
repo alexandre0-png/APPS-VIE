@@ -97,7 +97,9 @@ function GlissePolicy.armRestart(st: any, token: number, now: number, info: any,
 		return false, "cancelled"
 	end
 	local why = nil
-	if not info.sameCharacter then
+	if type(now) == "number" and now - p.reservedAt > net.restartArmTimeout then
+		why = "timeout" -- chargement trop long : le client a abandonné, on ne le déplace plus
+	elseif not info.sameCharacter then
 		why = "respawned"
 	elseif not info.alive then
 		why = "dead"
@@ -147,6 +149,11 @@ function GlissePolicy.checkArrival(st: any, now: number, distance: number, net: 
 end
 
 -- Le joueur meurt ou change de personnage : la demande en cours est abandonnée.
+-- Un départ manqué n'est signalé à AntiExploit que s'il est franc (pas un simple retard réseau près du départ).
+function GlissePolicy.missedIsSuspicious(distance: number, net: any): boolean
+	return distance ~= distance or distance > net.restartArriveRadius * 3
+end
+
 function GlissePolicy.cancelRestart(st: any)
 	st.pending = nil
 end

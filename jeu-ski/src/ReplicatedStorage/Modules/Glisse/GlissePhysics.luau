@@ -356,6 +356,7 @@ local function land(ctx: any, s: any, g: GroundSample, n: Vec, height: number, e
 		impact = impact,
 		misalign = mis,
 		switch = switched,
+		misalignIgnored = vt.Magnitude <= ctx.cfg.world.landMisalignMinSpeed, -- TrickSystem : ne pas noter la figure
 		quality = 1 - math.max(mis / yawTol, ratio),
 	})
 	if s.stability <= 0 then
@@ -686,9 +687,15 @@ local function groundStep(ctx: any, s: any, inp: Input, g: GroundSample, n: Vec,
 		if ga == nil and na == nil then
 			-- rien sous le point d'anticipation : vide, ou point déjà DANS une pente montante (le rayon part de
 			-- l'intérieur). On relance de plus haut : un sol au-dessus du point = relief montant, pas de décollage.
-			local gUp, nUp, hUp = readGround(ctx, sample, ahead + ctx.up * (w.probeDown + w.probeUp))
-			if (gUp ~= nil or nUp ~= nil) and hUp < w.probeDown + w.probeUp then
-				ga, na, ha = gUp, nUp, -1
+			local raise = w.probeDown + w.probeUp
+			local gUp = sample(ahead + ctx.up * raise)
+			-- seul un relief montant atteignable compte (pas un pont, une banderole ou un câble au-dessus)
+			local maxRise = speed * tau * w.liftRiseSlope + w.liftClearance
+			if gUp and finiteV(gUp.position) then
+				local rise = gUp.position.Y - ahead.Y
+				if rise > 0 and rise <= maxRise then
+					ga, na, ha = gUp, nil, -1
+				end
 			end
 		end
 		-- (ga nil et na non nil = mur devant : ce n'est pas du vide, pas de décollage ; la collision s'en charge)
@@ -729,7 +736,8 @@ local function substep(ctx: any, s: any, inp: Input, sample: (Vec) -> GroundSamp
 			airStep(ctx, s, inp, h)
 		end
 	else
-		if g and n and height <= 0.05 and (s.vel:Dot(n) <= 0 or height < 0) then
+		local justLeft = s.airTime < w.minAirTime and height > -w.minAirPenetration
+		if g and n and height <= 0.05 and (s.vel:Dot(n) <= 0 or height < 0) and not justLeft then
 			land(ctx, s, g, n, height, events)
 			if not s.crashed then
 				-- le reste du sous-pas se fait au sol

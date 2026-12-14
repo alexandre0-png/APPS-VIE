@@ -640,6 +640,267 @@ do
 	check("pose : horloge d'oscillation finie après 10 min", f(p2.wobbleT))
 end
 
+-- 13. Tour 2 (2026-12-14) : régressions possibles des corrections D1/D2 -----------------------------------------
+-- Échantillonneur à couches : simule un raycast vertical (départ pos.Y + probeUp, portée probeUp + probeDown) qui
+-- renvoie la face supérieure la plus haute touchée ; un rayon qui part DANS un solide ne le voit pas (comme Roblox).
+local function layered(cfg, layers)
+	local up, down = cfg.world.probeUp, cfg.world.probeDown
+	return function(pos)
+		local oy = pos.Y + up
+		local best, bestL = nil, nil
+		for _, L in layers do
+			local top = L.top(pos.X, pos.Z)
+			if top ~= nil then
+				local bottom = if L.bottom then L.bottom(pos.X, pos.Z) else -math.huge
+				local inside = oy < top and oy > bottom
+				if not inside and oy >= top and top >= pos.Y - down and (best == nil or top > best) then
+					best, bestL = top, L
+				end
+			end
+		end
+		if best == nil then
+			return nil
+		end
+		-- normale par différences finies sur la même couche (plate si la couche s'interrompt)
+		local e = 0.25
+		local x1, x2 = bestL.top(pos.X + e, pos.Z), bestL.top(pos.X - e, pos.Z)
+		local z1, z2 = bestL.top(pos.X, pos.Z + e), bestL.top(pos.X, pos.Z - e)
+		local n = V.new(0, 1, 0)
+		if x1 and x2 and z1 and z2 and math.abs(z1 - z2) < 4 * e and math.abs(x1 - x2) < 4 * e then
+			n = V.new(-(x1 - x2) / (2 * e), 1, -(z1 - z2) / (2 * e))
+			n = n * (1 / n.Magnitude)
+		end
+		return { position = V.new(pos.X, best, pos.Z), normal = n, snow = "damee" }
+	end
+end
+local function firstEvent(evs, ty)
+	for _, e in evs do
+		if e.type == ty then
+			return e
+		end
+	end
+	return nil
+end
+do
+	-- 13a. Falaise (chute de 30 studs à z = -50) avec ou sans toit/pont au-dessus de la lèvre (dessous à +6, dessus à +7).
+	local EDGE = -50
+	local ground = {
+		top = function(_, z)
+			return if z > EDGE then 0 else -30
+		end,
+	}
+	local roof = {
+		top = function(_, z)
+			return if z < EDGE + 15 and z > EDGE - 25 then 7 else nil
+		end,
+		bottom = function()
+			return 6
+		end,
+	}
+	local results = {}
+	for _, withRoof in { false, true } do
+		local sample = layered(Config, if withRoof then { ground, roof } else { ground })
+		local ctx, s = startOn(sample, "ski", 40)
+		local takeZ, maxAir, vyAtTake = nil, 0, nil
+		local evs = run(ctx, s, sample, NO, 3, 1 / 60, function(_, st, e)
+			if takeZ == nil and firstEvent(e, "takeoff") then
+				takeZ, vyAtTake = st.pos.Z, st.vel.Y
+			end
+			if not st.grounded then
+				maxAir = math.max(maxAir, st.airTime)
+			end
+		end)
+		results[withRoof] = { z = takeZ, vy = vyAtTake, crash = count(evs, "crash"), land = count(evs, "land"), take = count(evs, "takeoff") }
+	end
+	local a, b = results[false], results[true]
+	check("falaise sans toit : décollage", a.z ~= nil, a.z)
+	check("falaise sous un pont (dessus 7 studs au-dessus) : décollage quand même", b.z ~= nil, b.z)
+	if a.z and b.z then
+		check("falaise sous un pont : décollage au plus 3 studs plus loin que sans pont", b.z >= a.z - 3, string.format("sans=%.2f avec=%.2f", a.z, b.z))
+		check("falaise sous un pont : décollage pas après la lèvre + 1 stud", b.z >= EDGE - 1 - 40 / 60, b.z)
+		check("falaise sous un pont : vitesse verticale au décollage comparable (|dVy| < 3)", math.abs((a.vy or 0) - (b.vy or 0)) < 3, string.format("%.2f / %.2f", a.vy or 0, b.vy or 0))
+	end
+	-- chute de 30 studs : réception dure attendue dans les deux cas ; le pont ne doit rien changer à l'issue
+	check("falaise sous un pont : même issue à la réception que sans pont", a.crash == b.crash, "sans=" .. a.crash .. " avec=" .. b.crash)
+	-- lèvre nette : un seul décollage (sinon effets/sons de réception répétés à chaque image)
+	-- défaut préexistant (déjà présent avant le tour 1) : décollage anticipé puis réception à l'image suivante, en boucle
+	known("falaise sans pont : pas de décollage/réception en boucle à la lèvre (takeoff <= 2)", a.take <= 2, "takeoff=" .. a.take .. " land=" .. a.land)
+	known("falaise sous un pont : pas de décollage/réception en boucle à la lèvre (takeoff <= 2)", b.take <= 2, "takeoff=" .. b.take .. " land=" .. b.land)
+end
+do
+	-- 13b. Tremplin (lèvre à +4 sur 12 studs) suivi d'un vide (-30), avec/sans structure au-dessus de la lèvre.
+	local K0, KL, KH = -40, 12, 4
+	local function kick(z)
+		local d = -z
+		if d < -K0 then
+			return 0
+		end
+		local u = (d + K0) / KL
+		if u <= 1 then
+			return KH * (1 - math.cos(u * math.pi / 2)) ^ 1.5
+		end
+		return -30
+	end
+	local ground = {
+		top = function(_, z)
+			return kick(z)
+		end,
+	}
+	local banner = {
+		top = function(_, z)
+			return if z < K0 - KL + 6 and z > K0 - KL - 20 then KH + 9 else nil
+		end,
+		bottom = function()
+			return KH + 8
+		end,
+	}
+	local vy = {}
+	local air = {}
+	local takes = {}
+	for _, withRoof in { false, true } do
+		local sample = layered(Config, if withRoof then { ground, banner } else { ground })
+		local ctx, s = startOn(sample, "ski", 60)
+		local got, airT = nil, 0
+		local evsK = run(ctx, s, sample, NO, 2, 1 / 60, function(_, st, e)
+			if got == nil and firstEvent(e, "takeoff") then
+				got = st.vel.Y
+			end
+			if not st.grounded and not st.crashed then
+				airT = math.max(airT, st.airTime)
+			end
+		end)
+		vy[withRoof], air[withRoof], takes[withRoof] = got, airT, count(evsK, "takeoff")
+	end
+	check("tremplin + vide : décollage sans structure", vy[false] ~= nil)
+	check("tremplin + vide sous une banderole (+8 au-dessus de la lèvre) : décollage", vy[true] ~= nil)
+	known("tremplin + vide : un seul décollage à la lèvre (sans structure)", (takes[false] or 0) <= 1, takes[false])
+	print(string.format("  [info] tremplin + vide : décollages %d / %d, temps de vol max %.2f / %.2f s (sans / avec banderole)", takes[false] or 0, takes[true] or 0, air[false], air[true]))
+	if vy[false] and vy[true] then
+		-- régression du tour 1 : la relance « de plus haut » voit la banderole -> décollage anticipé supprimé,
+		-- le skieur suit la lèvre jusqu'au bout et perd de la vitesse
+		known(
+			"tremplin sous une banderole : impulsion verticale comparable (écart < 15 %)",
+			math.abs(vy[true] - vy[false]) <= 0.15 * math.max(1, math.abs(vy[false])),
+			string.format("sans=%.2f avec=%.2f", vy[false], vy[true])
+		)
+	end
+end
+do
+	-- 13c. Seuil landMisalignMinSpeed : réception de travers lente tolérée, rapide sanctionnée.
+	local flat = Terrain.slope(Config, 0)
+	local thr = Config.world.landMisalignMinSpeed
+	check("landMisalignMinSpeed défini et fini (> 3)", f(thr) and thr > 3, thr)
+	local function drop(disc, speedT, yawOff)
+		local ctx = Physics.newContext(Config, V, disc, false)
+		local s = Physics.newState(ctx, V.new(0, 1, 0), yawOff)
+		s.grounded = false
+		s.vel = V.new(0, -10, -speedT) -- vitesse tangentielle vers -Z, lacet décalé de yawOff
+		local evs = run(ctx, s, flat, NO, 0.3)
+		return evs, s
+	end
+	local evs1 = drop("ski", thr - 1, math.rad(90))
+	local l1 = firstEvent(evs1, "land")
+	check("ski, réception à 90° à " .. (thr - 1) .. " studs/s : pas de chute (toléré)", count(evs1, "crash") == 0, count(evs1, "crash"))
+	check("ski, réception lente à 90° : désalignement ignoré (misalign = 0)", l1 ~= nil and l1.misalign == 0, l1 and l1.misalign)
+	local evs2 = drop("ski", thr + 1, math.rad(90))
+	check("ski, réception à 90° à " .. (thr + 1) .. " studs/s : chute « reception_travers »", (firstEvent(evs2, "crash") or {}).reason == "reception_travers")
+	-- réception lente à l'envers (180°) sur le plat : la suite reste finie ; comportement consigné
+	local ctx = Physics.newContext(Config, V, "ski", false)
+	local s = Physics.newState(ctx, V.new(0, 1, 0), math.pi)
+	s.vel = V.new(0, -5, -(thr - 1))
+	local okF = true
+	local evs3 = run(ctx, s, flat, NO, 3, 1 / 60, function(_, st)
+		okF = okF and finiteState(st)
+		return okF
+	end)
+	check("ski, réception lente à l'envers sur le plat (3 s) : état fini", okF)
+	local fwd = Physics.yawVector(V, s.yaw)
+	print(
+		string.format(
+			"  [info] ski réception lente à l'envers : %d chute(s), vitesse finale %.1f, cos(lacet, vitesse) = %.2f",
+			count(evs3, "crash"),
+			s.vel.Magnitude,
+			if s.vel.Magnitude > 0.1 then fwd:Dot(s.vel.Unit) else 0
+		)
+	)
+	-- snowboard : réception lente à 180° -> pas de bascule en switch (s.switch inchangé)
+	local evs4, s4 = drop("snowboard", thr - 1, math.pi)
+	print(string.format("  [info] snowboard réception lente à 180° : %d chute(s), switch = %s", count(evs4, "crash"), tostring(s4.switch)))
+end
+do
+	-- 13d. Impacts obliques contre un mur vertical (composante normale < crashCollideSpeed) : glissade le long du mur.
+	local WALL_Z = -60
+	local function wallSample(pos)
+		if pos.Z < WALL_Z then
+			return { position = V.new(pos.X, pos.Y, WALL_Z), normal = V.new(0, 0, 1), snow = "damee" }
+		end
+		if pos.Y + 3 < 0 or pos.Y - 8 > 0 then
+			return nil
+		end
+		return { position = V.new(pos.X, 0, pos.Z), normal = V.new(0, 1, 0), snow = "damee" }
+	end
+	local crashCS = Config.disciplines.ski.crashCollideSpeed
+	for _, deg in { 20, 45, 70 } do
+		local a = math.rad(deg) -- angle entre trajectoire et normale du mur
+		local speed = math.min(80, (crashCS - 4) / math.cos(a))
+		local ctx, s = startOn(wallSample, "ski", speed, { pos = V.new(0, 0, WALL_Z + 15), yaw = a })
+		local minZ, okF = math.huge, true
+		local evs = run(ctx, s, wallSample, NO, 2, 1 / 60, function(_, st)
+			minZ = math.min(minZ, st.pos.Z)
+			okF = okF and finiteState(st)
+			return okF
+		end)
+		local label = string.format("mur oblique %d° à %.0f studs/s (normal %.0f)", deg, speed, speed * math.cos(a))
+		check(label .. " : pas de chute", count(evs, "crash") == 0, "crash=" .. count(evs, "crash") .. " " .. tostring((firstEvent(evs, "crash") or {}).reason))
+		check(label .. " : pas de décollages parasites (<= 1)", count(evs, "takeoff") <= 1, count(evs, "takeoff"))
+		check(label .. " : ne traverse pas (< 0,5 stud)", minZ >= WALL_Z - 0.5, minZ)
+		check(label .. " : état fini", okF)
+	end
+	-- 13e. Coin rentrant (mur z < -60 et mur x < -10), arrivée à 45° à 30 studs/s, puis 60 studs/s (chute).
+	local function cornerSample(pos)
+		local inZ, inX = pos.Z < WALL_Z, pos.X < -10
+		if inZ and (not inX or (WALL_Z - pos.Z) < (-10 - pos.X)) then
+			return { position = V.new(pos.X, pos.Y, WALL_Z), normal = V.new(0, 0, 1), snow = "damee" }
+		end
+		if inX then
+			return { position = V.new(-10, pos.Y, pos.Z), normal = V.new(1, 0, 0), snow = "damee" }
+		end
+		return wallSample(pos)
+	end
+	for _, speed in { 30, 60 } do
+		local ctx, s = startOn(cornerSample, "snowboard", speed, { pos = V.new(10, 0, WALL_Z + 20), yaw = math.rad(45) })
+		local minZ, minX, okF = math.huge, math.huge, true
+		local evs = run(ctx, s, cornerSample, NO, 4, 1 / 60, function(_, st)
+			minZ, minX = math.min(minZ, st.pos.Z), math.min(minX, st.pos.X)
+			okF = okF and finiteState(st)
+			return okF
+		end)
+		local label = "coin rentrant à " .. speed .. " studs/s"
+		check(label .. " : état fini, aucune récupération NaN", okF and count(evs, "nan_recovered") == 0)
+		check(label .. " : ne traverse aucun des deux murs (< 0,5 stud)", minZ >= WALL_Z - 0.5 and minX >= -10.5, string.format("minZ=%.2f minX=%.2f", minZ, minX))
+		check(label .. " : vitesse bornée par le plafond", s.vel.Magnitude <= CAP + 1e-3, s.vel.Magnitude)
+	end
+	-- 13f. Saut (ollie) dans le mur à 30 studs/s : pas de traversée en vol.
+	local ctx, s = startOn(wallSample, "ski", 30, { pos = V.new(0, 0, WALL_Z + 12) })
+	local minZ = math.huge
+	local evs = run(
+		ctx,
+		s,
+		wallSample,
+		function(t)
+			return { steer = 0, tuck = 0, brake = 0, jump = t < 0.15 }
+		end,
+		3,
+		1 / 60,
+		function(_, st)
+			minZ = math.min(minZ, st.pos.Z)
+		end
+	)
+	check("ollie dans le mur à 30 studs/s : ne traverse pas (< 0,5 stud)", minZ >= WALL_Z - 0.5, minZ)
+	check("ollie dans le mur à 30 studs/s : état fini", finiteState(s))
+	print(string.format("  [info] ollie dans le mur : %d chute(s), %d collision(s)", count(evs, "crash"), count(evs, "collide")))
+end
+
 print(string.format("glisse_qa : %d réussis, %d échecs, %d défauts connus", passed, failed, knownCount))
 if failed > 0 then
 	error("tests en échec")

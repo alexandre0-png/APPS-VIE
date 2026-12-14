@@ -7,7 +7,9 @@
 --       land : airTime, airYaw (rotation cumulée, rad), impact, misalign, switch, quality (0..1)
 --   GlisseRuntime.getState()      -> état GlissePhysics courant (ne pas modifier) ou nil
 --   GlisseRuntime.getDiscipline() -> "ski" | "snowboard" | "none"
---   GlisseRuntime.setSpin(axis)   -> rotation de figure en l'air (-1..1), consommée à chaque image
+--   GlisseRuntime.setSpin(axis)   -> rotation de figure en l'air (-1..1), consommée à chaque image : À APPELER À
+--                                    CHAQUE IMAGE tant que la rotation est maintenue
+--   land.misalignIgnored = true    -> réception trop lente pour évaluer l'alignement : ne pas noter de figure
 --   GlisseRuntime.setGrab(name?)  -> accroche visuelle de grab (réservé, sans effet physique)
 -- Aucune récompense ne doit être accordée côté client à partir de ces événements : le serveur valide.
 

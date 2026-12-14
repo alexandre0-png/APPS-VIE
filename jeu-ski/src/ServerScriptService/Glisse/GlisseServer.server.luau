@@ -114,23 +114,30 @@ local function restartStateOf(player: Player): any
 	return st
 end
 
--- Ferme la fenêtre AntiExploit avec une référence imposée (API demandée à Technique : closeWindow). Sans elle,
--- la fenêtre court jusqu'à son terme (risque résiduel documenté dans docs/GLISSE.md).
-local function closeAntiExploitWindow(player: Player, ref: CFrame)
-	if AntiExploit and type(AntiExploit.closeWindow) == "function" then
-		AntiExploit.closeWindow(player, ref)
-	end
+-- Fermeture de fenêtre AntiExploit avec référence imposée : API `AntiExploit.closeWindow(player, refCFrame)`
+-- demandée à Technique (allowUntil = 0 ; last = ref ; suspicious = 0). Avec elle, le retour au départ se fait SANS
+-- fenêtre libre : le serveur téléporte lui-même. Sans elle : mode dégradé (fenêtre courte + contrôle d'arrivée).
+local hasCloseWindow = AntiExploit ~= nil and type(AntiExploit.closeWindow) == "function"
+if AntiExploit and not hasCloseWindow then
+	warn("[Glisse] AntiExploit.closeWindow absent : retour au départ en mode dégradé (fenêtre de 2 s, risque documenté)")
 end
 
 local function rootOffsetOf(character: Model): number
 	return Equipment.rootOffset(character)
 end
 
-local function watchArrival(player: Player, character: Model, st: any, target: CFrame)
+-- CFrame de HumanoidRootPart au départ (comme AntiExploit) : hauteur des hanches, corps de profil en planche.
+local function rootRefAt(character: Model, target: CFrame): CFrame
+	local bodyYaw = Policy.bodyYaw(Config, character:GetAttribute("GlisseDiscipline"))
+	return target * CFrame.new(0, rootOffsetOf(character), 0) * CFrame.Angles(0, bodyYaw, 0)
+end
+
+-- Mode dégradé uniquement : contrôle d'arrivée pendant la fenêtre AntiExploit.
+local function watchArrival(player: Player, character: Model, st: any, token: number, target: CFrame)
 	task.spawn(function()
 		while true do
 			task.wait(Config.net.restartPollInterval)
-			if player.Parent == nil then
+			if player.Parent == nil or st.pending == nil or st.pending.token ~= token then
 				return
 			end
 			if player.Character ~= character then
@@ -140,30 +147,17 @@ local function watchArrival(player: Player, character: Model, st: any, target: C
 			local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local dist = if root then ((root.Position - Vector3.new(0, rootOffsetOf(character), 0)) - target.Position).Magnitude else math.huge
 			local verdict = Policy.checkArrival(st, os.clock(), dist, Config.net)
-			if verdict == nil then
-				return
-			elseif verdict == "arrived" then
-				-- arrivé : la fenêtre se ferme tout de suite, la position actuelle devient la référence
-				if root then
-					closeAntiExploitWindow(player, root.CFrame)
-				end
+			if verdict == nil or verdict == "arrived" then
 				return
 			elseif verdict == "missed" then
-				-- départ manqué : le serveur replace lui-même le personnage au départ (référence AntiExploit = départ),
-				-- signale, et demande au client de réinitialiser son contrôleur.
-				-- CFrame de HumanoidRootPart (comme AntiExploit) : hauteur des hanches et corps de profil en planche
-				local bodyYaw = Policy.bodyYaw(Config, character:GetAttribute("GlisseDiscipline"))
-				local ref = target * CFrame.new(0, rootOffsetOf(character), 0) * CFrame.Angles(0, bodyYaw, 0)
-				if root then
-					root.AssemblyLinearVelocity = Vector3.zero
-					root.CFrame = ref
-				end
-				closeAntiExploitWindow(player, ref)
-				if AntiExploit then
+				-- Sans closeWindow, un replacement serveur serait défait par AntiExploit (référence = dernière
+				-- position vue dans la fenêtre) : on se limite au signalement (si l'écart est franc) et à la demande
+				-- de recalage au client.
+				if AntiExploit and Policy.missedIsSuspicious(dist, Config.net) then
 					AntiExploit.flag(player, "movement", string.format("restart_missed d=%.0f", dist))
 				end
 				if RemoteRouter then
-					RemoteRouter.fire(Names.PositionCorrected, player, ref, "teleport")
+					RemoteRouter.fire(Names.PositionCorrected, player, rootRefAt(character, target), "teleport")
 				end
 				return
 			end
@@ -190,23 +184,37 @@ local function onRestart(player: Player)
 	if not ok or not target or not character or not token then
 		return
 	end
-	-- Charger la zone de départ chez le client AVANT d'ouvrir la fenêtre (StreamingEnabled) ; peut suspendre.
+	-- Charger la zone de départ chez le client AVANT de le déplacer (StreamingEnabled) ; peut suspendre.
 	pcall(function()
 		player:RequestStreamAroundAsync(target.Position, 5)
 	end)
-	-- Revérification après la suspension (mort, réapparition, retour à pied, annulation) puis échéance fixée
+	-- Revérification après la suspension (mort, réapparition, retour à pied, annulation, délai dépassé)
 	local after = restartInfo(player.Character)
 	after.sameCharacter = player.Parent ~= nil and player.Character == character
 	if not Policy.armRestart(st, token, os.clock(), after, Config.net) then
 		return
 	end
+	local rootNow = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if hasCloseWindow and rootNow then
+		-- Téléportation serveur, sans aucune fenêtre libre : référence AntiExploit = départ.
+		local ref = rootRefAt(character, target)
+		rootNow.AssemblyLinearVelocity = Vector3.zero
+		rootNow.CFrame = ref
+		AntiExploit.closeWindow(player, ref)
+		Policy.cancelRestart(st) -- terminé (le délai entre deux demandes reste actif)
+		if RemoteRouter then
+			RemoteRouter.fire(Names.GlisseRestartOk, player, target)
+		end
+		return
+	end
+	-- Mode dégradé : fenêtre courte, le client se déplace, contrôle d'arrivée.
 	if AntiExploit then
 		AntiExploit.allowMovement(player, Config.net.restartAllowSeconds)
 	end
 	if RemoteRouter then
 		RemoteRouter.fire(Names.GlisseRestartOk, player, target)
 	end
-	watchArrival(player, character, st, target)
+	watchArrival(player, character, st, token, target)
 end
 
 DevTrack.build(Config)
