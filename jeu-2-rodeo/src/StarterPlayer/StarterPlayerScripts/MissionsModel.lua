@@ -37,7 +37,7 @@ function MissionsModel.rewardText(reward, mult)
 	return string.format("%d pièces", coins)
 end
 
--- Lignes d'un onglet : { id, label, progressText, fraction, rewardText, status, buttonText, canClaim }.
+-- Lignes d'un onglet : { id, label, progressText, fraction, rewardText, status, buttonText, canClaim, stars }.
 function MissionsModel.rows(progress, tabId)
 	local out = {}
 	if type(progress) ~= "table" then
@@ -75,6 +75,7 @@ function MissionsModel.rows(progress, tabId)
 			status = m.status,
 			buttonText = STATUS_BUTTON[m.status] or "",
 			canClaim = m.status == "claimable",
+			stars = m.stars, -- difficulte d'une quotidienne (1 a 3, v98 S4) ; nil ailleurs
 		})
 	end
 	return out

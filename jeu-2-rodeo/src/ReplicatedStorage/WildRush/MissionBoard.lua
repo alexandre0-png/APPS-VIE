@@ -1,7 +1,8 @@
 -- MissionBoard : tableau des missions du joueur (logique PURE, aucun service Roblox, testable sous Lune).
 -- Lot 7 : regroupe les SUCCES (Missions.lua, reclames une seule fois) et le cycle quotidien / hebdomadaire (MissionCycle.lua,
 -- cle de jour et de semaine UTC, anti-doublon). Plus de renouvellement horaire ni de defis a part (fusionnes dans les 3
--- quotidiennes). Le temps vient TOUJOURS du serveur (os.time) ; l'ile (rang 1 a 5) aussi.
+-- quotidiennes). Le temps vient TOUJOURS du serveur (os.time) ; le palier aussi (v98 S4 : argument `rank` des fonctions
+-- ci-dessous = palier 1..25 = (rang d'ile - 1) x 5 + niveau d'exploration, nombre ou fonction, voir MissionCycle).
 -- Mule de mission (avantage payant, lot 8 pour son recentrage) : pieces des quotidiennes / hebdomadaires x MULE_MULT, plafonnees.
 -- Elle ne renouvelle plus rien : une mission ne se reclame jamais deux fois par jour ou par semaine.
 local Missions, MissionCycle
@@ -38,6 +39,11 @@ function MissionBoard.fromSaved(savedMissions, now, rank)
 		missions = Missions.fromSaved(saved, now),
 		cycle = MissionCycle.fromSaved(saved.cycle, now, rank),
 	}
+end
+
+-- Rattrapage des succes par paliers d'un joueur existant (v98 S4) : stats du profil, voir Missions.seed.
+function MissionBoard.seedRecords(board, stats)
+	return Missions.seed(board.missions, stats)
 end
 
 -- Pour ecriture dans Profile.Missions.
