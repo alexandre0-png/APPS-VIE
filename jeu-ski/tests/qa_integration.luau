@@ -449,4 +449,334 @@ H.test("GlissePolicy : retour au départ réservé, armé, refusé pendant la fe
 	H.ok(GlissePolicy.missedIsSuspicious(0 / 0, net), "NaN suspect")
 end)
 
+----------------------------------------------------------------------------------------------------
+-- Tour 2 (commit d5ca03c2) : VRAI Progression/init.luau chargé sous Lune (game/script/require injectés),
+-- Economy réelle (EconomyCore + vraie Config) derrière un economy.grant qui peut échouer à la demande.
+----------------------------------------------------------------------------------------------------
+local luau = require("@lune/luau")
+local ProgressionCore = require("../src/ServerScriptService/Progression/ProgressionCore")
+
+local function deepCopy(t)
+	if type(t) ~= "table" then
+		return t
+	end
+	local o = {}
+	for k, v in t do
+		o[k] = deepCopy(v)
+	end
+	return o
+end
+
+local function loadProgression(failReason, xpMult)
+	local function node(mod)
+		return { __mod = mod }
+	end
+	local RS = {
+		Config = { Progression = node(ProgressionConfig), Rewards = node(Rewards), Economy = node(EconomyConfig) },
+		Remotes = { Definitions = node(Defs) },
+	}
+	local scriptNode = {
+		Adapter = node(Adapter),
+		Payout = node(Payout),
+		Multipliers = node(Multipliers),
+		ProgressionCore = node(ProgressionCore),
+	}
+	local env = {
+		game = {
+			GetService = function(_, name)
+				assert(name == "ReplicatedStorage", name)
+				return RS
+			end,
+		},
+		script = scriptNode,
+		require = function(n)
+			return n.__mod
+		end,
+	}
+	local src = fs.readFile(ROOT .. "/ServerScriptService/Progression/init.luau")
+	local Progression = luau.load(src, { debugName = "Progression", environment = env })()
+	local core, _, store = economy()
+	local data = { progression = {} }
+	local calls = {}
+	local player = { UserId = 42, Parent = {} }
+	Progression.init({
+		playerData = {
+			isLoaded = function()
+				return true
+			end,
+			get = function(_, name)
+				return deepCopy(data[name]) -- PlayerDataCore:get renvoie une copie profonde
+			end,
+			update = function(_, name, fn)
+				data[name] = data[name] or {}
+				fn(data[name])
+				return true
+			end,
+		},
+		economy = {
+			grant = function(_, reason, amounts, opts)
+				table.insert(calls, { reason = reason, amounts = amounts, txId = opts and opts.txId })
+				if failReason and failReason[reason] then
+					failReason[reason] -= 1
+					if failReason[reason] <= 0 then
+						failReason[reason] = nil
+					end
+					return { ok = false, err = "write_failed" }
+				end
+				return core:grant("p", reason, amounts, opts)
+			end,
+			getBalance = function()
+				return store.p and store.p.wallet or { xp = 0, reputation = 0 }
+			end,
+		},
+		multiplier = function(_, currency)
+			return if currency == "xp" then xpMult or 1 else 1
+		end,
+	})
+	return Progression, player, data, calls, store
+end
+
+H.test("Progression.reportActivity réel : 2 grants (activité + first_time ':ft'), premières fois une seule fois", function()
+	local P, player, data, calls, store = loadProgression()
+	local r = P.reportActivity(player, req("race", { txId = "race:R1:42" }))
+	H.ok(r.ok, tostring(r.err))
+	H.eq(#calls, 2, "deux versements")
+	H.eq(calls[1].reason, "race")
+	H.eq(calls[2].reason, "first_time")
+	H.eq(calls[2].txId, "race:R1:42:ft")
+	H.eq(calls[2].amounts.coins, 225, "200 + floor(100 x 0,25)")
+	H.ok(data.progression.af and data.progression.af.seenA.race, "état anti-farm enregistré après versement")
+	local r2 = P.reportActivity(player, req("race", { txId = "race:R2:42" }))
+	H.ok(r2.ok, tostring(r2.err))
+	H.eq(#calls, 3, "pas de 2e first_time")
+	H.eq(store.p.economy.daily.coins, 250 + 200, "compteur journalier : activité seule (250 + 250 x 0,8)")
+end)
+
+H.test("Progression.reportActivity réel : txId long tronqué à 64, ':ft' <= 64", function()
+	local P, player, _, calls = loadProgression()
+	H.ok(P.reportActivity(player, req("race", { txId = string.rep("a", 80) })).ok)
+	H.eq(#calls[1].txId, 64)
+	H.eq(#calls[2].txId, 61)
+end)
+
+H.test("Progression.reportActivity réel : versement principal en échec -> état anti-farm NON enregistré", function()
+	local P, player, data, calls = loadProgression({ race = 1, first_time = 1 })
+	local r = P.reportActivity(player, req("race", { txId = "race:R1:42" }))
+	H.eq(r.ok, false)
+	H.eq(data.progression.af, nil, "rien enregistré")
+	H.ok(P.reportActivity(player, req("race", { txId = "race:R1:42" })).ok, "réessai")
+	H.eq(calls[#calls].reason, "first_time", "premières fois toujours dues au réessai")
+end)
+
+H.known("Progression", "[DÉFAUT] first_time en échec alors que l'activité est versée : premières fois perdues (init.luau:135-143)", function()
+	local P, player, data, calls = loadProgression({ first_time = 1 })
+	local r = P.reportActivity(player, req("race", { txId = "race:R1:42" }))
+	H.ok(r.ok, "versement partiel accepté")
+	-- état enregistré (seenA.race = true) alors que les 225 pièces de premières fois n'ont jamais été créditées
+	local r2 = P.reportActivity(player, req("race", { txId = "race:R2:42" }))
+	H.ok(r2.ok)
+	local ft = 0
+	for _, c in calls do
+		if c.reason == "first_time" then
+			ft += 1
+		end
+	end
+	H.ok(ft >= 3 or not data.progression.af.seenA.race, "premières fois définitivement perdues après un échec transitoire")
+end)
+
+H.known("Progression", "[DÉFAUT] activité en échec mais first_time versé : répétition comptée, pièces/jetons/réputation d'activité perdus (init.luau:135-143)", function()
+	local P, player, data, _, store = loadProgression({ race = 1 })
+	local r = P.reportActivity(player, req("race", { txId = "race:R1:42" }))
+	H.ok(r.ok, "accepté (first_time versé)")
+	H.eq(store.p.wallet.tokens - (EconomyConfig.StartingBalances.tokens or 0), 0, "aucun jeton de victoire versé")
+	H.eq(data.progression.af, nil, "état anti-farm enregistré alors que le versement principal a échoué")
+end)
+
+H.test("Progression.reportActivity réel : exploration déjà vue -> aucun grant, nothing_to_grant", function()
+	local P, player, _, calls = loadProgression()
+	H.ok(P.reportActivity(player, req("exploration", { content = "poi:1", result = "finish" })).ok)
+	local n = #calls
+	local r = P.reportActivity(player, req("exploration", { content = "poi:1", result = "finish" }))
+	H.ok(r.ok and r.skipped == "nothing_to_grant", tostring(r.skipped))
+	H.eq(#calls, n, "aucun appel à grant")
+end)
+
+H.test("Progression.reportActivity réel : même txId rejoué -> duplicate, pas de 2e crédit ni d'état modifié", function()
+	local P, player, data, _, store = loadProgression()
+	H.ok(P.reportActivity(player, req("race", { txId = "race:R1:42" })).ok)
+	local coins = store.p.wallet.coins
+	local recentBefore = #data.progression.af.recent
+	local r = P.reportActivity(player, req("race", { txId = "race:R1:42", content = "t1:classic" }))
+	H.ok(r.ok and r.duplicate, "duplicate")
+	H.eq(store.p.wallet.coins, coins, "solde inchangé")
+	H.eq(#data.progression.af.recent, recentBefore, "répétition non comptée")
+end)
+
+H.test("Progression.reportActivity réel : maîtrise reçoit l'XP de base, pas l'XP x2 du passe", function()
+	local P, player, data, _, store = loadProgression(nil, 2)
+	local r = P.reportActivity(player, req("descent", { result = "finish", discipline = "ski" }))
+	H.ok(r.ok, tostring(r.err))
+	H.eq(store.p.wallet.xp - EconomyConfig.StartingBalances.xp, 2 * r.detail.amounts.xp, "wallet : XP x2")
+	H.eq(data.progression.mastery.ski.xp, math.floor(r.detail.amounts.xp * ProgressionConfig.Mastery.xpRatio), "maîtrise : XP de base")
+end)
+
+H.test("Progression.payPendingMilestones réel : échec transitoire -> jalon conservé puis versé une seule fois", function()
+	local P, player, data, calls, store = loadProgression({ ["mission:mastery.ski.5"] = 1 })
+	data.progression.pendingMilestones = { ["ski.5"] = { coins = 300, unlock = "title.apprentice" } }
+	P.payPendingMilestones(player)
+	H.ok(data.progression.pendingMilestones["ski.5"], "conservé après échec")
+	H.eq((data.progression.unlocks or {})["title.apprentice"], nil, "pas de déblocage sans versement")
+	local c0 = store.p and store.p.wallet.coins or 0
+	P.payPendingMilestones(player)
+	H.eq(data.progression.pendingMilestones["ski.5"], nil, "retiré après versement")
+	H.eq(data.progression.unlocks["title.apprentice"], true)
+	H.eq(store.p.wallet.coins - c0, 300, "300 pièces")
+	H.eq(calls[#calls].txId, "mastery:ski.5:42")
+	P.payPendingMilestones(player)
+	H.eq(#calls, 2, "plus rien en attente")
+end)
+
+H.test("Payout.normalize : sauvegarde altérée (types faux, NaN, clés non string) assainie", function()
+	local st = Payout.normalize({
+		recent = { { c = "a", t = 0 / 0 }, { c = 1, t = 1 }, { c = "ok", t = 5 }, 7 },
+		seenA = { race = "yes", [1] = true, slalom = true },
+		seenC = "x",
+	})
+	H.eq(#st.recent, 1)
+	H.eq(st.seenA.race, nil)
+	H.eq(st.seenA.slalom, true)
+	H.eq(next(st.seenC), nil)
+	H.ok(Payout.compute(payoutCfg, Payout.normalize({}), req("race"), DAY), "état vide d'une ancienne version")
+end)
+
+H.test("Payout.splitGrants : bornes (coins 0, firstTime > coins multipliés, rien à verser)", function()
+	H.eq(#Payout.splitGrants({ amounts = { coins = 0 }, firstTime = 0 }, { coins = 0, xp = 0 }, "race", nil), 0)
+	local g = Payout.splitGrants({ amounts = { coins = 225 }, firstTime = 225 }, { coins = 225, tokens = 0 }, "race", nil)
+	H.eq(#g, 1, "tout en premières fois")
+	H.eq(g[1].reason, "first_time")
+	H.eq(g[1].txId, nil)
+	local g2 = Payout.splitGrants({ amounts = { coins = 170 }, firstTime = 90 }, { coins = 255, xp = 96 }, "descent", "d:1")
+	H.eq(g2[1].amounts.coins + g2[2].amounts.coins, 255, "somme conservée")
+	H.ok(g2[2].amounts.coins <= reasons.first_time.maxPerGrant.coins, "plafond first_time")
+end)
+
+H.test("first_time : plafond par versement couvre toute activité x MaxMultiplier", function()
+	for activity, a in Rewards.Activities do
+		local paid = Payout.compute(payoutCfg, Payout.newState(), req(activity, { result = "win" }), DAY)
+		local amounts = Multipliers.apply(paid.amounts, activity, function()
+			return EconomyConfig.MaxMultiplier
+		end)
+		for _, g in Payout.splitGrants(paid, amounts, activity, "x") do
+			local cap = reasons[g.reason].maxPerGrant.coins or 0
+			H.ok((g.amounts.coins or 0) <= cap, string.format("%s/%s %d > %d (%s)", activity, g.reason, g.amounts.coins or 0, cap, tostring(a.firstTime)))
+		end
+	end
+end)
+
+H.test("résultat 'pb' sur une activité sans réputation pb : pas d'erreur, 0 réputation", function()
+	local p = Payout.compute(payoutCfg, Payout.newState(), req("race", { result = "pb" }), DAY)
+	H.ok(p, "compute")
+	H.eq(p.reputation, 0)
+	H.eq(p.amounts.tokens, 0, "un pb en course ne vaut même pas les jetons 'finish'")
+end)
+
+H.test("Adapter : facteur de place plein seulement sur podium (solo plafonné par la qualité)", function()
+	local cfg = { Rewards = Rewards, Progression = ProgressionConfig }
+	local solo = Adapter.toRequest(cfg, { rewardKey = "race", rank = 1, podium = false, quality = 0.2 }, { content = "t1", durationSec = 60 })
+	local podium = Adapter.toRequest(cfg, { rewardKey = "race", rank = 1, podium = true, quality = 0.2 }, { content = "t1", durationSec = 60 })
+	H.ok(solo and podium, "Adapter accepte race")
+	H.ok(solo.factor <= podium.factor, "solo <= podium")
+	H.ok(solo.factor <= 0.2 + 1e-9, "solo plafonné : " .. tostring(solo.factor))
+end)
+
+----------------------------------------------------------------------------------------------------
+-- Glisse : retour au départ refusé selon le contexte serveur ; Plausibility.insideBox
+----------------------------------------------------------------------------------------------------
+H.test("GlissePolicy.contextBlock : hors piste, NoGlide, InMatch, OnLift, assis refusés (request ET arm)", function()
+	local net = GlisseConfig.net
+	local cases = {
+		{ { seated = true }, "seated" },
+		{ { onLift = true }, "on_lift" },
+		{ { inMatch = true }, "in_match" },
+		{ { noGlide = true, onTrack = true }, "no_glide_zone" },
+		{ { onTrack = false }, "off_track" },
+	}
+	for _, c in cases do
+		local info = { alive = true, discipline = "ski", hasStart = true }
+		for k, v in c[1] do
+			info[k] = v
+		end
+		local st = GlissePolicy.newRestartState()
+		local ok, why = GlissePolicy.requestRestart(st, 0, info, net)
+		H.ok(not ok and why == c[2], c[2] .. " request : " .. tostring(why))
+		-- contexte qui change pendant la suspension : armRestart refuse aussi
+		local st2 = GlissePolicy.newRestartState()
+		local ok2, _, token = GlissePolicy.requestRestart(st2, 0, { alive = true, discipline = "ski", hasStart = true, onTrack = true }, net)
+		H.ok(ok2, "réservé")
+		local after = { alive = true, discipline = "ski", sameCharacter = true, onTrack = true }
+		for k, v in c[1] do
+			after[k] = v
+		end
+		H.ok(not GlissePolicy.armRestart(st2, token, 0.1, after, net), c[2] .. " arm refusé")
+		H.eq(st2.pending, nil, c[2] .. " : pas de fenêtre ouverte après refus")
+	end
+	H.ok(
+		GlissePolicy.requestRestart(
+			GlissePolicy.newRestartState(),
+			0,
+			{ alive = true, discipline = "ski", hasStart = true, onTrack = true, seated = false, onLift = false, inMatch = false, noGlide = false },
+			net
+		),
+		"sur piste : accepté"
+	)
+end)
+
+H.test("GlisseServer.restartInfo renseigne les 5 champs de contexte en booléens", function()
+	local src = fs.readFile(ROOT .. "/ServerScriptService/Glisse/GlisseServer.server.luau")
+	for _, f in { "seated =", "onLift =", "inMatch =", "noGlide =", "onTrack =" } do
+		H.ok(string.find(src, f, 1, true), f)
+	end
+	local _, n = string.gsub(src, "restartInfo%(player, ", "")
+	H.eq(n, 2, "request + arm utilisent le contexte complet")
+end)
+
+H.test("Plausibility.insideBox : bords inclus, hors boîte, NaN refusé", function()
+	local size = { X = 10, Y = 4, Z = 6 }
+	H.eq(Plausibility.insideBox({ X = 5, Y = 2, Z = 3 }, size), true, "coin")
+	H.eq(Plausibility.insideBox({ X = 5.01, Y = 0, Z = 0 }, size), false, "X")
+	H.eq(Plausibility.insideBox({ X = 0, Y = -2.01, Z = 0 }, size), false, "Y")
+	H.eq(Plausibility.insideBox({ X = 0 / 0, Y = 0, Z = 0 }, size), false, "NaN")
+	H.eq(Plausibility.insideBox({ X = 0, Y = 0, Z = 0 }, { X = 0, Y = 0, Z = 0 }), true, "boîte nulle : seul le centre")
+end)
+
+H.test("AntiExploit : discipline déclarée n'ouvre pas la limite haute en match ni en zone NoGlide", function()
+	local ae = fs.readFile(ROOT .. "/ServerScriptService/AntiExploit/init.luau")
+	H.ok(string.find(ae, "GetAttribute(Limits.InMatchAttribute) ~= true and not inNoGlideZone(cur.pos)", 1, true), "condition gliding")
+	H.eq(Limits.NoGlideTag, "NoGlide")
+	local m = Limits.Movement
+	H.ok(Plausibility.horizontalLimit(m, false, 999) < Plausibility.horizontalLimit(m, true, 999), "limite à pied < glisse")
+end)
+
+H.test("GlisseZones.onTrack : NaN refusé, aucune piste -> false, hauteur bornée", function()
+	local GlisseZones = require("../src/ReplicatedStorage/Modules/Glisse/GlisseZones")
+	local TrackKit = {
+		prepare = function(d)
+			return d
+		end,
+		isInside = function(_, x, z)
+			return math.abs(x) <= 10 and math.abs(z) <= 10
+		end,
+		heightAt = function()
+			return 100
+		end,
+	}
+	local area = GlisseZones.newTrackArea(GlisseConfig, TrackKit, { {} })
+	local maxH = GlisseConfig.tracks.maxHeightAboveTrack
+	H.eq(GlisseZones.onTrack(area, 0, 100, 0), true, "sur la neige")
+	H.eq(GlisseZones.onTrack(area, 0, 100 + maxH + 0.1, 0), false, "remontée qui survole")
+	H.eq(GlisseZones.onTrack(area, 20, 100, 0), false, "hors largeur")
+	H.eq(GlisseZones.onTrack(area, 0 / 0, 100, 0), false, "NaN")
+	H.eq(GlisseZones.onTrack(GlisseZones.newTrackArea(GlisseConfig, TrackKit, {}), 0, 100, 0), false, "aucune piste")
+end)
+
 H.finish("qa_integration")
