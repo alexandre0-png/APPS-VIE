@@ -1,0 +1,90 @@
+--!strict
+-- SignPlan : emplacement et contenu de la signalétique d'une piste. Module PUR (testé sous Lune).
+-- Placement : à l'extérieur du ruban de piste (entre le bord de piste et la limite jouable), tournés vers l'amont (lisibles en descendant).
+local SignPlan = {}
+
+SignPlan.DIFFICULTY = {
+	green = { label = "Verte", glyph = "●", labelKey = "difficulty.green" },
+	blue = { label = "Bleue", glyph = "■", labelKey = "difficulty.blue" },
+	red = { label = "Rouge", glyph = "◆", labelKey = "difficulty.red" },
+	black = { label = "Noire", glyph = "◆◆", labelKey = "difficulty.black" },
+	freeride = { label = "Freeride", glyph = "▲", labelKey = "difficulty.freeride" },
+}
+
+local HAZARD_LABEL = {
+	bump = { label = "Bosse", labelKey = "sign.bump" },
+	tabletop = { label = "Saut", labelKey = "sign.jump" },
+	deepSnow = { label = "Neige profonde", labelKey = "sign.deepSnow" },
+}
+
+export type Sign = {
+	id: string,
+	kind: string, -- "trail" | "finish" | "hazard" | "turn" | "limit"
+	s: number,
+	lateral: number,
+	label: string,
+	labelKey: string,
+	glyph: string?,
+	difficulty: string?,
+}
+
+local LEAD = 45 -- studs avant le danger
+local TURN_MIN_ANGLE = 0.12 -- rad de changement de cap sur 24 studs (rayon <= 200 studs)
+local TURN_SPACING = 110
+local LIMIT_SPACING = 150
+
+function SignPlan.forTrack(prep: any, TrackKit: any): { Sign }
+	local track = prep.track
+	local b = track.bounds
+	local out: { Sign } = {}
+	local offset = b.pisteHalfWidth + 3 -- juste hors du ruban
+	local d = SignPlan.DIFFICULTY[track.difficulty]
+	table.insert(out, { id = "start", kind = "trail", s = -6, lateral = -offset, label = track.name, labelKey = track.nameKey, glyph = d.glyph, difficulty = track.difficulty })
+	table.insert(out, { id = "finish", kind = "finish", s = prep.length + 6, lateral = -offset, label = "Arrivée", labelKey = "sign.finish" })
+
+	for _, f in ipairs(track.features) do
+		local lo = if f.kind == "bump" then f.s - f.length / 2 else f.s
+		local h = HAZARD_LABEL[f.kind]
+		table.insert(out, { id = "hz_" .. f.id, kind = "hazard", s = math.max(lo - LEAD, 8), lateral = offset, label = h.label, labelKey = h.labelKey })
+	end
+	for _, z in ipairs(track.zones) do
+		local h = HAZARD_LABEL[z.kind]
+		local side = if (z.lat0 + z.lat1) / 2 >= 0 then 1 else -1
+		table.insert(out, { id = "hz_" .. z.id, kind = "hazard", s = math.max(z.s0 - LEAD, 8), lateral = side * offset, label = h.label, labelKey = h.labelKey })
+	end
+
+	-- Virages marqués : flèche 30 studs avant le point de plus fort changement de cap.
+	local lastTurn = -math.huge
+	local s = 40.0
+	while s < prep.length - 60 do
+		local a = TrackKit.pointAt(prep, s)
+		local c = TrackKit.pointAt(prep, s + 24)
+		local cross = a.tx * c.tz - a.tz * c.tx
+		local angle = math.asin(math.clamp(cross, -1, 1))
+		if math.abs(angle) >= TURN_MIN_ANGLE and s - lastTurn >= TURN_SPACING then
+			local right = angle > 0
+			-- panneau côté extérieur du virage
+			table.insert(out, {
+				id = ("turn_%d"):format(s),
+				kind = "turn",
+				s = math.max(s - 30, 8),
+				lateral = if right then -offset else offset,
+				label = if right then "→" else "←",
+				labelKey = if right then "sign.turnRight" else "sign.turnLeft",
+			})
+			lastTurn = s
+		end
+		s += 8
+	end
+
+	-- Limites de zone : avertissement régulier sur chaque bord.
+	local ls = 60.0
+	while ls < prep.length do
+		table.insert(out, { id = ("limitL_%d"):format(ls), kind = "limit", s = ls, lateral = -b.playableHalfWidth, label = "Limite de zone", labelKey = "sign.limit" })
+		table.insert(out, { id = ("limitR_%d"):format(ls), kind = "limit", s = ls, lateral = b.playableHalfWidth, label = "Limite de zone", labelKey = "sign.limit" })
+		ls += LIMIT_SPACING
+	end
+	return out
+end
+
+return SignPlan

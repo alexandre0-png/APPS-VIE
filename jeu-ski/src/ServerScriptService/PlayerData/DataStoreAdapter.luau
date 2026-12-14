@@ -12,10 +12,7 @@ end
 
 local function waitForBudget(maxWait: number)
 	local waited = 0
-	while
-		DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.UpdateAsync) < 1
-		and waited < maxWait
-	do
+	while DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.UpdateAsync) < 1 and waited < maxWait do
 		task.wait(0.5)
 		waited += 0.5
 	end

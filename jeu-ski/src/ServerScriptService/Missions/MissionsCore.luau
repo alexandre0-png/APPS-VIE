@@ -183,14 +183,9 @@ function Service.onEvent(self: any, state: State, event: string, payload: { [str
 end
 
 -- Réclamation (seul point d'entrée client). grant(reason, amounts) : la couche Roblox y recueille les montants
--- (reason = "mission_<kind>") puis verse via Economy.grant avec un txId ; une erreur de grant annule la réclamation.
+-- (reason = "mission:<id>") puis verse via Economy.grant avec un txId ; une erreur de grant annule la réclamation.
 -- Idempotent : un second appel ne verse rien. Renvoie ok, raison d'échec.
-function Service.claim(
-	self: any,
-	state: State,
-	id: any,
-	grant: (string, { [string]: number }) -> any
-): (boolean, string?)
+function Service.claim(self: any, state: State, id: any, grant: (string, { [string]: number }) -> any): (boolean, string?)
 	if type(id) ~= "string" then
 		return false, "invalid_id"
 	end
@@ -213,7 +208,7 @@ function Service.claim(
 			amounts[key] = r[key]
 		end
 	end
-	local ok = pcall(grant, "mission_" .. m.kind, amounts)
+	local ok = pcall(grant, "mission:" .. id, amounts)
 	if not ok then
 		state.claimed[id] = nil
 		state.ready[id] = true
@@ -223,10 +218,7 @@ function Service.claim(
 end
 
 -- Vue pour l'interface : jamais de valeurs modifiables par le client.
-function Service.view(
-	self: any,
-	state: State
-): { { id: string, status: string, step: number?, progress: number?, target: number? } }
+function Service.view(self: any, state: State): { { id: string, status: string, step: number?, progress: number?, target: number? } }
 	local out = {}
 	for id, st in state.active do
 		local step = self.byId[id].steps[st.step]

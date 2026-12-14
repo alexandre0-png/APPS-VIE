@@ -38,6 +38,7 @@ local cap = pd:claimWalletCapability()
 local eco = EconomyCore.new({
 	config = EconomyConfig,
 	reasons = ReasonTable.build(EconomyConfig, Rewards, Products),
+	lookup = ReasonTable.lookup,
 	rewards = Rewards,
 	now = clock.now,
 	access = {
@@ -58,7 +59,7 @@ end)
 
 local grantUs = bench("Economy.grant (journal plein, idempotence)", 20000, function()
 	for i = 1, 20000 do
-		local r = eco:grant("u_" .. (i % PLAYERS + 1), "descent_small", { coins = 1, xp = 1 }, { txId = "t" .. i })
+		local r = eco:grant("u_" .. (i % PLAYERS + 1), "descent", { coins = 1, xp = 1 }, { txId = "t" .. i })
 		assert(r.ok)
 	end
 end)

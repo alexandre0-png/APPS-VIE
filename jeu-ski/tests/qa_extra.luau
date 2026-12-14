@@ -13,7 +13,9 @@ local Products = require("../src/ReplicatedStorage/Config/Products")
 
 local S = Core.Status
 local E = EconomyCore.Errors
-local REASONS = ReasonTable.build(EconomyConfig, Rewards, Products)
+local Fx = require("./lib/econ_fixture")
+local REASONS = Fx.reasons
+EconomyConfig = Fx.config -- mécanique testée sur des valeurs figées (voir lib/econ_fixture)
 
 local function server(shared, clock, jobId, extra, store)
 	store = store or Mock.new(shared)
@@ -318,20 +320,17 @@ end)
 
 -- ===================== Données anciennes / corrompues =====================
 
-H.test(
-	"sauvegarde sans version (pré-versionnement) : migrée, données conservées, réécrite en version courante",
-	function()
-		local clock = H.clock()
-		local shared = { u_1 = { data = { wallet = { coins = 7 }, meta = { createdAt = 5, sessions = 3 } } } }
-		local a = server(shared, clock, "A")
-		local st, p = a:load("u_1", 1)
-		H.eq(st, S.OK, "statut")
-		H.eq(p.data.wallet.coins, 7, "pièces")
-		H.eq(p.data.meta.sessions, 4, "sessions")
-		H.eq(p.data.meta.createdAt, 5, "createdAt conservé")
-		H.eq(shared.u_1.version, Schema.VERSION, "version")
-	end
-)
+H.test("sauvegarde sans version (pré-versionnement) : migrée, données conservées, réécrite en version courante", function()
+	local clock = H.clock()
+	local shared = { u_1 = { data = { wallet = { coins = 7 }, meta = { createdAt = 5, sessions = 3 } } } }
+	local a = server(shared, clock, "A")
+	local st, p = a:load("u_1", 1)
+	H.eq(st, S.OK, "statut")
+	H.eq(p.data.wallet.coins, 7, "pièces")
+	H.eq(p.data.meta.sessions, 4, "sessions")
+	H.eq(p.data.meta.createdAt, 5, "createdAt conservé")
+	H.eq(shared.u_1.version, Schema.VERSION, "version")
+end)
 
 H.test("verrou d'ancien format (booléen, sans horodatage) : ignoré, profil chargé", function()
 	local clock = H.clock()
@@ -371,11 +370,10 @@ end
 H.test("plafond journalier : reste exact accepté sans troncature, puis versement à 0 (ok, tronqué)", function()
 	local e, pd = eco()
 	local capDay = EconomyConfig.DailyCaps.coins
-	local fills = math.floor(capDay / 1500)
-	for _ = 1, fills do
+	for _ = 1, 7 do
 		H.ok(e:grant("u_1", "mission_weekly", { coins = 1500 }).ok, "remplissage")
 	end
-	local r = e:grant("u_1", "mission_weekly", { coins = capDay - fills * 1500 })
+	local r = e:grant("u_1", "mission_weekly", { coins = capDay - 7 * 1500 })
 	H.ok(r.ok and not r.truncated, "reste exact")
 	local z = e:grant("u_1", "race", { coins = 100 }, { txId = "t-zero" })
 	H.ok(z.ok and z.truncated and z.granted.coins == 0, "versement à 0")
@@ -395,7 +393,7 @@ end)
 
 H.test("remboursement : exempté du plafond journalier et non compté", function()
 	local e, pd = eco()
-	for _ = 1, math.ceil(EconomyConfig.DailyCaps.coins / 1500) do
+	for _ = 1, 9 do
 		e:grant("u_1", "mission_weekly", { coins = 1500 })
 	end
 	local r = e:grant("u_1", "refund", { coins = 35000 })
@@ -437,7 +435,7 @@ end)
 H.test("changement de jour UTC à la seconde près", function()
 	local clock = H.clock(86400 * 20001 - 1)
 	local e = eco({ clock = clock })
-	for _ = 1, math.ceil(EconomyConfig.DailyCaps.coins / 1500) do
+	for _ = 1, 9 do
 		e:grant("u_1", "mission_weekly", { coins = 1500 })
 	end
 	H.eq(e:grant("u_1", "race", { coins = 100 }).granted.coins, 0, "23:59:59 plafonné")
@@ -509,7 +507,7 @@ H.test("versement pendant la libération : refusé, solde inchangé", function()
 	H.ok(not r.ok, "refusé (err = " .. tostring(r.err) .. ")")
 	H.eq(drive(co), S.OK, "libéré")
 	H.eq(shared.u_1.data.wallet.coins, 0, "rien de tardif")
-	H.eq(shared.u_1.data.economy.daily.coins, 0, "compteur du jour non pollué")
+	H.eq(shared.u_1.data.economy.daily.coins or 0, 0, "compteur du jour non pollué")
 end)
 
 H.test("dépenses successives : jamais de solde négatif", function()

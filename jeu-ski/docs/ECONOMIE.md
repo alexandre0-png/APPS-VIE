@@ -53,8 +53,8 @@ Clés Locale à fournir : `mission.<id>.title`, `rank.*`, `sponsor.*`.
 5. `Prices.Tiers[].power` (0-4) est transmis à Glisse ; le plafond d'effet (jamais la vitesse maximale) appartient à Glisse.
 
 ## 7. Phase B : services branchés sur le socle Technique
-Intégration de `claude/ski-integration` faite. `Rewards.Model` est la définition ; `Rewards.Activities` (format Technique) en est dérivé, et le plafond dur `Economy.DailyCaps` dérive d'`Economy.AntiFarm`. Les tests de Technique qui recopiaient 180/12000 lisent maintenant la config.
-- `Payout` (pur) : récompense d'une participation (anti-répétition, plafond souple, premières fois, exploration unique, jetons/réputation bornés). Le simulateur appelle ce même module, sans logique dupliquée.
-- `Progression` : `reportActivity`, `completeTutorial`, `payProEntry`, `summary`, `hasLicense` (niveau dérivé de `wallet.xp`).
-- `Missions` : `report`, `ClaimMission`, `RequestMissions` ; versement par `Economy.grant` idempotent, réputation et déblocages dans `progression`.
-Détail des interfaces : `docs/INTERFACES.md`. Limites : missions prêtes non réclamées perdues au changement de jour ; aucune UI ; glue Roblox non testée en Studio.
+Le socle (`claude/ski-integration`) applique les plafonds journaliers (souple par tranche, dur, jetons, réputation) dans `Economy.grant` ; les services n'y touchent pas. Le simulateur reproduit ces formules (`tools/lib/simcore.luau`) et appelle `Payout` pour l'anti-répétition, donc sans logique dupliquée.
+- `Payout` (pur) : anti-répétition par contenu, premières fois, exploration unique, durée minimale, jetons et réputation selon le résultat.
+- `Progression` : `reportActivity`, `completeTutorial`, `payProEntry`, `summary`, `hasLicense` (niveau dérivé de `wallet.xp`, réputation = `wallet.reputation`).
+- `Missions` : `report`, `view`, `claim`, remotes `ClaimMission` et `RequestMissions` ; versement par `Economy.grant("mission:<id>")` idempotent.
+Interfaces détaillées : `docs/INTERFACES.md`. Limites : missions prêtes non réclamées perdues au changement de jour ; aucune UI ; glue Roblox non testée en Studio.

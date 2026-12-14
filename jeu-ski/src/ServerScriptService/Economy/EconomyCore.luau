@@ -35,21 +35,29 @@ function Core.new(opts)
 	self.log = opts.log or function() end
 	self.allowStudioOnly = opts.allowStudioOnly == true
 	self.memoryJournal = {} -- [key] = { entries }
-	self.currencySet = {}
+	self.lookup = opts.lookup or function(reasons, reason)
+		return reasons[reason]
+	end
+	self.spendable = {}
+	self.grantable = {}
 	for _, c in self.config.Currencies do
-		self.currencySet[c] = true
+		self.spendable[c] = true
+		self.grantable[c] = true
+	end
+	for _, c in self.config.GrantableStats or {} do
+		self.grantable[c] = true
 	end
 	return self
 end
 
--- Vérifie une table de montants : entiers >= 0, monnaies connues, au moins un montant > 0.
-function Core:_checkAmounts(amounts)
+-- Vérifie une table de montants : entiers >= 0, clés de `allowed`, au moins un montant > 0.
+function Core:_checkAmounts(amounts, allowed)
 	if type(amounts) ~= "table" then
 		return false
 	end
 	local any = false
 	for currency, n in amounts do
-		if not self.currencySet[currency] or not isAmount(n) then
+		if not allowed[currency] or not isAmount(n) then
 			return false
 		end
 		any = any or n > 0
@@ -84,14 +92,14 @@ end
 -- Retour : { ok, granted = {..}, requested = {..}, truncated = bool, duplicate = bool, err = string? }
 function Core:grant(key, reason: string, amounts, opts)
 	local txId = opts and opts.txId
-	local rule = self.reasons[reason]
+	local rule = self.lookup(self.reasons, reason)
 	if not rule then
 		return { ok = false, err = Core.Errors.UNKNOWN_REASON }
 	end
 	if rule.studioOnly and not self.allowStudioOnly then
 		return { ok = false, err = Core.Errors.STUDIO_ONLY }
 	end
-	if not self:_checkAmounts(amounts) then
+	if not self:_checkAmounts(amounts, self.grantable) then
 		return { ok = false, err = Core.Errors.INVALID_AMOUNT }
 	end
 	if txId ~= nil and (type(txId) ~= "string" or #txId == 0 or #txId > 64) then
@@ -130,6 +138,12 @@ function Core:grant(key, reason: string, amounts, opts)
 	for currency, n in amounts do
 		local allowed = n
 		if not rule.exemptDailyCap then
+			local soft = self.config.DailySoftCaps and self.config.DailySoftCaps[currency]
+			if soft then
+				-- Part au-delà du plafond souple versée à taux réduit.
+				local full = math.clamp(soft.cap - (daily[currency] or 0), 0, allowed)
+				allowed = full + math.floor((allowed - full) * soft.multiplier)
+			end
 			local cap = self.config.DailyCaps[currency]
 			if cap then
 				allowed = math.min(allowed, math.max(0, cap - (daily[currency] or 0)))
@@ -153,7 +167,7 @@ function Core:grant(key, reason: string, amounts, opts)
 	-- Deux mutations sans attente entre elles : atomiques dans le planificateur Luau.
 	local okE, errE = self.access.mutate(key, "economy", function(e)
 		if e.daily.day ~= day then
-			e.daily = { day = day, coins = 0, tokens = 0, xp = 0 }
+			e.daily = { day = day }
 		end
 		if not rule.exemptDailyCap then
 			for currency, n in granted do
@@ -195,7 +209,7 @@ function Core:spend(key, reason: string, amounts, opts)
 	if reason == "admin_test" and not self.allowStudioOnly then
 		return false, Core.Errors.STUDIO_ONLY
 	end
-	if not self:_checkAmounts(amounts) then
+	if not self:_checkAmounts(amounts, self.spendable) then
 		return false, Core.Errors.INVALID_AMOUNT
 	end
 	local wallet = self.access.get(key, "wallet")
@@ -248,23 +262,6 @@ end
 -- Libère le journal mémoire d'un joueur parti (pas de fuite).
 function Core:forget(key)
 	self.memoryJournal[key] = nil
-end
-
--- Montants d'une récompense d'activité : interpolation linéaire dans la fourchette selon quality (0..1),
--- puis multiplicateur borné à [1, MaxMultiplier]. Arrondi à l'entier inférieur.
-function Core:rewardFor(rewardKey: string, quality: number, multiplier: number?)
-	local ranges = self.rewards and self.rewards.Activities[rewardKey]
-	if not ranges then
-		return nil
-	end
-	local q = if type(quality) == "number" and quality == quality then math.clamp(quality, 0, 1) else 0
-	local m = if type(multiplier) == "number" and multiplier == multiplier then multiplier else 1
-	m = math.clamp(m, 1, self.config.MaxMultiplier)
-	local out = {}
-	for currency, range in ranges do
-		out[currency] = math.floor((range[1] + (range[2] - range[1]) * q) * m)
-	end
-	return out
 end
 
 return Core

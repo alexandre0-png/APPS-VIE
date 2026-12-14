@@ -20,6 +20,9 @@ local Names = {
 	DataReady = "DataReady", -- (snapshot public) profil chargé
 	WalletChanged = "WalletChanged", -- (wallet, delta, reason) soldes mis à jour
 	Notify = "Notify", -- (localeKey) message système
+	LiftRide = "LiftRide", -- ({ liftId, boardT, arrivalT, seat, carrier }) début de trajet en remontée (session Montagne)
+	PositionCorrected = "PositionCorrected", -- (cframe: CFrame, reason: "speed"|"upward"|"teleport") recalage AntiExploit : le client réinitialise sa glisse à cette position
+	LiftEnd = "LiftEnd", -- (liftId, reason : "arrived" | "desync" | "left" | "closed") fin de trajet
 	MissionsUpdated = "MissionsUpdated", -- (vue des missions) progression ou nouvelles missions
 	ProgressionChanged = "ProgressionChanged", -- (résumé { level, rank, reputation, levelsGained, ranksReached })
 	-- c2s
@@ -36,6 +39,11 @@ local Definitions = {
 	[Names.Notify] = { kind = "Event", direction = "s2c" },
 	[Names.MissionsUpdated] = { kind = "Event", direction = "s2c" },
 	[Names.ProgressionChanged] = { kind = "Event", direction = "s2c" },
+	-- Remontées : l'embarquement passe par un ProximityPrompt serveur, aucune requête client nécessaire.
+	[Names.LiftRide] = { kind = "Event", direction = "s2c" },
+	[Names.LiftEnd] = { kind = "Event", direction = "s2c" },
+	-- AntiExploit : recalage de position (le client propriétaire de la physique doit l'appliquer à son contrôleur).
+	[Names.PositionCorrected] = { kind = "Event", direction = "s2c" },
 
 	[Names.RequestProfile] = {
 		kind = "Function",

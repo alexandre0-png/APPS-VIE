@@ -102,7 +102,7 @@ function Service.addMasteryXp(self: any, rec: Record, discipline: string, xpEarn
 			table.insert(ev.masteryMilestones, {
 				discipline = discipline,
 				level = m.level,
-				coins = self.cfg.Rewards.MasteryMilestoneCoins[m.level] or 0,
+				coins = ms.coins,
 				unlock = ms.unlock,
 			})
 		end
@@ -112,12 +112,7 @@ end
 
 -- Enregistre le résultat d'une activité déjà validée par le serveur :
 -- `granted` = ce qu'Economy.grant a réellement versé (après anti-farm et plafonds), jamais une valeur du client.
-function Service.applyActivityResult(
-	self: any,
-	rec: Record,
-	discipline: string,
-	granted: { xp: number?, reputation: number? }
-): Events
+function Service.applyActivityResult(self: any, rec: Record, discipline: string, granted: { xp: number?, reputation: number? }): Events
 	local ev = emptyEvents()
 	self:addXp(rec, granted.xp or 0, ev)
 	self:addReputation(rec, granted.reputation or 0, ev)

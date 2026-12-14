@@ -96,10 +96,7 @@ function Validator.checkDefinitions(defs): (boolean, { string })
 			table.insert(errors, name .. " : direction invalide")
 		end
 		if def.direction == "c2s" then
-			if
-				type(def.rate) ~= "table"
-				or not (def.rate.max and def.rate.max >= 1 and def.rate.per and def.rate.per > 0)
-			then
+			if type(def.rate) ~= "table" or not (def.rate.max and def.rate.max >= 1 and def.rate.per and def.rate.per > 0) then
 				table.insert(errors, name .. " : rate obligatoire pour c2s")
 			end
 			if type(def.args) ~= "table" then

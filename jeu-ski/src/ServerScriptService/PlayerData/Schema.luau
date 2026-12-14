@@ -10,14 +10,14 @@ Schema.VERSION = 1
 function Schema.default(starting: { [string]: number }?)
 	local s = starting or {}
 	return {
-		wallet = { coins = s.coins or 0, tokens = s.tokens or 0, xp = s.xp or 0 },
+		wallet = { coins = s.coins or 0, tokens = s.tokens or 0, xp = s.xp or 0, reputation = s.reputation or 0 },
 		inventory = {}, -- [itemId] = true (session Économie/Boutique)
 		equipped = {}, -- [slot] = itemId
 		progression = {}, -- session Économie/Progression
 		stats = {}, -- compteurs de jeu (courses, chutes, records…)
 		settings = { language = "" }, -- "" = langue du compte Roblox
 		economy = {
-			daily = { day = 0, coins = 0, tokens = 0, xp = 0 }, -- compteurs anti-farm du jour UTC
+			daily = { day = 0 }, -- compteurs anti-farm du jour UTC ([stat] = total versé)
 			journal = {}, -- dernières transactions persistées
 			recentTx = {}, -- identifiants de transaction déjà versés (idempotence)
 		},

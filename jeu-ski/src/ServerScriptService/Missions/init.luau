@@ -17,7 +17,7 @@ local core = MissionsCore.new({ Missions = MissionsConfig, Economy = Economy, Pr
 local deps: any = {}
 
 -- Contexte d'accès bâti depuis des données serveur : niveau (XP du wallet), licences, réputation.
-local function contextFor(player: Player, section)
+local function contextFor(player: Player, _section)
 	local wallet = deps.economy.getBalance(player)
 	local xp = wallet and wallet.xp or 0
 	local level = ProgressionConfig.levelFromXp(xp)
@@ -27,7 +27,7 @@ local function contextFor(player: Player, section)
 			table.insert(licenses, id)
 		end
 	end
-	return core:context(level, licenses, section.reputation or 0)
+	return core:context(level, licenses, wallet and wallet.reputation or 0)
 end
 
 local function push(player: Player)
@@ -74,12 +74,12 @@ function Missions.claim(player: Player, missionId: any): (boolean, string?)
 	if not deps.playerData.isLoaded(player) then
 		return false, "not_loaded"
 	end
-	local reason, amounts
+	local amounts
 	local result, why = nil, nil
 	local ok = deps.playerData.update(player, "progression", function(section)
 		section.missions = section.missions or core:newState()
-		result, why = core:claim(section.missions, missionId, function(r, a)
-			reason, amounts = r, a
+		result, why = core:claim(section.missions, missionId, function(_reason, a)
+			amounts = a
 			return true
 		end)
 	end)
@@ -91,10 +91,9 @@ function Missions.claim(player: Player, missionId: any): (boolean, string?)
 	end
 	local def = core.byId[missionId]
 	local txId = string.format("mission:%s:%d:%d", missionId, math.floor(os.time() / 86400), player.UserId)
-	local pay = { coins = amounts.coins, tokens = amounts.tokens, xp = amounts.xp }
-	local wallet = deps.economy.getBalance(player)
-	local oldXp = wallet and wallet.xp or 0
-	local granted = deps.economy.grant(player, reason, pay, { txId = string.sub(txId, 1, 64) })
+	local before = deps.economy.getBalance(player) or { xp = 0, reputation = 0 }
+	-- reason = "mission:<id>" : ReasonTable.lookup retrouve la règle "mission" (hors plafonds journaliers)
+	local granted = deps.economy.grant(player, "mission:" .. missionId, amounts, { txId = string.sub(txId, 1, 64) })
 	if not granted.ok then
 		deps.playerData.update(player, "progression", function(section)
 			section.missions.claimed[missionId] = nil
@@ -102,24 +101,20 @@ function Missions.claim(player: Player, missionId: any): (boolean, string?)
 		end)
 		return false, "grant_failed"
 	end
-	-- déblocage cosmétique (hors wallet) puis réputation et niveaux via Progression
 	if def and def.reward.unlock then
 		deps.playerData.update(player, "progression", function(section)
 			section.unlocks = section.unlocks or {}
 			section.unlocks[def.reward.unlock] = true
 		end)
 	end
-	deps.progression.afterExternalGrant(player, oldXp, amounts.reputation or 0)
+	deps.progression.afterExternalGrant(player, before)
 	push(player)
 	return true, nil
 end
 
 function Missions.init(init)
 	deps = init
-	assert(
-		deps.playerData and deps.economy and deps.router and deps.progression,
-		"Missions : playerData, economy, router et progression requis"
-	)
+	assert(deps.playerData and deps.economy and deps.router and deps.progression, "Missions : playerData, economy, router et progression requis")
 	deps.router.onInvoke(Names.ClaimMission, function(player, id)
 		return Missions.claim(player, id)
 	end)

@@ -17,8 +17,8 @@ Economy.Errors = EconomyCore.Errors
 
 local core
 
--- Versement serveur. reason : activité de Config.Rewards ou raison système de Config.Economy.SystemReasons.
--- amounts : { coins?, tokens?, xp? } entiers >= 0. opts.txId : identifiant unique (idempotence, ex. "race:<id>:<userId>").
+-- Versement serveur. reason : activité de Config.Rewards, "mission:<id>", ou raison de Config.Economy.SystemReasons.
+-- amounts : { coins?, tokens?, xp?, reputation? } entiers >= 0 (montants calculés par l'appelant via Config.Rewards.payout). opts.txId : identifiant unique (idempotence, ex. "race:<id>:<userId>").
 -- Retour : { ok, granted, requested, truncated, duplicate, err? }
 function Economy.grant(player: Player, reason: string, amounts, opts)
 	return core:grant(player, reason, amounts, opts)
@@ -37,11 +37,6 @@ function Economy.getJournal(player: Player)
 	return core:journal(player)
 end
 
--- Montants d'une activité selon la qualité (0..1) et un multiplicateur borné (passes, événements).
-function Economy.rewardFor(rewardKey: string, quality: number, multiplier: number?)
-	return core:rewardFor(rewardKey, quality, multiplier)
-end
-
 function Economy.init(deps)
 	local PlayerData = deps.playerData
 	local router = deps.router
@@ -50,6 +45,7 @@ function Economy.init(deps)
 		config = EconomyConfig,
 		rewards = Rewards,
 		reasons = ReasonTable.build(EconomyConfig, Rewards, Products),
+		lookup = ReasonTable.lookup,
 		allowStudioOnly = RunService:IsStudio(),
 		access = {
 			get = function(player, section)
