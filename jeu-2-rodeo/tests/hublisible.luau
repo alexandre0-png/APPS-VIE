@@ -98,7 +98,8 @@ for _, sz in ipairs(SIZES) do
 					column = column and r.x == H.Buttons.Zoo.x and r.y > H.Buttons[HudLayout.HubButtons[i - 1].Id].y
 				end
 			end
-			check(label .. "5 boutons-icones en colonne a gauche, >= 44 px", count == 5 and minSide >= 44 and column)
+			-- 6 tuiles depuis le Calendrier de retour (avant 5) : meme exigence de taille et de colonne
+			check(label .. "6 boutons-icones en colonne a gauche, >= 44 px", count == 6 and minSide >= 44 and column)
 			check(label .. "libelle sous l'icone >= 16 px", H.LabelSize >= 16)
 			check(
 				label .. "colonne(s) a gauche, sous la barre du haut",

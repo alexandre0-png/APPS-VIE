@@ -29,6 +29,7 @@ local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 local ZooIncome = require(WildRush:WaitForChild("ZooIncome"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Hub = require(WildRush:WaitForChild("Hub"))
+local ReturnCalendar = require(WildRush:WaitForChild("ReturnCalendar"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local PassVerify = require(script.Parent:WaitForChild("PassVerify"))
@@ -420,7 +421,21 @@ function ZooService.spawnWeights(player, perks)
 end
 
 -- Actions qui creditent des pieces : refusees tant que DataService.canCredit est faux (verrou de session).
-local CREDIT_ACTIONS = { collect = true, calendarClaim = true, calendarReward = true }
+local CREDIT_ACTIONS = { collect = true, calendarClaim = true, calendarReward = true, returnClaim = true }
+local CALENDAR_PAY = { calendarClaim = true, calendarReward = true, returnClaim = true }
+
+-- « Calendrier de retour » : resume pour la pastille rouge du bateau (Progress.view). nil si le zoo n'est pas pret.
+function ZooService.calendarBadge(player)
+	local rec = records[player]
+	if not rec or rec.Failed or rec.Loading then
+		return nil
+	end
+	local ok, ready = pcall(ReturnCalendar.readyCount, rec.State, os.time())
+	if not ok then
+		return nil
+	end
+	return { Ready = ready, Streak = ReturnCalendar.liveStreak(rec.State, os.time()) }
+end
 
 -- Demande du client : { action = "...", ... }. Seuls les identifiants et cases sont lus.
 function ZooService.handle(player, request)
@@ -459,6 +474,15 @@ function ZooService.handle(player, request)
 	if request.action == "rename" then
 		return ZooService.rename(player, request.name)
 	end
+	if request.action == "returnClaim" then
+		-- cadence propre au calendrier (en plus de REQUEST_INTERVAL) et une seule reclamation a la fois (ecriture en cours)
+		local c = os.clock()
+		if rec.Collecting or c - (rec.LastCalendar or -math.huge) < ReturnCalendar.CLAIM_INTERVAL then
+			notify(player, "ZooResult", { Action = request.action, Ok = false, Reason = "busy" })
+			return { ok = false, reason = "busy" }
+		end
+		rec.LastCalendar = c
+	end
 	if CREDIT_ACTIONS[request.action] and not DataService.canCredit(player) then
 		-- verrou de session non confirme : aucun encaissement ni recompense (la caisse et le jour restent intacts)
 		notify(player, "ZooResult", { Action = request.action, Ok = false, Reason = "credits_paused" })
@@ -496,9 +520,7 @@ function ZooService.handle(player, request)
 			result = { ok = false, reason = "save_failed", coins = data.Coins }
 		end
 	end
-	local calendarPay = result.ok
-		and (request.action == "calendarClaim" or request.action == "calendarReward")
-		and (result.gained or 0) > 0
+	local calendarPay = result.ok and CALENDAR_PAY[request.action] and (result.gained or 0) > 0
 	if calendarPay then
 		-- recompense du calendrier : le drapeau `rewarded` doit etre ECRIT avant le credit des pieces (meme regle que
 		-- l'encaissement) ; sinon un plantage entre les deux permettrait de la reclamer deux fois.
@@ -513,7 +535,11 @@ function ZooService.handle(player, request)
 			return { ok = false, reason = "left" }
 		end
 		if not saved then
-			rec.State.calendar.rewarded[tostring(request.day)] = nil
+			if result.receipt then
+				ReturnCalendar.undo(rec.State, result.receipt) -- annule exactement la reclamation (decor, serie compris)
+			else
+				rec.State.calendar.rewarded[tostring(request.day)] = nil
+			end
 			result = { ok = false, reason = "save_failed", coins = data.Coins }
 		else
 			result.coins = data.Coins + result.gained -- solde ACTUEL + gain (il a pu changer pendant l'ecriture)
@@ -545,6 +571,10 @@ function ZooService.handle(player, request)
 		Gained = result.gained,
 		Cost = result.cost,
 		Uid = result.uid,
+		Item = result.item, -- calendrier de retour : decor offert, serie et bonus (affichage seulement)
+		Streak = result.streak,
+		StreakBonus = result.streakBonus,
+		Day = (CALENDAR_PAY[request.action] and type(request.day) == "number") and request.day or nil,
 	})
 	ZooService.push(player)
 	return result

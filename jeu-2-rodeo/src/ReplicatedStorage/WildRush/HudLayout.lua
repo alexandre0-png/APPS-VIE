@@ -81,11 +81,11 @@ end
 -- HUB (bateau) : mise en page PURE de l'ecran du bateau, en pixels (refonte C2, references zoo_ref_habitat.jpg).
 -- Au bateau on n'affiche QUE : la barre du haut (pieces + petit bouton « + » vers la boutique ; compteur de saison
 -- masque par le drapeau Launch SEASON_COUNTER, sa place reste reservee), une pastille « sauvegarde indisponible » (une
--- ligne, seulement si besoin), un message court (temporaire), une COLONNE de 5 boutons-icones a gauche (Zoo, Missions,
--- Album, Carte, Boutique ; icone dessinee + libelle dessous, pastille rouge quand il y a quelque chose a recuperer), le
+-- ligne, seulement si besoin), un message court (temporaire), une COLONNE de 6 boutons-icones a gauche (Zoo, Missions,
+-- Album, Carte, Boutique, Calendrier ; icone dessinee + libelle dessous, pastille rouge quand il y a quelque chose a recuperer), le
 -- selecteur de monture, un grand bouton JOUER et l'objectif du boss en petit sous JOUER. La scene 3D du zoo occupe le
 -- centre. Aucun rectangle ne chevauche un autre (tests/hublisible.luau, tests/hudsizes.luau, tests/menus.luau).
---  * La colonne tient d'un bloc sous la barre du haut ; sinon elle passe sur deux colonnes cote a cote (3 + 2).
+--  * La colonne tient d'un bloc sous la barre du haut ; sinon elle passe sur deux colonnes cote a cote (3 + 3).
 --  * La pile JOUER est centree en bas (decalee a droite des colonnes si besoin) ; en tactile, le bouton de saut Roblox
 --    (JumpZone, 70 px si le petit cote <= 500 px, 120 px sinon) n'est recouvert par rien.
 -- insets = { top, left, right, bottom }. Le rectangle Help (= Pause de HudLayout.compute, haut droite) reste reserve au
@@ -97,6 +97,8 @@ HudLayout.HubButtons = {
 	{ Id = "Collection", Label = "Album" },
 	{ Id = "Map", Label = "Carte" },
 	{ Id = "Shop", Label = "Boutique" },
+	-- calendrier de retour (cadeau du jour, serie) : 6e tuile, la colonne passe sur 2 colonnes (3 + 3) si besoin
+	{ Id = "Calendar", Label = "Calendrier" },
 }
 HudLayout.SaveUnavailableText = "Sauvegarde indisponible : cette partie ne sera pas enregistrée"
 HudLayout.MinTouch = 44 -- taille tactile minimale (px)
@@ -179,6 +181,20 @@ function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 	if portrait then
 		-- en portrait la colonne longe la pile JOUER : elle s'arrete au-dessus d'elle
 		limit = bottom - stackH - 8
+	end
+	if colTop + colH > limit and not portrait then
+		-- paysage (PC) : la 6e tuile (Calendrier) ne doit pas faire passer la colonne sur deux ; on reduit d'abord un
+		-- peu les tuiles (jamais sous 60 px) ; si cela ne suffit pas, deux colonnes avec la taille d'origine
+		local tryIcon = icon
+		while colTop + colH > limit and tryIcon > 60 do
+			tryIcon -= 2
+			cell, rows, colH = columns(tryIcon, 1)
+		end
+		if colTop + colH <= limit then
+			icon = tryIcon
+		else
+			cell, rows, colH = columns(icon, 1)
+		end
 	end
 	if colTop + colH > limit then
 		cols = 2

@@ -1616,6 +1616,7 @@ do
 		"TameRing",
 		"PauseUI",
 		"NewBadge",
+		"CalendarUI", -- calendrier de retour (nouveau module client, charge par le client complet)
 	}) do
 		local inst = Inst.new("ModuleScript")
 		inst.Name = name
@@ -4000,7 +4001,8 @@ do
 				"zoo ui : calendrier, GRATUIT reclame le jour 1",
 				click("GRATUIT") and lastZoo().action == "calendarClaim" and lastZoo().day == 1
 			)
-			check("zoo ui : 30 jours listes", find("JOUR 10") ~= nil and find("PAYANT R$") ~= nil)
+			-- calendrier de retour : l'offre Robux du jour 6 est masquee (« BIENTÔT » au lieu de « PAYANT R$ »)
+			check("zoo ui : 30 jours listes", find("JOUR 10") ~= nil and find("BIENTÔT") ~= nil and find("PAYANT R$") == nil)
 			-- retour serveur
 			UpdateRemote.OnClientEvent:Fire(
 				"ZooResult",
@@ -4028,6 +4030,68 @@ do
 			local afterClose = #zlog
 			advance(10)
 			check("zoo ui : fermee, plus aucune requete", zroot.Visible == false and #zlog == afterClose)
+			-- CALENDRIER DE RETOUR (Jeu-2-Rodeo-IMPL-CALENDRIER.md) : tuile du bateau, panneau, 30 cases, reclamation =
+			-- seulement { action = "returnClaim", day } ; pastille rouge quand un jour est a reclamer ; ZOO_TABS_ADVANCED reste faux
+			do
+				local calBtn = gui:FindFirstChild("CalendarButton")
+				check("calendrier ui : tuile « Calendrier » au bateau", calBtn ~= nil and calBtn.Text == "Calendrier")
+				UpdateRemote.OnClientEvent:Fire("Progress", { Coins = 100000, Calendar = { Ready = 2, Streak = 1 } })
+				advance(0.05)
+				local badge = calBtn and calBtn:FindFirstChild("Badge")
+				check("calendrier ui : pastille rouge quand un jour est a reclamer", badge ~= nil and badge.Visible == true)
+				calBtn.Activated:Fire()
+				advance(0.1)
+				local cpanel = gui:FindFirstChild("CalendarPanel")
+				check(
+					"calendrier ui : panneau ouvert, vue demandee au serveur, zoo avance toujours masque",
+					cpanel ~= nil
+						and cpanel.Visible == true
+						and lastZoo().action == "view"
+						and LaunchM.Flags.ZOO_TABS_ADVANCED == false
+				)
+				UpdateRemote.OnClientEvent:Fire("ZooView", ZAct.view(zs, { now = t0 + 8 * 86400, rewardMult = 1 }))
+				advance(0.1)
+				local grid = cpanel and cpanel:FindFirstChild("Grid")
+				local cells = 0
+				for d = 1, 30 do
+					if grid and grid:FindFirstChild("Day" .. d) then
+						cells += 1
+					end
+				end
+				check("calendrier ui : 30 cases dessinees", cells == 30)
+				local claimBtn = cpanel and cpanel:FindFirstChild("ClaimButton")
+				check(
+					"calendrier ui : bouton principal = jour a reclamer, pieces affichees",
+					claimBtn ~= nil and claimBtn.Text:find("RÉCLAMER LE JOUR", 1, true) ~= nil
+				)
+				local n0 = #zlog
+				claimBtn.Activated:Fire()
+				advance(0.05)
+				local req = lastZoo()
+				check(
+					"calendrier ui : reclamation = { action, day } seulement (aucun montant)",
+					#zlog == n0 + 1
+						and req.action == "returnClaim"
+						and type(req.day) == "number"
+						and req.gained == nil
+						and req.coins == nil
+				)
+				claimBtn.Activated:Fire()
+				advance(0.05)
+				check("calendrier ui : double clic = une seule demande", #zlog == n0 + 1)
+				UpdateRemote.OnClientEvent:Fire("ZooResult", { Action = "returnClaim", Ok = true, Gained = 40 })
+				advance(0.05)
+				local robux = false
+				for _, d in ipairs(cpanel:GetDescendants()) do
+					if (d.ClassName == "TextButton" or d.ClassName == "TextLabel") and d.Text:find("R$", 1, true) then
+						robux = true
+					end
+				end
+				check("calendrier ui : aucune mention Robux dans le panneau", not robux)
+				cpanel:FindFirstChild("Close").Activated:Fire()
+				advance(0.1)
+				check("calendrier ui : la croix ferme le panneau", cpanel.Visible == false)
+			end
 		end
 		check("client : aucune erreur d'interface", #warnings == before)
 	end
@@ -4667,8 +4731,9 @@ do
 		fire(Remotes.ZooAction, zed, { action = "calendarReward", day = 1 })
 		advance(0.5)
 		check(
-			"calendrier : recompense du jour 1 = montant serveur (100 x mult. d'ile), une seule fois",
-			c1 - c0 >= 100 and c1 - c0 <= 320 and coinsOf(zed) == c1
+			-- (montant du jour 1 reduit de 100 a 40 par le calendrier de retour ; borne haute = 40 x 3,2)
+			"calendrier : recompense du jour 1 = montant serveur (40 x mult. d'ile), une seule fois",
+			c1 - c0 >= 40 and c1 - c0 <= 128 and coinsOf(zed) == c1
 		)
 	end
 	-- spam : cadence limitee

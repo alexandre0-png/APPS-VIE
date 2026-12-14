@@ -39,7 +39,17 @@ check(
 		and not v.Entries[2].Unlocked
 		and v.DaysLeft == 30
 )
-check("vue : offres Robux clairement indiquees", v.Entries[6].Robux == true and v.Entries[1].Robux == false)
+-- Calendrier de retour : les offres Robux du calendrier sont MASQUEES tant que la vente n'est pas ouverte
+-- (ZooData.CalendarRobuxSale = false). Avant : la vue exposait Robux = true pour le jour 6. Maintenant : Robux = false,
+-- Locked = true, aucune cle de produit (verifie aussi par tests/calendrier.luau).
+check(
+	"vue : offre Robux masquee (Sale = false, aucune cle de produit)",
+	v.Entries[6].Robux == false
+		and v.Entries[6].Locked == true
+		and v.Entries[1].Robux == false
+		and ZooData.Calendar[6].ProductKey == nil
+		and ZooData.Calendar[6].Sale == false
+)
 
 -- reclamer
 check("jour a venir refuse", select(2, Calendar.claim(s, 4, T0)) == "not_yet")
@@ -220,20 +230,23 @@ check(
 )
 
 -- LOT 7 : recompense gratuite garantie de chaque jour (pieces fixes, aucun hasard, une fois par jour et par cycle)
+-- Calendrier de retour : montants REDUITS pour l'economie (40 par defaut, 120 en fin de semaine, 200 le jour 30 ; avant
+-- 100 / 200 / 300 / 250 / 600 / 1 500). Les montants attendus ci-dessous suivent ces valeurs ; les regles (fixe, entier,
+-- une fois par jour et par cycle, multiplicateur borne) sont inchangees.
 check(
-	"30 jours ont une recompense fixe (100 par defaut, jamais de hasard)",
+	"30 jours ont une recompense fixe (40 par defaut, jamais de hasard)",
 	(function()
 		for _, e in ipairs(ZooData.Calendar) do
-			if type(e.Reward) ~= "number" or e.Reward < 100 or e.Reward ~= math.floor(e.Reward) then
+			if type(e.Reward) ~= "number" or e.Reward < 40 or e.Reward ~= math.floor(e.Reward) then
 				return false
 			end
 		end
-		return ZooData.Calendar[1].Reward == 100
-			and ZooData.Calendar[3].Reward == 200
-			and ZooData.Calendar[5].Reward == 300
-			and ZooData.Calendar[7].Reward == 250
-			and ZooData.Calendar[14].Reward == 600
-			and ZooData.Calendar[30].Reward == 1500
+		return ZooData.Calendar[1].Reward == 40
+			and ZooData.Calendar[3].Reward == 40
+			and ZooData.Calendar[5].Reward == 40
+			and ZooData.Calendar[7].Reward == 120
+			and ZooData.Calendar[14].Reward == 120
+			and ZooData.Calendar[30].Reward == 200
 	end)()
 )
 do
@@ -244,7 +257,7 @@ do
 		select(2, Calendar.reward(r, 0, T0)) == "bad_day" and select(2, Calendar.reward(r, 1.5, T0)) == "bad_day"
 	)
 	local ok, base = Calendar.reward(r, 1, T0 + 10)
-	check("recompense du jour 1 : 100", ok and base == 100)
+	check("recompense du jour 1 : 40", ok and base == 40)
 	check("recompense : une seule fois", select(2, Calendar.reward(r, 1, T0 + 20)) == "already_rewarded")
 	check(
 		"recompense : horloge en arriere = toujours refusee",
@@ -254,7 +267,7 @@ do
 		"recompense sur un jour PAYANT : possible, sans decoration",
 		(function()
 			local ok2, b2 = Calendar.reward(r, 2, T0 + DAY)
-			return ok2 and b2 == 100 and r.inventory[ZooData.Calendar[2].Item] == nil
+			return ok2 and b2 == 40 and r.inventory[ZooData.Calendar[2].Item] == nil
 		end)()
 	)
 	-- cycle suivant : de nouveau reclamable
@@ -280,16 +293,16 @@ do
 	local res =
 		Actions.handle(r, { action = "calendarClaim", day = 1, gained = 1e9, coins = 1e9 }, ctxm(10, T0 + 5, 1.4))
 	check(
-		"calendarClaim : decoration + 140 pieces (100 x 1,4), montant client ignore",
-		res.ok and res.gained == 140 and res.coins == 150 and r.inventory.fence_wood == 1
+		"calendarClaim : decoration + 56 pieces (40 x 1,4), montant client ignore",
+		res.ok and res.gained == 56 and res.coins == 66 and r.inventory.fence_wood == 1
 	)
-	local again = Actions.handle(r, { action = "calendarClaim", day = 1 }, ctxm(150, T0 + 6, 1.4))
+	local again = Actions.handle(r, { action = "calendarClaim", day = 1 }, ctxm(150, T0 + 6, 1.4)) -- (solde fictif)
 	check(
 		"calendarClaim deux fois : refuse, aucune piece",
 		not again.ok and again.reason == "already_claimed" and again.coins == 150
 	)
 	local paid = Actions.handle(r, { action = "calendarReward", day = 2 }, ctxm(150, T0 + DAY + 5, 1.4))
-	check("calendarReward jour payant : +140", paid.ok and paid.gained == 140 and paid.coins == 290)
+	check("calendarReward jour payant : +56", paid.ok and paid.gained == 56 and paid.coins == 206)
 	check(
 		"calendarReward deux fois : une seule recompense",
 		Actions.handle(r, { action = "calendarReward", day = 2 }, ctxm(290, T0 + DAY + 9, 1.4)).reason
@@ -297,20 +310,22 @@ do
 	)
 	check(
 		"calendarReward : jour a venir, hors bornes, texte",
-		Actions.handle(r, { action = "calendarReward", day = 9 }, ctxm(0, T0 + DAY, 1)).reason == "not_yet"
-			and Actions.handle(r, { action = "calendarReward", day = 99 }, ctxm(0, T0, 1)).reason == "bad_day"
-			and not Actions.handle(r, { action = "calendarReward", day = "1" :: any }, ctxm(0, T0, 1)).ok
+		-- (heures posterieures a la derniere reclamation : avant, T0 / T0 + DAY, c'est-a-dire une horloge EN ARRIERE,
+		-- desormais refusee d'abord pour « clock_back », verifie par tests/calendrier.luau)
+		Actions.handle(r, { action = "calendarReward", day = 9 }, ctxm(0, T0 + DAY + 10, 1)).reason == "not_yet"
+			and Actions.handle(r, { action = "calendarReward", day = 99 }, ctxm(0, T0 + DAY + 10, 1)).reason == "bad_day"
+			and not Actions.handle(r, { action = "calendarReward", day = "1" :: any }, ctxm(0, T0 + DAY + 10, 1)).ok
 	)
 	local x = fresh()
 	check(
 		"multiplicateur hostile borne a 10 ; NaN / absent = 1",
-		Actions.handle(x, { action = "calendarReward", day = 1 }, ctxm(0, T0, 1e9)).gained == 1000
-			and Actions.handle(fresh(), { action = "calendarReward", day = 1 }, ctxm(0, T0, 0 / 0)).gained == 100
-			and Actions.handle(fresh(), { action = "calendarReward", day = 1 }, ctxm(0, T0, nil)).gained == 100
+		Actions.handle(x, { action = "calendarReward", day = 1 }, ctxm(0, T0, 1e9)).gained == 400
+			and Actions.handle(fresh(), { action = "calendarReward", day = 1 }, ctxm(0, T0, 0 / 0)).gained == 40
+			and Actions.handle(fresh(), { action = "calendarReward", day = 1 }, ctxm(0, T0, nil)).gained == 40
 	)
 	check(
-		"jour 30 en Antique : 1 500 x 3,2 = 4 800",
-		Actions.handle(fresh(), { action = "calendarReward", day = 30 }, ctxm(0, T0 + 29 * DAY + 5, 3.2)).gained == 4800
+		"jour 30 en Antique : 200 x 3,2 = 640",
+		Actions.handle(fresh(), { action = "calendarReward", day = 30 }, ctxm(0, T0 + 29 * DAY + 5, 3.2)).gained == 640
 	)
 	check(
 		"solde plafonne (ZooState.MAX_COINS)",
@@ -330,15 +345,15 @@ do
 	local view = Actions.view(fresh(), { now = T0 + 2 * DAY, rewardMult = 1.9 })
 	check(
 		"vue : RewardCoins = base x mult. serveur",
-		view.Calendar.Entries[1].RewardCoins == 190 and view.Calendar.Entries[3].RewardCoins == 380
+		view.Calendar.Entries[1].RewardCoins == 76 and view.Calendar.Entries[7].RewardCoins == 228
 	)
 	local m = Model.calendar(view, 1000)
 	check(
 		"modele : jour gratuit = un seul bouton avec les pieces ; jour payant = bouton de recompense separe",
-		m.Rows[1].Button == "GRATUIT +190"
+		m.Rows[1].Button == "GRATUIT +76"
 			and m.Rows[1].RewardAction == nil
 			and m.Rows[2].RewardAction == "calendarReward"
-			and m.Rows[2].RewardButton == "+190 pièces"
+			and m.Rows[2].RewardButton == "+76 pièces"
 			and m.Rows[2].Action == "calendarBuy"
 	)
 	check("modele : jour a venir sans recompense", m.Rows[5].RewardAction == nil)

@@ -1,8 +1,9 @@
--- HubMenu : boutons du bateau (refonte C2). Colonne laterale de 5 tuiles (Zoo, Missions, Album, Carte, Boutique) avec
+-- HubMenu : boutons du bateau (refonte C2). Colonne laterale de 6 tuiles (Zoo, Missions, Album, Carte, Boutique,
+-- Calendrier de retour) avec
 -- icone DESSINEE (UiKit.icon, formes simples en Frame, aucun emoji), libelle dessous et pastille rouge quand il y a
 -- quelque chose a recuperer (MenuModel.hubBadges), plus le petit bouton « + » a cote des pieces (ouvre la boutique).
 -- Positions : HudLayout.hub (pur, sans chevauchement). Noms d'instances conserves (ZooButton, MissionsButton,
--- CollectionButton, MapButton, ShopButton) : le client et les tests les retrouvent par leur nom.
+-- CollectionButton, MapButton, ShopButton, CalendarButton) : le client et les tests les retrouvent par leur nom.
 -- Images Blender (UIImages) : icones des tuiles (UiKit.icon), piece du compteur et logo WILD RUSH au-dessus de la pile
 -- JOUER (HudLayout.hub().Logo, seulement s'il reste assez de vue 3D) ; sans image approuvee, dessins d'origine / rien.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,6 +24,7 @@ local TILE = {
 	Collection = { 150, 104, 210 },
 	Map = { 226, 160, 60 },
 	Shop = { 214, 110, 84 },
+	Calendar = { 46, 170, 168 },
 }
 
 local function applyRect(obj, r)
