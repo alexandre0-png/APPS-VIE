@@ -450,4 +450,41 @@ H.test("bataille : cadence et projectiles bornés côté contrôleur, direction 
 	H.ok(events >= 1)
 end)
 
+H.test("bonus de progression : jamais appliqué aux classements, records ni requêtes de récompense", function()
+	local function play(withBonus)
+		local w = world()
+		if withBonus then
+			w.deps.multiplier = function()
+				return 2 -- un bonus « Double progression » éventuel ne doit rien changer ici
+			end
+			w.deps.gamePasses = {
+				multiplier = function()
+					return 2
+				end,
+			}
+		end
+		w.c:join("1", "fixture", "classic")
+		w.t += 2
+		w.c:join("2", "fixture", "classic")
+		w.run(w.t + F.cfg.LobbySeconds + 1, 0.1, driver(w, { ["1"] = 0, ["2"] = 0 }))
+		w.run(w.t + 80, 0.1, driver(w, { ["1"] = 38, ["2"] = 33 }))
+		return w
+	end
+	local a, b = play(false), play(true)
+	H.eq(a.lastOf("1", "RaceResult").time, b.lastOf("1", "RaceResult").time)
+	H.eq(a.lastOf("1", "RaceResult").rank, b.lastOf("1", "RaceResult").rank)
+	H.eq(a.books["1"]["fixture:classic"].best, b.books["1"]["fixture:classic"].best)
+	H.eq(#a.reports, #b.reports)
+	for i, r in a.reports do
+		local rb = b.reports[i].req
+		for field, value in r.req do
+			H.eq(rb[field], value, "champ " .. field)
+		end
+		H.eq(type(r.req.activity), "string", "le type d'activité est transmis")
+		for field in r.req do
+			H.ok(not string.find(string.lower(field), "mult") and not string.find(string.lower(field), "bonus"), "aucun champ multiplicateur : " .. field)
+		end
+	end
+end)
+
 H.finish("controllers")
