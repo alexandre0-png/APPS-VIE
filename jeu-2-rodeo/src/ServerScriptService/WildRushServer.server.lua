@@ -1608,7 +1608,8 @@ local function commitCapture(run, taming)
 		local knownVariant = table.find(data.Variants, variant.Id) ~= nil
 		isNew = not knownVariant
 		-- D11 : une capture ne rapporte AUCUNE piece (elle garde XP, collection et progression) ; l'argent vient des caisses
-		reward = Economy.CAPTURE_COINS
+		-- v98 S11 : un animal deja possede (meme variante) ne rapporte rien (ni pieces, ni XP) : seule une nouveaute paie
+		reward = isNew and Economy.CAPTURE_COINS or 0
 		if not knownSpecies and #data.Discovered < Profile.MAX_LIST then
 			table.insert(data.Discovered, name)
 			data.XP = math.min((data.XP or 0) + 10, 1e12) -- XP (defaut D4) : 10 points par decouverte d'espece
@@ -1623,7 +1624,7 @@ local function commitCapture(run, taming)
 		for _ in pairs(run.RideSet or {}) do
 			rides += 1
 		end
-		Progress.addCapture(player, rides, name, reward, run.ProgIsland)
+		Progress.addCapture(player, rides, name, reward, run.ProgIsland, not isNew)
 		markHubDirty(player)
 		task.spawn(DataService.save, player)
 	end
@@ -2100,8 +2101,9 @@ local function stepAnimalContacts(run, mountDef)
 					Tutorial = run.Tutorial,
 					Scripted = spec.Tutorial or spec.Still or spec.Reinforcement, -- lecon, monture de renfort (boss)
 					Landing = landing,
-					-- protection (depart, revive) ou oscillation forcee par la colere (la colere ne tue jamais)
-					Protected = run.Protect ~= nil or AngerProfiles.drifting(run.AngerFx),
+					-- protection (depart, revive). La colere ne donne AUCUNE protection (v98 S13) : ses ecarts imposes ne
+					-- creent jamais de contact (angerContact / AngerProfiles.safeShift)
+					Protected = run.Protect ~= nil,
 				})
 				if verdict == "push" then
 					run.Track:TakeAnimal(spec) -- charge : l'animal est ecarte du passage
@@ -2112,6 +2114,33 @@ local function stepAnimalContacts(run, mountDef)
 		end
 	end
 	return nil
+end
+
+-- Colere (v98 S13) : le cavalier toucherait-il un obstacle ou un animal sauvage a la position laterale x ? Sert a refuser
+-- un ecart IMPOSE par la colere (ruade, pique) qui creerait un contact : la colere ne tue jamais, sans rien proteger.
+local function angerContact(run, x, animal)
+	local y = jumpY(run)
+	for _, seg in ipairs(run.Track:LiveSegments()) do
+		for _, o in ipairs(seg.Obstacles) do
+			if
+				not o.Destroyed
+				and math.abs(o.Z - run.Z) < 12
+				and Rules.obstacleHit(x, run.Z, y, o, GameConfig, animal)
+			then
+				return true
+			end
+		end
+		for _, spec in ipairs(seg.Animals) do
+			if
+				not spec.Taken
+				and math.abs(spec.Z - run.Z) < 12
+				and Rules.animalHit(x, run.Z, animal, spec, Animals[spec.Name], GameConfig)
+			then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 local function stepRun(run, dt)
@@ -2155,9 +2184,15 @@ local function stepRun(run, dt)
 		end
 		run.X, run.Vel =
 			Rules.stepLateral(run.X, run.Vel, run.Dir, dt, latCfg, Rules.lateralScale(run.Distance, GameConfig))
-		-- colere « oscillation » (oiseaux) : la monture tangue d'un cote a l'autre, toujours dans la plaine
-		run.X =
-			math.clamp(run.X + AngerProfiles.wobbleVel(run.AngerFx) * dt, -GameConfig.FieldHalf, GameConfig.FieldHalf)
+		-- colere : piques des oiseaux, ruades (ecarts lateraux imposes, toujours dans la plaine) ; un ecart qui ferait
+		-- toucher un obstacle ou un animal est refuse (AngerProfiles.safeShift) : jamais mortel, jamais une protection
+		local forced = AngerProfiles.wobbleVel(run.AngerFx) * dt
+		if forced ~= 0 then
+			local nx = math.clamp(run.X + forced, -GameConfig.FieldHalf, GameConfig.FieldHalf)
+			run.X = AngerProfiles.safeShift(run.X, nx - run.X, function(x)
+				return angerContact(run, x, animal)
+			end)
+		end
 		run.Z -= run.Speed * dt
 		run.Distance += run.Speed * dt
 		-- pieces d'action (habitat) : changement de couloir, vitesse max de l'espece
@@ -2217,13 +2252,10 @@ local function stepRun(run, dt)
 	end
 	local fxEvent
 	run.AngerFx, fxEvent = AngerProfiles.step(run.AngerFx, dt)
-	if fxEvent == "eat" and not run.Flight then
-		-- colere du Lion : il mange l'animal sauvage le plus proche devant (retire sans capture, comme PerkRuntime « manger »)
-		local prey = AngerProfiles.nearestPrey(liveSpecs(run), run.X, run.Z, AngerProfiles.get("Lion").Range)
-		if prey then
-			run.Track:TakeAnimal(prey)
-			UpdateRemote:FireClient(player, "Message", "MIAM !")
-		end
+	if fxEvent == "toss" and not run.Flight and not run.Fall then
+		-- colere d'un predateur (Lion, Tigre...) : apres avoir ralenti, il se cabre et desarconne le cavalier (projection
+		-- courte, vol Thrown : remis en selle si rien dessous ; la colere ne tue jamais)
+		run.AngerThrow = AngerProfiles.get(run.Animal).TossMult or 0.8
 	end
 	if run.AngerThrow then
 		local mult = run.AngerThrow
@@ -2267,9 +2299,9 @@ local function stepRun(run, dt)
 				local roll = Variants.roll(run.Runs * 1000 + math.floor(o.X), math.floor(o.Z), 5)
 				if run.Protect then
 					run.Track:HideObstacle(o) -- protection (depart, revive) : l'obstacle ne tue pas, il s'efface
-				elseif AngerProfiles.drifting(run.AngerFx) or (run.Flight and run.Flight.Thrown) then
-					-- la colere ne tue jamais : oscillation forcee (oiseaux) ou projection (Elephant, Girafe) = deplacement
-					-- impose au joueur ; l'obstacle touche pendant ce deplacement s'efface au lieu de tuer
+				elseif run.Flight and run.Flight.Thrown then
+					-- la colere ne tue jamais : projection (Elephant, Girafe, predateurs) = vol impose au joueur ; l'obstacle
+					-- touche pendant ce vol s'efface au lieu de tuer (les ecarts lateraux, eux, ne creent jamais de contact)
 					run.Track:HideObstacle(o)
 				elseif not flying and run.ChargeT and run.ChargeT > 0 then
 					-- charge du Buffle (habitat) : tout ce qui est sur le passage est pulverise

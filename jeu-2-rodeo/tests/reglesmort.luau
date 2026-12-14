@@ -46,7 +46,13 @@ end
 -- 2. Collision avec un animal sauvage (cause b)
 do
 	local spec = { X = 0, Z = -50, Name = "Zebra" }
-	check("animal droit devant, au contact : choc", Rules.animalHit(0, -50 + 3, buffalo, spec, zebra, cfg))
+	-- retours v98 S6 : a 3 studs (corps a peine en contact, museau contre croupe) c'est un effleurement ; l'impact
+	-- frontal mortel se verifie a 2 studs (corps qui s'emboitent au coeur)
+	check("animal droit devant, impact frontal : choc", Rules.animalHit(0, -50 + 2, buffalo, spec, zebra, cfg))
+	check(
+		"animal droit devant, simple contact de bout (3 studs) : pas de choc (S6)",
+		not Rules.animalHit(0, -50 + 3, buffalo, spec, zebra, cfg)
+	)
 	check("animal loin devant : pas de choc", not Rules.animalHit(0, -30, buffalo, spec, zebra, cfg))
 	check(
 		"animal dans le couloir voisin (8 studs) : pas de choc",
@@ -114,26 +120,59 @@ do
 		"serveur : retombee apres projection = remis en selle (la colere ne tue jamais)",
 		server:find("run.Tutorial or run.Protect or (run.Flight and run.Flight.Thrown)", 1, true) ~= nil
 	)
-	-- audit d'integration : un deplacement IMPOSE par la colere (oscillation des oiseaux, projection) ne fait jamais
-	-- percuter un obstacle ou un animal de facon mortelle
+	-- audit d'integration, revu v98 S13 : un ecart IMPOSE par la colere (pique d'oiseau, ruade) ne fait JAMAIS percuter un
+	-- obstacle ou un animal (il est refuse s'il cree un contact : AngerProfiles.safeShift) ; il ne donne plus aucune
+	-- protection (avant : oiseau en colere = 2,5 s d'invulnerabilite, exploitable). Seule la projection (vol Thrown)
+	-- efface ce qu'elle touche.
 	local AngerProfiles = require("../src/ReplicatedStorage/WildRush/AngerProfiles")
 	local wobble = AngerProfiles.start("Vulture", animals.Vulture)
 	check("colere oiseau : oscillation en cours = deplacement impose", AngerProfiles.drifting(wobble))
 	check(
-		"colere buffle (ruade) : pas de deplacement impose",
-		not AngerProfiles.drifting(AngerProfiles.start("Buffalo"))
+		"colere buffle (ruade) : ecarts lateraux imposes (v98)",
+		AngerProfiles.drifting(AngerProfiles.start("Buffalo"))
 	)
 	check("aucune colere : pas de deplacement impose", not AngerProfiles.drifting(nil))
 	local ended = AngerProfiles.step(wobble, 99)
 	check("oscillation terminee : plus de deplacement impose", not AngerProfiles.drifting(ended))
+	-- safeShift : un obstacle a x >= 3 ; l'ecart qui y menerait est refuse, l'ecart libre est applique
+	local function wall(x)
+		return x >= 3
+	end
+	check("safeShift : ecart libre applique", AngerProfiles.safeShift(0, 1, wall) == 1)
 	check(
-		"serveur : obstacle touche pendant l'oscillation ou la projection = efface, jamais mortel",
-		server:find("elseif AngerProfiles.drifting(run.AngerFx) or (run.Flight and run.Flight.Thrown) then", 1, true)
-			~= nil
+		"safeShift : ecart vers un obstacle refuse (la colere ne tue jamais)",
+		AngerProfiles.safeShift(2.5, 1, wall) == 2.5
 	)
 	check(
-		"serveur : animal touche pendant l'oscillation = non mortel",
-		server:find("Protected = run.Protect ~= nil or AngerProfiles.drifting(run.AngerFx)", 1, true) ~= nil
+		"safeShift : contact du fait du joueur : la colere ne l'en sort pas (aucune immunite)",
+		AngerProfiles.safeShift(3.5, -1, wall) == 3.5
+	)
+	check("safeShift : entrees invalides = position inchangee", AngerProfiles.safeShift(1, 0 / 0, wall) == 1)
+	-- simulation : ruades et piques de TOUTES les especes, cavalier immobile a 0,2 stud d'un mur : jamais de contact cree
+	local touched = 0
+	for id in pairs(AngerProfiles.Table) do
+		local fx, x = AngerProfiles.start(id, animals[id]), 2.8
+		while fx do
+			x = AngerProfiles.safeShift(x, AngerProfiles.wobbleVel(fx) * (1 / 60), wall)
+			if wall(x) then
+				touched += 1
+			end
+			fx = AngerProfiles.step(fx, 1 / 60)
+		end
+	end
+	check("colere de chaque espece : aucun contact cree par un ecart impose", touched == 0)
+	check(
+		"serveur : obstacle touche pendant une projection = efface, jamais mortel",
+		server:find("elseif run.Flight and run.Flight.Thrown then", 1, true) ~= nil
+	)
+	check(
+		"serveur : la colere ne protege plus (aucune immunite d'oscillation)",
+		server:find("AngerProfiles.drifting(run.AngerFx)", 1, true) == nil
+			and server:find("Protected = run.Protect ~= nil,", 1, true) ~= nil
+	)
+	check(
+		"serveur : ecarts imposes par la colere filtres par safeShift",
+		server:find("AngerProfiles.safeShift(run.X", 1, true) ~= nil
 	)
 	check(
 		"ecran de fin : cause (a) nommee « animal rate »",

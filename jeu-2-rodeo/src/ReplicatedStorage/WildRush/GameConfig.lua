@@ -39,6 +39,13 @@ local GameConfig = {
 		ScaleMin = 0.8,
 		ScaleMax = 1.4,
 		Tolerance = 0.15,
+		-- ZONE D'ACCEPTABILITE animal/animal (retours v98 S6 : « quand deux animaux s'effleurent on meurt ») : le choc
+		-- MORTEL avec un animal sauvage n'utilise que le COEUR des deux corps (72 % de la largeur, 80 % de la longueur
+		-- des boites ci-dessus) : un contact de bord (flanc contre flanc, coin, croupe) ne tue pas ; un vrai impact
+		-- frontal ou central tue toujours (fenetre de choc >= 4,5 studs de long : aucun passage « a travers » meme a
+		-- MaxSpeed et 30 Hz, verifie par tests/hitbox.luau). Les obstacles gardent la boite pleine moins Tolerance.
+		AnimalInnerWidth = 0.72,
+		AnimalInnerLength = 0.8,
 	},
 	-- Protection (invincibilite totale : ni obstacle ni animal ne tue) : au depart de la course (tir du canon, zone de
 	-- depart) et apres un revive.

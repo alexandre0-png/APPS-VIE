@@ -667,7 +667,8 @@ function Progress.markSeen(player, name)
 	return false
 end
 
-function Progress.addCapture(player, rideCount, name, reward, island)
+-- known = vrai si l'animal (variante) etait deja possede : compteurs de progression inchanges, mais aucune XP (v98 S11).
+function Progress.addCapture(player, rideCount, name, reward, island, known)
 	local data = DataService.data(player)
 	if data then
 		IslandProgress.recordCapture(data, island or Progress.activeIsland(data), name, rideCount, reward)
@@ -681,7 +682,9 @@ function Progress.addCapture(player, rideCount, name, reward, island)
 			table.insert(data.CapturedSpecies, name)
 		end
 		data.CoinsEarned = math.min((data.CoinsEarned or 0) + math.max(0, reward or 0), 1e12)
-		data.XP = math.min((data.XP or 0) + 5, 1e12) -- XP (defaut D4) : 5 points par capture
+		if not known then
+			data.XP = math.min((data.XP or 0) + 5, 1e12) -- XP (defaut D4) : 5 points par capture d'une nouveaute
+		end
 		DataService.markDirty(player)
 		Progress.checkLevels(player)
 	end

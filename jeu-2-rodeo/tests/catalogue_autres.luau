@@ -64,7 +64,9 @@ local NEW = {
 		Rarity = "Common",
 		Model = "animal_camel",
 		Pen = "Desert",
-		Anger = "wobble",
+		-- v98 S13 : le chameau est un animal « lanceur » dans le jeu de reference (Rodeo Stampedia, Throwing Animals) :
+		-- son tangage (wobble) devient une projection vers l'avant, toujours non mortelle (vol Thrown)
+		Anger = "throw",
 	},
 }
 
@@ -142,10 +144,9 @@ for id, want in pairs(NEW) do
 			fx.Duration > 0 and fx.Duration <= 3 and AngerProfiles.step(fx, 99) == nil
 		)
 		if p.Effect == "wobble" then
-			check(
-				id .. " : oscillation = deplacement protege (aucune mort)",
-				AngerProfiles.drifting(AngerProfiles.start(id, a))
-			)
+			-- v98 S13 : l'oscillation n'est plus une protection (exploitable) : c'est un ecart impose qui ne cree jamais
+			-- de contact (AngerProfiles.safeShift, verifie dans reglesmort.luau)
+			check(id .. " : oscillation = ecart lateral impose", AngerProfiles.drifting(AngerProfiles.start(id, a)))
 		end
 		check(
 			id .. " : jamais de vitesse imposee (pas d'emballement)",

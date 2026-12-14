@@ -36,6 +36,33 @@ WildMotion.CONFIG = {
 }
 local C = WildMotion.CONFIG
 
+-- ALLURE PAR ESPECE (retours v98 S10 « le zebre va trop vite », recherche S12) : bande { min, max } de la fraction de la
+-- vitesse du joueur, TOUJOURS dans l'enveloppe FracMin..FracMax (20-45 %). Avant, l'allure suivait la vitesse MONTEE de
+-- l'espece (Speed / 40 : zebre 48 -> x1,2, donc parmi les plus rapides). Le jeu de reference (Rodeo Stampedia, fiches
+-- « Behaviour / Wild ») decrit l'allure SAUVAGE : buffle « relativement lent », zebre « lent », elephant « lent, rare »,
+-- girafe « lente », autruche « marche » puis tres rapide montee (on la garde un peu plus vive, demande S10), lion « allure
+-- moyenne ». Buffle = reference (milieu de l'enveloppe) ; zebre nettement plus lent ; gros animaux plus lents ; coureurs
+-- (autruche, guepard) et predateurs plus vifs. Especes absentes : ancienne regle (vitesse montee / 40, bornee 0,8-1,25).
+WildMotion.SpeciesBand = {
+	Buffalo = { 0.27, 0.37 }, -- reference
+	Zebra = { 0.20, 0.28 }, -- S10 : plus lent que le buffle (moyenne 0,24 < 0,32)
+	Elephant = { 0.20, 0.26 }, -- lourd, lent
+	Giraffe = { 0.21, 0.29 },
+	Hippo = { 0.20, 0.27 },
+	Rhino = { 0.22, 0.30 },
+	Ostrich = { 0.36, 0.45 }, -- coureur : plus rapide que le buffle
+	Cheetah = { 0.38, 0.45 },
+	Hyena = { 0.30, 0.40 },
+	Lion = { 0.32, 0.42 }, -- « allure moyenne » : un peu plus vif que les herbivores
+	Leopard = { 0.32, 0.42 },
+	Flamingo = { 0.24, 0.32 },
+}
+
+-- Bande d'allure { min, max } d'une espece (nil = ancienne regle).
+function WildMotion.band(species: string?)
+	return species and WildMotion.SpeciesBand[species] or nil
+end
+
 local MOD = 2147483647
 
 local function rand01(seed: number, salt: number): number
@@ -51,13 +78,22 @@ local function lerp(a: number, b: number, t: number): number
 end
 
 -- Etat initial. seed = graine stable de l'animal (partie + identifiant) ; groupSeed (optionnel) = graine du groupe : les
--- membres d'un groupe ont des vitesses proches mais differentes. speedRatio (optionnel) : vitesse de l'espece / 40.
+-- membres d'un groupe ont des vitesses proches mais differentes. Species (optionnel) : allure propre (SpeciesBand, S10) ;
+-- sinon SpeedRatio (optionnel) : vitesse montee de l'espece / 40 (ancienne regle).
 function WildMotion.newState(seed: number, x: number, z: number, opts)
 	opts = opts or {}
 	local base = rand01(opts.GroupSeed or seed, 1)
-	local frac = lerp(C.FracMin, C.FracMax, base) * math.clamp(opts.SpeedRatio or 1, 0.8, 1.25)
-	frac += (rand01(seed, 2) * 2 - 1) * C.GroupJitter
-	frac = math.clamp(frac, C.FracMin, C.FracMax)
+	local band = WildMotion.band(opts.Species)
+	local frac
+	if band then
+		-- allure propre a l'espece (S10) ; le petit ecart entre membres d'un groupe reste dans la bande
+		frac = lerp(band[1], band[2], base) + (rand01(seed, 2) * 2 - 1) * C.GroupJitter * 0.5
+		frac = math.clamp(frac, math.max(band[1], C.FracMin), math.min(band[2], C.FracMax))
+	else
+		frac = lerp(C.FracMin, C.FracMax, base) * math.clamp(opts.SpeedRatio or 1, 0.8, 1.25)
+		frac += (rand01(seed, 2) * 2 - 1) * C.GroupJitter
+		frac = math.clamp(frac, C.FracMin, C.FracMax)
+	end
 	local st = {
 		x = math.clamp(x, -C.XHalf, C.XHalf),
 		z = z,

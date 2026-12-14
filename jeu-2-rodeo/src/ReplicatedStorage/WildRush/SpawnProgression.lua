@@ -2,10 +2,13 @@
 -- Une espece n'apparait dans la course que si :
 --   * la distance de course (studs = metres) a atteint MinDist ;
 --   * le niveau d'exploration de SON ile (Progress.currentLevel, 1 a 5 ; 99 = ile terminee) est >= MinLevel.
--- Au debut d'une partie d'un nouveau joueur : seuls Buffles et Zebres (niveau 1 de la Savane, a toute distance ; retour
--- v95 R6 : l'Elephant n'arrive plus au niveau 1). Niveau 2 : Elephant, Autruche, Hyene ; niveau 3 : Girafe, Vautour,
--- Flamant ; niveau 4 : Lion, Leopard ; niveau 5 : Guepard. Les niveaux se gagnent par les OBJECTIFS de l'ile
--- (ProgressionTables) : une espece apparait donc par la progression (missions/objectifs), plus seulement par la distance.
+-- Retours v98 (S7 : « les nouveaux animaux arrivent plus tard ») et recherche (Rodeo Stampedia : une espece nouvelle par
+-- sous-zone de la Savane, Girafe et Lion seulement apres 1 000 m ; voir obsidian-studio/Jeux/
+-- Jeu-2-Rodeo-IMPL-RETOURS2-ANIMAUX.md) : au depart d'un nouveau joueur, SEULEMENT des Buffles ; le Zebre arrive au
+-- niveau 1 apres 250 m (objectif du niveau 1 : courir 300 m et capturer 2 especes : il reste atteignable). Niveau 2 :
+-- Elephant (500 m), Autruche (700 m) ; niveau 3 : Hyene (900 m), Girafe (1 000 m), Flamant (1 200 m) ; niveau 4 :
+-- Vautour (800 m), Lion (1 000 m) ; niveau 5 : Leopard (1 500 m), Guepard (2 000 m). Les niveaux se gagnent par les
+-- OBJECTIFS de l'ile (ProgressionTables) : une espece apparait donc par la progression (objectifs passes) ET la distance.
 -- Les autres iles ont leur propre ordre (niveaux d'exploration). Une ile FERMEE ne fait jamais apparaitre ses especes
 -- (Access.config ne genere que les zones des iles ouvertes).
 -- Bias = poids relatif de l'espece DANS sa rarete (le Buffle domine : ~85 % des animaux des videos de reference).
@@ -13,7 +16,7 @@
 -- Flyer = oiseau volant (WildMotion : altitude, ombre, traversee en diagonale).
 -- Dormant = region en sommeil : jamais tiree en course (donnees conservees, liste complete des especes du catalogue).
 -- Rarete croissante avec la distance (R24) : poids de rarete x (1 + RareGain[rarete] x min(1, distance / RareRamp)).
--- Les MinLevel sont verifies par tests/spawnprogression.luau : a chaque niveau, assez d'especes disponibles pour remplir
+-- Les MinLevel sont verifies par tests/refonteb.luau : a chaque niveau, assez d'especes disponibles pour remplir
 -- les objectifs « especes decouvertes / capturees » de ce niveau (ProgressionTables) : aucun blocage de progression.
 local SpawnProgression = {}
 
@@ -35,16 +38,16 @@ local SLEEP = { Dormant = true }
 SpawnProgression.Table = {
 	-- Ile 1 : Savane (11)
 	Buffalo = e(0, 1, 1.6, 4),
-	Zebra = e(0, 1, 1.0, 4),
-	Elephant = e(300, 2, 1, 1),
-	Ostrich = e(500, 2, 1, 3),
+	Zebra = e(250, 1, 1.0, 4), -- S7 : apres les premiers buffles (niveau 1, 250 m)
+	Elephant = e(500, 2, 1, 1),
+	Ostrich = e(700, 2, 1, 3),
 	Giraffe = e(1000, 3, 1, 2),
-	Vulture = e(600, 3, 1, 1, FLY),
-	Hyena = e(700, 2, 1, 3),
-	Lion = e(1000, 4, 1, 2),
-	Leopard = e(1500, 4, 1, 1),
+	Vulture = e(800, 4, 1, 1, FLY), -- Savane 4 dans le jeu de reference
+	Hyena = e(900, 3, 1, 3),
+	Lion = e(1000, 4, 1, 2), -- reference : apres 1 000 m
+	Leopard = e(1500, 5, 1, 1),
 	Cheetah = e(2000, 5, 1, 1),
-	Flamingo = e(1200, 3, 1, 3), -- vol de flamants pres des points d'eau, apres la Girafe et le Lion
+	Flamingo = e(1200, 3, 1, 3), -- vol de flamants pres des points d'eau, apres la Girafe
 	-- Ile 2 : Jungle (10) ; la zone Jungle commence a 1 500 m dans la boucle des zones
 	Gorilla = e(0, 1, 1.3, 3),
 	Crocodile = e(0, 1, 1, 2),

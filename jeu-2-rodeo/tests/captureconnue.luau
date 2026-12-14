@@ -102,6 +102,8 @@ local function waitCapture(need)
 end
 
 -- 1. espece ET variante deja possedees (buffle de base, monture de depart)
+local DataService = w.module("Services/DataService")
+local xp0 = (DataService.data(p) or {}).XP or 0
 local m1 = landOn("Buffalo")
 check("atterrissage sur un buffle (espece possedee) : message Mounted", m1 ~= nil)
 if m1 then
@@ -120,6 +122,9 @@ if m1 then
 		"espece possedee : aucune nouveaute (New = false, NewSpecies = false)",
 		cap ~= nil and cap.New == false and cap.NewSpecies == false
 	)
+	-- retours v98 S11 : un animal deja possede ne rapporte rien (ni pieces ni XP)
+	check("espece possedee : aucune recompense (S11)", cap ~= nil and cap.Reward == 0)
+	check("espece possedee : aucune XP (S11)", ((DataService.data(p) or {}).XP or 0) == xp0)
 end
 
 -- 2. espece nouvelle (zebre) : meme deroulement, meme duree pour la meme difficulte
@@ -130,6 +135,9 @@ if m2 then
 	check("espece nouvelle : meme message Mounted et meme cercle (TameTime)", m2.TameTime == need)
 	local cap = waitCapture(need)
 	check("espece nouvelle : capture apres le cercle, NewSpecies = true", cap ~= nil and cap.NewSpecies == true)
+	local data = DataService.data(p) or {}
+	check("espece nouvelle : XP gagnee (nouveaute)", (data.XP or 0) > xp0)
+	check("espece nouvelle : variante enregistree au profil", table.find(data.Variants or {}, "Zebra_Base") ~= nil)
 else
 	print("  (aucun zebre sur la piste de ce banc : cas « espece nouvelle » non joue)")
 end
