@@ -50,11 +50,7 @@ end)
 
 H.test("ReasonTable : construit sans doublon, achat plafonné au plus gros pack", function()
 	local t = ReasonTable.build(Economy, Rewards, Products)
-	local biggest = 0
-	for _, product in Products.DevProducts do
-		biggest = math.max(biggest, product.grant.coins or 0)
-	end
-	H.eq(t.purchase.maxPerGrant.coins, biggest, "achat plafonné au plus gros pack de Config.Products")
+	H.eq(t.purchase.maxPerGrant.coins, nil, "aucun pack de pièces : achat sans pièces")
 	H.ok(t.purchase.exemptDailyCap, "achat exempté")
 	H.ok(not t.race.exemptDailyCap, "activité non exemptée")
 	H.ok(t.admin_test.studioOnly, "admin réservé Studio")

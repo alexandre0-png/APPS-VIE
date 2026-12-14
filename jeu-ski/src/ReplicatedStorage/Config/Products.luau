@@ -27,27 +27,22 @@ Products.GamePasses = {
 	},
 }
 
--- Produits consommables (ProcessReceipt idempotent : DeveloperProductService). grant = montants versés (Economy.grant "purchase").
-Products.DevProducts = {
-	coins_5000 = { id = 0, robux = 79, onSale = false, grant = { coins = 5000 } },
-	coins_12000 = { id = 0, robux = 149, onSale = false, grant = { coins = 12000 } },
-	coins_30000 = { id = 0, robux = 299, onSale = false, grant = { coins = 30000 } },
-}
+-- Produits consommables de pièces : AUCUN pour l'instant (décision centrale 2026-12-14 : les pièces ne servent qu'au
+-- cosmétique et au confort, pas de vente de pièces). Table conservée (ReasonTable lit DevProducts[*].grant).
+Products.DevProducts = {}
 
--- Packs et Season Pass premium (produits développeur ; contenu affiché AVANT l'achat par l'interface).
+-- Packs cosmétiques et Season Pass premium (produits développeur ; contenu affiché AVANT l'achat par l'interface).
 Products.Bundles = {
 	starter = {
 		id = 0,
 		robux = 99,
 		onSale = false,
-		grant = { coins = 2000 },
 		items = { "jacket_pack_start", "helmet_pack_start", "goggles_pack_start" },
 	},
 	mountain = {
 		id = 0,
 		robux = 249,
 		onSale = false,
-		grant = { coins = 8000 },
 		items = {
 			"ski_pack_mountain",
 			"board_pack_mountain",

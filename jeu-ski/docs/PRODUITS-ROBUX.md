@@ -6,16 +6,17 @@ Principes : aucun pay-to-win (aucun produit ne touche vitesse, puissance ni rés
 
 | # | Produit | Type | Prix R$ | Contenu | Confirmation | Remplace dans le CDC |
 |---|---|---|---|---|---|---|
-| 1 | Station VIP | Passe | 299 | 5 objets cosmétiques VIP, 6 emplacements de tenues (au lieu de 3), accès salon VIP, couleurs personnalisées | non (≤ 300) | VIP Station, VIP Premium, salon VIP, animations, slots équipement, personnalisation avancée (6 passes → 1) |
-| 2 | Double progression | Passe | 299 | XP ×2 et pièces ×1,5 (bornés par `Economy.MaxMultiplier`, plafonds journaliers d'Economy inchangés) | non | Double XP + pièces +50 % (2 → 1) |
-| 3 | Season Pass premium | Produit dév. | 399 | Piste premium de la saison courante (récompenses visibles avant achat, paliers déjà atteints récupérables) | **oui (> 300)** | identique |
-| 4 | 5 000 pièces | Produit dév. | 79 | 5 000 pièces | non | pack 5 000 |
-| 5 | 12 000 pièces | Produit dév. | 149 | 12 000 pièces | non | pack 12 000 |
-| 6 | 30 000 pièces | Produit dév. | 299 | 30 000 pièces | non | pack 30 000 |
-| 7 | Pack Départ | Produit dév. | 99 | 3 cosmétiques « Pathfinder » + 2 000 pièces | non | Starter |
-| 8 | Pack Montagne | Produit dév. | 249 | 5 cosmétiques « Massif » + 8 000 pièces | non | Mountain |
+| 1 | Station VIP | Passe | 299 | 5 objets cosmétiques VIP, 6 emplacements de tenues (au lieu de 3), accès salon VIP, couleurs personnalisées | à confirmer (proposition) | VIP Station, VIP Premium, salon VIP, animations, slots équipement, personnalisation avancée (6 passes → 1) |
+| 2 | Double progression | Passe | 299 | XP ×2 et pièces ×1,5 (bornés par `Economy.MaxMultiplier` et les plafonds journaliers) | à confirmer | Double XP + pièces +50 % (2 → 1) |
+| 3 | Season Pass premium | Produit dév. | 399 | Piste premium de la saison courante (récompenses visibles avant achat, paliers déjà atteints récupérables) | **obligatoire (> 300)** | identique |
+| 4 | Pack Départ | Produit dév. | 99 | 3 cosmétiques « Pathfinder » | à confirmer | Starter |
+| 5 | Pack Montagne | Produit dév. | 249 | 5 cosmétiques « Massif » | à confirmer | Mountain |
 
-**Retirés de la proposition** : pack 1 000 pièces (19 R$, trop petit), pack 75 000 pièces (599 R$, > 300, redondant), pack Ultimate (499 R$, recoupe VIP + Pack Montagne), abonnement Winter Club (à étudier plus tard, hors socle). 8 produits au lieu de 20.
+Statut des prix : TOUS sont des propositions. Aucun n'est créé ni validé ; l'utilisateur confirme chaque produit avant toute création, et tout prix > 300 R$ (Season Pass 399) exige explicitement sa confirmation produit par produit.
+
+**Retirés (décision centrale 2026-12-14)** : tous les packs de pièces (1 000 / 5 000 / 12 000 / 30 000 / 75 000) et les pièces incluses dans les packs : les pièces ne servent qu'au cosmétique et au confort, et aucune vente de pièces n'est proposée pour l'instant. Retirés aussi : pack Ultimate (499 R$, redondant), abonnement Winter Club (à étudier plus tard). 5 produits au lieu de 20.
+
+**Zéro pay-to-win** : aucun achat Robux ni en pièces ne donne de vitesse, d'adhérence, de stabilité ni d'avantage de course ou de bataille. `Prices.Tiers[*].power` a été supprimé ; le prix d'un équipement ne conditionne aucune performance. Le seul levier économique vendu est la passe « Double progression » (XP et pièces plus rapides, plafonnés par jour), à valider explicitement car il accélère la progression.
 
 **Honnêteté** : les packs de pièces ne donnent que des pièces ; les pièces n'achètent que des cosmétiques. Une saison sans date de fin (`endsAt = 0`) n'affiche aucun compte à rebours. Un produit déjà possédé (premium actif, pack cosmétique entièrement possédé sans pièces) n'ouvre pas la fenêtre d'achat.
 

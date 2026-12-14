@@ -20,7 +20,13 @@
 6. Achats Robux (sur une place PRIVÉE de test, produits de test créés par l'utilisateur, ids saisis localement) : achat réussi, achat annulé, quitter pendant la fenêtre puis rejoindre (ProcessReceipt rappelé : pas de 2e versement), couper le DataStore pendant l'achat (NotProcessedYet puis reprise), même produit acheté deux fois (deux versements), passe : acheté puis rejoindre.
 7. `PromptPurchase` avec un produit `onSale=false` : refus + notification, aucune fenêtre.
 
-## Points à trancher par l'agent central (après fusion avec claude/ski-integration)
-1. **Risque pay-to-win** : `Config/Prices.Tiers[*].power` (rang 0..4 « consommé par Glisse ») fait de l'équipement acheté en pièces un avantage de performance ; les packs de pièces Robux (`Products.DevProducts`) permettent alors d'acheter de la puissance, ce qui contredit « jamais de puissance payante ». Le catalogue Boutique n'expose aucune puissance (testé) ; décision attendue : `power = 0` partout, ou packs de pièces retirés, ou équipement à puissance non achetable en pièces.
-2. Prix du catalogue : dérivés de `Prices.priceOf(palier, emplacement)` via `Boutique/ItemPricing` ; 7 emplacements absents de `Prices.SlotWeights` (bâtons, fixations, sac, accessoire, effet de glisse, emote ; pantalon rattaché à `jacket`) ont des poids locaux proposés dans `ItemPricing.ExtraWeights` : à valider ou déplacer dans `Config/Prices` (Économie).
-3. `progression.outfits` / `progression.season` : sous-clés de la section partagée `progression` (Économie/Progression).
+## Décisions centrales du 2026-12-14 (appliquées)
+1. `Prices.Tiers[*].power` supprimé (Prices, tests/economy.test, docs/ECONOMIE.md) ; un test vérifie qu'aucun palier ne porte de puissance. Aucun achat ne donne de vitesse, adhérence, stabilité ni avantage de course/bataille.
+2. Packs de pièces retirés : `Products.DevProducts = {}`, plus de pièces dans les packs cosmétiques. Le chemin de versement de pièces de `DeveloperProductService`/`ReceiptCore` est conservé (testé avec un produit de test local) pour un futur produit.
+3. Prix > 300 R$ (Season Pass 399) : proposition seulement, confirmation produit par produit obligatoire. Tous les prix de `PRODUITS-ROBUX.md` restent des propositions.
+4. Ids à 0, `onSale = false`, aucun produit Roblox créé, aucune mise en vente. Pas de test Studio avant la version finale.
+
+## Points encore ouverts (Économie)
+- Prix du catalogue dérivés de `Prices.priceOf` via `Boutique/ItemPricing` ; 7 emplacements absents de `Prices.SlotWeights` (bâtons, fixations, sac, accessoire, effet de glisse, emote ; pantalon rattaché à `jacket`) ont des poids locaux proposés dans `ItemPricing.ExtraWeights` : à valider ou déplacer dans `Config/Prices`.
+- `progression.outfits` / `progression.season` : sous-clés de la section partagée `progression`.
+- La passe « Double progression » accélère la progression (pas la performance) : à valider.

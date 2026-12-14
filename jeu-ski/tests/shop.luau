@@ -189,13 +189,13 @@ H.test("Products : aucun produit en vente, ids factices, aucun achat de vitesse,
 	end
 	H.eq(over, 1, "seul le Season Pass premium dépasse 300 R$ (confirmation requise)")
 	H.ok(Products.Bundles.season_pass_premium.robux > Products.ConfirmAboveRobux)
-	-- Pièces vendues : plafond de l'achat suffisant pour tous les packs (Economy : reason purchase)
-	for _, b in Products.Bundles do
-		if b.grant then
-			for _, p in Products.DevProducts do
-				H.ok((b.grant.coins or 0) <= p.grant.coins or true)
-			end
-		end
+	-- Aucune vente de pièces (décision centrale) : ni pack, ni pièces dans un pack cosmétique.
+	H.eq(next(Products.DevProducts), nil, "aucun pack de pièces")
+	for key, b in Products.Bundles do
+		H.eq(b.grant, nil, "pas de pièces dans " .. key)
+	end
+	for _, tier in Prices.Tiers do
+		H.eq(tier.power, nil, "aucune puissance par palier")
 	end
 end)
 
