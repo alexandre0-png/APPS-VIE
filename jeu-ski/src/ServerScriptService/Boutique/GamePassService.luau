@@ -27,8 +27,8 @@ function GamePassService.owns(player: Player, key: string): boolean?
 	return core:owns(player.UserId, key)
 end
 
-function GamePassService.multiplier(player: Player, currency: string): number
-	return core:multiplier(player.UserId, currency)
+function GamePassService.multiplier(player: Player, currency: string, activity: string): number
+	return core:multiplier(player.UserId, currency, activity)
 end
 
 -- Emplacements de tenues : 6 avec Station VIP, sinon rien d'ajouté (Config.Shop fixe la base).

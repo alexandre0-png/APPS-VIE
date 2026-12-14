@@ -67,12 +67,12 @@ Fichiers : `src/ServerScriptService/Boutique/` (`init`, `InventoryService`, `Sho
 | `Inventory.equip/unequip/saveOutfit/applyOutfit` | `ok, err?` |
 | `Inventory.loadout(player, "ski"\|"snowboard")` | `{ [clé] = itemId }` pour Glisse/rendu (compatibilité par discipline) |
 | `Shop.buy(player, itemId)` | `ok, err?, price?` (pièces via `Economy.spend "shop_item"`) |
-| `GamePasses.owns(player, key)` / `multiplier(player, "xp"\|"coins")` | possession vérifiée serveur ; multiplicateur à passer à `Economy.rewardFor` |
+| `GamePasses.owns(player, key)` / `multiplier(player, "xp"\|"coins", activité)` (roam seulement) | possession vérifiée serveur ; multiplicateur à passer à `Economy.rewardFor` |
 | `Season.onActivity(player, activityKey)` | points de saison (plafond jour) ; à appeler après chaque activité récompensée |
 | `Season.preview/claim` | aperçu des deux pistes ; récupération (accorder puis marquer, txId idempotent) |
 Remotes ajoutées à `Definitions` : `ShopBuyItem`, `EquipItem`, `UnequipSlot`, `SaveOutfit`, `ApplyOutfit`, `PromptPurchase`, `SeasonClaim`, `SeasonPreview`, `PurchaseHistory` (c2s), `InventoryChanged`, `SeasonChanged` (s2c).
 Modifications hors périmètre à valider par Technique/Économie : `Main.server.luau` (démarrage Boutique), `Definitions.luau` (remotes), `Config/Economy.luau` (raison `season_reward`), `Config/Locale.luau` (clés boutique), `tests/config.luau` et `tests/economy.luau` (plus gros pack dérivé de la config au lieu de 75000).
-Tests : `tests/shop.luau` (24 cas), `tests/receipts.luau` (15 cas ProcessReceipt : réussi, annulé, interrompu, déconnexion, reconnexion, répété, concurrent, réponse perdue, coalesced, refus, pack, saison, élagage).
+Tests : `tests/shop.luau` (24 cas), `tests/receipts.luau` (15 cas ProcessReceipt, sur un produit de pièces de test local : aucun pack de pièces n'existe en config : réussi, annulé, interrompu, déconnexion, reconnexion, répété, concurrent, réponse perdue, coalesced, refus, pack, saison, élagage).
 Limites connues : `ProcessReceipt` suppose que `PlayerData.update` et `Economy.grant` ne yieldent pas (vrai dans le code actuel) ; non testé avec le vrai MarketplaceService ; `progression.outfits`/`.season` partagent la section `progression`.
 
 ## Économie (valeurs, Progression, Missions) — session Économie

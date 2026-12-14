@@ -18,13 +18,17 @@ local Items = require("../src/ReplicatedStorage/Config/Items")
 local Season = require("../src/ReplicatedStorage/Config/Season")
 
 local R = ReceiptCore.Result
-local REASONS = ReasonTable.build(EconomyConfig, Rewards, Products)
+-- Aucun pack de pièces n'existe dans Config.Products (décision centrale) : ce produit n'existe QUE dans les tests, pour
+-- vérifier la mécanique d'idempotence sur une attribution de pièces (chemin conservé pour un futur produit).
+local TEST_COIN_PACK = { id = 101, robux = 79, onSale = false, grant = { coins = 5000 } }
+local TEST_PRODUCTS = { GamePasses = Products.GamePasses, Bundles = Products.Bundles, DevProducts = { coins_5000 = TEST_COIN_PACK } }
+local REASONS = ReasonTable.build(EconomyConfig, Rewards, TEST_PRODUCTS)
 local inventoryCore = InventoryCore.new(Items)
 local seasonCore = SeasonCore.new(Season)
 
 -- Produits de test : définitions réelles de Config.Products avec des ids factices.
 local PRODUCTS = {
-	[101] = { key = "coins_5000", kind = "coins", def = Products.DevProducts.coins_5000 },
+	[101] = { key = "coins_5000", kind = "coins", def = TEST_COIN_PACK },
 	[102] = { key = "starter", kind = "bundle", def = Products.Bundles.starter },
 	[103] = { key = "season_pass_premium", kind = "bundle", def = Products.Bundles.season_pass_premium },
 }
@@ -286,16 +290,16 @@ H.test("attribution refusée (MaxBalance) : pas de reçu orphelin, rien confirm�
 	H.eq(s.receipts.unsaved.p12b, nil, "rien en attente de sauvegarde")
 end)
 
-H.test("pack cosmétique : objets + pièces dans la même transaction ; objets déjà possédés sans effet de bord", function()
+H.test("pack cosmétique : objets accordés, aucune pièce ; 2e achat sans effet de bord", function()
 	local s = fresh()
 	H.eq(s.receipts:process(info("p13", 102)), R.GRANTED)
 	local inv = s.pd:get("u_1", "inventory")
 	for _, id in Products.Bundles.starter.items do
 		H.ok(inv[id] == true, "objet " .. id)
 	end
-	H.eq(coins(s), Products.Bundles.starter.grant.coins, "pièces du pack")
+	H.eq(coins(s), 0, "aucune pièce dans un pack cosmétique")
 	H.eq(s.receipts:process(info("p14", 102)), R.GRANTED, "2e achat du pack")
-	H.eq(coins(s), 2 * Products.Bundles.starter.grant.coins, "pièces versées à chaque achat")
+	H.eq(s.applyCalls, 2, "chaque achat est traité")
 end)
 
 H.test("Season Pass premium : débloqué une fois, persisté", function()
