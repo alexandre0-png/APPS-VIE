@@ -90,8 +90,8 @@ return function(env)
 	local RV, LK, DK = Config.Map2.rivers[1], Config.Map2.lakes[1], Config.Map2.docks[1]
 	local rz = RV.pts[1][2]
 	local BN, BC = Config.Map2.bridges[2], Config.Map2.bridges[1]
-	check("rivière du Nord, lac du Moulin, douve : dans l'eau ; plus de fontaine sur la place",
-		wet(-100, rz) and wet(LK.x + (LK.x - DK.x) / math.sqrt((LK.x - DK.x) ^ 2 + (LK.z - DK.z) ^ 2) * (LK.r - 4), LK.z + (LK.z - DK.z) / math.sqrt((LK.x - DK.x) ^ 2 + (LK.z - DK.z) ^ 2) * (LK.r - 4)) and wet((G.moat.x0 + G.moat.x1) / 2, (G.moat.z0 + G.moat.z1) / 2) and Config.Map2.fountain == nil)
+	check("rivière du Nord, lac du Moulin, bassin de la cascade (PASSE 2 MONDE : plus de douve) : dans l'eau ; plus de fontaine sur la place",
+		wet(-100, rz) and wet(LK.x + (LK.x - DK.x) / math.sqrt((LK.x - DK.x) ^ 2 + (LK.z - DK.z) ^ 2) * (LK.r - 4), LK.z + (LK.z - DK.z) / math.sqrt((LK.x - DK.x) ^ 2 + (LK.z - DK.z) ^ 2) * (LK.r - 4)) and wet(Config.Map2.fallPool.x, Config.Map2.fallPool.z) and G.moat == nil and Config.Map2.fountain == nil)
 	check("sur le pont du Nord : HORS de l'eau ; à côté du pont (+10) : dans l'eau", not wet(BN.x, rz) and wet(BN.x + 10, rz))
 	check("sur le ponton du lac du Moulin : HORS de l'eau (le point est pourtant dans le lac)", not wet(DK.x, DK.z) and G.waterEdgeDist(DK.x, DK.z, false) < 0)
 	check("sur le pont du château : hors de l'eau", not wet(BC.x, rz))

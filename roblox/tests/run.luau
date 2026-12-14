@@ -3397,7 +3397,7 @@ do
 	for _, it in ipairs(items) do
 		counts[it.kind] = (counts[it.kind] or 0) + 1
 	end
-	check("Plan : arbres, rochers, buissons, cabanes et barrières posés (" .. #items .. " objets : " .. (counts.tree or 0) .. " arbres, " .. (counts.fir or 0) .. " sapins, " .. (counts.rock or 0) .. " rochers, " .. (counts.bush or 0) .. " buissons, " .. (counts.hut or 0) .. " cabanes, " .. (counts.fence or 0) .. " barrières ; " .. #plan.forest .. " arbres procéduraux de forêt et bosquets)", #items >= 40 and (counts.tree or 0) >= 10 and (counts.hut or 0) == #Config.RIVALS and (counts.fence or 0) >= 8 and #plan.forest >= 20) -- REFONTE V3 : carte compacte, forêts de bord plus étroites (30 -> 20)
+	check("Plan : arbres, rochers, buissons, cabanes et barrières posés (" .. #items .. " objets : " .. (counts.tree or 0) .. " arbres, " .. (counts.fir or 0) .. " sapins, " .. (counts.rock or 0) .. " rochers, " .. (counts.bush or 0) .. " buissons, " .. (counts.hut or 0) .. " cabanes, " .. (counts.fence or 0) .. " barrières ; " .. #plan.forest .. " arbres procéduraux de forêt et bosquets)", #items >= 40 and (counts.tree or 0) >= 10 and (counts.hut or 0) == #Config.RIVALS and (counts.fence or 0) == 0 and #plan.forest >= 20) -- REFONTE V3 : carte compacte, forêts de bord plus étroites (30 -> 20)
 	local all = {}
 	for _, it in ipairs(items) do
 		all[#all + 1] = it
@@ -3496,23 +3496,14 @@ do
 		end
 		return true
 	end)())
-	check("Barrières : alignées (même rotation, même ligne) dans le premier territoire de chaque rival, jamais dans l'eau", (function()
-		for i = 1, #Config.RIVALS do
-			local t = Config.rivalTerritories(i)[1]
-			local n = 0
-			for _, it in ipairs(items) do
-				if it.kind == "fence" and math.abs(it.z - (t.z - (t.r - 12))) < 1e-9 and math.abs(it.x - t.x) < 22 then
-					n += 1
-					if it.rot ~= 0 then
-						return false
-					end
-				end
-			end
-			if n < 3 then
+	-- PASSE 2 MONDE : plus de lignes de barrières dans les domaines (elles doublaient les haies de Scenery.enclosure et chevauchaient meules et tombes)
+	check("Barrières : aucune ligne de barrières du plan dans les domaines (les haies basses les remplacent, carte.luau)", (function()
+		for _, it in ipairs(items) do
+			if it.kind == "fence" then
 				return false
 			end
 		end
-		return true
+		return Config.Assets.propsPlan.fence == 0
 	end)())
 	check("Cabanes : une par rival, dans son premier territoire (avant = -Z tourné vers le centre)", (function()
 		for _, it in ipairs(items) do
@@ -3885,7 +3876,7 @@ do
 	check("#15 Client : HoldDuration / Enabled / ObjectText des invites de vol écrits seulement s'ils changent", has(cli, "if pr.HoldDuration ~= hold then") and has(cli, "if pr.Enabled ~= enabled then") and has(cli, "if pr.ObjectText ~= txt then"))
 	check("#16 Client : CharacterAdded des autres joueurs déconnecté à leur départ", has(cli, "charConns[other] = other.CharacterAdded:Connect(") and has(cli, "Players.PlayerRemoving:Connect(function(other)") and has(cli, "c:Disconnect()"))
 	check("#10 Animations : œufs filtrés par distance, plus de pcall muet (écriture sous run « eggWrite »)", has(ani, 'run("eggWrite", function()') and has(ani, "lodDue(d.base.Position, i)") and not has(ani, "\n\tpcall(function()\n\t\tfor _, egg in ipairs(eggs) do"))
-	check("#11 Animations : marqueurs, barrières (pulsation) et carrousel bornés par la distance ; barrières et carrousel sous run", has(ani, "if lodDue(m.Position, i) then") and has(ani, "if lodDue(gate.Position, i) then") and has(ani, 'run("zoneGates", function()') and has(ani, 'run("eggCarousel", function()'))
+	check("#11 Animations : marqueurs, barrières (pulsation) et carrousel bornés par la distance ; barrières et carrousel sous run", has(ani, "if lodDue(m.Position, i) then") and has(ani, "if not steady and lodDue(gate.Position, i) then") and has(ani, 'run("zoneGates", function()') and has(ani, 'run("eggCarousel", function()'))
 	check("#13 LightLod : suivi par DescendantAdded / DescendantRemoving, plus de rescan complet périodique", has(ll, "world.DescendantAdded:Connect(consider)") and has(ll, "world.DescendantRemoving:Connect(forget)") and not has(ll, "rescan()"))
 	check("#14 Culling.client ne rallume que ce qu'il a éteint ; LightLod ne rallume jamais une instance retenue par Culling", has(cul, "Culling.held[d] = true") and has(cul, "elseif Culling.held[d] then") and has(ll, "not Culling.held[inst]"))
 	check("#6 Hub : boucle de file d'attente sous pcall, erreur signalée par LogLine", has(hub, 'LogLine.warn("Hub", "file d\'attente : " .. tostring(err))'))
@@ -5354,11 +5345,11 @@ do
 					check("Arbres Blender : modèles posés sur la carte (" .. trees .. ")", trees >= 5)
 					check("Protections d'œufs Blender : " .. guards .. " posée(s), " .. guardParts .. " objets", guardParts <= Config.Assets.eggGuardBudgetPerBase * 3)
 				end
-				check("Relief : crête de falaises, cascades, escaliers et îlots posés (" .. counts.relief .. " éléments), mur invisible en place (" .. counts.walls .. ")", counts.relief >= 20 and counts.walls >= 1)
+				check("Relief : crête de falaises, cascades, escaliers et îlots posés (" .. counts.relief .. " éléments), mur invisible en place (" .. counts.walls .. ")", (counts.relief >= 20 or Config.Assets.reliefRow == false) and counts.walls >= 1) -- PASSE 2 MONDE : crête de falaises retirée (reliefRow = false)
 				check("Panneaux d'étoiles Blender : un par territoire de rival (" .. counts.stars .. ")", counts.stars == rivalTerrs) -- REFONTE (lot 2) : 4 territoires de rival
 			end
 			do -- REFONTE (lot 2) : plus de terrasses ; seul le plateau du château reste (falaise, dalle, palier), la cour de Zed est posée dessus
-				local cliffs, discs, okH, ramps = 0, 0, true, 0
+				local cliffs, discs, okH, ramps, hedges = 0, 0, true, 0, 0
 				for _, d in ipairs(RT.services.Workspace:GetDescendants()) do
 					if d.ClassName == "Part" then
 						local pr = rawget(d, "__props")
@@ -5366,6 +5357,8 @@ do
 							cliffs += 1
 						elseif pr.Name == "Cliff" or pr.Name == "Ramp" or pr.Name == "PlateauTop" then
 							ramps += 1
+						elseif pr.Name == "Hedge" then -- PASSE 2 MONDE : haies basses des domaines (plus de disque teinté)
+							hedges += 1
 						elseif pr.Name == "Disc" then
 							discs += 1
 							local pp = (pr.Position and (pr.Position.X ~= 0 or pr.Position.Y ~= 0 or pr.Position.Z ~= 0)) and pr.Position or pr.CFrame.Position
@@ -5381,7 +5374,7 @@ do
 						end
 					end
 				end
-				check("Plateau du château : falaise, dalle et palier (" .. cliffs .. ") ; plus aucune terrasse ni rampe (" .. ramps .. ") ; " .. discs .. " territoires posés à leur hauteur (cour de Zed sur le plateau)", cliffs == 3 and ramps == 0 and discs == rivalTerrs and okH)
+				check("Plateau du château : falaise, dalle et palier (" .. cliffs .. ") ; plus aucune terrasse ni rampe (" .. ramps .. ") ; PASSE 2 MONDE : plus aucun disque de territoire (" .. discs .. "), haies basses posées (" .. hedges .. " segments)", cliffs == 3 and ramps == 0 and discs == 0 and hedges >= 10 and okH)
 			end
 			check("Échelle : moulin (20) à ±10 % de sa hauteur cible ; REFONTE V3 : plus de lampadaires sur la place (" .. lamps .. ")", lamps == 0 and lampOk and mills == 1 and millOk)
 		end
@@ -11726,7 +11719,7 @@ end)()
 	end }
 	luau.load(fs.readFile("roblox/tests/graphics.luau"), { debugName = "graphics" })()(env)
 	-- Graphismes 4 à 6 (halos d'œufs, effets d'éclosion, style d'interface) : aussi lançables seuls (run_eggaura.py, ...).
-	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "refonte_ui", "loading", "monde", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20", "garde_echelle" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
+	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "refonte_ui", "loading", "monde", "carte", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20", "garde_echelle" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

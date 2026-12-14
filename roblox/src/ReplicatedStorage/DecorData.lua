@@ -58,10 +58,9 @@ DecorData.order = {
 	-- dans `families` (données des modèles), simplement plus posées.
 	"sign_base",
 	"lily_pad", "reeds", -- l'îlot de sakura n'est plus posé : le lac du Moulin (rayon 16) est trop petit
-	"grove_mixed", "grove_pine", "grove_sakura", "clearing", -- REFONTE V3 : bosquets avant les petits objets (carte compacte : ils ont besoin de place)
-	"well_roofed", "boulder_cluster", "rock_cluster_a", "rock_small",
-	"tree_dead", "stump_roots", "log_hollow",
-	"fern", "grass_tuft", "mushroom",
+	"grove_mixed", "grove_pine", "clearing", -- REFONTE V3 : bosquets avant les petits objets (carte compacte : ils ont besoin de place)
+	"rock_cluster_a", "rock_small",
+	"fern", "grass_tuft",
 }
 
 -- REFONTE V3 : familles gardées dans `families` (données des modèles, identifiants) mais retirées de la pose. Chaque famille est soit dans `order`,
@@ -82,6 +81,14 @@ DecorData.retired = {
 	sunflower = "bord des chemins : rien à moins de 5 studs d'un chemin",
 	berry_bush = "bord des chemins : rien à moins de 5 studs d'un chemin",
 	forest_border = "lisière de 45 studs : trop large pour la carte compacte (les forêts procédurales de Map2.forests la remplacent)",
+	-- PASSE 2 MONDE (« refonte décor ») : objets semés au hasard sur la carte, sans rôle ni lien avec une zone
+	well_roofed = "puits isolés semés au hasard : sans rôle (passe 2 monde)",
+	boulder_cluster = "gros rochers semés au hasard : lisent comme des cailloux géants (passe 2 monde)",
+	tree_dead = "arbres morts isolés : les arbres vont en lisière et en bosquets (passe 2 monde)",
+	stump_roots = "souches semées au hasard : sans rôle (passe 2 monde)",
+	log_hollow = "troncs creux semés au hasard : sans rôle (passe 2 monde)",
+	mushroom = "champignons semés au hasard hors du bois de Mara : sans rôle (passe 2 monde)",
+	grove_sakura = "feuillage rose hors palette (herbe verte, chemins gris, bois brun, toits brique) ; les autres bosquets restent (passe 2 monde)",
 }
 
 local function rect(x0, x1, z0, z1)
@@ -123,8 +130,8 @@ F.bush_round = { id = 75626376381000, lot = 16, cap = 12, tex = true, zone = "pl
 F.sign_base = { id = 132753655795882, prevId = 94092682688830, plaqueV2 = "Planche", lot = 16, cap = 30, tex = true, zone = "pathSign", signAfter = 66, count = 1, height = 4.5, r = 1.5, gap = 3, share = 0.04, fb = { name = "sign" }, fbMax = 1 }
 -- Îlot de sakura au centre de chaque lac, à l'opposé du ponton ; nénuphars sur l'eau, roseaux sur la rive de sable.
 F.island_sakura = { id = 77134124755209, lot = 17, cap = 220, zone = "lakeIsle", length = 16, r = 9, gap = 1, count = 1, y0 = 0.3, share = 0.12, fb = { name = "isle" }, fbMax = 1 }
-F.lily_pad = { id = 108143670859973, lot = 16, cap = 12, zone = "lakeWater", length = 1.6, r = 1.2, gap = 1.5, count = 5, y0 = 0.94, share = 0.04, fb = { name = "lily" }, fbMax = 6 }
-F.reeds = { id = 83409451845816, lot = 16, cap = 20, zone = "lakeShore", height = 4, r = 1.2, gap = 3, count = 6, y0 = 0.3, share = 0.05, fb = { name = "reeds" }, fbMax = 6 }
+F.lily_pad = { id = 108143670859973, lot = 16, cap = 12, zone = "lakeWater", length = 1.6, r = 1.2, gap = 1.5, count = 5, y0 = 0.22, share = 0.04, fb = { name = "lily" }, fbMax = 6 }
+F.reeds = { id = 83409451845816, lot = 16, cap = 20, zone = "lakeShore", height = 4, r = 1.2, gap = 3, count = 6, y0 = 0.03, share = 0.05, fb = { name = "reeds" }, fbMax = 6 }
 
 ---------------------------------------------------------------- Lot 17 : décor de carte (nouvelles variétés)
 F.bench_park = { id = 111026022818017, lot = 17, cap = 30, tex = true, zone = "pathSide", pathMinPlaza = 72, step = 46, offset = 4, count = 6, height = 2.5, r = 2.2, gap = 4, share = 0.05, fb = { name = "bench" }, fbMax = 6 }

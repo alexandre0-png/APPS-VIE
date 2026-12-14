@@ -574,15 +574,20 @@ RunService.RenderStepped:Connect(function()
 					openGateAnimated(gate)
 				end
 			else
+				local steady = gate:GetAttribute("Steady") == true -- PASSE 2 MONDE : barrière invisible / vantail de bois : aucune pulsation
 				if gs ~= "closed" then
 					gate.CanCollide = true
 					local lbl = gate:FindFirstChild("Label")
 					if lbl then
 						lbl.Enabled = true
 					end
+					if steady then
+						local bt = gate:GetAttribute("BaseT")
+						gate.Transparency = type(bt) == "number" and bt or 0
+					end
 					gateState[gate] = "closed"
 				end
-				if lodDue(gate.Position, i) then -- pulsation seulement à portée de caméra (au-delà, la barrière garde sa dernière transparence)
+				if not steady and lodDue(gate.Position, i) then -- pulsation seulement à portée de caméra (au-delà, la barrière garde sa dernière transparence)
 					if not run("zones", function()
 						gate.Transparency = 0.5 + 0.2 * Easing.gatePulse(t + rival, 2.2)
 					end) then

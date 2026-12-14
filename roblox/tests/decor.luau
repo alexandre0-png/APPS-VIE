@@ -472,12 +472,12 @@ return function(env)
 				end
 			end
 		end
-		check("kiosque (" .. k[1] .. ", " .. k[2] .. ") r " .. k[3] .. " : aucun des " .. n .. " exemplaires ne l'entame", ok and n > 60)
+		check("kiosque (" .. k[1] .. ", " .. k[2] .. ") r " .. k[3] .. " : aucun des " .. n .. " exemplaires ne l'entame", ok and n > 30)
 	end
 	do
-		local off = derived({ decorOff = { tree_dead = true, hub_dome = true } })
+		local off = derived({ decorOff = { rock_cluster_a = true, hub_dome = true } })
 		local p = Decor.plan(G, off, Data, { placement = P })
-		check("decorOff : familles désactivées absentes du plan", p.byFam.tree_dead == nil and p.byFam.hub_dome == nil and p.byFam.stump_roots ~= nil)
+		check("decorOff : familles désactivées absentes du plan", p.byFam.rock_cluster_a == nil and p.byFam.hub_dome == nil and p.byFam.fern ~= nil)
 	end
 
 	---------------------------------------------------------------- Environnement de pose factice
@@ -648,7 +648,7 @@ return function(env)
 				nFallback = nFallback + 1
 			end
 		end
-		check("la majorité des exemplaires sont des modèles Blender (" .. nModel .. " modèles, " .. nFallback .. " replis)", nModel > 40 and nModel > nFallback)
+		check("la majorité des exemplaires sont des modèles Blender (" .. nModel .. " modèles, " .. nFallback .. " replis)", nModel > 25 and nModel > nFallback)
 		check("Parts Blender <= budget (1000) et Parts de repli <= 240", h.used <= 1000 and h.fallbackUsed <= 240 and h.used > 0)
 		local perFam, okShare = {}, true
 		local shareOf = {}
@@ -722,8 +722,8 @@ return function(env)
 			perFam[it.fam] = (perFam[it.fam] or 0) + 1
 		end
 		local _, parts = world.live()
-		check("tous les chargements refusés : zéro modèle, des replis, aucune erreur", nModel == 0 and #h.items > 40 and h.error == nil and assets.placeCalls == 0)
-		check("Parts de repli = Parts créées = " .. parts .. ", <= 240", h.fallbackUsed == parts and parts <= 240 and parts > 100)
+		check("tous les chargements refusés : zéro modèle, des replis, aucune erreur", nModel == 0 and #h.items > 20 and h.error == nil and assets.placeCalls == 0)
+		check("Parts de repli = Parts créées = " .. parts .. ", <= 240", h.fallbackUsed == parts and parts <= 240 and parts > 40)
 		check("quotas de repli respectés (fbMax) et plafond global : le budget plafonne", (function()
 			for fam, n in pairs(perFam) do
 				if n > Data.families[fam].fbMax then
@@ -740,7 +740,7 @@ return function(env)
 			end
 			return #h.hidden == 0
 		end)())
-		check("familles de repli variées : arbres, puits, rochers, nénuphars, panneaux... (REFONTE V3 : plus d'étals, de bancs ni de lampadaires)", perFam.tree_dead ~= nil and perFam.well_roofed ~= nil and perFam.boulder_cluster ~= nil and perFam.lily_pad ~= nil and perFam.sign_base ~= nil and perFam.stall_a == nil and perFam.lantern_post == nil)
+		check("familles de repli variées : rochers, nénuphars, panneaux... (PASSE 2 MONDE : plus d'arbres morts, puits ni gros rochers semés au hasard) (REFONTE V3 : plus d'étals, de bancs ni de lampadaires)", perFam.rock_cluster_a ~= nil and perFam.tree_dead == nil and perFam.well_roofed == nil and perFam.boulder_cluster == nil and perFam.lily_pad ~= nil and perFam.sign_base ~= nil and perFam.stall_a == nil and perFam.lantern_post == nil)
 		check("repli : Parts dans le dossier (modèles 0)", (function()
 			local m = world.live()
 			return m == 0
@@ -766,16 +766,16 @@ return function(env)
 	do
 		-- fbMax < count : seuls fbMax exemplaires sont construits en repli
 		local custom = setmetatable({ families = setmetatable({}, { __index = Data.families }) }, { __index = Data })
-		custom.families.tree_dead = setmetatable({ fbMax = 1 }, { __index = Data.families.tree_dead })
+		custom.families.rock_cluster_a = setmetatable({ fbMax = 1 }, { __index = Data.families.rock_cluster_a })
 		local world = newWorld()
 		local h = Decor.build(world.parent, G, derived(nil, kioskAway), { env = world.env, root = world, data = custom, placement = P })
 		local n = 0
 		for _, it in ipairs(h.items) do
-			if it.fam == "tree_dead" then
+			if it.fam == "rock_cluster_a" then
 				n = n + 1
 			end
 		end
-		check("fbMax = 1 pour tree_dead (4 emplacements) : un seul arbre de repli", n == 1 and h.error == nil)
+		check("fbMax = 1 pour rock_cluster_a (4 emplacements) : un seul rocher de repli", n == 1 and h.error == nil)
 	end
 	do
 		local world = newWorld()
@@ -796,12 +796,12 @@ return function(env)
 		-- échec de pose (Assets.place refuse : mesure impossible) : repli pour un exemplaire, rollback pour une ancre
 		local world = newWorld()
 		local assets = fakeAssets({ placeFails = function(fam)
-			return fam == "tree_dead" or fam == "hub_dome"
+			return fam == "rock_cluster_a" or fam == "hub_dome"
 		end })
 		local h = runBuild(derived(nil, kioskAway), assets, world)
 		local trees, dome = 0, 0
 		for _, it in ipairs(h.items) do
-			if it.fam == "tree_dead" then
+			if it.fam == "rock_cluster_a" then
 				trees = trees + 1
 				if it.mode ~= "fallback" then
 					trees = trees + 1000
@@ -811,7 +811,7 @@ return function(env)
 				dome = dome + 1
 			end
 		end
-		check("Assets.place refuse tree_dead : chaque arbre passe en repli ; refuse hub_dome : ancre absente et HallDome non masqué", trees == 4 and dome == 0 and world.procedural[1].Transparency == 0 and world.procedural[3].Transparency == 0)
+		check("Assets.place refuse rock_cluster_a : chaque arbre passe en repli ; refuse hub_dome : ancre absente et HallDome non masqué", trees == 4 and dome == 0 and world.procedural[1].Transparency == 0 and world.procedural[3].Transparency == 0)
 	end
 
 	---------------------------------------------------------------- Hook onAssetsLoaded, idempotence, désactivation, robustesse
@@ -842,7 +842,7 @@ return function(env)
 				modelsAfter = modelsAfter + 1
 			end
 		end
-		check("refresh : ancien dossier détruit, un seul BlenderDecor vivant, les modèles arrivés remplacent les replis (" .. modelsBefore .. " -> " .. modelsAfter .. " modèles)", firstFolder.destroyed == true and world.parent:FindFirstChild("BlenderDecor") == h2.folder and modelsBefore == 0 and modelsAfter > 40 and before > 0)
+		check("refresh : ancien dossier détruit, un seul BlenderDecor vivant, les modèles arrivés remplacent les replis (" .. modelsBefore .. " -> " .. modelsAfter .. " modèles)", firstFolder.destroyed == true and world.parent:FindFirstChild("BlenderDecor") == h2.folder and modelsBefore == 0 and modelsAfter > 25 and before > 0)
 		check("refresh : un modèle déjà connu (chargé ou refusé) n'est pas redemandé au chargeur (vague initiale + au plus la vague de repli prevId du lot 19 : " .. assets.loadCalls .. ")", assets.loadCalls <= 2)
 		check("refresh : Parts de repli rendues (le nouvel handle repart de son propre budget)", h2.fallbackUsed <= 240 and h.items[1] == nil)
 		local liveBefore = select(2, world.live())
@@ -874,7 +874,7 @@ return function(env)
 		end
 		local cfg = derived({ Enabled = false })
 		local h = runBuild(cfg, A, world)
-		check("Config.Assets.Enabled = false : aucun chargement, repli seulement", loads == 0 and h.error == nil and #h.items > 40 and h.used == 0)
+		check("Config.Assets.Enabled = false : aucun chargement, repli seulement", loads == 0 and h.error == nil and #h.items > 20 and h.used == 0)
 		check("deps.skipLoad : pas de chargement non plus", (function()
 			local A2 = fakeAssets({})
 			local h2 = runBuild(derived(nil, kioskAway), A2, newWorld(), { skipLoad = true })
@@ -884,7 +884,7 @@ return function(env)
 	do
 		local world = newWorld()
 		local h = Decor.build(world.parent, G, derived(nil, kioskAway), { env = world.env, root = world, data = Data })
-		check("sans deps.assets : repli seulement, aucune erreur", h.error == nil and #h.items > 40 and h.used == 0)
+		check("sans deps.assets : repli seulement, aucune erreur", h.error == nil and #h.items > 20 and h.used == 0)
 		local bad = Decor.build(world.parent, { blocked = function() error("carte cassée") end }, derived(nil, kioskAway), { env = world.env, root = world, data = Data })
 		check("géométrie cassée : aucune erreur levée, handle.error renseigné, dossier retiré (pas de décor partiel)", bad.error ~= nil and bad.folder == nil and world.parent:FindFirstChild("BlenderDecor") == nil)
 		local warned = nil
@@ -1036,8 +1036,8 @@ return function(env)
 			maxCalls = math.max(maxCalls, n)
 			nIds = nIds + 1
 		end
-		check("pipeline réel : " .. nIds .. " identifiants chargés, un seul LoadAsset par identifiant, modèles posés (" .. placed .. ")", maxCalls == 1 and nIds >= 20 and placed > 40 and h.error == nil)
-		check("pipeline réel : statut m:decor.<famille> renseigné avec le nombre de Parts mesuré (4) et rapport Assets de catégorie « décor de carte »", assets.status["m:decor.tree_dead"].ok == true and assets.status["m:decor.tree_dead"].parts == 4 and assets.categoryOf("m:decor.tree_dead") == "décor de carte")
+		check("pipeline réel : " .. nIds .. " identifiants chargés, un seul LoadAsset par identifiant, modèles posés (" .. placed .. ")", maxCalls == 1 and nIds >= 12 and placed > 30 and h.error == nil)
+		check("pipeline réel : statut m:decor.<famille> renseigné avec le nombre de Parts mesuré (4) et rapport Assets de catégorie « décor de carte »", assets.status["m:decor.rock_cluster_a"].ok == true and assets.status["m:decor.rock_cluster_a"].parts == 4 and assets.categoryOf("m:decor.rock_cluster_a") == "décor de carte")
 		check("pipeline réel : hauteurs mises à l'échelle par Assets.place (arbre : 11 +- 20 % avec jitter, bouée 1,6 de long)", (function()
 			local m = world.parent:FindFirstChild("BlenderDecor")
 			for _, c in ipairs(m.children) do
@@ -1074,7 +1074,7 @@ return function(env)
 				nModel = nModel + 1
 			end
 		end
-		check("LoadAsset renvoie un modèle VIDE (aucune Part) : refusé par Assets, repli procédural partout, aucune erreur", nModel == 0 and #h.items > 40 and h.error == nil and assets.status["m:decor.tree_dead"].ok == false and assets.status["m:decor.tree_dead"].reason:find("vide", 1, true) ~= nil)
+		check("LoadAsset renvoie un modèle VIDE (aucune Part) : refusé par Assets, repli procédural partout, aucune erreur", nModel == 0 and #h.items > 20 and h.error == nil and assets.status["m:decor.rock_cluster_a"].ok == false and assets.status["m:decor.rock_cluster_a"].reason:find("vide", 1, true) ~= nil)
 		check("modèle vide : éléments procéduraux non masqués", #h.hidden == 0)
 	end
 	do
@@ -1083,7 +1083,7 @@ return function(env)
 			error("HTTP 403")
 		end)
 		local h = runBuild(cfg, assets, world)
-		check("LoadAsset en erreur (permission) : repli, aucune erreur, statut d'échec journalisé", h.error == nil and #h.items > 40 and assets.status["m:decor.hub_dome"].ok == false and assets.status["m:decor.hub_dome"].attempts == 2)
+		check("LoadAsset en erreur (permission) : repli, aucune erreur, statut d'échec journalisé", h.error == nil and #h.items > 20 and assets.status["m:decor.hub_dome"].ok == false and assets.status["m:decor.hub_dome"].attempts == 2)
 	end
 	do
 		local world = newWorld()
@@ -1102,7 +1102,7 @@ return function(env)
 				nModel = nModel + 1
 			end
 		end
-		check("premier essai en échec puis réussite (nouvel essai d'Assets.loadOne) : les modèles sont tout de même posés", nModel > 40 and assets.status["m:decor.tree_dead"].attempts == 2)
+		check("premier essai en échec puis réussite (nouvel essai d'Assets.loadOne) : les modèles sont tout de même posés", nModel > 40 and assets.status["m:decor.rock_cluster_a"].attempts == 2)
 	end
 	do
 		local world = newWorld()
@@ -1110,15 +1110,15 @@ return function(env)
 			return newModel(10, 6, 10, 400) -- 400 Parts : au-dessus du plafond de chaque famille
 		end)
 		local h = runBuild(cfg, assets, world)
-		check("modèle trop lourd (400 Parts) : refusé au chargement (plafond cap de la famille), repli", h.used == 0 and #h.items > 40 and assets.status["m:decor.tree_dead"].reason:find("lourd", 1, true) ~= nil)
+		check("modèle trop lourd (400 Parts) : refusé au chargement (plafond cap de la famille), repli", h.used == 0 and #h.items > 20 and assets.status["m:decor.rock_cluster_a"].reason:find("lourd", 1, true) ~= nil)
 	end
 	do
 		local world = newWorld()
 		local assets, cfg = realAssets(function()
 			return newModel(10, 6, 10, 3)
-		end, { decorOff = { tree_dead = true, hub_dome = true } })
+		end, { decorOff = { rock_cluster_a = true, hub_dome = true } })
 		local h = runBuild(cfg, assets, world)
-		check("decorOff : une famille désactivée n'est ni chargée ni posée", assets.status["m:decor.tree_dead"] == nil and assets.status["m:decor.hub_dome"] == nil and assets.status["m:decor.stump_roots"] ~= nil and h.byFamily.tree_dead == nil)
+		check("decorOff : une famille désactivée n'est ni chargée ni posée", assets.status["m:decor.rock_cluster_a"] == nil and assets.status["m:decor.hub_dome"] == nil and assets.status["m:decor.fern"] ~= nil and h.byFamily.rock_cluster_a == nil)
 	end
 
 	---------------------------------------------------------------- Simulation longue : reconstructions répétées

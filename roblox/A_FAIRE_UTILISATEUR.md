@@ -12,6 +12,11 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0novodecies. Carte, passe 2 : relief, eau, haies, halle (2026-12-14) : rien n'a été vu dans Studio
+- [ ] **Relief** (Studio, Play, caméra libre au-dessus de la place) : plus aucune grosse sphère grise derrière les zones ; à la place, une lisière de collines vertes basses (≤ 16 studs) tout autour, hors de la zone jouable. Note toute bosse qui ressemble encore à une boule.
+- [ ] **Eau** : la rivière du Nord va d'un bord de la carte à l'autre, au ras du sol (bleu-vert, transparente), avec un lit sombre et des berges de galets ; le ruisseau sort d'une petite mare ronde au pied du château et rejoint la rivière ; le lac du Moulin a une rive de gravier. Traverse chaque pont : il doit enjamber l'eau ET les berges. Signale toute eau qui flotte, s'arrête net ou clignote (z-fighting).
+- [ ] **Haies de Gus et Mara** : haie verte basse (3,5 et 4,5 studs) au lieu des murs rouges, ouverte à l'entrée ; tant que le chapitre n'est pas réussi, un portail en bois (2 poteaux, linteau, battant brun) ferme l'entrée et doit s'ouvrir (devenir traversable) dès le chapitre réussi. Zed : rien autour du château (son plateau suffit). Vérifie que tu ne restes jamais coincé dans un trou de haie.
+- [ ] **Halle du marché** : sol gris comme les chemins, cloisons en planches au fond et sur les côtés, façade ouverte vers le marché ; le comptoir Sécurité et les vendeurs restent accessibles.
 ## 0octodecies. Combat façon Pokémon et écran d'équipe (2026-12-13) : rien n'a été vu dans Studio
 - [ ] **Combat sur PC et sur téléphone** (Studio, Test > Appareil : 1920×1080, iPhone SE, un téléphone en paysage) : les deux pets se font face de près, vus de 3/4, sans tremblement d'écran ; carte adverse en haut à gauche, la tienne en bas à droite (nom, niveau, barre verte/orange/rouge, PV en chiffres) ; 4 gros boutons en grille 2×2 en bas à droite ; message d'une ligne en bas qui s'écrit vite ; petits chiffres de dégâts au-dessus du pet touché ; fin sobre (3 lignes). Note tout texte trop gros ou coupé et tout pet trop grand / trop petit.
 - [ ] **Écran d'équipe** : 3 emplacements, cartes de pets (icône, nom court, niveau, ⚡ puissance), bouton « Auto » qui met les meilleurs ; « Combattre » grisé avec un message d'aide tant que l'équipe est vide.

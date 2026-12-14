@@ -409,7 +409,7 @@ return function(env)
 	Scenery.rivers(T.helpers(wparts), {}, Config, G)
 	Scenery.lakes(T.helpers(wparts), {}, Config, G)
 	T.wOk, T.wN = true, 0
-	local waterNames = { RiverNorth = true, BrookMill = true, BrookWillow = true, LakeMill = true, LakeWillow = true, CastleMoat = true }
+	local waterNames = { RiverNorth = true, BrookMill = true, BrookWillow = true, LakeMill = true, LakeWillow = true, CastleMoat = true, FallBrook = true, FallPool = true } -- PASSE 2 MONDE : ruisseau et bassin de la cascade
 	for _, p in ipairs(wparts) do
 		if waterNames[p.Name] then
 			T.wN = T.wN + 1

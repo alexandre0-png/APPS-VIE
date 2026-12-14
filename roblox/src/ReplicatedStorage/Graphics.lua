@@ -514,4 +514,18 @@ function Graphics.auditGround(Config, P, plan)
 	return bad
 end
 
+-- PASSE 2 MONDE : un détail de sol (touffe, fleur) en (x, z) est-il SOUS un objet de décor solide posé après lui (rocher, etc.) ? Les bosquets
+-- (familles grove_* et clearing) ne comptent pas : de l'herbe sous des arbres est normale. items = { {fam, x, z, r, anchor} } (Decor : handle.items).
+function Graphics.underSolid(items, x, z, margin)
+	for _, it in ipairs(items or {}) do
+		local fam = type(it.fam) == "string" and it.fam or ""
+		if not it.anchor and fam:sub(1, 6) ~= "grove_" and fam ~= "clearing" and type(it.x) == "number" and type(it.z) == "number" then
+			if math.sqrt((x - it.x) ^ 2 + (z - it.z) ^ 2) < (it.r or 2) + (margin or 0.5) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 return Graphics
