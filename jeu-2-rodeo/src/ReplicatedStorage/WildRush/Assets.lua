@@ -344,6 +344,38 @@ for species, id in pairs({
 	Assets.Animals[species] = id
 end
 
+-- Retours de test 2 (S8) : lots « animaux autres » et « animaux felins » retouches (pattes articulees et musclees de
+-- v5_kit_autres.leg, vautour trapu, bison hirsute, mouflon sans taches « vache », bois palmes de l'elan, rosettes du jaguar,
+-- favoris du lynx, taches rondes des felins ; approuves 2026-12-14, ids_animaux_autres.json / ids_animaux_felins.json).
+-- Affectation par cle : l'id precedent passe dans Assets.Legacy.
+for species, id in pairs({
+	Panda = 90785007235188,
+	Wolf = 111724198435501,
+	Fox = 131643992799109,
+	Vulture = 109695768602800,
+	Oryx = 115130952476887,
+	Bison = 126568530492427,
+	PolarBear = 81746348451351,
+	Bear = 120023067479164,
+	Camel = 106174831069175,
+	Goat = 81241344661525,
+	Mouflon = 101043035814748,
+	Reindeer = 139601558283828,
+	Deer = 77173652414192,
+	Moose = 82675125803285,
+	Yak = 120062896148999,
+	Jaguar = 119670931235061,
+	Lynx = 89749743072346,
+	Llama = 112530221086737,
+	Boar = 82387212683811,
+	Leopard = 131846042940164,
+	Hyena = 97319816571969,
+	Cheetah = 114972796944772,
+}) do
+	Assets.Legacy[species] = Assets.Animals[species]
+	Assets.Animals[species] = id
+end
+
 -- Hauteur visee (studs) des modeles approuves a l'echelle de jeu (modeles normalises a 1 au depart).
 -- Hauteur TOTALE du modele (boite englobante) ; point de depart historique : RideHeight x 1.14 (Lion 5.6 -> 6.4), avec des
 -- exceptions (buffle, elephant, vautour...). La coherence avec RideHeight passe par le DOS (SeatPose) : RideHeight - dos
@@ -361,7 +393,7 @@ Assets.AnimalHeight = {
 	Elephant = 6.8,
 	Giraffe = 9.1,
 	Ostrich = 5.9,
-	Vulture = 3.0, -- envergure ~7 pour 3 de haut (ailes deployees : 2.4x la hauteur)
+	Vulture = 3.4, -- envergure ~7,5 pour 3,4 de haut (retours 2 : vautour trop petit, releve de 3,0)
 	Leopard = 4.8,
 	Hyena = 5.0,
 	Cheetah = 4.8,

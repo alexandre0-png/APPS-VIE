@@ -238,22 +238,23 @@ def animal_fox():
 def animal_vulture():
     """Vautour EN VOL : ailes deployees (Aile_G/Aile_D, origine a l'epaule), pattes repliees, queue en eventail, cou nu."""
     B, Dk, Cr, Sk, Bk = "7A5A44", "4A3426", "F2E6D2", "E7A99A", "3A3A3A"
-    loft("Corps", B, [(V((0, -0.45, 0.42)), 0.11, 0.11), (V((0, -0.3, 0.42)), 0.21, 0.18), (V((0, -0.05, 0.42)), 0.24, 0.19),
-                      (V((0, 0.25, 0.43)), 0.17, 0.13), (V((0, 0.42, 0.45)), 0.08, 0.06)], pivot=(0, 0, 0.42), n=12, dome=0.5)
-    loft("Collerette", Cr, [(V((0, -0.34, 0.44)), 0.18, 0.16), (V((0, -0.45, 0.47)), 0.2, 0.18), (V((0, -0.53, 0.49)), 0.12, 0.11)], n=12, dome=0.3, p=2.0)
-    neck(Sk, [(0, -0.48, 0.48), (0, -0.6, 0.52), (0, -0.68, 0.56)], [0.075, 0.065, 0.07], n=8)
-    hc = V((0, -0.75, 0.58))
-    head(Sk, hc, 0.11, 0.1, 0.1, pitch=0.12, n=10)
-    loft("Bec", "E8D9A8", [(V((0, -0.82, 0.585)), 0.05, 0.055), (V((0, -0.9, 0.575)), 0.037, 0.042), (V((0, -0.96, 0.56)), 0.026, 0.03)], n=8, dome=0.2)
-    loft("BecPointe", Bk, [(V((0, -0.955, 0.56)), 0.025, 0.029), (V((0, -0.99, 0.535)), 0.016, 0.019), (V((0, -0.995, 0.505)), 0.007, 0.008)], pivot=(0, -0.96, 0.56), n=6, dome=0.2)
+    # retours 2 (S8) : vautour plus TRAPU (corps, collerette et tete plus gros, ailes plus larges) : lisible a petite taille
+    loft("Corps", B, [(V((0, -0.47, 0.42)), 0.15, 0.15), (V((0, -0.3, 0.42)), 0.29, 0.24), (V((0, -0.05, 0.42)), 0.32, 0.25),
+                      (V((0, 0.25, 0.43)), 0.23, 0.17), (V((0, 0.44, 0.45)), 0.1, 0.08)], pivot=(0, 0, 0.42), n=12, dome=0.5)
+    loft("Collerette", Cr, [(V((0, -0.36, 0.45)), 0.25, 0.21), (V((0, -0.47, 0.48)), 0.27, 0.23), (V((0, -0.56, 0.5)), 0.16, 0.14)], n=12, dome=0.3, p=2.0)
+    neck(Sk, [(0, -0.5, 0.49), (0, -0.62, 0.53), (0, -0.7, 0.57)], [0.09, 0.08, 0.085], n=8)
+    hc = V((0, -0.78, 0.59))
+    head(Sk, hc, 0.135, 0.125, 0.12, pitch=0.12, n=10)
+    loft("Bec", "E8D9A8", [(V((0, -0.87, 0.595)), 0.06, 0.066), (V((0, -0.96, 0.585)), 0.045, 0.05), (V((0, -1.03, 0.57)), 0.032, 0.036)], n=8, dome=0.2)
+    loft("BecPointe", Bk, [(V((0, -1.025, 0.57)), 0.03, 0.035), (V((0, -1.065, 0.54)), 0.02, 0.023), (V((0, -1.07, 0.505)), 0.008, 0.01)], pivot=(0, -1.03, 0.57), n=6, dome=0.2)
     for k in (1, -1):
-        eye(k, (k * 0.08, -0.8, 0.62), (0.03, 0.026, 0.03), col="20160F")
-        ell("Sourcil_" + G(k), Dk, (k * 0.075, -0.805, 0.655), (0.04, 0.035, 0.014), seg=8, rings=4, rot=(0, k * 0.4, 0))
-        sh = V((k * 0.15, -0.12, 0.47))
+        eye(k, (k * 0.095, -0.84, 0.635), (0.036, 0.031, 0.036), col="20160F")
+        ell("Sourcil_" + G(k), Dk, (k * 0.09, -0.845, 0.675), (0.048, 0.04, 0.016), seg=8, rings=4, rot=(0, k * 0.4, 0))
+        sh = V((k * 0.2, -0.12, 0.47))
         # aile : bord d'attaque arrondi, corde qui s'affine, extremite relevee
         pts = [sh, V((k * 0.42, -0.12, 0.53)), V((k * 0.7, -0.08, 0.64)), V((k * 0.94, -0.03, 0.78))]
-        chord = [0.24, 0.31, 0.29, 0.23]
-        thick = [0.045, 0.04, 0.032, 0.025]
+        chord = [0.3, 0.36, 0.33, 0.25]
+        thick = [0.06, 0.05, 0.038, 0.028]
         loft("Aile_" + G(k), B, [(q + V((0, 0.03 * i, 0)), t, c) for i, (q, c, t) in enumerate(zip(pts, chord, thick))], pivot=sh, n=10, p=2.0, dome=0.2, upref=(0, -1, 0))
         loft("AileCouverture_" + G(k), Cr, [(V((k * 0.2, -0.21, 0.5)), 0.035, 0.075), (V((k * 0.48, -0.21, 0.545)), 0.032, 0.085),
                                             (V((k * 0.74, -0.16, 0.67)), 0.024, 0.06)], pivot=sh, n=8, p=2.0, dome=0.3, upref=(0, -1, 0))
@@ -264,7 +265,7 @@ def animal_vulture():
                 d = V((k * (0.24 - j * 0.03), 0.02 + j * 0.035, 0.16 - j * 0.02))
                 loft_bm(bm, [(r0, 0.02, 0.05), (r0 + d * 0.6, 0.016, 0.045), (r0 + d, 0.008, 0.02)], n=6, p=2.0, dome=0.3, upref=(0, -1, 0))
         make("AilePennes_" + G(k), Dk, pennes, pivot=sh)
-        hip = V((k * 0.08, 0.1, 0.34))
+        hip = V((k * 0.1, 0.1, 0.3))
         loft("Jambe_" + G(k), "C9B8A0", [(hip, 0.055, 0.055), (hip + V((k * 0.01, 0.1, -0.07)), 0.04, 0.04), (hip + V((k * 0.01, 0.2, -0.1)), 0.032, 0.032)], pivot=hip, n=8)
         ell("Jambe_Serre_" + G(k), Bk, hip + V((k * 0.01, 0.24, -0.1)), (0.04, 0.045, 0.022), pivot=hip, seg=8, rings=4)
 
@@ -292,11 +293,11 @@ def surf(y, th, a, b, zc, p=2.3, out=1.0):
     return V((x, y, z)), nrm
 
 
-def spots(name, col, pts, rr=(0.05, 0.045, 0.016)):
+def spots(name, col, pts, rr=(0.05, 0.045, 0.016), seg=7, rings=4):
     def build(bm):
         for (c, nrm, sc) in pts:
             rot = nrm.to_track_quat("Z", "Y").to_euler()
-            ell_bm(bm, c, (rr[0] * sc, rr[1] * sc, rr[2] * sc), seg=7, rings=4, rot=rot)
+            ell_bm(bm, c, (rr[0] * sc, rr[1] * sc, rr[2] * sc), seg=seg, rings=rings, rot=rot)
     make(name, col, build, pivot=(0, 0, pts[0][0].z))
 
 
@@ -349,8 +350,23 @@ def animal_oryx():
 def animal_bison():
     C, Wl, Wd, Hf, Hn = "8C5C38", "553522", "3E2618", "1E1A18", "2A2420"
     body(C, -0.52, 0.6, 0.82, 0.33, 0.35, hump=0.2, chest=1.12, rump=0.82, humpy=0.12)
-    loft("Toison", Wl, [(V((0, -0.66, 0.86)), 0.28, 0.32), (V((0, -0.54, 0.94)), 0.37, 0.43), (V((0, -0.34, 1.0)), 0.38, 0.46),
-                        (V((0, -0.12, 0.95)), 0.36, 0.41), (V((0, 0.0, 0.88)), 0.3, 0.34)], n=12, p=2.4, dome=0.4)
+    # retours 2 : toison moins « boule » : bosse pointue au garrot qui retombe vers le dos + meches hirsutes
+    loft("Toison", Wl, [(V((0, -0.66, 0.84)), 0.27, 0.3), (V((0, -0.54, 0.94)), 0.36, 0.42), (V((0, -0.4, 1.04)), 0.36, 0.44),
+                        (V((0, -0.2, 0.98)), 0.33, 0.37), (V((0, 0.02, 0.86)), 0.27, 0.28)], n=12, p=2.1, dome=0.4)
+
+    def meches(bm):
+        import random
+        rnd = random.Random(4)
+        for i in range(16):
+            y = -0.6 + 0.6 * (i % 8) / 7 + rnd.uniform(-0.03, 0.03)
+            th = (0.25 if i < 8 else 2.9) + rnd.uniform(-0.2, 0.2) + (0.5 if i % 2 else 0)
+            q, nrm = surf(y, th, 0.35, 0.4, 0.93, p=2.1)
+            dd = (nrm + V((0, 0.4, -0.9))).normalized()
+            ell_bm(bm, q + dd * 0.03, (0.07, 0.06, 0.11), seg=6, rings=4, rot=dd.to_track_quat("Z", "Y").to_euler())
+        for i in range(5):
+            q = V((0, -0.62 + 0.13 * i, 0.88 + 0.36 * math.sin(math.pi * (0.25 + 0.16 * i))))
+            ell_bm(bm, q, (0.07, 0.09, 0.07), seg=6, rings=4)
+    make("Toison_Meches", Wl, meches, pivot=(0, -0.3, 0.95))
     hc = V((0, -0.84, 0.66))
     d = head(Wl, hc, 0.23, 0.23, 0.19, pitch=1.0, n=12)
     tip = snout(Wd, hc, d, 0.1, 0.12, 0.16, 0.13, drop=0.0, taper=0.9)
@@ -530,18 +546,17 @@ def animal_goat():
 @animal
 def animal_mouflon():
     C, Cr, D, Hf, Hn = "A0603A", "F2E8D8", "3E2A1E", "2A2018", "CDB990"
-    body(C, -0.42, 0.42, 0.76, 0.2, 0.23, hump=0.05, chest=1.12, rump=0.92)
-    loft("Ventre", Cr, [(V((0, -0.28, 0.6)), 0.12, 0.05), (V((0, 0.0, 0.56)), 0.15, 0.06), (V((0, 0.28, 0.6)), 0.11, 0.05)], n=10, dome=0.4)
-    for k in (1, -1):
-        p0, n0 = surf(0.0, math.radians(20 if k > 0 else 160), 0.2, 0.23, 0.76)
-        ell("Selle_" + G(k), Cr, p0, (0.055, 0.09, 0.03), seg=10, rings=5, rot=n0.to_track_quat("Z", "Y").to_euler())
+    # retours 2 : mouflon moins « vache » : corps plus fin et plus court, cou fin, pattes fines, museau clair, cornes plus grosses
+    body(C, -0.4, 0.4, 0.78, 0.17, 0.2, hump=0.04, chest=1.1, rump=0.9, sag=0.02)
+    loft("Ventre", Cr, [(V((0, -0.28, 0.63)), 0.1, 0.045), (V((0, 0.0, 0.6)), 0.13, 0.05), (V((0, 0.28, 0.63)), 0.09, 0.045)], n=10, dome=0.4)
+    # (retours 2 : plus de taches blanches sur les flancs, qui faisaient « vache » ; ventre, croupe et museau clairs suffisent)
     ell("Croupe", Cr, (0, 0.4, 0.77), (0.12, 0.05, 0.12), seg=10, rings=5)
-    neck(C, [(0, -0.32, 0.86), (0, -0.46, 0.98), (0, -0.54, 1.05)], [0.17, 0.145, 0.13])
-    hc = V((0, -0.6, 1.1))
-    ungulate_head(C, hc, 0.1, 0.11, 0.13, 0.45, 0.07, 0.12, 0.065, 0.065, 0.03, D, eyer=0.034, ear_len=0.09, ear_dir=(1, 0.3, 0.0))
+    neck(C, [(0, -0.32, 0.88), (0, -0.46, 1.0), (0, -0.54, 1.07)], [0.14, 0.12, 0.11])
+    hc = V((0, -0.6, 1.12))
+    ungulate_head(C, hc, 0.095, 0.1, 0.13, 0.5, 0.07, 0.13, 0.058, 0.06, 0.035, D, sncol=Cr, eyer=0.036, ear_len=0.09, ear_dir=(1, 0.3, 0.0))
     for k in (1, -1):
-        spiral_horn("Corne_" + G(k), Hn, k, (k * 0.06, hc.y + 0.1, hc.z - 0.02), R0=0.13, shrink=0.35, w0=0.05, w1=0.2, a0=95, a1=420, r0=0.065, r1=0.02, steps=14)
-    hooved(C, Hf, -0.29, 0.29, 0.13, 0.7, 0.088, 0.054, 0.048, colf=C)
+        spiral_horn("Corne_" + G(k), Hn, k, (k * 0.06, hc.y + 0.1, hc.z - 0.02), R0=0.15, shrink=0.35, w0=0.05, w1=0.22, a0=95, a1=430, r0=0.075, r1=0.02, steps=14)
+    hooved(C, Hf, -0.28, 0.28, 0.11, 0.72, 0.075, 0.042, 0.036, colf=C)
     loft("Queue", D, [(V((0, 0.44, 0.88)), 0.04, 0.035), (V((0, 0.49, 0.84)), 0.025, 0.025)], n=7, dome=0.6)
     variants("animal_mouflon", {"main": [C], "dark": [D], "light": [Cr]}, [
         ("Base", "Mouflon", "A0603A", "3E2A1E", "F2E8D8"),
@@ -614,13 +629,17 @@ def animal_moose():
         ear(k, (k * 0.1, hc.y + 0.08, hc.z + 0.09), (k * 1, 0.3, 0.4), 0.13, 0.08, 0.025, C, inner=D)
 
         def palm(bm, k=k):
+            # retours 2 : vrai bois PALME (large plaque en cuillere) avec une rangee d'andouillers sur le bord
             b = V((k * 0.08, hc.y + 0.08, hc.z + 0.1))
-            loft_bm(bm, [(b, 0.035, 0.035), (b + V((k * 0.14, 0.0, 0.04)), 0.03, 0.05), (b + V((k * 0.3, 0.02, 0.1)), 0.025, 0.16),
-                         (b + V((k * 0.44, 0.03, 0.16)), 0.02, 0.17), (b + V((k * 0.52, 0.04, 0.22)), 0.012, 0.09)], n=8, dome=0.4, upref=(0, -1, 0))
-            for j in range(4):
-                r = b + V((k * (0.3 + j * 0.06), -0.12 + j * 0.02, 0.12 + j * 0.03))
-                dd = V((k * 0.25, -0.6, 0.8)).normalized()
-                loft_bm(bm, [(r, 0.022, 0.022), (r + dd * 0.09, 0.01, 0.01)], n=6, dome=0.6)
+            loft_bm(bm, [(b, 0.04, 0.04), (b + V((k * 0.13, 0.0, 0.04)), 0.035, 0.05), (b + V((k * 0.26, 0.02, 0.1)), 0.03, 0.17),
+                         (b + V((k * 0.4, 0.03, 0.17)), 0.026, 0.22), (b + V((k * 0.52, 0.04, 0.22)), 0.02, 0.17), (b + V((k * 0.58, 0.05, 0.25)), 0.01, 0.07)],
+                    n=8, dome=0.4, upref=(0, -1, 0))
+            for j in range(6):
+                r = b + V((k * (0.26 + j * 0.06), -0.14 + j * 0.035 + (0.03 if j > 3 else 0), 0.17 + j * 0.03 - (0.04 if j > 3 else 0)))
+                dd = V((k * (0.15 + 0.12 * j), -0.5 + 0.2 * j, 0.9)).normalized()
+                loft_bm(bm, [(r, 0.024, 0.024), (r + dd * 0.07, 0.016, 0.016), (r + dd * 0.12, 0.006, 0.006)], n=6, dome=0.6)
+            # brin d'oeil vers l'avant
+            loft_bm(bm, [(b + V((k * 0.12, 0.0, 0.05)), 0.022, 0.022), (b + V((k * 0.16, -0.12, 0.08)), 0.014, 0.014), (b + V((k * 0.17, -0.18, 0.14)), 0.006, 0.006)], n=6, dome=0.6)
         make("Corne_Bois_" + G(k), Ant, palm, pivot=(k * 0.08, hc.y + 0.08, hc.z + 0.1))
     legs4((Lg, Lg), -0.34, 0.34, 0.15, 1.05, 0.1, 0.058, 0.05, 0.065, hoof=(Hf, 0.065))
     loft("Queue", C, [(V((0, 0.5, 1.2)), 0.05, 0.04), (V((0, 0.55, 1.13)), 0.035, 0.03)], n=7, dome=0.6)
@@ -758,7 +777,7 @@ def ambient_bird():
 
 # ================================================================ FELINS : jaguar (Jungle), lynx (Glacier)
 def feline(C, Cr, D, N, L=1.0, legr=1.0, z=0.7, earsz=1.0, tail_pts=None, tail_r=None, tail_tip=None, ruff=None, tufts=None,
-           spot_col=None, nspots=0, spot_sz=1.0, eyecol="2A2016"):
+           spot_col=None, nspots=0, spot_sz=1.0, eyecol="2A2016", rosette=None):
     body(C, -0.55 * L, 0.5 * L, z, 0.27, 0.28, hump=0.03, chest=1.05, rump=0.97, sag=0.04)
     loft("Ventre", Cr, [(V((0, -0.36 * L, z - 0.2)), 0.16, 0.08), (V((0, 0.0, z - 0.23)), 0.2, 0.08), (V((0, 0.3 * L, z - 0.2)), 0.16, 0.07)], n=10, dome=0.4)
     neck(C, [(0, -0.4 * L, z + 0.1), (0, -0.58 * L, z + 0.22), (0, -0.68 * L, z + 0.28)], [0.22, 0.2, 0.18])
@@ -773,8 +792,13 @@ def feline(C, Cr, D, N, L=1.0, legr=1.0, z=0.7, earsz=1.0, tail_pts=None, tail_r
             tip = V((k * 0.15, hc.y + 0.04, hc.z + 0.15)) + V((k * 0.45, 0.12, 1)).normalized() * 0.13 * earsz
             loft("Oreille_Pinceau_" + G(k), tufts, [(tip, 0.012, 0.012), (tip + V((0, 0.0, 0.09)), 0.004, 0.004)], pivot=tip, n=5)
         if ruff:
-            loft("Joue_" + G(k), ruff, [(V((k * 0.14, hc.y - 0.04, hc.z - 0.08)), 0.05, 0.05), (V((k * 0.23, hc.y + 0.01, hc.z - 0.11)), 0.05, 0.06),
-                                         (V((k * 0.29, hc.y + 0.05, hc.z - 0.16)), 0.015, 0.02)], n=8)
+            # retours 2 : favoris du lynx = collerette fournie qui descend en deux pointes sous la machoire
+            def favoris(bm, k=k):
+                loft_bm(bm, [(V((k * 0.12, hc.y - 0.06, hc.z - 0.06)), 0.07, 0.07), (V((k * 0.22, hc.y - 0.0, hc.z - 0.12)), 0.08, 0.09),
+                             (V((k * 0.3, hc.y + 0.05, hc.z - 0.2)), 0.04, 0.05), (V((k * 0.33, hc.y + 0.07, hc.z - 0.27)), 0.01, 0.012)], n=8, dome=0.4)
+                loft_bm(bm, [(V((k * 0.16, hc.y - 0.04, hc.z - 0.16)), 0.05, 0.05), (V((k * 0.2, hc.y + 0.0, hc.z - 0.25)), 0.03, 0.03),
+                             (V((k * 0.21, hc.y + 0.02, hc.z - 0.31)), 0.008, 0.008)], n=7, dome=0.4)
+            make("Joue_" + G(k), ruff, favoris, pivot=(k * 0.12, hc.y - 0.06, hc.z - 0.06))
     legs4(C, -0.36 * L, 0.34 * L, 0.15, z, 0.11 * legr, 0.08 * legr, 0.075 * legr, 0.0, paw=(Cr, 0.14 * legr), kb=0.02)
     tp = tail_pts or [(0, 0.5 * L, z + 0.12), (0, 0.72 * L, z + 0.02), (0, 0.9 * L, z - 0.14), (0, 1.0 * L, z - 0.2)]
     tail(C, tp, tail_r or [0.06, 0.055, 0.05, 0.04], tip=tail_tip)
@@ -787,15 +811,19 @@ def feline(C, Cr, D, N, L=1.0, legr=1.0, z=0.7, earsz=1.0, tail_pts=None, tail_r
             th = rnd.choice([0.35, 0.95, 1.57, 2.2, 2.8, -0.1, 3.24]) + rnd.uniform(-0.15, 0.15)
             q, nrm = surf(y, th, 0.27 * 0.98, 0.28 * 0.98, z, out=1.0)
             pts.append((q, nrm, spot_sz * rnd.uniform(0.75, 1.15)))
-        spots("Taches", spot_col, pts)
+        spots("Taches", spot_col, pts, **({"seg": 7, "rings": 3} if rosette else {}))
+        if rosette:
+            # retours 2 : ROSETTES (anneau sombre a centre fauve + point) au lieu de taches pleines
+            spots("TachesCentre", rosette, [(q + n_ * 0.012, n_, sc_ * 0.55) for (q, n_, sc_) in pts], rr=(0.05, 0.045, 0.014), seg=6, rings=3)
+            spots("TachesPoint", spot_col, [(q + n_ * 0.02, n_, sc_ * 0.2) for (q, n_, sc_) in pts[::2]], rr=(0.05, 0.045, 0.012), seg=4, rings=2)
     return hc
 
 
 @animal
 def animal_jaguar():
     C, Cr, D = "E0A848", "FBF0D8", "2E2620"
-    feline(C, Cr, D, "2A1E1A", L=1.0, spot_col=D, nspots=34, spot_sz=1.0, tail_tip=D)
-    variants("animal_jaguar", {"main": [C], "dark": [D], "light": [Cr]}, [
+    feline(C, Cr, D, "2A1E1A", L=1.0, spot_col=D, nspots=22, spot_sz=1.3, tail_tip=D, rosette="C98A34")
+    variants("animal_jaguar", {"main": [C, "C98A34"], "dark": [D], "light": [Cr]}, [
         ("Base", "Jaguar", "E0A848", "2E2620", "FBF0D8"),
         ("Noir", "Jaguar noir", "34302E", "1A1816", "6A6460"),
         ("Ocre", "Jaguar ocre", "C9803A", "4A2A1A", "F4DEC0"),
