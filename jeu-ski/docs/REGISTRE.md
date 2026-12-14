@@ -52,7 +52,7 @@ Suivis par `H.known` dans `tests/qa_integration.luau` (affichés à chaque exéc
 
 ### Tour 3 (dernier, 2026-12-14, acf65a73 + Économie c987a0ef) — aucun critique ni élevé
 Corrigés depuis le tour 2 : verrou par joueur sur `reportActivity`, prime `first_time` en attente et reprise (chargement, rapport), versement principal d'abord, `pb` limité à la descente, `seenC` sans ids de match, txId `:ft` ≤ 64, EconomyCore annule l'écriture `economy` si le solde échoue (Technique).
-Restent (faibles, Économie) : prime en attente sans txId (clé `ft:<os.time>`, suivi H.known) ; profils existants avec `seenC` saturé par d'anciens ids de match (nettoyage dans `normalize`). Reste fonctionnel (Compétitions) : aucun appel à `reportPlan`.
+Restes faibles d'Économie corrigés (c8d8e4eb) : txId de repli déterministe `ft:<activité>:<contenu>:<UserId>`, purge des ids de match dans `seenC`. Reste fonctionnel (Compétitions) : aucun appel à `reportPlan`.
 
 ## Systèmes et statuts (cadrage initial)
 Jalon Phase 1 : Jalon Phase 1 = prototype de glisse jouable (une piste, ski, snowboard, caméra, commandes PC/mobile/manette, chrono, chute) pour valider les sensations avant de construire la montagne.

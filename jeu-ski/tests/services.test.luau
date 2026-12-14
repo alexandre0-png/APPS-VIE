@@ -280,6 +280,16 @@ do
 	local long = string.rep("a", 64)
 	local split = Payout.splitGrants({ amounts = { coins = 300 }, firstTime = 100 }, { coins = 300 }, "race", long)
 	check("txId first_time <= 64 car., préfixe 61", split[2] ~= nil and #split[2].txId == 64 and string.sub(split[2].txId, 1, 61) == string.sub(long, 1, 61))
+	-- profil ancien saturé d'ids de match : purgé, prime de piste de nouveau versable
+	local old = { seenC = {} }
+	for i = 1, 400 do
+		old.seenC["match:" .. i] = true
+	end
+	old.seenC["piste:classic"] = true
+	Payout.normalize(old)
+	check("normalize : ids de match purgés, pistes conservées", next(old.seenC) == "piste:classic" and old.seenC["match:1"] == nil)
+	local newTrack = Payout.compute(pcfg, old, { activity = "race", difficulty = 0, factor = 0, result = "finish", content = "autre:piste", durationSec = 60 }, 100)
+	check("prime de piste versable après purge", newTrack ~= nil and newTrack.firstTime >= math.floor(cfg.Rewards.Activities.race.min * cfg.Rewards.Activities.race.firstOnContent))
 	-- raison first_time
 	local ReasonTable = require("../src/ServerScriptService/Economy/ReasonTable")
 	local reasons = ReasonTable.build(cfg.Economy, cfg.Rewards, require("../src/ReplicatedStorage/Config/Products"))

@@ -155,6 +155,12 @@ function Progression.reportActivity(player: Player, req)
 		end)
 		local txId = if type(req.txId) == "string" then string.sub(req.txId, 1, 64) else nil
 		local grants = Payout.splitGrants(paid, amounts, req.activity, txId)
+		for _, g in grants do
+			if g.reason == "first_time" and not g.txId then
+				-- Sans txId d'appelant : identifiant déterministe (une prime par activité/contenu/joueur), donc idempotent.
+				g.txId = string.sub(string.format("ft:%s:%s:%d", req.activity, req.content, player.UserId), 1, 64)
+			end
+		end
 		if #grants == 0 then
 			return { ok = true, granted = {}, skipped = "nothing_to_grant" } -- ex. point d'exploration déjà visité
 		end
@@ -184,7 +190,7 @@ function Progression.reportActivity(player: Player, req)
 			sec.af = state
 			if firstFailed then
 				sec.pendingFirst = sec.pendingFirst or {}
-				sec.pendingFirst[firstFailed.txId or ("ft:" .. tostring(os.time()))] = { coins = firstFailed.amounts.coins, txId = firstFailed.txId }
+				sec.pendingFirst[firstFailed.txId] = { coins = firstFailed.amounts.coins, txId = firstFailed.txId }
 			end
 		end)
 		-- La maîtrise reçoit l'XP de base : jamais l'XP déjà multipliée par un passe.

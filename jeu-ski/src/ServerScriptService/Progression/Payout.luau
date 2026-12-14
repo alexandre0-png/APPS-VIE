@@ -48,7 +48,16 @@ function Payout.normalize(st)
 		return out
 	end
 	st.seenA = flags(st.seenA)
-	st.seenC = flags(st.seenC)
+	-- Anciennes sauvegardes : les ids de match de bataille ("match:<id>") n'ont pas à être mémorisés ; on les purge
+	-- et on borne la liste pour que la prime de piste reste versable.
+	local seenC, n = {}, 0
+	for k in flags(st.seenC) do
+		if string.sub(k, 1, 6) ~= "match:" and n < MAX_SEEN_CONTENT then
+			seenC[k] = true
+			n += 1
+		end
+	end
+	st.seenC = seenC
 	return st
 end
 
