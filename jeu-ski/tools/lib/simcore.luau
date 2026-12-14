@@ -154,7 +154,7 @@ end
 local function ladder(): { { tier: string, slot: string, price: number } }
 	local list = {}
 	for _, tier in Prices.TierOrder do
-		if tier ~= Prices.TierOrder[1] then
+		if tier ~= "starter" then
 			for _, slot in Prices.SlotOrder do
 				table.insert(list, { tier = tier, slot = slot, price = Prices.priceOf(tier, slot) })
 			end
@@ -198,9 +198,9 @@ function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: numbe
 	local cfg = { Rewards = Rewards, Economy = Economy }
 	local poiDone = 0
 	local totalXp = 0
-	res.balance = Rewards.Onboarding.tutorialCoins
-	res.coinsEarned = Rewards.Onboarding.tutorialCoins
-	res.coinsFromFirstTimes = Rewards.Onboarding.tutorialCoins
+	res.balance = Economy.Onboarding.tutorialCoins
+	res.coinsEarned = Economy.Onboarding.tutorialCoins
+	res.coinsFromFirstTimes = Economy.Onboarding.tutorialCoins
 
 	local function gainXp(amount: number, hour: number)
 		totalXp += amount
@@ -211,7 +211,7 @@ function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: numbe
 		end
 	end
 
-	gainXp(Rewards.Onboarding.tutorialXp, 0)
+	gainXp(Economy.Onboarding.tutorialXp, 0)
 
 	local function tryBuy(hour: number)
 		while nextStep <= #steps and res.balance >= steps[nextStep].price do
@@ -248,7 +248,7 @@ function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: numbe
 	for day = 0, opts.days - 1 do
 		local clock = day * 1440
 		local played = 0
-		local coinsToday, tokensToday = 0, 0
+		local coinsToday, tokensToday, repToday = 0, 0, 0
 		local hitCap = false
 
 		while played < minutesPerDay do
@@ -264,7 +264,7 @@ function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: numbe
 			if pick == "exploration" and poiDone >= POI_COUNT then
 				pick = "race"
 			end
-			local act = Rewards.Model[pick]
+			local act = Rewards.Activities[pick]
 			local tierCap = highestTier(res.level)
 			local d = clamp01(math.min(profile.prefDifficulty, TIER_MAX_DIFFICULTY[tierCap]) + (rnd() - 0.5) * 0.15)
 			local tier = tierForDifficulty(d)
@@ -281,14 +281,23 @@ function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: numbe
 				result = result,
 				content = content,
 				durationSec = cycle * 60,
-			}, (clock + played) * 60, { coins = coinsToday, tokens = tokensToday })
-			local coins, bonus = paid.baseCoins, paid.firstTime
-			coinsToday += coins
-			tokensToday += paid.amounts.tokens
-			if paid.softCapped or paid.hardCapped then
+			}, (clock + played) * 60)
+			-- plafonds d'Economy.grant (mêmes formules que EconomyCore : plafond souple par tranche, puis plafond dur)
+			local raw = paid.amounts.coins
+			local soft = Economy.DailySoftCaps.coins
+			local full = math.clamp(soft.cap - coinsToday, 0, raw)
+			local coins = full + math.floor((raw - full) * soft.multiplier)
+			coins = math.min(coins, math.max(0, Economy.DailyCaps.coins - coinsToday))
+			if coins < raw then
 				hitCap = true
 			end
-			local tokens, rep = paid.amounts.tokens, paid.reputation
+			local bonus = math.min(paid.firstTime, coins)
+			coins -= bonus
+			coinsToday += coins + bonus
+			local tokens = math.min(paid.amounts.tokens, math.max(0, Economy.DailyCaps.tokens - tokensToday))
+			tokensToday += tokens
+			local rep = math.min(paid.reputation, math.max(0, Economy.DailyCaps.reputation - repToday))
+			repToday += rep
 			if pick == "exploration" then
 				poiDone += 1
 			end
@@ -311,7 +320,7 @@ function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: numbe
 			res.coinsFromFirstTimes += bonus
 			res.tokens += tokens
 			res.reputation += rep
-			gainXp(math.floor(coins * Rewards.XPRatio + 0.5), hour)
+			gainXp(paid.amounts.xp, hour)
 			local pa = res.perActivity[pick] or { coins = 0, minutes = 0, runs = 0 }
 			res.perActivity[pick] = pa
 			pa.coins += coins
@@ -353,7 +362,7 @@ end
 
 -- Pièces/minute moyenne et maximale d'une activité (référence théorique, sans anti-farm).
 function Sim.perMinute(activityId: string): (number, number)
-	local a = Rewards.Model[activityId]
+	local a = Rewards.Activities[activityId]
 	return Rewards.average(activityId) / a.cycleMinutes, Rewards.maxPayout(activityId) / a.cycleMinutes
 end
 

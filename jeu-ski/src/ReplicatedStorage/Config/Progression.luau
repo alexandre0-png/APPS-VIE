@@ -17,6 +17,9 @@ Progression.Ranks = {
 	{ id = "elite", nameKey = "rank.elite", minLevel = 56 },
 }
 
+-- Difficulté de contenu [0,1] par couleur de piste, utilisée par Payout (base = min + (max - min) * d).
+Progression.TrackDifficulty = { green = 0.1, blue = 0.3, red = 0.55, black = 0.8, freeride = 1.0 }
+
 -- Licences : débloquées par le niveau uniquement (aucun achat, aucun Robux).
 -- gates : contenu autorisé (couleurs de pistes, modes). Les identifiants de pistes viennent de Config/Tracks.
 Progression.Licenses = {
@@ -38,12 +41,12 @@ Progression.Mastery = {
 	base = 90,
 	exponent = 1.3,
 	xpRatio = 0.5,
-	-- Jalons : titres/emotes (cosmétiques). Pièces : Config/Rewards.MasteryMilestoneCoins, versées via Economy.grant (raison "mastery").
+	-- Jalons : récompenses cosmétiques/identifiants ; pièces versées via Economy.grant (raison "mastery").
 	milestones = {
-		[5] = { unlock = "title.apprentice" },
-		[10] = { unlock = "title.skilled" },
-		[15] = { unlock = "emote.discipline_a" },
-		[20] = { unlock = "title.master" },
+		[5] = { coins = 300, unlock = "title.apprentice" },
+		[10] = { coins = 800, unlock = "title.skilled" },
+		[15] = { coins = 1500, unlock = "emote.discipline_a" },
+		[20] = { coins = 3000, unlock = "title.master" },
 	},
 }
 

@@ -102,7 +102,7 @@ function Service.addMasteryXp(self: any, rec: Record, discipline: string, xpEarn
 			table.insert(ev.masteryMilestones, {
 				discipline = discipline,
 				level = m.level,
-				coins = self.cfg.Rewards.MasteryMilestoneCoins[m.level] or 0,
+				coins = ms.coins,
 				unlock = ms.unlock,
 			})
 		end

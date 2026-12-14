@@ -183,7 +183,7 @@ function Service.onEvent(self: any, state: State, event: string, payload: { [str
 end
 
 -- Réclamation (seul point d'entrée client). grant(reason, amounts) : la couche Roblox y recueille les montants
--- (reason = "mission_<kind>") puis verse via Economy.grant avec un txId ; une erreur de grant annule la réclamation.
+-- (reason = "mission:<id>") puis verse via Economy.grant avec un txId ; une erreur de grant annule la réclamation.
 -- Idempotent : un second appel ne verse rien. Renvoie ok, raison d'échec.
 function Service.claim(self: any, state: State, id: any, grant: (string, { [string]: number }) -> any): (boolean, string?)
 	if type(id) ~= "string" then
@@ -208,7 +208,7 @@ function Service.claim(self: any, state: State, id: any, grant: (string, { [stri
 			amounts[key] = r[key]
 		end
 	end
-	local ok = pcall(grant, "mission_" .. m.kind, amounts)
+	local ok = pcall(grant, "mission:" .. id, amounts)
 	if not ok then
 		state.claimed[id] = nil
 		state.ready[id] = true
@@ -217,20 +217,66 @@ function Service.claim(self: any, state: State, id: any, grant: (string, { [stri
 	return true, nil
 end
 
--- Vue pour l'interface : jamais de valeurs modifiables par le client.
-function Service.view(self: any, state: State): { { id: string, status: string, step: number?, progress: number?, target: number? } }
-	local out = {}
+-- Vue pour l'interface : données d'affichage seulement (titre = clé Locale, récompense lue dans la config).
+-- Jamais de valeur modifiable par le client. Une entrée par mission active ou prête, triées par type puis identifiant.
+export type ViewEntry = {
+	id: string,
+	kind: string,
+	slot: string?,
+	sponsor: string?,
+	titleKey: string,
+	status: string, -- "active" | "ready"
+	step: number,
+	steps: number,
+	progress: number,
+	target: number,
+	reward: { coins: number?, tokens: number?, xp: number?, reputation: number?, unlock: string? },
+	estimatedMinutes: number,
+}
+
+local KIND_ORDER = { daily = 1, weekly = 2, career = 3, sponsor = 4 }
+
+function Service.view(self: any, state: State): { ViewEntry }
+	local out: { ViewEntry } = {}
+	local function entry(id: string, status: string, step: number, progress: number)
+		local m = self.byId[id]
+		local cur = m.steps[math.min(step, #m.steps)]
+		table.insert(out, {
+			id = id,
+			kind = m.kind,
+			slot = m.slot,
+			sponsor = m.sponsor,
+			titleKey = m.titleKey,
+			status = status,
+			step = step,
+			steps = #m.steps,
+			progress = math.min(progress, cur.target),
+			target = cur.target,
+			reward = table.clone(m.reward),
+			estimatedMinutes = m.estimatedMinutes,
+		})
+	end
 	for id, st in state.active do
-		local step = self.byId[id].steps[st.step]
-		table.insert(out, { id = id, status = "active", step = st.step, progress = st.progress, target = step.target })
+		entry(id, "active", st.step, st.progress)
 	end
 	for id in state.ready do
-		table.insert(out, { id = id, status = "ready" })
+		local m = self.byId[id]
+		entry(id, "ready", #m.steps, m.steps[#m.steps].target)
 	end
 	table.sort(out, function(a, b)
+		if a.kind ~= b.kind then
+			return KIND_ORDER[a.kind] < KIND_ORDER[b.kind]
+		end
 		return a.id < b.id
 	end)
 	return out
+end
+
+-- Prochaines réinitialisations (secondes Unix) : minuit UTC pour les quotidiennes, lundi-époque pour les hebdomadaires.
+function Service.resetTimes(_self: any, nowUnix: number): { daily: number, weekly: number }
+	local day = math.floor(nowUnix / 86400)
+	local week = math.floor(day / 7)
+	return { daily = (day + 1) * 86400, weekly = (week + 1) * 7 * 86400 }
 end
 
 return Service

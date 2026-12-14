@@ -250,28 +250,39 @@ H.test("achat qui dépasserait MaxBalance : refusé en bloc (jamais tronqué)", 
 	H.eq(pd:get("u_1", "wallet").coins, 75000, "inchangé")
 end)
 
-H.test("Config réelle : gain maximal d'une course accepté, au-delà refusé, mission de carrière hors plafond", function()
+H.test("Config réelle : gain maximal d'une course accepté, raison mission:<id> exemptée, réputation non dépensable", function()
 	local reasons = ReasonTable.build(RealConfig, Rewards, Products)
 	local eco, pd = setup({ config = RealConfig, reasons = reasons, lookup = ReasonTable.lookup })
-	local race = Rewards.Activities.race
-	local r = eco:grant("u_1", "race", { coins = race.coins[2], tokens = race.tokens[2], xp = race.xp[2] })
-	H.ok(r.ok and not r.truncated, "course au maximum : " .. tostring(r.err))
-	H.eq(eco:grant("u_1", "race", { coins = reasons.race.maxPerGrant.coins + 1 }).err, E.OVER_GRANT_CAP, "au-delà du plafond par versement")
-	local career = Rewards.ExemptActivities.mission_career
-	H.ok(reasons.mission_career.exemptDailyCap, "carrière exemptée")
-	H.ok(eco:grant("u_1", "mission_career", { coins = career.coins[2] }).ok, "mission de carrière")
-	H.eq(pd:get("u_1", "economy").daily.coins, race.coins[2], "carrière non comptée dans le plafond journalier")
+	local coins = Rewards.payout("race", 1, 1)
+	local r = eco:grant("u_1", "race", { coins = coins, tokens = Rewards.Activities.race.tokens.win, reputation = 15 })
+	H.ok(r.ok and r.granted.coins == coins, "course : " .. tostring(r.err))
+	local m = eco:grant("u_1", "mission:weekly_3", { coins = 1500, xp = 1000 })
+	H.ok(m.ok, "mission : " .. tostring(m.err))
+	H.eq(pd:get("u_1", "economy").daily.coins, coins, "mission non comptée dans le plafond journalier")
+	H.eq(eco:grant("u_1", "mission:../x", { coins = 1 }).err, E.UNKNOWN_REASON, "identifiant de mission invalide")
+	local ok, err = eco:spend("u_1", "shop_item", { reputation = 1 })
+	H.ok(not ok and err == E.INVALID_AMOUNT, "réputation non dépensable")
+	H.eq(pd:get("u_1", "wallet").reputation, 15, "réputation versée")
 end)
 
-H.test("Config réelle : plafond dur journalier des pièces d'activité (le plafond souple est appliqué par Payout)", function()
+H.test("Config réelle : plafond souple puis plafond dur des pièces d'activité", function()
 	local reasons = ReasonTable.build(RealConfig, Rewards, Products)
 	local eco, pd = setup({ config = RealConfig, reasons = reasons, lookup = ReasonTable.lookup })
-	H.eq(RealConfig.DailySoftCaps, nil, "pas de second plafond souple dans Economy")
+	local soft = RealConfig.DailySoftCaps.coins
+	local hard = RealConfig.DailyCaps.coins
+	local total = 0
+	while total < soft.cap do
+		total += eco:grant("u_1", "race", { coins = 200 }).granted.coins
+	end
+	H.eq(total, soft.cap, "plein tarif jusqu'au plafond souple")
+	local r = eco:grant("u_1", "race", { coins = 200 })
+	H.eq(r.granted.coins, math.floor(200 * soft.multiplier), "taux réduit au-delà")
+	H.ok(r.truncated, "réduction signalée")
 	for _ = 1, 500 do
 		eco:grant("u_1", "race", { coins = 200 })
 	end
-	H.eq(pd:get("u_1", "economy").daily.coins, RealConfig.DailyCaps.coins, "plafond dur atteint, jamais dépassé")
-	H.eq(eco:grant("u_1", "race", { coins = 200 }).granted.coins, 0, "plus rien au-delà")
+	H.eq(pd:get("u_1", "economy").daily.coins, hard, "plafond dur atteint, jamais dépassé")
+	H.eq(eco:grant("u_1", "race", { coins = 200 }).granted.coins, 0, "plus rien au-delà du plafond dur")
 end)
 
 H.finish("economy")
