@@ -4,7 +4,7 @@
 # Niveau 1 : simple (sol + cloture + 1 element du biome + details). Niveau 2 : + abri a toit sombre + decor.
 # Niveau 3 : enrichi (repere du biome : arche, cascade, grange, moulin..., fleurs, plus de vegetation).
 # Avant = -Y (la facade de l'abri regarde l'avant). Usage : python3 blender/v5_run.py blender/v5_pens.py art/out/decor art/out/preview/pens pens 4
-import os, sys
+import os, sys, math, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from v5_kit_decor import *
 
@@ -19,8 +19,55 @@ def patch(x, y, c, sz=1.0):
     boxb("Tache", c, x + 0.3 * sz, y + 0.1 * sz, TOP - 0.03, 0.9 * sz, 1.9 * sz, 0.08, bev=0.0)
     boxb("Tache", c, x - 0.8 * sz, y + 0.6 * sz, TOP - 0.03, 0.6 * sz, 0.6 * sz, 0.08, bev=0.0)
 
-def base(top, top2, side, side_d, fence=WOOD_D, rail=WOOD, stone=False, cap=None, patches=()):
-    """Sol en biseau (dessus + flanc en strates) + cloture. patches : [(x, y, taille)] taches de top2."""
+def shade(h, f):
+    return "%02X%02X%02X" % tuple(max(0, min(255, int(int(h[i:i + 2], 16) * f))) for i in (0, 2, 4))
+
+def ground_detail(top, top2, seed):
+    """Retours v98 S14 : sol texture au lieu d'un aplat. Bordure usee le long de la cloture, taches sombres et claires
+    semees (pixels de 2 tons), cailloux au pied de la cloture. Tout est plat (< 0,1) sauf les cailloux (pourtour)."""
+    r = random.Random(seed)
+    edge = shade(top, 0.88)
+    w = 0.55
+    for k in (-1, 1):
+        boxb("Bordure", edge, 0, k * (FE - 0.2 - w / 2), TOP - 0.02, 2 * FE - 0.4, w, 0.05, bev=0.0)
+        boxb("Bordure", edge, k * (FE - 0.2 - w / 2), 0, TOP - 0.02, w, 2 * FE - 0.4 - 2 * w, 0.05, bev=0.0)
+    dark, light = shade(top, 0.92), shade(top, 1.08)
+    for i in range(7):
+        x, y = r.uniform(-4.2, 4.2), r.uniform(-4.2, 4.2)
+        sz = r.uniform(0.35, 0.8)
+        c = dark if i % 2 == 0 else light
+        boxb("Grain", c, x, y, TOP - 0.025, sz, sz * r.uniform(0.6, 1.0), 0.06, bev=0.0)
+        boxb("Grain", c, x + sz * 0.45, y + sz * 0.4, TOP - 0.025, sz * 0.5, sz * 0.5, 0.06, bev=0.0)
+    for x, y in ((-1.7, FE - 0.55), (FE - 0.55, -1.9), (-FE + 0.55, 2.2), (2.3, -FE + 0.6), (1.2, FE - 0.5)):
+        rock("Caillou", ROCK_L, (x + r.uniform(-0.3, 0.3), y, TOP), (0.5, 0.42, 0.28), seed=r.randint(0, 99))
+
+def gate(fence, rail, open_=False, lock=False):
+    """Portillon de bois clair au milieu de la cloture avant (-Y, cote camera), poteaux a chapeau dore ; ferme par un
+    cadenas dore (lock) ou entrouvert (open_)."""
+    y = -FE - 0.2
+    for k in (-1, 1):
+        boxb("PoteauPortail", fence, k * 1.05, -FE, TOP, 0.5, 0.5, 2.3, bev=0.25)
+        boxb("ChapeauPortail", "F2C648", k * 1.05, -FE, TOP + 2.3, 0.62, 0.62, 0.18, bev=0.3)
+    rot = 0.9 if open_ else 0.0  # ouvert vers l'interieur (reste dans le gabarit 11 x 11)
+    hinge = -0.8
+    def leaf(dx, dz, sx, sz, c, name):
+        x = hinge + math.cos(rot) * (dx + 0.8)
+        yy = y + math.sin(rot) * (dx + 0.8) - (0.0 if not open_ else 0.15)
+        boxb(name, c, x, yy, TOP + dz, sx, 0.14, sz, rot=(0, 0, rot), bev=0.2)
+    for dz in (0.35, 1.45):
+        leaf(0, dz, 1.6, 0.26, WOOD_L, "Portillon")
+    for dx in (-0.65, 0.65):
+        leaf(dx, 0.3, 0.22, 1.45, WOOD_L, "Portillon")
+    leaf(0, 0.85, 1.5, 0.2, WOOD_L, "Portillon")
+    if lock:
+        boxb("Chaine", "4E566E", 0.9, y, TOP + 0.95, 0.22, 0.18, 0.75, bev=0.2)
+        boxb("Chaine", "4E566E", 0.9, y - 0.02, TOP + 1.2, 0.5, 0.14, 0.16, bev=0.2)
+        boxb("Cadenas", "F2C648", 0.9, y - 0.05, TOP + 0.45, 0.75, 0.28, 0.65, bev=0.3)
+        boxb("Chaine", "4E566E", 0.9, y - 0.17, TOP + 0.65, 0.14, 0.05, 0.22, bev=0.0)
+
+def base(top, top2, side, side_d, fence=WOOD_D, rail=WOOD, stone=False, cap=None, patches=(), detail=True, gate_kind="closed"):
+    """Sol en biseau (dessus + flanc en strates) + cloture. patches : [(x, y, taille)] taches de top2.
+    detail : sol texture (ground_detail) ; gate_kind : "closed" / "open" / "locked" / None (portillon avant)."""
     boxb("Sol", side, 0, 0, 0, S, S, TOP - 0.35, bev=0.05)
     boxb("SolSombre", side_d, 0, 0, 0, S - 0.04, S - 0.04, 0.45, bev=0.03)
     boxb("Dessus", top, 0, 0, TOP - 0.38, S + 0.04, S + 0.04, 0.38, bev=0.3)
@@ -31,6 +78,10 @@ def base(top, top2, side, side_d, fence=WOOD_D, rail=WOOD, stone=False, cap=None
         boxb("Dessus", top, -S / 2 - 0.01, x * 0.7, TOP - 0.38 - h, 0.12, w, h, bev=0.2)
     for x, y, sz in patches:
         patch(x, y, top2, sz)
+    if detail:
+        ground_detail(top, top2, sum(map(ord, top + side)))
+    if gate_kind:
+        gate(fence, rail, open_=gate_kind == "open", lock=gate_kind == "locked")
     pts = [-FE, -FE / 2, 0, FE / 2, FE]
     posts = set()
     for v in pts:
@@ -192,6 +243,71 @@ BIOMES = [("savanna", "Savanna", savanna), ("arctic", "Arctic", arctic), ("jungl
 for key, biome, fn in BIOMES:
     for lv in (1, 2, 3):
         model("pen_%s_%d" % (key, lv), family="Structure", kind="Pen", biome=biome, level=lv, target=11)(lambda fn=fn, lv=lv: fn(lv))
+
+# ---------------- parcelles sans animal (retours v98 S14 : plus de rectangle sombre) ----------------
+CANVAS, CANVAS_D, STRIPE = "F3E6C6", "D9C79E", "C9473B"
+
+def question_mark(eave, half, slope, s=1.0, c="F2C648"):
+    """Point d'interrogation dore en relief, couche sur le pan avant de la bache (u selon X, v le long de la pente)."""
+    nrm = (0.0, -math.sin(slope), math.cos(slope))
+    segs = [(0, 3.6, 1.6, 0.5), (-0.8, 3.2, 0.5, 0.85), (0.8, 2.95, 0.5, 1.35), (0.3, 2.2, 1.05, 0.5), (0, 1.65, 0.5, 0.8), (0, 0.75, 0.6, 0.6)]
+    for u, v, w, h in segs:
+        v *= s
+        x = u * s
+        y = -half + v * math.cos(slope) + nrm[1] * 0.12
+        z = eave + v * math.sin(slope) + nrm[2] * 0.12
+        box("Interro", c, (x, y, z), (w * s, h * s, 0.16), rot=(slope, 0, 0), bev=0.25)
+
+def pen_locked():
+    """Parcelle d'une espece pas encore capturee (« ??? ») : enclos ferme elegant. Cloture blanche a chapeaux dores,
+    portillon cadenasse, grande bache rayee creme et rouge tendue sur la parcelle (faitage selon X), cordes d'arrimage,
+    point d'interrogation dore sur le pan avant (vu de la camera)."""
+    base("D8C79C", "CDBB8C", "A7683F", "86502F", fence="F5F2EA", rail="F5F2EA", cap="F2C648",
+         patches=[(-2.6, -3.6, 0.7), (3.0, -3.8, 0.6)], gate_kind="locked")
+    eave, ridge, half = TOP + 1.75, TOP + 3.9, FE - 0.45
+    slope = math.atan2(ridge - eave, half)
+    ln = math.hypot(half, ridge - eave) + 0.25
+    n = 6
+    wv = (2 * FE - 0.6) / n
+    for k in (-1, 1):
+        for i in range(n):
+            x = -FE + 0.3 + wv * (i + 0.5)
+            c = CANVAS if i % 2 == 0 else STRIPE
+            box("Bache", c, (x, k * half / 2, (eave + ridge) / 2), (wv + 0.01, ln, 0.16), rot=(-k * slope, 0, 0), bev=0.1)
+        # ourlet le long du bas du pan
+        box("Ourlet", CANVAS_D, (0, k * (half + 0.1), eave - 0.08), (2 * FE - 0.5, 0.2, 0.22), bev=0.2)
+    # pignons de toile (triangles) aux deux bouts
+    for k in (-1, 1):
+        poly("Pignon", CANVAS_D, [(-half, 0), (half, 0), (0, ridge - eave)], 0, 0.14, rot=(0, 0, math.pi / 2), loc=(k * (FE - 0.3), 0, eave))
+    box("Faitiere", "8A5530", (0, 0, ridge + 0.05), (2 * FE - 0.2, 0.32, 0.3), bev=0.3)
+    for k in (-1, 1):
+        box("Faitiere", "8A5530", (k * (FE - 0.3), 0, (eave + ridge) / 2 - 0.4), (0.3, 0.3, ridge - TOP), bev=0.3)
+    # cordes d'arrimage : du bas de la bache aux poteaux
+    for x in (-FE / 2, FE / 2):
+        for k in (-1, 1):
+            beam("Corde", "C9A46A", (x, k * (half + 0.15), eave - 0.1), (x, k * FE, TOP + 1.2), 0.08)
+    question_mark(eave, half, slope, s=1.05)
+    pebbles(-4.0, -4.3, 0.6, z=Z, c1=ROCK, c2=ROCK_L, seed=21)
+
+def pen_free():
+    """Parcelle libre (« LIBRE ») : herbe fraiche, terre retournee en sillons, portillon entrouvert, piquets a ruban
+    et pile de planches prete pour le futur habitat."""
+    base("8CC456", "A6D46E", DIRT, DIRT_D, patches=[(-1.6, 2.6, 0.8), (2.6, 2.0, 0.7)], gate_kind="open")
+    for i in range(4):
+        boxb("Sillon", "9A6440", -2.2 + i * 1.3, -0.4, TOP - 0.02, 0.75, 4.2, 0.14, bev=0.3)
+        boxb("SillonCreux", "7A4C30", -2.2 + i * 1.3 + 0.42, -0.4, TOP - 0.02, 0.22, 4.0, 0.09, bev=0.0)
+        for j in range(4):
+            boxb("Pousse", GRASS_L, -2.2 + i * 1.3, -2.0 + j * 1.05, TOP + 0.12, 0.3, 0.3, 0.3, bev=0.3)
+    for x, y in ((-3.1, -2.8), (2.8, -2.8), (-3.1, 2.0), (2.8, 2.0)):
+        boxb("Piquet", WOOD_L, x, y, TOP, 0.18, 0.18, 1.1, bev=0.2)
+        boxb("Ruban", "F08A2A", x, y, TOP + 0.85, 0.3, 0.3, 0.16, bev=0.2)
+    for i in range(3):
+        boxb("Planches", WOOD_L if i % 2 == 0 else WOOD, 3.8, 4.1, TOP + i * 0.22, 2.2, 0.6, 0.2, rot=(0, 0, 0.08 * i), bev=0.2)
+    haybale(-4.0, 4.1, 0.85, z=Z, rot=0.15)
+    tuft(4.3, -4.2, 0.6, z=Z); flowers(-4.3, -4.2, 0.9, z=Z, c=YELLOW); tuft(-4.4, 1.0, 0.5, z=Z)
+
+model("pen_locked", family="Structure", kind="PenState", target=11)(pen_locked)
+model("pen_free", family="Structure", kind="PenState", target=11)(pen_free)
 
 import json as _j
 for _k, _v in M.items():

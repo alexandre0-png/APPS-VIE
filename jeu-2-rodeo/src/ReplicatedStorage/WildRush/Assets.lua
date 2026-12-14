@@ -117,6 +117,36 @@ Assets.Legacy = {
 }
 -- END ART3 DECOR
 
+-- RETOURS v98 S14 : enclos-dioramas V6 (sol texture : bordure usee, grains, cailloux ; portillon a chapeaux dores) et
+-- parcelles sans animal (Assets.PenState : Locked = enclos ferme sous bache rayee et cadenas, Free = herbe, sillons,
+-- piquets). blender/v5_pens.py, ids Approved dans art/out/decor/ids_decor.json. Affectations de cles seulement ; les ids
+-- V5 restent dans Assets.Legacy.PenBiomeV5 / PenV5.
+Assets.Legacy.PenBiomeV5 = {}
+for biome, set in pairs(Assets.PenBiome) do
+	Assets.Legacy.PenBiomeV5[biome] = set
+end
+Assets.Legacy.PenV5 = table.clone(Assets.Pen)
+for biome, set in pairs({
+	Savanna = { 119821407565454, 127215587888491, 121607414318352 },
+	Arctic = { 107316274610602, 109268890723521, 140667014208508 },
+	Jungle = { 81301477281998, 79897640422995, 121211635915824 },
+	Desert = { 82336944416749, 85010906342677, 86941581069481 },
+	Mountain = { 82802478225963, 79747531289283, 130119948101377 },
+	Ruins = { 125533778905577, 118035926824954, 87126271811832 },
+	Farm = { 129776483873409, 84438923123568, 80299496392796 },
+	Lake = { 111519734947665, 97094647051589, 83729494742062 },
+	Taiga = { 74878602403423, 85354396370823, 111633323690451 },
+	Plains = { 133436044849985, 109621303352481, 139959494623734 },
+	Cherry = { 75852712342616, 94127027720246, 101473422063332 },
+	Meadow = { 74250019504237, 110587715901492, 127572119893278 },
+}) do
+	Assets.PenBiome[biome] = set
+end
+for i, id in ipairs(Assets.PenBiome.Savanna) do
+	Assets.Pen[i] = id
+end
+Assets.PenState = { Locked = 98470514337851, Free = 125182842350560 }
+
 -- Canon (lot bateau V5) : canon de depart de la proue (BoatFactory, pieces Tube / Affut separees pour le recul) et canon de
 -- la piste (Track). Mesures : Size en m, OffZ = z de l'origine du plan (ZooDeck.cannonPlan, centre du socle) par rapport au
 -- centre de la boite ; le bas de la boite est sur le pont.
