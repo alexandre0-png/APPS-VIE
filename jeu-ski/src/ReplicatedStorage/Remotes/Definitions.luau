@@ -45,6 +45,11 @@ local Names = {
 	SeasonClaim = "SeasonClaim", -- Function (track, tier) récupère une récompense
 	SeasonPreview = "SeasonPreview", -- Function () -> aperçu des deux pistes (avant achat)
 	PurchaseHistory = "PurchaseHistory", -- Function () -> historique d'achats Robux
+	-- Glisse (session Glisse, cosmétique : aucune valeur de jeu)
+	GlisseSetDiscipline = "GlisseSetDiscipline", -- (discipline) équipement et pose visibles des autres
+	GlisseSetState = "GlisseSetState", -- (code) 0 glisse, 1 air, 2 chute : pose visible des autres
+	GlisseRestart = "GlisseRestart", -- () demande de retour au départ (refusée si mort, à pied, en attente ou trop rapprochée)
+	GlisseRestartOk = "GlisseRestartOk", -- s2c (startCFrame) départ imposé par le serveur ; le client s'y place
 }
 
 local Definitions = {
@@ -109,6 +114,31 @@ local Definitions = {
 			{ type = "number", min = 1, max = 12, integer = true },
 		},
 	},
+	-- Glisse
+	[Names.GlisseSetDiscipline] = {
+		kind = "Event",
+		direction = "c2s",
+		rate = { max = 4, per = 2 },
+		args = {
+			{ type = "string", maxLen = 10, enum = { "ski", "snowboard", "none" } },
+		},
+	},
+	[Names.GlisseSetState] = {
+		kind = "Event",
+		direction = "c2s",
+		rate = { max = 12, per = 1 },
+		args = {
+			{ type = "number", min = 0, max = 2, integer = true },
+		},
+	},
+	[Names.GlisseRestart] = {
+		kind = "Event",
+		direction = "c2s",
+		rate = { max = 2, per = 3 },
+		args = {},
+	},
+	[Names.GlisseRestartOk] = { kind = "Event", direction = "s2c" },
+
 	[Names.SetLanguage] = {
 		kind = "Event",
 		direction = "c2s",
