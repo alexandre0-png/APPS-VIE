@@ -1,12 +1,12 @@
 --!strict
 -- Prix en pièces de l'équipement. Prix en Robux : session Boutique (hors périmètre).
--- price = round50(tier.min + (tier.max - tier.min) * slotWeight). Aucune statistique de glisse n'est liée au prix ni au palier (zéro pay-to-win) ; le prestige reste cosmétique.
+-- price = round50(tier.min + (tier.max - tier.min) * slotWeight). Aucun palier ne donne de puissance : le prix ne conditionne aucun avantage de course ni de bataille (zéro pay-to-win).
 
 local Prices = {}
 
 Prices.TierOrder = { "starter", "standard", "intermediate", "advanced", "expert", "prestige" }
 
--- Le palier ne fixe qu'un prix et un style visuel : aucun champ de performance.
+-- Les paliers ne portent que des prix : aucun rang de performance (décision centrale 2026-12-14).
 Prices.Tiers = {
 	starter = { min = 0, max = 0, cosmeticOnly = false },
 	standard = { min = 500, max = 1500, cosmeticOnly = false },
