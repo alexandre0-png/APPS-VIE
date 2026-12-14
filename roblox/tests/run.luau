@@ -5316,7 +5316,7 @@ do
 					check("Arbres Blender : modèles posés sur la carte (" .. trees .. ")", trees >= 5)
 					check("Protections d'œufs Blender : " .. guards .. " posée(s), " .. guardParts .. " objets", guardParts <= Config.Assets.eggGuardBudgetPerBase * 3)
 				end
-				check("Relief : crête de falaises, cascades, escaliers et îlots posés (" .. counts.relief .. " éléments), mur invisible en place (" .. counts.walls .. ")", (counts.relief >= 20 or Config.Assets.reliefRow == false) and counts.walls >= 1) -- PASSE 2 MONDE : crête de falaises retirée (reliefRow = false)
+				check("Relief : crête de falaises, cascades, escaliers et îlots posés (" .. counts.relief .. " éléments), mur invisible en place (" .. counts.walls .. ")", (counts.relief >= 20 and counts.walls >= 1) or (Config.Assets.reliefRow == false and counts.relief == 0 and counts.walls == 0)) -- PASSE 2 MONDE : crête de falaises retirée (reliefRow = false)
 				check("Panneaux d'étoiles Blender : un par territoire de rival (" .. counts.stars .. ")", counts.stars == rivalTerrs) -- REFONTE (lot 2) : 4 territoires de rival
 			end
 			do -- REFONTE (lot 2) : plus de terrasses ; seul le plateau du château reste (falaise, dalle, palier), la cour de Zed est posée dessus

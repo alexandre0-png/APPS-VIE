@@ -142,3 +142,26 @@ Causes corrigées :
 Tests de cohérence ajoutés : distance maximale par la route (zones du jeu de base ≤ 10 s, avancées ≤ 20 s, raccordement ≤ 15 studs du réseau),
 langage de sol unique (1 matériau, 1 couleur, 0 texture, 0 pièce étrangère), aucun objet planifié ni décor Blender à moins de 5 studs d'un chemin,
 chaque zone reliée au réseau, place sans décor (bancs, lampadaires, îlot), protections achetées au comptoir du marché (distance contrôlée par le serveur).
+
+## 4. Passe 2 (retour de test Studio du 14 déc., note 6,5/10) : relief, eau, haies, halle, vérificateur
+
+Analyse statique et tests factices uniquement : rien n'a été vu dans Studio.
+
+| Point | Avant | Après |
+|---|---|---|
+| « Grosse pierre » | 7 sphères de fond (`Backdrop`) de 120 à 180 studs de diamètre, jusqu'à 85 studs de haut, dont 4 en ardoise grise ; crête Blender de falaises au nord | 0 sphère, 0 ardoise ; lisière de ~31 calottes vertes basses (`Ridge`, 12 à 16 studs, sans collision) hors des bornes, coupée là où la rivière sort ; `Assets.reliefRow = false` |
+| Eau qui s'arrête | rivière du Nord limitée aux bornes (x ±172) sur un sol de 520 ; douve rectangulaire du château coupée net | rivière d'un bord du sol à l'autre (x ±260) ; douve remplacée par un bassin rond (r 5) au pied de la cascade et un ruisseau (`FallBrook`, 5 de large) jusqu'à la rivière |
+| Eau bizarre | dessus à 0,95 au-dessus de l'herbe (plaque qui flotte), transparence 0,25, aucune berge | dessus à 0,2, verre bleu-vert (84,150,158), transparence 0,3 ; lit sombre, berges de galets (3 studs), rive de gravier des lacs : 4 couches à ≥ 0,05 d'écart, berges interrompues sous les ponts et sous les chemins ; pont du Nord 28 -> 30 ; pontons sur pilotis |
+| Murs rouges | cylindre néon (255,70,90) de ~86 studs de diamètre et 12 de haut autour de Mara et Zed ; disque teinté orange/rouge sous chaque domaine | haie basse (Gus 3,5, Mara 4,5 studs) ouverte à l'entrée et aux chemins ; portail de bois (poteaux, linteau, battant qui s'efface au chapitre réussi) ; barrière de collision invisible et fixe (gris pierre, 0,85, pour Zed qui n'a pas de haie) ; 0 disque |
+| Halle du marché | piliers seuls, sol d'herbe | sol `HallFloor` (matériau et couleur des chemins, dessus 0,26) ; cloisons en planches : fond pleine hauteur (3 travées), côtés à 3,2 (2 travées), façade vers le marché ouverte |
+| Décor sans rôle | 12 barrières dans les domaines ; puits, gros rochers, arbres morts, souches, troncs, champignons semés au hasard ; arbres complétés sur toute la carte ; bosquet de sakura rose | 0 barrière (les haies les remplacent) ; 7 familles retirées (`DecorData.retired`, raison écrite) ; arbres et sapins seulement en lisière (forêts) et en bosquets ; fleurs blanches → jaune pâle |
+| Parts procédurales de la carte | 1 106 | 1 183 (budget 1 200 : marge faible, à surveiller) |
+
+Vérificateur permanent `roblox/tests/carte.luau` (branché dans `run.luau`, lançable seul : `python3 roblox/tests/run_carte.py`), 24 contrôles sur
+338 objets inventoriés (plan, forêts, village, décor fin, modèles Decor, thèmes des domaines, secrets, cabane) : décor à moins de 5 studs d'un chemin,
+emprises qui se chevauchent, objets enterrés ou flottants (Y contre `MapGeo.groundY`), objets dans l'eau, chemins qui se croisent sans jonction,
+chemins vers nulle part, eau (hauteur, continuité, berges, ponts qui franchissent eau et berges), relief (aucune sphère grise, ≤ 40 studs),
+haies (≤ 6 studs, pas de rouge, pas sur un chemin, rien de coupé), halle (sol, cloisons, vendeurs et comptoir Sécurité accessibles).
+Défauts trouvés par ce script puis corrigés : barrières contre meules et tombes, nénuphars et roseaux flottants, sentiers `Court` et `MillLake`
+qui finissaient dans l'herbe (cabane déplacée au bout du sentier, porte face à lui), grange de Gus coupée par la haie, champignon dans une tombe,
+touffes sous des rochers, rocher du village sur une touffe, grappe de fleurs à 4,8 studs d'un chemin, cœur de lave enterré dans le plateau.

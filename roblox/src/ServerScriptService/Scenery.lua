@@ -354,15 +354,82 @@ function Scenery.rivers(h, parent, cfg, G)
 				local nx, nz = -(bz - az) / len, (bx - ax) / len -- normale horizontale
 				flatSeg(h, { Name = rv.name, Color = WATER, Material = Enum.Material.Glass, Transparency = 0.3, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent, ax, az, bx, bz, rv.width, WT - 0.1, 0.2)
 				flatSeg(h, { Name = "RiverBed", Color = BED, Material = Enum.Material.Slate, CanCollide = false, CanQuery = false }, parent, ax, az, bx, bz, rv.width, BT - 0.1, 0.2)
-				local ex, ez = bx, bz
+				local ux, uz = (bx - ax) / len, (bz - az) / len
+				local sEnd = len
 				if k == #pts - 1 and bankCut > 0 and len > bankCut + 1 then
-					ex, ez = bx - (bx - ax) / len * bankCut, bz - (bz - az) / len * bankCut
+					sEnd = len - bankCut
+				end
+				-- berges interrompues sous chaque pont (le chemin y arrive : pas de galets sous la dalle du chemin, aucun z-fighting)
+				local pieces = { [-1] = { { 0, sEnd } }, [1] = { { 0, sEnd } } } -- morceaux de berge, par côté
+				local function cutOut(lo, hi, side)
+					local nextP = {}
+					for _, pc in ipairs(pieces[side]) do
+						if hi <= pc[1] or lo >= pc[2] then
+							nextP[#nextP + 1] = pc
+						else
+							if lo > pc[1] then
+								nextP[#nextP + 1] = { pc[1], lo }
+							end
+							if hi < pc[2] then
+								nextP[#nextP + 1] = { hi, pc[2] }
+							end
+						end
+					end
+					pieces[side] = nextP
+				end
+				for _, br in ipairs(G.bridges or {}) do
+					if br.river == ri and br.cross then
+						local s0 = (br.cross.x - ax) * ux + (br.cross.z - az) * uz
+						local off = math.abs((br.cross.x - ax) * nx + (br.cross.z - az) * nz)
+						local cut = math.max(br.w / 2, M2.pathHalf or 5) + 1.5
+						if off < rv.width and s0 > -cut and s0 < sEnd + cut then
+							cutOut(s0 - cut, s0 + cut, -1)
+							cutOut(s0 - cut, s0 + cut, 1)
+						end
+					end
+				end
+				-- et partout où l'emprise d'un tronçon de chemin (rectangle englobant de la dalle tournée, + 1) recouvre la bande des berges
+				for _, pth in ipairs(M2.paths or {}) do
+					if (pth.y or 0) == 0 then
+						local ph = pth.kind == "minor" and (M2.minorHalf or 3) or (M2.pathHalf or 5)
+						for q = 1, #pth.pts - 1 do
+							local qax, qaz, qbx, qbz = pth.pts[q][1], pth.pts[q][2], pth.pts[q + 1][1], pth.pts[q + 1][2]
+							local ql = math.sqrt((qbx - qax) ^ 2 + (qbz - qaz) ^ 2)
+							if ql > 1e-6 then
+								local lx, lz = math.abs(qbx - qax) / ql, math.abs(qbz - qaz) / ql
+								local hx = lz * ph + lx * ql / 2 + 1
+								local hz = lx * ph + lz * ql / 2 + 1
+								local mx, mz = (qax + qbx) / 2, (qaz + qbz) / 2
+								-- coins du rectangle englobant projetés sur l'axe (s) et la normale (o) du tronçon de rivière
+								local smin, smax, omin, omax = math.huge, -math.huge, math.huge, -math.huge
+								for _, c in ipairs({ { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } }) do
+									local cx, cz = mx + c[1] * hx - ax, mz + c[2] * hz - az
+									local sc, oc = cx * ux + cz * uz, cx * nx + cz * nz
+									smin, smax = math.min(smin, sc), math.max(smax, sc)
+									omin, omax = math.min(omin, oc), math.max(omax, oc)
+								end
+								local inner, outer = rv.width / 2, rv.width / 2 + bank
+								if omax > inner and omin < outer then
+									cutOut(smin, smax, 1)
+								end
+								if omin < -inner and omax > -outer then
+									cutOut(smin, smax, -1)
+								end
+							end
+						end
+					end
 				end
 				for _, side in ipairs({ -1, 1 }) do
 					local o = side * (rv.width / 2 + bank / 2)
-					flatSeg(h, { Name = "RiverBank", Color = GRAVEL, Material = Enum.Material.Pebble, CanCollide = false, CanQuery = false }, parent, ax + nx * o, az + nz * o, ex + nx * o, ez + nz * o, bank, Scenery.BANK_TOP - 0.1, 0.2)
+					for _, pc in ipairs(pieces[side]) do
+						if pc[2] - pc[1] > 0.5 then
+							local px0, pz0, px1, pz1 = ax + ux * pc[1], az + uz * pc[1], ax + ux * pc[2], az + uz * pc[2]
+							flatSeg(h, { Name = "RiverBank", Color = GRAVEL, Material = Enum.Material.Pebble, CanCollide = false, CanQuery = false }, parent, px0 + nx * o, pz0 + nz * o, px1 + nx * o, pz1 + nz * o, bank, Scenery.BANK_TOP - 0.1, 0.2)
+							n += 1
+						end
+					end
 				end
-				n += 4
+				n += 2
 			end
 		end
 	end
@@ -449,7 +516,7 @@ function Scenery.lakes(h, parent, cfg, G)
 	local cab = M2.cabin
 	h.part({ Name = "CabinWalls", Size = Vector3.new(cab.w, 7, cab.d), Position = Vector3.new(cab.x, 3.5, cab.z), Color = rgb(150, 104, 62), Material = Enum.Material.WoodPlanks }, parent)
 	h.part({ Name = "CabinRoof", Size = Vector3.new(cab.w + 2, 1, cab.d + 2), Position = Vector3.new(cab.x, 7.5, cab.z), Color = rgb(150, 70, 52), Material = Enum.Material.Wood }, parent)
-	h.part({ Name = "CabinDoor", Size = Vector3.new(2.4, 4.4, 0.3), Position = Vector3.new(cab.x, 2.2, cab.z + cab.d / 2 + 0.1), Color = rgb(96, 64, 40), Material = Enum.Material.Wood, CanCollide = false }, parent) -- PASSE 2 : porte côté sud, au bout du sentier
+	h.part({ Name = "CabinDoor", Size = Vector3.new(2.4, 4.4, 0.3), Position = Vector3.new(cab.x, 2.2, cab.z + (cab.door == "north" and -1 or 1) * (cab.d / 2 + 0.1)), Color = rgb(96, 64, 40), Material = Enum.Material.Wood, CanCollide = false }, parent) -- PASSE 2 : porte côté sud, au bout du sentier
 	n += 3
 	-- cascade : du bord du plateau du château vers le bassin (Map2.fallPool), écume au pied
 	local wf = M2.waterfall

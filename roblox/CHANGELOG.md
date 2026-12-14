@@ -42,6 +42,14 @@ Vérification par le calcul (`tests/garde_echelle.luau`, suite « Lot taille 2 �
 - **HUD sous la barre Roblox** : `ScreenInsets = CoreUISafeInsets`, `Layout.topPad` (58 px moins la découpe déjà appliquée), mise en page sur `AbsoluteSize` ; petit écran (< 470 px) : vitesse à côté des pièces ; outils de base placés par `Layout.tools`. Bulle « Je suis prêt pour le PvP » déplacée dans Plus (« Protection débutant »).
 - **Hub** : panneaux 12 x 6 studs, texte 22/18 px fixe (plus de TextScaled), tournés vers le point d'apparition, `MaxDistance` 60, 3 lignes courtes.
 - Tests : `tests/retour_studio.luau` (+ `run_retour_studio.py`), dont un scan des textes UI interdisant tout glyphe hors liste sûre.
+## CARTE, PASSE 2 : RELIEF, EAU, HAIES, HALLE, VÉRIFICATEUR (2026-12-14, branche worktree « monde passe 2 ») : rien n'a été vu dans Studio
+
+- Relief : sphères de fond grises (`Backdrop`) et crête de falaises Blender retirées ; lisière de calottes vertes basses (`Map2.ridgeRows`, ≤ 16 studs) hors des bornes.
+- Eau : dessus à 0,2 (avant 0,95), verre bleu-vert transparence 0,3, lit + berges de galets + rive des lacs (4 couches, aucun z-fighting), rivière du Nord d'un bord du sol à l'autre ; douve remplacée par un bassin rond et le ruisseau `FallBrook` ; pontons sur pilotis.
+- Domaines : disque teinté et cylindre néon rouge retirés ; haies basses (`Scenery.enclosure`), portail de bois dont le battant porte le tag `ZoneGate` ; barrière de collision invisible et fixe (attribut `Steady`, sans pulsation côté client).
+- Halle du marché : sol au style des chemins, cloisons en planches (fond, côtés), façade ouverte.
+- Décor : barrières du plan à 0 ; 7 familles Decor retirées (puits, gros rochers, arbres morts, souches, troncs, champignons, sakura) ; arbres seulement en lisière et en bosquets ; touffes sous rochers retirées ; cabane du lac au bout de son sentier.
+- Nouveau test permanent `tests/carte.luau` (24 contrôles) ; tests existants adaptés aux retraits (seuils de nombre d'objets Decor abaissés, familles de remplacement dans les tests de repli). Parts de la carte : 1 106 -> 1 183 (budget 1 200). Détail : `audit/REFONTE_V3_CARTE.md` §4.
 
 ## TAILLE DES PETS, PARC DES PETS, ŒUFS DU CARROUSEL (2026-12-13, branche worktree « lot taille ») : rien n'a été vu dans Studio
 
