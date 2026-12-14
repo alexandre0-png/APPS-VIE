@@ -31,18 +31,31 @@ for _, size in ipairs({ { 390, 844 }, { 430, 932 }, { 820, 1180 }, { 1920, 1080 
 	local dz = pose.Position.z - pose.Look.z
 	local dy = pose.Position.y - pose.Look.y
 	check(label .. "camera derriere le point vise", dz > 0 and near(pose.Position.x, pose.Look.x, 1e-9))
-	-- retours v95 (R10) : elevation 60 -> 52 degres (reference Rodeo Stampede ~45 +/- 8, audit-final/J)
-	check(label .. "elevation = PitchDeg (52 degres)", near(math.deg(math.atan2(dy, dz)), CameraRig.PitchDeg, 0.01))
+	-- retours v98 (S5) : elevation 52 -> 40 degres, plage recentree sur les mesures des images de reference (axe ~37-40,
+	-- IMPL-RETOURS2-CAMERA) : 40 +/- 6 (avant : 45 +/- 8, estimation d'une seule mesure video)
+	check(label .. "elevation = PitchDeg du profil", near(math.deg(math.atan2(dy, dz)), rig.PitchDeg, 0.01))
+	check(label .. "elevation dans la plage de reference 40 +/- 6 degres", rig.PitchDeg >= 34 and rig.PitchDeg <= 46)
+	-- champ vertical etroit (reference ~25-35 degres, perspective faible) : 30-45 avec la marge de confort Roblox
+	check(label .. "champ vertical etroit (30-45 degres)", rig.Fov >= 30 and rig.Fov <= 45)
+	-- rayon vers le sol sous le cavalier : ~42 degres sur les images (anneau d'atterrissage aplati a ~0,67) ; avant ~57
+	do
+		local gdz = pose.Position.z - -200
+		local gdy = pose.Position.y - 0
+		local e = math.deg(math.atan2(gdy, gdz))
+		check(label .. string.format("rayon vers le sol du cavalier a 38-49 degres (%.1f)", e), e >= 38 and e <= 49)
+	end
+	-- sol visible devant >= MinSeeAhead (saut + plongeon visibles), derriere un peu (reference ~1/4 de l'avant)
 	check(
-		label .. "elevation dans la plage de reference 45 +/- 8 degres",
-		CameraRig.PitchDeg >= 37 and CameraRig.PitchDeg <= 53
+		label .. string.format("sol visible devant >= MinSeeAhead (%.0f studs)", rig.SeeAhead),
+		rig.SeeAhead >= CameraRig.Profile.MinSeeAhead - 0.5 and rig.SeeBehind > 15 and rig.SeeBehind < rig.SeeAhead
 	)
 	-- le cavalier est dans le tiers inferieur, a RiderScreenY
 	local sx, sy = CameraRig.project(pose, rig.Aspect, { x = 5, y = 4, z = -200 })
-	-- retours v95 (R10) : cavalier a 0,55 de la hauteur (reference 0,50-0,62 ; avant 0,68)
+	-- retours v98 (S5) : racine du cavalier (hanches) a 0,60 de la hauteur (images : hanches 0,58-0,62, sol sous la monture
+	-- ~0,66 ; v95 visait 0,55, mesure de la tete/du torse ; avant 0,68)
 	check(
-		label .. "cavalier a RiderScreenY (y ecran 0.55)",
-		sx ~= nil and sy ~= nil and near(sy, CameraRig.RiderScreenY, 0.01) and near(CameraRig.RiderScreenY, 0.55, 1e-9)
+		label .. "cavalier a RiderScreenY (y ecran 0.60)",
+		sx ~= nil and sy ~= nil and near(sy, CameraRig.RiderScreenY, 0.01) and near(CameraRig.RiderScreenY, 0.60, 1e-9)
 	)
 	check(label .. "cavalier centre en largeur", sx ~= nil and near(sx, 0.5, 0.01))
 	check(label .. "distance bornee", rig.Distance >= CameraRig.MinDistance and rig.Distance <= CameraRig.MaxDistance)
@@ -102,8 +115,25 @@ end
 check("portrait detecte", CameraRig.rig(390, 844).Portrait == true and CameraRig.rig(1920, 1080).Portrait == false)
 check(
 	"valeurs absurdes : repli sans erreur",
-	CameraRig.rig(0 / 0, -5).Distance > 0 and CameraRig.rig(nil :: any, nil :: any).Fov == 55
+	CameraRig.rig(0 / 0, -5).Distance > 0
+		and CameraRig.rig(nil :: any, nil :: any).Fov == CameraRig.Profile.LandscapeFov
 )
+-- elan du saut : elargissement du champ faible et borne (v98 S5 : +1..3 degres ; avant +3,2..8,8 sur 55)
+check(
+	"saut : champ elargi de 1 a 3 degres seulement",
+	near(CameraRig.leapFov(0) - CameraRig.BaseFov, CameraRig.Profile.LeapFovMin, 1e-9)
+		and near(CameraRig.leapFov(1000) - CameraRig.BaseFov, CameraRig.Profile.LeapFovMax, 1e-9)
+		and CameraRig.Profile.LeapFovMax <= 3
+)
+-- profil modifiable a chaud : une retouche de CameraRig.Profile change le prochain rig (un seul tableau a retoucher)
+do
+	local Pr = CameraRig.Profile
+	local old = Pr.PitchDeg
+	Pr.PitchDeg = old + 5
+	local changed = CameraRig.rig(390, 844).PitchDeg == old + 5
+	Pr.PitchDeg = old
+	check("profil : retouche de CameraRig.Profile prise en compte", changed and CameraRig.rig(390, 844).PitchDeg == old)
+end
 
 -- 2. CAMERA : suivi lisse et anticipation ------------------------------------------------------------------------------
 do

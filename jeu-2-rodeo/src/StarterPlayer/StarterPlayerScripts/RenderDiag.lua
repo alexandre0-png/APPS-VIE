@@ -167,12 +167,37 @@ function RenderDiag.format(s): string
 	add("vp", num(s.ViewW, 0) .. "x" .. num(s.ViewH, 0))
 	add("asp", num(s.Aspect, 2))
 	if s.Rig then
-		add("rig", "d" .. num(s.Rig.Distance, 1) .. "/" .. (s.Rig.Portrait and "port" or "land"))
+		-- v98 S5 : profil de camera complet (CameraRig.Profile) : d distance / mode / p elevation / f champ / ry cavalier a
+		-- l'ecran / see sol visible devant+derriere (studs) / nom du profil. A recopier avec une capture si l'angle deplait.
+		local r = s.Rig
+		add(
+			"rig",
+			"d"
+				.. num(r.Distance, 1)
+				.. "/"
+				.. (r.Portrait and "port" or "land")
+				.. "/p"
+				.. num(r.PitchDeg, 1)
+				.. "/f"
+				.. num(r.Fov, 1)
+				.. "/ry"
+				.. num(r.RiderScreenY, 2)
+				.. "/see"
+				.. num(r.SeeAhead, 0)
+				.. "+"
+				.. num(r.SeeBehind, 0)
+				.. "/"
+				.. tostring(r.Profile or "?")
+		)
 	else
 		add("rig", "?")
 	end
 	add("cam", vec(s.Cam))
 	add("look", vec(s.Look, 2))
+	-- elevation reelle de l'axe de la camera (degres sous l'horizontale), lue sur la CFrame : verifie le profil en jeu
+	if type(s.Look) == "table" and type(s.Look.y) == "number" then
+		add("pitch", num(math.deg(math.asin(math.clamp(-s.Look.y, -1, 1))), 1))
+	end
 	add("type", tostring(s.CameraType or "?"))
 	add("subj", tostring(s.Subject or "nil"))
 	add("fov", num(s.Fov, 1))

@@ -22,7 +22,14 @@ check("vitesse au tir du canon : basse (<= 50 % de la vitesse de depart)", cfg.P
 check("vitesse de depart (courbe) : 60 % de la base", Rules.speedFactor(0, cfg) == 0.6)
 check("camera de course : reculee de 12 %", math.abs(CameraRig.RaceZoomOut - 1.12) < 1e-9)
 check("camera : largeur visible x1,12 (66 -> 73,9)", math.abs(CameraRig.VisibleWidth - 66 * 1.12) < 1e-9)
-check("camera : bornes de distance x1,12", math.abs(CameraRig.MaxDistance - 160 * 1.12) < 1e-9)
+-- v98 (S5) : borne haute 160 -> 230 (champ 38 au lieu de 55 : la meme largeur visible demande une camera plus loin) ; on
+-- verifie toujours que les DEUX bornes sont multipliees par 1,12 (refonte A)
+check(
+	"camera : bornes de distance x1,12",
+	math.abs(CameraRig.MaxDistance - CameraRig.Profile.MaxDistance * 1.12) < 1e-9
+		and math.abs(CameraRig.MinDistance - CameraRig.Profile.MinDistance * 1.12) < 1e-9
+		and CameraRig.Profile.MaxDistance == 230
+)
 do
 	local portrait = CameraRig.rig(390, 844)
 	-- distance de reference (avant la refonte) : VisibleWidth 66 => ~152 studs en portrait

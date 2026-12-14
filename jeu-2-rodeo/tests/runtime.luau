@@ -1662,7 +1662,10 @@ do
 			local veil = gui:FindFirstChild("GuideVeil")
 			local shown = veil and veil.Visible == true
 			local cardTitle = veil and veil:FindFirstChild("CardTitle", true)
-			check("client : accueil des menus montre au bateau (1re carte « Jouer »)", shown and cardTitle and cardTitle.Text == "Jouer")
+			check(
+				"client : accueil des menus montre au bateau (1re carte « Jouer »)",
+				shown and cardTitle and cardTitle.Text == "Jouer"
+			)
 			if shown then
 				veil:FindFirstChild("GuideSkip", true).Activated:Fire()
 				advance(0.1)
@@ -1932,7 +1935,10 @@ do
 				local p0 = #pauseLog
 				pauseBtn.Activated:Fire()
 				advance(0.05)
-				check("pause : « II » envoie Pause(true) au serveur", #pauseLog == p0 + 1 and pauseLog[#pauseLog][1] == true)
+				check(
+					"pause : « II » envoie Pause(true) au serveur",
+					#pauseLog == p0 + 1 and pauseLog[#pauseLog][1] == true
+				)
 				local veil = gui:FindFirstChild("PauseVeil")
 				check("pause : aucun voile tant que le serveur n'a pas accepte", veil ~= nil and veil.Visible == false)
 				UpdateRemote.OnClientEvent:Fire("Pause", { State = "refused", Reason = "danger" })
@@ -1970,7 +1976,10 @@ do
 				)
 				UpdateRemote.OnClientEvent:Fire("Pause", { State = "running" })
 				advance(0.05)
-				check("pause : reprise = voile retire, « II » de retour", veil.Visible == false and pauseBtn.Visible == true)
+				check(
+					"pause : reprise = voile retire, « II » de retour",
+					veil.Visible == false and pauseBtn.Visible == true
+				)
 				check("pause : aucune erreur client", #warnings == warnPause)
 			end
 			-- camera : derriere (+Z), tres au-dessus, regard vers l'avant (-Z) et vers le bas
@@ -1979,16 +1988,20 @@ do
 			local camCF = workspace.CurrentCamera.CFrame
 			local look = camCF.LookVector
 			check(
-				"vue v3 : camera derriere et au-dessus du cavalier (elevation > 50 degres), cap -Z",
+				-- v98 (S5) : axe a 40 degres (CameraRig.Profile, images de reference) au lieu de 52 : seuil recentre de
+				-- « elevation > 48,6 » (look.Y < -0,75) a « 34-46 degres » (look.Y entre -0,72 et -0,56)
+				"vue v3 : camera derriere et au-dessus du cavalier (elevation 34-46 degres), cap -Z",
 				camCF.Position.Z > rootPos.Z
 					and camCF.Position.Y > rootPos.Y + 40
 					and look.Z < -0.3
-					and look.Y < -0.75
+					and look.Y < -0.55
+					and look.Y > -0.72
 					and math.abs(camCF.Position.X - rootPos.X) < 4
 			)
 			check(
-				"vue v3 : champ de vision de la vue de course = 55 degres",
-				math.abs(workspace.CurrentCamera.FieldOfView - 55) < 0.01
+				-- v98 (S5) : champ vertical 55 -> 38 (CameraRig.Profile.Fov ; images de reference ~25-35)
+				"vue v3 : champ de vision de la vue de course = 38 degres",
+				math.abs(workspace.CurrentCamera.FieldOfView - 38) < 0.01
 			)
 			-- colere pleine (client) : secousse annoncee, jauge a zero, petite secousse de camera douce et courte, course continue
 			local angerBar = gui:FindFirstChild("Anger")
@@ -2569,11 +2582,26 @@ do
 					lastCamY = cy
 				end
 				local endMount = rideMount:GetPivot().Position.Y
-				check("atterrissage : la monture s'ecrase (descend de 0.25 a 0.8 stud)", baseMountY - minMount > 0.25 and baseMountY - minMount < 0.8)
-				check("atterrissage : le cavalier s'enfonce plus que la monture (recul)", baseRootY - minRoot > baseMountY - minMount)
-				check("atterrissage : rebond du cavalier (remonte au-dessus de son point bas)", maxRootAfter > minRoot + 0.3)
-				check("atterrissage : la monture revient a sa hauteur (fin de l'animation)", math.abs(endMount - baseMountY) < 0.05)
-				check("atterrissage : pattes du rig flechies (WRLand local) puis attribut retire", sawLandAttr and rawget(rideMount, "_attrs").WRLand == nil)
+				check(
+					"atterrissage : la monture s'ecrase (descend de 0.25 a 0.8 stud)",
+					baseMountY - minMount > 0.25 and baseMountY - minMount < 0.8
+				)
+				check(
+					"atterrissage : le cavalier s'enfonce plus que la monture (recul)",
+					baseRootY - minRoot > baseMountY - minMount
+				)
+				check(
+					"atterrissage : rebond du cavalier (remonte au-dessus de son point bas)",
+					maxRootAfter > minRoot + 0.3
+				)
+				check(
+					"atterrissage : la monture revient a sa hauteur (fin de l'animation)",
+					math.abs(endMount - baseMountY) < 0.05
+				)
+				check(
+					"atterrissage : pattes du rig flechies (WRLand local) puis attribut retire",
+					sawLandAttr and rawget(rideMount, "_attrs").WRLand == nil
+				)
 				check("atterrissage : poussiere legere (1 a 8 cubes)", maxDust >= 1 and maxDust <= 8)
 				check("atterrissage : camera stable (aucun saut vertical > 0.02 stud par image)", maxCamDy < 0.02)
 				check("atterrissage : aucune erreur", #warnings == warnLand)
@@ -2842,8 +2870,9 @@ do
 					and gui:FindFirstChild("Target").Visible == false
 			)
 			check(
-				"client : camera accelere (FOV > FOV de base 50 de la vue du dessus)",
-				workspace.CurrentCamera.FieldOfView > 50.5 and workspace.CurrentCamera.FieldOfView < 70
+				-- v98 (S5) : base 38 (avant 55, seuil 50,5 alors toujours vrai) ; elan du saut borne a +1..3 degres
+				"client : camera accelere (FOV au-dessus du champ de base 38, elan <= 3 degres)",
+				workspace.CurrentCamera.FieldOfView > 38.05 and workspace.CurrentCamera.FieldOfView < 41.01
 			)
 			do
 				local highlights = 0
@@ -2890,20 +2919,17 @@ do
 				return seen
 			end
 			check("client R7 : cercle de capture dessine a l'atterrissage (28 segments)", ringVisible() == 28)
-			UpdateRemote.OnClientEvent:Fire(
-				"Captured",
-				{
-					Animal = "Zebra",
-					DisplayName = "Zebre",
-					VariantName = "Zebre",
-					Rarity = "Common",
-					New = false,
-					NewSpecies = false,
-					Reward = 0,
-					Coins = 100,
-					Pos = wild:GetPivot().Position,
-				}
-			)
+			UpdateRemote.OnClientEvent:Fire("Captured", {
+				Animal = "Zebra",
+				DisplayName = "Zebre",
+				VariantName = "Zebre",
+				Rarity = "Common",
+				New = false,
+				NewSpecies = false,
+				Reward = 0,
+				Coins = 100,
+				Pos = wild:GetPivot().Position,
+			})
 			local announce = workspace:FindFirstChild("CaptureAnnounce")
 			local announceLabel = announce and announce:FindFirstChildOfClass("BillboardGui")
 			announceLabel = announceLabel and announceLabel:FindFirstChildOfClass("TextLabel")
@@ -6119,7 +6145,10 @@ do
 		fire(GuideRemote, tim, "Seen", { "MenuIntro" })
 		advance(0.2)
 		local f2 = events(tim, "GuideFlags")
-		check("guide : Seen MenuIntro pose le drapeau", f2[#f2][3].MenuIntro == true and f2[#f2][3].VariantIntro == false)
+		check(
+			"guide : Seen MenuIntro pose le drapeau",
+			f2[#f2][3].MenuIntro == true and f2[#f2][3].VariantIntro == false
+		)
 		check(
 			"guide : seul un drapeau d'interface est accepte, etape et pieces inchangees",
 			tut(tim).Step == 14 and (coins0 == nil or stored(9100) == nil or stored(9100).Coins == coins0)

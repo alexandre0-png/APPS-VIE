@@ -68,10 +68,20 @@ for _, size in ipairs({ { 1280, 700 }, { 390, 844 }, { 1920, 1080 } }) do
 	-- profondeur : le cavalier est a la distance du rig (jamais colle a la camera, jamais a perte de vue)
 	local dx, dy, dz = pose.Position.x - rider.x, pose.Position.y - rider.y, pose.Position.z - rider.z
 	local d = math.sqrt(dx * dx + dy * dy + dz * dz)
-	check(label .. "distance camera-cavalier raisonnable (" .. string.format("%.0f", d) .. ")", d > 30 and d < 170)
+	-- v98 (S5) : champ vertical 38 (au lieu de 55) => camera plus loin pour la meme largeur visible ; borne haute recentree
+	-- de 170 a 260 (portrait ~233) : au-dela, brume (Density plafonnee 0,06) et niveau de detail deviendraient visibles
+	check(label .. "distance camera-cavalier raisonnable (" .. string.format("%.0f", d) .. ")", d > 30 and d < 260)
 end
--- paysage Studio : la camera reste proche (MinDistance), la brume ne peut pas la noyer
-check("1280x700 : distance = MinDistance (50)", CameraRig.rig(1280, 700).Distance == CameraRig.MinDistance)
+-- paysage Studio : la camera recule juste assez pour voir MinSeeAhead studs devant (v98 S5 ; avant : MinDistance 50, ~66
+-- studs visibles devant seulement) et reste bien plus proche qu'en portrait (la brume ne peut pas la noyer)
+do
+	local land = CameraRig.rig(1280, 700)
+	check(
+		"1280x700 : sol visible devant = MinSeeAhead",
+		math.abs(land.SeeAhead - CameraRig.Profile.MinSeeAhead) < 0.5 and land.Distance >= CameraRig.MinDistance
+	)
+	check("1280x700 : camera plus proche qu'en portrait", land.Distance < CameraRig.rig(390, 844).Distance)
+end
 
 -- 2. ECLAIRAGE EN COURSE ------------------------------------------------------------------------------------------------
 local caps = LightingProfiles.RunCaps
@@ -194,7 +204,16 @@ do
 		ViewW = 1280,
 		ViewH = 700,
 		Aspect = 1280 / 700,
-		Rig = { Distance = 50, Portrait = false },
+		Rig = {
+			Distance = 50,
+			Portrait = false,
+			PitchDeg = 40,
+			Fov = 38,
+			RiderScreenY = 0.6,
+			SeeAhead = 120,
+			SeeBehind = 30,
+			Profile = "v98-s5",
+		},
 		Cam = { x = 0, y = 50, z = -150 },
 		Look = { x = 0, y = -0.87, z = -0.5 },
 		CameraType = "Scriptable",
@@ -236,7 +255,8 @@ do
 	check("RenderDiag : verdict OK quand tout est sain", string.find(line, "verdict=OK", 1, true) ~= nil)
 	for _, key in ipairs({
 		"vp=1280x700",
-		"rig=d50.0/land",
+		"rig=d50.0/land/p40.0/f38.0/ry0.60/see120+30/v98-s5",
+		"pitch=60.5",
 		"type=Scriptable",
 		"scr=(0.50,0.68,on)",
 		"atm=d0.04",

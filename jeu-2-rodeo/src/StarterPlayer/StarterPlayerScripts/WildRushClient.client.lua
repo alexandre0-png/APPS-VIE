@@ -1085,8 +1085,8 @@ playButton.Activated:Connect(function()
 	hubState.launchRun(nil)
 end)
 
--- CAMERA : vue du dessus inclinee (52 degres, retours v95 R10), derriere et au-dessus du cavalier, cap fixe vers l'avant (CameraRig, pur).
--- Le cavalier reste a ~0,55 de la hauteur d'ecran ; la distance s'adapte au portrait mobile comme au paysage PC.
+-- CAMERA : vue du dessus inclinee (CameraRig.Profile : 40 degres, champ 38, retours v98 S5), derriere et au-dessus du cavalier,
+-- cap fixe vers l'avant (CameraRig, pur). Cavalier a ~0,60 de la hauteur d'ecran ; distance selon portrait mobile / paysage PC.
 
 -- Boites des pieces du bateau de CE joueur (WildRushWorld/Hubs/Boat<UserId>) pour le test d'occultation du bateau.
 function hubState.refreshBoxes()
@@ -1261,7 +1261,7 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 		Vector3.new(pose.Position.x, pose.Position.y, pose.Position.z),
 		Vector3.new(pose.Look.x, pose.Look.y, pose.Look.z)
 	)
-	local targetFov = fovTarget
+	local targetFov = fovTarget - BASE_FOV + cam.rig.Fov -- champ du profil (portrait / paysage) + elan du saut
 	local animalPos, recovering = raceFX:CameraFocus()
 	if animalPos then
 		-- zoom sur l'animal capture pendant le ralenti (drapeau DISCOVERY_ZOOM ; la course continue derriere)
@@ -1645,7 +1645,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		playSound("Leap")
 		controls:OnLeap()
 		fx:Begin(data.Radius)
-		fovTarget = BASE_FOV + math.clamp((data.Speed or 38) * 0.3, 8, 22) * 0.4
+		fovTarget = CameraRig.leapFov(data.Speed or 38, BASE_FOV) -- v98 S5 : +1..3 degres (avant +3,2..8,8 sur 55)
 		targetLabel.Text = "AUCUNE CIBLE"
 		targetLabel.Visible = Launch.on("TARGET_BANNER")
 	elseif action == "Target" then

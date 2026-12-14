@@ -130,7 +130,10 @@ local function visibleAhead()
 	return best
 end
 local VIS = visibleAhead()
-check(string.format("profondeur visible devant le cavalier raisonnable (%d studs)", VIS), VIS >= 40 and VIS <= 200)
+-- v98 (S5) : camera a 40 degres / champ 38 (images de reference) : ~250 studs visibles devant en portrait (avant 188) ; borne
+-- haute recentree de 200 a 300 (le decor est construit >= 300 studs devant : Scenery.Ahead 2 x 150 ; serveur 3 x 150) et
+-- borne basse relevee de 40 a 150 (saut le plus long + plongeon toujours visibles)
+check(string.format("profondeur visible devant le cavalier raisonnable (%d studs)", VIS), VIS >= 150 and VIS <= 300)
 
 local function simulate(seed: number, human: boolean, maxDist: number): number
 	local gen = Segments.newGenerator(seed, animals, cfg)
@@ -258,10 +261,7 @@ do
 		)
 	)
 	check("bot parfait : franchit 5 000 m sans erreur (la course est juste)", perfectMin >= 5000)
-	check(
-		"bot humain (reaction 0,35 s) : meurt avant 5 000 m sur au moins 1/3 des graines",
-		humanDeaths >= SEEDS / 3
-	)
+	check("bot humain (reaction 0,35 s) : meurt avant 5 000 m sur au moins 1/3 des graines", humanDeaths >= SEEDS / 3)
 	check("bot humain : 300 000 m pas facile (survie extrapolee < 0,1 %)", q ^ 60 < 1e-3)
 end
 
