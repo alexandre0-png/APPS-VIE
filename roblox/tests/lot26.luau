@@ -340,7 +340,7 @@ return function(env)
 	check("« Passer › » : zone d'appui 58 x 44 à DROITE de la carte (ne recouvre plus son texte), pastille conservée ; ✕ de l'offre 44 x 44 ; ✕ des panneaux 44 x 44",
 		has(T.cli, 'Name = "SkipHit", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 4, 0, 0), Size = UDim2.fromOffset(58, 44)') and not has(T.cli, "Size = UDim2.fromOffset(62, 18), BackgroundColor3 = COL.panel, Text = \"Passer ›\", Font = FONT, TextSize = 12, TextColor3 = COL.text, Visible = false")
 			and has(T.cli, "Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(44, 44), BackgroundTransparency = 1, Text = \"\", ZIndex = 3 }, offerCard)")
-			and has(T.cli, "Position = UDim2.new(1, -10, 0, 4), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = COL.panel, Text = \"✕\""))
+			and has(T.cli, "Position = UDim2.new(1, -10, 0, 4), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = COL.panel, Text = \"\"")) -- retour Studio : croix dessinée
 	T.pr = fs.readFile("roblox/src/StarterPlayerScripts/ProtectionsUi.client.lua")
 	T.hen = fs.readFile("roblox/src/StarterPlayerScripts/HenUi.lua")
 	T.tr = fs.readFile("roblox/src/StarterPlayerScripts/TradeUi.lua")

@@ -383,16 +383,17 @@ end
 
 -- Rail du menu principal : 6 boutons visibles au plus (icône + 1 mot <= 10 caractères), le reste dans « Plus ».
 UiStyle.RAIL_MAX, UiStyle.RAIL_WORD = 6, 10
+-- Retour Studio : icônes en IMAGE (iconKey, Config.ICONS) ; `icon` = repli texte sûr (plus aucun emoji : ils s'affichaient en « ▯ »).
 UiStyle.RAIL = {
-	{ key = "shop", icon = "🛒", word = "Boutique" },
+	{ key = "shop", icon = "", word = "Boutique", iconKey = "r_coffre" },
 	{ key = "robux", icon = "R$", word = "Robux" },
-	{ key = "dex", icon = "📖", word = "Pets" },
-	{ key = "quests", icon = "🎯", word = "Missions" },
-	{ key = "combat", icon = "⚔️", word = "Combat" },
-	{ key = "more", icon = "⚙️", word = "Plus" },
+	{ key = "dex", icon = "", word = "Pets", iconKey = "PetChien_v2" },
+	{ key = "quests", icon = "", word = "Missions", iconKey = "r_parchemin_xp" },
+	{ key = "combat", icon = "", word = "Combat", iconKey = "ui_epee" },
+	{ key = "more", icon = "", word = "Plus", iconKey = "ui_etoile" },
 }
 -- Entrées rangées dans « Plus » (jamais sur le rail).
-UiStyle.MORE_HUB = { { key = "bonus", icon = "🎁", word = "Bonus" }, { key = "top", icon = "🏆", word = "Top" } }
+UiStyle.MORE_HUB = { { key = "bonus", icon = "", word = "Bonus", iconKey = "r_cadeau" }, { key = "top", icon = "", word = "Top", iconKey = "ui_trophee" } }
 -- Vrai si un rail respecte la règle (<= RAIL_MAX, mots <= RAIL_WORD caractères, sans espace, clés uniques, « more » présent).
 function UiStyle.railOk(rail)
 	if type(rail) ~= "table" or #rail == 0 or #rail > UiStyle.RAIL_MAX then
@@ -409,6 +410,142 @@ function UiStyle.railOk(rail)
 		end
 	end
 	return more
+end
+
+---------------------------------------------------------------- Retour Studio (refonte v3) : glyphes sûrs seulement
+-- Les polices Roblox (Gotham) ne connaissent pas beaucoup d'emojis et de symboles (🪙, 🧰, 🗝, ⚔️, ✦, runes...) : ils s'affichaient en carré vide « ▯ ».
+-- Règle : un texte d'interface ne contient que des lettres (latin, accents français), chiffres, ponctuation et ✓ ✕ › ‹. UiStyle.safeText convertit
+-- quelques symboles utiles (flèches -> › ‹, ✅ -> ✓, ①..③ -> 1..3, runes -> lettres) et RETIRE le reste ; UiStyle.guardGlyphs l'applique à
+-- toutes les étiquettes et boutons d'un arbre (PlayerGui, workspace), à la création et à chaque changement de texte (les TextBox ne sont pas touchées).
+UiStyle.SAFE_EXTRA = { 0x2039, 0x203A, 0x2713, 0x2715, 0x20AC, 0x2009, 0x202F } -- ‹ › ✓ ✕ € espaces fines
+UiStyle.GLYPH_MAP = {
+	[0x2192] = "›", [0x27A1] = "›", [0x25B6] = "›", [0x25B8] = "›", [0x25BA] = "›", [0x23E9] = "»", [0x23ED] = "»",
+	[0x2190] = "‹", [0x25C0] = "‹", [0x21A9] = "‹", [0x2B05] = "‹",
+	[0x2705] = "✓", [0x2714] = "✓", [0x2611] = "✓",
+	[0x274C] = "X", [0x2716] = "X", [0x2715] = "X", -- ✕ vu en « ▯ » dans Studio (bouton de fermeture) : remplacé par X
+	[0x2605] = "*", [0x2606] = "*",
+	[0x2460] = "1", [0x2461] = "2", [0x2462] = "3", [0x2463] = "4", [0x2464] = "5",
+	[0x25CF] = "•", [0x25B2] = "+", [0x25BC] = "-", [0x2212] = "-", [0x221E] = "max", [0x1D49] = "e", [0x2795] = "+",
+	[0x16A0] = "F", [0x16A2] = "U", [0x16A6] = "T", [0x16A8] = "A", [0x16B1] = "R", [0x16B2] = "K", [0x16B7] = "G", [0x16B9] = "W",
+	[0x16C1] = "I", [0x16C3] = "J", [0x16C7] = "E", [0x16C9] = "Z",
+}
+local SAFE_SET = {}
+for _, cp in ipairs(UiStyle.SAFE_EXTRA) do
+	SAFE_SET[cp] = true
+end
+-- Vrai si le point de code s'affiche avec les polices du jeu.
+function UiStyle.glyphSafe(cp)
+	if type(cp) ~= "number" then
+		return false
+	end
+	if cp < 0x80 then
+		return true -- ASCII (lettres, chiffres, ponctuation, retours à la ligne)
+	end
+	if cp >= 0xA0 and cp <= 0x17F then
+		return true -- Latin-1 et Latin étendu A : é è à ç œ « » · ° × ...
+	end
+	if cp >= 0x2010 and cp <= 0x2027 then
+		return true -- tirets, apostrophes et guillemets typographiques, puce, points de suspension
+	end
+	return SAFE_SET[cp] == true
+end
+-- Premier glyphe interdit d'un texte (chaîne UTF-8) ou nil si tout est sûr. Texte invalide : « ? ».
+function UiStyle.badGlyph(s)
+	if type(s) ~= "string" or not string.find(s, "[\128-\255]") then
+		return nil
+	end
+	local bad = nil
+	local ok = pcall(function()
+		for _, cp in utf8.codes(s) do
+			if bad == nil and not UiStyle.glyphSafe(cp) then
+				bad = utf8.char(cp)
+			end
+		end
+	end)
+	if not ok then
+		return "?"
+	end
+	return bad
+end
+-- Texte affichable : symboles utiles convertis (GLYPH_MAP), glyphes inconnus retirés, espaces en trop resserrés. Texte déjà sûr : rendu tel quel.
+function UiStyle.safeText(s)
+	if type(s) ~= "string" or not string.find(s, "[\128-\255]") then
+		return s
+	end
+	local work = UiStyle.badGlyph(s) ~= nil
+	if not work then
+		pcall(function()
+			for _, cp in utf8.codes(s) do
+				if UiStyle.GLYPH_MAP[cp] then
+					work = true -- glyphe « sûr » mais remplacé quand même (✕ vu en « ▯ » dans Studio)
+				end
+			end
+		end)
+	end
+	if not work then
+		return s
+	end
+	local out = {}
+	local ok = pcall(function()
+		for _, cp in utf8.codes(s) do
+			local m = UiStyle.GLYPH_MAP[cp]
+			if m then
+				out[#out + 1] = m
+			elseif UiStyle.glyphSafe(cp) then
+				out[#out + 1] = utf8.char(cp)
+			end
+		end
+	end)
+	local r
+	if ok then
+		r = table.concat(out)
+	else
+		r = (string.gsub(s, "[\128-\255]", "")) -- UTF-8 invalide : on ne garde que l'ASCII
+	end
+	r = string.gsub(r, "[ \t]+\n", "\n")
+	r = string.gsub(r, "\n[ \t]+", "\n")
+	r = string.gsub(r, "  +", " ")
+	r = string.gsub(r, "^%s+", "")
+	r = string.gsub(r, "%s+$", "")
+	r = string.gsub(r, "%( ", "(")
+	return r
+end
+-- Applique safeText à toutes les TextLabel / TextButton d'un arbre (existantes, ajoutées plus tard, et à chaque changement de texte).
+-- Coût : un test de ClassName par objet ajouté ; une connexion par étiquette, libérée avec elle (Destroy). Retourne le nombre d'étiquettes corrigées au départ.
+function UiStyle.guardGlyphs(root)
+	local fixed = 0
+	local function fix(o)
+		local c = o.ClassName
+		if c ~= "TextLabel" and c ~= "TextButton" then
+			return
+		end
+		local t = o.Text
+		if type(t) == "string" then
+			local s = UiStyle.safeText(t)
+			if s ~= t then
+				o.Text = s
+				fixed = fixed + 1
+			end
+		end
+		pcall(function()
+			o:GetPropertyChangedSignal("Text"):Connect(function()
+				local t2 = o.Text
+				local s2 = UiStyle.safeText(t2)
+				if type(t2) == "string" and s2 ~= t2 then
+					o.Text = s2
+				end
+			end)
+		end)
+	end
+	pcall(function()
+		for _, d in ipairs(root:GetDescendants()) do
+			pcall(fix, d)
+		end
+		root.DescendantAdded:Connect(function(d)
+			pcall(fix, d)
+		end)
+	end)
+	return fixed
 end
 
 return UiStyle

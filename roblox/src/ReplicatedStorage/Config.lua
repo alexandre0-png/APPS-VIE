@@ -2241,8 +2241,8 @@ Config.Culling = { enabled = true, cullAt = 170, showAt = 140, interval = 1, bat
 -- near = 90 couvre la vue de jeu normale (caméra à ~15-40 studs du personnage) ; far = 220 dépasse cullAt (170 du bord d'un domaine : déjà masqué au-delà).
 Config.AnimLod = { near = 90, far = 220, every = 4 }
 
--- Diagnostic des modèles Blender : petit « Blender N/M » en bas à gauche (hub et partie) et rapport complet par F4, affichés SEULEMENT en Studio ou avec DEBUG_LOG = true
--- (AssetReportUi.shouldShow + DebugLog.enabled) : les vrais joueurs ne voient jamais l'étiquette, même avec AssetReport = true.
+-- Diagnostic des modèles Blender : rapport imprimé dans l'Output SEULEMENT en Studio ou avec DEBUG_LOG = true (AssetReportUi.shouldPrint +
+-- DebugLog.enabled). Refonte v3 : plus aucune étiquette « Blender N/M » à l'écran (hub et partie, même en Studio).
 -- A9 : forceHatch = rareté (1 à 10) imposée à CHAQUE éclosion, pour voir les 10 animations et les espèces Secret / Exclusif / Divin dans Studio
 -- (acceptation du lot 10, test 3 du lot 11). DÉSACTIVÉ par défaut (false) et SANS EFFET en production : le serveur ne le lit qu'avec
 -- RunService:IsStudio() (Config.debugForceTier). Avec lui, toutes les fenêtres d'espèces d'événement sont ouvertes (A5) pour tester l'Exclusif.
