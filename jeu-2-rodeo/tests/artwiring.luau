@@ -155,6 +155,9 @@ local function buildWith(available, variantIds)
 			penIds[id] = true
 		end
 	end
+	for _, id in pairs(Assets.PenState or {}) do
+		penIds[id] = true -- parcelles ??? / LIBRE (retours v98 S14)
+	end
 	for _, g in ipairs({ "Buildings", "Props", "Tiles" }) do
 		for _, id in pairs(Assets[g]) do
 			propIds[id] = true
@@ -233,12 +236,24 @@ do
 		"crocodile Nv9 = diorama Lac 3 (habitat naturel)",
 		croc:FindFirstChild("PenArt"):GetAttribute("FakeId") == Assets.penFor("Lake", 9)
 	)
+	-- retours v98 S14 : parcelles ??? et libres en modeles Blender (Assets.PenState), panneau garde, sol procedural absent
 	check(
-		"parcelles ??? et libres : toujours procedurales",
-		zebra:GetAttribute("PenSource") == "procedural"
-			and zebra:FindFirstChild("Ground") ~= nil
-			and free:GetAttribute("PenSource") == "procedural"
+		"parcelle ??? : enclos ferme Blender (PenState.Locked) + panneau",
+		zebra:GetAttribute("PenSource") == "blender"
+			and zebra:FindFirstChild("PenArt") ~= nil
+			and zebra:FindFirstChild("PenArt"):GetAttribute("FakeId") == Assets.PenState.Locked
+			and zebra:FindFirstChild("PenArt"):GetAttribute("PenState") == "locked"
+			and zebra:FindFirstChild("Sign") ~= nil
+			and zebra:FindFirstChild("Ground") == nil
+			and zebra:FindFirstChild("Tarp") == nil
 	)
+	check(
+		"parcelle libre : modele Blender (PenState.Free) + panneau",
+		free:GetAttribute("PenSource") == "blender"
+			and free:FindFirstChild("PenArt"):GetAttribute("FakeId") == Assets.PenState.Free
+			and free:FindFirstChild("Sign") ~= nil
+	)
+	check("parcelle ??? : aucun animal pose", zebra:GetAttribute("Kind") == "locked")
 	local art = buffalo:FindFirstChild("PenArt")
 	local cx, cz = ZooDeck.penCenter(1)
 	local pv = art:GetPivot().Position
@@ -301,6 +316,13 @@ do
 		end
 	end
 	check("sans modele : enclos proceduraux (repli inchange)", allProc)
+	local lockedOk = false
+	for _, c in ipairs(boat:GetChildren()) do
+		if c.Name == "Pen" and c:GetAttribute("Kind") == "locked" then
+			lockedOk = c:FindFirstChild("Tarp") ~= nil and c:FindFirstChild("Padlock") ~= nil and c:FindFirstChild("Ground") ~= nil
+		end
+	end
+	check("sans modele : parcelle ??? procedurale sous bache, cadenas (retours v98 S14)", lockedOk)
 	check("sans modele : animal sur le sol procedural", animalOk)
 	check(
 		"sans modele : decor du pont vide, aucune erreur",

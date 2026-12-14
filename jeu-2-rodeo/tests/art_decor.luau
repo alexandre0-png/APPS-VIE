@@ -8,6 +8,7 @@ local Assets = require("../src/ReplicatedStorage/WildRush/Assets")
 local AssetGauge = require("../src/ReplicatedStorage/WildRush/AssetGauge")
 local Scenery = require("../src/ReplicatedStorage/WildRush/Scenery")
 local HubScene = require("../src/ReplicatedStorage/WildRush/HubScene")
+local ZooDeck = require("../src/ReplicatedStorage/WildRush/ZooDeck")
 
 local passed, failed = 0, 0
 local function check(name: string, cond: boolean)
@@ -193,6 +194,45 @@ for zone, b in pairs(Scenery.Biomes) do
 			)
 			check(zone .. "." .. kindName .. " : <= Scenery.MaxAssetParts", v.parts <= Scenery.MaxAssetParts)
 		end
+	end
+end
+
+-- 5. PARCELLES SANS ANIMAL (retours v98 S14) : pen_locked (???) et pen_free (LIBRE), meme gabarit que les dioramas -------
+do
+	check("Assets.PenState : Locked et Free", type(Assets.PenState) == "table" and Assets.PenState.Locked and Assets.PenState.Free)
+	for key, model in pairs({ Locked = "pen_locked", Free = "pen_free" }) do
+		local id = Assets.PenState and Assets.PenState[key]
+		check("PenState." .. key .. " = " .. model .. " Approved", id ~= nil and byId[id] == model)
+		local v = pens[model]
+		check(model .. " au manifeste", v ~= nil)
+		if v then
+			local sx, sz = v.max[1] - v.min[1], v.max[2] - v.min[2]
+			check(
+				model .. string.format(" : emprise 11 x 11 (%.2f x %.2f)", sx, sz),
+				sx <= 11.2 and sz <= 11.2 and sx >= 10.9 and sz >= 10.9
+			)
+			check(model .. " : <= ZooDeck.PenBudget - 2 (panneau)", v.parts <= ZooDeck.PenBudget - 2)
+			local f = AssetGauge.fitFactor("Structure", { X = sx, Y = v.height, Z = sz }, { Target = HubScene.PenTarget })
+			check(
+				model .. " : passe le garde-fou Structure (PenGauge)",
+				AssetGauge.check(
+					"Structure",
+					{ X = sx * f, Y = v.height * f, Z = sz * f },
+					{ Target = HubScene.PenTarget, Gauge = HubScene.PenGauge, Parts = v.parts }
+				)
+			)
+		end
+	end
+	-- sols textures : chaque diorama porte la bordure usee et les grains (ground_detail)
+	for _, b in ipairs(BIOMES) do
+		local v = pens["pen_" .. b .. "_1"]
+		local grains = 0
+		for _, n in ipairs(v and v.names or {}) do
+			if n:match("^Bordure__") or n:match("^Grain__") then
+				grains += 1
+			end
+		end
+		check("pen_" .. b .. "_1 : sol texture (bordure + grains)", grains >= 2)
 	end
 end
 

@@ -8,7 +8,7 @@ D = sys.argv[1] if len(sys.argv) > 1 else "art/out/preview/bateau"
 names = [
     "boat_s1_jeu", "boat_s2_jeu", "boat_s3_jeu", "boat_s2_proue", "boat_s3_profil",
     "launch_cannon_3q", "launch_cannon_profil", "launch_cannon_arriere", "farship_a_3q", "farship_b_3q",
-    "farship_c_3q", "cloud_a_3q", "cloud_b_3q", "cloud_c_3q", "cloud_d_3q",
+    "farship_c_3q", "islet_sand_3q", "islet_grass_3q", "islet_ice_3q", "islet_water_3q",
 ]
-sheet([os.path.join(D, n + ".png") for n in names], os.path.join(D, "bateau_planche.png"), cols=5)
+sheet([os.path.join(D, n + ".png") for n in names if os.path.exists(os.path.join(D, n + ".png"))], os.path.join(D, "bateau_planche.png"), cols=5)
 print("ok")

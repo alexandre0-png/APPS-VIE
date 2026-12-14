@@ -4,6 +4,7 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from v5_kit_decor import *
+from v5_kit_decor import _win
 
 # ================= DECOR DE COURSE (kinds de Scenery.lua) =================
 @model("decor_acacia_a", kind="AcaciaA", biome="Savanna", target=10.4)
@@ -243,5 +244,82 @@ def _(): pyramid(0, 0, 1.0)
 
 @model("bld_shelter", family="Structure", kind="Shelter", target=3.5)
 def _(): shelter(0, 0, 1.0)
+
+# ---------------- retours v98 S14 : saloon et tour de guet du hub plus riches (couleurs vives, details lisibles) ----------------
+ROOF_R, ROOF_RD = "C8483A", "8E2E26"
+
+def saloon_v6(x, y, s=1.0, z=0.0):
+    """Saloon V6 : fausse facade creme a corniche rouge, enseigne doree a etoile, balcon a balustres au-dessus du porche,
+    murs en planches miel, portes battantes, fenetres a volets, toit rouge, tonneaux et barre d'attache."""
+    w, d, h = 7.0 * s, 5.5 * s, 3.4 * s
+    boxb("Plancher", WOOD_D, x, y - 0.8 * s, z, w + 0.6 * s, d + 1.6 * s, 0.4 * s, bev=0.15)
+    boxb("Murs", WOOD_L, x, y, z + 0.4 * s, w, d, h, bev=0.04)
+    for i in range(6):
+        boxb("Planche", WOOD, x, y - d / 2 - 0.02 * s, z + 0.7 * s + i * 0.55 * s, w - 0.1 * s, 0.06 * s, 0.08 * s, bev=0.0)
+    # fausse facade (fronton plat) creme, montants et corniche rouges
+    boxb("Facade", CREAM, x, y - d / 2 + 0.1 * s, z + 0.4 * s + h, w + 0.2 * s, 0.3 * s, 2.0 * s, bev=0.08)
+    boxb("Corniche", RED, x, y - d / 2 + 0.05 * s, z + 0.4 * s + h + 2.0 * s, w + 0.6 * s, 0.5 * s, 0.3 * s, bev=0.2)
+    boxb("Corniche", RED, x, y - d / 2 + 0.05 * s, z + 0.4 * s + h + 2.3 * s, 2.4 * s, 0.4 * s, 0.4 * s, bev=0.25)
+    for k in (-1, 1):
+        boxb("Montant", RED, x + k * (w / 2 + 0.05 * s), y - d / 2 - 0.02 * s, z + 0.4 * s, 0.3 * s, 0.3 * s, h + 2.0 * s, bev=0.2)
+    boxb("Enseigne", "D9A441", x, y - d / 2 - 0.1 * s, z + 0.4 * s + h + 0.45 * s, 4.0 * s, 0.14 * s, 1.2 * s, bev=0.15)
+    boxb("EnseigneBord", WOOD_D, x, y - d / 2 - 0.04 * s, z + 0.4 * s + h + 0.35 * s, 4.3 * s, 0.08 * s, 1.4 * s, bev=0.1)
+    poly("Etoile", RED, [(math.cos(a) * (0.42 if k % 2 == 0 else 0.18) * s, math.sin(a) * (0.42 if k % 2 == 0 else 0.18) * s + 0.5 * s)
+                          for k, a in enumerate([math.pi / 2 + i * math.pi / 5 for i in range(10)])], 0, 0.08 * s,
+         loc=(x, y - d / 2 - 0.2 * s, z + 0.4 * s + h + 0.55 * s))
+    gable("Toit", ROOF_R, x, y + 0.3 * s, z + 0.4 * s + h - 0.1 * s, w, d - 0.6 * s, 1.0 * s, over=0.25 * s, thick=0.22 * s)
+    # porche couvert + balcon a balustres
+    boxb("Porche", ROOF_RD, x, y - d / 2 - 0.9 * s, z + 0.4 * s + 2.5 * s, w + 0.4 * s, 1.9 * s, 0.22 * s, bev=0.15)
+    for k in (-1, -0.33, 0.33, 1):
+        boxb("Poteau", WOOD_D, x + k * (w / 2), y - d / 2 - 1.7 * s, z + 0.4 * s, 0.25 * s, 0.25 * s, 2.5 * s, bev=0.2)
+    boxb("Balcon", WHITE, x, y - d / 2 - 1.75 * s, z + 0.4 * s + 3.4 * s, w + 0.3 * s, 0.14 * s, 0.14 * s, bev=0.2)
+    for i in range(11):
+        boxb("Balcon", WHITE, x - w / 2 + i * w / 10, y - d / 2 - 1.75 * s, z + 0.4 * s + 2.72 * s, 0.12 * s, 0.12 * s, 0.7 * s, bev=0.1)
+    # portes battantes et fenetres a volets
+    boxb("Porte", ROOF_DD, x, y - d / 2 - 0.03 * s, z + 0.4 * s, 1.5 * s, 0.1 * s, 2.0 * s, bev=0.1)
+    for k in (-1, 1):
+        boxb("Battant", WOOD, x + k * 0.36 * s, y - d / 2 - 0.12 * s, z + 0.9 * s, 0.66 * s, 0.1 * s, 1.0 * s, bev=0.15)
+        _win(x + k * 2.2 * s, y - d / 2 - 0.02 * s, z + 1.4 * s, 1.0 * s, 1.0 * s, frame=WHITE, depth=0.1 * s)
+        for j in (-1, 1):
+            boxb("Volet", RED, x + k * 2.2 * s + j * 0.72 * s, y - d / 2 - 0.1 * s, z + 1.35 * s, 0.32 * s, 0.08 * s, 1.2 * s, bev=0.15)
+    # barre d'attache et tonneaux (au sol, devant le porche)
+    boxb("Barre", WOOD_D, x + 2.3 * s, y - d / 2 - 2.05 * s, z + 1.0 * s, 1.8 * s, 0.16 * s, 0.16 * s, bev=0.2)
+    for k in (-1, 1):
+        boxb("Barre", WOOD_D, x + 2.3 * s + k * 0.8 * s, y - d / 2 - 2.05 * s, z, 0.16 * s, 0.16 * s, 1.1 * s, bev=0.2)
+    barrel(x - 2.9 * s, y - d / 2 - 2.0 * s, 0.7 * s, z=z)
+    barrel(x - 2.15 * s, y - d / 2 - 2.1 * s, 0.6 * s, z=z)
+
+def watchtower_v6(x, y, s=1.0, z=0.0):
+    """Tour de guet V6 : pieds en bois, croix sombres, plateforme a garde-corps, toit rouge en pyramide a bord sombre,
+    lanterne doree, mat et fanion rouge, echelle."""
+    H = 6.0 * s; b = 1.5 * s
+    for kx in (-1, 1):
+        for ky in (-1, 1):
+            beam("Pied", WOOD, (x + kx * b * 1.1, y + ky * b * 1.1, z), (x + kx * b, y + ky * b, z + H + 1.6 * s), 0.4 * s)
+    for k in (-1, 1):
+        beam("Croix", WOOD_D, (x - b, y + k * b, z + 0.4 * s), (x + b, y + k * b, z + H - 0.4 * s), 0.2 * s)
+        beam("Croix", WOOD_D, (x + b, y + k * b, z + 0.4 * s), (x - b, y + k * b, z + H - 0.4 * s), 0.2 * s)
+        beam("Croix", WOOD_D, (x + k * b, y - b, z + 0.4 * s), (x + k * b, y + b, z + H - 0.4 * s), 0.2 * s)
+        beam("Croix", WOOD_D, (x + k * b, y + b, z + 0.4 * s), (x + k * b, y - b, z + H - 0.4 * s), 0.2 * s)
+    boxb("Plancher", WOOD_D, x, y, z + H, 2 * b + 1.0 * s, 2 * b + 1.0 * s, 0.3 * s, bev=0.15)
+    for k in (-1, 1):
+        boxb("GardeCorps", WOOD_L, x, y + k * (b + 0.4 * s), z + H + 0.3 * s, 2 * b + 0.9 * s, 0.14 * s, 0.9 * s, bev=0.15)
+        boxb("GardeCorps", WOOD_L, x + k * (b + 0.4 * s), y, z + H + 0.3 * s, 0.14 * s, 2 * b + 0.9 * s, 0.9 * s, bev=0.15)
+    r = (2 * b + 1.6 * s) * 0.72
+    boxb("ToitBord", ROOF_RD, x, y, z + H + 1.5 * s, 2 * b + 1.5 * s, 2 * b + 1.5 * s, 0.22 * s, bev=0.2)
+    cone("Toit", ROOF_R, (x, y, z + H + 1.72 * s + 0.8 * s), r, 1.6 * s, sides=4, rot=(0, 0, math.pi / 4))
+    boxb("Lanterne", "F2C648", x, y, z + H + 0.75 * s, 0.5 * s, 0.5 * s, 0.6 * s, bev=0.3)
+    boxb("Mat", WHITE, x, y, z + H + 3.0 * s, 0.12 * s, 0.12 * s, 1.5 * s, bev=0.0)
+    poly("Fanion", RED, [(0, 0), (1.1 * s, -0.25 * s), (0, -0.55 * s)], 0, 0.06 * s, loc=(x + 0.06 * s, y, z + H + 4.45 * s))
+    for k in (-1, 1):
+        boxb("Echelle", WOOD_L, x + k * 0.38 * s, y - b - 0.25 * s, z, 0.12 * s, 0.12 * s, H, bev=0.1)
+    for zz in range(1, 9):
+        boxb("Echelle", WOOD_L, x, y - b - 0.25 * s, z + zz * H / 9, 0.8 * s, 0.1 * s, 0.1 * s, bev=0.1)
+
+@model("bld_saloon_v6", family="Structure", kind="SaloonV6", target=8)
+def _(): saloon_v6(0, 0, 1.0)
+
+@model("bld_watchtower_v6", family="Structure", kind="WatchtowerV6", target=5)
+def _(): watchtower_v6(0, 0, 1.0)
 
 finish("decor")

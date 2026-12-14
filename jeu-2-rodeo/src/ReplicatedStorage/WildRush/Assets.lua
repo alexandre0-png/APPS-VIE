@@ -117,6 +117,36 @@ Assets.Legacy = {
 }
 -- END ART3 DECOR
 
+-- RETOURS v98 S14 : enclos-dioramas V6 (sol texture : bordure usee, grains, cailloux ; portillon a chapeaux dores) et
+-- parcelles sans animal (Assets.PenState : Locked = enclos ferme sous bache rayee et cadenas, Free = herbe, sillons,
+-- piquets). blender/v5_pens.py, ids Approved dans art/out/decor/ids_decor.json. Affectations de cles seulement ; les ids
+-- V5 restent dans Assets.Legacy.PenBiomeV5 / PenV5.
+Assets.Legacy.PenBiomeV5 = {}
+for biome, set in pairs(Assets.PenBiome) do
+	Assets.Legacy.PenBiomeV5[biome] = set
+end
+Assets.Legacy.PenV5 = table.clone(Assets.Pen)
+for biome, set in pairs({
+	Savanna = { 119821407565454, 127215587888491, 121607414318352 },
+	Arctic = { 107316274610602, 109268890723521, 140667014208508 },
+	Jungle = { 81301477281998, 79897640422995, 121211635915824 },
+	Desert = { 82336944416749, 85010906342677, 86941581069481 },
+	Mountain = { 82802478225963, 79747531289283, 130119948101377 },
+	Ruins = { 125533778905577, 118035926824954, 87126271811832 },
+	Farm = { 129776483873409, 84438923123568, 80299496392796 },
+	Lake = { 111519734947665, 97094647051589, 83729494742062 },
+	Taiga = { 74878602403423, 85354396370823, 111633323690451 },
+	Plains = { 133436044849985, 109621303352481, 139959494623734 },
+	Cherry = { 75852712342616, 94127027720246, 101473422063332 },
+	Meadow = { 74250019504237, 110587715901492, 127572119893278 },
+}) do
+	Assets.PenBiome[biome] = set
+end
+for i, id in ipairs(Assets.PenBiome.Savanna) do
+	Assets.Pen[i] = id
+end
+Assets.PenState = { Locked = 98470514337851, Free = 125182842350560 }
+
 -- Canon (lot bateau V5) : canon de depart de la proue (BoatFactory, pieces Tube / Affut separees pour le recul) et canon de
 -- la piste (Track). Mesures : Size en m, OffZ = z de l'origine du plan (ZooDeck.cannonPlan, centre du socle) par rapport au
 -- centre de la boite ; le bas de la boite est sur le pont.
@@ -164,6 +194,53 @@ for key, old in pairs({
 	Cannon = 75794775628158,
 }) do
 	Assets.Legacy[key] = old
+end
+
+-- RETOURS v98 S14 (« ameliorer le graphisme des elements et du bateau ») : coque V6 (pont en planches miel a joints,
+-- rambardes a balustres, cabine a colombages et toit rouge, mat et voile de poupe, proue effilee a volute et beaupre,
+-- bouees, ancres, hublots en laiton), canon V6 (laiton, affut rouge-brun, grandes roues) et dirigeables lointains V6.
+-- Ids Approved : art/out/bateau/ids_bateau.json. Mesures : manifest_bateau.json. Affectations de cles seulement ; les
+-- ids V5 restent dans Assets.Legacy (BoatV5 / CannonV5 / ShipsV5) pour revenir en arriere.
+Assets.Legacy.BoatV5 = { 75077402978923, 108517595796269, 120322967729756 }
+Assets.Legacy.CannonV5 = { Id = 132032638857258, Size = { 1.926, 1.951, 3.085 }, OffZ = 0.056 }
+Assets.Legacy.ShipsV5 = { 89702539966295, 76478802605610, 111226497617689 }
+for i, v6 in ipairs({
+	{ Id = 107627787705773, Size = { 26.532, 7.735, 20.567 }, DeckUp = 2.686, DeckZ = -0.947 },
+	{ Id = 71767141033611, Size = { 26.532, 7.735, 35.138 }, DeckUp = 2.686, DeckZ = -8.232 },
+	{ Id = 111089209744421, Size = { 26.532, 7.735, 49.71 }, DeckUp = 2.686, DeckZ = -15.518 },
+}) do
+	for k, v in pairs(v6) do
+		Assets.Boat[i][k] = v
+	end
+end
+Assets.Cannon = 85822589985547
+Assets.CannonInfo.Size = { 2.188, 2.262, 3.619 }
+Assets.CannonInfo.OffZ = 0.21
+for i, v6 in ipairs({
+	{ Id = 71791581503215, Size = { 2.628, 3.515, 5.518 } },
+	{ Id = 85227233468985, Size = { 2.628, 3.515, 5.803 } },
+	{ Id = 97753559271242, Size = { 2.686, 3.628, 4.089 } },
+}) do
+	Assets.Ambient.Ships[i].Id = v6.Id
+	Assets.Ambient.Ships[i].Size = v6.Size
+end
+-- Saloon (ilot de fond, savane) et tour de guet (decor du pont) V6 plus riches (retours v98 S14 ; blender/v5_decor.py
+-- bld_saloon_v6 / bld_watchtower_v6, ids Approved dans ids_decor.json). Anciens ids : Assets.Legacy.Buildings.
+Assets.Legacy.Buildings = { saloon = Assets.Buildings.saloon, watchtower = Assets.Buildings.watchtower }
+Assets.Buildings.saloon = 117334279908171
+Assets.Buildings.watchtower = 83337826490814
+
+-- Ilots flottants de l'arriere-plan du zoo (retours v98 S14 ; BoatFactory.mountBackdrop, repli : Assets.Tiles puis bloc
+-- procedural) : une entree par tuile de biome. Span = plus grande dimension XZ (m), Top = dessus de l'ilot au-dessus du bas
+-- de la boite (m) ; manifest_bateau.json, ids Approved dans ids_bateau.json.
+Assets.Islets = {}
+for key, v in pairs({
+	sand = { Id = 132028490704421, Span = 4.63, Top = 3.214 },
+	grass = { Id = 98714702367910, Span = 4.55, Top = 3.214 },
+	ice = { Id = 83679392883095, Span = 4.618, Top = 3.214 },
+	water = { Id = 105722262923446, Span = 4.643, Top = 3.214 },
+}) do
+	Assets.Islets[key] = v
 end
 
 -- Enclos-diorama d'un biome (Assets.PenBiome) pour un niveau d'habitat 1 a 9 : 3 apparences (1-3, 4-6, 7-9, REGLES R40).
