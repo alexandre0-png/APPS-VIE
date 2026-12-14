@@ -114,4 +114,21 @@ function Payout.compute(cfg, st, req, now: number)
 	}
 end
 
+-- Applique les multiplicateurs de passes (Boutique : GamePassService.multiplier(player, monnaie, activité)) aux montants.
+-- multiplierFor(currency) -> nombre ; borné à [1, maxMultiplier] ici aussi (défense en profondeur). Réputation jamais multipliée.
+function Payout.applyMultipliers(amounts, multiplierFor, maxMultiplier: number)
+	local out = table.clone(amounts)
+	for _, currency in { "coins", "tokens", "xp" } do
+		local base = amounts[currency]
+		if base and base > 0 then
+			local m = multiplierFor(currency)
+			if type(m) ~= "number" or m ~= m then
+				m = 1
+			end
+			out[currency] = math.floor(base * math.clamp(m, 1, maxMultiplier) + 0.5)
+		end
+	end
+	return out
+end
+
 return Payout
