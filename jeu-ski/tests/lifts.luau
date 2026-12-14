@@ -36,7 +36,7 @@ end
 for _, l in ipairs(all) do
 	if not l.devOnly then
 		-- Ouvertes : seulement celles dont le secteur est construit et validé (Prairie : téléski des Écureuils).
-		local built = l.id == "teleski_ecureuils"
+		local built = l.id == "teleski_ecureuils" or l.id == "tapis_petitpas" or l.id == "tapis_flocon"
 		check(l.id .. (if built then " ouverte (secteur Prairie construit)" else " fermée tant que son secteur n'est pas validé"), (l.enabled == true) == built)
 	end
 end

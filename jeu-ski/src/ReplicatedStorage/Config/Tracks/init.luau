@@ -9,6 +9,8 @@ local defs: { any } = {
 	require(script.VertePrairie),
 	require(script.VerteSousBois),
 	require(script.VerteRetour),
+	require(script.VertePetitPas),
+	require(script.VerteVeillee),
 }
 
 local Tracks: any = {}
