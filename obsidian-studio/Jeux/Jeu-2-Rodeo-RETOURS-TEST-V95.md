@@ -17,3 +17,24 @@ R11. Menu boutique des animaux : pas mal, mais pas de croix pour le quitter. Il 
 R12. Défis de passage de niveau en niveau trop faciles (niveau 1 → 2 trop vite) ; on va trop vite d'île en île : durcir les objectifs.
 R13. S'inspirer du jeu de base via wiki/internet pour ces points (progression, camera, boutique).
 Le mécanisme du jeu « marche globalement bien ».
+
+---
+# Deuxième série de retours (test de la v98, 2026-12-14, 3 captures)
+
+Captures : (1) tutoriel des menus, carte « Carte 3/7 » : l'anneau jaune de mise en évidence est posé sur le compteur de pièces au lieu du bouton Carte (DÉCALAGE vertical/horizontal de l'anneau) ; (2) panneau Missions : se superpose à la barre Roblox du haut, un rectangle gris flou en haut, texte lisible mais mise en page brouillonne, objectifs triviaux (« Capturer 1 animal de l'île 1/1 », « Capturer 6 animaux », « Parcourir 3000 m ») ; (3) écran de fin « CHOC CONTRE UN ANIMAL ! » : le panneau est bleu-gris translucide/fantomatique, texte quasi illisible, le compteur de distance « 486 m » chevauche le compteur de pièces ; piste de falaises orange.
+
+Retours (à traiter tous) :
+S1. Décalage : l'anneau du tutoriel des menus (et tout élément positionné par AbsolutePosition) est décalé ; vérifier l'inset GUI (IgnoreGuiInset, barre Roblox) et le calcul de position pour tous les écrans (PC, téléphone).
+S2. Refonte des menus (disposition, hiérarchie visuelle, lisibilité, aucun recouvrement de la barre Roblox, plus aucun rectangle gris parasite).
+S3. Zone grise avant de relancer : l'écran de fin / rejeu reste gris-translucide ; corriger (le panneau de fin doit être net et opaque, le voile ne reste pas).
+S4. Objectif trop simple : missions et objectifs trop faciles (quotidiennes, niveaux).
+S5. Angle de la caméra toujours pas bon : se recaler sur Rodeo Stampede d'origine (analyser les images de référence du dossier reference-rodeo et le wiki/internet).
+S6. Quand deux animaux s'effleurent on meurt : il faut une zone d'acceptabilité (tolérance de contact, hitbox intérieure plus petite que le modèle, effleurer ne tue pas).
+S7. Les nouveaux animaux arrivent plus tard dans le jeu (décaler encore l'introduction des espèces).
+S8. Meilleur graphisme des animaux (pattes en poteaux, croupes carrées, têtes en blocs : à retravailler).
+S9. Au-dessus des animaux nouveaux (espèces non encore capturées) écrire « NOUVEAU » en rouge.
+S10. Le zèbre va trop vite.
+S11. Un animal déjà capturé : ne pas réécrire « capturé » (une espèce ne se capture qu'une fois), mais ces espèces peuvent apparaître quand même et se poser dessus reste possible (cercle de capture sans annonce ni récompense).
+S12. Se servir du wiki et d'internet pour comprendre le jeu et ses comportements, et tout ré-analyser/adapter.
+S13. Mauvais énervement (colère) des animaux : à refaire d'après le comportement du jeu d'origine.
+S14. Améliorer le graphisme des éléments et du bateau.
