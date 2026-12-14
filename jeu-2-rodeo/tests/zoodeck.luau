@@ -512,12 +512,18 @@ do
 	check("client : RunStarted termine l'animation", client:find("hubState.launch.onRunStarted", 1, true) ~= nil)
 	local server = fs.readFile("src/ServerScriptService/WildRushServer.server.lua")
 	check("serveur : cadrage du zoo par ZooDeck.frame", server:find("ZooDeck.frame(n)", 1, true) ~= nil)
+	-- retours 2 zoo : le serveur donne toutes les variantes possedees (profil serveur, aucun remote en plus)
+	check(
+		"serveur : variantes de chaque enclos via Variants.herdOrder",
+		server:find("entry.VariantIds = Variants.herdOrder(owned, entry.Species)", 1, true) ~= nil
+	)
 	local zoo = fs.readFile("src/StarterPlayer/StarterPlayerScripts/HubZoo.lua")
 	-- retour v95 R9 : promenade dans le rectangle (wanderIn) via le pas a cap lisse wanderStep
 	local hubScene = fs.readFile("src/ReplicatedStorage/WildRush/HubScene.lua")
 	check(
 		"HubZoo : promenade dans le rectangle (wanderStep -> wanderIn)",
-		zoo:find("HubScene.wanderStep(", 1, true) ~= nil and hubScene:find("HubScene.wanderIn(t, seed, r)", 1, true) ~= nil
+		zoo:find("HubScene.wanderStep(", 1, true) ~= nil
+			and hubScene:find("HubScene.wanderIn(t, seed, r)", 1, true) ~= nil
 	)
 end
 

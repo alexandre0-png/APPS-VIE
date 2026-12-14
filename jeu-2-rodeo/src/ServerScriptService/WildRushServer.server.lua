@@ -981,12 +981,14 @@ local function refreshHub(player, run)
 		hub.Building = true
 		hub.Dirty = false
 		local layout = Progress.hubLayout(player)
-		-- enclos : variante la plus rare possedee de chaque espece (retour v95 R9 : les variantes se voient au zoo)
+		-- enclos : TOUTES les variantes possedees de chaque espece (retours 2 zoo ; avant : la plus rare seulement, v95 R9),
+		-- lues dans le profil serveur (aucun champ ni remote en plus) ; VariantId = premier animal (base ou la moins rare).
 		local owned = (DataService.data(player) or {}).Variants
 		for _, entry in ipairs(layout and layout.Entries or {}) do
 			if type(entry) == "table" and type(entry.Species) == "string" then
 				local best = Variants.bestOwned(owned, entry.Species)
-				entry.VariantId = best and best.Id or nil
+				entry.VariantIds = Variants.herdOrder(owned, entry.Species)
+				entry.VariantId = entry.VariantIds[1] or (best and best.Id) or nil
 			end
 		end
 		local ok, model =

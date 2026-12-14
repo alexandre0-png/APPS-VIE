@@ -9,6 +9,9 @@
 -- (Assets.Boat / Assets.Cannon / Assets.Ambient), poses sur le plan ZooDeck apres le garde-fou AssetGauge (famille
 -- Structure, taille du plan +-3 %, avant = Assets.ModelFront). Le moindre echec (chargement, gabarit) => version
 -- procedurale ci-dessous, inchangee.
+-- Retours 2 zoo : un enclos par espece avec un animal par variante POSSEDEE (base, puis rarete croissante ; plan pur
+-- ZooHerd : au plus 6, cellules sans chevauchement, budget de pieces d'animaux, rigs pour les plus proches), etiquette
+-- discrete par animal (nom de la variante) et panneau « ESPECE Nv.x / variantes n/m +k ».
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
@@ -17,12 +20,14 @@ local Hub = require(WildRush:WaitForChild("Hub"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local ModelFactory = require(script.Parent:WaitForChild("ModelFactory"))
 local AssetLoader = require(script.Parent:WaitForChild("AssetLoader"))
+local AnimalRig = require(script.Parent:WaitForChild("AnimalRig"))
 local Assets = require(WildRush:WaitForChild("Assets"))
 local HubScene = require(WildRush:WaitForChild("HubScene"))
 local ZooDeck = require(WildRush:WaitForChild("ZooDeck"))
 local AssetGauge = require(WildRush:WaitForChild("AssetGauge"))
 local SeatPose = require(WildRush:WaitForChild("SeatPose"))
 local PartColor = require(WildRush:WaitForChild("PartColor"))
+local ZooHerd = require(WildRush:WaitForChild("ZooHerd"))
 
 local BoatFactory = {}
 
@@ -185,7 +190,8 @@ end
 
 -- Animal du zoo (audit final E9) : modele APPROUVE de l'espece s'il existe (garde-fou Animal, longueur <= enclos - 6),
 -- sinon forme procedurale de son archetype. Retour : modele, demi-longueur (plus grande demi-dimension horizontale).
--- variant (optionnel, retour v95 R9) : variante affichee dans l'enclos (la plus rare possedee), recoloree comme en course.
+-- variant (optionnel, retour v95 R9) : variante affichee dans l'enclos, recoloree comme en course. Retour en plus : rayon
+-- au sol (pivot compris) pour les enclos a plusieurs animaux (ZooHerd).
 function BoatFactory.zooAnimal(species: string, variant)
 	local id = Assets.Animals[species]
 	local model = id
@@ -197,6 +203,7 @@ function BoatFactory.zooAnimal(species: string, variant)
 	if model then
 		model.Name = species
 		model:SetAttribute("AnimalName", species)
+		model:SetAttribute("ZooSource", "approved") -- modele approuve : seul candidat a l'articulation (AnimalRig)
 		if variant then
 			pcall(AssetLoader.applyVariant, model, species, variant)
 		end
@@ -209,14 +216,28 @@ function BoatFactory.zooAnimal(species: string, variant)
 		)
 		model.Name = species
 		model:SetAttribute("AnimalName", species)
+		model:SetAttribute("ZooSource", "procedural")
 		if variant then
 			pcall(AssetLoader.markVariant, model, variant)
 		end
 	end
 	local b = AssetLoader.bounds(model)
 	local halfLength = b and math.max(b.sx, b.sz) / 2 or 0
+	-- rayon au sol (retours 2 zoo) : distance du pivot au coin le plus loin de la boite, en XZ ; l'animal tourne sur place
+	-- autour de son pivot : c'est ce disque qui ne doit jamais toucher un voisin ni la cloture.
+	local radius = halfLength
+	if b then
+		local okP, pivot = pcall(function()
+			return model:GetPivot().Position
+		end)
+		if okP and pivot then
+			local ex = math.max(math.abs(b[1] - pivot.X), math.abs(b[4] - pivot.X))
+			local ez = math.max(math.abs(b[3] - pivot.Z), math.abs(b[6] - pivot.Z))
+			radius = math.max(math.sqrt(ex * ex + ez * ez), halfLength)
+		end
+	end
 	model:SetAttribute("HubWanderHalf", HubScene.wanderHalfFor(halfLength)) -- ancien carre (compatibilite)
-	return model, halfLength
+	return model, halfLength, radius
 end
 
 local function penText(kind, entry, meta)
@@ -264,15 +285,22 @@ function BoatFactory.buildPen(parent, center: Vector3, entry, slot: number)
 		label(pen, parts.Sign, text, color)
 	end
 	pen.Parent = parent
+	local herd = nil
 	if meta.Kind == "animal" then
-		local animal, halfLength = BoatFactory.zooAnimal(entry.Species, Variants.get(entry.VariantId))
-		local rect, floor
+		-- retours 2 zoo : toutes les variantes possedees dans l'enclos ; ici le PREMIER animal (base, ou la moins rare),
+		-- pose comme avant ; les autres sont ajoutes par BoatFactory.growHerds (budget de pieces de toute la scene).
+		local ids, owned = BoatFactory.herdIds(entry)
+		local animal, halfLength, radius = BoatFactory.zooAnimal(entry.Species, Variants.get(ids[1]))
+		local rect, floor, region
 		if art then
 			rect = ZooDeck.penArtWander(halfLength, scale)
 			floor = rect.y -- dessus du sol du diorama
+			local half = math.max(ZooDeck.PenArt.Fence * scale - ZooDeck.FenceMargin, 0) -- corps dans la cloture
+			region = { cx = 0, cz = 0, hx = half, hz = half }
 		else
 			rect = ZooDeck.wanderRect(meta.Level, halfLength)
 			floor = 0.6 -- sol procedural (epaisseur 0,6)
+			region = ZooDeck.wanderRect(meta.Level, 0) -- corps dans la cloture, hors abri
 		end
 		local base = center + Vector3.new(rect.cx, floor, rect.cz)
 		animal:PivotTo(CFrame.new(base))
@@ -281,9 +309,231 @@ function BoatFactory.buildPen(parent, center: Vector3, entry, slot: number)
 		animal:SetAttribute("HubSeed", slot)
 		animal:SetAttribute("HubWanderHX", rect.hx)
 		animal:SetAttribute("HubWanderHZ", rect.hz)
+		animal:SetAttribute("HubSlot", slot)
+		animal:SetAttribute("HerdRadius", radius)
 		animal.Parent = parent
+		herd = {
+			Pen = pen,
+			Entry = entry,
+			Slot = slot,
+			Center = center,
+			Floor = floor,
+			Region = region,
+			Radius = radius,
+			Ids = ids,
+			Owned = owned,
+			Animals = { animal },
+			Level = meta.Label,
+		}
 	end
-	return pen, meta
+	return pen, meta, herd
+end
+
+-- Variantes a montrer dans l'enclos d'une espece capturee (ordre Variants.herdOrder, fourni par le serveur dans
+-- entry.VariantIds) : ids valides de cette espece, sans doublon. Rien de valide => la variante de l'entree (ancien
+-- VariantId), sinon la base. Retour : ids (>= 1), nombre de variantes possedees (compteur du panneau).
+function BoatFactory.herdIds(entry)
+	local out, seen = {}, {}
+	local species = type(entry) == "table" and entry.Species or nil
+	for _, id in ipairs(type(entry) == "table" and type(entry.VariantIds) == "table" and entry.VariantIds or {}) do
+		local v = Variants.get(id)
+		if v and v.Species == species and not seen[id] then
+			seen[id] = true
+			table.insert(out, id)
+		end
+	end
+	local owned = #out
+	if owned == 0 then
+		local v = Variants.get(type(entry) == "table" and entry.VariantId or nil)
+		table.insert(out, (v and v.Species == species) and v.Id or Variants.baseId(tostring(species)))
+	end
+	return out, owned
+end
+
+local function partCountOf(model): number
+	local n = 0
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Reduit un animal du facteur f (Model:ScaleTo, pivot fixe) ; vrai si la taille horizontale a bien suivi (sinon l'appelant
+-- garde les animaux a l'echelle 1, donc moins nombreux). Remplacable par les tests (le faux moteur n'a pas ScaleTo).
+function BoatFactory.scaleAnimal(model, f: number): boolean
+	if math.abs(f - 1) < 1e-4 then
+		return true
+	end
+	local before = AssetLoader.bounds(model)
+	local ok = pcall(function()
+		model:ScaleTo(model:GetScale() * f)
+	end)
+	local after = AssetLoader.bounds(model)
+	if not (ok and before and after) then
+		return false
+	end
+	return math.max(after.sx, after.sz) <= math.max(before.sx, before.sz) * f * 1.02 + 0.01
+end
+
+-- Articulation d'un animal du zoo (AnimalRig, modeles approuves seulement) ; remplacable par les tests.
+function BoatFactory.rigAnimal(model, species: string): boolean
+	local ok, joints = pcall(AnimalRig.build, model, species)
+	return ok and type(joints) == "number" and joints > 0
+end
+
+-- Etiquette discrete au-dessus d'un animal (nom de sa variante) : BillboardGui en studs (rapetisse avec la distance),
+-- visible de pres (ZooHerd.LabelMaxDistance), jamais par-dessus le decor ; aucune piece en plus.
+local function herdLabel(animal, text: string)
+	local adornee, best = nil, -1
+	for _, d in ipairs(animal:GetDescendants()) do
+		if d:IsA("BasePart") then
+			local v = d.Size.X * d.Size.Y * d.Size.Z
+			if v > best then
+				adornee, best = d, v
+			end
+		end
+	end
+	if not adornee then
+		return
+	end
+	local b = AssetLoader.bounds(animal)
+	local up = b and (b[5] - adornee.Position.Y + 0.7) or 3
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "HerdLabel"
+	gui.Size = UDim2.new(5, 0, 0.8, 0)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, up, 0)
+	gui.AlwaysOnTop = false
+	gui.LightInfluence = 0
+	gui.MaxDistance = ZooHerd.LabelMaxDistance
+	gui.Adornee = adornee
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.new(1, 0, 1, 0)
+	t.BackgroundTransparency = 1
+	t.Font = Enum.Font.GothamMedium
+	t.TextScaled = true
+	t.Text = text
+	t.TextColor3 = Color3.fromRGB(250, 246, 236)
+	t.TextTransparency = 0.15
+	t.TextStrokeTransparency = 0.6
+	t.Parent = gui
+	gui.Parent = animal
+end
+
+local function placeHerdAnimal(animal, herd, cell, j: number, scale: number)
+	animal:SetAttribute("HerdRadius", herd.Radius * scale) -- rayon au sol reduit (separation verifiable)
+	local base = herd.Center + Vector3.new(cell.x, herd.Floor, cell.z)
+	animal:PivotTo(CFrame.new(base))
+	animal:SetAttribute("HubPen", base)
+	animal:SetAttribute("HubSeed", herd.Slot * 10 + j) -- graine propre : chaque animal a sa promenade
+	animal:SetAttribute("HubWanderHX", cell.hx)
+	animal:SetAttribute("HubWanderHZ", cell.hz)
+	animal:SetAttribute("HubSlot", herd.Slot)
+end
+
+-- Ajoute les autres variantes possedees dans chaque enclos (retours 2 zoo). Bornes : ZooHerd.MaxPerPen par enclos, place
+-- (cellules sans chevauchement, echelle >= ZooHerd.MinScale), budget de pieces d'animaux de toute la scene
+-- (ZooHerd.AnimalPartBudget, reparti tour par tour) ; les plus proches de la camera sont articules (ZooHerd.RigMax).
+-- herds = infos de buildPen ; cam = point camera (repere monde, XZ). Retour : animaux, pieces d'animaux, articules.
+function BoatFactory.growHerds(parent, herds, cam)
+	local asks = {}
+	for i, h in ipairs(herds) do
+		local first = h.Animals[1]
+		local want = math.min(#h.Ids, ZooHerd.MaxPerPen)
+		local k = want >= 2 and ZooHerd.fit(want, h.Radius, h.Region) or 1
+		asks[i] = { Want = k, Cost = partCountOf(first) }
+	end
+	local counts = ZooHerd.allocate(asks, ZooHerd.AnimalPartBudget)
+	local actual = 0 -- pieces reelles posees : les premiers animaux d'abord (toujours gardes), puis les autres
+	for _, a in ipairs(asks) do
+		actual += a.Cost
+	end
+	local total = 0
+	for i, h in ipairs(herds) do
+		local k = counts[i]
+		local species = h.Entry.Species
+		if k >= 2 then
+			local plan = ZooHerd.layout(k, h.Radius, h.Region)
+			local first = h.Animals[1]
+			if not BoatFactory.scaleAnimal(first, plan.Scale) then
+				-- reduction impossible : echelle 1, donc moins d'animaux (jamais de chevauchement)
+				k = ZooHerd.fit(k, h.Radius, h.Region, 1)
+				plan = ZooHerd.layout(k, h.Radius, h.Region, 1)
+			end
+			if k >= 2 then
+				placeHerdAnimal(first, h, plan.Cells[1], 1, plan.Scale)
+				for j = 2, k do
+					local okA, animal = pcall(BoatFactory.zooAnimal, species, Variants.get(h.Ids[j]))
+					animal = okA and animal or nil
+					local cost = animal and partCountOf(animal) or 0
+					if not animal or actual + cost > ZooHerd.AnimalPartBudget then
+						-- jamais au-dela du budget (le cout reel peut differer du premier animal : modele manquant)
+						if animal then
+							animal:Destroy()
+						end
+						break
+					end
+					if not BoatFactory.scaleAnimal(animal, plan.Scale) then
+						animal:Destroy()
+						break
+					end
+					actual += cost
+					placeHerdAnimal(animal, h, plan.Cells[j], j, plan.Scale)
+					animal.Parent = parent
+					table.insert(h.Animals, animal)
+				end
+			end
+		end
+		for j, animal in ipairs(h.Animals) do
+			local v = Variants.get(h.Ids[j])
+			herdLabel(animal, v and v.Name or tostring(species))
+		end
+		total += #h.Animals
+		local shown = #h.Animals
+		local _, variantsTotal = Variants.ownedCount({}, species)
+		local hidden = math.max(h.Owned - shown, 0)
+		h.Pen:SetAttribute("HerdShown", shown)
+		h.Pen:SetAttribute("HerdHidden", hidden)
+		h.Pen:SetAttribute("VariantsOwned", h.Owned)
+		h.Pen:SetAttribute("VariantsTotal", variantsTotal)
+		h.Pen:SetAttribute("HerdIds", table.concat(h.Ids, ",", 1, shown))
+		local gui = h.Pen:FindFirstChild("PenLabel")
+		local textLabel = gui and gui:FindFirstChildOfClass("TextLabel")
+		if textLabel then
+			local cfg = AnimalConfig.Animals[species]
+			textLabel.Text =
+				ZooHerd.signText(cfg and cfg.DisplayName or tostring(species), h.Level, h.Owned, variantsTotal, hidden)
+			gui.Size = UDim2.new(7, 0, 2.6, 0) -- deux lignes : espece + niveau, compteur de variantes
+		end
+	end
+	-- pieces reelles (les animaux poses peuvent differer de l'estimation)
+	local parts, points, all = 0, {}, {}
+	for _, h in ipairs(herds) do
+		for _, animal in ipairs(h.Animals) do
+			parts += partCountOf(animal)
+			local p = animal:GetAttribute("HubPen")
+			table.insert(points, { x = p and p.X or 0, z = p and p.Z or 0 })
+			table.insert(all, { Model = animal, Species = h.Entry.Species })
+		end
+	end
+	-- articulation : les ZooHerd.RigMax animaux approuves les plus proches de la camera ; les autres gardent une pose figee
+	local candidates, candPoints = {}, {}
+	for i, a in ipairs(all) do
+		if a.Model:GetAttribute("ZooSource") == "approved" then
+			table.insert(candidates, a)
+			table.insert(candPoints, points[i])
+		end
+	end
+	local rigged = 0
+	for i in pairs(ZooHerd.rigPick(candPoints, cam, ZooHerd.RigMax)) do
+		local a = candidates[i]
+		if BoatFactory.rigAnimal(a.Model, a.Species) then
+			a.Model:SetAttribute("ZooRig", true)
+			rigged += 1
+		end
+	end
+	return total, parts, rigged
 end
 
 -- MODELES BLENDER APPROUVES (lot bateau V5) ---------------------------------------------------------------------------
@@ -641,15 +891,31 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 	end
 
 	local free = 0
+	local herds = {}
 	for i = 1, slots do
 		local e = i <= penCount and list[i] or nil
 		local ox, oz = ZooDeck.penCenter(i)
-		local _, meta = BoatFactory.buildPen(model, base + Vector3.new(ox, 0, oz), e, i)
+		local _, meta, herd = BoatFactory.buildPen(model, base + Vector3.new(ox, 0, oz), e, i)
 		if meta.Kind == "free" then
 			free += 1
 		end
+		if herd then
+			table.insert(herds, herd)
+		end
 	end
 	model:SetAttribute("FreePens", free)
+	-- retours 2 zoo : toutes les variantes possedees de chaque espece dans son enclos (bornes : ZooHerd)
+	local cam = ZooHerd.cameraPoint(ZooDeck.frame(penCount))
+	local okHerd, animals, animalParts, rigs =
+		pcall(BoatFactory.growHerds, model, herds, { x = base.X + cam.x, z = base.Z + cam.z })
+	if not okHerd then
+		warn("[WildRush] enclos a variantes en erreur (premiers animaux gardes) :", animals)
+		animals, animalParts, rigs = #herds, -1, 0
+	end
+	model:SetAttribute("ZooAnimals", animals)
+	model:SetAttribute("AnimalParts", animalParts)
+	model:SetAttribute("AnimalBudget", ZooHerd.AnimalPartBudget)
+	model:SetAttribute("ZooRigs", rigs)
 	-- pieces de la scene (hors animaux et visiteurs, modeles approuves) : comparees au budget ZooDeck ([HubDiag])
 	local partCount = 0
 	local scene = { BoatHull = true, LaunchCannon = true, Sky = true, Pen = true, DeckProps = true, Backdrop = true }
