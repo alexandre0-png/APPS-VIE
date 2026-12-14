@@ -41,6 +41,15 @@ Suivis par `H.known` dans `tests/qa_integration.luau` (affichés à chaque exéc
 | ~~faible~~ corrigé 94ec398 | Boutique | txId de remboursement : GUID unique entre serveurs |
 | ~~faible~~ corrigé 5828a3d | Glisse | Mode dégradé : closeWindow à l'arrivée |
 
+### Tour 2 (2026-12-14, sur d5ca03c2) — aucun critique
+| Sév. | Session | Défaut |
+|---|---|---|
+| élevée (latente : pas encore d'appelant) | Économie | `Progression.reportActivity` : état anti-farm non réservé de façon atomique (Multipliers peut céder la main) → deux rapports simultanés : exploration / first_time payés deux fois |
+| moyenne | Économie | `seenC` plein (400, ids de match) : firstOnContent reversé indéfiniment, hors plafond |
+| moyenne | Économie | Succès partiel des grants (`race` / `first_time`) : premières fois ou gains d'activité perdus (suivi H.known) |
+| faible | Économie | txId `:ft` tronqué à 58 car. ; jalons en attente non repris à la connexion ; `pb` accepté pour toutes les activités |
+| ~~faible~~ corrigé 73e06cd | Glisse | Échec de chargement des pistes visible au démarrage |
+
 ## Systèmes et statuts (cadrage initial)
 Jalon Phase 1 : Jalon Phase 1 = prototype de glisse jouable (une piste, ski, snowboard, caméra, commandes PC/mobile/manette, chrono, chute) pour valider les sensations avant de construire la montagne.
 
