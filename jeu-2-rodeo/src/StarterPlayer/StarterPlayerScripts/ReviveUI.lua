@@ -91,7 +91,7 @@ function ReviveUI.new(gui, deps)
 	frame.Position = UDim2.new(0.5, 0, 0.6, 0)
 	frame.Size = UDim2.new(0, 400, 0, 260)
 	frame.BackgroundColor3 = UiKit.rgb(Theme.Palette.GuidePurple)
-	frame.BackgroundTransparency = 0.08
+	frame.BackgroundTransparency = 0 -- retour v98 S3 : panneau plein, jamais translucide
 	frame.Visible = false
 	frame.ZIndex = 20
 	frame.Parent = gui
@@ -177,7 +177,10 @@ function ReviveUI:SetBackdrop(on)
 		TweenService:Create(self.blur, info, { Size = 0 }):Play()
 		task.delay(0.25, function()
 			if self.blurToken == token then
+				-- etat final force (retour v98 S3) : voile et flou retires meme si leurs tweens ont ete interrompus
+				self.veil.BackgroundTransparency = 1
 				self.veil.Visible = false
+				self.blur.Size = 0
 				self.blur.Enabled = false
 			end
 		end)

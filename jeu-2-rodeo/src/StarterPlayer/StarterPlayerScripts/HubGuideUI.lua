@@ -23,7 +23,8 @@ local function applyRect(obj, r)
 	obj.Size = UDim2.fromOffset(r.w, r.h)
 end
 
--- deps = { getTarget = fn(id) -> GuiObject?, onSeen = fn(flag), getTop = fn() -> number (barre Roblox) }
+-- deps = { getTarget = fn(id) -> GuiObject?, onSeen = fn(flag), getTop = fn() -> number (zone sure du haut),
+--   getGuiInset = fn() -> number? (GuiService:GetGuiInset().Y : decalage d'AbsolutePosition) }
 function HubGuideUI.new(gui, deps)
 	local self = setmetatable({ gui = gui, deps = deps or {}, flags = nil, intro = nil, pulseOn = nil }, HubGuideUI)
 	-- tracker : pastille sombre, texte blanc >= 16 px, sans clic
@@ -75,10 +76,13 @@ function HubGuideUI.new(gui, deps)
 		self:_advance("next")
 	end)
 	ZStack.watch(veil)
-	-- pulsation : epaisseur et transparence du contour jaune du bouton utile
+	-- pulsation : epaisseur et transparence du contour jaune du bouton utile ; carte ouverte : anneau recale
 	self.pulse = nil
 	pcall(function()
 		RunService.Heartbeat:Connect(function()
+			if self.veil.Visible and self.current then
+				pcall(self._place, self)
+			end
 			if self.pulse and self.pulse.Parent then
 				local k = (math.sin(os.clock() * 5) + 1) / 2
 				self.pulse.Thickness = 2 + 3 * k
@@ -146,19 +150,69 @@ function HubGuideUI:IsOpen()
 	return self.veil.Visible
 end
 
-function HubGuideUI:_showCard(title, text, count, nextLabel, skipVisible, targetId)
-	local view = self.gui.AbsoluteSize
+-- Rectangle de la cible dans le repere du voile (HubGuide.localRect : AbsolutePosition est mesure sous la barre
+-- Roblox ; le voile donne l'origine reelle). nil si la cible est absente ou cachee.
+function HubGuideUI:_targetRect(targetId)
 	local target = targetId and self.deps.getTarget and self.deps.getTarget(targetId) or nil
-	local tr = nil
-	if target and target.Visible ~= false then
-		local p, s = target.AbsolutePosition, target.AbsoluteSize
-		if p and s then
-			tr = { x = p.X, y = p.Y, w = s.X, h = s.Y, right = p.X + s.X, bottom = p.Y + s.Y }
-		end
+	if not target or target.Visible == false then
+		return nil
 	end
+	local ok, r = pcall(function()
+		local ignore = false
+		pcall(function()
+			ignore = self.gui.IgnoreGuiInset == true
+		end)
+		-- inset EXPLICITE (GuiService:GetGuiInset, la valeur dont AbsolutePosition est decale) ; sans lui, origine
+		-- mesuree du voile (AbsolutePosition du calque plein ecran)
+		local inset = self.deps.getGuiInset and self.deps.getGuiInset() or nil
+		local origin = nil
+		if inset == nil then
+			pcall(function()
+				origin = self.veil.AbsolutePosition
+			end)
+			if origin == nil and self.deps.getTop then
+				inset = self.deps.getTop() -- dernier repli : zone sure du haut (barre Roblox)
+			end
+		end
+		return HubGuide.localRect(target.AbsolutePosition, target.AbsoluteSize, origin, inset, ignore)
+	end)
+	return ok and r or nil
+end
+
+-- Place la carte et l'anneau d'apres la position COURANTE de la cible. Rappele a chaque image tant que la carte est
+-- ouverte (fin de mise en page, animation d'ouverture, rotation, redimensionnement) : jamais de coordonnees figees.
+function HubGuideUI:_place()
+	local c = self.current
+	if not c then
+		return
+	end
+	local view = self.gui.AbsoluteSize
+	local tr = self:_targetRect(c.targetId)
+	local key = view and string.format("%d,%d", view.X, view.Y) or ""
+	if tr then
+		key ..= string.format("|%d,%d,%d,%d", tr.x, tr.y, tr.w, tr.h)
+	end
+	if key == self.placedKey then
+		return
+	end
+	self.placedKey = key
 	local top = self.deps.getTop and self.deps.getTop() or 0
 	local L = HubGuide.cardRect(view.X, view.Y, top, tr)
 	applyRect(self.card, L.Card)
+	local function rel(r)
+		return { x = r.x - L.Card.x, y = r.y - L.Card.y, w = r.w, h = r.h }
+	end
+	applyRect(self.next, rel(L.Next))
+	applyRect(self.skip, rel(L.Skip))
+	if tr then
+		self.ring.Visible = true
+		applyRect(self.ring, HubGuide.ringRect(tr, 6))
+	else
+		self.ring.Visible = false
+	end
+end
+
+function HubGuideUI:_showCard(title, text, count, nextLabel, skipVisible, targetId)
 	local m = 12
 	self.cardTitle.Position = UDim2.fromOffset(m, 8)
 	self.cardTitle.Size = UDim2.new(1, -2 * m - 60, 0, 32)
@@ -169,19 +223,11 @@ function HubGuideUI:_showCard(title, text, count, nextLabel, skipVisible, target
 	self.cardText.Position = UDim2.fromOffset(m, 44)
 	self.cardText.Size = UDim2.new(1, -2 * m, 1, -(44 + 44 + 2 * m))
 	self.cardText.Text = text
-	local function rel(r)
-		return { x = r.x - L.Card.x, y = r.y - L.Card.y, w = r.w, h = r.h }
-	end
-	applyRect(self.next, rel(L.Next))
-	applyRect(self.skip, rel(L.Skip))
 	self.next.Text = nextLabel
 	self.skip.Visible = skipVisible
-	if tr then
-		self.ring.Visible = true
-		applyRect(self.ring, { x = tr.x - 6, y = tr.y - 6, w = tr.w + 12, h = tr.h + 12 })
-	else
-		self.ring.Visible = false
-	end
+	self.current = { targetId = targetId }
+	self.placedKey = nil
+	self:_place()
 	self.veil.Visible = true
 	self.help.Visible = false
 	ZStack.fix(self.veil)
@@ -240,6 +286,7 @@ end
 function HubGuideUI:Close()
 	self.veil.Visible = false
 	self.intro = nil
+	self.current = nil
 end
 
 -- Appele par le client a chaque synchronisation du bateau : propose l'accueil si le drapeau serveur dit « pas vu ».

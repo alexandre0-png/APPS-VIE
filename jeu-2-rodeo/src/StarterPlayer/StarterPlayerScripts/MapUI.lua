@@ -142,7 +142,7 @@ end
 -- Taille et position de l'ecran et de ses blocs, selon la taille de l'ecran (MapModel.layout, pur).
 function MapUI:Layout()
 	local size = self.gui.AbsoluteSize
-	local L = MapModel.layout(size.X, size.Y)
+	local L = MapModel.layout(size.X, size.Y, UiKit.insets().top) -- jamais sur la barre Roblox (v98 S2)
 	self.layoutInfo = L
 	local screen = self.screen
 	screen.Position = UDim2.fromOffset(L.PanelX, L.PanelY)

@@ -1688,6 +1688,44 @@ do
 				"client : accueil des menus montre au bateau (1re carte « Jouer »)",
 				shown and cardTitle and cardTitle.Text == "Jouer"
 			)
+			-- retour v98 S1 : anneau sur la cible, dans le repere du voile (AbsolutePosition mesure SOUS la barre Roblox).
+			-- Faux Instances : barre de 58 px ; le bouton JOUER est a y = 400 a l'ecran, donc AbsolutePosition.Y = 342 et le
+			-- voile (plein ecran, IgnoreGuiInset) a AbsolutePosition.Y = -58. L'ancien calcul posait l'anneau 58 px trop haut.
+			-- La cible bouge ensuite (fin d'animation / rotation) : l'anneau suit a l'image suivante.
+			do
+				local play = gui:FindFirstChild("Play")
+				local ring = veil and veil:FindFirstChild("TargetRing")
+				rawget(play, "_props").AbsolutePosition = roblox.Vector2.new(100, 400 - 58)
+				rawget(play, "_props").AbsoluteSize = roblox.Vector2.new(200, 60)
+				rawget(veil, "_props").AbsolutePosition = roblox.Vector2.new(0, -58)
+				advance(0.05)
+				check(
+					"S1 : anneau du guide cale sur JOUER (y local 400 - 6, pas 342 - 6), inset 58 px",
+					ring ~= nil
+						and ring.Visible == true
+						and ring.Position.Y.Offset == 394
+						and ring.Position.X.Offset == 94
+						and ring.Size.X.Offset == 212
+						and ring.Size.Y.Offset == 72
+				)
+				rawget(play, "_props").AbsolutePosition = roblox.Vector2.new(140, 300 - 58)
+				advance(0.05)
+				check(
+					"S1 : la cible bouge -> l'anneau suit (recalcul a chaque image)",
+					ring.Position.Y.Offset == 294 and ring.Position.X.Offset == 134
+				)
+				local card = veil:FindFirstChild("GuideCard")
+				local cr = {
+					x = card.Position.X.Offset,
+					y = card.Position.Y.Offset,
+					w = card.Size.X.Offset,
+					h = card.Size.Y.Offset,
+				}
+				check(
+					"S1 : carte jamais sur la cible",
+					not (cr.x < 340 and 140 < cr.x + cr.w and cr.y < 360 and 300 < cr.y + cr.h)
+				)
+			end
 			if shown then
 				veil:FindFirstChild("GuideSkip", true).Activated:Fire()
 				advance(0.1)
@@ -2736,7 +2774,45 @@ do
 				"fin : total de pieces du Breakdown",
 				es.Coins.Text:find("%+170") ~= nil and es.Coins.Text:find("1\u{00A0}500") ~= nil
 			)
-			advance(0.4)
+			-- retour v98 S3 : panneau de fin opaque et net, contenu DEVANT le fond (ZIndex Global), etat final force meme si le
+			-- tween d'ouverture est interrompu (le faux TweenService ne joue jamais rien : cas d'un tween annule)
+			do
+				local below = 0
+				local function walk(node)
+					for _, d in ipairs(node:GetChildren()) do
+						if
+							d.ClassName == "TextLabel"
+							or d.ClassName == "TextButton"
+							or d.ClassName == "Frame"
+							or d.ClassName == "ScrollingFrame"
+						then
+							if d.ZIndex <= es.ZIndex then
+								below += 1
+							end
+						end
+						walk(d)
+					end
+				end
+				walk(es)
+				check("S3 : fin : fond plein (BackgroundTransparency 0)", es.BackgroundTransparency == 0)
+				check("S3 : fin : titres, lignes et boutons devant le fond (ZIndex > panneau)", below == 0)
+				advance(0.3)
+				local sc = es:FindFirstChild("OpenScale")
+				check(
+					"S3 : fin : animation interrompue -> etat final force (echelle 1, opaque)",
+					sc ~= nil and sc.Scale == 1 and es.BackgroundTransparency == 0
+				)
+				check(
+					"S3 : fin : distance et pieces du HUD cachees (plus de chevauchement en haut a gauche)",
+					gui:FindFirstChild("Distance").Visible == false and gui:FindFirstChild("Coins").Visible == false
+				)
+				check(
+					"S3 : fin : REJOUER et RETOUR AU ZOO visibles et cliquables",
+					es.EndRetry.Visible ~= false and es.EndHub.Visible ~= false and es.EndRetry.ZIndex > es.ZIndex
+				)
+				check("S3 : fin : panneau sous la barre Roblox (58 px)", es.Position.Y.Offset >= 58)
+			end
+			advance(0.1)
 			local mid = es.Stats:GetChildren()
 			local midDistance = nil
 			for _, row in ipairs(mid) do

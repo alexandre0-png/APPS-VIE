@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local Theme = require(WildRush:WaitForChild("Theme"))
 local ZStack = require(WildRush:WaitForChild("ZStack")) -- titre et croix au-dessus du panneau (ZIndex Global)
+local HudLayout = require(WildRush:WaitForChild("HudLayout")) -- zone sure commune des panneaux (retour v98 S2)
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
 local Variants = require(WildRush:WaitForChild("Variants"))
@@ -82,16 +83,11 @@ function HubPanel:IsOpen()
 	return self.mode ~= nil
 end
 
--- Portrait : presque plein ecran ; paysage : centre.
+-- Zone sure commune (HudLayout.panel, retour v98 S2) : sous la barre Roblox ; portrait presque plein ecran, paysage centre.
 function HubPanel:Layout()
 	local size = self.gui.AbsoluteSize
-	if size.X < size.Y then
-		self.panel.Position = UDim2.new(0.03, 0, 0.08, 0)
-		self.panel.Size = UDim2.new(0.94, 0, 0.84, 0)
-	else
-		self.panel.Position = UDim2.new(0.2, 0, 0.1, 0)
-		self.panel.Size = UDim2.new(0.6, 0, 0.8, 0)
-	end
+	local P = HudLayout.panel(size.X, size.Y, UiKit.insets(), { frac = 0.62, maxW = 760, maxH = 680 })
+	UiKit.place(self.panel, P)
 end
 
 function HubPanel:Clear()

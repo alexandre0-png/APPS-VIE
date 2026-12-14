@@ -17,6 +17,7 @@ local AlbumModel = require(WildRush:WaitForChild("AlbumModel"))
 local ShopPreview = require(WildRush:WaitForChild("ShopPreview"))
 local VariantPalette = require(WildRush:WaitForChild("VariantPalette"))
 local Theme = require(WildRush:WaitForChild("Theme"))
+local HudLayout = require(WildRush:WaitForChild("HudLayout")) -- zone sure commune (retour v98 S2)
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 
 local AlbumUI = {}
@@ -284,10 +285,9 @@ function AlbumUI:Layout()
 	local size = self.gui.AbsoluteSize
 	local w, h = size.X, size.Y
 	local portrait = w < h
-	local pw = portrait and math.floor(w * 0.96) or math.min(math.floor(w * 0.72), 980)
-	local ph = math.floor(h * (portrait and 0.84 or 0.86))
-	local px, py = math.floor((w - pw) / 2), math.max(64, math.floor((h - ph) / 2) + 20)
-	ph = math.min(ph, h - py - 8)
+	-- zone sure commune (HudLayout.panel, retour v98 S2) : sous la barre Roblox (inset reel, plus de 64 px en dur)
+	local P = HudLayout.panel(w, h, UiKit.insets(), { frac = portrait and 1 or 0.72, maxW = 980, maxH = 900 })
+	local pw, ph, px, py = P.w, P.h, P.x, P.y
 	self.panel.Position = UDim2.fromOffset(px, py)
 	self.panel.Size = UDim2.fromOffset(pw, ph)
 	local m = 12

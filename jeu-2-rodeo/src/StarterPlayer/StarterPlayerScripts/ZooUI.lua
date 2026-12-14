@@ -382,13 +382,23 @@ function ZooUI:IsOpen()
 	return self.open
 end
 
+-- Zone sure (retour v98 S2) : UiKit.insets (barre Roblox reelle) ; module charge sans attente (ZooUI peut etre charge
+-- seul, sans UiKit a cote) ; repli 58 px (barre Roblox par defaut).
+local function safeInsets()
+	local ok, res = pcall(function()
+		local mod = script.Parent and script.Parent:FindFirstChild("UiKit")
+		return mod and require(mod).insets() or nil
+	end)
+	return (ok and type(res) == "table") and res or { top = 58 }
+end
+
 -- Panneau du bas (HudLayout.bottomSheet, pur) : la scene 3D du zoo reste visible au-dessus.
 function ZooUI:Layout()
 	local size = self.gui and self.gui.AbsoluteSize
 	if not size then
 		return
 	end
-	local r = HudLayout.bottomSheet(size.X, size.Y, { top = 58 }, self.detail and 0.62 or 0.5)
+	local r = HudLayout.bottomSheet(size.X, size.Y, safeInsets(), self.detail and 0.62 or 0.5) -- inset reel (v98 S2)
 	self.root.Position = UDim2.fromOffset(r.x, r.y)
 	self.root.Size = UDim2.fromOffset(r.w, r.h)
 end
