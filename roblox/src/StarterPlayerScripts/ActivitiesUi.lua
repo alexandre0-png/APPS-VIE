@@ -370,9 +370,27 @@ function ActivitiesUi.start(o)
 				local lbl = base:FindFirstChild("ActLabel")
 				local sub = lbl and lbl:FindFirstChild("Sub")
 				local tier = base:GetAttribute("IncTier")
-				local txt = sub and R.incText(state, tier ~= nil and tierName(tier) or nil, base:GetAttribute("IncEnds"), now)
+				local ends = base:GetAttribute("IncEnds")
+				local txt = sub and R.incText(state, tier ~= nil and tierName(tier) or nil, ends, now)
 				if txt and sub.Text ~= txt then
 					sub.Text = txt
+				end
+				-- refonte v3 (« Couveuse ? ») : jauge d'avancement et pastille « prêt » animées ici (R.incView, pur) ; modification LOCALE seulement
+				local v = R.incView and R.incView(nil, state, ends, now, base:GetAttribute("IncDur"))
+				local bar = lbl and lbl:FindFirstChild("Bar")
+				local fill = bar and bar:FindFirstChild("Fill")
+				local badge = lbl and lbl:FindFirstChild("Badge")
+				if v and bar and fill then
+					local show = v.frac ~= nil and v.phase ~= "empty"
+					if bar.Visible ~= show then
+						bar.Visible = show
+					end
+					if show then
+						fill.Size = UDim2.fromScale(v.frac, 1)
+					end
+				end
+				if v and badge and badge.Visible ~= v.badge then
+					badge.Visible = v.badge
 				end
 			end
 		end

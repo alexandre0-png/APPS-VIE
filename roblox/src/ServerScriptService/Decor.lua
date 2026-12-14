@@ -593,9 +593,11 @@ function Decor.plan(G, config, data, deps)
 
 	---------------------------------------------------------------- pose des familles dans l'ordre de priorité
 	local fams = data.families or {}
+	local retired = data.retired or {}
 	for fi, famName in ipairs(data.order or {}) do
 		local f = fams[famName]
-		if f and not isOff(config, famName) then
+		-- refonte v3 : une famille retirée peut garder sa place dans `order` (fi stable = graines de pose des familles suivantes inchangées)
+		if f and not isOff(config, famName) and not retired[famName] then
 			local z = f.zone
 			if z == "hall" then
 				anchorHall(famName, f)

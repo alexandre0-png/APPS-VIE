@@ -69,6 +69,7 @@ return function(env)
 		Enum = setmetatable({}, enumMeta),
 		Instance = { new = newInstance },
 		UDim2 = { fromOffset = function() return {} end, fromScale = function() return {} end },
+		UDim = { new = function() return {} end },
 		ColorSequence = { new = function() return {} end },
 		NumberRange = { new = function() return {} end },
 		NumberSequence = { new = function() return {} end },
@@ -125,17 +126,12 @@ return function(env)
 			T.okReach = false
 		end
 	end
-	for _, p in ipairs(G.portals) do
-		if G.enclosed(p.to.x, p.to.z) or G.enclosed(p.back.x, p.back.z) then
-			T.okReach = false
-		end
-	end
 	for _, b in ipairs(G.bases) do
 		if G.enclosed(b.spawn.x, b.spawn.z) then
 			T.okReach = false
 		end
 	end
-	check("Plumes, arrivées et retours de voyage, spawns des bases : aucun dans une poche", T.okReach)
+	check("Plumes, spawns des bases : aucun dans une poche (voyages rapides retirés : refonte v3)", T.okReach)
 	-- garde-corps des ponts
 	T.woodBridges = 0
 	for _, b in ipairs(Config.Map2.bridges) do
@@ -224,7 +220,7 @@ return function(env)
 	end
 
 	---------------------------------------------------------------- 3. Arène et voyages rapides : rien sous le sol
-	suite("Vague 1 (3) : arène et voyages rapides (étiquettes, drapeaux, panneaux, arrivées au-dessus du sol)")
+	suite("Vague 1 (3) : arène (étiquettes, drapeaux, panneaux au-dessus du sol)")
 	check("MapGeo.raiseAbove : sous le sol + 1 -> relevé à sol + 1 (décalage mesuré) ; au-dessus -> inchangé ; entrées invalides -> inchangé, décalage 0", (function()
 		local a, da = MapGeo.raiseAbove(-2, 0, 1)
 		local b, db = MapGeo.raiseAbove(12, 10, 1)
@@ -233,21 +229,12 @@ return function(env)
 		local _, de = MapGeo.raiseAbove(0 / 0, 0, 1)
 		return a == 1 and da == 3 and b == 12 and db == 0 and c == 5 and dc == 0 and dd == 0 and de == 0 and MapGeo.raiseAbove(9.5, 10) == 11
 	end)())
-	local spots = G.travelSpots()
-	T.okSpots, T.whySpots = #spots == 4 * 3 + #G.homeArches, ""
-	for _, sp in ipairs(spots) do
-		if sp.padY < sp.ground + 0.5 or sp.labelY < sp.ground + 1 or sp.arriveY < sp.ground + 3 or not G.reachable(sp.x, sp.z) or G.waterEdgeDist(sp.x, sp.z, false) < 2 then
-			T.okSpots, T.whySpots = false, T.whySpots .. " " .. sp.name .. "/" .. sp.kind
-		end
-		if sp.ground ~= 0 then
-			T.okSpots, T.whySpots = false, T.whySpots .. " " .. sp.name .. "/" .. sp.kind .. " sur un relief (Main.fastTravel pose à y = 4 fixe)"
-		end
-	end
-	check("Voyages rapides : " .. #spots .. " destinations (pads de la rose, tapis de retour, arrivées, arches de base) : pad, étiquette et arrivée au-dessus du sol local, atteignables, hors de l'eau, sol plat (y = 0)" .. T.whySpots, T.okSpots)
+	check("Voyages rapides retirés (refonte v3) : MapGeo n'expose plus de portails, d'arches de base ni de destinations de voyage", G.portals == nil and G.homeArches == nil and G.travelSpots == nil)
 	T.DD = load("roblox/src/ReplicatedStorage/DecorData.lua", "DecorData")
 	check("Colisée Blender : bas du modèle (y0 = " .. tostring(T.DD.families.arena_colosseum.y0) .. ") au-dessus du sable procédural opaque (dessus 0,27) qui recouvrait son sol et son inscription", T.DD.families.arena_colosseum.y0 >= 0.28)
 	local arenaParts = {}
-	Scenery.arena(T.helpers(arenaParts), {}, Config)
+	T.AG = load("roblox/src/ReplicatedStorage/ArenaGate.lua", "ArenaGate")
+	Scenery.arena(T.helpers(arenaParts), {}, Config, T.AG)
 	T.signOk = false
 	for _, p in ipairs(arenaParts) do
 		if p.Name == "ArenaSign" and p.Position.Y - p.Size.Y / 2 >= -1e-9 then
@@ -255,6 +242,151 @@ return function(env)
 		end
 	end
 	check("Panneau procédural de l'arène : poteau posé sur le sol (bas >= 0)", T.signOk)
+
+	---------------------------------------------------------------- 3b. Retour Studio (refonte v3) : entrée de l'arène dégagée, panneau propre
+	suite("Refonte v3 : entrée de l'arène (passage >= 10 x 12, aucune pièce solide dans le couloir, ouverture centrée, pierre non saturée, panneau « Arène des pets »)")
+	do
+		local AG, A = T.AG, Config.Map2.arena
+		local P = AG.plan(A)
+		local cor = AG.corridor(A)
+		local Ps = AG.PASSAGE
+		check("Passage : largeur " .. Ps.width .. " (>= " .. Ps.minWidth .. "), hauteur libre sous le linteau " .. (P.lintel.y - P.lintel.thick / 2) .. " (>= " .. Ps.minHeight .. ") ; minima du cahier >= 10 et >= 12",
+			Ps.minWidth >= 10 and Ps.minHeight >= 12 and Ps.width >= Ps.minWidth and cor.half * 2 >= Ps.minWidth and P.lintel.y - P.lintel.thick / 2 >= Ps.minHeight and Ps.height >= Ps.minHeight)
+		T.gapOk, T.gapWhy = true, ""
+		for _, rg in ipairs(AG.rings(A)) do
+			local R = AG.ring(A, rg.radius, rg.segs, rg.thick)
+			local chord = 2 * rg.radius * math.sin(R.gap)
+			if #R.list ~= rg.segs or chord < Ps.width then
+				T.gapOk, T.gapWhy = false, T.gapWhy .. " " .. rg.name .. "@" .. rg.radius .. " corde " .. string.format("%.1f", chord)
+			end
+		end
+		check("Couronnes (gradins x2, mur) : ouverture symétrique autour de l'axe d'entrée, corde >= largeur du passage" .. T.gapWhy, T.gapOk)
+		T.boxes = AG.solidBoxes(A)
+		T.hitNames = {}
+		for _, b in ipairs(T.boxes) do
+			if AG.boxHitsCorridor(b, cor, 0) then
+				T.hitNames[#T.hitNames + 1] = b.name
+			end
+		end
+		T.lineHits = {}
+		local r = cor.r1
+		while r >= cor.r0 do
+			local x, z = A.x + cor.ux * r, A.z + cor.uz * r
+			for _, b in ipairs(T.boxes) do
+				if AG.pointInBox(b, x, z, 1) then -- 1 stud : rayon du personnage
+					T.lineHits[#T.lineHits + 1] = b.name .. "@" .. string.format("%.1f", r)
+				end
+			end
+			r = r - 0.5
+		end
+		check("Couloir (du sable à 10 studs devant les piliers, " .. #T.boxes .. " pièces solides mesurées) : aucune pièce solide dedans" .. (#T.hitNames == 0 and "" or " : " .. table.concat(T.hitNames, ", ")), #T.hitNames == 0 and #T.boxes > 40)
+		check("Ligne centrale du passage (chemin -> intérieur, pas de 0,5 stud, personnage de rayon 1) : aucune pièce solide" .. (#T.lineHits == 0 and "" or " : " .. table.concat(T.lineHits, ", ")), #T.lineHits == 0)
+		-- non-régression : l'ancienne ouverture (segment le plus proche de l'axe) laissait le mur mordre sur le couloir
+		T.oldHit = false
+		do
+			local segs, radius, thick = 16, A.r - 2, 3
+			local ex, ez = A.entry.x - A.x, A.entry.z - A.z
+			local el = math.sqrt(ex * ex + ez * ez)
+			for k = 0, segs - 1 do
+				local a0, a1 = k / segs * math.pi * 2, (k + 1) / segs * math.pi * 2
+				local am = (a0 + a1) / 2
+				if (math.cos(am) * ex + math.sin(am) * ez) / el < math.cos(math.pi / segs * 1.2) then
+					local ax, az = A.x + math.cos(a0) * radius, A.z + math.sin(a0) * radius
+					local bx, bz = A.x + math.cos(a1) * radius, A.z + math.sin(a1) * radius
+					local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2) + 0.8 + thick * math.tan(math.pi / segs)
+					local box = { cx = (ax + bx) / 2, cz = (az + bz) / 2, ax = (bx - ax) / math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2), az = (bz - az) / math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2), hu = len / 2, hv = thick / 2 }
+					if AG.boxHitsCorridor(box, cor, 0) then
+						T.oldHit = true
+					end
+				end
+			end
+		end
+		check("Non-régression : le détecteur voit bien l'ancien défaut (mur de l'ancienne ouverture décalée dans le couloir de 14 studs)", T.oldHit)
+		T.latOk = #P.pylons == 2 and math.abs(P.pylons[1].x + P.pylons[2].x - 2 * (A.x + P.ux * (A.r + 1))) < 1e-6 and P.lateral - P.pylons[1].size / 2 >= Ps.width / 2 + 2
+		local bdx, bdz = P.board.x - A.x, P.board.z - A.z
+		T.boardLat = math.abs(bdx * P.nx + bdz * P.nz)
+		check("Piliers symétriques de part et d'autre de l'axe, à au moins 2 studs du passage ; panneau sur le côté (" .. string.format("%.1f", T.boardLat) .. " studs de l'axe, hors chemin)", T.latOk and T.boardLat - P.board.w / 2 >= Config.Map2.pathHalf + 2)
+		T.lumOk = AG.luma(AG.STONE[1], AG.STONE[2], AG.STONE[3]) <= AG.MAX_LUMA and AG.MAX_LUMA <= 230
+		for _, rg in ipairs(AG.rings(A)) do
+			if AG.luma(rg.color[1], rg.color[2], rg.color[3]) > AG.MAX_LUMA then
+				T.lumOk = false
+			end
+		end
+		for _, p in ipairs(arenaParts) do
+			local c = p.Color
+			if type(c) == "table" and type(c.R) == "number" and p.Material ~= "Material.Neon" and AG.luma(c.R * 255, c.G * 255, c.B * 255) > AG.MAX_LUMA then
+				T.lumOk = false
+			end
+		end
+		local wr, wg, wb = AG.soften(255, 255, 255)
+		check("Pierre claire non saturée : toutes les pièces de l'arène (hors néon) <= " .. AG.MAX_LUMA .. " de luminance ; blanc pur ramené à " .. string.format("%.0f", AG.luma(wr, wg, wb)) .. " (même teinte)", T.lumOk and AG.luma(wr, wg, wb) <= AG.MAX_LUMA + 1e-6 and math.abs(wr - wb) < 1e-6)
+		T.names = {}
+		for _, p in ipairs(arenaParts) do
+			T.names[p.Name] = T.names[p.Name] or p
+		end
+		local arch, board = T.names.ArenaArch, T.names.ArenaBoard
+		check("Linteau sans collision ni requête (la caméra ne s'y accroche pas) ; planche du panneau sans collision ; dalle d'entrée continue (du sable au bout du chemin)",
+			arch ~= nil and arch.CanCollide == false and arch.CanQuery == false and board ~= nil and board.CanCollide == false and T.names.ArenaEntryPaving ~= nil
+			and P.paving.len >= (A.r + 4) - (A.sand - 1) - 1e-6 and P.paving.w >= Ps.width)
+		local txt = AG.BOARD.text
+		check("Panneau « " .. txt .. " » : texte exact, UTF-8 valide, aucun caractère de contrôle ni emoji (lettres nettes sur planche opaque)",
+			txt == "Arène des pets" and utf8.len(txt) == 14 and txt:find("[%c]") == nil)
+		check("Caméra : estompe le colisée dans l'entrée et dans l'épaisseur des murs, jamais sur la place ni au milieu du sable ; entrées invalides -> non",
+			AG.cameraFade(A, A.entry.x, 8, A.entry.z) == true and AG.cameraFade(A, A.x + P.ux * (A.r - 4) + P.nx * 20, 10, A.z + P.uz * (A.r - 4) + P.nz * 20) == true
+			and AG.cameraFade(A, 0, 10, 0) == false and AG.cameraFade(A, A.x, 10, A.z) == false and AG.cameraFade(A, nil, 1, 1) == false and AG.cameraFade(A, 0 / 0, 1, 1) == false)
+	end
+	if T.RT then
+		local A = Config.Map2.arena
+		local cor = T.AG.corridor(A)
+		local hits, n = {}, 0
+		local textOk = false
+		local parts = {}
+		for _, d in ipairs(T.RT.services.Workspace:GetDescendants()) do
+			if d:IsA("BasePart") then
+				local pr = rawget(d, "__props")
+				if pr.CanCollide ~= false and pr.Size and (pr.CFrame or pr.Position) then
+					parts[#parts + 1] = pr
+				end
+			elseif d.ClassName == "TextLabel" then
+				local pr = rawget(d, "__props")
+				local g = pr.Parent
+				local gp = g and rawget(g, "__props")
+				local bp = gp and gp.Parent and rawget(gp.Parent, "__props")
+				if g and g.ClassName == "SurfaceGui" and bp and bp.Name == "ArenaBoard" and pr.Text == "Arène des pets" then
+					textOk = true
+				end
+			end
+		end
+		local r = cor.r1
+		while r >= cor.r0 do
+			local x, z = A.x + cor.ux * r, A.z + cor.uz * r
+			for _, y in ipairs({ 2.5, 6, 11 }) do
+				n = n + 1
+				for _, pr in ipairs(parts) do
+					local c = pr.Position
+					if pr.CFrame and (not c or (c.X == 0 and c.Y == 0 and c.Z == 0)) then
+						c = pr.CFrame.Position
+					end
+					local lf = pr.CFrame and rawget(pr.CFrame, "LookFlat")
+					local dx, dy, dz = x - c.X, y - c.Y, z - c.Z
+					local lx, lz = dx, dz
+					if lf then
+						local fl = math.sqrt(lf[1] ^ 2 + lf[2] ^ 2)
+						if fl > 1e-9 then
+							local fx, fz = lf[1] / fl, lf[2] / fl
+							lx, lz = dx * -fz + dz * fx, dx * fx + dz * fz
+						end
+					end
+					if math.abs(lx) < pr.Size.X / 2 + 1 and math.abs(dy) < pr.Size.Y / 2 and math.abs(lz) < pr.Size.Z / 2 + 1 then
+						hits[#hits + 1] = tostring(pr.Name) .. "@" .. string.format("%.0f", r)
+					end
+				end
+			end
+			r = r - 1
+		end
+		check("Démarrage réel : ligne centrale de l'entrée de l'arène (" .. n .. " points, du sable à 10 studs devant les piliers, à 2,5 / 6 / 11 studs) : aucune pièce solide" .. (#hits == 0 and "" or " : " .. table.concat(hits, ", ", 1, math.min(#hits, 8))), #hits == 0 and n > 30)
+		check("Démarrage réel : planche « Arène des pets » posée avec son texte (SurfaceGui sur ArenaBoard)", textOk)
+	end
 	if T.RT then
 		local bad, seen = 0, 0
 		for _, d in ipairs(T.RT.services.Workspace:GetDescendants()) do

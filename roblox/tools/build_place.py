@@ -48,7 +48,8 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("Trade", "Trade.lua"),  # lot 21 : échanges entre joueurs (règles pures)
           ("TourPlan", "TourPlan.lua"), ("TooltipsData", "TooltipsData.lua"), ("PetGaze", "PetGaze.lua"),  # lot 24 : visite guidée des 10 lieux, infobulles (purs)
           ("HatchFloor", "HatchFloor.lua"),  # éclosion 3D : plancher d'animation par joueur (règle pure, validée par le serveur)
-          ("EggTimer", "EggTimer.lua")]  # audit perf serveur #12 : compte à rebours des œufs posés calculé par le client (pur)
+          ("EggTimer", "EggTimer.lua"),
+          ("ArenaGate", "ArenaGate.lua")]  # refonte v3 : géométrie pure de l'entrée de l'arène (couloir, couronnes ouvertes, panneau)  # audit perf serveur #12 : compte à rebours des œufs posés calculé par le client (pur)
 
 # Garde-fou : un module en double dans SHARED créait deux ModuleScript du même nom (WaitForChild prend le premier au hasard), et un module de
 # src/ReplicatedStorage absent de la liste manquerait dans la place. Les deux cas arrêtent la construction.
@@ -112,6 +113,7 @@ game_tree = [
             item("LocalScript", "Tooltips", read("StarterPlayerScripts/Tooltips.client.lua")),  # lot 24 : infobulles (survol, appui long, manette)
             item("LocalScript", "PetGaze", read("StarterPlayerScripts/PetGaze.client.lua")),  # lot 26 : regard des pets vers le joueur proche (client seulement)
             item("LocalScript", "ProtectionsUi", read("StarterPlayerScripts/ProtectionsUi.client.lua")),  # lot 22 : boutique des protections (menu de la base)
+            item("LocalScript", "ArenaEntry", read("StarterPlayerScripts/ArenaEntry.client.lua")),  # refonte v3 : colisée estompé quand la caméra est dans l'entrée
             item("ModuleScript", "RevealFx", read("StarterPlayerScripts/RevealFx.lua")),
             item("ModuleScript", "SlotFx", read("StarterPlayerScripts/SlotFx.lua")),
             item("ModuleScript", "BattleUi", read("StarterPlayerScripts/BattleUi.lua")),

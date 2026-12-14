@@ -773,44 +773,45 @@ function Scenery.castlePlateau(h, parent, cfg, G)
 	return n, Vector3.new(C.door.x, H, C.door.z)
 end
 
----------------------------------------------------------------- Arène (colisée procédural simple) : sable, gradins, mur extérieur ouvert vers l'entrée
-function Scenery.arena(h, parent, cfg)
+---------------------------------------------------------------- Arène (colisée procédural simple) : sable, gradins, mur extérieur ouvert vers l'entrée (géométrie : Shared/ArenaGate)
+function Scenery.arena(h, parent, cfg, gate)
 	local n = 0
 	local A = cfg.Map2.arena
+	-- Retour Studio (refonte v3, entrée de l'arène) : géométrie de l'entrée calculée par Shared/ArenaGate (pure, testée) : couronnes ouvertes
+	-- SYMÉTRIQUEMENT autour de l'axe d'entrée (couloir de 14 studs sans aucune pièce solide), piliers et linteau hors du passage, panneau en bois
+	-- sur le côté (plus de poteau au milieu du couloir), dalle continue du chemin au sable, pierre claire jamais blanc pur.
+	local AG = gate
+	if not AG then
+		local okG, mod = pcall(function()
+			return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ArenaGate"))
+		end)
+		AG = okG and mod or nil
+	end
 	cyl(h, { Name = "ArenaSand", Color = rgb(214, 190, 140), Material = Enum.Material.Sand, CanCollide = false }, parent, A.sand * 2, 0.3, Vector3.new(A.x, 0.12, A.z))
 	n += 1
-	local ex, ez = A.entry.x - A.x, A.entry.z - A.z
-	local el = math.sqrt(ex * ex + ez * ez)
-	local function ring(radius, segs, height, thick, name, col)
-		for k = 0, segs - 1 do
-			local a0, a1 = k / segs * math.pi * 2, (k + 1) / segs * math.pi * 2
-			local am = (a0 + a1) / 2
-			local mx, mz = math.cos(am), math.sin(am)
-			if (mx * ex + mz * ez) / el < math.cos(math.pi / segs * 1.2) then -- pas de segment devant l'entrée
-				local ax, az = A.x + math.cos(a0) * radius, A.z + math.sin(a0) * radius
-				local bx, bz = A.x + math.cos(a1) * radius, A.z + math.sin(a1) * radius
-				local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
-				h.part({ Name = name, Size = Vector3.new(thick, height, len + 0.8 + thick * math.tan(math.pi / segs)), -- longueur augmentée : plus de fente côté extérieur entre deux segments (mission Monde)
-						 CFrame = CFrame.lookAt(Vector3.new((ax + bx) / 2, height / 2, (az + bz) / 2), Vector3.new(bx, height / 2, bz)), Color = col, Material = Enum.Material.Slate }, parent)
-				n += 1
-			end
+	if not AG then
+		return n
+	end
+	for _, rg in ipairs(AG.rings(A)) do
+		local c = rg.color
+		for _, sg in ipairs(AG.ring(A, rg.radius, rg.segs, rg.thick).list) do
+			h.part({ Name = rg.name, Size = Vector3.new(rg.thick, rg.height, sg.len), CFrame = CFrame.lookAt(Vector3.new(sg.cx, rg.height / 2, sg.cz), Vector3.new(sg.mx, rg.height / 2, sg.mz)), Color = rgb(c[1], c[2], c[3]), Material = Enum.Material.Slate }, parent)
+			n += 1
 		end
 	end
-	ring(A.sand + 3, 12, 2.4, 5, "ArenaSteps", rgb(196, 184, 164))
-	ring(A.sand + 8, 14, 4.8, 5, "ArenaSteps", rgb(188, 176, 156)) -- mission Monde : plus de vide entre les gradins et le mur (gradins du milieu : couronne 33,5 -> 38,5)
-	ring(A.r - 2, 16, 9, 3, "ArenaWall", rgb(176, 160, 134))
-	-- couloir d'entrée : la couronne des gradins s'ouvre devant l'entrée ; une dalle de pierre pave le passage du bord du sable jusqu'au rond du mur (aucun trou)
-	local ux, uz = ex / el, ez / el
-	local pl = A.r - A.sand + 2
-	h.part({ Name = "ArenaEntryPaving", Size = Vector3.new(16, 0.3, pl), CFrame = CFrame.lookAt(Vector3.new(A.x + ux * (A.sand + pl / 2 - 1), 0.27, A.z + uz * (A.sand + pl / 2 - 1)), Vector3.new(A.x, 0.27, A.z)), Color = rgb(170, 160, 142), Material = Enum.Material.Cobblestone, CanCollide = false }, parent)
+	local P = AG.plan(A)
+	local st = AG.STONE
+	-- dalle d'entrée : sol continu du bout du chemin jusqu'au sable (aucun trou, aucune marche)
+	local pv = P.paving
+	h.part({ Name = "ArenaEntryPaving", Size = Vector3.new(pv.w, 0.3, pv.len), CFrame = CFrame.lookAt(Vector3.new(pv.x, 0.27, pv.z), Vector3.new(A.x, 0.27, A.z)), Color = rgb(170, 160, 142), Material = Enum.Material.Cobblestone, CanCollide = false }, parent)
 	n += 1
-	-- deux piliers de pierre flanquent le passage (visibles de loin, lueur néon) : la porte se lit depuis la place ; l'arche Blender (arena_gate) se pose entre eux
-	for _, side in ipairs({ -1, 1 }) do
-		local px, pz = A.x + ux * (A.r + 1) - uz * side * 13, A.z + uz * (A.r + 1) + ux * side * 13
-		local pil = h.part({ Name = "ArenaPylon", Size = Vector3.new(4, 20, 4), Position = Vector3.new(px, 10, pz), Color = rgb(150, 138, 120), Material = Enum.Material.Slate }, parent)
-		h.part({ Name = "ArenaPylonLight", Size = Vector3.new(5, 1.2, 5), Position = Vector3.new(px, 20.6, pz), Color = rgb(255, 190, 70), Material = Enum.Material.Neon, CanCollide = false }, parent)
+	-- deux piliers de pierre flanquent le passage (visibles de loin, lueur chaude) ; linteau mince et haut (19,4 studs : le passage reste dégagé,
+	-- sans collision ni requête : la caméra ne s'y accroche jamais)
+	for _, py in ipairs(P.pylons) do
+		local pil = h.part({ Name = "ArenaPylon", Size = Vector3.new(py.size, py.height, py.size), Position = Vector3.new(py.x, py.height / 2, py.z), Color = rgb(150, 138, 120), Material = Enum.Material.Slate }, parent)
+		h.part({ Name = "ArenaPylonLight", Size = Vector3.new(py.size + 1, 1.2, py.size + 1), Position = Vector3.new(py.x, py.height + 0.6, py.z), Color = rgb(255, 190, 70), Material = Enum.Material.Neon, CanCollide = false }, parent)
 		n += 2
-		if side == 1 then
+		if py.side == 1 then
 			local lbl = h.sign(pil, "⚔️ ARÈNE", rgb(255, 224, 140), 15, 340) -- grande étiquette, lisible à distance
 			if lbl then
 				lbl.TextSize = 44
@@ -819,11 +820,46 @@ function Scenery.arena(h, parent, cfg)
 			end
 		end
 	end
-	local post = h.part({ Name = "ArenaSign", Size = Vector3.new(1, 8, 1), Position = Vector3.new(A.entry.x + 6, 4, A.entry.z - 6), Color = rgb(90, 60, 40), Material = Enum.Material.Wood }, parent)
+	local L = P.lintel
+	local lin = h.part({ Name = "ArenaArch", Size = Vector3.new(L.len, L.thick, L.depth), CFrame = CFrame.lookAt(Vector3.new(L.x, L.y, L.z), Vector3.new(L.x + P.ux, L.y, L.z + P.uz)),
+		Color = rgb(st[1], st[2], st[3]), Material = Enum.Material.Slate, CanCollide = false, CanQuery = false, CastShadow = false }, parent)
 	n += 1
-	h.sign(post, "⚔️ ARÈNE DES PETS\nDéfie la tour des Dresseurs", rgb(255, 220, 140), 6, 280)
-	-- mission vol/gardiens (point 5) : arène garnie à petit coût (8 Parts décoratives, sans collision, aucune lumière). L'arche lisible existe déjà :
-	-- modèle arena_gate (DecorData, pancarte « ⚔️ ARÈNE »), pas de doublon procédural.
+	light(lin, rgb(255, 214, 160), 22, 0.8) -- éclairage doux du passage
+	-- panneau en bois « Arène des pets » sur le côté du chemin : lettres nettes sur une planche opaque (SurfaceGui, deux faces), plus d'étiquette
+	-- flottante corrompue ni de pancarte de modèle texturé
+	local B = P.board
+	h.part({ Name = "ArenaSign", Size = Vector3.new(0.8, B.y + B.h / 2, 0.8), Position = Vector3.new(B.x, (B.y + B.h / 2) / 2, B.z), Color = rgb(90, 60, 40), Material = Enum.Material.Wood }, parent)
+	local board = h.part({ Name = "ArenaBoard", Size = Vector3.new(B.w, B.h, B.d), CFrame = CFrame.lookAt(Vector3.new(B.x, B.y, B.z), Vector3.new(B.x + B.faceX, B.y, B.z + B.faceZ)), Color = rgb(120, 84, 52), Material = Enum.Material.WoodPlanks, CanCollide = false }, parent)
+	n += 2
+	for _, face in ipairs({ "Front", "Back" }) do
+		local g = Instance.new("SurfaceGui")
+		g.Name = "BoardText" .. face
+		g.Face = Enum.NormalId[face]
+		g.LightInfluence = 0
+		g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		g.PixelsPerStud = 50
+		local t = Instance.new("TextLabel")
+		t.Name = "Text"
+		t.BackgroundTransparency = 0
+		t.BackgroundColor3 = rgb(96, 66, 40)
+		t.BorderSizePixel = 0
+		t.Size = UDim2.fromScale(1, 1)
+		t.Font = Enum.Font.GothamBlack
+		t.TextScaled = true
+		t.TextColor3 = rgb(255, 228, 160)
+		t.TextStrokeTransparency = 0.5
+		t.Text = B.text
+		local tc = Instance.new("UITextSizeConstraint")
+		tc.MinTextSize, tc.MaxTextSize = 20, 64
+		tc.Parent = t
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
+		pad.Parent = t
+		t.Parent = g
+		g.Parent = board
+	end
+	-- mission vol/gardiens (point 5) : arène garnie à petit coût (8 Parts décoratives, sans collision, aucune lumière). Refonte v3 : l'arche Blender
+	-- arena_gate est retirée (DecorData.retired) : la porte lisible est le duo de piliers + linteau ci-dessus.
 	for k = 0, 3 do -- quatre bannières aux couleurs des rivaux et du joueur, sur le bord du sable
 		local a = k / 4 * math.pi * 2 + math.pi / 4
 		local bx, bz = A.x + math.cos(a) * (A.sand + 1), A.z + math.sin(a) * (A.sand + 1)

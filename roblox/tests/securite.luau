@@ -131,12 +131,14 @@ return function(env)
 	---------------------------------------------------------------- 4b. Monde : arène comblée, porte lisible, aucun tapis de maison
 	suite("Monde : arène sans vide, porte lisible, plus de tapis de maison")
 	T.sc = T.src("ServerScriptService/Scenery.lua")
+	T.srcAG = T.src("ReplicatedStorage/ArenaGate.lua")
 	check("Arène : couronne de gradins du milieu (plus de vide), dalle d'entrée, deux piliers lumineux, longueur de segment corrigée contre les fentes",
-		T.sc:find("ring(A.sand + 8, 14, 4.8", 1, true) ~= nil and T.sc:find("ArenaEntryPaving", 1, true) ~= nil and T.sc:find("ArenaPylon\"", 1, true) ~= nil and T.sc:find("thick * math.tan(math.pi / segs)", 1, true) ~= nil)
+		T.sc:find("AG.rings(A)", 1, true) ~= nil and T.sc:find("ArenaEntryPaving", 1, true) ~= nil and T.sc:find("ArenaPylon\"", 1, true) ~= nil
+		and T.srcAG:find("radius = A.sand + 8, segs = 14, height = 4.8", 1, true) ~= nil and T.srcAG:find("thick / 2 * math.tan(step / 2)", 1, true) ~= nil)
 	T.AR = Config.Map2.arena
 	check("Géométrie : couronnes de gradins contiguës (31 -> 36 -> mur à 40) sans espace entre elles", (T.AR.sand + 3) + 2.5 >= (T.AR.sand + 8) - 2.5 - 0.01 and (T.AR.sand + 8) + 2.5 >= (T.AR.r - 2) - 1.5 - 0.01)
 	T.dd = luau.load(fs.readFile("roblox/src/ReplicatedStorage/DecorData.lua"), { debugName = "DecorData" })()
-	check("Arche d'arène agrandie : hauteur 18 (au lieu de 12), sans collider", T.dd.families.arena_gate.height == 18 and T.dd.families.arena_gate.r >= 12)
+	check("Refonte v3 : arche Blender de l'arène retirée de la pose (porte = piliers + linteau procéduraux, passage de 14 x 18)", T.dd.retired.arena_gate ~= nil and T.srcAG:find("width = 14, height = 18", 1, true) ~= nil)
 	T.hd = luau.load(fs.readFile("roblox/src/ReplicatedStorage/HouseDecorData.lua"), { debugName = "HouseDecorData" })()
 	T.rug = false
 	for _, lvl in ipairs(T.hd.LEVELS) do

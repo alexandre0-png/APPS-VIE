@@ -75,10 +75,16 @@ D.BOSS = {
 -- Au plus perDay œufs placés par jour UTC ; un seul œuf à la fois.
 D.INCUBATOR = {
 	factor = 0.6, maxSave = 360, minLeft = 5, perDay = 4, range = 12, scrolls = 1,
-	side = 44, forward = 28, -- position locale (studs) : à droite de l'entrée (côté), vers la place (avant), hors de l'emprise maximale (72 x 72)
-	-- si l'endroit est pris (route coudée des bases 3 et 5) : candidats suivants, dans l'ordre (côté, avant) ; le premier libre (MapGeo) est retenu
-	alt = { { -44, 28 }, { 44, 14 }, { -44, 14 }, { 44, 0 }, { -44, 0 } },
+	-- Retour Studio (refonte v3, « Couveuse ? ») : la couveuse était à 44 studs SUR LE CÔTÉ de la base, à mi-chemin de la base voisine (on ne
+	-- savait pas à qui elle était). Elle est maintenant DEVANT la base, juste à droite de la route qui mène à la place (on passe devant en sortant),
+	-- hors de l'emprise maximale (72 x 72 : avant 44 > 36) et hors du dégagement de la route (côté 14 : bord de route 5 + dégagement 5 + rayon).
+	side = 14, forward = 44, -- position locale (studs) : à droite de la route (côté), vers la place (avant)
+	-- si l'endroit est pris : candidats suivants, dans l'ordre (côté, avant) ; le premier libre (MapGeo) est retenu
+	alt = { { -14, 44 }, { 14, 50 }, { -14, 50 }, { 44, 28 }, { -44, 28 } },
 	icon = "oeuf_r1", emoji = "🐣", name = "Couveuse", -- icône : œuf de la rareté couvée (oeuf_r<t>), oeuf_r1 sans œuf
+	-- lisibilité : invite en UN appui, textes d'action par état, aide courte la première fois que le propriétaire passe à moins de helpRange studs
+	actPut = "Mettre un œuf", actTake = "Récupérer", actWait = "Voir le temps", helpRange = 18,
+	help = "🐣 Ta couveuse ! « Mettre un œuf » : ton œuf le plus long y éclot plus vite. Pastille verte = prêt à récupérer.",
 }
 
 -- Panneau « Activités » ---------------------------------------------------------------------------------------------------------------------

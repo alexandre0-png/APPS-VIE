@@ -161,7 +161,7 @@ function KioskData.overlap(Map2, cx, cz, r, margin)
 	if rect(tk.x - tk.w / 2, tk.x + tk.w / 2, tk.z - tk.d / 2, tk.z + tk.d / 2) < r + margin then
 		return true, "piste d'entraînement"
 	end
-	local ph = Map2.portalHub
+	local ph = Map2.portalHub or {} -- refonte v3 : rose des portails retirée (voyages rapides supprimés) ; garde tolérante
 	for _, ang in ipairs(ph.angles or {}) do
 		local a = math.rad(ang)
 		if d(Map2.plaza.x + math.cos(a) * ph.r, Map2.plaza.z + math.sin(a) * ph.r) < 6 + r + margin then
@@ -169,7 +169,7 @@ function KioskData.overlap(Map2, cx, cz, r, margin)
 		end
 	end
 	if d(Map2.plazaArrival.x, Map2.plazaArrival.z) < 4 + r + margin then
-		return true, "arrivée des pads de retour"
+		return true, "point sûr de la place"
 	end
 	for _, p in ipairs(Map2.paths) do
 		if p.kind == "paved" and p.pts[1][1] == 0 and p.pts[1][2] == 0 then -- routes qui partent du centre de la place (B1 à B5)
