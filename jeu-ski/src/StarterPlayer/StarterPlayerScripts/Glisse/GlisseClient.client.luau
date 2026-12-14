@@ -22,6 +22,7 @@ local CameraMath = require(Mods:WaitForChild("GlisseCameraMath"))
 local Chrono = require(Mods:WaitForChild("GlisseChrono"))
 local Pose = require(Mods:WaitForChild("GlissePose"))
 local Ground = require(Mods:WaitForChild("GlisseGround"))
+local Zones = require(Mods:WaitForChild("GlisseZones"))
 local RemotesClient = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Client"))
 local RNames = RemotesClient.Names
 local STATE = { Ride = 0, Air = 1, Crash = 2 } -- codes de GlisseSetState (Remotes.Definitions)
@@ -46,6 +47,20 @@ local settings = {
 }
 
 local session: any = nil
+
+-- Zones de piste en données (neige profonde de Montagne). Même règle de chargement que TrackBootstrap.
+local trackZones: any = nil
+do
+	local ok, err = pcall(function()
+		local Tracks = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Tracks")) :: any
+		local TrackKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TrackKit")) :: any
+		local allowDev = RunService:IsStudio() or Workspace:GetAttribute("DevTracks") == true
+		trackZones = Zones.new(Config, TrackKit, Tracks.list(allowDev))
+	end)
+	if not ok then
+		warn("[Glisse] zones de piste non chargées : neige selon le matériau seulement. " .. tostring(err))
+	end
+end
 local inputState = GlisseInput.new(Config)
 local chrono = Chrono.new(Config)
 local camera = CameraSystem.new(Config, CameraMath)
@@ -136,47 +151,34 @@ end
 
 local function findGates(): { any }
 	local gates = {}
-	local tracks = Workspace:FindFirstChild("Tracks")
+	local tc = Config.tracks
+	local tracks = Workspace:FindFirstChild(tc.folder)
 	if not tracks then
 		return gates
 	end
 	local function add(part: BasePart, kind: string)
-		table.insert(gates, {
-			kind = kind,
-			center = part.Position,
-			normal = part.CFrame.LookVector,
-			right = part.CFrame.RightVector,
-			halfWidth = part.Size.X / 2,
-			halfHeight = part.Size.Y / 2,
-		})
+		table.insert(gates, Chrono.gateFromPart(kind, part.Position, part.CFrame.LookVector, part.CFrame.RightVector, part.Size))
 	end
-	-- Pistes Montagne : portes taguées TrackGate (attribut Kind), LookVector = sens de la descente
-	local KIND = { start = "ChronoStart", checkpoint = "ChronoSplit", finish = "ChronoFinish" }
-	for _, g in CollectionService:GetTagged("TrackGate") do
-		local kind = KIND[g:GetAttribute("Kind") or ""]
+	-- Pistes Montagne : portes taguées (attribut Kind), LookVector = sens de la descente
+	for _, g in CollectionService:GetTagged(tc.gateTag) do
+		local kind = Chrono.kindFromTrackGate(Config, g:GetAttribute(tc.kindAttr))
 		if g:IsA("BasePart") and kind and g:IsDescendantOf(tracks) then
 			add(g, kind)
 		end
 	end
 	-- Piste d'essai Glisse : portes nommées
 	for _, d in tracks:GetDescendants() do
-		if d:IsA("BasePart") and (d.Name == "ChronoStart" or d.Name == "ChronoFinish" or d.Name == "ChronoSplit") then
-			table.insert(gates, {
-				kind = d.Name,
-				center = d.Position,
-				normal = d.CFrame.LookVector,
-				right = d.CFrame.RightVector,
-				halfWidth = d.Size.X / 2,
-				halfHeight = d.Size.Y / 2,
-			})
+		local kind = d:IsA("BasePart") and Chrono.kindFromDevName(Config, d.Name)
+		if kind then
+			add(d :: BasePart, kind)
 		end
 	end
 	return gates
 end
 
 local function startPoint(): (Vector3?, number?)
-	local tracks = Workspace:FindFirstChild("Tracks")
-	local start = tracks and tracks:FindFirstChild("GlisseStart", true)
+	local tracks = Workspace:FindFirstChild(Config.tracks.folder)
+	local start = tracks and tracks:FindFirstChild(Config.tracks.devStartName, true)
 	if start and start:IsA("BasePart") then
 		return start.Position, Physics.yawOf(start.CFrame.LookVector)
 	end
@@ -385,7 +387,7 @@ local function onCharacter(character: Model)
 	end
 	local rootOffset = if humanoid.RigType == Enum.HumanoidRigType.R15 then humanoid.HipHeight + root.Size.Y / 2 else root.Size.Y / 2 + 2
 	local list = characterList()
-	local sample, params = Ground.newSampler(Config, list)
+	local sample, params = Ground.newSampler(Config, list, trackZones, Zones)
 	session = {
 		character = character,
 		humanoid = humanoid,
@@ -511,11 +513,11 @@ RunService.PreSimulation:Connect(function(dt: number)
 	local now = os.clock()
 	for _, g in s.gates do
 		if Chrono.crossed(g, prev + UP * 2, st.pos + UP * 2) then
-			if g.kind == "ChronoStart" then
+			if g.kind == "start" then
 				Chrono.start(chrono, now)
 				hud:message("start")
 				Runtime.events:fire({ type = "chrono_start" }, st)
-			elseif g.kind == "ChronoSplit" then
+			elseif g.kind == "split" then
 				Chrono.split(chrono, now)
 			else
 				local prevBest = chrono.best

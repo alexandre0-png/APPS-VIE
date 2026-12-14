@@ -368,6 +368,30 @@ GlisseConfig.pose = {
 	othersMaxDistance = 220, -- au-delà, les autres skieurs ne sont pas animés (performance mobile)
 }
 
+-- Conventions de piste (session Montagne, docs/INTERFACES.md « Tracks ») ---------------------------------------------
+-- Une seule définition des noms lus par la glisse ; cohérence avec TrackBuilder vérifiée par tests/glisse_pistes.luau.
+GlisseConfig.tracks = {
+	folder = "Tracks", -- Workspace.Tracks
+	gateTag = "TrackGate", -- portes (CollectionService), LookVector = sens de la descente
+	spawnTag = "TrackSpawn", -- plateforme de départ
+	kindAttr = "Kind", -- attribut des portes : valeurs de gateKinds
+	trackIdAttr = "TrackId",
+	gateKinds = { start = "start", split = "checkpoint", finish = "finish" }, -- type interne -> valeur Montagne
+	-- piste d'essai Glisse (DevTrack) : portes nommées et point de départ
+	devGateNames = { start = "ChronoStart", split = "ChronoSplit", finish = "ChronoFinish" },
+	devStartName = "GlisseStart",
+}
+
+-- Zones de piste en données (Config/Tracks, champ `zones`) -> type de neige (GlisseZones) ------------------------
+-- Règles par type de zone, du seuil d'intensité le plus haut au plus bas ; la première satisfaite l'emporte.
+GlisseConfig.trackZones = {
+	deepSnow = {
+		{ minIntensity = 0.5, snow = "profonde" },
+		{ minIntensity = 0, snow = "poudreuse" },
+	},
+}
+GlisseConfig.trackZoneMargin = 4 -- studs ajoutés aux boîtes englobantes des zones (tolérance de projection)
+
 -- Chrono local d'essai ---------------------------------------------------------------------------------
 GlisseConfig.chrono = {
 	gateHalfWidth = 40, -- demi-largeur par défaut d'une porte départ/arrivée (studs)

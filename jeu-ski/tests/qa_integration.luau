@@ -361,7 +361,8 @@ end)
 H.test("chaque Names.X utilisé dans src est déclaré", function()
 	for path, src in allSrc do
 		local code = string.gsub(src, "%-%-[^\n]*", "") -- commentaires retirés
-		for name in string.gmatch(code, "[%w_]*Names%.([%a_]+)") do
+		-- identifiant exact `Names.X` (pas `devGateNames.X` ni `obj.Names.X`)
+		for name in string.gmatch(code, "%f[%w_%.]Names%.([%a_]+)") do
 			H.ok(Defs.Names[name] and Defs.Definitions[name], path .. " : remote non déclarée " .. name)
 		end
 	end

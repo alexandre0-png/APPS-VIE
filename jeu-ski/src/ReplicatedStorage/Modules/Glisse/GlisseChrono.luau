@@ -27,6 +27,38 @@ function Chrono.crossed(gate: any, a: any, b: any): boolean
 	return math.abs(rel:Dot(gate.right)) <= gate.halfWidth and math.abs(rel:Dot(up)) <= gate.halfHeight
 end
 
+-- Type interne ("start" | "split" | "finish") d'une porte Montagne (valeur de l'attribut Kind) ou nil.
+function Chrono.kindFromTrackGate(cfg: any, kindAttrValue: any): string?
+	for internal, value in cfg.tracks.gateKinds do
+		if kindAttrValue == value then
+			return internal
+		end
+	end
+	return nil
+end
+
+-- Type interne d'une porte de la piste d'essai (nom de la pièce) ou nil.
+function Chrono.kindFromDevName(cfg: any, name: string): string?
+	for internal, value in cfg.tracks.devGateNames do
+		if name == value then
+			return internal
+		end
+	end
+	return nil
+end
+
+-- Porte à partir d'une pièce (ou d'une table de même forme : Position, CFrame.LookVector/RightVector, Size).
+function Chrono.gateFromPart(kind: string, position: any, look: any, right: any, size: any): any
+	return {
+		kind = kind,
+		center = position,
+		normal = look,
+		right = right,
+		halfWidth = size.X / 2,
+		halfHeight = size.Y / 2,
+	}
+end
+
 function Chrono.new(cfg: any): any
 	return {
 		cfg = cfg,
