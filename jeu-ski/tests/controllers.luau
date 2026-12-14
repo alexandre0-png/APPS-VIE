@@ -1,0 +1,453 @@
+-- Tests RaceController et BattleController avec environnement simulé (horloge, positions, remotes, Progression, Missions).
+local H = require("./lib/harness")
+local F = require("./lib/race_fixture")
+local B = require("./lib/battle_fixture")
+local RaceController = require("../src/ServerScriptService/Competitions/RaceController")
+local BattleController = require("../src/ServerScriptService/SnowBattle/BattleController")
+local RaceCore = require("../src/ServerScriptService/Competitions/RaceCore")
+local TrackValidator = require("../src/ServerScriptService/Competitions/TrackValidator")
+local RaceRewards = require("../src/ServerScriptService/Competitions/RaceRewards")
+local RewardBridge = require("../src/ServerScriptService/Competitions/RewardBridge")
+local Records = require("../src/ServerScriptService/Competitions/Records")
+local Plausibility = require("../src/ServerScriptService/AntiExploit/Plausibility")
+local BattleCore = require("../src/ServerScriptService/SnowBattle/BattleCore")
+local BattleRewards = require("../src/ServerScriptService/SnowBattle/BattleRewards")
+local Competitions = require("../src/ReplicatedStorage/Config/Competitions")
+local Economy = require("../src/ReplicatedStorage/Config/Economy")
+
+local v = F.v
+local MIN_RUN = Economy.AntiFarm.minRunSeconds
+
+local function world(opts)
+	opts = opts or {}
+	local w = { t = 1000000, sent = {}, reports = {}, missions = {}, books = {}, positions = {}, respawns = {}, speed = {} }
+	local track = F.track(opts.race)
+	local prepared = { id = "fixture", difficulty = "blue", race = track.race }
+	w.deps = {
+		now = function()
+			return w.t
+		end,
+		cfg = F.cfg,
+		bridgeCfg = Competitions.Bridge,
+		limits = F.limits,
+		minRunSeconds = MIN_RUN,
+		modules = {
+			RaceCore = RaceCore,
+			TrackValidator = TrackValidator,
+			RaceRewards = RaceRewards,
+			RewardBridge = RewardBridge,
+			Records = Records,
+			Geometry = F.Geometry,
+			Plausibility = Plausibility,
+		},
+		getTrack = function(id)
+			return if id == "fixture" then prepared else nil
+		end,
+		positionOf = function(key)
+			return w.positions[key]
+		end,
+		discipline = function()
+			return "ski"
+		end,
+		send = function(key, remote, payload)
+			table.insert(w.sent, { key = key, remote = remote, payload = payload })
+		end,
+		recordsUpdate = function(key, fn)
+			w.books[key] = w.books[key] or {}
+			fn(w.books[key])
+			return true
+		end,
+		playerOf = function(key)
+			return { key = key }
+		end,
+		progression = {
+			reportActivity = function(player, req)
+				table.insert(w.reports, { key = player.key, req = req })
+				if w.progressionError then
+					error("boom")
+				end
+				return { ok = true, granted = { coins = 1 } }
+			end,
+		},
+		missions = {
+			report = function(player, event, payload)
+				table.insert(w.missions, { key = player.key, event = event, payload = payload })
+			end,
+		},
+	}
+	w.c = RaceController.new(w.deps)
+	-- avance l'horloge de dt en appelant tick à chaque pas ; positions pilotées par w.pos(key, t)
+	function w.run(untilT, dt, drive)
+		while w.t < untilT do
+			w.t += dt or 0.1
+			if drive then
+				drive(w.t)
+			end
+			w.c:tick(w.t)
+		end
+	end
+	function w.lastOf(key, remote)
+		for i = #w.sent, 1, -1 do
+			if w.sent[i].key == key and w.sent[i].remote == remote then
+				return w.sent[i].payload
+			end
+		end
+		return nil
+	end
+	return w
+end
+
+-- Pilote : chaque coureur avance à `speed` studs/s à partir de l'instant de départ de sa course.
+local function driver(w, speeds)
+	return function(t)
+		for key, speed in speeds do
+			local race = w.c:raceOf(key)
+			if race and race.core.goAt then
+				local r = race.core:runner(key)
+				local d = math.clamp((t - (r.startAt or race.core.goAt)) * speed, 0, 950)
+				w.positions[key] = F.posAt(d)
+			else
+				w.positions[key] = F.posAt(0)
+			end
+		end
+	end
+end
+
+H.test("course classique complète : lobby, départ, arrivée, records, récompenses, missions, nettoyage", function()
+	local w = world()
+	H.ok(w.c:join("1", "fixture", "classic"))
+	w.t += 2
+	H.ok(w.c:join("2", "fixture", "classic"))
+	H.eq(#w.c:raceOf("1").core.order, 2, "même lobby")
+	w.run(w.t + F.cfg.LobbySeconds + 1, 0.1, driver(w, { ["1"] = 0, ["2"] = 0 }))
+	H.eq(w.lastOf("1", "RaceState").phase, "countdown")
+	w.run(w.t + 80, 0.1, driver(w, { ["1"] = 38, ["2"] = 33 }))
+	H.eq(w.c:raceOf("1"), nil, "course nettoyée")
+	H.eq(w.c.byPlayer["1"], nil)
+	local r1, r2 = w.lastOf("1", "RaceResult"), w.lastOf("2", "RaceResult")
+	H.eq(r1.rank, 1)
+	H.eq(r2.rank, 2)
+	H.ok(r1.time < r2.time)
+	H.ok(r1.personalBest and r1.dayBest and r1.weekBest)
+	H.eq(#w.reports, 2)
+	local q = w.reports[1].req
+	H.eq(q.activity, "race")
+	H.eq(q.result, "finish", "2 arrivants : pas de podium")
+	H.eq(q.content, "fixture:classic")
+	H.ok(q.durationSec >= MIN_RUN)
+	H.ok(q.factor >= 0 and q.factor <= 1)
+	H.ok(q.difficulty > 0 and q.difficulty < 1)
+	H.eq(q.txId, "race:" .. r1.raceId .. ":1")
+	H.eq(#w.missions, 2)
+	H.eq(w.missions[1].event, "race_finished")
+	H.eq(w.books["1"]["fixture:classic"].best, r1.time)
+	H.ok(r1.reward)
+end)
+
+H.test("participation trop courte : pas de récompense, mission quand même ; erreur Progression sans plantage", function()
+	local w = world()
+	w.c:join("1", "fixture", "time_trial")
+	w.run(w.t + 40, 0.1, driver(w, { ["1"] = 95 })) -- ≈ 10 s < minRunSeconds
+	H.eq(#w.reports, 0, "trop court")
+	H.ok(w.lastOf("1", "RaceResult").status == "finished")
+	H.eq(#w.missions, 1)
+	local w2 = world()
+	w2.progressionError = true
+	w2.c:join("1", "fixture", "time_trial")
+	w2.run(w2.t + 80, 0.1, driver(w2, { ["1"] = 40 }))
+	H.eq(#w2.reports, 1)
+	H.eq(w2.lastOf("1", "RaceResult").reward, false, "échec de Progression non récompensé, jeu intact")
+end)
+
+H.test("anti-farm solo : une récompense par fenêtre, repartie après le délai ou sur record", function()
+	local w = world()
+	local function solo(speed)
+		w.t += F.cfg.ActionCooldown + 0.1
+		H.ok(w.c:join("1", "fixture", "time_trial"))
+		w.run(w.t + 90, 0.1, driver(w, { ["1"] = speed }))
+	end
+	solo(40)
+	H.eq(#w.reports, 1)
+	solo(40) -- même temps : pas de record, dans la fenêtre
+	H.eq(#w.reports, 1, "bloqué par le délai")
+	solo(44) -- record personnel : débloque
+	H.eq(#w.reports, 2)
+	H.ok(w.lastOf("1", "RaceResult").personalBest)
+end)
+
+H.test("validations de join : cooldown, déjà en course, piste/mode inconnus, mode indisponible, trop de courses", function()
+	local w = world()
+	local E = RaceController.Errors
+	H.ok(w.c:join("1", "fixture", "classic"))
+	local ok, err = w.c:join("1", "fixture", "classic")
+	H.ok(not ok)
+	H.eq(err, E.Cooldown)
+	w.t += 2
+	ok, err = w.c:join("1", "fixture", "classic")
+	H.eq(err, E.Busy)
+	ok, err = w.c:join("2", "nope", "classic")
+	H.eq(err, E.UnknownTrack)
+	w.t += 2
+	ok, err = w.c:join("2", "fixture", "drift")
+	H.eq(err, E.BadMode)
+	w.t += 2
+	ok, err = w.c:join("2", "fixture", "slalom")
+	H.eq(err, E.ModeUnavailable, "pas de portes sur la piste")
+	for _, bad in { 12, true, {}, "" } do
+		w.t += 2
+		local o = w.c:join("3", bad, "classic")
+		H.ok(not o)
+	end
+	H.ok(not w.c:join(42, "fixture", "classic"))
+	-- plafond de courses simultanées (modes solo : une course par joueur)
+	local w2 = world()
+	local created = 0
+	for i = 1, F.cfg.MaxConcurrentRaces + 3 do
+		local o, e = w2.c:join("p" .. i, "fixture", "time_trial")
+		if o then
+			created += 1
+		else
+			H.eq(e, E.TooManyRaces)
+		end
+	end
+	H.eq(created, F.cfg.MaxConcurrentRaces)
+end)
+
+H.test("départ et déconnexion : lobby vide supprimé, coureur en course = abandon sans bloquer les autres", function()
+	local w = world()
+	w.c:join("1", "fixture", "classic")
+	H.ok(w.c:leave("1"))
+	H.eq(w.c:raceOf("1"), nil)
+	H.eq(next(w.c.races), nil, "lobby vide supprimé")
+	H.ok(not w.c:leave("1"))
+	w.t += 2
+	w.c:join("1", "fixture", "classic")
+	w.t += 2
+	w.c:join("2", "fixture", "classic")
+	w.run(w.t + F.cfg.LobbySeconds + 1, 0.1, driver(w, { ["1"] = 0, ["2"] = 0 }))
+	w.c:leave("1")
+	w.run(w.t + 80, 0.1, driver(w, { ["2"] = 40 }))
+	H.eq(w.lastOf("2", "RaceResult").rank, 1)
+	H.eq(#w.reports, 1)
+	H.eq(w.c:raceOf("2"), nil)
+end)
+
+H.test("tricheur : téléportation en course = disqualifié, aucune récompense ni record", function()
+	local w = world()
+	w.c:join("1", "fixture", "time_trial")
+	w.run(w.t + 8, 0.1, driver(w, { ["1"] = 0 }))
+	local race = w.c:raceOf("1")
+	-- sauts répétés de 400 studs
+	for i = 1, 6 do
+		w.t += 0.25
+		w.positions["1"] = F.posAt((i % 2) * 400 + 10)
+		w.c:tick(w.t)
+	end
+	w.run(w.t + F.cfg.MaxRaceSeconds + 5, 1, function()
+		w.positions["1"] = F.posAt(10)
+	end)
+	H.eq(#w.reports, 0)
+	H.eq(w.books["1"], nil)
+	H.eq(w.lastOf("1", "RaceResult").status, "dq")
+	_ = race
+end)
+
+----------------------------------------------------------------------------------------------------
+-- Batailles
+----------------------------------------------------------------------------------------------------
+
+local function battleWorld(modes)
+	local cfg = table.clone(B.cfg)
+	cfg.Arenas = { { id = "a1", modes = modes or { "ffa" }, spawns = { v(0, 1, 0), v(50, 1, 0), v(0, 1, 50), v(50, 1, 50) } } }
+	local w = { t = 2000000, sent = {}, reports = {}, missions = {}, positions = {}, respawns = {} }
+	w.deps = {
+		now = function()
+			return w.t
+		end,
+		cfg = cfg,
+		mmCfg = Competitions.Matchmaking,
+		bridgeCfg = Competitions.Bridge,
+		minRunSeconds = MIN_RUN,
+		modules = {
+			BattleCore = BattleCore,
+			ProjectilePool = B.Pool,
+			Ballistics = B.Ballistics,
+			ZoneControl = B.Zones,
+			Matchmaker = B.Matchmaker,
+			Geometry = B.Geometry,
+			BattleRewards = BattleRewards,
+			RewardBridge = RewardBridge,
+		},
+		positionOf = function(key)
+			return w.positions[key]
+		end,
+		levelOf = function()
+			return 5
+		end,
+		discipline = function()
+			return "ski"
+		end,
+		send = function(key, remote, payload)
+			table.insert(w.sent, { key = key, remote = remote, payload = payload })
+		end,
+		playerOf = function(key)
+			return { key = key }
+		end,
+		raycast = B.raycaster(nil),
+		respawn = function(key, pos)
+			w.respawns[key] = pos
+			w.positions[key] = pos
+		end,
+		progression = {
+			reportActivity = function(player, req)
+				table.insert(w.reports, { key = player.key, req = req })
+				return { ok = true }
+			end,
+		},
+		missions = {
+			report = function(player, event, payload)
+				table.insert(w.missions, { key = player.key, event = event, payload = payload })
+			end,
+		},
+	}
+	w.cfg = cfg
+	w.c = BattleController.new(w.deps)
+	function w.run(untilT, dt, each)
+		while w.t < untilT do
+			w.t += dt or 0.05
+			if each then
+				each(w.t)
+			end
+			w.c:tick(w.t)
+		end
+	end
+	return w
+end
+
+H.test("bataille : file, formation du match après le délai, départ, tirs validés, fin, récompenses", function()
+	local w = battleWorld()
+	local keys = { "1", "2", "3", "4" }
+	for _, k in keys do
+		H.ok(w.c:join(k, "ffa"))
+		w.positions[k] = v(0, 1, 0)
+		w.t += w.cfg.ActionCooldown + 0.01
+	end
+	H.eq(next(w.c.matches), nil, "pas de match avant le délai de lobby")
+	w.run(w.t + w.cfg.LobbySeconds + 1, 0.1)
+	local m = select(2, next(w.c.matches))
+	H.ok(m, "match créé")
+	H.eq(m.core:playerCount(), 4)
+	H.ok(w.respawns["1"], "placé sur un point d'apparition")
+	-- chacun tire 4 fois vers le ciel pendant le match (participation valide)
+	local nextThrow = {}
+	local dirUp = v(0, 1, 0)
+	w.run(w.t + w.cfg.CountdownSeconds + w.cfg.Respawn.ProtectionSeconds + 1, 0.05)
+	for _, k in keys do
+		w.positions[k] = v(1000 + tonumber(k) * 300, 1, 1000) -- loin les uns des autres : aucune touche
+		nextThrow[k] = 0
+	end
+	w.run(w.t + w.cfg.ModeRules.ffa.timeLimit + 2, 0.05, function(t)
+		for _, k in keys do
+			if t >= nextThrow[k] and w.c.byPlayer[k] then
+				local ok = w.c:throw(k, dirUp, 0.5)
+				nextThrow[k] = t + (if ok then 30 else 0.6)
+			end
+		end
+	end)
+	H.eq(next(w.c.matches), nil, "match terminé et nettoyé")
+	H.eq(w.c.byPlayer["1"], nil)
+	H.eq(#w.reports, 4, "4 participants valides")
+	H.eq(w.reports[1].req.activity, "battle")
+	H.eq(w.reports[1].req.content, "battle:ffa")
+	H.eq(w.reports[1].req.result, "finish", "égalité : nul")
+	H.ok(w.reports[1].req.durationSec >= MIN_RUN)
+	H.eq(#w.missions, 4)
+	local last
+	for i = #w.sent, 1, -1 do
+		if w.sent[i].key == "1" and w.sent[i].remote == "BattleState" and w.sent[i].payload.phase == "ended" then
+			last = w.sent[i].payload
+			break
+		end
+	end
+	H.ok(last and last.draw)
+end)
+
+H.test("bataille : AFK sans tir exclu des récompenses ; départ en cours de file", function()
+	local w = battleWorld()
+	for _, k in { "1", "2", "3", "4" } do
+		w.c:join(k, "ffa")
+		w.positions[k] = v(1000 + tonumber(k) * 300, 1, 1000)
+		w.t += w.cfg.ActionCooldown + 0.01
+	end
+	H.ok(w.c:leave("4"))
+	w.t += 2
+	H.ok(w.c:join("4", "ffa"))
+	w.run(w.t + w.cfg.LobbySeconds + 1, 0.1)
+	local nextThrow = {}
+	w.run(w.t + w.cfg.ModeRules.ffa.timeLimit + w.cfg.CountdownSeconds + 2, 0.05, function(t)
+		for _, k in { "1", "2", "3" } do -- le 4 reste AFK
+			if t >= (nextThrow[k] or 0) and w.c.byPlayer[k] then
+				local ok = w.c:throw(k, v(0, 1, 0), 0.5)
+				nextThrow[k] = t + (if ok then 30 else 0.6)
+			end
+		end
+	end)
+	local rewarded = {}
+	for _, r in w.reports do
+		rewarded[r.key] = true
+	end
+	H.ok(rewarded["1"] and rewarded["2"] and rewarded["3"])
+	H.ok(not rewarded["4"], "AFK sans tir exclu")
+end)
+
+H.test("bataille : validations (mode, arène absente, cooldown, doublon, tir hors match)", function()
+	local w = battleWorld({ "ffa" })
+	local E = BattleController.Errors
+	local ok, err = w.c:join("1", "teams")
+	H.eq(err, E.NoArena)
+	ok, err = w.c:join("1", "rodeo")
+	H.eq(err, E.BadMode)
+	H.ok(not w.c:join(7, "ffa"))
+	w.t += 2
+	H.ok(w.c:join("1", "ffa"))
+	ok, err = w.c:join("1", "ffa")
+	H.eq(err, E.Cooldown)
+	w.t += 2
+	ok, err = w.c:join("1", "ffa")
+	H.eq(err, E.Busy)
+	ok, err = w.c:throw("1", v(0, 0, 1), 1)
+	H.eq(err, E.NotInBattle, "en file : pas de tir")
+	ok, err = w.c:throw("ghost", v(0, 0, 1), 1)
+	H.eq(err, E.NotInBattle)
+	H.ok(w.c:leave("1"))
+	H.eq(#w.c.queues.ffa, 0)
+end)
+
+H.test("bataille : cadence et projectiles bornés côté contrôleur, direction invalide refusée", function()
+	local w = battleWorld()
+	for _, k in { "1", "2", "3" } do
+		w.c:join(k, "ffa")
+		w.positions[k] = v(1000 + tonumber(k) * 300, 1, 1000)
+		w.t += w.cfg.ActionCooldown + 0.01
+	end
+	w.run(w.t + w.cfg.LobbySeconds + w.cfg.CountdownSeconds + w.cfg.Respawn.ProtectionSeconds + 2, 0.05)
+	local ok1 = w.c:throw("1", v(0, 1, 0), 1)
+	H.ok(ok1)
+	local ok2, e2 = w.c:throw("1", v(0, 1, 0), 1)
+	H.ok(not ok2)
+	H.eq(e2, "cooldown")
+	local _, e3 = w.c:throw("2", v(0, 0, 0), 1)
+	H.eq(e3, "bad_direction")
+	local _, e4 = w.c:throw("2", v(0, 1, 0), 0 / 0)
+	H.eq(e4, "bad_charge")
+	H.ok(w.c.stats.rejectedThrows >= 3)
+	local events = 0
+	for _, s in w.sent do
+		if s.remote == "BattleEvent" and s.payload.type == "throw" then
+			events += 1
+		end
+	end
+	H.ok(events >= 1)
+end)
+
+H.finish("controllers")

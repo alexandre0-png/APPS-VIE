@@ -68,6 +68,9 @@ Competitions.Race = {
 	MaxMissedGates = 4, -- au-delà : disqualifié (slalom)
 
 	-- Records
+	SampleInterval = 0.2, -- secondes entre deux échantillons serveur de position d'une course (5 Hz)
+	MaxConcurrentRaces = 8, -- courses ouvertes simultanément sur un serveur
+	ActionCooldown = 1.5, -- secondes minimales entre deux demandes de même type (join/leave) d'un joueur
 	LeaderboardSize = 50, -- taille des classements jour/semaine tenus en mémoire par serveur
 
 	-- Qualité de récompense (0..1) : interpolation dans la fourchette de Config/Rewards
@@ -165,6 +168,16 @@ Competitions.Battle = {
 	-- Équipes
 	AllowFriendlyFire = false,
 
+	-- Exploitation serveur
+	MaxConcurrentMatches = 3,
+	ActionCooldown = 1.5, -- join/leave : délai minimal par joueur
+	UpdateInterval = 1 / 30, -- pas de simulation serveur
+
+	-- Arènes (décor : session Montagne/Environnement). Format : { id, modes = {...}, spawns = { {X,Y,Z}, ... },
+	-- zones = { { id, pos = {X,Y,Z}, radius?, captureSeconds?, initialOwner? } } }. Aucune arène livrée : BattleJoin renvoie
+	-- « no_arena » tant que la liste est vide.
+	Arenas = {},
+
 	-- Récompenses : conditions de participation (anti-AFK/anti-farm). Les montants restent dans Config/Rewards.
 	Reward = {
 		MinActiveSeconds = 45,
@@ -175,6 +188,20 @@ Competitions.Battle = {
 		WinRewardKey = "battle", -- même activité ; le résultat « win » est transmis séparément (contrat Progression)
 		MinQuality = 0.25, -- qualité d'un participant sans contribution notable
 	},
+}
+
+----------------------------------------------------------------------------------------------------
+-- PONT VERS PROGRESSION / MISSIONS (aucun montant : uniquement des correspondances)
+----------------------------------------------------------------------------------------------------
+Competitions.Bridge = {
+	-- Difficulté de piste (Config/Tracks) -> difficulté d'activité 0..1 attendue par Progression.reportActivity.
+	DifficultyValue = { green = 0.1, blue = 0.35, red = 0.6, black = 0.85, freeride = 0.8, night = 0.5, snowpark = 0.4 },
+	DefaultDifficulty = 0.35,
+	BattleDifficulty = 0.5,
+	DefaultDiscipline = "ski", -- discipline si le joueur n'en a pas (attribut GlisseDiscipline absent)
+	MaxContentLength = 64,
+	RaceMissionEvent = { classic = "race_finished", cross = "race_finished", time_trial = "race_finished", slalom = "slalom_finished" },
+	BattleMissionEvent = "battle_finished",
 }
 
 ----------------------------------------------------------------------------------------------------
