@@ -70,13 +70,14 @@ function GamePassCore:onPurchased(userId: number, passId: number)
 	return nil
 end
 
--- Multiplicateur cumulé pour une monnaie ET une activité, borné par maxMultiplier. 1 si aucun passe, ou si l'activité
--- n'est pas dans `appliesTo` du passe (activité absente = 1 : jamais de multiplicateur par défaut).
+-- Multiplicateur cumulé pour une monnaie ET une activité, borné par maxMultiplier. 1 si aucun passe, si le passe n'a pas
+-- de `appliesTo`, ou si l'activité n'y figure pas (activité absente = 1).
 function GamePassCore:multiplier(userId: number, currency: string, activity: string?): number
 	local product = 1
 	for key, pass in self.deps.passes do
 		local m = pass.multiplier and pass.multiplier[currency]
-		local applies = pass.appliesTo == nil or (activity ~= nil and table.find(pass.appliesTo, activity) ~= nil)
+		-- appliesTo OBLIGATOIRE : sans liste d'activités, aucun multiplicateur (jamais de valeur par défaut).
+		local applies = pass.appliesTo ~= nil and activity ~= nil and table.find(pass.appliesTo, activity) ~= nil
 		if m and applies and self:owns(userId, key) == true then
 			product *= m
 		end

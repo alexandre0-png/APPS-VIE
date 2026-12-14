@@ -180,6 +180,51 @@ do
 	check("F4 : GlisseGround règle CollisionGroup", ground:find("params%.CollisionGroup = cfg%.riderCollisionGroup") ~= nil)
 end
 
+-- Revue d'intégration (Technique, 2026-12-14) : retour au départ refusé hors contexte de glisse sur piste ----------
+do
+	local base = { alive = true, discipline = "ski", hasStart = true, onTrack = true }
+	local function why(extra)
+		local info = table.clone(base)
+		for k, v in extra do
+			info[k] = v
+		end
+		local _, w = Policy.requestRestart(Policy.newRestartState(), 0, info, net)
+		return w
+	end
+	check("contexte : assis (siège / remontée) refusé", why({ seated = true }) == "seated")
+	check("contexte : attribut de remontée refusé", why({ onLift = true }) == "on_lift")
+	check("contexte : en match refusé", why({ inMatch = true }) == "in_match")
+	check("contexte : zone NoGlide refusée", why({ noGlide = true }) == "no_glide_zone")
+	check("contexte : hors piste (village) refusé", why({ onTrack = false }) == "off_track")
+	check("contexte : sur piste accepté", why({}) == nil)
+	-- le contexte est revérifié à l'armement (après le chargement de zone)
+	local st = Policy.newRestartState()
+	local _, _, tk = Policy.requestRestart(st, 0, base, net)
+	local ok, w = Policy.armRestart(st, tk, 0.5, { alive = true, discipline = "ski", sameCharacter = true, seated = true, onTrack = true }, net)
+	check("contexte : assis pendant le chargement -> annulé", not ok and w == "seated" and st.pending == nil, w)
+	-- le serveur renseigne toujours tous les champs (booléens)
+	local server = fs.readFile("src/ServerScriptService/Glisse/GlisseServer.server.luau")
+	for _, field in { "seated", "onLift", "inMatch", "noGlide", "onTrack" } do
+		check("serveur : champ " .. field .. " renseigné", server:find("\n\t\t" .. field .. " = ") ~= nil)
+	end
+	check("serveur : SeatPart contrôlé", server:find("humanoid%.SeatPart ~= nil") ~= nil)
+	check("serveur : closeWindow aussi à l'arrivée en mode dégradé", server:find('verdict == "arrived"') ~= nil and server:find("AntiExploit%.closeWindow%(player, root%.CFrame%)") ~= nil)
+	-- zone de piste : sur la neige oui, au-dessus (remontée) non, à côté (village) non
+	local Zones = require("../src/ReplicatedStorage/Modules/Glisse/GlisseZones")
+	local TrackKit = require("../src/ReplicatedStorage/Shared/TrackKit")
+	local PisteTest = require("../src/ReplicatedStorage/Config/Tracks/PisteTest")
+	local area = Zones.newTrackArea(Config, TrackKit, { PisteTest })
+	local prep = TrackKit.prepare(PisteTest)
+	local p = TrackKit.worldPoint(prep, 300, 0)
+	local h = TrackKit.heightAt(prep, p.x, p.z)
+	check("piste : sur la neige -> autorisé", Zones.onTrack(area, p.x, h + 1, p.z))
+	check("piste : 30 studs au-dessus (remontée) -> refusé", not Zones.onTrack(area, p.x, h + 30, p.z))
+	local far = TrackKit.worldPoint(prep, 300, PisteTest.bounds.playableHalfWidth + 40)
+	check("piste : hors de la largeur jouable -> refusé", not Zones.onTrack(area, far.x, h, far.z))
+	check("piste : NaN -> refusé", not Zones.onTrack(area, 0 / 0, 0, 0))
+	check("piste : aucune piste -> refusé", not Zones.onTrack(Zones.newTrackArea(Config, TrackKit, {}), p.x, h, p.z))
+end
+
 print(string.format("glisse_securite : %d réussis, %d échecs", passed, failed))
 if failed > 0 then
 	error("tests en échec")

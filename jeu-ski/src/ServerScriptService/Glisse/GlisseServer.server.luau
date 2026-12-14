@@ -16,6 +16,9 @@ local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 local Policy = require(script.Parent.GlissePolicy)
 local Equipment = require(script.Parent.GlisseEquipment)
 local DevTrack = require(script.Parent.DevTrack)
+local Zones = require(ReplicatedStorage.Modules.Glisse.GlisseZones)
+local Limits = require(ReplicatedStorage.Config.Limits)
+local RunService = game:GetService("RunService")
 
 -- Services du socle Technique (isolés : la glisse fonctionne même si l'un d'eux manque)
 local function optional(name: string): any
@@ -151,7 +154,13 @@ local function watchArrival(player: Player, character: Model, st: any, token: nu
 			local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local dist = if root then ((root.Position - Vector3.new(0, rootOffsetOf(character), 0)) - target.Position).Magnitude else math.huge
 			local verdict = Policy.checkArrival(st, os.clock(), dist, Config.net)
-			if verdict == nil or verdict == "arrived" then
+			if verdict == "arrived" then
+				-- arrivé : la position actuelle devient la référence AntiExploit (si closeWindow est disponible)
+				if hasCloseWindow and root then
+					AntiExploit.closeWindow(player, root.CFrame)
+				end
+				return
+			elseif verdict == nil then
 				return
 			elseif verdict == "missed" then
 				-- Sans closeWindow, un replacement serveur serait défait par AntiExploit (référence = dernière
@@ -169,11 +178,61 @@ local function watchArrival(player: Player, character: Model, st: any, token: nu
 	end)
 end
 
-local function restartInfo(character: Model?): any
+-- Zone où un retour au départ est permis : pistes Montagne (même règle de chargement que TrackBootstrap) et piste
+-- d'essai Glisse. Hors piste (village, remontée qui survole, arène) : refusé.
+local trackArea = nil
+do
+	local ok, err = pcall(function()
+		local Tracks = require(ReplicatedStorage.Config.Tracks) :: any
+		local TrackKit = require(ReplicatedStorage.Shared.TrackKit) :: any
+		local allowDev = RunService:IsStudio() or Workspace:GetAttribute("DevTracks") == true
+		trackArea = Zones.newTrackArea(Config, TrackKit, Tracks.list(allowDev))
+	end)
+	if not ok then
+		warn("[Glisse] pistes non chargées pour le contrôle du retour au départ : " .. tostring(err))
+	end
+end
+local devTrackModel: Model? = nil
+
+local function insideBox(cf: CFrame, size: Vector3, pos: Vector3): boolean
+	local p = cf:PointToObjectSpace(pos)
+	return math.abs(p.X) <= size.X / 2 and math.abs(p.Y) <= size.Y / 2 and math.abs(p.Z) <= size.Z / 2
+end
+
+local function onTrackAt(feet: Vector3): boolean
+	if trackArea and Zones.onTrack(trackArea, feet.X, feet.Y, feet.Z) then
+		return true
+	end
+	if devTrackModel and devTrackModel.Parent then
+		local cf, size = devTrackModel:GetBoundingBox()
+		return insideBox(cf, size + Vector3.new(0, Config.tracks.maxHeightAboveTrack * 2, 0), feet)
+	end
+	return false
+end
+
+local function inNoGlideZone(pos: Vector3): boolean
+	for _, zone in CollectionService:GetTagged(Limits.NoGlideTag) do
+		if zone:IsA("BasePart") and insideBox(zone.CFrame, zone.Size, pos) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Contexte serveur du joueur pour GlissePolicy (tous les champs sont des booléens : rien n'est laissé « inconnu »).
+local function restartInfo(player: Player, character: Model?): any
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local feet = if root and character then root.Position - Vector3.new(0, rootOffsetOf(character), 0) else nil
+	local liftAttr = Config.tracks.liftAttr
 	return {
 		alive = humanoid ~= nil and humanoid.Health > 0,
 		discipline = character and character:GetAttribute("GlisseDiscipline"),
+		seated = humanoid ~= nil and humanoid.SeatPart ~= nil,
+		onLift = (character ~= nil and character:GetAttribute(liftAttr) == true) or player:GetAttribute(liftAttr) == true,
+		inMatch = character ~= nil and character:GetAttribute(Limits.InMatchAttribute) == true,
+		noGlide = feet ~= nil and inNoGlideZone(feet),
+		onTrack = feet ~= nil and onTrackAt(feet),
 	}
 end
 
@@ -182,7 +241,7 @@ local function onRestart(player: Player)
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local target = startCFrame(root and root.Position)
 	local st = restartStateOf(player)
-	local info = restartInfo(character)
+	local info = restartInfo(player, character)
 	info.hasStart = target ~= nil
 	local ok, _, token = Policy.requestRestart(st, os.clock(), info, Config.net)
 	if not ok or not target or not character or not token then
@@ -193,7 +252,7 @@ local function onRestart(player: Player)
 		player:RequestStreamAroundAsync(target.Position, 5)
 	end)
 	-- Revérification après la suspension (mort, réapparition, retour à pied, annulation, délai dépassé)
-	local after = restartInfo(player.Character)
+	local after = restartInfo(player, player.Character)
 	after.sameCharacter = player.Parent ~= nil and player.Character == character
 	if not Policy.armRestart(st, token, os.clock(), after, Config.net) then
 		return
@@ -221,7 +280,7 @@ local function onRestart(player: Player)
 	watchArrival(player, character, st, token, target)
 end
 
-DevTrack.build(Config)
+devTrackModel = DevTrack.build(Config)
 
 if RemoteRouter then
 	-- Les arguments arrivent déjà validés (types, bornes, liste autorisée) et limités en fréquence.

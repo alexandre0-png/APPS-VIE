@@ -23,13 +23,13 @@ local E = ShopCore.Errors
 --   addItem(player, itemId) -> ok, err?        (ajoute à l'inventaire)
 --   spend(player, coins) -> ok, err?           (Economy.spend "shop_item")
 --   refund(player, coins, txId) -> ok          (Economy.grant "refund")
+--   newId() -> identifiant unique entre serveurs (GUID) pour le txId de remboursement
 --   now() -> secondes ; cooldown (secondes)
 function ShopCore.new(deps)
 	return setmetatable({
 		deps = deps,
 		busy = {}, -- [player] = true pendant un achat
 		last = {}, -- [player] = horodatage du dernier achat accepté
-		counter = 0,
 	}, ShopCore)
 end
 
@@ -75,8 +75,7 @@ function ShopCore:buy(player, itemId: string)
 	end
 	local added, addErr = d.addItem(player, itemId)
 	if not added then
-		self.counter += 1
-		d.refund(player, price, "shopref:" .. itemId .. ":" .. self.counter)
+		d.refund(player, price, "shopref:" .. d.newId())
 		self.busy[player] = nil
 		return false, addErr or E.NOT_LOADED
 	end
