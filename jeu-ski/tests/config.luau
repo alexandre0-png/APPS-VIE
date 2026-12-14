@@ -20,27 +20,31 @@ local function isInt(n)
 	return type(n) == "number" and n >= 0 and math.floor(n) == n
 end
 
-H.test("Rewards : fourchettes dérivées entières, min <= max, monnaies connues", function()
-	for _, group in { Rewards.Activities, Rewards.ExemptActivities } do
-		for key, ranges in group do
-			for currency, range in ranges do
-				H.ok(currencies[currency], key .. " monnaie " .. currency)
-				H.ok(isInt(range[1]) and isInt(range[2]) and range[1] <= range[2], key .. "." .. currency)
-			end
+H.test("Rewards : fourchettes entières, min <= max, jetons/réputation entiers", function()
+	for key, a in Rewards.Activities do
+		H.ok(isInt(a.min) and isInt(a.max) and a.min <= a.max, key .. " min/max")
+		H.ok(isInt(a.bonusMax), key .. " bonusMax")
+		for result, n in a.tokens or {} do
+			H.ok(isInt(n), key .. " jetons " .. result)
+		end
+		for result, n in a.reputation or {} do
+			H.ok(isInt(n), key .. " réputation " .. result)
 		end
 	end
 end)
 
-H.test("Economy : plafonds journaliers >= plus grosse récompense unitaire d'activité, soldes de départ", function()
-	for key, ranges in Rewards.Activities do
-		for currency, range in ranges do
-			local cap = Economy.DailyCaps[currency]
-			H.ok(cap == nil or cap >= range[2], key .. " cap " .. currency)
-		end
+H.test("Economy (socle) : plafonds journaliers >= récompense unitaire maximale, soldes de départ", function()
+	for key in Rewards.Activities do
+		H.ok(Economy.DailyCaps.coins >= Rewards.maxPayout(key), "cap pièces >= " .. key)
 	end
+	H.ok(Economy.DailySoftCaps.coins.cap < Economy.DailyCaps.coins, "souple < dur")
 	for _, c in Economy.Currencies do
 		H.ok(isInt(Economy.StartingBalances[c]), "départ " .. c)
 		H.ok(isInt(Economy.MaxBalance[c]), "max " .. c)
+	end
+	for _, c in Economy.GrantableStats do
+		H.ok(isInt(Economy.StartingBalances[c]), "départ " .. c)
+		H.ok(not currencies[c], c .. " n'est pas une monnaie dépensable")
 	end
 end)
 
@@ -50,13 +54,13 @@ H.test("ReasonTable : construit sans doublon, achat plafonné au plus gros pack"
 	H.ok(t.purchase.exemptDailyCap, "achat exempté")
 	H.ok(not t.race.exemptDailyCap, "activité non exemptée")
 	H.ok(t.admin_test.studioOnly, "admin réservé Studio")
-	H.ok(not t.mission_daily.exemptDailyCap, "missions quotidiennes dans le plafond journalier")
-	H.ok(t.mission_career.exemptDailyCap and t.onboarding.exemptDailyCap, "carrière et tutoriel exemptés")
+	H.ok(t.mission and t.mission.exemptDailyCap, "missions hors plafond journalier")
+	H.eq(ReasonTable.lookup(t, "mission:daily_easy_1"), t.mission, "raison mission:<id>")
 	H.eq(ReasonTable.lookup(t, "inconnue:x"), nil, "préfixe inconnu")
-	for key in Rewards.Model do
+	for key in Rewards.Activities do
 		H.ok(t[key].maxPerGrant.coins >= Rewards.maxPayout(key), key .. " : plafond >= gain maximal")
 	end
-	H.ok(t.onboarding.maxPerGrant.coins >= Rewards.Onboarding.tutorialCoins, "onboarding dérivé de Config")
+	H.ok(t.onboarding.maxPerGrant.coins == Economy.Onboarding.tutorialCoins, "onboarding dérivé de Config")
 end)
 
 H.test("Prices/Items : ids uniques, emplacements connus, prix (Prices.priceOf) dans le palier, départ gratuit", function()
@@ -105,7 +109,7 @@ H.test("Products : aucun passe de vitesse/puissance (pas de pay-to-win)", functi
 			H.ok(field ~= "speed" and field ~= "power" and field ~= "stats", key .. " champ interdit " .. field)
 		end
 		for currency in p.multiplier or {} do
-			H.ok(currencies[currency] or table.find(Economy.GrantableStats or {}, currency), key .. " multiplicateur sur valeur connue")
+			H.ok(currencies[currency] or table.find(Economy.GrantableStats, currency), key .. " multiplicateur sur valeur connue")
 		end
 	end
 end)

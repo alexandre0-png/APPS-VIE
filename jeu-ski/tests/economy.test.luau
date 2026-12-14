@@ -36,7 +36,7 @@ do
 	check("xp négative", Progression.levelFromXp(-50) == 1)
 	check("xpToNext au niveau max infini", Progression.xpToNext(Progression.Levels.max) == math.huge)
 	-- niveau 2 rapide (1 descente), niveau 10 sous ~2000 XP cumulés
-	check("niveau 2 en moins d'une descente", Progression.xpToNext(1) <= Rewards.Model.descent.min * Rewards.XPRatio)
+	check("niveau 2 en moins d'une descente", Progression.xpToNext(1) <= Rewards.Activities.descent.min * Economy.XPRatio)
 	local total = Progression.totalXpForLevel(Progression.Levels.max)
 	check("XP totale dans 100k-250k", total >= 100000 and total <= 250000, tostring(total))
 end
@@ -71,7 +71,7 @@ end
 
 -- Fourchettes de récompenses conformes au cahier des charges.
 do
-	local a = Rewards.Model
+	local a = Rewards.Activities
 	check("descente 40-70", a.descent.min == 40 and a.descent.max == 70)
 	check("course 100-180, max 250", a.race.min == 100 and a.race.max == 180 and Rewards.maxPayout("race") == 250)
 	check("slalom 70-130", a.slalom.min == 70 and a.slalom.max == 130)
@@ -102,7 +102,7 @@ end
 -- Aucune activité secondaire plus rentable par minute que la course (moyenne et maximum).
 do
 	local raceAvg, raceMax = Sim.perMinute("race")
-	for id, act in Rewards.Model do
+	for id, act in Rewards.Activities do
 		if id ~= "race" then
 			local avg, mx = Sim.perMinute(id)
 			check(id .. " moyenne/min <= course", avg <= raceAvg, string.format("%.1f > %.1f", avg, raceAvg))
@@ -114,7 +114,7 @@ do
 	end
 	-- Même résultat en simulation : joueur expert, une seule activité, sans missions.
 	local pure: { [string]: number } = {}
-	for id in Rewards.Model do
+	for id in Rewards.Activities do
 		local p = table.clone(Sim.Profiles.grinder_race)
 		p.name = "only_" .. id
 		p.mix = { [id] = 1 }
@@ -161,7 +161,7 @@ do
 	}
 	local prevCost = 0
 	for _, tier in Prices.TierOrder do
-		if tier ~= Prices.TierOrder[1] then -- palier de départ gratuit (nom fixé par Config/Prices)
+		if tier ~= "starter" then
 			for _, slot in Prices.SlotOrder do
 				local p = Prices.priceOf(tier, slot)
 				check("prix " .. tier .. "." .. slot .. " dans la fourchette", p >= bands[tier][1] and p <= bands[tier][2], tostring(p))
@@ -171,9 +171,9 @@ do
 			prevCost = kit
 		end
 	end
-	check("débutant gratuit", Prices.priceOf(Prices.TierOrder[1], "vehicle") == 0)
+	check("débutant gratuit", Prices.priceOf("starter", "vehicle") == 0)
 	check("prestige cosmétique", Prices.Tiers.prestige.cosmeticOnly == true)
-	-- Décision « zéro pay-to-win » (Boutique 72ed4c9) : aucun palier ne porte de puissance.
+	-- Décision centrale « zéro pay-to-win » (2026-12-14, Prices version Boutique) : aucun palier ne porte de puissance.
 	local noPower = true
 	for _, t in Prices.Tiers do
 		noPower = noPower and t.power == nil

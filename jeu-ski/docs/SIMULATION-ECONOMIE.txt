@@ -83,4 +83,4 @@ pièces/h tout compris : novice 1260, expert 3202, ratio 2.54
 novice   solde    23380 = 18.6 h de revenu ; dépensé 208792 sur 232172 gagné (90 %) ; droits pro 4792
 average  solde    39222 = 19.0 h de revenu ; dépensé 338059 sur 377281 gagné (90 %) ; droits pro 7723
 expert   solde   164999 = 51.5 h de revenu ; dépensé 422625 sur 587624 gagné (72 %) ; droits pro 10204
-grinder course 6 h/jour : 1605 pièces/h, plafond souple atteint 5 jours/30, max 10910 pièces/jour (plafond dur 16000)
+grinder course 6 h/jour : 1600 pièces/h, plafond souple atteint 5 jours/30, max 10980 pièces/jour (plafond dur 16000)

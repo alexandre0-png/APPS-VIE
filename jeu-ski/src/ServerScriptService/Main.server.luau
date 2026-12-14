@@ -60,7 +60,14 @@ start("Boutique", Boutique, function()
 end)
 start("Progression", Progression, function()
 	assert(PlayerData and Economy, "PlayerData et Economy requis")
-	Progression.init({ playerData = PlayerData, economy = Economy, router = RemoteRouter, missions = Missions })
+	Progression.init({
+		playerData = PlayerData,
+		economy = Economy,
+		router = RemoteRouter,
+		missions = Missions,
+		-- multiplicateur des passes (activité obligatoire) ; absent si Boutique n'a pas démarré
+		multiplier = Boutique and Boutique.GamePasses and Boutique.GamePasses.multiplier,
+	})
 end)
 start("Missions", Missions, function()
 	assert(PlayerData and Economy and Progression, "PlayerData, Economy et Progression requis")
