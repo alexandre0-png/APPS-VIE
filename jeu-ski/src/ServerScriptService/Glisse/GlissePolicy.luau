@@ -61,6 +61,24 @@ function GlissePolicy.newRestartState(): any
 	return { nextAllowed = -math.huge, pending = nil :: any }
 end
 
+-- Contexte interdisant un retour au départ (raison) ou nil : seated (siège, remontée), onLift (attribut serveur),
+-- inMatch (bataille), noGlide (zone), onTrack == false (hors piste). GlisseServer renseigne TOUJOURS ces champs
+-- (booléens, vérifié par tests/glisse_securite.luau) ; un champ absent n'est pas bloquant (appels de test).
+function GlissePolicy.contextBlock(info: any): string?
+	if info.seated then
+		return "seated"
+	elseif info.onLift then
+		return "on_lift"
+	elseif info.inMatch then
+		return "in_match"
+	elseif info.noGlide then
+		return "no_glide_zone"
+	elseif info.onTrack == false then
+		return "off_track"
+	end
+	return nil
+end
+
 -- Étape 1, réservation. info = { alive: boolean, discipline: string?, hasStart: boolean }.
 -- Retour : ok, raison du refus, jeton. La fenêtre n'est PAS encore ouverte (échéance fixée par armRestart).
 function GlissePolicy.requestRestart(st: any, now: number, info: any, net: any): (boolean, string?, number?)
@@ -75,6 +93,10 @@ function GlissePolicy.requestRestart(st: any, now: number, info: any, net: any):
 	end
 	if not info.hasStart then
 		return false, "no_start", nil
+	end
+	local blocked = GlissePolicy.contextBlock(info)
+	if blocked then
+		return false, blocked, nil
 	end
 	if st.pending ~= nil then
 		return false, "pending", nil -- jamais de prolongation d'une fenêtre ouverte
@@ -105,6 +127,8 @@ function GlissePolicy.armRestart(st: any, token: number, now: number, info: any,
 		why = "dead"
 	elseif not GlissePolicy.isRiding(info.discipline) then
 		why = "not_riding"
+	elseif GlissePolicy.contextBlock(info) then
+		why = GlissePolicy.contextBlock(info)
 	elseif type(now) ~= "number" or now ~= now or now == math.huge or now == -math.huge then
 		why = "invalid"
 	end

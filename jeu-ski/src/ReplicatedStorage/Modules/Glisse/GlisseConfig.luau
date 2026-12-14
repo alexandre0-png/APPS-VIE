@@ -380,6 +380,10 @@ GlisseConfig.tracks = {
 	-- piste d'essai Glisse (DevTrack) : portes nommées et point de départ
 	devGateNames = { start = "ChronoStart", split = "ChronoSplit", finish = "ChronoFinish" },
 	devStartName = "GlisseStart",
+	-- retour au départ : autorisé seulement sur une piste, à moins de cette hauteur de la neige (studs)
+	maxHeightAboveTrack = 15,
+	-- attribut SERVEUR (personnage ou joueur) posé pendant un trajet en remontée ; demandé à Montagne (LiftService)
+	liftAttr = "OnLift",
 }
 
 -- Zones de piste en données (Config/Tracks, champ `zones`) -> type de neige (GlisseZones) ------------------------
