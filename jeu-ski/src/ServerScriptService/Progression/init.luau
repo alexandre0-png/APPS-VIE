@@ -10,6 +10,7 @@ local ProgressionConfig = require(Config.Progression)
 local Rewards = require(Config.Rewards)
 local EconomyConfig = require(Config.Economy)
 
+local Adapter = require(script.Adapter)
 local Payout = require(script.Payout)
 local ProgressionCore = require(script.ProgressionCore)
 
@@ -107,6 +108,23 @@ function Progression.reportActivity(player: Player, req)
 	end
 	finish(player, req.discipline, before, granted.granted.xp or 0)
 	return { ok = true, granted = granted.granted, detail = paid }
+end
+
+-- Point d'entrée des Compétitions : plan (RaceRewards/BattleRewards) + contexte serveur -> récompense + événement de mission.
+-- ctx = { content, durationSec, difficultyColor?, discipline?, trackId?, score?, night?, distance? }
+function Progression.reportPlan(player: Player, plan, ctx)
+	local req, why = Adapter.toRequest({ Rewards = Rewards, Progression = ProgressionConfig }, plan, ctx)
+	if not req then
+		return { ok = false, err = why }
+	end
+	local result = Progression.reportActivity(player, req)
+	if result.ok and not result.duplicate and deps.missions then
+		local event, payload = Adapter.missionEvent(req, plan, ctx)
+		if event then
+			deps.missions.report(player, event, payload)
+		end
+	end
+	return result
 end
 
 -- À appeler après un versement hors activité (mission) ; before = wallet avant le versement.

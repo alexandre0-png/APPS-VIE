@@ -33,7 +33,7 @@ end
 local function push(player: Player)
 	local section = deps.playerData.get(player, "progression")
 	if section and section.missions and deps.router and player.Parent then
-		deps.router.fire(Names.MissionsUpdated, player, core:view(section.missions))
+		deps.router.fire(Names.MissionsUpdated, player, { missions = core:view(section.missions), resets = core:resetTimes(os.time()) })
 	end
 end
 
@@ -55,17 +55,17 @@ function Missions.report(player: Player, event: string, payload)
 	return completed
 end
 
--- Renouvelle les missions du jour (connexion, minuit UTC) et renvoie la vue.
+-- Renouvelle les missions du jour (connexion, minuit UTC) et renvoie { missions, resets } pour l'interface.
 function Missions.view(player: Player)
 	if not deps.playerData.isLoaded(player) then
-		return {}
+		return { missions = {}, resets = core:resetTimes(os.time()) }
 	end
 	deps.playerData.update(player, "progression", function(section)
 		section.missions = section.missions or core:newState()
 		core:refresh(section.missions, os.time(), contextFor(player, section))
 	end)
 	local section = deps.playerData.get(player, "progression")
-	return core:view(section.missions)
+	return { missions = core:view(section.missions), resets = core:resetTimes(os.time()) }
 end
 
 -- Réclamation : marque la mission réclamée dans une écriture atomique, puis verse via Economy.grant (txId idempotent).

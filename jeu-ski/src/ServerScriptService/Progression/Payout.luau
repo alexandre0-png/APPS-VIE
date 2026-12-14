@@ -106,7 +106,7 @@ function Payout.compute(cfg, st, req, now: number)
 	st.recent = kept
 
 	return {
-		amounts = { coins = coins + firstTime, tokens = tokens, xp = math.floor(coins * cfg.Economy.XPRatio + 0.5) },
+		amounts = { coins = coins + firstTime, tokens = tokens, xp = math.floor(coins * cfg.Economy.XPRatio + 0.5), reputation = reputation },
 		reputation = reputation,
 		firstTime = firstTime,
 		baseCoins = coins,

@@ -2,6 +2,7 @@
 -- Tests Lune des services Progression et Missions (logique pure, config injectée, grant simulé).
 
 local ProgressionService = require("../src/ServerScriptService/Progression/ProgressionCore")
+local Adapter = require("../src/ServerScriptService/Progression/Adapter")
 local Payout = require("../src/ServerScriptService/Progression/Payout")
 local MissionsService = require("../src/ServerScriptService/Missions/MissionsCore")
 local cfg = {
@@ -226,7 +227,37 @@ do
 	local before = #granted
 	svc:claim(state, easy.id, grant)
 	check("pas de versement sans achèvement le nouveau jour", #granted == before)
-	check("vue interface", #svc:view(state) > 0)
+	local v = svc:view(state)
+	check("vue interface non vide, triée par type", #v > 0 and v[1].kind == "daily")
+	check("vue : titre, récompense, cible", v[1].titleKey ~= nil and v[1].reward.coins ~= nil and v[1].target >= 1 and v[1].progress <= v[1].target)
+	local rt = svc:resetTimes(now)
+	check("réinitialisation quotidienne à minuit UTC", rt.daily == (DAY + 1) * 86400 and rt.weekly > rt.daily - 1 and rt.weekly % 86400 == 0)
+end
+
+-- Adapter : plans des Compétitions -> requêtes Progression
+do
+	local acfg = { Rewards = cfg.Rewards, Progression = cfg.Progression }
+	local ctx = { content = "piste_test:race", durationSec = 90, difficultyColor = "red", discipline = "ski", trackId = "piste_test" }
+	local r = Adapter.toRequest(acfg, { rewardKey = "race_podium", quality = 1, rank = 2, txId = "race:1:u1", podium = true }, ctx)
+	check("alias race_podium -> race, résultat podium", r ~= nil and r.activity == "race" and r.result == "podium" and r.txId == "race:1:u1")
+	check("bonus de place 2e", r ~= nil and math.abs(r.factor - cfg.Rewards.placeFactor(2)) < 1e-9)
+	check("difficulté de la piste rouge", r ~= nil and r.difficulty == cfg.Progression.TrackDifficulty.red)
+	local b = Adapter.toRequest(acfg, { rewardKey = "battle", quality = 0.8, win = true }, { content = "match:7", durationSec = 240 })
+	check("bataille gagnée : résultat win, qualité", b ~= nil and b.result == "win" and b.factor == 0.8 and b.difficulty == 0)
+	check("clé inconnue refusée", select(2, Adapter.toRequest(acfg, { rewardKey = "hack" }, ctx)) == "unknown_activity")
+	check("plan invalide refusé", select(2, Adapter.toRequest(acfg, nil, ctx)) == "invalid_plan")
+	local ev, payload = Adapter.missionEvent(r, { rank = 2 }, ctx)
+	check("événement de mission course", ev == "race_finished" and payload.place == 2 and payload.difficulty == "red" and payload.win == false)
+	check("événement de mission = événement connu", cfg.Missions.Events[ev] ~= nil)
+	-- le versement d'un plan passe les plafonds de la raison
+	local ReasonTable = require("../src/ServerScriptService/Economy/ReasonTable")
+	local reasons = ReasonTable.build(cfg.Economy, cfg.Rewards, require("../src/ReplicatedStorage/Config/Products"))
+	local st = Payout.newState()
+	local paid = Payout.compute({ Rewards = cfg.Rewards, Economy = cfg.Economy }, st, r :: any, 1000000)
+	check(
+		"plan de course : montants sous le plafond de la raison",
+		paid ~= nil and paid.amounts.coins <= reasons.race.maxPerGrant.coins and paid.amounts.reputation <= reasons.race.maxPerGrant.reputation
+	)
 end
 
 -- Droit d'inscription pro
