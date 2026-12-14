@@ -1,14 +1,14 @@
 --!strict
 -- Tests Lune des services Progression et Missions (logique pure, config injectée, grant simulé).
 
-local ProgressionService = require("../src/server/Progression/ProgressionCore")
-local Payout = require("../src/server/Progression/Payout")
-local MissionsService = require("../src/server/Missions/MissionsCore")
+local ProgressionService = require("../src/ServerScriptService/Progression/ProgressionCore")
+local Payout = require("../src/ServerScriptService/Progression/Payout")
+local MissionsService = require("../src/ServerScriptService/Missions/MissionsCore")
 local cfg = {
-	Missions = require("../src/config/Missions"),
-	Economy = require("../src/config/Economy"),
-	Progression = require("../src/config/Progression"),
-	Rewards = require("../src/config/Rewards"),
+	Missions = require("../src/ReplicatedStorage/Config/Missions"),
+	Economy = require("../src/ReplicatedStorage/Config/Economy"),
+	Progression = require("../src/ReplicatedStorage/Config/Progression"),
+	Rewards = require("../src/ReplicatedStorage/Config/Rewards"),
 }
 
 local passed, failed = 0, 0
@@ -213,8 +213,8 @@ do
 	end
 	check("réputation quotidienne plafonnée", total == AF.dailyReputationCap, tostring(total))
 	-- les montants d'un versement légitime passent toujours le plafond par raison d'Economy
-	local ReasonTable = require("../src/server/Economy/ReasonTable")
-	local reasons = ReasonTable.build(cfg.Economy, cfg.Rewards, require("../src/config/Products"))
+	local ReasonTable = require("../src/ServerScriptService/Economy/ReasonTable")
+	local reasons = ReasonTable.build(cfg.Economy, cfg.Rewards, require("../src/ReplicatedStorage/Config/Products"))
 	local worst = Payout.compute(
 		pcfg,
 		Payout.newState(),

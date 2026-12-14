@@ -1,15 +1,15 @@
 -- Tests Config : cohérence des valeurs de test, règles du cahier des charges (rien en vente, pas de pay-to-win,
 -- prix dans les paliers, multiplicateurs <= MaxMultiplier, traductions complètes, références croisées).
 local H = require("./lib/harness")
-local Economy = require("../src/config/Economy")
-local Rewards = require("../src/config/Rewards")
-local Prices = require("../src/config/Prices")
-local Items = require("../src/config/Items")
-local Products = require("../src/config/Products")
-local Events = require("../src/config/Events")
-local Tracks = require("../src/config/Tracks")
-local Locale = require("../src/config/Locale")
-local ReasonTable = require("../src/server/Economy/ReasonTable")
+local Economy = require("../src/ReplicatedStorage/Config/Economy")
+local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
+local Prices = require("../src/ReplicatedStorage/Config/Prices")
+local Items = require("../src/ReplicatedStorage/Config/Items")
+local Products = require("../src/ReplicatedStorage/Config/Products")
+local Events = require("../src/ReplicatedStorage/Config/Events")
+local Tracks = require("../src/ReplicatedStorage/Config/Tracks")
+local Locale = require("../src/ReplicatedStorage/Config/Locale")
+local ReasonTable = require("../src/ServerScriptService/Economy/ReasonTable")
 
 local currencies = {}
 for _, c in Economy.Currencies do

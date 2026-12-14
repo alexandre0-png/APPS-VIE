@@ -1,17 +1,17 @@
 -- Rapport de performance basique (Lune, faux DataStore) : coût CPU des opérations socle.
 -- Mesure la logique Luau seule ; la latence réelle des DataStore Roblox n'est pas simulée.
 local H = require("./lib/harness")
-local PDCore = require("../src/server/PlayerData/PlayerDataCore")
-local Schema = require("../src/server/PlayerData/Schema")
-local Mock = require("../src/server/PlayerData/MockDataStore")
-local EconomyCore = require("../src/server/Economy/EconomyCore")
-local ReasonTable = require("../src/server/Economy/ReasonTable")
-local Validator = require("../src/server/RemoteRouter/Validator")
-local RateLimiter = require("../src/server/RemoteRouter/RateLimiter")
-local Defs = require("../src/remotes/Definitions")
-local EconomyConfig = require("../src/config/Economy")
-local Rewards = require("../src/config/Rewards")
-local Products = require("../src/config/Products")
+local PDCore = require("../src/ServerScriptService/PlayerData/PlayerDataCore")
+local Schema = require("../src/ServerScriptService/PlayerData/Schema")
+local Mock = require("../src/ServerScriptService/PlayerData/MockDataStore")
+local EconomyCore = require("../src/ServerScriptService/Economy/EconomyCore")
+local ReasonTable = require("../src/ServerScriptService/Economy/ReasonTable")
+local Validator = require("../src/ServerScriptService/RemoteRouter/Validator")
+local RateLimiter = require("../src/ServerScriptService/RemoteRouter/RateLimiter")
+local Defs = require("../src/ReplicatedStorage/Remotes/Definitions")
+local EconomyConfig = require("../src/ReplicatedStorage/Config/Economy")
+local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
+local Products = require("../src/ReplicatedStorage/Config/Products")
 
 local PLAYERS = 100
 local results = {}

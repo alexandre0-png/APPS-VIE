@@ -4,11 +4,11 @@
 
 local Sim = require("../tools/lib/simcore")
 local Validate = require("../tools/lib/validate_missions")
-local Rewards = require("../src/config/Rewards")
-local Economy = require("../src/config/Economy")
-local Progression = require("../src/config/Progression")
-local Prices = require("../src/config/Prices")
-local Missions = require("../src/config/Missions")
+local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
+local Economy = require("../src/ReplicatedStorage/Config/Economy")
+local Progression = require("../src/ReplicatedStorage/Config/Progression")
+local Prices = require("../src/ReplicatedStorage/Config/Prices")
+local Missions = require("../src/ReplicatedStorage/Config/Missions")
 
 local passed, failed = 0, 0
 local function check(name: string, ok: boolean, detail: string?)

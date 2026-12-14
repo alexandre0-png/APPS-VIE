@@ -1,8 +1,8 @@
 -- Tests Remotes : cohérence des définitions, validation des arguments, limitation de fréquence.
 local H = require("./lib/harness")
-local Defs = require("../src/remotes/Definitions")
-local Validator = require("../src/server/RemoteRouter/Validator")
-local RateLimiter = require("../src/server/RemoteRouter/RateLimiter")
+local Defs = require("../src/ReplicatedStorage/Remotes/Definitions")
+local Validator = require("../src/ServerScriptService/RemoteRouter/Validator")
+local RateLimiter = require("../src/ServerScriptService/RemoteRouter/RateLimiter")
 
 H.test("définitions valides et noms constants cohérents", function()
 	local ok, errors = Validator.checkDefinitions(Defs.Definitions)

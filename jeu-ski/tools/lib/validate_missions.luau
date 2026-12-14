@@ -2,10 +2,10 @@
 -- Validation statique de Config/Missions : renvoie la liste des défauts (vide = valide).
 -- Réutilisable par le futur service Missions au démarrage serveur (même module, aucune règle dupliquée).
 
-local Missions = require("../../src/config/Missions")
-local Economy = require("../../src/config/Economy")
-local Rewards = require("../../src/config/Rewards")
-local Progression = require("../../src/config/Progression")
+local Missions = require("../../src/ReplicatedStorage/Config/Missions")
+local Economy = require("../../src/ReplicatedStorage/Config/Economy")
+local Rewards = require("../../src/ReplicatedStorage/Config/Rewards")
+local Progression = require("../../src/ReplicatedStorage/Config/Progression")
 
 local Validate = {}
 

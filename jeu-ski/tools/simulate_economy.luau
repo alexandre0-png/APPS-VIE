@@ -3,10 +3,10 @@
 -- Reproductible : graine fixe, aucune dépendance au temps. Lit uniquement src/ReplicatedStorage/Config.
 
 local Sim = require("./lib/simcore")
-local Rewards = require("../src/config/Rewards")
-local Economy = require("../src/config/Economy")
-local Progression = require("../src/config/Progression")
-local Prices = require("../src/config/Prices")
+local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
+local Economy = require("../src/ReplicatedStorage/Config/Economy")
+local Progression = require("../src/ReplicatedStorage/Config/Progression")
+local Prices = require("../src/ReplicatedStorage/Config/Prices")
 
 local SEED = 20261212
 local DAYS, HOURS_PER_DAY = 90, 2

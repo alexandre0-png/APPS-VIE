@@ -1,6 +1,6 @@
 -- Contrôles statiques sur src/ :
 --  1. chaque require(...) se résout dans l'arbre Rojo réel (cf. Pieges n°1 : script serveur mort au démarrage) ;
---  2. aucune valeur économique en dur hors src/config (montant littéral de pièces/jetons/XP/robux) ;
+--  2. aucune valeur économique en dur hors src/ReplicatedStorage/Config (montant littéral de pièces/jetons/XP/robux) ;
 --  3. aucune API dépréciée (wait/spawn/delay globaux) ;
 --  4. le client ne référence jamais Economy/PlayerData serveur.
 local fs = require("@lune/fs")
@@ -122,7 +122,7 @@ H.test("chaque require se résout dans l'arbre Rojo", function()
 	H.ok(#unresolved == 0, "non résolus :\n" .. table.concat(unresolved, "\n"))
 end)
 
-H.test("aucune valeur économique en dur hors src/config", function()
+H.test("aucune valeur économique en dur hors src/ReplicatedStorage/Config", function()
 	local offenders = {}
 	local patterns = {
 		"coins%s*=%s*%d+",

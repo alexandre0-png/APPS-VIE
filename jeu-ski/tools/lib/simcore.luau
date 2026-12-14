@@ -2,12 +2,12 @@
 -- Noyau du simulateur d'économie : déterministe (graine fixe), sans dépendance Roblox, lit uniquement Config/.
 -- Utilisé par tools/simulate_economy.luau (rapport) et tests/economy.test.luau (invariants).
 
-local Rewards = require("../../src/config/Rewards")
-local Economy = require("../../src/config/Economy")
-local Progression = require("../../src/config/Progression")
-local Prices = require("../../src/config/Prices")
-local Payout = require("../../src/server/Progression/Payout")
-local Missions = require("../../src/config/Missions")
+local Rewards = require("../../src/ReplicatedStorage/Config/Rewards")
+local Economy = require("../../src/ReplicatedStorage/Config/Economy")
+local Progression = require("../../src/ReplicatedStorage/Config/Progression")
+local Prices = require("../../src/ReplicatedStorage/Config/Prices")
+local Payout = require("../../src/ServerScriptService/Progression/Payout")
+local Missions = require("../../src/ReplicatedStorage/Config/Missions")
 
 local Sim = {}
 
