@@ -172,11 +172,14 @@ do
 		end
 	end
 	check("débutant gratuit", Prices.priceOf("starter", "vehicle") == 0)
-	check("prestige cosmétique", Prices.Tiers.prestige.cosmeticOnly and Prices.Tiers.prestige.power == 0)
-	check(
-		"puissance croissante standard -> expert",
-		Prices.Tiers.standard.power < Prices.Tiers.intermediate.power and Prices.Tiers.intermediate.power < Prices.Tiers.advanced.power and Prices.Tiers.advanced.power < Prices.Tiers.expert.power
-	)
+	check("prestige cosmétique", Prices.Tiers.prestige.cosmeticOnly == true)
+	local noPower = true
+	for _, t in Prices.Tiers do
+		if t.power ~= nil or t.speed ~= nil or t.grip ~= nil then
+			noPower = false
+		end
+	end
+	check("aucune statistique de glisse liée aux paliers (zéro pay-to-win)", noPower)
 	check("le moins cher des standards dans 500-1500", Prices.priceOf("standard", "helmet") == 500)
 end
 
