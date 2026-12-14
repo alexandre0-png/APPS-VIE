@@ -153,7 +153,9 @@ do
 		run.Distance == true and run.Anger == true and run.Pause == true and run.Photo == true and run.Target == nil
 	)
 	local fin = HudLayout.raceHud("end")
-	check("ecran de fin : colere cachee, distance laissee au texte de fin", fin.Anger == false and fin.Distance == nil)
+	-- retour v98 S3 : la distance du HUD est maintenant CACHEE sur l'ecran de fin (false, etait nil = laissee visible) :
+	-- elle chevauchait le compteur de pieces du bateau ; le panneau de fin affiche deja la distance et le record.
+	check("ecran de fin : colere cachee, distance du HUD cachee (le panneau la montre)", fin.Anger == false and fin.Distance == false)
 end
 
 -- 3. CAMERA DU BATEAU -------------------------------------------------------------------------------------------------

@@ -84,6 +84,44 @@ local function overlaps(a, b): boolean
 end
 HubGuide.overlaps = overlaps
 
+-- POSITION D'UNE CIBLE DANS LE REPERE DU CALQUE (retour v98 S1 : « l'anneau du tutoriel est pose sur le compteur de
+-- pieces au lieu du bouton Carte »). Cause : AbsolutePosition est mesure SOUS la barre Roblox (GuiInset), alors que le
+-- ScreenGui « WildRushUI » a IgnoreGuiInset = true (son repere local commence en haut de l'ecran). Recopier
+-- AbsolutePosition dans Position decalait donc l'anneau de la hauteur de la barre (36 ou 58 px) vers le HAUT.
+-- Regle : local = absolu(cible) - absolu(calque). Le calque (voile plein ecran pose en (0,0) du ScreenGui) donne son
+-- propre AbsolutePosition (0, -inset) : la difference est juste quelle que soit la barre. Sans cette mesure (nil) :
+-- repli explicite, + insetTop si le ScreenGui ignore la barre. Entrees : tables {X, Y} ou Vector2 ; sortie : rect.
+function HubGuide.localRect(absPos, absSize, originAbs, insetTop, ignoreInset)
+	local function xy(v)
+		if v == nil then
+			return nil
+		end
+		local ok, x, y = pcall(function()
+			return v.X, v.Y
+		end)
+		if ok and type(x) == "number" and type(y) == "number" and x == x and y == y then
+			return x, y
+		end
+		return nil
+	end
+	local px, py = xy(absPos)
+	local sw, sh = xy(absSize)
+	if not (px and sw) then
+		return nil
+	end
+	local ox, oy = xy(originAbs)
+	if ox == nil then
+		ox, oy = 0, (ignoreInset == true) and -math.max(tonumber(insetTop) or 0, 0) or 0
+	end
+	return rect(px - ox, py - oy, sw, sh)
+end
+
+-- Anneau de mise en evidence autour d'une cible (rect local) : pad px de chaque cote.
+function HubGuide.ringRect(target, pad)
+	local p = tonumber(pad) or 6
+	return rect(target.x - p, target.y - p, target.w + 2 * p, target.h + 2 * p)
+end
+
 -- Carte du tutoriel : centree, <= 420 px de large ; placee dans la moitie de l'ecran OPPOSEE a la cible (jamais sur
 -- elle) ; boutons >= 44 px. target : rectangle du bouton explique (ou nil). Retour : { Card, Next, Skip }.
 function HubGuide.cardRect(viewW, viewH, top, target)

@@ -10,6 +10,8 @@ local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local RunSummary = require(WildRush:WaitForChild("RunSummary"))
 local HudText = require(WildRush:WaitForChild("HudText"))
 local Launch = require(WildRush:WaitForChild("Launch"))
+local HudLayout = require(WildRush:WaitForChild("HudLayout"))
+local ZStack = require(WildRush:WaitForChild("ZStack")) -- contenu au-dessus du panneau (ScreenGui en ZIndex Global)
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local QuestModel = require(script.Parent:WaitForChild("QuestModel"))
 
@@ -41,8 +43,12 @@ function EndScreenUI.new(gui, deps)
 	local self = setmetatable({ deps = deps, gui = gui, rows = {}, state = {} }, EndScreenUI)
 	local frame = Instance.new("Frame")
 	frame.Name = "EndScreen"
-	frame.BackgroundColor3 = UiKit.UI.Panel -- style unique des menus (refonte C2)
-	frame.BackgroundTransparency = 0.04
+	frame.BackgroundColor3 = UiKit.UI.PanelDeep -- style unique des menus (refonte C2), fond plus sombre : texte contraste
+	-- retour v98 S3 (« panneau bleu-gris fantomatique, texte presque illisible ») : fond PLEIN (0, etait 0.04) et
+	-- contenu empile au-dessus (ZStack plus bas). Cause : sous le ScreenGui en ZIndex Global, le panneau etait a ZIndex 5
+	-- et ses textes / boutons a ZIndex 1, donc dessines DERRIERE lui et vus a travers ses 4 % de transparence.
+	frame.BackgroundTransparency = 0
+	frame:SetAttribute("OpaqueBg", 0)
 	frame.Visible = false
 	frame.ZIndex = 5
 	frame.Active = true -- les touches sur l'ecran de fin ne traversent pas vers le jeu
@@ -90,6 +96,7 @@ function EndScreenUI.new(gui, deps)
 	self.mount = endButton("EndMount", "MONTURE", UiKit.rgb(Theme.Button.Blue))
 	self.zoo = endButton("EndZoo", "MON ZOO", UiKit.rgb(Theme.Button.Green))
 	self.mount.Visible, self.zoo.Visible = self.extra, self.extra
+	ZStack.watch(frame) -- titres, lignes, objectifs et boutons toujours devant le fond (ZIndex >= panneau + 1)
 	self.retry.Activated:Connect(deps.onRetry)
 	self.hub.Activated:Connect(deps.onHub)
 	self.mount.Activated:Connect(deps.onMount)
@@ -97,6 +104,11 @@ function EndScreenUI.new(gui, deps)
 
 	RunService.Heartbeat:Connect(function()
 		local st = self.state
+		-- etat final force (retour v98 S3) : apres l'ouverture, fond plein et echelle 1 meme si le tween a ete annule
+		if frame.Visible and st.ShownAt and os.clock() - st.ShownAt >= Theme.OpenTime + 0.05 then
+			st.ShownAt = nil
+			UiKit.settle(frame)
+		end
 		if st.Anim and st.Summary and frame.Visible then
 			local t = (os.clock() - st.Anim) / RunSummary.COUNT_TIME
 			self:RenderRows(math.clamp(t, 0, 1))
@@ -117,16 +129,12 @@ end
 -- tutorialH : mise en page du bateau quand une etape du tutoriel attend un bouton du bateau (l'ecran se range AU-DESSUS).
 function EndScreenUI:Layout()
 	local size = self.gui.AbsoluteSize
-	local portrait = size.X < size.Y
 	local frame = self.frame
-	if portrait then
-		frame.Position = UDim2.new(0.03, 0, 0.06, 0)
-		frame.Size = UDim2.new(0.94, 0, 0.88, 0)
-	else
-		frame.Position = UDim2.new(0.2, 0, 0.05, 0)
-		frame.Size = UDim2.new(0.6, 0, 0.9, 0)
-	end
-	local h = math.max(math.floor((frame.Size.Y.Scale * size.Y + frame.Size.Y.Offset) * 0.11), 48)
+	-- zone sure (retour v98 S2/S3) : jamais sous la barre Roblox ; portrait presque plein ecran, paysage centre
+	local P = HudLayout.panel(size.X, size.Y, UiKit.insets(), { frac = 0.62, maxW = 760, maxH = 640 })
+	frame.Position = UDim2.fromOffset(P.x, P.y)
+	frame.Size = UDim2.fromOffset(P.w, P.h)
+	local h = math.max(math.floor(P.h * 0.11), 48)
 	local buttons = { self.retry, self.hub }
 	if self.extra then
 		table.insert(buttons, self.mount)
@@ -139,7 +147,7 @@ function EndScreenUI:Layout()
 		b.Position = UDim2.new(0.04 + (i - 1) * (w + gap), 0, 1, -(h + 12))
 		b.Size = UDim2.new(w, 0, 0, h)
 		-- taille bornee aussi par la largeur : « RETOUR AU ZOO » tient sur un telephone en portrait
-		local bw = w * (frame.Size.X.Scale * size.X + frame.Size.X.Offset)
+		local bw = w * P.w
 		local len = math.max(utf8.len(b.Text) or #b.Text, 1)
 		b.TextSize = math.clamp(math.min(math.floor(h * 0.42), math.floor(bw / (len * 0.62))), 14, 32)
 	end
@@ -273,7 +281,17 @@ function EndScreenUI:Show(data)
 	self.state.Anim = os.clock()
 	self.zoo.Text = self.deps.zooEnabled() and "MON ZOO" or "ZOO (FERMÉ)"
 	self:Refresh()
-	self.frame.Visible = true
+	self:Open()
+end
+
+-- Ouverture : visible, opaque, cliquable tout de suite ; courte animation d'echelle dont l'etat final est force.
+function EndScreenUI:Open()
+	local frame = self.frame
+	frame.BackgroundTransparency = 0
+	frame.Visible = true
+	ZStack.fix(frame)
+	self.state.ShownAt = os.clock()
+	UiKit.popIn(frame)
 end
 
 return EndScreenUI

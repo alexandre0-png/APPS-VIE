@@ -315,6 +315,54 @@ function HudLayout.bottomSheet(viewW: number, viewH: number, insets: any, ratio:
 	return rect(math.floor((w - sw) / 2), h - insetBottom - m - sh, sw, sh)
 end
 
+-- PANNEAU CENTRAL DES MENUS (retours v98 S2/S3) : missions, liste, fin de course, boutique, album, caisses.
+-- Une seule regle de zone sure pour tous : le haut du panneau est SOUS la barre Roblox (insets.top, ~58 px, jamais
+-- recouverte : capture « panneau Missions sur la barre Roblox »), marges egales, centre dans la zone sure.
+-- opts = { maxW, maxH, frac (part de la largeur en paysage, defaut 0.62), minW, minH }.
+-- Retour : rectangle ECRAN { x, y, w, h, bottom, right } + mise en page LOCALE (relative au panneau) :
+--   Margin, HeaderH, Title, Close (>= 48 px), Body (contenu defilant), TitleSize, BodySize, ButtonH (>= 48 px).
+-- Hierarchie : une seule barre de titre (titre a gauche, croix a droite), puis le contenu, puis l'action principale.
+function HudLayout.panel(viewW: number, viewH: number, insets: any, opts: any)
+	local w, h = finite(viewW, 800), finite(viewH, 600)
+	if w < 100 or h < 100 then
+		w, h = 800, 600
+	end
+	insets = type(insets) == "table" and insets or {}
+	opts = type(opts) == "table" and opts or {}
+	local insetTop = math.max(finite(insets.top, 0), 0)
+	local insetBottom = math.max(finite(insets.bottom, 0), 0)
+	local insetLeft = math.max(finite(insets.left, 0), 0)
+	local insetRight = math.max(finite(insets.right, 0), 0)
+	local portrait = w < h
+	local m = math.clamp(math.floor(math.min(w, h) * 0.025), 8, 16)
+	local safeTop = insetTop + m
+	local safeBottom = h - insetBottom - m
+	local safeLeft, safeRight = insetLeft + m, w - insetRight - m
+	local availW, availH = math.max(safeRight - safeLeft, 100), math.max(safeBottom - safeTop, 100)
+	local maxW = finite(opts.maxW, 820)
+	local maxH = finite(opts.maxH, 720)
+	local pw = portrait and availW or math.floor(w * math.clamp(finite(opts.frac, 0.62), 0.3, 1))
+	pw = math.clamp(math.min(pw, maxW, availW), math.min(finite(opts.minW, 300), availW), availW)
+	local ph = math.min(availH, maxH)
+	ph = math.max(ph, math.min(finite(opts.minH, 240), availH))
+	local x = math.floor(safeLeft + (availW - pw) / 2)
+	local y = math.floor(safeTop + (availH - ph) / 2)
+	local out: any = rect(x, y, pw, ph)
+	out.Portrait = portrait
+	out.Margin = m
+	out.SafeTop = safeTop
+	local close = math.clamp(math.floor(math.min(w, h) * 0.1), 48, 56)
+	out.HeaderH = close + 2 * math.floor(m / 2)
+	local hm = math.floor(m / 2)
+	out.Close = rect(pw - m - close, hm, close, close)
+	out.Title = rect(m, hm, math.max(pw - 3 * m - close, 60), close)
+	out.TitleSize = math.clamp(math.floor(h * 0.04), 24, 34)
+	out.BodySize = math.clamp(math.floor(h * 0.026), 18, 22)
+	out.ButtonH = math.clamp(math.floor(h * 0.09), 48, 64)
+	out.Body = rect(m, out.HeaderH + hm, pw - 2 * m, math.max(ph - out.HeaderH - hm - m, 40))
+	return out
+end
+
 -- Bouton PASSER du tutoriel : sous la pause et sous le gain de pieces (jamais sur le total), >= 44 px de haut.
 function HudLayout.skip(L)
 	local r = L.Pause
@@ -341,9 +389,8 @@ function HudLayout.raceHud(mode: string)
 		for _, name in ipairs(RACE_ELEMENTS) do
 			out[name] = false
 		end
-		if mode == "end" then
-			out.Distance = nil -- l'ecran de fin garde la distance (texte de fin)
-		end
+		-- ecran de fin (retour v98 S3) : la distance du HUD est CACHEE ; le panneau de fin l'affiche deja (ligne
+		-- « 486 m · RECORD »). Avant : gardee visible, elle chevauchait le compteur de pieces du bateau (haut gauche).
 	end
 	return out
 end

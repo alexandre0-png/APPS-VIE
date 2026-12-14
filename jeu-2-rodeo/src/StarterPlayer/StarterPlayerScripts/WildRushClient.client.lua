@@ -347,7 +347,8 @@ end
 local savePill =
 	UiKit.label(gui, "SavePill", HudLayout.SaveUnavailableText, UDim2.new(0, 0, 0, 0), UDim2.new(0, 300, 0, 22))
 savePill.BackgroundColor3 = Color3.fromRGB(150, 45, 40)
-savePill.BackgroundTransparency = 0.25
+savePill.BackgroundTransparency = 0.1 -- retour v98 S14 : bandeau net (etait 0.25, flou sur la scene)
+UiKit.stroke(savePill, 2, UiKit.UI.PanelEdge).ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 savePill.TextScaled = false
 savePill.TextWrapped = false
 savePill.TextTruncate = Enum.TextTruncate.AtEnd
@@ -476,35 +477,8 @@ local reviveUI = ReviveUI.new(gui, {
 local endScreenUI -- defini plus bas (ses boutons ramenent au bateau)
 
 -- MISE EN PAGE DU HUD : tout est calcule par HudLayout (pixels, sous la barre Roblox), relu quand la taille change.
-local function readInsets()
-	local top, left, right, bottom = 0, 0, 0, 0
-	if GuiService then
-		pcall(function()
-			local topLeft, bottomRight = GuiService:GetGuiInset()
-			top, left, right = topLeft.Y, topLeft.X, bottomRight.X
-			bottom = math.max(bottom, bottomRight.Y)
-		end)
-		pcall(function()
-			local safe = GuiService:GetSafeZoneOffsets()
-			if type(safe) == "table" then
-				top = math.max(top, tonumber(safe.top) or 0)
-				left = math.max(left, tonumber(safe.left) or 0)
-				right = math.max(right, tonumber(safe.right) or 0)
-			end
-		end)
-		-- barre Roblox (nouvelle interface) : hauteur reelle de la zone de ses boutons
-		pcall(function()
-			local bar = GuiService.TopbarInset
-			if bar and bar.Max then
-				top = math.max(top, bar.Max.Y)
-			end
-		end)
-	end
-	if top <= 0 then
-		top = 58 -- barre Roblox par defaut
-	end
-	return { top = top, left = left, right = right, bottom = bottom }
-end
+-- (retour v98 S1/S2 : une seule lecture de la zone sure, UiKit.insets, partagee par le HUD et tous les panneaux)
+local readInsets = UiKit.insets
 local function applyRect(obj, r)
 	obj.Position = UDim2.new(0, r.x, 0, r.y)
 	obj.Size = UDim2.new(0, r.w, 0, r.h)
@@ -767,6 +741,12 @@ hubState.guide = (function()
 			getTop = function()
 				return readInsets().top
 			end,
+			getGuiInset = function() -- retour v98 S1 : decalage reel d'AbsolutePosition (barre Roblox)
+				local ok, tl = pcall(function()
+					return (GuiService:GetGuiInset())
+				end)
+				return ok and tl and tl.Y or nil
+			end,
 		})
 	end)
 	if not ok then
@@ -822,6 +802,12 @@ function hubState.sync()
 		and not (endScreenUI and endScreenUI:IsVisible())
 		and not tutorialHold
 	hubState.setControls(show)
+	-- retour v98 S3 : sur l'ecran de fin, le compteur de pieces du bateau est cache (le panneau donne le total) ;
+	-- il chevauchait la distance en haut a gauche
+	hud.Coins.Visible = not (endScreenUI and endScreenUI:IsVisible())
+	if hubState.refreshSavePill then
+		hubState.refreshSavePill()
+	end
 	hubState.guideSync(show)
 	if hubState.padNav then
 		hubState.padNav:Sync() -- manette : selection du bouton principal de l'ecran courant (PadNav)
@@ -991,7 +977,7 @@ endScreenUI = EndScreenUI.new(gui, {
 				hubState.returning = nil
 				hubState.returnVeil.Visible = false
 				if not hubMode and not inRun then
-					endScreenUI.frame.Visible = true
+					endScreenUI:Open() -- ouverture complete (opaque, etat final force)
 				end
 				hubState.sync()
 			end
@@ -1379,12 +1365,16 @@ end
 function hubState.refreshSavePill()
 	if hubState.ephemeral and not hubState.saveFailed then
 		savePill.Text = "Mode test Studio : rien n'est sauvegardé"
-		savePill.BackgroundColor3 = Color3.fromRGB(50, 90, 150)
+		savePill.BackgroundColor3 = UiKit.UI.PanelDeep -- style unique des menus (retour v98 S14), discret
 	else
 		savePill.Text = HudLayout.SaveUnavailableText
 		savePill.BackgroundColor3 = Color3.fromRGB(150, 45, 40)
 	end
-	savePill.Visible = (hubState.saveFailed or hubState.ephemeral == true) and not inRun
+	-- retour v98 S2/S14 : jamais par-dessus un panneau ni l'ecran de fin (une seule barre de titre a l'ecran)
+	savePill.Visible = (hubState.saveFailed or hubState.ephemeral == true)
+		and not inRun
+		and not hubState.anyPanel()
+		and not (endScreenUI and endScreenUI:IsVisible())
 end
 hubState.applyRaceHud("hub")
 
@@ -1435,8 +1425,7 @@ local function onRunEnded(data)
 	helpLine.Visible = false
 	tutorialUI:SetRunning(false)
 	inRun = false
-	hubState.applyRaceHud("end")
-	hud.Distance.Visible = true -- l'ecran de fin rappelle la distance
+	hubState.applyRaceHud("end") -- retour v98 S3 : distance du HUD cachee (le panneau de fin l'affiche)
 	hud.Distance.Text = HudLayout.distanceText(data.Distance)
 	hubState.refreshSavePill()
 	layoutHud()

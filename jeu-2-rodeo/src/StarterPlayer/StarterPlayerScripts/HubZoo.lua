@@ -169,7 +169,7 @@ function HubZoo.transition()
 	pcall(function()
 		local frame = veil()
 		if frame then
-			RunReveal.clear(state.Reveal)
+			RunReveal.clear(state.Reveal, os.clock())
 			frame.BackgroundTransparency = 0
 			fadeOut(frame)
 		end
@@ -186,7 +186,7 @@ function HubZoo.veilTo(alpha: number, time: number?)
 			if a < 1 then
 				RunReveal.cover(state.Reveal, os.clock(), RunReveal.CoverHold)
 			else
-				RunReveal.clear(state.Reveal)
+				RunReveal.clear(state.Reveal, os.clock())
 			end
 			TweenService:Create(
 				frame,
@@ -242,6 +242,12 @@ end
 local function stepReveal(dt)
 	local rv = state.Reveal
 	if rv.Phase == "idle" then
+		-- retour v98 S3 : un voile « retire » mais reste a moitie visible (fondu interrompu) est pose a 1 de force
+		local frame = state.Veil
+		if frame and frame.Parent and RunReveal.settle(rv, os.clock(), frame.BackgroundTransparency) then
+			frame.BackgroundTransparency = 1
+			rv.IdleSince = nil
+		end
 		return
 	end
 	local ready = nil

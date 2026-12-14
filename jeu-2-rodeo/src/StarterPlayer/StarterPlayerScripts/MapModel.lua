@@ -319,13 +319,15 @@ function MapModel.rewardBadge(map)
 end
 
 -- Mise en page de l'ecran Carte (pixels) : une seule colonne scrollable, police >= 18 px, bouton fermer >= 48 px.
-function MapModel.layout(viewW, viewH)
+-- insetTop (facultatif, retour v98 S2) : hauteur reelle de la barre Roblox ; le haut du panneau reste dessous.
+function MapModel.layout(viewW, viewH, insetTop)
 	local w = (type(viewW) == "number" and viewW == viewW and viewW >= 100) and viewW or 800
 	local h = (type(viewH) == "number" and viewH == viewH and viewH >= 100) and viewH or 600
 	local portrait = w < h
 	local margin = math.clamp(math.floor(math.min(w, h) * 0.03), 8, 20)
 	local panelW = portrait and (w - 2 * margin) or math.min(math.floor(w * 0.62), 680)
-	local panelH = h - 2 * margin - (portrait and 50 or 40) -- laisse la barre Roblox libre
+	local bar = math.max(portrait and 50 or 40, (type(insetTop) == "number" and insetTop == insetTop) and insetTop or 0)
+	local panelH = h - 2 * margin - bar -- laisse la barre Roblox libre
 	local close = math.clamp(math.floor(math.min(w, h) * 0.12), 48, 64)
 	local title = math.clamp(math.floor(h * 0.04), 24, 34)
 	local body = math.clamp(math.floor(h * 0.026), 18, 24)

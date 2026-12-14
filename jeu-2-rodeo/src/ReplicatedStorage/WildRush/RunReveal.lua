@@ -37,10 +37,29 @@ function RunReveal.gate(st, now: number)
 	return st
 end
 
--- Voile retire normalement (fondu termine, retour au zoo).
-function RunReveal.clear(st)
+-- Voile retire normalement (fondu termine, retour au zoo). now (facultatif) : debut de l'etat « idle » (voir settle).
+function RunReveal.clear(st, now: number?)
 	st.Phase, st.Deadline = "idle", math.huge
+	st.IdleSince = finite(now) and now or nil
 	return st
+end
+
+-- ETAT FINAL FORCE (retour v98 S3 « zone grise avant de relancer ») : voile retire (idle) mais encore partiellement
+-- visible (alpha < 1, fondu annule par un tween plus recent ou jamais joue) depuis SettleAfter s : il faut le poser a 1.
+-- Retourne true quand le client doit forcer BackgroundTransparency = 1. Sans date connue, la mesure demarre maintenant.
+RunReveal.SettleAfter = 1.2 -- s : plus long que tout fondu normal (FadeTime 0,45 s, fondu du zoo 0,45 s)
+function RunReveal.settle(st, now: number, alpha: number?): boolean
+	if type(st) ~= "table" or st.Phase ~= "idle" or not finite(now) then
+		return false
+	end
+	if not finite(alpha) or (alpha :: number) >= 1 then
+		return false
+	end
+	if not finite(st.IdleSince) then
+		st.IdleSince = now
+		return false
+	end
+	return now - st.IdleSince >= RunReveal.SettleAfter
 end
 
 -- Decision a chaque image. ready : piste du nouveau run presente (sol sous le cavalier + monture).
@@ -50,11 +69,11 @@ function RunReveal.step(st, now: number, ready: boolean?): string?
 		return nil
 	end
 	if st.Phase == "gate" and ready == true and now - st.Since >= RunReveal.MinCover then
-		RunReveal.clear(st)
+		RunReveal.clear(st, now)
 		return "reveal"
 	end
 	if now >= st.Deadline then
-		RunReveal.clear(st)
+		RunReveal.clear(st, now)
 		st.Forced += 1
 		return "force"
 	end

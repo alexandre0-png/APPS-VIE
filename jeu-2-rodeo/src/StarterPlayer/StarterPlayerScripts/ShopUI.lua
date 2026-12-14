@@ -17,6 +17,8 @@ local ShopPreview = require(WildRush:WaitForChild("ShopPreview"))
 local Launch = require(WildRush:WaitForChild("Launch"))
 local UIImageKit = require(WildRush:WaitForChild("UIImageKit")) -- images Blender (UIImages), repli sur le dessin
 local ZStack = require(WildRush:WaitForChild("ZStack")) -- croix, titre et pied au-dessus du panneau (ZIndex Global)
+local HudLayout = require(WildRush:WaitForChild("HudLayout")) -- zone sure commune des panneaux (retour v98 S2)
+local UiKit = require(script.Parent:WaitForChild("UiKit"))
 
 local ShopUI = {}
 ShopUI.__index = ShopUI
@@ -263,9 +265,7 @@ function ShopUI:_build()
 
 	local panel = Instance.new("Frame")
 	panel.Name = "Panel"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.new(0.5, 0, 0.5, 0)
-	panel.Size = UDim2.new(1, -32, 1, -32) -- 16 px de marge de chaque cote
+	-- position et taille : ShopUI:Layout (HudLayout.panel) : sous la barre Roblox, marges egales, 980 x 640 au plus
 	panel.BackgroundColor3 = BG
 	local panelEdge = Instance.new("UIStroke")
 	panelEdge.Color = rgb(Theme.UI.PanelEdge)
@@ -273,12 +273,14 @@ function ShopUI:_build()
 	panelEdge.Parent = panel
 	panel.ZIndex = 21
 	round(panel, Theme.Radius.Panel)
-	local cap = Instance.new("UISizeConstraint")
-	cap.MaxSize = Vector2.new(980, 640)
-	cap.MinSize = Vector2.new(280, 300)
-	cap.Parent = panel
 	panel.Parent = root
 	self.panel = panel
+	self:Layout()
+	pcall(function()
+		self.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			self:Layout()
+		end)
+	end)
 
 	label(panel, {
 		name = "Title",
@@ -690,6 +692,16 @@ function ShopUI:_purchase(key)
 end
 
 -- ===== Ouverture / fermeture =====
+
+-- Panneau dans la zone sure (retour v98 S2) : jamais sur la barre Roblox ; presque tout l'ecran (grille de cartes).
+function ShopUI:Layout()
+	if not self.panel then
+		return
+	end
+	local size = self.gui.AbsoluteSize
+	local P = HudLayout.panel(size.X, size.Y, UiKit.insets(), { frac = 0.96, maxW = 980, maxH = 640, minH = 300 })
+	UiKit.place(self.panel, P)
+end
 
 function ShopUI:Open()
 	if self.open then

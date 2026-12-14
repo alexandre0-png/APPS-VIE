@@ -412,6 +412,8 @@ function UiKit.icon(parent, kind)
 end
 
 -- Animation d'ouverture courte (Theme.OpenTime) : le panneau grossit de 92 % a 100 %. Sans TweenService : rien.
+-- Retour v98 S3 : l'etat FINAL est toujours force (UiKit.settle a la fin du tween, annule ou non ; l'ecran de fin le
+-- force aussi a chaque image apres Theme.OpenTime) : un panneau ne reste jamais a moitie ouvert ni semi-transparent.
 function UiKit.popIn(frame)
 	pcall(function()
 		local scale = frame:FindFirstChild("OpenScale")
@@ -426,8 +428,70 @@ function UiKit.popIn(frame)
 			TweenInfo.new(Theme.OpenTime, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 			{ Scale = 1 }
 		)
+		-- Completed part aussi quand le tween est annule (second appel) : l'etat final est alors force
+		pcall(function()
+			tween.Completed:Connect(function()
+				UiKit.settle(frame)
+			end)
+		end)
 		tween:Play()
 	end)
+end
+
+-- Etat final d'un panneau ouvert : echelle 1 ; fond remis a sa transparence d'arret si le panneau la declare
+-- (attribut « OpaqueBg », 0 = plein ; sans attribut, le fond n'est pas touche). Idempotent.
+function UiKit.settle(frame)
+	pcall(function()
+		local scale = frame:FindFirstChild("OpenScale")
+		if scale then
+			scale.Scale = 1
+		end
+		local bg = frame:GetAttribute("OpaqueBg")
+		if type(bg) == "number" then
+			frame.BackgroundTransparency = bg
+		end
+	end)
+end
+
+-- Zone sure de l'ecran en pixels (ScreenGui IgnoreGuiInset = true) : { top, left, right, bottom }. top = barre Roblox
+-- (GetGuiInset, zones sures, TopbarInset) ; 58 px par defaut si rien n'est lisible (banc d'essai, Studio sans barre).
+UiKit.DEFAULT_TOP = 58
+function UiKit.insets()
+	local top, left, right, bottom = 0, 0, 0, 0
+	local ok, gs = pcall(function()
+		return game:GetService("GuiService")
+	end)
+	if ok and gs then
+		pcall(function()
+			local topLeft, bottomRight = gs:GetGuiInset()
+			top, left, right = topLeft.Y, topLeft.X, bottomRight.X
+			bottom = math.max(bottom, bottomRight.Y)
+		end)
+		pcall(function()
+			local safe = gs:GetSafeZoneOffsets()
+			if type(safe) == "table" then
+				top = math.max(top, tonumber(safe.top) or 0)
+				left = math.max(left, tonumber(safe.left) or 0)
+				right = math.max(right, tonumber(safe.right) or 0)
+			end
+		end)
+		pcall(function() -- barre Roblox (nouvelle interface) : hauteur reelle de la zone de ses boutons
+			local bar = gs.TopbarInset
+			if bar and bar.Max then
+				top = math.max(top, bar.Max.Y)
+			end
+		end)
+	end
+	if top <= 0 then
+		top = UiKit.DEFAULT_TOP
+	end
+	return { top = top, left = left, right = right, bottom = bottom }
+end
+
+-- Pose un rectangle pixel { x, y, w, h } (HudLayout) sur un GuiObject.
+function UiKit.place(obj, r)
+	obj.Position = UDim2.fromOffset(r.x, r.y)
+	obj.Size = UDim2.fromOffset(r.w, r.h)
 end
 
 return UiKit
