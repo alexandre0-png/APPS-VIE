@@ -265,6 +265,43 @@ check(
 		and LaunchSeq.fuseRank("Tube__4E566E") == nil
 )
 
+-- 6 bis. ILOTS FLOTTANTS V6 (retours v98 S14) : ids Approved, mesures = manifeste, pieces = ZooDeck.IsletArtParts --------
+do
+	local n = 0
+	for tile, isle in pairs(Assets.Islets or {}) do
+		n += 1
+		local name = "islet_" .. tile
+		local m = M[name]
+		check(name .. " : Approved", isApproved(isle.Id, name))
+		check(name .. " : dans le manifeste", m ~= nil)
+		if m then
+			local sx, sz = m.max[1] - m.min[1], m.max[2] - m.min[2]
+			check(name .. " : Span = plus grande dimension XZ", near(isle.Span, math.max(sx, sz), 0.01))
+			check(name .. " : Top = dessus au-dessus du bas", near(isle.Top, m.isletTop - m.min[3], 0.01))
+			check(name .. " : pieces = ZooDeck.IsletArtParts", ZooDeck.IsletArtParts[tile] == m.parts)
+			check(name .. " : noms Nom__RRGGBB", #m.names == m.parts)
+			-- profondeur a l'echelle du hub : le dessous reste au-dessus des nuages bas (y <= -30, +5,5)
+			local depth = ZooDeck.isletArtTop(isle, ZooDeck.IsletSpan)
+			check(name .. " : dessous au-dessus des nuages bas", ZooDeck.BackdropTop - depth - 2 > -30 + 5.5)
+		end
+		check(name .. " : cle de tuile connue (repli Assets.Tiles)", Assets.Tiles[tile] ~= nil)
+	end
+	check("ilots : 4 tuiles couvertes", n == 4)
+	check("ilots : isletArtTop invalide -> 0", ZooDeck.isletArtTop(nil, 18) == 0 and ZooDeck.isletArtTop({}, 18) == 0)
+	check("budget total au maximum <= 1200 (" .. ZooDeck.partBudget(24) .. ")", ZooDeck.partBudget(24) <= 1200)
+	for zone in pairs(ZooDeck.BackdropOfZone) do
+		local _, used = ZooDeck.backdropPlan(8, zone)
+		local plan = ZooDeck.backdropPlan(8, zone)
+		check(zone .. " : deux ilots dans BackdropBudget (" .. used .. ")", #plan == 2 and used <= ZooDeck.BackdropBudget)
+	end
+	local boat = fs.readFile("src/ServerScriptService/Services/BoatFactory.lua")
+	check(
+		"BoatFactory : ilot V6 puis repli tuile",
+		boat:find("Assets.Islets[islet.Tile]", 1, true) ~= nil
+			and boat:find("BoatFactory.approvedModel(Assets.Tiles and Assets.Tiles[islet.Tile]", 1, true) ~= nil
+	)
+end
+
 -- 7. BRANCHEMENTS (repli procedural garde) ---------------------------------------------------------------------------------
 do
 	local boat = fs.readFile("src/ServerScriptService/Services/BoatFactory.lua")

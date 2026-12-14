@@ -80,6 +80,11 @@ do
 				local tm = manifestOf("Tiles", islet.Tile)
 				okIds = okIds and tm ~= nil
 				local tileH = ZooDeck.plinthTop(islet.Tile, ZooDeck.IsletSpan)
+				-- ilot V6 (Assets.Islets) : plus profond que la tuile ; on garde la profondeur la plus grande
+				local isle = Assets.Islets and Assets.Islets[islet.Tile]
+				if isle then
+					tileH = math.max(tileH, ZooDeck.isletArtTop(isle, ZooDeck.IsletSpan))
+				end
 				-- hors proue / canon / dirigeables : au-dela du bec, hors de l'axe du tir
 				clearBoat = clearBoat
 					and islet.z + half <= d.ProwTip - 3
@@ -155,9 +160,9 @@ do
 	check("jungle : grange", keys("Jungle").barn == true)
 	check("zone inconnue : savane", keys("Inconnue").saloon == true)
 	check(
-		"isletParts : somme tuile + batiments",
+		"isletParts : socle (max tuile / ilot V6) + batiments",
 		ZooDeck.isletParts(ZooDeck.BackdropOfZone.Savanna[1])
-			== ZooDeck.BackdropParts.sand + ZooDeck.BackdropParts.saloon
+			== math.max(ZooDeck.BackdropParts.sand, ZooDeck.IsletArtParts.sand) + ZooDeck.BackdropParts.saloon
 	)
 end
 

@@ -232,11 +232,15 @@ end
 
 -- Une parcelle (enclos) : modele « Pen » pose au centre `center` (dessus du pont). Animal promene si capture.
 -- Parcelle capturee : enclos-diorama Blender du biome de l'habitat (BoatFactory.approvedPen) ; s'il manque ou sort du
--- gabarit, plan procedural ZooDeck.penPlan inchange. Parcelles libres / ??? : toujours procedurales.
+-- gabarit, plan procedural ZooDeck.penPlan inchange. Parcelles libres / ??? (retours v98 S14) : modeles Blender
+-- Assets.PenState (Free = herbe et sillons, Locked = enclos ferme sous bache, cadenas) ; repli procedural ZooDeck.penPlan.
 function BoatFactory.buildPen(parent, center: Vector3, entry, slot: number)
 	local art, scale, biome
-	if ZooDeck.kindOf(entry) == "animal" then
+	local kind = ZooDeck.kindOf(entry)
+	if kind == "animal" then
 		art, scale, biome = BoatFactory.approvedPen(entry)
+	else
+		art, scale = BoatFactory.approvedStatePen(kind)
 	end
 	local specs, meta
 	if art then
@@ -332,6 +336,23 @@ function BoatFactory.approvedPen(entry)
 	end
 	model:SetAttribute("Biome", biome)
 	return model, scale, biome
+end
+
+-- Parcelle sans animal approuvee (Assets.PenState.Free / Locked, meme gabarit que les dioramas : plus grande dimension XZ
+-- = PenSize +-3 %) : modele et echelle, ou nil (l'appelant garde la parcelle procedurale).
+function BoatFactory.approvedStatePen(kind: string)
+	local set = Assets.PenState
+	local id = type(set) == "table" and set[kind == "locked" and "Locked" or "Free"] or nil
+	local model, longest = BoatFactory.approvedModel(id, ZooDeck.PenSize, "PenArt")
+	local scale = model and ZooDeck.penArtScale(longest)
+	if not scale then
+		if model then
+			model:Destroy()
+		end
+		return nil
+	end
+	model:SetAttribute("PenState", kind)
+	return model, scale
 end
 
 -- Coque d'etape approuvee pour `rows` rangees : modele, etape (Assets.Boat[i]) et echelle (studs/m), ou nil.
@@ -496,10 +517,19 @@ function BoatFactory.mountBackdrop(backdrop, rows: number, zone: string?, base: 
 		local holder = Instance.new("Model")
 		holder.Name = "Islet" .. i
 		holder:SetAttribute("Tile", islet.Tile)
-		local tile, longest =
-			BoatFactory.approvedModel(Assets.Tiles and Assets.Tiles[islet.Tile], ZooDeck.IsletSpan, "Tile")
+		-- ilot flottant V6 (Assets.Islets) ; repli : tuile du biome, puis bloc procedural
+		local isle = type(Assets.Islets) == "table" and Assets.Islets[islet.Tile] or nil
+		local tile, longest, h
+		if type(isle) == "table" then
+			tile, longest = BoatFactory.approvedModel(isle.Id, ZooDeck.IsletSpan, "Islet")
+			h = tile and ZooDeck.isletArtTop(isle, longest or ZooDeck.IsletSpan)
+		end
+		if not tile then
+			tile, longest =
+				BoatFactory.approvedModel(Assets.Tiles and Assets.Tiles[islet.Tile], ZooDeck.IsletSpan, "Tile")
+			h = tile and ZooDeck.plinthTop(islet.Tile, longest or ZooDeck.IsletSpan)
+		end
 		if tile then
-			local h = ZooDeck.plinthTop(islet.Tile, longest or ZooDeck.IsletSpan)
 			tile:PivotTo(CFrame.new(base + Vector3.new(islet.x, islet.Top - h, islet.z)))
 			AssetLoader.asDecor(tile)
 			tile.Parent = holder

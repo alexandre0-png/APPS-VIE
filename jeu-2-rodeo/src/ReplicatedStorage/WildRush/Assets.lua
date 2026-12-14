@@ -187,12 +187,30 @@ Assets.Cannon = 85822589985547
 Assets.CannonInfo.Size = { 2.188, 2.262, 3.619 }
 Assets.CannonInfo.OffZ = 0.21
 for i, v6 in ipairs({
-	{ Id = 102174087330597, Size = { 2.786, 3.515, 5.518 } },
-	{ Id = 71501915391678, Size = { 2.786, 3.515, 5.803 } },
-	{ Id = 100373443777171, Size = { 2.842, 3.628, 4.089 } },
+	{ Id = 71791581503215, Size = { 2.628, 3.515, 5.518 } },
+	{ Id = 85227233468985, Size = { 2.628, 3.515, 5.803 } },
+	{ Id = 97753559271242, Size = { 2.686, 3.628, 4.089 } },
 }) do
 	Assets.Ambient.Ships[i].Id = v6.Id
 	Assets.Ambient.Ships[i].Size = v6.Size
+end
+-- Saloon (ilot de fond, savane) et tour de guet (decor du pont) V6 plus riches (retours v98 S14 ; blender/v5_decor.py
+-- bld_saloon_v6 / bld_watchtower_v6, ids Approved dans ids_decor.json). Anciens ids : Assets.Legacy.Buildings.
+Assets.Legacy.Buildings = { saloon = Assets.Buildings.saloon, watchtower = Assets.Buildings.watchtower }
+Assets.Buildings.saloon = 117334279908171
+Assets.Buildings.watchtower = 83337826490814
+
+-- Ilots flottants de l'arriere-plan du zoo (retours v98 S14 ; BoatFactory.mountBackdrop, repli : Assets.Tiles puis bloc
+-- procedural) : une entree par tuile de biome. Span = plus grande dimension XZ (m), Top = dessus de l'ilot au-dessus du bas
+-- de la boite (m) ; manifest_bateau.json, ids Approved dans ids_bateau.json.
+Assets.Islets = {}
+for key, v in pairs({
+	sand = { Id = 132028490704421, Span = 4.63, Top = 3.214 },
+	grass = { Id = 98714702367910, Span = 4.55, Top = 3.214 },
+	ice = { Id = 83679392883095, Span = 4.618, Top = 3.214 },
+	water = { Id = 105722262923446, Span = 4.643, Top = 3.214 },
+}) do
+	Assets.Islets[key] = v
 end
 
 -- Enclos-diorama d'un biome (Assets.PenBiome) pour un niveau d'habitat 1 a 9 : 3 apparences (1-3, 4-6, 7-9, REGLES R40).

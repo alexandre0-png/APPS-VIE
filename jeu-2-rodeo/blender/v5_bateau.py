@@ -226,7 +226,7 @@ def shade(h, f):
     return "%02X%02X%02X" % tuple(max(0, min(255, int(int(h[i : i + 2], 16) * f))) for i in (0, 2, 4))
 
 
-def blimp(tag, x, y, z, hull_edge=None, length=16.0, r=5.0, body=BLIMP, band=BBAND, cap=CAP, fin=RED, gondola=False):
+def blimp(tag, x, y, z, hull_edge=None, length=16.0, r=5.0, body=BLIMP, band=BBAND, cap=CAP, fin=RED, gondola=False, detail=True):
     """Dirigeable octogonal le long de z (nez vers -Z) ; helice a l'arriere (+Z), pieces Helice_<tag> separees. Les pieces
     portent le COTE dans leur nom (G / D) : une piece fusionnee d'un flanc a l'autre couvrirait le pont et serait estompee
     par la camera du zoo (HubCamera.blockers)."""
@@ -234,13 +234,14 @@ def blimp(tag, x, y, z, hull_edge=None, length=16.0, r=5.0, body=BLIMP, band=BBA
     h = length / 2
     prism("Ballon" + S, body, (x, y, z - h), (x, y, z + h), r, sides=8, bevel=0.25)
     # coutures (fuseaux) en relief sur le dessus et les flancs
-    for k in range(8):
+    for k in range(8 if detail else 0):
         a = (k + 0.5) * math.pi / 4
         box("Couture" + S, shade(body, 0.92), (x + math.cos(a) * r * 0.97, y + math.sin(a) * r * 0.97, z), (0.32, 0.32, length - 0.6), bevel=0, rot_z=a)
     for dz in (-h * 0.55, h * 0.55):
         prism("Sangle" + S, band, (x, y, z + dz - 0.6), (x, y, z + dz + 0.6), r * 1.07, sides=8, bevel=0.15)
-        prism("Filet" + S, BSTRIPE, (x, y, z + dz - 1.05), (x, y, z + dz - 0.75), r * 1.04, sides=8)
-        prism("Filet" + S, BSTRIPE, (x, y, z + dz + 0.75), (x, y, z + dz + 1.05), r * 1.04, sides=8)
+        if detail:
+            prism("Filet" + S, BSTRIPE, (x, y, z + dz - 1.05), (x, y, z + dz - 0.75), r * 1.04, sides=8)
+            prism("Filet" + S, BSTRIPE, (x, y, z + dz + 0.75), (x, y, z + dz + 1.05), r * 1.04, sides=8)
     prism("Nez" + S, cap, (x, y, z - h), (x, y, z - h - 2.6), r * 0.98, r * 0.52, sides=8, bevel=0.2)
     prism("Nez" + S, cap, (x, y, z - h - 2.6), (x, y, z - h - 3.2), r * 0.52, r * 0.3, sides=8)
     prism("Queue" + S, cap, (x, y, z + h), (x, y, z + h + 2.4), r * 0.98, r * 0.42, sides=8, bevel=0.2)
@@ -249,7 +250,8 @@ def blimp(tag, x, y, z, hull_edge=None, length=16.0, r=5.0, body=BLIMP, band=BBA
     for dx, dy, sx, sy in ((0, 1, 0.45, 2.6), (0, -1, 0.45, 2.6), (1, 0, 2.6, 0.45), (-1, 0, 2.6, 0.45)):
         rf = r * 0.5 + 1.3  # pied de l'aileron dans la queue effilee
         box("Aileron" + S, fin, (x + dx * rf, y + dy * rf, fz + 0.4), (sx, sy, 3.4), bevel=0.15)
-        box("AileronBord" + S, GOLD, (x + dx * (rf + 1.3), y + dy * (rf + 1.3), fz + 0.6), (0.55, 0.55, 2.8), bevel=0.1)
+        if detail:
+            box("AileronBord" + S, GOLD, (x + dx * (rf + 1.3), y + dy * (rf + 1.3), fz + 0.6), (0.55, 0.55, 2.8), bevel=0.1)
     # helice : moyeu fixe, pales et bouts SEPARES (tournent autour de l'axe z)
     hz = z + h + 3.0
     prism("Arbre" + S, DARK, (x, y, z + h + 2.2), (x, y, hz + 0.3), 0.35, sides=6)
@@ -557,12 +559,12 @@ def cloud(spec):
 
 def far_blimp(kind):
     if kind == "farship_a":  # creme classique a bandes brunes, nacelle
-        blimp("A", 0, 6.8, 0, length=12, r=4, gondola=True)
+        blimp("A", 0, 6.8, 0, length=12, r=4, gondola=True, detail=False)
     elif kind == "farship_b":  # rayé bleu pastel, empennage rouge
-        blimp("B", 0, 6.8, 0, length=13, r=4, body="9CC2EC", band=WHITE, cap="E8ECF4", fin="E65A50", gondola=True)
+        blimp("B", 0, 6.8, 0, length=13, r=4, body="9CC2EC", band=WHITE, cap="E8ECF4", fin="E65A50", gondola=True, detail=False)
         box("Bande", "E65A50", (0, 6.8 - 3.9, 0), (1.2, 0.5, 7.0), bevel=0.1)
     else:  # petit dirigeable rond rose a bandes dorees
-        blimp("C", 0, 6.0, 0, length=7, r=4.2, body="F2A6B8", band=GOLD, cap="F7F6F0", fin="B068DE", gondola=True)
+        blimp("C", 0, 6.0, 0, length=7, r=4.2, body="F2A6B8", band=GOLD, cap="F7F6F0", fin="B068DE", gondola=True, detail=False)
 
 
 # PRODUCTION -------------------------------------------------------------------------------------------------------------
@@ -647,6 +649,100 @@ for name in ("farship_a", "farship_b", "farship_c"):
         name,
         lambda name=name: (far_blimp(name), {"studsPerM": STUDS_PER_M})[1],
         lambda m: [("3q", (1, 0.6, -0.9), 26, (0, 6, 0)), ("profil", (1, 0.05, 0), 26, (0, 6, 0))],
+    )
+
+# ILOTS FLOTTANTS DE L'ARRIERE-PLAN (retours v98 S14 : « ilots de fond simplistes ») -------------------------------------
+# Un ilot par tuile du biome (cles de Assets.Tiles : sand, grass, ice, water) : dessus irregulier avec coulure, couche de
+# terre, roche en gradins effiles vers une pointe, stalactites, decor du pourtour (le centre, rayon < 5 studs, reste libre
+# pour le batiment). Studs : emprise ~16, dessus a ISLET_TOP au-dessus du bas ; le jeu le ramene a ZooDeck.IsletSpan.
+ISLET_TOP = 11.2
+ISLETS = {
+    # top, coulure, terre, roche, roche sombre, decor
+    "islet_sand": ("E3C27A", "C9A25E", "B9824E", "C2653D", "A34F2E", "cactus"),
+    "islet_grass": ("7DBA4A", "5E9A3A", "9A6440", "9C9DA6", "7B7C87", "bush"),
+    "islet_ice": ("F4F8FC", "CFE6F4", "A9D8F0", "8FB4D2", "6F94B8", "pine"),
+    "islet_water": ("86BF55", "5E9A3A", "9A6440", "9C9DA6", "7B7C87", "falls"),
+}
+
+
+def blob(rng, r, n=11, jit=0.09):
+    out = []
+    for k in range(n):
+        a = 2 * math.pi * k / n
+        rr = r * (1 + rng.uniform(-jit, jit))
+        out.append((math.cos(a) * rr, math.sin(a) * rr))
+    return out
+
+
+def islet(key):
+    import random as _r
+
+    top, drip, dirt, rock, rockd, deco = ISLETS[key]
+    rng = _r.Random(sum(map(ord, key)))
+    T = ISLET_TOP
+    slab("Dessus", top, blob(rng, 8.0, jit=0.06), T - 0.8, T, bevel=0.25)
+    # coulure : languettes du dessus qui debordent sur la terre
+    for k in range(7):
+        a = 2 * math.pi * k / 7 + rng.uniform(-0.2, 0.2)
+        w = rng.uniform(1.4, 2.6)
+        h = rng.uniform(0.6, 1.3)
+        box("Coulure", drip, (math.cos(a) * 7.75, T - 0.8 - h / 2 + 0.1, math.sin(a) * 7.75), (w, h, 0.5), bevel=0.15, rot_y=math.pi / 2 - a)
+    slab("Terre", dirt, blob(rng, 7.7, jit=0.05), T - 2.4, T - 0.8)
+    light = "%02X%02X%02X" % tuple(min(255, int(int(top[i : i + 2], 16) * 1.1)) for i in (0, 2, 4))
+    for k in range(6):
+        a = 2 * math.pi * k / 6 + rng.uniform(-0.3, 0.3)
+        rr = rng.uniform(1.5, 6.0)
+        w = rng.uniform(1.0, 2.0)
+        box("Tache", light, (math.cos(a) * rr, T + 0.02, math.sin(a) * rr), (w, 0.08, w * 0.7), bevel=0, rot_y=a)
+    slab("Roche", rock, blob(rng, 7.0, jit=0.1), T - 5.0, T - 2.4, bevel=0.3)
+    slab("RocheSombre", rockd, blob(rng, 5.3, jit=0.12), T - 7.6, T - 5.0, bevel=0.3)
+    slab("Roche", rock, blob(rng, 3.4, jit=0.14), T - 9.6, T - 7.6, bevel=0.25)
+    prism("RocheSombre", rockd, (0, T - 9.6, 0), (0.3, 0.0, -0.2), 1.9, 0.25, sides=6)
+    for k in range(5):
+        a = 2 * math.pi * k / 5 + 0.4
+        rr = rng.uniform(4.0, 5.6)
+        x, z = math.cos(a) * rr, math.sin(a) * rr
+        y0 = T - 5.0 if rr > 4.6 else T - 7.6
+        prism("RocheSombre", rockd, (x, y0, z), (x * 0.9, y0 - rng.uniform(1.6, 2.8), z * 0.9), 0.9, 0.15, sides=5)
+    # blocs saillants sur les flancs
+    for k in range(4):
+        a = 2 * math.pi * k / 4 + 0.9
+        box("Roche", rock, (math.cos(a) * 6.9, T - 3.6, math.sin(a) * 6.9), (2.2, 1.6, 1.8), bevel=0.3, rot_y=a)
+    # decor du pourtour (rayon >= 5,6 : le centre reste libre pour le batiment)
+    spots = [(math.cos(a) * 6.5, math.sin(a) * 6.5) for a in (0.5, 1.6, 2.8, 3.9, 5.1)]
+    for i, (x, z) in enumerate(spots):
+        if i % 2 == 0:
+            box("Roche", rock, (x, T + 0.35, z), (1.2, 0.7, 1.0), bevel=0.3, rot_y=i)
+        elif deco == "cactus":
+            box("Plante", "5FA845", (x, T + 1.3, z), (0.6, 2.6, 0.6), bevel=0.2)
+            box("Plante", "5FA845", (x + 0.55, T + 1.5, z), (0.5, 0.4, 0.4), bevel=0.1)
+            box("Plante", "5FA845", (x + 0.75, T + 2.0, z), (0.4, 1.0, 0.4), bevel=0.15)
+        elif deco == "pine":
+            prism("Plante", "3F7D47", (x, T, z), (x, T + 2.6, z), 1.1, 0.1, sides=6)
+            prism("Neige", "F4F8FC", (x, T + 1.6, z), (x, T + 2.7, z), 0.6, 0.05, sides=6)
+        else:
+            box("Plante", "74B545", (x, T + 0.7, z), (1.6, 1.4, 1.5), bevel=0.4)
+            box("Plante", "74B545", (x + 0.3, T + 1.4, z - 0.2), (1.0, 0.8, 1.0), bevel=0.4)
+    if deco in ("bush", "falls"):
+        # lianes qui pendent sur les flancs
+        for k in range(5):
+            a = 2 * math.pi * k / 5 + 0.15
+            x, z = math.cos(a) * 7.8, math.sin(a) * 7.8
+            box("Coulure", drip, (x, T - 2.2, z), (0.35, rng.uniform(2.4, 3.8), 0.35), bevel=0.1)
+    if deco == "falls":
+        # source au bord et cascade le long du flanc (cote camera, +Z), vasque bleue
+        slab("Eau", "3FA6DA", [(x + 2.4, z + 5.2) for x, z in blob(rng, 1.3, n=8, jit=0.1)], T - 0.1, T + 0.08)
+        box("Eau", "3FA6DA", (0.9, T + 0.0, 6.6), (1.1, 0.14, 2.6), bevel=0.05, rot_y=-0.5)
+        box("Eau", "3FA6DA", (0, T - 1.5, 7.85), (1.3, 1.9, 0.4), bevel=0.15)
+        box("Eau", "3FA6DA", (0, T - 3.75, 7.2), (1.2, 2.9, 0.4), bevel=0.15)
+        box("Eau", "3FA6DA", (0, T - 6.3, 5.55), (1.1, 2.6, 0.4), bevel=0.15)
+
+
+for name in ISLETS:
+    produce(
+        name,
+        lambda name=name: (islet(name), {"studsPerM": STUDS_PER_M, "isletTop": ISLET_TOP / STUDS_PER_M})[1],
+        lambda m: [("3q", (1, 0.7, 1.1), 26, (0, 6, 0)), ("profil", (1, 0.12, 0.0001), 26, (0, 6, 0))],
     )
 
 p = os.path.join(OUT, "manifest_bateau.json")

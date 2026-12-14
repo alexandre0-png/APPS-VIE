@@ -524,24 +524,21 @@
  "farship_a": {
   "height": 3.514,
   "max": [
-   1.393,
+   1.314,
    2.889,
    3.829
   ],
   "maxPartTris": 184,
   "min": [
-   -1.393,
+   -1.314,
    -2.629,
    0.314
   ],
   "names": [
    "AileronA__C9473B",
-   "AileronBordA__F2B83A",
    "ArbreA__343640",
    "BallonA__F4E7B4",
-   "CoutureA__E0D4A5",
    "FanionA__E65A50",
-   "FiletA__E8743B",
    "HeliceBout_A__C9473B",
    "Helice_A__F1E6C8",
    "MatBallonA__F7F3E8",
@@ -553,32 +550,29 @@
    "SangleA__7A4A2A",
    "SuspenteA__6B4226"
   ],
-  "parts": 17,
+  "parts": 14,
   "studsPerM": 3.5,
-  "tris": 1660
+  "tris": 1276
  },
  "farship_b": {
   "height": 3.514,
   "max": [
-   1.393,
+   1.314,
    3.032,
    3.829
   ],
   "maxPartTris": 184,
   "min": [
-   -1.393,
+   -1.314,
    -2.771,
    0.314
   ],
   "names": [
    "AileronB__E65A50",
-   "AileronBordB__F2B83A",
    "ArbreB__343640",
    "BallonB__9CC2EC",
    "Bande__E65A50",
-   "CoutureB__8FB2D9",
    "FanionB__F5C446",
-   "FiletB__E8743B",
    "HeliceBout_B__C9473B",
    "Helice_B__F1E6C8",
    "MatBallonB__F7F3E8",
@@ -590,31 +584,28 @@
    "SangleB__F7F3E8",
    "SuspenteB__6B4226"
   ],
-  "parts": 18,
+  "parts": 15,
   "studsPerM": 3.5,
-  "tris": 1704
+  "tris": 1320
  },
  "farship_c": {
   "height": 3.629,
   "max": [
-   1.421,
+   1.343,
    2.175,
    3.657
   ],
   "maxPartTris": 184,
   "min": [
-   -1.421,
+   -1.343,
    -1.914,
    0.029
   ],
   "names": [
-   "AileronBordC__F2B83A",
    "AileronC__B068DE",
    "ArbreC__343640",
    "BallonC__F2A6B8",
-   "CoutureC__DE98A9",
    "FanionC__5A96E8",
-   "FiletC__E8743B",
    "HeliceBout_C__C9473B",
    "Helice_C__F1E6C8",
    "MatBallonC__F7F3E8",
@@ -626,9 +617,119 @@
    "SangleC__F2B83A",
    "SuspenteC__6B4226"
   ],
-  "parts": 17,
+  "parts": 14,
   "studsPerM": 3.5,
-  "tris": 1660
+  "tris": 1276
+ },
+ "islet_grass": {
+  "height": 3.728,
+  "isletTop": 3.1999999999999997,
+  "max": [
+   2.292,
+   2.249,
+   3.714
+  ],
+  "maxPartTris": 528,
+  "min": [
+   -2.258,
+   -2.237,
+   -0.014
+  ],
+  "names": [
+   "Coulure__5E9A3A",
+   "Dessus__7DBA4A",
+   "Plante__74B545",
+   "RocheSombre__7B7C87",
+   "Roche__9C9DA6",
+   "Tache__89CC51",
+   "Terre__9A6440"
+  ],
+  "parts": 7,
+  "studsPerM": 3.5,
+  "tris": 1632
+ },
+ "islet_ice": {
+  "height": 3.985,
+  "isletTop": 3.1999999999999997,
+  "max": [
+   2.288,
+   2.367,
+   3.971
+  ],
+  "maxPartTris": 524,
+  "min": [
+   -2.295,
+   -2.251,
+   -0.014
+  ],
+  "names": [
+   "Coulure__CFE6F4",
+   "Dessus__F4F8FC",
+   "Neige__F4F8FC",
+   "Plante__3F7D47",
+   "RocheSombre__6F94B8",
+   "Roche__8FB4D2",
+   "Tache__FFFFFF",
+   "Terre__A9D8F0"
+  ],
+  "parts": 8,
+  "studsPerM": 3.5,
+  "tris": 1328
+ },
+ "islet_sand": {
+  "height": 3.956,
+  "isletTop": 3.1999999999999997,
+  "max": [
+   2.302,
+   2.34,
+   3.943
+  ],
+  "maxPartTris": 508,
+  "min": [
+   -2.233,
+   -2.29,
+   -0.014
+  ],
+  "names": [
+   "Coulure__C9A25E",
+   "Dessus__E3C27A",
+   "Plante__5FA845",
+   "RocheSombre__A34F2E",
+   "Roche__C2653D",
+   "Tache__F9D586",
+   "Terre__B9824E"
+  ],
+  "parts": 7,
+  "studsPerM": 3.5,
+  "tris": 1504
+ },
+ "islet_water": {
+  "height": 3.728,
+  "isletTop": 3.1999999999999997,
+  "max": [
+   2.328,
+   2.32,
+   3.714
+  ],
+  "maxPartTris": 528,
+  "min": [
+   -2.298,
+   -2.323,
+   -0.014
+  ],
+  "names": [
+   "Coulure__5E9A3A",
+   "Dessus__86BF55",
+   "Eau__3FA6DA",
+   "Plante__74B545",
+   "RocheSombre__7B7C87",
+   "Roche__9C9DA6",
+   "Tache__93D25D",
+   "Terre__9A6440"
+  ],
+  "parts": 8,
+  "studsPerM": 3.5,
+  "tris": 1844
  },
  "launch_cannon": {
   "height": 2.262,

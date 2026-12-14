@@ -154,6 +154,38 @@
   "kind": "Saloon",
   "target_h": 8
  },
+ "bld_saloon_v6": {
+  "parts": 12,
+  "tris": 2296,
+  "height": 6.5,
+  "min": [
+   -3.8,
+   -4.07,
+   0.0
+  ],
+  "max": [
+   3.8,
+   4.07,
+   6.5
+  ],
+  "family": "Structure",
+  "names": [
+   "Balcon__F5F2EA",
+   "Cercle__5E636B",
+   "Corniche__C93A30",
+   "Enseigne__D9A441",
+   "Facade__EFE3C6",
+   "Murs__B07A45",
+   "Planche__8A5A32",
+   "Plancher__5A3A22",
+   "Porche__8E2E26",
+   "Porte__2A2D38",
+   "Toit__C8483A",
+   "Vitre__4A6F8F"
+  ],
+  "kind": "SaloonV6",
+  "target_h": 8
+ },
  "bld_shelter": {
   "parts": 5,
   "tris": 500,
@@ -225,6 +257,34 @@
    "Toit__3B3F4D"
   ],
   "kind": "Watchtower",
+  "target_h": 5
+ },
+ "bld_watchtower_v6": {
+  "parts": 8,
+  "tris": 1304,
+  "height": 10.5,
+  "min": [
+   -2.34,
+   -2.34,
+   0.0
+  ],
+  "max": [
+   2.34,
+   2.34,
+   10.5
+  ],
+  "family": "Structure",
+  "names": [
+   "Croix__5A3A22",
+   "Fanion__C93A30",
+   "GardeCorps__B07A45",
+   "Lanterne__F2C648",
+   "Mat__F5F2EA",
+   "Pied__8A5A32",
+   "ToitBord__8E2E26",
+   "Toit__C8483A"
+  ],
+  "kind": "WatchtowerV6",
   "target_h": 5
  },
  "bld_windmill": {

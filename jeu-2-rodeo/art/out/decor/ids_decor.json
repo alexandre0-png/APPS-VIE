@@ -29,6 +29,11 @@
   "moderation": "Approved",
   "error": null
  },
+ "bld_saloon_v6": {
+  "assetId": "117334279908171",
+  "moderation": "Approved",
+  "error": null
+ },
  "bld_shelter": {
   "assetId": "110632833235555",
   "moderation": "Approved",
@@ -41,6 +46,11 @@
  },
  "bld_watchtower": {
   "assetId": "125618034612776",
+  "moderation": "Approved",
+  "error": null
+ },
+ "bld_watchtower_v6": {
+  "assetId": "83337826490814",
   "moderation": "Approved",
   "error": null
  },

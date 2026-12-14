@@ -26,7 +26,7 @@ ZooDeck.FenceMargin = 0.5 -- un animal ne s'approche jamais a moins de 0,5 stud 
 
 -- Budgets de pieces (bornes testees) : enclos le plus riche, bateau le plus long, ciel, canon.
 ZooDeck.PenBudget = 40
-ZooDeck.BoatBudget = 140 -- coque V6 (retours v98 S14) : 129 pieces au plus (boat_s3)
+ZooDeck.BoatBudget = 133 -- coque V6 (retours v98 S14) : 129 pieces (boat_s3), plan procedural 8 rangees 133 ; avant 150
 ZooDeck.SkyBudget = 45
 ZooDeck.CannonBudget = 8
 
@@ -59,8 +59,12 @@ local C = {
 	Dark = { 52, 54, 64 },
 	Fuse = { 200, 70, 60 },
 	Sign = { 244, 236, 212 },
-	Free = { 186, 166, 132 },
-	Locked = { 168, 172, 160 },
+	-- parcelles sans animal (retours v98 S14 : l'ancien materiau Ground les rendait presque noires) : herbe claire (libre),
+	-- sable clair sous une bache rayee creme et rouge (???)
+	Free = { 140, 196, 86 },
+	Locked = { 216, 199, 156 },
+	Tarp = { 243, 230, 198 },
+	TarpStripe = { 201, 71, 59 },
 }
 ZooDeck.Colors = C
 
@@ -202,8 +206,25 @@ function ZooDeck.penPlan(entry: any)
 	local list = {}
 	local ground = kind == "animal" and style.Ground or (kind == "locked" and C.Locked or C.Free)
 	spec(list, "Ground", { ZooDeck.PenSize, 0.6, ZooDeck.PenSize }, { 0, 0.3, 0 }, ground, {
-		M = kind == "animal" and style.M or "Ground",
+		M = kind == "animal" and style.M or (kind == "free" and "Grass" or "SmoothPlastic"),
 	})
+	if kind == "locked" then
+		-- enclos ferme : bache tendue (2 pans en toit) et cadenas dore sur la cloture avant (repli du modele pen_locked)
+		spec(list, "Tarp", { ZooDeck.PenSize - 1, 0.4, ZooDeck.PenSize * 0.56 }, { 0, 3.3, -H * 0.5 }, C.Tarp, {
+			M = "Fabric",
+		})
+		spec(
+			list,
+			"TarpStripe",
+			{ ZooDeck.PenSize - 1, 0.42, ZooDeck.PenSize * 0.56 },
+			{ 0, 3.3, H * 0.5 },
+			C.TarpStripe,
+			{
+				M = "Fabric",
+			}
+		)
+		spec(list, "Padlock", { 1.0, 0.9, 0.4 }, { 1.2, 1.4, H + 0.35 }, C.Gold, { M = "Metal" })
+	end
 	-- cloture : 4 lisses + 4 poteaux d'angle (bois), blanche a deux lisses des le niveau 4
 	local fence = f.WhiteFence and C.White or C.Wood
 	local fm = f.WhiteFence and "SmoothPlastic" or "Wood"
@@ -608,7 +629,7 @@ end
 -- (tuile du biome de l'ile la plus avancee) a droite, tonneaux pres de l'etal. Target = plus grande dimension XZ (studs,
 -- famille Structure) ou hauteur (famille Decor). Repere de la coque (y = pont). Tout ou rien n'est requis : chaque modele
 -- absent est simplement omis (le pont reste celui du bateau).
-ZooDeck.PropsBudget = 18 -- etal 7 + tonneaux 2 + tuile <= 5 + tour de guet 4 (manifest_decor.json ; ancien plafond 20)
+ZooDeck.PropsBudget = 22 -- etal 7 + tonneaux 2 + tuile <= 5 + tour de guet V6 8 (manifest_decor.json ; avant 18)
 ZooDeck.TileTop = 2.1 -- dessus des tuiles (m) : socle de la tour de guet
 ZooDeck.TileSpan = { grass = 4.46, sand = 4.02, ice = 4.22, water = 4.0 } -- plus grande dimension XZ (m, manifest)
 ZooDeck.TileOfZone = {
@@ -677,7 +698,7 @@ end
 -- grange et arche en jungle, abri et sapin enneige en glacier / polaire, temple, arche et pyramide en antique, phare en
 -- aquatique. Repli : tuile absente => bloc d'ilot procedural (2 pieces) ; batiment absent => maisonnette procedurale
 -- (2 pieces) ; jamais plus de pieces que le modele (BackdropParts = manifest_decor.json). Budget : BackdropBudget.
-ZooDeck.BackdropBudget = 19
+ZooDeck.BackdropBudget = 32 -- ilots et saloon V6 (retours v98 S14) : 32 pieces au plus (Savane) ; avant 19
 ZooDeck.IsletSpan = 18
 ZooDeck.BackdropTop = -4
 ZooDeck.BackdropClearX = 26
@@ -688,7 +709,7 @@ ZooDeck.BackdropParts = {
 	grass = 5,
 	ice = 3,
 	water = 3,
-	saloon = 7,
+	saloon = 12, -- saloon V6
 	windmill = 6,
 	barn = 6,
 	ruin_arch = 3,
@@ -732,12 +753,30 @@ ZooDeck.BackdropOfZone = {
 	},
 }
 
+-- Ilots flottants V6 (blender/v5_bateau.py, Assets.Islets[tuile] = { Id, Span, Top }, retours v98 S14) : rocher en
+-- gradins effile, dessus du biome, decor du pourtour ; ils remplacent la tuile posee comme ilot (la tuile reste le repli,
+-- puis le bloc procedural). Pieces de chaque modele (manifest_bateau.json, verifie par tests/art_bateau.luau).
+ZooDeck.IsletArtParts = { sand = 7, grass = 7, ice = 8, water = 8 }
+
+-- Hauteur (studs) du dessus d'un ilot V6 au-dessus de son pivot (bas), pose avec la plus grande dimension XZ `longest`.
+function ZooDeck.isletArtTop(info: any, longest: number): number
+	if type(info) ~= "table" then
+		return 0
+	end
+	local span = finite(info.Span, 0)
+	if span <= 0 then
+		return 0
+	end
+	return finite(info.Top, 0) * math.max(finite(longest, 0), 0) / span
+end
+
 -- Cout en pieces d'un ilot (modeles approuves ; le repli procedural en coute toujours moins ou autant).
 function ZooDeck.isletParts(islet: any): number
 	if type(islet) ~= "table" then
 		return 0
 	end
-	local n = ZooDeck.BackdropParts[islet.Tile] or ZooDeck.FallbackParts
+	local n =
+		math.max(ZooDeck.BackdropParts[islet.Tile] or ZooDeck.FallbackParts, ZooDeck.IsletArtParts[islet.Tile] or 0)
 	for _, it in ipairs(islet.Items or {}) do
 		n += ZooDeck.BackdropParts[it.Key] or ZooDeck.FallbackParts
 	end
