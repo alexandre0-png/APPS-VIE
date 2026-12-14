@@ -3350,7 +3350,7 @@ do
 	end
 	check("Icônes : ni « ♻ » ni « 🔄 » dans les scripts (" .. table.concat(bad, ",") .. ")", #bad == 0)
 	local client = fs.readFile("roblox/src/StarterPlayerScripts/Client.client.lua")
-	check("Icônes : échange des doublons = ⭐ « Échanger » (bouton, titre), renaissance = 🌅, menu Plus = ⚙️", client:find('icon = "⭐", title = "Échanger les doublons', 1, true) ~= nil and client:find('btn = "Échanger "', 1, true) ~= nil and client:find('icon = "🌅", title = "Renaissance"', 1, true) ~= nil and fs.readFile("roblox/src/ReplicatedStorage/UiStyle.lua"):find('{ key = "more", icon = "⚙️", word = "Plus" }', 1, true) ~= nil)
+	check("Icônes : échange des doublons = ⭐ « Échanger » (bouton, titre), renaissance = 🌅, menu Plus = icône image", client:find('icon = "⭐", title = "Échanger les doublons', 1, true) ~= nil and client:find('btn = "Échanger "', 1, true) ~= nil and client:find('icon = "🌅", title = "Renaissance"', 1, true) ~= nil and fs.readFile("roblox/src/ReplicatedStorage/UiStyle.lua"):find('{ key = "more", icon = "", word = "Plus", iconKey = "ui_etoile" }', 1, true) ~= nil) -- retour Studio : menu Plus = icône en image (l'emoji ⚙️ s'affichait « ▯ »)
 end
 
 -- Progression de la base : niveaux, points par rareté ---------------------------------------------------------------------------------
@@ -3397,7 +3397,7 @@ do
 	for _, it in ipairs(items) do
 		counts[it.kind] = (counts[it.kind] or 0) + 1
 	end
-	check("Plan : arbres, rochers, buissons, cabanes et barrières posés (" .. #items .. " objets : " .. (counts.tree or 0) .. " arbres, " .. (counts.fir or 0) .. " sapins, " .. (counts.rock or 0) .. " rochers, " .. (counts.bush or 0) .. " buissons, " .. (counts.hut or 0) .. " cabanes, " .. (counts.fence or 0) .. " barrières ; " .. #plan.forest .. " arbres procéduraux de forêt et bosquets)", #items >= 40 and (counts.tree or 0) >= 10 and (counts.hut or 0) == #Config.RIVALS and (counts.fence or 0) >= 8 and #plan.forest >= 20) -- REFONTE V3 : carte compacte, forêts de bord plus étroites (30 -> 20)
+	check("Plan : arbres, rochers, buissons, cabanes et barrières posés (" .. #items .. " objets : " .. (counts.tree or 0) .. " arbres, " .. (counts.fir or 0) .. " sapins, " .. (counts.rock or 0) .. " rochers, " .. (counts.bush or 0) .. " buissons, " .. (counts.hut or 0) .. " cabanes, " .. (counts.fence or 0) .. " barrières ; " .. #plan.forest .. " arbres procéduraux de forêt et bosquets)", #items >= 40 and (counts.tree or 0) >= 10 and (counts.hut or 0) == #Config.RIVALS and (counts.fence or 0) == 0 and #plan.forest >= 20) -- REFONTE V3 : carte compacte, forêts de bord plus étroites (30 -> 20)
 	local all = {}
 	for _, it in ipairs(items) do
 		all[#all + 1] = it
@@ -3496,23 +3496,14 @@ do
 		end
 		return true
 	end)())
-	check("Barrières : alignées (même rotation, même ligne) dans le premier territoire de chaque rival, jamais dans l'eau", (function()
-		for i = 1, #Config.RIVALS do
-			local t = Config.rivalTerritories(i)[1]
-			local n = 0
-			for _, it in ipairs(items) do
-				if it.kind == "fence" and math.abs(it.z - (t.z - (t.r - 12))) < 1e-9 and math.abs(it.x - t.x) < 22 then
-					n += 1
-					if it.rot ~= 0 then
-						return false
-					end
-				end
-			end
-			if n < 3 then
+	-- PASSE 2 MONDE : plus de lignes de barrières dans les domaines (elles doublaient les haies de Scenery.enclosure et chevauchaient meules et tombes)
+	check("Barrières : aucune ligne de barrières du plan dans les domaines (les haies basses les remplacent, carte.luau)", (function()
+		for _, it in ipairs(items) do
+			if it.kind == "fence" then
 				return false
 			end
 		end
-		return true
+		return Config.Assets.propsPlan.fence == 0
 	end)())
 	check("Cabanes : une par rival, dans son premier territoire (avant = -Z tourné vers le centre)", (function()
 		for _, it in ipairs(items) do
@@ -3642,14 +3633,6 @@ local function lot2MapChecks(Cfg, G, label)
 	for _, br in ipairs(M2.bridges) do
 		inB(br.x, br.z, br.len / 2, "pont " .. br.name)
 	end
-	for _, p in ipairs(G.portals) do
-		inB(p.pad.x, p.pad.z, 4, "portail")
-		inB(p.to.x, p.to.z, 2, "arrivée " .. p.name)
-		inB(p.back.x, p.back.z, 4, "retour " .. p.name)
-	end
-	for _, a in ipairs(G.homeArches) do
-		inB(a.x, a.z, 5, "arche")
-	end
 	for _, pth in ipairs(M2.paths) do
 		for _, q in ipairs(pth.pts) do
 			inB(q[1], q[2], 0, "chemin " .. pth.name)
@@ -3727,29 +3710,8 @@ do
 	local zedLen = G.route(gx, gz) + math.sqrt((gx - Config.TERR.zed.x) ^ 2 + (gz - Config.TERR.zed.z) ^ 2)
 	local arenaLen = G.route(M2.arena.entry.x, M2.arena.entry.z) + M2.arena.r
 	check("Trajets mesurés par les routes : " .. table.concat(lines, " / ") .. " s ; cour de Zed " .. string.format("%.1f", zedLen / walk) .. " s ; arène " .. string.format("%.1f", arenaLen / walk) .. " s (REFONTE V3 : base <= 8 s, arène <= 12 s, Zed <= 20 s)", worst <= 8 and zedLen / walk <= 20 and arenaLen / walk <= 12)
-	check("Voyage rapide : 4 portails en rose sur la moitié nord de la place (rayon " .. M2.portalHub.r .. ", >= 12 studs entre deux pads, hors carrousel) ; arrivées hors de l'eau et des territoires ; retours à moins de 15 studs de l'arrivée", (function()
-		for k, p in ipairs(G.portals) do
-			local pr = math.sqrt((p.pad.x - M2.plaza.x) ^ 2 + (p.pad.z - M2.plaza.z) ^ 2)
-			if pr + 4.2 > M2.plaza.r or pr < Config.CAROUSEL.platformR + 6 or p.pad.z > M2.plaza.z then
-				return false
-			end
-			for k2 = 1, k - 1 do
-				if math.sqrt((p.pad.x - G.portals[k2].pad.x) ^ 2 + (p.pad.z - G.portals[k2].pad.z) ^ 2) < 12 then
-					return false
-				end
-			end
-			if not G.reachable(p.to.x, p.to.z) or G.terrAt(p.to.x, p.to.z, 2) or not G.reachable(p.back.x, p.back.z) or math.sqrt((p.to.x - p.back.x) ^ 2 + (p.to.z - p.back.z) ^ 2) > 15 then
-				return false
-			end
-		end
-		for i, a in ipairs(G.homeArches) do -- REFONTE V3 : l'arche de la base i enjambe la route Bi à la sortie de la place
-			local pth = G.path("B" .. i)
-			if math.sqrt(a.x ^ 2 + a.z ^ 2) > M2.plaza.r + 8 or MapGeoMod.distToPoly(a.x, a.z, pth.pts) > 0.01 then
-				return false
-			end
-		end
-		return #G.portals == 4 and Config.TRAVEL2.blockWhileCarrying == true and Config.portalUnlocked(0, 1) and not Config.portalUnlocked(0, 2) and Config.portalUnlocked(6, 2)
-	end)())
+	check("Refonte v3 : voyages rapides retirés (ni Config.TRAVEL2, ni rose des portails, ni arches de base) ; un seul retour rapide : « Retour à ma base » (Config.HOME_RETURN, œuf porté refusé)",
+		Config.TRAVEL2 == nil and M2.portalHub == nil and Config.portalPad == nil and Config.homeArch == nil and Config.travelDest == nil and G.portals == nil and type(Config.HOME_RETURN) == "table" and Config.HOME_RETURN.blockWhileCarrying == true and Config.HOME_RETURN.cooldown > 0)
 	check("Gardiens : 7 postes (Gus 1 + 1, Mara 2, Zed 3), chacun dans son territoire ; rivalCenter(i) = premier territoire du rival", (function()
 		local n = 0
 		for _, t in ipairs(G.terrs) do
@@ -3885,7 +3847,7 @@ do
 	check("#15 Client : HoldDuration / Enabled / ObjectText des invites de vol écrits seulement s'ils changent", has(cli, "if pr.HoldDuration ~= hold then") and has(cli, "if pr.Enabled ~= enabled then") and has(cli, "if pr.ObjectText ~= txt then"))
 	check("#16 Client : CharacterAdded des autres joueurs déconnecté à leur départ", has(cli, "charConns[other] = other.CharacterAdded:Connect(") and has(cli, "Players.PlayerRemoving:Connect(function(other)") and has(cli, "c:Disconnect()"))
 	check("#10 Animations : œufs filtrés par distance, plus de pcall muet (écriture sous run « eggWrite »)", has(ani, 'run("eggWrite", function()') and has(ani, "lodDue(d.base.Position, i)") and not has(ani, "\n\tpcall(function()\n\t\tfor _, egg in ipairs(eggs) do"))
-	check("#11 Animations : marqueurs, barrières (pulsation) et carrousel bornés par la distance ; barrières et carrousel sous run", has(ani, "if lodDue(m.Position, i) then") and has(ani, "if lodDue(gate.Position, i) then") and has(ani, 'run("zoneGates", function()') and has(ani, 'run("eggCarousel", function()'))
+	check("#11 Animations : marqueurs, barrières (pulsation) et carrousel bornés par la distance ; barrières et carrousel sous run", has(ani, "if lodDue(m.Position, i) then") and has(ani, "if not steady and lodDue(gate.Position, i) then") and has(ani, 'run("zoneGates", function()') and has(ani, 'run("eggCarousel", function()'))
 	check("#13 LightLod : suivi par DescendantAdded / DescendantRemoving, plus de rescan complet périodique", has(ll, "world.DescendantAdded:Connect(consider)") and has(ll, "world.DescendantRemoving:Connect(forget)") and not has(ll, "rescan()"))
 	check("#14 Culling.client ne rallume que ce qu'il a éteint ; LightLod ne rallume jamais une instance retenue par Culling", has(cul, "Culling.held[d] = true") and has(cul, "elseif Culling.held[d] then") and has(ll, "not Culling.held[inst]"))
 	check("#6 Hub : boucle de file d'attente sous pcall, erreur signalée par LogLine", has(hub, 'LogLine.warn("Hub", "file d\'attente : " .. tostring(err))'))
@@ -5354,11 +5316,11 @@ do
 					check("Arbres Blender : modèles posés sur la carte (" .. trees .. ")", trees >= 5)
 					check("Protections d'œufs Blender : " .. guards .. " posée(s), " .. guardParts .. " objets", guardParts <= Config.Assets.eggGuardBudgetPerBase * 3)
 				end
-				check("Relief : crête de falaises, cascades, escaliers et îlots posés (" .. counts.relief .. " éléments), mur invisible en place (" .. counts.walls .. ")", counts.relief >= 20 and counts.walls >= 1)
+				check("Relief : crête de falaises, cascades, escaliers et îlots posés (" .. counts.relief .. " éléments), mur invisible en place (" .. counts.walls .. ")", (counts.relief >= 20 and counts.walls >= 1) or (Config.Assets.reliefRow == false and counts.relief == 0 and counts.walls == 0)) -- PASSE 2 MONDE : crête de falaises retirée (reliefRow = false)
 				check("Panneaux d'étoiles Blender : un par territoire de rival (" .. counts.stars .. ")", counts.stars == rivalTerrs) -- REFONTE (lot 2) : 4 territoires de rival
 			end
 			do -- REFONTE (lot 2) : plus de terrasses ; seul le plateau du château reste (falaise, dalle, palier), la cour de Zed est posée dessus
-				local cliffs, discs, okH, ramps = 0, 0, true, 0
+				local cliffs, discs, okH, ramps, hedges = 0, 0, true, 0, 0
 				for _, d in ipairs(RT.services.Workspace:GetDescendants()) do
 					if d.ClassName == "Part" then
 						local pr = rawget(d, "__props")
@@ -5366,6 +5328,8 @@ do
 							cliffs += 1
 						elseif pr.Name == "Cliff" or pr.Name == "Ramp" or pr.Name == "PlateauTop" then
 							ramps += 1
+						elseif pr.Name == "Hedge" then -- PASSE 2 MONDE : haies basses des domaines (plus de disque teinté)
+							hedges += 1
 						elseif pr.Name == "Disc" then
 							discs += 1
 							local pp = (pr.Position and (pr.Position.X ~= 0 or pr.Position.Y ~= 0 or pr.Position.Z ~= 0)) and pr.Position or pr.CFrame.Position
@@ -5381,7 +5345,7 @@ do
 						end
 					end
 				end
-				check("Plateau du château : falaise, dalle et palier (" .. cliffs .. ") ; plus aucune terrasse ni rampe (" .. ramps .. ") ; " .. discs .. " territoires posés à leur hauteur (cour de Zed sur le plateau)", cliffs == 3 and ramps == 0 and discs == rivalTerrs and okH)
+				check("Plateau du château : falaise, dalle et palier (" .. cliffs .. ") ; plus aucune terrasse ni rampe (" .. ramps .. ") ; PASSE 2 MONDE : plus aucun disque de territoire (" .. discs .. "), haies basses posées (" .. hedges .. " segments)", cliffs == 3 and ramps == 0 and discs == 0 and hedges >= 10 and okH)
 			end
 			check("Échelle : moulin (20) à ±10 % de sa hauteur cible ; REFONTE V3 : plus de lampadaires sur la place (" .. lamps .. ")", lamps == 0 and lampOk and mills == 1 and millOk)
 		end
@@ -6011,8 +5975,13 @@ do
 		check("Bannière de zone (refonte v3) : titre seul, sans sous-titre ni distance (« m de ta base » absent)", findText("m de ta base") == nil)
 		RT.actions.ChipeClose(nil, RT.env.Enum.UserInputState.Begin)
 		RT.step(0.5)
-		local dexIcon = findText("📖")
-		RT.fire(dexIcon and dexIcon.Parent or nil, "Activated")
+		local dexBtn = nil -- retour Studio : le rail n'a plus d'emoji (icônes en image) : bouton trouvé par son nom
+		for _, o in ipairs(RT.all) do
+			if rawget(o, "__props").Name == "Nav_dex" then
+				dexBtn = o
+			end
+		end
+		RT.fire(dexBtn, "Activated")
 		RT.step(1)
 		local sawTabs = findText("Titres") ~= nil and findText("Boosts") ~= nil and findText("Index") ~= nil and findText("Œufs") ~= nil
 		check("Inventaire : onglets Œufs, Pets, Boosts, Titres, Index, Succès" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), sawTabs and #RT.errors == 0)
@@ -6790,9 +6759,9 @@ end
 
 
 do
-	-- REFONTE (lot 2) : suite réécrite pour Config.TRAVEL2 (4 portails sur la rose de la place, tapis de retour, arches « Retour à la base »). Mêmes
-	-- règles serveur qu'avant (délai, combat, distance au portail, portail verrouillé) + la nouvelle : aucun voyage avec un œuf porté.
-	suite("Carte compacte : distances mesurées, voyage rapide validé par le serveur, boussole")
+	-- Retour Studio (refonte v3) : voyages rapides retirés ; suite réécrite pour le seul raccourci restant, « Retour à ma base » (menu Plus, action
+	-- toBase) : arrivée au spawn de SA base, refus avec un œuf porté, en combat, pendant le délai ; aucune invite de voyage sur la carte.
+	suite("Carte compacte : distances mesurées, « Retour à ma base » validé par le serveur, boussole")
 	local M2 = Config.Map2
 	local function dist(ax, az, bx, bz)
 		return math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2)
@@ -6810,7 +6779,7 @@ do
 	local walk = 16 -- vitesse de marche de base
 	local worst = 0
 	for i = 1, #Config.RIVALS do
-		local bx, bz = Config.travelPoint(i)
+		local bx, bz = Config.compassPoint(i)
 		worst = math.max(worst, dist(0, 0, bx, bz) / walk)
 	end
 	check("Trajets à pied : place -> entrée d'un domaine au plus " .. string.format("%.1f", worst) .. " s (< 25 s)", worst < 25)
@@ -6825,7 +6794,7 @@ do
 	local a3 = Config.compass(0, 0, 0, -1, 0, -10)
 	local a4 = Config.compass(0, 0, 0, -1, 0, 10)
 	check("Boussole : droite +90, gauche -90, devant 0, derrière ±180 (" .. string.format("%.0f/%.0f/%.0f/%.0f", a1, a2, a3, a4) .. ")", math.abs(a1 - 90) < 1e-6 and math.abs(a2 + 90) < 1e-6 and math.abs(a3) < 1e-6 and math.abs(math.abs(a4) - 180) < 1e-6 and d1 == 10)
-	check("Boussole : zone à rejoindre = la plus avancée débloquée (chapitres 0, 3, 6) ; cible = entrée de son premier territoire", Config.frontierZone(0) == 1 and Config.frontierZone(3) == 2 and Config.frontierZone(6) == 3 and Config.frontierZone(99) == 3 and select(1, Config.travelPoint(3)) == Config.TERR.zed.traps.gate.x)
+	check("Boussole : zone à rejoindre = la plus avancée débloquée (chapitres 0, 3, 6) ; cible = entrée de son premier territoire", Config.frontierZone(0) == 1 and Config.frontierZone(3) == 2 and Config.frontierZone(6) == 3 and Config.frontierZone(99) == 3 and select(1, Config.compassPoint(3)) == Config.TERR.zed.traps.gate.x)
 	-- e2e
 	local RT = newRuntime({ fs = fs, luau = luau, placeId = Config.Game.Places.game, hook = loopGuard })
 	if RT then
@@ -6837,77 +6806,53 @@ do
 		local p = RT.addPlayer("Voy", 9931, { from = "hub", partyId = "VOY", size = 1, late = false })
 		RT.step(3)
 		local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-		local prompts = {}
-		for obj in pairs(RT.tags["FastTravel"] or {}) do
-			prompts[#prompts + 1] = obj
+		local nTravel = 0
+		for _ in pairs(RT.tags["FastTravel"] or {}) do
+			nTravel = nTravel + 1
 		end
-		local byDest = {}
-		for _, pr in ipairs(prompts) do
-			local d = pr:GetAttribute("Dest")
-			byDest[d] = byDest[d] or {}
-			table.insert(byDest[d], pr)
+		check("Refonte v3 : aucune invite de voyage rapide sur la carte (" .. nTravel .. "), aucune erreur" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), nTravel == 0 and #RT.errors == 0)
+		local RAct
+		for _, d in ipairs(RT.services.ReplicatedStorage:GetDescendants()) do
+			if d.ClassName == "RemoteEvent" and rawget(d, "__props").Name == "Action" then
+				RAct = d
+			end
 		end
-		local nPortals = #Config.TRAVEL2.portals
-		check("Voyage rapide : " .. #prompts .. " prompts (4 portails, 4 retours vers la place, " .. Config.PLOT_COUNT .. " arches de base), aucune erreur" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), #prompts == 2 * nPortals + Config.PLOT_COUNT and #(byDest[0] or {}) == nPortals and byDest[1] ~= nil and byDest[-1] ~= nil and #RT.errors == 0)
 		local function posOf()
 			local pr = rawget(root, "__props")
 			return pr.CFrame.Position
 		end
-		local function padPos(prompt)
-			local pp = rawget(prompt.Parent, "__props")
-			return pp.CFrame and pp.CFrame.Position or pp.Position
+		local function moveTo(x, z)
+			rawget(root, "__props").Position = RT.vec(x, 3, z)
+			rawget(root, "__props").CFrame = RT.cf(x, 3, z)
 		end
-		local function trigger(prompt)
-			local pos = padPos(prompt)
-			rawget(root, "__props").Position = RT.vec(pos.X, 3, pos.Z)
-			rawget(root, "__props").CFrame = RT.cf(pos.X, 3, pos.Z)
-			RT.now = RT.now + 5
-			RT.pressHold(prompt, p)
-			RT.fire(RT.services.ProximityPromptService, "PromptTriggered", prompt, p)
+		local function home()
+			RT.now = RT.now + 1
+			RT.fire(RAct, "OnServerEvent", p, "toBase")
 			RT.step(0.3)
 		end
-		if root and byDest[1] and byDest[2] and byDest[0] then
-			RT.step(10) -- aucun coup récent
-			trigger(byDest[1][1])
-			local px, pz = posOf().X, posOf().Z
-			local tx, tz = Config.travelDest(1)
-			check("Voyage rapide : le portail « " .. Config.TRAVEL2.portals[1].name .. " » (ouvert dès le départ) mène à son arrivée (" .. string.format("%.0f,%.0f", px, pz) .. " attendu " .. string.format("%.0f,%.0f", tx, tz) .. ")", dist(px, pz, tx, tz) < 1)
-			trigger(byDest[2][1]) -- Pont du Château : chapitre 6
-			local qx, qz = posOf().X, posOf().Z
-			local bx, bz = Config.portalPad(2)
-			check("Voyage rapide : un portail verrouillé (chapitre " .. Config.TRAVEL2.portals[2].chapter .. ") est REFUSÉ côté serveur (le joueur reste sur le portail)", dist(qx, qz, bx, bz) < 1)
-			trigger(byDest[0][1])
-			local rx, rz = posOf().X, posOf().Z
-			local ax, az = Config.travelDest(0)
-			check("Voyage rapide : le tapis de retour ramène sur la place", dist(rx, rz, ax, az) < 1)
-			-- arche de SA base : retour au spawn de sa base ; arche d'une autre base : refusée
-			local myPlot
-			local plotCF = p:GetAttribute("PlotCF")
-			local plotX = plotCF and plotCF.Position and plotCF.Position.X
-			for i, b in ipairs(M2.bases) do
-				if plotX and math.abs(b.x - plotX) < 1 then
-					myPlot = i
-				end
-			end
-			if myPlot and byDest[-myPlot] then
-				trigger(byDest[-myPlot][1])
-				local hx, hz = posOf().X, posOf().Z
-				local spawnPos -- position du SpawnLocation construit (le CFrame factice n'a pas de rotation : on compare au spawn réellement posé)
+		local spawnPos
+		local plotCF = p:GetAttribute("PlotCF")
+		local plotX = plotCF and plotCF.Position and plotCF.Position.X
+		for i, b in ipairs(M2.bases) do
+			if plotX and math.abs(b.x - plotX) < 1 then
 				for _, o in ipairs(RT.all) do
-					if o.ClassName == "SpawnLocation" and o.Parent and rawget(o.Parent, "__props").Name == "Plot" .. myPlot then
+					if o.ClassName == "SpawnLocation" and o.Parent and rawget(o.Parent, "__props").Name == "Plot" .. i then
 						spawnPos = rawget(o, "__props").CFrame.Position
 					end
 				end
-				check("Voyage rapide : l'arche « Retour à la base » de SA base ramène à son spawn (" .. string.format("%.0f,%.0f", hx, hz) .. ")", spawnPos ~= nil and dist(hx, hz, spawnPos.X, spawnPos.Z) < 1)
-				local other = myPlot % Config.PLOT_COUNT + 1
-				trigger(byDest[-other][1])
-				local ox, oz = posOf().X, posOf().Z
-				local opx, opz = Config.homeArch(other)
-				check("Voyage rapide : l'arche d'une AUTRE base est refusée (le joueur reste devant l'arche)", dist(ox, oz, opx, opz) < 1)
-			else
-				check("Voyage rapide : base du joueur identifiée (PlotCF)", false)
 			end
-			-- un œuf porté : aucun voyage (blockWhileCarrying)
+		end
+		if root and RAct and spawnPos then
+			RT.step(10) -- aucun coup récent
+			moveTo(0, -20)
+			RT.now = RT.now + 30
+			home()
+			local hx, hz = posOf().X, posOf().Z
+			check("Retour à ma base : depuis la place, le joueur arrive au spawn de SA base (" .. string.format("%.0f,%.0f", hx, hz) .. ")", dist(hx, hz, spawnPos.X, spawnPos.Z) < 1)
+			moveTo(0, -20)
+			home()
+			check("Retour à ma base : refusé pendant le délai (" .. Config.HOME_RETURN.cooldown .. " s) : le joueur reste sur place", dist(posOf().X, posOf().Z, 0, -20) < 1)
+			-- un œuf porté : aucun retour (on ne téléporte jamais un œuf)
 			local nestPrompt
 			for _, o in ipairs(RT.all) do
 				if o.ClassName == "ProximityPrompt" and o:GetAttribute("Kind") == "Nest" and o:GetAttribute("Rival") == 1 and o.Parent and o.Parent.ClassName == "Part" then
@@ -6915,9 +6860,9 @@ do
 				end
 			end
 			if nestPrompt then
-				local np = padPos(nestPrompt)
-				rawget(root, "__props").Position = RT.vec(np.X, 3, np.Z)
-				rawget(root, "__props").CFrame = RT.cf(np.X, 3, np.Z)
+				local npp = rawget(nestPrompt.Parent, "__props")
+				local np = npp.CFrame and npp.CFrame.Position or npp.Position
+				moveTo(np.X, np.Z)
 				RT.now = RT.now + 5
 				RT.step(1)
 				RT.pressHold(nestPrompt, p)
@@ -6929,24 +6874,16 @@ do
 						carrying = true
 					end
 				end
-				trigger(byDest[1][1])
+				RT.now = RT.now + Config.HOME_RETURN.cooldown + 1
 				local cx, cz = posOf().X, posOf().Z
-				local pad1x, pad1z = Config.portalPad(1)
-				check("Voyage rapide : avec un œuf porté, le portail est REFUSÉ (on ne téléporte jamais un œuf)" .. (carrying and "" or " [vol non obtenu]"), carrying and dist(cx, cz, pad1x, pad1z) < 1)
+				home()
+				check("Retour à ma base : avec un œuf porté, REFUSÉ (on ne téléporte jamais un œuf)" .. (carrying and "" or " [vol non obtenu]"), carrying and dist(posOf().X, posOf().Z, cx, cz) < 1)
 			else
-				check("Voyage rapide : un nid disponible pour le test de l'œuf porté", false)
+				check("Retour à ma base : un nid disponible pour le test de l'œuf porté", false)
 			end
-			-- trop loin du portail : refusé
-			local pr1 = byDest[1][1]
-			rawget(root, "__props").Position = RT.vec(0, 3, 0)
-			rawget(root, "__props").CFrame = RT.cf(0, 3, 0)
-			RT.now = RT.now + 5
-			RT.fire(RT.services.ProximityPromptService, "PromptTriggered", pr1, p) -- trop loin du portail : refusé
-			RT.step(0.3)
-			check("Voyage rapide : déclenché loin du portail -> refusé", dist(posOf().X, posOf().Z, 0, 0) < 1)
-			check("Voyage rapide : aucune erreur serveur" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), #RT.errors == 0)
+			check("Retour à ma base : aucune erreur serveur" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), #RT.errors == 0)
 		else
-			check("Voyage rapide : joueur et portails présents", false)
+			check("Retour à ma base : joueur, Remote Action et spawn de base présents", false)
 		end
 		-- REFONTE (lot 2) : total de la scène (carte procédurale + modèles Blender factices posés) <= 7000 Parts
 		RT.step(20)
@@ -11726,7 +11663,7 @@ end)()
 	end }
 	luau.load(fs.readFile("roblox/tests/graphics.luau"), { debugName = "graphics" })()(env)
 	-- Graphismes 4 à 6 (halos d'œufs, effets d'éclosion, style d'interface) : aussi lançables seuls (run_eggaura.py, ...).
-	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "refonte_ui", "loading", "monde", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20", "garde_echelle" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
+	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "refonte_ui", "retour_studio", "loading", "monde", "carte", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20", "garde_echelle" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

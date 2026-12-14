@@ -180,14 +180,11 @@ function MapGeo.new(Config, fresh)
 		if M.fountain then
 			try(dist(x, z, M.fountain.x, M.fountain.z) - M.fountain.r, "Fountain")
 		end
-		local mo = G.moat
-		local ex = math.max(mo.x0 - x, 0, x - mo.x1)
-		local ez = math.max(mo.z0 - z, 0, z - mo.z1)
-		try(math.sqrt(ex * ex + ez * ez) - ((ex == 0 and ez == 0) and 0.01 or 0), "CastleMoat")
+		if M.fallPool then -- PASSE 2 MONDE : bassin rond au pied de la cascade (remplace la douve rectangulaire)
+			try(dist(x, z, M.fallPool.x, M.fallPool.z) - M.fallPool.r - (withShore and 1.5 or 0), "FallPool")
+		end
 		return best, name
 	end
-	-- Douve décorative : bande de 6 au pied de la falaise sud du château, entre la rivière et le plateau.
-	G.moat = { x0 = M.castle.x0 + 8, x1 = M.castle.x1, z0 = M.castle.z1, z1 = M.castle.z1 + 6 }
 
 	---------------------------------------------------------------- Ponts et murs de la rivière du Nord
 	-- Pont : rivière franchie (la plus proche), point de franchissement sur la rivière, demi-passage dans le mur.
@@ -512,37 +509,6 @@ function MapGeo.new(Config, fresh)
 		return f.kind[id] ~= 0 and not f.seen[id]
 	end
 
-	---------------------------------------------------------------- Portails et repères de la place
-	G.portals = {}
-	for k, p in ipairs(Config.TRAVEL2.portals) do
-		local px, pz = Config.portalPad(k)
-		G.portals[k] = { k = k, name = p.name, pad = { x = px, z = pz }, to = { x = p.to[1], z = p.to[2] }, back = { x = p.back[1], z = p.back[2] }, chapter = p.chapter or 0 }
-	end
-	G.homeArches = {}
-	for i = 1, #M.bases do
-		local x, z = Config.homeArch(i)
-		G.homeArches[i] = { x = x, z = z }
-	end
-	-- VAGUE 1 : toutes les destinations de voyage rapide (pads de la rose, tapis de retour, arrivées, arches de base) avec leur sol local et la
-	-- hauteur de pose : pad à sol + 0,55, étiquette à pad + 11 (arche) ou + 4,5, arrivée du joueur à sol + 4 (Main.fastTravel : y = 4 fixe
-	-- aujourd'hui, ligne d'intégration proposée). { { name, kind, x, z, ground, padY, labelY, arriveY } }.
-	function G.travelSpots()
-		local out = {}
-		local function add(name, kind, x, z, arch)
-			local gy = G.groundY(x, z)
-			out[#out + 1] = { name = name, kind = kind, x = x, z = z, ground = gy, padY = gy + 0.55, labelY = gy + 0.55 + (arch and 11 or 4.5), arriveY = gy + 4 }
-		end
-		for _, p in ipairs(G.portals) do
-			add(p.name, "pad", p.pad.x, p.pad.z, true)
-			add(p.name, "back", p.back.x, p.back.z, false)
-			add(p.name, "to", p.to.x, p.to.z, false)
-		end
-		for i, a in ipairs(G.homeArches) do
-			add("Base " .. i, "arch", a.x, a.z, true)
-		end
-		return out
-	end
-
 	---------------------------------------------------------------- Emprises occupées (pose du décor) : raison du blocage ou nil
 	-- opts.allowDomain : l'empreinte peut être dans un territoire (cabanes, barrières) ; opts.allowPlateau : sur le plateau du château.
 	local function feathers()
@@ -578,11 +544,6 @@ function MapGeo.new(Config, fresh)
 		local tr = M.track
 		if math.abs(x - tr.x) < tr.w / 2 + r + margin and math.abs(z - tr.z) < tr.d / 2 + r + margin then
 			return "repère"
-		end
-		for _, p in ipairs(G.portals) do
-			if dist(x, z, p.back.x, p.back.z) < 6 + r or dist(x, z, p.to.x, p.to.z) < 4 + r then
-				return "repère"
-			end
 		end
 		local A = M.arena
 		if dist(x, z, A.x, A.z) < A.r + r + margin then

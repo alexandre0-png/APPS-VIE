@@ -180,7 +180,7 @@ return function(env)
 			else
 				ok = ok and mP.confirm ~= nil and mP.confirm.label == "Confirmer · " .. price .. " R$" and mP.confirm.speciesIdx == trio[2] and mP.confirm.key == key and mP.confirm.mode == "B"
 				and string.find(mP.confirm.receive, "Tu reçois", 1, true) ~= nil and string.find(mP.confirm.receive, C.PETS[trio[2]].name, 1, true) ~= nil
-				and mX.confirm == nil and mX.pick == nil and mP.cards[2].picked == true and mP.cards[2].btn == "✅ Choisie" and mP.cards[1].picked == false
+				and mX.confirm == nil and mX.pick == nil and mP.cards[2].picked == true and mP.cards[2].btn == "✓ Choisie" and mP.cards[1].picked == false
 			end
 			for _, m in ipairs({ mB, mA, mP }) do
 				for _, s in ipairs(V.texts(m)) do
@@ -226,7 +226,7 @@ return function(env)
 	check("Fiches de TOUT le catalogue (titre, définition, détail, contenu, limites, prix, ligne de liste) : aucun mot de hasard ; « Tu reçois » pour chaque achat qui contient des œufs ; prix sur le bouton " .. table.concat(T.cardBad, ","), #T.cardBad == 0)
 	T.cli = fs.readFile("roblox/src/StarterPlayerScripts/Client.client.lua")
 	check("Client : dessine ShopView (fiches, liste, trois cartes), SelectionGroup sur la liste, boutons Selectable, sélection manette du bouton Confirmer ; plus de « 🎲 Hasard » ni de table de probabilités dans la boutique",
-		string.find(T.cli, "L15.ShopView.eggChoice(", 1, true) ~= nil and string.find(T.cli, "L15.ShopView.cardNotes(c)", 1, true) ~= nil and string.find(T.cli, "L15.ShopView.listRow(", 1, true) ~= nil
+		string.find(T.cli, "L15.ShopView.eggChoice(", 1, true) ~= nil and string.find(T.cli, "L15.ShopView.cardNotes(c)", 1, true) ~= nil and string.find(T.cli, "L15.ShopView.gridCard(", 1, true) ~= nil
 			and string.find(T.cli, "SelectionGroup = true", 1, true) ~= nil and string.find(T.cli, "Selectable = true", 1, true) ~= nil and string.find(T.cli, "GuiService.SelectedObject = L15.lastRowBtn", 1, true) ~= nil
 			and not string.find(T.cli, "🎲 Hasard", 1, true) and not string.find(T.cli, "Probabilités (affichées avant l'achat)", 1, true) and not string.find(T.cli, 'o.random and "  🎲"', 1, true))
 

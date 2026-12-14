@@ -12,7 +12,7 @@ V.ROW_H = 64 -- hauteur d'une ligne (contient le bouton)
 V.CHIP_H = 44 -- pastille de catégorie
 
 -- Mots interdits dans un texte de boutique (en minuscules) : aucune promesse de probabilité, aucun tirage payant.
-V.BANNED = { "🎲", "probabilit", "tirage", "tiré au sort", "tirée au sort", "tirés au sort", "tirées au sort", "au hasard", "chance de", "1 sur ", "aléatoire" }
+V.BANNED = { "\u{1F3B2}", "probabilit", "tirage", "tiré au sort", "tirée au sort", "tirés au sort", "tirées au sort", "au hasard", "chance de", "1 sur ", "aléatoire" }
 
 -- Vrai si le texte ne contient aucun mot interdit (« aucun hasard » / « aucune part de hasard » restent permis : ils l'annoncent).
 function V.clean(s)
@@ -33,10 +33,10 @@ local function priceText(price)
 end
 V.priceText = priceText
 
-V.LIST_FOOTER = "Chaque fiche montre le contenu exact avant l'achat ; Roblox confirme le prix avant tout paiement. Aucun achat ne donne de force en combat ni de protection contre le vol."
+V.LIST_FOOTER = "Contenu exact sur chaque fiche. Roblox confirme le prix avant tout paiement."
 V.EMPTY = "Rien à afficher ici pour l'instant."
--- Refonte v3 : boutique Robux évidente. En-tête de l'onglet, et état « bientôt » d'une catégorie sans produit en vente (id manquant, saison pas commencée).
-V.ROBUX_HEAD = "R$  Boutique Robux"
+-- Refonte v3 : état « bientôt » d'une catégorie sans produit en vente (id manquant, saison pas commencée). (L'ancien bandeau doré « Boutique Robux »,
+-- sans fonction, est supprimé : retour Studio.)
 V.SOON_TITLE = "Bientôt disponible"
 V.SOON_DESC = "De nouveaux produits arrivent dans cette catégorie."
 
@@ -44,13 +44,13 @@ V.SOON_DESC = "De nouveaux produits arrivent dans cette catégorie."
 function V.listRow(o, info, ownedLabel)
 	local title = (type(info) == "table" and type(info.title) == "string") and info.title or tostring(o.key)
 	local desc = (type(info) == "table" and type(info.def) == "string") and info.def or ""
-	return { title = title, desc = desc, btn = o.owned and (ownedLabel or "✅ Possédé") or priceText(o.price), owned = o.owned == true }
+	return { title = title, desc = desc, btn = o.owned and (ownedLabel or "✓ Possédé") or priceText(o.price), owned = o.owned == true }
 end
 
 -- Bouton principal d'une fiche.
 function V.buyLabel(c)
 	if c.owned then
-		return "✅ Possédé"
+		return "✓ Possédé"
 	end
 	return "Acheter · " .. priceText(c.price)
 end
@@ -58,15 +58,15 @@ end
 -- Notes d'une fiche (dans l'ordre d'affichage). c = Shop.card(...).
 function V.cardNotes(c)
 	local out = {}
-	out[#out + 1] = "📋 " .. tostring(c.detail or "")
+	out[#out + 1] = tostring(c.detail or "")
 	if type(c.odds) == "string" and c.odds ~= "" then
-		out[#out + 1] = "📦 Tu reçois :\n" .. c.odds
+		out[#out + 1] = "Tu reçois :\n" .. c.odds
 	end
-	out[#out + 1] = "✅ Contenu : " .. tostring(c.chance or "")
-	out[#out + 1] = "🚫 Ce que l'achat ne fait pas : " .. tostring(c.notDo or "") .. "."
-	out[#out + 1] = "🔁 " .. (c.limit == "aucune limite" and "Achat répétable." or ("Limite : " .. tostring(c.limit) .. ".")) .. " Prix : " .. priceText(c.price) .. ", confirmé par Roblox avant tout paiement."
+	out[#out + 1] = "Contenu : " .. tostring(c.chance or "")
+	out[#out + 1] = "Ce que l'achat ne fait pas : " .. tostring(c.notDo or "") .. "."
+	out[#out + 1] = (c.limit == "aucune limite" and "Achat répétable." or ("Limite : " .. tostring(c.limit) .. ".")) .. " Prix : " .. priceText(c.price) .. ", confirmé par Roblox avant tout paiement."
 	if type(c.seeAlso) == "table" and #c.seeAlso > 0 then
-		out[#out + 1] = "👀 Voir aussi : " .. table.concat(c.seeAlso, ", ")
+		out[#out + 1] = "Voir aussi : " .. table.concat(c.seeAlso, ", ")
 	end
 	return out
 end
@@ -85,7 +85,7 @@ function V.eggChoice(Config, E, c, opts)
 		end
 	end
 	local m = { mode = mode, pick = pick, cards = {}, notes = {} }
-	m.header = "🥚 " .. tostring(c.title) .. " · " .. priceText(c.price) .. " · Œuf GARANTI : tu choisis la créature, tu reçois exactement celle-là."
+	m.header = tostring(c.title) .. " · " .. priceText(c.price) .. " · Œuf GARANTI : tu choisis la créature, tu reçois exactement celle-là."
 	m.modes = {
 		{ key = "B", title = "Trois créatures du jour", desc = "Trois fiches, renouvelées chaque jour à minuit UTC.", on = mode == "B" },
 		{ key = "A", title = "Liste complète", desc = "Toutes les créatures de cette rareté.", on = mode == "A" },
@@ -96,16 +96,16 @@ function V.eggChoice(Config, E, c, opts)
 	for _, sp in ipairs(list) do
 		local card = E.card(Config, sp, opts.battle)
 		if card then
-			m.cards[#m.cards + 1] = { sp = sp, emoji = card.emoji, tier = card.tier, title = card.name .. " · " .. card.tierName, desc = E.statsText(card), picked = pick == sp, btn = pick == sp and "✅ Choisie" or "Choisir" }
+			m.cards[#m.cards + 1] = { sp = sp, emoji = card.emoji, tier = card.tier, title = card.name .. " · " .. card.tierName, desc = E.statsText(card), picked = pick == sp, btn = pick == sp and "✓ Choisie" or "Choisir" }
 		end
 	end
 	if pick then
-		m.confirm = { label = "Confirmer · " .. priceText(c.price), receive = "✅ " .. E.receiveText(Config, pick), desc = priceText(c.price) .. ", confirmé ensuite par Roblox.", key = c.key, mode = mode, speciesIdx = pick }
+		m.confirm = { label = "Confirmer · " .. priceText(c.price), receive = "✓ " .. E.receiveText(Config, pick), desc = priceText(c.price) .. ", confirmé ensuite par Roblox.", key = c.key, mode = mode, speciesIdx = pick }
 	else
-		m.hint = "👆 Touche « Choisir » sur une créature pour voir exactement ce que tu reçois."
+		m.hint = "Touche « Choisir » sur une créature pour voir exactement ce que tu reçois."
 	end
-	m.notes[#m.notes + 1] = "📋 Taille Normale, sans mutation, niveau 1 : la force en combat vient du niveau gagné en jouant."
-	m.notes[#m.notes + 1] = "🚫 Ce que l'achat ne fait pas : " .. tostring(c.notDo or "") .. "."
+	m.notes[#m.notes + 1] = "Taille Normale, sans mutation, niveau 1 : la force en combat vient du niveau gagné en jouant."
+	m.notes[#m.notes + 1] = "Ce que l'achat ne fait pas : " .. tostring(c.notDo or "") .. "."
 	return m
 end
 
@@ -136,6 +136,107 @@ function V.texts(m)
 	end
 	for _, s in ipairs(m.notes or {}) do
 		add(s)
+	end
+	return out
+end
+
+---------------------------------------------------------------- Retour Studio (refonte v3) : boutique en CARTES
+-- Une seule rangée de 4 onglets (texte seul, aucun emoji), contenu en grille de cartes 2 colonnes : icône, nom <= 20 caractères, prix en gros,
+-- bouton « Acheter » de 44 px. Les catégories ne sont plus 8 gros boutons : ce sont des FILTRES discrets (puces), dans l'onglet Robux seulement.
+-- « Passe de combat » n'est plus une catégorie (doublon de l'onglet Passe) : ses achats sont listés dans l'onglet Passe. Seule la présentation change :
+-- ids, prix, reçus et Shop.catalog restent ceux de Config.SHOP.
+V.TABS = { { "eggs", "Œufs" }, { "up", "Améliorer" }, { "robux", "Robux" }, { "pass", "Passe" } }
+V.TABS_MAX = 4
+V.PASS_CAT = "season" -- catégorie affichée dans l'onglet Passe (jamais comme filtre)
+V.FILTER_LABEL = { eggs = "Créatures", luck = "Boosts", coins = "Pièces", base = "Base", combat = "Combat", packs = "Packs", cosmetics = "Apparences" }
+V.FILTER = { h = 44, padX = 12, text = 14, maxChars = 10 } -- puce : zone d'appui 44 px, libellé <= 10 caractères
+V.CARD = { cols = 2, h = 168, icon = 52, button = 44, nameMax = 20, nameText = 16, priceText = 22, gap = 8 }
+-- Noms courts (<= 20 caractères) des fiches dont le titre est plus long ; les autres titres sont gardés (ou coupés par clip).
+V.SHORT_TITLES = {
+	BundleRoyalNoPass = "Coffre royal (seul)", CalendarCatchup = "Rattraper calendrier", GoldenBelt = "Pluie de pièces (v1)", PrivateBelt = "Ancien passe",
+	ServerLuck = "Pluie pour tous", SeasonPremium = "Passe premium", SeasonPremiumPlus = "Passe premium +10", SeasonUpgradePlus = "Passe + (suite)",
+	ProtDoor = "Porte +1 niveau", ProtEFence = "Clôture élec. +1", ProtGuard = "Garde +1 niveau", ProtLaser = "Laser +1 niveau",
+}
+-- Carte « Protections de la base » (filtre Base) : renvoie au comptoir des protections (pièces ou R$), sans doublon de leurs fiches.
+V.PROTECT_CARD = { key = "protections", title = "Protections", price = "Pièces ou R$", btn = "Ouvrir", iconKey = "ui_bouclier" }
+
+local function utf8len(s)
+	local n = 0
+	for _ in string.gmatch(s, "[\1-\127\194-\244][\128-\191]*") do
+		n = n + 1
+	end
+	return n
+end
+V.len = utf8len
+-- Texte coupé à n caractères (« … » compris).
+function V.clip(s, n)
+	if type(s) ~= "string" then
+		return ""
+	end
+	if utf8len(s) <= n then
+		return s
+	end
+	local out, i = {}, 0
+	for ch in string.gmatch(s, "[\1-\127\194-\244][\128-\191]*") do
+		i = i + 1
+		if i < n then
+			out[#out + 1] = ch
+		end
+	end
+	return (string.gsub(table.concat(out), "%s+$", "")) .. "…"
+end
+
+-- Nom d'une carte (<= CARD.nameMax caractères).
+function V.cardTitle(key, info)
+	local short = V.SHORT_TITLES[key]
+	if short then
+		return V.clip(short, V.CARD.nameMax)
+	end
+	local title = (type(info) == "table" and type(info.title) == "string") and info.title or tostring(key)
+	return V.clip(title, V.CARD.nameMax)
+end
+
+-- Filtres (puces) de l'onglet Robux, dans l'ordre des catégories, sans la catégorie du passe. categories = Config.SHOP_CATEGORIES.
+function V.filters(categories)
+	local out = {}
+	for _, c in ipairs(type(categories) == "table" and categories or {}) do
+		if c.key ~= V.PASS_CAT then
+			out[#out + 1] = { key = c.key, label = V.clip(V.FILTER_LABEL[c.key] or tostring(c.title), V.FILTER.maxChars), icon = c.icon }
+		end
+	end
+	return out
+end
+-- Filtre actif valide (repli : le premier). cat = panel.cat.
+function V.filterOf(categories, cat)
+	local list = V.filters(categories)
+	for _, f in ipairs(list) do
+		if f.key == cat then
+			return cat
+		end
+	end
+	return list[1] and list[1].key or nil
+end
+
+-- Modèle d'une carte de la grille. o = offre de Shop.visibleOffers, info = fiche ShopInfo. Le bouton ouvre la fiche (contenu exact, puis Roblox confirme) ;
+-- déjà possédé : prix remplacé par « ✓ Possédé », bouton « Voir ».
+function V.gridCard(o, info, ownedLabel)
+	local owned = o.owned == true
+	return {
+		key = o.key,
+		title = V.cardTitle(o.key, info),
+		price = owned and ("✓ " .. (ownedLabel or "Possédé")) or priceText(o.price),
+		btn = owned and "Voir" or "Acheter",
+		owned = owned,
+		iconKey = type(info) == "table" and info.icon or nil,
+	}
+end
+-- Tous les textes visibles d'une liste de cartes (vérification V.clean / glyphes sûrs).
+function V.gridTexts(cards)
+	local out = {}
+	for _, c in ipairs(cards or {}) do
+		out[#out + 1] = c.title
+		out[#out + 1] = c.price
+		out[#out + 1] = c.btn
 	end
 	return out
 end

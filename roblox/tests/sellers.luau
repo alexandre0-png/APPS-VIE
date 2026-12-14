@@ -245,19 +245,13 @@ return function(env)
 		end
 		return true
 	end)())
-	check("Jamais dans les zones de vol, de combat ou de portail (piste, portails, grand œuf, arène, château)", (function()
+	check("Jamais dans les zones de vol ou de combat (piste, grand œuf, arène, château)", (function()
 		for _, p in ipairs(L.list) do
 			if dist(p.x, p.z, M2.bigEgg.x, M2.bigEgg.z) < M2.bigEgg.r + D.RADIUS or dist(p.x, p.z, M2.arena.x, M2.arena.z) < M2.arena.r + D.RADIUS then
 				return false
 			end
 			if p.x > M2.castle.x0 - 20 then
 				return false
-			end
-			for k = 1, #M2.portalHub.angles do
-				local px, pz = Config.portalPad(k)
-				if dist(p.x, p.z, px, pz) < 12 then
-					return false
-				end
 			end
 		end
 		return true

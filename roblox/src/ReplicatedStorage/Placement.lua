@@ -485,10 +485,10 @@ function Placement.new(Config, MapGeo)
 			end
 			return got
 		end
-		local firs = scatter("fir", plan.fir or 0, forestCells, true)
-		scatter("fir", (plan.fir or 0) - firs, cells, true)
-		local trees = scatter("tree", math.ceil((plan.tree or 0) / 2), forestCells, true)
-		scatter("tree", (plan.tree or 0) - trees, cells, true)
+		-- PASSE 2 MONDE (« arbres en lisière et en bosquets, pas au hasard ») : sapins et arbres SEULEMENT dans les cellules des forêts de lisière
+		-- (Map2.forests), par groupes ; plus de complément semé sur toute la carte (les bosquets Decor complètent).
+		scatter("fir", plan.fir or 0, forestCells, true)
+		scatter("tree", plan.tree or 0, forestCells, true)
 		scatter("rock", plan.rock or 0, cells)
 		scatter("bush", plan.bush or 0, cells)
 		-- 3. ponts de bois (Blender) : centrés sur leur cours d'eau, axe du pont ; le pont de pierre du château (rampe) reste procédural
@@ -509,11 +509,17 @@ function Placement.new(Config, MapGeo)
 	function P.decor(planItems, counts)
 		counts = counts or { flowers = 36, tufts = 24, stones = 18, lanterns = 0 } -- REFONTE V3 : plus de lanternes au bord des chemins (rien à moins de 5 studs)
 		local out = {}
+		local village = P.scenery(planItems) -- PASSE 2 MONDE : le décor fin évite aussi les rochers et pins du village (touffe posée sur un rocher)
 		local function fits(kind, x, z)
 			pause()
 			local r = DECO_RADIUS[kind]
-			if P.blocked(x, z, r, { allowDomain = true }) then
+			if P.blocked(x, z, r, {}) then -- PASSE 2 MONDE : plus dans les domaines (pierres posées contre la grange de Gus)
 				return false
+			end
+			for _, it in ipairs(village) do
+				if math.sqrt((x - it.x) ^ 2 + (z - it.z) ^ 2) < r + it.r + 1 then
+					return false
+				end
 			end
 			for _, it in ipairs(planItems or {}) do
 				if math.sqrt((x - it.x) ^ 2 + (z - it.z) ^ 2) < r + it.r + 1 then

@@ -216,13 +216,13 @@ local function doLaunch(group)
 	local members = {}
 	for _, p in ipairs(players) do
 		members[#members + 1] = p.UserId
-		say(p, "🚀 Départ vers la partie…", "info")
+		say(p, "Départ vers la partie…", "info")
 	end
 	local res = P.launch({ size = group.size, mode = group.mode, members = members, players = players, hostName = players[1].DisplayName })
 	if not res.ok then
 		for _, p in ipairs(players) do
 			launching[p.UserId] = nil
-			say(p, "⚠️ " .. res.message, "error")
+			say(p, res.message, "error")
 		end
 	else
 		task.delay(20, function() -- si la téléportation n'a pas fini par déplacer le joueur, on le libère
@@ -332,9 +332,9 @@ remote.OnServerEvent:Connect(function(player, action, arg)
 		local res = P.join(arg, player, player.UserId, friendsOf(player))
 		if not res.ok then
 			launching[player.UserId] = nil
-			say(player, "⚠️ " .. res.message, "error")
+			say(player, res.message, "error")
 		else
-			say(player, "🚀 Tu rejoins la partie…", "info")
+			say(player, "Tu rejoins la partie…", "info")
 			task.delay(20, function()
 				launching[player.UserId] = nil
 			end)

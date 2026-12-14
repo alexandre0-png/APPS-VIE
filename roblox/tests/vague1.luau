@@ -210,8 +210,9 @@ return function(env)
 	check("Serveur : victimCtx et worldOf lisent la porte (lockUntil) ; message d'échec « door » pour les deux joueurs ; texte du Corbeau « doorClosed »",
 		T.main:find("doorUntil = doorLeft > 0", 1, true) ~= nil and T.main:find("doorClosed = (vs.lockUntil or 0) > os.clock()", 1, true) ~= nil and T.main:find('reason == "door"', 1, true) ~= nil and T.main:find("doorClosed = \"🔒", 1, true) ~= nil)
 	T.client = T.src("StarterPlayerScripts/Client.client.lua")
-	check("Client : bouton de porte à 3 états lisibles (FERMÉE / recharge / Fermer), masqué sous protection débutant, le bouton PvP prend sa place",
-		T.client:find("Porte FERMÉE", 1, true) ~= nil and T.client:find("doorBtn.Visible = not newbie", 1, true) ~= nil and T.client:find("newbieBtn.Position = UDim2.fromOffset(0, newbie and 0 or 42)", 1, true) ~= nil)
+	-- retour Studio : la fin de la protection débutant n'est plus une bulle permanente du HUD, elle est rangée dans « Plus »
+	check("Client : bouton de porte à 3 états lisibles (FERMÉE / recharge / Fermer), masqué sous protection débutant ; fin de protection dans « Plus »",
+		T.client:find("Porte FERMÉE", 1, true) ~= nil and T.client:find("doorBtn.Visible = not newbie", 1, true) ~= nil and T.client:find('title = "Protection débutant"', 1, true) ~= nil)
 	T.s.data.newbieOff = true
 	T.s.data.played = 1e6
 	T.s.lockUntil, T.s.lockReadyAt = 0, 0
@@ -585,14 +586,15 @@ return function(env)
 		check("Client : notes « Vendre … libères un emplacement » dans les onglets Œufs et Pets", T.clientC:find("« Vendre » un œuf : tu récupères des pièces et tu libères un emplacement", 1, true) ~= nil and T.clientC:find("« Vendre » un pet : tu récupères des pièces", 1, true) ~= nil)
 	end
 
-	---------------------------------------------------------------- 13. Voyages rapides : chaque destination, arrivée dégagée
-	suite("Vague 1 (13) : voyages rapides : chaque arche / portail téléporte au bon point, jamais dans un bâtiment ou un objet solide")
-	T.travel = {}
+	---------------------------------------------------------------- 13. Retour Studio (refonte v3) : voyages rapides retirés, seul « Retour à ma base » reste
+	suite("Vague 1 (13) : plus aucun voyage rapide sur la carte ; « Retour à ma base » (menu Plus) ramène au spawn de SA base, arrivée dégagée")
+	T.travel = 0
 	for _, o in ipairs(RT.all) do
-		if o.ClassName == "ProximityPrompt" and RT.services.CollectionService:HasTag(o, "FastTravel") then
-			T.travel[#T.travel + 1] = o
+		if o.ClassName == "ProximityPrompt" and (RT.services.CollectionService:HasTag(o, "FastTravel") or o:GetAttribute("Dest") ~= nil) then
+			T.travel = T.travel + 1
 		end
 	end
+	check("Carte : aucune invite de voyage rapide (portails, tapis, arches de base retirés) ; Config.TRAVEL2 n'existe plus", T.travel == 0 and cfg.TRAVEL2 == nil and cfg.travelDest == nil)
 	T.blocked = function(x, z)
 		local hits = {}
 		for _, o in ipairs(RT.services.Workspace:GetDescendants()) do
@@ -617,41 +619,22 @@ return function(env)
 		end
 		return hits
 	end
-	if T.sb then
-		T.sb.data.story.ch = 99
+	if T.sb and T.sb.plot then
 		T.sb.carry = {}
-		T.okTp, T.badTp, T.nTp = 0, "", 0
+		T.sb.sinceHit = 99
+		T.sb.battle = nil
 		local root = T.pb.Character:FindFirstChild("HumanoidRootPart")
-		for _, pr in ipairs(T.travel) do
-			local dest = pr:GetAttribute("Dest")
-			local own = type(dest) == "number" and (dest >= 0 or (T.sb.plot and T.sb.plot.index == -dest))
-			if own then
-				T.nTp = T.nTp + 1
-				local pp = rawget(pr.Parent, "__props").CFrame.Position
-				rawget(root, "__props").Position = RT.vec(pp.X, 3, pp.Z)
-				rawget(root, "__props").CFrame = RT.cf(pp.X, 3, pp.Z)
-				RT.now = RT.now + 6
-				T.sb.sinceHit = 99
-				RT.pressHold(pr, T.pb)
-				RT.fire(RT.services.ProximityPromptService, "PromptTriggered", pr, T.pb)
-				RT.step(0.2)
-				local at = rawget(root, "__props").CFrame.Position
-				local ex, ez
-				if dest < 0 then
-					local sp = T.sb.plot.spawn.CFrame.Position
-					ex, ez = sp.X, sp.Z
-				else
-					ex, ez = cfg.travelDest(dest)
-				end
-				local hits = T.blocked(at.X, at.Z)
-				if math.abs(at.X - ex) < 0.01 and math.abs(at.Z - ez) < 0.01 and #hits == 0 then
-					T.okTp = T.okTp + 1
-				else
-					T.badTp = T.badTp .. string.format(" [dest %s -> %.0f,%.0f : %s]", tostring(dest), at.X, at.Z, table.concat(hits, ","))
-				end
-			end
-		end
-		check("Voyages rapides : " .. T.okTp .. "/" .. T.nTp .. " destinations (place, " .. #cfg.TRAVEL2.portals .. " portails, retour à sa base) au bon point et dégagées" .. T.badTp .. T.errs(), T.nTp >= #cfg.TRAVEL2.portals and T.okTp == T.nTp)
+		rawget(root, "__props").Position = RT.vec(0, 3, -20)
+		rawget(root, "__props").CFrame = RT.cf(0, 3, -20)
+		RT.now = RT.now + 30
+		RT.step(0.2)
+		T.act(T.pb, "toBase")
+		RT.step(0.2)
+		local at = rawget(root, "__props").CFrame.Position
+		local sp = T.sb.plot.spawn.CFrame.Position
+		local hits = T.blocked(at.X, at.Z)
+		check("Retour à ma base : arrivée au spawn de SA base (" .. string.format("%.0f,%.0f", at.X, at.Z) .. "), aucun objet solide sur place" .. (#hits == 0 and "" or " : " .. table.concat(hits, ",")) .. T.errs(),
+			math.abs(at.X - sp.X) < 0.01 and math.abs(at.Z - sp.Z) < 0.01 and #hits == 0)
 	end
 	T.env = { RT = RT, T = T }
 	env.vague1 = T

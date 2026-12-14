@@ -20,33 +20,58 @@ function Layout.scaleFor(vw, vh)
 	return math.max(Layout.MIN_SCALE, math.min(Layout.MAX_SCALE, s))
 end
 
--- Rectangles { x, y, w, h } en pixels de conception pour un écran de vw x vh pixels réels. Retourne (rects, scale, dw, dh).
-function Layout.rects(vw, vh, navCount)
+-- Retour Studio : hauteur de la barre Roblox (menu, chat, micro : 58 px réels avec l'interface actuelle). Le HUD (ScreenInsets = CoreUISafeInsets)
+-- commence normalement SOUS elle ; si la zone de l'interface n'a pas été réduite (réglage absent, ancien client), topPad la dégage quand même.
+Layout.TOP_BAR = 58
+Layout.COMPACT_H = 470 -- hauteur de conception sous laquelle la vitesse se range à droite des pièces
+Layout.TOOLS = { w = 160, h = 74, gap = 6 } -- boutons de base (porte + fraîcheur de l'œuf), sous la colonne de gauche (Layout.tools)
+-- Marge haute à AJOUTER (px réels) : cut = hauteur que la zone sûre a déjà retirée à l'écran (viewport - zone de l'interface). Jamais négative.
+function Layout.topPad(cut)
+	if type(cut) ~= "number" or cut ~= cut then
+		return Layout.TOP_BAR
+	end
+	return math.max(0, Layout.TOP_BAR - math.max(0, cut))
+end
+
+-- Rectangles { x, y, w, h } en pixels de conception pour une zone d'interface de vw x vh pixels réels. topPad (px réels, défaut 0) : décalage vertical
+-- des éléments du HAUT (compteurs, objectif, bannière, notifications) pour ne jamais passer sous la barre Roblox. Retourne (rects, scale, dw, dh).
+function Layout.rects(vw, vh, navCount, topPad)
 	navCount = navCount or 6
 	local s = Layout.scaleFor(vw, vh)
 	local dw, dh = vw / s, vh / s
 	local e = Layout.EDGE
+	local top = e + ((type(topPad) == "number" and topPad > 0) and topPad / s or 0)
 	local navH = navCount * Layout.NAV_BUTTON + (navCount - 1) * Layout.NAV_GAP
 	local navW = Layout.NAV_BUTTON
 	local rightW = math.min(330, math.max(180, dw - 196 - 3 * e)) -- bannière et notifications : à droite des compteurs
 	local nav = { x = dw - e - navW, y = dh - e - navH, w = navW, h = navH }
 	-- Notifications : sous la bannière, à droite des compteurs ; décalées à gauche de la colonne de menu si celle-ci monte jusqu'à elles.
-	local toastsTop, toastsH = e + 46, 76
+	local toastsTop, toastsH = top + 46, 76
 	local right = (nav.y < toastsTop + toastsH) and (nav.x - e) or (dw - e)
 	local toastsW = math.min(240, right - (e + 196 + e))
+	-- Retour Studio : écran bas (téléphone en paysage, dh < COMPACT_H) : le compteur de vitesse passe À DROITE des pièces (une rangée) au lieu
+	-- d'empiler 4 blocs à gauche (la vitesse chevauchait l'objectif et les boutons de base).
+	local compact = dh < Layout.COMPACT_H
+	local col = compact and 0 or 58
 	local r = {
-		pillCoins = { x = e, y = e, w = 196, h = 52 },
-		pillSpeed = { x = e, y = e + 58, w = 196, h = 52 },
-		objective = { x = e, y = e + 118, w = 196, h = 78 },
-		carry = { x = e, y = e + 204, w = 170, h = 26 },
+		pillCoins = { x = e, y = top, w = 196, h = 52 },
+		pillSpeed = compact and { x = e + 202, y = top, w = 196, h = 52 } or { x = e, y = top + 58, w = 196, h = 52 },
+		objective = { x = e, y = top + col + 60, w = 196, h = 78 },
+		carry = { x = e, y = top + col + 146, w = 170, h = 26 },
 		hp = { x = e, y = dh - e - 44 - 28, w = 170, h = 22 }, -- au-dessus des conseils, bas gauche (jamais au centre)
-		banner = { x = dw - e - rightW, y = e, w = rightW, h = 40 },
+		banner = { x = dw - e - rightW, y = top, w = rightW, h = 40 },
 		toasts = { x = right - toastsW, y = toastsTop, w = toastsW, h = toastsH },
 		nav = nav,
 		hint = { x = e, y = dh - e - 44, w = math.min(260, dw - navW - 3 * e - 8), h = 44 },
 		offer = { x = e, y = dh - e - 44, w = math.min(260, dw - navW - 3 * e - 8), h = 44 }, -- offre d'achat non bloquante : prend la place du conseil (jamais les deux)
 	}
 	return r, s, dw, dh
+end
+
+-- Retour Studio : boutons de base (porte, fraîcheur de l'œuf porté) juste sous le bloc « œuf porté » de la colonne de gauche.
+function Layout.tools(r)
+	local c = r.carry
+	return { x = c.x, y = c.y + c.h + Layout.TOOLS.gap, w = Layout.TOOLS.w, h = Layout.TOOLS.h }
 end
 
 local function overlap(a, b)

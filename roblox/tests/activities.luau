@@ -177,11 +177,11 @@ return function(env)
 	check("canCollect : vide ; pas prêt ; base pleine ; loin ; ok", select(2, R.canCollect({}, T.now, 1, 5, 12)) == "empty" and select(2, R.canCollect({ inc = { ends = T.now + 5 } }, T.now, 1, 5, 12)) == "notyet"
 		and select(2, R.canCollect({ inc = { ends = T.now } }, T.now, nil, 5, 12)) == "full" and select(2, R.canCollect({ inc = { ends = T.now } }, T.now, 1, 50, 12)) == "far" and R.canCollect({ inc = { ends = T.now } }, T.now, 1, 5, 12) == true)
 	-- Étiquette de la couveuse : texte calculé par le client (R.incText), le serveur n'écrit qu'au changement de R.incKey (même principe que EggTimer)
-	check("incText : mêmes textes que l'ancien texte serveur (base libre, vide, compte à rebours, prêt) ; entrées invalides -> nil, jamais d'erreur",
-		R.incText("free", nil, nil, T.now) == "Base libre" and R.incText("empty", nil, nil, T.now) == "Libre : place un œuf" and R.incText("egg", "Rare", T.now + 247, T.now) == "Œuf Rare · 4 min 07 s"
+	check("incText : base libre, verrouillée (20 min de jeu), vide (« Vide : mets un œuf », refonte v3), compte à rebours, prêt ; entrées invalides -> nil, jamais d'erreur",
+		R.incText("free", nil, nil, T.now) == "Base libre" and R.incText("locked", nil, nil, T.now) == "Se débloque en jouant" and R.incText("empty", nil, nil, T.now) == "Vide : mets un œuf" and R.incText("egg", "Rare", T.now + 247, T.now) == "Œuf Rare · 4 min 07 s"
 		and R.incText("egg", "Rare", T.now, T.now) == "Prêt ! Récupère ton œuf" and R.incText("egg", "Rare", T.now - 5, T.now) == "Prêt ! Récupère ton œuf" and R.incText("egg", nil, T.now + 12, T.now) == "Œuf ? · 12 s"
 		and R.incText("egg", "Rare", nil, T.now) == nil and R.incText("egg", "Rare", 0 / 0, T.now) == nil and R.incText("egg", "Rare", T.now + 5, "x") == nil and R.incText("autre", "Rare", T.now + 5, T.now) == nil and R.incText(nil) == nil
-		and R.incKey("egg", 3, nil, T.now) == nil and R.incKey("egg", 3, T.now + 5, 0 / 0) == nil and R.incKey(nil) == nil and R.incKey("free") == "free" and R.incKey("empty") == "empty")
+		and R.incKey("egg", 3, nil, T.now) == nil and R.incKey("egg", 3, T.now + 5, 0 / 0) == nil and R.incKey(nil) == nil and R.incKey("free") == "free" and R.incKey("empty") == "empty" and R.incKey("locked") == "locked")
 	check("incText : heure du serveur fractionnaire (client) = texte de la seconde entière du serveur", R.incText("egg", "Rare", T.now + 100, T.now + 0.4) == R.incText("egg", "Rare", T.now + 100, T.now)
 		and R.incText("egg", "Rare", T.now + 3725, T.now + 0.9) == "Œuf Rare · 1 h 02")
 	T.iw, T.ik, T.iRun, T.iMax, T.iReady = 0, nil, 0, 0, false
@@ -215,6 +215,35 @@ return function(env)
 		end
 		return true
 	end)())
+	-- Refonte v3 (« Couveuse ? ») : vue de l'objet 3D (R.incView, pur) : état, jauge, pastille, lampe, texte de l'invite
+	T.vE, T.vL, T.vF = R.incView(D, "empty", nil, T.now), R.incView(D, "locked", nil, T.now), R.incView(D, "free", nil, T.now)
+	T.vB, T.vR = R.incView(D, "egg", T.now + 30, T.now, 120), R.incView(D, "egg", T.now, T.now, 120)
+	check("incView : vide -> « " .. tostring(T.vE and T.vE.action) .. " », jauge à 0, sans pastille, lampe éteinte ; verrouillée / base libre : sans jauge",
+		T.vE ~= nil and T.vE.phase == "empty" and T.vE.action == D.INCUBATOR.actPut and T.vE.action == "Mettre un œuf" and T.vE.frac == 0 and T.vE.badge == false and T.vE.heat == false
+		and T.vL.phase == "locked" and T.vL.frac == nil and T.vL.badge == false and T.vF.phase == "free" and T.vF.frac == nil and T.vF.heat == false)
+	check("incView : en cours (30 s restantes sur 120) -> jauge 0,75, lampe allumée, invite « " .. tostring(T.vB and T.vB.action) .. " » ; prête -> jauge pleine, pastille, « Récupérer »",
+		T.vB ~= nil and T.vB.phase == "busy" and math.abs(T.vB.frac - 0.75) < 1e-9 and T.vB.heat == true and T.vB.badge == false and T.vB.action == D.INCUBATOR.actWait
+		and T.vR ~= nil and T.vR.phase == "ready" and T.vR.frac == 1 and T.vR.badge == true and T.vR.action == "Récupérer")
+	check("incView : jauge bornée [0, 1] (durée plus courte que le restant, heure fractionnaire), sans durée connue (ancien profil) -> pas de jauge ; entrées invalides -> nil",
+		R.incView(D, "egg", T.now + 500, T.now, 100).frac == 0 and R.incView(D, "egg", T.now + 0.2, T.now, 100).frac <= 1 and R.incView(D, "egg", T.now + 50, T.now, nil).frac == nil
+		and R.incView(D, "egg", T.now + 50, T.now, 0).frac == nil and R.incView(D, "egg", nil, T.now, 10) == nil and R.incView(D, "egg", 0 / 0, T.now, 10) == nil and R.incView(D, "autre", T.now, T.now, 10) == nil
+		and R.incView(nil, "empty", nil, T.now).action == "Mettre un œuf")
+	check("incView : la jauge ne recule jamais pendant une couvaison (pas de 1 s)", (function()
+		local prev = -1
+		for t = 0, 130 do
+			local v = R.incView(D, "egg", T.now + 120, T.now + t, 120)
+			local f = v.frac
+			if f < prev - 1e-12 then
+				return false
+			end
+			prev = f
+		end
+		return prev == 1
+	end)())
+	T.sa = R.sanitize(Config, D, { day = R.day(T.now), hlp = true, inc = { t = 2, ends = T.now + 40, dur = 90 } }, T.now)
+	T.sb = R.sanitize(Config, D, { day = R.day(T.now), hlp = "oui", inc = { t = 2, ends = T.now + 40, dur = -5 } }, T.now)
+	check("Profil : durée de couvaison (jauge) et aide déjà vue conservées ; valeurs corrompues -> absentes (aucune règle économique changée)",
+		T.sa.hlp == true and T.sa.inc.dur == 90 and T.sb.hlp == nil and T.sb.inc.dur == 1 and D.INCUBATOR.factor == 0.6 and D.INCUBATOR.maxSave == 360 and D.INCUBATOR.perDay == 4)
 	T.actSrv = fs.readFile("roblox/src/ServerScriptService/Activities.lua")
 	T.actUi = fs.readFile("roblox/src/StarterPlayerScripts/ActivitiesUi.lua")
 	check("Activities : plus de compte à rebours réécrit chaque seconde ; Text écrit seulement si R.incKey change ; ActivitiesUi le calcule (GetServerTimeNow)",
@@ -355,7 +384,7 @@ return function(env)
 		RT.step(0.05)
 	end
 	check("Démarrage sans erreur, remote « Act » créé, dossier World/Activities" .. errs(), #RT.errors == 0 and Remotes:FindFirstChild("Act") ~= nil and RT.services.Workspace:FindFirstChild("World"):FindFirstChild("Activities") ~= nil)
-	check("Une couveuse par base (5 invites « Couver »)", #prompts("inc") == cfg.PLOT_COUNT)
+	check("Une couveuse par base (5 invites « " .. AD.INCUBATOR.actPut .. " », en un appui)", #prompts("inc") == cfg.PLOT_COUNT and (prompts("inc")[1] and prompts("inc")[1].HoldDuration == 0))
 	T.p1 = RT.addPlayer("ActA", 23001, { from = "hub", partyId = "L23", size = 2, late = false })
 	T.p2 = RT.addPlayer("ActB", 23002, { from = "hub", partyId = "L23", size = 2, late = false })
 	RT.step(3)
@@ -564,11 +593,26 @@ return function(env)
 	T.inc = s1.data.act.inc
 	check("Couver : l'œuf le plus long (Épique, 100 s) quitte son emplacement, prêt dans 60 s (x 0,6), 1/4 aujourd'hui",
 		T.inc ~= nil and T.inc.t == 4 and math.abs(T.inc.ends - (T.t0 + 60)) <= 1 and s1.data.slots[2] == false and s1.data.act.cv == 1)
+	T.helpCount = function(p)
+		local n = 0
+		for _, f in ipairs(RT.fired) do
+			if f[1] == "Notify" and f[2] == p and type(f[3]) == "string" and f[3]:find("Ta couveuse !", 1, true) then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	RT.step(1.2)
+	check("Aide courte de la couveuse montrée UNE fois quand le propriétaire passe à côté (d.act.hlp mémorisé)", T.helpCount(T.p1) == 1 and s1.data.act.hlp == true)
 	T.incBase = T.myInc and T.myInc.Parent
 	T.incSub = T.incBase and T.incBase:FindFirstChild("ActLabel") and T.incBase:FindFirstChild("ActLabel"):FindFirstChild("Sub")
 	check("Couveuse : attributs IncState = egg, IncTier, IncEnds posés pour le client ; ligne d'état écrite tout de suite (« Œuf Épique · … »)",
 		T.incBase ~= nil and T.incBase:GetAttribute("IncState") == "egg" and T.incBase:GetAttribute("IncTier") == 4 and T.incBase:GetAttribute("IncEnds") == (T.inc and T.inc.ends)
 		and T.incSub ~= nil and string.find(T.incSub.Text, "Œuf " .. cfg.TIERS[4].name .. " · ", 1, true) == 1)
+	T.incLbl = T.incBase and T.incBase:FindFirstChild("ActLabel")
+	check("Couveuse en cours : IncDur = 60 (jauge), jauge visible, pas de pastille, lampe allumée, invite « Voir le temps » ; planchette « Couveuse » posée",
+		T.incBase ~= nil and T.incBase:GetAttribute("IncDur") == 60 and T.incLbl:FindFirstChild("Bar").Visible == true and T.incLbl:FindFirstChild("Badge").Visible == false
+		and T.incBase.Parent:FindFirstChild("Heat"):FindFirstChild("Lamp").Enabled == true and T.myInc.ActionText == AD.INCUBATOR.actWait and T.incBase.Parent:FindFirstChild("SignPlank") ~= nil)
 	T.incTexts, T.incDistinct, T.incLast = {}, 0, T.incSub and T.incSub.Text
 	for _ = 1, 4 do
 		RT.step(1)
@@ -594,7 +638,7 @@ return function(env)
 	if s1 then
 		s1.data.played = math.max(s1.data.played or 0, 5000)
 	end
-	check("Reconnexion : œuf couvé restauré avec sa fin", s1 ~= nil and s1.data.act.inc ~= nil and s1.data.act.inc.ends == T.inc.ends and s1.data.act.cv == 1)
+	check("Reconnexion : œuf couvé restauré avec sa fin et sa durée (jauge), aide déjà vue mémorisée", s1 ~= nil and s1.data.act.inc ~= nil and s1.data.act.inc.ends == T.inc.ends and s1.data.act.inc.dur == 60 and s1.data.act.cv == 1 and s1.data.act.hlp == true)
 	if s1 then
 		T.idx = s1.plot.index
 		T.ix, T.iz = AR.incubatorPos(AD, T.G, (T.idx - 1) % #T.G.bases + 1)
@@ -621,9 +665,9 @@ return function(env)
 			s1.data.act.inc == nil and (s1.data.scrolls or 0) == T.sc1 + 1 and (T.back ~= nil or T.hatchedOne == true))
 		T.incBase = T.myInc and T.myInc.Parent
 		T.incSub = T.incBase and T.incBase:FindFirstChild("ActLabel") and T.incBase:FindFirstChild("ActLabel"):FindFirstChild("Sub")
-		check("Couveuse vidée : IncState = empty, IncTier et IncEnds retirés, ligne d'état « Libre : place un œuf » écrite tout de suite",
-			T.incBase ~= nil and T.incBase:GetAttribute("IncState") == "empty" and T.incBase:GetAttribute("IncTier") == nil and T.incBase:GetAttribute("IncEnds") == nil
-			and T.incSub ~= nil and T.incSub.Text == "Libre : place un œuf")
+		check("Couveuse vidée : IncState = empty, IncTier, IncEnds et IncDur retirés, ligne d'état « Vide : mets un œuf » écrite tout de suite, invite « Mettre un œuf », lampe éteinte",
+			T.incBase ~= nil and T.incBase:GetAttribute("IncState") == "empty" and T.incBase:GetAttribute("IncTier") == nil and T.incBase:GetAttribute("IncEnds") == nil and T.incBase:GetAttribute("IncDur") == nil
+			and T.incSub ~= nil and T.incSub.Text == "Vide : mets un œuf" and T.myInc.ActionText == "Mettre un œuf" and T.incBase.Parent:FindFirstChild("Heat"):FindFirstChild("Lamp").Enabled == false)
 	end
 
 	-- Migration : profil v14 sans champ act, puis act corrompu

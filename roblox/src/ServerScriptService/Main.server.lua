@@ -243,7 +243,7 @@ task.spawn(function()
 		local st = K8.Tex.stats()
 		K8.log(("[Textures] %d pièce(s) texturée(s), %d texture(s) distincte(s) (plafond %d), %d vitre(s), %d en couleur seule, %d clé(s) inconnue(s)"):format(st.textured, st.distinct, Config.TEXTURE_OPT.maxDistinct, st.glass, st.colorOnly, st.unknown))
 	end)
-	-- Rapport de chargement : par catégorie (chargés / demandés / en repli) et, pour chaque échec, nom, ID et message ; publié aux clients (touche F3, « Blender N/M »)
+	-- Rapport de chargement : par catégorie (chargés / demandés / en repli) et, pour chaque échec, nom, ID et message ; publié aux clients (imprimé dans l'Output en Studio, aucune étiquette)
 	local lines, loaded, requested = assets.reportLines()
 	-- Hors Studio (sans Config.DEBUG_LOG) : un échec est déjà signalé UNE fois par un warn au chargement (Assets : nom, ID, raison) ; le rapport ne le répète pas.
 	for _, l in ipairs(lines) do
@@ -704,16 +704,24 @@ local function refreshNewbie(s)
 			local gui = Instance.new("BillboardGui")
 			gui.Name = "NewbieBadge"
 			gui.Adornee = adornee
-			gui.Size = UDim2.fromOffset(44, 44)
-			gui.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0)
+			-- lot taille 2 (retour Studio : poussin posé sur l'œuf porté) : 0,9 stud (taille en studs, plus 44 px fixes), texte <= 14 px, masqué pendant
+			-- qu'un œuf est porté (rebuildCarry) ; le joueur lui-même ne le voit pas (bouton « Je suis prêt pour le PvP » pour lui)
+			gui.Size = UDim2.fromScale(0.9, 0.9)
+			gui.StudsOffsetWorldSpace = Vector3.new(0, 1.9, 0)
 			gui.MaxDistance = 80
+			gui.PlayerToHideFrom = s.player
+			gui.Enabled = #s.carry == 0
 			local t = Instance.new("TextLabel")
 			t.BackgroundTransparency = 1
 			t.Size = UDim2.fromScale(1, 1)
 			t.Font = Enum.Font.GothamBold
-			t.TextSize = 30
+			t.TextScaled = true
+			t.TextSize = 14
 			t.Text = "🐣"
 			t.Parent = gui
+			local lim = Instance.new("UITextSizeConstraint")
+			lim.MaxTextSize = 14
+			lim.Parent = t
 			gui.Parent = adornee
 			s.badge = gui
 		end
@@ -748,6 +756,9 @@ end
 ---------------------------------------------------------------- Œufs portés
 local function rebuildCarry(s)
 	s.player:SetAttribute("Carry", #s.carry) -- le client évite les plans de caméra quand un œuf est porté
+	if s.badge then
+		s.badge.Enabled = #s.carry == 0 -- lot taille 2 : rien d'empilé au-dessus de l'œuf porté
+	end
 	for _, p in ipairs(s.carryParts) do
 		p:Destroy()
 	end
@@ -757,13 +768,16 @@ local function rebuildCarry(s)
 	if not (char and root) then
 		return
 	end
+	-- lot taille 2 : œuf porté de 1,1 stud (Builder.carryEgg : ni lumière ni effets), tenu 0,3 stud au-dessus du HAUT de la tête (Config.carryOffset) ;
+	-- avant : œuf de 1,8 à 2,9 studs soudé 3,4 studs au-dessus du centre du HumanoidRootPart (dans la tête) avec PointLight, halo et orbite
+	local head = char:FindFirstChild("Head")
+	local anchor = (head and head:IsA("BasePart")) and head or root
 	for i, e in ipairs(s.carry) do
-		local egg = Builder.egg(e.t, false)
-		egg.Massless = true
-		local off = CFrame.new(0, 3.4 + (i - 1) * 1.8, 0)
-		egg.CFrame = root.CFrame * off
+		local egg = Builder.carryEgg(e.t)
+		local off = CFrame.new(0, Config.carryOffset(i, anchor == head and head.Size.Y or nil), 0)
+		egg.CFrame = anchor.CFrame * off
 		local w = Instance.new("Weld")
-		w.Part0 = root
+		w.Part0 = anchor
 		w.Part1 = egg
 		w.C0 = off
 		w.Parent = egg
@@ -784,6 +798,7 @@ local function rebuildCarry(s)
 		gui.ExtentsOffset = Vector3.new(0, 0.5, 0)
 		gui.MaxDistance = Config.CARRY.beamRange
 		gui.AlwaysOnTop = true
+		gui.PlayerToHideFrom = s.player -- lot taille 2 : repère pour les AUTRES joueurs ; le porteur ne voit pas la colonne (elle lui masquait la vue)
 		local col = Instance.new("Frame")
 		col.Name = "Column"
 		col.Size = UDim2.fromScale(1, 1)
@@ -1445,59 +1460,6 @@ local function claimSecret(s, root, prompt)
 	sync(s)
 end
 
--- Voyage rapide (Config.TRAVEL2) : le serveur valide TOUT (destination, portail débloqué, joueur vivant, hors combat, hors château, à moins de
--- maxDistance du portail, délai, AUCUN œuf porté : on ne téléporte jamais un œuf) ; la destination vient d'un attribut du prompt, jamais du client.
--- dest > 0 : portail k de la rose ; 0 : retour à la place ; -i : arche de la base i (réservée à son propriétaire).
-local function fastTravel(s, dest, prompt)
-	local root = getRoot(s.player)
-	local T = Config.TRAVEL2
-	if not root or not alive(s.player) or s.stun > 0 or s.castle then
-		return false
-	end
-	if type(dest) ~= "number" or dest % 1 ~= 0 or dest < -Config.PLOT_COUNT or dest > #T.portals then
-		return false
-	end
-	if not (prompt and prompt.Parent and prompt.Parent:IsA("BasePart")) or (root.Position - prompt.Parent.CFrame.Position).Magnitude > T.maxDistance + 1 then
-		return false
-	end
-	local now = os.clock()
-	if now - (s.travelAt or -99) < T.cooldown then
-		return false
-	end
-	if s.sinceHit < T.combatLock or (s.battle and s.battle.duel) then -- lot 13 : pas de voyage pendant un duel (personnage figé sur le sable)
-		notify(s.player, "⚔️ Pas de voyage rapide en plein combat.")
-		return false
-	end
-	if T.blockWhileCarrying and #s.carry > 0 then
-		notify(s.player, "🥚 Pas de portail avec un œuf : rapporte-le à pied !", "refuse")
-		return false
-	end
-	local x, z
-	if dest < 0 then
-		local plot = s.plot
-		if not plot or plot.index ~= -dest then
-			notify(s.player, "🏠 Cette arche mène à la base d'un autre joueur.", "refuse")
-			return false
-		end
-		local sp = plot.spawn.CFrame.Position
-		x, z = sp.X, sp.Z
-	else
-		if dest > 0 and not Config.portalUnlocked(s.data.story.ch, dest) then
-			notify(s.player, "🔒 Portail verrouillé : termine l'histoire jusqu'au chapitre " .. T.portals[dest].chapter .. ".", "refuse")
-			return false
-		end
-		x, z = Config.travelDest(dest)
-	end
-	s.travelAt = now
-	root.CFrame = CFrame.new(x, 4, z)
-	root.AssemblyLinearVelocity = Vector3.zero
-	s.noCheckUntil = now + 2
-	s.lastPos = nil
-	s.lastActive = now
-	notify(s.player, "", "portal") -- son de portail
-	return true
-end
-
 -- Lot 8B : kiosque central. Classement mis en cache 30 s (Data.pvpTop lit un DataStore : quota), quel que soit le nombre de joueurs.
 function K8.topCached(season, n)
 	local c = K8.top
@@ -1577,13 +1539,6 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		local ss, rr = sessions[player], getRoot(player)
 		if ss and rr and alive(player) then
 			Lot7.secBuy(ss, rr, prompt) -- mission Monde : poste d'achat d'un module de sécurité (tout est revalidé côté serveur)
-		end
-		return
-	end
-	if CollectionService:HasTag(prompt, "FastTravel") then
-		local ss = sessions[player]
-		if ss then
-			fastTravel(ss, prompt:GetAttribute("Dest"), prompt)
 		end
 		return
 	end
@@ -3245,6 +3200,37 @@ function actions.toHub(s)
 	else
 		notify(s.player, "⚠️ " .. res.message)
 	end
+end
+
+-- Retour Studio (refonte v3) : les voyages rapides sont retirés ; reste ce bouton « Retour à ma base » du menu Plus. Le serveur valide TOUT
+-- (joueur vivant, base attribuée, hors château / salon / combat / duel, non étourdi, délai Config.HOME_RETURN.cooldown, AUCUN œuf porté :
+-- on ne téléporte jamais un œuf) ; la destination est le spawn de SA base, jamais une valeur du client (l'argument est ignoré).
+function actions.toBase(s)
+	local H = Config.HOME_RETURN
+	local root = getRoot(s.player)
+	if not root or not alive(s.player) or not s.plot or s.leaving then
+		return
+	end
+	if s.castle or s.hall then
+		return notify(s.player, "🏰 Pas de retour à la base depuis le Château : sors d'abord.", "refuse")
+	end
+	if s.stun > 0 or s.sinceHit < H.combatLock or s.battle then
+		return notify(s.player, "⚔️ Pas de retour à la base en plein combat.", "refuse")
+	end
+	if H.blockWhileCarrying and #s.carry > 0 then
+		return notify(s.player, "🥚 Tu portes un œuf : rapporte-le à pied !", "refuse")
+	end
+	local now = os.clock()
+	if now - (s.homeAt or -999) < H.cooldown then
+		return notify(s.player, "🏠 Retour à la base possible dans " .. math.ceil(H.cooldown - (now - (s.homeAt or -999))) .. " s.", "refuse")
+	end
+	s.homeAt = now
+	s.noCheckUntil = now + 2
+	s.lastPos = nil -- téléportation voulue : le contrôle de déplacement repart de la base
+	root.CFrame = s.plot.spawn.CFrame + Vector3.new(0, 4, 0)
+	root.AssemblyLinearVelocity = Vector3.zero
+	s.lastActive = now
+	notify(s.player, "🏠 Retour à ta base.", "portal")
 end
 
 -- Porte de base : ferme la base pendant Config.lockSeconds(niveau) secondes (aucun vol d'emplacement), puis recharge Config.DOOR.cooldown secondes.
@@ -7418,7 +7404,7 @@ require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SpawnGuard")).att
 			return sp.CFrame + Vector3.new(0, 4, 0)
 		end
 		local pa = Config.Map2.plazaArrival
-		return CFrame.new(pa.x, 8, pa.z) -- sur la place du marché, près de la rose des portails : toujours au sol
+		return CFrame.new(pa.x, 8, pa.z) -- sur la place du marché (point sûr au nord du carrousel) : toujours au sol
 	end,
 	exempt = function(p) -- mission vol/gardiens : le salon du Château est hors de la zone (anti-coincé propre : Lot7.Hall.step)
 		local ss = sessions[p]
