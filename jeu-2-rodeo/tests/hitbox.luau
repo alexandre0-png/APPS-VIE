@@ -55,7 +55,72 @@ do
 	local gap = h.BodyHalfWidth * Rules.bodyScale(b, cfg) + h.AnimalHalfWidth * Rules.bodyScale(z, cfg)
 	local spec = { X = 0, Z = -50, Name = "Zebra" }
 	check("animal a 1 stud a cote : pas de choc", not Rules.animalHit(gap + 1, -50, b, spec, z, cfg))
-	check("animal touche vraiment : choc", Rules.animalHit(gap - 0.3, -50, b, spec, z, cfg))
+	-- retours v98 S6 : l'ancien controle « boites pleines a 0,3 stud = choc » devient un EFFLEUREMENT (zone
+	-- d'acceptabilite) ; le choc mortel est verifie ci-dessous par un impact franc (coeur des corps)
+	check("animal effleure (bords a 0,3 stud) : pas de choc (S6)", not Rules.animalHit(gap - 0.3, -50, b, spec, z, cfg))
+	check("animal touche franchement (moitie du flanc) : choc", Rules.animalHit(gap * 0.5, -50, b, spec, z, cfg))
+end
+
+-- S6 (v98) : ZONE D'ACCEPTABILITE animal / animal, sans immunite exploitable
+do
+	check("coeur des corps : 70-75 % de la largeur", h.AnimalInnerWidth >= 0.7 and h.AnimalInnerWidth <= 0.75)
+	check("coeur des corps : 75-85 % de la longueur", h.AnimalInnerLength >= 0.75 and h.AnimalInnerLength <= 0.85)
+	local names = { "Buffalo", "Zebra", "Elephant", "Giraffe", "Ostrich", "Lion", "Vulture", "Flamingo" }
+	local grazeOk, centerOk, frontOk, sweepOk, shareOk = true, true, true, true, true
+	for _, mn in ipairs(names) do
+		for _, sn in ipairs(names) do
+			local m, a = animals[mn], animals[sn]
+			local ms, as = Rules.bodyScale(m, cfg), Rules.bodyScale(a, cfg)
+			local visW = h.BodyHalfWidth * ms + h.AnimalHalfWidth * as -- demi-largeur VISUELLE cumulee (corps qui se touchent)
+			local visL = h.BodyHalfLength * ms + h.AnimalHalfLength * as
+			local spec = { X = 0, Z = -50, Name = sn }
+			-- effleurement : flancs qui se chevauchent de 0,5 stud (meme au niveau du centre) => pas de mort
+			if Rules.animalHit(visW - 0.5, -50, m, spec, a, cfg) then
+				grazeOk = false
+				print("  effleurement mortel : " .. mn .. " / " .. sn)
+			end
+			-- croupe / museau : chevauchement de 0,5 stud en longueur, bien centre => pas de mort
+			if Rules.animalHit(0, -50 + visL - 0.5, m, spec, a, cfg) then
+				frontOk = false
+				print("  contact de bout mortel : " .. mn .. " / " .. sn)
+			end
+			-- impact central (meme couloir, corps a mi-longueur) => mort
+			if not Rules.animalHit(0, -50 + visL * 0.5, m, spec, a, cfg) then
+				centerOk = false
+				print("  impact central non mortel : " .. mn .. " / " .. sn)
+			end
+			-- part letale de la largeur de contact : au moins 60 % des decalages lateraux qui font se toucher les corps
+			local halfW = Rules.animalHitHalf(m, a, cfg)
+			if halfW / visW < 0.6 then
+				shareOk = false
+				print(("  zone letale trop etroite %s / %s : %.2f"):format(mn, sn, halfW / visW))
+			end
+			-- PAS DE TRAVERSEE : un cavalier qui fonce droit sur l'animal (decalage lateral dans le coeur), a MaxSpeed
+			-- face a un animal a 20 % de cette vitesse, pas de 1/30 s (pire cas serveur), meurt TOUJOURS
+			for _, off in ipairs({ 0, halfW * 0.5, halfW * 0.95 }) do
+				local rel = cfg.MaxSpeed * 0.8 / 30
+				local z, hit = -50 + visL + 4, false
+				while z > -50 - visL - 4 do
+					z -= rel
+					if Rules.animalHit(off, z, m, spec, a, cfg) then
+						hit = true
+						break
+					end
+				end
+				if not hit then
+					sweepOk = false
+					print(("  traversee sans mort %s / %s decalage %.2f"):format(mn, sn, off))
+				end
+			end
+		end
+	end
+	check("S6 : effleurer de flanc (0,5 stud de chevauchement) ne tue pas", grazeOk)
+	check("S6 : contact de bout (croupe / museau, 0,5 stud) ne tue pas", frontOk)
+	check("S6 : impact central tue toujours", centerOk)
+	check("S6 : au moins 60 % de la largeur de contact reste mortelle", shareOk)
+	check("S6 : impossible de traverser un animal sans mourir (MaxSpeed, 30 Hz)", sweepOk)
+	-- tolerance des obstacles (inchangee, verifiee) : 0,15 stud sur la boite pleine
+	check("obstacles : tolerance 0,15 stud, pas de coeur reduit", h.Tolerance == 0.15)
 end
 
 print(string.format("hitbox : %d OK, %d echec(s)", passed, failed))

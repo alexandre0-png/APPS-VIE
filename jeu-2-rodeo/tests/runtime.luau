@@ -1183,9 +1183,23 @@ if saved then
 		for _, name in ipairs({ "x" }) do
 			allSaved = allSaved
 		end
+		-- retours v98 S7 : le zebre n'apparait plus avant 250 m ; le bot (une course) peut ne capturer que des buffles
+		-- deja possedes. L'ancien seuil fixe (>= 2 variantes) devient : chaque NOUVEAUTE capturee est enregistree (en plus
+		-- du buffle de depart). L'enregistrement d'une nouvelle espece est verifie sur le vrai serveur par
+		-- tests/captureconnue.luau (Zebra_Base au profil).
+		local newOnes = {}
+		for _, e in ipairs(events(alice, "Captured")) do
+			if e[3].New == true then
+				newOnes[tostring(e[3].Animal) .. "/" .. tostring(e[3].VariantName)] = true
+			end
+		end
+		local nNew = 0
+		for _ in pairs(newOnes) do
+			nNew += 1
+		end
 		check(
-			"sauvegarde : les variantes capturees sont enregistrees (" .. #saved.Variants .. ")",
-			#saved.Variants >= 2
+			"sauvegarde : variantes capturees enregistrees (" .. #saved.Variants .. ", nouveautes " .. nNew .. ")",
+			#saved.Variants >= 1 + nNew
 		)
 	end
 	check("sauvegarde : Zoo present", type(saved.Zoo) == "table" and saved.Zoo.habitats.Buffalo ~= nil)
@@ -1594,6 +1608,7 @@ do
 		"HubGuideUI",
 		"TameRing",
 		"PauseUI",
+		"NewBadge",
 	}) do
 		local inst = Inst.new("ModuleScript")
 		inst.Name = name
@@ -2780,7 +2795,9 @@ do
 				total += 1
 				variantIds[rawget(m, "_attrs").VariantId] = true
 				for _, c in ipairs(rawget(m, "_children")) do
-					if c.ClassName == "BillboardGui" then
+					-- v98 S9 : l'etiquette locale « NOUVEAU » (WRNewBadge) s'ajoute aux especes non capturees : on ne
+					-- compte ici que l'etiquette de variante
+					if c.ClassName == "BillboardGui" and c.Name ~= "WRNewBadge" then
 						labeled += 1
 					end
 				end
@@ -2904,11 +2921,31 @@ do
 					Pos = wild:GetPivot().Position,
 				}
 			)
+			-- retours v98 S11 (remplace R7 v95) : un animal DEJA possede ne s'annonce plus (une espece ne se capture qu'une
+			-- fois) ; le cercle se termine sans annonce. Une nouvelle espece est annoncee « CAPTURÉ ! ».
+			check(
+				"client S11 : capture d'un animal deja possede : aucune annonce « CAPTURÉ ! »",
+				workspace:FindFirstChild("CaptureAnnounce") == nil
+			)
+			UpdateRemote.OnClientEvent:Fire(
+				"Captured",
+				{
+					Animal = "Zebra",
+					DisplayName = "Zebre",
+					VariantName = "Zebre",
+					Rarity = "Common",
+					New = true,
+					NewSpecies = true,
+					Reward = 0,
+					Coins = 100,
+					Pos = wild:GetPivot().Position,
+				}
+			)
 			local announce = workspace:FindFirstChild("CaptureAnnounce")
 			local announceLabel = announce and announce:FindFirstChildOfClass("BillboardGui")
 			announceLabel = announceLabel and announceLabel:FindFirstChildOfClass("TextLabel")
 			check(
-				"client R7 : capture d'une espece deja possedee (commune) annoncee « CAPTURÉ ! »",
+				"client S11 : capture d'une NOUVELLE espece annoncee « CAPTURÉ ! »",
 				announceLabel ~= nil and announceLabel.Text == "CAPTURÉ !"
 			)
 			for _ = 1, 5 do
@@ -3025,6 +3062,7 @@ do
 			gui:FindFirstChild("Message").Text:find("NOUVELLE ESPÈCE : ZEBRE") ~= nil
 				and gui:FindFirstChild("LetterTop").Visible == false
 		)
+		gui:FindFirstChild("Message").Text = ""
 		UpdateRemote.OnClientEvent:Fire("Captured", {
 			Animal = "Zebra",
 			DisplayName = "Zebre",
@@ -3038,10 +3076,10 @@ do
 			Pos = nil,
 		})
 		renderSteps.WildRushCamera(1 / 60)
+		-- retours v98 S11 : un animal deja possede ne produit plus AUCUN toast (avant : le nom de la monture)
 		check(
-			"client : sans nouvelle espece, pas de message NOUVELLE ESPECE",
-			gui:FindFirstChild("Message").Text:find("NOUVELLE ESP") == nil
-				and gui:FindFirstChild("Message").Text == "ZEBRE"
+			"client : sans nouveaute, aucun message (ni NOUVELLE ESPECE ni nom) (S11)",
+			gui:FindFirstChild("Message").Text == ""
 		)
 		UpdateRemote.OnClientEvent:Fire("RunStarted", { DisplayName = "CANON", Coins = 0, Best = 0, Zone = "Savane" })
 		advance(0.1)

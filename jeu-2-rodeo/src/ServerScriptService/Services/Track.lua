@@ -566,6 +566,7 @@ function Track:Animate(t, px, pz, dt, playerSpeed)
 						local seed = Behaviour.seedFor(self.Seed, a.Index or 0, a.Name)
 						a.BState = WildMotion.newState(seed, a.X, a.Z, {
 							GroupSeed = a.Group and Behaviour.seedFor(self.Seed, seg.Index * 100 + a.Group, "G") or nil,
+							Species = a.Name, -- allure propre a l'espece (WildMotion.SpeciesBand, retours v98 S10)
 							SpeedRatio = def and def.Speed and def.Speed / 40 or 1,
 							Flyer = SpawnProgression.isFlyer(a.Name),
 						})

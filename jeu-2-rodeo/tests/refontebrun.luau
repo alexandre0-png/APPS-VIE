@@ -219,15 +219,44 @@ do
 		end
 	end
 	check("toutes les especes : avertissement 1,5 s avant la colere", warnOk)
+	-- v98 S13 (reference : une monture qui projette ne le fait jamais avant d'etre apprivoisee) : pour chaque espece, la
+	-- capture (TameTime) se termine avant l'avertissement de colere, meme a la jauge la plus rapide
+	local tameOk = true
+	for id, a in pairs(Animals) do
+		local warnReal = (a.AngerTime - AngerProfiles.WARN * (a.AngerRateMult or 1)) / (a.AngerRateMult or 1)
+		if (a.TameTime or 0) >= warnReal then
+			tameOk = false
+			print(("  %s : capture %.1f s >= avertissement %.1f s"):format(id, a.TameTime or 0, warnReal))
+		end
+	end
+	check("toutes les especes : capture possible avant la colere", tameOk)
+	-- chaque espece de course a un comportement de colere propre (pas le defaut), borne dans le temps, jamais mortel
+	local SP = require("../src/ReplicatedStorage/WildRush/SpawnProgression")
+	local profOk = true
+	for id, e in pairs(SP.Table) do
+		local p = AngerProfiles.Table[id]
+		if not e.Dormant and (not p or p.Duration <= 0 or p.Duration > 3 or not p.Label) then
+			profOk = false
+			print("  colere manquante ou hors bornes : " .. id)
+		end
+	end
+	check("toutes les especes de course : colere propre, bornee (<= 3 s), avec texte", profOk)
 	-- effets
+	-- v98 S13 : l'autruche « accelere de plus en plus » (reference) : montee progressive (Ramp), donc mesure apres 1 s
 	local sprint = AngerProfiles.start("Ostrich", Animals.Ostrich)
-	check("autruche : accelere temporairement", AngerProfiles.speedMult(sprint) > 1)
+	check("autruche : part de sa vitesse normale (aucun a-coup)", AngerProfiles.speedMult(sprint) == 1)
+	AngerProfiles.step(sprint, 1)
+	local m1 = AngerProfiles.speedMult(sprint)
+	AngerProfiles.step(sprint, 1)
+	check("autruche : accelere de plus en plus", m1 > 1 and AngerProfiles.speedMult(sprint) > m1)
 	local fx, ev = AngerProfiles.step(sprint, 10)
 	check("autruche : l'acceleration s'arrete", fx == nil and ev == nil and AngerProfiles.speedMult(fx) == 1)
 	local lion = AngerProfiles.start("Lion", Animals.Lion)
 	check("lion : ralentit", AngerProfiles.speedMult(lion) < 1)
+	-- v98 S13 : dans la reference, le predateur en colere ralentit, desarconne puis mange le cavalier ; la colere ne tue
+	-- jamais ici : il ralentit puis DESARCONNE (projection courte « toss », vol Thrown non mortel)
 	local _, evLion = AngerProfiles.step(lion, 10)
-	check("lion : puis mange", evLion == "eat")
+	check("lion : puis desarconne (toss)", evLion == "toss" and AngerProfiles.get("Lion").TossMult > 0)
 	local prey = AngerProfiles.nearestPrey({
 		{ X = 0, Z = -8, Name = "Zebra" },
 		{ X = 0, Z = -30, Name = "Zebra" },

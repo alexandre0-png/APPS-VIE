@@ -25,7 +25,14 @@ local RARITY_COLOR = {
 }
 local RARITY_NAMED = { Rare = true, Epic = true, Legendary = true } -- la rarete n'est ecrite qu'a partir de Rare
 
--- Texte de l'annonce (pur) : identique pour une espece nouvelle ou deja possedee (R7 v95) ; la rarete s'ajoute des Rare.
+-- Annonce 3D « CAPTURÉ ! » (pur) : seulement pour une NOUVEAUTE de collection (retours v98 S11 : une espece ne se capture
+-- qu'une fois). Dans le jeu de reference, chaque variante est un animal a part qu'on apprivoise une fois : une nouvelle
+-- variante d'une espece deja possedee est donc annoncee aussi ; un animal deja possede ne l'est jamais.
+function RaceFX.shouldAnnounce(data): boolean
+	return type(data) == "table" and (data.NewSpecies == true or data.New == true)
+end
+
+-- Texte de l'annonce (pur) : la rarete s'ajoute des Rare.
 function RaceFX.announceText(data): string
 	if type(data) == "table" and RARITY_NAMED[data.Rarity] then
 		return "CAPTURE " .. string.upper(tostring(data.RarityName or data.Rarity)) .. " !"

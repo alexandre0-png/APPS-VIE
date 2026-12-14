@@ -1467,6 +1467,10 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		hubState.sync()
 	elseif action == "Progress" then
 		lastProgress = data
+		-- especes deja capturees : plus de « NOUVEAU » au-dessus de leurs animaux sauvages (v98 S9, local, sans reseau)
+		pcall(function()
+			require(Scripts:WaitForChild("NewBadge")).setOwned(data.Discovered)
+		end)
 		hubState.mount.update()
 		setCoins(data.Coins)
 		hud.Season.Text = "SAISON : " .. HudText.coins(data.SeasonPoints or 0)
@@ -1635,8 +1639,13 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		local seat = (def and def.RideHeight or 5) + GameConfig.SeatHeight
 		landing("cannon", data and typeof(data.Pos) == "Vector3" and data.Pos - Vector3.new(0, seat, 0) or nil)
 	elseif action == "Tantrum" then
-		-- colere pleine : la monture se secoue (RideFX/RideAnim via l'attribut Tantrum) ; la course CONTINUE
-		CameraStabilizer.shake(shakeState, 0.3, 0.5) -- court et doux
+		-- colere pleine : la monture se secoue (RideFX/RideAnim via l'attribut Tantrum) ; la course CONTINUE. Effet propre
+		-- a l'espece (v98 S13, AngerProfiles) : secousse de camera dosee et texte court (ruades, projection, emballement...)
+		local prof = require(WildRush:WaitForChild("AngerProfiles")).get(tostring(data and data.Animal or ""))
+		CameraStabilizer.shake(shakeState, prof.Shake or 0.3, 0.5) -- court et doux
+		if prof.Label and not (inRun and hubState.tutorialRun) then
+			toast.Show(prof.Label, 1.2)
+		end
 		anger.Tantrum(tonumber(data and data.Duration) or 1.2)
 		if data and typeof(data.Pos) == "Vector3" then
 			fx:Impact(data.Pos) -- petit eclat de cubes et de poussiere aux sabots
@@ -1678,20 +1687,25 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 	elseif action == "AngerWarn" then
 		tameRing:Warn(data and data.Lead) -- colere dans 1,5 s : anneau rouge clignotant autour de la monture
 	elseif action == "Captured" then
-		-- cercle complete : capture (animation, son, toast) ; ajout au zoo fait par le serveur
+		-- cercle complete ; ajout au zoo fait par le serveur. Retours v98 S11 : une espece (variante) ne se capture qu'une
+		-- fois : pour un animal DEJA possede, le cercle se termine sans annonce, sans son, sans toast ni recompense.
 		tameRing:Complete()
-		playSound("Capture")
-		raceFX:Announce(data)
 		setCoins(data.Coins)
-		-- un seul toast, une seule apparition du nom : nouvelle espece > nouvelle variante > nom de la monture
-		local name = QuestModel.upper(tostring(data.VariantName or data.DisplayName or ""))
-		if data.NewSpecies == true then
-			toast.Show("NOUVELLE ESPÈCE : " .. QuestModel.upper(tostring(data.DisplayName or data.Animal or "?")))
-			raceFX:StartDiscovery(data)
-		elseif data.New then
-			toast.Show("NOUVELLE VARIANTE : " .. name)
-		else
-			toast.Show(name)
+		pcall(function()
+			require(Scripts:WaitForChild("NewBadge")).markOwned(data.Animal) -- plus de « NOUVEAU » sur cette espece
+		end)
+		if RaceFX.shouldAnnounce(data) then
+			playSound("Capture")
+			raceFX:Announce(data)
+			-- un seul toast, une seule apparition du nom : nouvelle espece > nouvelle variante
+			if data.NewSpecies == true then
+				toast.Show("NOUVELLE ESPÈCE : " .. QuestModel.upper(tostring(data.DisplayName or data.Animal or "?")))
+				raceFX:StartDiscovery(data)
+			else
+				toast.Show(
+					"NOUVELLE VARIANTE : " .. QuestModel.upper(tostring(data.VariantName or data.DisplayName or ""))
+				)
+			end
 		end
 	elseif action == "CrateHit" then
 		-- caisse d'argent touchee : la course continue ; pieces qui jaillissent et compteur flottant (effet local)

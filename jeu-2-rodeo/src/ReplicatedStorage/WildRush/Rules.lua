@@ -201,15 +201,24 @@ function Rules.bodyScale(def, cfg): number
 	return math.clamp(rh / h.ReferenceRideHeight, h.ScaleMin, h.ScaleMax)
 end
 
--- Contact monture (cavalier en selle) / animal sauvage : deux boites (corps reels), moins la tolerance.
+-- Demi-dimensions (largeur, longueur) de la zone de choc MORTEL monture / animal sauvage : coeur des deux corps
+-- (Hitbox.AnimalInnerWidth / AnimalInnerLength, zone d'acceptabilite S6 v98), moins la tolerance. Sans coefficients : 1.
+function Rules.animalHitHalf(mountDef, specDef, cfg): (number, number)
+	local h = cfg.Hitbox
+	local ms, as = Rules.bodyScale(mountDef, cfg), Rules.bodyScale(specDef, cfg)
+	local kw, kl = h.AnimalInnerWidth or 1, h.AnimalInnerLength or 1
+	local halfW = (h.BodyHalfWidth * ms + h.AnimalHalfWidth * as) * kw - h.Tolerance
+	local halfL = (h.BodyHalfLength * ms + h.AnimalHalfLength * as) * kl - h.Tolerance
+	return halfW, halfL
+end
+
+-- Contact MORTEL monture (cavalier en selle) / animal sauvage : coeurs des deux corps (zone d'acceptabilite) ; un
+-- effleurement de bord ne tue pas, un impact frontal ou central tue.
 function Rules.animalHit(px: number, pz: number, mountDef, spec, specDef, cfg): boolean
 	if not (finiteNumber(px) and finiteNumber(pz) and spec and finiteNumber(spec.X) and finiteNumber(spec.Z)) then
 		return false
 	end
-	local h = cfg.Hitbox
-	local ms, as = Rules.bodyScale(mountDef, cfg), Rules.bodyScale(specDef, cfg)
-	local halfW = h.BodyHalfWidth * ms + h.AnimalHalfWidth * as - h.Tolerance
-	local halfL = h.BodyHalfLength * ms + h.AnimalHalfLength * as - h.Tolerance
+	local halfW, halfL = Rules.animalHitHalf(mountDef, specDef, cfg)
 	return math.abs(px - spec.X) < halfW and math.abs(pz - spec.Z) < halfL
 end
 

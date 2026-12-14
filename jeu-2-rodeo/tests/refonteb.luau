@@ -59,7 +59,7 @@ end
 -- 2. APPARITION PROGRESSIVE (R1) : nouveau joueur (Savane niveau 1) ---------------------------------------------------------
 local NEW = { Savanna = 1 }
 do
-	local early, elephantSeen, lateBad = {}, false, false
+	local early, elephantSeen, lateBad, zebraLater = {}, false, false, false
 	for seed = 1, 200 do
 		for seg = 0, 1 do -- 0 a 300 m
 			for _, a in ipairs(Spawner.planSegment("Savanna", seed * 7, seg, Animals, {}, { Levels = NEW })) do
@@ -70,6 +70,9 @@ do
 			for _, a in ipairs(Spawner.planSegment("Savanna", seed * 7, seg, Animals, {}, { Levels = NEW })) do
 				if a.Species ~= "Buffalo" and a.Species ~= "Zebra" then
 					lateBad = true -- retour v95 R6 : niveau 1 = Buffles et Zebres seulement, meme loin (Elephant au niveau 2)
+				end
+				if a.Species == "Zebra" then
+					zebraLater = true
 				end
 			end
 			for _, a in ipairs(Spawner.planSegment("Savanna", seed * 7, seg, Animals, {}, { Levels = { Savanna = 2 } })) do
@@ -85,10 +88,13 @@ do
 			onlyBZ = false
 		end
 	end
+	-- retours v98 S7 : le zebre n'arrive plus des le depart (niveau 1 apres 250 m : mi-segment 375 m, 3e segment) ;
+	-- l'ancien controle « Buffles ET Zebres entre 0 et 300 m » devient « Buffles SEULEMENT » + zebre vu ensuite
 	check(
-		"debut de partie : seulement Buffles et Zebres (0-300 m, 200 graines)",
-		onlyBZ and early.Buffalo and early.Zebra
+		"debut de partie : seulement des Buffles (0-300 m, 200 graines, S7)",
+		onlyBZ and early.Buffalo and not early.Zebra
 	)
+	check("niveau 1 : le zebre apparait ensuite (apres 300 m)", zebraLater)
 	check("Elephant apres ~300 m au niveau 2 (regle v95 : plus au niveau 1)", elephantSeen)
 	check("niveau 1 : ni Elephant ni Girafe ni Lion ni autre espece, meme loin", not lateBad)
 	-- niveau 4 (v95 : Lion au niveau 4, Girafe au niveau 3) : Girafe et Lion seulement apres 1 000 m
@@ -125,10 +131,68 @@ do
 		("densite : niveau 1 (%d) < niveau 5 (%d), niveau 5 = sans table (%d)"):format(n1, n5, nNone),
 		n1 < n5 * 0.9 and n1 > n5 * 0.7 and n5 == nNone
 	)
+	-- retours v98 S7 (introduction decalee) : l'Autruche passe de 500 a 700 m (niveau 2) ; meme forme de controle
 	check(
-		"Ostrich apres 500 m au niveau 2+",
-		SpawnProgression.available("Ostrich", 600, 2) and not SpawnProgression.available("Ostrich", 400, 2)
+		"Ostrich apres 700 m au niveau 2+ (S7)",
+		SpawnProgression.available("Ostrich", 750, 2) and not SpawnProgression.available("Ostrich", 650, 2)
 	)
+	-- S7 : au depart d'un nouveau joueur, SEULEMENT des buffles ; le zebre arrive au niveau 1 apres 250 m ; les autres
+	-- especes jamais au niveau 1 ; Elephant, Autruche au plus tot au niveau 2 ; Hyene, Girafe, Flamant au niveau 3 ;
+	-- Vautour et Lion au niveau 4 ; Leopard et Guepard au niveau 5.
+	local savanna = {
+		"Buffalo",
+		"Zebra",
+		"Elephant",
+		"Ostrich",
+		"Hyena",
+		"Giraffe",
+		"Vulture",
+		"Flamingo",
+		"Lion",
+		"Leopard",
+		"Cheetah",
+	}
+	local at0 = SpawnProgression.filter(savanna, 0, 1)
+	check("S7 : depart niveau 1 = buffles seulement", #at0 == 1 and at0[1] == "Buffalo")
+	check(
+		"S7 : zebre au niveau 1 apres 250 m seulement",
+		not SpawnProgression.available("Zebra", 240, 1) and SpawnProgression.available("Zebra", 250, 1)
+	)
+	check("S7 : niveau 1 = buffle + zebre, a toute distance", #SpawnProgression.filter(savanna, 1e6, 1) == 2)
+	local firstLevel = {
+		Elephant = 2,
+		Ostrich = 2,
+		Hyena = 3,
+		Giraffe = 3,
+		Flamingo = 3,
+		Vulture = 4,
+		Lion = 4,
+		Leopard = 5,
+		Cheetah = 5,
+	}
+	for sp, lvl in pairs(firstLevel) do
+		check(
+			("S7 : %s pas avant le niveau %d"):format(sp, lvl),
+			not SpawnProgression.available(sp, 1e6, lvl - 1) and SpawnProgression.available(sp, 1e6, lvl)
+		)
+		check(("S7 : %s jamais avant 500 m"):format(sp), not SpawnProgression.available(sp, 499, 99))
+	end
+	-- spawn reel (200 graines, 4 premiers segments = 600 m) au niveau 1 : aucun animal autre que buffle/zebre, et aucun
+	-- zebre dans les 250 premiers metres
+	local intruder, earlyZebra = 0, 0
+	for seed = 1, 200 do
+		for seg = 1, 4 do
+			for _, a in ipairs(Spawner.planSegment("Savanna", seed * 7, seg, Animals, {}, { Levels = { Savanna = 1 } })) do
+				if a.Species ~= "Buffalo" and a.Species ~= "Zebra" then
+					intruder += 1
+				elseif a.Species == "Zebra" and seg * 150 <= 250 then
+					earlyZebra += 1
+				end
+			end
+		end
+	end
+	check(("S7 : niveau 1, aucune autre espece que buffle/zebre (%d)"):format(intruder), intruder == 0)
+	check(("S7 : niveau 1, aucun zebre avant 250 m (%d)"):format(earlyZebra), earlyZebra == 0)
 end
 
 -- 3. Aucun blocage de progression : a chaque niveau, assez d'especes disponibles pour ses objectifs d'especes

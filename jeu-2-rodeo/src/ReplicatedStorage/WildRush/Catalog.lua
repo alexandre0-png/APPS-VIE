@@ -99,7 +99,7 @@ Catalog.Species = {
 		Speed = 30,
 		Capture = 4,
 		ZooPerMin = 8,
-		AngerTime = 16,
+		AngerTime = 9, -- v98 S13 : l'elephant s'enerve VITE dans le jeu de reference (avant 16 s, la plus longue)
 	},
 	{
 		Id = "Lion",
