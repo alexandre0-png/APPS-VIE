@@ -165,7 +165,14 @@ function LiftLogic.board(state: State, t: number, userId: number): (Rider?, stri
 		for seat = 1, P.lift.seats do
 			if not occ[seat] then
 				occ[seat] = userId
-				local rider: Rider = { userId = userId, key = key, carrier = c.k, seat = seat, boardT = c.time, arrivalT = c.time + P.rideTime }
+				local rider: Rider = {
+					userId = userId,
+					key = key,
+					carrier = c.k,
+					seat = seat,
+					boardT = c.time,
+					arrivalT = c.time + P.rideTime,
+				}
 				state.riders[userId] = rider
 				state.count += 1
 				return rider, nil

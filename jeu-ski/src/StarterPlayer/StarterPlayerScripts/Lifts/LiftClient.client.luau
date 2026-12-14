@@ -47,7 +47,13 @@ RideEvent.OnClientEvent:Connect(function(info)
 		conn:Disconnect()
 	end
 	local P = LiftLogic.prepare(lift)
-	local rider = { userId = player.UserId, seat = info.seat, boardT = info.boardT, arrivalT = info.arrivalT, carrier = info.carrier }
+	local rider = {
+		userId = player.UserId,
+		seat = info.seat,
+		boardT = info.boardT,
+		arrivalT = info.arrivalT,
+		carrier = info.carrier,
+	}
 	ride = { P = P, rider = rider, lift = lift }
 	setStatus("waiting", lift.id)
 	conn = RunService.Heartbeat:Connect(function()

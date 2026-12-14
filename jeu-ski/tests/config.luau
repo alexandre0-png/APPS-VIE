@@ -9,6 +9,7 @@ local Products = require("../src/ReplicatedStorage/Config/Products")
 local Events = require("../src/ReplicatedStorage/Config/Events")
 local Locale = require("../src/ReplicatedStorage/Config/Locale")
 local ReasonTable = require("../src/ServerScriptService/Economy/ReasonTable")
+local ItemPricing = require("../src/ServerScriptService/Boutique/ItemPricing")
 
 local currencies = {}
 for _, c in Economy.Currencies do
@@ -49,7 +50,7 @@ end)
 
 H.test("ReasonTable : construit sans doublon, achat plafonné au plus gros pack", function()
 	local t = ReasonTable.build(Economy, Rewards, Products)
-	H.eq(t.purchase.maxPerGrant.coins, 75000, "achat")
+	H.eq(t.purchase.maxPerGrant.coins, nil, "aucun pack de pièces : achat sans pièces")
 	H.ok(t.purchase.exemptDailyCap, "achat exempté")
 	H.ok(not t.race.exemptDailyCap, "activité non exemptée")
 	H.ok(t.admin_test.studioOnly, "admin réservé Studio")
@@ -69,17 +70,25 @@ H.test("Prices/Items : ids uniques, emplacements connus, prix (Prices.priceOf) d
 		seen[item.id] = true
 		local tier = Prices.Tiers[item.tier]
 		H.ok(tier, "palier " .. item.tier)
-		H.ok(Prices.SlotWeights[item.slot] ~= nil, "emplacement " .. item.slot)
+		H.ok(Items.Slots[item.slot], "emplacement " .. item.slot)
+		if item.source == "shop" then
+			H.ok(ItemPricing.SlotGroup[item.slot], "emplacement vendable " .. item.slot)
+		end
 		H.eq(item.price, nil, item.id .. " : pas de prix en dur dans Items")
-		local price = Prices.priceOf(item.tier, item.slot)
-		H.ok(isInt(price) and price >= tier.min and price <= tier.max, "prix " .. item.id)
+		local price = ItemPricing.priceOf(Prices, item)
+		if item.source == "shop" then
+			H.ok(isInt(price) and price >= tier.min and price <= tier.max and price > 0, "prix " .. item.id)
+		else
+			H.eq(price, nil, "pas de prix en pièces " .. item.id)
+		end
 	end
 	for _, id in Items.StarterIds do
 		H.ok(seen[id], "départ " .. id)
 	end
 	for _, item in Items.List do
 		if table.find(Items.StarterIds, item.id) then
-			H.eq(Prices.priceOf(item.tier, item.slot), 0, "gratuit " .. item.id)
+			H.eq(item.source, "starter", "départ gratuit " .. item.id)
+			H.eq(Prices.Tiers[item.tier].max, 0, "palier gratuit " .. item.id)
 		end
 	end
 end)

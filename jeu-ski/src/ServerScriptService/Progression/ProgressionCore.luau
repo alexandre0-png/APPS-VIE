@@ -22,7 +22,7 @@ export type Events = {
 local Service = {}
 Service.__index = Service
 
--- cfg = { Progression = require(Config/Progression), Economy = require(Config/Economy) }
+-- cfg = { Progression = require(Config/Progression), Rewards = require(Config/Rewards) }
 function Service.new(cfg: any)
 	return setmetatable({ cfg = cfg }, Service)
 end
@@ -99,7 +99,12 @@ function Service.addMasteryXp(self: any, rec: Record, discipline: string, xpEarn
 		local key = discipline .. ":" .. m.level
 		if ms and not rec.rewardedMilestones[key] then
 			rec.rewardedMilestones[key] = true
-			table.insert(ev.masteryMilestones, { discipline = discipline, level = m.level, coins = ms.coins, unlock = ms.unlock })
+			table.insert(ev.masteryMilestones, {
+				discipline = discipline,
+				level = m.level,
+				coins = ms.coins,
+				unlock = ms.unlock,
+			})
 		end
 	end
 	return ev
@@ -112,6 +117,21 @@ function Service.applyActivityResult(self: any, rec: Record, discipline: string,
 	self:addXp(rec, granted.xp or 0, ev)
 	self:addReputation(rec, granted.reputation or 0, ev)
 	self:addMasteryXp(rec, discipline, granted.xp or 0, ev)
+	return ev
+end
+
+-- Niveaux et rangs franchis entre deux totaux d'XP (le total d'XP vit dans le wallet d'Economy).
+function Service.levelEvents(self: any, oldXp: number, newXp: number): Events
+	local P = self.cfg.Progression
+	local ev = emptyEvents()
+	local before = P.levelFromXp(oldXp)
+	local after = P.levelFromXp(newXp)
+	for l = before + 1, after do
+		table.insert(ev.levelsGained, l)
+		if P.rankForLevel(l) ~= P.rankForLevel(l - 1) then
+			table.insert(ev.ranksReached, P.rankForLevel(l))
+		end
+	end
 	return ev
 end
 
