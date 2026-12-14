@@ -190,6 +190,21 @@ function Core:grant(key, reason: string, amounts, opts)
 	end)
 	if not okW then
 		self.log("error", "grant : wallet non écrit après economy : " .. tostring(newWallet))
+		-- Annulation de l'écriture economy : sinon le txId resterait « déjà versé » sans crédit (revue sécu tour 3),
+		-- et le compteur journalier compterait un versement inexistant.
+		self.access.mutate(key, "economy", function(e)
+			if txId and e.recentTx[#e.recentTx] == txId then
+				table.remove(e.recentTx)
+			end
+			if e.journal[#e.journal] == entry then
+				table.remove(e.journal)
+			end
+			if not rule.exemptDailyCap and e.daily.day == day then
+				for currency, n in granted do
+					e.daily[currency] = math.max(0, (e.daily[currency] or 0) - n)
+				end
+			end
+		end)
 		return { ok = false, err = Core.Errors.WRITE_FAILED, detail = newWallet }
 	end
 	self:_journal(key, entry)

@@ -285,4 +285,25 @@ H.test("Config réelle : plafond souple puis plafond dur des pièces d'activité
 	H.eq(eco:grant("u_1", "race", { coins = 200 }).granted.coins, 0, "plus rien au-delà du plafond dur")
 end)
 
+H.test("écriture du solde en échec après le journal : txId, journal et compteur du jour annulés", function()
+	local eco, pd = setup()
+	local realMutate = eco.access.mutate
+	eco.access.mutate = function(key, section, fn)
+		if section == "wallet" then
+			return false, "panne simulée"
+		end
+		return realMutate(key, section, fn)
+	end
+	local r = eco:grant("u_1", "race", { coins = 100 }, { txId = "tx-fail" })
+	H.eq(r.err, E.WRITE_FAILED, "échec remonté")
+	local e = pd:get("u_1", "economy")
+	H.eq(#e.recentTx, 0, "txId retiré")
+	H.eq(#e.journal, 0, "journal annulé")
+	H.eq(e.daily.coins or 0, 0, "compteur du jour annulé")
+	eco.access.mutate = realMutate
+	local r2 = eco:grant("u_1", "race", { coins = 100 }, { txId = "tx-fail" })
+	H.ok(r2.ok and not r2.duplicate, "réessai crédité (pas pris pour un doublon)")
+	H.eq(pd:get("u_1", "wallet").coins, 100, "solde")
+end)
+
 H.finish("economy")
