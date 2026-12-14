@@ -1,6 +1,6 @@
 --!strict
--- VillageBuilder : génère le plateau du village (terrain), la place, les bâtiments de remplacement, la gare basse de la télécabine,
--- le point d'apparition et la signalétique d'orientation, à partir de Config/Village. Reproductible. NON TESTÉ DANS STUDIO.
+-- VillageBuilder : génère la place, les bâtiments de remplacement, la gare basse de la télécabine,
+-- le point d'apparition et la signalétique d'orientation, à partir de Config/Village (le terrain est écrit par MountainBuilder). Reproductible. NON TESTÉ DANS STUDIO.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -11,8 +11,6 @@ local VillageKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild
 local Village = require(Config:WaitForChild("Village")) :: any
 local Lifts = require(Config:WaitForChild("Lifts")) :: any
 local Tracks = ServerScriptService:WaitForChild("Tracks")
-local TerrainPlan = require(Tracks:WaitForChild("TerrainPlan")) :: any
-local TerrainWriter = require(Tracks:WaitForChild("TerrainWriter")) :: any
 local SignBuilder = require(Tracks:WaitForChild("SignBuilder")) :: any
 
 local VillageBuilder = {}
@@ -44,13 +42,7 @@ function VillageBuilder.build(): Folder
 	root.Name = "Village"
 	root.Parent = Workspace
 
-	-- Terrain : plateau + cuvette.
 	local c = Village.center
-	local pad = Village.basin.ramp + TerrainPlan.MARGIN
-	local vx0, vx1, vz0, vz1 = TerrainPlan.extentFromRect(c.x - Village.halfSize.x, c.x + Village.halfSize.x, c.z - Village.halfSize.z, c.z + Village.halfSize.z, pad)
-	local chunks = TerrainPlan.runField(vx0, vx1, vz0, vz1, function(x, z)
-		return VillageKit.heightAt(Village, x, z)
-	end, TerrainWriter.writeChunk)
 
 	local logic = Instance.new("Model")
 	logic.Name = "Logic"
@@ -126,7 +118,6 @@ function VillageBuilder.build(): Folder
 	sign("sign_vip", 62, -45, "Salon VIP", nil, "sign.vip")
 	signs.Parent = root
 
-	root:SetAttribute("TerrainChunks", chunks)
 	root:SetAttribute("Built", true)
 	return root
 end

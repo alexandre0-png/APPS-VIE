@@ -6,6 +6,7 @@ local TerrainPlan = {}
 TerrainPlan.VOXEL = 4 -- résolution du terrain Roblox (studs)
 TerrainPlan.CHUNK = 32 -- voxels par côté d'un bloc d'écriture (128 studs)
 TerrainPlan.MARGIN = 40 -- studs de terrain au-delà de la crête
+TerrainPlan.EMPTY = -1e4 -- hauteur sentinelle : colonne sans terrain
 TerrainPlan.DEPTH_BELOW = 24 -- épaisseur de roche sous le point le plus bas d'une colonne
 
 export type Chunk = {
@@ -39,13 +40,24 @@ function TerrainPlan.extentFromRect(minX: number, maxX: number, minZ: number, ma
 end
 
 -- Cœur : parcourt l'étendue [vx0,vx1]×[vz0,vz1] par blocs et appelle `onChunk(chunk)` (peut yield). `heightFn(x,z)` → (hauteur, matériau).
-function TerrainPlan.runField(vx0: number, vx1: number, vz0: number, vz1: number, heightFn: (number, number) -> (number, string), onChunk: (Chunk) -> ()): number
+function TerrainPlan.runField(
+	vx0: number,
+	vx1: number,
+	vz0: number,
+	vz1: number,
+	heightFn: (number, number) -> (number, string),
+	onChunk: (Chunk) -> (),
+	filter: ((number, number, number, number) -> boolean)?
+): number
 	local V, C = TerrainPlan.VOXEL, TerrainPlan.CHUNK
 	local count = 0
 	for cx = vx0, vx1, C do
 		for cz = vz0, vz1, C do
 			local nx = math.min(C, vx1 - cx + 1)
 			local nz = math.min(C, vz1 - cz + 1)
+			if filter and not filter(cx * V, (cx + nx) * V, cz * V, (cz + nz) * V) then
+				continue -- bloc hors de toute emprise (monde composite)
+			end
 			local heights: { { number } } = {}
 			local mats: { { string } } = {}
 			local hMin, hMax = math.huge, -math.huge
@@ -54,8 +66,13 @@ function TerrainPlan.runField(vx0: number, vx1: number, vz0: number, vz1: number
 				for k = 1, nz do
 					local h, m = heightFn((cx + i - 0.5) * V, (cz + k - 0.5) * V)
 					heights[i][k], mats[i][k] = h, m
-					hMin, hMax = math.min(hMin, h), math.max(hMax, h)
+					if h > TerrainPlan.EMPTY then
+						hMin, hMax = math.min(hMin, h), math.max(hMax, h)
+					end
 				end
+			end
+			if hMin == math.huge then
+				continue -- bloc entièrement vide
 			end
 			local vy0 = math.floor((hMin - TerrainPlan.DEPTH_BELOW) / V)
 			local vy1 = math.ceil(hMax / V)
@@ -75,7 +92,16 @@ function TerrainPlan.runField(vx0: number, vx1: number, vz0: number, vz1: number
 				end
 			end
 			count += 1
-			onChunk({ vx = cx, vy = vy0, vz = cz, nx = nx, ny = ny, nz = nz, materials = materials, occupancy = occupancy })
+			onChunk({
+				vx = cx,
+				vy = vy0,
+				vz = cz,
+				nx = nx,
+				ny = ny,
+				nz = nz,
+				materials = materials,
+				occupancy = occupancy,
+			})
 		end
 	end
 	return count
