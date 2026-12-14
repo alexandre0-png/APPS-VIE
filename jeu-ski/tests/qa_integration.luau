@@ -1072,7 +1072,7 @@ H.test("txId ':ft' : <= 64, distinct du principal, pour 1..80 caractères", func
 	end
 end)
 
-H.known("Progression", "[DÉFAUT] prime en attente sans txId (rapport sans txId) : clé 'ft:<os.time>' et versement non idempotent (init.luau:195, 48)", function()
+H.test("prime en attente sans txId d'appelant : txId déterministe ft:<activité>:<contenu>:<joueur>, versée une seule fois", function()
 	local P, player, data, _, store, sig = loadProgressionCo({ failReason = { first_time = 2 } })
 	H.ok(P.reportActivity(player, req("race", {})).ok)
 	local key, p = next(data.progression.pendingFirst)
