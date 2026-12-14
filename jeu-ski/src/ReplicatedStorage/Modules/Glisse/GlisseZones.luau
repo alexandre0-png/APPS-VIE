@@ -81,4 +81,34 @@ function GlisseZones.snowAt(zs: any, x: number, z: number): string?
 	return nil
 end
 
+-- Zone de glisse autorisée pour un retour au départ : sur une piste (largeur jouable) et près de sa surface
+-- (pas sur une remontée qui la survole). tracks : définitions Config/Tracks.
+function GlisseZones.newTrackArea(cfg: any, TrackKit: any, tracks: { any }): any
+	local preps = {}
+	for _, def in tracks do
+		local ok, prep = pcall(TrackKit.prepare, def)
+		if ok and prep then
+			table.insert(preps, prep)
+		end
+	end
+	return { cfg = cfg, TrackKit = TrackKit, preps = preps }
+end
+
+-- pos : {X, Y, Z} (pieds). Vrai si sur une piste et à moins de cfg.tracks.maxHeightAboveTrack de la neige.
+function GlisseZones.onTrack(area: any, x: number, y: number, z: number): boolean
+	if x ~= x or y ~= y or z ~= z then
+		return false
+	end
+	local maxH = area.cfg.tracks.maxHeightAboveTrack
+	for _, prep in area.preps do
+		if area.TrackKit.isInside(prep, x, z) then
+			local h = area.TrackKit.heightAt(prep, x, z)
+			if y - h <= maxH and y - h >= -maxH then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 return GlisseZones
